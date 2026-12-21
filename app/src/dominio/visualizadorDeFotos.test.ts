@@ -55,6 +55,7 @@ describe('ordem e navegação', () => {
   it('diz quem enviou e o peso, com traço sem peso', () => {
     expect(quemEnviou(fotos[0])).toBe('Aluno, na anamnese');
     expect(quemEnviou(fotos[1])).toBe('Aluno, na atualização');
+    expect(quemEnviou({ ...fotos[1], origem: 'HISTORICO' })).toBe('Treinador, foto antiga');
     expect(pesoDaFoto(foto('x', '2026-01-01', { pesoKg: 79.5 }))).toBe('79,5 kg');
     expect(pesoDaFoto(foto('x', '2026-01-01', { pesoKg: null }))).toBe('—');
   });

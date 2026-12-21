@@ -44,7 +44,7 @@ describe('aplicarAjuste', () => {
       `crop:${JSON.stringify({ originX: 720, originY: 60, width: 800, height: 600 })}`,
       'render',
     ]);
-    expect(mockPrepararFoto).toHaveBeenCalledWith(mockRecortada, 800, 600);
+    expect(mockPrepararFoto).toHaveBeenCalledWith(mockRecortada, 800, 600, undefined);
     expect(mockRecortada.release).toHaveBeenCalledTimes(1);
     expect(pronta?.uri).toBe('file:///pronta.jpg');
   });
@@ -64,7 +64,7 @@ describe('aplicarAjuste', () => {
     expect(mockChamadas).toEqual(['manipulate:file:///a.jpg', 'render', `save:${JSON.stringify({ format: 'jpeg', compress: 1, base64: true })}`]);
     expect(pintar).toHaveBeenCalledWith('QUJD', [{ x: 200, y: 0, largura: 400, altura: 150 }]);
     // A redução recebe a pintada, nunca a foto original nem o JPEG sem tarja.
-    expect(mockPrepararFoto).toHaveBeenCalledWith('file:///cache/pintada.jpg', 800, 600);
+    expect(mockPrepararFoto).toHaveBeenCalledWith('file:///cache/pintada.jpg', 800, 600, undefined);
     expect(mockApagar).toHaveBeenCalledWith('file:///cache/sem-tarja.jpg');
     expect(descartar).toHaveBeenCalledTimes(1);
     expect(mockRecortada.release).toHaveBeenCalledTimes(1);
@@ -91,7 +91,7 @@ describe('aplicarAjuste', () => {
       `save:${JSON.stringify({ format: 'jpeg', compress: 1, base64: true })}`,
     ]);
     expect(pintar).toHaveBeenCalledWith('QUJD', [{ x: 200, y: 0, largura: 400, altura: 150 }]);
-    expect(mockPrepararFoto).toHaveBeenCalledWith('file:///cache/pintada.jpg', 800, 600);
+    expect(mockPrepararFoto).toHaveBeenCalledWith('file:///cache/pintada.jpg', 800, 600, undefined);
   });
 
   it('tudo ou nada: se uma tarja não vira retângulo, nada é pintado nem sobe', async () => {

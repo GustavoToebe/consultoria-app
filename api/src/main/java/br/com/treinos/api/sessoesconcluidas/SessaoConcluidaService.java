@@ -214,9 +214,9 @@ public class SessaoConcluidaService {
      * aluno ou consultoria = 404. Versão, sessão e dia vêm da linha do banco.
      */
     @Transactional
-    public void marcarNotasVistas(UUID alunoId, UUID sessaoConcluidaId) {
+    public void marcarNotasVistas(UUID alunoId, UUID sessaoConcluidaId, UUID usuarioId) {
         SessaoConcluida s = sessaoDoAluno(alunoId, sessaoConcluidaId, false);
-        notas.marcarVistasDaSessao(s.getConsultoriaId(), alunoId, s.getPlanoVersaoId(), s.getSessaoUid(), s.getData());
+        notas.marcarVistasDaSessao(s.getConsultoriaId(), alunoId, s.getPlanoVersaoId(), s.getSessaoUid(), s.getData(), usuarioId);
     }
 
     /** Desfaz o "Visto" (toque errado). Sem marca, nada muda; sessão de outro aluno ou consultoria = 404. */

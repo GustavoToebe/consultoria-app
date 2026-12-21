@@ -55,8 +55,9 @@ public class SessoesConcluidasTreinadorController {
      */
     @PreAuthorize("hasAuthority('PERM_REGISTRO_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')")
     @PutMapping("/{id}/notas/visto")
-    public ResponseEntity<Void> marcarNotasVistas(@PathVariable UUID alunoId, @PathVariable UUID id) {
-        sessoes.marcarNotasVistas(alunoId, id);
+    public ResponseEntity<Void> marcarNotasVistas(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID alunoId,
+                                                  @PathVariable UUID id) {
+        sessoes.marcarNotasVistas(alunoId, id, eu.usuarioId());
         return ResponseEntity.noContent().build();
     }
 

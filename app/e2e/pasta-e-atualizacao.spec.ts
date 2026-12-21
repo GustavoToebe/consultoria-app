@@ -7,6 +7,8 @@ import {
   type PastaFalsa, type PlanoDaPastaFalsa, type RespostasApi,
 } from './api-falsa';
 import { focarPeloTecladoComAnel } from './anelDeFoco';
+import { dicasForaDaJanela } from './sem-faixa-vazia/dicas-na-janela';
+import { NOTAS_DA_RENOVACAO, PASSOS_DA_RENOVACAO } from '../src/dominio/ordemDaRenovacao';
 
 /**
  * Reunião de 30/10 (Análise 4): caminho do treinador mais claro na renovação do ciclo.
@@ -122,12 +124,13 @@ for (const largura of [390, 1280]) {
 
     const pasta = page.getByRole('dialog', { name: 'Pasta de 06/10 a 20/10' });
     // A ordem sugerida mora no ⓘ da Folha (bloco F): fechado, nada dela aparece; aberto, os passos e as notas; o Esc fecha
-    // só o balão (a Folha continua) e devolve o foco ao ⓘ.
-    await expect(pasta.getByText(/Finalizar não publica nada\./)).toBeHidden();
-    const ajuda = pasta.getByRole('button', { name: 'Sobre esta tela' });
+    // só o balão (a Folha continua) e devolve o foco ao ⓘ. Desde 15/12 é o popover "Como fechar o período", num portal fora
+    // do painel da Folha (por isso a busca é na página), com o número do passo no lugar do ícone.
+    await expect(page.getByText(/Finalizar não publica nada\./)).toBeHidden();
+    const ajuda = pasta.getByRole('button', { name: 'Como fechar o período' });
     await ajuda.click();
-    const balao = pasta.getByRole('dialog', { name: 'Sobre esta tela' });
-    await expect(balao.getByText(/6\. Finalizar a pasta anterior, se não marcou isso ao renovar\./)).toBeVisible();
+    const balao = page.getByRole('dialog', { name: 'Como fechar o período' });
+    await expect(balao.getByRole('listitem').filter({ hasText: /^6Finalizar a pasta anterior, se não marcou isso ao renovar\.$/ })).toBeVisible();
     await expect(balao.getByText(/Finalizar não publica nada\./)).toBeVisible();
     await expect(balao.getByText(/Publicar não abre um ciclo novo: para um novo período, renove a pasta\./)).toBeVisible();
     await page.keyboard.press('Escape');
@@ -708,3 +711,52 @@ test('web: sem ATUALIZACAO_LER o editor não mostra a atualização, mas mantém
   expect(pedidos.some((p) => p.caminho.endsWith('/atualizacao') || p.caminho.endsWith('/atualizacoes'))).toBe(false);
   expect(errosDaPagina).toEqual([]);
 });
+
+/**
+ * O ⓘ ao lado do "Finalizar pasta" (15/12): o texto saía pela direita da Folha e da janela. Agora é o popover "Como fechar
+ * o período", num portal fora da Folha, inteiro na janela: os 6 passos numerados e as duas notas com o ícone de aviso;
+ * Esc e clique (ou toque) fora fecham só o popover.
+ */
+for (const [largura, toque] of [[1280, false], [390, true]] as const) {
+  test.describe(`popover "Como fechar o período" (${largura}px${toque ? ', toque' : ''})`, () => {
+    test.use({ hasTouch: toque, isMobile: toque });
+    test('abre inteiro na janela com os passos e as notas; Esc e clique fora fecham', async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 900 });
+      const { errosDaPagina } = await abrir(page, ['ATUALIZACAO_LER']);
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const pasta = page.getByRole('dialog', { name: 'Pasta de 06/10 a 20/10' });
+      const ajuda = pasta.getByRole('button', { name: 'Como fechar o período' });
+      const abrirPopover = () => (toque ? ajuda.tap() : ajuda.click());
+      await abrirPopover();
+      const popover = page.getByRole('dialog', { name: 'Como fechar o período' });
+      await expect(popover.getByRole('heading', { name: 'Como fechar o período' })).toBeVisible();
+      await expect(popover.getByText('Ordem sugerida para renovar o ciclo', { exact: true })).toBeVisible();
+      const itens = popover.getByRole('listitem');
+      await expect(itens).toHaveCount(PASSOS_DA_RENOVACAO.length + NOTAS_DA_RENOVACAO.length);
+      for (const [i, passo] of PASSOS_DA_RENOVACAO.entries()) await expect(itens.nth(i)).toHaveText(`${i + 1}${passo}`);
+      for (const [i, nota] of NOTAS_DA_RENOVACAO.entries()) await expect(itens.nth(PASSOS_DA_RENOVACAO.length + i)).toHaveText(nota);
+      const caixa = (await popover.boundingBox())!;
+      expect(caixa.x).toBeGreaterThanOrEqual(0);
+      expect(caixa.y).toBeGreaterThanOrEqual(0);
+      expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
+      expect(caixa.y + caixa.height).toBeLessThanOrEqual(900);
+
+      if (!toque) {
+        await page.keyboard.press('Escape');
+        await expect(popover).toHaveCount(0);
+        await expect(pasta).toBeVisible();
+        await expect(ajuda).toBeFocused();
+        await abrirPopover();
+        await expect(popover).toBeVisible();
+      }
+      // Fora do popover, dentro da Folha (o período da pasta): fecha só o popover.
+      const fora = pasta.getByText(/06\/10 a 20\/10/).first();
+      await (toque ? fora.tap() : fora.click());
+      await expect(popover).toHaveCount(0);
+      await expect(pasta).toBeVisible();
+      // A medida do guarda nas dicas da Folha aberta.
+      expect(await dicasForaDaJanela(page, 8, toque)).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+  });
+}

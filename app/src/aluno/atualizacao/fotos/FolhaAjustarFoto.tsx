@@ -9,8 +9,10 @@ import {
   ajustePadrao,
   ehPadrao,
   geometriaNoFormato,
+  girarAjuste,
   girarNoFormato,
   limitarAjuste,
+  limitarCobrindo,
   textoDoZoom,
   zoomEm,
   zoomPorPasso,
@@ -75,6 +77,10 @@ interface Props {
   aoUsar: (tamanho: Tamanho | null, enquadramento: Enquadramento, cobertura: Cobertura | null) => void;
   aoTrocar: () => void;
   aoFechar: () => void;
+  /** Quadro de medida própria (o cartão do treino), sempre coberto pela foto; sem ele, o quadro é a própria foto. */
+  quadroFixo?: Tamanho;
+  /** Só com `quadroFixo`: a partir de que fração da altura entram os textos por cima da foto (a prévia escurece ali). */
+  inicioDosTextos?: number;
 }
 
 /**
@@ -95,7 +101,7 @@ export function FolhaAjustarFoto(props: Props) {
   return <Conteudo key={emAndamento.chave} {...props} foto={emAndamento} />;
 }
 
-function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar }: Props & { foto: FotoEmAjuste }) {
+function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar, quadroFixo, inicioDosTextos }: Props & { foto: FotoEmAjuste }) {
   const { cores } = useTema();
   const { width, height } = useWindowDimensions();
   const janelaBaixa = height < 500;
@@ -115,9 +121,9 @@ function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar }: P
   const [anuncio, setAnuncio] = useState('');
   const [comDica, setComDica] = useState(!dicaDoGestoVista);
 
-  const g = tamanho ? geometriaNoFormato(tamanho, ajuste.rotacao) : null;
-  const efetivo = g ? limitarAjuste(ajuste, g) : ajustePadrao();
-  const quadro = g?.quadro ?? { largura: PROPORCAO_INICIAL, altura: 1 };
+  const g = tamanho ? (quadroFixo ? { foto: tamanho, quadro: quadroFixo } : geometriaNoFormato(tamanho, ajuste.rotacao)) : null;
+  const efetivo = !g ? ajustePadrao() : quadroFixo ? limitarCobrindo(ajuste, g.foto, quadroFixo) : limitarAjuste(ajuste, g);
+  const quadro = quadroFixo ?? g?.quadro ?? { largura: PROPORCAO_INICIAL, altura: 1 };
   // Celular: o palco estica (`flex: 1`) e a foto cabe no que ele mede. PC: altura pela janela, como antes.
   const alturaDoPalco = preencheJanela ? palco.altura : Math.max(ALTURA_MINIMA, Math.round(height * 0.9) - FOLGA_DA_FOLHA);
   const escala = palco.largura > 0 && alturaDoPalco > 0 ? Math.min(palco.largura / quadro.largura, alturaDoPalco / quadro.altura) : 0;
@@ -187,7 +193,7 @@ function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar }: P
   useTeclado(true, ({ key, ctrl, shift, alt }) => (!ocupado && ctrl && !shift && !alt && key.toLowerCase() === 'z' ? voltar() : false));
 
   const girar = (sentido: Sentido) => {
-    if (tamanho) mudar(girarNoFormato(efetivo, tamanho, sentido), 'Foto girada');
+    if (g) mudar(quadroFixo ? girarAjuste(efetivo, g, sentido) : girarNoFormato(efetivo, g.foto, sentido), 'Foto girada');
   };
   // O quadro gira com a foto (aqui o quadro é a própria foto): o giro do teclado (`[`/`]`) passa pela mesma conta.
   const doQuadro = (novo: Enquadramento, texto?: string) => {
@@ -253,6 +259,11 @@ function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar }: P
                   guias.aoAtivar(ativo);
                 }}
               />
+              {quadroFixo && inicioDosTextos != null ? (
+                <View pointerEvents="none" testID="lugar-dos-textos" style={[estilos.lugarDosTextos, { top: Math.round(caixa.height * inicioDosTextos) }]}>
+                  <Texto variante="pequeno" style={estilos.textoDaDica}>Textos do cartão</Texto>
+                </View>
+              ) : null}
               {guias.visiveis ? <GuiasDoEnquadramento tipo="tercos" /> : null}
               <TarjasNaPrevia tarjas={tarjas} caixa={caixa} editavel={cobrindo && !ocupado && !motivo} selecionada={selecionada}
                 instrucoesId={instrucoesDaTarjaId}
@@ -350,6 +361,8 @@ const estilos = StyleSheet.create({
   preenche: { flex: 1, minHeight: 0 },
   palco: { alignItems: 'center', justifyContent: 'center' },
   moldura: { position: 'relative', overflow: 'hidden', maxWidth: '100%', maxHeight: '100%' },
+  // O lugar dos textos do cartão: o mesmo preto translúcido do degradê, para a pessoa não ficar atrás deles.
+  lugarDosTextos: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: espaco(1), backgroundColor: 'rgba(0, 0, 0, 0.55)' },
   lugarDaDica: { position: 'absolute', left: 0, right: 0, bottom: espaco(1), alignItems: 'center', paddingHorizontal: espaco(1) },
   // Pílula escura fixa sobre a foto (como a prévia do vídeo): legível em foto clara e escura, em qualquer tema.
   dica: { backgroundColor: ESCURO.fundo, borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(1), paddingVertical: espaco(0.5), maxWidth: '100%' },

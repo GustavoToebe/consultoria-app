@@ -18,14 +18,16 @@ export const MINIATURA_ALVO = 120;
 
 export function rotuloDoEnvio(f: Pick<FotoDaLinha, 'data' | 'origem' | 'pesoKg'>): string {
   const peso = f.pesoKg == null ? SEM_DADO : `${numeroParaTela(f.pesoKg)} kg`;
-  return `${dataParaTela(f.data)} · ${f.origem === 'ANAMNESE' ? 'Anamnese' : 'Atualização'} · ${peso}`;
+  const origem = f.origem === 'ANAMNESE' ? 'Anamnese' : f.origem === 'HISTORICO' ? 'Foto antiga, adicionada pelo treinador' : 'Atualização';
+  return `${dataParaTela(f.data)} · ${origem} · ${peso}`;
 }
 
 /** Envio = origem + id (anamnese e atualização no mesmo dia ficam separadas: o rótulo diz de onde veio). */
 export function enviosDasFotos(fotos: readonly FotoDaLinha[]): EnvioDeFotos[] {
   const envios = new Map<string, EnvioDeFotos>();
   for (const foto of [...fotos].sort((a, b) => b.data.localeCompare(a.data) || a.ordem - b.ordem)) {
-    const chave = `${foto.origem}:${foto.origemId}`;
+    // Foto antiga é uma por id; as do mesmo dia entram juntas (não há "envio" que as una).
+    const chave = foto.origem === 'HISTORICO' ? `HISTORICO:${foto.data}` : `${foto.origem}:${foto.origemId}`;
     const envio = envios.get(chave);
     if (envio) envio.fotos.push(foto);
     else envios.set(chave, { chave, data: foto.data, rotulo: rotuloDoEnvio(foto), fotos: [foto] });

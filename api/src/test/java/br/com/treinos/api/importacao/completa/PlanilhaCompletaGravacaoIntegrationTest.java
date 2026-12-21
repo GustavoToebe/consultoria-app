@@ -4,6 +4,7 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.conta.DireitosLocais;
+import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -336,6 +338,18 @@ class PlanilhaCompletaGravacaoIntegrationTest extends AbstractIntegrationTest {
         desfazerEConferirQueOsLivresFicaram(id, aluno);
         assertThat(jdbc.queryForObject("select count(*) from responsavel_financeiro where aluno_id = ?", Integer.class, aluno))
                 .isOne();
+    }
+
+    /** Exame (e o original no bucket) não some com o aluno: o cascade o levaria e deixaria o PDF órfão. */
+    @Test
+    void desfazerNaoApagaAlunoComExame() throws Exception {
+        String id = confirmar(treinador).path("importacaoId").asString();
+        UUID aluno = alunoLivre(id, 0);
+        api.post("/alunos/" + aluno + "/exames", treinador, Map.of("dataColeta", LocalDate.now(Fuso.BRASILIA).toString(),
+                "marcadores", List.of(Map.of("nome", "Glicose", "valor", "90"))), 201);
+
+        desfazerEConferirQueOsLivresFicaram(id, aluno);
+        assertThat(jdbc.queryForObject("select count(*) from exame where aluno_id = ?", Integer.class, aluno)).isOne();
     }
 
     @Test

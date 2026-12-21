@@ -562,7 +562,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       // 10/12 (item 1b): no PC o motivo fica na dica do botão (mouse ou foco), sem linha solta; no celular, sob o botão.
       if (largura >= 768) {
         await restaurar.hover();
-        await expect(dialogo.getByTestId('dica-do-botao')).toHaveText('Já está no enquadramento original.');
+        // A dica mora num portal fora do painel do diálogo (15/12): a busca é na página.
+        await expect(page.getByTestId('dica-do-botao')).toHaveText('Já está no enquadramento original.');
         await page.mouse.move(0, 0);
       } else {
         await expect(dialogo.getByText('Já está no enquadramento original.')).toBeVisible();
