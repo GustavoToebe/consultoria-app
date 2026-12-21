@@ -18,7 +18,7 @@ public class RegistroAuditoria {
     @Column(name="criado_em") private Instant criadoEm;
     /** Sessão de suporte da Central em que o evento aconteceu (V149); nulo fora dela. */
     @Column(name="suporte_id") private UUID suporteId;
-    /** Nomes de exibição dos campos alterados, separados por vírgula (V167); nunca valores. */
+    /** Nomes de exibição dos campos alterados, separados por vírgula (V166); nunca valores. */
     @Column(name="campos_alterados") private String camposAlterados;
     protected RegistroAuditoria() { }
     public UUID getId() { return id; }

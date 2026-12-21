@@ -6,6 +6,7 @@ import br.com.treinos.api.pagamentos.AlunosDoPlanoComercial;
 import br.com.treinos.api.pagamentos.AtrasoDosAlunos;
 import br.com.treinos.api.tags.AlunoTag;
 import br.com.treinos.api.treino.PlanoTreino;
+import br.com.treinos.api.web.Buscas;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -145,7 +146,11 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
     public Specification<Aluno> especificacao(String padrao, String situacao, Set<UUID> responsaveisDoFiltro, LocalDate hoje) {
         return (root, query, cb) -> {
             List<Predicate> e = new ArrayList<>();
-            e.add(cb.like(root.get("nomeBusca"), padrao, '\\'));
+            // sem coluna gerada (reescreveria a tabela na migration): mesmo cálculo de Buscas.semAcento, na consulta
+            var semAcento = cb.lower(cb.function("regexp_replace", String.class,
+                    cb.trim(cb.function("translate", String.class, root.<String>get("nome"), cb.literal(Buscas.DE), cb.literal(Buscas.PARA))),
+                    cb.literal("[[:space:]]+"), cb.literal(" "), cb.literal("g")));
+            e.add(cb.like(semAcento, padrao, '\\'));
             if ("ATIVO".equals(situacao)) e.add(cb.isTrue(root.get("ativo")));
             if ("INATIVO".equals(situacao)) e.add(cb.isFalse(root.get("ativo")));
             if (!responsaveisDoFiltro.isEmpty() || semResponsavel) {

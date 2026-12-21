@@ -1,5 +1,6 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.web.Buscas;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -104,7 +105,7 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "and (:planoId is null or k.planoComercialId = :planoId) "
             + "and (:forma = '' or (c.forma is not null and ((:forma = 'MANUAL' and c.provedor = 'MANUAL') "
             + "or (:forma = 'ONLINE' and c.provedor <> 'MANUAL')))) "
-            + "and (:busca = false or a.nomeBusca like :nome escape '\\') "
+            + "and (:busca = false or " + Buscas.SQL_SEM_ACENTO_ANTES + "a.nome" + Buscas.SQL_SEM_ACENTO_DEPOIS + " like :nome escape '\\') "
             + "and c.criadoEm >= :emissaoDe and c.criadoEm < :emissaoAte "
             + "and (:filtraPagamento = false or c.pagoEm between :pagoDe and :pagoAte) ";
 

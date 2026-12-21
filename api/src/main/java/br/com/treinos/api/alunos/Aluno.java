@@ -40,10 +40,6 @@ public class Aluno {
     @Column(nullable = false)
     private String nome;
 
-    /** Coluna gerada no banco (nome sem acento, em minúsculas), lida pela busca (V166). */
-    @Column(name = "nome_busca", insertable = false, updatable = false)
-    private String nomeBusca;
-
     private String email;
 
     private String objetivo;

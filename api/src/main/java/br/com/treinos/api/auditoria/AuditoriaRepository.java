@@ -1,4 +1,5 @@
 package br.com.treinos.api.auditoria;
+import br.com.treinos.api.web.Buscas;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.domain.Page;
@@ -7,8 +8,8 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.UUID;
 public interface AuditoriaRepository extends JpaRepository<RegistroAuditoria,UUID> {
-    /** Texto sem acento e em minúsculas, como {@code Buscas.semAcento} (mesmas letras da V045/V166), para colunas sem {@code *_busca}. */
-    String DE = "'ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ','AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn'";
+    /** Texto sem acento e em minúsculas, como {@code Buscas.semAcento} (mesmas letras de {@link Buscas}), para colunas sem {@code *_busca}. */
+    String DE = "'" + Buscas.DE + "','" + Buscas.PARA + "'";
     /**
      * Busca livre: o termo já sem acento ({@code padrao}, com {@code escape '\'}) e o que a lista mostra de cada evento. O objeto só
      * entra para o tipo que o leitor pode ver (as mesmas permissões de {@link ObjetoDaAuditoria#nomes}); a cobrança, cujo rótulo
@@ -30,7 +31,7 @@ public interface AuditoriaRepository extends JpaRepository<RegistroAuditoria,UUI
             + "or (:#{#b.web}=true and a.userAgent like '%Mozilla/%') "
             + "or (:#{#b.android}=true and a.userAgent not like '%Mozilla/%' and (a.userAgent like 'okhttp/%' or a.userAgent like 'Dalvik/%')) "
             + "or (:#{#b.ios}=true and a.userAgent not like '%Mozilla/%' and (a.userAgent like '%CFNetwork%' or a.userAgent like '%Darwin/%')) "
-            + "or (:#{#b.aluno}=true and a.entidade='ALUNO' and a.entidadeId in (select x.id from Aluno x where x.anonimizadoEm is null and x.nomeBusca like :#{#b.padrao} escape '\\')) "
+            + "or (:#{#b.aluno}=true and a.entidade='ALUNO' and a.entidadeId in (select x.id from Aluno x where x.anonimizadoEm is null and " + Buscas.SQL_SEM_ACENTO_ANTES + "x.nome" + Buscas.SQL_SEM_ACENTO_DEPOIS + " like :#{#b.padrao} escape '\\')) "
             + "or (:#{#b.questionario}=true and a.entidade='QUESTIONARIO' and a.entidadeId in (select x.id from Questionario x where lower(function('translate',x.nome," + DE + ")) like :#{#b.padrao} escape '\\')) "
             + "or (:#{#b.pasta}=true and a.entidade='PASTA' and a.entidadeId in (select x.id from PastaPlano x where lower(function('translate',x.titulo," + DE + ")) like :#{#b.padrao} escape '\\')) "
             + "or (:#{#b.perfil}=true and a.entidade='PERFIL' and a.entidadeId in (select x.id from Perfil x where lower(function('translate',x.nome," + DE + ")) like :#{#b.padrao} escape '\\')) "

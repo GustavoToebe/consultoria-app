@@ -161,7 +161,7 @@ public class Auditoria {
      * repetível (códigos em maiúsculas; outro formato = 400 {@code FILTRO_INVALIDO}, sem repetir o valor; até 100) e
      * {@code acaoExceto} repetível (mesmo formato, até 50): exclui essas ações, combinada com os demais filtros, e {@code busca}: texto
      * livre que contém-se, sem caixa nem acento, no resumo, no nome do autor, no nome do objeto (o que o leitor pode ver) e na origem;
-     * em branco é ignorada, mais de {@value #MAXIMO_BUSCA} caracteres = 400 {@code FILTRO_INVALIDO}. O termo nunca vai a log.
+     * em branco é ignorada, mais de {@value #MAXIMO_BUSCA} caracteres = 400 {@code FILTRO_INVALIDO}.
      */
     @Transactional(readOnly=true)
     public Pagina listar(LocalDate de,LocalDate ate,List<String> usuarioId,List<String> acao,List<String> acaoExceto,String busca,int pagina) {

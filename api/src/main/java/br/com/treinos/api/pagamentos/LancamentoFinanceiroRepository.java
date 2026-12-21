@@ -1,5 +1,6 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.web.Buscas;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -35,7 +36,7 @@ public interface LancamentoFinanceiroRepository extends JpaRepository<Lancamento
 
     String FILTRO = "l.data between :de and :ate and (:tipo is null or l.tipo = :tipo) "
             + "and (:filtraCategorias = false or lower(l.categoria) in :categorias) "
-            + "and (:busca = false or l.descricaoBusca like :texto escape '\\') ";
+            + "and (:busca = false or " + Buscas.SQL_SEM_ACENTO_ANTES + "l.descricao" + Buscas.SQL_SEM_ACENTO_DEPOIS + " like :texto escape '\\') ";
 
     /** As categorias já usadas (para o filtro), em ordem alfabética; até 200. */
     @Query("select distinct l.categoria from LancamentoFinanceiro l where l.categoria is not null order by l.categoria")

@@ -35,9 +35,6 @@ public class LancamentoFinanceiro {
     private LocalDate data;
     @Column(nullable = false)
     private String descricao;
-    /** Coluna gerada no banco (descrição sem acento, em minúsculas), lida pela busca (V166). */
-    @Column(name = "descricao_busca", insertable = false, updatable = false)
-    private String descricaoBusca;
     @Column(name = "valor_centavos", nullable = false)
     private long valorCentavos;
     @Enumerated(EnumType.STRING)

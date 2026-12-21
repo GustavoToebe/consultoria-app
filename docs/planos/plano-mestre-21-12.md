@@ -43,7 +43,7 @@ Fontes: `ANALISE_VIDEOS_vs_CONSULTORIA_APP.md` (fora do repositório, na pasta d
 | Onda | Frente | Origem | Plano | Depende de | Executa |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Terminar o que estava rodando | Pronto | planos copiados, worktrees criadas | 3e3b31300 (main) | worktree do app estava num checkout interrompido; restaurada |
-| 1 | Acabamento: busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil (conferir), auditoria | Em andamento | código A1 a A8 pronto (V166, V167); jest 19.403 verdes; e2e: 99 falhas em 30 specs de editor/dieta/carga (baseline da main sendo comparado); mvn verify precisa rodar de novo (Docker caiu) | 4d5567081 (WIP local, sem push) | A5 já existia. Não publicar antes do mvn verify e da comparação do e2e com a main |
+| 1 | Acabamento: busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil (conferir), auditoria | Em andamento | código A1 a A8 pronto (V166, campos alterados da auditoria); jest 19.403 verdes; e2e: 99 falhas em 30 specs de editor/dieta/carga (baseline da main sendo comparado); mvn verify precisa rodar de novo (Docker caiu) | 4d5567081 (WIP local, sem push) | A5 já existia. Não publicar antes do mvn verify e da comparação do e2e com a main |
 | 2A | Dicionário no colar, item manual conferido na biblioteca, arquivo no editor (o colar dieta já existe) | Item 3 (2ª parte) e extras | `colar-e-importar-treino-dieta-21-12.md` | 1 (rodapé) | `executor` + `executor-front` |
 | 3 | Cores dos tipos de série e modo daltônico | Extras | `cores-e-acessibilidade-21-12.md` | — | `executor` + `executor-front` |
 | A | Registro de treino: carga extra (P1) | Vídeos 15–16 | `registro-e-acompanhamento-21-12.md` | — | `executor` |
@@ -129,7 +129,7 @@ Memória da coordenadora (roteiro `roteiro-execucao-21-12.md`, seção J). Estad
 | Bloco | Plano | Estado | Último passo | Commit | Observação |
 | --- | --- | --- | --- | --- | --- |
 | 0 | preparação | Em andamento | planos copiados, worktrees | — | worktree do app estava em checkout interrompido (lock velho); restaurada |
-| 1 | ajustes-e-acabamento-21-12 | Em andamento | código pronto (WIP local `4d5567081`); `mvn verify` completo e e2e em verificação | — | V166 e V167 locais; a main não andou até 21/12 16h |
+| 1 | ajustes-e-acabamento-21-12 | Em andamento | código pronto (WIP local `4d5567081`); `mvn verify` completo e e2e em verificação | — | V166 local; a main não andou até 21/12 16h |
 | 11 | agua-meta-do-treinador-21-12 (roteiro: logo depois do Bloco 1, antes do Bloco 2; dependência: Bloco 1 Pronto) | Não iniciado | — | — | A1 a A6; `revisor` no contrato e na migration; migration só depois do merge da `origin/main`; não toca em pagamentos |
 | 2 | cores-e-acessibilidade-21-12 | Em andamento | regra pura, Marca, editores, aluno e sobras prontos; falta API (cor opcional em TipoDeSerie; OMITIR a chave quando nula: apps já instalados rejeitam `cor` no pacote) e e2e | 4d5567081 (WIP local, junto do Bloco 1) | depende do OTA do Gustavo para apps antigos |
 | 3 | registro-e-acompanhamento + academia-e-cargas-possiveis | Não iniciado | — | — | — |
@@ -150,7 +150,7 @@ Memória da coordenadora (roteiro `roteiro-execucao-21-12.md`, seção J). Estad
 - Worktrees: `consultoria-app-exec-21-12` (branch `exec-21-12`, WIP local `4d5567081`: Blocos 1 e 2 juntos, nada publicado depois do `3e3b31300`); `consultoria-app-financeiro` (branch `financeiro-21-12`, WIP `75cd3e997`: F1 e F2 API e tela, F3 API em andamento); `consultoria-app-pr371`, `-pr370`, `-pr360` (branches `pr-371`, `pr-370`, `pr-360`, merge da `origin/main` em andamento SEM commit; no pr360 há arquivos ainda em conflito; os agentes não terminaram); `consultoria-app-base` (main pura `7d2f40c8b`, para comparar o e2e).
 - PR #379 já atualizado com a `main` no GitHub (CI roda sozinha); falta conferir e fazer o merge.
 - Docker: o motor travou sob carga e foi reiniciado; conferir `docker ps` antes de qualquer `mvn`. O `AbstractIntegrationTest` já tem o Postgres sem durabilidade (`fsync=off`, `tmpfs`); rodar `mvn -B -q verify -DforkCount=3 -DreuseForks=true --fail-at-end` e registrar o tempo em `memory/otimizar-testes-front-e-back.md`.
-- Ordem seguinte: terminar verificação e publicar Blocos 1 e 2 (merge da `origin/main`, V168 em diante se as V166/V167 colidirem), Blocos 10 a 13 (Notas para ver, Metodologia, PRs, Abertura), depois 3 a 9. Financeiro (`financeiro-planos-e-lancamentos-21-12.md`) segue em paralelo: F3 precisa de revisor antes do commit.
+- Ordem seguinte: terminar verificação e publicar Blocos 1 e 2 (merge da `origin/main`, V168 em diante se a V166 colidir), Blocos 10 a 13 (Notas para ver, Metodologia, PRs, Abertura), depois 3 a 9. Financeiro (`financeiro-planos-e-lancamentos-21-12.md`) segue em paralelo: F3 precisa de revisor antes do commit.
 - Subagentes não sobrevivem ao reinício: relançar a partir desta tabela.
 
 
