@@ -3,9 +3,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { aguaDoAlunoParaTreinador, listarPlanos, metaDeAguaDoAluno, versaoPlano } from '../api/rotas';
 import type { ConteudoDieta, MetaDeAguaDoTreinador } from '../api/tipos';
-import { DIAS_DA_AGUA, resumoDaAgua, ultimosDiasDeAgua } from '../dominio/aguaDoDia';
+import { DIAS_DA_AGUA, litrosParaTela, resumoDaAgua, ultimosDiasDeAgua } from '../dominio/aguaDoDia';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
-import { numeroParaTela, somarDias } from '../dominio/formatos';
+import { somarDias } from '../dominio/formatos';
 import { barrasDaAgua } from '../dominio/graficoDaAgua';
 import { metaQueVale } from '../dominio/preferenciaDeAgua';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -68,7 +68,7 @@ export function CartaoAgua({ alunoId, comDieta, esticar = true }: {
   const semRegistro = !!dados && dados.dias.every((d) => d.aguaMl === null);
   // Só diz de onde vem a meta; nunca "não cumpriu" (sem marcação não é meta perdida).
   const notaDaMeta = !dados || !comDieta ? null
-    : vale?.fonte === 'DIETA' ? `Vem da dieta atual.${cadastroMl === null ? '' : ` A sua, de ${numeroParaTela(cadastroMl / 1000, 1)} L, vale quando a dieta não tiver.`}`
+    : vale?.fonte === 'DIETA' ? `Vem da dieta atual.${cadastroMl === null ? '' : ` A sua, de ${litrosParaTela(cadastroMl)}, vale quando a dieta não tiver.`}`
       : vale?.fonte === 'CADASTRO' ? 'Definida por você.'
         : 'Sem meta do treinador: vale a do aluno, se ele definiu uma.';
   const grafico = dados && !semRegistro ? barrasDaAgua(dados.dias, hoje, meta) : null;

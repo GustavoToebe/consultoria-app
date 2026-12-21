@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { definirMetaDeAgua, removerMetaDeAgua } from '../api/rotas';
 import type { MetaDeAguaDoTreinador } from '../api/tipos';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
+import { litrosParaTela } from '../dominio/aguaDoDia';
 import { AGUA_MAXIMA, AGUA_MINIMA, aguaValida } from '../dominio/dieta';
 import { mascaraDeNumero, numeroParaTela } from '../dominio/formatos';
 import { useAviso } from '../ui/Aviso';
@@ -75,7 +76,7 @@ export function FolhaMetaDeAgua({ alunoId, atual, dietaLitros, aoFechar, aoMudar
           motivo={erroDoCampo ? undefined : (motivo ?? undefined)} />
       </>}>
       {dietaLitros !== null ? (
-        <Alerta tom="atencao" texto={`A dieta atual já define a água (${numeroParaTela(dietaLitros, 1)} L); esta meta vale quando a dieta não tiver.`} />
+        <Alerta tom="atencao" texto={`A dieta atual já define a água (${litrosParaTela(Math.round(dietaLitros * 1000))}); esta meta vale quando a dieta não tiver.`} />
       ) : null}
       <CampoNumerico rotulo="Água por dia" sufixo="L" sufixoNaCaixa valor={litros} aoMudar={(v) => { setLitros(v); setErro(null); }} aoValidade={setLegivel}
         mascara={(t) => mascaraDeNumero(t, 1)} erro={erroDoCampo}

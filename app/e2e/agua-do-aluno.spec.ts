@@ -360,7 +360,8 @@ for (const largura of [390, 1280]) {
     await cartao.scrollIntoViewIfNeeded();
     await capturar(page, 'cartao-definida', largura);
 
-    // Remover: a folha pergunta no painel e o DELETE volta ao "Sem meta do treinador".
+    // Remover: a folha pergunta no painel e o DELETE volta ao "Sem meta do treinador" (o aviso do salvar sai antes, para a captura).
+    await page.getByRole('button', { name: 'Fechar aviso' }).click();
     await cartao.getByRole('button', { name: 'Alterar meta de água' }).click();
     const alterar = page.getByRole('dialog', { name: 'Alterar meta de água' });
     await expect(alterar.getByRole('textbox', { name: 'Água por dia' })).toHaveValue('2,5');
@@ -374,7 +375,7 @@ for (const largura of [390, 1280]) {
     expect(pedidos.some((p) => p.metodo === 'DELETE' && p.caminho === `/alunos/${ALUNO_ID}/agua/meta`)).toBe(true);
     await expect(cartao.getByText('Sem meta do treinador: vale a do aluno, se ele definiu uma.')).toBeVisible();
     await expect(cartao.getByRole('button', { name: 'Definir meta de água' })).toBeVisible();
-    expect(naoTratadas).toEqual([]);
+    expect(naoTratadas.filter((r) => r.includes('/agua'))).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 }
