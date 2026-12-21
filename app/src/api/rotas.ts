@@ -366,6 +366,8 @@ export const listarAuditoria = (filtro: {
   usuarioId?: readonly string[];
   acao?: readonly string[];
   acaoExceto?: readonly string[];
+  /** Busca livre (21/12): texto aparado; vazio não vai. */
+  busca?: string;
   pagina: number;
 }) => {
   const q = new URLSearchParams();

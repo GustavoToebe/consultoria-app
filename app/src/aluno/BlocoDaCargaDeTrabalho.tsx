@@ -9,10 +9,11 @@ import { textoDasPlacas, textoDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
 import { placasDaBase, textoDoUltimoRegistro } from '../dominio/telaDoExercicio';
 import { nomeDaUnidade, numeroDaCarga, textoDaCarga, textoDoPasso } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE, type ChaveDeIdentificacao } from '../tema/tokens';
+import type { CorDoTipoDeSerie, MarcadorDoTipo as Marcador } from '../dominio/coresDeSerie';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
 import { StepperDeCarga } from '../ui/AjusteDeCarga';
 import { Botao } from '../ui/Botao';
-import { useCorDaSerie } from '../ui/CamadaDaSerie';
+import { MarcadorDoTipo, useCorDaSerie } from '../ui/CamadaDaSerie';
 import { Folha } from '../ui/Folha';
 import { IconeBotao } from '../ui/IconeBotao';
 import { ListaComIcones } from '../ui/ListaComIcones';
@@ -45,9 +46,11 @@ function diaEMes(data: string): string {
  * Com a progressão já nas sugestões de hoje, a frase dela é a faixa âmbar na base do próprio bloco, aberto ou minimizado
  * (C04, 08/12: só dentro do "?" o aluno não via por que as séries sugerem mais que a última carga), sem cartão solto.
  */
-export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo, ultima, progressaoKg, aoMudarKg, placas, aoInformarPeso, nomeDoExercicio }: {
+export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, marcadorDoTipo = null, valorKg, passo, ultima, progressaoKg, aoMudarKg, placas, aoInformarPeso, nomeDoExercicio }: {
   tipoTrabalho: string;
-  corDoTipo: ChaveDeIdentificacao | null;
+  corDoTipo: CorDoTipoDeSerie | null;
+  /** Modo daltônico: letra e forma do tipo de trabalho, antes do selo. */
+  marcadorDoTipo?: Marcador | null;
   /** O que a pessoa digitou (ou `null`). */
   valorKg: number | null;
   passo: number | null;
@@ -83,7 +86,12 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
   const tom = useCorDaSerie(corDoTipo).categoria;
   const base = ultima?.carga ?? null;
   const [aberto, abrir] = useState(() => base == null);
-  const selo = <View><Selo texto={tipoTrabalho} categoria={tom ? { cor: tom.cor, fundo: tom.fundo } : undefined} /></View>;
+  const selo = (
+    <View style={marcadorDoTipo ? estilos.comMarcador : undefined}>
+      {marcadorDoTipo ? <MarcadorDoTipo marcador={marcadorDoTipo} tom={tom} /> : null}
+      <Selo texto={tipoTrabalho} categoria={tom ? { cor: tom.cor, fundo: tom.fundo } : undefined} />
+    </View>
+  );
   if (!aberto) {
     const vale = valorKg ?? base;
     const alterado = valorKg != null && valorKg !== base;
@@ -163,6 +171,7 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
 }
 
 const estilos = StyleSheet.create({
+  comMarcador: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   // Raio de bloco aberto da `TabelaDeBlocos` (14); o `overflow` recorta a faixa da progressão na base.
   moldura: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   bloco: { padding: espaco(1.5), gap: espaco(1) },

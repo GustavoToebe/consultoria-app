@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Meta de água que o treinador definiu no cadastro do aluno, sem precisar de dieta (V198,
+ * Meta de água que o treinador definiu no cadastro do aluno, sem precisar de dieta (V167,
  * {@code docs/planos/agua-meta-do-treinador-21-12.md}). Uma linha por aluno; sem linha = sem meta do treinador. É dado de
  * dieta: o valor nunca vai a log nem à auditoria, e some na anonimização e em "Excluir minha conta".
  */

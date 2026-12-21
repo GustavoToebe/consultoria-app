@@ -420,7 +420,7 @@ class AguaDoDiaIntegrationTest extends AbstractIntegrationTest {
         assertThat(contarPreferencias()).isZero();
     }
 
-    // ---------- meta do treinador no cadastro (V198) ----------
+    // ---------- meta do treinador no cadastro (V167) ----------
 
     @Test
     void treinadorDefineLeERemoveAMetaEOAlunoAVeSoParaLeitura() throws Exception {

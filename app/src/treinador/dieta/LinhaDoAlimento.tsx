@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { Alimento, ItemDieta, UnidadeAlimento } from '../../api/tipos';
 import { comKcalDosMacros, comQuantidadeDigitada, erroDaFibra, erroDaObservacaoDoItem, itemSemValor, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar, trocarAlimento } from '../../dominio/dieta';
 import { temMedida, textoDaQuantidade } from '../../dominio/medidaCaseira';
+import { sugestoesDaBiblioteca } from '../../dominio/sugestaoDeAlimento';
 import { comNovosSubstitutos, devolverSubstituto, type EscalaEmCurso, escalarNaEdicao } from '../../dominio/substitutos';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import { comNomeDeExibicao, nomeDaBiblioteca, nomeFoiAlterado } from '../../dominio/nomeDoAlimento';
@@ -36,6 +37,7 @@ import { FolhaAlimentos } from './FolhaAlimentos';
 import { FolhaMedidaCaseira } from './FolhaMedidaCaseira';
 import { FolhaNomeDoAlimento } from './FolhaNomeDoAlimento';
 import { LARGURA_EM_UMA_LINHA, ListaDeSubstitutos } from './ListaDeSubstitutos';
+import { SugestoesDoItemManual } from './SugestoesDoItemManual';
 import { CHEVRON, COLUNAS, COLUNAS_DE_VALOR, type ColunaDoItem, CONTORNO_DA_FAIXA, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
 
 interface Props {
@@ -248,6 +250,7 @@ export function LinhaDoAlimento(p: Props) {
         <View nativeID={idDoEditor} role="region" aria-label={`Editando ${item.nome || 'item sem nome'}`}>
           <EditorDoAlimento item={item} nome={nome} emTabela={emTabela} erroDaQuantidade={erroDaQuantidade} semValor={semValor} focarSaida={p.focarSaida} focarQuantidade={p.focarQuantidade}
             aoMudar={mudar} aoTrocar={p.aoTrocar} aoRemover={p.aoRemover} aoFechar={p.aoFechar}
+            sugestoes={<SugestoesDoItemManual sugestoes={sugestoesDaBiblioteca(item, p.biblioteca)} aoUsar={(a) => p.aoMudar(trocarAlimento(item, a))} />}
             salvarNaBiblioteca={item.manual && p.podeSalvarNaBiblioteca ? (
               <Botao tipo="secundario" rotulo="Salvar na biblioteca" desabilitado={semQuantidade || !item.nome.trim()}
                 aoTocar={() => setSalvarNaBiblioteca(true)} />
@@ -284,10 +287,12 @@ export function LinhaDoAlimento(p: Props) {
  * observação) e "Substitutos" (uma linha compacta por substituto: nome, quantidade logo depois e ✕); estreito, uma embaixo
  * da outra. Só arrumação: as contas e o que se grava são os de antes.
  */
-function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, focarSaida, aoMudar, aoTrocar, aoRemover, aoFechar, aoAbrirMedida, aoAdicionarSubstituto, aoRemoverSubstituto, biblioteca, salvarNaBiblioteca, focarQuantidade }: {
+function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, focarSaida, aoMudar, aoTrocar, aoRemover, aoFechar, aoAbrirMedida, aoAdicionarSubstituto, aoRemoverSubstituto, biblioteca, salvarNaBiblioteca, sugestoes, focarQuantidade }: {
   item: ItemDieta; nome: string; emTabela: boolean; erroDaQuantidade: string | null; semValor: boolean; focarSaida?: number;
   aoMudar: (parcial: Partial<ItemDieta>) => void; aoTrocar?: () => void; aoRemover: () => void; aoFechar: () => void;
   salvarNaBiblioteca?: ReactNode;
+  /** A2 (21/12): o item manual parece com alimentos da biblioteca; "Usar este alimento" liga o item a um deles. */
+  sugestoes?: ReactNode;
   focarQuantidade?: boolean;
   aoAbrirMedida: () => void; aoAdicionarSubstituto?: () => void; aoRemoverSubstituto: (indice: number) => void;
   /** Para o "Recalcular pelas calorias" achar o alimento de cada substituto. */
@@ -419,6 +424,7 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, fo
         )}
       </View>
       {saidas}
+      {sugestoes}
       {salvarNaBiblioteca}
       <View testID="colunas-do-alimento" onLayout={aoMedir} style={[estilos.colunas, lado ? estilos.colunasAoLado : null]}>
         {quanto}

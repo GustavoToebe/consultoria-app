@@ -64,16 +64,26 @@ public record ConfiguracaoConsultoria(
      * o exibido. {@code cargaPadrao} e {@code esforcoPadrao} são o que o editor sugere ao criar a série;
      * {@code regraPercentuais} (só {@code PREPARACAO}): chave = quantas séries de preparação há no exercício
      * ("1" a "10"), valor = o percentual de cada uma, em ordem. {@code explicacao} é o que o aluno lê ao tocar no tipo.
+     * {@code cor} (opcional, {@code #RRGGBB}) é a cor escolhida pelo treinador; a chave sai do JSON quando nula, porque o
+     * pacote offline dos apps já instalados recusa chave desconhecida.
      */
     public record TipoDeSerie(String codigo, String nome, Papel papel, Repeticoes repeticoes, Carga cargaPadrao,
                               Esforco esforcoPadrao, Map<String, List<Faixa>> regraPercentuais,
                               String explicacao,
                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-                              Boolean somenteGuia) {
+                              Boolean somenteGuia,
+                              @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                              String cor) {
 
         public TipoDeSerie(String codigo, String nome, Papel papel, Repeticoes repeticoes, Carga cargaPadrao,
                            Esforco esforcoPadrao, Map<String, List<Faixa>> regraPercentuais, String explicacao) {
-            this(codigo, nome, papel, repeticoes, cargaPadrao, esforcoPadrao, regraPercentuais, explicacao, null);
+            this(codigo, nome, papel, repeticoes, cargaPadrao, esforcoPadrao, regraPercentuais, explicacao, null, null);
+        }
+
+        public TipoDeSerie(String codigo, String nome, Papel papel, Repeticoes repeticoes, Carga cargaPadrao,
+                           Esforco esforcoPadrao, Map<String, List<Faixa>> regraPercentuais, String explicacao,
+                           Boolean somenteGuia) {
+            this(codigo, nome, papel, repeticoes, cargaPadrao, esforcoPadrao, regraPercentuais, explicacao, somenteGuia, null);
         }
 
         /** Aquecimento e preparação são só guia por padrão (sem registro de carga); {@code false} pede o registro. */
@@ -99,6 +109,9 @@ public record ConfiguracaoConsultoria(
 
     /** Código de um tipo de série: letras maiúsculas, dígitos e sublinhado, de 1 a 30. Espelho em {@code dominio/tiposDeSerie.ts}. */
     private static final Pattern CODIGO_DO_TIPO = Pattern.compile("[A-Z0-9_]{1,30}");
+
+    /** Cor de um tipo de série: {@code #RRGGBB}. Espelho em {@code dominio/coresDeSerie.ts}. */
+    private static final Pattern COR_DO_TIPO = Pattern.compile("#[0-9A-Fa-f]{6}");
 
     /** Nomes que são técnica, não tipo de série, na forma de {@link #chaveDeTipo}. Espelho em {@code dominio/tiposDeSerie.ts}. */
     public static final Set<String> NOMES_DE_TECNICA = Set.of("cluster", "rest pause", "restpause", "drop set", "dropset",
@@ -319,6 +332,9 @@ public record ConfiguracaoConsultoria(
                 throw new BadRequestException("Só guia vale apenas para aquecimento e preparação (" + nome + ").");
             }
             regra(t, nome);
+            if (t.cor() != null && !COR_DO_TIPO.matcher(t.cor()).matches()) {
+                throw new BadRequestException("Cor de " + nome + ": use o formato #RRGGBB.");
+            }
             if (t.explicacao() != null && t.explicacao().length() > 500) {
                 throw new BadRequestException("Explicação de " + nome + " com no máximo 500 caracteres.");
             }

@@ -1,17 +1,21 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import { corDeIdentificacaoDoTipo, type CorDoTipoDeSerie } from '../../dominio/coresDeSerie';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, RAIO_CONTROLE, type ChaveDeIdentificacao } from '../../tema/tokens';
+import { espaco, fontes, RAIO_CONTROLE, type CorDeIdentificacao } from '../../tema/tokens';
 import { elementoDaWeb } from '../../ui/FaixaRolavel';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 
-/** Uma contagem do cabeçalho: o texto ("7 sessões"), o ícone e a cor de identificação (categoria, nunca situação). */
+/**
+ * Uma contagem do cabeçalho: o texto ("7 sessões"), o ícone e a cor de identificação (categoria, nunca situação): uma chave da
+ * paleta ou, no "N de trabalho", a cor do Working set do treinador (HEX derivado para o tema, `corDeIdentificacaoDoTipo`).
+ */
 export interface Contagem {
   texto: string;
   Icone: LucideIcon;
-  cor: ChaveDeIdentificacao;
+  cor: CorDoTipoDeSerie;
   /** Explica o número ("Séries de trabalho (Working set)"): dica do mouse na web e parte do nome acessível. */
   dica?: string;
 }
@@ -22,9 +26,14 @@ export interface Contagem {
  * séries, de trabalho), nunca se ele é bom ou ruim: nada de `sucesso`, `atencao` ou `perigo` aqui. Com `dica` (11/12, o
  * "9 de trabalho"), a dica vai no `title` do nó (o react-native-web não repassa `title`) e o leitor ouve "texto, dica".
  */
+/** O tom da contagem no tema em uso (o HEX com o contraste alto, como a série do tipo). */
+function useTomDaContagem(cor: CorDoTipoDeSerie): CorDeIdentificacao | undefined {
+  const { cores, variante, identificacao, preferencias } = useTema();
+  return corDeIdentificacaoDoTipo(cor, identificacao, cores, variante, preferencias?.contraste === 'ALTO') ?? undefined;
+}
+
 export function SeloContagem({ texto, Icone, cor, dica }: Contagem) {
-  const { identificacao } = useTema();
-  const selo = <Selo texto={texto} Icone={Icone} categoria={identificacao[cor]} />;
+  const selo = <Selo texto={texto} Icone={Icone} categoria={useTomDaContagem(cor)} />;
   if (!dica) return selo;
   // Como o selo da série no Prescrito: o selo sai da leitura e o leitor ouve o texto com a dica, uma vez só.
   return (
@@ -61,8 +70,10 @@ export function partesDaContagem(texto: string): [numero: string, rotulo: string
 
 /** Uma coluna da faixa: fundo tingido e texto na cor de identificação (o par do `Selo categoria`, contraste já conferido). */
 function ColunaDeContagem({ texto, Icone, cor, dica }: Contagem) {
-  const { identificacao } = useTema();
-  const { cor: tinta, fundo } = identificacao[cor];
+  const { cores } = useTema();
+  const tom = useTomDaContagem(cor);
+  const tinta = tom?.cor ?? cores.texto;
+  const fundo = tom?.fundo ?? cores.superficie2;
   const [numero, rotulo, numeroPrimeiro] = partesDaContagem(texto);
   const pequeno = rotulo ? <Texto style={[estilos.rotuloDaColuna, { color: tinta }]}>{rotulo}</Texto> : null;
   // O texto inteiro num nó só, na ordem do selo ("15\nde trabalho", "Cardio\n20 min"): o leitor e a busca por texto leem

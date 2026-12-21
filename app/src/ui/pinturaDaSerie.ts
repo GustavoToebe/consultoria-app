@@ -1,5 +1,6 @@
+import { corDeIdentificacaoDoTipo, type CorDoTipoDeSerie } from '../dominio/coresDeSerie';
 import type { CorDasSeries } from '../dominio/preferencias';
-import { contraste, misturar, type ChaveDeIdentificacao, type CorDeIdentificacao, type Cores, type VarianteDoTema } from '../tema/tokens';
+import { contraste, luminancia, misturar, type ChaveDeIdentificacao, type CorDeIdentificacao, type Cores, type VarianteDoTema } from '../tema/tokens';
 import { superficiePintada, type SuperficiePintada } from './superficiePintada';
 
 /**
@@ -34,18 +35,25 @@ export interface PinturaDaSerie {
 }
 
 /**
- * A cor de uma série pela preferência "Cor das séries": a do tipo (`identificacao[chave]`) ou, em "Cor de ação", a de ação
- * da pessoa para todas. `categoria` é a cor do selo do tipo: só no modo do tipo (no de ação o selo fica neutro e o tipo
- * se lê pelo nome). Série sem cor de tipo ("Outro", cardio) fica sem cor nos dois modos.
+ * A cor de uma série pela preferência "Cor das séries": a do tipo ou, em "Cor de ação", a de ação da pessoa para todas.
+ * `cor` é o que sai de `corDoTipoDeSerie`: chave da paleta (`identificacao[chave]`) ou o HEX do treinador, derivado para o
+ * tema (`corDeIdentificacaoDoTipo`). `categoria` é a cor do selo do tipo: só no modo do tipo (no de ação o selo fica neutro
+ * e o tipo se lê pelo nome). Série sem cor de tipo ("Outro", cardio) fica sem cor nos dois modos. Sem `variante`, ela sai
+ * da `superficie` (só o escuro deriva diferente).
  */
 export function corDaSerie(
   modo: CorDasSeries,
-  chave: ChaveDeIdentificacao | null | undefined,
+  cor: CorDoTipoDeSerie | null | undefined,
   identificacao: Record<ChaveDeIdentificacao, CorDeIdentificacao> | undefined,
-  cores: Pick<Cores, 'acao'>,
+  cores: Cores,
+  variante?: VarianteDoTema,
+  contrasteAlto = false,
 ): { cor: string | null; categoria: CorDeIdentificacao | null } {
-  if (!chave || !identificacao) return { cor: null, categoria: null };
-  return modo === 'ACAO' ? { cor: cores.acao, categoria: null } : { cor: identificacao[chave].cor, categoria: identificacao[chave] };
+  if (!cor || !identificacao) return { cor: null, categoria: null };
+  if (modo === 'ACAO') return { cor: cores.acao, categoria: null };
+  const doTema = variante ?? (luminancia(cores.superficie) < 0.5 ? 'escuro' : 'claro');
+  const categoria = corDeIdentificacaoDoTipo(cor, identificacao, cores, doTema, contrasteAlto);
+  return { cor: categoria?.cor ?? null, categoria };
 }
 
 export function pinturaDaSerie(

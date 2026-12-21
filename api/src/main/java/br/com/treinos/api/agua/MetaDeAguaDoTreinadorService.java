@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A meta de água que o treinador define para o aluno sem depender da dieta (V198). Quem escreve trava o aluno
+ * A meta de água que o treinador define para o aluno sem depender da dieta (V167). Quem escreve trava o aluno
  * ({@code buscarParaAlterar}): 404 de outra consultoria, 409 se anonimizado, e serializa dois PUT que criariam a mesma linha.
  * Faixa de 100 a 20.000 ml (o teto da dieta); fora dela, 422 no campo {@code metaMl} sem repetir o valor. Auditoria só quando
  * muda, com resumo fixo (nunca o valor).

@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, Ellipsis, HeartPulse, Link2, NotebookTabs, Penci
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import type { Sessao } from '../../api/tipos';
+import type { Configuracao, Sessao } from '../../api/tipos';
 import { diaETipoDaSessao } from '../../dominio/abasDasSessoes';
 import { DIAS_CURTOS, TIPOS_SESSAO } from '../../dominio/editorTreino';
 import { useTema } from '../../tema/TemaProvider';
@@ -55,6 +55,8 @@ interface Props {
   totais?: TotaisDaSessao;
   /** Simples com a sessão toda simples (`sessaoTodaSimples`): os totais sem o "N de trabalho". */
   semTrabalho?: boolean;
+  /** Metodologia do plano: a cor do Working set no "N de trabalho" (sem ela, a padrão). */
+  config?: Configuracao | null;
   /** Conteúdo logo abaixo da faixa (a faixa compacta do resumo abaixo de 1600 px); os totais já estão no cabeçalho. */
   resumo?: ReactNode;
   /** Há erro num campo da própria sessão (nome, tipo...): "Editar sessão" fica aberto para o campo estar à vista. */
@@ -76,7 +78,7 @@ interface Props {
  * exercícios e, no fim, adicionar exercício, cardio, modelos e criar grupo. A sessão não tem moldura, só a faixa do título.
  */
 export function CartaoSessao(p: Props) {
-  const { cores, marca, bordas } = useTema();
+  const { cores, marca, bordas, preferencias } = useTema();
   const { width } = useWindowDimensions();
   const largo = width >= LARGURA_MENU_LATERAL;
   const s = p.sessao;
@@ -102,7 +104,7 @@ export function CartaoSessao(p: Props) {
           titulo={titulo}
           resumo={diaETipoDaSessao(s)}
           // 11/12: os totais em selos depois de "Segunda · Treino" (o mesmo desenho das Sessões e do Resumo da sessão).
-          contagens={p.totais ? <LinhaDeContagens rotulo="Totais da sessão" contagens={contagensDaSessao(p.totais, p.semTrabalho)} /> : undefined}
+          contagens={p.totais ? <LinhaDeContagens rotulo="Totais da sessão" contagens={contagensDaSessao(p.totais, p.semTrabalho, p.config, preferencias)} /> : undefined}
           selo={p.comProblema && !p.leitura ? { texto: 'Corrigir', tipo: 'perigo' } : undefined}
           // Com os botões de texto, no celular as ações descem para a linha de baixo em vez de apertar o título.
           acoesJuntas={largo}

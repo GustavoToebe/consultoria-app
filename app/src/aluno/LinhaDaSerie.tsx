@@ -113,7 +113,7 @@ export function LinhaDaSerie({
   /** Ultima carga de trabalho do exercicio antes desta data (a regra de progressao compara com ela). */
   ultimaDoExercicioAnterior?: { carga: number | null; repeticoes: number | null } | null;
 }) {
-  const { cores } = useTema();
+  const { cores, preferencias } = useTema();
   const unidade = useUnidadeDeCarga();
   const [cargaInvalida, setCargaInvalida] = useState(false);
   const [repsInvalidas, setRepsInvalidas] = useState(false);
@@ -151,7 +151,7 @@ export function LinhaDaSerie({
   const s = calculada.serie;
   const numero = indice + 1;
   const textos = textosDaSerie(s, { tipoTrabalho, semCarga, metodologia, descansoPorSerie: descansoNaSerie, unidade });
-  const selos = selosDaSerie(s, metodologia);
+  const selos = selosDaSerie(s, metodologia, preferencias);
   const meta = metaDaLinhaDaSerie(s);
   const pausa = s.tecnica?.pausaSegundos != null && s.tecnica.pausaSegundos > 0 ? s.tecnica.pausaSegundos : null;
 

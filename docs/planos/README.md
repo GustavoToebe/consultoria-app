@@ -19,10 +19,14 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Ajustes e acabamento da lista de 21/12](ajustes-e-acabamento-21-12.md) · Planejando. Busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil, auditoria.
 - [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
 - [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Planejando.
+- [Água: meta definida pelo treinador, sem dieta](agua-meta-do-treinador-21-12.md) · Planejando.
+- [App do aluno: tela Acesso pausado](acesso-pausado-do-aluno-21-12.md) · Planejando.
 - [Exames de sangue](exames-de-sangue-21-12.md) · Planejando. Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
 - [Central de notificações](central-de-notificacoes-21-12.md) · Planejando. Sino, painel e comunicados da Central para treinador e aluno, integrando as novidades que já existem.
 - [Overtraining Pay: prazos e taxas](overtraining-pay-taxas-21-12.md) · Planejando. Folha de taxas com simulação; as taxas vêm da tabela `taxa_asaas` que já existe na Central.
 - [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Planejando. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
+- [Notas para ver (painel do treinador)](notas-para-ver-21-12.md) · Planejando. Ordem por data, nota inteira, dor primeiro, agrupar por aluno, marcar como vista para a equipe.
+- [Metodologia: leitura e editor reorganizados](metodologia-leitura-21-12.md) · Planejando. Itens na largura toda, chips dos parâmetros, ícones, colunas pelo conteúdo e cartão Geral em grade.
 - [Carregamento e abertura](carregamento-e-abertura-21-12.md) · Em andamento. Abertura de ~1 s (5 variações) e tela de carregamento (5 variações) na web (HTML do `index.html`) e no celular (porte RN); splash nativa do Android fica com o Gustavo.
 
 ## Noite de 16/11
@@ -155,7 +159,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Marcar alimentos da dieta (aluno) e barra de calorias do dia: check por item/refeição/substituto, preferência, lembrete, adesão no cartão do treinador | [marcar-alimentos-da-dieta-18-12.md](marcar-alimentos-da-dieta-18-12.md) | main (PR da branch `feat/marcar-alimentos-da-dieta`) | Entregue | 18/12/2026 |
 | Marcar a dieta por refeição (substitui a marcação por alimento): check no cabeçalho, barra e lembrete por refeição, adesão "18 de 21 refeições" | [marcar-por-refeicao-18-12.md](marcar-por-refeicao-18-12.md) | branch `feat/marcar-por-refeicao` | Em PR | 18/12/2026 |
 | Água do dia configurável (recipientes, lista do dia, meta do aluno): V165, preferência por aluno e marcações do dia | [agua-recipientes-18-12.md](agua-recipientes-18-12.md) | branch `feat/agua-recipientes` | Em andamento | 18/12/2026 |
-| Água: meta definida pelo treinador no cadastro do aluno, sem precisar de dieta (V198 provisória; dieta > treinador > aluno) | [agua-meta-do-treinador-21-12.md](agua-meta-do-treinador-21-12.md) | branch `agua-21-12` | Em andamento | 21/12/2026 |
+| Água: meta definida pelo treinador no cadastro do aluno, sem precisar de dieta (V167; dieta > treinador > aluno) | [agua-meta-do-treinador-21-12.md](agua-meta-do-treinador-21-12.md) | branch `agua-21-12` | Em andamento | 21/12/2026 |
 | Dias de treino do aluno (18/12, pedido de aluno): o mapa anual vira calendário do mês (segunda a domingo, "‹ Dezembro 2026 ›", estados com ✓/◐, hoje, futuro, dia previsto, dia tocado com "Ver no Histórico") | [calendario-do-mes-18-12.md](calendario-do-mes-18-12.md) | branch `feat/calendario-do-mes` | Em andamento | 18/12/2026 |
 | Editor da pasta (18/12): Treino/Dieta/Mobilidade trocam sem perguntar e voltam como estavam (rascunhos só em memória), bolinha "Alterações não salvas", "Publicar alterações (N)" com seleção e resultado item a item, janela única "Sair sem salvar?" ao sair da pasta | [editor-da-pasta-18-12.md](editor-da-pasta-18-12.md) | branch `feat/editor-da-pasta` | Em PR | 18/12/2026 |
 | Substitutos do item da dieta (18/12): bloco em colunas alinhadas "Substitutos · N de 6", arrastar para reordenar, remover com Desfazer, aviso de parecido; "Adicionar substituto" com seleção múltipla na mesma folha do Trocar | [substitutos-multiselect-18-12.md](substitutos-multiselect-18-12.md) | branch `feat/substitutos-multiselect` | Em andamento | 18/12/2026 |

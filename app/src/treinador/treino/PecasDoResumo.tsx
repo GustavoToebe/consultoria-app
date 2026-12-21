@@ -1,12 +1,14 @@
 import { StyleSheet, View } from 'react-native';
 
-import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
+import type { Configuracao } from '../../api/tipos';
 import { minutosDoCardio, SEM_GRUPO, textoDoCardioPorTipo, textoSemDuracao, type CardioDoResumo, type GrupoNoResumo, type ResumoDoTreino } from '../../dominio/volumeDoTreino';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
+import { MarcadorDoTipo } from '../../ui/CamadaDaSerie';
+import { useCorDosTipos } from '../../ui/useCorDosTipos';
 
 /**
  * As peças do "Resumo da sessão" que o "Resumo da semana" repete (11/12, pedido do Saraiva): os ladrilhos das séries por
@@ -18,20 +20,22 @@ import { Texto } from '../../ui/Texto';
  * Séries por tipo em ladrilhos com o número grande, pintados na cor do tipo (cartão de indicador pintado, 23/11,
  * `ui/superficiePintada`; tipo sem cor fica neutro). `coluna`: dois por linha (a coluna fixa do resumo, o bloco da semana).
  */
-export function SeriesPorTipo({ porTipo, coluna }: { porTipo: ResumoDoTreino['porTipo']; coluna?: boolean }) {
-  const { cores, identificacao, variante } = useTema();
+export function SeriesPorTipo({ porTipo, config, coluna }: { porTipo: ResumoDoTreino['porTipo']; config?: Configuracao | null; coluna?: boolean }) {
+  const { cores, variante } = useTema();
+  const corDosTipos = useCorDosTipos(config);
   if (!porTipo.length) return <Texto variante="suave">—</Texto>;
   return (
     <View style={estilos.tipos}>
       {porTipo.map((t) => {
-        const chave = corDoTipoDeSerie(t.codigo, null);
-        const cor = chave ? identificacao[chave].cor : null;
+        const { categoria, marcador } = corDosTipos.doResumo(t.codigo);
+        const cor = categoria?.cor ?? null;
         const p = cor ? superficiePintada(cor, cores.superficie2, variante, cores) : null;
         return (
           <View key={t.codigo} style={[estilos.tipo, coluna ? estilos.tipoEmColuna : null, { borderColor: p?.borda ?? cores.divisor }, p ? fundoPintado(p) : { backgroundColor: cores.superficie2 }]}
             accessible accessibilityLabel={`${t.nome || t.codigo}: ${t.quantidade}`}>
             <View style={estilos.cabecaDoTipo}>
-              {cor ? <View style={[estilos.bolinha, { backgroundColor: cor, boxShadow: `0px 0px 10px ${cor}` }]} /> : null}
+              {marcador && categoria ? <MarcadorDoTipo marcador={marcador} tom={categoria} />
+                : cor ? <View style={[estilos.bolinha, { backgroundColor: cor, boxShadow: `0px 0px 10px ${cor}` }]} /> : null}
               <Texto variante="pequeno" numberOfLines={1} style={estilos.flexivel}>{t.nome || t.codigo}</Texto>
             </View>
             <Texto numerico cor={p?.texto} style={estilos.numeroDoTipo}>{t.quantidade}</Texto>

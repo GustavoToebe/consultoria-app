@@ -33,7 +33,7 @@ const SECOES_DO_ALUNO = ['Tema e cores', 'Leitura', 'Navegador e app', 'Layout',
 const BARRA = 'Barra do treino dentro do app';
 /** Linhas que só existem no Android (ou no celular, a Vibração): na web não aparecem, nem desabilitadas. */
 const SO_NO_CELULAR = ['Notificação do treino em andamento', 'Mostrar carga e repetições na tela de bloqueio', 'Botão Concluir série na notificação', 'Aviso de fim do descanso', 'Som do aviso', 'Vibração'];
-const NOMES = ['Tema', 'Cor de ação', 'Tamanho do texto', 'Contraste', 'Bordas reforçadas', 'Animações', 'Largura do conteúdo', 'Detalhes abrem', 'Unidade da carga', 'Mostrar gráficos', 'Prévia do aluno no editor de séries', 'Barras de rolagem escuras'];
+const NOMES = ['Tema', 'Cor de ação', 'Tamanho do texto', 'Contraste', 'Bordas reforçadas', 'Modo daltônico', 'Animações', 'Largura do conteúdo', 'Detalhes abrem', 'Unidade da carga', 'Mostrar gráficos', 'Prévia do aluno no editor de séries', 'Barras de rolagem escuras'];
 const PREVIA_NO_EDITOR = 'Prévia do aluno no editor de séries';
 /**
  * Colunas esperadas (área ao lado do menu de 240 px): 1040 e 1126 são normais (2), 1680 é larga com colunas de ~800 (2), 2320
@@ -376,6 +376,7 @@ for (const largura of [390, 1280]) {
     await opcao(page, 'Tamanho do texto', 'Grande. 125% do original').click();
     await opcao(page, 'Contraste', 'Alto').click();
     await page.getByRole('switch', { name: 'Bordas reforçadas' }).click();
+    await page.getByRole('switch', { name: 'Modo daltônico' }).click();
     await opcao(page, 'Animações', 'Reduzir').click();
     // Layout.
     await opcao(page, 'Largura do conteúdo', 'Limitada').click();
@@ -389,7 +390,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('switch', { name: 'Barras de rolagem escuras' }).click();
     await page.getByRole('switch', { name: AVISO }).click();
     await expect.poll(() => atencao).toBe(false);
-    const esperado = { tema: 'OCEANO', corDeAcao: 'AZUL', corDeAcaoPersonalizada: '#1E3A8A', tamanhoTexto: 'GRANDE', contraste: 'ALTO', bordasReforcadas: true, movimento: 'REDUZIDO', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_ABERTA', unidadeDeCarga: 'lb', graficos: false, barrasEscuras: false };
+    const esperado = { tema: 'OCEANO', corDeAcao: 'AZUL', corDeAcaoPersonalizada: '#1E3A8A', tamanhoTexto: 'GRANDE', contraste: 'ALTO', bordasReforcadas: true, modoDaltonico: true, movimento: 'REDUZIDO', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_ABERTA', unidadeDeCarga: 'lb', graficos: false, barrasEscuras: false };
     await expect.poll(() => gravadas(page)).toMatchObject(esperado);
 
     // Recarregar: tudo continua escolhido.
@@ -401,6 +402,7 @@ for (const largura of [390, 1280]) {
     await expect(opcao(page, 'Tamanho do texto', 'Grande. 125% do original')).toHaveAttribute('aria-checked', 'true');
     await expect(opcao(page, 'Contraste', 'Alto')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('switch', { name: 'Bordas reforçadas' })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Modo daltônico' })).toBeChecked();
     await expect(opcao(page, 'Animações', 'Reduzir')).toHaveAttribute('aria-checked', 'true');
     await expect(opcao(page, 'Largura do conteúdo', 'Limitada')).toHaveAttribute('aria-checked', 'true');
     await expect(opcao(page, 'Detalhes abrem', 'No centro')).toHaveAttribute('aria-checked', 'true');
@@ -419,7 +421,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Restaurar padrão' }).click();
     await page.getByRole('alertdialog', { name: 'Restaurar as preferências?' }).getByRole('button', { name: 'Restaurar', exact: true }).click();
     await expect(page.getByText('Preferências restauradas.')).toBeVisible();
-    await expect.poll(() => gravadas(page)).toMatchObject({ tema: 'CONSULTORIA', corDeAcao: 'INDIGO', corDeAcaoPersonalizada: null, tamanhoTexto: 'PADRAO', contraste: 'PADRAO', bordasReforcadas: false, larguraConteudo: 'AUTOMATICA', unidadeDeCarga: 'kg', graficos: true });
+    await expect.poll(() => gravadas(page)).toMatchObject({ tema: 'CONSULTORIA', corDeAcao: 'INDIGO', corDeAcaoPersonalizada: null, tamanhoTexto: 'PADRAO', contraste: 'PADRAO', bordasReforcadas: false, modoDaltonico: false, larguraConteudo: 'AUTOMATICA', unidadeDeCarga: 'kg', graficos: true });
     await expect(opcao(page, 'Cor de ação', 'Índigo. Padrão')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true })).toHaveAttribute('aria-checked', 'false');
     expect(errosDaPagina).toEqual([]);
