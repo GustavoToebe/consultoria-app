@@ -472,42 +472,35 @@ for (const [largura, onde] of [[1024, 'menu aberto'], [911, 'trilho']] as const)
   });
 }
 
-test('PC (1280) e trilho (900): as novidades não vistas aparecem no item do menu da conta e no cartão (número aberto, ponto recolhido e no trilho), e o nome diz quantas', async ({ page }) => {
+test('PC (1280) e trilho (900): as não lidas do sino (aqui as 4 novidades não vistas) contam só no item Início (número aberto, ponto recolhido e no trilho); o cartão da conta e o item Novidades não contam mais', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, 900, TODAS, {}, { revisar: 0, novas: 0 }, '/treinador/numeros', NOVIDADES_NAO_VISTAS);
   const conta = botaoDaConta(page);
-  const nome = `Conta de ${TREINADOR.nome}, 4 novidades`;
-  const item = menuDaConta(page).getByRole('menuitem', { name: 'Novidades, 4 não vistas', exact: true });
-  const conferirItem = async (captura: string) => {
-    await conta.click();
-    await expect(item).toBeVisible();
-    await expect(item.getByText('4', { exact: true })).toBeVisible();
-    const caixa = (await menuDaConta(page).boundingBox())!;
-    expect(caixa.y).toBeGreaterThanOrEqual(0);
-    expect(caixa.y + caixa.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-    await page.screenshot({ path: test.info().outputPath(captura) });
-    await page.keyboard.press('Escape');
-  };
-  // Menu aberto: o número ao lado do nome, sem o ponto.
-  await expect(conta).toHaveAccessibleName(nome);
-  await expect(conta.getByText('4', { exact: true })).toBeVisible();
+  // N4 (21/12): o sino mora no cabeçalho do Início (o topo do menu não cabe um terceiro ícone); fora dele, o item Início conta.
+  const inicio = menu(page).getByRole('link', { name: /^Início/ });
+  const item = menuDaConta(page).getByRole('menuitem', { name: 'Novidades', exact: true });
+  await expect(menu(page).getByRole('link', { name: 'Início, 4 notificações não lidas', exact: true })).toBeVisible();
+  await expect(inicio.getByText('4', { exact: true })).toBeVisible();
+  await expect(conta).toHaveAccessibleName(`Conta de ${TREINADOR.nome}`);
   expect(await temPonto(conta)).toBe(false);
-  await conferirItem('menu-conta-novidades-1280.png');
-  // Minimizado: só o ponto no avatar; o nome continua dizendo quantas.
+  await page.screenshot({ path: test.info().outputPath('menu-inicio-conta-1280.png') });
+  await conta.click();
+  await expect(item).toBeVisible();
+  await expect(item.getByText('4', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // Minimizado e trilho: o ponto no Início, sem número.
   await menu(page).getByRole('button', { name: 'Recolher barra lateral' }).click();
-  await expect(conta).toHaveAccessibleName(nome);
-  await expect(conta.getByText('4', { exact: true })).toHaveCount(0);
-  expect(await temPonto(conta)).toBe(true);
-  await conferirItem('menu-conta-novidades-minimizado-1280.png');
+  await expect(inicio.getByText('4', { exact: true })).toHaveCount(0);
+  expect(await temPonto(inicio)).toBe(true);
   await menu(page).getByRole('button', { name: 'Expandir barra lateral' }).click();
-  // Trilho do tablet: o ponto e o rótulo "Conta".
   await page.setViewportSize({ width: 900, height: 720 });
-  await expect(conta).toContainText('Conta');
-  await expect(conta).toHaveAccessibleName(nome);
-  await expect(conta.getByText('4', { exact: true })).toHaveCount(0);
-  expect(await temPonto(conta)).toBe(true);
-  await conferirItem('menu-conta-novidades-trilho-900.png');
-  // A tela de Novidades aberta pelo item fica marcada no item e no cartão.
+  await expect(inicio).toBeVisible();
+  expect(await temPonto(inicio)).toBe(true);
+  expect(await temPonto(conta)).toBe(false);
+  // No Início, o sino no cabeçalho, com o nome dizendo quantas.
   await page.setViewportSize({ width: 1280, height: 900 });
+  await inicio.click();
+  await expect(page.getByRole('button', { name: '4 notificações não lidas', exact: true })).toBeVisible();
+  // A tela de Novidades aberta pelo item fica marcada no item e no cartão.
   await conta.click();
   await item.click();
   await expect(page).toHaveURL(/\/treinador\/novidades$/);
