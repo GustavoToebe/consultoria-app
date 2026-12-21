@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import type { ControleDeFotos, ItemDeFoto } from '../../aluno/atualizacao/fotos/ControleDeFotos';
+import type { ControleDeFotos, ErroDaFoto, ItemDeFoto } from '../../aluno/atualizacao/fotos/ControleDeFotos';
 import { escolherFotos, FotoRecusada, type OrigemDaFoto } from '../../aluno/atualizacao/fotos/prepararFoto';
 import type { RespostasAtualizacao } from '../../api/tipos';
 import { idsDeFotos, TEXTO_FOTOS_INDISPONIVEIS, vagasDeFoto } from '../../dominio/fotosAtualizacao';
@@ -37,6 +37,8 @@ interface Entrada {
 export function useFotosDaAnamnesePublica({ codigo, habilitado, editavel, ler, aplicar, aoLinkInvalido }: Entrada) {
   const { avisar } = useAviso();
   const [ocupado, setOcupado] = useState(false);
+  // Recusa da foto (formato, tamanho, leitura) junto das fotos da pergunta, como no formulário logado.
+  const [erroDaFoto, setErroDaFoto] = useState<ErroDaFoto | null>(null);
   const blobs = useRef(new Map<string, Blob>());
   const maximo = LIMITES_QUESTIONARIO.fotosPorPergunta;
 
@@ -57,6 +59,7 @@ export function useFotosDaAnamnesePublica({ codigo, habilitado, editavel, ler, a
       return;
     }
     setOcupado(true);
+    setErroDaFoto(null);
     try {
       const { fotos, recusa } = await escolherFotos(origem, origem === 'galeria' ? vagas : 1);
       for (const foto of fotos) {
@@ -68,9 +71,10 @@ export function useFotosDaAnamnesePublica({ codigo, habilitado, editavel, ler, a
         const agora = ler();
         aplicar({ ...agora, [perguntaId]: [...idsDeFotos(agora[perguntaId]), id] });
       }
-      if (recusa) avisar(recusa, 'perigo');
+      if (recusa) setErroDaFoto({ perguntaId, texto: recusa });
     } catch (erro) {
-      tratar(erro);
+      if (erro instanceof FotoRecusada) setErroDaFoto({ perguntaId, texto: erro.message });
+      else tratar(erro);
     } finally {
       setOcupado(false);
     }
@@ -115,6 +119,7 @@ export function useFotosDaAnamnesePublica({ codigo, habilitado, editavel, ler, a
     locais: {},
     anexar,
     remover,
+    erroDaFoto,
     carregarEnviada,
   };
   return { controle, limpar: () => blobs.current.clear() };

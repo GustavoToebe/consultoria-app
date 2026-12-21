@@ -1,6 +1,6 @@
 import {
   estadoDaFilaDeMidia, mensagemDoDescarte,
-  camposDoInicio, ERRO_DA_HORA, ERRO_DO_FIM, inicioDosCampos, nomeDoRegistro, opcoesDoDiaDoInicio, problemaDaMidia, problemaDoFim,
+  camposDoInicio, duracaoPelasSeries, ERRO_DA_HORA, ERRO_DO_FIM, inicioDosCampos, inicioEDuracaoIniciais, nomeDoRegistro, opcoesDoDiaDoInicio, problemaDaMidia, problemaDoFim,
   segundosDoVideo, textoDaMidia, textoDoFimEstimado, vagasDaMidia, VIDEO_MUITO_GRANDE, VIDEO_SEM_DURACAO,
 } from './salvarTreino';
 
@@ -132,5 +132,41 @@ describe('estadoDaFilaDeMidia', () => {
     expect(estadoDaFilaDeMidia([item('v', 'VIDEO', 'falhou', 'O arquivo não está mais neste aparelho.')]).tituloDasFalhas).toBe('1 vídeo não foi enviado.');
     expect(estadoDaFilaDeMidia([item('f', 'FOTO', 'falhou')]).tituloDasFalhas).toBe('1 foto não foi enviada.');
     expect(estadoDaFilaDeMidia([item('f', 'FOTO', 'aguardando'), item('g', 'FOTO', 'aguardando')]).pendentes).toBe('2 fotos aguardando envio.');
+  });
+});
+
+describe('duração sem cronômetro (estimada pelas séries)', () => {
+  const t = (hhmmss: string) => `2026-12-17T${hhmmss}.000Z`;
+  const agora = new Date('2026-12-18T15:00:00.000Z');
+
+  it('é a diferença entre a primeira e a última série marcada, na ordem que vierem', () => {
+    expect(duracaoPelasSeries([t('18:52:00'), t('18:00:00'), t('18:30:00')])).toBe(52 * 60);
+  });
+
+  it('com uma série, sem horas legíveis, abaixo de 60 s ou acima de 6 h não há estimativa', () => {
+    expect(duracaoPelasSeries([t('18:00:00')])).toBeNull();
+    expect(duracaoPelasSeries(['lixo', t('18:00:00')])).toBeNull();
+    expect(duracaoPelasSeries([t('18:00:00'), t('18:00:30')])).toBeNull();
+    expect(duracaoPelasSeries([t('08:00:00'), t('15:00:00')])).toBeNull();
+  });
+
+  it('sem cronômetro (o início guardado é a primeira série): início da primeira e duração estimada, não até agora', () => {
+    const r = inicioEDuracaoIniciais({ reaberto: false, inicioGuardado: t('18:00:00'), horasIso: [t('18:00:00'), t('18:52:00')], agora });
+    expect(r).toEqual({ inicio: t('18:00:00'), segundos: 52 * 60, estimada: true });
+  });
+
+  it('com uma série só: duração em branco ("—") e a hora do início segue a da série', () => {
+    const r = inicioEDuracaoIniciais({ reaberto: false, inicioGuardado: t('18:00:00'), horasIso: [t('18:00:00')], agora });
+    expect(r).toEqual({ inicio: t('18:00:00'), segundos: null, estimada: false });
+  });
+
+  it('com cronômetro (início guardado antes da primeira série) vale agora menos o início, como sempre', () => {
+    const r = inicioEDuracaoIniciais({ reaberto: false, inicioGuardado: t('17:50:00'), horasIso: [t('18:00:00'), t('18:52:00')], agora: new Date(t('18:55:00')) });
+    expect(r).toEqual({ inicio: t('17:50:00'), segundos: 65 * 60, estimada: false });
+  });
+
+  it('treino reaberto mantém o que havia; sem início guardado e sem retorno ligado, a primeira série serve de início', () => {
+    expect(inicioEDuracaoIniciais({ reaberto: true, inicioGuardado: t('18:00:00'), horasIso: [t('18:00:00'), t('18:52:00')], agora: new Date(t('19:00:00')) }).estimada).toBe(false);
+    expect(inicioEDuracaoIniciais({ reaberto: false, inicioGuardado: null, horasIso: [t('18:00:00'), t('18:40:00')], agora })).toEqual({ inicio: t('18:00:00'), segundos: 40 * 60, estimada: true });
   });
 });

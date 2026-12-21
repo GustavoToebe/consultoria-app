@@ -182,8 +182,13 @@ public class SincronizacaoService {
                 return "O exercício escolhido não está disponível para esta troca.";
             }
         }
-        if (r.data().isBefore(hoje.minusDays(DIAS_PARA_TRAS)) || r.data().isAfter(hoje.plusDays(DIAS_PARA_TRAS))) {
-            return "Data fora do período aceito (60 dias para trás ou para frente).";
+        if (r.data().isBefore(hoje.minusDays(DIAS_PARA_TRAS))) {
+            return "Data fora do período aceito (até " + DIAS_PARA_TRAS + " dias para trás).";
+        }
+        // Treino não se registra no futuro (hoje em Brasília é o limite). Só passa o desmarque de um registro que já
+        // existia (app antigo que gravou no futuro e agora "move para hoje"): nunca uma marcação nova.
+        if (r.data().isAfter(hoje) && (existente == null || Boolean.TRUE.equals(r.concluida()))) {
+            return "Data no futuro: o treino só pode ser registrado até hoje. Atualize o app e abra o treino de hoje.";
         }
         if (r.alteradoNoAparelhoEm().isAfter(limiteFuturo)) {
             return "Horário do aparelho inválido.";

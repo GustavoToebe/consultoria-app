@@ -36,8 +36,7 @@ class CadastroSemEmailDeVerdadeIntegrationTest extends AbstractIntegrationTest {
     void pedidoResponde503SemGravar() throws Exception {
         String email = ApiDeTeste.emailUnico("sem-email");
         mvc.perform(post("/auth/cadastro-treinador").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("nomeConsultoria", "Consultoria Fictícia", "nome", "Pessoa Fictícia",
-                                "email", email))))
+                        .content(json.writeValueAsString(ApiDeTeste.pedidoDeCadastro("Consultoria Fictícia", "Pessoa Fictícia", email))))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.codigo").value("CADASTRO_INDISPONIVEL"));
         assertThat(banco.queryForObject("select count(*) from cadastro_pendente where email = ?", Integer.class, email)).isZero();

@@ -46,14 +46,17 @@ for (const largura of [390, 1280]) {
     await peso.fill('');
     await expect(page.getByText('Peso: use só números.', { exact: true })).toHaveCount(0);
 
-    // N6 (25/11): sem kg e sem sugestão o ✓ não marca e diz o que falta; com o kg, marca e ganha o selo, sem o aviso.
+    // N6 (25/11): sem kg e sem sugestão o ✓ não marca e diz o que falta (no nome do ✓ desde 14/12); com o kg, marca e
+    // fecha feita (o ✓ verde; a linha fechada não tem selo "Feita" desde 15/12), sem o aviso.
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');
     const marcar = page.getByRole('checkbox', { name: /^Marcar série 1 como feita/ });
     await expect(marcar).toBeDisabled();
-    await expect(page.getByText('Digite a carga para marcar a série.', { exact: true })).toBeVisible();
+    // 14/12 (`docs/planos/cartao-da-serie-ajustes-14-12.md`): o que falta saiu da tela e fica no nome acessível do ✓.
+    await expect(marcar).toHaveAccessibleName('Marcar série 1 como feita: digite a carga');
     await peso.fill('80');
     await marcar.click();
-    await expect(page.getByText('Feita', { exact: true })).toHaveCount(1);
+    await expect(marcar).toBeChecked();
+    await expect(page.getByLabel('Série 1 feita: 80 kg × 5', { exact: true })).toBeVisible();
     await expect(page.getByText(AVISO_SEM_CARGA, { exact: true })).toHaveCount(0);
 
     await semEstourar(page);

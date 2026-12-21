@@ -131,20 +131,6 @@ export function detalheDaDivisao(sessao: Sessao): string {
   return `${dia} · ${quantos}`;
 }
 
-/**
- * Data que o toque numa divisão abre (`sessao/[uid]?data=`): hoje se for o dia dela ou se não tem dia fixo; senão a
- * próxima vez dela, e a última se a próxima passa do fim do período. Nunca fora do período do plano quando ele existe.
- */
-export function dataParaAbrir(sessao: Sessao, inicio: string | null, fim: string | null, hoje: string): string {
-  if (!sessao.diaSemana) return hoje;
-  const proxima = somarDias(hoje, (sessao.diaSemana - diaDaSemanaIso(hoje) + 7) % 7);
-  if (fim && proxima > fim) {
-    const anterior = somarDias(proxima, -7);
-    return inicio && anterior < inicio ? hoje : anterior;
-  }
-  return proxima;
-}
-
 /** A divisão cai hoje (ganha o selo "Hoje" na lista)? Sem dia fixo, nunca. */
 export function ehDeHoje(sessao: Sessao, dia: number): boolean {
   return sessao.diaSemana === dia;

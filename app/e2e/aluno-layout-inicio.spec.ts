@@ -118,7 +118,7 @@ const caixa = async (l: Locator): Promise<Caixa> => {
   return b!;
 };
 const cartaoCom = (page: Page, dentro: Locator) => page.getByTestId('cartao').filter({ has: dentro });
-const grade = (page: Page) => page.getByLabel(/^Mapa de treinos:/);
+const grade = (page: Page) => page.getByLabel(/^Calendário de treinos:/);
 const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: nome, exact: true });
 const semRolagemDeLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const ranking = (pedidos: { metodo: string; caminho: string }[]) => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/aluno/comunidade/ranking');
@@ -148,11 +148,10 @@ async function conferirCartoes(page: Page) {
   await expect(refeicoes.getByRole('listitem').filter({ hasText: 'Almoço' })).toContainText('650 kcal');
   await expect(page.getByLabel('Total do dia: 2010 kcal')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ver dieta' })).toBeVisible();
-  // Água: "−1 copo" e "+1 copo" dividem a largura do cartão.
+  // Água (19/12): um botão só, na largura inteira do cartão.
   const ag = await caixa(cartaoCom(page, titulo(page, 'Água de hoje')));
-  const [menos, mais] = await Promise.all([page.getByRole('button', { name: 'Tirar um copo' }), page.getByRole('button', { name: 'Mais um copo' })].map(caixa));
-  expect(Math.abs(menos.width - mais.width)).toBeLessThan(2);
-  expect((mais.x + mais.width - menos.x) / ag.width).toBeGreaterThan(0.85);
+  const copo = await caixa(page.getByRole('button', { name: 'Somar Copo, 250 ml' }));
+  expect(copo.width / ag.width).toBeGreaterThan(0.85);
   // Pendências na coluna estreita: o selo desce e o título fica numa linha (~22 px), sem quebrar em 3 ou 4.
   const anamnese = page.getByRole('link', { name: /^Anamnese inicial/ });
   await expect(anamnese).toContainText('Pendente');
@@ -217,7 +216,7 @@ for (const [largura, altura, colunas] of [[1920, 1080, 3], [2560, 1440, 3], [344
     for (const c of [d, pend]) expect(Math.abs(c.y - h.y)).toBeLessThan(4);
     expect(h.x).toBeLessThan(d.x);
     expect(d.x).toBeLessThan(pend.x);
-    // Embaixo das colunas: o ano de treinos e a vitrine (lado a lado quando cabem o mapa cheio e dois produtos).
+    // Embaixo das colunas: os dias de treino e a vitrine (lado a lado quando cabem o calendário cheio e dois produtos).
     const fimDasColunas = Math.max(...lidas.map((c) => c.fim));
     expect(m.y).toBeGreaterThan(fimDasColunas - 1);
     expect(Math.abs(m.x - h.x)).toBeLessThan(2);
@@ -271,14 +270,17 @@ test('1920 sem o retorno: sem mapa nem nível; a vitrine na largura toda', async
   await assentar(page, { retorno: false });
   await expect(titulo(page, 'Seu nível')).toHaveCount(0);
   await expect(grade(page)).toHaveCount(0);
-  const [v, ultima] = await Promise.all([cartaoCom(page, titulo(page, 'Vitrine')), page.getByTestId('inicio-coluna-pendencias')].map(caixa));
-  expect(Math.abs(v.x + v.width - (ultima.x + ultima.width))).toBeLessThan(3);
+  // A peça da última coluna depende das alturas medidas (com a Água menor, em 19/12, as Pendências ficam na coluna da esquerda): vale a borda direita mais à direita.
+  const v = await caixa(cartaoCom(page, titulo(page, 'Vitrine')));
+  const pecas = (await Promise.all((await page.getByTestId(/^inicio-coluna-/).all()).map((l) => l.boundingBox()))).filter((c) => !!c && c.width > 0) as Caixa[];
+  const direita = Math.max(...pecas.map((c) => c.x + c.width));
+  expect(Math.abs(v.x + v.width - direita)).toBeLessThan(3);
 });
 
 test('aviso de plano novo: treino publicado depois do último visto; "Ver o plano" abre o Treino e o aviso some', async ({ page }) => {
   await abrir(page, { largura: 1280, altura: 720, vistos: { treino: 't-antiga', dieta: VERSAO_DA_DIETA } });
   const aviso = page.getByRole('region', { name: 'Seu novo plano está disponível' });
-  await expect(aviso).toContainText('Seu treinador publicou um treino novo.');
+  await expect(aviso).toContainText('Publicado pelo seu treinador · 05/10');
   // No topo: antes do Hoje.
   expect((await caixa(aviso)).y).toBeLessThan((await caixa(titulo(page, 'Hoje'))).y);
   await aviso.getByRole('button', { name: 'Ver o plano' }).click();
@@ -292,7 +294,7 @@ test('aviso de plano novo: treino publicado depois do último visto; "Ver o plan
 test('aviso de plano novo: o X fecha e grava; na primeira abertura do aparelho nada aparece e a base é gravada', async ({ page }) => {
   await abrir(page, { largura: 390, altura: 844, vistos: { treino: VERSAO_DO_TREINO, dieta: 'd-antiga' } });
   const aviso = page.getByRole('region', { name: 'Seu novo plano está disponível' });
-  await expect(aviso).toContainText('Seu treinador publicou uma dieta nova.');
+  await expect(aviso).toContainText('Publicado pelo seu treinador · 05/10');
   await aviso.getByRole('button', { name: 'Fechar o aviso do plano novo' }).click();
   await expect(aviso).toHaveCount(0);
   await expect.poll(() => page.evaluate((c) => localStorage.getItem(c), CHAVE_DOS_VISTOS)).toBe(JSON.stringify({ treino: VERSAO_DO_TREINO, dieta: VERSAO_DA_DIETA }));
@@ -346,7 +348,7 @@ for (const c of MATRIZ) {
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${PASTA}/${nome}.png` });
     // A `Tela` rola por dentro (a página não): rola o último bloco até a vista para a captura do fim.
-    await page.getByRole('heading', { name: /Vitrine|Seu ano de treinos|dias? de treino/ }).last().scrollIntoViewIfNeeded();
+    await page.getByRole('heading', { name: /Vitrine|Dias de treino/ }).last().scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${PASTA}/${nome}-fim.png` });
   });

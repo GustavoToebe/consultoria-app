@@ -157,6 +157,32 @@ public class HistoricoService {
         return mapa;
     }
 
+    /** Como {@link #ultimasCargas}, para exercício livre: a chave do mapa é o {@code exercicioUid} do plano. */
+    @Transactional(readOnly = true)
+    public Map<UUID, UltimaCarga> ultimasCargasPorUid(UUID alunoId, Collection<UUID> exercicioUids) {
+        Map<UUID, UltimaCarga> mapa = new HashMap<>();
+        if (exercicioUids.isEmpty()) {
+            return mapa;
+        }
+        Map<UUID, LocalDate> ultimaData = new HashMap<>();
+        execucoes.ultimaDataDeTrabalhoPorUid(alunoId, exercicioUids).forEach(u -> ultimaData.put(u.exercicioId(), u.data()));
+        if (ultimaData.isEmpty()) {
+            return mapa;
+        }
+        for (ExecucaoSerie e : execucoes.findByAlunoIdAndExercicioUidInAndSerieTrabalhoTrueAndCargaNotNullAndDataIn(
+                alunoId, ultimaData.keySet(), new HashSet<>(ultimaData.values()))) {
+            if (!e.getData().equals(ultimaData.get(e.getExercicioUid()))) {
+                continue;
+            }
+            UltimaCarga atual = mapa.get(e.getExercicioUid());
+            if (atual == null || prevaleceNoMesmoDia(e, atual)) {
+                mapa.put(e.getExercicioUid(), new UltimaCarga(e.getCarga(), e.getRepeticoes(), e.getData(),
+                        e.getPlacas(), e.getPesoDaPlacaKg()));
+            }
+        }
+        return mapa;
+    }
+
     /** {@code nomes}: nomes da biblioteca, para a troca livre (exercício fora da versão, que o índice não conhece). */
     static List<DiaDeTreino> agrupar(List<ExecucaoSerie> lista, Map<UUID, IndiceVersao> indices, Map<UUID, String> grupos,
                                      Map<UUID, String> nomes, boolean comObservacao,

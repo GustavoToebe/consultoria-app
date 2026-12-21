@@ -231,7 +231,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Sair sem salvar?')).toBeVisible();
     // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
     expect(new URL(page.url()).pathname).toBe(`/treinador/dietas/${PLANO_ID}/editar`);
-    await page.getByRole('button', { name: 'Sair sem salvar' }).click();
+    await page.getByRole('button', { name: 'Descartar tudo', exact: true }).click();
     const pasta = page.getByRole('dialog', { name: 'Pasta de 06/10 a 20/10' });
     await expect(pasta).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?aba=planos$`));

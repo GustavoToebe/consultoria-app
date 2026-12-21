@@ -28,7 +28,7 @@ beforeEach(() => {
   mockApagar.mockClear();
 });
 
-const TARJA = { id: 't', tipo: 'rosto' as const, x: 0.25, y: 0, largura: 0.5, altura: 0.25 };
+const TARJA = { id: 't', x: 0.25, y: 0, largura: 0.5, altura: 0.25 };
 
 describe('aplicarAjuste', () => {
   it('sem ajuste não reencoda: a foto pronta vai como está', async () => {
@@ -96,7 +96,7 @@ describe('aplicarAjuste', () => {
 
   it('tudo ou nada: se uma tarja não vira retângulo, nada é pintado nem sobe', async () => {
     const pintar = jest.fn();
-    const vazia = { id: 'v', tipo: 'intimas' as const, x: 1, y: 1, largura: 0, altura: 0 };
+    const vazia = { id: 'v', x: 1, y: 1, largura: 0, altura: 0 };
     await expect(aplicarAjuste('file:///a.jpg', { largura: 800, altura: 600 }, ajustePadrao(), { tarjas: [TARJA, vazia], pintar }))
       .rejects.toThrow('Não foi possível cobrir a foto');
     expect(pintar).not.toHaveBeenCalled();

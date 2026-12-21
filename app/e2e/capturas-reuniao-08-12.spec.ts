@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Cardio, Carga, ConteudoTreino, PainelAluno, Serie, Sessao } from '../src/api/tipos';
 import { exercicio, serie, sessao as sessaoDoPlano } from '../src/dominio/exemplosDeTreino.apoioTeste';
-import { fixarHoje, sessaoComCardio, sessaoComTecnicas, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { abrirSerie, fixarHoje, sessaoComCardio, sessaoComTecnicas, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
 import { abrirExercicio, abrirModelo, BIBLIOTECA } from './editor-cardio-e-mover.dados';
 
@@ -10,7 +10,7 @@ import { abrirExercicio, abrirModelo, BIBLIOTECA } from './editor-cardio-e-mover
  * Capturas da reunião de 08/12 (frentes F1 e F2). Só rodam com `CAPTURAS_PASTA=<pasta>`; gravam
  * `<estado>-<largura>-<tema>.png` (tema `escuro` ou `claro`), só dados fictícios:
  * - A `aluno-series-apagadas` e `aluno-series-aviso` (390 e 1280): as cinco séries da metodologia padrão ainda não feitas, com a
- *   meta "6 a 8 até a falha", o "Último registro" e, no segundo, o aviso de progressão da WS.
+ *   meta "6 a 8 até a falha", o "Último" da WS (aberta na sanfona) e, no segundo, o aviso de progressão da WS.
  * - B `aluno-feeder-aquecimento-feitos` (390): ✓ do aquecimento e do feeder sem digitar carga, com o resumo ao vivo.
  * - C `aluno-restpause-antes` e `aluno-restpause-depois` (390 e 1280): cartão com etapas, antes e depois da etapa inicial.
  * - D `editor-descanso-ativo` e `editor-descanso` (390 e 1280): sessão vazia de cada tipo no editor.
@@ -90,6 +90,8 @@ const marcador = (page: Page, n: number) => page.getByRole('checkbox', { name: n
 for (const tema of TEMAS) for (const largura of LARGURAS) {
   test(`A: cinco séries apagadas, meta, último registro e aviso (${largura}, ${tema.toLowerCase()})`, async ({ page }) => {
     await abrirAluno(page, tema, largura, sessaoDasCincoSeries(), EXERCICIO, { retorno: true, painel: HISTORICO });
+    // Sanfona (15/12): a WS fica fechada enquanto o aquecimento está pendente; aberta, o rodapé traz o "Último".
+    await abrirSerie(page, 3);
     await expect(page.getByLabel(/^Série 3 da última vez: 60 kg × 7/)).toBeVisible();
     await tirar(page, 'aluno-series-apagadas', largura, tema);
     // 8 repetições na WS (a meta é 6 a 8): o aviso de progressão aparece sem marcar o ✓.
@@ -101,6 +103,7 @@ for (const tema of TEMAS) for (const largura of LARGURAS) {
   test(`C: rest-pause antes e depois da etapa inicial (${largura}, ${tema.toLowerCase()})`, async ({ page }) => {
     await abrirAluno(page, tema, largura, sessaoComTecnicas(), '/aluno/sessao/tecnicas/exemplo?data=2026-10-19');
     const etapaInicial = page.getByRole('checkbox', { name: 'Etapa inicial feita, série 2', exact: true });
+    await abrirSerie(page, 2);
     await expect(etapaInicial).toBeVisible();
     await tirar(page, 'aluno-restpause-antes', largura, tema);
     await page.getByRole('textbox', { name: 'Peso, etapa inicial da série 2, em quilos', exact: true }).fill('42');

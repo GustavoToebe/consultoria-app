@@ -26,6 +26,8 @@ export interface TotaisComFibra extends Totais {
   fibraCompleta: boolean;
   /** Kcal e macros: `true` quando só uma parte dos itens tem o valor (a soma é "a partir de"); `null` continua "—". */
   parcial: Record<Macro, boolean>;
+  /** Quantos itens da soma não têm fibra ("Sem dado de fibra em N itens"); só conta, não muda nenhum total. */
+  semFibra?: number;
 }
 
 /** Faixa da fibra aceita pelo servidor (`BibliotecaService.exigirFibraNaFaixa`): 0 a 99999, até 2 casas. */
@@ -103,7 +105,9 @@ export function comKcalDosMacros(antes: ItemDieta | null, depois: ItemDieta): It
 export function trocarAlimento(item: ItemDieta, alimento: Alimento): ItemDieta {
   // A medida caseira era do alimento anterior (o peso dela não vale para o novo); o substituto igual ao novo sai.
   const substitutos = item.substitutos?.filter((s) => s.alimentoId !== alimento.id);
-  return recalcularItem({ ...semMedidaCaseira(item), substitutos, alimentoId: alimento.id, nome: alimento.nome, manual: false, fatorCorrecao: null, fatorCoccao: null }, alimento);
+  const convertido = recalcularItem({ ...semMedidaCaseira(item), substitutos, alimentoId: alimento.id || null, nome: alimento.nome,
+    manual: false, fatorCorrecao: null, fatorCoccao: null, grupo: alimento.id ? null : alimento.grupo, kcal: null, proteina: null, carboidrato: null, gordura: null, fibra: null }, alimento);
+  return { ...convertido, manual: !alimento.id };
 }
 
 /**
@@ -131,18 +135,18 @@ export function somar(itens: ItemDieta[]): TotaisComFibra {
   const totais: Totais = itens.length ? { kcal: null, proteina: null, carboidrato: null, gordura: null } : { kcal: 0, proteina: 0, carboidrato: 0, gordura: 0 };
   const faltou: Record<Macro, boolean> = { kcal: false, proteina: false, carboidrato: false, gordura: false };
   let fibra: number | null = null;
-  let semFibra = false;
+  let semFibra = 0;
   for (const item of itens) {
     for (const m of MACROS) {
       const valor = item[m];
       if (valor === null || valor === undefined) faltou[m] = true;
       else totais[m] = (totais[m] ?? 0) + valor;
     }
-    if (item.fibra === null || item.fibra === undefined) semFibra = true;
+    if (item.fibra === null || item.fibra === undefined) semFibra += 1;
     else fibra = (fibra ?? 0) + item.fibra;
   }
   const parcial = { kcal: faltou.kcal && totais.kcal !== null, proteina: faltou.proteina && totais.proteina !== null, carboidrato: faltou.carboidrato && totais.carboidrato !== null, gordura: faltou.gordura && totais.gordura !== null };
-  return { ...totais, fibra, fibraCompleta: fibra !== null && !semFibra, parcial };
+  return { ...totais, fibra, fibraCompleta: fibra !== null && semFibra === 0, parcial, semFibra };
 }
 
 /** Algum dos quatro valores (kcal, P, C, G) é soma de só uma parte dos itens. */
@@ -420,13 +424,14 @@ export function novoItem(alimento?: Alimento): ItemDieta {
       manual: true,
     };
   }
-  return recalcularItem(
+  const convertido = recalcularItem(
     {
       uid: novoUid(),
-      alimentoId: alimento.id,
+      alimentoId: alimento.id || null,
       nome: alimento.nome,
       quantidade: alimento.baseQuantidade,
       unidade: alimento.baseUnidade ?? 'g',
+      ...(!alimento.id && alimento.grupo ? { grupo: alimento.grupo } : {}),
       kcal: null,
       proteina: null,
       carboidrato: null,
@@ -436,6 +441,10 @@ export function novoItem(alimento?: Alimento): ItemDieta {
     },
     alimento,
   );
+  if (!alimento.id && alimento.baseUnidade === 'un' && alimento.gramasPorUnidade) {
+    return { ...convertido, manual: true, quantidade: alimento.gramasPorUnidade, unidade: 'g', medidaCaseira: 'unidade', medidaCaseiraQtd: 1 };
+  }
+  return { ...convertido, manual: !alimento.id };
 }
 
 /** Lista de objetos do JSON de fora: ausente, nulo ou não-lista vira `[]`; elemento que não é objeto some (offline não quebra). */
@@ -475,7 +484,8 @@ function normalizarRefeicoes(refeicoes: unknown): Refeicao[] {
         medidaCaseira: i.medidaCaseira ?? null,
         medidaCaseiraQtd: i.medidaCaseiraQtd ?? null,
         substitutos: objetosDe<Partial<SubstitutoDieta>>(i.substitutos).map((s) => ({
-          alimentoId: s.alimentoId ?? null, nome: s.nome ?? '', quantidade: s.quantidade ?? null, unidade: s.unidade ?? 'g',
+          alimentoId: s.alimentoId ?? null, nome: s.nome ?? '', quantidade: s.quantidade ?? null, unidade: s.unidade ?? 'g', kcal: s.kcal ?? null,
+          proteina: s.proteina ?? null, carboidrato: s.carboidrato ?? null, gordura: s.gordura ?? null,
         })),
         nomeBiblioteca: i.nomeBiblioteca ?? null,
       })),

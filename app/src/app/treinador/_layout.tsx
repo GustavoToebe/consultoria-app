@@ -14,7 +14,9 @@ import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/
 import { podeAcessarTela } from '../../dominio/permissoes';
 import { GuardaDePermissao } from '../../ui/Permitido';
 import { useAviso } from '../../ui/Aviso';
+import { TarjaDoTeste } from '../../treinador/conta/TarjaDoTeste';
 import { TelaTesteEncerrado } from '../../treinador/conta/TelaTesteEncerrado';
+import { ModalDadosCobrancaPendentes } from '../../treinador/conta/ModalDadosCobrancaPendentes';
 import { GuardaDePapel } from '../../ui/GuardaDePapel';
 import { BotaoDaBusca, ProvedorDaBuscaGlobal } from '../../ui/BuscaGlobal';
 import { CartaoDoUsuario } from '../../ui/CartaoDoUsuario';
@@ -96,7 +98,7 @@ export default function LayoutTreinador() {
     if(estavaBloqueado.current&&!testeEncerrado&&usuario) avisar('O acesso da consultoria está liberado.','sucesso');
     estavaBloqueado.current=testeEncerrado;
   },[testeEncerrado,usuario,avisar]);
-  if(testeEncerrado) return <Navigator><GuardaDePapel papel="TREINADOR"><AreaDoTesteEncerrado /></GuardaDePapel></Navigator>;
+  if(testeEncerrado) return <Navigator><GuardaDePapel papel="TREINADOR"><View style={{ flex: 1 }}><View style={{ flex: 1 }}><AreaDoTesteEncerrado /></View><TarjaDoTeste lateral={web} /></View></GuardaDePapel></Navigator>;
   return <LayoutComMenu />;
 }
 
@@ -107,7 +109,7 @@ function AreaDoTesteEncerrado() {
 }
 
 function LayoutComMenu() {
-  const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair,relerAoTrocarDeTela,perfilEquipe}=useSessao();const {preferencias}=useTema();const caminho=usePathname();
+  const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair,relerAoTrocarDeTela,perfilEquipe,dadosCobrancaPendentes}=useSessao();const {preferencias}=useTema();const caminho=usePathname();
   useLimparFavoritosAoSair();
   // O cache dos editores (só em memória: aluno, listas da pasta, bibliotecas, planos) some ao sair da conta.
   useLimparCacheAoSair(usuario?.id, aoSair);
@@ -156,9 +158,9 @@ function LayoutComMenu() {
       <SemInicio />
       <LembretesDoTreinador />
       <SincronizarPushDoTreinador />
-      <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte ? GUIAS.treinador.passeio : []}>
+      <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte && !dadosCobrancaPendentes ? GUIAS.treinador.passeio : []}>
         <ProvedorDeNovidades valor={novidades}>
-        <JanelaDeNovidades key={usuario?.id ?? ''} />
+        {dadosCobrancaPendentes ? <ModalDadosCobrancaPendentes /> : <JanelaDeNovidades key={usuario?.id ?? ''} />}
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
         <ProvedorDaBuscaGlobal>
@@ -167,7 +169,7 @@ function LayoutComMenu() {
         <FaixaDoSuporte />
         <View style={{ flex: 1 }}>
         {/* "Instalar o app" fixo no rodapé, acima da conta (só aparece com como instalar neste navegador). */}
-        <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario atalhos={atalhosDaConta} sinal={sinalDaConta} /></> : undefined}
+        <Navegacao rodape={<TarjaDoTeste />} rodapeLateral={<TarjaDoTeste lateral />} busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario atalhos={atalhosDaConta} sinal={sinalDaConta} /></> : undefined}
           itens={itensDoMenu.filter(i=>!atalhosDaConta.includes(i))} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao></ProvedorDoTutorial>} />
         </View>
         </View>

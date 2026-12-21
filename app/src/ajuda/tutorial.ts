@@ -252,7 +252,7 @@ const ALUNO: Readonly<Record<string, ExtraDoPasso>> = {
       { icone: GlassWater, texto: 'A dieta e a água do dia, com os copos de hoje para marcar.' },
       { icone: Dumbbell, texto: 'O treino de hoje.' },
       { icone: ListTodo, texto: 'As suas pendências e o andamento da semana.' },
-      { icone: CalendarDays, texto: 'Na tela de uma divisão, "Outras datas" registra dias próximos (até 60 dias para trás ou para frente).' },
+      { icone: CalendarDays, texto: 'Na tela de uma divisão, "Outras datas" registra dias próximos (até 60 dias para trás).' },
     ],
     alvos: ['menu:/aluno'],
     nomes: ['Outras datas'],

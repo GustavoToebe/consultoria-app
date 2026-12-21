@@ -1837,19 +1837,21 @@ test('juros do parcelamento: "Você" fica apagado sem chave, com o motivo; com a
   await page.goto('/treinador/financeiro?aba=recebimento');
 
   await expect(page.getByText(JUROS, { exact: true })).toBeVisible();
-  // Uma opção por item da lista com ícones (14/12).
-  for (const t of TEXTO_JUROS_DO_PARCELAMENTO) await expect(page.getByText(t, { exact: true })).toBeVisible();
+  // Só a explicação da opção escolhida (15/12); o motivo do "Você" desabilitado é o chip ao lado do título do passo.
+  await expect(page.getByText(TEXTO_JUROS_DO_PARCELAMENTO[0], { exact: true })).toBeVisible();
+  await expect(page.getByText(TEXTO_JUROS_DO_PARCELAMENTO[1], { exact: true })).toHaveCount(0);
   await expect(opcao(page, JUROS, 'Aluno')).toBeVisible();
   await expect(opcao(page, JUROS, 'Você')).toBeDisabled();
-  await expect(page.getByText('Precisa da chave de API para valer.')).toBeVisible();
+  await expect(page.getByText('precisa da API Key', { exact: true })).toBeVisible();
 
   // Com uma chave válida digitada, "Você" libera; apagar a chave devolve a escolha para Aluno.
   const chave = page.getByLabel('API Key (opcional)', { exact: true });
   await chave.pressSequentially(CHAVE_DE_TESTE);
   await expect(opcao(page, JUROS, 'Você')).toBeEnabled();
-  await expect(page.getByText('Precisa da chave de API para valer.')).toHaveCount(0);
+  await expect(page.getByText('precisa da API Key', { exact: true })).toHaveCount(0);
   await opcao(page, JUROS, 'Você').click();
   await expect(opcao(page, JUROS, 'Você')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText(TEXTO_JUROS_DO_PARCELAMENTO[1], { exact: true })).toBeVisible();
   // O campo da chave só aceita o que vem de tecla ou colar (defeito de 28/11): apagar também é por tecla.
   await chave.press('ControlOrMeta+a');
   await chave.press('Backspace');
@@ -2127,6 +2129,29 @@ for (const extra of [false, true]) test(`valores grandes cabem inteiros nos cart
   ];
   for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 900 });
+    for (const [rotulo, valor] of pecas) {
+      await esperarValorInteiro(page.getByLabel(`${rotulo}: ${valor}`), [valor]);
+    }
+  }
+  expect(errosDaPagina).toEqual([]);
+});
+
+// Gustavo, 15/12: R$ 1.000.000,00 e o negativo -R$ 100.000,00 no Resultado do mês nunca cortam nem saem do cartão, do PC
+// ao ultralargo (em 1280 a grade vira 2 + 2; o recuo do cartão é o padrão).
+test('resultado do mês com R$ 1.000.000,00 e -R$ 100.000,00 inteiros em 1280, 1366, 1920, 2560 e 3440', async ({ page }) => {
+  await fixarHoje(page);
+  const painel = {
+    ...PAINEL_COM_DADOS,
+    resultadoDoMes: { ...PAINEL_COM_DADOS.resultadoDoMes, recebidoCentavos: 100_000_000, entradasAvulsasCentavos: 100_000_000, saidasAvulsasCentavos: 210_000_000, resultadoCentavos: -10_000_000 },
+  };
+  const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estadoFinanceiro({ painel })) });
+  await page.goto('/treinador/financeiro');
+  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
+  const pecas: [string, string][] = [
+    ['Recebido das cobranças', 'R$ 1.000.000,00'], ['Entradas avulsas', 'R$ 1.000.000,00'], ['Saídas avulsas', 'R$ 2.100.000,00'], ['Resultado', '-R$ 100.000,00'],
+  ];
+  for (const largura of [1280, 1366, 1920, 2560, 3440]) {
+    await page.setViewportSize({ width: largura, height: 1000 });
     for (const [rotulo, valor] of pecas) {
       await esperarValorInteiro(page.getByLabel(`${rotulo}: ${valor}`), [valor]);
     }

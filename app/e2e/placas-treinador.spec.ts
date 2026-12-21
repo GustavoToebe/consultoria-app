@@ -135,6 +135,7 @@ async function abrirFicha(page: Page, o: { largura: number; tema: Tema; aba: str
     [`GET /alunos/${ID}/pastas`]: { corpo: [] },
     [`GET /alunos/${ID}/pesos`]: { corpo: [] },
     [`GET /alunos/${ID}/agua`]: { corpo: [] },
+    [`GET /alunos/${ID}/marcacoes-da-dieta`]: { corpo: { ativa: true, dias: [] } },
     [`GET /alunos/${ID}/recordes/semana`]: { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] } },
     [`GET /alunos/${ID}/sessoes-concluidas`]: { corpo: SESSOES },
     [`GET /alunos/${ID}/notas-de-exercicio`]: { corpo: { notas: [], regraNotaNoTreino: false } },

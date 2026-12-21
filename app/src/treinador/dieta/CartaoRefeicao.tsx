@@ -120,6 +120,7 @@ interface Props {
   /** O chip "parcial · N itens sem valor" do subtotal: leva ao primeiro item sem valor da opção A e o abre. */
   aoIrAoItemSemValor?: (itemUid: string) => void;
   alimentos: Map<string, Alimento>;
+  podeSalvarNaBiblioteca?: boolean;
   /** Sem ele, a refeição fica sempre aberta (inspetor do editor em duas colunas, modelo de uma refeição só). */
   aoAbrir?: () => void;
   aoMudar: (r: Refeicao) => void;
@@ -326,7 +327,7 @@ export function CartaoRefeicao(p: Props) {
   const larguras = largurasDasColunas(largura);
   // `key`: o arraste, o ⋯ e a confirmação de cada opção não passam para a outra ao trocar de aba.
   const opcaoAberta = aberta ? (
-    <AlimentosDaOpcao
+    <AlimentosDaOpcao podeSalvarNaBiblioteca={p.podeSalvarNaBiblioteca}
       key={aberta.uid}
       opcao={aberta}
       larguraDisponivel={largura}

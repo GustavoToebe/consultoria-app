@@ -1,5 +1,6 @@
+import { BotaoProximoDoExercicio, TituloDoExercicio } from '../../aluno/TituloDoExercicio';
 import { ArrowLeft, ArrowRight, Eye, FileDown, List, Play } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
@@ -20,18 +21,19 @@ import { SecaoDoInicio } from '../../aluno/SecaoDoInicio';
 import { ehExercicioDeCardio } from '../../aluno/serieDoAluno';
 import { TopoDoExercicio } from '../../aluno/TopoDoExercicio';
 import { BotaoDoTreinoDoDia, CardioEObservacao, CartaoDoDia, EquipamentosDoDia, NOTA_DO_SALVAMENTO, NOTA_DO_SALVAMENTO_NO_EXERCICIO, OutrasDatas } from '../../aluno/treino/PecasDoDia';
-import type { ConteudoDieta, ConteudoTreino, Sessao } from '../../api/tipos';
+import type { ConteudoDieta, ConteudoTreino, Sessao , PlacasDoExercicio } from '../../api/tipos';
 import { acaoPrincipalDaDivisao } from '../../dominio/acaoDaDivisao';
 import { posicaoNoGrupo } from '../../dominio/combinacoes';
 import { contagemDeSeries } from '../../dominio/conclusaoDoTreino';
 import { contagem } from '../../dominio/contagens';
 import { equipamentosDoDia } from '../../dominio/equipamentosDoDia';
 import { dataCurta, diaDaSemana, hojeIso } from '../../dominio/formatos';
-import { dataParaAbrir, ehDeHoje, letraDaDivisao } from '../../dominio/inicioDoAluno';
+import { ehDeHoje, letraDaDivisao } from '../../dominio/inicioDoAluno';
 import { alimentosDaDieta } from '../../dominio/listaDeCompras';
 import { configDoTreino } from '../../dominio/metodologia';
 import { dietaDaPrevia, planoDaRefeicao, treinoDaPrevia, type PlanoNoEditor } from '../../dominio/previaDoAluno';
-import { contagemDoExercicio, datasDaSessao, nomeComDia, sessoesDaSemana } from '../../dominio/semana';
+import { datasDoCartao } from '../../dominio/datasDaDivisao';
+import { contagemDoExercicio, nomeComDia, sessoesDaSemana } from '../../dominio/semana';
 import { daSemana, quantasSemanas, rotuloDaSemana, semanaSugerida } from '../../dominio/semanasDoTreino';
 import { progressoDosExercicios, topoDoExercicio } from '../../dominio/telaDoExercicio';
 import { tituloDoPlano } from '../../dominio/tituloDoPlano';
@@ -60,6 +62,8 @@ import { AreaDaTelaContexto } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { buscarFatores } from '../dieta/buscarFatores';
+import { placasDoAlunoParaTreinador } from '../../api/rotas';
+
 
 /** Texto exato da D4 do plano `ver-como-aluno`. */
 export const TEXTO_DA_PREVIA = 'Prévia: é assim que o aluno vê. Nada é registrado aqui.';
@@ -69,6 +73,7 @@ const LARGURA_DO_CELULAR = 420;
 const BASE_SEM_PACOTE = { arredondamentoKg: 0.5, tipoTrabalho: 'WS' };
 const SEM_EFEITO = () => undefined;
 const NADA_FEITO = () => false;
+const NADA_REGISTRADO = () => null;
 const SEM_REGISTRO = () => undefined;
 /** As descrições do ⓘ das telas do aluno (`app/aluno/treino.tsx` e `dieta.tsx`). */
 const SOBRE_O_TREINO = 'As divisões da semana, do jeito que o treinador montou.';
@@ -117,8 +122,21 @@ export function FolhaVerComoAluno({ previa, aoFechar }: { previa: PreviaDoPlano;
   // "Agora" da versão simulada: fixo enquanto a folha está aberta.
   const [agora] = useState(() => new Date());
   return previa.tipo === 'treino'
-    ? <PreviaDoTreino estado={previa.estado} abrirEm={previa.abrirEm ?? 'semana'} agora={agora} aoFechar={aoFechar} />
+    ? <ComPlacasDoAluno alunoId={previa.estado.plano.alunoId ?? null}><PreviaDoTreino estado={previa.estado} abrirEm={previa.abrirEm ?? 'semana'} agora={agora} aoFechar={aoFechar} /></ComPlacasDoAluno>
     : <PreviaDaDieta estado={previa.refeicao ? planoDaRefeicao(previa.estado) : previa.estado} refeicao={previa.refeicao ?? false} agora={agora} aoFechar={aoFechar} />;
+}
+
+/** Exercício → escolha kg ⇄ placas do aluno dono do plano (vazio no modelo ou sem permissão: tudo em kg). */
+const PlacasDaPrevia = createContext<ReadonlyMap<string, PlacasDoExercicio>>(new Map());
+
+/**
+ * Lê (só GET, `REGISTRO_LER`) o que o aluno escolheu, para a prévia mostrar o exercício em placas como ele o vê. Falha ou sem
+ * permissão: segue em kg, sem aviso (a prévia nunca grava nada).
+ */
+function ComPlacasDoAluno({ alunoId, children }: { alunoId: string | null; children: ReactNode }) {
+  const { dados } = useCarregar(alunoId ? `previa-placas:${alunoId}` : null, () => placasDoAlunoParaTreinador(alunoId!));
+  const mapa = useMemo(() => new Map((dados ?? []).map((p) => [p.exercicioId, p])), [dados]);
+  return <PlacasDaPrevia.Provider value={mapa}>{children}</PlacasDaPrevia.Provider>;
 }
 
 /** A folha com a faixa da D4, a unidade em kg (D17), o modo prévia e a área de celular. `rodape`: a barra fixa da tela. */
@@ -220,7 +238,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
   const config = configDoTreino(conteudo, BASE_SEM_PACOTE);
   const metodologia = config.metodologia;
   const sessao = divisoes.find((s) => s.uid === lugar.sessao) ?? null;
-  const data = sessao ? lugar.data ?? dataParaAbrir(sessao, treino.inicio, treino.fim, hoje) : hoje;
+  const data = sessao ? lugar.data ?? hoje : hoje;
   const posicao = sessao && lugar.exercicio ? sessao.exercicios.findIndex((e) => e.uid === lugar.exercicio) : -1;
   const exercicio = sessao && posicao >= 0 ? sessao.exercicios[posicao] : null;
   const ir = (sessaoNova: string | null, exercicioNovo: string | null, dataNova: string | null = sessaoNova === lugar.sessao ? lugar.data : null) => {
@@ -254,7 +272,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
     const conclusao = { versaoId: treino.versaoId, sessao, data, hoje, metodologia, feita: NADA_FEITO };
     return (
       <FolhaDaPrevia aoFechar={aoFechar} rodape={proximo ? (
-        <Botao rotulo={`Próximo: ${proximo.nome} ›`} rotuloAcessivel={`Próximo: ${proximo.nome}`} tipo="secundario" cheio aoTocar={() => ir(sessao.uid, proximo.uid)} />
+        <BotaoProximoDoExercicio nome={proximo.nome} rotulo="Próximo" aoTocar={() => ir(sessao.uid, proximo.uid)} />
       ) : undefined}>
         <Entrada chave={`exercicio-${exercicio.uid}`}>
           {/* Encosta nas bordas da folha (no PC, nas laterais da moldura do celular), como o topo fixo do aluno nas da tela. */}
@@ -263,7 +281,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
               atual={posicao} versaoId={treino.versaoId} sessao={sessao} data={data} hoje={hoje} registroDe={SEM_REGISTRO} />
           </View>
           <View style={estilos.nome}>
-            <Texto variante="titulo" nivel={2} numberOfLines={2}>{exercicio.nome}</Texto>
+            <TituloDoExercicio nome={exercicio.nome} nivel={2} />
             {data !== hoje ? <Texto numerico variante="suave">Registro de {dataCurta(data)}</Texto> : null}
           </View>
           {noGrupo ? (
@@ -304,7 +322,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
     const { total } = contagemDeSeries(sessao, NADA_FEITO, metodologia);
     const pendente = sessao.exercicios.find((e) => e.series.length > 0);
     const acao = acaoPrincipalDaDivisao({ data, hoje, concluida: false, comecado: false, temPendente: !!pendente });
-    const datas = sessao.exercicios.length ? datasDaSessao(sessao, treino.inicio, treino.fim, hoje) : [];
+    const datas = datasDoCartao(sessao, treino.inicio, treino.fim, hoje, []);
     const conclusao = { versaoId: treino.versaoId, sessao, data, hoje, metodologia, feita: NADA_FEITO };
     return (
       <FolhaDaPrevia aoFechar={aoFechar}>
@@ -318,7 +336,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
             exerciciosFeitos={0} exercicios={sessao.exercicios.length}
             acao={acao.principal && pendente ? <BotaoDoTreinoDoDia rotulo="Começar treino" Icone={Play} aoTocar={() => ir(sessao.uid, pendente.uid, data)} /> : null} />
           <EquipamentosDoDia equipamentos={equipamentosDoDia(sessao)} data={data} hoje={hoje} />
-          <OutrasDatas sessao={sessao} datas={datas} hoje={hoje} atual={data} treinouEm={NADA_FEITO} aoAbrir={(d) => ir(sessao.uid, null, d)} />
+          {sessao.exercicios.length ? <OutrasDatas sessao={sessao} datas={datas} hoje={hoje} atual={data} situacaoEm={NADA_REGISTRADO} aoAbrir={(d) => ir(sessao.uid, null, d)} /> : null}
           <CardioEObservacao sessao={sessao} />
           {sessao.exercicios.length ? (
             <>
@@ -382,6 +400,7 @@ function ExercicioDaPrevia({ sessao, posicao, data, versaoId, config }: {
   const [cargasDoDia, setCargasDoDia] = useState<Record<string, number | null>>({});
   const { retornoHabilitado } = useSessao();
   const e = sessao.exercicios[posicao]!;
+  const escolhaDePlacas = useContext(PlacasDaPrevia).get(e.exercicioId ?? '') ?? null;
   const noGrupo = posicaoNoGrupo(sessao, posicao, config.metodologia);
   // O descanso do plano: o do grupo (depois da volta) ou o da série a fazer, como na tela do aluno (na prévia nada está
   // feito, então a série a fazer é a primeira), senão o da primeira série que tiver.
@@ -392,6 +411,7 @@ function ExercicioDaPrevia({ sessao, posicao, data, versaoId, config }: {
     <ExercicioAluno
       key={e.uid}
       previa
+      placasDaPrevia={escolhaDePlacas}
       notaNaPrevia={retornoHabilitado}
       acaoDescanso={<DescansoManual sugeridoSegundos={descansoDoPlano} />}
       acaoHistorico={<HistoricoDoExercicio exercicio={e} ultimaVez={null} ultima={null} cardio={ehExercicioDeCardio(e)} />}
@@ -424,7 +444,8 @@ function PreviaDaDieta({ estado, refeicao, agora, aoFechar }: { estado: PlanoNoE
   const [naLista, setNaLista] = useState(false);
   const lista = useListaNaMemoria();
   const meta = estado.conteudo.aguaLitros;
-  const agua = (noApoio: boolean) => (meta ? <CartaoAguaDoDia metaLitros={meta} botoesCheios={noApoio} diasNumaLinha={noApoio} /> : null);
+  // Como no app do aluno (18/12): o cartão aparece sempre; sem "Água por dia", sem barra.
+  const agua = (noApoio: boolean) => <CartaoAguaDoDia metaLitros={meta ?? null} botoesCheios={noApoio} diasNumaLinha={noApoio} />;
   const versao = !fatores.erro && prontos ? dietaDaPrevia(estado, prontos, agora) : null;
   if (versao && naLista) {
     return (

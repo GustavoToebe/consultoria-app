@@ -1,4 +1,4 @@
-import { BookCheck, ChevronDown, ChevronUp, Download, Lock, PackageOpen, Pencil } from 'lucide-react-native';
+import { BookCheck, ChevronDown, ChevronUp, Copy, Download, Lock, PackageOpen, Pencil, Ruler, Utensils, Wheat } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -7,12 +7,13 @@ import type { CatalogoAlimento, CatalogoExercicio } from '../../api/tipos';
 import {
   chipsDoCatalogoDeAlimentos, chipsDoCatalogoDeExercicios, CREDITOS_CATALOGO, equipamentoDoCatalogo, naBibliotecaParaApi, OPCOES_NA_BIBLIOTECA,
   passosDasInstrucoes, SEM_FILTROS_DO_CATALOGO_DE_ALIMENTOS, SEM_FILTROS_DO_CATALOGO_DE_EXERCICIOS, semOFiltroDoCatalogoDeAlimentos,
-  semOFiltroDoCatalogoDeExercicios, temTracoNaLinha, textoMostrando, type FiltroNaBiblioteca, type FiltrosDoCatalogoDeAlimentos,
+  semOFiltroDoCatalogoDeExercicios, textoMostrando, type FiltroNaBiblioteca, type FiltrosDoCatalogoDeAlimentos,
   type FiltrosDoCatalogoDeExercicios, UNIDADES_DO_CATALOGO,
 } from '../../dominio/catalogo';
 import { midiaParaApi, modalidadesExistentes, OPCOES_DE_MODALIDADE, ORDEM_DAS_MODALIDADES } from '../../dominio/exerciciosDaBiblioteca';
 import { plural } from '../../dominio/formatos';
 import { marcadosExistentes } from '../../dominio/selecaoMultiplaSuspensa';
+import { CITACAO_DA_TACO, fonteDaTaco, NOTA_DO_CARBOIDRATO_DA_TACO, SELO_DA_TACO, sodioNaTela, temTracoNaLinhaComSodio } from '../../dominio/taco';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -24,6 +25,7 @@ import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { CaixaDaLinha, LinhaDaLista } from '../../ui/LinhaDaLista';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
@@ -37,6 +39,7 @@ import { ListaEmColunas } from '../ListaEmColunas';
 import { UmaOpcao } from '../SeletoresDeFiltro';
 import { descricaoDoAlimento, LegendaDosAlimentos, ValoresDoAlimento } from './AbaAlimentos';
 import { DetalheDoExercicio, LegendaDasModalidades, SeletoresDeExercicios } from './ModalidadeDoExercicio';
+import { FolhaMedidasDoCatalogo } from './FolhaMedidasDoCatalogo';
 
 type PaginaDoCatalogo =
   | { tipo: 'exercicios'; itens: CatalogoExercicio[]; total: number }
@@ -52,6 +55,12 @@ const COMO_FUNCIONA_O_CATALOGO: readonly ItemComIcone[] = [
   { icone: PackageOpen, texto: 'Exercícios vêm com nome, grupo, equipamento e fotos; alimentos, com valores, fonte e medidas caseiras.' },
   { icone: Pencil, texto: 'A cópia vira item da sua biblioteca: você pode editar, e o catálogo pronto não muda.' },
   { icone: BookCheck, texto: 'O que já está nela (mesmo nome) aparece marcado como “Já na biblioteca” e não é copiado de novo.' },
+];
+/** Nos alimentos, também o que vale para a TACO (17/12): ela se usa direto na dieta, e os valores são os da tabela. */
+const COMO_FUNCIONA_O_CATALOGO_DE_ALIMENTOS: readonly ItemComIcone[] = [
+  ...COMO_FUNCIONA_O_CATALOGO,
+  { icone: Utensils, texto: 'A TACO também pode ser usada direto na dieta, sem importar: “Duplicar para editar” só quando quiser mudar o alimento.' },
+  { icone: Wheat, texto: NOTA_DO_CARBOIDRATO_DA_TACO },
 ];
 
 /**
@@ -71,7 +80,9 @@ export function AbaCatalogo() {
   const [filtrosEx, setFiltrosEx] = useState<FiltrosDoCatalogoDeExercicios>(SEM_FILTROS_DO_CATALOGO_DE_EXERCICIOS);
   const [filtrosAl, setFiltrosAl] = useState<FiltrosDoCatalogoDeAlimentos>(SEM_FILTROS_DO_CATALOGO_DE_ALIMENTOS);
   const [aberto, setAberto] = useState<string | null>(null);
-  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [medidasDoCatalogo, setMedidasDoCatalogo] = useState<CatalogoAlimento | null>(null);
+  // Id marcado → é da TACO (a seleção só de alimentos da TACO vira "Duplicar para editar").
+  const [marcados, setMarcados] = useState<Map<string, boolean>>(new Map());
   const [importando, setImportando] = useState(false);
   // "Marque ao menos um" só depois de tocar em Importar sem nada marcado; marcar algo apaga.
   const [pediuSemMarcar, setPediuSemMarcar] = useState(false);
@@ -93,15 +104,16 @@ export function AbaCatalogo() {
     ? { tipo: 'exercicios', ...(await catalogoExercicios({ texto: termo, grupos: gruposDoFiltro, modalidades, imagem, naBiblioteca })) }
     : { tipo: 'alimentos', ...(await catalogoAlimentos({ texto: termo, grupos: gruposDoFiltro, unidades, naBiblioteca })) });
 
-  const alternar = (id: string) => {
+  const alternar = (id: string, daTaco = false) => {
     setPediuSemMarcar(false);
     setMarcados((m) => {
-      const novo = new Set(m);
+      const novo = new Map(m);
       if (novo.has(id)) novo.delete(id);
-      else novo.add(id);
+      else novo.set(id, daTaco);
       return novo;
     });
   };
+  const duplicar = !exercicios && marcados.size > 0 && [...marcados.values()].every(Boolean);
   const limparFiltros = () => (exercicios ? setFiltrosEx(SEM_FILTROS_DO_CATALOGO_DE_EXERCICIOS) : setFiltrosAl(SEM_FILTROS_DO_CATALOGO_DE_ALIMENTOS));
 
   const importar = () => {
@@ -110,10 +122,10 @@ export function AbaCatalogo() {
       return;
     }
     setImportando(true);
-    importarDoCatalogo(tipo, [...marcados]).then(
+    importarDoCatalogo(tipo, [...marcados.keys()]).then(
       (r) => {
         setImportando(false);
-        setMarcados(new Set());
+        setMarcados(new Map());
         // O selo "Já na biblioteca" vem da API: a lista volta com os importados marcados.
         recarregar();
         avisar(`${plural(r.importados, 'importado', 'importados')}${r.ignorados ? `, ${plural(r.ignorados, 'já estava', 'já estavam')} na biblioteca` : ''}.`, 'sucesso');
@@ -126,17 +138,19 @@ export function AbaCatalogo() {
   };
 
   /** Começo da linha (caixa e, nos exercícios, a foto) e o toque nos textos: o que já está na biblioteca não se escolhe. */
-  const marcacao = (id: string, nome: string, jaTem: boolean, foto: ReactNode) => ({
-    selos: jaTem ? [{ texto: 'Já na biblioteca', tipo: 'neutro' as const }] : undefined,
+  const marcacao = (id: string, nome: string, jaTem: boolean, foto: ReactNode, daTaco = false) => ({
+    selos: daTaco || jaTem ? [
+      ...(daTaco ? [{ texto: SELO_DA_TACO, tipo: 'neutro' as const }] : []), ...(jaTem ? [{ texto: 'Já na biblioteca', tipo: 'neutro' as const }] : []),
+    ] : undefined,
     marcado: !jaTem && marcados.has(id),
     // A foto é irmã (não filha) da caixa e do toque que marca: tocar nela só amplia.
     inicio: (
       <View style={estilos.inicio}>
-        {jaTem ? <CaixaJaNaBiblioteca nome={nome} /> : <CaixaDaLinha rotulo={nome} marcado={marcados.has(id)} aoMudar={() => alternar(id)} />}
+        {jaTem ? <CaixaJaNaBiblioteca nome={nome} /> : <CaixaDaLinha rotulo={nome} marcado={marcados.has(id)} aoMudar={() => alternar(id, daTaco)} />}
         {foto}
       </View>
     ),
-    aoTocarTextos: jaTem ? undefined : () => alternar(id),
+    aoTocarTextos: jaTem ? undefined : () => alternar(id, daTaco),
   });
 
   const linhaDoExercicio = (e: CatalogoExercicio) => {
@@ -182,11 +196,19 @@ export function AbaCatalogo() {
     );
   };
 
-  // A linha da aba Alimentos: valores (com "Tr" onde a TACO marca traço) e, embaixo, grupo e fatores.
-  const linhaDoAlimento = (a: CatalogoAlimento) => (
-    <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} tracos={a.tracos} />} descricao={descricaoDoAlimento(a) ?? undefined}
-      {...marcacao(a.id, a.nome, !!a.naBiblioteca, null)} />
-  );
+  // A linha da aba Alimentos: valores (com "Tr" onde a TACO marca traço) e, embaixo, grupo e fatores. Na TACO (17/12), o
+  // selo, o sódio (kcal sem dado = "—") e a citação com o número do item na tabela.
+  const linhaDoAlimento = (a: CatalogoAlimento) => {
+    const daTaco = fonteDaTaco(a.fonte);
+    const citacao = daTaco ? `${CITACAO_DA_TACO}${a.codigoFonte ? ` · nº ${a.codigoFonte}` : ''}` : null;
+    return (
+      <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} tracos={a.tracos} sodio={daTaco ? sodioNaTela(a) : undefined} />}
+        descricao={[descricaoDoAlimento(a), citacao].filter(Boolean).join(' · ') || undefined}
+        {...marcacao(a.id, a.nome, !!a.naBiblioteca, null, daTaco)}
+        acoesAoLado={daTaco}
+        acoes={daTaco ? <Permitido codigo="BIBLIOTECA_ALTERAR"><IconeBotao Icone={Ruler} moldura rotulo={`Medidas de ${a.nome}`} aoTocar={() => setMedidasDoCatalogo(a)} /></Permitido> : undefined} />
+    );
+  };
 
   const filtroNaBiblioteca = (valor: FiltroNaBiblioteca, mudar: (v: FiltroNaBiblioteca) => void) =>
     <UmaOpcao rotulo="Na biblioteca" valor={valor} opcoes={OPCOES_NA_BIBLIOTECA} aoMudar={mudar} />;
@@ -199,14 +221,15 @@ export function AbaCatalogo() {
       titulo="Catálogo público"
       acoes={<Permitido codigo="BIBLIOTECA_ALTERAR">
         <View style={estilos.acaoDoImportar}>
-          <Botao rotulo={`Importar selecionados (${marcados.size})`} Icone={Download} carregando={importando} aoTocar={importar} />
+          <Botao rotulo={duplicar ? `Duplicar para editar (${marcados.size})` : `Importar selecionados (${marcados.size})`} Icone={duplicar ? Copy : Download} carregando={importando} aoTocar={importar} />
           {/* Sempre montado (vazio quando não há o que dizer): o leitor de tela anuncia quando o texto aparece. */}
           <Texto variante="pequeno" accessibilityLiveRegion="polite" style={estilos.avisoDoImportar}>
             {pediuSemMarcar && marcados.size === 0 ? 'Marque ao menos um item para importar.' : ''}
           </Texto>
         </View>
       </Permitido>}>
-      <ListaComIcones itens={COMO_FUNCIONA_O_CATALOGO} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
+      {medidasDoCatalogo ? <FolhaMedidasDoCatalogo alimento={medidasDoCatalogo} aoFechar={() => setMedidasDoCatalogo(null)} aoSalvar={recarregar} /> : null}
+      <ListaComIcones itens={exercicios ? COMO_FUNCIONA_O_CATALOGO : COMO_FUNCIONA_O_CATALOGO_DE_ALIMENTOS} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
       <Escolha
         descricao="Catálogo"
         opcoes={[
@@ -217,7 +240,7 @@ export function AbaCatalogo() {
         aoMudar={(t) => {
           setTipo(t);
           setAberto(null);
-          setMarcados(new Set());
+          setMarcados(new Map());
           setPediuSemMarcar(false);
         }}
       />
@@ -258,7 +281,7 @@ export function AbaCatalogo() {
       ) : null}
       {dados?.tipo === 'alimentos' && dados.itens.length ? (
         <>
-          <LegendaDosAlimentos comTraco={dados.itens.some(temTracoNaLinha)} />
+          <LegendaDosAlimentos comTraco={dados.itens.some(temTracoNaLinhaComSodio)} />
           <ListaEmColunas divisorias>{dados.itens.map(linhaDoAlimento)}</ListaEmColunas>
         </>
       ) : null}

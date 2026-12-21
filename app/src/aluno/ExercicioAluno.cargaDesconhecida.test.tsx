@@ -129,16 +129,35 @@ async function montar(exercicio: ExercicioPlano) {
     }),
     /** Quantas vezes o texto da carga ilegível aparece na tela. */
     vezesDoTexto: () => textos().filter((x) => x.includes(TEXTO_CARGA_ILEGIVEL)).length,
+    /** O nome da linha fechada da série N ("Série N, <tipo>, <prévia>, abrir para registrar"), ou `undefined` se ela está aberta. */
+    linhaFechada: (n: number) => linhaFechada(n)?.props.accessibilityLabel as string | undefined,
+    /** Toca na linha fechada da série N (sanfona): ela passa a ser a aberta. */
+    abrir: (n: number) => Renderer.act(async () => {
+      const alvo = linhaFechada(n);
+      if (!alvo) throw new Error(`Série ${n} não está fechada`);
+      alvo.props.onPress();
+    }),
+    /** A sugestão apagada dentro do campo com esse nome. */
+    sugestaoDaCarga: (rotulo: string) => com(rotulo).find((x) => typeof x.props.onChangeText === 'function')?.props.placeholder as string | undefined,
   };
+  function linhaFechada(n: number) {
+    return arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.startsWith(`Série ${n},`) && x.props.accessibilityLabel.endsWith('abrir para registrar') && typeof x.props.onPress === 'function')[0];
+  }
 }
 
 describe('série com forma de carga que o app não conhece', () => {
   it('sem campo de peso, sem sugestão, o texto uma vez; a série legível ao lado segue normal', async () => {
     const t = await montar(treino(ws('w'), nova('n')));
     expect(t.temCampo('Carga da série 1, em quilos')).toBe(true);
+    expect(t.sugestaoDaCarga('Carga da série 1, em quilos')).toBe('40'); // a legível tem a sugestão apagada no campo
+    // A ilegível, fechada na sanfona, não sugere carga na prévia.
+    expect(t.linhaFechada(2)).toBeDefined();
+    expect(t.linhaFechada(2)).not.toMatch(/~|kg/);
+    await t.abrir(2);
+    expect(t.linhaFechada(1)).toMatch(/cerca de 40 kg/); // a legível, agora fechada, segue com a sugestão
+    expect(t.temCampo('Repetições da série 2')).toBe(true);
     expect(t.temCampo('Carga da série 2, em quilos')).toBe(false);
     expect(t.vezesDoTexto()).toBe(1);
-    expect(t.textos().filter((x) => x === 'sugerido')).toHaveLength(1); // só a série legível tem a sugestão no campo
   });
 
   it('o ✓ continua funcionando (com as reps) e grava a série com a carga em branco', async () => {
@@ -179,6 +198,7 @@ describe('série com forma de carga que o app não conhece', () => {
       tecnica: { tipo: 'CLUSTER', blocos: [4, 2], pausaSegundos: 15, cargasDosBlocos: [{ modo: 'DA_SERIE', percentual: null }, { modo: 'PERCENTUAL_WS', percentual: 90 }] },
     });
     const t = await montar(treino(ws('w'), cluster));
+    await t.abrir(2);
     expect(t.temCampo('Peso, bloco 1 da série 2, em quilos')).toBe(false);
     expect(t.temCampo('Peso, bloco 2 da série 2, em quilos')).toBe(false);
     expect(t.temCampo('Repetições feitas, bloco 1 da série 2')).toBe(true);

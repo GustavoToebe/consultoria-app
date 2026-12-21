@@ -57,11 +57,22 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          /* Só na sessão de suporte da Central (acesso do Administrador, toda ação auditada com o operador): quem é o operador e até quando a sessão vale; some fora dela. */
                          SuporteResumo suporte,
                          /* Só quando a consultoria está bloqueada e quem pede entra apenas para assinar (hoje: {@code motivo = TESTE_ENCERRADO}, o Administrador); some fora disso. O app mostra a tela de bloqueio e só usa {@code /eu} e {@code /minha-conta/**}. */
-                         BloqueioResumo bloqueio) {
+                         BloqueioResumo bloqueio,
+                         /* Teste grátis em curso (situação {@code TRIAL} em {@code direitos_locais}): o app mostra "Disponível depois de assinar um plano." na logo, na importação assistida e na IA, que a API recusa com 403 {@code RECURSO_FORA_DO_TESTE}. */
+                         boolean emTeste,
+                         /* Só para o treinador com {@code CONTA_LER} quando a consultoria entrou em teste antes dos dados de cobrança obrigatórios (V159): o app abre o modal bloqueante até o envio em {@code PUT /minha-conta/dados-cobranca}. */
+                         boolean dadosCobrancaPendentes,
+                         PrazoTesteResumo prazoTeste) {
+
+    public record PrazoTesteResumo(java.time.Instant terminaEm, java.time.Instant servidorEm) { }
 
     public record SuporteResumo(String operadorNome, java.time.Instant expiraEm) { }
 
-    public record BloqueioResumo(String motivo) { }
+    /**
+     * {@code testeJaUsado}: a Central respondeu, no registro do teste do cadastro, que o e-mail já tinha usado o teste grátis (o teste
+     * nasceu encerrado); o app mostra "Você já usou seu teste grátis" em vez do fim do teste.
+     */
+    public record BloqueioResumo(String motivo, boolean testeJaUsado) { }
 
     /** {@code soAlunosProprios}: trava "só os próprios alunos" (V126); o app esconde o "Todos" com ela (a API já recorta). */
     public record PerfilResumo(UUID id,String nome,boolean acessoTotal,boolean soAlunosProprios) { }

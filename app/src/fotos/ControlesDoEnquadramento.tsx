@@ -43,17 +43,10 @@ interface Props {
  */
 export function ControlesDoEnquadramento({ zoom, minimo, maximo, padrao, motivo, aoZoom, aoPasso, aoGirar, aoRestaurar, aoMexer }: Props) {
   const parado = !!motivo;
-  const noMinimo = zoom <= minimo + 1e-6;
-  const noMaximo = zoom >= maximo - 1e-6;
   const motivoDoRestaurar = parado ? motivo : padrao ? MOTIVO_JA_ORIGINAL : undefined;
   return (
     <View style={estilos.controles}>
-      <View style={estilos.linha}>
-        <IconeBotao Icone={ZoomOut} rotulo="Afastar" moldura desabilitado={parado || noMinimo} motivo={motivo ?? 'Já mostra a foto inteira.'} aoTocar={() => aoPasso(-1)} />
-        <DeslizanteDoZoom zoom={zoom} minimo={minimo} maximo={maximo} desabilitado={parado} aoZoom={aoZoom} aoMexer={aoMexer} />
-        <IconeBotao Icone={ZoomIn} rotulo="Aproximar" moldura desabilitado={parado || noMaximo} motivo={motivo ?? 'Já está no zoom máximo.'} aoTocar={() => aoPasso(1)} />
-        <Texto cor="suave" style={estilos.porcentagem} aria-hidden>{textoDoZoom(zoom)}</Texto>
-      </View>
+      <LinhaDoZoom zoom={zoom} minimo={minimo} maximo={maximo} motivo={motivo} aoZoom={aoZoom} aoPasso={aoPasso} aoMexer={aoMexer} />
       <View style={estilos.linha}>
         <ComDica texto="Girar à esquerda">
           <IconeBotao Icone={RotateCcw} rotulo="Girar à esquerda" moldura desabilitado={parado} motivo={motivo} aoTocar={() => aoGirar('esquerda')} />
@@ -69,6 +62,21 @@ export function ControlesDoEnquadramento({ zoom, minimo, maximo, padrao, motivo,
           )}
         </DicaDoBotao>
       </View>
+    </View>
+  );
+}
+
+/** Só a linha do zoom: − deslizante + e a porcentagem (o "Ajustar foto" do aluno monta a linha das ferramentas à parte). */
+export function LinhaDoZoom({ zoom, minimo, maximo, motivo, aoZoom, aoPasso, aoMexer }: Pick<Props, 'zoom' | 'minimo' | 'maximo' | 'motivo' | 'aoZoom' | 'aoPasso' | 'aoMexer'>) {
+  const parado = !!motivo;
+  const noMinimo = zoom <= minimo + 1e-6;
+  const noMaximo = zoom >= maximo - 1e-6;
+  return (
+    <View style={estilos.linha}>
+      <IconeBotao Icone={ZoomOut} rotulo="Afastar" moldura desabilitado={parado || noMinimo} motivo={motivo ?? 'Já mostra a foto inteira.'} aoTocar={() => aoPasso(-1)} />
+      <DeslizanteDoZoom zoom={zoom} minimo={minimo} maximo={maximo} desabilitado={parado} aoZoom={aoZoom} aoMexer={aoMexer} />
+      <IconeBotao Icone={ZoomIn} rotulo="Aproximar" moldura desabilitado={parado || noMaximo} motivo={motivo ?? 'Já está no zoom máximo.'} aoTocar={() => aoPasso(1)} />
+      <Texto cor="suave" style={estilos.porcentagem} aria-hidden>{textoDoZoom(zoom)}</Texto>
     </View>
   );
 }

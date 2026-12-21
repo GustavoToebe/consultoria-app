@@ -11,6 +11,9 @@ import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ExercicioResponse;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ExerciciosPagina;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.FatoresDoAlimento;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ImportacaoResultado;
+import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.MedidasDoCatalogoRequest;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.CupomDeSuplemento;
 import br.com.treinos.api.web.FiltrosDeLista;
@@ -28,6 +31,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import br.com.treinos.api.importacao.assistida.ia.ConfiancaDaSugestao;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -54,6 +59,7 @@ public class BibliotecaService {
     private static final int LIMITE_PADRAO = 50;
     private static final int TAMANHO_DA_PAGINA = 30;
     private static final int LIMITE_MAXIMO = 200;
+    private static final int LIMITE_POR_IDS = 100;
     /** Quantos grupos o filtro do catálogo aceita de uma vez (o catálogo tem bem menos). */
     private static final int LIMITE_GRUPOS = 50;
     /** Valor de enchimento quando não há filtro de grupo: o {@code in} da consulta não aceita lista vazia. */
@@ -72,12 +78,15 @@ public class BibliotecaService {
     private static final TypeReference<List<MedidaCaseira>> MEDIDAS = new TypeReference<>() { };
     private static final int MEDIDAS_MAXIMAS = 12;
     private static final int NOME_DA_MEDIDA_MAXIMO = 40;
+    private static final int DESCRICAO_DA_MEDIDA_MAXIMA = 120;
     private static final BigDecimal PESO_DA_MEDIDA_MAXIMO = new BigDecimal("9999.99");
 
     private final ExercicioRepository exercicios;
     private final AlimentoRepository alimentos;
     private final CatalogoExercicioRepository catalogoExercicios;
     private final CatalogoAlimentoRepository catalogoAlimentos;
+    private final MedidasDoCatalogoRepository medidasDoCatalogo;
+    private final ConsultoriaRepository consultorias;
     private final VideoUrls videoUrls;
     private final ExercicioImagemRepository imagensProprias;
     private final JsonMapper json;
@@ -85,14 +94,53 @@ public class BibliotecaService {
     public BibliotecaService(ExercicioRepository exercicios, AlimentoRepository alimentos,
                              CatalogoExercicioRepository catalogoExercicios,
                              CatalogoAlimentoRepository catalogoAlimentos, VideoUrls videoUrls,
-                             ExercicioImagemRepository imagensProprias, JsonMapper json) {
+                             ExercicioImagemRepository imagensProprias, JsonMapper json,
+                             MedidasDoCatalogoRepository medidasDoCatalogo, ConsultoriaRepository consultorias) {
         this.exercicios = exercicios;
         this.alimentos = alimentos;
         this.catalogoExercicios = catalogoExercicios;
         this.catalogoAlimentos = catalogoAlimentos;
+        this.medidasDoCatalogo = medidasDoCatalogo;
+        this.consultorias = consultorias;
         this.videoUrls = videoUrls;
         this.imagensProprias = imagensProprias;
         this.json = json;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExercicioResponse> exerciciosSimilares(String termo, Boolean cardio, String grupo) {
+        if (termo.length() < 2 || termo.length() > 160) return List.of();
+        var ids = principais(exercicios.nomesParaSugerir(cardio), ExercicioRepository.NomeAtivo::getId,
+                nome -> ConfiancaDaSugestao.exercicio(termo, nome.getNome()), ExercicioRepository.NomeAtivo::getGrupo, grupo);
+        var encontrados = porId(exercicios.findAllById(ids), Exercicio::getId);
+        return responder(ids.stream().map(encontrados::get).filter(Objects::nonNull).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<AlimentoResponse> alimentosSimilares(String termo, String grupo) {
+        if (termo.length() < 2 || termo.length() > 160) return List.of();
+        var ids = principais(alimentos.nomesParaSugerir(Alimento.Tipo.ALIMENTO), AlimentoRepository.NomeAtivo::getId,
+                nome -> ConfiancaDaSugestao.alimento(termo, nome.getNome()), AlimentoRepository.NomeAtivo::getGrupo, grupo);
+        var encontrados = porId(alimentos.findAllById(ids), Alimento::getId);
+        return ids.stream().map(encontrados::get).filter(Objects::nonNull).map(this::resposta).toList();
+    }
+
+    private static <T> List<UUID> principais(List<T> nomes, java.util.function.Function<T, UUID> id,
+                                             java.util.function.ToDoubleFunction<T> confianca,
+                                             java.util.function.Function<T, String> grupo, String preferencia) {
+        String preferido = Buscas.semAcento(preferencia);
+        record Candidato(UUID id, double nota, boolean mesmoGrupo) {}
+        return nomes.stream().map(nome -> new Candidato(id.apply(nome), confianca.applyAsDouble(nome),
+                        !preferido.isEmpty() && preferido.equals(Buscas.semAcento(grupo.apply(nome)))))
+                .filter(candidato -> candidato.nota() >= ConfiancaDaSugestao.SEGURA)
+                .sorted(java.util.Comparator.comparingDouble(Candidato::nota).thenComparing(Candidato::mesmoGrupo).reversed())
+                .limit(3).map(Candidato::id).toList();
+    }
+
+    private static <T> Map<UUID, T> porId(List<T> itens, java.util.function.Function<T, UUID> id) {
+        Map<UUID, T> encontrados = new HashMap<>();
+        itens.forEach(item -> encontrados.put(id.apply(item), item));
+        return encontrados;
     }
 
     // ---- Exercícios ----
@@ -195,12 +243,23 @@ public class BibliotecaService {
 
     @Transactional
     public ExercicioResponse criarExercicio(ExercicioRequest r) {
+        return criarExercicio(r, false, null);
+    }
+
+    @Transactional
+    public ExercicioResponse criarExercicio(ExercicioRequest r, boolean criadoNaMontagem, Exercicio.Finalidade finalidade) {
         String nome = r.nome().trim();
         exigirNomeLivreExercicio(nome, NENHUM);
         boolean cardio = r.modalidade() == Exercicio.Modalidade.CARDIO;
         Exercicio e = new Exercicio(nome, cardio ? null : Buscas.opcional(r.grupoMuscular()),
                 cardio ? null : Buscas.opcional(r.equipamento()), r.modalidade(), videoUrls.normalizar(r.videoUrl()),
                 Buscas.opcional(r.observacoes()), Exercicio.Origem.MANUAL);
+        e.marcarCriadoNaMontagem(criadoNaMontagem);
+        if (finalidade != null && cardio != (finalidade == Exercicio.Finalidade.CARDIO)) {
+            throw new ValidacaoException("Confira o tipo do exercício.", "EXERCICIO_INVALIDO",
+                    List.of(new ApiError.FieldError("finalidade", "O tipo precisa corresponder à modalidade.")));
+        }
+        e.definirFinalidade(finalidade);
         e.definirCardio(r.tipoDeCardio(), r.medidasDeCardio());
         return responder(exercicios.saveAndFlush(e));
     }
@@ -218,6 +277,10 @@ public class BibliotecaService {
         e.alterar(nome, cardio ? null : Buscas.opcional(r.grupoMuscular()),
                 cardio ? null : Buscas.opcional(r.equipamento()), r.modalidade(), videoUrls.normalizar(r.videoUrl()),
                 Buscas.opcional(r.observacoes()));
+        if (e.getFinalidade() != null && cardio != (e.getFinalidade() == Exercicio.Finalidade.CARDIO)) {
+            e.definirFinalidade(null);
+        }
+        e.marcarCriadoNaMontagem(false);
         e.definirCardio(r.tipoDeCardio(), r.medidasDeCardio());
         return responder(exercicios.saveAndFlush(e));
     }
@@ -339,24 +402,59 @@ public class BibliotecaService {
      * Fatores de correção e de cocção e o grupo atuais dos alimentos pedidos, para a prévia da lista de compras no editor da dieta
      * (plano do aluno ou modelo). Mesma busca da publicação ({@code PlanoDietaService.paraPublicar}): inativos entram,
      * porque a publicação também os copia, e alimento de outra consultoria some pelo {@code @TenantId} (como se não
-     * existisse). Id que não existe fica fora da resposta. No máximo {@value #LIMITE_MAXIMO} ids distintos por chamada.
+     * existisse). O id que não é da biblioteca é procurado no catálogo público (item usado direto na dieta, V161), pela
+     * regra de {@link #fatoresDoCatalogo}; o que não existe em lugar nenhum fica fora da resposta. No máximo
+     * {@value #LIMITE_MAXIMO} ids distintos por chamada.
      */
     @Transactional(readOnly = true)
     public List<FatoresDoAlimento> fatoresDosAlimentos(List<UUID> ids) {
-        Set<UUID> distintos = ids == null ? Set.of() : new LinkedHashSet<>(ids);
-        if (distintos.size() > LIMITE_MAXIMO) {
-            throw new BadRequestException("Peça no máximo " + LIMITE_MAXIMO + " alimentos por vez.");
-        }
+        Set<UUID> distintos = distintos(ids, LIMITE_MAXIMO);
         if (distintos.isEmpty()) return List.of();
-        return alimentos.findAllById(distintos).stream().map(FatoresDoAlimento::de).toList();
+        List<FatoresDoAlimento> fatores = new ArrayList<>(
+                alimentos.findAllById(distintos).stream().map(FatoresDoAlimento::de).toList());
+        Set<UUID> faltam = new LinkedHashSet<>(distintos);
+        fatores.forEach(f -> faltam.remove(f.alimentoId()));
+        fatores.addAll(fatoresDoCatalogo(faltam).values());
+        return fatores;
+    }
+
+    /**
+     * Fatores, grupo e nome dos itens do catálogo público pedidos, como a cópia do "Importar do catálogo" os gravaria
+     * ({@link FatoresDoAlimento#doCatalogo}). Regra única da leitura direta (V161): serve a {@code /alimentos/fatores} e a
+     * publicação da dieta. Id que não é do catálogo fica fora. Quem chama dá precedência ao alimento da consultoria.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, FatoresDoAlimento> fatoresDoCatalogo(Collection<UUID> ids) {
+        if (ids.isEmpty()) return Map.of();
+        Map<UUID, FatoresDoAlimento> porId = new HashMap<>();
+        for (CatalogoAlimento c : catalogoAlimentos.findAllById(ids)) {
+            porId.put(c.getId(), FatoresDoAlimento.doCatalogo(c));
+        }
+        return porId;
+    }
+
+    /** Ids distintos do pedido, na ordem em que vieram; acima do teto, 400. */
+    private static Set<UUID> distintos(List<UUID> ids, int teto) {
+        Set<UUID> distintos = ids == null ? Set.of() : new LinkedHashSet<>(ids);
+        if (distintos.size() > teto) {
+            throw new BadRequestException("Peça no máximo " + teto + " alimentos por vez.");
+        }
+        return distintos;
     }
 
     @Transactional
     public AlimentoResponse criarAlimento(AlimentoRequest r) {
+        return criarAlimento(r, false, null);
+    }
+
+    @Transactional
+    public AlimentoResponse criarAlimento(AlimentoRequest r, boolean criadoNaMontagem, Alimento.EstadoPreparo estadoPreparo) {
         Alimento.Tipo tipo = tipoDoCorpo(r.tipo());
-        Alimento.Valores valores = valores(r, tipo, null, false);
+        Alimento.Valores valores = valores(r, tipo, null, criadoNaMontagem && r.kcal() != null);
         exigirNomeLivre(valores, tipo, NENHUM);
         Alimento novo = new Alimento(valores, Exercicio.Origem.MANUAL, tipo);
+        novo.marcarCriadoNaMontagem(criadoNaMontagem);
+        novo.definirEstadoPreparo(estadoPreparo);
         novo.definirMedidasCaseiras(medidasCaseiras(r.medidasCaseiras()));
         return resposta(alimentos.saveAndFlush(novo));
     }
@@ -382,6 +480,7 @@ public class BibliotecaService {
         Alimento.Valores valores = valores(r, a.getTipo(), a, false);
         exigirNomeLivre(valores, a.getTipo(), id);
         a.alterar(valores);
+        a.marcarCriadoNaMontagem(false);
         // Nulo mantém as gravadas (cliente que não conhece o campo); lista vazia apaga.
         if (r.medidasCaseiras() != null) {
             a.definirMedidasCaseiras(medidasCaseiras(r.medidasCaseiras()));
@@ -453,13 +552,82 @@ public class BibliotecaService {
         List<String> filtro = gruposDoFiltro(grupos);
         List<String> unidades = FiltrosDeLista.valores(unidade, "unidade");
         // Os alimentos comuns, como na importação (suplemento com o mesmo nome não conta).
-        Set<String> nomes = new HashSet<>(alimentos.nomesAtivos(Alimento.Tipo.ALIMENTO));
+        Set<String> nomes = nomesDeAlimentosAtivos();
         int modo = modoDaBiblioteca(naBiblioteca);
         Page<CatalogoAlimento> pagina = catalogoAlimentos.buscar(Buscas.padraoSemAcento(busca),
                 filtro.isEmpty(), filtro.isEmpty() ? SEM_GRUPO : filtro, unidades.isEmpty(), unidades.isEmpty() ? SEM_GRUPO : unidades,
                 modo, nomesDaConsulta(modo, nomes), primeiraPagina(limite));
-        return new CatalogoPagina<>(pagina.map(c -> CatalogoAlimentoResponse.de(c, nomeNaBiblioteca(nomes, c.getNome()), medidasDe(c.getMedidasCaseiras()))).getContent(),
+        var ajustes = ajustesDasMedidas(pagina.getContent().stream().map(CatalogoAlimento::getId).toList());
+        return new CatalogoPagina<>(pagina.map(c -> responderCatalogo(c, nomes, ajustes.get(c.getId()))).getContent(),
                 pagina.getTotalElements());
+    }
+
+    /**
+     * Itens do catálogo pelos ids (leitura direta da TACO, V161: o item da dieta aponta para o id do catálogo), na ordem
+     * pedida; id que não é do catálogo fica fora. No máximo {@value #LIMITE_POR_IDS} ids distintos, senão 400.
+     * {@code naBiblioteca} como na busca.
+     */
+    @Transactional(readOnly = true)
+    public List<CatalogoAlimentoResponse> catalogoAlimentosPorIds(List<UUID> ids) {
+        Set<UUID> distintos = distintos(ids, LIMITE_POR_IDS);
+        if (distintos.isEmpty()) return List.of();
+        Map<UUID, CatalogoAlimento> porId = porId(catalogoAlimentos.findAllById(distintos), CatalogoAlimento::getId);
+        Set<String> nomes = nomesDeAlimentosAtivos();
+        var ajustes = ajustesDasMedidas(porId.keySet());
+        return distintos.stream().map(porId::get).filter(Objects::nonNull)
+                .map(c -> responderCatalogo(c, nomes, ajustes.get(c.getId())))
+                .toList();
+    }
+
+    @Transactional
+    public CatalogoAlimentoResponse ajustarMedidasDoCatalogo(UUID id, MedidasDoCatalogoRequest pedido) {
+        CatalogoAlimento item = itemDaTaco(id);
+        MedidasDoCatalogo ajuste = travarAjuste(id, pedido.versao());
+        String medidas = medidasCaseiras(pedido.medidas());
+        if (ajuste == null) ajuste = new MedidasDoCatalogo(id);
+        ajuste.substituir(medidas == null ? "[]" : medidas);
+        medidasDoCatalogo.save(ajuste);
+        return responderCatalogo(item, nomesDeAlimentosAtivos(), ajuste);
+    }
+
+    @Transactional
+    public CatalogoAlimentoResponse restaurarMedidasDoCatalogo(UUID id, UUID versao) {
+        CatalogoAlimento item = itemDaTaco(id);
+        MedidasDoCatalogo ajuste = travarAjuste(id, versao);
+        if (ajuste != null) medidasDoCatalogo.delete(ajuste);
+        return responderCatalogo(item, nomesDeAlimentosAtivos(), null);
+    }
+
+    private CatalogoAlimento itemDaTaco(UUID id) {
+        return catalogoAlimentos.findById(id)
+                .filter(c -> c.getFonte() != null && c.getFonte().startsWith("TACO"))
+                .orElseThrow(() -> new NaoEncontradoException("Alimento da TACO não encontrado."));
+    }
+
+    /** Serializa a primeira gravação, quando ainda não existe linha de ajuste para travar. */
+    private MedidasDoCatalogo travarAjuste(UUID id, UUID versao) {
+        if (consultorias.travar(TenantContext.get()).isEmpty()) {
+            throw new NaoEncontradoException("Consultoria não encontrada.");
+        }
+        MedidasDoCatalogo ajuste = medidasDoCatalogo.findByCatalogoAlimentoId(id).orElse(null);
+        if (!Objects.equals(versao, ajuste == null ? null : ajuste.getVersao())) {
+            throw new ConflictException("As medidas mudaram. Reabra o alimento para editar.", "MEDIDAS_DESATUALIZADAS");
+        }
+        return ajuste;
+    }
+
+    private Map<UUID, MedidasDoCatalogo> ajustesDasMedidas(Collection<UUID> ids) {
+        return ids.isEmpty() ? Map.of() : porId(medidasDoCatalogo.findAllByCatalogoAlimentoIdIn(ids),
+                MedidasDoCatalogo::getCatalogoAlimentoId);
+    }
+
+    private Set<String> nomesDeAlimentosAtivos() {
+        return new HashSet<>(alimentos.nomesAtivos(Alimento.Tipo.ALIMENTO));
+    }
+
+    private CatalogoAlimentoResponse responderCatalogo(CatalogoAlimento c, Set<String> nomes, MedidasDoCatalogo ajuste) {
+        return CatalogoAlimentoResponse.de(c, nomeNaBiblioteca(nomes, c.getNome()), medidasDe(c.getMedidasCaseiras()),
+                ajuste == null ? null : medidasDe(ajuste.getMedidasCaseiras()), ajuste == null ? null : ajuste.getVersao());
     }
 
     @Transactional(readOnly = true)
@@ -469,14 +637,15 @@ public class BibliotecaService {
 
     @Transactional
     public ImportacaoResultado importarCatalogoAlimentos(List<UUID> ids) {
-        Set<String> existentes = new HashSet<>(alimentos.nomesAtivos(Alimento.Tipo.ALIMENTO));
+        Set<String> existentes = nomesDeAlimentosAtivos();
         Set<UUID> pedidos = new HashSet<>(ids);
+        var ajustes = ajustesDasMedidas(pedidos);
         int importados = 0;
         for (CatalogoAlimento c : catalogoAlimentos.findAllById(pedidos)) {
             if (!existentes.add(chaveDoNome(c.getNome()))) {
                 continue;
             }
-            alimentos.save(copia(c));
+            alimentos.save(copia(c, ajustes.get(c.getId())));
             importados++;
         }
         return new ImportacaoResultado(importados, pedidos.size() - importados);
@@ -495,18 +664,17 @@ public class BibliotecaService {
         String chave = chaveDoNome(c.getNome());
         return alimentos.buscarAtivos(Buscas.padrao(c.getNome())).stream()
                 .filter(a -> chaveDoNome(a.getNome()).equals(chave)).findFirst()
-                .orElseGet(() -> alimentos.save(copia(c)));
+                .orElseGet(() -> alimentos.save(copia(c, medidasDoCatalogo.findByCatalogoAlimentoId(catalogoId).orElse(null))));
     }
 
-    private static Alimento copia(CatalogoAlimento c) {
-        var fatores = FatoresDeRendimento.completar(c.getFatorCorrecao(), c.getFatorCoccao(), c.getNome(),
-                c.getGrupo(), c.getKcal(), c.getBaseQuantidade(), c.getBaseUnidade());
+    /** Kcal nula (o sal da TACO) fica nula na cópia: {@code alimento.kcal} aceita nulo desde a V086. */
+    private static Alimento copia(CatalogoAlimento c, MedidasDoCatalogo ajuste) {
+        FatoresDoAlimento fatores = FatoresDoAlimento.doCatalogo(c);
         Alimento a = new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                 c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
-                c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), GrupoDoAlimento.doCatalogo(c.getGrupo())),
+                c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), fatores.grupo()),
                 Exercicio.Origem.CATALOGO);
-        // A curadoria da V155 já está no formato da biblioteca: vai como está.
-        a.definirMedidasCaseiras(c.getMedidasCaseiras());
+        a.definirMedidasCaseiras(ajuste == null ? c.getMedidasCaseiras() : ajuste.getMedidasCaseiras());
         return a;
     }
 
@@ -521,15 +689,19 @@ public class BibliotecaService {
         }
         List<ApiError.FieldError> erros = new ArrayList<>();
         if (pedidas.size() > MEDIDAS_MAXIMAS) {
-            erros.add(new ApiError.FieldError("medidasCaseiras", "Use até " + MEDIDAS_MAXIMAS + " medidas caseiras."));
+            throw new ValidacaoException("Confira os dados do alimento.", "ALIMENTO_INVALIDO", List.of(
+                    new ApiError.FieldError("medidasCaseiras", "Use até " + MEDIDAS_MAXIMAS + " medidas caseiras.")));
         }
         Set<String> nomes = new HashSet<>();
         List<MedidaCaseira> limpas = new ArrayList<>();
+        boolean temPadrao = false;
         for (int i = 0; i < pedidas.size(); i++) {
             MedidaCaseira m = pedidas.get(i);
             String campo = "medidasCaseiras[" + i + "]";
             String nome = m == null ? null : Buscas.opcional(m.nome());
             BigDecimal peso = m == null ? null : m.quantidade();
+            String descricao = m == null ? null : Buscas.opcional(m.descricao());
+            boolean padrao = m != null && Boolean.TRUE.equals(m.padrao());
             if (nome == null || nome.length() > NOME_DA_MEDIDA_MAXIMO) {
                 erros.add(new ApiError.FieldError(campo + ".nome", "Nome da medida de 1 a " + NOME_DA_MEDIDA_MAXIMO + " caracteres."));
             } else if (!nomes.add(Buscas.semAcento(nome))) {
@@ -539,7 +711,14 @@ public class BibliotecaService {
                     || peso.stripTrailingZeros().scale() > 2) {
                 erros.add(new ApiError.FieldError(campo + ".quantidade", "Peso da medida de 0,01 a 9.999,99, com até 2 casas."));
             }
-            limpas.add(new MedidaCaseira(nome, peso));
+            if (descricao != null && descricao.length() > DESCRICAO_DA_MEDIDA_MAXIMA) {
+                erros.add(new ApiError.FieldError(campo + ".descricao", "Use até " + DESCRICAO_DA_MEDIDA_MAXIMA + " caracteres."));
+            }
+            if (padrao && temPadrao) {
+                erros.add(new ApiError.FieldError(campo + ".padrao", "Escolha uma única medida padrão."));
+            }
+            temPadrao |= padrao;
+            limpas.add(new MedidaCaseira(nome, peso, padrao ? true : null, descricao));
         }
         if (!erros.isEmpty()) {
             throw new ValidacaoException("Confira os dados do alimento.", "ALIMENTO_INVALIDO", erros);
@@ -557,7 +736,7 @@ public class BibliotecaService {
             return valoresDeSuplemento(r, grupo, atual);
         }
         exigirBaseDeAlimento(r);
-        // C48/D15: o kcal do corpo é ignorado; é uma conta sobre os macros que o treinador escreveu (só o seed usa o do corpo).
+        // C48/D15: o kcal do corpo é ignorado; é uma conta sobre os macros que o treinador escreveu (seed e criação na montagem usam o do corpo quando fornecido).
         // Macros não são obrigatórios: sem os três, a kcal fica a gravada (a da fonte) e nunca vira zero.
         // Seed sem kcal: recusa clara em vez de NPE/500 e sem inventar valor nem virar zero.
         if (kcalDoCorpo && r.kcal() == null) {

@@ -3,9 +3,81 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-ajustes-no-treino-do-aluno",
+    "data": "2026-12-16",
+    "titulo": "Treino do aluno: última carga, carga de hoje e contagem de exercícios acertadas",
+    "tipo": "correcao",
+    "destaque": false,
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A última carga volta a aparecer em exercício criado livre, o cartão mostra a carga de hoje e o contador de exercícios concluídos bate com os cartões verdes.",
+    "corpo": "Três acertos no treino que o aluno executa no app.\n\n- **Última carga em exercício livre:** o exercício criado direto no treino, sem vínculo com a biblioteca, agora guarda a carga e mostra a última carga no treino seguinte, em vez de ficar vazio.\n- **Carga de hoje no cartão:** ao registrar a carga da série de trabalho e marcar o ✓, o cartão do exercício já mostra **Carga hoje**, na frente da carga do treino anterior.\n- **Contagem no topo da sessão:** o \"X de Y exercícios\" passa a contar o exercício assim que as séries de trabalho estão concluídas, sem depender das séries de aquecimento ou preparação.\n\nTambém ficou mais firme o **ⓘ** das técnicas como Rest-pause e Cluster: se você deixar a explicação em branco em Marca → Metodologia, o aluno e o seu editor mostram a explicação padrão em vez de esconder o ⓘ.",
+    "prs": [
+      389
+    ]
+  },
+  {
+    "id": "nov-2026-12-aquecimento-e-feeder-so-guia",
+    "data": "2026-12-16",
+    "titulo": "Aquecimento e feeder viram guia no treino do aluno, e o treino esquecido é recuperado",
+    "tipo": "novidade",
+    "destaque": false,
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/marca",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O aluno só registra a série de trabalho: aquecimento e feeder aparecem como guia com a carga sugerida. Treino esquecido aberto gera lembrete e pode ser salvo no dia seguinte.",
+    "corpo": "O aluno perde menos tempo digitando e o treino fecha certo.\n\n- **Aquecimento e feeder só como guia:** nos treinos já publicados, essas séries aparecem como uma linha compacta, com a carga e as repetições sugeridas, sem campo para digitar. A carga sugerida acompanha a carga de trabalho do dia, e a sessão já abre na primeira série de trabalho.\n- **Treino fecha como concluído:** quando o aluno termina as séries de trabalho, o treino conta como feito por inteiro, em vez de cair em \"Fiz em parte\" por causa do aquecimento.\n- **Quer o registro de volta?** Em Marca → Metodologia, nos tipos de série de aquecimento ou preparação, ligue **Pedir registro de carga e repetições nestas séries**. Depois de salvar e publicar o treino, o aluno volta a preencher peso, repetições e ✓.\n- **Treino esquecido aberto:** no Android, se o aluno marcou séries e deixou o treino aberto por 90 minutos, chega um lembrete genérico para salvar, sem mostrar cargas. Ao abrir o app, aparece também o aviso \"Ainda treinando?\".\n- **Treino de ontem:** quem não concluiu o treino de ontem vê \"Treino de ontem não concluído\" e salva com um toque na data certa.",
+    "prs": [
+      389
+    ]
+  },
+  {
+    "id": "nov-2026-12-regra-de-progressao-e-carga-evoluida",
+    "data": "2026-12-16",
+    "titulo": "Escolha a regra de progressão de carga e veja o aviso de carga evoluída",
+    "tipo": "novidade",
+    "destaque": false,
+    "area": "Marca",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/marca",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Marca → Metodologia, escolha quando o app sugere subir a carga. O aluno também recebe um aviso quando evolui a carga por conta própria.",
+    "corpo": "Agora é você quem decide quando a carga deve subir.\n\nEm **Marca → Metodologia**, abaixo de Arredondamento da carga, escolha a **Progressão automática na série de trabalho**. Cada opção traz um exemplo que muda conforme a seleção:\n\n- **Atingir o topo da faixa** (padrão): sugere subir quando o aluno chega ao máximo da faixa, por exemplo 8 repetições numa faixa de 6 a 8.\n- **Ultrapassar a faixa:** sugere subir só quando passa do máximo, por exemplo 9 repetições numa faixa de 6 a 8.\n- **Superar o volume anterior:** sugere subir quando carga × repetições passa o treino anterior no máximo da faixa. Com 40 kg numa faixa de 6 a 8, o alvo é 320 kg, e 42 kg × 8 (336 kg) já dispara o aumento.\n\nQuando o aluno sobe a carga por conta própria, o app deixa de ficar mudo e mostra o aviso **Carga evoluída**, com quanto subiu sobre o último treino, por exemplo \"+2 kg\".",
+    "prs": [
+      389
+    ]
+  },
+  {
+    "id": "nov-2026-12-cadastro-em-tres-passos",
+    "data": "2026-12-15",
+    "titulo": "Cadastro de novos treinadores em 3 passos",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Quem cria a conta para testar o Overtraining agora informa os dados de cobrança em 3 passos curtos: conta, dados e endereço.",
+    "corpo": "O cadastro de quem vai testar o Overtraining ficou mais completo.\n\n- Passo 1: consultoria, nome e e-mail.\n- Passo 2: CPF ou CNPJ, nome ou razão social e telefone.\n- Passo 3: endereço (o CEP preenche rua, bairro e cidade) e aceite dos termos.\n- Quem já usou o teste grátis recebe um aviso claro e um botão para falar com a equipe.",
+    "prs": [
+      385
+    ]
+  },
+  {
     "id": "nov-2026-12-cobrir-foto-do-aluno",
     "data": "2026-12-15",
-    "titulo": "O aluno pode cobrir rosto e partes íntimas da foto",
+    "titulo": "O aluno pode cobrir partes da foto antes de enviar",
     "tipo": "melhoria",
     "destaque": false,
     "area": "Atualizações",
@@ -15,7 +87,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "video": null,
     "capitulos": [],
     "resumo": "No \"Ajustar foto\" da atualização, o aluno coloca tarjas sobre o que não quer mostrar; a foto só sai coberta.",
-    "corpo": "Ao enviar as fotos da atualização, o aluno pode cobrir rosto ou partes íntimas antes de enviar.\n\n- No \"Ajustar foto\" ele adiciona tarjas, arrasta e redimensiona.\n- A tarja é pintada na própria imagem, no aparelho dele: a foto sem a tarja não chega ao servidor.\n- Você vê as fotos como o aluno as enviou, já com as tarjas.",
+    "corpo": "Ao enviar as fotos da atualização, o aluno pode cobrir o que não quer mostrar antes de enviar.\n\n- No \"Ajustar foto\", em \"Cobrir área\", ele desenha as tarjas com o dedo, move, muda o tamanho e tira pelo \"×\".\n- A tarja é pintada na própria imagem, no aparelho dele: a foto sem a tarja não chega ao servidor.\n- Você vê as fotos como o aluno as enviou, já com as tarjas.",
     "prs": []
   },
   {
@@ -120,6 +192,24 @@ export const NOVIDADES: readonly Novidade[] = [
     "corpo": "Aluno que mora fora do Brasil agora tem o telefone certo no cadastro.\n\n- Ao lado do número aparece a bandeira do país. Toque nela, busque pelo nome ou pelo código e escolha.\n- O Brasil continua o padrão, com a máscara de sempre.\n- O número salvo de outro país abre já com a bandeira dele, e o botão de WhatsApp usa o código do país.\n- Vale na ficha do aluno, na inscrição, em Meus dados e nas configurações de contato.",
     "prs": [
       364
+    ]
+  },
+  {
+    "id": "nov-2026-12-teste-gratis-sem-logo-e-importacao",
+    "data": "2026-12-15",
+    "titulo": "Durante o teste grátis, logo e importação assistida ficam para depois da assinatura",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Durante o teste grátis, logo e importação assistida ficam para depois da assinatura. As telas mostram o aviso e, para quem cuida da conta, o atalho Ver planos.",
+    "corpo": "No teste grátis de 7 dias, enviar a logo da marca, a importação assistida e a leitura de dieta por PDF ficam disponíveis depois de assinar um plano.\n\n- Remover uma logo que já estava lá continua valendo.",
+    "prs": [
+      386
     ]
   },
   {

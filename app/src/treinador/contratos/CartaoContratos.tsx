@@ -1,6 +1,6 @@
 import { Check, Clock, Ellipsis, FilePlus, FileSignature, Link2, Smartphone } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { listarContratosDoAluno, renovarLinkDoContrato, type ContratoDetalhe, type ContratoResumo, type LinkDoResponsavel } from '../../api/contratos';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
@@ -32,6 +32,10 @@ import { FolhaLinkDoResponsavel, PainelCancelarContrato, PainelProrrogarContrato
 
 const SEM_INTERNET = 'Confira a internet e tente de novo.';
 const LARGURA_DA_LISTA = 360;
+/** Onde a lista gruda, a partir do topo da área que rola (a folga da `Tela`; o cabeçalho da ficha rola junto). */
+const TOPO_DA_LISTA = espaco(2);
+/** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native. */
+const GRUDADA = { position: 'sticky', top: TOPO_DA_LISTA, overflowY: 'auto' } as unknown as ViewStyle;
 const VAO_MESTRE_DETALHE = espaco(3);
 /** Menor coluna de detalhe em que o documento A4 e as ações do contrato ainda se leem bem. */
 const MINIMO_DO_DETALHE = 560;
@@ -82,7 +86,8 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   contratoInicialId?: string | null;
 }) {
   const { pode } = useSessao();
-  const { cores, bordas } = useTema();
+  const { cores, bordas, modo, preferencias } = useTema();
+  const janela = useWindowDimensions();
   const { avisar } = useAviso();
   const { largura, aoMedir } = useFaixaDeLargura();
   const mestreDetalhe = largura >= AREA_MESTRE_DETALHE;
@@ -280,9 +285,13 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
       </View>
     );
     return medido(
-      <View style={estilos.mestreDetalhe}>
-        <View style={estilos.colunaLista}>
-          <Cartao cabecalho={cabecalhoDaLista} style={estilos.esticar}>
+      // `colunasLivres`: a lista e o contrato acabam em alturas diferentes (4.10); o guarda não cobra que terminem juntos.
+      <View style={estilos.mestreDetalhe} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
+        {/* A lista gruda ao rolar o contrato comprido (15/12, o padrão das Tags): na altura do conteúdo e, mais alta que a
+            janela, no teto dela com a rolagem por dentro (barra fina). `colunaQueGruda`: o guarda de faixas não a cobra. */}
+        <View style={[estilos.colunaLista, Platform.OS === 'web' && [GRUDADA, { maxHeight: janela.height - 2 * TOPO_DA_LISTA }]]}
+          {...({ dataSet: { colunaQueGruda: 'sim', rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object)}>
+          <Cartao cabecalho={cabecalhoDaLista}>
             <View style={estilos.listaMestre}>
               {contratos.map((c) => {
                 const ativoItem = c.id === selecionado.id;
@@ -318,7 +327,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
           </Cartao>
         </View>
         <View style={estilos.colunaDetalhe}>
-          <Cartao style={estilos.esticar}>
+          <Cartao>
             <ConteudoDoContrato
               key={selecionado.id}
               contratoId={selecionado.id}
@@ -365,10 +374,10 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
 const estilos = StyleSheet.create({
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   // As duas colunas terminam juntas (11/12, regra "sem faixa vazia embaixo das colunas"): a linha estica e cada cartão cresce até a base, com o conteúdo no topo.
-  mestreDetalhe: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_MESTRE_DETALHE },
+  // Cada lado na altura do conteúdo (15/12, 4.10): a lista curta não estica até a altura do contrato; a sobra fica no fim da coluna.
+  mestreDetalhe: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_MESTRE_DETALHE },
   colunaLista: { width: LARGURA_DA_LISTA, flexShrink: 0 },
   colunaDetalhe: { flex: 1, minWidth: 0 },
-  esticar: { flexGrow: 1 },
   listaMestre: { gap: espaco(1) },
   faixaDaLista: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), paddingHorizontal: espaco(2), paddingVertical: espaco(1.5) },
   tituloDaLista: { flexShrink: 1 },

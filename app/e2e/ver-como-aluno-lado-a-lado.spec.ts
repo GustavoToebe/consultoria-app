@@ -117,7 +117,7 @@ const TELAS: Record<'treino' | 'dia' | 'exercicio' | 'dieta', Peca[]> = {
   treino: [{ titulo: 'Treino' }, 'Divisões da semana', 'Peito e tríceps', 'Costas e bíceps', 'Pernas', 'Orientações do treinador', 'Baixar PDF do treino'],
   dia: [{ titulo: 'Segunda · Peito e tríceps' }, '5 exercícios programados', 'Hoje · 19/10/2026', '0 de 15 séries · 0 de 5 exercícios', 'Começar treino', 'Outras datas',
     'Registrar em outro dia', /Exercício sae1/, /Exercício sae5/, /^Cada série marcada fica salva no aparelho/],
-  exercicio: ['Segunda - Peito e tríceps', 'Exercício 1 de 5', { titulo: 'Exercício sae1' }, 'Como fazer', /^Descanso/, 'Carga de trabalho de hoje', /^Séries/,
+  exercicio: ['Segunda - Peito e tríceps', 'Exercício 1 de 5', { titulo: 'Exercício sae1' }, 'Guia', /^Descanso/, 'Carga de trabalho de hoje', /^Séries/,
     'Lista do dia', /O que você digita também fica guardado no aparelho/],
   dieta: [{ titulo: 'Dieta' }, 'Água de hoje', 'Orientações', 'Observações', 'Lista de compras', 'Total do dia', 'Almoço', 'Arroz fictício', 'Baixar PDF da dieta'],
 };
@@ -195,7 +195,7 @@ for (const [largura, t] of [...TEMAS.map((x) => [LARGURA, x] as const), [1280, '
     await verComo.click();
     const daDieta = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await emOrdem(daDieta, TELAS.dieta);
-    await expect(daDieta.getByRole('button', { name: /^Mais um copo/ })).toBeDisabled();
+    await expect(daDieta.getByRole('button', { name: /^Somar Copo, 250 ml/ })).toBeDisabled();
     await capturar(page, `4-dieta-${sufixo}`);
     expect(escritas).toEqual([]);
     expect(naoTratadas).toEqual([]);
@@ -302,7 +302,7 @@ for (const largura of [LARGURA, 1280]) test(`"Ver como o aluno" a ${largura} px:
   await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
   folha = await abrirPrevia(page, 'dietas');
   await expect(folha.getByText('Água de hoje')).toBeVisible();
-  await balaoPorCima(page, folha, [folha.getByText('Água de hoje', { exact: true }), folha.getByRole('button', { name: 'Tirar um copo' })], `5-dieta-sobre-${largura}`);
+  await balaoPorCima(page, folha, [folha.getByRole('heading', { name: 'Marcado hoje', exact: true })], `5-dieta-sobre-${largura}`);
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -317,7 +317,7 @@ const COM_RETORNO: Record<'dia' | 'ultimo', Peca[]> = {
     'Começar treino', 'Concluir treino',
     'Outras datas', /Exercício sae5/, /^Cada série marcada fica salva no aparelho/],
   // A faixa do resumo (Duração, Volume, Séries) fica no topo do exercício, antes do nome.
-  ultimo: ['Exercício 5 de 5', 'Duração', { titulo: 'Exercício sae5' }, 'Como fazer', /^Descanso/, 'Nota', /0 de 15 séries feitas neste treino/, 'Concluir treino',
+  ultimo: ['Exercício 5 de 5', 'Duração', { titulo: 'Exercício sae5' }, 'Guia', /^Descanso/, 'Nota', /0 de 15 séries feitas neste treino/, 'Concluir treino',
     'Anterior', 'Lista do dia', /O que você digita também fica guardado no aparelho/],
 };
 

@@ -63,9 +63,12 @@ class ArquiteturaTest {
      * concluída; guarda o texto do aluno, dado sensível, que a anonimização apaga);
      * {@code ConquistaGravacao} (conquista do aluno, idempotente pela chave (aluno, tipo) com {@code ON CONFLICT DO NOTHING}: duas
      * requisições simultâneas não dão 500; consultoria e aluno vêm da sessão, a consultoria pelo {@code TenantContext} da requisição);
-     * {@code AguaDoDiaUpsert} (água que o aluno marcou no dia, idempotente pelo id do aparelho e pela chave (aluno, dia),
+     * {@code AguaDoDiaUpsert} (água que o aluno marcou no dia e a preferência de recipientes e meta, idempotentes pelo id do aparelho e pela chave (aluno, dia),
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na mobilidade; apaga as linhas do
      * aluno na anonimização, filtrando consultoria e aluno);
+     * {@code MarcacaoDaDietaUpsert} (alimentos que o aluno marcou da dieta no dia e a preferência de marcar, idempotentes pela chave
+     * (aluno, dia) e pelo aluno, {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na água; os jsonb
+     * entram por {@code cast(? as jsonb)}; apaga as linhas do aluno na anonimização, filtrando consultoria e aluno);
      * {@code LogoRepositorio} (bytes da logo fora da entidade, filtrado pelo id da consultoria);
      * {@code AuditoriaGravacao} (insert na transação global do login e limpeza diária, sempre com consultoria explícita);
      * {@code ImportacaoRetencao} (limpeza diária das importações com mais de um ano: um delete por consultoria, sempre com
@@ -136,6 +139,7 @@ class ArquiteturaTest {
             "br.com.treinos.api.sessoesconcluidas.SessaoConcluidaUpsert",
             "br.com.treinos.api.notas.NotaDeExercicioUpsert",
             "br.com.treinos.api.agua.AguaDoDiaUpsert",
+            "br.com.treinos.api.marcacaodieta.MarcacaoDaDietaUpsert",
             "br.com.treinos.api.comunidade.ConquistaGravacao",
             "br.com.treinos.api.consultoria.LogoRepositorio",
             "br.com.treinos.api.alunos.ConviteBusca",
@@ -186,7 +190,9 @@ class ArquiteturaTest {
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.
             "ContratoPublicoController",
             // Lista de espera da landing (V138): sem login nem cookie, CORS só do www, Turnstile do www, limite por IP e por e-mail.
-            "ListaDeEsperaController");
+            "ListaDeEsperaController",
+            // CEP do passo Endereço do cadastro de treinador (15/12): sem login, CEP no corpo, limite por IP, 404 com o cadastro fechado.
+            "CepDoCadastroController");
 
     @BeforeAll
     static void importar() {
@@ -260,6 +266,8 @@ class ArquiteturaTest {
                                 "SessaoMidiaAlunoController",
                                 // Água que o próprio aluno marca no dia (hasRole ALUNO, sempre o da sessão); a leitura da equipe declara PERM_REGISTRO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "AlunoAguaController",
+                                // Alimentos da dieta que o próprio aluno marca e a preferência de marcar (hasRole ALUNO, sempre o da sessão); a leitura da equipe declara PERM_REGISTRO_LER e PERM_ALUNO_SENSIVEL_LER.
+                                "AlunoMarcacaoDaDietaController",
                                 // "Excluir minha conta" (hasRole ALUNO, sempre a conta da sessão, com a senha dela).
                                 "ExclusaoDeContaController",
                                 // Plano comercial e cobranças do próprio aluno (hasRole ALUNO, sempre o da sessão, só leitura).
@@ -428,6 +436,13 @@ class ArquiteturaTest {
     void gravacaoDaAguaNaoEPublica() {
         classes().that().haveSimpleName("AguaDoDiaUpsert").should().notBePublic()
                 .because("grava e apaga agua_do_dia com consultoria e aluno explícitos; só o pacote agua usa")
+                .check(codigo);
+    }
+
+    @Test
+    void gravacaoDaMarcacaoDaDietaNaoEPublica() {
+        classes().that().haveSimpleName("MarcacaoDaDietaUpsert").should().notBePublic()
+                .because("grava e apaga marcacao_da_dieta e preferencia_de_marcacao com consultoria e aluno explícitos; só o pacote marcacaodieta usa")
                 .check(codigo);
     }
 

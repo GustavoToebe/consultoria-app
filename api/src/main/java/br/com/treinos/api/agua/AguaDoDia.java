@@ -5,7 +5,9 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -35,6 +37,10 @@ public class AguaDoDia {
     @Column(name = "agua_ml", nullable = false)
     private int aguaMl;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb", nullable = false)
+    private String registros;
+
     protected AguaDoDia() {
     }
 
@@ -43,4 +49,5 @@ public class AguaDoDia {
     public UUID getAlunoId() { return alunoId; }
     public LocalDate getData() { return data; }
     public int getAguaMl() { return aguaMl; }
+    public String getRegistros() { return registros; }
 }

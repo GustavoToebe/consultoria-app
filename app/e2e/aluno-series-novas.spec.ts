@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fixarHoje, sessaoComCardio, sessaoComGrupo, sessaoComTopSetEBackOff, sessaoDeAlunoComTreino, fazerSerie } from './aluno';
+import { fixarHoje, linhaFechada, sessaoComCardio, sessaoComGrupo, sessaoComTopSetEBackOff, sessaoDeAlunoComTreino, fazerSerie } from './aluno';
 import { json, simularApi } from './api-falsa';
 import type { RegistroEnvio, Sessao } from '../src/api/tipos';
 
@@ -26,10 +26,11 @@ for (const largura of [390, 1280]) {
     const peso = (n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
     await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('80');
     // O Top set sugere 1% acima da série anterior (exercício livre: 80,8 → 81); o Back off, 90% da WS; as duas ficam
-    // apagadas dentro do campo (que segue vazio).
-    await expect(peso(2)).toHaveAttribute('placeholder', '81');
-    await expect(peso(3)).toHaveAttribute('placeholder', '72');
-    await expect(peso(3)).toHaveValue('');
+    // apagadas dentro do campo (que segue vazio). Com a WS pendente as duas são linhas fechadas da sanfona (15/12), com a
+    // sugestão na prévia.
+    await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, cerca de 81 kg\b/);
+    await expect(linhaFechada(page, 3)).toHaveAccessibleName(/, cerca de 72 kg\b/);
+    await expect(peso(3)).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');
     // Peso vazio com sugestão: o ✓ grava a sugestão (pedido de 25/11).
     await fazerSerie(page, 1);
@@ -57,8 +58,8 @@ for (const largura of [390, 1280]) {
     const api = await abrir(page, sessoes, '/aluno/sessao/topo/agacho?data=2026-10-19');
     const peso = (n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
     await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('80');
-    // 80 × 1,05 = 84 (passo 1 kg).
-    await expect(peso(2)).toHaveAttribute('placeholder', '84');
+    // 80 × 1,05 = 84 (passo 1 kg), na prévia da linha fechada (a WS ainda está aberta).
+    await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, cerca de 84 kg\b/);
     await peso(1).fill('90');
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');
     await fazerSerie(page, 1);

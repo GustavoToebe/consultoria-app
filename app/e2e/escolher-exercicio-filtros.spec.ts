@@ -152,7 +152,7 @@ for (const largura of [1280, 390]) {
     await etapa.getByRole('button', { name: 'Mostrar 5 exercícios' }).click();
     const folha = folhaDe(page);
     await expect(folha.getByRole('button', { name: 'Tirar filtro: Grupo muscular: Panturrilha, Panturrilhas, Peito' })).toBeVisible();
-    await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(5);
+    await expect(folha.getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ })).toHaveCount(5);
 
     // Reabrindo, os marcados sobem para o topo (em ordem alfabética entre eles) e o resto segue a ordem de antes.
     await folha.getByRole('button', { name: /^Filtros, / }).click();
@@ -268,16 +268,16 @@ for (const largura of [1440, 1920]) {
     await expect(regiao.getByRole('button', { name: 'Limpar filtros' })).toHaveCount(0);
     await regiao.getByRole('checkbox', { name: 'Peito, 2 exercícios' }).click();
     await expect(folha.getByRole('button', { name: 'Tirar filtro: Grupo muscular: Peito' })).toBeVisible();
-    await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(2);
+    await expect(folha.getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ })).toHaveCount(2);
     await regiao.getByRole('radiogroup', { name: 'Imagem' }).getByRole('radio', { name: 'Com' }).click();
-    await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(1);
+    await expect(folha.getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ })).toHaveCount(1);
     // O ✕ do chip do grupo tira na hora e o painel acompanha.
     await folha.getByRole('button', { name: 'Tirar filtro: Grupo muscular: Peito' }).click();
     await expect(regiao.getByRole('checkbox', { name: 'Peito, 2 exercícios' })).toHaveAttribute('aria-checked', 'false');
     // "Limpar filtros" do cabeçalho tira todos na hora.
     await regiao.getByRole('button', { name: 'Limpar filtros' }).click();
     await expect(folha.getByRole('button', { name: /^Tirar filtro/ })).toHaveCount(0);
-    await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(MUITOS.length);
+    await expect(folha.getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ })).toHaveCount(MUITOS.length);
     await captura(page, `escolher-exercicio-filtros-ao-lado-${largura}-escuro`);
 
     // Sem ✕ para o painel: o Esc fecha a folha de uma vez.
@@ -294,7 +294,7 @@ test('em 1440 toda abertura da folha já traz o painel, sem gravar nada no apare
   let folha = await abrirAdicionar(page);
   await expect(regiaoDe(page)).toBeVisible();
   await regiaoDe(page).getByRole('checkbox', { name: 'Peito, 2 exercícios' }).click();
-  await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(2);
+  await expect(folha.getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ })).toHaveCount(2);
   await folha.getByRole('button', { name: 'Cancelar' }).click();
   await expect(folha).toHaveCount(0);
   // A folha seguinte abre sem busca nem filtro, de novo com o painel à vista e o foco na busca da lista.
@@ -346,7 +346,7 @@ test('ao cruzar 1440 o filtro continua valendo: por cima o painel começa fechad
   // Para 1280: a lista volta à vista, filtrada, e o painel por cima só abre pelo botão "Filtros".
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(regiao).toHaveCount(0);
-  await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(2);
+  await expect(folha.getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ })).toHaveCount(2);
   const botao = folha.getByRole('button', { name: /^Filtros, / });
   await botao.click();
   await expect(regiao.getByRole('checkbox', { name: 'Peito, 2 exercícios' })).toHaveAttribute('aria-checked', 'true');
@@ -354,7 +354,7 @@ test('ao cruzar 1440 o filtro continua valendo: por cima o painel começa fechad
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(regiao).toBeVisible();
   await expect(folha.getByRole('button', { name: /^Filtros, / })).toHaveCount(0);
-  await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(2);
+  await expect(folha.getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ })).toHaveCount(2);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
@@ -367,7 +367,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
       await abrirEditor(page, largura, tema, MUITOS);
       const folha = await abrirAdicionar(page);
       await regiaoDe(page).getByRole('checkbox', { name: 'Peito, 2 exercícios' }).click();
-      await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(2);
+      await expect(folha.getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ })).toHaveCount(2);
       await captura(page, `escolher-exercicio-filtros-ao-lado-${largura}-${tema.toLowerCase()}-peito`);
     });
   }

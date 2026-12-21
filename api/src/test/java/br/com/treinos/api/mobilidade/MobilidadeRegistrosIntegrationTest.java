@@ -127,11 +127,12 @@ class MobilidadeRegistrosIntegrationTest extends AbstractIntegrationTest {
         assertThat(resposta.get("resultados").get(1).get("motivo").asString()).contains("60 dias");
         assertThat(contar()).isZero();
 
-        // Os limites da janela (60 dias para trás e para a frente) ainda valem.
-        assertThat(situacoes(enviar(List.of(
+        // O limite de 60 dias para trás vale; para a frente, hoje é o limite (18/12): marcação no futuro é recusada.
+        JsonNode limites = enviar(List.of(
                 registro(UUID.randomUUID(), mobilidade.itemUid(), hoje.minusDays(60), true, Instant.now()),
-                registro(UUID.randomUUID(), mobilidade.outroItemUid(), hoje.plusDays(60), true, Instant.now())))))
-                .containsExactly("ACEITO", "ACEITO");
+                registro(UUID.randomUUID(), mobilidade.outroItemUid(), hoje.plusDays(1), true, Instant.now())));
+        assertThat(situacoes(limites)).containsExactly("ACEITO", "RECUSADO");
+        assertThat(limites.get("resultados").get(1).get("motivo").asString()).contains("futuro");
     }
 
     @Test
@@ -234,6 +235,20 @@ class MobilidadeRegistrosIntegrationTest extends AbstractIntegrationTest {
         api.post("/aluno/mobilidade/registros", treinador, Map.of("registros", List.of()), 403);
         api.get("/aluno/mobilidade/registros", treinador, 403);
         api.post("/aluno/mobilidade/registros", null, Map.of("registros", List.of()), 401);
+    }
+
+    @Test
+    void registroGravadoNoFuturoPorAppAntigoSoPodeSerDesmarcado() throws Exception {
+        UUID id = UUID.randomUUID();
+        assertThat(situacoes(enviar(List.of(registro(id, mobilidade.itemUid(), hoje, true, Instant.now())))))
+                .containsExactly("ACEITO");
+        // Simula o que o app antigo deixou no banco: o mesmo registro numa data futura.
+        jdbc.update("update mobilidade_registro set data = ? where id = ?", hoje.plusDays(3), id);
+
+        assertThat(situacoes(enviar(List.of(registro(id, mobilidade.itemUid(), hoje.plusDays(3), true, Instant.now())))))
+                .containsExactly("RECUSADO");
+        assertThat(situacoes(enviar(List.of(registro(id, mobilidade.itemUid(), hoje.plusDays(3), false, Instant.now())))))
+                .containsExactly("ACEITO");
     }
 
     private Map<String, Object> registro(UUID id, UUID itemUid, LocalDate data, boolean feito, Instant quando) {

@@ -113,7 +113,7 @@ function AlimentosEmLeitura({ opcao, varias }: { opcao: OpcaoRefeicao; varias: b
             const observacao = i.observacao?.trim();
             // Lote 3A: a medida caseira (na tabela, sob o nome; a coluna fica com o peso) e os substitutos, que não somam.
             const medida = temMedida(i) ? textoDaMedida(i.medidaCaseira!, i.medidaCaseiraQtd!) : null;
-            const substitutos = i.substitutos?.length ? `Pode trocar por: ${i.substitutos.map(textoDoSubstituto).join('; ')}` : null;
+            const substitutos = i.substitutos?.length ? `Pode trocar por: ${i.substitutos.map((s) => textoDoSubstituto(s)).join('; ')}` : null;
             return (
               <View key={i.uid} role="listitem" style={[estilos.item, tabela ? estilos.recuo : null, ii > 0 || tabela ? { borderTopWidth: 1, borderTopColor: cores.divisor } : null]}>
                 <Texto style={estilos.soParaLeitor}>{`${nome}, ${textoDaQuantidade(i)}: ${valoresPorExtenso(i)}${observacao ? `. ${observacao}` : ''}${substitutos ? `. ${substitutos}` : ''}`}</Texto>

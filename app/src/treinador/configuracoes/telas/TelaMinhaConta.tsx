@@ -76,7 +76,7 @@ export function TelaMinhaConta() {
           <Colunas larga={larga}
             assinatura={<Secao id="assinatura"><SuaAssinatura conta={conta.dados ?? null} aoAtualizar={conta.recarregar} /></Secao>}
             consumo={<Secao id="consumo"><CartaoConsumo consumo={consumo.dados} erro={consumo.erro} recarregar={consumo.recarregar} /></Secao>}
-            faturas={<Secao id="faturas">{conta.dados ? <CartaoFaturas conta={conta.dados} aoAtualizar={conta.recarregar} /> : <SemContaAinda titulo="Faturas" />}</Secao>}
+            faturas={<Secao id="faturas"><CartaoFaturas conta={conta.dados ?? null} aoAtualizar={conta.recarregar} /></Secao>}
             cadastro={<Secao id="cadastro">{conta.dados ? <CartaoCadastro conta={conta.dados} /> : <SemContaAinda titulo="Cadastro" />}</Secao>} />
           <RolarAte secao={secaoPedida} pronto={pronto} />
         </View>

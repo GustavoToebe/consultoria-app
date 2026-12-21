@@ -51,6 +51,13 @@ const SEM_OUTROS_PLANOS: RespostasApi = {
   [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [] },
 };
 
+// Plano de pasta (18/12): a parte principal publica tudo o que falta na pasta; a Folha de publicar só este plano (data,
+// "Avisar o aluno") fica no ▾.
+async function abrirPublicarDieta(page: Page) {
+  await page.getByRole('button', { name: 'Escolher o que publicar' }).click();
+  await page.getByRole('dialog', { name: 'Escolher o que publicar' }).getByRole('button', { name: 'Publicar dieta…' }).click();
+}
+
 async function abrir(page: Page, permissoes: string[], extras: RespostasApi) {
   await page.clock.setFixedTime(new Date('2026-11-26T12:00:00-03:00'));
   return simularApi(page, {
@@ -96,7 +103,7 @@ for (const largura of [390, 1280]) {
       },
     });
     await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
-    await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
+    await abrirPublicarDieta(page);
     const folha = page.getByRole('dialog', { name: 'Publicar dieta' });
     // Abre em "Liberar agora", com "Avisar o aluno" marcado (decisão do Gustavo).
     await expect(folha.getByRole('radio', { name: 'Liberar agora' })).toBeChecked();
@@ -144,7 +151,7 @@ for (const largura of [390, 1280]) {
       },
     });
     await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
-    await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
+    await abrirPublicarDieta(page);
     const folha = page.getByRole('dialog', { name: 'Publicar dieta' });
     await folha.getByRole('checkbox', { name: 'Avisar o aluno' }).click();
     await expect(folha.getByRole('checkbox', { name: 'Avisar o aluno' })).not.toBeChecked();
@@ -173,7 +180,7 @@ for (const largura of [390, 1280]) {
       },
     });
     await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
-    await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
+    await abrirPublicarDieta(page);
     const folha = page.getByRole('dialog', { name: 'Publicar dieta' });
     await expect(folha.getByText('Nesta pasta, o treino também tem alterações que o aluno ainda não vê. Publicar só este plano não as manda; para mandar tudo, abra a pasta e use “Publicar tudo”.')).toBeVisible();
     await expect(folha.getByRole('button', { name: 'Abrir a pasta para publicar tudo' })).toBeVisible();
@@ -200,7 +207,7 @@ for (const largura of [390, 1280]) {
       [`GET /planos-dieta/${DIETA_ID}`]: { corpo: { plano: dieta, rascunho: CONTEUDO, versoes: [] } },
     });
     await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
-    await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
+    await abrirPublicarDieta(page);
     await page.getByRole('dialog', { name: 'Publicar dieta' }).getByRole('button', { name: 'Abrir a pasta para publicar tudo' }).click();
     await expect(page.getByRole('dialog', { name: 'Pasta de 26/11 a 10/12' })).toBeVisible();
     // Aberta a Folha da pasta, o `?pastaId=` sai do endereço (C22), como no "Voltar à pasta".
@@ -349,7 +356,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
         [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [plano] },
       });
       await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
-      await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
+      await abrirPublicarDieta(page);
       const folha = page.getByRole('dialog', { name: 'Publicar dieta' });
       // Plano já agendado: a Folha abre em "Agendar" com a data gravada, e o rodapé fica à vista sem rolar.
       await expect(folha.getByRole('textbox', { name: 'Liberar em' })).toHaveValue('01/12/2026');

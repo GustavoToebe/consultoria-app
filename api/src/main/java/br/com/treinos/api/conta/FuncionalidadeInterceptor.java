@@ -9,7 +9,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.Set;
 
-/** Aplica {@link ExigeFuncionalidade} antes do controller; o erro sai pelo {@code TratadorDoApp}. */
+/** Aplica {@link ExigeFuncionalidade} e {@link IndisponivelNoTeste} antes do controller; o erro sai pelo {@code TratadorDoApp}. */
 @Component
 public class FuncionalidadeInterceptor implements HandlerInterceptor {
 
@@ -32,6 +32,10 @@ public class FuncionalidadeInterceptor implements HandlerInterceptor {
         }
         if (exigencia != null) {
             plano.exigirFuncionalidade(exigencia.value());
+        }
+        if (AnnotatedElementUtils.hasAnnotation(metodo.getMethod(), IndisponivelNoTeste.class)
+                || AnnotatedElementUtils.hasAnnotation(metodo.getBeanType(), IndisponivelNoTeste.class)) {
+            plano.exigirForaDoTeste();
         }
         return true;
     }

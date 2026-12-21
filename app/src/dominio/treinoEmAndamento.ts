@@ -63,7 +63,7 @@ export interface TreinoIniciado {
 }
 
 /** Quatro horas sem série marcada: o treino foi esquecido aberto ("Ainda treinando?"). */
-export const ESQUECIDO_APOS_MS = 4 * 60 * 60 * 1000;
+export const ESQUECIDO_APOS_MS = 90 * 60 * 1000;
 
 const ontem = (iso: string): string => {
   const [a, m, d] = iso.split('-').map(Number);
@@ -99,7 +99,7 @@ export function treinoIniciado({ versaoId, sessoes, registros, inicios, hoje, co
     const c = candidatos.get(k);
     if (c) {
       if (!c.ultimaSerieEm || r.alteradoEm > c.ultimaSerieEm) c.ultimaSerieEm = r.alteradoEm;
-    } else if (r.data === hoje) {
+    } else if (dias.includes(r.data)) {
       candidatos.set(k, { sessaoUid: r.sessaoUid, data: r.data, inicio: null, ultimaSerieEm: r.alteradoEm });
     }
   }

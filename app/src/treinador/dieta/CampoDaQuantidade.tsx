@@ -25,13 +25,14 @@ interface Ancora { x: number; y: number; w: number; h: number }
  * antes, separados: o campo é "Quantidade" e o botão, "Unidade: g. Escolher.". O erro marca a caixa; o texto dele fica com
  * quem usa (linha inteira abaixo do item).
  */
-export function CampoDaQuantidade({ quantidade, unidade, erro, aoMudarQuantidade, aoMudarUnidade }: {
+export function CampoDaQuantidade({ quantidade, unidade, erro, autoFocus, aoMudarQuantidade, aoMudarUnidade }: {
+  autoFocus?: boolean;
   quantidade: number | null; unidade: UnidadeAlimento; erro: string | null;
   aoMudarQuantidade: (q: number | null) => void; aoMudarUnidade: (u: UnidadeAlimento) => void;
 }) {
   const { texto, lido, mudar } = useNumeroDigitado(quantidade, aoMudarQuantidade);
   return (
-    <Campo numerico rotulo="Quantidade" rotuloOculto valor={texto} aoMudar={mudar} erroSemTexto keyboardType="decimal-pad" inputMode="decimal"
+    <Campo numerico autoFocus={autoFocus} rotulo="Quantidade" rotuloOculto valor={texto} aoMudar={mudar} erroSemTexto keyboardType="decimal-pad" inputMode="decimal"
       erro={erro ?? (lido === undefined ? 'Número inválido.' : null)}
       acao={<MenuDaUnidade unidade={unidade} aoMudar={aoMudarUnidade} />} />
   );

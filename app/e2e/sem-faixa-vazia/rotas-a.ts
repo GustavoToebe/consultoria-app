@@ -9,6 +9,7 @@ import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
 import { API_DO_SEM_REGISTRO, API_DO_SEM_REGISTRO_VAZIO } from './dados-a/sem-registro';
 import { API_DO_REGISTRO, API_DOS_TREINOS_CONCLUIDOS } from './dados-a/treinos-concluidos';
+import { PAGINA_DA_TACO } from '../taco-falsa';
 import type { RotaDoPainel } from './tipos';
 import { comGlossarioAberto } from './rotas-b';
 
@@ -101,6 +102,15 @@ export const ROTAS_A: RotaDoPainel[] = [
   ...ABAS_DA_BIBLIOTECA.map(([aba, rotulo, pronta]): RotaDoPainel => ({
     arquivo: 'treinador/biblioteca', nome: `Biblioteca · ${rotulo}`, eu, caminho: `/treinador/biblioteca?aba=${aba}`, api: API_DA_BIBLIOTECA, preparar: prepararBiblioteca, pronta,
   })),
+  // 17/12: o catálogo de alimentos com a TACO (selo, "—", "Tr", sódio e a fonte na linha; "Duplicar para editar").
+  {
+    arquivo: 'treinador/biblioteca', nome: 'Biblioteca · Catálogo de alimentos (TACO)', eu, caminho: '/treinador/biblioteca?aba=catalogo',
+    api: { ...API_DA_BIBLIOTECA, 'GET /catalogo/alimentos': { corpo: { itens: PAGINA_DA_TACO, total: 593 } } }, preparar: prepararBiblioteca, pronta: 'Exercício do catálogo 1',
+    depoisDeAbrir: async (page) => {
+      await page.getByRole('radiogroup', { name: 'Catálogo' }).getByRole('radio', { name: 'Alimentos' }).click();
+      await page.getByText(PAGINA_DA_TACO[0].nome, { exact: true }).waitFor();
+    },
+  },
   // 11/12: a folha "Editar exercício" aberta, medida por dentro (Vídeo e imagem: a coluna do vídeo não pode acabar antes da
   // da imagem). Exercício com as fotos do catálogo e sem vídeo: a dica da imagem é a mais longa.
   {

@@ -121,6 +121,7 @@ export function FolhaExercicio({ inicial, aoFechar, aoSalvar, aoTirar, aoImagemM
     <Folha
       visivel
       titulo={inicial ? 'Editar exercício' : 'Novo exercício'}
+      subtitulo={inicial?.finalidade ? ({ MUSCULACAO: 'Musculação', CARDIO: 'Cardio', MOBILIDADE: 'Mobilidade' }[inicial.finalidade]) : undefined}
       largura={LARGURA_FOLHA_LARGA}
       aoFechar={aoFechar}
       rodape={

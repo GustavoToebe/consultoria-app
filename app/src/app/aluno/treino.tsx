@@ -25,7 +25,7 @@ import { normalizarTreino } from '../../dominio/editorTreino';
 import { daSemana, quantasSemanas, rotuloDaSemana, semanaSugerida, semanaValida } from '../../dominio/semanasDoTreino';
 import { feitoNaSemana } from '../../dominio/feitoNaSemana';
 import { dataParaTela, diaDaSemana, hojeIso } from '../../dominio/formatos';
-import { dataParaAbrir, detalheDaDivisao, ehDeHoje, letraDaDivisao, TEXTO_PACOTE_RECUSADO } from '../../dominio/inicioDoAluno';
+import { detalheDaDivisao, ehDeHoje, letraDaDivisao, TEXTO_PACOTE_RECUSADO } from '../../dominio/inicioDoAluno';
 import { mobilidadeParaExibir, temAbaMobilidade } from '../../dominio/mobilidade';
 import { periodoCurto } from '../../dominio/periodoCurto';
 import { contagemDoExercicio, sessoesDaSemana } from '../../dominio/semana';
@@ -129,7 +129,7 @@ function ConteudoDoTreino() {
   // Celular: cada divisão abre o dia, como antes.
   const divisaoDoCelular = (s: Sessao) => {
     if (somenteLeitura || !conteudo || !treino) return <CartaoDivisaoLeitura sessao={s} />;
-    const destino = s.exercicios.length ? caminhoDaSessao(s.uid, dataParaAbrir(s, treino.inicio, treino.fim, hoje)) : null;
+    const destino = s.exercicios.length ? caminhoDaSessao(s.uid, hoje) : null;
     return (
       <LinhaDaDivisao sessao={s} letra={letraDaDivisao(conteudo, s)} hoje={ehDeHoje(s, diaDaSemana())} feito={feito(s)}
         href={destino ?? undefined} aoAbrir={destino ? () => router.push(destino) : undefined} />
@@ -174,7 +174,7 @@ function ConteudoDoTreino() {
         <View role="region" aria-label="Treino da divisão" style={estilos.detalhe}>
           {somenteLeitura
             ? <CartaoDivisaoLeitura sessao={selecionada} />
-            : <TreinoDaDivisao key={selecionada.uid} sessao={selecionada} letra={letraDaDivisao(conteudo, selecionada)} inicio={treino.inicio} fim={treino.fim} animar={animar} />}
+            : <TreinoDaDivisao key={selecionada.uid} sessao={selecionada} letra={letraDaDivisao(conteudo, selecionada)} animar={animar} />}
         </View>
       ) : <Vazio titulo="Sem dia de treino" texto="Este plano só tem dias de descanso." />}
       {/* Larga em diante: a mobilidade em grade, embaixo do treino (com a largura dele, as seções lado a lado). */}
@@ -234,9 +234,9 @@ function ConteudoDoTreino() {
  * primário é "Ver resumo" e "Treinar de novo" fica secundário, `acaoPrincipalDaDivisao`) e os exercícios, que abrem cada um.
  * Registros e cargas vêm do mesmo `useSessaoDoDia` da tela do dia, na data que o toque no celular abriria.
  */
-function TreinoDaDivisao({ sessao, letra, inicio, fim, animar }: { sessao: Sessao; letra: string; inicio: string | null; fim: string | null; animar: boolean }) {
+function TreinoDaDivisao({ sessao, letra, animar }: { sessao: Sessao; letra: string; animar: boolean }) {
   const hoje = hojeIso();
-  const dia = useSessaoDoDia(sessao.uid, dataParaAbrir(sessao, inicio, fim, hoje));
+  const dia = useSessaoDoDia(sessao.uid, hoje);
   const { data } = dia;
   const base = dia.sessao ?? sessao;
   const doDia = { ...base, exercicios: base.exercicios.map((e) => dia.diaDe(e)) };
@@ -286,7 +286,8 @@ function TreinoDaDivisao({ sessao, letra, inicio, fim, animar }: { sessao: Sessa
       contagemDe={(e) => contagemDoExercicio(e, dia.estaFeita, dia.config.metodologia)}
       cargaDoDia={dia.cargaDoDia}
       placasDe={dia.placasDoCartao}
-      ultimaCarga={(e) => dia.ultimaCarga(e.exercicioId)}
+      ultimaCarga={(e) => dia.ultimaCarga(e)}
+      feitaHoje={(e) => dia.cargaFeitaHoje(e)}
       href={(e) => caminhoDaSessao(sessao.uid, data, e.uid)}
       aoAbrir={(e) => abrir(e.uid)}
       animar={animar}

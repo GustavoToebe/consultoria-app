@@ -10,6 +10,8 @@ import type { Page } from '@playwright/test';
  * - Caixa ALTA (metade da altura visível ou mais) não marca nada: é superfície (coluna, cartão comprido, tabela), e o que
  *   conta é o que há dentro dela. É o que faz a coluna da prévia, que tem fundo próprio, não esconder a faixa ao lado do conteúdo.
  * - Faixa = retângulo vazio com `LARGURA_MINIMA_DA_FAIXA` px ou mais de largura e `ALTURA_MINIMA_DA_FAIXA` da altura visível.
+ * - Coluna marcada `data-coluna-que-gruda` (15/12, a lista dos Contratos da ficha): a trilha dela até a base da linha conta como
+ *   ocupada, porque ela acompanha a rolagem e nunca deixa a faixa na tela (como as colunas que grudam em `colunas.ts`).
  * - O vazio que ocupa quase a largura toda (`FIM_DA_PAGINA`) é a página que acabou (lista curta), não uma faixa: fica de fora.
  *   Também quando as colunas acabam a poucos px uma da outra (até `TOLERANCIA_DO_FIM`, 15/12): com o vão fixo entre os
  *   cartões, a diferença fica no fim da coluna (regra do Gustavo) e o vazio embaixo da que acaba antes só parecia mais alto.
@@ -89,6 +91,12 @@ export async function medirFaixasInternas(page: Page, raiz?: string): Promise<Me
       const estilo = getComputedStyle(el);
       if (estilo.display === 'none' || estilo.visibility === 'hidden' || estilo.opacity === '0' || estilo.position === 'fixed') return;
       const r = el.getBoundingClientRect();
+      // Coluna marcada `data-coluna-que-gruda` (15/12): acompanha a rolagem na lateral, então a trilha dela, do topo até a base da
+      // linha que a contém, nunca fica vazia na tela; conta como ocupada. Só pelo marcador explícito (o limite não muda).
+      if (el.hasAttribute('data-coluna-que-gruda') && el.parentElement) {
+        const linha = el.parentElement.getBoundingClientRect();
+        marcar({ left: r.left, right: r.right, top: r.top, bottom: linha.bottom }, recorte);
+      }
       const recorta = estilo.overflowX !== 'visible' || estilo.overflowY !== 'visible';
       const recorteDosFilhos = recorta
         ? { left: Math.max(recorte.left, r.left), right: Math.min(recorte.right, r.right), top: Math.max(recorte.top, r.top), bottom: Math.min(recorte.bottom, r.bottom) }

@@ -16,7 +16,7 @@ import { OpcaoCartao } from '../ui/OpcaoCartao';
 import { Texto } from '../ui/Texto';
 import { FolhaDeBuscaDeExercicio } from './FolhaDeBuscaDeExercicio';
 import { useNomesDaTrocaLivre } from './nomesDaTrocaLivre';
-import { RotuloDoIcone } from './RotuloDoIcone';
+
 
 /**
  * "Trocar só hoje" (plano `docs/planos/trocar-exercicio.md`, passo 3b): ícone na linha do "Como fazer" que abre a folha
@@ -68,9 +68,7 @@ export function TrocarSoHoje({ principal, doDia, podeTrocar, aoEscolher, outroDi
 
   return (
     <>
-      <RotuloDoIcone texto="Trocar">
-        <IconeBotao Icone={ArrowLeftRight} rotulo={`Trocar ${doDia.nome} ${so}`} aoTocar={() => setAberta('opcoes')} />
-      </RotuloDoIcone>
+      <IconeBotao Icone={ArrowLeftRight} rotulo="Trocar exercício" dica="Trocar exercício" aoTocar={() => setAberta('opcoes')} />
       {aberta === 'opcoes' ? (
         <Folha visivel titulo={`Trocar ${so}`} aoFechar={() => setAberta(null)}>
           {podeTrocar ? (

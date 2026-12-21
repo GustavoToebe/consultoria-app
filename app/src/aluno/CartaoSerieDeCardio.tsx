@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Serie } from '../api/tipos';
@@ -6,8 +7,12 @@ import { metaDaLinhaDaSerie } from '../dominio/telaDoExercicio';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { fundoPintado, superficiePintada } from '../ui/superficiePintada';
+import { useEmPrevia } from '../ui/emPrevia';
 import { Texto } from '../ui/Texto';
+import { AlvoDoFoco, useFocoAoAbrir } from './AlvoDoFoco';
 import { TimerDoIntervalado } from './cardio/TimerDoIntervalado';
+import { CartaoDaSerie } from './CartaoDaSerie';
+import { LinhaFechadaDaSerie } from './LinhaFechadaDaSerie';
 import { MarcarSerie } from './MarcarSerie';
 import { linhasDoCardio } from './serieDoAluno';
 
@@ -27,6 +32,7 @@ export function CartaoSerieDeCardio({
   ultimaDoExercicio,
   emBlocos = false,
   aoMarcar,
+  aoAbrir,
 }: {
   serie: Serie;
   numero: number;
@@ -36,8 +42,15 @@ export function CartaoSerieDeCardio({
   /** O exercício conta em blocos (`contaEmBlocos`): o ✓ é "Marcar bloco N como feito"; o cardio antigo segue "cardio da série N". */
   emBlocos?: boolean;
   aoMarcar: (concluida: boolean) => void;
+  /** Com ele, o bloco pendente fora de foco vira a linha fechada da sanfona; o toque nela passa o foco para o bloco. */
+  aoAbrir?: () => void;
 }) {
   const { cores, variante, bordas } = useTema();
+  // Timer correndo: o bloco fica aberto mesmo fora de foco (recolher desmontaria o timer e perderia a contagem e o ✓ do fim).
+  const [timerEmCurso, setTimerEmCurso] = useState(false);
+  const alvoDoFoco = useFocoAoAbrir(ativa);
+  // "Ver como o aluno": o treinador vê todos os blocos com o aquecimento e o desaquecimento (#376 de 15/12), sem recolher.
+  const naPrevia = useEmPrevia();
   const c = serie.cardio;
   const pintada = feita ? superficiePintada(cores.sucesso, cores.superficie, variante, cores) : null;
   const [protocolo, ...resto] = c?.modo ? partesDaPrevia(c) : [];
@@ -45,12 +58,20 @@ export function CartaoSerieDeCardio({
   const linhas = c?.modo ? [resto.join(' · ')].filter(Boolean) : linhasDoCardio(c);
   const aquecimento = c ? textoDoAquecimento(c) : null;
   const comTimer = !!c && fasesDoBloco(c).length > 0;
+  if (!feita && !ativa && !timerEmCurso && !naPrevia && aoAbrir) {
+    return (
+      <CartaoDaSerie testID={`serie-${serie.uid}`} corDoTipo={null} feita={false} ativa={false} compacto>
+        <LinhaFechadaDaSerie titulo={titulo ? `Bloco ${numero} · ${titulo}` : `Bloco ${numero}`} tipo={null} previa={linhas[0] ?? (metaDaLinhaDaSerie(serie) || '')} aoAbrir={aoAbrir} />
+      </CartaoDaSerie>
+    );
+  }
   return (
     <View style={[
       estilos.serie,
       { borderWidth: bordas.item, borderColor: ativa && !feita ? cores.acao : cores.divisor, backgroundColor: cores.superficie },
       pintada ? [fundoPintado(pintada), { borderColor: pintada.borda }] : null,
     ]}>
+      <AlvoDoFoco ref={alvoDoFoco} rotulo={titulo ? `Bloco ${numero} · ${titulo} aberto` : `Bloco ${numero} aberto`} />
       <View style={estilos.linha}>
         <View style={estilos.textos}>
           <Texto variante="bloco" nivel={3} style={estilos.nome}>{titulo ? `Bloco ${numero} · ${titulo}` : `Bloco ${numero}`}</Texto>
@@ -65,7 +86,7 @@ export function CartaoSerieDeCardio({
           aoTocar={() => aoMarcar(!feita)}
         />
       </View>
-      {comTimer && c ? <TimerDoIntervalado cardio={c} numero={numero} feita={feita} aoTerminar={() => aoMarcar(true)} /> : null}
+      {comTimer && c ? <TimerDoIntervalado cardio={c} numero={numero} feita={feita} aoTerminar={() => aoMarcar(true)} aoMudarEmCurso={setTimerEmCurso} /> : null}
     </View>
   );
 }

@@ -23,8 +23,12 @@ interface Props {
   /** Data atual do campo (ISO) ou `null`. */
   valor: string | null;
   aoEscolher: (iso: string) => void;
-  aoLimpar: () => void;
+  /** Sem ele o rodapé não tem "Limpar" (campo que não pode ficar vazio). */
+  aoLimpar?: () => void;
   aoFechar: () => void;
+  /** Primeiro e último dia que se pode escolher (ISO); fora deles o dia fica apagado e não toca. */
+  minimo?: string;
+  maximo?: string;
 }
 
 const LARGURA = 280;
@@ -38,7 +42,7 @@ const CELULA = 36;
  * marca e o `TracoDeHoje` embaixo, como na agenda; o dia escolhido é a seleção neutra (`sobre` + contorno; painel no cartão com borda `borda`, 17/11) e, quando
  * é também hoje, mostra os dois (o traço fica). O nome acessível do dia diz ", hoje".
  */
-export function Calendario({ ancora, valor, aoEscolher, aoLimpar, aoFechar }: Props) {
+export function Calendario({ ancora, valor, aoEscolher, aoLimpar, aoFechar, minimo, maximo }: Props) {
   const { cores, marcaTexto } = useTema();
   const { width, height } = useWindowDimensions();
   const hoje = hojeIso();
@@ -74,17 +78,19 @@ export function Calendario({ ancora, valor, aoEscolher, aoLimpar, aoFechar }: Pr
             {semana.map((d) => {
               const escolhido = d.iso === valor;
               const ehHoje = d.iso === hoje;
+              const fora = (!!minimo && d.iso < minimo) || (!!maximo && d.iso > maximo);
               const cor = escolhido ? cores.texto : d.doMes ? (ehHoje ? marcaTexto : cores.texto) : cores.textoSuave;
               return (
                 <Pressable
                   key={d.iso}
                   accessibilityRole="button"
                   accessibilityLabel={`${d.iso.split('-').reverse().join('/')}${ehHoje ? ', hoje' : ''}`}
-                  accessibilityState={{ selected: escolhido }}
+                  accessibilityState={{ selected: escolhido, disabled: fora }}
+                  disabled={fora}
                   // Na web o `selected` de um botão não vira atributo: o `aria-current` diz o escolhido, como no `MiniCalendario`.
                   aria-current={escolhido ? 'date' : undefined}
                   onPress={() => aoEscolher(d.iso)}
-                  style={({ pressed }) => [estilos.dia, escolhido && { backgroundColor: cores.sobre, borderColor: cores.bordaCampo }, { opacity: pressed ? 0.7 : d.doMes ? 1 : 0.6 }]}>
+                  style={({ pressed }) => [estilos.dia, escolhido && { backgroundColor: cores.sobre, borderColor: cores.bordaCampo }, { opacity: fora ? 0.3 : pressed ? 0.7 : d.doMes ? 1 : 0.6 }]}>
                   <Texto numerico style={[estilos.numeroDia, { color: cor }]}>{d.dia}</Texto>
                   {/* Hoje esmaecido no mês vizinho fica sem o traço: a 60% ele perderia o 3:1. */}
                   {ehHoje && d.doMes ? <TracoDeHoje /> : null}
@@ -94,12 +100,14 @@ export function Calendario({ ancora, valor, aoEscolher, aoLimpar, aoFechar }: Pr
           </View>
         ))}
         <View style={[estilos.rodape, { borderColor: cores.divisor }]}>
-          <Pressable accessibilityRole="button" onPress={() => aoEscolher(hoje)} style={({ pressed }) => [estilos.botaoRodape, pressed && { backgroundColor: cores.sobre }]}>
+          <Pressable accessibilityRole="button" disabled={(!!maximo && hoje > maximo) || (!!minimo && hoje < minimo)} onPress={() => aoEscolher(hoje)} style={({ pressed }) => [estilos.botaoRodape, pressed && { backgroundColor: cores.sobre }]}>
             <Texto style={[estilos.acao, { color: marcaTexto }]}>Hoje</Texto>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={aoLimpar} style={({ pressed }) => [estilos.botaoRodape, pressed && { backgroundColor: cores.sobre }]}>
-            <Texto style={[estilos.acao, { color: marcaTexto }]}>Limpar</Texto>
-          </Pressable>
+          {aoLimpar ? (
+            <Pressable accessibilityRole="button" onPress={aoLimpar} style={({ pressed }) => [estilos.botaoRodape, pressed && { backgroundColor: cores.sobre }]}>
+              <Texto style={[estilos.acao, { color: marcaTexto }]}>Limpar</Texto>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </Modal>

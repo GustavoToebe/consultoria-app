@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixarHoje, sessaoComTecnicas, sessaoDeAlunoComTreino } from './aluno';
+import { abrirSerie, fixarHoje, linhaFechada, sessaoComTecnicas, sessaoDeAlunoComTreino } from './aluno';
 import { json, simularApi } from './api-falsa';
 import type { RegistroEnvio } from '../src/api/tipos';
 
@@ -31,7 +31,9 @@ for (const largura of [390, 1280]) test(`aluno: carga de trabalho editável, exp
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // Rest-pause: etapa inicial feita (liga a pausa antes do rest-pause), rest-pause não feito, concluir.
+  // Rest-pause: etapa inicial feita (liga a pausa antes do rest-pause), rest-pause não feito, concluir. Com a série 1
+  // pendente, a 2 é uma linha fechada da sanfona (15/12): abre antes.
+  await abrirSerie(page, 2);
   const concluir2 = page.getByRole('button', { name: 'Concluir a série 2', exact: true });
   await expect(concluir2).toBeDisabled();
   // O peso da etapa nasce vazio, com a sugestão ao lado (D17); digitado, o ✓ marca direto, sem o painel.
@@ -48,6 +50,14 @@ for (const largura of [390, 1280]) test(`aluno: carga de trabalho editável, exp
   await expect(page.getByText('Pausa antes do rest-pause', { exact: false }).first()).toBeVisible();
   await expect(faltam(20)).toBeVisible();
   await expect(page.getByText('Feito até agora: 8 reps', { exact: true })).toBeVisible();
+  await expect(page.getByText('Falta o rest-pause para concluir.', { exact: true })).toBeVisible();
+  // Revisão de 15/12: a série com etapa parcial, recolhida, diz o andamento; abrir de novo devolve o cartão como estava.
+  await abrirSerie(page, 1);
+  // O foco do teclado vai para o cabeçalho da série que abriu (o botão que tinha o foco sumiu ao recolher).
+  await expect(page.getByLabel('Série 1 aberta', { exact: true })).toBeFocused();
+  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/1 de 2 etapas feitas/);
+  await abrirSerie(page, 2);
+  await expect(page.getByLabel('Série 2 aberta', { exact: true })).toBeFocused();
   await expect(page.getByText('Falta o rest-pause para concluir.', { exact: true })).toBeVisible();
   // O peso dado na etapa inicial preenche o rest-pause, que ainda estava vazio.
   await expect(page.getByRole('textbox', { name: 'Peso, rest-pause da série 2, em quilos', exact: true })).toHaveValue('42');
@@ -74,6 +84,9 @@ for (const largura of [390, 1280]) test(`aluno: carga de trabalho editável, exp
   await etapaInicial.click();
   await expect(etapaInicial).not.toBeChecked();
   await expect(pular).toHaveCount(0);
+  // Depois de recolher e reabrir a série (o cartão é remontado), o que estava digitado não sobrevive ao desfazer: digita de novo.
+  await page.getByRole('textbox', { name: 'Peso, etapa inicial da série 2, em quilos', exact: true }).fill('42');
+  await page.getByRole('textbox', { name: 'Repetições feitas, etapa inicial da série 2', exact: true }).fill('8');
   await etapaInicial.click();
   await expect(etapaInicial).toBeChecked();
   await expect(faltam(20)).toBeVisible();
@@ -96,7 +109,8 @@ for (const largura of [390, 1280]) test(`aluno: carga de trabalho editável, exp
   });
 
   // Cluster: o bloco 2 pede 90% da WS sobre a mesma referência (40 kg → 36 kg, só como sugestão); pausa só em respirações
-  // não tem cronômetro. Os campos nascem vazios (D17).
+  // não tem cronômetro. Os campos nascem vazios (D17). Concluída a 2, a sanfona volta à 1: abre a 3.
+  await abrirSerie(page, 3);
   await expect(page.getByText(/^Meta 2 reps · 90% da WS/)).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Peso, bloco 1 da série 3, em quilos', exact: true })).toHaveValue('');
   await expect(page.getByRole('textbox', { name: 'Peso, bloco 2 da série 3, em quilos', exact: true })).toHaveValue('');

@@ -105,4 +105,14 @@ describe('o que a pergunta diz da tela pendente (11/12)', () => {
     g.registrar('c');
     expect(g.sobrePendente()).toBeNull();
   });
+
+  it('lista os pendentes com o descartar e o item, e o soltar velho não apaga o registro novo do mesmo id', () => {
+    const g = criarGuarda(jest.fn());
+    const descartar = jest.fn();
+    const salvar = () => Promise.resolve(true);
+    const velho = g.registrar('pasta:treino:1', salvar, () => ({ nome: 'Treino', item: 'Treino' }), descartar);
+    g.registrar('pasta:treino:1', salvar, () => ({ nome: 'Treino', item: 'Treino' }), descartar);
+    velho();
+    expect(g.pendentes()).toEqual([{ id: 'pasta:treino:1', salvar, descartar, sobre: { nome: 'Treino', item: 'Treino' } }]);
+  });
 });
