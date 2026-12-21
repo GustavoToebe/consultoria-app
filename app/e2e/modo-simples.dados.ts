@@ -170,6 +170,7 @@ export async function abrirModelo(page: Page, a: Abertura) {
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /pastas-modelos': { corpo: [] },
     'GET /exercicios': { corpo: BIBLIOTECA },
+    'GET /importacoes/assistidas/apelidos': { corpo: [] },
     'GET /receitas': (p, route) => json(route, p.busca.get('tipo') === 'SESSAO_TREINO' ? (a.dias ?? []) : []),
     [`GET /receitas/${ID_MODELO}`]: (_p, route) => json(route, atual),
     [`PUT /receitas/${ID_MODELO}/conteudo`]: (p, route) => {
@@ -305,6 +306,7 @@ export async function abrirPasta(page: Page, largura: number, tema: Tema = 'CLAR
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /receitas': { corpo: [] },
     'GET /exercicios': { corpo: BIBLIOTECA },
+    'GET /importacoes/assistidas/apelidos': { corpo: [] },
     'GET /alimentos': { corpo: [] },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),

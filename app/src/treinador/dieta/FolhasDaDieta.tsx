@@ -92,7 +92,7 @@ export function FolhasDaDieta(p: Props) {
         <Folha visivel titulo="Modelos prontos" aoFechar={fechar}>
           <OpcaoDeModelo titulo="Usar modelo de dieta" descricao="Troca as refeições do plano, e as variações por dia, pelas do modelo (orientações, observações e suplementação ficam). Dá para desfazer." desabilitado={p.unica} aoEscolher={() => abrir({ tipo: 'receita' })} />
           <OpcaoDeModelo titulo="Adicionar refeição pronta" descricao={c.variacoes.length ? 'Acrescenta à variação aberta as refeições de um modelo de refeição.' : 'Acrescenta ao plano as refeições de um modelo de refeição.'} desabilitado={p.unica} aoEscolher={() => abrir({ tipo: 'refeicao' })} />
-          {trazDePdf ? <OpcaoDeModelo titulo="Trazer dieta de PDF" descricao="Lê um PDF de dieta no formato conhecido e troca as refeições do plano pelas dele. Para outro formato de PDF, use a importação assistida. Dá para desfazer." desabilitado={p.unica} aoEscolher={() => abrir({ tipo: 'pdf' })} /> : null}
+          {trazDePdf ? <OpcaoDeModelo titulo="Trazer dieta de arquivo" descricao="Lê um PDF, Word ou foto de dieta e troca as refeições do plano pelas dele. Dá para desfazer." desabilitado={p.unica} aoEscolher={() => abrir({ tipo: 'pdf' })} /> : null}
           {!p.modelo && p.temRefeicao ? <OpcaoDeModelo titulo={rotuloSalvarComo('PLANO_DIETA')} descricao="Guarda as refeições, opções e itens deste rascunho para reutilizar. O plano continua igual." aoEscolher={() => abrir({ tipo: 'salvar' })} /> : null}
         </Folha>
       );

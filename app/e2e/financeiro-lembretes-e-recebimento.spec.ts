@@ -394,6 +394,9 @@ for (const [nomeDoTema, tema] of TEMAS) for (const [largura, altura] of LARGURAS
     // 11/12: os momentos lado a lado no PC; no celular, um embaixo do outro.
     const antes = page.getByTestId('momento-ANTES');
     const depois = page.getByTestId('momento-DEPOIS');
+    // A caixa só existe depois de os momentos desenharem: o `caixa` lança sem ela e o `poll` não tenta de novo.
+    await expect(antes).toBeVisible();
+    await expect(depois).toBeVisible();
     if (largura >= 1280) {
       await expect.poll(async () => Math.abs((await caixa(antes)).y - (await caixa(depois)).y)).toBeLessThan(2);
     } else {

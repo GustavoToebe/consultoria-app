@@ -32,10 +32,10 @@ O Gustavo quer, no treino **e** na dieta, colar texto e também mandar um arquiv
 
 ## Passos
 
-- [ ] A1. Dicionário no colar treino e no colar dieta: consultar o apelido da consultoria e a biblioteca (sem acento) antes de marcar "sem vínculo", e ensinar ao corrigir — commit/run: —
-- [ ] A2. Item manual da dieta (e os "sem vínculo" do colar): busca na biblioteca ao digitar, sugestão "Usar este alimento", "Adicionar à biblioteca" e "Informar valores" — commit/run: —
-- [ ] A3. Enviar arquivo (PDF fora do formato conhecido, foto, Word) dentro do editor de treino e de dieta, abrindo a conferência da importação assistida e gravando no rascunho do plano aberto — commit/run: —
-- [ ] A4. Rodapé do modal de colar (ver A3 de `ajustes-e-acabamento-21-12.md`) — commit/run: —
+- [x] A1. Dicionário no colar treino e no colar dieta: consultar o apelido da consultoria e a biblioteca (sem acento) antes de marcar "sem vínculo", e ensinar ao corrigir — feito no commit fcf9d3396 (local, branch `colar-importar-21-12`); run da CI: pendente
+- [x] A2. Item manual da dieta (e os "sem vínculo" do colar): busca na biblioteca ao digitar, sugestão "Usar este alimento", "Adicionar à biblioteca" e "Informar valores" — feito no commit 48e9ceb44 (local; "Salvar na biblioteca" e "Informar valores" já existiam e ficaram); run da CI: pendente
+- [ ] A3. Enviar arquivo (PDF fora do formato conhecido, foto, Word) dentro do editor de treino e de dieta, abrindo a conferência da importação assistida e gravando no rascunho do plano aberto — feito no commit 92f9c32cc (local; sem a conferência completa da importação: folha própria com resumo, sem rota nova); run da CI: pendente
+- [ ] A4. Rodapé do modal de colar (ver A3 de `ajustes-e-acabamento-21-12.md`) — não feito neste bloco: a causa é da `ui/Folha`, fora da lista deste bloco; commit/run: —
 - [ ] B1. Pedir ao assistente para interpretar texto fora do padrão, com aviso de Créditos de IA — depende do passo 2 de `assistente-operacional-ia.md` — commit/run: —
 
 A1 e A2 têm regra pura em `dominio/` com teste antes da tela; o `executor` faz a regra e a API, o `executor-front` as folhas. A3 mexe na API de importação assistida (contrato): `executor`, com revisão.
@@ -55,4 +55,7 @@ A1 e A2 têm regra pura em `dominio/` com teste antes da tela; o `executor` faz 
 
 ## O que ficou para trás
 
-- Nenhuma entrega iniciada. Não li o código do `importarDietaDeTexto.ts` por dentro: confirmar na A1 como o vínculo por nome é decidido antes de acrescentar o dicionário.
+- A1 conferida (21/12): `importarDietaDeTexto.lerDietaDeTexto` decidia o vínculo **só pelo nome**: `chaveDoAlimento` (sem acento, caixa, pontuação nem "s" do plural) igual ao de **um único** alimento da biblioteca (tenta também o nome sem o que vem entre parênteses); dois alimentos com a mesma chave = nenhum; nenhum dicionário era consultado; o que não ligava virava item manual (`manual: true`) com o nome do texto e sem kcal; a kcal escrita no texto nunca é usada. O leitor de treino (`acharNaBiblioteca`) é equivalente (nome igual, senão o único exercício que contém todas as palavras).
+- Feito (A1): o dicionário é o `ImportacaoApelidoConsultoria` que já existia (nenhuma migration): `dominio/dicionarioDoColar` resolve os apelidos para itens da biblioteca e os dois leitores o consultam **antes** do nome igual; "Corrigir" liga na hora e "Lembrar para as próximas vezes" manda `POST /importacoes/assistidas/apelidos` (rota nova, `PERM_ALUNO_ALTERAR`). Limite: item escolhido da TACO em "Corrigir" vale só para aquela colagem (o dicionário só aponta para a biblioteca da consultoria).
+- Feito (A3): sem rota nova de escrita; o editor lê o arquivo por uma sessão descartável da importação assistida e a cancela sempre. Arquivo com mais de uma pessoa é recusado (não escolhe uma às cegas). Pede `ALUNO_ALTERAR` por causa das rotas de sessão (decisão do Gustavo se vale abrir uma rota própria de leitura sem sessão).
+- A4 **não feita aqui**: o defeito é do rodapé da `ui/Folha` (A3 de `ajustes-e-acabamento-21-12.md`, causa raiz a reproduzir em 390 e 1280 px, claro e escuro); as duas folhas de colar já usam `rodape` e herdam a correção.
