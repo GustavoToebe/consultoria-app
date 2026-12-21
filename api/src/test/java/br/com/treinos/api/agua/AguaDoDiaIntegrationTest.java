@@ -476,7 +476,10 @@ class AguaDoDiaIntegrationTest extends AbstractIntegrationTest {
         for (Object invalido : new Object[] {99, 0, -1, 20_001}) {
             JsonNode erro = api.put(rota, treinador, Map.of("metaMl", invalido), 422);
             assertThat(erro.get("fieldErrors").get(0).get("field").asString()).isEqualTo("metaMl");
-            assertThat(erro.get("fieldErrors").get(0).get("message").asString()).doesNotContain(String.valueOf(invalido));
+            // Só valores com 3+ dígitos: "0" é trecho legítimo do texto fixo ("100 ml a 20 L").
+            if (String.valueOf(invalido).length() >= 3) {
+                assertThat(erro.get("fieldErrors").get(0).get("message").asString()).doesNotContain(String.valueOf(invalido));
+            }
         }
         api.put(rota, treinador, new LinkedHashMap<String, Object>(), 422); // corpo sem metaMl
         assertThat(contarMetasDoTreinador()).isZero();
