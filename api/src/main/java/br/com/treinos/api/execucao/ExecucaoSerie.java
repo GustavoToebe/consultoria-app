@@ -1,5 +1,7 @@
 package br.com.treinos.api.execucao;
 
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.CargaExtra;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.ComponenteDeCarga;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -92,6 +94,19 @@ public class ExecucaoSerie {
 
     @Column(name = "peso_da_placa_kg")
     private BigDecimal pesoDaPlacaKg;
+
+    /** Carga extra (V197): base e adicional como digitados; as quatro colunas vêm juntas ou nenhuma (o serviço confere). */
+    @Column(name = "carga_base_valor")
+    private BigDecimal cargaBaseValor;
+
+    @Column(name = "carga_base_unidade")
+    private String cargaBaseUnidade;
+
+    @Column(name = "carga_adicional_valor")
+    private BigDecimal cargaAdicionalValor;
+
+    @Column(name = "carga_adicional_unidade")
+    private String cargaAdicionalUnidade;
 
     protected ExecucaoSerie() {
     }
@@ -186,5 +201,11 @@ public class ExecucaoSerie {
 
     public BigDecimal getPesoDaPlacaKg() {
         return pesoDaPlacaKg;
+    }
+
+    /** A composição da carga (V197), ou nulo quando a carga é simples. */
+    public CargaExtra getCargaExtra() {
+        return cargaBaseValor == null ? null : new CargaExtra(new ComponenteDeCarga(cargaBaseValor, cargaBaseUnidade),
+                new ComponenteDeCarga(cargaAdicionalValor, cargaAdicionalUnidade));
     }
 }
