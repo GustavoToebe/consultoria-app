@@ -84,7 +84,9 @@ public final class PrivacidadeDtos {
                              /** Alimentos que o aluno marcou da dieta (dado de dieta): com {@code REGISTRO_LER} e {@code ALUNO_SENSIVEL_LER}, como a água. */
                              Secao<br.com.treinos.api.marcacaodieta.MarcacaoDaDietaDtos.MarcacaoDoDia> marcacoesDaDieta,
                              /** Recipientes e meta de água do aluno (V165): só existe se ele os gravou; com {@code REGISTRO_LER} e {@code ALUNO_SENSIVEL_LER}, como a água. */
-                             Secao<br.com.treinos.api.agua.AguaDoDiaDtos.PreferenciaResposta> preferenciaDeAgua) { }
+                             Secao<br.com.treinos.api.agua.AguaDoDiaDtos.PreferenciaResposta> preferenciaDeAgua,
+                             /** Fotos antigas que a equipe adicionou (V196): só data, posição e envio, sem os bytes; com {@code ATUALIZACAO_LER}, como as fotos da atualização. */
+                             Secao<br.com.treinos.api.fotos.FotoHistoricaService.FotoExportada> fotosHistoricas) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

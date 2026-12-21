@@ -21,7 +21,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Exames de sangue](exames-de-sangue-21-12.md) · Planejando. Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
 - [Central de notificações](central-de-notificacoes-21-12.md) · Planejando. Sino, painel e comunicados da Central para treinador e aluno, integrando as novidades que já existem.
 - [Overtraining Pay: prazos e taxas](overtraining-pay-taxas-21-12.md) · Planejando. Folha de taxas com simulação; as taxas vêm da tabela `taxa_asaas` que já existe na Central.
-- [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Planejando. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
+- [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Feito no código (21/12), CI e commit pendentes. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
 
 ## Noite de 16/11
 

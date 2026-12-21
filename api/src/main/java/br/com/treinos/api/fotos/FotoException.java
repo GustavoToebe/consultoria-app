@@ -37,4 +37,9 @@ public class FotoException extends ApiException {
         return new FotoException(HttpStatus.UNPROCESSABLE_CONTENT,
                 "Você chegou ao limite de fotos por dia. Tente de novo amanhã.", "FOTOS_LIMITE_DIARIO");
     }
+
+    public static FotoException limiteDasHistoricas() {
+        return new FotoException(HttpStatus.UNPROCESSABLE_CONTENT,
+                "Este aluno chegou ao limite de fotos antigas por dia. Continue amanhã.", "FOTOS_HISTORICAS_LIMITE_DIARIO");
+    }
 }
