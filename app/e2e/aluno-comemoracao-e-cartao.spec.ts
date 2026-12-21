@@ -231,6 +231,8 @@ for (const largura of [390, 1280]) {
     const enviados: string[] = [];
     page.on('request', (r) => { if (r.method() !== 'GET' && r.url().includes('/api/')) enviados.push(`${r.method()} ${r.url()}`); });
     await expect(page.getByRole('tab')).toHaveCount(4);
+    // No computador não há câmera para abrir: só "Usar minha foto".
+    await expect(page.getByRole('button', { name: 'Tirar foto para o cartão' })).toHaveCount(0);
     const usar = page.getByRole('button', { name: 'Usar minha foto', exact: true });
     await usar.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await capturar(page, `minha-foto-antes-${largura}`);
@@ -284,6 +286,26 @@ for (const largura of [390, 1280]) {
     expect(api.errosDaPagina).toEqual([]);
   });
 }
+
+test.describe('navegador do celular', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('"Câmera" pede a câmera direto e a foto entra no cartão', async ({ page }) => {
+    const api = await abrir(page, { tema: 'ESCURO' });
+    const jpeg = await jpegVerde(page);
+    const camera = page.getByRole('button', { name: 'Tirar foto para o cartão' });
+    await camera.scrollIntoViewIfNeeded();
+    const seletor = page.waitForEvent('filechooser');
+    await camera.click();
+    const aberto = await seletor;
+    expect(await aberto.element().getAttribute('capture')).not.toBeNull();
+    await aberto.setFiles({ name: 'camera-ficticia.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+    await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Foto com exercícios/);
+    await expect(page.getByRole('button', { name: 'Trocar foto' })).toBeVisible();
+    await capturar(page, 'camera-no-navegador-390');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+});
 
 test('copiar texto põe o resumo na área de transferência e avisa; "via Overtraining" desligado some do cartão', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
