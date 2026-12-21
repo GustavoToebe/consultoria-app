@@ -1,148 +1,165 @@
 import { Info } from 'lucide-react-native';
-import { useEffect, useId, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { lugarDaListaDeTags, type Retangulo } from '../dominio/selosDaLinhaDeAluno';
+import { textoPedePopover, type LadoDoBalao } from '../dominio/lugarDoBalao';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO, RAIO_CONTROLE } from '../tema/tokens';
-import { sobre } from './sobre';
+import { BalaoAncorado, elementoDaWeb, FECHAR_APOS, foraDe } from './Balao';
 import { type ItemComIcone, ListaComIcones } from './ListaComIcones';
+import { sobre } from './sobre';
 import { Texto } from './Texto';
-import { useCliqueFora } from './usoWeb';
+import { useTabEntreGatilhoEBalao } from './tabDoBalao';
 
-const LARGURA_DO_BALAO = 320;
-const FOLGA = 16;
-/** Um ancestral que recorta mais estreito que isto não manda no balão (é invólucro do próprio ⓘ, não a caixa onde ele mora). */
-const LARGURA_MINIMA_DA_CAIXA = 240;
+const LARGURA_DA_DICA = 320;
+const LARGURA_DO_POPOVER = 360;
 
-/** Na web o `ref` de uma `View` é o elemento do DOM; aqui sem conversão às cegas. */
-function elementoDaWeb(no: unknown): HTMLElement | null {
-  return typeof HTMLElement !== 'undefined' && no instanceof HTMLElement ? no : null;
-}
-
-/**
- * Faixa horizontal em que o balão cabe na web: a da janela cortada por cada ancestral que recorta (`overflow` que não é
- * `visible`: a `Folha`, a prévia do aluno). O balão é absoluto dentro do ⓘ, então a borda da folha o corta antes da janela.
- */
-function caixaQueRecorta(el: HTMLElement, larguraDaJanela: number) {
-  let esquerda = 0;
-  let direita = larguraDaJanela;
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    if (getComputedStyle(p).overflowX === 'visible') continue;
-    const r = p.getBoundingClientRect();
-    if (r.width < LARGURA_MINIMA_DA_CAIXA) continue;
-    esquerda = Math.max(esquerda, r.left);
-    direita = Math.min(direita, r.right);
-  }
-  return { esquerda, largura: direita - esquerda };
-}
-
-/**
- * Um ⓘ com balão de texto e nome acessível próprio (`rotulo`, por exemplo "Variações de Panturrilha"): a mesma peça do
- * ⓘ "Sobre esta prévia" da lista de compras (`treinador/dieta/DicaDaPrevia`, 26/11), que tem o nome fixo, no
- * comportamento do ⓘ do cabeçalho (`ui/AjudaDoCabecalho`, que tem o nome "Sobre esta tela" fixo e mora na barra da página): abre com o mouse em cima, no
- * foco do teclado (`:focus-visible`) e no toque ou Enter/Espaço (alterna); fecham o mouse sair (o que ele abriu), o foco
- * sair, tocar fora e o Esc. O Esc é tratado aqui antes da `Folha` (o `Modal` da web fecha no `keyup` do Esc): o primeiro
- * fecha só o balão, o segundo a folha. O texto é a descrição acessível do ⓘ (`aria-describedby` na web,
- * `accessibilityHint` no celular) e o balão fica fora da leitura para não ser lido duas vezes. O balão abre abaixo do ⓘ,
- * ou acima dele quando o ⓘ está na metade de baixo da janela (a barra fixa do "Próximo" não tem espaço embaixo); quem desenha a linha sobe de camada enquanto ele está aberto (`aoMudar`: as peças da `Alvenaria`
- * vêm depois no DOM e pintariam por cima). Sem animação, então o "Reduzir movimento" já vale.
- *
- * Com `itens` (duas ou mais ideias, 14/12: modal do interessado), o balão desenha a `ListaComIcones`; `texto` continua sendo
- * a descrição acessível (as frases juntas, `frases.join(' ')`).
- */
-export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
+interface Props {
+  /** Nome do gatilho; também o título do popover quando não há `titulo`. */
   rotulo: string;
+  /** A descrição (dica) ou o conteúdo (popover); com `itens`, as frases juntas. */
   texto: string;
+  /** Título do popover. */
+  titulo?: string;
+  /** Duas ou mais ideias: a `ListaComIcones` no popover. */
   itens?: readonly ItemComIcone[];
+  /** Rótulo curto acima da lista. */
+  rotuloDosItens?: string;
   aoMudar?: (aberto: boolean) => void;
-}) {
+  /** Lado de preferência do balão (vira se não couber). */
+  lado?: LadoDoBalao;
+  /** Outro desenho do gatilho (o selo "parcial" do `SeloComDica`); sem ele, o ⓘ. */
+  desenho?: (estado: { aberto: boolean; sobre: boolean }) => ReactNode;
+  estiloDoAlvo?: StyleProp<ViewStyle>;
+  /** Não desenha o balão: o gatilho só alterna e avisa (`aoMudar`); quem usa mostra o texto em linha. */
+  semBalao?: boolean;
+  testID?: string;
+}
+
+/**
+ * Um ⓘ com nome acessível próprio (`rotulo`) e um balão, em dois jeitos (15/12, "dicas saindo da tela"):
+ * - **Dica** (sem `titulo`, texto de até ~2 linhas): abre com o mouse em cima, no foco do teclado (`:focus-visible`) e no
+ *   toque ou Enter/Espaço (alterna); fecham o mouse sair (com um instante para chegar ao balão, WCAG 1.4.13), o foco sair,
+ *   tocar fora e o Esc. O texto é a descrição acessível do ⓘ (`aria-describedby` na web, `accessibilityHint` no celular);
+ *   o balão fica fora da leitura para não ser lido duas vezes.
+ * - **Popover** (`titulo`, `itens` ou texto longo, `dominio/lugarDoBalao.textoPedePopover`; o título é o `titulo` ou o
+ *   `rotulo`): texto longo ou lista. Abre só no clique, toque ou Enter/Espaço, com o
+ *   título; é um `dialog` e o foco entra nele (o texto continua como descrição do ⓘ, para quem só passa pelo foco); Esc fecha e devolve o foco ao ⓘ; clicar ou tocar fora fecha; o Tab sai dele
+ *   para o que vem depois do ⓘ.
+ * O balão mora num portal fora do modal e do cartão (`ui/Balao`) e fica inteiro na janela (`dominio/lugarDoBalao`). O Esc
+ * é tratado antes da `Folha` (o `Modal` da web fecha no `keyup`): o primeiro fecha só o balão, o segundo a folha.
+ * `aoMudar` continua avisando quem desenha a linha. Sem animação, então o "Reduzir movimento" já vale.
+ */
+export function DicaDeTexto(props: Props) {
+  const { rotulo, texto, titulo, itens, rotuloDosItens, aoMudar, lado, desenho, estiloDoAlvo, semBalao, testID } = props;
   const { cores, bordas } = useTema();
-  const { width, height } = useWindowDimensions();
   const web = Platform.OS === 'web';
+  const popover = titulo !== undefined || !!itens || textoPedePopover(texto);
   const id = useId();
-  const envolve = useRef<View>(null);
   const botao = useRef<View>(null);
-  const [ancora, setAncora] = useState<Retangulo | null>(null);
-  const [caixa, setCaixa] = useState<{ esquerda: number; largura: number } | null>(null);
+  const balao = useRef<View>(null);
+  const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pelo, setPelo] = useState<'mouse' | 'outro' | null>(null);
   const aberto = pelo !== null;
 
+  const parar = () => {
+    if (relogio.current) clearTimeout(relogio.current);
+    relogio.current = null;
+  };
+  useEffect(() => parar, []);
   const abrir = (quem: 'mouse' | 'outro') => {
-    const el = elementoDaWeb(botao.current);
-    if (el) {
-      // Web: medida na hora (o `measureInWindow` do react-native-web responde num `setTimeout` e o balão nascia embaixo, um quadro).
-      const r = el.getBoundingClientRect();
-      setAncora({ x: r.left, y: r.top, w: r.width, h: r.height });
-      setCaixa(caixaQueRecorta(el, width));
-    } else botao.current?.measureInWindow((x, y, w, h) => setAncora({ x, y, w, h }));
+    parar();
     setPelo(quem);
     aoMudar?.(true);
   };
-  const fechar = () => {
+  const fechar = (devolverFoco = false) => {
+    parar();
     setPelo(null);
-    // A medida velha não vale depois de a tela rolar: a próxima abertura mede de novo.
-    setAncora(null);
-    setCaixa(null);
     aoMudar?.(false);
+    if (devolverFoco) botao.current?.focus();
+  };
+  const fecharDepois = () => {
+    parar();
+    relogio.current = setTimeout(() => fechar(), FECHAR_APOS);
   };
 
   // Esc: segura o `keydown` e fecha no `keyup`, antes do ouvinte do `Modal` (bolha no `document`), que fecharia a folha.
+  // Clique fora (do ⓘ e do balão, que moram em lugares diferentes do DOM) fecha.
   useEffect(() => {
     if (!web || !aberto) return undefined;
     const segurar = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.type === 'keyup') fechar();
+      if (e.type === 'keyup') fechar(pelo !== 'mouse');
     };
+    const fora = (e: MouseEvent) => { if (foraDe(e.target, botao.current, balao.current)) fechar(); };
     document.addEventListener('keydown', segurar, true);
     document.addEventListener('keyup', segurar, true);
+    document.addEventListener('mousedown', fora);
     return () => {
       document.removeEventListener('keydown', segurar, true);
       document.removeEventListener('keyup', segurar, true);
+      document.removeEventListener('mousedown', fora);
     };
   });
-  useCliqueFora(envolve, web && aberto, fechar);
+  useTabEntreGatilhoEBalao(web && aberto && popover, botao, balao, () => fechar());
+  // O popover leva o foco para dentro de si ao abrir (o leitor de tela lê o título e o conteúdo).
+  useEffect(() => {
+    if (!web || !aberto || !popover) return undefined;
+    const t = setTimeout(() => elementoDaWeb(balao.current)?.focus({ preventScroll: true }), 0);
+    return () => clearTimeout(t);
+  }, [web, aberto, popover]);
 
-  // shortcut: o lado vem da metade da janela, não da altura medida do balão; medir o balão se o texto ficar alto demais.
-  const paraCima = !!ancora && ancora.y > height / 2;
-  const area = caixa ?? { esquerda: 0, largura: width };
-  const largura = Math.min(LARGURA_DO_BALAO, area.largura - 2 * FOLGA);
-  const relativa = ancora ? { ...ancora, x: ancora.x - area.esquerda } : null;
-  const esquerda = relativa ? lugarDaListaDeTags(relativa, { largura, altura: 0 }, { largura: area.largura, altura: height }, FOLGA).esquerda - relativa.x : 0;
-  const doMouse = web ? {
-    onPointerEnter: (e: { nativeEvent: { pointerType?: string } }) => { if (e.nativeEvent.pointerType === 'mouse' && !aberto) abrir('mouse'); },
-    onPointerLeave: (e: { nativeEvent: { pointerType?: string } }) => { if (e.nativeEvent.pointerType === 'mouse' && pelo === 'mouse') fechar(); },
+  // O foco que sai do ⓘ (ou do popover) para fora dos dois fecha; o que vai do ⓘ ao popover fica aberto.
+  const aoSairDoFoco = () => setTimeout(() => {
+    if (pelo === 'outro' && foraDe(document.activeElement, botao.current, balao.current)) fechar();
+  }, 0);
+
+  const doMouse = web && !popover && !semBalao ? {
+    onPointerEnter: (e: { nativeEvent: { pointerType?: string } }) => {
+      if (e.nativeEvent.pointerType !== 'mouse') return;
+      if (aberto) parar();
+      else abrir('mouse');
+    },
+    onPointerLeave: (e: { nativeEvent: { pointerType?: string } }) => { if (e.nativeEvent.pointerType === 'mouse' && pelo === 'mouse') fecharDepois(); },
   } : null;
+  const noBalao = web && !popover ? { onPointerEnter: parar, onPointerLeave: () => { if (pelo === 'mouse') fecharDepois(); } } : {};
 
   return (
-    <View ref={envolve} collapsable={false} style={[estilos.envolve, aberto && estilos.porCima]} {...doMouse}>
+    <View collapsable={false} style={estilos.envolve} {...doMouse}>
       <Pressable
         ref={botao}
         accessibilityRole="button"
         accessibilityLabel={rotulo}
         accessibilityHint={web ? undefined : texto}
         aria-describedby={web ? id : undefined}
+        aria-haspopup={popover ? 'dialog' : undefined}
         aria-expanded={aberto}
         accessibilityState={{ expanded: aberto }}
+        {...({ dataSet: { dica: popover ? 'clicar' : 'passar' } } as object)}
         // O clique de quem abriu pelo mouse não fecha o balão que ele está lendo: vira aberto "de verdade".
         onPress={() => (pelo === 'mouse' ? setPelo('outro') : aberto ? fechar() : abrir('outro'))}
-        onFocus={() => { if (!aberto && elementoDaWeb(botao.current)?.matches(':focus-visible')) abrir('outro'); }}
-        onBlur={() => { if (pelo === 'outro') fechar(); }}
-        style={estilos.alvo}>
-        {(estado) => (
+        onFocus={() => { if (!popover && !semBalao && !aberto && elementoDaWeb(botao.current)?.matches(':focus-visible')) abrir('outro'); }}
+        onBlur={web ? aoSairDoFoco : () => { if (pelo === 'outro') fechar(); }}
+        style={estiloDoAlvo ?? estilos.alvo}>
+        {(estado) => desenho ? desenho({ aberto, sobre: sobre(estado) }) : (
           <View style={[estilos.desenho, { backgroundColor: sobre(estado) || aberto ? cores.sobre : 'transparent' }]}>
             <Info size={18} color={aberto ? cores.texto : cores.textoSuave} strokeWidth={2} />
           </View>
         )}
       </Pressable>
       {web ? <View id={id} style={estilos.oculto}><Texto>{texto}</Texto></View> : null}
-      {aberto ? (
-        <View aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'}
-          style={[estilos.balao, paraCima ? estilos.balaoEmCima : estilos.balaoEmbaixo, { left: esquerda, width: largura, backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
-          {itens ? <ListaComIcones itens={itens} /> : <Texto>{texto}</Texto>}
-        </View>
+      {aberto && !semBalao ? (
+        <BalaoAncorado ancora={botao} balaoRef={balao} aoFechar={() => fechar()} lado={lado} testID={testID}
+          largura={popover ? LARGURA_DO_POPOVER : LARGURA_DA_DICA}
+          propsDoBalao={popover
+            ? { role: 'dialog', 'aria-label': titulo ?? rotulo, tabIndex: -1, accessibilityViewIsModal: true, onBlur: web ? aoSairDoFoco : undefined }
+            : { 'aria-hidden': web, importantForAccessibility: web ? 'no-hide-descendants' : 'auto', ...noBalao }}
+          estilo={[estilos.balao, { backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
+          {popover ? <Texto variante="bloco" nivel={3}>{titulo ?? rotulo}</Texto> : null}
+          {itens ? <ListaComIcones titulo={rotuloDosItens} itens={itens} /> : <Texto>{texto}</Texto>}
+        </BalaoAncorado>
       ) : null}
     </View>
   );
@@ -150,13 +167,9 @@ export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
 
 const estilos = StyleSheet.create({
   envolve: { position: 'relative', flexShrink: 0 },
-  porCima: { zIndex: 10 },
   // O alvo de 44 px centrado na linha do topo, sem deixá-la mais alta que o selo e o segmento.
   alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   desenho: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   oculto: { display: 'none' },
-  // Logo abaixo do alvo, sem vão: o mouse passa do ⓘ ao balão sem sair do envoltório (WCAG 1.4.13).
-  balao: { position: 'absolute', borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1.5) },
-  balaoEmbaixo: { top: ALVO_TOQUE },
-  balaoEmCima: { bottom: ALVO_TOQUE },
+  balao: { borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1.5), gap: espaco(1.5) },
 });

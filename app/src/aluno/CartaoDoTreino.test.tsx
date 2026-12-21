@@ -95,6 +95,15 @@ describe('cartão do treino: lista com as séries feitas por tipo', () => {
     expect(stories).toEqual(expect.arrayContaining(['Back off 1×', 'Tipo da casa 1×']));
   });
 
+  it('"Foto com exercícios": a foto, os exercícios que cabem e os números; o leitor ouve os mesmos exercícios', () => {
+    const d = { ...dados([CADEIRA, ...OUTROS]), foto: 'data:image/jpeg;base64,QUJD' };
+    const ts = textos(montar(d, 'fotoLista', '9:16'));
+    expect(ts).toEqual(expect.arrayContaining(['Equipe Teste', 'Cadeira flexora', 'WS 3×', 'Treino concluído', '12º treino', '65 min', '5.200 kg', '13', 'via Overtraining']));
+    const mostrados = [CADEIRA, ...OUTROS].filter((e) => ts.some((x) => x === e.nome)).length;
+    expect(mostrados).toBeGreaterThanOrEqual(3);
+    expect(rotuloDoCartao(d, 'fotoLista', '9:16')).toMatch(/modelo Foto com exercícios, Stories 9:16.*Exercícios: Cadeira flexora: 1 Aquecimento, 2 FS, 3 WS;.*e mais \d+ exercícios?\./);
+  });
+
   it('rótulo acessível do "Lista": os exercícios mostrados com os tipos e "e mais N"; os outros modelos não listam', () => {
     const d = dados([CADEIRA, ...OUTROS.slice(0, 3)]);
     expect(rotuloDoCartao(d, 'lista', '4:5')).toBe(

@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Cartão do treino com a foto do aluno](cartao-do-treino-com-foto-21-12.md) · Em andamento (falta conferir em aparelho e a OTA). Escolher a foto na tela "Mandou bem!", modelo novo com foto e exercícios, ajuste de posição e topo livre para o cabeçalho do Instagram.
 - [Vídeos 04 e 15 a 18 — registro de treino e acompanhamento](registro-e-acompanhamento-21-12.md) · Planejando. Carga extra, aparelhos, automações e importação, desafios e perfis de resistência.
 - [Reformulação e Simplificação do Fluxo Comercial da Central](reformulacao-fluxo-central.md) · Planejando. Fim da colisão `Em teste` × WhatsApp ("Ativar assinatura" em 1 clique sem duplicar cliente), correção do bug `R16`, motor único de troca de plano + Anual com `USO_MENSAL` de alunos, Ficha 360° da Consultoria e menu lateral enxuto na Central.
 - [Assistente Operacional de IA ("Seu agente, moldado por você")](assistente-operacional-ia.md) · Planejando. Chat embutido para a equipe (**Over**) com Haiku 5.5 (`high`), ferramentas cirúrgicas em rascunho, identidade/memória customizáveis por consultoria, controle em Créditos (sem "tokens") integrado a Assinatura e faturas + Central e porta futura para MCP.
@@ -124,6 +125,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Arrastar o que faltava: sessões do treino (pedido do Saraiva), seções da mobilidade, variações da dieta e refeições no editor empilhado (21/12) | [arrastar-sessoes-do-treino.md](arrastar-sessoes-do-treino.md) | branch `claude/fervent-carson-w2fhii` | Concluída (PR) | 21/12/2026 |
 | Planos comerciais: lista em tabela (equivalente mensal, inscrição, link, ⋯) e modal Novo/Editar em duas colunas com a prévia da inscrição (pedido do Gustavo, 15/12) | [planos-comerciais-redesenho-15-12.md](planos-comerciais-redesenho-15-12.md) | main (PR) | Concluída | 15/12/2026 |
 | Importação assistida (15/12): a situação do aluno é lida do documento e a palavra desconhecida vira dúvida (Ativo · Inativo), sem padrão silencioso | [importacao-assistida-situacao-15-12.md](importacao-assistida-situacao-15-12.md) | branch `fix/assistida-situacao-duvida` | Concluído (PR #335, merge d6d12d44, deploy 49542834450) | 15/12/2026 |
 | Planilha completa (15/12): situação não reconhecida vira dúvida por palavra (Ativo · Inativo), sem padrão silencioso | [importacao-situacao-em-duvida-15-12.md](importacao-situacao-em-duvida-15-12.md) | PR #319 | Concluída | 15/12/2026 |

@@ -83,14 +83,12 @@ interface Medida {
 }
 
 /**
- * O balão é o irmão seguinte da descrição oculta (`aria-describedby` do ⓘ), que só existe aberto. Sem seletor `#id`: o
- * `useId` gera caracteres que o CSS não aceita.
+ * O balão mora num portal fora do cartão (`ui/Balao`, PR #360) e leva `data-balao`; só um fica aberto por vez.
  */
 function medir(botao: Locator): Promise<Medida> {
   return botao.evaluate((b) => {
     const caixa = (r: DOMRect) => ({ top: r.top, bottom: r.bottom, left: r.left, right: r.right });
-    const descricao = document.getElementById(b.getAttribute('aria-describedby') ?? '');
-    const balao = descricao?.nextElementSibling ?? null;
+    const balao = document.querySelector('[data-balao]');
     const r = balao?.getBoundingClientRect() ?? null;
     const encobertos: string[] = [];
     if (balao && r) {
@@ -148,10 +146,8 @@ async function gravarQuadros(botao: Locator) {
   await botao.evaluate((b) => {
     const w = window as unknown as { __quadros: { quando: string; top: number; bottom: number; left: number; right: number; botaoTop: number; botaoBottom: number }[] };
     w.__quadros = [];
-    const descricao = document.getElementById(b.getAttribute('aria-describedby') ?? '');
-    if (!descricao?.parentElement) return;
     const registrar = (quando: string) => {
-      const balao = descricao.nextElementSibling;
+      const balao = document.querySelector('[data-balao]');
       if (!balao) return;
       const r = balao.getBoundingClientRect();
       const rb = b.getBoundingClientRect();
@@ -164,12 +160,12 @@ async function gravarQuadros(botao: Locator) {
       if (quadro < 4) requestAnimationFrame(porQuadro);
     };
     const observador = new MutationObserver(() => {
-      if (!descricao.nextElementSibling) return;
+      if (!document.querySelector('[data-balao]')) return;
       registrar('montado');
       observador.disconnect();
       requestAnimationFrame(porQuadro);
     });
-    observador.observe(descricao.parentElement, { childList: true });
+    observador.observe(document.body, { childList: true, subtree: true });
   });
 }
 

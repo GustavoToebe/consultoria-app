@@ -3,6 +3,8 @@
  * Fica no ⓘ da Folha da pasta (bloco F, decisão do Gustavo de 26/11), não mais num cartão. A Ajuda reaproveita as constantes.
  */
 export const TITULO_ORDEM_DA_RENOVACAO = 'Ordem sugerida para renovar o ciclo';
+/** Título do popover do ⓘ da Folha da pasta (15/12). */
+export const TITULO_DO_FECHAR_O_PERIODO = 'Como fechar o período';
 
 export const PASSOS_DA_RENOVACAO: readonly string[] = [
   'Ler a atualização.',

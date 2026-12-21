@@ -249,7 +249,8 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
       <View style={estilos.grupo}>
         <View testID="titulo-das-secoes"><TituloComContagens titulo="Seções" nivel={2} contagens={contagensDaMobilidade(mob.secoes.length, resumo.itens)} /></View>
         <AbasDasSecoes secoes={mob.secoes} selecionada={secao?.uid ?? null} comProblema={comErro} aoSelecionar={escolherSecao}
-          aoAdicionar={leitura || mob.secoes.length >= MAXIMO_DE_SECOES ? undefined : adicionarSecao} />
+          aoAdicionar={leitura || mob.secoes.length >= MAXIMO_DE_SECOES ? undefined : adicionarSecao}
+          aoMover={leitura ? undefined : (de, para) => { if (secao) setSecaoUid(secao.uid); mudar(moverSecao(mob, de, para)); }} />
       </View>
 
       {desfazer && !leitura ? (
