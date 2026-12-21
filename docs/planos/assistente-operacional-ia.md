@@ -200,7 +200,7 @@ Passos 1 a 3 (21/12, branch `assistente-21-12`, commits locais fd1c5c76b, 97cbf4
 
 - Ferramentas do passo 2 que **não** foram entregues: `replicar_pasta_ciclo` (precisa de `PASTA_ALTERAR` e das permissões por tipo; `PastaService.replicar` com `finalizarOrigem=false`), `aplicar_modelo_ao_aluno`, atualizar observação ou tags do aluno, orientações e água da dieta, e leitura de peso, anamnese e check-in. Técnicas estruturadas e edição de carga também ficam de fora (o agente não inventa carga).
 - Atalhos (`shortcut:` no código): resposta síncrona com `etapas` (sem SSE; trocar quando o passo 4 pedir fluxo ao vivo); ciclo de créditos = mês civil em Brasília (trocar para o vencimento da assinatura no passo 5); a corrida do limite de 50 preferências pode passar um pouco de 50; retenção fixa de 90 dias; "Assistente IA" ainda não existe como origem do acesso.
-- A V180 é provisória: renumerar no merge com a main (hoje o classificador a marca `quebra`, por várias FKs em tabelas novas num arquivo só; para sair `compativel`, uma migration por FK) e acertar as contagens em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest` (157 para 158).
+- As V180 a V185 são provisórias (a V180 tem as tabelas, as V181 a V185 uma FK cada, para o classificador dar `compativel`, conferido): renumerar no merge com a main e acertar as contagens em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest` (157 para 163).
 - `agenteHabilitado` do `GET /eu` ainda não está em `app/src/api/tipos.ts` (passo 4).
 
 ## Decisões abertas do Gustavo (nada disto foi inventado no código)
