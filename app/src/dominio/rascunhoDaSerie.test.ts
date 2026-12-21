@@ -77,3 +77,23 @@ describe('rascunho em placas', () => {
       .toEqual({ a: { carga: 30, repeticoes: 8, placas: 6, dia: '2026-12-01' }, b: { carga: 30, repeticoes: null, dia: '2026-12-01' } });
   });
 });
+
+describe('carga extra no rascunho', () => {
+  const extra = { base: { valor: 100, unidade: 'kg' as const }, adicional: { valor: 1.25, unidade: 'kg' as const } };
+
+  it('guarda a composição com a soma, mantém nas repetições e sai ao trocar a carga', () => {
+    const com = aplicarRascunho({}, chave, { carga: 101.25, cargaExtra: extra }, '2026-11-25');
+    expect(rascunhoDaSerie(com, ref)).toEqual({ carga: 101.25, repeticoes: null, cargaExtra: extra });
+    const comReps = aplicarRascunho(com, chave, { repeticoes: 8 }, '2026-11-25');
+    expect(rascunhoDaSerie(comReps, ref)?.cargaExtra).toEqual(extra);
+    const semExtra = aplicarRascunho(comReps, chave, { carga: 100 }, '2026-11-25');
+    expect(rascunhoDaSerie(semExtra, ref)).toEqual({ carga: 100, repeticoes: 8 });
+  });
+
+  it('ao ler do aparelho, composição ilegível sai e o resto fica', () => {
+    const lido = podarRascunhos({ [chave]: { carga: 101.25, repeticoes: 8, cargaExtra: { base: { valor: -1, unidade: 'kg' } }, dia: '2026-11-25' } }, '2026-11-25');
+    expect(lido[chave]).toEqual({ carga: 101.25, repeticoes: 8, dia: '2026-11-25' });
+    const valido = podarRascunhos({ [chave]: { carga: 101.25, repeticoes: null, cargaExtra: extra, dia: '2026-11-25' } }, '2026-11-25');
+    expect(valido[chave]?.cargaExtra).toEqual(extra);
+  });
+});

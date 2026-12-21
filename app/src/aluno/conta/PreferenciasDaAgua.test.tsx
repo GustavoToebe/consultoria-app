@@ -17,12 +17,13 @@ jest.mock('../../ui/ListaComIcones', () => ({ ListaComIcones: () => null, comIco
 jest.mock('../../ui/Campo', () => ({
   Campo: ({ rotulo, valor, erro, aoMudar }: { rotulo: string; valor: string; erro?: string; aoMudar: (t: string) => void }) => require('react').createElement('Campo', { rotulo, valor, erro, aoMudar }),
 }));
-jest.mock('../../ui/useCarregar', () => ({ useCarregar: () => ({ dados: null, erro: null }) }));
+let mockDieta: { conteudo: { aguaLitros: number | null } } | null = null;
+jest.mock('../../ui/useCarregar', () => ({ useCarregar: () => ({ dados: mockDieta, erro: null }) }));
 jest.mock('../../tema/TemaProvider', () => {
   const t = require('../../tema/tokens');
   return { useTema: () => ({ cores: t.ESCURO, identificacao: { AGUA: t.corDaAgua(t.ESCURO, 'escuro') }, fatorTexto: 1 }) };
 });
-let mockPreferencia = { recipientes: [{ id: 'a', nome: 'Copo', ml: 250 }, { id: 'b', nome: 'Garrafa', ml: 500 }], metaMl: null as number | null };
+let mockPreferencia = { recipientes: [{ id: 'a', nome: 'Copo', ml: 250 }, { id: 'b', nome: 'Garrafa', ml: 500 }], metaMl: null as number | null, metaDoTreinadorMl: null as number | null };
 const mockDefinir = jest.fn();
 jest.mock('../../offline/AlunoProvider', () => ({
   useAluno: () => ({ preferenciaDeAgua: mockPreferencia, definirPreferenciaDeAgua: mockDefinir, repositorio: { lerDieta: () => Promise.resolve(null) } }),
@@ -85,4 +86,34 @@ it('cancelar volta à linha sem gravar', async () => {
   await tocar(r, 'Cancelar');
   expect(mockDefinir).not.toHaveBeenCalled();
   expect(textos(r)).toContain('Copo · 250 ml');
+});
+
+// 21/12 (docs/planos/agua-meta-do-treinador-21-12.md): com meta do treinador (dieta ou cadastro), sem campo e "Definida pelo
+// seu treinador"; a do aluno fica guardada e volta quando o treinador tira a dele.
+const temCampoDaMeta = (r: ReactTestRenderer) => r.root.findAll((n) => (n.type as unknown) === 'Campo' && n.props.rotulo === 'Minha meta por dia').length > 0;
+
+it('meta do treinador no cadastro: mostra o valor, "Definida pelo seu treinador" e não deixa editar', () => {
+  mockPreferencia = { ...mockPreferencia, metaMl: 2000, metaDoTreinadorMl: 2500 };
+  const r = montar();
+  expect(temCampoDaMeta(r)).toBe(false);
+  expect(textos(r)).toEqual(expect.arrayContaining(['2,50 L por dia', 'Definida pelo seu treinador. A sua, de 2,00 L, volta a valer se ele tirar a dele.']));
+  expect(rotulosDosBotoes(r).join('|')).not.toMatch(/Salvar meta|Tirar minha meta/);
+  mockPreferencia = { ...mockPreferencia, metaMl: null, metaDoTreinadorMl: null };
+});
+
+it('a "Água por dia" da dieta ganha da meta do cadastro', () => {
+  mockPreferencia = { ...mockPreferencia, metaDoTreinadorMl: 2500 };
+  mockDieta = { conteudo: { aguaLitros: 3 } };
+  const r = montar();
+  expect(textos(r)).toEqual(expect.arrayContaining(['3,00 L por dia', 'Definida pelo seu treinador.']));
+  mockDieta = null;
+  mockPreferencia = { ...mockPreferencia, metaDoTreinadorMl: null };
+});
+
+it('sem meta do treinador o campo volta, com a meta do aluno', () => {
+  mockPreferencia = { ...mockPreferencia, metaMl: 2000, metaDoTreinadorMl: null };
+  const r = montar();
+  expect(temCampoDaMeta(r)).toBe(true);
+  expect(campo(r, 'Minha meta por dia').props.valor).toBe('2');
+  mockPreferencia = { ...mockPreferencia, metaMl: null };
 });

@@ -126,6 +126,7 @@ public class ComparacaoDeFotosService {
     static final String RESUMO_GERADA = "Gerou uma imagem de comparação de fotos.";
 
     private final AtualizacaoFotoRepository fotos;
+    private final FotoHistoricaRepository historicas;
     private final AlunoRepository alunos;
     private final RegistroPesoRepository pesos;
     private final ObjectProvider<ArmazenamentoDeFotos> armazenamento;
@@ -137,7 +138,7 @@ public class ComparacaoDeFotosService {
     private final TransactionTemplate leitura;
     private final TransactionTemplate gravacao;
 
-    public ComparacaoDeFotosService(AtualizacaoFotoRepository fotos, AlunoRepository alunos,
+    public ComparacaoDeFotosService(AtualizacaoFotoRepository fotos, FotoHistoricaRepository historicas, AlunoRepository alunos,
                                     RegistroPesoRepository pesos, ObjectProvider<ArmazenamentoDeFotos> armazenamento,
                                     FotosProperties propriedades, LogoRepositorio logos, Auditoria auditoria,
                                     LimiteTentativas limite, JsonMapper json, PlatformTransactionManager transacoes) {
@@ -145,6 +146,7 @@ public class ComparacaoDeFotosService {
         this.leitura.setReadOnly(true);
         this.gravacao = new TransactionTemplate(transacoes);
         this.fotos = fotos;
+        this.historicas = historicas;
         this.alunos = alunos;
         this.pesos = pesos;
         this.armazenamento = armazenamento;
@@ -294,7 +296,7 @@ public class ComparacaoDeFotosService {
         for (List<UUID> ids : imagens) {
             List<String> daImagem = new ArrayList<>();
             for (UUID id : ids) {
-                daImagem.add(ObjetoDeFoto.de(carregar(alunoId, id, comAnamnese)).chave());
+                daImagem.add(objetoDe(alunoId, id, comAnamnese).chave());
             }
             chaves.add(List.copyOf(daImagem));
             posicaoPorImagem.add(posicoes.get(ids.getFirst()));
@@ -400,11 +402,16 @@ public class ComparacaoDeFotosService {
         }
     }
 
-    /** Foto de anamnese sem {@code ANAMNESE_LER} é "não encontrada", como a de outro aluno: não revela que existe. */
-    private AtualizacaoFoto carregar(UUID alunoId, UUID id, boolean comAnamnese) {
+    /**
+     * Foto de anamnese sem {@code ANAMNESE_LER} é "não encontrada", como a de outro aluno: não revela que existe. A foto antiga
+     * (histórica) é do aluno e vale na comparação como as outras.
+     */
+    private ObjetoDeFoto objetoDe(UUID alunoId, UUID id, boolean comAnamnese) {
         return fotos.findById(id).filter(f -> alunoId.equals(f.getAlunoId())
                         && f.getPerguntaId() != null && f.getRemovidaEm() == null
                         && (comAnamnese || f.getAnamneseId() == null))
+                .map(ObjetoDeFoto::de)
+                .or(() -> historicas.findById(id).filter(f -> alunoId.equals(f.getAlunoId())).map(ObjetoDeFoto::de))
                 .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada."));
     }
 
@@ -476,6 +483,11 @@ public class ComparacaoDeFotosService {
             if (item != null && (comAnamnese || !"ANAMNESE".equals(item.origem()))) {
                 itens.add(item);
             }
+        }
+        for (FotoHistorica foto : historicas.findByAlunoId(alunoId)) {
+            // origemId = a própria foto (não há atualização nem anamnese); o grupo da comparação é a posição, não uma pergunta.
+            itens.add(new Item(foto.getId(), "HISTORICO", foto.getId(), foto.getDataDaFoto(), foto.getPosicao().idDoGrupo(),
+                    foto.getPosicao().rotulo(), 0, pesosDoDia.get(foto.getDataDaFoto())));
         }
         itens.sort(Comparator.comparing(Item::data).thenComparingInt(Item::ordem).thenComparing(Item::fotoId));
         return itens;

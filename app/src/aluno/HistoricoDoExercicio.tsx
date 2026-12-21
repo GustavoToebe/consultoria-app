@@ -9,7 +9,8 @@ import { dataCurta, dataParaTela, SEM_DADO } from '../dominio/formatos';
 import { linhasDosRecordes } from '../dominio/historicoDoExercicio';
 import { avisoDoGrafico, linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
-import { kgParaTela, textoDaCarga } from '../dominio/unidadeDeCarga';
+import { kgParaTela, lerCargaExtra, textoDaCarga, textoDaCargaExtra } from '../dominio/unidadeDeCarga';
+
 import { useEmPrevia } from '../ui/emPrevia';
 import { BotaoNaPrevia } from './BotaoNaPrevia';
 import { useAluno } from '../offline/AlunoProvider';
@@ -100,6 +101,8 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
   // Em placas, o peso da placa usado em cada registro ("placa de 5 kg"), sem repetir: a carga em kg depende dele.
   const anteriores = ultimaVez ? e.series.map((_, i) => anteriorDaSerie(ultimaVez, e, i)) : [];
   const pesos = [...new Set(anteriores.flatMap((s) => (s && foiEmPlacas(s) ? [s.pesoDaPlacaKg as number] : [])))];
+  // Carga extra: a montagem como foi digitada, ao lado da soma.
+  const extraDaUltima = lerCargaExtra(ultima?.cargaExtra);
 
   return (
     <>
@@ -118,6 +121,8 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
           <Texto numerico>
             Carga de trabalho: {textoDoRegistro(ultima, unidade, 'aluno')} × {ultima.repeticoes ?? SEM_DADO} em {dataParaTela(ultima.data)}
             {foiEmPlacas(ultima) ? ` (${textoDoPesoDaPlaca(ultima.pesoDaPlacaKg as number, 'kg')})` : ''}
+            {!foiEmPlacas(ultima) && extraDaUltima ? ` (${textoDaCargaExtra(extraDaUltima)})` : ''}
+
           </Texto>
         ) : (
           <Texto variante="suave">Sem registro anterior deste exercício.</Texto>

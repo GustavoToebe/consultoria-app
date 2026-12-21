@@ -287,6 +287,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/aluno/ciclo', '/aluno/conta'],
   // O histórico do sino abre pelo Início (N5, 21/12).
   ['/aluno/notificacoes', '/aluno'],
+  ['/aluno/exames', '/aluno/conta'],
   ['/aluno/ajuda', '/aluno/conta'],
   ['/aluno/termos', '/aluno/conta'],
 ];
@@ -321,6 +322,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/atualizacao', 'Atualização'],
   ['/aluno/anamnese', 'Anamnese'],
   ['/aluno/ciclo', 'Ciclo menstrual'],
+  ['/aluno/exames', 'Meus exames'],
   ['/aluno/conta', 'Conta'],
   ['/aluno/notificacoes', 'Notificações'],
   ['/aluno/ajuda', 'Ajuda'],

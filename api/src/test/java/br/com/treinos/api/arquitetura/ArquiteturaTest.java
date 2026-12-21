@@ -281,6 +281,8 @@ class ArquiteturaTest {
                                 "AlunoExercicioController",
                                 // Placas do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe lê com PERM_REGISTRO_LER e ajusta com PERM_ALUNO_ALTERAR.
                                 "AlunoPlacasController",
+                                // Exames de sangue do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_EXAME_LER/PERM_EXAME_ALTERAR.
+                                "AlunoExamesController",
                                 // "Meus dados" (cadastro, telefone, endereço, sexo e CPF vazio) e ciclo da própria aluna (hasRole ALUNO, sempre a da sessão).
                                 // A leitura do treinador declara PERM_ALUNO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "MeusDadosDoAlunoController", "CicloAlunoController",

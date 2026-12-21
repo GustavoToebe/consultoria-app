@@ -1,0 +1,99 @@
+package br.com.treinos.api.exames;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Contrato dos exames de sangue (aluno e equipe). Tudo aqui é dado de saúde: o {@code toString} dos records com valor não o mostra,
+ * para um log descuidado não vazar. O app só organiza e mostra o que o laudo traz: nenhum campo interpreta o resultado.
+ */
+public final class ExameDtos {
+
+    private ExameDtos() {
+    }
+
+    /** Uma linha do laudo como a pessoa digita ou como a leitura propõe. {@code foraDaFaixaNoLaudo} só quando o próprio laudo marca. */
+    public record MarcadorEntrada(@NotBlank @Size(max = 120) String nome, @NotBlank @Size(max = 40) String valor,
+                                  @Size(max = 30) String unidade, @Size(max = 80) String faixaDoLaudo,
+                                  Boolean foraDaFaixaNoLaudo) {
+        @Override
+        public String toString() {
+            return "MarcadorEntrada[***]";
+        }
+    }
+
+    /** Cadastro e correção do exame: a lista inteira substitui a anterior. */
+    public record ExameEntrada(@NotNull LocalDate dataColeta, @Size(max = 120) String laboratorio,
+                               @Valid @Size(max = RegrasDoExame.MARCADORES_POR_EXAME) List<@NotNull @Valid MarcadorEntrada> marcadores) {
+        @Override
+        public String toString() {
+            return "ExameEntrada[***]";
+        }
+    }
+
+    public record MarcadorResponse(UUID id, String nome, String valor, BigDecimal valorNumerico, String unidade, String faixaDoLaudo,
+                                   boolean foraDaFaixaNoLaudo) {
+        @Override
+        public String toString() {
+            return "MarcadorResponse[***]";
+        }
+
+        static MarcadorResponse de(ExameMarcador m) {
+            return new MarcadorResponse(m.getId(), m.getNome(), m.getValor(), m.getValorNumerico(), m.getUnidade(),
+                    m.getFaixaDoLaudo(), m.isForaDaFaixaNoLaudo());
+        }
+    }
+
+    /** {@code origem}: {@code ALUNO} ou {@code TREINADOR}. {@code situacao}: {@code ENVIADO_PELO_ALUNO} ou {@code CONFERIDO}. */
+    public record ExameResponse(UUID id, LocalDate dataColeta, String laboratorio, String origem, String situacao, Instant conferidoEm,
+                                boolean temArquivo, String arquivoTipo, Instant criadoEm, List<MarcadorResponse> marcadores) {
+        @Override
+        public String toString() {
+            return "ExameResponse[***]";
+        }
+
+        static ExameResponse de(Exame e, List<ExameMarcador> marcadores) {
+            return new ExameResponse(e.getId(), e.getDataColeta(), e.getLaboratorio(), e.getOrigem(), e.getSituacao(), e.getConferidoEm(),
+                    e.temArquivo(), e.getArquivoTipo(), e.getCriadoEm(), marcadores.stream().map(MarcadorResponse::de).toList());
+        }
+    }
+
+    /**
+     * A lista de quem vê. {@code arquivoHabilitado}: o bucket das fotos está ligado (sem ele só cabe o cadastro manual).
+     * {@code leituraPorIa}: o laudo pode ser lido pela IA (chaves de envio de dados e de arquivo ao provedor ligadas).
+     */
+    public record ExamesResponse(boolean arquivoHabilitado, boolean leituraPorIa, List<ExameResponse> exames) {
+    }
+
+    public record PontoDoMarcador(UUID exameId, LocalDate dataColeta, String valor, BigDecimal valorNumerico, String unidade,
+                                  String faixaDoLaudo, boolean foraDaFaixaNoLaudo) {
+        @Override
+        public String toString() {
+            return "PontoDoMarcador[***]";
+        }
+    }
+
+    /** O mesmo marcador em todos os exames do aluno, do mais antigo ao mais novo. */
+    public record SerieDoMarcador(String chave, String nome, List<PontoDoMarcador> pontos) {
+        @Override
+        public String toString() {
+            return "SerieDoMarcador[***]";
+        }
+    }
+
+    /** O que a leitura por IA propõe: nada é gravado até a pessoa conferir e salvar. */
+    public record LeituraProposta(LocalDate dataColeta, String laboratorio, List<MarcadorEntrada> marcadores) {
+        @Override
+        public String toString() {
+            return "LeituraProposta[***]";
+        }
+    }
+}

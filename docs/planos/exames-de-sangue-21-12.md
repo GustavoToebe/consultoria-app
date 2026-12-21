@@ -1,6 +1,6 @@
 # Overtraining — exames de sangue (aluno e treinador)
 
-Situação: Planejando · Onde: main · Atualizado: 21/12/2026
+Situação: Em execução (passos 1 a 5 feitos na branch `exames-21-12`, CI pendente; 6 e 7 pendentes) · Onde: branch exames-21-12 · Atualizado: 21/12/2026
 
 ## Objetivo
 
@@ -21,13 +21,13 @@ Aba "Exames" na ficha do aluno (treinador) e "Meus exames" no app do aluno. Qual
 
 ## Passos
 
-- [ ] 1. Modelo de dados e armazenamento (`@TenantId`, mesmo armazenamento das fotos, sem metadados no arquivo) e permissão nova de exames — commit/run: —
-- [ ] 2. Aba Exames na ficha: enviar PDF ou foto, data, laboratório, lista, baixar original — commit/run: —
-- [ ] 3. "Meus exames" no app do aluno: enviar, ver, baixar — commit/run: —
-- [ ] 4. Cadastro manual de marcadores (nome, valor, unidade, faixa do laudo) e histórico por marcador, com o gráfico de evolução que já existe — commit/run: —
-- [ ] 5. Leitura assistida por IA com tela de conferência — commit/run: —
-- [ ] 6. Aviso de "exame enviado" na Central de notificações — depende de `central-de-notificacoes-21-12.md` — commit/run: —
-- [ ] 7. Revisão de LGPD (retenção, consentimento, exclusão e anonimização do aluno, política do provedor) — **depois do lançamento**, anotada aqui para não se perder — commit/run: —
+- [x] 1. Modelo de dados e armazenamento (`@TenantId`, mesmo armazenamento das fotos, sem metadados no arquivo) e permissão nova de exames — feito nos commits locais b2f13ad79 e 517e63d41 (V169 `exame`, V170 `exame_marcador`, provisórias; `EXAME_LER`/`EXAME_ALTERAR`); run da CI: pendente. JPEG sai sem EXIF; PDF mantém os metadados (limite aceito, nada para remover sem OCR).
+- [x] 2. Aba Exames na ficha: enviar PDF ou foto, data, laboratório, lista, baixar original — feito no commit 191ca72ac; run da CI: pendente
+- [x] 3. "Meus exames" no app do aluno: enviar, ver, baixar — feito no commit 191ca72ac (Conta › Meus exames, `/aluno/exames`); run da CI: pendente
+- [x] 4. Cadastro manual de marcadores (nome, valor, unidade, faixa do laudo) e histórico por marcador, com o gráfico de evolução que já existe — feito nos commits b2f13ad79 e 191ca72ac; o gráfico é o `ui/GraficoLinha` (o `EvolucaoDaMedida` é acoplado à avaliação física); run da CI: pendente
+- [x] 5. Leitura assistida por IA com tela de conferência — feito nos commits b2f13ad79 e 191ca72ac (`LeitorDeExameIa`, só com as chaves de envio ligadas; devolve proposta, nada é gravado antes da conferência); run da CI: pendente
+- [ ] 6. Aviso de "exame enviado" na Central de notificações — depende de `central-de-notificacoes-21-12.md` — **bloqueado**: a tabela `notificacao` (N1) não existe na origin/main. Ligar o aviso em `ExameService` (envio pelo aluno) quando a N1 entrar — commit/run: —
+- [ ] 7. Revisão de LGPD (retenção, consentimento, exclusão e anonimização do aluno, política do provedor) — **depois do lançamento**, anotada aqui para não se perder. Já feito por regra fixa: isolamento por consultoria (teste A/B), valor nunca em log, auditoria com resumo fixo, exportação e anonimização/exclusão cobrem as tabelas — commit/run: —
 
 Passos 1, 4 e 5 ficam com o `executor`; 2 e 3 com o `executor-front`. A leitura do passo 5 respeita `IA_ENVIAR_ARQUIVO_AO_PROVEDOR` e o bloqueio do teste grátis.
 
@@ -41,6 +41,12 @@ Não há entidade, aba ou anexo de exame. Existem só upload da importação ass
 
 - Qualquer interpretação, alerta ou sugestão clínica; protocolo hormonal; remover identificadores do laudo antes do envio (desejável, depende de OCR).
 
+## Pendências
+
+- Limite de chamadas na leitura por IA (`POST .../ler`, aluno e equipe): o aluno pode repetir sem teto; cada chamada manda até 1 MiB ao provedor e prende a thread até 3 min. Falta um limite por aluno e por hora (como o das outras rotas de IA). Não implementado.
+- `exame_marcador.aluno_id` não está amarrado ao exame por FK (só `exame_id`): o `aluno_id` do marcador é copiado do exame pela API e nada no banco impede divergir. Amarrar com FK composta `(exame_id, aluno_id)` em migration futura. Não implementado.
+- Anexo que troca o original pelo mesmo tipo (PDF por PDF) sobrescreve a chave no bucket antes de o banco confirmar; se o registro falhar (exame conferido ou apagado no meio), o objeto antigo não é restaurado (sem versão de objeto). A chave nova de outro tipo é apagada nesse caso.
+
 ## O que ficou para trás
 
-- Nenhuma entrega iniciada. Decisão 4 é do Gustavo: o risco de adiar a LGPD é dele; a exclusão do aluno e a retenção dos arquivos precisam existir antes de o primeiro cliente real enviar exame.
+- Pendências abertas (decisão do Gustavo): arquivo pela API até 1 MiB (PDF maior exige URL pré-assinada); perfis não administradores só ganham `EXAME_*` pelo editor de perfis (um backfill seria migration não aditiva); passos 6 e 7 acima. Decisão 4 é do Gustavo: o risco de adiar a LGPD é dele; a exclusão do aluno e a retenção dos arquivos precisam existir antes de o primeiro cliente real enviar exame.

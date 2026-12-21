@@ -37,4 +37,20 @@ public class FotoException extends ApiException {
         return new FotoException(HttpStatus.UNPROCESSABLE_CONTENT,
                 "Você chegou ao limite de fotos por dia. Tente de novo amanhã.", "FOTOS_LIMITE_DIARIO");
     }
+
+    public static FotoException limiteDasHistoricas() {
+        return new FotoException(HttpStatus.UNPROCESSABLE_CONTENT,
+                "Este aluno chegou ao limite de fotos antigas por dia. Continue amanhã.", "FOTOS_HISTORICAS_LIMITE_DIARIO");
+    }
+
+    /** Original de exame sem o bucket ligado (variáveis TREINOS_FOTOS_* ausentes): o cadastro manual segue funcionando. */
+    public static FotoException arquivoDeExameIndisponivel() {
+        return new FotoException(HttpStatus.SERVICE_UNAVAILABLE, "O envio do arquivo do exame ainda não está disponível.",
+                "EXAME_ARQUIVO_INDISPONIVEL");
+    }
+
+    public static FotoException falhaNoArquivoDeExame() {
+        return new FotoException(HttpStatus.SERVICE_UNAVAILABLE, "Não foi possível guardar o arquivo do exame agora. Tente de novo.",
+                "EXAME_ARQUIVO_INDISPONIVEL");
+    }
 }
