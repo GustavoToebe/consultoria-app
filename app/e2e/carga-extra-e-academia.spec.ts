@@ -1,0 +1,132 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import type { Serie, Sessao } from '../src/api/tipos';
+import { abrirSerie, sessaoFalsa } from './aluno';
+import { ALUNO } from './api-falsa';
+import { capturar, prepararAluno, semRolagemHorizontal, SUPINO, ultimoDaSerie } from './placasDoAluno';
+
+/**
+ * Telas da segunda leva de 21/12 (`docs/planos/registro-e-acompanhamento-21-12.md` P1 e `academia-e-cargas-possiveis-21-12.md`
+ * P5): "Adicionar carga extra" na série (base e adicional com kg/lb próprios, soma no lugar do campo, repetir e remover), a
+ * academia do aparelho (vizinhas e a dica da carga fixa, linha Equipamento) e Conta › Minha academia. Só dados fictícios;
+ * relógio em 19/10/2026. Capturas só com `E2E_CAPTURAS=<pasta fora do git>`.
+ */
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const SUPINO_DO_DIA = '/aluno/sessao/sa/ex-sup?data=2026-10-19';
+const ws = (uid: string, carga: Serie['carga']): Serie => ({ uid, tipo: 'WORKING', repsMin: 6, repsMax: 8, carga, esforco: null, descansoSegundos: null });
+const TRABALHO = { modo: 'CARGA_TRABALHO', percentualMin: null, percentualMax: null } as const;
+
+/** Supino com barra (equipamento da biblioteca), três WS iguais; ou uma série de carga fixa de 53,9 kg (77 × 70 %). */
+function plano(series: Serie[]): Sessao[] {
+  const s = sessaoFalsa('sa', 'Pernas', 1, 1);
+  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-sup', exercicioId: SUPINO, nome: 'Supino reto', modalidade: 'PESO_LIVRE', equipamento: 'Barra', alternativas: [], series };
+  return [s];
+}
+
+const ACADEMIA = { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: null, maximoKg: null, auxiliaresKg: [] }, halteresKg: [] };
+const comPreferencias = (page: Page, prefs: Record<string, unknown>) =>
+  page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(p)), [ALUNO.id, prefs] as const);
+const preferenciasSalvas = (page: Page) => page.evaluate((id) => JSON.parse(localStorage.getItem(`treinos:${id}:preferencias`) ?? '{}'), ALUNO.id);
+
+const carga = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
+const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
+const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
+const parte = (page: Page, n: number, qual: 'Base' | 'Adicional', unidade: 'quilos' | 'libras') =>
+  page.getByRole('textbox', { name: `${qual} da série ${n}, em ${unidade}`, exact: true });
+
+for (const largura of [390, 1280]) {
+  test(`carga extra: base + adicional, soma, kg/lb independentes, repetir e remover (${largura})`, async ({ page }) => {
+    const api = await prepararAluno(page, { largura, sessoes: plano([ws('w1', TRABALHO), ws('w2', TRABALHO), ws('w3', TRABALHO)]) });
+    await page.goto(SUPINO_DO_DIA);
+    await expect(page.getByRole('heading', { level: 1, name: 'Supino reto' })).toBeVisible();
+    // Sem academia: nenhuma linha de equipamento nem de cargas possíveis (nada muda para quem não cadastrou).
+    await expect(page.getByRole('button', { name: /^Equipamento:/ })).toHaveCount(0);
+
+    // Série 1: 100 kg + 1,25 kg = 101,25 kg.
+    await carga(page, 1).fill('100');
+    await page.getByRole('button', { name: 'Adicionar carga extra na série 1' }).click();
+    await expect(parte(page, 1, 'Base', 'quilos')).toHaveValue('100');
+    await parte(page, 1, 'Adicional', 'quilos').fill('1,25');
+    await expect(page.getByLabel(/Carga da série 1, soma da base com o adicional: 101,25 kg/)).toBeVisible();
+    await capturar(page, `carga-extra-aberta-${largura}`);
+    await reps(page, 1).fill('8');
+    await marcar(page, 1).click();
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({
+      carga: 101.25, repeticoes: 8, concluida: true, cargaExtra: { base: { valor: 100, unidade: 'kg' }, adicional: { valor: 1.25, unidade: 'kg' } },
+    });
+    await expect(page.getByLabel('Série 1 feita: 100 kg + 1,25 kg × 8')).toBeVisible();
+
+    // Série 2: o "Repetir" leva a montagem junto.
+    await abrirSerie(page, 2);
+    await page.getByRole('button', { name: /^Repetir 100 kg \+ 1,25 kg × 8 da série 1/ }).click();
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w2')).toMatchObject({ carga: 101.25, cargaExtra: { adicional: { valor: 1.25, unidade: 'kg' } } });
+
+    // Série 3: base em libra e adicional em kg (230 lb + 2,5 kg = 106,83 kg); depois remover volta à base.
+    await abrirSerie(page, 3);
+    await page.getByRole('button', { name: 'Adicionar carga extra na série 3' }).click();
+    await page.getByRole('radiogroup', { name: 'Unidade da base da série 3' }).getByRole('radio', { name: 'lb' }).click();
+    await parte(page, 3, 'Base', 'libras').fill('230');
+    await parte(page, 3, 'Adicional', 'quilos').fill('2,5');
+    await expect(page.getByLabel(/Carga da série 3, soma da base com o adicional: 106,83 kg/)).toBeVisible();
+    await page.getByRole('button', { name: 'Remover carga extra da série 3' }).click();
+    await expect(carga(page, 3)).toHaveValue('104,33');
+    await expect(page.getByRole('button', { name: 'Adicionar carga extra na série 3' })).toBeVisible();
+    await semRolagemHorizontal(page);
+    expect(api.naoTratadas).toEqual([]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`academia: carga fixa de 53,9 kg fica e ganha a mais próxima; toque nas vizinhas só preenche (${largura})`, async ({ page }) => {
+    await comPreferencias(page, { academia: ACADEMIA });
+    const api = await prepararAluno(page, { largura, sessoes: plano([ws('f1', { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 53.9 })]) });
+    await page.goto(SUPINO_DO_DIA);
+    await expect(page.getByRole('button', { name: 'Equipamento: Barra com anilhas. Escolher.' })).toBeVisible();
+    // A carga do treinador não muda: continua 53,9 no campo; a dica traz a mais próxima (55) e a vizinha de baixo (50).
+    await expect(carga(page, 1)).toHaveAttribute('placeholder', '53,9');
+    await expect(page.getByText('Mais próxima que dá para montar: 55 kg')).toBeVisible();
+    await capturar(page, `academia-dica-${largura}`);
+    await page.getByRole('button', { name: 'Usar 55 kg na série 1' }).click();
+    await expect(carga(page, 1)).toHaveValue('55');
+    expect(api.pedidos.filter((p) => p.caminho === '/aluno/execucoes/lote')).toEqual([]);
+
+    // Trocar o equipamento para halteres sem halteres cadastrados: diz o que falta e leva à Minha academia.
+    await page.getByRole('button', { name: 'Equipamento: Barra com anilhas. Escolher.' }).click();
+    await page.getByRole('radio', { name: /^Halteres/ }).click();
+    await expect(page.getByText('Informe os halteres da academia.')).toBeVisible();
+    await expect.poll(async () => (await preferenciasSalvas(page)).tipoDeEquipamentoPorExercicio).toEqual({ [SUPINO]: 'HALTER' });
+
+    await expect(page.getByText('Mais próxima que dá para montar: 55 kg')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Abrir Minha academia na Conta' }).click();
+    await expect(page.getByRole('heading', { name: 'Minha academia' })).toBeVisible();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`Conta › Minha academia: anilhas sugeridas, pilha, halteres por faixa e erro do formulário (${largura})`, async ({ page }) => {
+    const api = await prepararAluno(page, { largura });
+    await page.goto('/aluno/conta');
+    await page.getByRole('button', { name: /^Minha academia/ }).click();
+    await expect(page.getByRole('heading', { name: 'Minha academia' })).toBeVisible();
+    // Chips de escolha múltipla (na web, botões com `aria-pressed`): as anilhas da gravação já vêm marcadas.
+    const chip = (kg: string) => page.getByRole('group', { name: 'Anilhas da academia' }).getByRole('button', { name: kg, exact: true });
+    for (const kg of ['20 kg', '10 kg', '5 kg', '2,5 kg']) await expect(chip(kg)).toHaveAttribute('aria-pressed', 'true');
+    await expect(chip('25 kg')).toHaveAttribute('aria-pressed', 'false');
+    await chip('1,25 kg').click();
+    await page.getByRole('textbox', { name: 'Passo da pilha' }).fill('5');
+    // Halteres incompletos: o erro diz o que falta e não salva.
+    await page.getByRole('textbox', { name: 'Menor' }).fill('2');
+    await page.getByRole('button', { name: 'Salvar academia' }).click();
+    await expect(page.getByText(/Preencha o menor, o maior e de quanto em quanto/)).toBeVisible();
+    await capturar(page, `minha-academia-erro-${largura}`);
+    await page.getByRole('textbox', { name: 'Maior' }).fill('10');
+    await page.getByRole('textbox', { name: 'De quanto em quanto' }).fill('2');
+    await page.getByRole('button', { name: 'Salvar academia' }).click();
+    await expect(page.getByRole('heading', { name: 'Minha academia' })).toHaveCount(0);
+    await expect.poll(async () => (await preferenciasSalvas(page)).academia).toEqual({
+      anilhasKg: [20, 10, 5, 2.5, 1.25], pilha: { passoKg: 5, maximoKg: null, auxiliaresKg: [] }, halteresKg: [2, 4, 6, 8, 10],
+    });
+    await expect(page.getByRole('button', { name: /^Minha academia.*O app sugere só cargas que dá para montar/ })).toBeVisible();
+    await semRolagemHorizontal(page);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
