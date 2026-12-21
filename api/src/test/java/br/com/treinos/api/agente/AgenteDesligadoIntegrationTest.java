@@ -29,7 +29,7 @@ class AgenteDesligadoIntegrationTest extends AbstractIntegrationTest {
         for (String rota : new String[] {"/agente/creditos", "/agente/configuracao", "/agente/preferencias"}) {
             JsonNode erro = api.get(rota, admin, 503);
             assertThat(erro.path("codigo").asString()).isEqualTo("AGENTE_INDISPONIVEL");
-            assertThat(erro.path("mensagem").asString()).isEqualTo("O assistente não está disponível no momento.");
+            assertThat(erro.path("message").asString()).isEqualTo("O assistente não está disponível no momento.");
         }
         api.post("/agente/conversas", admin, Map.of(), 503);
         assertThat(api.get("/eu", admin, 200).path("agenteHabilitado").asBoolean()).isFalse();

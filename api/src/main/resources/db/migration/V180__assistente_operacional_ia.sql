@@ -1,6 +1,6 @@
 -- Assistente Operacional de IA (docs/planos/assistente-operacional-ia.md, passos 1 a 3). Número PROVISÓRIO (a coordenadora renumera no
--- merge com a main). Só aditiva, para subir sem queda: tabelas novas sem FK no CREATE, índices antes e, no fim, uma instrução ALTER por
--- tabela com as FKs (a mesma forma da V165).
+-- merge com a main). Só aditiva, para subir sem queda: tabelas novas sem FK no CREATE, índices e a FK de agente_saldo aqui; as FKs das outras
+-- tabelas ficam uma por arquivo (V181 a V185), porque o classificador só aceita um ALTER com FK por migration.
 -- Privacidade (LGPD): `agente_mensagem.texto`, `agente_alteracao.snapshot_antes`/`.descricoes` e `agente_preferencia.texto` podem ter
 -- dado de saúde ou do trabalho do treinador: nunca vão a log nem à auditoria; a retenção de 90 dias (AgenteRetencao) e a anonimização
 -- do aluno apagam as conversas e as alterações. Nenhuma coluna guarda segredo; a chave do provedor fica só no ambiente.
@@ -111,27 +111,3 @@ CREATE INDEX ix_agente_alteracao_aluno ON agente_alteracao (consultoria_id, alun
 ALTER TABLE agente_saldo
     ADD CONSTRAINT fk_agente_saldo_consultoria FOREIGN KEY (consultoria_id) REFERENCES consultoria (id);
 
-ALTER TABLE agente_configuracao
-    ADD CONSTRAINT fk_agente_configuracao_consultoria FOREIGN KEY (consultoria_id) REFERENCES consultoria (id);
-
-ALTER TABLE agente_preferencia
-    ADD CONSTRAINT fk_agente_preferencia_consultoria FOREIGN KEY (consultoria_id) REFERENCES consultoria (id),
-    ADD CONSTRAINT fk_agente_preferencia_autor FOREIGN KEY (consultoria_id, criado_por) REFERENCES usuario (consultoria_id, id)
-        ON DELETE SET NULL (criado_por);
-
-ALTER TABLE agente_conversa
-    ADD CONSTRAINT fk_agente_conversa_consultoria FOREIGN KEY (consultoria_id) REFERENCES consultoria (id),
-    ADD CONSTRAINT fk_agente_conversa_usuario FOREIGN KEY (consultoria_id, usuario_id) REFERENCES usuario (consultoria_id, id)
-        ON DELETE CASCADE,
-    ADD CONSTRAINT fk_agente_conversa_aluno FOREIGN KEY (consultoria_id, aluno_contexto_id) REFERENCES aluno (consultoria_id, id)
-        ON DELETE SET NULL (aluno_contexto_id);
-
-ALTER TABLE agente_mensagem
-    ADD CONSTRAINT fk_agente_mensagem_conversa FOREIGN KEY (consultoria_id, conversa_id) REFERENCES agente_conversa (consultoria_id, id)
-        ON DELETE CASCADE;
-
-ALTER TABLE agente_alteracao
-    ADD CONSTRAINT fk_agente_alteracao_mensagem FOREIGN KEY (consultoria_id, mensagem_id) REFERENCES agente_mensagem (consultoria_id, id)
-        ON DELETE CASCADE,
-    ADD CONSTRAINT fk_agente_alteracao_aluno FOREIGN KEY (consultoria_id, aluno_id) REFERENCES aluno (consultoria_id, id)
-        ON DELETE CASCADE;
