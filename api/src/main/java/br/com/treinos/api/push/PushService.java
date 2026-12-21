@@ -5,6 +5,7 @@ import br.com.treinos.api.auth.Papel;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
+import br.com.treinos.api.notificacoes.NotificacaoService;
 import br.com.treinos.api.push.PushDtos.PushExportado;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -12,6 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -20,7 +23,9 @@ import java.util.UUID;
 
 /**
  * O token de push do aparelho (do aluno e do membro da equipe) e a fila dos avisos. Registrar e remover valem sempre para o
- * usuário da sessão (o controller o entrega). O valor do token nunca vai a log, auditoria nem exportação.
+ * usuário da sessão (o controller o entrega). O valor do token nunca vai a log, auditoria nem exportação. Cada gancho de aviso grava também o
+ * item do sino ({@link NotificacaoService}, V190) na mesma transação, com o mesmo texto fixo do push e SEM depender da chave do push, do
+ * token nem da preferência de push: o push é só o aviso e o sino é o histórico (decisão 3 e 6 do plano da central de notificações).
  */
 @Service
 public class PushService {
@@ -43,15 +48,17 @@ public class PushService {
     private final UsuarioRepository usuarios;
     private final PermissoesDoUsuario permissoes;
     private final Auditoria auditoria;
+    private final NotificacaoService notificacoes;
 
     PushService(PushRepositorio repositorio, PushTokenRepository tokens, PushProperties propriedades, UsuarioRepository usuarios,
-            PermissoesDoUsuario permissoes, Auditoria auditoria) {
+            PermissoesDoUsuario permissoes, Auditoria auditoria, NotificacaoService notificacoes) {
         this.repositorio = repositorio;
         this.tokens = tokens;
         this.propriedades = propriedades;
         this.usuarios = usuarios;
         this.permissoes = permissoes;
         this.auditoria = auditoria;
+        this.notificacoes = notificacoes;
     }
 
     @Transactional
@@ -89,6 +96,7 @@ public class PushService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void enfileirarParaAlunos(UUID consultoriaId, Collection<UUID> alunoIds) {
+        alunoIds.forEach(alunoId -> avisarAluno(consultoriaId, alunoId, TipoDePush.COMPROMISSO));
         if (propriedades.habilitado() && !alunoIds.isEmpty()) {
             repositorio.enfileirar(consultoriaId, alunoIds, TipoDePush.COMPROMISSO);
         }
@@ -100,6 +108,7 @@ public class PushService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void enfileirarPlanoLiberado(UUID consultoriaId, UUID alunoId) {
+        avisarAluno(consultoriaId, alunoId, TipoDePush.PLANO_LIBERADO);
         if (propriedades.habilitado()) {
             repositorio.enfileirar(consultoriaId, List.of(alunoId), TipoDePush.PLANO_LIBERADO);
         }
@@ -113,6 +122,7 @@ public class PushService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void enfileirarAtencaoAoResponsavel(UUID consultoriaId, UUID alunoId) {
+        responsavelDoSino(consultoriaId, alunoId).ifPresent(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.ATUALIZACAO_ATENCAO, chaveDaHora(alunoId)));
         responsavelQueRecebe(consultoriaId, alunoId).ifPresent(u -> repositorio.enfileirarAtencao(consultoriaId, u.getId(), alunoId));
     }
 
@@ -126,6 +136,7 @@ public class PushService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void enfileirarNotaNoTreinoAoResponsavel(UUID consultoriaId, UUID alunoId, String exercicioNome) {
+        responsavelDoSino(consultoriaId, alunoId).ifPresent(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.NOTA_NO_TREINO, chaveDaHora(alunoId)));
         responsavelQueRecebe(consultoriaId, alunoId).ifPresent(u -> repositorio.enfileirarNotaNoTreino(consultoriaId, u.getId(),
                 alunoId, TipoDePush.corpoDaNota(repositorio.nomeDoAluno(consultoriaId, alunoId), exercicioNome)));
     }
@@ -143,7 +154,10 @@ public class PushService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public int enfileirarCobrancaAtrasada(UUID consultoriaId, UUID alunoId, UUID referencia, Integer dias) {
-        List<Usuario> quem = quemRecebeOFinanceiro(consultoriaId, alunoId);
+        // O sino registra para quem vê o financeiro mesmo sem push; a chave é a cobrança e o marco, então a repetição diária não duplica.
+        quemRecebeOFinanceiro(consultoriaId, alunoId, false)
+                .forEach(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.COBRANCA_ATRASADA, referencia.toString()));
+        List<Usuario> quem = quemRecebeOFinanceiro(consultoriaId, alunoId, true);
         if (quem.isEmpty()) {
             return 0;
         }
@@ -158,7 +172,9 @@ public class PushService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void enfileirarAcessoPausado(UUID consultoriaId, UUID alunoId) {
-        List<Usuario> quem = quemRecebeOFinanceiro(consultoriaId, alunoId);
+        quemRecebeOFinanceiro(consultoriaId, alunoId, false)
+                .forEach(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.ACESSO_PAUSADO, chaveDaHora(alunoId)));
+        List<Usuario> quem = quemRecebeOFinanceiro(consultoriaId, alunoId, true);
         if (!quem.isEmpty()) {
             String corpo = TipoDePush.corpoDoAcessoPausado(repositorio.nomeDoAluno(consultoriaId, alunoId));
             quem.forEach(u -> repositorio.enfileirarAoMembro(consultoriaId, u.getId(), TipoDePush.ACESSO_PAUSADO, corpo, alunoId));
@@ -168,10 +184,11 @@ public class PushService {
     /**
      * Quem recebe os avisos do financeiro de um aluno (decisão do Gustavo, 07/12): o responsável dele, se é membro ativo com
      * {@link #PERMISSOES_DO_FINANCEIRO} (e então só ele, com a preferência {@code push_atencao}); senão os administradores ativos da
-     * consultoria com a preferência ligada. Vazio com a chave do push desligada.
+     * consultoria com a preferência ligada. {@code paraPush}: só quem recebe o push (vazio com a chave do push desligada, e só com a
+     * preferência ligada); falso: quem vê o item do sino, sem olhar a chave nem a preferência.
      */
-    private List<Usuario> quemRecebeOFinanceiro(UUID consultoriaId, UUID alunoId) {
-        if (!propriedades.habilitado()) {
+    private List<Usuario> quemRecebeOFinanceiro(UUID consultoriaId, UUID alunoId, boolean paraPush) {
+        if (paraPush && !propriedades.habilitado()) {
             return List.of();
         }
         UUID responsavel = repositorio.responsavelDoAluno(consultoriaId, alunoId);
@@ -179,10 +196,17 @@ public class PushService {
                 .filter(u -> consultoriaId.equals(u.getConsultoriaId()) && u.isAtivo() && u.getPapel() == Papel.TREINADOR && !u.isTecnico())
                 .filter(u -> permissoes.codigos(u).containsAll(PERMISSOES_DO_FINANCEIRO));
         if (doAluno.isPresent()) {
-            return doAluno.filter(Usuario::isPushAtencao).map(List::of).orElse(List.of());
+            return doAluno.filter(u -> !paraPush || u.isPushAtencao()).map(List::of).orElse(List.of());
         }
         return usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(consultoriaId, Papel.TREINADOR).stream()
-                .filter(u -> u.isAtivo() && u.isPushAtencao() && permissoes.administrador(u)).toList();
+                .filter(u -> u.isAtivo() && (!paraPush || u.isPushAtencao()) && permissoes.administrador(u)).toList();
+    }
+
+    /** O responsável do aluno que vê os pontos de atenção (membro ativo, com as permissões), para o item do sino: sem olhar a chave nem a preferência do push. */
+    private Optional<Usuario> responsavelDoSino(UUID consultoriaId, UUID alunoId) {
+        UUID responsavel = repositorio.responsavelDoAluno(consultoriaId, alunoId);
+        return responsavel == null ? Optional.empty()
+                : usuarios.findById(responsavel).filter(u -> consultoriaId.equals(u.getConsultoriaId())).filter(this::veAtencao);
     }
 
     /** O responsável do aluno, se é membro ativo da consultoria e recebe os avisos de atenção; vazio com a chave do push desligada. */
@@ -215,8 +239,29 @@ public class PushService {
     }
 
     private boolean recebeAtencao(Usuario u) {
-        return u.isAtivo() && u.getPapel() == Papel.TREINADOR && !u.isTecnico() && u.isPushAtencao()
-                && permissoes.codigos(u).containsAll(PERMISSOES_DA_ATENCAO);
+        return u.isPushAtencao() && veAtencao(u);
+    }
+
+    private boolean veAtencao(Usuario u) {
+        return u.isAtivo() && u.getPapel() == Papel.TREINADOR && !u.isTecnico() && permissoes.codigos(u).containsAll(PERMISSOES_DA_ATENCAO);
+    }
+
+    /** Item do sino do aluno (usuário do aluno ativo e não anonimizado), com o texto fixo do push; sem destinatário não grava. */
+    private void avisarAluno(UUID consultoriaId, UUID alunoId, TipoDePush tipo) {
+        notificacoes.registrarParaAluno(consultoriaId, alunoId, tipo.name(), tipo.titulo(), tipo.corpo(), tipo.destinoNoApp(), chaveDaHora(alunoId));
+    }
+
+    private void avisarMembro(UUID consultoriaId, UUID usuarioId, TipoDePush tipo, String chave) {
+        notificacoes.registrarParaMembro(consultoriaId, usuarioId, tipo.name(), tipo.titulo(), tipo.corpo(), tipo.destinoNoApp(), chave);
+    }
+
+    /**
+     * Chave de origem de um aviso sem id próprio: o aluno e a hora. O mesmo evento repetido na hora (reenvio, nova tentativa) não duplica o item
+     * do sino, no mesmo molde do push pendente que junta os repetidos; dois eventos de horas diferentes viram dois itens. shortcut: o limite é a
+     * hora cheia (um aviso lido às 10h05 e outro evento às 10h30 não geram item novo), trocar por id do evento se o produto pedir.
+     */
+    private static String chaveDaHora(UUID origem) {
+        return origem + ":" + Instant.now().truncatedTo(ChronoUnit.HOURS);
     }
 
     /** {@code GET /eu/preferencias-de-push}: a preferência da conta do membro da sessão. */

@@ -1,0 +1,155 @@
+package br.com.treinos.api.notificacoes;
+
+import br.com.treinos.api.auth.Papel;
+import br.com.treinos.api.notificacoes.ComunicadoRepositorio.Visivel;
+import br.com.treinos.api.novidades.NovidadesService;
+import br.com.treinos.api.novidades.NovidadesService.Estado;
+import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.NaoEncontradoException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * O sino de cada usuário (treinador ou aluno): os avisos que o sistema grava ({@code notificacao}, chamado pelo {@code PushService} na
+ * mesma transação do evento) e os comunicados da Central ({@code comunicado}, buscados por {@link ComunicadosDaCentral}), numa lista
+ * só, mais novos primeiro. As novidades do treinador ficam no estado que já existe ({@link NovidadesService}); o conteúdo delas mora no
+ * app, então a lista só devolve esse estado para o app somar e mostrar. Tudo é sempre do usuário da sessão: o id de outro usuário (ou de
+ * outra consultoria) responde 404.
+ */
+@Service
+public class NotificacaoService {
+
+    public static final String ORIGEM_AVISO = "NOTIFICACAO";
+    public static final String ORIGEM_COMUNICADO = "COMUNICADO";
+    static final String TIPO_COMUNICADO = "COMUNICADO";
+    static final int LIMITE_PADRAO = 30;
+    static final int LIMITE_MAXIMO = 100;
+    /** Um dia depois de qualquer data real: "sem cursor" é "antes disto". */
+    static final Instant SEM_CURSOR = Instant.parse("9999-01-01T00:00:00Z");
+
+    /** Um item do sino: aviso do sistema ou comunicado. {@code corpo} (Markdown limitado) só no comunicado; {@code texto} é o resumo. */
+    public record Item(UUID id, String origem, String tipo, String titulo, String texto, String corpo, String destino, boolean urgente,
+                       Instant criadaEm, boolean lida) { }
+
+    /** {@code novidades} só para o treinador (estado das vistas e do "Ver amanhã"); o aluno recebe nulo. */
+    public record Lista(List<Item> itens, long naoLidas, Estado novidades) { }
+
+    public record Contagem(long naoLidas) { }
+
+    private static final Set<String> PAPEIS = Set.of(Papel.TREINADOR.name(), Papel.ALUNO.name());
+
+    private final NotificacaoJpaRepository avisos;
+    private final NotificacaoRepositorio gravacao;
+    private final ComunicadoRepositorio comunicados;
+    private final NovidadesService novidades;
+
+    NotificacaoService(NotificacaoJpaRepository avisos, NotificacaoRepositorio gravacao, ComunicadoRepositorio comunicados,
+                       NovidadesService novidades) {
+        this.avisos = avisos;
+        this.gravacao = gravacao;
+        this.comunicados = comunicados;
+        this.novidades = novidades;
+    }
+
+    /**
+     * Grava o aviso do aluno na MESMA transação do evento. Idempotente pela {@code chave} de origem: o mesmo evento reenviado não duplica.
+     * Sem destinatário (aluno inativo, anonimizado ou sem acesso) não grava nada. Devolve se a linha entrou.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean registrarParaAluno(UUID consultoriaId, UUID alunoId, String tipo, String titulo, String texto, String destino, String chave) {
+        return gravacao.registrarParaAluno(consultoriaId, alunoId, tipo, titulo, texto, destino, chave);
+    }
+
+    /** Como {@link #registrarParaAluno}, para um membro ATIVO da equipe (quem chama já conferiu permissões e papel). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean registrarParaMembro(UUID consultoriaId, UUID usuarioId, String tipo, String titulo, String texto, String destino, String chave) {
+        return gravacao.registrarParaMembro(consultoriaId, usuarioId, tipo, titulo, texto, destino, chave);
+    }
+
+    /**
+     * A lista unificada: avisos e comunicados do usuário, mais novos primeiro, até {@code limite} itens mais antigos que {@code antes}
+     * (o cursor é a data do último item da página anterior; shortcut: o corte é estrito, então um item com a mesma data exata do último da página
+     * anterior, como dois avisos gravados na mesma transação, pode faltar na página seguinte; trocar por cursor com id se o produto notar). Sessão
+     * de suporte não tem sino: lista vazia, e marcar não grava nada.
+     */
+    @Transactional(readOnly = true)
+    public Lista listar(UUID usuarioId, String papel, boolean suporte, Integer limite, Instant antes) {
+        if (suporte) {
+            return new Lista(List.of(), 0, null);
+        }
+        String publico = publicoDe(papel);
+        UUID consultoriaId = TenantContext.get();
+        int quantos = limite == null ? LIMITE_PADRAO : Math.max(1, Math.min(limite, LIMITE_MAXIMO));
+        Instant corte = antes == null ? SEM_CURSOR : antes;
+        Instant agora = Instant.now();
+        List<Item> itens = new ArrayList<>();
+        avisos.recentes(usuarioId, corte, PageRequest.of(0, quantos)).forEach(n -> itens.add(new Item(n.getId(), ORIGEM_AVISO, n.getTipo(),
+                n.getTitulo(), n.getTexto(), null, n.getDestino(), false, n.getCriadaEm(), n.getLidaEm() != null)));
+        for (Visivel c : comunicados.visiveis(consultoriaId, usuarioId, publico, agora, corte, quantos)) {
+            itens.add(new Item(c.id(), ORIGEM_COMUNICADO, TIPO_COMUNICADO, c.titulo(), c.resumo(), c.corpo(), c.destino(), c.urgente(),
+                    c.publicarEm(), c.lido()));
+        }
+        itens.sort(Comparator.comparing(Item::criadaEm).reversed().thenComparing(Item::id, Comparator.reverseOrder()));
+        List<Item> pagina = itens.size() > quantos ? itens.subList(0, quantos) : itens;
+        Estado estado = Papel.TREINADOR.name().equals(papel) ? novidades.estado(usuarioId) : null;
+        return new Lista(List.copyOf(pagina), naoLidas(consultoriaId, usuarioId, publico, agora), estado);
+    }
+
+    /** Avisos e comunicados ainda não lidos; as novidades não vistas o app soma do que já tem. */
+    @Transactional(readOnly = true)
+    public Contagem contar(UUID usuarioId, String papel, boolean suporte) {
+        if (suporte) {
+            return new Contagem(0);
+        }
+        return new Contagem(naoLidas(TenantContext.get(), usuarioId, publicoDe(papel), Instant.now()));
+    }
+
+    /** Marca um item (aviso ou comunicado) como lido. Idempotente; item de outro usuário, de outra consultoria ou inexistente é 404. */
+    @Transactional
+    public void marcarLida(UUID usuarioId, String papel, boolean suporte, UUID id) {
+        if (suporte) {
+            throw new NaoEncontradoException("Notificação não encontrada.");
+        }
+        Instant agora = Instant.now();
+        if (avisos.findByIdAndUsuarioId(id, usuarioId).isPresent()) {
+            avisos.marcarLida(id, usuarioId, agora);
+            return;
+        }
+        if (!comunicados.visivel(id, publicoDe(papel), agora)) {
+            throw new NaoEncontradoException("Notificação não encontrada.");
+        }
+        comunicados.marcarLido(TenantContext.get(), usuarioId, id);
+    }
+
+    /** "Marcar todas como lidas": os avisos e os comunicados visíveis do usuário. As novidades têm a rota delas ({@code /novidades/vistas}). */
+    @Transactional
+    public void marcarTodas(UUID usuarioId, String papel, boolean suporte) {
+        if (suporte) {
+            return;
+        }
+        Instant agora = Instant.now();
+        avisos.marcarTodas(usuarioId, agora);
+        comunicados.marcarTodosLidos(TenantContext.get(), usuarioId, publicoDe(papel), agora);
+    }
+
+    private long naoLidas(UUID consultoriaId, UUID usuarioId, String publico, Instant agora) {
+        return avisos.naoLidas(usuarioId) + comunicados.naoLidos(consultoriaId, usuarioId, publico, agora);
+    }
+
+    /** O público do comunicado que o papel enxerga (além de TODOS). Papel desconhecido é erro de programação, não dado do cliente. */
+    private static String publicoDe(String papel) {
+        if (!PAPEIS.contains(papel)) {
+            throw new IllegalArgumentException("Papel sem sino.");
+        }
+        return papel;
+    }
+}
