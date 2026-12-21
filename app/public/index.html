@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" style="background:#0A0A0A" data-abertura="barras">
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
@@ -39,68 +39,273 @@
         app-region: drag;
         -webkit-app-region: drag;
       }
+    </style>
+    <!-- Abertura e carregamento (plano docs/planos/carregamento-e-abertura-21-12.md; desenho aprovado em zz-design/carregamento,
+         copiado daqui: markup, SVG, cores, tamanhos e @keyframes). Tudo em HTML e CSS, funciona sem JS: barras paradas (igual
+         à abertura nativa) → aos 1,5 s a tela de carregamento → aos 8 s "Está demorando mais que o normal.". O
+         `/abertura-inicial.js` só sorteia as variações, liga a abertura animada (≈ 1 s, uma vez) e tira a camada quando o app
+         chama `window.__abertura.pronto()`. Números: `src/abertura/medidas.ts` (mudou lá, muda aqui). As posições em px do
+         desenho 390×844 viraram posições relativas ao centro da janela (centro do desenho = 195, 422). -->
+    <style id="abertura-estilo">
+      #abertura{position:fixed;inset:0;z-index:99999;overflow:hidden;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;line-height:normal}
+      /* O CSS do app (preflight do Tailwind) chega antes da primeira pintura: aqui vale o padrão do navegador, como na prévia. */
+      #abertura *,#abertura *::before,#abertura *::after{box-sizing:content-box}
+      #abertura .tudo{position:absolute;inset:0;background:#0A0A0A}
+      #abertura .centro,#abertura .conjunto,#abertura .marca,#abertura .carga-caixa{position:absolute;left:0;top:0;width:0;height:0}
+      #abertura .centro{left:50%;top:50%}
 
-      /* Tela de abertura (antes do bundle JS baixar): o mesmo fundo da entrada, o símbolo e o nome. O React a troca sozinho ao montar
-         (`#root` é esvaziado na primeira renderização). Só HTML e CSS: não depende do bundle. */
-      #abertura {
-        --fundo: #0a0a0a; --tinta: #ffffff; --brilho: rgba(242, 5, 11, 0.16);
-        --grade: 0.06; --cruz: 0.3; --fantasma: 0.035; --borda-fantasma: 0.08;
-        position: fixed; inset: 0; overflow: hidden; display: flex; flex-direction: column;
-        align-items: center; justify-content: center; gap: 28px;
-        background: radial-gradient(ellipse 60% 38% at 50% 0%, var(--brilho), transparent 70%), var(--fundo);
-        color: var(--tinta); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      /* Fundo (.fundo/.grade da prévia) na janela inteira; linhas e "+" (um ladrilho 96×96 em SVG) passam pelo centro. */
+      #abertura .grade{position:absolute;inset:0;opacity:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M48.5 44V53M44 48.5H53' stroke='%23FFFFFF' stroke-opacity='0.22' stroke-width='1'/%3E%3C/svg%3E"),radial-gradient(ellipse 80% 32% at 50% 0%,rgba(225,29,42,.18),transparent 75%),linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:96px 96px,100% 100%,96px 96px,96px 96px;background-position:50% 50%,0 0,0 calc(50% + 48px),calc(50% + 48px) 0}
+      #abertura .bloco{position:absolute;width:96px;height:26px;box-sizing:border-box;border-radius:7px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.07)}
+      #abertura .bloco.vermelho{background:rgba(225,29,42,0.12);border:1px solid rgba(225,29,42,0.35)}
+      #abertura .bloco{animation:pisca 2.4s ease-in-out infinite}#abertura .b2{animation-delay:.4s}#abertura .b3{animation-delay:.8s}
+      @keyframes pisca{0%,100%{opacity:1}50%{opacity:.4}}
+      /* Blocos presos às laterais e ancorados ao centro da janela, como no 390×844 (y 150/214/278 e 560/624/688; blocosDeCanto). */
+      #abertura .d1,#abertura .d2,#abertura .d3{right:28px}
+      #abertura .d1{top:max(24px,calc(50% - 272px))}
+      #abertura .d2{top:calc(max(24px,calc(50% - 272px)) + 64px)}
+      #abertura .d3{top:calc(max(24px,calc(50% - 272px)) + 128px)}
+      #abertura .e1,#abertura .e2,#abertura .e3{left:28px}
+      #abertura .e1{top:calc(50% + 138px)}
+      #abertura .e2{top:calc(50% + 202px)}
+      #abertura .e3{top:calc(50% + 266px)}
+      /* Janela baixa: some o bloco que sairia da janela (embaixo) ou que, preso no topo, encostaria no nome (janela estreita). */
+      @media (max-height:583px){#abertura .e3{display:none}}
+      @media (max-height:455px){#abertura .e2{display:none}}
+      @media (max-height:327px){#abertura .e1{display:none}}
+      @media (max-width:559px) and (max-height:487px){#abertura .d3{display:none}}
+      @media (max-width:559px) and (max-height:359px){#abertura .d2{display:none}}
+      @media (max-width:559px) and (max-height:231px){#abertura .d1{display:none}}
+      #abertura .canto{position:absolute;opacity:0}
+
+      /* Símbolo das aberturas (126×106, barras 126×24, espaço 17, raio 5) e nome; estado inicial = barras paradas no centro. */
+      #abertura .simbolo{position:absolute;left:-63px;top:-53px;transform-origin:50% 50%}
+      #abertura .nome{position:absolute;left:-50vw;right:-50vw;top:-2px;display:flex;justify-content:center;align-items:center;opacity:0}
+      #abertura .carga{position:absolute;left:-50vw;right:-50vw;top:48px;display:flex;flex-direction:column;align-items:center;gap:28px;opacity:0}
+      #abertura .carga svg{display:block}
+      #abertura .onda{opacity:0}
+
+      /* Variações do carregamento (data-v 0..4 = base, anilhas, batimento, frases, contador); sem JS vale a base. */
+      #abertura .carga>[data-v]{display:none}
+      html:not([data-carregamento]) #abertura .carga>[data-v="0"],html[data-carregamento="0"] #abertura .carga>[data-v="0"],html[data-carregamento="1"] #abertura .carga>[data-v="1"],html[data-carregamento="2"] #abertura .carga>[data-v="2"],html[data-carregamento="3"] #abertura .carga>[data-v="3"],html[data-carregamento="4"] #abertura .carga>[data-v="4"]{display:block}
+      html[data-carregamento="3"] #abertura .carga>.txt{display:none}
+      #abertura .corre{animation:corre 1.4s ease-in-out infinite}
+      @keyframes corre{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+      #abertura .p{animation:entra 2.4s ease-out infinite}
+      #abertura .p2{animation-delay:.3s}
+      #abertura .p3{animation-delay:.6s}
+      @keyframes entra{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0}}
+      #abertura .ecg{stroke-dasharray:300;animation:ecg 1.8s linear infinite}
+      @keyframes ecg{0%{stroke-dashoffset:300;opacity:1}70%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+      #abertura .f{animation:frase 8s ease-in-out infinite}
+      #abertura .f2{animation-delay:2s}#abertura .f3{animation-delay:4s}#abertura .f4{animation-delay:6s}
+      @keyframes frase{0%{opacity:0;transform:translateY(6px)}4%{opacity:1;transform:none}22%{opacity:1;transform:none}25%{opacity:0;transform:translateY(-6px)}100%{opacity:0}}
+      #abertura .d{animation:ponto 8s step-end infinite}
+      @keyframes ponto{0%{background:#E11D2A}25%{background:#3A3A3A}}
+      #abertura .n{animation:acende 2.4s ease-out infinite}
+      #abertura .n2{animation-delay:.4s}#abertura .n3{animation-delay:.8s}#abertura .n4{animation-delay:1.2s}
+      @keyframes acende{0%{color:#E11D2A;transform:scale(1.15)}15%{color:#E11D2A;transform:none}70%{color:#E11D2A}100%{color:#4A4A4A}}
+
+      /* Sem JS (ou o app demorando): aos 1,5 s (TEMPO.htmlParaCarregamentoMs) as barras viram o fim das aberturas e entra o carregamento. */
+      #abertura .simbolo{animation:vira .4s ease-in-out 1.5s forwards}
+      #abertura .grade,#abertura .canto{animation:surge .3s ease-out 1.5s forwards}
+      #abertura .nome{animation:surge-nome .3s ease-out 1.65s forwards}
+      #abertura .carga{animation:surge .3s ease-out 1.75s forwards}
+      @keyframes vira{to{transform:translateY(-46px) scale(.44)}}
+      @keyframes surge{to{opacity:1}}
+      @keyframes surge-nome{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+      /* Abertura animada rodando: o carregamento espera; acabou sem o app pronto: entra o carregamento. */
+      html[data-abertura="animando"] #abertura .carga,html[data-abertura="animando"] #abertura .canto{animation:none}
+      html[data-abertura="carregando"] #abertura .carga,html[data-abertura="carregando"] #abertura .canto{animation:surge .2s ease-out forwards}
+
+      /* Aos 8 s (TEMPO.demoraMs): o conjunto sobe 52 px, o carregamento sai e entra a mensagem (carregamento-demorou). */
+      #abertura .conjunto{animation:demora-sobe .3s ease-out 8s forwards}
+      #abertura .carga-caixa{animation:demora-some .2s ease-out 8s forwards}
+      #abertura .aviso{position:absolute;left:-50vw;right:-50vw;top:-4px;padding:0 32px;display:flex;flex-direction:column;align-items:center;gap:28px;opacity:0;visibility:hidden;animation:demora-entra .3s ease-out 8s forwards}
+      @keyframes demora-sobe{to{transform:translateY(-52px)}}
+      @keyframes demora-some{to{opacity:0;visibility:hidden}}
+      @keyframes demora-entra{from{opacity:0;visibility:visible;transform:translateY(8px)}to{opacity:1;visibility:visible;transform:none}}
+      #abertura .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 28px;border:0;border-radius:12px;background:#F2F0EC;color:#0A0A0A;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;text-decoration:none}
+      #abertura .btn:hover{background:#FFFFFF}
+      #abertura .btn:focus-visible{outline:2px solid #E11D2A;outline-offset:3px}
+      #abertura .t-off{display:none}
+
+      /* As 5 aberturas (abertura-N): keyframes da prévia com o número da variação no nome (o DOM é um só), duração em ≈ 0,93 s
+         em vez de 3,6/3,8 s (a parte animada, até o "sai" da prévia aos 86/87 %, fica em TEMPO.aberturaMs = 800 ms), atrasos na
+         mesma proporção, uma vez só (forwards). O "sai" da prévia virou a classe .sai, que só roda com o app pronto. */
+      #abertura.a1 .grade{animation:grade1 .93s ease-in-out forwards}
+      #abertura.a1 .simbolo{transform:translateY(-46px) scale(.44);transform-origin:50% 50%;animation:sobe1 .93s ease-in-out forwards}
+      #abertura.a1 .bar{transform-box:fill-box;transform-origin:center;animation:bump1 .93s ease-in-out forwards}#abertura.a1 .bar2{animation-delay:.026s}#abertura.a1 .bar3{animation-delay:.052s}
+      #abertura.a1 .nome{animation:nome1 .93s ease-out forwards}
+      @keyframes grade1{0%,40%{opacity:0}60%,100%{opacity:1}}
+      @keyframes sobe1{0%,30%{transform:none}48%,100%{transform:translateY(-46px) scale(.44)}}
+      @keyframes bump1{0%,10%{transform:none}16%{transform:scaleX(1.18)}22%,100%{transform:none}}
+      @keyframes nome1{0%,42%{opacity:0;transform:translateY(8px)}58%,100%{opacity:1;transform:none}}
+
+      #abertura.a2 .grade{animation:grade2 .92s ease-in-out forwards}
+      #abertura.a2 .simbolo{transform:translateY(-46px) scale(.44);transform-origin:50% 50%;animation:sobe2 .92s ease-in-out forwards;overflow:visible}
+      #abertura.a2 .bar{transform-box:fill-box;animation:cai2 .92s cubic-bezier(.3,1.4,.5,1) forwards}#abertura.a2 .bar2{animation-delay:.029s}#abertura.a2 .bar3{animation-delay:.058s}
+      #abertura.a2 .nome{animation:nome2 .92s ease-out forwards}
+      @keyframes grade2{0%,45%{opacity:0}65%,100%{opacity:1}}
+      @keyframes cai2{0%,8%{transform:none;opacity:1}14%{transform:translateY(-140px);opacity:0}28%,100%{transform:none;opacity:1}}
+      @keyframes sobe2{0%,40%{transform:none}56%,100%{transform:translateY(-46px) scale(.44)}}
+      @keyframes nome2{0%,50%{opacity:0;transform:translateY(8px)}64%,100%{opacity:1;transform:none}}
+
+      #abertura.a3 .grade{animation:grade3 .92s ease-in-out forwards}
+      #abertura.a3 .simbolo{transform:translateY(-46px) scale(.44);transform-origin:50% 50%;animation:sobe3 .92s ease-in-out forwards}
+      #abertura.a3 .bar{transform-box:fill-box;transform-origin:left center;animation:risca3 .92s ease-in-out forwards}#abertura.a3 .bar2{animation-delay:.024s}#abertura.a3 .bar3{animation-delay:.048s}
+      #abertura.a3 .nome{animation:nome3 .92s ease-out forwards}
+      @keyframes grade3{0%,45%{opacity:0}65%,100%{opacity:1}}
+      @keyframes risca3{0%,8%{transform:none}16%{transform:scaleX(0)}32%,100%{transform:none}}
+      @keyframes sobe3{0%,40%{transform:none}56%,100%{transform:translateY(-46px) scale(.44)}}
+      @keyframes nome3{0%,50%{opacity:0;letter-spacing:.7em}66%,100%{opacity:1;letter-spacing:.28em}}
+
+      #abertura.a4 .grade{animation:grade4 .92s ease-in-out forwards}
+      #abertura.a4 .simbolo{transform:translateX(-107px) scale(.3);transform-origin:50% 50%;animation:lado4 .92s ease-in-out forwards}
+      #abertura.a4 .luz{animation:luz4 .92s ease-in-out forwards}
+      #abertura.a4 .nome{left:-74px;right:auto;top:-11px;animation:nome4 .92s ease-out forwards}
+      @keyframes grade4{0%,45%{opacity:0}65%,100%{opacity:1}}
+      @keyframes luz4{0%,8%{transform:none}34%,100%{transform:translateX(250px)}}
+      @keyframes lado4{0%,38%{transform:none}56%,100%{transform:translateX(-107px) scale(.3)}}
+      @keyframes nome4{0%,50%{opacity:0;transform:translateX(-24px)}66%,100%{opacity:1;transform:none}}
+      /* Brilho termina no logo horizontal; se o app ainda não está pronto, cross-fade curto para o carregamento (vertical). */
+      html[data-abertura="carregando"] #abertura.a4 .marca{animation:troca4 .24s ease-in-out forwards}
+      html[data-abertura="carregando"] #abertura.a4 .simbolo{animation:troca4-simbolo .24s forwards}
+      html[data-abertura="carregando"] #abertura.a4 .nome{animation:troca4-nome .24s forwards}
+      @keyframes troca4{0%{opacity:1}50%{opacity:0}100%{opacity:1}}
+      @keyframes troca4-simbolo{0%,50%{transform:translateX(-107px) scale(.3)}50.01%,100%{transform:translateY(-46px) scale(.44)}}
+      @keyframes troca4-nome{0%,50%{opacity:1;left:-74px;right:auto;top:-11px}50.01%,100%{opacity:1;left:-50vw;right:-50vw;top:-2px}}
+
+      #abertura.a5 .grade{animation:grade5 .92s ease-in-out forwards}
+      #abertura.a5 .simbolo{transform:translateY(-46px) scale(.44);transform-origin:50% 50%;animation:pulsa5 .92s ease-in-out forwards}
+      #abertura.a5 .onda{opacity:0;animation:onda5 .92s ease-out forwards}#abertura.a5 .onda2{animation-delay:.056s}
+      #abertura.a5 .nome{animation:nome5 .92s ease-out forwards}
+      @keyframes grade5{0%,45%{opacity:0}65%,100%{opacity:1}}
+      @keyframes pulsa5{0%,8%{transform:none}13%{transform:scale(1.08)}18%{transform:none}23%{transform:scale(1.1)}30%,40%{transform:none}56%,100%{transform:translateY(-46px) scale(.44)}}
+      @keyframes onda5{0%,12%{opacity:0;transform:scale(.6)}14%{opacity:.6;transform:scale(.7)}38%,100%{opacity:0;transform:scale(1.9)}}
+      @keyframes nome5{0%,50%{opacity:0;transform:translateY(8px)}64%,100%{opacity:1;transform:none}}
+
+      /* Movimento reduzido: a abertura vai direto ao logo (a0, sem animação). */
+      #abertura.a0 .simbolo{animation:none;transform:translateY(-46px) scale(.44)}
+      #abertura.a0 .nome,#abertura.a0 .grade{animation:none;opacity:1}
+
+      /* Saída (o trecho 86→100 % do "sai" da prévia), só quando o app avisa que está pronto. TEMPO.saidaMs, saidaZoom. */
+      #abertura.sai{pointer-events:none}
+      #abertura.sai .tudo{animation:sai .22s ease-in forwards}
+      @keyframes sai{0%{opacity:1;transform:none}100%{opacity:0;transform:scale(1.03)}}
+      @keyframes sai-opacidade{to{opacity:0}}
+
+      /* Sem conexão: a mensagem e o botão aparecem na hora, com o título trocado. */
+      html[data-conexao="off"] #abertura .t-off{display:inline}
+      html[data-conexao="off"] #abertura .t-demora{display:none}
+      html[data-conexao="off"] #abertura .aviso{opacity:1!important;visibility:visible!important;transform:none!important}
+      html[data-conexao="off"] #abertura .conjunto{transform:translateY(-52px)!important}
+      html[data-conexao="off"] #abertura .carga-caixa,html[data-conexao="off"] #abertura .onda{opacity:0!important;visibility:hidden!important}
+      html[data-conexao="off"] #abertura .simbolo{transform:translateY(-46px) scale(.44)!important}
+      html[data-conexao="off"] #abertura .nome{left:-50vw!important;right:-50vw!important;top:-2px!important;opacity:1!important;transform:none!important;letter-spacing:.28em!important}
+      html[data-conexao="off"] #abertura .marca,html[data-conexao="off"] #abertura .grade,html[data-conexao="off"] #abertura .canto{opacity:1!important}
+
+      /* Movimento reduzido (regras da prévia) e os tempos de 1,5 s e 8 s mantidos sem movimento: duração zero, atraso igual. */
+      @media (prefers-reduced-motion: reduce){
+        #abertura .bloco{animation:none}
+        #abertura .corre{animation:none}
+        #abertura .p{animation:none}
+        #abertura .ecg{animation:none}
+        #abertura .f,#abertura .d{animation:none}
+        #abertura .n{animation:none;color:#E11D2A}
+        #abertura .luz{opacity:0}
+        #abertura .grade,#abertura .simbolo,#abertura .nome,#abertura .canto,#abertura .carga,#abertura .conjunto,#abertura .carga-caixa,#abertura .aviso,#abertura .marca{animation-duration:0s!important}
+        #abertura.sai .tudo{animation:sai-opacidade .22s ease-in forwards}
       }
-      @media (prefers-color-scheme: light) {
-        #abertura { --fundo: #f7f7f8; --tinta: #0a0a0a; --brilho: rgba(242, 5, 11, 0.1); --grade: 0.05; --cruz: 0.3; --fantasma: 0.025; --borda-fantasma: 0.1; }
-      }
-      #abertura svg { display: block; }
-      #abertura .grade { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--tinta); pointer-events: none; }
-      #abertura .grade .linha { stroke: currentColor; stroke-opacity: var(--grade); stroke-width: 1; }
-      #abertura .grade .cruz { stroke: currentColor; stroke-opacity: var(--cruz); stroke-width: 1; }
-      #abertura .canto { position: absolute; width: 26px; height: 26px; border: 0 solid var(--tinta); opacity: 0.35; }
-      #abertura .canto.a { top: 28px; left: 28px; border-top-width: 1px; border-left-width: 1px; }
-      #abertura .canto.b { top: 28px; right: 28px; border-top-width: 1px; border-right-width: 1px; }
-      #abertura .canto.c { bottom: 28px; left: 28px; border-bottom-width: 1px; border-left-width: 1px; }
-      #abertura .canto.d { bottom: 28px; right: 28px; border-bottom-width: 1px; border-right-width: 1px; }
-      #abertura .fantasma {
-        position: absolute; width: 205px; height: 54px; border-radius: 12px;
-        background: color-mix(in srgb, var(--tinta) calc(var(--fantasma) * 100%), transparent);
-        border: 1px solid color-mix(in srgb, var(--tinta) calc(var(--borda-fantasma) * 100%), transparent);
-      }
-      #abertura .fantasma.vermelho { background: rgba(242, 5, 11, 0.12); border-color: rgba(242, 5, 11, 0.3); }
-      #abertura .fantasma.e1 { left: 13%; top: 44%; } #abertura .fantasma.e2 { left: 13%; top: 55%; } #abertura .fantasma.e3 { left: 13%; top: 66%; }
-      #abertura .fantasma.d1 { right: 13%; top: 30%; } #abertura .fantasma.d2 { right: 13%; top: 41%; } #abertura .fantasma.d3 { right: 13%; top: 52%; }
-      @media (max-width: 900px) { #abertura .fantasma, #abertura .canto { display: none; } }
-      #abertura .marca { position: relative; display: flex; align-items: center; gap: 14px; }
-      #abertura .logo rect { fill: #f2050b; transform-box: fill-box; animation: abertura-pulso 1.5s ease-in-out infinite; }
-      #abertura .logo rect:nth-of-type(2) { animation-delay: 0.18s; }
-      #abertura .logo rect:nth-of-type(3) { animation-delay: 0.36s; }
-      #abertura .nome { fill: currentColor; }
-      #abertura .estado { position: relative; font-size: 13px; letter-spacing: 0.02em; opacity: 0.6; }
-      @keyframes abertura-pulso { 0%, 100% { opacity: 0.35; } 40% { opacity: 1; } }
-      @media (prefers-reduced-motion: reduce) { #abertura .logo rect { animation: none; } }
     </style>
   </head>
 
-  <body>
+  <body style="margin:0;background:#0A0A0A">
     <noscript>Ative o JavaScript para abrir o Overtraining.</noscript>
-    <div id="root">
-      <div id="abertura" role="status" aria-live="polite" aria-label="Carregando o Overtraining">
-        <svg class="grade" aria-hidden="true" focusable="false">
-          <defs>
-            <pattern id="abertura-grade" width="225" height="225" patternUnits="userSpaceOnUse" x="50%" y="30%">
-              <path class="linha" d="M0.5 0V225M0 0.5H225" fill="none" />
-              <path class="cruz" d="M-5 0.5H5M0.5 -5V5M220 0.5H230M225.5 -5V5M-5 225.5H5M0.5 220V230" fill="none" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#abertura-grade)" />
-        </svg>
-        <i class="canto a"></i><i class="canto b"></i><i class="canto c"></i><i class="canto d"></i>
-        <i class="fantasma e1"></i><i class="fantasma vermelho e2"></i><i class="fantasma e3"></i>
-        <i class="fantasma d1"></i><i class="fantasma vermelho d2"></i><i class="fantasma d3"></i>
-        <div class="marca"><svg class="logo" width="300" height="21" viewBox="0 -12 10325 724" aria-hidden="true" focusable="false"><path class="nome" d="M378.92 710.27Q297.27 710.27 227.87 683.27Q158.46 656.27 107.50 607.59Q56.54 558.91 28.27 493.34Q0.0 427.77 0.0 349.91Q0.0 272.05 28.27 206.60Q56.54 141.16 107.60 92.32Q158.66 43.48 227.78 16.60Q296.89 -10.27 378.65 -10.27Q460.56 -10.27 529.36 16.45Q598.17 43.19 649.05 91.77Q699.94 140.34 728.21 206.07Q756.49 271.79 756.49 349.99Q756.49 428.19 728.21 493.96Q699.94 559.73 649.05 608.26Q598.17 656.80 529.36 683.54Q460.56 710.27 378.92 710.27ZM378.64 592.01Q430.45 592.01 474.13 574.17Q517.81 556.32 550.28 523.73Q582.75 491.14 600.88 446.95Q619.01 402.76 619.01 349.75Q619.01 296.74 600.97 252.86Q582.93 208.99 550.42 176.35Q517.91 143.71 474.19 125.85Q430.46 107.98 378.66 107.98Q326.85 107.98 282.93 125.87Q239.01 143.77 206.36 176.46Q173.70 209.14 155.59 253.08Q137.47 297.01 137.47 349.73Q137.47 402.44 155.55 446.62Q173.63 490.81 206.21 523.69Q238.80 556.57 282.82 574.29Q326.84 592.01 378.64 592.01Z M1347.84 700.0 1042.85 0.0H1190.61L1461.85 630.22H1376.23L1651.20 0.0H1786.76L1482.59 700.0Z M2947.67 700.0V0.0H3236.26Q3377.64 0.0 3457.56 66.50Q3537.47 133.01 3537.47 250.10Q3537.47 327.02 3501.33 382.65Q3465.19 438.29 3398.19 468.07Q3331.18 497.84 3238.09 497.84H3023.10L3083.96 436.80V700.0ZM3402.63 700.0 3225.72 445.81H3371.93L3550.02 700.0ZM3083.96 451.36 3023.10 386.04H3232.08Q3315.40 386.04 3357.70 350.15Q3399.99 314.25 3399.99 250.10Q3399.99 185.13 3357.70 149.65Q3315.40 114.16 3232.08 114.16H3023.10L3083.96 48.03Z M4018.99 700.0V114.35H3788.66V0H4385.62V114.35H4155.29V700.0Z M4687.89 700.0V0.0H4976.48Q5117.87 0.0 5197.78 66.50Q5277.70 133.01 5277.70 250.10Q5277.70 327.02 5241.56 382.65Q5205.42 438.29 5138.41 468.07Q5071.41 497.84 4978.31 497.84H4763.32L4824.19 436.80V700.0ZM5142.85 700.0 4965.95 445.81H5112.16L5290.24 700.0ZM4824.19 451.36 4763.32 386.04H4972.30Q5055.62 386.04 5097.92 350.15Q5140.22 314.25 5140.22 250.10Q5140.22 185.13 5097.92 149.65Q5055.62 114.16 4972.30 114.16H4763.32L4824.19 48.03Z M5560.70 700.0 5874.87 0.0H6009.62L6324.61 700.0H6181.95L5914.27 71.95H5968.67L5700.99 700.0ZM5708.37 540.40 5744.67 434.15H6118.98L6156.09 540.40Z M6642.79 700.0V0.0H6779.08V700.0Z M7144.99 700.0V0.0H7257.27L7690.91 532.24H7635.23V0.0H7770.43V700.0H7658.16L7224.52 167.75H7280.19V700.0Z M8168.16 700.0V0.0H8304.45V700.0Z M8718.09 700.0V0.0H8830.36L9264.00 532.24H9208.33V0.0H9343.53V700.0H9231.25L8797.61 167.75H8853.29V700.0Z M10039.63 710.27Q9957.90 710.27 9888.85 683.77Q9819.80 657.27 9768.94 608.68Q9718.07 560.09 9689.89 494.32Q9661.71 428.54 9661.71 350.0Q9661.71 271.45 9689.89 205.67Q9718.07 139.90 9769.44 91.31Q9820.80 42.72 9890.03 16.22Q9959.27 -10.27 10042.18 -10.27Q10131.47 -10.27 10203.57 19.0Q10275.67 48.27 10325.40 105.10L10238.97 188.25Q10198.61 146.98 10151.53 127.48Q10104.45 107.98 10048.46 107.98Q9993.93 107.98 9948.13 125.70Q9902.33 143.42 9868.89 175.82Q9835.44 208.22 9817.31 252.48Q9799.18 296.74 9799.18 350.0Q9799.18 402.07 9817.31 446.42Q9835.44 490.77 9868.89 523.58Q9902.33 556.39 9947.54 574.20Q9992.75 592.01 10047.09 592.01Q10098.53 592.01 10146.34 575.65Q10194.15 559.29 10237.97 520.57L10315.21 621.27Q10260.20 665.09 10187.19 687.68Q10114.18 710.27 10039.63 710.27ZM10315.21 621.27 10187.85 603.53V341.62H10315.21Z" /><rect x="2009.5" y="0" width="620" height="160" rx="42" /><rect x="2009.5" y="270" width="620" height="160" rx="42" /><rect x="2009.5" y="540" width="620" height="160" rx="42" /></svg></div>
-        <div class="estado">Carregando…</div>
+    <!-- Fora do #root: o React não a apaga; sai quando o app chama window.__abertura.pronto(). -->
+    <div id="abertura">
+      <div class="tudo">
+        <div class="grade" aria-hidden="true">
+          <span class="bloco d1"></span><span class="bloco vermelho b2 d2"></span><span class="bloco b3 d3"></span>
+          <span class="bloco e1"></span><span class="bloco vermelho b2 e2"></span><span class="bloco b3 e3"></span>
+        </div>
+        <span class="canto" aria-hidden="true" style="top: 16px; left: 16px; width: 16px; height: 16px; border-top: 1px solid #4A4A4A; border-left: 1px solid #4A4A4A"></span>
+        <span class="canto" aria-hidden="true" style="top: 16px; right: 16px; width: 16px; height: 16px; border-top: 1px solid #4A4A4A; border-right: 1px solid #4A4A4A"></span>
+        <span class="canto" aria-hidden="true" style="bottom: 16px; left: 16px; width: 16px; height: 16px; border-bottom: 1px solid #4A4A4A; border-left: 1px solid #4A4A4A"></span>
+        <span class="canto" aria-hidden="true" style="bottom: 16px; right: 16px; width: 16px; height: 16px; border-bottom: 1px solid #4A4A4A; border-right: 1px solid #4A4A4A"></span>
+        <div class="centro">
+          <span class="onda" aria-hidden="true" style="position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; box-sizing: border-box; border-radius: 90px; border: 2px solid #E11D2A"></span>
+          <span class="onda onda2" aria-hidden="true" style="position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; box-sizing: border-box; border-radius: 90px; border: 2px solid #E11D2A"></span>
+          <div class="conjunto">
+            <div class="marca" role="img" aria-label="Overtraining">
+              <svg class="simbolo" width="126" height="106" viewBox="0 0 126 106" aria-hidden="true" focusable="false">
+                <defs>
+                  <clipPath id="barras4"><rect x="0" y="0" width="126" height="24" rx="5"></rect><rect x="0" y="41" width="126" height="24" rx="5"></rect><rect x="0" y="82" width="126" height="24" rx="5"></rect></clipPath>
+                  <linearGradient id="brilho4" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"></stop><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.6"></stop><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"></stop></linearGradient>
+                </defs>
+                <rect class="bar" x="0" y="0" width="126" height="24" rx="5" fill="#E11D2A"></rect><rect class="bar bar2" x="0" y="41" width="126" height="24" rx="5" fill="#E11D2A"></rect><rect class="bar bar3" x="0" y="82" width="126" height="24" rx="5" fill="#E11D2A"></rect>
+                <g clip-path="url(#barras4)"><rect class="luz" x="-70" y="0" width="60" height="106" fill="url(#brilho4)"></rect></g>
+              </svg>
+              <div class="nome" aria-hidden="true" style="font-size: 22px; font-weight: 600; letter-spacing: 0.28em; color: #F2F0EC; line-height: 1">
+                <span>OV</span>
+                <span style="display: inline-flex; flex-direction: column; gap: 3px; margin-right: 0.28em"><span style="display: block; width: 14px; height: 4px; background: #E11D2A"></span><span style="display: block; width: 14px; height: 4px; background: #E11D2A"></span><span style="display: block; width: 14px; height: 4px; background: #E11D2A"></span></span>
+                <span>RTRAINING</span>
+              </div>
+            </div>
+            <div class="carga-caixa" aria-hidden="true">
+              <div class="carga">
+                <div data-v="0"><div style="position: relative; width: 160px; height: 3px; background: #262626; border-radius: 2px; overflow: hidden"><div class="corre" style="position: absolute; left: 0; top: 0; width: 40%; height: 100%; background: #E11D2A; border-radius: 2px"></div></div></div>
+                <div data-v="1"><svg width="220" height="56" viewBox="0 0 220 56" aria-hidden="true" focusable="false">
+                  <rect x="4" y="26" width="212" height="4" rx="2" fill="#3A3A3A"></rect>
+                  <rect x="60" y="20" width="4" height="16" rx="1" fill="#5A5A5A"></rect>
+                  <rect x="156" y="20" width="4" height="16" rx="1" fill="#5A5A5A"></rect>
+                  <rect class="p" x="48" y="6" width="9" height="44" rx="2" fill="#E11D2A"></rect>
+                  <rect class="p p2" x="36" y="11" width="9" height="34" rx="2" fill="#E11D2A"></rect>
+                  <rect class="p p3" x="24" y="16" width="9" height="24" rx="2" fill="#E11D2A"></rect>
+                  <rect class="p" x="163" y="6" width="9" height="44" rx="2" fill="#E11D2A"></rect>
+                  <rect class="p p2" x="175" y="11" width="9" height="34" rx="2" fill="#E11D2A"></rect>
+                  <rect class="p p3" x="187" y="16" width="9" height="24" rx="2" fill="#E11D2A"></rect>
+                </svg></div>
+                <div data-v="2"><svg width="220" height="56" viewBox="0 0 220 56" aria-hidden="true" focusable="false">
+                  <path d="M0 30 H72 L80 30 L88 8 L98 50 L106 20 L112 30 H220" fill="none" stroke="#262626" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>
+                  <path class="ecg" d="M0 30 H72 L80 30 L88 8 L98 50 L106 20 L112 30 H220" fill="none" stroke="#E11D2A" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>
+                </svg></div>
+                <div data-v="3"><div style="position: relative; width: 260px; height: 24px; font-size: 17px; font-weight: 500; color: #F2F0EC; text-align: center">
+                  <span class="f" style="position: absolute; inset: 0; opacity: 1">Aquecendo…</span>
+                  <span class="f f2" style="position: absolute; inset: 0; opacity: 0">Ajustando a carga…</span>
+                  <span class="f f3" style="position: absolute; inset: 0; opacity: 0">Contando as séries…</span>
+                  <span class="f f4" style="position: absolute; inset: 0; opacity: 0">Quase lá…</span>
+                </div></div>
+                <div data-v="3"><div style="display: flex; gap: 6px" aria-hidden="true">
+                  <span class="d" style="width: 6px; height: 6px; border-radius: 3px; background: #E11D2A"></span>
+                  <span class="d f2" style="width: 6px; height: 6px; border-radius: 3px; background: #3A3A3A"></span>
+                  <span class="d f3" style="width: 6px; height: 6px; border-radius: 3px; background: #3A3A3A"></span>
+                  <span class="d f4" style="width: 6px; height: 6px; border-radius: 3px; background: #3A3A3A"></span>
+                </div></div>
+                <div data-v="4"><div aria-hidden="true" style="display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; color: #4A4A4A; line-height: 1">
+                  <span class="n" style="display: inline-block">1</span>
+                  <span style="font-size: 18px; color: #3A3A3A">·</span>
+                  <span class="n n2" style="display: inline-block">2</span>
+                  <span style="font-size: 18px; color: #3A3A3A">·</span>
+                  <span class="n n3" style="display: inline-block">3</span>
+                  <span style="font-size: 18px; color: #3A3A3A">·</span>
+                  <span class="n n4" style="display: inline-block">4</span>
+                </div></div>
+                <p class="txt" style="margin: 0; font-size: 15px; color: #A3A09A">Carregando…</p>
+              </div>
+            </div>
+          </div>
+          <div class="aviso" role="status" aria-live="polite">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+              <p style="margin: 0; font-size: 17px; font-weight: 600; color: #F2F0EC"><span class="t-demora">Está demorando mais que o normal.</span><span class="t-off">Sem conexão.</span></p>
+              <p style="margin: 0; font-size: 15px; color: #A3A09A">Confira sua internet e tente de novo.</p>
+            </div>
+            <a class="btn" href="">Tentar de novo</a>
+          </div>
+        </div>
       </div>
     </div>
+    <div id="root"></div>
+    <script src="/abertura-inicial.js"></script>
   </body>
 </html>
