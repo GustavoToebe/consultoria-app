@@ -635,7 +635,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       )}
       {/* Resumo da semana (11/12): todas as sessões, cada uma uma vez; recalculado a cada render, então acompanha a edição. */}
       {unica || c.sessoes.length === 0 ? null : (
-        <ResumoDaSemana resumo={resumoDoTreino(c.sessoes, config, grupoMuscularDe, 'volume')} semTipos={simples}
+        <ResumoDaSemana resumo={resumoDoTreino(c.sessoes, config, grupoMuscularDe, 'volume')} config={config} semTipos={simples}
           semTrabalho={simples && c.sessoes.every((s) => sessaoTodaSimples(s, config))} aoAdicionarNaBiblioteca={adicionarNaBiblioteca(c.sessoes)} />
       )}
       {unica ? null : (
@@ -742,8 +742,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
             // Totais no cabeçalho da sessão (SERIE-ABERTA 0.4); sessão sem exercício fica só com dia e tipo, sem zeros.
             totais={resumo.exercicios > 0 ? resumo : undefined}
             semTrabalho={semTrabalho}
+            config={config}
             // Abaixo de 1600 px, a faixa compacta (0.5): totais e pontos à vista, o detalhe por tipo e grupo recolhido.
-            resumo={(simples ? colunaDireitaDoSimples : tres) ? undefined : <ResumoDaSessao compacto semTipos={simples} semTrabalho={semTrabalho} resumo={resumo} pontos={pontos} aoAbrirPonto={aoAbrirPonto} aoAdicionarNaBiblioteca={adicionarDaSessao} />}
+            resumo={(simples ? colunaDireitaDoSimples : tres) ? undefined : <ResumoDaSessao compacto config={config} semTipos={simples} semTrabalho={semTrabalho} resumo={resumo} pontos={pontos} aoAbrirPonto={aoAbrirPonto} aoAdicionarNaBiblioteca={adicionarDaSessao} />}
             comErroNosDados={erroNosDadosDaSessao}
             sessao={sessaoAtual}
             posicao={indiceSelecionado}
@@ -818,7 +819,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
                 <InspetorDoExercicio props={noInspetor} grupo={grupoNoInspetor} />
                 {tres ? (
                   <ColunaDoResumo recolhivel>
-                    <ResumoDaSessao resumo={resumo} pontos={pontos} aoAbrirPonto={aoAbrirPonto} aoAdicionarNaBiblioteca={adicionarDaSessao} />
+                    <ResumoDaSessao resumo={resumo} config={config} pontos={pontos} aoAbrirPonto={aoAbrirPonto} aoAdicionarNaBiblioteca={adicionarDaSessao} />
                   </ColunaDoResumo>
                 ) : null}
               </View>

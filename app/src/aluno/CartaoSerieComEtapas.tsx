@@ -80,7 +80,7 @@ interface Props {
  * sincronizar não a reinicia. O peso de cada etapa nasce vazio com a sugestão ao lado (D17, `dominio/pesoDasEtapas`).
  */
 export function CartaoSerieComEtapas(p: Props) {
-  const { cores } = useTema();
+  const { cores, preferencias } = useTema();
   const unidade = useUnidadeDeCarga();
   const emPrevia = useEmPrevia();
   const alvoDoFoco = useFocoAoAbrir(!!p.ativa);
@@ -107,7 +107,7 @@ export function CartaoSerieComEtapas(p: Props) {
   const ws = nomeDaSerieDeTrabalho(p.metodologia);
   const comPercentual = temEtapaEmPercentual(s.tecnica);
   const atual = proximaPendente(etapas, quantas);
-  const selos = selosDaSerie(s, p.metodologia);
+  const selos = selosDaSerie(s, p.metodologia, preferencias);
   // Com etapa em %, a referência aparece antes da primeira etapa também (a de agora), para o aluno saber a base da conta.
   const referenciaCongelada = registro?.referenciaCarga != null
     ? textoDaReferenciaCongelada(registro.referenciaCarga, registro.referenciaOrigem, unidade)

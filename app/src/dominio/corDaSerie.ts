@@ -1,5 +1,7 @@
 import type { PapelDaSerie } from '../api/tipos';
 import type { ChaveDeIdentificacao } from '../tema/tokens';
+import { normalizarHex, PALETA_DALTONICA, type CorDoTipoDeSerie } from './coresDeSerie';
+import type { CorDasSeries } from './preferencias';
 
 /**
  * Qual cor de identificação (Frente G, D9 e D13) vai num tipo de série, numa divisão do treino ou numa refeição. Só
@@ -42,12 +44,31 @@ const CORES_DAS_REFEICOES: readonly ChaveDeIdentificacao[] = ['MAGENTA', 'INDIGO
  * Cor de um tipo de série: os cinco códigos padrão têm cor própria; qualquer outro código (tipo criado pelo treinador)
  * cai na cor do papel. Sem código conhecido e sem papel (ou papel "Outro"), `null` = sem cor.
  */
+export function corDoTipoDeSerie(codigo: string | null | undefined, papel: PapelDaSerie | null | undefined): ChaveDeIdentificacao | null;
+/**
+ * Com a cor do tipo (`TipoDeSerie.cor`, HEX do treinador) devolve o HEX quando vale, senão a chave de hoje; quem pinta usa
+ * `coresDeSerie.corDeIdentificacaoDoTipo`. `corDasSeries = 'ACAO'` ignora cor e daltonismo (o consumidor segue pintando
+ * com a cor de ação, como hoje). `modoDaltonico` troca a chave de cada tipo pelo tom da `PALETA_DALTONICA`; tipo sem chave
+ * (papel "Outro") segue com o HEX que tiver.
+ */
 export function corDoTipoDeSerie(
   codigo: string | null | undefined,
   papel: PapelDaSerie | null | undefined,
-): ChaveDeIdentificacao | null {
-  if (codigo && Object.hasOwn(COR_DO_TIPO, codigo)) return COR_DO_TIPO[codigo];
-  return papel && Object.hasOwn(COR_DO_PAPEL, papel) ? COR_DO_PAPEL[papel] : null;
+  cor: string | null | undefined,
+  opcoes?: { corDasSeries?: CorDasSeries; modoDaltonico?: boolean },
+): CorDoTipoDeSerie | null;
+export function corDoTipoDeSerie(
+  codigo: string | null | undefined,
+  papel: PapelDaSerie | null | undefined,
+  cor?: string | null,
+  opcoes?: { corDasSeries?: CorDasSeries; modoDaltonico?: boolean },
+): CorDoTipoDeSerie | null {
+  const padrao = codigo && Object.hasOwn(COR_DO_TIPO, codigo)
+    ? COR_DO_TIPO[codigo]
+    : papel && Object.hasOwn(COR_DO_PAPEL, papel) ? COR_DO_PAPEL[papel] : null;
+  if (opcoes?.corDasSeries === 'ACAO') return padrao;
+  if (opcoes?.modoDaltonico && padrao) return PALETA_DALTONICA[padrao];
+  return normalizarHex(cor) ?? padrao;
 }
 
 function emCiclo(cores: readonly ChaveDeIdentificacao[], indice: number): ChaveDeIdentificacao {

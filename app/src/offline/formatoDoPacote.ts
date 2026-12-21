@@ -101,7 +101,7 @@ const REGRAS_DE_PROGRESSAO = ['ATINGIR_TOPO', 'ULTRAPASSAR_FAIXA', 'SUPERAR_VOLU
 function tipoDeSerie(v: unknown): boolean {
   return (
     objeto(v) &&
-    campos(v, ['codigo', 'nome', 'papel', 'repeticoes', 'cargaPadrao', 'esforcoPadrao', 'regraPercentuais', 'explicacao', 'somenteGuia']) &&
+    campos(v, ['codigo', 'nome', 'papel', 'repeticoes', 'cargaPadrao', 'esforcoPadrao', 'regraPercentuais', 'explicacao', 'somenteGuia', 'cor']) &&
     typeof v.codigo === 'string' &&
     typeof v.nome === 'string' &&
     PAPEIS.includes(String(v.papel)) &&
@@ -110,7 +110,9 @@ function tipoDeSerie(v: unknown): boolean {
     esforco(v.esforcoPadrao) &&
     (v.regraPercentuais == null || (objeto(v.regraPercentuais) && Object.values(v.regraPercentuais).every((f) => lista(f, faixaPercentual)))) &&
     texto(v.explicacao) &&
-    (v.somenteGuia == null || typeof v.somenteGuia === 'boolean')
+    (v.somenteGuia == null || typeof v.somenteGuia === 'boolean') &&
+    // Cor do tipo (#RRGGBB do treinador): texto qualquer passa; fora do formato vira a cor padrão na tela (`normalizarHex`).
+    texto(v.cor)
   );
 }
 
