@@ -172,10 +172,10 @@ test('1920: escolher outra divisão troca o treino e o endereço; voltar do exer
   await expect(divisao(page, 'C')).toHaveAttribute('aria-current', 'true');
   await expect(divisao(page, 'A')).not.toHaveAttribute('aria-current', 'true');
   await expect(treinoDaDivisao(page).getByRole('heading', { name: 'Divisão C · Pernas' })).toBeVisible();
-  // Quarta seguinte a hoje (segunda, 19/10): o dia que se registraria.
-  await expect(treinoDaDivisao(page).getByText('Próximo: 21/10/2026', { exact: true })).toBeVisible();
+  // Mesmo sendo a divisão de quarta, o registro abre em hoje (segunda, 19/10).
+  await expect(treinoDaDivisao(page).getByText('Próximo: 21/10/2026', { exact: true })).toHaveCount(0);
   await treinoDaDivisao(page).getByRole('link', { name: /^Abrir Exercício sce2,/ }).click();
-  await expect(page).toHaveURL(/\/aluno\/sessao\/sc\/sce2\?data=2026-10-21/);
+  await expect(page).toHaveURL(/\/aluno\/sessao\/sc\/sce2\?data=2026-10-19/);
   await page.goBack();
   await expect(treinoDaDivisao(page).getByRole('heading', { name: 'Divisão C · Pernas' })).toBeVisible();
   await expect(divisao(page, 'C')).toHaveAttribute('aria-current', 'true');

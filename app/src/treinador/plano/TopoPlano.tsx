@@ -32,6 +32,7 @@ import { desfazerDoEditor } from './BotaoDesfazer';
 import { FolhaVerComoAluno, type PreviaDoPlano } from './FolhaVerComoAluno';
 import { GrupoDesfazer } from './GrupoDesfazer';
 import { IndicadorDeSalvamento } from './IndicadorDeSalvamento';
+import { PublicarAlteracoesDaPasta } from './PublicarAlteracoesDaPasta';
 import { useLarguraDoTopo, usePublicarNoTopo } from './MolduraDoEditor';
 import { useCabecalhoUnico } from './TelaDoEditor';
 import { SeloDeVisibilidade } from './SeloDeVisibilidade';
@@ -42,6 +43,7 @@ import { FolhaPublicarComData } from './FolhaPublicarComData';
 import { useVoltarParaAPasta } from './VoltarParaAPasta';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { avisoDosOutrosPendentes, outrosPendentesDaPasta, planosDaPasta, TIPOS_DA_PASTA } from '../../dominio/publicarPasta';
+import { TEXTO_DO_CONFLITO_DO_PLANO } from '../../dominio/editorDaPasta';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { dataSemAnoCorrente } from '../../dominio/periodoCurto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
@@ -233,8 +235,8 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
       ) : painelDeAvisos}
       <PainelConfirmacao
         visivel={situacao === 'conflito'}
-        titulo="Este plano foi alterado em outra aba"
-        mensagem="Outra pessoa ou outra aba salvou este rascunho depois de você. Recarregue para ver a versão atual; as mudanças feitas aqui desde o último salvamento serão perdidas."
+        titulo="Este plano foi alterado"
+        mensagem={TEXTO_DO_CONFLITO_DO_PLANO}
         rotuloConfirmar="Recarregar"
         rotuloCancelar="Fechar"
         aoConfirmar={editor.recarregar}
@@ -300,7 +302,7 @@ export function TopoDoPlano<C>({ cabecalho, validacao, ...props }: PropsDoTopo<C
   return <TopoPublicado a={a} cabecalho={cabecalho} validacao={validacao} {...props} />;
 }
 
-function TopoPublicado<C>({ a, cabecalho, validacao, tipo, editor }: Omit<PropsDoTopo<C>, 'aoProblemas'> & { a: NonNullable<ReturnType<typeof useAcoesDoPlano<C>>> }) {
+function TopoPublicado<C>({ a, cabecalho, validacao, tipo, editor, aoProblemas }: PropsDoTopo<C> & { a: NonNullable<ReturnType<typeof useAcoesDoPlano<C>>> }) {
   const unico = useCabecalhoUnico();
   const janela = useWindowDimensions().width;
   const estreito = janela < LARGURA_MENU_LATERAL;
@@ -339,12 +341,17 @@ function TopoPublicado<C>({ a, cabecalho, validacao, tipo, editor }: Omit<PropsD
                 carregando={a.situacao === 'salvando'} desabilitado={a.semSalvar} motivo={m} aoTocar={a.salvar} />
             )}
           </DicaDoBotao>
-          <Permitido codigo={a.permissaoPublicar}>
-            {/* Só é o principal quando há versão para publicar; publicar abre a Folha com quando o aluno vê (bloco E). */}
-            <DicaDoBotao rotulo={a.rotuloPublicar} motivo={a.semPublicar}>
-              {(m) => <Botao rotulo={a.rotuloPublicar} tipo={a.semPublicar ? 'secundario' : 'primario'} Icone={Send} desabilitado={!!a.semPublicar} motivo={m} aoTocar={a.abrirComData} />}
-            </DicaDoBotao>
-          </Permitido>
+          {e.plano.pastaId ? (
+            // Plano de pasta (18/12): publica tudo o que está pendente na pasta; "Agendar…" (só este) fica no ▾.
+            <PublicarAlteracoesDaPasta tipo={tipo} editor={editor} aoProblemas={aoProblemas} rotuloDoPlano={a.rotuloPublicar} aoAgendar={a.abrirComData} semAgendar={a.semPublicar} esticar={false} />
+          ) : (
+            <Permitido codigo={a.permissaoPublicar}>
+              {/* Só é o principal quando há versão para publicar; publicar abre a Folha com quando o aluno vê (bloco E). */}
+              <DicaDoBotao rotulo={a.rotuloPublicar} motivo={a.semPublicar}>
+                {(m) => <Botao rotulo={a.rotuloPublicar} tipo={a.semPublicar ? 'secundario' : 'primario'} Icone={Send} desabilitado={!!a.semPublicar} motivo={m} aoTocar={a.abrirComData} />}
+              </DicaDoBotao>
+            </Permitido>
+          )}
         </>
       ) : unico ? <>{soConsulta}{salvamento}</> : null}
     </View>

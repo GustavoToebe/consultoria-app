@@ -40,6 +40,46 @@ class BibliotecaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void criacaoNaMontagemPreservaCaloriasEEncontraSoNaPropriaBiblioteca() throws Exception {
+        var dados = Map.of("nome", "Pera teste montagem", "baseQuantidade", 100, "baseUnidade", "g",
+                "kcal", 85, "proteina", 1, "carboidrato", 10, "gordura", 0, "grupo", "Frutas");
+        var alimento = api.post("/alimentos?criadoNaMontagem=true&estadoPreparo=CRU", treinador, dados, 200);
+        assertThat(alimento.get("kcal").asInt()).isEqualTo(85);
+        assertThat(alimento.get("estadoPreparo").asString()).isEqualTo("CRU");
+        assertThat(alimento.get("criadoNaMontagem").asBoolean()).isTrue();
+
+        var achados = api.get("/alimentos/similares?nome=Pera teste montagem", treinador, 200);
+        assertThat(achados.get(0).get("id").asString()).isEqualTo(alimento.get("id").asString());
+        var outra = api.novoTreinador();
+        assertThat(api.get("/alimentos/similares?nome=Pera teste montagem", outra, 200).valueStream())
+                .noneMatch(a -> a.get("id").asString().equals(alimento.get("id").asString()));
+
+        var editado = api.put("/alimentos/" + alimento.get("id").asString(), treinador, dados, 200);
+        assertThat(editado.get("criadoNaMontagem").asBoolean()).isFalse();
+        assertThat(editado.get("kcal").asInt()).isEqualTo(44);
+    }
+
+    @Test
+    void sugestoesDeExercicioRespeitamModalidade() throws Exception {
+        var e = api.post("/exercicios?criadoNaMontagem=true&finalidade=MUSCULACAO",
+                treinador, exercicio("Supino teste montagem", null), 200);
+        assertThat(e.get("criadoNaMontagem").asBoolean()).isTrue();
+        assertThat(e.get("finalidade").asString()).isEqualTo("MUSCULACAO");
+        assertThat(api.get("/exercicios/similares?nome=Supino teste montagem&cardio=false", treinador, 200)).hasSize(1);
+        assertThat(api.get("/exercicios/similares?nome=Supino teste montagem&cardio=true", treinador, 200)).isEmpty();
+    }
+
+    @Test
+    void alunoNaoConsultaSugestoesNemCriaNaBiblioteca() throws Exception {
+        var aluno = api.convidarEEntrar(treinador, api.criarAluno(treinador, "Aluno fictício da montagem"));
+        api.get("/exercicios/similares?nome=Supino", aluno, 403);
+        api.get("/alimentos/similares?nome=Pera", aluno, 403);
+        api.post("/exercicios?criadoNaMontagem=true", aluno, exercicio("Supino fictício", null), 403);
+        api.post("/alimentos?criadoNaMontagem=true", aluno, Map.of("nome", "Pera fictícia", "baseUnidade", "g",
+                "baseQuantidade", 100), 403);
+    }
+
+    @Test
     void linkDeVideoSoHttpsDoYoutube() throws Exception {
         api.post("/exercicios", treinador, exercicio("Com javascript", "javascript:alert(1)"), 400);
         api.post("/exercicios", treinador, exercicio("Com data", "data:text/html,oi"), 400);

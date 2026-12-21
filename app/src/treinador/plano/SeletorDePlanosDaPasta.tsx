@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 
 import { listarPastas } from '../../api/rotas';
 import type { PastaResumo, PlanoResumo, TipoPlano } from '../../api/tipos';
+import { DICA_NAO_SALVO } from '../../dominio/editorDaPasta';
 import { PERMISSOES_DO_PLANO } from '../../dominio/permissoes';
 import { opcoesDoSeletorDePlanos, pontoDoSelo, type OpcaoDoSeletor, type PontoDoSeletor } from '../../dominio/seletorDePlanosDaPasta';
 import type { SeloDaLinhaDoPlano } from '../../dominio/linhaDoPlano';
@@ -25,6 +26,9 @@ import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { FolhaNovoPlano, podeCriarPlano, rotaDoEditor } from '../CartaoPlanos';
 import { usePlanosDaPasta } from '../usePlanosDaPasta';
 import { preCarregarEditor } from './cacheDosPlanos';
+import { useRolagem } from '../../ui/RolagemComTopo';
+import { chaveDoItem, guardarRolagem, useItensDaSessao } from './sessaoDaPasta';
+import { descartarItemDaPasta } from './usePlanoEditor';
 
 const MENU: Record<TipoPlano, string> = { treino: 'Treinos desta pasta', dieta: 'Dietas desta pasta', mobilidade: 'Mobilidades desta pasta' };
 
@@ -47,12 +51,15 @@ const TAMANHO_DO_PONTO = 8;
 /** O indicador da opção aberta desliza até a nova (curto; sem animação com "Reduzir animações"). */
 const DURACAO_DO_INDICADOR = 180;
 
-function corDoPonto(ponto: PontoDoSeletor, cores: Pick<Cores, 'atencao' | 'sucesso' | 'bordaCampo'>) {
-  return ponto === 'rascunho' ? cores.atencao : ponto === 'naoCriado' ? cores.bordaCampo : cores.sucesso;
+/** `naoSalvo` (18/12): a aba tem alteração que o servidor ainda não tem; vale por cima do selo do plano. */
+type PontoDaAba = PontoDoSeletor | 'naoSalvo';
+
+function corDoPonto(ponto: PontoDaAba, cores: Pick<Cores, 'atencao' | 'sucesso' | 'bordaCampo'>) {
+  return ponto === 'rascunho' || ponto === 'naoSalvo' ? cores.atencao : ponto === 'naoCriado' ? cores.bordaCampo : cores.sucesso;
 }
 
 /** Ponto de estado de tamanho fixo (cheio, ou anel em "agendado" e "não criado"); sem estado, o lugar fica vazio. */
-function Ponto({ ponto }: { ponto: PontoDoSeletor | null }) {
+function Ponto({ ponto }: { ponto: PontoDaAba | null }) {
   const { cores } = useTema();
   if (!ponto) return <View style={estilos.ponto} />;
   const cor = corDoPonto(ponto, cores);
@@ -85,11 +92,15 @@ export function SeletorDePlanosDaPasta({ tipo, plano, editor: editorDoPlano, com
   const { pode, temFuncionalidade } = useSessao();
   const { avisar } = useAviso();
   const sairSemPerguntar = useSairSemPerguntar();
+  const { posicao } = useRolagem();
   const reduzido = useMovimentoReduzido();
   const editor = editorDoPlano ?? SEM_EDITOR;
   // Sobe depois de criar um plano e a pessoa ficar ("Continuar editando"): as listas buscam de novo.
   const [geracao, setGeracao] = useState(0);
   const { cargas, planos, falhou } = usePlanosDaPasta(plano.alunoId, plano.pastaId, geracao, { daSessao: true });
+  // Abas com alteração não salva (os rascunhos da sessão da pasta; a aberta também pelo próprio editor, que chega antes).
+  const itensDaSessao = useItensDaSessao();
+  const naoSalvo = (t: TipoPlano) => (t === tipo && editor.pendente) || itensDaSessao.some((i) => i.tipo === t && i.pendente);
   const [destino, setDestino] = useState<Href | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [falhaAoSalvar, setFalhaAoSalvar] = useState<string | null>(null);
@@ -135,12 +146,18 @@ export function SeletorDePlanosDaPasta({ tipo, plano, editor: editorDoPlano, com
     setCaixas((c) => (c[t]?.x === x && c[t]?.largura === width ? c : { ...c, [t]: { x, largura: width } }));
   };
 
-  const ir = (para: Href) => sairSemPerguntar(() => router.replace(para));
-  const trocar = (para: Href) => {
-    if (editor.pendente) {
+  // A rolagem é guardada aqui, antes de sair: ao desmontar, a área nova já pode ter rolado a página ao início.
+  const ir = (para: Href) => {
+    guardarRolagem(chaveDoItem(tipo, plano.id), posicao());
+    sairSemPerguntar(() => router.replace(para));
+  };
+  // Outro tipo da mesma pasta: troca sem perguntar (o rascunho fica na sessão e volta como estava). Outro plano do MESMO
+  // tipo tira este da tela: com alteração pendente, pergunta "Trocar de plano sem salvar?".
+  const trocar = (para: Href, paraTipo: TipoPlano) => {
+    if (paraTipo === tipo && editor.pendente) {
       setFalhaAoSalvar(null);
       setDestino(para);
-    } else router.replace(para);
+    } else ir(para);
   };
   const salvarETrocar = () => {
     const para = destino;
@@ -169,7 +186,7 @@ export function SeletorDePlanosDaPasta({ tipo, plano, editor: editorDoPlano, com
   };
   const escolher = (o: OpcaoDoSeletor, valor: string | null) => {
     if (valor === 'criar') criar(o.tipo);
-    else if (valor && valor !== plano.id) trocar(rotaDoEditor(o.tipo, valor));
+    else if (valor && valor !== plano.id) trocar(rotaDoEditor(o.tipo, valor), o.tipo);
   };
 
   const atual = Math.max(0, opcoes.findIndex((o) => o.atual));
@@ -194,18 +211,19 @@ export function SeletorDePlanosDaPasta({ tipo, plano, editor: editorDoPlano, com
     const motivo = o.acao.tipo === 'indisponivel' ? o.acao.motivo : o.acao.tipo === 'carregando' ? 'Carregando os planos da pasta…' : undefined;
     const ativar = () => {
       if (gatilho) gatilho.abrir();
-      else if (o.acao.tipo === 'abrir') trocar(rotaDoEditor(o.tipo, o.acao.planoId));
+      else if (o.acao.tipo === 'abrir') trocar(rotaDoEditor(o.tipo, o.acao.planoId), o.tipo);
     };
     const visual = parado && !o.atual ? coresDoDesabilitado(cores) : coresDoSegmento(cores, o.atual);
+    const pendente = naoSalvo(o.tipo);
     return (
       <Pressable
-        ref={(no) => { abas.current[i] = no as Focavel | null; dicaNaWeb(no, motivo ?? o.selo?.texto); }}
+        ref={(no) => { abas.current[i] = no as Focavel | null; dicaNaWeb(no, motivo ?? (pendente ? DICA_NAO_SALVO : o.selo?.texto)); }}
         role="tab"
         aria-selected={o.atual}
         aria-disabled={parado || undefined}
         aria-haspopup={comMenu ? 'listbox' : undefined}
         aria-expanded={comMenu ? !!gatilho?.aberta : undefined}
-        accessibilityLabel={[o.rotulo, o.selo?.texto, o.acao.tipo === 'menu' ? `${o.acao.planos.length} planos` : null].filter(Boolean).join(', ')}
+        accessibilityLabel={[o.rotulo, pendente ? DICA_NAO_SALVO : null, o.selo?.texto, o.acao.tipo === 'menu' ? `${o.acao.planos.length} planos` : null].filter(Boolean).join(', ')}
         accessibilityHint={motivo}
         tabIndex={i === noTab ? 0 : -1}
         onFocus={() => { setFoco(i); preCarregarOpcao(o); }}
@@ -219,7 +237,7 @@ export function SeletorDePlanosDaPasta({ tipo, plano, editor: editorDoPlano, com
           { backgroundColor: !o.atual && !parado && sobre(estado) ? cores.sobre : 'transparent' },
         ]}>
         <View style={estilos.conteudo}>
-          <Ponto ponto={pontoDoSelo(o.selo)} />
+          <Ponto ponto={pendente ? 'naoSalvo' : pontoDoSelo(o.selo)} />
           <Texto numberOfLines={1} style={[estilos.rotulo, { color: o.atual ? cores.texto : parado ? visual.texto : cores.textoSuave, fontFamily: o.atual ? fontes.semi : fontes.medio }]}>{o.rotulo}</Texto>
           {comMenu ? <ChevronDown size={16} color={cores.textoSuave} strokeWidth={2} /> : null}
         </View>
@@ -267,6 +285,8 @@ export function SeletorDePlanosDaPasta({ tipo, plano, editor: editorDoPlano, com
         aoSair={() => {
           const para = destino;
           setDestino(null);
+          // O plano que sai não fica pendente na sessão (a pergunta de saída não o mostraria depois).
+          descartarItemDaPasta(chaveDoItem(tipo, plano.id));
           if (para) ir(para);
         }}
         aoContinuar={() => setDestino(null)}

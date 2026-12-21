@@ -4,6 +4,8 @@ import br.com.treinos.api.biblioteca.Alimento;
 import br.com.treinos.api.biblioteca.CatalogoAlimento;
 import br.com.treinos.api.biblioteca.CatalogoExercicio;
 import br.com.treinos.api.biblioteca.Exercicio;
+import br.com.treinos.api.biblioteca.FatoresDeRendimento;
+import br.com.treinos.api.biblioteca.GrupoDoAlimento;
 import br.com.treinos.api.web.LinkExterno;
 import br.com.treinos.api.web.LinksExternos;
 import jakarta.validation.constraints.DecimalMax;
@@ -55,12 +57,12 @@ public final class BibliotecaDtos {
     public record ExercicioResponse(UUID id, String nome, String grupoMuscular, String equipamento,
                                     String modalidade, String videoUrl, String observacoes, String origem,
                                     List<String> imagens, Instant imagemPropriaEm, String tipoDeCardio,
-                                    List<String> medidasDeCardio) {
+                                    List<String> medidasDeCardio, boolean criadoNaMontagem, Exercicio.Finalidade finalidade) {
         public static ExercicioResponse de(Exercicio e, List<String> imagens, Instant imagemPropriaEm) {
             return new ExercicioResponse(e.getId(), e.getNome(), e.getGrupoMuscular(), e.getEquipamento(),
                     e.getModalidade().name(), e.getVideoUrl(), e.getObservacoes(), e.getOrigem().name(),
                     imagens, imagemPropriaEm, e.getTipoDeCardio() == null ? null : e.getTipoDeCardio().name(),
-                    e.getMedidasDeCardio().stream().map(Enum::name).toList());
+                    e.getMedidasDeCardio().stream().map(Enum::name).toList(), e.isCriadoNaMontagem(), e.getFinalidade());
         }
     }
 
@@ -113,7 +115,13 @@ public final class BibliotecaDtos {
      * serviço confere (até 12, nome de 1 a 40 sem repetir, quantidade de 0,01 a 9.999,99) e responde 422
      * {@code ALIMENTO_INVALIDO} no campo {@code medidasCaseiras[i].nome}/{@code .quantidade}.
      */
-    public record MedidaCaseira(String nome, BigDecimal quantidade) {
+    public record MedidaCaseira(String nome, BigDecimal quantidade, Boolean padrao, String descricao) {
+        public MedidaCaseira(String nome, BigDecimal quantidade) {
+            this(nome, quantidade, null, null);
+        }
+    }
+
+    public record MedidasDoCatalogoRequest(@NotNull List<MedidaCaseira> medidas, UUID versao) {
     }
 
     public record AlimentoResponse(UUID id, String nome, BigDecimal baseQuantidade, String baseUnidade,
@@ -121,13 +129,13 @@ public final class BibliotecaDtos {
                                    BigDecimal fibra, BigDecimal gramasPorUnidade, String fonte, String origem,
                                    BigDecimal fatorCorrecao, BigDecimal fatorCoccao, String grupo,
                                    String tipo, String marca, String link, String cupom, List<String> sabores,
-                                   String porcoesPorEmbalagem, String porcao, List<MedidaCaseira> medidasCaseiras) {
+                                   String porcoesPorEmbalagem, String porcao, List<MedidaCaseira> medidasCaseiras, boolean criadoNaMontagem, Alimento.EstadoPreparo estadoPreparo) {
         public static AlimentoResponse de(Alimento a, List<String> sabores, List<MedidaCaseira> medidasCaseiras) {
             return new AlimentoResponse(a.getId(), a.getNome(), a.getBaseQuantidade(), a.getBaseUnidade(),
                     a.getKcal(), a.getProteina(), a.getCarboidrato(), a.getGordura(), a.getFibra(), a.getGramasPorUnidade(),
                     a.getFonte(), a.getOrigem().name(), a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo(),
                     a.getTipo().name(), a.getMarca(), a.getLink(), a.getCupom(), sabores,
-                    a.getPorcoesPorEmbalagem(), a.getPorcao(), medidasCaseiras);
+                    a.getPorcoesPorEmbalagem(), a.getPorcao(), medidasCaseiras, a.isCriadoNaMontagem(), a.getEstadoPreparo());
         }
     }
 
@@ -140,6 +148,17 @@ public final class BibliotecaDtos {
                                     String nome) {
         public static FatoresDoAlimento de(Alimento a) {
             return new FatoresDoAlimento(a.getId(), a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo(), a.getNome());
+        }
+
+        /**
+         * Item do catálogo usado direto na dieta (V161), pela regra única da cópia ("Importar do catálogo"): o fator que
+         * falta é estimado ({@code FatoresDeRendimento.completar}) e o grupo é o da biblioteca ({@code GrupoDoAlimento.doCatalogo}).
+         */
+        public static FatoresDoAlimento doCatalogo(CatalogoAlimento c) {
+            var fatores = FatoresDeRendimento.completar(c.getFatorCorrecao(), c.getFatorCoccao(), c.getNome(),
+                    c.getGrupo(), c.getKcal(), c.getBaseQuantidade(), c.getBaseUnidade());
+            return new FatoresDoAlimento(c.getId(), fatores.fatorCorrecao(), fatores.fatorCoccao(),
+                    GrupoDoAlimento.doCatalogo(c.getGrupo()), c.getNome());
         }
     }
 
@@ -155,18 +174,24 @@ public final class BibliotecaDtos {
     /**
      * {@code tracos}: nutrientes que a fonte marca como traço ({@code Tr}); o valor vem 0 e a tela mostra "Tr".
      * {@code naBiblioteca}: a consultoria já tem um alimento ativo com este nome (a importação o ignoraria).
+     * {@code kcal} e os macros nulos = sem dado ({@code NA} ou vazio na fonte), nunca zero. {@code sodio}: mg por base, nulo = sem dado.
      */
     public record CatalogoAlimentoResponse(UUID id, String nome, BigDecimal baseQuantidade, String baseUnidade,
                                            BigDecimal kcal, BigDecimal proteina, BigDecimal carboidrato,
                                            BigDecimal gordura, BigDecimal fibra, String fonte, String grupo,
                                            String codigoFonte, List<String> tracos, BigDecimal fatorCorrecao, BigDecimal fatorCoccao,
-                                           boolean naBiblioteca, List<MedidaCaseira> medidasCaseiras) {
-        public static CatalogoAlimentoResponse de(CatalogoAlimento c, boolean naBiblioteca, List<MedidaCaseira> medidasCaseiras) {
+                                           boolean naBiblioteca, List<MedidaCaseira> medidasCaseiras, BigDecimal sodio,
+                                           List<MedidaCaseira> medidasDaBase, boolean medidasAjustadas, UUID versaoDasMedidas) {
+        public static CatalogoAlimentoResponse de(CatalogoAlimento c, boolean naBiblioteca,
+                                                  List<MedidaCaseira> medidasDaBase, List<MedidaCaseira> medidasAjustadas,
+                                                  UUID versaoDasMedidas) {
             List<String> tracos = c.getTracos() == null || c.getTracos().isBlank()
                     ? List.of() : List.of(c.getTracos().split(","));
             return new CatalogoAlimentoResponse(c.getId(), c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                     c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getFonte(), c.getGrupo(),
-                    c.getCodigoFonte(), tracos, c.getFatorCorrecao(), c.getFatorCoccao(), naBiblioteca, medidasCaseiras);
+                    c.getCodigoFonte(), tracos, c.getFatorCorrecao(), c.getFatorCoccao(), naBiblioteca,
+                    medidasAjustadas == null ? medidasDaBase : medidasAjustadas, c.getSodio(),
+                    medidasDaBase, medidasAjustadas != null, versaoDasMedidas);
         }
     }
 

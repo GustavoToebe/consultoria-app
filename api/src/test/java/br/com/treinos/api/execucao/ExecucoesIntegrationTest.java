@@ -207,6 +207,39 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(ultima.get("carga").decimalValue()).isEqualByComparingTo("100");
     }
 
+    /** Exercício livre (sem biblioteca): a última carga vem em {@code ultimasCargasLivres}, por uid, só do próprio aluno. */
+    @Test
+    void ultimasCargasLivresPorUidSoDoProprioAluno() throws Exception {
+        UUID sessaoUid = UUID.randomUUID();
+        UUID exercicioUid = UUID.randomUUID();
+        UUID ws = UUID.randomUUID();
+        ConteudoTreino.ExercicioPlano livre = new ConteudoTreino.ExercicioPlano(exercicioUid, null, "Remada livre fictícia",
+                "LIVRE", null, null, true, "kg", List.of(
+                ConteudoTreino.Serie.de(ws, "WORKING", 6, 8, ConteudoTreino.Carga.de(ConteudoTreino.CARGA_TRABALHO))));
+        ConteudoTreino conteudo = new ConteudoTreino("Objetivo fictício", null, List.of(
+                new ConteudoTreino.Sessao(sessaoUid, "Segunda - Costas", 1, "TREINO", null, null, null, List.of(livre)),
+                new ConteudoTreino.Sessao(UUID.randomUUID(), "Domingo - Off", 7, "DESCANSO", null, null, null, List.of())));
+        UUID idA = api.criarAluno(treinador, "Aluno Livre A Fictício");
+        UUID idB = api.criarAluno(treinador, "Aluno Livre B Fictício");
+        api.publicarTreino(treinador, idA, conteudo);
+        api.publicarTreino(treinador, idB, conteudo);
+        JsonNode a = api.convidarEEntrar(treinador, idA);
+        JsonNode b = api.convidarEEntrar(treinador, idB);
+        assertThat(api.get("/aluno/painel", a, 200).get("ultimasCargasLivres").size()).isZero();
+
+        Map<String, Object> r = new LinkedHashMap<>(registro(UUID.randomUUID(), ws, "42.5", 7, Instant.now()));
+        r.put("planoVersaoId", api.get("/aluno/painel", a, 200).get("treino").get("versaoId").asString());
+        r.put("sessaoUid", sessaoUid.toString());
+        r.put("exercicioUid", exercicioUid.toString());
+        assertThat(situacoes(api.post("/aluno/execucoes/lote", a, Map.of("registros", List.of(r)), 200)))
+                .containsExactly("ACEITO");
+
+        JsonNode ultima = api.get("/aluno/painel", a, 200).get("ultimasCargasLivres").get(exercicioUid.toString());
+        assertThat(ultima.get("carga").decimalValue()).isEqualByComparingTo("42.5");
+        assertThat(api.get("/aluno/painel", a, 200).get("ultimasCargas").size()).isZero();
+        assertThat(api.get("/aluno/painel", b, 200).get("ultimasCargasLivres").size()).isZero();
+    }
+
     /** No mesmo dia, a última carga é a maior; no empate de carga, a de mais repetições (N16). */
     @Test
     void ultimaCargaNoMesmoDiaDesempataPelaCargaEDepoisPelasRepeticoes() throws Exception {
@@ -325,6 +358,28 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(situacoes(resposta)).containsExactly("RECUSADO", "RECUSADO", "RECUSADO", "RECUSADO", "ACEITO");
         assertThat(resposta.get("resultados").get(0).get("motivo").asString()).isNotBlank();
         assertThat(contar()).isEqualTo(1);
+    }
+
+    @Test
+    void dataFuturaERecusadaComMensagemClaraMasODesmarqueDoQueJaExistiaPassa() throws Exception {
+        Map<String, Object> amanha = registro(UUID.randomUUID(), treino.wsUid(), "30", 5, Instant.now());
+        amanha.put("data", hoje.plusDays(1).toString());
+        JsonNode recusado = enviar(List.of(amanha));
+        assertThat(situacoes(recusado)).containsExactly("RECUSADO");
+        assertThat(recusado.get("resultados").get(0).get("motivo").asString()).contains("futuro").contains("Atualize o app");
+        assertThat(contar()).isZero();
+
+        // Registro que um app antigo gravou no futuro: marcar de novo é recusado, desmarcar (Mover para hoje) passa.
+        UUID id = UUID.randomUUID();
+        enviar(List.of(registro(id, treino.wsUid(), "30", 5, Instant.now())));
+        jdbc.update("update execucao_serie set data = ? where id = ?", hoje.plusDays(1), id);
+        Map<String, Object> remarcar = registro(id, treino.wsUid(), "30", 5, Instant.now().plusSeconds(5));
+        remarcar.put("data", hoje.plusDays(1).toString());
+        assertThat(situacoes(enviar(List.of(remarcar)))).containsExactly("RECUSADO");
+        Map<String, Object> desmarcar = registro(id, treino.wsUid(), "30", 5, Instant.now().plusSeconds(10));
+        desmarcar.put("data", hoje.plusDays(1).toString());
+        desmarcar.put("concluida", false);
+        assertThat(situacoes(enviar(List.of(desmarcar)))).containsExactly("ACEITO");
     }
 
     @Test

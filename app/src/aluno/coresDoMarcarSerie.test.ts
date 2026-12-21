@@ -5,7 +5,7 @@ import { coresDoMarcarSerie } from './coresDoMarcarSerie';
 
 /**
  * Pares novos da tela do exercício (25/11), nas paletas × contraste alto × bordas reforçadas: o ✓ (ícone ≥ 3:1 sobre o
- * fundo dele, WCAG 1.4.11), o contorno tracejado do ✓ incompleto e a borda da série ativa (≥ 3:1 sobre o cartão) e o
+ * fundo dele, WCAG 1.4.11), o contorno sólido do ✓ incompleto e a borda da série ativa (≥ 3:1 sobre o cartão) e o
  * contorno dos campos e botões sobre as superfícies pintadas (verde da série feita, azul do descanso, âmbar do recorde).
  * shortcut: mora em `aluno/` porque `ui/contrasteDasPecas.test.ts` é de outra frente; mover para lá quando der.
  */

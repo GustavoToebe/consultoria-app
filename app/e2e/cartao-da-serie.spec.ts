@@ -56,7 +56,9 @@ test('marca com o botão rápido: o toque preenche as reps sem marcar; o ✓ con
   await expect(reps(page)).toHaveValue('8');
   await expect(marcar(page)).not.toBeChecked();
   await expect(marcar(page)).toBeEnabled();
-  await expect(rapida(page, 6)).toHaveCount(0); // preenchido, os botões somem
+  // Os chips ficam (15/12): o que está no campo acende (aria-pressed), o outro não.
+  await expect(rapida(page, 8)).toHaveAttribute('aria-pressed', 'true');
+  await expect(rapida(page, 6)).not.toHaveAttribute('aria-pressed', 'true');
   await marcar(page).click();
   await expect(marcar(page)).toBeChecked();
   await expect.poll(() => api.enviados.at(-1)).toMatchObject({ serieUid: 'ws1', carga: 50, repeticoes: 8, concluida: true });
@@ -104,7 +106,7 @@ test('sem internet: editar e salvar fica na fila e vai quando a internet volta, 
 });
 
 for (const largura of [320, 360, 412]) {
-  test(`cartão em ${largura} px: sem rolagem lateral, Editar e ✓ lado a lado com 52 px, botões rápidos dentro do cartão`, async ({ page }) => {
+  test(`cartão em ${largura} px: sem rolagem lateral, lápis e ✓ da linha feita lado a lado com 44 px, botões rápidos dentro do cartão`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 800 });
     await abrir(page);
     await page.goto(EXERCICIO);
@@ -120,8 +122,9 @@ for (const largura of [320, 360, 412]) {
     await marcar(page).click();
     const e = (await editar(page).boundingBox())!;
     const c = (await marcar(page).boundingBox())!;
-    expect(Math.round(e.height)).toBe(52);
-    expect(Math.round(c.height)).toBe(52);
+    // A série feita fecha numa linha (sanfona, 15/12): o lápis e o ✓ com o alvo mínimo de 44.
+    expect(Math.round(e.height)).toBe(44);
+    expect(Math.round(c.height)).toBe(44);
     expect(Math.abs(e.y + e.height / 2 - (c.y + c.height / 2))).toBeLessThan(2);
     expect(e.x + e.width).toBeLessThanOrEqual(c.x);
     // O resumo "102,5 kg × 8" cabe numa linha.
@@ -133,30 +136,35 @@ for (const largura of [320, 360, 412]) {
 }
 
 for (const largura of [320, 360, 412]) {
-  test(`botões rápidos em ${largura} px: colados embaixo do campo de reps, na linha do "sugerido", sem pular ao preencher`, async ({ page }) => {
+  test(`botões rápidos em ${largura} px: no rodapé do cartão, à direita, sempre à vista e sem pular ao preencher`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 800 });
-    // Com a última carga a carga vem sugerida: o "sugerido" fica embaixo do peso.
+    // Com a última carga a carga vem sugerida: apagada dentro do campo (o placeholder), sem a legenda "sugerido" (saiu em 15/12).
     await abrir(page, { x1: { carga: 60, repeticoes: 7, data: '2026-10-16' } });
     await page.goto(EXERCICIO);
-    const linha = page.getByTestId('legendas-da-serie-1');
+    await expect(peso(page)).toHaveAttribute('placeholder', '60');
+    await expect(peso(page)).toHaveValue('');
+    await expect(page.getByText('sugerido', { exact: true })).toHaveCount(0);
+    // O placeholder das reps é o número sugerido ou o traço, nunca a palavra "reps" (que é o sufixo).
+    await expect(reps(page)).toHaveAttribute('placeholder', /^(\d+|—)$/);
+    const cartao = (await page.getByTestId('serie-ws1').boundingBox())!;
+    const rodape = page.getByTestId('rodape-da-serie-1');
     const caixaDoCampo = (await reps(page).locator('xpath=..').boundingBox())!;
-    const sugerido = (await linha.getByText('sugerido', { exact: true }).boundingBox())!;
-    const ultimo = (await rapida(page, 8).boundingBox())!;
     for (const n of [6, 8]) {
-      const b = (await rapida(page, n).boundingBox())!;
-      expect(b.y).toBeGreaterThanOrEqual(caixaDoCampo.y + caixaDoCampo.height - 1); // embaixo do campo
-      expect(b.y - (caixaDoCampo.y + caixaDoCampo.height)).toBeLessThan(12); // colado nele
-      expect(b.height).toBeGreaterThanOrEqual(44); // área de toque
-      expect(Math.abs(b.y + b.height / 2 - (sugerido.y + sugerido.height / 2))).toBeLessThan(2); // na linha do "sugerido"
+      const b = (await rodape.getByRole('button', { name: `Preencher ${n} repetições na série 1`, exact: true }).boundingBox())!;
+      expect(b.y).toBeGreaterThanOrEqual(caixaDoCampo.y + caixaDoCampo.height); // embaixo dos campos
+      expect(b.x + b.width).toBeLessThanOrEqual(cartao.x + cartao.width); // dentro do cartão
+      expect(b.height).toBeGreaterThanOrEqual(30); // chip de 32 px (o hitSlop leva o toque a 44)
     }
-    expect(Math.abs((await rapida(page, 6).boundingBox())!.x - caixaDoCampo.x)).toBeLessThan(2); // no início do campo
-    expect(ultimo.x + ultimo.width).toBeLessThanOrEqual((await marcar(page).boundingBox())!.x); // não entra embaixo do ✓
-    const antes = (await linha.boundingBox())!.height;
+    // À direita do rodapé: o chip do 8 termina perto da borda direita do rodapé.
+    const doRodape = (await rodape.boundingBox())!;
+    const oito = (await rapida(page, 8).boundingBox())!;
+    expect(doRodape.x + doRodape.width - (oito.x + oito.width)).toBeLessThan(4);
+    const antes = doRodape.height;
     await rapida(page, 6).click();
-    await expect(rapida(page, 6)).toHaveCount(0);
-    expect((await linha.boundingBox())!.height).toBe(antes); // a linha guarda a altura
-    // Preenchido, a legenda volta, na mesma linha de base do "sugerido".
-    const legenda = (await linha.getByText(/^(sugerido|reps)$/).nth(1).boundingBox())!;
-    expect(Math.abs(legenda.y + legenda.height - (sugerido.y + sugerido.height))).toBeLessThan(1.5);
+    await expect(reps(page)).toHaveValue('6');
+    // Preenchido, os chips continuam e o do 6 acende; o rodapé não muda de altura.
+    await expect(rapida(page, 6)).toHaveAttribute('aria-pressed', 'true');
+    await expect(rapida(page, 8)).toBeVisible();
+    expect((await rodape.boundingBox())!.height).toBe(antes);
   });
 }

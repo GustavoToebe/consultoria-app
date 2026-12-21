@@ -21,6 +21,20 @@ const pao: Alimento = {
   grupo: null,
 };
 
+describe('alimento criado só na montagem', () => {
+  const local = { ...pao, id: '', nome: 'Pera fictícia', grupo: 'Frutas', kcal: 85, proteina: 1, carboidrato: 10, gordura: 0, fibra: 2 };
+  it('mantém os valores declarados e o peso da porção de uma unidade', () => {
+    const item = novoItem({ ...local, baseQuantidade: 1, baseUnidade: 'un', gramasPorUnidade: 125 });
+    expect(item).toMatchObject({ alimentoId: null, manual: true, grupo: 'Frutas', kcal: 85, proteina: 1,
+      carboidrato: 10, gordura: 0, fibra: 2, quantidade: 125, unidade: 'g', medidaCaseira: 'unidade', medidaCaseiraQtd: 1 });
+  });
+  it('troca pela nutrição do alimento local conservando quantidade e uid', () => {
+    const original = { ...novoItem(pao), quantidade: 50 };
+    expect(trocarAlimento(original, local)).toMatchObject({ uid: original.uid, alimentoId: null,
+      manual: true, nome: 'Pera fictícia', quantidade: 50, kcal: 42.5, proteina: 0.5, carboidrato: 5, gordura: 0, fibra: 1 });
+  });
+});
+
 describe('dieta', () => {
   it('valor do item é proporcional à quantidade na base', () => {
     const item = recalcularItem({ ...novoItem(pao), quantidade: 50 }, pao);

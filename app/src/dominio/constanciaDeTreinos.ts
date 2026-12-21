@@ -6,10 +6,10 @@ import type { ConclusaoDoTreino } from './sessoesConcluidas';
 export interface ConstanciaDeTreinos { semanasSeguidas: number; treinouNestaSemana: boolean }
 
 /**
- * Constância do cartão "Seu ano de treinos" (decisão do Gustavo, 05/12): semanas seguidas (segunda a domingo, como o mapa)
+ * Constância do cartão "Dias de treino" (decisão do Gustavo, 05/12; no resumo do mês de hoje desde 18/12, `resumoDoMes`): semanas seguidas (segunda a domingo)
  * com ao menos um dia treinado. A semana em andamento sem treino ainda não quebra a sequência: conta a partir da anterior;
  * só uma semana inteira sem treino zera. Recebe as conclusões já juntadas (`juntarConclusoes`) e usa o mesmo filtro de
- * `montarMapa`: reaberta, fora do mapa ou depois de hoje não conta.
+ * `treinosPorDia`: reaberta, fora do mapa ou depois de hoje não conta.
  */
 export function constanciaDeTreinos(conclusoes: readonly ConclusaoDoTreino[], hoje: string): ConstanciaDeTreinos {
   const { inicio } = periodoDoMapa(hoje);
@@ -23,8 +23,3 @@ export function constanciaDeTreinos(conclusoes: readonly ConclusaoDoTreino[], ho
   return { semanasSeguidas, treinouNestaSemana };
 }
 
-/** "3 semanas seguidas com treino"; sem sequência, um convite neutro, ou nada se ainda não há treino (o mapa vazio já convida). */
-export function textoDaConstancia({ semanasSeguidas: n }: ConstanciaDeTreinos, diasTreinados: number): string | null {
-  if (n > 0) return `${n} ${n === 1 ? 'semana seguida' : 'semanas seguidas'} com treino`;
-  return diasTreinados > 0 ? 'Treine esta semana para começar uma sequência.' : null;
-}

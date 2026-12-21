@@ -203,12 +203,14 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const coluna = (i: 0 | 1) => (emLinhas ? [estilos.linhaDeCartoes, arranjo === 'umaLinha' ? { flex: i === 0 ? 3 : 2 } : null]
     : colunas ? [estilos.colunaMedida, 'largura' in colunas[i] ? { width: colunas[i].largura } : { flex: colunas[i].flex }] : estilos.coluna);
   const cartao = emLinhas ? estilos.cartaoNaLinha : undefined;
+  // Em linhas, cada linha de cartões também é de colunas livres: os cartões lado a lado acabam em alturas diferentes.
+  const livresNaLinha = (emLinhas ? { dataSet: { colunasLivres: 'sim' } } : {}) as object;
   const largo = emLinhas ? estilos.semTeto : null;
   // Redes depois do Contato, na segunda coluna depois do Acompanhamento ou abaixo das duas (`lugarDasRedes`, 09/12): as colunas
   // ficam com alturas parecidas e Identificação e Acompanhamento seguem lado a lado no topo. O último de cada coluna estica.
   const lugar = lugarDasRedes(arranjo, !!colunas, comSensivel);
   const cartaoDasRedes = comTelefone ? (
-    <Cartao titulo={TITULO_DAS_REDES} nivel={nivel} style={[cartao, lugar === 'contato' || (lugar === 'segunda' && !comSensivel) ? estilos.esticar : null]}>
+    <Cartao titulo={TITULO_DAS_REDES} nivel={nivel} style={cartao}>
       <View style={[estilos.redes, largo]}>
         <RedesSociais modo="edicao" redesPermitidas={REDES_SOCIAIS_DO_ALUNO} valores={redes} aoMudar={setRedes} erros={errosRedes} />
       </View>
@@ -216,8 +218,10 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   ) : null;
   return (
     <View style={estilos.form}>
-      <View style={arranjo === 'umaLinha' ? estilos.umaLinha : arranjo === 'duasLinhas' ? estilos.duasLinhas : colunas ? estilos.colunasMedidas : estilos.colunas}>
-        <View style={coluna(0)}>
+      {/* `colunasLivres` (15/12, 4.10): cada cartão na altura do conteúdo; a diferença entre as colunas fica no fim da mais curta. */}
+      <View style={arranjo === 'umaLinha' ? estilos.umaLinha : arranjo === 'duasLinhas' ? estilos.duasLinhas : colunas ? estilos.colunasMedidas : estilos.colunas}
+        {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
+        <View style={coluna(0)} {...livresNaLinha}>
           <Cartao titulo={SECOES_DO_ALUNO.identificacao} nivel={nivel} style={cartao}>
             {/* Grade de 2 colunas na largura do cartão (lote E, 15/12): Nome; Data de nascimento · Sexo; CPF · (nada). Uma coluna no estreito. */}
             <View style={[estilos.gradeDaIdentificacao, largo]} onLayout={(e) => setLarguraDaIdentificacao(e.nativeEvent.layout.width)}>
@@ -247,8 +251,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
               ) : null}
             </View>
           </Cartao>
-          {/* O último da primeira coluna (o Contato, ou as Redes logo abaixo dele) também cresce, quando a segunda é a mais alta. */}
-          <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={[cartao, lugar !== 'contato' || !comTelefone ? estilos.esticar : null]}>
+          <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={cartao}>
             {/* E-mail e Telefone dividem a largura do cartão (as duas metades da grade de 4 colunas do endereço, 14/12): o
                 Telefone vai até a borda direita; sem espaço para os dois, um por linha. */}
             <View style={estilos.linhaDoContato}>
@@ -272,9 +275,8 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
           {/* Logo abaixo do Contato, na mesma coluna, como na leitura: uma linha por rede adicionada e o "Adicionar rede". */}
           {lugar === 'contato' ? cartaoDasRedes : null}
         </View>
-        <View style={coluna(1)}>
-          <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel}
-            style={[cartao, !comSensivel && (lugar !== 'segunda' || !comTelefone) ? estilos.esticar : null]}>
+        <View style={coluna(1)} {...livresNaLinha}>
+          <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel} style={cartao}>
             {/* Grade de 2 colunas (lote F, 15/12): Responsável · Questionário; Tags; Dias · próxima data. Rótulos todos em cima. */}
             <View testID="grade-do-acompanhamento" style={[estilos.gradeDaIdentificacao, largo]} onLayout={(e) => setLarguraDoAcompanhamento(e.nativeEvent.layout.width)}>
               {responsaveis || noAcompanhamento?.questionario ? (
@@ -331,8 +333,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
           </Cartao>
           {lugar === 'segunda' ? cartaoDasRedes : null}
           {comSensivel ? (
-            // Último da segunda coluna: cresce até a base da linha e as Observações ocupam a sobra (09/12, sem faixa vazia).
-            <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel} style={[cartao, estilos.esticar]} preencher>
+            <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel} style={cartao}>
               <View style={estilos.linha}><View style={[estilos.medio, largo]}>
                 <Campo rotulo="Objetivo (opcional)" valor={objetivo} aoMudar={setObjetivo} erro={campos.objetivo} maxLength={200} ajuda={SENSIVEL} />
               </View></View>
@@ -342,8 +343,8 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
                   <Texto variante="pequeno">Pinta a variação do peso: verde na direção da meta, vermelho contra. O padrão é o de Configurações › Padrões do acompanhamento.</Texto>
                 </View>
               ) : null}
-              <View style={[estilos.leitura, estilos.esticar, largo]}>
-                <Campo rotulo="Observações (opcional)" valor={observacoes} aoMudar={setObservacoes} erro={campos.observacoes} linhas={4} maxLength={4000} ajuda={SENSIVEL} preencher />
+              <View style={[estilos.leitura, largo]}>
+                <Campo rotulo="Observações (opcional)" valor={observacoes} aoMudar={setObservacoes} erro={campos.observacoes} linhas={4} maxLength={4000} ajuda={SENSIVEL} />
               </View>
             </Cartao>
           ) : null}
@@ -374,15 +375,15 @@ const estilos = StyleSheet.create({
   // 24 px entre as seções, como as do "Editar alimento"; 420 é o mínimo de uma coluna (cabe o endereço com número e
   // complemento lado a lado): abaixo de ~864 px úteis as colunas descem.
   // As duas colunas da altura da mais alta (09/12): o Objetivo, o último da segunda, cresce até a base.
-  colunas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: espaco(3) },
+  colunas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(3) },
   coluna: { flexGrow: 1, flexShrink: 1, flexBasis: 420, minWidth: 0, gap: espaco(3) },
   // Nas medidas da leitura: o mesmo vão do `ColunasDaFicha` (`espaco(3)`) e sem quebra (a direita estreita não desce).
-  colunasMedidas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
+  colunasMedidas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   colunaMedida: { minWidth: 0, gap: espaco(3) },
-  // Tela larga (08/12): linhas de cartões que ocupam a aba, todos com a altura do mais alto da linha (`stretch`).
+  // Tela larga (08/12): linhas de cartões que ocupam a aba; cada cartão na altura do conteúdo (15/12, 4.10).
   duasLinhas: { gap: espaco(3) },
-  umaLinha: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
-  linhaDeCartoes: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3), minWidth: 0 },
+  umaLinha: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  linhaDeCartoes: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3), minWidth: 0 },
   cartaoNaLinha: { flex: 1, minWidth: 0 },
   // O campo largo (nome, endereço, redes, objetivo, observações) ocupa o cartão da linha, que já tem largura de formulário.
   semTeto: { maxWidth: '100%' },
@@ -403,6 +404,5 @@ const estilos = StyleSheet.create({
   redes: { maxWidth: 560 },
   leitura: { maxWidth: 640 },
   meta: { gap: espaco(0.5) },
-  esticar: { flexGrow: 1 },
   barra: { borderTopWidth: 1, paddingTop: espaco(2) },
 });

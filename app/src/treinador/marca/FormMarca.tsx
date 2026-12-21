@@ -7,12 +7,14 @@ import { consultoria as buscarConsultoria, enviarLogo, removerLogo } from '../..
 import type { ConsultoriaResponse, Fonte, Marca, Tema } from '../../api/tipos';
 import { avaliarMarca, avisoDeMarcaPertoDeStatus, paletaDaCor, PALETAS } from '../../dominio/paletas';
 import { remetenteDosEmails } from '../../dominio/previaDaMarca';
+import { erroForaDoTeste, MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
 import { mostrarViaOvertraining } from '../../dominio/viaOvertraining';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useFamiliaCarregada } from '../../tema/fontesDaMarca';
 import { useTema } from '../../tema/TemaProvider';
 import { CODIGOS_PALETAS_VISIVEIS, espaco, fontes, PALETAS as PALETAS_DO_TEMA, RAIO, RAIO_CONTROLE, textoSobre, type Cores } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
+import { AvisoForaDoTeste } from '../../ui/AvisoForaDoTeste';
 import { Botao } from '../../ui/Botao';
 import { BotaoCorPersonalizada } from '../../ui/BotaoCorPersonalizada';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
@@ -77,7 +79,7 @@ interface Props {
  * com os valores gravados (`useSalvarConsultoria`).
  */
 export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
-  const { atualizarMarca } = useSessao();
+  const { atualizarMarca, emTeste } = useSessao();
   const { cores } = useTema();
   const { avisar } = useAviso();
   const inicial = consultoria.marca;
@@ -96,6 +98,9 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   const [confirmarRemocao, setConfirmarRemocao] = useState(false);
   // Erro da logo fica no próprio campo (guia de 11/11, pág. 16): a prévia segue com a logo que valia.
   const [erroLogo, setErroLogo] = useState<string | null>(null);
+  // Teste grátis: enviar ou trocar a logo fica para depois da assinatura (o `/eu` avisa antes; o 403 da API também). Remover segue.
+  const [recusadaNoTeste, setRecusadaNoTeste] = useState(false);
+  const logoForaDoTeste = emTeste || recusadaNoTeste;
   const { salvar, salvando, erro, campos } = useSalvarConsultoria({
     consultoria, aoSalvar, aoConflito, sucesso: 'Marca salva. Os alunos veem a nova marca ao abrir o app.',
   });
@@ -135,7 +140,8 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
       avisar('Logo enviada.', 'sucesso');
       buscarConsultoria().then(aoSalvar, () => undefined);
     } catch (e) {
-      setErroLogo(textoDoErro(e));
+      if (erroForaDoTeste(e)) setRecusadaNoTeste(true);
+      else setErroLogo(textoDoErro(e));
     } finally {
       setEnviando(false);
     }
@@ -149,7 +155,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   };
 
   const soltarLogo = (arquivo: File) => {
-    if (enviando) return;
+    if (enviando || logoForaDoTeste) return;
     void enviarLogoEscolhida({ uri: '', fileName: arquivo.name, file: arquivo }, arquivo.type, arquivo.size);
   };
 
@@ -175,9 +181,10 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
         <View role="group" aria-label="Logo" style={estilos.logo}>
           <Texto variante="rotulo" cor={cores.texto}>Logo</Texto>
           <View style={estilos.corpoDaLogo}>
-          <LogoNosFundos marca={previa} aoSoltarArquivo={soltarLogo} />
+          <LogoNosFundos marca={previa} aoSoltarArquivo={logoForaDoTeste ? undefined : soltarLogo} />
+          {logoForaDoTeste ? <AvisoForaDoTeste /> : null}
           <View style={estilos.botoes}>
-            <Botao rotulo={logoUrl ? 'Trocar logo' : 'Enviar logo'} tipo={logoUrl ? 'secundario' : 'acao'} Icone={ImagePlus} carregando={enviando} aoTocar={() => void escolherLogo()} />
+            <Botao rotulo={logoUrl ? 'Trocar logo' : 'Enviar logo'} tipo={logoUrl ? 'secundario' : 'acao'} Icone={ImagePlus} carregando={enviando} desabilitado={logoForaDoTeste} motivo={logoForaDoTeste ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={() => void escolherLogo()} />
             {logoUrl ? <Botao rotulo="Remover logo" tipo="perigo" Icone={Trash2} aoTocar={() => setConfirmarRemocao(true)} /> : null}
           </View>
           <Texto variante="suave">PNG ou JPEG de até 512 KB{Platform.OS === 'web' ? '; dá para soltar o arquivo na prévia' : ''}. Com logo, ela aparece no lugar do nome.</Texto>

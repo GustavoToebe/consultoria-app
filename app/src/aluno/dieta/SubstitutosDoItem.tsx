@@ -11,10 +11,11 @@ import { Texto } from '../../ui/Texto';
 
 /**
  * "Pode trocar por (N)" embaixo do alimento na dieta do aluno (D3, lote 3A): um chip que abre a lista dos substitutos com a
- * quantidade equivalente ("Macarrão · 110 g"). Só nome e quantidade, nunca kcal nem macros (não somam em nada e não há o que
- * esconder nos modos de exibição). Disclosure (APG): `aria-expanded` no botão. Sem substitutos, nada aparece.
+ * quantidade equivalente ("Macarrão · 110 g"). Nome e quantidade; a kcal ("· 154 kcal") só quando o modo de exibição da dieta
+ * mostra kcal (`comKcal`) e o substituto a tem gravada; nunca macros. Não soma em nada (é só alternativa).
+ * Disclosure (APG): `aria-expanded` no botão. Sem substitutos, nada aparece. Não marca nada: a marcação é da refeição (18/12).
  */
-export function SubstitutosDoItem({ substitutos, nome }: { substitutos: SubstitutoDieta[] | undefined; nome: string }) {
+export function SubstitutosDoItem({ substitutos, nome, comKcal }: { substitutos: SubstitutoDieta[] | undefined; nome: string; comKcal: boolean }) {
   const { cores } = useTema();
   const [aberto, setAberto] = useState(false);
   if (!substitutos?.length) return null;
@@ -33,7 +34,7 @@ export function SubstitutosDoItem({ substitutos, nome }: { substitutos: Substitu
       </Pressable>
       {aberto ? (
         <View style={estilos.lista} testID="substitutos-do-alimento">
-          {substitutos.map((s, i) => <Texto key={`${s.alimentoId ?? s.nome}-${i}`} variante="pequeno" numerico>{`ou ${textoDoSubstituto(s)}`}</Texto>)}
+          {substitutos.map((s, i) => <Texto key={`${s.alimentoId ?? s.nome}-${i}`} variante="pequeno" numerico>{`ou ${textoDoSubstituto(s, comKcal)}`}</Texto>)}
           <Texto variante="pequeno" cor="suave">Use um deles no lugar, na quantidade indicada.</Texto>
         </View>
       ) : null}

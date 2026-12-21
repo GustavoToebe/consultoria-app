@@ -21,6 +21,31 @@ import java.util.UUID;
 @Entity
 @Table(name = "exercicio")
 public class Exercicio {
+    public enum Finalidade { MUSCULACAO, CARDIO, MOBILIDADE }
+
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(name = "finalidade")
+    private Finalidade finalidade;
+
+    public Finalidade getFinalidade() {
+        return finalidade;
+    }
+
+    void definirFinalidade(Finalidade valor) {
+        finalidade = valor;
+    }
+
+    @Column(name = "criado_na_montagem", nullable = false)
+    private boolean criadoNaMontagem;
+
+    public boolean isCriadoNaMontagem() {
+        return criadoNaMontagem;
+    }
+
+    void marcarCriadoNaMontagem(boolean criadoNaMontagem) {
+        this.criadoNaMontagem = criadoNaMontagem;
+    }
+
 
     public enum Modalidade { LIVRE, MAQUINA, ELASTICO, PESO_CORPORAL, CARDIO, OUTRO }
 

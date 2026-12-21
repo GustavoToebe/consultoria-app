@@ -25,18 +25,18 @@ const PENDENTE: AnamneseDetalhe = {
 };
 
 /** JPEG fictício 300×400: metade de cima laranja, metade de baixo azul (dá para ver o giro pelo canto). */
-async function jpegEmDuasCores(page: Page): Promise<Buffer> {
-  const base64 = await page.evaluate(() => {
+async function jpegEmDuasCores(page: Page, largura = 300, altura = 400): Promise<Buffer> {
+  const base64 = await page.evaluate(({ largura, altura }) => {
     const canvas = document.createElement('canvas');
-    canvas.width = 300;
-    canvas.height = 400;
+    canvas.width = largura;
+    canvas.height = altura;
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#ff8000';
-    ctx.fillRect(0, 0, 300, 200);
+    ctx.fillRect(0, 0, largura, altura / 2);
     ctx.fillStyle = '#0040ff';
-    ctx.fillRect(0, 200, 300, 200);
+    ctx.fillRect(0, altura / 2, largura, altura / 2);
     return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
-  });
+  }, { largura, altura });
   return Buffer.from(base64, 'base64');
 }
 
@@ -80,8 +80,8 @@ async function lerJpeg(page: Page, jpeg: Buffer) {
   }, jpeg.toString('base64'));
 }
 
-async function abrirAnamnese(page: Page, largura: number) {
-  await page.setViewportSize({ width: largura, height: 900 });
+async function abrirAnamnese(page: Page, largura: number, altura = 900) {
+  await page.setViewportSize({ width: largura, height: altura });
   const subidas: Buffer[] = [];
   const ids = [FOTO_1, FOTO_2];
   const api = await simularApi(page, {
@@ -188,4 +188,83 @@ test('sem mexer, "Usar foto" sobe a foto como no envio de hoje, sem EXIF; fechar
   await expect(page.getByText('Próxima foto: Costas')).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
+});
+
+
+for (const [largura, altura] of [[360, 640], [360, 740], [390, 844], [430, 932]]) {
+  for (const retrato of [true, false]) {
+    test(`palco centralizado em ${largura}x${altura} e foto em ${retrato ? 'retrato' : 'paisagem'}`, async ({ page }) => {
+      const { subidas } = await abrirAnamnese(page, largura, altura);
+      await escolher(page, await jpegEmDuasCores(page, retrato ? 300 : 400, retrato ? 400 : 300));
+      const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
+      const girar = folha.getByRole('button', { name: 'Girar à direita' });
+      await expect(girar).toBeEnabled();
+      await expect(folha.getByText('A tarja é pintada aqui no aparelho e não é enviada.')).toBeVisible();
+      const palco = folha.getByTestId('palco-da-foto');
+      const moldura = palco.getByTestId('moldura-da-foto');
+      const checarCaixas = async () => {
+        const p = (await palco.boundingBox())!;
+        const m = (await moldura.boundingBox())!;
+        expect(p.height).toBeGreaterThan(150);
+        expect(Math.abs((p.x + p.width / 2) - (m.x + m.width / 2))).toBeLessThanOrEqual(2);
+        expect(Math.abs((p.y + p.height / 2) - (m.y + m.height / 2))).toBeLessThanOrEqual(2);
+        expect(Math.min(p.width - m.width, p.height - m.height)).toBeLessThanOrEqual(2);
+        const usar = (await folha.getByRole('button', { name: 'Usar foto' }).boundingBox())!;
+        expect(usar.y + usar.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+        await expect(folha.getByRole('button', { name: 'Trocar foto' })).toBeInViewport();
+        await expect(folha.getByRole('button', { name: 'Usar foto' })).toBeInViewport();
+      };
+      await checarCaixas();
+
+      const elemento = await moldura.elementHandle();
+      await girar.click();
+      await page.setViewportSize({ width: largura + 12, height: altura - 28 });
+      await expect.poll(async () => {
+        const m = (await moldura.boundingBox())!;
+        return m.width > m.height;
+      }).toBe(retrato);
+      await checarCaixas();
+      expect(await elemento?.evaluate((no) => no.isConnected)).toBe(true);
+      expect(subidas).toHaveLength(0);
+    });
+  }
+}
+
+
+test('girar o aparelho de 390×844 para 844×390 mantém a foto e as ações no lugar', async ({ page }) => {
+  await abrirAnamnese(page, 390, 844);
+  await escolher(page, await jpegEmDuasCores(page));
+  const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
+  const moldura = folha.getByTestId('moldura-da-foto');
+  await expect(folha.getByRole('button', { name: 'Girar à direita' })).toBeEnabled();
+  await folha.getByRole('button', { name: 'Cobrir área' }).click();
+  await folha.getByRole('button', { name: 'Adicionar tarja' }).click();
+  const tarja = moldura.locator('[data-testid^="tarja-"]').first();
+  await expect(tarja).toBeVisible();
+  const posicaoDaTarja = async () => {
+    const m = (await moldura.boundingBox())!;
+    const t = (await tarja.boundingBox())!;
+    return [(t.x - m.x) / m.width, (t.y - m.y) / m.height, t.width / m.width, t.height / m.height];
+  };
+  const antes = await posicaoDaTarja();
+  const foto = await moldura.elementHandle();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(folha.getByRole('button', { name: 'Usar foto' })).toBeInViewport();
+  await expect(folha.getByRole('button', { name: 'Trocar foto' })).toBeInViewport();
+  const ficouVisivel = await foto?.evaluate((no) => new Promise<boolean>((resolver) => {
+    const inicio = performance.now();
+    const medir = () => {
+      const caixa = no.getBoundingClientRect();
+      if (!no.isConnected || caixa.width < 1 || caixa.height < 1) return resolver(false);
+      if (performance.now() - inicio >= 2000) return resolver(true);
+      requestAnimationFrame(medir);
+    };
+    medir();
+  }));
+  expect(ficouVisivel).toBe(true);
+  const palco = (await folha.getByTestId('palco-da-foto').boundingBox())!;
+  const caixa = (await moldura.boundingBox())!;
+  expect(Math.abs(palco.y + palco.height / 2 - caixa.y - caixa.height / 2)).toBeLessThanOrEqual(2);
+  const depois = await posicaoDaTarja();
+  depois.forEach((posicao, i) => expect(Math.abs(posicao - antes[i])).toBeLessThanOrEqual(0.03));
 });

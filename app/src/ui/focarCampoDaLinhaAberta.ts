@@ -8,12 +8,14 @@ const CAMPOS = ['input', 'textarea', 'select', '[aria-haspopup]'];
  * foco no campo (pedido de 11/12); o resto nasce recolhido.
  * shortcut: no nativo não faz nada (o leitor de tela segue a linha); trocar por ref por campo se pedirem foco lá.
  */
-export function focarCampoDaLinhaAberta(raiz: View | null, comErroPrimeiro = false): void {
+export function focarCampoDaLinhaAberta(raiz: View | null, comErroPrimeiro = false, quantidadePrimeiro = false): void {
   if (Platform.OS !== 'web' || !raiz) return;
   const no = raiz as unknown as HTMLElement;
   const regiao = '[role="region"]';
   const campos = (extra = '') => CAMPOS.map((c) => `${regiao} ${c}${extra}`).join(', ');
-  const alvo = (comErroPrimeiro ? no.querySelector<HTMLElement>(campos('[aria-invalid="true"]')) : null) ?? no.querySelector<HTMLElement>(campos());
+  const alvo = (comErroPrimeiro ? no.querySelector<HTMLElement>(campos('[aria-invalid="true"]')) : null)
+    ?? (quantidadePrimeiro ? no.querySelector<HTMLElement>('[data-testid="quantidade-e-medida"] input') : null)
+    ?? no.querySelector<HTMLElement>(campos());
   if (!alvo) return;
   alvo.focus({ preventScroll: true });
   alvo.scrollIntoView?.({ block: 'center' });

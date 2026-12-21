@@ -31,6 +31,7 @@ export function CartaoExercicioDoDia({
   cargaDoDia,
   placas,
   ultima,
+  feitaHoje = null,
   tipoTrabalho,
   metodologia,
   href,
@@ -45,6 +46,8 @@ export function CartaoExercicioDoDia({
   /** O exercício está em placas (D22): a carga de trabalho do dia aparece em placas, a base segue em kg. */
   placas?: { pesoKg: number } | null;
   ultima: UltimaCarga | null;
+  /** Melhor serie de trabalho concluida hoje: tem prioridade sobre a carga do dia e a ultima carga. */
+  feitaHoje?: UltimaCarga | null;
   tipoTrabalho: string;
   metodologia?: Configuracao;
   /** Destino do exercício; na web vira `<a href>`. */
@@ -67,7 +70,9 @@ export function CartaoExercicioDoDia({
   // Cardio: a prescrição de cada bloco, na ordem, no lugar da carga (o aluno só marca "feito"). Antes só o primeiro aparecia.
   const blocosDeCardio = cardio ? linhasDoCardio(e.series) : [];
   const carga = usaCargaDeTrabalho(e)
-    ? cargaDoDia !== null
+    ? feitaHoje?.carga != null
+      ? { rotulo: 'Carga hoje', valor: textoDoRegistro(feitaHoje, unidade, 'aluno') }
+      : cargaDoDia !== null
       ? { rotulo: `Carga de trabalho (${tipoTrabalho}) hoje`, valor: placas ? textoDasPlacas(placasDaBase(cargaDoDia, placas.pesoKg) ?? 0) : textoDaCarga(cargaDoDia, unidade) }
       : { rotulo: 'Última carga', valor: ultima?.carga != null ? textoDoRegistro(ultima, unidade, 'aluno') : '—' }
     : null;

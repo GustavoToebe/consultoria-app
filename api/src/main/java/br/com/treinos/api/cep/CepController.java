@@ -29,7 +29,7 @@ public class CepController {
         this.limite = limite;
     }
 
-    @PreAuthorize("hasRole('ALUNO') or hasAuthority('PERM_ALUNO_SENSIVEL_ALTERAR')")
+    @PreAuthorize("hasRole('ALUNO') or hasAuthority('PERM_ALUNO_SENSIVEL_ALTERAR') or hasAuthority('PERM_CONTA_LER')")
     @PostMapping("/enderecos/cep/consultar")
     public EnderecoDoCep buscar(@Valid @RequestBody ConsultaDeCep consulta, HttpServletRequest http) {
         limite.cepConsulta(http.getRemoteAddr());

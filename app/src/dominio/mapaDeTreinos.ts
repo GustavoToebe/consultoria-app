@@ -1,24 +1,36 @@
 import { fundirConclusoes, chaveDaConclusao, type ConclusaoDoTreino, type ConclusaoLocal } from './sessoesConcluidas';
 import { nomeDoMes } from './agendaCalendario';
-import { somarDias } from './formatos';
+import { diaDaSemanaIso, somarDias } from './formatos';
 import { periodoDaSemana } from './progressoSemana';
 
-// Mapa de treinos do aluno (plano `comunidade-organizada-e-mapa`, M1 a M5): grade de semanas (segunda a domingo, como o
-// "Sua semana") com um dia por célula, a partir das conclusões que a API devolve e das que ainda estão só no aparelho.
+// Dias de treino do aluno (plano `calendario-do-mes-18-12`; antes, o mapa anual do plano `comunidade-organizada-e-mapa`):
+// calendário de um mês (segunda a domingo, como o "Sua semana"), a partir das conclusões que a API devolve e das que ainda
+// estão só no aparelho. A leitura continua sendo a dos 12 meses (`periodoDoMapa`), que limita até onde se volta.
 
 export const DIAS_DO_MAPA = 365;
 /** A API aceita no máximo 366 dias entre `de` e `ate` (`SessaoConcluidaService.PERIODO_MAXIMO_DIAS`). */
 const ALCANCE_DA_API_EM_DIAS = 366;
-const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const;
 const TEXTO_DO_RESULTADO = { COMPLETA: 'fiz tudo', PARCIAL: 'fiz em parte' } as const;
+const TEXTO_DO_ESTADO = { TUDO: 'treino concluído', PARTE: 'treino feito em parte', SEM: 'sem treino' } as const;
 
 export type ResultadoDoTreino = 'COMPLETA' | 'PARCIAL';
 export interface TreinoDoDia { nome: string; resultado: ResultadoDoTreino }
-/** 0 = sem treino; 1 = só "fiz em parte" no dia; 2 = ao menos um "fiz tudo". */
-export interface CelulaDoMapa { data: string; nivel: 0 | 1 | 2; treinos: TreinoDoDia[]; futuro: boolean }
-/** Uma semana: sempre 7 células (segunda a domingo); `mes` só na primeira semana de cada mês (a que traz o dia 1), ex. "mar". */
-export interface SemanaDoMapa { mes: string | null; dias: CelulaDoMapa[] }
-export interface MapaDeTreinos { semanas: SemanaDoMapa[]; diasTreinados: number }
+/** `TUDO` = ao menos um "fiz tudo" no dia; `PARTE` = só "fiz em parte"; `SEM` = nenhum treino concluído. */
+export type EstadoDoDia = 'TUDO' | 'PARTE' | 'SEM';
+export interface DiaDoMes {
+  data: string;
+  dia: number;
+  estado: EstadoDoDia;
+  treinos: TreinoDoDia[];
+  hoje: boolean;
+  futuro: boolean;
+  /** O plano em uso tem treino com dia fixo neste dia da semana, dentro do período dele. */
+  previsto: boolean;
+}
+/** `semanas`: linhas de segunda a domingo; `null` nos dias dos meses vizinhos (de 4 a 6 linhas). `mes` = "AAAA-MM". */
+export interface MesDeTreinos { mes: string; semanas: (DiaDoMes | null)[][]; diasTreinados: number }
+/** Dias da semana (1 = segunda … 7 = domingo) com treino de dia fixo no plano em uso, e o período do plano. */
+export interface DiasPrevistos { diasDaSemana: ReadonlySet<number>; inicio: string | null; fim: string | null }
 
 /**
  * Do início da semana de `hoje − 364` até `hoje`. `de` é o que se pede à API: o início do mapa limitado ao alcance dela (até
@@ -51,38 +63,98 @@ export function juntarConclusoes(doServidor: readonly ConclusaoDoTreino[], locai
   return fundirConclusoes(locais, doServidor).map((c) => ({ ...c, sessaoNome: nomes.get(chaveDaConclusao(c)) ?? null }));
 }
 
-/** Reaberta (`concluida` falso) não conta; fora do período ou depois de hoje também não. */
-export function montarMapa(conclusoes: readonly ConclusaoDoTreino[], hoje: string): MapaDeTreinos {
+/** Treinos concluídos por data ("AAAA-MM-DD"). Reaberta (`concluida` falso) não conta; antes do mapa ou depois de hoje também não. */
+export function treinosPorDia(conclusoes: readonly ConclusaoDoTreino[], hoje: string): Map<string, TreinoDoDia[]> {
   const { inicio } = periodoDoMapa(hoje);
-  const fim = periodoDaSemana(hoje).fim;
   const porDia = new Map<string, TreinoDoDia[]>();
   for (const c of conclusoes) {
     if (!c.concluida || !c.resultado || c.data < inicio || c.data > hoje) continue;
     porDia.set(c.data, [...(porDia.get(c.data) ?? []), { nome: c.sessaoNome || 'Treino', resultado: c.resultado }]);
   }
-  const semanas: SemanaDoMapa[] = [];
-  let diasTreinados = 0;
-  for (let primeiro = inicio; primeiro <= fim; primeiro = somarDias(primeiro, 7)) {
-    const dias = Array.from({ length: 7 }, (_, i): CelulaDoMapa => {
-      const data = somarDias(primeiro, i);
-      const treinos = porDia.get(data) ?? [];
-      const nivel = treinos.some((t) => t.resultado === 'COMPLETA') ? 2 : treinos.length ? 1 : 0;
-      if (nivel) diasTreinados++;
-      return { data, nivel, treinos, futuro: data > hoje };
-    });
-    const primeiroDoMes = dias.find((d) => d.data.endsWith('-01'));
-    semanas.push({ mes: primeiroDoMes ? MESES_CURTOS[Number(primeiroDoMes.data.slice(5, 7)) - 1] : null, dias });
-  }
-  return { semanas, diasTreinados };
+  return porDia;
 }
 
-/** As últimas `n` semanas (a mais recente por último). */
-export const semanasParaCelular = (mapa: MapaDeTreinos, n: number): SemanaDoMapa[] => (n > 0 ? mapa.semanas.slice(-n) : []);
+const mesDe = (iso: string) => iso.slice(0, 7);
 
-/** "12 de março: Treino A, fiz tudo" / "12 de março: sem treino"; vários treinos separados por "; ". */
-export function textoDaCelula(c: CelulaDoMapa): string {
-  const dia = `${Number(c.data.slice(8, 10))} de ${nomeDoMes(Number(c.data.slice(5, 7)))}`;
-  if (c.futuro) return `${dia}: ainda não chegou`;
-  if (!c.treinos.length) return `${dia}: sem treino`;
-  return `${dia}: ${c.treinos.map((t) => `${t.nome}, ${TEXTO_DO_RESULTADO[t.resultado]}`).join('; ')}`;
+/** Até onde o calendário anda: do primeiro mês com treino até o mês de hoje; sem treino, só o mês de hoje. */
+export function limitesDoCalendario(porDia: ReadonlyMap<string, unknown>, hoje: string): { primeiro: string; ultimo: string } {
+  const ultimo = mesDe(hoje);
+  const primeiro = [...porDia.keys()].reduce((menor, d) => (mesDe(d) < menor ? mesDe(d) : menor), ultimo);
+  return { primeiro, ultimo };
+}
+
+/** O mês `passo` meses depois (ou antes) de `mes`; fora dos limites, `null`. */
+export function outroMes(mes: string, passo: number, limites: { primeiro: string; ultimo: string }): string | null {
+  const [a, m] = mes.split('-').map(Number);
+  const total = a * 12 + (m - 1) + passo;
+  const alvo = `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+  return alvo < limites.primeiro || alvo > limites.ultimo ? null : alvo;
+}
+
+/** Os dias da semana com treino de dia fixo do plano em uso (descanso e sessão sem dia fixo não entram). */
+export function diasPrevistos(
+  sessoes: readonly { tipo?: string | null; diaSemana?: number | null }[],
+  periodo: { inicio?: string | null; fim?: string | null },
+): DiasPrevistos | null {
+  // shortcut: plano de várias semanas soma os dias de todas (não sabe qual semana cai em cada data); trocar se o aluno estranhar o ponto.
+  const dias = new Set(sessoes.filter((s) => s.tipo === 'TREINO' && s.diaSemana).map((s) => s.diaSemana as number));
+  return dias.size ? { diasDaSemana: dias, inicio: periodo.inicio ?? null, fim: periodo.fim ?? null } : null;
+}
+
+/** Calendário do mês "AAAA-MM": linhas de segunda a domingo, só com os dias do mês (os vizinhos ficam `null`). */
+export function montarMes(mes: string, porDia: ReadonlyMap<string, TreinoDoDia[]>, hoje: string, previstos: DiasPrevistos | null = null): MesDeTreinos {
+  const primeiro = `${mes}-01`;
+  const semanas: (DiaDoMes | null)[][] = [];
+  let diasTreinados = 0;
+  for (let segunda = periodoDaSemana(primeiro).inicio; mesDe(segunda) <= mes; segunda = somarDias(segunda, 7)) {
+    semanas.push(Array.from({ length: 7 }, (_, i): DiaDoMes | null => {
+      const data = somarDias(segunda, i);
+      if (mesDe(data) !== mes) return null;
+      const treinos = porDia.get(data) ?? [];
+      const estado: EstadoDoDia = treinos.some((t) => t.resultado === 'COMPLETA') ? 'TUDO' : treinos.length ? 'PARTE' : 'SEM';
+      if (estado !== 'SEM') diasTreinados++;
+      const previsto = !!previstos?.diasDaSemana.has(diaDaSemanaIso(data))
+        && (!previstos.inicio || data >= previstos.inicio) && (!previstos.fim || data <= previstos.fim);
+      return { data, dia: Number(data.slice(8, 10)), estado, treinos, hoje: data === hoje, futuro: data > hoje, previsto };
+    }));
+  }
+  return { mes, semanas, diasTreinados };
+}
+
+/** "Dezembro 2026". */
+export function tituloDoMes(mes: string): string {
+  const nome = nomeDoMes(Number(mes.slice(5, 7)));
+  return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} ${mes.slice(0, 4)}`;
+}
+
+/**
+ * "7 dias de treino em dezembro · 2 semanas seguidas". A sequência é a de agora (`constanciaDeTreinos`), então só entra no
+ * mês de hoje; nos meses passados fica só a contagem.
+ */
+export function resumoDoMes({ mes, diasTreinados: n }: MesDeTreinos, semanasSeguidas: number | null): string {
+  const nome = nomeDoMes(Number(mes.slice(5, 7)));
+  const dias = n === 0 ? `Nenhum treino em ${nome}` : `${n} ${n === 1 ? 'dia' : 'dias'} de treino em ${nome}`;
+  return semanasSeguidas ? `${dias} · ${semanasSeguidas} ${semanasSeguidas === 1 ? 'semana seguida' : 'semanas seguidas'}` : dias;
+}
+
+const diaPorExtenso = (data: string) => `${Number(data.slice(8, 10))} de ${nomeDoMes(Number(data.slice(5, 7)))}`;
+
+/** Nome do dia para o leitor de tela: "7 de dezembro, treino concluído, hoje"; o futuro "ainda não chegou". */
+export function rotuloDoDia(d: DiaDoMes): string {
+  const partes = [diaPorExtenso(d.data), d.futuro ? 'ainda não chegou' : TEXTO_DO_ESTADO[d.estado]];
+  if (d.hoje) partes.push('hoje');
+  if (d.previsto && d.estado === 'SEM') partes.push('treino previsto');
+  return partes.join(', ');
+}
+
+/**
+ * O que aparece abaixo do calendário ao tocar no dia: um treino na mesma linha ("7 de dezembro · Treino A · fiz em parte");
+ * dois ou mais, o título "7 de dezembro · 2 treinos" e uma linha por treino.
+ */
+export function detalheDoDia(d: DiaDoMes): { titulo: string; linhas: string[] } {
+  const dia = diaPorExtenso(d.data);
+  const linha = (t: TreinoDoDia) => `${t.nome} · ${TEXTO_DO_RESULTADO[t.resultado]}`;
+  if (d.treinos.length === 0) return { titulo: `${dia} · sem treino${d.previsto ? ' · previsto no plano' : ''}`, linhas: [] };
+  if (d.treinos.length === 1) return { titulo: `${dia} · ${linha(d.treinos[0])}`, linhas: [] };
+  return { titulo: `${dia} · ${d.treinos.length} treinos`, linhas: d.treinos.map(linha) };
 }

@@ -6,12 +6,14 @@ import type { CorpoDaLiberacao } from '../../api/liberacaoDePlano';
 import type { PlanoDetalhe, PlanoResumo, Problema, TipoPlano, VersaoResumo } from '../../api/tipos';
 import { destinoDoErro } from '../../dominio/liberacaoDePlano';
 import { detalheDoModelo } from '../../dominio/modelos';
+import { TEXTO_DO_CONFLITO_DO_PLANO, type ResultadoDoItem } from '../../dominio/editorDaPasta';
 import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
 import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { desfazer as desfazerNoHistorico, historicoVazio, refazer as refazerNoHistorico, registrar, rotuloDoDesfazer, rotuloDoRefazer, type Historico } from '../../dominio/historicoDoEditor';
 import { textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { buscarPlanoNaSessao, guardarPlanoSalvo, planoNaSessao, revalidacaoEntra } from './cacheDosPlanos';
+import { chaveDoItem, gravarItem, lerItem, mudarItem, operacoesVivas, registrarVivo, useAlgumPendenteNaSessao } from './sessaoDaPasta';
 
 export type SituacaoRascunho = 'salvo' | 'pendente' | 'salvando' | 'erro' | 'conflito' | 'dataInvalida';
 
@@ -55,7 +57,8 @@ export type ResultadoPublicacao =
   /** 422 `LIBERACAO_INVALIDA`: a mensagem vai ao campo da data. */
   | { tipo: 'liberacaoInvalida'; mensagem: string }
   | { tipo: 'avisos'; avisos: Problema[] }
-  | { tipo: 'falha'; mensagem: string };
+  /** `conflito`: outro membro salvou antes (409 `CONFLITO_EDICAO`). */
+  | { tipo: 'falha'; mensagem: string; conflito?: boolean };
 
 /**
  * O período do plano na tela. O da pasta já vem pronto (a API ignora o do corpo e a pessoa não o edita aqui), então vale
@@ -75,6 +78,25 @@ function problemas(erro: ErroApi): Problema[] {
   return erro.campos.map((c) => ({ caminho: c.field, mensagem: c.message }));
 }
 
+/** O corpo do PUT do rascunho; nulo com título vazio ou data inválida (nada vai ao servidor). */
+function corpoDoRascunho<C>(e: Estado<C>, versao: number) {
+  const { inicio, fim } = datasDoPlano(e);
+  if (inicio === undefined || fim === undefined || !e.titulo.trim()) return null;
+  return { titulo: e.titulo.trim(), inicio, fim, conteudo: e.conteudo, versao };
+}
+
+const salvoDe = <C,>(e: Estado<C>): Salvo<C> => ({ titulo: e.titulo, inicio: e.inicio, fim: e.fim, conteudo: e.conteudo });
+
+/** O estado depois de o servidor guardar `enviado` (a revisão `enviada`). */
+function depoisDeSalvar<C>(s: Estado<C>, d: PlanoDetalhe<unknown>, enviada: number, enviado: Salvo<C>): Estado<C> {
+  // Em pasta o servidor ignora o período enviado e usa o da pasta: a tela passa a mostrar o que ele guardou.
+  const daPasta = d.plano.pastaId ? { inicio: dataParaTela(d.plano.inicio), fim: dataParaTela(d.plano.fim) } : {};
+  // O que acabou de ir é o que o servidor tem (e, se nada mudou no meio, a tela também: o selo volta a "Salvo").
+  return { ...s, ...daPasta, plano: d.plano, versoes: d.versoes, salvoEm: Math.max(s.salvoEm, enviada), salvo: { ...enviado, ...daPasta } };
+}
+
+const ehConflito = (erro: unknown) => erro instanceof ErroApi && erro.codigo === 'CONFLITO_EDICAO';
+
 /**
  * Rascunho de um plano (treino, dieta ou mobilidade) ou de um modelo: carrega, salva **só quando a pessoa pede** (botão
  * "Salvar rascunho"/"Salvar modelo"; Validar e Publicar salvam antes), trata a edição em outra aba (409 `CONFLITO_EDICAO`
@@ -89,20 +111,26 @@ export function usePlanoEditor<C>(
   /** Dá nome à alteração pelo antes e depois (`dominio/rotuloDaMudanca` no treino); sem ela, "Alteração". */
   rotular?: (antes: C, depois: C) => OpcoesDaAlteracao | null,
 ) {
+  // Plano desta pasta já aberto nesta sessão (trocou de aba e voltou): volta exatamente como estava, com o desfazer.
+  const chave = !modelo && id ? chaveDoItem(tipo, id) : null;
+  const [guardado] = useState(() => (chave ? lerItem(chave) : undefined));
   // Plano do aluno já guardado na sessão (aberto antes ou pré-carregado pelo seletor): abre na hora e revalida embaixo.
   const [inicial] = useState(() => (modelo ? undefined : planoNaSessao<unknown>(tipo, id)));
-  const [estado, setEstado] = useState<Estado<C> | null>(() => (inicial ? estadoDoDetalhe(inicial, normalizar) : null));
+  // shortcut: a sessão guarda o `Estado` sem o tipo do conteúdo; só este hook grava e lê, com o mesmo `tipo:id`.
+  const [estado, setEstado] = useState<Estado<C> | null>(() => (guardado?.estado ? guardado.estado as Estado<C> : inicial ? estadoDoDetalhe(inicial, normalizar) : null));
   const [erroCarga, setErroCarga] = useState<unknown>(null);
   const [rodada, setRodada] = useState(0);
   const [salvando, setSalvando] = useState(false);
-  const [erroSalvar, setErroSalvar] = useState<'erro' | 'conflito' | null>(null);
+  const [erroSalvar, setErroSalvar] = useState<'erro' | 'conflito' | null>(() => (guardado?.conflito ? 'conflito' : guardado?.falha ? 'erro' : null));
   /** Texto do último erro ao salvar (da API, ou "Confira a internet…" sem conexão). */
-  const [mensagemDeErro, setMensagemDeErro] = useState<string | null>(null);
+  const [mensagemDeErro, setMensagemDeErro] = useState<string | null>(guardado?.falha ?? null);
   /** Quando o último salvamento desta tela terminou; nulo = ainda não salvou aqui. */
-  const [salvoAs, setSalvoAs] = useState<Date | null>(null);
+  const [salvoAs, setSalvoAs] = useState<Date | null>(guardado?.estado ? guardado.salvoAs : null);
 
   const atual = useRef<Estado<C> | null>(null);
-  const versao = useRef(inicial?.plano.versao ?? 0);
+  const versao = useRef(guardado?.estado ? guardado.versao : inicial?.plano.versao ?? 0);
+  /** A última falha ao salvar foi conflito de versão (lido logo depois de `await salvar()`). */
+  const conflitoAoSalvar = useRef(false);
   const emVoo = useRef<Promise<boolean> | null>(null);
   /** Texto da última falha ao salvar, lido logo depois de `await salvar()` (o estado ainda não chegou). */
   const falhaAoSalvar = useRef<string | null>(null);
@@ -155,41 +183,32 @@ export function usePlanoEditor<C>(
       const e = atual.current;
       if (!e || !id) return Promise.resolve(false);
       if (e.revisao === e.salvoEm || !difereDoSalvo(e)) return Promise.resolve(true);
-      const { inicio, fim } = datasDoPlano(e);
-      if (inicio === undefined || fim === undefined || !e.titulo.trim()) {
+      const corpo = corpoDoRascunho(e, versao.current);
+      if (!corpo) {
         falhaAoSalvar.current = null;
+        conflitoAoSalvar.current = false;
         return Promise.resolve(false);
       }
       const enviada = e.revisao;
-      const enviado: Salvo<C> = { titulo: e.titulo, inicio: e.inicio, fim: e.fim, conteudo: e.conteudo };
+      const enviado = salvoDe(e);
       setSalvando(true);
-      const envio = (modelo ? salvarConteudoReceita(id, { nome: e.titulo.trim(), conteudo: e.conteudo, versao: versao.current }).then(detalheDoModelo) : salvarRascunho<C>(tipo, id, {
-        titulo: e.titulo.trim(),
-        inicio,
-        fim,
-        conteudo: e.conteudo,
-        versao: versao.current,
-      })).then(
+      const envio = (modelo ? salvarConteudoReceita(id, { nome: corpo.titulo, conteudo: e.conteudo, versao: versao.current }).then(detalheDoModelo) : salvarRascunho<C>(tipo, id, corpo)).then(
         (d) => {
           versao.current = d.plano.versao;
           setErroSalvar(null);
           falhaAoSalvar.current = null;
+          conflitoAoSalvar.current = false;
           setMensagemDeErro(null);
           setSalvoAs(new Date());
-          // Em pasta o servidor ignora o período enviado e usa o da pasta: a tela passa a mostrar o que ele guardou.
-          const daPasta = d.plano.pastaId ? { inicio: dataParaTela(d.plano.inicio), fim: dataParaTela(d.plano.fim) } : {};
-          setEstado((s) => (s ? {
-            ...s, ...daPasta, plano: d.plano, versoes: d.versoes, salvoEm: Math.max(s.salvoEm, enviada),
-            // O que acabou de ir é o que o servidor tem (e, se nada mudou no meio, a tela também: o selo volta a "Salvo").
-            salvo: { ...enviado, ...daPasta },
-          } : s));
+          setEstado((s) => (s ? depoisDeSalvar(s, d, enviada, enviado) : s));
           if (atual.current) atual.current = { ...atual.current, salvoEm: enviada };
           if (!modelo) guardarPlanoSalvo(tipo, { plano: d.plano, versoes: d.versoes, rascunho: enviado.conteudo });
           return true;
         },
         (erro: unknown) => {
-          setErroSalvar(erro instanceof ErroApi && erro.codigo === 'CONFLITO_EDICAO' ? 'conflito' : 'erro');
-          falhaAoSalvar.current = textoDoErro(erro);
+          conflitoAoSalvar.current = ehConflito(erro);
+          setErroSalvar(conflitoAoSalvar.current ? 'conflito' : 'erro');
+          falhaAoSalvar.current = conflitoAoSalvar.current ? TEXTO_DO_CONFLITO_DO_PLANO : textoDoErro(erro);
           setMensagemDeErro(falhaAoSalvar.current);
           return false;
         },
@@ -206,7 +225,27 @@ export function usePlanoEditor<C>(
   // Nada é salvo sozinho: com alteração pendente, sair da tela pergunta antes ("Salvar e sair", "Sair sem salvar" ou
   // "Continuar editando"). Desfazer até o que o servidor tem não deixa nada pendente.
   const pendente = !!estado && estado.revisao !== estado.salvoEm && difereDoSalvo(estado);
-  useGuardaDeSaida(pendente, salvar, { nome: estado?.titulo });
+  // Plano de pasta: cada pendente da sessão (este e os das outras abas) já está na guarda pela moldura, com uma linha na
+  // pergunta; aqui só se segura o voltar enquanto houver algum.
+  const naPasta = !!chave && !!estado?.plano.pastaId;
+  const algumNaPasta = useAlgumPendenteNaSessao();
+  useGuardaDeSaida(naPasta ? pendente || algumNaPasta : pendente, salvar, { nome: estado?.titulo }, { semRegistro: naPasta });
+
+  /** Volta ao que o servidor tem (o "Descartar" da pergunta de saída). */
+  const descartar = useCallback(() => {
+    setErroSalvar(null);
+    setMensagemDeErro(null);
+    setEstado((e) => (e ? { ...e, ...e.salvo, salvoEm: e.revisao, historico: historicoVazio<C>() } : e));
+  }, []);
+
+  // A sessão da pasta acompanha a tela: trocar de aba e voltar abre daqui.
+  useEffect(() => {
+    if (!chave || !id || !estado?.plano.pastaId) return;
+    gravarItem(chave, {
+      tipo, id, plano: estado.plano, estado, versao: versao.current, pendente, alteracoes: pendente ? Math.max(1, estado.revisao - estado.salvoEm) : 0, salvoAs, falha: mensagemDeErro, conflito: erroSalvar === 'conflito',
+    });
+  }, [chave, tipo, id, estado, pendente, salvoAs, mensagemDeErro, erroSalvar]);
+  useEffect(() => (chave ? registrarVivo(chave, { salvar, descartar, falhaAoSalvar: () => falhaAoSalvar.current }) : undefined), [chave, salvar, descartar]);
 
   const alterar = useCallback((mudanca: (e: Estado<C>) => Partial<Estado<C>>) => {
     setEstado((e) => (e ? { ...e, ...mudanca(e), revisao: e.revisao + 1 } : e));
@@ -249,7 +288,7 @@ export function usePlanoEditor<C>(
     async (confirmarAvisos: boolean, liberacao?: CorpoDaLiberacao): Promise<ResultadoPublicacao> => {
       if (modelo || !id) return { tipo: 'falha', mensagem: 'Plano não encontrado.' };
       if (!(await salvar())) {
-        return { tipo: 'falha', mensagem: falhaAoSalvar.current ?? 'Corrija o título e as datas antes de publicar.' };
+        return { tipo: 'falha', mensagem: falhaAoSalvar.current ?? 'Corrija o título e as datas antes de publicar.', conflito: conflitoAoSalvar.current };
       }
       try {
         const d = await publicarPlano<unknown>(tipo, id, versao.current, confirmarAvisos, liberacao);
@@ -268,7 +307,10 @@ export function usePlanoEditor<C>(
         if (erro instanceof ErroApi && erro.codigo === 'CONFIRMAR_AVISOS') {
           return { tipo: 'avisos', avisos: problemas(erro) };
         }
-        if (erro instanceof ErroApi && erro.codigo === 'CONFLITO_EDICAO') setErroSalvar('conflito');
+        if (ehConflito(erro)) {
+          setErroSalvar('conflito');
+          return { tipo: 'falha', mensagem: TEXTO_DO_CONFLITO_DO_PLANO, conflito: true };
+        }
         return { tipo: 'falha', mensagem: textoDoErro(erro) };
       }
     },
@@ -302,7 +344,84 @@ export function usePlanoEditor<C>(
     salvar,
     validar,
     publicar,
+    /** Volta ao que o servidor tem, sem buscar de novo. */
+    descartar,
     /** Descarta o que está na tela e busca o rascunho do servidor (depois de um conflito). */
     recarregar: () => setRodada((r) => r + 1),
   };
+}
+
+/**
+ * Salva um plano da sessão da pasta (o "Salvar rascunho" da pergunta de saída, o "Salvar rascunho de todos" e o publicar de
+ * outra aba): o editor montado salva ele mesmo; o de outra aba, daqui, com a mesma regra. `true` = o servidor tem tudo.
+ */
+const salvandoDaSessao = new Map<string, Promise<boolean>>();
+export function salvarItemDaPasta(chave: string): Promise<boolean> {
+  const vivo = operacoesVivas(chave);
+  if (vivo) return vivo.salvar();
+  const emCurso = salvandoDaSessao.get(chave);
+  if (emCurso) return emCurso;
+  const item = lerItem(chave);
+  if (!item?.estado || !item.pendente) return Promise.resolve(true);
+  const e = item.estado as Estado<unknown>;
+  const corpo = corpoDoRascunho(e, item.versao);
+  if (!corpo) {
+    mudarItem(chave, { falha: 'Confira o título e as datas.', conflito: false });
+    return Promise.resolve(false);
+  }
+  const enviado = salvoDe(e);
+  const envio = salvarRascunho<unknown>(item.tipo, item.id, corpo).then(
+    (d) => {
+      mudarItem(chave, { plano: d.plano, versao: d.plano.versao, estado: depoisDeSalvar(e, d, e.revisao, enviado), pendente: false, salvoAs: new Date(), falha: null, conflito: false });
+      guardarPlanoSalvo(item.tipo, { plano: d.plano, versoes: d.versoes, rascunho: enviado.conteudo });
+      return true;
+    },
+    (erro: unknown) => {
+      mudarItem(chave, { falha: ehConflito(erro) ? TEXTO_DO_CONFLITO_DO_PLANO : textoDoErro(erro), conflito: ehConflito(erro) });
+      return false;
+    },
+  ).finally(() => salvandoDaSessao.delete(chave));
+  salvandoDaSessao.set(chave, envio);
+  return envio;
+}
+
+/** Por que o último salvamento do plano da sessão falhou (nulo = não falhou ou foi título/data). */
+export const falhaDoItemDaPasta = (chave: string): string | null => operacoesVivas(chave)?.falhaAoSalvar() ?? lerItem(chave)?.falha ?? null;
+
+/** Descarta o que só está na tela (o editor de outra aba abre de novo do que o servidor tem). */
+export function descartarItemDaPasta(chave: string) {
+  const vivo = operacoesVivas(chave);
+  if (vivo) vivo.descartar();
+  else mudarItem(chave, { estado: undefined, pendente: false, falha: null, conflito: false });
+}
+
+function resultadoDoErro(erro: unknown): ResultadoDoItem {
+  if (erro instanceof ErroApi && erro.codigo === 'PLANO_INVALIDO') return { tipo: 'erros', erros: problemas(erro) };
+  if (erro instanceof ErroApi && erro.codigo === 'CONFIRMAR_AVISOS') return { tipo: 'avisos', avisos: problemas(erro) };
+  if (ehConflito(erro)) return { tipo: 'conflito' };
+  return { tipo: 'falha', mensagem: textoDoErro(erro) };
+}
+
+/**
+ * Publica agora (e avisa o aluno, o padrão da API) um plano da pasta que NÃO é o aberto: salva antes o que está só na
+ * sessão e publica com a versão que a tela conhece (`versao` da lista, se ele nunca foi aberto aqui).
+ */
+export async function publicarItemDaPasta(tipo: TipoPlano, planoId: string, versaoDaLista: number, confirmarAvisos: boolean): Promise<ResultadoDoItem> {
+  const chave = chaveDoItem(tipo, planoId);
+  if (lerItem(chave)?.pendente && !(await salvarItemDaPasta(chave))) {
+    const item = lerItem(chave);
+    return item?.conflito ? { tipo: 'conflito' } : { tipo: 'falha', mensagem: item?.falha ?? 'Confira o título e as datas.' };
+  }
+  try {
+    const d = await publicarPlano<unknown>(tipo, planoId, lerItem(chave)?.versao ?? versaoDaLista, confirmarAvisos);
+    const item = lerItem(chave);
+    if (item) {
+      const e = item.estado as Estado<unknown> | undefined;
+      mudarItem(chave, { plano: d.plano, versao: d.plano.versao, estado: e ? { ...e, plano: d.plano, versoes: d.versoes } : undefined });
+    }
+    guardarPlanoSalvo(tipo, d);
+    return { tipo: 'publicado', numero: d.plano.versaoPublicada };
+  } catch (erro) {
+    return resultadoDoErro(erro);
+  }
 }

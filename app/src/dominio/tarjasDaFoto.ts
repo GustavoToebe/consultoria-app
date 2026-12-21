@@ -1,14 +1,11 @@
 /**
- * Tarjas do "Ajustar foto" (cobrir rosto e partes íntimas antes do envio; `docs/planos/cobrir-foto-14-12.md`). A tarja
+ * Tarjas do "Ajustar foto" ("Cobrir área" antes do envio; `docs/planos/cobrir-foto-14-12.md`, pedido 18 de 15/12). A tarja
  * vive em frações (0..1) do quadro de saída, o mesmo retângulo que a prévia mostra: o que fica embaixo dela na tela é o
  * que sai coberto no arquivo. A pintura nos pixels (no aparelho, antes de qualquer envio) usa `emPixels`.
  */
 
-export type TipoDeTarja = 'rosto' | 'intimas';
-
 export interface Tarja {
   id: string;
-  tipo: TipoDeTarja;
   /** Canto de cima à esquerda e tamanho, em frações do quadro. */
   x: number;
   y: number;
@@ -44,30 +41,46 @@ export function limitarTarja(t: Tarja): Tarja {
 }
 
 /**
- * Tarja nova no lugar sugerido (sem detecção automática): rosto em cima ao centro, um pouco mais alto que largo;
- * partes íntimas no meio, mais larga que alta. `proporcao` = largura ÷ altura do quadro (para o formato sair igual em
- * retrato e paisagem).
+ * Tarja desenhada com o dedo: do ponto onde o arrasto começou (`a`) ao ponto atual (`b`), em frações do quadro, em
+ * qualquer direção. Nunca menor que o mínimo e sempre dentro do quadro. Sem detecção automática: quem decide é a pessoa.
  */
-export function novaTarja(tipo: TipoDeTarja, id: string, proporcao: number): Tarja {
+export function tarjaDesenhada(id: string, a: { x: number; y: number }, b: { x: number; y: number }): Tarja {
+  const x0 = entre(Math.min(a.x, b.x), 0, 1);
+  const y0 = entre(Math.min(a.y, b.y), 0, 1);
+  const x1 = entre(Math.max(a.x, b.x), 0, 1);
+  const y1 = entre(Math.max(a.y, b.y), 0, 1);
+  return limitarTarja({ id, x: x0, y: y0, largura: x1 - x0, altura: y1 - y0 });
+}
+
+/**
+ * "Adicionar tarja" (sem arrastar, WCAG 2.5.7): quadrada na tela, no centro do quadro. `proporcao` = largura ÷ altura do
+ * quadro (para sair quadrada em retrato e em paisagem).
+ */
+export function tarjaNoCentro(id: string, proporcao: number): Tarja {
   const p = Number.isFinite(proporcao) && proporcao > 0 ? proporcao : 3 / 4;
-  const largura = tipo === 'rosto' ? 0.34 : 0.42;
-  // Altura em fração do quadro para a forma na tela: rosto 1,25 × a largura; partes íntimas 0,6 ×.
-  const altura = largura * p * (tipo === 'rosto' ? 1.25 : 0.6);
-  const centroY = tipo === 'rosto' ? 0.04 + altura / 2 : 0.5;
-  return limitarTarja({ id, tipo, largura, altura, x: (1 - largura) / 2, y: centroY - altura / 2 });
+  const largura = 0.3;
+  const altura = largura * p;
+  return limitarTarja({ id, largura, altura, x: (1 - largura) / 2, y: (1 - altura) / 2 });
 }
 
 export function moverTarja(t: Tarja, dx: number, dy: number): Tarja {
   return limitarTarja({ ...t, x: t.x + dx, y: t.y + dy });
 }
 
-/** Alça do canto de baixo à direita: o canto de cima fica parado e o tamanho para na borda do quadro. */
-export function redimensionarTarja(t: Tarja, dLargura: number, dAltura: number): Tarja {
-  return limitarTarja({
-    ...t,
-    largura: entre(t.largura + dLargura, LADO_MINIMO, 1 - t.x),
-    altura: entre(t.altura + dAltura, LADO_MINIMO, 1 - t.y),
-  });
+/** Canto que se arrasta: no = em cima à esquerda, ne = em cima à direita, so = embaixo à esquerda, se = embaixo à direita. */
+export type CantoDaTarja = 'no' | 'ne' | 'so' | 'se';
+
+/** Alça de um canto: o canto oposto fica parado; o arrastado para na borda do quadro e no tamanho mínimo. */
+export function redimensionarPeloCanto(t: Tarja, canto: CantoDaTarja, dx: number, dy: number): Tarja {
+  const direita = t.x + t.largura;
+  const baixo = t.y + t.altura;
+  const esquerdo = canto === 'no' || canto === 'so';
+  const deCima = canto === 'no' || canto === 'ne';
+  const x0 = esquerdo ? entre(t.x + dx, 0, direita - LADO_MINIMO) : t.x;
+  const x1 = esquerdo ? direita : entre(direita + dx, t.x + LADO_MINIMO, 1);
+  const y0 = deCima ? entre(t.y + dy, 0, baixo - LADO_MINIMO) : t.y;
+  const y1 = deCima ? baixo : entre(baixo + dy, t.y + LADO_MINIMO, 1);
+  return limitarTarja({ ...t, x: x0, y: y0, largura: x1 - x0, altura: y1 - y0 });
 }
 
 /** Teclado (`+`/`−`): muda o tamanho em volta do centro. */
@@ -88,9 +101,9 @@ export function moverPelaTela(t: Tarja, dx: number, dy: number, caixa: { largura
   return moverTarja(t, dx / caixa.largura, dy / caixa.altura);
 }
 
-export function redimensionarPelaTela(t: Tarja, dx: number, dy: number, caixa: { largura: number; altura: number }): Tarja {
+export function redimensionarPelaTela(t: Tarja, canto: CantoDaTarja, dx: number, dy: number, caixa: { largura: number; altura: number }): Tarja {
   if (caixa.largura <= 0 || caixa.altura <= 0) return t;
-  return redimensionarTarja(t, dx / caixa.largura, dy / caixa.altura);
+  return redimensionarPeloCanto(t, canto, dx / caixa.largura, dy / caixa.altura);
 }
 
 /**
@@ -113,11 +126,9 @@ export function retangulosParaPintar(tarjas: readonly Tarja[], largura: number, 
   return tarjas.map((t) => emPixels(t, largura, altura)).filter((r) => r.largura > 0 && r.altura > 0);
 }
 
-/** Nome da tarja para o leitor e os botões ("Tarja do rosto", "Tarja 2 das partes íntimas"). */
+/** Nome da tarja para o leitor e os botões ("Tarja 1", "Tarja 2"), pela ordem na foto. */
 export function rotuloDaTarja(tarjas: readonly Tarja[], t: Tarja): string {
-  const doTipo = tarjas.filter((o) => o.tipo === t.tipo);
-  const n = doTipo.length > 1 ? ` ${doTipo.indexOf(t) + 1}` : '';
-  return t.tipo === 'rosto' ? `Tarja${n} do rosto` : `Tarja${n} das partes íntimas`;
+  return `Tarja ${tarjas.findIndex((o) => o.id === t.id) + 1}`;
 }
 
 /** Histórico do desfazer: cada mudança terminada (pôr, soltar o arrasto, tecla, remover) é um passo. */

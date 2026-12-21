@@ -1,5 +1,6 @@
 import { HistoricoAtualizacoes } from '../../aluno/atualizacao/HistoricoAtualizacoes';
 import { nomeDaSerieNoHistorico } from '../../aluno/serieDoAluno';
+import { caminhoDaSessao } from '../../aluno/useSessaoDoDia';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FileDown } from 'lucide-react-native';
 import { Fragment, type ReactNode, useState } from 'react';
@@ -124,6 +125,7 @@ export default function HistoricoAluno() {
   for (const { sessao } of nomes.values()) sessoes.set(sessao.uid, sessao);
   const divisoes = historico.dados ? cargasPorDivisao(historico.dados, sessoes) : [];
   const nomeDaSessao = (s: { sessaoUid: string; sessao: string }) => nomeDaDivisao(s, sessoes);
+  const continuarNaData = (sessaoUid: string, data: string) => router.push(caminhoDaSessao(sessaoUid, data));
   // A mesma letra e a mesma cor da divisão nas duas visões (D13): primeiro a ordem das cargas, depois o que só a semana tem.
   const letras = letrasDasDivisoes([...divisoes.map((d) => d.nome), ...(historico.dados ?? []).flatMap((d) => d.sessoes.map(nomeDaSessao))]);
   const vazio = textoDoHistoricoVazio({ temRegistros: false, graficosLigados: true, papel: 'ALUNO' });
@@ -212,10 +214,10 @@ export default function HistoricoAluno() {
           pecas={divisoes.map((d) => ({ chave: d.chave, peso: pesoDaDivisao(d), conteudo: <CargasPorDivisao divisoes={[d]} letras={letras} nascemAbertas /> }))} />
       ) : null}
       {historico.dados && visao === 'dia' ? (
-        <ColunasDoHistorico umaColuna={<RegistrosPorSemana dias={historico.dados} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} metodologia={metodologia} />}
+        <ColunasDoHistorico umaColuna={<RegistrosPorSemana dias={historico.dados} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} metodologia={metodologia} aoContinuar={continuarNaData} noPlanoEmUso={(uid) => sessoes.has(uid)} />}
           pecas={semanasDoHistorico(historico.dados, { de, ate }, hoje).map((s) => ({
             chave: s.inicio, peso: pesoDaSemana(s),
-            conteudo: <RegistrosPorSemana dias={s.dias} doPeriodo={historico.dados ?? []} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} metodologia={metodologia} />,
+            conteudo: <RegistrosPorSemana dias={s.dias} doPeriodo={historico.dados ?? []} nomeDaSessao={nomeDaSessao} letras={letras} periodo={{ de, ate }} hoje={hoje} metodologia={metodologia} aoContinuar={continuarNaData} noPlanoEmUso={(uid) => sessoes.has(uid)} />,
           }))} />
       ) : null}
     </Cartao>

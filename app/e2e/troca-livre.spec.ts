@@ -17,7 +17,7 @@ import {
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-const botaoTrocar = (page: Page) => page.getByRole('button', { name: /^Trocar .* só hoje$/ });
+const botaoTrocar = (page: Page) => page.getByRole('button', { name: "Trocar exercício", exact: true });
 const folhaDeOpcoes = (page: Page) => page.getByRole('dialog', { name: 'Trocar só hoje' }).filter({ hasNot: page.getByRole('textbox', { name: 'Buscar exercício' }) });
 const folhaDeBusca = (page: Page) => page.getByRole('dialog', { name: 'Trocar só hoje' }).filter({ has: page.getByRole('textbox', { name: 'Buscar exercício' }) });
 const outroExercicio = (page: Page) => page.getByRole('button', { name: 'Trocar por outro exercício' });
@@ -253,6 +253,7 @@ async function abrirFichaDoTreinador(page: Page, f: PlacasETrocaFalsas) {
     [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/agua`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/marcacoes-da-dieta`]: { corpo: { ativa: true, dias: [] } },
     [`GET /alunos/${ALUNO_ID}/recordes/semana`]: { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] } },
     [`GET /alunos/${ALUNO_ID}/sessoes-concluidas`]: { corpo: concluidas },
     [`GET /alunos/${ALUNO_ID}/notas-de-exercicio`]: { corpo: { notas: [], regraNotaNoTreino: false } },

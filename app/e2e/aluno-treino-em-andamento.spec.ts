@@ -169,15 +169,15 @@ for (const tema of ['ESCURO', 'CLARO'] as const) test(`"Ainda treinando?" depois
   await expect(page).toHaveURL(/\/aluno\/sessao\/sx\/concluido/);
 });
 
-test('"Ainda treinando?": continuar fecha e a barra segue; antes de 4 h não pergunta', async ({ page }) => {
+test('"Ainda treinando?": continuar fecha e a barra segue; antes de 90 min não pergunta', async ({ page }) => {
   await abrir(page);
   await comecar(page);
   await fazerSerie(page, 1, '40', '8');
-  await page.clock.setFixedTime(new Date('2026-10-19T15:00:00-03:00'));
+  await page.clock.setFixedTime(new Date('2026-10-19T13:00:00-03:00'));
   await page.goto('/aluno/treino');
   await expect(barra(page)).toBeVisible();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await page.clock.setFixedTime(new Date('2026-10-19T16:30:00-03:00'));
+  await page.clock.setFixedTime(new Date('2026-10-19T14:00:00-03:00'));
   await page.reload();
   await page.getByRole('alertdialog', { name: 'Ainda treinando?' }).getByText('Continuar', { exact: true }).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);

@@ -4,30 +4,96 @@ import {
   diasDaAgua,
   fundirAgua,
   litrosParaTela,
-  maisUmCopo,
-  menosUmCopo,
   metaEmMl,
   graficoDaAgua,
   resumoDaAgua,
   textoDaAguaDoDia,
-  textoDosCopos,
+  lerVolume,
+  motivoParaNaoSomar,
+  removerAgua,
+  resumoDosRegistros,
+  somarAgua,
+  textoDoVolume,
   ultimosDiasDeAgua,
+  validarOutroValor,
+  volumeDeAgua,
 } from './aguaDoDia';
 
 describe('água do dia', () => {
-  it('soma e tira copos de 250 ml sem passar dos limites', () => {
-    expect(maisUmCopo(0)).toBe(250);
-    expect(maisUmCopo(AGUA_MAXIMA_ML - 100)).toBe(AGUA_MAXIMA_ML);
-    expect(menosUmCopo(250)).toBe(0);
-    expect(menosUmCopo(100)).toBe(0);
-    expect(menosUmCopo(0)).toBe(0);
+  it('conta copos cheios (ficha do treinador)', () => {
+    expect(coposDe(1600)).toBe(6);
   });
 
-  it('conta copos cheios e escreve no singular e no plural', () => {
-    expect(coposDe(1600)).toBe(6);
-    expect(textoDosCopos(0)).toBe('Nenhum copo');
-    expect(textoDosCopos(250)).toBe('1 copo');
-    expect(textoDosCopos(1500)).toBe('6 copos');
+  it('volume do aluno: ml abaixo de 1.000 e litros com 2 casas a partir dele (18/12)', () => {
+    expect(volumeDeAgua(0)).toBe('0 ml');
+    expect(volumeDeAgua(750)).toBe('750 ml');
+    expect(volumeDeAgua(999)).toBe('999 ml');
+    expect(volumeDeAgua(1000)).toBe('1,00 L');
+    expect(volumeDeAgua(1750)).toBe('1,75 L');
+    expect(volumeDeAgua(20_000)).toBe('20,00 L');
+    expect(textoDoVolume(750, 2000)).toBe('750 ml de 2,00 L');
+    expect(textoDoVolume(1250, null)).toBe('1,25 L');
+  });
+
+  it('somar e remover marcações regravam a lista inteira e o total é a soma', () => {
+    const m1 = { id: 'm1', hora: '2026-12-18T14:03:00.000Z', ml: 250 };
+    const m2 = { id: 'm2', hora: '2026-12-18T16:40:00.000Z', ml: 500 };
+    const um = somarAgua(undefined, '2026-12-18', m1);
+    expect(um).toEqual({ aguaMl: 250, registros: [m1] });
+    const dois = somarAgua(um, '2026-12-18', m2);
+    expect(dois).toEqual({ aguaMl: 750, registros: [m1, m2] });
+    expect(removerAgua(dois, '2026-12-18', 'm1')).toEqual({ aguaMl: 500, registros: [m2] });
+    // O último que sai deixa o dia com zero (e a lista vazia, que zera no servidor).
+    expect(removerAgua({ aguaMl: 250, registros: [m1] }, '2026-12-18', 'm1')).toEqual({ aguaMl: 0, registros: [] });
+  });
+
+  it('o que o dia tinha sem detalhar (aparelho antigo) vira marcação à 00:00 de Brasília e não some', () => {
+    const m = { id: 'm9', hora: '2026-12-18T15:00:00.000Z', ml: 250 };
+    const r = somarAgua({ aguaMl: 6000, registros: [] }, '2026-12-18', m);
+    expect(r.aguaMl).toBe(6250);
+    expect(r.registros).toEqual([
+      { id: 'm9-anterior-0', hora: '2026-12-18T03:00:00.000Z', ml: 5000 },
+      { id: 'm9-anterior-1', hora: '2026-12-18T03:00:00.000Z', ml: 1000 },
+      m,
+    ]);
+    // Remover uma marcação detalhada também guarda o resto.
+    const d = { aguaMl: 1000, registros: [{ id: 'a', hora: '2026-12-18T12:00:00.000Z', ml: 250 }] };
+    expect(removerAgua(d, '2026-12-18', 'a')).toEqual({ aguaMl: 750, registros: [{ id: 'a-anterior-0', hora: '2026-12-18T03:00:00.000Z', ml: 750 }] });
+  });
+
+  it('resumo dos registros recolhidos: singular, plural, último (hora de Brasília), vazio e sem horário', () => {
+    const r = (id: string, hora: string) => ({ id, hora, ml: 250 });
+    const cinco = ['10:00', '12:30', '18:54', '15:54', '09:00'].map((h, i) => r(`m${i}`, `2026-12-18T${h}:00.000Z`));
+    // 18:54Z = 15:54 em Brasília.
+    expect(resumoDosRegistros(cinco)).toBe('5 registros · último às 15:54');
+    expect(resumoDosRegistros([cinco[0]])).toBe('1 registro · último às 07:00');
+    expect(resumoDosRegistros([])).toBe('Nenhum registro');
+    expect(resumoDosRegistros([], true)).toBe('1 registro · sem horário');
+    expect(resumoDosRegistros([cinco[1]], true)).toBe('2 registros · último às 09:30');
+  });
+
+  it('não deixa passar de 20 L nem de 100 marcações no dia', () => {
+    expect(motivoParaNaoSomar(undefined, 250)).toBeNull();
+    expect(motivoParaNaoSomar({ aguaMl: AGUA_MAXIMA_ML - 250, registros: [] }, 250)).toBeNull();
+    expect(motivoParaNaoSomar({ aguaMl: AGUA_MAXIMA_ML - 249, registros: [] }, 250)).toMatch(/20 L/);
+    const cem = Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, hora: '2026-12-18T12:00:00.000Z', ml: 10 }));
+    expect(motivoParaNaoSomar({ aguaMl: 1000, registros: cem }, 10)).toMatch(/100 registros/);
+  });
+
+  it('"Outro valor" em ml ou L, com entrada tolerante', () => {
+    expect(lerVolume('300', 'ml')).toBe(300);
+    expect(lerVolume(' 300 ml ', 'L')).toBe(300);
+    expect(lerVolume('1.500', 'ml')).toBe(1500);
+    expect(lerVolume('0,5', 'L')).toBe(500);
+    expect(lerVolume('1.5 L', 'ml')).toBe(1500);
+    expect(lerVolume('1,75l', 'ml')).toBe(1750);
+    expect(lerVolume('abc', 'ml')).toBeNull();
+    expect(validarOutroValor('350', 'ml')).toEqual({ ml: 350 });
+    expect(validarOutroValor('0,75', 'L')).toEqual({ ml: 750 });
+    expect(validarOutroValor('', 'ml')).toEqual({ erro: 'Digite quanto você tomou.' });
+    expect(validarOutroValor('0', 'ml')).toEqual({ erro: 'Digite um valor maior que zero.' });
+    expect(validarOutroValor('6', 'L')).toEqual({ erro: 'Cada registro vai até 5 L. Para mais, registre em partes.' });
+    expect(validarOutroValor('dois', 'L')).toEqual({ erro: 'Use só números, como 0,5 ou 1,5.' });
   });
 
   it('litros com vírgula, uma casa quando basta e duas quando o copo pede', () => {
@@ -63,16 +129,20 @@ describe('água do dia', () => {
         { data: '2026-10-27', aguaMl: 0, situacao: 'ENVIADO' },
       ],
       [
-        { data: '2026-10-30', aguaMl: 500 },
+        { data: '2026-10-30', aguaMl: 500, registros: [{ id: 's1', hora: '2026-10-30T12:00:00Z', ml: 500 }] },
         { data: '2026-10-29', aguaMl: 1000 },
         { data: '2026-10-28', aguaMl: 1250 },
       ],
     );
-    expect(fundida.get('2026-10-30')).toBe(750);
-    expect(fundida.get('2026-10-29')).toBe(1000);
-    expect(fundida.get('2026-10-28')).toBe(1250);
-    expect(fundida.get('2026-10-27')).toBe(0);
+    expect(fundida.get('2026-10-30')).toEqual({ aguaMl: 750, registros: [] });
+    expect(fundida.get('2026-10-29')).toEqual({ aguaMl: 1000, registros: [] });
+    expect(fundida.get('2026-10-28')).toEqual({ aguaMl: 1250, registros: [] });
+    expect(fundida.get('2026-10-27')).toEqual({ aguaMl: 0, registros: [] });
     expect(fundida.has('2026-10-26')).toBe(false);
+    // Com marcações (do aparelho ou do servidor), o dia leva a lista; servidor antigo sem o campo = lista vazia.
+    const m = { id: 'm1', hora: '2026-10-30T13:00:00Z', ml: 250 };
+    expect(fundirAgua([{ data: '2026-10-30', aguaMl: 250, registros: [m], situacao: 'LOCAL' }], []).get('2026-10-30')).toEqual({ aguaMl: 250, registros: [m] });
+    expect(fundirAgua([], [{ data: '2026-10-30', aguaMl: 500, registros: [m] }]).get('2026-10-30')).toEqual({ aguaMl: 500, registros: [m] });
   });
 
   it('dias da tela: hoje e os 6 anteriores, do mais antigo ao de hoje (virada de mês)', () => {

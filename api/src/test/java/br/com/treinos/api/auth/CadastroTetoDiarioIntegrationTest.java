@@ -46,8 +46,7 @@ class CadastroTetoDiarioIntegrationTest extends AbstractIntegrationTest {
 
     private String pedir(String email) throws Exception {
         MvcResult r = mvc.perform(post("/auth/cadastro-treinador").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("nomeConsultoria", "Consultoria " + email, "nome", "Pessoa Fictícia",
-                        "email", email)))).andReturn();
+                .content(json.writeValueAsString(ApiDeTeste.pedidoDeCadastro("Consultoria " + email, "Pessoa Fictícia", email)))).andReturn();
         assertThat(r.getResponse().getStatus()).isEqualTo(202);
         return r.getResponse().getContentAsString();
     }

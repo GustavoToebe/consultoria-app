@@ -1,3 +1,4 @@
+import { Timer } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { DESCANSOS_PRONTOS, rotuloDescanso, segundosDigitados, textoDoTempo } from '../dominio/descanso';
@@ -20,7 +21,7 @@ export function DescansoManual(props: { sugeridoSegundos?: number | null }) {
   // "Ver como o aluno": o mesmo botão, desabilitado (o descanso conta no aparelho do aluno).
   if (useEmPrevia()) {
     const rotulo = props.sugeridoSegundos ? `Descanso ${textoDoTempo(props.sugeridoSegundos)}` : 'Descanso';
-    return <BotaoNaPrevia rotulo={rotulo} tipo="secundario" cheio style={ESTREITO} />;
+    return <BotaoNaPrevia rotulo={rotulo} Icone={Timer} tipo="secundario" cheio style={ESTREITO} />;
   }
   return <DescansoDoAluno {...props} />;
 }
@@ -37,7 +38,7 @@ function DescansoDoAluno({ sugeridoSegundos }: { sugeridoSegundos?: number | nul
  const soDigitos=(texto:string)=>texto.replace(/\D/g,'').slice(0,2);
  const prontos=DESCANSOS_PRONTOS.filter(s=>s!==sugeridoSegundos);
  const linhas=Array.from({length:Math.ceil(prontos.length/COLUNAS)},(_,i)=>prontos.slice(i*COLUNAS,(i+1)*COLUNAS));
- return <><Botao rotulo={rotulo} rotuloAcessivel={`${rotulo}: iniciar descanso`} tipo="secundario" cheio style={ESTREITO} aoTocar={()=>abrir(true)} />
+ return <><Botao rotulo={rotulo} Icone={Timer} rotuloAcessivel={`${rotulo}: iniciar descanso`} tipo="secundario" cheio style={ESTREITO} aoTocar={()=>abrir(true)} />
   <Folha visivel={aberto} titulo="Iniciar descanso" aoFechar={()=>abrir(false)}>
    <View style={{gap:16}}>
     {sugeridoSegundos ? <Botao rotulo={`Descanso do plano: ${rotuloDescanso(sugeridoSegundos)}`} cheio aoTocar={()=>iniciar(sugeridoSegundos)} /> : null}

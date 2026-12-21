@@ -68,8 +68,11 @@ export type TotaisContam = 'TODAS' | 'SO_TRABALHO';
 export interface EuResponse {
   /** Só na sessão de suporte da Central (acesso do Administrador, 30 min, sem renovação): quem é o operador e até quando vale. */
   suporte?: { operadorNome: string; expiraEm: string };
-  /** Só quando a consultoria está bloqueada e a pessoa entra apenas para assinar (hoje `TESTE_ENCERRADO`, o Administrador); some fora disso. */
-  bloqueio?: { motivo: string };
+  /**
+   * Só quando a consultoria está bloqueada e a pessoa entra apenas para assinar (hoje `TESTE_ENCERRADO`, o Administrador); some fora
+   * disso. `testeJaUsado`: a Central disse que o e-mail já tinha usado o teste grátis (o teste nasceu encerrado).
+   */
+  bloqueio?: { motivo: string; testeJaUsado: boolean };
   /** O usuário tem senha definida; falso = só entra por código (aluno criado pelo acesso por e-mail). Ausente = tem senha. */
   temSenha?: boolean;
   perfil?: PerfilDaEquipe;
@@ -113,6 +116,11 @@ export interface EuResponse {
   cardioIntervaladoHabilitado?: boolean;
   /** Importação assistida aceita JPG/PNG e manda o PDF sem texto inteiro ao provedor de IA (4.2); falso ou ausente = só PDF, DOCX, XLSX, CSV e texto. */
   importacaoPorImagemHabilitada?: boolean;
+  /** Teste grátis em curso (situação TRIAL da consultoria): logo, importação assistida e IA ficam para depois da assinatura (403 `RECURSO_FORA_DO_TESTE`). Ausente = não está em teste. */
+  emTeste?: boolean;
+  prazoTeste?: { terminaEm: string; servidorEm: string };
+  /** Só para o treinador com CONTA_LER quando a consultoria entrou em teste antes do cadastro com dados de cobrança obrigatórios (V159). */
+  dadosCobrancaPendentes?: boolean;
   /** Só do aluno: WhatsApp da consultoria em dígitos (DDD + número, sem 55); ausente = sem número, sem "Falar com o treinador". */
   whatsappDaConsultoria?: string;
   /** Só do aluno: e-mail de contato da consultoria, para quando não há WhatsApp (ex.: tela de acesso pausado). Nulo ou ausente = sem e-mail. */
@@ -229,6 +237,8 @@ export interface FaixaPercentual {
  * o tipo (repetições, carga, esforço e, só em preparação, a regra de % por quantidade de
  * séries). A explicação é o que o aluno lê ao tocar no tipo. Espelho de `ConfiguracaoConsultoria.TipoDeSerie`.
  */
+export type RegraDeProgressao = 'ATINGIR_TOPO' | 'ULTRAPASSAR_FAIXA' | 'SUPERAR_VOLUME';
+
 export interface TipoDeSerie {
   codigo: string;
   nome: string;
@@ -239,6 +249,8 @@ export interface TipoDeSerie {
   /** Só `PREPARACAO`: chave = quantas séries ("1" a "10"); valor = a faixa de cada uma. */
   regraPercentuais: Record<string, FaixaPercentual[]> | null;
   explicacao: string | null;
+  /** AQUECIMENTO/PREPARACAO: `false` = pede registro; nulo/ausente/true = so guia (ligado por padrao). */
+  somenteGuia?: boolean | null;
 }
 
 /** Nome exibido, explicação e padrão (parcial) de uma técnica do catálogo. Descritiva leva `padrao` nulo. */
@@ -265,6 +277,8 @@ export interface Configuracao {
   /** De zero a sete combinações do catálogo, sem repetir o tipo. */
   combinacoes: CombinacaoDaMetodologia[];
   arredondamentoKg: number;
+  /** Ausente/nulo = ATINGIR_TOPO. */
+  regraDeProgressao?: RegraDeProgressao | null;
   instrucoesTreino: string | null;
   rodapePdf: string | null;
 }
@@ -602,6 +616,8 @@ export type TipoDeCardio = 'ESTEIRA' | 'BIKE' | 'ELIPTICO' | 'ESCADA' | 'REMO' |
 export type MedidaDeCardio = 'DISTANCIA' | 'RITMO';
 
 export interface Exercicio {
+  criadoNaMontagem?: boolean;
+  finalidade?: 'MUSCULACAO' | 'CARDIO' | 'MOBILIDADE' | null;
   id: string;
   nome: string;
   grupoMuscular: string | null;
@@ -643,6 +659,8 @@ export interface ExercicioRequest {
 export type UnidadeAlimento = 'g' | 'ml' | 'un';
 
 export interface Alimento {
+  criadoNaMontagem?: boolean;
+  estadoPreparo?: 'CRU' | 'COZIDO' | null;
   id: string;
   nome: string;
   baseQuantidade: number | null;
@@ -680,6 +698,10 @@ export interface Alimento {
 export interface MedidaCaseira {
   nome: string;
   quantidade: number;
+  /** A medida padrão da TACO (a da planilha de porções); no máximo uma por lista. Ausente = não. */
+  padrao?: boolean;
+  /** Rótulo original da porção; o peso continua sendo o da porção inteira. */
+  descricao?: string | null;
 }
 
 /** No envio, `medidasCaseiras` ausente (ou nula) mantém as gravadas; a lista vazia apaga. */
@@ -704,13 +726,16 @@ export interface CatalogoAlimento {
   nome: string;
   baseQuantidade: number;
   baseUnidade: string;
-  kcal: number;
+  /** Nula quando a fonte não publicou a caloria (V161: um item da TACO só tem outros valores): "—", nunca zero. */
+  kcal: number | null;
   /** Nulo quando a fonte só publicou a caloria. Ausente não vira zero. */
   proteina: number | null;
   carboidrato: number | null;
   gordura: number | null;
   /** Fibra da fonte (g por base); nulo ou ausente = "—" (sem análise), nunca zero. */
   fibra?: number | null;
+  /** Sódio da fonte (mg por base, V161); nulo ou ausente = "—", nunca zero; `Tr` vem 0 com `sodio` em `tracos`. */
+  sodio?: number | null;
   fonte: string | null;
   grupo: string | null;
   codigoFonte: string | null;
@@ -722,8 +747,22 @@ export interface CatalogoAlimento {
   fatorCoccao: number | null;
   /** A consultoria já tem um alimento ativo com este nome (a importação o ignoraria); ausente = não. */
   naBiblioteca?: boolean;
-  /** Medidas caseiras da curadoria (V155), copiadas na importação; ausente ou vazia = nenhuma. */
+  /**
+   * Medidas caseiras EFETIVAS (Fase 2 da TACO): as que a consultoria ajustou, quando há ajuste, senão as da base; copiadas na
+   * importação. Ausente ou vazia = nenhuma.
+   */
   medidasCaseiras?: MedidaCaseira[];
+  /** A consultoria ajustou as medidas deste alimento (`PUT /catalogo/alimentos/{id}/medidas`); ausente = não. */
+  medidasAjustadas?: boolean;
+  /** As medidas da base (TACO), para "Restaurar padrão da base"; ausente = as mesmas de `medidasCaseiras`. */
+  medidasDaBase?: MedidaCaseira[];
+  versaoDasMedidas?: string | null;
+}
+
+/** Corpo do `PUT /catalogo/alimentos/{id}/medidas`: a lista inteira (vazia = sem medidas para esta consultoria). */
+export interface MedidasDoCatalogoRequest {
+  medidas: MedidaCaseira[];
+  versao?: string | null;
 }
 
 /** Página de exercícios da consultoria; `grupos` e `modalidades` são todos os dela, sem filtro nenhum. */
@@ -1165,13 +1204,19 @@ export interface FatoresDoAlimento {
 
 /**
  * Alimento que o aluno pode usar no lugar do item (D3, lote 3A): nome, quantidade equivalente (sugerida pelo editor,
- * editável) e unidade. Sem kcal nem macros: nunca soma no dia, na refeição nem na lista de compras.
+ * editável), unidade e a kcal dessa quantidade (o aluno vê quando o modo de exibição mostra kcal; ausente nos antigos). Sem
+ * macros: nunca soma no dia, na refeição nem na lista de compras.
  */
 export interface SubstitutoDieta {
   alimentoId: string | null;
   nome: string;
   quantidade: number | null;
   unidade: UnidadeAlimento;
+  kcal?: number | null;
+  /** Macros da quantidade do substituto (para o aluno que marca "comi o substituto"); ausentes nos antigos. */
+  proteina?: number | null;
+  carboidrato?: number | null;
+  gordura?: number | null;
 }
 
 export interface ItemDieta {
@@ -1657,6 +1702,7 @@ export interface PlanosDaPasta {
  */
 export interface ConfiguracaoAluno {
   arredondamentoKg: number;
+  regraDeProgressao?: RegraDeProgressao | null;
   tipoTrabalho: string;
   /** Falta em pacote salvo antes desta versão. */
   instrucoesTreino?: string | null;
@@ -1725,6 +1771,8 @@ export interface PainelAluno {
   treino: TreinoAtual | null;
   /** Por `exercicioId` da biblioteca: última carga em série de trabalho. */
   ultimasCargas: Record<string, UltimaCarga>;
+  /** Por uid do exercicio livre (sem exercicioId). */
+  ultimasCargasLivres?: Record<string, UltimaCarga>;
   /** `instrucoesTreino` falta em pacote salvo antes desta versão. */
   configuracao: ConfiguracaoAluno;
   geradoEm: string;
@@ -1806,18 +1854,98 @@ export interface RegistroMobilidadeFeito {
   feito: boolean;
 }
 
-/** Água de um dia, como está no aparelho (copos de 250 ml em mililitros); `id` nasce no aparelho e torna o reenvio idempotente. */
+/** Uma marcação de água do dia (18/12, `docs/planos/agua-recipientes-18-12.md`): `hora` é instante ISO em UTC, `ml` 1 a 5000. */
+export interface MarcacaoDeAgua {
+  id: string;
+  hora: string;
+  ml: number;
+}
+
+/**
+ * Água de um dia, como está no aparelho (em mililitros); `id` nasce no aparelho e torna o reenvio idempotente. Com
+ * `registros`, o servidor grava a soma deles e troca a lista do dia inteira (`[]` zera o dia); sem o campo (dia gravado
+ * antes das marcações), vale o `aguaMl` e as marcações guardadas ficam como estão.
+ */
 export interface RegistroAguaEnvio {
   id: string;
   data: string;
   aguaMl: number;
+  registros?: MarcacaoDeAgua[];
   alteradoNoAparelhoEm: string;
 }
 
-/** O que o servidor devolve da água: o dia e os mililitros (dia sem linha = não registrou, nunca zero). */
+/**
+ * O que o servidor devolve da água: o dia, os mililitros (dia sem linha = não registrou, nunca zero) e as marcações. Se a
+ * soma delas for menor que `aguaMl` (dia mexido por aparelho antigo), `aguaMl` é o total. Servidor antigo não manda `registros`.
+ */
 export interface AguaRegistrada {
   data: string;
   aguaMl: number;
+  registros?: MarcacaoDeAgua[];
+}
+
+/** Um recipiente do aluno ("Copo · 250 ml"): `id` 1 a 64, `nome` 1 a 30 depois de aparar, `ml` 1 a 5000. */
+export interface RecipienteDeAgua {
+  id: string;
+  nome: string;
+  ml: number;
+}
+
+/** `GET /aluno/agua/preferencia`: os recipientes na ordem da tela (até 3) e a meta do próprio aluno (500 a 10000 ml ou nula). */
+export interface PreferenciaDeAgua {
+  recipientes: RecipienteDeAgua[];
+  metaMl: number | null;
+}
+
+/** `PUT /aluno/agua/preferencia` (204): a lista inteira; o último `alteradoNoAparelhoEm` vence. */
+export interface PreferenciaDeAguaEnvio extends PreferenciaDeAgua {
+  alteradoNoAparelhoEm: string;
+}
+
+/**
+ * Uma refeição que o aluno marcou como feita (marcação por refeição, 18/12). Os valores são os do momento da marcação (a
+ * primeira opção da refeição): republicar a dieta não muda o que já foi marcado. Nunca vai a log.
+ */
+export interface RefeicaoMarcada {
+  refeicaoUid: string;
+  kcal: number | null;
+  proteina: number | null;
+  carboidrato: number | null;
+  gordura: number | null;
+}
+
+/** Uma refeição planejada no dia da marcação (o que a dieta pedia), para a adesão sair sem reabrir a dieta de então. */
+export interface RefeicaoDoDiaMarcado {
+  uid: string;
+  nome: string;
+  itens: number;
+}
+
+/** As refeições marcadas de um dia, como estão no aparelho; `id` nasce no aparelho e torna o reenvio idempotente. O dia inteiro é um registro (o último a chegar vence). */
+export interface MarcacaoDoDiaEnvio {
+  id: string;
+  data: string;
+  refeicoesMarcadas: RefeicaoMarcada[];
+  refeicoes: RefeicaoDoDiaMarcado[];
+  alteradoNoAparelhoEm: string;
+}
+
+/** O que o servidor devolve de um dia (dia sem linha = não marcou, nunca zero). */
+export interface MarcacaoDoDia {
+  data: string;
+  refeicoesMarcadas: RefeicaoMarcada[];
+  refeicoes: RefeicaoDoDiaMarcado[];
+}
+
+/** `ativa` falsa = o aluno desligou "Marcar alimentos da dieta" (a ficha diz "não usa marcação", nunca 0%); sem linha, ligada. */
+export interface MarcacoesDaDieta {
+  ativa: boolean;
+  dias: MarcacaoDoDia[];
+}
+
+export interface PreferenciaDeMarcacaoEnvio {
+  ativa: boolean;
+  alteradoNoAparelhoEm: string;
 }
 
 /** Treino concluído (ou reaberto) no aparelho; `id` nasce no aparelho e torna o reenvio idempotente. Reabrir é o mesmo registro com `concluida` falso. */

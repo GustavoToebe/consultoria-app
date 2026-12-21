@@ -6,9 +6,10 @@ import { PALETA_DA_AGUA } from '../src/tema/tokens';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
- * Água do dia (docs/planos/agua-do-aluno.md): o aluno marca copos de 250 ml contra a "Água por dia" da dieta, na mesma
- * fila de envio das séries; sem meta na dieta nada aparece; o treinador vê os últimos 7 dias na ficha. O relógio fica em
- * segunda-feira, 19/10/2026 (meio-dia em Brasília). Dados fictícios.
+ * Água do dia (docs/planos/agua-do-aluno.md; desde 18/12 com recipientes, lista e meta do aluno,
+ * docs/planos/agua-recipientes-18-12.md, e o spec `agua-recipientes.spec.ts`): o aluno soma pelos recipientes contra a
+ * "Água por dia" da dieta, na mesma fila de envio das séries; sem meta na dieta o cartão aparece sem barra; o treinador vê
+ * os últimos 7 dias na ficha. O relógio fica em segunda-feira, 19/10/2026 (meio-dia em Brasília). Dados fictícios.
  */
 
 async function abrirComoAluno(page: Page, largura: number, extra: RespostasApi, caminho: string, agua = 3 as number | null) {
@@ -30,48 +31,50 @@ async function abrirComoAluno(page: Page, largura: number, extra: RespostasApi, 
   return { ...api, enviados };
 }
 
+const COPO = 'Somar Copo, 250 ml';
+
 /** "Água de hoje" sempre empilhada (25/11): título, números, barra e botões em coluna, os botões embaixo dos números. */
 async function esperarEmpilhada(page: Page) {
   const caixa = async (l: import('@playwright/test').Locator) => (await l.boundingBox())!;
   const titulo = await caixa(page.getByRole('heading', { name: 'Água de hoje' }));
-  const numeros = await caixa(page.getByText(/ L de 3,0 L$/));
-  const tirar = await caixa(page.getByRole('button', { name: 'Tirar um copo' }));
-  const mais = await caixa(page.getByRole('button', { name: 'Mais um copo' }));
+  const numeros = await caixa(page.getByText(/ de 3,00 L$/));
+  const copo = await caixa(page.getByRole('button', { name: COPO }));
   expect(titulo.y + titulo.height).toBeLessThanOrEqual(numeros.y);
-  expect(tirar.y).toBeGreaterThanOrEqual(numeros.y + numeros.height);
-  expect(mais.y).toBeGreaterThanOrEqual(numeros.y + numeros.height);
+  expect(copo.y).toBeGreaterThanOrEqual(numeros.y + numeros.height);
 }
 
 for (const largura of [390, 1280]) {
-  test(`aluno marca e tira copos hoje e em outro dia, e vai na fila (${largura}px)`, async ({ page }) => {
+  test(`aluno soma pelos recipientes e remove um registro, hoje e em outro dia, e vai na fila (${largura}px)`, async ({ page }) => {
     const { enviados, naoTratadas, errosDaPagina } = await abrirComoAluno(page, largura, {}, '/aluno/dieta');
     const cartao = page.getByRole('heading', { name: 'Água de hoje' });
     await expect(cartao).toBeVisible();
-    await expect(page.getByText('Nada marcado neste dia')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tirar um copo' })).toBeDisabled();
+    await expect(page.getByText('Nenhum registro neste dia.')).toBeVisible();
+    await expect(page.getByText('0 ml de 3,00 L')).toBeVisible();
     await esperarEmpilhada(page);
 
-    await page.getByRole('button', { name: 'Mais um copo' }).click();
-    await expect(page.getByText('0,25 L de 3,0 L')).toBeVisible();
-    await page.getByRole('button', { name: 'Mais um copo' }).click();
-    await expect(page.getByText('0,5 L de 3,0 L')).toBeVisible();
-    await expect(page.getByText('2 copos')).toBeVisible();
-    await page.getByRole('button', { name: 'Tirar um copo' }).click();
-    await expect(page.getByText('0,25 L de 3,0 L')).toBeVisible();
-    // "1 copo" (singular) também é o rótulo dos dois botões: o texto do dia é o terceiro.
-    await expect(page.getByText('1 copo', { exact: true })).toHaveCount(3);
+    await page.getByRole('button', { name: COPO }).click();
+    await expect(page.getByText('250 ml de 3,00 L')).toBeVisible();
+    // Os registros vêm recolhidos: abre para remover.
+    await page.getByRole('button', { name: /1 registro/ }).click();
+    // Errou: tocar no registro pergunta na própria linha e remove (sem "desfazer").
+    await page.getByRole('button', { name: '12:00, 250 ml. Remover' }).click();
+    await expect(page.getByText('Remover 250 ml das 12:00?')).toBeVisible();
+    await page.getByRole('button', { name: 'Remover', exact: true }).click();
+    await expect(page.getByText('0 ml de 3,00 L')).toBeVisible();
+    await expect(page.getByRole('button', { name: '12:00, 250 ml. Remover' })).toHaveCount(0);
 
-    // Vai na fila 2 s depois da última marcação, com o valor final do dia (um registro só, um id).
+    // Vai na fila 2 s depois da última marcação, com o dia inteiro (um registro só, um id; o total é a soma da lista).
     await expect.poll(() => enviados.length, { timeout: 15_000 }).toBeGreaterThan(0);
-    await expect.poll(() => enviados[enviados.length - 1].aguaMl, { timeout: 15_000 }).toBe(250);
+    await expect.poll(() => enviados[enviados.length - 1].aguaMl, { timeout: 15_000 }).toBe(0);
+    expect(enviados[enviados.length - 1].registros?.map((r) => r.ml)).toEqual([]);
     expect(new Set(enviados.map((r) => r.id)).size).toBe(1);
     expect(enviados[enviados.length - 1].data).toBe('2026-10-19');
 
     // Outro dia: o chip do dia abre a água dele, que é outro registro.
     await page.getByRole('radio', { name: 'Água, 18/10' }).click();
     await expect(page.getByRole('heading', { name: 'Água em 18/10' })).toBeVisible();
-    await page.getByRole('button', { name: 'Mais um copo' }).click();
-    await expect(page.getByText('0,25 L de 3,0 L')).toBeVisible();
+    await page.getByRole('button', { name: COPO }).click();
+    await expect(page.getByText('250 ml de 3,00 L')).toBeVisible();
     await expect.poll(() => enviados.some((r) => r.data === '2026-10-18'), { timeout: 15_000 }).toBe(true);
     expect(enviados.find((r) => r.data === '2026-10-18')?.id).not.toBe(enviados[0].id);
     // O ✓ do chip diz que o dia tem registro.
@@ -83,33 +86,40 @@ for (const largura of [390, 1280]) {
 }
 
 test('Início: cartão compacto de hoje com o que já está no servidor', async ({ page }) => {
-  const servidor: AguaRegistrada[] = [{ data: '2026-10-19', aguaMl: 1500 }];
+  const servidor: AguaRegistrada[] = [{ data: '2026-10-19', aguaMl: 1500, registros: [] }];
   const { errosDaPagina } = await abrirComoAluno(page, 390, { 'GET /aluno/agua': { corpo: servidor } }, '/aluno');
   await expect(page.getByRole('heading', { name: 'Água de hoje' })).toBeVisible();
-  await expect(page.getByText('1,5 L de 3,0 L')).toBeVisible();
-  await expect(page.getByText('6 copos')).toBeVisible();
+  await expect(page.getByText('1,50 L de 3,00 L')).toBeVisible();
+  await expect(page.getByText('Meta definida pelo seu treinador')).toBeVisible();
   // Mesmo no Início os botões ficam embaixo dos números (nunca ao lado).
   await esperarEmpilhada(page);
-  // Compacto: sem os outros dias.
+  // Compacto: sem os outros dias, sem "Outro valor" e sem a lista do dia.
   await expect(page.getByRole('radio', { name: /Água, 18\/10/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Outro valor' })).toHaveCount(0);
   // O botão do treino de hoje continua à vista na primeira tela do celular.
   expect(errosDaPagina).toEqual([]);
 });
 
-test('sem "Água por dia" na dieta o cartão não aparece', async ({ page }) => {
+// Mudou de propósito em 18/12 (docs/planos/agua-recipientes-18-12.md): sem "Água por dia" o cartão aparece (a meta do
+// aluno pode valer); sem nenhuma meta, sem barra e com o convite para definir a dele.
+test('sem "Água por dia" na dieta o cartão aparece sem barra e convida a definir a meta', async ({ page }) => {
   await abrirComoAluno(page, 390, {}, '/aluno', null);
   await expect(page.getByText('Seu treinador ainda não publicou um plano alimentar.')).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Dieta, 4 refeições/ })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Água de hoje' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Água de hoje' })).toBeVisible();
+  await expect(page.getByText('0 ml', { exact: true })).toBeVisible();
   await page.goto('/aluno/dieta');
   await expect(page.getByRole('heading', { name: 'Dieta', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Água de hoje' })).toHaveCount(0);
+  const cartao = cartaoDaAgua(page);
+  await expect(cartao.getByText('Sem meta de água')).toBeVisible();
+  await expect(cartao.getByRole('progressbar')).toHaveCount(0);
+  await expect(cartao.getByRole('link', { name: 'Definir minha meta' })).toBeVisible();
 });
 
 test('sem internet a água fica na fila e a Conta mostra que está aguardando envio', async ({ page }) => {
   await abrirComoAluno(page, 1280, { 'POST /aluno/agua': erroApi(503, 'Servidor fora do ar.') }, '/aluno/dieta');
-  await page.getByRole('button', { name: 'Mais um copo' }).click();
-  await expect(page.getByText('0,25 L de 3,0 L')).toBeVisible();
+  await page.getByRole('button', { name: COPO }).click();
+  await expect(page.getByText('250 ml de 3,00 L')).toBeVisible();
   await page.getByRole('link', { name: 'Conta' }).first().click();
   // Conta (04/12): o estado vem no selo da Sincronização ("Sem conexão — 1 salvo no aparelho"), sem a frase de antes.
   await expect(page.getByText(/aguardando envio|salvo no aparelho/).first()).toBeVisible({ timeout: 15_000 });
@@ -186,8 +196,7 @@ for (const largura of [390, 1280]) {
 }
 
 // Item 7 da Água (27/11): o cartão "Água de hoje" do aluno usa o azul-água do token (`PALETA_DA_AGUA`, o mesmo do gráfico da
-// ficha) na gota, na barra e na borda dos botões; o número fica na cor do texto. A borda é conferida no "+" (o "−" com 0 copos
-// fora do Início leva o motivo, e aí o `Botao` põe o estilo no invólucro e mantém a borda cinza do desabilitado).
+// ficha) na gota, na barra e na borda dos botões de somar; o número fica na cor do texto.
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 const cartaoDaAgua = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Água de hoje' }) });
 const comTema = (page: Page, tema: 'ESCURO' | 'CLARO') =>
@@ -199,7 +208,7 @@ for (const [tema, variante] of [['ESCURO', 'escuro'], ['CLARO', 'claro']] as con
       await comTema(page, tema);
       const { errosDaPagina } = await abrirComoAluno(page, 1280, { 'GET /aluno/agua': { corpo: [{ data: '2026-10-19', aguaMl: 1500 }] } }, caminho);
       const cartao = cartaoDaAgua(page);
-      await expect(cartao.getByText('1,5 L de 3,0 L')).toBeVisible();
+      await expect(cartao.getByText('1,50 L de 3,00 L')).toBeVisible();
       const lido = await cartao.evaluate((el) => {
         const gota = Array.from(el.querySelectorAll('svg')).find((s) => !s.closest('[role="button"], button'))!;
         const traco = gota.querySelector('path, circle, line') ?? gota;
@@ -209,7 +218,7 @@ for (const [tema, variante] of [['ESCURO', 'escuro'], ['CLARO', 'claro']] as con
           numero: getComputedStyle(el.querySelector('[aria-live="polite"] > div')!).color,
         };
       });
-      const borda = await cartao.getByRole('button', { name: 'Mais um copo' }).evaluate((b) => getComputedStyle(b).borderTopColor);
+      const borda = await cartao.getByRole('button', { name: COPO }).evaluate((b) => getComputedStyle(b).borderTopColor);
       const agua = rgb(PALETA_DA_AGUA[variante]);
       expect(lido).toEqual({ gota: agua, barra: agua, numero: lido.numero });
       expect(borda).toBe(agua);
@@ -238,8 +247,8 @@ for (const largura of [1280, 1920]) {
           const page = await contexto.newPage();
           await comTema(page, tema);
           await abrirComoAluno(page, largura, { 'GET /aluno/agua': { corpo: registros } }, caminho);
-          await expect(cartaoDaAgua(page).getByText(/ L de 3,0 L$/)).toBeVisible();
-          if (registros.length) await expect(cartaoDaAgua(page).getByText('Nada marcado neste dia')).toHaveCount(0);
+          await expect(cartaoDaAgua(page).getByText(/ de 3,00 L$/)).toBeVisible();
+          if (registros.length) await expect(cartaoDaAgua(page).getByText('0 ml de 3,00 L')).toHaveCount(0);
           await page.waitForTimeout(500);
           await cartaoDaAgua(page).screenshot({ path: `${pasta}/agua-${aba}-${nome}-${largura}-${tema.toLowerCase()}.png` });
           await contexto.close();

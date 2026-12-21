@@ -27,7 +27,8 @@ public class CatalogoAlimento {
     @Column(name = "base_unidade", nullable = false)
     private String baseUnidade;
 
-    @Column(nullable = false)
+    /** Nula quando a fonte não traz energia ({@code NA} da TACO, o sal; V161). Ausente não vira zero. */
+    @Column(nullable = true)
     private BigDecimal kcal;
 
     /** Nulo quando a fonte só publicou a caloria (Batel Grill). Ausente não vira zero. */
@@ -43,6 +44,10 @@ public class CatalogoAlimento {
     /** Fibra (g por base): nula quando a fonte não analisou ou não traz. Ausente não vira zero. */
     @Column(nullable = true)
     private BigDecimal fibra;
+
+    /** Sódio (mg por base, V161): nulo = sem dado; {@code Tr} = 0 com {@code sodio} em {@code tracos}. */
+    @Column(nullable = true)
+    private BigDecimal sodio;
 
     @Column(name = "gramas_por_unidade")
     private BigDecimal gramasPorUnidade;
@@ -111,6 +116,10 @@ public class CatalogoAlimento {
 
     public BigDecimal getFibra() {
         return fibra;
+    }
+
+    public BigDecimal getSodio() {
+        return sodio;
     }
 
     public BigDecimal getGramasPorUnidade() {

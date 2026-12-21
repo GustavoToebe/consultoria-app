@@ -8,7 +8,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Só descreve os registros da própria consultoria e do aluno; não interpreta os números. */
 @Service
@@ -20,6 +25,27 @@ public class ResumoPeriodoService {
         this.execucoes = execucoes;
         this.pesos = pesos;
     }
+    /** A janela dos dias com treino de uma ocorrência; {@code chave} é o que o chamador usa para achar a resposta. */
+    public record Janela(UUID chave, UUID alunoId, LocalDate de, LocalDate ate) { }
+
+    /**
+     * Dias com treino de várias ocorrências (a lista de atualizações): uma leitura só para todos os alunos da página, no menor
+     * período que cobre as janelas, e a contagem de cada janela em memória. Mesma conta de {@link #calcular}: dias distintos com série concluída.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, Long> diasComTreino(List<Janela> janelas) {
+        if (janelas.isEmpty()) return Map.of();
+        LocalDate de = janelas.stream().map(Janela::de).min(LocalDate::compareTo).orElseThrow();
+        LocalDate ate = janelas.stream().map(Janela::ate).max(LocalDate::compareTo).orElseThrow();
+        Map<UUID, Set<LocalDate>> porAluno = execucoes.diasComTreino(janelas.stream().map(Janela::alunoId).distinct().toList(), de, ate).stream()
+                .collect(Collectors.groupingBy(ExecucaoSerieRepository.DiaComTreino::alunoId, Collectors.mapping(ExecucaoSerieRepository.DiaComTreino::data, Collectors.toSet())));
+        Map<UUID, Long> dias = new HashMap<>();
+        for (Janela j : janelas) {
+            dias.put(j.chave(), porAluno.getOrDefault(j.alunoId(), Set.of()).stream().filter(d -> !d.isBefore(j.de()) && !d.isAfter(j.ate())).count());
+        }
+        return dias;
+    }
+
     @Transactional(readOnly = true)
     public Resumo calcular(UUID alunoId, LocalDate inicio, LocalDate fim) {
         long dias = inicio == null || fim == null ? 0 : execucoes.findByAlunoIdAndDataBetweenOrderByDataDesc(alunoId, inicio, fim)

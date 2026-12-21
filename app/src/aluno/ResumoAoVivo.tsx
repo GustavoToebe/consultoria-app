@@ -65,7 +65,7 @@ function FaixaDoResumo({ sessao, registroDe, duracao, metodologia }: Props & { d
         // O relógio não é região viva: o leitor de tela lê o valor (em minutos) quando o foco chega, sem anunciar cada segundo.
         <View key={i.rotulo} style={estilos.item} accessible accessibilityLabel={i.falado}>
           <Texto variante="pequeno" numberOfLines={1}>{i.rotulo}</Texto>
-          <Texto numerico numberOfLines={1} style={[estilos.valor, i.tempo && duracao !== null ? { fontFamily: fontes.monoSemi, color: cores.acao } : { color: cores.texto }]}>
+          <Texto numberOfLines={1} style={[estilos.valor, i.tempo && duracao !== null ? { color: cores.acao } : { color: cores.texto }]}>
             {i.valor}
           </Texto>
         </View>
@@ -105,5 +105,5 @@ export function useDuracaoAoVivo(versaoId: string, sessaoUid: string, data: stri
 const estilos = StyleSheet.create({
   faixa: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   item: { flex: 1, minWidth: 0, gap: 2 },
-  valor: { fontFamily: fontes.semi, fontSize: 18, lineHeight: 24 },
+  valor: { fontFamily: fontes.semi, fontVariant: ['tabular-nums'], fontSize: 18, lineHeight: 24 },
 });

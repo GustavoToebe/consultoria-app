@@ -9,7 +9,7 @@ import { pngDeCor } from './imagens-falsas';
  * Folha "Escolher exercício" (trocar e adicionar, item 9 de 27/11) igual à Biblioteca › Exercícios: a mesma linha (miniatura,
  * nome, "● Modalidade · Grupo", ícones), a legenda, o painel de filtros (grupo em vários chips com a contagem, modalidade,
  * vídeo e imagem; "Mostrar N exercícios"), o pré-filtro da troca pelo grupo do atual (chip que se tira), a linha "Atual",
- * o teclado (↑↓ e Enter na lista a partir da busca) e a linha "Usar “…” como exercício manual" quando a busca não acha nada.
+ * o teclado (↑↓ e Enter na lista a partir da busca) e a linha "Criar “…”" quando a busca não acha nada.
  * Só dados fictícios. Capturas com `E2E_CAPTURAS`.
  */
 const BASE = process.env.E2E_CAPTURAS;
@@ -41,33 +41,37 @@ const LISTA: Exercicio[] = [
   ex(17, 'Supino inclinado fictício', 'Peito', 'LIVRE', { equipamento: 'Halteres' }),
 ];
 
-async function preparar(page: Page, largura: number, tema: Tema, extra: RespostasApi) {
+async function preparar(page: Page, largura: number, tema: Tema, extra: RespostasApi, alteraBiblioteca = true) {
   await page.setViewportSize({ width: largura, height: largura >= 1920 ? 1080 : largura >= 1280 ? 900 : 844 });
   await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
   await page.route('**/catalogo/exercicios/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: FOTO }));
   return simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'BIBLIOTECA_LER', 'BIBLIOTECA_ALTERAR', 'MODELO_LER', 'MODELO_ALTERAR'] })),
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, ...(alteraBiblioteca ? ['BIBLIOTECA_LER', 'BIBLIOTECA_ALTERAR'] : []), 'MODELO_LER', 'MODELO_ALTERAR'] })),
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     ...extra,
   });
 }
 
 /** Editor de modelo com o supino da biblioteca na sessão (para trocar) e o botão de adicionar. */
-async function abrirEditor(page: Page, largura: number, tema: Tema = 'ESCURO', exercicios: RespostasApi[string] = { corpo: LISTA }) {
+async function abrirEditor(page: Page, largura: number, tema: Tema = 'ESCURO', exercicios: RespostasApi[string] = { corpo: LISTA }, alteraBiblioteca = true) {
   const conteudo = { sessoes: [{ uid: 's1', nome: 'Treino A', exercicios: [exercicioDoPlano('x1', { exercicioId: SUPINO.id, nome: SUPINO.nome, modalidade: 'LIVRE', series: [serie('a')] })] }] };
   const modelo = { id: ID, tipo: 'SESSAO_TREINO', nome: 'Dia de treino', descricao: null, conteudo, ordem: 0, pastaId: null, versao: 1 };
   const api = await preparar(page, largura, tema, {
     'GET /exercicios': exercicios,
+    'GET /exercicios/similares': { corpo: [] },
+    'POST /exercicios': (pedido, route) => json(route, {
+      ...ex(99, 'Flexão diamante', null, 'LIVRE'), ...(pedido.corpo as object), criadoNaMontagem: true,
+    }),
     [`GET /receitas/${ID}`]: { corpo: modelo },
     [`PUT /receitas/${ID}`]: (pedido, route) => json(route, { ...modelo, conteudo: pedido.corpo, versao: 2 }),
-  });
+  }, alteraBiblioteca);
   await page.goto(`/treinador/planejamento/modelo/${ID}/editar`);
   await expect(page.getByRole('button', { name: 'Adicionar exercício' }).first()).toBeVisible();
   return api;
 }
 
 const folhaDe = (page: Page) => page.getByRole('dialog', { name: 'Escolher exercício' });
-const opcoes = (page: Page) => folhaDe(page).getByRole('listbox').getByRole('option');
+const opcoes = (page: Page) => folhaDe(page).getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ });
 /**
  * O painel "Filtros de exercícios" da folha de escolher (item 10 de 28/11): abaixo de 1024 é a etapa de sempre (a folha
  * troca de nome); de 1024 em diante é a região com esse nome dentro da mesma folha (por cima da lista até 1439, ao lado a
@@ -123,7 +127,7 @@ for (const largura of [1280, 390]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`adicionar: sem resultado a última linha é "Usar “…” como exercício manual"; erro e vazio (${largura} px)`, async ({ page }) => {
+  test(`adicionar: sem resultado a última linha é "Criar “…”"; erro e vazio (${largura} px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrirEditor(page, largura);
     await page.getByRole('button', { name: 'Adicionar exercício' }).first().click();
     const folha = folhaDe(page);
@@ -137,16 +141,42 @@ for (const largura of [1280, 390]) {
     await expect(folha.getByRole('button', { name: 'Adicionar 2 exercícios' })).toBeEnabled();
     await busca.fill('Flexão diamante');
     await expect(folha.getByText('Nenhum exercício com “Flexão diamante” na biblioteca.')).toBeVisible();
-    await expect(opcoes(page)).toHaveCount(1);
-    await expect(folha.getByText('Usar “Flexão diamante” como exercício manual', { exact: true })).toBeVisible();
+    await expect(opcoes(page)).toHaveCount(0);
+    await expect(folha.getByText('Criar “Flexão diamante”', { exact: true })).toBeVisible();
     await captura(page, `adicionar-sem-resultado-${largura}-escuro`);
-    await opcoes(page).first().click();
+    await folha.getByRole('option', { name: 'Criar “Flexão diamante”' }).click();
+    const criar = page.getByRole('dialog', { name: 'Criar exercício' });
+    await expect(criar.getByRole('textbox', { name: 'Nome' })).toHaveValue('Flexão diamante');
+    await criar.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(busca).toHaveValue('Flexão diamante');
+    await folha.getByRole('option', { name: 'Criar “Flexão diamante”' }).click();
+    await criar.getByRole('button', { name: 'Salvar na biblioteca' }).click();
     await expect(folha).toHaveCount(0);
     for (const nome of ['Crucifixo na máquina fictício', 'Agachamento livre fictício', 'Flexão diamante']) await expect(page.getByText(nome).first()).toBeVisible();
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+test('montagem sem escrita na biblioteca usa o exercício só no modelo', async ({ page }) => {
+  await abrirEditor(page, 390, 'ESCURO', { corpo: LISTA }, false);
+  let postou = false;
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/exercicios')) postou = true;
+  });
+  await page.getByRole('button', { name: 'Adicionar exercício' }).first().click();
+  const folha = folhaDe(page);
+  await folha.getByRole('textbox', { name: 'Buscar na biblioteca' }).fill('Flexão local fictícia');
+  await folha.getByRole('option', { name: 'Criar “Flexão local fictícia”' }).click();
+  const criar = page.getByRole('dialog', { name: 'Criar exercício' });
+  await expect(criar.getByText('Fica salvo só aqui no plano.')).toBeVisible();
+  await expect(criar.getByText('Dá para completar depois na Biblioteca.')).toHaveCount(0);
+  await criar.getByRole('textbox', { name: 'Instruções' }).fill('Instrução fictícia');
+  await criar.getByRole('button', { name: 'Usar só neste treino' }).click();
+  await expect(folha).toHaveCount(0);
+  await expect(page.getByText('Flexão local fictícia').first()).toBeVisible();
+  expect(postou).toBe(false);
+});
 
 test('adicionar: erro da API com "Tentar de novo" e a biblioteca vazia ainda deixam usar o nome digitado', async ({ page }) => {
   let falhar = true;
@@ -162,7 +192,7 @@ test('adicionar: erro da API com "Tentar de novo" e a biblioteca vazia ainda dei
   await folha.getByRole('button', { name: /Tentar de novo/ }).click();
   await expect(folha.getByText(/A biblioteca está vazia/)).toBeVisible();
   await folha.getByRole('textbox', { name: 'Buscar na biblioteca' }).fill('Burpee');
-  await expect(folha.getByText('Usar “Burpee” como exercício manual', { exact: true })).toBeVisible();
+  await expect(folha.getByText('Criar “Burpee”', { exact: true })).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -248,7 +278,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('region', { name: 'Filtros de exercícios' })).toHaveCount(0);
       await folhaDe(page).getByRole('textbox', { name: 'Buscar na biblioteca' }).fill('Flexão diamante');
-      await expect(folhaDe(page).getByText('Usar “Flexão diamante” como exercício manual', { exact: true })).toBeVisible();
+      await expect(folhaDe(page).getByText('Criar “Flexão diamante”', { exact: true })).toBeVisible();
       await captura(page, `adicionar-sem-resultado-${largura}-${t}`);
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await abrirBiblioteca(page, largura, tema);

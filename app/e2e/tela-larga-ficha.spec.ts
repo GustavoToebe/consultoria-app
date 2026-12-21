@@ -151,6 +151,7 @@ async function abrir(page: Page, largura: number, aba: string, opcoes: { tamanho
     [`GET /alunos/${ID}/execucoes`]: { corpo: DIAS },
     [`GET /alunos/${ID}/mobilidade/registros`]: { corpo: [] },
     [`GET /alunos/${ID}/agua`]: { corpo: ['2026-10-13', '2026-10-14', '2026-10-15', '2026-10-17', '2026-10-18'].map((data, i) => ({ data, aguaMl: 1500 + i * 400 })) },
+    [`GET /alunos/${ID}/marcacoes-da-dieta`]: { corpo: { ativa: true, dias: [] } },
     [`GET /alunos/${ID}/sessoes-concluidas`]: {
       corpo: {
         totalConcluidos: 4,
@@ -296,13 +297,14 @@ const TRES_COLUNAS = [
   // "Redes sociais" aparece sempre desde 01/12 ("Nenhuma rede informada" sem rede), logo abaixo do Contato.
   ['Identificação', 'Contato e endereço', 'Redes sociais', 'Objetivo e observações'],
   ['Plano contratado', 'Histórico de lesões'],
-  ['Configuração do acompanhamento', 'Acesso ao app', 'Anamnese'],
+  ['Configuração do acompanhamento', 'Acesso ao app'],
 ];
 
 /**
  * O formulário de "Editar dados" com a aba em três colunas (D4, 08/12; `dominio/colunasDaFicha.arranjoDoFormulario`): os cinco
  * cartões numa linha com a aba de `5 × 480 + 4 × 24` px ou mais (3440), senão em duas (Identificação, Contato e Redes |
- * Acompanhamento e Objetivo). Cada linha: mesmo topo, mesma altura e de uma borda da aba à outra (as da leitura). Numa linha só
+ * Acompanhamento e Objetivo). Cada linha: mesmo topo e de uma borda da aba à outra (as da leitura); cada cartão na altura do
+ * próprio conteúdo (15/12, 4.10: antes todos com a altura do mais alto, com até 389 px vazios por dentro). Numa linha só
  * as larguras ficam iguais com folga de poucos px (a linha divide 3:2 entre os dois grupos, e os vãos de dentro não entram na conta).
  */
 async function formularioEmLinhas(page: Page, aba: { esquerda: number; direita: number }, cartoes = CARTOES_DO_FORMULARIO) {
@@ -313,7 +315,6 @@ async function formularioEmLinhas(page: Page, aba: { esquerda: number; direita: 
       const caixas = await Promise.all(linha.map((t) => caixaDe(cartaoCom(page, t))));
       for (const [k, c] of caixas.entries()) {
         expect(Math.abs(c.y - caixas[0].y)).toBeLessThanOrEqual(1);
-        expect(Math.abs(c.height - caixas[0].height)).toBeLessThanOrEqual(1);
         if (k) expect(Math.abs(c.x - (caixas[k - 1].x + caixas[k - 1].width) - 24)).toBeLessThanOrEqual(1);
         // Os cinco com a mesma largura (sem o cartão do objetivo, o do acompanhamento fica com a parte dos dois).
         if (umaLinha && caixas.length === 5) expect(Math.abs(c.width - caixas[0].width)).toBeLessThanOrEqual(6);
@@ -363,12 +364,18 @@ for (const largura of [2560, 3440]) {
       expect(Math.abs(editar.x + editar.width - (ultima.x + ultima.width))).toBeLessThanOrEqual(1);
       // As bordas da aba na leitura (a 1ª e a 3ª coluna), a régua da edição.
       aba = { esquerda: colunas[0][0].x, direita: ultima.x + ultima.width };
+      // A Anamnese embaixo das três (15/12), 24 px abaixo da mais alta, na largura delas somada (sem o teto de cada coluna).
+      const anamnese = await caixaDe(cartaoCom(page, 'Anamnese'));
+      const fundo = Math.max(...colunas.map((c) => c.at(-1)!.y + c.at(-1)!.height));
+      expect(Math.abs(anamnese.y - fundo - 24)).toBeLessThanOrEqual(1);
+      expect(Math.abs(anamnese.x - aba.esquerda)).toBeLessThanOrEqual(1);
+      expect(Math.abs(anamnese.x + anamnese.width - aba.direita)).toBeLessThanOrEqual(1);
     });
     // A coluna do meio é a mais larga (1,2): as lesões continuam em tabela já em 2560.
     await expect(page.getByRole('table', { name: 'Lesões' })).toHaveCount(1);
     await semRolagemHorizontal(page);
 
-    // Editando (D4, 08/12): os cinco cartões do formulário em linhas da mesma altura que ocupam a aba (antes o formulário parava
+    // Editando (D4, 08/12): os cinco cartões do formulário em linhas que ocupam a aba, cada um na altura do conteúdo (15/12) (antes o formulário parava
     // no teto do editor de campos, 1400, e o vão do meio seguia o da leitura; as duas conferências saíram com esse desenho).
     // Os blocos das colunas continuam montados (não buscam de novo).
     await page.getByRole('button', { name: 'Editar dados' }).click();
@@ -539,7 +546,8 @@ for (const largura of LARGURAS) {
   // Acompanhamento (11/12, pilhas equilibradas como a Evolução): Evolução das respostas abre a direita; abaixo de 2560,
   // Frequência e Água continuam dividindo a linha das contagens.
   for (const [aba, esquerda, direita, aoLado] of [
-    ['acompanhamento', 'Frequência e mobilidade', 'Evolução das respostas', 'Água'],
+    // Desde 18/12 o cartão "Adesão da dieta" entra no fim da lista e a alvenaria equilibra de novo: a Água abre a direita.
+    ['acompanhamento', 'Frequência e mobilidade', 'Água', 'Água'],
     ['evolucao', 'Peso', 'Avaliação física', 'Avaliação física'],
   ] as const) {
     test(`${largura} px: ${aba} em duas pilhas só a partir de 2560`, async ({ page }) => {

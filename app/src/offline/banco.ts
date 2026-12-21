@@ -37,14 +37,18 @@ export const nomeDoBanco = (usuarioId: string) => `treinos-${usuarioId}.db`;
  * 6: colunas `nome`, `inicio_em` e `esforco` em `sessao_concluida`; tabelas `nota_de_exercicio` (nota por exercício e dia, na
  *    mesma fila de envio) e `midia_pendente` (fotos e vídeo do treino, fila própria que espera a sessão concluída ser aceita).
  * 7: colunas `placas` e `peso_da_placa_kg` em `registro` (série feita em placas, docs/planos/placas-no-aluno.md).
+ * 8: tabela `marcacao_da_dieta` (refeições marcadas no dia, na mesma fila de envio; um registro por dia).
+ * 9: `marcacao_da_dieta` refeita sem a coluna `marcados` (marcação por alimento, que a versão 8 chegou a criar antes de virar
+ *    por refeição): aparelho que já tinha a tabela antiga a perdia a coluna `refeicoes_marcadas` e a área do aluno quebrava.
+ * 10: coluna `registros` em `agua_do_dia` (as marcações do dia em JSON; nula = dia gravado antes delas, docs/planos/agua-recipientes-18-12.md).
  */
-export const VERSAO_ESQUEMA = 7;
+export const VERSAO_ESQUEMA = 10;
 
 /**
  * Esquema local. `kv` guarda documentos que só são lidos inteiros (pacote do plano, dieta);
  * `registro` é a fila de envio, com a mesma chave única do servidor (versão, série, dia);
  * `registro_mobilidade` é a mesma fila para a mobilidade (versão, item, dia), em tabela própria;
- * `sessao_concluida` é a mesma fila para o treino concluído (versão, sessão, dia); `agua_do_dia`, para a água (dia);
+ * `sessao_concluida` é a mesma fila para o treino concluído (versão, sessão, dia); `agua_do_dia`, para a água (dia); `marcacao_da_dieta`, para a marcação da dieta (dia);
  * `inicio_do_treino` não é fila.
  * Tudo é `create ... if not exists`: subir a versão do esquema é só acrescentar o que falta (banco antigo ganha a
  * tabela nova na próxima abertura, sem perder o que já tinha).
@@ -141,11 +145,22 @@ const ESQUEMA = `
     id text primary key,
     data text not null unique,
     agua_ml integer not null,
+    registros text,
     alterado_em text not null,
     situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')),
     motivo text
   );
   create index if not exists ix_agua_do_dia_situacao on agua_do_dia (situacao, alterado_em);
+  create table if not exists marcacao_da_dieta (
+    id text primary key,
+    data text not null unique,
+    refeicoes_marcadas text not null,
+    refeicoes text not null,
+    alterado_em text not null,
+    situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')),
+    motivo text
+  );
+  create index if not exists ix_marcacao_da_dieta_situacao on marcacao_da_dieta (situacao, alterado_em);
   create table if not exists inicio_do_treino (
     chave text primary key,
     data text not null,
@@ -169,6 +184,7 @@ const COLUNAS_NOVAS: readonly { tabela: string; coluna: string; tipo: string }[]
   { tabela: 'sessao_concluida', coluna: 'nome', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'inicio_em', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'esforco', tipo: 'integer' },
+  { tabela: 'agua_do_dia', coluna: 'registros', tipo: 'text' },
 ];
 
 /**
@@ -179,6 +195,9 @@ export async function prepararEsquema(banco: BancoSql): Promise<void> {
   const linha = await banco.primeiro<{ user_version: number }>('pragma user_version');
   if ((linha?.user_version ?? 0) >= VERSAO_ESQUEMA) return;
   await banco.transacao(async (t) => {
+    // A marcação por alimento nunca foi usada em produção e não tem como virar por refeição: a tabela antiga sai e nasce a nova.
+    const marcacao = await t.todos<{ name: string }>('pragma table_info(marcacao_da_dieta)');
+    if (marcacao.length > 0 && !marcacao.some((c) => c.name === 'refeicoes_marcadas')) await t.executar('drop table marcacao_da_dieta');
     await t.executar(ESQUEMA);
     for (const { tabela, coluna, tipo } of COLUNAS_NOVAS) {
       const existentes = await t.todos<{ name: string }>(`pragma table_info(${tabela})`);

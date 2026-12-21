@@ -95,6 +95,7 @@ jest.mock('../../ui/ArrasteDaLista', () => ({
 const mockAvisar = jest.fn();
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
 // A folha de substituto (busca da biblioteca) puxa o AsyncStorage pelo Passeio; aqui ela nunca abre.
+jest.mock('./FolhaCriarAlimento', () => ({ FolhaCriarAlimento: () => null }));
 jest.mock('./FolhaAlimentos', () => ({ FolhaAlimentos: () => null }));
 jest.mock('./FolhaMedidaCaseira', () => ({ FolhaMedidaCaseira: () => null }));
 jest.mock('../biblioteca/AbaAlimentos', () => ({ UNIDADES: [{ valor: 'g', rotulo: 'g' }, { valor: 'ml', rotulo: 'ml' }, { valor: 'un', rotulo: 'un' }] }));

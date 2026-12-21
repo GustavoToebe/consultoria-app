@@ -13,8 +13,8 @@ jest.mock('../components/ui/label', () => ({
 }));
 // O campo de digitar vira um `TextInput` com o nome acessível e o valor: o que o teste confere é o que chega a ele.
 jest.mock('./Campo', () => ({
-  Campo: (p: { rotuloAcessivel?: string; rotulo: string; valor: string; aoMudar: (t: string) => void }) =>
-    require('react').createElement(require('react-native').TextInput, { accessibilityLabel: p.rotuloAcessivel ?? p.rotulo, value: p.valor, onChangeText: p.aoMudar }),
+  Campo: (p: { rotuloAcessivel?: string; rotulo: string; valor: string; placeholder?: string; aoMudar: (t: string) => void }) =>
+    require('react').createElement(require('react-native').TextInput, { accessibilityLabel: p.rotuloAcessivel ?? p.rotulo, value: p.valor, placeholder: p.placeholder, onChangeText: p.aoMudar }),
   MensagemDeErro: ({ erro }: { erro: string }) => require('react').createElement(require('react-native').Text, null, erro),
 }));
 jest.mock('./Folha', () => ({ Folha: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children) }));
@@ -82,13 +82,15 @@ describe('CampoDeTelefone', () => {
     expect(c.numero().props.value).toBe('981123456');
   });
 
-  it('escolher o país com o campo vazio guarda o país; digitar depois grava com o DDI', () => {
+  it('escolher o país com o campo vazio guarda o país, adapta o placeholder e digitar depois grava com o DDI', () => {
     const c = montar();
+    expect(c.numero().props.placeholder).toBe('DDD + número');
     Renderer.act(() => c.pais().props.onPress());
     const paraguai = c.raiz.root.find((x) => x.props.role === 'option' && x.props.accessibilityLabel === 'Paraguai, +595');
     Renderer.act(() => paraguai.props.onPress());
     expect(c.gravado()).toBe('');
     expect(c.pais().props.accessibilityLabel).toBe('País: Paraguai +595. Escolher.');
+    expect(c.numero().props.placeholder).toBe('Número');
     Renderer.act(() => c.numero().props.onChangeText('981123456'));
     expect(c.gravado()).toBe('+595 981123456');
   });

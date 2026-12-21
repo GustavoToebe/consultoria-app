@@ -64,6 +64,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.agenda.AvisosDeCompromissoService avisosDeCompromisso;
     private final br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas;
     private final br.com.treinos.api.agua.AguaDoDiaService agua;
+    private final br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta;
     private final br.com.treinos.api.push.PushService push;
     private final br.com.treinos.api.comunidade.ComunidadeService comunidade;
     private final AlunoRepository alunosRepositorio;
@@ -89,6 +90,7 @@ public class ExportacaoService {
                              br.com.treinos.api.agenda.AvisosDeCompromissoService avisosDeCompromisso,
                              br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas,
                              br.com.treinos.api.agua.AguaDoDiaService agua,
+                             br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta,
                              br.com.treinos.api.push.PushService push,
                              br.com.treinos.api.comunidade.ComunidadeService comunidade, AlunoRepository alunosRepositorio,
                              br.com.treinos.api.tags.TagsDeAlunoService tags,
@@ -109,6 +111,7 @@ public class ExportacaoService {
         this.comunidade = comunidade;
         this.push = push;
         this.agua = agua;
+        this.marcacoesDaDieta = marcacoesDaDieta;
         this.agenda = agenda;
         this.avisosDeCompromisso = avisosDeCompromisso;
         this.avaliacoesFisicas = avaliacoesFisicas;
@@ -225,10 +228,16 @@ public class ExportacaoService {
                 "regrasDeAtencao", omitidas, () -> atencao.excecoesParaExportar(alunoId));
         // Pesquisa de satisfação (V142): as respostas dele (motivo e relato são dele), com a permissão que a equipe precisa para lê-las.
         var satisfacaoDoAluno = secao(AcessoAtual.pode("SATISFACAO_LER"), "satisfacao", omitidas, () -> satisfacao.exportar(alunoId));
+        // Alimentos marcados da dieta: dado de dieta, com a mesma permissão da rota da equipe (GET /alunos/{id}/marcacoes-da-dieta).
+        var marcacoes = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "marcacoesDaDieta", omitidas,
+                () -> marcacoesDaDieta.completoDoAluno(alunoId));
+        // Recipientes e meta de água (V165): mesma permissão da água; o texto do nome é do aluno.
+        var preferenciaDeAgua = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "preferenciaDeAgua", omitidas,
+                () -> agua.preferenciaParaExportar(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
-                tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno);
+                tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

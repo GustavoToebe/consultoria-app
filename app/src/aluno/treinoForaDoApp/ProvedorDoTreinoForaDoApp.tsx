@@ -8,6 +8,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from '../barra/TreinoEmAndamento';
+import { agendarLembreteDeTreinoEsquecido, cancelarLembreteDeTreinoEsquecido } from './lembreteDeTreinoEsquecido';
 import { aplicarPlanoDeNotificacoes, ouvirToqueDoTreino, removerNotificacoesDoTreino } from './notificacoes';
 import { permissaoNuncaPedida, useEstadoDaPermissao } from './permissao';
 
@@ -102,6 +103,18 @@ function ProvedorNoAndroid() {
       ouvinte.remove();
     };
   }, [usuarioId, emAndamento, permissaoLida, permitido, serie, terminaEm, preferencias, treino, inicioDoTreinoMs, volume, corDaMarca]);
+
+  // Lembrete local unico 90 min depois da ultima atividade do treino aberto; some ao concluir ou descartar.
+  const ultimaAtividade = em?.andamento ? (em.andamento.ultimaSerieEm ?? em.andamento.inicio) : null;
+  useEffect(() => {
+    if (!usuarioId || !permissaoLida) return;
+    const ms = ultimaAtividade ? Date.parse(ultimaAtividade) : NaN;
+    if (!emAndamento || Number.isNaN(ms)) {
+      void cancelarLembreteDeTreinoEsquecido().catch(() => undefined);
+      return;
+    }
+    if (permitido) void agendarLembreteDeTreinoEsquecido(ms).catch(() => undefined);
+  }, [usuarioId, emAndamento, permissaoLida, permitido, ultimaAtividade]);
 
   // Partida: com os registros já lidos e sem treino em andamento, tira de uma vez o que sobrou de antes (app morto no meio do
   // treino e reaberto dias depois, "Concluir treino" desligado pela consultoria). Antes de carregar apagaria a fixa do treino que

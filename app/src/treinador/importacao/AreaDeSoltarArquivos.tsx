@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { FORMATOS_E_LIMITES, FORMATOS_E_LIMITES_COM_IMAGEM } from '../../dominio/importacaoAssistida';
+import { MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -17,7 +18,7 @@ const WEB = Platform.OS === 'web';
  * celular não há arrastar: só os botões (WCAG 2.5.7: arrastar sempre tem o botão como alternativa). A área não é um
  * botão (os dois botões ficam dentro dela) e não lê arquivo nem fala com a API: só chama de volta.
  */
-export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, enviando, ocupado, comImagem = false, aviso }: {
+export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, enviando, ocupado, comImagem = false, aviso, bloqueada = false }: {
   aoEscolher: () => void;
   /** Só na web: os arquivos soltos sobre a área. */
   aoSoltar: (arquivos: File[]) => void;
@@ -32,13 +33,16 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, e
   comImagem?: boolean;
   /** Logo abaixo dos botões (o aviso de privacidade da leitura por imagem, 10/12). */
   aviso?: ReactNode;
+  /** Teste grátis: os dois botões desabilitados e soltar não faz nada (quem usa mostra o aviso com o motivo). */
+  bloqueada?: boolean;
 }) {
   const { cores } = useTema();
   const area = useRef<View>(null);
   const [sobreAArea, setSobreAArea] = useState(false);
   const soltarRef = useRef(aoSoltar);
-  const ocupadoRef = useRef(ocupado);
-  useEffect(() => { soltarRef.current = aoSoltar; ocupadoRef.current = ocupado; });
+  const travada = ocupado || bloqueada;
+  const ocupadoRef = useRef(travada);
+  useEffect(() => { soltarRef.current = aoSoltar; ocupadoRef.current = travada; });
 
   // O react-native-web não repassa os eventos de arrastar: vão direto no elemento, com limpeza (como na `AreaDeFoto`).
   // O contador evita o pisca do `dragleave` ao passar sobre os botões de dentro.
@@ -69,7 +73,7 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, e
     };
   }, []);
 
-  const destacada = sobreAArea && !ocupado;
+  const destacada = sobreAArea && !travada;
   return (
     <View ref={area} collapsable={false} testID="area-de-soltar"
       style={[estilos.area, { borderColor: destacada ? cores.acao : cores.bordaCampo, backgroundColor: destacada ? cores.acaoSuave : cores.superficie2 }]}>
@@ -79,8 +83,9 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, e
       </Texto>
       <LinhaDeAcoes style={estilos.botoes}>
         <Botao rotulo="Escolher arquivos" tipo="primario" Icone={FileUp} carregando={enviando}
-          desabilitado={ocupado && !enviando} motivo="Aguarde a ação em andamento terminar." aoTocar={aoEscolher} />
-        <Botao rotulo={colando ? 'Fechar o texto' : 'Colar texto'} tipo="secundario" Icone={FileText} aoTocar={aoColar} />
+          desabilitado={bloqueada || (ocupado && !enviando)} motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : 'Aguarde a ação em andamento terminar.'} aoTocar={aoEscolher} />
+        <Botao rotulo={colando ? 'Fechar o texto' : 'Colar texto'} tipo="secundario" Icone={FileText}
+          desabilitado={bloqueada} motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={aoColar} />
       </LinhaDeAcoes>
       {aviso}
       <Texto variante="pequeno" numerico style={estilos.centro}>{comImagem ? FORMATOS_E_LIMITES_COM_IMAGEM : FORMATOS_E_LIMITES}</Texto>

@@ -155,6 +155,15 @@ public class Consultoria {
     @Column(name = "whatsapp")
     private String whatsapp;
 
+    /**
+     * Consultoria em teste criada antes do cadastro com dados de cobrança obrigatórios (V159): o administrador vê o modal
+     * bloqueante até preencher os dados em {@code PUT /minha-conta/dados-cobranca}. Fora do bloqueio otimista para não conflitar
+     * com edição de marca.
+     */
+    @OptimisticLock(excluded = true)
+    @Column(name = "dados_cobranca_pendentes", nullable = false)
+    private boolean dadosCobrancaPendentes = false;
+
     @Column(name = "email_remetente_nome")
     private String emailRemetenteNome;
 
@@ -314,6 +323,21 @@ public class Consultoria {
         this.whatsapp = whatsapp;
         this.emailRemetenteNome = emailRemetenteNome;
         this.emailResponderPara = emailResponderPara;
+    }
+
+    /** Preenche o WhatsApp da consultoria apenas se ainda não houver um salvo. */
+    public void preencherWhatsappSeVazio(String whatsapp) {
+        if ((this.whatsapp == null || this.whatsapp.isBlank()) && whatsapp != null && !whatsapp.isBlank()) {
+            this.whatsapp = whatsapp;
+        }
+    }
+
+    public boolean isDadosCobrancaPendentes() {
+        return dadosCobrancaPendentes;
+    }
+
+    public void definirDadosCobrancaPendentes(boolean dadosCobrancaPendentes) {
+        this.dadosCobrancaPendentes = dadosCobrancaPendentes;
     }
 
     /** As oito redes, sempre com as oito chaves (valor nulo = não informada). */

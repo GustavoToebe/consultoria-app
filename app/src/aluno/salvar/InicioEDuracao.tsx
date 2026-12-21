@@ -18,6 +18,8 @@ interface Props {
   minutos: string;
   /** O aparelho sabia quando o treino começou (a ajuda muda). */
   inicioConhecido: boolean;
+  /** A duração veio dos horários das séries (treino sem cronômetro) e ainda é a que o app calculou. */
+  duracaoEstimada?: boolean;
   fimEstimado: string | null;
   erros: { inicio?: string; duracao?: string };
   refHora: Ref<TextInput>;
@@ -34,7 +36,7 @@ interface Props {
  * preenchidos, para a pessoa conferir que fazem sentido juntos.
  */
 export function InicioEDuracao({
-  data, dia, hora, minutos, inicioConhecido, fimEstimado, erros, refHora, refMinutos, aoMudarDia, aoMudarHora, aoMudarMinutos, aoEnviar,
+  data, dia, hora, minutos, inicioConhecido, duracaoEstimada, fimEstimado, erros, refHora, refMinutos, aoMudarDia, aoMudarHora, aoMudarMinutos, aoEnviar,
 }: Props) {
   const ajudaDaHora = hora === '' ? (inicioConhecido ? 'Deixe em branco se não quiser informar.' : 'Não sabemos quando começou. Preencha se lembrar.') : 'Horário de Brasília.';
   return (
@@ -46,7 +48,7 @@ export function InicioEDuracao({
           returnKeyType="done" onSubmitEditing={aoEnviar} />
         <Campo ref={refMinutos} numerico rotulo="Duração" valor={minutos} aoMudar={(t) => aoMudarMinutos(soMinutos(t))}
           keyboardType="number-pad" inputMode="numeric" autoComplete="off" maxLength={3} placeholder="—" sufixo="min" erro={erros.duracao}
-          ajuda={minutos === '' ? 'De 1 a 360 minutos. Deixe em branco se não souber.' : undefined}
+          ajuda={duracaoEstimada ? 'estimada pelos horários das séries' : minutos === '' ? 'De 1 a 360 minutos. Deixe em branco se não souber.' : undefined}
           returnKeyType="done" onSubmitEditing={aoEnviar} />
       </CamposEmLinha>
       {fimEstimado ? <Texto variante="suave" numerico accessibilityLiveRegion="polite">{fimEstimado}</Texto> : null}

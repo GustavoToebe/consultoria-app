@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Serie, Sessao } from '../src/api/tipos';
 import { AVISO_PRIMEIRA_VEZ_EM_PLACAS } from '../src/dominio/cargaEmPlacas';
-import { sessaoFalsa } from './aluno';
+import { abrirSerie, sessaoFalsa } from './aluno';
 import { ALUNO, json, type PedidoFalso } from './api-falsa';
 import {
   diaComExercicio, ELEVACAO, LEG, LISTA_DO_DIA, prepararAluno, semRolagemHorizontal, serieFeita, SUPINO, SUPINO_HALTERES, ultimoDaSerie, type OpcoesDoAluno,
@@ -251,7 +251,9 @@ for (const largura of [360, 390, 1366]) {
       await expect(minimizada(page)).toHaveAccessibleName(/^Carga de trabalho de hoje, 60 quilos, /);
       await minimizada(page).click();
       await expect(baseEmKg(page)).toBeVisible();
-      await expect(carga(page, 1)).toBeVisible();
+      // A série 1 é o aquecimento em % (só guia, sem campo desde 16/12): o campo de carga é o da WS, a série 2.
+      await abrirSerie(page, 2);
+      await expect(carga(page, 2)).toBeVisible();
       await semRolagemHorizontal(page);
       await capturar(page, `maquina-kg-seletor-${sufixo}`);
 
@@ -273,19 +275,63 @@ for (const largura of [360, 390, 1366]) {
   }
 }
 
+// ---- Hotfix de 18/12 (parte 2): cartão minimizado com "Alterar", peso da placa no cartão e rodapé sem cobrir a última série ----
+
+for (const largura of [360, 390, 430]) {
+  test(`(${largura} px) cartão em placas: botão "Alterar", aviso do peso dentro do cartão e rodapé sem cobrir a última série`, async ({ page }) => {
+    const api = await abrir(page, { largura, eu: { retornoHabilitado: true }, estado: { placas: [escolha(LEG, true, null)], dias: historico(60, { placas: 12, peso: 5 }) } });
+    await page.goto(exercicio('ex-leg'));
+    await expect(minimizada(page)).toBeVisible();
+    // O botão visível "Alterar" na linha minimizada; o aviso do peso nunca informado dentro do cartão (linha neutra + botão).
+    await expect(page.getByText('Alterar', { exact: true })).toBeVisible();
+    await expect(page.getByText('placa sem peso informado: conta como 5 kg', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Informar o peso da placa de Leg press', exact: true })).toBeVisible();
+    await expect(page.getByText(AVISO_PRIMEIRA_VEZ_EM_PLACAS, { exact: true })).toHaveCount(0);
+    await semRolagemHorizontal(page);
+    // Tocar na linha abre o stepper direto.
+    await minimizada(page).click();
+    await expect(baseEmPlacas(page)).toBeVisible();
+    await semRolagemHorizontal(page);
+    // O rodapé "Próximo" (≥ 44 de altura) não cobre a última série.
+    const ultima = page.getByTestId('serie-leg-bo');
+    await ultima.scrollIntoViewIfNeeded();
+    const proximo = page.getByRole('button', { name: /^Próximo: Supino reto/ });
+    await expect(proximo).toBeVisible();
+    const [a, b] = [await ultima.boundingBox(), await proximo.boundingBox()];
+    expect(b!.height).toBeGreaterThanOrEqual(44);
+    expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y + 1);
+    // No último exercício o rodapé vira "Concluir treino".
+    await page.goto(exercicio('ex-cor'));
+    const concluir = page.getByRole('button', { name: 'Concluir treino', exact: true });
+    await expect(concluir).toBeVisible();
+    const fim = page.getByTestId('serie-cor-2');
+    await fim.scrollIntoViewIfNeeded();
+    const [c, d] = [await fim.boundingBox(), await concluir.boundingBox()];
+    expect(d!.height).toBeGreaterThanOrEqual(44);
+    expect(c!.y + c!.height).toBeLessThanOrEqual(d!.y + 1);
+    await semRolagemHorizontal(page);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
 // ---- (a) Máquina: o seletor aparece, em kg e em placas, com e sem peso informado ----
 
 test('(a) máquina sem peso informado: seletor em kg, o bloco e as séries em kg; Placas mostra o aviso e passa tudo a placas', async ({ page }) => {
   const api = await abrir(page, { estado: { placas: [escolha(LEG, false, null)], dias: historico(60) } });
   await page.goto(exercicio('ex-leg'));
   await expect(modo(page).getByRole('radio', { name: 'kg' })).toBeChecked();
+  // Sanfona (15/12): a WS fica fechada com o aquecimento pendente; aberta, continua aberta ao trocar o modo.
+  await abrirSerie(page, 2);
   await expect(carga(page, 2)).toBeVisible();
   await expect(minimizada(page)).toHaveAccessibleName('Carga de trabalho de hoje, 60 quilos, igual a 12 de outubro, expandir para alterar');
   await minimizada(page).click();
   await expect(baseEmKg(page)).toHaveAttribute('placeholder', '60');
 
   await modo(page).getByRole('radio', { name: 'Placas' }).click();
-  await expect(page.getByText(AVISO_PRIMEIRA_VEZ_EM_PLACAS, { exact: true })).toBeVisible();
+  // Hotfix de 18/12: o aviso do peso nunca informado mora no cartão da carga de trabalho (linha neutra + botão), não na lista de séries.
+  await expect(page.getByText('placa sem peso informado: conta como 5 kg', { exact: true })).toBeVisible();
+  await expect(page.getByText(AVISO_PRIMEIRA_VEZ_EM_PLACAS, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Informar o peso da placa de Leg press', exact: true })).toBeVisible();
   await expect(placas(page, 2)).toHaveAttribute('placeholder', '12');
   await expect(baseEmPlacas(page)).toHaveAttribute('placeholder', '12');
   await expect(page.getByRole('button', { name: 'Aumentar 1 placa em carga de trabalho', exact: true })).toBeVisible();
@@ -332,7 +378,9 @@ test('(b) peso livre, halter e peso do corpo com "em placas" guardado: sem selet
   await page.keyboard.press('Escape');
   await expect(historicoDoSupino).toHaveCount(0);
 
-  // Uma série marcada e outra só preenchida: o "Salvar treino" marca a preenchida em kg.
+  // Uma série marcada e outra só preenchida: o "Salvar treino" marca a preenchida em kg. A 2 abre antes (sanfona); marcada,
+  // a aberta volta a ser a 1.
+  await abrirSerie(page, 2);
   await carga(page, 2).fill('40');
   await reps(page, 2).fill('9');
   await marcar(page, 2).click();
@@ -371,7 +419,8 @@ test('(c) base só do último registro (62,5 kg): 13 placas apagado; abrir, foca
   await expect(baseEmPlacas(page)).toHaveValue('');
   await expect(baseEmPlacas(page)).toHaveAttribute('placeholder', '13');
   await expect(ultimoRegistro(page)).toHaveText('Último registro: 62,5 kg × 7 em 12/10');
-  // As séries em % saem dos 62,5 kg: back off de 80% = 50 kg = 10 placas.
+  // As séries em % saem dos 62,5 kg: back off de 80% = 50 kg = 10 placas (abre o back off, fechado na sanfona).
+  await abrirSerie(page, 3);
   await expect(placas(page, 3)).toHaveAttribute('placeholder', '10');
   await focarESair(page, baseEmPlacas(page));
   await minimizar(page).click();
@@ -381,9 +430,11 @@ test('(c) base só do último registro (62,5 kg): 13 placas apagado; abrir, foca
   await page.goto(LISTA_DO_DIA);
   await page.goto(exercicio('ex-leg'));
   await minimizada(page).click();
+  await abrirSerie(page, 3);
   await expect(placas(page, 3)).toHaveAttribute('placeholder', '10');
 
   // Registrar a WS em placas grava a série (placas × peso), não a base.
+  await abrirSerie(page, 2);
   await placas(page, 2).fill('13');
   await reps(page, 2).fill('7');
   await marcar(page, 2).click();
@@ -417,6 +468,7 @@ test('(c) base gravada em 62,5 kg: 13 placas de verdade; abrir, focar, minimizar
   await minimizada(page).click();
   await expect(baseEmPlacas(page)).toHaveValue('13');
   await expect(ultimoRegistro(page)).toHaveText('Último registro: 12 placas × 7 em 12/10');
+  await abrirSerie(page, 3);
   await expect(placas(page, 3)).toHaveAttribute('placeholder', '10');
   await focarESair(page, baseEmPlacas(page));
   await minimizar(page).click();
@@ -428,8 +480,10 @@ test('(c) base gravada em 62,5 kg: 13 placas de verdade; abrir, focar, minimizar
   await page.goto(exercicio('ex-leg'));
   await minimizada(page).click();
   await expect(baseEmPlacas(page)).toHaveValue('13');
+  await abrirSerie(page, 3);
   await expect(placas(page, 3)).toHaveAttribute('placeholder', '10');
   // Salvar o treino (com uma série em placas, que é outro registro) também não mexe na base.
+  await abrirSerie(page, 2);
   await placas(page, 2).fill('13');
   await reps(page, 2).fill('7');
   await marcar(page, 2).click();
@@ -470,7 +524,8 @@ test('(c) − e + andam 1 placa a partir das mostradas (13 → 12 = 60 kg; 13 �
   await baseEmPlacas(page).fill('12');
   await expect.poll(() => baseNoAparelho(page)).toBe(60);
   // As séries em % saem da base em placas: aquecimento 50% de 60 kg = 30 kg = 6 placas.
-  await expect(placas(page, 1)).toHaveAttribute('placeholder', '6');
+  // (a guia é só leitura, mas em placas o número é tocável: o texto da linha diz as 6 placas)
+  await expect(page.getByTestId('serie-leg-aq')).toContainText(/6\s*placas/);
   await minimizar(page).click();
   await expect(minimizada(page)).toHaveAccessibleName('Carga de trabalho de hoje, 12 placas, igual a 12 de outubro, expandir para alterar');
   // Fora da faixa fica só na caixa, com o erro, e a base não muda.
@@ -491,6 +546,7 @@ test('(d) máquina em kg: o bloco em kg, − e + de 2,5 kg', async ({ page }) =>
   await expect(baseEmKg(page)).toHaveAttribute('placeholder', '62,5');
   await page.getByRole('button', { name: 'Aumentar 2,5 kg em carga de trabalho', exact: true }).click();
   await expect.poll(() => baseNoAparelho(page)).toBe(65);
+  await abrirSerie(page, 3);
   await expect(carga(page, 3)).toHaveAttribute('placeholder', '52,5');
   expect(api.errosDaPagina).toEqual([]);
 });
