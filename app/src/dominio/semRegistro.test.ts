@@ -1,7 +1,7 @@
 import type { AlunoSemRegistroCompleto } from '../api/semRegistro';
 import {
-  csvDoSemRegistro, faixasDoSemRegistro, FILTROS_VAZIOS, itensDaTela, limiteDoSemRegistroNoBloco, linkDoLembrete, linhasDoSemRegistro,
-  NENHUM_RESPONSAVEL, regraDoSemRegistro, rotuloDoLembrete, vazioDoSemRegistro,
+  ajudaDaTela, csvDoSemRegistro, faixasDoSemRegistro, FILTROS_VAZIOS, gruposDoSemRegistro, itensDaTela, limiteDoSemRegistroNoBloco, linkDoLembrete,
+  linhasDoSemRegistro, NENHUM_RESPONSAVEL, regraDoSemRegistro, rotuloDoLembrete, soOsMeus, vazioDoSemRegistro, voltaramDaTela,
 } from './semRegistro';
 
 const aluno = (o: Partial<AlunoSemRegistroCompleto> & Pick<AlunoSemRegistroCompleto, 'id' | 'nome' | 'dias'>): AlunoSemRegistroCompleto => ({
@@ -54,21 +54,41 @@ describe('semRegistro', () => {
     expect(linkDoLembrete({ nome: 'Ana', telefone: null }, 'Oi')).toBeNull();
   });
 
-  it('filtros por faixa, tag, responsável e aviso; ordens por dias, nome e último treino', () => {
-    const faixas = faixasDoSemRegistro(3);
+  it('busca sem acento, filtros (responsável, tag e aviso) e ordem por dias ou nome', () => {
     const itens = [
       aluno({ id: '1', nome: 'Bia', dias: 5, ultimoRegistro: '2026-12-09', responsavel: { id: 'r', nome: 'Rui' } }),
-      aluno({ id: '2', nome: 'Ana', dias: 20, ultimoRegistro: '2026-11-24', avisoEnviadoEm: '2026-12-01T13:00:00Z', tags: [{ id: 't', nome: 'VIP', cor: '#000000' }] }),
-      aluno({ id: '3', nome: 'Caio', dias: 10, planoDesde: '2026-12-04' }),
+      aluno({ id: '2', nome: 'Ána', dias: 20, ultimoRegistro: '2026-11-24', avisoEnviadoEm: '2026-12-01T13:00:00Z', tags: [{ id: 't', nome: 'VIP', cor: '#000000' }] }),
+      aluno({ id: '3', nome: 'Caio', dias: 10, planoDesde: '2026-12-04', responsavel: { id: 'eu', nome: 'Eu' } }),
     ];
-    expect(itensDaTela(itens, FILTROS_VAZIOS, faixas).map((a) => a.id)).toEqual(['2', '3', '1']);
-    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, ordem: 'nome' }, faixas).map((a) => a.nome)).toEqual(['Ana', 'Bia', 'Caio']);
-    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, ordem: 'ultimo' }, faixas).map((a) => a.id)).toEqual(['2', '1', '3']);
-    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, faixa: 'd7' }, faixas).map((a) => a.id)).toEqual(['3']);
-    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, tag: 't' }, faixas).map((a) => a.id)).toEqual(['2']);
-    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, responsavel: NENHUM_RESPONSAVEL }, faixas).map((a) => a.id)).toEqual(['2', '3']);
-    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, aviso: 'enviado' }, faixas).map((a) => a.id)).toEqual(['2']);
-    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, aviso: 'nao' }, faixas).map((a) => a.id)).toEqual(['3', '1']);
+    const dias = { ordem: 'dias' as const, busca: '' };
+    expect(itensDaTela(itens, FILTROS_VAZIOS, dias).map((a) => a.id)).toEqual(['2', '3', '1']);
+    expect(itensDaTela(itens, FILTROS_VAZIOS, { ordem: 'nome', busca: '' }).map((a) => a.id)).toEqual(['2', '1', '3']);
+    expect(itensDaTela(itens, FILTROS_VAZIOS, { ...dias, busca: 'ana' }).map((a) => a.id)).toEqual(['2']);
+    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, tags: ['t'] }, dias).map((a) => a.id)).toEqual(['2']);
+    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, responsaveis: [NENHUM_RESPONSAVEL] }, dias).map((a) => a.id)).toEqual(['2']);
+    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, responsaveis: ['meus', 'r'] }, { ...dias, usuarioId: 'eu' }).map((a) => a.id)).toEqual(['3', '1']);
+    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, aviso: 'enviado' }, dias).map((a) => a.id)).toEqual(['2']);
+    expect(itensDaTela(itens, { ...FILTROS_VAZIOS, aviso: 'nao' }, dias).map((a) => a.id)).toEqual(['3', '1']);
+    expect(soOsMeus({ ...FILTROS_VAZIOS, responsaveis: ['meus'] })).toBe(true);
+    expect(soOsMeus({ ...FILTROS_VAZIOS, responsaveis: ['meus', 'r'] })).toBe(false);
+  });
+
+  it('grupos por faixa, do mais urgente; grupo vazio some; o resumo conta os alunos', () => {
+    const faixas = faixasDoSemRegistro(3);
+    const grupos = gruposDoSemRegistro([aluno({ id: '1', nome: 'A', dias: 20 }), aluno({ id: '2', nome: 'B', dias: 15 }), aluno({ id: '3', nome: 'C', dias: 5 })], faixas);
+    expect(grupos.map((g) => [g.faixa.rotulo, g.faixa.tom, g.itens.map((a) => a.id)])).toEqual([
+      ['14 dias ou mais', 'perigo', ['1', '2']], ['4 a 6 dias', 'atencao', ['3']],
+    ]);
+    expect(grupos[0].resumo).toBe('2 alunos · Sem registrar há duas semanas ou mais.');
+    expect(grupos[1].resumo).toBe('1 aluno · Sem registrar há poucos dias.');
+    expect(ajudaDaTela(faixas)[1]).toBe('Faixas de dias sem registro: 4 a 6, 7 a 13 e 14 ou mais. Entram alunos ativos, com acesso e treino publicado.');
+  });
+
+  it('voltaram: a mesma busca e a mesma ordem', () => {
+    const v = [{ id: '1', nome: 'Duda', diasParado: 5, voltouEm: '2026-12-01' }, { id: '2', nome: 'Caio', diasParado: 12, voltouEm: '2026-12-02' }];
+    expect(voltaramDaTela(v, { ordem: 'dias', busca: '' }).map((x) => x.id)).toEqual(['2', '1']);
+    expect(voltaramDaTela(v, { ordem: 'nome', busca: '' }).map((x) => x.id)).toEqual(['2', '1']);
+    expect(voltaramDaTela(v, { ordem: 'dias', busca: 'du' }).map((x) => x.id)).toEqual(['1']);
   });
 
   it('exporta CSV sem telefone, com ; e aspas quando precisa', () => {

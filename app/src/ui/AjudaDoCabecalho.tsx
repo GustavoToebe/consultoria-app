@@ -10,6 +10,7 @@ import { lugarDaListaDeTags, type Retangulo } from '../dominio/selosDaLinhaDeAlu
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { useSaidaGuardada } from './GuardaDeSaida';
+import { ListaComIcones, type ItemComIcone } from './ListaComIcones';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
 import { useCliqueFora } from './usoWeb';
@@ -44,8 +45,10 @@ function elementoDaWeb(no: unknown): HTMLElement | null {
  * confundia quem procura diálogo aberto); a descrição do `aria-describedby` fica num nó oculto à parte, sempre montado.
  * Celular: um `Modal` transparente ancorado (o padrão das tags da linha, `ListaDeTagsAncorada`); tocar fora fecha.
  */
-export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
+export function AjudaDoCabecalho({ texto, itens, artigo, aoMudar }: {
   texto: string;
+  /** Regras curtas com ícone embaixo do texto (o padrão "Quem recebe e por onde"; Sem registro, 15/12). */
+  itens?: readonly ItemComIcone[];
   artigo: Href | null;
   /** Avisa quem desenha o cabeçalho que o balão abriu ou fechou (ele sobe por cima da barra grudada dos editores). */
   aoMudar?: (aberto: boolean) => void;
@@ -108,8 +111,9 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
   const largura = Math.min(LARGURA_DO_BALAO, width - 2 * FOLGA);
   const conteudo = (
     <>
-      <View aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'}>
+      <View aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'} style={itens?.length ? estilos.comItens : undefined}>
         <Texto>{texto}</Texto>
+        {itens?.length ? <ListaComIcones itens={itens} compacta /> : null}
       </View>
       {artigo ? <SaibaMais href={artigo} aoTocar={() => fechar()} /> : null}
     </>
@@ -163,7 +167,7 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
         )}
       </Pressable>
       {/* A descrição do ⓘ (alvo do `aria-describedby`) fica sempre no DOM, oculta; o balão só existe aberto. */}
-      {web ? <View id={idDoTexto} style={estilos.oculto}><Texto>{texto}</Texto></View> : null}
+      {web ? <View id={idDoTexto} style={estilos.oculto}><Texto>{[texto, ...(itens ?? []).map((i) => (typeof i.texto === 'string' ? i.texto : ''))].join(' ')}</Texto></View> : null}
       {web ? (
         aberto && ancora ? (
           <View id={idDoBalao} role="dialog" aria-label={ROTULO}
@@ -224,6 +228,7 @@ function SaibaMais({ href, aoTocar }: { href: Href; aoTocar: () => void }) {
 const estilos = StyleSheet.create({
   envolve: { position: 'relative', flexShrink: 0 },
   porCima: { zIndex: 10 },
+  comItens: { gap: espaco(1.5) },
   alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   desenho: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   // Logo abaixo do alvo, sem vão: o mouse passa do ⓘ ao balão sem sair do envoltório.

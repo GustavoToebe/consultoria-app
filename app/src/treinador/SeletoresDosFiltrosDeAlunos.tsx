@@ -32,6 +32,8 @@ interface Props {
   /** Nomes para os chips do topo (o nome completo do responsável e o da tag). */
   nomeDe?: (id: string) => string | null;
   nomeDaTag?: (id: string) => string | null;
+  /** Uma seção a mais no fim, no mesmo desenho (o "Aviso automático" do Sem registro); `ativos` = filtros ligados nela. */
+  secaoExtra?: { chave: string; titulo: string; ativos: number; conteudo: ReactNode };
 }
 
 const TODOS = 'TODOS';
@@ -46,7 +48,7 @@ type Unico<T extends string> = T | typeof TODOS;
  * rótulos longos), lista suspensa com busca para responsável e tags. Seção ou filtro sem permissão some. Cada mudança
  * devolve o rascunho inteiro; o endereço só muda no "Mostrar N".
  */
-export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, responsaveis, usuarioId, tags, tagsFalharam, nomeDe, nomeDaTag }: Props) {
+export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, responsaveis, usuarioId, tags, tagsFalharam, nomeDe, nomeDaTag, secaoExtra }: Props) {
   const { cores } = useTema();
   const secoes = secoesVisiveis(visiveis);
   // Decidido ao abrir o painel (o `abertaInicial` só vale na montagem): mexer num filtro não abre nem fecha seção.
@@ -108,19 +110,17 @@ export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, respon
       <ChipsDoRascunho chips={chipsDoRascunho(filtros, visiveis, nomeDe, nomeDaTag)} aoTirar={(chave) => aoMudar(semOChipDoRascunho(filtros, chave))}
         aoLimpar={() => aoMudar(rascunhoLimpo(filtros))} />
       <View>
-        {secoes.map((s, i) => {
-          const ativos = ativosDaSecao(filtros, s);
-          return (
-            <View key={s.chave} style={[estilos.secao, i > 0 && estilos.secaoSeguinte, i > 0 && { borderTopColor: cores.divisor }]}>
-              <SecaoRecolhivel titulo={s.titulo} abertaInicial={abertas.includes(s.chave)} rotuloAcessivel={nomeDaSecao(s.titulo, ativos)}
-                aoLadoDoTitulo={ativos > 0 ? <ContagemDaSecao quantos={ativos} /> : undefined}>
-                <View style={estilos.filtros}>
-                  {s.filtros.filter(mostra).map((c) => (conteudo[c] ? <View key={c}>{conteudo[c]}</View> : null))}
-                </View>
-              </SecaoRecolhivel>
-            </View>
-          );
-        })}
+        {[...secoes.map((s) => ({
+          chave: s.chave, titulo: s.titulo, ativos: ativosDaSecao(filtros, s), aberta: abertas.includes(s.chave),
+          conteudo: s.filtros.filter(mostra).map((c) => (conteudo[c] ? <View key={c}>{conteudo[c]}</View> : null)),
+        })), ...(secaoExtra ? [{ ...secaoExtra, aberta: secoes.length === 0 || secaoExtra.ativos > 0 }] : [])].map((s, i) => (
+          <View key={s.chave} style={[estilos.secao, i > 0 && estilos.secaoSeguinte, i > 0 && { borderTopColor: cores.divisor }]}>
+            <SecaoRecolhivel titulo={s.titulo} abertaInicial={s.aberta} rotuloAcessivel={nomeDaSecao(s.titulo, s.ativos)}
+              aoLadoDoTitulo={s.ativos > 0 ? <ContagemDaSecao quantos={s.ativos} /> : undefined}>
+              <View style={estilos.filtros}>{s.conteudo}</View>
+            </SecaoRecolhivel>
+          </View>
+        ))}
       </View>
     </View>
   );
