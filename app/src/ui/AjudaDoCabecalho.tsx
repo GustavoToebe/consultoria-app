@@ -10,6 +10,7 @@ import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { BalaoAncorado, elementoDaWeb, foraDe } from './Balao';
 import { useSaidaGuardada } from './GuardaDeSaida';
+import { ListaComIcones, type ItemComIcone } from './ListaComIcones';
 import { sobre } from './sobre';
 import { useTabEntreGatilhoEBalao } from './tabDoBalao';
 import { Texto } from './Texto';
@@ -40,8 +41,10 @@ type Origem = 'mouse' | 'teclado' | 'toque';
  * Como o portal fica longe do ⓘ no DOM, o Tab do ⓘ ao "Saiba mais" e de volta é refeito (`ui/tabDoBalao`). No celular, o
  * portal é um `Modal` transparente; tocar fora fecha.
  */
-export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
+export function AjudaDoCabecalho({ texto, itens, artigo, aoMudar }: {
   texto: string;
+  /** Regras curtas com ícone embaixo do texto (o padrão "Quem recebe e por onde"; Sem registro, 15/12). */
+  itens?: readonly ItemComIcone[];
   artigo: Href | null;
   /** Avisa quem desenha o cabeçalho que o balão abriu ou fechou (ele sobe por cima da barra grudada dos editores). */
   aoMudar?: (aberto: boolean) => void;
@@ -107,8 +110,9 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
 
   const conteudo = (
     <>
-      <View aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'}>
+      <View aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'} style={itens?.length ? estilos.comItens : undefined}>
         <Texto>{texto}</Texto>
+        {itens?.length ? <ListaComIcones itens={itens} compacta /> : null}
       </View>
       {artigo ? <SaibaMais href={artigo} aoTocar={() => fechar()} /> : null}
     </>
@@ -160,7 +164,7 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
         )}
       </Pressable>
       {/* A descrição do ⓘ (alvo do `aria-describedby`) fica sempre no DOM, oculta; o balão só existe aberto. */}
-      {web ? <View id={idDoTexto} style={estilos.oculto}><Texto>{texto}</Texto></View> : null}
+      {web ? <View id={idDoTexto} style={estilos.oculto}><Texto>{[texto, ...(itens ?? []).map((i) => (typeof i.texto === 'string' ? i.texto : ''))].join(' ')}</Texto></View> : null}
       {aberto ? (
         <BalaoAncorado ancora={botao} balaoRef={balao} aoFechar={() => fechar()} largura={LARGURA_DO_BALAO} estilo={[estilos.balao, caixa]}
           propsDoBalao={{ id: idDoBalao, role: 'dialog', 'aria-label': ROTULO, accessibilityViewIsModal: !web,
@@ -200,6 +204,7 @@ function SaibaMais({ href, aoTocar }: { href: Href; aoTocar: () => void }) {
 const estilos = StyleSheet.create({
   envolve: { position: 'relative', flexShrink: 0 },
   porCima: { zIndex: 10 },
+  comItens: { gap: espaco(1.5) },
   alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   desenho: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   balao: { borderRadius: RAIO, paddingHorizontal: espaco(2), paddingTop: espaco(1.5), paddingBottom: espaco(1.5), gap: espaco(0.5) },

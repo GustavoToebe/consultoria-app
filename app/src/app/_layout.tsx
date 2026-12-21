@@ -13,10 +13,11 @@ import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AberturaDoApp } from '../abertura/AberturaDoApp';
 import { tituloDaPagina } from '../dominio/telas';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
 import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
@@ -36,6 +37,12 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.documentElement.lang = 'pt-BR';
 }
 
+// Abertura animada só na abertura a frio (abrir o app, carregar a página): voltar do segundo plano ou navegar entre telas
+// não a repete, porque este módulo e a `Raiz` continuam montados. No celular a tela é o componente `AberturaDoApp`; na web
+// ela é o HTML do `public/index.html` (fora do `#root`), e o app só avisa quando está pronto (`window.__abertura.pronto`).
+let aberturaJaFeita = false;
+const ABERTURA_NO_CELULAR = Platform.OS !== 'web';
+
 export default function Raiz() {
   // Só as 6 do texto seguram a abertura; as 15 do nome da marca carregam quando aparecem (`tema/fontesDaMarca`).
   const [fontesProntas, erroFontes] = useFonts({
@@ -46,28 +53,59 @@ export default function Raiz() {
     GeistMono_500Medium,
     GeistMono_600SemiBold,
   });
+  const [sessaoPronta, setSessaoPronta] = useState(false);
+  const [aberturaViva, setAberturaViva] = useState(ABERTURA_NO_CELULAR && !aberturaJaFeita);
+  const fontesOk = fontesProntas || !!erroFontes;
+  const pronto = fontesOk && sessaoPronta;
 
+  // A abertura nativa só some depois de a tela JS idêntica estar desenhada (sem salto). Sem a tela JS, some com as fontes.
+  const esconderAberturaNativa = useCallback(() => SplashScreen.hideAsync().catch(() => undefined), []);
   useEffect(() => {
-    if (fontesProntas || erroFontes) {
-      SplashScreen.hideAsync().catch(() => undefined);
-    }
-  }, [fontesProntas, erroFontes]);
+    if (!aberturaViva && fontesOk) void esconderAberturaNativa();
+  }, [aberturaViva, fontesOk, esconderAberturaNativa]);
 
-  if (!fontesProntas && !erroFontes) {
-    return null;
-  }
+  // Web: o HTML acelera a animação (se ainda corre) e sai com fade assim que o app está pronto.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !pronto) return;
+    // Sem o `abertura-inicial.js` (falhou ao carregar), a camada do HTML sairia nunca: tira na mão.
+    if (window.__abertura) window.__abertura.pronto();
+    else document.getElementById('abertura')?.remove();
+  }, [pronto]);
+
+  const aoTerminarAbertura = useCallback(() => {
+    aberturaJaFeita = true;
+    setAberturaViva(false);
+  }, []);
+
   return (
-    <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider>
-      <SessaoProvider>
-        <TemaProvider>
-          <AvisoProvider>
-            <Conteudo />
-            <PortalHost />
-          </AvisoProvider>
-        </TemaProvider>
-      </SessaoProvider>
-    </SafeAreaProvider></GestureHandlerRootView>
+    <View style={{ flex: 1 }}>
+      {fontesOk && (
+        <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider>
+          <SessaoProvider>
+            <AvisaSessaoPronta aoMudar={setSessaoPronta} />
+            <TemaProvider>
+              <AvisoProvider>
+                <Conteudo />
+                <PortalHost />
+              </AvisoProvider>
+            </TemaProvider>
+          </SessaoProvider>
+        </SafeAreaProvider></GestureHandlerRootView>
+      )}
+      {aberturaViva && (
+        <AberturaDoApp pronto={pronto} aoTerminar={aoTerminarAbertura} aoPrimeiroQuadro={esconderAberturaNativa} />
+      )}
+    </View>
   );
+}
+
+/** Diz à abertura quando a sessão deixou de carregar (renovação do login ou perfil salvo). */
+function AvisaSessaoPronta({ aoMudar }: { aoMudar: (pronta: boolean) => void }) {
+  const { situacao } = useSessao();
+  useEffect(() => {
+    aoMudar(situacao !== 'carregando');
+  }, [situacao, aoMudar]);
+  return null;
 }
 
 function Conteudo() {

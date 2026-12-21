@@ -1479,6 +1479,18 @@ public class ImportacaoAssistidaService {
         }
     }
 
+    /** Os dois tipos que o "Colar" do editor ensina; o resto do dicionário nasce nas dúvidas da importação. */
+    private static final Set<String> TIPOS_ENSINADOS_NO_COLAR = Set.of("EXERCICIO", "ALIMENTO_NAO_RECONHECIDO");
+
+    /** "Lembrar para as próximas vezes" do Colar treino/dieta: sem referência (o nome da biblioteca é o que vale). */
+    @Transactional
+    public void ensinarApelido(ImportacaoAssistidaDtos.CriarApelidoRequisicao req) {
+        if (req == null || req.tipo() == null || !TIPOS_ENSINADOS_NO_COLAR.contains(req.tipo().strip())) {
+            throw new BadRequestException("Apelido inválido.", "APELIDO_INVALIDO");
+        }
+        salvarApelido(req.tipo(), req.termoOriginal(), req.valorMapeado(), null);
+    }
+
     /**
      * O tipo gravado no apelido (coluna de 24). A dúvida de exercício chega como "EXERCICIO_NAO_RECONHECIDO" (25) e era
      * recusada com APELIDO_INVALIDO: vira "EXERCICIO" (o dicionário só olha o prefixo). "ALIMENTO_NAO_RECONHECIDO" cabe e

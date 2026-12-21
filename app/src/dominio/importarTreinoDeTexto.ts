@@ -1,4 +1,5 @@
 import type { Carga, Configuracao, ConteudoTreino, Esforco, Exercicio, ExercicioPlano, Serie, Sessao, Tecnica, TipoDeSerie, TipoDeTecnica } from '../api/tipos';
+import { type Dicionario, SEM_DICIONARIO } from './dicionarioDoColar';
 import { DESCANSO_MAXIMO_SEGUNDOS, LIMITE_SERIES, comModalidade, novaSerieDeCardio, novaSessao, novoExercicio, tecnicaVazia } from './editorTreino';
 import { cargaInicial, codigoTrabalho, esforcoInicial, nomeDoTipo, padraoDaTecnica, percentuaisDaRegra, repeticoesDoTipo, tecnicaNaMetodologia, tipoPorCodigo } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
@@ -249,17 +250,24 @@ const tokens = (texto: string): string[] =>
   chaveDeNome(texto).split(' ').filter((t) => t.length >= 2 && !PALAVRAS_SEM_VALOR.has(t)).map((t) => (t.length > 3 ? t.replace(/s$/, '') : t));
 
 interface Entrada { ex: ExercicioDaBibliotecaParaTexto; chave: string; palavras: Set<string> }
+/** A biblioteca indexada e o que a consultoria já ensinou (dicionário, A1 de 21/12). */
+interface Indice { entradas: Entrada[]; ensinados: Dicionario<ExercicioDaBibliotecaParaTexto> }
 
-function indexar(biblioteca: readonly ExercicioDaBibliotecaParaTexto[]): Entrada[] {
-  return biblioteca.map((ex) => ({ ex, chave: chaveDeNome(ex.nome), palavras: new Set(tokens(ex.nome)) }));
+function indexar(biblioteca: readonly ExercicioDaBibliotecaParaTexto[], ensinados: Dicionario<ExercicioDaBibliotecaParaTexto>): Indice {
+  return { entradas: biblioteca.map((ex) => ({ ex, chave: chaveDeNome(ex.nome), palavras: new Set(tokens(ex.nome)) })), ensinados };
 }
 
-/** Igual sem acento e sem caixa; senão, o ÚNICO exercício que tem todas as palavras do nome (duas respostas = nenhuma). */
-function acharNaBiblioteca(nome: string, indice: Entrada[], cardio: boolean): ExercicioDaBibliotecaParaTexto | null {
-  const doTipo = indice.filter((e) => (e.ex.modalidade === 'CARDIO') === cardio);
+/**
+ * O que a consultoria ensinou para o termo (dicionário) vale primeiro; senão, igual sem acento e sem caixa; senão, o ÚNICO
+ * exercício que tem todas as palavras do nome (duas respostas = nenhuma).
+ */
+function acharNaBiblioteca(nome: string, indice: Indice, cardio: boolean): ExercicioDaBibliotecaParaTexto | null {
+  const doTipo = indice.entradas.filter((e) => (e.ex.modalidade === 'CARDIO') === cardio);
   for (const texto of [nome, nome.replace(/\([^)]*\)/g, ' ')]) {
     const chave = chaveDeNome(texto);
     if (!chave) continue;
+    const ensinado = indice.ensinados.get(chave);
+    if (ensinado && (ensinado.modalidade === 'CARDIO') === cardio) return ensinado;
     const igual = doTipo.filter((e) => e.chave === chave);
     if (igual.length >= 1) return igual[0].ex;
     const palavras = tokens(texto);
@@ -497,10 +505,11 @@ export function lerTreinoDeTexto(
   texto: string,
   config: Configuracao | null | undefined,
   biblioteca: readonly ExercicioDaBibliotecaParaTexto[],
+  ensinados: Dicionario<ExercicioDaBibliotecaParaTexto> = SEM_DICIONARIO,
 ): LeituraDoTexto {
   const metodologia = config && config.tipos?.length ? config : CONFIGURACAO_PADRAO;
   const aliases = montarAliases(metodologia);
-  const indice = indexar(biblioteca);
+  const indice = indexar(biblioteca, ensinados);
   const avisos: string[] = [];
   const ignoradas: string[] = [];
   const dizer = (t: string) => { if (!avisos.includes(t)) avisos.push(t); };
@@ -811,7 +820,7 @@ export function ehFormatoAquecPrep(linhas: readonly string[]): boolean {
  * preparação do primeiro tipo com esse papel (padrões e regra de percentuais do tipo), válidas do tipo de trabalho com
  * a faixa de repetições do PDF. Cabeçalho do documento, aluno e duração não entram. Nada é inventado.
  */
-function lerFormatoAquecPrep(linhas: readonly string[], config: Configuracao, indice: Entrada[]): LeituraDoTexto {
+function lerFormatoAquecPrep(linhas: readonly string[], config: Configuracao, indice: Indice): LeituraDoTexto {
   const avisos: string[] = [];
   const ignoradas: string[] = [];
   const dizer = (t: string) => { if (!avisos.includes(t)) avisos.push(t); };
@@ -929,7 +938,7 @@ function lerFormatoAquecPrep(linhas: readonly string[], config: Configuracao, in
 /** `frase`: o texto trazia duas opções ("50 min ou HIIT de 25 min"); `minutos`/`km` trazem só a primeira medida e a frase inteira vai para a observação. */
 interface CardioLido { nome: string; minutos: number | null; km: number | null; ritmo: string | null; frase: string | null }
 
-function lerCardio(linha: string, plain: string, indice: Entrada[]): CardioLido | null {
+function lerCardio(linha: string, plain: string, indice: Indice): CardioLido | null {
   const min = /(\d{1,3})(?:[.,]\d+)?\s*(?:min(?:utos?)?)(?![a-z0-9])/.exec(plain);
   const km = /(\d{1,3}(?:[.,]\d+)?)\s*km(?![a-z0-9])/.exec(plain);
   if (!min && !km) return null;

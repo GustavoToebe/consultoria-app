@@ -14,6 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -514,6 +515,42 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(aposRevogar.path("grupos").get(0).path("treino").path("sessoes").get(0).path("exercicios").get(0)
                 .path("nome").asString()).isEqualTo(valorExtraido);
         assertThat(aposRevogar.path("duvidas").get(0).path("resolvida").asBoolean()).isFalse();
+    }
+
+    @Test
+    void colarEnsinaOTermoAoDicionarioDaConsultoriaETrocaOValorDoMesmoTermo() throws Exception {
+        String termo = "Frango grelh " + UUID.randomUUID().toString().substring(0, 8);
+        api.post("/importacoes/assistidas/apelidos", admin, Map.of("tipo", "ALIMENTO_NAO_RECONHECIDO",
+                "termoOriginal", termo, "valorMapeado", "Frango, peito, grelhado"), 200);
+        api.post("/importacoes/assistidas/apelidos", admin, Map.of("tipo", "ALIMENTO_NAO_RECONHECIDO",
+                "termoOriginal", termo.toUpperCase(Locale.ROOT), "valorMapeado", "Frango, filé, grelhado"), 200);
+
+        List<JsonNode> doTermo = new java.util.ArrayList<>();
+        api.get("/importacoes/assistidas/apelidos", admin, 200).forEach(a -> {
+            if (a.path("termoOriginal").asString().equalsIgnoreCase(termo)) {
+                doTermo.add(a);
+            }
+        });
+        // Mesmo termo (sem diferença de caixa) é uma linha só, com o valor mais novo.
+        assertThat(doTermo).hasSize(1);
+        assertThat(doTermo.get(0).path("valorMapeado").asString()).isEqualTo("Frango, filé, grelhado");
+        assertThat(doTermo.get(0).path("tipo").asString()).isEqualTo("ALIMENTO_NAO_RECONHECIDO");
+
+        // Outra consultoria não vê o dicionário desta.
+        JsonNode outra = api.novoTreinador();
+        assertThat(api.get("/importacoes/assistidas/apelidos", outra, 200)).noneSatisfy(a ->
+                assertThat(a.path("termoOriginal").asString()).isEqualToIgnoringCase(termo));
+    }
+
+    @Test
+    void colarSoEnsinaExercicioEAlimentoEOTermoPrecisaEstarCompleto() throws Exception {
+        api.post("/importacoes/assistidas/apelidos", admin, Map.of("tipo", "OUTRO", "termoOriginal", "abc",
+                "valorMapeado", "Abc"), 400);
+        api.post("/importacoes/assistidas/apelidos", admin, Map.of("tipo", "EXERCICIO", "termoOriginal", "  ",
+                "valorMapeado", "Supino"), 400);
+        api.post("/importacoes/assistidas/apelidos", admin, Map.of("tipo", "EXERCICIO", "termoOriginal", "Supino",
+                "valorMapeado", "x".repeat(161)), 400);
+        api.post("/importacoes/assistidas/apelidos", admin, Map.of("tipo", "EXERCICIO", "termoOriginal", "Supino"), 400);
     }
 
     @Test
