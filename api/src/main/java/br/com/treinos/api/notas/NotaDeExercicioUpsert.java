@@ -75,21 +75,21 @@ class NotaDeExercicioUpsert {
 
     /**
      * Marca o "Visto" das notas com texto de uma sessão (versão, sessão do plano e dia) que ainda não tinham, e o do aviso "Nota no
-     * treino" delas. Idempotente: o que já estava visto fica com o instante de antes. Devolve quantas notas marcou agora.
+     * treino" delas (com quem abriu, {@code usuarioId}). Idempotente: o que já estava visto fica com o instante de antes. Devolve quantas notas marcou agora.
      */
-    int marcarVistas(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data, Instant agora) {
+    int marcarVistas(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data, Instant agora, UUID usuarioId) {
         int marcadas = jdbc.update("""
                 update nota_de_exercicio set visto_em = ?
                 where consultoria_id = ? and aluno_id = ? and plano_versao_id = ? and sessao_uid = ? and data = ?
                   and situacao = 'ACEITO' and texto is not null and visto_em is null
                 """, Timestamp.from(agora), consultoriaId, alunoId, planoVersaoId, sessaoUid, data);
         jdbc.update("""
-                update aviso_nota_no_treino a set visto_em = n.visto_em
+                update aviso_nota_no_treino a set visto_em = n.visto_em, visto_por = ?
                 from nota_de_exercicio n
                 where a.nota_id = n.id and a.consultoria_id = ? and a.aluno_id = ? and a.visto_em is null
                   and n.consultoria_id = ? and n.aluno_id = ? and n.plano_versao_id = ? and n.sessao_uid = ? and n.data = ?
                   and n.visto_em is not null
-                """, consultoriaId, alunoId, consultoriaId, alunoId, planoVersaoId, sessaoUid, data);
+                """, usuarioId, consultoriaId, alunoId, consultoriaId, alunoId, planoVersaoId, sessaoUid, data);
         return marcadas;
     }
 

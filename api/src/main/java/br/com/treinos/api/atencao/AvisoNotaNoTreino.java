@@ -14,7 +14,7 @@ import java.util.UUID;
 /**
  * O aviso, dentro do app, de uma nota que o aluno escreveu num treino (V199, regra "Nota no treino"): um por nota que nasceu com
  * texto, só se a regra estava ligada para o aluno, independente do push. Só ids e datas: nunca o texto da nota nem nome. Sai com a
- * nota e com o aluno (cascade). {@code vistoEm} é gravado só pelo SQL nativo do "Visto" (PUT .../notas/visto); texto novo zera o da nota, não o do aviso.
+ * nota e com o aluno (cascade). {@code vistoEm} e {@code vistoPor} são gravados só pelo SQL nativo do "Visto" (PUT .../notas/visto, PUT/DELETE .../avisos/{id}/visto); texto novo zera o da nota, não o do aviso.
  */
 @Entity
 @Table(name = "aviso_nota_no_treino")
@@ -34,6 +34,8 @@ public class AvisoNotaNoTreino {
     private Instant criadoEm;
     @Column(name = "visto_em", insertable = false, updatable = false)
     private Instant vistoEm;
+    @Column(name = "visto_por", insertable = false, updatable = false)
+    private UUID vistoPor;
 
     protected AvisoNotaNoTreino() {
     }
@@ -49,4 +51,5 @@ public class AvisoNotaNoTreino {
     public UUID getNotaId() { return notaId; }
     public Instant getCriadoEm() { return criadoEm; }
     public Instant getVistoEm() { return vistoEm; }
+    public UUID getVistoPor() { return vistoPor; }
 }
