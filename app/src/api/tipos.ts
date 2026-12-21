@@ -4,6 +4,7 @@
 
 import type { OpcoesPdf } from '../dominio/configuracaoPdf';
 import type { ModoDoEditor } from '../dominio/preferencias';
+import type { CargaExtra } from '../dominio/unidadeDeCarga';
 
 export type Papel ='TREINADOR' | 'ALUNO';
 export type Fonte = 'PADRAO' | 'METAL' | 'ESPORTIVA' | 'CONDENSADA' | 'BLOCO' | 'IMPACTO' | 'VELOCIDADE' | 'TECNICA' | 'MILITAR' | 'GOTICA'
@@ -1588,6 +1589,8 @@ export interface SerieFeita {
   /** Registro em placas: quantas e o peso que cada uma tinha NAQUELE registro; a `carga` em kg é placas × peso. Nulos = em kg. */
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
+  cargaExtra?: CargaExtra | null;
 }
 
 export interface DiaDeTreino {
@@ -1651,6 +1654,8 @@ export interface UltimaCarga {
   /** Em placas: o que foi feito ("6 placas") e o peso da placa daquele registro; nulos = em kg. */
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
+  cargaExtra?: CargaExtra | null;
 }
 
 /**
@@ -1744,6 +1749,8 @@ export interface SerieAnterior {
   /** Em placas: o que foi feito e o peso da placa daquele registro; nulos/ausentes = em kg. */
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
+  cargaExtra?: CargaExtra | null;
 }
 
 /** A última vez de um exercício: a data e as séries feitas, na ordem do plano. */
@@ -1832,6 +1839,8 @@ export interface RegistroEnvio {
   /** Em placas: quantas e o peso da placa deste registro (sempre juntos); `carga` = placas × peso. Nulos = em kg. */
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
+  cargaExtra?: CargaExtra | null;
 }
 
 /** Item da mobilidade marcado (ou desmarcado) no aparelho; o `id` nasce no aparelho e torna o reenvio idempotente. */
