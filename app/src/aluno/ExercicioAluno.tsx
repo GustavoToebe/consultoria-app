@@ -5,7 +5,8 @@ import { Linking, StyleSheet, View } from 'react-native';
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
 import { pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
-import { textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
+import { lerCargaExtra, textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
+import { cargasPossiveisDoExercicio } from '../dominio/cargasPossiveis';
 
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, textoDaOrigem, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
 import { ehSerieSomenteGuia, papelDe } from '../dominio/metodologia';
@@ -40,6 +41,8 @@ import { CartaoSerieComEtapas } from './CartaoSerieComEtapas';
 import { colunasDoExercicio, TOPO_DA_COLUNA_DO_EXERCICIO } from './exercicio/colunasDoExercicio';
 import { VideoDoExercicio } from './exercicio/VideoDoExercicio';
 import { CartaoSerieDeCardio } from './CartaoSerieDeCardio';
+import { EquipamentoDoExercicio } from './EquipamentoDoExercicio';
+
 import { useEscolhaDePlacas } from './EscolhaDePlacas';
 import { ESTREITO } from './PartesDaSerie';
 import { LinhaDaSerie } from './LinhaDaSerie';
@@ -174,7 +177,7 @@ function CorpoComPlacas(p: Props) {
 function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const unidade = useUnidadeDeCarga();
   const { avisar } = useAviso();
-  const { cores, variante } = useTema();
+  const { cores, variante, preferencias } = useTema();
   const area = useAreaDaTela();
   const e = p.exercicio;
   const [comoFazerAberto, abrirComoFazer] = useState(false);
@@ -205,8 +208,15 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   // Só a carga de série feita (ou com etapa feita) serve de referência: desmarcar tira da conta (31/10).
   for (const s of e.series) cargasDoDia[s.uid] = cargaQueContaComoReferencia(p.registroDe(s.uid));
   const temCargaManual = (baseNaCaixa ?? p.cargaDoDia) != null;
+  // Placas (D5, D7 e D20): exercício de máquina da biblioteca, com peso e com alguma série sem etapas e de carga legível.
+  // Fora da máquina a escolha lembrada (`em_placas`) é ignorada: tudo em kg, sem apagar a escolha.
+  const placasDisponiveis = !!p.placas && exercicioPodeEmPlacas(e);
+  const emPlacas = placasDisponiveis && !!p.placas?.emPlacas;
+  const pesoDaPlacaKg = p.placas?.pesoDaPlacaKg ?? null;
+  // A academia do aparelho (só do aluno: a prévia do treinador leria as preferências DELE) e nunca em placas.
+  const possiveis = p.previa ? null : cargasPossiveisDoExercicio(preferencias, e, emPlacas);
   const calculadas = calcularCargasDoExercicio(e, baseNaCaixa ?? base, cargasDoDia, {
-    ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade,
+    ...p.config, ultima: p.ultima, cargaManual: temCargaManual, unidade, cargasPossiveis: possiveis,
   });
   const progressaoDeHoje = !temCargaManual ? calculadas.find((c) => c.progressao === 'SUBIR_CARGA') : undefined;
   const feita = (uid: string) => !!p.registroDe(uid)?.concluida;
@@ -226,11 +236,6 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const cardio = ehExercicioDeCardio(e);
   // Forma de carga que o app não conhece: sem campo de peso, sem sugestão, carga "—" (`dominio/modoDeCarga`).
   const cargaIlegivel = (s: Serie) => !semCarga && !cardio && cargaDeFormaDesconhecida(s.carga);
-  // Placas (D5, D7 e D20): exercício de máquina da biblioteca, com peso e com alguma série sem etapas e de carga legível.
-  // Fora da máquina a escolha lembrada (`em_placas`) é ignorada: tudo em kg, sem apagar a escolha.
-  const placasDisponiveis = !!p.placas && exercicioPodeEmPlacas(e);
-  const emPlacas = placasDisponiveis && !!p.placas?.emPlacas;
-  const pesoDaPlacaKg = p.placas?.pesoDaPlacaKg ?? null;
   const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e) } : null);
   const video = videoValido(e.videoUrl);
   const comoFazer = [...(!e.progressao ? ['Foco em controle, não em carga.'] : []), ...textosDeExecucao(e)];
@@ -238,6 +243,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const temComoFazer = (!cardio && !!e.observacao) || comoFazer.length > 0 || !!p.demonstracao;
   const ultima = cardio ? null : (p.ultimaVez ?? null);
   const anterior = (i: number) => (ultima ? textoDoAnterior(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(e.series[i]), unidade) : null);
+  // A montagem para repetir com um toque: a da série anterior de hoje, senão a desta série da última vez.
+  const extraAnterior = (i: number) => lerCargaExtra(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.cargaExtra : null) ?? lerCargaExtra(anteriorDaSerie(ultima, e, i)?.cargaExtra);
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);
   // Recorde = bater a WS anterior (`recordeDaWs`), só com o exercício inteiro feito.
   const recorde = ativa === -1 && !cardio ? recordeDaWs(melhorWsDeHoje(e, p.registroDe), p.ultima) : null;
@@ -291,6 +298,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       nomeDoExercicio={e.nome}
     />
   ) : null;
+  // Com a academia cadastrada, o equipamento que decide as cargas possíveis (some na prévia, em placas, em cardio e sem carga).
+  const equipamento = !p.previa && !semCarga && !cardio && !emPlacas ? <EquipamentoDoExercicio exercicio={e} /> : null;
   const contadas = seriesDaContagem(e, p.config.metodologia);
   const soTrabalhoNaContagem = contadas.every((serie) => {
     const papel = papelDe(p.config.metodologia, serie.tipo);
@@ -391,6 +400,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         emPlacas={emPlacas}
         pesoDaPlacaKg={pesoDaPlacaKg}
         ultimaDoExercicioAnterior={p.ultima}
+        cargaExtraAnterior={extraAnterior(i)}
         aoRegistrar={(d) => p.aoRegistrar(c.serie.uid, d)}
         aoIniciarPausa={p.aoIniciarPausa}
       />
@@ -423,6 +433,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     const series = (
       <View testID="coluna-das-series" style={estilos.colunaDasSeries}>
         <View style={estilos.exercicio}>
+          {equipamento}
           {blocoDaCarga ? <View style={estilos.carga}>{blocoDaCarga}</View> : null}
           {tituloDasSeries(null)}
           {escolhaDePlacas.linha}
@@ -504,8 +515,10 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       <Folha visivel={comoFazerAberto} titulo="Como fazer" aoFechar={() => abrirComoFazer(false)}>
         {conteudoDoComoFazer}
       </Folha>
+      {equipamento}
       {blocoDaCarga}
       {tituloDasSeries(p.acaoHistorico)}
+
       {escolhaDePlacas.linha}
       {/* Uma coluna só, na ordem (1, 2, 3...), também no tablet e na prévia: duas colunas liam 1-2 / 3-4. */}
       <View style={estilos.series}>{cartoes}</View>

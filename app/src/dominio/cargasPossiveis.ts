@@ -287,3 +287,15 @@ export function cargasPossiveisDoExercicio(
   const tipo = tipoDoExercicio(preferencias.tipoDeEquipamentoPorExercicio, exercicio);
   return tipo ? cargasPossiveis(tipo, preferencias.academia) : null;
 }
+
+/** "Como funciona" da Minha academia (a folha da Conta e a Ajuda leem daqui). */
+export const COMO_FUNCIONA_A_ACADEMIA = [
+  'Com a academia informada, o app sugere só cargas que dá para montar, e você ainda pode mudar.',
+  'Só as anilhas contam: a barra e o carrinho ficam fora do total.',
+  'A carga fixa do treinador não muda: o app só mostra a mais próxima que dá para montar.',
+  'Fica guardada só neste aparelho. Sem academia, a sugestão é a de sempre.',
+] as const;
+
+/** Pesos oferecidos para marcar no cadastro (o aluno acrescenta outros). */
+export const ANILHAS_COMUNS: readonly number[] = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5];
+export const AUXILIARES_COMUNS: readonly number[] = [0.5, 1, 1.25, 2, 2.5, 5];

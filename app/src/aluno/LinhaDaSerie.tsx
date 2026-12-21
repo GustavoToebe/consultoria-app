@@ -14,7 +14,7 @@ import type { MudancaDoRascunho, ValoresDoRascunho } from '../dominio/rascunhoDa
 import type { Recorde } from '../dominio/recordesPessoais';
 import type { repeticaoDaAnterior } from '../dominio/repetirSerie';
 import { metaDaLinhaDaSerie, repsRapidas } from '../dominio/telaDoExercicio';
-import { numeroDaCarga, textoDaCarga } from '../dominio/unidadeDeCarga';
+import { lerCargaExtra, numeroDaCarga, textoDaCarga, textoDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente } from '../dominio/valorPendente';
 import type { RegistroLocal } from '../offline/repositorioLocal';
 import { useTema } from '../tema/TemaProvider';
@@ -25,6 +25,8 @@ import { CampoNumericoGrande } from '../ui/Campos';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { AlvoDoFoco, useFocoAoAbrir } from './AlvoDoFoco';
+import { CargaExtraDaSerie, SomaDaCargaExtra } from './CargaExtraDaSerie';
+import { CargasQueDaParaMontar } from './CargasQueDaParaMontar';
 import { CampoDePlacas } from './CampoDePlacas';
 import { CartaoDaSerie } from './CartaoDaSerie';
 import type { DadosSerie } from './ExercicioAluno';
@@ -78,6 +80,7 @@ export function LinhaDaSerie({
   emPlacas,
   pesoDaPlacaKg,
   ultimaDoExercicioAnterior,
+  cargaExtraAnterior,
 }: {
   calculada: SerieCalculada;
   indice: number;
@@ -112,6 +115,8 @@ export function LinhaDaSerie({
   pesoDaPlacaKg: number | null;
   /** Ultima carga de trabalho do exercicio antes desta data (a regra de progressao compara com ela). */
   ultimaDoExercicioAnterior?: { carga: number | null; repeticoes: number | null } | null;
+  /** Montagem com carga extra que dá para repetir com um toque (a da série anterior de hoje ou a desta série da última vez). */
+  cargaExtraAnterior?: CargaExtra | null;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -121,6 +126,7 @@ export function LinhaDaSerie({
   // o registro tinha, para o "Cancelar" regravar (a edição grava a cada tecla, como sempre).
   const [edicao, setEdicao] = useState<{ emPlacas: boolean; pesoKg: number; antes: DadosSerie; mudou: boolean } | null>(null);
   const [linhaEstreita, setLinhaEstreita] = useState(false);
+  const [extraAberto, setExtraAberto] = useState(false);
   const alvoDoFoco = useFocoAoAbrir(aberta);
   const editando = edicao !== null;
   // Série com registro: o número digitado só volta gravado depois (B1, 30/10); até lá a caixa mostra o digitado.
@@ -148,6 +154,10 @@ export function LinhaDaSerie({
   const erroDasPlacasNaLinha = emPlacasNaLinha && placas != null ? erroDasPlacas(placas, pesoDaLinha) : null;
   // Editar abre os campos; marcar ou desmarcar fecha (a série desmarcada volta a ser a aberta, `marcar` chama `aoAbrir`).
   if (editando && !feita) setEdicao(null);
+  // Carga extra: fora das placas e com campo de peso; com montagem gravada (registro ou rascunho) o bloco já abre.
+  const extraAtual = lerCargaExtra(registro ? registro.cargaExtra : rascunho?.cargaExtra);
+  const podeExtra = !semCampoDePeso && !emPlacasNaLinha;
+  const comExtra = podeExtra && (extraAberto || extraAtual != null);
   const s = calculada.serie;
   const numero = indice + 1;
   const textos = textosDaSerie(s, { tipoTrabalho, semCarga, metodologia, descansoPorSerie: descansoNaSerie, unidade });
@@ -183,8 +193,8 @@ export function LinhaDaSerie({
     if (registro) {
       if ('carga' in parcial) setPendenteDaCarga(digitarPendente(cargaAcompanhada, parcial.carga ?? null, registro.carga));
       if ('repeticoes' in parcial) setPendenteDasReps(digitarPendente(repsAcompanhadas, parcial.repeticoes ?? null, registro.repeticoes));
-      // Vai o que a caixa mostra nos dois campos (o outro pode ter uma tecla ainda não gravada).
-      aoRegistrar({ carga, repeticoes: reps, concluida: feita, ...parcial });
+      // Vai o que a caixa mostra nos dois campos (o outro pode ter uma tecla ainda não gravada); a montagem fica, salvo se a carga mudou.
+      aoRegistrar({ carga, repeticoes: reps, concluida: feita, ...(extraAtual && { cargaExtra: 'carga' in parcial ? null : extraAtual }), ...parcial });
     } else {
       salvarRascunho(parcial);
     }
@@ -200,13 +210,13 @@ export function LinhaDaSerie({
   };
   const marcar = () => {
     const gravar = marcarSerie(entrada);
-    if (gravar) aoRegistrar(emPlacasNaLinha ? comPlacas(gravar, pesoDaLinha) : gravar);
+    if (gravar) aoRegistrar(emPlacasNaLinha ? comPlacas(gravar, pesoDaLinha) : { ...gravar, ...(extraAtual && { cargaExtra: extraAtual }) });
     // Desmarcar devolve os campos: a série desmarcada vira a aberta, mesmo com o foco em outra.
     if (feita) aoAbrir();
   };
   const editar = () => {
     if (!registro) return;
-    const antes: DadosSerie = { carga: registro.carga, repeticoes: registro.repeticoes, placas: registro.placas ?? null, pesoDaPlacaKg: registro.pesoDaPlacaKg ?? null, concluida: true };
+    const antes: DadosSerie = { carga: registro.carga, repeticoes: registro.repeticoes, placas: registro.placas ?? null, pesoDaPlacaKg: registro.pesoDaPlacaKg ?? null, cargaExtra: registro.cargaExtra ?? null, concluida: true };
     setEdicao({ emPlacas: registroEmPlacas, pesoKg: pesoDoRegistro, antes, mudou: false });
     aoEditar(true);
   };
@@ -237,7 +247,7 @@ export function LinhaDaSerie({
   const avisoDoMarcar = !semCampoDePeso && !registro && rascunho?.carga != null && seriesSeguintesDependemDesta(seriesDoExercicio, indice);
   const resumida = feita && !editando;
   const fechada = !feita && !aberta;
-  const textoDaCargaFeita = registroEmPlacas ? textoDasPlacas(registro.placas as number) : carga != null ? textoDaCarga(carga, unidade) : '—';
+  const textoDaCargaFeita = registroEmPlacas ? textoDasPlacas(registro.placas as number) : extraAtual ? textoDaCargaExtra(extraAtual) : carga != null ? textoDaCarga(carga, unidade) : '—';
   const resumo = semCampoDePeso ? `${reps ?? '—'} reps` : `${textoDaCargaFeita} × ${reps ?? '—'}`;
   const textoDoErro = cargaInvalida || repsInvalidas ? textoDoNumeroInvalido(cargaInvalida, repsInvalidas) : erroDasPlacasNaLinha;
   const rapidas = resumida ? [] : repsRapidas(s);
@@ -319,6 +329,8 @@ export function LinhaDaSerie({
                   aoValidade={(v) => setCargaInvalida(!v)}
                 />
               </View>
+            ) : comExtra ? (
+              <View style={estilos.peso}><SomaDaCargaExtra numero={numero} cargaKg={carga} /></View>
             ) : (
               <View style={estilos.peso}>
                 <CampoDeCarga
@@ -353,6 +365,12 @@ export function LinhaDaSerie({
             )}
           </View>
           {textoDoErro ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoErro}</Texto> : null}
+          {podeExtra && !comExtra && !feita ? <CargasQueDaParaMontar numero={numero} calculada={calculada} aoUsar={(kg) => mudar({ carga: kg, placas: null })} /> : null}
+          {podeExtra ? (
+            <CargaExtraDaSerie numero={numero} aberto={comExtra} cargaKg={carga ?? (valores.cargaEhSugestao ? calculada.sugestao : null)} cargaExtra={extraAtual}
+              anterior={lerCargaExtra(cargaExtraAnterior)} aoAbrir={() => setExtraAberto(true)} aoFechar={() => setExtraAberto(false)}
+              aoMudar={(m) => mudar({ carga: m.carga, cargaExtra: m.cargaExtra, placas: null })} />
+          ) : null}
           {avisoDoMarcar ? <Texto numerico variante="pequeno">As séries seguintes só usam este peso depois que você marcar a série como feita.</Texto> : null}
           {semCargaNaSerie ? <Texto variante="pequeno" cor={cores.texto} accessibilityLiveRegion="polite">{semCargaNaSerie}</Texto> : null}
           {avisoDasReps ? <FaixaDeProgressao texto={avisoDasReps} forma="caixa" /> : null}
@@ -368,7 +386,9 @@ export function LinhaDaSerie({
                 {rapidas.length ? <RepsRapidas numeros={rapidas} numero={numero} selecionado={reps} aoEscolher={(n) => mudar({ repeticoes: n })} /> : null}
                 {repetir && !feita ? (
                   <Botao rotulo={repetir.rotulo} rotuloAcessivel={`${repetir.rotulo} da série ${indice} e marcar a série ${numero} como feita`} tipo="fantasma" tamanho="pequeno" Icone={Repeat}
-                    aoTocar={() => aoRegistrar({ carga: repetir.carga, repeticoes: repetir.repeticoes, placas: repetir.placas, pesoDaPlacaKg: repetir.pesoDaPlacaKg, concluida: true })} />
+                    aoTocar={() => aoRegistrar({ carga: repetir.carga, repeticoes: repetir.repeticoes, placas: repetir.placas, pesoDaPlacaKg: repetir.pesoDaPlacaKg, ...(repetir.cargaExtra && { cargaExtra: repetir.cargaExtra }), concluida: true })
+} />
+
                 ) : null}
               </View>
             </View>

@@ -165,7 +165,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     // Placas só com carga (placas × peso): sem carga o servidor recusaria as placas, e a série volta a ficar sem nada.
     const placas = d.carga != null && d.placas != null ? { placas: d.placas, pesoDaPlacaKg: d.pesoDaPlacaKg ?? null } : { placas: null, pesoDaPlacaKg: null };
     const novos = d.concluida
-      ? recordesDe(e, { serieUid, carga: d.carga, repeticoes: d.repeticoes, concluida: true, ...placas })[serieUid] ?? []
+      ? recordesDe(e, { serieUid, carga: d.carga, repeticoes: d.repeticoes, concluida: true, ...placas, cargaExtra: d.placas == null ? (d.cargaExtra ?? null) : null })[serieUid] ?? []
       : [];
     const serie = e.series.find((s) => s.uid === serieUid);
     // Descanso da série, ou o do grupo quando a marcação fecha uma volta (superset, circuito...); ver `descansoAoMarcar`.

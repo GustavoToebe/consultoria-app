@@ -194,3 +194,23 @@ export function montagensDaCargaExtra(series: readonly { cargaExtra?: unknown }[
   const textos = [...new Set(series.map((s) => lerCargaExtra(s.cargaExtra)).filter((c): c is CargaExtra => c != null).map(textoDaCargaExtra))];
   return textos.length ? textos.join(', ') : null;
 }
+
+/** Uma parte da montagem enquanto é digitada (o valor pode faltar). */
+export interface ComponenteDigitado {
+  valor: number | null;
+  unidade: UnidadeDeCarga;
+}
+
+/**
+ * O que gravar a cada tecla do bloco "Carga extra": com base e adicional válidos, a soma (kg) e a montagem; só a base, a carga
+ * simples (o adicional ainda vazio); fora disso nada (o bloco mostra o erro). Cada parte fica na unidade em que foi digitada.
+ */
+export function mudancaDaMontagem(base: ComponenteDigitado, adicional: ComponenteDigitado): { carga: number | null; cargaExtra: CargaExtra | null } | null {
+  if (base.valor != null && adicional.valor != null) {
+    const montagem: CargaExtra = { base: { valor: base.valor, unidade: base.unidade }, adicional: { valor: adicional.valor, unidade: adicional.unidade } };
+    const soma = somaDaCargaExtra(montagem);
+    return soma == null ? null : { carga: soma, cargaExtra: montagem };
+  }
+  if (base.valor != null) return { carga: telaParaKg(base.valor, base.unidade), cargaExtra: null };
+  return null;
+}

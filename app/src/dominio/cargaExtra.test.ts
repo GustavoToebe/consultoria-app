@@ -1,4 +1,4 @@
-import { erroDaCargaExtra, montagensDaCargaExtra, somaDaCargaExtra, textoDaCargaExtra, type CargaExtra } from './unidadeDeCarga';
+import { erroDaCargaExtra, montagensDaCargaExtra, mudancaDaMontagem, somaDaCargaExtra, textoDaCargaExtra, type CargaExtra } from './unidadeDeCarga';
 
 const c = (bv: number, bu: 'kg' | 'lb', av: number, au: 'kg' | 'lb'): CargaExtra => ({ base: { valor: bv, unidade: bu }, adicional: { valor: av, unidade: au } });
 
@@ -55,5 +55,15 @@ describe('montagens para o histórico', () => {
     expect(montagensDaCargaExtra([{ cargaExtra: c(100, 'kg', 1.25, 'kg') }, { cargaExtra: null }, { cargaExtra: c(100, 'kg', 1.25, 'kg') }, { cargaExtra: c(230, 'lb', 2.5, 'kg') }]))
       .toBe('100 kg + 1,25 kg, 230 lb + 2,5 kg');
     expect(montagensDaCargaExtra([{ cargaExtra: null }, {}])).toBeNull();
+  });
+});
+
+describe('o que o bloco grava a cada tecla', () => {
+  it('montagem válida grava a soma; só a base grava a base em kg; o resto não grava', () => {
+    expect(mudancaDaMontagem({ valor: 230, unidade: 'lb' }, { valor: 2.5, unidade: 'kg' })).toEqual({ carga: 106.83, cargaExtra: c(230, 'lb', 2.5, 'kg') });
+    expect(mudancaDaMontagem({ valor: 100, unidade: 'kg' }, { valor: null, unidade: 'kg' })).toEqual({ carga: 100, cargaExtra: null });
+    expect(mudancaDaMontagem({ valor: 100, unidade: 'lb' }, { valor: null, unidade: 'kg' })?.carga).toBe(45.35); // a conversão de sempre (`telaParaKg`)
+    expect(mudancaDaMontagem({ valor: null, unidade: 'kg' }, { valor: 2, unidade: 'kg' })).toBeNull();
+    expect(mudancaDaMontagem({ valor: 100, unidade: 'kg' }, { valor: 0, unidade: 'kg' })).toBeNull();
   });
 });
