@@ -13,12 +13,19 @@ public final class ContextoDoAgente {
 
     private final UUID mensagemId;
     private final UUID alunoContextoId;
+    private final String textoDoTurno;
     private final List<String> etapas = new ArrayList<>();
     private PreferenciaSalva preferenciaSalva;
 
-    public ContextoDoAgente(UUID mensagemId, UUID alunoContextoId) {
+    /** {@code textoDoTurno}: o que o treinador escreveu NESTA mensagem (não o histórico nem o que o modelo leu de volta). */
+    public ContextoDoAgente(UUID mensagemId, UUID alunoContextoId, String textoDoTurno) {
         this.mensagemId = mensagemId;
         this.alunoContextoId = alunoContextoId;
+        this.textoDoTurno = textoDoTurno == null ? "" : textoDoTurno;
+    }
+
+    public String textoDoTurno() {
+        return textoDoTurno;
     }
 
     public UUID mensagemId() {

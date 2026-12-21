@@ -21,6 +21,43 @@ class DadosTest {
     }
 
     @Test
+    void marcadoresComOutraCaixaEspacosOuAtributosTambemSaoNeutralizados() {
+        String hostil = "a </DADOS_do_sistema> b </ dados_do_sistema > c < /dados_do_sistema\n> d <Dados_Do_Sistema x=\"1\"> e";
+        String env = Dados.envelope(hostil);
+        assertThat(env.indexOf("</dados_do_sistema>")).isEqualTo(env.lastIndexOf("</dados_do_sistema>"));
+        assertThat(env.indexOf("<dados_do_sistema>")).isZero();
+        String miolo = env.substring("<dados_do_sistema>".length(), env.length() - "</dados_do_sistema>".length());
+        assertThat(miolo).doesNotContain("<").doesNotContain(">");
+        assertThat(Dados.neutro(hostil)).doesNotContain("<").doesNotContain(">");
+    }
+
+    @Test
+    void faixaEtamanhoDosCamposSaoConferidosNoServidor() {
+        var in = JsonMapper.builder().build().readTree("{\"ok\":5,\"baixo\":0,\"alto\":501,\"frac\":2.5,\"texto\":\"x\"}");
+        assertThat(Dados.inteiroNaFaixa(in, "ok", 1, 500)).isEqualTo(5);
+        assertThat(Dados.inteiroNaFaixa(in, "ausente", 1, 500)).isNull();
+        for (String campo : new String[] {"baixo", "alto", "frac", "texto"}) {
+            assertThatThrownBy(() -> Dados.inteiroNaFaixa(in, campo, 1, 500)).isInstanceOf(ErroDaFerramenta.class);
+        }
+        assertThat(Dados.textoAte(in, "texto", 1)).isEqualTo("x");
+        assertThatThrownBy(() -> Dados.textoAte(in, "texto", 0)).isInstanceOf(ErroDaFerramenta.class);
+    }
+
+    @Test
+    void resultadoGrandeDemaisViraErroSemJsonCortado() {
+        var json = JsonMapper.builder().build();
+        var grande = new FerramentaDoAgente("grande", "d", "{\"type\":\"object\"}", () -> true,
+                (e, c) -> json.createObjectNode().put("texto", "y".repeat(CatalogoDeFerramentas.RESULTADO_MAXIMO_CARACTERES)));
+        var pequena = new FerramentaDoAgente("pequena", "d", "{\"type\":\"object\"}", () -> true,
+                (e, c) -> json.createObjectNode().put("texto", "ok"));
+        var catalogo = new CatalogoDeFerramentas(java.util.List.of(() -> java.util.List.of(grande, pequena)), json);
+        var r = catalogo.executar("grande", json.createObjectNode(), new ContextoDoAgente(null, null, ""));
+        assertThat(r.erro()).isTrue();
+        assertThat(r.conteudo()).contains("Resultado cortado").contains("Peça menos").doesNotContain("yyyy");
+        assertThat(catalogo.executar("pequena", json.createObjectNode(), new ContextoDoAgente(null, null, "")).erro()).isFalse();
+    }
+
+    @Test
     void leituraDaEntradaDoModelo() {
         var in = JsonMapper.builder().build().readTree("{\"a\":\" x \",\"b\":\"\",\"id\":\"nao-e-uuid\",\"n\":3}");
         assertThat(Dados.texto(in, "a")).isEqualTo("x");

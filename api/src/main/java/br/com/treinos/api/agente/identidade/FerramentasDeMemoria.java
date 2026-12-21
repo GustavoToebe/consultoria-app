@@ -5,17 +5,24 @@ import br.com.treinos.api.agente.ferramentas.Dados;
 import br.com.treinos.api.agente.ferramentas.FerramentaDoAgente;
 import br.com.treinos.api.agente.ferramentas.GrupoDeFerramentas;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.web.Buscas;
+import br.com.treinos.api.agente.ferramentas.ErroDaFerramenta;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /** O assistente guarda uma preferência ou apelido da consultoria quando o treinador pede ("lembre que…"). */
 @Component
 class FerramentasDeMemoria implements GrupoDeFerramentas {
+
+    // pedido de memória do treinador no turno (sem acento nem caixa): "lembre", "guarde", "memorize"...
+    private static final Pattern PEDIU_PARA_GUARDAR = Pattern.compile("lembr|guard|memoriz");
 
     private final MemoriaDoAgente memoria;
 
@@ -34,9 +41,22 @@ class FerramentasDeMemoria implements GrupoDeFerramentas {
                 this::salvar));
     }
 
+    /**
+     * Só o texto do treinador NESTA mensagem vale: o conteúdo de aluno, plano ou resultado de ferramenta lido pelo modelo não pode
+     * fazê-lo gravar preferência (injeção que persiste e vai a todas as conversas da consultoria).
+     * shortcut: palavra-chave simples, não entende negação ("não lembre"); trocar por confirmação no app se aparecer abuso.
+     */
+    static boolean treinadorPediuParaGuardar(String textoDoTurno) {
+        return textoDoTurno != null && PEDIU_PARA_GUARDAR.matcher(Buscas.semAcento(textoDoTurno).toLowerCase(Locale.ROOT)).find();
+    }
+
     private JsonNode salvar(JsonNode entrada, ContextoDoAgente ctx) {
         if (!(AcessoAtual.pode("TREINO_ALTERAR") || AcessoAtual.pode("DIETA_ALTERAR") || AcessoAtual.pode("MARCA_ALTERAR"))) {
             throw new org.springframework.security.access.AccessDeniedException("Sem permissão.");
+        }
+        if (!treinadorPediuParaGuardar(ctx.textoDoTurno())) {
+            throw new ErroDaFerramenta("O treinador não pediu para guardar nada nesta mensagem. Só guarde preferência quando ele pedir "
+                    + "para lembrar, guardar ou memorizar; não guarde por conta própria.");
         }
         var auth = SecurityContextHolder.getContext().getAuthentication();
         UUID usuario = auth != null && auth.getPrincipal() instanceof UsuarioAutenticado eu ? eu.usuarioId() : null;

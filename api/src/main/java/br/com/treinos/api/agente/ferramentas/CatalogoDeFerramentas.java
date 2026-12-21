@@ -24,6 +24,8 @@ public class CatalogoDeFerramentas {
 
     private static final Logger LOG = LoggerFactory.getLogger(CatalogoDeFerramentas.class);
     private static final int MAXIMO_DE_DETALHES = 15;
+    /** Teto do resultado de UMA ferramenta (o resultado volta ao provedor a cada rodada e custa crédito e tempo). */
+    public static final int RESULTADO_MAXIMO_CARACTERES = 12_000;
 
     /** {@code conteudo}: texto do resultado, já no envelope de dado do sistema. */
     public record Resultado(String conteudo, boolean erro) {
@@ -65,7 +67,12 @@ public class CatalogoDeFerramentas {
         }
         try {
             JsonNode resultado = f.executor().executar(entrada, contexto);
-            return new Resultado(Dados.envelope(json.writeValueAsString(resultado)), false);
+            String corpo = json.writeValueAsString(resultado);
+            // devolve um erro orientando a pedir menos, nunca um JSON cortado no meio
+            if (corpo.length() > RESULTADO_MAXIMO_CARACTERES) {
+                return erro("Resultado cortado: grande demais para devolver inteiro. Peça menos itens por vez ou restrinja a busca.", List.of());
+            }
+            return new Resultado(Dados.envelope(corpo), false);
         } catch (ErroDaFerramenta e) {
             return erro(e.getMessage(), e.detalhes());
         } catch (ValidacaoException e) {
@@ -81,6 +88,11 @@ public class CatalogoDeFerramentas {
             LOG.warn("Falha inesperada em ferramenta do assistente: {}", e.getClass().getSimpleName());
             return erro("Não consegui executar esta ação agora.", List.of());
         }
+    }
+
+    /** Resposta de erro para um pedido que o servidor nem tentou executar (ex.: ações demais na mesma rodada). */
+    public Resultado recusar(String mensagem) {
+        return erro(mensagem, List.of());
     }
 
     private Resultado erro(String mensagem, List<String> detalhes) {

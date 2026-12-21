@@ -41,6 +41,22 @@ class ClienteClaudeAgenteTest {
     }
 
     @Test
+    void tempoDaChamadaNuncaPassaDoPrazoRestanteNemDoLimiteDeUmaChamada() {
+        var c = cliente(); // limite de uma chamada: 90 s
+        var ms = json.createArrayNode();
+        var fs = json.createArrayNode();
+        assertThat(c.tempoDaChamada(new ProvedorDoAgente.Pedido("S", "", fs, ms, 512))).isEqualTo(java.time.Duration.ofSeconds(90));
+        assertThat(c.tempoDaChamada(new ProvedorDoAgente.Pedido("S", "", fs, ms, 512, java.time.Duration.ofSeconds(200))))
+                .isEqualTo(java.time.Duration.ofSeconds(90));
+        assertThat(c.tempoDaChamada(new ProvedorDoAgente.Pedido("S", "", fs, ms, 512, java.time.Duration.ofSeconds(7))))
+                .isEqualTo(java.time.Duration.ofSeconds(7));
+        // prazo esgotado: indisponível sem nem abrir a conexão
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> c.tempoDaChamada(new ProvedorDoAgente.Pedido("S", "", fs, ms, 512, java.time.Duration.ofMillis(100))))
+                .isInstanceOf(AgenteProvedorIndisponivelException.class);
+    }
+
+    @Test
     void semFerramentasNaoMandaToolChoice() {
         var pedido = new ProvedorDoAgente.Pedido("Regras", "", json.createArrayNode(), json.createArrayNode(), 512);
         var raiz = json.readTree(cliente().corpo(pedido));

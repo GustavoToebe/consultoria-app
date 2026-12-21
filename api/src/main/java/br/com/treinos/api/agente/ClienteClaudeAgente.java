@@ -49,12 +49,13 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
         if (chave.isBlank()) {
             throw new AgenteIndisponivelException();
         }
+        Duration tempo = tempoDaChamada(pedido);
         try {
             HttpRequest request = HttpRequest.newBuilder().uri(endereco)
                     .header("x-api-key", chave)
                     .header("anthropic-version", "2023-06-01")
                     .header("content-type", "application/json")
-                    .timeout(Duration.ofSeconds(propriedades.getTempoLimiteSegundos()))
+                    .timeout(tempo)
                     .POST(HttpRequest.BodyPublishers.ofString(corpo(pedido), StandardCharsets.UTF_8)).build();
             HttpResponse<String> resposta = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resposta.statusCode() != 200) {
@@ -70,6 +71,15 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
             log.warn("Assistente: falha de rede ao chamar o provedor ({})", e.getClass().getSimpleName());
             throw new AgenteProvedorIndisponivelException();
         }
+    }
+
+    /** O menor entre o tempo limite de uma chamada e o que sobra do prazo total da mensagem; prazo esgotado = indisponível, sem HTTP. */
+    Duration tempoDaChamada(Pedido pedido) {
+        Duration tempo = Duration.ofSeconds(propriedades.getTempoLimiteSegundos());
+        Duration restante = pedido.prazoRestante();
+        if (restante == null) return tempo;
+        if (restante.compareTo(Duration.ofMillis(500)) < 0) throw new AgenteProvedorIndisponivelException();
+        return restante.compareTo(tempo) < 0 ? restante : tempo;
     }
 
     String corpo(Pedido pedido) {

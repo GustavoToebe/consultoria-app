@@ -6,11 +6,14 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /** Ajudantes de leitura da entrada do modelo e de montagem do resultado. */
 public final class Dados {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    // abertura ou fechamento da tag, em qualquer caixa, com espaços e atributos ("</ DADOS_do_sistema >"): nenhuma variante passa
+    private static final Pattern TAG_DO_ENVELOPE = Pattern.compile("<\\s*(/?)\\s*dados_do_sistema[^>]*>", Pattern.CASE_INSENSITIVE);
 
     private Dados() {
     }
@@ -56,6 +59,23 @@ public final class Dados {
         return n.asInt();
     }
 
+    /** Inteiro opcional dentro de [minimo, maximo]; fora disso (ou fracionário) é {@link ErroDaFerramenta} e nada é gravado. */
+    public static Integer inteiroNaFaixa(JsonNode entrada, String campo, int minimo, int maximo) {
+        JsonNode n = entrada == null ? null : entrada.get(campo);
+        if (n == null || n.isNull()) return null;
+        if (!n.isIntegralNumber() || !n.canConvertToInt() || n.asInt() < minimo || n.asInt() > maximo) {
+            throw new ErroDaFerramenta("O campo '" + campo + "' deve ser um número inteiro de " + minimo + " a " + maximo + ".");
+        }
+        return n.asInt();
+    }
+
+    /** Texto opcional de até {@code maximo} caracteres; maior que isso é {@link ErroDaFerramenta} (o esquema do modelo não basta). */
+    public static String textoAte(JsonNode entrada, String campo, int maximo) {
+        String t = texto(entrada, campo);
+        if (t != null && t.length() > maximo) throw new ErroDaFerramenta("O campo '" + campo + "' pode ter no máximo " + maximo + " caracteres.");
+        return t;
+    }
+
     public static java.math.BigDecimal decimal(JsonNode entrada, String campo) {
         JsonNode n = entrada == null ? null : entrada.get(campo);
         if (n == null || n.isNull() || !n.isNumber()) throw new ErroDaFerramenta("O campo '" + campo + "' deve ser um número.");
@@ -67,12 +87,12 @@ public final class Dados {
      * Os marcadores do envelope que aparecerem no texto são neutralizados para o texto não "fechar" o envelope.
      */
     public static String envelope(String conteudo) {
-        String limpo = conteudo.replace("<dados_do_sistema>", "[dados_do_sistema]").replace("</dados_do_sistema>", "[/dados_do_sistema]");
+        String limpo = TAG_DO_ENVELOPE.matcher(conteudo).replaceAll(m -> "[" + m.group(1) + "dados_do_sistema]");
         return "<dados_do_sistema>" + limpo + "</dados_do_sistema>";
     }
 
     /** Neutraliza marcadores do envelope em texto livre vindo do banco (nome, observação) antes de ele entrar no JSON do resultado. */
     public static String neutro(String texto) {
-        return texto == null ? null : texto.replace("<dados_do_sistema>", "[").replace("</dados_do_sistema>", "]");
+        return texto == null ? null : TAG_DO_ENVELOPE.matcher(texto).replaceAll(m -> m.group(1).isEmpty() ? "[" : "]");
     }
 }

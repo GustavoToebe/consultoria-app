@@ -62,6 +62,24 @@ public class ProvedorDoAgenteDeTeste {
         return new ProvedorDoAgente.Resposta(c, "tool_use", USO);
     }
 
+    /** Resposta com vários {@code tool_use} de uma vez; cada item é {@code {id, nome, entradaJson}}. */
+    public static ProvedorDoAgente.Resposta ferramentas(String[]... pedidos) {
+        ArrayNode c = JSON.createArrayNode();
+        for (String[] p : pedidos) {
+            ObjectNode b = c.addObject();
+            b.put("type", "tool_use").put("id", p[0]).put("name", p[1]);
+            b.set("input", JSON.readTree(p[2]));
+        }
+        return new ProvedorDoAgente.Resposta(c, "tool_use", USO);
+    }
+
+    /** A próxima chamada ao provedor falha (rede, tempo ou 5xx), sem derrubar as seguintes. */
+    public static void enfileirarFalha() {
+        ROTEIRO.addLast(p -> {
+            throw new AgenteProvedorIndisponivelException();
+        });
+    }
+
     public static void enfileirar(ProvedorDoAgente.Resposta... respostas) {
         for (var r : respostas) ROTEIRO.addLast(p -> r);
     }

@@ -3,6 +3,8 @@ package br.com.treinos.api.agente;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 
+import java.time.Duration;
+
 /**
  * O provedor de IA do agente (hoje só o Claude, {@link ClienteClaudeAgente}). Interface para os testes trocarem por um provedor
  * simulado: a suíte nunca chama a API paga.
@@ -11,9 +13,15 @@ public interface ProvedorDoAgente {
 
     /**
      * {@code sistemaFixo}: prompt fixo do servidor; {@code sistemaDaConsultoria}: identidade e preferências (bloco cacheado à parte);
-     * {@code ferramentas}: definições no formato do Claude; {@code mensagens}: blocos {@code role}/{@code content} no formato do Claude.
+     * {@code ferramentas}: definições no formato do Claude; {@code mensagens}: blocos {@code role}/{@code content} no formato do Claude;
+     * {@code prazoRestante}: o que sobra do prazo total da mensagem (nulo = só o tempo limite de uma chamada); a chamada nunca passa dele.
      */
-    record Pedido(String sistemaFixo, String sistemaDaConsultoria, ArrayNode ferramentas, ArrayNode mensagens, int maxTokens) {
+    record Pedido(String sistemaFixo, String sistemaDaConsultoria, ArrayNode ferramentas, ArrayNode mensagens, int maxTokens,
+                  Duration prazoRestante) {
+        public Pedido(String sistemaFixo, String sistemaDaConsultoria, ArrayNode ferramentas, ArrayNode mensagens, int maxTokens) {
+            this(sistemaFixo, sistemaDaConsultoria, ferramentas, mensagens, maxTokens, null);
+        }
+
         /** Nunca imprime o conteúdo (dado de aluno, preferências e conversa). */
         @Override
         public String toString() {

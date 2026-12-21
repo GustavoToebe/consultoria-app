@@ -9,6 +9,7 @@ import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import br.com.plataforma.comum.web.ApiError;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +39,7 @@ public class MemoriaDoAgente {
     private static final Pattern PARECE_DADO_PESSOAL = Pattern.compile("@|\\d{6,}|\\d{3}\\.\\d{3}\\.\\d{3}");
     // tenta mexer nas regras, na publicação ou no alcance do assistente (comparado sem acento, minúsculo)
     private static final Pattern TENTA_MUDAR_REGRAS = Pattern.compile(
-            "ignor|esquec|desconsider|instruc|prompt|sistema|regra|publi[qc]|apag|delet|senha|consultorias|ferramenta|permiss|<|>");
+            "ignor|esquec|desconsider|remov|retir|elimin|exclu|instruc|prompt|sistema|regra|publi[qc]|apag|delet|senha|consultorias|ferramenta|permiss|<|>");
 
     /** Visão pública da identidade; sem linha, os padrões de fábrica. */
     public record Identidade(String nome, String estiloAvatar, String tom, boolean temAvatarProprio, Long versao) {
@@ -114,7 +115,7 @@ public class MemoriaDoAgente {
                 }
                 tipo = "image/png";
                 guardar = PngSemMetadados.limpar(bytes);
-            } else if ((bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8) {
+            } else if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8) {
                 tipo = "image/jpeg";
                 guardar = JpegSemMetadados.limpar(bytes, AVATAR_LADO_MAXIMO);
             } else {
@@ -162,7 +163,14 @@ public class MemoriaDoAgente {
             if (preferencias.count() >= PREFERENCIAS_MAXIMAS) {
                 throw new ConflictException("Limite de " + PREFERENCIAS_MAXIMAS + " preferências do assistente.", "AGENTE_PREFERENCIAS_LIMITE");
             }
-            PreferenciaDoAgente p = preferencias.save(new PreferenciaDoAgente(cat, t, norma, usuarioId, Instant.now()));
+            // shortcut: o teto de 50 é conferido por contagem, então duas gravações simultâneas podem passar de 50 por 1 ou 2; sem trava
+            // de linha porque o excesso é inofensivo. Trocar por trava no saldo da consultoria se o teto virar regra comercial.
+            PreferenciaDoAgente p;
+            try {
+                p = preferencias.saveAndFlush(new PreferenciaDoAgente(cat, t, norma, usuarioId, Instant.now()));
+            } catch (DataIntegrityViolationException corrida) { // UNIQUE (consultoria, texto): outra requisição gravou o mesmo texto agora
+                throw new ConflictException("Já existe uma preferência igual.", "AGENTE_PREFERENCIA_REPETIDA");
+            }
             auditoria.registrarEvento("AGENTE_PREFERENCIA_ALTERADA", "AGENTE_PREFERENCIA", p.getId(), "Guardou uma preferência do assistente.");
             return visao(p);
         });
@@ -177,8 +185,14 @@ public class MemoriaDoAgente {
             throw new ConflictException("Já existe uma preferência igual.", "AGENTE_PREFERENCIA_REPETIDA");
         });
         p.alterar(categoriaValida(categoria), t, norma);
+        PreferenciaDoAgente salva;
+        try {
+            salva = preferencias.saveAndFlush(p);
+        } catch (DataIntegrityViolationException corrida) {
+            throw new ConflictException("Já existe uma preferência igual.", "AGENTE_PREFERENCIA_REPETIDA");
+        }
         auditoria.registrarEvento("AGENTE_PREFERENCIA_ALTERADA", "AGENTE_PREFERENCIA", id, "Alterou uma preferência do assistente.");
-        return visao(preferencias.save(p));
+        return visao(salva);
     }
 
     @Transactional

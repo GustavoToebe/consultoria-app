@@ -25,6 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +44,8 @@ public class AgenteService {
     private static final Logger LOG = LoggerFactory.getLogger(AgenteService.class);
     static final String TEXTO_DA_FALHA = "Não consegui concluir agora. Confira o que já foi alterado e tente de novo em instantes.";
     static final String TEXTO_DA_RECUSA = "Não posso ajudar com esse pedido.";
+    /** Ferramentas por rodada: o resto recebe erro (todo tool_use precisa de um resultado) sem ser executado. */
+    static final int FERRAMENTAS_MAXIMAS_POR_RODADA = 8;
     static final String TEXTO_SEM_RESPOSTA = "Não consegui chegar a uma resposta. Pode reformular o pedido?";
 
     private final AgenteProperties propriedades;
@@ -120,7 +123,7 @@ public class AgenteService {
             creditos.devolver(reserva);
             throw e;
         }
-        ContextoDoAgente ctx = new ContextoDoAgente(turno.mensagemDoAssistenteId(), alunoEmFoco);
+        ContextoDoAgente ctx = new ContextoDoAgente(turno.mensagemDoAssistenteId(), alunoEmFoco, texto);
         UsoDoProvedor uso = UsoDoProvedor.ZERO;
         String resposta = null;
         boolean falhou = false;
@@ -135,8 +138,10 @@ public class AgenteService {
                 }
                 // a definição das ferramentas segue na última rodada (o provedor a exige com tool_use no histórico); o resultado dela é ignorado
                 boolean ultima = rodada == propriedades.getRodadasDeFerramentasMaximas();
+                // o prazo é conferido acima, antes de cada HTTP, e o que sobra limita o tempo da chamada (nunca passa do total)
                 var pedido = new ProvedorDoAgente.Pedido(PromptDoAgente.SISTEMA, sistemaDaConsultoria,
-                        catalogo.definicoesPermitidas(), mensagens, propriedades.getMaxTokensPorRodada());
+                        catalogo.definicoesPermitidas(), mensagens, propriedades.getMaxTokensPorRodada(),
+                        Duration.ofNanos(limiteDeTempo - System.nanoTime()));
                 var r = provedor.completar(pedido);
                 uso = uso.mais(r.uso());
                 resposta = textoDe(r.conteudo());
@@ -159,18 +164,24 @@ public class AgenteService {
 
         boolean mudouAlgo = !conversas.alteracoesDaMensagem(turno.mensagemDoAssistenteId()).isEmpty();
         if (falhou) {
-            creditos.devolver(reserva); // o provedor falhou: não custa nada
+            // sem nenhuma rodada concluída o provedor não consumiu nada: devolve tudo. Com rodadas já consumidas (a falha veio depois,
+            // por tempo ou rede), cobra só o que elas custaram: o provedor já nos cobrou por elas.
+            long cobrado = UsoDoProvedor.ZERO.equals(uso) ? devolvendo(reserva) : creditos.liquidar(reserva, CustoDoAgente.creditos(uso, propriedades));
+            conversas.concluirTurno(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, (int) cobrado);
             if (!mudouAlgo) {
-                conversas.concluirTurno(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, 0);
                 throw new AgenteProvedorIndisponivelException();
             }
-            conversas.concluirTurno(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, 0);
-            return montar(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, ctx, 0);
+            return montar(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, ctx, cobrado);
         }
         long cobrado = creditos.liquidar(reserva, CustoDoAgente.creditos(uso, propriedades));
         String texto2 = resposta == null || resposta.isBlank() ? TEXTO_SEM_RESPOSTA : resposta;
         conversas.concluirTurno(turno.mensagemDoAssistenteId(), texto2, (int) cobrado);
         return montar(turno.mensagemDoAssistenteId(), texto2, ctx, cobrado);
+    }
+
+    private long devolvendo(Reserva reserva) {
+        creditos.devolver(reserva);
+        return 0;
     }
 
     private RespostaDoAgente montar(UUID mensagemId, String texto, ContextoDoAgente ctx, long cobrado) {
@@ -208,9 +219,12 @@ public class AgenteService {
 
     private ArrayNode executarFerramentas(ArrayNode conteudo, ContextoDoAgente ctx) {
         ArrayNode resultados = json.createArrayNode();
+        int pedidas = 0;
         for (JsonNode bloco : conteudo) {
             if (!"tool_use".equals(bloco.path("type").asText(""))) continue;
-            var r = catalogo.executar(bloco.path("name").asText(""), bloco.path("input"), ctx);
+            var r = ++pedidas > FERRAMENTAS_MAXIMAS_POR_RODADA
+                    ? catalogo.recusar("Ações demais de uma vez (no máximo " + FERRAMENTAS_MAXIMAS_POR_RODADA + " por rodada). Esta não foi executada: peça menos por vez.")
+                    : catalogo.executar(bloco.path("name").asText(""), bloco.path("input"), ctx);
             ObjectNode res = resultados.addObject();
             res.put("type", "tool_result");
             res.put("tool_use_id", bloco.path("id").asText(""));

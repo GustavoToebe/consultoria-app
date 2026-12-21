@@ -21,6 +21,12 @@ import java.util.UUID;
 class FerramentasDeTreino implements GrupoDeFerramentas {
 
     private static final int MAXIMO_DE_SERIES_NOVAS = 10;
+    // mesmas faixas do decodificador da importação assistida: o esquema do modelo é só sugestão, o servidor confere
+    private static final int REPS_MINIMAS = 1;
+    private static final int REPS_MAXIMAS = 500;
+    private static final int DESCANSO_MAXIMO_SEGUNDOS = 3600;
+    private static final int NOME_DA_SESSAO_MAXIMO = 60;
+    private static final int OBSERVACAO_DA_SESSAO_MAXIMA = 300;
 
     private final RascunhosDoAgente rascunhos;
     private final ExercicioRepository exercicios;
@@ -106,12 +112,13 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
         AcessoAtual.exigir("BIBLIOTECA_LER");
         Exercicio novo = daBiblioteca(Dados.uuid(in, "exercicioId"));
         String sessaoUid = Dados.textoObrigatorio(in, "sessaoUid");
-        Integer n = Dados.inteiroOpcional(in, "series");
-        Integer min = Dados.inteiroOpcional(in, "repsMin");
-        Integer max = Dados.inteiroOpcional(in, "repsMax");
-        if (n == null || n < 1 || n > MAXIMO_DE_SERIES_NOVAS || min == null || max == null) {
+        Integer n = Dados.inteiroNaFaixa(in, "series", 1, MAXIMO_DE_SERIES_NOVAS);
+        Integer min = Dados.inteiroNaFaixa(in, "repsMin", REPS_MINIMAS, REPS_MAXIMAS);
+        Integer max = Dados.inteiroNaFaixa(in, "repsMax", REPS_MINIMAS, REPS_MAXIMAS);
+        if (n == null || min == null || max == null) {
             throw new ErroDaFerramenta("Informe de 1 a " + MAXIMO_DE_SERIES_NOVAS + " séries e as repetições mínima e máxima.");
         }
+        if (min > max) throw new ErroDaFerramenta("A repetição mínima não pode ser maior que a máxima.");
         var r = rascunhos.alterarTreino(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Incluiu " + novo.getNome(),
                 List.of("exercicio", "series"), raiz -> {
                     ObjectNode sessao = ArvoreDoPlano.sessao(raiz, sessaoUid).no();
@@ -154,9 +161,17 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
 
     private JsonNode ajustarSeries(JsonNode in, ContextoDoAgente ctx) {
         String uid = Dados.textoObrigatorio(in, "exercicioUid");
-        Integer acrescentar = Dados.inteiroOpcional(in, "acrescentarSeries");
-        if (acrescentar != null && (acrescentar < 1 || acrescentar > MAXIMO_DE_SERIES_NOVAS)) {
-            throw new ErroDaFerramenta("Acrescente de 1 a " + MAXIMO_DE_SERIES_NOVAS + " séries por vez.");
+        Integer acrescentar = Dados.inteiroNaFaixa(in, "acrescentarSeries", 1, MAXIMO_DE_SERIES_NOVAS);
+        JsonNode brutos = in.path("ajustes");
+        if (!brutos.isMissingNode() && !brutos.isNull() && !brutos.isArray()) throw new ErroDaFerramenta("O campo 'ajustes' deve ser uma lista.");
+        // valida tudo antes de abrir o rascunho: um número fora da faixa recusa o pedido inteiro e nada é gravado
+        List<Ajuste> ajustes = new java.util.ArrayList<>();
+        for (JsonNode aj : brutos) {
+            Integer min = Dados.inteiroNaFaixa(aj, "repsMin", REPS_MINIMAS, REPS_MAXIMAS);
+            Integer max = Dados.inteiroNaFaixa(aj, "repsMax", REPS_MINIMAS, REPS_MAXIMAS);
+            if (min != null && max != null && min > max) throw new ErroDaFerramenta("A repetição mínima não pode ser maior que a máxima.");
+            ajustes.add(new Ajuste(Dados.textoObrigatorio(aj, "serieUid"), min, max,
+                    Dados.inteiroNaFaixa(aj, "descansoSegundos", 0, DESCANSO_MAXIMO_SEGUNDOS)));
         }
         String[] nome = new String[1];
         var r = rascunhos.alterarTreino(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Ajustou as séries de um exercício",
@@ -164,10 +179,14 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
                     ObjectNode ex = ArvoreDoPlano.exercicio(raiz, uid).no();
                     nome[0] = ex.path("nome").asText("");
                     ArrayNode series = ex.get("series") instanceof ArrayNode a ? a : ex.putArray("series");
-                    for (JsonNode aj : in.path("ajustes")) {
-                        ObjectNode s = serie(series, Dados.textoObrigatorio(aj, "serieUid"));
-                        for (String c : new String[] {"repsMin", "repsMax", "descansoSegundos"}) {
-                            if (aj.hasNonNull(c)) s.set(c, aj.get(c));
+                    for (Ajuste aj : ajustes) {
+                        ObjectNode s = serie(series, aj.serieUid());
+                        if (aj.repsMin() != null) s.put("repsMin", aj.repsMin());
+                        if (aj.repsMax() != null) s.put("repsMax", aj.repsMax());
+                        if (aj.descanso() != null) s.put("descansoSegundos", aj.descanso());
+                        // só um dos dois veio: o par resultante também tem de fazer sentido
+                        if (s.path("repsMin").isInt() && s.path("repsMax").isInt() && s.path("repsMin").asInt() > s.path("repsMax").asInt()) {
+                            throw new ErroDaFerramenta("A repetição mínima não pode ser maior que a máxima.");
                         }
                     }
                     for (JsonNode u : in.path("removerSerieUids")) {
@@ -189,10 +208,13 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
         return resposta(ctx, "Ajustou as séries de " + nome[0], r);
     }
 
+    private record Ajuste(String serieUid, Integer repsMin, Integer repsMax, Integer descanso) {
+    }
+
     private JsonNode cabecalho(JsonNode in, ContextoDoAgente ctx) {
         String sessaoUid = Dados.textoObrigatorio(in, "sessaoUid");
-        String nome = Dados.texto(in, "nome");
-        String obs = Dados.texto(in, "observacao");
+        String nome = Dados.textoAte(in, "nome", NOME_DA_SESSAO_MAXIMO);
+        String obs = Dados.textoAte(in, "observacao", OBSERVACAO_DA_SESSAO_MAXIMA);
         if (nome == null && obs == null) throw new ErroDaFerramenta("Informe o nome ou a observação.");
         var r = rascunhos.alterarTreino(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Ajustou o cabeçalho de uma sessão",
                 List.of("sessao"), raiz -> {
