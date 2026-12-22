@@ -175,7 +175,7 @@ export function CampoDoMacro({ macro, rotulo, valor, aoMudar, erro, rotuloOculto
       {rotuloOculto ? null : (
         <View style={estilos.macro} aria-hidden>
           <MarcaDoMacro cor={macro.cor} />
-          <Texto variante="rotulo" cor={cores.texto} numberOfLines={1}>{rotulo}</Texto>
+          <Texto variante="rotulo" cor={cores.texto} style={estilos.rotuloDoMacro}>{rotulo}</Texto>
         </View>
       )}
       <CampoNumerico rotulo={rotulo} rotuloOculto rotuloAcessivel={rotulo.includes(macro.nome) ? rotulo : `${rotulo}, ${macro.nome.toLowerCase()}`} valor={valor} aoMudar={aoMudar} erro={erro}
@@ -192,6 +192,8 @@ const estilos = StyleSheet.create({
   inicio: { justifyContent: 'flex-start' },
   // Marca e "P 2,5 g" andam juntas: o macro inteiro passa para a linha de baixo, nunca se parte.
   macro: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: espaco(0.5) },
+  // Sem espaço, o rótulo do campo quebra em duas linhas; nunca corta com "…".
+  rotuloDoMacro: { flexShrink: 1 },
   marca: { width: 8, height: 8, borderRadius: 2 },
   forte: { fontFamily: fontes.semi },
   // No total (forte), a mesma família dos números ao lado, um peso abaixo: a fibra é apoio, não disputa com os macros.

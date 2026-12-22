@@ -1,4 +1,6 @@
-import { cicloDoAluno, dadosDaRenovacao, diasDoPeriodo, fimQueAcompanha, periodoInicial, proximaAtualizacao, proximoPeriodo, textoDoCiclo, tituloRenovado } from './periodo';
+import { hojeEmBrasilia } from './agendaPresencial';
+import { exemploDoPrazo } from './padroesDoAcompanhamento';
+import { cicloDoAluno, dadosDaRenovacao, diasDoPeriodo, fimQueAcompanha, periodoInicial, proximoPeriodo, textoDoCiclo, tituloRenovado } from './periodo';
 
 it('começa hoje e termina depois de N dias contando o primeiro', () => {
   expect(periodoInicial('2026-02-15', 30)).toEqual({ inicio: '15/02/2026', fim: '16/03/2026' });
@@ -100,9 +102,17 @@ describe('fim que acompanha o início (pasta nova)', () => {
   });
 });
 
-it('próxima atualização: a data e em quantos dias; hoje, amanhã e sem ciclo', () => {
-  expect(proximaAtualizacao('2026-12-21', 15)).toBe('04/01 · em 14 dias');
-  expect(proximaAtualizacao('2026-12-21', 2)).toBe('22/12 · em 1 dia');
-  expect(proximaAtualizacao('2026-12-21', 1)).toBe('21/12 · hoje');
-  expect(proximaAtualizacao('2026-12-21', null)).toBeNull();
+// Hoje é o dia 1 (22/12): 7 dias em 22/12 acabam em 28/12. O dia é o de Brasília: às 02:59Z ainda é a véspera.
+it.each([
+  ['2026-12-22T12:00:00Z', 7, '28/12/2026'], ['2026-12-22T12:00:00Z', 15, '05/01/2027'], ['2026-12-22T12:00:00Z', 30, '20/01/2027'],
+  ['2026-12-22T02:59:00Z', 7, '27/12/2026'], ['2026-12-22T02:59:00Z', 15, '04/01/2027'], ['2026-12-22T02:59:00Z', 30, '19/01/2027'],
+  ['2027-02-25T12:00:00Z', 7, '03/03/2027'], ['2027-02-25T12:00:00Z', 15, '11/03/2027'], ['2027-02-25T12:00:00Z', 30, '26/03/2027'],
+  ['2028-02-25T12:00:00Z', 7, '02/03/2028'],
+  ['2027-01-01T02:59:00Z', 7, '06/01/2027'], ['2027-01-01T03:00:00Z', 7, '07/01/2027'],
+])('plano que começa em %s com %i dias vai até %s: a mesma data na ficha, na pasta e nos Padrões', (agora, dias, fim) => {
+  const hoje = hojeEmBrasilia(new Date(agora));
+  const inicial = periodoInicial(hoje, dias);
+  expect(inicial.fim).toBe(fim);
+  expect(fimQueAcompanha(inicial.inicio, dias)).toBe(fim);
+  expect(exemploDoPrazo(hoje, dias)).toContain(` a ${fim.slice(0, 5)}`);
 });

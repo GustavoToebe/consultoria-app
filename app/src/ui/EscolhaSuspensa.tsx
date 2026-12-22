@@ -11,6 +11,7 @@ import { coresDoDesabilitado } from './desabilitado';
 import { Folha } from './Folha';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
+import { useRotuloSemCorte } from './useRotuloSemCorte';
 
 /** O que o `gatilho` recebe para desenhar o próprio botão: quem abre a lista e se ela está aberta. */
 export interface GatilhoDaEscolha { abrir: () => void; aberta: boolean }
@@ -80,6 +81,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
   const escolhida = opcoes.find((o) => o.valor === valor);
   const texto = escolhida?.rotulo ?? '—';
   const inativo = coresDoDesabilitado(cores);
+  const semCorte = useRotuloSemCorte(rotulo);
   const abrir = () => {
     if (width < LARGURA_MENU_LATERAL) setAberta('folha');
     else botao.current?.measureInWindow((x, y, w, h) => setAberta({ x, y, w, h }));
@@ -113,7 +115,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
         style={(estado) => [estilos.botao, rotuloFora ? estilos.botaoSoValor : null, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo }
           : { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo }, style]}>
         <View style={estilos.textos}>
-          {rotuloFora ? null : <Texto variante="pequeno" numberOfLines={1}>{rotulo}</Texto>}
+          {rotuloFora ? null : <View onLayout={semCorte.aoMedir}><Texto variante="pequeno">{semCorte.texto}</Texto></View>}
           {escolhida?.cor ? (
             <View style={estilos.comBolinha}>
               <Bolinha cor={escolhida.cor} />

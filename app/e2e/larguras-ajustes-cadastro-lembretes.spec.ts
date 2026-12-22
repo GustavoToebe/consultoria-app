@@ -54,7 +54,7 @@ test.describe('Novo aluno', () => {
   }
   const nome = (page: Page) => page.getByLabel('Nome', { exact: true });
   const cpf = (page: Page) => page.getByLabel('CPF (opcional)', { exact: true });
-  const dias = (page: Page) => page.getByLabel('Dias para nova atualização (opcional)', { exact: true });
+  const dias = (page: Page) => page.getByLabel('Atualização a cada, em dias', { exact: true });
   const titulo = (page: Page, texto: string) => page.getByText(texto, { exact: true }).last();
 
   for (const [largura, altura] of PC_COM_1280) test(`${largura} px: as quatro seções em duas colunas, campos até 560 px`, async ({ page }) => {
@@ -78,7 +78,7 @@ test.describe('Novo aluno', () => {
     expect(Math.abs(n.x - nasc.x)).toBeLessThan(2);
     expect(Math.abs(n.x + n.width - (c.x + c.width))).toBeLessThan(2);
     if (c.x > nasc.x + 2) expect(Math.abs(nasc.y - c.y)).toBeLessThan(2);
-    // Sem ciclo padrão não há "Próxima atualização": o Dias continua na metade dele. `toPass`: a grade mede o cartão antes.
+    // O campo de dias tem largura própria (160). `toPass`: a grade mede o cartão antes.
     await expect(async () => {
       for (const campo of [cpf(page), dias(page), page.getByLabel('Rua, avenida… *', { exact: true })]) expect((await caixa(campo)).width).toBeLessThanOrEqual(560);
     }).toPass();
