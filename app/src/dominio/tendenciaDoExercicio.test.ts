@@ -138,6 +138,15 @@ describe('tendência do exercício', () => {
     expect(e.posicoes.map((p) => [...datasComRecorde(p.registros)])).toEqual([['2026-12-08', '2026-12-15'], [], ['2026-12-08']]);
   });
 
+  it('sem permissão para o nome (só o id da posição), separa igual e numera', () => {
+    const e = um(
+      dia('2026-12-01', 'Leg', serie(80, 10, { montagem: null, perfilId: 'p3' })), dia('2026-12-02', 'Leg', serie(50, 10, { montagem: null, perfilId: 'p5' })),
+      dia('2026-12-08', 'Leg', serie(100, 10, { montagem: null, perfilId: null })), dia('2026-12-15', 'Leg', serie(55, 10, { montagem: null, perfilId: 'p5' })),
+    );
+    expect(e.posicoes.map((p) => p.rotulo)).toEqual(['Posição 1', 'Sem posição informada', 'Posição 3']);
+    expect(texto(e)).toBe('▲ +5 kg');
+  });
+
   it('a estimativa é a de Epley', () => {
     expect(forcaDaMarca({ carga: 60, repeticoes: 10 })).toBeCloseTo(80);
   });

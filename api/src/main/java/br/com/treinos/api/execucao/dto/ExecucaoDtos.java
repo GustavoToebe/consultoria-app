@@ -155,12 +155,13 @@ public final class ExecucaoDtos {
      * {@code TRABALHO}, {@code POS_TRABALHO}, {@code OUTRO}); nulo no cardio ou quando o código não existe nela.
      * {@code placas}/{@code pesoDaPlacaKg}: registro em placas com o peso usado naquele dia; nulos = em kg.
      * {@code cargaExtra}: a composição digitada (a {@code carga} é a soma em kg); nulo = carga simples.
-     * {@code montagem}: aparelho, ajustes e anilhas daquele dia; nulo = sem aparelho.
+     * {@code montagem}: aparelho, ajustes e anilhas daquele dia; nulo = sem aparelho ou sem {@code ALUNO_SENSIVEL_LER}.
+     * {@code perfilId}: a posição do seletor, sem o nome; vem mesmo sem a permissão, para não comparar posições diferentes.
      */
     public record SerieFeita(UUID id, UUID serieUid, String tipo, boolean trabalho, BigDecimal carga, String unidade,
                              Integer repeticoes, boolean concluida, String observacao, List<EtapaRegistrada> etapas,
                              BigDecimal referenciaCarga, String referenciaOrigem, String papel, Integer placas,
-                             BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra, MontagemDoAparelho montagem) {
+                             BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra, MontagemDoAparelho montagem, String perfilId) {
     }
 
     /** {@code grupoMuscular} vem da biblioteca da consultoria; nulo quando o exercício não está nela. */
