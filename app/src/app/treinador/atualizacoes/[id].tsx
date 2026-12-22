@@ -5,9 +5,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { FeedbackAtualizacao } from '../../../aluno/atualizacao/FeedbackAtualizacao';
 import { ErroApi } from '../../../api/cliente';
-import { atualizacaoDoAluno, detalheAtualizacao, listarAtualizacoes, marcarAtualizacaoRevisada, responderAtualizacao } from '../../../api/rotas';
+import { atualizacaoDoAluno, detalheAtualizacao, listarAtualizacoesPagina, marcarAtualizacaoRevisada, responderAtualizacao } from '../../../api/rotas';
 import type { Atualizacao } from '../../../api/tipos';
 import { apoioGruda, arranjoPrincipalComApoio, TOPO_DO_APOIO, VAO_DA_PRINCIPAL } from '../../../dominio/arranjoPrincipalComApoio';
+import { ordemDaLista } from '../../../dominio/filtrosDeAtualizacoes';
 import { caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, explicacaoDaRevisao, filaDosParametros, filtroDaFila, type FilaDeAtualizacoes, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from '../../../dominio/atualizacao';
 import { dataSemAnoCorrente } from '../../../dominio/datasRelativas';
 import { dataParaTela } from '../../../dominio/formatos';
@@ -43,7 +44,7 @@ import { Texto } from '../../../ui/Texto';
 import { useCarregar } from '../../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
 
-type Params = { id: string; alunoId?: string; situacao?: string; meus?: string; responsavel?: string; de?: string; ate?: string; busca?: string; comAtencao?: string; aba?: string };
+type Params = { id: string; alunoId?: string; situacao?: string; meus?: string; responsavel?: string; de?: string; ate?: string; busca?: string; comAtencao?: string; ordem?: string; aba?: string };
 
 /** "Ver ao lado" lembrado neste aparelho, na lista de painéis da preferência local (`paineisRecolhidos`): presente = ao lado. */
 const PRESCRICAO_AO_LADO = 'revisao:prescricao-ao-lado';
@@ -66,9 +67,9 @@ export default function AtualizacaoTreinador() {
 
 function RevisaoDaAtualizacao() {
   const {pode,regrasAtencaoHabilitada}=useSessao();
-  const {id,alunoId,situacao,meus,responsavel,de,ate,busca,comAtencao,aba}=useLocalSearchParams<Params>();
+  const {id,alunoId,situacao,meus,responsavel,de,ate,busca,comAtencao,ordem,aba}=useLocalSearchParams<Params>();
   // A fila segue o "Só com pontos de atenção" da lista só quando a pessoa vê os pontos (falha fechada).
-  const fila=filaDosParametros(situacao,meus,{responsavel,de,ate,busca,comAtencao},pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode));
+  const fila=filaDosParametros(situacao,meus,{responsavel,de,ate,busca,comAtencao,ordem},pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode));
   const detalhe=useCarregar(id==='previa'?alunoId??null:id??null,()=>
     id==='previa' ? atualizacaoDoAluno(alunoId!) : detalheAtualizacao(id));
   const a=detalhe.dados;
@@ -300,7 +301,7 @@ function CartaoComDica({titulo,rotuloDaDica,dica,children}:{titulo:string;rotulo
 
 
 /**
- * "Próxima ›" da revisão em fila: busca a lista de onde o treinador veio e abre a primeira que não é esta, trocando a
+ * "Próxima ›" da revisão em fila: busca a lista de onde o treinador veio, na mesma ordem, e abre a primeira que não é esta, trocando a
  * tela (replace) para o voltar não acumular uma por atualização revisada. No fim da lista, avisa a tela (`aoAcabar`).
  */
 function ProximaDaFila({fila,idAtual,aoAcabar}:{fila:FilaDeAtualizacoes;idAtual:string|null;aoAcabar:()=>void}) {
@@ -309,7 +310,8 @@ function ProximaDaFila({fila,idAtual,aoAcabar}:{fila:FilaDeAtualizacoes;idAtual:
   const proxima=async()=>{
     setBuscando(true);
     try {
-      const item=proximaDaFila(await listarAtualizacoes(fila.situacao,fila.meus,filtroDaFila(fila)),idAtual);
+      const pagina=await listarAtualizacoesPagina(fila.situacao,0,fila.meus,filtroDaFila(fila),ordemDaLista(fila.situacao,fila.ordem)?.valor);
+      const item=proximaDaFila(pagina.itens,idAtual);
       if(item)router.replace(caminhoAtualizacaoTreinador(item,fila) as never);
       else aoAcabar();
     }catch(erro){avisar(textoDoErro(erro),'perigo');}

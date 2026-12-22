@@ -1,6 +1,6 @@
 import type { Atualizacao, ConteudoQuestionario, FatoDeAtencao, TipoPergunta } from '../api/tipos';
 import { respostaDeItens } from './respostasAtualizacao';
-import { chipsDosPontos, linhaDaAtualizacao, pontosDeAtencao, textoDoPonto, textoDosPontos } from './pontosDeAtencao';
+import { chipsDosPontos, linhaDaAtualizacao, pontoDePoucosTreinos, pontosDeAtencao, textoDoPonto, textoDosPontos } from './pontosDeAtencao';
 
 const modelo: ConteudoQuestionario = {
   instrucoes: [],
@@ -116,7 +116,8 @@ describe('pontosDeAtencao (detalhe)', () => {
   test('a lista (rótulo vindo da API) e o detalhe dizem o mesmo texto', () => {
     const atual = base('c', '2026-11-20', respostasAtuais, { atencao: TODOS });
     const daLista = chipsDosPontos(TODOS_NA_ORDEM.map((f, i) => ({ ...f, rotulo: ROTULOS_NA_ORDEM[i] })), 6).textos;
-    expect(daLista).toEqual(pontosDeAtencao(atual).map((p) => p.texto));
+    // O de poucos treinos não é chip de atenção na lista: pinta o chip de treino.
+    expect(daLista).toEqual(pontosDeAtencao(atual).filter((p) => p.tipo !== 'POUCOS_TREINOS').map((p) => p.texto));
   });
 });
 
@@ -130,8 +131,10 @@ describe('chipsDosPontos (lista)', () => {
     { ...fato('POUCOS_TREINOS', null, 3, 0), rotulo: null },
     { ...fato('PESO_MUDOU', null, 2, -2.4), rotulo: null },
   ];
-  test('os 2 primeiros e quantos sobram', () => {
-    expect(chipsDosPontos(pontos)).toEqual({ textos: ['Sono: 4', 'Sentiu dores: Sim'], mais: 2 });
+  test('os 2 primeiros e quantos sobram, sem o de poucos treinos (é o chip de treino em âmbar)', () => {
+    expect(chipsDosPontos(pontos)).toEqual({ textos: ['Sono: 4', 'Sentiu dores: Sim'], mais: 1 });
+    expect(pontoDePoucosTreinos(pontos)).toBe(pontos[2]);
+    expect(pontoDePoucosTreinos(pontos.slice(0, 2))).toBeNull();
     expect(chipsDosPontos(pontos.slice(0, 2))).toEqual({ textos: ['Sono: 4', 'Sentiu dores: Sim'], mais: 0 });
   });
   test('sem pontos, nulo e tipo desconhecido', () => {
