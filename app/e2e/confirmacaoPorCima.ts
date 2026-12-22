@@ -10,9 +10,10 @@ export async function vigiarConfirmacoes(page: Page) {
     const janela = window as unknown as { pintadoEm?: (x: number, y: number) => Element | null };
     if (janela.pintadoEm) return;
     // O que está pintado no ponto, sem o `pointer-events` das camadas; o aviso (toast) fica por cima de tudo e não conta.
+    // A camada dos balões cobre a janela inteira e não pinta nada: só ela fica de fora, o balão dentro dela conta.
     janela.pintadoEm = (x, y) => {
       const estilo = document.createElement('style');
-      estilo.textContent = 'body, body *:not([data-camada="aviso"], [data-camada="aviso"] *) { pointer-events: auto !important }';
+      estilo.textContent = 'body, body *:not([data-camada="aviso"], [data-camada="aviso"] *, [data-camada="balao"]) { pointer-events: auto !important }';
       document.head.append(estilo);
       const no = document.elementFromPoint(x, y);
       estilo.remove();

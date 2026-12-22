@@ -141,20 +141,21 @@ public class XpService {
                 .findByAlunoIdAndExercicioIdInAndConcluidaTrueAndCargaNotNullAndRepeticoesNotNullAndEtapasIsNullAndDataBefore(
                         alunoId, exercicios, LocalDate.now(Fuso.BRASILIA).plusDays(1));
         Map<UUID, IndiceVersao> porVersao = indices.carregar(series.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList());
-        Map<UUID, List<SerieDoPeriodo<UUID>>> porExercicio = new HashMap<>();
+        // Recorde por posição do seletor; o XP segue um por exercício por dia.
+        Map<String, List<SerieDoPeriodo<UUID>>> porExercicio = new HashMap<>();
         for (ExecucaoSerie e : series) {
             IndiceVersao indice = porVersao.get(e.getPlanoVersaoId());
             // Estrito, como o perfil do colega: série que a versão não confirma simples não entra nem na base.
             Marca marca = IndiceVersao.simples(indice, e.getSerieUid(), false) && RecordesPessoais.conta(e.getCarga(), e.getRepeticoes())
                     ? new Marca(e.getCarga(), e.getRepeticoes()) : null;
             int ordem = indice == null ? 0 : indice.serie(e.getSerieUid()).map(LocalSerie::ordem).orElse(0);
-            porExercicio.computeIfAbsent(e.getExercicioId(), k -> new ArrayList<>())
+            porExercicio.computeIfAbsent(RecordesPessoais.chave(e.getExercicioId(), e.getPerfilId()), k -> new ArrayList<>())
                     .add(new SerieDoPeriodo<>(e.getData(), ordem, marca, e.getExercicioId()));
         }
         List<RecordeDoDia> recordes = new ArrayList<>();
-        porExercicio.forEach((exercicioId, lista) -> RecordesDaSemana.doPeriodo(null, lista).stream()
+        porExercicio.values().forEach(lista -> RecordesDaSemana.doPeriodo(null, lista).stream()
                 .filter(r -> r.recordes().stream().anyMatch(x -> x.tipo() == RecordesPessoais.Tipo.MAIOR_CARGA))
-                .forEach(r -> recordes.add(new RecordeDoDia(r.data(), exercicioId.toString()))));
+                .forEach(r -> recordes.add(new RecordeDoDia(r.data(), r.origem().toString()))));
         return recordes;
     }
 }
