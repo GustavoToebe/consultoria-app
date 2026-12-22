@@ -37,6 +37,8 @@ import { diaDaMarcacao as hojeDaMarcacao, type MarcacaoDaDietaDoAluno } from '..
 import { diaFundido, fundirMarcacoes } from '../dominio/marcacaoFundida';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { inicioDaJanelaDeConclusao, inicioDoTreinoValido, validarConclusao, type ProblemasDaConclusao } from '../dominio/conclusaoDoTreino';
+import { MOTIVO_SEM_SERIES, sessaoSoGuia, treinoTemSerieMarcada } from '../dominio/conclusaoComSeries';
+import { todasAsSessoes } from '../dominio/semanasDoTreino';
 import { seriesParaDesmarcar } from '../dominio/descartarTreino';
 import { registrosParaMoverParaHoje } from '../dominio/moverTreinoParaHoje';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
@@ -1091,6 +1093,14 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (!validacao.valida) return { ok: false, problemas: validacao.problemas };
       const doData = problemaDeData(dados.data);
       if (doData) return { ok: false, problemas: doData };
+      // D1 (21/12): sem série marcada não conclui, a não ser a sessão só-guia. Lido agora, do aparelho e do servidor: o
+      // "Salvar" acabou de marcar as preenchidas e o estado da tela ainda não as tem. O servidor confere de novo.
+      const plano = pacote?.pacote.treino;
+      const daVersao = plano?.versaoId === dados.planoVersaoId ? todasAsSessoes(plano.conteudo).find((x) => x.uid === dados.sessaoUid) : undefined;
+      const soGuia = !!daVersao && sessaoSoGuia(daVersao, plano?.conteudo.metodologia?.configuracao);
+      if (!soGuia && !treinoTemSerieMarcada(fundirComServidor(await repositorio.listar(), doServidor), dados)) {
+        return { ok: false, problemas: { geral: `${MOTIVO_SEM_SERIES} para concluir o treino.` } };
+      }
       // A mídia é conferida antes de gravar a conclusão: nada fica pela metade. Concluir de novo o mesmo treino conta o que já
       // está na fila dele (o mesmo registro), para não passar de 4 fotos nem de um vídeo.
       const novas = dados.midias ?? [];
@@ -1125,7 +1135,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       agendarEnvio();
       return naoAdicionadas ? { ok: true, registro, midiasNaoAdicionadas: naoAdicionadas } : { ok: true, registro };
     },
-    [repositorio, recarregarRegistros, agendarEnvio, guardarEnfileirandoMidia],
+    [repositorio, recarregarRegistros, agendarEnvio, guardarEnfileirandoMidia, pacote, doServidor],
   );
 
   const reabrirTreino = useCallback(

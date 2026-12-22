@@ -35,7 +35,8 @@ class SessaoConcluidaUpsert {
     /** O {@code toString} deixa o comentário e o nome de fora: records imprimem todos os campos. */
     record Linha(UUID id, UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data,
                  boolean concluida, String resultado, Integer duracaoSegundos, String nome, Instant inicioEm,
-                 Integer esforco, String comentario, String situacao, String motivo, Instant alteradoNoAparelhoEm) {
+                 Integer esforco, String comentario, String situacao, String motivo, Instant alteradoNoAparelhoEm,
+                 boolean soGuia) {
         @Override
         public String toString() {
             return "Linha[id=" + id + "]";
@@ -44,8 +45,8 @@ class SessaoConcluidaUpsert {
 
     private static final String SQL = """
             insert into sessao_concluida (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, data, concluida,
-              resultado, duracao_segundos, nome, inicio_em, esforco, comentario, situacao, motivo, alterado_no_aparelho_em)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              resultado, duracao_segundos, nome, inicio_em, esforco, comentario, situacao, motivo, alterado_no_aparelho_em, so_guia)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict (aluno_id, plano_versao_id, sessao_uid, data) do update set
               concluida = excluded.concluida,
               resultado = excluded.resultado,
@@ -57,6 +58,7 @@ class SessaoConcluidaUpsert {
               situacao = excluded.situacao,
               motivo = excluded.motivo,
               alterado_no_aparelho_em = excluded.alterado_no_aparelho_em,
+              so_guia = excluded.so_guia,
               atualizado_em = now()
             where excluded.alterado_no_aparelho_em > sessao_concluida.alterado_no_aparelho_em
               and sessao_concluida.consultoria_id = excluded.consultoria_id
@@ -74,7 +76,7 @@ class SessaoConcluidaUpsert {
         List<UUID> gravados = jdbc.query(SQL, (rs, n) -> rs.getObject(1, UUID.class),
                 l.id(), l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.sessaoUid(), l.data(), l.concluida(),
                 l.resultado(), l.duracaoSegundos(), l.nome(), l.inicioEm() == null ? null : Timestamp.from(l.inicioEm()),
-                l.esforco(), l.comentario(), l.situacao(), l.motivo(), Timestamp.from(l.alteradoNoAparelhoEm()));
+                l.esforco(), l.comentario(), l.situacao(), l.motivo(), Timestamp.from(l.alteradoNoAparelhoEm()), l.soGuia());
         return !gravados.isEmpty();
     }
 

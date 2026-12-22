@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.execucao.ExecucaoSerieRepository;
 import br.com.treinos.api.execucao.IndiceVersao;
 import br.com.treinos.api.execucao.IndicesDeVersao;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
@@ -41,6 +42,11 @@ import java.util.UUID;
  * versão é imutável, então é permanente e a chave não colide com um registro aceito. As demais recusas só saem na
  * resposta, para nunca sobrescrever um registro aceito. Leituras devolvem apenas o que foi aceito.</p>
  *
+ * <p>Concluir ({@code concluida = true}) exige pelo menos uma série {@code concluida = true} do mesmo aluno, versão, sessão e dia já
+ * gravada ({@code execucao_serie}; o app envia as séries antes, em {@code /aluno/execucoes/lote}, e só então as conclusões). Sem
+ * ela (a menos que a sessão seja só guia: sem série que peça registro, ver {@code IndiceVersao.sessaoSoGuia}), {@code RECUSADO} com {@code codigo SEM_SERIES_MARCADAS}, que o app trata como definitivo (a conclusão vira FALHOU e sai da
+ * fila). Reabrir não confere nada. A recusa só sai na resposta, nunca é gravada.</p>
+ *
  * <p>O comentário é dado sensível: nunca em log, auditoria nem mensagem de erro. Os motivos são textos fixos e não citam
  * o comentário nem a duração.</p>
  */
@@ -61,6 +67,9 @@ public class SessaoConcluidaService {
     private static final String COMPLETA = "COMPLETA";
     private static final String PARCIAL = "PARCIAL";
     private static final String SESSAO_FORA_DA_VERSAO = "Sessão não existe nesta versão do treino.";
+    /** {@code codigo} da recusa de conclusão sem série marcada: definitiva (o app não reenvia; só uma série marcada e nova conclusão a destravam). */
+    public static final String SEM_SERIES_MARCADAS = "SEM_SERIES_MARCADAS";
+    static final String MOTIVO_SEM_SERIES = "Marque pelo menos uma série para concluir o treino.";
 
     private final SessaoConcluidaUpsert upsert;
     private final SessaoConcluidaRepository registros;
@@ -68,10 +77,12 @@ public class SessaoConcluidaService {
     private final AlunoRepository alunos;
     private final SessaoConcluidaVistoRepository vistos;
     private final NotaDeExercicioService notas;
+    private final ExecucaoSerieRepository series;
 
     public SessaoConcluidaService(SessaoConcluidaUpsert upsert, SessaoConcluidaRepository registros,
                                   IndicesDeVersao indicesDeVersao, AlunoRepository alunos, SessaoConcluidaVistoRepository vistos,
-                                  NotaDeExercicioService notas) {
+                                  NotaDeExercicioService notas, ExecucaoSerieRepository series) {
+        this.series = series;
         this.vistos = vistos;
         this.notas = notas;
         this.upsert = upsert;
@@ -88,16 +99,27 @@ public class SessaoConcluidaService {
                 .map(RegistroSessaoConcluida::id).filter(Objects::nonNull).distinct().toList());
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Instant limiteFuturo = Instant.now().plus(Duration.ofDays(2));
+        Set<Chave> comSerieMarcada = sessoesComSerieMarcada(alunoId, lote);
         List<ResultadoRegistro> resultados = new ArrayList<>();
         for (RegistroSessaoConcluida r : lote) {
             String motivo = motivoParaRecusar(r, alunoId, indices, existentes, hoje, limiteFuturo);
+            // Concluir exige pelo menos uma série marcada da mesma sessão e dia (as séries vão antes, em outra rota). Só sai na
+            // resposta: não se grava, para nunca sobrescrever um registro aceito. Reabrir não passa por aqui.
+            // Sessão só de guia (aquecimento/preparação sem registro, ou sem série) conclui sem série, por decisão do produto:
+            // a linha leva so_guia = true e não conta como treino com carga (frequência, XP, painel, comunidade).
+            boolean semSerie = motivo == null && Boolean.TRUE.equals(r.concluida())
+                    && !comSerieMarcada.contains(new Chave(r.planoVersaoId(), r.sessaoUid(), r.data()));
+            if (semSerie && !indices.get(r.planoVersaoId()).sessaoSoGuia(r.sessaoUid())) {
+                resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, MOTIVO_SEM_SERIES, SEM_SERIES_MARCADAS));
+                continue;
+            }
             if (motivo != null) {
                 // Só a sessão inexistente na versão é guardada; é a única cuja chave nunca colide com um registro aceito.
                 if (motivo.equals(SESSAO_FORA_DA_VERSAO)
                         && motivoDosCamposDataEId(r, alunoId, existentes, hoje, limiteFuturo) == null) {
                     upsert.gravar(new SessaoConcluidaUpsert.Linha(r.id(), consultoriaId, alunoId, r.planoVersaoId(),
                             r.sessaoUid(), r.data(), false, null, null, null, null, null, null, RECUSADO, motivo,
-                            r.alteradoNoAparelhoEm()));
+                            r.alteradoNoAparelhoEm(), false));
                     existentes.putIfAbsent(r.id(), chaveDe(alunoId, r));
                 }
                 resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, motivo));
@@ -107,11 +129,25 @@ public class SessaoConcluidaService {
                     r.planoVersaoId(), r.sessaoUid(), r.data(), r.concluida(), r.resultado(),
                     r.duracaoSegundos() == null ? null : r.duracaoSegundos().intValue(), textoOuNulo(r.nome()), r.inicioEm(),
                     r.esforco() == null ? null : r.esforco().intValue(), textoOuNulo(r.comentario()),
-                    ACEITO, null, r.alteradoNoAparelhoEm()));
+                    ACEITO, null, r.alteradoNoAparelhoEm(), semSerie));
             existentes.putIfAbsent(r.id(), chaveDe(alunoId, r));
             resultados.add(new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null));
         }
         return new LoteResponse(resultados);
+    }
+
+    private record Chave(UUID planoVersaoId, UUID sessaoUid, LocalDate data) {
+    }
+
+    /** (versão, sessão, dia) do aluno com ao menos uma série {@code concluida = true}, numa consulta só para os dias do lote. */
+    private Set<Chave> sessoesComSerieMarcada(UUID alunoId, List<RegistroSessaoConcluida> lote) {
+        List<LocalDate> datas = lote.stream().filter(r -> Boolean.TRUE.equals(r.concluida()) && r.data() != null)
+                .map(RegistroSessaoConcluida::data).distinct().sorted().toList();
+        if (datas.isEmpty()) {
+            return Set.of();
+        }
+        return series.seriesFeitasPorSessao(List.of(alunoId), datas.get(0), datas.get(datas.size() - 1)).stream()
+                .map(s -> new Chave(s.planoVersaoId(), s.sessaoUid(), s.data())).collect(java.util.stream.Collectors.toSet());
     }
 
     /** Sessões aceitas do próprio aluno (da sessão do app) no período, com o comentário dele. */

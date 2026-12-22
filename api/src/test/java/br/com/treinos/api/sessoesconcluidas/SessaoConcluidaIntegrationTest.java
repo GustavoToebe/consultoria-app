@@ -2,6 +2,11 @@ package br.com.treinos.api.sessoesconcluidas;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.treino.ConteudoTreino;
+import br.com.treinos.api.treino.ConteudoTreino.Carga;
+import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
+import br.com.treinos.api.treino.ConteudoTreino.Serie;
+import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.dieta.ConteudoDieta.Item;
 import br.com.treinos.api.dieta.ConteudoDieta.Opcao;
@@ -58,6 +63,8 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
     private ApiDeTeste.TreinoDeTeste treino;
     private String versaoId;
     private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+    /** Dias em que o {@code enviar} já marcou uma série do aluno. */
+    private final Set<LocalDate> comSerie = new java.util.HashSet<>();
 
     @BeforeEach
     void preparar() throws Exception {
@@ -164,7 +171,11 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(situacoes.subList(1, situacoes.size())).hasSize(11).containsOnly("RECUSADO");
         assertThat(contar()).isEqualTo(1);
         // Nem o motivo nem nada na resposta repete o comentário ou a duração que o aluno mandou.
-        assertThat(resposta.toString()).doesNotContain(segredo).doesNotContain("3333").doesNotContain("xxxxxxxxxx");
+        // A duração (3333) é conferida só nos motivos: os ids aleatórios da resposta podem conter esses dígitos por acaso.
+        String motivos = String.join("|", resposta.get("resultados").valueStream()
+                .map(r -> r.path("motivo").asString("")).toList());
+        assertThat(resposta.toString()).doesNotContain(segredo).doesNotContain("xxxxxxxxxx");
+        assertThat(motivos).doesNotContain("3333");
         assertThat(resposta.get("resultados").get(9).get("motivo").asString()).contains("futuro");
     }
 
@@ -308,12 +319,14 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
     @Test
     void idDeOutroAlunoERecusadoEORegistroDeLeNaoMuda() throws Exception {
         UUID outroAlunoId = api.criarAluno(treinador, "Outro Aluno Fictício");
-        api.publicarTreino(treinador, outroAlunoId, ApiDeTeste.treino().conteudo());
+        ApiDeTeste.TreinoDeTeste treinoDoOutro = ApiDeTeste.treino();
+        api.publicarTreino(treinador, outroAlunoId, treinoDoOutro.conteudo());
         JsonNode outro = api.convidarEEntrar(treinador, outroAlunoId);
         // Sessão do outro aluno: o uid vem do painel dele.
         JsonNode painel = api.get("/aluno/painel", outro, 200).get("treino");
         String versaoDoOutro = painel.get("versaoId").asString();
         String sessaoDoOutro = painel.get("conteudo").get("sessoes").get(0).get("uid").asString();
+        api.marcarSerie(outro, versaoDoOutro, treinoDoOutro, hoje);
 
         UUID idDoOutro = UUID.randomUUID();
         Map<String, Object> deB = registro(idDoOutro, hoje, true, "COMPLETA", 3000L, COMENTARIO, Instant.now().minusSeconds(20));
@@ -390,7 +403,7 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
             assertThat(o.toString()).doesNotContain("SEGREDO-ABC-123").doesNotContain("NOME-XYZ-789").doesNotContain("4321");
         }
         assertThat(new SessaoConcluidaUpsert.Linha(id, id, id, id, id, hoje, true, "COMPLETA", 4321, NOME, Instant.now(), 7, COMENTARIO, "ACEITO",
-                null, Instant.now()).toString()).doesNotContain("SEGREDO-ABC-123").doesNotContain("NOME-XYZ-789").doesNotContain("4321");
+                null, Instant.now(), false).toString()).doesNotContain("SEGREDO-ABC-123").doesNotContain("NOME-XYZ-789").doesNotContain("4321");
     }
 
     @Test
@@ -611,6 +624,149 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         return n.get("vistoEm").isNull() ? null : n.get("vistoEm").asString();
     }
 
+    // ---- concluir exige pelo menos uma série marcada (21/12) ----
+
+    @Test
+    void concluirSemNenhumaSerieERecusadoComCodigoEMotivoFixosENaoGrava() throws Exception {
+        UUID id = UUID.randomUUID();
+        for (String resultado : List.of("COMPLETA", "PARCIAL")) {
+            JsonNode resposta = enviarSemMarcarSerie(List.of(registro(id, hoje, true, resultado, 3000L, COMENTARIO, Instant.now())));
+            JsonNode r = resposta.get("resultados").get(0);
+            assertThat(r.get("situacao").asString()).isEqualTo("RECUSADO");
+            assertThat(r.get("codigo").asString()).isEqualTo("SEM_SERIES_MARCADAS");
+            assertThat(r.get("motivo").asString()).isEqualTo("Marque pelo menos uma série para concluir o treino.");
+            assertThat(resposta.toString()).doesNotContain("SEGREDO-ABC-123");
+        }
+        assertThat(contar()).isZero();
+        assertThat(api.get("/aluno/sessoes-concluidas", aluno, 200).get("totalConcluidos").asLong()).isZero();
+    }
+
+    @Test
+    void comSerieMarcadaAntesOuNaMesmaSincronizacaoAConclusaoEAceita() throws Exception {
+        // "Lote anterior": a série já está gravada quando a conclusão chega, e a recusa de antes não foi guardada.
+        UUID id = UUID.randomUUID();
+        Map<String, Object> conclusao = registro(id, hoje, true, "COMPLETA", null, null, Instant.now());
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("RECUSADO");
+        enviarSerie(UUID.randomUUID(), hoje, true, Instant.now());
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("ACEITO");
+        // Mesma sincronização do app: série e conclusão em sequência, cada uma na sua rota, e mais de um dia no lote.
+        LocalDate ontem = hoje.minusDays(1);
+        enviarSerie(UUID.randomUUID(), ontem, true, Instant.now());
+        JsonNode resposta = enviarSemMarcarSerie(List.of(
+                registro(UUID.randomUUID(), ontem, true, "PARCIAL", null, null, Instant.now()),
+                registro(UUID.randomUUID(), hoje.minusDays(2), true, "COMPLETA", null, null, Instant.now())));
+        assertThat(situacoes(resposta)).containsExactly("ACEITO", "RECUSADO");
+        assertThat(resposta.get("resultados").get(1).get("codigo").asString()).isEqualTo("SEM_SERIES_MARCADAS");
+        assertThat(resposta.get("resultados").get(0).path("codigo").isNull() || resposta.get("resultados").get(0).path("codigo").isMissingNode())
+                .isTrue();
+        assertThat(contar()).isEqualTo(2);
+    }
+
+    @Test
+    void serieSoDesmarcadaOuDeOutroDiaOuDeOutroAlunoNaoContaEReabrirNaoPedeSerie() throws Exception {
+        // Só desmarcada.
+        enviarSerie(UUID.randomUUID(), hoje, false, Instant.now());
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(registro(UUID.randomUUID(), hoje, true, "COMPLETA", null, null, Instant.now())))))
+                .containsExactly("RECUSADO");
+        // Marcada e depois desmarcada (a mais nova vence): volta a não valer.
+        LocalDate ontem = hoje.minusDays(1);
+        UUID serie = UUID.randomUUID();
+        Instant t0 = Instant.now().minusSeconds(120);
+        enviarSerie(serie, ontem, true, t0);
+        enviarSerie(serie, ontem, false, t0.plusSeconds(30));
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(registro(UUID.randomUUID(), ontem, true, "COMPLETA", null, null, Instant.now())))))
+                .containsExactly("RECUSADO");
+        // Série de outro dia não vale para o dia da conclusão, e a de outro aluno da mesma consultoria também não.
+        UUID outroAlunoId = api.criarAluno(treinador, "Outro Aluno Fictício");
+        ApiDeTeste.TreinoDeTeste treinoDoOutro = ApiDeTeste.treino();
+        api.publicarTreino(treinador, outroAlunoId, treinoDoOutro.conteudo());
+        JsonNode outro = api.convidarEEntrar(treinador, outroAlunoId);
+        api.marcarSerie(outro, versaoDoTreino(outro), treinoDoOutro, hoje.minusDays(3));
+        api.marcarSerie(aluno, versaoId, treino, hoje.minusDays(4));
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(
+                registro(UUID.randomUUID(), hoje.minusDays(3), true, "COMPLETA", null, null, Instant.now())))))
+                .containsExactly("RECUSADO");
+        assertThat(contar()).isZero();
+        assertThat(contarDe(outroAlunoId)).isZero();
+        // Reabrir nunca pede série: nem o treino que nunca foi concluído, nem o já aceito.
+        UUID aceito = UUID.randomUUID();
+        Instant concluiu = Instant.now().minusSeconds(60);
+        assertThat(situacoes(enviar(List.of(registro(aceito, hoje.minusDays(6), true, "COMPLETA", null, null, concluiu)))))
+                .containsExactly("ACEITO");
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(
+                registro(UUID.randomUUID(), hoje.minusDays(5), false, null, null, null, Instant.now()),
+                registro(aceito, hoje.minusDays(6), false, null, null, null, concluiu.plusSeconds(30))))))
+                .containsExactly("ACEITO", "ACEITO");
+    }
+
+    @Test
+    void sessaoSoDeGuiaConcluiSemSerieMasSessaoComSerieDeTrabalhoContinuaExigindo() throws Exception {
+        UUID outroAlunoId = api.criarAluno(treinador, "Aluno do Aquecimento Fictício");
+        ApiDeTeste.TreinoDeTeste comTrabalho = ApiDeTeste.treino();
+        UUID guiaUid = UUID.randomUUID();
+        // Aquecimento (WARM_UP) e FS (FEEDER) são só guia por padrão: sem registro de série.
+        ExercicioPlano soGuia = new ExercicioPlano(UUID.randomUUID(), UUID.randomUUID(), "Aquecimento geral", "MAQUINA", null,
+                null, true, "kg", List.of(Serie.de(UUID.randomUUID(), "WARM_UP", 10, 15, Carga.percentual("PERCENTUAL_WS", 40, null)),
+                Serie.de(UUID.randomUUID(), "FEEDER", 3, 3, Carga.percentual("PERCENTUAL_WS", 50, null))));
+        List<Sessao> sessoes = new ArrayList<>(comTrabalho.conteudo().sessoes());
+        sessoes.add(new Sessao(guiaUid, "Terça - Aquecimento", 2, "TREINO", null, null, null, List.of(soGuia)));
+        api.publicarTreino(treinador, outroAlunoId, new ConteudoTreino("Objetivo fictício", null, sessoes));
+        JsonNode outro = api.convidarEEntrar(treinador, outroAlunoId);
+        String versao = versaoDoTreino(outro);
+
+        Map<String, Object> deGuia = registro(UUID.randomUUID(), hoje, true, "COMPLETA", null, null, Instant.now());
+        deGuia.put("planoVersaoId", versao);
+        deGuia.put("sessaoUid", guiaUid.toString());
+        Map<String, Object> deTrabalho = registro(UUID.randomUUID(), hoje, true, "COMPLETA", null, null, Instant.now());
+        deTrabalho.put("planoVersaoId", versao);
+        deTrabalho.put("sessaoUid", comTrabalho.sessaoUid().toString());
+        JsonNode resposta = api.post("/aluno/sessoes-concluidas", outro, Map.of("registros", List.of(deGuia, deTrabalho)), 200);
+        assertThat(situacoes(resposta)).containsExactly("ACEITO", "RECUSADO");
+        assertThat(resposta.get("resultados").get(1).get("codigo").asString()).isEqualTo("SEM_SERIES_MARCADAS");
+        assertThat(contarDe(outroAlunoId)).isEqualTo(1);
+
+        // A conclusão só-guia fica gravada com so_guia e o aluno a vê concluída, mas ela não conta como treino com carga.
+        assertThat(jdbc.queryForObject("select so_guia from sessao_concluida where aluno_id = ?", Boolean.class, outroAlunoId)).isTrue();
+        JsonNode doAluno = api.get("/aluno/sessoes-concluidas", outro, 200);
+        assertThat(doAluno.get("sessoes")).hasSize(1);
+        assertThat(doAluno.get("sessoes").get(0).get("concluida").asBoolean()).isTrue();
+        assertThat(doAluno.get("totalConcluidos").asLong()).isZero();
+        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(0L, 0L);
+
+        // O treino normal (com série marcada) soma; a só-guia que ganha uma série marcada depois passa a contar.
+        api.marcarSerie(outro, versao, comTrabalho, hoje);
+        deTrabalho.put("alteradoNoAparelhoEm", Instant.now().toString());
+        assertThat(situacoes(api.post("/aluno/sessoes-concluidas", outro, Map.of("registros", List.of(deTrabalho)), 200)))
+                .containsExactly("ACEITO");
+        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(1L, 1L);
+        api.marcarSerie(outro, versao, guiaUid.toString(), hoje);
+        deGuia.put("alteradoNoAparelhoEm", Instant.now().plusSeconds(5).toString());
+        assertThat(situacoes(api.post("/aluno/sessoes-concluidas", outro, Map.of("registros", List.of(deGuia)), 200)))
+                .containsExactly("ACEITO");
+        assertThat(jdbc.queryForObject("select so_guia from sessao_concluida where aluno_id = ? and sessao_uid = ?", Boolean.class,
+                outroAlunoId, guiaUid)).isFalse();
+        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(2L, 2L);
+    }
+
+    @Test
+    void registroAntigoSemSerieContinuaContando() throws Exception {
+        // Registro de antes da V183 (so_guia = false pelo DEFAULT), sem série nenhuma: segue contando como sempre.
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, alunoId);
+        jdbc.update("insert into sessao_concluida (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, data, concluida, resultado, "
+                + "alterado_no_aparelho_em) values (?, ?, ?, ?::uuid, ?, ?, true, 'COMPLETA', now())", UUID.randomUUID(), consultoria,
+                alunoId, versaoId, treino.sessaoUid(), hoje.minusDays(1));
+        assertThat(jdbc.queryForObject("select so_guia from sessao_concluida where aluno_id = ?", Boolean.class, alunoId)).isFalse();
+        assertThat(contagensDoTreinador(alunoId)).containsExactly(1L, 1L);
+        assertThat(api.get("/aluno/sessoes-concluidas", aluno, 200).get("totalConcluidos").asLong()).isEqualTo(1);
+    }
+
+    /** Total da lista "Concluídos" do Início e o número do cartão (sessoesConcluidas7Dias), só do aluno dado. */
+    private List<Long> contagensDoTreinador(UUID aluno) throws Exception {
+        JsonNode lista = api.get("/treinos-concluidos?alunoId=" + aluno, treinador, 200);
+        JsonNode painel = api.get("/painel?meus=false", treinador, 200);
+        return List.of(lista.path("total").asLong(), painel.path("sessoesConcluidas7Dias").asLong());
+    }
+
     // ---- ajudantes ----
 
     private Map<String, Object> registro(UUID id, LocalDate data, boolean concluida, String resultado, Long duracaoSegundos,
@@ -628,8 +784,41 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         return r;
     }
 
+    /**
+     * Envia as conclusões como o app: antes, marca uma série em cada dia (uma vez só) das conclusões deste treino e deste aluno que
+     * a API poderia aceitar (a API só conclui com série marcada). Para testar a falta de série, use {@link #enviarSemMarcarSerie}.
+     */
     private JsonNode enviar(List<Map<String, Object>> registros) throws Exception {
+        for (Map<String, Object> r : registros) {
+            if (Boolean.TRUE.equals(r.get("concluida")) && versaoId.equals(r.get("planoVersaoId"))
+                    && treino.sessaoUid().toString().equals(r.get("sessaoUid")) && r.get("data") != null) {
+                LocalDate dia = LocalDate.parse(r.get("data").toString());
+                if (!dia.isAfter(hoje) && !dia.isBefore(hoje.minusDays(60)) && comSerie.add(dia)) {
+                    api.marcarSerie(aluno, versaoId, treino, dia);
+                }
+            }
+        }
+        return enviarSemMarcarSerie(registros);
+    }
+
+    private JsonNode enviarSemMarcarSerie(List<Map<String, Object>> registros) throws Exception {
         return api.post("/aluno/sessoes-concluidas", aluno, Map.of("registros", registros), 200);
+    }
+
+    /** Uma série da sessão do treino no dia, marcada ou desmarcada, como o app a envia. */
+    private void enviarSerie(UUID id, LocalDate dia, boolean concluida, Instant quando) throws Exception {
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("id", id.toString());
+        s.put("planoVersaoId", versaoId);
+        s.put("sessaoUid", treino.sessaoUid().toString());
+        s.put("exercicioUid", treino.exercicioUid().toString());
+        s.put("serieUid", treino.wsUid().toString());
+        s.put("data", dia.toString());
+        s.put("carga", "60");
+        s.put("repeticoes", 10);
+        s.put("concluida", concluida);
+        s.put("alteradoNoAparelhoEm", quando.toString());
+        assertThat(situacoes(api.post("/aluno/execucoes/lote", aluno, Map.of("registros", List.of(s)), 200))).containsExactly("ACEITO");
     }
 
     private static List<String> situacoes(JsonNode resposta) {

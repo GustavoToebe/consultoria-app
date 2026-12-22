@@ -6,6 +6,7 @@ import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
 import type { Configuracao, Sessao } from '../api/tipos';
 import { contagemDeSeries, podeConcluirEm } from '../dominio/conclusaoDoTreino';
+import { conclusaoLiberada, MOTIVO_SEM_SERIES } from '../dominio/conclusaoComSeries';
 import { disponivelAPartirDe, resumoDaConclusao } from '../dominio/conclusaoNaTela';
 import { rotuloDoConcluir } from '../dominio/destaqueDaConclusao';
 import { useAluno } from '../offline/AlunoProvider';
@@ -84,6 +85,7 @@ function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, tip
   // B5 (30/10): com todas as séries marcadas o botão diz "Revisar e concluir treino"; o toque só abre o Salvar treino.
   const marcadas = contagemDeSeries(sessao, feita, metodologia);
   const rotulo = rotuloDoConcluir(marcadas.total, marcadas.feitas);
+  const liberado = conclusaoLiberada(sessao, metodologia, feita);
 
   const reabrir = async () => {
     setReabrindo(true);
@@ -143,7 +145,9 @@ function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, tip
       ) : null}
     </Animated.View>
   ) : (
-    <Botao rotulo={rotulo} tipo={tipo} cheio={cheio} Icone={CheckCheck} aoTocar={() => router.push(caminhoDoSalvar(sessao.uid, data))} />
+    // D1 (21/12): sem série marcada não conclui (a sessão só-guia, sim); o motivo fica sob o botão.
+    <Botao rotulo={rotulo} tipo={tipo} cheio={cheio} Icone={CheckCheck} desabilitado={!liberado} motivo={MOTIVO_SEM_SERIES}
+      aoTocar={() => router.push(caminhoDoSalvar(sessao.uid, data))} />
   );
 
   return ponto;

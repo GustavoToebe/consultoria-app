@@ -1536,6 +1536,31 @@ describe.each(implementacoes)('treino concluído na fila de envio – %s', (_nom
     expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
   });
 
+  it('série ainda na fila depois do envio: a conclusão espera o próximo ciclo (o servidor a recusaria sem as séries)', async () => {
+    const repo = aparelho('u1');
+    await repo.registrarSessaoConcluida(treino('s1'));
+    await repo.registrar(serie('x'));
+    const conclusoes: RegistroSessaoConcluidaEnvio[] = [];
+    let responde = false;
+    // Primeiro ciclo: o servidor não devolve resultado para a série (ela continua LOCAL).
+    const sync = new Sincronizador(
+      repo,
+      async (r) => (responde ? aceitaTudo(r) : { resultados: [] }),
+      aceitaTudoMobilidade,
+      conclusoesLigadas(async (r) => {
+        conclusoes.push(...r);
+        return aceitaTudoConclusoes(r);
+      }),
+    );
+    await sync.sincronizar();
+    expect(conclusoes).toEqual([]);
+    expect((await repo.listarSessoesConcluidas()).map((r) => r.situacao)).toEqual(['LOCAL']);
+    responde = true;
+    await sync.sincronizar();
+    expect(conclusoes.map((r) => r.sessaoUid)).toEqual(['s1']);
+    expect((await repo.listarSessoesConcluidas()).map((r) => r.situacao)).toEqual(['ENVIADO']);
+  });
+
   it('reabrir depois de enviado manda o mesmo id com concluida falso e resultado e duração nulos', async () => {
     const repo = aparelho('u1');
     const feito = await repo.registrarSessaoConcluida(treino('s1'));

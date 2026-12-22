@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { ExercicioDaLista, ModeloDoCartao, Proporcao } from '../dominio/cartaoDoTreino';
+import { numerosDoCartao, type ExercicioDaLista, type ModeloDoCartao, type Proporcao } from '../dominio/cartaoDoTreino';
 import { CartaoDoTreino, rotuloDoCartao, type DadosDoCartao } from './CartaoDoTreino';
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -28,7 +28,7 @@ const OUTROS: ExercicioDaLista[] = [
 function dados(exercicios: ExercicioDaLista[]): DadosDoCartao {
   return {
     nomeDaConsultoria: 'Equipe Teste', corPrimaria: '#C62828', logo: null, foto: null, titulo: '12º treino', subtitulo: 'Posterior e pernas · 19/10',
-    numeros: { duracao: '65 min', volume: '5.200 kg', series: 13 }, duracaoSegundos: 3900, exercicios, via: true,
+    numeros: numerosDoCartao({ duracaoSegundos: 3900, volume: { valor: 5200, completo: true }, series: 13, unidade: 'kg' }), exercicios, via: true,
   };
 }
 
@@ -113,4 +113,65 @@ describe('cartão do treino: lista com as séries feitas por tipo', () => {
     expect(rotuloDoCartao(d, 'escuro', '4:5')).not.toMatch(/Exercícios:/);
     for (const modelo of ['marca', 'escuro', 'claro'] as const) gravar(`${modelo}-9x16`, montar(d, modelo, '9:16'));
   });
+});
+
+/** O nó `RNSVGText` que contém o texto (o `y` e a fonte ficam nele). */
+function noDoTexto(no: No, alvo: string): No | null {
+  if ((no.children ?? []).some((f) => typeof f !== 'string' && conteudo(f) === alvo)) return no;
+  for (const f of no.children ?? []) {
+    if (typeof f === 'string') continue;
+    const achou = noDoTexto(f, alvo);
+    if (achou) return achou;
+  }
+  return null;
+}
+const yDe = (no: No, alvo: string) => {
+  const y = (noDoTexto(no, alvo)!.props as { y?: unknown }).y;
+  return Number(Array.isArray(y) ? y[0] : y);
+};
+const fonteDe = (no: No, alvo: string) => Number(((noDoTexto(no, alvo)!.props as { font?: { fontSize?: unknown } }).font)?.fontSize);
+
+describe('cartão do treino: só os números que existem (D3, 21/12)', () => {
+  it('sem duração, sem volume e sem séries: nenhum "—" nem "0" no desenho nem no leitor de tela', () => {
+    const d = { ...dados([]), numeros: numerosDoCartao({ duracaoSegundos: null, volume: null, series: 0, unidade: 'kg' }) };
+    for (const modelo of ['marca', 'escuro', 'claro', 'lista'] as const) {
+      for (const proporcao of ['9:16', '4:5'] as const) {
+        const ts = textos(montar(d, modelo, proporcao));
+        expect(ts).not.toContain('—');
+        expect(ts).not.toContain('0');
+        expect(ts.filter((x) => ['Duração', 'Volume', 'Séries'].includes(x))).toEqual([]);
+      }
+    }
+    expect(rotuloDoCartao(d, 'marca', '9:16')).toBe('Cartão do treino, modelo Cor da marca, Stories 9:16: 12º treino, Posterior e pernas · 19/10. Equipe Teste.');
+  });
+
+  it('um número só fica maior que cada um dos três', () => {
+    const tres = montar(dados([]), 'marca', '9:16');
+    const so = montar({ ...dados([]), numeros: numerosDoCartao({ duracaoSegundos: 2400, volume: null, series: 0, unidade: 'kg' }) }, 'marca', '9:16');
+    expect(textos(so)).toEqual(expect.arrayContaining(['40 min', 'Duração']));
+    expect(textos(so)).not.toContain('Volume');
+    expect(fonteDe(so, '40 min')).toBeGreaterThan(fonteDe(tres, '65 min'));
+  });
+
+  it('Stories e Feed sem o meio vazio: marca em cima, "Nº treino" no centro, números embaixo, "via Overtraining" no rodapé', () => {
+    for (const [proporcao, altura] of [['9:16', 1920], ['4:5', 1350]] as const) {
+      for (const modelo of ['marca', 'escuro', 'claro'] as const) {
+        const no = montar(dados([]), modelo, proporcao);
+        const marca = yDe(no, 'Equipe Teste');
+        const titulo = yDe(no, '12º treino');
+        const numero = yDe(no, '65 min');
+        const via = yDe(no, 'via Overtraining');
+        expect(marca).toBeLessThan(altura * 0.2);
+        // O título fica no meio do cartão (±10% da altura), entre a marca e os números.
+        expect(Math.abs(titulo - altura / 2)).toBeLessThan(altura * 0.1);
+        expect(numero).toBeGreaterThan(altura * 0.8);
+        expect(via).toBeGreaterThan(numero);
+        // O vão acima do título e o vão abaixo do subtítulo são parecidos: nada espremido num lado.
+        const acima = yDe(no, 'Treino concluído') - marca;
+        const abaixo = numero - yDe(no, 'Posterior e pernas · 19/10');
+        expect(Math.abs(acima - abaixo)).toBeLessThan(altura * 0.12);
+      }
+    }
+  });
+
 });
