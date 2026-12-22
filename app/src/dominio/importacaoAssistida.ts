@@ -967,6 +967,31 @@ const FORMATO_NAO_SUPORTADO_COM_IMAGEM = 'Formato não aceito. Envie PDF, DOCX, 
 export interface ArquivoParaEnviar {
   nome: string;
   tamanho?: number | null;
+  /** O que o app já sabe que deu errado no aparelho (imagem que não converteu): é o motivo da recusa. */
+  falha?: string | null;
+}
+
+/** Imagens de uma vez (um lote); o teto de 20 arquivos por importação continua o mesmo. */
+export const IMAGENS_POR_LOTE = 10;
+export const MENSAGEM_LOTE_CHEIO = `Até ${IMAGENS_POR_LOTE} imagens por lote: envie esta no próximo.`;
+export const MENSAGEM_IMAGEM_NAO_CONVERTIDA = 'Não foi possível converter esta imagem. Salve como JPG ou PNG e envie de novo.';
+export const DICA_DO_LOTE = `Até ${IMAGENS_POR_LOTE} imagens por lote, na ordem que você escolher. HEIC e WebP viram JPG no aparelho.`;
+
+export const ehImagem = (nome: string): boolean => /\.(jpe?g|png)$/i.test(nome);
+/**
+ * HEIC e WebP sempre viram JPG no aparelho. Da galeria do celular, também o JPG ou PNG acima de 900 KB (a foto e muitos
+ * prints passam disso); o arquivo escolhido ou arrastado continua como era: recusado pelo tamanho.
+ */
+export const precisaConverter = (a: ArquivoParaEnviar, daGaleria = false): boolean =>
+  /\.(heic|heif|webp)$/i.test(a.nome) || (daGaleria && (!ehImagem(a.nome) || (a.tamanho ?? 0) > BYTES_POR_ARQUIVO));
+export const nomeEmJpg = (nome: string): string => `${nome.replace(/\.[^.]*$/, '')}.jpg`;
+
+/** Troca o item de lugar com o vizinho; na ponta, nada muda. */
+export function moverNoLote<T>(lista: readonly T[], indice: number, delta: -1 | 1): T[] {
+  const copia = [...lista];
+  const destino = indice + delta;
+  if (destino >= 0 && destino < copia.length) [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
+  return copia;
 }
 
 /**
@@ -982,7 +1007,9 @@ export function motivosAntesDeEnviar(
   const aceitas = comImagem ? [...EXTENSOES_ACEITAS, ...EXTENSOES_DE_IMAGEM] : EXTENSOES_ACEITAS;
   let quantos = naSessao.quantos;
   let bytes = naSessao.bytes;
+  let imagens = 0;
   return lista.map((a) => {
+    if (a.falha) return a.falha;
     const partes = a.nome.toLowerCase().split('.');
     const extensao = partes.length > 1 ? partes[partes.length - 1] : '';
     if (extensao === 'xls') return ERROS_DA_API.FORMATO_XLS_ANTIGO;
@@ -990,8 +1017,11 @@ export function motivosAntesDeEnviar(
     if (a.tamanho === 0) return ERROS_DA_API.ARQUIVO_VAZIO;
     const tamanho = a.tamanho ?? 0;
     if (tamanho > BYTES_POR_ARQUIVO) return ERROS_DA_API.ARQUIVO_GRANDE_DEMAIS;
+    const imagem = EXTENSOES_DE_IMAGEM.includes(extensao);
+    if (imagem && imagens >= IMAGENS_POR_LOTE) return MENSAGEM_LOTE_CHEIO;
     if (quantos >= ARQUIVOS_POR_SESSAO) return ERROS_DA_API.LIMITE_DE_ARQUIVOS;
     if (bytes + tamanho > BYTES_POR_SESSAO) return ERROS_DA_API.LIMITE_DE_VOLUME;
+    if (imagem) imagens += 1;
     quantos += 1;
     bytes += tamanho;
     return null;
