@@ -50,6 +50,7 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
     private final UUID exercicioId = UUID.randomUUID();
     private final UUID ws = UUID.randomUUID();
     private final UUID cluster = UUID.randomUUID();
+    private final UUID restPause = UUID.randomUUID();
     private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
 
     @BeforeEach
@@ -59,7 +60,8 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         alunoId = api.criarAluno(treinador, "Aluno Fictício Carga Extra");
         ExercicioPlano barra = new ExercicioPlano(exercicio, exercicioId, "Agachamento fictício", "LIVRE", null, null, true,
                 "kg", List.of(Serie.de(ws, "WORKING", 3, 6, Carga.de("CARGA_TRABALHO")),
-                Serie.de(cluster, "WORKING", 6, 6, Carga.de("CARGA_TRABALHO")).comTecnica(Tecnica.cluster(List.of(3, 3), 15, null))));
+                Serie.de(cluster, "WORKING", 6, 6, Carga.de("CARGA_TRABALHO")).comTecnica(Tecnica.cluster(List.of(3, 3), 15, null)),
+                Serie.de(restPause, "WORKING", 6, 8, Carga.de("CARGA_TRABALHO")).comTecnica(Tecnica.restPause(15, null, 1))));
         api.publicarTreino(treinador, alunoId, new ConteudoTreino(null, null, List.of(new Sessao(sessao, "Segunda - Pernas", 1,
                 "TREINO", null, null, null, List.of(barra)))));
         aluno = api.convidarEEntrar(treinador, alunoId);
@@ -124,13 +126,16 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         comPlacas.put("pesoDaPlacaKg", "20.25");
         Map<String, Object> comEtapas = comExtra(registro(UUID.randomUUID(), cluster, "101.25", agora), "100", "kg", "1.25", "kg");
         comEtapas.put("etapas", List.of(etapa(1), etapa(2)));
+        // Rest-pause também não aceita (decisão do Gustavo de 21/12: Cluster e Rest-pause sem carga extra).
+        Map<String, Object> noRestPause = comExtra(registro(UUID.randomUUID(), restPause, "101.25", agora), "100", "kg", "1.25", "kg");
+        noRestPause.put("etapas", List.of(etapa(1), etapa(2)));
         Map<String, Object> valido = comExtra(registro(UUID.randomUUID(), ws, "101.25", agora), "100", "kg", "1.25", "kg");
 
         JsonNode resposta = enviar(naoConfere, semCarga, unidadeEstranha, casasDemais, adicionalZero, acimaDoTeto, comPlacas,
-                comEtapas, valido);
+                comEtapas, noRestPause, valido);
         assertThat(situacoes(resposta)).containsExactly("RECUSADO", "RECUSADO", "RECUSADO", "RECUSADO", "RECUSADO",
-                "RECUSADO", "RECUSADO", "RECUSADO", "ACEITO");
-        List<String> motivos = resposta.get("resultados").valueStream().limit(8).map(r -> r.get("motivo").asString()).toList();
+                "RECUSADO", "RECUSADO", "RECUSADO", "RECUSADO", "ACEITO");
+        List<String> motivos = resposta.get("resultados").valueStream().limit(9).map(r -> r.get("motivo").asString()).toList();
         assertThat(motivos.get(0)).isEqualTo("A carga não confere com a base e o adicional.").doesNotContain("107");
         assertThat(motivos.get(1)).isEqualTo("A carga não confere com a base e o adicional.");
         assertThat(motivos.get(2)).startsWith("Carga extra inválida").doesNotContain("oz");
@@ -138,6 +143,7 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(motivos.get(5)).startsWith("Carga extra inválida");
         assertThat(motivos.get(6)).isEqualTo("Carga extra não se combina com registro em placas.");
         assertThat(motivos.get(7)).isEqualTo("Série com etapas não aceita carga extra.");
+        assertThat(motivos.get(8)).isEqualTo("Série com etapas não aceita carga extra.");
         assertThat(jdbc.queryForObject("select count(*) from execucao_serie where aluno_id = ?", Integer.class, alunoId))
                 .isEqualTo(1);
 
