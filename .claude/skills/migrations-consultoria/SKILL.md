@@ -18,7 +18,7 @@ O `AGENTS.md` do repositório é a fonte e vence esta lista. Para tipo de coluna
 
 ## Junto com a migration
 - Suba o total em `FlywayMigrationIntegrationTest` e em `PapeisBancoIntegrationTest`.
-- Atualize a linha "Migration nova" do `AGENTS.md` (total e uma frase do que ela faz).
+- Atualize o item "Migration nova" de `docs/regras/api-migrations.md` (total e uma frase do que ela faz).
 - Coluna `char(n)` pede `@JdbcTypeCode(SqlTypes.CHAR)` na entidade.
 
 ## Desenho

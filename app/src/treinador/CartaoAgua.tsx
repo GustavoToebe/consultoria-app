@@ -69,7 +69,7 @@ export function CartaoAgua({ alunoId, comDieta, esticar = true }: {
   // Só diz de onde vem a meta; nunca "não cumpriu" (sem marcação não é meta perdida).
   const notaDaMeta = !dados || !comDieta ? null
     : vale?.fonte === 'DIETA' ? `Vem da dieta atual.${cadastroMl === null ? '' : ` A sua, de ${litrosParaTela(cadastroMl)}, vale quando a dieta não tiver.`}`
-      : vale?.fonte === 'CADASTRO' ? 'Definida por você.'
+      : vale?.fonte === 'CADASTRO' ? 'Definida pela equipe.'
         : 'Sem meta do treinador: vale a do aluno, se ele definiu uma.';
   const grafico = dados && !semRegistro ? barrasDaAgua(dados.dias, hoje, meta) : null;
   const podeDefinir = comDieta && pode('DIETA_ALTERAR') && !!dados?.cadastro;

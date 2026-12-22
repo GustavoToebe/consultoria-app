@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { Sessao } from '../../api/tipos';
-import { treinoDoArquivo } from '../../dominio/arquivoNoEditor';
+import { ehRecusaDaLeitura, RecusaDaLeitura, treinoDoArquivo } from '../../dominio/arquivoNoEditor';
 import { textoDoResumo } from '../../dominio/importarTreinoDeTexto';
 import { erroForaDoTeste, MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
 import { lerArquivoParaOEditor } from '../../servicos/arquivoNoEditor';
@@ -12,7 +12,7 @@ import { espaco } from '../../tema/tokens';
 import { AvisoForaDoTeste } from '../../ui/AvisoForaDoTeste';
 import { Botao } from '../../ui/Botao';
 import { MensagemErro } from '../../ui/Estados';
-import { ErroDoApp, textoDoErro } from '../../ui/erros';
+import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
@@ -48,7 +48,7 @@ export function FolhaTreinoDeArquivo({ unica, aoTrazer, aoFechar }: { unica: boo
       setLendo(true);
       setLido(null);
       const leitura = treinoDoArquivo(await lerArquivoParaOEditor(escolhido.dados));
-      if (!leitura.ok) throw new ErroDoApp(leitura.mensagem);
+      if (!leitura.ok) throw new RecusaDaLeitura(leitura.mensagem);
       setLido({ sessoes: leitura.conteudo, avisos: leitura.avisos });
     } catch (e: unknown) {
       setLido(null);
@@ -87,7 +87,7 @@ export function FolhaTreinoDeArquivo({ unica, aoTrazer, aoFechar }: { unica: boo
           motivo={foraDoTeste ? MENSAGEM_FORA_DO_TESTE : undefined}
         />
       </View>
-      {erro && !foraDoTeste ? <MensagemErro texto={textoDoErro(erro)} /> : null}
+      {erro && !foraDoTeste ? <MensagemErro texto={ehRecusaDaLeitura(erro) ? erro.message : textoDoErro(erro)} /> : null}
       {lido && total ? (
         <View accessibilityRole="summary" accessibilityLabel="O que foi lido do arquivo" style={{ gap: espaco(1) }}>
           <Texto variante="bloco">{textoDoResumo(total)}</Texto>

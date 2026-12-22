@@ -1,5 +1,5 @@
 import { ErroApi } from '../api/cliente';
-import { erroDeMfaNoCampo, erroDeSenhaNoCampo, focarPrimeiroComErro, separarErros, ErroDoApp, textoDoErro } from './erros';
+import { erroDeMfaNoCampo, erroDeSenhaNoCampo, focarPrimeiroComErro, separarErros } from './erros';
 
 const comCampos = (...campos: [string, string][]) =>
   new ErroApi(400, 'VALIDACAO', 'Dados inválidos.', campos.map(([field, message]) => ({ field, message })));
@@ -54,12 +54,5 @@ describe('focarPrimeiroComErro', () => {
     expect(email.current.focus).not.toHaveBeenCalled();
     expect(senha.current.focus).toHaveBeenCalledTimes(1);
     jest.useRealTimers();
-  });
-});
-
-describe('textoDoErro', () => {
-  it('mostra a mensagem que o app escreveu para a pessoa; um Error qualquer vira o texto genérico', () => {
-    expect(textoDoErro(new ErroDoApp('O arquivo tem mais de uma pessoa.'))).toBe('O arquivo tem mais de uma pessoa.');
-    expect(textoDoErro(new Error('TypeError interno'))).toBe('Algo deu errado. Tente de novo.');
   });
 });

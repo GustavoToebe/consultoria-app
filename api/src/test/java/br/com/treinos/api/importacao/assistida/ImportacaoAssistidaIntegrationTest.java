@@ -554,6 +554,45 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void rotasDoColarEDoDicionarioExigemSessaoEAPermissaoCerta() throws Exception {
+        String apelidos = "/importacoes/assistidas/apelidos";
+        Map<String, Object> apelido = Map.of("tipo", "EXERCICIO", "termoOriginal", "Sup reto " + UUID.randomUUID(),
+                "valorMapeado", "Supino reto");
+
+        // Sem sessão (sem token): 401 em todas, inclusive a leitura de dieta de PDF e o dicionário.
+        api.post(BASE, null, null, 401);
+        api.post(apelidos, null, apelido, 401);
+        api.get(apelidos, null, 401);
+        api.delete(apelidos + "/" + UUID.randomUUID(), null, 401);
+        lerDieta(null, 401);
+
+        // Só ler aluno: 403 ao ensinar, remover, criar sessão de leitura e ler dieta; ALUNO_ALTERAR ensina.
+        var leitor = new LimiteDoTreinadorDeTeste(api, admin, banco).membro(java.util.Set.of("ALUNO_LER"));
+        api.post(apelidos, leitor.login(), apelido, 403);
+        api.delete(apelidos + "/" + UUID.randomUUID(), leitor.login(), 403);
+        api.post(BASE, leitor.login(), null, 403);
+        lerDieta(leitor.login(), 403);
+        api.get(apelidos, leitor.login(), 200);
+        api.post(apelidos, new LimiteDoTreinadorDeTeste(api, admin, banco).membro().login(), apelido, 200);
+
+        // Tenant: o apelido de outra consultoria não se remove (404).
+        String id = api.get(apelidos, admin, 200).get(0).path("id").asString();
+        api.delete(apelidos + "/" + id, api.novoTreinador(), 404);
+    }
+
+    private void lerDieta(JsonNode login, int esperado) throws Exception {
+        var req = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .multipart("/importacoes/assistidas/ler-dieta")
+                .file(new org.springframework.mock.web.MockMultipartFile("arquivo", "dieta.pdf", "application/pdf",
+                        "%PDF-1.4\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII)))
+                .header("X-Treinos-Cliente", "nativo");
+        if (login != null) {
+            req.header(org.springframework.http.HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login));
+        }
+        mvc.perform(req).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(esperado));
+    }
+
+    @Test
     void apelidoDeExercicioComOTipoDaDuvidaEntraNoDicionario() throws Exception {
         // O app manda o tipo da dúvida ("EXERCICIO_NAO_RECONHECIDO", 25 caracteres); a coluna tem 24 (09/12).
         String sessao = sessaoProcessada(admin, "Aluno: " + nomeUnico() + "\nTreino A\n1. Puxada frent fictícia 4x10\n");

@@ -1,7 +1,7 @@
 import type { AvisoDeNotaNoTreino } from '../api/avisosDeNota';
 import {
   contagemDasNotas, EXERCICIO_SEM_NOME, gruposParaVer, temMaisNotas, textoDaContagem, LIMITE_DOS_AVISOS, limiteDeNotasNoBloco, linhaDaNota, mencionaDor,
-  notasParaVer, notasVistas, ordenarAvisos, quandoDaNota, rotuloDaVista, secoesDasNotas, sessaoDaNota, TAMANHO_DO_TRECHO, trechoCurto, VAZIO_DAS_NOTAS,
+  notaDoAviso, notasParaVer, notasVistas, ordenarAvisos, quandoDaNota, rotuloDaVista, secoesDasNotas, sessaoDaNota, TAMANHO_DO_TRECHO, trechoCurto, VAZIO_DAS_NOTAS,
 } from './avisosDeNota';
 
 const HOJE = '2026-11-30';
@@ -9,13 +9,13 @@ const HOJE = '2026-11-30';
 function aviso(id: string, alunoNome: string, data: string, criadoEm: string, extra: Partial<AvisoDeNotaNoTreino> = {}): AvisoDeNotaNoTreino {
   return {
     id, alunoId: `al-${alunoNome}`, alunoNome, exercicioNome: 'Agachamento livre', exercicioUid: `ex-${id}`, sessaoUid: 'sessao-a',
-    data, criadoEm, vistoEm: null, trecho: 'Senti o joelho na última série.', texto: 'Senti o joelho na última série.', vistoPorNome: null, ...extra,
+    data, criadoEm, vistoEm: null, trecho: 'Senti o joelho na última série.', vistoPorNome: null, ...extra,
   };
 }
 
 const ANA = aviso('a1', 'Ana', '2026-11-30', '2026-11-30T12:00:00Z');
 const ANA_VISTA = aviso('a2', 'Ana', '2026-11-28', '2026-11-28T09:00:00Z', { vistoEm: '2026-11-28T10:00:00Z' });
-const BRUNO = aviso('b1', 'Bruno', '2026-11-29', '2026-11-29T18:00:00Z', { exercicioNome: null, trecho: null, texto: null });
+const BRUNO = aviso('b1', 'Bruno', '2026-11-29', '2026-11-29T18:00:00Z', { exercicioNome: null, trecho: null });
 
 describe('notas para ver', () => {
   test('ordena do mais novo ao mais antigo, empate pelo id, sem mexer na lista recebida', () => {
@@ -64,13 +64,13 @@ describe('notas para ver', () => {
     expect(trechoCurto('a'.repeat(10), 10)).toBe('a'.repeat(10));
   });
 
-  test('linha: aluno, exercício, nota inteira, quando chegou e dica; sem exercício na versão, o texto fixo', () => {
+  test('linha: aluno, exercício, trecho, quando chegou e dica; sem exercício na versão, o texto fixo', () => {
     expect(linhaDaNota(ANA, HOJE)).toEqual({
-      chave: 'a1', alunoId: 'al-Ana', alunoNome: 'Ana', exercicio: 'Agachamento livre', texto: 'Senti o joelho na última série.',
+      chave: 'a1', alunoId: 'al-Ana', alunoNome: 'Ana', exercicio: 'Agachamento livre', cortada: false, sessaoUid: 'sessao-a', exercicioUid: 'ex-a1', data: '2026-11-30',
       trecho: 'Senti o joelho na última série.', quando: 'Hoje · 09:00', quandoCompleto: '30/11/2026 às 09:00', dor: false, vistaPor: null, vistoEm: null,
       falado: 'Ana, Agachamento livre, hoje: Senti o joelho na última série.. Ver treino',
     });
-    expect(linhaDaNota(BRUNO, HOJE)).toMatchObject({ exercicio: EXERCICIO_SEM_NOME, trecho: null, texto: null, quando: 'Ontem · 15:00', falado: `Bruno, ${EXERCICIO_SEM_NOME}, ontem. Ver treino` });
+    expect(linhaDaNota(BRUNO, HOJE)).toMatchObject({ exercicio: EXERCICIO_SEM_NOME, trecho: null, cortada: false, quando: 'Ontem · 15:00', falado: `Bruno, ${EXERCICIO_SEM_NOME}, ontem. Ver treino` });
     expect(linhaDaNota(aviso('v', 'Caio', '2026-11-17', '2026-11-17T13:00:00Z'), HOJE).quando).toBe('17/11');
     expect(linhaDaNota(aviso('v', 'Caio', '2026-11-27', '2026-11-27T13:00:00Z', { exercicioNome: '  ' }), HOJE)).toMatchObject({ quando: 'Há 3 dias', exercicio: EXERCICIO_SEM_NOME });
   });
@@ -81,11 +81,16 @@ describe('notas para ver', () => {
     expect(quandoDaNota('lixo', HOJE).curto).toBe('—');
   });
 
-  test('a nota inteira vai ao modal, sem cortar; o cartão usa o trecho curto do texto quando a API não manda trecho', () => {
-    const longa = `${'Senti o joelho '.repeat(20)}no fim.`;
-    const l = linhaDaNota(aviso('x', 'Ana', '2026-11-30', '2026-11-30T12:00:00Z', { texto: longa, trecho: null }), HOJE);
-    expect(l.texto).toBe(longa.trim());
-    expect(l.trecho!.endsWith('…')).toBe(true);
+  test('a lista nunca traz o texto inteiro: o trecho cortado ("…") marca a nota como cortada, e a inteira se acha na ficha pela sessão, exercício e dia', () => {
+    const cortada = linhaDaNota(aviso('x', 'Ana', '2026-11-30', '2026-11-30T12:00:00Z', { trecho: 'Senti o joelho na descida e não consegui…' }), HOJE);
+    expect(cortada.cortada).toBe(true);
+    expect(linhaDaNota(ANA, HOJE).cortada).toBe(false);
+    const notas = [
+      { sessaoUid: 'sessao-a', exercicioUid: 'outro', data: '2026-11-30', texto: 'errada' },
+      { sessaoUid: 'sessao-a', exercicioUid: 'ex-x', data: '2026-11-30', texto: 'certa' },
+    ];
+    expect(notaDoAviso(notas, cortada)?.texto).toBe('certa');
+    expect(notaDoAviso(notas.slice(0, 1), cortada)).toBeNull();
   });
 
   test('ordem pela data real, não pelo texto ISO, com notas de 0, 2, 3 e 6 dias', () => {
@@ -106,10 +111,10 @@ describe('notas para ver', () => {
   });
 
   test('agrupa por aluno e dia; "Precisa de atenção" (dor) primeiro e "Outras notas" depois; seção vazia não entra', () => {
-    const ana1 = aviso('a1', 'Ana', '2026-11-30', '2026-11-30T15:00:00Z', { exercicioNome: 'Supino', texto: 'Subi a carga' });
-    const ana2 = aviso('a2', 'Ana', '2026-11-30', '2026-11-30T14:00:00Z', { exercicioNome: 'Remada', texto: 'Senti dor no ombro' });
-    const anaOntem = aviso('a3', 'Ana', '2026-11-29', '2026-11-29T15:00:00Z', { texto: 'Tudo certo' });
-    const bia = aviso('b1', 'Bia', '2026-11-30', '2026-11-30T16:00:00Z', { texto: 'Gostei' });
+    const ana1 = aviso('a1', 'Ana', '2026-11-30', '2026-11-30T15:00:00Z', { exercicioNome: 'Supino', trecho: 'Subi a carga' });
+    const ana2 = aviso('a2', 'Ana', '2026-11-30', '2026-11-30T14:00:00Z', { exercicioNome: 'Remada', trecho: 'Senti dor no ombro' });
+    const anaOntem = aviso('a3', 'Ana', '2026-11-29', '2026-11-29T15:00:00Z', { trecho: 'Tudo certo' });
+    const bia = aviso('b1', 'Bia', '2026-11-30', '2026-11-30T16:00:00Z', { trecho: 'Gostei' });
     const secoes = secoesDasNotas([bia, anaOntem, ana2, ana1], HOJE);
     expect(secoes.map((s) => [s.chave, s.titulo, s.grupos.map((g) => [g.alunoNome, g.notas.map((n) => n.chave)])])).toEqual([
       ['atencao', 'Precisa de atenção', [['Ana', ['a1', 'a2']]]],

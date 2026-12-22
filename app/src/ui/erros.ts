@@ -3,11 +3,8 @@ import type { RefObject } from 'react';
 
 /** Texto para mostrar na tela a partir de qualquer erro (a API já manda mensagens em português). */
 export function textoDoErro(erro: unknown): string {
-  return erro instanceof ErroDoApp ? erro.message : mensagemApi(erro, 'Algo deu errado. Tente de novo.');
+  return mensagemApi(erro, 'Algo deu errado. Tente de novo.');
 }
-
-/** Erro que o próprio app levanta com uma mensagem escrita para a pessoa (o `Error` comum cai no texto genérico). */
-export class ErroDoApp extends Error {}
 
 /**
  * `erroDeConexao` (a requisição nem chegou à API), `errosPorCampo` (`fieldErrors` pelo nome do campo) e `codigoApi`

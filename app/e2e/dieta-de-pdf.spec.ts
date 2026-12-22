@@ -141,7 +141,7 @@ test('arquivo com mais de uma pessoa: recusa, não traz a pessoa errada e també
   const enviados = await abrir(page, { largura: 390, resposta: 'formato', pessoas: 2 });
   await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Trazer dieta de arquivo', exact: true }).click();
   const folha = await escolherPdf(page);
-  await expect(folha.getByText(/mais de uma pessoa/)).toBeVisible();
+  await expect(folha.getByText(/mais de uma pessoa\. Use a importação assistida/)).toBeVisible();
   await expect(folha.getByRole('button', { name: 'Trazer para o editor' })).toBeDisabled();
   expect(enviados.sessoesCanceladas).toEqual([SESSAO_ID]);
   await folha.getByRole('button', { name: 'Cancelar' }).click();
