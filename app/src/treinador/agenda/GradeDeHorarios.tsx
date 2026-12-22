@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { type GestureResponderEvent, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type GestureResponderEvent, Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import {
   alturaDaGrade, colunasDaGrade, DIAS_DA_SEMANA_CURTOS, dataComDiaDaSemana, horaDoPontoDaGrade, type ItemDoCalendario, minutoDoDiaEmBrasilia,
@@ -9,7 +9,6 @@ import { diaDaSemanaIso } from '../../dominio/formatos';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_TEXTO_CORRIDO, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
-import { useAteABaseDaJanela } from '../../ui/ateABaseDaJanela';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { TracoDeHoje } from '../../ui/TracoDeHoje';
@@ -48,15 +47,8 @@ interface Props {
 export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbrir, aoAbrirDia, aoCriarNoHorario, escolhido = null, vazio }: Props) {
   const { cores, bordas, marcaTexto, fatorTexto, modo, preferencias } = useTema();
   const alturaDaHora = escalar(ALTURA_BASE_DA_HORA, fatorTexto);
-  const { height } = useWindowDimensions();
   const colunas = colunasDaGrade(itens, dias, { alturaPorHora: alturaDaHora, alturaMinima: ALVO_TOQUE });
   const altura = alturaDaGrade(alturaDaHora);
-  // A janela da rolagem vai do topo dela até a base da janela, medida (15/12; antes a conta estimava 320 px acima dela e a
-  // grade acabava 71 a 120 px antes da base em 1920×1080). Até a medida chegar, e no nativo, a estimativa de antes.
-  const janelaDaGrade = useRef<View>(null);
-  // A linha "Dia inteiro" (acima da grade) vem e vai com o período: relê o topo quando ela muda.
-  const base = useAteABaseDaJanela(janelaDaGrade, `${chaveDoPeriodo}|${colunas.some((c) => c.diaInteiro.length)}`);
-  const alturaDaJanela = Math.max(360, Math.min(altura, base.disponivel ?? height - 320));
   const barraFina = { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object;
   const rolagem = useRef<ScrollView>(null);
   const rolouPara = useRef<string | null>(null);
@@ -66,8 +58,9 @@ export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbr
   // O item de dia inteiro aberto (nome inteiro ao passar o mouse ou focar) cai por cima da grade: a linha dele sobe.
   const [diaInteiroAberto, setDiaInteiroAberto] = useState(false);
 
-  // Rolagem inicial: uma vez por período (voltar à tela recarrega os itens e não deve puxar a grade de volta).
-  useEffect(() => {
+  // Rolagem inicial: uma vez por período (recarregar os itens não deve puxar a grade de volta) e antes da pintura, para a
+  // grade já aparecer na hora certa.
+  useLayoutEffect(() => {
     if (rolouPara.current === chaveDoPeriodo) return;
     rolouPara.current = chaveDoPeriodo;
     const minuto = dias.includes(hoje) && itens.length === 0 ? Math.max(0, minutoDeAgora - 60) : minutoInicialDaGrade(itens, dias);
@@ -123,10 +116,9 @@ export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbr
         </View>
       ) : null}
 
-      {/* A janela da rolagem parte da altura da janela e cresce até a base da coluna (a lateral da Agenda mais alta; sem faixa
-          vazia embaixo das colunas, 09/12), no máximo o dia inteiro. */}
-      <View ref={janelaDaGrade} onLayout={base.aoMedir} style={estilos.cresce}>
-      <ScrollView ref={rolagem} {...barraFina} style={{ flexBasis: alturaDaJanela, flexGrow: 1, flexShrink: 0, maxHeight: altura }} contentContainerStyle={estilos.corpo}>
+      {/* A janela da rolagem é o que sobra da área da Agenda (a altura da janela), no máximo o dia inteiro. */}
+      <View style={estilos.cresce}>
+      <ScrollView ref={rolagem} {...barraFina} style={[estilos.rolagem, { maxHeight: altura }]} contentContainerStyle={estilos.corpo}>
         <View style={[estilos.calha, { height: altura }]} aria-hidden>
           {ROTULOS_DAS_HORAS.map((h, i) => i === 0 ? null : (
             <Texto key={h} variante="pequeno" numerico cor={cores.textoSuave}
@@ -221,9 +213,10 @@ function ItemDeDiaInteiro({ item, hoje, meus, aoAbrir, aoRotulo, escolhido }: { 
 }
 
 const estilos = StyleSheet.create({
-  // Cresce na coluna principal da Agenda quando a lateral é mais alta (fora da linha com a lateral, nada sobra para crescer).
-  moldura: { borderRadius: RAIO, overflow: 'hidden', flexGrow: 1 },
-  cresce: { flexGrow: 1 },
+  // Ocupa a área da Agenda; numa janela muito baixa para em 360 e a área rola.
+  moldura: { borderRadius: RAIO, overflow: 'hidden', flexGrow: 1, flexShrink: 0, flexBasis: 360 },
+  cresce: { flex: 1, minHeight: 0 },
+  rolagem: { flex: 1, minHeight: 0 },
   linha: { flexDirection: 'row', borderBottomWidth: 1 },
   faixa: { borderBottomWidth: LINHA_DA_FAIXA },
   calha: { width: LARGURA_DAS_HORAS, flexShrink: 0 },
