@@ -452,6 +452,25 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         api.post("/aluno/execucoes/lote", aluno, Map.of("registros", grande), 400);
     }
 
+    /** Chave desligada (22/12): a cor do tipo fica na metodologia do treinador e não vai no pacote (app antigo a recusa). */
+    @Test
+    void pacoteDoAlunoNaoLevaACorDoTipoDeSerie() throws Exception {
+        JsonNode metodologia = api.get("/receitas?tipo=METODOLOGIA", treinador, 200).get(0);
+        String receita = "/receitas/" + metodologia.get("id").asString();
+        tools.jackson.databind.node.ObjectNode conteudo = (tools.jackson.databind.node.ObjectNode) metodologia.get("conteudo");
+        ((tools.jackson.databind.node.ObjectNode) conteudo.get("tipos").get(0)).put("cor", "#5B21B6");
+        api.put(receita + "/conteudo", treinador, Map.of("nome", metodologia.get("nome").asString(), "conteudo", conteudo,
+                "versao", metodologia.get("versao").asLong()), 200);
+        UUID outroId = api.criarAluno(treinador, "Aluno da Cor Fictício");
+        api.publicarTreino(treinador, outroId, ApiDeTeste.treino().conteudo());
+        JsonNode outro = api.convidarEEntrar(treinador, outroId);
+
+        assertThat(api.get(receita, treinador, 200).at("/conteudo/tipos/0/cor").asString()).isEqualTo("#5B21B6");
+        JsonNode tipos = api.get("/aluno/painel", outro, 200).at("/treino/conteudo/metodologia/configuracao/tipos");
+        assertThat(tipos.size()).isPositive();
+        assertThat(tipos.valueStream().anyMatch(t -> t.has("cor"))).isFalse();
+    }
+
     /**
      * O histórico mostra o NOME do tipo, resolvido pela metodologia copiada na versão publicada: renomear o tipo na
      * receita METODOLOGIA depois não muda o que o aluno e o treinador veem na ficha já publicada (critério de aceitação),

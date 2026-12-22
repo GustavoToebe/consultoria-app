@@ -21,7 +21,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Academia do aluno e cargas possíveis](academia-e-cargas-possiveis-21-12.md) · Planejando. Anilhas, pilhas e halteres que o aluno tem; sugestão de carga só com o que dá para montar.
 - [Ajustes e acabamento da lista de 21/12](ajustes-e-acabamento-21-12.md) · Planejando. Busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil, auditoria.
 - [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
-- [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Planejando.
+- [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Em andamento. No código (#426); seletor de cor do tipo desligado até a OTA tolerante (22/12).
 - [Água: meta definida pelo treinador, sem dieta](agua-meta-do-treinador-21-12.md) · Planejando.
 - [App do aluno: tela Acesso pausado](acesso-pausado-do-aluno-21-12.md) · Planejando.
 - [Exames de sangue](exames-de-sangue-21-12.md) · Em execução (passos 1 a 5 na branch `exames-21-12`, CI pendente; 6 bloqueado pela Central de notificações, 7 após o lançamento). Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
