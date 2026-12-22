@@ -48,12 +48,14 @@ export interface SecaoGuia {
   soComLoja?: boolean;
   /** Só com `contratosHabilitados` (contrato digital): a tela tira a seção com a chave desligada e o PDF nunca a leva. */
   soComContratos?: boolean;
+  /** Só com `agenteHabilitado` (assistente de IA): a tela tira a seção com a chave desligada e o PDF nunca a leva. */
+  soComAgente?: boolean;
 }
 
 /** Seções do guia que valem agora: sem as do retorno imediato, da vitrine, da página pública e dos contratos quando as chaves estão desligadas. */
-export function secoesDoGuia(guia: Guia, retornoHabilitado: boolean, vitrineHabilitada: boolean, lojaHabilitada = false, contratosHabilitados = false): SecaoGuia[] {
+export function secoesDoGuia(guia: Guia, retornoHabilitado: boolean, vitrineHabilitada: boolean, lojaHabilitada = false, contratosHabilitados = false, agenteHabilitado = false): SecaoGuia[] {
   return guia.secoes.filter((s) => (retornoHabilitado || !s.soComRetorno) && (vitrineHabilitada || !s.soComVitrine) && (lojaHabilitada || !s.soComLoja)
-    && (contratosHabilitados || !s.soComContratos));
+    && (contratosHabilitados || !s.soComContratos) && (agenteHabilitado || !s.soComAgente));
 }
 
 export interface Guia {
@@ -405,6 +407,19 @@ const TREINADOR: Guia = {
         { titulo: 'Quando sai', texto: 'Todo dia às 10h (horário de Brasília), o app procura os alunos sem treino registrado há o número de dias escolhido e manda a notificação. Cada aluno recebe um aviso por sumiço: só recebe outro se voltar a registrar treino e sumir de novo.' },
         { titulo: 'Quem fica de fora', texto: 'Não recebem o aviso:\n- quem nunca registrou um treino (o aluno que ainda está começando);\n- quem está inativo, sem acesso ao app ou não permitiu as notificações no celular;\n- quem está com a pasta vencida (a pasta sem data de fim recebe, e no dia do fim ainda recebe);\n- nenhum aluno, se a consultoria estiver bloqueada.' },
         { titulo: 'Onde aparece', texto: 'No bloco Sem registro do Início e na tela Sem registro, o aluno que já foi avisado mostra "Aviso enviado em" com a data.' },
+      ],
+    },
+    {
+      id: 'assistente-de-ia',
+      titulo: 'Assistente de IA',
+      soComAgente: true,
+      itens: [
+        { titulo: 'O que é', texto: 'Um assistente para a equipe consultar e ajustar o treino e a dieta escrevendo o pedido. Ele muda só o rascunho: o aluno só vê o que você publicar, e nunca conversa com ele. O botão fica no topo da tela, ao lado do sino, para quem tem a permissão Assistente de IA (Equipe › Perfis e permissões).' },
+        { titulo: 'Fazer um pedido', texto: 'Abra a ficha, o treino ou a dieta do aluno e toque no botão do assistente: o nome dele aparece em Contexto. Escreva o que precisa e toque em **Enviar**. Se o editor tiver alterações não salvas, salve antes: o assistente só mexe no que está salvo.' },
+        { titulo: 'Conferir e desfazer', texto: 'Cada mudança aparece num cartão com o antes e o depois. **Desfazer** volta o rascunho e vale para a última alteração de cada plano. **Publicar** pergunta antes e publica o rascunho inteiro do plano. O assistente pode errar: confira antes de publicar.' },
+        { titulo: 'Créditos', texto: 'Cada pedido gasta créditos da consultoria. O anel no topo da conversa mostra quanto resta e quando renova; sem créditos, o envio fica bloqueado.' },
+        { titulo: 'Nome, aparência e preferências', texto: 'Em Configurações › Assistente de IA, quem altera a marca escolhe o nome, a aparência e o jeito de responder. Em Preferências ficam os combinados da consultoria, como "3 séries nos isolados". Não escreva nome, contato nem dado de aluno ali.' },
+        { titulo: 'A conversa não fica no aparelho', texto: 'Recarregar a página ou sair da conta começa uma conversa nova. O que já mudou nos rascunhos continua valendo.' },
       ],
     },
     {
