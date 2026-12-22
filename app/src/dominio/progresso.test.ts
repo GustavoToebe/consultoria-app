@@ -1,5 +1,5 @@
 import type { ProgressoPonto } from '../api/tipos';
-import { agruparPorGrupo, avisoDoGrafico, linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from './progresso';
+import { agruparPorGrupo, avisoDoGrafico, progressoDaPosicao, linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from './progresso';
 
 const p = (data: string, maiorCargaTrabalho: number | null, repeticoes: number | null = null): ProgressoPonto => ({ data, maiorCargaTrabalho, repeticoes });
 
@@ -87,4 +87,14 @@ test('aviso do gráfico explica por que ele não aparece', () => {
   expect(avisoDoGrafico(2, true)).toBeNull();
   expect(avisoDoGrafico(5, false)).toBe('Os gráficos estão desligados em Perfil › Preferências.');
   expect(avisoDoGrafico(5, false, 'ALUNO')).toBe('Os gráficos estão desligados em Conta › Aparência e preferências.');
+});
+
+test('posições do seletor: uma por vez, começando na mais recente; sem posição nenhuma, nada muda', () => {
+  const p = (data: string, perfilId: string | null, perfil: string | null = null) => ({ data, maiorCargaTrabalho: 65, repeticoes: 9, perfilId, perfil });
+  const pontos = [p('2026-10-01', 'p5', 'A · Perfil 5'), p('2026-10-08', 'p3'), p('2026-10-08', null)];
+  const inicial = progressoDaPosicao(pontos, null);
+  expect(inicial.opcoes.map((o) => o.rotulo)).toEqual(['Sem posição informada', 'Posição 2', 'A · Perfil 5']);
+  expect(inicial.pontos).toHaveLength(1);
+  expect(progressoDaPosicao(pontos, 'p5').pontos.map((x) => x.data)).toEqual(['2026-10-01']);
+  expect(progressoDaPosicao([p('2026-10-01', null)], null)).toMatchObject({ opcoes: [], pontos: [{ data: '2026-10-01' }] });
 });

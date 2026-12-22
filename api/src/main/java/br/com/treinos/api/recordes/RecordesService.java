@@ -29,8 +29,8 @@ import java.util.UUID;
 @Service
 public class RecordesService {
 
-    /** O que vai no pacote: o corte ({@code ate}, exclusivo) e os melhores por exercício da biblioteca. */
-    public record RecordesDoPacote(LocalDate ate, Map<UUID, Melhores> exercicios) {
+    /** O que vai no pacote: o corte ({@code ate}, exclusivo) e os melhores por {@link RecordesPessoais#chave}. */
+    public record RecordesDoPacote(LocalDate ate, Map<String, Melhores> exercicios) {
     }
 
     private final ExecucaoSerieRepository execucoes;
@@ -50,7 +50,7 @@ public class RecordesService {
     private RecordesDoPacote doPacote(UUID alunoId, Collection<UUID> exercicioIds, boolean naDuvida,
                                       Map<UUID, IndiceVersao> cacheDeIndices) {
         LocalDate ate = LocalDate.now(Fuso.BRASILIA);
-        Map<UUID, Melhores> mapa = new HashMap<>();
+        Map<String, Melhores> mapa = new HashMap<>();
         if (exercicioIds.isEmpty()) {
             return new RecordesDoPacote(ate, mapa);
         }
@@ -58,13 +58,14 @@ public class RecordesService {
                 .findByAlunoIdAndExercicioIdInAndConcluidaTrueAndCargaNotNullAndRepeticoesNotNullAndEtapasIsNullAndDataBefore(
                         alunoId, exercicioIds, ate);
         Map<UUID, IndiceVersao> porVersao = indices.carregar(cacheDeIndices, lista.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList());
-        Map<UUID, List<Marca>> marcas = new HashMap<>();
+        Map<String, List<Marca>> marcas = new HashMap<>();
         for (ExecucaoSerie e : lista) {
             if (IndiceVersao.simples(porVersao.get(e.getPlanoVersaoId()), e.getSerieUid(), naDuvida) && RecordesPessoais.conta(e.getCarga(), e.getRepeticoes())) {
-                marcas.computeIfAbsent(e.getExercicioId(), x -> new ArrayList<>()).add(new Marca(e.getCarga(), e.getRepeticoes()));
+                marcas.computeIfAbsent(RecordesPessoais.chave(e.getExercicioId(), e.getPerfilId()), x -> new ArrayList<>())
+                        .add(new Marca(e.getCarga(), e.getRepeticoes()));
             }
         }
-        marcas.forEach((exercicioId, doExercicio) -> mapa.put(exercicioId, RecordesPessoais.melhores(doExercicio)));
+        marcas.forEach((chave, doExercicio) -> mapa.put(chave, RecordesPessoais.melhores(doExercicio)));
         return new RecordesDoPacote(ate, mapa);
     }
 
@@ -80,8 +81,12 @@ public class RecordesService {
      */
     @Transactional(readOnly = true)
     public List<MaiorCarga> maioresCargas(UUID alunoId, int limite) {
-        return doPacote(alunoId, execucoes.exerciciosComSerieFeita(alunoId), false, new HashMap<>()).exercicios().entrySet().stream()
-                .map(e -> new MaiorCarga(e.getKey(), e.getValue().maiorCarga()))
+        Map<UUID, BigDecimal> porExercicio = new HashMap<>();
+        // Uma linha por exercício: aqui só se mostra a maior carga levantada, sem comparar posições do seletor.
+        doPacote(alunoId, execucoes.exerciciosComSerieFeita(alunoId), false, new HashMap<>()).exercicios()
+                .forEach((chave, m) -> porExercicio.merge(UUID.fromString(chave.substring(0, 36)), m.maiorCarga(), BigDecimal::max));
+        return porExercicio.entrySet().stream()
+                .map(e -> new MaiorCarga(e.getKey(), e.getValue()))
                 .sorted(Comparator.comparing(MaiorCarga::carga).reversed().thenComparing(MaiorCarga::exercicioId))
                 .limit(limite).toList();
     }

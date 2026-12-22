@@ -116,7 +116,8 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> r = registro(UUID.randomUUID(), treino.wsUid(), "30", 6, Instant.now());
         r.put("observacao", "Dor leve no ombro (texto fictício)");
         // O apelido do aparelho é texto livre do aluno: mesma regra da observação.
-        r.put("montagem", Map.of("aparelhoId", "a1", "apelido", "Cadeira do canto", "ajustes", List.of(), "esquerdo", List.of(), "direito", List.of()));
+        r.put("montagem", Map.of("aparelhoId", "a1", "apelido", "Cadeira do canto", "ajustes", List.of(), "esquerdo", List.of(), "direito", List.of(),
+                "perfil", Map.of("id", "p5", "rotulo", "5")));
         enviar(List.of(r));
         String url = "/alunos/" + alunoId + "/execucoes";
         JsonNode comSensivel = membro(Set.of("REGISTRO_LER", "ALUNO_LER", "ALUNO_SENSIVEL_LER"));
@@ -125,6 +126,10 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get(url, comSensivel, 200).toString()).contains("Dor leve", "Cadeira do canto");
         JsonNode lista = api.get(url, semSensivel, 200);
         assertThat(lista.toString()).doesNotContain("Dor leve", "Cadeira do canto");
+        // No progresso, o nome da posição do seletor segue a mesma regra; o ponto e o id continuam.
+        String progresso = "/alunos/" + alunoId + "/progresso?exercicioId=" + treino.exercicioId();
+        assertThat(api.get(progresso, comSensivel, 200).toString()).contains("Cadeira do canto · Perfil 5");
+        assertThat(api.get(progresso, semSensivel, 200).toString()).contains("p5").doesNotContain("Cadeira do canto");
         // A série continua lá, só sem a observação; e o aluno vê a própria.
         assertThat(lista.get(0).get("sessoes").get(0).get("exercicios").get(0).get("series")).hasSize(1);
         assertThat(api.get("/aluno/execucoes", aluno, 200).toString()).contains("Dor leve");

@@ -467,6 +467,8 @@ test('Editar: P·M·G muda a largura do bloco na hora (prévia) e fica gravado',
   await expect(page.getByRole('button', { name: 'Atualizar Alunos' })).toBeVisible();
   expect(await larguraDoBloco(page, 'Alunos')).toBeGreaterThan(umaColuna * 2.5);
   expect(await preferenciaGravada(page)).toMatchObject({ tamanhos: { alunos: 3 } });
+  // O `history.go(-1)` da guarda de saída assenta antes do reload (senão ele aborta ou trava, como no teste de restaurar o padrão).
+  await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Atualizar Alunos' })).toBeVisible();
   expect(await larguraDoBloco(page, 'Alunos')).toBeGreaterThan(umaColuna * 2.5);
@@ -565,6 +567,8 @@ test('Editar só pelo teclado, sem arrastar: cada ação devolve o foco a um lug
   await page.keyboard.press('Enter');
   await expect(tamanho(page, 'Treinos', 'Médio')).toHaveAttribute('aria-checked', 'true');
   await expect(tamanho(page, 'Treinos', 'Médio')).toBeFocused();
+  // A grade se redesenha e o foco volta no quadro seguinte (`focarDepois`): sem esperar o quadro, ele tira o foco do Salvar.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
   await botaoSalvar(page).focus();
   await page.keyboard.press('Enter');

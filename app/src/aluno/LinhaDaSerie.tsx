@@ -125,7 +125,7 @@ export function LinhaDaSerie({
   /** Modalidade do exercício (a do principal no dia trocado, como as placas): "Adicionar carga extra" só em máquina. */
   modalidade: string | null | undefined;
   /** Memória de aparelhos (`AparelhoDaSerie`): só exercício da biblioteca, e nunca na prévia. */
-  aparelho?: { exercicioId: string; exercicio: string; data: string; anterior: MontagemDoAparelho | null } | null;
+  aparelho?: { exercicioId: string; exercicio: string; data: string; anterior: MontagemDoAparelho | null; daUltimaVez: MontagemDoAparelho | null } | null;
 }) {
   const { cores, preferencias } = useTema();
   const unidade = useUnidadeDeCarga();
