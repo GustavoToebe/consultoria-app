@@ -23,7 +23,7 @@ async function abrirModelo(page: Page, largura: number, altura: number, tema: (t
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /pastas-modelos': { corpo: [] },
     'GET /exercicios': { corpo: [] },
-    // 21/12: o "Colar treino" lê o dicionário da consultoria.
+    // O dicionário do "Colar treino", carregado ao abrir a folha.
     'GET /importacoes/assistidas/apelidos': { corpo: [] },
     'GET /receitas': (_p, route) => json(route, [modelo]),
     [`GET /receitas/${modelo.id}`]: (_p, route) => json(route, modelo),

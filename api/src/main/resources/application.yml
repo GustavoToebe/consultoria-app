@@ -169,6 +169,16 @@ treinos:
   # regrasAtencaoHabilitada).
   regras-atencao:
     habilitado: ${TREINOS_REGRAS_ATENCAO_HABILITADO:true}
+  # Assistente operacional de IA (docs/planos/assistente-operacional-ia.md). Desligado por padrão: precisa da chave do Claude
+  # (TREINOS_AGENTE_CLAUDE_API_KEY, ou a da importação assistida, TREINOS_IA_CLAUDE_API_KEY). Sem a chave ou com habilitado=false toda
+  # rota /agente/** responde 503 AGENTE_INDISPONIVEL (GET /eu traz agenteHabilitado). Nunca grave o valor da chave no repositório.
+  # A franquia mensal vale hoje a mesma para todas as consultorias (padrão 0 = sem créditos incluídos); no passo 5 do plano ela
+  # passa a vir dos direitos da Central.
+  agente:
+    habilitado: ${TREINOS_AGENTE_HABILITADO:false}
+    claude-api-key: ${TREINOS_AGENTE_CLAUDE_API_KEY:}
+    franquia-mensal-padrao: ${TREINOS_AGENTE_FRANQUIA_MENSAL:0}
+    retencao-agendada: ${TREINOS_AGENTE_RETENCAO_AGENDADA:true}
   # Cardio intervalado novo (docs/planos/cardio-e-hiit.md, D16). Ligado por padrão desde 30/11 (o APK com o timer já está nos
   # aparelhos de teste; a regra "tudo ligado" não tem mais exceção de lançamento). false desliga: o app do aluno antigo recusa o
   # pacote offline com as chaves novas do cardio (modo, protocolo, aquecimento...), então desligado, salvar o rascunho ou

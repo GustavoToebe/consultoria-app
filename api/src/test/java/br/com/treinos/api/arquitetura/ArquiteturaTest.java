@@ -307,6 +307,9 @@ class ArquiteturaTest {
                                 // Novidades do painel: estado da própria conta da equipe (hasRole TREINADOR, sempre o usuário da sessão);
                                 // sem permissão granular, o app filtra as novidades por permissão.
                                 "NovidadesController",
+                                // Assistente de IA: conversa, créditos e Desfazer pedem PERM_AGENTE_USAR (conversa de outra pessoa = 404); identidade e avatar
+                                // só o papel TREINADOR (leitura); cada ferramenta confere a permissão da rota equivalente. Configuração e preferências declaram PERM_.
+                                "AgenteController",
                                 // Sino do treinador e do aluno (V190): a caixa de entrada da própria conta (hasAnyRole TREINADOR/ALUNO, sempre o
                                 // usuário da sessão; item de outro usuário é 404); sem permissão granular.
                                 "NotificacoesController").contains(c.getSimpleName())))
@@ -349,6 +352,32 @@ class ArquiteturaTest {
                 .because("com TREINOS_CONTRATOS_HABILITADO=false toda rota de contrato responde 503 (ContratosConfiguracao); "
                         + "controller novo sem a anotação ficaria aberto com o módulo desligado")
                 .check(codigo);
+    }
+
+    @Test
+    void controllerDoAgenteExigeAgenteHabilitado() {
+        classes().that().areAnnotatedWith(RestController.class)
+                .and().resideInAPackage("br.com.treinos.api.agente..")
+                .should().beAnnotatedWith(br.com.treinos.api.agente.ExigeAgente.class)
+                .because("sem TREINOS_AGENTE_HABILITADO e a chave do provedor toda rota do assistente responde 503 "
+                        + "(AgenteConfiguracao); controller novo sem a anotação ficaria aberto com o assistente desligado")
+                .check(codigo);
+    }
+
+    @Test
+    void rotaDoAgenteQueGastaCreditoOuMostraConversaExigeAgenteUsar() {
+        classes().that().haveSimpleName("AgenteController")
+                .should(new ArchCondition<>("exigir PERM_AGENTE_USAR em toda rota, menos identidade e avatar (só leitura, sem crédito)") {
+                    @Override public void check(JavaClass c, ConditionEvents eventos) {
+                        c.getMethods().stream().filter(ArquiteturaTest::eRota)
+                                .filter(m -> !Set.of("identidade", "avatar").contains(m.getName()))
+                                .forEach(m -> {
+                                    if (!m.isAnnotatedWith(PreAuthorize.class)
+                                            || !m.getAnnotationOfType(PreAuthorize.class).value().contains("PERM_AGENTE_USAR"))
+                                        eventos.add(SimpleConditionEvent.violated(m, m.getFullName() + " não exige AGENTE_USAR"));
+                                });
+                    }
+                }).check(codigo);
     }
 
     @Test

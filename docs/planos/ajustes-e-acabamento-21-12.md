@@ -21,7 +21,7 @@ Corrigir de uma vez os defeitos pequenos que o Gustavo apontou com captura na li
 
 - [ ] A1. Busca de alunos sem acento (API) — commit/run: —
 - [ ] A2. Varredura das outras buscas e filtros do app: Ctrl+K, tags, pastas, Atualizações e listas filtradas no cliente — commit/run: —
-- [ ] A3. Rodapé da `Folha`: "Técnicas do catálogo" e "Colar treino" — commit/run: —
+- [x] A3. Rodapé da `Folha`: "Técnicas do catálogo" e "Colar treino" — tela no `4d5567081` (PR #426, já na main); acerto da spec: commit pendente
 - [ ] A4. Importação assistida: espaço entre os botões de cada termo e resultado "Concluída" — commit/run: —
 - [ ] A5. Foto de perfil: conferir o modal existente contra a captura; completar só o que faltar — commit/run: —
 - [ ] A6. Auditoria: busca livre, detalhe organizado, estado vazio — commit/run: —
@@ -39,6 +39,8 @@ Já ignoram acento: Interessados (só o nome; o e-mail não), Atualizações, Co
 ### A3. Rodapé da Folha
 
 As duas telas passam `rodape` à `Folha` (`ui/Folha.tsx:78-81`: `rodape` e `statusDoRodape`; `FolhaDoCatalogo.tsx:71-72`, `FolhaImportarDeTexto.tsx`). Já houve correções do rodapé (`composicao-visual.md`, commit `04cb44ea`; `ajustes-de-layout-25-11.md` T-018) e a T-305 do toast acima do rodapé no nativo ficou "sem aparelho": ver se o defeito da captura é o mesmo. Na captura o texto de ajuda, o botão e o motivo ficam colados e o rodapé parece cortado. Reproduzir em 390 e 1280 px, claro e escuro, achar a causa no rodapé da `ui/Folha` e corrigir lá. Dispara a suíte e2e completa.
+
+**Resultado (22/12, base `ea75273d0`):** a causa não era a `ui/Folha`. A `FolhaDoCatalogo` punha a nota, o botão e o motivo numa `View` própria dentro de `rodape`; em 1280 px a ação ficava presa à esquerda, sob a nota. O `4d5567081` já passou a nota para `statusDoRodape`, e a peça não mudou. No "Colar treino" o defeito **não foi reproduzido** (390 e 1280 px, claro e escuro). `e2e/rodape-da-folha-21-12.spec.ts` mede a posição: com a tela antiga falham os 3 casos de 1280 px (em 390 px a antiga já passava). A spec estava vermelha na main por falta da simulação de `GET /importacoes/assistidas/apelidos`; simulação incluída, 12 de 12 verdes.
 
 ### A4. Importação assistida
 
