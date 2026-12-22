@@ -369,6 +369,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         sessaoDoColega.put("id", UUID.randomUUID().toString());
         sessaoDoColega.put("planoVersaoId", api.get("/aluno/painel", loginDoColega, 200).get("treino").get("versaoId").asString());
         sessaoDoColega.put("sessaoUid", treinoDoColega.sessaoUid().toString());
+        api.marcarSerie(loginDoColega, sessaoDoColega.get("planoVersaoId").toString(), treinoDoColega, hoje);
         api.post("/aluno/sessoes-concluidas", loginDoColega, Map.of("registros", List.of(sessaoDoColega)), 200);
         UUID midiaDoColega = UUID.randomUUID();
         jdbc.update("insert into sessao_midia (id, consultoria_id, aluno_id, sessao_concluida_id, tipo, ordem, tamanho, content_type, "

@@ -116,6 +116,8 @@ export interface RegistroSessaoConcluidaLocal {
   inicioEm: string | null;
   /** Esforço de 0 a 10; nulo = não informou. */
   esforco: number | null;
+  /** Sessão só-guia concluída sem série (não vai no envio: o servidor decide o dele). Ausente = falso. */
+  soGuia?: boolean;
   /** Instante da última mudança no aparelho (ISO); decide o mais novo no servidor. */
   alteradoEm: string;
   situacao: SituacaoLocal;

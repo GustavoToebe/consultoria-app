@@ -236,6 +236,9 @@ async function escolherRepeticao(page: Page, folha: Locator, rotulo: string) {
 
 const doCaminho = (pedidos: PedidoFalso[], metodo: string, caminho: string) => pedidos.filter((p) => p.metodo === metodo && p.caminho === caminho);
 const ultimo = (pedidos: PedidoFalso[], caminho: string) => doCaminho(pedidos, 'GET', caminho).at(-1);
+/** As janelas "de a ate" já pedidas numa lista da agenda. */
+const janelas = (pedidos: PedidoFalso[], caminho = '/agenda/compromissos') => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === caminho)
+  .map((p) => `${p.busca.get('de')} a ${p.busca.get('ate')}`);
 /** O endereço da agenda sem a origem: `/treinador/agenda?visao=mes&data=2026-10-26`. */
 const endereco = (page: Page) => { const u = new URL(page.url()); return `${u.pathname}${u.search}`; };
 
@@ -276,6 +279,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const folha = page.getByRole('dialog', { name: 'Agendas', exact: true });
       if (await folha.isVisible()) await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
       await expect(folha).toBeHidden();
+      // Fechar a folha volta o histórico (`history.go(-1)`); um `goto` antes de a volta chegar é abortado.
+      await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
     }
 
     test('visões pela barra, setas e Hoje no endereço; o voltar desfaz a troca de visão', async ({ page }) => {
@@ -295,7 +300,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await page.getByRole('button', { name: 'Hoje', exact: true }).click();
       await expect.poll(() => endereco(page)).toBe('/treinador/agenda');
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Ana Fictícia, das 9h às 10h', exact: true })).toBeVisible();
-      expect([ultimo(pedidos, '/agenda/compromissos')?.busca.get('de'), ultimo(pedidos, '/agenda/compromissos')?.busca.get('ate')]).toEqual(['2026-10-19', '2026-10-25']);
+      // Um período serve às quatro visões (21/12): a Semana já pede as semanas do mês inteiro.
+      expect(janelas(pedidos)).toContain('2026-09-28 a 2026-11-08');
 
       // Seta: troca a data sem empilhar.
       await page.getByRole('button', { name: 'Próxima semana', exact: true }).click();
@@ -305,8 +311,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       // Mês pela barra (empilha) e o voltar do navegador volta à Semana na mesma data.
       await escolherVisao(page, 'Mês');
       await expect.poll(() => endereco(page)).toBe('/treinador/agenda?visao=mes&data=2026-10-26');
-      await expect.poll(() => ultimo(pedidos, '/agenda/compromissos')?.busca.get('de')).toBe('2026-09-28');
-      expect(ultimo(pedidos, '/agenda/compromissos')?.busca.get('ate')).toBe('2026-11-08');
+      // O Mês usa o que a Semana já trouxe: nenhuma janela pedida duas vezes.
+      expect(new Set(janelas(pedidos)).size).toBe(janelas(pedidos).length);
       await page.goBack();
       await expect.poll(() => endereco(page)).toBe('/treinador/agenda?data=2026-10-26');
       await expect(botaoDaVisao(page, 'Semana')).toBeVisible();
@@ -408,7 +414,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         await page.getByRole('button', { name: 'quinta-feira, 5 de novembro de 2026', exact: true }).click();
         await expect.poll(() => endereco(page)).toBe('/treinador/agenda?data=2026-11-05');
         await expect(page.getByRole('heading', { name: '2–8 nov. 2026', exact: true })).toBeVisible();
-        await expect.poll(() => ultimo(pedidos, '/agenda/compromissos')?.busca.get('de')).toBe('2026-11-02');
+        await expect.poll(() => janelas(pedidos)).toContain('2026-10-26 a 2026-12-06');
 
         // Mês no PC: célula com os itens do dia; o toque abre o Dia.
         await page.getByRole('button', { name: 'Hoje', exact: true }).click();
@@ -540,7 +546,10 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(leitura).toHaveCount(0);
       await expect(doCompromisso).toHaveCount(0);
       const depois = pedidos.slice(antes);
-      expect(depois.filter((p) => p.caminho === '/agenda/eventos').map((p) => p.busca.getAll('agendas'))).toEqual([['g1']]);
+      // O período e os vizinhos pré-carregados: todos só com a agenda à mostra.
+      const dosEventos = depois.filter((p) => p.caminho === '/agenda/eventos').map((p) => p.busca.getAll('agendas').join());
+      expect(dosEventos.length).toBeGreaterThan(0);
+      expect([...new Set(dosEventos)]).toEqual(['g1']);
 
       // Mostrar de novo traz os itens de volta.
       onde = await painel(page);
@@ -665,9 +674,11 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
     test('filtro de responsável manda meus ou responsavel (nunca os dois) nas atualizações, compromissos e resumo', async ({ page }) => {
       const estado: Estado = { agendas: [agenda('g1', 'Pessoal', 'AZUL')], eventos: [], compromissos: [compromisso('k1', [ANA], HOJE, '09:00')] };
       const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado);
-      // [meus, responsavel, de] do último pedido da rota (o `de` separa o pedido da Semana do pedido do Ano).
+      // [meus, responsavel, de] do último pedido da rota para o período aberto: as semanas do mês ou o ano (21/12: os vizinhos e
+      // o ano são carregados por trás, então o último pedido da rota pode ser de outro período).
+      let periodo = '2026-09-28';
       const filtrosDe = (caminho: string) => () => {
-        const p = ultimo(pedidos, caminho);
+        const p = doCaminho(pedidos, 'GET', caminho).filter((x) => x.busca.get('de') === periodo).at(-1);
         return p ? [p.busca.get('meus'), p.busca.get('responsavel'), p.busca.get('de')] : null;
       };
       const atualizacoes = filtrosDe('/atualizacoes');
@@ -686,21 +697,22 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await page.goto('/treinador/agenda');
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Ana Fictícia, das 9h às 10h', exact: true })).toBeVisible();
       // Toda a equipe: atualizações com meus=false; compromissos sem responsável.
-      await expect.poll(atualizacoes).toEqual(['false', null, '2026-10-19']);
-      expect(compromissos()).toEqual([null, null, '2026-10-19']);
+      await expect.poll(atualizacoes).toEqual(['false', null, '2026-09-28']);
+      expect(compromissos()).toEqual([null, null, '2026-09-28']);
       await botao('Toda a equipe');
 
       await page.goto('/treinador/agenda?meus=true');
-      await expect.poll(atualizacoes).toEqual(['true', null, '2026-10-19']);
-      await expect.poll(compromissos).toEqual([null, TREINADOR.id, '2026-10-19']);
+      await expect.poll(atualizacoes).toEqual(['true', null, '2026-09-28']);
+      await expect.poll(compromissos).toEqual([null, TREINADOR.id, '2026-09-28']);
       await botao('Só os meus');
 
       await page.goto(`/treinador/agenda?membro=${OUTRO_MEMBRO.id}`);
-      await expect.poll(atualizacoes).toEqual([null, OUTRO_MEMBRO.id, '2026-10-19']);
-      await expect.poll(compromissos).toEqual([null, OUTRO_MEMBRO.id, '2026-10-19']);
+      await expect.poll(atualizacoes).toEqual([null, OUTRO_MEMBRO.id, '2026-09-28']);
+      await expect.poll(compromissos).toEqual([null, OUTRO_MEMBRO.id, '2026-09-28']);
       await botao('Bruno Equipe');
 
       // No Ano o resumo segue o mesmo filtro: um membro ou eu = responsavel (nunca `meus`); sem filtro, nada.
+      periodo = '2026-01-01';
       await page.goto(`/treinador/agenda?visao=ano&membro=${OUTRO_MEMBRO.id}`);
       await expect.poll(resumo).toEqual([null, OUTRO_MEMBRO.id, '2026-01-01']);
       await expect.poll(atualizacoes).toEqual([null, OUTRO_MEMBRO.id, '2026-01-01']);
@@ -787,18 +799,17 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(page.getByRole('button', { name: 'quarta-feira, 21 de outubro de 2026, 1 evento. Abrir o dia', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'terça-feira, 20 de outubro de 2026, nada marcado. Abrir o dia', exact: true })).toBeVisible();
 
-      const resumo = ultimo(pedidos, '/agenda/resumo');
-      expect([resumo?.busca.get('de'), resumo?.busca.get('ate')]).toEqual(['2026-01-01', '2026-12-31']);
-      const atualizacoes = ultimo(pedidos, '/atualizacoes');
-      expect([atualizacoes?.busca.get('de'), atualizacoes?.busca.get('ate')]).toEqual(['2026-01-01', '2026-12-31']);
+      // O ano aberto primeiro; os vizinhos (as setas) vêm depois, por trás.
+      expect(janelas(pedidos, '/agenda/resumo')[0]).toBe('2026-01-01 a 2026-12-31');
+      expect(janelas(pedidos, '/atualizacoes')[0]).toBe('2026-01-01 a 2026-12-31');
       expect(pedidos.filter((p) => p.caminho === '/agenda/compromissos' || p.caminho === '/agenda/eventos')).toEqual([]);
       await semRolagemHorizontal(page);
 
       // O nome do mês abre o Mês (empilha), e só então as listas do período são pedidas.
       await page.getByRole('button', { name: 'Abrir outubro de 2026', exact: true }).click();
       await expect.poll(() => endereco(page)).toBe('/treinador/agenda?visao=mes');
-      await expect.poll(() => ultimo(pedidos, '/agenda/compromissos')?.busca.get('de')).toBe('2026-09-28');
-      await expect.poll(() => ultimo(pedidos, '/agenda/eventos')?.busca.get('ate')).toBe('2026-11-08');
+      await expect.poll(() => janelas(pedidos)).toContain('2026-09-28 a 2026-11-08');
+      await expect.poll(() => janelas(pedidos, '/agenda/eventos')).toContain('2026-09-28 a 2026-11-08');
       await page.goBack();
       await expect.poll(() => endereco(page)).toBe('/treinador/agenda?visao=ano');
       expect(naoTratadas).toEqual([]);
@@ -935,7 +946,10 @@ test.describe('filtros da agenda no painel (1280 px)', () => {
     // Tirar a etiqueta aplica na hora.
     await page.getByRole('button', { name: 'Tirar filtro: Responsável: Bruno Equipe', exact: true }).click();
     await expect.poll(() => endereco(page)).toBe('/treinador/agenda');
-    await expect.poll(() => ultimo(pedidos, '/agenda/compromissos')?.busca.has('responsavel')).toBe(false);
+    // Sem o filtro o período já estava em memória (21/12): nada é pedido de novo.
+    const semFiltro = doCaminho(pedidos, 'GET', '/agenda/compromissos').filter((x) => !x.busca.has('responsavel'));
+    expect(new Set(janelas(semFiltro)).size).toBe(semFiltro.length);
+    expect(janelas(semFiltro)).toContain('2026-09-28 a 2026-11-08');
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -957,7 +971,10 @@ test.describe('filtros da agenda no painel (1280 px)', () => {
     await marcarNaLista(page, quatro, 'Compromissos', 'Agendados, Realizados e mais 1', ['Cancelados']);
     await quatro.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
     await expect.poll(() => endereco(page)).toBe('/treinador/agenda');
-    await expect.poll(() => ultimo(pedidos, '/agenda/compromissos')?.busca.has('situacao')).toBe(false);
+    // Sem o filtro o período já estava em memória (21/12): nada é pedido de novo.
+    const semFiltro = doCaminho(pedidos, 'GET', '/agenda/compromissos').filter((x) => !x.busca.has('situacao'));
+    expect(new Set(janelas(semFiltro)).size).toBe(semFiltro.length);
+    expect(janelas(semFiltro)).toContain('2026-09-28 a 2026-11-08');
     await expect(page.getByRole('button', { name: 'Filtros, nenhum ligado', exact: true })).toBeVisible();
 
     // "Limpar filtros" do painel limpa só o rascunho; vale no Aplicar.

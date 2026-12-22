@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Um arquivo do laudo (V210): PDF ou foto JPEG no bucket, na chave com o id DESTA linha. O nome que a pessoa deu ao arquivo não é
+ * Um arquivo do laudo (V185): PDF ou foto JPEG no bucket, na chave com o id DESTA linha. O nome que a pessoa deu ao arquivo não é
  * guardado (pode trazer o nome dela). Nunca em log, auditoria nem erro.
  */
 @Entity

@@ -54,6 +54,8 @@ public final class IndiceVersao {
     /** Id da biblioteca de cada exercício do plano (por uid; nulo = exercício livre) e os de cardio: a troca livre. */
     private final Map<UUID, UUID> idsDoPlano = new HashMap<>();
     private final Set<UUID> cardios = new HashSet<>();
+    /** Sessões em que nenhuma série é "de verdade": todas são só guia (aquecimento/preparação sem registro) ou não há série. */
+    private final Set<UUID> sessoesSoGuia = new HashSet<>();
 
     IndiceVersao(UUID alunoId, ConteudoTreino conteudo) {
         this(alunoId, null, conteudo);
@@ -72,6 +74,7 @@ public final class IndiceVersao {
                     diasDaSessao.put(s.uid(), s.diaSemana());
                 }
             }
+            boolean temSerieMarcavel = false;
             for (ExercicioPlano e : s.exerciciosOuVazio()) {
                 if (e.uid() != null) {
                     nomesExercicio.put(e.uid(), e.nome());
@@ -91,6 +94,11 @@ public final class IndiceVersao {
                 String unidade = cardio || "nenhuma".equals(e.unidade()) ? "nenhuma" : "kg";
                 Map<String, Integer> porCodigo = new HashMap<>();
                 for (Serie x : e.seriesOuVazio()) {
+                    ConfiguracaoConsultoria.TipoDeSerie tipoDaSerie = x.tipo() == null ? null : metodologia.tipoPorCodigo(x.tipo());
+                    // Só guia: aquecimento/preparação sem técnica nem cardio, a que o app mostra sem botão de registrar.
+                    if (cardio || x.tecnica() != null || tipoDaSerie == null || !tipoDaSerie.somenteGuiaEfetivo()) {
+                        temSerieMarcavel = true;
+                    }
                     String codigo = cardio ? null : x.tipo();
                     int ordemNoTipo = codigo == null ? 0 : porCodigo.merge(codigo, 1, Integer::sum);
                     if (x.uid() != null) {
@@ -107,6 +115,9 @@ public final class IndiceVersao {
                         }
                     }
                 }
+            }
+            if (!temSerieMarcavel && s.uid() != null) {
+                sessoesSoGuia.add(s.uid());
             }
         }
     }
@@ -153,6 +164,14 @@ public final class IndiceVersao {
     /** A sessão existe nesta versão do treino (qualquer tipo de dia, descanso inclusive). */
     public boolean temSessao(UUID sessaoUid) {
         return nomesSessao.containsKey(sessaoUid);
+    }
+
+    /**
+     * Nenhuma série da sessão pede registro: todas são só guia (aquecimento e preparação sem registro, sem técnica) ou a sessão
+     * não tem série. Concluir uma sessão assim não exige série marcada.
+     */
+    public boolean sessaoSoGuia(UUID sessaoUid) {
+        return sessoesSoGuia.contains(sessaoUid);
     }
 
     public String nomeSessao(UUID sessaoUid) {

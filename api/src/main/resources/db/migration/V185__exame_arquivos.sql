@@ -1,5 +1,4 @@
--- Vários arquivos por exame de sangue (laudo em várias fotos), 22/12/2026 (docs/planos/exames-de-sangue-21-12.md). Número PROVISÓRIO:
--- renumerar no merge com a main.
+-- Vários arquivos por exame de sangue (laudo em várias fotos), 22/12/2026 (docs/planos/exames-de-sangue-21-12.md).
 -- Aditiva: tabela nova, índices e cópia nela e, no fim, a FK em ALTER. O objeto no bucket passa a ter o id do ARQUIVO
 -- (consultorias/<consultoria>/exames/<arquivo>.pdf|jpg). O original que já existia usa o id do exame, por isso a cópia o repete: a
 -- chave não muda. As colunas exame.arquivo_tipo e exame.arquivo_tamanho ficam sem uso (remover é outra migration, depois do deploy).

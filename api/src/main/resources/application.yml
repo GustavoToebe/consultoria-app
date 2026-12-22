@@ -44,6 +44,9 @@ spring:
       max-request-size: 11MB
 
 treinos:
+  exames:
+    # Desligada até a revisão de LGPD (decisão do Gustavo, 21/12): o laudo inteiro iria ao provedor. Só tem efeito com as chaves de IA.
+    leitura-ia: ${TREINOS_EXAMES_LEITURA_IA:false}
   conta:
     contratar-e-pagar-no-app: ${TREINOS_CONTA_CONTRATAR_E_PAGAR_NO_APP:false}
   security:

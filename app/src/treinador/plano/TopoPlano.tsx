@@ -270,9 +270,10 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
 
 /**
  * Largura do cabeçalho a partir da qual "Ver como o aluno" e "PDF" cabem com o rótulo na linha do título: 320 do título
- * mais as ações com o salvamento e o Desfazer/Refazer (10/12, cerca de 280 px a mais).
+ * mais as ações com o salvamento e o Desfazer/Refazer (10/12, cerca de 280 px a mais) e o "Publicar alterações (N) ▾" (18/12,
+ * mais largo que o "Publicar": com 1540, em 1920 o título e o selo quebravam em duas linhas).
  */
-const CABEM_OS_ROTULOS = 1540;
+const CABEM_OS_ROTULOS = 1700;
 
 /** Quem só consulta (mobilidade fora do plano): o motivo fica à vista no lugar de Salvar e Publicar. */
 const SO_CONSULTA = 'Disponível em outro plano: dá para consultar, mas não salvar nem publicar.';

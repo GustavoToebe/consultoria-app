@@ -110,6 +110,7 @@ const CASOS: Caso[] = [
       'GET /atualizacoes': { corpo: [] },
       'GET /agenda/compromissos': { corpo: [] },
       'GET /agenda/agendas': { corpo: [] },
+      'GET /agenda/resumo': { corpo: { dias: [] } },
       'GET /agenda/eventos': { corpo: [] },
     },
     ligar: async (_page, painel) => { await opcao(painel, 'Responsável', 'Só os meus').click(); },
