@@ -1,5 +1,5 @@
 import type { DiaDeTreino, SerieFeita } from '../api/tipos';
-import { datasComRecorde, exerciciosDaEvolucao, forcaDaMarca, ordenarExercicios, tendenciaEntre, tendenciaFalada, textoDaMarca, textoDaTendencia } from './tendenciaDoExercicio';
+import { datasComRecorde, exerciciosDaEvolucao, forcaDaMarca, naPosicao, ordenarExercicios, tendenciaEntre, tendenciaFalada, textoDaMarca, textoDaTendencia } from './tendenciaDoExercicio';
 
 let n = 0;
 const serie = (carga: number | null, repeticoes: number | null, extra: Partial<SerieFeita> = {}): SerieFeita => ({
@@ -114,6 +114,28 @@ describe('tendência do exercício', () => {
       dia('2026-12-04', 'Leg', serie(35, 13)), dia('2026-12-05', 'Leg', serie(35, 10)),
     );
     expect([...datasComRecorde(e.registros)]).toEqual(['2026-12-03', '2026-12-04']);
+  });
+
+  it('posições do seletor não se misturam: tendência, melhor série, volume e recordes são de uma por vez', () => {
+    const na = (id: string, rotulo = id) => ({ montagem: { aparelhoId: 'a', apelido: 'Cadeira', ajustes: [], esquerdo: [], direito: [], perfil: { id, rotulo } } });
+    const e = um(
+      dia('2026-12-01', 'Leg', serie(80, 10, na('p3', '3')), serie(50, 10, na('p5', '5'))),
+      dia('2026-12-08', 'Leg', serie(90, 10, na('p3', '3')), serie(55, 10, na('p5', 'Alongado'))),
+      dia('2026-12-10', 'Leg', serie(100, 10)),
+      dia('2026-12-15', 'Leg', serie(60, 10, na('p5', 'Alongado'))),
+    );
+    expect(e.posicoes.map((p) => [p.valor, p.rotulo, p.registros.length])).toEqual([
+      ['p5', 'Cadeira · Perfil Alongado', 3], ['', 'Sem posição informada', 1], ['p3', 'Cadeira · Perfil 3', 2],
+    ]);
+    // A lista usa a mais recente: 50 → 60, sem ver os 80 e 90 da outra.
+    expect(texto(e)).toBe('▲ +10 kg');
+    expect(e.registros.map((r) => [r.melhor.carga, r.volume])).toEqual([[50, 500], [55, 550], [60, 600]]);
+    expect(texto(naPosicao(e, 'p3'))).toBe('▲ +10 kg');
+    expect(naPosicao(e, 'p3').registros.map((r) => r.melhor.carga)).toEqual([80, 90]);
+    expect(naPosicao(e, '').tendencia).toBeNull();
+    expect(naPosicao(e, 'sumiu').registros).toBe(e.registros);
+    // Os 100 kg sem posição e a primeira vez de cada posição não são recorde.
+    expect(e.posicoes.map((p) => [...datasComRecorde(p.registros)])).toEqual([['2026-12-08', '2026-12-15'], [], ['2026-12-08']]);
   });
 
   it('a estimativa é a de Epley', () => {

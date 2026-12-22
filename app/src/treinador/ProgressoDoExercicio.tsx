@@ -4,11 +4,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { progressoAluno } from '../api/rotas';
 import { dataCurta, dataParaTela, SEM_DADO } from '../dominio/formatos';
-import { linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
+import { linhasDaTabela, pontosDoGrafico, progressoDaPosicao, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
 import { kgParaTela, textoDaCarga } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
+import { ChipsDeUmaOpcao } from '../ui/ChipsDeFiltro';
 import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
@@ -34,9 +35,11 @@ export function ProgressoDoExercicio({ exercicioId, nome, grupo, aoTirar }: { ex
   const colData = { width: larguraDaData(fatorTexto), flexShrink: 0 } as const;
   const { dados, erro, carregando, recarregar } = useCarregar(`prog:eu:${exercicioId}`, () => progressoAluno(exercicioId));
   const [todas, setTodas] = useState(false);
-  const resumo = dados ? textoDoResumo(resumoDoProgresso(dados), unidade) : null;
-  const pontos = dados ? pontosDoGrafico(dados) : [];
-  const linhas = dados ? linhasDaTabela(dados, todas ? null : DATAS_RECENTES) : [];
+  const [posicao, setPosicao] = useState<string | null>(null);
+  const daPosicao = progressoDaPosicao(dados ?? [], posicao);
+  const resumo = dados ? textoDoResumo(resumoDoProgresso(daPosicao.pontos), unidade) : null;
+  const pontos = pontosDoGrafico(daPosicao.pontos);
+  const linhas = linhasDaTabela(daPosicao.pontos, todas ? null : DATAS_RECENTES);
   return (
     <View style={[estilos.bloco, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
       <View style={estilos.topo}>
@@ -48,6 +51,7 @@ export function ProgressoDoExercicio({ exercicioId, nome, grupo, aoTirar }: { ex
       </View>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {carregando && !dados && !erro ? <Esqueleto /> : null}
+      {daPosicao.opcoes.length ? <ChipsDeUmaOpcao rotulo="Posição do seletor" opcoes={daPosicao.opcoes} valor={daPosicao.valor} aoMudar={setPosicao} /> : null}
       {dados && !resumo ? <Texto variante="suave">Sem registros com carga.</Texto> : null}
       {resumo ? <Texto variante="suave" numerico>{resumo}</Texto> : null}
       {preferencias.graficos && pontos.length >= 2 ? (
@@ -74,8 +78,8 @@ export function ProgressoDoExercicio({ exercicioId, nome, grupo, aoTirar }: { ex
           ))}
         </View>
       ) : null}
-      {dados && dados.length > DATAS_RECENTES ? (
-        <Botao rotulo={todas ? 'Mostrar menos' : `Ver todos os registros (${dados.length})`} tipo="fantasma" aoTocar={() => setTodas(!todas)} />
+      {daPosicao.pontos.length > DATAS_RECENTES ? (
+        <Botao rotulo={todas ? 'Mostrar menos' : `Ver todos os registros (${daPosicao.pontos.length})`} tipo="fantasma" aoTocar={() => setTodas(!todas)} />
       ) : null}
     </View>
   );

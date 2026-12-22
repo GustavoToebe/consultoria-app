@@ -1,4 +1,4 @@
-import { Dumbbell, Scale, TrendingUp, Trophy } from 'lucide-react-native';
+import { Dumbbell, Scale, SlidersHorizontal, TrendingUp, Trophy } from 'lucide-react-native';
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,7 +8,7 @@ import type { PlacasDoExercicio } from '../../api/tipos';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { buscarNoPeriodo, chaveDoPeriodo, type Periodo } from '../../dominio/periodoDaEvolucao';
 import {
-  COMO_LEMOS_O_PROGRESSO, datasComRecorde, exerciciosDaEvolucao, ordenarExercicios, ORDENS_DOS_EXERCICIOS, tendenciaFalada, textoDaMarca, textoDaTendencia,
+  COMO_LEMOS_O_PROGRESSO, exerciciosDaEvolucao, ordenarExercicios, ORDENS_DOS_EXERCICIOS, tendenciaFalada, textoDaMarca, textoDaTendencia,
   type ExercicioNaEvolucao, type OrdemDosExercicios,
 } from '../../dominio/tendenciaDoExercicio';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -85,12 +85,9 @@ export function ProgressoPorExercicio({ alunoId, periodo, aoVerTudo, pastas, est
   const colunas = largura > 0 ? colunasDaLista(largura) : 1;
   const mostrados = visiveis.slice(0, limite);
   const linhas = Array.from({ length: Math.ceil(mostrados.length / colunas) }, (_, i) => mostrados.slice(i * colunas, (i + 1) * colunas));
-  const recordesDe = (e: ExercicioNaEvolucao) => {
-    const inteiro = historico.dados ? exerciciosDaEvolucao(historico.dados).find((x) => x.chave === e.chave) : null;
-    return inteiro ? datasComRecorde(inteiro.registros) : new Set<string>();
-  };
+  const inteiro = aberto && historico.dados ? exerciciosDaEvolucao(historico.dados).find((x) => x.chave === aberto) : undefined;
   const detalhe = (e: ExercicioNaEvolucao) => (
-    <DetalheDoExercicio key={e.chave} alunoId={alunoId} exercicio={e} largura={largura} recordes={recordesDe(e)} pastas={pastas} notas={notas.dados ?? []}
+    <DetalheDoExercicio key={e.chave} alunoId={alunoId} exercicio={e} largura={largura} inteiro={inteiro} pastas={pastas} notas={notas.dados ?? []}
       placas={placas.dados?.find((p) => p.exercicioId === e.exercicioId)} modalidade={biblioteca.dados?.find((x) => x.id === e.exercicioId)?.modalidade}
       aoMudarPlacas={mudarPlacas} aoFechar={() => setAberto(null)} />
   );
@@ -98,7 +95,7 @@ export function ProgressoPorExercicio({ alunoId, periodo, aoVerTudo, pastas, est
   return (
     <Cartao titulo="Progresso por exercício" recolhivel style={esticar ? estilos.esticar : undefined}
       aoLadoDoTitulo={<DicaDeTexto rotulo="Como lemos o progresso" titulo="Como lemos o progresso" texto={COMO_LEMOS_O_PROGRESSO.join(' ')}
-        itens={comIcones(COMO_LEMOS_O_PROGRESSO, [Trophy, TrendingUp, Scale, Dumbbell])} />}>
+        itens={comIcones(COMO_LEMOS_O_PROGRESSO, [Trophy, TrendingUp, Scale, Dumbbell, SlidersHorizontal])} />}>
       <View onLayout={aoMedir} style={estilos.corpo}>
         {!dias && erro ? (
           erro instanceof ErroApi && erro.semConexao
@@ -146,15 +143,19 @@ function ItemDoExercicio({ exercicio: e, aberto, aoTocar }: { exercicio: Exercic
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const melhor = textoDaMarca(e.registros[e.registros.length - 1].melhor, unidade);
-  const tendencia = e.tendencia ? textoDaTendencia(e.tendencia, unidade) : e.registros.length === 1 ? 'Primeiro registro' : 'Sem comparação';
+  // Com mais de uma posição do seletor, o que se vê é só da última: o cartão diz qual.
+  const posicao = e.posicoes.length > 1 ? e.posicoes[0].rotulo : null;
+  const tendencia = e.tendencia ? textoDaTendencia(e.tendencia, unidade)
+    : e.registros.length > 1 ? 'Sem comparação' : posicao ? 'Primeiro nesta posição' : 'Primeiro registro';
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberto }} aria-expanded={aberto} onPress={aoTocar}
-      accessibilityLabel={`${e.nome}, ${e.grupo}. ${melhor}. ${e.tendencia ? tendenciaFalada(e.tendencia, unidade) : tendencia}`}
+      accessibilityLabel={`${e.nome}, ${e.grupo}. ${posicao ? `${posicao}. ` : ''}${melhor}. ${e.tendencia ? tendenciaFalada(e.tendencia, unidade) : tendencia}`}
       style={(s) => [estilos.lugar, estilos.item, { borderColor: aberto ? cores.bordaCampo : cores.divisor, backgroundColor: aberto ? cores.superficie3 : sobre(s) ? cores.sobre : cores.superficie2 }]}>
       <View style={estilos.topoDoItem}>
         <View style={estilos.nomes}>
           <Texto numberOfLines={2} style={estilos.nome}>{e.nome}</Texto>
           <Texto variante="pequeno" numberOfLines={1}>{e.grupo}</Texto>
+          {posicao ? <Texto variante="pequeno" numberOfLines={2}>{posicao}</Texto> : null}
         </View>
         <MiniGrafico registros={e.registros} />
       </View>

@@ -114,12 +114,16 @@ public final class ExecucaoDtos {
     public record SuporteDeAnilhas(String nome, List<AnilhaNoSuporte> anilhas) {
     }
 
+    /** Posição do seletor de resistência (came): o {@code id} fica ao renomear; o rótulo é a cópia daquele dia. */
+    public record PerfilDeResistencia(String id, String rotulo) {
+    }
+
     /**
      * Montagem do aparelho no dia (V202): listas de anilhas vazias = só o pino (a carga simples). Com os dois lados, a
      * {@code carga} do registro é a soma deles em kg.
      */
     public record MontagemDoAparelho(String aparelhoId, String apelido, List<AjusteDoAparelho> ajustes,
-                                     List<SuporteDeAnilhas> esquerdo, List<SuporteDeAnilhas> direito) {
+                                     List<SuporteDeAnilhas> esquerdo, List<SuporteDeAnilhas> direito, PerfilDeResistencia perfil) {
     }
 
     public record LoteRequest(@NotNull @Size(max = 300) List<@NotNull RegistroExecucao> registros) {
@@ -206,7 +210,8 @@ public final class ExecucaoDtos {
     public record VistoDaTroca(Instant vistoEm) {
     }
 
-    public record ProgressoPonto(LocalDate data, BigDecimal maiorCargaTrabalho, Integer repeticoes) {
+    /** Um por data e posição do seletor; {@code perfil} ("Inclinado A · Perfil 5") é texto do aluno, dado sensível. */
+    public record ProgressoPonto(LocalDate data, BigDecimal maiorCargaTrabalho, Integer repeticoes, String perfilId, String perfil) {
     }
 
     // ---- Peso ----
@@ -230,7 +235,7 @@ public final class ExecucaoDtos {
 
     /** {@code placas}/{@code pesoDaPlacaKg}: a série escolhida foi registrada em placas; nulos = em kg. */
     public record UltimaCarga(BigDecimal carga, Integer repeticoes, LocalDate data, Integer placas,
-                              BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra) {
+                              BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra, String perfilId) {
     }
 
     public record TreinoAtual(UUID planoId, UUID versaoId, int numero, String titulo, LocalDate inicio, LocalDate fim,

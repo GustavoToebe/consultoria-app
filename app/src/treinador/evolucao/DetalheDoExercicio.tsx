@@ -11,13 +11,14 @@ import { escalaRedonda } from '../../dominio/grafico';
 import { escalar } from '../../dominio/preferencias';
 import { metricaInicial, metricasDoExercicio, mudancasDePasta, pontosDaMetrica, textoDoVolume, type MetricaDoExercicio } from '../../dominio/graficoDoExercicio';
 import { dataNaTabela } from '../../dominio/periodoDaEvolucao';
-import { textoDaMarca, type ExercicioNaEvolucao, type RegistroDoDia } from '../../dominio/tendenciaDoExercicio';
+import { datasComRecorde, naPosicao, textoDaMarca, type ExercicioNaEvolucao, type RegistroDoDia } from '../../dominio/tendenciaDoExercicio';
 import { linhaDoMarcador, marcadoresDoExercicio, type MarcadorDeNota } from '../../dominio/treinoConcluidoMarcadoresDeNota';
 import { ROTULO_DA_NOTA, SELO_COM_NOTA, SEM_PERMISSAO_PARA_O_TEXTO } from '../../dominio/treinoConcluidoNaFicha';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
+import { ChipsDeUmaOpcao } from '../../ui/ChipsDeFiltro';
 import { Escolha } from '../../ui/Escolha';
 import { GraficoLinha } from '../../ui/GraficoLinha';
 import { IconeBotao } from '../../ui/IconeBotao';
@@ -40,15 +41,16 @@ const RECORDE = '🏆';
 
 /**
  * O detalhe de um exercício da Evolução (22/12), na largura toda da lista: o gráfico à esquerda e a tabela à direita, um embaixo
- * do outro no celular. Regras em `dominio/graficoDoExercicio` e `dominio/tendenciaDoExercicio`. `recordes` chega depois (pede o
- * histórico inteiro): até lá, nenhum ponto leva o troféu. A nota do aluno vai no balão do ponto e na tabela.
+ * do outro no celular. Regras em `dominio/graficoDoExercicio` e `dominio/tendenciaDoExercicio`. `inteiro` chega depois (pede o
+ * histórico todo): até lá, nenhum ponto leva o troféu. Com mais de uma posição do seletor de resistência, tudo é de uma por vez. A nota do aluno vai no balão do ponto e na tabela.
  */
-export function DetalheDoExercicio({ alunoId, exercicio: e, largura, recordes, pastas, notas, placas, modalidade, aoMudarPlacas, aoFechar }: {
+export function DetalheDoExercicio({ alunoId, exercicio, largura, inteiro, pastas, notas, placas, modalidade, aoMudarPlacas, aoFechar }: {
   alunoId: string;
   exercicio: ExercicioNaEvolucao;
   /** Largura de fora do painel, já medida pela lista. */
   largura: number;
-  recordes: ReadonlySet<string>;
+  /** O mesmo exercício no histórico todo, para os recordes. */
+  inteiro?: ExercicioNaEvolucao;
   pastas: readonly { titulo: string; inicio: string | null }[];
   notas: readonly NotaDoExercicioParaTreinador[];
   placas?: PlacasDoExercicio;
@@ -61,9 +63,20 @@ export function DetalheDoExercicio({ alunoId, exercicio: e, largura, recordes, p
   const { pode } = useSessao();
   const unidade = useUnidadeDeCarga();
   const hoje = hojeEmBrasilia();
+  const [posicao, setPosicao] = useState(exercicio.posicoes[0].valor);
+  const e = naPosicao(exercicio, posicao);
+  const daPosicao = e.posicoes.find((p) => p.valor === posicao) ?? e.posicoes[0];
+  const doHistorico = inteiro?.posicoes.find((p) => p.valor === daPosicao.valor);
+  const recordes = datasComRecorde(doHistorico?.registros ?? []);
   const [metrica, setMetrica] = useState<MetricaDoExercicio>(() => metricaInicial(e));
   const [todas, setTodas] = useState(false);
   const [ajustando, setAjustando] = useState(false);
+  const mudarPosicao = (valor: string) => {
+    setPosicao(valor);
+    setTodas(false);
+    // A outra posição pode não ter a visão atual (só repetições, por exemplo).
+    setMetrica(metricaInicial(naPosicao(exercicio, valor)));
+  };
   const pontos = pontosDaMetrica(e, metrica, unidade);
   const formatar = formatadorDeDatas(pontos.map((p) => p.data));
   const marcos = mudancasDePasta(pastas, pontos.map((p) => p.data));
@@ -123,6 +136,9 @@ export function DetalheDoExercicio({ alunoId, exercicio: e, largura, recordes, p
           ) : null}
         </View>
       ) : null}
+      {e.posicoes.length > 1 ? (
+        <ChipsDeUmaOpcao rotulo="Posição do seletor" opcoes={e.posicoes.map((p) => ({ valor: p.valor, rotulo: p.rotulo }))} valor={daPosicao.valor} aoMudar={mudarPosicao} />
+      ) : null}
       <Texto numerico variante="suave">{primeiro === ultimo ? `Primeiro registro: ${resumo(primeiro)}` : `Primeiro: ${resumo(primeiro)} · Último: ${resumo(ultimo)}`}</Texto>
       <View style={lado ? estilos.lado : estilos.empilhado}>
         {preferencias.graficos ? (
@@ -130,8 +146,8 @@ export function DetalheDoExercicio({ alunoId, exercicio: e, largura, recordes, p
             <Escolha descricao={`O que o gráfico de ${e.nome} mostra`} opcoes={metricasDoExercicio(e)} valor={metrica} aoMudar={setMetrica} />
             {comGrafico ? (
               <GraficoLinha
-                // Outra visão ou outro período: o ponto ativo é guardado por índice e não pode sobrar.
-                key={`${metrica}:${pontos.length}:${pontos[0].data}`}
+                // Outra visão, posição ou período: o ponto ativo é guardado por índice e não pode sobrar.
+                key={`${daPosicao.valor}:${metrica}:${pontos.length}:${pontos[0].data}`}
                 pontos={pontos.map((p) => ({ rotulo: formatar(p.data), valor: p.valor, data: p.data }))}
                 unidade={metrica === 'REPS' ? '' : unidade}
                 escala={escalaRedonda(pontos.map((p) => p.valor))}

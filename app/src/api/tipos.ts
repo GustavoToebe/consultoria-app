@@ -1611,10 +1611,14 @@ export interface DiaDeTreino {
   }[];
 }
 
+/** Um ponto por data e posição do seletor de resistência. */
 export interface ProgressoPonto {
   data: string;
   maiorCargaTrabalho: number | null;
   repeticoes: number | null;
+  perfilId?: string | null;
+  /** "Inclinado A · Perfil 5"; texto do aluno: nulo para quem não lê dado sensível. */
+  perfil?: string | null;
 }
 
 export type SituacaoLesao = 'ATIVA' | 'EM_RECUPERACAO' | 'RECUPERADA';
@@ -1666,6 +1670,8 @@ export interface UltimaCarga {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
+  /** Posição do seletor de resistência naquele registro; nulo/ausente = sem informação. */
+  perfilId?: string | null;
 }
 
 /**

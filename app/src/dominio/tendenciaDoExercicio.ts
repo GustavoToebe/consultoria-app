@@ -1,6 +1,8 @@
 import type { DiaDeTreino, MelhoresDoExercicio, SerieFeita } from '../api/tipos';
+import { lerMontagem, textoDoPerfil } from './aparelho';
 import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
 import { numeroParaTela } from './formatos';
+import { SEM_POSICAO } from './progresso';
 import { acumular, doDia, marcaDoRegistro } from './recordesPessoais';
 import { SEM_GRUPO, volumeDoExercicio } from './relatorio';
 import { serieMarcada } from './totaisDoTreino';
@@ -12,7 +14,9 @@ import { kgParaTela, textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga'
  *   carga (peso do corpo), a de mais repetições. Série com etapas (Cluster, Rest-pause) entra etapa por etapa;
  * - a tendência compara a melhor série do primeiro e do último dia do período. Com a MESMA carga mandam as repetições (35 kg
  *   × 20 → 35 kg × 12 é queda); com cargas diferentes manda a estimativa, e até 2% de diferença é "estável";
- * - um dia só: "Primeiro registro", sem tendência.
+ * - um dia só: "Primeiro registro", sem tendência;
+ * - cada posição do seletor de resistência (`montagem.perfil`) só se compara com ela mesma, e sem posição é um grupo próprio:
+ *   a lista mostra a do registro mais recente, e o detalhe deixa trocar.
  * A estimativa só compara: nunca vai à tela (os recordes do app seguem sem 1RM, `recordesPessoais` P7).
  * shortcut: Epley exagera acima de ~12 repetições; trocar a fórmula aqui se o Saraiva pedir outra.
  */
@@ -44,13 +48,25 @@ export interface Tendencia {
   ultimo: MarcaDoDia;
 }
 
+/** Os registros do exercício numa posição do seletor de resistência. */
+export interface PosicaoDoExercicio {
+  /** O id da posição; '' = sem posição informada. */
+  valor: string;
+  rotulo: string;
+  /** Do dia mais antigo ao mais recente; nunca vazio. */
+  registros: RegistroDoDia[];
+  tendencia: Tendencia | null;
+}
+
 export interface ExercicioNaEvolucao {
   chave: string;
   /** Nulo no exercício livre (fora da biblioteca). */
   exercicioId: string | null;
   nome: string;
   grupo: string;
-  /** Do dia mais antigo ao mais recente; nunca vazio. */
+  /** Da usada por último à mais antiga; nunca vazio. */
+  posicoes: PosicaoDoExercicio[];
+  /** Os da posição mais recente (`posicoes[0]`), nunca os de posições diferentes juntos. */
   registros: RegistroDoDia[];
   tendencia: Tendencia | null;
 }
@@ -138,25 +154,49 @@ export function textoDaMarca(m: MarcaDoDia, unidade: UnidadeDeCarga): string {
   return m.repeticoes === null ? carga : `${carga} × ${m.repeticoes}`;
 }
 
+/** As séries do exercício (em ordem de data) separadas pela posição do seletor, da usada por último à mais antiga. */
+function posicoesDoExercicio(feitas: readonly { data: string; serie: SerieFeita }[]): PosicaoDoExercicio[] {
+  const mapa = new Map<string, { rotulo: string; porDia: Map<string, SerieFeita[]> }>();
+  for (const { data, serie } of feitas) {
+    const m = lerMontagem(serie.montagem);
+    const valor = m?.perfil?.id ?? '';
+    const porDia = mapa.get(valor)?.porDia ?? new Map<string, SerieFeita[]>();
+    porDia.set(data, [...(porDia.get(data) ?? []), serie]);
+    // Reinserir deixa a usada por último no fim do mapa, com o nome mais recente.
+    mapa.delete(valor);
+    mapa.set(valor, { rotulo: m?.perfil ? `${m.apelido} · ${textoDoPerfil(m.perfil)}` : SEM_POSICAO, porDia });
+  }
+  return [...mapa].reverse().map(([valor, { rotulo, porDia }]) => {
+    const registros = [...porDia].map(([data, series]) => ({
+      data, series, melhor: melhorDe(series.flatMap(marcasDaSerie)), volume: volumeDoExercicio(series)?.valor ?? null,
+    }));
+    return { valor, rotulo, registros, tendencia: tendenciaDosRegistros(registros) };
+  });
+}
+
+/** O exercício visto numa posição; a que não existe (o período mudou) volta à mais recente. */
+export function naPosicao(e: ExercicioNaEvolucao, valor: string | null): ExercicioNaEvolucao {
+  const { registros, tendencia } = e.posicoes.find((p) => p.valor === valor) ?? e.posicoes[0];
+  return { ...e, registros, tendencia };
+}
+
 /** Todos os exercícios com série de trabalho feita nos dias recebidos (cardio e série sem número nenhum ficam de fora). */
 export function exerciciosDaEvolucao(dias: readonly DiaDeTreino[]): ExercicioNaEvolucao[] {
-  const mapa = new Map<string, { exercicioId: string | null; nome: string; grupo: string; porDia: Map<string, SerieFeita[]> }>();
+  const mapa = new Map<string, { exercicioId: string | null; nome: string; grupo: string; feitas: { data: string; serie: SerieFeita }[] }>();
   for (const dia of [...dias].sort((a, b) => a.data.localeCompare(b.data))) {
     for (const e of dia.sessoes.flatMap((s) => s.exercicios)) {
       const series = e.series.filter((s) => s.trabalho && serieMarcada(s) && marcasDaSerie(s).length > 0);
       if (!series.length) continue;
       const chave = e.exercicioId ?? `livre:${e.nome.trim().toLowerCase()}`;
-      const atual = mapa.get(chave) ?? { exercicioId: e.exercicioId, nome: e.nome, grupo: e.grupoMuscular || SEM_GRUPO, porDia: new Map<string, SerieFeita[]>() };
+      const atual = mapa.get(chave) ?? { exercicioId: e.exercicioId, nome: e.nome, grupo: e.grupoMuscular || SEM_GRUPO, feitas: [] };
       // O nome e o grupo mais recentes (a biblioteca pode ter mudado no meio do período).
       mapa.set(chave, { ...atual, nome: e.nome, grupo: e.grupoMuscular || atual.grupo });
-      atual.porDia.set(dia.data, [...(atual.porDia.get(dia.data) ?? []), ...series]);
+      atual.feitas.push(...series.map((serie) => ({ data: dia.data, serie })));
     }
   }
-  return [...mapa].map(([chave, { porDia, ...e }]) => {
-    const registros = [...porDia].map(([data, series]) => ({
-      data, series, melhor: melhorDe(series.flatMap(marcasDaSerie)), volume: volumeDoExercicio(series)?.valor ?? null,
-    }));
-    return { chave, ...e, registros, tendencia: tendenciaDosRegistros(registros) };
+  return [...mapa].map(([chave, { feitas, ...e }]) => {
+    const posicoes = posicoesDoExercicio(feitas);
+    return { chave, ...e, posicoes, registros: posicoes[0].registros, tendencia: posicoes[0].tendencia };
   });
 }
 
@@ -185,7 +225,8 @@ export function ordenarExercicios(lista: readonly ExercicioNaEvolucao[], ordem: 
 
 /**
  * As datas com recorde pessoal, pela regra que o app já usa (`recordesPessoais`: carga, repetições na mesma carga ou volume da
- * série; o primeiro dia nunca é recorde). Pede o histórico inteiro do exercício, não só o período da tela.
+ * série; o primeiro dia nunca é recorde). Pede o histórico inteiro do exercício, não só o período da tela, e numa posição só do
+ * seletor (`naPosicao`).
  */
 export function datasComRecorde(registros: readonly RegistroDoDia[]): ReadonlySet<string> {
   const datas = new Set<string>();
@@ -204,4 +245,5 @@ export const COMO_LEMOS_O_PROGRESSO = [
   'A tendência compara o último dia com o primeiro do período. Com a mesma carga, fazer menos repetições é queda.',
   'Diferença de até 2% entre cargas diferentes conta como estável.',
   'Sem carga (peso do corpo), valem as repetições.',
+  'Cada posição do seletor do aparelho só se compara com ela mesma. A lista mostra a usada por último.',
 ] as const;

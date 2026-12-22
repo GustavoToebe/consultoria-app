@@ -214,6 +214,33 @@ for (const largura of [390, 1280]) {
   });
 }
 
+for (const [largura, tema] of [[390, 'ESCURO'], [1280, 'CLARO'], [3440, 'CLARO']] as const) {
+  test(`posição do seletor: a lista e o detalhe mostram uma por vez, sem comparar cargas de posições diferentes (${largura}, ${tema})`, async ({ page }) => {
+    const na = (id: string, carga: number, repeticoes = 10) => {
+      const e = exercicio('sup', 'Supino inclinado', 'Peito', carga, repeticoes);
+      return { ...e, series: e.series.map((s) => ({ ...s, montagem: { aparelhoId: 'a', apelido: 'Inclinado A', ajustes: [], esquerdo: [], direito: [], perfil: { id: `p${id}`, rotulo: id } } })) };
+    };
+    const dias = [dia('2026-10-01', [na('3', 80)]), dia('2026-10-05', [na('5', 60)]), dia('2026-10-08', [na('3', 90)]), dia('2026-10-15', [na('5', 65)])];
+    const { errosDaPagina } = await abrir(page, largura, { tema, rotas: { [`GET /alunos/${ID}/execucoes`]: { corpo: dias } } });
+    const c = await abrirCartao(page, 'Progresso por exercício');
+    // Misturado seria 80 → 65 (queda); na posição 5 é 60 → 65.
+    await c.getByRole('button', { name: 'Supino inclinado, Peito. Inclinado A · Perfil 5. 65 kg × 10. subiu 5 kg' }).click();
+    const detalhe = c.getByRole('region', { name: 'Progresso de Supino inclinado' });
+    const posicoes = detalhe.getByRole('radiogroup', { name: 'Posição do seletor' });
+    const linhas = detalhe.getByRole('table', { name: 'Registros de Supino inclinado' }).getByRole('row');
+    await expect(posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 5' })).toBeChecked();
+    await expect(detalhe.getByText('Primeiro: 60 kg × 10 em 05/10 · Último: 65 kg × 10 em 15/10')).toBeVisible();
+    await expect(linhas).toHaveCount(3);
+    await page.screenshot({ path: `test-results/evolucao/posicao-${largura}-${tema}.png`, fullPage: true });
+    await posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 3' }).click();
+    await expect(detalhe.getByText('Primeiro: 80 kg × 10 em 01/10 · Último: 90 kg × 10 em 08/10')).toBeVisible();
+    await expect(linhas).toHaveCount(3);
+    await expect(detalhe.getByText('65 kg', { exact: true })).toHaveCount(0);
+    await semRolagemHorizontal(page);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 test('erro da API no progresso: a mensagem fica no cartão e "Tentar de novo" busca outra vez', async ({ page }) => {
   let falhar = true;
   const { errosDaPagina } = await abrir(page, 1280, {

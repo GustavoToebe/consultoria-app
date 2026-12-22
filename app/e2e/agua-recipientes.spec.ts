@@ -103,8 +103,11 @@ for (const largura of [390, 1280]) {
     await expect(botao).toBeVisible();
     await expect(cartao.getByRole('button', { name: /^Somar / })).toHaveCount(1);
     await expect(botao).toHaveText(/Squeeze 750 ml/);
-    const [caixaBotao, caixaCartao] = [(await botao.boundingBox())!, (await cartao.boundingBox())!];
-    expect(caixaBotao.width).toBeGreaterThan(caixaCartao.width - 2 * 24 - 2);
+    // O cartão se redesenha quando a preferência chega: mede os dois de novo até estarem na tela.
+    await expect(async () => {
+      const [caixaBotao, caixaCartao] = [(await botao.boundingBox())!, (await cartao.boundingBox())!];
+      expect(caixaBotao.width).toBeGreaterThan(caixaCartao.width - 2 * 24 - 2);
+    }).toPass();
     expect(errosDaPagina).toEqual([]);
   });
 }
