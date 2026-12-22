@@ -5,7 +5,6 @@ import { colunasDaMarca as colunasEsperadasDaMarca, LARGURA_DO_FORMULARIO_DA_MAR
 import { abreDentro, buscarCartoes, cartoesVisiveis, descricaoDoCartao, destinoNaColuna, gruposDeCartoes } from '../src/dominio/configuracoes';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { botaoDaConta, escolherNoMenuDaConta, menuDaConta } from './menuDaConta';
-import { SELETOR_DO_SINO } from './sino-apoio';
 
 /**
  * Configurações do treinador (`docs/planos/configuracoes-centralizadas.md`). A partir de 1024 px de janela: duas colunas,
@@ -499,20 +498,22 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
 
 /**
  * Bordas do bloco do item (o conteúdo da `Tela`, que contém o h1) dentro da área à direita da coluna dos itens: a área
- * começa onde a coluna termina (com a borda dela) e vai até a barra de rolagem do item. O bloco é o que já contém o sino:
- * a linha do título para antes dele (N4, 21/12).
+ * começa onde a coluna termina (com a borda dela) e vai até a barra de rolagem do item.
  */
 async function blocoDoItem(page: Page) {
-  return h1(page).evaluate((titulo, sino) => {
+  return h1(page).evaluate((titulo) => {
+    // Desde 21/12 o sino ocupa uma coluna do cabeçalho: parte do nó que tem o título e o sino (a borda direita do bloco é a
+    // dele), e não da coluna do título.
     let b = titulo as HTMLElement;
-    while (b.parentElement && (!b.querySelector(sino) || b.getBoundingClientRect().width < 900 || b.parentElement.getBoundingClientRect().width - b.getBoundingClientRect().width < 4)) b = b.parentElement;
+    while (b.parentElement && !b.querySelector('[aria-label="Notificações"], [aria-label*="não lida"]')) b = b.parentElement;
+    while (b.parentElement && (b.getBoundingClientRect().width < 900 || b.parentElement.getBoundingClientRect().width - b.getBoundingClientRect().width < 4)) b = b.parentElement;
     const r = b.getBoundingClientRect();
     let coluna = document.querySelector('nav[aria-label="Configurações"], [role="navigation"][aria-label="Configurações"]') as HTMLElement;
     while (coluna.parentElement && coluna.getBoundingClientRect().width < 300) coluna = coluna.parentElement;
     // O fim da área é o do conteúdo da rolagem (o pai do bloco): a barra de rolagem vertical do item fica fora dela.
     const area = b.parentElement!.getBoundingClientRect();
     return { antes: r.left - coluna.getBoundingClientRect().right, depois: area.right - r.right, largura: r.width };
-  }, SELETOR_DO_SINO);
+  });
 }
 
 // Tela larga (26/11, item 7): sem vão ao lado do item. Automática: o item preenche a área à direita da coluna (só o respiro
@@ -567,12 +568,15 @@ for (const larguraConteudo of ['AUTOMATICA', 'LIMITADA'] as const) {
 /** Bordas do formulário, da prévia e do bloco do item (o mesmo de `blocoDoItem`), em coordenadas da página. */
 async function colunasDaMarca(page: Page) {
   const caixa = async (id: string) => (await page.getByTestId(id).boundingBox())!;
-  const bloco = await h1(page).evaluate((titulo, sino) => {
+  const bloco = await h1(page).evaluate((titulo) => {
+    // Desde 21/12 o sino ocupa uma coluna do cabeçalho: parte do nó que tem o título e o sino (a borda direita do bloco é a
+    // dele), e não da coluna do título.
     let b = titulo as HTMLElement;
-    while (b.parentElement && (!b.querySelector(sino) || b.getBoundingClientRect().width < 900 || b.parentElement.getBoundingClientRect().width - b.getBoundingClientRect().width < 4)) b = b.parentElement;
+    while (b.parentElement && !b.querySelector('[aria-label="Notificações"], [aria-label*="não lida"]')) b = b.parentElement;
+    while (b.parentElement && (b.getBoundingClientRect().width < 900 || b.parentElement.getBoundingClientRect().width - b.getBoundingClientRect().width < 4)) b = b.parentElement;
     const r = b.getBoundingClientRect();
     return { x: r.left, direita: r.right };
-  }, SELETOR_DO_SINO);
+  });
   const nome = (await page.getByRole('textbox', { name: 'Nome da consultoria' }).boundingBox())!;
   // A largura que o `ComPrevia` mede (o pai das duas colunas) e a altura da janela: a entrada de `dominio/arranjoDaMarca`.
   const area = (await page.getByTestId('coluna-do-formulario').locator('..').boundingBox())!;

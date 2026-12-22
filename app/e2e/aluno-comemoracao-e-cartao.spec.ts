@@ -395,12 +395,15 @@ test.describe('celular: grades de botões (21/12)', () => {
       const api = await abrir(page, { compartilha: true });
       // Ordem: prévia → Formato → foto → Stories → grade → privacidade.
       const y = async (nome: string) => (await caixaDe(page, nome)).y;
-      const formato = (await page.getByRole('radio', { name: 'Stories 9:16' }).boundingBox())!.y;
-      const previa = (await cartao(page).boundingBox())!;
-      expect(previa.y).toBeLessThan(formato);
-      expect(formato).toBeLessThan(await y('Usar minha foto'));
-      expect(await y('Usar minha foto')).toBeLessThan(await y('Compartilhar nos Stories'));
-      expect(await y('Compartilhar nos Stories')).toBeLessThan(await y('Baixar imagem'));
+      // A prévia do cartão ainda cresce e empurra o resto: as posições são lidas uma a uma, então repete a medida.
+      await expect(async () => {
+        const formato = (await page.getByRole('radio', { name: 'Stories 9:16' }).boundingBox())!.y;
+        const previa = (await cartao(page).boundingBox())!;
+        expect(previa.y).toBeLessThan(formato);
+        expect(formato).toBeLessThan(await y('Usar minha foto'));
+        expect(await y('Usar minha foto')).toBeLessThan(await y('Compartilhar nos Stories'));
+        expect(await y('Compartilhar nos Stories')).toBeLessThan(await y('Baixar imagem'));
+      }).toPass();
       const lista = (await page.getByRole('listitem').filter({ hasText: 'O cartão não mostra peso' }).boundingBox())!;
       expect(await y('Publicar na comunidade')).toBeLessThan(lista.y);
 

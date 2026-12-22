@@ -2,7 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { PaginaDoMural, PodResumo, PostDoMural } from '../src/api/comunidadeTipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
-import { sinoDoTopo } from './sino-apoio';
+
+/** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
+const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|\d+ notificaç(ão não lida|ões não lidas))$/ });
 
 /**
  * Mural da equipe de 19/11 (D5 de `docs/planos/comunidade-19-11.md`): barra única (seletor do mural com "Gerenciar grupos",
@@ -142,7 +144,7 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
         expect(caixaDoFeed.width).toBeGreaterThanOrEqual(536);
         expect(caixaDaColuna.width).toBeGreaterThanOrEqual(340);
         expect(caixaDaColuna.width).toBeLessThanOrEqual(461);
-        const cabecalho = (await sinoDoTopo(page).boundingBox())!;
+        const cabecalho = (await sino(page).boundingBox())!;
         expect(Math.abs(caixaDaColuna.x + caixaDaColuna.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
       } else if (doisMurais) {
         // Os dois murais dividem a área por igual, de ponta a ponta; a coluna de destaques não existe (eles ficam no topo
@@ -153,7 +155,7 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
         await expect(async () => {
           const a = (await feed.boundingBox())!;
           const b = (await alunos.boundingBox())!;
-          const cabecalho = (await sinoDoTopo(page).boundingBox())!;
+          const cabecalho = (await sino(page).boundingBox())!;
           expect(Math.abs(a.y - b.y)).toBeLessThan(2);
           expect(Math.abs(a.width - b.width)).toBeLessThan(2);
           expect(b.x).toBeGreaterThanOrEqual(a.x + a.width + 16);

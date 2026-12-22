@@ -120,7 +120,9 @@ export function EditorDePerfil({ inicial, catalogo, secoesAbertas = [] }: {
       return false;
     } finally { setOcupado(false); }
   };
-  useGuardaDeSaida(alterado && !ocupado, salvar, { nome });
+  // A guarda fica de pé durante o salvar: tirá-la devolvia a entrada dela no histórico (`history.go`, assíncrono), que chegava
+  // depois do `replace` do "Salvar e sair" e desfazia a saída (a pessoa salvava e continuava no editor).
+  useGuardaDeSaida(alterado, salvar, { nome });
   const salvarEVoltar = () => void salvar().then((ok) => { if (ok) sairSemPerguntar(voltarParaALista); });
   const cancelar = () => confirmar(voltarParaALista);
   const irPara = (i: number) => {

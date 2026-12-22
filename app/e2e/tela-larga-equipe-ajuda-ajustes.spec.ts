@@ -9,7 +9,6 @@ import { CATALOGO_DE_EXEMPLO } from '../src/dominio/catalogoDePermissoes.exemplo
 import type { ModeloWhatsApp } from '../src/servicos/whatsapp';
 import { fixarHoje } from './aluno';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
-import { SELETOR_DO_SINO } from './sino-apoio';
 
 /**
  * Tela larga: revisão (24/11) do grupo Equipe, Ajuda e Ajustes (plano `docs/planos/tela-larga-revisao-equipe-ajuda-ajustes.md`).
@@ -166,15 +165,21 @@ async function naPrimeiraLinha(page: Page, nomes: string[]) {
 
 /** O bloco que contém o h1 e as sobras dele dentro da área. */
 async function blocoDoTitulo(page: Page, h1: string) {
-  return page.getByRole('heading', { name: h1, level: 1 }).evaluate((titulo, sino) => {
-    // O primeiro ancestral de pelo menos 900 px cujo pai é mais largo (o título e o cabeçalho podem ser só da largura do texto),
-    // já com o sino dentro: a linha do título para antes dele (N4, 21/12).
+  return page.getByRole('heading', { name: h1, level: 1 }).evaluate((titulo) => {
+    // O primeiro ancestral de pelo menos 900 px cujo pai é mais largo (o título e o cabeçalho podem ser só da largura do texto).
+    // A conta parte da linha que já tem o sino (N4, 21/12): ele fica em coluna própria, na borda direita do bloco, e sem isso a
+    // medida pararia no resto do cabeçalho, 52 px antes.
     let bloco = titulo as HTMLElement;
-    while (bloco.parentElement && (!bloco.querySelector(sino) || bloco.getBoundingClientRect().width < 900 || bloco.parentElement.getBoundingClientRect().width - bloco.getBoundingClientRect().width < 4)) bloco = bloco.parentElement;
+    const sino = '[aria-label="Notificações"], [aria-label$="não lida"], [aria-label$="não lidas"]';
+    while (!bloco.querySelector(sino)) {
+      if (!bloco.parentElement) throw new Error('tela sem o sino');
+      bloco = bloco.parentElement;
+    }
+    while (bloco.parentElement && (bloco.getBoundingClientRect().width < 900 || bloco.parentElement.getBoundingClientRect().width - bloco.getBoundingClientRect().width < 4)) bloco = bloco.parentElement;
     const b = bloco.getBoundingClientRect();
     const area = bloco.parentElement!.getBoundingClientRect();
     return { esquerda: b.left - area.left, direita: area.right - b.right, largura: b.width, borda: b.right };
-  }, SELETOR_DO_SINO);
+  });
 }
 
 const assentado = (conferir: () => Promise<void>) => expect(conferir).toPass({ timeout: 10_000 });

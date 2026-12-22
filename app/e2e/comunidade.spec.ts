@@ -7,7 +7,9 @@ import type {
 import type { EuResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type Resposta, type RespostasApi } from './api-falsa';
-import { sinoDoTopo } from './sino-apoio';
+
+/** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
+const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|\d+ notificaç(ão não lida|ões não lidas))$/ });
 
 /**
  * Comunidade do aluno e do treinador, com a API simulada nas rotas e nos formatos reais (`/aluno/comunidade/{aulas, mural,
@@ -1055,10 +1057,8 @@ for (const largura of [390, 1280]) {
         const titulo = await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox();
         const acao = await page.getByRole('button', { name: 'Novo vídeo' }).boundingBox();
         expect(acao!.x + acao!.width - titulo!.x).toBeGreaterThan(800);
-        // O canto é o do sino (N4, 21/12); a ação encosta nele, a um vão.
-        const sino = (await sinoDoTopo(page).boundingBox())!;
-        expect(largura - (sino.x + sino.width)).toBeLessThanOrEqual(48);
-        expect(Math.abs(sino.x - (acao!.x + acao!.width) - 8)).toBeLessThanOrEqual(1);
+        const fim = await sino(page).boundingBox();
+        expect(largura - (fim!.x + fim!.width)).toBeLessThanOrEqual(48);
       }
       await capturar(page, `treinador-auloes-${largura}`);
 
@@ -2177,11 +2177,11 @@ async function colunasDosAuloes(page: Page) {
   return new Set(caixas.map((c) => Math.round(c!.x))).size;
 }
 
-/** Borda esquerda e direita do conteúdo: o título da tela e a ação do cabeçalho, que vai até a borda direita. */
+/** Borda esquerda e direita do conteúdo: o título da tela e o sino, que fecha o cabeçalho na borda direita. */
 async function bordasDoConteudo(page: Page) {
   const titulo = (await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox())!;
-  const sino = (await sinoDoTopo(page).boundingBox())!;
-  return { esquerda: titulo.x, direita: sino.x + sino.width };
+  const botao = (await sino(page).boundingBox())!;
+  return { esquerda: titulo.x, direita: botao.x + botao.width };
 }
 
 const semRolagemHorizontal = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -2239,7 +2239,7 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920, 
       }
       // Barra única (D5, 19/11): sem grupo, o seletor é só o "Gerenciar grupos", na borda esquerda; depois Avisos | Alunos,
       // a busca e o "Filtros", na mesma linha no PC (quebram no celular). No celular a ação do cabeçalho desce para baixo
-      // do título e não marca a borda direita.
+      // do título; a borda direita continua sendo a do sino.
       const gerenciar = (await page.getByRole('button', { name: 'Gerenciar grupos' }).boundingBox())!;
       expect(Math.abs(gerenciar.x - esquerda)).toBeLessThanOrEqual(2);
       const busca = (await page.getByRole('searchbox', { name: 'Buscar na comunidade' }).boundingBox())!;
