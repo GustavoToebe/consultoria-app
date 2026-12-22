@@ -3367,3 +3367,27 @@ export const adiarNovidades = () =>
   requisicao<import("./tipos").EstadoDasNovidades>("/novidades/adiar", {
     metodo: "POST",
   });
+
+// ---- Sino (central de notificações): avisos do sistema e comunicados da Central, só os do usuário da sessão ----
+/**
+ * Mais novos primeiro (`criadaEm` e depois `id`, decrescentes); `limite` de 1 a 100 (padrão 30). A página seguinte manda o
+ * cursor do ÚLTIMO item da anterior: `antes` = `criadaEm` e `antesId` = `id` (sem `antes`, a API ignora o `antesId`).
+ */
+export const listarNotificacoes = (opcoes: { limite?: number; antes?: string; antesId?: string } = {}) => {
+  const query = [
+    opcoes.limite === undefined ? "" : `limite=${seg(opcoes.limite)}`,
+    opcoes.antes === undefined ? "" : `antes=${seg(opcoes.antes)}`,
+    opcoes.antes === undefined || opcoes.antesId === undefined ? "" : `antesId=${seg(opcoes.antesId)}`,
+  ].filter(Boolean);
+  return requisicao<import("./tipos").ListaDoSino>(
+    `/notificacoes${query.length ? `?${query.join("&")}` : ""}`,
+  );
+};
+export const contagemDeNotificacoes = () =>
+  requisicao<import("./tipos").ContagemDoSino>("/notificacoes/contagem");
+/** Aviso ou comunicado; idempotente. Item de outro usuário ou que não existe é 404. */
+export const marcarNotificacaoLida = (id: string) =>
+  requisicao<void>(`/notificacoes/${seg(id)}/lida`, { metodo: "POST" });
+/** Avisos e comunicados; as novidades têm a rota delas (`marcarNovidadesVistas`). */
+export const marcarTodasNotificacoesLidas = () =>
+  requisicao<void>("/notificacoes/lidas", { metodo: "POST" });
