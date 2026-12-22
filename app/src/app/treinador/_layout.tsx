@@ -34,6 +34,12 @@ import { ProvedorDoTutorial } from '../../ajuda/ProvedorDoTutorial';
 import { ProvedorDeNovidades, useNovidadesDoPainel } from '../../novidades/estadoDasNovidades';
 import { JanelaDeNovidades } from '../../novidades/JanelaDeNovidades';
 import { ItemInstalarNoMenu } from '../../pwa/CartaoInstalarPwa';
+import { ProvedorDoSino } from '../../notificacoes/ProvedorDoSino';
+import { useSinoDoPainel } from '../../notificacoes/sino';
+import { SinoDoCabecalho } from '../../notificacoes/BotaoDoSino';
+import { ContextoDoTopo } from '../../ui/Cabecalho';
+import { BotaoDoAgente } from '../../treinador/agente/BotaoDoAgente';
+import { AoLadoDoAgente, ProvedorDoAgente } from '../../treinador/agente/ProvedorDoAgente';
 
 /**
  * Só aparecem no menu as telas que já existem (nada de recurso fingido). Menu = trabalho do dia a dia, cada coisa num lugar só
@@ -72,6 +78,8 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
  * em "Sem acesso". Só essa rota; as outras seguem na guarda. Sem tela nenhuma, fica o aviso (não há laço: o destino nunca é o Início).
  */
 const web = Platform.OS === 'web';
+/** O assistente (só com a chave e a permissão) e o sino no canto de cima à direita de todo `Cabecalho` do treinador (N4, 21/12; a ficha os põe no `CabecalhoDaFicha`). */
+const TOPO = <View style={{ flexDirection: 'row' }}><BotaoDoAgente /><SinoDoCabecalho /></View>;
 
 function SemInicio() {
   const {pode,funcionalidadesDoPlano,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();const caminho=usePathname();
@@ -109,7 +117,7 @@ function AreaDoTesteEncerrado() {
 }
 
 function LayoutComMenu() {
-  const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair,relerAoTrocarDeTela,perfilEquipe,dadosCobrancaPendentes}=useSessao();const {preferencias}=useTema();const caminho=usePathname();
+  const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair,relerAoTrocarDeTela,perfilEquipe,dadosCobrancaPendentes,offline}=useSessao();const {preferencias}=useTema();const caminho=usePathname();
   useLimparFavoritosAoSair();
   // O cache dos editores (só em memória: aluno, listas da pasta, bibliotecas, planos) some ao sair da conta.
   useLimparCacheAoSair(usuario?.id, aoSair);
@@ -134,24 +142,25 @@ function LayoutComMenu() {
   const semRegistro=verSemRegistro?contadores?.semRegistro??0:0;
   const pontoAtualizacoes=paraRevisar>0;
   const pontoInteressados=inscricoesNovas>0;
-  // Novidades: o mesmo número de não vistas da página; com o estado ainda desconhecido, nada (ausente nunca vira zero).
+  // Novidades: o estado único da página e da janela; com ele ainda desconhecido, nada (ausente nunca vira zero). A contagem
+  // delas mora só no sino (N4, 21/12): avisos e comunicados da API mais as novidades não vistas; nenhum item do menu as conta.
   const novidades=useNovidadesDoPainel();
   const naoVistas=novidades.estado?novidades.naoVistas.length:0;
+  const sino=useSinoDoPainel(naoVistas,!offline);
   const comPontos=(i:ItemMenu):ItemMenu=>{
+    // O sino está no topo de toda tela (N4, 21/12): o item Início não repete o número dele.
     if(i.caminho==='/treinador') return {...i,ponto:pontoAtualizacoes?'inferior':false};
     if(i.caminho==='/treinador/atualizacoes') return {...i,ponto:pontoAtualizacoes,contagem:{numero:paraRevisar,descricao:'para revisar'}};
     if(i.caminho==='/treinador/sem-registro') return {...i,ponto:semRegistro>0,contagem:{numero:semRegistro,descricao:semRegistro===1?'aluno sem registro':'alunos sem registro'}};
     if(i.caminho==='/treinador/interessados') return {...i,ponto:pontoInteressados,contagem:{numero:inscricoesNovas,descricao:inscricoesNovas===1?'inscrição nova':'inscrições novas'}};
-    // No celular o Perfil leva os atalhos de Interessados e de Novidades: o ponto avisa que há algo novo num deles.
-    if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados||naoVistas>0?'inferior':false};
-    if(i.caminho==='/treinador/novidades') return {...i,ponto:naoVistas>0,contagem:{numero:naoVistas,descricao:naoVistas===1?'não vista':'não vistas'}};
+    // No celular o Perfil leva o atalho de Interessados: o ponto avisa que há inscrição nova.
+    if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados?'inferior':false};
     return i;
   };
   const itensDoMenu=ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos);
-  // Na web, Configurações, Ajuda e Novidades moram no menu da conta (14/12), com o número das novidades também no cartão. O
-  // tablet nativo, sem o cartão, os mantém no rodapé do menu lateral; a busca e o celular não mudam.
+  // Na web, Configurações, Ajuda e Novidades moram no menu da conta (14/12). O tablet nativo, sem o cartão, os mantém no
+  // rodapé do menu lateral; a busca e o celular não mudam.
   const atalhosDaConta=web?itensDoMenu.filter(i=>i.rodape&&!i.soCelular):[];
-  const sinalDaConta={numero:naoVistas,descricao:naoVistas===1?'novidade':'novidades'};
   return (
     <Navigator><GuardaDePapel papel="TREINADOR"><GuardaDeSaida>
       {/* Passeio pelo menu no primeiro acesso (depois dos termos, que a GuardaDePapel cobra); revisto pela Ajuda. */}
@@ -160,6 +169,7 @@ function LayoutComMenu() {
       <SincronizarPushDoTreinador />
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte && !dadosCobrancaPendentes ? GUIAS.treinador.passeio : []}>
         <ProvedorDeNovidades valor={novidades}>
+        <ProvedorDoSino valor={sino}><ProvedorDoAgente><ContextoDoTopo.Provider value={TOPO}>
         {dadosCobrancaPendentes ? <ModalDadosCobrancaPendentes /> : <JanelaDeNovidades key={usuario?.id ?? ''} />}
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
@@ -169,12 +179,13 @@ function LayoutComMenu() {
         <FaixaDoSuporte />
         <View style={{ flex: 1 }}>
         {/* "Instalar o app" fixo no rodapé, acima da conta (só aparece com como instalar neste navegador). */}
-        <Navegacao rodape={<TarjaDoTeste />} rodapeLateral={<TarjaDoTeste lateral />} busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario atalhos={atalhosDaConta} sinal={sinalDaConta} /></> : undefined}
-          itens={itensDoMenu.filter(i=>!atalhosDaConta.includes(i))} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao></ProvedorDoTutorial>} />
+        <Navegacao rodape={<TarjaDoTeste />} rodapeLateral={<TarjaDoTeste lateral />} busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario atalhos={atalhosDaConta} /></> : undefined}
+          itens={itensDoMenu.filter(i=>!atalhosDaConta.includes(i))} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><AoLadoDoAgente><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></AoLadoDoAgente></GuardaDePermissao></ProvedorDoTutorial>} />
         </View>
         </View>
         </ProvedorDaBuscaGlobal>
         </ProvedorDaUnidadeDeCarga>
+        </ContextoDoTopo.Provider></ProvedorDoAgente></ProvedorDoSino>
         </ProvedorDeNovidades>
       </ProvedorDoPasseio>
     </GuardaDeSaida></GuardaDePapel></Navigator>

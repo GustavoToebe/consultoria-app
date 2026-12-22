@@ -98,8 +98,9 @@ class ExclusaoDeContaIntegrationTest extends AbstractIntegrationTest {
         loginDoOutro = api.convidarEEntrar(admin, outroAluno);
         var treinoDoOutro = ApiDeTeste.treino();
         api.publicarTreino(admin, outroAluno, treinoDoOutro.conteudo());
-        concluirSessao(loginDoOutro, api.get("/aluno/painel", loginDoOutro, 200).get("treino").get("versaoId").asString(),
-                treinoDoOutro.sessaoUid().toString());
+        String versaoDoOutro = api.get("/aluno/painel", loginDoOutro, 200).get("treino").get("versaoId").asString();
+        api.marcarSerie(loginDoOutro, versaoDoOutro, treinoDoOutro, hoje);
+        concluirSessao(loginDoOutro, versaoDoOutro, treinoDoOutro.sessaoUid().toString());
     }
 
     /** O aluno conclui a sessão do dia com um comentário (dado sensível). */

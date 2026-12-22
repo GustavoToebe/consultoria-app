@@ -7,7 +7,8 @@ import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api
  * Leitura por imagem (4.2), com a API simulada e só dados fictícios: JPG e PNG só passam com `importacaoPorImagemHabilitada`
  * do `GET /eu` ligada (desligada, o app recusa com o texto de sempre e não mostra o aviso); com ela, o aviso do que vai
  * inteiro ao provedor aparece embaixo da área, a imagem acima de 900 KB é recusada sem subir e o arquivo lido pela IA
- * com o documento anexo diz "Lido pela imagem do documento", sem a cobertura do texto extraído.
+ * com o documento anexo diz "Lido pela imagem do documento", sem a cobertura do texto extraído. Com duas ou mais imagens, o
+ * lote espera a ordem antes de subir (a galeria do celular é nativa e fica no jest, `imagensDoLote.test.ts`).
  */
 const BASE = '/importacoes/assistidas/sessoes';
 const TODAS = [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR', 'PASTA_ALTERAR', 'MODELO_ALTERAR'];
@@ -102,6 +103,43 @@ for (const largura of [390, 1280]) {
       await expect(lista.getByText('Formato não aceito. Envie PDF, DOCX, XLSX, CSV, JPG ou PNG.')).toBeVisible();
       await capturar(page, `importacao-imagem-envio-${largura}`);
       expect(enviosDeArquivo(api)).toHaveLength(1);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('lote de prints: espera a ordem, sobe na ordem escolhida; o WebP vira JPG e o HEIC estragado diz o motivo', async ({ page }) => {
+      const api = await abrir(page, { comImagem: true });
+      const nomes: string[] = [];
+      page.on('request', (r) => {
+        if (r.method() === 'POST' && r.url().endsWith(`${BASE}/s1/arquivos`)) nomes.push(/filename="([^"]+)"/.exec(r.postDataBuffer()?.toString('latin1') ?? '')?.[1] ?? '?');
+      });
+      await page.goto('/treinador/importacao/assistida');
+      // Imagens de verdade, feitas no próprio navegador; o HEIC é só a assinatura, para não abrir.
+      const dt = await page.evaluateHandle(async () => {
+        const d = new DataTransfer();
+        const canvas = document.createElement('canvas');
+        canvas.width = 60;
+        canvas.height = 120;
+        canvas.getContext('2d')!.fillRect(5, 5, 30, 30);
+        for (const [nome, tipo] of [['print-um.png', 'image/png'], ['print-dois.png', 'image/png'], ['print-tres.webp', 'image/webp']]) {
+          const blob = await new Promise<Blob>((ok) => canvas.toBlob((b) => ok(b!), tipo));
+          d.items.add(new File([blob], nome, { type: tipo }));
+        }
+        d.items.add(new File([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 104, 101, 105, 99])], 'ruim.heic', { type: 'image/heic' }));
+        return d;
+      });
+      const area = page.getByTestId('area-de-soltar');
+      await area.dispatchEvent('drop', { dataTransfer: dt });
+      const lote = page.getByRole('list', { name: 'Lote para enviar' });
+      await expect(lote.getByRole('listitem')).toHaveCount(3);
+      await expect(lote.getByRole('listitem').nth(2)).toContainText('print-tres.jpg');
+      await expect(page.getByRole('list', { name: 'Arquivos do último envio' })).toContainText('Não foi possível converter esta imagem.');
+      expect(enviosDeArquivo(api)).toHaveLength(0);
+      await page.getByRole('button', { name: 'Mover print-dois.png para cima' }).click();
+      await expect(lote.getByRole('listitem').nth(0)).toContainText('print-dois.png');
+      await capturar(page, `importacao-imagem-lote-${largura}`);
+      await page.getByRole('button', { name: 'Enviar 3 arquivos' }).click();
+      await expect(lote).toHaveCount(0);
+      expect(nomes).toEqual(['print-dois.png', 'print-um.png', 'print-tres.jpg']);
       expect(api.errosDaPagina).toEqual([]);
     });
 

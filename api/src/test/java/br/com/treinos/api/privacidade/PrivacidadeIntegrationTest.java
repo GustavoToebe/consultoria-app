@@ -369,6 +369,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         sessaoDoColega.put("id", UUID.randomUUID().toString());
         sessaoDoColega.put("planoVersaoId", api.get("/aluno/painel", loginDoColega, 200).get("treino").get("versaoId").asString());
         sessaoDoColega.put("sessaoUid", treinoDoColega.sessaoUid().toString());
+        api.marcarSerie(loginDoColega, sessaoDoColega.get("planoVersaoId").toString(), treinoDoColega, hoje);
         api.post("/aluno/sessoes-concluidas", loginDoColega, Map.of("registros", List.of(sessaoDoColega)), 200);
         UUID midiaDoColega = UUID.randomUUID();
         jdbc.update("insert into sessao_midia (id, consultoria_id, aluno_id, sessao_concluida_id, tipo, ordem, tamanho, content_type, "
@@ -423,6 +424,27 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         // O aviso continua na fila (sai com o corpo genérico do tipo), sem o primeiro nome nem o exercício.
         assertThat(corpoDoPush(pushes[0])).isNull();
         assertThat(corpoDoPush(pushes[1])).isEqualTo("Colega escreveu uma nota em Remada fictícia");
+    }
+
+    @Test
+    void anonimizarApagaOSinoDoUsuarioDoAlunoESoDele() throws Exception {
+        UUID usuarioDoAluno = jdbc.queryForObject("select usuario_id from aluno where id = ?", UUID.class, alunoId);
+        UUID comunicado = UUID.randomUUID();
+        UUID outro = jdbc.queryForObject("select id from usuario where consultoria_id = (select consultoria_id from aluno where id = ?) and id <> ? limit 1",
+                UUID.class, alunoId, usuarioDoAluno);
+        String insere = "insert into notificacao (id, consultoria_id, usuario_id, tipo, titulo, texto, chave) "
+                + "select gen_random_uuid(), consultoria_id, ?, 'TESTE', 'Aviso', 'Texto', 'chave-sino' from aluno where id = ?";
+        jdbc.update(insere, usuarioDoAluno, alunoId);
+        jdbc.update(insere, outro, alunoId);
+        jdbc.update("insert into comunicado (id, titulo, resumo, corpo, publico, publicar_em) values (?, 't', 'r', 'c', 'TODOS', now())", comunicado);
+        jdbc.update("insert into comunicado_leitura (usuario_id, comunicado_id, consultoria_id) select ?, ?, consultoria_id from aluno where id = ?",
+                usuarioDoAluno, comunicado, alunoId);
+        api.patch("/alunos/" + alunoId + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + alunoId + "/anonimizar", admin, Map.of("nomeConfirmado", NOME), 200);
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where usuario_id = ?", Integer.class, usuarioDoAluno)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where usuario_id = ?", Integer.class, outro)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from comunicado_leitura where usuario_id = ?", Integer.class, usuarioDoAluno)).isZero();
+        jdbc.update("delete from comunicado where id = ?", comunicado);
     }
 
     @Test

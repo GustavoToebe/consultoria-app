@@ -15,6 +15,7 @@ jest.mock('../ui/Escolha', () => ({ Escolha: () => null }));
 jest.mock('../offline/AlunoProvider', () => ({ usePlacasDoExercicio: () => ({ emPlacas: false, pesoDaPlacaKg: null, definir: () => Promise.resolve({ ok: true }) }) }));
 jest.mock('../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
 jest.mock('../ui/vibrar', () => ({ vibrar: { leve: () => undefined, sucesso: () => undefined } }));
+jest.mock('../ui/ChipsDeFiltro', () => ({ ChipsDeUmaOpcao: () => null, ChipsMultiplos: () => null }));
 jest.mock('../ui/Aviso', () => ({ useAviso: () => ({ avisar: () => undefined }) }));
 jest.mock('@rn-primitives/label', () => jest.requireActual('./primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('@rn-primitives/switch', () => jest.requireActual('./primitivosFalsos.apoioTeste').primitivosFalsos());
@@ -37,7 +38,7 @@ jest.mock('./TipoDaSerieComExplicacao', () => ({
 }));
 jest.mock('../tema/TemaProvider', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  useTema: () => ({ cores: require('../tema/tokens').ESCURO, variante: 'escuro', identificacao: require('../tema/tokens').coresDeIdentificacao(require('../tema/tokens').ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false } }),
+  useTema: () => ({ cores: require('../tema/tokens').ESCURO, variante: 'escuro', identificacao: require('../tema/tokens').coresDeIdentificacao(require('../tema/tokens').ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false, aparelhos: [] } }),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports

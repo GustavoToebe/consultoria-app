@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { RegistroSessaoConcluidaEnvio, SessoesConcluidasResponse } from '../src/api/tipos';
-import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { fazerSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, erroApi, json, sessao, simularApi } from './api-falsa';
 
 /**
@@ -38,6 +38,10 @@ async function abrir(page: Page, largura: number, tema: Tema, fotos = false) {
     'GET /aluno/notas-de-exercicio': { corpo: { notas: [] } },
     'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
   });
+  // D1 (21/12): concluir pede pelo menos uma série marcada.
+  await page.goto('/aluno/sessao/sx/sxe1?data=2026-10-19');
+  await fazerSerie(page, 1);
+  await expect(page.getByRole('checkbox', { name: /^Marcar série 1 como feita/ })).toBeChecked();
   await page.goto('/aluno/sessao/sx?data=2026-10-19');
   await page.getByRole('button', { name: 'Concluir treino', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Salvar treino' })).toBeVisible();
@@ -51,11 +55,13 @@ const nota = (page: Page, n: number) => expect(deslizante(page)).toHaveAttribute
 /** Ponto da faixa (coordenadas da página) que corresponde à nota `n` de 0 a 10. */
 async function pontoDa(page: Page, n: number) {
   await deslizante(page).scrollIntoViewIfNeeded();
+  // As marcas só são desenhadas depois de a faixa medir a largura; antes disso o toque não vale nota nenhuma.
+  await expect(deslizante(page).locator(':scope > div').first()).toBeAttached();
   const caixa = (await deslizante(page).boundingBox())!;
   return { x: caixa.x + MARGEM + ((caixa.width - 2 * MARGEM) * n) / 10, y: caixa.y + caixa.height / 2 };
 }
 
-/** Sem série marcada não há início nem duração: preenche os dois para poder salvar. */
+/** Com uma série só não dá para estimar a duração: preenche o início e a duração para poder salvar. */
 async function salvar(page: Page) {
   await page.getByRole('textbox', { name: 'Hora do início', exact: true }).fill('11:15');
   await page.getByRole('textbox', { name: 'Duração', exact: true }).fill('40');

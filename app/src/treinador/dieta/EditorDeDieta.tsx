@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { ChevronsDownUp, ChevronsUpDown, FileText, NotebookTabs, Plus, ShoppingCart, Sigma } from 'lucide-react-native';
+import { ChevronsDownUp, ChevronsUpDown, Import, NotebookTabs, Plus, ShoppingCart, Sigma } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -16,7 +16,7 @@ import { moverPara } from '../../dominio/reordenar';
 import { SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
 import { subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
 import { resumoDasPendencias } from '../../dominio/pontosParaRevisar';
-import { mudarRefeicoesDaSecao, refeicoesDaSecao, secoesDaDieta, variacaoAberta, moverVariacao } from '../../dominio/variacoesDaDieta';
+import { mudarRefeicoesDaSecao, refeicoesDaSecao, secoesDaDieta, variacaoAberta } from '../../dominio/variacoesDaDieta';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -33,6 +33,7 @@ import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { aoConfirmarNaSessao, gravarNaSessao, lerNaVersao, useCarregarDaSessao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
+import { modoDeTrazerDieta } from '../../dominio/importarDietaDeTexto';
 import { alimentoDaTaco, chaveDoItemDaTaco, emLotes, idsDosAlimentosDaDieta } from '../../dominio/taco';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
@@ -67,7 +68,7 @@ import { LapisDoNome, NomeDoModeloDeDieta } from './NomeDoModeloDeDieta';
 import { RefeicaoEmLeitura } from './RefeicaoEmLeitura';
 import { TotalDoDia } from './TotalDoDia';
 import { ResumoDaSemanaDaDieta } from './ResumoDaSemanaDaDieta';
-import { VariacoesNoTopo } from './VariacoesDaDieta';
+import { type AplicarNasVariacoes, ID_DAS_VARIACOES, VariacoesNoTopo } from './VariacoesDaDieta';
 
 /**
  * Editor do plano de dieta, no formato dos PDFs do Saraiva. Os valores dos itens vêm da biblioteca e são gravados no item;
@@ -75,8 +76,8 @@ import { VariacoesNoTopo } from './VariacoesDaDieta';
  * configuração) e depois vêm o total, as refeições e os complementos. Cabeçalho (30/11, receita do treino): no modelo, o
  * nome é o título com o lápis e, na web a partir de 768 px, salvamento, ↶ ↷ e ações na linha do título (`TopoDoModeloDoEditor`, 10/12);
  * no plano do aluno, o `TopoDoPlano` (10/12, o arranjo do treino do aluno: selo do que o aluno vê, salvamento, ↶ ↷, validação e
- * ações na linha do título; o cabeçalho rola com a página, `cabecalhoRola`, também no modelo). Dias da semana, variação e água moram na
- * "Configuração do plano" recolhida (com o resumo à vista); as abas das variações e o aviso dos dias ficam fora, à vista. Com 960 px de conteúdo (`TelaDoEditor colunas`), as
+ * ações na linha do título; o cabeçalho rola com a página, `cabecalhoRola`, também no modelo). A água, o que o aluno vê e a
+ * leitura dos dias moram na "Configuração do plano" recolhida (resumo em chips); as variações mudam só nas abas e na faixa dos dias. Com 960 px de conteúdo (`TelaDoEditor colunas`), as
  * refeições viram uma lista à esquerda e a escolhida abre inteira à direita (inspetor); os complementos (30/11) entram
  * nesse índice depois das refeições e abrem no mesmo lugar (`ComplementoNoEditor`). A prévia do aluno é uma só, a dieta
  * inteira no "Ver como o aluno" (D7 de 01/12: no cabeçalho do modelo; no plano do aluno, no `TopoDoPlano`). Abaixo disso,
@@ -117,7 +118,7 @@ async function buscarNaTacoPorIds(ids: readonly string[]) {
  */
 export default function EditorDeDieta({ modelo = false, unica = false, receita, leitura }: { modelo?: boolean; unica?: boolean; receita?: Receita; leitura?: LeituraDaDieta }) {
   const { id } = useLocalSearchParams<{ id: string }>();
-  // Ao abrir: nome vazio vira "Refeição N" e o modelo não leva data de início (C57, C59; o campo nem aparece nele).
+  // Ao abrir: nome vazio vira "Refeição N" e o modelo não leva data de início (C57, C59).
   const abrirConteudo = (c: unknown): ConteudoDieta => {
     const d = comNomesPadrao(normalizarDieta(c));
     return modelo ? { ...d, dataInicio: null } : d;
@@ -138,8 +139,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
   const cargaDosAlimentos = useCarregarDaSessao(leitura ? null : CHAVE_DOS_ALIMENTOS, () => listarAlimentos());
   const alimentosComuns = cargaDosAlimentos.dados ?? [];
   const { pode } = useSessao();
-  // "Colar dieta (Docs / PDF)" (11/12): só para quem altera; a rota já não monta o editor para quem só vê, e o botão confere de novo.
-  const podeColar = pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR');
+  // "Trazer pronto" (22/12): só para quem altera; a rota já não monta o editor para quem só vê, e o botão confere de novo.
+  const podeTrazer = pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR');
   // Sem BIBLIOTECA_LER a API recusa a lista: nem pede, e o botão "Suplemento da biblioteca" some.
   const veBiblioteca = !leitura && pode('BIBLIOTECA_LER');
   const cargaDosSuplementos = useCarregarDaSessao(veBiblioteca ? CHAVE_DOS_SUPLEMENTOS : null, () => listarAlimentos(undefined, 'SUPLEMENTO'));
@@ -184,7 +185,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
   // Largura medida da linha das colunas (lista | refeição | total): decide a 3ª coluna (`larguraDoTotalNaColuna`).
   const [linhaDasColunas, setLinhaDasColunas] = useState<number | null>(null);
   // "Editar nome" do modelo; e a configuração remonta aberta (por `key`) quando é preciso mostrar algo de dentro dela
-  // (variação nova sem dia, problema de variação ou de campo da raiz no "ir ao primeiro").
+  // (problema de campo da raiz no "ir ao primeiro").
   const [editandoNome, setEditandoNome] = useState(false);
   // Pendência num campo da Configuração do plano: remonta o cartão aberto (`vez`) e foca o campo do caminho.
   const [aberturaDaConfiguracao, setAberturaDaConfiguracao] = useState({ vez: 0, caminho: null as string | null });
@@ -242,6 +243,14 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
     editor.alterarConteudo((a) => comNomesPadrao(mudanca(a)), { rotulo });
   };
 
+  // Nas variações (22/12) o Desfazer vem no aviso rápido, não na barra; a barra de antes sai, porque o conteúdo que ela guarda
+  // é de antes desta mudança.
+  const nasVariacoes: AplicarNasVariacoes = (rotulo, mudanca, volta = () => c) => {
+    setDesfazer(null);
+    editor.alterarConteudo((a) => comNomesPadrao(mudanca(a)), { rotulo });
+    avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editor.alterarConteudo(volta) });
+  };
+
   const titulo = modelo ? tituloDoModelo(unica ? 'REFEICAO' : 'PLANO_DIETA') : tituloDoPlanoDoAluno('dieta', nomeDoAluno);
   // No modelo o nome é o título (o tipo fica na trilha); sem nome, o título genérico e o campo aberto.
   const nomeDoModelo = modelo ? estado.titulo.trim() : '';
@@ -252,8 +261,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
   const pendencias = problemas ? resumoDasPendencias({ erros: problemas.erros, pontos: [], modelo: false }) : null;
   const topoDoAluno = (
     <TopoDoPlano tipo="dieta" editor={editor} aoProblemas={setProblemas} cabecalho={doAluno}
-      validacao={pendencias ? (validar, validando) => (
-        <BotaoDeEstadoDaValidacao texto={pendencias.texto} pronto={!pendencias.alvo} validando={validando} rotuloAcessivel={`${pendencias.texto} · Validar`} aoTocar={validar} />
+      validacao={pendencias ? (validar, validando, forma) => (
+        <BotaoDeEstadoDaValidacao texto={pendencias.texto} pronto={!pendencias.alvo} validando={validando} forma={forma} rotuloAcessivel={`${pendencias.texto} · Validar`} aoTocar={validar} />
       ) : undefined} />
   );
   // Modelo (10/12, o arranjo do modelo de treino): lápis ao lado do título, o aviso do molde no subtítulo e, na faixa do
@@ -300,6 +309,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
     <BlocoAdicionar titulo="Adicionar próxima refeição" descricao="Comece em branco ou acrescente uma refeição pronta dos modelos.">
       <BotaoAdicionarRefeicao aoAdicionar={adicionarRefeicao} />
       <BotaoDoBloco rotulo="Modelos prontos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setFolha({ tipo: 'modelos' })} />
+      {/* Com a dieta vazia, mais um jeito de começar (o de sempre fica na linha "Refeições"). */}
+      {podeTrazer && modoDeTrazerDieta(c) === 'SUBSTITUIR' ? <BotaoDoBloco rotulo="Trazer pronto" tipo="secundario" Icone={Import} aoTocar={() => setFolha({ tipo: 'pronto' })} /> : null}
     </BlocoAdicionar>
   );
 
@@ -330,8 +341,9 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
           const complemento = abaDoProblema(c, uids, veErgogenicos);
           if (comProblema[0]) escolherRefeicao(comProblema[0]);
           else if (complemento) setEscolha({ tipo: 'complemento', aba: complemento });
-          // Problema da própria variação (dias, nome) ou de um campo da raiz (água, objetivo): o campo mora na configuração.
-          if (uids.length === 0 || (alvo?.uid != null && uids.includes(alvo.uid) && comProblema.length === 0)) abrirConfiguracao(caminho ?? null);
+          // Campo da raiz (água, objetivo): mora na configuração. Problema da própria variação (dias, nome): as abas dela.
+          if (uids.length === 0) abrirConfiguracao(caminho ?? null);
+          else if (alvo?.uid != null && uids.includes(alvo.uid) && comProblema.length === 0) mostrarAbaixoDaBarra(ID_DAS_VARIACOES);
           refeicoesAbertas.abrir(comProblema);
           setIrAoComplemento((p) => ({ uids, vez: (p?.vez ?? 0) + 1 }));
           setLinhaDaPendencia({ uids, vez: (irAoComplemento?.vez ?? 0) + 1 });
@@ -345,20 +357,13 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
       {leitura?.antes}
       {unica ? null : (
         <ConfiguracaoDoPlanoDaDieta key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho} editor={editor} modelo={modelo}
-          aoMudar={mudar} variacao={aberta} aoAbrirVariacao={setAbertaUid}
-          comDesfazer={(rotulo, mudanca) => comDesfazer(rotulo, mudanca, { secao: 'variacoes' })} leitura={!!leitura} />
+          aoMudar={mudar} aoAbrirVariacao={setAbertaUid} aplicarNasVariacoes={nasVariacoes} leitura={!!leitura} />
       )}
       {/* Resumo da semana (12/12), como no treino: a semana inteira, antes das variações do dia e das Refeições. */}
       {unica ? null : <ResumoDaSemanaDaDieta conteudo={c} />}
       {unica ? null : (
-        <VariacoesNoTopo conteudo={c} aberta={aberta} comProblema={comErro} aoAbrir={setAbertaUid} aoCriar={() => abrirConfiguracao()}
-          aoMover={(de, para) => {
-            // A aberta continua aberta (sem escolha guardada, a aberta é a primeira).
-            if (aberta) setAbertaUid(aberta.uid);
-            editor.alterarConteudo((a) => moverVariacao(a, de, para));
-          }}
-          comDesfazer={(rotulo, mudanca) => comDesfazer(rotulo, mudanca, { secao: 'variacoes' })}
-          aviso={desfazer?.secao === 'variacoes' ? barra : undefined} leitura={!!leitura} />
+        <VariacoesNoTopo conteudo={c} aberta={aberta} comProblema={comErro} aoAbrir={setAbertaUid} aplicar={nasVariacoes}
+          alterar={(rotulo, mudanca) => editor.alterarConteudo(mudanca, { rotulo })} leitura={!!leitura} />
       )}
       <ComColunas>{(duas, tres) => {
         const totalDoDiaEl = (acoes?: ReactNode) => (
@@ -420,6 +425,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
               })),
               { refeicaoDaOpcao: r.uid, doAlimento: true })}
             aoMover={(d) => mudarRefeicoes((lista) => mover(lista, ri, d))}
+            aoMoverPara={(para) => avisar('Ordem alterada.', 'neutro', { rotulo: 'Desfazer', aoTocar: soltarRefeicao(ri, para) })}
+            nomes={refs.map(tituloDaRefeicao)}
             aoRemover={unica ? undefined : () => {
               const depois = remover(refs, ri);
               if (escolhida) {
@@ -444,8 +451,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
               <TituloComContagens titulo="Refeições" contagens={contagensDasRefeicoes(refs)} />
             </View>
             <LinhaDeAcoes>
-              {/* Como o "Colar treino (Docs / PDF)" na linha "Sessões" do treino: neutro, à vista também com o plano vazio. */}
-              {podeColar && !unica && !leitura ? <Botao rotulo="Colar dieta (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setFolha({ tipo: 'colar' })} /> : null}
+              {/* Como na linha "Sessões" do treino: neutro, à vista também com o plano vazio. */}
+              {podeTrazer && !unica && !leitura ? <Botao rotulo="Trazer pronto" tipo="secundario" Icone={Import} aoTocar={() => setFolha({ tipo: 'pronto' })} /> : null}
               {/* Secundário (30/11): só consulta, não cria nada; a cor de ação fica no "Adicionar refeição". Só no modelo
                   (15/12): na dieta do aluno a lista é a dele, vista pelo "Ver como o aluno". */}
               {modelo ? <Botao rotulo="Lista de compras" tipo="secundario" Icone={ShoppingCart} desabilitado={!temRefeicao}
@@ -458,7 +465,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
               ) : null}
             </LinhaDeAcoes>
           </View>
-          {avisoNaRefeicao || avisoNoLugar !== null || desfazer?.secao === 'variacoes' || avisoNosComplementos ? null : barra}
+          {avisoNaRefeicao || avisoNoLugar !== null || avisoNosComplementos ? null : barra}
           {refs.length === 0 && !duas ? vazio : null}
           {duas ? (
             <View style={estilos.colunas} onLayout={(e) => setLinhaDasColunas(Math.round(e.nativeEvent.layout.width))}>
@@ -709,7 +716,7 @@ interface OndeDesfazer {
   /** Refeição removida que estava aberta: o "Desfazer" a abre de novo. */
   reabrir?: string[];
   variacao?: string | null;
-  secao?: 'complementos' | 'variacoes';
+  secao?: 'complementos';
 }
 
 /** O anel de foco do `global.css` (2 px a 2 px do controle), que a coluna que rola por dentro cortaria. */

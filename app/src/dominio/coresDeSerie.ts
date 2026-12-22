@@ -9,6 +9,13 @@ import { avaliarMarca, PALETAS, type AvaliacaoDaMarca, type Paleta } from './pal
  * deriva para cada tema, e o modo daltônico (paleta distinguível e marcador que não é cor). Só regra pura; a tela vem depois.
  */
 
+/**
+ * Chave desligada (22/12): esconde o seletor de cor do tipo na Metodologia. O app instalado antes da OTA que tolera `cor`
+ * (`offline/formatoDoPacote`) descarta o plano offline. Ligar só com a OTA/APK nos aparelhos, junto de
+ * `COR_DO_TIPO_NO_ALUNO` em `AlunoAppService` (API).
+ */
+export const COR_DO_TIPO_LIGADA: boolean = false;
+
 export type CorHex = `#${string}`;
 
 /** A cor de um tipo na hora de pintar: uma chave da paleta de identificação (padrão de hoje) ou o HEX do treinador. */

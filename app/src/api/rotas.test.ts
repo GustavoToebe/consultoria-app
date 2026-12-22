@@ -190,6 +190,8 @@ describe('caminhos da API', () => {
       .resolves.toBe('/atualizacoes?situacao=ATRASADAS&responsavel=u1&responsavel=nenhum&busca=jo%C3%A3o');
     await expect(listarAtualizacoesPagina('ATRASADAS', 2, true, { busca: 'ana' }))
       .resolves.toBe('/atualizacoes/pagina?situacao=ATRASADAS&pagina=2&tamanho=30&meus=true&busca=ana');
+    await expect(listarAtualizacoesPagina('PARA_REVISAR', 0, false, {}, 'ENVIO'))
+      .resolves.toBe('/atualizacoes/pagina?situacao=PARA_REVISAR&ordem=ENVIO&pagina=0&tamanho=30&meus=false');
     await expect(contagensAtualizacoes(true)).resolves.toBe('/atualizacoes/contagens?meus=true');
     await expect(contagensAtualizacoes(false, { responsavel: ['u1'], de: '2026-11-01', ate: '2026-11-30' }))
       .resolves.toBe('/atualizacoes/contagens?responsavel=u1&de=2026-11-01&ate=2026-11-30');

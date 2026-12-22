@@ -30,6 +30,10 @@ const ELIS = cobranca('4', 'Elis Teste', {
 });
 const FEITA = cobranca('5', 'Fábio Teste', { competencia: '2026-10-22', vencimento: '2026-10-22', vencida: false, diasDeAtraso: null });
 
+// Só o painel mostra estas duas: o segmentado do topo não cobre a situação delas (21/12).
+const GIL = cobranca('8', 'Gil Teste', { situacao: 'CANCELADA', vencimento: '2026-10-15', vencida: false, diasDeAtraso: null });
+const HELENA = cobranca('9', 'Helena Teste', { situacao: 'CONTESTADA', vencimento: '2026-11-10', vencida: false, diasDeAtraso: null, pagoEm: '2026-10-12', forma: 'PIX_DIRETO' });
+
 interface Abertura { preferencias?: object; temaDaMarca?: Tema; menuRecolhido?: boolean }
 
 async function abrirCobrancas(page: Page, largura: number, { preferencias, temaDaMarca, menuRecolhido }: Abertura = {}) {
@@ -40,7 +44,7 @@ async function abrirCobrancas(page: Page, largura: number, { preferencias, temaD
   const marca = { ...MARCA, ...(temaDaMarca ? { temaPadrao: temaDaMarca } : {}) };
   const base = await sessao(page, TREINADOR, { marca, pagamentosHabilitados: true, recebimentoOnlineHabilitado: false, permissoes: [...PERMISSOES_TREINADOR, ...PERMISSOES_FINANCEIRO] });
   const login = base['POST /auth/refresh'] as { corpo: object };
-  const estado = estadoFinanceiro({ cobrancas: [BRUNA, CAIO, DORA, ELIS, FEITA].map((c) => ({ ...c })) });
+  const estado = estadoFinanceiro({ cobrancas: [BRUNA, CAIO, DORA, ELIS, FEITA, GIL, HELENA].map((c) => ({ ...c })) });
   const api = await simularApi(page, {
     ...base,
     'POST /auth/refresh': (_p, route) => json(route, { ...login.corpo, marca }),
@@ -87,18 +91,17 @@ async function rolarPainel(painel: Locator, ate: 'fim' | 'topo') {
 }
 
 for (const largura of [390, 1280]) {
-  test(`Cobranças em ${largura}px: dois status e vencimento num rascunho; Aplicar vale de uma vez; botão, chips e lista batem; cobrança sem data de pagamento`, async ({ page }) => {
+  test(`Cobranças em ${largura}px: duas situações e a emissão num rascunho; Aplicar vale de uma vez; botão, chips e lista batem; cobrança sem data de pagamento`, async ({ page }) => {
     const { pedidos, naoTratadas, errosDaPagina } = await abrirCobrancas(page, largura);
-    await expect(linhas(page)).toHaveCount(5);
+    await expect(linhas(page)).toHaveCount(7);
     // Sem baixa, a cobrança mostra "—" no pagamento (na tabela ou no cartão).
 
     const painel = await abrirPainel(page);
     // O foco entra no painel.
     await expect.poll(() => painel.evaluate((d) => d.contains(document.activeElement))).toBe(true);
-    await marcar(page, painel, 'Situação', 'Todas', ['A vencer', 'Vencidas', 'Pagas']);
-    await painel.getByRole('radiogroup', { name: 'Vencimento' }).getByRole('radio', { name: 'Escolher período' }).click();
-    await data(painel, 'Vencimento entre', 'De').fill('01/10/2026');
-    await data(painel, 'Vencimento entre', 'Até').fill('31/10/2026');
+    await marcar(page, painel, 'Situação', 'Todas', ['Canceladas', 'Contestadas']);
+    await data(painel, 'Emissão', 'De').fill('01/09/2026');
+    await data(painel, 'Emissão', 'Até').fill('30/09/2026');
     // Rascunho: nada foi ao endereço. A API recebe só a contagem do "Mostrar N" (regra única dos filtros, 28/11), por isso
     // o número de pedidos não serve mais de prova: vale o endereço.
     await expect(page).not.toHaveURL(/situacao=/);
@@ -106,32 +109,32 @@ for (const largura of [390, 1280]) {
 
     await expect(painel).toHaveCount(0);
     await expect(botao(page)).toBeFocused();
-    await expect(page).toHaveURL(/situacao=A_VENCER(%2C|,)VENCIDA(%2C|,)PAGA/);
-    await expect(page).toHaveURL(/de=2026-10-01/);
+    await expect(page).toHaveURL(/situacao=CANCELADA(%2C|,)CONTESTADA/);
+    await expect(page).toHaveURL(/emissaoDe=2026-09-01/);
     // O endereço muda antes de o pedido sair: espera o pedido novo, que tem de levar tudo de uma vez.
-    await expect.poll(() => pedidosDeCobrancas(pedidos).at(-1)!.busca.getAll('situacao')).toEqual(['A_VENCER', 'VENCIDA', 'PAGA']);
+    await expect.poll(() => pedidosDeCobrancas(pedidos).at(-1)!.busca.getAll('situacao')).toEqual(['CANCELADA', 'CONTESTADA']);
     const ultimo = pedidosDeCobrancas(pedidos).at(-1)!;
-    expect([ultimo.busca.get('de'), ultimo.busca.get('ate')]).toEqual(['2026-10-01', '2026-10-31']);
-    // Botão, chips e lista contam o mesmo: dois critérios (as duas situações são um só) e as 4 de outubro.
+    expect([ultimo.busca.get('emissaoDe'), ultimo.busca.get('emissaoAte')]).toEqual(['2026-09-01', '2026-09-30']);
+    // Botão, chips e lista contam o mesmo: dois critérios (as duas situações são um só) e as duas linhas.
     await expect(page.getByRole('button', { name: 'Filtros, 2 ligados' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: A vencer, Vencidas, Pagas' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Tirar filtro: Vencimento: / })).toBeVisible();
-    await expect(linhas(page)).toHaveCount(4);
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Canceladas, Contestadas' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Tirar filtro: Emissão: / })).toBeVisible();
+    await expect(linhas(page)).toHaveCount(2);
     await expect(page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' })).toHaveCount(0);
     await page.screenshot({ path: `${CAPTURAS}/depois-cobrancas-aplicado-${largura}.png`, fullPage: true });
 
-    // Pagamento a partir de 01/10: a cobrança sem data de pagamento sai; só a paga fica.
+    // Pagamento a partir de 01/10: a cobrança sem data de pagamento sai; só a contestada fica.
     await abrirPainel(page);
     await data(painelDe(page), 'Pagamento', 'De').fill('01/10/2026');
     await painelDe(page).getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
     await expect(linhas(page)).toHaveCount(1);
-    await expect(page.getByText('Elis Teste').first()).toBeVisible();
+    await expect(page.getByText('Helena Teste').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Filtros, 3 ligados' })).toBeVisible();
 
     // Lista vazia não esconde as condições: os chips continuam e o "Limpar filtros" da página limpa todos, a busca fica.
     await page.getByRole('textbox', { name: 'Buscar' }).fill('ninguem');
     await expect(page.getByText('Nenhuma cobrança nesta lista')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: A vencer, Vencidas, Pagas' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Canceladas, Contestadas' })).toBeVisible();
     await page.getByRole('button', { name: 'Limpar filtros aplicados' }).click();
     await expect(page.getByRole('button', { name: 'Filtros, nenhum ligado' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Buscar' })).toHaveValue('ninguem');
@@ -145,7 +148,7 @@ for (const largura of [390, 1280]) {
       const painel = await abrirPainel(page);
       // Abre sempre com o que está aplicado (nada), não com o rascunho descartado da vez anterior.
       await nadaMarcado(painel, 'Situação');
-      await marcar(page, painel, 'Situação', 'Todas', ['Pagas']);
+      await marcar(page, painel, 'Situação', 'Todas', ['Canceladas']);
       await como(painel);
       await expect(painel).toHaveCount(0);
       await expect(botao(page)).toBeFocused();
@@ -206,7 +209,7 @@ test('Cobranças: seleção em lote antes de filtrar; Cancelar e os mesmos filtr
   await expect(page.getByText('4 cobranças selecionadas')).toBeVisible();
 
   let painel = await abrirPainel(page);
-  await marcar(page, painel, 'Situação', 'Todas', ['Pagas']);
+  await marcar(page, painel, 'Situação', 'Todas', ['Canceladas']);
   await painel.getByRole('button', { name: 'Cancelar' }).click();
   await expect(page.getByText('4 cobranças selecionadas')).toBeVisible();
 
@@ -216,7 +219,7 @@ test('Cobranças: seleção em lote antes de filtrar; Cancelar e os mesmos filtr
   await expect(page.getByText('4 cobranças selecionadas')).toBeVisible();
 
   painel = await abrirPainel(page);
-  await marcar(page, painel, 'Situação', 'Todas', ['A vencer', 'Vencidas']);
+  await marcar(page, painel, 'Situação', 'Todas', ['Canceladas', 'Contestadas']);
   await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
   await expect(page.getByText('As 4 cobranças marcadas saíram da seleção porque os filtros mudaram.')).toBeVisible();
   await expect(page.getByText('4 cobranças selecionadas')).toHaveCount(0);
@@ -232,22 +235,22 @@ test('Cobranças (B3): reabrir logo depois de Aplicar não copia o valor antigo 
   });
   const { naoTratadas, errosDaPagina } = await abrirCobrancas(page, 1280);
   const painel = await abrirPainel(page);
-  await marcar(page, painel, 'Situação', 'Todas', ['Pagas']);
+  await marcar(page, painel, 'Situação', 'Todas', ['Canceladas']);
   await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
   await expect(painel).toHaveCount(0);
   // Toque durante a aplicação pendente: não abre (abriria com "Todas" e o filtro cairia na entrada da folha nova).
   await botao(page).click();
-  await expect(page).toHaveURL(/situacao=PAGA/);
+  await expect(page).toHaveURL(/situacao=CANCELADA/);
   await expect(painelDe(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Filtros, 1 ligado' })).toBeVisible();
 
   // Depois de aplicado, abre com o valor novo; Cancelar não leva o endereço de volta ao antigo.
   const outra = await abrirPainel(page);
-  await expect(outra.getByRole('group', { name: 'Situação' }).getByRole('button', { name: 'Pagas', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(outra.getByRole('group', { name: 'Situação' }).getByRole('button', { name: 'Canceladas', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await outra.getByRole('button', { name: 'Cancelar' }).click();
   await expect(outra).toHaveCount(0);
   await page.waitForTimeout(600); // o voltar atrasado (300 ms) do Cancelar já passou
-  await expect(page).toHaveURL(/situacao=PAGA/);
+  await expect(page).toHaveURL(/situacao=CANCELADA/);
   await expect(page.getByRole('button', { name: 'Filtros, 1 ligado' })).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -280,7 +283,6 @@ for (const largura of LARGURAS) {
     const { errosDaPagina } = await abrirCobrancas(page, largura, { preferencias: { tema: 'ESCURO' } });
     await page.screenshot({ path: `${CAPTURAS}/depois-cobrancas-pagina-${largura}.png` });
     const painel = await abrirPainel(page);
-    await painel.getByRole('radiogroup', { name: 'Vencimento' }).getByRole('radio', { name: 'Escolher período' }).click();
     await page.screenshot({ path: `${CAPTURAS}/depois-cobrancas-painel-topo-${largura}.png` });
     await rolarPainel(painel, 'fim');
     await page.screenshot({ path: `${CAPTURAS}/depois-cobrancas-painel-fim-${largura}.png` });
@@ -316,7 +318,7 @@ for (const { nome, abertura } of TEMAS) for (const largura of [1280, 390]) {
     const painel = await abrirPainel(page);
     await painel.getByRole('radiogroup', { name: 'Responsável' }).getByRole('radio', { name: 'Meus' }).click();
     await page.screenshot({ path: `${CAPTURAS}/depois-cobrancas-${nome}-${largura}.png` });
-    await painel.getByRole('group', { name: 'Situação' }).getByRole('button', { name: 'Pagas', exact: true }).click();
+    await painel.getByRole('group', { name: 'Situação' }).getByRole('button', { name: 'Canceladas', exact: true }).click();
     await page.screenshot({ path: `${CAPTURAS}/depois-cobrancas-${nome}-lista-${largura}.png` });
     expect(errosDaPagina).toEqual([]);
   });
@@ -336,29 +338,28 @@ for (const largura of [390, 1280]) {
 // Período incompleto no painel (M1): o que foi digitado nunca é ignorado em silêncio; o intervalo aberto que as Cobranças
 // já aceitam (só De ou só Até) continua valendo.
 for (const largura of [390, 1280]) {
-  test(`Cobranças em ${largura}px: vencimento com a data final pela metade segura o Aplicar no campo dela; só o De vale`, async ({ page }) => {
+  test(`Cobranças em ${largura}px: emissão com a data final pela metade segura o Aplicar no campo dela; só o De vale`, async ({ page }) => {
     const { pedidos, naoTratadas, errosDaPagina } = await abrirCobrancas(page, largura, { preferencias: { tema: 'ESCURO' } });
     const painel = await abrirPainel(page);
-    await painel.getByRole('radiogroup', { name: 'Vencimento' }).getByRole('radio', { name: 'Escolher período' }).click();
-    await data(painel, 'Vencimento entre', 'De').fill('01/10/2026');
-    await data(painel, 'Vencimento entre', 'Até').fill('3/10');
+    await data(painel, 'Emissão', 'De').fill('01/10/2026');
+    await data(painel, 'Emissão', 'Até').fill('3/10');
     await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
     await expect(painel).toBeVisible();
     await expect(painel.getByText('Corrija o campo marcado para aplicar os filtros.')).toBeVisible();
-    await expect(data(painel, 'Vencimento entre', 'Até')).toHaveAttribute('aria-invalid', 'true');
-    await expect(data(painel, 'Vencimento entre', 'De')).toHaveAttribute('aria-invalid', 'false');
-    await expect(data(painel, 'Vencimento entre', 'Até')).toBeFocused();
+    await expect(data(painel, 'Emissão', 'Até')).toHaveAttribute('aria-invalid', 'true');
+    await expect(data(painel, 'Emissão', 'De')).toHaveAttribute('aria-invalid', 'false');
+    await expect(data(painel, 'Emissão', 'Até')).toBeFocused();
     await expect(painel.getByText('Complete a data (DD/MM/AAAA) ou apague.')).toBeVisible();
     await page.screenshot({ path: `${CAPTURAS}/a-cobrancas-periodo-incompleto-${largura}.png` });
 
-    // Apagado o Até, o intervalo aberto vale: vencimento a partir de 01/10.
-    await data(painel, 'Vencimento entre', 'Até').fill('');
+    // Apagado o Até, o intervalo aberto vale: emissão a partir de 01/10.
+    await data(painel, 'Emissão', 'Até').fill('');
     await expect(painel.getByText(/Corrija o/)).toHaveCount(0);
     await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
     await expect(painel).toHaveCount(0);
-    await expect(page).toHaveURL(/de=2026-10-01/);
-    expect(pedidosDeCobrancas(pedidos).at(-1)!.busca.has('ate')).toBe(false);
-    await expect(page.getByRole('button', { name: 'Tirar filtro: Vencimento: a partir de 01/10/2026' })).toBeVisible();
+    await expect(page).toHaveURL(/emissaoDe=2026-10-01/);
+    expect(pedidosDeCobrancas(pedidos).at(-1)!.busca.has('emissaoAte')).toBe(false);
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Emissão: a partir de 01/10/2026' })).toBeVisible();
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -385,7 +386,7 @@ async function chegarPelaFicha(page: Page, largura: number, tema: 'ESCURO' | 'CL
     contratacoes: [{ ...CONTRATACAO }],
     cobrancas: [
       cobranca('6', ALUNO.nome, DO_ALUNO),
-      cobranca('7', ALUNO.nome, { ...DO_ALUNO, situacao: 'PAGA', vencida: false, diasDeAtraso: null, pagoEm: '2026-10-12', forma: 'PIX_DIRETO', provedor: 'MANUAL', versao: 1 }),
+      cobranca('7', ALUNO.nome, { ...DO_ALUNO, situacao: 'CONTESTADA', vencida: false, diasDeAtraso: null, pagoEm: '2026-10-12', forma: 'PIX_DIRETO', provedor: 'MANUAL', versao: 1 }),
       { ...BRUNA },
     ],
   });
@@ -417,7 +418,7 @@ for (const largura of [1280, 390]) {
     let painel = await abrirPainel(page);
     await expect(painel.getByLabel(`Aluno: ${ALUNO.nome}`)).toBeVisible();
     await page.screenshot({ path: `${CAPTURAS}/a-cobrancas-painel-com-aluno-escuro-${largura}.png` });
-    await marcar(page, painel, 'Situação', 'Todas', ['Pagas']);
+    await marcar(page, painel, 'Situação', 'Todas', ['Contestadas']);
     await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
     await expect(page.getByRole('button', { name: 'Filtros, 1 ligado' })).toBeVisible();
     await expect(linhas(page)).toHaveCount(1);
@@ -433,9 +434,9 @@ for (const largura of [1280, 390]) {
 
     // "Limpar filtros" do painel também.
     painel = await abrirPainel(page);
-    await marcar(page, painel, 'Situação', 'Todas', ['Pagas']);
+    await marcar(page, painel, 'Situação', 'Todas', ['Contestadas']);
     await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
-    await expect(page).toHaveURL(/situacao=PAGA/);
+    await expect(page).toHaveURL(/situacao=CONTESTADA/);
     painel = await abrirPainel(page);
     await painel.getByRole('button', { name: 'Limpar filtros' }).click();
     await expect(painel.getByLabel(`Aluno: ${ALUNO.nome}`)).toBeVisible();
@@ -445,9 +446,7 @@ for (const largura of [1280, 390]) {
     expect(pedidosDeCobrancas(pedidos).at(-1)!.busca.get('alunoId')).toBe(ALUNO_FINANCEIRO_ID);
 
     // "Ver cobranças de todos os alunos" tira só o aluno: o critério escolhido fica.
-    painel = await abrirPainel(page);
-    await marcar(page, painel, 'Situação', 'Todas', ['A vencer', 'Vencidas']);
-    await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
+    await page.getByRole('radio', { name: 'A receber' }).click();
     await expect(linhas(page)).toHaveCount(1);
     await faixa.getByRole('button', { name: 'Ver cobranças de todos os alunos' }).focus();
     await page.keyboard.press('Enter');
@@ -458,7 +457,7 @@ for (const largura of [1280, 390]) {
     await expect(page).toHaveURL(/situacao=A_VENCER(%2C|,)VENCIDA/);
     await expect.poll(() => pedidosDeCobrancas(pedidos).at(-1)!.busca.has('alunoId')).toBe(false);
     expect(pedidosDeCobrancas(pedidos).at(-1)!.busca.getAll('situacao')).toEqual(['A_VENCER', 'VENCIDA']);
-    await expect(page.getByRole('button', { name: 'Filtros, 1 ligado' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filtros, nenhum ligado' })).toBeVisible();
     await expect(linhas(page)).toHaveCount(2);
     expect(errosDaPagina).toEqual([]);
   });

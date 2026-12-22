@@ -13,6 +13,7 @@ import { Campo } from '../../ui/Campo';
 import { CampoNumerico } from '../../ui/Campos';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { acaoMoverPara } from '../acoesDeMover';
 import { FolhaDeAcoes, type AcaoDoMenu } from '../FolhaDeAcoes';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 import { rotuloSalvarComo } from '../planejamento/modelos';
@@ -34,6 +35,10 @@ interface Props {
   comProblema: boolean;
   aoMudar: (s: Sessao) => void;
   aoMover: (delta: -1 | 1) => void;
+  /** "Mover para…" do ⋯: muda só a ordem das sessões, como o arraste (o dia fixo vai junto). */
+  aoMoverPara: (para: number) => void;
+  /** O nome de cada sessão do plano, na ordem. */
+  nomes: readonly string[];
   aoRemover: () => void;
   removivel?: boolean;
   aoSalvarModelo?: () => void;
@@ -74,7 +79,7 @@ interface Props {
  * A sessão selecionada do plano (um dia). Cabeçalho (proposta de 27/11): o nome e, embaixo, "Segunda · Treino · 7
  * exercícios · 23 séries · 16 de trabalho"; as ações juntas à direita: "Editar sessão" (secundário; abre nome, dia, tipo
  * e observação logo abaixo da faixa, recolhido quando a sessão já tem nome; o nome acessível diz se há observação),
- * ⋯ ("Mover sessão para antes/depois", com mais de uma sessão, e "Salvar como dia de treino") e "Excluir sessão" (perigo). Embaixo, os
+ * ⋯ ("Mover sessão para antes/depois" e "Mover para…", com mais de uma sessão, e "Salvar como dia de treino") e "Excluir sessão" (perigo). Embaixo, os
  * exercícios e, no fim, adicionar exercício, cardio, modelos e criar grupo. A sessão não tem moldura, só a faixa do título.
  */
 export function CartaoSessao(p: Props) {
@@ -93,6 +98,7 @@ export function CartaoSessao(p: Props) {
   const acoesDoMenu = [
     p.posicao > 0 ? { rotulo: 'Mover sessão para antes', detalhe: 'Troca de lugar com a sessão anterior.', Icone: ArrowLeft, aoTocar: () => p.aoMover(-1) } : null,
     p.posicao < p.total - 1 ? { rotulo: 'Mover sessão para depois', detalhe: 'Troca de lugar com a sessão seguinte.', Icone: ArrowRight, aoTocar: () => p.aoMover(1) } : null,
+    acaoMoverPara(p),
     p.aoSalvarModelo ? { rotulo: rotuloSalvarComo('SESSAO_TREINO'), detalhe: 'Guarda uma cópia no Planejamento.', Icone: Save, aoTocar: p.aoSalvarModelo } : null,
   ].filter((a) => a !== null);
   // "Excluir sessão" (26/11): botão de perigo ao lado do ⋯, como "Excluir seção" na mobilidade; no editor de sessão única (modelo de sessão) não há.

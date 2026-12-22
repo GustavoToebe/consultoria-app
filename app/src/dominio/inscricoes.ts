@@ -25,9 +25,10 @@ import type {
   PropostaInscricao,
   SituacaoInscricao,
   TipoEventoInscricao,
+  CriarInscricaoManualRequest,
 } from '../api/inscricoesTipos';
 import type { ConteudoQuestionario, OpcaoQuestionario, RespostasAtualizacao } from '../api/tipos';
-import { centavosDaTela, inteiroComMilhar, SEM_DADO } from './formatos';
+import { centavosDaTela, centavosParaTela, inteiroComMilhar, SEM_DADO, somarDias } from './formatos';
 import { LINK_DE_ENTRADA_DO_ALUNO, TAMANHO_DO_CODIGO } from './otpAluno';
 import { erroDoUsuarioDaRede } from './redesSociais';
 import { NAO_SE_APLICA, textoDaResposta } from './atualizacaoQuestionario';
@@ -46,7 +47,7 @@ export type TipoDeSelo = 'sucesso' | 'atencao' | 'perigo' | 'neutro';
 export const LIMITES_INSCRICAO = {
   nome: 120, email: 254, instagram: 200, objetivo: 500, texto: 2000, nota: 2000,
   motivoDetalhe: 300, motivoReabertura: 200, condicoes: 500, planoNome: 120, retorno: 200,
-  modeloNome: 60, modeloTexto: 1000,
+  modeloNome: 60, modeloTexto: 1000, notaInicial: 1000,
 } as const;
 
 /** `GET /inscricoes/configuracao` responde 404 sem formulário de inscrição padrão (a API não devolve mais "desligado"). */
@@ -535,17 +536,33 @@ export const VARIAVEIS_DA_MENSAGEM: { chave: string; descricao: string }[] = [
   { chave: '{primeiro_nome}', descricao: 'primeiro nome da pessoa' },
   { chave: '{consultoria}', descricao: 'nome da consultoria' },
   { chave: '{plano}', descricao: 'plano da proposta' },
+  { chave: '{valor}', descricao: 'valor da proposta' },
 ];
+
+/**
+ * O que cada variável vira nesta inscrição. Plano: o da proposta ou, sem ele, o que a pessoa escolheu (ou escreveu em
+ * "Outro") na página. Valor: o proposto ou, sem ele, o de referência. Sem dado, `null`: a variável fica no texto como pendente.
+ */
+export function valoresDaMensagem(d: { nome: string; proposta: PropostaInscricao; planoComercialNome: string | null; planoOutroTexto?: string | null }, consultoria: string | null) {
+  const centavos = d.proposta.valorCentavos ?? d.proposta.valorReferenciaCentavos;
+  return {
+    primeiroNome: primeiroNome(d.nome),
+    consultoria,
+    plano: d.proposta.planoNome ?? d.planoComercialNome ?? d.planoOutroTexto ?? null,
+    valor: centavos === null ? null : centavosParaTela(centavos),
+  };
+}
 
 /**
  * Troca as variáveis do modelo. Variável sem valor fica no texto e entra em `faltando` (assim como qualquer `{...}`
  * desconhecido): a mensagem só pode ser copiada ou aberta no WhatsApp sem nada faltando.
  */
-export function mensagemComVariaveis(texto: string, valores: { primeiroNome?: string | null; consultoria?: string | null; plano?: string | null }): { texto: string; faltando: string[] } {
+export function mensagemComVariaveis(texto: string, valores: { primeiroNome?: string | null; consultoria?: string | null; plano?: string | null; valor?: string | null }): { texto: string; faltando: string[] } {
   const mapa: Record<string, string | null | undefined> = {
     primeiro_nome: valores.primeiroNome?.trim(),
     consultoria: valores.consultoria?.trim(),
     plano: valores.plano?.trim(),
+    valor: valores.valor?.trim(),
   };
   const trocado = texto.replace(/\{([^{}]*)\}/g, (inteiro, nome: string) => {
     const valor = mapa[nome.trim()];
@@ -590,7 +607,7 @@ const rotuloDeCodigo = (codigo: string | null): string => {
 export function textoDoEvento(e: Pick<EventoInscricao, 'tipo' | 'de' | 'para' | 'motivo' | 'detalhe'>): string {
   const comDetalhe = (base: string) => (e.detalhe ? `${base}: ${e.detalhe}` : base);
   switch (e.tipo) {
-    case 'CRIADA': return 'Inscrição recebida';
+    case 'CRIADA': return e.detalhe ?? 'Inscrição recebida';
     case 'ETAPA': return `Etapa: ${rotuloDeCodigo(e.de)} → ${rotuloDeCodigo(e.para)}`;
     case 'RESPONSAVEL': return `Responsável: ${e.detalhe ?? 'Sem responsável'}`;
     case 'PAGAMENTO': return `Pagamento: ${rotuloDeCodigo(e.de)} → ${rotuloDeCodigo(e.para)}`;
@@ -759,6 +776,25 @@ export function seloDoRetorno(data: string, hoje: string): { texto: string; tipo
   if (data < hoje) return { texto: 'Atrasado', tipo: 'perigo' };
   if (data === hoje) return { texto: 'Hoje', tipo: 'atencao' };
   return null;
+}
+
+/** Atalhos da data no formulário do retorno, em dias a partir de hoje (Brasília). */
+export const ATALHOS_DO_RETORNO: readonly { rotulo: string; dias: number }[] = [
+  { rotulo: 'Hoje', dias: 0 }, { rotulo: 'Amanhã', dias: 1 }, { rotulo: '+ 3 dias', dias: 3 }, { rotulo: '+ 7 dias', dias: 7 },
+];
+
+/** Atalhos do próximo passo, logo depois de concluir um retorno. */
+export const ATALHOS_DO_PROXIMO: readonly { rotulo: string; dias: number }[] = [
+  { rotulo: '+ Amanhã', dias: 1 }, { rotulo: '+ 3 dias', dias: 3 }, { rotulo: '+ 7 dias', dias: 7 },
+];
+
+/**
+ * O próximo retorno a partir do concluído: o mesmo texto e o mesmo responsável, daqui a `dias`. Quem saiu da equipe não
+ * passa adiante (a API recusaria); com a equipe ainda sem carregar, vai o de antes.
+ */
+export function proximoRetorno(anterior: { descricao: string; responsavelId: string | null }, hoje: string, dias: number, equipe: readonly { id: string }[]) {
+  const fora = equipe.length > 0 && !equipe.some((r) => r.id === anterior.responsavelId);
+  return { descricao: anterior.descricao, data: somarDias(hoje, dias), responsavelId: fora ? null : anterior.responsavelId };
 }
 
 // ---- Proposta ----
@@ -939,4 +975,51 @@ export function avisosDaAprovacao(a: Pick<AprovacaoResponse, 'emailEmUso' | 'ace
   else if (!a.acessoLiberado) avisos.push('O aluno ficou sem acesso: faltou o e-mail. Informe o e-mail na ficha para liberar o acesso.');
   if (pediuAnamnese && !a.anamneseId) avisos.push('A anamnese não foi enviada. Envie pela ficha do aluno.');
   return avisos;
+}
+
+// ---- Cadastro à mão (quem chega fora do link) ----
+
+export interface CadastroManual {
+  nome: string;
+  whatsapp: string;
+  email: string;
+  instagram: string;
+  origem: Origem | '';
+  situacaoInicial: 'NOVA' | 'EM_CONTATO';
+  responsavelId: string;
+  objetivo: string;
+  notaInicial: string;
+}
+
+export const CADASTRO_MANUAL_VAZIO: CadastroManual = {
+  nome: '', whatsapp: '', email: '', instagram: '', origem: '', situacaoInicial: 'NOVA', responsavelId: '', objetivo: '', notaInicial: '',
+};
+
+/** Erros por campo antes de salvar (vazio = pode salvar); só nome e WhatsApp são obrigatórios. */
+export function errosDoCadastroManual(d: CadastroManual): Record<string, string> {
+  const erros: Record<string, string> = {};
+  if (d.nome.trim().length < 2) erros.nome = 'Informe o nome com pelo menos 2 letras.';
+  if (!d.whatsapp.trim()) erros.whatsapp = 'Informe o WhatsApp com DDD.';
+  else if (erroDoTelefonePais(d.whatsapp)) erros.whatsapp = 'WhatsApp inválido. Informe o DDD e o número.';
+  if (d.email.trim() && !emailValido(d.email.trim())) erros.email = 'E-mail inválido.';
+  const instagram = d.instagram.trim() ? erroDoUsuarioDaRede('instagram', d.instagram.trim()) : null;
+  if (instagram) erros.instagram = instagram;
+  return erros;
+}
+
+/** O corpo do `POST /inscricoes`: aparado, vazio vira nulo; responsável fora da lista da equipe = quem cadastra (nulo). */
+export function corpoDoCadastroManual(d: CadastroManual, equipe: readonly { id: string }[], pedidoId: string): CriarInscricaoManualRequest {
+  const texto = (v: string) => v.trim() || null;
+  return {
+    pedidoId,
+    nome: d.nome.trim(),
+    whatsapp: d.whatsapp.trim(),
+    email: texto(d.email),
+    instagram: texto(d.instagram),
+    origem: d.origem || null,
+    responsavelId: equipe.some((r) => r.id === d.responsavelId) ? d.responsavelId : null,
+    situacaoInicial: d.situacaoInicial,
+    objetivo: texto(d.objetivo),
+    notaInicial: texto(d.notaInicial),
+  };
 }

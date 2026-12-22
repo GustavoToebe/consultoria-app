@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Download } from 'lucide-react-native';
+import { CircleCheck, Clock, Download, Hash, List, TriangleAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { painelFinanceiro } from '../../api/rotas';
+import { REGRAS_DOS_SEGMENTOS } from '../../dominio/atalhosDeCobrancas';
 import { hojeEmBrasilia, periodoDoMes } from '../../dominio/financeiro';
 import { podeChamarApi } from '../../dominio/permissoes';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -20,6 +21,7 @@ import { Abas } from '../../ui/Abas';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { useSaidaGuardada } from '../../ui/GuardaDeSaida';
+import { comIcones } from '../../ui/ListaComIcones';
 import { Tela } from '../../ui/Tela';
 import { useCarregar } from '../../ui/useCarregar';
 
@@ -34,6 +36,9 @@ const ABAS: { valor: Aba; rotulo: string }[] = [
   // Formas de recebimento (Pix, link próprio, Manual) e, com o módulo da InfinitePay ligado, a conta InfinitePay.
   { valor: 'recebimento', rotulo: 'Recebimento' },
 ];
+
+/** Um ícone por regra do ⓘ em Cobranças. */
+const ICONES_DOS_SEGMENTOS = [Clock, TriangleAlert, CircleCheck, List, Hash] as const;
 
 /**
  * Financeiro: o que os alunos pagam ao treinador (planos comerciais, cobranças, painel e lançamentos avulsos). Só com
@@ -66,7 +71,9 @@ export default function FinanceiroDoTreinador() {
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
       <Cabecalho titulo="Financeiro" mostrarMarca="celular"
         descricao="O que os seus alunos pagam a você: planos, cobranças e recebimentos. O aluno vê o plano e as cobranças na Conta dele. O app não recebe nem guarda dinheiro."
-        acoes={pode('FINANCEIRO_LER') && podeChamarApi('/financeiro/exportacao', soAlunosProprios) ? <Botao rotulo="Exportar CSV" tipo="secundario" Icone={Download} aoTocar={() => setExportando(true)} /> : undefined} />
+        // Em Cobranças o ⓘ diz a regra de cada segmento, e o "Exportar CSV" mora na linha dos filtros (exporta o filtrado; 21/12).
+        descricaoEmLista={aba === 'cobrancas' ? comIcones(REGRAS_DOS_SEGMENTOS, ICONES_DOS_SEGMENTOS) : undefined}
+        acoes={aba !== 'cobrancas' && pode('FINANCEIRO_LER') && podeChamarApi('/financeiro/exportacao', soAlunosProprios) ? <Botao rotulo="Exportar CSV" tipo="secundario" Icone={Download} aoTocar={() => setExportando(true)} /> : undefined} />
       {/* Ativação manual, como na ficha do aluno: com a pergunta de saída, a aba que recebe o foco de volta (Continuar editando)
           não pode trocar sozinha e perguntar de novo. */}
       <Abas abas={ABAS} ativa={aba} aoMudar={setAba} ativacao="manual" vao={espaco(3)}>

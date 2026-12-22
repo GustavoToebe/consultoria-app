@@ -1,0 +1,63 @@
+package br.com.treinos.api.agente.identidade;
+
+import br.com.treinos.api.agente.ExigeAgente;
+import br.com.treinos.api.security.UsuarioAutenticado;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Preferências que o assistente lembra, por consultoria: quem edita treino, dieta ou a marca as gerencia. */
+@RestController
+@ExigeAgente
+public class AgentePreferenciasController {
+
+    public record PreferenciaRequest(String categoria, @NotBlank @Size(max = MemoriaDoAgente.TEXTO_MAXIMO) String texto) {
+    }
+
+    private static final String PERMISSAO = "hasAuthority('PERM_TREINO_ALTERAR') or hasAuthority('PERM_DIETA_ALTERAR') "
+            + "or hasAuthority('PERM_MARCA_ALTERAR')";
+
+    private final MemoriaDoAgente memoria;
+
+    public AgentePreferenciasController(MemoriaDoAgente memoria) {
+        this.memoria = memoria;
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @GetMapping("/agente/preferencias")
+    public List<MemoriaDoAgente.Preferencia> listar() {
+        return memoria.preferencias();
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @PostMapping("/agente/preferencias")
+    public MemoriaDoAgente.Preferencia criar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid PreferenciaRequest corpo) {
+        return memoria.guardar(corpo.categoria(), corpo.texto(), eu.usuarioId());
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @PutMapping("/agente/preferencias/{id}")
+    public MemoriaDoAgente.Preferencia alterar(@PathVariable UUID id, @RequestBody @Valid PreferenciaRequest corpo) {
+        return memoria.alterar(id, corpo.categoria(), corpo.texto());
+    }
+
+    @PreAuthorize(PERMISSAO)
+    @DeleteMapping("/agente/preferencias/{id}")
+    public ResponseEntity<Void> apagar(@PathVariable UUID id) {
+        memoria.apagar(id);
+        return ResponseEntity.noContent().build();
+    }
+}

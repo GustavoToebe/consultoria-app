@@ -7,9 +7,12 @@ export interface Faixa {
 
 /**
  * Deslocamento para `caixa` ficar inteira dentro de `vista` (com `folga` de cada lado, a largura do esmaecido), preso
- * entre 0 e o fim do conteúdo (`total`); `null` se ela já está à vista. Aba mais larga que a vista alinha pelo começo.
+ * entre 0 e o fim do conteúdo (`total`); `null` se ela já está à vista. Aba que só cabe sem a folga fica no meio; mais larga
+ * que a vista, alinha pelo começo.
  */
-export function deslocamentoParaVer(caixa: Faixa, vista: Faixa, folga: number, total: number): number | null {
+export function deslocamentoParaVer(caixa: Faixa, vista: Faixa, folgaPedida: number, total: number): number | null {
+  const sobra = (vista.largura - caixa.largura) / 2;
+  const folga = sobra >= 0 ? Math.min(folgaPedida, sobra) : folgaPedida;
   const inicio = caixa.x - folga;
   const fim = caixa.x + caixa.largura + folga;
   const fimDaVista = vista.x + vista.largura;

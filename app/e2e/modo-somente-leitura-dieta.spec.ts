@@ -58,6 +58,7 @@ const abrirConfiguracao = (page: Page) => page.getByRole('button', { name: /^Con
 
 async function semEscrita(page: Page) {
   await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByTestId('alca-de-arraste')).toHaveCount(0);
   for (const nome of [/^Adicionar/, /^Excluir/, /^Mais ações/, /^Arrastar/, /^Salvar/, /^Publicar/, /^Validar/, /^Desfazer/, /^Novo alimento/, /^Item manual/, /^Nova opção/, /^Nova variação/, /^Modelos prontos/]) {
     await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
   }
@@ -72,8 +73,9 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
       // A estrutura do editor: lista à esquerda em duas colunas; empilhado, sem ela.
       await expect(page.getByTestId('coluna-lista-dieta')).toHaveCount(largura >= 1024 ? 1 : 0);
-      // A Configuração do plano do editor, recolhida, com os valores dela como texto.
-      await expect(page.getByText('Objetivo fictício', { exact: true })).toHaveCount(0);
+      // A Configuração do plano do editor, recolhida com o resumo em chips; aberta, os valores dela como texto.
+      await expect(page.getByTestId('resumo-da-configuracao').getByText('Objetivo fictício', { exact: true })).toBeVisible();
+      await expect(page.getByText('3 L por dia', { exact: true })).toHaveCount(0);
       await abrirConfiguracao(page);
       await expect(page.getByText('Objetivo fictício', { exact: true })).toBeVisible();
       await expect(page.getByText('3 L por dia', { exact: true })).toBeVisible();
@@ -129,7 +131,9 @@ for (const largura of [390, 1280]) {
     test('dieta por dia: as variações em abas, cada uma com o total e as refeições dela', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, SO_VER, detalhe(POR_DIA));
       await abrirConfiguracao(page);
-      await expect(page.getByText('2 variações por dia', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('bloco-da-configuracao').getByText('2 variações', { exact: true })).toBeVisible();
+      // Os dias só mostram de quem são (22/12): nada de passar dia.
+      await expect(page.getByRole('group', { name: 'Dias da semana e a variação de cada um' }).getByRole('button')).toHaveCount(0);
       await expect(page.getByRole('tab', { name: /^Dia de treino/ })).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByRole('heading', { name: 'Total do dia · Dia de treino' })).toBeVisible();
       // Sem vão entre o total e as refeições (o total depois das abas não herda a base de largura da linha do topo).

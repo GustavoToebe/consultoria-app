@@ -247,7 +247,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
   });
 }
 
-// ---- C59: "Data de início" fora do modelo de dieta; a dieta do aluno mantém o campo ----
+// ---- C59: "Data de início" fora do modelo de dieta; desde 22/12, também do editor da dieta do aluno (o valor gravado fica) ----
 
 const MODELO_DIETA: Receita = {
   id: MODELO_ID, tipo: 'PLANO_DIETA', origem: 'CONSULTORIA', nome: 'Dieta fictícia padrão', descricao: null, pastaId: null, ordem: 1, versao: 1,
@@ -256,7 +256,7 @@ const MODELO_DIETA: Receita = {
 };
 
 for (const largura of [390, 1280]) {
-  test(`modelo de dieta sem "Data de início" e dieta do aluno com o campo (${largura}px)`, async ({ page }) => {
+  test(`"Data de início" fora do modelo e do editor da dieta do aluno (o valor gravado continua indo) (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
       ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR'] })),
@@ -268,7 +268,8 @@ for (const largura of [390, 1280]) {
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /receitas/${MODELO_ID}`]: { corpo: MODELO_DIETA },
       [`PUT /receitas/${MODELO_ID}/conteudo`]: { corpo: { ...MODELO_DIETA, versao: 2 } },
-      [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
+      [`GET /planos-dieta/${PLANO_ID}`]: { corpo: { ...DETALHE, rascunho: { ...CONTEUDO, dataInicio: '2026-10-01' } } },
+      [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: { ...DETALHE, plano: { ...DETALHE.plano, versao: 2 } } },
     });
 
     // Modelo: o objetivo e o profissional ficam; a data de início não existe e a antiga não é regravada.
@@ -280,7 +281,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: 'Nome do modelo' })).toHaveCount(0);
     await page.getByRole('button', { name: /Configuração do plano/ }).click();
-    await expect(page.getByLabel('Profissional (opcional)')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Profissional \(opcional\): / })).toBeVisible();
     await expect(page.getByText('Data de início (opcional)')).toHaveCount(0);
     await page.getByLabel('Objetivo (opcional)').fill('Objetivo fictício');
     await page.getByRole('button', { name: 'Salvar modelo' }).click();
@@ -288,12 +289,19 @@ for (const largura of [390, 1280]) {
     const modelo = pedidos.find((p) => p.metodo === 'PUT' && p.caminho.endsWith('/conteudo'));
     expect((modelo?.corpo as { conteudo: ConteudoDieta }).conteudo.dataInicio).toBeNull();
 
-    // Dieta do aluno: o campo continua.
+    // Só sai da tela com a gravação assentada: com alteração pendente o navegador segura a troca de página.
+    await expect(page.getByText(/^Salvo( às .*)?$/).first()).toBeVisible();
+
+    // Dieta do aluno: sem o campo, mas o valor de antes vai no salvar.
     await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
     await page.getByRole('button', { name: /Configuração do plano/ }).click();
-    await expect(page.getByText('Data de início (opcional)')).toBeVisible();
-    await expect(page.getByLabel('Profissional (opcional)')).toBeVisible();
+    await expect(page.getByText(/Data de início/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Profissional \(opcional\): / })).toBeVisible();
+    await page.getByLabel('Objetivo (opcional)').fill('Objetivo fictício');
+    await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+    const doAluno = () => pedidos.find((p) => p.metodo === 'PUT' && p.caminho.endsWith('/rascunho'));
+    await expect.poll(() => (doAluno()?.corpo as { conteudo: ConteudoDieta } | undefined)?.conteudo.dataInicio).toBe('2026-10-01');
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

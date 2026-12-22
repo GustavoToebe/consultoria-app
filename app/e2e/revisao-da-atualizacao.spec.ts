@@ -743,7 +743,11 @@ for (const largura of [390, 1600]) {
     await expect(treino).toHaveAttribute('aria-selected', 'true');
     await voltarAoComeco(faixa);
     for (let i = 0; i < 5 && (await faixa.getByTestId('seta-direita').count()) > 0; i++) {
-      await faixa.getByTestId('seta-direita').click();
+      // Com a máquina carregada a rolagem suave do clique anterior pode terminar (e tirar a seta) no meio deste clique.
+      const seta = faixa.getByTestId('seta-direita');
+      await seta.click({ timeout: 3000 }).catch(async (erro) => {
+        if ((await seta.count()) > 0) throw erro;
+      });
       await page.waitForTimeout(350);
     }
     await expect(faixa.getByTestId('seta-direita')).toHaveCount(0);
@@ -998,7 +1002,7 @@ for (const largura of [390, 1280]) {
       caminho: `/treinador/atualizacoes/${ID}?situacao=PARA_REVISAR`,
       extra: {
         // A lista de onde o treinador veio: esta e a seguinte (a anterior do mesmo aluno, numa pasta antiga).
-        'GET /atualizacoes': { corpo: [{ id: ID, alunoId: ALUNO_ID, pastaId: PASTA_ID }, { id: ANTERIOR_ID, alunoId: ALUNO_ID, pastaId: ANTERIOR.pastaId }] },
+        'GET /atualizacoes/pagina': { corpo: { itens: [{ id: ID, alunoId: ALUNO_ID, pastaId: PASTA_ID }, { id: ANTERIOR_ID, alunoId: ALUNO_ID, pastaId: ANTERIOR.pastaId }], total: 2 } },
         [`GET /atualizacoes/${ANTERIOR_ID}`]: { corpo: ANTERIOR },
       },
     });
@@ -1022,7 +1026,7 @@ for (const largura of [390, 1280]) {
     await proxima.click();
     await expect(page).toHaveURL(new RegExp(`/treinador/atualizacoes/${ANTERIOR_ID}\\?situacao=PARA_REVISAR`));
     await expect(titulo).toHaveText(/Atualização 23\/10/);
-    expect(pedidos.some((p) => p.metodo === 'GET' && p.caminho === '/atualizacoes' && p.busca.get('situacao') === 'PARA_REVISAR')).toBe(true);
+    expect(pedidos.some((p) => p.metodo === 'GET' && p.caminho === '/atualizacoes/pagina' && p.busca.get('situacao') === 'PARA_REVISAR' && p.busca.get('ordem') === 'ENVIO')).toBe(true);
     // "Abrir pasta": a ficha do aluno com a pasta desta atualização (`?pastaId=`, que a ficha troca pela aba Planos ao abrir).
     const pedidoDaFicha = page.waitForURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?pastaId=${ANTERIOR.pastaId}`), { waitUntil: 'commit' });
     await pasta.click();
@@ -1035,7 +1039,7 @@ for (const largura of [390, 1280]) {
 test('cabeçalho: no fim da fila, "Próxima ›" dá lugar a "Nada mais para revisar" (1280px)', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280, 900, {
     caminho: `/treinador/atualizacoes/${ID}?situacao=PARA_REVISAR`,
-    extra: { 'GET /atualizacoes': { corpo: [{ id: ID, alunoId: ALUNO_ID, pastaId: PASTA_ID }] } },
+    extra: { 'GET /atualizacoes/pagina': { corpo: { itens: [{ id: ID, alunoId: ALUNO_ID, pastaId: PASTA_ID }], total: 1 } } },
   });
   await page.getByRole('button', { name: 'Abrir a próxima atualização da lista', exact: true }).click();
   await expect(page.getByText('Nada mais para revisar', { exact: true })).toBeVisible();

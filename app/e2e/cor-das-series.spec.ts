@@ -1,11 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import type { RegistroEnvio, Sessao } from '../src/api/tipos';
+import type { PainelAluno, RegistroEnvio, Sessao } from '../src/api/tipos';
 import { coresDaAcao, PALETA_DE_IDENTIFICACAO, PALETAS } from '../src/tema/tokens';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { linhaDaSerie } from './linhaDaSerie';
+import { pedirRegistroNasGuias } from './guias-com-registro';
 
 /**
  * Séries do treino pintadas (25/11) no montar e no executar, e a preferência "Cor das séries" (Ajustes do treinador e
@@ -130,8 +131,10 @@ test('tela do exercício (390) em Cor de ação: as séries na cor de ação, o 
   const s: Sessao = sessaoFalsa('cores', 'Treino das cores', 1, 1);
   const base = { repsMin: 6, repsMax: 8, descansoSegundos: null, esforco: null, tecnica: null, carga: null };
   s.exercicios[0] = { ...s.exercicios[0], uid: 'supino', nome: 'Supino de teste', series: [{ ...base, uid: 'aq', tipo: 'WARM_UP' }, { ...base, uid: 'back', tipo: 'BACK_OFF' }] };
+  const rotas = await sessaoDeAlunoComTreino(page, [s]);
+  pedirRegistroNasGuias((rotas['GET /aluno/painel'] as { corpo: PainelAluno }).corpo.treino);
   await simularApi(page, {
-    ...(await sessaoDeAlunoComTreino(page, [s])),
+    ...rotas,
     'POST /aluno/execucoes/lote': (p, route) => json(route, { resultados: (p.corpo as { registros: RegistroEnvio[] }).registros.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) }),
   });
   await page.goto('/aluno/sessao/cores/supino?data=2026-10-19');

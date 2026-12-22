@@ -73,9 +73,8 @@ for (const largura of [390, 1280]) {
       await esperarSelos(totaisDoCabecalho(page), TOTAIS_DA_SESSAO);
       // A linha corrida de antes ("Segunda · Treino · 7 exercícios · …") não existe mais.
       await expect(page.getByText(/· Treino · \d+ exercícios/)).toHaveCount(0);
-      // Em duas colunas o Resumo da sessão fica ao lado, com os mesmos selos; numa coluna, só no cabeçalho.
-      if (largura >= 1280) await esperarSelos(totaisDoResumo(page), TOTAIS_DA_SESSAO);
-      else await expect(totaisDoResumo(page)).toHaveCount(0);
+      // Abaixo da coluna própria do Resumo (1600 px de área) o resumo é compacto e não repete os totais do cabeçalho.
+      await expect(totaisDoResumo(page)).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -133,7 +132,7 @@ for (const largura of [390, 1280]) {
     for (const bloco of ['Séries de trabalho por grupo', 'Séries por tipo', 'Cardio']) await expect(cartao.getByText(bloco, { exact: true })).toBeVisible();
     // Entre o cartão "Plano" e as abas das sessões.
     const y = async (l: Locator) => (await l.boundingBox())?.y ?? NaN;
-    const plano = await y(page.getByRole('heading', { name: 'Plano', exact: true }));
+    const plano = await y(page.getByRole('heading', { name: 'Configuração do plano', exact: true }));
     const resumo = await y(page.getByRole('heading', { name: 'Resumo da semana' }));
     const abas = await y(page.getByRole('tab', { name: /Peito e tríceps/ }));
     expect(plano).toBeLessThan(resumo);
@@ -244,7 +243,7 @@ for (const [onde, editar] of [['editor', true], ['visualização', false]] as co
     // Mesma dieta todos os dias: o dia (471 kcal, o almoço com um item sem valor) × 7, média 471 por dia.
     const selos = page.getByRole('group', { name: 'Totais da semana da dieta', exact: true });
     for (const t of ['2 refeições', '5 itens', '471 kcal/dia']) await expect(selos.getByText(t, { exact: true })).toBeVisible();
-    await expect(cartao.getByRole('listitem', { name: 'Calorias na semana: 3297 kcal, 471 kcal/dia · parcial', exact: true })).toBeVisible();
+    await expect(cartao.getByRole('listitem', { name: 'Calorias na semana: 3.297 kcal, 471 kcal/dia · parcial', exact: true })).toBeVisible();
     await expect(cartao.getByText(/^Água: 21(,0)? L na semana \(3(,0)? L por dia\)$/)).toBeVisible();
     // Antes das Refeições.
     const y = async (l: Locator) => (await l.boundingBox())?.y ?? NaN;

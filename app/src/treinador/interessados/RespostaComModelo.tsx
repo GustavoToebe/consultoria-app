@@ -7,10 +7,10 @@ import { Linking, StyleSheet, View } from 'react-native';
 import type { AcaoDaMensagem, InscricaoDetalhe } from '../../api/inscricoesTipos';
 import { listarLayoutsAtivos, type LayoutDeEnvio } from '../../api/layouts';
 import { mensagemPreparada } from '../../api/rotas';
-import { centavosParaTela } from '../../dominio/formatos';
 import {
   mensagemComVariaveis,
-  primeiroNome,
+  VARIAVEIS_DA_MENSAGEM,
+  valoresDaMensagem,
   variaveisQueFaltam,
 } from '../../dominio/inscricoes';
 import { montarLinkWaMe, renderizarTags, tagsDesconhecidas } from '../../dominio/tagsDeLayout';
@@ -33,7 +33,7 @@ import { useCarregar } from '../../ui/useCarregar';
 /**
  * "Responder com modelo": escolhe um layout ativo de `INTERESSADO` (`WHATSAPP`), troca as tags
  * (`#PESSOA.PRIMEIRO_NOME#`, `#PESSOA.NOME#`, `#CONSULTORIA.NOME#`, `#PROPOSTA.PLANO#`, `#PROPOSTA.VALOR#`)
- * e mantém compatibilidade com variáveis antigas `{primeiro_nome}`/`{consultoria}`/`{plano}`.
+ * e as variáveis `{primeiro_nome}`, `{consultoria}`, `{plano}` e `{valor}` (`valoresDaMensagem`).
  */
 export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoRegistrar }: {
   visivel: boolean;
@@ -53,15 +53,14 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
   const [texto, setTexto] = useState('');
   const [registrando, setRegistrando] = useState<AcaoDaMensagem | null>(null);
 
-  const valorProposta = dados.proposta.valorCentavos !== null ? centavosParaTela(dados.proposta.valorCentavos) : '';
-  const valoresLegados = { primeiroNome: primeiroNome(dados.nome), consultoria, plano: dados.proposta.planoNome };
+  const valores = valoresDaMensagem(dados, consultoria);
   // Tag sem valor não entra: fica no texto e conta como faltando (como o `{plano}` antigo), em vez de sumir da frase.
   const valoresTags = Object.fromEntries(Object.entries({
-    '#PESSOA.PRIMEIRO_NOME#': primeiroNome(dados.nome),
+    '#PESSOA.PRIMEIRO_NOME#': valores.primeiroNome,
     '#PESSOA.NOME#': dados.nome,
     '#CONSULTORIA.NOME#': consultoria,
-    '#PROPOSTA.PLANO#': dados.proposta.planoNome,
-    '#PROPOSTA.VALOR#': valorProposta,
+    '#PROPOSTA.PLANO#': valores.plano,
+    '#PROPOSTA.VALOR#': valores.valor,
   }).filter(([, v]) => v?.trim()));
 
   const escolher = (id: string | null, lista: readonly LayoutDeEnvio[]) => {
@@ -72,7 +71,7 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
       return;
     }
     const comTags = renderizarTags(escolhido.conteudo, valoresTags);
-    setTexto(mensagemComVariaveis(comTags, valoresLegados).texto);
+    setTexto(mensagemComVariaveis(comTags, valores).texto);
   };
 
   const faltando = [...variaveisQueFaltam(texto), ...tagsDesconhecidas(texto, [])];
@@ -145,6 +144,7 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
           erro={faltando.length ? `Preencha: ${faltando.join(', ')}` : null} />
         <Texto variante="pequeno">
           Tags usadas automaticamente: #PESSOA.PRIMEIRO_NOME#, #PESSOA.NOME#, #CONSULTORIA.NOME#, #PROPOSTA.PLANO# e #PROPOSTA.VALOR#.
+          Também valem {VARIAVEIS_DA_MENSAGEM.map((v) => v.chave).join(', ')}.
           O app não envia nada: você copia ou abre o WhatsApp e manda.
         </Texto>
         {pode('LAYOUT_LER') ? (

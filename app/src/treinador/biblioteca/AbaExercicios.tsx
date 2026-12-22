@@ -56,12 +56,15 @@ const SOBRE_OS_EXERCICIOS: readonly ItemComIcone[] = [
   { icone: Archive, texto: 'Tirar da biblioteca não muda os planos que já usam o exercício.' },
 ];
 
-/** Exercícios da consultoria: lista, novo/editar (com vídeo) e inativar (planos já montados guardam a cópia). */
-export function AbaExercicios() {
+/**
+ * Exercícios da consultoria: lista, novo/editar (com vídeo) e inativar (planos já montados guardam a cópia). `buscaInicial`
+ * vem do endereço (`?busca=`): o "Abrir na Biblioteca" do catálogo já abre no exercício.
+ */
+export function AbaExercicios({ buscaInicial = '' }: { buscaInicial?: string }) {
   const area = useAreaDaTela();
   const { avisar } = useAviso();
   const { pode, usuario } = useSessao();
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useState(buscaInicial);
   const [pagina, setPagina] = useState(0);
   const [filtros, setFiltros] = useState<FiltrosDeExercicios>(SEM_FILTROS_DE_EXERCICIOS);
   const buscaAtrasada = useAtrasado(busca.trim());

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { CAMPOS_OBRIGATORIOS_DO_ENDERECO, ENDERECO_VAZIO, errosDoEndereco, type CampoDoEndereco, type EnderecoNoForm } from '../dominio/cadastroDoAluno';
-import { CamposDeEndereco, GRADE_A_PARTIR_DE, larguraDaCelula } from './CamposDeEndereco';
+import { CamposDeEndereco, GRADE_A_PARTIR_DE, GRADE_MEDIA_A_PARTIR_DE, larguraDaCelula } from './CamposDeEndereco';
 
 jest.mock('../api/rotas', () => ({ buscarCep: jest.fn() }));
 jest.mock('./Texto', () => ({ Texto: () => null }));
@@ -139,6 +139,19 @@ describe('CamposDeEndereco: grade, UF e obrigatórios', () => {
     for (const rotulo of Object.values(ROTULOS)) expect(larguraDe(rotulo)).toBeUndefined();
     await medir(GRADE_A_PARTIR_DE - 1);
     expect(StyleSheet.flatten(grade.props.style)?.flexDirection).toBeUndefined();
+    for (const rotulo of Object.values(ROTULOS)) expect(larguraDe(rotulo)).toBeUndefined();
+  });
+
+  it('com `gradeMedia`, entre as duas larguras: CEP 1 · Rua 3 / Número 1 · Complemento 3 / Bairro 4 / Cidade 3 · UF 1; antes disso, empilhado', async () => {
+    const { medir, larguraDe } = await montarCom({ gradeMedia: true });
+    for (const largura of [GRADE_MEDIA_A_PARTIR_DE, GRADE_A_PARTIR_DE - 1]) {
+      await medir(largura);
+      const esperado: [string, number][] = [['CEP *', 1], ['Rua, avenida… *', 3], ['Número *', 1], ['Complemento (opcional)', 3], ['Bairro (opcional)', 4], ['Cidade *', 3], ['UF *', 1]];
+      for (const [rotulo, n] of esperado) expect([rotulo, larguraDe(rotulo)]).toEqual([rotulo, larguraDaCelula(largura, n, 12)]);
+    }
+    await medir(GRADE_A_PARTIR_DE);
+    expect(larguraDe('Bairro (opcional)')).toBe(larguraDaCelula(GRADE_A_PARTIR_DE, 2, 12));
+    await medir(GRADE_MEDIA_A_PARTIR_DE - 1);
     for (const rotulo of Object.values(ROTULOS)) expect(larguraDe(rotulo)).toBeUndefined();
   });
 

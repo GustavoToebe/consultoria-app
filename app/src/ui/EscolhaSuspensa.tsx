@@ -119,7 +119,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
               <Bolinha cor={escolhida.cor} />
               <Texto style={[estilos.valor, estilos.encolhe]} cor={desabilitado ? inativo.texto : undefined} numberOfLines={linhasDoValor}>{texto}</Texto>
             </View>
-          ) : <Texto style={estilos.valor} cor={desabilitado ? inativo.texto : undefined} numberOfLines={linhasDoValor}>{texto}</Texto>}
+          ) : <Texto style={[estilos.valor, rotuloFora ? estilos.valorComRotuloFora : null]} cor={desabilitado ? inativo.texto : undefined} numberOfLines={linhasDoValor}>{texto}</Texto>}
         </View>
         <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
       </Pressable>}
@@ -156,6 +156,7 @@ function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes
   // A busca (ou, sem busca, a opção escolhida) já abre focada; o `autoFocus` sozinho perde para o foco que o `Modal`
   // põe no painel ao abrir.
   const [primeiroFoco] = useState(() => Math.max(destaqueInicial(visiveis, valor), 0));
+  const tentativasDeFoco = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;
     // Tenta de novo (30, 120 e 300 ms) enquanto o foco não pousou: uma lista que monta devagar (os países com bandeira) ou o `Modal`
@@ -166,6 +167,7 @@ function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes
       const el = alvo();
       if (el && ativo() !== el) el.focus?.();
     }, ms));
+    tentativasDeFoco.current = tentativas;
     return () => tentativas.forEach(clearTimeout);
   }, [semBusca, primeiroFoco]);
 
@@ -202,6 +204,8 @@ function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes
       }
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
       e.preventDefault();
+      // Quem já navega pelas setas não perde o foco para uma nova tentativa do foco inicial.
+      tentativasDeFoco.current.forEach(clearTimeout);
       const i = moverDestaque(atual, visiveis.length, e.key);
       setDestaque(i);
       (itens.current[i] as unknown as HTMLElement | null)?.focus?.();
@@ -285,6 +289,8 @@ const estilos = StyleSheet.create({
   botaoSoValor: { minHeight: ALVO_TOQUE },
   textos: { flex: 1, gap: 1 },
   valor: { fontFamily: fontes.semi, fontSize: 15 },
+  // Só o valor: o peso de um campo digitado, igual ao da `EscolhaEmFolha` ao lado.
+  valorComRotuloFora: { fontFamily: fontes.normal },
   comBolinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   encolhe: { flexShrink: 1 },
   bolinha: { width: 8, height: 8, borderRadius: 4 },

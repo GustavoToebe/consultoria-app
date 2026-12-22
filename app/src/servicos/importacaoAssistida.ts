@@ -260,6 +260,11 @@ export async function listarSessoes(): Promise<SessaoListaItem[]> {
   });
 }
 
+/** O texto selecionável de um PDF ou DOCX (mobilidade): sem sessão, sem IA e sem guardar o arquivo. */
+export async function lerTextoDoArquivo(dados: FormData): Promise<{ texto: string; incompleto: boolean }> {
+  return requisicao('/importacoes/assistidas/ler-texto', { metodo: 'POST', corpoBruto: dados, limiteMs: LIMITE_DO_ENVIO_MS });
+}
+
 /** Cancela uma sessão de importação assistida em aberto */
 export async function cancelarSessao(sessaoId: string): Promise<SessaoDetalhe> {
   return requisicao<SessaoDetalhe>(`/importacoes/assistidas/sessoes/${sessaoId}/cancelar`, {
@@ -363,7 +368,7 @@ export async function listarApelidos(): Promise<ApelidoDto[]> {
 }
 
 /**
- * "Lembrar para as próximas vezes" do Colar treino/dieta: ensina um termo ao dicionário (`EXERCICIO` ou
+ * "Lembrar para as próximas vezes" do "Trazer pronto": ensina um termo ao dicionário (`EXERCICIO` ou
  * `ALIMENTO_NAO_RECONHECIDO`, o nome na biblioteca em `valorMapeado`). Só termo e nome: o texto colado nunca vai junto.
  */
 export async function ensinarApelido(corpo: { tipo: string; termoOriginal: string; valorMapeado: string }): Promise<void> {

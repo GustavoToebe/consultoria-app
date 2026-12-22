@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react-native';
-import { useState } from 'react';
+import { type ComponentProps, useId, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { DiaDaSemana, TipoDeRepeticaoDeEvento } from '../../api/agendaTipos';
@@ -25,7 +25,9 @@ import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { coresDaSelecao } from '../../ui/selecao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { ESTILOS_TEXTO } from '../../ui/tipografia';
 import { CampoDeHora } from './CampoDeHora';
+import { TABULAR } from './NumeroDoDia';
 
 /** Título de uma parte do editor ("Quem", "Quando", "Detalhes"): `secao`, h3, na cor do texto. */
 export function TituloDaParte({ texto }: { texto: string }) {
@@ -41,6 +43,21 @@ export function ErroDoCampo({ texto }: { texto: string }) {
 /** O porquê de um campo travado (data fora de "Só este", agenda fora de "Todos"), logo abaixo dele. */
 export function MotivoDaTrava({ texto }: { texto: string | null }) {
   return texto ? <Texto variante="pequeno">{texto}</Texto> : null;
+}
+
+/**
+ * Observação do compromisso e descrição do evento: o mesmo campo, com a nota de quem vê sempre na altura de duas linhas. É o
+ * que deixa a janela "Criar" com a mesma altura nos dois tipos (21/12).
+ */
+export function CampoDeNotas({ nota, ...campo }: { nota: string } & ComponentProps<typeof Campo>) {
+  const { fatorTexto } = useTema();
+  const id = useId();
+  return (
+    <View style={{ gap: espaco(0.5) }}>
+      <Campo linhas={3} {...campo} ajudaForaDoCampo={{ id, texto: nota }} />
+      <Texto variante="pequeno" nativeID={id} style={{ minHeight: escalar((ESTILOS_TEXTO.pequeno.lineHeight ?? 18) * 2, fatorTexto) }}>{nota}</Texto>
+    </View>
+  );
 }
 
 interface PropsDoHorario {
@@ -193,7 +210,7 @@ export function RepeticaoDoFormulario({ tipoDoItem, repeticao: r, data, hoje, er
       </> : null}
       <View accessibilityLiveRegion="polite" aria-live="polite" style={estilos.resumo}>
         {repete ? <Texto variante="bloco">{resumo}</Texto> : null}
-        {repete && previa ? <Texto variante="suave" numerico>{previa}</Texto> : null}
+        {repete && previa ? <Texto variante="suave" style={TABULAR}>{previa}</Texto> : null}
       </View>
     </View>
   );

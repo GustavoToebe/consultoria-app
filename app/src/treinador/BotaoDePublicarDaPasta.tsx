@@ -10,6 +10,7 @@ import { Botao } from '../ui/Botao';
 import type { Ancora } from '../ui/Calendario';
 import { CampoData } from '../ui/Campos';
 import { Folha } from '../ui/Folha';
+import { coresDoDesabilitado } from '../ui/desabilitado';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 
@@ -33,7 +34,7 @@ export const focarDepois = (no: RefObject<View | TextInput | null>, ms = 0) => {
  */
 export function BotaoDividido({
   refPrincipal, refSeta, rotulo, rotuloAcessivel, agendado, primario, carregando, desabilitado, motivo, esticar, aoPublicar, aoPublicarAgora, aoAgendar,
-  menu, larguraDoMenu = LARGURA_DO_MENU, rotuloDaSeta = 'Mais opções de publicação',
+  menu, larguraDoMenu = LARGURA_DO_MENU, rotuloDaSeta = 'Mais opções de publicação', larguraMinima,
 }: {
   refPrincipal: Ref<View>;
   refSeta: RefObject<View | null>;
@@ -58,6 +59,8 @@ export function BotaoDividido({
   menu?: (fechar: (depois?: () => void) => void) => ReactNode;
   larguraDoMenu?: number;
   rotuloDaSeta?: string;
+  /** Editor da pasta (21/12): a largura do maior rótulo, e o ▾ fica (desabilitado) sem nada a publicar: a barra não anda. */
+  larguraMinima?: number;
 }) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
@@ -65,7 +68,8 @@ export function BotaoDividido({
   const [alturaDoMenu, setAlturaDoMenu] = useState(0);
   const itens = useRef<(View | null)[]>([]);
   const aberto = ancora !== null;
-  const comSeta = !desabilitado;
+  const comSeta = !desabilitado || larguraMinima !== undefined;
+  const setaParada = carregando || desabilitado;
   const principal = coresDoBotaoPrincipal(cores);
 
   const abrir = () => refSeta.current?.measureInWindow((x, y, w, h) => setAncora({ x, y, w, h }));
@@ -107,21 +111,22 @@ export function BotaoDividido({
   const embaixo = ancora ? ancora.y + ancora.h + espaco(0.5) : 0;
   const topo = ancora && alturaDoMenu && embaixo + alturaDoMenu > height - FOLGA ? Math.max(FOLGA, ancora.y - espaco(0.5) - alturaDoMenu) : embaixo;
   // Primário: o ▾ é o mesmo botão (fio de 1 px na cor do rótulo a 35% entre os dois); secundário: o poço com contorno.
-  const corDaSeta = primario ? principal.texto : cores.texto;
-  const fio = primario ? misturar(principal.fundo, principal.texto, 0.35) : cores.borda;
+  const cinza = coresDoDesabilitado(cores);
+  const corDaSeta = desabilitado ? cinza.texto : primario ? principal.texto : cores.texto;
+  const fio = desabilitado ? cinza.borda : primario ? misturar(principal.fundo, principal.texto, 0.35) : cores.borda;
 
   return (
     <View style={[estilos.dividido, esticar && estilos.esticar]}>
       {/* Estreito, sem o ícone: "Agendar publicação (N)" cabe numa linha ao lado do selo em 390 px. */}
       <Botao ref={refPrincipal} rotulo={rotulo} rotuloAcessivel={rotuloAcessivel} tipo={primario ? 'primario' : 'secundario'} Icone={esticar ? undefined : agendado ? CalendarClock : Send}
         carregando={carregando} desabilitado={desabilitado} motivo={motivo} cheio={esticar} aoTocar={aoPublicar}
-        style={[esticar && estilos.esticar, comSeta && estilos.principalColado]} />
+        style={[esticar && estilos.esticar, comSeta && estilos.principalColado, larguraMinima ? { minWidth: larguraMinima } : null]} />
       {comSeta ? (
-        <Pressable ref={refSeta} collapsable={false} onPress={abrir} disabled={carregando} accessibilityRole="button" accessibilityLabel={rotuloDaSeta}
-          aria-haspopup={menu ? 'dialog' : 'menu'} aria-expanded={aberto} accessibilityState={{ expanded: aberto, disabled: carregando }}
+        <Pressable ref={refSeta} collapsable={false} onPress={abrir} disabled={setaParada} accessibilityRole="button" accessibilityLabel={rotuloDaSeta}
+          aria-haspopup={menu ? 'dialog' : 'menu'} aria-expanded={aberto} accessibilityState={{ expanded: aberto, disabled: setaParada }}
           style={(e) => [estilos.seta, {
             opacity: carregando ? 0.5 : 1,
-            ...(primario
+            ...(desabilitado ? { backgroundColor: cinza.fundo, borderColor: cinza.borda } : primario
               ? { backgroundColor: sobre(e) && !carregando ? principal.fundoAoPassar : principal.fundo, borderColor: sobre(e) && !carregando ? principal.fundoAoPassar : principal.fundo }
               : { backgroundColor: cores.superficie2, borderColor: sobre(e) && !carregando ? cores.bordaCampo : cores.borda }),
           }, { borderLeftColor: fio }]}>

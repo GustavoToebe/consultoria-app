@@ -19,8 +19,11 @@ jest.mock('../../ui/FaixaDeChips', () => ({
 
 let mockArrastou = false;
 jest.mock('react-native-gesture-handler', () => ({ GestureDetector: ({ children }: { children?: unknown }) => children }));
+const mockAlca = () => require('react').createElement(require('react-native').View, { testID: 'alca' });
 jest.mock('../../ui/ArrasteDaLista', () => ({
-  useArrasteDaLista: ({ total }: { total: number }) => ({ ativo: total > 1, gesto: () => ({}), arrastouHaPouco: () => mockArrastou }),
+  useArrasteDaLista: ({ total }: { total: number }) => ({ ativo: total > 1, gestoDoCorpo: () => ({}), arrastando: () => false, arrastouHaPouco: () => mockArrastou }),
+  AlcaDeArraste: () => mockAlca(),
+  LARGURA_DA_ALCA: 24,
   ItemArrastavel: ({ children }: { children?: unknown }) => children,
 }));
 
@@ -82,6 +85,14 @@ describe('SeletorDeSessoes', () => {
     expect(aoSelecionar).toHaveBeenCalledWith('qua');
     Renderer.act(() => raiz.root.findByProps({ accessibilityLabel: 'Adicionar sessão' }).props.onPress());
     expect(aoAdicionar).toHaveBeenCalled();
+  });
+
+  it('a alça está em todas as sessões; com uma só, ou sem poder mover (leitura), em nenhuma', () => {
+    const alcas = (raiz: Raiz) => raiz.root.findAll((x) => x.props.testID === 'alca' && typeof x.type === 'string').length;
+    const aoMover = () => () => undefined;
+    expect(alcas(montar({ aoMover }))).toBe(SESSOES.length);
+    expect(alcas(montar({ aoMover, sessoes: SESSOES.slice(0, 1) }))).toBe(0);
+    expect(alcas(montar())).toBe(0);
   });
 
   it('o clique que sobra de um arraste não troca de sessão', () => {

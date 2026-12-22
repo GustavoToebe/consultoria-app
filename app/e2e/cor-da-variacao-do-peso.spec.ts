@@ -229,7 +229,8 @@ for (const largura of [390, 1280]) {
 
     // Meta própria: Aumentar. Salvar troca as cores sem recarregar a página.
     await page.getByRole('button', { name: 'Editar dados', exact: true }).click();
-    const padrao = opcao(page, 'Meta do peso', 'Padrão da consultoria');
+    // A opção diz qual é o padrão (21/12).
+    const padrao = opcao(page, 'Meta do peso', 'Padrão da consultoria (Reduzir)');
     await expect(padrao).toHaveAttribute('aria-checked', 'true');
     await opcao(page, 'Meta do peso', 'Aumentar').click();
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
@@ -240,7 +241,7 @@ for (const largura of [390, 1280]) {
     // Salvar outro campo reenvia a meta escolhida (não a apaga) e volta ao padrão só com PADRAO_DA_CONSULTORIA.
     await page.getByRole('button', { name: 'Editar dados', exact: true }).click();
     await expect(opcao(page, 'Meta do peso', 'Aumentar')).toHaveAttribute('aria-checked', 'true');
-    await opcao(page, 'Meta do peso', 'Padrão da consultoria').click();
+    await opcao(page, 'Meta do peso', 'Padrão da consultoria (Reduzir)').click();
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByLabel('Meta do peso: Padrão da consultoria', { exact: true })).toBeVisible();
     expect(await corNoPeso('Cores pela meta: reduzir o peso')).toBe(rgb(CLARO.sucesso));
@@ -267,7 +268,9 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Editar dados', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
     await expect(page.getByText('Meta do peso', { exact: true })).toHaveCount(0);
-    await expect(opcao(page, 'Meta do peso', 'Padrão da consultoria')).toHaveCount(0);
+    await expect(page.getByRole('radiogroup', { name: 'Meta do peso' })).toHaveCount(0);
+    // O Salvar só abre com alteração (21/12): muda outro campo.
+    await page.getByLabel('Nome', { exact: true }).fill('Nome Trocado Fictício');
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Dados salvos.')).toBeVisible();
     const envio = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/alunos/${ALUNO_ID}`);

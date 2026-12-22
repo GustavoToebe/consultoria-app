@@ -5,7 +5,7 @@ import { contagensFalsas, detalheFalso, idDe, resumoFalso, rotasDaTela } from '.
 
 /**
  * Composição dos Interessados (`docs/planos/composicao-visual.md`, passo 4c; P2 e P3 de `docs/design-e-front.md` 4.6),
- * conferida por posição e tamanho, sem capturas: os filtros de data (Entrada e Última atividade) e a folha "Mover".
+ * conferida por posição e tamanho, sem capturas: os filtros de data (Entrada e Última atividade) e a folha do ⋯.
  * A API é simulada; só dados fictícios.
  */
 
@@ -160,15 +160,18 @@ for (const { largura, temas } of CASOS) {
 
 for (const largura of [390, 1280]) {
   for (const tema of QUATRO_TEMAS) {
-    test(`Mover ${largura}px ${nomeDoTema(tema)}: lista de ações da mesma largura, etapa separada de aprovar e encerrar, nome longo`, async ({ page }) => {
+    test(`Ações do cartão ${largura}px ${nomeDoTema(tema)}: lista de ações da mesma largura, etapa separada de aprovar e encerrar, nome longo`, async ({ page }) => {
       const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, largura, tema, '/treinador/interessados?visao=kanban', {
         [`GET /inscricoes/${idDe(1)}`]: { corpo: detalheFalso(resumoFalso(1, { nome: NOME_LONGO })) },
       });
-      await page.getByRole('button', { name: `Mover ${NOME_LONGO} para` }).click();
-      const folha = page.getByRole('dialog', { name: `Mover ${NOME_LONGO}` });
+      await page.getByRole('button', { name: `Ações de ${NOME_LONGO}` }).click();
+      const folha = page.getByRole('dialog', { name: `Ações de ${NOME_LONGO}` });
       await expect(folha).toBeVisible();
       await expect(folha.getByText('Etapa atual: Nova.')).toBeVisible();
 
+      // Lote 2 (22/12): o contato vem primeiro.
+      const contato = folha.getByRole('group', { name: 'Contato' });
+      await expect(contato.getByRole('button')).toHaveText(['Abrir WhatsApp', 'Responder com modelo']);
       const etapas = folha.getByRole('group', { name: 'Mudar de etapa' });
       const decisoes = folha.getByRole('group', { name: 'Aprovar ou encerrar' });
       await expect(etapas.getByRole('button')).toHaveText(['Em contato', 'Em negociação']);
@@ -178,7 +181,7 @@ for (const largura of [390, 1280]) {
 
       // Todas as linhas com a mesma largura e a mesma borda esquerda; a folha e o X dentro da janela com o nome longo.
       const linhas = await Promise.all((await folha.locator('[role="group"] [role="button"]').all()).map(caixa));
-      expect(linhas).toHaveLength(5);
+      expect(linhas).toHaveLength(7);
       for (const l of linhas) expect(perto(l.x, linhas[0].x) && perto(l.width, linhas[0].width) && l.height >= 44).toBe(true);
       const painel = await folha.boundingBox();
       const fechar = await folha.getByRole('button', { name: 'Fechar' }).boundingBox();
@@ -187,13 +190,13 @@ for (const largura of [390, 1280]) {
       expect(linhas[0].width).toBeGreaterThan(painel!.width - 64);
 
       // Teclado (regra da `ui/Folha`): centralizada, o foco entra na primeira ação; de baixo (celular), no X. Esc cancela.
-      await expect(largura >= 768 /* folha centrada (LARGURA_MENU_LATERAL) */ ? etapas.getByRole('button', { name: 'Em contato', exact: true }) : folha.getByRole('button', { name: 'Fechar' })).toBeFocused();
+      await expect(largura >= 768 /* folha centrada (LARGURA_MENU_LATERAL) */ ? contato.getByRole('button', { name: 'Abrir WhatsApp' }) : folha.getByRole('button', { name: 'Fechar' })).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(folha).toHaveCount(0);
-      await expect(page.getByRole('button', { name: `Mover ${NOME_LONGO} para` })).toBeFocused();
+      await expect(page.getByRole('button', { name: `Ações de ${NOME_LONGO}` })).toBeFocused();
 
       // Recusar não encerra na hora: abre a confirmação com o motivo, já em "Recusar".
-      await page.getByRole('button', { name: `Mover ${NOME_LONGO} para` }).click();
+      await page.getByRole('button', { name: `Ações de ${NOME_LONGO}` }).click();
       await decisoes.getByRole('button', { name: 'Recusar', exact: true }).click();
       await expect(page.getByText('Encerrar atendimento?')).toBeVisible();
       await expect(page.getByRole('radio', { name: 'Recusada pela equipe', exact: true })).toBeChecked();
@@ -204,7 +207,7 @@ for (const largura of [390, 1280]) {
   }
 }
 
-test('Mover de uma encerrada: só "Reabrir atendimento", que abre a confirmação', async ({ page }) => {
+test('Ações de uma encerrada: contato e "Reabrir atendimento", que abre a confirmação', async ({ page }) => {
   const recusada = resumoFalso(7, { situacao: 'RECUSADA' });
   const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, 1280, { tema: 'CLARO' }, '/treinador/interessados?visao=kanban', {
     'GET /inscricoes/contagens': { corpo: contagensFalsas({ RECUSADA: 1 }) },
@@ -213,11 +216,11 @@ test('Mover de uma encerrada: só "Reabrir atendimento", que abre a confirmaçã
     [`GET /inscricoes/${recusada.id}`]: { corpo: detalheFalso(recusada, { motivoEncerramento: 'SEM_RETORNO', encerradaEm: '2026-10-29T13:00:00Z' }) },
   });
   await page.getByRole('checkbox', { name: 'Mostrar encerradas' }).click();
-  await page.getByRole('button', { name: `Mover ${recusada.nome} para` }).click();
-  const folha = page.getByRole('dialog', { name: `Mover ${recusada.nome}` });
+  await page.getByRole('button', { name: `Ações de ${recusada.nome}` }).click();
+  const folha = page.getByRole('dialog', { name: `Ações de ${recusada.nome}` });
   await expect(folha.getByText('Etapa atual: Recusada.')).toBeVisible();
   await expect(folha.getByRole('group', { name: 'Mudar de etapa' })).toHaveCount(0);
-  await expect(folha.locator('[role="group"] [role="button"]')).toHaveText(['Reabrir atendimento']);
+  await expect(folha.locator('[role="group"] [role="button"]')).toHaveText(['Abrir WhatsApp', 'Responder com modelo', 'Reabrir atendimento']);
   await folha.getByRole('button', { name: 'Reabrir atendimento', exact: true }).click();
   await expect(page.getByText('Reabrir atendimento?')).toBeVisible();
   expect(pedidos.some((p) => p.caminho.endsWith('/reabrir'))).toBe(false);
