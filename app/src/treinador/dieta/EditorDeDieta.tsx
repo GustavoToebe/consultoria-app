@@ -253,8 +253,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
   const pendencias = problemas ? resumoDasPendencias({ erros: problemas.erros, pontos: [], modelo: false }) : null;
   const topoDoAluno = (
     <TopoDoPlano tipo="dieta" editor={editor} aoProblemas={setProblemas} cabecalho={doAluno}
-      validacao={pendencias ? (validar, validando) => (
-        <BotaoDeEstadoDaValidacao texto={pendencias.texto} pronto={!pendencias.alvo} validando={validando} rotuloAcessivel={`${pendencias.texto} · Validar`} aoTocar={validar} />
+      validacao={pendencias ? (validar, validando, forma) => (
+        <BotaoDeEstadoDaValidacao texto={pendencias.texto} pronto={!pendencias.alvo} validando={validando} forma={forma} rotuloAcessivel={`${pendencias.texto} · Validar`} aoTocar={validar} />
       ) : undefined} />
   );
   // Modelo (10/12, o arranjo do modelo de treino): lápis ao lado do título, o aviso do molde no subtítulo e, na faixa do

@@ -26,7 +26,8 @@ export function GrupoDesfazer({ desfazer: d }: { desfazer: AcaoDeDesfazer }) {
   );
 }
 
-function BotaoDoGrupo({ Icone, rotulo, habilitado, aoTocar }: { Icone: LucideIcon; rotulo: string; habilitado: boolean; aoTocar: () => void }) {
+/** Quadrado de 44 px com o desenho do `Botao secundario`; na barra do editor é também o "Mais ações" (21/12). */
+export function BotaoDoGrupo({ Icone, rotulo, habilitado, aoTocar }: { Icone: LucideIcon; rotulo: string; habilitado: boolean; aoTocar: () => void }) {
   const { cores } = useTema();
   const cinza = coresDoDesabilitado(cores);
   return (

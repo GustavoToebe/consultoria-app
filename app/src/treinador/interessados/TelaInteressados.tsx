@@ -1,4 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { UserPlus } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -28,6 +29,7 @@ import { atalhoRespostasProntas } from './AtalhoRespostasProntas';
 import { CartaoLinkInscricao } from './CartaoLinkInscricao';
 import { CartaoRetornos, retornosAteHoje } from './CartaoRetornos';
 import { FolhaDaInscricao, type PedidoDaFolha } from './FolhaDaInscricao';
+import { FolhaNovoInteressado } from './FolhaNovoInteressado';
 import { Indicadores } from './Indicadores';
 import { QuadroKanban, type FiltrosDoQuadro } from './QuadroKanban';
 import { EscolhaResponsabilidade } from '../EscolhaResponsabilidade';
@@ -81,7 +83,8 @@ function rotuloDasEtapas(etapas: readonly EtapaAberta[]): string {
 }
 
 /**
- * Interessados: o link de inscrição da consultoria e o atendimento de quem se inscreveu por ele, em lista, em Kanban por
+ * Interessados: o link de inscrição da consultoria e o atendimento de quem se inscreveu por ele (ou foi cadastrado à mão,
+ * em "Novo interessado"), em lista, em Kanban por
  * etapa ou nos indicadores (a visão mora no endereço, `?visao=`). Na barra de filtros, busca, responsáveis, origens,
  * entrada e última atividade valem nas duas primeiras e a situação na Lista (`docs/planos/filtros-nas-listas.md`, D6 e
  * lote 2); as contagens seguem os mesmos filtros. Tudo menos a busca mora no endereço
@@ -117,6 +120,7 @@ export function TelaInteressados({ inscricaoInicial }: {
     trocarEndereco({ visao: valor, ...paraEnderecoSemSituacao(filtrosDaTela) });
   };
   const [aberta, setAberta] = useState<{ id: string; pedido?: PedidoDaFolha } | null>(() => (inscricaoInicial ? { id: inscricaoInicial } : null));
+  const [cadastrando, setCadastrando] = useState(false);
   // Toda alteração (folha, Kanban) muda a rodada: lista, contagens, retornos e colunas recarregam juntos.
   const [rodada, setRodada] = useState(0);
   const meus = ehSoMeus(filtrosDaTela);
@@ -161,12 +165,19 @@ export function TelaInteressados({ inscricaoInicial }: {
   const manterEscopo = paraEnderecoSemSituacao(filtrosDaTela);
   const limparRetornos = () => trocarEndereco(manterEscopo);
   const limparEtapas = () => trocarEndereco({ visao: 'kanban', ...manterEscopo });
+  const respostasProntas = atalhoRespostasProntas(pode);
+  const podeCadastrar = pode('INSCRICAO_ALTERAR');
 
   return (
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
       <Cabecalho titulo="Interessados" mostrarMarca="celular"
-        descricao="Quem se inscreveu pelo link. Converse pelo WhatsApp; só o aceite cadastra o aluno."
-        acoes={atalhoRespostasProntas(pode)} />
+        descricao="Quem se inscreveu pelo link ou você cadastrou. Converse pelo WhatsApp; só o aceite cadastra o aluno."
+        acoes={respostasProntas || podeCadastrar ? (
+          <>
+            {respostasProntas}
+            {podeCadastrar ? <Botao rotulo="Novo interessado" Icone={UserPlus} aoTocar={() => setCadastrando(true)} /> : null}
+          </>
+        ) : undefined} />
       {/* O link é uma faixa curta (situação, copiar e "Configurar", que abre a folha), para a busca e a primeira pessoa
           aparecerem cedo no celular. */}
       <CartaoLinkInscricao podeAlterar={pode('INSCRICAO_ALTERAR')} responsaveis={responsaveis.dados ?? []} />
@@ -235,6 +246,10 @@ export function TelaInteressados({ inscricaoInicial }: {
           )}
         </>
       )}
+      {cadastrando ? (
+        <FolhaNovoInteressado responsaveis={responsaveis.dados ?? []} euId={usuario?.id ?? ''} aoFechar={() => setCadastrando(false)}
+          aoCriar={(id) => { setCadastrando(false); recarregar(); setAberta({ id }); }} />
+      ) : null}
       <FolhaDaInscricao id={aberta?.id ?? null} pedidoInicial={aberta?.pedido ?? null} responsaveis={responsaveis.dados ?? []}
         aoFechar={() => {
           setAberta(null);

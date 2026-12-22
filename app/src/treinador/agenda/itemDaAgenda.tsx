@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import {
   Ban, Cake, CalendarClock, CalendarDays, CircleAlert, CircleCheck, ClipboardCheck, type LucideIcon, TriangleAlert, UserRound, UsersRound, UserX,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { type GestureResponderEvent, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { AniversarianteDoAluno } from '../../api/aniversariosTipos';
 import type { CorDaAgenda, SituacaoCompromisso } from '../../api/agendaTipos';
 import { type ItemDoCalendario, type RetanguloNaJanela, tituloCompleto } from '../../dominio/agendaCalendario';
 import { COR_DOS_ANIVERSARIOS, fundoDoBloco } from '../../dominio/agendaItem';
+import { type EstadoDoItem, estadoDoItem } from '../../dominio/agendaPorDia';
 import { horarioDoItemDoCalendario, horasDoItemDoCalendario } from '../../dominio/agendaDoInicio';
 import { arranjoDoBloco, horarioNoBloco, LARGURA_DA_FAIXA, statusNoDiaInteiro, statusNoRotuloDoCompromisso } from '../../dominio/agendaLegivel';
 import { nomesPorExtenso, seloDaSituacao, seloDoCompromisso, situacaoDoCompromisso } from '../../dominio/agendaPresencial';
@@ -125,9 +126,6 @@ const ICONE_DA_SITUACAO: Record<SituacaoCompromisso, LucideIcon> = {
 /** Ícone pelo tom, para o selo da atualização (o mesmo da lista de alunos). */
 const ICONE_DO_TOM: Record<TipoSelo, LucideIcon> = { sucesso: CircleCheck, atencao: TriangleAlert, perigo: CircleAlert, neutro: CalendarClock };
 
-/** Ícone pelo tom do selo (atrasadas, atualização). */
-export const iconeDoTom = (tipo: TipoSelo): LucideIcon => ICONE_DO_TOM[tipo];
-
 /** Selo de um participante: a situação dele, com o ícone. */
 export function seloDoParticipante(situacao: SituacaoCompromisso): SeloDaAgenda {
   return { ...seloDaSituacao(situacao), Icone: ICONE_DA_SITUACAO[situacao] ?? CalendarClock };
@@ -163,13 +161,13 @@ export function seloCurtoDoItem(item: ItemDoCalendario, hoje: string): SeloDaAge
 
 /**
  * Props de toque do item: a atualização vira link (na web, `<a href>` que abre em nova guia) para a ficha, na fila das
- * próximas; os outros chamam `aoAbrir` (folha).
+ * próximas; os outros chamam `aoAbrir` (folha). `aoNavegar`: quem está por cima da tela (a lista do dia) fecha antes de ir.
  */
-export function toqueDoItem(item: ItemDoCalendario, meus: boolean, aoAbrir: AoAbrirItem) {
+export function toqueDoItem(item: ItemDoCalendario, meus: boolean, aoAbrir: AoAbrirItem, aoNavegar: (ir: () => void) => void = (ir) => ir()) {
   const f = item.fonte;
   if (f.origem === 'ATUALIZACAO') {
     const href = caminhoAtualizacaoTreinador(f.atualizacao, { situacao: 'PROXIMAS', meus });
-    return { accessibilityRole: 'link' as const, ...propsDeLink(href, () => router.push(href)) };
+    return { accessibilityRole: 'link' as const, ...propsDeLink(href, () => aoNavegar(() => router.push(href))) };
   }
   return { accessibilityRole: 'button' as const, onPress: (e?: GestureResponderEvent) => aoAbrir(item, elementoDoToque(e)) };
 }
@@ -190,26 +188,32 @@ export function IconeDoStatus({ selo }: { selo: SeloDaAgenda }) {
 }
 
 /**
- * Marcador de cor da agenda: ponto (mês, folha do evento) ou faixa (a linha da lista, com a largura da faixa da grade).
- * Decorativo: a agenda vai no texto ou no rótulo.
+ * Ponto de cor da agenda (folha do evento, escolha da agenda). Decorativo: a agenda vai no texto ou no rótulo.
  */
-export function MarcadorDaAgenda({ cor, forma = 'ponto' }: { cor: CorDaAgenda | string; forma?: 'ponto' | 'faixa' }) {
+export function MarcadorDaAgenda({ cor }: { cor: CorDaAgenda | string }) {
   const corDe = useCorDaAgenda();
-  return <View aria-hidden importantForAccessibility="no-hide-descendants"
-    style={[forma === 'ponto' ? estilos.ponto : estilos.faixa, { backgroundColor: corDe(cor) }]} />;
+  return <View aria-hidden importantForAccessibility="no-hide-descendants" style={[estilos.ponto, { backgroundColor: corDe(cor) }]} />;
+}
+
+/** O começo da linha da lista (celular): o ícone do tipo num pedaço do bloco da grade, com a mesma faixa, fundo e estado. */
+export function MarcaDoTipo({ cor, estado, children }: { cor: CorDaAgenda | string; estado?: EstadoDoItem | null; children: ReactNode }) {
+  const coresDe = useCoresDoBloco();
+  return <View aria-hidden importantForAccessibility="no-hide-descendants" style={[estilos.marca, coresDe(cor, false, false, estado)]}>{children}</View>;
 }
 
 /**
  * Fundo e contorno do bloco (30/11): fundo tonal na cor da agenda (`fundoDoBloco`; mais forte no hover ou aberto), contorno
  * neutro e, no item aberto, o contorno inteiro na cor da agenda (≥ 3:1 sobre o fundo aceso; a `bordaCampo` não chegava lá).
- * Texto, faixa e ícones ≥ AA em `contrasteDoBloco.test.ts`.
+ * Texto, faixa e ícones ≥ AA em `contrasteDoBloco.test.ts`. O estado muda o tom (22/12), sempre junto do ícone ou do selo: a
+ * atualização atrasada fica em vermelho e a concluída perde o tom da agenda (só a faixa continua).
  */
 export function useCoresDoBloco() {
   const { cores, variante } = useTema();
-  return (cor: CorDaAgenda | string, aceso: boolean, escolhido: boolean) => {
-    const faixa = corDaAgenda(cor, variante);
+  return (cor: CorDaAgenda | string, aceso: boolean, escolhido: boolean, estado: EstadoDoItem | null = null) => {
+    const faixa = estado === 'atrasada' ? cores.perigo : corDaAgenda(cor, variante);
+    const forte = aceso || escolhido;
     return {
-      backgroundColor: fundoDoBloco(faixa, cores.superficie, aceso || escolhido),
+      backgroundColor: estado === 'concluida' && !forte ? cores.superficie : fundoDoBloco(faixa, cores.superficie, forte && estado !== 'concluida'),
       borderColor: escolhido ? faixa : cores.borda,
       borderLeftColor: faixa,
     };
@@ -264,16 +268,22 @@ interface PropsDoBloco<T extends ItemDaAgenda> {
   aoMudarAberto?: (aberto: boolean) => void;
   /** Estilo extra enquanto aberto (a faixa de dia inteiro solta o bloco do fluxo). */
   estiloAberto?: ViewStyle;
+  /** Uma linha baixa, com o status só em ícone (a faixa de dia inteiro da Semana, só no PC). */
+  compacto?: boolean;
+  /** Em linha: o status sempre escrito, embaixo do nome (as listas do dia). */
+  statusEmbaixo?: boolean;
+  /** Em linha: a atualização (link) avisa antes de navegar, para quem está por cima da tela fechar. */
+  aoNavegar?: (ir: () => void) => void;
 }
 
 /**
  * O bloco da agenda, o mesmo para compromisso, evento, atualização e aniversário (30/11): barra de 8 px à esquerda e fundo
- * tonal na cor da agenda, o ícone do tipo, o título em semibold e o horário na fonte normal com algarismos tabulares
- * ("09:00 – 10:00", `dominio/horarioDaAgenda`; formato da hora, 01/12), e o status (situação do
+ * tonal na cor da agenda, o ícone do tipo, o título em semibold e, antes dele (22/12), o horário na fonte normal com algarismos
+ * tabulares ("09:00 – 10:00", `dominio/horarioDaAgenda`; formato da hora, 01/12), e o status (situação do
  * compromisso, atualização atrasada, cancelado) em selo quando cabe ou em ícone (o nome acessível o diz por extenso). A
  * atualização é link para a ficha; os outros abrem o balão (`aoAbrir`, com o elemento tocado para a âncora).
  */
-export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false, aoAbrir, escolhido = false, altura, aoMudarAberto, estiloAberto }: PropsDoBloco<T>) {
+export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false, aoAbrir, escolhido = false, altura, aoMudarAberto, estiloAberto, compacto = false, statusEmbaixo = false, aoNavegar }: PropsDoBloco<T>) {
   const { cores, fatorTexto, variante } = useTema();
   const coresDe = useCoresDoBloco();
   const [aberto, setAberto] = useState(false);
@@ -284,6 +294,9 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
   const umItem: ItemDaAgenda = item;
   const calendario = umItem.origem === 'ANIVERSARIO' ? null : umItem;
   const status = calendario ? seloCurtoDoItem(calendario, hoje) : null;
+  // Concluída: o texto recua para o tom secundário (nunca opacidade, que baixava o contraste).
+  const estado = calendario ? estadoDoItem(calendario) : null;
+  const corDoTexto = estado === 'concluida' ? cores.textoSuave : cores.texto;
   // Na grade o dia inteiro já tem a faixa dele; em linha (listas, Início) o evento de dia inteiro escreve "Dia inteiro".
   const horario = !calendario ? null : !calendario.diaInteiro ? horarioDoItem(calendario)
     : altura === undefined && calendario.origem === 'EVENTO' ? 'Dia inteiro' : null;
@@ -292,15 +305,15 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
   const alunos = calendario?.fonte.origem === 'COMPROMISSO' ? calendario.fonte.compromisso.participantes.length : 0;
   const titulo = aberto && calendario ? tituloCompleto(calendario) : alunos > 1 ? `${alunos} alunos` : item.titulo;
   const toque = calendario?.origem === 'ATUALIZACAO'
-    ? toqueDoItem(calendario, meus, () => undefined)
+    ? toqueDoItem(calendario, meus, () => undefined, aoNavegar)
     : { accessibilityRole: 'button' as const, onPress: (e?: GestureResponderEvent) => aoAbrir(item, elementoDoToque(e)) };
   const iconeDoTipoVisto = <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.icone}>
     <IconeDoTipo item={item} cor={corDaAgenda(item.cor, variante)} tamanho={14} />
   </View>;
   const tituloVisto = (linhas: number | undefined, comHora: boolean) => (
-    <Texto variante="pequeno" cor={cores.texto} numberOfLines={aberto ? undefined : linhas}
+    <Texto variante="pequeno" cor={corDoTexto} numberOfLines={aberto ? undefined : linhas}
       style={[estilos.titulo, item.cancelado && estilos.riscado]}>
-      {comHora && horas ? <Texto variante="pequeno" cor={cores.texto} style={estilos.tabular}>{`${horas.hora} `}</Texto> : null}
+      {comHora && horas ? <Texto variante="pequeno" cor={corDoTexto} style={estilos.tabular}>{`${horas.hora} `}</Texto> : null}
       {titulo}
     </Texto>
   );
@@ -311,35 +324,37 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
     const icone = arranjo.status === 'icone' && status ? <IconeDoStatus selo={status} /> : null;
     const horarioEscrito = horario ? (aberto || !horas ? horario : horarioNoBloco(horas.hora, horas.horaFim, largura - 16, !!icone, linha)) : null;
     corpo = <>
+      {arranjo.horarioSeparado && horarioEscrito ? (
+        <View style={estilos.linha}>
+          <Texto variante="pequeno" cor={corDoTexto} numberOfLines={aberto ? undefined : 1} style={[estilos.tabular, estilos.encolhe]}>{horarioEscrito}</Texto>
+          {icone}
+        </View>
+      ) : null}
       <View style={estilos.linha}>
         {iconeDoTipoVisto}
         {arranjo.horarioSeparado ? null : icone}
         {tituloVisto(arranjo.linhasDoTitulo, !arranjo.horarioSeparado)}
       </View>
-      {arranjo.horarioSeparado && horarioEscrito ? (
-        <View style={estilos.linha}>
-          {icone}
-          <Texto variante="pequeno" cor={cores.texto} numberOfLines={aberto ? undefined : 1} style={[estilos.tabular, estilos.encolhe]}>{horarioEscrito}</Texto>
-        </View>
-      ) : null}
       {arranjo.status === 'selo' && status ? <View style={estilos.linha}><Selo texto={status.texto} tipo={status.tipo} Icone={status.Icone} /></View> : null}
     </>;
   } else {
-    const forma = statusNoDiaInteiro(largura, !!status, linha);
-    // Em linha (o Início) o item com hora tem duas linhas, como no widget do Google Agenda: o título em cima, inteiro na largura,
-    // e a hora embaixo. Na mesma linha o nome era cortado no celular ("Ana Fic…") e a hora boiava no meio no PC.
-    const horaEmbaixo = !!horario && !calendario?.diaInteiro;
+    // Compacto aberto (mouse ou foco) escreve o status: o ícone sozinho não basta para quem vê.
+    const embaixo = statusEmbaixo || (compacto && aberto);
+    const forma = embaixo ? null : compacto && status ? 'icone' : statusNoDiaInteiro(largura, !!status, linha);
+    // Em linha (o Início, as listas do dia) o item com hora tem duas linhas: a hora em cima e o título inteiro na largura. Na
+    // mesma linha o nome era cortado no celular ("Ana Fic…").
+    const horaEmCima = !!horario && !calendario?.diaInteiro;
+    const seloVisto = status ? <Selo texto={status.texto} tipo={status.tipo} Icone={status.Icone} /> : null;
     corpo = <>
+      {horaEmCima ? <Texto variante="pequeno" cor={corDoTexto} numberOfLines={1} style={estilos.tabular}>{horario}</Texto> : null}
       <View style={estilos.linha}>
         {iconeDoTipoVisto}
         {forma === 'icone' && status ? <IconeDoStatus selo={status} /> : null}
         {tituloVisto(1, false)}
-        {horario && !horaEmbaixo ? <Texto variante="pequeno" cor={cores.texto} numberOfLines={1} style={[estilos.tabular, estilos.aDireita]}>{horario}</Texto> : null}
-        {forma === 'selo' && status ? (
-          <View style={horario && !horaEmbaixo ? estilos.depoisDaHora : estilos.aDireita}><Selo texto={status.texto} tipo={status.tipo} Icone={status.Icone} /></View>
-        ) : null}
+        {horario && !horaEmCima && !compacto && !embaixo ? <Texto variante="pequeno" cor={corDoTexto} numberOfLines={1} style={[estilos.tabular, estilos.aDireita]}>{horario}</Texto> : null}
+        {forma === 'selo' ? <View style={horario && !horaEmCima ? estilos.depoisDaHora : estilos.aDireita}>{seloVisto}</View> : null}
       </View>
-      {horaEmbaixo ? <Texto variante="pequeno" cor={cores.texto} numberOfLines={1} style={[estilos.tabular, estilos.horaEmbaixo]}>{horario}</Texto> : null}
+      {embaixo && seloVisto ? <View style={estilos.linha}>{seloVisto}</View> : null}
     </>;
   }
 
@@ -347,11 +362,14 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
     <Pressable {...toque} accessibilityLabel={rotuloDoItemDaAgenda(item, hoje)}
       onHoverIn={() => mudar(true)} onHoverOut={() => mudar(false)} onFocus={() => mudar(true)} onBlur={() => mudar(false)}
       onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))}
-      style={(e) => [altura !== undefined ? estilos.bloco : estilos.blocoEmLinha, coresDe(item.cor, sobre(e), escolhido), aberto && estiloAberto]}>
+      style={(e) => [altura !== undefined ? estilos.bloco : estilos.blocoEmLinha, compacto && estilos.compacto, coresDe(item.cor, sobre(e), escolhido, estado), aberto && estiloAberto]}>
       {corpo}
     </Pressable>
   );
 }
+
+/** Altura do item na faixa de dia inteiro da Semana (só com o mouse à mão, no PC): como os dias do mini calendário. */
+export const ALTURA_COMPACTA = 32;
 
 const estilos = StyleSheet.create({
   // A faixa da cor é a borda esquerda (8 px); o que entra já foi medido para caber (`arranjoDoBloco`), com reticências.
@@ -362,8 +380,7 @@ const estilos = StyleSheet.create({
     minHeight: ALVO_TOQUE, justifyContent: 'center', paddingHorizontal: espaco(0.75), paddingVertical: 4, borderWidth: 1, borderLeftWidth: LARGURA_DA_FAIXA,
     borderRadius: 4, gap: 2,
   },
-  // A hora embaixo alinha com o título (depois do ícone de 14 e do vão de 4).
-  horaEmbaixo: { paddingLeft: 18 },
+  compacto: { minHeight: ALTURA_COMPACTA, paddingHorizontal: espaco(0.5), paddingVertical: 2 },
   depoisDaHora: { flexShrink: 0, marginLeft: espaco(1) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
   // `minWidth: 0` deixa o texto encolher e cortar com reticências (sem ele a palavra empurra a largura).
@@ -374,7 +391,7 @@ const estilos = StyleSheet.create({
   aDireita: { flexShrink: 0, marginLeft: 'auto' },
   riscado: { textDecorationLine: 'line-through' },
   ponto: { width: 10, height: 10, borderRadius: 5 },
-  // Altura fixa: a linha da lista centraliza o `inicio`, então `stretch` deixaria a faixa sem altura.
-  faixa: { width: LARGURA_DA_FAIXA, height: 40, borderRadius: 4 },
+  // Altura fixa: a linha da lista centraliza o `inicio`, então `stretch` deixaria a marca sem altura.
+  marca: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderLeftWidth: LARGURA_DA_FAIXA, borderRadius: 4 },
   icone: { flexShrink: 0 },
 });

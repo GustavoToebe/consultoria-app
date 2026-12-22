@@ -50,6 +50,9 @@ export interface PdfDietaPreferida {
   fatores: boolean;
 }
 
+/** Horas inteiras de Brasília, `inicio` < `fim` (0 a 24): 6 e 22 = das 06:00 às 22:00. */
+export interface HorarioDeTrabalho { inicio: number; fim: number }
+
 export interface Preferencias {
   tema: TemaEscolhido;
   /**
@@ -123,6 +126,13 @@ export interface Preferencias {
    * existe mais fica guardado (a leitura da lista pode ter falhado): quem usa filtra com `agendasOcultasValidas`.
    */
   agendasOcultas: string[];
+  /**
+   * Só treinador: as horas à vista na grade do Dia e da Semana (22/12). Fora delas a grade fica recolhida, e abre quando há
+   * algo marcado (`dominio/agendaPorDia.horasDaGrade`).
+   */
+  horarioDeTrabalho: HorarioDeTrabalho;
+  /** Só treinador: no Mês da Agenda, muitas atualizações no mesmo dia viram uma linha ("11 atualizações"; 22/12). */
+  agruparAtualizacoes: boolean;
   /**
    * Só treinador, só no menu lateral aberto: grupos recolhidos neste aparelho (D2). Nenhum é o padrão (tudo aberto). Fica
    * depois do "Sair" (a chave `preferencias` inteira sobrevive); quem usa filtra com `gruposRecolhidos` (todo grupo recolhe,
@@ -199,6 +209,8 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   lembretesCompromisso: false,
   avisoNoCelular: false,
   agendasOcultas: [],
+  horarioDeTrabalho: { inicio: 6, fim: 22 },
+  agruparAtualizacoes: true,
   gruposRecolhidos: [],
   paineisRecolhidos: [],
   painelDoInicio: PAINEL_DO_INICIO_PADRAO,
@@ -293,6 +305,8 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     lembretesCompromisso: typeof o.lembretesCompromisso === 'boolean' ? o.lembretesCompromisso : PREFERENCIAS_PADRAO.lembretesCompromisso,
     avisoNoCelular: typeof o.avisoNoCelular === 'boolean' ? o.avisoNoCelular : PREFERENCIAS_PADRAO.avisoNoCelular,
     agendasOcultas: agendasOcultasDe(o.agendasOcultas),
+    horarioDeTrabalho: horarioDeTrabalhoDe(o.horarioDeTrabalho),
+    agruparAtualizacoes: typeof o.agruparAtualizacoes === 'boolean' ? o.agruparAtualizacoes : PREFERENCIAS_PADRAO.agruparAtualizacoes,
     gruposRecolhidos: gruposRecolhidosDe(o.gruposRecolhidos),
     paineisRecolhidos: paineisRecolhidosDe(o.paineisRecolhidos),
     painelDoInicio: painelDoInicioDe(o.painelDoInicio, o.diasAniversario),
@@ -301,6 +315,13 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     academia: normalizarAcademia(o.academia),
     tipoDeEquipamentoPorExercicio: normalizarTiposDosExercicios(o.tipoDeEquipamentoPorExercicio),
   };
+}
+
+/** Horas inteiras de 0 a 24, com o fim depois do início; o resto volta ao padrão. */
+function horarioDeTrabalhoDe(valor: unknown): HorarioDeTrabalho {
+  const { inicio, fim } = (valor && typeof valor === 'object' ? valor : {}) as Record<string, unknown>;
+  const hora = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 24;
+  return hora(inicio) && hora(fim) && inicio < fim ? { inicio, fim } : { ...PREFERENCIAS_PADRAO.horarioDeTrabalho };
 }
 
 /**

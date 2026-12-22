@@ -46,7 +46,7 @@ const semEfeito = () => undefined;
  * Editor do plano de mobilidade do aluno: mesmo ciclo do treino e da dieta (salvar rascunho, validar, publicar
  * versão imutável, PDF do rascunho ou da versão publicada pelo `TopoDoPlano`, o arranjo do treino do aluno desde 10/12), com as seções e itens do modelo de
  * mobilidade. "Modelos" (como no treino e na dieta) usa um modelo de mobilidade no rascunho, com "Desfazer", ou guarda o
- * rascunho como modelo no Planejamento. "Ver como o aluno" fica na barra, como no treino e na dieta.
+ * rascunho como modelo no Planejamento. "Ver como o aluno" fica na barra, como no treino e na dieta (21/12), e segue no Resumo das seções (`EditorDaMobilidade`).
  */
 export default function EditorDeMobilidade({ leitura }: {
   /** Visualização = o editor em leitura (14/12): a casca da visualização e o corpo sem campos nem ações de escrita. */
@@ -118,8 +118,8 @@ export default function EditorDeMobilidade({ leitura }: {
   };
   const topoDoAluno = (
     <TopoDoPlano tipo="mobilidade" editor={editor} aoProblemas={aoProblemas} cabecalho={doAluno}
-      validacao={(validar, validando) => (
-        <BotaoDeEstadoDaValidacao texto={estadoDaValidacao.texto} pronto={!estadoDaValidacao.alvo} validando={validando}
+      validacao={(validar, validando, forma) => (
+        <BotaoDeEstadoDaValidacao texto={estadoDaValidacao.texto} pronto={!estadoDaValidacao.alvo} validando={validando} forma={forma}
           rotuloAcessivel={`${estadoDaValidacao.texto} · Validar${estadoDaValidacao.alvo ? ' · Ir à primeira pendência' : ''}`}
           aoTocar={() => {
             setVerificando(true);

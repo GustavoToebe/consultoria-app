@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ConteudoDieta, ConteudoTreino, FatoresDoAlimento, PlanoDetalhe, VersaoDetalhe } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 import { fixarHoje, SESSOES_COM_DIAS, sessaoDeAlunoComTreino } from './aluno';
 
 /**
@@ -175,11 +176,10 @@ for (const [largura, t] of [...TEMAS.map((x) => [LARGURA, x] as const), [1280, '
     await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
     const escritas: string[] = [];
     page.on('request', (r) => { if (r.method() !== 'GET' && !(r.method() === 'HEAD' && new URL(r.url()).pathname === '/')) escritas.push(`${r.method()} ${r.url()}`); });
-    const doTreino = page.getByRole('button', { name: 'Ver como o aluno' });
-    await expect(doTreino).toBeVisible();
+    await expect(page.getByRole('toolbar', { name: 'Ações do editor' })).toBeVisible();
     // Abrir a página renova a sessão (POST do refresh): isso é do editor, não da prévia; conta só daqui em diante.
     escritas.length = 0;
-    await doTreino.click();
+    await tocarNaBarra(page, 'Ver como o aluno');
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await emOrdem(folha, TELAS.treino);
     // O título do plano é nome de trabalho do treinador: o aluno não o vê (25/11).
@@ -200,10 +200,9 @@ for (const [largura, t] of [...TEMAS.map((x) => [LARGURA, x] as const), [1280, '
     expect(escritas).toEqual([]);
     // Fechar a folha volta uma entrada do histórico; navegar antes de ela chegar aborta o `goto`.
     await expect(async () => { await page.goto(`/treinador/dietas/${DIETA_ID}/editar`); }).toPass();
-    const verComo = page.getByRole('button', { name: 'Ver como o aluno' });
-    await expect(verComo).toBeVisible();
+    await expect(page.getByRole('toolbar', { name: 'Ações do editor' })).toBeVisible();
     escritas.length = 0;
-    await verComo.click();
+    await tocarNaBarra(page, 'Ver como o aluno');
     const daDieta = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await emOrdem(daDieta, TELAS.dieta);
     await expect(daDieta.getByRole('button', { name: /^Somar Copo, 250 ml/ })).toBeDisabled();
@@ -223,7 +222,7 @@ const PLANOS: RespostasApi = {
 async function abrirPrevia(page: Page, plano: 'treinos' | 'dietas') {
   // Quem acabou de fechar outra prévia ainda espera a volta do histórico, que aborta o `goto`: tenta de novo.
   await expect(async () => { await page.goto(`/treinador/${plano}/${plano === 'treinos' ? TREINO_ID : DIETA_ID}/editar`); }).toPass();
-  await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+  await tocarNaBarra(page, 'Ver como o aluno');
   return page.getByRole('dialog', { name: 'Ver como o aluno' });
 }
 
@@ -359,11 +358,10 @@ test('com "Concluir treino" ligado, a 390 px: o aluno de verdade', async ({ page
 test('com "Concluir treino" ligado, a 390 px: a prévia mostra o mesmo, desabilitado, e só GET', async ({ page }) => {
   const { errosDaPagina, naoTratadas } = await comoTreinador(page, PLANOS, LARGURA, 'CLARO', { retorno: true });
   await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
-  const verComo = page.getByRole('button', { name: 'Ver como o aluno' });
-  await expect(verComo).toBeVisible();
+  await expect(page.getByRole('toolbar', { name: 'Ações do editor' })).toBeVisible();
   const escritas: string[] = [];
   page.on('request', (r) => { if (r.method() !== 'GET' && !(r.method() === 'HEAD' && new URL(r.url()).pathname === '/')) escritas.push(`${r.method()} ${r.url()}`); });
-  await verComo.click();
+  await tocarNaBarra(page, 'Ver como o aluno');
   const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
   await folha.getByRole('button', { name: /Peito e tríceps/ }).click();
   await emOrdem(folha, COM_RETORNO.dia);

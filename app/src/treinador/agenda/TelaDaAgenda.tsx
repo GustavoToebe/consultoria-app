@@ -1,10 +1,10 @@
 import { router, Slot, useGlobalSearchParams } from 'expo-router';
-import { CalendarDays } from 'lucide-react-native';
+import { CalendarDays, ChevronRight, CircleAlert } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import {
-  alternarAgendaOculta, alturaDoRestoDaLateral, deslocarCalendario, diasDoPeriodo, type ItemDoCalendario, lerEnderecoDoCalendario, mesesNoMiniCalendario, modoDaVisao,
+  agruparPorDia, alternarAgendaOculta, deslocarCalendario, diasDoPeriodo, type ItemDoCalendario, lerEnderecoDoCalendario, modoDaVisao,
   periodoDoCalendario,
   type RetanguloNaJanela, type VisaoDoCalendario, visaoDoAtalho,
 } from '../../dominio/agendaCalendario';
@@ -12,21 +12,24 @@ import { dicaDaGradeVazia, type TipoDaCriacao } from '../../dominio/agendaCriaca
 import { hojeEmBrasilia, OPCOES_SITUACAO } from '../../dominio/agendaPresencial';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
 import {
-  AGENDA_SEM_FILTRO, chipsDaAgenda, enderecoDaAgenda, type ChaveDoFiltroDaAgenda, type FiltrosDaAgenda, lerFiltrosDaAgenda, semOFiltroDaAgenda,
+  AGENDA_SEM_FILTRO, chipsDaAgenda, comInicioDoTrabalho, enderecoDaAgenda, type ChaveDoFiltroDaAgenda, type ExibicaoDaAgenda, lerFiltrosDaAgenda, type PainelDaAgenda,
+  semOFiltroDaAgenda,
   SO_OS_MEUS, TODA_A_EQUIPE,
 } from '../../dominio/filtrosDaAgenda';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_LISTA, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../tema/tokens';
 import { PeriodoDoCalendario, SegmentoDaVisao } from './BarraDoCalendario';
 import { LARGURA_DO_PAINEL_DO_ITEM, PainelDoItemNaPagina } from './DetalhesDoItem';
 import { EditorDaAgenda } from './EditorDaAgenda';
 import { GradeDeHorarios } from './GradeDeHorarios';
 import { CartaoSemData, ListaDoCalendario } from './ListaDoCalendario';
-import { ancoraDoToque, iconeDoTom, type ItemDaAgenda } from './itemDaAgenda';
+import { ancoraDoToque, type ItemDaAgenda } from './itemDaAgenda';
 import { ItemDaAgendaAberto } from './ItemDaAgendaAberto';
+import { ItensDoDia } from './ItensDoDia';
 import { MenuCriar } from './MenuCriar';
 import { LARGURA_DA_LATERAL, MiniCalendario } from './MiniCalendario';
+import { TABULAR } from './NumeroDoDia';
 import { PainelDeAgendas, SecaoDaLateral } from './PainelDeAgendas';
 import { useCalendario } from './useCalendario';
 import { UmaOpcao } from '../SeletoresDeFiltro';
@@ -37,14 +40,16 @@ import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { ALVOS_DO_TUTORIAL } from '../../dominio/tutorial';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
+import { Interruptor } from '../../ui/Campos';
+import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
-import { portalDaFolhaDoTopo } from '../../ui/historicoDasFolhas';
-import { LinkTexto } from '../../ui/LinkTexto';
+import { depoisDeFecharAsFolhas, portalDaFolhaDoTopo } from '../../ui/historicoDasFolhas';
+import { propsDeLink } from '../../ui/propsDeLink';
 import { ChipsMultiplos } from '../../ui/ChipsDeFiltro';
-import { Selo } from '../../ui/Selo';
+import { sobre } from '../../ui/sobre';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
@@ -58,6 +63,9 @@ const TOPO_ESTIMADO = 176;
 
 /** O editor aberto (do G3): criar com o tipo, o dia e a hora sugeridos, ou editar um item. `vez` recomeça o editor. */
 type Editor = { vez: number; inicial?: { tipo?: 'COMPROMISSO' | 'EVENTO'; data?: string; hora?: string }; editar?: ItemDaAgenda };
+
+/** A lista de um dia, por cima do calendário (o "+N", o grupo de atualizações ou um dia do Ano). `gatilho` recebe o foco de volta. */
+type DiaAberto = { visao: VisaoDoCalendario; data: string; soAtualizacoes: boolean; ancora: RetanguloNaJanela | null; gatilho: HTMLElement | null };
 
 type Parametros = { meus?: string; membro?: string; visao?: string; data?: string; situacao?: string | string[]; novo?: string };
 
@@ -137,7 +145,13 @@ export function TelaDaAgenda() {
   // "Detalhes abrem: Na lateral" com espaço para a coluna da esquerda, a grade e o painel do item lado a lado.
   const detalhesNaPagina = preferencias.detalhesAbrem === 'LATERAL' && largura >= LARGURA_DO_PAINEL_LATERAL + LARGURA_DO_PAINEL_DO_ITEM + espaco(3);
 
+  // A lista do dia só vale na visão em que foi aberta: trocar de visão (até pelo voltar do navegador) a fecha.
+  const [diaTocado, setDiaTocado] = useState<DiaAberto | null>(null);
+  if (diaTocado && diaTocado.visao !== visao) setDiaTocado(null);
+  const diaAberto = diaTocado?.visao === visao ? diaTocado : null;
+  const [mesDoMini, setMesDoMini] = useState<string | null>(null);
   const cal = useCalendario(permissoes, {
+    diaDoAno: visao === 'ano' ? diaAberto?.data : null, mesDoMini,
     visao, data, meus, membro, situacoes, usuarioId: usuario?.id ?? null, ocultasGravadas: preferencias.agendasOcultas, preferenciasLidas,
   });
   const { recarregarTudo } = cal;
@@ -197,7 +211,12 @@ export function TelaDaAgenda() {
   const [agendasAbertas, setAgendasAbertas] = useState(false);
   // `setParams` e não `replace`/`push`: troca o endereço sem remontar a tela e sem criar passo (o Voltar não desfaz o filtro).
   // O painel lateral chama o `aoAplicar` depois de fechar (fora da entrada de histórico dele).
-  const aplicarFiltros = (f: FiltrosDaAgenda) => router.setParams(enderecoDaAgenda(f));
+  const exibicao: ExibicaoDaAgenda = { agruparAtualizacoes: preferencias.agruparAtualizacoes, horarioDeTrabalho: preferencias.horarioDeTrabalho };
+  const noPainel: PainelDaAgenda = { ...filtros, ...exibicao };
+  const aplicarFiltros = ({ agruparAtualizacoes, horarioDeTrabalho, ...f }: PainelDaAgenda) => {
+    if (JSON.stringify(exibicao) !== JSON.stringify({ agruparAtualizacoes, horarioDeTrabalho })) escolherPreferencia({ agruparAtualizacoes, horarioDeTrabalho });
+    router.setParams(enderecoDaAgenda(f));
+  };
   const diaSugerido = data < hoje ? hoje : data;
   useEffect(() => {
     if ((p.novo !== '1' && p.novo !== 'evento') || !podeAlterar) return;
@@ -219,6 +238,18 @@ export function TelaDaAgenda() {
     setNaPagina(null);
     setAberto({ item, ancora: ancoraDoToque(origem, larguraDaJanela) });
   };
+  const verDia = (d: string, origem: HTMLElement | null, soAtualizacoes = false) =>
+    setDiaTocado({ visao, data: d, soAtualizacoes, ancora: ancoraDoToque(origem, larguraDaJanela), gatilho: origem });
+  // Fecha a lista do dia, devolve o foco a quem a abriu e segue: no PC o próximo balão se ancora no mesmo lugar; no celular, a
+  // folha sai do histórico antes.
+  const fecharDia = (depois?: () => void) => {
+    const gatilho = diaAberto?.gatilho;
+    setDiaTocado(null);
+    if (!diaAberto?.ancora) { if (depois) depoisDeFecharAsFolhas(depois); return; }
+    setTimeout(() => { if (gatilho?.isConnected) gatilho.focus(); depois?.(); }, 0);
+  };
+  const itensDoDiaAberto = diaAberto && cal.itens
+    ? agruparPorDia(cal.itens, diaAberto.data, diaAberto.data)[0].itens.filter((i) => !diaAberto.soAtualizacoes || i.origem === 'ATUALIZACAO') : undefined;
   // O item aberto como está na lista agora (a recarga depois de uma mudança traz a versão nova).
   const atual = (i: ItemDaAgenda | null): ItemDaAgenda | null => (i ? cal.itens?.find((x) => x.chave === i.chave) ?? i : null);
   const recarregarItens = () => { cal.recarregarCompromissos(); cal.recarregarEventos(); };
@@ -246,13 +277,8 @@ export function TelaDaAgenda() {
     ...(permissoes.equipe ? cal.equipe.filter((r) => r.id !== usuario?.id).map((r) => ({ valor: r.id, rotulo: r.nome })) : []),
   ];
   const atrasadas = cal.atrasadas ? <SecaoDaLateral titulo="Atualizações" divisoria={cal.painelDeAgendas.length > 0}>
-    <View style={estilos.atrasadas}>
-      <Selo texto={cal.atrasadas} tipo="perigo" Icone={iconeDoTom('perigo')} />
-      <LinkTexto texto="Ver atrasadas" href={caminhoListaAtualizacoes('ATRASADAS', meus)} />
-    </View>
+    <LinkDasAtrasadas texto={cal.atrasadas} meus={meus} />
   </SecaoDaLateral> : null;
-  // Quantos mini meses cabem: só pela altura da janela e pelas agendas, nunca pela visão (a coluna não muda ao trocar).
-  const mesesNoMini = mesesNoMiniCalendario(alturaDaJanela, alturaDoRestoDaLateral(cal.painelDeAgendas.length, !!cal.atrasadas));
   const painel = cal.painelDeAgendas.length ? <PainelDeAgendas agendas={cal.painelDeAgendas} pessoais={cal.agendas} carregando={cal.agendasCarregando}
     podeAlterar={podeAlterar} aoAlternar={alternar} aoMudar={() => { cal.recarregarAgendas(); cal.recarregarEventos(); }} /> : null;
 
@@ -260,16 +286,16 @@ export function TelaDaAgenda() {
     {/* Grade: a dica fica no meio dela. Lista: cada dia com o seu "Nada marcado" (nunca esconder datas). Mês e Ano: a linha. */}
     {vazio && (modo === 'mes' || modo === 'mesCompacto' || modo === 'ano') ? <Texto variante="suave" accessibilityLiveRegion="polite">Nada neste período.</Texto> : null}
     {modo === 'grade' ? <GradeDeHorarios dias={diasDoPeriodo(de, ate)} itens={itens} hoje={hoje} meus={meus} chaveDoPeriodo={`${visao}:${de}`}
-      aoAbrir={abrirItem} aoAbrirDia={visao === 'semana' ? abrirDia : undefined} vazio={dicaDoVazio}
+      aoAbrir={abrirItem} aoAbrirDia={visao === 'semana' ? abrirDia : undefined} aoVerDia={verDia} vazio={dicaDoVazio}
       aoCriarNoHorario={podeAlterar ? (d, hora) => abrirCriacao('compromisso', d, hora) : undefined} escolhido={escolhido} /> : null}
     {modo === 'lista' ? <ListaDoCalendario itens={itens} de={de} ate={ate} hoje={hoje} meus={meus} nomesDasAgendas={nomesDasAgendas}
       semData={cal.semData} aoAbrir={abrirItem} escolhido={escolhido} /> : null}
-    {modo === 'mes' ? <VisaoDoMes data={data} hoje={hoje} itens={itens} compacta={false} aoTocarDia={abrirDia} /> : null}
+    {modo === 'mes' ? <VisaoDoMes data={data} hoje={hoje} itens={itens} compacta={false} aoTocarDia={abrirDia} agrupar={preferencias.agruparAtualizacoes} aoVerDia={verDia} /> : null}
     {modo === 'mesCompacto' ? <>
       <VisaoDoMes data={data} hoje={hoje} itens={itens} compacta aoTocarDia={escolherData} />
       <ListaDoCalendario itens={itens} de={data} ate={data} hoje={hoje} meus={meus} nomesDasAgendas={nomesDasAgendas} aoAbrir={abrirItem} escolhido={escolhido} />
     </> : null}
-    {modo === 'ano' && cal.contagem ? <VisaoDoAno ano={Number(data.slice(0, 4))} hoje={hoje} contagem={cal.contagem} aoAbrirDia={abrirDia}
+    {modo === 'ano' && cal.contagem ? <VisaoDoAno ano={Number(data.slice(0, 4))} hoje={hoje} contagem={cal.contagem} aoVerDia={verDia}
       aoAbrirMes={(primeiro) => ir({ visao: 'mes', data: primeiro.slice(0, 7) === hoje.slice(0, 7) ? undefined : primeiro }, 'push')} /> : null}
     {comSemData && modo !== 'lista' && modo !== 'ano' ? <CartaoSemData semData={cal.semData} meus={meus} /> : null}
   </>;
@@ -281,10 +307,11 @@ export function TelaDaAgenda() {
   </>;
   // A barra única: "Hoje", setas e período à esquerda; "Filtros" (com o contador) e a visão à direita. As etiquetas
   // "Filtrando" ficam embaixo da linha inteira. Uma árvore só nas duas larguras (o painel aberto sobrevive à troca).
-  const barra = <BarraDeFiltros alvo={ALVOS_DO_TUTORIAL.filtrosDaAgenda} valor={filtros} aoAplicar={aplicarFiltros} limpo={AGENDA_SEM_FILTRO}
-    chips={chipsDaAgenda(filtros, nomeDoMembro)} aoTirar={(chave) => aplicarFiltros(semOFiltroDaAgenda(filtros, chave as ChaveDoFiltroDaAgenda))}
+  const barra = <BarraDeFiltros alvo={ALVOS_DO_TUTORIAL.filtrosDaAgenda} valor={noPainel} aoAplicar={aplicarFiltros} limpo={{ ...AGENDA_SEM_FILTRO, ...exibicao }}
+    chips={chipsDaAgenda(filtros, nomeDoMembro)} aoTirar={(chave) => router.setParams(enderecoDaAgenda(semOFiltroDaAgenda(filtros, chave as ChaveDoFiltroDaAgenda)))}
     painelLateral={{ titulo: 'Filtros da agenda' }}
-    seletores={(atuais, mudar) => <SeletoresDaAgenda filtros={atuais} aoMudar={mudar} opcoesDeResponsavel={opcoesDeResponsavel} comSituacao={permissoes.agenda} />}
+    seletores={(atuais, mudar) => <SeletoresDaAgenda filtros={atuais} aoMudar={mudar} opcoesDeResponsavel={opcoesDeResponsavel} comSituacao={permissoes.agenda}
+      comExibicao={alturaPresa} />}
     antes={<PeriodoDoCalendario visao={visao} data={data} aoDeslocar={(s) => escolherData(deslocarCalendario(visao, data, s))}
       aoHoje={() => { if (data !== hoje) ir({ data: undefined }, 'replace'); }} />}
     depois={<>
@@ -309,8 +336,7 @@ export function TelaDaAgenda() {
           {lateral ? (
             <ScrollView testID="lateral-da-agenda" {...barraFina} style={estilos.lateral} contentContainerStyle={estilos.conteudoDaLateral}>
               {menuCriar(true)}
-              {/* Sem faixa vazia (08/12): o que sobra da altura da janela embaixo das agendas vira os mini meses seguintes. */}
-              <MiniCalendario visao={visao} data={data} hoje={hoje} aoEscolher={escolherData} meses={mesesNoMini} />
+              <MiniCalendario visao={visao} data={data} hoje={hoje} diasComItem={cal.diasComItem} aoEscolher={escolherData} aoFolhear={setMesDoMini} />
               {painel}
               {atrasadas}
             </ScrollView>
@@ -335,6 +361,9 @@ export function TelaDaAgenda() {
         {atrasadas}
       </View>
     </Folha>}
+    {diaAberto ? <ItensDoDia data={diaAberto.data} itens={itensDoDiaAberto} erros={cal.errosDoDia} hoje={hoje} meus={meus} ancora={diaAberto.ancora}
+      aoFechar={() => fecharDia()} aoAbrir={(item) => fecharDia(() => abrirItem(item, diaAberto.gatilho))} aoAbrirDia={() => fecharDia(() => abrirDia(diaAberto.data))}
+      aoNavegar={fecharDia} /> : null}
     {permissoes.agenda ? <ItemDaAgendaAberto item={atual(aberto?.item ?? null)} ancora={aberto?.ancora} hoje={hoje} agendas={cal.agendas}
       aoFechar={() => setAberto(null)} aoEditar={editarItem} aoAlterado={recarregarItens}
       aoAbrirDetalhesNaPagina={detalhesNaPagina ? setNaPagina : undefined} /> : null}
@@ -344,15 +373,32 @@ export function TelaDaAgenda() {
   </Tela></>;
 }
 
+/** "13 atrasadas" num botão só (22/12), que leva à lista das atualizações atrasadas: vermelho com ícone e texto. */
+function LinkDasAtrasadas({ texto, meus }: { texto: string; meus: boolean }) {
+  const { cores } = useTema();
+  const href = caminhoListaAtualizacoes('ATRASADAS', meus);
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={`${texto}. Ver atrasadas`} {...propsDeLink(href, () => depoisDeFecharAsFolhas(() => router.push(href)))}
+      style={(e) => [estilos.atrasadas, { borderColor: sobre(e) ? cores.bordaCampo : cores.borda, backgroundColor: cores.superficie2 }]}>
+      <CircleAlert size={16} color={cores.perigo} strokeWidth={2.5} aria-hidden />
+      <Texto cor={cores.perigo} style={[estilos.textoDasAtrasadas, TABULAR]}>{texto}</Texto>
+      <ChevronRight size={18} color={cores.textoSuave} aria-hidden />
+    </Pressable>
+  );
+}
+
+const HORAS = Array.from({ length: 25 }, (_, h) => ({ valor: h, rotulo: `${String(h).padStart(2, '0')}:00` }));
+
 /**
  * O que vai no painel "Filtros da agenda": o responsável (D19: toda a equipe, só os meus ou um membro, nas três fontes;
- * escolha única) e, com `AGENDA_LER`, a situação dos compromissos (várias; nenhuma = sem filtro).
+ * escolha única), com `AGENDA_LER` a situação dos compromissos (várias; nenhuma = sem filtro) e, no PC, a exibição (agrupar as
+ * atualizações no Mês e o horário de trabalho da grade), que fica na preferência da pessoa e não conta como filtro.
  */
-function SeletoresDaAgenda({ filtros, aoMudar, opcoesDeResponsavel, comSituacao }: {
-  filtros: FiltrosDaAgenda; aoMudar: (f: FiltrosDaAgenda) => void;
-  opcoesDeResponsavel: { valor: string; rotulo: string }[]; comSituacao: boolean;
+function SeletoresDaAgenda({ filtros, aoMudar, opcoesDeResponsavel, comSituacao, comExibicao }: {
+  filtros: PainelDaAgenda; aoMudar: (f: PainelDaAgenda) => void;
+  opcoesDeResponsavel: { valor: string; rotulo: string }[]; comSituacao: boolean; comExibicao: boolean;
 }) {
-  const { situacoes } = filtros;
+  const { situacoes, horarioDeTrabalho: horario } = filtros;
   return <>
     <GrupoDoPainel titulo="Identificação" primeiro>
       <UmaOpcao rotulo="Responsável" valor={filtros.responsavel} opcoes={opcoesDeResponsavel} aoMudar={(responsavel) => aoMudar({ ...filtros, responsavel })} />
@@ -363,6 +409,19 @@ function SeletoresDaAgenda({ filtros, aoMudar, opcoesDeResponsavel, comSituacao 
           marcados={situacoes} aoMudar={(marcados) => aoMudar({ ...filtros, situacoes: marcados })} />
         {situacoes.length && situacoes.length < OPCOES_SITUACAO.length
           ? <Texto variante="pequeno">Com vários alunos, aparecem os compromissos em que algum aluno está em alguma dessas situações.</Texto> : null}
+      </GrupoDoPainel>
+    ) : null}
+    {comExibicao ? (
+      <GrupoDoPainel titulo="Exibição">
+        <Interruptor rotulo="Agrupar atualizações" ajuda="No Mês, três ou mais no mesmo dia viram uma linha só." valor={filtros.agruparAtualizacoes}
+          aoMudar={(agruparAtualizacoes) => aoMudar({ ...filtros, agruparAtualizacoes })} />
+        <View style={estilos.horario}>
+          <EscolhaSuspensa rotulo="Início do trabalho" valor={horario.inicio} opcoes={HORAS.slice(0, 24)} semBusca style={estilos.hora}
+            aoMudar={(inicio) => aoMudar({ ...filtros, horarioDeTrabalho: comInicioDoTrabalho(horario, inicio) })} />
+          <EscolhaSuspensa rotulo="Fim do trabalho" valor={horario.fim} opcoes={HORAS.slice(horario.inicio + 1)} semBusca style={estilos.hora}
+            aoMudar={(fim) => aoMudar({ ...filtros, horarioDeTrabalho: { ...horario, fim } })} />
+        </View>
+        <Texto variante="pequeno">O Dia e a Semana mostram estas horas; as outras ficam recolhidas e abrem quando há algo marcado.</Texto>
       </GrupoDoPainel>
     ) : null}
   </>;
@@ -391,5 +450,8 @@ const estilos = StyleSheet.create({
   rolagem: { margin: -ANEL },
   folga: { padding: ANEL },
   painelDaFolha: { gap: espaco(3) },
-  atrasadas: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1.5) },
+  atrasadas: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), borderWidth: 1, borderRadius: RAIO_CONTROLE },
+  textoDasAtrasadas: { flex: 1, minWidth: 0, fontFamily: fontes.semi },
+  horario: { flexDirection: 'row', gap: espaco(1) },
+  hora: { flex: 1, minWidth: 0 },
 });

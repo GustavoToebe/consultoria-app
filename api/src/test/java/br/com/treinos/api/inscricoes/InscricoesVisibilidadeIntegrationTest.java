@@ -168,7 +168,8 @@ class InscricoesVisibilidadeIntegrationTest extends AbstractIntegrationTest {
         // A busca respeita a situação: no filtro padrão ela NÃO acha a aceita nem a recusada...
         assertThat(total("?busca=maria teste avila")).isZero();
         assertThat(total("?busca=" + emailJoao.toUpperCase(java.util.Locale.ROOT))).isZero();
-        assertThat(total("?busca=0012")).isZero();
+        // Trecho longo: 4 dígitos às vezes aparecem no UUID do e-mail da inscrição aberta.
+        assertThat(total("?busca=650012")).isZero();
         // ...mas acha em "Todas" ou na situação certa (nome sem acento e em maiúsculas, e-mail em maiúsculas, WhatsApp).
         assertThat(ids("?situacao=TODAS&busca=MARIA TESTE AVILA")).containsExactly(maria);
         assertThat(ids("?situacao=ACEITA&busca=maria")).containsExactly(maria);

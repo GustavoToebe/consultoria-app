@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoDieta, ConteudoTreino, FatoresDoAlimento, ItemDieta, PlanoDetalhe, PlanoResumo } from '../src/api/tipos';
 import { exercicio, serie, sessao as sessaoDeTreino } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 
 /**
  * "Ver como o aluno" com a lista de compras dentro (pedido do Gustavo, 15/12; `docs/planos/ver-como-aluno-14-12.md`):
@@ -110,7 +111,7 @@ async function abrirPrevia(page: Page) {
   await expect(page.getByText('Almoço').first()).toBeVisible();
   // O botão saiu da linha "Refeições" da dieta do aluno: a lista é vista pelo "Ver como o aluno".
   await expect(page.getByRole('button', { name: 'Lista de compras' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+  await tocarNaBarra(page, 'Ver como o aluno');
   const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
   await expect(folha.getByRole('heading', { name: 'Dieta', level: 2 })).toBeVisible();
   return folha;
@@ -182,7 +183,7 @@ for (const tema of ['CLARO', 'ESCURO', 'AREIA'] as const) {
       // Fechar e abrir de novo começa do zero: o estado era só da folha.
       await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
       await expect(folha).toHaveCount(0);
-      await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+      await tocarNaBarra(page, 'Ver como o aluno');
       await folha.getByRole('button', { name: 'Lista de compras' }).click();
       await expect(folha.getByText('Lista de 7 dias')).toBeVisible();
       await expect(folha.getByText('0 de 3 comprados')).toBeVisible();
@@ -266,7 +267,7 @@ for (const largura of [390, 1280]) {
     const { naoTratadas, errosDaPagina } = await abrir(page, 'CLARO', { [`GET /planos-treino/${TREINO_ID}`]: { corpo: TREINO_POR_SEMANAS } });
     await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
     await expect(page.getByRole('tablist', { name: 'Semanas do treino' })).toBeVisible();
-    await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+    await tocarNaBarra(page, 'Ver como o aluno');
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await expect(folha.getByText('Divisões da semana', { exact: true })).toBeVisible();
     const semana1 = folha.getByRole('tab', { name: 'Semana 1, Agora' });

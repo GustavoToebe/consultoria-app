@@ -68,6 +68,7 @@ import type {
   ConfiguracaoInscricao,
   ConfiguracaoInscricaoRequest,
   ContagensInscricoes,
+  CriarInscricaoManualRequest,
   EncerrarRequest,
   EtapaAberta,
   FiltroDaFila,
@@ -1247,6 +1248,10 @@ export const indicadoresInscricoes = (de: string, ate: string) =>
 /** Planos do Financeiro para a proposta; vazio com o Financeiro desligado. */
 export const planosDeReferencia = () =>
   requisicao<PlanoDeReferencia[]>("/inscricoes/planos-de-referencia");
+
+/** Cadastro à mão de quem chegou fora do link (`INSCRICAO_ALTERAR`); devolve o detalhe novo. */
+export const criarInscricaoManual = (corpo: CriarInscricaoManualRequest) =>
+  requisicao<InscricaoDetalhe>("/inscricoes", { metodo: "POST", corpo });
 
 export const inscricao = (id: string) =>
   requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`);

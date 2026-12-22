@@ -99,6 +99,28 @@ class VisaoGeralComMeusIntegrationTest extends AbstractIntegrationTest {
         confere(outro, "?meus=true", 1, 99_000, 4 * 99_000);
     }
 
+    /** O número do resumo da Agenda no Início ({@code GET /financeiro/painel}): término neste mês, sem o mensal. */
+    @Test
+    void contratosQueTerminamNoMesSeguemOEscopoEOMensalNaoConta() throws Exception {
+        // Anuais que acabam amanhã (neste mês, menos no último dia dele) e no dia 1 do mês que vem.
+        LocalDate amanha = hoje.plusDays(1);
+        int noMes = amanha.getMonth() == hoje.getMonth() ? 1 : 0;
+        contratar(admin, admin, "ANUAL", 10_000, amanha.minusYears(1));
+        contratar(admin, leitor, "ANUAL", 5_000, amanha.minusYears(1));
+        contratar(admin, leitor, "ANUAL", 5_000, hoje.withDayOfMonth(1).plusMonths(1).minusYears(1));
+        contratar(admin, leitor, "MENSAL", 7_000, amanha.minusMonths(1));
+        JsonNode outro = api.novoTreinador();
+        contratar(outro, outro, "ANUAL", 99_000, amanha.minusYears(1));
+
+        assertThat(terminamNoMes(admin, "")).isEqualTo(2 * noMes);
+        assertThat(terminamNoMes(admin, "?meus=true")).isEqualTo(noMes);
+        assertThat(terminamNoMes(leitor, "?meus=true")).isEqualTo(noMes);
+    }
+
+    private int terminamNoMes(JsonNode quem, String consulta) throws Exception {
+        return api.get("/financeiro/painel" + consulta, quem, 200).get("contratosTerminamNoMes").asInt();
+    }
+
     @Test
     void encerraramSemRenovarSegueOEscopoDoMeusEOutraConsultoriaNuncaEntra() throws Exception {
         contratar(admin, admin, "PARCELA_UNICA", 10_000, hoje.minusDays(40));

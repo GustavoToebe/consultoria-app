@@ -27,6 +27,7 @@ import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { ESTILOS_TEXTO } from '../../ui/tipografia';
 import { CampoDeHora } from './CampoDeHora';
+import { TABULAR } from './NumeroDoDia';
 
 /** Título de uma parte do editor ("Quem", "Quando", "Detalhes"): `secao`, h3, na cor do texto. */
 export function TituloDaParte({ texto }: { texto: string }) {
@@ -209,7 +210,7 @@ export function RepeticaoDoFormulario({ tipoDoItem, repeticao: r, data, hoje, er
       </> : null}
       <View accessibilityLiveRegion="polite" aria-live="polite" style={estilos.resumo}>
         {repete ? <Texto variante="bloco">{resumo}</Texto> : null}
-        {repete && previa ? <Texto variante="suave" numerico>{previa}</Texto> : null}
+        {repete && previa ? <Texto variante="suave" style={TABULAR}>{previa}</Texto> : null}
       </View>
     </View>
   );
