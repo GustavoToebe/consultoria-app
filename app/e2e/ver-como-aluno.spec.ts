@@ -288,7 +288,8 @@ for (const largura of [390, 1280]) {
     // A explicação mora no ⓘ do título (14/12, lote 5A), como nas outras telas da prévia.
     const sobre = folha.getByRole('button', { name: 'Sobre esta tela' });
     await sobre.click();
-    await expect(folha.getByRole('dialog', { name: 'Sobre esta tela' }).getByText('As séries desta receita num exercício, como o aluno as vê.')).toBeVisible();
+    // O balão é um portal dentro da folha, fora do painel dela (15/12, `ui/Balao`): procura na página.
+    await expect(page.getByRole('dialog', { name: 'Sobre esta tela' }).getByText('As séries desta receita num exercício, como o aluno as vê.')).toBeVisible();
     await sobre.click();
     await expect(folha.getByRole('button', { name: 'Voltar', exact: true })).toHaveCount(0);
     // Sanfona (15/12): só a série 1 aberta tem o ✓; a 2 é a linha fechada.

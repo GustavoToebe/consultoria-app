@@ -231,9 +231,12 @@ for (const largura of [390, 1280]) {
       const bordas = await Promise.all([reativar, acesso.getByRole('button', { name: 'Copiar e-mail de acesso' })].map(desenhoDe));
       for (const b of bordas) expect(Math.abs(b.direita - bordas[0].direita)).toBeLessThanOrEqual(1);
       for (const botao of [reativar]) {
-        const d = await desenhoDe(botao);
-        const linha = (await botao.locator('xpath=ancestor::*[@role="listitem"][1]').boundingBox())!;
-        expect(Math.abs(d.meio - (linha.y + linha.height / 2))).toBeLessThanOrEqual(1.5);
+        // O botão e a linha medidos no mesmo instante, esperando a ficha assentar (as colunas se redistribuem ao chegar o dado).
+        await expect.poll(() => botao.evaluate((el) => {
+          const d = (el.firstElementChild ?? el).getBoundingClientRect();
+          const l = el.closest('[role="listitem"]')!.getBoundingClientRect();
+          return Math.abs(d.top + d.height / 2 - (l.top + l.height / 2));
+        })).toBeLessThanOrEqual(1.5);
       }
       // No ⋯, pausado: só "Desativar acesso" (troca o motivo para MANUAL); o "Pausar" não se repete.
       await acesso.getByRole('button', { name: 'Ações do acesso', exact: true }).click();
@@ -635,7 +638,8 @@ for (const largura of [390, 1280]) {
     test('sem vencida que bloqueia (o servidor ainda não destravou): sem total, o verificar é a ação principal', async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrirPausado(page, largura, () => ({ corpo: { ...FINANCEIRO_PAUSADO, abertas: [] } }));
       await expect(page.getByText('Não encontramos cobrança vencida em aberto. Verifique de novo para liberar o acesso.')).toBeVisible();
-      await expect(page.getByText('Para liberar o acesso')).toHaveCount(0);
+      await expect(page.getByText('Para liberar o acesso', { exact: true })).toHaveCount(0);
+      await expect(page.getByLabel(/^Para liberar o acesso:/)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Já paguei · verificar' })).toBeVisible();
       await capturar(page, `acesso-pausado-vazio-${largura}`);
       expect(naoTratadas).toEqual([]);

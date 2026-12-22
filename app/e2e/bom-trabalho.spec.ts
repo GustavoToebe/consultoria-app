@@ -84,12 +84,14 @@ for (const largura of [390, 1280]) {
     await reps(page, 1).fill('10');
     await marcar(page, 1);
     await page.getByRole('button', { name: 'Fechar aviso de recorde' }).click();
-    for (const n of [2, 3]) {
-      await peso(page, n).fill('50');
-      await reps(page, n).fill('8');
-      await marcar(page, n);
-    }
+    await peso(page, 2).fill('50');
+    await reps(page, 2).fill('8');
+    await marcar(page, 2);
+    // Sem "Começar treino" a duração é a estimada entre a primeira e a última série marcada (18/12).
     await page.clock.setFixedTime(new Date('2026-10-19T12:45:00-03:00'));
+    await peso(page, 3).fill('50');
+    await reps(page, 3).fill('8');
+    await marcar(page, 3);
     await page.getByRole('button', { name: 'Revisar e concluir treino', exact: true }).last().click();
     await salvarTreino(page).click();
 
