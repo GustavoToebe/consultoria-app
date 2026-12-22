@@ -124,7 +124,7 @@ jobs:
         env:
           # Maven privado herda permissões do repo produtor; leitura entre repos pode exigir PAT classic.
           GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
-        run: mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q verify
+        run: mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q verify -DforkCount=2 -DreuseForks=true # 2 processos, cada um com o seu Postgres; com 3 o runner cancelava aos ~18 min (22/12)
       - name: Registrar a árvore aprovada (pull request)
         id: arvore
         if: github.event_name == 'pull_request'
