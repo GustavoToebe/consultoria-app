@@ -11,12 +11,14 @@ import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
+import { useNotaInteira } from './NotaInteira';
 
 /**
  * Notas de um aluno no mesmo dia, num cartão compacto (Notas para ver, bloco 14): o aluno, quando a nota chegou logo ao lado do
  * nome (nunca empurrada para a ponta) e "N notas" se são várias; embaixo, uma linha por nota (exercício, selo "Dor" se
- * menciona dor e o texto) que abre o treino do dia, e o "Marcar como vista" (vale para a equipe toda). `modo` `cartao`: a nota
- * em até 2 linhas com "…" e o texto inteiro na dica (`title`); `modal`: a nota inteira, quebrando em quantas linhas precisar.
+ * menciona dor e o trecho) que abre o treino do dia, e o "Marcar como vista" (vale para a equipe toda). `modo` `cartao`: o trecho
+ * em até 2 linhas; `modal`: o trecho e, se foi cortado, "Ver nota inteira", que busca a nota ao pedir (a lista nunca traz o texto
+ * inteiro, D7) e a mostra quebrando em quantas linhas precisar.
  * Ao sair da lista (vista), esmaece rápido, a menos que o movimento esteja reduzido.
  */
 export function GrupoDaNota({ grupo, modo, abrindo, aoAbrir, aoMarcar, podeMarcar }: {
@@ -55,9 +57,11 @@ export function GrupoDaNota({ grupo, modo, abrindo, aoAbrir, aoMarcar, podeMarca
 function LinhaDeUmaNota({ nota, modo, carregando, aoAbrir }: { nota: LinhaDaNota; modo: 'cartao' | 'modal'; carregando: boolean; aoAbrir: () => void }) {
   const { cores } = useTema();
   const cartao = modo === 'cartao';
-  const texto = (cartao ? nota.trecho : nota.texto ?? nota.trecho) ?? null;
+  const inteira = useNotaInteira(nota);
+  const texto = (cartao ? nota.trecho : inteira.texto ?? nota.trecho) ?? null;
   return (
-    // Botão, não link: abre o treino numa folha, sem trocar de tela.
+    <>
+    {/* Botão, não link: abre o treino numa folha, sem trocar de tela. */}
     <Pressable accessibilityRole="button" accessibilityLabel={nota.falado} accessibilityHint="Abre o treino com a nota"
       accessibilityState={{ busy: carregando }} onPress={aoAbrir}
       style={(e) => [estilos.nota, { backgroundColor: sobre(e) ? cores.sobre : 'transparent' }]}>
@@ -67,13 +71,15 @@ function LinhaDeUmaNota({ nota, modo, carregando, aoAbrir }: { nota: LinhaDaNota
           {nota.dor ? <Selo texto="Dor" tipo="atencao" /> : null}
         </View>
         {texto ? (
-          <Texto numberOfLines={cartao ? 2 : undefined} {...(cartao && nota.texto ? { title: nota.texto } : null)}>{`“${texto}”`}</Texto>
+          <Texto numberOfLines={cartao ? 2 : undefined}>{`“${texto}”`}</Texto>
         ) : null}
       </View>
       {carregando
         ? <ActivityIndicator size="small" color={cores.textoSuave} accessibilityLabel="Abrindo o treino" />
         : <ChevronRight size={16} color={cores.textoSuave} aria-hidden />}
     </Pressable>
+    {cartao ? null : inteira.rodape}
+    </>
   );
 }
 

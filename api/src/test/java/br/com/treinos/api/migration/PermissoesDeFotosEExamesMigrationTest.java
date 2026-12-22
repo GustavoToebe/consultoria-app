@@ -22,14 +22,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * V182 (número provisório; mude {@link #VERSAO} ao renumerar): FOTO_HISTORICA_ALTERAR, EXAME_LER e EXAME_ALTERAR só no Treinador padrão
+ * V184: FOTO_HISTORICA_ALTERAR, EXAME_LER e EXAME_ALTERAR só no Treinador padrão
  * (id fixo {@code md5(consultoria || ':Treinador')}) das consultorias que já existem, respeitando as dependências do catálogo; perfis
  * personalizados, Nutricionista e Assistente ficam de fora; idempotente; uma consultoria não mexe na outra; consultoria nova já nasce
  * com as três pelo gatilho. Outro banco na mesma instância, migrado até a anterior. Só dados fictícios.
  */
 class PermissoesDeFotosEExamesMigrationTest extends AbstractIntegrationTest {
 
-    private static final int VERSAO = 182;
+    private static final int VERSAO = 184;
     private static final List<String> TRES = List.of("FOTO_HISTORICA_ALTERAR", "EXAME_LER", "EXAME_ALTERAR");
 
     private static final UUID COMPLETA = UUID.randomUUID();
@@ -45,7 +45,7 @@ class PermissoesDeFotosEExamesMigrationTest extends AbstractIntegrationTest {
 
     @Test
     void soOTreinadorPadraoGanhaRespeitandoDependenciasEConsultoriaNovaNasceCoerente() throws Exception {
-        String banco = "v182_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String banco = "v184_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         try {
             admin("postgres", "CREATE DATABASE " + banco);
             flyway(banco).target(anterior(banco)).load().migrate();
@@ -91,11 +91,11 @@ class PermissoesDeFotosEExamesMigrationTest extends AbstractIntegrationTest {
         }
     }
 
-    /** A maior migration abaixo da V182 que existe (o alvo do Flyway precisa de uma migration de verdade; há saltos de número). */
+    /** A maior migration abaixo da V184 que existe (o alvo do Flyway precisa de uma migration de verdade; há saltos de número). */
     private String anterior(String banco) {
-        MigrationVersion v182 = MigrationVersion.fromVersion(String.valueOf(VERSAO));
+        MigrationVersion v184 = MigrationVersion.fromVersion(String.valueOf(VERSAO));
         return Arrays.stream(flyway(banco).load().info().all()).map(MigrationInfo::getVersion)
-                .filter(v -> v != null && v.compareTo(v182) < 0).max(MigrationVersion::compareTo).orElseThrow().getVersion();
+                .filter(v -> v != null && v.compareTo(v184) < 0).max(MigrationVersion::compareTo).orElseThrow().getVersion();
     }
 
     private static void conferir(Connection c) throws SQLException {
@@ -119,7 +119,7 @@ class PermissoesDeFotosEExamesMigrationTest extends AbstractIntegrationTest {
     }
 
     private static void consultoria(Statement st, UUID id) throws SQLException {
-        st.execute("insert into consultoria(id, nome, slug) values ('" + id + "', 'Consultoria fictícia V182', 'v182-" + id + "')");
+        st.execute("insert into consultoria(id, nome, slug) values ('" + id + "', 'Consultoria fictícia V184', 'v184-" + id + "')");
     }
 
     private static List<String> codigos(Connection c, String perfilSql) throws SQLException {

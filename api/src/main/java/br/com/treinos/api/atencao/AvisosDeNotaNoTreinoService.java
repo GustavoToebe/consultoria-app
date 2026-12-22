@@ -112,8 +112,7 @@ public class AvisosDeNotaNoTreinoService {
                 new HashSet<>(linhas.stream().map(AvisoNotaNoTreinoRepository.Linha::planoVersaoId).toList()));
         return new Avisos(linhas.stream().map(l -> new Aviso(l.id(), l.alunoId(), l.alunoNome(),
                 nomeDoExercicio(porVersao.get(l.planoVersaoId()), l.exercicioUid(), l.exercicioId()), l.exercicioUid(), l.sessaoUid(),
-                l.data(), l.criadoEm(), l.vistoEm(), l.vistoPorNome(), comTexto ? trecho(l.texto()) : null,
-                comTexto && l.texto() != null ? l.texto().strip() : null)).toList());
+                l.data(), l.criadoEm(), l.vistoEm(), l.vistoPorNome(), comTexto ? trecho(l.texto()) : null)).toList());
     }
 
     /** Uma linha só, até {@value #TRECHO} caracteres, cortada no último espaço (ou no limite, sem partir emoji), com "…" se cortou. */

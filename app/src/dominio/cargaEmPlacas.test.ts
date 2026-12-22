@@ -11,6 +11,7 @@ import {
   placasDaSugestao,
   exercicioEhDeMaquina,
   podeRegistrarEmPlacas,
+  podeTerCargaExtra,
   podeTrocarPorQualquerExercicio,
   textoDaTrocaSoHoje,
   textoDasPlacas,
@@ -116,6 +117,24 @@ describe('textos', () => {
 });
 
 describe('quando vale', () => {
+  it('carga extra (21/12): só em máquina, com campo de peso, fora das placas e nunca em Cluster ou Rest-pause', () => {
+    const base = { modalidade: 'MAQUINA', comEtapas: false, semCampoDePeso: false, emPlacas: false, montagemGravada: false };
+    expect(podeTerCargaExtra(base)).toBe(true);
+    for (const modalidade of ['LIVRE', 'PESO_CORPORAL', 'ELASTICO', 'CARDIO', 'OUTRO', null, undefined]) {
+      expect(podeTerCargaExtra({ ...base, modalidade })).toBe(false);
+    }
+    expect(podeTerCargaExtra({ ...base, comEtapas: true })).toBe(false);
+    expect(podeTerCargaExtra({ ...base, semCampoDePeso: true })).toBe(false);
+    expect(podeTerCargaExtra({ ...base, emPlacas: true })).toBe(false);
+  });
+
+  it('montagem já gravada continua à mostra fora da máquina (corrigir ou remover), mas nunca em etapas', () => {
+    const gravada = { modalidade: 'LIVRE', comEtapas: false, semCampoDePeso: false, emPlacas: false, montagemGravada: true };
+    expect(podeTerCargaExtra(gravada)).toBe(true);
+    expect(podeTerCargaExtra({ ...gravada, comEtapas: true })).toBe(false);
+    expect(podeTerCargaExtra({ ...gravada, emPlacas: true })).toBe(false);
+  });
+
   it('placas só em exercício de máquina do catálogo, sem etapas e com campo de peso', () => {
     const base = { exercicioId: 'x', modalidade: 'MAQUINA', comEtapas: false, semCarga: false };
     expect(podeRegistrarEmPlacas(base)).toBe(true);

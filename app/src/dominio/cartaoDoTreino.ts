@@ -6,7 +6,9 @@ import { dataCurta } from './formatos';
 import { nomesCurtosDosTipos } from './inspetorDoTreino';
 import { nomeDoTipo, tipoPorCodigo } from './metodologia';
 import type { Recorde } from './recordesPessoais';
-import { seriesMarcadas, type RegistroDoVolume } from './treinoAoVivo';
+import { textoDaDuracao } from './conclusaoNaTela';
+import type { Volume } from './etapas';
+import { duracaoFalada, seriesMarcadas, textoDoVolumeAoVivo, type RegistroDoVolume } from './treinoAoVivo';
 import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
@@ -161,13 +163,28 @@ export const topoDoCartao = (altura: number) => (altura >= ALTURAS['9:16'] ? 190
 /** Fim da faixa de cima (logo, nome e barrinha); o texto de cima nunca passa daqui. */
 export const fimDoTopo = (altura: number) => topoDoCartao(altura) + LADO_DA_LOGO + 66;
 
-/** As linhas do cartão, ancoradas embaixo, para as duas proporções. */
-export function arranjoDoCartao(altura: number) {
+/** Do topo das letras do rótulo ("Treino concluído", 44) ao pé do subtítulo (46): o bloco do título. */
+const ALTURA_DO_TITULO = 246;
+/** Do topo das letras do rótulo à linha de base dele. */
+const TOPO_DO_ROTULO = 34;
+/** Dos números (base) ao topo das letras deles (72). */
+const TOPO_DOS_VALORES = 60;
+
+/**
+ * As linhas do cartão, para as duas proporções: os números e o "via Overtraining" ancorados embaixo. Nos modelos com foto
+ * o título fica logo acima dos números (o meio é da pessoa). `tituloNoCentro` (modelos sem foto nem lista, D3 de 21/12):
+ * marca em cima, "Nº treino" no centro do espaço entre a faixa de cima e os números, os números embaixo; nada de bloco
+ * espremido embaixo com o meio vazio.
+ */
+export function arranjoDoCartao(altura: number, tituloNoCentro = false) {
+  const valores = altura - 230;
+  const centro = (fimDoTopo(altura) + valores - TOPO_DOS_VALORES) / 2;
+  const rotulo = tituloNoCentro ? Math.round(centro - ALTURA_DO_TITULO / 2 + TOPO_DO_ROTULO) : altura - 590;
   return {
-    rotulo: altura - 590,
-    titulo: altura - 470,
-    subtitulo: altura - 390,
-    valores: altura - 230,
+    rotulo,
+    titulo: rotulo + 120,
+    subtitulo: rotulo + 200,
+    valores,
     rotulosDosValores: altura - 172,
     via: altura - 60,
     /**
@@ -320,7 +337,19 @@ function tiposEmLinhas(tipos: readonly TipoFeito[], curto: (nome: string) => str
  * ("Aquecimento" → "Aquec.") saem de `nomesCurtosDosTipos`, sobre todos os tipos do cartão (o mesmo tipo, o mesmo rótulo).
  */
 export function linhasDaLista(exercicios: readonly ExercicioDaLista[], altura: number): ListaDesenhada {
-  return montarLista(exercicios, arranjoDoCartao(altura).lista, LISTA);
+  const area = arranjoDoCartao(altura).lista;
+  const l = montarLista(exercicios, area, LISTA);
+  // Poucos exercícios: a lista desce para o meio da área (D3, 21/12), sem o vão entre ela e o título.
+  const ultimo = l.resto ? l.resto.y + LISTA.descida : l.blocos[l.blocos.length - 1]?.fim ?? area.topo;
+  return deslocarLista(l, Math.max(0, Math.floor((area.fim - ultimo) / 2)));
+}
+
+function deslocarLista(l: ListaDesenhada, desce: number): ListaDesenhada {
+  if (!desce) return l;
+  return {
+    blocos: l.blocos.map((b) => ({ nome: { ...b.nome, y: b.nome.y + desce }, linhas: b.linhas.map((x) => ({ ...x, y: x.y + desce })), fim: b.fim + desce })),
+    resto: l.resto && { ...l.resto, y: l.resto.y + desce },
+  };
 }
 
 /** O que entra da lista e o "+ N exercícios", quando nem todos cabem. */
@@ -367,10 +396,7 @@ export function arranjoDaFotoComLista(exercicios: readonly ExercicioDaLista[], a
   const l = montarLista(exercicios, { topo: inicio, fim }, m);
   const ultimo = l.resto ? l.resto.y + m.descida : l.blocos[l.blocos.length - 1]?.fim ?? inicio;
   const desce = fim - ultimo;
-  const lista: ListaDesenhada = {
-    blocos: l.blocos.map((b) => ({ nome: { ...b.nome, y: b.nome.y + desce }, linhas: b.linhas.map((x) => ({ ...x, y: x.y + desce })), fim: b.fim + desce })),
-    resto: l.resto && { ...l.resto, y: l.resto.y + desce },
-  };
+  const lista = deslocarLista(l, desce);
   const topo = inicio + desce;
   return {
     lista,
@@ -437,25 +463,58 @@ export function fraseDosRecordes(recordes: readonly RecordeDoExercicio[], unidad
   return `${recordes.length} ${recordes.length === 1 ? 'recorde' : 'recordes'}: ${lista}`;
 }
 
-export interface NumerosDoTreino {
-  /** "52 min" ou "—". */
-  duracao: string;
-  /** "1.425 kg" ou "—". */
-  volume: string;
-  /** Séries marcadas (D9: todas). */
-  series: number;
+export interface NumeroDoCartao {
+  rotulo: 'Duração' | 'Volume' | 'Séries';
+  /** "52 min", "2.930 kg", "6". */
+  valor: string;
+  /** O que o leitor de tela fala ("Duração 52 minutos"). */
+  falado: string;
 }
 
 /**
- * O resumo que "Copiar texto" põe na área de transferência: treino, números, uma linha por exercício com as séries feitas
- * por tipo (todos, sem o corte da imagem) e recordes. Nada de peso corporal.
+ * Os números do cartão e do texto copiado (D3, 21/12): só os que existem. Duração com 1 min ou mais, volume acima de 0 e
+ * séries acima de 0; nada de "—" nem "0". Na ordem Duração, Volume, Séries; pode sobrar um só, ou nenhum.
  */
-export function textoParaCopiar(p: { subtitulo: string; numeros: NumerosDoTreino; exercicios: readonly ExercicioDaLista[]; recordes: string | null }): string {
+/** O que a tela diz sobre o cartão, uma ideia por item (21/12, `ListaComIcones`). */
+export const PRIVACIDADE_DO_CARTAO = [
+  'O cartão não mostra peso, medidas nem dieta.',
+  'Sua foto fica só neste aparelho até você compartilhar.',
+] as const;
+
+export function numerosDoCartao(p: { duracaoSegundos: number | null; volume: Volume | null; series: number; unidade: UnidadeDeCarga }): NumeroDoCartao[] {
+  const numeros: NumeroDoCartao[] = [];
+  if (p.duracaoSegundos != null && p.duracaoSegundos >= 60) {
+    numeros.push({ rotulo: 'Duração', valor: textoDaDuracao(p.duracaoSegundos), falado: `Duração ${duracaoFalada(p.duracaoSegundos)}` });
+  }
+  if (p.volume && p.volume.valor > 0) {
+    const v = textoDoVolumeAoVivo(p.volume, p.unidade);
+    numeros.push({ rotulo: 'Volume', valor: v, falado: `volume ${v}` });
+  }
+  if (p.series > 0) numeros.push({ rotulo: 'Séries', valor: String(p.series), falado: `${p.series} ${p.series === 1 ? 'série' : 'séries'}` });
+  return numeros;
+}
+
+/**
+ * Onde cada número entra (unidades do SVG): colunas iguais na largura útil, e o número sozinho maior (D3). "2.930 kg" em
+ * 72 invadiria a coluna do lado, então o número diminui com o tamanho do texto quando divide a linha.
+ */
+export function arranjoDosNumeros(numeros: readonly NumeroDoCartao[], naFoto: boolean): { x: number; fonte: number }[] {
+  const coluna = (LARGURA_DO_CARTAO - 2 * MARGEM_DO_CARTAO) / Math.max(1, numeros.length);
+  const fonte = (v: string) => {
+    if (numeros.length === 1) return naFoto ? 96 : 120;
+    return v.length <= 6 ? (naFoto ? 60 : 72) : v.length <= 8 ? 60 : 50;
+  };
+  return numeros.map((n, i) => ({ x: MARGEM_DO_CARTAO + i * coluna, fonte: fonte(n.valor) }));
+}
+
+/**
+ * O resumo que "Copiar texto" põe na área de transferência: treino, os números que existem, uma linha por exercício com as
+ * séries feitas por tipo (todos, sem o corte da imagem) e recordes. Nada de peso corporal.
+ */
+export function textoParaCopiar(p: { subtitulo: string; numeros: readonly NumeroDoCartao[]; exercicios: readonly ExercicioDaLista[]; recordes: string | null }): string {
   return [
     `Treino concluído: ${p.subtitulo}`,
-    `Duração: ${p.numeros.duracao}`,
-    `Volume: ${p.numeros.volume}`,
-    `Séries: ${p.numeros.series}`,
+    ...p.numeros.map((n) => `${n.rotulo}: ${n.valor}`),
     ...p.exercicios.map(textoDoExercicio),
     ...(p.recordes ? [p.recordes] : []),
   ].join('\n');

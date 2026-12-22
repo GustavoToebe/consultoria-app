@@ -44,10 +44,11 @@ async function abrir(page: Page, lesoes: Lesao[] = []) {
   });
   await page.goto(`/treinador/alunos/${ID}?aba=ficha`);
   // Na janela larga a ficha desenha primeiro numa coluna e passa para duas quando a `Tela` mede a faixa; o `CartaoLesoes` é
-  // remontado nessa troca e leva a folha aberta junto (falhas de 30/11: "Qual região?" e a folha que some). Espera as duas colunas.
+  // remontado nessa troca e leva a folha aberta junto (falhas de 30/11: "Qual região?" e a folha que some). Espera as duas colunas,
+  // pelo cartão da direita ("Acesso ao app"; a Anamnese desceu para baixo das duas em 15/12).
   const largura = page.viewportSize()!.width;
   if (largura >= 1280) {
-    await expect.poll(async () => (await page.getByRole('heading', { name: 'Anamnese', exact: true }).boundingBox())?.x ?? 0, { timeout: 20_000 }).toBeGreaterThan(largura / 2);
+    await expect.poll(async () => (await page.getByRole('heading', { name: 'Acesso ao app', exact: true }).boundingBox())?.x ?? 0, { timeout: 20_000 }).toBeGreaterThan(largura / 2);
   }
   return api;
 }

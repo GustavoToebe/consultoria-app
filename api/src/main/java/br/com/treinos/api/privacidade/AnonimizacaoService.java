@@ -229,6 +229,7 @@ public class AnonimizacaoService {
         avisosPeloWhatsApp.cancelarPendentesDoAluno(consultoriaId, alunoId, "ALUNO_ANONIMIZADO");
         // As tags do aluno (V093): o nome é texto livre do treinador e pode identificar a pessoa; a ligação sai e a tag da consultoria fica.
         nativo.apagarTagsDoAluno(consultoriaId, alunoId);
+        nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
         // Placas por exercício (V131): preferência de quem não usa mais o app; as séries guardam as placas de cada registro e ficam.
         placas.apagarDoAluno(consultoriaId, alunoId);
         // Pesquisa de satisfação (V142): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.
@@ -249,6 +250,7 @@ public class AnonimizacaoService {
                         senhas.encode(segredoAleatorio()));
             });
             push.apagarDoUsuario(consultoriaId, aluno.getUsuarioId());
+            nativo.apagarNotificacoesDoUsuario(consultoriaId, aluno.getUsuarioId()); // o sino (V173): avisos do aluno saem junto
             // Códigos de 6 dígitos pendentes (entrar, criar senha, excluir): o usuário fica anonimizado, então o cascade do banco não roda.
             codigosDeLogin.apagarDoUsuario(aluno.getUsuarioId());
             // Posts e comentários da comunidade (autor_nome e texto) e as reações dele; as conquistas não têm texto e ficam.

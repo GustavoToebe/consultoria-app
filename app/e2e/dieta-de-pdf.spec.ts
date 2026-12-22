@@ -104,7 +104,7 @@ for (const largura of [1280, 390]) {
     await expect(folha.getByRole('button', { name: 'Trazer para o editor' })).toBeDisabled();
 
     await escolherPdf(page);
-    expect(enviados).toHaveLength(1);
+    await expect.poll(() => enviados.length).toBe(1);
     await expect(folha.getByText('Lemos 1 refeição e 2 alimentos.', { exact: true })).toBeVisible();
     await expect(folha.getByText(/1 alimento não está na sua biblioteca e fica sem kcal/)).toBeVisible();
     await expect(folha.getByText('2 alimentos foram lidos como substituição (borda laranja).')).toBeVisible();
@@ -126,7 +126,7 @@ test('PDF de outro formato: lê pela importação assistida, mostra o que achou,
   const enviados = await abrir(page, { largura: 1280, resposta: 'formato' });
   await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Trazer dieta de arquivo', exact: true }).click();
   const folha = await escolherPdf(page);
-  expect(enviados).toHaveLength(1);
+  await expect.poll(() => enviados.length).toBe(1);
   await expect(folha.getByText('Lemos 1 refeição e 2 alimentos.', { exact: true })).toBeVisible();
   await expect(folha.getByText('Texto cortado na leitura.')).toBeVisible();
   // A sessão da leitura não fica em "Importações em aberto": é cancelada assim que a leitura termina.
@@ -141,7 +141,7 @@ test('arquivo com mais de uma pessoa: recusa, não traz a pessoa errada e també
   const enviados = await abrir(page, { largura: 390, resposta: 'formato', pessoas: 2 });
   await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Trazer dieta de arquivo', exact: true }).click();
   const folha = await escolherPdf(page);
-  await expect(folha.getByText(/mais de uma pessoa/)).toBeVisible();
+  await expect(folha.getByText(/mais de uma pessoa\. Use a importação assistida/)).toBeVisible();
   await expect(folha.getByRole('button', { name: 'Trazer para o editor' })).toBeDisabled();
   expect(enviados.sessoesCanceladas).toEqual([SESSAO_ID]);
   await folha.getByRole('button', { name: 'Cancelar' }).click();

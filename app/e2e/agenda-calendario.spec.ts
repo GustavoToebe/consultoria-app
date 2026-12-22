@@ -276,6 +276,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const folha = page.getByRole('dialog', { name: 'Agendas', exact: true });
       if (await folha.isVisible()) await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
       await expect(folha).toBeHidden();
+      // Fechar a folha volta o histórico (`history.go(-1)`); um `goto` antes de a volta chegar é abortado.
+      await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
     }
 
     test('visões pela barra, setas e Hoje no endereço; o voltar desfaz a troca de visão', async ({ page }) => {

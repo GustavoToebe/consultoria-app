@@ -403,6 +403,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         pesoDaPlacaKg={pesoDaPlacaKg}
         ultimaDoExercicioAnterior={p.ultima}
         cargaExtraAnterior={extraAnterior(i)}
+        modalidade={e.modalidade}
         aoRegistrar={(d) => p.aoRegistrar(c.serie.uid, d)}
         aoIniciarPausa={p.aoIniciarPausa}
       />

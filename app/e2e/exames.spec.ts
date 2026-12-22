@@ -38,6 +38,7 @@ const SERIES: SerieDoMarcador[] = [
     { exameId: 'e-1', dataColeta: '2026-09-10', valor: '92', valorNumerico: 92, unidade: 'mg/dL', faixaDoLaudo: '70 a 99', foraDaFaixaNoLaudo: false },
   ] },
 ];
+const VALORES_DO_ENVIADO = 'Valores do exame de 10/09/2026 · Laboratório Fictício';
 const LISTA: ExamesDoAluno = { arquivoHabilitado: true, leituraPorIa: false, exames: [ENVIADO, ANTIGO] };
 
 function rotasDeExames(base: string, enviados: ExameEntrada[], conferidos: string[]): RespostasApi {
@@ -95,15 +96,19 @@ for (const largura of [390, 1280]) {
       await abrirFicha(page, largura, COM_EXAMES);
       await expect(page.getByRole('heading', { name: 'Exames de sangue' })).toBeVisible();
       await expect(page.getByText('10/09/2026 · Laboratório Fictício')).toBeVisible();
-      await expect(page.getByText('92 mg/dL')).toBeVisible();
-      await expect(page.getByText('Faixa do laudo: 70 a 99')).toBeVisible();
+      // O histórico por marcador repete valor e faixa: cada conferência diz em qual das duas listas olha.
+      const valores = page.getByLabel(VALORES_DO_ENVIADO);
+      await expect(valores.getByText('92 mg/dL')).toBeVisible();
+      await expect(valores.getByText('Faixa do laudo: 70 a 99')).toBeVisible();
+      await expect(page.getByLabel('Datas de Glicose').getByText('92 mg/dL')).toBeVisible();
       // O laudo marcou só o colesterol: o aviso aparece uma vez na lista (e uma na lista do histórico, que traz o mesmo valor do laudo).
       await expect(page.getByText('Fora da faixa no laudo').first()).toBeVisible();
       await expect(page.getByText('Enviado pelo aluno')).toBeVisible();
       await expect(page.getByText('Conferido', { exact: true })).toBeVisible();
+      // Antes de ler o texto da tela: o histórico (outra consulta) também não pode interpretar.
+      await expect(page.getByRole('heading', { name: 'Histórico por marcador' })).toBeVisible();
       const texto = (await page.locator('body').innerText()).toLowerCase();
       for (const proibida of [' alto', ' baixo', ' normal', 'elevado']) expect(texto).not.toContain(proibida);
-      await expect(page.getByRole('heading', { name: 'Histórico por marcador' })).toBeVisible();
     });
 
     test('equipe: novo exame digitado vai à API com os valores como estão e fecha a folha', async ({ page }) => {
@@ -121,6 +126,28 @@ for (const largura of [390, 1280]) {
         dataColeta: '2026-10-19', laboratorio: null,
         marcadores: [{ nome: 'Ferritina', valor: '101,5', unidade: 'ng/mL', faixaDoLaudo: null, foraDaFaixaNoLaudo: false }],
       }]);
+    });
+
+    test('equipe: o PDF do laudo vai até 10 MB; um byte a mais é recusado antes de enviar', async ({ page }) => {
+      await abrirFicha(page, largura, COM_EXAMES);
+      await page.getByRole('button', { name: 'Novo exame' }).click();
+      const folha = page.getByRole('dialog', { name: 'Novo exame' });
+      await expect(folha.getByText('PDF ou foto do laudo, até 10 MB.')).toBeVisible();
+      const pdfDe = (bytes: number) => {
+        const buffer = Buffer.alloc(bytes);
+        buffer.write('%PDF-1.7 laudo ficticio');
+        return { name: 'laudo.pdf', mimeType: 'application/pdf', buffer };
+      };
+      const escolher = async (arquivo: ReturnType<typeof pdfDe>) => {
+        const seletor = page.waitForEvent('filechooser');
+        await folha.getByRole('button', { name: 'Anexar PDF' }).click();
+        await (await seletor).setFiles(arquivo);
+      };
+      await escolher(pdfDe(10 * 1024 * 1024 + 1));
+      await expect(folha.getByText('O arquivo passa de 10 MB. Envie um PDF menor ou uma foto do laudo.')).toBeVisible();
+      await escolher(pdfDe(10 * 1024 * 1024));
+      await expect(folha.getByText('PDF escolhido: será enviado ao salvar.')).toBeVisible();
+      await expect(folha.getByText('O arquivo passa de 10 MB.', { exact: false })).toHaveCount(0);
     });
 
     test('equipe: marcador sem valor trava o Salvar', async ({ page }) => {
@@ -150,14 +177,14 @@ for (const largura of [390, 1280]) {
 
     test('equipe só com leitura vê a lista sem os botões de alterar', async ({ page }) => {
       await abrirFicha(page, largura, [...PERMISSOES_TREINADOR, 'ALUNO_SENSIVEL_LER', 'EXAME_LER']);
-      await expect(page.getByText('92 mg/dL')).toBeVisible();
+      await expect(page.getByLabel(VALORES_DO_ENVIADO).getByText('92 mg/dL')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Novo exame' })).toHaveCount(0);
     });
 
     test('aluno: Meus exames mostra os próprios exames, edita só o que ainda não foi conferido e não confere', async ({ page }) => {
       await abrirAluno(page, largura);
       await expect(page.getByRole('heading', { level: 1, name: 'Meus exames' })).toBeVisible();
-      await expect(page.getByText('92 mg/dL')).toBeVisible();
+      await expect(page.getByLabel(VALORES_DO_ENVIADO).getByText('92 mg/dL')).toBeVisible();
       // O exame conferido não tem Editar nem Apagar para o aluno; o enviado tem os dois, e ninguém do lado do aluno confere.
       await expect(page.getByRole('button', { name: /^Editar o exame/ })).toHaveCount(1);
       await expect(page.getByRole('button', { name: /^Apagar o exame/ })).toHaveCount(1);

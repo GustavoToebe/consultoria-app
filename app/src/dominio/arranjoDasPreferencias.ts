@@ -35,14 +35,13 @@ export function colunasDasSecoes(largura: number, vao: number, teto: number, pec
  */
 export const ORDEM_POR_COLUNAS: Record<'2' | '3' | '3-ultralarga', readonly (readonly string[])[]> = {
   // 15/12 (com o "Instalar o app" sempre no Navegador e app, ~310): o Navegador sobe para a primeira coluna e o Layout desce.
-  // 1280 (~476): Tema 1132 + Navegador 310 + Avisos 163 ≈ Leitura 707 + Layout 240 + Treino 662 (diferença ~2);
-  // 1366: ~13; 1920 (~796): ~10 a 17.
+  // 1280 (~476): Tema 1132 + Navegador 310 + Avisos 163 ≈ Leitura 791 + Layout 240 + Treino 662 (diferença ~88 desde o "Modo
+  // daltônico", 21/12; nenhuma outra ordem fecha menos); 1366: ~58; 1920 (~796): ~52 a 66.
   '2': [['tema', 'navegador', 'avisos'], ['leitura', 'layout', 'treino', 'treino-em-andamento', 'lembretes']],
-  // 2560 (~740, faixa larga): Tema 934 | Leitura 652 + Navegador 310 | Layout 222 + Treino 513 + Avisos 133. Nenhuma ordem
-  // fica abaixo de ~70: o Tema sozinho já é um terço da altura e a Leitura (652) só cabe com o Navegador ou com o Layout.
-  '3': [['tema'], ['leitura', 'navegador'], ['layout', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
-  // 3440 (~1020, ultralarga): Tema 934 | Leitura 641 + Layout 222 | Navegador 310 + Treino 459 + Avisos 133 (diferença ~55;
-  // com a ordem da larga, ~120).
+  // 2560 (~740, faixa larga): desde o "Modo daltônico" (21/12, +88 na Leitura) a mesma ordem da ultralarga: Tema 934 | Leitura
+  // 721 + Layout 222 | Navegador 310 + Treino 513 + Avisos 133 (diferença ~55; com o Navegador embaixo da Leitura, ~150).
+  '3': [['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
+  // 3440 (~1020, ultralarga): Tema 934 | Leitura 641 + Layout 222 | Navegador 310 + Treino 459 + Avisos 133 (diferença ~15 a 30).
   '3-ultralarga': [['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
 };
 

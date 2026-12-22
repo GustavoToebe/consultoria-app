@@ -288,6 +288,9 @@ for (const largura of [390, 1280]) {
     const modelo = pedidos.find((p) => p.metodo === 'PUT' && p.caminho.endsWith('/conteudo'));
     expect((modelo?.corpo as { conteudo: ConteudoDieta }).conteudo.dataInicio).toBeNull();
 
+    // Só sai da tela com a gravação assentada: com alteração pendente o navegador segura a troca de página.
+    await expect(page.getByText(/^Salvo( às .*)?$/).first()).toBeVisible();
+
     // Dieta do aluno: o campo continua.
     await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
