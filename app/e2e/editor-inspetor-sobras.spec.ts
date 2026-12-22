@@ -172,8 +172,8 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
       await expect(page.getByRole('tablist', { name: 'Opções de 12:00 · Almoço' }).getByRole('tab')).toHaveCount(2);
       if (largura === 1920) {
         // Sem teto de 1440: a linha de "Refeições" vai até a beirada da área útil (1920 − 16 de recuo).
-        // A última ação da linha (15/12: a "Lista de compras" saiu da dieta do aluno; o "Colar dieta" ficou no fim).
-        const compras = await page.getByRole('button', { name: 'Colar dieta (Docs / PDF)' }).boundingBox();
+        // A última ação da linha (15/12: a "Lista de compras" saiu da dieta do aluno; o "Trazer pronto" ficou no fim).
+        const compras = await page.getByRole('button', { name: 'Trazer pronto', exact: true }).boundingBox();
         expect((compras?.x ?? 0) + (compras?.width ?? 0)).toBeGreaterThan(1850);
       }
       // Adicionar escolhe a refeição nova.

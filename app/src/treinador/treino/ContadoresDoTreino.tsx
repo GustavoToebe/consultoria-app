@@ -62,7 +62,7 @@ export function EstadoDasPendencias(props: PropsDoEstado) {
       </View>
     );
   }
-  // Com erro, vira botão da altura dos vizinhos ("Colar treino", seletor do modo): alerta + texto + seta, no tom do botão de
+  // Com erro, vira botão da altura dos vizinhos ("Trazer pronto", seletor do modo): alerta + texto + seta, no tom do botão de
   // perigo tonal. No plano do aluno o nome acessível diz o que impede; só pontos para revisar seguem como selo âmbar.
   if (resumo.tom === 'perigo') {
     const c = coresDoBotaoDePerigo(cores);
@@ -141,12 +141,12 @@ export function BotaoDaValidacao({ aoValidar, validando, forma, ...estado }: Pro
 /**
  * Cabeçalho das Sessões do editor (proposta de 27/11): "Sessões" e, na mesma linha, os totais do plano ("7 sessões · 27
  * exercícios · 81 séries"); os da sessão aberta moram no cabeçalho dela. À direita, o seletor Simples · Avançado (`antes`,
- * 03/12), o selo das pendências (a mesma validação da publicação, ao vivo) e depois a ação ("Colar treino").
+ * 03/12), o selo das pendências (a mesma validação da publicação, ao vivo) e depois a ação ("Trazer pronto").
  */
 export function ContadoresDoTreino({ acao, antes, porCima, semPendencias, ...estado }: PropsDoEstado & {
   /** Plano do aluno (09/12): o estado das pendências mora no botão da validação do topo, não aqui. */
   semPendencias?: boolean;
-  /** Ação do cabeçalho, depois do selo ("Colar treino (Docs / PDF)"). */
+  /** Ação do cabeçalho, depois do selo ("Trazer pronto"). */
   acao?: ReactNode;
   /** Antes do selo: o seletor do modo do editor (`SegmentoDoModo`). */
   antes?: ReactNode;
@@ -215,10 +215,10 @@ const estilos = StyleSheet.create({
   titulo: { flexGrow: 1, flexShrink: 1, flexBasis: 280 },
   direita: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), maxWidth: '100%' },
   porCima: { zIndex: 10 },
-  // A altura do "Colar treino" ao lado; o selo clicável tem o alvo de 44.
+  // A altura do "Trazer pronto" ao lado; o selo clicável tem o alvo de 44.
   estado: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, maxWidth: '100%' },
   clicavel: { paddingHorizontal: espaco(1), borderRadius: RAIO },
-  // Botão de erro: a altura, o raio, o padding e o texto do `Botao` ("Colar treino") ao lado.
+  // Botão de erro: a altura, o raio, o padding e o texto do `Botao` ("Trazer pronto") ao lado.
   botaoDePerigo: {
     maxWidth: '100%', minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1),
     paddingHorizontal: espaco(2), paddingVertical: espaco(0.75), borderRadius: RAIO_CONTROLE, borderWidth: 1,

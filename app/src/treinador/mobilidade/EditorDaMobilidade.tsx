@@ -14,6 +14,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { AlcaDeArraste, ItemArrastavel, ListaArrastavel } from '../../ui/ArrasteDaLista';
+import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Campo } from '../../ui/Campo';
@@ -88,6 +89,7 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
   const duas = useDuasColunas();
   const tres = useTresColunas();
   const { cores, bordas } = useTema();
+  const { avisar } = useAviso();
   const mudar = (c: ConteudoMobilidade) => { if (!leitura) aoMudar?.(c); };
   const [secaoUid, setSecaoUid] = useEstadoDaAba<string | null>('secao', null);
   const [itemUid, setItemUid] = useEstadoDaAba<string | null>('item', null);
@@ -217,11 +219,15 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
     </View>
   ) : null;
 
+  // Pelo "Mover para…": o mesmo aviso do arraste, com o Desfazer (o conteúdo de antes).
+  const avisarOrdem = () => avisar('Ordem alterada.', 'neutro', { rotulo: 'Desfazer', aoTocar: () => mudar(mob) });
   const acoesDoMenu: AcaoDoMenu[] = menu === 'secao' && secao
-    ? acoesDeMover({ nome: tituloDaSecao(secao, si), posicao: si, total: mob.secoes.length, aoMover: (d) => { mudar(moverSecao(mob, si, si + d)); setSecaoUid(secao.uid); } })
+    ? acoesDeMover({ nome: tituloDaSecao(secao, si), posicao: si, total: mob.secoes.length, aoMover: (d) => { mudar(moverSecao(mob, si, si + d)); setSecaoUid(secao.uid); },
+      aoMoverPara: (para) => { mudar(moverSecao(mob, si, para)); setSecaoUid(secao.uid); avisarOrdem(); }, nomes: mob.secoes.map(tituloDaSecao) })
       .map((a) => ({ ...a, rotulo: a.rotulo.replace('para cima', 'para antes').replace('para baixo', 'para depois') }))
     : menu === 'item' && item && secao
-      ? acoesDeMover({ nome: nomeDoItem(item, ii), posicao: ii, total: secao.itens.length, aoMover: (d) => mudar(moverItem(mob, si, ii, ii + d)) })
+      ? acoesDeMover({ nome: nomeDoItem(item, ii), posicao: ii, total: secao.itens.length, aoMover: (d) => mudar(moverItem(mob, si, ii, ii + d)),
+        aoMoverPara: (para) => { mudar(moverItem(mob, si, ii, para)); avisarOrdem(); }, nomes: secao.itens.map(nomeDoItem) })
       : [];
 
   const painelDaDireita = tres && secao

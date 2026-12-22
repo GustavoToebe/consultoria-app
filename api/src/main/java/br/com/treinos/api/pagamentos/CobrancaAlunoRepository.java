@@ -49,6 +49,20 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
         Long getAlunosInadimplentes();
     }
 
+    /** Quantas cobranças há em cada segmento do topo da lista ({@link #CONTAGENS_POR_SEGMENTO}). */
+    interface ContagensPorSegmento {
+        /** ABERTA, vencida ou não. */
+        Long getAbertas();
+
+        /** ABERTA com vencimento antes de hoje. */
+        Long getVencidas();
+
+        Long getPagas();
+
+        /** Todas as situações, canceladas incluídas. */
+        Long getTodas();
+    }
+
     interface SomaMensal {
         Integer getAno();
 
@@ -124,6 +138,13 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "coalesce(sum(case when c.situacao = :aberta then c.valorCentavos else 0L end), 0L) as emAberto, "
             + "coalesce(sum(case when c.situacao = :aberta and c.vencimento < :hoje then c.valorCentavos else 0L end), 0L) as vencido, "
             + "count(distinct case when c.situacao = :aberta and c.vencimento < :hoje then c.alunoId else null end) as alunosInadimplentes "
+            + "from CobrancaAluno c join Aluno a on a.id = c.alunoId "
+            + "left join ContratacaoAluno k on k.id = c.contratacaoId ";
+
+    /** As contagens dos segmentos (A receber, Inadimplentes, Pagas, Todas): quem chama usa o filtro da lista sem nenhuma situação. */
+    String CONTAGENS_POR_SEGMENTO = "select count(case when c.situacao = :aberta then c.id else null end) as abertas, "
+            + "count(case when c.situacao = :aberta and c.vencimento < :hoje then c.id else null end) as vencidas, "
+            + "count(case when c.situacao = :paga then c.id else null end) as pagas, count(c.id) as todas "
             + "from CobrancaAluno c join Aluno a on a.id = c.alunoId "
             + "left join ContratacaoAluno k on k.id = c.contratacaoId ";
 
@@ -433,6 +454,13 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId, UUID responsavelId, UUID planoId, String forma,
             boolean busca, String nome, Instant emissaoDe, Instant emissaoAte, boolean filtraPagamento, LocalDate pagoDe,
             LocalDate pagoAte);
+
+    /** Quantas em cada segmento, com o mesmo filtro da lista ({@link #FILTRO_DA_LISTA}); as três flags de situação vêm falsas. */
+    @Query(CONTAGENS_POR_SEGMENTO + FILTRO_DA_LISTA)
+    ContagensPorSegmento contarPorSegmento(boolean filtraSituacoes, Collection<CobrancaAluno.Situacao> situacoes, boolean soVencidas,
+            boolean soAVencer, CobrancaAluno.Situacao aberta, CobrancaAluno.Situacao paga, LocalDate hoje, LocalDate de, LocalDate ate,
+            UUID alunoId, UUID responsavelId, UUID planoId, String forma, boolean busca, String nome, Instant emissaoDe,
+            Instant emissaoAte, boolean filtraPagamento, LocalDate pagoDe, LocalDate pagoAte);
 
     // ---- Agregados (números e painel) ----
 

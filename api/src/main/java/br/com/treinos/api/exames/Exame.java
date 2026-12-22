@@ -12,8 +12,8 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Um exame de sangue do aluno (V169; dado de saúde, LGPD). Guarda só a data, o laboratório, quem enviou, se os valores já foram
- * conferidos e o tipo do original no bucket; os valores ficam em {@link ExameMarcador}. Nunca em log, auditoria, erro nem
+ * Um exame de sangue do aluno (V169; dado de saúde, LGPD). Guarda só a data, o laboratório, quem enviou e se os valores já foram
+ * conferidos; os valores ficam em {@link ExameMarcador} e os arquivos do laudo em {@link ExameArquivo}. Nunca em log, auditoria, erro nem
  * {@code toString}. O app não interpreta nada: ver {@code docs/planos/exames-de-sangue-21-12.md}.
  */
 @Entity
@@ -41,10 +41,6 @@ public class Exame {
     private String situacao;
     @Column(name = "conferido_em")
     private Instant conferidoEm;
-    @Column(name = "arquivo_tipo")
-    private String arquivoTipo;
-    @Column(name = "arquivo_tamanho")
-    private Integer arquivoTamanho;
     @Version
     @Column(nullable = false)
     private Long versao;
@@ -85,18 +81,8 @@ public class Exame {
         this.atualizadoEm = agora;
     }
 
-    void guardarArquivo(String tipo, int tamanho, Instant agora) {
-        this.arquivoTipo = tipo;
-        this.arquivoTamanho = tamanho;
-        this.atualizadoEm = agora;
-    }
-
     boolean estaConferido() {
         return CONFERIDO.equals(situacao);
-    }
-
-    boolean temArquivo() {
-        return arquivoTipo != null;
     }
 
     public UUID getId() { return id; }
@@ -107,8 +93,6 @@ public class Exame {
     public String getOrigem() { return origem; }
     public String getSituacao() { return situacao; }
     public Instant getConferidoEm() { return conferidoEm; }
-    public String getArquivoTipo() { return arquivoTipo; }
-    public Integer getArquivoTamanho() { return arquivoTamanho; }
     public Instant getCriadoEm() { return criadoEm; }
 
     @Override

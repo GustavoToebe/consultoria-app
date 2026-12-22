@@ -1,7 +1,6 @@
-import { GripVertical, TriangleAlert, X } from 'lucide-react-native';
+import { TriangleAlert, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import { GestureDetector } from 'react-native-gesture-handler';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, SubstitutoDieta } from '../../api/tipos';
 import { origemDoAlimento } from '../../dominio/escolhaDoAlimento';
@@ -16,8 +15,8 @@ import {
 } from '../../dominio/substitutos';
 import { chaveDoItemDaTaco } from '../../dominio/taco';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO_CONTROLE } from '../../tema/tokens';
-import { type ArrasteDaLista, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { espaco, RAIO_CONTROLE } from '../../tema/tokens';
+import { AlcaDeArraste, type ArrasteDaLista, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
 import { Grade } from '../../ui/Grade';
 import { lerDaSessao } from '../../ui/cacheDaSessao';
@@ -25,7 +24,6 @@ import { MensagemDeErro } from '../../ui/Campo';
 import { CampoNumerico } from '../../ui/Campos';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Selo } from '../../ui/Selo';
-import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { BarraTracejada } from './BarraTracejada';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
@@ -50,7 +48,7 @@ const WEB = Platform.OS === 'web';
  * nome ou, estreito, as desce para uma segunda linha (sem vão de mais de ~120 px entre as peças). Abaixo da grade, a barra tracejada "Adicionar
  * substituto" (a peça do "Novo alimento", largura toda); cheio, ela sai e fica "Limite de 6 substitutos" no lugar. Arrastar pela
  * alça reordena na ordem de leitura (esquerda para a direita, de cima para baixo; "Ordem alterada." com Desfazer); tocar na
- * alça abre "Mover para cima/baixo" (o caminho sem arrastar, WCAG 2.5.7). O ✕ remove sem perguntar (quem chama avisa com
+ * alça abre "Mover para cima/baixo" e "Mover para…" (o caminho sem arrastar, WCAG 2.5.7). O ✕ remove sem perguntar (quem chama avisa com
  * Desfazer). Os substitutos nunca somam no total.
  */
 export function ListaDeSubstitutos({ item, nome, biblioteca, aoMudar, aoRemover, aoAdicionar }: {
@@ -106,7 +104,8 @@ export function ListaDeSubstitutos({ item, nome, biblioteca, aoMudar, aoRemover,
       {aoAdicionar && !podeAdicionar ? <Texto testID="limite-de-substitutos" variante="pequeno" cor="suave">{LIMITE_DE_SUBSTITUTOS}</Texto> : null}
       {mover !== null && emMovimento ? (
         <FolhaDeAcoes titulo={emMovimento.nome} aoFechar={() => setMover(null)}
-          acoes={acoesDeMover({ nome: emMovimento.nome, posicao: mover, total: substitutos.length, aoMover: (d) => reordenar(mover, mover + d) })} />
+          acoes={acoesDeMover({ nome: emMovimento.nome, posicao: mover, total: substitutos.length, aoMover: (d) => reordenar(mover, mover + d),
+            aoMoverPara: (para) => arraste.moverPara(mover, para), nomes: substitutos.map((s) => s.nome) })} />
       ) : null}
     </View>
   );
@@ -155,13 +154,15 @@ function LinhaDoSubstituto({ s, indice, cartao, altura, arraste, origem, diferen
       {diferenca ? <Texto variante="pequeno" numerico cor="suave">{diferenca}</Texto> : null}
     </View>
   );
+  // Tocar na alça abre os destinos (o cartão não tem ⋯). Com um substituto só, fica o lugar vazio.
+  const alca = <View style={estilos.alca}><AlcaDeArraste arraste={arraste} indice={indice} rotulo={`Mover ${s.nome}`} aoTocar={aoMover} /></View>;
   const remover = <IconeBotao Icone={X} rotulo={`Tirar o substituto ${s.nome}`} aoTocar={aoRemover} />;
   return (
     <ItemArrastavel arraste={arraste} indice={indice} style={[estilos.cartao, { minHeight: altura, backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
       <View testID="linha-do-substituto" role="group" aria-label={s.nome} style={cartao === 'duasLinhas' ? estilos.duasLinhas : estilos.umaLinha}>
         {cartao === 'umaLinha' ? (
           <>
-            <AlcaDoSubstituto arraste={arraste} indice={indice} nome={s.nome} aoTocar={aoMover} />
+            {alca}
             {nome}
             {quantidade}
             {kcal}
@@ -169,7 +170,7 @@ function LinhaDoSubstituto({ s, indice, cartao, altura, arraste, origem, diferen
           </>
         ) : cartao === 'valoresAoLado' ? (
           <>
-            <AlcaDoSubstituto arraste={arraste} indice={indice} nome={s.nome} aoTocar={aoMover} />
+            {alca}
             {nome}
             <View testID="valores-do-substituto" style={estilos.valores}>
               {quantidade}
@@ -180,7 +181,7 @@ function LinhaDoSubstituto({ s, indice, cartao, altura, arraste, origem, diferen
         ) : (
           <>
             <View style={estilos.linhaDeCima}>
-              <AlcaDoSubstituto arraste={arraste} indice={indice} nome={s.nome} aoTocar={aoMover} />
+              {alca}
               {nome}
               {remover}
             </View>
@@ -193,27 +194,6 @@ function LinhaDoSubstituto({ s, indice, cartao, altura, arraste, origem, diferen
       </View>
       {erro ? <MensagemDeErro erro={`${s.nome}: ${erro}`} /> : null}
     </ItemArrastavel>
-  );
-}
-
-/**
- * A alça ⋮⋮ do substituto: arrastar (mouse depois de 4 px, toque longo no aparelho) reordena, e tocar nela abre "Mover para
- * cima/baixo" (o clique que vem logo depois de soltar um arraste não abre). Com um substituto só, fica o lugar vazio.
- */
-function AlcaDoSubstituto({ arraste, indice, nome, aoTocar }: { arraste: ArrasteDaLista; indice: number; nome: string; aoTocar: () => void }) {
-  const { cores } = useTema();
-  if (!arraste.ativo) return <View style={estilos.alca} />;
-  return (
-    // O detector num `View` (como o cartão do Kanban): direto no `Pressable`, o gesto engolia o toque.
-    <GestureDetector gesture={arraste.gesto(indice)}>
-      <View collapsable={false} style={[estilos.alca, WEB ? estilos.agarrar : null]}>
-        <Pressable testID="alca-do-substituto" accessibilityRole="button" accessibilityLabel={`Mover ${nome}`}
-          onPress={() => { if (!arraste.arrastouHaPouco()) aoTocar(); }}
-          style={(st) => [estilos.alvoDaAlca, { backgroundColor: sobre(st) ? cores.sobre : 'transparent' }]}>
-          <GripVertical size={18} color={cores.textoSuave} strokeWidth={2} />
-        </Pressable>
-      </View>
-    </GestureDetector>
   );
 }
 
@@ -238,8 +218,6 @@ const estilos = StyleSheet.create({
   kcal: { flexGrow: 2, flexBasis: KCAL, minWidth: KCAL, flexShrink: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: VAO },
   valores: { width: VALORES, flexShrink: 0, gap: espaco(0.5) },
   kcalEmbaixo: { flex: 1, minWidth: 0, justifyContent: 'center' },
-  alca: { width: ALCA, minHeight: ALVO_TOQUE, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: RAIO_CONTROLE },
-  alvoDaAlca: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
-  agarrar: { cursor: 'grab', userSelect: 'none', touchAction: 'none' } as never,
+  alca: { width: ALCA, alignSelf: 'stretch', flexShrink: 0 },
   recalcular: { alignItems: 'flex-start' },
 });

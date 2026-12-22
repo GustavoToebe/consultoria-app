@@ -3,8 +3,8 @@ import type { ConteudoTreino, Exercicio, Receita, Sessao } from '../src/api/tipo
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
-// Colar treino de PDF / Google Docs (A02): a Folha lê o texto, mostra o que entendeu e só então traz para o rascunho do
-// editor (com Desfazer; nada é salvo até o treinador mandar). Dados fictícios, API simulada.
+// "Trazer pronto" do treino com texto colado (A02; janela única em 22/12): o texto passa pela conferência e só então entra no
+// rascunho do editor (com Desfazer; nada é salvo até o treinador mandar). Dados fictícios, API simulada.
 const ID_PLANO = 'm0000000-0000-4000-8000-000000000070';
 const ID_NOVO = 'm0000000-0000-4000-8000-000000000071';
 
@@ -56,32 +56,45 @@ async function abrirEditor(page: Page, sessoes: Sessao[]) {
   return { api, plano: () => plano };
 }
 
+const FOLHA = (page: Page) => page.getByRole('dialog', { name: 'Trazer treino pronto' });
+/** Cola o texto e passa à conferência. */
+async function conferir(page: Page, texto: string) {
+  await page.getByRole('button', { name: 'Trazer pronto', exact: true }).first().click();
+  await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill(texto);
+  await page.getByRole('button', { name: 'Conferir', exact: true }).click();
+}
+async function trazer(page: Page) {
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
+}
+
 for (const largura of [390, 1280]) {
   test(`colar o texto, ver o que foi entendido, trazer para o editor (plano vazio) e desfazer (${largura}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { api, plano } = await abrirEditor(page, []);
 
-    await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Trazer para o editor', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: 'Trazer pronto', exact: true }).first().click();
+    await expect(page.getByRole('button', { name: 'Conferir', exact: true })).toBeDisabled();
     await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill(TEXTO);
+    await page.getByRole('button', { name: 'Conferir', exact: true }).click();
 
-    // A prévia mostra o que o sistema entendeu antes de mexer em qualquer coisa.
-    await expect(page.getByTestId('resumo-do-texto')).toContainText('1 divisão · 2 exercícios · 5 séries prontas');
-    await expect(page.getByTestId('resumo-do-texto')).toContainText('Todos os exercícios foram ligados à biblioteca.');
-    await expect(page.getByTestId('divisao-lida')).toHaveCount(1);
-    await expect(page.getByTestId('exercicio-lido')).toHaveCount(2);
-    await expect(page.getByTestId('exercicio-lido').first()).toContainText('Supino inclinado máquina · Peito');
+    // A conferência mostra o que o sistema entendeu antes de mexer em qualquer coisa.
+    await expect(page.getByRole('heading', { name: 'Achamos 1 sessão · 2 exercícios', exact: true })).toBeVisible();
+    await expect(page.getByTestId('duvidas')).toHaveCount(0);
+    await expect(page.getByTestId('grupo-reconhecido')).toHaveCount(1);
+    await expect(page.getByTestId('item-da-conferencia')).toHaveCount(2);
+    await expect(page.getByTestId('item-da-conferencia').first()).toContainText('Supino inclinado máquina');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('colar-treino-previa.png'), fullPage: true });
     // Nada foi enviado ainda.
     expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
 
-    await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Trazer para o editor', exact: true })).toHaveCount(0);
+    await trazer(page);
+    await expect(FOLHA(page)).toHaveCount(0);
     await expect(page.getByText('1 sessão', { exact: true })).toBeVisible();
     await expect(page.getByText('Treino A - Peito e costas', { exact: false }).first()).toBeVisible();
     // 01/12 (F1, D3): o desfazer é o "Desfazer: <rótulo>" da barra (no celular só o ícone, com o mesmo nome).
-    const desfazer = page.getByRole('button', { name: 'Desfazer: Treino colado trazido para o editor', exact: true });
+    const desfazer = page.getByRole('button', { name: 'Desfazer: Treino trazido: 1 sessão · 2 exercícios', exact: true });
     await expect(desfazer).toBeVisible();
     expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
 
@@ -100,12 +113,15 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('plano que já tem exercício: o botão vira "Adicionar ao plano" e a divisão nova entra no fim', async ({ page }) => {
+test('plano que já tem exercício: a sessão nova entra no fim', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { api } = await abrirEditor(page, [sessaoFicticia('sessao-existente', 'Treino A', true)]);
-  await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill('Treino B\nPuxada frontal aberta\n1x8 a 12 - WS');
-  await page.getByRole('button', { name: 'Adicionar ao plano', exact: true }).click();
+  // Com exercício no plano, só o botão da linha "Sessões" (o do centro é do editor vazio).
+  await expect(page.getByRole('button', { name: 'Trazer pronto', exact: true })).toHaveCount(1);
+  await conferir(page, 'Treino B\nPuxada frontal aberta\n1x8 a 12 - WS');
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(page.getByText('As sessões entram no fim das que já existem.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
   await expect(page.getByText('2 sessões', { exact: true })).toBeVisible();
   expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
   expect(api.errosDaPagina).toEqual([]);
@@ -114,8 +130,7 @@ test('plano que já tem exercício: o botão vira "Adicionar ao plano" e a divis
 test('tabela de PDF colada: nome quebrado, tipo na linha de baixo, faixa do back off com aviso e observação solta no editor', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { api, plano } = await abrirEditor(page, []);
-  await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill([
+  await conferir(page, [
     'Segunda - Costas',
     'EXERCÍCIO SÉRIES x REPS OBS LINKS',
     'Remada fictícia na polia',
@@ -133,12 +148,12 @@ test('tabela de PDF colada: nome quebrado, tipo na linha de baixo, faixa do back
   ].join('\n'));
 
   // Um exercício só (não um por linha), com as 7 séries, e o cardio do dia off.
-  await expect(page.getByTestId('resumo-do-texto')).toContainText('2 divisões · 2 exercícios · 8 séries prontas');
-  await expect(page.getByTestId('exercicio-lido').first()).toContainText('Remada fictícia na polia unilateral');
+  await expect(page.getByRole('heading', { name: 'Achamos 2 sessões · 2 exercícios', exact: true })).toBeVisible();
+  await expect(page.getByTestId('item-da-conferencia').first()).toContainText('Remada fictícia na polia unilateral');
   await expect(page.getByText('o texto traz vários percentuais de back off (80%, 85% ou 90%). Gravei a faixa de 80% a 90%; confira.', { exact: false })).toBeVisible();
   await expect(page.getByText('usei o primeiro tempo (50 min)', { exact: false })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
+  await trazer(page);
   await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
   await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
   const [costas, domingo] = (plano().conteudo as ConteudoTreino).sessoes;
@@ -157,8 +172,7 @@ test('tabela de PDF colada: nome quebrado, tipo na linha de baixo, faixa do back
 test('PDF "aquec, prep, válidas": as séries saem da metodologia, o dia vira o da sessão e o superset é avisado', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { api, plano } = await abrirEditor(page, []);
-  await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill([
+  await conferir(page, [
     'Treino com foco em superiores',
     'Para Fulano Fictício, em 19/11/2026',
     '* Os exercícios agrupados com borda laranja devem ser executados em sequência, sem descanso entre eles (superset).',
@@ -170,10 +184,10 @@ test('PDF "aquec, prep, válidas": as séries saem da metodologia, o dia vira o 
     ' Supino inclinado máquina     0 aquec, 1 prep, 2 válidas    6',
   ].join('\n'));
 
-  await expect(page.getByTestId('resumo-do-texto')).toContainText('1 divisão · 2 exercícios · 9 séries prontas');
+  await expect(page.getByRole('heading', { name: 'Achamos 1 sessão · 2 exercícios', exact: true })).toBeVisible();
   await expect(page.getByText('Este PDF marca superset com uma borda, que não vem no texto colado.', { exact: false })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
+  await trazer(page);
   await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
   await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
   const [pull] = (plano().conteudo as ConteudoTreino).sessoes;
@@ -190,10 +204,11 @@ test('PDF "aquec, prep, válidas": as séries saem da metodologia, o dia vira o 
 test('texto sem exercício reconhecido não deixa trazer e diz o motivo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await abrirEditor(page, []);
-  await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill('3x8 - WS');
-  await expect(page.getByTestId('resumo-do-texto')).toContainText('Nada reconhecido ainda');
-  await expect(page.getByRole('button', { name: 'Trazer para o editor', exact: true })).toBeDisabled();
+  await conferir(page, '3x8 - WS');
+  // Fica na Origem, com o erro no campo e o texto como estava.
+  await expect(page.getByText(/Nenhum exercício reconhecido/).first()).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Texto do treino', exact: true })).toHaveValue('3x8 - WS');
+  await expect(page.getByRole('button', { name: 'Continuar', exact: true })).toHaveCount(0);
 });
 
 test('atalho da Importação: cria o modelo de semana de treino e abre o editor já com a Folha de colar', async ({ page }) => {

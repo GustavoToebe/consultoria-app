@@ -4,7 +4,7 @@ import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe, Receita, Refeica
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /*
- * Colar dieta (Docs / PDF), 11/12: a folha lê o texto colado, mostra o que entendeu (refeições, alimentos, sem vínculo) e
+ * "Trazer pronto" da dieta com texto colado (11/12; janela única em 22/12): o texto passa pela conferência (dúvidas primeiro) e
  * só "Trazer para o editor" mexe no RASCUNHO, com Desfazer; nada é salvo antes. Quem só vê não tem o botão. Dados
  * fictícios, API simulada.
  */
@@ -77,8 +77,21 @@ async function abrirDieta(page: Page, { largura = 1280, refeicoes = [] as Refeic
 }
 
 const titulo = (page: Page) => page.getByTestId('titulo-das-refeicoes');
-const colar = (page: Page) => page.getByRole('button', { name: 'Colar dieta (Docs / PDF)', exact: true });
-const folhaDeColar = (page: Page) => page.getByRole('dialog', { name: 'Colar dieta (Docs / PDF)' });
+const colar = (page: Page) => page.getByRole('button', { name: 'Trazer pronto', exact: true }).first();
+const folhaDeColar = (page: Page) => page.getByRole('dialog', { name: 'Trazer dieta pronta' });
+const itensLidos = (page: Page) => folhaDeColar(page).getByTestId('item-da-conferencia');
+/** Cola o texto e passa à conferência. */
+async function conferir(page: Page, texto: string) {
+  await colar(page).click();
+  const folha = folhaDeColar(page);
+  await folha.getByRole('textbox', { name: 'Texto da dieta', exact: true }).fill(texto);
+  await folha.getByRole('button', { name: 'Conferir', exact: true }).click();
+  return folha;
+}
+async function trazer(page: Page) {
+  await folhaDeColar(page).getByRole('button', { name: 'Continuar', exact: true }).click();
+  await folhaDeColar(page).getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
+}
 // Gravações do plano (o `POST /auth/refresh` da sessão não conta).
 const enviados = (api: Awaited<ReturnType<typeof simularApi>>) => api.pedidos.filter((p) => p.metodo === 'PUT');
 
@@ -88,23 +101,31 @@ for (const largura of [390, 1280]) {
     await expect(titulo(page)).toContainText('0 refeições');
     await colar(page).click();
     const folha = folhaDeColar(page);
-    await expect(folha.getByRole('button', { name: 'Trazer para o editor', exact: true })).toBeDisabled();
+    await expect(folha.getByRole('button', { name: 'Conferir', exact: true })).toBeDisabled();
     await folha.getByRole('textbox', { name: 'Texto da dieta', exact: true }).fill(TEXTO);
+    await folha.getByRole('button', { name: 'Conferir', exact: true }).click();
 
-    // A prévia mostra o que foi entendido antes de mexer em qualquer coisa.
-    await expect(folha.getByTestId('resumo-da-dieta')).toContainText('3 refeições · 5 alimentos · 4 sem vínculo');
-    await expect(folha.getByTestId('refeicao-lida')).toHaveCount(3);
-    await expect(folha.getByTestId('refeicao-lida').first()).toContainText('Café da manhã · 07:00');
-    await expect(folha.getByTestId('alimento-lido')).toHaveCount(5);
-    await expect(folha.getByText('Arroz fictício · 150 g', { exact: true })).toBeVisible();
-    await expect(folha.getByText('azeite fictício · sem quantidade', { exact: true })).toBeVisible();
-    await expect(folha.getByText('Ou: Peixe fictício 150 g', { exact: true })).toBeVisible();
-    await expect(folha.getByText('Sem vínculo', { exact: true })).toHaveCount(4);
+    // A conferência mostra o que foi entendido antes de mexer em qualquer coisa: as dúvidas primeiro, em âmbar.
+    await expect(folha.getByRole('heading', { name: 'Achamos 3 refeições · 5 alimentos', exact: true })).toBeVisible();
+    await expect(itensLidos(page)).toHaveCount(5);
+    const duvidas = folha.getByTestId('duvidas');
+    await expect(duvidas.getByRole('heading', { name: '4 itens para confirmar', exact: true })).toBeVisible();
+    await expect(duvidas.getByText('Fora da biblioteca', { exact: true })).toHaveCount(4);
+    await expect(duvidas.getByRole('group', { name: 'azeite fictício', exact: true })).toContainText('Sem quantidade');
+    await expect(duvidas.getByRole('group', { name: 'azeite fictício', exact: true })).toContainText('Café da manhã · 07:00');
+    await expect(duvidas.getByRole('group', { name: 'Frango fictício', exact: true })).toContainText('ou Peixe fictício 150 g');
+    const reconhecido = folha.getByTestId('grupo-reconhecido');
+    await expect(reconhecido).toHaveCount(1);
+    await expect(reconhecido).toContainText('Almoço · 12:30');
+    await expect(reconhecido.getByRole('textbox', { name: 'Quantidade' })).toHaveValue('150');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`colar-dieta-previa-${largura}.png`), fullPage: true });
     expect(enviados(api)).toEqual([]);
     await expect(titulo(page)).toContainText('0 refeições');
 
+    await folha.getByRole('button', { name: 'Continuar', exact: true }).click();
+    await expect(folha.getByRole('heading', { name: '3 refeições · 5 alimentos', exact: true })).toBeVisible();
+    await expect(folha.getByText('4 alimentos ainda têm dúvida: dá para acertar no editor.', { exact: true })).toBeVisible();
     await folha.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
     await expect(folha).toHaveCount(0);
     await expect(titulo(page)).toContainText('3 refeições');
@@ -118,15 +139,15 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('plano com alimentos: o botão vira "Adicionar ao plano" e as refeições entram no fim', async ({ page }) => {
+test('plano com alimentos: as refeições entram no fim', async ({ page }) => {
   const api = await abrirDieta(page, { refeicoes: [refeicao('r1', 'Café antigo', [item('i1', 'Pão antigo')])] });
   await expect(titulo(page)).toContainText('1 refeição');
-  await colar(page).click();
-  const folha = folhaDeColar(page);
-  await folha.getByRole('textbox', { name: 'Texto da dieta', exact: true }).fill('Jantar\nArroz fictício 100 g');
-  await expect(folha.getByText('O plano já tem alimentos: as refeições do texto entram no fim.', { exact: true })).toBeVisible();
-  await expect(folha.getByText('Todos os alimentos foram ligados à biblioteca, com kcal e macros.', { exact: true })).toBeVisible();
-  await folha.getByRole('button', { name: 'Adicionar ao plano', exact: true }).click();
+  const folha = await conferir(page, 'Jantar\nArroz fictício 100 g');
+  await expect(itensLidos(page)).toHaveCount(1);
+  await expect(folha.getByTestId('duvidas')).toHaveCount(0);
+  await folha.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(folha.getByText('As refeições entram no fim das que já existem.', { exact: true })).toBeVisible();
+  await folha.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
   await expect(titulo(page)).toContainText('2 refeições');
   await expect(page.getByText('Café antigo').first()).toBeVisible();
   expect(api.errosDaPagina).toEqual([]);
@@ -148,10 +169,8 @@ test('modelo de dieta: o botão está lá e traz para o rascunho do modelo, que 
     [`PUT /receitas/${MODELO_ID}/conteudo`]: (p, route) => { modelo = { ...modelo, ...(p.corpo as Receita), versao: modelo.versao + 1 }; return json(route, modelo); },
   });
   await page.goto(EDITOR_DO_MODELO);
-  await colar(page).click();
-  const folha = folhaDeColar(page);
-  await folha.getByRole('textbox', { name: 'Texto da dieta', exact: true }).fill(TEXTO);
-  await folha.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
+  await conferir(page, TEXTO);
+  await trazer(page);
   await expect(titulo(page)).toContainText('3 refeições');
   expect(enviados(api)).toEqual([]);
   await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
@@ -184,32 +203,28 @@ test('sem permissão de alterar: quem só vê o modelo de dieta não tem o botã
   await expect(colar(page)).toHaveCount(0);
 });
 
-// Dicionário da consultoria no Colar (A1 do bloco 7): o termo ensinado antes já vem ligado e o corrigido na hora é lembrado.
-test('termo que a consultoria já ensinou vem ligado à biblioteca, sem "Sem vínculo"', async ({ page }) => {
+// Dicionário da consultoria (A1 do bloco 7): o termo ensinado antes já vem ligado e o corrigido na hora é lembrado.
+test('termo que a consultoria já ensinou vem ligado à biblioteca, sem dúvida', async ({ page }) => {
   const api = await abrirDieta(page, { apelidos: [{ tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Arroz da casa', valorMapeado: 'Arroz fictício' }] });
-  await colar(page).click();
-  const folha = folhaDeColar(page);
-  await folha.getByRole('textbox', { name: 'Texto da dieta', exact: true }).fill('Almoço\nArroz da casa 150 g');
-  await expect(folha.getByTestId('resumo-da-dieta')).toContainText('1 alimento');
-  await expect(folha.getByText('Todos os alimentos foram ligados à biblioteca, com kcal e macros.', { exact: true })).toBeVisible();
-  await expect(folha.getByText('Sem vínculo', { exact: true })).toHaveCount(0);
+  const folha = await conferir(page, 'Almoço\nArroz da casa 150 g');
+  await expect(itensLidos(page)).toHaveCount(1);
+  await expect(itensLidos(page)).toContainText('Arroz fictício');
+  await expect(itensLidos(page)).toContainText('No texto: “Arroz da casa”');
+  await expect(folha.getByTestId('duvidas')).toHaveCount(0);
   expect(api.naoTratadas).toEqual([]);
 });
 
-test('Corrigir um alimento sem vínculo: liga na hora e, ao trazer, ensina o termo à consultoria só com o termo e o nome da biblioteca', async ({ page }) => {
+test('escolher na biblioteca um alimento em dúvida: liga na hora e, ao trazer, ensina o termo à consultoria só com o termo e o nome da biblioteca', async ({ page }) => {
   const api = await abrirDieta(page);
-  await colar(page).click();
-  const folha = folhaDeColar(page);
-  await folha.getByRole('textbox', { name: 'Texto da dieta', exact: true }).fill('Almoço\nArroz da casa 150 g');
-  await expect(folha.getByText('Sem vínculo', { exact: true })).toHaveCount(1);
-  await folha.getByRole('button', { name: 'Corrigir Arroz da casa' }).click();
-  // A busca abre com o termo colado; como ele não acha nada, a pessoa busca pelo nome da biblioteca.
-  const corrigir = page.getByRole('dialog', { name: 'Corrigir alimento' });
-  await corrigir.getByRole('textbox', { name: 'Buscar alimento' }).fill('Arroz fictício');
-  await corrigir.getByText('Arroz fictício', { exact: true }).first().click();
-  await expect(folha.getByText('Sem vínculo', { exact: true })).toHaveCount(0);
+  const folha = await conferir(page, 'Almoço\nArroz da casa 150 g');
+  await expect(folha.getByText('Fora da biblioteca', { exact: true })).toHaveCount(1);
+  await folha.getByRole('button', { name: 'Escolher da biblioteca: Arroz da casa' }).click();
+  const escolha = page.getByRole('dialog', { name: 'Escolher alimento' });
+  await escolha.getByRole('searchbox').or(escolha.getByRole('textbox')).first().fill('Arroz');
+  await escolha.getByText('Arroz fictício').first().click();
+  await expect(folha.getByRole('heading', { name: 'Dúvidas resolvidas', exact: true })).toBeVisible();
   await expect(folha.getByRole('switch', { name: /Lembrar para as próximas vezes/ })).toBeChecked();
-  await folha.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
+  await trazer(page);
   await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/importacoes/assistidas/apelidos')).length).toBe(1);
   const ensino = api.pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/importacoes/assistidas/apelidos'));
   expect(ensino?.corpo).toEqual({ tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Arroz da casa', valorMapeado: 'Arroz fictício' });

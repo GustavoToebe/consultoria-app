@@ -73,6 +73,11 @@ interface Props<T> {
   antes?: ReactNode;
   depois?: ReactNode;
   /**
+   * Entre a busca e o botão "Filtros": o topo das Cobranças (mês e situação, 21/12). A linha passa a centrar os itens na
+   * vertical e a busca cede largura; a busca de quem usa fica sem o rótulo em cima (`campo.rotuloOculto`), senão descentra.
+   */
+  entre?: ReactNode;
+  /**
    * `linhaUnica` (Auditoria, 28/11): tudo numa linha à esquerda, que só quebra quando não cabe: o `antes` no tamanho dele
    * (sem crescer), o botão "Filtros · N" (o número no texto, sem a bolinha), o `depois`, as etiquetas "Filtrando" com o
    * "Limpar filtros" e o `fim` por último. Sem ele, a barra de sempre (etiquetas embaixo da linha).
@@ -181,7 +186,7 @@ export function rotuloDoBotaoDeFiltros(quantos: number, rotulo = 'Filtros'): str
  * (B3): o rascunho copiaria o valor antigo e a gravação atrasada cairia na entrada da folha nova. Se a tela sai antes de a
  * gravação correr (saída confirmada de um editor com a guarda ativa), ela é descartada: o `setParams` cairia na rota nova.
  */
-export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTirar, seletores, painelLateral, naFolha, antes, depois, arranjo, fim, rotuloDoAplicar, resultado, aoAbrirPainel, alvo }: Props<T>) {
+export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTirar, seletores, painelLateral, naFolha, antes, depois, entre, arranjo, fim, rotuloDoAplicar, resultado, aoAbrirPainel, alvo }: Props<T>) {
   const { cores } = useTema();
   const refDoAlvo = useAlvoDoPasseio(alvo ?? '');
   // O que foi escolhido e ainda não foi aplicado; `null` = painel fechado.
@@ -234,14 +239,15 @@ export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTir
 
   return (
     <View style={estilos.raiz}>
-      <View style={[estilos.linha, antes || unica ? estilos.linhaComAntes : null]}>
+      <View style={[estilos.linha, antes || unica || entre ? estilos.linhaComAntes : null]}>
         {antes ? <View style={unica ? estilos.antesNoTamanho : estilos.antes}>{antes}</View> : null}
         {busca ? (
-          <View style={estilos.busca}>
+          <View style={[estilos.busca, entre ? estilos.buscaComEntre : null]}>
             <Campo rotulo={busca.rotulo ?? 'Buscar'} valor={busca.valor} aoMudar={busca.aoMudar} placeholder={busca.placeholder} inputMode={busca.inputMode}
               autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="off" enterKeyHint="search" {...busca.campo} />
           </View>
         ) : null}
+        {entre}
         {naFolha?.fixo ? null : <Pressable
           ref={alvo ? refDoAlvo : undefined}
           accessibilityRole="button"
@@ -345,6 +351,7 @@ const estilos = StyleSheet.create({
   raiz: { gap: espaco(1.5) },
   linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: espaco(1.5), rowGap: espaco(1) },
   busca: { flexGrow: 1, flexShrink: 1, flexBasis: 240, maxWidth: 480 },
+  buscaComEntre: { flexBasis: 180, maxWidth: 360 },
   linhaComAntes: { alignItems: 'center' },
   antes: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0 },
   antesNoTamanho: { flexShrink: 1, minWidth: 0, maxWidth: '100%' },

@@ -1,48 +1,113 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
+import { File as ArquivoDoAparelho } from 'expo-file-system';
+import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
-import type { ArquivoDoExame } from '../api/exames';
-import { erroDoPdfDoExame, LIMITES_DO_EXAME, MENSAGEM_DA_FOTO_GRANDE } from '../dominio/exames';
-import { escolherFoto, FotoRecusada, type OrigemDaFoto } from '../aluno/atualizacao/fotos/prepararFoto';
+import type { ArquivoDoExame, TipoDoArquivoDoExame } from '../api/exames';
+import { abrirNoNavegador } from '../aluno/atualizacao/fotos/abrirNoNavegador';
 import { apagarTemporaria } from '../aluno/atualizacao/fotos/fotosLocais';
+import { FotoRecusada, prepararFoto } from '../aluno/atualizacao/fotos/prepararFoto';
+import { erroDaFotoDoExame, LIMITES_DO_EXAME, MENSAGEM_DA_FOTO_GRANDE, tipoDoArquivoEscolhido } from '../dominio/exames';
+import { MENSAGEM_FOTO_NAO_LIDA, selecaoDeFotos } from '../dominio/fotosAtualizacao';
+import { novoUid } from '../dominio/uid';
 
-/** O arquivo pronto para enviar; `descartar` apaga a cópia temporária do celular (na web não há o que apagar). */
+const WEB = Platform.OS === 'web';
+/** O laudo precisa ficar legível: a foto começa em 2400 px e só desce para caber em 10 MB. */
+const LADOS = [2400, 2000, 1600, 1200, 900] as const;
+
+/** Um arquivo pronto para enviar. `nome` só aparece na tela: não vai à API (pode trazer o nome da pessoa). */
 export interface ArquivoEscolhido {
+  chave: string;
+  nome: string;
+  tamanho: number | null;
+  tipo: TipoDoArquivoDoExame;
+  /** Endereço da miniatura (só foto). */
+  previa: string | null;
   arquivo: ArquivoDoExame;
+  /** Os bytes, para ver antes de salvar. */
+  ler: () => Promise<Blob>;
+  /** Apaga a cópia temporária do celular; na web não há o que apagar. */
   descartar: () => Promise<void>;
 }
 
-const semDescarte = async () => undefined;
+/** O que o seletor (ou o soltar) entregou, antes de conferir. */
+export interface Candidato { nome: string; uri: string; tamanho: number | null; largura: number; altura: number; file?: File }
 
-/** Abre o seletor (só PDF) e confere tamanho e assinatura. `null` = a pessoa cancelou; recusa lança `FotoRecusada` com o texto para a tela. */
-export async function escolherPdfDoExame(): Promise<ArquivoEscolhido | null> {
-  const r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
-  const a = r.canceled ? undefined : r.assets[0];
-  if (!a) return null;
-  const web = Platform.OS === 'web' && a.file;
-  const tamanho = web ? a.file!.size : a.size ?? null;
-  // No celular só dá para ler o arquivo inteiro: não lê o que já passou do teto.
-  const grande = tamanho !== null && tamanho > LIMITES_DO_EXAME.arquivoBytes;
-  const inicio = web ? new Uint8Array(await a.file!.slice(0, 5).arrayBuffer()) : grande ? null : (await new File(a.uri).bytes()).subarray(0, 5);
-  const erro = erroDoPdfDoExame({ tamanho, inicio });
-  const descartar = web ? semDescarte : () => apagarTemporaria(a.uri);
-  if (erro) {
-    await descartar();
-    throw new FotoRecusada(erro);
-  }
-  return { arquivo: { nome: 'exame.pdf', tipo: 'application/pdf', parte: web ? a.file! : { uri: a.uri } }, descartar };
+export const candidatoDoFile = (file: File): Candidato => ({ nome: file.name, uri: URL.createObjectURL(file), tamanho: file.size, largura: 0, altura: 0, file });
+
+/** O seletor de arquivos do sistema, com PDF e foto juntos. No navegador do celular ele já oferece câmera, galeria e arquivos. */
+export async function escolherArquivos(): Promise<Candidato[]> {
+  const tipos = ['application/pdf', 'image/*'];
+  const r = await DocumentPicker.getDocumentAsync({ type: WEB ? [...tipos, '.heic', '.heif'] : tipos, multiple: true, copyToCacheDirectory: true });
+  return r.canceled ? [] : r.assets.map((a) => ({ nome: a.name, uri: a.uri, tamanho: a.size ?? null, largura: 0, altura: 0, file: a.file }));
 }
 
-/** Foto do laudo: JPEG reduzido até caber em 10 MB e sem EXIF (o mesmo seletor das fotos de atualização). */
-export async function escolherFotoDoExame(origem: OrigemDaFoto): Promise<ArquivoEscolhido | null> {
-  const pronta = await escolherFoto(origem, { lados: [2400, 2000, 1600, 1200, 900], bytesMaximo: LIMITES_DO_EXAME.arquivoBytes }).catch((e: unknown) => {
-    // O texto padrão fala em "foto"; aqui o limite é do arquivo do laudo.
-    throw e instanceof FotoRecusada && e.motivo === 'grande' ? new FotoRecusada(MENSAGEM_DA_FOTO_GRANDE, 'grande') : e;
-  });
-  if (!pronta) return null;
-  const web = Platform.OS === 'web';
-  // Na web o JPEG já vem em memória (nunca `fetch` de `blob:`: a CSP recusa).
-  const parte = web ? pronta.arquivo! : { uri: pronta.uri, conteudo: pronta.arquivo };
-  return { arquivo: { nome: 'exame.jpg', tipo: 'image/jpeg', parte }, descartar: web ? semDescarte : () => apagarTemporaria(pronta.uri) };
+/** Câmera (uma foto) ou galeria (até `vagas`), só no app do celular. */
+export async function escolherFotosDoAparelho(origem: 'camera' | 'galeria', vagas: number): Promise<Candidato[]> {
+  if (origem === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+    throw new FotoRecusada('Sem permissão para usar a câmera. Libere nos ajustes do aparelho.');
+  }
+  const { varias, limite } = selecaoDeFotos(origem, vagas);
+  const opcoes: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsMultipleSelection: varias, selectionLimit: limite, exif: false };
+  const r = origem === 'camera' ? await ImagePicker.launchCameraAsync(opcoes) : await ImagePicker.launchImageLibraryAsync(opcoes);
+  return r.canceled ? [] : r.assets.map((a, i) => ({ nome: a.fileName ?? `Foto ${i + 1}`, uri: a.uri, tamanho: a.fileSize ?? null, largura: a.width, altura: a.height }));
+}
+
+async function primeirosBytes(c: Candidato): Promise<Uint8Array> {
+  if (c.file) return new Uint8Array(await c.file.slice(0, 64).arrayBuffer());
+  const aberto = new ArquivoDoAparelho(c.uri).open();
+  try {
+    return aberto.readBytes(64);
+  } finally {
+    aberto.close();
+  }
+}
+
+/** Na web o seletor não informa as medidas; sem elas a foto não é reduzida. O que o navegador não abre (HEIC) fica em 0. */
+async function medidas(c: Candidato): Promise<{ width: number; height: number }> {
+  if (!WEB || c.largura > 0) return { width: c.largura, height: c.altura };
+  const imagem = new Image();
+  imagem.src = c.uri;
+  await imagem.decode().catch(() => undefined);
+  return { width: imagem.naturalWidth, height: imagem.naturalHeight };
+}
+
+/**
+ * Confere e prepara um arquivo. PDF vai como veio; foto passa pelo mesmo caminho das outras (HEIC aberta no aparelho, girada, JPEG
+ * novo sem EXIF nem GPS). Quem não entra devolve o erro com o nome do arquivo; os outros da mesma escolha seguem.
+ */
+export async function prepararArquivo(c: Candidato): Promise<ArquivoEscolhido | { erro: string }> {
+  const soltarOriginal = async () => { if (WEB) URL.revokeObjectURL(c.uri); else await apagarTemporaria(c.uri); };
+  try {
+    const lido = tipoDoArquivoEscolhido({ nome: c.nome, tamanho: c.tamanho, inicio: await primeirosBytes(c) });
+    if ('erro' in lido) {
+      await soltarOriginal();
+      return lido;
+    }
+    if (lido.tipo === 'PDF') {
+      return {
+        chave: novoUid(), nome: c.nome, tamanho: c.tamanho, tipo: 'PDF', previa: null, descartar: soltarOriginal,
+        arquivo: { nome: 'exame.pdf', tipo: 'application/pdf', parte: c.file ?? { uri: c.uri } },
+        ler: async () => c.file ?? new Blob([await new ArquivoDoAparelho(c.uri).arrayBuffer()], { type: 'application/pdf' }),
+      };
+    }
+    const aberta = await abrirNoNavegador({ uri: c.uri, ...(await medidas(c)), file: c.file }, LADOS[0]);
+    try {
+      const pronta = await prepararFoto(aberta.uri, aberta.width, aberta.height, { lados: LADOS, bytesMaximo: LIMITES_DO_EXAME.arquivoBytes })
+        .catch((e: unknown) => { throw e instanceof FotoRecusada && e.motivo === 'grande' ? new FotoRecusada(MENSAGEM_DA_FOTO_GRANDE, 'grande') : e; });
+      return {
+        chave: novoUid(), nome: c.nome, tamanho: pronta.bytes, tipo: 'JPEG', previa: pronta.uri,
+        descartar: async () => { if (!WEB) await apagarTemporaria(pronta.uri); },
+        // Na web o JPEG já vem em memória (nunca `fetch` de `blob:`: a CSP recusa).
+        arquivo: { nome: 'exame.jpg', tipo: 'image/jpeg', parte: pronta.arquivo ?? { uri: pronta.uri } },
+        ler: async () => pronta.arquivo ?? (await fetch(pronta.uri)).blob(),
+      };
+    } finally {
+      aberta.liberar();
+      // A cópia do seletor tem o EXIF original: não fica no aparelho.
+      await soltarOriginal();
+    }
+  } catch (e) {
+    return { erro: erroDaFotoDoExame(c.nome, e instanceof FotoRecusada ? e.message : MENSAGEM_FOTO_NAO_LIDA) };
+  }
 }
