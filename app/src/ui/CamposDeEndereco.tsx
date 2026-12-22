@@ -126,7 +126,7 @@ export function CamposDeEndereco({ valor, aoMudar, erros = {}, desabilitado, naP
           <Campo rotulo="CEP *" valor={valor.cep} aoMudar={mudarCep} erro={erros.cep} ajuda={buscando ? 'Buscando o endereço…' : aviso ?? undefined}
             keyboardType="number-pad" inputMode="numeric" autoComplete={AUTOCOMPLETE.cep} maxLength={LIMITES_ENDERECO.cep} editable={!desabilitado} />
         </View>
-        <View style={celula(3)}>
+        <View style={[celula(3), estilos.campoLargo]}>
           <Campo rotulo="Rua, avenida… *" valor={valor.logradouro} aoMudar={mudarRua} onBlur={sairDaRua} erro={erros.logradouro} autoComplete={AUTOCOMPLETE.logradouro}
             maxLength={LIMITES_ENDERECO.logradouro} editable={!desabilitado} />
         </View>
@@ -141,7 +141,7 @@ export function CamposDeEndereco({ valor, aoMudar, erros = {}, desabilitado, naP
           <Campo rotulo="Bairro (opcional)" valor={valor.bairro} aoMudar={(t) => mudar('bairro', t)} erro={erros.bairro} autoComplete={AUTOCOMPLETE.bairro}
             maxLength={LIMITES_ENDERECO.bairro} editable={!desabilitado} />
         </View>
-        <View style={celula(3)}>
+        <View style={[celula(3), estilos.campoLargo]}>
           <Campo rotulo="Cidade *" valor={valor.cidade} aoMudar={(t) => mudar('cidade', t)} erro={erros.cidade} autoComplete={AUTOCOMPLETE.cidade} maxLength={LIMITES_ENDERECO.cidade}
             editable={!desabilitado} />
         </View>
@@ -173,6 +173,8 @@ export function larguraDaCelula(largura: number, colunas: number, vao: number): 
 
 const estilos = StyleSheet.create({
   grupo: { gap: espaco(1.5) },
+  // Teto de campo de 560: com a barra de rolagem de 8 px a coluna passa disso em 1920.
+  campoLargo: { maxWidth: 560 },
   cabeca: { gap: espaco(0.5) },
   subtitulo: { fontFamily: fontes.semi },
   pilha: { gap: VAO },
