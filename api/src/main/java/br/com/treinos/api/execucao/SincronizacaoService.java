@@ -103,7 +103,7 @@ public class SincronizacaoService {
                     limpar(r.observacao()), r.alteradoNoAparelhoEm(), serie.contaNoProgresso(),
                     etapas == null ? null : json.writeValueAsString(etapas), r.referenciaCarga(),
                     r.referenciaCarga() == null ? null : r.referenciaOrigem(), r.placas(), r.pesoDaPlacaKg(),
-                    r.cargaExtra()));
+                    r.cargaExtra(), r.montagem() == null ? null : json.writeValueAsString(r.montagem())));
             var agora = new ExecucaoUpsert.Gravado(
                     new ExecucaoUpsert.Chave(alunoId, r.planoVersaoId(), r.serieUid(), r.data()), exercicioGravado);
             if (gravou) {
@@ -211,6 +211,10 @@ public class SincronizacaoService {
         if (extra != null) {
             return extra;
         }
+        String montagem = motivoDaMontagem(r, serie.get());
+        if (montagem != null) {
+            return montagem;
+        }
         String etapas = motivoDasEtapas(r, serie.get().etapas());
         if (etapas != null) {
             return etapas;
@@ -281,6 +285,32 @@ public class SincronizacaoService {
         }
         if (!RegrasDeCargaExtra.cargaConfere(r.carga(), r.cargaExtra())) {
             return "A carga não confere com a base e o adicional.";
+        }
+        return null;
+    }
+
+    /**
+     * Montagem do aparelho (V202): dentro dos limites ({@link RegrasDeMontagem}) e fora de série com etapas; as anilhas só em
+     * kg, sem placas nem carga extra, e com os dois lados a carga é a soma deles.
+     */
+    private static String motivoDaMontagem(RegistroExecucao r, IndiceVersao.LocalSerie serie) {
+        if (r.montagem() == null) {
+            return null;
+        }
+        if (serie.etapas() != null) {
+            return "Série com etapas não aceita aparelho.";
+        }
+        if (!RegrasDeMontagem.valida(r.montagem())) {
+            return "Aparelho, ajustes ou anilhas fora do limite.";
+        }
+        if (!RegrasDeMontagem.temAnilhas(r.montagem())) {
+            return null;
+        }
+        if (!"kg".equals(serie.unidade()) || r.placas() != null || r.cargaExtra() != null) {
+            return "Esta série não aceita anilhas por lado.";
+        }
+        if (!RegrasDeMontagem.cargaConfere(r.carga(), r.montagem())) {
+            return "A carga não confere com as anilhas.";
         }
         return null;
     }
