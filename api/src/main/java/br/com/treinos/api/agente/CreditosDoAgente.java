@@ -2,10 +2,12 @@ package br.com.treinos.api.agente;
 
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.web.Fuso;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -29,10 +31,18 @@ public class CreditosDoAgente {
 
     private final AgenteSaldoRepository saldos;
     private final AgenteProperties propriedades;
+    private final Clock relogio;
 
+    @Autowired
     public CreditosDoAgente(AgenteSaldoRepository saldos, AgenteProperties propriedades) {
+        this(saldos, propriedades, Clock.systemUTC());
+    }
+
+    /** Relógio injetado só para o teste da virada do mês. */
+    CreditosDoAgente(AgenteSaldoRepository saldos, AgenteProperties propriedades, Clock relogio) {
         this.saldos = saldos;
         this.propriedades = propriedades;
+        this.relogio = relogio;
     }
 
     /**
@@ -127,7 +137,7 @@ public class CreditosDoAgente {
         }
     }
 
-    // shortcut: ciclo = mês corrente de Brasília; no passo 5 ele passa a seguir o dia de vencimento da contratação na Central.
+    // Ciclo = mês civil de Brasília (decisão do Gustavo, 21/12): vira à 00:00 do dia 1, sem acompanhar o vencimento da assinatura.
     static LocalDate inicioDoCiclo(LocalDate dia) {
         return YearMonth.from(dia).atDay(1);
     }
@@ -136,7 +146,7 @@ public class CreditosDoAgente {
         return YearMonth.from(dia).atEndOfMonth();
     }
 
-    private static LocalDate hoje() {
-        return LocalDate.now(Fuso.BRASILIA);
+    private LocalDate hoje() {
+        return LocalDate.now(relogio.withZone(Fuso.BRASILIA));
     }
 }

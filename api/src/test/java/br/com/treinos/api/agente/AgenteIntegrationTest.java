@@ -76,6 +76,16 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
                 Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
     }
 
+    /** Membro com um dos perfis padrão da consultoria do {@code admin} (Administrador, Treinador...), como a equipe real os usa. */
+    private JsonNode membroDoPerfilPadrao(String nomeDoPerfil) throws Exception {
+        String perfil = jdbc.queryForObject("select id::text from perfil where consultoria_id = ? and nome = ?", String.class,
+                consultoriaDe(admin), nomeDoPerfil);
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
     private UUID consultoriaDe(JsonNode login) {
         return jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
                 login.path("usuario").path("id").asString());
@@ -109,6 +119,47 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
         return jdbc.queryForObject("select coalesce(sum(usados_no_ciclo), 0) from agente_saldo where consultoria_id = ?", Long.class, consultoria);
     }
 
+    // ---- permissão própria de uso (AGENTE_USAR) ----
+
+    @Test
+    void semAgenteUsarTodarotaQueGastaCreditoOuMostraConversaDa403() throws Exception {
+        String conversa = novaConversa(admin, null);
+        UUID alteracao = UUID.randomUUID();
+        // O Treinador padrão (e qualquer perfil personalizado) nasce sem a permissão: 403, mesmo com o papel TREINADOR.
+        for (JsonNode semPermissao : List.of(membroDoPerfilPadrao("Treinador"),
+                membroCom(Set.of("ALUNO_LER", "TREINO_LER", "TREINO_ALTERAR", "MARCA_ALTERAR")))) {
+            api.post("/agente/conversas", semPermissao, Map.of(), 403);
+            api.get("/agente/conversas/" + conversa, semPermissao, 403);
+            enviar(semPermissao, conversa, "Oi", 403);
+            api.get("/agente/creditos", semPermissao, 403);
+            api.post("/agente/alteracoes/" + alteracao + "/desfazer", semPermissao, null, 403);
+            // Identidade (nome e avatar) segue visível à equipe: o painel mostra o assistente.
+            api.get("/agente/configuracao", semPermissao, 200);
+        }
+        assertThat(usadosNoCiclo(consultoriaDe(admin))).isZero();
+    }
+
+    @Test
+    void comAgenteUsarOPerfilPersonalizadoUsaOAssistente() throws Exception {
+        JsonNode autorizado = membroCom(Set.of("ALUNO_LER", "AGENTE_USAR"));
+        String conversa = novaConversa(autorizado, null);
+        enviar(autorizado, conversa, "Oi", 200);
+        assertThat(api.get("/agente/creditos", autorizado, 200).path("usadosNoCiclo").asLong()).isEqualTo(1);
+    }
+
+    @Test
+    void administradorPadraoTemAgenteUsarEOutrosPerfisPadraoNao() throws Exception {
+        // Administrador (acesso total) deriva todo o catálogo: vale também nas consultorias criadas depois desta permissão.
+        JsonNode outroAdmin = membroDoPerfilPadrao("Administrador");
+        novaConversa(outroAdmin, null);
+        String adminDoPerfil = api.get("/perfis", admin, 200).toString();
+        assertThat(adminDoPerfil).contains("AGENTE_USAR");
+        // Nenhum perfil sem acesso total (Treinador, Nutricionista, Recepção... e os personalizados) nasce com a permissão.
+        assertThat(jdbc.queryForObject("select count(*) from perfil_permissao pp join perfil p on p.id = pp.perfil_id"
+                + " where p.consultoria_id = ? and not p.acesso_total and pp.codigo = 'AGENTE_USAR'", Long.class,
+                consultoriaDe(admin))).isZero();
+    }
+
     // ---- trava de acesso e isolamento ----
 
     @Test
@@ -118,7 +169,7 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
         api.post("/agente/conversas", alunoLogado, Map.of(), 403);
 
         String conversa = novaConversa(admin, null);
-        JsonNode outro = membroCom(Set.of("ALUNO_LER", "TREINO_LER"));
+        JsonNode outro = membroCom(Set.of("ALUNO_LER", "TREINO_LER", "AGENTE_USAR"));
         api.get("/agente/conversas/" + conversa, outro, 404);
         enviar(outro, conversa, "Oi", 404);
 
@@ -252,7 +303,7 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
         var p = alunoComTreino("Aluno Fictício Permissão");
         UUID novo = api.criarExercicio(admin, "Supino fictício");
         String exUid = primeiroExercicio(detalheDoTreino(p.planoId())).path("uid").asString();
-        JsonNode leitor = membroCom(Set.of("ALUNO_LER", "TREINO_LER", "BIBLIOTECA_LER"));
+        JsonNode leitor = membroCom(Set.of("ALUNO_LER", "TREINO_LER", "BIBLIOTECA_LER", "AGENTE_USAR"));
         String conversa = novaConversa(leitor, null);
 
         ProvedorDoAgenteDeTeste.enfileirar(
@@ -293,7 +344,7 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
         JsonNode criado = api.post("/alunos", admin, Map.of("nome", "Aluna Sensível Fictícia", "objetivo", "OBJETIVO-FICTICIO-XYZ",
                 "cpf", "529.982.247-25", "observacoes", "OBS-FICTICIA-ABC"), 200);
         UUID aluno = UUID.fromString(criado.path("id").asString());
-        JsonNode semSensivel = membroCom(Set.of("ALUNO_LER"));
+        JsonNode semSensivel = membroCom(Set.of("ALUNO_LER", "AGENTE_USAR"));
 
         String c1 = novaConversa(semSensivel, aluno);
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_contexto_aluno", entrada("alunoId", aluno)),

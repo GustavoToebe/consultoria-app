@@ -23,11 +23,14 @@ import java.util.UUID;
 
 /**
  * Assistente operacional de IA: conversa, créditos e Desfazer. Conversa é só de quem a abriu (404 para os outros). Toda resposta
- * é {@code no-store} (tem texto de plano e de aluno). A permissão de cada ação do assistente é conferida por ferramenta.
+ * é {@code no-store} (tem texto de plano e de aluno). Conversa, créditos e Desfazer pedem {@code AGENTE_USAR}; identidade e avatar, só o papel. A permissão de cada ação do assistente é conferida por ferramenta.
  */
 @RestController
 @ExigeAgente
 public class AgenteController {
+
+    /** Cada mensagem gasta créditos da consultoria: o papel não basta, o perfil precisa de {@code AGENTE_USAR} (só o Administrador a tem por padrão). */
+    private static final String USAR = "hasRole('TREINADOR') and hasAuthority('PERM_AGENTE_USAR')";
 
     private final AgenteService agente;
     private final MemoriaDoAgente memoria;
@@ -37,26 +40,26 @@ public class AgenteController {
         this.memoria = memoria;
     }
 
-    @PreAuthorize("hasRole('TREINADOR')")
+    @PreAuthorize(USAR)
     @PostMapping("/agente/conversas")
     public ResponseEntity<ConversaCriada> criarConversa(@RequestBody(required = false) NovaConversa corpo) {
         UUID id = agente.criarConversa(corpo == null ? null : corpo.alunoContextoId());
         return semCache(new ConversaCriada(id));
     }
 
-    @PreAuthorize("hasRole('TREINADOR')")
+    @PreAuthorize(USAR)
     @GetMapping("/agente/conversas/{id}")
     public ResponseEntity<ConversaDetalhe> conversa(@PathVariable UUID id) {
         return semCache(agente.conversa(id));
     }
 
-    @PreAuthorize("hasRole('TREINADOR')")
+    @PreAuthorize(USAR)
     @PostMapping("/agente/conversas/{id}/mensagens")
     public ResponseEntity<RespostaDoAgente> enviar(@PathVariable UUID id, @RequestBody @Valid EnviarMensagem corpo) {
         return semCache(agente.enviar(id, corpo.texto(), corpo.alunoContextoId()));
     }
 
-    @PreAuthorize("hasRole('TREINADOR')")
+    @PreAuthorize(USAR)
     @GetMapping("/agente/creditos")
     public ResponseEntity<SaldoDeCreditos> creditos() {
         var s = agente.saldo();
@@ -64,7 +67,7 @@ public class AgenteController {
                 s.disponivelTotal(), s.percentualDisponivel(), s.renovaEm()));
     }
 
-    @PreAuthorize("hasRole('TREINADOR')")
+    @PreAuthorize(USAR)
     @PostMapping("/agente/alteracoes/{id}/desfazer")
     public ResponseEntity<Alteracao> desfazer(@PathVariable UUID id) {
         return semCache(agente.desfazer(id));
