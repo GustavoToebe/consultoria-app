@@ -1,6 +1,9 @@
 /** Espelho dos DTOs de `agenda/AgendaDtos` da API (agenda presencial do consultório). */
 export type SituacaoCompromisso = 'AGENDADO' | 'REALIZADO' | 'CANCELADO' | 'FALTOU';
 
+/** O que é o compromisso com aluno (V210); os de antes do campo são `OUTRO`. */
+export type TipoDeCompromisso = 'CONSULTA' | 'RETORNO' | 'AVALIACAO' | 'OUTRO';
+
 /** Até onde uma edição, um cancelamento ou a situação de um aluno vale numa série (`?escopo=`; padrão da API: `ESTA`). */
 export type EscopoDaSerie = 'ESTA' | 'SEGUINTES' | 'TODAS';
 
@@ -44,6 +47,7 @@ export interface Compromisso {
   totalDaSerie: number | null;
   /** Antecedências dos lembretes em minutos antes do início (0 a 5, de 1 a 40320); vazia = sem lembrete. */
   lembretesMinutos: number[];
+  tipo: TipoDeCompromisso;
 }
 
 /**
@@ -73,6 +77,12 @@ export interface CompromissoRequest {
   lembretesMinutos?: number[];
   versao?: number;
   repeticao?: Repeticao | null;
+  /** Ausente: `OUTRO` ao criar, mantém ao alterar. */
+  tipo?: TipoDeCompromisso;
+  /** `false` ao remarcar: muda o horário sem avisar o aluno (quem entra ou sai é sempre avisado). Ausente = avisa. */
+  avisarAluno?: boolean;
+  /** `true` grava em cima de outro compromisso do responsável, sem o 409 `HORARIO_OCUPADO` (a tela já avisou). */
+  aceitarConflito?: boolean;
 }
 
 /** Cancelar o compromisso inteiro (`true`) ou reabri-lo (`false`). */
@@ -127,6 +137,8 @@ export interface FiltroCompromissos {
   responsavel?: string | null;
   /** Vários valem como OU (o compromisso com algum aluno em alguma delas); vazio ou ausente = todas. */
   situacoes?: readonly SituacaoCompromisso[];
+  /** Nome de aluno ou local, sem acento; com ela o período vai a 366 dias. */
+  busca?: string | null;
 }
 
 /** Aviso de aluno ocupado: `ignorar` é o próprio compromisso, ao remarcar. */
@@ -143,13 +155,13 @@ export interface FiltroAlunosOcupados {
  * `SERIE_GRANDE_DEMAIS`, `REPETICAO_SO_AO_CRIAR`, `DATA_SO_NESTA_OCORRENCIA`, `SITUACAO_SO_NESTA_OCORRENCIA`,
  * `COMPROMISSO_SEM_SERIE`, `PERIODO_INVALIDO`. 409: `HORARIO_OCUPADO` (com `fieldErrors` `datasEmConflito`, uma data
  * AAAA-MM-DD por item), `COMPROMISSO_NO_FUTURO`, `SERIE_SEM_OCORRENCIAS`, `ALUNO_INATIVO`, `ALUNO_ANONIMIZADO`,
- * `CONFLITO_EDICAO`.
+ * `CONFLITO_EDICAO`, `COMPROMISSO_NAO_CANCELADO` (excluir só o já cancelado).
  */
 export type CodigoDeErroDaAgenda =
   | 'ALUNOS_INVALIDOS' | 'ALUNOS_REPETIDOS' | 'REPETICAO_INVALIDA' | 'SERIE_GRANDE_DEMAIS' | 'REPETICAO_SO_AO_CRIAR'
   | 'DATA_SO_NESTA_OCORRENCIA' | 'SITUACAO_SO_NESTA_OCORRENCIA' | 'COMPROMISSO_SEM_SERIE' | 'PERIODO_INVALIDO'
   | 'HORARIO_OCUPADO' | 'COMPROMISSO_NO_FUTURO' | 'SERIE_SEM_OCORRENCIAS' | 'ALUNO_INATIVO' | 'ALUNO_ANONIMIZADO'
-  | 'CONFLITO_EDICAO';
+  | 'CONFLITO_EDICAO' | 'COMPROMISSO_NAO_CANCELADO';
 
 /** O que aconteceu com o compromisso (`GET /agenda/compromissos/{id}/historico`): só texto fixo e nomes já visíveis à equipe. */
 export type TipoDoHistorico = 'CRIADO' | 'REMARCADO' | 'REALIZADO' | 'FALTOU' | 'CANCELADO' | 'REATIVADO';
@@ -316,6 +328,8 @@ export interface FiltroEventos {
   de: string;
   ate: string;
   agendas?: readonly string[] | null;
+  /** Título ou local, sem acento; com ela o período vai a 366 dias. */
+  busca?: string | null;
 }
 
 /** Resumo do Ano (até 366 dias): `responsavel`, `situacoes` e `agendas` filtram como nas listagens. */

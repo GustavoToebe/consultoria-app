@@ -1,39 +1,114 @@
 /**
  * Janela única de criação da Agenda (agenda: criar unificado, 23/11; `docs/planos/agenda-criar-unificado.md`): o segmento
  * "Compromisso com aluno | Evento pessoal", o início sugerido (o fim aparece desde o começo), a duração escrita ao lado do
- * fim, o que a troca de tipo leva de um formulário ao outro e a dica do estado vazio da grade. Tudo puro: a tela só chama.
+ * fim, o que falta para salvar, o que a troca de tipo leva de um formulário ao outro e a dica do estado vazio da grade. Tudo puro: a tela só chama.
  */
-import type { VisaoDoCalendario } from './agendaCalendario';
-import { DURACAO_PADRAO_DO_EVENTO, type FormularioDoEvento, LIMITES_DO_EVENTO } from './agendaEvento';
+import { minutoDoDiaEmBrasilia, type VisaoDoCalendario } from './agendaCalendario';
+import { DURACAO_PADRAO_DO_EVENTO, formularioDoEvento, type FormularioDoEvento, LIMITES_DO_EVENTO, SEM_REPETICAO_DO_EVENTO } from './agendaEvento';
+import type { Compromisso, EventoDetalhe } from '../api/agendaTipos';
 import {
-  DURACAO_PADRAO, type FormularioDoCompromisso, LIMITES_COMPROMISSO, minutosDaHora, horaDosMinutos, terminaNoDiaSeguinte, textoDaDuracao,
+  dataEmBrasilia, DURACAO_PADRAO, formularioDoCompromisso, type FormularioDoCompromisso, type Intervalo, LIMITES_COMPROMISSO, minutosDaHora, horaDosMinutos, terminaNoDiaSeguinte, textoDaDuracao,
 } from './agendaPresencial';
 import { somarDias } from './formatos';
+import type { HorarioDeTrabalho } from './preferencias';
 
 export type TipoDaCriacao = 'compromisso' | 'evento';
 
 export const ROTULOS_DA_CRIACAO: Record<TipoDaCriacao, string> = { compromisso: 'Compromisso com aluno', evento: 'Evento pessoal' };
 
-/** Passo do início sugerido: a próxima meia hora, como no Google Agenda. */
-const PASSO_DO_INICIO_SUGERIDO = 30;
-const MINUTOS_NO_DIA = 24 * 60;
-
-/**
- * Data (AAAA-MM-DD) e início (HH:MM) de uma criação aberta pelo "Criar": a hora vem da próxima meia hora do relógio de
- * Brasília (`minutoDeAgora`, 0 a 1439; meia hora em ponto fica). Em hoje, passar da meia-noite leva ao dia seguinte às
- * 00:00; noutro dia, a hora só volta ao relógio (00:00 do mesmo dia). O clique na grade já traz a hora e não passa aqui.
- */
-export function horarioSugerido(data: string, hoje: string, minutoDeAgora: number): { data: string; hora: string } {
-  const minuto = Math.ceil(minutoDeAgora / PASSO_DO_INICIO_SUGERIDO) * PASSO_DO_INICIO_SUGERIDO;
-  if (minuto < MINUTOS_NO_DIA) return { data, hora: horaDosMinutos(minuto) };
-  return { data: data === hoje ? somarDias(data, 1) : data, hora: '00:00' };
+/** Um formulário já preenchido que abre a janela "Criar": o "Mais opções" da criação rápida e o "Duplicar". */
+export interface RascunhoDaCriacao {
+  tipo: TipoDaCriacao;
+  /** Só o do outro tipo pode faltar: a janela o abre com o dia e a hora do que veio. */
+  compromisso?: FormularioDoCompromisso;
+  evento?: FormularioDoEvento;
+  /** Nome de cada aluno escolhido. */
+  nomes?: Readonly<Record<string, string>>;
+  /** Já tem algo digitado pela pessoa: fechar pergunta antes. */
+  alterado: boolean;
 }
 
-/** A duração escrita ao lado do fim: "1 h", "45 min" e, passando da meia-noite, "1 h, dia seguinte". Entrada inválida = `null`. */
+/** Cópia avulsa do compromisso, sem quem cancelou (a não ser que todos tenham cancelado). */
+export function copiaDoCompromisso(c: Compromisso): RascunhoDaCriacao {
+  const ficaram = c.participantes.filter((p) => p.situacao !== 'CANCELADO');
+  const alunos = ficaram.length ? ficaram : c.participantes;
+  return {
+    tipo: 'compromisso', alterado: false, nomes: Object.fromEntries(alunos.map((p) => [p.id, p.nome ?? 'Aluno'])),
+    compromisso: { ...formularioDoCompromisso(c), alunoIds: alunos.map((p) => p.id) },
+  };
+}
+
+/** Cópia avulsa do evento (ou da ocorrência aberta), sem a repetição da série. */
+export const copiaDoEvento = (e: EventoDetalhe): RascunhoDaCriacao =>
+  ({ tipo: 'evento', alterado: false, evento: { ...formularioDoEvento(e), repeticao: { ...SEM_REPETICAO_DO_EVENTO, dias: [] } } });
+
+/** Passo do início sugerido: de meia em meia hora, como no Google Agenda. */
+const PASSO_DO_INICIO_SUGERIDO = 30;
+/** Quantos dias à frente a sugestão procura vaga quando hoje já não tem. */
+const DIAS_PROCURADOS = 14;
+
+export interface PedidoDeHorarioLivre {
+  /** O dia pedido (AAAA-MM-DD). */
+  data: string;
+  hoje: string;
+  /** 0 a 1439, no relógio de Brasília. */
+  minutoDeAgora: number;
+  duracao?: number;
+  trabalho: HorarioDeTrabalho;
+  /** O que a pessoa já tem marcado (instantes). */
+  ocupados: readonly Intervalo[];
+}
+
+/**
+ * O próximo horário livre dentro do expediente (22/12; às 22:57 sugeria 23:00). Hoje conta a partir de agora e, sem vaga, segue
+ * pelos próximos dias; outro dia escolhido não muda (cheio, fica o começo do expediente e o aviso de conflito fala). O que foi
+ * clicado ou arrastado na grade já traz a hora e não passa aqui.
+ */
+export function proximoHorarioLivre({ data, hoje, minutoDeAgora, duracao = DURACAO_PADRAO, trabalho, ocupados }: PedidoDeHorarioLivre): { data: string; hora: string } {
+  const vaga = (dia: string, desde: number): number | null => {
+    const doDia = ocupados.filter((o) => dataEmBrasilia(o.inicio) <= dia && dataEmBrasilia(o.fim) >= dia).map((o) => ({
+      de: dataEmBrasilia(o.inicio) < dia ? 0 : minutoDoDiaEmBrasilia(o.inicio), ate: dataEmBrasilia(o.fim) > dia ? 24 * 60 : minutoDoDiaEmBrasilia(o.fim),
+    }));
+    for (let m = Math.ceil(desde / PASSO_DO_INICIO_SUGERIDO) * PASSO_DO_INICIO_SUGERIDO; m + duracao <= trabalho.fim * 60; m += PASSO_DO_INICIO_SUGERIDO) {
+      if (!doDia.some((o) => o.de < m + duracao && o.ate > m)) return m;
+    }
+    return null;
+  };
+  const inicio = trabalho.inicio * 60;
+  if (data !== hoje) return { data, hora: horaDosMinutos(vaga(data, inicio) ?? inicio) };
+  for (let i = 0; i <= DIAS_PROCURADOS; i += 1) {
+    const dia = somarDias(hoje, i);
+    const m = vaga(dia, i === 0 ? Math.max(inicio, minutoDeAgora) : inicio);
+    if (m !== null) return { data: dia, hora: horaDosMinutos(m) };
+  }
+  return { data: somarDias(hoje, 1), hora: horaDosMinutos(inicio) };
+}
+
+/**
+ * A duração escrita ao lado do fim: "1 h", "45 min"; passando da meia-noite, "1 h, termina no dia seguinte" e, no ponto, "1 h,
+ * termina à meia-noite". Entrada inválida = `null`.
+ */
 export function textoDaDuracaoDoHorario(hora: string, duracao: string): string | null {
   const minutos = /^\d+$/.test(duracao.trim()) ? Number(duracao.trim()) : NaN;
-  if (minutosDaHora(hora) === null || !(minutos > 0)) return null;
-  return `${textoDaDuracao(minutos)}${terminaNoDiaSeguinte(hora, minutos) ? ', dia seguinte' : ''}`;
+  const inicio = minutosDaHora(hora);
+  if (inicio === null || !(minutos > 0)) return null;
+  const fim = terminaNoDiaSeguinte(hora, minutos) ? ', termina no dia seguinte' : inicio + minutos === 24 * 60 ? ', termina à meia-noite' : '';
+  return `${textoDaDuracao(minutos)}${fim}`;
+}
+
+/**
+ * O que falta preencher para salvar, na ordem da tela, ou `null`: é o motivo do "Salvar" desabilitado. Só o vazio trava; o
+ * que foi digitado errado continua dando o erro no próprio campo.
+ */
+export function faltaParaSalvar(tipo: TipoDaCriacao, compromisso: FormularioDoCompromisso, evento: FormularioDoEvento): string | null {
+  const f = tipo === 'compromisso' ? compromisso : evento;
+  if (tipo === 'compromisso' && !compromisso.alunoIds.length) return 'Falta escolher o aluno';
+  if (tipo === 'evento' && !evento.titulo.trim()) return 'Falta o título';
+  if (!f.data.trim()) return 'Falta a data';
+  const comHora = tipo === 'compromisso' || !evento.diaInteiro;
+  if (comHora && !f.hora.trim()) return 'Falta o início';
+  if (comHora && !f.duracao.trim()) return 'Falta um fim válido';
+  return tipo === 'compromisso' && !compromisso.responsavelId ? 'Falta escolher o responsável' : null;
 }
 
 /** Duração que cabe nos limites do tipo; fora deles (ou inválida), a padrão dele. */

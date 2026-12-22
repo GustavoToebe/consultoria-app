@@ -190,6 +190,20 @@ class AvisosDeCompromissoIntegrationTest extends AbstractIntegrationTest {
     // ---- geração ----
 
     @Test
+    void remarcarSemAvisarNaoCriaAvisoEAcertaOHorarioDoNaoVisto() throws Exception {
+        LocalDate dia = hoje().plusDays(3);
+        JsonNode c = marcar(aluno, dia, "09:00", 30);
+        // O aviso "novo" ainda não visto continua um só, do mesmo tipo, com o horário que vale agora.
+        c = alterar(c, corpo -> { corpo.put("hora", "11:00"); corpo.put("avisarAluno", false); });
+        Map<String, Object> aviso = banco.queryForMap("select tipo, inicio from aviso_compromisso where aluno_id = ?", aluno);
+        assertThat(aviso.get("tipo")).isEqualTo("NOVO");
+        assertThat(((Timestamp) aviso.get("inicio")).toInstant()).isEqualTo(Instant.parse(c.path("inicio").asString()));
+        // Quem entra é avisado mesmo assim: "não avisar" é só da mudança de horário.
+        alterar(c, corpo -> { corpo.put("alunoIds", List.of(aluno, bruna)); corpo.put("avisarAluno", false); });
+        assertThat(banco.queryForObject("select count(*) from aviso_compromisso where aluno_id = ?", Long.class, bruna)).isEqualTo(1);
+    }
+
+    @Test
     void compromissoNovoAvisaCadaParticipanteSoComTipoQuandoEResponsavel() throws Exception {
         JsonNode loginDoAluno = api.convidarEEntrar(admin, aluno);
         JsonNode loginDaBruna = api.convidarEEntrar(admin, bruna);

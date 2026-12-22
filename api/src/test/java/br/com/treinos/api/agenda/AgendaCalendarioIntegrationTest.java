@@ -332,6 +332,19 @@ class AgendaCalendarioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void buscaDeEventosPorTituloOuLocalSemAcentoEmAteUmAno() throws Exception {
+        String agendaId = agenda("Pessoal").path("id").asString();
+        evento(agendaId, "Reunião fictícia", DIA, "09:00", 30);
+        evento(agendaId, "Outro", DIA, "11:00", 30);
+        String periodo = "/agenda/eventos?de=" + DIA.minusDays(180) + "&ate=" + DIA.plusDays(185) + "&busca=";
+        JsonNode achados = api.get(periodo + "reuniao", admin, 200);
+        assertThat(achados).hasSize(1);
+        assertThat(achados.get(0).path("titulo").asString()).isEqualTo("Reunião fictícia");
+        assertThat(api.get(periodo + "reuniao", api.novoTreinador(), 200)).isEmpty();
+        assertThat(codigo(api.get(periodo, admin, 400))).isEqualTo("PERIODO_INVALIDO");
+    }
+
+    @Test
     void eventoAvulsoAlteraComVersaoEExcluiEOutrosEscoposSaoRecusados() throws Exception {
         String agendaId = agenda("Pessoal").path("id").asString();
         String outraId = agenda("Outra").path("id").asString();

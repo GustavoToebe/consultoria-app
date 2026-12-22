@@ -26,6 +26,15 @@ public interface AvisoCompromissoRepository extends JpaRepository<AvisoCompromis
             + "and a.compromissoId in :compromissoIds and a.vistoEm is null")
     int apagarNaoVistos(UUID consultoriaId, UUID alunoId, Collection<UUID> compromissoIds);
 
+    /**
+     * Remarcado sem avisar: o aviso ainda não visto passa a dizer o horário novo (nunca um horário que não vale mais).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update AvisoCompromisso a set a.inicio = :inicio where a.consultoriaId = :consultoriaId "
+            + "and a.compromissoId = :compromissoId and a.vistoEm is null "
+            + "and a.tipo <> br.com.treinos.api.agenda.TipoAvisoCompromisso.CANCELADO")
+    int acertarInicioDosNaoVistos(UUID consultoriaId, UUID compromissoId, Instant inicio);
+
     /** Inativação do aluno (D12/D18): saem TODOS os avisos ainda não vistos dele, de qualquer compromisso; o visto fica. */
     @Modifying(flushAutomatically = true)
     @Query("delete from AvisoCompromisso a where a.consultoriaId = :consultoriaId and a.alunoId = :alunoId "

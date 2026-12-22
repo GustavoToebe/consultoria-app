@@ -67,7 +67,7 @@ export function ancoraDoToque(origem: HTMLElement | null | undefined, larguraDaJ
 }
 
 /**
- * O que a tela faz ao tocar num item: o resumo do compromisso ou a folha do evento (a atualização é link e vai à ficha).
+ * O que a tela faz ao tocar num item: abrir o balão dele.
  * `origem` é o elemento tocado (só na web): o resumo se ancora nele e o foco volta para ele.
  */
 export type AoAbrirItem = (item: ItemDoCalendario, origem?: HTMLElement | null) => void;
@@ -159,19 +159,6 @@ export function seloCurtoDoItem(item: ItemDoCalendario, hoje: string): SeloDaAge
   return seloDoItem(item, hoje);
 }
 
-/**
- * Props de toque do item: a atualização vira link (na web, `<a href>` que abre em nova guia) para a ficha, na fila das
- * próximas; os outros chamam `aoAbrir` (folha). `aoNavegar`: quem está por cima da tela (a lista do dia) fecha antes de ir.
- */
-export function toqueDoItem(item: ItemDoCalendario, meus: boolean, aoAbrir: AoAbrirItem, aoNavegar: (ir: () => void) => void = (ir) => ir()) {
-  const f = item.fonte;
-  if (f.origem === 'ATUALIZACAO') {
-    const href = caminhoAtualizacaoTreinador(f.atualizacao, { situacao: 'PROXIMAS', meus });
-    return { accessibilityRole: 'link' as const, ...propsDeLink(href, () => aoNavegar(() => router.push(href))) };
-  }
-  return { accessibilityRole: 'button' as const, onPress: (e?: GestureResponderEvent) => aoAbrir(item, elementoDoToque(e)) };
-}
-
 /** A cor da agenda no tema em uso (o marcador; o texto do item fica na cor do texto). */
 export function useCorDaAgenda() {
   const { variante } = useTema();
@@ -254,8 +241,8 @@ export function rotuloDoItemDaAgenda(item: ItemDaAgenda, hoje: string): string {
 interface PropsDoBloco<T extends ItemDaAgenda> {
   item: T;
   hoje: string;
-  /** Só a atualização usa ("Só os meus" no link da lista de atualizações). */
-  meus?: boolean;
+  /** Início: a atualização é link direto para a tela dela (`<a href>`), sem o balão. */
+  atualizacaoEhLink?: boolean;
   aoAbrir: (item: T, origem?: HTMLElement | null) => void;
   /** Aberto no balão ou nos detalhes: contorno forte e o fundo mais forte. */
   escolhido?: boolean;
@@ -272,8 +259,6 @@ interface PropsDoBloco<T extends ItemDaAgenda> {
   compacto?: boolean;
   /** Em linha: o status sempre escrito, embaixo do nome (as listas do dia). */
   statusEmbaixo?: boolean;
-  /** Em linha: a atualização (link) avisa antes de navegar, para quem está por cima da tela fechar. */
-  aoNavegar?: (ir: () => void) => void;
 }
 
 /**
@@ -281,9 +266,9 @@ interface PropsDoBloco<T extends ItemDaAgenda> {
  * tonal na cor da agenda, o ícone do tipo, o título em semibold e, antes dele (22/12), o horário na fonte normal com algarismos
  * tabulares ("09:00 – 10:00", `dominio/horarioDaAgenda`; formato da hora, 01/12), e o status (situação do
  * compromisso, atualização atrasada, cancelado) em selo quando cabe ou em ícone (o nome acessível o diz por extenso). A
- * atualização é link para a ficha; os outros abrem o balão (`aoAbrir`, com o elemento tocado para a âncora).
+ * toque abre o balão (`aoAbrir`, com o elemento tocado para a âncora), também o da atualização (22/12); no Início ela é link.
  */
-export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false, aoAbrir, escolhido = false, altura, aoMudarAberto, estiloAberto, compacto = false, statusEmbaixo = false, aoNavegar }: PropsDoBloco<T>) {
+export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoEhLink = false, aoAbrir, escolhido = false, altura, aoMudarAberto, estiloAberto, compacto = false, statusEmbaixo = false }: PropsDoBloco<T>) {
   const { cores, fatorTexto, variante } = useTema();
   const coresDe = useCoresDoBloco();
   const [aberto, setAberto] = useState(false);
@@ -304,8 +289,8 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
   // Compromisso em grupo: "3 alunos" no bloco (A2 do plano); ao passar o mouse ou focar, todos os nomes.
   const alunos = calendario?.fonte.origem === 'COMPROMISSO' ? calendario.fonte.compromisso.participantes.length : 0;
   const titulo = aberto && calendario ? tituloCompleto(calendario) : alunos > 1 ? `${alunos} alunos` : item.titulo;
-  const toque = calendario?.origem === 'ATUALIZACAO'
-    ? toqueDoItem(calendario, meus, () => undefined, aoNavegar)
+  const href = atualizacaoEhLink && calendario?.fonte.origem === 'ATUALIZACAO' ? caminhoAtualizacaoTreinador(calendario.fonte.atualizacao, { situacao: 'PROXIMAS', meus: false }) : null;
+  const toque = href ? { accessibilityRole: 'link' as const, ...propsDeLink(href, () => router.push(href)) }
     : { accessibilityRole: 'button' as const, onPress: (e?: GestureResponderEvent) => aoAbrir(item, elementoDoToque(e)) };
   const iconeDoTipoVisto = <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.icone}>
     <IconeDoTipo item={item} cor={corDaAgenda(item.cor, variante)} tamanho={14} />

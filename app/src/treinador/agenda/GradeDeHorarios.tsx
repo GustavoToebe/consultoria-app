@@ -4,8 +4,9 @@ import { type GestureResponderEvent, Platform, Pressable, ScrollView, StyleSheet
 
 import {
   alturaDaGrade, colunasDaGrade, DIAS_DA_SEMANA_CURTOS, dataComDiaDaSemana, horaDoPontoDaGrade, type ItemDoCalendario, minutoDoDiaEmBrasilia,
-  minutoInicialDaGrade, posicaoDoMinuto, ROTULOS_DAS_HORAS, type SegmentoNaGrade,
+  minutoInicialDaGrade, posicaoDoMinuto, type RetanguloNaJanela, ROTULOS_DAS_HORAS, type SegmentoNaGrade,
 } from '../../dominio/agendaCalendario';
+import { type FaixaDaGrade, faixaDoClique, podeArrastar, textoDaFaixa } from '../../dominio/agendaArraste';
 import { horasDaGrade } from '../../dominio/agendaPorDia';
 import { diaDaSemanaIso } from '../../dominio/formatos';
 import { escalar } from '../../dominio/preferencias';
@@ -14,8 +15,9 @@ import { ALVO_TOQUE, espaco, fontes, LARGURA_TEXTO_CORRIDO, LINHA_DA_FAIXA, RAIO
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { FaixaDeDiaInteiro, ListaDeDiaInteiro } from './DiaInteiro';
-import { type AoAbrirItem, BlocoDaAgenda } from './itemDaAgenda';
+import { type AoAbrirItem, BlocoDaAgenda, elementoDoToque } from './itemDaAgenda';
 import { NumeroDoDia, TABULAR } from './NumeroDoDia';
+import { retanguloDaFaixa, useArrasteNaGrade } from './useArrasteNaGrade';
 
 /** Altura de uma hora: 48 px, como no Google Agenda, vezes o tamanho do texto (o bloco de 1 h precisa de título e horário). O item tem no mínimo o alvo de toque (44 px). */
 const ALTURA_BASE_DA_HORA = 48;
@@ -28,7 +30,6 @@ interface Props {
   dias: readonly string[];
   itens: readonly ItemDoCalendario[];
   hoje: string;
-  meus: boolean;
   /** A chave do período aberto: a rolagem inicial acontece uma vez por período, não a cada recarga. */
   chaveDoPeriodo: string;
   aoAbrir: AoAbrirItem;
@@ -36,8 +37,12 @@ interface Props {
   aoAbrirDia?: (data: string) => void;
   /** O "+3" do dia inteiro (na Semana): a lista do dia, ao lado do que foi tocado. */
   aoVerDia: (data: string, origem: HTMLElement | null) => void;
-  /** Clique num horário vazio (só no PC, com `AGENDA_ALTERAR`): abre o compromisso novo já com o dia e a hora (F13). */
-  aoCriarNoHorario?: (data: string, hora: string) => void;
+  /** Clicar (uma hora) ou arrastar (início e fim) num horário vazio: a criação rápida, ao lado da faixa. Só na web, com `AGENDA_ALTERAR`. */
+  aoCriarNaFaixa?: (faixa: FaixaDaGrade, ancora: RetanguloNaJanela) => void;
+  /** Um item arrastado para outro horário (ou com a borda puxada). Só na web, com `AGENDA_ALTERAR`; a atualização nunca. */
+  aoMudarHorario?: (item: ItemDoCalendario, faixa: FaixaDaGrade) => void;
+  /** O horário que a criação rápida aberta vai ocupar. */
+  marcada?: FaixaDaGrade | null;
   /** Chave do item aberto na folha (`ItemDoCalendario.chave`): ganha o contorno forte. */
   escolhido?: string | null;
   /** Período sem nada: a dica no meio da janela da grade (`dicaDaGradeVazia`), que não segura o clique no horário. */
@@ -52,7 +57,7 @@ interface Props {
  * horário de trabalho aparece (preferência, 6h às 22h por padrão; `horasDaGrade`): o resto fica recolhido num botão em cima e
  * outro embaixo, e abre sozinho quando há item ali.
  */
-export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbrir, aoAbrirDia, aoVerDia, aoCriarNoHorario, escolhido = null, vazio }: Props) {
+export function GradeDeHorarios({ dias, itens, hoje, chaveDoPeriodo, aoAbrir, aoAbrirDia, aoVerDia, aoCriarNaFaixa, aoMudarHorario, marcada = null, escolhido = null, vazio }: Props) {
   const { cores, bordas, fatorTexto, modo, preferencias } = useTema();
   const alturaDaHora = escalar(ALTURA_BASE_DA_HORA, fatorTexto);
   const calha = { width: escalar(LARGURA_DAS_HORAS, fatorTexto) };
@@ -83,8 +88,13 @@ export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbr
     rolagem.current?.scrollTo({ y: minuto <= inicioDaGrade ? 0 : emCima + posicaoDoMinuto(minuto - inicioDaGrade, alturaDaHora), animated: false });
   }, [alturaDaHora, chaveDoPeriodo, dias, emCima, hoje, horario.inicio, inicioDaGrade, itens, minutoDeAgora]);
 
+  const { area, arraste } = useArrasteNaGrade({
+    alturaDaHora, de: inicioDaGrade, ate: horas.ate * 60, itens, rolagem, aoMarcar: aoCriarNaFaixa, aoMudar: aoMudarHorario,
+  });
+  const fantasma = arraste ?? (marcada ? { faixa: marcada, item: null } : null);
+
   const alternar = (lado: 'antes' | 'depois') => setAbertas((a) => ({ ...a, [lado]: !a[lado] }));
-  const doBloco = { hoje, meus, aoAbrir, escolhido, barraFina };
+  const doBloco = { hoje, aoAbrir, escolhido, barraFina };
 
   const grade = (
     <View style={[estilos.moldura, umDia ? estilos.noLado : estilos.naAltura, { borderWidth: bordas.bloco, borderColor: cores.borda, backgroundColor: cores.superficie }]}>
@@ -111,7 +121,7 @@ export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbr
       {umDia ? null : <FaixaDeDiaInteiro colunas={colunas} larguraDaCalha={calha.width} aoVerDia={aoVerDia} {...doBloco} />}
 
       {/* A janela da rolagem é o que sobra da área da Agenda (a altura da janela), no máximo o dia inteiro. */}
-      <View style={estilos.cresce}>
+      <View ref={area} style={estilos.cresce}>
       <ScrollView ref={rolagem} {...barraFina} style={[estilos.rolagem, { maxHeight: altura + emCima + embaixo }]} contentContainerStyle={[estilos.corpo, { paddingTop: emCima, paddingBottom: embaixo }]}>
         <View style={[estilos.calha, calha, { height: altura }]} aria-hidden>
           {ROTULOS_DAS_HORAS.map((h, i) => i === 0 || i < horas.de || i > horas.ate ? null : (
@@ -120,18 +130,24 @@ export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbr
           ))}
         </View>
         {colunas.map((c) => (
-          <View key={c.data} style={[estilos.coluna, { height: altura, borderLeftColor: cores.divisor }]}>
+          <View key={c.data} {...({ dataSet: { coluna: c.data } } as object)} style={[estilos.coluna, { height: altura, borderLeftColor: cores.divisor }]}>
             {/* Linhas das horas (decorativas) e o fundo clicável do horário vazio. */}
             {ROTULOS_DAS_HORAS.slice(horas.de, horas.ate).map((h, i) => <View key={h} pointerEvents="none"
               style={[estilos.linhaDaHora, { top: i * alturaDaHora, borderTopColor: cores.divisor }]} />)}
-            {aoCriarNoHorario && Platform.OS === 'web' ? (
+            {aoCriarNaFaixa && Platform.OS === 'web' ? (
               <Pressable accessible={false} focusable={false} tabIndex={-1} style={StyleSheet.absoluteFill}
-                onPress={(e) => aoCriarNoHorario(c.data, horaDoPontoDaGrade(horas.de * alturaDaHora + pontoY(e), alturaDaHora))} />
+                onPress={(e) => {
+                  const faixa = faixaDoClique(c.data, horaDoPontoDaGrade(horas.de * alturaDaHora + pontoY(e), alturaDaHora));
+                  const fundo = elementoDoToque(e);
+                  if (fundo) aoCriarNaFaixa(faixa, retanguloDaFaixa(fundo, faixa, inicioDaGrade, alturaDaHora));
+                }} />
             ) : null}
             {/* A pista dos blocos para em ~72 caracteres (tela larga: o Dia não estica o bloco por 2000 px); o fundo clicável e
                 as linhas seguem na coluna toda. `box-none`: o clique fora dos blocos chega ao fundo e cria no horário. */}
             <View testID="pista-dos-blocos" pointerEvents="box-none" style={[estilos.pista, PISTA_SEM_CAMADA]}>
-              {c.segmentos.map((s) => <Bloco key={s.chave} segmento={s} hoje={hoje} meus={meus} aoAbrir={aoAbrir} escolhido={s.item.chave === escolhido} />)}
+              {c.segmentos.map((s) => <Bloco key={s.chave} segmento={s} hoje={hoje} aoAbrir={aoAbrir} escolhido={s.item.chave === escolhido}
+                esticavel={!!aoMudarHorario && Platform.OS === 'web' && podeArrastar(s.item)} />)}
+              {fantasma?.faixa.data === c.data ? <Fantasma faixa={fantasma.faixa} titulo={fantasma.item?.titulo} de={inicioDaGrade} alturaDaHora={alturaDaHora} /> : null}
             </View>
             {c.data === hoje && agoraNaGrade ? (
               <View pointerEvents="none" aria-hidden style={[estilos.agora, { top: posicaoDoMinuto(minutoDeAgora - inicioDaGrade, alturaDaHora) }]}>
@@ -208,14 +224,36 @@ function useAgora(): Date {
  * Lugar de um item com horário: o `BlocoDaAgenda` (o mesmo de todo item: faixa e fundo tonal na cor da agenda) posicionado
  * pelo segmento. Aberto (mouse ou foco), o lugar cresce por cima da grade e o bloco mostra o intervalo e o nome inteiros.
  */
-function Bloco({ segmento: s, hoje, meus, aoAbrir, escolhido }: { segmento: SegmentoNaGrade; hoje: string; meus: boolean; aoAbrir: AoAbrirItem; escolhido: boolean }) {
+function Bloco({ segmento: s, hoje, aoAbrir, escolhido, esticavel }: { segmento: SegmentoNaGrade; hoje: string; aoAbrir: AoAbrirItem; escolhido: boolean; esticavel: boolean }) {
+  const { cores } = useTema();
   const [aberto, setAberto] = useState(false);
   return (
-    <View pointerEvents="box-none" style={[estilos.lugar, { top: s.topo, height: s.altura, left: `${s.esquerda * 100}%`, width: `${s.largura * 100}%` }, aberto && { height: undefined, minHeight: s.altura, zIndex: 10 }]}>
-      <BlocoDaAgenda item={s.item} hoje={hoje} meus={meus} aoAbrir={aoAbrir} escolhido={escolhido} altura={s.altura} aoMudarAberto={setAberto} />
+    <View pointerEvents="box-none" {...({ dataSet: { item: s.item.chave } } as object)} style={[estilos.lugar, { top: s.topo, height: s.altura, left: `${s.esquerda * 100}%`, width: `${s.largura * 100}%` }, aberto && { height: undefined, minHeight: s.altura, zIndex: 10 }]}>
+      <BlocoDaAgenda item={s.item} hoje={hoje} aoAbrir={aoAbrir} escolhido={escolhido} altura={s.altura} aoMudarAberto={setAberto} />
+      {esticavel ? (
+        <View aria-hidden {...({ dataSet: { borda: 'sim' } } as object)} style={[estilos.borda, CURSOR_DE_ESTICAR]}>
+          {aberto ? <View style={[estilos.alca, { backgroundColor: cores.textoSuave }]} /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
+
+/** Onde o arraste vai cair (ou a criação rápida vai marcar): tracejado, com o horário escrito, por cima dos blocos. */
+function Fantasma({ faixa, titulo, de, alturaDaHora }: { faixa: FaixaDaGrade; titulo?: string; de: number; alturaDaHora: number }) {
+  const { cores } = useTema();
+  return (
+    <View testID="horario-marcado" pointerEvents="none" aria-hidden style={[estilos.fantasma, {
+      top: posicaoDoMinuto(faixa.inicio - de, alturaDaHora), height: posicaoDoMinuto(faixa.fim - faixa.inicio, alturaDaHora), backgroundColor: cores.superficie3, borderColor: cores.texto,
+    }]}>
+      <Texto variante="pequeno" numberOfLines={1} style={[estilos.forte, TABULAR]}>{textoDaFaixa(faixa)}</Texto>
+      {titulo ? <Texto variante="pequeno" numberOfLines={1}>{titulo}</Texto> : null}
+    </View>
+  );
+}
+
+/** O cursor não está nos estilos do React Native. */
+const CURSOR_DE_ESTICAR = (Platform.OS === 'web' ? { cursor: 'ns-resize' } : {}) as ViewStyle;
 
 const estilos = StyleSheet.create({
   // Dia: a grade de horas e o "Dia inteiro" lado a lado (3:2); sem item de dia inteiro, só a grade, na largura toda.
@@ -241,6 +279,10 @@ const estilos = StyleSheet.create({
   coluna: { flex: 1, minWidth: 0, borderLeftWidth: 1, position: 'relative' },
   linhaDaHora: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1 },
   lugar: { position: 'absolute', padding: 1 },
+  borda: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 10, alignItems: 'center', justifyContent: 'center' },
+  alca: { width: 24, height: 3, borderRadius: 2 },
+  fantasma: { position: 'absolute', left: 1, right: 1, zIndex: 20, borderWidth: 2, borderStyle: 'dashed', borderRadius: 4, paddingHorizontal: espaco(0.5), overflow: 'hidden' },
+  forte: { fontFamily: fontes.semi },
   agora: { position: 'absolute', left: 0, right: 0, height: 2, flexDirection: 'row', alignItems: 'center' },
   pontoDoAgora: { width: 10, height: 10, borderRadius: 5, marginLeft: -5 },
   linhaDoAgora: { flex: 1, height: 2 },

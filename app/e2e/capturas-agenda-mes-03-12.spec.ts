@@ -29,7 +29,7 @@ const id = (prefixo: string, n: number) => `${prefixo}0000000-0000-4000-8000-${S
 function compromisso(n: number, data: string, hora: string, horaFim: string, nomes: string[]): Compromisso {
   return {
     id: id('c', n), responsavelId: TREINADOR.id, responsavelNome: null, inicio: instante(data, hora), fim: instante(data, horaFim), data, hora, horaFim,
-    duracaoMinutos: 60, local: null, observacao: null, cancelado: false, versao: 0, serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+    duracaoMinutos: 60, local: null, observacao: null, cancelado: false, versao: 0, serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
     lembretesMinutos: [], participantes: nomes.map((nome, i) => ({ id: id('a', n * 10 + i), nome, situacao: 'AGENDADO' as const })),
   };
 }

@@ -53,7 +53,8 @@ if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addE
     escDoToque = null;
   }, true);
 }
-const escDeOutraCamada = () => escTratado;
+/** O Esc do `keyup` em curso já foi tratado por uma camada de cima (a confirmação, o balão, o arraste). */
+export const escDeOutraCamada = () => escTratado;
 
 export { usePortalDaFolha, type PortalDaFolhaValor } from './portalDaFolha';
 

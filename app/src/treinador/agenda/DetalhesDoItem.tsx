@@ -111,10 +111,11 @@ function HistoricoDoCompromisso({ id, versao, hoje }: { id: string; versao: numb
 
 /** As ações do rodapé dos detalhes: Editar (secundário) e Excluir/Cancelar (perigo, com texto). */
 function AcoesDosDetalhes({ aberto, aoEditar }: { aberto: ItemAberto; aoEditar?: () => void }) {
-  const { remover } = aberto;
+  const { remover, excluir } = aberto;
   const ocupado = aberto.enviando !== null;
   if (!aoEditar && !remover) return null;
   return <>
+    {excluir ? <Botao rotulo="Excluir compromisso" tipo="perigo" aoTocar={excluir.pedir} desabilitado={ocupado} motivo="Salvando." /> : null}
     {remover ? <Botao rotulo={remover.rotulo} tipo={remover.perigo ? 'perigo' : 'secundario'} aoTocar={remover.pedir}
       carregando={ocupado && !aberto.pergunta} desabilitado={!remover.disponivel || ocupado} motivo={ocupado ? 'Salvando.' : 'Carregando o evento.'} /> : null}
     {aoEditar ? <Botao rotulo="Editar" tipo="secundario" aoTocar={aoEditar} desabilitado={ocupado} motivo="Salvando." /> : null}

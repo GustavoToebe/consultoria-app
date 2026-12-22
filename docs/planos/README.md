@@ -11,6 +11,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 ## Planejamento de 21/12/2026
 
 - [Agenda: etapa visual](agenda-visual-22-12.md) · Em andamento (branch `agenda-etapa2-22-12`). Dia em duas áreas, "+N" e agrupamento de atualizações, intensidade no Ano, hoje no círculo, horário de trabalho na grade e lateral com um mini calendário.
+- [Agenda: uso rápido](agenda-uso-rapido-22-12.md) · Em andamento (branch `agenda-etapa3-22-12`). Criação rápida, arrastar e esticar com "Avisar o aluno?" e "Desfazer", ações no balão, Lista contínua, busca, conflito que só avisa, tipo do compromisso (V210 provisória) e atalhos.
 - [Arraste igual nos três editores](arraste-dos-editores-22-12.md) · Em andamento (falta conferir no aparelho e decidir a ordem por dia fixo no app do aluno). Alça, teclado e "Mover para…" em Treino, Dieta e Mobilidade.
 - [Treino concluído: nunca com 0 séries, um selo só e cartão de compartilhar](treino-concluido-e-compartilhar-21-12.md) · Em andamento (branch `treino-concluido-21-12`). Concluir exige série marcada no app e na API; selo único; cartão só com números que existem; botões e foto em grade.
 - [Divisão do AGENTS.md](divisao-do-agents-md.md) · Concluída. Núcleo de 16 KB no `AGENTS.md` (eram 733 KB) e o detalhe de cada módulo em `docs/regras/`; falta levar os trechos dos PRs abertos que ainda editam o `AGENTS.md`.

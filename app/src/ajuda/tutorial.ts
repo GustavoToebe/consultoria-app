@@ -126,7 +126,7 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
   Agenda: {
     resumo: 'O calendário da equipe: compromissos com os alunos, eventos pessoais e as atualizações que vencem.',
     pontos: [
-      { icone: CalendarRange, texto: 'Hoje, as setas e Dia, Semana, Mês e Ano mudam o que se vê; no computador, também as teclas D, W, M e Y.' },
+      { icone: CalendarRange, texto: 'Hoje, as setas e Dia, Semana, Mês, Ano e Lista mudam o que se vê; no computador, a tecla ? mostra os atalhos.' },
       { icone: Plus, texto: '"Criar" abre Compromisso com aluno ou Evento pessoal.' },
       { icone: MousePointerClick, texto: 'Clicar num compromisso mostra o resumo, com Abrir detalhes, Editar e Cancelar compromisso.' },
       { icone: SlidersHorizontal, texto: 'Filtros escolhe o responsável e a situação dos compromissos.' },

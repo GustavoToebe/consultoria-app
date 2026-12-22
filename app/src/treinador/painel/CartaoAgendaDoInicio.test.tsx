@@ -44,7 +44,7 @@ function compromisso(id: string, data: string, hora: string, nomes: string[]): C
   return {
     id, responsavelId: null, responsavelNome: null, inicio: instanteDeBrasilia(data, hora), fim: instanteDeBrasilia(data, `${String(h + 1).padStart(2, '0')}:00`),
     data, hora, horaFim: `${String(h + 1).padStart(2, '0')}:00`, duracaoMinutos: 60, local: null, observacao: null, cancelado: false, versao: 0,
-    serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [],
+    serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [],
     participantes: nomes.map((nome, i) => ({ id: `al${i}`, nome, situacao: 'AGENDADO' as const })),
   };
 }

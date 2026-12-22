@@ -43,7 +43,7 @@ const RECORDES: RecordesDaSemana = {
 const COMPROMISSOS: Compromisso[] = [{
   id: 'c0000000-0000-4000-8000-000000000001', responsavelId: TREINADOR.id, responsavelNome: null, inicio: '2026-10-19T12:00:00Z', fim: '2026-10-19T13:00:00Z',
   data: '2026-10-19', hora: '09:00', horaFim: '10:00', duracaoMinutos: 60, local: null, observacao: null, cancelado: false,
-  participantes: [{ id: id(900), nome: 'Ana Fictícia', situacao: 'AGENDADO' }], versao: 0, serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+  participantes: [{ id: id(900), nome: 'Ana Fictícia', situacao: 'AGENDADO' }], versao: 0, serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
   lembretesMinutos: [],
 }];
 const DA_AGENDA = '/agenda/compromissos';

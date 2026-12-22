@@ -1,6 +1,6 @@
 import type {
   AlunoOcupado, Compromisso, CompromissoDoAluno, CompromissoRequest, DiaDaSemana, EscopoDaSerie, FiltroAlunosOcupados, Repeticao,
-  SituacaoCompromisso, TipoDeRepeticao,
+  SituacaoCompromisso, TipoDeCompromisso, TipoDeRepeticao,
 } from '../api/agendaTipos';
 import type { AtualizacaoDaLista } from '../api/tipos';
 import type { TipoSelo } from '../ui/Selo';
@@ -32,6 +32,14 @@ export const LIMITES_COMPROMISSO = {
   duracaoMinima: 5, duracaoMaxima: 480, local: 120, observacao: 500, janelaDias: 62,
   alunos: ALUNOS_MAXIMO, ocorrenciasMinimo: OCORRENCIAS_MINIMO, ocorrenciasMaximo: OCORRENCIAS_MAXIMO,
 } as const;
+/** Os tipos do compromisso, na ordem do editor (a mesma da API, `TipoDeCompromisso`). */
+export const OPCOES_DO_TIPO_DE_COMPROMISSO: readonly { valor: TipoDeCompromisso; rotulo: string }[] = [
+  { valor: 'CONSULTA', rotulo: 'Consulta' }, { valor: 'RETORNO', rotulo: 'Retorno' }, { valor: 'AVALIACAO', rotulo: 'Avaliação' }, { valor: 'OUTRO', rotulo: 'Outro' },
+];
+/** O que o compromisso é, escrito: "Consulta", "Retorno", "Avaliação"; o `OUTRO` (e os de antes do campo) é "Compromisso". */
+export const nomeDoCompromisso = (c: Pick<Compromisso, 'tipo'>): string =>
+  (c.tipo === 'OUTRO' ? undefined : OPCOES_DO_TIPO_DE_COMPROMISSO.find((o) => o.valor === c.tipo)?.rotulo) ?? 'Compromisso';
+
 /** Duração sugerida num compromisso novo. */
 export const DURACAO_PADRAO = 60;
 /** Durações oferecidas como atalho no formulário (o campo aceita qualquer valor de 5 a 480). */
@@ -186,7 +194,7 @@ export function textoDeAlunosOcupados(ocupados: readonly Pick<AlunoOcupado, 'nom
   const quem = nomes.length <= 3
     ? (nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`)
     : `${nomes.slice(0, 3).join(', ')} e mais ${nomes.length - 3}`;
-  return `${quem} ${ocupados.length === 1 ? 'já tem' : 'já têm'} outro compromisso nesse horário. Dá para salvar mesmo assim.`;
+  return `${quem} ${ocupados.length === 1 ? 'já tem' : 'já têm'} outro compromisso nesse horário. ${SALVAR_MESMO_ASSIM}`;
 }
 
 /**
@@ -202,22 +210,25 @@ export function datasEmConflito(erro: unknown): string[] {
 }
 
 const DATAS_NO_TEXTO = 5;
+/** O conflito só avisa (22/12): marcar em cima de outro compromisso é escolha de quem marca. */
+export const SALVAR_MESMO_ASSIM = 'Dá para salvar mesmo assim.';
 
 /**
  * Conflito do responsável por data: "O responsável já tem compromisso nesse horário em 05/11." (uma data) ou "… nestas
- * datas: 05/11, 12/11 e 19/11." (o ano só aparece quando não é o corrente). Sem datas, o texto geral. As datas já são
+ * datas: 05/11, 12/11 e 19/11." e o que fazer: ao marcar e ao mudar, dá para salvar mesmo assim (22/12); ao reabrir, não (o ano só aparece quando não é o corrente). Sem datas, o texto geral. As datas já são
  * civis de Brasília: formatadas direto, sem passar por instante.
  */
-export function textoDoConflitoPorData(datas: readonly string[], hoje: string): string {
+export function textoDoConflitoPorData(datas: readonly string[], hoje: string, daParaSalvar = false): string {
   const base = 'O responsável já tem compromisso nesse horário';
-  if (datas.length === 0) return `${base}. Escolha outro horário.`;
+  const saida = daParaSalvar ? SALVAR_MESMO_ASSIM : 'Escolha outro horário.';
+  if (datas.length === 0) return `${base}. ${saida}`;
   const mostradas = datas.slice(0, DATAS_NO_TEXTO).map((d) => dataSemAnoCorrente(d, hoje));
-  if (datas.length === 1) return `${base} em ${mostradas[0]}. Escolha outro horário.`;
+  if (datas.length === 1) return `${base} em ${mostradas[0]}. ${saida}`;
   const resto = datas.length - mostradas.length;
   const lista = resto > 0
     ? `${mostradas.join(', ')} e mais ${resto}`
     : `${mostradas.slice(0, -1).join(', ')} e ${mostradas[mostradas.length - 1]}`;
-  return `${base} nestas datas: ${lista}. Escolha outro horário.`;
+  return `${base} nestas datas: ${lista}. ${saida}`;
 }
 
 // ---- Série de compromissos (repetição, D4) ----
@@ -425,7 +436,7 @@ export const MESMO_DIA = 'O compromisso precisa terminar no mesmo dia';
 
 export const ROTULOS_DO_ESCOPO: Record<EscopoDaSerie, string> = {
   ESTA: 'Só este',
-  SEGUINTES: 'Este e os seguintes',
+  SEGUINTES: 'Este e os próximos',
   TODAS: 'Todos',
 };
 
@@ -449,13 +460,19 @@ export const escopoPermitido = (c: Pick<Compromisso, 'serieId'>, escopo: EscopoD
   escoposPermitidos(c, restricoes).includes(escopo);
 
 /**
- * O que cada escopo alcança, para a pergunta "só este, os seguintes ou todos" (mesma regra da API, D4): os que já
+ * O que cada escopo alcança, para a pergunta "só este, este e os próximos ou todos" (mesma regra da API, D4): os que já
  * passaram nunca mudam. `data` é a da ocorrência aberta (AAAA-MM-DD).
  */
 export function explicacaoDoEscopo(escopo: EscopoDaSerie, data: string, hoje: string): string {
   if (escopo === 'ESTA') return `Só o compromisso de ${dataSemAnoCorrente(data, hoje)}.`;
-  if (escopo === 'SEGUINTES') return `O de ${dataSemAnoCorrente(data, hoje)} e os seguintes da série que ainda não terminaram.`;
+  if (escopo === 'SEGUINTES') return `O de ${dataSemAnoCorrente(data, hoje)} e os próximos da série que ainda não terminaram.`;
   return 'Todos os da série que ainda não começaram. Os que já passaram não mudam.';
+}
+
+/** O que a exclusão alcança: só os que já estão cancelados (`DELETE /agenda/compromissos/{id}`). `data` é a da ocorrência aberta. */
+export function explicacaoDeExcluir(escopo: EscopoDaSerie, data: string, hoje: string): string {
+  if (escopo === 'ESTA') return `Só o compromisso de ${dataSemAnoCorrente(data, hoje)}.`;
+  return escopo === 'SEGUINTES' ? `Os cancelados da série, de ${dataSemAnoCorrente(data, hoje)} em diante.` : 'Todos os cancelados da série.';
 }
 
 /** A data do formulário é outra que a do compromisso gravado (numa série, só vale para esta ocorrência). */
@@ -756,9 +773,9 @@ export function erroDoFim(inicio: string, fim: string, limites: LimitesDeDuracao
   return null;
 }
 
-/** Linha de metadados na agenda: "Compromisso · 09:00 – 10:00 · Sala 2 · com Ana" e, numa série, "· Ocorrência 3 de 10". */
+/** Linha de metadados na agenda: "Consulta · 09:00 – 10:00 · Sala 2 · com Ana" e, numa série, "· Ocorrência 3 de 10". */
 export function metadadosDoCompromisso(c: Compromisso): string {
-  const partes = ['Compromisso', textoDoIntervalo(c.hora, c.horaFim)];
+  const partes = [nomeDoCompromisso(c), textoDoIntervalo(c.hora, c.horaFim)];
   if (c.local) partes.push(c.local);
   if (c.responsavelNome) partes.push(`com ${c.responsavelNome}`);
   const ocorrencia = textoDaOcorrencia(c);
@@ -866,9 +883,9 @@ export function textoDoCancelamentoDoAluno(nome: string | null, c: Pick<Compromi
  * Texto próprio da agenda para um erro da API ao salvar ou mudar a situação; `null` = mostrar a mensagem da API. O 409
  * `HORARIO_OCUPADO` lista as datas que conflitam ({@link textoDoConflitoPorData}); `CONFLITO_EDICAO` pede para reabrir.
  */
-export function textoDoErroDaAgenda(erro: unknown, hoje: string): string | null {
+export function textoDoErroDaAgenda(erro: unknown, hoje: string, daParaSalvar = false): string | null {
   const codigo = (erro as { codigo?: unknown } | null)?.codigo;
-  if (codigo === 'HORARIO_OCUPADO') return textoDoConflitoPorData(datasEmConflito(erro), hoje);
+  if (codigo === 'HORARIO_OCUPADO') return textoDoConflitoPorData(datasEmConflito(erro), hoje, daParaSalvar);
   if (codigo === 'CONFLITO_EDICAO') return 'Outra pessoa alterou este compromisso. Feche e abra de novo para ver a versão atual.';
   return null;
 }
@@ -923,6 +940,7 @@ export function alternarDiaDaRepeticao(dias: readonly DiaDaSemana[], dia: DiaDaS
 }
 
 export interface FormularioDoCompromisso {
+  tipo: TipoDeCompromisso;
   /** Os participantes, na ordem em que foram escolhidos (1 a 20, sem repetir). */
   alunoIds: string[];
   responsavelId: string;
@@ -948,14 +966,14 @@ export type ErrosDosLembretes = Record<string, string>;
 /** Compromisso novo no dia `data` (AAAA-MM-DD); `hora` (HH:MM) vem do horário clicado na grade, senão fica para escolher. */
 export function formularioNovo(responsavelId: string, data: string, hora = ''): FormularioDoCompromisso {
   return {
-    alunoIds: [], responsavelId, data: dataParaTela(data), hora, duracao: String(DURACAO_PADRAO), local: '', observacao: '',
+    tipo: 'CONSULTA', alunoIds: [], responsavelId, data: dataParaTela(data), hora, duracao: String(DURACAO_PADRAO), local: '', observacao: '',
     repeticao: { ...SEM_REPETICAO, dias: [] }, lembretes: linhasDosMinutos(LEMBRETES_PADRAO),
   };
 }
 
 export function formularioDoCompromisso(c: Compromisso): FormularioDoCompromisso {
   return {
-    alunoIds: c.participantes.map((p) => p.id), responsavelId: c.responsavelId ?? '', data: dataParaTela(c.data), hora: c.hora,
+    tipo: c.tipo, alunoIds: c.participantes.map((p) => p.id), responsavelId: c.responsavelId ?? '', data: dataParaTela(c.data), hora: c.hora,
     duracao: String(c.duracaoMinutos), local: c.local ?? '', observacao: c.observacao ?? '', repeticao: { ...SEM_REPETICAO, dias: [] },
     lembretes: linhasDosMinutos(c.lembretesMinutos),
   };
@@ -1045,7 +1063,7 @@ export function pedidoDoFormulario(f: FormularioDoCompromisso, comObservacao: bo
     errosDaRepeticao,
     errosDosLembretes,
     pedido: {
-      alunoIds: [...f.alunoIds], responsavelId: f.responsavelId, data, hora, duracaoMinutos: duracao,
+      tipo: f.tipo, alunoIds: [...f.alunoIds], responsavelId: f.responsavelId, data, hora, duracaoMinutos: duracao,
       local: local || null, observacao: comObservacao ? observacao || null : null, lembretesMinutos: lembretes.minutos,
       ...(marcando ? (serie?.repeticao ? { repeticao: serie.repeticao } : {}) : { versao }),
     },

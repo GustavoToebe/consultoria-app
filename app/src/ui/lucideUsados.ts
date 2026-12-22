@@ -169,6 +169,7 @@ export { default as Infinity } from 'lucide-react-native/icons/infinity';
 export { default as Info } from 'lucide-react-native/icons/info';
 export { default as Italic } from 'lucide-react-native/icons/italic';
 export { default as KeyRound } from 'lucide-react-native/icons/key-round';
+export { default as Keyboard } from 'lucide-react-native/icons/keyboard';
 export { default as Landmark } from 'lucide-react-native/icons/landmark';
 export { default as Layers } from 'lucide-react-native/icons/layers';
 export { default as LayoutList } from 'lucide-react-native/icons/layout-list';

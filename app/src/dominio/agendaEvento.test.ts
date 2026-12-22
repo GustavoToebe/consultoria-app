@@ -199,7 +199,7 @@ describe('escopos de série', () => {
 
   it('textos de explicação e de confirmar a exclusão', () => {
     expect(explicacaoDoEscopoDoEvento('ESTA', '2026-11-02', HOJE)).toContain('02/11');
-    expect(explicacaoDoEscopoDoEvento('SEGUINTES', '2026-11-02', HOJE)).toMatch(/seguintes/);
+    expect(explicacaoDoEscopoDoEvento('SEGUINTES', '2026-11-02', HOJE)).toMatch(/próximos/);
     expect(explicacaoDoEscopoDoEvento('TODAS', '2026-11-02', HOJE)).toMatch(/Todos os eventos/);
     expect(textoDeExcluirEvento('ESTA', false)).toBe('Excluir este evento? Não dá para desfazer.');
     expect(textoDeExcluirEvento('ESTA', true)).toMatch(/Os outros da série continuam/);

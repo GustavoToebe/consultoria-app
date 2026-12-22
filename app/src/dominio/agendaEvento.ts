@@ -171,10 +171,10 @@ export function escoposDoEvento(serie: boolean, restricoes: RestricoesDoEscopoDo
 /** Os escopos de excluir: todos numa série; só `ESTA` no avulso. */
 export const escoposParaExcluirEvento = (serie: boolean): EscopoDaSerie[] => (serie ? ['ESTA', 'SEGUINTES', 'TODAS'] : ['ESTA']);
 
-/** O que cada escopo alcança, para a pergunta "só este, os seguintes ou todos". `data` é a da ocorrência aberta. */
+/** O que cada escopo alcança, para a pergunta "só este, este e os próximos ou todos". `data` é a da ocorrência aberta. */
 export function explicacaoDoEscopoDoEvento(escopo: EscopoDaSerie, data: string, hoje: string): string {
   if (escopo === 'ESTA') return `Só o evento de ${dataSemAnoCorrente(data, hoje)}. A repetição da série não muda por aqui.`;
-  if (escopo === 'SEGUINTES') return `O de ${dataSemAnoCorrente(data, hoje)} e todos os seguintes. Os anteriores não mudam.`;
+  if (escopo === 'SEGUINTES') return `O de ${dataSemAnoCorrente(data, hoje)} e todos os próximos. Os anteriores não mudam.`;
   return 'Todos os eventos da série, inclusive os que já passaram.';
 }
 
@@ -182,7 +182,7 @@ export function explicacaoDoEscopoDoEvento(escopo: EscopoDaSerie, data: string, 
 export function textoDeExcluirEvento(escopo: EscopoDaSerie, serie: boolean): string {
   if (!serie) return 'Excluir este evento? Não dá para desfazer.';
   if (escopo === 'ESTA') return 'Excluir só este evento? Os outros da série continuam.';
-  if (escopo === 'SEGUINTES') return 'Excluir este evento e os seguintes? Os anteriores continuam.';
+  if (escopo === 'SEGUINTES') return 'Excluir este evento e os próximos? Os anteriores continuam.';
   return 'Excluir a série inteira? Não dá para desfazer.';
 }
 
@@ -303,7 +303,7 @@ export function pedidoDoEvento(f: FormularioDoEvento, opcoes: OpcoesDoPedidoDoEv
   let data = dataDoFormulario || null;
   if (serie?.escopo === 'SEGUINTES') {
     data = serie.ocorrencia;
-    if (!data) erros.data = 'Abra o evento pela agenda para alterar este e os seguintes.';
+    if (!data) erros.data = 'Abra o evento pela agenda para alterar este e os próximos.';
   } else if (serie?.escopo === 'TODAS') data = serie.primeiroDia;
   const semRepeticao = serie?.escopo === 'ESTA';
   const rep = semRepeticao ? { erros: {} as ErrosDaRepeticaoDoEvento, repeticao: null } : repeticaoDoEvento(f.repeticao, data);
@@ -439,9 +439,9 @@ export function textoDoErroDoCalendario(erro: unknown, contexto: 'agenda' | 'eve
     case 'REPETICAO_INVALIDA': return 'Confira a repetição do evento.';
     case 'EVENTO_INVALIDO': return 'Confira o título, a hora e a duração do evento.';
     case 'EVENTO_SEM_SERIE': return 'Este evento não se repete mais. Feche e abra de novo para ver a versão atual.';
-    case 'OCORRENCIA_OBRIGATORIA': return 'Abra o evento pela agenda para alterar só este ou os seguintes.';
+    case 'OCORRENCIA_OBRIGATORIA': return 'Abra o evento pela agenda para alterar só este ou os próximos.';
     case 'DATA_SO_NESTA_OCORRENCIA': return 'A data só muda em "Só este".';
-    case 'LEMBRETES_SO_NA_SERIE': return 'As notificações valem para a série inteira: escolha "Este e os seguintes" ou "Todos".';
+    case 'LEMBRETES_SO_NA_SERIE': return 'As notificações valem para a série inteira: escolha "Este e os próximos" ou "Todos".';
     case 'AGENDA_SO_NA_SERIE_TODA': return 'A agenda só muda para a série toda.';
     case 'PERIODO_INVALIDO': return 'O período escolhido é inválido. Volte e tente de novo.';
     case 'FILTRO_INVALIDO': return 'O filtro escolhido é inválido. Tente de novo.';
