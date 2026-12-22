@@ -28,7 +28,7 @@ import type {
   CriarInscricaoManualRequest,
 } from '../api/inscricoesTipos';
 import type { ConteudoQuestionario, OpcaoQuestionario, RespostasAtualizacao } from '../api/tipos';
-import { centavosDaTela, inteiroComMilhar, SEM_DADO } from './formatos';
+import { centavosDaTela, centavosParaTela, inteiroComMilhar, SEM_DADO, somarDias } from './formatos';
 import { LINK_DE_ENTRADA_DO_ALUNO, TAMANHO_DO_CODIGO } from './otpAluno';
 import { erroDoUsuarioDaRede } from './redesSociais';
 import { NAO_SE_APLICA, textoDaResposta } from './atualizacaoQuestionario';
@@ -536,17 +536,33 @@ export const VARIAVEIS_DA_MENSAGEM: { chave: string; descricao: string }[] = [
   { chave: '{primeiro_nome}', descricao: 'primeiro nome da pessoa' },
   { chave: '{consultoria}', descricao: 'nome da consultoria' },
   { chave: '{plano}', descricao: 'plano da proposta' },
+  { chave: '{valor}', descricao: 'valor da proposta' },
 ];
+
+/**
+ * O que cada variável vira nesta inscrição. Plano: o da proposta ou, sem ele, o que a pessoa escolheu (ou escreveu em
+ * "Outro") na página. Valor: o proposto ou, sem ele, o de referência. Sem dado, `null`: a variável fica no texto como pendente.
+ */
+export function valoresDaMensagem(d: { nome: string; proposta: PropostaInscricao; planoComercialNome: string | null; planoOutroTexto?: string | null }, consultoria: string | null) {
+  const centavos = d.proposta.valorCentavos ?? d.proposta.valorReferenciaCentavos;
+  return {
+    primeiroNome: primeiroNome(d.nome),
+    consultoria,
+    plano: d.proposta.planoNome ?? d.planoComercialNome ?? d.planoOutroTexto ?? null,
+    valor: centavos === null ? null : centavosParaTela(centavos),
+  };
+}
 
 /**
  * Troca as variáveis do modelo. Variável sem valor fica no texto e entra em `faltando` (assim como qualquer `{...}`
  * desconhecido): a mensagem só pode ser copiada ou aberta no WhatsApp sem nada faltando.
  */
-export function mensagemComVariaveis(texto: string, valores: { primeiroNome?: string | null; consultoria?: string | null; plano?: string | null }): { texto: string; faltando: string[] } {
+export function mensagemComVariaveis(texto: string, valores: { primeiroNome?: string | null; consultoria?: string | null; plano?: string | null; valor?: string | null }): { texto: string; faltando: string[] } {
   const mapa: Record<string, string | null | undefined> = {
     primeiro_nome: valores.primeiroNome?.trim(),
     consultoria: valores.consultoria?.trim(),
     plano: valores.plano?.trim(),
+    valor: valores.valor?.trim(),
   };
   const trocado = texto.replace(/\{([^{}]*)\}/g, (inteiro, nome: string) => {
     const valor = mapa[nome.trim()];
@@ -760,6 +776,25 @@ export function seloDoRetorno(data: string, hoje: string): { texto: string; tipo
   if (data < hoje) return { texto: 'Atrasado', tipo: 'perigo' };
   if (data === hoje) return { texto: 'Hoje', tipo: 'atencao' };
   return null;
+}
+
+/** Atalhos da data no formulário do retorno, em dias a partir de hoje (Brasília). */
+export const ATALHOS_DO_RETORNO: readonly { rotulo: string; dias: number }[] = [
+  { rotulo: 'Hoje', dias: 0 }, { rotulo: 'Amanhã', dias: 1 }, { rotulo: '+ 3 dias', dias: 3 }, { rotulo: '+ 7 dias', dias: 7 },
+];
+
+/** Atalhos do próximo passo, logo depois de concluir um retorno. */
+export const ATALHOS_DO_PROXIMO: readonly { rotulo: string; dias: number }[] = [
+  { rotulo: '+ Amanhã', dias: 1 }, { rotulo: '+ 3 dias', dias: 3 }, { rotulo: '+ 7 dias', dias: 7 },
+];
+
+/**
+ * O próximo retorno a partir do concluído: o mesmo texto e o mesmo responsável, daqui a `dias`. Quem saiu da equipe não
+ * passa adiante (a API recusaria); com a equipe ainda sem carregar, vai o de antes.
+ */
+export function proximoRetorno(anterior: { descricao: string; responsavelId: string | null }, hoje: string, dias: number, equipe: readonly { id: string }[]) {
+  const fora = equipe.length > 0 && !equipe.some((r) => r.id === anterior.responsavelId);
+  return { descricao: anterior.descricao, data: somarDias(hoje, dias), responsavelId: fora ? null : anterior.responsavelId };
 }
 
 // ---- Proposta ----

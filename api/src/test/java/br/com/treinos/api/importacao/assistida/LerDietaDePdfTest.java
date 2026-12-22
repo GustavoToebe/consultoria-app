@@ -120,6 +120,37 @@ class LerDietaDePdfTest {
                 .isInstanceOf(ValidacaoException.class);
     }
 
+    // O "ler-texto" da mobilidade mora no mesmo serviço e usa o mesmo PDF gerado aqui.
+    @Test
+    void lerTextoDevolveAsLinhasSemOsMarcadoresDePagina() throws IOException {
+        var lido = service.lerTextoDoArquivo(pdf(List.of("Aquecimento", "Gato-camelo 2x10")));
+
+        assertThat(lido.texto().lines()).containsExactly("Aquecimento", "Gato-camelo 2x10");
+        assertThat(lido.incompleto()).isFalse();
+        assertThat(lido.toString()).doesNotContain("Gato");
+    }
+
+    @Test
+    void lerTextoRecusaPdfSemTextoEOutroFormato() throws IOException {
+        assertThatThrownBy(() -> service.lerTextoDoArquivo(pdf(List.of())))
+                .isInstanceOfSatisfying(ValidacaoException.class, e -> assertThat(e.getCodigo()).isEqualTo("ARQUIVO_SEM_TEXTO"));
+        MockMultipartFile texto = new MockMultipartFile("arquivo", "mobilidade.txt", "text/plain",
+                "Gato-camelo 2x10".getBytes(StandardCharsets.UTF_8));
+        assertThatThrownBy(() -> service.lerTextoDoArquivo(texto)).isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void lerTextoRecusaQuandoAsVagasDeLeituraEstaoOcupadas() throws IOException {
+        MockMultipartFile arquivo = pdf(List.of("Gato-camelo 2x10"));
+        ImportacaoAssistidaService.LENDO_TEXTO.acquireUninterruptibly(ImportacaoAssistidaService.VAGAS_DE_LEITURA);
+        try {
+            assertThatThrownBy(() -> service.lerTextoDoArquivo(arquivo))
+                    .isInstanceOf(br.com.treinos.api.contratos.PdfOcupadoException.class);
+        } finally {
+            ImportacaoAssistidaService.LENDO_TEXTO.release(ImportacaoAssistidaService.VAGAS_DE_LEITURA);
+        }
+    }
+
     @Test
     void arquivoQueNaoEPdfOuVazioERecusado() {
         MockMultipartFile texto = new MockMultipartFile("arquivo", "dieta.pdf", "application/pdf",

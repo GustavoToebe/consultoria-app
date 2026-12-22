@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { listarPlanos, versaoPlano } from '../../api/rotas';
 import type { ConteudoDieta, ConteudoTreino, Problema, ResultadoValidacao, TipoPlano } from '../../api/tipos';
-import { normalizarDieta } from '../../dominio/dieta';
 import type { ConteudoMobilidade } from '../../dominio/mobilidade';
+import { normalizarDieta } from '../../dominio/dieta';
 import { localizar } from '../../dominio/caminhos';
 import { textoDosProblemas, uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
 import { arranjoDaBarra, motivoSemPublicar, visibilidadeDoPlano } from '../../dominio/barraDoEditor';

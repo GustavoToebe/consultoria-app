@@ -199,6 +199,7 @@ for (const largura of [390, 1280]) {
     });
     await page.goto('/treinador/interessados');
     await page.getByRole('button', { name: `Abrir inscrição de ${resumo.nome}` }).click();
+    await page.getByRole('tab', { name: 'Inscrição' }).click();
     await expect(page.getByText('Respostas às perguntas da página')).toBeVisible();
     // 14/12: a nota da versão saiu do corpo e foi para o ⓘ do título (pedido do modal largo do interessado).
     const versao = 'Versão 3 das perguntas. Não vão para o cadastro do aluno no aceite.';

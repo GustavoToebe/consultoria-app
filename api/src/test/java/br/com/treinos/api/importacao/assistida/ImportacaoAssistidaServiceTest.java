@@ -423,6 +423,21 @@ class ImportacaoAssistidaServiceTest {
     }
 
     @Test
+    void anonimizarOUnicoAlunoDaSessaoApagaTambemAsDuvidas() {
+        ImportacaoSessao sessao = sessaoAberta();
+        UUID alunoId = UUID.randomUUID();
+        String grupo = grupoPronto("grupo-1").replace("\"CRIAR_ALUNO\",",
+                "\"VINCULAR_EXISTENTE\",\"alunoExistenteId\":\"" + alunoId + "\",");
+        sessao.atualizarResultados(grupo, "[{\"arquivoOrigem\":\"ficticio.pdf\",\"trechoOriginal\":\"trecho\"}]", null);
+        when(sessoes.findAll()).thenReturn(List.of(sessao));
+
+        new ImportacaoAssistidaDoAluno(sessoes, arquivos, json).apagarDoAluno(alunoId);
+
+        assertThat(sessao.getDuvidasJson()).isEqualTo("[]");
+        verify(arquivos).esquecerArquivosDaSessao(sessao.getId());
+    }
+
+    @Test
     void planilhaXlsAntigaERecusadaComCodigoProprioEPedeParaSalvarComoXlsx() {
         ImportacaoSessao sessao = sessaoAberta();
         byte[] ole = {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1, 0, 0};

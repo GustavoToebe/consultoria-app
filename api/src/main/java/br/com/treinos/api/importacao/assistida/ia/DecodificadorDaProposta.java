@@ -455,11 +455,11 @@ final class DecodificadorDaProposta {
                         List.copyOf(suplementos), List.copyOf(medicacoes), agua(no), null);
     }
 
-    /** Meta de água do documento: 0,1 a 20 L com uma casa; qualquer outro valor fica nulo, sem arredondar. */
+    /** Meta de água do documento: 0,1 a 20 L com até duas casas (o passo do editor é 0,25); qualquer outro valor fica nulo, sem arredondar. */
     private static BigDecimal agua(JsonNode no) {
         BigDecimal v = decimal(no, "aguaLitros");
         return v == null || v.compareTo(new BigDecimal("0.1")) < 0 || v.compareTo(BigDecimal.valueOf(20)) > 0
-                || v.stripTrailingZeros().scale() > 1 ? null : v;
+                || v.stripTrailingZeros().scale() > 2 ? null : v;
     }
 
     /** Formas longas comuns viram a sigla; outra acima de 5 letras fica nula (cortar gravaria "colhe", não inventamos). */

@@ -59,15 +59,15 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
       await expect(page.getByText('Pessoa Fictícia 25', { exact: true })).toBeVisible();
       await expect(page.getByText('Mostrando 20 de 25')).toHaveCount(0);
 
-      await page.getByRole('button', { name: 'Mover Pessoa Fictícia 1 para' }).click();
+      await page.getByRole('button', { name: 'Ações de Pessoa Fictícia 1', exact: true }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Em contato', exact: true }).click();
       await expect(page.getByText('Movido para Em contato.')).toBeVisible();
       const etapa = pedidos.find((p) => p.metodo === 'PUT' && p.caminho.endsWith('/etapa'));
       expect(etapa?.corpo).toEqual({ situacao: 'EM_CONTATO', versao: 1 });
 
       // Para Aceita: abre a folha "Aprovar aluno"; nada é cadastrado só por mover.
-      // Pelo teclado: a folha "Mover" fecha e a da inscrição abre; o foco fica no diálogo novo, sem voltar ao "Mover para".
-      await page.getByRole('button', { name: 'Mover Pessoa Fictícia 2 para' }).click();
+      // Pelo teclado: a folha do ⋯ fecha e a da inscrição abre; o foco fica no diálogo novo, sem voltar ao ⋯.
+      await page.getByRole('button', { name: 'Ações de Pessoa Fictícia 2', exact: true }).click();
       await page.getByRole('button', { name: 'Aprovar aluno' }).focus();
       await page.keyboard.press('Enter');
       const aprovar = page.getByRole('dialog', { name: 'Aprovar aluno' });
@@ -139,6 +139,7 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
         },
       });
       await page.getByRole('button', { name: 'Abrir inscrição de Pessoa Fictícia 1' }).click();
+      await page.getByRole('tab', { name: /^Proposta e histórico/ }).click();
       await page.getByRole('button', { name: 'Registrar proposta' }).click();
       await page.getByRole('button', { name: /^Plano do Financeiro:/ }).click();
       await page.getByRole('radio', { name: /Plano Fictício Mensal/ }).click();
@@ -164,6 +165,7 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
         [`PUT /inscricoes/${r.id}/proposta`]: (_p, route) => json(route, estado.atual),
       });
       await page.getByRole('button', { name: 'Abrir inscrição de Pessoa Fictícia 1' }).click();
+      await page.getByRole('tab', { name: /^Proposta e histórico/ }).click();
       await page.getByRole('button', { name: 'Registrar proposta' }).click();
       await page.getByLabel('Plano', { exact: true }).fill('Consultoria online');
       await page.getByLabel('Valor de referência (R$)').fill('abc');
@@ -397,8 +399,10 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
         },
       });
       await page.getByRole('button', { name: 'Abrir inscrição de Pessoa Fictícia 1' }).click();
+      await page.getByRole('tab', { name: 'Inscrição' }).click();
       await expect(page.getByText('Tô só de passagem', { exact: true })).toBeVisible();
       await expect(page.getByText('TikTok · Link: tt', { exact: true })).toBeVisible();
+      await page.getByRole('tab', { name: 'Atendimento' }).click();
       // Origem é uma lista de escolha única (sem busca): o campo fechado já mostra a salva, e a lista tem as dez opções.
       const origem = page.getByRole('button', { name: 'Origem: TikTok. Escolher.', exact: true });
       await expect(origem).toBeVisible();

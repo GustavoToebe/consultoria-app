@@ -252,7 +252,7 @@ Uso de cada nível (11/11):
   - formulário: 640;
   - editor: 1040 (em coluna única);
   - editor em lista + inspetor (treino, dieta, mobilidade, a partir de 960 px de conteúdo): até 1800, como as
-    listas, com a "Configuração do plano" segurando os campos em 1040 (Gustavo, 04/11);
+    listas, com a "Configuração do plano" em blocos lado a lado e campo de uma linha até 640 (22/12);
   - lista e painel: até 1800;
   - aluno: sem teto próprio desde 27/11 (`TelaDoAluno` usa o contêiner da `Tela`; os de 1120, 1688 e 1312 saíram; o Limitada para em 1800);
   - Comunidade do treinador: coluna de leitura de 800 (constante local da tela, guia de 11/11; `LARGURA_LISTA` não muda).
@@ -501,11 +501,13 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   permissões (`EditorDePerfil`, constante da tela). `Folha telaCheiaNoCelular` (opcional; o editor de perfil e o "Editar membro" usam) ocupa
   a tela inteira no celular; as outras folhas continuam na largura com o rodapé embaixo.
 - **Modal do interessado** (14/12, `treinador/interessados/FolhaDaInscricao`; plano `docs/planos/interessado-modal-largo-14-12.md`):
-  `Folha` de `LARGURA_DO_MODAL_DO_INTERESSADO` (1100 px) e `telaCheiaNoCelular`, sem rodapé. No cabeçalho o nome, "Inscrição em …",
+  `Folha` de `LARGURA_DO_MODAL_DO_INTERESSADO` (1100 px) e `telaCheiaNoCelular`. No cabeçalho o nome, "Inscrição em …",
   os selos (etapa e "Pagamento confirmado · manual") e Encerrar (`perigo`) / Reabrir / Aprovar aluno (principal, à direita),
-  pelo `acaoNoTopo`; no celular selos e decisões descem para a 1ª linha do corpo. Corpo: barra de etapas (tocar escolhe a etapa
-  do Andamento, só o "Salvar andamento" grava), faixa âmbar de duplicidade com as ações na mesma linha e duas colunas
-  (Inscrição | Atendimento) a partir de 1000 px de corpo, o último cartão de cada uma esticado até a base. As frases
+  pelo `acaoNoTopo`; no celular os selos descem para a 1ª linha do corpo e as decisões ficam no rodapé fixo. Corpo (22/12,
+  `docs/planos/interessados-crm-v2-21-12.md`): faixa âmbar de duplicidade com as ações na mesma linha e três abas (`ui/Abas`):
+  Atendimento (barra de etapas, em que tocar escolhe a etapa do Andamento e só o "Salvar andamento" grava; Contato, Andamento,
+  Retornos e notas), Inscrição, e Proposta e histórico. Cada aba tem duas colunas a partir de 1000 px de corpo, o último cartão
+  de cada uma esticado até a base. As frases
   explicativas ficam no ⓘ do título de cada cartão (`DicaDeTexto`; com duas ideias, a prop `itens` desenha a `ListaComIcones`
   no balão); o motivo do botão apagado vai na `DicaDoBotao`. Contato (15/12): uma `LinhaDeDado` por contato no molde das
   Redes sociais da ficha (glifo, valor numa linha só cortado com reticências e inteiro no `title`, "Abrir" e "Copiar" em
@@ -726,7 +728,7 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   vale na hora, e "Aceitar ou encerrar", que abre a confirmação) = **Verificado só no ⋯ (antigo "Mover para") dos Interessados**
   (passo 4c, 10/11): 390 e 1280 px nos 4 temas, nome longo, linhas de mesma borda e largura com
   44 px ou mais, foco inicial (X na folha de baixo, primeira ação na centrada), Esc devolve o foco ao botão, Recusar
-  abre a confirmação sem gravar, encerrada só com "Reabrir atendimento": `app/e2e/interessados-composicao.spec.ts`.
+  abre a confirmação sem gravar, encerrada só com o contato e "Reabrir atendimento" (o grupo "Contato" abre a folha desde 22/12): `app/e2e/interessados-composicao.spec.ts`.
 - **Observado no código:** `Escolha` sem `distribuida` deixa a sobra à direita. A `GradeDeOpcoes` deixou o ponto de
   quebra de 700 px pela janela (11/12): decide pela largura medida da grade.
 
