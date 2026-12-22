@@ -8,7 +8,6 @@ import br.com.treinos.api.fotos.RespostaDeFoto;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -100,7 +99,8 @@ public class AlunoComunidadeController {
                                                @RequestParam(required = false) String busca,
                                                @RequestParam(required = false) UUID podId,
                                                @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return comunidade.listarMural(PageRequest.of(Math.max(0, pagina), Math.clamp(tamanho, 1, 50)), eu, tipo, busca, false, podId);
+        return comunidade.listarMural(ComunidadeService.paginar(pagina, Math.min(tamanho, 50)), eu,
+                tipo == null ? List.of() : List.of(tipo), busca, false, podId, null, null, null);
     }
 
     @PreAuthorize("hasRole('ALUNO')")

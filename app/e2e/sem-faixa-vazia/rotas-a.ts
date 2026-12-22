@@ -100,8 +100,7 @@ export const ROTAS_A: RotaDoPainel[] = [
   })),
 
   { arquivo: 'treinador/comunidade', nome: 'Comunidade · Vídeos', caminho: '/treinador/comunidade', api: API_DA_COMUNIDADE, ...comRelogio, pronta: 'Técnica fictícia 1' },
-  { arquivo: 'treinador/comunidade', nome: 'Comunidade · Mural avisos', caminho: '/treinador/comunidade?aba=mural', api: API_DA_COMUNIDADE, ...comRelogio, pronta: /Aviso fictício: a academia/ },
-  { arquivo: 'treinador/comunidade', nome: 'Comunidade · Mural alunos', caminho: '/treinador/comunidade?aba=mural&mural=alunos', api: API_DA_COMUNIDADE, ...comRelogio, pronta: /Publicação fictícia 1:/ },
+  { arquivo: 'treinador/comunidade', nome: 'Comunidade · Mural', caminho: '/treinador/comunidade?aba=mural', api: API_DA_COMUNIDADE, ...comRelogio, pronta: /Publicação fictícia 1:/ },
 
   ...ABAS_DA_BIBLIOTECA.map(([aba, rotulo, pronta]): RotaDoPainel => ({
     arquivo: 'treinador/biblioteca', nome: `Biblioteca · ${rotulo}`, eu, caminho: `/treinador/biblioteca?aba=${aba}`, api: API_DA_BIBLIOTECA, preparar: prepararBiblioteca, pronta,

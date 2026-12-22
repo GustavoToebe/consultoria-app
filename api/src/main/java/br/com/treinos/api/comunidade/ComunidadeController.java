@@ -6,8 +6,6 @@ import br.com.treinos.api.comunidade.dto.ComunidadeDtos.*;
 import br.com.treinos.api.fotos.RespostaDeFoto;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,6 +14,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -101,17 +101,27 @@ public class ComunidadeController {
 
     // ---- Mural (Equipe / Moderação) ----
 
+    /**
+     * O mural em páginas. {@code lidoEm} é o instante do servidor nesta leitura; sem {@code ate}, a lista para nele. A tela o
+     * devolve em {@code ate} (páginas seguintes: publicação nova não as empurra) e em {@code desde} (com {@code tamanho=1},
+     * {@code totalElements} conta as novas).
+     */
     @PreAuthorize("hasAuthority('PERM_TREINO_LER')")
     @GetMapping("/mural")
-    public Page<MuralPostResponse> listarMural(@RequestParam(defaultValue = "0") int pagina,
+    public PaginaDoMural listarMural(@RequestParam(defaultValue = "0") int pagina,
                                                @RequestParam(defaultValue = "20") int tamanho,
-                                               @RequestParam(required = false) String tipo,
+                                               @RequestParam(required = false) List<String> tipo,
                                                @RequestParam(required = false) String busca,
                                                @RequestParam(defaultValue = "false") boolean denunciados,
                                                @RequestParam(required = false) UUID podId,
+                                               @RequestParam(required = false) String ordem,
+                                               @RequestParam(required = false) Instant ate,
+                                               @RequestParam(required = false) Instant desde,
                                                @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return comunidade.listarMural(PageRequest.of(Math.max(0, pagina), Math.clamp(tamanho, 1, 50)), eu, tipo, busca, denunciados,
-                podId);
+        // Na precisão do banco (microssegundo), para o instante devolvido comparar igual na volta.
+        Instant lidoEm = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        return new PaginaDoMural(comunidade.listarMural(ComunidadeService.paginar(pagina, Math.min(tamanho, 50)), eu,
+                tipo == null ? List.of() : tipo, busca, denunciados, podId, ordem, desde, ate == null ? lidoEm : ate), lidoEm);
     }
 
     @PreAuthorize("hasAuthority('PERM_COMUNIDADE_MODERAR')")
@@ -175,11 +185,20 @@ public class ComunidadeController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Bytes da foto de um post ou a própria pendente da pessoa (a pendente de aluno é 404); sempre {@code no-store}. */
+    /**
+     * Bytes da foto de um post ou a própria pendente da pessoa (a pendente de aluno é 404); sempre {@code no-store}. Com
+     * {@code largura} (480, 800 ou 1200), o JPEG reduzido; sem ela, o original.
+     */
     @PreAuthorize("hasAuthority('PERM_TREINO_LER')")
     @GetMapping("/mural/fotos/{id}")
-    public ResponseEntity<byte[]> fotoDoPost(@PathVariable UUID id, @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return RespostaDeFoto.de(fotos.lerDaEquipe(id, eu));
+    public ResponseEntity<byte[]> fotoDoPost(@PathVariable UUID id, @RequestParam(required = false) Integer largura,
+                                             @AuthenticationPrincipal UsuarioAutenticado eu) {
+        if (largura != null && !JpegDoMural.LARGURAS.contains(largura)) {
+            throw new BadRequestException("Largura não aceita: use 480, 800 ou 1200.", "LARGURA_INVALIDA");
+        }
+        byte[] jpeg = fotos.lerDaEquipe(id, eu);
+        // A redução fica fora da transação da leitura: não segura conexão do banco.
+        return RespostaDeFoto.de(largura == null ? jpeg : JpegDoMural.reduzir(jpeg, largura));
     }
 
     /** Dispensa as denúncias do post (apaga todas); o post continua. Remover o post é o {@code DELETE /mural/{id}}. */

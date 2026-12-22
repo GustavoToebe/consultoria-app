@@ -36,15 +36,15 @@ function comoAluno<T extends { autorNome: string; autorApelido: string | null }>
   return { ...x, autorNome: `${x.autorNome.split(' ')[0]} (${x.autorApelido})`, autorApelido: null };
 }
 /**
- * O mural como a API: só os posts do `?tipo=` pedido. Cada aba do mural (C39) pede um tipo por vez (Avisos: aviso, vídeo e
- * enquete; Alunos: conversa, dúvida e resultado) e junta as respostas.
+ * O mural como a API: só os posts dos `?tipo=` pedidos. O do aluno pede um tipo por vez em cada aba (C39) e junta as
+ * respostas; o da equipe (22/12) pede os avisos e, à parte, todos os outros tipos de uma vez.
  */
 const doTipo = (p: PedidoFalso, ...posts: PostDoMural[]) =>
-  pagina(...posts.filter((x) => !p.busca.get('tipo') || x.tipo === p.busca.get('tipo')).map((x) => comoAluno(p, x)));
+  pagina(...posts.filter((x) => !p.busca.has('tipo') || p.busca.getAll('tipo').includes(x.tipo)).map((x) => comoAluno(p, x)));
 const muralFalso = (...posts: PostDoMural[]): Resposta => (p, route) => json(route, doTipo(p, ...posts));
-// POST e POST_CURTIDO são conversas: moram na aba Alunos (a padrão é Avisos).
+// POST e POST_CURTIDO são conversas: no app do aluno moram na aba Alunos (a padrão é Avisos).
 const MURAL_DOS_ALUNOS = '/aluno/comunidade?mural=alunos';
-const MURAL_DOS_ALUNOS_DA_EQUIPE = '/treinador/comunidade?aba=mural&mural=alunos';
+const MURAL_DA_EQUIPE = '/treinador/comunidade?aba=mural';
 const AULA: AulaDaComunidade = {
   id: 'a1', titulo: 'Vídeo de técnica', descricao: 'Pauta do vídeo de teste.', videoUrl: 'https://exemplo.test/video', capaId: null,
   playlistId: null, ordem: 0, publicada: true, criadaEm: '2026-10-19T12:00:00-03:00', totalComentarios: 0,
@@ -1063,10 +1063,8 @@ for (const largura of [390, 1280]) {
       await capturar(page, `treinador-auloes-${largura}`);
 
       await page.getByRole('tab', { name: 'Mural' }).click();
-      // O mural abre em Avisos; as conversas moram em Alunos.
-      await expect(page.getByText('Nenhum aviso, vídeo ou enquete ainda.')).toBeVisible();
-      await page.getByRole('radio', { name: 'Alunos', exact: true }).click();
-      await expect(page).toHaveURL(/[?&]mural=alunos/);
+      // Avisos e publicações na mesma tela (22/12), sem trocar de aba.
+      await expect(page.getByText('Nenhum aviso', { exact: true })).toBeVisible();
       await expect(page.getByText('Treino feito.')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Novo vídeo' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Coleções' })).toHaveCount(0);
@@ -1074,7 +1072,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('button', { name: 'Configurações do mural' })).toBeVisible();
       await expect(page.getByRole('switch')).toHaveCount(0);
       await expect(page.getByText('Quem publica no mural')).toHaveCount(0);
-      await expect(page.getByText('Fixado', { exact: true })).toBeVisible();
+      await expect(page.getByRole('img', { name: 'Fixado' })).toBeVisible();
       await page.getByRole('button', { name: 'Fogo, 5 reações', exact: true }).click();
       await expect.poll(() => api.pedidos.some((p) => p.metodo === 'PUT' && p.caminho === '/comunidade/mural/p1/reacoes/FOGO')).toBe(true);
       await expect(page.getByRole('button', { name: 'Fogo, 6 reações, você reagiu' })).toBeVisible();
@@ -1087,10 +1085,9 @@ for (const largura of [390, 1280]) {
       await page.getByRole('tab', { name: 'Vídeos' }).click();
       await expect(page).toHaveURL(/aba=auloes/);
       await capturar(page, `treinador-mural-${largura}`);
-      // A aba mora no endereço; a "Nova publicação" reabre vazia, no tipo da aba.
+      // A aba mora no endereço; a "Nova publicação" reabre vazia.
       await page.getByRole('tab', { name: 'Mural' }).click();
       await expect(page).toHaveURL(/aba=mural/);
-      await expect(page).toHaveURL(/[?&]mural=alunos/);
       await page.getByRole('button', { name: 'Nova publicação' }).click();
       await expect(novaPublicacao(page).getByRole('textbox', { name: 'Texto', exact: true })).toHaveValue('');
       expect(api.naoTratadas.filter((r) => r.includes('/comunidade'))).toEqual([]);
@@ -1100,11 +1097,10 @@ for (const largura of [390, 1280]) {
     test('treinador: publica aviso (nasce fixado, a tela diz) e vídeo (link https conferido no envio)', async ({ page }) => {
       const api = await abrirTreinador(page, { ...vazia, 'POST /comunidade/mural': { corpo: { ...POST, id: 'novo' } } });
       await page.goto('/treinador/comunidade?aba=mural');
-      await page.getByRole('button', { name: 'Nova publicação' }).click();
+      await page.getByRole('button', { name: 'Novo aviso' }).click();
       const folha = novaPublicacao(page);
-      // Na aba Avisos (a padrão), a folha já abre em Aviso.
+      // "Novo aviso", na coluna dos avisos, já abre em Aviso; "Nova publicação" abre em Conversa.
       await expect(folha.getByRole('radio', { name: 'Aviso', exact: true })).toBeChecked();
-      await folha.getByRole('radio', { name: 'Aviso', exact: true }).click();
       await expect(folha.getByText(/O aviso nasce fixado no topo do mural/)).toBeVisible();
       await folha.getByRole('textbox', { name: 'Texto', exact: true }).fill('Recado do time');
       await capturar(page, `treinador-nova-publicacao-aviso-${largura}`);
@@ -1123,18 +1119,13 @@ for (const largura of [390, 1280]) {
       await expect.poll(() => api.pedidos.filter((p) => foiPost(p, '/comunidade/mural')).map((p) => p.corpo))
         .toEqual([{ tipo: 'AVISO', texto: 'Recado do time' }, { tipo: 'VIDEO', texto: 'Vídeo de teste', videoUrl: 'https://video.exemplo.invalid/aula' }]);
       await expect(folha).toHaveCount(0);
-      await expect(page).not.toHaveURL(/mural=alunos/);
 
-      // Uma conversa publicada de Avisos vai para Alunos, e a tela segue para lá; em Alunos a folha abre em Conversa.
-      await page.getByRole('button', { name: 'Nova publicação' }).click();
-      await expect(folha.getByRole('radio', { name: 'Aviso', exact: true })).toBeChecked();
-      await folha.getByRole('radio', { name: 'Conversa', exact: true }).click();
-      await folha.getByRole('textbox', { name: 'Texto', exact: true }).fill('Conversa de teste');
-      await folha.getByRole('button', { name: /^Publicar/ }).click();
-      await expect(folha).toHaveCount(0);
-      await expect(page).toHaveURL(/[?&]mural=alunos/);
       await page.getByRole('button', { name: 'Nova publicação' }).click();
       await expect(folha.getByRole('radio', { name: 'Conversa', exact: true })).toBeChecked();
+      await folha.getByRole('textbox', { name: 'Texto', exact: true }).fill('Conversa de teste');
+      await folha.getByRole('button', { name: /^Publicar/ }).click();
+      await expect.poll(() => api.pedidos.filter((p) => foiPost(p, '/comunidade/mural')).at(-1)?.corpo).toEqual({ tipo: 'CONVERSA', texto: 'Conversa de teste' });
+      await expect(folha).toHaveCount(0);
       expect(api.errosDaPagina).toEqual([]);
     });
 
@@ -1181,7 +1172,7 @@ for (const largura of [390, 1280]) {
         'POST /comunidade/mural/{id}/denuncias/dispensar': { status: 204 },
         'DELETE /comunidade/mural/{id}': { status: 204 },
       });
-      await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
+      await page.goto(MURAL_DA_EQUIPE);
       await expect(page.getByText('2 denúncias', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Ações da publicação de Treinadora Teste' }).click();
       const menu = page.getByRole('dialog', { name: 'Ações da publicação' });
@@ -1224,7 +1215,6 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('button', { name: /^Ações do vídeo/ })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Abrir vídeo fora do app: Vídeo de técnica' })).toHaveText('Abrir vídeo');
       await page.getByRole('tab', { name: 'Mural' }).click();
-      await page.getByRole('radio', { name: 'Alunos', exact: true }).click();
       await expect(page.getByText('Treino feito.')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Nova publicação' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Configurações do mural' })).toHaveCount(0);
@@ -1232,8 +1222,8 @@ for (const largura of [390, 1280]) {
       const filtros = await abrirPainel(page, 'Filtros do mural');
       await expect(filtros.getByRole('checkbox', { name: /Só denunciadas/ })).toHaveCount(0);
       await filtros.getByRole('button', { name: 'Cancelar' }).click();
-      // O apelido aparece para todos; só a moderação (o ⋯) some.
-      await expect(page.getByText('«Fictí»')).toBeVisible();
+      // O apelido aparece para todos (em cinza, sem « », desde 22/12); só a moderação (o ⋯) some.
+      await expect(page.getByText('· Fictí')).toBeVisible();
       await expect(page.getByRole('button', { name: /^Ações da publicação/ })).toHaveCount(0);
     });
 
@@ -1244,8 +1234,8 @@ for (const largura of [390, 1280]) {
         'GET /comunidade/mural': (p, route) => json(route, doTipo(p, POST, { ...POST_CURTIDO, autorApelido: semApelido ? null : 'Fictí' })),
         'DELETE /comunidade/perfis/{id}/apelido': (_p, route) => { semApelido = true; return route.fulfill({ status: 204 }); },
       });
-      await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
-      await expect(page.getByText('«Fictí»')).toBeVisible();
+      await page.goto(MURAL_DA_EQUIPE);
+      await expect(page.getByText('· Fictí')).toBeVisible();
       const menu = page.getByRole('dialog', { name: 'Ações da publicação' });
       // Só o post do aluno com apelido tem a ação; o da equipe (sem apelido) não.
       await page.getByRole('button', { name: 'Ações da publicação de Treinadora Teste' }).click();
@@ -1264,7 +1254,7 @@ for (const largura of [390, 1280]) {
       await menu.getByRole('button', { name: /^Remover apelido/ }).click();
       await painel.getByRole('button', { name: 'Remover apelido' }).click();
       await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'DELETE').map((p) => p.caminho)).toEqual(['/comunidade/perfis/u2/apelido']);
-      await expect(page.getByText('«Fictí»')).toHaveCount(0);
+      await expect(page.getByText('· Fictí')).toHaveCount(0);
       expect(api.errosDaPagina).toEqual([]);
     });
 
@@ -1281,8 +1271,8 @@ for (const largura of [390, 1280]) {
           return json(route, novo);
         },
       });
-      await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
-      await page.getByRole('button', { name: 'Ver comentários: 2 comentários' }).click();
+      await page.goto(MURAL_DA_EQUIPE);
+      await page.getByRole('button', { name: '2 comentários, publicação de Treinadora Teste' }).click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
       await expect(folha.getByText('Equipe', { exact: true })).toHaveCount(1);
       await folha.getByRole('textbox', { name: 'Responder como equipe' }).fill('Resposta de teste da equipe.');
@@ -1307,11 +1297,11 @@ for (const largura of [390, 1280]) {
           return route.fulfill({ status: 204 });
         },
       });
-      await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
-      await page.getByRole('button', { name: 'Ver comentários: 2 comentários' }).click();
+      await page.goto(MURAL_DA_EQUIPE);
+      await page.getByRole('button', { name: '2 comentários, publicação de Treinadora Teste' }).click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
       await expect(folha.getByText('Bora, time!')).toBeVisible();
-      await expect(folha.getByText('«Fictí»')).toBeVisible();
+      await expect(folha.getByText('· Fictí')).toBeVisible();
       // O comentário da equipe leva o selo; nenhum autor vira link para ela.
       await expect(folha.getByText('Equipe', { exact: true })).toHaveCount(1);
       await expect(folha.getByRole('button', { name: /^Ver perfil/ })).toHaveCount(0);
@@ -1339,15 +1329,15 @@ for (const largura of [390, 1280]) {
         .toEqual(['/comunidade/mural/comentarios/c1', '/comunidade/mural/comentarios/c2']);
       await page.keyboard.press('Escape');
       // O post de teste e o outro post do mural ficam com zero.
-      await expect(page.getByRole('button', { name: 'Ver comentários: Nenhum comentário' })).toHaveCount(2);
+      await expect(page.getByRole('button', { name: /^Comentar, publicação de / })).toHaveCount(2);
       expect(api.errosDaPagina).toEqual([]);
     });
 
     test('treinador: sem COMUNIDADE_MODERAR lê os comentários, sem "Remover comentário"', async ({ page }) => {
       const { rotas } = comComentarios('/comunidade/mural', '/comunidade/mural/{id}/comentarios');
       await abrirTreinador(page, { ...cheia, ...rotas }, [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR']);
-      await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
-      await page.getByRole('button', { name: 'Ver comentários: 2 comentários' }).click();
+      await page.goto(MURAL_DA_EQUIPE);
+      await page.getByRole('button', { name: '2 comentários, publicação de Treinadora Teste' }).click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
       await expect(folha.getByText('Mandou bem.')).toBeVisible();
       await expect(folha.getByRole('button', { name: /Remover comentário/ })).toHaveCount(0);
@@ -1423,8 +1413,8 @@ for (const largura of [390, 1280]) {
         await tema(page, TREINADOR.id, t, contraste);
         const { rotas } = comComentarios('/comunidade/mural', '/comunidade/mural/{id}/comentarios');
         await abrirTreinador(page, { ...cheia, ...rotas });
-        await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
-        await page.getByRole('button', { name: 'Ver comentários: 2 comentários' }).click();
+        await page.goto(MURAL_DA_EQUIPE);
+        await page.getByRole('button', { name: '2 comentários, publicação de Treinadora Teste' }).click();
         await expect(page.getByRole('dialog', { name: 'Comentários' }).getByText('Mandou bem.')).toBeVisible();
         await capturar(page, `treinador-comentarios-tema-${nome}-${largura}`);
       });
@@ -2218,41 +2208,30 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920, 
       await capturar(page, `treinador-auloes-um-${largura}`);
     });
 
-    test('mural: barra única de controles e publicações na largura de leitura, da borda esquerda do cabeçalho em diante', async ({ page }) => {
+    test('mural: barra única de controles, publicações da borda esquerda do cabeçalho e avisos até a direita', async ({ page }) => {
       await abrir(page, {});
-      await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
+      await page.goto(MURAL_DA_EQUIPE);
       await expect(page.getByText('Treino feito.')).toBeVisible();
       const { esquerda, direita } = await bordasDoConteudo(page);
-      // Sem faixa vazia (08/12): em 1920 os dois murais ficam lado a lado (Avisos | Alunos), sem o seletor "Publicações";
-      // em 1440 o mural da aba ocupa a área; no celular, a coluna de ~720 px de sempre. Em nenhum a publicação estica.
-      const doisMurais = largura >= 1920;
-      await expect.poll(() => page.getByTestId('mural-de-avisos').count()).toBe(doisMurais ? 1 : 0);
-      const coluna = (await page.getByTestId(doisMurais ? 'mural-de-avisos' : 'coluna-das-publicacoes').boundingBox())!;
-      expect(Math.abs(coluna.x - esquerda)).toBeLessThanOrEqual(1);
-      if (largura < 768) expect(coluna.width).toBeLessThanOrEqual(720);
+      // 22/12: as publicações começam na borda esquerda e os avisos fecham a borda direita (no celular, ficam em cima).
+      const publicacoes = (await page.getByTestId('publicacoes-do-mural').boundingBox())!;
+      expect(Math.abs(publicacoes.x - esquerda)).toBeLessThanOrEqual(1);
       expect((await page.getByText('Treino feito.').boundingBox())!.width).toBeLessThanOrEqual(800);
-      if (doisMurais) {
-        const alunos = (await page.getByTestId('mural-de-alunos').boundingBox())!;
-        expect(Math.abs(alunos.width - coluna.width)).toBeLessThanOrEqual(1);
-        expect(Math.abs(alunos.x + alunos.width - direita)).toBeLessThanOrEqual(2);
-        await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toHaveCount(0);
+      if (largura >= 1440) {
+        const avisos = (await page.getByTestId('coluna-dos-avisos').boundingBox())!;
+        expect(avisos.x).toBeGreaterThan(publicacoes.x + publicacoes.width);
+        expect(Math.abs(avisos.x + avisos.width - direita)).toBeLessThanOrEqual(2);
+      } else {
+        expect((await page.getByTestId('avisos-no-topo').boundingBox())!.y).toBeLessThan(publicacoes.y);
       }
-      // Barra única (D5, 19/11): sem grupo, o seletor é só o "Gerenciar grupos", na borda esquerda; depois Avisos | Alunos,
-      // a busca e o "Filtros", na mesma linha no PC (quebram no celular). No celular a ação do cabeçalho desce para baixo
-      // do título; a borda direita continua sendo a do sino.
-      const gerenciar = (await page.getByRole('button', { name: 'Gerenciar grupos' }).boundingBox())!;
-      expect(Math.abs(gerenciar.x - esquerda)).toBeLessThanOrEqual(2);
+      // Barra única: a busca na borda esquerda, depois o "Filtros" e a ordem, na mesma linha no PC (quebram no celular). Sem
+      // grupo não há seletor. No celular a ação do cabeçalho desce para baixo do título; a borda direita é a do sino.
       const busca = (await page.getByRole('searchbox', { name: 'Buscar na comunidade' }).boundingBox())!;
       const filtros = (await botaoFiltros(page).boundingBox())!;
+      const ordem = (await page.getByRole('radiogroup', { name: 'Ordenar por' }).boundingBox())!;
       expect(busca.x).toBeGreaterThanOrEqual(esquerda - 1);
       expect(filtros.x).toBeGreaterThan(busca.x + busca.width);
-      if (doisMurais) {
-        expect(Math.abs(gerenciar.y - busca.y)).toBeLessThanOrEqual(30);
-      } else {
-        const abas = (await page.getByRole('radiogroup', { name: 'Publicações', exact: true }).boundingBox())!;
-        expect(abas.width).toBeLessThanOrEqual(800 + 1);
-        if (largura >= 1440) expect(Math.abs(abas.y - busca.y)).toBeLessThanOrEqual(30);
-      }
+      if (largura >= 1440) expect(Math.abs(ordem.y - busca.y)).toBeLessThanOrEqual(30);
       if (largura >= 768) expect(filtros.x + filtros.width).toBeLessThanOrEqual(direita + 1);
       expect(await semRolagemHorizontal(page)).toBe(true);
       await capturar(page, `treinador-mural-largura-${largura}`);
@@ -2581,13 +2560,11 @@ for (const largura of [390, 1280]) {
         'GET /comunidade/mural': muralFalso(POST, POST_ENQUETE),
         'PUT /comunidade/mural/{id}/votos': (p, route) => json(route, { ...ENQUETE_ABERTA, meusVotos: (p.corpo as { opcaoIds: string[] }).opcaoIds }),
       }, [...PERMISSOES_TREINADOR, 'TREINO_LER']);
-      await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
+      await page.goto(MURAL_DA_EQUIPE);
       await expect(page.getByText('Semana de constância, time!')).toBeVisible();
       await expect(page.getByLabel('Curtir, 2 reações', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: /reaç(ão|ões)/ })).toHaveCount(0);
-      // A enquete mora em Avisos.
-      await page.getByRole('radio', { name: 'Avisos', exact: true }).click();
-      await expect(page.getByText('Semana de constância, time!')).toHaveCount(0);
+      // A enquete é uma publicação como as outras (22/12).
       await opcaoDaEnquete(page, /^Manhã/).click();
       await expect.poll(() => api.pedidos.find((p) => p.metodo === 'PUT')?.caminho).toBe('/comunidade/mural/p9/votos');
       expect(api.errosDaPagina).toEqual([]);

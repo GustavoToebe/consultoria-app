@@ -1,10 +1,11 @@
 import { COMENTARIOS_POR_PAGINA, VOTANTES_POR_PAGINA } from '../dominio/comunidade';
 import type { CorpoDoPerfil } from '../dominio/perfilDaComunidade';
 import { COLEGAS_POR_PAGINA } from '../dominio/perfilDoColega';
+import { type LarguraDaFoto, PUBLICACOES_POR_PAGINA } from '../dominio/publicacoesDoMural';
 import { requisicao } from './cliente';
 import type {
   AlvoDosComentarios, AulaDaComunidade, CodigoDeReacao, ComentarioDoMural, ConfiguracaoDaComunidade, ConfiguracaoDoAluno,
-  ConquistaDoAluno, CriarPostRequest, Desafio, DesafioPedido, EnqueteDoMural, FiltrosDoMural, MotivoDeDenuncia, NovaAula, PaginaDeColegas,
+  ConquistaDoAluno, CriarPostRequest, Desafio, DesafioPedido, EnqueteDoMural, FiltrosDoMural, FiltrosDoMuralDaEquipe, MotivoDeDenuncia, NovaAula, PaginaDeColegas,
   PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade, PodResumo, PosicaoNoRanking, PostDoMural, PreferenciasDoPerfil,
   VotosDaEnquete,
 } from './comunidadeTipos';
@@ -12,7 +13,7 @@ import type {
 // Rotas reais da API (`AlunoComunidadeController` e `ComunidadeController`). Erro é erro: a tela mostra o aviso com
 // "Tentar de novo"; nenhum dado de exemplo entra no lugar de uma resposta.
 
-// shortcut: só a página mais recente do mural (50, o teto da API), sem "ver mais"; trocar por paginação quando o mural passar disso.
+// shortcut: no mural do aluno, só a página mais recente (50, o teto da API); trocar por páginas como no da equipe quando ele for refeito.
 const PAGINA_DO_MURAL = '?pagina=0&tamanho=50';
 
 // Comentários: post do mural (`/mural/{id}`) ou aula (`/aulas/{id}`); a lista vem por página (`{itens, total}`, página 0 primeiro).
@@ -180,8 +181,15 @@ export const reordenarAulasDaPlaylist = (playlistId: string, ids: string[]) =>
 export const moverAulasParaPlaylist = (aulaIds: string[], playlistId: string | null) =>
   requisicao<void>('/comunidade/aulas/playlist', { metodo: 'PUT', corpo: { aulaIds, playlistId } });
 
-export const listarMuralDaEquipe = (filtros?: FiltrosDoMural) =>
-  requisicao<PaginaDoMural>(`/comunidade/mural${PAGINA_DO_MURAL}${filtrosDoMural(filtros, true)}`);
+export const listarMuralDaEquipe = ({ tipos = [], ordem, ate, desde, pagina: n = 0, tamanho = PUBLICACOES_POR_PAGINA, ...filtros }: FiltrosDoMuralDaEquipe = {}) =>
+  requisicao<PaginaDoMural>([
+    `/comunidade/mural?pagina=${n}&tamanho=${tamanho}`,
+    ...tipos.map((t) => `&tipo=${t}`),
+    filtrosDoMural(filtros, true),
+    ordem ? `&ordem=${ordem}` : '',
+    ate ? `&ate=${encodeURIComponent(ate)}` : '',
+    desde ? `&desde=${encodeURIComponent(desde)}` : '',
+  ].join(''));
 
 /** Equipe (`COMUNIDADE_MODERAR`): todos os tipos, com 0 a 4 `fotoIds`; `VIDEO` exige `videoUrl` https; `AVISO` nasce fixado. 422 `POST_INVALIDO`. */
 export const publicarNoMuralDaEquipe = (post: CriarPostRequest) =>
@@ -207,9 +215,9 @@ export const removerPostDoMural = (postId: string) =>
 export const comentarComoEquipe = (postId: string, texto: string) =>
   requisicao<ComentarioDoMural>(`/comunidade/mural/${encodeURIComponent(postId)}/comentarios`, { metodo: 'POST', corpo: { texto } });
 
-/** Bytes da foto de um post (`TREINO_LER`), com o token. */
-export const baixarFotoDoMuralDaEquipe = (id: string) =>
-  requisicao<Blob>(`/comunidade/mural/fotos/${encodeURIComponent(id)}`, { binario: true, limiteMs: 30000 });
+/** Bytes da foto de um post (`TREINO_LER`), com o token. Com `largura`, a versão reduzida (a da lista); sem ela, a original. */
+export const baixarFotoDoMuralDaEquipe = (id: string, largura?: LarguraDaFoto) =>
+  requisicao<Blob>(`/comunidade/mural/fotos/${encodeURIComponent(id)}${largura ? `?largura=${largura}` : ''}`, { binario: true, limiteMs: 30000 });
 
 /** Apaga todas as denúncias do post (204, idempotente); o post continua (`COMUNIDADE_MODERAR`). */
 export const dispensarDenuncias = (postId: string) =>

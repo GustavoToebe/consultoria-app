@@ -141,15 +141,15 @@ const CASOS: Caso[] = [
     chip: 'Tirar filtro: Publicação: Nunca publicados', vazio: /^Nenhum questionário com essa busca e esses filtros\.$/,
   },
   {
-    tela: 'mural-treinador', caminho: '/treinador/comunidade?aba=mural&mural=alunos', painel: 'Filtros do mural', usuarioId: TREINADOR.id,
-    // A aba Alunos (C39) já pede `tipo` (um por tipo dela): a presença do parâmetro não mede o filtro; o vazio mede.
+    tela: 'mural-treinador', caminho: '/treinador/comunidade?aba=mural', painel: 'Filtros do mural', usuarioId: TREINADOR.id,
+    // Sem filtro as publicações já pedem `tipo` (todos menos o aviso): a presença do parâmetro não mede o filtro; o vazio mede.
     api: '/comunidade/mural', noPedido: null, noEndereco: null,
     pronto: (page) => page.getByText('Treino feito.'),
     sessao: treinador(['TREINO_LER', 'COMUNIDADE_MODERAR']),
     rotas: {
       ...COMUNIDADE,
       'GET /comunidade/aulas': { corpo: [] },
-      'GET /comunidade/mural': (p, route) => json(route, p.busca.get('tipo') === POST.tipo ? mural(POST) : mural()),
+      'GET /comunidade/mural': (p, route) => json(route, p.busca.getAll('tipo').includes(POST.tipo) ? mural(POST) : mural()),
     },
     ligar: async (_page, painel) => { await painel.getByRole('radio', { name: 'Dúvidas', exact: true }).click(); },
     chip: 'Tirar filtro: Tipo: Dúvidas', vazio: /^Nenhuma publicação encontrada com esse filtro\.$/,

@@ -1,10 +1,10 @@
-import type { FiltrosDoMural, PaginaDoMural, PostDoMural, TipoDePost } from '../api/comunidadeTipos';
+import type { FiltrosDoMural, PaginaDoMural, TipoDePost } from '../api/comunidadeTipos';
 import { type FiltroDoMural, opcoesDoTipoDoMural, type PapelNoMural, type RascunhoDoPost, textoDoMuralVazio } from './comunidade';
 
 /**
  * Mural em duas abas (C39, decisão D22 de `docs/planos/comunidade-playlists.md`): **Avisos** (aviso, vídeo e enquete) e
- * **Alunos** (conversa, dúvida e resultado), para a equipe e o aluno. É só o filtro por tipo que a API já aceita; o fixado
- * aparece na aba do tipo dele. A aba mora no endereço (`?mural=avisos|alunos`) e, no aluno, o grupo em `?grupo=meu`.
+ * **Alunos** (conversa, dúvida e resultado), no mural do aluno (o da equipe perdeu as abas
+ * em 22/12, `publicacoesDoMural`). É só o filtro por tipo que a API já aceita; o fixado aparece na aba do tipo dele. A aba mora no endereço (`?mural=avisos|alunos`) e, no aluno, o grupo em `?grupo=meu`.
  */
 export type AbaDoMural = 'avisos' | 'alunos';
 
@@ -36,12 +36,6 @@ export const visaoDoParametro = (valor: string | string[] | undefined, temPod: b
 /** O tipo escolhido no painel só vale na aba dele: trocar de aba tira o chip sem estado a corrigir. */
 export const filtroNaAba = (filtro: FiltroDoMural, aba: AbaDoMural): FiltroDoMural =>
   filtro.tipo && !TIPOS[aba].includes(filtro.tipo) ? { ...filtro, tipo: null } : filtro;
-
-/**
- * Com os dois murais na tela (equipe em tela larga, `dominio/arranjoDoMuralDaEquipe`) o filtro vale como foi escolhido, e o
- * tipo dele só existe num dos murais: o outro não tem publicação desse tipo (fica vazio, com "Limpar filtros").
- */
-export const tipoForaDaAba = (filtro: FiltroDoMural, aba: AbaDoMural): boolean => !!filtro.tipo && !TIPOS[aba].includes(filtro.tipo);
 
 /** "Todos" e os tipos da aba, na ordem da tela. */
 export const opcoesDoTipoNaAba = (aba: AbaDoMural) =>
@@ -108,32 +102,4 @@ export function textoDoVazioDaAba(aba: AbaDoMural, filtro: FiltroDoMural, busca:
   if (filtro.tipo || busca.trim()) return textoDoMuralVazio(filtro, busca);
   if (filtro.denunciados) return `Nenhuma publicação denunciada em ${rotuloDaAba(aba)}.`;
   return `${VAZIO_DA_ABA[aba]}${grupo ? ` no grupo ${grupo}` : ''} ainda.`;
-}
-
-/** Itens de cada bloco de destaques (Fixados, Enquetes abertas); o resto diz "Mais N" e fica no mural. */
-export const LIMITE_DOS_DESTAQUES = 5;
-
-export interface DestaquesDoMural {
-  fixados: PostDoMural[];
-  enquetes: PostDoMural[];
-  fixadosAMais: number;
-  enquetesAMais: number;
-}
-
-const enqueteAberta = (p: PostDoMural): boolean => p.tipo === 'ENQUETE' && !!p.enquete && !p.enquete.encerrada;
-
-/**
- * Os destaques do mural da equipe (D5 de 19/11), na ordem da API (fixados primeiro, mais novos antes): "Fixados" são os
- * posts fixados que não são enquete aberta (essa já está no outro bloco, sem repetir) e "Enquetes abertas", as enquetes
- * não encerradas. Cada bloco leva até `limite`; quem passa disso só conta.
- */
-export function destaquesDoMural(posts: readonly PostDoMural[], limite = LIMITE_DOS_DESTAQUES): DestaquesDoMural {
-  const fixados = posts.filter((p) => p.fixado && !enqueteAberta(p));
-  const enquetes = posts.filter(enqueteAberta);
-  return {
-    fixados: fixados.slice(0, limite),
-    enquetes: enquetes.slice(0, limite),
-    fixadosAMais: Math.max(0, fixados.length - limite),
-    enquetesAMais: Math.max(0, enquetes.length - limite),
-  };
 }

@@ -30,7 +30,7 @@ import {
   TIPO_PADRAO_DO_POST, tipoPedido,
 } from '../../dominio/comunidade';
 import {
-  type AbaDoMural, ABAS_DO_MURAL, abaDoParametro, abaDoTipo, carregarMuralDaAba, filtroNaAba, PARAMETRO_DO_MEU_GRUPO, textoDoVazioDaAba, tiposParaBuscar, visaoDoParametro,
+  type AbaDoMural, ABAS_DO_MURAL, abaDoParametro, abaDoTipo, carregarMuralDaAba, filtroNaAba, opcoesDoTipoNaAba, PARAMETRO_DO_MEU_GRUPO, textoDoVazioDaAba, tiposParaBuscar, visaoDoParametro,
 } from '../../dominio/muralEmAbas';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -278,7 +278,7 @@ export default function ComunidadeAluno() {
                 {/* Rótulo visível, como o da busca: os dois controles ficam na mesma altura (o mesmo da barra do treinador). */}
                 <Escolha<AbaDoMural> rotulo="Publicações" valor={abaDoMural} aoMudar={setAbaDoMural} opcoes={[...ABAS_DO_MURAL]} />
                 <View style={estilos.buscaDaLinha}>
-                  <BarraDoMural aba={abaDoMural} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={false}
+                  <BarraDoMural opcoesDoTipo={opcoesDoTipoNaAba(abaDoMural)} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={false}
                     depois={config.dados && publica ? (
                       <View style={estilos.acaoDaLinha}>
                         <Botao rotulo="Nova publicação" tipo="primario" Icone={Plus} aoTocar={() => setCompondo(true)} />
@@ -310,7 +310,7 @@ export default function ComunidadeAluno() {
               {/* Avisos | Alunos (C39) numa linha própria, depois do grupo (o escopo): o segmento na largura toda lê como a
                   divisão do conteúdo e não espreme a linha do grupo com o botão em 390 px. */}
               <Escolha<AbaDoMural> descricao="Publicações" distribuida={!largo} valor={abaDoMural} aoMudar={setAbaDoMural} opcoes={[...ABAS_DO_MURAL]} />
-              <BarraDoMural aba={abaDoMural} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={false} />
+              <BarraDoMural opcoesDoTipo={opcoesDoTipoNaAba(abaDoMural)} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={false} />
               {feed}
             </View>
           ) : null}

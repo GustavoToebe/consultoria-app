@@ -130,7 +130,7 @@ test.describe('capturas da Comunidade do aluno', () => {
     }
   }
 
-  // Comparação: o Mural do treinador (o mesmo `MuralComLateral`) nas mesmas larguras e temas.
+  // Comparação: o Mural do treinador nas mesmas larguras e temas.
   for (const largura of [1280, 1920, 3440]) for (const tema of ['ESCURO', 'CLARO'] as const) {
     test(`Mural do treinador em ${largura} px, ${tema}`, async ({ page }) => {
       await preparar(page, largura, largura === 3440 ? 1440 : largura === 1920 ? 1080 : 720, tema, false, TREINADOR.id);
@@ -140,7 +140,7 @@ test.describe('capturas da Comunidade do aluno', () => {
         'GET /comunidade/aulas': { corpo: [] },
         'GET /comunidade/configuracao': { corpo: { alunosPublicam: true, alunosAnexamFotos: false } },
         'GET /comunidade/pods': { corpo: [] },
-        'GET /comunidade/mural': (p, route) => json(route, pagina([AVISO, ...POSTS].filter((x) => x.tipo === p.busca.get('tipo')))),
+        'GET /comunidade/mural': (p, route) => json(route, pagina([AVISO, ...POSTS].filter((x) => p.busca.getAll('tipo').includes(x.tipo)))),
       });
       await page.goto('/treinador/comunidade?aba=mural');
       await expect(page.getByText(AVISO.texto).first()).toBeVisible();
