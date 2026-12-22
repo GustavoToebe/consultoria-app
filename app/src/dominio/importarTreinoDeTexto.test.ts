@@ -1,6 +1,6 @@
 import type { ConteudoTreino, Serie } from '../api/tipos';
 import {
-  descreverSeries, lerTreinoDeTexto, modoDeTrazer, rotuloDeTrazer, textoDoResumo, trazerParaOEditor,
+  descreverSeries, lerTreinoDeTexto, modoDeTrazer, textoDoResumo, trazerParaOEditor,
   type ExercicioDaBibliotecaParaTexto,
 } from './importarTreinoDeTexto';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
@@ -435,7 +435,6 @@ describe('trazer para o editor', () => {
   test('plano sem exercício: substitui (e o objetivo fica)', () => {
     expect(modoDeTrazer(vazio)).toBe('SUBSTITUIR');
     expect(modoDeTrazer(comSessaoVazia)).toBe('SUBSTITUIR');
-    expect(rotuloDeTrazer(vazio)).toBe('Trazer para o editor');
     const novo = trazerParaOEditor(comSessaoVazia, lidas);
     expect(novo.sessoes).toEqual(lidas);
     expect(novo.objetivo).toBe('Meu objetivo');
@@ -443,15 +442,26 @@ describe('trazer para o editor', () => {
 
   test('plano com exercício: acrescenta ao fim', () => {
     expect(modoDeTrazer(comExercicio)).toBe('ADICIONAR');
-    expect(rotuloDeTrazer(comExercicio)).toBe('Adicionar ao plano');
     const novo = trazerParaOEditor(comExercicio, lidas);
     expect(novo.sessoes).toHaveLength(2);
     expect(novo.sessoes[0]).toBe(comExercicio.sessoes[0]);
   });
 
+  test('dia de treino: os exercícios lidos entram no fim da sessão, sem trocar os que ela tem', () => {
+    const novo = trazerParaOEditor(comExercicio, ler('Treino X\nPuxada frontal aberta\n3x8 - WS\nTreino Y\nAgachamento livre\n3x8').sessoes, true);
+    expect(novo.sessoes).toHaveLength(1);
+    expect(novo.sessoes[0]).toMatchObject({ uid: lidas[0].uid, nome: lidas[0].nome });
+    expect(novo.sessoes[0].exercicios.map((e) => e.nome)).toEqual([...lidas[0].exercicios.map((e) => e.nome), 'Puxada frontal aberta']);
+    expect(trazerParaOEditor(comSessaoVazia, lidas, true).sessoes).toEqual(lidas.slice(0, 1));
+  });
+
+  test('todas as linhas que não viraram nada aparecem', () => {
+    expect(ler(`${'3x8 - WS\n'.repeat(12)}Agachamento livre\n3x8`).ignoradas).toHaveLength(12);
+  });
+
   test('textos da prévia', () => {
-    expect(textoDoResumo({ divisoes: 1, exercicios: 1, series: 1, semBiblioteca: 0, semSeries: 0 })).toBe('1 divisão · 1 exercício · 1 série pronta');
-    expect(textoDoResumo(ler(FORMATO_2).resumo)).toBe('1 divisão · 5 exercícios · 15 séries prontas');
+    expect(textoDoResumo({ sessoes: 1, exercicios: 1 })).toBe('1 sessão · 1 exercício');
+    expect(textoDoResumo({ sessoes: 3, exercicios: 14 })).toBe('3 sessões · 14 exercícios');
     const supino = lidas[0].exercicios[0].series;
     expect(descreverSeries(supino, CONFIGURACAO_PADRAO)).toBe('2× FS 3 a 5 · 1× WS 8 (RIR 0) · 1× Top set 6 a 8 (RIR 0) · 1× Back off 8 a 12 (RIR 0)');
     expect(descreverSeries([], CONFIGURACAO_PADRAO)).toBe('sem séries');

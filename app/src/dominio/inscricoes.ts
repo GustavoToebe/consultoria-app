@@ -1008,9 +1008,10 @@ export function errosDoCadastroManual(d: CadastroManual): Record<string, string>
 }
 
 /** O corpo do `POST /inscricoes`: aparado, vazio vira nulo; responsável fora da lista da equipe = quem cadastra (nulo). */
-export function corpoDoCadastroManual(d: CadastroManual, equipe: readonly { id: string }[]): CriarInscricaoManualRequest {
+export function corpoDoCadastroManual(d: CadastroManual, equipe: readonly { id: string }[], pedidoId: string): CriarInscricaoManualRequest {
   const texto = (v: string) => v.trim() || null;
   return {
+    pedidoId,
     nome: d.nome.trim(),
     whatsapp: d.whatsapp.trim(),
     email: texto(d.email),

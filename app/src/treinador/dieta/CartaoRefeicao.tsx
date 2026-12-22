@@ -1,4 +1,4 @@
-import { Apple, ArrowLeft, ArrowLeftToLine, ArrowRight, Ellipsis, NotebookTabs, Split, Trash2, TriangleAlert, UtensilsCrossed } from 'lucide-react-native';
+import { Apple, ArrowLeft, ArrowLeftToLine, ArrowRight, ArrowUpDown, Ellipsis, NotebookTabs, Split, Trash2, TriangleAlert, UtensilsCrossed } from 'lucide-react-native';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -24,7 +24,7 @@ import {
 import { corDaRefeicao } from '../../dominio/corDaSerie';
 import { substituir } from '../../dominio/editorTreino';
 import { proximaSelecao } from '../../dominio/inspetorDoTreino';
-import { abaComProblema, chaveDosProblemas } from '../../dominio/opcoesDaRefeicao';
+import { abaComProblema, chaveDosProblemas, tituloDaOpcao } from '../../dominio/opcoesDaRefeicao';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import {
   OBSERVACAO_DA_REFEICAO_MAXIMO,
@@ -137,6 +137,9 @@ interface Props {
   /** O aviso é do alimento removido: fica depois da opção aberta, perto da lista (o da opção fica acima dela). */
   avisoDoAlimento?: boolean;
   aoMover: (delta: -1 | 1) => void;
+  /** "Mover para…" do ⋯: o mesmo soltar do arraste; `nomes` diz quem está em cada posição. */
+  aoMoverPara?: (para: number) => void;
+  nomes?: readonly string[];
   /** Lixeira no cabeçalho; sem ele, a refeição não se remove (modelo de uma refeição só). */
   aoRemover?: () => void;
   aoSalvarModelo?: () => void;
@@ -219,7 +222,7 @@ export function CartaoRefeicao(p: Props) {
   const opcaoA = r.opcoes[0];
   // Arrastar (18/11): subir e descer a refeição saíram da faixa e foram para o ⋯ ("Mover para cima/baixo").
   const [menu, setMenu] = useState(false);
-  const acoesDaRefeicao = acoesDeMover({ nome: titulo, posicao: p.posicao, total: p.total, aoMover: p.aoMover });
+  const acoesDaRefeicao = acoesDeMover({ nome: titulo, posicao: p.posicao, total: p.total, aoMover: p.aoMover, aoMoverPara: p.aoMoverPara, nomes: p.nomes });
   // Subtotal da refeição (C66): a opção A, a que entra no "Total do dia", também com a refeição aberta.
   const rotuloDoSubtotal = varias && opcaoA ? `Subtotal da refeição, ${opcaoNaFrase(opcaoA.rotulo)}` : 'Subtotal da refeição';
   // O leitor ouve uma frase só (rótulo e os quatro valores por extenso); o que se vê fica escondido dele.
@@ -319,6 +322,9 @@ export function CartaoRefeicao(p: Props) {
       Icone: ArrowRight, desabilitado: ultima, aoTocar: () => moverPeloMenu(aberta, indiceAberto + 1) },
     { rotulo: padrao ? 'Tornar Opção A' : 'Tornar a primeira opção', detalhe: primeira ? (padrao ? 'Já é a Opção A.' : 'Já é a primeira opção.') : 'Vai para o primeiro lugar e conta no total do dia.',
       Icone: ArrowLeftToLine, desabilitado: primeira, aoTocar: () => moverPeloMenu(aberta, 0) },
+    // Montada aqui, e não pelo `acaoMoverPara`: o `moverPeloMenu` usa refs, que o lint não deixa passar a uma função no render.
+    { rotulo: 'Mover para…', detalhe: 'Escolher a posição na lista.', Icone: ArrowUpDown, aoTocar: () => undefined,
+      opcoes: r.opcoes.map((o, i) => ({ rotulo: `Posição ${i + 1}`, detalhe: o === aberta ? 'Posição atual' : `Agora: ${tituloDaOpcao(o)}`, desabilitado: o === aberta, aoTocar: () => moverPeloMenu(aberta, i) })) },
     { rotulo: 'Excluir opção', detalhe: 'Dá para desfazer logo depois.', Icone: Trash2, perigo: true,
       aoTocar: () => (aberta.itens.length ? setConfirmarExclusao(aberta) : excluirOpcao(aberta)) },
   ] : [];

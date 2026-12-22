@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -108,6 +109,13 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
         return m;
     }
 
+    /** Corpo do cadastro manual: cada chamada é um pedido novo. */
+    private static Map<String, Object> manual(Object... pares) {
+        Map<String, Object> m = mapa(pares);
+        m.put("pedidoId", UUID.randomUUID().toString());
+        return m;
+    }
+
     private static String hoje() {
         return LocalDate.now(Fuso.BRASILIA).toString();
     }
@@ -116,7 +124,7 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void cadastroManualCompletoEMinimoComNotaDuplicidadeEAuditoriaSemDadoPessoal() throws Exception {
-        JsonNode completo = api.post("/inscricoes", admin, mapa("nome", "  Pessoa Fictícia Manual  ", "whatsapp", "11987654321",
+        JsonNode completo = api.post("/inscricoes", admin, manual("nome", "  Pessoa Fictícia Manual  ", "whatsapp", "11987654321",
                 "email", "manual@exemplo.invalid", "instagram", "@pessoa.ficticia", "origem", "INSTAGRAM",
                 "situacaoInicial", "EM_CONTATO", "objetivo", "Objetivo fictício", "notaInicial", "Nota fictícia"), 201);
         assertThat(completo.path("nome").asString()).isEqualTo("Pessoa Fictícia Manual");
@@ -133,7 +141,7 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
         assertThat(tipos(completo)).containsExactly("CRIADA");
         assertThat(completo.path("eventos").get(0).path("detalhe").asString()).isEqualTo("Cadastrado manualmente");
 
-        JsonNode minimo = api.post("/inscricoes", admin, mapa("nome", "Zé", "whatsapp", "(11) 98765-4321", "email", ""), 201);
+        JsonNode minimo = api.post("/inscricoes", admin, manual("nome", "Zé", "whatsapp", "(11) 98765-4321", "email", ""), 201);
         assertThat(minimo.path("situacao").asString()).isEqualTo("NOVA");
         assertThat(minimo.path("email").isNull()).isTrue();
         assertThat(minimo.path("notas").size()).isZero();
@@ -149,19 +157,54 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
     @Test
     void cadastroManualRecusaCamposInvalidosResponsavelDeForaEPerfilSemAlterar() throws Exception {
         JsonNode outro = api.novoTreinador();
-        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321",
+        api.post("/inscricoes", admin, manual("nome", "Pessoa Fictícia", "whatsapp", "11987654321",
                 "responsavelId", usuarioId(outro)), 404);
-        api.post("/inscricoes", admin, mapa("nome", " A ", "whatsapp", "11987654321"), 422);
-        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "situacaoInicial", "ACEITA"), 422);
-        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "instagram", "não vale!"), 422);
-        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "123"), 400);
-        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "email", "sem-arroba"), 400);
-        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "notaInicial", "a".repeat(1001)), 400);
+        api.post("/inscricoes", admin, manual("nome", " A ", "whatsapp", "11987654321"), 422);
+        api.post("/inscricoes", admin, manual("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "situacaoInicial", "ACEITA"), 422);
+        api.post("/inscricoes", admin, manual("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "instagram", "não vale!"), 422);
+        api.post("/inscricoes", admin, manual("nome", "Pessoa Fictícia", "whatsapp", "123"), 400);
+        api.post("/inscricoes", admin, manual("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "email", "sem-arroba"), 400);
+        api.post("/inscricoes", admin, manual("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "notaInicial", "a".repeat(1001)), 400);
         assertThat(api.get("/inscricoes?situacao=TODAS", admin, 200).path("total").asLong()).isZero();
         assertThat(api.get("/inscricoes?situacao=TODAS", outro, 200).path("total").asLong()).isZero();
 
         perfil(admin, "Nutricionista");
-        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321"), 403);
+        api.post("/inscricoes", admin, manual("nome", "Pessoa Fictícia", "whatsapp", "11987654321"), 403);
+    }
+
+    @Test
+    void reenvioDoMesmoPedidoDevolveAMesmaInscricaoSemDuplicar() throws Exception {
+        Map<String, Object> pedido = manual("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "notaInicial", "Nota fictícia");
+        JsonNode primeira = api.post("/inscricoes", admin, pedido, 201);
+        JsonNode segunda = api.post("/inscricoes", admin, pedido, 200);
+        assertThat(segunda.path("id").asString()).isEqualTo(primeira.path("id").asString());
+        assertThat(segunda.path("notas").size()).isEqualTo(1);
+        assertThat(api.get("/inscricoes?situacao=TODAS", admin, 200).path("total").asLong()).isEqualTo(1);
+        assertThat(banco.queryForObject("select count(*) from auditoria where consultoria_id = ? and acao = 'INSCRICAO_CRIADA_MANUAL'",
+                Integer.class, consultoriaDe(admin))).isEqualTo(1);
+        // O mesmo identificador em outra consultoria é outro cadastro.
+        JsonNode outra = api.post("/inscricoes", api.novoTreinador(), pedido, 201);
+        assertThat(outra.path("id").asString()).isNotEqualTo(primeira.path("id").asString());
+        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321"), 400);
+    }
+
+    @Test
+    void perfilSoOsPropriosCadastraParaSiSemVerOAlunoDeOutroResponsavel() throws Exception {
+        String email = ApiDeTeste.emailUnico("interessada");
+        api.post("/alunos", admin, Map.of("nome", "Aluna Alheia Fictícia", "email", email, "responsavelId", usuarioId(admin)), 200);
+        JsonNode perfilTravado = api.post("/perfis", admin, Map.of("nome", "Vendas travado fictício", "soAlunosProprios", true,
+                "permissoes", Set.of("INSCRICAO_LER", "INSCRICAO_ALTERAR", "ALUNO_LER")), 200);
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfilTravado.path("id").asString()), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+
+        JsonNode criada = api.post("/inscricoes", travado,
+                manual("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "email", email), 201);
+        assertThat(criada.path("responsavelId").asString()).isEqualTo(usuarioId(travado));
+        assertThat(criada.path("duplicidade").path("alunoExistente").asBoolean()).isTrue();
+        assertThat(criada.path("duplicidade").path("alunoId").isNull()).isTrue();
+        api.get("/inscricoes/" + criada.path("id").asString(), travado, 200);
     }
 
     // ---- formulário público ----
@@ -672,6 +715,8 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
         JsonNode item = api.get("/alunos/" + alunoId + "/exportacao", admin, 200).path("inscricao").path("itens").get(0);
         assertThat(item.path("interesse").asString()).isEqualTo("TREINO");
         assertThat(item.path("origemInformada").asString()).isEqualTo("GOOGLE");
+        assertThat(item.path("origemCadastro").asString()).isEqualTo("LINK_PUBLICO");
+        assertThat(item.has("criadaPorNome")).isFalse();
         assertThat(item.path("proposta").path("planoNome").asString()).isEqualTo("Plano Fictício");
         assertThat(item.path("proposta").path("valorCentavos").asLong()).isEqualTo(20000);
 

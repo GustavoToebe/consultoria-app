@@ -12,6 +12,7 @@ import {
   LIMITES_INSCRICAO,
   OPCOES_ORIGEM,
 } from '../../dominio/inscricoes';
+import { novoUid } from '../../dominio/uid';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -44,6 +45,8 @@ export function FolhaNovoInteressado({ responsaveis, euId, aoFechar, aoCriar }: 
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [saindo, setSaindo] = useState(false);
+  // Um por folha aberta: se a resposta se perder, tentar de novo devolve o que já foi cadastrado.
+  const [pedidoId] = useState(novoUid);
   const nome = useRef<TextInput>(null);
   const whatsapp = useRef<TextInput>(null);
   const email = useRef<TextInput>(null);
@@ -78,7 +81,7 @@ export function FolhaNovoInteressado({ responsaveis, euId, aoFechar, aoCriar }: 
       return;
     }
     setSalvando(true);
-    criarInscricaoManual(corpoDoCadastroManual(d, responsaveis)).then(
+    criarInscricaoManual(corpoDoCadastroManual(d, responsaveis, pedidoId)).then(
       (criada) => {
         avisar('Interessado cadastrado.', 'sucesso');
         aoCriar(criada.id);

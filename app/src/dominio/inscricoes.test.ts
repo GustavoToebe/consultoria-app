@@ -690,11 +690,12 @@ describe('cadastro manual', () => {
   });
 
   it('o corpo vai aparado, com vazio como nulo e o responsável só se for da equipe', () => {
-    expect(corpoDoCadastroManual(completo, [{ id: 'u-1' }])).toEqual({
+    expect(corpoDoCadastroManual(completo, [{ id: 'u-1' }], 'p-1')).toEqual({
+      pedidoId: 'p-1',
       nome: 'Pessoa Fictícia', whatsapp: '(11) 98765-4321', email: null, instagram: null, origem: null, responsavelId: 'u-1',
       situacaoInicial: 'NOVA', objetivo: null, notaInicial: null,
     });
-    expect(corpoDoCadastroManual(completo, []).responsavelId).toBeNull();
+    expect(corpoDoCadastroManual(completo, [], 'p-1').responsavelId).toBeNull();
   });
 
   it('o histórico diz que o cadastro foi manual', () => {

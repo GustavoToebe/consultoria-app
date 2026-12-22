@@ -158,13 +158,13 @@ public class InscricaoController {
                 atividadeAte, questionarioId));
     }
 
-    /** Cadastro à mão de um interessado que chegou fora do link. */
+    /** Cadastro à mão de um interessado que chegou fora do link. 201; o mesmo {@code pedidoId} de novo devolve o mesmo, em 200. */
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_ALTERAR')")
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public InscricaoDetalhe criar(@AuthenticationPrincipal UsuarioAutenticado eu,
-                                  @RequestBody @Valid CriarInscricaoManualRequest request) {
-        return inscricoes.criarManual(request, eu.usuarioId());
+    public ResponseEntity<InscricaoDetalhe> criar(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                  @RequestBody @Valid CriarInscricaoManualRequest request) {
+        var r = inscricoes.criarManual(request, eu.usuarioId());
+        return ResponseEntity.status(r.nova() ? HttpStatus.CREATED : HttpStatus.OK).body(r.inscricao());
     }
 
     /** Período em dias de Brasília ({@code de}/{@code ate}, até 366 dias; sem eles, os últimos 30). */

@@ -364,6 +364,10 @@ public class InscricaoService {
 
     // ---- Fila da equipe ----
 
+    /** O que {@link #criarManual} fez: {@code nova} é 201; o mesmo pedido de novo é 200 com a mesma inscrição. */
+    public record Cadastrada(InscricaoDetalhe inscricao, boolean nova) {
+    }
+
     @Transactional(readOnly = true)
     public InscricaoDetalhe detalhe(UUID id) {
         return detalhes.detalhe(buscar(id));
@@ -373,10 +377,14 @@ public class InscricaoService {
      * Cadastro à mão de quem chegou fora do link (Direct, WhatsApp, indicação presencial). Normaliza como o envio
      * público, sem formulário, ciência nem teto diário (o teto é da página aberta ao mundo). Sem {@code responsavelId}
      * fica com quem cadastrou, se for membro ativo; informado, precisa ser (404). Duplicidade só é avisada no detalhe.
+     * O mesmo {@code pedidoId} de novo devolve o que já foi cadastrado, sem gravar nem auditar.
      */
     @Transactional
-    @Auditar(acao = "INSCRICAO_CRIADA_MANUAL", entidade = "INSCRICAO", resumo = "Cadastrou um interessado manualmente.")
-    public InscricaoDetalhe criarManual(CriarInscricaoManualRequest r, UUID quem) {
+    public Cadastrada criarManual(CriarInscricaoManualRequest r, UUID quem) {
+        // A trava vem antes da consulta do pedido: de dois envios iguais ao mesmo tempo, o segundo espera e recebe o do primeiro.
+        consultorias.travar(TenantContext.get());
+        var repetida = inscricoes.findByPedidoId(r.pedidoId());
+        if (repetida.isPresent()) return new Cadastrada(detalhes.detalhe(repetida.get()), false);
         String nome = r.nome().trim();
         if (nome.length() < 2) throw invalido("nome", "Informe o nome com pelo menos 2 letras.");
         SituacaoInscricao etapa = r.situacaoInicial() == null ? SituacaoInscricao.NOVA : r.situacaoInicial();
@@ -388,14 +396,15 @@ public class InscricaoService {
         Inscricao nova = new Inscricao(nome, Formatos.telefone(r.whatsapp()), Buscas.opcional(r.email()),
                 Buscas.opcional(r.objetivo()), null, null, responsavel, null);
         nova.informarInstagram(instagramDaInscricao(r.instagram()));
-        nova.cadastradaManualmente(quem);
+        nova.cadastradaManualmente(quem, r.pedidoId());
         if (r.origem() != null) nova.alterarOrigem(r.origem());
         if (etapa != nova.getSituacao()) nova.alterarSituacao(etapa);
         Inscricao gravada = inscricoes.saveAndFlush(nova);
         historico.registrar(gravada, TipoEvento.CRIADA, null, null, "Cadastrado manualmente", quem);
         String nota = Buscas.opcional(r.notaInicial());
         if (nota != null) notas.saveAndFlush(new InscricaoNota(gravada.getId(), quem, nota));
-        return detalhes.detalhe(gravada);
+        auditoria.registrarEvento("INSCRICAO_CRIADA_MANUAL", "INSCRICAO", gravada.getId(), "Cadastrou um interessado manualmente.");
+        return new Cadastrada(detalhes.detalhe(gravada), true);
     }
 
     /**

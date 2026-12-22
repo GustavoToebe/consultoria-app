@@ -1,8 +1,8 @@
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
 import { normalizarDieta } from './dieta';
 import {
-  lerDietaDeTexto, modoDeTrazerDieta, quantidadeNaPrevia, REFEICOES_POR_SECAO, refeicoesQueCabem, rotuloDeTrazerDieta,
-  textoDoResumoDaDieta, trazerDietaDeTexto,
+  comSubstitutosDaObservacao, lerDietaDeTexto, ligarAlimento, modoDeTrazerDieta, procuradorDeAlimento, REFEICOES_POR_SECAO, refeicoesQueCabem,
+  textoDoResumoDaDieta, trazerDietaLida, variacoesQueCabem,
 } from './importarDietaDeTexto';
 
 // O uid novo sai do expo-crypto, que no Jest não gera nada: contador no lugar.
@@ -82,22 +82,23 @@ Clara de ovo 4 un`;
       ['Arroz branco', 150, 'g', 'al-arroz'],
       ['Feijão carioca', 80, 'g', null],
       ['Frango grelhado', 120, 'g', null],
-      ['Salada verde à vontade', null, 'g', null],
+      ['Salada verde', null, 'g', null],
     ]);
-    expect(itensDe(almoco)[2].observacao).toBe('Ou: Tilápia 150 g');
+    expect(itensDe(almoco)[3].observacao).toBe('à vontade');
+    // O "ou" com quantidade vira substituto de verdade (sem somar), não texto na observação.
+    expect(itensDe(almoco)[2]).toMatchObject({ observacao: null, substitutos: [{ alimentoId: null, nome: 'Tilápia', quantidade: 150, unidade: 'g' }] });
     expect(itensDe(lanche).map(resumoDoItem)).toEqual([['banana', 90, 'g', null], ['Iogurte natural', 170, 'ml', null]]);
     expect(itensDe(lanche)[0].observacao).toBe('1 un');
-    expect(itensDe(lanche)[1].observacao).toBe('Ou: Leite desnatado 200 ml');
+    expect(itensDe(lanche)[1].substitutos).toMatchObject([{ nome: 'Leite desnatado', quantidade: 200, unidade: 'ml' }]);
     expect(itensDe(jantar).map(resumoDoItem)).toEqual([['Batata doce', 1500, 'g', null], ['Ovo', 150, 'g', 'al-ovo']]);
-    expect(itensDe(jantar)[1].observacao).toBe('3 un. Ou: Clara de ovo 4 un');
+    expect(itensDe(jantar)[1]).toMatchObject({ observacao: '3 un', substitutos: [{ nome: 'Clara de ovo', quantidade: 4, unidade: 'un' }] });
     expect(l.resumo).toMatchObject({ refeicoes: 4, alimentos: 12, semVinculo: 8, semQuantidade: 3 });
-    expect(textoDoResumoDaDieta(l.resumo)).toBe('4 refeições · 12 alimentos · 8 sem vínculo');
-    expect(l.avisos).toEqual(expect.arrayContaining([
-      expect.stringContaining('3 alimentos foram lidos como substituição'),
-      expect.stringContaining('3 alimentos ficaram sem quantidade'),
-    ]));
-    // O cabeçalho do documento (antes da 1ª refeição) não aparece nem como ignorado.
-    expect(l.ignoradas).toEqual([]);
+    expect(textoDoResumoDaDieta(l.resumo)).toBe('4 refeições · 12 alimentos');
+    // Substituto e falta de quantidade aparecem no próprio item da conferência, não como aviso.
+    expect(l.avisos).toEqual([]);
+    // O cabeçalho do documento (antes da 1ª refeição) aparece no "Não reconhecido": nada some calado.
+    expect(l.ignoradas).toEqual(['Plano alimentar - Aluna Fictícia', 'Objetivo: definição']);
+    expect(l.origens[itensDe(cafe)[1].uid]).toEqual({ termo: 'ovos', medida: null });
   });
 
   it('nunca inventa quantidade: medida caseira sem peso fica vazia, e "(10 g)" vale', () => {
@@ -126,11 +127,15 @@ Clara de ovo 4 un`;
     ]);
   });
 
-  it('refeição sem alimento sai com aviso; texto sem refeição não traz nada', () => {
+  it('refeição sem alimento sai com aviso; só a lista de alimentos entra numa refeição só, com aviso', () => {
     const l = ler('Ceia\nObs: só se tiver fome\nJantar\nArroz branco 100 g');
     expect(l.refeicoes.map((r) => r.nome)).toEqual(['Jantar']);
     expect(l.avisos).toContain('“Ceia” ficou de fora: nenhum alimento reconhecido nela.');
-    expect(ler('arroz 100 g\nfeijão 80 g').resumo.refeicoes).toBe(0);
+    const lista = ler('arroz 100 g\nfeijão 80 g');
+    expect(lista.refeicoes.map((r) => [r.nome, itensDe(r).length])).toEqual([['Refeição 1', 2]]);
+    expect(lista.avisos[0]).toContain('não diz de qual refeição');
+    // Texto que não é dieta continua sem trazer nada.
+    expect(ler('Bom dia, tudo bem?\nAté amanhã').resumo.refeicoes).toBe(0);
   });
 
   it('horário inválido fica em branco com aviso; "Almoço: 150 g arroz" abre a refeição com o alimento', () => {
@@ -182,7 +187,7 @@ Paçoca 1 Unidade(s) pequena(s) (20 g)`;
     expect(itensDe(l.refeicoes[1])[1].nome).toBe('Abacaxi, cru');
     expect(itensDe(l.refeicoes[2])[0]).toMatchObject({ nome: 'Paçoca', quantidade: 20, observacao: '1 Unidade(s) pequena(s)' });
     expect(l.avisos.some((a) => a.includes('borda'))).toBe(true);
-    expect(l.ignoradas).toEqual([]);
+    expect(l.ignoradas).toEqual(['Plano Fictício 01']);
   });
 
   // "Sugestão de plano alimentar": identificação, macros do dia, refeições com kcal por item, orientações, suplementação e peso.
@@ -257,6 +262,58 @@ Equipe Fictícia  ·  01/12/2026`;
   });
 });
 
+describe('lerDietaDeTexto: quantidade, medida caseira e substituto', () => {
+  const COM_MEDIDA = [
+    ...BIBLIOTECA,
+    alimento('al-pao', 'Pão', { kcal: 250, medidasCaseiras: [{ nome: 'fatia', quantidade: 25 }] }),
+    alimento('al-maca', 'Maçã', { kcal: 56, gramasPorUnidade: 130 }),
+    alimento('al-banana', 'Banana', { kcal: 98, gramasPorUnidade: 70 }),
+  ];
+  const itens = (texto: string, biblioteca = COM_MEDIDA) => itensDe(lerDietaDeTexto(`Almoço\n${texto}`, biblioteca).refeicoes[0]);
+
+  it('"2 fatias de pão": o peso vem da medida do alimento na biblioteca; sem a medida lá, a quantidade fica vazia', () => {
+    expect(itens('2 fatias de pão')[0]).toMatchObject({ alimentoId: 'al-pao', quantidade: 50, unidade: 'g', medidaCaseira: 'fatia', medidaCaseiraQtd: 2, kcal: 125, observacao: null });
+    expect(itens('2 fatias de pão', BIBLIOTECA)[0]).toMatchObject({ alimentoId: null, nome: 'pão', quantidade: null, observacao: '2 fatias' });
+    expect(itens('3 conchas de pão')[0]).toMatchObject({ alimentoId: 'al-pao', quantidade: null, kcal: null, observacao: '3 conchas' });
+  });
+
+  it('"1 banana ou 1 maçã": a maçã é substituta da banana, com os valores dela e sem somar', () => {
+    const [banana, ...resto] = itens('1 banana ou 1 maçã');
+    expect(resto).toEqual([]);
+    expect(banana).toMatchObject({ alimentoId: 'al-banana', quantidade: 1, unidade: 'un', kcal: 68.6 });
+    expect(banana.substitutos).toEqual([expect.objectContaining({ alimentoId: 'al-maca', nome: 'Maçã', quantidade: 1, unidade: 'un', kcal: 72.8 })]);
+  });
+
+  it('"pode trocar por": com quantidade vira substituto; sem ela fica na observação, nunca com um número inventado', () => {
+    expect(itens('Frango 120 g (pode trocar por tilápia 150 g)')[0]).toMatchObject({ nome: 'Frango', quantidade: 120, substitutos: [{ nome: 'tilápia', quantidade: 150 }] });
+    const [frango] = itens('Frango 120 g\nPode substituir por tilápia');
+    expect(frango.observacao).toBe('Ou: tilápia');
+    expect(frango.substitutos).toBeUndefined();
+  });
+
+  it('"à vontade" e número sem unidade não viram quantidade: ficam na observação', () => {
+    expect(itens('frango à vontade')[0]).toMatchObject({ nome: 'frango', quantidade: null, observacao: 'à vontade' });
+    expect(itens('150 arroz branco')[0]).toMatchObject({ alimentoId: 'al-arroz', quantidade: null, kcal: null, observacao: '150 (sem unidade no texto)' });
+    expect(itens('Arroz branco 150')[0]).toMatchObject({ alimentoId: 'al-arroz', quantidade: null, observacao: '150 (sem unidade no texto)' });
+  });
+
+  it('mostra todas as linhas que não viraram nada, sem teto', () => {
+    const l = ler(`${Array.from({ length: 12 }, (_, i) => `Cabeçalho fictício número ${String.fromCharCode(65 + i)}`).join('\n')}\nAlmoço\nArroz branco 100 g\n???`);
+    expect(l.ignoradas).toHaveLength(13);
+  });
+
+  it('ligar na conferência aplica a medida escrita que a biblioteca conhece', () => {
+    const [pao] = itens('2 fatias de pão', BIBLIOTECA);
+    expect(ligarAlimento(pao, COM_MEDIDA.find((a) => a.id === 'al-pao')!, '2 fatias')).toMatchObject({ alimentoId: 'al-pao', quantidade: 50, medidaCaseiraQtd: 2, observacao: null, kcal: 125 });
+  });
+
+  it('o "Ou: …" que a API guarda na observação do arquivo também vira substituto', () => {
+    const [arroz] = itens('Arroz branco 100 g');
+    const r = comSubstitutosDaObservacao({ ...arroz, observacao: '4 colheres. Ou: Maçã 100 g · Batata doce' }, procuradorDeAlimento(COM_MEDIDA));
+    expect(r).toMatchObject({ observacao: '4 colheres. Ou: Batata doce', substitutos: [{ alimentoId: 'al-maca', quantidade: 100, kcal: 56 }] });
+  });
+});
+
 describe('trazer para o editor', () => {
   const comRefeicao = (): ConteudoDieta => ({
     ...normalizarDieta(null),
@@ -268,9 +325,8 @@ describe('trazer para o editor', () => {
 
   it('plano vazio: substitui (e a água entra só onde não havia)', () => {
     const vazio = normalizarDieta(null);
-    expect(modoDeTrazerDieta(vazio, lida)).toBe('SUBSTITUIR');
-    expect(rotuloDeTrazerDieta(vazio, lida)).toBe('Trazer para o editor');
-    const novo = trazerDietaDeTexto(vazio, lida, null);
+    expect(modoDeTrazerDieta(vazio)).toBe('SUBSTITUIR');
+    const novo = trazerDietaLida(vazio, lida, null);
     expect(novo.refeicoes.map((r) => r.nome)).toEqual(['Almoço']);
     expect(novo.aguaLitros).toBe(2);
     expect(novo.orientacoes).toEqual([{ titulo: 'Orientações', texto: 'Beba água' }]);
@@ -278,8 +334,8 @@ describe('trazer para o editor', () => {
 
   it('plano com alimento: acrescenta ao fim da seção aberta, com uid novo, sem trocar a água', () => {
     const atual = comRefeicao();
-    expect(rotuloDeTrazerDieta(atual, lida)).toBe('Adicionar ao plano');
-    const novo = trazerDietaDeTexto(atual, lida, null);
+    expect(modoDeTrazerDieta(atual)).toBe('ADICIONAR');
+    const novo = trazerDietaLida(atual, lida, null);
     expect(novo.refeicoes.map((r) => r.nome)).toEqual(['Antiga', 'Almoço']);
     expect(novo.refeicoes[1].uid).not.toBe(lida.refeicoes[0].uid);
     expect(novo.aguaLitros).toBe(3);
@@ -290,20 +346,22 @@ describe('trazer para o editor', () => {
     expect(refeicoesQueCabem(11, lida)).toBe(1);
     expect(refeicoesQueCabem(12, lida)).toBe(0);
     const atual = { ...comRefeicao(), refeicoes: Array.from({ length: 12 }, (_, i) => ({ ...comRefeicao().refeicoes[0], uid: `r${i}` })) };
-    expect(trazerDietaDeTexto(atual, lida, null).refeicoes).toHaveLength(12);
+    expect(trazerDietaLida(atual, lida, null).refeicoes).toHaveLength(12);
   });
 
-  it('texto com variações num plano com alimento: troca as refeições do plano', () => {
+  it('variações num plano já montado entram depois, sem dia: nada do plano some', () => {
     const comVariacoes = ler('Segunda a sexta\nAlmoço\nArroz branco 100 g\nSábado e domingo\nJantar\nArroz branco 50 g');
-    const atual = comRefeicao();
-    expect(rotuloDeTrazerDieta(atual, comVariacoes)).toBe('Trocar as refeições do plano');
-    const novo = trazerDietaDeTexto(atual, comVariacoes, null);
+    const novo = trazerDietaLida(comRefeicao(), comVariacoes, null);
     expect(novo.refeicoes).toEqual([]);
-    expect(novo.variacoes.map((v) => v.dias)).toEqual([[1, 2, 3, 4, 5], [6, 7]]);
+    expect(novo.variacoes.map((v) => [v.dias, v.refeicoes.map((r) => r.nome)])).toEqual([[[1, 2, 3, 4, 5, 6, 7], ['Antiga']], [[], ['Almoço']], [[], ['Jantar']]]);
+    const cheia = { ...comRefeicao(), variacoes: Array.from({ length: 6 }, (_, i) => ({ uid: `v${i}`, rotulo: `V${i}`, dias: [], refeicoes: comRefeicao().refeicoes })), refeicoes: [] };
+    expect(variacoesQueCabem(cheia, comVariacoes)).toBe(1);
+    expect(trazerDietaLida(cheia, comVariacoes, 'v0').variacoes).toHaveLength(7);
   });
 
-  it('a quantidade da prévia', () => {
-    expect(quantidadeNaPrevia({ quantidade: 1.5, unidade: 'un' })).toBe('1,5 un');
-    expect(quantidadeNaPrevia({ quantidade: null, unidade: 'g' })).toBe('sem quantidade');
+  it('o objetivo do arquivo só entra onde o plano não tem', () => {
+    const doArquivo = { ...lida, objetivo: 'Do arquivo' };
+    expect(trazerDietaLida(normalizarDieta(null), doArquivo, null).objetivo).toBe('Do arquivo');
+    expect(trazerDietaLida({ ...comRefeicao(), objetivo: 'Meu' }, doArquivo, null).objetivo).toBe('Meu');
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Dicionário da consultoria no "Colar treino" e no "Colar dieta" (21/12, `colar-e-importar-treino-dieta-21-12.md` A1).
+ * Dicionário da consultoria no "Trazer pronto" do treino e da dieta (21/12, `colar-e-importar-treino-dieta-21-12.md` A1).
  * É o mesmo dicionário da importação assistida (`ImportacaoApelidoConsultoria`: termo escrito → nome na biblioteca). Regra
  * pura: transforma os apelidos que a API devolveu em "termo → item da biblioteca" já resolvido, que as duas leituras
  * consultam ANTES de marcar "sem vínculo". Termo que não acha um único item pelo nome ensinado fica de fora (nada é inventado).

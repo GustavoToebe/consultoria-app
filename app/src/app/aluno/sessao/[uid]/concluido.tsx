@@ -7,9 +7,10 @@ import type Svg from 'react-native-svg';
 
 import { ErroApi } from '../../../../api/cliente';
 import { useDescansoCorrendo } from '../../../../aluno/BarraDescanso';
-import { CartaoDoTreino, type DadosDoCartao } from '../../../../aluno/CartaoDoTreino';
+import { CartaoDoTreino, inicioDosTextosNaFoto, type DadosDoCartao } from '../../../../aluno/CartaoDoTreino';
 import { aparelhoComCamera } from '../../../../aluno/cartao/aparelhoComCamera';
 import { CarrosselDoCartao } from '../../../../aluno/cartao/CarrosselDoCartao';
+import { EscolhaDeLayout } from '../../../../aluno/cartao/EscolhaDeLayout';
 import { SeloSincronizacao } from '../../../../aluno/SeloSincronizacao';
 import { textoDoErroDoCartao } from '../../../../aluno/cartao/erroDoCartao';
 import { exportarCartao, modosDeSaida, pngDoCartao, SALVE_PELO_COMPARTILHAR, SEM_PERMISSAO_DA_GALERIA, type ModoDeSaida } from '../../../../aluno/cartao/exportarCartao';
@@ -21,32 +22,42 @@ import { EmojiDaComemoracao } from '../../../../aluno/comemoracao/EmojiDaComemor
 import { TelaDoAluno } from '../../../../aluno/TelaDoAluno';
 import { guardarAnexosDoTreino } from '../../../../comunidade/anexosDoTreino';
 import { enviarImagemAoMural } from '../../../../comunidade/fotosDoMural';
+import { useMapaDeTreinos } from '../../../../aluno/useMapaDeTreinos';
 import { caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
 import {
-  arranjoDaFotoComLista,
   dimensoesDoCartao,
   exerciciosDoCartao,
   fraseDoNumero,
   fraseDosRecordes,
-  inicioDoTexto,
-  modeloNaTela,
+  fundoNaTela,
+  fundosDisponiveis,
   numerosDoCartao,
   PRIVACIDADE_DO_CARTAO,
-  modelosDisponiveis,
   nomeDoArquivoDoCartao,
   recordesPorExercicio,
   ROTULO_DA_PROPORCAO,
   subtituloDoCartao,
   textoParaCopiar,
   tituloDoCartao,
-  usaFoto,
-  type ModeloDoCartao,
+  type FundoDoCartao,
   type Proporcao,
 } from '../../../../dominio/cartaoDoTreino';
 import { sessaoSoGuia } from '../../../../dominio/conclusaoComSeries';
 import { contagemDeSeries } from '../../../../dominio/conclusaoDoTreino';
 import { seloDaConclusao, textoDaDuracao } from '../../../../dominio/conclusaoNaTela';
 import { dataParaTela } from '../../../../dominio/formatos';
+import {
+  guardarLayoutDoCartao,
+  lerLayoutDoCartao,
+  linhaDoTreino,
+  melhoresSeries,
+  motivoSemLayout,
+  resumoEmUmaLinha,
+  textoDaMelhorSerie,
+  textoDaSequencia,
+  ultimosSeteDias,
+  type LayoutDoCartao,
+} from '../../../../dominio/layoutsDoCartao';
 import { textoDoResultado } from '../../../../dominio/publicarResultado';
 import { serieMarcada } from '../../../../dominio/totaisDoTreino';
 import { seriesMarcadas, textoDoVolumeAoVivo, volumeDaSessao } from '../../../../dominio/treinoAoVivo';
@@ -90,21 +101,24 @@ const ALTURA_DE_DUAS_LINHAS = 64;
  * "Mandou bem!" (Engajamento 0.4, refeito em 30/11/2026 com a D10; 21/12: selo único, "Fechar" no cabeçalho e as grades de
  * botões): abre depois de "Salvar treino" e pelo "Ver resumo" do treino concluído. 🎉, o número do treino, um selo só
  * ("Treino completo" ou "Fiz em parte · 8 de 15 séries"), Duração, Volume e Séries, os recordes do dia e o cartão para
- * compartilhar (prévia, Formato, foto, "Compartilhar nos Stories" e a grade Baixar, Copiar, Publicar e Mais opções). Tudo
+ * compartilhar (prévia, Layout, Formato, foto, "Compartilhar nos Stories" e a grade Baixar, Copiar, Publicar e Mais opções). Tudo
  * do aparelho: funciona sem internet (a logo e a foto que já foi enviada só entram com conexão ou se já estiverem em memória).
  */
 export default function TreinoConcluido() {
   const { uid, data: dataDaRota } = useLocalSearchParams<{ uid: string; data?: string }>();
   const dia = useSessaoDoDia(uid, dataDaRota);
   const aluno = useAluno();
-  const { retornoHabilitado } = useSessao();
+  const { retornoHabilitado, usuario } = useSessao();
   const { avisar } = useAviso();
   const { violeta } = useDestaques();
   const unidade = useUnidadeDeCarga();
   const svg = useRef<Svg>(null);
   // Sem a navegação de baixo (execução), a tela cuida da área segura; com descanso correndo, a barra dele já cuida.
   const bordas: ('top' | 'bottom')[] = useDescansoCorrendo() ? ['top'] : ['top', 'bottom'];
-  const [escolhido, setEscolhido] = useState<ModeloDoCartao | null>(null);
+  const [fundoEscolhido, setFundoEscolhido] = useState<FundoDoCartao | null>(null);
+  const [layoutEscolhido, setLayoutEscolhido] = useState<LayoutDoCartao | null>(null);
+  const usuarioId = usuario?.id ?? null;
+  const layoutLembrado = useCarregar(usuarioId, lerLayoutDoCartao);
   const [proporcao, setProporcao] = useState<Proporcao>('9:16');
   const [disponivel, setDisponivel] = useState(PREVIA_MAXIMA['9:16']);
   const [larguraDoCorpo, setLarguraDoCorpo] = useState(0);
@@ -113,6 +127,7 @@ export default function TreinoConcluido() {
   const marca = aluno.pacote?.pacote.marca ?? null;
   const logo = useCarregar(marca?.logoUrl ?? null, () => logoComoDataUri(marca));
   const { sessao, data, hoje } = dia;
+  const mapa = useMapaDeTreinos(hoje);
   const voltar = caminhoDaSessao(uid ?? '', data);
   const conclusao = dia.carregado && dia.treino && sessao ? aluno.sessaoConcluidaDe(dia.treino.versaoId, sessao.uid, data) : null;
   const sessaoId = conclusao?.concluida ? conclusao.id ?? null : null;
@@ -168,13 +183,29 @@ export default function TreinoConcluido() {
     logo: logo.dados ?? null,
     foto: fotoNoCartao.atual,
     titulo: tituloDoCartao(aluno.totalConcluidos, data, hoje),
-    subtitulo,
+    linhaDoTreino: linhaDoTreino(nome, data),
+    resumo: resumoEmUmaLinha(nome, data, numeros),
+    resumoComVolume: resumoEmUmaLinha(nome, data, numeros, true),
     numeros,
     exercicios: exerciciosDoCartao(doDia, dia.registroDe, dia.config.metodologia),
+    melhores: melhoresSeries({
+      exercicios: doDia, registroDe: dia.registroDe, recordesDe: dia.recordesDe, recordesDoPacote: aluno.pacote?.pacote.recordes, registros: aluno.registros,
+      versaoId: dia.treino.versaoId, data,
+    }).map((m) => ({ nome: m.nome, recorde: m.recorde, ...textoDaMelhorSerie(m, unidade) })),
+    dias: ultimosSeteDias(hoje, mapa.porDia),
+    sequencia: textoDaSequencia(mapa.semanasSeguidas),
     via: mostrarViaOvertraining(marca),
   };
-  const modelos = modelosDisponiveis(!!dados.foto, dados.exercicios.length > 0);
-  const modelo = modeloNaTela(escolhido, modelos);
+  const fundos = fundosDisponiveis(!!dados.foto);
+  const fundo = fundoNaTela(fundoEscolhido, fundos);
+  const comFoto = fundo === 'foto';
+  // O lembrado neste aparelho pode pedir dado que este treino não tem: aí vale o clássico, sem esquecer a escolha.
+  const layoutPedido = layoutEscolhido ?? layoutLembrado.dados ?? 'classico';
+  const layout = motivoSemLayout(layoutPedido, dados) ? 'classico' : layoutPedido;
+  const escolherLayout = (l: LayoutDoCartao) => {
+    setLayoutEscolhido(l);
+    if (usuarioId) void guardarLayoutDoCartao(usuarioId, l);
+  };
   const largura = Math.min(PREVIA_MAXIMA[proporcao], disponivel);
   const modos = modosDeSaida();
 
@@ -204,8 +235,8 @@ export default function TreinoConcluido() {
       setSaindo(null);
     }
   };
-  // Item 7 (01/12): o cartão escolhido (o mesmo PNG do "Baixar") vai como a 1ª foto pendente da publicação; nos modelos
-  // com foto ele mostra a foto privada do aluno, então só gera e a pessoa decide na folha. Falhou ou a comunidade não
+  // Item 7 (01/12): o cartão escolhido (o mesmo PNG do "Baixar") vai como a 1ª foto pendente da publicação; com
+  // a foto de fundo ele mostra a foto privada do aluno, então só gera e a pessoa decide na folha. Falhou ou a comunidade não
   // aceita foto dessa conta (403): abre só com o texto, como antes. Nada é publicado daqui.
   const publicarNaComunidade = async () => {
     setSaindo('publicar');
@@ -213,7 +244,7 @@ export default function TreinoConcluido() {
     let cartaoId: string | null = null;
     try {
       cartao = await pngDoCartao(svg.current, dimensoesDoCartao(proporcao));
-      if (!usaFoto(modelo)) cartaoId = await enviarImagemAoMural(cartao, 'aluno');
+      if (!comFoto) cartaoId = await enviarImagemAoMural(cartao, 'aluno');
     } catch (erro) {
       // O motivo da API (ex.: o limite diário de fotos) diz por que tentar de novo não adianta.
       const motivo = erro instanceof ErroApi ? textoDoErro(erro) : textoDoErroDoCartao(erro);
@@ -221,20 +252,17 @@ export default function TreinoConcluido() {
     } finally {
       setSaindo(null);
     }
-    const treino = guardarAnexosDoTreino({ cartao, cartaoId, cartaoComFoto: usaFoto(modelo), sessaoId: sessaoId ?? '', locais: fotosLocais, noServidor: (conclusao.midias ?? 0) > 0 });
+    const treino = guardarAnexosDoTreino({ cartao, cartaoId, cartaoComFoto: comFoto, sessaoId: sessaoId ?? '', locais: fotosLocais, noServidor: (conclusao.midias ?? 0) > 0 });
     router.push({
       pathname: '/aluno/comunidade',
       params: { publicar: 'RESULTADO', treino, texto: textoDoResultado({ treino: nome, resultado: conclusao.resultado ?? null, recordes: recordes.length }) },
     });
   };
-  // Pôr a foto leva direto ao cartão com ela; "Ajustar" a partir de um modelo sem foto também.
-  const modeloComFoto: ModeloDoCartao = dados.exercicios.length ? 'fotoLista' : 'foto';
+  // Pôr a foto leva direto ao cartão com ela; "Ajustar" a partir de um fundo sem foto também.
   const porFoto = async (origem: OrigemDaFoto) => {
-    if (await fotoNoCartao.escolher(origem)) setEscolhido(usaFoto(modelo) ? modelo : modeloComFoto);
+    if (await fotoNoCartao.escolher(origem)) setFundoEscolhido('foto');
   };
   const quadro = dimensoesDoCartao(proporcao);
-  const comLista = modelo === 'foto' ? false : dados.exercicios.length > 0;
-  const inicioDosTextos = (comLista ? arranjoDaFotoComLista(dados.exercicios, quadro.altura).inicioDosTextos : inicioDoTexto(quadro.altura)) / quadro.altura;
   const medir = (e: LayoutChangeEvent) => {
     const w = Math.floor(e.nativeEvent.layout.width);
     setLarguraDoCartao(w);
@@ -288,10 +316,11 @@ export default function TreinoConcluido() {
   const compartilhar = (
     <Cartao titulo="Compartilhar">
       <View onLayout={medir} style={estilos.previa}>
-        <CarrosselDoCartao modelos={modelos} atual={modelo} aoMudar={setEscolhido}>
-          <CartaoDoTreino ref={svg} dados={dados} modelo={modelo} proporcao={proporcao} largura={largura} />
+        <CarrosselDoCartao fundos={fundos} atual={fundo} aoMudar={setFundoEscolhido}>
+          <CartaoDoTreino ref={svg} dados={dados} layout={layout} fundo={fundo} proporcao={proporcao} largura={largura} />
         </CarrosselDoCartao>
       </View>
+      <EscolhaDeLayout atual={layout} aoMudar={escolherLayout} dados={dados} />
       <Escolha
         rotulo="Formato"
         opcoes={(['9:16', '4:5'] as const).map((p) => ({ valor: p, rotulo: ROTULO_DA_PROPORCAO[p] }))}
@@ -359,10 +388,10 @@ export default function TreinoConcluido() {
         ocupado={fotoNoCartao.ocupado === 'ajuste'}
         erro={fotoNoCartao.erro}
         quadroFixo={quadro}
-        inicioDosTextos={inicioDosTextos}
+        inicioDosTextos={inicioDosTextosNaFoto(dados, layout, proporcao)}
         aoUsar={(tamanho, enquadramento, cobertura) => {
           void fotoNoCartao.usar(tamanho, enquadramento, cobertura, quadro).then((mudou) => {
-            if (mudou && !usaFoto(modelo)) setEscolhido(modeloComFoto);
+            if (mudou) setFundoEscolhido('foto');
           });
         }}
         aoTrocar={() => undefined}

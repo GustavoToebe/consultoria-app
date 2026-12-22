@@ -4,13 +4,13 @@ import type { AlunoDetalhe, Atualizacao, ConteudoTreino, PastaResumo } from '../
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simularApi, TREINADOR } from './api-falsa';
 import { RAIO_CONTROLE } from '../src/tema/tokens';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 import { segmentoDoModo } from './modo-simples.dados';
 
 /**
  * Topo do editor de treino do aluno (pedido de 09/12, faixa de estado desfeita em 10/12):
  * - trilha com a seta pequena e o passo da pasta ("Pasta 02/11–29/11"), que voltam à ficha com a Folha da pasta (sem o
- *   "Voltar à pasta" solto); título com o selo do que o aluno vê e as ações (com o salvamento e Desfazer/Refazer) na
- *   mesma linha; o cabeçalho rola com a página (não gruda);
+ *   "Voltar à pasta" solto); título e barra de ações (com o selo de estado e Desfazer/Refazer, 21/12) na mesma linha; o cabeçalho rola com a página (não gruda);
  * - validação num lugar só: abre com o "Validar" simples (10/12, como na dieta) e, depois do primeiro resultado, o botão de
  *   estado ao lado do "Publicar treino", da altura dele, que valida e, com pendência, leva à primeira (o selo saiu do
  *   cabeçalho das Sessões);
@@ -93,12 +93,10 @@ async function validarPrimeiro(page: Page) {
 }
 const pedidosDeValidar = (api: { pedidos: { caminho: string }[] }) => api.pedidos.filter((p) => p.caminho.endsWith('/validar')).length;
 const salvar = (page: Page) => page.getByRole('button', { name: 'Salvar rascunho', exact: true });
-// No plano de pasta o botão principal publica tudo da pasta (18/12); o "Publicar treino…" (data e aviso) fica no ▾.
+/** Plano de pasta: "Publicar alterações (N)" (18/12), que publica a pasta sem abrir a Folha da data. */
 const publicar = (page: Page) => page.getByRole('button', { name: /^Publicar alterações/ });
-const salvamento = (page: Page) => page.getByTestId('indicador-de-salvamento');
-const visibilidade = (page: Page, texto: string | RegExp) => page.getByRole('heading', { level: 1 }).locator('xpath=..').getByText(texto);
-/** A pílula do selo (o texto fica dentro dela). */
-const pilula = (l: Locator) => l.locator('xpath=..');
+/** O estado mora num lugar só (21/12): o selo da barra. */
+const estado = (page: Page) => page.getByRole('toolbar', { name: 'Ações do editor' }).getByTestId('selo-de-estado');
 const trilha = (page: Page) => page.getByRole('navigation', { name: 'Trilha' });
 
 for (const largura of [1280, 1920, 2560]) {
@@ -113,9 +111,9 @@ for (const largura of [1280, 1920, 2560]) {
       await expect(trilha(page).getByRole('link', { name: 'Pasta 02/11–29/11', exact: true })).toHaveAttribute('href', `/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
       await expect(page.getByRole('link', { name: 'Voltar à pasta' })).toHaveCount(0);
       await validarPrimeiro(page);
-      // Linha 2: título à esquerda e as ações à direita, numa fileira só. Desde 10/12 as ações levam também o salvamento e
-      // Desfazer/Refazer (~180 px a mais): em 1280 com o menu aberto (~990 px de conteúdo) não cabem ao lado dos 320 px do
-      // título e descem inteiras para a linha de baixo, à direita; de 1920 em diante ficam na linha do título.
+      // Linha 2: título à esquerda e a barra à direita, numa fileira só. Em 1280 com o menu aberto (~1000 px de conteúdo) ela
+      // não cabe ao lado dos 320 px do título e desce inteira para a linha de baixo, à direita; de 1920 em diante fica na
+      // linha do título (validado, o botão segue dizendo "Validar", no tom do resultado, 21/12).
       const titulo = await caixa(page.getByRole('heading', { level: 1 }));
       const [s, p, pub] = await alinhados([validacao(page), salvar(page), publicar(page)]);
       if (largura >= 1920) {
@@ -123,9 +121,9 @@ for (const largura of [1280, 1920, 2560]) {
         expect(s.y + s.height).toBeGreaterThan(titulo.y);
       } else {
         expect(s.y).toBeGreaterThanOrEqual(titulo.y + titulo.height - 1);
-        // O botão é dividido: quem encosta na direita é o ▾.
-        const seta = await caixa(page.getByRole('button', { name: 'Escolher o que publicar' }));
-        expect(seta.x + seta.width).toBeGreaterThan(largura - 64);
+        const doMenu = await caixa(page.getByRole('button', { name: 'Escolher o que publicar' }));
+        expect(doMenu.x).toBeGreaterThanOrEqual(pub.x + pub.width - 1);
+        expect(doMenu.x + doMenu.width).toBeGreaterThan(largura - 64);
       }
       // "Treino de novembro" (a descrição) logo abaixo do título; a frase da cópia mora no ⓘ, não numa linha solta.
       await expect(page.getByText('Treino de novembro', { exact: true })).toBeVisible();
@@ -134,24 +132,20 @@ for (const largura of [1280, 1920, 2560]) {
       await page.getByRole('button', { name: 'Sobre esta tela' }).click();
       await expect(page.getByRole('dialog', { name: 'Sobre esta tela' }).getByText(/Este treino é só deste aluno\. Mudar aqui não altera o modelo do Planejamento\./)).toBeVisible();
       await page.keyboard.press('Escape');
-      // Sem a faixa de estado (10/12): o selo do que o aluno vê na linha do título, depois do ⓘ; o salvamento e o
-      // Desfazer/Refazer no grupo das ações, à esquerda do "Salvar rascunho"; o período foi para a dica do Título.
+      // O estado num lugar só (21/12): o selo da barra, entre a validação e o Desfazer/Refazer; nada ao lado do título.
       await expect(page.getByTestId('faixa-do-estado')).toHaveCount(0);
-      const selo = await caixa(pilula(visibilidade(page, 'O aluno ainda não vê')));
-      const ajuda = await caixa(page.getByRole('button', { name: 'Sobre esta tela' }));
-      expect(selo.x).toBeGreaterThan(ajuda.x + ajuda.width - 1);
-      expect(Math.abs(centro(selo) - centro(ajuda))).toBeLessThanOrEqual(2);
-      expect(selo.height).toBeGreaterThanOrEqual(24);
-      expect(selo.height).toBeLessThanOrEqual(30);
-      const indicador = await caixa(salvamento(page));
+      await expect(estado(page)).toContainText('Rascunho salvo');
+      await expect(page.getByText('O aluno ainda não vê', { exact: true })).toHaveCount(0);
+      const indicador = await caixa(estado(page));
       const botoesDoDesfazer = await alinhados([page.getByRole('button', { name: /^Desfazer: / }), page.getByRole('button', { name: /^Refazer: / }), salvar(page)]);
       expect(indicador.x + indicador.width).toBeLessThanOrEqual(botoesDoDesfazer[0].x + 1);
       expect(botoesDoDesfazer[1].x + botoesDoDesfazer[1].width).toBeLessThanOrEqual(botoesDoDesfazer[2].x + 1);
       await expect(page.getByRole('button', { name: 'Desfazer: nada para desfazer' })).toBeDisabled();
       await expect(page.getByText(/02\/11 a 29\/11 · da pasta/)).toHaveCount(0);
-      // Sessões: sem o selo das pendências; o seletor do modo, o ⓘ e o "Colar treino" no mesmo centro.
-      await expect(page.getByText('Pronto para publicar', { exact: true })).toHaveCount(1);
-      await alinhados([page.getByRole('button', { name: /^Colar treino/ }), segmentoDoModo(page), page.getByRole('button', { name: 'Sobre os modos' })], false);
+      // Sessões: sem o selo das pendências; o seletor do modo, o ⓘ e o "Trazer pronto" no mesmo centro.
+      await expect(validacao(page)).toHaveAccessibleName(/^Pronto para publicar/);
+      await expect(validacao(page)).toHaveText(largura >= 1920 ? 'Validar' : '');
+      await alinhados([page.getByRole('button', { name: 'Trazer pronto', exact: true }), segmentoDoModo(page), page.getByRole('button', { name: 'Sobre os modos' })], false);
       expect(api.errosDaPagina).toEqual([]);
     });
 
@@ -176,8 +170,7 @@ for (const largura of [1280, 1920, 2560]) {
     test('validação com problemas: botão âmbar ao lado do Publicar; o toque valida e leva ao primeiro campo', async ({ page }) => {
       const api = await abrir(page, true);
       await validarPrimeiro(page);
-      await expect(validacao(page)).toContainText(/\d+ problemas? para publicar/);
-      await expect(validacao(page)).toHaveAccessibleName(/problemas? para publicar · Validar · Ir à primeira pendência$/);
+      await expect(validacao(page)).toHaveAccessibleName(/^\d+ problemas? para publicar · Validar · Ir à primeira pendência$/);
       await alinhados([validacao(page), publicar(page)]);
       await validacao(page).click();
       await expect(page.locator(':focus')).toHaveAttribute('aria-invalid', 'true');
@@ -226,7 +219,7 @@ test.describe('1280px: ações e navegação do topo', () => {
     const campo = page.getByRole('textbox', { name: 'Nome de exibição' });
     const antes = await campo.inputValue();
     await campo.fill('Supino reto');
-    await expect(salvamento(page).getByText('Alterações não salvas', { exact: true })).toBeVisible();
+    await expect(estado(page)).toContainText('Alterações não salvas');
     const desfazer = page.getByRole('button', { name: /^Desfazer: / });
     await expect(desfazer).toBeEnabled();
     await expect(desfazer).not.toHaveAccessibleName('Desfazer: nada para desfazer');
@@ -246,17 +239,13 @@ test.describe('1280px: ações e navegação do topo', () => {
     // Salvar e Publicar continuam funcionando depois de rolar (o clique traz o botão de volta à vista).
     await salvar(page).click();
     await expect(page.getByText('Rascunho salvo.')).toBeVisible();
-    await expect(salvamento(page).getByText(/^Salvo às \d\d:\d\d$/)).toBeVisible();
+    await expect(estado(page).getByRole('button', { name: 'Rascunho salvo' })).toHaveAccessibleDescription(/^Salvo às \d\d:\d\d\. Falta publicar: Treino\.$/);
     await page.mouse.wheel(0, 1200);
     await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
 
-    await expect(visibilidade(page, 'O aluno ainda não vê')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Escolher o que publicar' }).click();
-    await page.getByRole('button', { name: 'Publicar treino…' }).click();
-    await page.getByRole('dialog', { name: 'Publicar treino' }).getByRole('button', { name: 'Publicar agora' }).click();
-    await expect(page.getByText('Publicado v1. O aluno já vê esta versão.')).toBeVisible();
-    await expect(visibilidade(page, /^Publicado v1/)).toBeVisible();
-    await expect(visibilidade(page, 'O aluno ainda não vê')).toHaveCount(0);
+    await publicar(page).click();
+    await expect(page.getByText('Publicado: Treino.')).toBeVisible();
+    await expect(estado(page).getByRole('button')).toHaveAccessibleDescription(/^O aluno já vê este plano/);
     expect(api.pedidos.filter((p) => p.metodo !== 'GET' && p.caminho.startsWith('/planos-treino/')).map((p) => `${p.metodo} ${p.caminho}`)).toEqual([
       `PUT /planos-treino/${PLANO_ID}/rascunho`, `POST /planos-treino/${PLANO_ID}/publicar`,
     ]);
@@ -296,17 +285,19 @@ test.describe('1280px: ações e navegação do topo', () => {
   });
 });
 
-test('390px: o cabeçalho rola e a barra fixa traz o estado (salvamento, Desfazer/Refazer, o que o aluno vê), a validação, Salvar e Publicar', async ({ page }) => {
+test('390px: o cabeçalho rola e a barra fixa traz o estado e Desfazer/Refazer, Salvar e Publicar; a validação em "Mais ações"', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const api = await abrir(page, true);
   const barra = page.locator('#barra-do-editor');
   await expect(barra.getByTestId('estado-do-editor')).toBeVisible();
-  await expect(barra.getByTestId('indicador-de-salvamento')).toBeVisible();
+  await expect(barra.getByTestId('selo-de-estado')).toContainText('Rascunho salvo');
   await expect(barra.getByRole('button', { name: /^Desfazer: / })).toBeVisible();
-  await expect(barra.getByText('O aluno ainda não vê', { exact: true })).toBeVisible();
-  // A validação: o ícone "Validar" e, depois do primeiro resultado, o botão de estado no lugar dele.
-  await barra.getByRole('button', { name: 'Validar', exact: true }).click();
-  await expect(barra.getByTestId('botao-da-validacao')).toBeVisible();
+  // A validação (21/12): "Validar" no menu e, depois do primeiro resultado, o botão de estado no lugar dele, que leva ao campo.
+  await tocarNaBarra(page, 'Validar');
+  await expect(page.getByText('Resultado da validação', { exact: true })).toBeVisible();
+  await tocarNaBarra(page, /problemas? para publicar · Validar/);
+  await expect(page.getByRole('dialog', { name: 'Mais ações' })).toHaveCount(0);
+  await expect(page.locator(':focus')).toHaveAttribute('aria-invalid', 'true');
   await expect(barra.getByRole('button', { name: 'Salvar rascunho', exact: true })).toBeVisible();
   await expect(barra.getByRole('button', { name: /^Publicar alterações/ })).toBeVisible();
   await expect(barra.getByRole('heading', { level: 1 })).toHaveCount(0);

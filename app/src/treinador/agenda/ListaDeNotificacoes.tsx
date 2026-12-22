@@ -12,6 +12,7 @@ import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
+import { TABULAR } from './NumeroDoDia';
 
 interface Props {
   lembretes: readonly LinhaDeLembrete[];
@@ -44,7 +45,7 @@ export function ListaDeNotificacoes({ lembretes, erros, erroDaLista, aoMudar, aj
   };
   return (
     <View style={estilos.grupo}>
-      <Texto variante="rotulo" numerico>{`Notificações · ${lembretes.length} de ${LEMBRETES_MAXIMO}`}</Texto>
+      <Texto variante="rotulo" style={TABULAR}>{`Notificações · ${lembretes.length} de ${LEMBRETES_MAXIMO}`}</Texto>
       <Texto variante="pequeno">{ajuda}</Texto>
       {travada ? <Texto variante="pequeno">{travada}</Texto> : null}
       {lembretes.length ? lembretes.map((l, i) => {

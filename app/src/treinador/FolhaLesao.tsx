@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react-native';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Pressable, StyleSheet, type TextInput, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, type TextInput, useWindowDimensions, View } from 'react-native';
 
 import { alterarLesao, registrarLesao } from '../api/rotas';
 import type { Lesao, SituacaoLesao } from '../api/tipos';
@@ -15,6 +15,7 @@ import { dataParaTela } from '../dominio/formatos';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, misturar, RAIO_CONTROLE } from '../tema/tokens';
+import { AtalhoDeData } from '../ui/AtalhoDeData';
 import { Botao } from '../ui/Botao';
 import { DicaDoBotao } from '../ui/DicaDoBotao';
 import { Campo } from '../ui/Campo';
@@ -124,12 +125,12 @@ export function FolhaLesao({ alunoId, lesao, aoFechar, aoSalvar }: { alunoId: st
       <View style={estilos.datas}>
         <View style={estilos.data}>
           <CampoData rotulo="Início (opcional)" nome="Início da lesão" regra="REGISTRO" valor={form.inicio} aoMudar={(inicio) => mudar({ inicio })}
-            acaoExtra={<UsarHoje campo="Início" aoTocar={() => mudar({ inicio: hoje() })} />} />
+            acaoExtra={<AtalhoDeData rotulo="Usar hoje" rotuloAcessivel="Usar hoje no Início" aoTocar={() => mudar({ inicio: hoje() })} />} />
         </View>
         <View style={estilos.data}>
           {comFim ? (
             <CampoData ref={campoDoFim} rotulo="Fim (opcional)" nome="Fim da lesão" regra="REGISTRO" valor={form.fim} aoMudar={(fim) => mudar({ fim })} erro={erroDoFim}
-              acaoExtra={<UsarHoje campo="Fim" aoTocar={() => mudar({ fim: hoje() })} />} />
+              acaoExtra={<AtalhoDeData rotulo="Usar hoje" rotuloAcessivel="Usar hoje no Fim" aoTocar={() => mudar({ fim: hoje() })} />} />
           ) : (
             // Desabilitado: o `Campo` (o mesmo de dentro do `CampoData`, sem o calendário) para ligar a dica por `aria-describedby`.
             // Mostra o fim gravado, se houver: apagado, mas visível (não se apaga dado).
@@ -153,20 +154,6 @@ export function FolhaLesao({ alunoId, lesao, aoFechar, aoSalvar }: { alunoId: st
       {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
       {aviso}
     </Folha>
-  );
-}
-
-/** "Usar hoje" dentro do campo de data, à esquerda do calendário: pílula pequena, o alvo de toque é a altura toda do campo. */
-function UsarHoje({ campo, aoTocar }: { campo: string; aoTocar: () => void }) {
-  const { cores } = useTema();
-  const [emCima, setEmCima] = useState(false);
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Usar hoje no ${campo}`} onPress={aoTocar}
-      onHoverIn={() => setEmCima(true)} onHoverOut={() => setEmCima(false)} style={estilos.usarHoje}>
-      <View style={[estilos.pilulaDoHoje, { backgroundColor: emCima ? cores.sobre : cores.superficie2, borderColor: cores.bordaCampo }]}>
-        <Texto style={[estilos.textoDoHoje, { color: cores.texto }]}>Usar hoje</Texto>
-      </View>
-    </Pressable>
   );
 }
 
@@ -255,9 +242,6 @@ const estilos = StyleSheet.create({
   datas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2), rowGap: espaco(1.5) },
   data: { flexGrow: 1, flexShrink: 1, flexBasis: 232, minWidth: 0, gap: espaco(0.25) },
   invisivel: { opacity: 0 },
-  usarHoje: { height: '100%', justifyContent: 'center', paddingLeft: espaco(0.5) },
-  pilulaDoHoje: { borderWidth: 1, borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(0.75), paddingVertical: 2 },
-  textoDoHoje: { fontFamily: fontes.semi, fontSize: 13 },
   texto: { gap: espaco(0.25) },
   privacidade: { flexDirection: 'row' },
 });

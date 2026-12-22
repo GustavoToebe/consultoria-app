@@ -229,10 +229,12 @@ test('Todos/Meus é de cada bloco, fica gravado e o Restaurar padrão limpa; atu
   await expect(page.getByRole('button', { name: /^Filtro de Interessados: mostrando todos os alunos/ })).toBeVisible();
   await expect(page.getByText('Só os meus alunos')).toHaveCount(9);
   await expect.poll(() => pedidos.filter((p) => p.caminho === '/inscricoes/contagens' && p.busca.get('meus') === 'false').length).toBe(1);
-  const agendaAntes = pedidos.filter((p) => p.caminho === DA_AGENDA).length;
+  // A Agenda não tem mais "Atualizar" (21/12): o Interessados mostra que só o bloco tocado recarrega.
+  const deInteressados = () => pedidos.filter((p) => p.caminho === '/inscricoes/contagens').length;
+  const interessadosAntes = deInteressados();
   const painelAntes = pedidos.filter((p) => p.caminho === '/painel').length;
-  await page.getByRole('button', { name: 'Atualizar Agenda' }).click();
-  await expect.poll(() => pedidos.filter((p) => p.caminho === DA_AGENDA).length).toBe(agendaAntes + 1);
+  await page.getByRole('button', { name: 'Atualizar Interessados' }).click();
+  await expect.poll(deInteressados).toBe(interessadosAntes + 1);
   expect(pedidos.filter((p) => p.caminho === '/painel').length).toBe(painelAntes);
 
   // A escolha de cada bloco fica gravada: depois de recarregar, Interessados continua em Todos e os outros em Meus.

@@ -69,10 +69,13 @@ for (const largura of [390, 1280, 1920]) {
       // Os pontos descritos com o mesmo texto do detalhe: os 2 primeiros e "+N" com o que sobra; o nome acessível diz todos os visíveis.
       await expect(ana.getByText('Sono: 4', { exact: true })).toBeVisible();
       await expect(ana.getByText('Sono: caiu 3 pontos', { exact: true })).toBeVisible();
-      await expect(ana.getByText('+4', { exact: true })).toBeVisible();
+      await expect(ana.getByText('+3', { exact: true })).toBeVisible();
       await expect(ana).not.toContainText('Sentiu dores');
-      await expect(ana).toHaveAccessibleName(/, Para revisar, Sono: 4, Sono: caiu 3 pontos, mais 4 pontos de atenção$/);
-      await expect(linha(page, 'Carla Teste').getByText('Dias com treino registrado: 0', { exact: true })).toBeVisible();
+      await expect(ana).toHaveAccessibleName(/, Para revisar, Sono: 4, Sono: caiu 3 pontos, mais 3 pontos de atenção, 3 dias com treino, poucos treinos registrados$/);
+      // 21/12: o ponto de poucos treinos não é um segundo chip: é o chip de treino em âmbar, com a dica.
+      await expect(linha(page, 'Carla Teste').getByText('Nenhum treino registrado', { exact: true })).toBeVisible();
+      await expect(linha(page, 'Carla Teste').locator('[title="Poucos treinos registrados nesta pasta"]')).toHaveCount(1);
+      await expect(page.getByText(/Dias com treino registrado:/)).toHaveCount(0);
       await expect(linha(page, 'Carla Teste')).not.toContainText('+');
       await expect(linha(page, 'Elisa Amostra').getByText('+1', { exact: true })).toBeVisible();
       for (const nome of ['Bruno Exemplo', 'Diego Modelo']) await expect(linha(page, nome)).not.toContainText(':');
@@ -105,7 +108,7 @@ for (const largura of [390, 1280, 1920]) {
         await expect(page.getByRole('heading', { level: 1, name: /Ana Fictícia · Atualização/ })).toBeVisible();
         await page.getByRole('button', { name: 'Abrir a próxima atualização da lista' }).click();
         await expect(page.getByRole('heading', { level: 1, name: /Carla Teste · Atualização/ })).toBeVisible();
-        expect(ultimo(pedidos, '/atualizacoes')?.get('comAtencao')).toBe('true');
+        expect(ultimo(pedidos, '/atualizacoes/pagina')?.get('comAtencao')).toBe('true');
         await expect(page).toHaveURL(/comAtencao=true/);
       }
       expect(naoTratadas).toEqual([]);
@@ -212,10 +215,13 @@ test('chave desligada: nada de pontos de atenção na lista nem na revisão, nem
   await page.getByRole('button', { name: /^Filtros, / }).click();
   await expect(page.getByRole('dialog', { name: 'Filtros de atualizações' }).getByRole('checkbox', { name: 'Só com pontos de atenção' })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  // Fechar a folha volta a entrada dela no histórico (`history.go(-1)`, assíncrono): o `goto` no meio é cancelado (ERR_ABORTED).
+  await expect(page.getByRole('dialog', { name: 'Filtros de atualizações' })).toHaveCount(0);
+  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
   await page.goto(`/treinador/atualizacoes/${LISTA[0].id}?situacao=PARA_REVISAR&comAtencao=true`);
   await expect(page.getByRole('heading', { name: 'O que mudou' })).toBeVisible();
   await expect(page.getByTestId('pontos-de-atencao')).toHaveCount(0);
   await page.getByRole('button', { name: 'Abrir a próxima atualização da lista' }).click();
-  await expect.poll(() => ultimo(pedidos, '/atualizacoes')?.has('situacao')).toBe(true);
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`${LISTA[1].nomeAluno} · Atualização`) })).toBeVisible();
   expect(comAtencaoEmAlgum(pedidos)).toBe(false);
 });

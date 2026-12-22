@@ -8,6 +8,9 @@ import type { EuResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type Resposta, type RespostasApi } from './api-falsa';
 
+/** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
+const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|\d+ notificaç(ão não lida|ões não lidas))$/ });
+
 /**
  * Comunidade do aluno e do treinador, com a API simulada nas rotas e nos formatos reais (`/aluno/comunidade/{aulas, mural,
  * mural/{id}/reacoes, conquistas, ranking}` e `/comunidade/{aulas, mural}`). Só dados fictícios. O erro da API chega à tela
@@ -1054,7 +1057,8 @@ for (const largura of [390, 1280]) {
         const titulo = await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox();
         const acao = await page.getByRole('button', { name: 'Novo vídeo' }).boundingBox();
         expect(acao!.x + acao!.width - titulo!.x).toBeGreaterThan(800);
-        expect(largura - (acao!.x + acao!.width)).toBeLessThanOrEqual(48);
+        const fim = await sino(page).boundingBox();
+        expect(largura - (fim!.x + fim!.width)).toBeLessThanOrEqual(48);
       }
       await capturar(page, `treinador-auloes-${largura}`);
 
@@ -2173,10 +2177,10 @@ async function colunasDosAuloes(page: Page) {
   return new Set(caixas.map((c) => Math.round(c!.x))).size;
 }
 
-/** Borda esquerda e direita do conteúdo: o título da tela e a ação do cabeçalho, que vai até a borda direita. */
-async function bordasDoConteudo(page: Page, acao: string) {
+/** Borda esquerda e direita do conteúdo: o título da tela e o sino, que fecha o cabeçalho na borda direita. */
+async function bordasDoConteudo(page: Page) {
   const titulo = (await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox())!;
-  const botao = (await page.getByRole('button', { name: acao }).boundingBox())!;
+  const botao = (await sino(page).boundingBox())!;
   return { esquerda: titulo.x, direita: botao.x + botao.width };
 }
 
@@ -2205,7 +2209,7 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920, 
       await page.goto('/treinador/comunidade');
       const video = page.getByRole('button', { name: 'Abrir vídeo: Vídeo de teste 1' });
       await expect(video).toBeVisible();
-      const { esquerda, direita } = await bordasDoConteudo(page, 'Novo vídeo');
+      const { esquerda, direita } = await bordasDoConteudo(page);
       const comentarios = (await page.getByRole('button', { name: /^Ver comentários do vídeo Vídeo de teste 1:/ }).boundingBox())!;
       // O botão de comentários fica rente ao recuo do cartão, colado à borda esquerda do conteúdo.
       expect(comentarios.x - esquerda).toBeLessThanOrEqual(32);
@@ -2218,7 +2222,7 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920, 
       await abrir(page, {});
       await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
       await expect(page.getByText('Treino feito.')).toBeVisible();
-      const { esquerda, direita } = await bordasDoConteudo(page, 'Nova publicação');
+      const { esquerda, direita } = await bordasDoConteudo(page);
       // Sem faixa vazia (08/12): em 1920 os dois murais ficam lado a lado (Avisos | Alunos), sem o seletor "Publicações";
       // em 1440 o mural da aba ocupa a área; no celular, a coluna de ~720 px de sempre. Em nenhum a publicação estica.
       const doisMurais = largura >= 1920;
@@ -2235,7 +2239,7 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920, 
       }
       // Barra única (D5, 19/11): sem grupo, o seletor é só o "Gerenciar grupos", na borda esquerda; depois Avisos | Alunos,
       // a busca e o "Filtros", na mesma linha no PC (quebram no celular). No celular a ação do cabeçalho desce para baixo
-      // do título e não marca a borda direita.
+      // do título; a borda direita continua sendo a do sino.
       const gerenciar = (await page.getByRole('button', { name: 'Gerenciar grupos' }).boundingBox())!;
       expect(Math.abs(gerenciar.x - esquerda)).toBeLessThanOrEqual(2);
       const busca = (await page.getByRole('searchbox', { name: 'Buscar na comunidade' }).boundingBox())!;

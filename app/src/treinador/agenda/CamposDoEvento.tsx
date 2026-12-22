@@ -15,7 +15,7 @@ import { Grade } from '../../ui/Grade';
 import { Texto } from '../../ui/Texto';
 import { EscolhaDaAgenda } from './EscolhaDaAgenda';
 import { ListaDeNotificacoes } from './ListaDeNotificacoes';
-import { CamposDoHorario, MotivoDaTrava, RepeticaoDoFormulario, TituloDaParte } from './PecasDoFormulario';
+import { CampoDeNotas, CamposDoHorario, MotivoDaTrava, RepeticaoDoFormulario, TituloDaParte } from './PecasDoFormulario';
 
 /** Quantas datas a prévia da repetição do evento mostra sem fim ("Próximas: …"). */
 const DATAS_DA_PREVIA_SEM_FIM = 3;
@@ -61,8 +61,8 @@ export function CamposDoEvento(p: Props) {
   };
   return (
     <View style={estilos.coluna}>
-      <Campo rotulo="Título" grande valor={form.titulo} aoMudar={(t) => mudar('titulo', t)} erro={erros.titulo}
-        maxLength={LIMITES_DO_EVENTO.titulo} placeholder="Adicionar título" onSubmitEditing={p.aoEnviar} />
+      <View testID="primeiro-bloco"><Campo rotulo="Título" grande valor={form.titulo} aoMudar={(t) => mudar('titulo', t)} erro={erros.titulo}
+        maxLength={LIMITES_DO_EVENTO.titulo} placeholder="Adicionar título" onSubmitEditing={p.aoEnviar} /></View>
       <Grade gap={espaco(3)} alinhar="inicio">
         <View style={estilos.parte}>
           <TituloDaParte texto="Quando" />
@@ -84,12 +84,11 @@ export function CamposDoEvento(p: Props) {
           </View>
           <Campo rotulo="Local (opcional)" valor={form.local} aoMudar={(t) => mudar('local', t)} erro={erros.local}
             maxLength={LIMITES_DO_EVENTO.local} onSubmitEditing={p.aoEnviar} />
-          <Campo rotulo="Descrição (opcional)" valor={form.descricao} aoMudar={(t) => mudar('descricao', t)}
-            erro={erros.descricao} linhas={3} maxLength={LIMITES_DO_EVENTO.descricao} />
+          <CampoDeNotas rotulo="Descrição (opcional)" valor={form.descricao} aoMudar={(t) => mudar('descricao', t)}
+            erro={erros.descricao} maxLength={LIMITES_DO_EVENTO.descricao} nota={PRIVACIDADE_DO_EVENTO} />
           <ListaDeNotificacoes lembretes={form.lembretes} erros={p.errosDosLembretes} erroDaLista={erros.lembretes} aoMudar={p.mudarLembretes}
             ajuda="No app do celular, antes do início, só para você." textoVazio="Sem notificação: você não recebe lembrete deste evento."
             travada={p.travas.notificacoes} />
-          <Texto variante="suave">{PRIVACIDADE_DO_EVENTO}</Texto>
         </View>
       </Grade>
     </View>
@@ -99,5 +98,5 @@ export function CamposDoEvento(p: Props) {
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
   parte: { gap: espaco(2) },
-  grupo: { gap: espaco(0.5) },
+  grupo: { gap: espaco(1) },
 });

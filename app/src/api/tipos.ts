@@ -113,6 +113,8 @@ export interface EuResponse {
   contratosHabilitados?: boolean;
   /** Regras de atenção do treinador ligadas na plataforma (`TREINOS_REGRAS_ATENCAO_HABILITADO`); falso ou ausente = o app esconde tudo e não consulta. */
   regrasAtencaoHabilitada?: boolean;
+  /** Assistente de IA do treinador ligado na plataforma (`TREINOS_AGENTE_HABILITADO`); falso ou ausente = o app esconde tudo e não consulta. */
+  agenteHabilitado?: boolean;
   /** Cardio intervalado novo liberado (`TREINOS_CARDIO_INTERVALADO_HABILITADO`, D16); falso ou ausente = o editor só oferece o contínuo. */
   cardioIntervaladoHabilitado?: boolean;
   /** Importação assistida aceita JPG/PNG e manda o PDF sem texto inteiro ao provedor de IA (4.2); falso ou ausente = só PDF, DOCX, XLSX, CSV e texto. */
@@ -2420,17 +2422,20 @@ export type AtualizacaoDaLista = Pick<Atualizacao, 'id' | 'pastaId' | 'alunoId' 
   /** Responsável do aluno (id de membro); nulo sem responsável. */
   responsavelId?: string | null;
   fimDaPasta?: string | null;
-  /** Só nos itens de `/pagina`: o envio, o início da pasta e os pontos descritos (nulo sem envio ou com a chave desligada). */
+  /** Quando o aluno enviou; nulo sem envio. */
   enviadaEm?: string | null;
+  /** Só nos itens de `/pagina`: o início da pasta e os pontos descritos (nulo sem envio ou com a chave desligada). */
   inicioDaPasta?: string | null;
-  /** Dias com treino registrado no período do envio; ainda não vem de `/pagina` (o chip só aparece com o número). */
+  /** Dias com treino registrado no período da atualização; só nos itens de `/pagina`, nulo sem envio. */
   diasComTreino?: number | null;
   atencao?: PontoDaLista[] | null;
 };
 /** Um ponto de atenção na linha da lista: o fato e o rótulo da pergunta na versão respondida (nulo sem pergunta ou fora dela). */
 export type PontoDaLista = Pick<FatoDeAtencao, 'tipo' | 'perguntaId' | 'limiteVigente' | 'valorObservado'> & { rotulo: string | null };
-/** Uma página de `GET /atualizacoes/pagina`; `total` é o da situação com os mesmos filtros. */
-export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: number }
+/** Uma página de `GET /atualizacoes/pagina`; `total` é o da situação com os mesmos filtros e `variosResponsaveis`, o da lista inteira. */
+export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: number; variosResponsaveis?: boolean }
+/** Ordem de `GET /atualizacoes/pagina`; sem ela, pela data da atualização. */
+export type OrdemDasAtualizacoes = 'ENVIO' | 'FIM_DA_PASTA' | 'NOME';
 
 /**
  * Regras de atenção do treinador (`docs/planos/regras-de-atencao.md`, R1 a R9 e C1 a C8). O servidor avalia no envio e
@@ -2696,4 +2701,62 @@ export interface ListaDoSino {
 /** `GET /notificacoes/contagem`: avisos e comunicados ainda não lidos (as novidades não vistas o app soma do que já tem). */
 export interface ContagemDoSino {
   naoLidas: number;
+}
+
+// ---- Assistente de IA do treinador (`agenteHabilitado` + AGENTE_USAR; `docs/planos/assistente-operacional-ia.md`) ----
+
+export type EstiloDoAgente = 'ORBE' | 'PRISMA' | 'PULSO' | 'ESCUDO' | 'LOGO_CONSULTORIA' | 'AVATAR_PROPRIO';
+export type TomDoAgente = 'DIRETO' | 'DETALHISTA' | 'PARCEIRO';
+/** A identidade que a consultoria deu ao assistente (`GET /agente/configuracao`). */
+export interface IdentidadeDoAgente {
+  nome: string;
+  estiloAvatar: EstiloDoAgente;
+  tom: TomDoAgente;
+  temAvatarProprio: boolean;
+  /** Nula enquanto ninguém mudou o padrão. */
+  versao: number | null;
+}
+
+export type CategoriaDaPreferencia = 'TREINO' | 'DIETA' | 'APELIDO' | 'ESTILO';
+export interface PreferenciaDoAgente {
+  id: string;
+  categoria: CategoriaDaPreferencia;
+  texto: string;
+}
+
+/** Uma alteração que o assistente fez no rascunho de um plano (nunca no publicado). */
+export interface AlteracaoDoAgente {
+  id: string;
+  tipo: 'TREINO' | 'DIETA';
+  planoId: string;
+  alunoId: string;
+  descricoes: string[];
+  desfeita: boolean;
+}
+
+export interface SaldoDoAgente {
+  franquiaMensal: number;
+  usadosNoCiclo: number;
+  disponivelMensal: number;
+  saldoAvulso: number;
+  disponivelTotal: number;
+  percentualDisponivel: number;
+  /** AAAA-MM-DD. */
+  renovaEm: string;
+}
+
+export interface RespostaDoAgente {
+  mensagemId: string;
+  resposta: string;
+  /** O que ele fez, em ordem ("Trocou Supino reto por Supino inclinado"). Só vem aqui, nunca no `GET` da conversa. */
+  etapas: string[];
+  alteracoes: AlteracaoDoAgente[];
+  preferenciaSalva: { id: string; texto: string } | null;
+  creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
+}
+
+export interface ConversaDoAgente {
+  id: string;
+  alunoContextoId: string | null;
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[] }[];
 }

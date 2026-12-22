@@ -380,7 +380,14 @@ public final class PagamentosDtos {
      */
     public record Totais(long totalCentavos, long pagoCentavos, long emAbertoCentavos, long vencidoCentavos, long alunosInadimplentes) { }
 
-    public record PaginaCobrancas(List<CobrancaResponse> itens, long total, int pagina, Totais totais) { }
+    /**
+     * Quantas cobranças há em cada segmento da lista, com os filtros do pedido menos a situação: {@code aReceber} = abertas (a vencer
+     * e vencidas); {@code inadimplentes} = só as vencidas (abertas com vencimento antes de hoje, Brasília); {@code pagas} = PAGA;
+     * {@code todas} = qualquer situação, canceladas incluídas.
+     */
+    public record Contagens(long aReceber, long inadimplentes, long pagas, long todas) { }
+
+    public record PaginaCobrancas(List<CobrancaResponse> itens, long total, int pagina, Totais totais, Contagens contagens) { }
 
     // ---- Cobrança avulsa ----
 
@@ -548,11 +555,16 @@ public final class PagamentosDtos {
     /** Na Fase 1 não há taxa conhecida: o líquido é sempre indisponível e nada é descontado. */
     public record Liquido(boolean disponivel, String motivo, Long brutoCentavos) { }
 
-    /** {@code historicoFinanceiroParcial}: só informativo, não muda nenhum valor nem declara período completo. */
+    /**
+     * {@code historicoFinanceiroParcial}: só informativo, não muda nenhum valor nem declara período completo.
+     * {@code contratosTerminamNoMes}: contratações ATIVAS cujo término ({@link VigenciaDoPlano}) cai de hoje ao fim do mês corrente,
+     * sem as mensais; não depende do período pedido e respeita o "meus".
+     */
     public record Painel(Periodo periodo, boolean somenteMeus, Cartoes cartoes, List<MesDoPainel> serie,
                          Inadimplencia inadimplencia, List<PorForma> porForma, List<PorPlano> porPlano,
                          List<MovimentoDeAlunos> movimentoDeAlunos, ProximosRecebimentos proximosRecebimentos,
-                         ResultadoDoMes resultadoDoMes, Liquido liquido, boolean historicoFinanceiroParcial) { }
+                         ResultadoDoMes resultadoDoMes, Liquido liquido, boolean historicoFinanceiroParcial,
+                         int contratosTerminamNoMes) { }
 
     /**
      * Um aluno com cobranças vencidas: {@code totalCentavos} e {@code cobrancasEmAberto} contam só as vencidas;

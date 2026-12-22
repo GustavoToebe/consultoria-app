@@ -93,8 +93,12 @@ test('números: letra não entra, uma vírgula só (e "1," sem erro), e o [−]/
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
   const { janela } = await abrirJanela(page, FEIJAO.nome);
   const { peso, quantas } = campos(janela);
-  await peso.pressSequentially('4a5,5,3x');
-  await expect(peso).toHaveValue('45,53');
+  // Logo depois de abrir a janela ainda assenta e pode limpar o que acabou de ser digitado: repete a digitação inteira.
+  await expect(async () => {
+    await peso.fill('');
+    await peso.pressSequentially('4a5,5,3x');
+    await expect(peso).toHaveValue('45,53', { timeout: 1000 });
+  }).toPass();
   await peso.fill('');
   await peso.pressSequentially('abc');
   await expect(peso).toHaveValue('');

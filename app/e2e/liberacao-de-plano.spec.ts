@@ -128,7 +128,8 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('button', { name: 'Publicar e agendar' }).click();
     await expect(folha).toHaveCount(0);
     await expect(page.getByText('Publicado v2, agendado para 30/11. Até lá, o aluno continua com o que já via.')).toBeVisible();
-    await expect(page.getByText(/agendado para 30\/11$/).first()).toBeVisible();
+    await expect(page.getByTestId('selo-de-estado')).toContainText('Publicação agendada');
+    await expect(page.getByTestId('selo-de-estado').getByRole('button')).toHaveAccessibleDescription(/agendado para 30\/11/);
     expect(pedidos.filter((p) => p.caminho.endsWith('/publicar')).map((p) => p.corpo)).toEqual([
       { versao: 3, confirmarAvisos: false, liberarEm: '2026-12-25' },
       { versao: 3, confirmarAvisos: false, liberarEm: '2026-11-30' },

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import type { AgendaPessoal, Compromisso, EscopoDaSerie, EventoDetalhe } from '../../api/agendaTipos';
@@ -54,10 +54,11 @@ const ID_DO_CORPO = 'editor-da-agenda';
 /**
  * O editor da Agenda, um só para o compromisso com aluno e o evento pessoal (agenda: editor unificado, 30/11; contrato em
  * `docs/planos/agenda-lista-e-editor-unificado-30-11.md`). Ao criar, o segmento "Compromisso com aluno | Evento pessoal" no
- * topo (trocar leva data, horário, local, notificações e observação; o que não passa é avisado). Ao editar, o tipo é fixo e,
+ * topo (trocar leva data, horário, repetição, local, notificações e observação; o que não passa é avisado). Ao editar, o tipo é fixo e,
  * numa série, "Só este | Este e os seguintes | Todos" vem antes dos campos e trava o que a API não deixa mudar naquele escopo
  * (a data só em "Só este"; no evento, a agenda só em "Todos" e as notificações fora de "Só este"), com o motivo escrito.
- * Duas colunas no PC (Quem/Quando | Detalhes), uma no celular; Salvar e Cancelar no rodapé fixo. Enter num campo de uma
+ * Os dois tipos têm a mesma estrutura e altura (21/12): o primeiro bloco são os alunos ou o título e, embaixo, duas colunas no
+ * PC (Quando | Detalhes), uma no celular; Salvar e Cancelar no rodapé fixo. Enter num campo de uma
  * linha salva; salvar não dispara duas vezes; o que foi digitado sobrevive ao erro (422 no campo, 409 no rodapé).
  */
 export function EditorDaAgenda(props: PropsDoEditorDaAgenda) {
@@ -162,11 +163,15 @@ function Formulario({ alvo, detalheDoEvento: e, responsaveis, agendas, erroDasAg
   const alterado = editando ? (tipo === 'compromisso' ? mudouCompromisso : mudouEvento) : mudouCompromisso || mudouEvento;
   const { fechar, aviso: perguntaDeSaida } = useFecharComAviso(true, alterado, aoFechar);
 
+  // Trocar o tipo não encolhe a janela: os campos novos ocupam pelo menos a altura dos que saíram.
+  const alturaDosCampos = useRef(0);
+  const [alturaMinima, setAlturaMinima] = useState(0);
   const trocar = (para: TipoDaCriacao) => {
     if (para === tipo) return;
     const r = trocarTipoDaCriacao(para, c.form, ev.form, c.comObservacao);
     if (para === 'evento') ev.substituir(r.evento); else c.substituir(r.compromisso);
     setPerdas(textoDasPerdas(para, r.perdas));
+    setAlturaMinima(alturaDosCampos.current);
     setTipo(para);
   };
 
@@ -211,7 +216,8 @@ function Formulario({ alvo, detalheDoEvento: e, responsaveis, agendas, erroDasAg
     <View style={estilos.topo}>
       <Escolha<TipoDaCriacao> descricao="O que criar" valor={tipo} opcoes={OPCOES_DO_TIPO} aoMudar={trocar} />
       <View accessibilityLiveRegion="polite" aria-live="polite">
-        {perdas ? <Texto variante="pequeno">{perdas}</Texto> : null}
+        {/* A linha do aviso fica reservada: ele aparecer não empurra os campos. */}
+        <Texto variante="pequeno">{perdas ?? ' '}</Texto>
       </View>
     </View>
   );
@@ -231,7 +237,7 @@ function Formulario({ alvo, detalheDoEvento: e, responsaveis, agendas, erroDasAg
       statusDoRodape={semAgendas ? undefined : (tipo === 'compromisso' ? c.mensagem : ev.mensagem) ?? undefined} largura={LARGURA_EDITOR}>
       <View nativeID={ID_DO_CORPO} style={estilos.corpo}>
         {topo}
-        {campos}
+        <View onLayout={(evLayout) => { alturaDosCampos.current = evLayout.nativeEvent.layout.height; }} style={{ minHeight: alturaMinima }}>{campos}</View>
       </View>
       {perguntaDeSaida}
     </Folha>

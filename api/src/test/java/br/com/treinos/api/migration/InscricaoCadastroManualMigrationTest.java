@@ -50,6 +50,15 @@ class InscricaoCadastroManualMigrationTest extends AbstractIntegrationTest {
                         .hasMessageContaining("ck_inscricao_origem_cadastro");
                 assertThatThrownBy(() -> st.execute("update inscricao set criada_por = '" + UUID.randomUUID() + "' where id = '" + ANTIGA + "'"))
                         .hasMessageContaining("fk_inscricao_criada_por");
+
+                // Quem cadastrou sai da equipe: só o autor zera; a inscrição fica na consultoria.
+                UUID autor = UUID.randomUUID();
+                st.execute("insert into usuario(id, consultoria_id, email, nome, senha_hash, papel) values ('" + autor + "', '"
+                        + CONSULTORIA + "', 'autor-v200@exemplo.invalid', 'Autor fictício', 'x', 'TREINADOR')");
+                st.execute("update inscricao set criada_por = '" + autor + "' where id = '" + ANTIGA + "'");
+                st.execute("delete from usuario where id = '" + autor + "'");
+                assertThat(texto(c, "select criada_por from inscricao where id = '" + ANTIGA + "'")).isNull();
+                assertThat(texto(c, "select consultoria_id from inscricao where id = '" + ANTIGA + "'")).isEqualTo(CONSULTORIA.toString());
             }
         } finally {
             admin("postgres", "DROP DATABASE IF EXISTS " + banco + " WITH (FORCE)");

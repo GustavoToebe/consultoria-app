@@ -81,6 +81,7 @@ export function OrientacoesDaDieta({ orientacoes, arranjo, aoMudar, aoRemover }:
     orientacao: o, posicao: i, total, emLinha,
     alca: <AlcaDeArraste arraste={arraste} indice={i} />,
     aoMover: (d: -1 | 1) => { setFocarNova(false); aoMudar(mover(orientacoes, i, d)); setAberta(abertaDepoisDeMover(selecionada, i, i + d)); },
+    aoMoverPara: (para: number) => arraste.moverPara(i, para),
     aoRemover: () => { setAberta(lado ? selecionadaDepoisDeRemover(selecionada, i, total) : abertaDepoisDeRemover(selecionada, i)); aoRemover(i); },
   });
   const aoMedir = (e: { nativeEvent: { layout: { width: number } } }) => setLargura(e.nativeEvent.layout.width);
@@ -148,16 +149,17 @@ interface PropsDaLinha {
   emLinha: boolean;
   alca: ReactNode;
   aoMover: (delta: -1 | 1) => void;
+  aoMoverPara: (para: number) => void;
   aoRemover: () => void;
 }
 
 /** O ⋯ da linha (mover e excluir) e a folha dele, iguais nos dois arranjos. */
-function useMaisAcoes({ orientacao: o, posicao, total, aoMover, aoRemover }: PropsDaLinha) {
+function useMaisAcoes({ orientacao: o, posicao, total, aoMover, aoMoverPara, aoRemover }: PropsDaLinha) {
   const [menu, setMenu] = useState(false);
   const titulo = o.titulo.trim();
   const nome = titulo || `orientação ${posicao + 1}`;
   const acoes = [
-    ...acoesDeMover({ nome, posicao, total, aoMover }),
+    ...acoesDeMover({ nome, posicao, total, aoMover, aoMoverPara }),
     { rotulo: 'Excluir orientação', detalhe: `Remover ${nome}. Dá para desfazer logo depois.`, Icone: Trash2, perigo: true, aoTocar: aoRemover },
   ];
   return {

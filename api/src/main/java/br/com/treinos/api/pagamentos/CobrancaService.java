@@ -92,6 +92,21 @@ public class CobrancaService {
      */
     @Transactional(readOnly = true)
     public PaginaCobrancas listar(FiltroDeCobrancas f, UUID responsavelId, int pagina) {
+        var r = filtrar(f, responsavelId, PageRequest.of(Math.max(0, pagina), TAMANHO_PAGINA), true);
+        return new PaginaCobrancas(respostas(r.linhas().getContent(), LocalDate.now(Fuso.BRASILIA)), r.linhas().getTotalElements(),
+                Math.max(0, pagina), r.totais(), r.contagens());
+    }
+
+    /** As linhas do mesmo filtro e da mesma ordem da lista, para o CSV: até {@code limite}, com o total do filtro inteiro. */
+    @Transactional(readOnly = true)
+    public Page<LinhaDeCobranca> linhasDoFiltro(FiltroDeCobrancas f, UUID responsavelId, int limite) {
+        return filtrar(f, responsavelId, PageRequest.of(0, limite), false).linhas();
+    }
+
+    /** {@code totais} e {@code contagens} nulos quando não pedidos (exportação). */
+    private record Filtradas(Page<LinhaDeCobranca> linhas, PagamentosDtos.Totais totais, PagamentosDtos.Contagens contagens) { }
+
+    private Filtradas filtrar(FiltroDeCobrancas f, UUID responsavelId, PageRequest pageable, boolean comTotais) {
         java.util.Set<CobrancaAluno.Situacao> gravadas = java.util.EnumSet.noneOf(CobrancaAluno.Situacao.class);
         boolean todas = false;
         boolean vencidas = false;
@@ -125,7 +140,6 @@ public class CobrancaService {
         LocalDate inicio = f.de() == null ? PRIMEIRO_DIA : f.de();
         LocalDate fim = f.ate() == null ? ULTIMO_DIA : f.ate();
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        var pageable = PageRequest.of(Math.max(0, pagina), TAMANHO_PAGINA);
         boolean crescente = (vencidas || aVencer || !gravadas.isEmpty())
                 && java.util.Set.of(CobrancaAluno.Situacao.ABERTA).containsAll(gravadas);
         boolean filtraSituacoes = !gravadas.isEmpty();
@@ -147,10 +161,12 @@ public class CobrancaService {
                 : cobrancas.filtrarDecrescente(filtraSituacoes, situacoes, vencidas, aVencer, CobrancaAluno.Situacao.ABERTA,
                         hoje, inicio, fim, alunoId, responsavelId, planoId, textoForma, busca, nome, emissaoDe, emissaoAte,
                         filtraPagamento, pagoDe, pagoAte, pageable);
+        if (!comTotais) return new Filtradas(page, null, null);
         var totaisDoFiltro = totais.calcular(filtraSituacoes, situacoes, vencidas, aVencer, hoje, inicio, fim, alunoId,
                 responsavelId, planoId, textoForma, busca, nome, emissaoDe, emissaoAte, filtraPagamento, pagoDe, pagoAte);
-        return new PaginaCobrancas(respostas(page.getContent(), hoje), page.getTotalElements(), Math.max(0, pagina),
-                totaisDoFiltro);
+        var contagens = totais.contar(hoje, inicio, fim, alunoId, responsavelId, planoId, textoForma, busca, nome, emissaoDe,
+                emissaoAte, filtraPagamento, pagoDe, pagoAte);
+        return new Filtradas(page, totaisDoFiltro, contagens);
     }
 
     /** Ponta ausente vira o padrão; ponta fora de 1900..2999 é cortada nele (o filtro continua valendo, sem estourar). */

@@ -508,9 +508,10 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
       criadaPorNome: TREINADOR.nome,
       eventos: [{ id: 'e1', tipo: 'CRIADA', ciclo: 1, de: null, para: null, motivo: null, detalhe: 'Cadastrado manualmente', autorNome: TREINADOR.nome, criadoEm: '2026-10-18T13:00:00Z' }],
     });
+    let tentativas = 0;
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, {
       'GET /inscricoes': { corpo: { itens: [], total: 0 } },
-      'POST /inscricoes': { status: 201, corpo: criada },
+      'POST /inscricoes': (_p, route) => (tentativas++ ? json(route, criada, 201) : json(route, { message: 'Falha de teste.' }, 409)),
       [`GET /inscricoes/${r.id}`]: { corpo: criada },
     });
     await expect(page.getByRole('button', { name: 'Novo interessado' })).toBeVisible();
@@ -536,11 +537,17 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await folha.getByRole('button', { name: /^Origem:/ }).scrollIntoViewIfNeeded();
     await captura('folha-preenchida');
     await folha.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+    // A primeira tentativa falha: tentar de novo manda o mesmo pedido, e a API não duplica.
+    await expect(folha.getByText('Falha de teste.')).toBeVisible();
+    await folha.getByRole('button', { name: 'Cadastrar', exact: true }).click();
     await expect(page.getByText('Interessado cadastrado.')).toBeVisible();
     await expect(page.getByText(`Cadastrado manualmente por ${TREINADOR.nome}`, { exact: false })).toBeVisible();
     await expect(page.getByText('Ciência do texto da consultoria')).toHaveCount(0);
     await captura('detalhe');
-    expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/inscricoes')?.corpo).toEqual({
+    const [primeiro, segundo] = pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/inscricoes').map((p) => p.corpo);
+    expect(segundo).toEqual(primeiro);
+    expect(primeiro).toEqual({
+      pedidoId: expect.stringMatching(/^[0-9a-f-]{36}$/),
       nome: 'Pessoa Fictícia 7', whatsapp: '(11) 98765-4321', email: null, instagram: null, origem: null, responsavelId: TREINADOR.id,
       situacaoInicial: 'EM_CONTATO', objetivo: 'Voltar a treinar', notaInicial: null,
     });

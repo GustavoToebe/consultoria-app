@@ -58,6 +58,7 @@ const abrirConfiguracao = (page: Page) => page.getByRole('button', { name: /^Con
 
 async function semEscrita(page: Page) {
   await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByTestId('alca-de-arraste')).toHaveCount(0);
   for (const nome of [/^Adicionar/, /^Excluir/, /^Mais ações/, /^Arrastar/, /^Salvar/, /^Publicar/, /^Validar/, /^Desfazer/, /^Novo alimento/, /^Item manual/, /^Nova opção/, /^Nova variação/, /^Modelos prontos/]) {
     await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
   }

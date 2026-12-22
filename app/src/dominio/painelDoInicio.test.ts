@@ -648,19 +648,26 @@ describe('Pastas', () => {
 });
 
 describe('Agenda', () => {
-  it('sem cartões nem consulta nas vagas: a lista é o corpo próprio do bloco (consultas da tela)', () => {
-    expect(consultasDoBloco('agenda', ctxCom(), opcoes())).toEqual([]);
+  it('nas vagas, só as contagens do resumo: as mesmas consultas de Atualizações e Financeiro, e só o que a pessoa pode ver', () => {
+    const chaves = (id: BlocoDoPainelId, ctx = ctxCom()) => consultasDoBloco(id, ctx, opcoes()).map(chaveDaConsulta);
+    expect(chaves('agenda')).toEqual([chaves('atualizacoes')[0], chaves('financeiro')[0]]);
+    expect(consultasDoBloco('agenda', ctxCom(TODAS.filter((c) => c !== 'FINANCEIRO_LER')), opcoes()).map((c) => c.fonte)).toEqual(['painel']);
+    expect(consultasDoBloco('agenda', ctxCom(TODAS.filter((c) => c !== 'ATUALIZACAO_LER')), opcoes()).map((c) => c.fonte)).toEqual(['financeiro']);
+    expect(consultasDoBloco('agenda', ctxCom(['AGENDA_LER']), opcoes())).toEqual([]);
+  });
+
+  it('sem cartões: o calendário e a lista são o corpo próprio do bloco (consultas da tela)', () => {
     const b = bloco('agenda');
     expect(b).toMatchObject({ cartoes: [], linha: null, periodo: null, carregando: false, falhou: false, abrir: '/treinador/agenda?visao=semana' });
     expect(bloco('agenda', fontes({ agenda: FONTE_CARREGANDO })).carregando).toBe(true);
   });
 
-  it('o funil abre o filtro: diz o que vale e ganha a moldura com Meus ou com agenda escondida', () => {
+  it('o funil abre o filtro: diz o que vale e conta os filtros (Meus e cada agenda escondida)', () => {
     const todos = bloco('agenda');
-    expect(todos).toMatchObject({ rotuloDoFiltro: 'Filtrar a agenda: compromissos de todos', filtroAtivo: false, escopo: null });
+    expect(todos).toMatchObject({ rotuloDoFiltro: 'Filtrar a agenda: compromissos de todos', filtrosAtivos: 0, escopo: null });
     const meus = bloco('agenda', fontes(), ctxCom(), { meus: true, agendasEscondidas: 2 });
-    expect(meus).toMatchObject({ rotuloDoFiltro: 'Filtrar a agenda: só os meus compromissos, 2 agendas escondidas', filtroAtivo: true, abrir: '/treinador/agenda?visao=semana&meus=true' });
-    expect(bloco('agenda', fontes(), ctxCom(), { agendasEscondidas: 1 }).filtroAtivo).toBe(true);
+    expect(meus).toMatchObject({ rotuloDoFiltro: 'Filtrar a agenda: só os meus compromissos, 2 agendas escondidas', filtrosAtivos: 3, abrir: '/treinador/agenda?visao=semana&meus=true' });
+    expect(bloco('agenda', fontes(), ctxCom(), { agendasEscondidas: 1 }).filtrosAtivos).toBe(1);
   });
 });
 

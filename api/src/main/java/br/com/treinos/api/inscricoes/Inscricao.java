@@ -212,6 +212,10 @@ public class Inscricao {
     @Column(name = "criada_por", updatable = false)
     private UUID criadaPor;
 
+    /** Chave de idempotência do cadastro manual (o app manda uma por folha aberta); nula nas do link. */
+    @Column(name = "pedido_id", updatable = false)
+    private UUID pedidoId;
+
     /** Coluna gerada no banco (nome sem acento, em minúsculas), lida pela busca. */
     @Column(name = "nome_busca", insertable = false, updatable = false)
     private String nomeBusca;
@@ -326,9 +330,10 @@ public class Inscricao {
     public OrigemCadastro getOrigemCadastro() { return origemCadastro; }
     public UUID getCriadaPor() { return criadaPor; }
     /** Só antes de gravar a linha nova. */
-    void cadastradaManualmente(UUID quem) {
+    void cadastradaManualmente(UUID quem, UUID pedidoId) {
         this.origemCadastro = OrigemCadastro.MANUAL;
         this.criadaPor = quem;
+        this.pedidoId = pedidoId;
     }
 
     /** Só na criação, com o usuário já normalizado (ou nulo). */

@@ -34,7 +34,7 @@ Invariantes que **não** podem ser quebradas:
 ---
 
 ## Passos
-- [ ] 1. **Lote 1 — Cadastro manual de interessado** (migration `V200` + API `POST /inscricoes` + `FolhaNovoInteressado` + testes) — implementado em 22/12; verificado sem commit (base `origin/main` com `V183`): typecheck, eslint e jest dos tocados; `mvn` das classes de inscrição, migration e arquitetura; e2e `interessado*` e `tela-larga-interessados*` (134 de 134, depois a spec do cadastro 6 de 6); falta commit, `mvn verify` e a e2e completa — commit/run: —
+- [ ] 1. **Lote 1 — Cadastro manual de interessado** (migration `V200` + API `POST /inscricoes`, idempotente por `pedidoId` + `FolhaNovoInteressado` + testes) — implementado em 22/12; verificado sem commit (base `origin/main` com `V183`): typecheck, eslint e jest dos tocados; `mvn` das classes de inscrição, migration e arquitetura; e2e `interessado*` e `tela-larga-interessados*` (134 de 134, depois a spec do cadastro 6 de 6); falta commit, `mvn verify` e a e2e completa — commit/run: —
 - [ ] 2. **Lote 2 — Velocidade no atendimento** (abas na `FolhaDaInscricao`, atalhos de retorno + concluir inline, `{plano}` fallback e `{valor}` nos modelos, WhatsApp rápido no Kanban/Lista) — implementado em 22/12, só `app/`; e2e em `interessados-velocidade.spec.ts` — commit/run: —
 - [ ] 3. **Lote 3 — Leads esfriando, ordenação, soma no Kanban e ações em lote** (filtros `semRetorno`/`esfriando`, `ordem`, `valorPropostasPorSituacao` nas contagens, endpoints de lote + UI) — commit/run: —
 - [ ] 4. **Lote 4 — Indicadores comerciais avançados** (tempo até 1º contato, funil das entradas, por responsável, link vs. manual, valor negociado vs. fechado) — commit/run: —

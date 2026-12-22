@@ -7,3 +7,8 @@ ALTER TABLE inscricao
     ADD COLUMN criada_por uuid,
     ADD CONSTRAINT fk_inscricao_criada_por FOREIGN KEY (consultoria_id, criada_por)
         REFERENCES usuario (consultoria_id, id) ON DELETE SET NULL (criada_por);
+
+-- Reenvio do cadastro manual não duplica (como na V090): o app manda um UUID por folha aberta e a API devolve o já cadastrado.
+-- Não é dado pessoal; nulo nas do link. O mesmo UUID em outra consultoria não conflita.
+ALTER TABLE inscricao ADD COLUMN pedido_id uuid;
+CREATE UNIQUE INDEX ux_inscricao_pedido ON inscricao (consultoria_id, pedido_id) WHERE pedido_id IS NOT NULL;

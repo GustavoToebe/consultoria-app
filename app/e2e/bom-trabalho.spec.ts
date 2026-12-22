@@ -73,12 +73,22 @@ const marcar = (page: Page, n: number) => fazerSerie(page, n);
 const salvarTreino = (page: Page) => page.getByRole('button', { name: 'Salvar treino', exact: true });
 const cartao = (page: Page) => page.getByRole('img', { name: /^Cartão do treino/ });
 
+/**
+ * Abre a tela do exercício já assentada. Na web larga ela troca para duas colunas depois de medir a própria largura e os
+ * campos são montados de novo: o que o teste digitasse antes disso caía no campo descartado (a carga sumia e o ✓ usava a
+ * sugestão).
+ */
+async function abrirExercicio(page: Page) {
+  await page.goto(EXERCICIO);
+  if (page.viewportSize()!.width >= 1280) await expect(page.getByRole('complementary', { name: 'Sobre o exercício' })).toBeVisible();
+}
+
 for (const largura of [390, 1280]) {
   test(`concluir abre o "Bom trabalho!" com número, resumo, recorde e o cartão para baixar (${largura} px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'CLARO' })), ALUNO.id);
     const api = await abrir(page);
-    await page.goto(EXERCICIO);
+    await abrirExercicio(page);
 
     await peso(page, 1).fill('62,5');
     await reps(page, 1).fill('10');
@@ -114,7 +124,7 @@ for (const largura of [390, 1280]) {
 
     // Cartão: número, treino, duração, volume (sempre, D10) e séries.
     await expect(cartao(page)).toHaveAttribute('aria-label',
-      'Cartão do treino, modelo Cor da marca, Stories 9:16: 12º treino, Treino curto · 19/10. Duração 45 minutos, volume 1.425 kg, 3 séries. Equipe Teste.');
+      'Cartão do treino, layout Clássico, fundo Cor da marca, Stories 9:16: 12º treino, Segunda · Treino curto · 19/10. Duração 45 minutos, volume 1.425 kg, 3 séries. Equipe Teste.');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     const baixando = page.waitForEvent('download');
@@ -156,7 +166,7 @@ for (const largura of [390, 1280]) {
 test('"Ver resumo" no treino concluído leva de volta ao "Bom trabalho!"', async ({ page }) => {
   const api = await abrir(page);
   // D1 (21/12): concluir pede pelo menos uma série marcada; antes este teste concluía pela lista sem marcar nenhuma.
-  await page.goto(EXERCICIO);
+  await abrirExercicio(page);
   await peso(page, 1).fill('62,5');
   await reps(page, 1).fill('10');
   await marcar(page, 1);

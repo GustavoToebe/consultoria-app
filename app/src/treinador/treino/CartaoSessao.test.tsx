@@ -48,7 +48,7 @@ function montar(s: Sessao = FULL_BODY, props: Partial<Parameters<typeof CartaoSe
   let raiz!: Raiz;
   Renderer.act(() => {
     raiz = Renderer.create(
-      <CartaoSessao sessao={s} posicao={0} total={3} comProblema={false} aoMudar={() => undefined} aoMover={() => undefined}
+      <CartaoSessao sessao={s} posicao={0} total={3} comProblema={false} aoMudar={() => undefined} aoMover={() => undefined} aoMoverPara={() => undefined} nomes={['Full Body 1', 'Costas', 'Pernas']}
         aoRemover={() => undefined} aoSalvarModelo={() => undefined} aoNovoExercicio={() => undefined} aoNovoCardio={() => undefined} {...props}>
         <RN.Text>exercícios</RN.Text>
       </CartaoSessao>,
@@ -88,10 +88,10 @@ describe('CartaoSessao', () => {
       Renderer.act(() => tocaveis(raiz).find((x) => x.props.accessibilityLabel === 'Mais ações da sessão Full Body 1')!.props.onPress());
       return mockAcoes.filter((a) => a !== null);
     };
-    expect(menu(0).map((a) => a.rotulo)).toEqual(['Mover sessão para depois', 'Salvar como dia de treino']);
-    expect(menu(2).map((a) => a.rotulo)).toEqual(['Mover sessão para antes', 'Salvar como dia de treino']);
+    expect(menu(0).map((a) => a.rotulo)).toEqual(['Mover sessão para depois', 'Mover para…', 'Salvar como dia de treino']);
+    expect(menu(2).map((a) => a.rotulo)).toEqual(['Mover sessão para antes', 'Mover para…', 'Salvar como dia de treino']);
     const meio = menu(1);
-    expect(meio.map((a) => a.rotulo)).toEqual(['Mover sessão para antes', 'Mover sessão para depois', 'Salvar como dia de treino']);
+    expect(meio.map((a) => a.rotulo)).toEqual(['Mover sessão para antes', 'Mover sessão para depois', 'Mover para…', 'Salvar como dia de treino']);
     meio[0].aoTocar();
     meio[1].aoTocar();
     expect(movidas).toEqual([-1, 1]);

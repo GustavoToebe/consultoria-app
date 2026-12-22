@@ -5,8 +5,8 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } f
 import { conferirSombra } from './sombraDoArraste';
 
 /**
- * Reordenar as opções da refeição (26/11) nos dois lugares, que mostram a mesma ordem: arrastar a aba aberta (pela alça
- * ⠿ ao lado dela) e a linha da comparação, com a mesma peça das outras listas; sem arrastar, "Mover para a esquerda/direita"
+ * Reordenar as opções da refeição (26/11) nos dois lugares, que mostram a mesma ordem: arrastar a aba (pela alça
+ * ⠿ dela) e a linha da comparação, com a mesma peça das outras listas; sem arrastar, "Mover para a esquerda/direita"
  * e "Tornar Opção A" no ⋯ da aba aberta (o que não se aplica fica apagado com o motivo). A letra segue a posição: a
  * primeira é sempre a "Opção A" e, quando outra passa a contar no total do dia, o aviso diz qual era, com Desfazer. A
  * aberta continua a mesma opção. Só dados fictícios.
@@ -66,7 +66,9 @@ const comparacao = (page: Page) => page.locator('#refeicao-almoco').getByRole('g
 /** "A 380 · B 130 · C —": a letra e a kcal de cada aba, na ordem da tela. */
 const ordemDasAbas = (page: Page) => abas(page).getByRole('tab').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? '')
   .replace(/^Opção (\w), (vazia|(\d+) kcal).*$/, (_t, l: string, v: string, k?: string) => `${l} ${k ?? v}`)).join(' · '));
-const ordemDaComparacao = (page: Page) => comparacao(page).getByRole('button').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? '')
+/** As linhas da comparação (a alça ao lado também é botão desde 22/12). */
+const linhasDaComparacao = (page: Page) => comparacao(page).getByRole('button', { name: /^Opção / });
+const ordemDaComparacao = (page: Page) => linhasDaComparacao(page).evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? '')
   .replace(/^Opção (\w): (vazia|(\d+) kcal).*$/, (_t, l: string, v: string, k?: string) => `${l} ${k ?? v}`)).join(' · '));
 const aviso = (page: Page, texto: string) => page.getByRole('alert').filter({ hasText: texto });
 
@@ -88,14 +90,14 @@ test('arrastar a aba B para o primeiro lugar: vira a A, conta no total, a compar
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280);
   // Uma opção só (o Café): nada a reordenar, sem alça.
   await expect(page.getByRole('tablist', { name: 'Opções de 07:00 · Café da manhã' }).getByTestId('alca-de-arraste')).toHaveCount(0);
-  // A alça fica só na aba aberta; a comparação tem uma por linha.
-  await expect(abas(page).getByTestId('alca-de-arraste')).toHaveCount(1);
+  // A alça fica em todas as abas (22/12) e em cada linha da comparação.
+  await expect(abas(page).getByTestId('alca-de-arraste')).toHaveCount(3);
   await expect(comparacao(page).getByTestId('alca-de-arraste')).toHaveCount(3);
   expect(await ordemDasAbas(page)).toBe('A 380 · B 130 · C vazia');
 
   // Abre a B e a leva pela alça até a borda esquerda da A, só na horizontal (descer um pouco não muda o destino).
   await aba(page, 'B').click();
-  await arrastar(page, abas(page).getByTestId('alca-de-arraste'), (c) => ({ x: c.x + 6, y: c.y + c.height / 2 + 12 }), aba(page, 'A'));
+  await arrastar(page, abas(page).getByTestId('alca-de-arraste').nth(1), (c) => ({ x: c.x + 6, y: c.y + c.height / 2 + 12 }), aba(page, 'A'));
   await expect(aviso(page, 'Opção B agora é a Opção A e conta no total do dia.')).toBeVisible();
   expect(await ordemDasAbas(page)).toBe('A 130 · B 380 · C vazia');
   expect(await ordemDaComparacao(page)).toBe('A 130 · B 380 · C vazia');
@@ -113,14 +115,14 @@ test('arrastar a aba B para o primeiro lugar: vira a A, conta no total, a compar
 
 test('arrastar a linha C da comparação para o topo: as abas acompanham e o rascunho leva as letras pela posição (1280)', async ({ page }) => {
   const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, 1280, false);
-  await arrastar(page, comparacao(page).getByTestId('alca-de-arraste').nth(2), (c) => ({ x: c.x + c.width / 2, y: c.y + 4 }), comparacao(page).getByRole('button').first());
+  await arrastar(page, comparacao(page).getByTestId('alca-de-arraste').nth(2), (c) => ({ x: c.x + c.width / 2, y: c.y + 4 }), linhasDaComparacao(page).first());
   await expect(aviso(page, 'Opção C agora é a Opção A e conta no total do dia.')).toBeVisible();
   expect(await ordemDaComparacao(page)).toBe('A vazia · B 380 · C 130');
   expect(await ordemDasAbas(page)).toBe('A vazia · B 380 · C 130');
   await expect(aba(page, 'B')).toHaveAttribute('aria-selected', 'true');
 
   // Arrastar sem mudar a primeira: "Ordem alterada." (a peça), com Desfazer.
-  await arrastar(page, comparacao(page).getByTestId('alca-de-arraste').nth(2), (c) => ({ x: c.x + c.width / 2, y: c.y + 4 }), comparacao(page).getByRole('button').nth(1));
+  await arrastar(page, comparacao(page).getByTestId('alca-de-arraste').nth(2), (c) => ({ x: c.x + c.width / 2, y: c.y + 4 }), linhasDaComparacao(page).nth(1));
   await expect(aviso(page, 'Ordem alterada.')).toBeVisible();
   expect(await ordemDasAbas(page)).toBe('A vazia · B 130 · C 380');
 
@@ -149,6 +151,8 @@ test('sem arrastar, pelo teclado: o ⋯ move e anuncia a posição, "Tornar Opç
   await aba(page, 'A').focus();
   await page.keyboard.press('ArrowRight');
   await expect(aba(page, 'B')).toHaveAttribute('aria-selected', 'true');
+  // O ⋯ entra depois de medir a aba: com a máquina carregada, o Tab chegava antes e caía no "+ Nova opção".
+  await expect(page.getByRole('button', { name: 'Mais ações da opção B' })).toBeVisible();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   const direita = page.getByRole('button', { name: /^Mover para a direita, Passa a ser a Opção C/ });
@@ -182,19 +186,19 @@ test('sem arrastar, pelo teclado: o ⋯ move e anuncia a posição, "Tornar Opç
 test('a sombra da aba e da linha da comparação sai sobre a origem e acompanha o ponteiro (1280)', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280);
   await aba(page, 'C').click();
-  await conferirSombra(page, abas(page).getByTestId('alca-de-arraste'), { x: -8, y: 5 }, { x: -60, y: 10 });
+  await conferirSombra(page, abas(page).getByTestId('alca-de-arraste').nth(2), { x: -8, y: 5 }, { x: -60, y: 10 });
   await conferirSombra(page, comparacao(page).getByTestId('alca-de-arraste').nth(1), { x: 6, y: -7 }, { x: 25, y: -20 });
   expect(await ordemDasAbas(page)).toBe('A 380 · B 130 · C vazia');
   expect(errosDaPagina).toEqual([]);
 });
 
-test('celular (390): alça só na comparação (a faixa das abas é estreita), sem passar da largura; o ⋯ reordena', async ({ page }) => {
+test('celular (390): alça nas abas e na comparação, sem passar da largura; o ⋯ reordena', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 390);
-  await expect(abas(page).getByTestId('alca-de-arraste')).toHaveCount(0);
+  await expect(abas(page).getByTestId('alca-de-arraste')).toHaveCount(3);
   await expect(comparacao(page).getByTestId('alca-de-arraste')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   // Cada linha da comparação cabe na largura dela (os números não vazam).
-  for (const b of await comparacao(page).getByRole('button').all()) expect(await b.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  for (const b of await linhasDaComparacao(page).all()) expect(await b.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await aba(page, 'B').click();
   await page.getByRole('button', { name: 'Mais ações da opção B' }).click();
   await page.getByText('Tornar Opção A', { exact: true }).click();

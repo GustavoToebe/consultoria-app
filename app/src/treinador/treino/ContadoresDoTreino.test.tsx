@@ -44,7 +44,7 @@ function montar(props: Partial<Parameters<typeof ContadoresDoTreino>[0]> = {}) {
   Renderer.act(() => {
     raiz = Renderer.create(
       <ContadoresDoTreino conteudo={conteudo()} erros={[]} modelo aoIrAPendencia={() => undefined}
-        acao={<RN.Text>Colar treino (Docs / PDF)</RN.Text>} {...props} />,
+        acao={<RN.Text>Trazer pronto</RN.Text>} {...props} />,
     );
   });
   return raiz;
@@ -59,16 +59,16 @@ describe('ContadoresDoTreino', () => {
     expect(t.some((x) => x.startsWith('Plano inteiro') || x.startsWith('Sessões ('))).toBe(false);
   });
 
-  it('o selo vem antes da ação ("Colar treino")', () => {
+  it('o selo vem antes da ação ("Trazer pronto")', () => {
     const t = textos(montar());
-    expect(t.indexOf('Sem pendências')).toBeLessThan(t.indexOf('Colar treino (Docs / PDF)'));
+    expect(t.indexOf('Sem pendências')).toBeLessThan(t.indexOf('Trazer pronto'));
   });
 
   it('o seletor do modo (`antes`, 03/12) entra na mesma linha, antes do selo e da ação', () => {
     const t = textos(montar({ antes: <RN.Text>Simples · Avançado</RN.Text> }));
     expect(t.indexOf('Simples · Avançado')).toBeGreaterThan(-1);
     expect(t.indexOf('Simples · Avançado')).toBeLessThan(t.indexOf('Sem pendências'));
-    expect(t.indexOf('Sem pendências')).toBeLessThan(t.indexOf('Colar treino (Docs / PDF)'));
+    expect(t.indexOf('Sem pendências')).toBeLessThan(t.indexOf('Trazer pronto'));
   });
 });
 

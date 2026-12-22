@@ -1,4 +1,6 @@
 import type { PlanoResumo, Problema, TipoPlano } from '../api/tipos';
+import type { SituacaoDoEditor, TipoDoSeloDoEditor } from './barraDoEditor';
+import { horaDoSalvamento } from './estadoDoRascunho';
 import { planoPendente, TIPOS_DA_PASTA, type PlanosDaPasta } from './publicarPasta';
 
 /**
@@ -72,10 +74,44 @@ export function itensParaPublicar({ planos, aberto, naoSalvos, podePublicar }: {
 /** Quantos o "Publicar alterações (N)" publica: os pendentes que a pessoa pode publicar. */
 export const contagemPublicavel = (itens: readonly ItemDaPasta[]) => itens.filter((i) => !i.motivo).length;
 
-/** Por que "Publicar alterações" está desabilitado: nada pendente, ou pendente só do que a pessoa não pode publicar. Nulo = liberado. */
-export function motivoDoPublicarAlteracoes(itens: readonly ItemDaPasta[]): string | null {
-  if (contagemPublicavel(itens) > 0) return null;
-  return itens.length ? (itens[0].motivo ?? MOTIVO_NADA_A_PUBLICAR_NA_PASTA) : MOTIVO_NADA_A_PUBLICAR_NA_PASTA;
+/** O selo de estado da barra do editor (21/12): um texto curto, o tom e o porquê (a dica dele e o motivo dos botões). */
+export interface EstadoDaBarra { texto: string; tipo: TipoDoSeloDoEditor; explicacao: string }
+
+/**
+ * O estado num lugar só (pedido de 21/12), do que "Publicar" publica: a pasta inteira, ou o plano fora de pasta. O que está
+ * acontecendo ou falhou vem antes; depois "Alterações não salvas" (qualquer aba), "Rascunho salvo" (falta publicar) e "Tudo
+ * publicado". Só diz "Tudo" quando as listas da pasta chegaram (`conferidos`), e nunca com versão agendada ou plano fora de uso:
+ * nesses o aluno ainda não vê.
+ */
+export function estadoDaBarra({ situacao, mensagemDeErro, salvoAs, itens, agendados, foraDeUso, daPasta, conferidos, publicacao }: {
+  situacao: SituacaoDoEditor;
+  mensagemDeErro?: string | null;
+  salvoAs: Date | null;
+  /** Pendentes de publicar (`itensParaPublicar`). */
+  itens: readonly ItemDaPasta[];
+  /** Planos sem pendência com a versão agendada: "Treino: agendado para 30/11". */
+  agendados: readonly string[];
+  /** O plano aberto foi publicado, mas não é o que o aluno usa. */
+  foraDeUso: boolean;
+  daPasta: boolean;
+  /** Os outros planos da pasta são conhecidos (as listas chegaram). */
+  conferidos: boolean;
+  /** "Publicado v3 em 19/10 às 18:32" do plano aberto. */
+  publicacao: string;
+}): EstadoDaBarra {
+  if (situacao === 'salvando') return { texto: 'Salvando…', tipo: 'neutro', explicacao: 'O rascunho está sendo salvo.' };
+  if (situacao === 'erro') return { texto: 'Falha ao salvar', tipo: 'perigo', explicacao: mensagemDeErro ?? 'O rascunho não foi salvo. Tente de novo.' };
+  if (situacao === 'conflito') return { texto: 'Alterado em outra aba', tipo: 'perigo', explicacao: 'Recarregue o plano antes de salvar ou publicar.' };
+  if (situacao === 'dataInvalida') return { texto: 'Data inválida', tipo: 'perigo', explicacao: 'Alterações não salvas: confira o título e as datas.' };
+  const naoSalvos = itens.filter((i) => i.naoSalvo).map((i) => i.rotulo);
+  if (naoSalvos.length) return { texto: 'Alterações não salvas', tipo: 'atencao', explicacao: `Falta salvar: ${juntarComE(naoSalvos)}.` };
+  if (itens.length) {
+    return { texto: 'Rascunho salvo', tipo: 'neutro', explicacao: `${salvoAs ? `Salvo às ${horaDoSalvamento(salvoAs)}. ` : ''}Falta publicar: ${juntarComE(itens.map((i) => i.rotulo))}.` };
+  }
+  if (agendados.length) return { texto: 'Publicação agendada', tipo: 'neutro', explicacao: `Nada para publicar. ${agendados.join('; ')}.` };
+  if (foraDeUso) return { texto: 'Fora de uso', tipo: 'neutro', explicacao: 'Este plano já foi publicado, mas não é o que o aluno usa agora.' };
+  if (daPasta && !conferidos) return { texto: 'Publicado', tipo: 'sucesso', explicacao: 'O aluno já vê este plano. Os outros da pasta não foram conferidos.' };
+  return { texto: 'Tudo publicado', tipo: 'sucesso', explicacao: `${daPasta ? MOTIVO_NADA_A_PUBLICAR_NA_PASTA : 'Nada para publicar: o aluno já vê este plano.'} ${publicacao}.` };
 }
 
 export const rotuloDoPublicarAlteracoes = (n: number) => (n > 0 ? `Publicar alterações (${n})` : 'Publicar alterações');
