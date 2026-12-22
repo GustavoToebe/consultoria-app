@@ -21,8 +21,8 @@ const com = (codigos: string[], resto: Partial<ContextoDeConfiguracoes> = {}): C
   pode: (c) => pode(codigos, c), administrador: false, pagamentosHabilitados: false, chaves: {}, ...resto,
 });
 const ids = (cartoes: readonly { id: string }[]) => cartoes.map((c) => c.id);
-/** O catálogo sem o cartão de chave própria que TUDO não liga (Regras de atenção): as listas completas não o trazem. */
-const SEM_REGRAS = CARTOES_DE_CONFIGURACAO.filter((c) => c.id !== 'regras-de-atencao');
+/** O catálogo sem os cartões de chave própria que TUDO não liga (Regras de atenção, Assistente de IA): as listas completas não os trazem. */
+const SEM_REGRAS = CARTOES_DE_CONFIGURACAO.filter((c) => !['regras-de-atencao', 'assistente-de-ia'].includes(c.id));
 const PESSOAIS = ['meus-dados', 'seguranca', 'ajustes', 'termos', 'ajuda'];
 
 describe('catálogo das configurações', () => {
@@ -204,6 +204,13 @@ describe('cartoesVisiveis', () => {
     expect(ids(buscarCartoes('me avise', CARTOES_DE_CONFIGURACAO))).toContain('regras-de-atencao');
   });
 
+  it('Assistente de IA: AGENTE_USAR e a chave agenteHabilitado', () => {
+    const usa = com(['AGENTE_USAR'], { chaves: { agenteHabilitado: true } });
+    expect(ids(cartoesVisiveis(usa))).toContain('assistente-de-ia');
+    expect(ids(cartoesVisiveis({ ...usa, chaves: {} }))).not.toContain('assistente-de-ia');
+    expect(ids(cartoesVisiveis(com(['MARCA_ALTERAR'], { chaves: { agenteHabilitado: true } })))).not.toContain('assistente-de-ia');
+  });
+
   it('funcionalidade fora do plano esconde o cartão; sem a lista (pacote antigo, offline), vale tudo', () => {
     const teste: CartaoDeConfiguracao[] = [
       { id: 'a', grupo: 'Equipe', titulo: 'A', descricao: 'a', href: '/treinador/ajuda', palavras: [], funcionalidade: 'EQUIPE' },
@@ -318,7 +325,7 @@ describe('itens que abrem dentro de Configurações (coluna da direita)', () => 
       // A planilha completa e o dicionário viraram abas da Importação (10/12): o endereço antigo só redireciona (`TelaDoItem`).
       if (id === 'planilha-completa' || id === 'dicionario-da-importacao') continue;
       const href = CARTOES_DE_CONFIGURACAO.find((c) => c.id === id)?.href;
-      const propria = ['contato', 'padroes-do-acompanhamento', 'editor-de-treino', 'reengajamento'].includes(id);
+      const propria = ['contato', 'padroes-do-acompanhamento', 'editor-de-treino', 'reengajamento', 'assistente-de-ia'].includes(id);
       expect([id, href?.split('?')[0]]).toEqual([id, propria ? `/treinador/configuracoes/${id}` : rota]);
     }
   });
