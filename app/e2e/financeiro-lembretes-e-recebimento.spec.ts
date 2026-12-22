@@ -288,16 +288,19 @@ const cartaoCom = (page: Page, titulo: string) =>
  * três colunas terminando juntas, o rodapé da prévia vai para a base, como o das formas; até então ficavam logo embaixo da moldura).
  */
 async function molduraSemVazio(page: Page) {
-  const moldura = await caixa(page.getByRole('img', { name: /^Prévia / }));
-  const tela = await caixa(page.getByTestId('tela-da-previa'));
-  // A borda (2) e nada mais entre o fim do conteúdo e o fim da moldura.
-  expect(moldura.y + moldura.height - (tela.y + tela.height)).toBeLessThanOrEqual(4);
-  // O "Como funciona" da InfinitePay repete a frase: a da prévia é a do cartão "O que o aluno vê".
-  const previa = cartaoCom(page, 'O que o aluno vê');
-  const nota = await caixa(previa.getByText('O app não recebe nem guarda dinheiro.', { exact: true }));
-  const cartao = await caixa(previa);
-  expect(nota.y).toBeGreaterThan(moldura.y + moldura.height);
-  expect(cartao.y + cartao.height - (nota.y + nota.height)).toBeLessThanOrEqual(32);
+  // A prévia e os cartões ainda assentam quando o resto chega: mede tudo de novo até parar.
+  await expect(async () => {
+    const moldura = await caixa(page.getByRole('img', { name: /^Prévia / }));
+    const tela = await caixa(page.getByTestId('tela-da-previa'));
+    // A borda (2) e nada mais entre o fim do conteúdo e o fim da moldura.
+    expect(moldura.y + moldura.height - (tela.y + tela.height)).toBeLessThanOrEqual(4);
+    // O "Como funciona" da InfinitePay repete a frase: a da prévia é a do cartão "O que o aluno vê".
+    const previa = cartaoCom(page, 'O que o aluno vê');
+    const nota = await caixa(previa.getByText('O app não recebe nem guarda dinheiro.', { exact: true }));
+    const cartao = await caixa(previa);
+    expect(nota.y).toBeGreaterThan(moldura.y + moldura.height);
+    expect(cartao.y + cartao.height - (nota.y + nota.height)).toBeLessThanOrEqual(32);
+  }).toPass({ timeout: 10_000 });
 }
 
 for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as const) for (const [largura, altura] of LARGURAS_DA_REVISAO) {

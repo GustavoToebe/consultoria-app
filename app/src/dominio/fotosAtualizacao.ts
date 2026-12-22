@@ -137,8 +137,8 @@ export function mensagemFotoGrande(bytesMaximo: number = LIMITES_FOTO.bytesMaxim
 }
 
 /**
- * Foto HEIC aberta no navegador: o decodificador monta a imagem inteira na memória antes de reduzir (cerca de 4 bytes por
- * pixel, duas vezes). 50 MP cobre o modo de 50 MP das câmeras; o modo de 200 MP estoura a memória do celular.
+ * Foto HEIC aberta no navegador: 50 MP cobre o modo de 50 MP das câmeras, decodificado bloco a bloco (`blocosDaFoto`).
+ * Acima disso (o modo de 200 MP) a espera no celular fica longa demais, e a HEIC sem blocos ainda abre inteira na memória.
  */
 export const MEGAPIXELS_MAXIMOS_HEIC = 50;
 export const MENSAGEM_HEIC_GRANDE = `Esta foto passa de ${MEGAPIXELS_MAXIMOS_HEIC} megapixels e não dá para abrir aqui. Use o modo padrão da câmera ou escolha outra.`;

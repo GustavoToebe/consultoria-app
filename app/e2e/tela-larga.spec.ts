@@ -725,8 +725,12 @@ for (const c of [
     // O clique em "Ir para" rola a página com animação: espera assentar antes de medir (senão o "antes" pega o meio do movimento e a animação desfaz a rolagem do teste).
     let anterior = Number.NaN;
     await expect.poll(async () => { const y = (await caixa(titulo)).y; const parou = y === anterior; anterior = y; return parou; }, { intervals: [250] }).toBe(true);
-    const antes = (await caixa(titulo)).y;
     await page.mouse.move(c.largura / 2, 600);
+    // O "Ir para" já deixa a página quase no fim (curta em 3440): volta ao topo para a rolagem do teste ter por onde andar.
+    const noTopo = (await caixa(titulo)).y;
+    await page.mouse.wheel(0, -10000);
+    await expect.poll(async () => (await caixa(titulo)).y).toBeGreaterThan(noTopo + 100);
+    const antes = (await caixa(titulo)).y;
     await page.mouse.wheel(0, 3000);
     await expect(async () => {
       // Desde 10/12 o cabeçalho do editor de dieta rola junto com a página (sem barra grudada): a coluna gruda no topo da janela.
