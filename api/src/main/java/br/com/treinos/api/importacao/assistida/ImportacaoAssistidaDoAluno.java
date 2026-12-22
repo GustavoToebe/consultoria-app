@@ -54,7 +54,7 @@ public class ImportacaoAssistidaDoAluno {
                 boolean aindaAberta = novos.stream().anyMatch(g ->
                         (!"IMPORTADO".equals(g.estado()) && !"IGNORAR".equals(g.destino())) || "ERRO".equals(g.estado()));
                 if (!aindaAberta) {
-                    arquivos.limparConteudoBytesDaSessao(sessao.getId());
+                    arquivos.esquecerArquivosDaSessao(sessao.getId());
                 }
             }
         }

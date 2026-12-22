@@ -16,6 +16,7 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.AceitarSu
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RevogarDecisaoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoDetalhe;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoListaItem;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.TextoDoArquivo;
 import br.com.treinos.api.migracao.ExigeMigracaoAssistida;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import org.springframework.http.CacheControl;
@@ -98,6 +99,16 @@ public class ImportacaoAssistidaController {
                                                    @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
         limites.importacaoAssistida(eu.usuarioId());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.lerDietaDePdf(arquivo));
+    }
+
+    /** Texto selecionável de um PDF ou DOCX (mobilidade): sem sessão, sem guardar o arquivo, sem IA. */
+    @IndisponivelNoTeste
+    @PostMapping(value = "/ler-texto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('PERM_TREINO_ALTERAR') or hasAuthority('PERM_MODELO_ALTERAR')")
+    public ResponseEntity<TextoDoArquivo> lerTexto(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                   @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
+        limites.importacaoAssistida(eu.usuarioId());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.lerTextoDoArquivo(arquivo));
     }
 
     @IndisponivelNoTeste

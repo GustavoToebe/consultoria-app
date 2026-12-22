@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { listarPlanos, versaoPlano } from '../../api/rotas';
 import type { ConteudoDieta, ConteudoTreino, Problema, ResultadoValidacao, TipoPlano } from '../../api/tipos';
+import type { ConteudoMobilidade } from '../../dominio/mobilidade';
 import { normalizarDieta } from '../../dominio/dieta';
 import { localizar } from '../../dominio/caminhos';
 import { textoDosProblemas, uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
@@ -213,6 +214,7 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
   const verComoAluno = (): PreviaDoPlano => {
     const copia = { plano: e.plano, titulo: e.titulo, inicio: e.inicio, fim: e.fim };
     // O `tipo` diz o formato do conteúdo (o editor é genérico).
+    if (tipo === 'mobilidade') return { tipo, conteudo: e.conteudo as ConteudoMobilidade };
     return tipo === 'dieta' ? { tipo, estado: { ...copia, conteudo: e.conteudo as ConteudoDieta } } : { tipo: 'treino', estado: { ...copia, conteudo: e.conteudo as ConteudoTreino } };
   };
   const salvar = () => void editor.salvar().then((ok) => avisar(ok ? 'Rascunho salvo.' : (editor.falhaAoSalvar() ?? 'Não foi possível salvar o rascunho. Confira o título e as datas.'), ok ? 'sucesso' : 'perigo'));
@@ -259,7 +261,6 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
   return {
     estado: e, ultima, situacao, escritaLiberada, agendado, semPublicar,
     validar, validando, pdf, gerandoPdf, salvar, abrirComData, verComoAluno, paineis,
-    comPrevia: tipo === 'treino' || tipo === 'dieta',
     rotuloPublicar: ROTULO_PUBLICAR[tipo],
     permissaoPublicar: PERMISSOES_DO_PLANO[tipo].publicar,
     /** "Salvar rascunho" desabilitado e o porquê (salvo, data inválida, conflito). */
@@ -292,7 +293,7 @@ interface PropsDoTopo<C> extends Props<C> {
 /**
  * Topo do editor do plano do aluno, igual nos três (10/12, o arranjo do treino do aluno; 11/12, na moldura que não desmonta):
  * publica na `MolduraDoEditor` o título, a trilha, o plano (para o seletor da pasta), o selo do que o aluno vê (depois do
- * ⓘ) e as ações: "Ver como o aluno" (treino e dieta) e o PDF discretos (só o ícone quando o rótulo não cabe), a validação,
+ * ⓘ) e as ações: "Ver como o aluno" e o PDF discretos (só o ícone quando o rótulo não cabe), a validação,
  * o salvamento ("● Salvo às 14:32"), Desfazer e Refazer, "Salvar rascunho" e "Publicar" (o único primário). No celular, a
  * barra fixa com o estado numa linha e as ações na de baixo. Os motivos dos botões desabilitados vão na `DicaDoBotao`.
  * Nada é salvo sozinho. Ao lado do título não há avatar: ali só entraria a presença de outra pessoa editando, que o app não tem.
@@ -322,9 +323,9 @@ function TopoPublicado<C>({ a, cabecalho, validacao, tipo, editor, aoProblemas }
 
   const acoes = (
     <View style={estilos.acoes} accessibilityRole="toolbar" accessibilityLabel="Ações do editor">
-      {a.comPrevia ? (comRotulos
+      {comRotulos
         ? <Botao rotulo="Ver como o aluno" tipo="fantasma" Icone={Eye} aoTocar={() => setPrevia(a.verComoAluno())} />
-        : <IconeBotao Icone={Eye} rotulo="Ver como o aluno" aoTocar={() => setPrevia(a.verComoAluno())} />) : null}
+        : <IconeBotao Icone={Eye} rotulo="Ver como o aluno" aoTocar={() => setPrevia(a.verComoAluno())} />}
       <NoPlano funcionalidade="PDF">
         {comRotulos
           ? <Botao rotulo={e.plano.versaoPublicada ? `PDF v${e.plano.versaoPublicada}` : 'PDF (rascunho)'} tipo="fantasma" Icone={FileDown} carregando={a.gerandoPdf} aoTocar={() => void a.pdf()} />
