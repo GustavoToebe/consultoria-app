@@ -167,7 +167,7 @@ class NotificacoesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void semPermissaoDoFinanceiroNenhumAvisoDeCobrancaApareceContaNemEMarcado() throws Exception {
-        JsonNode membro = membro(Set.of("ALUNO_LER"));
+        JsonNode membro = membro(Set.of("ALUNO_LER", "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"));
         UUID membroId = UUID.fromString(membro.path("usuario").path("id").asString());
         long antes = api.get("/notificacoes/contagem", membro, 200).path("naoLidas").asLong();
         UUID cobranca = aviso(membroId, "COBRANCA_ATRASADA");
@@ -181,6 +181,7 @@ class NotificacoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(lista.path("naoLidas").asLong()).isEqualTo(antes + 1);
         assertThat(api.get("/notificacoes/contagem", membro, 200).path("naoLidas").asLong()).isEqualTo(antes + 1);
         api.post("/notificacoes/" + cobranca + "/lida", membro, null, 404);
+        api.delete("/notificacoes/" + cobranca + "/lida", membro, 404);
         api.post("/notificacoes/lidas", membro, null, 204);
         assertThat(jdbc.queryForObject("select lida_em from notificacao where id = ?", Timestamp.class, cobranca)).isNull();
         assertThat(jdbc.queryForObject("select lida_em from notificacao where id = ?", Timestamp.class, nota)).isNotNull();
@@ -188,6 +189,19 @@ class NotificacoesIntegrationTest extends AbstractIntegrationTest {
         // Quem tem o Financeiro vê o mesmo tipo de aviso.
         UUID doAdmin = aviso(adminId, "COBRANCA_ATRASADA");
         assertThat(itemDe(api.get("/notificacoes?limite=100", admin, 200), doAdmin)).isNotNull();
+    }
+
+    @Test
+    void semPermissaoDaAtencaoNotaEAtualizacaoNaoAparecem() throws Exception {
+        JsonNode membro = membro(Set.of("ALUNO_LER"));
+        UUID membroId = UUID.fromString(membro.path("usuario").path("id").asString());
+        UUID nota = aviso(membroId, "NOTA_NO_TREINO");
+        UUID atencao = aviso(membroId, "ATUALIZACAO_ATENCAO");
+
+        JsonNode lista = api.get("/notificacoes?limite=100", membro, 200);
+        assertThat(itemDe(lista, nota)).isNull();
+        assertThat(itemDe(lista, atencao)).isNull();
+        api.delete("/notificacoes/" + nota + "/lida", membro, 404);
     }
 
     private UUID aviso(UUID usuarioId, String tipo) {

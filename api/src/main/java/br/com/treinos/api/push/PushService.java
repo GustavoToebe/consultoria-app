@@ -125,7 +125,7 @@ public class PushService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void enfileirarAtencaoAoResponsavel(UUID consultoriaId, UUID alunoId, UUID atualizacaoId) {
         responsavelDoSino(consultoriaId, alunoId).ifPresent(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.ATUALIZACAO_ATENCAO,
-                "/treinador/atualizacoes/" + atualizacaoId, chaveDaHora(alunoId)));
+                "/treinador/atualizacoes/" + atualizacaoId, atualizacaoId.toString()));
         responsavelQueRecebe(consultoriaId, alunoId).ifPresent(u -> repositorio.enfileirarAtencao(consultoriaId, u.getId(), alunoId));
     }
 

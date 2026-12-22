@@ -56,6 +56,7 @@ public class NotificacaoService {
     /** Avisos do financeiro do aluno: quem perdeu {@code ALUNO_LER} ou {@code FINANCEIRO_LER} depois do aviso deixa de vê-los e de contá-los. */
     private static final List<String> TIPOS_DO_FINANCEIRO = List.of("COBRANCA_ATRASADA", "ACESSO_PAUSADO");
     /** Nenhum tipo se chama assim: o {@code not in} da consulta nunca recebe lista vazia. */
+    private static final List<String> TIPOS_DA_ATENCAO = List.of("ATUALIZACAO_ATENCAO", "NOTA_NO_TREINO");
     private static final List<String> NENHUM_OCULTO = List.of("-");
 
     private static final Set<String> PAPEIS = Set.of(Papel.TREINADOR.name(), Papel.ALUNO.name());
@@ -187,7 +188,15 @@ public class NotificacaoService {
 
     /** As permissões da sessão são relidas do banco a cada pedido. O aluno nunca recebe estes tipos, então para ele tanto faz. */
     private static List<String> tiposOcultos() {
-        return AcessoAtual.pode("ALUNO_LER") && AcessoAtual.pode("FINANCEIRO_LER") ? NENHUM_OCULTO : TIPOS_DO_FINANCEIRO;
+        List<String> ocultos = new ArrayList<>(NENHUM_OCULTO);
+        if (!AcessoAtual.pode("ALUNO_LER") || !AcessoAtual.pode("FINANCEIRO_LER")) {
+            ocultos.addAll(TIPOS_DO_FINANCEIRO);
+        }
+        // Dizem qual aluno escreveu nota ou enviou atualização: só com as permissões de quem os recebe.
+        if (!AcessoAtual.pode("ATUALIZACAO_LER") || !AcessoAtual.pode("ALUNO_SENSIVEL_LER")) {
+            ocultos.addAll(TIPOS_DA_ATENCAO);
+        }
+        return ocultos;
     }
 
     /** O público do comunicado que o papel enxerga (além de TODOS). Papel desconhecido é erro de programação, não dado do cliente. */
