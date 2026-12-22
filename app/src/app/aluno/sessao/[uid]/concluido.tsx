@@ -274,6 +274,7 @@ export default function TreinoConcluido() {
   const alturaDaGrade = larguraDoCartao > 0 && celula - 2 * espaco(2) < CONTEUDO_DO_MAIOR_ROTULO ? ALTURA_DE_DUAS_LINHAS : undefined;
   const naGrade = [estilos.celula, alturaDaGrade ? { minHeight: alturaDaGrade } : null];
   const comCamera = aparelhoComCamera();
+  const nomeDaFoto = dados.foto ? 'Trocar foto' : 'Usar minha foto';
   const comCompartilhar = modos.includes('stories');
   const baixar = (principal: boolean) => (
     <Botao rotulo="Baixar imagem" tipo={principal ? 'primario' : 'secundario'} Icone={Download} cheio={principal} carregando={saindo === 'baixar'}
@@ -328,22 +329,23 @@ export default function TreinoConcluido() {
         aoMudar={setProporcao}
         segmentosIguais
       />
-      {/* A foto (21/12): duas colunas iguais, o mesmo destaque; com foto escolhida aqui, "Trocar" e "Remover" no lugar. */}
+      {/* A foto (21/12): duas colunas iguais, o mesmo destaque; com foto escolhida aqui, "Trocar" e "Remover" no lugar.
+          Rótulo de uma palavra (22/12): "Usar minha foto" quebrava em duas linhas na meia largura do celular; o nome inteiro fica no leitor de tela. */}
       <View style={estilos.linhaDeDois}>
         {fotoNoCartao.escolhidaAqui ? (
           <>
-            <Botao rotulo="Trocar foto" tipo="acao" Icone={ImagePlus} carregando={fotoNoCartao.ocupado === 'galeria'} desabilitado={ocupado}
-              style={naGrade} aoTocar={() => void porFoto('galeria')} />
-            <Botao rotulo="Remover foto" tipo="secundario" Icone={Trash2} desabilitado={ocupado} style={naGrade} aoTocar={fotoNoCartao.remover} />
+            <Botao rotulo="Trocar" rotuloAcessivel="Trocar foto" tipo="acao" Icone={ImagePlus} carregando={fotoNoCartao.ocupado === 'galeria'} desabilitado={ocupado}
+              style={estilos.celula} aoTocar={() => void porFoto('galeria')} />
+            <Botao rotulo="Remover" rotuloAcessivel="Remover foto" tipo="secundario" Icone={Trash2} desabilitado={ocupado} style={estilos.celula} aoTocar={fotoNoCartao.remover} />
           </>
         ) : (
           <>
-            <Botao rotulo={dados.foto ? 'Trocar foto' : 'Usar minha foto'} tipo="acao" Icone={ImagePlus} carregando={fotoNoCartao.ocupado === 'galeria'}
-              desabilitado={ocupado} style={naGrade} aoTocar={() => void porFoto('galeria')} />
+            <Botao rotulo={comCamera ? 'Galeria' : nomeDaFoto} rotuloAcessivel={nomeDaFoto} tipo="acao" Icone={ImagePlus} carregando={fotoNoCartao.ocupado === 'galeria'}
+              desabilitado={ocupado} style={estilos.celula} aoTocar={() => void porFoto('galeria')} />
             {/* No navegador do celular também: em parte dos Android a galeria não oferece a câmera. */}
             {comCamera ? (
               <Botao rotulo="Câmera" rotuloAcessivel="Tirar foto para o cartão" tipo="acao" Icone={Camera} carregando={fotoNoCartao.ocupado === 'camera'}
-                desabilitado={ocupado} style={naGrade} aoTocar={() => void porFoto('camera')} />
+                desabilitado={ocupado} style={estilos.celula} aoTocar={() => void porFoto('camera')} />
             ) : null}
           </>
         )}

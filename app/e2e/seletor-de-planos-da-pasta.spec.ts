@@ -255,8 +255,8 @@ for (const largura of [390, 1280]) {
   });
 }
 
-// Configuração do plano (item 2): Objetivo e Orientações vão até a borda direita do cartão, como o Título, com o menu
-// lateral aberto e recolhido.
+// Configuração do plano em blocos (22/12, `BlocosDaConfiguracao`): os blocos ocupam o cartão com o mesmo recuo dos dois lados;
+// os campos de uma linha enchem o bloco Plano (até 640 px) e as Orientações vão até a borda, com o menu aberto e recolhido.
 for (const tipo of ['treino', 'dieta', 'mobilidade'] as const) {
   for (const r of RESOLUCOES) {
     test(`configuração do plano (${tipo}): campos até a borda (${r.nome})`, async ({ page }) => {
@@ -270,12 +270,21 @@ for (const tipo of ['treino', 'dieta', 'mobilidade'] as const) {
         const titulo = (await cartao.getByRole('textbox', { name: 'Título', exact: true }).boundingBox())!;
         const caixa = (await cartao.boundingBox())!;
         const direita = (b: { x: number; width: number }) => b.x + b.width;
-        // O Título vai até a borda: o recuo do cartão dos dois lados é o mesmo.
-        expect(Math.abs(titulo.x - caixa.x - (direita(caixa) - direita(titulo)))).toBeLessThanOrEqual(2);
-        const campos = tipo === 'treino' ? ['Objetivo (opcional)', 'Orientações gerais (opcional)'] : tipo === 'dieta' ? ['Objetivo (opcional)'] : ['Orientações (opcional)'];
-        for (const nome of campos) {
-          const b = (await cartao.getByRole('textbox', { name: nome, exact: true }).boundingBox())!;
-          expect(Math.abs(direita(b) - direita(titulo)), `${nome} acaba na borda do Título (menu ${recolhido ? 'recolhido' : 'aberto'})`).toBeLessThanOrEqual(1);
+        const blocos = (await cartao.getByTestId('blocos-da-configuracao').boundingBox())!;
+        expect(Math.abs(blocos.x - caixa.x - (direita(caixa) - direita(blocos)))).toBeLessThanOrEqual(2);
+        const menu = `menu ${recolhido ? 'recolhido' : 'aberto'}`;
+        const plano = (await cartao.getByRole('group', { name: 'Plano', exact: true }).boundingBox())!;
+        expect(plano.width).toBeLessThanOrEqual(640);
+        expect(Math.abs(titulo.x - blocos.x), `Título no começo dos blocos (${menu})`).toBeLessThanOrEqual(1);
+        expect(Math.abs(direita(titulo) - direita(plano)), `Título na largura do bloco (${menu})`).toBeLessThanOrEqual(1);
+        const orientacoes = tipo === 'treino' ? 'Orientações gerais (opcional)' : tipo === 'mobilidade' ? 'Orientações (opcional)' : null;
+        if (tipo !== 'mobilidade') {
+          const b = (await cartao.getByRole('textbox', { name: 'Objetivo (opcional)', exact: true }).boundingBox())!;
+          expect(Math.abs(direita(b) - direita(titulo)), `Objetivo acaba na borda do Título (${menu})`).toBeLessThanOrEqual(1);
+        }
+        if (orientacoes) {
+          const b = (await cartao.getByRole('textbox', { name: orientacoes, exact: true }).boundingBox())!;
+          expect(Math.abs(direita(b) - direita(blocos)), `${orientacoes} até a borda (${menu})`).toBeLessThanOrEqual(1);
         }
       }
     });

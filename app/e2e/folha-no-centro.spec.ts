@@ -150,6 +150,8 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
     await fixarHoje(page);
     const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estadoFinanceiro({ painel: PAINEL_COM_DADOS })) });
     await page.goto('/treinador/financeiro?aba=lancamentos');
+    // O cartão do resultado chega depois e empurra o botão: clicar antes dele cai no lugar errado.
+    await expect(page.getByText('Recebido das cobranças', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Novo lançamento' }).click();
     const folha = page.getByRole('dialog', { name: 'Novo lançamento' });
     await folha.getByLabel('Descrição').fill('Venda de camiseta');
