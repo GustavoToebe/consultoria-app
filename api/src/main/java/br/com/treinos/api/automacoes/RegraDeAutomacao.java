@@ -11,7 +11,9 @@ import org.hibernate.annotations.TenantId;
 import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** Uma regra das Automações (V230). Nasce desligada: nada sai até o treinador ativar. O evento não muda depois de criada. */
@@ -72,6 +74,11 @@ public class RegraDeAutomacao implements Persistable<UUID> {
         this.tagId = tagId;
         this.alunos = alunos.toArray(UUID[]::new);
         this.texto = texto;
+    }
+
+    /** Quem recebe, quando e o quê: mudar isto numa regra ligada a desliga. */
+    List<Object> alcance() {
+        return Arrays.asList(modo, publico, tagId, Set.copyOf(getAlunos()), dias, texto);
     }
 
     void ativar(Instant agora) {

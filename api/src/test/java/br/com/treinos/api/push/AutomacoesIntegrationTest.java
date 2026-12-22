@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 
@@ -113,7 +114,7 @@ class AutomacoesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void regraDesligadaNaoEnviaEAtivadaEnviaUmaVezSoDentroDoHorario() throws Exception {
-        Aluno ana = parado(admin, "Ana Fictícia Auto", 30);
+        Aluno ana = parado(admin, "Ana Fictícia Auto", 5); // ainda não ausente ao ligar
         String token = "ExponentPushToken[" + UUID.randomUUID().toString().replace("-", "") + "]";
         api.put("/aluno/push-token", ana.login(), Map.of("token", token, "plataforma", "ANDROID"), 204);
         String id = regra(admin, corpo("SEM_TREINO", "AUTOMATICO", "Oi, {primeiro_nome}! Faz {dias} dias."));
@@ -122,28 +123,29 @@ class AutomacoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(mensagens(ana)).isEmpty();
 
         api.post("/automacoes/regras/" + id + "/ativar", admin, null, 200);
-        rotina.rodar(as(8)); // antes da hora da regra
-        rotina.rodar(as(21)); // silêncio
+        LocalDateTime dois = as(0).plusDays(3); // 8 dias sem treinar (o limite é "mais de 7")
+        rotina.rodar(dois.withHour(8)); // antes da hora da regra
+        rotina.rodar(dois.withHour(21)); // silêncio
         assertThat(mensagens(ana)).isEmpty();
 
         // Duas rodadas ao mesmo tempo: um aviso só.
         try (var fios = Executors.newFixedThreadPool(2)) {
-            var um = fios.submit(() -> rotina.rodar(as(10)));
-            var outro = fios.submit(() -> rotina.rodar(as(10)));
+            var um = fios.submit(() -> rotina.rodar(dois.withHour(10)));
+            var outro = fios.submit(() -> rotina.rodar(dois.withHour(10)));
             um.get();
             outro.get();
         }
-        rotina.rodar(as(11));
-        rotina.rodar(as(10).plusDays(1));
+        rotina.rodar(dois.withHour(11));
+        rotina.rodar(dois.withHour(10).plusDays(1));
 
         assertThat(mensagens(ana)).singleElement().satisfies(m -> {
-            assertThat(m.path("texto").asString()).isEqualTo("Oi, Ana! Faz 30 dias.");
+            assertThat(m.path("texto").asString()).isEqualTo("Oi, Ana! Faz 8 dias.");
             assertThat(m.path("lida").asBoolean()).isFalse();
         });
         assertThat(noSino(ana)).isEqualTo(1);
         // O push é genérico: nada do texto nem do nome.
         String enviados = EXPO.chamadas().stream().map(c -> c.corpo()).filter(c -> c.contains(token)).reduce("", String::concat);
-        assertThat(enviados).contains("Nova mensagem", "Abra o app para ler.").doesNotContain("Ana", "30 dias");
+        assertThat(enviados).contains("Nova mensagem", "Abra o app para ler.").doesNotContain("Ana", "8 dias");
 
         // Excluir a regra que já enviou é recusado.
         api.delete("/automacoes/regras/" + id, admin, 409);
@@ -188,8 +190,147 @@ class AutomacoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from automacao_entrega where aluno_id = ?", Integer.class, bia.id())).isZero();
     }
 
+    private int naFila(JsonNode quem) throws Exception {
+        return api.get("/automacoes/revisar", quem, 200).path("total").asInt();
+    }
+
+    private String situacoes(Aluno a) {
+        return jdbc.queryForObject("select coalesce(string_agg(situacao, ',' order by situacao), '') from automacao_entrega "
+                + "where aluno_id = ?", String.class, a.id());
+    }
+
+    private void acao(String regra, String acao) throws Exception {
+        api.post("/automacoes/regras/" + regra + "/" + acao, admin, null, 200);
+    }
+
+    @Test
+    void ligarSemTreinoEmAutomaticoNaoEnviaAQuemJaEstavaAusenteNemAoReligar() throws Exception {
+        Aluno hugo = parado(admin, "Hugo Fictício Auto", 30);
+        String id = ligada("SEM_TREINO", "AUTOMATICO", "Oi.");
+        rotina.rodar(as(10));
+        acao(id, "pausar");
+        acao(id, "ativar");
+        rotina.rodar(as(10));
+        assertThat(mensagens(hugo)).isEmpty();
+        assertThat(noSino(hugo)).isZero();
+
+        // Em revisão, os ausentes de agora aparecem, mesmo os que o automático ignorou.
+        Map<String, Object> revisando = corpo("SEM_TREINO", "REVISAR", "Oi.");
+        revisando.put("versao", api.get("/automacoes/regras", admin, 200).get(0).path("versao").asInt());
+        assertThat(api.put("/automacoes/regras/" + id, admin, revisando, 200).path("ativa").asBoolean()).isFalse();
+        acao(id, "ativar");
+        rotina.rodar(as(10));
+        assertThat(naFila(admin)).isEqualTo(1);
+    }
+
+    @Test
+    void editarRegraLigadaDesligaECancelaPendenciasEReligarNaoPerdeNemDisparaOPassado() throws Exception {
+        Aluno iris = parado(admin, "Íris Fictícia Auto", 20);
+        Map<String, Object> corpo = corpo("SEM_TREINO", "REVISAR", "Oi.");
+        String id = regra(admin, corpo);
+        acao(id, "ativar");
+        rotina.rodar(as(10));
+        String entrega = api.get("/automacoes/revisar", admin, 200).path("itens").get(0).path("id").asString();
+
+        // Nome e hora não mudam quem recebe o quê: continua ligada.
+        corpo.put("nome", "Outro nome fictício");
+        corpo.put("hora", 10);
+        corpo.put("versao", api.get("/automacoes/regras", admin, 200).get(0).path("versao").asInt());
+        JsonNode renomeada = api.put("/automacoes/regras/" + id, admin, corpo, 200);
+        assertThat(renomeada.path("ativa").asBoolean()).isTrue();
+        assertThat(naFila(admin)).isEqualTo(1);
+
+        corpo.put("texto", "Outro texto.");
+        corpo.put("versao", renomeada.path("versao").asInt());
+        assertThat(api.put("/automacoes/regras/" + id, admin, corpo, 200).path("ativa").asBoolean()).isFalse();
+        assertThat(naFila(admin)).isZero();
+        assertThat(situacoes(iris)).isEqualTo("CANCELADA");
+
+        // Religar em revisão traz o mesmo aviso de volta, com o texto novo.
+        acao(id, "ativar");
+        rotina.rodar(as(10));
+        JsonNode devolta = api.get("/automacoes/revisar", admin, 200).path("itens").get(0);
+        assertThat(devolta.path("id").asString()).isEqualTo(entrega);
+        assertThat(devolta.path("texto").asString()).isEqualTo("Outro texto.");
+
+        // Trocar para automático e religar não manda o que estava para trás.
+        corpo.put("modo", "AUTOMATICO");
+        corpo.put("versao", api.get("/automacoes/regras", admin, 200).get(0).path("versao").asInt());
+        api.put("/automacoes/regras/" + id, admin, corpo, 200);
+        acao(id, "ativar");
+        rotina.rodar(as(10));
+        assertThat(mensagens(iris)).isEmpty();
+        assertThat(situacoes(iris)).isEqualTo("CANCELADA");
+    }
+
+    @Test
+    void inativoOuComAcessoDesativadoNaoRecebe() throws Exception {
+        ligada("BOAS_VINDAS", "AUTOMATICO", "Oi.");
+        Aluno normal = aluno(admin, "Jade Fictícia Auto");
+        Aluno inativo = aluno(admin, "Kauê Fictício Auto");
+        Aluno desativado = aluno(admin, "Lia Fictícia Auto");
+        api.patch("/alunos/" + inativo.id() + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + desativado.id() + "/acesso/desativar", admin, Map.of("motivo", "MANUAL"), 200);
+        rotina.rodar(as(10));
+        assertThat(situacoes(normal)).isEqualTo("ENVIADA");
+        assertThat(situacoes(inativo)).isEmpty();
+        assertThat(situacoes(desativado)).isEmpty();
+    }
+
+    private JsonNode membro(Set<String> permissoes, boolean soProprios) throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil fictício " + UUID.randomUUID(), "permissoes", permissoes,
+                "soAlunosProprios", soProprios), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro Fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    @Test
+    void quemNaoEhAdministradorNaoMexeNasRegras() throws Exception {
+        String id = regra(admin, corpo("SEM_TREINO", "REVISAR", "Oi."));
+        JsonNode membro = membro(Set.of("MARCA_ALTERAR"), false);
+        api.get("/automacoes/regras", membro, 403);
+        api.post("/automacoes/regras", membro, corpo("SEM_TREINO", "REVISAR", "Oi."), 403);
+        api.put("/automacoes/regras/" + id, membro, corpo("SEM_TREINO", "REVISAR", "Oi."), 403);
+        api.post("/automacoes/regras/" + id + "/ativar", membro, null, 403);
+        api.post("/automacoes/regras/" + id + "/pausar", membro, null, 403);
+        api.delete("/automacoes/regras/" + id, membro, 403);
+    }
+
+    @Test
+    void soOsPropriosAlunosValeNaCaixaENasEntregas() throws Exception {
+        Aluno alheio = parado(admin, "Mel Fictícia Auto", 20);
+        ligada("SEM_TREINO", "REVISAR", "Oi.");
+        rotina.rodar(as(10));
+        String entrega = api.get("/automacoes/revisar", admin, 200).path("itens").get(0).path("id").asString();
+        JsonNode travado = membro(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "REGISTRO_LER", "REGISTRO_REAGIR"), true);
+
+        assertThat(naFila(travado)).isZero();
+        assertThat(api.get("/automacoes/historico", travado, 200).path("total").asInt()).isZero();
+        String caminho = "/automacoes/entregas/" + entrega;
+        api.post(caminho + "/enviar", travado, Map.of("texto", "Oi."), 404);
+        api.post(caminho + "/resolver", travado, Map.of("manual", false), 404);
+        api.post(caminho + "/vista", travado, null, 404);
+        api.post(caminho + "/respostas", travado, Map.of("id", UUID.randomUUID().toString(), "texto", "Oi."), 404);
+        assertThat(situacoes(alheio)).isEqualTo("PENDENTE");
+    }
+
     @Test
     void voltarATreinarOuPausarTiraOAvisoDaFila() throws Exception {
+        Aluno nina = parado(admin, "Nina Fictícia Auto", 20);
+        ligada("SEM_TREINO", "REVISAR", "Oi.");
+        rotina.rodar(as(10));
+        assertThat(naFila(admin)).isEqualTo(1);
+        // Treinou de novo: o último registro passa a ser hoje.
+        jdbc.update("update execucao_serie set data = ? where aluno_id = ?", Date.valueOf(hoje), nina.id());
+        rotina.rodar(as(10));
+        assertThat(naFila(admin)).isZero();
+        assertThat(situacoes(nina)).isEqualTo("CANCELADA");
+    }
+
+    @Test
+    void pausarTiraOAvisoDaFila() throws Exception {
         Aluno caio = parado(admin, "Caio Fictício Auto", 20);
         String id = ligada("SEM_TREINO", "REVISAR", "Oi.");
         rotina.rodar(as(10));

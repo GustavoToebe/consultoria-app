@@ -122,6 +122,15 @@ export function previaDaMensagem(texto: string, consultoria: string | null | und
   return texto.trim().replace(/\{(primeiro_nome|consultoria|dias)\}/g, (_, chave: string) => trocas[chave]);
 }
 
+/** Numa automação ligada, salvar uma destas mudanças a desliga (o mesmo critério do `salvar` da API). */
+export function salvarDesliga(antes: Rascunho, depois: Rascunho): boolean {
+  const alcance = (r: Rascunho) => JSON.stringify([
+    r.modo, r.publico, r.publico === 'TAG' ? r.tagId : null, r.publico === 'ALUNOS' ? [...r.alunos].sort() : null,
+    r.evento === 'SEM_TREINO' ? Number(r.dias) : null, r.texto.trim(),
+  ]);
+  return alcance(antes) !== alcance(depois);
+}
+
 export type CampoDaRegra = 'nome' | 'dias' | 'tagId' | 'alunos' | 'texto';
 
 /** O corpo da API, ou o primeiro erro de cada campo. */

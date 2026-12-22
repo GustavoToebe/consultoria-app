@@ -1,4 +1,4 @@
-import { corpoDaRegra, MODELOS, previaDaMensagem, problemaDoTexto, rascunhoVazio, resumoDaRegra } from './automacoes';
+import { corpoDaRegra, MODELOS, previaDaMensagem, problemaDoTexto, rascunhoVazio, resumoDaRegra, salvarDesliga } from './automacoes';
 
 describe('automações', () => {
   it('todo modelo pronto é uma regra válida', () => {
@@ -28,6 +28,14 @@ describe('automações', () => {
         alunos: [], texto: 'Parabéns', versao: 3,
       },
     });
+  });
+
+  it('só desliga a automação ligada quando muda quem recebe, quando ou o quê', () => {
+    const antes = { ...rascunhoVazio(), publico: 'ALUNOS' as const, alunos: ['a', 'b'], texto: 'oi' };
+    expect(salvarDesliga(antes, { ...antes, nome: 'x', hora: 10, alunos: ['b', 'a'], texto: ' oi ', tagId: 't' })).toBe(false);
+    for (const parte of [{ modo: 'AUTOMATICO' as const }, { publico: 'TODOS' as const }, { alunos: ['a'] }, { dias: '8' }, { texto: 'olá' }]) {
+      expect(salvarDesliga(antes, { ...antes, ...parte })).toBe(true);
+    }
   });
 
   it('resume a regra numa linha', () => {

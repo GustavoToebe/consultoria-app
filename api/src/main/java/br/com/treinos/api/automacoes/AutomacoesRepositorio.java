@@ -7,8 +7,8 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * SQL nativo das Automações (V230), permitido no {@code ArquiteturaTest}: as inserções idempotentes ({@code on conflict do nothing})
- * e a limpeza da anonimização. Toda escrita leva {@code consultoria_id} explícito.
+ * SQL nativo das Automações (V230), permitido no {@code ArquiteturaTest}: as inserções idempotentes (uma linha por ocorrência, com
+ * {@code on conflict}) e a limpeza da anonimização. Toda escrita leva {@code consultoria_id} explícito.
  */
 @Component
 public class AutomacoesRepositorio {
@@ -19,12 +19,24 @@ public class AutomacoesRepositorio {
         this.jdbc = jdbc;
     }
 
-    /** O id da entrega criada, ou nulo se esta ocorrência já existia (outra rodada ou outra instância chegou antes). */
+    /**
+     * O id da entrega criada, ou nulo se esta ocorrência já existia (outra rodada ou outra instância chegou antes). O aviso
+     * cancelado (pausa) volta só como pendente de revisão: religar em automático nunca envia o que ficou para trás.
+     */
     UUID inserir(UUID consultoriaId, UUID regraId, UUID alunoId, String ocorrencia, Situacao situacao, String texto) {
         UUID id = UUID.randomUUID();
-        return jdbc.update("insert into automacao_entrega (id, consultoria_id, regra_id, aluno_id, ocorrencia, situacao, texto, enviada_em) "
-                + "values (?, ?, ?, ?, ?, ?, ?, case when ? then now() end) on conflict (consultoria_id, regra_id, aluno_id, ocorrencia) do nothing",
-                id, consultoriaId, regraId, alunoId, ocorrencia, situacao.name(), texto, situacao == Situacao.ENVIADA) == 1 ? id : null;
+        return jdbc.queryForList("insert into automacao_entrega (id, consultoria_id, regra_id, aluno_id, ocorrencia, situacao, texto, enviada_em) "
+                + "values (?, ?, ?, ?, ?, ?, ?, case when ? then now() end) on conflict (consultoria_id, regra_id, aluno_id, ocorrencia) "
+                + "do update set situacao = excluded.situacao, texto = excluded.texto, enviada_em = excluded.enviada_em "
+                + "where automacao_entrega.situacao = 'CANCELADA' and excluded.situacao = 'PENDENTE' returning id", UUID.class,
+                id, consultoriaId, regraId, alunoId, ocorrencia, situacao.name(), texto, situacao == Situacao.ENVIADA)
+                .stream().findFirst().orElse(null);
+    }
+
+    /** "Sem treino" religada em revisão: o que uma ligação automática ignorou volta a poder ser listado. */
+    void esquecerIgnoradas(UUID consultoriaId, UUID regraId) {
+        jdbc.update("delete from automacao_entrega where consultoria_id = ? and regra_id = ? and situacao = 'IGNORADA'",
+                consultoriaId, regraId);
     }
 
     /** Boas-vindas não vale para quem já tinha entrado no app quando a regra foi ativada. */

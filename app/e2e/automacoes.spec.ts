@@ -32,6 +32,7 @@ async function abrirEquipe(page: Page, largura: number, caminho = '/treinador/au
     'POST /automacoes/entregas/en1/enviar': { corpo: { ...PARA_REVISAR[1], situacao: 'ENVIADA' } },
     'POST /automacoes/regras/rg2/ativar': { corpo: { ...REGRAS[1], ativa: true } },
     'POST /automacoes/regras': { corpo: { ...REGRAS[1], id: 'rg9' } },
+    'PUT /automacoes/regras/rg1': { corpo: { ...REGRAS[0], ativa: false, versao: 2 } },
   });
   await page.goto(caminho);
   await expect(page.getByRole('heading', { level: 1, name: 'Automações' })).toBeVisible();
@@ -70,6 +71,24 @@ test('enviar o aviso revisado e ligar uma regra só com confirmação', async ({
   await dialogo.getByRole('button', { name: 'Ligar' }).click();
   await expect.poll(() => gravacoes(api.pedidos).at(-1)?.caminho).toBe('/automacoes/regras/rg2/ativar');
 });
+
+for (const largura of [390, 1280]) {
+  test(`editar uma regra ligada em ${largura} px avisa que ela desliga`, async ({ page }) => {
+    const api = await abrirEquipe(page, largura, '/treinador/automacoes?aba=regras');
+    await page.getByRole('button', { name: 'Editar Aluno sem treinar' }).click();
+    const aviso = page.getByText(/^Salvar desliga esta automação/);
+    await expect(page.getByRole('textbox', { name: 'Mensagem' })).toBeVisible();
+    await expect(aviso).toHaveCount(0);
+    await page.getByRole('textbox', { name: 'Mensagem' }).fill('Oi, {primeiro_nome}! Outro texto.');
+    await expect(aviso).toBeVisible();
+    expect(await semRolagemLateral(page)).toBe(true);
+    await foto(page, `automacoes-editar-ligada-${largura}`);
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByText('Automação salva e desligada. Ligue de novo para voltar a valer.')).toBeVisible();
+    expect(gravacoes(api.pedidos).map((p) => p.caminho)).toEqual(['/automacoes/regras/rg1']);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
 
 for (const largura of [390, 1280]) {
   test(`Mensagens do aluno em ${largura} px: abre como lida e responde`, async ({ page }) => {

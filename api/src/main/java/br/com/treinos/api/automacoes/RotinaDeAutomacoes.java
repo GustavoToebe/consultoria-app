@@ -100,6 +100,7 @@ public class RotinaDeAutomacoes {
         int enviadas = 0;
         int paraRevisar = 0;
         int falhas = 0;
+        long inicio = System.nanoTime();
         for (Consultoria c : consultorias.findAll()) {
             List<UUID> ligadas;
             try {
@@ -119,7 +120,12 @@ public class RotinaDeAutomacoes {
                             () -> transacao.execute(s -> rodarRegra(c, regraId, agora, celulares)));
                     enviadas += feitas[0];
                     paraRevisar += feitas[1];
-                    celulares.forEach(u -> push.avisarMensagem(c.getId(), u));
+                    celulares.forEach(u -> {
+                        // A rodada pode atravessar as 21h: a hora é conferida a cada push (a mensagem já está no app).
+                        if (emHorario(agora.plusNanos(System.nanoTime() - inicio).getHour())) {
+                            push.avisarMensagem(c.getId(), u);
+                        }
+                    });
                 } catch (RuntimeException e) {
                     LOG.warn("Automações: uma regra não rodou ({}).", e.getClass().getSimpleName());
                     falhas++;
@@ -131,6 +137,10 @@ public class RotinaDeAutomacoes {
 
     private int[] rodarRegra(Consultoria c, UUID regraId, LocalDateTime agora, List<UUID> celulares) {
         int[] feitas = {0, 0};
+        // Primeiro a trava da consultoria: pausar, editar, excluir e anonimizar esperam a regra terminar, e vice-versa.
+        if (consultorias.travar(c.getId()).isEmpty()) {
+            return feitas;
+        }
         RegraDeAutomacao regra = regras.findById(regraId).filter(RegraDeAutomacao::isAtiva).orElse(null);
         if (regra == null) {
             return feitas;

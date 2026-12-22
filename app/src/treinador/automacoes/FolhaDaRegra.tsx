@@ -6,7 +6,7 @@ import { listarAlunos } from '../../api/rotas';
 import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
 import {
   corpoDaRegra, DIAS_DA_SEMANA, EVENTOS, HORAS, MAXIMO_DO_TEXTO, MODELOS, MODOS, NOME_DO_TESTE, previaDaMensagem, PUBLICOS,
-  rascunhoDaRegra, rascunhoVazio, type CampoDaRegra, type Rascunho,
+  rascunhoDaRegra, rascunhoVazio, salvarDesliga, type CampoDaRegra, type Rascunho,
 } from '../../dominio/automacoes';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { useTema } from '../../tema/TemaProvider';
@@ -33,9 +33,13 @@ async function alunosAtivos() {
   return todos;
 }
 
-/** Criar (de um modelo ou do zero) ou editar uma automação. Salvar não liga: ligar é um passo à parte, na lista. */
+/**
+ * Criar (de um modelo ou do zero) ou editar uma automação. Salvar não liga: ligar é um passo à parte, na lista. Mudar quem recebe,
+ * os dias, o modo ou o texto de uma ligada a desliga, e a folha avisa antes.
+ */
 export function FolhaDaRegra({ regra, consultoria, aoFechar, aoSalvar }: {
-  regra: RegraDeAutomacao | null; consultoria: string | null | undefined; aoFechar: () => void; aoSalvar: () => void;
+  regra: RegraDeAutomacao | null; consultoria: string | null | undefined; aoFechar: () => void;
+  aoSalvar: (salva: RegraDeAutomacao) => void;
 }) {
   const { cores } = useTema();
   const [inicial] = useState<Rascunho>(() => (regra ? rascunhoDaRegra(regra) : rascunhoVazio()));
@@ -47,6 +51,7 @@ export function FolhaDaRegra({ regra, consultoria, aoFechar, aoSalvar }: {
   const { fechar, aviso: perguntaDeSaida } = useFecharComAviso(true, JSON.stringify(r) !== JSON.stringify(inicial), aoFechar);
   const tags = useCarregar(r.publico === 'TAG' ? 'automacoes-tags' : null, () => listarTagsDeAlunos());
   const alunos = useCarregar(r.publico === 'ALUNOS' ? 'automacoes-alunos' : null, () => alunosAtivos());
+  const desliga = !!regra?.ativa && salvarDesliga(inicial, r);
 
   const mudar = (parte: Partial<Rascunho>) => { setR((atual) => ({ ...atual, ...parte })); setErros({}); setFalha(null); };
   const escolherModelo = (chave: string) => {
@@ -60,14 +65,16 @@ export function FolhaDaRegra({ regra, consultoria, aoFechar, aoSalvar }: {
     if ('erros' in feito) { setErros(feito.erros); return; }
     setSalvando(true);
     (regra ? salvarRegra(regra.id, feito.corpo) : criarRegra(feito.corpo)).then(
-      () => aoSalvar(),
+      aoSalvar,
       (e: unknown) => { setSalvando(false); setFalha(textoDoErro(e)); },
     );
   };
 
   return (
     <Folha visivel titulo={regra ? 'Editar automação' : 'Nova automação'} aoFechar={fechar} largura={LARGURA_FOLHA}
-      statusDoRodape={falha ? <MensagemDeErro erro={falha} /> : undefined}
+      statusDoRodape={falha ? <MensagemDeErro erro={falha} /> : desliga ? (
+        <Texto variante="pequeno">Salvar desliga esta automação e cancela os avisos em revisão. Depois, ligue de novo na lista.</Texto>
+      ) : undefined}
       rodape={(
         <>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />

@@ -66,6 +66,7 @@ Separar os modos “Pino + extra” e “Anilhas”. Distinguir carga por lado d
 4. Usar push genérico para abrir o conteúdo autenticado. WhatsApp oficial apenas se configurado e com modelo permitido e adesão do destinatário. Manter a fila manual identificada como manual. Preservar os lembretes financeiros existentes sem duplicá-los.
 
   Entregue em 22/12 (branch `automacoes-22-12`; commit: pendente; run da CI: pendente): itens 1 a 3 e o push genérico do 4. Canal: app com push genérico; WhatsApp só manual (o envio oficial pela Meta não foi ligado às automações). "Turma" é a tag de aluno.
+  Revisão em 22/12 (commit: pendente): sem envio retroativo ao ligar, editar regra ligada desliga, trava da consultoria, pendência cancelada volta só para revisão, horário conferido a cada push e FK da regra (V232).
 
 **3B · Importação por prints.** Reaproveitar TelaImportacao, EnvioDeArquivos, AreaDeSoltarArquivos, ConferirOArquivo e o processamento assistido. A web já aceita vários arquivos. Verificar a seleção múltipla no celular e completar a experiência de galeria. Agrupar e ordenar até dez imagens por lote dentro dos limites existentes. Manter JPG/PNG e prever conversão local de HEIC/WebP quando suportada, com erro claro por arquivo. Respeitar a configuração e o aviso de envio integral ao provedor.
 

@@ -16,10 +16,12 @@ import br.com.treinos.api.automacoes.AutomacoesDtos.ResponderRequest;
 import br.com.treinos.api.automacoes.AutomacoesDtos.Resposta;
 import br.com.treinos.api.automacoes.EntregaDeAutomacao.Situacao;
 import br.com.treinos.api.automacoes.RegraDeAutomacao.Publico;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.push.PushService;
 import br.com.treinos.api.push.TipoDePush;
 import br.com.treinos.api.tags.TagAlunoRepository;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.data.domain.Page;
@@ -28,6 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -60,10 +63,11 @@ public class AutomacoesService {
     private final AvisosDaEquipe equipe;
     private final PushService sino;
     private final Auditoria auditoria;
+    private final ConsultoriaRepository consultorias;
 
     AutomacoesService(RegraDeAutomacaoRepository regras, EntregaDeAutomacaoRepository entregas, RespostaDeAutomacaoRepository respostas,
                       AutomacoesRepositorio gravacao, CandidatosDaAutomacao candidatos, AlunoRepository alunos, TagAlunoRepository tags,
-                      AvisosDaEquipe equipe, PushService sino, Auditoria auditoria) {
+                      AvisosDaEquipe equipe, PushService sino, Auditoria auditoria, ConsultoriaRepository consultorias) {
         this.regras = regras;
         this.entregas = entregas;
         this.respostas = respostas;
@@ -74,6 +78,7 @@ public class AutomacoesService {
         this.equipe = equipe;
         this.sino = sino;
         this.auditoria = auditoria;
+        this.consultorias = consultorias;
     }
 
     // ---- regras ----
@@ -92,8 +97,10 @@ public class AutomacoesService {
         return RegraResponse.de(regra);
     }
 
+    /** Mudou quem recebe, quando ou o quê numa regra ligada: ela desliga, para nada novo sair sem o treinador ligar de novo. */
     @Transactional
     public RegraResponse salvar(UUID id, RegraRequest r) {
+        travarConsultoria();
         RegraDeAutomacao regra = regra(id);
         if (r.versao() == null || r.versao() != regra.getVersao()) {
             throw new ConflictException("Outra pessoa ou aba alterou a automação. Recarregue para ver a versão atual.", "CONFLITO_EDICAO");
@@ -101,20 +108,28 @@ public class AutomacoesService {
         if (r.evento() != regra.getEvento()) {
             throw invalida("O evento não muda depois de criada: crie outra automação.");
         }
+        List<Object> antes = regra.alcance();
         definir(regra, r);
+        boolean desliga = regra.isAtiva() && !antes.equals(regra.alcance());
+        if (desliga) {
+            desligar(regra);
+        }
         regras.saveAndFlush(regra);
-        auditar("AUTOMACAO_ALTERADA", regra, "Alterou uma automação.");
+        auditar("AUTOMACAO_ALTERADA", regra, desliga ? "Alterou e desligou uma automação." : "Alterou uma automação.");
         return RegraResponse.de(regra);
     }
 
     @Transactional
     public RegraResponse ativar(UUID id) {
+        travarConsultoria();
         RegraDeAutomacao regra = regra(id);
         if (!regra.isAtiva()) {
             regra.ativar(Instant.now());
             regras.saveAndFlush(regra);
             if (regra.getEvento() == Evento.BOAS_VINDAS) {
                 gravacao.marcarQuemJaEntrou(TenantContext.get(), regra.getId());
+            } else if (regra.getEvento() == Evento.SEM_TREINO) {
+                marcarAusenciasAbertas(regra);
             }
             auditar("AUTOMACAO_ATIVADA", regra, "Ativou uma automação.");
         }
@@ -124,11 +139,11 @@ public class AutomacoesService {
     /** Pausar cancela o que estava esperando revisão: regra pausada não envia pendências. */
     @Transactional
     public RegraResponse pausar(UUID id) {
+        travarConsultoria();
         RegraDeAutomacao regra = regra(id);
         if (regra.isAtiva()) {
-            regra.pausar();
+            desligar(regra);
             regras.saveAndFlush(regra);
-            entregas.findByRegraIdAndSituacao(id, Situacao.PENDENTE).forEach(e -> e.encerrar(Situacao.CANCELADA, null));
             auditar("AUTOMACAO_PAUSADA", regra, "Pausou uma automação.");
         }
         return RegraResponse.de(regra);
@@ -137,12 +152,39 @@ public class AutomacoesService {
     /** Só a regra que nunca enviou: a que enviou tem conversa com o aluno e é pausada. */
     @Transactional
     public void excluir(UUID id) {
+        travarConsultoria();
         RegraDeAutomacao regra = regra(id);
         if (entregas.existsByRegraIdAndSituacao(id, Situacao.ENVIADA)) {
             throw new ConflictException("Esta automação já enviou mensagens. Pause em vez de excluir.", "AUTOMACAO_COM_ENVIOS");
         }
         regras.delete(regra);
         auditar("AUTOMACAO_EXCLUIDA", regra, "Excluiu uma automação.");
+    }
+
+    /**
+     * Ligar (ou religar) "sem treino" em automático não alcança quem já está ausente: o episódio aberto fica ignorado. Em revisão
+     * os ausentes de agora voltam para a lista, inclusive os ignorados numa ligação automática anterior.
+     */
+    private void marcarAusenciasAbertas(RegraDeAutomacao regra) {
+        UUID consultoriaId = TenantContext.get();
+        if (regra.getModo() == RegraDeAutomacao.Modo.REVISAR) {
+            gravacao.esquecerIgnoradas(consultoriaId, regra.getId());
+            return;
+        }
+        candidatos.de(regra, candidatos.publico(regra), LocalDate.now(Fuso.BRASILIA))
+                .forEach(c -> gravacao.inserir(consultoriaId, regra.getId(), c.aluno().getId(), c.ocorrencia(), Situacao.IGNORADA, ""));
+    }
+
+    private void desligar(RegraDeAutomacao regra) {
+        regra.pausar();
+        entregas.findByRegraIdAndSituacao(regra.getId(), Situacao.PENDENTE).forEach(e -> e.encerrar(Situacao.CANCELADA, null));
+    }
+
+    /** Antes de ler regra, entrega ou aluno: a mesma trava e ordem da anonimização; a rotina e a equipe não se cruzam. */
+    private void travarConsultoria() {
+        if (consultorias.travar(TenantContext.get()).isEmpty()) {
+            throw new NaoEncontradoException("Consultoria não encontrada.");
+        }
     }
 
     private RegraDeAutomacao regra(UUID id) {
@@ -202,6 +244,7 @@ public class AutomacoesService {
     /** Envia o aviso revisado. Confere de novo na hora: regra ligada, aluno no público e, em "sem treino", o mesmo episódio. */
     @Transactional
     public Feito enviar(UUID id, String texto, UUID eu) {
+        travarConsultoria();
         EntregaDeAutomacao e = pendente(id);
         RegraDeAutomacao regra = regra(e.getRegraId());
         Aluno aluno = aluno(e.getAlunoId());

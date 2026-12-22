@@ -44,9 +44,13 @@ export function TelaAutomacoes() {
   const aba: Aba = parametros.aba === 'historico' ? 'historico' : parametros.aba === 'regras' && podeRegras ? 'regras' : 'revisar';
   const [editando, setEditando] = useState<RegraDeAutomacao | 'nova' | null>(null);
   const [rodada, setRodada] = useState(0);
+  const { avisar } = useAviso();
 
   const mudarAba = (a: Aba) => router.setParams({ aba: a === 'revisar' ? undefined : a });
-  const salvou = () => { setEditando(null); setRodada((n) => n + 1); mudarAba('regras'); };
+  const salvou = (salva: RegraDeAutomacao) => {
+    if (editando !== 'nova' && editando?.ativa && !salva.ativa) avisar('Automação salva e desligada. Ligue de novo para voltar a valer.', 'sucesso');
+    setEditando(null); setRodada((n) => n + 1); mudarAba('regras');
+  };
 
   return (
     <Tela bordas={['top']}>
@@ -132,7 +136,8 @@ function Regras({ aoEditar }: { aoEditar: (r: RegraDeAutomacao | 'nova') => void
       <PainelConfirmacao visivel={!!pergunta} carregando={fazendo} perigo={pergunta?.acao === 'excluir'}
         titulo={pergunta?.acao === 'ligar' ? 'Ligar a automação?' : pergunta?.acao === 'pausar' ? 'Pausar a automação?' : 'Excluir a automação?'}
         mensagem={pergunta?.acao === 'ligar'
-          ? (pergunta.regra.modo === 'AUTOMATICO' ? 'A partir de agora os alunos do público recebem a mensagem quando o evento acontecer.'
+          ? (pergunta.regra.modo === 'AUTOMATICO' ? `A partir de agora os alunos do público recebem a mensagem quando o evento acontecer.${
+            pergunta.regra.evento === 'SEM_TREINO' ? ' Quem já está sem treinar hoje não recebe.' : ''}`
             : 'A partir de agora a equipe recebe o aviso para revisar. O aluno só recebe o que alguém enviar.')
           : pergunta?.acao === 'pausar' ? 'Nada mais sai, e os avisos esperando revisão são cancelados.'
             : 'A automação e os avisos que não foram enviados são apagados.'}
