@@ -3,6 +3,9 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import type { AulaDaComunidade, PlaylistDaComunidade } from '../src/api/comunidadeTipos';
 import { erroApi, json, PERMISSOES_TREINADOR, semInternet, sessao, simularApi, TREINADOR, voltaAInternet, type PedidoFalso, type RespostasApi } from './api-falsa';
 
+/** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
+const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|\d+ notificaç(ão não lida|ões não lidas))$/ });
+
 /**
  * Aba Vídeos do treinador em grade (D2 e D3 de 19/11, `docs/planos/comunidade-19-11.md`): uma seção por coleção com o
  * cabeçalho (nome, "N vídeos", "Adicionar vídeo", ⋯), a grade de 4, 3, 2 ou 1 coluna pela área ao lado do menu, o cartão
@@ -161,9 +164,9 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1280, 900, 3], [1920, 
         const ultimo = page.getByRole('button', { name: /^Ver comentários do vídeo Proteína no café/ });
         await expect(ultimo).toBeVisible();
         const titulo = (await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox())!;
-        const novo = (await page.getByRole('button', { name: 'Novo vídeo' }).boundingBox())!;
+        const fimDaArea = (await sino(page).boundingBox())!;
         const capa = (await page.getByRole('button', { name: 'Assistir: Vídeo de técnica' }).boundingBox())!;
-        const area = novo.x + novo.width - titulo.x;
+        const area = fimDaArea.x + fimDaArea.width - titulo.x;
         expect(capa.x - titulo.x).toBeLessThanOrEqual(4);
         if (colunas > 1) expect(capa.width).toBeLessThanOrEqual(area / colunas + 2);
         if (largura >= 1280) {

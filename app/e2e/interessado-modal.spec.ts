@@ -52,12 +52,15 @@ test('largo: duas colunas lado a lado, cabeçalho com data, selos e decisões; e
   expect((await modal.getByRole('button', { name: 'Aprovar aluno' }).boundingBox())!.y).toBeLessThan(inscricao!.y);
 
   await page.setViewportSize({ width: 900, height: 900 });
-  const i2 = await modal.getByRole('region', { name: 'Inscrição' }).boundingBox();
-  const a2 = await modal.getByRole('region', { name: 'Atendimento' }).boundingBox();
-  expect(a2!.y).toBeGreaterThan(i2!.y + i2!.height - 1);
-  // O fim da coluna Inscrição (a proposta) fica acima do começo de Atendimento: nada passa por baixo da outra.
-  const fimDaInscricao = await modal.getByRole('button', { name: 'Editar proposta' }).boundingBox();
-  expect(a2!.y).toBeGreaterThanOrEqual(fimDaInscricao!.y + fimDaInscricao!.height);
+  // A troca para uma coluna chega depois do redimensionar: repete a medida.
+  await expect(async () => {
+    const i2 = await modal.getByRole('region', { name: 'Inscrição' }).boundingBox();
+    const a2 = await modal.getByRole('region', { name: 'Atendimento' }).boundingBox();
+    expect(a2!.y).toBeGreaterThan(i2!.y + i2!.height - 1);
+    // O fim da coluna Inscrição (a proposta) fica acima do começo de Atendimento: nada passa por baixo da outra.
+    const fimDaInscricao = await modal.getByRole('button', { name: 'Editar proposta' }).boundingBox();
+    expect(a2!.y).toBeGreaterThanOrEqual(fimDaInscricao!.y + fimDaInscricao!.height);
+  }).toPass();
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -147,9 +150,10 @@ test('contato: copiar cada um, abrir WhatsApp e Instagram fora do app', async ({
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(esperado);
   }
   const [whats] = await Promise.all([page.waitForEvent('popup'), modal.getByRole('button', { name: 'Abrir WhatsApp' }).click()]);
-  expect(new URL(whats.url()).origin).toBe('https://wa.me');
+  // A janela nasce sem endereço; espera ele chegar.
+  await expect.poll(() => whats.url()).toMatch(/^https:\/\/wa\.me\//);
   const [insta] = await Promise.all([page.waitForEvent('popup'), modal.getByRole('button', { name: 'Abrir Instagram' }).click()]);
-  expect(insta.url()).toContain('instagram.com/pessoa.ficticia');
+  await expect.poll(() => insta.url()).toContain('instagram.com/pessoa.ficticia');
 });
 
 test('contato: uma linha por contato com as ações à direita, sem os botões grandes de abrir', async ({ page }) => {
