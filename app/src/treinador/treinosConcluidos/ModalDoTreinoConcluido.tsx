@@ -34,6 +34,7 @@ import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { SeloDaSerieNaTela } from '../revisao/TreinoDoPrescrito';
 import { pesosDasPlacas } from '../placasNaFicha';
+import { montagensDoAparelho } from '../../dominio/aparelho';
 import { montagensDaCargaExtra } from '../../dominio/unidadeDeCarga';
 
 import { FotoDoTreinoAberta, MidiasDoTreino } from '../treinoConcluido/MidiasDoTreino';
@@ -294,6 +295,7 @@ function CartaoDoExercicio({ exercicio: e, recorde, corDoRecorde }: { exercicio:
   const unidade = useUnidadeDeCarga();
   const pesos = pesosDasPlacas(e.series);
   const extras = montagensDaCargaExtra(e.series);
+  const aparelhos = montagensDoAparelho(e.series, unidade);
   const selos = selosDasSeriesFeitas(e.series, unidade);
   return (
     <View role="listitem" style={[estilos.exercicio, { borderWidth: bordas.bloco, borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
@@ -307,6 +309,7 @@ function CartaoDoExercicio({ exercicio: e, recorde, corDoRecorde }: { exercicio:
       {selos.length ? <View style={estilos.selos}>{selos.map((s) => <SeloDaSerieNaTela key={s.chave} selo={s} />)}</View> : null}
       {pesos ? <Texto variante="pequeno" style={TABULAR}>Em placas: {pesos}</Texto> : null}
       {extras ? <Texto variante="pequeno" style={TABULAR}>Carga extra: {extras}</Texto> : null}
+      {aparelhos ? <Texto variante="pequeno" style={TABULAR}>Aparelho: {aparelhos}</Texto> : null}
       {e.nota ? (
         e.nota.texto ? <BlocoDoAluno rotulo={ROTULO_DA_NOTA} texto={e.nota.texto} /> : (
           <View style={estilos.semTexto}>

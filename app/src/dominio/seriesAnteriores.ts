@@ -3,6 +3,7 @@ import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
 import { dataCurta } from './formatos';
 import { TEXTO_FEITO_SEM_CARGA } from './relatorio';
 import { lerCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
+import type { MontagemDoAparelho } from './aparelho';
 
 /**
  * Coluna "Anterior" do treino ao vivo (frente Engajamento, passo 0.3): o que o aluno fez na mesma série da última vez
@@ -48,6 +49,7 @@ export interface RegistroParaAnterior {
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
   cargaExtra?: CargaExtra | null;
+  montagem?: MontagemDoAparelho | null;
 }
 
 export interface EntradaDaUltimaVez {
@@ -84,7 +86,7 @@ export function ultimaVez(entrada: EntradaDaUltimaVez): AnteriorDoExercicio | nu
   ex.series.forEach((s, i) => {
     const r = doDia.find((x) => x.exercicioUid === linha && x.serieUid === s.uid);
     const p = posicoes[i];
-    if (r && p) series.push({ tipo: p.tipo, ordem: p.ordem, carga: r.carga, repeticoes: r.repeticoes, etapas: r.etapas, ...(foiEmPlacas(r) && { placas: r.placas, pesoDaPlacaKg: r.pesoDaPlacaKg }), ...(r.cargaExtra && { cargaExtra: r.cargaExtra }) });
+    if (r && p) series.push({ tipo: p.tipo, ordem: p.ordem, carga: r.carga, repeticoes: r.repeticoes, etapas: r.etapas, ...(foiEmPlacas(r) && { placas: r.placas, pesoDaPlacaKg: r.pesoDaPlacaKg }), ...(r.cargaExtra && { cargaExtra: r.cargaExtra }), ...(r.montagem && { montagem: r.montagem }) });
   });
   return series.length ? { data: ultimaData, series } : pacote;
 }

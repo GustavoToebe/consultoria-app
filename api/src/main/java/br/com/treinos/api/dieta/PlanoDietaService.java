@@ -1,6 +1,7 @@
 package br.com.treinos.api.dieta;
 
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.biblioteca.Alimento;
 import br.com.treinos.api.biblioteca.AlimentoRepository;
 import br.com.treinos.api.biblioteca.BibliotecaService;
@@ -11,12 +12,15 @@ import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.planos.PlanoServiceBase;
 import br.com.treinos.api.planos.ResultadoValidacao;
 import br.com.treinos.api.receitas.ReceitaService;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -27,6 +31,7 @@ import java.util.stream.Collectors;
 @Service
 public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVersao, ConteudoDieta> {
 
+    private final PlanoDietaRepository dietas;
     private final ReceitaService receitas;
     private final ValidadorDieta validador;
     private final AlimentoRepository alimentos;
@@ -34,10 +39,17 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
 
     public PlanoDietaService(PlanoDietaRepository planos, PlanoDietaVersaoRepository versoes, AlunoRepository alunos, PastaRepository pastas, JsonMapper json, ReceitaService receitas, ValidadorDieta validador, AlimentoRepository alimentos, BibliotecaService biblioteca) {
         super(planos, versoes, alunos, pastas, json, ConteudoDieta.class, "Plano de dieta");
+        this.dietas = planos;
         this.receitas = receitas;
         this.validador = validador;
         this.alimentos = alimentos;
         this.biblioteca = biblioteca;
+    }
+
+    /** Sugestões do campo Objetivo do editor: o que a consultoria já usou, dentro do escopo de quem pede. */
+    @Transactional(readOnly = true)
+    public List<String> objetivosUsados() {
+        return dietas.objetivosUsados(AlunosDoEscopo.responsavelTravado(), Limit.of(50));
     }
 
     @Override

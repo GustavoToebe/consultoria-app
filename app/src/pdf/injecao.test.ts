@@ -270,6 +270,7 @@ const base = {
   logoDataUri: 'data:image/png;base64,AAAA',
   aluno: 'Aluno',
   titulo: 'Título',
+  inicio: '2026-10-05',
   rodapePdf: 'Rodapé',
   emitidoEm: new Date('2026-10-11T19:30:00Z'),
 };

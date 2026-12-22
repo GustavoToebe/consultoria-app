@@ -83,6 +83,10 @@ public class ExecucaoSerie {
     @Column(columnDefinition = "jsonb")
     private String etapas;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String montagem;
+
     @Column(name = "referencia_carga")
     private BigDecimal referenciaCarga;
 
@@ -185,6 +189,11 @@ public class ExecucaoSerie {
 
     public String getEtapas() {
         return etapas;
+    }
+
+    /** A montagem do aparelho (V202) em JSON, ou nulo. */
+    public String getMontagem() {
+        return montagem;
     }
 
     public BigDecimal getReferenciaCarga() {

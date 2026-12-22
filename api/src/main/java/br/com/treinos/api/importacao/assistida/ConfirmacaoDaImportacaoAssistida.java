@@ -646,7 +646,7 @@ public class ConfirmacaoDaImportacaoAssistida {
             SessaoJson.gravarGrupos(json, sessao, limpos);
             sessao.aplicarRespostas("[]", null, "[]");
             sessao.atualizarEstado("CONCLUIDA");
-            arquivos.limparConteudoBytesDaSessao(sessaoId);
+            arquivos.esquecerArquivosDaSessao(sessaoId);
         } else {
             sessao.atualizarEstado("REVISANDO");
         }

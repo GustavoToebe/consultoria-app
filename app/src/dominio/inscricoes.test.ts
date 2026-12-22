@@ -19,6 +19,8 @@ import {
   parteDoCampoDaInscricao,
   temSegundaParte,
   INSCRICAO_VAZIA,
+  linhasDoFunil,
+  linhasPorCadastro,
   linkDoWhatsApp,
   mascaraWhatsapp,
   podeAceitar,
@@ -29,6 +31,7 @@ import {
   resumoDoObjetivo,
   seloDaSituacao,
   seloDoPagamento,
+  tempoAteContato,
   situacoesDoAndamento,
   textoDaDuplicidade,
   destinoDaColuna,
@@ -733,5 +736,22 @@ describe('CRM: próximo retorno', () => {
     expect(proximoRetorno({ descricao: 'Ligar', responsavelId: 'm1' }, '2026-12-22', 3, equipe)).toEqual({ descricao: 'Ligar', data: '2026-12-25', responsavelId: 'm1' });
     expect(proximoRetorno({ descricao: 'Ligar', responsavelId: 'saiu' }, '2026-12-22', 3, equipe).responsavelId).toBeNull();
     expect(proximoRetorno({ descricao: 'Ligar', responsavelId: 'm1' }, '2026-12-22', 3, []).responsavelId).toBe('m1');
+  });
+});
+
+describe('CRM: indicadores comerciais', () => {
+  it('tempo até o 1º contato: minutos, horas até 48 h, dias depois; sem base é "—"', () => {
+    expect([null, 0, 0.5, 1, 3.5, 48, 72].map(tempoAteContato)).toEqual(['—', '< 6 min', '30 min', '1 h', '3,5 h', '48 h', '3 dias']);
+  });
+  it('funil com a parte sobre as entradas; sem entradas, "—"', () => {
+    const funil = { novas: 1, emContato: 0, emNegociacao: 0, aceitas: 3, recusadas: 0, desistencias: 0 };
+    expect(linhasDoFunil({ funil, entradas: 4 }).map((l) => l.parte)).toEqual(['25%', '0%', '0%', '75%', '0%', '0%']);
+    expect(linhasDoFunil({ funil, entradas: 0 })[0].parte).toBe('—');
+  });
+  it('link e cadastro manual sempre aparecem; conversão sem entradas é "—"', () => {
+    expect(linhasPorCadastro({ porOrigemCadastro: [{ origemCadastro: 'LINK_PUBLICO', entradas: 4, aceites: 1 }] })).toEqual([
+      { rotulo: 'Link público', entradas: 4, aceites: 1, conversao: '25%' },
+      { rotulo: 'Cadastro manual', entradas: 0, aceites: 0, conversao: '—' },
+    ]);
   });
 });

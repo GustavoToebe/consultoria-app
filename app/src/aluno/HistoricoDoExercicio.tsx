@@ -9,6 +9,7 @@ import { dataCurta, dataParaTela, SEM_DADO } from '../dominio/formatos';
 import { linhasDosRecordes } from '../dominio/historicoDoExercicio';
 import { avisoDoGrafico, linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
+import { montagensDoAparelho } from '../dominio/aparelho';
 import { kgParaTela, lerCargaExtra, textoDaCarga, textoDaCargaExtra } from '../dominio/unidadeDeCarga';
 
 import { useEmPrevia } from '../ui/emPrevia';
@@ -101,6 +102,7 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
   // Em placas, o peso da placa usado em cada registro ("placa de 5 kg"), sem repetir: a carga em kg depende dele.
   const anteriores = ultimaVez ? e.series.map((_, i) => anteriorDaSerie(ultimaVez, e, i)) : [];
   const pesos = [...new Set(anteriores.flatMap((s) => (s && foiEmPlacas(s) ? [s.pesoDaPlacaKg as number] : [])))];
+  const aparelhos = montagensDoAparelho(anteriores.map((s) => s ?? {}), unidade);
   // Carga extra: a montagem como foi digitada, ao lado da soma.
   const extraDaUltima = lerCargaExtra(ultima?.cargaExtra);
 
@@ -128,6 +130,7 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
           <Texto variante="suave">Sem registro anterior deste exercício.</Texto>
         )}
         {pesos.length ? <Texto numerico variante="pequeno">Em placas: {pesos.map((p) => textoDoPesoDaPlaca(p, 'kg')).join(', ')}.</Texto> : null}
+        {aparelhos ? <Texto numerico variante="pequeno">Aparelho: {aparelhos}</Texto> : null}
       </View>
       {recordes && exercicioId ? (
         <View style={estilos.secao}>

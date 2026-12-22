@@ -1,13 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import type { Alimento, ConteudoDieta, ConteudoTreino, Exercicio, Receita, Refeicao, Sessao } from '../src/api/tipos';
+import type { Alimento, ConteudoDieta, ConteudoMobilidadeApi, ConteudoTreino, Exercicio, Receita, Refeicao, Sessao } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /*
- * "Trazer pronto" (22/12, `docs/planos/trazer-pronto-22-12.md`): a janela única do treino e da dieta (Origem → Conferir →
- * Pronto). Os fluxos de cada leitura ficam em `importar-treino-de-texto`, `treino-de-arquivo`, `colar-dieta-de-texto` e
- * `dieta-de-pdf`; aqui, o que é da janela: as duas abas, a conferência, o fechar e as larguras. Dados fictícios, API simulada.
+ * "Trazer pronto" (22/12, `docs/planos/trazer-pronto-22-12.md`): a janela única do treino, da dieta e da mobilidade (Origem →
+ * Conferir → Pronto). Os fluxos de cada leitura ficam em `importar-treino-de-texto`, `treino-de-arquivo`,
+ * `colar-dieta-de-texto`, `dieta-de-pdf` e `colar-mobilidade-de-texto`; aqui, o que é da janela: as duas abas, a conferência, o fechar e as larguras. Dados fictícios, API simulada.
  */
 const ID = 'm0000000-0000-4000-8000-000000002212';
 const SESSAO_ID = 's0000000-0000-4000-8000-000000002212';
@@ -29,6 +29,7 @@ const EXERCICIOS: Exercicio[] = [['ex-supino', 'Supino reto'], ['ex-remada', 'Re
 
 const DIETA = 'Observação do cabeçalho fictício\nCafé da manhã 7h\n2 fatias de pão integral\n1 banana ou 1 maçã\nAlmoço 12:30\n150 g de arroz cozido\nfrango à vontade\n200 batata fictícia\nmandioca fictícia 80 g';
 const TREINO = 'Treino A\nSupino reto com barra\n3x8 a 10 - WS\nRemada curvada\n';
+const MOBILIDADE = 'Aquecimento\nGato-camelo – 2x10\nPonte de glúteo\n';
 
 const dietaCom = (refeicoes: Refeicao[]): ConteudoDieta => ({
   objetivo: null, dataInicio: null, profissional: null, orientacoes: [], observacoes: null, aguaLitros: null, refeicoes, variacoes: [], suplementacao: [], ergogenicos: null,
@@ -37,14 +38,16 @@ const treinoCom = (sessoes: Sessao[]): ConteudoTreino => ({
   objetivo: null, orientacoes: null, metodologia: { id: null, nome: 'Metodologia fictícia', configuracao: structuredClone(CONFIGURACAO_PADRAO) }, sessoes,
 } as unknown as ConteudoTreino);
 
-type Tipo = 'treino' | 'dieta';
+type Tipo = 'treino' | 'dieta' | 'mobilidade';
+const TIPOS = ['treino', 'dieta', 'mobilidade'] as const;
+const TEXTOS: Record<Tipo, string> = { treino: TREINO, dieta: DIETA, mobilidade: MOBILIDADE };
 async function abrir(page: Page, tipo: Tipo, { largura = 1280, altura, tema = 'CLARO', erroNaLeitura = false }: { largura?: number; altura?: number; tema?: string; erroNaLeitura?: boolean } = {}) {
   await page.setViewportSize({ width: largura, height: altura ?? (largura < 768 ? 844 : largura >= 2560 ? 1440 : 900) });
   await page.addInitScript(([usuario, preferencias]) => localStorage.setItem(`treinos:${usuario}:preferencias`, preferencias),
     [TREINADOR.id, JSON.stringify({ tema, contraste: 'PADRAO' })] as const);
   let modelo: Receita = {
-    id: ID, tipo: tipo === 'treino' ? 'PLANO_TREINO' : 'PLANO_DIETA', origem: 'CONSULTORIA', nome: 'Modelo fictício', descricao: null, pastaId: null, ordem: 1, versao: 1,
-    conteudo: tipo === 'treino' ? treinoCom([]) : dietaCom([]),
+    id: ID, tipo: tipo === 'treino' ? 'PLANO_TREINO' : tipo === 'dieta' ? 'PLANO_DIETA' : 'MOBILIDADE', origem: 'CONSULTORIA', nome: 'Modelo fictício', descricao: null, pastaId: null, ordem: 1, versao: 1,
+    conteudo: tipo === 'treino' ? treinoCom([]) : tipo === 'dieta' ? dietaCom([]) : { orientacoes: null, secoes: [] } satisfies ConteudoMobilidadeApi,
   };
   const sessaoLida = { id: SESSAO_ID, estado: 'RASCUNHO', revisao: 0, arquivos: [], grupos: [], duvidas: [], criadoEm: AGORA, expiraEm: AGORA };
   const api = await simularApi(page, {
@@ -67,6 +70,7 @@ async function abrir(page: Page, tipo: Tipo, { largura = 1280, altura, tema = 'C
     [`GET /receitas/${ID}`]: (_p, route) => json(route, modelo),
     [`PUT /receitas/${ID}/conteudo`]: (p, route) => { modelo = { ...modelo, ...(p.corpo as Receita), versao: modelo.versao + 1 }; return json(route, modelo); },
     'POST /importacoes/assistidas/ler-dieta': erroApi(erroNaLeitura ? 503 : 422, 'Leitura indisponível agora.', erroNaLeitura ? 'INDISPONIVEL' : 'FORMATO_NAO_RECONHECIDO'),
+    'POST /importacoes/assistidas/ler-texto': erroNaLeitura ? erroApi(503, 'Leitura indisponível agora.', 'INDISPONIVEL') : { corpo: { texto: MOBILIDADE, incompleto: false } },
     'POST /importacoes/assistidas/sessoes': erroNaLeitura ? erroApi(503, 'Leitura indisponível agora.', 'INDISPONIVEL') : { corpo: sessaoLida },
   });
   await page.goto(`/treinador/planejamento/modelo/${ID}/editar`);
@@ -74,7 +78,8 @@ async function abrir(page: Page, tipo: Tipo, { largura = 1280, altura, tema = 'C
   return { api, modelo: () => modelo };
 }
 
-const janela = (page: Page, tipo: Tipo) => page.getByRole('dialog', { name: tipo === 'treino' ? 'Trazer treino pronto' : 'Trazer dieta pronta' });
+const TITULOS: Record<Tipo, string> = { treino: 'Trazer treino pronto', dieta: 'Trazer dieta pronta', mobilidade: 'Trazer mobilidade pronta' };
+const janela = (page: Page, tipo: Tipo) => page.getByRole('dialog', { name: TITULOS[tipo] });
 const trazerPronto = (page: Page) => page.getByRole('button', { name: 'Trazer pronto', exact: true });
 const item = (folha: Locator, nome: string) => folha.getByRole('group', { name: nome, exact: true });
 async function conferirTexto(page: Page, tipo: Tipo, texto: string) {
@@ -89,17 +94,18 @@ async function conferirTexto(page: Page, tipo: Tipo, texto: string) {
 const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth
   && [...document.querySelectorAll('[role=dialog] *')].every((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflowX !== 'auto'));
 
-for (const tipo of ['treino', 'dieta'] as const) {
+for (const tipo of TIPOS) {
+  const semIA = tipo === 'mobilidade';
   test(`${tipo} vazio: "Trazer pronto" na linha do título e no centro; o aviso de IA só na aba Arquivo`, async ({ page }) => {
     const { api } = await abrir(page, tipo);
     await expect(trazerPronto(page)).toHaveCount(2);
     await trazerPronto(page).last().click();
     const folha = janela(page, tipo);
     await expect(folha.getByRole('radio', { name: 'Arquivo', exact: true })).toBeChecked();
-    await expect(folha.getByText('PDF, DOCX, JPG ou PNG · até 900 KB', { exact: true })).toBeVisible();
+    await expect(folha.getByText(semIA ? 'PDF ou DOCX com texto selecionável · até 900 KB' : 'PDF, DOCX, JPG ou PNG · até 900 KB', { exact: true })).toBeVisible();
     const aviso = folha.getByText('PDF escaneado e prints vão inteiros ao provedor de IA. Não envie fotos de corpo.', { exact: true });
     const regra = folha.getByText('Dá para desfazer.', { exact: true });
-    await expect(aviso).toBeVisible();
+    await expect(aviso).toHaveCount(semIA ? 0 : 1);
 
     await folha.getByRole('radio', { name: 'Colar texto', exact: true }).click();
     await expect(aviso).toHaveCount(0);
@@ -109,7 +115,7 @@ for (const tipo of ['treino', 'dieta'] as const) {
     await expect(campo).toHaveValue('');
     expect(await campo.getAttribute('placeholder')).toBeFalsy();
     await folha.getByRole('button', { name: 'Ver exemplo', exact: true }).click();
-    await expect(folha.getByText(tipo === 'treino' ? /Supino inclinado máquina/ : /2 fatias de pão integral/)).toBeVisible();
+    await expect(folha.getByText({ treino: /Supino inclinado máquina/, dieta: /2 fatias de pão integral/, mobilidade: /Gato-camelo/ }[tipo])).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
   });
@@ -123,7 +129,7 @@ for (const tipo of ['treino', 'dieta'] as const) {
       await seletor.setFiles({ name: nome, mimeType: 'application/octet-stream', buffer: Buffer.alloc(tamanho, 'x') });
     };
     await enviar('planilha.xlsx', 10);
-    await expect(folha.getByText('Formato não aceito. Envie PDF, DOCX, JPG ou PNG.', { exact: true })).toBeVisible();
+    await expect(folha.getByText(`Formato não aceito. Envie ${semIA ? 'PDF ou DOCX' : 'PDF, DOCX, JPG ou PNG'}.`, { exact: true })).toBeVisible();
     await enviar('grande.pdf', 901 * 1024);
     await expect(folha.getByText(/O arquivo passa de 900 KB/)).toBeVisible();
     // Nada subiu até aqui.
@@ -136,9 +142,9 @@ for (const tipo of ['treino', 'dieta'] as const) {
 
   test(`${tipo}: fechar na conferência pergunta "Sair sem salvar?"; voltar preserva o texto`, async ({ page }) => {
     await abrir(page, tipo);
-    const folha = await conferirTexto(page, tipo, tipo === 'treino' ? TREINO : DIETA);
+    const folha = await conferirTexto(page, tipo, TEXTOS[tipo]);
     await folha.getByRole('button', { name: 'Voltar', exact: true }).click();
-    await expect(folha.getByRole('textbox', { name: /^Texto d/ })).toHaveValue(tipo === 'treino' ? TREINO : DIETA);
+    await expect(folha.getByRole('textbox', { name: /^Texto d/ })).toHaveValue(TEXTOS[tipo]);
     await folha.getByRole('button', { name: 'Conferir', exact: true }).click();
     await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
     const aviso = page.getByRole('alertdialog', { name: 'Sair sem salvar?' });
@@ -237,7 +243,7 @@ test('treino: sugestão com confiança, séries que faltaram escritas na confer�
 
 // Teste-guarda: a mesma janela em toda largura, sem rolagem lateral e com as ações à vista em cada passo.
 for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
-  for (const tipo of ['treino', 'dieta'] as const) {
+  for (const tipo of TIPOS) {
     test(`guarda ${largura}px, ${tipo}: os três passos cabem, com o rodapé à vista`, async ({ page }, testInfo) => {
       const { api } = await abrir(page, tipo, { largura, altura: largura === 1366 ? 768 : undefined, tema: tipo === 'dieta' ? 'ESCURO' : 'CLARO' });
       const captura = (nome: string) => page.screenshot({ path: testInfo.outputPath(`${tipo}-${largura}-${nome}.png`) });
@@ -257,12 +263,14 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
       };
       await conferir(1, 'Origem', 'Cancelar');
       // O aviso de IA fica na linha dos itens da lista, com o "Saiba mais" ao lado, também no celular.
-      const [aviso, regra, saiba] = await Promise.all([folha.getByText(/^PDF escaneado e prints/), folha.getByText('Dá para desfazer.', { exact: true }), folha.getByRole('button', { name: /^Saiba mais/ })].map(async (l) => (await l.boundingBox())!));
-      expect(Math.abs(aviso.x - regra.x)).toBeLessThanOrEqual(1);
-      expect(saiba.x).toBeGreaterThanOrEqual(aviso.x + aviso.width);
+      if (tipo !== 'mobilidade') {
+        const [aviso, regra, saiba] = await Promise.all([folha.getByText(/^PDF escaneado e prints/), folha.getByText('Dá para desfazer.', { exact: true }), folha.getByRole('button', { name: /^Saiba mais/ })].map(async (l) => (await l.boundingBox())!));
+        expect(Math.abs(aviso.x - regra.x)).toBeLessThanOrEqual(1);
+        expect(saiba.x).toBeGreaterThanOrEqual(aviso.x + aviso.width);
+      }
       await captura('1-arquivo');
       await folha.getByRole('radio', { name: 'Colar texto', exact: true }).click();
-      await folha.getByRole('textbox', { name: /^Texto d/ }).fill(tipo === 'treino' ? `${TREINO}Exercício fictício sem par\n2x12\nTreino B\nSupino reto\n3x10\n???` : DIETA);
+      await folha.getByRole('textbox', { name: /^Texto d/ }).fill(tipo === 'treino' ? `${TREINO}Exercício fictício sem par\n2x12\nTreino B\nSupino reto\n3x10\n???` : TEXTOS[tipo]);
       await captura('1-texto');
       await folha.getByRole('button', { name: 'Conferir', exact: true }).click();
       await conferir(2, 'Conferir', 'Continuar');

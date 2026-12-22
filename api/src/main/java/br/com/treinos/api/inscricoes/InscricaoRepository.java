@@ -33,6 +33,16 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
     record PorOrigem(Crm.Origem origem, long entradas, long aceites) {
     }
 
+    record PorSituacao(SituacaoInscricao situacao, long quantidade) {
+    }
+
+    record PorResponsavel(UUID responsavelId, long entradas, long aceites) {
+    }
+
+    /** Propostas com valor; {@code centavos} nulo sem nenhuma. */
+    record SomaDePropostas(long quantidade, Long centavos) {
+    }
+
     /** E-mail (em minúsculas) de um aluno, só para o aviso de duplicidade. */
     record AlunoComEmail(UUID id, String email) {
     }
@@ -114,6 +124,28 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
             + "sum(case when i.aceitaEm is not null then 1L else 0L end)) "
             + "from Inscricao i where i.criadaEm >= :inicio and i.criadaEm < :fim group by i.origem")
     List<PorOrigem> porOrigem(Instant inicio, Instant fim);
+
+    @Query("select new br.com.treinos.api.inscricoes.InscricaoRepository$PorSituacao(i.situacao, count(i)) "
+            + "from Inscricao i where i.criadaEm >= :inicio and i.criadaEm < :fim group by i.situacao")
+    List<PorSituacao> porSituacao(Instant inicio, Instant fim);
+
+    @Query("select new br.com.treinos.api.inscricoes.InscricaoDtos$PorOrigemCadastro(i.origemCadastro, count(i), "
+            + "sum(case when i.aceitaEm is not null then 1L else 0L end)) "
+            + "from Inscricao i where i.criadaEm >= :inicio and i.criadaEm < :fim group by i.origemCadastro order by i.origemCadastro")
+    List<InscricaoDtos.PorOrigemCadastro> porOrigemCadastro(Instant inicio, Instant fim);
+
+    @Query("select new br.com.treinos.api.inscricoes.InscricaoRepository$PorResponsavel(i.responsavelId, count(i), "
+            + "sum(case when i.aceitaEm is not null then 1L else 0L end)) "
+            + "from Inscricao i where i.criadaEm >= :inicio and i.criadaEm < :fim group by i.responsavelId")
+    List<PorResponsavel> porResponsavel(Instant inicio, Instant fim);
+
+    @Query("select new br.com.treinos.api.inscricoes.InscricaoRepository$SomaDePropostas(count(i), sum(i.propostaValorCentavos)) "
+            + "from Inscricao i where i.propostaValorCentavos is not null and i.situacao in :situacoes")
+    SomaDePropostas propostasNasSituacoes(Collection<SituacaoInscricao> situacoes);
+
+    @Query("select new br.com.treinos.api.inscricoes.InscricaoRepository$SomaDePropostas(count(i), sum(i.propostaValorCentavos)) "
+            + "from Inscricao i where i.propostaValorCentavos is not null and i.aceitaEm >= :inicio and i.aceitaEm < :fim")
+    SomaDePropostas propostasAceitas(Instant inicio, Instant fim);
 
     @Query("select count(i) from Inscricao i where i.criadaEm >= :inicio and i.criadaEm < :fim "
             + "and i.situacao in (br.com.treinos.api.inscricoes.SituacaoInscricao.NOVA, "

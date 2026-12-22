@@ -697,6 +697,57 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
         api.get("/inscricoes/indicadores", admin, 403);
     }
 
+    @Test
+    void indicadoresComerciaisTrazemPrimeiroContatoFunilCanalResponsavelEPropostas() throws Exception {
+        String porMensagem = inscrever(corpo("Pessoa Fictícia Mensagem", "11987651101", null));
+        String porEtapa = inscrever(corpo("Pessoa Fictícia Etapa", "11987651102", null));
+        inscrever(corpo("Pessoa Fictícia Parada", "11987651103", null));
+        String manual = api.post("/inscricoes", admin, mapa("pedidoId", UUID.randomUUID().toString(),
+                "nome", "Pessoa Fictícia Manual", "whatsapp", "11987651104", "situacaoInicial", "EM_CONTATO"), 201)
+                .path("id").asString();
+        // Entradas recuadas no banco para os tempos terem valor conhecido: 2 h por mensagem e 4 h por etapa.
+        banco.update("update inscricao set criada_em = now() - interval '2 hours' where id = ?::uuid", porMensagem);
+        banco.update("update inscricao set criada_em = now() - interval '4 hours' where id = ?::uuid", porEtapa);
+        api.post("/inscricoes/" + porMensagem + "/mensagens", admin, mapa("acao", "COPIADA"), 204);
+        api.put("/inscricoes/" + porEtapa + "/etapa", admin,
+                mapa("situacao", "EM_NEGOCIACAO", "versao", versao(porEtapa)), 200);
+        api.put("/inscricoes/" + porEtapa + "/proposta", admin,
+                mapa("planoNome", "Plano Fictício", "valorCentavos", 30000, "versao", versao(porEtapa)), 200);
+        long v = api.put("/inscricoes/" + manual + "/proposta", admin,
+                mapa("planoNome", "Plano Fictício", "valorCentavos", 25000, "versao", versao(manual)), 200)
+                .path("versao").asLong();
+        api.post("/inscricoes/" + manual + "/aceitar", admin, mapa("convidar", false, "versao", v, "semCobranca", true), 200);
+
+        String periodo = "/inscricoes/indicadores?de=" + LocalDate.now(Fuso.BRASILIA).minusDays(1) + "&ate=" + hoje();
+        JsonNode ind = api.get(periodo, admin, 200);
+        assertThat(ind.path("horasAtePrimeiroContato").path("mediana").asDouble()).isEqualTo(3.0);
+        assertThat(ind.path("horasAtePrimeiroContato").path("media").asDouble()).isEqualTo(3.0);
+        JsonNode funil = ind.path("funil");
+        assertThat(List.of("novas", "emContato", "emNegociacao", "aceitas", "recusadas", "desistencias").stream()
+                .map(c -> funil.path(c).asLong()).toList()).containsExactly(2L, 0L, 1L, 1L, 0L, 0L);
+        assertThat(ind.path("porOrigemCadastro").valueStream()
+                .map(o -> o.path("origemCadastro").asString() + " " + o.path("entradas").asLong() + " " + o.path("aceites").asLong())
+                .toList()).containsExactly("LINK_PUBLICO 3 0", "MANUAL 1 1");
+        long somaDasEntradas = ind.path("porResponsavel").valueStream().mapToLong(r -> r.path("entradas").asLong()).sum();
+        assertThat(somaDasEntradas).isEqualTo(4);
+        JsonNode daEquipe = ind.path("porResponsavel").valueStream()
+                .filter(r -> usuarioId(admin).equals(r.path("responsavelId").asString(""))).findFirst().orElseThrow();
+        assertThat(daEquipe.path("responsavelNome").asString()).isEqualTo("Treinador Teste");
+        JsonNode propostas = ind.path("propostas");
+        assertThat(propostas.path("abertasCentavos").asLong()).isEqualTo(30000);
+        assertThat(propostas.path("abertasQuantidade").asLong()).isEqualTo(1);
+        assertThat(propostas.path("aceitasCentavos").asLong()).isEqualTo(25000);
+        assertThat(propostas.path("aceitasQuantidade").asLong()).isEqualTo(1);
+
+        // Outra consultoria não soma nada desta: sem base é nulo, nunca zero inventado.
+        JsonNode outra = api.get(periodo, api.novoTreinador(), 200);
+        assertThat(outra.path("horasAtePrimeiroContato").path("mediana").isNull()).isTrue();
+        assertThat(outra.path("porResponsavel").size()).isZero();
+        assertThat(outra.path("porOrigemCadastro").size()).isZero();
+        assertThat(outra.path("propostas").path("abertasCentavos").isNull()).isTrue();
+        assertThat(outra.path("propostas").path("aceitasCentavos").isNull()).isTrue();
+    }
+
     // ---- esfriando, ordem, soma e lote (lote 3 do v2) ----
 
     private void paradaHa(String id, int horas) {

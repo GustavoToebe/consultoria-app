@@ -5,7 +5,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEve
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { deslocamentoParaVer, type Faixa } from '../dominio/rolagemHorizontal';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, misturar, RAIO_CONTROLE } from '../tema/tokens';
+import { ALVO_TOQUE, type CorDeIdentificacao, espaco, fontes, misturar, RAIO_CONTROLE } from '../tema/tokens';
 import { DicaDoBotao } from './DicaDoBotao';
 import { Esmaecido, LARGURA_ESMAECIDO, useEsmaecimento } from './FaixaDeChips';
 import { RECUO_DA_ALCA } from './medidasDaAlca';
@@ -20,14 +20,16 @@ const DIAMETRO = 24;
  * Círculo com a letra da opção da refeição ("A", "B"), no editor de dieta e na dieta do aluno (25/11, "as opções ficaram
  * meio sumidas"). Selecionada: preenchido na cor de ação, letra em `sobreAcao` (≥ 4,5:1 sobre `acao` em todas as cores e
  * paletas, `tema/tokens.test.ts`). As outras: contorno `bordaCampo` (3:1) e letra em `texto`. Só desenho: o nome
- * acessível fica com quem o usa ("Opção A, …").
+ * acessível fica com quem o usa ("Opção A, …"). `cor` (variações da dieta, 22/12): o círculo na cor de categoria do item, a
+ * mesma dos dias dele; preenchido na selecionada, com a letra na `superficie` (o par da identificação sobre o cartão, ≥ 4,5:1).
  */
-export function MarcadorDeOpcao({ letra, selecionado }: { letra: string; selecionado: boolean }) {
+export function MarcadorDeOpcao({ letra, selecionado, cor }: { letra: string; selecionado: boolean; cor?: CorDeIdentificacao }) {
   const { cores } = useTema();
+  const cheio = cor?.cor ?? cores.acao;
   return (
     <View aria-hidden testID="marcador-de-opcao"
-      style={[estilos.circulo, selecionado ? { backgroundColor: cores.acao, borderColor: cores.acao } : { backgroundColor: 'transparent', borderColor: cores.bordaCampo }]}>
-      <Texto style={[estilos.letra, { color: selecionado ? cores.sobreAcao : cores.texto }]}>{letra}</Texto>
+      style={[estilos.circulo, selecionado ? { backgroundColor: cheio, borderColor: cheio } : { backgroundColor: cor?.fundo ?? 'transparent', borderColor: cor?.cor ?? cores.bordaCampo }]}>
+      <Texto style={[estilos.letra, { color: selecionado ? (cor ? cores.superficie : cores.sobreAcao) : cor?.cor ?? cores.texto }]}>{letra}</Texto>
     </View>
   );
 }
@@ -35,6 +37,8 @@ export function MarcadorDeOpcao({ letra, selecionado }: { letra: string; selecio
 export interface AbaDaOpcao {
   valor: string;
   letra: string;
+  /** Cor de categoria do círculo; sem ela, o de sempre (cor de ação na aberta). */
+  cor?: CorDeIdentificacao;
   /** "Opção A": em negrito na aberta. */
   titulo: string;
   /** Nome da aba para o leitor de tela ("Opção A, 98 kcal, conta no total do dia"). */
@@ -64,6 +68,10 @@ interface PropsDasAbas {
    * depois da aba aberta.
    */
   acaoDaAberta?: ReactNode;
+  /** O ⋯ em todas as abas (variações da dieta, 22/12), no lugar do só da aberta: a mesma posição e as mesmas regras. */
+  acaoDeCada?: (valor: string) => ReactNode;
+  /** Conteúdo que cobre a aba deste valor (o campo de renomear no lugar), também fora da lista de abas. */
+  noLugarDa?: { valor: string; conteudo: ReactNode };
   /** Logo abaixo das abas, antes do painel (a frase de apoio). */
   apoio?: ReactNode;
   /** Guarda a aba de cada opção, para quem precisa pôr o foco nela (depois de criar ou excluir). */
@@ -96,7 +104,7 @@ const INDICADOR = 2;
  * Sempre dentro de um cartão: o esmaecido pinta com a `superficie` (não o fundo da página, que deixava um retângulo
  * mais escuro ao lado da aba no tema escuro).
  */
-export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAberta, apoio, registrar, children, envolver, fundo: fundoPedido }: PropsDasAbas) {
+export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAberta, acaoDeCada, noLugarDa, apoio, registrar, children, envolver, fundo: fundoPedido }: PropsDasAbas) {
   const { cores } = useTema();
   const fundo = fundoPedido ?? cores.superficie;
   const { direita, esquerda, medidas } = useEsmaecimento();
@@ -116,19 +124,20 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
   useEffect(() => { mostrarAtual.current = mostrar; });
   // Trocou a aba (toque, seta, opção criada): a nova vem para a vista. Na montagem as medidas ainda não chegaram.
   useEffect(() => { mostrarAtual.current(aberta, true); }, [aberta]);
-  // Onde a aba aberta está (no conteúdo da rolagem), para o ⋯ ficar na ponta dela; até medir, o ⋯ não aparece.
-  const [caixaDaAberta, setCaixaDaAberta] = useState<{ valor: string; x: number; y: number; altura: number } | null>(null);
-  const comAcao = !!acaoDaAberta;
+  // Onde cada aba está (no conteúdo da rolagem), para o ⋯ ficar na ponta dela; até medir, o ⋯ não aparece.
+  const [posicoes, setPosicoes] = useState<Partial<Record<string, { x: number; y: number; largura: number; altura: number }>>>({});
+  const comAcao = (sel: boolean) => !!acaoDeCada || (sel && !!acaoDaAberta);
   // `x` vem da lista das abas, que fica depois da folga do anel no conteúdo da rolagem.
   const guardar = (valor: string, sel: boolean, { x, y, width, height }: { x: number; y: number; width: number; height: number }) => {
     caixas.current[valor] = { x: x + FOLGA_DO_ANEL, largura: width };
-    if (!sel) return;
-    mostrar(valor, false);
-    // O ⋯ ocupa os últimos 44 px da aba aberta (o espaço que ela reserva).
-    const nova = { valor, x: x + width - ALVO_TOQUE, y, altura: height };
-    setCaixaDaAberta((c) => (c && c.valor === nova.valor && c.x === nova.x && c.y === nova.y && c.altura === nova.altura ? c : nova));
+    if (sel) mostrar(valor, false);
+    setPosicoes((p) => {
+      const c = p[valor];
+      return c && c.x === x && c.y === y && c.largura === width && c.altura === height ? p : { ...p, [valor]: { x, y, largura: width, altura: height } };
+    });
   };
-  const medir = (valor: string, sel: boolean) => (e: LayoutChangeEvent) => guardar(valor, sel, e.nativeEvent.layout);
+  // A aba que alarga (nome novo, kcal) empurra as seguintes, que só mudam de lugar: mede todas de novo.
+  const medir = (valor: string, sel: boolean) => (e: LayoutChangeEvent) => { guardar(valor, sel, e.nativeEvent.layout); medirDeNovo.current(); };
   // A caixa de cada aba (o filho direto da lista: o invólucro do `envolver` ou a própria aba), para medir de novo quando a ordem muda (arrastar ou ⋯, 21/12): a aba que
   // só muda de lugar não muda de tamanho, e na web o `onLayout` não avisa; o ⋯ ficava no lugar antigo.
   const nos = useRef(new Map<string, View>());
@@ -154,10 +163,10 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
                   <TabsTrigger key={a.valor} value={a.valor} ref={(no: View | null) => { registrar?.(a.valor, no); if (!envolver) guardarNo(a.valor, no); }}
                     accessibilityRole="tab" accessibilityLabel={a.rotuloAcessivel} accessibilityState={{ selected: sel }}
                     onLayout={envolver ? undefined : medir(a.valor, sel)}
-                    style={[estilos.aba, envolver ? estilos.abaComAlca : null, sel && comAcao ? estilos.abaComAcao : null, { borderColor: sel ? cores.acao : 'transparent' }]}>
+                    style={[estilos.aba, envolver ? estilos.abaComAlca : null, comAcao(sel) ? estilos.abaComAcao : null, { borderColor: sel ? cores.acao : 'transparent' }]}>
                     <View style={estilos.conteudo}>
                       {a.antes}
-                      <MarcadorDeOpcao letra={a.letra} selecionado={sel} />
+                      <MarcadorDeOpcao letra={a.letra} selecionado={sel} cor={a.cor} />
                       <Texto style={[estilos.titulo, { color: sel ? cores.acao : cores.texto, fontFamily: sel ? fontes.negrito : fontes.medio }]}>{a.titulo}</Texto>
                       {a.detalhe}
                     </View>
@@ -169,11 +178,18 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
                 ) : aba;
               })}
             </TabsList>
-            {comAcao && caixaDaAberta?.valor === aberta ? (
-              <View style={[estilos.acaoDaAberta, { left: FOLGA_DO_ANEL + caixaDaAberta.x, top: FOLGA_DO_ANEL + caixaDaAberta.y, height: caixaDaAberta.altura }]}>
-                {acaoDaAberta}
-              </View>
-            ) : null}
+            {abas.map(({ valor }) => {
+              const p = posicoes[valor];
+              if (!p) return null;
+              const lugar = { top: FOLGA_DO_ANEL + p.y, height: p.altura };
+              if (noLugarDa?.valor === valor) return <View key={valor} style={[estilos.noLugar, lugar, { left: FOLGA_DO_ANEL + p.x, width: p.largura, backgroundColor: fundo }]}>{noLugarDa.conteudo}</View>;
+              // O ⋯ ocupa os últimos 44 px da aba (o espaço que ela reserva).
+              return comAcao(valor === aberta) ? (
+                <View key={valor} style={[estilos.acaoDaAba, lugar, { left: FOLGA_DO_ANEL + p.x + p.largura - ALVO_TOQUE }]}>
+                  {acaoDeCada ? acaoDeCada(valor) : acaoDaAberta}
+                </View>
+              ) : null;
+            })}
           </ScrollView>
           {direita ? <Esmaecido cor={fundo} lado="direita" /> : null}
           {esquerda ? <Esmaecido cor={fundo} lado="esquerda" /> : null}
@@ -263,9 +279,10 @@ const estilos = StyleSheet.create({
   },
   // Com a alça (editor), o recuo do começo é o lugar dela e o do fim aperta, para caberem mais abas na faixa.
   abaComAlca: { paddingLeft: RECUO_DA_ALCA, paddingRight: espaco(1) },
-  // A aba aberta com o ⋯ guarda à direita o alvo dele (44); o desenho compacto de 32 fica centrado ali.
+  // A aba com o ⋯ guarda à direita o alvo dele (44); o desenho compacto de 32 fica centrado ali.
   abaComAcao: { paddingRight: ALVO_TOQUE },
-  acaoDaAberta: { position: 'absolute', width: ALVO_TOQUE, justifyContent: 'center', alignItems: 'center' },
+  acaoDaAba: { position: 'absolute', width: ALVO_TOQUE, justifyContent: 'center', alignItems: 'center' },
+  noLugar: { position: 'absolute', justifyContent: 'center' },
   conteudo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   titulo: { fontSize: 15 },
   novaAlvo: { minHeight: ALVO_TOQUE, justifyContent: 'center', borderRadius: RAIO_CONTROLE },

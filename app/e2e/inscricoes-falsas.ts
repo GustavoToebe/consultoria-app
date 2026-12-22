@@ -153,3 +153,12 @@ export function detalheCheio(n: number, extra: Partial<InscricaoDetalhe> = {}): 
     ...extra,
   });
 }
+
+/** Indicadores comerciais sem base (lote 4 do CRM), para as respostas falsas que não olham esses números. */
+export const SEM_COMERCIAIS = {
+  horasAtePrimeiroContato: { mediana: null, media: null },
+  funil: { novas: 0, emContato: 0, emNegociacao: 0, aceitas: 0, recusadas: 0, desistencias: 0 },
+  porOrigemCadastro: [],
+  porResponsavel: [],
+  propostas: { abertasCentavos: null, abertasQuantidade: 0, aceitasCentavos: null, aceitasQuantidade: 0 },
+};

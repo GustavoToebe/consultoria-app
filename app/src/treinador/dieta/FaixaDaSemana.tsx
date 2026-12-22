@@ -1,42 +1,50 @@
-import { Check, Info } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
+import type { Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { ConteudoDieta, VariacaoDaDieta } from '../../api/tipos';
 import { DIAS_CURTOS, DIAS_SEMANA } from '../../dominio/editorTreino';
-import { DIAS_DA_SEMANA, numeroDaVariacaoNoDia } from '../../dominio/variacoesDaDieta';
+import { DIAS_DA_SEMANA, nomeDaVariacao } from '../../dominio/variacoesDaDieta';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, misturar, RAIO_CONTROLE } from '../../tema/tokens';
-import { DicaDeTexto } from '../../ui/DicaDeTexto';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE, type CorDeIdentificacao } from '../../tema/tokens';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-
-const DICA = 'Marcar um dia o tira da outra variação.';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+import { useCorDaVariacao } from './corDaVariacao';
 
 interface Props {
   conteudo: ConteudoDieta;
   aberta: VariacaoDaDieta;
-  nomeDe: (v: VariacaoDaDieta) => string;
-  aoAlternar: (dia: number) => void;
+  /** Sem ele (o editor em leitura), os dias só mostram a variação. */
+  aoPassar?: (dia: number) => void;
+  /** O primeiro dia, para "Escolher dias" levar o foco até aqui. */
+  refDoPrimeiro?: Ref<View>;
 }
 
+/** Sete lado a lado pedem isto cada ("Variação 1" inteiro); com menos, 4 + 3 (celular). */
+const MINIMO_DO_DIA = 84;
+const VAO = espaco(0.75);
+
 /**
- * A faixa da semana da variação aberta: sete botões iguais (Seg…Dom), cada um com o número da variação que vale no dia
- * ("—" sem nenhuma). Os da aberta em tonal da cor de ação com ✓; os outros neutros, com o número da outra. Tocar alterna
- * o dia na aberta (marcar o tira da outra, `alternarDia`). Sete cabem numa linha em 390 px (44 px cada).
+ * Os sete dias logo abaixo das abas (22/12), cada um na cor e com o nome da variação dele: quem é de quem se lê sem abrir nada.
+ * Tocar passa o dia para a variação aberta; todo dia tem sempre uma, então não há "desmarcar". Os da aberta têm o contorno na
+ * cor e o ✓.
  */
-export function FaixaDaSemana({ conteudo: c, aberta, nomeDe, aoAlternar }: Props) {
+export function FaixaDaSemana({ conteudo: c, aberta, aoPassar, refDoPrimeiro }: Props) {
+  const corDa = useCorDaVariacao();
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const porLinha = largura >= 7 * MINIMO_DO_DIA + 6 * VAO ? 7 : 4;
+  const doDia = Math.floor((largura - VAO * (porLinha - 1)) / porLinha);
   return (
-    <View style={estilos.raiz}>
-      <RotuloComDica rotulo="Dias desta variação" dica={DICA} />
-      <View style={estilos.linha} role="group" accessibilityLabel={`Dias da variação ${nomeDe(aberta)}`}>
+    <View style={estilos.raiz} onLayout={aoMedir}>
+      {aoPassar ? <Texto variante="pequeno">{`Toque num dia para passá-lo para “${nomeDaVariacao(aberta)}”.`}</Texto> : null}
+      <View style={estilos.linha} role="group" aria-label="Dias da semana e a variação de cada um">
         {DIAS_DA_SEMANA.map((dia) => {
-          const marcado = aberta.dias.includes(dia);
-          const outra = marcado ? undefined : c.variacoes.find((v) => v.dias.includes(dia));
+          const i = c.variacoes.findIndex((v) => v.dias.includes(dia));
           return (
-            <Dia key={dia} curto={DIAS_CURTOS[dia - 1]} numero={numeroDaVariacaoNoDia(c, dia)} marcado={marcado}
-              nome={`${DIAS_SEMANA[dia - 1]}${outra ? `, está em ${nomeDe(outra)}` : marcado ? '' : ', sem variação'}`}
-              dica={outra ? `Marcar tira o dia de ${nomeDe(outra)}.` : undefined}
-              aoTocar={() => aoAlternar(dia)} />
+            <Dia key={dia} ref={dia === 1 ? refDoPrimeiro : undefined} dia={dia} variacao={i < 0 ? 'Sem variação' : nomeDaVariacao(c.variacoes[i])} cor={i < 0 ? undefined : corDa(i)}
+              daAberta={i >= 0 && c.variacoes[i].uid === aberta.uid} largura={largura > 0 ? Math.min(doDia, LARGURA_MAXIMA_DO_DIA) : undefined}
+              aoTocar={aoPassar ? () => aoPassar(dia) : undefined} />
           );
         })}
       </View>
@@ -44,72 +52,39 @@ export function FaixaDaSemana({ conteudo: c, aberta, nomeDe, aoAlternar }: Props
   );
 }
 
-function Dia({ curto, numero, nome, dica, marcado, aoTocar }: {
-  curto: string; numero: number | null; nome: string; dica?: string; marcado: boolean; aoTocar: () => void;
+const LARGURA_MAXIMA_DO_DIA = 180;
+
+function Dia({ dia, variacao, cor, daAberta, largura, aoTocar, ref }: {
+  dia: number; variacao: string; cor?: CorDeIdentificacao; daAberta: boolean; largura?: number; aoTocar?: () => void; ref?: Ref<View>;
 }) {
   const { cores } = useTema();
-  const texto = marcado ? cores.acao : cores.texto;
-  const borda = marcado ? misturar(cores.acaoSuave, cores.acao, 0.35) : cores.bordaCampo;
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: marcado }}
-      aria-checked={marcado}
-      accessibilityLabel={nome}
-      accessibilityHint={dica}
-      onPress={aoTocar}
-      style={(st) => [estilos.dia, {
-        borderColor: sobre(st) && marcado ? cores.acao : borda,
-        backgroundColor: marcado ? cores.acaoSuave : sobre(st) ? cores.sobre : cores.superficie,
-      }]}>
-      <Texto style={[estilos.curto, { color: texto }]}>{curto}</Texto>
-      <View style={estilos.numero} aria-hidden>
-        {marcado ? <Check size={12} color={texto} strokeWidth={3} /> : null}
-        <Texto numerico style={[estilos.digito, { color: marcado ? texto : cores.textoSuave }]}>{numero ?? '—'}</Texto>
+  const tinta = cor?.cor ?? cores.textoSuave;
+  const nome = `${DIAS_SEMANA[dia - 1]}: ${variacao}`;
+  const forma = [estilos.dia, largura ? { width: largura } : estilos.igual, { borderColor: daAberta ? tinta : cores.divisor, backgroundColor: cor?.fundo ?? cores.superficie2 }];
+  const miolo = (
+    <>
+      <View style={estilos.topo} aria-hidden>
+        <Texto style={[estilos.curto, { color: cores.texto }]}>{DIAS_CURTOS[dia - 1]}</Texto>
+        {daAberta ? <Check size={14} color={tinta} strokeWidth={3} /> : null}
       </View>
+      <Texto numberOfLines={1} aria-hidden style={[estilos.variacao, { color: tinta }]}>{variacao}</Texto>
+    </>
+  );
+  if (!aoTocar) return <View role="img" aria-label={nome} style={forma}>{miolo}</View>;
+  return (
+    <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={nome} accessibilityState={{ selected: daAberta }} {...({ 'aria-pressed': daAberta } as object)} onPress={aoTocar}
+      style={(st) => [forma, sobre(st) ? { borderColor: tinta } : null]}>
+      {miolo}
     </Pressable>
   );
 }
 
-/**
- * Rótulo do grupo com o ⓘ ao lado: a explicação curta sai da tela e vira a dica do `ui/DicaDeTexto` (15/12: o balão mora
- * num portal e fica inteiro na janela; antes era um balão próprio, absoluto, que o cartão cortava).
- */
-function RotuloComDica({ rotulo, dica }: { rotulo: string; dica: string }) {
-  const { cores } = useTema();
-  return (
-    <View style={estilos.rotulo}>
-      <Texto variante="rotulo">{rotulo}</Texto>
-      <DicaDeTexto rotulo={`Sobre ${rotulo.toLowerCase()}`} texto={dica} lado="acima" estiloDoAlvo={estilos.alvo}
-        desenho={({ aberto, sobre: emCima }) => (
-          <View style={[estilos.desenho, { backgroundColor: emCima || aberto ? cores.sobre : 'transparent' }]}>
-            <Info size={16} color={aberto ? cores.texto : cores.textoSuave} strokeWidth={2} />
-          </View>
-        )} />
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
-  raiz: { gap: espaco(0.5) },
-  rotulo: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 2 },
-  // O alvo de 44 px centrado na linha do rótulo (18 px), sem deixar a linha mais alta.
-  alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, marginVertical: (18 - ALVO_TOQUE) / 2, alignItems: 'center', justifyContent: 'center' },
-  desenho: { width: 28, height: 28, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' },
-  // Em 390 px sobram 324 px: sete dias com 2 px entre eles dão ~44,5 px cada. Mais estreito (zoom, fonte grande), quebra
-  // a linha em vez de encolher abaixo de 44.
-  linha: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
-  dia: {
-    flex: 1,
-    minWidth: ALVO_TOQUE,
-    maxWidth: 64,
-    minHeight: ALVO_TOQUE,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: RAIO_CONTROLE,
-    borderWidth: 1,
-  },
-  curto: { fontFamily: fontes.semi, fontSize: 13, lineHeight: 16 },
-  numero: { flexDirection: 'row', alignItems: 'center', gap: 1, height: 16 },
-  digito: { fontSize: 12, lineHeight: 16, fontFamily: fontes.semi },
+  raiz: { gap: espaco(0.75) },
+  linha: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO },
+  dia: { minHeight: ALVO_TOQUE, borderWidth: 1, borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(1), paddingVertical: espaco(0.75), justifyContent: 'center' },
+  igual: { flexGrow: 1, flexBasis: MINIMO_DO_DIA },
+  topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 },
+  curto: { fontFamily: fontes.semi, fontSize: 13, lineHeight: 18 },
+  variacao: { fontFamily: fontes.medio, fontSize: 12, lineHeight: 16 },
 });

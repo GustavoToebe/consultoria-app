@@ -211,7 +211,7 @@ test('dieta: fatores que não carregam mostram o erro e "Tentar de novo" busca o
 /**
  * Modelos do Planejamento (D7 de 01/12): o mesmo botão no cabeçalho (na faixa do título no PC, na barra no celular) da
  * Semana de treino (a semana inteira), do Dia de treino (abre na sessão) e da Receita de séries (abre nas séries, num
- * exercício de exemplo sem nome nem carga); o modelo de mobilidade não tem. Só GET sai da tela.
+ * exercício de exemplo sem nome nem carga) e, desde 22/12, do modelo de mobilidade (as seções). Só GET sai da tela.
  */
 const SEMANA_ID = 'r0000000-0000-4000-8000-0000000000c1';
 const DIA_ID = 'r0000000-0000-4000-8000-0000000000c2';
@@ -307,11 +307,12 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`modelo de mobilidade: sem "Ver como o aluno" (${largura}px)`, async ({ page }) => {
+  test(`modelo de mobilidade: "Ver como o aluno" mostra as seções (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrirModelo(page, MODELOS.mobilidade);
     await expect(page.getByRole('button', { name: 'Salvar modelo' }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Ver como o aluno', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Ver como o aluno' }).getByText('Gato-vaca')).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 }

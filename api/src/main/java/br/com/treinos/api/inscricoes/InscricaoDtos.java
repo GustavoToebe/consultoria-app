@@ -385,7 +385,7 @@ public final class InscricaoDtos {
     public record AlunoSemelhante(UUID id, String nome) {
     }
 
-    public record DiasAteAceite(Double mediana, Double media) {
+    public record MedianaEMedia(Double mediana, Double media) {
     }
 
     public record PorMotivo(MotivoEncerramento motivo, long quantidade) {
@@ -394,17 +394,28 @@ public final class InscricaoDtos {
     public record PorOrigem(Origem origem, long entradas, long aceites) {
     }
 
-    /** Indicadores do período (Brasília). {@code conversao} nula sem entradas; tempos nulos sem aceites. */
+    /** Situação atual das entradas do período. */
+    public record Funil(long novas, long emContato, long emNegociacao, long aceitas, long recusadas, long desistencias) {
+    }
+
+    public record PorOrigemCadastro(Crm.OrigemCadastro origemCadastro, long entradas, long aceites) {
+    }
+
+    /** {@code responsavelId} e nome nulos = sem responsável. */
+    public record PorResponsavel(UUID responsavelId, String responsavelNome, long entradas, long aceites, double conversao) {
+    }
+
+    /** Valor proposto: em aberto hoje e aceito no período. Centavos nulos sem proposta com valor. */
+    public record Propostas(Long abertasCentavos, long abertasQuantidade, Long aceitasCentavos, long aceitasQuantidade) {
+    }
+
+    /** Indicadores do período (Brasília). {@code conversao} nula sem entradas; tempos nulos sem base. */
     public record Indicadores(LocalDate de, LocalDate ate, long entradas, long pessoas, long aceites, long recusadas,
                               long desistencias, long reaberturas, long aceitesDasEntradas, Double conversao,
-                              DiasAteAceite diasAteAceite, List<PorMotivo> porMotivo, List<PorOrigem> porOrigem,
-                              long aguardandoPagamento, long pagaram, long cortesias) {
-        public Indicadores(LocalDate de, LocalDate ate, long entradas, long pessoas, long aceites, long recusadas,
-                           long desistencias, long reaberturas, long aceitesDasEntradas, Double conversao,
-                           DiasAteAceite diasAteAceite, List<PorMotivo> porMotivo, List<PorOrigem> porOrigem) {
-            this(de, ate, entradas, pessoas, aceites, recusadas, desistencias, reaberturas, aceitesDasEntradas,
-                    conversao, diasAteAceite, porMotivo, porOrigem, 0, 0, 0);
-        }
+                              MedianaEMedia diasAteAceite, List<PorMotivo> porMotivo, List<PorOrigem> porOrigem,
+                              long aguardandoPagamento, long pagaram, long cortesias,
+                              MedianaEMedia horasAtePrimeiroContato, Funil funil, List<PorOrigemCadastro> porOrigemCadastro,
+                              List<PorResponsavel> porResponsavel, Propostas propostas) {
     }
 
     /**

@@ -260,6 +260,11 @@ export async function listarSessoes(): Promise<SessaoListaItem[]> {
   });
 }
 
+/** O texto selecionável de um PDF ou DOCX (mobilidade): sem sessão, sem IA e sem guardar o arquivo. */
+export async function lerTextoDoArquivo(dados: FormData): Promise<{ texto: string; incompleto: boolean }> {
+  return requisicao('/importacoes/assistidas/ler-texto', { metodo: 'POST', corpoBruto: dados, limiteMs: LIMITE_DO_ENVIO_MS });
+}
+
 /** Cancela uma sessão de importação assistida em aberto */
 export async function cancelarSessao(sessaoId: string): Promise<SessaoDetalhe> {
   return requisicao<SessaoDetalhe>(`/importacoes/assistidas/sessoes/${sessaoId}/cancelar`, {
