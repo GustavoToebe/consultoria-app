@@ -3,7 +3,7 @@
 Cadastro de treinador, login e "esqueci a senha" exigem um token do Turnstile, conferido no servidor antes de qualquer outra
 coisa. **Ligada em produção desde 28/10/2026** (verificada: ver "Verificado em produção" abaixo). O padrão do código continua
 **desligado** (`TREINOS_TURNSTILE_HABILITADO=false`): desligada, nada é exigido e o app não mostra widget (dev, teste e compose local).
-O resumo das regras de código está no `AGENTS.md` (item "Verificação humana").
+O resumo das regras de código está em `docs/regras/api-integracoes-e-plataforma.md` (item "Verificação humana").
 
 ## Como funciona
 - `GET /publico/configuracao` → `{ verificacaoHumana, siteKey }` (só a chave pública; cache de 5 min). O app lê isso ao abrir as

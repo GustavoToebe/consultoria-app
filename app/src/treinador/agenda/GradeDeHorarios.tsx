@@ -9,6 +9,7 @@ import { diaDaSemanaIso } from '../../dominio/formatos';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_TEXTO_CORRIDO, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
+import { useAteABaseDaJanela } from '../../ui/ateABaseDaJanela';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { TracoDeHoje } from '../../ui/TracoDeHoje';
@@ -45,12 +46,18 @@ interface Props {
  * bloco) e a linha dos dias é a faixa dele (`superficie3` com a linha forte embaixo); os itens são o nível de item.
  */
 export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbrir, aoAbrirDia, aoCriarNoHorario, escolhido = null, vazio }: Props) {
-  const { cores, bordas, marcaTexto, fatorTexto } = useTema();
+  const { cores, bordas, marcaTexto, fatorTexto, modo, preferencias } = useTema();
   const alturaDaHora = escalar(ALTURA_BASE_DA_HORA, fatorTexto);
   const { height } = useWindowDimensions();
   const colunas = colunasDaGrade(itens, dias, { alturaPorHora: alturaDaHora, alturaMinima: ALVO_TOQUE });
   const altura = alturaDaGrade(alturaDaHora);
-  const alturaDaJanela = Math.max(360, Math.min(altura, height - 320));
+  // A janela da rolagem vai do topo dela até a base da janela, medida (15/12; antes a conta estimava 320 px acima dela e a
+  // grade acabava 71 a 120 px antes da base em 1920×1080). Até a medida chegar, e no nativo, a estimativa de antes.
+  const janelaDaGrade = useRef<View>(null);
+  // A linha "Dia inteiro" (acima da grade) vem e vai com o período: relê o topo quando ela muda.
+  const base = useAteABaseDaJanela(janelaDaGrade, `${chaveDoPeriodo}|${colunas.some((c) => c.diaInteiro.length)}`);
+  const alturaDaJanela = Math.max(360, Math.min(altura, base.disponivel ?? height - 320));
+  const barraFina = { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object;
   const rolagem = useRef<ScrollView>(null);
   const rolouPara = useRef<string | null>(null);
   const agora = useAgora();
@@ -118,8 +125,8 @@ export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbr
 
       {/* A janela da rolagem parte da altura da janela e cresce até a base da coluna (a lateral da Agenda mais alta; sem faixa
           vazia embaixo das colunas, 09/12), no máximo o dia inteiro. */}
-      <View style={estilos.cresce}>
-      <ScrollView ref={rolagem} style={{ flexBasis: alturaDaJanela, flexGrow: 1, flexShrink: 0, maxHeight: altura }} contentContainerStyle={estilos.corpo}>
+      <View ref={janelaDaGrade} onLayout={base.aoMedir} style={estilos.cresce}>
+      <ScrollView ref={rolagem} {...barraFina} style={{ flexBasis: alturaDaJanela, flexGrow: 1, flexShrink: 0, maxHeight: altura }} contentContainerStyle={estilos.corpo}>
         <View style={[estilos.calha, { height: altura }]} aria-hidden>
           {ROTULOS_DAS_HORAS.map((h, i) => i === 0 ? null : (
             <Texto key={h} variante="pequeno" numerico cor={cores.textoSuave}

@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Divisão do AGENTS.md](divisao-do-agents-md.md) · Concluída. Núcleo de 16 KB no `AGENTS.md` (eram 733 KB) e o detalhe de cada módulo em `docs/regras/`; falta levar os trechos dos PRs abertos que ainda editam o `AGENTS.md`.
 - [Cartão do treino com a foto do aluno](cartao-do-treino-com-foto-21-12.md) · Em andamento (falta conferir em aparelho e a OTA). Escolher a foto na tela "Mandou bem!", modelo novo com foto e exercícios, ajuste de posição e topo livre para o cabeçalho do Instagram.
 - [Vídeos 04 e 15 a 18 — registro de treino e acompanhamento](registro-e-acompanhamento-21-12.md) · Planejando. Carga extra, aparelhos, automações e importação, desafios e perfis de resistência.
 - [Reformulação e Simplificação do Fluxo Comercial da Central](reformulacao-fluxo-central.md) · Planejando. Fim da colisão `Em teste` × WhatsApp ("Ativar assinatura" em 1 clique sem duplicar cliente), correção do bug `R16`, motor único de troca de plano + Anual com `USO_MENSAL` de alunos, Ficha 360° da Consultoria e menu lateral enxuto na Central.
@@ -27,7 +28,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Overtraining Pay: prazos e taxas](overtraining-pay-taxas-21-12.md) · Em andamento (T1 na Central, T2 e T3 feitos; falta a folha e o texto). Folha de taxas com simulação; as taxas vêm da tabela `taxa_asaas` que já existe na Central.
 - [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Feito no código (21/12), CI e commit pendentes. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
 - [Notas para ver (painel do treinador)](notas-para-ver-21-12.md) · Em execução (Bloco 14). Ordem real pela data da nota, nota inteira no modal, cartões em grade, selo "Dor" no topo, agrupar por aluno e "marcar como vista" para a equipe toda.
-- [Metodologia: leitura e editor reorganizados](metodologia-leitura-21-12.md) · Planejando. Itens na largura toda, chips dos parâmetros, ícones, colunas pelo conteúdo e cartão Geral em grade.
+- [Metodologia da consultoria: leitura e editor](metodologia-leitura-21-12.md) · Feito, aguardando a CI (branch `metodologia-21-12`). Itens na largura toda, chips da prescrição, nome sem repetir na explicação, listas em colunas pelo conteúdo e "Geral" em grade.
 - [Carregamento e abertura](carregamento-e-abertura-21-12.md) · Em andamento. Abertura de ~1 s (5 variações) e tela de carregamento (5 variações) na web (HTML do `index.html`) e no celular (porte RN); splash nativa do Android fica com o Gustavo.
 
 ## Noite de 16/11
