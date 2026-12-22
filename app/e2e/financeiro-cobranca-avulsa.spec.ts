@@ -336,10 +336,7 @@ test('totais do filtro: total, pago, em aberto e vencido do servidor; mudam com 
   await page.screenshot({ path: `${CAPTURAS}/totais-1280.png`, fullPage: true });
 
   // Só as pagas: o em aberto e o vencido vão a zero (nunca some o número).
-  await page.getByRole('button', { name: /^Filtros/ }).click();
-  const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
-  await painel.getByRole('group', { name: 'Situação' }).getByRole('button', { name: 'Pagas', exact: true }).click();
-  await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
+  await page.getByRole('radio', { name: 'Pagas' }).click();
   await expect(totais('Total', '150,00')).toBeVisible();
   await expect(totais('Em aberto', '0,00')).toBeVisible();
   await expect(totais('Vencido', '0,00')).toBeVisible();

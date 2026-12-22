@@ -1,5 +1,6 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.pagamentos.PagamentosDtos.Contagens;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Totais;
 import org.springframework.stereotype.Component;
 
@@ -36,5 +37,18 @@ class TotaisDeCobrancas {
                 CobrancaAluno.Situacao.PAGA, FORA, hoje, de, ate, alunoId, responsavelId, planoId, forma, busca, nome,
                 emissaoDe, emissaoAte, filtraPagamento, pagoDe, pagoAte);
         return new Totais(t.getTotal(), t.getPago(), t.getEmAberto(), t.getVencido(), t.getAlunosInadimplentes());
+    }
+
+    /**
+     * Quantas cobranças há em cada segmento do topo da lista, com os mesmos filtros menos a situação: escolher um segmento mostra
+     * exatamente a quantidade que ele anuncia, seja qual for a situação em vigor.
+     */
+    Contagens contar(LocalDate hoje, LocalDate de, LocalDate ate, UUID alunoId, UUID responsavelId, UUID planoId, String forma,
+                     boolean busca, String nome, Instant emissaoDe, Instant emissaoAte, boolean filtraPagamento, LocalDate pagoDe,
+                     LocalDate pagoAte) {
+        var c = cobrancas.contarPorSegmento(false, Set.of(CobrancaAluno.Situacao.ABERTA), false, false, CobrancaAluno.Situacao.ABERTA,
+                CobrancaAluno.Situacao.PAGA, hoje, de, ate, alunoId, responsavelId, planoId, forma, busca, nome, emissaoDe, emissaoAte,
+                filtraPagamento, pagoDe, pagoAte);
+        return new Contagens(c.getAbertas(), c.getVencidas(), c.getPagas(), c.getTodas());
     }
 }

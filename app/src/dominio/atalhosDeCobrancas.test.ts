@@ -1,6 +1,6 @@
 import type { TotaisDasCobrancas } from '../api/financeiroTipos';
 import { atalhoDasSituacoes, ATALHOS_DE_COBRANCAS, cartoesDosTotais, comOAtalho, listaCrescente, naOrdemDaLista, situacaoNoVazio, textoDosAlunos } from './atalhosDeCobrancas';
-import { cobrancasParaApi, SEM_FILTROS_DE_COBRANCAS, SITUACOES_DO_FILTRO, textoDasSituacoes } from './filtrosDoFinanceiro';
+import { cobrancasParaApi, SEM_FILTROS_DE_COBRANCAS, SITUACOES_DO_FILTRO, SITUACOES_DO_PAINEL, textoDasSituacoes } from './filtrosDoFinanceiro';
 
 const HOJE = '2026-11-19';
 
@@ -24,22 +24,21 @@ describe('atalhos das cobranças', () => {
     expect(atalhoDasSituacoes(['PAGA', 'VENCIDA'])).toBeNull();
   });
 
-  it('escolher o atalho troca só as situações; Inadimplentes também tira o mês de vencimento', () => {
+  it('escolher o segmento troca só as situações: o mês, a janela e o período ficam, também em Inadimplentes', () => {
     const f = { ...SEM_FILTROS_DE_COBRANCAS, meus: true, planoId: 'p', mesVencimento: '2026-11', situacoes: ['CANCELADA' as const] };
     expect(comOAtalho(f, 'A_RECEBER')).toEqual({ ...f, situacoes: ['A_VENCER', 'VENCIDA'] });
     expect(comOAtalho(f, 'PAGAS')).toEqual({ ...f, situacoes: ['PAGA'] });
     expect(comOAtalho(f, 'TODAS')).toEqual({ ...f, situacoes: [] });
-    expect(comOAtalho(f, 'INADIMPLENTES')).toEqual({ ...f, situacoes: ['VENCIDA'], mesVencimento: null });
-    // Vindo do Vencendo do Início (A vencer + próximos 7 dias): a janela sai; um período escolhido à mão fica.
+    expect(comOAtalho(f, 'INADIMPLENTES')).toEqual({ ...f, situacoes: ['VENCIDA'] });
+    // A contagem de Inadimplentes respeita o vencimento em vigor; a lista também tem de respeitar.
     const vencendo = { ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['A_VENCER' as const], proximos7Dias: true };
-    expect(comOAtalho(vencendo, 'INADIMPLENTES')).toEqual({ ...vencendo, situacoes: ['VENCIDA'], proximos7Dias: false });
+    expect(comOAtalho(vencendo, 'INADIMPLENTES')).toEqual({ ...vencendo, situacoes: ['VENCIDA'] });
     const periodo = { ...SEM_FILTROS_DE_COBRANCAS, periodo: { de: '2026-09-01', ate: '2026-09-30' } };
     expect(comOAtalho(periodo, 'INADIMPLENTES').periodo).toEqual({ de: '2026-09-01', ate: '2026-09-30' });
     // O que vai à API: as situações repetidas (A receber = A_VENCER + VENCIDA, que a API junta em ABERTA; Todas = nenhuma).
     expect(cobrancasParaApi(comOAtalho(f, 'A_RECEBER'), HOJE)).toMatchObject({ situacoes: ['A_VENCER', 'VENCIDA'] });
     expect(cobrancasParaApi(comOAtalho(f, 'PAGAS'), HOJE)).toMatchObject({ situacoes: ['PAGA'] });
-    expect(cobrancasParaApi(comOAtalho(f, 'INADIMPLENTES'), HOJE)).toMatchObject({ situacoes: ['VENCIDA'] });
-    expect(cobrancasParaApi(comOAtalho(f, 'INADIMPLENTES'), HOJE)).not.toHaveProperty('de');
+    expect(cobrancasParaApi(comOAtalho(f, 'INADIMPLENTES'), HOJE)).toMatchObject({ situacoes: ['VENCIDA'], de: '2026-11-01', ate: '2026-11-30' });
     expect(cobrancasParaApi(comOAtalho(f, 'TODAS'), HOJE)).toMatchObject({ situacoes: [], de: '2026-11-01', ate: '2026-11-30' });
   });
 
@@ -50,7 +49,13 @@ describe('atalhos das cobranças', () => {
     expect(textoDasSituacoes(['RENEGOCIADA', 'CANCELADA'])).toBe('Canceladas, Renegociadas');
   });
 
-  it('as situações do painel: as sete, sem sobreposição e sem "Ativas" nem "Em aberto"', () => {
+  it('o painel só tem as situações que o segmentado não cobre', () => {
+    expect(SITUACOES_DO_PAINEL.map((s) => s.rotulo)).toEqual(['Canceladas', 'Estornadas', 'Renegociadas', 'Contestadas']);
+    const doSegmentado = ATALHOS_DE_COBRANCAS.flatMap((a) => [...a.situacoes]);
+    expect(SITUACOES_DO_PAINEL.some((s) => doSegmentado.includes(s.valor))).toBe(false);
+  });
+
+  it('as situações do filtro: as sete, sem sobreposição e sem "Ativas" nem "Em aberto"', () => {
     expect(SITUACOES_DO_FILTRO.map((s) => s.rotulo)).toEqual(['A vencer', 'Vencidas', 'Pagas', 'Canceladas', 'Estornadas', 'Renegociadas', 'Contestadas']);
     expect(SITUACOES_DO_FILTRO.map((s) => s.valor)).toEqual(['A_VENCER', 'VENCIDA', 'PAGA', 'CANCELADA', 'ESTORNADA', 'RENEGOCIADA', 'CONTESTADA']);
   });

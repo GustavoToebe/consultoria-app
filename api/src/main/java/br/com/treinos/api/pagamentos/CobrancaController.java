@@ -145,7 +145,30 @@ public class CobrancaController {
     @PreAuthorize(LER)
     @PostMapping("/financeiro/exportacao/selecionadas")
     public ResponseEntity<byte[]> exportarSelecionadas(@Valid @RequestBody SelecionadasRequest r) {
-        var csv = exportacao.exportarSelecionadas(r.cobrancaIds());
+        return arquivo(exportacao.exportarSelecionadas(r.cobrancaIds()));
+    }
+
+    /** O CSV do que a lista mostra: os mesmos filtros de {@link #listar} (todas as páginas), com as colunas da exportação por período. */
+    @PreAuthorize(LER)
+    @GetMapping("/financeiro/exportacao/cobrancas")
+    public ResponseEntity<byte[]> exportarFiltradas(@RequestParam(required = false) List<String> situacao,
+                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+                                                     @RequestParam(required = false) String busca,
+                                                     @RequestParam(required = false) String alunoId,
+                                                     @RequestParam(required = false) String planoId,
+                                                     @RequestParam(required = false) String forma,
+                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate emissaoDe,
+                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate emissaoAte,
+                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate pagoDe,
+                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate pagoAte,
+                                                     @RequestParam(defaultValue = "false") boolean meus,
+                                                     @AuthenticationPrincipal UsuarioAutenticado eu) {
+        return arquivo(exportacao.exportarFiltradas(new CobrancaService.FiltroDeCobrancas(situacao, de, ate, busca, alunoId, planoId,
+                forma, emissaoDe, emissaoAte, pagoDe, pagoAte), br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId())));
+    }
+
+    private static ResponseEntity<byte[]> arquivo(ExportacaoFinanceiraService.Csv csv) {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + csv.nomeDoArquivo() + "\"")
                 .cacheControl(CacheControl.noStore())

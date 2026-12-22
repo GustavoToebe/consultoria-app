@@ -1,5 +1,5 @@
 import {
-  chaveDosLancamentos, chipsDasCobrancas, chipsDosLancamentos, cobrancasParaApi, cobrancasParaEndereco, descricaoDasCobrancas,
+  chaveDosLancamentos, chipsDasCobrancas, chipsDosLancamentos, cobrancasParaApi, cobrancasParaEndereco, comOVencimento, descricaoDasCobrancas,
   lancamentosParaEndereco, lerCobrancasDoEndereco, lerLancamentosDoEndereco, limpoDasCobrancas, SEM_FILTROS_DE_COBRANCAS, SEM_FILTROS_DE_LANCAMENTOS,
   semOFiltroDeCobrancas, semOFiltroDeLancamentos, temFiltroDeLancamentos, vencimentoDaApi,
 } from './filtrosDoFinanceiro';
@@ -44,11 +44,16 @@ describe('filtros das cobranças', () => {
     const f = { ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['A_VENCER' as const, 'VENCIDA' as const], meus: true, proximos7Dias: true,
       alunoId: ALUNO, planoId: PLANO, forma: 'ONLINE' as const };
     // O aluno é o contexto da tela (D5): nem chip nem contador.
-    expect(chipsDasCobrancas(f, HOJE, { plano: () => 'Mensal' }).map((c) => c.texto)).toEqual([
-      'Responsável: Meus', 'Situação: A vencer, Vencidas', 'Vencimento: de hoje até 26/10/2026', 'Plano: Mensal', 'Forma: Pagamento online',
+    // Nem o vencimento e o segmento de situação, que moram à vista no topo (21/12).
+    expect(chipsDasCobrancas(f, { plano: () => 'Mensal' }).map((c) => c.texto)).toEqual([
+      'Responsável: Meus', 'Plano: Mensal', 'Forma: Pagamento online',
     ]);
-    expect(chipsDasCobrancas({ ...SEM_FILTROS_DE_COBRANCAS, alunoId: ALUNO }, HOJE)).toEqual([]);
-    expect(semOFiltroDeCobrancas(f, 'vencimento').proximos7Dias).toBe(false);
+    for (const situacoes of [['A_VENCER', 'VENCIDA'], ['VENCIDA'], ['PAGA'], []] as const) {
+      expect(chipsDasCobrancas({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: [...situacoes], mesVencimento: '2026-10', alunoId: ALUNO })).toEqual([]);
+    }
+    // Fora do segmentado, a situação vira chip.
+    expect(chipsDasCobrancas({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['CANCELADA', 'ESTORNADA'] }).map((c) => c.texto)).toEqual(['Situação: Canceladas, Estornadas']);
+    expect(chipsDasCobrancas({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['A_VENCER'] }).map((c) => c.texto)).toEqual(['Situação: A vencer']);
     expect(semOFiltroDeCobrancas(f, 'responsavel').meus).toBe(false);
     expect(semOFiltroDeCobrancas(f, 'situacao').situacoes).toEqual([]);
     // "Ver cobranças de todos os alunos": só o aluno sai, os outros critérios ficam.
@@ -59,11 +64,22 @@ describe('filtros das cobranças', () => {
       .toBe('A vencer, vencimento de hoje até 26/10/2026: 1 cobrança, por vencimento. Toque na linha para abrir.');
     expect(descricaoDasCobrancas(SEM_FILTROS_DE_COBRANCAS, HOJE, 2)).toBe('Todas: 2 cobranças, por vencimento. Toque na linha para abrir.');
   });
-  test('"Limpar filtros" tira os critérios e mantém o aluno de quem chegou pela ficha', () => {
+  test('o vencimento: mês, próximos 7 dias, período ou todos, um tira o outro', () => {
+    const f = { ...SEM_FILTROS_DE_COBRANCAS, meus: true, mesVencimento: '2026-10' };
+    const periodo = { de: '2026-10-05', ate: null };
+    expect(comOVencimento(f, { mes: '2026-11' })).toEqual({ ...f, mesVencimento: '2026-11' });
+    expect(comOVencimento(f, { proximos7Dias: true })).toEqual({ ...f, mesVencimento: null, proximos7Dias: true });
+    expect(comOVencimento(f, { periodo })).toEqual({ ...f, mesVencimento: null, periodo });
+    expect(comOVencimento({ ...f, mesVencimento: null, periodo }, null)).toEqual({ ...f, mesVencimento: null });
+  });
+  test('"Limpar filtros" tira só o que veio do painel: ficam o vencimento, o segmento e o aluno de quem chegou pela ficha', () => {
     const f = { ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['PAGA' as const], meus: true, proximos7Dias: true, alunoId: ALUNO, planoId: PLANO,
       forma: 'MANUAL' as const, emissao: { de: '2026-09-01', ate: null }, pagamento: { de: null, ate: '2026-10-01' } };
-    expect(limpoDasCobrancas(f)).toEqual({ ...SEM_FILTROS_DE_COBRANCAS, alunoId: ALUNO });
-    expect(limpoDasCobrancas({ ...f, alunoId: null })).toEqual(SEM_FILTROS_DE_COBRANCAS);
+    expect(limpoDasCobrancas(f)).toEqual({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['PAGA'], proximos7Dias: true, alunoId: ALUNO });
+    const doMes = { ...f, alunoId: null, proximos7Dias: false, mesVencimento: '2026-10' };
+    expect(limpoDasCobrancas(doMes)).toEqual({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['PAGA'], mesVencimento: '2026-10' });
+    // Situação fora do segmentado veio do painel: sai e volta para Todas.
+    expect(limpoDasCobrancas({ ...doMes, situacoes: ['CANCELADA'] })).toEqual({ ...SEM_FILTROS_DE_COBRANCAS, mesVencimento: '2026-10' });
   });
   test('emissão e pagamento: endereço, API, chips e ✕', () => {
     const f = { ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['PAGA' as const], emissao: { de: '2026-09-01', ate: '2026-09-30' },
@@ -74,7 +90,7 @@ describe('filtros das cobranças', () => {
     expect(lerCobrancasDoEndereco({ emissaoDe: '31/02/2026', pagoAte: 'ontem' })).toEqual(SEM_FILTROS_DE_COBRANCAS);
     expect(cobrancasParaApi(f, HOJE)).toEqual({ situacoes: ['PAGA'], meus: false, emissaoDe: '2026-09-01', emissaoAte: '2026-09-30',
       pagoDe: '2026-10-01' });
-    expect(chipsDasCobrancas(f, HOJE).map((c) => c.texto)).toEqual(['Situação: Pagas', 'Emissão: 01/09/2026 a 30/09/2026',
+    expect(chipsDasCobrancas(f).map((c) => c.texto)).toEqual(['Emissão: 01/09/2026 a 30/09/2026',
       'Pagamento: a partir de 01/10/2026']);
     expect(semOFiltroDeCobrancas(f, 'emissao').emissao).toEqual({ de: null, ate: null });
     expect(semOFiltroDeCobrancas(f, 'pagamento').pagamento).toEqual({ de: null, ate: null });

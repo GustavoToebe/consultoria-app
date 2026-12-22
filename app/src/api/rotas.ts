@@ -2927,12 +2927,11 @@ export const listarCobrancasDoAluno = (alunoId: string) =>
  * Cobranças filtradas: `situacoes` repetidas (vazio = todas; "Em aberto" inclui as vencidas), vencimento `de`/`ate`,
  * `busca` no nome do aluno, `alunoId`, `planoId` e `forma` da baixa.
  */
-export const listarCobrancas = (filtro: {
+export interface FiltroDaListaDeCobrancas {
   situacoes?: readonly FiltroDeSituacao[];
   de?: string;
   ate?: string;
   meus?: boolean;
-  pagina?: number;
   busca?: string;
   alunoId?: string;
   planoId?: string;
@@ -2942,7 +2941,8 @@ export const listarCobrancas = (filtro: {
   emissaoAte?: string;
   pagoDe?: string;
   pagoAte?: string;
-}) => {
+}
+const consultaDeCobrancas = (filtro: FiltroDaListaDeCobrancas) => {
   const q = new URLSearchParams();
   (filtro.situacoes ?? [])
     .filter((s) => s !== "TODAS")
@@ -2959,12 +2959,24 @@ export const listarCobrancas = (filtro: {
     pagoDe: filtro.pagoDe,
     pagoAte: filtro.pagoAte,
     meus: filtro.meus ? "true" : undefined,
-    pagina: String(filtro.pagina ?? 0),
   };
   for (const [campo, valor] of Object.entries(resto))
     if (valor) q.set(campo, valor);
+  return q;
+};
+export const listarCobrancas = (
+  filtro: FiltroDaListaDeCobrancas & { pagina?: number },
+) => {
+  const q = consultaDeCobrancas(filtro);
+  q.set("pagina", String(filtro.pagina ?? 0));
   return requisicao<PaginaCobrancas>(`/financeiro/cobrancas?${q.toString()}`);
 };
+/** CSV como texto de todas as cobranças da lista filtrada (até 5.000; acima, 422 `EXPORTACAO_GRANDE_DEMAIS`). */
+export const exportarCobrancasFiltradas = (filtro: FiltroDaListaDeCobrancas) =>
+  requisicao<string>(
+    `/financeiro/exportacao/cobrancas?${consultaDeCobrancas(filtro).toString()}`,
+    { aceita: "text/csv" },
+  );
 export const registrarPagamentoManual = (
   id: string,
   corpo: BaixaManualRequest,
