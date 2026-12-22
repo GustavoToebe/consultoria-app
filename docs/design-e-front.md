@@ -252,7 +252,7 @@ Uso de cada nível (11/11):
   - formulário: 640;
   - editor: 1040 (em coluna única);
   - editor em lista + inspetor (treino, dieta, mobilidade, a partir de 960 px de conteúdo): até 1800, como as
-    listas, com a "Configuração do plano" segurando os campos em 1040 (Gustavo, 04/11);
+    listas, com a "Configuração do plano" em blocos lado a lado e campo de uma linha até 640 (22/12);
   - lista e painel: até 1800;
   - aluno: sem teto próprio desde 27/11 (`TelaDoAluno` usa o contêiner da `Tela`; os de 1120, 1688 e 1312 saíram; o Limitada para em 1800);
   - Comunidade do treinador: coluna de leitura de 800 (constante local da tela, guia de 11/11; `LARGURA_LISTA` não muda).
