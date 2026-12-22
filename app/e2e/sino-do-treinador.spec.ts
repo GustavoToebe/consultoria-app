@@ -179,6 +179,8 @@ for (const largura of [360, 390, 430, 1280]) {
       await expect(painel(page).getByRole('button', { name: /^Atualização pede atenção\..*não lida$/ })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(painel(page)).toHaveCount(0);
+      // Fechar a folha volta a entrada dela no histórico (`history.go(-1)`, assíncrono): o `goto` seguinte no meio é cancelado (ERR_ABORTED).
+      await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
     }
     expect(errosDaPagina).toEqual([]);
   });
