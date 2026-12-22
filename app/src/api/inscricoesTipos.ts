@@ -6,7 +6,9 @@ export type SituacaoInscricao = 'NOVA' | 'EM_CONTATO' | 'EM_NEGOCIACAO' | 'ACEIT
 export type EtapaAberta = 'NOVA' | 'EM_CONTATO' | 'EM_NEGOCIACAO';
 /** Encerramentos sem aluno: pedem motivo. */
 export type Encerramento = 'RECUSADA' | 'DESISTIU';
-export type PagamentoInscricao = 'NAO_CONTROLADO' | 'AGUARDANDO' | 'CONFIRMADO_MANUAL';
+/** `PAGO_ONLINE` só o servidor grava, quando o provedor confirma o link: nunca vai num `PUT` como mudança. */
+export type PagamentoInscricao = 'NAO_CONTROLADO' | 'AGUARDANDO' | 'CONFIRMADO_MANUAL' | 'PAGO_ONLINE';
+export type ProvedorDoLink = 'ASAAS' | 'INFINITEPAY';
 /** Filtro da lista: `ABERTAS` (nova, em contato, em negociação), `TODAS` ou uma situação. */
 export type FiltroInscricoes = 'ABERTAS' | 'TODAS' | SituacaoInscricao;
 
@@ -274,7 +276,10 @@ export type TipoEventoInscricao =
   | 'RETORNO_CONCLUIDO'
   | 'RELACIONADA'
   | 'RELACAO_DESFEITA'
-  | 'ORIGEM';
+  | 'ORIGEM'
+  | 'COBRANCA_ONLINE_GERADA'
+  | 'COBRANCA_ONLINE_CANCELADA'
+  | 'PAGAMENTO_ONLINE_CONFIRMADO';
 
 /**
  * Evento do histórico: quem, quando e o que mudou. `de`/`para` são códigos (situação, pagamento, origem); `motivo` só no
@@ -324,6 +329,25 @@ export interface PlanoDeReferencia {
   nome: string;
   valorCentavos: number;
   periodicidade: Periodicidade;
+}
+
+/** Link de pagamento antes do aceite. `urlPagamento` só com ele aberto; `pagaEm` é o dia (`AAAA-MM-DD`). */
+export interface CobrancaOnline {
+  id: string;
+  provedor: ProvedorDoLink;
+  urlPagamento: string | null;
+  valorCentavos: number;
+  situacao: 'ABERTA' | 'PAGA' | 'CANCELADA' | 'EXPIRADA';
+  pagaEm: string | null;
+  /** Há pagamento desta pessoa esperando conferência no Financeiro. */
+  paraConferir: boolean;
+}
+
+export interface GerarCobrancaOnlineRequest {
+  versao: number;
+  provedor: ProvedorDoLink | undefined;
+  /** Só no Overtraining Pay: vai ao provedor e não fica guardado. */
+  cpfPagador: string | null;
 }
 
 export interface InscricaoDetalhe {
@@ -390,6 +414,10 @@ export interface InscricaoDetalhe {
    * para quem não lê dado sensível do aluno.
    */
   respostas: RespostasDaInscricao | null;
+  /** O link de pagamento mais recente; `null` se nunca houve. */
+  cobrancaOnline: CobrancaOnline | null;
+  /** Por onde dá para gerar um link agora, o preferido primeiro; vazio = não dá (sem recebimento online, permissão ou já resolvida). */
+  provedoresDoLink: ProvedorDoLink[];
 }
 
 export interface RespostasDaInscricao {

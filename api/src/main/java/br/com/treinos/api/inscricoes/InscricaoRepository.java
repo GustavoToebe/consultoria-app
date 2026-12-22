@@ -118,7 +118,8 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
     long aguardandoPagamento(Instant inicio, Instant fim);
 
     @Query("select count(i) from Inscricao i where i.criadaEm >= :inicio and i.criadaEm < :fim "
-            + "and i.pagamento = br.com.treinos.api.inscricoes.PagamentoInscricao.CONFIRMADO_MANUAL")
+            + "and i.pagamento in (br.com.treinos.api.inscricoes.PagamentoInscricao.CONFIRMADO_MANUAL, "
+            + "br.com.treinos.api.inscricoes.PagamentoInscricao.PAGO_ONLINE)")
     long pagaram(Instant inicio, Instant fim);
 
     @Query("select count(i) from Inscricao i where i.aceitaEm >= :inicio and i.aceitaEm < :fim "
@@ -129,10 +130,12 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
      * Retenção: recusadas e desistentes sem atividade desde antes do limite. As notas saem pela FK em cascata. Quem
      * registra atividade grava {@code ultimaAtividadeEm} na mesma linha antes (ver {@link #registrarAtividade}): o
      * {@code delete} espera a trava da linha e confere de novo o valor gravado, então uma nota de agora segura a limpeza.
+     * Quem pagou pelo link nunca é apagado: é o registro de um dinheiro recebido.
      */
     @Modifying
     @Query("delete from Inscricao i where i.consultoriaId = :consultoriaId and i.situacao in :situacoes "
-            + "and i.ultimaAtividadeEm < :limite")
+            + "and i.ultimaAtividadeEm < :limite and not exists (select 1 from CobrancaPreAceite c where c.inscricaoId = i.id "
+            + "and c.situacao = br.com.treinos.api.pagamentos.CobrancaPreAceite.Situacao.PAGA)")
     int apagarEncerradas(UUID consultoriaId, Collection<SituacaoInscricao> situacoes, Instant limite);
 
     /**

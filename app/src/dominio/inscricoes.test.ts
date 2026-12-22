@@ -113,6 +113,7 @@ describe('andamento', () => {
     expect(podeAceitarPago('NOVA', 'CONFIRMADO_MANUAL')).toBe(true);
     expect(podeAceitarPago('EM_CONTATO', 'CONFIRMADO_MANUAL')).toBe(true);
     expect(podeAceitarPago('EM_NEGOCIACAO', 'CONFIRMADO_MANUAL')).toBe(true);
+    expect(podeAceitarPago('NOVA', 'PAGO_ONLINE')).toBe(true);
     expect(podeAceitarPago('NOVA', 'AGUARDANDO')).toBe(false);
     expect(podeAceitarPago('NOVA', 'NAO_CONTROLADO')).toBe(false);
     expect(podeAceitarPago('ACEITA', 'CONFIRMADO_MANUAL')).toBe(false);
@@ -121,6 +122,7 @@ describe('andamento', () => {
     expect(podeAceitarSemCobranca('NOVA', 'AGUARDANDO')).toBe(true);
     expect(podeAceitarSemCobranca('EM_NEGOCIACAO', 'NAO_CONTROLADO')).toBe(true);
     expect(podeAceitarSemCobranca('NOVA', 'CONFIRMADO_MANUAL')).toBe(false);
+    expect(podeAceitarSemCobranca('NOVA', 'PAGO_ONLINE')).toBe(false);
     expect(podeAceitarSemCobranca('ACEITA', 'AGUARDANDO')).toBe(false);
     expect(podeAceitarSemCobranca('DESISTIU', 'NAO_CONTROLADO')).toBe(false);
   });
@@ -454,6 +456,19 @@ describe('CRM: respostas prontas', () => {
     expect(pronta({ ...pessoa, proposta: { ...proposta, valorCentavos: 0 } }).faltando).toEqual([]);
   });
 
+  it('link de pagamento: só o aberto entra na mensagem; pago, cancelado ou sem link fica pendente', () => {
+    const proposta = { planoId: null, planoNome: null, modalidade: null, periodicidade: null, valorReferenciaCentavos: null, valorCentavos: 19900,
+      condicoes: null, atualizadaEm: null, atualizadaPorNome: null };
+    const link = { id: 'l1', provedor: 'INFINITEPAY' as const, urlPagamento: 'https://pagar.exemplo.test/l1', valorCentavos: 19900, situacao: 'ABERTA' as const,
+      pagaEm: null, paraConferir: false };
+    const pronta = (cobrancaOnline: Parameters<typeof valoresDaMensagem>[0]['cobrancaOnline']) =>
+      mensagemComVariaveis('Pague aqui: {link_pagamento}', valoresDaMensagem({ nome: 'Ana', proposta, planoComercialNome: null, cobrancaOnline }, null));
+    expect(pronta(link)).toEqual({ texto: 'Pague aqui: https://pagar.exemplo.test/l1', faltando: [] });
+    expect(pronta({ ...link, situacao: 'CANCELADA' }).faltando).toEqual(['{link_pagamento}']);
+    expect(pronta({ ...link, situacao: 'PAGA' }).faltando).toEqual(['{link_pagamento}']);
+    expect(pronta(null).faltando).toEqual(['{link_pagamento}']);
+  });
+
   it('primeiro nome e link do WhatsApp com texto', () => {
     expect(primeiroNome('  Ana Paula Souza ')).toBe('Ana');
     expect(linkDoWhatsAppComTexto('(11) 98765-4321', 'Oi & tudo?')).toBe('https://wa.me/5511987654321?text=Oi%20%26%20tudo%3F');
@@ -491,6 +506,9 @@ describe('CRM: histórico', () => {
     expect(autorDoHistorico(criada)).toBe('Página de inscrição');
     expect(autorDoHistorico(etapa)).toBe('—');
     expect(autorDoHistorico({ ...etapa, autor: 'Saraiva' })).toBe('Saraiva');
+    // O pagamento pelo link é gravado pelo provedor, sem autor da equipe.
+    expect(autorDoHistorico({ ...etapa, tipo: 'evento', evento: 'PAGAMENTO_ONLINE_CONFIRMADO' })).toBe('Confirmação automática');
+    expect(categoriaDoHistorico({ ...etapa, tipo: 'evento', evento: 'PAGAMENTO_ONLINE_CONFIRMADO' })).toBe('pagamento');
     expect(categoriaDoHistorico(criada)).toBe('inscricao');
     expect(categoriaDoHistorico(etapa)).toBe('etapa');
     expect(categoriaDoHistorico({ tipo: 'nota', id: 'n', quando: '', autor: null, texto: 'x' })).toBe('nota');
@@ -499,6 +517,8 @@ describe('CRM: histórico', () => {
   it('selo de pagamento do cabeçalho: confirmado e aguardando; não controlado não tem selo', () => {
     expect(seloDoPagamentoNoCabecalho('CONFIRMADO_MANUAL')).toEqual({ texto: 'Pagamento confirmado · manual', tipo: 'sucesso' });
     expect(seloDoPagamentoNoCabecalho('AGUARDANDO')?.tipo).toBe('atencao');
+    expect(seloDoPagamentoNoCabecalho('AGUARDANDO', true)?.texto).toBe('Aguardando pagamento online');
+    expect(seloDoPagamentoNoCabecalho('PAGO_ONLINE')).toEqual({ texto: 'Pago online', tipo: 'sucesso' });
     expect(seloDoPagamentoNoCabecalho('NAO_CONTROLADO')).toBeNull();
   });
 

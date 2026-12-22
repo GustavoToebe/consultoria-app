@@ -263,7 +263,7 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: /^Como contamos, / }).click();
       const glossario = page.getByTestId('glossario-interessados');
       await expect(glossario.getByText('Inscrições em atendimento cujo pagamento está marcado como aguardando confirmação.')).toBeVisible();
-      await expect(glossario.getByText('Inscrições do período com pagamento confirmado manualmente pela equipe.')).toBeVisible();
+      await expect(glossario.getByText('Inscrições do período com pagamento confirmado pela equipe ou pelo link de pagamento.')).toBeVisible();
       await expect(glossario.getByText('Inscrições aceitas sem cobrança (cortesia) no período, sem pagamento confirmado.')).toBeVisible();
 
       if (largura === 1280) await capturar(page, 'ficha-rapida-indicadores-1280');

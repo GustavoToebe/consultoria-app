@@ -12,6 +12,7 @@ import br.com.treinos.api.inscricoes.InscricaoDtos.Proposta;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Relacionada;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Retorno;
 import br.com.treinos.api.inscricoes.InscricaoDtos.RespostasDaInscricao;
+import br.com.treinos.api.pagamentos.LinkPreAceiteService;
 import br.com.treinos.api.questionarios.QuestionarioResolver;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.data.domain.PageRequest;
@@ -54,11 +55,13 @@ class DetalheDaInscricao {
     private final PlanosDaInscricao planosComerciais;
     private final JsonMapper json;
     private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
+    private final LinkPreAceiteService links;
 
     DetalheDaInscricao(InscricaoRepository inscricoes, InscricaoNotaRepository notas, InscricaoEventoRepository eventos,
                        InscricaoRetornoRepository retornos, ResponsaveisDaInscricao responsaveis,
                        QuestionarioResolver questionarios, PlanosDaInscricao planosComerciais, JsonMapper json,
-                       br.com.treinos.api.alunos.AlunosDoEscopo escopo) {
+                       br.com.treinos.api.alunos.AlunosDoEscopo escopo, LinkPreAceiteService links) {
+        this.links = links;
         this.escopo = escopo;
         this.questionarios = questionarios;
         this.planosComerciais = planosComerciais;
@@ -110,7 +113,12 @@ class DetalheDaInscricao {
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), indicadoPorAluno(i), i.getInstagram(),
                 i.isAceitaSemCobranca(), i.getPlanoComercialId(),
                 planosComerciais.nome(i.getPlanoComercialId()), i.getPlanoOutroTexto(), camposOcultos(i),
-                i.getOrigemCadastro(), nomes.get(i.getCriadaPor()));
+                i.getOrigemCadastro(), nomes.get(i.getCriadaPor()), links.daInscricao(i.getId()), provedoresDoLink(i));
+    }
+
+    private List<String> provedoresDoLink(Inscricao i) {
+        return i.getSituacao().aberta() && !i.getPagamento().confirmado() && AcessoAtual.pode("INSCRICAO_ALTERAR")
+                && AcessoAtual.pode("FINANCEIRO_ALTERAR") ? links.disponiveis() : List.of();
     }
 
     /** Campos fixos que o formulário da inscrição escondia (na ordem do enum); vazio sem formulário. */

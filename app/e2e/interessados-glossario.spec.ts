@@ -31,7 +31,7 @@ const DEFINICAO_DO_CARTAO: [string, string][] = [
   ['Reaberturas', 'Atendimentos encerrados que voltaram no período. Reabrir não cria uma entrada nova.'],
   ['Inscritos', ENTRADAS],
   ['Aguardando pagamento', 'Inscrições em atendimento cujo pagamento está marcado como aguardando confirmação.'],
-  ['Pagaram', 'Inscrições do período com pagamento confirmado manualmente pela equipe.'],
+  ['Pagaram', 'Inscrições do período com pagamento confirmado pela equipe ou pelo link de pagamento.'],
   ['Cortesias', 'Inscrições aceitas sem cobrança (cortesia) no período, sem pagamento confirmado.'],
   ['Perdas por motivo', 'Os mesmos encerramentos de Recusadas e Desistências, pelo motivo escolhido ao encerrar.'],
   ['Entradas por origem', 'As entradas do período pela origem registrada em cada inscrição: a que a pessoa respondeu ou, sem resposta, a do link; a equipe pode corrigi-la. Os aceites são os dessas entradas.'],

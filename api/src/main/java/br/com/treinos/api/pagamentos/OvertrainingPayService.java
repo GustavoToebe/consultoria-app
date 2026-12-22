@@ -49,6 +49,7 @@ public class OvertrainingPayService {
     private final SubcontaAsaasRepository subcontas;
     private final FormasDeRecebimentoRepository formas;
     private final CobrancaAlunoRepository cobrancas;
+    private final CobrancaPreAceiteRepository preAceite;
     private final CifraDePagamento cifra;
     private final AsaasCliente asaasCliente;
     private final AsaasProperties asaasProperties;
@@ -59,13 +60,15 @@ public class OvertrainingPayService {
     private final SecureRandom aleatorio = new SecureRandom();
 
     public OvertrainingPayService(SubcontaAsaasRepository subcontas, FormasDeRecebimentoRepository formas,
-                                  CobrancaAlunoRepository cobrancas, CifraDePagamento cifra,
+                                  CobrancaAlunoRepository cobrancas, CobrancaPreAceiteRepository preAceite,
+                                  CifraDePagamento cifra,
                                   AsaasCliente asaasCliente, AsaasProperties asaasProperties,
                                   InfinitePayProperties infinitePayProperties, Auditoria auditoria,
                                   PlatformTransactionManager transacoes) {
         this.subcontas = subcontas;
         this.formas = formas;
         this.cobrancas = cobrancas;
+        this.preAceite = preAceite;
         this.cifra = cifra;
         this.asaasCliente = asaasCliente;
         this.asaasProperties = asaasProperties;
@@ -255,6 +258,7 @@ public class OvertrainingPayService {
             subcontas.delete(s);
             subcontas.flush();
             cobrancas.esquecerCobrancaAsaasDasAbertas(CobrancaAluno.Situacao.ABERTA);
+            preAceite.cancelarAbertasDo(ProvedorAsaas.CODIGO, Instant.now());
             auditoria.registrarEvento("OVERTRAINING_PAY_REMOVIDO", "OVERTRAINING_PAY", id,
                     "Removeu a configuração do Overtraining Pay.");
         }));

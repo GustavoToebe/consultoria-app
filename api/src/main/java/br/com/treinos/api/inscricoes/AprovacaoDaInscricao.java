@@ -28,6 +28,8 @@ import java.util.UUID;
  * "Aprovar aluno" em 1 passo ({@code POST /inscricoes/{id}/aprovar}): numa só transação cadastra o aluno (com o WhatsApp, e o
  * acesso por e-mail quando o e-mail está livre, que é do {@code AlunoService.criar}), aceita a inscrição, contrata o plano
  * (com a primeira cobrança já paga se for {@code PAGO_AGORA}) e envia a anamnese com o link. Qualquer recusa desfaz tudo.
+ * Paga pelo link ({@code PAGO_ONLINE}), só aceita {@code PAGO_AGORA}, e a primeira cobrança recebe aquele pagamento em vez de um
+ * registro manual; nos outros casos o link ainda aberto é cancelado.
  *
  * <p>Ordem: permissões e pedido (nada mudou ainda), trava da consultoria e da inscrição (aprovação repetida é 409
  * {@code INSCRICAO_JA_ACEITA} com o aluno, antes de conferir a versão), questionário, e-mail de aluno existente, e então os
@@ -45,13 +47,15 @@ public class AprovacaoDaInscricao {
     private final AnamneseService anamneses;
     private final QuestionarioService questionarios;
     private final ContratacaoDaAprovacao contratacoes;
+    private final CobrancaOnlineDaInscricao cobrancaOnline;
     private final ConsultoriaRepository consultorias;
     private final Auditoria auditoria;
     private final PagamentosProperties pagamentos;
 
     public AprovacaoDaInscricao(InscricaoRepository inscricoes, InscricaoService base, HistoricoDaInscricao historico,
                                 AnamneseService anamneses, QuestionarioService questionarios,
-                                ContratacaoDaAprovacao contratacoes, ConsultoriaRepository consultorias, Auditoria auditoria,
+                                ContratacaoDaAprovacao contratacoes, CobrancaOnlineDaInscricao cobrancaOnline,
+                                ConsultoriaRepository consultorias, Auditoria auditoria,
                                 PagamentosProperties pagamentos) {
         this.inscricoes = inscricoes;
         this.base = base;
@@ -59,6 +63,7 @@ public class AprovacaoDaInscricao {
         this.anamneses = anamneses;
         this.questionarios = questionarios;
         this.contratacoes = contratacoes;
+        this.cobrancaOnline = cobrancaOnline;
         this.consultorias = consultorias;
         this.auditoria = auditoria;
         this.pagamentos = pagamentos;
@@ -91,7 +96,8 @@ public class AprovacaoDaInscricao {
         Inscricao i = inscricoes.buscarParaAlterar(id).orElseThrow(InscricaoService::naoEncontrada);
         InscricaoService.exigirNaoAceita(i);
         InscricaoService.exigirVersao(i, r.versao());
-        if (cortesia && i.getPagamento() == PagamentoInscricao.CONFIRMADO_MANUAL) {
+        boolean pagoOnline = i.getPagamento() == PagamentoInscricao.PAGO_ONLINE;
+        if ((cortesia && i.getPagamento().confirmado()) || (pagoOnline && !pagoAgora)) {
             throw new ConflictException("O pagamento desta inscrição já foi confirmado; escolha outra opção.",
                     "PAGAMENTO_JA_CONFIRMADO");
         }
@@ -102,7 +108,7 @@ public class AprovacaoDaInscricao {
 
         AlunoDetalhe aluno = base.cadastrarAluno(i, email);
         String de = i.getSituacao().name();
-        if (pagoAgora && i.getPagamento() != PagamentoInscricao.CONFIRMADO_MANUAL) {
+        if (pagoAgora && !i.getPagamento().confirmado()) {
             String dePagamento = i.getPagamento().name();
             i.alterarPagamento(PagamentoInscricao.CONFIRMADO_MANUAL, usuarioId);
             historico.registrar(i, TipoEvento.PAGAMENTO, dePagamento, PagamentoInscricao.CONFIRMADO_MANUAL.name(), null, usuarioId);
@@ -111,6 +117,7 @@ public class AprovacaoDaInscricao {
         }
         i.aceitar(aluno.id());
         if (cortesia) i.marcarAceitaSemCobranca();
+        cobrancaOnline.cancelarAberto(i, usuarioId);
         inscricoes.saveAndFlush(i);
         historico.registrar(i, TipoEvento.ACEITA, de, SituacaoInscricao.ACEITA.name(),
                 cortesia ? "Aceita sem cobrança (cortesia)" : null, usuarioId);
@@ -118,6 +125,8 @@ public class AprovacaoDaInscricao {
                 "Aprovou uma inscrição em um passo e cadastrou o aluno.");
 
         UUID contratacaoId = planoId == null ? null
+                : pagoOnline ? contratacoes.contratarComPagamentoOnline(i.getId(), aluno.id(), planoId, r.valorCentavos(),
+                        r.motivoValor(), usuarioId)
                 : contratacoes.contratar(aluno.id(), planoId, r.valorCentavos(), r.motivoValor(), pagoAgora, usuarioId);
 
         UUID anamneseId;

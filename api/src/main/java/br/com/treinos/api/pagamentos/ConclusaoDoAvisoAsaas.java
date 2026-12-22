@@ -74,11 +74,12 @@ class ConclusaoDoAvisoAsaas {
     private final Auditoria auditoria;
     private final ContaLocalRepositorio contasLocais;
     private final CalculadorDeSplitAsaas calculadorDeSplit;
+    private final ConclusaoDoPreAceite preAceite;
 
     ConclusaoDoAvisoAsaas(AvisoDePagamentoRepositorio avisos, SubcontaAsaasRepository subcontas,
                           CifraDePagamento cifra, CobrancaAlunoRepository cobrancas, Travas travas,
                           BaixaDeCobranca baixa, Auditoria auditoria, ContaLocalRepositorio contasLocais,
-                          CalculadorDeSplitAsaas calculadorDeSplit) {
+                          CalculadorDeSplitAsaas calculadorDeSplit, ConclusaoDoPreAceite preAceite) {
         this.avisos = avisos;
         this.subcontas = subcontas;
         this.cifra = cifra;
@@ -88,6 +89,7 @@ class ConclusaoDoAvisoAsaas {
         this.auditoria = auditoria;
         this.contasLocais = contasLocais;
         this.calculadorDeSplit = calculadorDeSplit;
+        this.preAceite = preAceite;
     }
 
     @Transactional(readOnly = true)
@@ -140,7 +142,7 @@ class ConclusaoDoAvisoAsaas {
         boolean temDados = consulta != null && positivoOuNulo(consulta.valorCentavos()) != null;
         avisos.encerrar(aviso.consultoriaId(), aviso.id(), "CONFERIR", AvisoDePagamentoRepositorio.ESTORNO_INFORMADO,
                 temDados ? positivoOuNulo(consulta.valorCentavos()) : null,
-                cobrancaId(aviso).filter(this::existe).orElse(null),
+                cobrancaId(aviso).orElse(null),
                 temDados ? dadosDe(consulta) : DadosDoPagamento.NENHUM);
         auditoria.registrarDoSistema(aviso.consultoriaId(), "PAGAMENTO_PARA_CONFERIR", "AVISO_DE_PAGAMENTO",
                 aviso.id(), RESUMO_ESTORNO_INFORMADO);
@@ -148,7 +150,7 @@ class ConclusaoDoAvisoAsaas {
 
     private void falhou(Reservado aviso, Travado atual, boolean semCredencial) {
         if (semCredencial || atual.tentativas() + 1 >= MAXIMO_DE_FALHAS) {
-            paraConferir(aviso, "CONSULTA_FALHOU", cobrancaId(aviso).filter(this::existe).orElse(null), null,
+            paraConferir(aviso, "CONSULTA_FALHOU", cobrancaId(aviso).orElse(null), null,
                     DadosDoPagamento.NENHUM);
             return;
         }
@@ -160,14 +162,14 @@ class ConclusaoDoAvisoAsaas {
                                               String walletIdSubconta) {
         Long amount = positivoOuNulo(consulta.valorCentavos());
         DadosDoPagamento dados = dadosDe(consulta);
-        UUID cobrancaId = cobrancaId(aviso).filter(this::existe).orElse(null);
-        if (cobrancaId == null) {
-            paraConferir(aviso, "COBRANCA_NAO_ENCONTRADA", null, amount, dados);
-            return Optional.empty();
-        }
-        if (consulta.externalReference() != null && !consulta.externalReference().equalsIgnoreCase(cobrancaId.toString())) {
+        UUID cobrancaId = cobrancaId(aviso).orElse(null);
+        // A referência do aviso já é um UUID conferido e aponta para esta cobrança (ou para o link pré-aceite dela).
+        if (consulta.externalReference() != null && !consulta.externalReference().equalsIgnoreCase(aviso.referencia())) {
             paraConferir(aviso, "LINK_DIFERENTE", cobrancaId, amount, dados);
             return Optional.empty();
+        }
+        if (cobrancaId == null) {
+            return pagaAntesDoAceite(aviso, consulta, amount, dados, walletIdSubconta);
         }
         CobrancaAluno cobranca = travas.daCobrancaDoProvedor(cobrancaId).cobranca();
         return switch (cobranca.getSituacao()) {
@@ -189,6 +191,23 @@ class ConclusaoDoAvisoAsaas {
             }
             case ABERTA -> aplicar(aviso, consulta, cobranca, amount, dados, walletIdSubconta);
         };
+    }
+
+    /** Sem cobrança de aluno: o link pré-aceite de um interessado (mesmas conferências) ou uma referência que não é nossa. */
+    private Optional<AbatimentoPendente> pagaAntesDoAceite(Reservado aviso, CobrancaConsultadaAsaas consulta, Long amount,
+                                                           DadosDoPagamento dados, String walletIdSubconta) {
+        UUID referencia = referencia(aviso).orElse(null);
+        LocalDate pagoEm = consulta.pagoEm() != null ? consulta.pagoEm() : LocalDate.now(Fuso.BRASILIA);
+        var desfecho = Optional.ofNullable(referencia).flatMap(id -> preAceite.pagar(id, new ConclusaoDoPreAceite.Pagamento(
+                PROVEDOR, aviso.transacao(), null, amount, ProvedorAsaas.mapearForma(consulta.billingType()), pagoEm,
+                consulta.valorLiquidoCentavos())))
+                .orElse(ConclusaoDoPreAceite.Desfecho.conferir("COBRANCA_NAO_ENCONTRADA"));
+        if (desfecho.motivo() != null) {
+            paraConferir(aviso, desfecho.motivo(), desfecho.cobrancaId(), amount, dados);
+            return Optional.empty();
+        }
+        avisos.encerrar(aviso.consultoriaId(), aviso.id(), "APLICADO", null, amount, desfecho.cobrancaId(), dados);
+        return desfecho.mudou() ? abatimento(aviso, referencia, amount, walletIdSubconta) : Optional.empty();
     }
 
     private Optional<AbatimentoPendente> aplicar(Reservado aviso, CobrancaConsultadaAsaas consulta,
@@ -217,19 +236,19 @@ class ConclusaoDoAvisoAsaas {
         if (res.mudou()) {
             auditoria.registrarDoSistema(aviso.consultoriaId(), "PAGAMENTO_ONLINE_CONFIRMADO", "COBRANCA",
                     cobrancaId, RESUMO_CONFIRMADO);
-            DireitosLocais direitos = contasLocais.direitos(aviso.consultoriaId()).orElse(null);
-            long valorAbatido = calculadorDeSplit
-                    .calcular(cobranca.getValorCentavos(), walletIdSubconta, direitos)
-                    .valorAbatidoCentavos();
-            if (valorAbatido > 0) {
-                return Optional.of(new AbatimentoPendente(cobrancaId, valorAbatido));
-            }
+            return abatimento(aviso, cobrancaId, cobranca.getValorCentavos(), walletIdSubconta);
         }
         return Optional.empty();
     }
 
+    private Optional<AbatimentoPendente> abatimento(Reservado aviso, UUID cobrancaId, long valorCentavos, String walletIdSubconta) {
+        DireitosLocais direitos = contasLocais.direitos(aviso.consultoriaId()).orElse(null);
+        long valorAbatido = calculadorDeSplit.calcular(valorCentavos, walletIdSubconta, direitos).valorAbatidoCentavos();
+        return valorAbatido > 0 ? Optional.of(new AbatimentoPendente(cobrancaId, valorAbatido)) : Optional.empty();
+    }
+
     private void naoPaga(Reservado aviso, Travado atual) {
-        Optional<UUID> cobrancaId = cobrancaId(aviso).filter(this::existe);
+        Optional<UUID> cobrancaId = cobrancaId(aviso);
         if (cobrancaId.isPresent()) {
             CobrancaAluno cobranca = travas.daCobrancaDoProvedor(cobrancaId.get()).cobranca();
             if (foiPelaMesmaTransacao(cobranca, aviso) && cobranca.getSituacao() == CobrancaAluno.Situacao.PAGA) {
@@ -238,6 +257,15 @@ class ConclusaoDoAvisoAsaas {
                         aviso.id(), RESUMO_ESTORNO_INFORMADO);
                 return;
             }
+        }
+        var antesDoAceite = cobrancaId.isPresent() ? Optional.<CobrancaPreAceite>empty()
+                : referencia(aviso).flatMap(id -> preAceite.pagaPor(id, aviso.transacao()));
+        if (antesDoAceite.isPresent()) {
+            avisos.conferirEstorno(aviso.consultoriaId(), aviso.id(), antesDoAceite.get().getCobrancaAlunoId(),
+                    antesDoAceite.get().getValorCentavos());
+            auditoria.registrarDoSistema(aviso.consultoriaId(), "PAGAMENTO_PARA_CONFERIR", "AVISO_DE_PAGAMENTO",
+                    aviso.id(), RESUMO_ESTORNO_INFORMADO);
+            return;
         }
         if (atual.tentativas() >= ESPERA_SE_NAO_PAGO.length) {
             avisos.encerrar(aviso.consultoriaId(), aviso.id(), "IGNORADO", null, null, null, DadosDoPagamento.NENHUM);
@@ -282,7 +310,12 @@ class ConclusaoDoAvisoAsaas {
         return cobrancas.referenciasDe(cobrancaId).isPresent();
     }
 
-    private static Optional<UUID> cobrancaId(Reservado aviso) {
+    /** A cobrança do aluno a que o aviso se refere: a da referência ou, no link pré-aceite já aceito, a que nasceu dele. */
+    private Optional<UUID> cobrancaId(Reservado aviso) {
+        return referencia(aviso).flatMap(id -> existe(id) ? Optional.of(id) : preAceite.cobrancaDoAluno(id));
+    }
+
+    private static Optional<UUID> referencia(Reservado aviso) {
         try {
             return Optional.of(UUID.fromString(aviso.referencia()));
         } catch (IllegalArgumentException e) {

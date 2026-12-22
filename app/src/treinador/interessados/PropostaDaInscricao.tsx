@@ -26,8 +26,9 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import type { Executar } from './executar';
+import { LinkDePagamento } from './LinkDePagamento';
 
-const AVISO = 'A proposta não gera cobrança nem confirma pagamento.';
+const AVISO = 'Salvar a proposta não gera cobrança nem confirma pagamento.';
 const PLANO_LIVRE = '';
 
 /**
@@ -74,6 +75,7 @@ export function PropostaDaInscricao({ dados, podeEditar, executar, ocupado, pree
               <Botao rotulo={temProposta(p) ? 'Editar proposta' : 'Registrar proposta'} tipo={temProposta(p) ? 'secundario' : 'acao'} aoTocar={() => setEditando(true)} />
             </LinhaDeAcoes>
           ) : null}
+          <LinkDePagamento dados={dados} executar={executar} ocupado={ocupado} />
         </>
       )}
     </Cartao>

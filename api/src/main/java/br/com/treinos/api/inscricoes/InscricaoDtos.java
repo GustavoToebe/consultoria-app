@@ -294,7 +294,14 @@ public final class InscricaoDtos {
                                    List<CampoDaInscricao> camposOcultos,
                                    OrigemCadastro origemCadastro,
                                    /** Quem cadastrou à mão; nulo nas do link (ou se a pessoa saiu da equipe). */
-                                   String criadaPorNome) {
+                                   String criadaPorNome,
+                                   /** Link de pagamento mais recente (V270); nulo se nunca houve. */
+                                   br.com.treinos.api.pagamentos.LinkPreAceiteService.CobrancaOnline cobrancaOnline,
+                                   /**
+                                    * Por onde dá para gerar um link agora, o preferido primeiro. Vazio sem recebimento online, sem as
+                                    * permissões ou com a inscrição paga, encerrada ou aceita.
+                                    */
+                                   List<String> provedoresDoLink) {
     }
 
     /**
@@ -344,6 +351,19 @@ public final class InscricaoDtos {
                                   @Min(0) @Max(100_000_000) Long valorReferenciaCentavos,
                                   @Min(0) @Max(100_000_000) Long valorCentavos,
                                   @Size(max = 500) String condicoes, @NotNull Long versao) {
+    }
+
+    /**
+     * Gera o link de pagamento do interessado. Sem {@code provedor}, o preferido. {@code cpfPagador} só no Overtraining Pay (que o
+     * exige): vai ao provedor e não é guardado. O valor não vem do corpo: é o da proposta ou o do plano.
+     */
+    public record GerarCobrancaOnlineRequest(@NotNull Long versao, @Size(max = 20) String provedor,
+                                             @Size(max = 20) String cpfPagador) {
+
+        @Override
+        public String toString() {
+            return "GerarCobrancaOnlineRequest[***]";
+        }
     }
 
     public record PlanoDeReferencia(UUID id, String nome, long valorCentavos, String periodicidade) {

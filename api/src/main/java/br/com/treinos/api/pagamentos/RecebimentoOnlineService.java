@@ -35,15 +35,18 @@ public class RecebimentoOnlineService {
 
     private final CredencialPagamentoRepository credenciais;
     private final CobrancaAlunoRepository cobrancas;
+    private final CobrancaPreAceiteRepository preAceite;
     private final CifraDePagamento cifra;
     private final InfinitePayProperties infinitePay;
     private final Auditoria auditoria;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public RecebimentoOnlineService(CredencialPagamentoRepository credenciais, CobrancaAlunoRepository cobrancas,
-                                    CifraDePagamento cifra, InfinitePayProperties infinitePay, Auditoria auditoria) {
+                                    CobrancaPreAceiteRepository preAceite, CifraDePagamento cifra,
+                                    InfinitePayProperties infinitePay, Auditoria auditoria) {
         this.credenciais = credenciais;
         this.cobrancas = cobrancas;
+        this.preAceite = preAceite;
         this.cifra = cifra;
         this.infinitePay = infinitePay;
         this.auditoria = auditoria;
@@ -114,6 +117,7 @@ public class RecebimentoOnlineService {
         }
         if (linksVelhos) {
             cobrancas.esquecerLinksDasAbertas(CobrancaAluno.Situacao.ABERTA);
+            preAceite.cancelarAbertasDo(PROVEDOR, Instant.now());
         }
         auditoria.registrarEvento("RECEBIMENTO_ONLINE_CONFIGURADO", "RECEBIMENTO_ONLINE", gravada.getId(),
                 "Configurou o recebimento online.");
@@ -135,6 +139,7 @@ public class RecebimentoOnlineService {
             credenciais.delete(c);
             credenciais.flush();
             cobrancas.esquecerLinksDasAbertas(CobrancaAluno.Situacao.ABERTA);
+            preAceite.cancelarAbertasDo(PROVEDOR, Instant.now());
             auditoria.registrarEvento("RECEBIMENTO_ONLINE_REMOVIDO", "RECEBIMENTO_ONLINE", c.getId(),
                     "Removeu o recebimento online.");
         });

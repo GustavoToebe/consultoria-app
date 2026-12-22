@@ -21,7 +21,7 @@ import {
 } from '../../api/rotas';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { planoDoInteressado, podeGerarCobranca } from '../../dominio/cobrancaDoInteressado';
-import { dataHoraParaTela, SEM_DADO } from '../../dominio/formatos';
+import { centavosParaTela, dataHoraParaTela, dataParaTela, SEM_DADO } from '../../dominio/formatos';
 import {
   alunoDoConflito,
   ENCERRAMENTOS,
@@ -176,7 +176,7 @@ export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, ao
 /** Etapa (ou situação final), cortesia, ciclo e pagamento acompanhado; "Não controlado" (o padrão) não tem selo. */
 function SelosDaInscricao({ dados }: { dados: InscricaoDetalhe }) {
   const situacao = seloDaSituacao(dados.situacao);
-  const pagamento = seloDoPagamentoNoCabecalho(dados.pagamento);
+  const pagamento = seloDoPagamentoNoCabecalho(dados.pagamento, dados.cobrancaOnline?.situacao === 'ABERTA');
   return (
     <View style={estilos.selos}>
       <Selo texto={situacao.texto} tipo={situacao.tipo} />
@@ -376,6 +376,9 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
             <GerarCobrancaDoInteressado alunoId={dados.alunoId} nomeDoAluno={dados.nome} plano={planoDaPessoa}
               valorDaProposta={proposta.valorCentavos} pagamentoConfirmado={dados.pagamento === 'CONFIRMADO_MANUAL'} />
           ) : null}
+          {dados.pagamento === 'PAGO_ONLINE' ? (
+            <Texto variante="pequeno">O pagamento online entrou como a primeira cobrança do aluno. As próximas ficam no Financeiro, na ficha dele.</Texto>
+          ) : null}
           {dados.alunoId && podeVerAluno ? (
             <LinhaDeAcoes><Botao rotulo="Abrir ficha" aoTocar={() => abrirFicha(dados.alunoId ?? '')} /></LinhaDeAcoes>
           ) : null}
@@ -383,7 +386,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
       ) : null}
       {encerrada ? (
         <Cartao titulo={dados.situacao === 'RECUSADA' ? 'Inscrição recusada' : 'A pessoa desistiu'} nivel={3}
-          aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o encerramento" texto="Recusadas e desistentes sem atividade são apagadas sozinhas depois de 180 dias." />}>
+          aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o encerramento" texto={dados.pagamento === 'PAGO_ONLINE' ? 'Quem pagou pelo link não é apagado: a inscrição fica guardada como registro do pagamento.' : 'Recusadas e desistentes sem atividade são apagadas sozinhas depois de 180 dias.'} />}>
           <CampoLeitura rotulo="Motivo" valor={rotuloDoMotivo(dados.motivoEncerramento)} />
           <CampoLeitura rotulo="Detalhe" valor={dados.motivoDetalhe} />
           <Texto variante="pequeno">
@@ -449,7 +452,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
         dados={dados} aoFechar={(aprovou) => { aoFecharPedido(); if (aprovou) aoRecarregar(); }}
         aoAprovado={() => { aoAceitar(); aoMudarLista(); }} aoRecarregar={aoRecarregar} aoAbrirFicha={abrirFicha} />
       <PainelConfirmacao visivel={pedido?.tipo === 'encerrar' && podeAlterar && podeEncerrar(dados.situacao)} titulo="Encerrar atendimento?" perigo
-        mensagem="A inscrição sai da fila de atendimento. Recusadas e desistentes sem atividade são apagadas sozinhas depois de 180 dias; dá para reabrir antes disso."
+        mensagem={mensagemDoEncerramento(dados)}
         rotuloConfirmar={encerramento === 'RECUSADA' ? 'Recusar' : 'Registrar desistência'} aoConfirmar={encerrar} aoCancelar={aoFecharPedido}
         desabilitado={!motivo} motivo="Escolha o motivo.">
         <Escolha rotulo="Como encerrar" opcoes={ENCERRAMENTOS} valor={encerramento} aoMudar={setEncerramento} />
@@ -465,6 +468,15 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
       </PainelConfirmacao>
     </View>
   );
+}
+
+/** O que acontece com o dinheiro ao encerrar: o app nunca devolve pagamento sozinho. */
+function mensagemDoEncerramento(dados: InscricaoDetalhe): string {
+  if (dados.pagamento === 'PAGO_ONLINE') {
+    return `Esta pessoa já pagou ${centavosParaTela(dados.cobrancaOnline?.valorCentavos ?? null)} pelo link. Encerrar não devolve o valor: se for o caso, faça a devolução no provedor. A inscrição sai da fila e fica guardada.`;
+  }
+  const link = dados.cobrancaOnline?.situacao === 'ABERTA' ? ' O link de pagamento em aberto será cancelado.' : '';
+  return `A inscrição sai da fila de atendimento.${link} Recusadas e desistentes sem atividade são apagadas sozinhas depois de 180 dias; dá para reabrir antes disso.`;
 }
 
 /**
@@ -501,12 +513,15 @@ function Andamento({ dados, podeAlterar, responsaveis, situacao, aoMudarSituacao
     ...(responsavelId && !responsaveis.some((r) => r.id === responsavelId)
       ? [{ valor: responsavelId, rotulo: dados.responsavelId === responsavelId ? dados.responsavelNome ?? 'Membro inativo' : 'Membro inativo' }] : []),
   ];
-  const confirmado = dados.pagamento === 'CONFIRMADO_MANUAL' ? (
+  const online = dados.pagamento === 'PAGO_ONLINE';
+  const confirmado = online ? (
+    <Texto variante="pequeno">{`Confirmado pelo provedor em ${dataParaTela(dados.cobrancaOnline?.pagaEm ?? null)}. Não muda à mão.`}</Texto>
+  ) : dados.pagamento === 'CONFIRMADO_MANUAL' ? (
     <Texto variante="pequeno">Confirmado por {dados.pagamentoConfirmadoPorNome ?? SEM_DADO} em {dataHoraParaTela(dados.pagamentoConfirmadoEm)}.</Texto>
   ) : null;
   return (
     <Cartao titulo="Andamento" nivel={3} preencher={preencher} style={preencher ? ESTICAR : undefined}
-      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o andamento" texto="O app não confere pagamento." />}>
+      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o andamento" texto="O pagamento marcado aqui é registro da equipe: o app só confere o que é pago pelo link." />}>
       {podeAlterar && podeAceitar(dados.situacao) ? (
         <Escolha rotulo="Etapa" opcoes={situacoesDoAndamento(dados.situacao)} valor={situacao} aoMudar={aoMudarSituacao} />
       ) : (
@@ -515,7 +530,8 @@ function Andamento({ dados, podeAlterar, responsaveis, situacao, aoMudarSituacao
       {podeAlterar ? (
         <>
           <View style={estilos.campoComNota}>
-            <Escolha rotulo="Pagamento (registro manual)" opcoes={OPCOES_PAGAMENTO} valor={pagamento} aoMudar={aoMudarPagamento} />
+            {online ? <CampoLeitura rotulo="Pagamento" valor={pagamentoTela.texto} />
+              : <Escolha rotulo="Pagamento (registro manual)" opcoes={OPCOES_PAGAMENTO} valor={pagamento} aoMudar={aoMudarPagamento} />}
             {confirmado}
           </View>
           <View style={estilos.ladoALado}>
@@ -538,7 +554,7 @@ function Andamento({ dados, podeAlterar, responsaveis, situacao, aoMudarSituacao
       ) : (
         <>
           <View style={estilos.campoComNota}>
-            <CampoLeitura rotulo="Pagamento (registro manual)" valor={pagamentoTela.texto} />
+            <CampoLeitura rotulo={online ? 'Pagamento' : 'Pagamento (registro manual)'} valor={pagamentoTela.texto} />
             {confirmado}
           </View>
           <View style={estilos.ladoALado}>
