@@ -173,6 +173,8 @@ test('1920 × 720 sem internet, com o selo "aguardando envio" na tela: o resumo 
   await expect(page.getByText(/aguardando envio|salvos? no aparelho/)).toBeVisible({ timeout: 15_000 });
   await page.goto(HOJE);
   await expect(daLista(page)).toHaveCount(5);
+  // Quando a fila carrega, o selo troca de estado: por um instante o que sai (esmaecendo) e o que entra coexistem.
+  await expect(page.getByText(/aguardando envio|salvos? no aparelho/)).toHaveCount(1);
   await expect(page.getByText(/aguardando envio|salvos? no aparelho/)).toBeVisible();
   await page.mouse.move(1000, 400);
   await page.mouse.wheel(0, 3000);

@@ -4,6 +4,7 @@ import type { Compromisso, CompromissoDoAluno, Participante, SituacaoCompromisso
 import type { AlunoResumo, AtualizacaoDaLista } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * Agenda presencial: na tela Agenda do treinador os compromissos e as atualizações aparecem juntos, por dia. Um
@@ -132,7 +133,12 @@ async function novoCompromisso(page: Page) {
 /** Toca no compromisso: abre o resumo (F13) e, dele, o detalhe de sempre. */
 async function abrirDetalhe(page: Page, nome: string) {
   await page.getByRole('button', { name: nome, exact: true }).click();
-  await page.getByRole('dialog', { name: 'Resumo do compromisso' }).getByRole('button', { name: 'Abrir detalhes', exact: true }).click();
+  const resumo = page.getByRole('dialog', { name: 'Resumo do compromisso' });
+  // O balão ainda se ajusta ao item depois de abrir: tocar antes perde o toque. E "Compromisso" casa também com o balão,
+  // então só segue com ele fechado.
+  await esperarAssentar(page, 'css:[aria-label="Resumo do compromisso"]');
+  await resumo.getByRole('button', { name: 'Abrir detalhes', exact: true }).click();
+  await expect(resumo).toHaveCount(0);
 }
 
 const corposDe = (pedidos: PedidoFalso[], metodo: string, caminho: string) =>
