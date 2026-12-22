@@ -254,10 +254,18 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void marcarTodasExigeAlunoSensivelLerPorqueARespostaDizQuaisFalamEmDor() throws Exception {
+        Alvo a = notaComAviso(admin, consultoria, "Vera Fictícia Nv1");
+        JsonNode semSensivel = membro(Set.of("REGISTRO_LER", "REGISTRO_REAGIR", "ALUNO_LER"));
+        api.post("/notas-de-exercicio/avisos/vistas", semSensivel, Map.of("ids", List.of(a.avisoId())), 403);
+        assertThat(aviso(admin, a.avisoId()).path("vistoEm").isNull()).isTrue();
+    }
+
+    @Test
     void perfilTravadoNosAlunosPropriosNaoMarcaNemDesfazAvisoDeAlunoDeOutroResponsavel() throws Exception {
         Alvo meu = notaComAviso(admin, consultoria, "Sara Fictícia Nv1", SEM_DOR);
         Alvo alheio = notaComAviso(admin, consultoria, "Tânia Fictícia Nv1");
-        JsonNode travado = membro(Set.of("REGISTRO_LER", "REGISTRO_REAGIR", "ALUNO_LER"), true);
+        JsonNode travado = membro(Set.of("REGISTRO_LER", "REGISTRO_REAGIR", "ALUNO_LER", "ALUNO_SENSIVEL_LER"), true);
         jdbc.update("update aluno set responsavel_id = ? where id = ?", idDe(travado), meu.alunoId());
         jdbc.update("update aluno set responsavel_id = ? where id = ?", idDe(admin), alheio.alunoId());
 

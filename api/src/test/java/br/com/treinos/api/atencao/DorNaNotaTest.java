@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DorNaNotaTest {
 
     @ParameterizedTest
-    @ValueSource(strings = {"Senti DOR no ombro", "o joelho está doendo", "Lesão antiga voltou", "me machuquei... machuquei o pulso",
+    @ValueSource(strings = {"Meu joelho dói no agachamento", "Senti DOR no ombro", "o joelho está doendo", "Lesão antiga voltou", "me machuquei... machuquei o pulso",
             "incômodo na lombar", "formigamento na mão", "a barra travou", "ouvi um estalo", "Dores fortes", "treino bom\ndor no fim"})
     void menciona(String texto) {
         assertThat(DorNaNota.menciona(texto)).isTrue();

@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  */
 final class DorNaNota {
 
-    static final String[] PALAVRAS = {"dor", "dores", "doendo", "doeu", "lesao", "lesoes", "machuquei", "incomodo", "incomodando",
+    static final String[] PALAVRAS = {"dor", "dores", "doi", "doem", "doendo", "doeu", "lesao", "lesoes", "machuquei", "incomodo", "incomodando",
             "formigamento", "travou", "estalo", "estalou"};
 
     private static final Pattern ACENTOS = Pattern.compile("\\p{M}");

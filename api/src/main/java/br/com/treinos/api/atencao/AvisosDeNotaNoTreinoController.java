@@ -57,8 +57,11 @@ public class AvisosDeNotaNoTreinoController {
         return ResponseEntity.noContent().build();
     }
 
-    /** "Marcar todas como vistas": os avisos da lista (até 100), menos os de nota que menciona dor (voltam em {@code mantidasPorDor}). */
-    @PreAuthorize("hasAuthority('PERM_REGISTRO_REAGIR')")
+    /**
+     * "Marcar todas como vistas": os avisos da lista (até 100), menos os de nota que menciona dor (voltam em {@code mantidasPorDor}).
+     * A resposta diz quais falam em dor, dado de saúde: exige também {@code ALUNO_SENSIVEL_LER}.
+     */
+    @PreAuthorize("hasAuthority('PERM_REGISTRO_REAGIR') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')")
     @PostMapping("/notas-de-exercicio/avisos/vistas")
     public Marcadas marcarVistas(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid MarcarVistas corpo) {
         return avisos.marcarVistas(corpo.ids(), eu.usuarioId());
