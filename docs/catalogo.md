@@ -48,7 +48,7 @@ Cada exercício do catálogo pode ter duas fotos (início e fim do movimento). A
 - Trocar a fonte ou o commit: mudar `COMMIT` no script, rodar `gerar`, versionar manifesto e migration nova (a `V020`
   não se edita depois de publicada).
 - O app pode guardar essas fotos no cache de disco do `expo-image`: são públicas e iguais para todos. A imagem própria do
-  treinador não (ver `AGENTS.md`).
+  treinador não (ver `docs/regras/api-catalogo-e-planejamento.md`).
 
 ## Como gerar
 
