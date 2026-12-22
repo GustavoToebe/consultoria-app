@@ -43,8 +43,10 @@ class FerramentasDeFicha implements GrupoDeFerramentas {
     private static final String SUFIXO_RENOVADA = " (renovada)";
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    // sem acento nem caixa; "registro"/"registros" (os do treino) não contam
-    private static final Pattern PEDIU_ANOTACAO = Pattern.compile("anot|observa|\\bnotas?\\b|\\bregistr(a|e|ar)\\b");
+    // sem acento nem caixa; só verbo de gravar: "leia as observações" ou "os registros de treino" não liberam a escrita
+    private static final Pattern PEDIU_ANOTACAO = Pattern.compile("\\b(anot(a|e|ar)|registr(a|e|ar))\\b"
+            + "|\\b(acrescent(a|e|ar)|adicion(a|e|ar)|escrev(a|e|er)|coloc(a|ar)|coloque|ponha|poe|bot(a|e|ar)|deix(a|e|ar)"
+            + "|faz|faca|fazer|cri(a|e|ar))\\b( (uma|a|na|nas|em|como) )?[^.?!]{0,25}?\\b(observacao|observacoes|nota)\\b");
 
     private final AlunoService alunos;
     private final AlunosDoEscopo escopo;

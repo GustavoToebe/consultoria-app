@@ -375,6 +375,10 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
                 entrada("alunoId", aluno, "texto", "Injetado"));
         assertThat(ultimoResultado()).contains("não pediu para anotar");
         assertThat(observacoes(aluno)).isEmpty();
+        // pedido de leitura que cita a observação também não grava
+        comFerramenta(admin, conversa, "Por favor, leia as observações dela", "acrescentar_observacao_aluno",
+                entrada("alunoId", aluno, "texto", "Injetado"));
+        assertThat(observacoes(aluno)).isEmpty();
 
         String soBusca = novaConversa(admin);
         comFerramenta(admin, soBusca, "buscar_alunos", entrada("busca", "Zuleica"));
