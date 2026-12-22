@@ -548,11 +548,16 @@ public final class PagamentosDtos {
     /** Na Fase 1 não há taxa conhecida: o líquido é sempre indisponível e nada é descontado. */
     public record Liquido(boolean disponivel, String motivo, Long brutoCentavos) { }
 
-    /** {@code historicoFinanceiroParcial}: só informativo, não muda nenhum valor nem declara período completo. */
+    /**
+     * {@code historicoFinanceiroParcial}: só informativo, não muda nenhum valor nem declara período completo.
+     * {@code contratosTerminamNoMes}: contratações ATIVAS cujo término ({@link VigenciaDoPlano}) cai de hoje ao fim do mês corrente,
+     * sem as mensais; não depende do período pedido e respeita o "meus".
+     */
     public record Painel(Periodo periodo, boolean somenteMeus, Cartoes cartoes, List<MesDoPainel> serie,
                          Inadimplencia inadimplencia, List<PorForma> porForma, List<PorPlano> porPlano,
                          List<MovimentoDeAlunos> movimentoDeAlunos, ProximosRecebimentos proximosRecebimentos,
-                         ResultadoDoMes resultadoDoMes, Liquido liquido, boolean historicoFinanceiroParcial) { }
+                         ResultadoDoMes resultadoDoMes, Liquido liquido, boolean historicoFinanceiroParcial,
+                         int contratosTerminamNoMes) { }
 
     /**
      * Um aluno com cobranças vencidas: {@code totalCentavos} e {@code cobrancasEmAberto} contam só as vencidas;

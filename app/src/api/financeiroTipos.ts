@@ -566,6 +566,11 @@ export interface Painel {
   resultadoDoMes: ResultadoDoMes;
   liquido: Liquido;
   /**
+   * Contratações ativas cujo fim da vigência cai de hoje ao fim do mês corrente (plano mensal não conta: renova todo mês). Não
+   * depende do período; respeita o `meus`. Ausente na API antiga: a tela não mostra.
+   */
+  contratosTerminamNoMes?: number;
+  /**
    * Informativo (13/11): `true` quando parte do histórico financeiro da consultoria foi removida numa limpeza anterior. Não
    * muda valor, fórmula nem permissão e nunca diz quais períodos estão completos; ausente (API antiga, mocks) vale `false`.
    */

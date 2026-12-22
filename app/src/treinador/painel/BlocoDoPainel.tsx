@@ -22,25 +22,24 @@ import { RoscaDosAlunos } from './RoscaDosAlunos';
  * Um bloco do painel: faixa com o título (e "Últimos 7 dias" / "Só os meus alunos" embaixo dele) e três ícones (abrir a
  * tela do assunto, quando há, atualizar só este bloco, Todos/Meus); dentro, o {@link CorpoDoBloco}.
  * `children`: corpo próprio do bloco sem cartões (as listas dos Aniversários e da Agenda), no lugar deles, depois de carregar.
- * `acaoNaFaixa`: ação do bloco antes dos três ícones (o "+" da Agenda).
+ * `acoes`: ações próprias da faixa no lugar dos três ícones (a Agenda: "Marcar", abrir e filtrar, sem o atualizar).
  */
-export function BlocoDoPainel({ bloco, aoAtualizar, aoAlternarFiltro, aoAbrirFolha, style, acaoNaFaixa, children }: {
+export function BlocoDoPainel({ bloco, aoAtualizar, aoAlternarFiltro, aoAbrirFolha, style, acoes: acoesProprias, children }: {
   bloco: DadosDoBloco;
   aoAtualizar: () => void;
   aoAlternarFiltro: () => void;
   aoAbrirFolha: (folha: FolhaDoPainelId) => void;
   style?: StyleProp<ViewStyle>;
-  acaoNaFaixa?: ReactNode;
+  acoes?: ReactNode;
   children?: ReactNode;
 }) {
   const descricao = [bloco.periodo, bloco.escopo].filter(Boolean).join(' · ') || null;
   const { abrir } = bloco;
-  const acoes = (
+  const acoes = acoesProprias ?? (
     <>
-      {acaoNaFaixa}
       {abrir ? <IconeBotao Icone={SquareArrowOutUpRight} rotulo={`Abrir ${bloco.titulo}`} aoTocar={() => router.push(abrir as Href)} /> : null}
       <IconeBotao Icone={RefreshCw} rotulo={`Atualizar ${bloco.titulo}`} aoTocar={aoAtualizar} />
-      {bloco.temFiltro ? <IconeBotao Icone={Funnel} rotulo={bloco.rotuloDoFiltro} moldura={bloco.filtroAtivo ?? bloco.meus} aoTocar={aoAlternarFiltro} /> : null}
+      {bloco.temFiltro ? <IconeBotao Icone={Funnel} rotulo={bloco.rotuloDoFiltro} moldura={bloco.meus} aoTocar={aoAlternarFiltro} /> : null}
     </>
   );
   return (
