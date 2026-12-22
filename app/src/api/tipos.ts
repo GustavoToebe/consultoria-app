@@ -5,6 +5,7 @@
 import type { OpcoesPdf } from '../dominio/configuracaoPdf';
 import type { ModoDoEditor } from '../dominio/preferencias';
 import type { CargaExtra } from '../dominio/unidadeDeCarga';
+import type { MontagemDoAparelho } from '../dominio/aparelho';
 
 export type Papel ='TREINADOR' | 'ALUNO';
 export type Fonte = 'PADRAO' | 'METAL' | 'ESPORTIVA' | 'CONDENSADA' | 'BLOCO' | 'IMPACTO' | 'VELOCIDADE' | 'TECNICA' | 'MILITAR' | 'GOTICA'
@@ -1596,6 +1597,8 @@ export interface SerieFeita {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
+  /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho. */
+  montagem?: MontagemDoAparelho | null;
 }
 
 export interface DiaDeTreino {
@@ -1756,6 +1759,8 @@ export interface SerieAnterior {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
+  /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho. */
+  montagem?: MontagemDoAparelho | null;
 }
 
 /** A última vez de um exercício: a data e as séries feitas, na ordem do plano. */
@@ -1846,6 +1851,8 @@ export interface RegistroEnvio {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
+  /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho. */
+  montagem?: MontagemDoAparelho | null;
 }
 
 /** Item da mobilidade marcado (ou desmarcado) no aparelho; o `id` nasce no aparelho e torna o reenvio idempotente. */
@@ -2422,17 +2429,20 @@ export type AtualizacaoDaLista = Pick<Atualizacao, 'id' | 'pastaId' | 'alunoId' 
   /** Responsável do aluno (id de membro); nulo sem responsável. */
   responsavelId?: string | null;
   fimDaPasta?: string | null;
-  /** Só nos itens de `/pagina`: o envio, o início da pasta e os pontos descritos (nulo sem envio ou com a chave desligada). */
+  /** Quando o aluno enviou; nulo sem envio. */
   enviadaEm?: string | null;
+  /** Só nos itens de `/pagina`: o início da pasta e os pontos descritos (nulo sem envio ou com a chave desligada). */
   inicioDaPasta?: string | null;
-  /** Dias com treino registrado no período do envio; ainda não vem de `/pagina` (o chip só aparece com o número). */
+  /** Dias com treino registrado no período da atualização; só nos itens de `/pagina`, nulo sem envio. */
   diasComTreino?: number | null;
   atencao?: PontoDaLista[] | null;
 };
 /** Um ponto de atenção na linha da lista: o fato e o rótulo da pergunta na versão respondida (nulo sem pergunta ou fora dela). */
 export type PontoDaLista = Pick<FatoDeAtencao, 'tipo' | 'perguntaId' | 'limiteVigente' | 'valorObservado'> & { rotulo: string | null };
-/** Uma página de `GET /atualizacoes/pagina`; `total` é o da situação com os mesmos filtros. */
-export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: number }
+/** Uma página de `GET /atualizacoes/pagina`; `total` é o da situação com os mesmos filtros e `variosResponsaveis`, o da lista inteira. */
+export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: number; variosResponsaveis?: boolean }
+/** Ordem de `GET /atualizacoes/pagina`; sem ela, pela data da atualização. */
+export type OrdemDasAtualizacoes = 'ENVIO' | 'FIM_DA_PASTA' | 'NOME';
 
 /**
  * Regras de atenção do treinador (`docs/planos/regras-de-atencao.md`, R1 a R9 e C1 a C8). O servidor avalia no envio e

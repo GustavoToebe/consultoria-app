@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Editar aluno](editar-aluno-21-12.md) · Em andamento (feito no código; falta CI e publicação). Rótulos alinhados, tags e questionário no Salvar, redes numa faixa embaixo das duas colunas.
 - [Agenda: etapa visual](agenda-visual-22-12.md) · Em andamento (branch `agenda-etapa2-22-12`). Dia em duas áreas, "+N" e agrupamento de atualizações, intensidade no Ano, hoje no círculo, horário de trabalho na grade e lateral com um mini calendário.
 - [Arraste igual nos três editores](arraste-dos-editores-22-12.md) · Em andamento (falta conferir no aparelho e decidir a ordem por dia fixo no app do aluno). Alça, teclado e "Mover para…" em Treino, Dieta e Mobilidade.
 - [Treino concluído: nunca com 0 séries, um selo só e cartão de compartilhar](treino-concluido-e-compartilhar-21-12.md) · Em andamento (branch `treino-concluido-21-12`). Concluir exige série marcada no app e na API; selo único; cartão só com números que existem; botões e foto em grade.
@@ -131,7 +132,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
 | Financeiro › Cobranças: o topo de filtros numa linha, com mês, situação com contagem e Exportar CSV do filtrado (pedido do Gustavo, 21/12) | [cobrancas-topo-21-12.md](cobrancas-topo-21-12.md) | branch `cobrancas-topo-21-12` | Em andamento | 21/12/2026 |
-| Interessados, mini CRM v2 (21/12): cadastro manual, velocidade no atendimento, leads esfriando e lote, indicadores, retornos na Agenda e link de pagamento pré-aceite | [interessados-crm-v2-21-12.md](interessados-crm-v2-21-12.md) | branch `interessados-manual-22-12` | Lote 1 implementado, sem commit; lotes 2 a 5 a fazer | 22/12/2026 |
+| Interessados, mini CRM v2 (21/12): cadastro manual, velocidade no atendimento, leads esfriando e lote, indicadores, retornos na Agenda e link de pagamento pré-aceite | [interessados-crm-v2-21-12.md](interessados-crm-v2-21-12.md) | branches `interessados-manual-22-12` e `interessados-lote2-22-12` | Lotes 1 e 2 implementados (2 sem commit); lotes 3 a 5 a fazer | 22/12/2026 |
 | Arrastar o que faltava: sessões do treino (pedido do Saraiva), seções da mobilidade, variações da dieta e refeições no editor empilhado (21/12) | [arrastar-sessoes-do-treino.md](arrastar-sessoes-do-treino.md) | branch `claude/fervent-carson-w2fhii` | Concluída (PR) | 21/12/2026 |
 | Planos comerciais: lista em tabela (equivalente mensal, inscrição, link, ⋯) e modal Novo/Editar em duas colunas com a prévia da inscrição (pedido do Gustavo, 15/12) | [planos-comerciais-redesenho-15-12.md](planos-comerciais-redesenho-15-12.md) | main (PR) | Concluída | 15/12/2026 |
 | Importação assistida (15/12): a situação do aluno é lida do documento e a palavra desconhecida vira dúvida (Ativo · Inativo), sem padrão silencioso | [importacao-assistida-situacao-15-12.md](importacao-assistida-situacao-15-12.md) | branch `fix/assistida-situacao-duvida` | Concluído (PR #335, merge d6d12d44, deploy 49542834450) | 15/12/2026 |

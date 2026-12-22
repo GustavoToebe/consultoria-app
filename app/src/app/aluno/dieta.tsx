@@ -81,6 +81,7 @@ function Dieta({ versao, salva, aguaNoCartao, lado }: { versao: VersaoDetalhe<Co
         aluno: pacote.pacote.aluno.nome,
         titulo: versao.titulo,
         versao: versao.numero,
+        inicio: versao.inicio,
         conteudo: normalizarDieta(versao.conteudo),
         variacaoUid,
         pesos,

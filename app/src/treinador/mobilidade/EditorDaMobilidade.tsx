@@ -1,10 +1,11 @@
-import { ClipboardList, Ellipsis, FileText, LayoutList, NotebookTabs, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { ClipboardList, Ellipsis, Import, LayoutList, NotebookTabs, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { useEstadoDaAba } from '../plano/sessaoDaPasta';
 
 import { LARGURA_DA_LISTA_DO_TREINO, LARGURA_DO_RESUMO_DO_TREINO } from '../../dominio/colunasDoEditor';
+import { modoDeTrazer } from '../../dominio/importarMobilidadeDeTexto';
 import { proximaSelecao } from '../../dominio/inspetorDoTreino';
 import {
   adicionarItem, type ConteudoMobilidade, estadoDoVideo, excluirSecaoPedeConfirmacao, type ItemMobilidade, mobilidadeSemItens, moverItem, moverSecao, novaSecaoMobilidade, removerItem,
@@ -66,9 +67,10 @@ interface Props {
   irPara?: { uids: string[]; vez: number } | null;
   /** "Publicado v1 · sem alterações" no Resumo (o plano do aluno passa; o modelo não tem versão). */
   situacao?: string;
-  /** "Modelos" e "Colar mobilidade (Docs / PDF)" do bloco "Adicionar próximo item" (só o plano do aluno tem Modelos). */
+  /** "Modelos" do bloco "Adicionar próximo item" (só o plano do aluno tem). */
   aoAbrirModelos?: () => void;
-  aoColar?: () => void;
+  /** "Trazer pronto": na linha "Seções" e, com o editor vazio, também no bloco de começar. */
+  aoTrazer?: () => void;
   /** Visualização (o editor em leitura, 14/12): o mesmo layout, sem campos nem ações de escrita. */
   leitura?: boolean;
 }
@@ -79,13 +81,13 @@ interface Props {
  * - "Resumo do plano" (seções, itens, com vídeo) no lugar do Resumo da semana;
  * - as seções em abas ("+ Seção") e o cabeçalho da seção aberta (nome, contagem, "Editar seção", ⋯ e "Excluir seção");
  * - à esquerda a lista dos itens (número, alça, nome, prescrição, "Editando"), que recolhe num trilho, e o bloco
- *   "Adicionar próximo item" (Novo item, Modelos, Colar), que também recolhe;
+ *   "Adicionar próximo item" (Novo item, Modelos e, vazio, Trazer pronto), que também recolhe;
  * - no centro o item aberto ("Item 1 de 3 · seção" e o nome, ⋯ e "Excluir item"), com os campos na grade de duas colunas;
  * - à direita (faixa larga) o painel "Resumo | Como o aluno vê", que recolhe.
  * Numa coluna (celular), a lista e o item escolhido logo embaixo dele. Nada abre sozinho: o item novo abre com o foco no Nome.
  * O formato dos dados não muda (seções e itens).
  */
-export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, aoAbrirModelos, aoColar, leitura = false }: Props) {
+export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, aoAbrirModelos, aoTrazer, leitura = false }: Props) {
   const duas = useDuasColunas();
   const tres = useTresColunas();
   const { cores, bordas } = useTema();
@@ -180,11 +182,14 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
   };
 
   const cheia = (secao?.itens.length ?? 0) >= MAXIMO_DE_ITENS;
+  // Com o editor vazio, trazer também é um jeito de começar (o botão da linha "Seções" fica sempre).
+  const trazerNoVazio = aoTrazer && modoDeTrazer(mob) === 'SUBSTITUIR'
+    ? <BotaoDoBloco rotulo="Trazer pronto" tipo="secundario" Icone={Import} aoTocar={aoTrazer} /> : null;
   const adicionarProximo = (acao?: ReactNode) => (
-    <BlocoAdicionar titulo="Adicionar próximo item" descricao="Um item novo, um modelo pronto ou o texto colado de um documento." acao={acao}>
+    <BlocoAdicionar titulo="Adicionar próximo item" descricao={trazerNoVazio ? 'Um item novo, um modelo pronto ou o que vem de um arquivo ou texto.' : 'Um item novo ou um modelo pronto.'} acao={acao}>
       <BotaoDoBloco rotulo="Novo item" tipo="acao" Icone={Plus} aoTocar={novoItem} desabilitado={cheia} motivo={cheia ? `No máximo ${MAXIMO_DE_ITENS} itens por seção.` : undefined} />
       {aoAbrirModelos ? <BotaoDoBloco rotulo="Modelos" tipo="secundario" Icone={NotebookTabs} aoTocar={aoAbrirModelos} /> : null}
-      {aoColar ? <BotaoDoBloco rotulo="Colar mobilidade (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={aoColar} /> : null}
+      {trazerNoVazio}
     </BlocoAdicionar>
   );
 
@@ -253,7 +258,10 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
       )}
 
       <View style={estilos.grupo}>
-        <View testID="titulo-das-secoes"><TituloComContagens titulo="Seções" nivel={2} contagens={contagensDaMobilidade(mob.secoes.length, resumo.itens)} /></View>
+        <View style={estilos.cabecalhoDasSecoes}>
+          <View testID="titulo-das-secoes"><TituloComContagens titulo="Seções" nivel={2} contagens={contagensDaMobilidade(mob.secoes.length, resumo.itens)} /></View>
+          {aoTrazer && !leitura ? <Botao rotulo="Trazer pronto" tipo="secundario" Icone={Import} aoTocar={aoTrazer} /> : null}
+        </View>
         <AbasDasSecoes secoes={mob.secoes} selecionada={secao?.uid ?? null} comProblema={comErro} aoSelecionar={escolherSecao}
           aoAdicionar={leitura || mob.secoes.length >= MAXIMO_DE_SECOES ? undefined : adicionarSecao}
           aoMover={leitura ? undefined : (de, para) => { if (secao) setSecaoUid(secao.uid); mudar(moverSecao(mob, de, para)); }} />
@@ -269,7 +277,7 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
           <BlocoAdicionar titulo="O plano ainda não tem seções" descricao="Adicione uma seção ou comece de um modelo pronto." crescer={{}}>
             <BotaoDoBloco rotulo="Nova seção" tipo="acao" Icone={Plus} aoTocar={adicionarSecao} />
             {aoAbrirModelos ? <BotaoDoBloco rotulo="Modelos" tipo="secundario" Icone={NotebookTabs} aoTocar={aoAbrirModelos} /> : null}
-            {aoColar ? <BotaoDoBloco rotulo="Colar mobilidade (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={aoColar} /> : null}
+            {trazerNoVazio}
           </BlocoAdicionar>
         )) : (
         <View style={estilos.secao} nativeID={idDaSecao(secao.uid)} role="region" aria-label={`Seção ${tituloDaSecao(secao, si)}`}>
@@ -413,6 +421,7 @@ function PainelDaDireita({ conteudo, situacao, aba, aoMudarAba, aoAbrirPendencia
 const estilos = StyleSheet.create({
   raiz: { gap: espaco(3), flexGrow: 1 },
   grupo: { gap: espaco(1.5) },
+  cabecalhoDasSecoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   secao: { gap: espaco(2), flexGrow: 1 },
   faixaDaSecao: { borderRadius: RAIO, overflow: 'hidden' },
   dadosDaSecao: { paddingLeft: espaco(1.5), borderLeftWidth: 2 },

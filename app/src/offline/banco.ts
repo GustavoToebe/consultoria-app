@@ -43,8 +43,9 @@ export const nomeDoBanco = (usuarioId: string) => `treinos-${usuarioId}.db`;
  * 10: coluna `registros` em `agua_do_dia` (as marcações do dia em JSON; nula = dia gravado antes delas, docs/planos/agua-recipientes-18-12.md).
  * 11: coluna `carga_extra` em `registro` (composição base + adicional da carga, em JSON; nula = carga simples; docs/planos/registro-e-acompanhamento-21-12.md).
  * 12: coluna `so_guia` em `sessao_concluida` (conclusão só-guia sem série: fora da frequência; nula = conta).
+ * 13: coluna `montagem` em `registro` (aparelho, ajustes e anilhas por lado, em JSON; nula = sem aparelho; mesmo plano, passo 2).
  */
-export const VERSAO_ESQUEMA = 12;
+export const VERSAO_ESQUEMA = 13;
 
 /**
  * Esquema local. `kv` guarda documentos que só são lidos inteiros (pacote do plano, dieta);
@@ -82,6 +83,7 @@ const ESQUEMA = `
     placas integer,
     peso_da_placa_kg real,
     carga_extra text,
+    montagem text,
     unique (plano_versao_id, serie_uid, data)
   );
   create index if not exists ix_registro_situacao on registro (situacao, alterado_em);
@@ -186,6 +188,7 @@ const COLUNAS_NOVAS: readonly { tabela: string; coluna: string; tipo: string }[]
   { tabela: 'registro', coluna: 'placas', tipo: 'integer' },
   { tabela: 'registro', coluna: 'peso_da_placa_kg', tipo: 'real' },
   { tabela: 'registro', coluna: 'carga_extra', tipo: 'text' },
+  { tabela: 'registro', coluna: 'montagem', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'nome', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'inicio_em', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'esforco', tipo: 'integer' },

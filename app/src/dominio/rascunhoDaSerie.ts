@@ -7,6 +7,7 @@
  * Regra pura: a leitura e a gravação no aparelho ficam em `offline/`. Carga e repetições são dado do aluno: nunca em log.
  */
 
+import { lerMontagem, montagemDaSerie, type MontagemDoAparelho } from './aparelho';
 import { lerCargaExtra, type CargaExtra } from './unidadeDeCarga';
 
 export interface RascunhoDaSerie {
@@ -19,6 +20,8 @@ export interface RascunhoDaSerie {
    * soma em kg. Ausente = carga simples.
    */
   cargaExtra?: CargaExtra | null;
+  /** Aparelho e anilhas escolhidos antes do ✓ (`dominio/aparelho`); as anilhas só enquanto a carga é o total delas. */
+  montagem?: MontagemDoAparelho | null;
   /** Dia (AAAA-MM-DD) da última digitação: o rascunho sai no dia seguinte (`podarRascunhos`). */
   dia: string;
 }
@@ -27,10 +30,10 @@ export interface RascunhoDaSerie {
 export type RascunhosDeSerie = Record<string, RascunhoDaSerie>;
 
 /** Quais valores mudaram; ausente = não mexeu. Tudo nulo apaga o rascunho. */
-export type MudancaDoRascunho = { carga?: number | null; repeticoes?: number | null; placas?: number | null; cargaExtra?: CargaExtra | null };
+export type MudancaDoRascunho = { carga?: number | null; repeticoes?: number | null; placas?: number | null; cargaExtra?: CargaExtra | null; montagem?: MontagemDoAparelho | null };
 
 /** O que a tela lê do rascunho de uma série. */
-export type ValoresDoRascunho = Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas' | 'cargaExtra'>;
+export type ValoresDoRascunho = Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas' | 'cargaExtra' | 'montagem'>;
 
 /** Onde a série vive: versão do plano, exercício (do plano e o do dia, se trocado), série e a data do treino. */
 export interface ReferenciaDaSerie {
@@ -60,8 +63,10 @@ export function aplicarRascunho(mapa: RascunhosDeSerie, chave: string, mudanca: 
   const placas = 'placas' in mudanca ? (mudanca.placas ?? null) : (antes?.placas ?? null);
   // Mexer na carga sem dizer a composição desfaz a carga extra: a soma guardada deixaria de bater com ela.
   const cargaExtra = 'cargaExtra' in mudanca ? (mudanca.cargaExtra ?? null) : 'carga' in mudanca ? null : (antes?.cargaExtra ?? null);
-  if (carga === null && repeticoes === null && placas === null) return resto;
-  return { ...resto, [chave]: { carga, repeticoes, ...(placas !== null && { placas }), ...(cargaExtra !== null && { cargaExtra }), dia: hoje } };
+  const guardada = 'montagem' in mudanca ? (mudanca.montagem ?? null) : (antes?.montagem ?? null);
+  const montagem = montagemDaSerie(guardada, { carga, semAnilhas: placas !== null || cargaExtra !== null });
+  if (carga === null && repeticoes === null && placas === null && montagem === null) return resto;
+  return { ...resto, [chave]: { carga, repeticoes, ...(placas !== null && { placas }), ...(cargaExtra !== null && { cargaExtra }), ...(montagem !== null && { montagem }), dia: hoje } };
 }
 
 /**
@@ -77,10 +82,11 @@ export function podarRascunhos(mapa: unknown, hoje: string): RascunhosDeSerie {
     const repeticoes = numeroOuNulo(r?.repeticoes);
     // Placas ilegíveis (ou de antes das placas, ausentes) só saem do rascunho; carga e repetições ficam.
     const placas = r?.placas == null ? null : (numeroOuNulo(r.placas) ?? null);
-    if (carga === undefined || repeticoes === undefined || (carga === null && repeticoes === null && placas === null)) continue;
+    const montagem = r?.montagem == null ? null : lerMontagem(r.montagem);
+    if (carga === undefined || repeticoes === undefined || (carga === null && repeticoes === null && placas === null && montagem === null)) continue;
     if (typeof r?.dia !== 'string' || r.dia < hoje) continue;
     const cargaExtra = r?.cargaExtra == null ? null : lerCargaExtra(r.cargaExtra);
-    saida[chave] = { carga, repeticoes, ...(placas !== null && { placas }), ...(cargaExtra !== null && { cargaExtra }), dia: r.dia };
+    saida[chave] = { carga, repeticoes, ...(placas !== null && { placas }), ...(cargaExtra !== null && { cargaExtra }), ...(montagem !== null && { montagem }), dia: r.dia };
   }
   return saida;
 }
@@ -88,6 +94,6 @@ export function podarRascunhos(mapa: unknown, hoje: string): RascunhosDeSerie {
 /** O que a tela põe nos campos da série ainda não marcada; `null` = nada digitado. */
 export function rascunhoDaSerie(mapa: RascunhosDeSerie, ref: ReferenciaDaSerie): ValoresDoRascunho | null {
   const r = mapa[chaveDoRascunhoDaSerie(ref)];
-  return r ? { carga: r.carga, repeticoes: r.repeticoes, ...(r.placas != null && { placas: r.placas }), ...(r.cargaExtra != null && { cargaExtra: r.cargaExtra }) } : null;
+  return r ? { carga: r.carga, repeticoes: r.repeticoes, ...(r.placas != null && { placas: r.placas }), ...(r.cargaExtra != null && { cargaExtra: r.cargaExtra }), ...(r.montagem != null && { montagem: r.montagem }) } : null;
 
 }

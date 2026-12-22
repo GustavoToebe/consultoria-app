@@ -37,13 +37,14 @@ class ExecucaoUpsert {
 
     /**
      * @param etapasJson etapas já conferidas e em ordem de posição, em JSON; nulo = série registrada inteira
+     * @param montagemJson montagem do aparelho já conferida, em JSON; nulo = sem aparelho
      */
     record Linha(UUID id, UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, UUID exercicioUid,
                  UUID serieUid, UUID exercicioId, boolean serieTrabalho, LocalDate data, BigDecimal carga,
                  String unidade, Integer repeticoes, boolean concluida, String observacao,
                  Instant alteradoNoAparelhoEm, boolean contaNoProgresso, String etapasJson,
                  BigDecimal referenciaCarga, String referenciaOrigem, Integer placas, BigDecimal pesoDaPlacaKg,
-                 CargaExtra cargaExtra) {
+                 CargaExtra cargaExtra, String montagemJson) {
     }
 
     // Placas, peso e carga extra entram também no update: editar de kg para placas, ou remover o extra, não pode deixar valor velho.
@@ -51,8 +52,9 @@ class ExecucaoUpsert {
             insert into execucao_serie (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, exercicio_uid,
               serie_uid, exercicio_id, serie_trabalho, data, carga, unidade, repeticoes, concluida, observacao,
               alterado_no_aparelho_em, conta_no_progresso, etapas, referencia_carga, referencia_origem, placas,
-              peso_da_placa_kg, carga_base_valor, carga_base_unidade, carga_adicional_valor, carga_adicional_unidade)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, ?)
+              peso_da_placa_kg, carga_base_valor, carga_base_unidade, carga_adicional_valor, carga_adicional_unidade,
+              montagem)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb))
             on conflict (aluno_id, plano_versao_id, serie_uid, data) do update set
               exercicio_id = excluded.exercicio_id,
               carga = excluded.carga,
@@ -71,6 +73,7 @@ class ExecucaoUpsert {
               carga_base_unidade = excluded.carga_base_unidade,
               carga_adicional_valor = excluded.carga_adicional_valor,
               carga_adicional_unidade = excluded.carga_adicional_unidade,
+              montagem = excluded.montagem,
               recebido_em = now()
             where excluded.alterado_no_aparelho_em > execucao_serie.alterado_no_aparelho_em
               and execucao_serie.consultoria_id = excluded.consultoria_id
@@ -93,7 +96,8 @@ class ExecucaoUpsert {
                 l.cargaExtra() == null ? null : l.cargaExtra().base().valor(),
                 l.cargaExtra() == null ? null : l.cargaExtra().base().unidade(),
                 l.cargaExtra() == null ? null : l.cargaExtra().adicional().valor(),
-                l.cargaExtra() == null ? null : l.cargaExtra().adicional().unidade());
+                l.cargaExtra() == null ? null : l.cargaExtra().adicional().unidade(),
+                l.montagemJson());
         return !gravados.isEmpty();
     }
 

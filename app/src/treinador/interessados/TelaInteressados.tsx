@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { UserPlus } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { EtapaAberta, InscricaoResumo } from '../../api/inscricoesTipos';
 import { contagensInscricoes, listarInscricoes, responsaveisEquipe, retornosPendentes } from '../../api/rotas';
@@ -18,6 +18,7 @@ import {
   estadoVazio,
   ETAPAS_ABERTAS,
   FILTROS_INSCRICOES,
+  linkDoWhatsApp,
   paginaQueSobra,
   seloDaSituacao,
   seloDoRetorno,
@@ -32,6 +33,7 @@ import { FolhaDaInscricao, type PedidoDaFolha } from './FolhaDaInscricao';
 import { FolhaNovoInteressado } from './FolhaNovoInteressado';
 import { Indicadores } from './Indicadores';
 import { QuadroKanban, type FiltrosDoQuadro } from './QuadroKanban';
+import { useAbrirWhatsApp } from './useAbrirWhatsApp';
 import { EscolhaResponsabilidade } from '../EscolhaResponsabilidade';
 import { FiltroDoEndereco } from '../FiltroDoEndereco';
 import { CamposDePeriodo, UmaOpcao } from '../SeletoresDeFiltro';
@@ -46,6 +48,8 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
+import { IconeBotao } from '../../ui/IconeBotao';
+import { iconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { Selo } from '../../ui/Selo';
 import { Tabela } from '../../ui/Tabela';
 import { Tela } from '../../ui/Tela';
@@ -53,6 +57,8 @@ import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 
 const TAMANHO_PAGINA = 30;
+/** Abaixo disto as inscrições da Lista viram cartões e o WhatsApp rápido da linha sai (no celular ele fica no detalhe). */
+const LARGURA_DA_TABELA = 760;
 
 type Visao = 'lista' | 'kanban' | 'indicadores';
 const VISOES: { valor: Visao; rotulo: string }[] = [
@@ -96,6 +102,8 @@ export function TelaInteressados({ inscricaoInicial }: {
   inscricaoInicial?: string;
 } = {}) {
   const { pode, usuario } = useSessao();
+  const { width } = useWindowDimensions();
+  const abrirWhatsApp = useAbrirWhatsApp();
   // `?situacao=NOVA` vem do contador "Interessados novos" do Início; `?meus=true`, do filtro "Meus" de lá. Os mini-cartões
   // do painel trazem `?retornos=ATE_HOJE` (na Lista) e `?visao=kanban&etapas=EM_CONTATO,EM_NEGOCIACAO`; trocar de visão
   // pelas abas leva só a `visao`, então o filtro do endereço sai junto.
@@ -167,6 +175,7 @@ export function TelaInteressados({ inscricaoInicial }: {
   const limparEtapas = () => trocarEndereco({ visao: 'kanban', ...manterEscopo });
   const respostasProntas = atalhoRespostasProntas(pode);
   const podeCadastrar = pode('INSCRICAO_ALTERAR');
+  const dosRetornos = { podeAlterar: podeCadastrar, responsaveis: responsaveis.dados ?? [], aoAbrir: (id: string) => abrir(id), aoMudou: recarregar };
 
   return (
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
@@ -197,12 +206,12 @@ export function TelaInteressados({ inscricaoInicial }: {
             <Vazio titulo="Nenhum retorno para hoje"
               texto={meus ? 'Nenhum retorno seu está atrasado ou marcado para hoje.' : 'Nenhum retorno está atrasado ou marcado para hoje.'} />
           ) : null}
-          <CartaoRetornos retornos={retornosDoFiltro} todos aoAbrir={(id) => abrir(id)} />
+          <CartaoRetornos retornos={retornosDoFiltro} todos {...dosRetornos} />
         </>
       ) : (
         <>
           {etapas ? <FiltroDoEndereco rotulo={rotuloDasEtapas(etapas)} aoLimpar={limparEtapas} /> : null}
-          <CartaoRetornos retornos={retornos.dados} aoAbrir={(id) => abrir(id)} />
+          <CartaoRetornos retornos={retornos.dados} {...dosRetornos} />
           {/* Ordem das listas: busca → filtros (botão "Filtros" com o painel e o "Filtrando:"). */}
           <BarraDeFiltros
             busca={{ valor: buscaDigitada, aoMudar: (t) => { setBuscaDigitada(t); setPagina(0); }, placeholder: 'Nome, e-mail ou WhatsApp' }}
@@ -221,8 +230,13 @@ export function TelaInteressados({ inscricaoInicial }: {
               {dados && dados.itens.length > 0 ? (
                 <Cartao descricao={`${rotuloDoFiltro}: ${dados.total} ${dados.total === 1 ? 'inscrição' : 'inscrições'}. Toque na linha para abrir.`}>
                   <View style={lista.carregando ? estilos.esmaecido : null}>
-                    <Tabela rotulo="Inscrições" larguraMinima={760} linhas={dados.itens} chave={(i) => i.id}
-                      aoTocarLinha={(i) => abrir(i.id)} rotuloDaLinha={(i) => `Abrir inscrição de ${i.nome}`} colunas={[
+                    <Tabela rotulo="Inscrições" larguraMinima={LARGURA_DA_TABELA} linhas={dados.itens} chave={(i) => i.id}
+                      aoTocarLinha={(i) => abrir(i.id)} rotuloDaLinha={(i) => `Abrir inscrição de ${i.nome}`}
+                      fim={width >= LARGURA_DA_TABELA ? (i) => {
+                        const temNumero = !!linkDoWhatsApp(i.whatsapp);
+                        return <IconeBotao Icone={iconeWhatsApp(temNumero)} rotulo={`Abrir WhatsApp de ${i.nome}`} dica="Abrir WhatsApp" aoTocar={() => abrirWhatsApp(i.whatsapp)}
+                          desabilitado={!temNumero} motivo="O número não tem DDD válido." />;
+                      } : undefined} colunas={[
                       // Nome → etapa → próximo retorno → responsável: a etapa logo ao lado do nome (no celular, o primeiro par).
                       { chave: 'nome', titulo: 'Nome', flex: 1.4, principal: true, render: (i) => <Texto variante="bloco" numberOfLines={2}>{i.nome}</Texto> },
                       { chave: 'situacao', titulo: 'Situação', flex: 1.5, render: (i) => <Situacao inscricao={i} /> },

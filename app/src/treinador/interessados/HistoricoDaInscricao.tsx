@@ -9,6 +9,7 @@ import {
   categoriaDoHistorico,
   type CategoriaDoHistorico,
   historicoDaInscricao,
+  type ItemDoHistorico,
   LIMITES_INSCRICAO,
   ROTULO_DA_CATEGORIA,
 } from '../../dominio/inscricoes';
@@ -25,6 +26,8 @@ import { Texto } from '../../ui/Texto';
 
 /** Quantos itens o histórico mostra antes de "Ver tudo". */
 const ITENS_INICIAIS = 8;
+/** Quantos aparecem embaixo da nova nota, na aba Atendimento. */
+const RECENTES = 3;
 const MARCA = 28;
 const SOBRE_O_HISTORICO = ['Só a equipe vê.', 'Fica guardado junto com a inscrição.'] as const;
 
@@ -34,33 +37,24 @@ const ICONES: Record<CategoriaDoHistorico, LucideIcon> = {
 };
 
 /**
- * Histórico do atendimento em linha do tempo: a caixa "Nova nota" em cima e, do mais novo ao mais antigo, eventos (etapa,
- * pagamento, responsável, inscrição recebida, proposta, retornos, mensagens preparadas) e notas, cada um com ícone,
- * rótulo do tipo, quem e quando. A cor só reforça o tipo (ícone e rótulo dizem o mesmo). "Mensagem preparada" quer dizer
- * copiada ou WhatsApp aberto, nunca enviada. O rascunho da nota é da folha (não some ao salvar o andamento). Notas nunca
- * vão a log.
+ * Aba Atendimento: a caixa "Nova nota" e o que aconteceu por último, com o caminho para o histórico completo. O rascunho da
+ * nota é da folha (não some ao salvar o andamento). Notas nunca vão a log.
  */
-export function HistoricoDaInscricao({ dados, podeAlterar, nota, aoMudarNota, aoAcrescentar, acrescentando, preencher }: {
+export function NotasDaInscricao({ dados, podeAlterar, nota, aoMudarNota, aoAcrescentar, acrescentando, aoVerTudo, preencher }: {
   dados: InscricaoDetalhe;
   podeAlterar: boolean;
   nota: string;
   aoMudarNota: (texto: string) => void;
   aoAcrescentar: () => void;
   acrescentando: boolean;
+  aoVerTudo: () => void;
   /** Último cartão da coluna: estica até a base dela. */
   preencher?: boolean;
 }) {
-  const { cores, identificacao } = useTema();
-  const [tudo, setTudo] = useState(false);
   const itens = historicoDaInscricao(dados.eventos, dados.notas);
-  const visiveis = tudo ? itens : itens.slice(0, ITENS_INICIAIS);
-  const corDe: Record<CategoriaDoHistorico, string> = {
-    inscricao: identificacao.INDIGO.cor, etapa: identificacao.AZUL.cor, pagamento: cores.sucesso, responsavel: identificacao.VIOLETA.cor,
-    nota: identificacao.CIANO.cor, aceite: cores.sucesso, encerramento: cores.textoSuave, atendimento: cores.textoSuave,
-  };
   const semTexto = !nota.trim();
   return (
-    <Cartao titulo="Histórico e notas" nivel={3} preencher={preencher} style={preencher ? ESTICAR : undefined}
+    <Cartao titulo="Notas e últimas atividades" nivel={3} preencher={preencher} style={preencher ? ESTICAR : undefined}
       aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o histórico" texto={SOBRE_O_HISTORICO.join(' ')} itens={comIcones(SOBRE_O_HISTORICO, [Lock, Archive])} />}>
       {podeAlterar ? (
         <View style={estilos.novaNota}>
@@ -82,37 +76,67 @@ export function HistoricoDaInscricao({ dados, podeAlterar, nota, aoMudarNota, ao
           </View>
         </View>
       ) : null}
-      {itens.length === 0 ? <Texto variante="suave">Nada registrado ainda.</Texto> : null}
-      <View role="list" accessibilityLabel="Linha do tempo do atendimento">
-        {visiveis.map((item, i) => {
-          const categoria = categoriaDoHistorico(item);
-          const Icone = ICONES[categoria];
-          const cor = corDe[categoria];
-          const ultimo = i === visiveis.length - 1;
-          return (
-            <View key={`${item.tipo}:${item.id}`} role="listitem" style={estilos.item} testID={`historico-${item.tipo}`}>
-              <View style={estilos.trilho}>
-                <View style={[estilos.marca, { borderColor: cor, backgroundColor: cores.superficie2 }]}>
-                  <Icone size={14} color={cor} aria-hidden />
-                </View>
-                {!ultimo ? <View style={[estilos.fio, { backgroundColor: cores.divisor }]} /> : null}
-              </View>
-              <View style={[estilos.corpo, !ultimo && estilos.corpoComFolga]}>
-                <Texto variante="pequeno">
-                  {ROTULO_DA_CATEGORIA[categoria]} · {autorDoHistorico(item)} · {dataHoraParaTela(item.quando)}
-                </Texto>
-                <Texto selectable>{item.texto}</Texto>
-              </View>
-            </View>
-          );
-        })}
-      </View>
+      <LinhaDoTempo rotulo="Últimas atividades" itens={itens.slice(0, RECENTES)} />
+      {itens.length > RECENTES ? (
+        <LinhaDeAcoes><Botao rotulo="Ver histórico completo" tipo="fantasma" aoTocar={aoVerTudo} /></LinhaDeAcoes>
+      ) : null}
+    </Cartao>
+  );
+}
+
+/** Histórico inteiro do atendimento, na aba "Proposta e histórico": eventos e notas, do mais novo ao mais antigo. */
+export function HistoricoDaInscricao({ dados, preencher }: { dados: InscricaoDetalhe; preencher?: boolean }) {
+  const [tudo, setTudo] = useState(false);
+  const itens = historicoDaInscricao(dados.eventos, dados.notas);
+  return (
+    <Cartao titulo="Histórico e notas" nivel={3} preencher={preencher} style={preencher ? ESTICAR : undefined}>
+      <LinhaDoTempo rotulo="Linha do tempo do atendimento" itens={tudo ? itens : itens.slice(0, ITENS_INICIAIS)} />
       {itens.length > ITENS_INICIAIS ? (
         <LinhaDeAcoes>
           <Botao rotulo={tudo ? 'Mostrar menos' : `Ver tudo (${itens.length})`} tipo="fantasma" aoTocar={() => setTudo(!tudo)} />
         </LinhaDeAcoes>
       ) : null}
     </Cartao>
+  );
+}
+
+/**
+ * Eventos (etapa, pagamento, responsável, inscrição recebida, proposta, retornos, mensagens preparadas) e notas, cada um com
+ * ícone, rótulo do tipo, quem e quando. A cor só reforça o tipo (ícone e rótulo dizem o mesmo). "Mensagem preparada" quer
+ * dizer copiada ou WhatsApp aberto, nunca enviada.
+ */
+function LinhaDoTempo({ rotulo, itens }: { rotulo: string; itens: ItemDoHistorico[] }) {
+  const { cores, identificacao } = useTema();
+  const corDe: Record<CategoriaDoHistorico, string> = {
+    inscricao: identificacao.INDIGO.cor, etapa: identificacao.AZUL.cor, pagamento: cores.sucesso, responsavel: identificacao.VIOLETA.cor,
+    nota: identificacao.CIANO.cor, aceite: cores.sucesso, encerramento: cores.textoSuave, atendimento: cores.textoSuave,
+  };
+  if (itens.length === 0) return <Texto variante="suave">Nada registrado ainda.</Texto>;
+  return (
+    <View role="list" accessibilityLabel={rotulo}>
+      {itens.map((item, i) => {
+        const categoria = categoriaDoHistorico(item);
+        const Icone = ICONES[categoria];
+        const cor = corDe[categoria];
+        const ultimo = i === itens.length - 1;
+        return (
+          <View key={`${item.tipo}:${item.id}`} role="listitem" style={estilos.item} testID={`historico-${item.tipo}`}>
+            <View style={estilos.trilho}>
+              <View style={[estilos.marca, { borderColor: cor, backgroundColor: cores.superficie2 }]}>
+                <Icone size={14} color={cor} aria-hidden />
+              </View>
+              {!ultimo ? <View style={[estilos.fio, { backgroundColor: cores.divisor }]} /> : null}
+            </View>
+            <View style={[estilos.corpo, !ultimo && estilos.corpoComFolga]}>
+              <Texto variante="pequeno">
+                {ROTULO_DA_CATEGORIA[categoria]} · {autorDoHistorico(item)} · {dataHoraParaTela(item.quando)}
+              </Texto>
+              <Texto selectable>{item.texto}</Texto>
+            </View>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 

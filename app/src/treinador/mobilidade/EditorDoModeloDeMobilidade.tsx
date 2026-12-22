@@ -26,7 +26,7 @@ import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { BotaoDeEstadoDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
 import { TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
 import { TopoDoModelo } from '../plano/TopoModelo';
-import { FolhaColarMobilidade } from './FolhaColarMobilidade';
+import { FolhaTrazerMobilidade } from './FolhaTrazerMobilidade';
 import { focarCampoDaMobilidade } from './irAoCampoDaMobilidade';
 import { EditorDaMobilidade } from './EditorDaMobilidade';
 import { LinhaDoSobreOModelo } from './SobreAMobilidade';
@@ -59,8 +59,8 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
   const [pedidoDoNome, setPedidoDoNome] = useState(0);
   const [sobreAberto, setSobreAberto] = useState(false);
   const [irPara, setIrPara] = useState<{ uids: string[]; vez: number } | null>(null);
-  // Colar mobilidade (11/12): sem histórico aqui, o Desfazer é a faixa logo acima das seções, como no plano do aluno.
-  const [colando, setColando] = useState(false);
+  // "Trazer pronto": o Desfazer é a faixa logo acima das seções, como no plano do aluno.
+  const [trazendo, setTrazendo] = useState(false);
   const [desfazer, setDesfazer] = useState<Desfazer<ConteudoMobilidade> | null>(null);
   useGuardaDeSaida(pendente);
   const { avisar } = useAviso();
@@ -126,7 +126,7 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
     rotulo: historico.antes.length ? 'Alteração' : null, aoDesfazer: desfazerUm,
     rotuloRefazer: historico.depois.length ? 'Alteração' : null, aoRefazer: refazerUm,
   };
-  const topo = (comCabecalho: boolean) => <TopoDoModelo {...acoes} validacao={validacao} desfazer={desfazerDoModelo} cabecalho={comCabecalho ? doModelo : undefined} />;
+  const topo = (comCabecalho: boolean) => <TopoDoModelo {...acoes} previa={() => ({ tipo: 'mobilidade', conteudo: mob })} validacao={validacao} desfazer={desfazerDoModelo} cabecalho={comCabecalho ? doModelo : undefined} />;
   return (
     <TelaDoEditor colunas tresDesde="larga" cabecalhoRola
       cabecalho={cabecalhoUnico ? topo(true) : <Cabecalho {...doModelo} />}
@@ -141,18 +141,17 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
         resumo={resumoDoSobre(nome, mob.orientacoes)} nome={nome} descricao={descricao} maximoDaDescricao={LIMITE_DESCRICAO_DO_MODELO} erroDoNome={erroDoNome} focarNome={pedidoDoNome > 0}
         orientacoes={{ valor: mob.orientacoes, aoMudar: (orientacoes) => mudar({ ...mob, orientacoes }) }}
         aoMudarNome={(v) => { setNome(v); setPendente(true); }} aoMudarDescricao={(v) => { setDescricao(v); setPendente(true); }} />
-      <EditorDaMobilidade conteudo={mob} aoMudar={mudar} irPara={irPara} aoColar={() => setColando(true)} />
-      {colando ? (
-        <FolhaColarMobilidade
+      <EditorDaMobilidade conteudo={mob} aoMudar={mudar} irPara={irPara} aoTrazer={() => setTrazendo(true)} />
+      {trazendo ? (
+        <FolhaTrazerMobilidade
           conteudo={mob}
-          aoFechar={() => setColando(false)}
+          aoFechar={() => setTrazendo(false)}
           aoTrazer={(lidas) => {
             if (lidas.length === 0) return;
-            setColando(false);
-            setDesfazer({ rotulo: 'Mobilidade colada trazida para o editor.', conteudo: mob });
+            setTrazendo(false);
+            setDesfazer({ rotulo: `Mobilidade trazida: ${textoDoResumo({ secoes: lidas.length, itens: lidas.reduce((n, s) => n + s.itens.length, 0) })}.`, conteudo: mob });
             mudar(trazerMobilidadeParaOEditor(mob, lidas));
             setIrPara((p) => ({ uids: [lidas[0].uid], vez: (p?.vez ?? 0) + 1 }));
-            avisar(`Mobilidade trazida: ${textoDoResumo({ secoes: lidas.length, itens: lidas.reduce((n, s) => n + s.itens.length, 0) })}. Confira e salve o modelo.`, 'sucesso');
           }}
         />
       ) : null}

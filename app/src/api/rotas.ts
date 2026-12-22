@@ -113,6 +113,7 @@ import type {
 import type {
   Atualizacao,
   AtualizacaoDaLista,
+  OrdemDasAtualizacoes,
   PaginaDeAtualizacoes,
   ItemDeAtualizacao,
   OcorrenciaDaPasta,
@@ -614,15 +615,17 @@ export const listarAtualizacoes = (
   return requisicao<AtualizacaoDaLista[]>(`/atualizacoes?${q.toString()}`);
 };
 export const TAMANHO_DA_PAGINA_DE_ATUALIZACOES = 30;
-/** Uma página da lista (`GET /atualizacoes/pagina`): na ordem da tela (mais antiga primeiro), com o total da situação e dos filtros. */
+/** Uma página da lista (`GET /atualizacoes/pagina`): na `ordem` pedida (sem ela, pela data da atualização), com o total da situação e dos filtros. */
 export const listarAtualizacoesPagina = (
   situacao: SituacaoAtualizacao,
   pagina: number,
   meus = false,
   filtro: FiltroAtualizacoes = {},
+  ordem?: OrdemDasAtualizacoes,
 ) => {
   const q = filtroDeAtualizacoes(meus, filtro, {
     situacao,
+    ...(ordem ? { ordem } : {}),
     pagina: String(pagina),
     tamanho: String(TAMANHO_DA_PAGINA_DE_ATUALIZACOES),
   });
@@ -2041,6 +2044,8 @@ export const baixarImagemDoExercicioDoAluno = (id: string) =>
     limiteMs: 30000,
   });
 
+/** Objetivos já escritos nas dietas da consultoria, os mais usados primeiro: sugestão do campo Objetivo. */
+export const objetivosDeDieta = () => requisicao<string[]>("/objetivos-de-dieta");
 export const listarAlimentos = (
   texto?: string,
   tipo?: "ALIMENTO" | "SUPLEMENTO",

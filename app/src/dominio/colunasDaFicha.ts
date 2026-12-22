@@ -120,46 +120,25 @@ export const colunaUnica = (colunas: readonly ColunaDaAbaDados[] | null, editand
 export const tetoDaColunaUnica = (largura: number, vao: number): number =>
   (PROPORCAO_DAS_COLUNAS.esquerda / (PROPORCAO_DAS_COLUNAS.esquerda + PROPORCAO_DAS_COLUNAS.direita)) * (largura - vao);
 
-/** Medida de uma coluna do formulário dos Dados: `flex` (proporção da linha) ou `largura` fixa em px. */
-export type MedidaDaColuna = { flex: number } | { largura: number };
-
 /**
- * As duas colunas do formulário de edição dos Dados (`FormAluno`: 1 e 2 | 3 e 4) com o vão no mesmo x do vão da leitura
- * (Gustavo, 26/11: "a divisória do meio alinhada entre edição e leitura"; antes o formulário dividia ao meio). Em duas
- * colunas, as proporções da leitura (3:2) na mesma largura e com o mesmo vão. Em três, o formulário continua no teto do
- * editor de campos (4.10): a esquerda tem a largura da 1ª coluna da leitura (Identificação e Contato ficam no lugar) e a
- * direita, o resto do teto. `largura` é a da aba (a medida, já no teto dela); na compacta (`null`), o formulário quebra sozinho.
+ * As proporções das duas colunas do formulário de edição dos Dados (`FormAluno`: Identificação e Contato | Acompanhamento e
+ * Objetivo; as Redes vão embaixo das duas, 21/12). Em duas colunas, as da leitura (3:2), com a divisória do meio no mesmo x
+ * (Gustavo, 26/11); em três (2560 e 3440), metade e metade na largura da aba. Na compacta (`null`), o formulário quebra sozinho.
  */
-export function colunasDoFormulario(colunas: readonly ColunaDaAbaDados[] | null, largura: number, vao: number): readonly [MedidaDaColuna, MedidaDaColuna] | null {
+export function colunasDoFormulario(colunas: readonly ColunaDaAbaDados[] | null): readonly [number, number] | null {
   if (!colunas) return null;
-  if (colunas.length === 2) return [{ flex: colunas[0].proporcao }, { flex: colunas[1].proporcao }];
-  // A conta do flex com o `maxWidth` de cada coluna: a do meio (1,2) é a primeira a bater no teto e as outras dividem o resto.
-  const [p0, p1, p2] = colunas.map((c) => c.proporcao);
-  const livre = largura - 2 * vao;
-  const meio = Math.min(LARGURA_EDITOR_DE_CAMPOS, (livre * p1) / (p0 + p1 + p2));
-  return [{ largura: Math.min(LARGURA_EDITOR_DE_CAMPOS, ((livre - meio) * p0) / (p0 + p2)) }, { flex: 1 }];
+  return colunas.length === 2 ? [colunas[0].proporcao, colunas[1].proporcao] : [1, 1];
 }
 
-/**
- * Como o formulário de edição dos Dados arruma os cinco cartões (Identificação, Contato e endereço, Redes sociais | Configuração
- * do acompanhamento, Objetivo e observações): em `colunas` (o de sempre: 1, 2 e as redes à esquerda, 3 e 4 à direita, nas
- * medidas da leitura) ou, com a aba larga o bastante para as três colunas da leitura (2560 e 3440), em linhas de cartões da
- * mesma altura que ocupam a largura toda: `duasLinhas` (três em cima, dois embaixo) e, quando cabem cinco de
- * `CARTAO_MINIMO_DO_FORMULARIO`, `umaLinha`.
- */
-export type ArranjoDoFormulario = 'colunas' | 'duasLinhas' | 'umaLinha';
-/** Largura mínima de um cartão do formulário na linha: cabe o endereço com número e complemento lado a lado. */
-export const CARTAO_MINIMO_DO_FORMULARIO = 480;
+/** Cartão mais estreito do formulário em linha: cabe a grade do endereço (`GRADE_A_PARTIR_DE`, 680) com o recuo do cartão. */
+export const CARTAO_MINIMO_DO_FORMULARIO = 720;
 
 /**
- * O arranjo do formulário de edição dos Dados (08/12, regra "sem faixa vazia"): com a aba em três colunas o formulário parava no
- * teto do editor de campos (1400) e o resto da tela ficava vazio (mais da metade em 3440). Agora ele ocupa a largura da aba em
- * linhas de cartões; em duas colunas e na compacta nada muda. `largura`: a da aba (a medida, já no teto dela).
+ * Os quatro cartões do formulário lado a lado (3440): só quando cada um cabe em `CARTAO_MINIMO_DO_FORMULARIO`, para o campo
+ * não esticar por ~1500 px. Senão, as duas colunas. `largura`: a da aba (a medida, já no teto dela).
  */
-export function arranjoDoFormulario(colunas: readonly ColunaDaAbaDados[] | null, largura: number, vao: number): ArranjoDoFormulario {
-  if (colunas?.length !== 3) return 'colunas';
-  return largura >= 5 * CARTAO_MINIMO_DO_FORMULARIO + 4 * vao ? 'umaLinha' : 'duasLinhas';
-}
+export const formularioEmLinha = (colunas: readonly ColunaDaAbaDados[] | null, largura: number, vao: number): boolean =>
+  colunas?.length === 3 && largura >= 4 * CARTAO_MINIMO_DO_FORMULARIO + 3 * vao;
 
 /** Os blocos que vão abaixo das colunas, na largura toda delas: só os que a aba mostra; numa coluna, nenhum (a ordem é a de `ordemNumaColuna`). */
 export const abaixoDasColunas = (colunas: readonly ColunaDaAbaDados[] | null, blocos: readonly BlocoDaFicha[]): BlocoDaAbaDados[] =>
@@ -244,21 +223,3 @@ export function pecaQueEstica(coluna: ColunaDaAbaDados, editando: boolean, temSe
   if (editando) return null;
   return [...coluna.secoes].reverse().find(temSecao) ?? null;
 }
-
-/**
- * Onde vão as Redes sociais no formulário de edição (`FormAluno`, 09/12, regra "sem faixa vazia embaixo das colunas"):
- * - `contato`: logo depois do Contato. Em linhas de cartões (aba em três colunas) e na ficha em duas colunas com o Objetivo,
- *   como na leitura.
- * - `segunda`: na segunda coluna, entre o Acompanhamento e o Objetivo, nas colunas que dividem a largura e descem (Novo aluno
- *   e faixa compacta).
- * - `abaixo`: na largura toda, embaixo das duas colunas (como as Lesões na leitura). Ficha em duas colunas sem o Objetivo (sem
- *   dado sensível): Identificação e Contato quase empatam com o Acompanhamento; com as Redes na primeira ela passava 170 a 260
- *   px, e na segunda o Contato (só e-mail e telefone) esticava outro tanto vazio.
- */
-export type LugarDasRedes = 'contato' | 'segunda' | 'abaixo';
-export function lugarDasRedes(arranjo: ArranjoDoFormulario, medidasDaLeitura: boolean, comObjetivo: boolean): LugarDasRedes {
-  if (arranjo !== 'colunas') return 'contato';
-  if (!medidasDaLeitura) return 'segunda';
-  return comObjetivo ? 'contato' : 'abaixo';
-}
-
