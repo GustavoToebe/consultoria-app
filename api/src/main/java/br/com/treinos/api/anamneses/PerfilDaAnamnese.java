@@ -12,6 +12,7 @@ import br.com.treinos.api.alunos.dto.AlunoDtos.Endereco;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.execucao.PesoService;
 import br.com.treinos.api.execucao.RegistroPeso;
 import br.com.treinos.api.execucao.RegistroPesoRepository;
 import br.com.treinos.api.questionarios.DestinoNoPerfil;
@@ -182,7 +183,15 @@ public class PerfilDaAnamnese {
         JsonNode valor = json.readTree(p.getValor());
         switch (p.getDestino()) {
             case OBJETIVO -> aluno.alterarObjetivo(valor.path("texto").asString());
-            case PESO -> gravarPeso(aluno.getId(), LocalDate.parse(valor.path("data").asString()), valor.path("pesoKg").decimalValue(), usuarioId);
+            case PESO -> {
+                LocalDate data = LocalDate.parse(valor.path("data").asString());
+                // O peso que o aluno informou no dia não é trocado pela equipe: a alteração segue pendente (dá para descartar).
+                if (pesos.findByAlunoIdAndData(aluno.getId(), data)
+                        .filter(r -> r.registradoPeloAluno(aluno.getUsuarioId())).isPresent()) {
+                    throw PesoService.pesoDoAluno();
+                }
+                gravarPeso(aluno.getId(), data, valor.path("pesoKg").decimalValue(), usuarioId);
+            }
             case CPF -> aplicarCpf(aluno, valor.path("texto").asString());
             case TELEFONE -> aplicarTelefone(aluno, valor.path("texto").asString());
             case ENDERECO -> aluno.alterarEndereco(enderecoDoJson(valor.path("endereco")));

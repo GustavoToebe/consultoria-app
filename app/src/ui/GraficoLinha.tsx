@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'r
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgTexto } from 'react-native-svg';
 
 import { faixasSobrePontos, type FaixaDoGrafico } from '../dominio/cicloMenstrual';
-import { caminhoReto, caminhoSuave, fracaoNoEixo, marcasDaEscala, marcasDoEixo } from '../dominio/grafico';
+import { caminhoReto, caminhoSuave, fracaoNoEixo, marcasDaEscala, marcasDoEixo, marcasDoPasso, rotulosQueCabem } from '../dominio/grafico';
 import { escalar, fatorDoGrafico } from '../dominio/preferencias';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
@@ -102,13 +102,13 @@ const LINHA_B_POR_CIMA = 2;
 export function GraficoLinha({
   pontos, unidade, descricao, semUltimo, faixas, escala, cor, larguraInicial = 0,
   segmentos = 'suaves', semArea, serieB, rotuloA, textoDaDica, faladoDaDica, corDoPonto, legendaDaEscala, destacarUltimo, deslocamentoDoPonto,
-  estiloDaSerieB = 'tracejada', legendaNoTopo, aoLadoDaLegenda,
+  estiloDaSerieB = 'tracejada', legendaNoTopo, aoLadoDaLegenda, rotuloDoPonto, linhasNaData,
 }: {
   pontos: PontoGrafico[]; unidade: string; descricao: string; semUltimo?: boolean; faixas?: FaixaDoGrafico[];
   /** Cor da série (curva, área e pontos), com contraste de 3:1 sobre a superfície do cartão. Sem ela, a cor do texto. */
   cor?: string;
-  /** Escala fixa (a NOTA de 1 a 5, por exemplo): o eixo vai do mínimo ao máximo dela, com as duas pontas marcadas. Sem ela, o eixo se ajusta aos pontos. */
-  escala?: { min: number; max: number };
+  /** Escala fixa (a NOTA de 1 a 5, por exemplo): o eixo vai do mínimo ao máximo dela, com as duas pontas marcadas. Com `passo` (`escalaRedonda`), uma marca a cada passo. Sem ela, o eixo se ajusta aos pontos. */
+  escala?: { min: number; max: number; passo?: number };
   /** Largura inicial (útil para testes ou renderização direta). */
   larguraInicial?: number;
   /** `retos` liga os pontos por segmentos retos, sem sugerir valores entre as datas medidas. */
@@ -144,14 +144,25 @@ export function GraficoLinha({
   legendaNoTopo?: boolean | 'direita';
   /** Só com `legendaNoTopo="direita"`: peça pequena (um selo) antes da legenda, na mesma linha. */
   aoLadoDaLegenda?: ReactNode;
+  /**
+   * Texto escrito em cima do ponto da série principal ("35 kg × 12"), também o nome do ponto no leitor de tela, com uma `marca` entre os dois (o 🏆 do recorde). Só os que cabem
+   * sem se tocar aparecem (`rotulosQueCabem`); a `marca` fica sempre, e o balão e a tabela têm todos.
+   */
+  rotuloDoPonto?: (ponto: PontoGrafico, indice: number) => { texto: string; marca?: string };
+  /** Linhas verticais finas numa data dentro do gráfico (a pasta que mudou). Só com data em todo ponto; quem chama diz em texto o que são. */
+  linhasNaData?: readonly { data: string }[];
 }) {
   const { cores, fatorTexto } = useTema();
   const linha = cor ?? cores.texto;
   // Os rótulos do eixo acompanham o tamanho do texto, sem descer de 11 px (Pequeno); margens e altura crescem junto para não cortar.
   const fatorEixo = fatorDoGrafico(fatorTexto);
   const fonte = escalar(11, fatorEixo);
-  const MARGEM = { ...MARGEM_BASE, base: escalar(MARGEM_BASE.base, fatorEixo), esq: escalar(MARGEM_BASE.esq, fatorEixo) };
-  const ALTURA = ALTURA_BASE + (MARGEM.base - MARGEM_BASE.base);
+  const rotulos = rotuloDoPonto ? pontos.map(rotuloDoPonto) : [];
+  // Em cima do ponto, uma linha para a `marca` e outra para o texto: a margem do topo cresce para o ponto mais alto não cortar.
+  const linhaDoRotulo = fonte + 4;
+  const linhasDeRotulo = rotulos.some((r) => r.marca) ? 2 : rotulos.length ? 1 : 0;
+  const MARGEM = { ...MARGEM_BASE, topo: MARGEM_BASE.topo + linhasDeRotulo * linhaDoRotulo, base: escalar(MARGEM_BASE.base, fatorEixo), esq: escalar(MARGEM_BASE.esq, fatorEixo) };
+  const ALTURA = ALTURA_BASE + (MARGEM.base - MARGEM_BASE.base) + (MARGEM.topo - MARGEM_BASE.topo);
   const [largura, setLargura] = useState(larguraInicial);
   const [ativo, setAtivo] = useState<string | null>(null);
   const [medida, setMedida] = useState<{ texto: string; altura: number } | null>(null);
@@ -179,7 +190,7 @@ export function GraficoLinha({
   // Só o marcador e o alvo de toque se afastam; a linha e o eixo continuam na data.
   const xDoMarcador = (s: QualSerie, i: number) => xDe(s, i) + (deslocamentoDoPonto?.(s, i) ?? 0);
   const y = (v: number) => MARGEM.topo + (1 - (v - min) / (max - min)) * areaH;
-  const marcas = escala || legendaDaEscala !== undefined ? marcasDaEscala(min, max) : marcasDoEixo(min, max);
+  const marcas = escala?.passo ? marcasDoPasso(min, max, escala.passo) : escala || legendaDaEscala !== undefined ? marcasDaEscala(min, max) : marcasDoEixo(min, max);
   const tracar = segmentos === 'retos' ? caminhoReto : caminhoSuave;
   const curva = tracar(pontos.map((p, i) => ({ x: x(i), y: y(p.valor) })));
   const curvaB = tracar(pontosB.map((p, i) => ({ x: xDe('B', i), y: y(p.valor) })));
@@ -187,6 +198,14 @@ export function GraficoLinha({
   const meio = pontos.length <= 1 ? 12 : Math.abs(x(1) - x(0)) / 2;
   const formato = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
   const rotuloDaSerie = (s: QualSerie) => (pontosB.length === 0 ? undefined : s === 'A' ? rotuloA : serieB?.rotulo);
+
+  const doisTempos = pontos.length > 1 && pontos.every((p) => p.data) ? [pontos[0].data as string, pontos[pontos.length - 1].data as string].map((d) => Date.parse(d)) : null;
+  const xDaData = (data: string) => (doisTempos ? x(0) + ((Date.parse(data) - doisTempos[0]) / (doisTempos[1] - doisTempos[0])) * (x(pontos.length - 1) - x(0)) : 0);
+  const yDaMarca = (i: number) => y(pontos[i].valor) - 10;
+  const yDoTexto = (i: number) => yDaMarca(i) - (rotulos[i].marca ? linhaDoRotulo : 0);
+  // shortcut: largura do texto estimada (0,58 da fonte por letra), trocar por medida se algum rótulo encostar.
+  const centrosDosRotulos = rotulosQueCabem(rotulos.map((t, i) => ({ x: x(i), largura: t.texto.length * fonte * 0.58, y: yDoTexto(i) })), MARGEM.esq, w, 6,
+    rotulos.flatMap((t, i) => (t.marca ? [{ x: x(i), y: yDaMarca(i) }] : [])), fonte);
 
   // Datas do eixo: as da série principal; com duas séries, a união (uma data que só a B tem também aparece).
   const datasDoEixo = pontosB.length === 0
@@ -345,8 +364,20 @@ export function GraficoLinha({
                   strokeDasharray="3 3"
                 />
               ) : null}
+              {doisTempos ? linhasNaData?.map((l) => (
+                <Line key={`v${l.data}`} x1={xDaData(l.data)} x2={xDaData(l.data)} y1={MARGEM.topo} y2={ALTURA - MARGEM.base} stroke={cores.textoSuave} strokeWidth={1} />
+              )) : null}
               {pontos.map((p, i) => circulo('A', i, p, xDoMarcador('A', i), pontos.length))}
               {pontosB.map((p, i) => circulo('B', i, p, xDoMarcador('B', i), pontosB.length))}
+              {rotulos.map((t, i) => {
+                const centro = centrosDosRotulos[i];
+                return (
+                  <G key={`p${i}`}>
+                    {t.marca ? <SvgTexto x={x(i)} y={yDaMarca(i)} fontSize={fonte} fill={cores.texto} textAnchor="middle">{t.marca}</SvgTexto> : null}
+                    {centro === null ? null : <SvgTexto x={centro} y={yDoTexto(i)} fontSize={fonte} fill={cores.texto} textAnchor="middle">{t.texto}</SvgTexto>}
+                  </G>
+                );
+              })}
               {datasDoEixo.map((d, i) =>
                 i % passoRotulo === 0 || i === datasDoEixo.length - 1 ? (
                   <SvgTexto key={`r${i}`} x={d.x} y={ALTURA - 6} fontSize={fonte} fill={cores.textoSuave} textAnchor="middle">
@@ -361,7 +392,7 @@ export function GraficoLinha({
               key={`alvo-${a.serie}${a.p.rotulo}${a.i}`}
               ref={(no) => { alvosNaTela.current[a.chave] = no as { focus?: () => void } | null; }}
               accessibilityRole="button"
-              accessibilityLabel={`${rotuloDaSerie(a.serie) ? `${rotuloDaSerie(a.serie)}, ` : ''}${a.p.rotulo}: ${formato(a.p.valor)} ${unidade}`}
+              accessibilityLabel={`${rotuloDaSerie(a.serie) ? `${rotuloDaSerie(a.serie)}, ` : ''}${a.p.rotulo}: ${(a.serie === 'A' && rotulos[a.i]?.texto) || `${formato(a.p.valor)} ${unidade}`}`}
               accessibilityState={{ selected: ativo === a.chave }}
               {...({ onKeyDown: teclar(posicao), ...(Platform.OS === 'web' ? { tabIndex: a.chave === paradaDoTab ? 0 : -1 } : null) } as object)}
               onHoverIn={() => setAtivo(a.chave)}

@@ -1638,6 +1638,8 @@ export interface RegistroPeso {
   pesoKg: number;
   variacao: number | null;
   observacao: string | null;
+  /** O próprio aluno informou (na atualização ou na anamnese): a equipe vê e não muda. */
+  registradoPeloAluno?: boolean;
   /** Meta efetiva do aluno (a dele ou a da consultoria), igual em todos os itens; ausente = sem cor. */
   metaDoPeso?: MetaDoPeso;
 }

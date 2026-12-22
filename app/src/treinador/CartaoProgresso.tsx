@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
-import { execucoesDoAluno, historicoAluno, listarExercicios, notasDeExercicioDoAlunoParaTreinador, placasDoAlunoParaTreinador } from '../api/rotas';
-import type { PlacasDoExercicio } from '../api/tipos';
+import { historicoAluno } from '../api/rotas';
 import { hojeEmBrasilia } from '../dominio/financeiro';
 import { somarDias } from '../dominio/formatos';
 import { PERIODO_DO_PROGRESSO, rotuloDosExerciciosDoProgresso } from '../dominio/historicoDoAluno';
@@ -29,11 +28,8 @@ import { Folha } from '../ui/Folha';
 import { SelecaoMultipla } from '../ui/SelecaoMultipla';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
-import { useSessao } from '../sessao/SessaoProvider';
-import { seriesDeTrabalhoPorData } from './placasNaFicha';
 import { ProgressoDoExercicio } from './ProgressoDoExercicio';
 import { normalizar } from './treino/FolhaBiblioteca';
-import { useCarregarDaFicha } from './cacheDaFicha';
 
 /** Largura do cartão a partir da qual os blocos ficam em duas colunas (abaixo disso o gráfico fica apertado). */
 const LARGURA_DUAS_COLUNAS = 760;
@@ -44,13 +40,13 @@ const DIAS_DA_LISTA = 364;
 const TODOS = 'todos';
 
 /**
- * Progresso por exercício na ficha do aluno (fora das pastas): os exercícios se escolhem numa folha (busca, filtro de grupo
+ * Progresso por exercício no Histórico do aluno (a ficha do treinador tem `evolucao/ProgressoPorExercicio` desde 22/12): os
+ * exercícios se escolhem numa folha (busca, filtro de grupo
  * muscular e caixas de seleção, até `LIMITE_PROGRESSO` de uma vez); o grupo é a etapa "Filtros de progresso" da mesma
  * folha (`ui/EtapaDeFiltros`), que só muda a lista visível e nunca as marcações. Cada marcado vira um bloco com o histórico
  * completo do aluno, de todas as pastas. Com o cartão largo (a partir de 760 px, medido nele e não na janela) os blocos ficam em duas colunas.
  */
-/** `esticar`: o último de uma pilha da Evolução da ficha cresce até a base da mais alta (09/12). */
-export function CartaoProgresso({ alunoId, esticar }: { alunoId?: string; esticar?: boolean }) {
+export function CartaoProgresso() {
   const { avisar } = useAviso();
   const { preferencias, escolherPreferencia } = useTema();
   const [larguraDoCartao, setLarguraDoCartao] = useState(0);
@@ -58,19 +54,7 @@ export function CartaoProgresso({ alunoId, esticar }: { alunoId?: string; estica
   const aoMedir = (e: LayoutChangeEvent) => setLarguraDoCartao(e.nativeEvent.layout.width);
   const hoje = hojeEmBrasilia();
   const de = somarDias(hoje, -DIAS_DA_LISTA);
-  const { dados: dias, erro, recarregar } = useCarregarDaFicha(`exec-progresso:${alunoId ?? 'eu'}:${de}:${hoje}`, () =>
-    alunoId ? execucoesDoAluno(alunoId, de, hoje) : historicoAluno(de, hoje), alunoId !== undefined);
-  // Marcadores de nota (D5), só para o treinador: uma busca para o cartão inteiro. Falhar não mexe no gráfico nem na tabela.
-  // shortcut: notas só do último ano (o limite da rota), como a lista de exercícios; ponto mais antigo fica sem marcador.
-  const notas = useCarregarDaFicha(alunoId ? `notas-progresso:${alunoId}:${de}:${hoje}` : null, () => notasDeExercicioDoAlunoParaTreinador(alunoId!, de, hoje));
-  // Placas por exercício (D6), só para o treinador: uma busca para o cartão; falhar só esconde a linha do peso da placa.
-  const placas = useCarregarDaFicha(alunoId ? `placas:${alunoId}` : null, () => placasDoAlunoParaTreinador(alunoId!));
-  // A modalidade de cada exercício (D20: a escolha de placas só vale em máquina) vem da biblioteca, na mesma busca do editor.
-  // Sem `BIBLIOTECA_LER` nem pede: a modalidade fica desconhecida e a ficha mostra como antes.
-  const { pode } = useSessao();
-  const biblioteca = useCarregar(alunoId && pode('BIBLIOTECA_LER') ? 'biblioteca-exercicios' : null, () => listarExercicios());
-  const mudarPlacas = (p: PlacasDoExercicio) =>
-    placas.definir([...(placas.dados ?? []).filter((x) => x.exercicioId !== p.exercicioId), p], `placas:${alunoId}`);
+  const { dados: dias, erro, recarregar } = useCarregar(`exec-progresso:eu:${de}:${hoje}`, () => historicoAluno(de, hoje));
   const [grupo, setGrupo] = useState(TODOS);
   const [busca, setBusca] = useState('');
   const [escolhendo, setEscolhendo] = useState(false);
@@ -88,14 +72,12 @@ export function CartaoProgresso({ alunoId, esticar }: { alunoId?: string; estica
     novo.delete(valor);
     setEscolhidos(novo);
   };
-  // B6: o cartão não some mais em silêncio. Carregando, erro e vazio dizem o que está acontecendo; o caminho dos gráficos
-  // muda com o papel (sem `alunoId` é o próprio aluno, no Histórico dele).
-  const papel = alunoId ? 'TREINADOR' : 'ALUNO';
+  // B6: o cartão não some mais em silêncio. Carregando, erro e vazio dizem o que está acontecendo.
   // Nasce fechado, como todo cartão recolhível (regra de 18/11).
   const [aberto, setAberto] = useState(false);
   if (!dias) {
     return (
-      <Cartao style={esticar ? estilos.esticar : undefined} cabecalho={<CabecalhoDoProgresso comCorpo />}>
+      <Cartao cabecalho={<CabecalhoDoProgresso comCorpo />}>
         {erro ? (
           erro instanceof ErroApi && erro.semConexao
             ? <Texto variante="suave">Sem conexão: o progresso aparece quando a internet voltar.</Texto>
@@ -107,26 +89,22 @@ export function CartaoProgresso({ alunoId, esticar }: { alunoId?: string; estica
   if (grupos.length === 0) {
     // Vazio compacto (guia de 11/11, pág. 34): a frase vai na faixa, junto do período, e o cartão fica sem corpo.
     return (
-      <Cartao style={esticar ? estilos.esticar : undefined} cabecalho={<CabecalhoDoProgresso
-        descricao={textoDoHistoricoVazio({ temRegistros: totalDeRegistros(cargasPorDivisao(dias)) > 0, graficosLigados: preferencias.graficos, papel, semProgresso: true }) ?? undefined} />}>
+      <Cartao cabecalho={<CabecalhoDoProgresso
+        descricao={textoDoHistoricoVazio({ temRegistros: totalDeRegistros(cargasPorDivisao(dias)) > 0, graficosLigados: preferencias.graficos, papel: 'ALUNO', semProgresso: true }) ?? undefined} />}>
         {null}
       </Cartao>
     );
   }
   const opcoesDoGrupo = [{ valor: TODOS, rotulo: 'Todos' }, ...grupos.map((g) => ({ valor: g, rotulo: g }))];
-  const avisoDosGraficos = textoDoHistoricoVazio({ temRegistros: true, graficosLigados: preferencias.graficos, papel });
+  const avisoDosGraficos = textoDoHistoricoVazio({ temRegistros: true, graficosLigados: preferencias.graficos, papel: 'ALUNO' });
 
   const bloco = (o: (typeof mostrados)[number]) => (
-    <ProgressoDoExercicio key={o.valor} alunoId={alunoId} exercicioId={o.valor} nome={o.rotulo} grupo={o.grupo} aoTirar={() => tirar(o.valor)}
-      notas={notas.dados?.notas}
-      seriesPorData={alunoId ? seriesDeTrabalhoPorData(dias, o.valor) : undefined}
-      placas={placas.dados?.find((p) => p.exercicioId === o.valor)} aoMudarPlacas={mudarPlacas}
-      modalidade={biblioteca.dados?.find((x) => x.id === o.valor)?.modalidade} />
+    <ProgressoDoExercicio key={o.valor} exercicioId={o.valor} nome={o.rotulo} grupo={o.grupo} aoTirar={() => tirar(o.valor)} />
   );
   return (
     <>
-    <View onLayout={aoMedir} style={esticar ? estilos.esticar : undefined}>
-    <Cartao style={esticar ? estilos.esticar : undefined} cabecalho={<CabecalhoDoProgresso aberto={aberto} aoAlternar={() => setAberto((v) => !v)} comCorpo={aberto}
+    <View onLayout={aoMedir}>
+    <Cartao cabecalho={<CabecalhoDoProgresso aberto={aberto} aoAlternar={() => setAberto((v) => !v)} comCorpo={aberto}
       descricao={aberto ? 'Histórico completo de cada exercício, somando todas as pastas.' : undefined}
       exercicios={{ rotulo: rotuloDosExerciciosDoProgresso(mostrados.length), aoTocar: () => setEscolhendo(true) }} />}>
       {aberto ? <>
@@ -233,7 +211,6 @@ function CabecalhoDoProgresso({ aberto = false, aoAlternar, comCorpo = false, de
 }
 
 const estilos = StyleSheet.create({
-  esticar: { flexGrow: 1 },
   colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   coluna: { flex: 1, gap: espaco(3) },
   faixa: { paddingVertical: espaco(1.5), gap: espaco(0.5) },

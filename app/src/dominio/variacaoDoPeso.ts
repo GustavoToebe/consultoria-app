@@ -1,5 +1,5 @@
 import type { RegistroPeso } from '../api/tipos';
-import { dataCurta, numeroParaTela } from './formatos';
+import { dataCurta, dataParaTela, numeroParaTela } from './formatos';
 
 /**
  * Variação do peso para o cartão do aluno e do treinador (A11 da reunião de 30/10: "+1,2 kg" sem dizer contra quando).
@@ -33,7 +33,7 @@ export interface VariacaoDoPeso {
   /** Com sinal sempre explícito e as mesmas casas da tela (`textoDaDiferenca`): "+1,2 kg", "+1,0 kg", "−0,7 kg" (sinal de menos tipográfico), "0,0 kg". */
   texto: string;
   seta: SetaDoPeso;
-  /** Dia e mês do registro de comparação ("12/10"); `null` quando ele não está na lista recebida. */
+  /** Dia e mês do registro de comparação ("12/10"; com o ano quando é outro); `null` quando ele não está na lista recebida. */
   desde: string | null;
 }
 
@@ -64,5 +64,7 @@ export function variacaoDoPeso(registro: RegistroPeso, registros: readonly Regis
   if (variacao === null || variacao === undefined || !Number.isFinite(variacao)) return null;
   const anterior = anteriorNaLista(registro, registros);
   const confere = anterior !== null && Math.abs(registro.pesoKg - anterior.pesoKg - variacao) <= TOLERANCIA_KG;
-  return { ...formatar(variacao), desde: confere && anterior ? dataCurta(anterior.data) : null };
+  // De outro ano (o peso de uma foto antiga), a data vai inteira: "desde 05/05" pareceria deste ano.
+  const desde = !confere || !anterior ? null : anterior.data.slice(0, 4) === registro.data.slice(0, 4) ? dataCurta(anterior.data) : dataParaTela(anterior.data);
+  return { ...formatar(variacao), desde };
 }

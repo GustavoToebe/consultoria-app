@@ -1,5 +1,6 @@
+import { ImageOff, Plus, Trash2 } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { useState } from 'react';
 
 import {
   baixarFotoDaAnamnese,
@@ -9,9 +10,11 @@ import {
   fotosDoAluno,
   gerarComparacao,
   linhaDoTempoDeFotos,
+  pesosDoAluno,
   removerFotoAntiga,
 } from '../api/rotas';
 import type { FotoDaLinha } from '../api/tipos';
+import { avisoDasSemPeso, filtrarFotos, pesoDoDia } from '../dominio/blocosDeFotos';
 import {
   MAXIMO_DATAS,
   MINIMO_DATAS,
@@ -30,8 +33,8 @@ import {
 } from '../dominio/comparacaoDeFotos';
 import type { Enquadramento } from '../dominio/enquadramento';
 import { dataParaTela, numeroParaTela, SEM_DADO } from '../dominio/formatos';
-import { enviosDasFotos, gradeDasMiniaturas } from '../dominio/gradeDeFotos';
 import { periodoDesdeOPrimeiro } from '../dominio/historicoDoAluno';
+import { chaveDoPeriodo, type Periodo } from '../dominio/periodoDaEvolucao';
 import { alternarComLimite } from '../dominio/selecaoMultipla';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, RAIO } from '../tema/tokens';
@@ -39,7 +42,8 @@ import { Abas } from '../ui/Abas';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { Esqueleto } from '../ui/Esqueleto';
-import { MensagemErro } from '../ui/Estados';
+import { DicaDeTexto } from '../ui/DicaDeTexto';
+import { MensagemErro, Vazio } from '../ui/Estados';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { useAviso } from '../ui/Aviso';
 import { ImagemProtegida } from '../ui/ImagemProtegida';
@@ -47,10 +51,14 @@ import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Texto } from '../ui/Texto';
 import { textoDoErro } from '../ui/erros';
 import { FolhaFotosAntigas } from './FolhaFotosAntigas';
+import { filtroDoPeriodo, FiltrosDasFotos, regraDaEscolha, SEM_FILTRO } from './FiltrosDasFotos';
+import { ListaDeFotos, type PesoNasFotos } from './ListaDeFotos';
+import { FolhaPesoDoDia } from './PesoDoDia';
 import { FolhaGerar } from './FolhaGerar';
 import type { EstadoDaFoto } from './QuadroAjustavel';
 import { VisualizadorDeFotos } from './VisualizadorDeFotos';
 import { useCarregarDaFicha } from '../treinador/cacheDaFicha';
+import { FolhaDeAcoes } from '../treinador/FolhaDeAcoes';
 
 /** Teto da largura de cada foto na comparação: em tela larga o par fica junto, em vez de espalhado pelo cartão. */
 const LARGURA_MAXIMA_DA_FOTO = 280;
@@ -58,30 +66,49 @@ const ESPACO_ENTRE_FOTOS = espaco(1);
 /** Mesma área para todas as fotos, em retrato (3:4, o formato comum da câmera do celular em pé). */
 const PROPORCAO_DA_FOTO = 3 / 4;
 
+const SOBRE_AS_FOTOS = 'Fotos enviadas na anamnese e nas atualizações, e as fotos antigas que a equipe adicionou.';
+
 /**
  * Fotos do aluno: lista e comparação. Na ficha do treinador também gera a imagem.
  * No Histórico do aluno é o mesmo cartão, sem "Gerar imagem". `style` vai ao `Cartao` (o Corpo do Histórico o estica até a
  * altura do Peso, ao lado).
  */
-export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAdicionarAntigas = false }: {
+export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAdicionarAntigas = false, aoMudarPeso, periodo }: {
   alunoId?: string;
   autorizadoEm?: string | null;
   aoRecarregar?: () => void;
   style?: StyleProp<ViewStyle>;
   /** Equipe com `FOTO_HISTORICA_ALTERAR`: "Adicionar fotos antigas" e "Remover" nas que a equipe adicionou. Só na ficha do aluno. */
   podeAdicionarAntigas?: boolean;
+  /** Só na ficha de quem pode registrar peso (`ALUNO_SENSIVEL_ALTERAR`): liga o "+ Peso" de cada data e roda depois de gravar. */
+  aoMudarPeso?: () => void;
+  /** O período que a pessoa escolheu no topo da aba Evolução: entra no filtro de datas das fotos (que ela ainda pode mudar aqui). */
+  periodo?: Periodo;
 }) {
   const doAluno = !alunoId;
   const { avisar } = useAviso();
   const [adicionando, setAdicionando] = useState(false);
+  const [menu, setMenu] = useState<FotoDaLinha | null>(null);
   const [removendo, setRemovendo] = useState<FotoDaLinha | null>(null);
   const [apagando, setApagando] = useState(false);
+  const [editandoPeso, setEditandoPeso] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState(() => (periodo ? filtroDoPeriodo(SEM_FILTRO, periodo) : SEM_FILTRO));
+  // O período novo da aba passa a valer aqui também (o último escolhido ganha): estado derivado na renderização.
+  const chaveDaAba = periodo ? chaveDoPeriodo(periodo) : '';
+  const [periodoVisto, setPeriodoVisto] = useState(chaveDaAba);
+  if (periodo && chaveDaAba !== periodoVisto) {
+    setPeriodoVisto(chaveDaAba);
+    setFiltro(filtroDoPeriodo(filtro, periodo));
+  }
   const permiteAntigas = podeAdicionarAntigas && !!alunoId;
   const { dados, erro, carregando, recarregar } = useCarregarDaFicha(
     doAluno ? 'fotos:aluno' : `fotos:${alunoId}`,
     () => (doAluno ? linhaDoTempoDeFotos() : fotosDoAluno(alunoId)),
     !doAluno,
   );
+  // O mesmo registro do cartão Peso: quem informou o peso de cada dia, e o menor e o maior para o filtro.
+  const pesos = useCarregarDaFicha(alunoId ? `peso:${alunoId}` : null, () => pesosDoAluno(alunoId as string));
+  const mudouPeso = () => { recarregar(); pesos.recarregar(); aoMudarPeso?.(); };
   const baixar = (foto: FotoDaLinha) => {
     if (doAluno) return baixarFotoDoAluno(foto.fotoId);
     if (foto.origem === 'HISTORICO') return baixarFotoAntiga(alunoId, foto.fotoId);
@@ -97,28 +124,50 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
       (e: unknown) => { setApagando(false); setRemovendo(null); avisar(textoDoErro(e), 'perigo'); },
     );
   };
+  const filtradas = filtrarFotos(dados ?? [], regraDaEscolha(filtro));
+  const semPeso = avisoDasSemPeso(filtradas.datasSemPeso);
+  const temFoto = !!dados && dados.length > 0;
+  // Sem a lista de pesos (falhou ou ainda não chegou) não dá para saber se foi o aluno que informou: o lápis espera.
+  const peso = aoMudarPeso && pesos.dados
+    ? { podeEditar: (data: string) => !pesoDoDia(pesos.dados ?? [], data).soLeitura, aoEditar: setEditandoPeso } : undefined;
   return (
-    <Cartao style={style} titulo="Fotos" periodo={dados ? periodoDesdeOPrimeiro(dados.map((f) => f.data)) : undefined} descricao="Fotos enviadas na anamnese e nas atualizações, e as fotos antigas que a equipe adicionou.">
+    <Cartao style={style} titulo="Fotos" periodo={temFoto && filtro.data === 'TUDO' ? periodoDesdeOPrimeiro(dados.map((f) => f.data)) : undefined}
+      descricao={doAluno ? SOBRE_AS_FOTOS : undefined}
+      aoLadoDoTitulo={temFoto && !doAluno ? <DicaDeTexto rotulo="Sobre as fotos" texto={SOBRE_AS_FOTOS} /> : undefined}
+      acoes={permiteAntigas ? <Botao rotulo="Adicionar fotos antigas" tipo="acao" Icone={Plus} aoTocar={() => setAdicionando(true)} /> : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto /> : null}
-      {dados && dados.length === 0 ? <Texto variante="suave">Nenhuma foto enviada ainda.</Texto> : null}
-      {permiteAntigas ? (
-        <LinhaDeAcoes>
-          <Botao rotulo="Adicionar fotos antigas" tipo="secundario" aoTocar={() => setAdicionando(true)} />
-        </LinhaDeAcoes>
-      ) : null}
-      {dados && dados.length > 0 ? (
+      {dados && !temFoto ? <Texto variante="suave">{doAluno ? 'Nenhuma foto enviada ainda.' : 'Nenhuma foto ainda'}</Texto> : null}
+      {temFoto ? (
         <Corpo
-          fotos={dados}
+          fotos={filtradas.fotos}
+          todas={dados}
+          filtros={doAluno ? null : (
+            <>
+              <FiltrosDasFotos fotos={dados} pesos={(pesos.dados ?? dados).map((p) => p.pesoKg)} valor={filtro} aoMudar={setFiltro} filtradas={filtradas} />
+              {semPeso ? <Texto variante="pequeno" role="status">{semPeso}</Texto> : null}
+            </>
+          )}
+          aoLimpar={() => setFiltro(SEM_FILTRO)}
           baixar={baixar}
           gerar={alunoId ? (pedido) => gerarComparacao(alunoId, pedido) : undefined}
           autorizadoEm={autorizadoEm ?? null}
           aoRecarregar={aoRecarregar}
-          aoRemover={permiteAntigas ? setRemovendo : undefined}
+          aoAbrirMenu={permiteAntigas ? setMenu : undefined}
+          peso={peso}
         />
       ) : null}
       {adicionando && alunoId ? (
-        <FolhaFotosAntigas alunoId={alunoId} aoFechar={() => setAdicionando(false)} aoEnviar={() => { recarregar(); aoRecarregar?.(); }} />
+        <FolhaFotosAntigas alunoId={alunoId} pesos={pesos.dados ?? []} podeInformarPeso={!!aoMudarPeso && !!pesos.dados} aoFechar={() => setAdicionando(false)}
+          aoEnviar={(mudou) => { if (mudou.peso) mudouPeso(); else recarregar(); aoRecarregar?.(); }} />
+      ) : null}
+      {editandoPeso && alunoId ? (
+        <FolhaPesoDoDia alunoId={alunoId} data={editandoPeso} registro={pesoDoDia(pesos.dados ?? [], editandoPeso).registro} aoFechar={() => setEditandoPeso(null)}
+          aoSalvar={() => { setEditandoPeso(null); avisar('Peso salvo.', 'sucesso'); mudouPeso(); }} />
+      ) : null}
+      {menu ? (
+        <FolhaDeAcoes titulo={`${menu.posicao || 'Foto'}, ${dataParaTela(menu.data)}`} aoFechar={() => setMenu(null)}
+          acoes={[{ rotulo: 'Remover foto', Icone: Trash2, perigo: true, aoTocar: () => setRemovendo(menu) }]} />
       ) : null}
       <PainelConfirmacao visivel={!!removendo} perigo titulo="Remover esta foto antiga?"
         mensagem="A foto sai da linha do tempo e da comparação do aluno e não dá para desfazer. As fotos que ele mesmo enviou não mudam."
@@ -127,10 +176,14 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
   );
 }
 
-function Corpo({ fotos, baixar, gerar, autorizadoEm, aoRecarregar, aoRemover }: {
+function Corpo({ fotos, todas, filtros, aoLimpar, baixar, gerar, autorizadoEm, aoRecarregar, aoAbrirMenu, peso }: {
+  /** As que passam no filtro, na Lista e no Comparar. */
   fotos: FotoDaLinha[];
-  /** Só com permissão: "Remover" aparece nas fotos antigas (origem `HISTORICO`). */
-  aoRemover?: (foto: FotoDaLinha) => void;
+  todas: FotoDaLinha[];
+  filtros: ReactNode;
+  aoLimpar: () => void;
+  aoAbrirMenu?: (foto: FotoDaLinha) => void;
+  peso?: PesoNasFotos;
   baixar: (foto: FotoDaLinha) => Promise<Blob>;
   gerar?: (pedido: PedidoDeComparacao) => Promise<Blob>;
   autorizadoEm: string | null;
@@ -187,7 +240,9 @@ function Corpo({ fotos, baixar, gerar, autorizadoEm, aoRecarregar, aoRemover }: 
         ativa={visao}
         aoMudar={setVisao}
       />
-      {visao === 'lista' ? <Lista fotos={fotos} baixar={baixar} aoAbrir={setAmpliada} aoRemover={aoRemover} /> : null}
+      {filtros}
+      {fotos.length === 0 ? <Vazio Icone={ImageOff} titulo="Nenhuma foto com estes filtros" texto="Mude ou limpe os filtros para ver as fotos." acao={{ rotulo: 'Limpar filtros', aoTocar: aoLimpar }} /> : null}
+      {visao === 'lista' && fotos.length > 0 ? <ListaDeFotos fotos={fotos} todas={todas} baixar={baixar} aoAbrir={setAmpliada} aoAbrirMenu={aoAbrirMenu} peso={peso} /> : null}
       {visao === 'comparar' && grupo ? (
         <View style={estilos.corpo}>
           <View style={estilos.chips} accessibilityRole="radiogroup">
@@ -276,44 +331,6 @@ function Corpo({ fotos, baixar, gerar, autorizadoEm, aoRecarregar, aoRemover }: 
   );
 }
 
-/**
- * Um grupo por envio, do mais recente ao mais antigo, com "11/11/2026 · Atualização · 90 kg" (`dominio/gradeDeFotos`), e as
- * miniaturas em grade na largura do cartão (perto de 120 px, a linha fecha sem sobra); tocar abre o visualizador.
- */
-function Lista({ fotos, baixar, aoAbrir, aoRemover }: {
-  fotos: FotoDaLinha[];
-  baixar: (foto: FotoDaLinha) => Promise<Blob>;
-  aoAbrir: (foto: FotoDaLinha) => void;
-  aoRemover?: (foto: FotoDaLinha) => void;
-}) {
-  const [largura, setLargura] = useState(0);
-  const grade = gradeDasMiniaturas(largura, ESPACO_ENTRE_FOTOS);
-  return (
-    <View style={estilos.corpo} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-      {grade ? enviosDasFotos(fotos).map((envio) => (
-        <View key={envio.chave} style={estilos.envio}>
-          <Texto numerico>{envio.rotulo}</Texto>
-          <View style={estilos.grade}>
-            {envio.fotos.map((foto) => (
-              <View key={foto.fotoId} style={[estilos.miniatura, { width: grade.tamanho }]}>
-                {/* Botão próprio: o `imagebutton` da `ImagemProtegida` não vira papel nenhum na web. */}
-                <Pressable accessibilityRole="button" accessibilityLabel={`Abrir foto: ${foto.posicao || 'Foto'}, ${dataParaTela(foto.data)}`}
-                  onPress={() => aoAbrir(foto)} style={estilos.miniatura}>
-                  <ImagemProtegida chave={`lista:${foto.fotoId}`} carregar={() => baixar(foto)} descricao={foto.posicao}
-                    tamanho={grade.tamanho} altura={Math.round(grade.tamanho / PROPORCAO_DA_FOTO)} dentroDeBotao />
-                </Pressable>
-                {aoRemover && foto.origem === 'HISTORICO' ? (
-                  <Botao rotulo="Remover" rotuloAcessivel={`Remover foto antiga: ${foto.posicao || 'Foto'}, ${dataParaTela(foto.data)}`} tipo="secundario" tamanho="pequeno" aoTocar={() => aoRemover(foto)} />
-                ) : null}
-              </View>
-            ))}
-          </View>
-        </View>
-      )) : null}
-    </View>
-  );
-}
-
 function Chip({ rotulo, marcado, aoTocar }: { rotulo: string; marcado: boolean; aoTocar: () => void }) {
   const { cores } = useTema();
   return (
@@ -338,7 +355,4 @@ const estilos = StyleSheet.create({
   par: { gap: espaco(1) },
   fileira: { flexDirection: 'row', gap: ESPACO_ENTRE_FOTOS },
   celula: { gap: 2 },
-  envio: { gap: espaco(1) },
-  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO_ENTRE_FOTOS },
-  miniatura: { borderRadius: RAIO, gap: espaco(1) },
 });

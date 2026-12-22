@@ -223,7 +223,7 @@ public final class ExecucaoDtos {
      * efetiva do aluno (a dele ou, se não tem, a da consultoria), igual em todos os itens; o app só pinta a variação.
      */
     public record PesoResponse(UUID id, LocalDate data, BigDecimal pesoKg, BigDecimal variacao, String observacao,
-                               br.com.treinos.api.consultoria.MetaDoPeso metaDoPeso) {
+                               br.com.treinos.api.consultoria.MetaDoPeso metaDoPeso, boolean registradoPeloAluno) {
     }
 
     // ---- Pacote do aluno (offline) ----

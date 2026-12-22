@@ -17,6 +17,11 @@ describe('variação do peso', () => {
     expect(variacaoDoPeso(lista[0], lista)).toEqual({ texto: '+1,2 kg', seta: 'sobe', desde: '12/10' });
   });
 
+  it('registro de comparação de outro ano: a data vai com o ano', () => {
+    const antigos = [peso('b', '2026-01-10', 82, 2), peso('a', '2024-05-05', 80, null)];
+    expect(variacaoDoPeso(antigos[0], antigos)?.desde).toBe('05/05/2024');
+  });
+
   it('desce: sinal de menos tipográfico (−), não o hífen', () => {
     const v = variacaoDoPeso(lista[1], lista);
     expect(v).toEqual({ texto: '−0,7 kg', seta: 'desce', desde: '05/10' });

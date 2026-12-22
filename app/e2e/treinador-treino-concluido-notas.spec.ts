@@ -181,19 +181,21 @@ for (const largura of [390, 1280]) {
     test(`progresso com marcador de nota e esforço e duração na Evolução (${sufixo})`, async ({ page }) => {
       const api = await abrirFicha(page, { largura, tema, aba: 'evolucao' });
       await page.getByRole('button', { name: /^Progresso por exercício, recolhido/ }).click();
+      await page.getByRole('button', { name: /^Supino reto, / }).click();
       await expect(page.getByText('Com nota', { exact: true })).toBeVisible();
       await expect(page.getByText(NOTA)).toBeVisible();
       // O ponto da data com nota diz a nota no balão (foco do teclado ou toque).
-      await page.getByRole('button', { name: '18/10: 64 kg' }).focus();
+      await page.getByRole('button', { name: /^18\/10: 64 kg/ }).focus();
       await expect(page.getByText(`Nota do aluno: ${NOTA.slice(0, 50)}`, { exact: false }).first()).toBeVisible();
       await capturar(page, `progresso-nota-${sufixo}`);
 
       await page.getByRole('button', { name: /^Esforço e duração por treino, recolhido/ }).click();
-      const tabela = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Esforço e duração por treino' }) });
-      await expect(tabela.getByText('Peito pesado')).toBeVisible();
-      await expect(tabela.getByText('7/10', { exact: true })).toBeVisible();
-      // Treino sem esforço: "—" na tabela e fora do gráfico (nunca zero).
-      await expect(tabela.getByText('1 treino sem esforço fica fora do gráfico.', { exact: false })).toBeVisible();
+      const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Esforço e duração por treino' }) });
+      await expect(cartao.getByRole('cell', { name: 'Peito pesado' })).toBeVisible();
+      await expect(cartao.getByText('7/10', { exact: true })).toBeVisible();
+      // Poucas respostas de esforço: uma frase, sem gráfico próprio; na tabela o que falta é "—" (nunca zero).
+      await expect(cartao.getByText(/^O aluno informou o esforço em 2 de 3 treinos\.$/)).toBeVisible();
+      await expect(cartao.getByText('Esforço (0 a 10)')).toHaveCount(0);
       await capturar(page, `evolucao-esforco-${sufixo}`);
       await semRolagemHorizontal(page);
       expect(api.errosDaPagina).toEqual([]);

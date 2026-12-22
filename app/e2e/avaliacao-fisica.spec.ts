@@ -52,6 +52,8 @@ const PESOS = [peso('p2', '2026-11-01', 80), peso('p1', '2026-07-01', 82)];
 const LARGURAS = [390, 1280];
 
 async function fichaDoTreinador(page: Page, lista: AvaliacaoFisica[] | Resposta, extras: RespostasApi = {}) {
+  // A aba abre nos últimos 12 meses: sem fixar o dia, as datas do teste sairiam da lista com o tempo.
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00-03:00'));
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES_TREINADOR })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
@@ -471,6 +473,8 @@ const svgDoPdf = (page: Page) => page.evaluate((seletor) => {
 test('datas de anos diferentes: resumo, eixo do gráfico e a referência do Comparar levam o ano (D11)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { errosDaPagina } = await fichaDoTreinador(page, VIRADA_DO_ANO);
+  // O período da aba (22/12) abre em 12 meses; as duas datas só aparecem juntas com "Tudo".
+  await page.getByRole('radio', { name: 'Tudo', exact: true }).click();
   await expect(page.getByText('desde 01/11/2025', { exact: true })).toBeVisible();
   // Eixo do gráfico: com dois anos, as duas pontas levam o ano (não há dois "01/xx" ambíguos).
   const grafico = page.getByRole('img', { name: /^Gráfico de Cintura com 2 datas\./ });
@@ -532,6 +536,7 @@ test('PDF: o gráfico leva só as duas datas escolhidas (os mesmos pontos da tab
 test('histórico ordenado por data desc e "Mais recente" na data mais nova, mesmo com a API fora de ordem', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { errosDaPagina } = await fichaDoTreinador(page, [...TRES].reverse());
+  await expect(page.getByRole('button', { name: /^Editar avaliação de / })).toHaveCount(3);
   const rotulos = await page.getByRole('button', { name: /^Editar avaliação de / }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   expect(rotulos).toEqual(['Editar avaliação de 01/11/2026', 'Editar avaliação de 01/09/2026', 'Editar avaliação de 01/07/2026']);
   await expect(seloMaisRecente(page)).toHaveCount(1);
@@ -832,7 +837,15 @@ test.describe('avaliação física na ficha: topo, gráfico, tabela das datas e 
   ];
   const MUITAS = Array.from({ length: 14 }, (_, i) => comMedidas(`m${i}`, `2026-${String(11 - Math.floor(i / 2)).padStart(2, '0')}-${i % 2 ? '01' : '15'}`,
     { bracoDireito: 34 + i * 0.1, bracoEsquerdo: 34.2 + i * 0.1 }, 80));
+  // O lado a lado sai da largura medida (`onLayout`): a caixa só vale depois de parar de mudar.
   const caixa = async (l: import('@playwright/test').Locator) => {
+    let antes = '';
+    await expect.poll(async () => {
+      const agora = JSON.stringify(await l.boundingBox());
+      const parou = agora === antes;
+      antes = agora;
+      return parou;
+    }, { intervals: [150] }).toBe(true);
     const b = await l.boundingBox();
     if (!b) throw new Error('sem caixa');
     return b;

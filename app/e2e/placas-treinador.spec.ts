@@ -4,13 +4,13 @@ import path from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type {
-  AlunoDetalhe, ConsultoriaResponse, DiaDeTreino, Exercicio, Modalidade, PainelAluno, PlacasDoExercicio, ProgressoPonto, Receita, RegistroEnvio, SerieFeita, SessoesConcluidasResponse,
+  AlunoDetalhe, ConsultoriaResponse, DiaDeTreino, Exercicio, Modalidade, PainelAluno, PlacasDoExercicio, Receita, RegistroEnvio, SerieFeita, SessoesConcluidasResponse,
   TreinoAtual,
 } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { fixarHoje } from './aluno';
 import {
-  ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, rotasDaConsultoria, rotasDePlacasETrocaLivre, sessao, simularApi, TREINADOR,
+  ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, rotasDaConsultoria, rotasDePlacasETrocaLivre, sessao, simularApi, TREINADOR,
   type ConsultoriaFalsa, type PlacasETrocaFalsas, type RespostasApi,
 } from './api-falsa';
 
@@ -70,12 +70,6 @@ const dias = (): DiaDeTreino[] => [
     { exercicioUid: 'ex-cad', exercicioId: CADEIRA, nome: 'Cadeira extensora', grupoMuscular: 'Pernas', series: [serie('s4', 'cad-1', 20, 12, 4)] },
   ]),
 ];
-
-const PROGRESSO: Record<string, ProgressoPonto[]> = {
-  [LEG]: [{ data: '2026-10-05', maiorCargaTrabalho: 25, repeticoes: 10 }, { data: '2026-10-12', maiorCargaTrabalho: 30, repeticoes: 12 }],
-  [HACK]: [{ data: '2026-10-18', maiorCargaTrabalho: 80, repeticoes: 10 }],
-  [CADEIRA]: [{ data: '2026-10-18', maiorCargaTrabalho: 20, repeticoes: 12 }],
-};
 
 const SESSOES: SessoesConcluidasResponse = {
   totalConcluidos: 3,
@@ -139,7 +133,6 @@ async function abrirFicha(page: Page, o: { largura: number; tema: Tema; aba: str
     [`GET /alunos/${ID}/recordes/semana`]: { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] } },
     [`GET /alunos/${ID}/sessoes-concluidas`]: { corpo: SESSOES },
     [`GET /alunos/${ID}/notas-de-exercicio`]: { corpo: { notas: [], regraNotaNoTreino: false } },
-    [`GET /alunos/${ID}/progresso`]: (p, route) => json(route, PROGRESSO[p.busca.get('exercicioId') ?? ''] ?? []),
     [`GET /alunos/${ID}/avaliacoes-fisicas`]: { corpo: [] },
     [`GET /alunos/${ID}/fotos`]: { corpo: [] },
     ...(o.comBiblioteca ? { 'GET /exercicios': { corpo: bibliotecaDoTreinador(f) } } : {}),
@@ -187,7 +180,12 @@ async function capturar(page: Page, nome: string) {
 
 const semRolagemHorizontal = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-const abrirProgresso = (page: Page) => page.getByRole('button', { name: /^Progresso por exercício, recolhido/ }).click();
+/** Desde 22/12 o cartão é a lista de exercícios: o detalhe (gráfico, tabela e peso da placa) abre ao tocar num deles. */
+async function abrirProgresso(page: Page, exercicio = 'Leg press') {
+  await page.getByRole('button', { name: /^Progresso por exercício, recolhido/ }).click();
+  await page.getByRole('button', { name: new RegExp(`^${exercicio}, Pernas\\.`) }).click();
+  await expect(page.getByRole('region', { name: `Progresso de ${exercicio}` })).toBeVisible();
+}
 const NOTA_EM_PLACAS = 'Registrado em placas: os kg são estimados pelo peso da placa.';
 const NOME_DO_INTERRUPTOR = 'Aluno pode trocar por qualquer exercício do catálogo';
 
@@ -198,13 +196,13 @@ for (const largura of [390, 1366]) {
     test(`progresso em placas e "Ajustar peso da placa": valida, salva 7,5 e o passado fica (${sufixo})`, async ({ page }) => {
       const api = await abrirFicha(page, { largura, tema, aba: 'evolucao' });
       await abrirProgresso(page);
-      await expect(page.getByText('6 placas (≈ 30 kg, estimado)', { exact: true })).toBeVisible();
+      await expect(page.getByText('6 placas (≈ 30 kg, estimado)')).toBeVisible();
       await expect(page.getByText('5 placas (≈ 25 kg, estimado)', { exact: true })).toBeVisible();
       await expect(page.getByText('placa de 5 kg', { exact: true })).toHaveCount(2);
       await expect(page.getByText('Peso da placa: 5 kg', { exact: true })).toBeVisible();
       await expect(page.getByText(NOTA_EM_PLACAS)).toBeVisible();
-      // Gráfico e resumo seguem em kg.
-      await expect(page.getByRole('button', { name: '12/10: 30 kg' })).toBeVisible();
+      // O ponto do gráfico diz a série como o aluno registrou.
+      await expect(page.getByRole('button', { name: '12/10: 6 placas × 12' })).toBeVisible();
       await semRolagemHorizontal(page);
       // A rolagem é interna: a captura leva a tabela dos registros à vista.
       await page.getByText('5 placas (≈ 25 kg, estimado)', { exact: true }).scrollIntoViewIfNeeded();
@@ -230,7 +228,7 @@ for (const largura of [390, 1366]) {
       await expect(page.getByText('Peso da placa: 7,5 kg', { exact: true })).toBeVisible();
       // Os registros antigos mantêm o peso que tinham (D3).
       await expect(page.getByText('placa de 5 kg', { exact: true })).toHaveCount(2);
-      await expect(page.getByText('6 placas (≈ 30 kg, estimado)', { exact: true })).toBeVisible();
+      await expect(page.getByText('6 placas (≈ 30 kg, estimado)')).toBeVisible();
       const puts = api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `/alunos/${ID}/placas/${LEG}`);
       expect(puts.map((p) => p.corpo)).toEqual([{ pesoDaPlacaKg: 7.5 }]);
       expect(api.f.placas.find((p) => p.exercicioId === LEG)?.pesoDaPlacaKg).toBe(7.5);
@@ -248,7 +246,7 @@ for (const largura of [390, 1366]) {
       f.biblioteca = f.biblioteca.map((e) => (e.id === LEG ? { ...e, modalidade: 'LIVRE' } : e));
       const api = await abrirFicha(page, { largura, tema, aba: 'evolucao', f, comBiblioteca: true });
       await abrirProgresso(page);
-      await expect(page.getByText('6 placas (≈ 30 kg, estimado)', { exact: true })).toBeVisible();
+      await expect(page.getByText('6 placas (≈ 30 kg, estimado)')).toBeVisible();
       await expect(page.getByText('placa de 5 kg', { exact: true })).toHaveCount(2);
       await expect(page.getByText(NOTA_EM_PLACAS)).toBeVisible();
       await expect.poll(() => ['/exercicios', `/alunos/${ID}/placas`].every((c) => api.pedidos.some((p) => p.caminho === c))).toBe(true);
@@ -268,7 +266,7 @@ for (const largura of [390, 1366]) {
       f.dias = [dia('2026-10-18', [{ exercicioUid: 'ex-leg', exercicioId: HACK, nome: 'Hack', grupoMuscular: 'Pernas', series: [serie('s3', 'leg-1', 80, 10)] }])];
       f.placas = [{ exercicioId: HACK, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-18T12:00:00Z' }];
       const api = await abrirFicha(page, { largura, tema, aba: 'evolucao', f, comBiblioteca: true });
-      await abrirProgresso(page);
+      await abrirProgresso(page, 'Hack');
       await expect(page.getByText('80 kg', { exact: true }).first()).toBeVisible();
       await expect.poll(() => ['/exercicios', `/alunos/${ID}/placas`].every((c) => api.pedidos.some((p) => p.caminho === c))).toBe(true);
       await expect(page.getByText('Peso da placa: 5 kg', { exact: true })).toHaveCount(0);

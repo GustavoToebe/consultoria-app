@@ -45,6 +45,8 @@ export interface FormularioDaFinalizacao {
   /** Data com que o campo nasceu: `dataInicialDoPeso`. */
   dataInicial: string;
   observacao: string;
+  /** O peso que o próprio aluno informou na data escolhida (22/12): a equipe não o troca, só anota. */
+  doAluno?: Peso | null;
 }
 
 /**
@@ -75,11 +77,16 @@ export function pesoSugeridoSemEdicao(f: FormularioDaFinalizacao): boolean {
 
 /**
  * Corpo do `POST /pastas/{id}/finalizar`: sem peso (tudo nulo) quando não pode gravar, o campo está vazio ou o peso
- * sugerido não foi editado (a atualização já o gravou); senão, peso, data e observação.
+ * sugerido não foi editado (a atualização já o gravou); senão, peso, data e observação. No dia que o aluno informou vai o
+ * peso dele, e só para levar a observação (a API ignora o valor nesse dia).
  */
 export function corpoDaFinalizacao(f: FormularioDaFinalizacao): { data: string | null; pesoKg: number | null; observacao: string | null } {
+  const observacao = f.observacao.trim() || null;
+  if (f.podeGravarPeso && f.doAluno) {
+    return observacao ? { data: f.doAluno.data, pesoKg: f.doAluno.pesoKg, observacao } : { data: null, pesoKg: null, observacao: null };
+  }
   if (!f.podeGravarPeso || f.peso === null || pesoSugeridoSemEdicao(f)) return { data: null, pesoKg: null, observacao: null };
-  return { data: f.dataIso ?? null, pesoKg: f.peso, observacao: f.observacao.trim() || null };
+  return { data: f.dataIso ?? null, pesoKg: f.peso, observacao };
 }
 
 /** "90 kg, da atualização de 20/10 (já registrado)" (ano só quando é outro). */

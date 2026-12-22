@@ -1885,11 +1885,6 @@ export const desmarcarTrocaVista = (alunoId: string, chave: ChaveDaTroca) =>
     corpo: chave,
   });
 
-export const progressoDoAluno = (id: string, exercicioId: string) =>
-  requisicao<ProgressoPonto[]>(
-    `/alunos/${seg(id)}/progresso?exercicioId=${encodeURIComponent(exercicioId)}`,
-  );
-
 export const pesosDoAluno = (id: string) =>
   requisicao<RegistroPeso[]>(`/alunos/${seg(id)}/pesos`);
 
