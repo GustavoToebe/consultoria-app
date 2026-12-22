@@ -14,12 +14,13 @@ import { MarcaTitulo } from '../ui/MarcaTitulo';
 import { useAlvoDoPasseio } from '../ui/Passeio';
 import { Texto } from '../ui/Texto';
 import { useVersaoDaFotoDePerfil } from './versaoDaFotoDePerfil';
+import { SinoDoCabecalho } from '../notificacoes/BotaoDoSino';
 
 /**
  * Topo do início do aluno: no celular, a marca discreta e a foto pequena (toque abre a Conta) e, abaixo, "Olá, <nome>."
  * (o h1 da tela) com a data de hoje por extenso à direita. Com o menu lateral (PC, tablet) a marca fica só no menu (Gustavo,
  * 25/11) e a foto vai para a linha do "Olá", depois da data. A marca não é o título para o leitor de tela: quem fala com
- * o aluno é o "Olá".
+ * o aluno é o "Olá". O sino (N5, 21/12) fica logo antes da foto, nas duas formas.
  */
 export function CabecalhoDoInicio({ nome, hoje }: { nome: string | null; hoje: string }) {
   const { marca } = useSessao();
@@ -42,7 +43,7 @@ export function CabecalhoDoInicio({ nome, hoje }: { nome: string | null; hoje: s
           <View style={estilos.marca}>
             <MarcaTitulo marca={marca} tamanho="pequeno" />
           </View>
-          {foto}
+          <View style={estilos.sinoEFoto}><SinoDoCabecalho />{foto}</View>
         </View>
       )}
       <View style={[estilos.linhaOla, comMenuLateral ? estilos.centrada : null]}>
@@ -50,6 +51,7 @@ export function CabecalhoDoInicio({ nome, hoje }: { nome: string | null; hoje: s
         {comMenuLateral ? (
           <View style={estilos.dataEFoto}>
             <Texto variante="suave" numerico style={estilos.data}>{dataPorExtenso(hoje)}</Texto>
+            <SinoDoCabecalho />
             {foto}
           </View>
         ) : <Texto variante="suave" numerico style={estilos.data}>{dataPorExtenso(hoje)}</Texto>}
@@ -87,5 +89,6 @@ const estilos = StyleSheet.create({
   data: { flexShrink: 1, fontSize: 13, lineHeight: 18, textAlign: 'right' },
   // Com a foto na linha (44 de alvo) a linha de base não alinha a caixa: centra.
   centrada: { alignItems: 'center' },
+  sinoEFoto: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   dataEFoto: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), flexShrink: 1 },
 });

@@ -472,42 +472,36 @@ for (const [largura, onde] of [[1024, 'menu aberto'], [911, 'trilho']] as const)
   });
 }
 
-test('PC (1280) e trilho (900): as novidades não vistas aparecem no item do menu da conta e no cartão (número aberto, ponto recolhido e no trilho), e o nome diz quantas', async ({ page }) => {
+test('PC (1280) e trilho (900): as não lidas do sino (aqui as 4 novidades não vistas) contam só no sino do cabeçalho, em qualquer tela; o item Início, o cartão da conta e o item Novidades não contam', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, 900, TODAS, {}, { revisar: 0, novas: 0 }, '/treinador/numeros', NOVIDADES_NAO_VISTAS);
   const conta = botaoDaConta(page);
-  const nome = `Conta de ${TREINADOR.nome}, 4 novidades`;
-  const item = menuDaConta(page).getByRole('menuitem', { name: 'Novidades, 4 não vistas', exact: true });
-  const conferirItem = async (captura: string) => {
-    await conta.click();
-    await expect(item).toBeVisible();
-    await expect(item.getByText('4', { exact: true })).toBeVisible();
-    const caixa = (await menuDaConta(page).boundingBox())!;
-    expect(caixa.y).toBeGreaterThanOrEqual(0);
-    expect(caixa.y + caixa.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-    await page.screenshot({ path: test.info().outputPath(captura) });
-    await page.keyboard.press('Escape');
-  };
-  // Menu aberto: o número ao lado do nome, sem o ponto.
-  await expect(conta).toHaveAccessibleName(nome);
-  await expect(conta.getByText('4', { exact: true })).toBeVisible();
+  // N4 (21/12): o sino fica no canto de cima à direita de toda tela do treinador; o menu não repete o número dele.
+  const sino = page.getByRole('button', { name: '4 notificações não lidas', exact: true });
+  const inicio = menu(page).getByRole('link', { name: 'Início', exact: true });
+  const item = menuDaConta(page).getByRole('menuitem', { name: 'Novidades', exact: true });
+  await expect(sino).toHaveCount(1);
+  await expect(sino).toBeVisible();
+  await expect(inicio).toBeVisible();
+  expect(await temPonto(inicio)).toBe(false);
+  await expect(conta).toHaveAccessibleName(`Conta de ${TREINADOR.nome}`);
   expect(await temPonto(conta)).toBe(false);
-  await conferirItem('menu-conta-novidades-1280.png');
-  // Minimizado: só o ponto no avatar; o nome continua dizendo quantas.
+  await page.screenshot({ path: test.info().outputPath('menu-sino-numeros-1280.png') });
+  await conta.click();
+  await expect(item).toBeVisible();
+  await expect(item.getByText('4', { exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // Minimizado e trilho: nenhum ponto no Início nem na conta; o sino continua no cabeçalho.
   await menu(page).getByRole('button', { name: 'Recolher barra lateral' }).click();
-  await expect(conta).toHaveAccessibleName(nome);
-  await expect(conta.getByText('4', { exact: true })).toHaveCount(0);
-  expect(await temPonto(conta)).toBe(true);
-  await conferirItem('menu-conta-novidades-minimizado-1280.png');
+  expect(await temPonto(inicio)).toBe(false);
+  await expect(sino).toBeVisible();
   await menu(page).getByRole('button', { name: 'Expandir barra lateral' }).click();
-  // Trilho do tablet: o ponto e o rótulo "Conta".
   await page.setViewportSize({ width: 900, height: 720 });
-  await expect(conta).toContainText('Conta');
-  await expect(conta).toHaveAccessibleName(nome);
-  await expect(conta.getByText('4', { exact: true })).toHaveCount(0);
-  expect(await temPonto(conta)).toBe(true);
-  await conferirItem('menu-conta-novidades-trilho-900.png');
-  // A tela de Novidades aberta pelo item fica marcada no item e no cartão.
+  await expect(inicio).toBeVisible();
+  expect(await temPonto(inicio)).toBe(false);
+  expect(await temPonto(conta)).toBe(false);
+  await expect(sino).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
+  // A tela de Novidades aberta pelo item fica marcada no item e no cartão.
   await conta.click();
   await item.click();
   await expect(page).toHaveURL(/\/treinador\/novidades$/);

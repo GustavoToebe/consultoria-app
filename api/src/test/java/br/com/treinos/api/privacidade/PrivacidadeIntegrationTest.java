@@ -426,6 +426,27 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void anonimizarApagaOSinoDoUsuarioDoAlunoESoDele() throws Exception {
+        UUID usuarioDoAluno = jdbc.queryForObject("select usuario_id from aluno where id = ?", UUID.class, alunoId);
+        UUID comunicado = UUID.randomUUID();
+        UUID outro = jdbc.queryForObject("select id from usuario where consultoria_id = (select consultoria_id from aluno where id = ?) and id <> ? limit 1",
+                UUID.class, alunoId, usuarioDoAluno);
+        String insere = "insert into notificacao (id, consultoria_id, usuario_id, tipo, titulo, texto, chave) "
+                + "select gen_random_uuid(), consultoria_id, ?, 'TESTE', 'Aviso', 'Texto', 'chave-sino' from aluno where id = ?";
+        jdbc.update(insere, usuarioDoAluno, alunoId);
+        jdbc.update(insere, outro, alunoId);
+        jdbc.update("insert into comunicado (id, titulo, resumo, corpo, publico, publicar_em) values (?, 't', 'r', 'c', 'TODOS', now())", comunicado);
+        jdbc.update("insert into comunicado_leitura (usuario_id, comunicado_id, consultoria_id) select ?, ?, consultoria_id from aluno where id = ?",
+                usuarioDoAluno, comunicado, alunoId);
+        api.patch("/alunos/" + alunoId + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + alunoId + "/anonimizar", admin, Map.of("nomeConfirmado", NOME), 200);
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where usuario_id = ?", Integer.class, usuarioDoAluno)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where usuario_id = ?", Integer.class, outro)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from comunicado_leitura where usuario_id = ?", Integer.class, usuarioDoAluno)).isZero();
+        jdbc.update("delete from comunicado where id = ?", comunicado);
+    }
+
+    @Test
     void excluirAContaApagaOCorpoDoPushPendenteDeNotaDoAlunoESoDele() throws Exception {
         UUID[] pushes = pushesDeNotaPendentes();
         api.post("/aluno/conta/excluir", loginDoAluno, Map.of("senha", ApiDeTeste.SENHA, "confirmacao", "EXCLUIR"), 204);

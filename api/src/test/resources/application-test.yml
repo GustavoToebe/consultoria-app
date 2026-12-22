@@ -108,6 +108,9 @@ treinos:
   agenda:
     avisos:
       limpeza-agendada: false
+  # A retenção diária do sino fica desligada: o teste chama RetencaoDeNotificacoes.limpar à mão.
+  notificacoes:
+    limpeza-agendada: false
   # A rotina diária do reengajamento fica desligada: o teste chama RotinaDeReengajamento.rodar à mão.
   reengajamento:
     agendado: false
@@ -176,6 +179,10 @@ treinos:
   # A entrega do teste grátis à Central (EntregadorDeTesteGratis) fica sem agenda: os testes chamam entregar() à mão.
   integracao:
     saida-agendada: false
+  # A busca dos comunicados da Central (ComunicadosDaCentral) nunca dispara sozinha na suíte (as classes com a integração ligada têm uma Central
+  # de mentira e contam as chamadas): os testes montam o job à mão e chamam buscar().
+  comunicados:
+    atraso-inicial-ms: 86400000
   # Plano aplicado DESLIGADO na suíte (ligado por padrão na produção): várias classes gravam direitos_locais no banco
   # compartilhado. O modo ligado tem as suas classes (PlanoAplicadoIntegrationTest e as com treinos.plano.aplicar=true) e os
   # padrões da produção, a ChavesPadraoDaProducaoIntegrationTest.
