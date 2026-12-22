@@ -3,14 +3,14 @@ import { faixaDeLargura, type FaixaDeLargura } from '../../tema/tokens';
 
 /** Espaço entre os blocos (o `gap` da linha no Início). */
 const ESPACO = 16;
-/** O que o título do bloco reserva antes de dividir a linha com as ações (cresce com o texto ampliado). */
+/** O que a coluna mínima reserva para o título do bloco ao lado das ações (cresce com o texto ampliado). */
 const TITULO = 120;
 /** Os três ícones (abrir, atualizar, filtro: 44 px cada, 2 entre eles) e o vão até o título. */
 const ACOES = 3 * 44 + 2 * 2 + 8;
 /** Recuo da faixa no PC (20 de cada lado) e a borda do cartão. */
 const MOLDURA = 2 * 20 + 2;
 
-/** Largura que o título reserva na faixa do bloco: abaixo dela as ações descem juntas para uma segunda linha. */
+/** Largura reservada ao título na coluna mínima da grade: a faixa do bloco tem uma linha só e o título não pode cortar no PC. */
 export function larguraDoTitulo(fatorTexto = 1): number {
   return Math.round(TITULO * fatorTexto);
 }
@@ -52,7 +52,7 @@ export interface CelulaDaGrade {
 /**
  * Distribui os blocos em linhas, na ordem: o bloco que não cabe no resto da linha começa a próxima. Cada linha é
  * desenhada com `flex: colunas` nos filhos, então a sobra da linha se divide entre os blocos dela (como no protótipo).
- * A linha estica os blocos à altura do maior (como na edição); a `LinhaDeBlocos` iguala as faixas de título.
+ * A linha estica os blocos à altura do maior (como na edição); as faixas de título têm uma linha e a mesma altura (`FaixaDoPainel`).
  */
 export function linhasDaGrade(ids: readonly BlocoDoPainelId[], colunas: number, tamanhos?: PainelDoInicioPreferido['tamanhos']): CelulaDaGrade[][] {
   const linhas: CelulaDaGrade[][] = [];

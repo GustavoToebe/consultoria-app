@@ -82,7 +82,6 @@ import { telaSemRegistro } from '../../api/semRegistro';
 import { enderecoDoSemRegistro } from '../../dominio/semRegistro';
 import { BlocoDoPainel, CorpoDoBloco } from '../../treinador/painel/BlocoDoPainel';
 import { AcoesDaAgenda, CartaoAgendaDoInicio, FolhaFiltroDaAgenda } from '../../treinador/painel/CartaoAgendaDoInicio';
-import { LinhaDeBlocos } from '../../treinador/painel/FaixaDoPainel';
 import { PrimeirosPassosAberto, PrimeirosPassosConcluidos, type AcaoGuardada } from '../../treinador/painel/BlocoPrimeirosPassos';
 import { BarraDaEdicao } from '../../treinador/painel/edicao/BarraDaEdicao';
 import { EdicaoDoInicio } from '../../treinador/painel/edicao/EdicaoDoInicio';
@@ -548,7 +547,7 @@ export default function InicioTreinador() {
           ) : (
             linhasDoInicio.map((linha, i) => (
               // Chave pela posição: mudar a arrumação não recria os blocos da linha.
-              <LinhaDeBlocos key={`linha:${i}`} style={estilos.linha}>
+              <View key={`linha:${i}`} style={estilos.linha}>
                 {linha.map((c) => {
                   const bloco = porId.get(c.id);
                   if (!bloco) return null;
@@ -567,7 +566,7 @@ export default function InicioTreinador() {
                     </View>
                   );
                 })}
-              </LinhaDeBlocos>
+              </View>
             ))
           )}
         </View>
