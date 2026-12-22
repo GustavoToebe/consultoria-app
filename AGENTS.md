@@ -89,6 +89,7 @@ Quem coordena envia aos subagentes o escopo e as regras pertinentes.
 Detalhe e casos especiais em `docs/regras/fluxo-de-entrega.md`.
 - **Cada lote roda só o que mexeu (14/12):** `typecheck`, `lint` e `jest` sempre; as specs e2e das áreas tocadas; e, se tocou em `api/`,
   as classes de teste da área. A e2e inteira e o `mvn verify` inteiro rodam **uma vez por subida**.
+- **A e2e inteira roda sozinha em todo pull request que mexe em `app/` (22/12).** Antes do merge, espere-a ficar verde.
 - **Bateria completa no próprio lote:** migration, auth/sessão/permissões/tenant, contrato da API, deploy/CI, atualização de dependências
   e build para as lojas. Mudança só de docs não roda e2e.
 - Trabalhe na `main`; não crie branch sem o Gustavo pedir. **Push na `main` publica produção:** pronto e verde sobe sem pedir, avisando
