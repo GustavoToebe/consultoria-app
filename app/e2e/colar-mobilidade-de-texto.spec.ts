@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { tocarNaBarra } from './barra-do-editor-apoio';
 import type { ConteudoMobilidadeApi, PlanoDetalhe, Receita } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
@@ -169,18 +170,19 @@ for (const largura of [390, 1280]) {
   });
 
   test(`"Ver como o aluno" na barra do plano e do modelo, com o rascunho (${largura}px)`, async ({ page }, testInfo) => {
-    const conferir = async () => {
-      await page.getByRole('button', { name: 'Ver como o aluno', exact: true }).click();
-      const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
+    // Plano: a barra abre o painel "Como o aluno vê" (o da barra única, 22/12). Modelo: a folha "Ver como o aluno", como no treino.
+    const conferir = async (janela: 'Como o aluno vê' | 'Ver como o aluno') => {
+      await tocarNaBarra(page, 'Ver como o aluno');
+      const folha = page.getByRole('dialog', { name: janela });
       await expect(folha.getByText('Respiração diafragmática')).toBeVisible();
-      await expect(folha.getByRole('heading', { name: 'Mobilidade', exact: true })).toBeVisible();
+      if (janela === 'Ver como o aluno') await expect(folha.getByRole('heading', { name: 'Mobilidade', exact: true })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`ver-como-aluno-mobilidade-${largura}.png`) });
     };
     const plano = await abrirPlano(page, largura, EXISTENTE);
-    await conferir();
+    await conferir('Como o aluno vê');
     expect(plano.errosDaPagina).toEqual([]);
     const { api } = await abrirModelo(page, largura, EXISTENTE);
-    await conferir();
+    await conferir('Ver como o aluno');
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
   });
