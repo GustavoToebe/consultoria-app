@@ -327,9 +327,9 @@ for (const escuro of [false, true]) {
     await page.getByRole('alert').filter({ hasText: 'Movido para Em contato.' }).getByRole('button', { name: 'Desfazer' }).click();
     await expect(page.getByText('Voltou para Novas.')).toBeVisible();
     expect(etapas()).toEqual([{ situacao: 'EM_CONTATO', versao: 1 }, { situacao: 'NOVA', versao: 2 }]);
-    // O ⋯ do cartão abre os destinos ("Mover para"), com o nome acessível de antes.
-    await page.getByRole('button', { name: 'Mover Pessoa Fictícia 2 para', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Mover Pessoa Fictícia 2' }).getByRole('button', { name: 'Em contato', exact: true })).toBeVisible();
+    // O ⋯ do cartão abre o contato e os destinos.
+    await page.getByRole('button', { name: 'Ações de Pessoa Fictícia 2', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Ações de Pessoa Fictícia 2' }).getByRole('button', { name: 'Em contato', exact: true })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
     expect(naoTratadas).toEqual([]);
   });
@@ -339,7 +339,7 @@ test('kanban no celular (390): sem arrastar (uma coluna por vez), ⋯ no canto d
   const { naoTratadas, errosDaPagina } = await abrirKanban(page, 390);
   await expect(page.getByText('Use o ⋯ do cartão para mudar de etapa.')).toBeVisible();
   const cartao = page.getByRole('button', { name: 'Abrir inscrição de Pessoa Fictícia 1' });
-  const mais = page.getByRole('button', { name: 'Mover Pessoa Fictícia 1 para', exact: true });
+  const mais = page.getByRole('button', { name: 'Ações de Pessoa Fictícia 1', exact: true });
   const c = (await cartao.boundingBox())!;
   const m = (await mais.boundingBox())!;
   // O ⋯ fica à direita do conteúdo, no alto do cartão, com 44 px de alvo.

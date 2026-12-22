@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import type {
@@ -19,6 +19,7 @@ import {
   origemDaInscricao,
   reabrirInscricao,
 } from '../../api/rotas';
+import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { planoDoInteressado, podeGerarCobranca } from '../../dominio/cobrancaDoInteressado';
 import { dataHoraParaTela, SEM_DADO } from '../../dominio/formatos';
 import {
@@ -39,11 +40,14 @@ import {
   seloDaSituacao,
   seloDoPagamento,
   seloDoPagamentoNoCabecalho,
+  seloDoRetorno,
   situacoesDoAndamento,
+  temProposta,
 } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -68,16 +72,16 @@ import { ContatoDaInscricao } from './ContatoDaInscricao';
 import type { Executar } from './executar';
 import { FolhaAprovarAluno } from './FolhaAprovarAluno';
 import { GerarCobrancaDoInteressado } from './GerarCobrancaDoInteressado';
-import { HistoricoDaInscricao } from './HistoricoDaInscricao';
+import { HistoricoDaInscricao, NotasDaInscricao } from './HistoricoDaInscricao';
 import { PropostaDaInscricao } from './PropostaDaInscricao';
 import { RespostaComModelo } from './RespostaComModelo';
-import { RespostasDaInscricao } from './RespostasDaInscricao';
+import { RespostasDaInscricao, temRespostas } from './RespostasDaInscricao';
 import { RetornosDaInscricao } from './RetornosDaInscricao';
 import { SemelhantesDaInscricao } from './SemelhantesDaInscricao';
 
-/** Largura do detalhe do interessado no PC (pedido de 14/12): cabem as duas colunas, Inscrição e Atendimento. */
+/** Largura do detalhe do interessado no PC (pedido de 14/12): cabem duas colunas de cartões por aba. */
 export const LARGURA_DO_MODAL_DO_INTERESSADO = 1100;
-/** Corpo a partir do qual as duas colunas ficam lado a lado; abaixo, uma só (Inscrição e depois Atendimento). */
+/** Corpo a partir do qual os cartões da aba ficam em duas colunas; abaixo, uma só. */
 const DUAS_COLUNAS = 1000;
 
 /** Largura do corpo pela janela (sem medir: nada salta ao abrir), como a do modal da cobrança. */
@@ -90,18 +94,21 @@ export function larguraDoCorpoDoInteressado(larguraDaJanela: number): number {
 const SEM_RESPONSAVEL = '';
 const SEM_ORIGEM = '';
 
-/** O que abrir junto com a folha (Kanban): a aprovação do aluno, a confirmação do encerramento ou a da reabertura. */
+/** O que abrir junto com a folha (Kanban): a aprovação do aluno, a confirmação do encerramento ou da reabertura, ou a resposta com modelo. */
 export type PedidoDaFolha =
   | { tipo: 'aprovar' }
   | { tipo: 'encerrar'; situacao: Encerramento }
-  | { tipo: 'reabrir' };
+  | { tipo: 'reabrir' }
+  | { tipo: 'responder_modelo' };
+
+type AbaDaInscricao = 'atendimento' | 'inscricao' | 'historico';
 
 /**
  * Uma inscrição aberta na fila, num modal largo (14/12; tela inteira no celular): no cabeçalho o nome como veio, a data
- * da inscrição, os selos de etapa e pagamento e as decisões (Encerrar, Reabrir, Aprovar aluno); embaixo a barra das
- * etapas, o aviso de possível duplicidade e duas colunas, Inscrição (contato, respostas, proposta) e Atendimento
- * (andamento, retornos, histórico com as notas). No celular a faixa do topo não quebra linha, então selos e decisões
- * descem para a primeira linha do corpo. A API confere permissão e versão em tudo; aqui só se escolhe o que mostrar.
+ * da inscrição, os selos de etapa e pagamento e as decisões (Encerrar, Reabrir, Aprovar aluno); embaixo o aviso de
+ * possível duplicidade e três abas (22/12): Atendimento (o do dia a dia: contato, andamento, retornos e notas), Inscrição (o
+ * que a pessoa escreveu) e Proposta e histórico. No celular a faixa do topo não quebra linha, então os selos descem para a
+ * primeira linha do corpo e as decisões ficam no rodapé. A API confere permissão e versão em tudo; aqui só se escolhe o que mostrar.
  */
 export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, aoMudar, aoAbrirOutra }: {
   id: string | null;
@@ -118,7 +125,7 @@ export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, ao
   const { width } = useWindowDimensions();
   const detalhe = useCarregar(id ? `inscricao:${id}` : null, () => inscricao(id ?? ''));
   const dados = detalhe.dados && detalhe.dados.id === id ? detalhe.dados : null;
-  // A decisão (Aprovar/Encerrar/Reabrir) fica no cabeçalho, sempre ao alcance; a confirmação, no conteúdo.
+  // A decisão (Aprovar/Encerrar/Reabrir) fica no cabeçalho (PC) ou no rodapé (celular), sempre ao alcance; a confirmação, no conteúdo.
   const [pedido, setPedido] = useState<PedidoDaFolha | null>(pedidoInicial ?? null);
   const [decidindo, setDecidindo] = useState<PedidoDaFolha['tipo'] | null>(null);
   const [aceitaId, setAceitaId] = useState<string | null>(null);
@@ -145,17 +152,18 @@ export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, ao
     </>
   ) : null;
   const selos = dados ? <SelosDaInscricao dados={dados} /> : null;
-  // PC: selos e decisões no cabeçalho, ao lado do ✕. Celular: na primeira linha do corpo.
+  // PC: selos e decisões no cabeçalho, ao lado do ✕. Celular: selos na primeira linha do corpo e decisões no rodapé fixo.
   const noCabecalho = width >= LARGURA_MENU_LATERAL;
-  const topo = selos || decisoes ? <View style={estilos.topo}>{selos}{decisoes}</View> : null;
   return (
     <Folha visivel={!!id} titulo={dados?.nome ?? 'Inscrição'} subtitulo={dados ? `Inscrição em ${dataHoraParaTela(dados.criadaEm)}` : undefined}
-      aoFechar={fechar} largura={LARGURA_DO_MODAL_DO_INTERESSADO} telaCheiaNoCelular acaoNoTopo={noCabecalho ? topo : undefined}>
+      aoFechar={fechar} largura={LARGURA_DO_MODAL_DO_INTERESSADO} telaCheiaNoCelular
+      acaoNoTopo={noCabecalho && dados ? <View style={estilos.topo}>{selos}{decisoes}</View> : undefined}
+      rodape={noCabecalho ? undefined : decisoes ?? undefined}>
       {detalhe.erro ? <MensagemErro texto={textoDoErro(detalhe.erro)} tentarDeNovo={detalhe.recarregar} erro={detalhe.erro} /> : null}
       {!dados && !detalhe.erro ? <Esqueleto /> : null}
       {dados ? (
         <Conteudo key={dados.id} dados={dados} responsaveis={responsaveis} aoFechar={fechar} rascunhos={rascunhos}
-          topo={noCabecalho ? null : topo} larguraDoCorpo={larguraDoCorpoDoInteressado(width)}
+          topo={noCabecalho ? null : selos} larguraDoCorpo={larguraDoCorpoDoInteressado(width)}
           pedido={pedido} aoFecharPedido={() => setPedido(null)} aprovadaAqui={aceitaId === dados.id}
           aoDecidindo={setDecidindo} aoAceitar={() => setAceitaId(dados.id)}
           aoMudarLista={aoMudar} aoAtualizar={(d) => { detalhe.definir(d, `inscricao:${d.id}`); aoMudar(); }}
@@ -183,7 +191,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   dados: InscricaoDetalhe;
   /** Notas não enviadas, por inscrição (da folha, em memória). */
   rascunhos: Map<string, string>;
-  /** Selos e decisões no topo do corpo (celular); no PC ficam no cabeçalho e isto é `null`. */
+  /** Selos no topo do corpo (celular); no PC ficam no cabeçalho e isto é `null`. */
   topo: ReactNode;
   /** Largura do corpo (pela janela): decide uma ou duas colunas. */
   larguraDoCorpo: number;
@@ -241,6 +249,13 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   const [erro, setErro] = useState<unknown>(null);
   const [alunoExistente, setAlunoExistente] = useState<string | null>(null);
   const [respondendo, setRespondendo] = useState(false);
+  const [aba, setAba] = useState<AbaDaInscricao>('atendimento');
+  const historico = useRef<View>(null);
+  // "Ver histórico completo" some junto com a aba dele: na web o foco (e a rolagem) vão para o histórico.
+  const verHistorico = () => {
+    setAba('historico');
+    if (Platform.OS === 'web') requestAnimationFrame(() => historico.current?.focus());
+  };
   // Encerrar: a situação vem do pedido (Kanban) e pode ser trocada no painel; o motivo é obrigatório.
   const [encerramento, setEncerramento] = useState<Encerramento>(pedido?.tipo === 'encerrar' ? pedido.situacao : 'RECUSADA');
   const [pedidoVisto, setPedidoVisto] = useState(pedido);
@@ -289,7 +304,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
       setOcupado(null);
       aoDecidindo(null);
       if (tipo === 'nota') setNota('');
-      avisar(sucesso, 'sucesso');
+      if (sucesso) avisar(sucesso, 'sucesso');
       depois?.();
       aoAtualizar(d);
     }, falhou);
@@ -340,15 +355,19 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   const proposta = dados.proposta;
   const planoDaPessoa = planoDoInteressado(dados);
 
-  const inscricaoColuna = (
-    <>
-      <ContatoDaInscricao dados={dados} podeAlterar={podeAlterar} aoResponder={() => setRespondendo(true)} />
-      <RespostasDaInscricao dados={dados} />
-      <PropostaDaInscricao dados={dados} podeEditar={podeAlterar && dados.situacao !== 'ACEITA'} executar={executar} ocupado={ocupado}
-        preencher={duasColunas} />
-    </>
-  );
-  const atendimentoColuna = (
+  // O retorno mais urgente (atrasado ou de hoje) aparece no rótulo da aba, para quem está nas outras duas.
+  const retornoMaisAntigo = dados.retornos.filter((r) => !r.concluidoEm).map((r) => r.data).sort()[0];
+  const abas = [
+    { valor: 'atendimento' as const, rotulo: 'Atendimento',
+      detalhe: estaAberta(dados.situacao) && retornoMaisAntigo ? seloDoRetorno(retornoMaisAntigo, hojeEmBrasilia())?.texto : undefined },
+    ...(temRespostas(dados) ? [{ valor: 'inscricao' as const, rotulo: 'Inscrição' }] : []),
+    { valor: 'historico' as const, rotulo: 'Proposta e histórico', detalhe: temProposta(proposta) ? 'Com proposta' : undefined },
+  ];
+  const colunas = duasColunas ? estilos.duasColunas : estilos.umaColuna;
+  const coluna = duasColunas ? estilos.coluna : estilos.umaColuna;
+
+  // A inscrição que já se resolveu: o desfecho vem antes de tudo na aba Atendimento.
+  const desfecho = (
     <>
       {dados.situacao === 'ACEITA' ? (
         <Cartao titulo="Aluno cadastrado" nivel={3}
@@ -372,23 +391,12 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
           </Texto>
         </Cartao>
       ) : null}
-      <Andamento dados={dados} podeAlterar={podeAlterar} responsaveis={responsaveis} situacao={situacao} aoMudarSituacao={setSituacao}
-        pagamento={pagamento} aoMudarPagamento={setPagamento} responsavelId={responsavelId} aoMudarResponsavel={setResponsavelId}
-        origem={origem} aoMudarOrigem={setOrigem} mudou={mudouAndamento} salvando={ocupado === 'andamento'} aoSalvar={salvarAndamento} />
-      <RetornosDaInscricao dados={dados} podeAlterar={podeAlterar} responsaveis={responsaveis} executar={executar} ocupado={ocupado} />
-      <HistoricoDaInscricao dados={dados} podeAlterar={podeAlterar} nota={nota} aoMudarNota={setNota} aoAcrescentar={acrescentarNota}
-        acrescentando={ocupado === 'nota'} preencher={duasColunas} />
     </>
   );
 
   return (
     <View style={estilos.corpo}>
       {topo}
-      {/* A barra das etapas espelha o Etapa do Andamento: tocar escolhe, só o "Salvar andamento" grava. */}
-      {estaAberta(situacao) ? (
-        <BarraDeEtapas etapa={situacao} aoEscolher={podeAlterar && podeAceitar(dados.situacao) ? setSituacao : undefined} />
-      ) : null}
-
       <SemelhantesDaInscricao dados={dados} podeAlterar={podeAlterar} podeVerAluno={podeVerAluno} executar={executar} ocupado={ocupado}
         aoAbrirOutra={aoAbrirOutra} aoAbrirFicha={abrirFicha} />
 
@@ -399,18 +407,42 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
         </LinhaDeAcoes>
       ) : null}
 
-      <View style={duasColunas ? estilos.duasColunas : estilos.umaColuna}>
-        <View role="region" aria-label="Inscrição" style={duasColunas ? estilos.coluna : estilos.colunaEmpilhada}>
-          <Texto variante="secao">Inscrição</Texto>
-          {inscricaoColuna}
+      <Abas abas={abas} ativa={aba} aoMudar={setAba} vao={espaco(2)}>
+        {/* Atendimento e proposta ficam montadas (só escondidas): trocar de aba não perde o que está sendo preenchido. */}
+        <View style={aba === 'atendimento' ? estilos.corpo : estilos.escondida}>
+          {desfecho}
+          {/* A barra das etapas espelha o Etapa do Andamento: tocar escolhe, só o "Salvar andamento" grava. */}
+          {estaAberta(situacao) ? (
+            <BarraDeEtapas etapa={situacao} aoEscolher={podeAlterar && podeAceitar(dados.situacao) ? setSituacao : undefined} />
+          ) : null}
+          <View style={colunas}>
+            <View style={coluna}>
+              <ContatoDaInscricao dados={dados} podeAlterar={podeAlterar} aoResponder={() => setRespondendo(true)} />
+              <Andamento dados={dados} podeAlterar={podeAlterar} responsaveis={responsaveis} situacao={situacao} aoMudarSituacao={setSituacao}
+                pagamento={pagamento} aoMudarPagamento={setPagamento} responsavelId={responsavelId} aoMudarResponsavel={setResponsavelId}
+                origem={origem} aoMudarOrigem={setOrigem} mudou={mudouAndamento} salvando={ocupado === 'andamento'} aoSalvar={salvarAndamento} preencher={duasColunas} />
+            </View>
+            <View style={coluna}>
+              <RetornosDaInscricao dados={dados} podeAlterar={podeAlterar} responsaveis={responsaveis} executar={executar} ocupado={ocupado} />
+              <NotasDaInscricao dados={dados} podeAlterar={podeAlterar} nota={nota} aoMudarNota={setNota} aoAcrescentar={acrescentarNota}
+                acrescentando={ocupado === 'nota'} aoVerTudo={verHistorico} preencher={duasColunas} />
+            </View>
+          </View>
         </View>
-        <View role="region" aria-label="Atendimento" style={duasColunas ? estilos.coluna : estilos.colunaEmpilhada}>
-          <Texto variante="secao">Atendimento</Texto>
-          {atendimentoColuna}
+        {aba === 'inscricao' ? <RespostasDaInscricao dados={dados} /> : null}
+        <View style={aba === 'historico' ? colunas : estilos.escondida}>
+          <View style={coluna}>
+            <PropostaDaInscricao dados={dados} podeEditar={podeAlterar && dados.situacao !== 'ACEITA'} executar={executar} ocupado={ocupado}
+              preencher={duasColunas} />
+          </View>
+          <View ref={historico} tabIndex={-1} style={coluna}>
+            <HistoricoDaInscricao dados={dados} preencher={duasColunas} />
+          </View>
         </View>
-      </View>
+      </Abas>
 
-      <RespostaComModelo visivel={respondendo} dados={dados} consultoria={marca?.nome ?? null} aoFechar={() => setRespondendo(false)}
+      <RespostaComModelo visivel={respondendo || (pedido?.tipo === 'responder_modelo' && podeAlterar)} dados={dados} consultoria={marca?.nome ?? null}
+        aoFechar={() => { setRespondendo(false); if (pedido?.tipo === 'responder_modelo') aoFecharPedido(); }}
         aoRegistrar={aoRecarregar} />
 
       <FolhaAprovarAluno visivel={pedido?.tipo === 'aprovar' && (aprovadaAqui || (podeAlterar && pode('ALUNO_ALTERAR') && podeAprovar(dados.situacao)))}
@@ -441,7 +473,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
  * salvas" quando há. Quem não altera só lê.
  */
 function Andamento({ dados, podeAlterar, responsaveis, situacao, aoMudarSituacao, pagamento, aoMudarPagamento, responsavelId,
-  aoMudarResponsavel, origem, aoMudarOrigem, mudou, salvando, aoSalvar }: {
+  aoMudarResponsavel, origem, aoMudarOrigem, mudou, salvando, aoSalvar, preencher }: {
   dados: InscricaoDetalhe;
   podeAlterar: boolean;
   responsaveis: readonly ResponsavelEquipe[];
@@ -456,6 +488,8 @@ function Andamento({ dados, podeAlterar, responsaveis, situacao, aoMudarSituacao
   mudou: boolean;
   salvando: boolean;
   aoSalvar: () => void;
+  /** Último cartão da coluna: estica até a base dela. */
+  preencher?: boolean;
 }) {
   const { cores } = useTema();
   const situacaoTela = seloDaSituacao(dados.situacao);
@@ -471,7 +505,7 @@ function Andamento({ dados, podeAlterar, responsaveis, situacao, aoMudarSituacao
     <Texto variante="pequeno">Confirmado por {dados.pagamentoConfirmadoPorNome ?? SEM_DADO} em {dataHoraParaTela(dados.pagamentoConfirmadoEm)}.</Texto>
   ) : null;
   return (
-    <Cartao titulo="Andamento" nivel={3}
+    <Cartao titulo="Andamento" nivel={3} preencher={preencher} style={preencher ? ESTICAR : undefined}
       aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o andamento" texto="O app não confere pagamento." />}>
       {podeAlterar && podeAceitar(dados.situacao) ? (
         <Escolha rotulo="Etapa" opcoes={situacoesDoAndamento(dados.situacao)} valor={situacao} aoMudar={aoMudarSituacao} />
@@ -519,16 +553,18 @@ function Andamento({ dados, podeAlterar, responsaveis, situacao, aoMudarSituacao
   );
 }
 
+/** O cartão cresce até a base da coluna (o `preencher` estica o corpo dele junto). */
+const ESTICAR = { flexGrow: 1 } as const;
+
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(2) },
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   selos: { flexDirection: 'row', gap: espaco(0.75), flexWrap: 'wrap', alignItems: 'center' },
+  escondida: { display: 'none' },
   // As colunas esticam até a mais alta; o último cartão de cada uma cresce até a base (`preencher`), sem faixa vazia.
-  duasColunas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
-  umaColuna: { gap: espaco(3) },
+  duasColunas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
+  umaColuna: { gap: espaco(2) },
   coluna: { flex: 1, minWidth: 0, gap: espaco(2) },
-  // Empilhadas: sem `flex: 1` (base 0 numa coluna encolhia a de cima e ela passava por baixo da de baixo).
-  colunaEmpilhada: { gap: espaco(2) },
   campoComNota: { gap: espaco(0.75) },
   ladoALado: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },
   metade: { flexGrow: 1, flexBasis: 200, minWidth: 0 },

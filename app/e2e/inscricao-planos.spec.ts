@@ -349,14 +349,17 @@ for (const largura of [390, 1280]) {
 
       // Folha da inscrição: o plano escolhido e a proposta já abre nele.
       await page.getByRole('button', { name: 'Abrir inscrição de Pessoa Com Plano' }).click();
+      await page.getByRole('tab', { name: 'Inscrição' }).click();
       await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
       await expect(page.getByText(TRIMESTRAL.nome).first()).toBeVisible();
+      await page.getByRole('tab', { name: /^Proposta e histórico/ }).click();
       await page.getByRole('button', { name: 'Registrar proposta' }).click();
       await expect(page.getByText('R$ 997,00').first()).toBeVisible();
       await semRolagemLateral(page);
       // A folha de quem escolheu "Outro" mostra o texto como o plano escolhido na página.
       await page.goto('/treinador/interessados?visao=kanban');
       await page.getByRole('button', { name: 'Abrir inscrição de Pessoa Com Outro' }).click();
+      await page.getByRole('tab', { name: 'Inscrição' }).click();
       await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
       await expect(page.getByText('Outro: Plano de um amigo').first()).toBeVisible();
       expect(naoTratadas).toEqual([]);

@@ -30,11 +30,11 @@ test('a medida acusa o balão cortado pelo overflow do cartão, perto da borda d
 });
 
 const DETALHE = ROTAS_DO_PAINEL.find((r) => r.nome === 'Interessados · Detalhe aberto')!;
-const modal = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('region', { name: 'Atendimento' }) });
+const modal = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('tabpanel', { name: /^Atendimento/ }) });
 
 async function abrirDetalhe(page: Page, largura: number, altura: number) {
   const api = await abrirRota(page, DETALHE, { largura, altura, nome: `${largura}×${altura}` }, false);
-  await modal(page).getByRole('region', { name: 'Atendimento' }).waitFor();
+  await modal(page).getByRole('tabpanel', { name: /^Atendimento/ }).waitFor();
   return api;
 }
 
@@ -71,7 +71,7 @@ for (const [largura, altura] of [[1280, 720], [1920, 1080]] as const) {
     // Clique fora do popover (no título do modal) fecha o popover e não o modal.
     await sobre.click();
     await expect(popover).toBeVisible();
-    await m.getByRole('region', { name: 'Atendimento' }).click({ position: { x: 4, y: 4 } });
+    await m.getByRole('tabpanel', { name: /^Atendimento/ }).click({ position: { x: 4, y: 4 } });
     await expect(popover).toHaveCount(0);
     await expect(m).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
@@ -92,7 +92,7 @@ test.describe('celular (390 px, toque)', () => {
     expect(caixa.x).toBeGreaterThanOrEqual(0);
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(390);
     expect(caixa.y + caixa.height).toBeLessThanOrEqual(844);
-    await m.getByRole('region', { name: 'Atendimento' }).tap({ position: { x: 4, y: 4 } });
+    await m.getByRole('tabpanel', { name: /^Atendimento/ }).tap({ position: { x: 4, y: 4 } });
     await expect(popover).toHaveCount(0);
     await expect(m).toBeVisible();
     expect(await dicasForaDaJanela(page, 8, true)).toEqual([]);

@@ -431,6 +431,7 @@ async function abrirAprovacao(page: Page, extras: RespostasApi = {}) {
   await expect(page.getByText('Pessoa Interessada')).toBeVisible();
   await expect(page.getByText('Possível duplicidade')).toBeVisible();
   await page.getByRole('button', { name: 'Abrir inscrição de Pessoa Interessada' }).click();
+  await page.getByRole('tab', { name: 'Inscrição' }).click();
   await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
   // Os botões antigos saíram: só "Aprovar aluno" cadastra.
   await expect(page.getByRole('button', { name: 'Aceitar', exact: true })).toHaveCount(0);
@@ -515,6 +516,7 @@ for (const largura of [390, 1280]) {
     });
     await expect(folha.getByText('Cadastra Pessoa Interessada como aluno, com o WhatsApp e o Instagram da inscrição.', { exact: false })).toBeVisible();
     await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await page.getByRole('tab', { name: 'Atendimento' }).click();
     await expect(page.getByLabel('Instagram: @pessoa.interessada')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abrir Instagram' })).toBeVisible();
     expect(naoTratadas).toEqual([]);
@@ -526,6 +528,7 @@ for (const largura of [390, 1280]) {
     const { naoTratadas, errosDaPagina, folha } = await abrirAprovacao(page);
     await expect(folha.getByText('Cadastra Pessoa Interessada como aluno, com o WhatsApp da inscrição.', { exact: false })).toBeVisible();
     await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await page.getByRole('tab', { name: 'Atendimento' }).click();
     await expect(page.getByLabel('Instagram: —')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abrir Instagram' })).toHaveCount(0);
     expect(naoTratadas).toEqual([]);
