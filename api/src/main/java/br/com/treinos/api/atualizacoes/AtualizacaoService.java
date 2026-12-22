@@ -387,26 +387,47 @@ public class AtualizacaoService {
             c.linha().atualizacaoId(),c.linha().pastaId(),c.linha().alunoId(),c.linha().nomeAluno(),c.linha().data(),
             c.regras().fase(),c.regras().diasParaData(),c.regras().diasDeAtraso(),c.linha().atrasoAte(),c.pontos(),c.linha().pastaAnterior(),
             c.linha().tipo(),c.linha().semanas() == null ? null : c.linha().semanas().intValue(),
-            c.linha().responsavelId(),c.linha().fimDaPasta(),null,null,null,null)).toList();
+            c.linha().responsavelId(),c.linha().fimDaPasta(),c.linha().enviadaEm(),null,null,null)).toList();
     }
-    /** Uma página da lista (C8): {@code total} é o da situação com os mesmos filtros; os itens, na ordem que a tela mostra. */
-    public record PaginaDeAtualizacoes(List<ItemDaLista> itens, long total) { }
+    /**
+     * Uma página da lista (C8): {@code total} é o da situação com os mesmos filtros; os itens, na ordem que a tela mostra.
+     * {@code variosResponsaveis}: a lista inteira (não só a página) tem alunos de mais de um responsável.
+     */
+    public record PaginaDeAtualizacoes(List<ItemDaLista> itens, long total, boolean variosResponsaveis) { }
+    /** Ordem da página: quem enviou há mais tempo, o fim da pasta ou o nome do aluno. Sem ordem, a data da atualização. */
+    public enum Ordem { ENVIO, FIM_DA_PASTA, NOME }
     public static final int TAMANHO_DA_PAGINA = 30;
     private static final int TAMANHO_MAXIMO = 100;
 
     /**
-     * Mais antiga primeiro (a que espera há mais tempo), desempate pelo nome do aluno e pelo id da ocorrência (há várias por pasta), para a página nunca repetir
+     * Sem {@code ordem}, pela data da atualização, a mais antiga primeiro (em {@code ENVIO}, o que não foi enviado vai para o fim
+     * nessa mesma ordem); desempate pelo nome do aluno e pelo id da ocorrência (há várias por pasta), para a página nunca repetir
      * nem pular linha. shortcut: classifica a lista toda em memória e recorta (a fase vem de {@code RegrasAtualizacao}, não de
      * SQL), como a lista inteira já fazia; passar para SQL se a consultoria chegar a milhares de alunos ativos.
      */
     @Transactional(readOnly = true)
-    public PaginaDeAtualizacoes pagina(String situacao, FiltroDaLista f, Integer pagina, Integer tamanho) {
+    public PaginaDeAtualizacoes pagina(String situacao, FiltroDaLista f, Ordem ordem, Integer pagina, Integer tamanho) {
         List<ItemDaLista> todos = new java.util.ArrayList<>(listar(situacao, f));
-        todos.sort(java.util.Comparator.<ItemDaLista, LocalDate>comparing(ItemDaLista::dataAtualizacao, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
-            .thenComparing(i -> Buscas.semAcento(i.nomeAluno())).thenComparing(ItemDaLista::id));
+        todos.sort(comparador(ordem));
         int tam = tamanho == null ? TAMANHO_DA_PAGINA : Math.max(1, Math.min(tamanho, TAMANHO_MAXIMO));
         long de = Math.min((long) Math.max(0, pagina == null ? 0 : pagina) * tam, todos.size());
-        return new PaginaDeAtualizacoes(comDetalhes(todos.subList((int) de, (int) Math.min(de + tam, todos.size()))), todos.size());
+        return new PaginaDeAtualizacoes(comDetalhes(todos.subList((int) de, (int) Math.min(de + tam, todos.size()))), todos.size(),
+            todos.stream().map(ItemDaLista::responsavelId).filter(java.util.Objects::nonNull).distinct().limit(2).count() > 1);
+    }
+
+    private static java.util.Comparator<ItemDaLista> comparador(Ordem ordem) {
+        java.util.Comparator<ItemDaLista> porNome = java.util.Comparator.<ItemDaLista, String>comparing(i -> Buscas.semAcento(i.nomeAluno()))
+            .thenComparing(ItemDaLista::id);
+        java.util.Comparator<ItemDaLista> porData = crescente(ItemDaLista::dataAtualizacao).thenComparing(porNome);
+        return switch (ordem) {
+            case null -> porData;
+            case ENVIO -> crescente(ItemDaLista::enviadaEm).thenComparing(porData);
+            case FIM_DA_PASTA -> crescente(ItemDaLista::fimDaPasta).thenComparing(porNome);
+            case NOME -> porNome;
+        };
+    }
+    private static <T extends Comparable<? super T>> java.util.Comparator<ItemDaLista> crescente(java.util.function.Function<ItemDaLista, T> campo) {
+        return java.util.Comparator.comparing(campo, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()));
     }
 
     /**
