@@ -23,12 +23,12 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Planejando.
 - [Água: meta definida pelo treinador, sem dieta](agua-meta-do-treinador-21-12.md) · Planejando.
 - [App do aluno: tela Acesso pausado](acesso-pausado-do-aluno-21-12.md) · Planejando.
-- [Exames de sangue](exames-de-sangue-21-12.md) · Planejando. Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
+- [Exames de sangue](exames-de-sangue-21-12.md) · Em execução (passos 1 a 5 na branch `exames-21-12`, CI pendente; 6 bloqueado pela Central de notificações, 7 após o lançamento). Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
 - [Central de notificações](central-de-notificacoes-21-12.md) · Planejando. Sino, painel e comunicados da Central para treinador e aluno, integrando as novidades que já existem.
 - [Overtraining Pay: prazos e taxas](overtraining-pay-taxas-21-12.md) · Planejando. Folha de taxas com simulação; as taxas vêm da tabela `taxa_asaas` que já existe na Central.
-- [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Planejando. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
-- [Notas para ver (painel do treinador)](notas-para-ver-21-12.md) · Planejando. Ordem por data, nota inteira, dor primeiro, agrupar por aluno, marcar como vista para a equipe.
-- [Metodologia: leitura e editor reorganizados](metodologia-leitura-21-12.md) · Planejando. Itens na largura toda, chips dos parâmetros, ícones, colunas pelo conteúdo e cartão Geral em grade.
+- [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Feito no código (21/12), CI e commit pendentes. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
+- [Notas para ver (painel do treinador)](notas-para-ver-21-12.md) · Em execução (Bloco 14). Ordem real pela data da nota, nota inteira no modal, cartões em grade, selo "Dor" no topo, agrupar por aluno e "marcar como vista" para a equipe toda.
+- [Metodologia da consultoria: leitura e editor](metodologia-leitura-21-12.md) · Feito, aguardando a CI (branch `metodologia-21-12`). Itens na largura toda, chips da prescrição, nome sem repetir na explicação, listas em colunas pelo conteúdo e "Geral" em grade.
 - [Carregamento e abertura](carregamento-e-abertura-21-12.md) · Em andamento. Abertura de ~1 s (5 variações) e tela de carregamento (5 variações) na web (HTML do `index.html`) e no celular (porte RN); splash nativa do Android fica com o Gustavo.
 
 ## Noite de 16/11

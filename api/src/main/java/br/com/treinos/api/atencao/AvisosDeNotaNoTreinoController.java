@@ -1,16 +1,27 @@
 package br.com.treinos.api.atencao;
 
 import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.Avisos;
+import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.Marcadas;
+import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.MarcarVistas;
 import br.com.treinos.api.security.UsuarioAutenticado;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.UUID;
+
 /**
- * Avisos de nota no treino (D7): o que o aluno escreveu num treino, sem o texto inteiro da nota (que continua em
- * {@code GET /alunos/{id}/notas-de-exercicio}); com {@code ALUNO_SENSIVEL_LER} vem um trecho curto, sem ela o trecho é nulo.
+ * Avisos de nota no treino (D7): o que o aluno escreveu num treino; com {@code ALUNO_SENSIVEL_LER} vem um trecho curto e o texto inteiro da nota (também em
+ * {@code GET /alunos/{id}/notas-de-exercicio}), sem ela os dois são nulos.
  * Desligado com a chave das regras de atenção, 503.
  */
 @RestController
@@ -28,5 +39,28 @@ public class AvisosDeNotaNoTreinoController {
     @GetMapping("/notas-de-exercicio/avisos")
     public Avisos avisos(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam(defaultValue = "false") boolean meus) {
         return avisos.listar(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
+    }
+
+    /** "Marcar como vista" para a equipe toda (idempotente; guarda quem deu). A mesma permissão de reagir ao registro do aluno. */
+    @PreAuthorize("hasAuthority('PERM_REGISTRO_REAGIR')")
+    @PutMapping("/notas-de-exercicio/avisos/{id}/visto")
+    public ResponseEntity<Void> marcarVista(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
+        avisos.marcarVista(id, eu.usuarioId());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Desfaz o "visto". */
+    @PreAuthorize("hasAuthority('PERM_REGISTRO_REAGIR')")
+    @DeleteMapping("/notas-de-exercicio/avisos/{id}/visto")
+    public ResponseEntity<Void> desmarcarVista(@PathVariable UUID id) {
+        avisos.desmarcarVista(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** "Marcar todas como vistas": os avisos da lista (até 100). */
+    @PreAuthorize("hasAuthority('PERM_REGISTRO_REAGIR')")
+    @PostMapping("/notas-de-exercicio/avisos/vistas")
+    public Marcadas marcarVistas(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid MarcarVistas corpo) {
+        return avisos.marcarVistas(corpo.ids(), eu.usuarioId());
     }
 }

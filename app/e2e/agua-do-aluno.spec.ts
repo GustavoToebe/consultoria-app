@@ -356,7 +356,7 @@ for (const largura of [390, 1280]) {
     await expect(folha).toHaveCount(0);
     expect(pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/alunos/${ALUNO_ID}/agua/meta`)?.corpo).toEqual({ metaMl: 2500 });
     await expect(cartao.getByText('Nenhum registro nos últimos 7 dias · meta 2,5 L', { exact: true })).toBeVisible();
-    await expect(cartao.getByText('Definida por você.')).toBeVisible();
+    await expect(cartao.getByText('Definida pela equipe.')).toBeVisible();
     await cartao.scrollIntoViewIfNeeded();
     await capturar(page, 'cartao-definida', largura);
 
@@ -410,7 +410,7 @@ test('treinador: valor recusado pela API aparece no campo e a folha fica aberta'
 test('treinador sem DIETA_ALTERAR vê a meta, mas não os botões', async ({ page }) => {
   const { errosDaPagina } = await abrirFichaComMeta(page, 1280, { permissoes: [...PERMISSOES_TREINADOR, 'REGISTRO_LER', 'DIETA_LER'], metaMl: 2500 });
   const cartao = cartaoDaAguaDaFicha(page);
-  await expect(cartao.getByText('Definida por você.')).toBeVisible();
+  await expect(cartao.getByText('Definida pela equipe.')).toBeVisible();
   await expect(cartao.getByRole('button', { name: /meta de água/ })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });

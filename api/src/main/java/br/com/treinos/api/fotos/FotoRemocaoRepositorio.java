@@ -91,13 +91,15 @@ class FotoRemocaoRepositorio {
     }
 
     /**
-     * O id já é de uma foto de atualização ou de anamnese, de QUALQUER consultoria (por isso nativo: o {@code @TenantId} esconderia as
+     * O id já é de uma foto de atualização, de anamnese ou antiga (histórica), de QUALQUER consultoria (por isso nativo: o {@code @TenantId} esconderia as
      * de outra). A fila guarda só o id e apaga {@code fotos/<id>.jpg} e {@code treino/<id>.*}, e o id da mídia do treino vem do
      * aparelho: aceitar o id de uma foto deixaria quem o conhece apagar a foto de evolução pela fila (e dividiria a linha da fila,
      * que é única por id). Devolve só sim ou não.
      */
     boolean ehIdDeFotoDeAtualizacao(UUID id) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from atualizacao_foto where id = ?)", Boolean.class, id));
+        // Inclui o id de uma foto antiga e o de um exame de sangue: os originais também saem pela fila e o id da mídia vem do aparelho.
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from atualizacao_foto where id = ?) "
+                + "or exists (select 1 from foto_historica where id = ?) or exists (select 1 from exame where id = ?)", Boolean.class, id, id, id));
     }
 
     long naFila() {

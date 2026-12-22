@@ -24,7 +24,7 @@ import java.util.UUID;
  *   <li>rota da consultoria inteira que a trava não recorta ({@link #NEGADAS}): 403 {@code PERMISSAO_NEGADA};</li>
  *   <li>aluno no caminho ({@code {alunoId}}, ou {@code {id}} sob {@code /alunos/{id}}): 404 se não for de quem pede;</li>
  *   <li>recurso de um aluno no caminho ({@link #RECURSOS}: plano, pasta, atualização, anamnese, avaliação, cobrança, contratação,
- *   contrato): o dono é lido do banco (JPQL, com o {@code @TenantId}) e conferido como acima; compromisso da agenda: só o do próprio
+ *   contrato, aviso de nota no treino): o dono é lido do banco (JPQL, com o {@code @TenantId}) e conferido como acima; compromisso da agenda: só o do próprio
  *   membro.</li>
  * </ol>
  * Recurso inexistente responde o mesmo 404 (com a mensagem do serviço), antes de corpo e permissão. Ids no corpo e listas ficam nos serviços e controllers
@@ -68,6 +68,8 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
             new Recurso("/cobrancas/acordos/{acordoId}", "acordoId", "AcordoDeCobranca", "Acordo não encontrado."),
             new Recurso("/contratacoes/{id}", "id", "ContratacaoAluno", "Contratação não encontrada."),
             new Recurso("/contratos/{id}", "id", "ContratoAluno", "Contrato não encontrado."),
+            // "Visto" do aviso da nota no treino (PUT/DELETE .../{id}/visto); o lote (.../vistas) confere os alunos no serviço.
+            new Recurso("/notas-de-exercicio/avisos/{id}", "id", "AvisoNotaNoTreino", "Nota não encontrada."),
             // O compromisso pode ter vários alunos: com a trava, só abre e altera o que é do próprio membro.
             new Recurso("/agenda/compromissos/{id}", "id", "select c.responsavelId from Compromisso c where c.id = :id", Dono.RESPONSAVEL,
                     "Compromisso não encontrado."),
