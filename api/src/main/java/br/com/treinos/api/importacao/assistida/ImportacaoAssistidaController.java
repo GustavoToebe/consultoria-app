@@ -45,7 +45,8 @@ import java.util.UUID;
  * migração assistida ({@link ExigeMigracaoAssistida}); toda rota que grava ou processa passa pelo limite de tentativas
  * (fora da transação, a recusa também conta). As permissões finas (sensível, treino, dieta, pasta, modelo) são do serviço.
  * No teste grátis ({@link IndisponivelNoTeste}) fecham as rotas que criam, enviam, leem (IA ou regras, inclusive o "Trazer dieta
- * de PDF" do editor, {@code /ler-dieta}) e gravam; listar, abrir, baixar o arquivo, cancelar e o dicionário seguem livres.
+ * de PDF" do editor, {@code /ler-dieta}, e o texto do arquivo da mobilidade, {@code /ler-texto}) e gravam; listar, abrir, baixar
+ * o arquivo, cancelar e o dicionário seguem livres.
  */
 @ExigeMigracaoAssistida
 @RestController

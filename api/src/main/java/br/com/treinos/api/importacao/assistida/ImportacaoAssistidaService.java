@@ -7,6 +7,7 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
+import br.com.treinos.api.contratos.PdfOcupadoException;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.importacao.LeitorDePlanilha;
@@ -87,6 +88,8 @@ public class ImportacaoAssistidaService {
     static final int SESSOES_ABERTAS_POR_USUARIO = 20;
     /** Igual ao teto das planilhas da importação comum. */
     static final int BYTES_POR_ARQUIVO = LeitorDePlanilha.ARQUIVO_MAXIMO;
+    static final int VAGAS_DE_LEITURA = 2;
+    static final Semaphore LENDO_TEXTO = new Semaphore(VAGAS_DE_LEITURA);
     static final long BYTES_POR_SESSAO = 8L * 1024 * 1024;
     static final int NOME_DO_ARQUIVO = 255;
     static final int TITULO_DO_TEXTO = 120;
@@ -256,11 +259,16 @@ public class ImportacaoAssistidaService {
         if (!formato.equals("PDF") && !formato.equals("DOCX")) {
             throw new BadRequestException("Envie um arquivo PDF ou DOCX.", "FORMATO_NAO_SUPORTADO");
         }
+        if (!LENDO_TEXTO.tryAcquire()) {
+            throw new PdfOcupadoException("Outro arquivo está sendo lido agora. Tente de novo em instantes.", "PDF_IMPORTACAO_OCUPADA");
+        }
         ResultadoExtracao extracao;
         try {
             extracao = extrairArquivo(formato, "documento", bytes);
         } catch (ExtracaoRecusadaException e) {
             throw new BadRequestException("Não foi possível ler este arquivo.", e.codigo());
+        } finally {
+            LENDO_TEXTO.release();
         }
         // Pelos blocos: o texto completo do PDF leva os marcadores de página.
         String texto = extracao.blocos().stream().map(BlocoTexto::conteudo).collect(Collectors.joining("\n"));

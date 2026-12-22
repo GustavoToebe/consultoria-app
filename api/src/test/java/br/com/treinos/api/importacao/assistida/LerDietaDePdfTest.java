@@ -140,6 +140,18 @@ class LerDietaDePdfTest {
     }
 
     @Test
+    void lerTextoRecusaQuandoAsVagasDeLeituraEstaoOcupadas() throws IOException {
+        MockMultipartFile arquivo = pdf(List.of("Gato-camelo 2x10"));
+        ImportacaoAssistidaService.LENDO_TEXTO.acquireUninterruptibly(ImportacaoAssistidaService.VAGAS_DE_LEITURA);
+        try {
+            assertThatThrownBy(() -> service.lerTextoDoArquivo(arquivo))
+                    .isInstanceOf(br.com.treinos.api.contratos.PdfOcupadoException.class);
+        } finally {
+            ImportacaoAssistidaService.LENDO_TEXTO.release(ImportacaoAssistidaService.VAGAS_DE_LEITURA);
+        }
+    }
+
+    @Test
     void arquivoQueNaoEPdfOuVazioERecusado() {
         MockMultipartFile texto = new MockMultipartFile("arquivo", "dieta.pdf", "application/pdf",
                 "nao sou pdf".getBytes(StandardCharsets.UTF_8));
