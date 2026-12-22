@@ -31,12 +31,12 @@ describe('pecasPorColuna (ordem fixa por faixa, 15/12)', () => {
   it('três, duas e uma coluna na ordem fixa', () => {
     expect(pecasPorColuna(TODAS, 3)).toEqual([['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'avisos']]);
     expect(pecasPorColuna(TODAS, 3, true)).toEqual([['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'avisos']]);
-    expect(pecasPorColuna(TODAS, 2)).toEqual([['tema', 'navegador', 'avisos'], ['leitura', 'layout', 'treino']]);
+    expect(pecasPorColuna(TODAS, 2)).toEqual([['tema', 'navegador', 'layout'], ['leitura', 'treino', 'avisos']]);
     expect(pecasPorColuna(TODAS, 1)).toEqual([TODAS]);
   });
   it('peça ausente sai do lugar sem mover as outras; peça desconhecida vai para o fim da última coluna', () => {
     const semAvisos = TODAS.filter((c) => c !== 'avisos');
-    expect(pecasPorColuna(semAvisos, 2)).toEqual([['tema', 'navegador'], ['leitura', 'layout', 'treino']]);
+    expect(pecasPorColuna(semAvisos, 2)).toEqual([['tema', 'navegador', 'layout'], ['leitura', 'treino']]);
     expect(pecasPorColuna([...TODAS, 'novo'], 3)[2]).toEqual(['navegador', 'treino', 'avisos', 'novo']);
   });
 });

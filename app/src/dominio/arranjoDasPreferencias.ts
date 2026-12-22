@@ -34,14 +34,14 @@ export function colunasDasSecoes(largura: number, vao: number, teto: number, pec
  * A diferença de altura entre as colunas fica no fim da mais curta, nunca espalhada entre os cartões.
  */
 export const ORDEM_POR_COLUNAS: Record<'2' | '3' | '3-ultralarga', readonly (readonly string[])[]> = {
-  // 15/12 (com o "Instalar o app" sempre no Navegador e app, ~310): o Navegador sobe para a primeira coluna e o Layout desce.
-  // 1280 (~476): Tema 1132 + Navegador 310 + Avisos 163 ≈ Leitura 791 + Layout 240 + Treino 662 (diferença ~88 desde o "Modo
-  // daltônico", 21/12; nenhuma outra ordem fecha menos); 1366: ~58; 1920 (~796): ~52 a 66.
-  '2': [['tema', 'navegador', 'avisos'], ['leitura', 'layout', 'treino', 'treino-em-andamento', 'lembretes']],
-  // 2560 (~740, faixa larga): desde o "Modo daltônico" (21/12, +88 na Leitura) a mesma ordem da ultralarga: Tema 934 | Leitura
-  // 721 + Layout 222 | Navegador 310 + Treino 513 + Avisos 133 (diferença ~55; com o Navegador embaixo da Leitura, ~150).
+  // Cores em bolinhas (22/12): o Tema encolheu (1280/1366 ~1016; 1920 em diante ~860) e a ordem das duas colunas mudou.
+  // 1280 (~476): Tema 1016 + Navegador 310 + Layout 240 ≈ Leitura 791 + Treino 662 + Avisos 163 (diferença ~50; nenhuma outra
+  // ordem fecha menos); 1366: ~16; 1920 (~796): ~52.
+  '2': [['tema', 'navegador', 'layout'], ['leitura', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
+  // 2560 (~740, faixa larga): desde o "Modo daltônico" (21/12, +88 na Leitura) a mesma ordem da ultralarga: Tema 860 | Leitura
+  // 721 + Layout 222 | Navegador 310 + Treino 513 + Avisos 133 (diferença ~128; é a menor com estes cartões).
   '3': [['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
-  // 3440 (~1020, ultralarga): Tema 934 | Leitura 641 + Layout 222 | Navegador 310 + Treino 459 + Avisos 133 (diferença ~15 a 30).
+  // 3440 (~1020, ultralarga): Tema 860 | Leitura 710 + Layout 222 | Navegador 310 + Treino 459 + Avisos 133 (diferença ~88; idem).
   '3-ultralarga': [['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
 };
 

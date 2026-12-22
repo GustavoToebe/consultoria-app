@@ -289,17 +289,20 @@ test('visão geral em 1280: largura medida decide; três resumos que não cabem 
   const linha = await caixa(page, 'linha-previsoes');
   testInfo.annotations.push({ type: 'largura do conteúdo em 1280', description: String(Math.round(linha.width)) });
   // Seja qual for o arranjo, cada bloco ou ocupa a linha inteira ou divide com os outros por igual: nenhum buraco.
-  for (const nome of ['mensal', 'previsoes', 'quebras']) {
-    const l = await caixa(page, `linha-${nome}`);
-    const n = await page.locator(`[data-testid^="linha-${nome}-"]`).count();
-    const cs = [];
-    for (let i = 0; i < n; i++) cs.push(await caixa(page, `linha-${nome}-${i}`));
-    const mesmaLinha = new Set(cs.map((c) => Math.round(c.y))).size === 1;
-    for (const c of cs) {
-      if (mesmaLinha) expect(Math.abs(c.width - cs[0].width)).toBeLessThan(1);
-      else expect(Math.abs(c.width - l.width)).toBeLessThan(1);
+  // Repetido até assentar: os cartões entram em movimento e a linha se rearranja depois de medir a largura.
+  await expect(async () => {
+    for (const nome of ['mensal', 'previsoes', 'quebras']) {
+      const l = await caixa(page, `linha-${nome}`);
+      const n = await page.locator(`[data-testid^="linha-${nome}-"]`).count();
+      const cs = [];
+      for (let i = 0; i < n; i++) cs.push(await caixa(page, `linha-${nome}-${i}`));
+      const mesmaLinha = new Set(cs.map((c) => Math.round(c.y))).size === 1;
+      for (const c of cs) {
+        if (mesmaLinha) expect(Math.abs(c.width - cs[0].width)).toBeLessThan(1);
+        else expect(Math.abs(c.width - l.width)).toBeLessThan(1);
+      }
     }
-  }
+  }).toPass({ timeout: 10_000 });
   await page.screenshot({ path: testInfo.outputPath('visao-geral-1280-topo.png') });
   await page.getByTestId('linha-previsoes').scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('visao-geral-1280-meio.png') });
