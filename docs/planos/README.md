@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Editar aluno](editar-aluno-21-12.md) · Em andamento (feito no código; falta CI e publicação). Rótulos alinhados, tags e questionário no Salvar, redes numa faixa embaixo das duas colunas.
 - [Agenda: etapa visual](agenda-visual-22-12.md) · Em andamento (branch `agenda-etapa2-22-12`). Dia em duas áreas, "+N" e agrupamento de atualizações, intensidade no Ano, hoje no círculo, horário de trabalho na grade e lateral com um mini calendário.
 - [Arraste igual nos três editores](arraste-dos-editores-22-12.md) · Em andamento (falta conferir no aparelho e decidir a ordem por dia fixo no app do aluno). Alça, teclado e "Mover para…" em Treino, Dieta e Mobilidade.
 - [Treino concluído: nunca com 0 séries, um selo só e cartão de compartilhar](treino-concluido-e-compartilhar-21-12.md) · Em andamento (branch `treino-concluido-21-12`). Concluir exige série marcada no app e na API; selo único; cartão só com números que existem; botões e foto em grade.
