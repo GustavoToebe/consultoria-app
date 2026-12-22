@@ -149,7 +149,7 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void marcarExigeRegistroReagirEAListaTrazANotaInteiraSoComAlunoSensivelLer() throws Exception {
+    void marcarExigeRegistroReagirEAListaTrazSoOTrechoSoComAlunoSensivelLer() throws Exception {
         Alvo a = notaComAviso(admin, consultoria, "Nair Fictícia Nv1");
         JsonNode soLeitura = membro(Set.of("REGISTRO_LER", "ALUNO_LER"));
         api.put("/notas-de-exercicio/avisos/" + a.avisoId() + "/visto", soLeitura, null, 403);
@@ -157,10 +157,12 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
         api.post("/notas-de-exercicio/avisos/vistas", soLeitura, Map.of("ids", List.of(a.avisoId())), 403);
         assertThat(aviso(admin, a.avisoId()).path("vistoEm").isNull()).isTrue();
 
-        // Quem tem ALUNO_SENSIVEL_LER lê a nota inteira; quem não tem, nada dela.
-        assertThat(aviso(admin, a.avisoId()).path("texto").asString()).isEqualTo(SEGREDO);
+        // D7 (mantido em 21/12): a lista traz só o trecho, nunca o texto inteiro; sem ALUNO_SENSIVEL_LER, nada da nota.
+        JsonNode comTexto = aviso(admin, a.avisoId());
+        assertThat(comTexto.path("trecho").asString()).isEqualTo(SEGREDO);
+        assertThat(comTexto.has("texto")).isFalse();
         JsonNode semTexto = aviso(soLeitura, a.avisoId());
-        assertThat(semTexto.path("texto").isNull()).isTrue();
+        assertThat(semTexto.has("texto")).isFalse();
         assertThat(semTexto.path("trecho").isNull()).isTrue();
     }
 
