@@ -8,7 +8,7 @@ import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
 import type { RotaDoPainel } from './sem-faixa-vazia/tipos';
 import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { maiorVazioNosCartoes } from './sem-faixa-vazia/vazio-nos-cartoes';
-import { conferirVaosEntreCartoes } from './layoutEstavel';
+import { conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
 
 /**
  * Texto B (14/12, decisões de 15/12): na ficha do aluno nenhum cartão fica com área vazia grande por dentro; o vão entre os
@@ -86,6 +86,8 @@ for (const [aba, prefixo] of [['evolucao', 'ficha-evolucao'], ['acompanhamento',
     const vazio = await maiorVazioNosCartoes(page, `[data-testid^="${prefixo}-"] [data-testid="cartao"]`);
     expect(vazio.vazio, `vazio interno em ${vazio.cartao}`).toBeLessThanOrEqual(120);
     // 15/12 (regra do Gustavo, trocada): a diferença fica no fim da coluna, nunca espalhada entre os cartões.
+    // A alvenaria reposiciona os cartões conforme os dados chegam: confere os vãos com eles parados.
+    await esperarAssentar(page, `${prefixo}-`, 2);
     await conferirVaosEntreCartoes(page, `${prefixo}-`, 24);
   });
 }

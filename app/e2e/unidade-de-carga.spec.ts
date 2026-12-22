@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AnterioresDoPacote, Carga, DiaDeTreino, PainelAluno, RegistroEnvio, Serie } from '../src/api/tipos';
 import { abrirSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * Unidade da carga (Libras, fase 1, `docs/planos/libras.md`): com a chave da plataforma ligada, o aluno escolhe kg ou lb em
@@ -82,6 +83,8 @@ const abrirPreferencias = async (page: Page) => {
     await page.getByRole('button', { name: /^Aparência e preferências/ }).click({ timeout: 2000 });
     await expect(page.getByRole('dialog', { name: 'Aparência e preferências' })).toBeVisible({ timeout: 2000 });
   }).toPass();
+  // A folha ainda desliza ao entrar: espera parar, senão o toque cai onde a opção estava.
+  await esperarAssentar(page, 'css:[role="dialog"]');
 };
 const semEstourar = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
