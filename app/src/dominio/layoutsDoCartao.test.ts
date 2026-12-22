@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { ExercicioPlano } from '../api/tipos';
+import { numerosDoCartao } from './cartaoDoTreino';
 import {
   guardarLayoutDoCartao,
   lerLayoutDoCartao,
@@ -8,7 +9,6 @@ import {
   listaDoCartao,
   melhoresSeries,
   motivoSemLayout,
-  numerosDoCartao,
   resumoEmUmaLinha,
   textoDaMelhorSerie,
   textoDaSequencia,
@@ -16,6 +16,7 @@ import {
   type EntradaDasMelhores,
 } from './layoutsDoCartao';
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const exercicio = (uid: string, nome: string) => ({ uid, exercicioId: `ex-${uid}`, nome, series: [{ uid: `${uid}-1` }] }) as unknown as ExercicioPlano;
@@ -49,15 +50,16 @@ it('melhores séries: recorde primeiro, com a diferença, até 3', () => {
 
 it('melhores séries: sem série com carga o layout fica indisponível', () => {
   const vazio = melhoresSeries({ ...entrada, registroDe: () => feita(null, 10), recordesDe: () => ({}) });
-  expect(motivoSemLayout('melhores', vazio)).toBe('Precisa de séries com carga');
-  expect(motivoSemLayout('classico', vazio)).toBeNull();
+  expect(motivoSemLayout('melhores', { melhores: vazio, exercicios: [1] })).toBe('Precisa de séries com carga');
+  expect(motivoSemLayout('lista', { melhores: vazio, exercicios: [1] })).toBeNull();
+  expect(motivoSemLayout('lista', { melhores: vazio, exercicios: [] })).toBe('Precisa de séries feitas');
+  expect(motivoSemLayout('classico', { melhores: vazio, exercicios: [] })).toBeNull();
 });
 
-it('só números que existem', () => {
-  const numeros = { duracao: '—', volume: '8.240 kg', series: 0 };
-  expect(numerosDoCartao(numeros)).toEqual([{ rotulo: 'Volume', valor: '8.240 kg' }]);
-  expect(resumoEmUmaLinha('Costas', '2026-12-21', numeros)).toBe('Costas · 21/12');
-  expect(resumoEmUmaLinha('Costas', '2026-12-21', { ...numeros, duracao: '52 min' }, true)).toBe('Costas · 21/12 · 52 min · 8.240 kg');
+it('resumo numa linha: só os números que existem', () => {
+  const numeros = (duracaoSegundos: number | null) => numerosDoCartao({ duracaoSegundos, volume: { valor: 8240, completo: true }, series: 0, unidade: 'kg' });
+  expect(resumoEmUmaLinha('Costas', '2026-12-21', numeros(null))).toBe('Costas · 21/12');
+  expect(resumoEmUmaLinha('Costas', '2026-12-21', numeros(3120), true)).toBe('Costas · 21/12 · 52 min · 8.240 kg');
   expect(linhaDoTreino('Costas', '2026-12-21')).toBe('Segunda · Costas · 21/12');
 });
 
@@ -67,6 +69,7 @@ it('lista: 6 exercícios e o resto contado', () => {
   expect(lista.exercicios).toHaveLength(6);
   expect(lista.exercicios[0]!.tipos[0]!.texto).toBe('Aquec. 1×');
   expect(lista.mais).toBe('+ 2 exercícios');
+  expect(listaDoCartao(Array.from({ length: 8 }, (_, i) => ({ nome: `E${i}`, tipos })), 4).mais).toBe('+ 4 exercícios');
 });
 
 it('semana: 7 dias até hoje e sequência', () => {

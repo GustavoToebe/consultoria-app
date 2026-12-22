@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { ExercicioPlano, RecordesDoPacote } from '../api/tipos';
 import { diaDaSemana } from './agenda';
-import { cortar, subtituloDoCartao, type ExercicioDaLista, type NumerosDoTreino } from './cartaoDoTreino';
+import { cortar, subtituloDoCartao, type ExercicioDaLista, type NumeroDoCartao } from './cartaoDoTreino';
 import type { CorDoTipoDeSerie } from './coresDeSerie';
 import { dataCurta, numeroParaTela, somarDias } from './formatos';
 import { nomesCurtosDosTipos } from './inspetorDoTreino';
@@ -22,8 +22,9 @@ export const LAYOUTS_DO_CARTAO = [
 export type LayoutDoCartao = (typeof LAYOUTS_DO_CARTAO)[number]['id'];
 
 /** `null` = o layout pode ser usado. */
-export function motivoSemLayout(layout: LayoutDoCartao, melhores: readonly MelhorSerie[]): string | null {
-  return layout === 'melhores' && !melhores.length ? 'Precisa de séries com carga' : null;
+export function motivoSemLayout(layout: LayoutDoCartao, tem: { melhores: readonly unknown[]; exercicios: readonly unknown[] }): string | null {
+  if (layout === 'melhores' && !tem.melhores.length) return 'Precisa de séries com carga';
+  return layout === 'lista' && !tem.exercicios.length ? 'Precisa de séries feitas' : null;
 }
 
 const chaveDoLayout = (usuarioId: string) => `treinos:${usuarioId}:layout-do-cartao`;
@@ -54,32 +55,15 @@ export function linhaDoTreino(nomeDoTreino: string, data: string): string {
   return `${diaDaSemana(data).replace('-feira', '')} · ${cortar(nomeDoTreino, 30)} · ${dataCurta(data)}`;
 }
 
-export interface NumeroDoCartao {
-  rotulo: 'Duração' | 'Volume' | 'Séries';
-  valor: string;
-}
-
-/** Duração, volume e séries; o que não existe ("—" ou zero) não entra. */
-export function numerosDoCartao({ duracao, volume, series }: NumerosDoTreino): NumeroDoCartao[] {
-  const todos: NumeroDoCartao[] = [
-    { rotulo: 'Duração', valor: duracao },
-    { rotulo: 'Volume', valor: volume },
-    { rotulo: 'Séries', valor: String(series) },
-  ];
-  return todos.filter((n) => existe(n.valor));
-}
-
-const existe = (valor: string) => valor !== '—' && valor !== '0' && !valor.startsWith('0 ');
-
 /** "Costas · 21/12 · 52 min"; com `comVolume`, "… · 8.240 kg" (layout da semana). */
-export function resumoEmUmaLinha(nomeDoTreino: string, data: string, numeros: NumerosDoTreino, comVolume = false): string {
-  const partes = [numeros.duracao, ...(comVolume ? [numeros.volume] : [])].filter(existe);
+export function resumoEmUmaLinha(nomeDoTreino: string, data: string, numeros: readonly NumeroDoCartao[], comVolume = false): string {
+  const partes = numeros.filter((n) => n.rotulo === 'Duração' || (comVolume && n.rotulo === 'Volume')).map((n) => n.valor);
   return [subtituloDoCartao(nomeDoTreino, data), ...partes].join(' · ');
 }
 
 // ---- Lista do treino ----
 
-const MAXIMO_NA_LISTA = 6;
+export const MAXIMO_NA_LISTA = 6;
 
 export interface ListaDoCartao {
   exercicios: { nome: string; tipos: { codigo: string; texto: string; cor: CorDoTipoDeSerie | null }[] }[];
@@ -87,13 +71,13 @@ export interface ListaDoCartao {
   mais: string | null;
 }
 
-/** Recebe o `exerciciosDoCartao` (só série feita). Tipo com nome curto: "Aquec. 1×". */
-export function listaDoCartao(exercicios: readonly ExercicioDaLista[]): ListaDoCartao {
+/** Recebe o `exerciciosDoCartao` (só série feita). Tipo com nome curto: "Aquec. 1×". `maximo`: menos, se não couber no formato. */
+export function listaDoCartao(exercicios: readonly ExercicioDaLista[], maximo = MAXIMO_NA_LISTA): ListaDoCartao {
   const nomes = [...new Set(exercicios.flatMap((e) => e.tipos.map((t) => t.nome)))];
   const curtos = nomesCurtosDosTipos(nomes);
-  const resto = exercicios.length - MAXIMO_NA_LISTA;
+  const resto = exercicios.length - maximo;
   return {
-    exercicios: exercicios.slice(0, MAXIMO_NA_LISTA).map((e) => ({
+    exercicios: exercicios.slice(0, maximo).map((e) => ({
       nome: e.nome,
       tipos: e.tipos.map((t) => ({ codigo: t.codigo, texto: `${curtos[nomes.indexOf(t.nome)]} ${t.quantidade}×`, cor: t.cor })),
     })),
