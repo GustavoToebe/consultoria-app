@@ -18,6 +18,12 @@ export const OPCOES_DA_META_DO_ALUNO: { valor: OpcaoDaMeta; rotulo: string }[] =
   ...OPCOES_DA_META,
 ];
 
+/** As opções do campo da ficha com o padrão dito: "Padrão da consultoria (Reduzir)"; sem ele carregado, só "Padrão da consultoria". */
+export function opcoesDaMetaDoAluno(padrao: MetaDoPeso | null | undefined): typeof OPCOES_DA_META_DO_ALUNO {
+  const qual = OPCOES_DA_META.find((o) => o.valor === padrao)?.rotulo;
+  return qual ? OPCOES_DA_META_DO_ALUNO.map((o) => (o.valor === 'PADRAO' ? { ...o, rotulo: `${o.rotulo} (${qual})` } : o)) : OPCOES_DA_META_DO_ALUNO;
+}
+
 /** A opção do campo da ficha a partir da meta lida do aluno. */
 export function opcaoDaMeta(lida: MetaDoPeso | null | undefined): OpcaoDaMeta {
   return lida ?? 'PADRAO';

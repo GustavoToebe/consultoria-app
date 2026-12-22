@@ -88,6 +88,13 @@ export function proximasTags(atuais: readonly TagDeAluno[], mudanca: { adicionar
 /** O corpo do `PUT /alunos/{id}/tags`. */
 export const idsDasTags = (tags: readonly { id: string }[]): string[] => tags.map((t) => t.id);
 
+const PREFIXO_DA_NOVA = 'nova:';
+
+/** Tag digitada na ficha que ainda não existe na consultoria: só é criada no Salvar (`treinador/tags/gravarTags`). */
+export const tagNova = (texto: string, emUso: readonly { cor: string }[]): TagDeAluno => (
+  { id: PREFIXO_DA_NOVA + chaveDaTag(texto), nome: nomeDaTagParaEnviar(texto), cor: primeiraCorLivre(emUso) });
+export const ehTagNova = (tag: { id: string }): boolean => tag.id.startsWith(PREFIXO_DA_NOVA);
+
 export interface ResumoDasTagsNaLinha {
   visiveis: TagDeAluno[];
   restantes: number;

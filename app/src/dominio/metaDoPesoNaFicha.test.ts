@@ -1,4 +1,4 @@
-import { linhaDaMeta, metaParaEnvio, opcaoDaMeta, textoDaMeta } from './metaDoPesoNaFicha';
+import { linhaDaMeta, metaParaEnvio, opcaoDaMeta, opcoesDaMetaDoAluno, textoDaMeta } from './metaDoPesoNaFicha';
 
 describe('meta do peso na ficha', () => {
   it('abre em "Padrão" quando a meta lida é nula ou ausente', () => {
@@ -27,4 +27,9 @@ describe('meta do peso na ficha', () => {
     expect(linhaDaMeta('SEM_META', 'aluno')).toBeNull();
     expect(linhaDaMeta(undefined, 'aluno')).toBeNull();
   });
+});
+
+it('a opção "Padrão da consultoria" diz qual é; sem o padrão carregado, só o nome', () => {
+  expect(opcoesDaMetaDoAluno('REDUZIR').map((o) => o.rotulo)).toEqual(['Padrão da consultoria (Reduzir)', 'Reduzir', 'Aumentar', 'Sem meta']);
+  expect(opcoesDaMetaDoAluno(null)[0]).toEqual({ valor: 'PADRAO', rotulo: 'Padrão da consultoria' });
 });
