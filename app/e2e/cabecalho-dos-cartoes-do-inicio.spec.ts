@@ -28,7 +28,7 @@ const PAINEL: PainelTreinador = {
 const INADIMPLENTES: PaginaInadimplentes = { itens: [], total: 3, cobrancas: 4, valorTotalCentavos: 124_000, pagina: 0 };
 const AVISO: AvisoDeNotaNoTreino = {
   id: 'n1', alunoId: id(1), alunoNome: 'Ana Fictícia', exercicioNome: 'Supino reto', exercicioUid: 'e1', sessaoUid: 'sa',
-  data: '2026-10-18', criadoEm: '2026-10-18T20:00:00Z', vistoEm: null, trecho: 'Nota fictícia.', vistoPorNome: null,
+  data: '2026-10-18', criadoEm: '2026-10-18T20:00:00Z', vistoEm: null, trecho: 'Nota fictícia.', dor: false, vistoPorNome: null,
 };
 const TODAS = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'REGISTRO_LER', 'REGISTRO_REAGIR', 'TREINO_LER', 'AGENDA_LER', 'AGENDA_ALTERAR', 'FINANCEIRO_LER', 'SATISFACAO_LER'];
 
