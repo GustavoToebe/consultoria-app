@@ -114,6 +114,7 @@ async function abrirAgenda(page: Page, opcoes: { escuro?: boolean } = {}) {
     'GET /agenda/compromissos/alunos-ocupados': { corpo: [] },
     'GET /agenda/compromissos/{id}/historico': { corpo: { eventos: [] } },
     'GET /agenda/agendas': { corpo: AGENDAS },
+    'GET /agenda/resumo': { corpo: { dias: [] } },
     'GET /agenda/eventos': (p, route) => json(route, EVENTOS.filter((o) => o.data >= (p.busca.get('de') ?? '') && o.data <= (p.busca.get('ate') ?? ''))),
   });
 }

@@ -325,4 +325,16 @@ class NotificacoesIntegrationTest extends AbstractIntegrationTest {
         retencao.limpar(Instant.now());
         assertThat(jdbc.queryForObject("select count(*) from notificacao where id = ?", Integer.class, id)).isZero();
     }
+
+    @Test
+    void naoLidaSoSaiDepoisDe180Dias() throws Exception {
+        liberarPlano();
+        UUID id = idDoPlanoLiberado(aluno);
+        jdbc.update("update notificacao set criada_em = now() - interval '179 days' where id = ?", id);
+        retencao.limpar(Instant.now());
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where id = ?", Integer.class, id)).isOne();
+        jdbc.update("update notificacao set criada_em = now() - interval '181 days' where id = ?", id);
+        retencao.limpar(Instant.now());
+        assertThat(jdbc.queryForObject("select count(*) from notificacao where id = ?", Integer.class, id)).isZero();
+    }
 }

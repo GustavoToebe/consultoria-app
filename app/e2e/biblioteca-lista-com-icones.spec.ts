@@ -4,7 +4,8 @@ import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa
 import { API_DA_BIBLIOTECA, prepararBiblioteca } from './sem-faixa-vazia/dados-a/biblioteca';
 
 /**
- * Biblioteca (15/12, `docs/planos/biblioteca-lista-com-icones-15-12.md`): Exercícios, Alimentos, Suplementos e o catálogo
+ * Biblioteca (15/12, `docs/planos/biblioteca-lista-com-icones-15-12.md`): Exercícios, Alimentos e Suplementos (a do
+ * catálogo de exercícios mora no ⓘ do título desde 21/12, `biblioteca-catalogo-janela.spec.ts`)
  * têm o bloco de "Outros" (`ListaComIcones`: `role="list"`, um ícone e uma frase por item) logo embaixo do subtítulo de uma
  * linha, quando há, e antes da busca. Só dados fictícios.
  */
@@ -32,15 +33,6 @@ const ABAS = [
       'Os produtos que você escolhe na sugestão de suplementação da dieta.',
       'Na dieta, vêm junto o link e o cupom: o aluno abre o produto e copia o cupom.',
       'Nada é somado: dose e horário quem escreve é você, na dieta do aluno.',
-    ],
-  },
-  {
-    aba: 'catalogo', subtitulo: null, busca: null,
-    frases: [
-      'Só leitura: marque o que quer e importe para a sua biblioteca.',
-      'Exercícios vêm com nome, grupo, equipamento e fotos; alimentos, com valores, fonte e medidas caseiras.',
-      'A cópia vira item da sua biblioteca: você pode editar, e o catálogo pronto não muda.',
-      'O que já está nela (mesmo nome) aparece marcado como “Já na biblioteca” e não é copiado de novo.',
     ],
   },
 ] as const;

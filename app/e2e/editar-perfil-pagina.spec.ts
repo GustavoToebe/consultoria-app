@@ -149,7 +149,7 @@ for (const largura of [390, 1280]) {
       await expect(conteudo).toHaveAttribute('aria-checked', 'false');
       await alunos.click();
       await expect(alunos).toHaveAttribute('aria-checked', 'true');
-      await expect(page.getByText('13 de 13')).toBeVisible();
+      await expect(page.getByText('15 de 15')).toBeVisible();
     });
 
     test('salvar, recarregar e conferir; sair com alteração pergunta antes', async ({ page }) => {
@@ -184,7 +184,7 @@ test('índice das seções (1280): contagem, filtro que filtra o índice, toque 
   const nav = indice(page);
   const itens = nav.getByRole('listitem');
   await expect(nav.getByRole('button', { name: 'Início, 1/1' })).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'Alunos, 1/13' })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Alunos, 1/15' })).toBeVisible();
   await expect(nav.getByRole('button', { name: 'Planos, 0/7' })).toBeVisible();
 
   // O índice fica à esquerda das seções, com o filtro acima dele.

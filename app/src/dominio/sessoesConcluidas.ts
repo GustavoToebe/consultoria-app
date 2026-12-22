@@ -28,6 +28,7 @@ const paraConclusao = (c: ConclusaoDoTreino): ConclusaoDoTreino => ({
   ...(c.esforco != null ? { esforco: c.esforco } : {}),
   ...(c.comNota ? { comNota: c.comNota } : {}),
   ...(c.midias ? { midias: c.midias } : {}),
+  ...(c.soGuia ? { soGuia: true } : {}),
 });
 
 /**
@@ -49,7 +50,9 @@ export function fundirConclusoes(
     const visto = c.concluida && doServidor?.vistoEm ? { vistoEm: doServidor.vistoEm } : {};
     // Nota e mídia também são do servidor: a conclusão do aparelho não as conhece, então herda as dele.
     const doTreinador = doServidor ? { ...(doServidor.comNota ? { comNota: doServidor.comNota } : {}), ...(doServidor.midias ? { midias: doServidor.midias } : {}) } : {};
-    porChave.set(chaveDaConclusao(c), { ...doTreinador, ...paraConclusao(c), ...visto });
+    // Espelha o servidor: salvar de novo uma conclusão que já contava não a vira só-guia.
+    const jaContava = doServidor?.concluida === true && !doServidor.soGuia;
+    porChave.set(chaveDaConclusao(c), { ...doTreinador, ...paraConclusao({ ...c, soGuia: c.soGuia && !jaContava }), ...visto });
   }
   return [...porChave.values()].sort(
     (a, b) => a.data.localeCompare(b.data) || a.sessaoUid.localeCompare(b.sessaoUid) || a.planoVersaoId.localeCompare(b.planoVersaoId),
@@ -72,6 +75,7 @@ export function conclusaoDe(
  * diferença que o aparelho ainda não viu confirmada, comparando por chave dentro da janela baixada:
  * - concluída no aparelho e não concluída no servidor: +1;
  * - reaberta no aparelho e concluída no servidor: -1;
+ * - só-guia (`soGuia`) não conta, como no total do servidor;
  * - `FALHOU` fica de fora (o servidor recusou); `LOCAL` e `ENVIADO` contam.
  * Depois que o servidor confirma e o GET é refeito, a diferença some sozinha. `null` = nunca baixou (a tela não
  * inventa número); nunca negativo.
@@ -82,12 +86,12 @@ export function totalDeConcluidos(
   locais: readonly ConclusaoLocal[],
 ): number | null {
   if (totalDoServidor === null) return null;
-  const noServidor = new Map(doServidor.map((c) => [chaveDaConclusao(c), c.concluida]));
+  const noServidor = new Map(doServidor.map((c) => [chaveDaConclusao(c), c.concluida && !c.soGuia]));
   let diferenca = 0;
   for (const c of locais) {
     if (c.situacao === 'FALHOU') continue;
     const servidor = noServidor.get(chaveDaConclusao(c)) === true;
-    if (c.concluida && !servidor) diferenca++;
+    if (c.concluida && !servidor && !c.soGuia) diferenca++;
     else if (!c.concluida && servidor) diferenca--;
   }
   return Math.max(0, totalDoServidor + diferenca);

@@ -155,6 +155,9 @@ class VistoERecordesDaSemanaIntegrationTest extends AbstractIntegrationTest {
         r.put("duracaoSegundos", null);
         r.put("comentario", null);
         r.put("alteradoNoAparelhoEm", Instant.now().toString());
+        if (concluida) {
+            api.marcarSerie(aluno, versaoId, treino, data);
+        }
         JsonNode resposta = api.post("/aluno/sessoes-concluidas", aluno, Map.of("registros", List.of(r)), 200);
         assertThat(resposta.get("resultados").get(0).get("situacao").asString()).isEqualTo("ACEITO");
         return id;

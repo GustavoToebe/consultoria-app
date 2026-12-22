@@ -1,8 +1,8 @@
-import { FileText, FileUp } from 'lucide-react-native';
+import { FileText, FileUp, Images } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { FORMATOS_E_LIMITES, FORMATOS_E_LIMITES_COM_IMAGEM } from '../../dominio/importacaoAssistida';
+import { DICA_DO_LOTE, FORMATOS_E_LIMITES, FORMATOS_E_LIMITES_COM_IMAGEM } from '../../dominio/importacaoAssistida';
 import { MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
@@ -19,8 +19,10 @@ const WEB = Platform.OS === 'web';
  * `umSo` (22/12, "Trazer pronto" dos editores): um arquivo por vez, sem "Colar texto" (lá é a outra aba). A área não é um
  * botão (os botões ficam dentro dela) e não lê arquivo nem fala com a API: só chama de volta.
  */
-export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = false, enviando, ocupado, espera, comImagem = false, aviso, bloqueada = false, umSo }: {
+export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = false, enviando, ocupado, espera, comImagem = false, aviso, bloqueada = false, umSo, aoGaleria }: {
   aoEscolher: () => void;
+  /** Só no celular e com a leitura por imagem: abre a galeria, com várias de uma vez. */
+  aoGaleria?: () => void;
   /** Só na web: os arquivos soltos sobre a área. */
   aoSoltar: (arquivos: File[]) => void;
   aoColar?: () => void;
@@ -89,12 +91,16 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = 
       <LinhaDeAcoes style={estilos.botoes}>
         <Botao rotulo={umSo ? 'Escolher arquivo' : 'Escolher arquivos'} tipo="primario" Icone={FileUp} carregando={enviando}
           desabilitado={bloqueada || (ocupado && !enviando)} motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : espera ?? 'Aguarde a ação em andamento terminar.'} aoTocar={aoEscolher} />
+        {aoGaleria ? (
+          <Botao rotulo="Escolher da galeria" tipo="secundario" Icone={Images} desabilitado={bloqueada || ocupado}
+            motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : 'Aguarde a ação em andamento terminar.'} aoTocar={aoGaleria} />
+        ) : null}
         {aoColar ? <Botao rotulo={colando ? 'Fechar o texto' : 'Colar texto'} tipo="secundario" Icone={FileText}
           desabilitado={bloqueada} motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={aoColar} /> : null}
       </LinhaDeAcoes>
       {aviso}
       <Texto variante="pequeno" numerico style={estilos.centro}>{umSo ?? (comImagem ? FORMATOS_E_LIMITES_COM_IMAGEM : FORMATOS_E_LIMITES)}</Texto>
-      {comImagem || umSo ? null : <Texto variante="pequeno" style={estilos.centro}>PDF escaneado, sem texto selecionável, é sinalizado na leitura.</Texto>}
+      {umSo ? null : comImagem ? <Texto variante="pequeno" style={estilos.centro}>{DICA_DO_LOTE}</Texto> : <Texto variante="pequeno" style={estilos.centro}>PDF escaneado, sem texto selecionável, é sinalizado na leitura.</Texto>}
     </View>
   );
 }

@@ -16,15 +16,16 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Retenção do sino (decisão do Gustavo de 21/12: 90 dias): avisos lidos há mais de 90 dias saem, uma consultoria por vez na própria
+ * Retenção do sino (decisões do Gustavo de 21/12): avisos lidos há mais de 90 dias e não lidos criados há mais de 180 saem, uma consultoria por vez na própria
  * transação dentro do {@link TenantContext} (o {@code delete} também leva a consultoria), como {@code AvisosDeCompromissoRetencao};
- * comunicados encerrados há mais de 90 dias saem da tabela global. Aviso não lido fica. Roda uma vez por dia; só as contagens vão a
+ * comunicados encerrados há mais de 90 dias saem da tabela global. Roda uma vez por dia; só as contagens vão a
  * log, nunca texto. Nunca lança: a próxima noite tenta de novo.
  */
 @Component
 class RetencaoDeNotificacoes {
 
     static final int DIAS = 90;
+    static final int DIAS_NAO_LIDA = 180;
     private static final Logger LOG = LoggerFactory.getLogger(RetencaoDeNotificacoes.class);
 
     private final NotificacaoRepositorio avisos;
@@ -56,17 +57,18 @@ class RetencaoDeNotificacoes {
         }
     }
 
-    /** Apaga os lidos antes de {@code agora - 90 dias} e os comunicados encerrados antes disso; devolve quantos saíram. */
+    /** Apaga os lidos há 90 dias, os não lidos há 180 e os comunicados encerrados antes disso; devolve quantos saíram. */
     int limpar(Instant agora) {
         Instant limite = agora.minus(Duration.ofDays(DIAS));
+        Instant limiteNaoLida = agora.minus(Duration.ofDays(DIAS_NAO_LIDA));
         int total = 0;
         for (Consultoria c : consultorias.findAll()) {
-            Integer apagados = TenantContext.executarComo(c.getId(), () -> transacao.execute(status -> avisos.limparLidas(c.getId(), limite)));
+            Integer apagados = TenantContext.executarComo(c.getId(), () -> transacao.execute(status -> avisos.limpar(c.getId(), limite, limiteNaoLida)));
             total += apagados == null ? 0 : apagados;
         }
         int encerrados = comunicados.limparEncerrados(DIAS);
         if (total + encerrados > 0) {
-            LOG.info("Retenção do sino: {} aviso(s) lido(s) e {} comunicado(s) encerrado(s) removido(s).", total, encerrados);
+            LOG.info("Retenção do sino: {} aviso(s) antigo(s) e {} comunicado(s) encerrado(s) removido(s).", total, encerrados);
         }
         return total + encerrados;
     }

@@ -48,3 +48,4 @@ F1 a F3 ficam com o `executor`; F4 e F5 com o `executor-front`; F6 com o `execut
 ## O que ficou para trás
 
 - Código pronto sem commit nem CI (21/12). Falta: `mvn verify` das classes da área, e2e `fotos-antigas-do-aluno.spec.ts`, polimento visual da `FolhaFotosAntigas` (executor-front). `TREINOS_FOTOS_HABILITADO` precisa das variáveis do bucket no `consultoria.env` para funcionar em produção (só o Gustavo grava). Não li `LimitesQuestionario` nem o limite por dia de `FotoService`: o executor confere antes de F2.
+- Backfill nos perfis padrão em 21/12, V184 (`FOTO_HISTORICA_ALTERAR` só no Treinador padrão que já tem `ATUALIZACAO_LER`; Administrador tem acesso total; Nutricionista, Assistente e perfis personalizados ficam de fora; gatilho para consultoria nova; `PermissoesDeFotosEExamesMigrationTest`).

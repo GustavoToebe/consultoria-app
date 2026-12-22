@@ -33,7 +33,10 @@ const LESOES: Lesao[] = [
   { id: 'l2', regiao: 'Região fictícia B', descricao: 'Outra descrição fictícia', dataInicio: null, dataFim: null, situacao: 'RECUPERADA', observacao: null },
 ];
 
-const agora = Date.now();
+// Relógio fixo (segunda-feira, 19/10/2026 ao meio-dia de Brasília), no navegador e nos dados: com o relógio real, o teste (UTC)
+// e o app (Brasília) discordam do "hoje" das 21h à meia-noite, e o "hoje" do teste caía fora da semana do app.
+const AGORA = Date.parse('2026-10-19T12:00:00-03:00');
+const agora = AGORA;
 const ATIVIDADE: ItemDeAtividade[] = [
   { tipo: 'ATUALIZACAO_ENVIADA', titulo: 'Atualização enviada', quando: new Date(agora - 3_600_000).toISOString(), destino: { tipo: 'ATUALIZACAO', id: ATUALIZACAO_ID } },
   { tipo: 'PLANO_PUBLICADO', titulo: 'Plano publicado', quando: new Date(agora - 86_400_000).toISOString(), destino: { tipo: 'PASTA', id: PASTA_ID } },
@@ -44,6 +47,7 @@ async function abrir(page: Page, o: {
   url?: string; largura?: number; permissoes?: string[]; atividade?: ItemDeAtividade[]; lesoes?: Lesao[]; pastas?: PastaResumo[];
   extra?: RespostasApi;
 } = {}) {
+  await page.clock.setFixedTime(new Date(AGORA));
   await page.setViewportSize({ width: o.largura ?? 1280, height: 900 });
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: o.permissoes ?? PERMISSOES_TREINADOR })),
@@ -282,7 +286,7 @@ for (const [nome, t, contraste] of TEMAS) {
 // Acompanhamento (24/11): Frequência e mobilidade em dois indicadores neutros ("Treinos esta semana" e "Mobilidade esta
 // semana", com "Semana passada: N") e a Água com a linha de resumo e o mini gráfico. Datas relativas a hoje: a pasta vai
 // de hoje−10 a hoje+10, o treino e a marca da mobilidade são de hoje e hoje−7 é sempre a semana passada.
-const diaLocal = (dias: number) => new Date(Date.now() + dias * 86_400_000).toLocaleDateString('sv-SE');
+const diaLocal = (dias: number) => new Date(AGORA + dias * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const VIGENTE: PastaResumo = { id: PASTA_ID, alunoId: ALUNO_ID, titulo: 'Hipertrofia fictícia', inicio: diaLocal(-10), fim: diaLocal(10), concluidaEm: null };
 const PLANO_DE_MOBILIDADE = {
   id: 'm1', alunoId: ALUNO_ID, pastaId: PASTA_ID, titulo: 'Mobilidade fictícia', inicio: VIGENTE.inicio, fim: VIGENTE.fim, ativo: true,
@@ -380,7 +384,7 @@ const comPasta = (pasta: PastaResumo, execucoes: unknown[]): RespostasApi => ({
   [`GET /alunos/${ALUNO_ID}/pastas/vigente`]: { corpo: { pasta } },
   [`GET /alunos/${ALUNO_ID}/execucoes`]: { corpo: execucoes },
 });
-// Regex, não o texto exato: o "hoje" do app é o de Brasília e o `diaLocal` é o da máquina do teste (UTC na CI).
+// Regex com um dia de folga para cada lado do prazo pedido.
 const VENCIDA = /^Vencida há [234] dias$/;
 const VENCE = /^Vence em [456] dias$/;
 // Cartão de indicador pintado (23/11): a peça é o `CartaoDeIndicador`, achado pelo nome acessível.
@@ -451,7 +455,7 @@ test('mudar a pasta (finalizar) atualiza a lista e o Resumo com 1 pedido novo da
       [`GET /alunos/${ALUNO_ID}/pastas/vigente`]: (_p, route) =>
         route.fulfill({ contentType: 'application/json', body: JSON.stringify({ pasta: concluida ? null : pasta }) }),
       [`GET /alunos/${ALUNO_ID}/pastas`]: (_p, route) =>
-        route.fulfill({ contentType: 'application/json', body: JSON.stringify([concluida ? { ...pasta, concluidaEm: new Date().toISOString() } : pasta]) }),
+        route.fulfill({ contentType: 'application/json', body: JSON.stringify([concluida ? { ...pasta, concluidaEm: new Date(AGORA).toISOString() } : pasta]) }),
       [`POST /pastas/${PASTA_ID}/finalizar`]: (_p, route) => { concluida = true; return route.fulfill({ status: 204 }); },
     },
   });
@@ -473,14 +477,15 @@ test('mudar a pasta (finalizar) atualiza a lista e o Resumo com 1 pedido novo da
   expect(errosDaPagina).toEqual([]);
 });
 
-// Com a busca da ficha em erro, o cartão de pastas busca a lista sozinho: a pasta aparece na aba Planos (1 pedido dentro
-// da busca que falhou e 1 do cartão).
+// Com a busca da ficha em erro, o cartão de pastas busca a lista sozinho: a pasta aparece na aba Planos. São 3 pedidos da
+// lista, sempre: 1 dentro da busca que falhou, 1 do cartão e 1 do pré-carregamento (800 ms depois de o aluno chegar, ele
+// repete a busca da ficha, que o erro não deixou no cache). Contar antes do terceiro dependia da velocidade da máquina.
 test('busca da ficha em erro: a aba Planos busca a lista sozinha e mostra a pasta', async ({ page }) => {
   const pasta = pastaQueTermina(5);
   const { pedidos, errosDaPagina } = await abrir(page, { pastas: [pasta], extra: { [`GET /alunos/${ALUNO_ID}/pastas/vigente`]: erroApi(500, 'Falha fictícia.') } });
   await aba(page, 'Planos').click();
   await expect(page.getByRole('button', { name: new RegExp(`^Pasta ${pasta.titulo}, aberta`) })).toBeVisible();
-  expect(contar(pedidos, `/alunos/${ALUNO_ID}/pastas`)).toBe(2);
+  await expect.poll(() => contar(pedidos, `/alunos/${ALUNO_ID}/pastas`)).toBe(3);
   expect(errosDaPagina).toEqual([]);
 });
 

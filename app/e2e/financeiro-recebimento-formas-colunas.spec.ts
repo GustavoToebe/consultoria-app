@@ -116,15 +116,18 @@ for (const [largura, altura] of [[1366, 768], [2560, 1080], [390, 844]] as const
   test(`${largura} px: os interruptores e o "Sempre ligado" na mesma coluna (a 2 px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: altura });
     await abrir(page, estadoFinanceiro({ formas: structuredClone(FORMAS_COM_PIX), chavePixGuardada: CHAVE_PIX_FALSA }));
-    const interruptores = await Promise.all(['InfinitePay', 'Link de pagamento próprio', 'Pix copia e cola'].map((n) => caixa(page.getByRole('switch', { name: n }))));
-    const esquerdas = interruptores.map((c) => c.x);
-    expect(Math.max(...esquerdas) - Math.min(...esquerdas)).toBeLessThanOrEqual(2);
-    const direita = interruptores[0].x + interruptores[0].width;
-    const sempre = await caixa(cartaoCom(page, 'Formas de recebimento').getByText('Sempre ligado', { exact: true }));
-    // O selo é mais largo que o interruptor: os dois encostam na mesma borda direita da coluna dos controles.
-    const seloDoManual = await caixa(cartaoCom(page, 'Formas de recebimento').getByText('Sempre ligado', { exact: true }).locator('xpath=..'));
-    expect(Math.abs(seloDoManual.x + seloDoManual.width - direita)).toBeLessThanOrEqual(2);
-    expect(sempre.width).toBeGreaterThan(0);
+    // As colunas saem da largura medida depois do primeiro desenho: medir de novo até as caixas serem todas do mesmo arranjo.
+    await expect(async () => {
+      const interruptores = await Promise.all(['InfinitePay', 'Link de pagamento próprio', 'Pix copia e cola'].map((n) => caixa(page.getByRole('switch', { name: n }))));
+      const esquerdas = interruptores.map((c) => c.x);
+      expect(Math.max(...esquerdas) - Math.min(...esquerdas)).toBeLessThanOrEqual(2);
+      const direita = interruptores[0].x + interruptores[0].width;
+      const sempre = await caixa(cartaoCom(page, 'Formas de recebimento').getByText('Sempre ligado', { exact: true }));
+      // O selo é mais largo que o interruptor: os dois encostam na mesma borda direita da coluna dos controles.
+      const seloDoManual = await caixa(cartaoCom(page, 'Formas de recebimento').getByText('Sempre ligado', { exact: true }).locator('xpath=..'));
+      expect(Math.abs(seloDoManual.x + seloDoManual.width - direita)).toBeLessThanOrEqual(2);
+      expect(sempre.width).toBeGreaterThan(0);
+    }).toPass();
   });
 }
 

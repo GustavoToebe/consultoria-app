@@ -63,7 +63,7 @@ for (const largura of [390, 1280]) {
       }
       // Seções nascem fechadas (4.8), com a contagem e a caixa da seção na faixa.
       await expect(folha.getByRole('button', { name: 'Alunos, recolhido' })).toBeVisible();
-      await expect(folha.getByText('3 de 13')).toBeVisible();
+      await expect(folha.getByText('3 de 15')).toBeVisible();
       await expect(folha.getByText('7 de 7')).toBeVisible();
       await expect(caixa(folha, 'Marcar toda a seção Alunos')).toHaveAttribute('aria-checked', 'mixed');
       await expect(caixa(folha, 'Marcar toda a seção Planos')).toHaveAttribute('aria-checked', 'true');
@@ -173,12 +173,12 @@ for (const largura of [390, 1280]) {
       const alunos = caixa(folha, 'Marcar toda a seção Alunos');
       await alunos.click();
       await expect(alunos).toHaveAttribute('aria-checked', 'true');
-      await expect(folha.getByText('13 de 13')).toBeVisible();
-      await expect(folha.getByText('21 permissões · 4 com dado sensível')).toBeVisible();
+      await expect(folha.getByText('15 de 15')).toBeVisible();
+      await expect(folha.getByText('23 permissões · 6 com dado sensível')).toBeVisible();
       await alunos.click();
       // As pastas (Planos) ainda precisam do cadastro: ele fica, travado, e a seção volta parcial.
       await expect(alunos).toHaveAttribute('aria-checked', 'mixed');
-      await expect(folha.getByText('1 de 13')).toBeVisible();
+      await expect(folha.getByText('1 de 15')).toBeVisible();
       await abrirSecao(folha, 'Alunos');
       await expect(caixa(folha, 'Cadastro: ver')).toHaveAccessibleDescription(/Necessária para Pastas: criar e editar\.$/);
 

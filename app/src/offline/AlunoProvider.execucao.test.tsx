@@ -301,6 +301,21 @@ describe('notas do exercício (D5)', () => {
 });
 
 describe('Salvar treino: concluirTreino com nome, esforço, início e mídia (D2, D3, D4, D6)', () => {
+  // D1 (21/12): concluir pede pelo menos uma série marcada do mesmo treino; os casos abaixo partem de uma.
+  beforeEach(async () => {
+    await mockRepositorio.registrar(serie('a'));
+  });
+
+  it('sem série marcada não conclui (a não ser a sessão só-guia) e nada é gravado', async () => {
+    await montar();
+    const r = await agir(() => ultimo.concluirTreino({ ...dadosDaConclusao, sessaoUid: 's3' }));
+    expect(r).toEqual({ ok: false, problemas: { geral: 'Marque pelo menos uma série para concluir o treino.' } });
+    // Série desmarcada não conta.
+    await mockRepositorio.registrar(serie('b', { sessaoUid: 's3', concluida: false }));
+    expect((await agir(() => ultimo.concluirTreino({ ...dadosDaConclusao, sessaoUid: 's3' }))).ok).toBe(false);
+    expect(await mockRepositorio.listarSessoesConcluidas()).toEqual([]);
+  });
+
   it('grava os campos novos e o envio os leva; o início do aparelho vale quando a tela não manda o seu', async () => {
     await montar();
     const inicio = await agir(() => ultimo.iniciarTreino(chave));
@@ -328,6 +343,7 @@ describe('Salvar treino: concluirTreino com nome, esforço, início e mídia (D2
     const ontem = new Date(Date.now() - 36 * 3_600_000);
     const diaDeOntem = hojeDoCiclo(ontem);
     await mockRepositorio.marcarInicioDoTreino(`v1|s9|${diaDeOntem}`, new Date().toISOString());
+    await mockRepositorio.registrar(serie('a9', { sessaoUid: 's9', data: diaDeOntem }));
     const r = await agir(() => ultimo.concluirTreino({ ...dadosDaConclusao, sessaoUid: 's9', data: diaDeOntem }));
     expect(r.ok && r.registro.inicioEm).toBeNull();
   });
@@ -458,6 +474,7 @@ describe('reabrir preserva o que o aluno escreveu no Salvar', () => {
   it('nome, esforço, início e comentário ficam; resultado e duração voltam a nulo', async () => {
     await montar();
     const inicioEm = new Date(Date.now() - 3_600_000).toISOString();
+    await mockRepositorio.registrar(serie('a'));
     await agir(() => ultimo.concluirTreino({ ...dadosDaConclusao, nome: 'Costas', esforco: 6, inicioEm }));
     const r = await agir(() => ultimo.reabrirTreino(chave));
     expect(r.ok && r.registro).toMatchObject({ concluida: false, resultado: null, duracaoSegundos: null, comentario: 'bom', nome: 'Costas', esforco: 6, inicioEm });
