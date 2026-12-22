@@ -144,7 +144,9 @@ export class Sincronizador {
     const envioDeConclusoes = this.conclusoes;
     let conclusoes: ResultadoSincronizacao = { tipo: 'ok', enviados: 0 };
     // A chave é lida aqui, a cada ciclo: desligada, as conclusões ficam LOCAL e a rota nem é chamada.
-    if (envioDeConclusoes?.ligada()) {
+    // D1 (21/12): com série ainda na fila (mais de 20 lotes, ou marcada durante o envio), a conclusão espera o próximo ciclo:
+    // o servidor recusa de vez (`SEM_SERIES_MARCADAS`) a conclusão que chega antes das séries dela.
+    if (envioDeConclusoes?.ligada() && (await this.repositorio.pendentes(1)).length === 0) {
       conclusoes = await this.enviarEmLotes(
         (limite) => this.repositorio.pendentesSessoesConcluidas(limite),
         (lote) => envioDeConclusoes.enviar(lote.map(paraEnvioSessaoConcluida)),

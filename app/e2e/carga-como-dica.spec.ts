@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AnterioresDoPacote, Carga, DiaDeTreino, PainelAluno, RegistroEnvio, Serie, SessoesConcluidasResponse } from '../src/api/tipos';
 import { abrirSerie, fixarHoje, linhaFechada, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
+import { pedirRegistroNasGuias } from './guias-com-registro';
 
 /**
  * Carga como dica (passo 3 de `docs/planos/execucao-referencia-e-progressao.md`, D1, D2, D4, D5, D6 e D7, 02/11): o campo de
@@ -53,6 +54,7 @@ async function abrir(page: Page, ligada: boolean) {
   sessoes[0]!.exercicios[0] = { ...sessoes[0]!.exercicios[0]!, exercicioId: 'x1', nome: 'Supino de teste', series: [aquecimento(1), aquecimento(2), ws(1), ws(2), ws(3), ws(4)] };
   const base = await sessaoDeAlunoComTreino(page, sessoes);
   const painel = (base['GET /aluno/painel'] as { corpo: PainelAluno }).corpo;
+  pedirRegistroNasGuias(painel.treino);
   const enviados: RegistroEnvio[] = [];
   const api = await simularApi(page, {
     ...base,
@@ -95,7 +97,7 @@ for (const largura of [390, 1280]) {
     // A meta de repetições fica no cabeçalho da série aberta e na prévia das fechadas; D6: a contagem não conta os aquecimentos.
     await expect(page.getByText('6 a 8 reps', { exact: true })).toHaveCount(1);
     for (const n of [4, 5, 6]) await expect(linhaFechada(page, n)).toHaveAccessibleName(/cerca de 60 kg · 6 a 8 reps/);
-    await expect(page.getByText('Séries 0 de 4 feitas', { exact: true })).toBeVisible();
+    await expect(page.getByText('0 de 4 séries de trabalho feitas', { exact: true })).toBeVisible();
     await semEstourar(page);
     await page.screenshot({ path: testInfo.outputPath(`sugestao-${largura}.png`), fullPage: true });
 
@@ -106,13 +108,13 @@ for (const largura of [390, 1280]) {
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('12');
     await fazerSerie(page, 1);
     await expect(marcar(page, 1)).toBeChecked();
-    await expect(page.getByText('Séries 0 de 4 feitas', { exact: true })).toBeVisible();
+    await expect(page.getByText('0 de 4 séries de trabalho feitas', { exact: true })).toBeVisible();
 
     // WS com o peso e as reps vazios: o ✓ grava a sugestão (60 kg × 8; pedido de 25/11, sem o painel "Fez…?").
     await fazerSerie(page, 3);
     await expect(marcar(page, 3)).toBeChecked();
     await expect(page.getByText('60 kg × 8', { exact: true })).toBeVisible();
-    await expect(page.getByText('Séries 1 de 4 feitas', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 de 4 séries de trabalho feitas', { exact: true })).toBeVisible();
     await expect.poll(() => api.enviados.filter((r) => r.serieUid === 'ws1').at(-1)).toMatchObject({ carga: 60, repeticoes: 8, concluida: true });
 
     // Lista do dia: a mesma contagem, 1 de 4 (o aquecimento marcado não conta).
@@ -139,7 +141,7 @@ test('chave do retorno ligada: a sugestão continua a mesma (última carga), e o
     await expect(peso(page, n)).toHaveValue('');
   }
   await expect(page.getByLabel('Série 3 da última vez: 55 kg × 9', { exact: true })).toBeVisible();
-  await expect(page.getByText('Séries 0 de 4 feitas', { exact: true })).toBeVisible();
+  await expect(page.getByText('0 de 4 séries de trabalho feitas', { exact: true })).toBeVisible();
   await fazerSerie(page, 3);
   await page.getByText('60 kg × 8', { exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('feita-390-escuro.png') });
@@ -149,7 +151,7 @@ test('chave do retorno ligada: a sugestão continua a mesma (última carga), e o
     await peso(page, n).fill('60');
     await fazerSerie(page, n);
   }
-  await expect(page.getByText('Séries 4 de 4 feitas', { exact: true })).toBeVisible();
+  await expect(page.getByText('4 de 4 séries de trabalho feitas', { exact: true })).toBeVisible();
   // Concluir: os aquecimentos não feitos não tornam o treino parcial (D6).
   await page.getByRole('button', { name: /^(Revisar e c|C)oncluir treino$/ }).first().click();
   // F3: abre a tela cheia "Salvar treino".

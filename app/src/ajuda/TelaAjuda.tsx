@@ -3,6 +3,7 @@ import { FileDown } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
+import { assistenteVisivel } from '../dominio/agente';
 import { comColunaDasPerguntas, larguraDasPerguntas } from '../dominio/colunasDaAjuda';
 import { respiroLateralDaTela } from '../dominio/larguraDoConteudo';
 import { temPrimeirosPassos } from '../dominio/primeirosPassos';
@@ -75,7 +76,7 @@ export function TelaAjuda({ publico, videos = VIDEOS_DA_AJUDA }: { publico: Publ
 /** Dentro da `Tela`: só aqui o `useRolagem` enxerga a rolagem da tela. */
 function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: VideosDaAjuda; folga: number | undefined }) {
   const guia = GUIAS[publico];
-  const { cicloHabilitado, retornoHabilitado, vitrineHabilitada, lojaHabilitada, contratosHabilitados, pode, perfilEquipe } = useSessao();
+  const { cicloHabilitado, retornoHabilitado, vitrineHabilitada, lojaHabilitada, contratosHabilitados, agenteHabilitado, pode, perfilEquipe } = useSessao();
   const { rever } = usePasseio();
   const { width: larguraDaJanela } = useWindowDimensions();
   // No celular o passo da Conta aponta o avatar do Início (a Conta saiu da barra): o Início precisa estar montado para o passeio achar o alvo.
@@ -94,7 +95,7 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
   const [alturaDaPrincipal, setAlturaDaPrincipal] = useState<number | undefined>(undefined);
 
   // Textos como a tela mostra (sem a frase do ciclo, sem as seções das chaves desligadas): a busca procura no que se vê.
-  const secoes: SecaoGuia[] = secoesDoGuia(guia, retornoHabilitado, vitrineHabilitada, lojaHabilitada, contratosHabilitados)
+  const secoes: SecaoGuia[] = secoesDoGuia(guia, retornoHabilitado, vitrineHabilitada, lojaHabilitada, contratosHabilitados, assistenteVisivel(agenteHabilitado, pode))
     .map((s) => ({ ...s, itens: s.itens.map((i) => ({ ...i, texto: textoDoItem(i.texto, cicloHabilitado) })) }));
   const todos = artigosDaAjuda(secoes, guia.perguntas);
   // Com área a partir de 1760 px as perguntas vão para a coluna à direita (nem no índice, nem na grade, nem na lista da

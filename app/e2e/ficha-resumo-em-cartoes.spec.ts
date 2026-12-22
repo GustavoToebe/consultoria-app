@@ -14,7 +14,10 @@ import { ALUNO, erroApi, PERMISSOES_TREINADOR as BASE, sessao, simularApi, TREIN
 const PERMISSOES = [...BASE, 'REGISTRO_LER', 'ATUALIZACAO_LER', 'TREINO_LER', 'DIETA_LER'];
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
 const PASTA_ID = 'f0000000-0000-4000-8000-0000000000a1';
-const diaLocal = (dias: number) => new Date(Date.now() + dias * 86_400_000).toLocaleDateString('sv-SE');
+// Relógio fixo (segunda-feira, 19/10/2026 ao meio-dia de Brasília), no navegador e nos dados: com o relógio real, o teste (UTC)
+// e o app (Brasília) discordam do "hoje" das 21h à meia-noite, e o "hoje" do teste caía fora da semana do app.
+const AGORA = Date.parse('2026-10-19T12:00:00-03:00');
+const diaLocal = (dias: number) => new Date(AGORA + dias * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
 const FICHA: AlunoDetalhe = {
   id: ALUNO_ID, nome: ALUNO.nome, email: ALUNO.email, telefone: null, objetivo: null,
@@ -38,6 +41,7 @@ const TREINO = {
 };
 
 async function abrir(page: Page, o: { largura: number; atualizacao: Atualizacao | 'erro'; preferencias?: object; execucoes?: unknown[] }) {
+  await page.clock.setFixedTime(new Date(AGORA));
   await page.addInitScript(([id, pref]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(pref)), [TREINADOR.id, { tema: 'CLARO', ...o.preferencias }] as const);
   await page.setViewportSize({ width: o.largura, height: 900 });
   const respostas: RespostasApi = {

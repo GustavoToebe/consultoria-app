@@ -238,6 +238,15 @@ export function usePlanoEditor<C>(
     setEstado((e) => (e ? { ...e, ...e.salvo, salvoEm: e.revisao, historico: historicoVazio<C>() } : e));
   }, []);
 
+  const receberDoServidor = useCallback((d: PlanoDetalhe<unknown>): boolean => {
+    const e = atual.current;
+    if (emVoo.current || (e && e.revisao !== e.salvoEm && difereDoSalvo(e))) return false;
+    setErroSalvar(null);
+    setMensagemDeErro(null);
+    aplicarDetalhe(d);
+    return true;
+  }, [aplicarDetalhe]);
+
   // A sessão da pasta acompanha a tela: trocar de aba e voltar abre daqui.
   useEffect(() => {
     if (!chave || !id || !estado?.plano.pastaId) return;
@@ -245,7 +254,7 @@ export function usePlanoEditor<C>(
       tipo, id, plano: estado.plano, estado, versao: versao.current, pendente, alteracoes: pendente ? Math.max(1, estado.revisao - estado.salvoEm) : 0, salvoAs, falha: mensagemDeErro, conflito: erroSalvar === 'conflito',
     });
   }, [chave, tipo, id, estado, pendente, salvoAs, mensagemDeErro, erroSalvar]);
-  useEffect(() => (chave ? registrarVivo(chave, { salvar, descartar, falhaAoSalvar: () => falhaAoSalvar.current }) : undefined), [chave, salvar, descartar]);
+  useEffect(() => (chave ? registrarVivo(chave, { salvar, descartar, falhaAoSalvar: () => falhaAoSalvar.current, receberDoServidor }) : undefined), [chave, salvar, descartar, receberDoServidor]);
 
   const alterar = useCallback((mudanca: (e: Estado<C>) => Partial<Estado<C>>) => {
     setEstado((e) => (e ? { ...e, ...mudanca(e), revisao: e.revisao + 1 } : e));

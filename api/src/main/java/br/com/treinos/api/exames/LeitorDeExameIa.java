@@ -5,6 +5,7 @@ import br.com.treinos.api.exames.ExameDtos.MarcadorEntrada;
 import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -56,19 +57,22 @@ public class LeitorDeExameIa {
             + "de fora da referência); em qualquer outro caso é false.";
 
     private final ConfiguracaoIaImportacao config;
+    private final boolean ligada;
     private final JsonMapper json;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
     // Só o teste troca: servidor de mentira.
     URI endereco = URI.create("https://api.anthropic.com/v1/messages");
 
-    public LeitorDeExameIa(ConfiguracaoIaImportacao config, JsonMapper json) {
+    public LeitorDeExameIa(ConfiguracaoIaImportacao config, JsonMapper json,
+                           @Value("${treinos.exames.leitura-ia:false}") boolean ligada) {
+        this.ligada = ligada;
         this.config = config;
         this.json = json;
     }
 
-    /** O laudo pode ir ao provedor (as duas chaves de envio, provedor Claude e a chave da API). */
+    /** O laudo pode ir ao provedor (a chave dos exames, as duas de envio, provedor Claude e a chave da API). */
     public boolean disponivel() {
-        return config.arquivoVaiAoProvedor();
+        return ligada && config.arquivoVaiAoProvedor();
     }
 
     /** @throws ExameException 503 {@code EXAME_LEITURA_INDISPONIVEL} sem as chaves; {@code EXAME_LEITURA_FALHOU} se o provedor falhar */
