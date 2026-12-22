@@ -59,12 +59,16 @@ class LeitorDeExameIaTest {
     }
 
     private LeitorDeExameIa leitor(boolean ligado) {
+        return leitor(ligado, true);
+    }
+
+    private LeitorDeExameIa leitor(boolean ligado, boolean chaveDosExames) {
         ConfiguracaoIaImportacao c = new ConfiguracaoIaImportacao();
         c.setProvedor("claude");
         c.setClaudeApiKey("chave-ficticia-claude");
         c.setEnviarDadosAoProvedor(ligado);
         c.setEnviarArquivoAoProvedor(ligado);
-        LeitorDeExameIa l = new LeitorDeExameIa(c, json);
+        LeitorDeExameIa l = new LeitorDeExameIa(c, json, chaveDosExames);
         l.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/v1/messages");
         return l;
     }
@@ -90,6 +94,11 @@ class LeitorDeExameIaTest {
 
         assertThat(json.readTree(corpoRecebido.get()).path("messages").get(0).path("content").get(0).path("type").asText())
                 .isEqualTo("image");
+    }
+
+    @Test
+    void comAChaveDosExamesDesligadaNadaSaiMesmoComAIaConfigurada() {
+        assertThat(leitor(true, false).disponivel()).isFalse();
     }
 
     @Test

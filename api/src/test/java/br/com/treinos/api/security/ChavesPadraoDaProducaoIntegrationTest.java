@@ -45,6 +45,8 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
         PADROES.put("treinos.importacao.ia.enviar-dados-ao-provedor", "true");
         PADROES.put("treinos.importacao.ia.enviar-arquivo-ao-provedor", "true");
         PADROES.put("treinos.cep.habilitado", "true");
+        // Exceção decidida em 21/12: leitura do laudo por IA só depois da revisão de LGPD.
+        PADROES.put("treinos.exames.leitura-ia", "false");
         PADROES.put("treinos.ciclo.habilitado", "true");
         PADROES.put("treinos.retorno.habilitado", "true");
         PADROES.put("treinos.push.habilitado", "true");
