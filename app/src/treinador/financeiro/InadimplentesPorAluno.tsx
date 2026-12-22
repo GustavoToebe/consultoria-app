@@ -3,7 +3,7 @@ import { ClipboardCheck, Ellipsis, Handshake, UserRound } from 'lucide-react-nat
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import type { CobrancaResponse, Inadimplente, OrdemDosInadimplentes } from '../../api/financeiroTipos';
+import type { CobrancaResponse, Inadimplente, OrdemDosInadimplentes, PaginaInadimplentes } from '../../api/financeiroTipos';
 import { lembretesDaCobranca, listarCobrancasDoAluno, listarInadimplentes } from '../../api/rotas';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { centavosParaTela } from '../../dominio/formatos';
@@ -51,7 +51,11 @@ type Acao = 'whatsapp' | 'baixa' | 'renegociar';
  * "Abrir ficha" (com `ALUNO_LER`). No PC, tabela com o WhatsApp à vista e o resto em "Mais ações"; no celular, cada aluno é
  * um item que abre as quatro ações numa folha.
  */
-export function InadimplentesPorAluno({ meus, aoMudar }: { meus: boolean; aoMudar?: () => void }) {
+export function InadimplentesPorAluno({ meus, aoMudar, inicial }: {
+  meus: boolean; aoMudar?: () => void;
+  /** A primeira página já buscada por quem abre (aba Cobranças): a lista aparece pronta, sem esqueleto no meio da troca. */
+  inicial?: PaginaInadimplentes;
+}) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
   const { width } = useWindowDimensions();
@@ -70,7 +74,7 @@ export function InadimplentesPorAluno({ meus, aoMudar }: { meus: boolean; aoMuda
   const lista = useCarregar(`inadimplentes|${filtro}|${pagina}`, () => listarInadimplentes({ meus, pagina, ordem }));
   const { recarregar } = lista;
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
-  const dados = lista.dados;
+  const dados = lista.dados ?? inicial;
   // Os dados de outro escopo ou ordem ficam na tela, esmaecidos, até a resposta nova: nunca como se fossem deste filtro.
   const desatualizada = lista.dadosDeOutraChave;
   // Uma baixa esvaziou a última página: volta para a que ainda tem alunos (ajuste no render, guardado pela chave).

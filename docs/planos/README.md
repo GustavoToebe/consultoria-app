@@ -127,6 +127,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Financeiro › Cobranças: o topo de filtros numa linha, com mês, situação com contagem e Exportar CSV do filtrado (pedido do Gustavo, 21/12) | [cobrancas-topo-21-12.md](cobrancas-topo-21-12.md) | branch `cobrancas-topo-21-12` | Em andamento | 21/12/2026 |
 | Arrastar o que faltava: sessões do treino (pedido do Saraiva), seções da mobilidade, variações da dieta e refeições no editor empilhado (21/12) | [arrastar-sessoes-do-treino.md](arrastar-sessoes-do-treino.md) | branch `claude/fervent-carson-w2fhii` | Concluída (PR) | 21/12/2026 |
 | Planos comerciais: lista em tabela (equivalente mensal, inscrição, link, ⋯) e modal Novo/Editar em duas colunas com a prévia da inscrição (pedido do Gustavo, 15/12) | [planos-comerciais-redesenho-15-12.md](planos-comerciais-redesenho-15-12.md) | main (PR) | Concluída | 15/12/2026 |
 | Importação assistida (15/12): a situação do aluno é lida do documento e a palavra desconhecida vira dúvida (Ativo · Inativo), sem padrão silencioso | [importacao-assistida-situacao-15-12.md](importacao-assistida-situacao-15-12.md) | branch `fix/assistida-situacao-duvida` | Concluído (PR #335, merge d6d12d44, deploy 49542834450) | 15/12/2026 |

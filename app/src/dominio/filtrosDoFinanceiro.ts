@@ -37,6 +37,9 @@ export const SITUACOES_DO_FILTRO: readonly { valor: SituacaoDoFiltro; rotulo: st
   { valor: 'CONTESTADA', rotulo: 'Contestadas' },
 ];
 
+/** As do painel: só as que o segmentado do topo não cobre (21/12). */
+export const SITUACOES_DO_PAINEL = SITUACOES_DO_FILTRO.filter((s) => ['CANCELADA', 'ESTORNADA', 'RENEGOCIADA', 'CONTESTADA'].includes(s.valor));
+
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** Forma da baixa: registrada pelo treinador ou confirmada pelo provedor. */
@@ -70,7 +73,7 @@ export interface FiltrosDeCobrancas {
   mesVencimento: string | null;
 }
 
-export type ChaveDoFiltroDeCobrancas = 'responsavel' | 'situacao' | 'mesVencimento' | 'vencimento' | 'aluno' | 'plano' | 'forma' | 'emissao' | 'pagamento';
+export type ChaveDoFiltroDeCobrancas = 'responsavel' | 'situacao' | 'aluno' | 'plano' | 'forma' | 'emissao' | 'pagamento';
 
 export const SEM_FILTROS_DE_COBRANCAS: FiltrosDeCobrancas = {
   situacoes: [], meus: false, proximos7Dias: false, periodo: SEM_PERIODO, alunoId: null, planoId: null, forma: null,
@@ -78,11 +81,15 @@ export const SEM_FILTROS_DE_COBRANCAS: FiltrosDeCobrancas = {
 };
 
 /**
- * O "Limpar filtros" das cobranças (painel, página e lista vazia): tira os critérios e mantém o aluno, que é o contexto
- * de quem chegou pela ficha ("Ver no Financeiro"; `docs/planos/filtros-laterais.md`, D5). Só "Ver cobranças de todos os
- * alunos" o tira (`semOFiltroDeCobrancas(f, 'aluno')`).
+ * O "Limpar filtros" das cobranças (painel, página e lista vazia): tira só o que veio do painel. Ficam o mês (ou o período)
+ * e o segmento de situação, que moram no topo (21/12), e o aluno, que é o contexto de quem chegou pela ficha ("Ver no
+ * Financeiro"; `docs/planos/filtros-laterais.md`, D5) e só sai por "Ver cobranças de todos os alunos". Situação que não é
+ * de nenhum segmento veio do painel: volta para Todas.
  */
-export const limpoDasCobrancas = (f: FiltrosDeCobrancas): FiltrosDeCobrancas => ({ ...SEM_FILTROS_DE_COBRANCAS, alunoId: f.alunoId });
+export const limpoDasCobrancas = (f: FiltrosDeCobrancas): FiltrosDeCobrancas => ({
+  ...SEM_FILTROS_DE_COBRANCAS, alunoId: f.alunoId, mesVencimento: f.mesVencimento, proximos7Dias: f.proximos7Dias, periodo: f.periodo,
+  situacoes: atalhoDasSituacoes(f.situacoes) === null ? [] : f.situacoes,
+});
 
 /**
  * As chaves das cobranças no endereço. `filtro=nenhum` não é filtro: registra que a pessoa tirou todos (filtro padrão das
@@ -190,15 +197,14 @@ export interface ChipDoFinanceiro<C extends string> { chave: C; texto: string }
 export interface NomesDasCobrancas { plano?: (id: string) => string | null }
 
 /**
- * Um chip por critério do painel (o contador do botão é quantos são, D6). O aluno não é chip nem conta: é o contexto da
- * tela, mostrado à parte com "Ver cobranças de todos os alunos" (D5).
+ * Um chip por critério do painel (o contador do botão é quantos são, D6). O mês (ou período) de vencimento e o segmento de
+ * situação moram à vista no topo e nunca viram chip (21/12); a situação só vira quando não é a de nenhum segmento. O aluno
+ * também não: é o contexto da tela, mostrado à parte com "Ver cobranças de todos os alunos" (D5).
  */
-export function chipsDasCobrancas(f: FiltrosDeCobrancas, hoje: string, nomes: NomesDasCobrancas = {}): ChipDoFinanceiro<ChaveDoFiltroDeCobrancas>[] {
+export function chipsDasCobrancas(f: FiltrosDeCobrancas, nomes: NomesDasCobrancas = {}): ChipDoFinanceiro<ChaveDoFiltroDeCobrancas>[] {
   return [
     ...(f.meus ? [{ chave: 'responsavel' as const, texto: 'Responsável: Meus' }] : []),
-    ...(f.situacoes.length ? [{ chave: 'situacao' as const, texto: `Situação: ${textoDasSituacoes(f.situacoes)}` }] : []),
-    ...(f.mesVencimento ? [{ chave: 'mesVencimento' as const, texto: `Mês de vencimento: ${rotuloDoMesNumerico(f.mesVencimento)}` }] : []),
-    ...(temVencimento(f) ? [{ chave: 'vencimento' as const, texto: `Vencimento: ${textoDoVencimento(f, hoje)}` }] : []),
+    ...(atalhoDasSituacoes(f.situacoes) === null ? [{ chave: 'situacao' as const, texto: `Situação: ${textoDasSituacoes(f.situacoes)}` }] : []),
     ...(f.planoId ? [{ chave: 'plano' as const, texto: `Plano: ${nomes.plano?.(f.planoId) ?? 'escolhido'}` }] : []),
     ...(f.forma ? [{ chave: 'forma' as const, texto: `Forma: ${FORMAS_DO_FILTRO.find((o) => o.valor === f.forma)?.rotulo ?? f.forma}` }] : []),
     ...(temPeriodo(f.emissao) ? [{ chave: 'emissao' as const, texto: `Emissão: ${textoDoPeriodo(f.emissao)}` }] : []),
@@ -210,14 +216,19 @@ export function semOFiltroDeCobrancas(f: FiltrosDeCobrancas, chave: ChaveDoFiltr
   switch (chave) {
     case 'responsavel': return { ...f, meus: false };
     case 'situacao': return { ...f, situacoes: [] };
-    case 'mesVencimento': return { ...f, mesVencimento: null };
-    case 'vencimento': return { ...f, proximos7Dias: false, periodo: SEM_PERIODO };
     case 'aluno': return { ...f, alunoId: null };
     case 'plano': return { ...f, planoId: null };
     case 'forma': return { ...f, forma: null };
     case 'emissao': return { ...f, emissao: SEM_PERIODO };
     case 'pagamento': return { ...f, pagamento: SEM_PERIODO };
   }
+}
+
+/** Só o vencimento muda: um mês, os próximos 7 dias, um período ou, com `null`, todos os meses. Um tira o outro. */
+export function comOVencimento(f: FiltrosDeCobrancas, v: { mes: string } | { proximos7Dias: true } | { periodo: Periodo } | null): FiltrosDeCobrancas {
+  return {
+    ...f, mesVencimento: v && 'mes' in v ? v.mes : null, proximos7Dias: !!v && 'proximos7Dias' in v, periodo: v && 'periodo' in v ? v.periodo : SEM_PERIODO,
+  };
 }
 
 /** "A vencer, Pagas", na ordem das opções; vazio = "Todas". O atalho em vigor já aparece marcado acima da lista. */
