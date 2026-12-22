@@ -637,7 +637,7 @@ export const PAINEL_DA_LISTA_DA_DIETA = 'editor:lista-de-refeicoes';
 function ColunaDaLista({ numeros, children }: { numeros: readonly ItemDoTrilho[]; children: ReactNode }) {
   const painel = usePainelRecolhivel(PAINEL_DA_LISTA_DA_DIETA, true);
   return (
-    <FixoAbaixoDaBarra rola style={painel.recolhido ? estilos.listaRecolhida : estilos.lista} testID="coluna-lista-dieta">
+    <FixoAbaixoDaBarra rola gruda style={painel.recolhido ? estilos.listaRecolhida : estilos.lista} testID="coluna-lista-dieta">
       <PainelRecolhivel painel={painel} nome="lista de refeições" lado="esquerda"
         cabecalho={<Texto variante="rotulo" cor="suave">Refeições e complementos</Texto>}
         trilho={(expandir) => (
