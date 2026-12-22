@@ -11,6 +11,7 @@ import { ErroApi } from '../../api/cliente';
 import type { AlvoDosComentarios, ConquistaDoAluno, FiltrosDoMural, PostDoMural, TipoDePost } from '../../api/comunidadeTipos';
 import { AvisoDoPerfilNaComunidade } from '../../aluno/AvisoDoPerfil';
 import { ColecoesDeAuloes } from '../../aluno/ColecoesDeAuloes';
+import { DesafiosDoAluno } from '../../aluno/DesafiosDoAluno';
 import { type AnexosDoTreino, retirarAnexosDoTreino } from '../../comunidade/anexosDoTreino';
 import { BarraDoMural } from '../../comunidade/BarraDoMural';
 import { CartaoDoPost } from '../../comunidade/CartaoDoPost';
@@ -55,7 +56,7 @@ import { vagasDosVideos } from '../../dominio/gradeDosVideos';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 
-type AbaComunidade = 'mural' | 'auloes' | 'ranking' | 'colegas';
+type AbaComunidade = 'mural' | 'auloes' | 'desafios' | 'ranking' | 'colegas';
 type VisaoDoMural = 'geral' | 'grupo';
 
 /** Estado de uma fonte da tela: carregando, erro (com tentar de novo) ou vazio; `null` = mostrar os dados. */
@@ -85,7 +86,7 @@ export default function ComunidadeAluno() {
   const { usuario } = useSessao();
   const params = useLocalSearchParams<{ aba?: string; mural?: string; grupo?: string; publicar?: string; texto?: string; treino?: string }>();
   // A aba mora no endereço (`?aba=`). `setParams` mantém a tela montada e preserva os outros parâmetros.
-  const aba: AbaComunidade = params.aba === 'auloes' || params.aba === 'ranking' || params.aba === 'colegas' ? params.aba : 'mural';
+  const aba: AbaComunidade = params.aba === 'auloes' || params.aba === 'desafios' || params.aba === 'ranking' || params.aba === 'colegas' ? params.aba : 'mural';
   // Coleção aberta pelo toque ocupa uma entrada do histórico (o voltar a fecha): trocar de aba a fecha primeiro e só grava a
   // aba quando a entrada voltou, como o mural ao publicar (senão a volta chega depois e traz a aba Vídeos de novo).
   const fecharColecao = useRef<(() => void) | null>(null);
@@ -248,7 +249,7 @@ export default function ComunidadeAluno() {
 
       {!online ? (
         <Cartao>
-          <Vazio Icone={WifiOff} texto="Sem conexão. O mural, os vídeos, as conquistas e os colegas aparecem quando o aparelho voltar a ter internet." />
+          <Vazio Icone={WifiOff} texto="Sem conexão. O mural, os vídeos, os desafios, as conquistas e os colegas aparecem quando o aparelho voltar a ter internet." />
         </Cartao>
       ) : (
         <>
@@ -258,6 +259,7 @@ export default function ComunidadeAluno() {
             abas={[
               { valor: 'mural', rotulo: 'Mural' },
               { valor: 'auloes', rotulo: 'Vídeos' },
+              { valor: 'desafios', rotulo: 'Desafios' },
               { valor: 'ranking', rotulo: 'Conquistas' },
               { valor: 'colegas', rotulo: 'Colegas' },
             ]}
@@ -323,6 +325,8 @@ export default function ComunidadeAluno() {
               ) : null}
             </View>
           ) : null}
+
+          {aba === 'desafios' ? <DesafiosDoAluno /> : null}
 
           {aba === 'ranking' ? (
             // Conquistas na principal e a posição no apoio (380/420/440 pela faixa, fixo ao rolar), como as outras telas do

@@ -1,5 +1,5 @@
 import {
-  Bell, CalendarDays, CirclePause, Dumbbell, FlaskConical, Megaphone, MessageSquareText, RotateCcw, Smile, Sparkles, TriangleAlert, Wallet,
+  Bell, CalendarDays, CirclePause, Dumbbell, FlaskConical, Megaphone, MessageSquareText, RotateCcw, Smile, Sparkles, TriangleAlert, Trophy, Wallet,
   type LucideIcon,
 } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -21,6 +21,7 @@ const ICONES: Record<IconeDoSino, LucideIcon> = {
   retorno: RotateCcw,
   satisfacao: Smile,
   exame: FlaskConical,
+  desafio: Trophy,
   comunicado: Megaphone,
   novidade: Sparkles,
   sino: Bell,

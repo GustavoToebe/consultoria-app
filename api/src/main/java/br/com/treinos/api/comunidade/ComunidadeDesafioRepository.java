@@ -1,0 +1,27 @@
+package br.com.treinos.api.comunidade;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Já filtrado pela consultoria ({@code @TenantId}). */
+public interface ComunidadeDesafioRepository extends JpaRepository<ComunidadeDesafio, UUID> {
+
+    List<ComunidadeDesafio> findAllByOrderByInicioDescIdAsc();
+
+    /** Trava a linha: adesão, mudança de situação e apuração do mesmo desafio ficam em série. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from ComunidadeDesafio d where d.id = :id")
+    Optional<ComunidadeDesafio> travar(UUID id);
+
+    /** Publicados, ainda não congelados, cujo último dia já passou (a tolerância é conferida depois). */
+    @Query("select d.id from ComunidadeDesafio d where d.publicadoEm is not null and d.canceladoEm is null "
+            + "and d.encerradoEm is null and d.fim < :hoje")
+    List<UUID> terminados(LocalDate hoje);
+}

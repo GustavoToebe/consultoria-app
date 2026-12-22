@@ -47,6 +47,7 @@ class ComunidadeServiceTest {
     @Mock private XpService xp;
     @Mock private ComunidadePodRepository pods;
     @Mock private PlaylistsService playlists;
+    @Mock private DesafiosService desafios;
 
     private ComunidadeService service;
     private final UUID consultoriaId = UUID.randomUUID();
@@ -58,7 +59,7 @@ class ComunidadeServiceTest {
     void setUp() {
         service = new ComunidadeService(aulas, aulaComentarios, muralPosts, muralReacoes, muralComentarios,
                 conquistas, gravacao, alunos, sessoes, usuarios, fotos, denuncias, configuracao, reacoes, enquetes, capas, xp,
-                new PostsVisiveisDoMural(muralPosts, alunos), pods, playlists);
+                new PostsVisiveisDoMural(muralPosts, alunos), pods, playlists, desafios);
         eu = new UsuarioAutenticado(usuarioId, consultoriaId, "ALUNO", alunoId);
     }
 

@@ -4,7 +4,7 @@ import { COLEGAS_POR_PAGINA } from '../dominio/perfilDoColega';
 import { requisicao } from './cliente';
 import type {
   AlvoDosComentarios, AulaDaComunidade, CodigoDeReacao, ComentarioDoMural, ConfiguracaoDaComunidade, ConfiguracaoDoAluno,
-  ConquistaDoAluno, CriarPostRequest, EnqueteDoMural, FiltrosDoMural, MotivoDeDenuncia, NovaAula, PaginaDeColegas,
+  ConquistaDoAluno, CriarPostRequest, Desafio, DesafioPedido, EnqueteDoMural, FiltrosDoMural, MotivoDeDenuncia, NovaAula, PaginaDeColegas,
   PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade, PodResumo, PosicaoNoRanking, PostDoMural, PreferenciasDoPerfil,
   VotosDaEnquete,
 } from './comunidadeTipos';
@@ -281,3 +281,21 @@ export const criarCapaDoYoutube = (videoUrl: string) =>
 
 export const baixarCapaDaEquipe =(id: string) =>
   requisicao<Blob>(`/comunidade/capas/${encodeURIComponent(id)}`, { binario: true, limiteMs: 30000 });
+
+// ---- Desafios (`DesafiosController`). 422 `DESAFIO_INVALIDO` por campo; 409 `DESAFIO_PUBLICADO`, `DESAFIO_ENCERRADO`, `DESAFIO_SITUACAO`. ----
+
+const desafio = (id: string) => `/comunidade/desafios/${encodeURIComponent(id)}`;
+const participacao = (id: string) => `/aluno/comunidade/desafios/${encodeURIComponent(id)}/participacao`;
+
+export const listarDesafiosDaEquipe = () => requisicao<Desafio[]>('/comunidade/desafios');
+export const criarDesafio = (corpo: DesafioPedido) => requisicao<Desafio>('/comunidade/desafios', { metodo: 'POST', corpo });
+export const alterarDesafio = (id: string, corpo: DesafioPedido) => requisicao<Desafio>(desafio(id), { metodo: 'PUT', corpo });
+export const excluirDesafio = (id: string) => requisicao<void>(desafio(id), { metodo: 'DELETE' });
+export const publicarDesafio = (id: string) => requisicao<Desafio>(`${desafio(id)}/publicar`, { metodo: 'POST' });
+export const cancelarDesafio = (id: string) => requisicao<Desafio>(`${desafio(id)}/cancelar`, { metodo: 'POST' });
+export const registrarPremioEntregue = (id: string) => requisicao<Desafio>(`${desafio(id)}/premio-entregue`, { metodo: 'POST' });
+export const revisarDesafio = (id: string, texto: string) => requisicao<Desafio>(`${desafio(id)}/revisao`, { metodo: 'PUT', corpo: { texto } });
+
+export const listarDesafiosDoAluno = () => requisicao<Desafio[]>('/aluno/comunidade/desafios');
+export const participarDoDesafio = (id: string) => requisicao<void>(participacao(id), { metodo: 'PUT' });
+export const sairDoDesafio = (id: string) => requisicao<void>(participacao(id), { metodo: 'DELETE' });

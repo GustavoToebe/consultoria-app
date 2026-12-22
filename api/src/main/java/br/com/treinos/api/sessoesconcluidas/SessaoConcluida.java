@@ -71,6 +71,10 @@ public class SessaoConcluida {
     @Column(name = "atualizado_em", nullable = false, insertable = false, updatable = false)
     private Instant atualizadoEm;
 
+    /** Quando o servidor recebeu o registro pela primeira vez (o prazo para sincronizar dos desafios); só leitura. */
+    @Column(name = "criado_em", nullable = false, insertable = false, updatable = false)
+    private Instant criadoEm;
+
     protected SessaoConcluida() {
     }
 
@@ -90,6 +94,7 @@ public class SessaoConcluida {
     public String getSituacao() { return situacao; }
     public boolean isSoGuia() { return soGuia; }
     public Instant getAtualizadoEm() { return atualizadoEm; }
+    public Instant getCriadoEm() { return criadoEm; }
 
     @Override
     public String toString() {
