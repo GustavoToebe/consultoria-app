@@ -291,14 +291,15 @@ export function TelaDaAgenda() {
       <SegmentoDaVisao visao={visao} aoMudar={mudarVisao} />
       {lateral || (!painel && !atrasadas) ? null : <Botao rotulo="Agendas" tipo="secundario" Icone={CalendarDays} aoTocar={() => setAgendasAbertas(true)} />}
     </>} />;
-  // PC com a coluna da esquerda: o Criar no topo dela; sem ela (celular, PC estreito), no cabeçalho.
+  // PC com a coluna da esquerda: o Criar no topo dela; sem ela (celular, PC estreito), no cabeçalho. Antes de medir a área não há
+  // Criar: no cabeçalho ele pulava para a coluna logo em seguida e o menu aberto sumia junto.
   const menuCriar = (naColuna: boolean) => (podeAlterar ? <MenuCriar naColuna={naColuna} aoMudarAberto={setMenuAberto}
     aoCompromisso={() => abrirCriacao('compromisso', diaSugerido)} aoEvento={() => abrirCriacao('evento', diaSugerido)} /> : undefined);
 
   const barraFina = { dataSet: { rolagemFina: modoDoTema === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object;
 
   return <><Slot /><Tela largura={LARGURA_LISTA} bordas={['top']}>
-    <Cabecalho titulo="Agenda" mostrarMarca="celular" descricao="Seus compromissos com alunos e eventos pessoais, por dia, semana, mês ou ano. Crie, repita e cancele; o aluno vê no app os compromissos dele." acoes={lateral ? undefined : menuCriar(false)} />
+    <Cabecalho titulo="Agenda" mostrarMarca="celular" descricao="Seus compromissos com alunos e eventos pessoais, por dia, semana, mês ou ano. Crie, repita e cancele; o aluno vê no app os compromissos dele." acoes={largura === 0 || lateral ? undefined : menuCriar(false)} />
     <View ref={colunas} onLayout={(e) => { setLargura(Math.round(e.nativeEvent.layout.width)); base.aoMedir(); }}>
       {/* Uma árvore só nas duas larguras: a coluna principal (barra de filtros, grade) fica no mesmo lugar e só a lateral entra e
           sai, então cruzar o limite não remonta a barra (o painel de filtros aberto e o rascunho sobrevivem). */}

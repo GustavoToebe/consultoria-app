@@ -48,11 +48,11 @@ async function abrir(page: Page, largura: number, altura: number, estado: Estado
 
 /**
  * Diferença máxima entre o fim da coluna mais alta e o da mais curta (15/12, item 2 do pedido: ordem fixa por faixa,
- * `ORDEM_POR_COLUNAS`). Até 1920 a ordem fecha em até 24. Em três colunas nenhuma ordem chega lá: o Tema (~934) é um terço
- * da altura sozinho e a Leitura (~650) só entra com o Navegador ou com o Layout; a sobra (~70 em 2560, ~55 em 3440) fica no
- * fim da mais curta, sem espalhar nem esticar cartão. O teto aqui segura que não piore.
+ * `ORDEM_POR_COLUNAS`). O "Modo daltônico" (21/12) somou ~88 à Leitura: em duas colunas a ordem de hoje continua a que fecha
+ * melhor, com 88 em 1280, 58 em 1366 e até 66 em 1920; em três, o Navegador passou a abrir a última coluna (como na
+ * ultralarga), e a sobra fica no fim da mais curta, sem espalhar nem esticar cartão. O teto aqui segura que não piore.
  */
-const DIFERENCA_MAXIMA: Record<number, number> = { 1280: 24, 1366: 24, 1920: 24, 2560: 80, 3440: 64 };
+const DIFERENCA_MAXIMA: Record<number, number> = { 1280: 90, 1366: 60, 1920: 68, 2560: 64, 3440: 64 };
 
 for (const r of RESOLUCOES) for (const estado of ['prompt', 'instalado', 'menu'] as const) {
   test(`${r.nome}, ${estado}: "Navegador e app" com o "Instalar o app", colunas próximas, vão padrão, estável e sem área vazia`, async ({ page }) => {
@@ -80,8 +80,8 @@ for (const r of RESOLUCOES) for (const estado of ['prompt', 'instalado', 'menu']
     const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
     test.info().annotations.push({ type: 'colunas', description: resumo });
     expect(colunas.length, resumo).toBeGreaterThan(1);
-    // Três colunas: na larga (2560) o Navegador fica embaixo da Leitura; na ultralarga (3440), no topo da última coluna.
-    if (colunas.length === 3) expect(colunas[r.largura >= 3440 ? 2 : 1].pecas[r.largura >= 3440 ? 0 : 1], resumo).toBe('navegador');
+    // Três colunas (2560 e 3440): o Navegador no topo da última coluna.
+    if (colunas.length === 3) expect(colunas[2].pecas[0], resumo).toBe('navegador');
     const fins = colunas.map((c) => c.fim);
     expect(Math.max(...fins) - Math.min(...fins), `diferença entre o fim das colunas · ${resumo}`).toBeLessThanOrEqual(DIFERENCA_MAXIMA[r.largura]);
     const larguraDaColuna = (await page.getByTestId('preferencias-tema').boundingBox())!.width;

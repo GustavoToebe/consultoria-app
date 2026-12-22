@@ -287,7 +287,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
             {/* Grade de 2 colunas (lote F, 15/12): Responsável · Questionário; Tags; Dias · próxima data. Rótulos todos em cima. */}
             <View testID="grade-do-acompanhamento" style={[estilos.gradeDaIdentificacao, largo]} onLayout={(e) => setLarguraDoAcompanhamento(e.nativeEvent.layout.width)}>
               {responsaveis || noAcompanhamento?.questionario ? (
-                <View style={duasNoAcompanhamento ? estilos.linhaDaGrade : estilos.pilhaDaGrade}>
+                <View style={duasNoAcompanhamento ? [estilos.linhaDaGrade, estilos.alinhadaPeloCampo] : estilos.pilhaDaGrade}>
                   <View style={estilos.celulaDaGrade}>
                     {responsaveis ? <RotuloDoCampo rotulo="Treinador responsável" /> : null}
                     {responsaveis ? (
@@ -376,6 +376,8 @@ const estilos = StyleSheet.create({
   gradeDaIdentificacao: { gap: espaco(2) },
   linhaDaGrade: { flexDirection: 'row', gap: espaco(2), alignItems: 'flex-start' },
   pilhaDaGrade: { gap: espaco(2) },
+  // Os dois campos ficam na mesma linha mesmo se o rótulo de um deles quebrar (o "Salva na hora" mal cabe ao lado).
+  alinhadaPeloCampo: { alignItems: 'flex-end' },
   celulaDaGrade: { flex: 1, minWidth: 0, gap: espaco(0.5) },
   // Alinha a frase da próxima data com a caixa do campo ao lado (abaixo da altura do rótulo).
   proximaAoLado: { alignSelf: 'stretch', justifyContent: 'flex-end', paddingBottom: espaco(1.25) },

@@ -1,6 +1,6 @@
 # Overtraining — exames de sangue (aluno e treinador)
 
-Situação: Em execução (passos 1 a 5 feitos na branch `exames-21-12`, CI pendente; 6 e 7 pendentes) · Onde: branch exames-21-12 · Atualizado: 21/12/2026
+Situação: Em execução (passos 1 a 6 feitos, CI pendente; 7 pendente) · Onde: branches exames-21-12 e aviso-exame-21-12 · Atualizado: 21/12/2026
 
 ## Objetivo
 
@@ -26,7 +26,7 @@ Aba "Exames" na ficha do aluno (treinador) e "Meus exames" no app do aluno. Qual
 - [x] 3. "Meus exames" no app do aluno: enviar, ver, baixar — feito no commit 191ca72ac (Conta › Meus exames, `/aluno/exames`); run da CI: pendente
 - [x] 4. Cadastro manual de marcadores (nome, valor, unidade, faixa do laudo) e histórico por marcador, com o gráfico de evolução que já existe — feito nos commits b2f13ad79 e 191ca72ac; o gráfico é o `ui/GraficoLinha` (o `EvolucaoDaMedida` é acoplado à avaliação física); run da CI: pendente
 - [x] 5. Leitura assistida por IA com tela de conferência — feito nos commits b2f13ad79 e 191ca72ac (`LeitorDeExameIa`, só com as chaves de envio ligadas; devolve proposta, nada é gravado antes da conferência); run da CI: pendente
-- [ ] 6. Aviso de "exame enviado" na Central de notificações — depende de `central-de-notificacoes-21-12.md` — **bloqueado**: a tabela `notificacao` (N1) não existe na origin/main. Ligar o aviso em `ExameService` (envio pelo aluno) quando a N1 entrar — commit/run: —
+- [x] 6. Aviso de "exame enviado" na Central de notificações — feito na branch `aviso-exame-21-12` (commit: pendente; run da CI: pendente): o exame cadastrado pelo aluno grava `EXAME_ENVIADO` no sino do responsável do aluno (ativo, com `EXAME_LER` e `ALUNO_SENSIVEL_LER`; a trava "só os próprios alunos" vale por ser o responsável; sem responsável ou sem permissão, ninguém), texto fixo sem nome nem dado do laudo, um por exame, destino a aba Exames da ficha, sem push
 - [ ] 7. Revisão de LGPD (retenção, consentimento, exclusão e anonimização do aluno, política do provedor) — **depois do lançamento**, anotada aqui para não se perder. Já feito por regra fixa: isolamento por consultoria (teste A/B), valor nunca em log, auditoria com resumo fixo, exportação e anonimização/exclusão cobrem as tabelas — commit/run: —
 
 Passos 1, 4 e 5 ficam com o `executor`; 2 e 3 com o `executor-front`. A leitura do passo 5 respeita `IA_ENVIAR_ARQUIVO_AO_PROVEDOR` e o bloqueio do teste grátis.
@@ -49,4 +49,4 @@ Não há entidade, aba ou anexo de exame. Existem só upload da importação ass
 
 ## O que ficou para trás
 
-- Pendências abertas (decisão do Gustavo): arquivo pela API até 10 MiB (decisão do Gustavo, 21/12: antes 1 MiB; o app reduz a foto, PDF não é recomprimido); perfis não administradores só ganham `EXAME_*` pelo editor de perfis (um backfill seria migration não aditiva); passos 6 e 7 acima. Decisão 4 é do Gustavo: o risco de adiar a LGPD é dele; a exclusão do aluno e a retenção dos arquivos precisam existir antes de o primeiro cliente real enviar exame.
+- Pendências abertas (decisão do Gustavo): arquivo pela API até 10 MiB (decisão do Gustavo, 21/12: antes 1 MiB; o app reduz a foto, PDF não é recomprimido); perfis não administradores só ganham `EXAME_*` pelo editor de perfis (um backfill seria migration não aditiva); passo 7 acima. Decisão 4 é do Gustavo: o risco de adiar a LGPD é dele; a exclusão do aluno e a retenção dos arquivos precisam existir antes de o primeiro cliente real enviar exame.
