@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { erroApi, TREINADOR } from './api-falsa';
-import { botaoDaConta, menuDaConta } from './menuDaConta';
+import { botaoDaConta } from './menuDaConta';
 import { abrir, COM_FINANCEIRO, COM_VOLUME, janela, PUBLICADAS, RASCUNHO, servidorDasNovidades, titulo } from './novidades-apoio';
 import { limiteDeSobra, medirSobra } from './sem-faixa-vazia/medida';
 import { CARTAO_MINIMO } from '../src/novidades/regras';
@@ -73,15 +73,14 @@ for (const largura of [390, 1280]) {
       await expect(treino.getByRole('button', { name: 'Ler mais: Editor de treino fictício mais rápido' })).toBeVisible();
     });
 
-    test('selo do menu conta as não vistas e "Marcar todas como vistas" zera', async ({ page }) => {
+    test('o sino conta as não vistas e "Marcar todas como vistas" zera', async ({ page }) => {
       const servidor = servidorDasNovidades({ adiadoHoje: true });
       await abrir(page, largura, '/treinador/ajuda', servidor.api);
-      // Na web o item mora no menu da conta (14/12): o cartão diz o número e o item, o selo de contagem.
+      // A contagem mora só no sino (N4, 21/12), no canto de cima de toda tela do treinador; o menu e o cartão da conta não contam.
+      await expect(page.getByRole('button', { name: '4 notificações não lidas', exact: true })).toBeVisible();
       if (largura >= 1024) {
-        await expect(botaoDaConta(page)).toHaveAccessibleName(/, 4 novidades$/);
-        await botaoDaConta(page).click();
-        await expect(menuDaConta(page).getByRole('menuitem', { name: 'Novidades, 4 não vistas', exact: true })).toBeVisible();
-        await page.keyboard.press('Escape');
+        await expect(page.getByRole('menubar').getByRole('link', { name: 'Início', exact: true })).toBeVisible();
+        await expect(botaoDaConta(page)).toHaveAccessibleName(`Conta de ${TREINADOR.nome}`);
       }
       await page.goto('/treinador/novidades');
       await expect(titulo(page)).toBeVisible();
@@ -93,10 +92,10 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Você já viu todas.')).toBeVisible();
       await expect(pontos(page)).toHaveCount(0);
       await expect(bloco(page).getByText(/^\d+ não vistas?$/)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Notificações', exact: true })).toBeVisible();
       if (largura >= 1024) {
+        await expect(page.getByRole('menubar').getByRole('link', { name: 'Início', exact: true })).toBeVisible();
         await expect(botaoDaConta(page)).toHaveAccessibleName(`Conta de ${TREINADOR.nome}`);
-        await botaoDaConta(page).click();
-        await expect(menuDaConta(page).getByRole('menuitem', { name: 'Novidades', exact: true })).toBeVisible();
       }
     });
 

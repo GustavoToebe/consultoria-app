@@ -203,7 +203,10 @@ test('Corrigir um alimento sem vínculo: liga na hora e, ao trazer, ensina o ter
   await folha.getByRole('textbox', { name: 'Texto da dieta', exact: true }).fill('Almoço\nArroz da casa 150 g');
   await expect(folha.getByText('Sem vínculo', { exact: true })).toHaveCount(1);
   await folha.getByRole('button', { name: 'Corrigir Arroz da casa' }).click();
-  await page.getByRole('dialog', { name: 'Corrigir alimento' }).getByText('Arroz fictício').first().click();
+  // A busca abre com o termo colado; como ele não acha nada, a pessoa busca pelo nome da biblioteca.
+  const corrigir = page.getByRole('dialog', { name: 'Corrigir alimento' });
+  await corrigir.getByRole('textbox', { name: 'Buscar alimento' }).fill('Arroz fictício');
+  await corrigir.getByText('Arroz fictício', { exact: true }).first().click();
   await expect(folha.getByText('Sem vínculo', { exact: true })).toHaveCount(0);
   await expect(folha.getByRole('switch', { name: /Lembrar para as próximas vezes/ })).toBeChecked();
   await folha.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();

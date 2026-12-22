@@ -35,11 +35,14 @@ import { AindaTreinando } from '../../aluno/barra/AindaTreinando';
 import { BarraDoTreinoEmAndamento } from '../../aluno/barra/BarraDoTreinoEmAndamento';
 import { ehTelaDaExecucao, ProvedorDoTreinoEmAndamento } from '../../aluno/barra/TreinoEmAndamento';
 import { ProvedorDoTreinoForaDoApp } from '../../aluno/treinoForaDoApp/ProvedorDoTreinoForaDoApp';
+import { ProvedorDoSino } from '../../notificacoes/ProvedorDoSino';
+import { useSinoDoPainel } from '../../notificacoes/sino';
 
 /** Aluno: barra inferior no celular (< 768 px) e menu lateral no tablet/web (>= 768 px). */
 const ITENS: ItemMenu[] = [
   // No celular a Conta (e o que abre por ela) sai da foto do Início: o Início fica aceso.
-  { rotulo: 'Início', href: '/aluno', caminho: '/aluno', Icone: House, exato: true, tambemNoCelular: ['/aluno/conta', ...telasDaOrigem('/aluno/conta')] },
+  // O histórico do sino (`/aluno/notificacoes`) abre pelo Início e fica com ele aceso, no menu lateral e na barra.
+  { rotulo: 'Início', href: '/aluno', caminho: '/aluno', Icone: House, exato: true, tambem: telasDaOrigem('/aluno'), tambemNoCelular: ['/aluno/conta', ...telasDaOrigem('/aluno/conta')] },
   // A sessão e o endereço antigo da mobilidade continuam acendendo Treino.
   { rotulo: 'Treino', href: '/aluno/treino', caminho: '/aluno/treino', Icone: Dumbbell, tambem: ['/aluno/sessao', '/aluno/mobilidade'] },
   { rotulo: 'Dieta', href: '/aluno/dieta', caminho: '/aluno/dieta', Icone: Salad, tambem: ['/aluno/lista-de-compras'] },
@@ -102,7 +105,9 @@ function MenuAluno() {
   const { width } = useWindowDimensions();
   const lateral = width >= LARGURA_MENU_LATERAL;
   const caminho = usePathname();
-  const {atualizacao}=useAluno();
+  const {atualizacao,online}=useAluno();
+  // O sino do Início (N5): sem novidades (são só do treinador); a contagem só online.
+  const sino=useSinoDoPainel(0,online);
   // O ponto no Início conta as pendências: a atualização a enviar, a anamnese a responder, o pagamento em aberto e o
   // aviso de compromisso ainda não visto (D12) e o contrato para assinar (T2).
   const anamnese=useAnamnese();
@@ -123,6 +128,7 @@ function MenuAluno() {
     <ProvedorDoTreinoEmAndamento>
       {/* Notificação fixa e aviso do descanso fora do app; sem tela, lê o treino em andamento logo acima. */}
       <ProvedorDoTreinoForaDoApp />
+      <ProvedorDoSino valor={sino} historico="/aluno/notificacoes">
       <ProvedorDaBarraAoRolar ativo={!lateral && !ehTelaDoExercicio(caminho)} fixa={descansoCorrendo}>
         <Navegacao
           itens={ITENS.map(item=>item.caminho==='/aluno'?{...item,ponto}:item)}
@@ -132,6 +138,7 @@ function MenuAluno() {
           semInferior={!lateral && execucao}
         />
       </ProvedorDaBarraAoRolar>
+      </ProvedorDoSino>
       <AindaTreinando />
     </ProvedorDoTreinoEmAndamento>
   );

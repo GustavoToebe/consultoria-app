@@ -2021,6 +2021,8 @@ export interface SessaoConcluidaDoServidor {
    * `comNota`; nome, data, duração e resultado continuam. Sempre falso para o aluno.
    */
   restrito?: boolean;
+  /** Conclusão só de guia sem série: aparece concluída, mas não conta como treino com carga (frequência e total). */
+  soGuia?: boolean;
 }
 
 // ---- Notas do exercício (D5): do aluno, ao treinador ----
@@ -2220,7 +2222,10 @@ export interface SessoesConcluidasResponse {
 export type SituacaoEnvio = 'ACEITO' | 'IGNORADO_ANTIGO' | 'RECUSADO';
 
 export interface LoteResponse {
-  /** `codigo` só numa recusa tratada à parte (`PASTA_CONCLUIDA`, `dominio/planoConcluido`); nas outras é nulo. */
+  /**
+   * `codigo` só numa recusa tratada à parte (`PASTA_CONCLUIDA`, `dominio/planoConcluido`; `SEM_SERIES_MARCADAS` na conclusão
+   * sem série, `dominio/conclusaoComSeries`, definitiva como toda RECUSADO); nas outras é nulo.
+   */
   resultados: { id: string; situacao: SituacaoEnvio; motivo: string | null; codigo?: string | null }[];
 }
 
@@ -2658,4 +2663,37 @@ export interface EstadoDasNovidades {
   vistas: string[];
   /** "Ver amanhã" foi tocado hoje (dia de Brasília): a janela de entrada não abre. */
   adiadoHoje: boolean;
+}
+
+/**
+ * Item do sino (`GET /notificacoes`): aviso do sistema (`NOTIFICACAO`, texto fixo e genérico, sem dado pessoal) ou comunicado da
+ * Central (`COMUNICADO`: `texto` é o resumo e `corpo` o Markdown limitado, só https e nunca HTML). `tipo` é o do `TipoDePush` (COMPROMISSO,
+ * PLANO_LIBERADO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, REENGAJAMENTO, SATISFACAO) ou COMUNICADO.
+ * `destino` é rota interna do app (validada de novo em `dominio/notificacoes.destinoValido` antes de navegar), nunca URL externa.
+ */
+export interface ItemDoSino {
+  id: string;
+  /** `NOVIDADE` nunca vem da API: é a novidade do app montada por `dominio/notificacoes.itemDaNovidade`. */
+  origem: 'NOTIFICACAO' | 'COMUNICADO' | 'NOVIDADE';
+  tipo: string;
+  titulo: string;
+  texto: string;
+  corpo: string | null;
+  destino: string | null;
+  urgente: boolean;
+  /** Instante ISO (data de criação do aviso ou `publicarEm` do comunicado). */
+  criadaEm: string;
+  lida: boolean;
+}
+
+/** `GET /notificacoes`: `naoLidas` soma avisos e comunicados; `novidades` só vem para o treinador (o aluno recebe `null`). */
+export interface ListaDoSino {
+  itens: ItemDoSino[];
+  naoLidas: number;
+  novidades: EstadoDasNovidades | null;
+}
+
+/** `GET /notificacoes/contagem`: avisos e comunicados ainda não lidos (as novidades não vistas o app soma do que já tem). */
+export interface ContagemDoSino {
+  naoLidas: number;
 }

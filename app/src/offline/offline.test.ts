@@ -1289,7 +1289,7 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(11);
+    expect(VERSAO_ESQUEMA).toBe(12);
   });
 
   it('esquema 8 antigo: a tabela da marcação por alimento é refeita e a área do aluno abre', async () => {
@@ -1534,6 +1534,31 @@ describe.each(implementacoes)('treino concluído na fila de envio – %s', (_nom
     expect(JSON.stringify(conclusoes)).not.toMatch(/iniciado/i);
     expect((await repo.listarSessoesConcluidas()).map((r) => r.situacao)).toEqual(['ENVIADO']);
     expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
+  });
+
+  it('série ainda na fila depois do envio: a conclusão espera o próximo ciclo (o servidor a recusaria sem as séries)', async () => {
+    const repo = aparelho('u1');
+    await repo.registrarSessaoConcluida(treino('s1'));
+    await repo.registrar(serie('x'));
+    const conclusoes: RegistroSessaoConcluidaEnvio[] = [];
+    let responde = false;
+    // Primeiro ciclo: o servidor não devolve resultado para a série (ela continua LOCAL).
+    const sync = new Sincronizador(
+      repo,
+      async (r) => (responde ? aceitaTudo(r) : { resultados: [] }),
+      aceitaTudoMobilidade,
+      conclusoesLigadas(async (r) => {
+        conclusoes.push(...r);
+        return aceitaTudoConclusoes(r);
+      }),
+    );
+    await sync.sincronizar();
+    expect(conclusoes).toEqual([]);
+    expect((await repo.listarSessoesConcluidas()).map((r) => r.situacao)).toEqual(['LOCAL']);
+    responde = true;
+    await sync.sincronizar();
+    expect(conclusoes.map((r) => r.sessaoUid)).toEqual(['s1']);
+    expect((await repo.listarSessoesConcluidas()).map((r) => r.situacao)).toEqual(['ENVIADO']);
   });
 
   it('reabrir depois de enviado manda o mesmo id com concluida falso e resultado e duração nulos', async () => {
@@ -1888,6 +1913,14 @@ describe('treino concluído no SQLite do celular', () => {
       { data: '2026-10-07', concluida: 0, resultado: null },
       { data: '2026-10-08', concluida: 1, resultado: 'COMPLETA' },
     ]);
+  });
+
+  it('a marca de só-guia fica gravada e sai quando a conclusão é refeita sem ela', async () => {
+    const repo = new RepositorioSqlite(fabrica, 'u1', novoId, agora);
+    await repo.registrarSessaoConcluida(treino('s1', { soGuia: true }));
+    expect((await repo.listarSessoesConcluidas())[0].soGuia).toBe(true);
+    await repo.registrarSessaoConcluida(treino('s1', reaberto));
+    expect((await repo.listarSessoesConcluidas())[0].soGuia).toBeUndefined();
   });
 
   it('sessão recusada: a tabela guarda só o que está na fila e o início do treino sai', async () => {
@@ -2259,7 +2292,7 @@ describe('água do dia no SQLite', () => {
     const m = { id: 'm1', hora: '2026-10-07T14:00:00.000Z', ml: 250 };
     await repo.registrarAgua({ data: '2026-10-07', aguaMl: 1000, registros: [{ ...m, id: 'm1-anterior-0', ml: 750 }, m] });
     expect((await repo.listarAgua())[0]).toMatchObject({ id: 'a-v8', aguaMl: 1000, registros: [{ id: 'm1-anterior-0', hora: m.hora, ml: 750 }, m] });
-    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(11);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 });
 

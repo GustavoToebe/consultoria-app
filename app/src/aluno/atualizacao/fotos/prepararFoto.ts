@@ -22,7 +22,9 @@ export interface FotoPronta {
 }
 
 /** Por que a foto não entrou, para a tela pôr a mensagem no lugar certo. */
-export type MotivoDaRecusa = 'formato' | 'grande' | 'leitura';
+export type MotivoDaRecusa = 'formato' | 'grande' | 'leitura' | 'permissao';
+
+export const MENSAGEM_SEM_CAMERA = 'Sem acesso à câmera. Libere nas configurações do aparelho.';
 
 /** Falha que a pessoa pode entender e resolver (foto ilegível, grande demais, câmera sem permissão). */
 export class FotoRecusada extends Error {
@@ -91,7 +93,7 @@ export async function escolherFoto(origem: OrigemDaFoto, limites: LimitesDaReduc
 export async function escolherFotos(origem: OrigemDaFoto, quantidade: number, limites: LimitesDaReducao = {}): Promise<FotosEscolhidas> {
   if (origem === 'camera') {
     const permissao = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permissao.granted) throw new FotoRecusada('Sem permissão para usar a câmera. Libere nos ajustes do aparelho.');
+    if (!permissao.granted) throw new FotoRecusada(MENSAGEM_SEM_CAMERA, 'permissao');
   }
   const { varias, limite } = selecaoDeFotos(origem, quantidade);
   const opcoes: ImagePicker.ImagePickerOptions = {

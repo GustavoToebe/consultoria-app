@@ -1,0 +1,37 @@
+# Verificações, push, CI e lote de integração
+
+Trecho do `AGENTS.md` movido em 21/12/2026. Três trechos foram atualizados na mudança: push na `main`, leitura das instruções e minutos do Actions. Vale como parte do `AGENTS.md`: leia ao mexer neste módulo; ao mudar o módulo, atualize aqui (e o índice no `AGENTS.md`, se criar ou remover um item).
+
+- A Central não é multi-tenant, mas **esta API é**: não transportar para cá consultas
+  sem isolamento. Revisar autorização no servidor, filtros de SQL nativo, cache
+  por usuário, limpeza no logout e reenvio idempotente quando a mudança os afetar.
+- Integração com a Central: ler `docs/integracao-central.md` e
+  `../central-unificada/central-api-back/docs/contrato-integracao-v1.md`, mais as instruções
+  do outro repo. Mapear ambos os lados antes de editar; revisão Astra para HMAC,
+  provisionamento, direitos, convites e pagamento. Deploy de produção vive em
+  `../central-unificada/central-api-back/deploy/`; não executar scripts de produção como teste.
+  Acesso ao outro repo não autoriza mudanças fora do escopo solicitado.
+- VPS: as regras de acesso do Claude estão no `AGENTS.md` da Central, item "Acesso do Claude à VPS" (`../central-unificada/AGENTS.md`).
+- Verificações locais: `mvn verify` em `api/` (JDK 25, Docker/Testcontainers);
+  `npm run typecheck`, `npm run lint` e `npm test` em `app/`. Dependências Expo
+  seguem `npx expo install`; preservar a exceção documentada de `@plataforma/web`.
+  E2E, testes de importação e demais verificações são escolhidos pelo impacto,
+  usando dados fictícios; nenhum importador real ou workflow remoto para testar.
+  **Regra dos testes (Gustavo, 14/12; substitui a de 24/11):** cada lote roda só o que mexeu: `typecheck`, `lint` e `jest` sempre, as specs e2e das áreas tocadas (e as que abrem folha e mostram toast, quando o lote mexe nelas) e, se tocou em `api/`, as classes de teste da área (`mvn verify -Dit.test=... -Dtest=...`). A e2e inteira e o `mvn verify` inteiro rodam **uma vez por subida**, no lote de integração que junta os lotes prontos (e na CI), não em cada lote. Continuam com bateria completa no próprio lote: migration, auth/sessão/permissões/tenant, contrato da API (endpoint, DTO), deploy/CI, atualização de dependências e build para as lojas. Mudança só de docs não roda e2e. Spec que falha e passa isolada vai para o relatório como intermitência e não trava o push. **Pasta de trabalho separada (`git worktree`, 26/11):** precisa do próprio `npm ci` em `app/`. Um `node_modules` que é atalho de diretório (junction) para o da pasta principal faz o `expo export` sair sem rotas ("No routes found", build de cerca de 1,2 MB, tela em branco) e o e2e falha em massa. Nunca apague uma pasta de trabalho com recursão sem antes desfazer esse atalho (`rmdir` no `node_modules`, que remove só o atalho), senão o `node_modules` da pasta principal vai junto.
+- Trabalhar na `main`, conforme a decisão registrada abaixo; não criar branch
+  automaticamente por copiar o fluxo da Central. Push na `main` publica produção:
+  pronto e verde sobe sem pedir, avisando depois (Gustavo, 21/12); subagente nunca faz push.
+- O coordenador lê o núcleo (`AGENTS.md`) e o arquivo do módulo e envia aos subagentes o escopo e as regras pertinentes. Não tratar
+  uma saída truncada como leitura completa; relatar comando, resultado e lacunas.
+**O repositório é público, sem cobrança de minutos do GitHub Actions, mas cada push na `main` refaz teste e deploy:** rode os testes locais antes de
+subir (`npm run typecheck && npm run lint && npm test`; `mvn verify` quando mexer na API), junte os commits e faça **um push por
+lote**, não um por commit; não dispare workflow à mão nem reexecute job que falhou sem antes corrigir a causa. Push só de
+documentação (`*.md`, `docs/`) ou só da landing (`site/`, publicada pelo Cloudflare Pages no www, e `site-testes/`; `docs/site.md`) não roda a CI. A tag `demo-parte-a` é o plano B da demonstração.
+**Lote de integração (Gustavo, 04/11):** o merge na `main` refaz teste, imagem, Trivy e deploy sempre que a árvore difere da
+testada no PR, então vários PRs mesclados em sequência pagam um deploy completo cada. Com **3 ou mais PRs prontos** ao mesmo
+tempo (revisados, CI verde), da **mesma parte** (só `app/` ou só `api/`), sem migration e sem mexer em auth, pagamentos,
+integração com a Central, LGPD, `.github/` ou `deploy/`, junte-os numa branch `lote-DD-MM` saída da `main` (merge das branches,
+nunca rebase), gere os guias em PDF uma vez no fim, rode os testes locais (e os e2e das telas mexidas), abra **um** PR que lista
+os PRs de origem e feche cada um com o link do lote. Fica separado: PR com migration ou mudança sensível da API (para acompanhar
+e desfazer sozinho), correção urgente de produção e PR com CI vermelha ou revisão aberta. Quem entrega várias pendências do mesmo
+dia (Grok, Claude local) entrega numa branch só, para o lote já nascer junto.

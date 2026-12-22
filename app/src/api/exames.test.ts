@@ -28,7 +28,7 @@ describe('rotas dos exames de sangue', () => {
   it('original: bytes com o token e leitura por IA sem repetir (o laudo vai ao provedor uma vez por toque)', async () => {
     const f = examesDaEquipe('a');
     await f.baixar('e1');
-    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/arquivo', { binario: true, aceita: 'application/pdf,image/jpeg', limiteMs: 60000 });
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/arquivo', { binario: true, aceita: 'application/pdf,image/jpeg', limiteMs: 180000 });
     await f.lerComIa('e1');
     expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/ler', { metodo: 'POST', limiteMs: 200000, semRepetir: true });
   });

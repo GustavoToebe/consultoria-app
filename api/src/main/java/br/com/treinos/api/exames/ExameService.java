@@ -5,6 +5,10 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.Papel;
+import br.com.treinos.api.auth.Usuario;
+import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
 import br.com.treinos.api.exames.ExameDtos.ExameResponse;
 import br.com.treinos.api.exames.ExameDtos.ExamesResponse;
@@ -13,6 +17,7 @@ import br.com.treinos.api.exames.ExameDtos.PontoDoMarcador;
 import br.com.treinos.api.exames.ExameDtos.SerieDoMarcador;
 import br.com.treinos.api.fotos.ArquivosDeExame;
 import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
+import br.com.treinos.api.notificacoes.NotificacaoService;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -26,6 +31,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -34,13 +41,16 @@ import java.util.stream.Collectors;
  * organiza o que o laudo traz e nunca interpreta. Quem escreve trava o aluno ({@code buscarParaAlterar}): 404 de outra
  * consultoria, 409 se anonimizado e serialização com a anonimização. O aluno só mexe no que enviou e só até o treinador conferir
  * (409 {@code EXAME_CONFERIDO}); o treinador, ao salvar ou conferir, fecha o exame. Valor, nome de marcador e laboratório nunca vão a
- * log, auditoria (resumo fixo) nem mensagem de erro. O original no bucket é do {@link ArquivoDeExameService}.
+ * log, auditoria (resumo fixo) nem mensagem de erro. O original no bucket é do {@link ArquivoDeExameService}. O exame enviado pelo
+ * aluno gera um aviso no sino do responsável ({@link #avisarResponsavel}).
  */
 @Service
 public class ExameService {
 
     private static final String CODIGO = "EXAME_INVALIDO";
     private static final LocalDate DATA_MINIMA = LocalDate.of(1990, 1, 1);
+    /** As mesmas permissões de quem abre a aba Exames ({@code ExameTreinadorController}). */
+    private static final Set<String> PERMISSOES_DO_AVISO = Set.of("EXAME_LER", "ALUNO_SENSIVEL_LER");
 
     private final ExameRepository exames;
     private final ExameMarcadorRepository marcadores;
@@ -48,15 +58,22 @@ public class ExameService {
     private final Auditoria auditoria;
     private final ArquivosDeExame arquivos;
     private final ConfiguracaoIaImportacao ia;
+    private final NotificacaoService notificacoes;
+    private final UsuarioRepository usuarios;
+    private final PermissoesDoUsuario permissoes;
 
     public ExameService(ExameRepository exames, ExameMarcadorRepository marcadores, AlunoRepository alunos, Auditoria auditoria,
-                        ArquivosDeExame arquivos, ConfiguracaoIaImportacao ia) {
+                        ArquivosDeExame arquivos, ConfiguracaoIaImportacao ia, NotificacaoService notificacoes,
+                        UsuarioRepository usuarios, PermissoesDoUsuario permissoes) {
         this.exames = exames;
         this.marcadores = marcadores;
         this.alunos = alunos;
         this.auditoria = auditoria;
         this.arquivos = arquivos;
         this.ia = ia;
+        this.notificacoes = notificacoes;
+        this.usuarios = usuarios;
+        this.permissoes = permissoes;
     }
 
     // ---- leitura ----
@@ -116,6 +133,9 @@ public class ExameService {
         gravarMarcadores(exame, aluno.getId(), linhas);
         auditoria.registrarEvento("EXAME_ENVIADO", "EXAME", exame.getId(),
                 doAluno ? "Enviou um exame de sangue." : "Cadastrou um exame de sangue do aluno.");
+        if (doAluno) {
+            avisarResponsavel(aluno, exame);
+        }
         return resposta(exame);
     }
 
@@ -234,6 +254,28 @@ public class ExameService {
     }
 
     // ---- interno ----
+
+    /**
+     * Aviso no sino (só ele, sem push), na mesma transação: vai ao responsável do aluno que abre a aba (ativo, com
+     * {@link #PERMISSOES_DO_AVISO}), como o aviso de ponto de atenção; assim a trava "só os próprios alunos" vale sempre. Sem
+     * responsável que a abra, vai aos administradores, que veem todos os alunos. Texto fixo: sem nome, valor nem nada do laudo.
+     */
+    private void avisarResponsavel(Aluno aluno, Exame exame) {
+        List<Usuario> destinos = Optional.ofNullable(aluno.getResponsavelId())
+                .flatMap(usuarios::findById)
+                .filter(u -> abreOsExames(aluno, u))
+                .map(List::of)
+                .orElseGet(() -> usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(aluno.getConsultoriaId(), Papel.TREINADOR).stream()
+                        .filter(u -> abreOsExames(aluno, u) && permissoes.administrador(u)).toList());
+        destinos.forEach(u -> notificacoes.registrarParaMembro(aluno.getConsultoriaId(), u.getId(), "EXAME_ENVIADO", "Exame enviado",
+                "Um aluno enviou um exame. Abra o app para ver.", "/treinador/alunos/" + aluno.getId() + "?aba=exames",
+                exame.getId().toString()));
+    }
+
+    private boolean abreOsExames(Aluno aluno, Usuario u) {
+        return aluno.getConsultoriaId().equals(u.getConsultoriaId()) && u.isAtivo() && !u.isTecnico()
+                && permissoes.codigos(u).containsAll(PERMISSOES_DO_AVISO);
+    }
 
     private ExameResponse resposta(Exame exame) {
         return ExameResponse.de(exame, marcadores.findByExameIdOrderByOrdemAsc(exame.getId()));

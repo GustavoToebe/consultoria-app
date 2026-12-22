@@ -1,3 +1,4 @@
+import type { SplitDaConsultoria, TaxaDoAsaas } from '../dominio/simulacaoDeTaxasAsaas';
 import { requisicao } from './cliente';
 
 /**
@@ -82,6 +83,18 @@ export interface OvertrainingPayConfigRequest {
   repasseAutomatico: boolean;
   versao: number | null;
 }
+
+/** Taxas e prazos do Asaas (fonte única: a Central). `disponivel=false` = ela não respondeu: lista vazia e `aviso` com o motivo. */
+export interface TaxasOvertrainingPayResponse {
+  disponivel: boolean;
+  aviso: string | null;
+  atualizadoEm: string | null;
+  taxas: TaxaDoAsaas[];
+  split: SplitDaConsultoria;
+}
+
+export const buscarTaxasOvertrainingPay = () =>
+  requisicao<TaxasOvertrainingPayResponse>('/financeiro/overtraining-pay/taxas');
 
 export const buscarOvertrainingPay = () =>
   requisicao<OvertrainingPayConfigResponse>('/financeiro/overtraining-pay');

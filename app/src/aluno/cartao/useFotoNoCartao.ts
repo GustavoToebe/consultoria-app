@@ -30,6 +30,8 @@ export function useFotoNoCartao(doTreino: string | null) {
   const [emAjuste, setEmAjuste] = useState<FotoEmAjuste | null>(null);
   const [ocupado, setOcupado] = useState<OrigemDaFoto | 'ajuste' | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  /** A câmera foi negada: a tela mostra o aviso com "Abrir configurações" no lugar dos botões, até a próxima escolha. */
+  const [semCamera, setSemCamera] = useState(false);
 
   const abrir = (uri: string) => {
     setErro(null);
@@ -38,6 +40,7 @@ export function useFotoNoCartao(doTreino: string | null) {
   /** `true` = entrou uma foto nova; `false` = desistiu ou a foto não serviu (o aviso já disse por quê). */
   const escolher = async (origem: OrigemDaFoto): Promise<boolean> => {
     setOcupado(origem);
+    setSemCamera(false);
     try {
       const pronta = await escolherFoto(origem, LIMITES);
       if (!pronta) return false;
@@ -45,7 +48,8 @@ export function useFotoNoCartao(doTreino: string | null) {
       setEscolhida({ base: uri, atual: uri });
       return true;
     } catch (e) {
-      avisar(e instanceof FotoRecusada ? e.message : FALHOU, 'perigo');
+      if (e instanceof FotoRecusada && e.motivo === 'permissao') setSemCamera(true);
+      else avisar(e instanceof FotoRecusada ? e.message : FALHOU, 'perigo');
       return false;
     } finally {
       setOcupado(null);
@@ -82,6 +86,7 @@ export function useFotoNoCartao(doTreino: string | null) {
     emAjuste,
     ocupado,
     erro,
+    semCamera,
     escolher,
     ajustar: () => {
       const base = escolhida?.base ?? doTreino;
@@ -89,6 +94,9 @@ export function useFotoNoCartao(doTreino: string | null) {
     },
     usar,
     fecharAjuste: () => setEmAjuste(null),
-    remover: () => setEscolhida(null),
+    remover: () => {
+      setEscolhida(null);
+      setSemCamera(false);
+    },
   };
 }
