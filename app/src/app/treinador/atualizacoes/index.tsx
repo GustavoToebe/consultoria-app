@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { contagensAtualizacoes, listarAtualizacoesPagina, responsaveisEquipe, TAMANHO_DA_PAGINA_DE_ATUALIZACOES } from '../../../api/rotas';
 import { ErroApi } from '../../../api/cliente';
 import type { SituacaoAtualizacao } from '../../../api/tipos';
@@ -8,11 +8,11 @@ import { caminhoAtualizacaoTreinador, pontosDeAtencaoVisiveis, statusAtualizacao
 import { dataSemAnoCorrente } from '../../../dominio/datasRelativas';
 import { paraSetParams } from '../../../dominio/filtrosComuns';
 import {
-  CHAVES_DO_ENDERECO, chaveDosFiltros, chipsDosFiltros, lerDoEndereco, MAXIMO_DIAS, opcoesDeResponsavel,
-  paraEndereco, pedidoDaApi, SEM_FILTROS, semOFiltro, TEXTO_DO_FILTRO_DE_ATENCAO, type ChaveDoFiltro, type FiltrosDeAtualizacoes,
+  CHAVES_DO_ENDERECO, chaveDosFiltros, chipsDosFiltros, lerDoEndereco, MAXIMO_DIAS, opcoesDeResponsavel, ordemDaLista, ORDENS,
+  paraEndereco, pedidoDaApi, SEM_FILTROS, semOFiltro, TEXTO_DA_ORDEM_POR_DATA, TEXTO_DO_FILTRO_DE_ATENCAO, type ChaveDoFiltro, type FiltrosDeAtualizacoes,
 } from '../../../dominio/filtrosDeAtualizacoes';
-import { chipsDaAtualizacao } from '../../../dominio/chipsDaAtualizacao';
-import { chipsDosPontos, linhaDaAtualizacao } from '../../../dominio/pontosDeAtencao';
+import { chipsDaAtualizacao, esperaDaAtualizacao } from '../../../dominio/chipsDaAtualizacao';
+import { chipsDosPontos, linhaDaAtualizacao, pontoDePoucosTreinos } from '../../../dominio/pontosDeAtencao';
 import { CartaoDaAtualizacao } from '../../../treinador/atualizacoes/CartaoDaAtualizacao';
 import { CaixaSelecao } from '../../../ui/CaixaSelecao';
 import { CamposDePeriodo } from '../../../treinador/SeletoresDeFiltro';
@@ -20,11 +20,12 @@ import { SelecaoMultiplaSuspensa } from '../../../ui/SelecaoMultiplaSuspensa';
 import { BarraDeFiltros, GrupoDoPainel } from '../../../ui/BarraDeFiltros';
 import { ALVOS_DO_TUTORIAL } from '../../../dominio/tutorial';
 import { ICONE_DO_SELO } from '../../../treinador/iconesDosSelos';
-import { espaco, LARGURA_LISTA } from '../../../tema/tokens';
+import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL } from '../../../tema/tokens';
 import { Botao } from '../../../ui/Botao';
 import { Abas } from '../../../ui/Abas';
 import { Cabecalho } from '../../../ui/Cabecalho';
 import { Cartao } from '../../../ui/Cartao';
+import { Escolha } from '../../../ui/Escolha';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../../ui/Estados';
 import { textoDoErro } from '../../../ui/erros';
@@ -54,27 +55,31 @@ const VAZIO_DA_ABA:Record<SituacaoAtualizacao,string>={
  * data moram no endereço (`?meus=true` ou `?responsavel=<id>,nenhum`, `?de=&ate=`) e seguem, com a busca, para a
  * revisão em fila. Com as regras de atenção (`docs/planos/regras-de-atencao.md`, C5, e `docs/planos/atualizacoes-pontos-de-atencao.md`):
  * os pontos descritos em chips de atenção na linha (os 2 primeiros e "+N") e o filtro "Só com pontos de atenção" (`?comAtencao=true`), que também segue para a fila; só com a chave e as
- * permissões (`pontosDeAtencaoVisiveis`).
+ * permissões (`pontosDeAtencaoVisiveis`). "Para revisar" tem o "Ordenar por" (`?ordem=`, na API; padrão: quem espera há mais
+ * tempo), que a fila da revisão segue; as outras abas são pela data da atualização.
  */
 export default function ListaAtualizacoes() {
-  const parametros=useLocalSearchParams<{situacao?:string;meus?:string;responsavel?:string;de?:string;ate?:string;busca?:string;comAtencao?:string}>();
+  const parametros=useLocalSearchParams<{situacao?:string;meus?:string;responsavel?:string;de?:string;ate?:string;busca?:string;comAtencao?:string;ordem?:string}>();
   const filtro=ABAS.find(a=>a.valor===parametros.situacao)?.valor??'PARA_REVISAR';
   const {usuario,pode,regrasAtencaoHabilitada}=useSessao();
   const atencao=pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode);
   const filtros=lerDoEndereco(parametros,atencao);
-  const {fatorTexto}=useTema();
+  const ordem=ordemDaLista(filtro,parametros.ordem);
+  // Só o que difere do padrão vai no endereço e na fila.
+  const ordemEscolhida=ordem&&ordem!==ORDENS[0]?ordem.valor:undefined;
+  const {fatorTexto}=useTema();const {width}=useWindowDimensions();
   // A busca vem do endereço só ao abrir (o "Voltar para a lista" da fila a traz); depois é digitada aqui.
   const [busca,setBusca]=useState(()=>typeof parametros.busca==='string'?parametros.busca.slice(0,100):'');
   const buscaAtrasada=useAtrasado(busca.trim(),300);
   const pedido=pedidoDaApi(filtros,buscaAtrasada,usuario?.id);
   const chave=chaveDosFiltros(filtros,buscaAtrasada);
   // A página volta à primeira quando muda a aba, a busca ou um filtro: ela só vale para a consulta em que foi escolhida.
-  const consulta=`${filtro}:${chave}`;
+  const consulta=`${filtro}:${ordem?.valor??''}:${chave}`;
   const [escolhida,setEscolhida]=useState({consulta:'',pagina:0});
   const pagina=escolhida.consulta===consulta?escolhida.pagina:0;
   const irParaPagina=(n:number)=>setEscolhida({consulta,pagina:n});
   // Cache da sessão (só em memória, da conta): voltar da revisão mostra a lista de antes na hora e a revalida por trás.
-  const lista=useCarregarDaSessao(`atualizacoes:${usuario?.id}:${consulta}:${pagina}`,()=>listarAtualizacoesPagina(filtro,pagina,pedido.meus,pedido.filtro),{validade:0});
+  const lista=useCarregarDaSessao(`atualizacoes:${usuario?.id}:${consulta}:${pagina}`,()=>listarAtualizacoesPagina(filtro,pagina,pedido.meus,pedido.filtro,ordem?.valor),{validade:0});
   const {recarregar}=lista;
   // Contagem de cada aba com os mesmos filtros da lista; se falhar, as abas ficam sem número (nunca um número errado).
   const contagem=useCarregarDaSessao(`contagens-atualizacoes:${usuario?.id}:${chave}`,()=>contagensAtualizacoes(pedido.meus,pedido.filtro),{validade:0});
@@ -96,7 +101,7 @@ export default function ListaAtualizacoes() {
   const aplicar=(novos:FiltrosDeAtualizacoes)=>router.setParams(paraSetParams(CHAVES_DO_ENDERECO,paraEndereco(novos)));
   const chips=chipsDosFiltros(filtros,nomeDe);
   const responsavelDaFila=pedido.filtro.responsavel&&typeof pedido.filtro.responsavel!=='string'?pedido.filtro.responsavel.join(','):undefined;
-  const fila={situacao:filtro,meus:pedido.meus,...(responsavelDaFila?{responsavel:responsavelDaFila}:{}),...(pedido.filtro.de&&pedido.filtro.ate?{de:pedido.filtro.de,ate:pedido.filtro.ate}:{}),...(buscaAtrasada?{busca:buscaAtrasada}:{}),...(pedido.filtro.comAtencao?{comAtencao:true as const}:{})};
+  const fila={situacao:filtro,meus:pedido.meus,...(responsavelDaFila?{responsavel:responsavelDaFila}:{}),...(pedido.filtro.de&&pedido.filtro.ate?{de:pedido.filtro.de,ate:pedido.filtro.ate}:{}),...(buscaAtrasada?{busca:buscaAtrasada}:{}),...(pedido.filtro.comAtencao?{comAtencao:true as const}:{}),...(ordemEscolhida?{ordem:ordemEscolhida}:{})};
   // A busca que vale é a que já foi à API (a lista na tela é dela).
   const filtrado=chips.length>0||!!buscaAtrasada;
   // Só o filtro de atenção ligado: o vazio diz o porquê e devolve a lista inteira.
@@ -119,9 +124,10 @@ export default function ListaAtualizacoes() {
           <CaixaSelecao rotulo={TEXTO_DO_FILTRO_DE_ATENCAO} ajuda="Envios que bateram em alguma regra sua." marcado={atuais.comAtencao===true}
             aoMudar={(marcado)=>mudar(marcado?{...atuais,comAtencao:true}:semOFiltro(atuais,'atencao'))} />
         </GrupoDoPainel>:null}
-      </>} />
+      </>}
+      depois={ordem?<Escolha rotulo="Ordenar por" compacta={width<LARGURA_MENU_LATERAL} opcoes={ORDENS.map(({valor,rotulo})=>({valor,rotulo}))} valor={ordem.valor} aoMudar={(nova)=>router.setParams({ordem:nova===ORDENS[0].valor?undefined:nova})} />:undefined} />
     {/* A aba (situação) é um passo do histórico; os filtros da barra vão junto. */}
-    <Abas abas={ABAS.map(a=>({...a,contagem:contagens[a.valor]}))} ativa={filtro} aoMudar={valor=>{ if(valor!==filtro) router.push({pathname:'/treinador/atualizacoes',params:{situacao:valor,...paraEndereco(filtros)}}); }} />
+    <Abas abas={ABAS.map(a=>({...a,contagem:contagens[a.valor]}))} ativa={filtro} aoMudar={valor=>{ if(valor!==filtro) router.push({pathname:'/treinador/atualizacoes',params:{situacao:valor,...paraEndereco(filtros),...(parametros.ordem?{ordem:parametros.ordem}:{})}}); }} />
     {erroDosResponsaveis?<MensagemErro texto={`Não foi possível carregar a lista de responsáveis do filtro. ${textoDoErro(erroDosResponsaveis)}`} erro={erroDosResponsaveis} tentarDeNovo={listaDeResponsaveis.recarregar} />:null}
     {/* Falha não vira lista vazia: sem dados o vazio não aparece, só a mensagem com o tentar de novo. */}
     {lista.erro?<MensagemErro texto={`Não foi possível carregar as atualizações. ${textoDoErro(lista.erro)}`} erro={lista.erro} tentarDeNovo={recarregar} />:null}
@@ -133,21 +139,29 @@ export default function ListaAtualizacoes() {
         // "Limpar filtros" tira só os filtros (a busca é independente, D5); só com a busca, a saída é limpá-la.
         acao={chips.length?{rotulo:'Limpar filtros',aoTocar:()=>aplicar(SEM_FILTROS)}:{rotulo:'Limpar a busca',aoTocar:()=>setBusca('')}} />
       :<Vazio texto={VAZIO_DA_ABA[filtro]} />):null}
-    {/* A aba já diz a lista: a faixa do cartão leva a contagem, não repete o nome da aba. Mais antiga primeiro (é a
-        que espera há mais tempo). Sem título o cartão não tinha faixa e a descrição nem aparecia. */}
-    {itens.length?<Cartao titulo={`${total} ${total===1?'atualização':'atualizações'}`} descricao="Da mais antiga para a mais nova.">
-      {/* Tela larga: revisão (24/11): as linhas em caixa ganham colunas com o espaço (antes esticavam até a borda). */}
-      <Grade gap={VAO_DA_LISTA} ultimaLinha="esticar" colunas={(l)=>colunasDaListaDeAtualizacoes(l,fatorTexto)}>{itens.map(a=>{
-        const selo=statusAtualizacaoTreinador(a);const data=dataSemAnoCorrente(a.dataAtualizacao);
+    {/* A aba já diz a lista: a faixa do cartão leva a contagem, não repete o nome da aba, e a
+        ordem em vigor. Sem título o cartão não tinha faixa e a descrição nem aparecia. */}
+    {itens.length?<Cartao titulo={`${total} ${total===1?'atualização':'atualizações'}`} descricao={ordem?.texto??TEXTO_DA_ORDEM_POR_DATA}>
+      {/* As colunas saem da largura e valem para todas as linhas (21/12): cartões iguais, a sobra só no fim da última linha. */}
+      <Grade gap={VAO_DA_LISTA} mesmaAltura colunas={(l)=>colunasDaListaDeAtualizacoes(l,fatorTexto)}>{itens.map(a=>{
+        const status=statusAtualizacaoTreinador(a);const data=dataSemAnoCorrente(a.dataAtualizacao);
         // "Para revisar" inclui o envio de pasta anterior (10/12): a linha diz de qual período ele é.
         const meta=linhaDaAtualizacao(a);
         // Os pontos descritos (o mesmo texto do detalhe, `textoDoPonto`), em chips de atenção com a bandeira: os 2 primeiros e "+N".
         const chips=atencao?chipsDosPontos(a.atencao):{textos:[],mais:0};
-        const responsavel=a.responsavelId?nomeDe(a.responsavelId):null;
-        const pontos=[...chips.textos,...(chips.mais?[`mais ${chips.mais} ${chips.mais===1?'ponto':'pontos'} de atenção`]:[])];
-        return <CartaoDaAtualizacao key={a.id??a.pastaId} nome={a.nomeAluno??'Aluno'} selo={{texto:selo.curto,tipo:selo.tipo,Icone:ICONE_DO_SELO[selo.tipo]}}
-          chips={chipsDaAtualizacao(a)} atencao={chips} responsavel={responsavel}
-          href={caminhoAtualizacaoTreinador(a,fila)} rotulo={[`Abrir atualização de ${a.nomeAluno??'aluno'}`,meta.texto||data,selo.curto,...pontos,...(responsavel?[`responsável ${responsavel}`]:[])].join(', ')} />;
+        // O ponto "Poucos dias com treino" não ganha chip próprio: pinta o de treino.
+        const daLinha=chipsDaAtualizacao(a,atencao?pontoDePoucosTreinos(a.atencao):null);
+        // Enviada: a aba já diz "Para revisar"; no lugar do selo, há quanto tempo espera. Nas outras abas o selo diz o prazo.
+        const espera=esperaDaAtualizacao(a);
+        const selo=a.fase!=='ENVIADA'?{texto:status.curto,tipo:status.tipo,Icone:ICONE_DO_SELO[status.tipo]}
+          :espera?{texto:espera.texto,tipo:espera.tom==='ambar'?'atencao' as const:'neutro' as const,dica:espera.dica}:null;
+        // Com um responsável só na lista, repetir o avatar em todo cartão não diz nada.
+        const responsavel=lista.dados?.variosResponsaveis&&a.responsavelId?nomeDe(a.responsavelId):null;
+        const pontos=[...chips.textos,...(chips.mais?[`mais ${chips.mais} ${chips.mais===1?'ponto':'pontos'} de atenção`]:[]),
+          ...daLinha.filter(c=>c.tom==='ambar').map(c=>`${c.texto}, poucos treinos registrados`)];
+        return <CartaoDaAtualizacao key={a.id??a.pastaId} nome={a.nomeAluno??'Aluno'} selo={selo}
+          chips={daLinha} atencao={chips} responsavel={responsavel}
+          href={caminhoAtualizacaoTreinador(a,fila)} rotulo={[`Abrir atualização de ${a.nomeAluno??'aluno'}`,meta.texto||data,status.curto,...pontos,...(responsavel?[`responsável ${responsavel}`]:[])].join(', ')} />;
       })}</Grade>
       {total>TAMANHO_DA_PAGINA_DE_ATUALIZACOES?<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:espaco(1),flexWrap:'wrap'}}>
         <Botao rotulo="Anterior" tipo="secundario" desabilitado={pagina===0} aoTocar={()=>irParaPagina(pagina-1)} />

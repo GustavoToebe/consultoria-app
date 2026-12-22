@@ -1,4 +1,5 @@
 import type { FiltroAtualizacoes } from '../api/agendaTipos';
+import type { OrdemDasAtualizacoes, SituacaoAtualizacao } from '../api/tipos';
 import { periodoDoEndereco, periodoParaEndereco, SEM_PERIODO, temPeriodo, textoDoPeriodo, type Parametro, type Periodo } from './filtrosComuns';
 import {
   lerResponsaveis, MEUS, opcoesDeResponsaveis, responsaveisParaApi, responsaveisParaEndereco, SEM_RESPONSAVEL, textoDosResponsaveis,
@@ -14,6 +15,19 @@ import {
 export { MEUS, SEM_RESPONSAVEL };
 /** A rota aceita até 366 dias. */
 export const MAXIMO_DIAS = 366;
+
+/** O "Ordenar por" de "Para revisar" (na lista e no endereço, `?ordem=`; não é filtro do painel). */
+export const ORDENS: readonly { valor: OrdemDasAtualizacoes; rotulo: string; texto: string }[] = [
+  { valor: 'ENVIO', rotulo: 'Mais tempo esperando', texto: 'Quem espera há mais tempo primeiro.' },
+  { valor: 'FIM_DA_PASTA', rotulo: 'Fim da pasta', texto: 'Pelo fim da pasta, do mais antigo para o mais novo.' },
+  { valor: 'NOME', rotulo: 'Nome', texto: 'Pelo nome do aluno, de A a Z.' },
+];
+/** As outras abas não têm envio: a API as ordena pela data da atualização. */
+export const TEXTO_DA_ORDEM_POR_DATA = 'Pela data da atualização, da mais antiga para a mais nova.';
+
+/** A ordem em vigor; nula fora de "Para revisar" (só ela tem o "Ordenar por"). */
+export const ordemDaLista = (situacao: SituacaoAtualizacao, ordem: Parametro) =>
+  situacao !== 'PARA_REVISAR' ? null : ORDENS.find((o) => o.valor === (Array.isArray(ordem) ? ordem[0] : ordem)) ?? ORDENS[0];
 
 export interface FiltrosDeAtualizacoes {
   /** `MEUS`, `SEM_RESPONSAVEL` e ids de membros. Vazio = todos. */

@@ -1,0 +1,209 @@
+import { Copy, Plus, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { useFecharComAviso } from '../comunidade/useFecharComAviso';
+import {
+  ANILHAS_POR_SUPORTE_MAXIMO, AJUSTES_MAXIMO, APELIDO_MAXIMO, aparelhosDoExercicio, comAnilha, copiarLado, formularioDaMontagem, montagemDoFormulario,
+  NOME_DO_AJUSTE_MAXIMO, SUPORTES_MAXIMO, subtotalDoLado, suporteNovo, totalDaMontagem, type FormularioDaMontagem, type MontagemDoAparelho,
+  type SuporteDeAnilhas,
+} from '../dominio/aparelho';
+import { ANILHAS_COMUNS } from '../dominio/cargasPossiveis';
+import { numeroParaTela } from '../dominio/formatos';
+import { novoUid } from '../dominio/uid';
+import { textoDaCarga } from '../dominio/unidadeDeCarga';
+import { useTema } from '../tema/TemaProvider';
+import { espaco } from '../tema/tokens';
+import { Botao } from '../ui/Botao';
+import { Campo, MensagemDeErro } from '../ui/Campo';
+import { CampoNumerico } from '../ui/Campos';
+import { ChipsDeUmaOpcao } from '../ui/ChipsDeFiltro';
+import { Escolha } from '../ui/Escolha';
+import { Folha } from '../ui/Folha';
+import { IconeBotao } from '../ui/IconeBotao';
+import { Texto } from '../ui/Texto';
+import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
+import { OutroPeso } from './conta/FolhaMinhaAcademia';
+
+const NOVO = 'novo';
+const AJUSTES_COMUNS = ['Banco', 'Encosto'] as const;
+
+/**
+ * "Aparelho" da série (passo 2 de `docs/planos/registro-e-acompanhamento-21-12.md`): escolher ou cadastrar o aparelho por apelido,
+ * os ajustes (posição e total opcional) e, em "Anilhas por lado", os suportes de cada lado. O apelido editado renomeia o
+ * aparelho; arquivar tira da lista (as séries já registradas guardam a cópia delas).
+ */
+export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnilhas, aoUsar, aoArquivar, aoFechar }: {
+  numero: number;
+  exercicioId: string;
+  exercicio: string;
+  /** A montagem da série (ou a sugerida): a folha abre nela. */
+  atual: MontagemDoAparelho | null;
+  /** Série em placas: só aparelho e ajustes. */
+  semAnilhas: boolean;
+  aoUsar: (m: MontagemDoAparelho) => void;
+  aoArquivar: (aparelhoId: string) => void;
+  aoFechar: () => void;
+}) {
+  const { preferencias } = useTema();
+  const unidade = useUnidadeDeCarga();
+  const lista = aparelhosDoExercicio(preferencias.aparelhos, exercicioId);
+  const guardado = atual ? preferencias.aparelhos.find((a) => a.id === atual.aparelhoId) : undefined;
+  // De um aparelho que este celular ainda não conhece (veio do servidor): o id dele continua e ele aparece na escolha.
+  const doServidor = atual && !guardado ? atual : null;
+  // Arquivado abre como "novo"; o apelido igual o traz de volta (abaixo).
+  const [id, setId] = useState(() => (atual && !guardado?.arquivado ? atual.aparelhoId : NOVO));
+  const [idNovo] = useState(novoUid);
+  const [partida, setPartida] = useState(() => formularioDaMontagem(atual, semAnilhas));
+  const [f, setF] = useState(partida);
+  const [tentou, setTentou] = useState(false);
+  const alterado = JSON.stringify(f) !== JSON.stringify(partida);
+  const { fechar, aviso } = useFecharComAviso(true, alterado, aoFechar);
+  const mudar = (parcial: Partial<FormularioDaMontagem>) => setF((antes) => ({ ...antes, ...parcial }));
+  // Digitar o apelido de um arquivado reaproveita o id dele (é o mesmo aparelho de volta).
+  const arquivado = id === NOVO ? preferencias.aparelhos.find((a) => a.arquivado && a.apelido.toLowerCase() === f.apelido.trim().toLowerCase()) : undefined;
+  const idFinal = id === NOVO ? (arquivado?.id ?? idNovo) : id;
+  const { montagem, erros } = montagemDoFormulario(f, idFinal);
+
+  const escolher = (novo: string) => {
+    const a = preferencias.aparelhos.find((x) => x.id === novo);
+    // A última montagem dele neste exercício; sem ela, só os ajustes de outro exercício (as anilhas não passam).
+    const deOutro = Object.values(a?.ultimas ?? {}).sort((x, y) => (x.data < y.data ? 1 : -1))[0]?.montagem;
+    const daqui = a?.ultimas[exercicioId]?.montagem ?? (deOutro ? { ...deOutro, esquerdo: [], direito: [] } : null) ?? (novo === doServidor?.aparelhoId ? doServidor : null);
+    const proximo = { ...formularioDaMontagem(daqui, semAnilhas), apelido: a?.apelido ?? daqui?.apelido ?? '' };
+    setId(novo);
+    setPartida(proximo);
+    setF(proximo);
+    setTentou(false);
+  };
+  const usar = () => {
+    setTentou(true);
+    if (montagem) aoUsar(montagem);
+  };
+
+  const pesos = preferencias.academia?.anilhasKg.length ? preferencias.academia.anilhasKg : ANILHAS_COMUNS;
+  const lado = (chave: 'esquerdo' | 'direito', nome: string) => {
+    const suportes = f[chave];
+    const trocar = (i: number, s: SuporteDeAnilhas) => mudar({ [chave]: suportes.map((x, j) => (j === i ? s : x)) });
+    const subtotal = subtotalDoLado(suportes);
+    return (
+      <View style={estilos.secao} role="group" aria-label={`Lado ${nome}`}>
+        <Texto variante="bloco" nivel={3}>Lado {nome}</Texto>
+        {suportes.map((s, i) => {
+          const deQual = `do suporte ${i + 1}, lado ${nome}`;
+          return (
+            <View key={i} style={estilos.suporte}>
+              <View style={estilos.linha}>
+                <View style={estilos.campo}>
+                  <Campo rotulo={`Suporte ${i + 1}`} rotuloAcessivel={`Nome ${deQual}`} valor={s.nome} maxLength={NOME_DO_AJUSTE_MAXIMO} aoMudar={(v) => trocar(i, { ...s, nome: v })} />
+                </View>
+                {suportes.length > 1 ? <IconeBotao Icone={X} rotulo={`Remover o suporte ${i + 1}, lado ${nome}`} aoTocar={() => mudar({ [chave]: suportes.filter((_, j) => j !== i) })} /> : null}
+              </View>
+              <View style={estilos.chips}>
+                {pesos.map((kg) => (
+                  <Botao key={kg} rotulo={`+ ${numeroParaTela(kg)}`} rotuloAcessivel={`Adicionar anilha de ${numeroParaTela(kg)} kg ${deQual}`} tipo="secundario" tamanho="pequeno"
+                    aoTocar={() => trocar(i, comAnilha(s, kg, 1))} />
+                ))}
+              </View>
+              <OutroPeso rotulo={`Outra anilha ${deQual}`} lista={s.anilhas.map((a) => a.kg)} maximo={ANILHAS_POR_SUPORTE_MAXIMO} aoAdicionar={(kg) => trocar(i, comAnilha(s, kg, 1))} />
+              {s.anilhas.map((a) => (
+                <View key={a.kg} style={estilos.linha}>
+                  <Texto numerico style={estilos.campo}>{a.quantidade} × {numeroParaTela(a.kg)} kg</Texto>
+                  <IconeBotao Icone={X} rotulo={`Tirar uma anilha de ${numeroParaTela(a.kg)} kg ${deQual}`} aoTocar={() => trocar(i, comAnilha(s, a.kg, -1))} />
+                </View>
+              ))}
+            </View>
+          );
+        })}
+        {suportes.length < SUPORTES_MAXIMO ? (
+          <View style={estilos.chips}>
+            <Botao rotulo="Adicionar suporte" rotuloAcessivel={`Adicionar suporte no lado ${nome}`} tipo="acao" tamanho="pequeno" Icone={Plus} aoTocar={() => mudar({ [chave]: [...suportes, suporteNovo(suportes)] })} />
+          </View>
+        ) : null}
+        <Texto numerico variante="rotulo" accessibilityLiveRegion="polite">Subtotal do lado {nome}: {subtotal == null ? '—' : textoDaCarga(subtotal, unidade)}</Texto>
+      </View>
+    );
+  };
+  const total = montagem ? totalDaMontagem(montagem) : null;
+  const opcoes = [...lista.map((a) => ({ valor: a.id, rotulo: a.apelido })), ...(doServidor ? [{ valor: doServidor.aparelhoId, rotulo: doServidor.apelido }] : [])];
+
+  return (
+    <Folha visivel lateral detalhe titulo="Aparelho" subtitulo={exercicio} aoFechar={fechar}
+      rodape={<>
+        <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />
+        <Botao rotulo="Usar na série" rotuloAcessivel={`Usar na série ${numero}`} aoTocar={usar} />
+      </>}>
+      <View style={estilos.secao}>
+        {opcoes.length ? (
+          <ChipsDeUmaOpcao rotulo="Qual aparelho" opcoes={[...opcoes, { valor: NOVO, rotulo: 'Novo aparelho' }]} valor={id} aoMudar={escolher} />
+        ) : null}
+        <Campo rotulo="Apelido" valor={f.apelido} maxLength={APELIDO_MAXIMO} placeholder="Ex.: Inclinado A" aoMudar={(v) => mudar({ apelido: v })} erro={tentou ? erros.apelido ?? null : null} />
+        {lista.some((a) => a.id === id) ? (
+          <View style={estilos.chips}>
+            <Botao rotulo="Arquivar aparelho" tipo="fantasma" tamanho="pequeno" aoTocar={() => { aoArquivar(id); escolher(NOVO); }} />
+          </View>
+        ) : null}
+      </View>
+
+      <View style={estilos.secao}>
+        <Texto variante="bloco" nivel={3}>Ajustes</Texto>
+        {f.ajustes.map((a, i) => {
+          const trocar = (parcial: Partial<typeof a>) => mudar({ ajustes: f.ajustes.map((x, j) => (j === i ? { ...x, ...parcial } : x)) });
+          const qual = a.nome.trim() || `ajuste ${i + 1}`;
+          return (
+            <View key={i} style={estilos.linha}>
+              <View style={estilos.campo}>
+                <Campo rotulo="Ajuste" rotuloAcessivel={`Nome do ajuste ${i + 1}`} valor={a.nome} maxLength={NOME_DO_AJUSTE_MAXIMO} aoMudar={(v) => trocar({ nome: v })} />
+              </View>
+              <View style={estilos.numero}>
+                <CampoNumerico rotulo="Posição" rotuloAcessivel={`Posição de ${qual}`} inteiro valor={a.posicao} aoMudar={(v) => trocar({ posicao: v })} />
+              </View>
+              <View style={estilos.numero}>
+                <CampoNumerico rotulo="De" rotuloAcessivel={`Total de posições de ${qual}`} inteiro valor={a.limite} aoMudar={(v) => trocar({ limite: v })} />
+              </View>
+              <IconeBotao Icone={X} rotulo={`Remover ${qual}`} aoTocar={() => mudar({ ajustes: f.ajustes.filter((_, j) => j !== i) })} />
+            </View>
+          );
+        })}
+        {tentou && erros.ajustes ? <MensagemDeErro erro={erros.ajustes} /> : null}
+        {f.ajustes.length < AJUSTES_MAXIMO ? (
+          <View style={estilos.chips}>
+            {[...AJUSTES_COMUNS.filter((n) => !f.ajustes.some((a) => a.nome === n)), ''].map((n) => (
+              <Botao key={n} rotulo={n || 'Outro ajuste'} rotuloAcessivel={`Adicionar ajuste ${n || 'de outro nome'}`} tipo="acao" tamanho="pequeno" Icone={Plus}
+                aoTocar={() => mudar({ ajustes: [...f.ajustes, { nome: n, posicao: null, limite: null }] })} />
+            ))}
+          </View>
+        ) : null}
+      </View>
+
+      {semAnilhas ? null : (
+        <View style={estilos.secao}>
+          <Escolha rotulo="Como é a carga" distribuida opcoes={[{ valor: 'pino' as const, rotulo: 'Pino + extra' }, { valor: 'anilhas' as const, rotulo: 'Anilhas por lado' }]}
+            valor={f.comAnilhas ? 'anilhas' : 'pino'} aoMudar={(v) => mudar({ comAnilhas: v === 'anilhas' })} />
+          <Texto variante="pequeno">{f.comAnilhas ? 'A carga da série é a soma dos dois lados, em kg. O peso da máquina ou da barra fica fora.' : 'A carga você digita na série, como sempre (com carga extra, se quiser).'}</Texto>
+        </View>
+      )}
+      {f.comAnilhas ? (
+        <>
+          {lado('esquerdo', 'esquerdo')}
+          <View style={estilos.chips}>
+            <Botao rotulo="Copiar o esquerdo para o direito" tipo="secundario" tamanho="pequeno" Icone={Copy} aoTocar={() => mudar({ direito: copiarLado(f.esquerdo) })} />
+          </View>
+          {lado('direito', 'direito')}
+          <Texto numerico variante="bloco">Total: {total == null ? '—' : textoDaCarga(total, unidade)}</Texto>
+          {tentou && erros.anilhas ? <MensagemDeErro erro={erros.anilhas} /> : null}
+        </>
+      ) : null}
+      {aviso}
+    </Folha>
+  );
+}
+
+const estilos = StyleSheet.create({
+  secao: { gap: espaco(1.5), marginBottom: espaco(2) },
+  suporte: { gap: espaco(1) },
+  linha: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(1) },
+  campo: { flex: 1, minWidth: 0 },
+  numero: { width: 72 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+});

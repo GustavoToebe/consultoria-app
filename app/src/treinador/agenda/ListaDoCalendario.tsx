@@ -1,3 +1,4 @@
+import { ClipboardCheck } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { AtualizacaoDaLista } from '../../api/tipos';
@@ -5,6 +6,7 @@ import { rotuloDoDia } from '../../dominio/agenda';
 import { agruparPorDia, type ItemDoCalendario } from '../../dominio/agendaCalendario';
 import { horarioDoItemDoCalendario } from '../../dominio/agendaDoInicio';
 import { resumoDoDia, textoDaOcorrencia } from '../../dominio/agendaPresencial';
+import { estadoDoItem } from '../../dominio/agendaPorDia';
 import { caminhoAtualizacaoTreinador } from '../../dominio/atualizacao';
 import { dataSemAnoCorrente } from '../../dominio/datasRelativas';
 import { useTema } from '../../tema/TemaProvider';
@@ -14,7 +16,7 @@ import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Cartao } from '../../ui/Cartao';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { Texto } from '../../ui/Texto';
-import { type AoAbrirItem, MarcadorDaAgenda, rotuloDoItem, seloDaAtualizacaoNaAgenda, seloDoCompromissoComIcone } from './itemDaAgenda';
+import { type AoAbrirItem, IconeDoTipo, MarcaDoTipo, rotuloDoItem, seloDaAtualizacaoNaAgenda, seloDoCompromissoComIcone, useCorDaAgenda } from './itemDaAgenda';
 
 interface Props {
   itens: readonly ItemDoCalendario[];
@@ -37,7 +39,7 @@ export const tituloDoDia = (data: string, hoje: string) => `${rotuloDoDia(data, 
 /**
  * Dia e Semana no celular (e o dia escolhido no Mês compacto): um cartão por dia com compromisso, com a faixa do dia e o
  * resumo; o dia vazio é uma linha compacta com divisória ("Quinta-feira, 12/11 · Nada marcado"), para a semana caber na
- * tela sem esconder nenhuma data. Cada linha tem a faixa da cor da agenda (8 px, como na grade) sobre o fundo neutro; o
+ * tela sem esconder nenhuma data. Cada linha começa com o ícone do tipo num pedaço do bloco da grade (`MarcaDoTipo`); o
  * título começa pelo horário e o status do compromisso vai num selo escrito, depois; a atualização é link para a ficha.
  */
 export function ListaDoCalendario({ itens, de, ate, hoje, meus, nomesDasAgendas, semData = [], aoAbrir, escolhido = null }: Props) {
@@ -72,13 +74,14 @@ export function ListaDoCalendario({ itens, de, ate, hoje, meus, nomesDasAgendas,
 
 /** As atualizações sem data (pasta sem fim), num cartão à parte: na lista, na grade e no mês, quando o período inclui hoje. */
 export function CartaoSemData({ semData, meus }: { semData: readonly AtualizacaoDaLista[]; meus: boolean }) {
+  const corDe = useCorDaAgenda();
   return (
     <Cartao cabecalho={<CabecalhoDeGrupo titulo="Sem data" resumo={resumoDoDia(0, semData.length)} />}>
       <ListaDeLinhas>
         {semData.map((a) => {
           const nome = a.nomeAluno ?? 'Aluno';
           return <LinhaDaLista key={`a:${a.pastaId ?? a.alunoId}`} titulo={nome} metadados="Atualização"
-            inicio={<MarcadorDaAgenda cor="ARDOSIA" forma="faixa" />}
+            inicio={<MarcaDoTipo cor="ARDOSIA"><ClipboardCheck size={16} color={corDe('ARDOSIA')} strokeWidth={2.25} /></MarcaDoTipo>}
             href={caminhoAtualizacaoTreinador(a, { situacao: 'PROXIMAS', meus })} rotulo={`Abrir atualização de ${nome}, sem data`} />;
         })}
       </ListaDeLinhas>
@@ -91,8 +94,9 @@ function Linha({ item, dia, hoje, meus, nomesDasAgendas, aoAbrir, escolhido }: {
   escolhido: boolean;
 }) {
   const f = item.fonte;
-  // A faixa de 8 px da cor da agenda, como na grade; o status vai no selo (nunca só na cor ou na opacidade).
-  const marcador = <MarcadorDaAgenda cor={item.cor} forma="faixa" />;
+  const corDe = useCorDaAgenda();
+  // O estado muda o tom da marca, sempre junto do selo escrito (nunca só na cor).
+  const marcador = <MarcaDoTipo cor={item.cor} estado={estadoDoItem(item)}><IconeDoTipo item={item} cor={corDe(item.cor)} /></MarcaDoTipo>;
   if (f.origem === 'ATUALIZACAO') {
     const selo = seloDaAtualizacaoNaAgenda(f.atualizacao, hoje);
     // O dia já está no título do cartão: o selo só entra quando diz algo a mais (adiada, atrasada).
@@ -106,7 +110,7 @@ function Linha({ item, dia, hoje, meus, nomesDasAgendas, aoAbrir, escolhido }: {
     // Horário e quem antes; embaixo o que é, o local e o responsável (o compromisso não tem tipo nem descrição).
     const meta = ['Compromisso', c.local, c.responsavelNome ? `com ${c.responsavelNome}` : null, textoDaOcorrencia(c)].filter((p): p is string => !!p);
     return <LinhaDaLista titulo={`${horarioDoItemDoCalendario(item)} · ${item.titulo}`} metadados={meta.join(' · ')} selos={[seloDoCompromissoComIcone(c)]}
-      inicio={marcador} marcado={escolhido}
+      inicio={marcador} marcado={escolhido} riscado={item.cancelado}
       aoTocarTextos={() => aoAbrir(item)}
       acoes={<Botao rotulo="Abrir" tipo="secundario" rotuloAcessivel={rotuloDoItem(item, hoje)} aoTocar={() => aoAbrir(item)} />} />;
   }

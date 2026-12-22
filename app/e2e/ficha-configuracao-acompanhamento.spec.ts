@@ -8,9 +8,8 @@ import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 
 /**
- * Lote F (15/12): o cartão "Configuração do acompanhamento" do formulário da ficha. Grade (Responsável · Questionário; Tags;
- * Dias · próxima data), rótulos todos em cima, "Salva na hora" só no que grava na hora (com o "✓ Salvo" ao gravar), o
- * responsável e os dias só no Salvar, o selo de privacidade das tags e o padrão no placeholder. Relógio de `fixarHoje`
+ * O cartão "Configuração do acompanhamento" do formulário da ficha (21/12): Responsável · Questionário; Dias (com os atalhos) ·
+ * próxima data; Tags na largura toda. Rótulos todos em cima, tudo no Salvar, o selo de privacidade das tags. Relógio de `fixarHoje`
  * (19/10/2026, Brasília); padrão da consultoria de 30 dias. Só dados fictícios.
  */
 const EU = { permissoes: [...ACESSO_TOTAL] };
@@ -52,7 +51,7 @@ const dias = (page: Page) => page.getByLabel('Dias para nova atualização (opci
 const cartao = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('button', { name: /^Questionário de atualização: / }) }).last();
 
 for (const largura of [1280, 1920, 2560]) {
-  test(`grade: responsável e questionário na mesma linha (com o cartão largo), tags embaixo e dias com a próxima data em ${largura}px`, async ({ page }) => {
+  test(`grade: responsável e questionário na mesma linha (com o cartão largo), dias com a próxima data e tags embaixo em ${largura}px`, async ({ page }) => {
     await abrirEdicao(page, largura);
     // A grade tem duas colunas a partir de 480 px dela (`LARGURA_DA_GRADE_DUPLA`).
     const largo = (await page.getByTestId('grade-do-acompanhamento').boundingBox())!.width >= 480;
@@ -74,6 +73,9 @@ for (const largura of [1280, 1920, 2560]) {
       expect(q.y).toBeGreaterThan(r.y + r.height);
     }
     expect(d.y).toBeGreaterThan(q.y + q.height);
+    // Na altura do campo: o centro da frase no centro da caixa. As tags por último.
+    if (largo) expect(Math.abs(proxima.y + proxima.height / 2 - (d.y + d.height / 2))).toBeLessThan(2);
+    expect((await page.getByLabel('Adicionar tag ao aluno').boundingBox())!.y).toBeGreaterThan(d.y + d.height);
   });
 }
 
@@ -92,35 +94,32 @@ test('rótulos todos em cima dos campos (nenhum embutido)', async ({ page }) => 
   expect(tags.y + tags.height).toBeLessThanOrEqual(busca.y + 1);
 });
 
-test('"Salva na hora" só no questionário e nas tags; ao trocar o questionário, "✓ Salvo" no rótulo e grava na hora', async ({ page }) => {
+test('questionário e tags não gravam na hora: sem o selo "Salva na hora" e nenhum pedido até o Salvar', async ({ page }) => {
   const { pedidos } = await abrirEdicao(page, 1280);
-  await expect(page.getByTestId('salva-na-hora')).toHaveCount(2);
-  await expect(page.getByText('Troca na hora, sem esperar o Salvar.')).toHaveCount(0);
-  await expect(page.getByText('Grava na hora, sem esperar o Salvar.')).toHaveCount(0);
+  await expect(page.getByText('Salva na hora')).toHaveCount(0);
   await questionario(page).click();
   await page.getByRole('option', { name: 'Atualização quinzenal' }).click();
-  await expect(page.getByTestId('salvo-agora')).toHaveCount(1);
-  await expect(page.getByTestId('salvo-agora')).toContainText('Salvo');
-  expect(pedidos.filter((p) => p.caminho.endsWith('/questionario'))).toHaveLength(1);
-  // Volta ao "Salva na hora" depois de um instante.
-  await expect(page.getByTestId('salva-na-hora')).toHaveCount(2, { timeout: 5000 });
-});
-
-test('a tag nova grava na hora com o "✓ Salvo"', async ({ page }) => {
-  const { pedidos } = await abrirEdicao(page, 1280);
+  await expect(questionario(page)).toHaveText('Atualização quinzenal');
   await page.getByLabel('Adicionar tag ao aluno').click();
   await page.getByRole('option', { name: /Online/ }).first().click();
-  await expect(page.getByTestId('salvo-agora')).toHaveCount(1);
-  expect(pedidos.filter((p) => p.caminho.endsWith('/tags'))).toHaveLength(1);
+  await expect(page.getByRole('button', { name: 'Remover tag Online' })).toBeVisible();
+  expect(pedidos).toHaveLength(0);
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect.poll(() => pedidos.map((p) => p.caminho.replace(`/alunos/${ID_DA_FICHA}`, '') || 'dados')).toEqual(['dados', '/questionario', '/tags']);
 });
 
-test('responsável e dias não têm selo e só gravam no Salvar', async ({ page }) => {
+test('os dois seletores têm o mesmo peso de fonte', async ({ page }) => {
+  await abrirEdicao(page, 1280);
+  const fonte = (b: ReturnType<typeof responsavel>) => b.evaluate((no) => { const t = [...no.querySelectorAll('*')].find((x) => x.childElementCount === 0 && x.textContent?.trim())!; const e = getComputedStyle(t); return `${e.fontFamily} ${e.fontWeight}`; });
+  expect(await fonte(questionario(page))).toBe(await fonte(responsavel(page)));
+});
+
+test('responsável e dias só gravam no Salvar', async ({ page }) => {
   const { pedidos } = await abrirEdicao(page, 1280);
   await responsavel(page).click();
   await page.getByRole('radio', { name: 'Bia Fictícia' }).click();
   await dias(page).fill('14');
   expect(pedidos).toHaveLength(0);
-  await expect(page.getByTestId('salvo-agora')).toHaveCount(0);
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect.poll(() => pedidos.filter((p) => p.caminho === `/alunos/${ID_DA_FICHA}`).length).toBe(1);
   const corpo = pedidos.find((p) => p.caminho === `/alunos/${ID_DA_FICHA}`)!.corpo as { responsavelId: string; diasAtualizacao: number };
@@ -138,11 +137,16 @@ test('tags com o selo de privacidade no rótulo e a explicação inteira no ⓘ'
 test('dias: o padrão no placeholder e a próxima data calculada, vazio e com valor', async ({ page }) => {
   await abrirEdicao(page, 1280, { dias: null });
   await expect(dias(page)).toHaveValue('');
-  await expect(dias(page)).toHaveAttribute('placeholder', 'Padrão: 30 dias');
+  await expect(dias(page)).toHaveAttribute('placeholder', 'Padrão: 30');
   // 19/10 + 30 dias contando o primeiro = 17/11.
-  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Próxima atualização sugerida: 17/11');
+  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Próxima atualização: 17/11 · em 29 dias');
+  // Os atalhos preenchem o campo; digitar outro número desmarca.
+  await page.getByRole('radio', { name: '15', exact: true }).click();
+  await expect(dias(page)).toHaveValue('15');
+  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Próxima atualização: 02/11 · em 14 dias');
   await dias(page).fill('10');
-  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Próxima atualização sugerida: 28/10');
+  await expect(page.getByRole('radio', { name: '15', exact: true })).not.toBeChecked();
+  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Próxima atualização: 28/10 · em 9 dias');
   await dias(page).fill('999');
   await expect(page.getByTestId('proxima-atualizacao')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Sobre Dias para nova atualização' })).toBeVisible();

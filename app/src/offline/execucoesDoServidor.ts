@@ -1,4 +1,5 @@
 import { lerCargaExtra } from '../dominio/unidadeDeCarga';
+import { lerMontagem } from '../dominio/aparelho';
 import type { DiaDeTreino } from '../api/tipos';
 import type { RegistroLocal } from './repositorioLocal';
 
@@ -35,6 +36,7 @@ export function registrosDoServidor(dias: readonly DiaDeTreino[]): RegistroLocal
             placas: s.placas ?? null,
             pesoDaPlacaKg: s.pesoDaPlacaKg ?? null,
             cargaExtra: lerCargaExtra(s.cargaExtra),
+            montagem: lerMontagem(s.montagem),
             alteradoEm: `${dia.data}T00:00:00.000Z`,
             situacao: 'ENVIADO',
             motivo: null,

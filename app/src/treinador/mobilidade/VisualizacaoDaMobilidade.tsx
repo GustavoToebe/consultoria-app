@@ -25,7 +25,7 @@ export function VisualizacaoDaMobilidade() {
   const { pode } = useSessao();
   return (
     <EditorDeMobilidade key={id} leitura={{
-      descricao: 'A mobilidade como está agora no rascunho, só para ler. O aluno só vê o que foi publicado: confira em "Como o aluno vê".',
+      descricao: 'A mobilidade como está agora no rascunho, só para ler. O aluno só vê o que foi publicado: use "Ver como o aluno" para conferir.',
       editar: pode(PERMISSOES_DO_PLANO.mobilidade.alterar) ? rotaDoEditor('mobilidade', id) : null,
     }} />
   );
@@ -48,6 +48,7 @@ export function VisualizacaoDoModeloDeMobilidade({ receita: r }: { receita: Rece
         descricao: 'O molde que a equipe reaproveita: aplicar a um aluno cria uma cópia sem ligação com o modelo.',
         trilha: [{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tipo }], voltar: '/treinador/planejamento',
       }}
+      previa={() => ({ tipo: 'mobilidade', conteudo })}
       editar={podeEditar ? rotaDoEditorDoModelo(r.id) : null}>
       <Cartao faixa titulo="Sobre o modelo" recolhivel acoes={<Texto variante="suave" style={estilos.resumo}>{resumoDoSobre(r.nome, conteudo.orientacoes)}</Texto>}>
         <View style={estilos.dados}>

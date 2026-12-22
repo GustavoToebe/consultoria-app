@@ -210,13 +210,13 @@ export const ROTAS_B: RotaDoPainel[] = [
   interessados('Indicadores', 'indicadores', '7 de 42 já viraram aluno'),
   { ...interessados('Indicadores · glossário aberto', 'indicadores', '7 de 42 já viraram aluno'), preparar: comGlossarioAberto('interessados') },
   // 14/12: o detalhe de uma inscrição pelo link direto, no modal largo (~1100 px), medido por dentro: as duas colunas
-  // (Inscrição e Atendimento) acabam juntas, com o último cartão de cada uma esticado até a base.
+  // da aba Atendimento acabam juntas, com o último cartão de cada uma esticado até a base.
   {
     arquivo: 'treinador/interessados/[id]', nome: 'Interessados · Detalhe aberto', caminho: `/treinador/interessados/${INTERESSADO_ABERTO}`,
     api: ROTAS_INTERESSADOS, preparar: fixarHoje, pronta: 'Interessado fictício 01',
     modal: {
       seletor: '[role="dialog"]',
-      abrir: async (page) => { await page.getByRole('dialog').getByRole('region', { name: 'Atendimento' }).waitFor(); },
+      abrir: async (page) => { await page.getByRole('dialog').getByRole('tabpanel', { name: /^Atendimento/ }).waitFor(); },
     },
   },
 

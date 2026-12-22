@@ -169,6 +169,13 @@ public record ConfiguracaoConsultoria(
                 .orElse(null);
     }
 
+    /** A mesma metodologia sem a cor escolhida em cada tipo (pacote do aluno com a chave desligada). */
+    public ConfiguracaoConsultoria semCoresDosTipos() {
+        return new ConfiguracaoConsultoria(tipos.stream().map(t -> new TipoDeSerie(t.codigo(), t.nome(), t.papel(),
+                t.repeticoes(), t.cargaPadrao(), t.esforcoPadrao(), t.regraPercentuais(), t.explicacao(), t.somenteGuia()))
+                .toList(), tecnicas, combinacoes, arredondamentoKg, instrucoesTreino, rodapePdf, regraDeProgressao);
+    }
+
     /** A mesma metodologia com outras instruções do treino. */
     public ConfiguracaoConsultoria comInstrucoes(String instrucoes) {
         return new ConfiguracaoConsultoria(tipos, tecnicas, combinacoes, arredondamentoKg, instrucoes, rodapePdf,

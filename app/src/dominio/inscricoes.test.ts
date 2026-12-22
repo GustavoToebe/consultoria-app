@@ -45,7 +45,11 @@ import {
   INTERESSES,
   linhasPorMotivo,
   linkDoWhatsAppComTexto,
+  ATALHOS_DO_PROXIMO,
+  ATALHOS_DO_RETORNO,
   mensagemComVariaveis,
+  proximoRetorno,
+  valoresDaMensagem,
   opcoesOpcionais,
   OPCOES_ORIGEM,
   ORIGENS,
@@ -65,6 +69,7 @@ import {
   textoDaColuna,
   textoDoEvento,
   valorDaProposta,
+  CADASTRO_MANUAL_VAZIO, corpoDoCadastroManual, errosDoCadastroManual,
 } from './inscricoes';
 
 describe('selos da inscrição', () => {
@@ -434,6 +439,21 @@ describe('CRM: respostas prontas', () => {
     expect(mensagemComVariaveis('Tudo certo, {primeiro_nome}.', { primeiroNome: 'Ana' }).faltando).toEqual([]);
   });
 
+  it('plano e valor: a proposta vale mais; sem ela, o plano da página e o valor de referência; sem nada, pendentes', () => {
+    const proposta = { planoId: null, planoNome: null, modalidade: null, periodicidade: null, valorReferenciaCentavos: null, valorCentavos: null,
+      condicoes: null, atualizadaEm: null, atualizadaPorNome: null };
+    const pessoa = { nome: 'Ana Fictícia', proposta, planoComercialNome: 'Plano da Página' };
+    const texto = '{primeiro_nome}: {plano} por {valor}';
+    const pronta = (d: Parameters<typeof valoresDaMensagem>[0]) => mensagemComVariaveis(texto, valoresDaMensagem(d, 'Equipe Teste'));
+    expect(pronta({ ...pessoa, proposta: { ...proposta, planoNome: 'Combinado', valorReferenciaCentavos: 20000, valorCentavos: 123456 } }).texto)
+      .toBe('Ana: Combinado por R$ 1.234,56');
+    expect(pronta({ ...pessoa, proposta: { ...proposta, valorReferenciaCentavos: 20000 } }).texto).toBe('Ana: Plano da Página por R$ 200,00');
+    expect(pronta({ ...pessoa, planoComercialNome: null, planoOutroTexto: 'Plano de um amigo' }).texto).toBe('Ana: Plano de um amigo por {valor}');
+    expect(pronta({ ...pessoa, planoComercialNome: null }).faltando).toEqual(['{plano}', '{valor}']);
+    // Zero é valor combinado, não ausência.
+    expect(pronta({ ...pessoa, proposta: { ...proposta, valorCentavos: 0 } }).faltando).toEqual([]);
+  });
+
   it('primeiro nome e link do WhatsApp com texto', () => {
     expect(primeiroNome('  Ana Paula Souza ')).toBe('Ana');
     expect(linkDoWhatsAppComTexto('(11) 98765-4321', 'Oi & tudo?')).toBe('https://wa.me/5511987654321?text=Oi%20%26%20tudo%3F');
@@ -656,5 +676,45 @@ describe('linhasDoQueEscreveu', () => {
   it('a ciência só aparece quando havia texto ou ela foi marcada', () => {
     expect(linhasDoQueEscreveu({ ...base, cienciaTexto: 'Texto' }, null).ciencia).toBe(true);
     expect(linhasDoQueEscreveu({ ...base, cienciaEm: '2026-11-30T10:00:00Z' }, null).ciencia).toBe(true);
+  });
+});
+
+describe('cadastro manual', () => {
+  const completo = { ...CADASTRO_MANUAL_VAZIO, nome: '  Pessoa Fictícia ', whatsapp: '(11) 98765-4321', responsavelId: 'u-1' };
+
+  it('só nome e WhatsApp são obrigatórios; e-mail e Instagram só são conferidos se preenchidos', () => {
+    expect(Object.keys(errosDoCadastroManual(CADASTRO_MANUAL_VAZIO))).toEqual(['nome', 'whatsapp']);
+    expect(errosDoCadastroManual(completo)).toEqual({});
+    expect(Object.keys(errosDoCadastroManual({ ...completo, nome: ' a ', whatsapp: '123', email: 'sem-arroba', instagram: 'não vale!' })))
+      .toEqual(['nome', 'whatsapp', 'email', 'instagram']);
+  });
+
+  it('o corpo vai aparado, com vazio como nulo e o responsável só se for da equipe', () => {
+    expect(corpoDoCadastroManual(completo, [{ id: 'u-1' }], 'p-1')).toEqual({
+      pedidoId: 'p-1',
+      nome: 'Pessoa Fictícia', whatsapp: '(11) 98765-4321', email: null, instagram: null, origem: null, responsavelId: 'u-1',
+      situacaoInicial: 'NOVA', objetivo: null, notaInicial: null,
+    });
+    expect(corpoDoCadastroManual(completo, [], 'p-1').responsavelId).toBeNull();
+  });
+
+  it('o histórico diz que o cadastro foi manual', () => {
+    expect(textoDoEvento({ tipo: 'CRIADA', de: null, para: null, motivo: null, detalhe: 'Cadastrado manualmente' })).toBe('Cadastrado manualmente');
+    expect(textoDoEvento({ tipo: 'CRIADA', de: null, para: null, motivo: null, detalhe: null })).toBe('Inscrição recebida');
+  });
+});
+
+describe('CRM: próximo retorno', () => {
+  const equipe = [{ id: 'm1' }];
+  it('os atalhos contam dias a partir de hoje, na virada de mês, de ano e em fevereiro', () => {
+    expect(ATALHOS_DO_RETORNO.map((a) => a.dias)).toEqual([0, 1, 3, 7]);
+    expect(ATALHOS_DO_PROXIMO.map((a) => proximoRetorno({ descricao: 'Ligar', responsavelId: null }, '2026-12-30', a.dias, equipe).data))
+      .toEqual(['2026-12-31', '2027-01-02', '2027-01-06']);
+    expect(proximoRetorno({ descricao: 'Ligar', responsavelId: null }, '2028-02-28', 1, equipe).data).toBe('2028-02-29');
+  });
+  it('leva o texto e o responsável; quem saiu da equipe não passa adiante', () => {
+    expect(proximoRetorno({ descricao: 'Ligar', responsavelId: 'm1' }, '2026-12-22', 3, equipe)).toEqual({ descricao: 'Ligar', data: '2026-12-25', responsavelId: 'm1' });
+    expect(proximoRetorno({ descricao: 'Ligar', responsavelId: 'saiu' }, '2026-12-22', 3, equipe).responsavelId).toBeNull();
+    expect(proximoRetorno({ descricao: 'Ligar', responsavelId: 'm1' }, '2026-12-22', 3, []).responsavelId).toBe('m1');
   });
 });

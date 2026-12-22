@@ -1,10 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { tocarNaBarra } from './barra-do-editor-apoio';
 import type { ConteudoMobilidadeApi, PlanoDetalhe, Receita } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
-// Colar mobilidade (11/12, o "Colar treino" da mobilidade): a Folha lê o texto do PDF ou do Docs, mostra as seções e os itens
-// entendidos e só então traz para o RASCUNHO (com Desfazer; nada é salvo até o treinador mandar). Dados fictícios, API simulada.
+// "Trazer pronto" da mobilidade (texto colado desde 11/12; janela única e arquivo em 22/12): o que foi entendido passa pela
+// conferência e só então entra no RASCUNHO (com Desfazer; nada é salvo até o treinador mandar). Dados fictícios, API simulada.
 const ALUNO_ID = 'a0000000-0000-4000-8000-0000000000c1';
 const MOB_ID = 'p0000000-0000-4000-8000-0000000000c1';
 const MODELO_ID = 'r0000000-0000-4000-8000-0000000000c1';
@@ -43,7 +44,8 @@ const detalhe = (conteudo: ConteudoMobilidadeApi): PlanoDetalhe<ConteudoMobilida
 async function abrirPlano(page: Page, largura: number, conteudo: ConteudoMobilidadeApi, permissoes = ['TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR']) {
   await page.setViewportSize({ width: largura, height: 1000 });
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, ...permissoes] })),
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, ...permissoes], migracaoAssistidaHabilitada: true })),
+    'POST /importacoes/assistidas/ler-texto': { corpo: { texto: TEXTO, incompleto: true } },
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
@@ -72,45 +74,59 @@ async function abrirModelo(page: Page, largura: number, conteudo: ConteudoMobili
 }
 
 const semRolagemDeLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-/** Nenhum botão passa da borda (a rolagem do RN-web é de um div interno, não do documento): o "Colar" ao lado de "Modelos" quebra a linha. */
+/** Nenhum botão passa da borda (a rolagem do RN-web é de um div interno, não do documento). */
 const botoesForaDaTela = (page: Page) => page.evaluate(() => Array.from(document.querySelectorAll('button, [role="button"]'))
   .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > window.innerWidth + 1; }).length);
-const botaoDeColar = (page: Page) => page.getByRole('button', { name: 'Colar mobilidade (Docs / PDF)', exact: true });
+const botaoDeTrazer = (page: Page) => page.getByRole('button', { name: 'Trazer pronto', exact: true });
+const janela = (page: Page) => page.getByRole('dialog', { name: 'Trazer mobilidade pronta' });
+async function conferirTexto(page: Page, texto: string) {
+  await botaoDeTrazer(page).first().click();
+  const folha = janela(page);
+  const colar = folha.getByRole('radio', { name: 'Colar texto', exact: true });
+  if (await colar.count()) await colar.click();
+  await folha.getByRole('textbox', { name: 'Texto da mobilidade', exact: true }).fill(texto);
+  await folha.getByRole('button', { name: 'Conferir', exact: true }).click();
+  return folha;
+}
+async function trazer(folha: Locator) {
+  await folha.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await folha.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
+  await expect(folha).toHaveCount(0);
+}
+const secoesNoTitulo = (page: Page, n: number) => expect(page.getByTestId('titulo-das-secoes').filter({ hasText: new RegExp(`(^|\\D)${n} seç`) })).toBeVisible();
 
 for (const largura of [390, 1280]) {
-  test(`modelo vazio: colar, ver a prévia, trazer para o editor, salvar e desfazer (${largura}px)`, async ({ page }, testInfo) => {
+  test(`modelo vazio: colar, conferir, trazer, desfazer e salvar (${largura}px)`, async ({ page }, testInfo) => {
     const { api, modelo } = await abrirModelo(page, largura, VAZIO);
     await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toBeVisible();
+    // Vazio: o botão da linha "Seções" e o do bloco de começar.
+    await expect(botaoDeTrazer(page)).toHaveCount(2);
     expect(await botoesForaDaTela(page)).toBe(0);
 
-    await botaoDeColar(page).click();
-    await expect(page.getByRole('button', { name: 'Trazer para o editor', exact: true })).toBeDisabled();
-    await page.getByRole('textbox', { name: 'Texto da mobilidade', exact: true }).fill(TEXTO);
-
-    await expect(page.getByTestId('resumo-da-mobilidade-colada')).toContainText('2 seções · 4 itens');
-    await expect(page.getByTestId('resumo-da-mobilidade-colada')).toContainText('1 com vídeo.');
-    await expect(page.getByTestId('secao-lida')).toHaveCount(2);
-    await expect(page.getByTestId('item-lido')).toHaveCount(4);
-    await expect(page.getByTestId('item-lido').nth(2)).toContainText('2x8 cada lado · vídeo');
+    const folha = await conferirTexto(page, `Página 1\n${TEXTO}\nPonte de glúteo`);
+    await expect(folha.getByRole('heading', { name: 'Achamos 2 seções · 5 itens', exact: true })).toBeVisible();
+    await expect(folha.getByTestId('nao-reconhecido')).toContainText('Página 1');
+    const duvidas = folha.getByTestId('duvidas');
+    await expect(duvidas.getByRole('group', { name: 'Ponte de glúteo', exact: true })).toContainText('Sem prescrição');
+    await duvidas.getByRole('textbox', { name: 'Prescrição: Ponte de glúteo', exact: true }).fill('2x12');
+    await expect(folha.getByRole('heading', { name: 'Dúvidas resolvidas', exact: true })).toBeVisible();
+    await folha.getByRole('button', { name: 'Ignorar: Ponte de glúteo', exact: true }).click();
     expect(await semRolagemDeLado(page)).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath(`colar-mobilidade-previa-${largura}.png`), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath(`trazer-mobilidade-conferir-${largura}.png`) });
+    await trazer(folha);
+    await secoesNoTitulo(page, 2);
+    await expect(page.getByText('Mobilidade trazida: 2 seções · 4 itens.', { exact: true })).toBeVisible();
     expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath(`trazer-mobilidade-trazida-${largura}.png`), fullPage: true });
 
-    await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
-    await expect(page.getByTestId('resumo-da-mobilidade-colada')).toHaveCount(0);
-    await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
-    await expect(page.getByText('Mobilidade colada trazida para o editor.', { exact: true })).toBeVisible();
-    expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
-    await page.screenshot({ path: testInfo.outputPath(`colar-mobilidade-trazida-${largura}.png`), fullPage: true });
-
-    // Desfazer volta ao modelo vazio (uma seção com o item em branco); trazer de novo e salvar grava o que veio do texto.
+    // Desfazer volta ao modelo vazio; trazer de novo e salvar grava o que veio do texto.
     // (Salvar recarrega o modelo e a faixa do Desfazer some: por isso ele vem antes.)
     await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
-    await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)1 seç/ })).toBeVisible();
-    await botaoDeColar(page).click();
-    await page.getByRole('textbox', { name: 'Texto da mobilidade', exact: true }).fill(TEXTO);
-    await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
-    await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
+    await secoesNoTitulo(page, 1);
+    await expect(botaoDeTrazer(page)).toHaveCount(2);
+    await trazer(await conferirTexto(page, TEXTO));
+    await secoesNoTitulo(page, 2);
+    await expect(botaoDeTrazer(page)).toHaveCount(1);
 
     await page.getByRole('button', { name: 'Salvar modelo', exact: true }).first().click();
     await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
@@ -123,47 +139,72 @@ for (const largura of [390, 1280]) {
     expect(api.naoTratadas).toEqual([]);
   });
 
-  test(`plano do aluno com itens: "Adicionar ao plano" põe as seções no fim e o Desfazer volta (${largura}px)`, async ({ page }) => {
+  test(`plano do aluno com itens: o arquivo entra no fim, sem sessão de leitura, e o Desfazer volta (${largura}px)`, async ({ page }) => {
     const api = await abrirPlano(page, largura, EXISTENTE);
-    await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)1 seç/ })).toBeVisible();
-    expect(await botoesForaDaTela(page)).toBe(0);
-    await botaoDeColar(page).click();
-    await page.getByRole('textbox', { name: 'Texto da mobilidade', exact: true }).fill(TEXTO);
-    await expect(page.getByTestId('resumo-da-mobilidade-colada')).toContainText('As seções entram no fim do plano.');
-    await page.getByRole('button', { name: 'Adicionar ao plano', exact: true }).click();
-    await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)3 seç/ })).toBeVisible();
+    await secoesNoTitulo(page, 1);
+    await expect(botaoDeTrazer(page)).toHaveCount(1);
+    await botaoDeTrazer(page).click();
+    const folha = janela(page);
+    await expect(folha.getByRole('radio', { name: 'Arquivo', exact: true })).toBeChecked();
+    await expect(folha.getByText('PDF ou DOCX com texto selecionável · até 900 KB', { exact: true })).toBeVisible();
+    await expect(folha.getByText(/provedor de IA/)).toHaveCount(0);
+    const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher arquivo', exact: true }).click()]);
+    await seletor.setFiles({ name: 'mobilidade-ficticia.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await expect(folha.getByText(/Parte do arquivo não foi lida/)).toBeVisible();
+    await folha.getByRole('button', { name: 'Continuar', exact: true }).click();
+    await expect(folha.getByText('As seções entram no fim das que já existem.', { exact: true })).toBeVisible();
+    await folha.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
+    await secoesNoTitulo(page, 3);
     // As seções trazidas entram no fim, e a primeira delas fica escolhida (o editor mostra uma seção por vez, em abas).
     const abas = page.getByRole('tablist', { name: 'Seções da mobilidade' }).getByRole('tab');
     expect(await abas.evaluateAll((as) => as.map((a) => (a.getAttribute('aria-label') ?? '').split(', ')[0]))).toEqual(['Respiração', 'Aquecimento', 'Mobilidade de quadril']);
     await expect(page.getByRole('tab', { name: /^Aquecimento, / })).toHaveAttribute('aria-selected', 'true');
     expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
+    expect(api.pedidos.filter((p) => p.caminho.includes('/sessoes'))).toEqual([]);
     expect(await semRolagemDeLado(page)).toBe(true);
 
-    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
-    await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)1 seç/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).first().click();
+    await secoesNoTitulo(page, 1);
+    expect(api.errosDaPagina).toEqual([]);
+    expect(api.naoTratadas).toEqual([]);
+  });
+
+  test(`"Ver como o aluno" na barra do plano e do modelo, com o rascunho (${largura}px)`, async ({ page }, testInfo) => {
+    // Plano: a barra abre o painel "Como o aluno vê" (o da barra única, 22/12). Modelo: a folha "Ver como o aluno", como no treino.
+    const conferir = async (janela: 'Como o aluno vê' | 'Ver como o aluno') => {
+      await tocarNaBarra(page, 'Ver como o aluno');
+      const folha = page.getByRole('dialog', { name: janela });
+      await expect(folha.getByText('Respiração diafragmática')).toBeVisible();
+      if (janela === 'Ver como o aluno') await expect(folha.getByRole('heading', { name: 'Mobilidade', exact: true })).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath(`ver-como-aluno-mobilidade-${largura}.png`) });
+    };
+    const plano = await abrirPlano(page, largura, EXISTENTE);
+    await conferir('Como o aluno vê');
+    expect(plano.errosDaPagina).toEqual([]);
+    const { api } = await abrirModelo(page, largura, EXISTENTE);
+    await conferir('Ver como o aluno');
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
   });
 }
 
-test('texto sem item reconhecido não deixa trazer', async ({ page }) => {
+test('texto sem item reconhecido fica na Origem, com o motivo', async ({ page }) => {
   await abrirModelo(page, 390, VAZIO);
-  await botaoDeColar(page).click();
-  await page.getByRole('textbox', { name: 'Texto da mobilidade', exact: true }).fill('Página 1\n3x10');
-  await expect(page.getByTestId('resumo-da-mobilidade-colada')).toContainText('Nada reconhecido ainda');
-  await expect(page.getByRole('button', { name: 'Trazer para o editor', exact: true })).toBeDisabled();
+  const folha = await conferirTexto(page, 'Página 1\n3x10');
+  await expect(folha.getByText(/^Nenhum item reconhecido/)).toBeVisible();
+  await expect(folha.getByRole('button', { name: 'Conferir', exact: true })).toBeVisible();
 });
 
 for (const largura of [390, 1280]) {
   test(`quem só vê não tem o botão: plano do aluno sem TREINO_ALTERAR e modelo sem MODELO_ALTERAR (${largura}px)`, async ({ page }) => {
     const plano = await abrirPlano(page, largura, EXISTENTE, ['TREINO_LER']);
     await expect(page.getByText('Respiração diafragmática').first()).toBeVisible();
-    await expect(botaoDeColar(page)).toHaveCount(0);
+    await expect(botaoDeTrazer(page)).toHaveCount(0);
     expect(plano.errosDaPagina).toEqual([]);
 
     const { api } = await abrirModelo(page, largura, EXISTENTE, ['MODELO_LER']);
     await expect(page.getByText('Respiração diafragmática').first()).toBeVisible();
-    await expect(botaoDeColar(page)).toHaveCount(0);
+    await expect(botaoDeTrazer(page)).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
   });
 }

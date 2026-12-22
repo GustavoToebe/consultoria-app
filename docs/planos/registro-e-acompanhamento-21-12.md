@@ -23,7 +23,7 @@ As escolhas de produto abaixo são propostas para validação durante a implemen
 - [x] 1. Registrar carga adicional com unidades independentes (15 e 16) — regra, API (V168) e registro offline feitos nos commits 29e04df3b, 4e4b0da04 e 7af2eb100; telas (bloco "Carga extra" na série, rascunho, repetir, anterior, recordes, histórico e "Ver treino") nos commits 27005200a, 9152e764a e b1171e3a1 (locais); run da CI: pendente
   - Ajuste de 21/12 (decisões do Gustavo): "Adicionar carga extra" só em exercício de máquina (`MAQUINA`: máquina, polia, Smith), fora das placas, e nunca em Cluster/Rest-pause (`dominio/cargaEmPlacas.podeTerCargaExtra`; a montagem já gravada continua à mostra); o servidor já recusava extra em série com etapas, agora com o caso do Rest-pause no `CargaExtraNaExecucaoIntegrationTest`; e2e `carga-extra-e-academia.spec.ts`. Branch `carga-extra-botao-21-12`, sem commit; run da CI: pendente
 
-- [ ] 2. Recuperar ajustes e anilhas por lado (18) — commit/run: —
+- [x] 2. Recuperar ajustes e anilhas por lado (18) — regra (`dominio/aparelho`, `RegrasDeMontagem`), API (V202 provisória, `execucao_serie.montagem`), offline (esquema 13) e tela ("Aparelho" na série aberta; histórico e "Ver treino"); commit: pendente; run da CI: pendente
 - [ ] 3. Automatizar o acompanhamento e melhorar a importação por imagens (04) — commit/run: —
 - [ ] 4. Criar desafios de comunidade com premiação (04) — commit/run: —
 - [ ] 5. Registrar perfil de resistência por série (17) — commit/run: —
@@ -107,6 +107,7 @@ Congelar critério e prêmio ao abrir adesões. Durante as 48 h propostas após 
 
 ## O que ficou para trás
 
+- Passo 2, escolhas a confirmar: (1) a lista de aparelhos vive só no aparelho do aluno (como a academia); em outro celular volta só a última montagem do exercício, pelo pacote; (2) recordes, progressão e gráficos seguem pela carga total em kg, sem separar por modalidade ou aparelho (a comparação por aparelho entra no passo 5); (3) pesos das anilhas só em kg; (4) com um lado só informado a carga não é calculada.
 - 3B: destino avaliação física na leitura assistida não existe no motor (pede formato novo na IA e gravação na API).
 - 3B: destino anamnese não implementado (validar o mapeamento das perguntas é decisão de produto).
 - 3B: corrigir ou reenviar só a página problemática exige rota por arquivo (hoje a sessão não remove nem relê um arquivo).

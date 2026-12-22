@@ -407,7 +407,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
         // Mini calendário: as setas trocam só o mês dele; o dia tocado leva a Semana para lá (sem trocar de visão).
         await expect(page.getByRole('heading', { name: 'Outubro de 2026', exact: true })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje', exact: true })).toBeVisible();
+        // 22/12: o dia com item tem o pontinho, e o nome diz.
+        await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje, com itens', exact: true })).toBeVisible();
         await page.getByRole('button', { name: 'Próximo mês no mini calendário', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'Novembro de 2026', exact: true })).toBeVisible();
         await expect.poll(() => endereco(page)).toBe('/treinador/agenda');
@@ -752,7 +753,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(onde.getByRole('button', { name: 'Nova agenda', exact: true })).toHaveCount(0);
       await fecharPainel(page);
       await page.goto('/treinador/agenda?visao=ano');
-      await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje, 1 atualização. Abrir o dia', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje, 1 atualização. Ver o dia', exact: true })).toBeVisible();
       expect(sem.pedidos.filter((p) => p.caminho.startsWith('/agenda'))).toEqual([]);
       expect(sem.naoTratadas).toEqual([]);
       expect(sem.errosDaPagina).toEqual([]);
@@ -795,9 +796,9 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado);
       await page.goto('/treinador/agenda?visao=ano');
       await expect(page.getByRole('heading', { name: '2026', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje, 1 compromisso, 1 evento, 1 atualização. Abrir o dia', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'quarta-feira, 21 de outubro de 2026, 1 evento. Abrir o dia', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'terça-feira, 20 de outubro de 2026, nada marcado. Abrir o dia', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje, 1 compromisso, 1 evento, 1 atualização. Ver o dia', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'quarta-feira, 21 de outubro de 2026, 1 evento. Ver o dia', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'terça-feira, 20 de outubro de 2026, nada marcado. Ver o dia', exact: true })).toBeVisible();
 
       // O ano aberto primeiro; os vizinhos (as setas) vêm depois, por trás.
       expect(janelas(pedidos, '/agenda/resumo')[0]).toBe('2026-01-01 a 2026-12-31');

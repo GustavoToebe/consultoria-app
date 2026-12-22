@@ -33,7 +33,6 @@ export const ITENS_POR_SECAO = 40;
 const TITULO_MAXIMO = 80;
 const NOME_MAXIMO = 120;
 const PRESCRICAO_MAXIMA = 120;
-const MAXIMO_DE_IGNORADAS = 8;
 
 // ---- Texto ----
 
@@ -145,7 +144,7 @@ export function lerMobilidadeDeTexto(texto: string): LeituraDaMobilidade {
   let cheia = false;
   let semEspaco = false;
 
-  const ignorar = (l: string) => { if (ignoradas.length < MAXIMO_DE_IGNORADAS) ignoradas.push(cortar(l, 60)); };
+  const ignorar = (l: string) => { ignoradas.push(cortar(l, 60)); };
   const nomeDe = (i: ItemMobilidade) => `“${cortar(i.nome, 40)}”`;
   const abrirSecao = (titulo: string): SecaoMobilidade | null => {
     if (secoes.length >= SECOES_MAXIMAS) {

@@ -1,11 +1,19 @@
 name: Testes de tela (e2e)
 
 # Os testes de tela rodam aqui, e não no PC: o repositório é público, então o Actions não cobra minutos (15/12/2026).
-# Só por disparo manual, da branch que se quer testar:
+# Rodam a suíte inteira em todo pull request para a main que mexe em app/ (22/12/2026: sem isso a main quebrava sem ninguém ver).
+# Não é check obrigatório da proteção de branch, então não trava o botão de merge: quem sobe olha o resultado antes.
+# Também por disparo manual, da branch que se quer testar:
 #   gh workflow run e2e.yml --ref <branch> -f specs="e2e/a.spec.ts e2e/b.spec.ts"
 #   gh run watch $(gh run list --workflow e2e.yml --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId') --exit-status
-# Sem `specs`, roda a suíte inteira (só nos casos da regra do e2e do AGENTS.md). Não é check de pull request: não trava o merge.
+# Sem `specs`, roda a suíte inteira.
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '!app/**/*.md'
+      - '.github/workflows/e2e.yml'
   workflow_dispatch:
     inputs:
       specs:

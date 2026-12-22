@@ -1,5 +1,6 @@
-import type { Atualizacao, AtualizacaoDaLista, FaseAtualizacao, SituacaoAtualizacao } from '../api/tipos';
+import type { Atualizacao, AtualizacaoDaLista, FaseAtualizacao, OrdemDasAtualizacoes, SituacaoAtualizacao } from '../api/tipos';
 import { comMaiuscula, dataSemAnoCorrente } from './datasRelativas';
+import { ordemDaLista, ORDENS } from './filtrosDeAtualizacoes';
 import { dataParaTela, hojeIso, numeroParaTela, somarDias } from './formatos';
 
 export const DIAS_MAXIMOS_DE_ATRASO = 15;
@@ -73,7 +74,7 @@ export function atualizacaoDaPasta(pastaId: string, atual: Atualizacao | null | 
  * período e a busca da barra de filtros, `?responsavel=<id>,nenhum&de=&ate=&busca=`, e o "Só com pontos de atenção",
  * `&comAtencao=true`).
  */
-export interface FilaDeAtualizacoes { situacao: SituacaoAtualizacao; meus: boolean; responsavel?: string; de?: string; ate?: string; busca?: string; comAtencao?: true }
+export interface FilaDeAtualizacoes { situacao: SituacaoAtualizacao; meus: boolean; responsavel?: string; de?: string; ate?: string; busca?: string; comAtencao?: true; ordem?: OrdemDasAtualizacoes }
 const SITUACOES_DA_FILA: readonly SituacaoAtualizacao[] = ['PARA_REVISAR', 'ATRASADAS', 'AVISARAM_ATRASO', 'PROXIMAS'];
 const ID_DA_FILA = /^([0-9a-z-]{8,64}|nenhum)$/i;
 const DATA_DA_FILA = /^\d{4}-\d{2}-\d{2}$/;
@@ -82,7 +83,7 @@ const DATA_DA_FILA = /^\d{4}-\d{2}-\d{2}$/;
  * ignorado (falha fechada, como o `lerDoEndereco` da lista).
  */
 export function filaDosParametros(situacao: string | undefined, meus: string | undefined,
-  extra: { responsavel?: string; de?: string; ate?: string; busca?: string; comAtencao?: string } = {}, atencaoDisponivel = false): FilaDeAtualizacoes | null {
+  extra: { responsavel?: string; de?: string; ate?: string; busca?: string; comAtencao?: string; ordem?: string } = {}, atencaoDisponivel = false): FilaDeAtualizacoes | null {
   const achada = SITUACOES_DA_FILA.find((s) => s === situacao);
   if (!achada) return null;
   const fila: FilaDeAtualizacoes = { situacao: achada, meus: meus === 'true' };
@@ -92,11 +93,13 @@ export function filaDosParametros(situacao: string | undefined, meus: string | u
   const busca = extra.busca?.trim().slice(0, 100);
   if (busca) fila.busca = busca;
   if (atencaoDisponivel && extra.comAtencao === 'true') fila.comAtencao = true;
+  const ordem = ordemDaLista(achada, extra.ordem);
+  if (ordem && ordem !== ORDENS[0]) fila.ordem = ordem.valor;
   return fila;
 }
-/** O resto do endereço da fila: `&responsavel=`, `&de=&ate=`, `&busca=` e `&comAtencao=true` quando há. */
+/** O resto do endereço da fila: `&responsavel=`, `&de=&ate=`, `&busca=`, `&comAtencao=true` e `&ordem=` (só fora do padrão) quando há. */
 const restoDaFila = (fila: FilaDeAtualizacoes) =>
-  `${fila.responsavel ? `&responsavel=${encodeURIComponent(fila.responsavel)}` : ''}${fila.de && fila.ate ? `&de=${fila.de}&ate=${fila.ate}` : ''}${fila.busca ? `&busca=${encodeURIComponent(fila.busca)}` : ''}${fila.comAtencao ? '&comAtencao=true' : ''}`;
+  `${fila.responsavel ? `&responsavel=${encodeURIComponent(fila.responsavel)}` : ''}${fila.de && fila.ate ? `&de=${fila.de}&ate=${fila.ate}` : ''}${fila.busca ? `&busca=${encodeURIComponent(fila.busca)}` : ''}${fila.comAtencao ? '&comAtencao=true' : ''}${fila.ordem ? `&ordem=${fila.ordem}` : ''}`;
 /** O filtro da API da fila (os responsáveis da vírgula viram parâmetros repetidos). */
 export const filtroDaFila = (fila: FilaDeAtualizacoes) => ({
   ...(fila.responsavel ? { responsavel: fila.responsavel.split(',') } : {}),

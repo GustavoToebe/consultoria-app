@@ -115,14 +115,16 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
     void observacaoDaSerieSoApareceParaQuemLeDadoSensivel() throws Exception {
         Map<String, Object> r = registro(UUID.randomUUID(), treino.wsUid(), "30", 6, Instant.now());
         r.put("observacao", "Dor leve no ombro (texto fictício)");
+        // O apelido do aparelho é texto livre do aluno: mesma regra da observação.
+        r.put("montagem", Map.of("aparelhoId", "a1", "apelido", "Cadeira do canto", "ajustes", List.of(), "esquerdo", List.of(), "direito", List.of()));
         enviar(List.of(r));
         String url = "/alunos/" + alunoId + "/execucoes";
         JsonNode comSensivel = membro(Set.of("REGISTRO_LER", "ALUNO_LER", "ALUNO_SENSIVEL_LER"));
         JsonNode semSensivel = membro(Set.of("REGISTRO_LER", "ALUNO_LER"));
         assertThat(api.get(url, treinador, 200).toString()).contains("Dor leve");
-        assertThat(api.get(url, comSensivel, 200).toString()).contains("Dor leve");
+        assertThat(api.get(url, comSensivel, 200).toString()).contains("Dor leve", "Cadeira do canto");
         JsonNode lista = api.get(url, semSensivel, 200);
-        assertThat(lista.toString()).doesNotContain("Dor leve");
+        assertThat(lista.toString()).doesNotContain("Dor leve", "Cadeira do canto");
         // A série continua lá, só sem a observação; e o aluno vê a própria.
         assertThat(lista.get(0).get("sessoes").get(0).get("exercicios").get(0).get("series")).hasSize(1);
         assertThat(api.get("/aluno/execucoes", aluno, 200).toString()).contains("Dor leve");
@@ -450,6 +452,25 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
             grande.add(registro(UUID.randomUUID(), treino.wsUid(), "30", 5, Instant.now()));
         }
         api.post("/aluno/execucoes/lote", aluno, Map.of("registros", grande), 400);
+    }
+
+    /** Chave desligada (22/12): a cor do tipo fica na metodologia do treinador e não vai no pacote (app antigo a recusa). */
+    @Test
+    void pacoteDoAlunoNaoLevaACorDoTipoDeSerie() throws Exception {
+        JsonNode metodologia = api.get("/receitas?tipo=METODOLOGIA", treinador, 200).get(0);
+        String receita = "/receitas/" + metodologia.get("id").asString();
+        tools.jackson.databind.node.ObjectNode conteudo = (tools.jackson.databind.node.ObjectNode) metodologia.get("conteudo");
+        ((tools.jackson.databind.node.ObjectNode) conteudo.get("tipos").get(0)).put("cor", "#5B21B6");
+        api.put(receita + "/conteudo", treinador, Map.of("nome", metodologia.get("nome").asString(), "conteudo", conteudo,
+                "versao", metodologia.get("versao").asLong()), 200);
+        UUID outroId = api.criarAluno(treinador, "Aluno da Cor Fictício");
+        api.publicarTreino(treinador, outroId, ApiDeTeste.treino().conteudo());
+        JsonNode outro = api.convidarEEntrar(treinador, outroId);
+
+        assertThat(api.get(receita, treinador, 200).at("/conteudo/tipos/0/cor").asString()).isEqualTo("#5B21B6");
+        JsonNode tipos = api.get("/aluno/painel", outro, 200).at("/treino/conteudo/metodologia/configuracao/tipos");
+        assertThat(tipos.size()).isPositive();
+        assertThat(tipos.valueStream().anyMatch(t -> t.has("cor"))).isFalse();
     }
 
     /**

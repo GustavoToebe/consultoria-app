@@ -1,9 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
 import { Copy, ExternalLink, Mail, MessageSquareText } from 'lucide-react-native';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { InscricaoDetalhe } from '../../api/inscricoesTipos';
-import { SEM_DADO } from '../../dominio/formatos';
+import { dataHoraParaTela, SEM_DADO } from '../../dominio/formatos';
 import { linkDoWhatsApp } from '../../dominio/inscricoes';
 import { linkDoPerfilDoAluno, type MarcaDoBotao } from '../../dominio/redesSociais';
 import { useTema } from '../../tema/TemaProvider';
@@ -16,6 +16,7 @@ import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeDado, ListaDeDados } from '../../ui/ListaDeDados';
 import { QuadradoDaRede } from '../../ui/RedesSociais';
 import { Texto } from '../../ui/Texto';
+import { useAbrirWhatsApp } from './useAbrirWhatsApp';
 
 const WEB = Platform.OS === 'web';
 
@@ -33,7 +34,7 @@ export function ContatoDaInscricao({ dados, podeAlterar, aoResponder }: {
   aoResponder: () => void;
 }) {
   const { avisar } = useAviso();
-  const whatsapp = linkDoWhatsApp(dados.whatsapp);
+  const abrirWhatsApp = useAbrirWhatsApp();
   // A API guarda só o usuário; o link é montado aqui e só abre https do Instagram (`abrirLinkExterno`, sem token).
   const linkDoInstagram = linkDoPerfilDoAluno('instagram', dados.instagram);
   const copiar = (texto: string, oque: string) => {
@@ -42,22 +43,21 @@ export function ContatoDaInscricao({ dados, podeAlterar, aoResponder }: {
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );
   };
-  const abrirWhatsApp = () => {
-    if (!whatsapp) return;
-    Linking.openURL(whatsapp).catch(() => avisar('Não foi possível abrir o WhatsApp neste aparelho.', 'perigo'));
-  };
   const abrirInstagram = () => {
     void abrirLinkExterno(linkDoInstagram).then((ok) => { if (!ok) avisar('Não foi possível abrir o Instagram. Tente de novo.', 'perigo'); });
   };
   const instagram = dados.instagram ? `@${dados.instagram}` : null;
   return (
     <Cartao titulo="Contato" nivel={3}>
+      {dados.origemCadastro === 'MANUAL' ? (
+        <Texto variante="pequeno">Cadastrado manualmente por {dados.criadaPorNome ?? SEM_DADO} em {dataHoraParaTela(dados.criadaEm)}.</Texto>
+      ) : null}
       <ListaDeDados>
         <LinhaDeDado rotulo="WhatsApp" valor={dados.whatsapp} conteudo={<ValorDoContato marca="whatsapp" valor={dados.whatsapp} telefone />}
           acoes={(
             <View style={estilos.acoes}>
-              <IconeBotao Icone={ExternalLink} moldura compacto rotulo="Abrir WhatsApp" aoTocar={abrirWhatsApp}
-                desabilitado={!whatsapp} motivo="O número não tem DDD válido." />
+              <IconeBotao Icone={ExternalLink} moldura compacto rotulo="Abrir WhatsApp" aoTocar={() => abrirWhatsApp(dados.whatsapp)}
+                desabilitado={!linkDoWhatsApp(dados.whatsapp)} motivo="O número não tem DDD válido." />
               <IconeBotao Icone={Copy} moldura compacto rotulo="Copiar WhatsApp" aoTocar={() => copiar(dados.whatsapp, 'WhatsApp')} />
             </View>
           )} />

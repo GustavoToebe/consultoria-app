@@ -3,7 +3,6 @@ import type { AvisosDeNotaNoTreino } from '../api/avisosDeNota';
 import type { ContagensInscricoes } from '../api/inscricoesTipos';
 import type { PainelDaSatisfacao } from '../api/satisfacao';
 import type { PaginaDeAtualizacoes, PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../api/tipos';
-import { PERIODO_DA_AGENDA_DO_INICIO } from './agendaDoInicio';
 import { descricaoDaJanela, OPCOES_DIAS_ANIVERSARIO } from './aniversariosDosAlunos';
 import { PERIODO_DAS_NOTAS, TITULO_DAS_NOTAS } from './avisosDeNota';
 import { periodoDaChave } from './satisfacao';
@@ -71,7 +70,7 @@ export const DESCRICOES_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
   interessados: 'Novos, retornos e em contato ou negociação',
   treinos: 'Concluídos, recordes e trocas para ver dos últimos 7 dias, sem registro (atalho)',
   pastas: 'A renovar em 7 dias e sem pasta com período',
-  agenda: 'Compromissos, eventos e aniversários de hoje ao fim do mês',
+  agenda: 'Calendário do mês, próximos 30 dias e prazos',
   financeiro: 'Vencidas, vencendo e recebido no mês',
   recebido: 'Gráfico de barras dos últimos 6 meses',
   alunos: 'Rosca: ativos com e sem acesso, inativos',
@@ -370,7 +369,7 @@ export interface FontesDoPainel {
   /** `GET /trocas-de-exercicio/pendentes?meus=`. */
   trocas?: Fonte<TrocasPendentes>;
   /**
-   * A agenda em lista (compromissos, eventos e aniversariantes dos próximos 14 dias; `treinador/painel/useAgendaDoInicio`,
+   * A agenda em lista (compromissos, eventos e aniversariantes; `treinador/painel/useAgendaDoInicio`,
    * consulta própria da tela, fora das vagas): só a situação importa aqui.
    */
   agenda?: Fonte<unknown>;
@@ -433,7 +432,7 @@ export interface OpcoesDoBloco {
   usuarioId: string | null;
   /** "Mostrar aniversários de" do bloco ({@link diasDoBlocoAniversarios}); ausente = 7. */
   diasDoAniversario?: number;
-  /** Quantas agendas o filtro do bloco Agenda esconde (o funil diz e ganha a moldura); ausente = 0. */
+  /** Quantas agendas o filtro do bloco Agenda esconde (entram no número do funil); ausente = 0. */
   agendasEscondidas?: number;
   /** Linhas das listas com nomes dos blocos (`linhasNasListasDoInicio`); ausente ou 0 = só os cartões, e o pedido da lista não sai. */
   linhas?: number;
@@ -469,8 +468,15 @@ export function consultasDoBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: 
       const p = periodoDaChave('30', o.hoje);
       return [{ fonte: 'satisfacao', meus: false, de: p.de ?? o.hoje, ate: p.ate ?? o.hoje }];
     }
-    // A lista de aniversariantes e a agenda em lista têm consultas próprias, fora das vagas do painel.
-    case 'agenda':
+    // O calendário e a lista têm consulta própria (`useAgendaDoInicio`); aqui só as contagens do resumo de prazos
+    // (`dominio/resumoDaAgendaDoInicio`), quase sempre as mesmas consultas dos blocos Atualizações e Financeiro.
+    case 'agenda': {
+      const lista: ConsultaDoPainel[] = [];
+      if (blocoDisponivel('atualizacoes', ctx)) lista.push({ fonte: 'painel', meus, dias: o.dias });
+      if (blocoDisponivel('recebido', ctx)) lista.push({ fonte: 'financeiro', meus, ...periodoDoFinanceiroNoPainel(o.hoje) });
+      return lista;
+    }
+    // A lista de aniversariantes tem consulta própria, fora das vagas do painel.
     case 'aniversarios': return [];
   }
 }
@@ -589,6 +595,9 @@ export function listaDeAlunos(meus: boolean, ...filtros: (string | false | null 
 /** Destino do quadro "Concluídos" (Frente 5): a lista de treinos concluídos no mesmo escopo do bloco, com o Meus/Todos explícito. */
 export const enderecoDosConcluidos = (meus: boolean) => comConsulta('/treinador/treinos-concluidos', meus ? 'meus=true' : 'meus=false');
 
+/** As cobranças a vencer de hoje a hoje + 7 (o cartão "Vencendo em 7 dias" e o resumo da Agenda). */
+export const enderecoDasCobrancasEm7Dias = (meus: boolean) => comConsulta('/treinador/financeiro', 'aba=cobrancas', 'situacao=A_VENCER', 'vencimento=PROXIMOS_7_DIAS', meusQ(meus));
+
 /** Destino do ícone "abrir a tela" da faixa de cada bloco; nulo = o bloco não tem tela própria (Notas para ver: a lista é o bloco). */
 export function enderecoDoBloco(id: Exclude<BlocoDoPainelId, 'notas'>, meus: boolean): string;
 export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string | null;
@@ -697,8 +706,8 @@ export interface BlocoDoPainel {
   temFiltro: boolean;
   /** Rótulo do leitor de tela do ícone Todos/Meus (na Agenda, o funil abre o filtro de agendas). */
   rotuloDoFiltro: string;
-  /** O funil ganha a moldura (algum filtro valendo); ausente = `meus`. */
-  filtroAtivo?: boolean;
+  /** Quantos filtros valem (o número no funil da Agenda); ausente = o funil só tem a moldura, por `meus`. */
+  filtrosAtivos?: number;
   /** Endereço do ícone "abrir a tela"; nulo = sem o ícone. */
   abrir: string | null;
   cartoes: CartaoDoPainel[];
@@ -926,9 +935,9 @@ function blocoPastas(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
 }
 
 /**
- * Agenda: a lista de hoje ao fim do mês (`dominio/agendaDoInicio`) é o corpo próprio do bloco
- * (`treinador/painel/CartaoAgendaDoInicio`), como nos Aniversários. Aqui só a faixa e o carregando: a falha (total ou de
- * uma das três fontes) o corpo mostra com "Tentar de novo". O funil abre o filtro (Todos/Só os meus e quais agendas).
+ * Agenda: o calendário, a lista e o resumo são o corpo próprio do bloco (`treinador/painel/CartaoAgendaDoInicio`), como nos
+ * Aniversários. Aqui só a faixa e o carregando: a falha (total ou de uma das fontes) o corpo mostra com "Tentar de novo". O
+ * funil abre o filtro (Todos/Só os meus e quais agendas) e conta os que valem.
  */
 function blocoAgenda(o: Entrada): BlocoDoPainel {
   const escondidas = o.agendasEscondidas ?? 0;
@@ -936,9 +945,9 @@ function blocoAgenda(o: Entrada): BlocoDoPainel {
     o.meus ? 'só os meus compromissos' : 'compromissos de todos',
     escondidas ? plural(escondidas, 'agenda escondida', 'agendas escondidas') : '',
   ].filter(Boolean).join(', ');
-  const base = cabecalho('agenda', o.meus, { periodo: PERIODO_DA_AGENDA_DO_INICIO });
+  const base = cabecalho('agenda', o.meus);
   return {
-    ...fechar({ ...base, rotuloDoFiltro: `Filtrar a agenda: ${valendo}`, filtroAtivo: o.meus || escondidas > 0 }, {}),
+    ...fechar({ ...base, rotuloDoFiltro: `Filtrar a agenda: ${valendo}`, filtrosAtivos: (o.meus ? 1 : 0) + escondidas }, {}),
     carregando: situacaoDe(o.fontes.agenda) === 'carregando',
   };
 }
@@ -974,7 +983,7 @@ function blocoFinanceiro(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
   cartoes.push(cartao({
     chave: 'financeiro.vencendo', rotulo: 'Vencendo em 7 dias', nome: 'Cobranças vencendo em 7 dias', situacao: q7 === null && sitF === 'pronta' ? 'falhou' : sitF,
     valor: em7?.valorCentavos, destaque: 'ambar', moeda: true, detalhe: q7 ? quantidade(q7) : null, detalheFalado: q7 ? quantidade(q7) : null,
-    destino: href('aba=cobrancas', 'situacao=A_VENCER', 'vencimento=PROXIMOS_7_DIAS'),
+    destino: { tipo: 'endereco', href: enderecoDasCobrancasEm7Dias(o.meus) },
   }));
 
   // Recebido no mês: o `cartoes.recebidoCentavos` cobre o período inteiro (6 meses); o do mês corrente é o do

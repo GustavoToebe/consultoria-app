@@ -31,15 +31,17 @@ public final class ExecucaoDtos {
      * a {@code carga} é obrigatória e vale {@code placas × peso} (o servidor só confere, {@link
      * br.com.treinos.api.execucao.RegrasDePlacas}). {@code cargaExtra} (V168): base e adicional como o aluno os digitou;
      * com ela a {@code carga} é obrigatória e vale a soma em kg ({@link br.com.treinos.api.execucao.RegrasDeCargaExtra}); nunca
-     * junto de placas nem em série com etapas.
+     * junto de placas nem em série com etapas. {@code montagem} (V202): a cópia do aparelho, ajustes e anilhas daquele dia
+     * ({@link br.com.treinos.api.execucao.RegrasDeMontagem}).
      */
     public record RegistroExecucao(UUID id, UUID planoVersaoId, UUID sessaoUid, UUID exercicioUid, UUID serieUid,
                                    LocalDate data, BigDecimal carga, Integer repeticoes, Boolean concluida,
                                    String observacao, Instant alteradoNoAparelhoEm,
                                    List<EtapaRegistrada> etapas, BigDecimal referenciaCarga, String referenciaOrigem,
-                                   UUID exercicioId, Integer placas, BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra) {
+                                   UUID exercicioId, Integer placas, BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra,
+                                   MontagemDoAparelho montagem) {
 
-        /** Registro em kg ou em placas, sem carga extra. */
+        /** Registro em kg ou em placas, sem carga extra nem montagem. */
         public RegistroExecucao(UUID id, UUID planoVersaoId, UUID sessaoUid, UUID exercicioUid, UUID serieUid,
                                 LocalDate data, BigDecimal carga, Integer repeticoes, Boolean concluida,
                                 String observacao, Instant alteradoNoAparelhoEm,
@@ -47,7 +49,7 @@ public final class ExecucaoDtos {
                                 UUID exercicioId, Integer placas, BigDecimal pesoDaPlacaKg) {
             this(id, planoVersaoId, sessaoUid, exercicioUid, serieUid, data, carga, repeticoes, concluida, observacao,
                     alteradoNoAparelhoEm, etapas, referenciaCarga, referenciaOrigem, exercicioId, placas, pesoDaPlacaKg,
-                    null);
+                    null, null);
         }
 
         /** Registro em kg (sem placas). */
@@ -101,6 +103,25 @@ public final class ExecucaoDtos {
     public record CargaExtra(ComponenteDeCarga base, ComponenteDeCarga adicional) {
     }
 
+    /** Um ajuste do aparelho ("Banco 4/8"): posição e, se informado, quantas posições ele tem. */
+    public record AjusteDoAparelho(String nome, Integer posicao, Integer limite) {
+    }
+
+    public record AnilhaNoSuporte(BigDecimal kg, Integer quantidade) {
+    }
+
+    /** Um suporte de anilhas de um lado da máquina. */
+    public record SuporteDeAnilhas(String nome, List<AnilhaNoSuporte> anilhas) {
+    }
+
+    /**
+     * Montagem do aparelho no dia (V202): listas de anilhas vazias = só o pino (a carga simples). Com os dois lados, a
+     * {@code carga} do registro é a soma deles em kg.
+     */
+    public record MontagemDoAparelho(String aparelhoId, String apelido, List<AjusteDoAparelho> ajustes,
+                                     List<SuporteDeAnilhas> esquerdo, List<SuporteDeAnilhas> direito) {
+    }
+
     public record LoteRequest(@NotNull @Size(max = 300) List<@NotNull RegistroExecucao> registros) {
     }
 
@@ -130,11 +151,12 @@ public final class ExecucaoDtos {
      * {@code TRABALHO}, {@code POS_TRABALHO}, {@code OUTRO}); nulo no cardio ou quando o código não existe nela.
      * {@code placas}/{@code pesoDaPlacaKg}: registro em placas com o peso usado naquele dia; nulos = em kg.
      * {@code cargaExtra}: a composição digitada (a {@code carga} é a soma em kg); nulo = carga simples.
+     * {@code montagem}: aparelho, ajustes e anilhas daquele dia; nulo = sem aparelho.
      */
     public record SerieFeita(UUID id, UUID serieUid, String tipo, boolean trabalho, BigDecimal carga, String unidade,
                              Integer repeticoes, boolean concluida, String observacao, List<EtapaRegistrada> etapas,
                              BigDecimal referenciaCarga, String referenciaOrigem, String papel, Integer placas,
-                             BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra) {
+                             BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra, MontagemDoAparelho montagem) {
     }
 
     /** {@code grupoMuscular} vem da biblioteca da consultoria; nulo quando o exercício não está nela. */
