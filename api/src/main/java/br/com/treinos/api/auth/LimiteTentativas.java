@@ -263,6 +263,18 @@ public class LimiteTentativas {
         contador.tentar(chave("convite-equipe-codigo-erros-dia", balde), clock.millis(), 86_400_000L);
     }
 
+    /**
+     * Mensagens do assistente de IA, por usuário ou por consultoria ({@code balde}, ex.: {@code usuario:<id>}): conta uma tentativa
+     * na janela e lança 429 com o {@code Retry-After} ao passar do {@code limite}. Cada mensagem custa dinheiro, então é teto próprio.
+     */
+    public void agente(String balde, int limite, long janelaMs) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("agente", balde), agora, janelaMs);
+        if (estado.tentativas() > limite) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora));
+        }
+    }
+
     /** Consulta da página pública da anamnese por link (marca, perguntas): por IP. */
     public void anamnesePublicaConsulta(String ip) {
         porIp("anamnese-consulta-ip", ip, limites.anamneseConsultaIp());
