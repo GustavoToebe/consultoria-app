@@ -56,13 +56,15 @@ public class ExportacaoFinanceiraService {
     private final LancamentoFinanceiroRepository lancamentos;
     private final Auditoria auditoria;
     private final ConsultoriaRepository consultorias;
+    private final CobrancaService lista;
 
     public ExportacaoFinanceiraService(CobrancaAlunoRepository cobrancas, LancamentoFinanceiroRepository lancamentos,
-                                       Auditoria auditoria, ConsultoriaRepository consultorias) {
+                                       Auditoria auditoria, ConsultoriaRepository consultorias, CobrancaService lista) {
         this.cobrancas = cobrancas;
         this.lancamentos = lancamentos;
         this.auditoria = auditoria;
         this.consultorias = consultorias;
+        this.lista = lista;
     }
 
     /** Não é só leitura: a exportação grava o evento de auditoria na mesma transação. */
@@ -86,6 +88,25 @@ public class ExportacaoFinanceiraService {
         }
         auditoria.registrarEvento("FINANCEIRO_EXPORTADO", "FINANCEIRO", null, "Exportou o financeiro em CSV.");
         return new Csv("financeiro-" + de + "-a-" + ate + ".csv", csv.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * As cobranças do filtro da lista ({@code GET /financeiro/cobrancas}, todas as páginas, na ordem da tela), com as mesmas colunas
+     * e nenhum lançamento. Acima do limite, 422 pedindo um filtro menor.
+     */
+    @Transactional
+    public Csv exportarFiltradas(CobrancaService.FiltroDeCobrancas filtro, UUID responsavelId) {
+        var linhas = lista.linhasDoFiltro(filtro, responsavelId, LIMITE_DE_LINHAS);
+        if (linhas.getTotalElements() > LIMITE_DE_LINHAS) {
+            throw new ValidacaoException("O filtro tem cobranças demais para um arquivo só. Escolha um mês ou um período menor.",
+                    "EXPORTACAO_GRANDE_DEMAIS", List.of(new ApiError.FieldError("de",
+                            "Escolha um período menor: o limite é de " + LIMITE_DE_LINHAS + " linhas.")));
+        }
+        String parcial = String.valueOf(historicoParcial());
+        StringBuilder csv = new StringBuilder("﻿").append(CABECALHO).append("\r\n");
+        linhas.forEach(l -> cobranca(csv, l, parcial));
+        auditoria.registrarEvento("FINANCEIRO_EXPORTADO", "FINANCEIRO", null, "Exportou o financeiro em CSV.");
+        return new Csv("cobrancas-" + LocalDate.now(Fuso.BRASILIA) + ".csv", csv.toString().getBytes(StandardCharsets.UTF_8));
     }
 
     /**

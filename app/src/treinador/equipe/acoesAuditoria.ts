@@ -53,6 +53,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   EXAME_CONFERIDO:'Exame de sangue conferido',
   EXAME_REMOVIDO:'Exame de sangue removido',
   EXAME_ARQUIVO_ENVIADO:'Laudo do exame enviado',
+  EXAME_ARQUIVO_REMOVIDO:'Laudo do exame removido',
   EXAME_LIDO_POR_IA:'Laudo lido pela IA',
   AGUA_META_ALTERADA:'Meta de água do aluno definida',AGUA_META_REMOVIDA:'Meta de água do aluno removida',
   EXERCICIO_IMAGEM_ALTERADA:'Imagem do exercício enviada',EXERCICIO_IMAGEM_REMOVIDA:'Imagem do exercício removida',

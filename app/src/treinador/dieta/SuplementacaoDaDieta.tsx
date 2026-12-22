@@ -71,7 +71,7 @@ export function SuplementacaoDaDieta({ itens, porcoes, veBiblioteca, aoMudar, ao
                 aberto={aberto === s.uid} focar={focar === s.uid}
                 alca={<AlcaDeArraste arraste={arraste} indice={i} />}
                 aoAlternar={() => { setFocar(null); setAberto(aberto === s.uid ? null : s.uid); }}
-                aoMudar={(parcial) => aoMudar(i, parcial)} aoMover={(d) => aoMover(i, i + d)} aoRemover={() => aoRemover(i)} />
+                aoMudar={(parcial) => aoMudar(i, parcial)} aoMover={(d) => aoMover(i, i + d)} aoMoverPara={(para) => arraste.moverPara(i, para)} aoRemover={() => aoRemover(i)} />
             </ItemArrastavel>
           ))}
         </View>
@@ -102,7 +102,7 @@ function CabecalhoDasColunas() {
   );
 }
 
-function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, focar, alca, aoAlternar, aoMudar, aoMover, aoRemover }: {
+function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, focar, alca, aoAlternar, aoMudar, aoMover, aoMoverPara, aoRemover }: {
   modo: Modo;
   item: Suplemento;
   posicao: number;
@@ -114,6 +114,7 @@ function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, foca
   aoAlternar: () => void;
   aoMudar: (parcial: Partial<Suplemento>) => void;
   aoMover: (delta: -1 | 1) => void;
+  aoMoverPara: (para: number) => void;
   aoRemover: () => void;
 }) {
   const { cores, fatorTexto } = useTema();
@@ -129,7 +130,7 @@ function LinhaDoSuplemento({ modo, item: s, posicao, total, porcao, aberto, foca
   const L = LIMITES_DOS_COMPLEMENTOS;
   const abrirLink = () => { if (link) void abrirLinkExterno(link).then((ok) => { if (!ok) avisar('Não foi possível abrir o link.', 'perigo'); }); };
   const acoes: AcaoDoMenu[] = [
-    ...acoesDeMover({ nome, posicao, total, aoMover }),
+    ...acoesDeMover({ nome, posicao, total, aoMover, aoMoverPara }),
     // Na tabela o link sai do campo do nome (30/11) e mora aqui; no cartão o ícone continua ao lado do ⋯.
     ...(tabela && link ? [{ rotulo: 'Abrir produto', detalhe: `Abre a página de ${nome} fora do app.`, Icone: ExternalLink, aoTocar: abrirLink }] : []),
     ...(s.link ? [{ rotulo: 'Tirar link', detalhe: `O aluno deixa de ver o link do produto de ${nome}.`, Icone: Link2Off, aoTocar: () => aoMudar({ link: null }) }] : []),

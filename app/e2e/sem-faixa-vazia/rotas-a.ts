@@ -91,7 +91,7 @@ export const ROTAS_A: RotaDoPainel[] = [
     pronta: /Semana corrida no trabalho/ },
 
   ...(['dia', 'semana', 'mes', 'ano'] as const).map((visao, i): RotaDoPainel => ({
-    arquivo: 'treinador/agenda', nome: `Agenda · ${['Dia', 'Semana', 'Mês', 'Ano'][i]}`, caminho: `/treinador/agenda?visao=${visao}`, api: API_DA_AGENDA, ...comRelogio,
+    arquivo: 'treinador/agenda/index', nome: `Agenda · ${['Dia', 'Semana', 'Mês', 'Ano'][i]}`, caminho: `/treinador/agenda?visao=${visao}`, api: API_DA_AGENDA, ...comRelogio,
     pronta: visao === 'ano' ? 'Estudos' : NOMES_DA_AGENDA[1],
   })),
 

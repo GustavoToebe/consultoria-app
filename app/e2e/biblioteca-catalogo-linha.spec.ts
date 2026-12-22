@@ -6,9 +6,9 @@ import { pngDeCor } from './imagens-falsas';
 
 /**
  * Biblioteca › Importar do catálogo no padrão das abas Exercícios e Alimentos (24/11): a linha de detalhe com a bolinha
- * da modalidade e a legenda; a linha de valores dos alimentos com "Tr" e a legenda dele só quando aparece; o selo "Já na
- * biblioteca" com a caixa desabilitada; os filtros na API (Modalidade, Imagem, "Na biblioteca"); e o "Marque ao menos um"
- * só depois de tocar em Importar sem nada marcado. Só dados fictícios, API simulada.
+ * da modalidade e a legenda; a linha de valores dos alimentos com "Tr" e a legenda dele só quando aparece; o "Já na
+ * biblioteca" sem caixa; os filtros na API (Modalidade, Imagem, "Na biblioteca"); e o Importar sem nada marcado (nos
+ * exercícios desabilitado, nos alimentos com o aviso depois do toque). Só dados fictícios, API simulada.
  */
 const FOTO = pngDeCor(16, [60, 90, 140]);
 const ex = (n: number, nome: string, modalidade: CatalogoExercicio['modalidade'], grupo: string, equipamento: string | null, imagens: boolean, naBiblioteca = false): CatalogoExercicio => ({
@@ -60,27 +60,28 @@ async function abrir(page: Page, largura: number, alimentos: CatalogoAlimento[] 
 const paraAlimentos = (page: Page) => page.getByRole('radiogroup', { name: 'Catálogo' }).getByRole('radio', { name: 'Alimentos' }).click();
 
 for (const largura of [390, 1280]) {
-  test(`catálogo de exercícios em ${largura}px: linha com a modalidade, legenda, ícone de imagem e "Já na biblioteca" com a caixa desabilitada`, async ({ page }) => {
+  test(`catálogo de exercícios em ${largura}px: linha com a modalidade, legenda, ícone de imagem e "Já na biblioteca" sem caixa`, async ({ page }) => {
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, largura);
     // A mesma legenda da aba Exercícios, só com as modalidades da lista.
     await expect(page.getByRole('list', { name: 'Cores das modalidades' }).getByRole('listitem')).toHaveText(['Peso livre', 'Máquina', 'Peso corporal']);
     await expect(page.getByText('Máquina · Abdômen · Polia', { exact: true })).toBeVisible();
     // Equipamento que só repete a modalidade sai ("Peso corporal · Abdômen", não "… · Peso corporal").
     await expect(page.getByText('Peso corporal · Abdômen', { exact: true })).toBeVisible();
-    // Ícone neutro de imagem nos que têm foto; vídeo, nunca (o catálogo não tem).
-    await expect(page.getByRole('img', { name: 'Tem imagem' })).toHaveCount(2);
+    // Ícone neutro de imagem nos que têm foto (no celular a foto ao lado já diz); vídeo, nunca (o catálogo não tem).
+    await expect(page.getByRole('img', { name: 'Tem imagem' })).toHaveCount(largura >= 768 ? 2 : 0);
     await expect(page.getByRole('img', { name: 'Tem vídeo' })).toHaveCount(0);
 
-    // Já na biblioteca: selo neutro, caixa desabilitada com o motivo no nome e na dica; tocar no nome não marca.
-    await expect(page.getByText('Já na biblioteca', { exact: true })).toHaveCount(1);
-    const caixa = page.getByRole('checkbox', { name: `${ABDOMINAL.nome}, já na biblioteca` });
-    await expect(caixa).toBeDisabled();
-    await expect(caixa.locator('..')).toHaveAttribute('title', /Já está na sua biblioteca/);
-    await page.getByText(ABDOMINAL.nome, { exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Importar selecionados (0)' })).toBeVisible();
-    // Os outros marcam como antes.
+    // Já na biblioteca: ✓ no lugar da caixa, com o motivo no nome e na dica, e o selo quando cabe (PC); não se seleciona.
+    await expect(page.getByText('Já na biblioteca', { exact: true })).toHaveCount(largura >= 768 ? 1 : 0);
+    const marca = page.getByRole('img', { name: `${ABDOMINAL.nome}, já na biblioteca` });
+    await expect(marca).toBeVisible();
+    await expect(marca).toHaveAttribute('title', /Já está na sua biblioteca/);
+    await expect(page.getByRole('checkbox', { name: ABDOMINAL.nome })).toHaveCount(0);
+    await marca.click();
+    await expect(page.getByRole('button', { name: 'Importar selecionados', exact: true }).first()).toHaveAttribute('aria-disabled', 'true');
+    // Os outros marcam pela caixa.
     await page.getByRole('checkbox', { name: REMADA.nome, exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Importar selecionados (1)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Importar 1 selecionado' })).toBeEnabled();
     // O selo vem da API do catálogo: a tela não busca mais a biblioteca inteira para comparar nomes.
     expect(pedidos.filter((p) => p.caminho.endsWith('/exercicios') && !p.caminho.includes('catalogo')).map((p) => p.caminho)).toEqual([]);
     expect(naoTratadas).toEqual([]);
@@ -166,8 +167,9 @@ test('catálogo de alimentos: a mesma linha que a aba Alimentos mostra para o me
   expect(linhaDoCatalogo).toBe(linhaDaAba);
 });
 
-test('Importar sem nada marcado: o aviso só aparece depois do toque e some ao marcar', async ({ page }) => {
+test('alimentos, Importar sem nada marcado: o aviso só aparece depois do toque e some ao marcar', async ({ page }) => {
   const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, 1280);
+  await paraAlimentos(page);
   const aviso = page.getByText('Marque ao menos um item para importar.');
   const importar = page.getByRole('button', { name: 'Importar selecionados (0)' });
   await expect(importar).toBeEnabled();
@@ -175,7 +177,7 @@ test('Importar sem nada marcado: o aviso só aparece depois do toque e some ao m
   await importar.click();
   await expect(aviso).toBeVisible();
   expect(pedidos.filter((p) => p.caminho.includes('importar-catalogo')).map((p) => p.caminho)).toEqual([]);
-  await page.getByRole('checkbox', { name: REMADA.nome, exact: true }).click();
+  await page.getByRole('checkbox', { name: ABACATE.nome, exact: true }).click();
   await expect(aviso).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Importar selecionados (1)' })).toBeVisible();
   expect(naoTratadas).toEqual([]);

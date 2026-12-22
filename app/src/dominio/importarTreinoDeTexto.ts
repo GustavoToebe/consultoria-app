@@ -46,16 +46,17 @@ export interface LeituraDoTexto {
   resumo: { divisoes: number; exercicios: number; series: number; semBiblioteca: number; semSeries: number };
   /** Coisas que o treinador precisa saber (tipo que não existe na metodologia, limite, cluster sem blocos...). */
   avisos: string[];
-  /** Linhas que não viraram nada (cabeçalho, série sem exercício...), cortadas em 60 caracteres. */
+  /** Linhas que não viraram nada (cabeçalho, série sem exercício...): todas, nada some calado. */
   ignoradas: string[];
 }
 
 export const NOME_DA_DIVISAO_PADRAO = 'Treino A';
 const NOME_MAXIMO_DA_SESSAO = 80;
 const NOME_MAXIMO_DO_EXERCICIO = 120;
-const EXERCICIOS_POR_SESSAO = 40;
+export const EXERCICIOS_POR_SESSAO = 40;
 const REPETICOES_MAXIMAS = 500;
-const MAXIMO_DE_IGNORADAS = 8;
+/** Linha não reconhecida muito longa: o começo basta para achá-la no texto. */
+const LINHA_MAXIMA = 200;
 
 // ---- Texto ----
 
@@ -276,6 +277,12 @@ function acharNaBiblioteca(nome: string, indice: Indice, cardio: boolean): Exerc
     if (candidatos.length === 1) return candidatos[0].ex;
   }
   return null;
+}
+
+/** Quem acha o exercício pelo nome nesta biblioteca, com o dicionário da consultoria na frente (a mesma regra do texto colado). */
+export function procuradorDeExercicio(biblioteca: readonly ExercicioDaBibliotecaParaTexto[], ensinados: Dicionario<ExercicioDaBibliotecaParaTexto> = SEM_DICIONARIO): (nome: string, cardio: boolean) => ExercicioDaBibliotecaParaTexto | null {
+  const indice = indexar(biblioteca, ensinados);
+  return (nome, cardio) => acharNaBiblioteca(nome, indice, cardio);
 }
 
 // ---- Títulos de divisão e linhas que não são exercício ----
@@ -513,7 +520,7 @@ export function lerTreinoDeTexto(
   const avisos: string[] = [];
   const ignoradas: string[] = [];
   const dizer = (t: string) => { if (!avisos.includes(t)) avisos.push(t); };
-  const ignorar = (linha: string) => { if (ignoradas.length < MAXIMO_DE_IGNORADAS) ignoradas.push(cortar(linha, 60)); };
+  const ignorar = (linha: string) => { ignoradas.push(cortar(linha, LINHA_MAXIMA)); };
 
   const divisoes: { sessao: Sessao; rascunhos: Rascunho[]; titulada: boolean }[] = [];
   // Num objeto (e lido por função) para o TypeScript não achar que o exercício corrente é sempre nulo.
@@ -862,9 +869,9 @@ function lerFormatoAquecPrep(linhas: readonly string[], config: Configuracao, in
     const series = SERIES_AQUEC_PREP.exec(plain);
     if (series) {
       observacaoAberta = false;
-      if (!atual) { ignoradas.length < MAXIMO_DE_IGNORADAS && ignoradas.push(cortar(linha, 60)); continue; }
+      if (!atual) { ignoradas.push(cortar(linha, LINHA_MAXIMA)); continue; }
       const nome = linha.slice(0, series.index).trim();
-      if (!nome) { ignoradas.length < MAXIMO_DE_IGNORADAS && ignoradas.push(cortar(linha, 60)); continue; }
+      if (!nome) { ignoradas.push(cortar(linha, LINHA_MAXIMA)); continue; }
       if (atual.rascunhos.length >= EXERCICIOS_POR_SESSAO) { dizer(`O treino “${atual.sessao.nome}” passou de ${EXERCICIOS_POR_SESSAO} exercícios: o resto ficou de fora.`); continue; }
       const [aquec, prep, validas] = [Number(series[1]), Number(series[2]), Number(series[3])];
       const reps = /^\s*(\d{1,3})(?:\s*(?:-|a|ate)\s*(\d{1,3}))?(?!\d)/.exec(plain.slice(series.index + series[0].length));
@@ -901,7 +908,7 @@ function lerFormatoAquecPrep(linhas: readonly string[], config: Configuracao, in
       continue;
     }
     // Título, aluno, "Observações gerais" e a legenda do topo não são treino.
-    if (ignoradas.length < MAXIMO_DE_IGNORADAS) ignoradas.push(cortar(linha, 60));
+    ignoradas.push(cortar(linha, LINHA_MAXIMA));
   }
 
   const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -973,20 +980,22 @@ export function modoDeTrazer(atual: Pick<ConteudoTreino, 'sessoes'>): 'SUBSTITUI
   return atual.sessoes.every((s) => s.exercicios.length === 0) ? 'SUBSTITUIR' : 'ADICIONAR';
 }
 
-/** Como a Folha chama a ação, antes de o treinador tocar. */
-export function rotuloDeTrazer(atual: Pick<ConteudoTreino, 'sessoes'>): string {
-  return modoDeTrazer(atual) === 'SUBSTITUIR' ? 'Trazer para o editor' : 'Adicionar ao plano';
+/**
+ * O conteúdo do editor depois de trazer as divisões lidas (uids já são novos; o resto do plano não muda). Com `unica` (dia de
+ * treino) há uma sessão só: os exercícios lidos entram no fim dela, com os grupos deles.
+ */
+export function trazerParaOEditor(atual: ConteudoTreino, lidas: Sessao[], unica = false): ConteudoTreino {
+  if (modoDeTrazer(atual) === 'SUBSTITUIR') return { ...atual, sessoes: unica ? lidas.slice(0, 1) : lidas };
+  if (!unica) return { ...atual, sessoes: [...atual.sessoes, ...lidas] };
+  const [dia, ...outras] = atual.sessoes;
+  const exercicios = [...dia.exercicios, ...(lidas[0]?.exercicios ?? [])].slice(0, EXERCICIOS_POR_SESSAO);
+  return { ...atual, sessoes: [{ ...dia, exercicios, grupos: [...dia.grupos, ...(lidas[0]?.grupos ?? [])] }, ...outras] };
 }
 
-/** O conteúdo do editor depois de trazer as divisões lidas (uids já são novos; o resto do plano não muda). */
-export function trazerParaOEditor(atual: ConteudoTreino, lidas: Sessao[]): ConteudoTreino {
-  return modoDeTrazer(atual) === 'SUBSTITUIR' ? { ...atual, sessoes: lidas } : { ...atual, sessoes: [...atual.sessoes, ...lidas] };
-}
-
-/** "5 divisões · 12 exercícios · 40 séries prontas", como a Folha mostra (singular quando for um). */
-export function textoDoResumo(r: LeituraDoTexto['resumo']): string {
+/** "3 sessões · 14 exercícios", como o passo Pronto e o aviso mostram (singular quando for um). */
+export function textoDoResumo(r: { sessoes: number; exercicios: number }): string {
   const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-  return `${plural(r.divisoes, 'divisão', 'divisões')} · ${plural(r.exercicios, 'exercício', 'exercícios')} · ${plural(r.series, 'série pronta', 'séries prontas')}`;
+  return `${plural(r.sessoes, 'sessão', 'sessões')} · ${plural(r.exercicios, 'exercício', 'exercícios')}`;
 }
 
 /** Resumo curto das séries de um exercício para a prévia: "2× FS 3–5 · 1× WS 8 (RIR 0)", cardio "20 min". */

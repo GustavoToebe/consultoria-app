@@ -45,6 +45,35 @@ export function linhaGuia(caixas: readonly (CaixaDoItem | undefined)[], de: numb
   return { x: c.x, y: y - 1, w: c.w, h: 2 };
 }
 
+/** O lugar aberto em `para`: quanto cada vizinho anda e onde (a partir da origem) o item vai cair. */
+export interface LugarAberto {
+  desvios: ReadonlyMap<number, { x: number; y: number }>;
+  lugar: { x: number; y: number };
+}
+
+/**
+ * Os vizinhos cedem o lugar (22/12, no aparelho; na web quem recalcula é o próprio navegador): numa fila só, com o mesmo vão
+ * entre os itens, cada um entre `de` e `para` anda o tamanho do item arrastado mais o vão. Nulo quando não é uma fila assim
+ * (chips em várias linhas, um grupo no meio) ou falta medida: aí vale a `linhaGuia`.
+ */
+export function abrirLugar(caixas: readonly (CaixaDoItem | undefined)[], de: number, para: number): LugarAberto | null {
+  const inicio = Math.min(de, para);
+  const trecho = caixas.slice(inicio, Math.max(de, para) + 1).filter((c): c is CaixaDoItem => !!c);
+  const item = caixas[de];
+  const alvo = caixas[para];
+  if (!item || !alvo || trecho.length !== Math.abs(para - de) + 1) return null;
+  const iguais = (valores: number[]) => valores.every((v) => Math.abs(v - valores[0]) <= 1);
+  const eixo = iguais(trecho.map((c) => c.x)) ? 'y' : iguais(trecho.map((c) => c.y)) ? 'x' : null;
+  if (!eixo) return null;
+  const tamanho = (c: CaixaDoItem) => (eixo === 'y' ? c.h : c.w);
+  const vaos = trecho.slice(1).map((c, k) => c[eixo] - trecho[k][eixo] - tamanho(trecho[k]));
+  if (!iguais(vaos)) return null;
+  const ponto = (v: number) => (eixo === 'y' ? { x: 0, y: v } : { x: v, y: 0 });
+  const passo = (tamanho(item) + (vaos[0] ?? 0)) * (para > de ? -1 : 1);
+  const desvios = new Map(trecho.flatMap((_, k) => (inicio + k === de ? [] : [[inicio + k, ponto(passo)] as const])));
+  return { desvios, lugar: ponto(alvo[eixo] - item[eixo] + (para > de ? tamanho(alvo) - tamanho(item) : 0)) };
+}
+
 /**
  * O alvo sob o ponteiro (modo "sob o ponteiro": colunas do Kanban, células do Início em edição), ou `null` no vão entre
  * eles. `soNaHorizontal`: só a faixa de x conta (colunas lado a lado têm alturas diferentes; soltar abaixo de uma coluna

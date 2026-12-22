@@ -273,8 +273,13 @@ test('"Ver permissões" abre a página do perfil em outra aba; perfil do sistema
   const link = folha.getByRole('link', { name: 'Ver permissões de Estagiário em outra aba' });
   await expect(link).toHaveAttribute('href', '/treinador/equipe/perfis/p-est');
   await expect(link).toHaveAttribute('target', '_blank');
-  const [aba] = await Promise.all([page.context().waitForEvent('page'), link.click()]);
-  await expect.poll(() => new URL(aba.url()).pathname).toBe('/treinador/equipe/perfis/p-est');
+  // O endereço é o que a aba pediu: ela nasce sem a API falsa (`page.route` é só desta página) e logo cai em "Entrar".
+  const [aba, pedido] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.context().waitForEvent('request', (r) => r.isNavigationRequest()),
+    link.click(),
+  ]);
+  expect(new URL(pedido.url()).pathname).toBe('/treinador/equipe/perfis/p-est');
   await aba.close();
   // A escolha não muda ao abrir o link.
   await expect(folha.getByRole('radio', { name: 'Treinador', exact: true })).toHaveAttribute('aria-checked', 'true');

@@ -10,16 +10,18 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Arraste igual nos três editores](arraste-dos-editores-22-12.md) · Em andamento (falta conferir no aparelho e decidir a ordem por dia fixo no app do aluno). Alça, teclado e "Mover para…" em Treino, Dieta e Mobilidade.
 - [Treino concluído: nunca com 0 séries, um selo só e cartão de compartilhar](treino-concluido-e-compartilhar-21-12.md) · Em andamento (branch `treino-concluido-21-12`). Concluir exige série marcada no app e na API; selo único; cartão só com números que existem; botões e foto em grade.
 - [Divisão do AGENTS.md](divisao-do-agents-md.md) · Concluída. Núcleo de 16 KB no `AGENTS.md` (eram 733 KB) e o detalhe de cada módulo em `docs/regras/`; falta levar os trechos dos PRs abertos que ainda editam o `AGENTS.md`.
 - [Cartão do treino com a foto do aluno](cartao-do-treino-com-foto-21-12.md) · Em andamento (falta conferir em aparelho e a OTA). Escolher a foto na tela "Mandou bem!", modelo novo com foto e exercícios, ajuste de posição e topo livre para o cabeçalho do Instagram.
 - [Vídeos 04 e 15 a 18 — registro de treino e acompanhamento](registro-e-acompanhamento-21-12.md) · Planejando. Carga extra, aparelhos, automações e importação, desafios e perfis de resistência.
 - [Reformulação e Simplificação do Fluxo Comercial da Central](reformulacao-fluxo-central.md) · Planejando. Fim da colisão `Em teste` × WhatsApp ("Ativar assinatura" em 1 clique sem duplicar cliente), correção do bug `R16`, motor único de troca de plano + Anual com `USO_MENSAL` de alunos, Ficha 360° da Consultoria e menu lateral enxuto na Central.
-- [Assistente Operacional de IA ("Seu agente, moldado por você")](assistente-operacional-ia.md) · Planejando. Chat embutido para a equipe (**Over**) com Haiku 5.5 (`high`), ferramentas cirúrgicas em rascunho, identidade/memória customizáveis por consultoria, controle em Créditos (sem "tokens") integrado a Assinatura e faturas + Central e porta futura para MCP.
+- [Assistente Operacional de IA ("Seu agente, moldado por você")](assistente-operacional-ia.md) · Em andamento (passos 1 a 4 locais, sem CI). Chat embutido para a equipe (**Over**) com Haiku 5.5 (`high`), ferramentas cirúrgicas em rascunho, identidade/memória customizáveis por consultoria, controle em Créditos (sem "tokens") integrado a Assinatura e faturas + Central e porta futura para MCP.
 - [Plano mestre de 21/12](plano-mestre-21-12.md) · Planejando. Ordem, dependências e pistas de todas as frentes abaixo, a reorganização do menu e as pendências sem plano (subconta Asaas, split sobre o líquido). Conferido contra a `origin/main` do app e da Central.
 - [Acesso pausado do aluno: ajustes](acesso-pausado-do-aluno-21-12.md) · Em andamento. Total para liberar, ação principal pela forma de pagamento (link ou WhatsApp), Vencidas e Próximas, verificação com mensagem por meio; sem mudança na API.
 - [Academia do aluno e cargas possíveis](academia-e-cargas-possiveis-21-12.md) · Planejando. Anilhas, pilhas e halteres que o aluno tem; sugestão de carga só com o que dá para montar.
 - [Ajustes e acabamento da lista de 21/12](ajustes-e-acabamento-21-12.md) · Planejando. Busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil, auditoria.
+- [Trazer conteúdo pronto nos editores](trazer-pronto-22-12.md) · Em andamento (treino e dieta prontos; falta a mobilidade e duas decisões sobre a guarda e a IA do arquivo).
 - [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
 - [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Planejando.
 - [Água: meta definida pelo treinador, sem dieta](agua-meta-do-treinador-21-12.md) · Planejando.
@@ -127,6 +129,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Financeiro › Cobranças: o topo de filtros numa linha, com mês, situação com contagem e Exportar CSV do filtrado (pedido do Gustavo, 21/12) | [cobrancas-topo-21-12.md](cobrancas-topo-21-12.md) | branch `cobrancas-topo-21-12` | Em andamento | 21/12/2026 |
 | Interessados, mini CRM v2 (21/12): cadastro manual, velocidade no atendimento, leads esfriando e lote, indicadores, retornos na Agenda e link de pagamento pré-aceite | [interessados-crm-v2-21-12.md](interessados-crm-v2-21-12.md) | branch `interessados-manual-22-12` | Lote 1 implementado, sem commit; lotes 2 a 5 a fazer | 22/12/2026 |
 | Arrastar o que faltava: sessões do treino (pedido do Saraiva), seções da mobilidade, variações da dieta e refeições no editor empilhado (21/12) | [arrastar-sessoes-do-treino.md](arrastar-sessoes-do-treino.md) | branch `claude/fervent-carson-w2fhii` | Concluída (PR) | 21/12/2026 |
 | Planos comerciais: lista em tabela (equivalente mensal, inscrição, link, ⋯) e modal Novo/Editar em duas colunas com a prévia da inscrição (pedido do Gustavo, 15/12) | [planos-comerciais-redesenho-15-12.md](planos-comerciais-redesenho-15-12.md) | main (PR) | Concluída | 15/12/2026 |

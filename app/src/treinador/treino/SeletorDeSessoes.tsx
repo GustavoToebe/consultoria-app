@@ -6,10 +6,10 @@ import { partesDaSessao } from '../../dominio/abasDasSessoes';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { ChipArrastavel } from '../../ui/ChipArrastavel';
 import { FaixaDeChips } from '../../ui/FaixaDeChips';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { ChipArrastavel } from './ChipArrastavel';
 import { ChipDaSessao, estilosDoChip, ICONE_DA_SESSAO } from './ChipDaSessao';
 
 interface Props {
@@ -21,8 +21,8 @@ interface Props {
   /** "+ Sessão" no fim; sem ele (a visualização do treino, Frente 4) a faixa só troca de sessão. */
   aoAdicionar?: () => void;
   /**
-   * Arrastar o chip para reordenar (21/12); sem ele (a visualização) não há arraste. Devolve o Desfazer do aviso. O teclado
-   * e o leitor de tela usam o "Mover sessão para antes/depois" do ⋯ da sessão.
+   * Arrastar o chip para reordenar (21/12), pela alça ⠿ dele ou por ele inteiro (22/12); sem ele (a visualização) não há
+   * alça nem arraste. Devolve o Desfazer do aviso.
    */
   aoMover?: (de: number, para: number) => () => void;
 }
@@ -47,12 +47,12 @@ export function SeletorDeSessoes({ sessoes, selecionada, comProblema, aoSelecion
           const chip = (
             <ChipDaSessao papel="tab" Icone={ICONE_DA_SESSAO[s.tipo] ?? Dumbbell} apoio={partes.dia} nome={partes.nome}
               // Descanso não tem contagem.
-              contagem={partes.descanso ? null : s.exercicios.length} apagado={partes.descanso} ativo={s.uid === selecionada} erro={erro}
+              contagem={partes.descanso ? null : s.exercicios.length} apagado={partes.descanso} ativo={s.uid === selecionada} erro={erro} comAlca={arraste.ativo}
               rotuloAcessivel={`${partes.rotuloAcessivel}${erro ? ', precisa corrigir' : ''}`}
               // Soltar depois de arrastar não vale também como clique.
               aoTocar={() => { if (!arraste.arrastouHaPouco()) aoSelecionar(s.uid); }} />
           );
-          return <ChipArrastavel key={s.uid} arraste={arraste} indice={i}>{chip}</ChipArrastavel>;
+          return <ChipArrastavel key={s.uid} arraste={arraste} indice={i} aberta={s.uid === selecionada}>{chip}</ChipArrastavel>;
         })}
         {aoAdicionar ? <Pressable
           accessibilityRole="button"
