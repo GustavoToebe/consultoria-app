@@ -28,6 +28,14 @@ class AvisoDePrivacidadeDaIaTest {
     }
 
     @Test
+    void secaoCincoDizOQueOAssistenteEnviaAoProvedorDeIa() {
+        assertThat(aviso())
+                .contains("Assistente por inteligência artificial")
+                .contains("o objetivo e as observações")
+                .contains("apagadas depois de 90 dias");
+    }
+
+    @Test
     void notaDoAdvogadoNaoVazaParaOTextoDoAluno() {
         assertThat(aviso()).doesNotContain("REVISAR COM ADVOGADO");
     }
