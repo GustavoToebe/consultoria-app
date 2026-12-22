@@ -11,8 +11,8 @@ import { novoUid } from './uid';
 /** Os mesmos tetos da API (`ExameDtos`, `RegrasDoExame`). */
 export const LIMITES_DO_EXAME = {
   marcadores: 80, nome: 120, valor: 40, unidade: 30, faixa: 80, laboratorio: 120,
-  /** A API recusa mais de 1 MiB (limite global do corpo); com folga para o envelope do multipart. */
-  arquivoBytes: 1_000_000,
+  /** O original (PDF ou JPEG): a API recusa mais de 10 MiB (`RegrasDoExame.ARQUIVO_BYTES_MAXIMO`); o multipart tem folga para o envelope. */
+  arquivoBytes: 10 * 1024 * 1024,
   /** Menor data aceita (a mesma da API). */
   dataMinima: '1990-01-01',
 } as const;
@@ -194,11 +194,13 @@ export const AVISOS_DA_LEITURA_POR_IA = [
   'Valores que o provedor não conseguir ler ficam em branco: o app nunca inventa um número.',
 ] as const;
 
-export const MENSAGEM_DO_PDF_GRANDE = 'O PDF passa de 1 MB. Envie uma foto do laudo ou um PDF menor.';
+export const MENSAGEM_DO_PDF_GRANDE = 'O arquivo passa de 10 MB. Envie um PDF menor ou uma foto do laudo.';
+/** A foto já foi reduzida e ainda assim não coube. */
+export const MENSAGEM_DA_FOTO_GRANDE = 'O arquivo passa de 10 MB mesmo depois de reduzido. Escolha outro.';
 export const MENSAGEM_DO_ARQUIVO_NAO_PDF = 'Escolha um arquivo PDF.';
 
 /**
- * O PDF escolhido, antes de enviar: o tamanho (a API recusa mais de 1 MiB) e os primeiros bytes `%PDF-` (a API confere de novo
+ * O PDF escolhido, antes de enviar: o tamanho (a API recusa mais de 10 MiB) e os primeiros bytes `%PDF-` (a API confere de novo
  * pela assinatura, nunca pelo nome). `null` = pode enviar. `tamanho` desconhecido não trava: a API decide.
  */
 export function erroDoPdfDoExame({ tamanho, inicio }: { tamanho: number | null; inicio: Uint8Array | null }): string | null {

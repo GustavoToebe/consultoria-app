@@ -84,7 +84,7 @@ describe('montar a matriz a partir do catálogo da API', () => {
 
   it('selo em todo recurso sensível, inclusive "Dados sensíveis" (11/12: a mesma regra da Privacidade)', () => {
     const comSelo = matriz.flatMap((s) => s.linhas.filter((l) => l.sensivel).map((l) => l.recurso));
-    expect(comSelo).toEqual(['Dados sensíveis', 'Privacidade', 'Exames de sangue', 'Check-in', 'Anamnese', 'Fotos antigas', 'Medicação e ergogênicos', 'Financeiro', 'WhatsApp', 'Contratos', 'Satisfação']);
+    expect(comSelo).toEqual(['Dados sensíveis', 'Privacidade', 'Exames de sangue', 'Check-in', 'Anamnese', 'Fotos antigas', 'Medicação e ergogênicos', 'Financeiro', 'WhatsApp', 'Contratos', 'Satisfação', 'Assistente de IA']);
     expect(linha('Cadastro').sensivel).toBe(false);
   });
 
@@ -182,7 +182,7 @@ describe('resumo vivo, filtro e alteração', () => {
     expect(recursos('medicacao')).toEqual(['Medicação e ergogênicos']);
     expect(recursos('link de inscri')).toEqual(['Interessados']);
     expect(recursos('anonimizar')).toEqual(['Privacidade']);
-    expect(recursos('dado sensivel')).toEqual(['Dados sensíveis', 'Privacidade', 'Exames de sangue', 'Check-in', 'Anamnese', 'Fotos antigas', 'Medicação e ergogênicos', 'Financeiro', 'WhatsApp', 'Contratos', 'Satisfação']);
+    expect(recursos('dado sensivel')).toEqual(['Dados sensíveis', 'Privacidade', 'Exames de sangue', 'Check-in', 'Anamnese', 'Fotos antigas', 'Medicação e ergogênicos', 'Financeiro', 'WhatsApp', 'Contratos', 'Satisfação', 'Assistente de IA']);
     expect(recursos('planos')).toEqual(expect.arrayContaining(['Pastas', 'Treino', 'Dieta', 'Financeiro']));
     expect(filtrarMatriz(matriz, 'medicacao')[0].codigos).toHaveLength(10);
     expect(filtrarMatriz(matriz, 'nada disso')).toEqual([]);

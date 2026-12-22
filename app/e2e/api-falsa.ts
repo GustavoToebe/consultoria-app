@@ -131,6 +131,9 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /tags-de-alunos': { corpo: [] },
     // Novidades do painel: todas as fictícias já vistas (sem janela de entrada e sem selo no menu); o `e2e/novidades.spec.ts` troca.
     'GET /novidades/estado': { corpo: { vistas: NOVIDADES_FICTICIAS.map((n) => n.id), adiadoHoje: false } },
+    // Sino (N4/N5): nada por ler e lista vazia nos testes que não conferem isso (`e2e/sino-*.spec.ts` trocam).
+    'GET /notificacoes/contagem': { corpo: { naoLidas: 0 } },
+    'GET /notificacoes': { corpo: { itens: [], naoLidas: 0, novidades: null } },
     'PUT /alunos/{id}/tags': { corpo: [] },
     // Overtraining Pay do aluno: cartão pela página de pagamento do Asaas (nunca formulário no app); URL https fictícia.
     'POST /aluno/financeiro/cobrancas/{id}/overtraining-pay/fatura': { corpo: { url: 'https://pagamento.asaas.exemplo.invalid/i/fatura-ficticia' } },
