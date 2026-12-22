@@ -3,8 +3,8 @@ import type { ConteudoTreino, Exercicio, Receita, Sessao } from '../src/api/tipo
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
-// "Trazer treino de arquivo" no editor (A3 do bloco 7): o arquivo passa pela leitura da importação assistida numa sessão
-// descartável (cancelada no fim), a folha mostra o que foi lido e só "Trazer para o editor" mexe no rascunho (com Desfazer).
+// "Trazer pronto" do treino com arquivo (A3 do bloco 7; janela única em 22/12): o arquivo passa pela leitura da importação
+// assistida numa sessão descartável (cancelada no fim), a conferência mostra o que foi lido e só "Trazer para o editor" mexe no rascunho (com Desfazer).
 // Dados fictícios, API simulada: quem lê o arquivo é a API falsa.
 const ID_PLANO = 'm0000000-0000-4000-8000-000000000a70';
 const SESSAO_ID = 's0000000-0000-4000-8000-000000000a71';
@@ -63,8 +63,8 @@ async function abrir(page: Page, { largura, pessoas = 1, permissoes = [] as stri
 }
 
 const escolher = async (page: Page) => {
-  const folha = page.getByRole('dialog', { name: 'Trazer treino de arquivo' });
-  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher o arquivo' }).click()]);
+  const folha = page.getByRole('dialog', { name: 'Trazer treino pronto' });
+  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher arquivo' }).click()]);
   await seletor.setFiles({ name: 'treino-ficticio.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 fictício') });
   return folha;
 };
@@ -72,21 +72,23 @@ const escolher = async (page: Page) => {
 for (const largura of [390, 1280]) {
   test(`enviar o arquivo, ver o que foi lido, trazer para o editor e desfazer; a sessão é apagada (${largura}px)`, async ({ page }) => {
     const { api, canceladas } = await abrir(page, { largura });
-    await page.getByRole('button', { name: 'Enviar arquivo', exact: true }).click();
-    const folha = page.getByRole('dialog', { name: 'Trazer treino de arquivo' });
-    await expect(folha.getByRole('button', { name: 'Trazer para o editor' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Trazer pronto', exact: true }).first().click();
+    const folha = page.getByRole('dialog', { name: 'Trazer treino pronto' });
+    await expect(folha.getByRole('radio', { name: 'Arquivo', exact: true })).toBeChecked();
 
+    // Lido, passa sozinho à conferência.
     await escolher(page);
-    await expect(folha.getByText('1 divisão · 1 exercício · 1 série pronta', { exact: true })).toBeVisible();
+    await expect(folha.getByRole('heading', { name: 'Achamos 1 sessão · 1 exercício', exact: true })).toBeVisible();
     await expect(folha.getByText('Texto cortado na leitura.')).toBeVisible();
     expect(canceladas).toEqual([SESSAO_ID]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // Nada mudou no plano nem foi gravado antes de trazer.
     expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
 
+    await folha.getByRole('button', { name: 'Continuar', exact: true }).click();
     await folha.getByRole('button', { name: 'Trazer para o editor' }).click();
     await expect(page.getByText('1 sessão', { exact: true })).toBeVisible();
-    const desfazer = page.getByRole('button', { name: 'Desfazer: Treino de arquivo trazido para o editor', exact: true });
+    const desfazer = page.getByRole('button', { name: 'Desfazer: Treino trazido: 1 sessão · 1 exercício', exact: true });
     await expect(desfazer).toBeVisible();
     await desfazer.click();
     await expect(page.getByText('1 sessão', { exact: true })).toHaveCount(0);
@@ -97,9 +99,9 @@ for (const largura of [390, 1280]) {
 
 test('arquivo com mais de uma pessoa é recusado, não traz nada e a sessão também é apagada', async ({ page }) => {
   const { canceladas } = await abrir(page, { largura: 1280, pessoas: 2 });
-  await page.getByRole('button', { name: 'Enviar arquivo', exact: true }).click();
+  await page.getByRole('button', { name: 'Trazer pronto', exact: true }).first().click();
   const folha = await escolher(page);
   await expect(folha.getByText(/mais de uma pessoa\. Use a importação assistida/)).toBeVisible();
-  await expect(folha.getByRole('button', { name: 'Trazer para o editor' })).toBeDisabled();
+  await expect(folha.getByRole('button', { name: 'Conferir', exact: true })).toHaveCount(0);
   expect(canceladas).toEqual([SESSAO_ID]);
 });

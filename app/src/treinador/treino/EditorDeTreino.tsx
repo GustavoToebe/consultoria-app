@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { FileText, FileUp, NotebookTabs, Pencil } from 'lucide-react-native';
+import { Import, NotebookTabs, Pencil } from 'lucide-react-native';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -32,9 +32,10 @@ import {
   substituir,
   trocaApagaSeries,
 } from '../../dominio/editorTreino';
-import { textoDoResumo, trazerParaOEditor } from '../../dominio/importarTreinoDeTexto';
+import { modoDeTrazer, textoDoResumo, trazerParaOEditor } from '../../dominio/importarTreinoDeTexto';
 import { proximaSelecao, serieDoProblema } from '../../dominio/inspetorDoTreino';
 import { destinosDoMover, moverParaOutraSessao } from '../../dominio/moverParaOutraSessao';
+import type { AbaDaOrigem } from '../../dominio/trazerPronto';
 import { moverPara, reordenarPorPassos } from '../../dominio/reordenar';
 import { validarTreino } from '../../dominio/validacaoDoTreino';
 import { resumoDoTreino } from '../../dominio/volumeDoTreino';
@@ -58,8 +59,7 @@ import { FolhaBiblioteca } from '../../treinador/treino/FolhaBiblioteca';
 import { FolhaAdicionarNaBiblioteca, type AoVincularNaBiblioteca } from './FolhaAdicionarNaBiblioteca';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { FolhaCriarGrupo } from '../../treinador/treino/FolhaCriarGrupo';
-import { FolhaImportarDeTexto } from '../../treinador/treino/FolhaImportarDeTexto';
-import { FolhaTreinoDeArquivo } from '../../treinador/treino/FolhaTreinoDeArquivo';
+import { FolhaTrazerTreino } from '../../treinador/treino/FolhaTrazerTreino';
 import { criarGrupoPronto, dicaDoGrupo, motivoSemGrupo, vizinhosQuePodemEntrar } from '../../treinador/treino/acoesDeGrupo';
 import { juntarProblemas, problemasDoExercicio, problemasDoGrupo } from '../../treinador/treino/problemasDaSessao';
 import { ALVO_TOQUE, espaco, LARGURA_EDITOR } from '../../tema/tokens';
@@ -98,7 +98,7 @@ import { SeletorDeSessoes } from './SeletorDeSessoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { BlocoAdicionar } from '../plano/BlocoAdicionar';
+import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { CHAVE_DOS_EXERCICIOS, useResumoNaSessao } from '../plano/cacheDosPlanos';
 import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando, useEstadoDaAba } from '../plano/MolduraDoEditor';
@@ -166,15 +166,13 @@ const semEfeito = () => undefined;
 export default function EditorDeTreino({ modelo = false, unica = false, receita, leitura }: { modelo?: boolean; unica?: boolean; receita?: Receita; leitura?: LeituraDoTreino }) {
   const { id, colar } = useLocalSearchParams<{ id: string; colar?: string }>();
   const { avisar } = useAviso();
-  // "Colar treino (Docs / PDF)": a Folha abre pelo botão ou, vinda do atalho da Importação, já na chegada (`?colar=1`,
-  // consumido ao abrir para o voltar não ter passo sobrando).
-  const [colando, setColando] = useState(false);
-  // "Trazer treino de arquivo" (A3 do bloco 7): PDF, Word ou foto lidos pela importação assistida; entra pelo mesmo caminho do colar.
-  const [enviandoArquivo, setEnviandoArquivo] = useState(false);
+  // "Trazer pronto" (22/12): a janela abre pelo botão ou, vinda do atalho da Importação, já na chegada e em "Colar texto"
+  // (`?colar=1`, consumido ao abrir para o voltar não ter passo sobrando).
+  const [trazendo, setTrazendo] = useState<AbaDaOrigem | null>(null);
   useEffect(() => {
     if (colar !== '1') return;
     let vivo = true;
-    void Promise.resolve().then(() => { if (!vivo) return; setColando(true); router.setParams({ colar: undefined }); });
+    void Promise.resolve().then(() => { if (!vivo) return; setTrazendo('texto'); router.setParams({ colar: undefined }); });
     return () => { vivo = false; };
   }, [colar]);
   // O histórico do editor dá nome a cada alteração pela diferença (R1128-C08): "Desfazer: Tipo da série trocado".
@@ -550,25 +548,23 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
     aoAdicionarNaBiblioteca: podeAdicionar && foraDaBiblioteca(e) ? () => setFolha({ tipo: 'adicionarBiblioteca', exercicios: [e] }) : undefined,
   });
 
-  // Traz as divisões lidas (do texto colado ou de um arquivo) para o rascunho; o Desfazer do editor volta atrás.
-  const trazerSessoes = (lidas: Sessao[], origem: 'colado' | 'de arquivo' = 'colado') => {
+  // Traz as sessões conferidas para o rascunho (`trazerParaOEditor`: vira o conteúdo do vazio ou entra no fim); o aviso traz o Desfazer.
+  const trazerSessoes = (lidas: Sessao[]) => {
+    setTrazendo(null);
     if (lidas.length === 0) return;
-    // Dia de treino tem uma sessão só: a lida troca a do plano. No resto, substitui o plano vazio ou acrescenta ao fim.
-    const total = { divisoes: lidas.length, exercicios: lidas.reduce((s, x) => s + x.exercicios.length, 0), series: lidas.reduce((s, x) => s + x.exercicios.reduce((n, e) => n + e.series.length, 0), 0) };
-    comDesfazer(`Treino ${origem} trazido para o editor.`, (a) => (unica ? { ...a, sessoes: lidas.slice(0, 1) } : trazerParaOEditor(a, lidas)));
+    comDesfazerNoAviso(`Treino trazido: ${textoDoResumo({ sessoes: lidas.length, exercicios: lidas.reduce((n, s) => n + s.exercicios.length, 0) })}.`, (a) => trazerParaOEditor(a, lidas, unica));
     setGrupoEscolhidoUid(null);
     setExercicioSelecionadoUid(null);
-    setSelecionadaUid(lidas[0].uid);
-    avisar(`Treino trazido: ${textoDoResumo({ ...total, semBiblioteca: 0, semSeries: 0 })}. Confira e salve o rascunho.`, 'sucesso');
+    // No dia de treino já montado os exercícios entram na sessão que está aberta.
+    if (!unica || modoDeTrazer(c) === 'SUBSTITUIR') setSelecionadaUid(lidas[0].uid);
   };
 
-  // Fica visível com o plano vazio e no dia de treino (sem cabeçalho de sessões): é por onde o treino colado entra.
-  // Neutro (25/11): o destaque da área fica só no "Adicionar exercício".
-  const botaoDeColar = <Botao rotulo="Colar treino (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setColando(true)} style={{ alignSelf: 'center' }} />;
-  // A leitura de arquivo usa as rotas da importação assistida (`ALUNO_ALTERAR` no servidor), por isso a mesma permissão aqui.
-  const podeEnviarArquivo = migracaoAssistidaHabilitada && pode('ALUNO_ALTERAR');
-  const botaoDeArquivo = podeEnviarArquivo ? <Botao rotulo="Enviar arquivo" tipo="secundario" Icone={FileUp} aoTocar={() => setEnviandoArquivo(true)} style={{ alignSelf: 'center' }} /> : null;
-  // Simples · Avançado (03/12, item 2.5): na linha "Sessões" (ou na do "Colar treino" no dia de treino), sem faixa própria.
+  // Fica visível com o plano vazio e no dia de treino (sem cabeçalho de sessões). Neutro (25/11): o destaque da área fica só no
+  // "Adicionar exercício". Sem nenhum exercício no plano, aparece também no centro, como mais um jeito de começar.
+  const abrirTrazerPronto = () => setTrazendo('arquivo');
+  const botaoTrazerPronto = <Botao rotulo="Trazer pronto" tipo="secundario" Icone={Import} aoTocar={abrirTrazerPronto} style={{ alignSelf: 'center' }} />;
+  const trazerNoVazio = modoDeTrazer(c) === 'SUBSTITUIR' ? abrirTrazerPronto : undefined;
+  // Simples · Avançado (03/12, item 2.5): na linha "Sessões" (ou na do "Trazer pronto" no dia de treino), sem faixa própria.
   const seletorDoModo = <SegmentoDoModo modo={modo} aoMudar={mudarModo} conteudo={c} config={config} aoMudarDica={setDicaDoModo} />;
 
   const titulo = modelo ? tituloDoModelo(unica ? 'SESSAO_TREINO' : 'PLANO_TREINO') : tituloDoPlanoDoAluno('treino', nomeDoAluno);
@@ -641,7 +637,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       {unica ? null : (
         <View style={[estilos.grupo, dicaDoModo ? estilos.porCima : null]}>
           {/* As pendências moram no botão da validação do topo (plano do aluno e modelo, 10/12). */}
-          <ContadoresDoTreino {...estadoDasPendencias} conteudo={c} semPendencias antes={leitura ? undefined : seletorDoModo} porCima={dicaDoModo} acao={leitura ? undefined : <>{botaoDeColar}{botaoDeArquivo}</>} />
+          <ContadoresDoTreino {...estadoDasPendencias} conteudo={c} semPendencias antes={leitura ? undefined : seletorDoModo} porCima={dicaDoModo} acao={leitura ? undefined : botaoTrazerPronto} />
           <SeletorDeSessoes
             sessoes={c.sessoes}
             selecionada={sessaoAtual?.uid ?? null}
@@ -652,13 +648,14 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           />
         </View>
       )}
-      {unica && !leitura ? <LinhaDeAcoes style={dicaDoModo ? estilos.porCima : undefined}>{seletorDoModo}{botaoDeColar}{botaoDeArquivo}</LinhaDeAcoes> : null}
+      {unica && !leitura ? <LinhaDeAcoes style={dicaDoModo ? estilos.porCima : undefined}>{seletorDoModo}{botaoTrazerPronto}</LinhaDeAcoes> : null}
       {/* Plano novo (11/12, editor vazio até a base): o bloco tracejado que cresce até a base da janela, o mesmo da
           mobilidade e da "Monte esta sessão", com o texto e a ação de antes; a sessão se adiciona no "+ Sessão" acima. */}
       {c.sessoes.length === 0 && leitura ? <Vazio titulo="Sem sessões" texto="Este treino ainda não tem sessões." /> : null}
       {c.sessoes.length === 0 && !leitura ? (
-        <BlocoAdicionar titulo="O plano ainda não tem sessões" descricao="Adicione uma ou comece de uma semana de treino pronta." crescer={{}}>
-          {unica ? null : <Botao rotulo="Modelos prontos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setFolha({ tipo: 'modelos' })} />}
+        <BlocoAdicionar titulo="O plano ainda não tem sessões" descricao="Adicione uma, comece de uma semana de treino pronta ou traga de um arquivo ou texto." crescer={{}}>
+          <BotaoDoBloco rotulo="Trazer pronto" tipo="secundario" Icone={Import} aoTocar={abrirTrazerPronto} />
+          {unica ? null : <BotaoDoBloco rotulo="Modelos prontos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setFolha({ tipo: 'modelos' })} />}
         </BlocoAdicionar>
       ) : null}
       {sessaoAtual ? <ComColunas>{(duas, tres) => <ListaArrastavel total={sessaoAtual.exercicios.length} aoSoltar={soltarExercicio}>{(arraste) => {
@@ -771,6 +768,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
                 aoBuscar={(termo) => adicionarExercicio(indiceSelecionado, false, termo || undefined)}
                 aoNovoExercicio={adicionar.aoNovoExercicio}
                 aoNovoCardio={adicionar.aoNovoCardio}
+                aoTrazerPronto={trazerNoVazio}
                 aoUsarDiaPronto={() => setFolha({ tipo: 'diaNaSessao', indice: indiceSelecionado })}
                 aoCopiarDia={c.sessoes.some((x, i) => i !== indiceSelecionado && x.exercicios.length > 0) ? () => setFolha({ tipo: 'copiarDia', indice: indiceSelecionado }) : undefined}
               />
@@ -778,7 +776,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
               <Texto variante="suave">{sessaoAtual.tipo === 'DESCANSO' ? 'Dia de descanso, sem exercícios.' : 'Nenhum exercício nesta sessão.'}</Texto>
             ) : vazia !== 'preenchida' ? (
               // Sem exercício: o convite (ou a frase do descanso) no lugar da lista e do editor vazios.
-              <SessaoVazia estado={vazia} aoNovoExercicio={adicionar.aoNovoExercicio} aoNovoCardio={adicionar.aoNovoCardio} aoAbrirModelos={adicionar.aoAbrirModelos} />
+              <SessaoVazia estado={vazia} aoNovoExercicio={adicionar.aoNovoExercicio} aoNovoCardio={adicionar.aoNovoCardio} aoAbrirModelos={adicionar.aoAbrirModelos} aoTrazerPronto={trazerNoVazio} />
             ) : simples ? (
               <ListaSimples
                 sessao={sessaoAtual}
@@ -839,19 +837,21 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       {leitura ? null : <>
       <FolhasDoTreino folha={folha} abrir={setFolha} fechar={() => setFolha(null)} conteudo={c} config={config} modelo={modelo} unica={unica}
         planoId={id} salvar={editor.salvar} comDesfazer={comDesfazer} comDesfazerNoAviso={comDesfazerNoAviso} abrirGrupo={abrirGrupo} />
-      {colando ? (
-        <FolhaImportarDeTexto
+      {trazendo ? (
+        <FolhaTrazerTreino
           conteudo={c}
           config={config}
           biblioteca={biblioteca.dados ?? []}
           bibliotecaCarregando={biblioteca.carregando && !biblioteca.dados}
           bibliotecaIndisponivel={!!biblioteca.erro && !biblioteca.dados}
           unica={unica}
-          aoFechar={() => setColando(false)}
-          aoTrazer={(lidas) => { setColando(false); trazerSessoes(lidas); }}
+          // A leitura de arquivo usa as rotas da importação assistida (`ALUNO_ALTERAR` no servidor).
+          comArquivo={migracaoAssistidaHabilitada && pode('ALUNO_ALTERAR')}
+          comecarPeloTexto={trazendo === 'texto'}
+          aoFechar={() => setTrazendo(null)}
+          aoTrazer={trazerSessoes}
         />
       ) : null}
-      {enviandoArquivo ? <FolhaTreinoDeArquivo unica={unica} aoFechar={() => setEnviandoArquivo(false)} aoTrazer={(lidas) => { setEnviandoArquivo(false); trazerSessoes(lidas, 'de arquivo'); }} /> : null}
       <FolhaBiblioteca criarNaMontagem
         visivel={folha?.tipo === 'biblioteca'}
         multiplo={folha?.tipo === 'biblioteca' && folha.alvo.exercicio === null && !folha.alvo.cardio}

@@ -1,21 +1,24 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Platform } from 'react-native';
 
-import { formulario } from './formularioDaImportacao';
+import type { ArquivoEscolhido } from './formularioDaImportacao';
 
-const TIPOS = [
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'image/jpeg',
-  'image/png',
-];
+const PDF = 'application/pdf';
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-/** O arquivo escolhido pronto para enviar (`formulario` já montado) e se é PDF (o PDF de formato conhecido é lido sem IA). Nulo = a pessoa cancelou. */
-export async function escolherArquivoDoEditor(): Promise<{ dados: FormData; ehPdf: boolean } | null> {
-  const res = await DocumentPicker.getDocumentAsync({ type: TIPOS, multiple: false, copyToCacheDirectory: true });
+/** O arquivo do "Trazer pronto"; o PDF de formato conhecido é lido sem IA (`ehPdf`). */
+export type ArquivoDoEditor = ArquivoEscolhido & { ehPdf: boolean };
+
+const ehPdf = (nome: string, tipo: string | undefined) => tipo === PDF || nome.toLowerCase().endsWith('.pdf');
+
+/** Abre o seletor do aparelho. Nulo = a pessoa cancelou. */
+export async function escolherArquivoDoEditor(comImagem: boolean): Promise<ArquivoDoEditor | null> {
+  const res = await DocumentPicker.getDocumentAsync({ type: [PDF, DOCX, ...(comImagem ? ['image/jpeg', 'image/png'] : [])], multiple: false, copyToCacheDirectory: true });
   const asset = res.canceled ? null : res.assets?.[0];
   if (!asset) return null;
-  const tipo = asset.mimeType ?? 'application/octet-stream';
-  const parte = Platform.OS === 'web' && asset.file ? asset.file : { uri: asset.uri, name: asset.name, type: tipo };
-  return { dados: await formulario({ nome: asset.name, tamanho: asset.size, parte }), ehPdf: tipo === 'application/pdf' };
+  const parte = Platform.OS === 'web' && asset.file ? asset.file : { uri: asset.uri, name: asset.name, type: asset.mimeType ?? 'application/octet-stream' };
+  return { nome: asset.name, tamanho: asset.size, parte, ehPdf: ehPdf(asset.name, asset.mimeType) };
 }
+
+/** O arquivo solto sobre a área (só na web). */
+export const arquivoSolto = (arquivo: File): ArquivoDoEditor => ({ nome: arquivo.name, tamanho: arquivo.size, parte: arquivo, ehPdf: ehPdf(arquivo.name, arquivo.type) });
