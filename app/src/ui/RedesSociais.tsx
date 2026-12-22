@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react-native';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
 import type { RedeDaConsultoria } from '../api/tipos';
@@ -14,6 +14,7 @@ import { abrirLinkExterno } from './abrirLinkExterno';
 import { useAviso } from './Aviso';
 import { Botao } from './Botao';
 import { Campo } from './Campo';
+import { Grade } from './Grade';
 import { IconeBotao } from './IconeBotao';
 import { ICONE_DA_REDE } from './IconesDeRedes';
 import { sobre } from './sobre';
@@ -45,18 +46,23 @@ export interface PropsDaEdicao<R extends RedeDaConsultoria> {
   erros?: Partial<Record<R, string | undefined>>;
 }
 
+/** Todas as redes permitidas como campos opcionais, em grade: sem adicionar nem remover, apagar o texto tira a rede (ficha, 21/12). */
+export interface PropsDosCampos<R extends RedeDaConsultoria> extends Omit<PropsDaEdicao<R>, 'modo'> {
+  modo: 'campos';
+}
+
 /**
- * Redes sociais (26/11), peça única com dois modos. Leitura: botões redondos (círculo escuro de 40 px, 32 no `pequeno`, num
+ * Redes sociais (26/11), peça única com três modos. Leitura: botões redondos (círculo escuro de 40 px, 32 no `pequeno`, num
  * alvo de 44) com o glifo na cor da rede e um brilho suave dela; o WhatsApp primeiro, quando vem; cada um abre o link fora do
  * app pelo `abrirLinkExterno` (só https, sem token) e avisa se o sistema recusar; na web, a dica com o @ aparece no mouse e no
  * foco (Esc a dispensa). Papel de botão, como o do WhatsApp: no react-native-web um link sem `href` não responde ao Enter.
  * Edição: uma linha por rede adicionada (quadrado escuro com o glifo, campo "@usuário ou link" e "Remover <Rede>") e o
  * "Adicionar rede" (secundário), que abre um menu só com as redes que faltam (Menu Button da WAI-ARIA APG, como o "Criar"
- * da Agenda) e some quando todas foram adicionadas; a rede escolhida entra com o foco no campo.
+ * da Agenda) e some quando todas foram adicionadas; a rede escolhida entra com o foco no campo. Campos: `PropsDosCampos`.
  * O brilho é a exceção ao "sem sombra" do flat pedida pelo Gustavo em 25/11 (só nos botões de rede).
  */
-export function RedesSociais<R extends RedeDaConsultoria>(props: PropsDaLeitura | PropsDaEdicao<R>) {
-  return props.modo === 'leitura' ? <Fileira {...props} /> : <Edicao {...props} />;
+export function RedesSociais<R extends RedeDaConsultoria>(props: PropsDaLeitura | PropsDaEdicao<R> | PropsDosCampos<R>) {
+  return props.modo === 'leitura' ? <Fileira {...props} /> : props.modo === 'campos' ? <Campos {...props} /> : <Edicao {...props} />;
 }
 
 // ---- Leitura ----
@@ -165,26 +171,47 @@ function Edicao<R extends RedeDaConsultoria>({ redesPermitidas, valores, aoMudar
 
   return (
     <View style={estilos.edicao}>
-      {adicionadas.map((rede) => {
-        const nome = NOME_DA_REDE[rede];
-        return (
-          <View key={rede} style={estilos.linhaDaRede}>
-            {/* Rótulo visível alinhado ao campo; o campo tem o nome completo ("Instagram: @usuário ou link"), então este não é lido. */}
-            <Texto variante="rotulo" aria-hidden style={estilos.rotuloDaRede}>{nome}</Texto>
-            <View style={estilos.linhaDoCampo}>
-              <View style={estilos.lugarDoQuadrado}><QuadradoDaRede marca={rede} /></View>
-              <View style={estilos.campo}>
-                <Campo ref={(no) => { campos.current[rede] = no; }} rotulo={nome} rotuloOculto rotuloAcessivel={`${nome}: ${textoDoCampo(rede)}`}
-                  valor={valores[rede] ?? ''} aoMudar={(texto) => aoMudar({ ...valores, [rede]: texto })} erro={erros?.[rede]}
-                  placeholder={rede === 'site' ? 'seusite.com.br' : TEXTO_DO_CAMPO} autoCapitalize="none" autoCorrect={false} spellCheck={false} />
-              </View>
-              <IconeBotao Icone={Trash2} rotulo={`Remover ${nome}`} aoTocar={() => remover(rede)} />
-            </View>
-          </View>
-        );
-      })}
+      {adicionadas.map((rede) => (
+        <LinhaDaRede key={rede} rede={rede} ref={(no) => { campos.current[rede] = no; }} valor={valores[rede] ?? ''} erro={erros?.[rede]}
+          aoMudar={(texto) => aoMudar({ ...valores, [rede]: texto })}
+          acao={<IconeBotao Icone={Trash2} rotulo={`Remover ${NOME_DA_REDE[rede]}`} aoTocar={() => remover(rede)} />} />
+      ))}
       {disponiveis.length ? <MenuAdicionarRede botao={botao} redes={disponiveis} aoEscolher={adicionar} /> : null}
     </View>
+  );
+}
+
+/** O campo de uma rede: o rótulo, o quadrado com o glifo e o que se digita; `acao` à direita (o "Remover" da edição). */
+function LinhaDaRede({ rede, valor, aoMudar, erro, acao, ref }: {
+  rede: RedeDaConsultoria; valor: string; aoMudar: (texto: string) => void; erro?: string; acao?: ReactNode; ref?: Ref<TextInput>;
+}) {
+  const nome = NOME_DA_REDE[rede];
+  return (
+    <View style={estilos.linhaDaRede}>
+      {/* Rótulo visível alinhado ao campo; o campo tem o nome completo ("Instagram: @usuário ou link"), então este não é lido. */}
+      <Texto variante="rotulo" aria-hidden style={estilos.rotuloDaRede}>{nome}</Texto>
+      <View style={estilos.linhaDoCampo}>
+        <View style={estilos.lugarDoQuadrado}><QuadradoDaRede marca={rede} /></View>
+        <View style={estilos.campo}>
+          <Campo ref={ref} rotulo={nome} rotuloOculto rotuloAcessivel={`${nome}: ${textoDoCampo(rede)}`} valor={valor} aoMudar={aoMudar} erro={erro}
+            placeholder={rede === 'site' ? 'seusite.com.br' : TEXTO_DO_CAMPO} autoCapitalize="none" autoCorrect={false} spellCheck={false} />
+        </View>
+        {acao}
+      </View>
+    </View>
+  );
+}
+
+/** 4 colunas na tela larga, 2 na média (o link do perfil cabe no campo) e 1 no celular, pela largura da grade. */
+const colunasDosCampos = (largura: number) => (largura >= 1200 ? 4 : largura >= 560 ? 2 : 1);
+
+function Campos<R extends RedeDaConsultoria>({ redesPermitidas, valores, aoMudar, erros }: PropsDosCampos<R>) {
+  return (
+    <Grade colunas={colunasDosCampos} gap={espaco(2)} alinhar="inicio">
+      {redesPermitidas.map((rede) => (
+        <LinhaDaRede key={rede} rede={rede} valor={valores[rede] ?? ''} erro={erros?.[rede]} aoMudar={(texto) => aoMudar({ ...valores, [rede]: texto })} />
+      ))}
+    </Grade>
   );
 }
 

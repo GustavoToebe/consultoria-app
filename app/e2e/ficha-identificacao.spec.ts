@@ -8,8 +8,7 @@ import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 
 /**
- * Lote E (15/12): o cartão Identificação do formulário da ficha em grade de 2 colunas (Nome; Data de nascimento · Sexo;
- * CPF), a idade ao lado da data, o selo de dado sensível no rótulo do CPF e o cartão sem área vazia. Relógio de
+ * O cartão Identificação do formulário da ficha em grade (21/12: Nome; Data de nascimento · CPF; Sexo na largura toda), a idade ao lado da data, o selo de dado sensível no rótulo do CPF e o cartão sem área vazia. Relógio de
  * `fixarHoje` (19/10/2026, Brasília). Só dados fictícios.
  */
 const EU = { permissoes: [...ACESSO_TOTAL] };
@@ -32,7 +31,7 @@ async function abrirEdicao(page: Page, largura: number, { nascimento = '2002-06-
 const caixa = async (page: Page, rotulo: string) => (await page.getByLabel(rotulo, { exact: true }).first().boundingBox())!;
 
 for (const largura of [1280, 1920]) {
-  test(`grade de 2 colunas: data de nascimento e sexo na mesma linha, CPF à esquerda em ${largura}px`, async ({ page }) => {
+  test(`grade de 2 colunas: data de nascimento e CPF na mesma linha, sexo na largura toda em ${largura}px`, async ({ page }) => {
     await abrirEdicao(page, largura);
     // A grade decide as colunas pela largura medida dela: espera o primeiro desenho assentar.
     await expect.poll(async () => (await caixa(page, 'Data de nascimento (opcional)')).width < (await caixa(page, 'Nome')).width * 0.6).toBe(true);
@@ -40,13 +39,13 @@ for (const largura of [1280, 1920]) {
     const data = await caixa(page, 'Data de nascimento (opcional)');
     const sexo = (await page.getByRole('radiogroup', { name: 'Sexo' }).or(page.getByLabel('Sexo', { exact: true })).first().boundingBox())!;
     const cpf = await caixa(page, 'CPF (opcional)');
-    // Nome na largura toda; data e sexo lado a lado; CPF embaixo da data, na mesma coluna e sem esticar.
+    // Nome na largura toda; data e CPF lado a lado, na mesma altura e largura; sexo embaixo, na largura toda.
     expect(nome.width).toBeGreaterThan(data.width * 1.6);
-    expect(Math.abs(sexo.y - data.y)).toBeLessThan(40);
-    expect(sexo.x).toBeGreaterThan(data.x + data.width - 1);
-    expect(cpf.y).toBeGreaterThan(data.y + data.height);
-    expect(Math.abs(cpf.x - data.x)).toBeLessThan(2);
+    expect(Math.abs(cpf.y - data.y)).toBeLessThan(1);
+    expect(cpf.x).toBeGreaterThan(data.x + data.width - 1);
     expect(Math.abs(cpf.width - data.width)).toBeLessThan(2);
+    expect(sexo.y).toBeGreaterThan(data.y + data.height);
+    expect(Math.abs(sexo.width - nome.width)).toBeLessThan(2);
   });
 }
 
@@ -79,16 +78,18 @@ test('aluno sem data de nascimento: sem idade', async ({ page }) => {
   await expect(page.getByTestId('idade-do-aluno')).toHaveCount(0);
 });
 
-test('o CPF tem o selo de dado sensível no rótulo (com a explicação no ⓘ) e não tem mais o parágrafo embaixo', async ({ page }) => {
+test('dado sensível sem repetir (21/12): um selo no CPF e um no título do Objetivo, com a dica, e nenhuma frase embaixo', async ({ page }) => {
   await abrirEdicao(page, 1280);
-  await expect(page.getByText('Dado sensível', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Dado sensível' }).first()).toBeVisible();
-  await expect(page.getByText('Dado sensível: só membros com permissão de dados sensíveis veem.', { exact: true })).toHaveCount(2);
-  // As duas ocorrências são as de Objetivo e Observações (o parágrafo do CPF saiu); a da data virou a linha curta.
-  await expect(page.getByText('Para o perfil na comunidade · só a equipe vê.', { exact: true })).toBeVisible();
-  // O texto inteiro agora é a descrição do ⓘ do rótulo (fica no DOM para o leitor de tela), não um parágrafo à vista.
-  await expect(page.getByText('Ajuda a definir o perfil do aluno na comunidade. Só a equipe vê.', { exact: true }).filter({ visible: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Sobre Data de nascimento' })).toBeVisible();
+  const selos = page.getByRole('button', { name: 'Dado sensível', exact: true });
+  await expect(selos).toHaveCount(2);
+  for (const selo of await selos.all()) await expect(selo).toHaveAccessibleDescription('Só membros com permissão de dados sensíveis veem.');
+  await expect(page.getByText(/só membros com permissão de dados sensíveis veem/i).filter({ visible: true })).toHaveCount(0);
+  // O selo abre a dica no toque.
+  await selos.first().click();
+  await expect(page.getByText('Só membros com permissão de dados sensíveis veem.', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  // A data: uma frase só, sobre o que os colegas veem; a consequência no ⓘ.
+  await expect(page.getByText('Não aparece para outros alunos.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sobre Data de nascimento' })).toHaveAccessibleDescription('Menor de 18 anos, ou sem data, começa com o perfil reservado na comunidade.');
 });
 
 test('perfil sem permissão de dados sensíveis não vê o CPF (como antes)', async ({ page }) => {

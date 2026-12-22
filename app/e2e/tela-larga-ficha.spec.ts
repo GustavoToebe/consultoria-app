@@ -301,38 +301,39 @@ const TRES_COLUNAS = [
 ];
 
 /**
- * O formulário de "Editar dados" com a aba em três colunas (D4, 08/12; `dominio/colunasDaFicha.arranjoDoFormulario`): os cinco
- * cartões numa linha com a aba de `5 × 480 + 4 × 24` px ou mais (3440), senão em duas (Identificação, Contato e Redes |
- * Acompanhamento e Objetivo). Cada linha: mesmo topo e de uma borda da aba à outra (as da leitura); cada cartão na altura do
- * próprio conteúdo (15/12, 4.10: antes todos com a altura do mais alto, com até 389 px vazios por dentro). Numa linha só
- * as larguras ficam iguais com folga de poucos px (a linha divide 3:2 entre os dois grupos, e os vãos de dentro não entram na conta).
+ * O formulário de "Editar dados" com a aba em três colunas (21/12; `dominio/colunasDaFicha`): duas colunas iguais em 2560
+ * (Identificação e Contato | Acompanhamento e Objetivo) ou os quatro cartões lado a lado quando cada um cabe em 720 px (3440), e as
+ * Redes embaixo, na largura toda. De uma borda da aba à outra (as da leitura); cada cartão na altura do próprio conteúdo (15/12, 4.10).
  */
-async function formularioEmLinhas(page: Page, aba: { esquerda: number; direita: number }, cartoes = CARTOES_DO_FORMULARIO) {
-  const umaLinha = aba.direita - aba.esquerda >= 5 * 480 + 4 * 24;
-  const linhas = umaLinha ? [cartoes.flat()] : cartoes;
+async function formularioNaLargura(page: Page, aba: { esquerda: number; direita: number }, colunas = COLUNAS_DO_FORMULARIO) {
+  const emLinha = aba.direita - aba.esquerda >= 4 * 720 + 3 * 24;
   await assentado(async () => {
-    for (const linha of linhas) {
-      const caixas = await Promise.all(linha.map((t) => caixaDe(cartaoCom(page, t))));
-      for (const [k, c] of caixas.entries()) {
-        expect(Math.abs(c.y - caixas[0].y)).toBeLessThanOrEqual(1);
-        if (k) expect(Math.abs(c.x - (caixas[k - 1].x + caixas[k - 1].width) - 24)).toBeLessThanOrEqual(1);
-        // Os cinco com a mesma largura (sem o cartão do objetivo, o do acompanhamento fica com a parte dos dois).
-        if (umaLinha && caixas.length === 5) expect(Math.abs(c.width - caixas[0].width)).toBeLessThanOrEqual(6);
+    const caixas = await Promise.all(colunas.map((c) => Promise.all(c.map((t) => caixaDe(cartaoCom(page, t))))));
+    const [esquerda, direita] = caixas;
+    const redes = await caixaDe(cartaoCom(page, 'Redes sociais'));
+    if (emLinha) {
+      const todas = caixas.flat();
+      for (const [k, c] of todas.entries()) {
+        expect(Math.abs(c.y - todas[0].y)).toBeLessThanOrEqual(1);
+        if (k) expect(Math.abs(c.x - (todas[k - 1].x + todas[k - 1].width) - 24)).toBeLessThanOrEqual(1);
       }
-      const ultima = caixas[caixas.length - 1];
-      expect(Math.abs(caixas[0].x - aba.esquerda)).toBeLessThanOrEqual(1);
-      expect(Math.abs(ultima.x + ultima.width - aba.direita)).toBeLessThanOrEqual(1);
+    } else {
+      // Duas pilhas da mesma largura, com o mesmo topo.
+      expect(Math.abs(esquerda[0].y - direita[0].y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(esquerda[0].width - direita[0].width)).toBeLessThanOrEqual(2);
+      for (const pilha of caixas) for (const c of pilha) expect(Math.abs(c.x - pilha[0].x)).toBeLessThanOrEqual(1);
     }
-    if (!umaLinha) {
-      const [cima, baixo] = await Promise.all(linhas.map((l) => caixaDe(cartaoCom(page, l[0]))));
-      expect(baixo.y).toBeGreaterThan(cima.y + cima.height);
-    }
+    const ultima = direita[direita.length - 1];
+    expect(Math.abs(ultima.x + ultima.width - aba.direita)).toBeLessThanOrEqual(1);
+    for (const x of [esquerda[0].x, redes.x]) expect(Math.abs(x - aba.esquerda)).toBeLessThanOrEqual(1);
+    expect(Math.abs(redes.x + redes.width - aba.direita)).toBeLessThanOrEqual(1);
+    for (const c of caixas.flat()) expect(redes.y).toBeGreaterThan(c.y + c.height);
   });
 }
-const CARTOES_DO_FORMULARIO = [['Identificação', 'Contato e endereço', 'Redes sociais'], ['Configuração do acompanhamento', 'Objetivo e observações']];
+const COLUNAS_DO_FORMULARIO = [['Identificação', 'Contato e endereço'], ['Configuração do acompanhamento', 'Objetivo e observações']];
 
 for (const largura of [2560, 3440]) {
-  test(`${largura} px: Dados em três pilhas independentes, cada cartão até 1400 px, e a edição em linhas de cartões na largura da aba`, async ({ page }) => {
+  test(`${largura} px: Dados em três pilhas independentes, cada cartão até 1400 px, e a edição na largura da aba`, async ({ page }) => {
     const { errosDaPagina, pedidos } = await abrir(page, largura, 'ficha');
     await expect(page.getByRole('heading', { name: 'Histórico de lesões' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Anamnese', exact: true })).toBeVisible();
@@ -375,12 +376,12 @@ for (const largura of [2560, 3440]) {
     await expect(page.getByRole('table', { name: 'Lesões' })).toHaveCount(1);
     await semRolagemHorizontal(page);
 
-    // Editando (D4, 08/12): os cinco cartões do formulário em linhas que ocupam a aba, cada um na altura do conteúdo (15/12) (antes o formulário parava
+    // Editando (D4, 08/12; 21/12): o formulário ocupa a aba, cada cartão na altura do conteúdo (15/12) (antes o formulário parava
     // no teto do editor de campos, 1400, e o vão do meio seguia o da leitura; as duas conferências saíram com esse desenho).
     // Os blocos das colunas continuam montados (não buscam de novo).
     await page.getByRole('button', { name: 'Editar dados' }).click();
     await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
-    await formularioEmLinhas(page, aba);
+    await formularioNaLargura(page, aba);
     await expect(page.getByRole('heading', { name: 'Plano contratado', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Acesso ao app', exact: true })).toBeVisible();
     expect(pedidos.filter((p) => p.metodo === 'GET' && p.caminho === `/alunos/${ID}/anamneses`)).toHaveLength(1);
@@ -391,7 +392,7 @@ for (const largura of [2560, 3440]) {
 
 // Perfil sem o financeiro nem os dados sensíveis (08/12, "sem faixa vazia"): a coluna do meio das três fica vazia. Antes a aba
 // voltava às duas, que na `ultralarga` paravam em 1400 px com mais da metade da tela vazia à direita; agora são três colunas
-// iguais (`TRES_COLUNAS_SEM_O_MEIO`) de uma borda da aba à outra, com o menu aberto e recolhido, e a edição em linhas de cartões.
+// iguais (`TRES_COLUNAS_SEM_O_MEIO`) de uma borda da aba à outra, com o menu aberto e recolhido, e a edição na mesma largura.
 // As alturas são as do teste-guarda (2560×1080 e 3440×1440), e a medida dele (`medirFaixasInternas`) não acha faixa.
 for (const largura of [2560, 3440]) {
   for (const recolhido of [false, true]) {
@@ -423,8 +424,8 @@ for (const largura of [2560, 3440]) {
 
       await page.getByRole('button', { name: 'Editar dados' }).click();
       await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
-      // Sem o sensível, o formulário não tem o cartão do objetivo: quatro cartões.
-      await formularioEmLinhas(page, aba, [['Identificação', 'Contato e endereço', 'Redes sociais'], ['Configuração do acompanhamento']]);
+      // Sem o sensível, o formulário não tem o cartão do objetivo.
+      await formularioNaLargura(page, aba, [['Identificação', 'Contato e endereço'], ['Configuração do acompanhamento']]);
       await expect(page.getByRole('heading', { name: 'Acesso ao app', exact: true })).toBeVisible();
       await semRolagemHorizontal(page);
       expect(errosDaPagina).toEqual([]);

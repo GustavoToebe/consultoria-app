@@ -6,8 +6,6 @@ import { chaveDaTag, resumoDasTagsNaLinha, tagPeloNome } from '../../dominio/tag
  * acessível da linha, as sugestões do campo e as opções do filtro. Puras e testadas; candidatas a ir para o `dominio/`.
  */
 
-/** Aviso fixo (D6) do campo e da tela de gestão. */
-export const AVISO_DAS_TAGS = 'Rótulos só da equipe: o aluno não vê. Não use para saúde.';
 /** A explicação do selo de privacidade das tags na ficha (lote F). */
 export const DICA_DAS_TAGS = 'Rótulos só da equipe: o aluno não vê. Não use para dado de saúde.';
 

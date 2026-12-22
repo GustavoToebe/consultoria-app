@@ -7,7 +7,8 @@ import { ALUNO, erroApi, json, sessao, simularApi, TREINADOR } from './api-falsa
  * Endereço em grade (14/12, pedido do Gustavo: "os campos ocupam só ~2/3 do cartão, com um bloco vazio à direita"):
  * no cartão "Contato e endereço" da ficha, a grade de 4 colunas usa a largura toda (CEP 1 · Rua 3 / Número 1 · Complemento 1
  * · Bairro 2 / Cidade 3 · UF 1): as bordas direitas de Rua, Bairro e UF batem com a do conteúdo do cartão; no celular, um campo
- * por linha. A UF tem o rótulo em cima ("UF *"), não dentro do botão. Preencher um campo torna obrigatórios CEP, rua,
+ * por linha. No cartão médio (520 a 679 px, a ficha a 1280 e 1366), CEP · Rua / Número · Complemento / Bairro / Cidade · UF
+ * (22/12, para as duas colunas da edição terminarem perto). A UF tem o rótulo em cima ("UF *"), não dentro do botão. Preencher um campo torna obrigatórios CEP, rua,
  * número, cidade e UF; o endereço completo vai no PUT e volta depois de recarregar. Só dados fictícios.
  */
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
@@ -79,18 +80,22 @@ async function capturar(page: Page, nome: string) {
 }
 
 for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 1440], [3440, 1440]] as const) {
-  test(`${largura} px: largura toda do cartão (grade de 4 colunas, ou um por linha no cartão estreito); Rua, Bairro e UF na borda direita`, async ({ page }) => {
+  test(`${largura} px: largura toda do cartão (grade de 4 colunas, ou a média no cartão de 520 a 679 px); Rua, Bairro e UF na borda direita`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, altura);
     const borda = await direitaDoConteudo(page);
     // O recuo é o do cartão, não um bloco vazio: o endereço começa perto da borda esquerda (e termina perto da direita).
     expect((await caixa(cep(page))).x - (await caixa(cartao(page))).x).toBeLessThan(40);
     for (const campo of [rua(page), bairro(page), uf(page)]) expect(Math.abs((await direita(campo)) - borda)).toBeLessThanOrEqual(2);
     const [c, r, n, co, b, ci, u] = await Promise.all([cep, rua, numero, complemento, bairro, cidade, uf].map((f) => caixa(f(page))));
-    // Cartão estreito (a coluna da ficha a 1280, 1366 e 3440, menos de 680 px de conteúdo): um campo por linha, todos na
-    // largura toda. A partir de 680 (`GRADE_A_PARTIR_DE`), a grade.
+    // Cartão médio (a coluna da ficha a 1280 e 1366, de 520 a 679 px de conteúdo): quatro linhas, com o Bairro sozinho na dele.
+    // A partir de 680 (`GRADE_A_PARTIR_DE`), a grade de três linhas.
     if ((await caixa(page.getByTestId('grade-do-endereco'))).width < 680) {
-      for (const x of [r, n, co, b, ci, u]) expect([Math.abs(x.x - c.x) < 2, Math.abs(x.width - c.width) < 2]).toEqual([true, true]);
-      expect(r.y).toBeGreaterThan(c.y + c.height);
+      expect(largura).toBeLessThanOrEqual(1366);
+      for (const [x, y] of [[c, r], [n, co], [ci, u]]) expect(Math.abs(x.y - y.y)).toBeLessThan(2);
+      for (const x of [n, b, ci]) expect(Math.abs(x.x - c.x)).toBeLessThan(2);
+      expect(Math.abs((await direita(complemento(page))) - borda)).toBeLessThanOrEqual(2);
+      expect([n.y > c.y + c.height, b.y > n.y + n.height, ci.y > b.y + b.height]).toEqual([true, true, true]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(errosDaPagina).toEqual([]);
       return;
     }
