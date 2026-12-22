@@ -15,6 +15,7 @@ import {
   escolherPeriodicidade, LEMBRETES_PADRAO, LINK_DE_PAGAMENTO, PAINEL_COM_DADOS, PAINEL_VAZIO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
 } from './financeiro-falso';
 import { esperarValorInteiro } from './valor-inteiro';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * Pagamentos do aluno ao treinador: painel (com dados e vazio), filtro "Meus", lançamento de saída, baixa pela lista de
@@ -2063,6 +2064,8 @@ for (const largura of [390, 1280]) {
 
     const interruptor = page.getByRole('switch', { name: INTERRUPTOR_DE_LEMBRETES });
     await expect(interruptor).toBeChecked();
+    // Os cartões da Conta chegam em mais de um quadro e empurram o interruptor: toca só com ele parado.
+    await esperarAssentar(page, 'css:[role="switch"]');
     await interruptor.click();
     await expect(interruptor).not.toBeChecked();
     await expect.poll(() => estado.pedidosDeLembretesDoAluno).toEqual([{ receber: false }]);
