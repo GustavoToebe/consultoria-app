@@ -409,6 +409,8 @@ export interface AlterarInscricaoRequest {
 
 /** `POST /inscricoes`: cadastro à mão. Só nome e WhatsApp são obrigatórios. */
 export interface CriarInscricaoManualRequest {
+  /** UUID que nasce ao abrir a folha: tentar de novo não duplica (200 com a mesma inscrição). */
+  pedidoId: string;
   nome: string;
   whatsapp: string;
   email: string | null;

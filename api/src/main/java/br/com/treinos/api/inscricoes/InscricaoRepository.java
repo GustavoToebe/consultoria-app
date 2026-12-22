@@ -82,6 +82,8 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
 
     Optional<Inscricao> findByAlunoId(UUID alunoId);
 
+    Optional<Inscricao> findByPedidoId(UUID pedidoId);
+
     /** Inscrições da consultoria recebidas desde {@code inicio} (teto diário do link público). */
     long countByOrigemCadastroAndCriadaEmAfter(Crm.OrigemCadastro origemCadastro, Instant inicio);
 

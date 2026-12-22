@@ -187,7 +187,8 @@ public final class InscricaoDtos {
      * sessão. {@code responsavelId} ausente = quem cadastra; {@code situacaoInicial} só {@code NOVA} (padrão) ou
      * {@code EM_CONTATO}.
      */
-    public record CriarInscricaoManualRequest(@NotBlank @Size(max = 120) String nome,
+    public record CriarInscricaoManualRequest(@NotNull UUID pedidoId,
+                                              @NotBlank @Size(max = 120) String nome,
                                               @NotBlank @Size(max = 30) String whatsapp,
                                               @Email @Size(max = 254) String email,
                                               @Size(max = 200) String instagram,
@@ -456,7 +457,8 @@ public final class InscricaoDtos {
                                      OrigemInformada origemInformada, PropostaExportada proposta,
                                      UUID questionarioVersaoId, JsonNode respostas, String instagram,
                                      /** Texto de "Outro" na escolha do plano (V116): o que a pessoa escreveu é dela. */
-                                     String planoOutroTexto) {
+                                     String planoOutroTexto,
+                                     OrigemCadastro origemCadastro) {
     }
 
     /** Os termos que a consultoria propôs à pessoa (nulo sem proposta). */
