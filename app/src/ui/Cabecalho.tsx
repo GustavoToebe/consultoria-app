@@ -205,18 +205,32 @@ export function Cabecalho({ titulo, subtitulo, descricao, descricaoEmLista, tril
       ]}
     </View>
   );
+  // Com a seta na trilha (editores no PC): a trilha (com a seta) numa linha só dela, em cima; embaixo, o título com as ações
+  // centradas na primeira linha dele. A peça fixa vai para o fim da linha da trilha, como na ficha do aluno: numa coluna ao
+  // lado do título ela tirava 52 px das ações, e em 1280 o "Publicar" descia sozinho para outra linha (22/12).
+  if (setaPequena) {
+    return (
+      <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>
+        {fixo ? (
+          <View style={[estilos.comFixo, estilos.trilhaComFixo]}>
+            <View style={estilos.antesDoFixo}>{linhaDaTrilha}</View>
+            <View style={[estilos.fixo, estilos.fixoNaTrilha]}>{fixo}</View>
+          </View>
+        ) : linhaDaTrilha}
+        {linha}
+      </View>
+    );
+  }
+  if (!fixo) return linha;
   // A peça fixa à direita, centrada na primeira linha do título; a linha (título, meio e ações) fica com o resto da largura.
   // No PC as ações ficam nessa linha, a partir do topo: aí a peça acompanha as ações, não o título.
-  const fixoComAsAcoes = !!acoes && !setaPequena && width >= LARGURA_MENU_LATERAL;
-  const comFixo = fixo ? (
+  const fixoComAsAcoes = !!acoes && width >= LARGURA_MENU_LATERAL;
+  return (
     <View style={[estilos.comFixo, balaoAberto ? estilos.porCima : null]}>
       <View style={[estilos.antesDoFixo, balaoAberto ? estilos.porCima : null]}>{linha}</View>
       <View style={[estilos.fixo, { marginTop: fixoComAsAcoes ? 0 : (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 }]}>{fixo}</View>
     </View>
-  ) : linha;
-  if (!setaPequena) return comFixo;
-  // Trilha (com a seta) numa linha só dela, em cima; embaixo, o título com as ações centradas na primeira linha dele.
-  return <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>{linhaDaTrilha}{comFixo}</View>;
+  );
 }
 
 
@@ -272,4 +286,8 @@ const estilos = StyleSheet.create({
   comFixo: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
   antesDoFixo: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   fixo: { flexShrink: 0 },
+  // Sobe o mesmo que a `trilha`, para a peça ficar no centro dos passos.
+  fixoNaTrilha: { marginTop: -espaco(1.5) },
+  // As ações sobem 6 px para centrar no título: sem este respiro elas encostavam na peça.
+  trilhaComFixo: { marginBottom: espaco(0.75) },
 });

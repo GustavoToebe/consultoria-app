@@ -4,6 +4,9 @@ import { ALUNO, erroApi, sessao, simularApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { abrirAceiteDoAluno, abrirTermosDaEquipe, COLCHETE_DE_MODELO, TERMOS, TERMOS_DO_ALUNO } from './termos-falsos';
 
+/** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
+const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|\d+ notificaç(ão não lida|ões não lidas))$/ });
+
 /*
  * Termos e privacidade em coluna de leitura (pedido de 11/12; plano `docs/planos/termos-coluna-de-leitura-11-12.md`):
  * - cabeçalho que não gruda: h1, "Versão de … · aceita por você em …", o selo "Rascunho em revisão" (só da equipe) e
@@ -85,11 +88,13 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
       await expect(pdf).toHaveCount(1);
       await expect(pdf).toBeEnabled();
       if (largura > 390) {
-        // "Baixar PDF" à direita do título, na borda direita do conjunto.
+        // "Baixar PDF" à direita do título, encostado no sino (8 px), que fecha o conjunto na borda direita.
         const caixaDoPdf = (await pdf.boundingBox())!;
         const bloco = (await page.getByTestId('bloco-dos-termos').boundingBox())!;
         expect(caixaDoPdf.x).toBeGreaterThan((await h1.boundingBox())!.x + 200);
-        expect(Math.abs(caixaDoPdf.x + caixaDoPdf.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(2);
+        const fim = (await sino(page).boundingBox())!;
+        expect(Math.abs(caixaDoPdf.x + caixaDoPdf.width + 8 - fim.x)).toBeLessThanOrEqual(2);
+        expect(Math.abs(fim.x + fim.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(2);
       }
 
       // Um documento por vez, numa coluna só de até 720 (nunca em várias colunas), com o contato montado e nenhum colchete.
