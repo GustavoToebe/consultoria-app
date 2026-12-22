@@ -27,6 +27,7 @@ import type {
   LinkDePagamento,
   MotivoRequest,
   Painel,
+  MesComCobrancas,
   PaginaCobrancas,
   PreviaDoEncerramento,
   ResumoDaSaidaDoAluno,
@@ -2981,6 +2982,11 @@ export const listarCobrancas = (
   q.set("pagina", String(filtro.pagina ?? 0));
   return requisicao<PaginaCobrancas>(`/financeiro/cobrancas?${q.toString()}`);
 };
+/** Quantas cobranças vencem em cada mês, com os filtros da lista menos o vencimento (o seletor de mês); só os meses com alguma. */
+export const mesesDasCobrancas = (filtro: FiltroDaListaDeCobrancas) =>
+  requisicao<MesComCobrancas[]>(
+    `/financeiro/cobrancas/meses?${consultaDeCobrancas({ ...filtro, de: undefined, ate: undefined }).toString()}`,
+  );
 /** CSV como texto de todas as cobranças da lista filtrada (até 5.000; acima, 422 `EXPORTACAO_GRANDE_DEMAIS`). */
 export const exportarCobrancasFiltradas = (filtro: FiltroDaListaDeCobrancas) =>
   requisicao<string>(

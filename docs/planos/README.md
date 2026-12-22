@@ -131,6 +131,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Seletor de mês com grade, atalhos e período, borda sempre inteira, e a barra de rolagem fina em todo o app (pedido do Gustavo, 22/12) | [seletor-de-mes-22-12.md](seletor-de-mes-22-12.md) | branch `seletor-de-mes-22-12` | Em andamento | 22/12/2026 |
 | Financeiro › Cobranças: o topo de filtros numa linha, com mês, situação com contagem e Exportar CSV do filtrado (pedido do Gustavo, 21/12) | [cobrancas-topo-21-12.md](cobrancas-topo-21-12.md) | branch `cobrancas-topo-21-12` | Em andamento | 21/12/2026 |
 | Interessados, mini CRM v2 (21/12): cadastro manual, velocidade no atendimento, leads esfriando e lote, indicadores, retornos na Agenda e link de pagamento pré-aceite | [interessados-crm-v2-21-12.md](interessados-crm-v2-21-12.md) | branches `interessados-manual-22-12` e `interessados-lote2-22-12` | Lotes 1 e 2 implementados (2 sem commit); lotes 3 a 5 a fazer | 22/12/2026 |
 | Arrastar o que faltava: sessões do treino (pedido do Saraiva), seções da mobilidade, variações da dieta e refeições no editor empilhado (21/12) | [arrastar-sessoes-do-treino.md](arrastar-sessoes-do-treino.md) | branch `claude/fervent-carson-w2fhii` | Concluída (PR) | 21/12/2026 |

@@ -9,6 +9,7 @@ import { escalar } from '../dominio/preferencias';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
 import { coresDoDesabilitado } from './desabilitado';
+import { DentroDoCampo } from './IconeBotao';
 import { Texto } from './Texto';
 
 interface Props extends Omit<TextInputProps, 'style' | 'onChangeText' | 'value'> {
@@ -119,7 +120,7 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
           preencher ? estilos.preencher : null,
         ]}
       />
-      {acao ? <View style={estilos.acao} onLayout={(e) => setLarguraDaAcao(Math.ceil(e.nativeEvent.layout.width))}>{acao}</View> : null}
+      {acao ? <View style={estilos.acao} onLayout={(e) => setLarguraDaAcao(Math.ceil(e.nativeEvent.layout.width))}><DentroDoCampo value>{acao}</DentroDoCampo></View> : null}
       {!acao && sufixo ? (
         <View pointerEvents="none" style={estilos.sufixo}>
           <Texto variante="suave" style={{ fontFamily: fontes.semi }} aria-hidden>{sufixo}</Texto>
