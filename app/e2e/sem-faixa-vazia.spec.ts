@@ -11,6 +11,7 @@ import { invadeAMargem } from './sem-faixa-vazia/margens';
 import { cortaNaBorda } from './sem-faixa-vazia/sem-rolagem-horizontal';
 import { medirAteABase } from './sem-faixa-vazia/base-da-janela';
 import { dicasForaDaJanela } from './sem-faixa-vazia/dicas-na-janela';
+import { medirRolagemInterna } from './sem-faixa-vazia/rolagem-interna';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 
@@ -151,6 +152,8 @@ for (const rota of ROTAS_DO_PAINEL) {
           const texto = `menu ${menu}: coluna de ${c.largura} px a ${c.esquerda} px da esquerda da área acaba ${c.sobra} px antes da base de ${c.conteiner}`;
           falhas.push(texto);
         }
+        // Sexta medida (15/12): caixa que rola por dentro acabando antes da base da janela (`rolagem-interna.ts`).
+        if (rota.excecao === undefined) for (const r of await medirRolagemInterna(pagina)) falhas.push(`menu ${menu}: ${r}`);
         const limiteDoVazio = rota.arquivo === 'treinador/alunos/[id]'
           ? VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA : VAZIO_INTERNO_TAMBEM[rota.nome];
         if (limiteDoVazio !== undefined) {

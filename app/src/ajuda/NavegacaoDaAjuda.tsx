@@ -38,7 +38,8 @@ export function useColunaLateral(ref: RefObject<View | null>, teto?: number): { 
   return {
     coluna: { position: 'sticky', top: TOPO_DO_FIXO, height } as unknown as ViewStyle,
     lista: { overflowY: 'auto' } as unknown as ViewStyle,
-    barra: { dataSet: { rolagemFina: clara ? 'clara' : 'tema' } },
+    // `colunaQueGruda`: o guarda de rolagem interna (e2e) não cobra a lista que termina junto com o centro por decisão de 11/12.
+    barra: { dataSet: { rolagemFina: clara ? 'clara' : 'tema', colunaQueGruda: 'sim' } },
   };
 }
 
