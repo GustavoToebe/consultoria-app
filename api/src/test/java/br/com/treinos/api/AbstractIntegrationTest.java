@@ -14,7 +14,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @SpringBootTest
 @ActiveProfiles("test")
-@Import(EmailDeTeste.class)
+@Import({EmailDeTeste.class, br.com.treinos.api.agente.ProvedorDoAgenteDeTeste.class})
 public abstract class AbstractIntegrationTest {
 
     // Banco só de teste: sem durabilidade (fsync, commit síncrono e full_page_writes desligados) e dados em memória

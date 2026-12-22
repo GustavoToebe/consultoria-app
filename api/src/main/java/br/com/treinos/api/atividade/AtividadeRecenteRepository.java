@@ -31,7 +31,7 @@ interface AtividadeRecenteRepository extends Repository<Atualizacao, UUID> {
 
     /** Sessão concluída (não reaberta): o instante em que o servidor gravou a última mudança (a conclusão), não o do aparelho. */
     @Query("select new br.com.treinos.api.atividade.AtividadeRecenteRepository$Fato(s.id, s.atualizadoEm) from SessaoConcluida s "
-            + "where s.alunoId = :alunoId and s.situacao = 'ACEITO' and s.concluida = true order by s.atualizadoEm desc, s.id desc")
+            + "where s.alunoId = :alunoId and s.situacao = 'ACEITO' and s.concluida = true and s.soGuia = false order by s.atualizadoEm desc, s.id desc")
     List<Fato> treinosConcluidos(UUID alunoId, Pageable limite);
 
     @Query("select new br.com.treinos.api.atividade.AtividadeRecenteRepository$FatoDePlano(v.id, v.publicadoEm, p.pastaId) "

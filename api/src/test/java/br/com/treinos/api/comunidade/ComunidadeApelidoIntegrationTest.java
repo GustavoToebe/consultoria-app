@@ -397,6 +397,7 @@ class ComunidadeApelidoIntegrationTest extends AbstractIntegrationTest {
         sessao.put("resultado", "COMPLETA");
         sessao.put("duracaoSegundos", 3000);
         sessao.put("alteradoNoAparelhoEm", Instant.now().toString());
+        api.marcarSerie(aluno, versao, treino, hoje);
         api.post("/aluno/sessoes-concluidas", aluno, Map.of("registros", List.of(sessao)), 200);
     }
 }

@@ -78,6 +78,7 @@ class PerfilDoAlunoIntegrationTest extends AbstractIntegrationTest {
         sessao.put("resultado", "COMPLETA");
         sessao.put("duracaoSegundos", 3000);
         sessao.put("alteradoNoAparelhoEm", Instant.now().toString());
+        api.marcarSerie(login, versao, treino, LocalDate.now(Fuso.BRASILIA));
         api.post("/aluno/sessoes-concluidas", login, Map.of("registros", List.of(sessao)), 200);
     }
 

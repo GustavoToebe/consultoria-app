@@ -47,12 +47,13 @@ public final class SessaoConcluidaDtos {
      * algum exercício desta sessão e dia (vale mesmo sem {@code ALUNO_SENSIVEL_LER}: o texto é que fica nulo); {@code midias} =
      * quantas fotos e vídeos já estão {@code OK}. {@code restrito} = quem lê é da equipe sem {@code ALUNO_SENSIVEL_LER}: o
      * comentário, o esforço e as mídias (contagem zero) não vêm, e a nota fica só no {@code comNota}; nome, data, duração e o
-     * resultado continuam. Sempre falso para o aluno.
+     * resultado continuam. Sempre falso para o aluno. {@code soGuia} = conclusão só de guia sem série: aparece concluída, mas
+     * não conta como treino com carga (o app a tira da frequência).
      */
     public record SessaoConcluidaLinha(UUID id, UUID planoVersaoId, UUID sessaoUid, String sessaoNome, LocalDate data,
                                        boolean concluida, String resultado, Integer duracaoSegundos, String nome,
                                        Instant inicioEm, Integer esforco, String comentario, boolean comNota, int midias,
-                                       Instant vistoEm, boolean restrito) {
+                                       Instant vistoEm, boolean restrito, boolean soGuia) {
         @Override
         public String toString() {
             return "SessaoConcluidaLinha[planoVersaoId=" + planoVersaoId + ", sessaoUid=" + sessaoUid + ", data=" + data + "]";

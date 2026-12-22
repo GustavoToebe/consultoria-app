@@ -18,6 +18,10 @@ describe('constanciaDeTreinos', () => {
     expect(constancia([])).toEqual({ semanasSeguidas: 0, treinouNestaSemana: false });
   });
 
+  it('só-guia não conta', () => {
+    expect(constanciaDeTreinos([conclusao('2026-11-10', { soGuia: true })], HOJE)).toEqual({ semanasSeguidas: 0, treinouNestaSemana: false });
+  });
+
   it('só esta semana: 1', () => {
     expect(constancia(['2026-11-10', '2026-11-11'])).toEqual({ semanasSeguidas: 1, treinouNestaSemana: true });
   });

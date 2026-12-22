@@ -99,15 +99,18 @@ function IconeDoQueTem({ Icone, rotulo }: { Icone: LucideIcon; rotulo: string })
 
 /**
  * Linha de detalhe da lista: "● Máquina · Abdômen · Colchonete" e, no fim, os ícones de vídeo e de imagem. A mesma nas
- * abas Exercícios e Importar do catálogo (o do catálogo não tem vídeo nem imagem própria: vão nulos).
+ * abas Exercícios e Importar do catálogo (o do catálogo não tem vídeo nem imagem própria: vão nulos). `emUmaLinha` corta com
+ * reticências em vez de quebrar (o item do catálogo tem altura fixa).
  */
-export function DetalheDoExercicio({ exercicio: e }: { exercicio: Pick<Exercicio, 'modalidade' | 'grupoMuscular' | 'equipamento' | 'videoUrl' | 'imagemPropriaEm' | 'imagens'> }) {
+export function DetalheDoExercicio({ exercicio: e, emUmaLinha }: {
+  exercicio: Pick<Exercicio, 'modalidade' | 'grupoMuscular' | 'equipamento' | 'videoUrl' | 'imagemPropriaEm' | 'imagens'>; emUmaLinha?: boolean;
+}) {
   const resto = detalheDoExercicio(e);
   return (
-    <View style={estilos.detalhe}>
+    <View style={[estilos.detalhe, emUmaLinha && estilos.detalheEmUmaLinha]}>
       <View style={estilos.item}>
         <MarcaDaModalidade modalidade={e.modalidade} />
-        <Texto variante="pequeno" numerico>{resto ? `${nomeDaModalidade(e.modalidade)} · ${resto}` : nomeDaModalidade(e.modalidade)}</Texto>
+        <Texto variante="pequeno" numerico numberOfLines={emUmaLinha ? 1 : undefined} style={emUmaLinha && estilos.textoDoDetalhe}>{resto ? `${nomeDaModalidade(e.modalidade)} · ${resto}` : nomeDaModalidade(e.modalidade)}</Texto>
       </View>
       {temVideo(e) || temImagem(e) ? (
         <View style={estilos.icones}>
@@ -372,6 +375,8 @@ const estilos = StyleSheet.create({
   // Marca e nome andam juntos: o item inteiro passa para a linha de baixo, nunca se parte.
   item: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), flexShrink: 1 },
   detalhe: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
+  detalheEmUmaLinha: { flexWrap: 'nowrap' },
+  textoDoDetalhe: { flexShrink: 1 },
   icones: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   icone: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
 });

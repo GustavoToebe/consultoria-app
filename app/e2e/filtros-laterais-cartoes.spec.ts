@@ -194,7 +194,7 @@ for (const largura of [390, 1280]) {
         await etapa.getByRole('radio', { name: 'Treino C', exact: true }).click();
         await etapa.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
         await expect(botao).toHaveAccessibleName('Filtros, 1 ligado');
-        await pasta.getByRole('button', { name: 'Fechar' }).click();
+        await pasta.getByRole('button', { name: 'Fechar', exact: true }).click();
         await expect(pasta).toHaveCount(0);
         await expect(filtros(page)).toHaveAccessibleName('Filtros, nenhum ligado');
         await page.getByText('Plano 17', { exact: true }).click();

@@ -120,4 +120,10 @@ class CatalogoPermissoesTest {
                 .containsExactlyInAnyOrder("LAYOUT_ALTERAR","LAYOUT_LER");
         assertThatThrownBy(() -> CatalogoPermissoes.validar(Set.of("LAYOUT_ALTERAR"))).isInstanceOf(BadRequestException.class);
     }
+    @Test void agenteUsarEIndependenteESensivelPorGastarCredito() {
+        assertThat(CatalogoPermissoes.CATALOGO).filteredOn(p -> p.codigo().equals("AGENTE_USAR"))
+                .extracting(CatalogoPermissoes.Permissao::sensivel).containsExactly(true);
+        assertThat(CatalogoPermissoes.validar(Set.of("AGENTE_USAR"))).containsExactly("AGENTE_USAR");
+        assertThat(CatalogoPermissoes.DEPENDENCIAS).doesNotContainKey("AGENTE_USAR");
+    }
 }

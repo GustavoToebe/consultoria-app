@@ -27,6 +27,7 @@ export interface PerfilDaSessao {
   whatsappHabilitado?: boolean;
   contratosHabilitados?: boolean;
   regrasAtencaoHabilitada?: boolean;
+  agenteHabilitado?: boolean;
   cardioIntervaladoHabilitado?: boolean;
   importacaoPorImagemHabilitada?: boolean;
   /** Teste grátis em curso (`GET /eu` `emTeste`): logo, importação assistida e IA mostram o aviso e ficam desabilitadas. */
@@ -83,6 +84,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     whatsappHabilitado: eu.whatsappHabilitado,
     contratosHabilitados: eu.contratosHabilitados,
     regrasAtencaoHabilitada: eu.regrasAtencaoHabilitada,
+    agenteHabilitado: eu.agenteHabilitado,
     cardioIntervaladoHabilitado: eu.cardioIntervaladoHabilitado,
     importacaoPorImagemHabilitada: eu.importacaoPorImagemHabilitada,
     emTeste: eu.emTeste === true,

@@ -1,7 +1,7 @@
 import {
   chipsDoCatalogoDeAlimentos, chipsDoCatalogoDeExercicios, equipamentoDoCatalogo, gruposDosExercicios, naBibliotecaParaApi, passosDasInstrucoes,
-  SEM_FILTROS_DO_CATALOGO_DE_ALIMENTOS, SEM_FILTROS_DO_CATALOGO_DE_EXERCICIOS, semOFiltroDoCatalogoDeAlimentos, semOFiltroDoCatalogoDeExercicios,
-  temTracoNaLinha, textoMostrando,
+  rotuloDoImportar, SEM_FILTROS_DO_CATALOGO_DE_ALIMENTOS, SEM_FILTROS_DO_CATALOGO_DE_EXERCICIOS, semOFiltroDoCatalogoDeAlimentos, semOFiltroDoCatalogoDeExercicios,
+  temTracoNaLinha, textoDaImportacao, textoMostrando,
 } from './catalogo';
 
 describe('catálogo: exibição', () => {
@@ -9,6 +9,17 @@ describe('catálogo: exibição', () => {
     expect(textoMostrando(50, 312)).toBe('Mostrando 50 de 312. Refine a busca ou escolha um grupo para ver mais.');
     expect(textoMostrando(12, 12)).toBeNull();
     expect(textoMostrando(0, 0)).toBeNull();
+  });
+
+  it('o botão Importar só leva número com algo marcado, no singular e no plural', () => {
+    expect(rotuloDoImportar(0)).toBe('Importar selecionados');
+    expect(rotuloDoImportar(1)).toBe('Importar 1 selecionado');
+    expect(rotuloDoImportar(3)).toBe('Importar 3 selecionados');
+  });
+
+  it('o aviso da importação diz quantos entraram e quantos já estavam', () => {
+    expect(textoDaImportacao({ importados: 3, ignorados: 0 })).toBe('3 exercícios importados.');
+    expect(textoDaImportacao({ importados: 1, ignorados: 2 })).toBe('1 exercício importado, 2 já estavam na biblioteca.');
   });
 
   it('separa as instruções em passos', () => {
