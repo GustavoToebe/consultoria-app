@@ -42,9 +42,10 @@ export const nomeDoBanco = (usuarioId: string) => `treinos-${usuarioId}.db`;
  *    por refeição): aparelho que já tinha a tabela antiga a perdia a coluna `refeicoes_marcadas` e a área do aluno quebrava.
  * 10: coluna `registros` em `agua_do_dia` (as marcações do dia em JSON; nula = dia gravado antes delas, docs/planos/agua-recipientes-18-12.md).
  * 11: coluna `carga_extra` em `registro` (composição base + adicional da carga, em JSON; nula = carga simples; docs/planos/registro-e-acompanhamento-21-12.md).
- * 12: coluna `montagem` em `registro` (aparelho, ajustes e anilhas por lado, em JSON; nula = sem aparelho; mesmo plano, passo 2).
+ * 12: coluna `so_guia` em `sessao_concluida` (conclusão só-guia sem série: fora da frequência; nula = conta).
+ * 13: coluna `montagem` em `registro` (aparelho, ajustes e anilhas por lado, em JSON; nula = sem aparelho; mesmo plano, passo 2).
  */
-export const VERSAO_ESQUEMA = 12;
+export const VERSAO_ESQUEMA = 13;
 
 /**
  * Esquema local. `kv` guarda documentos que só são lidos inteiros (pacote do plano, dieta);
@@ -111,6 +112,7 @@ const ESQUEMA = `
     nome text,
     inicio_em text,
     esforco integer,
+    so_guia integer,
     alterado_em text not null,
     situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')),
     motivo text,
@@ -190,6 +192,7 @@ const COLUNAS_NOVAS: readonly { tabela: string; coluna: string; tipo: string }[]
   { tabela: 'sessao_concluida', coluna: 'nome', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'inicio_em', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'esforco', tipo: 'integer' },
+  { tabela: 'sessao_concluida', coluna: 'so_guia', tipo: 'integer' },
   { tabela: 'agua_do_dia', coluna: 'registros', tipo: 'text' },
 ];
 

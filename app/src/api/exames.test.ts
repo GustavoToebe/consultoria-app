@@ -27,25 +27,30 @@ describe('rotas dos exames de sangue', () => {
 
   it('original: bytes com o token e leitura por IA sem repetir (o laudo vai ao provedor uma vez por toque)', async () => {
     const f = examesDaEquipe('a');
-    await f.baixar('e1');
-    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/arquivo', { binario: true, aceita: 'application/pdf,image/jpeg', limiteMs: 60000 });
+    await f.baixar('e1', 'q/1');
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/arquivos/q%2F1', { binario: true, aceita: 'application/pdf,image/jpeg', limiteMs: 180000 });
     await f.lerComIa('e1');
     expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/ler', { metodo: 'POST', limiteMs: 200000, semRepetir: true });
   });
 
-  it('envio do arquivo: PUT multipart com o campo arquivo', async () => {
+  it('cada arquivo é um POST multipart com o campo arquivo e sai um a um', async () => {
     const f = examesDaEquipe('a');
     await f.anexar('e1', { nome: 'exame.pdf', tipo: 'application/pdf', parte: new Blob(['%PDF-1.7']) });
     const chamada = (requisicao as jest.Mock).mock.calls.at(-1) as [string, { metodo: string; corpoBruto: FormData; limiteMs: number }];
-    expect(chamada[0]).toBe('/alunos/a/exames/e1/arquivo');
-    expect(chamada[1].metodo).toBe('PUT');
+    expect(chamada[0]).toBe('/alunos/a/exames/e1/arquivos');
+    expect(chamada[1].metodo).toBe('POST');
     expect(chamada[1].corpoBruto.has('arquivo')).toBe(true);
+    await f.removerArquivo('e1', 'q1');
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/arquivos/q1', { metodo: 'DELETE' });
+    await f.sugestoes?.();
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/sugestoes');
   });
 
   it('aluno: nenhuma rota leva id de aluno e ele não confere', async () => {
     const f = examesDoProprioAluno;
     expect(f.daEquipe).toBe(false);
     expect(f.conferir).toBeUndefined();
+    expect(f.sugestoes).toBeUndefined();
     await f.listar();
     expect(requisicao).toHaveBeenLastCalledWith('/aluno/exames');
     await f.criar(corpo);

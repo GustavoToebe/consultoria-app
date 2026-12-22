@@ -359,6 +359,9 @@ class PainelContagensIntegrationTest extends AbstractIntegrationTest {
         r.put("duracaoSegundos", null);
         r.put("comentario", null);
         r.put("alteradoNoAparelhoEm", Instant.now().toString());
+        if (resultado != null) {
+            api.marcarSerie(a.login(), a.versaoId(), a.treino(), dia);
+        }
         JsonNode resposta = api.post("/aluno/sessoes-concluidas", a.login(), Map.of("registros", List.of(r)), 200);
         assertThat(resposta.path("resultados").get(0).path("situacao").asString()).isEqualTo("ACEITO");
     }

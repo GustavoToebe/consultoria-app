@@ -4,8 +4,8 @@ import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao } from 
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /*
- * "Trazer dieta de PDF" no editor de dieta (formato conhecido, 10/12): a folha escolhe o PDF, a API lê (aqui, de mentira),
- * a folha diz o que foi lido e o que ficou sem biblioteca, e só "Trazer para o editor" troca as refeições (com Desfazer).
+ * "Trazer pronto" da dieta com arquivo (PDF de formato conhecido, 10/12; janela única em 22/12): a API lê (aqui, de mentira), a
+ * conferência diz o que foi lido e o que ficou sem biblioteca, e só "Trazer para o editor" acrescenta as refeições (com Desfazer).
  * Só dados fictícios; o PDF enviado é um texto qualquer, porque quem lê é a API falsa.
  */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000003d1';
@@ -82,7 +82,7 @@ async function abrir(page: Page, { largura, habilitada = true, resposta, pessoas
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(refeicoes(page, 2)).toBeVisible();
-  await page.getByRole('button', { name: 'Modelos prontos', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Trazer pronto', exact: true }).click();
   return Object.assign(enviados, { sessoesCanceladas });
 }
 
@@ -90,31 +90,28 @@ async function abrir(page: Page, { largura, habilitada = true, resposta, pessoas
 const refeicoes = (page: Page, n: number) => page.getByTestId('titulo-das-refeicoes').filter({ hasText: new RegExp(`(^|\\D)${n} refeiç`) });
 
 const escolherPdf = async (page: Page) => {
-  const folha = page.getByRole('dialog', { name: 'Trazer dieta de arquivo' });
-  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher o arquivo' }).click()]);
+  const folha = page.getByRole('dialog', { name: 'Trazer dieta pronta' });
+  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher arquivo' }).click()]);
   await seletor.setFiles({ name: 'dieta-ficticia.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 fictício') });
   return folha;
 };
 
 for (const largura of [1280, 390]) {
-  test(`traz a dieta do PDF: mostra o que foi lido, troca as refeições e desfaz (${largura}px)`, async ({ page }) => {
+  test(`traz a dieta do PDF: mostra o que foi lido, acrescenta as refeições e desfaz (${largura}px)`, async ({ page }) => {
     const enviados = await abrir(page, { largura });
-    await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Trazer dieta de arquivo', exact: true }).click();
-    const folha = page.getByRole('dialog', { name: 'Trazer dieta de arquivo' });
-    await expect(folha.getByRole('button', { name: 'Trazer para o editor' })).toBeDisabled();
-
-    await escolherPdf(page);
+    const folha = await escolherPdf(page);
+    await expect(folha.getByRole('heading', { name: 'Achamos 1 refeição · 2 alimentos', exact: true })).toBeVisible();
     expect(enviados).toHaveLength(1);
-    await expect(folha.getByText('Lemos 1 refeição e 2 alimentos.', { exact: true })).toBeVisible();
-    await expect(folha.getByText(/1 alimento não está na sua biblioteca e fica sem kcal/)).toBeVisible();
+    await expect(folha.getByTestId('duvidas').getByRole('group', { name: 'Prato fictício do PDF', exact: true })).toContainText('Fora da biblioteca');
     await expect(folha.getByText('2 alimentos foram lidos como substituição (borda laranja).')).toBeVisible();
     // Nada muda no plano antes de trazer.
     await expect(refeicoes(page, 2)).toBeVisible();
 
+    await folha.getByRole('button', { name: 'Continuar', exact: true }).click();
     await folha.getByRole('button', { name: 'Trazer para o editor' }).click();
-    await expect(refeicoes(page, 1)).toBeVisible();
+    await expect(refeicoes(page, 3)).toBeVisible();
     await expect(page.getByText('Almoço do PDF').first()).toBeVisible();
-    await expect(page.getByText('Café antigo')).toHaveCount(0);
+    await expect(page.getByText('Café antigo').first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(refeicoes(page, 2)).toBeVisible();
@@ -122,35 +119,35 @@ for (const largura of [1280, 390]) {
   });
 }
 
-test('PDF de outro formato: lê pela importação assistida, mostra o que achou, troca só ao trazer e apaga a sessão', async ({ page }) => {
+test('PDF de outro formato: lê pela importação assistida, mostra o que achou, entra só ao trazer e apaga a sessão', async ({ page }) => {
   const enviados = await abrir(page, { largura: 1280, resposta: 'formato' });
-  await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Trazer dieta de arquivo', exact: true }).click();
   const folha = await escolherPdf(page);
+  await expect(folha.getByRole('heading', { name: 'Achamos 1 refeição · 2 alimentos', exact: true })).toBeVisible();
   expect(enviados).toHaveLength(1);
-  await expect(folha.getByText('Lemos 1 refeição e 2 alimentos.', { exact: true })).toBeVisible();
   await expect(folha.getByText('Texto cortado na leitura.')).toBeVisible();
   // A sessão da leitura não fica em "Importações em aberto": é cancelada assim que a leitura termina.
   expect(enviados.sessoesCanceladas).toEqual([SESSAO_ID]);
   await expect(refeicoes(page, 2)).toBeVisible();
+  await folha.getByRole('button', { name: 'Continuar', exact: true }).click();
   await folha.getByRole('button', { name: 'Trazer para o editor' }).click();
-  await expect(refeicoes(page, 1)).toBeVisible();
+  await expect(refeicoes(page, 3)).toBeVisible();
   await expect(page.getByText('Almoço do PDF').first()).toBeVisible();
 });
 
 test('arquivo com mais de uma pessoa: recusa, não traz a pessoa errada e também apaga a sessão', async ({ page }) => {
   const enviados = await abrir(page, { largura: 390, resposta: 'formato', pessoas: 2 });
-  await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Trazer dieta de arquivo', exact: true }).click();
   const folha = await escolherPdf(page);
-  await expect(folha.getByText(/mais de uma pessoa/)).toBeVisible();
-  await expect(folha.getByRole('button', { name: 'Trazer para o editor' })).toBeDisabled();
+  await expect(folha.getByText(/mais de uma pessoa\. Use a importação assistida/)).toBeVisible();
+  await expect(folha.getByRole('button', { name: 'Conferir', exact: true })).toHaveCount(0);
   expect(enviados.sessoesCanceladas).toEqual([SESSAO_ID]);
   await folha.getByRole('button', { name: 'Cancelar' }).click();
   await expect(refeicoes(page, 2)).toBeVisible();
 });
 
-test('sem a importação assistida ligada a opção não aparece', async ({ page }) => {
+test('sem a importação assistida ligada a janela é só de colar o texto', async ({ page }) => {
   await abrir(page, { largura: 1280, habilitada: false });
-  const modelos = page.getByRole('dialog', { name: 'Modelos prontos' });
-  await expect(modelos.getByRole('button', { name: 'Usar modelo de dieta', exact: true })).toBeVisible();
-  await expect(modelos.getByRole('button', { name: 'Trazer dieta de arquivo', exact: true })).toHaveCount(0);
+  const folha = page.getByRole('dialog', { name: 'Trazer dieta pronta' });
+  await expect(folha.getByRole('textbox', { name: 'Texto da dieta', exact: true })).toBeVisible();
+  await expect(folha.getByRole('radio', { name: 'Arquivo', exact: true })).toHaveCount(0);
+  await expect(folha.getByText(/provedor de IA/)).toHaveCount(0);
 });

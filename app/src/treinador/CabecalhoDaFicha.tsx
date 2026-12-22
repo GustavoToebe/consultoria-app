@@ -1,6 +1,6 @@
 import { Link, router, usePathname } from 'expo-router';
 import { ArrowLeft, Ellipsis, FileText, LogIn, Pencil, WifiOff, type LucideIcon } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { AlunoDetalhe } from '../api/tipos';
@@ -12,6 +12,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
 import { AjudaDoCabecalho } from '../ui/AjudaDoCabecalho';
+import { ContextoDoTopo } from '../ui/Cabecalho';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { IconeBotao } from '../ui/IconeBotao';
 import { Selo } from '../ui/Selo';
@@ -51,6 +52,7 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas, aoA
   const { cores } = useTema();
   const { confirmar, pendente } = useSaidaGuardada();
   const caminho = usePathname();
+  const fixo = useContext(ContextoDoTopo);
   // Com o balão aberto, cada caixa entre o ⓘ e a raiz sobe por cima da irmã que vem depois (na web toda `View` é um contexto de
   // empilhamento: o balão não passa sozinho da caixa onde mora): a linha do nome, a identidade (datas, selo e ⋯) e a linha 2 (abas).
   const [balaoAberto, setBalaoAberto] = useState(false);
@@ -89,6 +91,8 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas, aoA
           <Texto variante="suave" numberOfLines={1} style={[estilos.atual, { color: cores.texto }]}>{nome}</Texto>
         </View>
         {offline ? <View style={estilos.semConexao}><Selo texto="Sem conexão" tipo="neutro" Icone={WifiOff} /></View> : null}
+        {/* O sino no canto de cima à direita, como no `ui/Cabecalho` das outras telas do treinador (N4, 21/12). */}
+        {fixo ? <View style={offline ? null : estilos.semConexao}>{fixo}</View> : null}
       </View>
       <View style={[estilos.linha2, emLinha ? estilos.centrada : estilos.noTopo, balaoAberto && estilos.porCima]}>
         {foto}

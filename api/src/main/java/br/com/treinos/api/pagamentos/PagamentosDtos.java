@@ -380,7 +380,14 @@ public final class PagamentosDtos {
      */
     public record Totais(long totalCentavos, long pagoCentavos, long emAbertoCentavos, long vencidoCentavos, long alunosInadimplentes) { }
 
-    public record PaginaCobrancas(List<CobrancaResponse> itens, long total, int pagina, Totais totais) { }
+    /**
+     * Quantas cobranças há em cada segmento da lista, com os filtros do pedido menos a situação: {@code aReceber} = abertas (a vencer
+     * e vencidas); {@code inadimplentes} = só as vencidas (abertas com vencimento antes de hoje, Brasília); {@code pagas} = PAGA;
+     * {@code todas} = qualquer situação, canceladas incluídas.
+     */
+    public record Contagens(long aReceber, long inadimplentes, long pagas, long todas) { }
+
+    public record PaginaCobrancas(List<CobrancaResponse> itens, long total, int pagina, Totais totais, Contagens contagens) { }
 
     // ---- Cobrança avulsa ----
 

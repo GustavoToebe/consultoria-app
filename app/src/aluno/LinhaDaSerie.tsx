@@ -5,9 +5,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Configuracao, Serie } from '../api/tipos';
 import { lerMontagem, type MontagemDoAparelho } from '../dominio/aparelho';
 import { avisoDeSerieSemCarga, textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
-import { cargaDasPlacas, erroDasPlacas, foiEmPlacas, pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
+import { cargaDasPlacas, erroDasPlacas, foiEmPlacas, pesoEfetivoDaPlaca, placasDaSugestao, podeTerCargaExtra, textoDasPlacas } from '../dominio/cargaEmPlacas';
 import { avisoDeRepeticoes } from '../dominio/avisoDeRepeticoes';
 import { ehSerieDeTrabalho, seriesSeguintesDependemDesta, sobeDaAnterior, type SerieCalculada } from '../dominio/cargas';
+import { etapasDaSerie } from '../dominio/etapas';
 import { checkHabilitado, comPlacas, marcarSerie, valoresDaSerie, type EntradaDaMarcacao } from '../dominio/marcarSerie';
 import { papelDe } from '../dominio/metodologia';
 import { serieDePreparacao } from '../dominio/totaisDoTreino';
@@ -83,6 +84,7 @@ export function LinhaDaSerie({
   pesoDaPlacaKg,
   ultimaDoExercicioAnterior,
   cargaExtraAnterior,
+  modalidade,
   aparelho,
 }: {
   calculada: SerieCalculada;
@@ -120,6 +122,8 @@ export function LinhaDaSerie({
   ultimaDoExercicioAnterior?: { carga: number | null; repeticoes: number | null } | null;
   /** Montagem com carga extra que dá para repetir com um toque (a da série anterior de hoje ou a desta série da última vez). */
   cargaExtraAnterior?: CargaExtra | null;
+  /** Modalidade do exercício (a do principal no dia trocado, como as placas): "Adicionar carga extra" só em máquina. */
+  modalidade: string | null | undefined;
   /** Memória de aparelhos (`AparelhoDaSerie`): só exercício da biblioteca, e nunca na prévia. */
   aparelho?: { exercicioId: string; exercicio: string; data: string; anterior: MontagemDoAparelho | null } | null;
 }) {
@@ -162,7 +166,8 @@ export function LinhaDaSerie({
   // Carga extra: fora das placas e com campo de peso; com montagem gravada (registro ou rascunho) o bloco já abre.
   const extraAtual = lerCargaExtra(registro ? registro.cargaExtra : rascunho?.cargaExtra);
   const podeExtra = !semCampoDePeso && !emPlacasNaLinha;
-  const comExtra = podeExtra && (extraAberto || extraAtual != null);
+  const mostraExtra = podeTerCargaExtra({ modalidade, comEtapas: etapasDaSerie(calculada.serie) != null, semCampoDePeso, emPlacas: emPlacasNaLinha, montagemGravada: extraAtual != null });
+  const comExtra = mostraExtra && (extraAberto || extraAtual != null);
   const montagemAtual = lerMontagem(registro ? registro.montagem : rascunho?.montagem);
   const s = calculada.serie;
   const numero = indice + 1;
@@ -373,7 +378,7 @@ export function LinhaDaSerie({
           </View>
           {textoDoErro ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoErro}</Texto> : null}
           {podeExtra && !comExtra && !feita ? <CargasQueDaParaMontar numero={numero} calculada={calculada} aoUsar={(kg) => mudar({ carga: kg, placas: null })} /> : null}
-          {podeExtra ? (
+          {mostraExtra ? (
             <CargaExtraDaSerie numero={numero} aberto={comExtra} cargaKg={carga ?? (valores.cargaEhSugestao ? calculada.sugestao : null)} cargaExtra={extraAtual}
               anterior={lerCargaExtra(cargaExtraAnterior)} aoAbrir={() => setExtraAberto(true)} aoFechar={() => setExtraAberto(false)}
               aoMudar={(m) => mudar({ carga: m.carga, cargaExtra: m.cargaExtra, placas: null })} />

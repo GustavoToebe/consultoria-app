@@ -13,6 +13,7 @@ const mockSessoes = jest.fn<Promise<{ sessoes: Partial<SessaoConcluidaDoServidor
 let mockPodeReagir = true;
 const mockMarcar = jest.fn<Promise<void>, [string]>();
 const mockDesfazer = jest.fn<Promise<void>, [string]>();
+const mockNotas = jest.fn<Promise<{ notas: { sessaoUid: string; exercicioUid: string; data: string; texto: string | null }[] }>, [string, string, string]>();
 const mockMarcarTodas = jest.fn<Promise<{ marcadas: number }>, [string[]]>();
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
@@ -57,7 +58,10 @@ jest.mock('../treinoConcluido/FolhaTreinoConcluido', () => ({
   FolhaTreinoConcluido: ({ alunoId, sessao, aoFechar }: { alunoId: string; sessao: { id: string } | null; aoFechar: () => void }) =>
     sessao ? require('react').createElement(require('react-native').Pressable, { testID: 'ver-treino', accessibilityLabel: `${alunoId}:${sessao.id}`, onPress: aoFechar }) : null,
 }));
-jest.mock('../../api/rotas', () => ({ sessoesConcluidasDoAlunoParaTreinador: (...a: [string, string, string]) => mockSessoes(...a) }));
+jest.mock('../../api/rotas', () => ({
+  sessoesConcluidasDoAlunoParaTreinador: (...a: [string, string, string]) => mockSessoes(...a),
+  notasDeExercicioDoAlunoParaTreinador: (...a: [string, string, string]) => mockNotas(...a),
+}));
 jest.mock('../../ui/erros', () => ({ textoDoErro: () => 'Sem conexão.' }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -66,7 +70,7 @@ const HOJE = '2026-11-30';
 function aviso(id: string, alunoNome: string, criadoEm: string, extra: Partial<AvisoDeNotaNoTreino> = {}): AvisoDeNotaNoTreino {
   return {
     id, alunoId: `al-${alunoNome}`, alunoNome, exercicioNome: 'Agachamento livre', exercicioUid: `ex-${id}`, sessaoUid: 'sessao-a',
-    data: criadoEm.slice(0, 10), criadoEm, vistoEm: null, trecho: 'Senti o joelho.', texto: 'Senti o joelho.', vistoPorNome: null, ...extra,
+    data: criadoEm.slice(0, 10), criadoEm, vistoEm: null, trecho: 'Senti o joelho.', vistoPorNome: null, ...extra,
   };
 }
 const pronta = (avisos: AvisoDeNotaNoTreino[]): Fonte<AvisosDeNotaNoTreino> => ({ situacao: 'pronta', dados: { avisos } });
@@ -100,12 +104,13 @@ beforeEach(() => {
   mockMarcar.mockReset().mockResolvedValue(undefined);
   mockDesfazer.mockReset().mockResolvedValue(undefined);
   mockMarcarTodas.mockReset();
+  mockNotas.mockReset();
 });
 
 describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
   test('uma linha por nota sem "Visto", da mais nova à mais antiga, com aluno, exercício, dia e trecho', () => {
     const r = montar(pronta([
-      aviso('b1', 'Bruno', '2026-11-29T12:00:00Z', { exercicioNome: 'Supino reto', trecho: null, texto: null }),
+      aviso('b1', 'Bruno', '2026-11-29T12:00:00Z', { exercicioNome: 'Supino reto', trecho: null }),
       aviso('a1', 'Ana', '2026-11-30T12:00:00Z'),
       aviso('a2', 'Ana', '2026-11-28T12:00:00Z', { vistoEm: '2026-11-28T13:00:00Z' }),
     ]));
@@ -188,9 +193,9 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
 
   test('dor vai para a frente, com o selo "Dor"; notas do mesmo aluno no mesmo dia viram um cartão só', () => {
     const r = montar(pronta([
-      aviso('c1', 'Caio', '2026-11-30T15:00:00Z', { texto: 'Treino tranquilo', trecho: 'Treino tranquilo' }),
-      aviso('a1', 'Ana', '2026-11-30T12:00:00Z', { exercicioNome: 'Supino', texto: 'Subi a carga', trecho: 'Subi a carga' }),
-      aviso('a2', 'Ana', '2026-11-30T11:00:00Z', { exercicioNome: 'Remada', texto: 'Senti DOR no ombro', trecho: 'Senti DOR no ombro' }),
+      aviso('c1', 'Caio', '2026-11-30T15:00:00Z', { trecho: 'Treino tranquilo' }),
+      aviso('a1', 'Ana', '2026-11-30T12:00:00Z', { exercicioNome: 'Supino', trecho: 'Subi a carga' }),
+      aviso('a2', 'Ana', '2026-11-30T11:00:00Z', { exercicioNome: 'Remada', trecho: 'Senti DOR no ombro' }),
     ]));
     // Ana (com dor) antes de Caio, mesmo sendo mais antiga; as duas notas dela no mesmo cartão.
     expect(linhas(r).map((l) => l.props.accessibilityLabel)).toEqual([
@@ -200,6 +205,45 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     ]);
     expect(textos(r)).toEqual(expect.arrayContaining(['Dor', '2 notas']));
     expect(textos(r).filter((t) => t === 'Ana')).toHaveLength(1);
+  });
+
+  test('"Ver nota inteira" (só nota cortada, só no modal) busca a nota na ficha ao pedir; erro com "Tentar de novo"; sem permissão fica o trecho', async () => {
+    const inteira = `${'Senti o joelho na descida e não consegui subir a carga. '.repeat(3)}Fim.`;
+    const cortada = aviso('a1', 'Ana', '2026-11-30T12:00:00Z', { trecho: 'Senti o joelho na descida e não consegui subir a carga…' });
+    const curta = aviso('b1', 'Bruno', '2026-11-30T11:00:00Z');
+    const enchimento = [aviso('c1', 'Caio', '2026-11-30T10:00:00Z'), aviso('d1', 'Davi', '2026-11-30T09:00:00Z')];
+    const r = montar(pronta([cortada, curta, ...enchimento]), { tamanho: 1 });
+    // No cartão do painel: só o trecho, sem o botão.
+    expect(r.root.findAllByProps({ testID: 'botao-Ver nota inteira' })).toHaveLength(0);
+    Renderer.act(() => r.root.findByProps({ testID: 'ver-todas' }).props.onPress());
+    const botoes = () => r.root.findAllByProps({ testID: 'botao-Ver nota inteira' }).filter((n) => typeof n.props.onPress === 'function');
+    // A nota curta já é inteira (sem botão); nada foi buscado ainda.
+    expect(botoes()).toHaveLength(1);
+    expect(mockNotas).not.toHaveBeenCalled();
+
+    mockNotas.mockRejectedValueOnce(new Error('falhou'));
+    await tocar(botoes()[0]);
+    expect(mockNotas).toHaveBeenCalledWith('al-Ana', '2026-11-30', '2026-11-30');
+    expect(r.root.findAllByProps({ testID: 'erro' }).filter((n) => typeof n.props.onPress === 'function')).toHaveLength(1);
+
+    mockNotas.mockResolvedValueOnce({ notas: [{ sessaoUid: 'sessao-a', exercicioUid: 'ex-a1', data: '2026-11-30', texto: inteira }] });
+    await tocar(r.root.findAllByProps({ testID: 'erro' }).filter((n) => typeof n.props.onPress === 'function')[0]);
+    expect(textos(r)).toContain(`“${inteira}”`);
+
+    // Sem permissão: a ficha devolve o texto nulo; fica o trecho e a razão curta.
+    const r2 = montar(pronta([cortada, curta, ...enchimento]), { tamanho: 1 });
+    Renderer.act(() => r2.root.findByProps({ testID: 'ver-todas' }).props.onPress());
+    mockNotas.mockResolvedValueOnce({ notas: [{ sessaoUid: 'sessao-a', exercicioUid: 'ex-a1', data: '2026-11-30', texto: null }] });
+    await tocar(r2.root.findAllByProps({ testID: 'botao-Ver nota inteira' }).filter((n) => typeof n.props.onPress === 'function')[0]);
+    expect(textos(r2)).toEqual(expect.arrayContaining(['“Senti o joelho na descida e não consegui subir a carga…”', 'Sem permissão para ver a nota inteira.']));
+
+    // 403 da ficha: o mesmo (trecho e razão curta), sem alerta vermelho.
+    const r3 = montar(pronta([cortada, curta, ...enchimento]), { tamanho: 1 });
+    Renderer.act(() => r3.root.findByProps({ testID: 'ver-todas' }).props.onPress());
+    mockNotas.mockRejectedValueOnce(Object.assign(new Error('Proibido'), { status: 403 }));
+    await tocar(r3.root.findAllByProps({ testID: 'botao-Ver nota inteira' }).filter((n) => typeof n.props.onPress === 'function')[0]);
+    expect(textos(r3)).toContain('Sem permissão para ver a nota inteira.');
+    expect(r3.root.findAllByProps({ testID: 'erro' })).toHaveLength(0);
   });
 
   test('"Marcar como vista" tira a nota da lista, avisa com "Desfazer" e recarrega; o desfazer chama a API e recarrega', async () => {

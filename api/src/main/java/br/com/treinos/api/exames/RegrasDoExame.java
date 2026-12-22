@@ -16,6 +16,15 @@ public final class RegrasDoExame {
     /** Marcadores por exame e exames por aluno (teto contra abuso; um laudo comum tem de 5 a 60 linhas). */
     public static final int MARCADORES_POR_EXAME = 80;
     public static final int EXAMES_POR_ALUNO = 200;
+    /** Arquivos por exame (laudo em várias fotos). */
+    public static final int ARQUIVOS_POR_EXAME = 10;
+    /** Cada arquivo do laudo (PDF ou JPEG): 10 MiB, o mesmo teto do multipart do servidor para a rota do arquivo. */
+    public static final int ARQUIVO_BYTES_MAXIMO = 10 * 1024 * 1024;
+    /**
+     * Soma dos arquivos que vão juntos à IA. Em base64 cresce um terço e o pedido fica em memória mais de uma vez: 20 MiB cabem no
+     * contêiner de 768 MB e nos 32 MB que o provedor aceita por pedido; os 10 arquivos cheios (100 MiB) não.
+     */
+    public static final long LEITURA_BYTES_MAXIMO = 20L * 1024 * 1024;
 
     // "13,5", "13.5", "1.234,5" e "-2": só número. "<0,5", "Reagente" e "1/80" não são números e ficam sem ponto no gráfico.
     private static final Pattern COM_MILHAR = Pattern.compile("-?\\d{1,3}(\\.\\d{3})+,\\d+");

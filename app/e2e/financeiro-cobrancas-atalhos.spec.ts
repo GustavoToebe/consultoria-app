@@ -7,12 +7,12 @@ import { erroApi, json, simularApi, TREINADOR, type PedidoFalso } from './api-fa
 import { fixarHoje } from './aluno';
 import { acaoDoLote } from './barra-de-selecao';
 import { TEXTO_SEM_INADIMPLENTES } from '../src/dominio/inadimplentesPorAluno';
-import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { COBRANCA_ATRASADA, estadoFinanceiro, filtrarCobrancasFalsas, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 
 /**
- * Cobranças: atalhos e situações (30/11, `docs/planos/financeiro-cobrancas-filtros-30-11.md`). Os atalhos acima da lista
- * (A receber, o padrão; Inadimplentes, sem o mês de vencimento, com a lista por aluno no lugar da tabela (inadimplência,
- * 30/11); Pagas; Todas), as sete situações em chips no painel (sem "Ativas"), a Competência "Avulsa" no lugar do
+ * Cobranças: segmentos e situações (30/11; topo numa linha, 21/12, `docs/planos/cobrancas-topo-21-12.md`). Os segmentos
+ * (A receber, o padrão; Inadimplentes, no mês em vigor, e em todos os meses com a lista por aluno no lugar da tabela;
+ * Pagas; Todas), as quatro situações do painel que eles não cobrem, a Competência "Avulsa" no lugar do
  * traço e a fila "Enviar lembrete pelo WhatsApp" do lote, um por vez, na ordem da lista. Também o erro da API e o vazio.
  * A lista é simulada aqui como a API (ordem crescente só com A vencer e/ou Vencida; `totais.alunosInadimplentes` distintos
  * sobre o filtro inteiro). Relógio em 19/10/2026. Só dados fictícios, API simulada.
@@ -80,7 +80,7 @@ function listaComoAApi(estado: EstadoFinanceiro) {
       emAbertoCentavos: soma(validas.filter((c) => c.situacao === 'ABERTA')), vencidoCentavos: soma(vencidas),
       alunosInadimplentes: new Set(vencidas.map((c) => c.alunoId)).size,
     };
-    return json(route, { itens, total: itens.length, pagina: 0, totais });
+    return json(route, { itens, total: itens.length, pagina: 0, totais, contagens: filtrarCobrancasFalsas(estado, p).contagens });
   };
 }
 
@@ -98,7 +98,7 @@ async function abrir(page: Page, largura: number, opcoes: { cobrancas?: Cobranca
   return { ...api, estado };
 }
 
-const atalhos = (page: Page) => page.getByRole('radiogroup', { name: 'Atalhos de cobranças' });
+const atalhos = (page: Page) => page.getByRole('radiogroup', { name: 'Situação das cobranças' });
 const atalho = (page: Page, nome: string) => atalhos(page).getByRole('radio', { name: nome });
 /** O painel de filtros entra deslizando da direita: a captura espera ele encostar na borda da janela. */
 async function painelParado(page: Page) {
@@ -106,14 +106,20 @@ async function painelParado(page: Page) {
   const largura = page.viewportSize()?.width ?? 0;
   await expect.poll(async () => { const b = await painel.boundingBox(); return b ? Math.round(b.x + b.width) : Infinity; }).toBeLessThanOrEqual(largura);
 }
+/** Escolhe um item da lista do mês de vencimento. */
+async function escolherMes(page: Page, rotulo: string) {
+  await page.getByRole('button', { name: /^Mês de vencimento: .*Escolher\.$/ }).click();
+  await page.getByRole('listbox', { name: 'Mês de vencimento' }).getByRole('option', { name: rotulo, exact: true }).click();
+  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+}
 const ultimoPedido = (pedidos: PedidoFalso[]) => pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
 const nomesDaLista = (page: Page) => page.getByRole('button', { name: /^Abrir (cobrança|cobrança avulsa) de/ })
   .evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? '').replace(/^Abrir (cobrança avulsa|cobrança) de /, '')));
 
 for (const largura of [390, 1280]) {
-  test(`atalhos (${largura}px): abre em A receber; Inadimplentes ordena pelo atraso, tira o mês e mostra os alunos; Pagas e Todas; o endereço guarda`, async ({ page }) => {
+  test(`atalhos (${largura}px): abre em A receber; Inadimplentes no mês é a tabela, em todos os meses mostra os alunos; Pagas e Todas; o endereço guarda`, async ({ page }) => {
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, largura);
-    await expect(atalhos(page).getByRole('radio')).toHaveText(['A receber', 'Inadimplentes', 'Pagas', 'Todas']);
+    await expect(atalhos(page).getByRole('radio')).toHaveText(['A receber2', 'Inadimplentes1', 'Pagas2', 'Todas4']);
     await expect(atalho(page, 'A receber')).toHaveAttribute('aria-checked', 'true');
     // A receber: A vencer + Vencida do mês atual; a paga, a renegociada e as de meses anteriores ficam fora.
     expect(ultimoPedido(pedidos)?.busca.getAll('situacao')).toEqual(['A_VENCER', 'VENCIDA']);
@@ -121,22 +127,27 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Edu Teste', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel(/^Inadimplentes:/)).toHaveCount(0);
 
-    // Inadimplentes: só Vencida, sem o mês; sem outro filtro, a lista por aluno no lugar da tabela (a tabela nem é buscada).
-    const antes = pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').length;
+    // Inadimplentes: só Vencida, no mesmo mês (o número do segmento é o do mês): a tabela com a vencida de outubro.
     await atalho(page, 'Inadimplentes').click();
     await expect(atalho(page, 'Inadimplentes')).toHaveAttribute('aria-checked', 'true');
     await expect(page).toHaveURL(/situacao=VENCIDA/);
+    await expect(page).toHaveURL(/mesVencimento=2026-10/);
+    await expect.poll(() => nomesDaLista(page)).toEqual(['Bruno Teste']);
+    expect(pedidos.some((p) => p.caminho === '/financeiro/inadimplentes/por-aluno')).toBe(false);
+
+    // Em todos os meses, sem outro filtro: a lista por aluno no lugar da tabela.
+    await escolherMes(page, 'Todos os meses');
     await expect(page).not.toHaveURL(/mesVencimento/);
     await expect.poll(() => pedidos.some((p) => p.caminho === '/financeiro/inadimplentes/por-aluno')).toBe(true);
     await expect(page.getByRole('heading', { name: 'Alunos com cobrança vencida' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Abrir (cobrança|cobrança avulsa) de/ })).toHaveCount(0);
-    expect(pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').length).toBe(antes);
+    await expect(atalho(page, 'Inadimplentes')).toHaveAccessibleName('Inadimplentes, 4');
     await page.reload();
     await expect(atalho(page, 'Inadimplentes')).toHaveAttribute('aria-checked', 'true');
 
     // Pagas: a avulsa paga diz "Avulsa" na Competência (na tabela) e as pagas vêm das mais novas.
     await atalho(page, 'Pagas').click();
-    expect(ultimoPedido(pedidos)?.busca.getAll('situacao')).toEqual(['PAGA']);
+    await expect.poll(() => ultimoPedido(pedidos)?.busca.getAll('situacao')).toEqual(['PAGA']);
     await expect.poll(() => nomesDaLista(page)).toEqual(['Edu Teste', 'Gabi Teste']);
     if (largura >= 1280) await expect(page.getByRole('cell', { name: 'Avulsa', exact: true }).first()).toBeVisible();
     await expect(page.getByLabel(/^Inadimplentes:/)).toHaveCount(0);
@@ -149,22 +160,22 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`situações no painel (${largura}px): sete chips de alternar, sem "Ativas"; Renegociada vai à API e nenhum atalho fica marcado`, async ({ page }) => {
+  test(`situações no painel (${largura}px): só as quatro que o segmentado não cobre; Renegociada vai à API, vira chip e nenhum segmento fica marcado`, async ({ page }) => {
     const { pedidos, errosDaPagina } = await abrir(page, largura, { consulta: '&filtro=nenhum' });
     await expect(atalho(page, 'Todas')).toHaveAttribute('aria-checked', 'true');
     await page.getByRole('button', { name: /^Filtros,/ }).click();
     const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
     const grupo = painel.getByRole('group', { name: 'Situação' });
-    await expect(grupo.getByRole('button')).toHaveText(['A vencer', 'Vencidas', 'Pagas', 'Canceladas', 'Estornadas', 'Renegociadas', 'Contestadas']);
+    await expect(grupo.getByRole('button')).toHaveText(['Canceladas', 'Estornadas', 'Renegociadas', 'Contestadas']);
     await expect(painel.getByText('Ativas', { exact: true })).toHaveCount(0);
-    await expect(painel.getByText('Nenhuma marcada mostra todas. A vencer: ainda não venceram. Vencidas: venceram antes de hoje.')).toBeVisible();
+    await expect(painel.getByText('Marque para ver só estas, no lugar de A receber, Inadimplentes, Pagas ou Todas.')).toBeVisible();
     const renegociada = grupo.getByRole('button', { name: 'Renegociadas' });
     await expect(renegociada).toHaveAttribute('aria-pressed', 'false');
     await renegociada.click();
     await expect(renegociada).toHaveAttribute('aria-pressed', 'true');
     await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
     await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Renegociadas' })).toBeVisible();
-    expect(ultimoPedido(pedidos)?.busca.getAll('situacao')).toEqual(['RENEGOCIADA']);
+    await expect.poll(() => ultimoPedido(pedidos)?.busca.getAll('situacao')).toEqual(['RENEGOCIADA']);
     await expect(atalhos(page).locator('[aria-checked="true"]')).toHaveCount(0);
     await expect(page.getByText('Fábio Teste', { exact: true }).first()).toBeVisible();
     expect(errosDaPagina).toEqual([]);
@@ -240,18 +251,19 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await expect(page.getByRole('columnheader', { name: 'Competência' })).toBeVisible();
     await page.screenshot({ path: path.join(CAPTURAS, `a-receber-1920-${t}.png`), fullPage: true });
 
-    // Chips de seleção múltipla: o A receber abre com A vencer e Vencidas marcadas; marca Pagas junto (sem aplicar).
+    // Chips de seleção múltipla: o segmento não marca nenhum; marca duas (sem aplicar).
     await page.getByRole('button', { name: /^Filtros,/ }).click();
     const grupoDoPainel = page.getByRole('dialog', { name: 'Filtros de cobranças' }).getByRole('group', { name: 'Situação' });
-    await expect(grupoDoPainel.getByRole('button', { name: 'Vencidas' })).toHaveAttribute('aria-pressed', 'true');
-    await grupoDoPainel.getByRole('button', { name: 'Pagas' }).click();
-    await expect(grupoDoPainel.getByRole('button', { name: 'Pagas' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(grupoDoPainel.getByRole('button', { pressed: true })).toHaveCount(0);
+    for (const s of ['Canceladas', 'Contestadas']) await grupoDoPainel.getByRole('button', { name: s }).click();
+    await expect(grupoDoPainel.getByRole('button', { name: 'Contestadas' })).toHaveAttribute('aria-pressed', 'true');
     await painelParado(page);
     await page.screenshot({ path: path.join(CAPTURAS, `chips-situacao-multipla-1920-${t}.png`) });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Filtros de cobranças' })).toHaveCount(0);
 
     await atalho(page, 'Inadimplentes').click();
+    await escolherMes(page, 'Todos os meses');
     await expect(page.getByRole('heading', { name: 'Alunos com cobrança vencida' })).toBeVisible();
     await page.screenshot({ path: path.join(CAPTURAS, `inadimplentes-1920-${t}.png`), fullPage: true });
 

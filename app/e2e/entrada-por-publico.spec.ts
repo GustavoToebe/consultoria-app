@@ -119,7 +119,8 @@ test('390 x 600: começo e fim das entradas alcançáveis pela rolagem, sem rola
     const marca = page.getByRole('img', { name: 'Overtraining' });
     await expect(marca).toBeInViewport();
     const fim = page.getByRole('link', { name: 'Termos de uso', exact: true });
-    await fim.scrollIntoViewIfNeeded();
+    // A tela redesenha o rodapé quando chega a configuração pública: repete até o link parado estar à vista.
+    await expect(async () => { await fim.scrollIntoViewIfNeeded({ timeout: 1000 }); }).toPass();
     await expect(fim).toBeInViewport();
     await expect(page.getByRole('link', { name: e.outra })).toBeVisible();
     await marca.scrollIntoViewIfNeeded();

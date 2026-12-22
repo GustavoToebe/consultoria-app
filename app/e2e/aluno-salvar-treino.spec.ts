@@ -11,10 +11,11 @@ import { ALUNO, erroApi, json, sessao, simularApi } from './api-falsa';
  * Treino fictício de um exercício com três séries, relógio em segunda, 19/10/2026, 12:00 (Brasília). Só dados fictícios.
  * Capturas com `E2E_CAPTURAS`: `<base>/salvar-treino-<caso>-<largura>-<tema>.png`.
  */
-const LISTA = '/aluno/sessao/sx?data=2026-10-19';
 const EXERCICIO = '/aluno/sessao/sx/sxe1?data=2026-10-19';
 const SALVAR = /\/aluno\/sessao\/sx\/salvar\?data=2026-10-19$/;
 const CONCLUIDO = /\/aluno\/sessao\/sx\/concluido\?data=2026-10-19$/;
+/** O endereço do "Salvar treino": sem série marcada o "Concluir treino" fica desabilitado (D1, 21/12) e só ele abre a tela vazia. */
+const SALVAR_DIRETO = '/aluno/sessao/sx/salvar?data=2026-10-19';
 const ROTA = '/aluno/sessoes-concluidas';
 const BASE = process.env.E2E_CAPTURAS;
 /** PNG de 1 × 1 px (a tela reduz e reencoda em JPEG, como a foto da atualização). */
@@ -181,8 +182,11 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
 test('sem internet: salva no aparelho, avisa que a mídia sobe depois e envia quando a conexão volta', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const api = await abrir(page);
-  await page.goto(LISTA);
-  await page.getByRole('button', { name: 'Concluir treino', exact: true }).first().click();
+  // Série 1 preenchida e sem o ✓: o treino segue sem início e o "Salvar" a marca no fim (D1, 21/12).
+  await page.goto(EXERCICIO);
+  await page.getByRole('textbox', { name: /^Carga da série 1, em / }).fill('40');
+  await campo(page, 'Repetições da série 1').fill('8');
+  await page.goto(SALVAR_DIRETO);
   await expect(titulo(page)).toBeVisible();
   // Sem série marcada não há início: hora vazia, duração pedida, nada inventado.
   await expect(campo(page, 'Hora do início')).toHaveValue('');
@@ -198,6 +202,10 @@ test('sem internet: salva no aparelho, avisa que a mídia sobe depois e envia qu
   await expect(page.getByText('Fim estimado: 11:55', { exact: true })).toBeVisible();
   await capturar(page, 'offline', 390, 'CLARO');
   await salvar(page).click();
+  const pergunta = page.getByRole('alertdialog', { name: 'Séries sem marcar' });
+  // Sem nenhuma marcada não há "Salvar sem elas".
+  await expect(pergunta.getByRole('button', { name: 'Salvar sem elas' })).toHaveCount(0);
+  await pergunta.getByRole('button', { name: 'Marcar e salvar' }).click();
   await expect(page).toHaveURL(CONCLUIDO);
   expect(api.conclusoes).toEqual([]);
 
@@ -205,6 +213,7 @@ test('sem internet: salva no aparelho, avisa que a mídia sobe depois e envia qu
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => api.conclusoes.length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(api.conclusoes[0]).toMatchObject({ duracaoSegundos: 2400, inicioEm: '2026-10-19T14:15:00.000Z', esforco: null, nome: null });
+  await expect.poll(() => api.series.some((r) => r.serieUid === 'sxe1-s1' && r.concluida && r.carga === 40 && r.repeticoes === 8), { timeout: 30_000 }).toBe(true);
   await expect.poll(() => api.pedidos.some((p) => p.metodo === 'PUT' && /\/midias\//.test(p.caminho)), { timeout: 30_000 }).toBe(true);
   expect(api.errosDaPagina).toEqual([]);
 });
@@ -310,8 +319,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     test.setTimeout(150_000);
     await page.setViewportSize({ width: 390, height: 844 });
     const api = await abrir(page, { tema, recusarFoto: 2 });
-    await page.goto(LISTA);
-    await page.getByRole('button', { name: 'Concluir treino', exact: true }).first().click();
+    await page.goto(SALVAR_DIRETO);
     await expect(titulo(page)).toBeVisible();
     await vista(page, titulo(page), 'vazia-1-topo', tema);
     await vista(page, campo(page, 'Comentário (opcional)'), 'vazia-2-comentario', tema);

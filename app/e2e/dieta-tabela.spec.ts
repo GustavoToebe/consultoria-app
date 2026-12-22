@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 
 /**
  * Dieta em tabela (18/11; em 1280 com o menu aberto desde 20/11; linhas expansíveis desde 30/11, no padrão das séries do
@@ -106,7 +107,7 @@ const TRANSPARENTE = 'rgba(0, 0, 0, 0)';
  * os outros ficam sem contorno.
  */
 async function validarComProblemas(page: Page) {
-  await page.getByRole('button', { name: 'Validar', exact: true }).click();
+  await tocarNaBarra(page, 'Validar');
   await page.getByRole('button', { name: /· ir ao primeiro$/ }).click();
   await expect(linha(page, FRANGO.nome)).toHaveAttribute('aria-expanded', 'true');
   await expect(editor(page, FRANGO.nome).getByRole('textbox', { name: 'Quantidade', exact: true })).toBeVisible();

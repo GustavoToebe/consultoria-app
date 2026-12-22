@@ -146,7 +146,7 @@ test('salvar atualiza o selo do seletor (também depois de trocar) e o da Folha 
   await page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true }).click();
   await page.getByRole('textbox', { name: 'Título', exact: true }).fill('Dieta da pasta (editada)');
   await page.getByRole('button', { name: 'Salvar rascunho' }).first().click();
-  await expect(page.getByText(/^Salvo às/).first()).toBeVisible();
+  await expect(page.getByTestId('selo-de-estado')).toContainText('Rascunho salvo');
   await expect(aba(page, ABA.dieta)).toHaveAccessibleName('Dieta, Alterações não publicadas');
   await expect(aba(page, ABA.dieta).getByTestId('ponto-rascunho')).toBeVisible();
   // O seletor não desmonta: na troca para o treino, o selo da dieta continua o novo (o cache foi atualizado ao salvar).

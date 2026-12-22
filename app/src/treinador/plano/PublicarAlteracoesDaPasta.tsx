@@ -2,17 +2,20 @@ import { CalendarClock, Save } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { Problema, ResultadoValidacao, TipoPlano } from '../../api/tipos';
+import type { PlanoResumo, Problema, ResultadoValidacao, TipoPlano } from '../../api/tipos';
 import {
-  contagemPublicavel, itensParaPublicar, MOTIVO_NADA_A_PUBLICAR_NA_PASTA, motivoDoPublicarAlteracoes, resumoDosResultados, rotuloDoPublicarAlteracoes,
+  contagemPublicavel, itensParaPublicar, MOTIVO_NADA_A_PUBLICAR_NA_PASTA, resumoDosResultados, ROTULO_DO_TIPO, rotuloDoPublicarAlteracoes,
   textoDoResultado, type ItemDaPasta, type ResultadoDoItem,
 } from '../../dominio/editorDaPasta';
+import { rotuloAgendado } from '../../dominio/liberacaoDePlano';
 import { PERMISSOES_DO_PLANO } from '../../dominio/permissoes';
+import { contagemDePendentes, TIPOS_DA_PASTA } from '../../dominio/publicarPasta';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
+import { DicaDoBotao } from '../../ui/DicaDoBotao';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
 import { Folha } from '../../ui/Folha';
 import { Selo } from '../../ui/Selo';
@@ -33,6 +36,23 @@ function doEditor(r: ResultadoPublicacao): ResultadoDoItem {
   return { tipo: 'falha', mensagem: r.mensagem };
 }
 
+/**
+ * O que a pasta (ou o plano fora dela) tem por salvar e por publicar, para o botão e o selo de estado da barra lerem o mesmo.
+ * `conferidos`: as listas de todos os tipos chegaram. `agendados`: os sem pendência que o aluno só vê na data.
+ */
+export function usePendentesDaPasta<C>(tipo: TipoPlano, editor: Editor<C>, plano: PlanoResumo) {
+  const { pode } = useSessao();
+  const { planos } = usePlanosDaPasta(plano.alunoId, plano.pastaId ?? null, 0, { daSessao: true });
+  const sessao = useItensDaSessao();
+  const naoSalvos = new Set(sessao.filter((i) => i.pendente).map((i) => i.id));
+  if (editor.pendente) naoSalvos.add(plano.id);
+  const itens = itensParaPublicar({ planos, aberto: { tipo, plano }, naoSalvos, podePublicar: (t) => pode(PERMISSOES_DO_PLANO[t].publicar) });
+  const agendados = TIPOS_DA_PASTA.flatMap((t) => (t === tipo ? [plano, ...(planos?.[t] ?? []).filter((p) => p.id !== plano.id)] : planos?.[t] ?? [])
+    .filter((p) => p.liberarEm && !itens.some((i) => i.planoId === p.id))
+    .map((p) => `${ROTULO_DO_TIPO[t]}: ${rotuloAgendado(p.liberarEm as string).toLowerCase()}`));
+  return { itens, naoSalvos, sessao, agendados, conferidos: contagemDePendentes(planos) !== null };
+}
+
 interface Linha { item: ItemDaPasta; resultado: ResultadoDoItem }
 
 /**
@@ -42,19 +62,22 @@ interface Linha { item: ItemDaPasta; resultado: ResultadoDoItem }
  * a Folha de sempre, com data e "Avisar o aluno"). O resultado é item a item: o que passou fica publicado; o que falhou fica com o motivo, e os avisos
  * pedem "Publicar mesmo assim" só para esses.
  */
-export function PublicarAlteracoesDaPasta<C>({ tipo, editor, aoProblemas, rotuloDoPlano, aoAgendar, semAgendar, esticar }: {
+export function PublicarAlteracoesDaPasta<C>({ tipo, editor, plano, pendentes, motivo, aoProblemas, rotuloDoPlano, aoAgendar, semAgendar, esticar }: {
   tipo: TipoPlano;
   /** "Publicar dieta": abre a Folha de publicar só o plano aberto. */
   rotuloDoPlano: string;
   editor: Editor<C>;
+  plano: PlanoResumo;
+  pendentes: ReturnType<typeof usePendentesDaPasta>;
+  /** Por que não há o que publicar (a explicação do selo, ou a permissão que falta): na dica, nunca embaixo do botão. */
+  motivo: string | undefined;
   aoProblemas: (r: ResultadoValidacao | null) => void;
   aoAgendar: () => void;
   /** Por que o plano aberto não dá para agendar (nada novo nele); nulo = dá. */
   semAgendar: string | null | undefined;
   esticar: boolean;
 }) {
-  const { cores } = useTema();
-  const { pode } = useSessao();
+  const { cores, fatorTexto } = useTema();
   const { avisar } = useAviso();
   const refPrincipal = useRef<View>(null);
   const refSeta = useRef<View>(null);
@@ -62,14 +85,7 @@ export function PublicarAlteracoesDaPasta<C>({ tipo, editor, aoProblemas, rotulo
   const [publicando, setPublicando] = useState(false);
   const [salvandoTodos, setSalvandoTodos] = useState(false);
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
-  const plano = editor.estado?.plano;
-  const { planos } = usePlanosDaPasta(plano?.alunoId ?? '', plano?.pastaId ?? null, 0, { daSessao: true });
-  const sessao = useItensDaSessao();
-  if (!plano) return null;
-
-  const naoSalvos = new Set(sessao.filter((i) => i.pendente).map((i) => i.id));
-  if (editor.pendente) naoSalvos.add(plano.id);
-  const itens = itensParaPublicar({ planos, aberto: { tipo, plano }, naoSalvos, podePublicar: (t) => pode(PERMISSOES_DO_PLANO[t].publicar) });
+  const { itens, naoSalvos, sessao } = pendentes;
   const n = contagemPublicavel(itens);
   const publicaveis = itens.filter((i) => !i.motivo);
   const marcados = publicaveis.filter((i) => !desmarcados.has(i.planoId));
@@ -112,9 +128,10 @@ export function PublicarAlteracoesDaPasta<C>({ tipo, editor, aoProblemas, rotulo
 
   return (
     <>
-      <BotaoDividido refPrincipal={refPrincipal} refSeta={refSeta} rotulo={rotuloDoPublicarAlteracoes(n)}
+      <DicaDoBotao rotulo={rotuloDoPublicarAlteracoes(n)} motivo={n === 0 && !publicando ? motivo : undefined}>
+      {() => <BotaoDividido refPrincipal={refPrincipal} refSeta={refSeta} rotulo={rotuloDoPublicarAlteracoes(n)}
         rotuloAcessivel={rotuloDoPublicarAlteracoes(n)} agendado={false} primario={n > 0} carregando={publicando}
-        desabilitado={n === 0} motivo={motivoDoPublicarAlteracoes(itens) ?? undefined} esticar={esticar}
+        desabilitado={n === 0} larguraMinima={esticar ? 0 : LARGURA_DO_PUBLICAR * fatorTexto} esticar={esticar}
         aoPublicar={() => void publicar(publicaveis, false)} rotuloDaSeta="Escolher o que publicar" larguraDoMenu={320}
         menu={(fechar) => (
           <View style={estilos.menu}>
@@ -138,7 +155,8 @@ export function PublicarAlteracoesDaPasta<C>({ tipo, editor, aoProblemas, rotulo
             <Botao rotulo={`${rotuloDoPlano}…`} tipo="fantasma" Icone={CalendarClock} cheio desabilitado={!!semAgendar || ocupado}
               motivo={semAgendar ?? undefined} aoTocar={() => fechar(aoAgendar)} />
           </View>
-        )} />
+        )} />}
+      </DicaDoBotao>
       {linhas ? (
         <Folha visivel titulo="Resultado da publicação" aoFechar={() => setLinhas(null)}
           rodape={comAvisos.length ? (
@@ -164,6 +182,9 @@ export function PublicarAlteracoesDaPasta<C>({ tipo, editor, aoProblemas, rotulo
     </>
   );
 }
+
+/** "Publicar alterações (9)" com o ícone: o número entra e sai sem mudar a largura. */
+const LARGURA_DO_PUBLICAR = 232;
 
 const estilos = StyleSheet.create({
   menu: { padding: espaco(1.5), gap: espaco(1) },

@@ -5,9 +5,11 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { Cardio, MedidaDeCardio, Serie } from '../../api/tipos';
 import { avisoForaDaFaixa, blocoContinuo, erroDoBloco, partesDaPrevia } from '../../dominio/cardio';
 import { alterarBlocoDeCardio, duplicarSerie, LIMITE_SERIES, mover, novaSerieDeCardio } from '../../dominio/editorTreino';
+import { moverPara } from '../../dominio/reordenar';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
+import { AlcaDeArraste, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
 import { CamadaDaSerie, fundoDaSerie } from '../../ui/CamadaDaSerie';
 import { focarCampoDaLinhaAberta } from '../../ui/focarCampoDaLinhaAberta';
@@ -41,7 +43,7 @@ function nivelDoBloco(c: Cardio): Nivel {
  * A prescrição do exercício de cardio no editor de treino (docs/planos/cardio-e-hiit.md, P2): cada série é um bloco (D1),
  * sem a tabela de séries da musculação. Uma linha por bloco ("Bloco 1", o modo ou o protocolo num selo neutro e a prévia
  * do aluno embaixo), em sanfona como a `TabelaDeBlocos`: tocar abre o bloco logo abaixo da linha (`BlocoDeCardio`), tocar
- * no aberto fecha; o ⋯ move e duplica. "+ Novo bloco de cardio" é a última linha tracejada e nasce contínuo e vazio. O
+ * no aberto fecha; a alça arrasta e o ⋯ move e duplica. "+ Novo bloco de cardio" é a última linha tracejada e nasce contínuo e vazio. O
  * bloco aberto é controlado por quem usa (`blocoAbertoUid`, o mesmo estado da aba de séries, para o "ir ao primeiro").
  */
 export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbrirBloco }: {
@@ -59,6 +61,8 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
   // Como as séries: nulo e o sentinela = todos recolhidos (11/12, nada abre por padrão); desconhecido = o primeiro.
   const aberto = guardado === null || guardado === NENHUM_BLOCO_ABERTO ? null : (series.find((s) => s.uid === guardado) ?? series[0] ?? null);
   const abrir = (uid: string | null) => (aoAbrirBloco ? aoAbrirBloco(uid) : setAbertoInterno(uid));
+  // Os blocos se arrastam como as séries (22/12): só a linha anda, o bloco aberto embaixo dela fica.
+  const arraste = useArrasteDaLista({ total: series.length, folga: espaco(0.375), aoSoltar: (de, para) => aoMudar(moverPara(series, de, para)) });
   const [menuDe, setMenuDe] = useState<number | null>(null);
   const cheio = series.length >= LIMITE_SERIES;
   const motivoCheio = cheio ? `O exercício já tem ${LIMITE_SERIES} blocos, o máximo.` : undefined;
@@ -103,7 +107,7 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
   const mudarBloco = (i: number, c: Cardio) => aoMudar(alterarBlocoDeCardio(series, i, c));
 
   const acoesDoMenu = menuDe !== null && menuDe < series.length ? [
-    ...acoesDeMover({ nome: `bloco ${menuDe + 1}`, posicao: menuDe, total: series.length, aoMover: (d) => aoMudar(mover(series, menuDe, d)) }),
+    ...acoesDeMover({ nome: `bloco ${menuDe + 1}`, posicao: menuDe, total: series.length, aoMover: (d) => aoMudar(mover(series, menuDe, d)), aoMoverPara: (para) => arraste.moverPara(menuDe, para) }),
     { rotulo: 'Duplicar bloco', detalhe: cheio ? motivoCheio : `Uma cópia do bloco ${menuDe + 1} logo depois dele.`, Icone: Copy, desabilitado: cheio, aoTocar: () => duplicar(menuDe) },
   ] : [];
 
@@ -122,11 +126,12 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
     return (
       <View key={s.uid} testID={sel ? 'bloco-de-cardio-aberto' : undefined}
         style={[estilos.item, sel ? estilos.bloco : null, fundoDaSerie(p, cores.superficie)]}>
-        <View style={estilos.cabecaDaLinha}>
+        <ItemArrastavel arraste={arraste} indice={i} style={estilos.cabecaDaLinha}>
+          <AlcaDeArraste arraste={arraste} indice={i} />
           <Pressable ref={(n) => { linhasRef.current.set(s.uid, n); }} accessibilityRole="button" accessibilityLabel={rotulo} aria-expanded={sel}
             {...(Platform.OS === 'web' && sel ? ({ 'aria-controls': idDoDetalhe } as object) : {})}
             onPress={() => abrir(sel ? NENHUM_BLOCO_ABERTO : s.uid)}
-            style={(st) => [estilos.caixa, { backgroundColor: !sel && comMouse(st) ? cores.superficie2 : 'transparent' }]}>
+            style={(st) => [estilos.caixa, arraste.ativo ? estilos.aoLado : null, { backgroundColor: !sel && comMouse(st) ? cores.superficie2 : 'transparent' }]}>
             <View style={estilos.linha}>
               <View style={estilos.textos}>
                 <View style={estilos.titulo}>
@@ -140,7 +145,7 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
             </View>
           </Pressable>
           <View style={estilos.menu}><IconeBotao Icone={Ellipsis} rotulo={`Mais ações do bloco ${i + 1}`} aoTocar={() => setMenuDe(i)} /></View>
-        </View>
+        </ItemArrastavel>
         {sel ? (
           <View nativeID={idDoDetalhe} role="region" aria-label={`Editando bloco ${i + 1}`}>
             <BlocoDeCardio key={s.uid} cardio={c} numero={i + 1} erros={erroDoBloco(c)} medidas={medidas} nivel={nivel} intervaladoLiberado={cardioIntervaladoHabilitado}
@@ -178,6 +183,8 @@ const estilos = StyleSheet.create({
   bloco: { borderRadius: RAIO_DO_BLOCO },
   cabecaDaLinha: { flexDirection: 'row', alignItems: 'stretch' },
   caixa: { flex: 1, minWidth: 0, minHeight: ALVO_TOQUE, justifyContent: 'center', paddingHorizontal: espaco(1.5), paddingVertical: espaco(1.25), borderRadius: RAIO_DA_LINHA },
+  // Ao lado da alça, o recuo da esquerda fica com ela.
+  aoLado: { paddingLeft: espaco(0.5) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(2) },
   textos: { flex: 1, minWidth: 0, gap: espaco(0.25) },
   titulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), flexWrap: 'wrap' },

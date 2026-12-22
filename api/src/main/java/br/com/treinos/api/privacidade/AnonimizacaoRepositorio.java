@@ -30,6 +30,24 @@ class AnonimizacaoRepositorio {
         jdbc.update("delete from aluno_tag where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
     }
 
+    /**
+     * Assistente de IA (V175): texto da conversa e rascunho de antes de cada alteração citam o aluno. Sai inteira toda conversa que o
+     * teve em foco (agora ou em alguma mensagem) ou que alterou um plano dele; mensagens e alterações em cascata.
+     */
+    void apagarAssistenteDoAluno(UUID consultoriaId, UUID alunoId) {
+        jdbc.update("delete from agente_conversa c where c.consultoria_id = ? and (c.aluno_contexto_id = ? or exists ("
+                        + "select 1 from agente_mensagem m"
+                        + " left join agente_alteracao a on a.consultoria_id = m.consultoria_id and a.mensagem_id = m.id"
+                        + " where m.consultoria_id = c.consultoria_id and m.conversa_id = c.id and (m.aluno_id = ? or a.aluno_id = ?)))",
+                consultoriaId, alunoId, alunoId, alunoId);
+    }
+
+    /** O sino do usuário-aluno (V173): os avisos e as marcas de leitura de comunicado saem. O usuário fica anonimizado (não é apagado), então o cascade da FK não roda. */
+    void apagarNotificacoesDoUsuario(UUID consultoriaId, UUID usuarioId) {
+        jdbc.update("delete from notificacao where consultoria_id = ? and usuario_id = ?", consultoriaId, usuarioId);
+        jdbc.update("delete from comunicado_leitura where consultoria_id = ? and usuario_id = ?", consultoriaId, usuarioId);
+    }
+
     /** A observação da série e os nomes da montagem são texto livre do aluno (dado sensível); carga, repetições e datas ficam. */
     void apagarObservacoesDasExecucoes(UUID consultoriaId, UUID alunoId) {
         jdbc.update("update execucao_serie set observacao = null, montagem = null where consultoria_id = ? and aluno_id = ?",

@@ -8,7 +8,7 @@ import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
 /**
  * Exames de sangue (V169, `docs/planos/exames-de-sangue-21-12.md`): a aba Exames da ficha (equipe) e Conta › Meus exames (aluno)
  * em 390 e 1280 px. Lista com os valores como o laudo traz, "Fora da faixa no laudo" só onde o laudo marca, o app nunca escreve
- * "alto", "baixo" ou "normal", cadastro manual, conferência (só a equipe) e a aba escondida de quem não tem `EXAME_LER`.
+ * "alto", "baixo" ou "normal", cadastro manual (a folha inteira em `novo-exame.spec.ts`), conferência (só a equipe) e a aba escondida de quem não tem `EXAME_LER`.
  * Relógio fixo em 19/10/2026 (Brasília). API simulada, só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -22,14 +22,14 @@ const FICHA: AlunoDetalhe = {
 
 const ENVIADO: Exame = {
   id: 'e-1', dataColeta: '2026-09-10', laboratorio: 'Laboratório Fictício', origem: 'ALUNO', situacao: 'ENVIADO_PELO_ALUNO', conferidoEm: null,
-  temArquivo: true, arquivoTipo: 'PDF', criadoEm: '2026-09-11T10:00:00Z',
+  arquivos: [{ id: 'q-1', tipo: 'PDF', tamanho: 420_000 }], criadoEm: '2026-09-11T10:00:00Z',
   marcadores: [
     { id: 'm-1', nome: 'Glicose', valor: '92', valorNumerico: 92, unidade: 'mg/dL', faixaDoLaudo: '70 a 99', foraDaFaixaNoLaudo: false },
     { id: 'm-2', nome: 'Colesterol total', valor: '215', valorNumerico: 215, unidade: 'mg/dL', faixaDoLaudo: 'até 190', foraDaFaixaNoLaudo: true },
   ],
 };
 const ANTIGO: Exame = {
-  ...ENVIADO, id: 'e-0', dataColeta: '2026-03-05', situacao: 'CONFERIDO', origem: 'TREINADOR', conferidoEm: '2026-03-06T10:00:00Z', temArquivo: false, arquivoTipo: null,
+  ...ENVIADO, id: 'e-0', dataColeta: '2026-03-05', situacao: 'CONFERIDO', origem: 'TREINADOR', conferidoEm: '2026-03-06T10:00:00Z', arquivos: [],
   marcadores: [{ id: 'm-0', nome: 'Glicose', valor: '88', valorNumerico: 88, unidade: 'mg/dL', faixaDoLaudo: null, foraDaFaixaNoLaudo: false }],
 };
 const SERIES: SerieDoMarcador[] = [
@@ -38,12 +38,14 @@ const SERIES: SerieDoMarcador[] = [
     { exameId: 'e-1', dataColeta: '2026-09-10', valor: '92', valorNumerico: 92, unidade: 'mg/dL', faixaDoLaudo: '70 a 99', foraDaFaixaNoLaudo: false },
   ] },
 ];
+const VALORES_DO_ENVIADO = 'Valores do exame de 10/09/2026 · Laboratório Fictício';
 const LISTA: ExamesDoAluno = { arquivoHabilitado: true, leituraPorIa: false, exames: [ENVIADO, ANTIGO] };
 
 function rotasDeExames(base: string, enviados: ExameEntrada[], conferidos: string[]): RespostasApi {
   return {
     [`GET ${base}`]: { corpo: LISTA },
     [`GET ${base}/marcadores`]: { corpo: SERIES },
+    [`GET ${base}/sugestoes`]: { corpo: { laboratorios: [], marcadores: [] } },
     [`POST ${base}`]: (p, route) => {
       enviados.push(p.corpo as ExameEntrada);
       return json(route, { ...ENVIADO, id: 'e-novo', marcadores: [] }, 201);
@@ -95,24 +97,28 @@ for (const largura of [390, 1280]) {
       await abrirFicha(page, largura, COM_EXAMES);
       await expect(page.getByRole('heading', { name: 'Exames de sangue' })).toBeVisible();
       await expect(page.getByText('10/09/2026 · Laboratório Fictício')).toBeVisible();
-      await expect(page.getByText('92 mg/dL')).toBeVisible();
-      await expect(page.getByText('Faixa do laudo: 70 a 99')).toBeVisible();
+      // O histórico por marcador repete valor e faixa: cada conferência diz em qual das duas listas olha.
+      const valores = page.getByLabel(VALORES_DO_ENVIADO);
+      await expect(valores.getByText('92 mg/dL')).toBeVisible();
+      await expect(valores.getByText('Referência do laudo: 70 a 99')).toBeVisible();
+      await expect(page.getByLabel('Datas de Glicose').getByText('92 mg/dL')).toBeVisible();
       // O laudo marcou só o colesterol: o aviso aparece uma vez na lista (e uma na lista do histórico, que traz o mesmo valor do laudo).
       await expect(page.getByText('Fora da faixa no laudo').first()).toBeVisible();
       await expect(page.getByText('Enviado pelo aluno')).toBeVisible();
       await expect(page.getByText('Conferido', { exact: true })).toBeVisible();
+      // Antes de ler o texto da tela: o histórico (outra consulta) também não pode interpretar.
+      await expect(page.getByRole('heading', { name: 'Histórico por marcador' })).toBeVisible();
       const texto = (await page.locator('body').innerText()).toLowerCase();
       for (const proibida of [' alto', ' baixo', ' normal', 'elevado']) expect(texto).not.toContain(proibida);
-      await expect(page.getByRole('heading', { name: 'Histórico por marcador' })).toBeVisible();
     });
 
     test('equipe: novo exame digitado vai à API com os valores como estão e fecha a folha', async ({ page }) => {
       const { enviados } = await abrirFicha(page, largura, COM_EXAMES);
       await page.getByRole('button', { name: 'Novo exame' }).click();
       const folha = page.getByRole('dialog', { name: 'Novo exame' });
-      await expect(folha.getByRole('textbox', { name: 'Data da coleta' })).toHaveValue('19/10/2026');
+      await folha.getByRole('button', { name: 'Hoje na data da coleta' }).click();
       await folha.getByRole('button', { name: 'Adicionar marcador' }).click();
-      await folha.getByRole('textbox', { name: 'Nome do marcador 1' }).fill('Ferritina');
+      await folha.getByRole('combobox', { name: 'Nome do marcador 1' }).fill('Ferritina');
       await folha.getByRole('textbox', { name: 'Valor do marcador 1' }).fill('101,5');
       await folha.getByRole('textbox', { name: 'Unidade do marcador 1' }).fill('ng/mL');
       await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
@@ -121,16 +127,6 @@ for (const largura of [390, 1280]) {
         dataColeta: '2026-10-19', laboratorio: null,
         marcadores: [{ nome: 'Ferritina', valor: '101,5', unidade: 'ng/mL', faixaDoLaudo: null, foraDaFaixaNoLaudo: false }],
       }]);
-    });
-
-    test('equipe: marcador sem valor trava o Salvar', async ({ page }) => {
-      await abrirFicha(page, largura, COM_EXAMES);
-      await page.getByRole('button', { name: 'Novo exame' }).click();
-      const folha = page.getByRole('dialog', { name: 'Novo exame' });
-      await folha.getByRole('button', { name: 'Adicionar marcador' }).click();
-      await folha.getByRole('textbox', { name: 'Nome do marcador 1' }).fill('Ferritina');
-      await expect(folha.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
-      await expect(folha.getByText('Informe o valor como está no laudo.')).toBeVisible();
     });
 
     test('equipe: conferir pede confirmação e chama a API', async ({ page }) => {
@@ -150,14 +146,15 @@ for (const largura of [390, 1280]) {
 
     test('equipe só com leitura vê a lista sem os botões de alterar', async ({ page }) => {
       await abrirFicha(page, largura, [...PERMISSOES_TREINADOR, 'ALUNO_SENSIVEL_LER', 'EXAME_LER']);
-      await expect(page.getByText('92 mg/dL')).toBeVisible();
+      await expect(page.getByLabel(VALORES_DO_ENVIADO).getByText('92 mg/dL')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Novo exame' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^(Editar|Apagar|Marcar) o exame/ })).toHaveCount(0);
     });
 
     test('aluno: Meus exames mostra os próprios exames, edita só o que ainda não foi conferido e não confere', async ({ page }) => {
       await abrirAluno(page, largura);
       await expect(page.getByRole('heading', { level: 1, name: 'Meus exames' })).toBeVisible();
-      await expect(page.getByText('92 mg/dL')).toBeVisible();
+      await expect(page.getByLabel(VALORES_DO_ENVIADO).getByText('92 mg/dL')).toBeVisible();
       // O exame conferido não tem Editar nem Apagar para o aluno; o enviado tem os dois, e ninguém do lado do aluno confere.
       await expect(page.getByRole('button', { name: /^Editar o exame/ })).toHaveCount(1);
       await expect(page.getByRole('button', { name: /^Apagar o exame/ })).toHaveCount(1);
@@ -168,6 +165,14 @@ for (const largura of [390, 1280]) {
       const { enviados } = await abrirAluno(page, largura);
       await page.getByRole('button', { name: 'Novo exame' }).click();
       const folha = page.getByRole('dialog', { name: 'Novo exame' });
+      await folha.getByRole('button', { name: 'Hoje na data da coleta' }).click();
+      await folha.getByRole('button', { name: 'Adicionar marcador' }).click();
+      // Sem a rota de sugestões da equipe, o aluno busca nos próprios marcadores e a unidade dele vem junto.
+      const nome = folha.getByRole('combobox', { name: 'Nome do marcador 1' });
+      await nome.fill('glic');
+      await nome.press('Enter');
+      await expect(folha.getByRole('textbox', { name: 'Unidade do marcador 1' })).toHaveValue('mg/dL');
+      await folha.getByRole('textbox', { name: 'Valor do marcador 1' }).fill('90');
       await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toBeHidden();
       expect(enviados).toHaveLength(1);

@@ -9,12 +9,12 @@ export interface ConstanciaDeTreinos { semanasSeguidas: number; treinouNestaSema
  * Constância do cartão "Dias de treino" (decisão do Gustavo, 05/12; no resumo do mês de hoje desde 18/12, `resumoDoMes`): semanas seguidas (segunda a domingo)
  * com ao menos um dia treinado. A semana em andamento sem treino ainda não quebra a sequência: conta a partir da anterior;
  * só uma semana inteira sem treino zera. Recebe as conclusões já juntadas (`juntarConclusoes`) e usa o mesmo filtro de
- * `treinosPorDia`: reaberta, fora do mapa ou depois de hoje não conta.
+ * `treinosPorDia`: reaberta, só-guia, fora do mapa ou depois de hoje não conta.
  */
 export function constanciaDeTreinos(conclusoes: readonly ConclusaoDoTreino[], hoje: string): ConstanciaDeTreinos {
   const { inicio } = periodoDoMapa(hoje);
   const semanas = new Set<string>();
-  for (const c of conclusoes) if (c.concluida && c.resultado && c.data >= inicio && c.data <= hoje) semanas.add(periodoDaSemana(c.data).inicio);
+  for (const c of conclusoes) if (c.concluida && !c.soGuia && c.resultado && c.data >= inicio && c.data <= hoje) semanas.add(periodoDaSemana(c.data).inicio);
   const atual = periodoDaSemana(hoje).inicio;
   const treinouNestaSemana = semanas.has(atual);
   let semanasSeguidas = 0;

@@ -61,6 +61,9 @@ final class SessaoMidiaDeTeste {
         registro.put("duracaoSegundos", concluida ? 3600 : null);
         registro.put("comentario", null);
         registro.put("alteradoNoAparelhoEm", Instant.now().toString());
+        if (concluida) {
+            api.marcarSerie(c.login(), c.versaoId(), c.sessaoUid().toString(), data);
+        }
         api.post("/aluno/sessoes-concluidas", c.login(), Map.of("registros", List.of(registro)), 200);
         return new Cenario(c.treinador(), c.alunoId(), c.login(), c.versaoId(), c.sessaoUid(), id, c.consultoriaId());
     }

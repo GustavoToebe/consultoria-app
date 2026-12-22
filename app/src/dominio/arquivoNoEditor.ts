@@ -6,7 +6,7 @@ import { comUidsNovos as treinoComUidsNovos, normalizarTreino } from './editorTr
 import { todasAsSessoes } from './semanasDoTreino';
 
 /**
- * "Enviar arquivo" dentro do editor (A3 do bloco 7): o arquivo passa pela leitura da importação assistida (a mesma do
+ * O arquivo do "Trazer pronto" dos editores (A3 do bloco 7): o arquivo passa pela leitura da importação assistida (a mesma do
  * Painel, com IA quando o plano permite) numa sessão descartável, e só o conteúdo lido volta ao rascunho aberto. Aqui fica a
  * regra pura de o que sai da sessão lida; falar com a API é do `servicos/arquivoNoEditor`.
  */
@@ -14,6 +14,13 @@ import { todasAsSessoes } from './semanasDoTreino';
 /** Espera máxima pela leitura (a importação lê um arquivo por vez e a IA demora): depois disso a folha desiste e limpa a sessão. */
 export const ESPERA_MAXIMA_DA_LEITURA_MS = 90_000;
 export const INTERVALO_DA_LEITURA_MS = 1_500;
+
+/** Recusa com texto próprio para a pessoa (o `textoDoErro` da tela esconde o texto de `Error` comum e mostraria só "Algo deu errado"). */
+export class RecusaDaLeitura extends Error {
+  override name = 'RecusaDaLeitura';
+}
+/** Pelo `name`, não por `instanceof`: subclasse de `Error` perde o protótipo em alguns alvos do Babel. */
+export const ehRecusaDaLeitura = (e: unknown): e is Error => e instanceof Error && e.name === 'RecusaDaLeitura';
 
 export type MotivoSemConteudo = 'ARQUIVO_NAO_LIDO' | 'SEM_CONTEUDO' | 'VARIAS_PESSOAS';
 
@@ -23,7 +30,7 @@ export type LeituraDoArquivo<T> =
 
 const MENSAGENS: Record<Exclude<MotivoSemConteudo, 'ARQUIVO_NAO_LIDO'>, (tipo: 'treino' | 'dieta') => string> = {
   SEM_CONTEUDO: (tipo) => `Não encontramos ${tipo === 'treino' ? 'um treino' : 'uma dieta'} neste arquivo. Confira o arquivo ou use a importação assistida.`,
-  VARIAS_PESSOAS: () => 'O arquivo tem mais de uma pessoa. Para não trazer o plano da pessoa errada, use a importação assistida.',
+  VARIAS_PESSOAS: () => 'Este arquivo parece ter mais de uma pessoa. Use a importação assistida.',
 };
 
 const dietaTemItem = (d: ConteudoDieta): boolean => {

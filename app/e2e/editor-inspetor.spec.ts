@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 
 /**
  * Editor de treino em lista + inspetor (plano `docs/planos/editor-treino-inspetor.md`): no PC (1440) a lista de exercícios
@@ -112,8 +113,8 @@ test.describe('editor de treino no PC (1440)', () => {
     await linhaDaSerie(page, /^Série 1 · FS/).click();
     await expect(page.getByRole('region', { name: /^Editando série 1(,|$)/ })).toBeVisible();
     // O botão de estado vem depois do primeiro "Validar" (10/12, como na dieta).
-    await page.getByRole('button', { name: 'Validar', exact: true }).click();
-    await page.getByRole('button', { name: /Ir à primeira pendência$/ }).click();
+    await tocarNaBarra(page, 'Validar');
+    await tocarNaBarra(page, /Ir à primeira pendência$/);
     await expect(item(page, 2, 'Supino inclinado com halteres')).toHaveAttribute('aria-current', 'true');
     await expect(linhaDaSerie(page, /^Série 2 · Back off/, true)).toBeVisible();
     await expect(page.getByRole('region', { name: /^Editando série 2(,|$)/ })).toBeVisible();
@@ -164,8 +165,8 @@ test.describe('editor de treino no celular (390)', () => {
   test('"Ir à primeira pendência" abre o exercício e a aba do problema', async ({ page }) => {
     const api = await abrir(page, true);
     // O botão de estado vem depois do primeiro "Validar" (10/12, como na dieta).
-    await page.getByRole('button', { name: 'Validar', exact: true }).click();
-    await page.getByRole('button', { name: /Ir à primeira pendência$/ }).click();
+    await tocarNaBarra(page, 'Validar');
+    await tocarNaBarra(page, /Ir à primeira pendência$/);
     await expect(page.getByRole('button', { name: 'Fechar Supino inclinado com halteres', exact: true })).toBeVisible();
     await expect(linhaDaSerie(page, /^Série 2 · Back off/, true)).toBeVisible();
     await expect(page.getByRole('region', { name: /^Editando série 2(,|$)/ })).toBeVisible();

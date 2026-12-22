@@ -16,11 +16,12 @@ import { textoDoSeloDeCardio, type CardioDoResumo } from '../../dominio/volumeDo
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { coresDoBotaoDePerigo } from '../../ui/botaoDePerigo';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { BotaoDeEstadoDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
+import { BotaoDeEstadoDaValidacao, type FormaDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
 import { TituloComContagens, type Contagem } from '../plano/SeloContagem';
 
 /** Ids no DOM (web) da sessão e da configuração: o foco procura o campo marcado só dentro da área da pendência. */
@@ -61,7 +62,7 @@ export function EstadoDasPendencias(props: PropsDoEstado) {
       </View>
     );
   }
-  // Com erro, vira botão da altura dos vizinhos ("Colar treino", seletor do modo): alerta + texto + seta, no tom do botão de
+  // Com erro, vira botão da altura dos vizinhos ("Trazer pronto", seletor do modo): alerta + texto + seta, no tom do botão de
   // perigo tonal. No plano do aluno o nome acessível diz o que impede; só pontos para revisar seguem como selo âmbar.
   if (resumo.tom === 'perigo') {
     const c = coresDoBotaoDePerigo(cores);
@@ -110,13 +111,14 @@ function useIrAPendencia({ conteudo, erros, modelo, aoIrAPendencia, aoIrAoPonto 
     // Depois de a seleção abrir sessão, exercício, bloco e o recolhido: foca o 1º campo marcado e o põe no meio da tela
     // (fora da barra grudada). Pendência sem campo (sessão de treino sem exercício) só rola até o item.
     // shortcut: no celular nativo só rola até o item, sem focar o campo; trocar por ref por campo se pedirem foco lá.
-    setTimeout(() => {
+    // Vindo do "Mais ações" (celular), espera o menu sair: ele prende o foco e, ao fechar, o devolve ao ⋯.
+    depoisDeFecharAsFolhas(() => setTimeout(() => {
       const area = pendencia.sessaoUid ? `[id="${idDaSessao(pendencia.sessaoUid)}"]` : `[id="${ID_DA_CONFIGURACAO}"]`;
       const campo = document.querySelector<HTMLElement>(`${area} [aria-invalid="true"]`);
       if (!campo) { rolarAte(uids); return; }
       campo.focus({ preventScroll: true });
       campo.scrollIntoView({ block: 'center' });
-    }, ESPERA_DA_SELECAO);
+    }, ESPERA_DA_SELECAO));
   };
   return { resumo, ir };
 }
@@ -127,10 +129,10 @@ function useIrAPendencia({ conteudo, erros, modelo, aoIrAPendencia, aoIrAoPonto 
  * revisar" (pedido do Gustavo: âmbar também com erro; o vermelho fica no campo). O clique roda a validação de sempre
  * (`aoValidar`: salva, valida no servidor e abre o cartão do resultado) e, com pendência, leva à primeira, como o selo fazia.
  */
-export function BotaoDaValidacao({ aoValidar, validando, ...estado }: PropsDoEstado & { aoValidar: () => void; validando: boolean }) {
+export function BotaoDaValidacao({ aoValidar, validando, forma, ...estado }: PropsDoEstado & { aoValidar: () => void; validando: boolean; forma?: FormaDaValidacao }) {
   const { resumo, ir } = useIrAPendencia(estado);
   return (
-    <BotaoDeEstadoDaValidacao texto={resumo.texto} pronto={!resumo.alvo} validando={validando}
+    <BotaoDeEstadoDaValidacao texto={resumo.texto} pronto={!resumo.alvo} validando={validando} forma={forma}
       rotuloAcessivel={`${resumo.texto} · Validar${resumo.alvo ? ' · Ir à primeira pendência' : ''}`}
       aoTocar={() => { aoValidar(); ir(); }} />
   );
@@ -139,12 +141,12 @@ export function BotaoDaValidacao({ aoValidar, validando, ...estado }: PropsDoEst
 /**
  * Cabeçalho das Sessões do editor (proposta de 27/11): "Sessões" e, na mesma linha, os totais do plano ("7 sessões · 27
  * exercícios · 81 séries"); os da sessão aberta moram no cabeçalho dela. À direita, o seletor Simples · Avançado (`antes`,
- * 03/12), o selo das pendências (a mesma validação da publicação, ao vivo) e depois a ação ("Colar treino").
+ * 03/12), o selo das pendências (a mesma validação da publicação, ao vivo) e depois a ação ("Trazer pronto").
  */
 export function ContadoresDoTreino({ acao, antes, porCima, semPendencias, ...estado }: PropsDoEstado & {
   /** Plano do aluno (09/12): o estado das pendências mora no botão da validação do topo, não aqui. */
   semPendencias?: boolean;
-  /** Ação do cabeçalho, depois do selo ("Colar treino (Docs / PDF)"). */
+  /** Ação do cabeçalho, depois do selo ("Trazer pronto"). */
   acao?: ReactNode;
   /** Antes do selo: o seletor do modo do editor (`SegmentoDoModo`). */
   antes?: ReactNode;
@@ -213,10 +215,10 @@ const estilos = StyleSheet.create({
   titulo: { flexGrow: 1, flexShrink: 1, flexBasis: 280 },
   direita: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), maxWidth: '100%' },
   porCima: { zIndex: 10 },
-  // A altura do "Colar treino" ao lado; o selo clicável tem o alvo de 44.
+  // A altura do "Trazer pronto" ao lado; o selo clicável tem o alvo de 44.
   estado: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, maxWidth: '100%' },
   clicavel: { paddingHorizontal: espaco(1), borderRadius: RAIO },
-  // Botão de erro: a altura, o raio, o padding e o texto do `Botao` ("Colar treino") ao lado.
+  // Botão de erro: a altura, o raio, o padding e o texto do `Botao` ("Trazer pronto") ao lado.
   botaoDePerigo: {
     maxWidth: '100%', minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1),
     paddingHorizontal: espaco(2), paddingVertical: espaco(0.75), borderRadius: RAIO_CONTROLE, borderWidth: 1,

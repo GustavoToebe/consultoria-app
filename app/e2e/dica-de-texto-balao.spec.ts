@@ -116,9 +116,18 @@ function ladoDe(m: Medida): 'acima' | 'abaixo' | 'sobre o ⓘ' | 'fechado' {
 
 /** O ⓘ está na metade da janela que o caso pede (senão o teste não prova o lado). */
 async function naMetade(botao: Locator, metade: 'de cima' | 'de baixo') {
-  const m = await medir(botao);
-  const centro = (m.botao.top + m.botao.bottom) / 2;
-  expect(centro > m.janela.altura / 2 ? 'de baixo' : 'de cima', `centro do ⓘ em ${Math.round(centro)} de ${m.janela.altura}`).toBe(metade);
+  // Só depois de a tela parar (o ⓘ no mesmo lugar em duas leituras): logo após a navegação ele já conta como visível com a
+  // barra ainda se arrumando (medido em 0), e um clique aí abre o balão antes do lugar final.
+  let anterior = '';
+  await expect.poll(async () => {
+    const m = await medir(botao);
+    const agora = JSON.stringify(m.botao);
+    const parado = agora === anterior;
+    anterior = agora;
+    const centro = (m.botao.top + m.botao.bottom) / 2;
+    if (!parado) return 'ainda se movendo';
+    return centro > m.janela.altura / 2 ? 'de baixo' : 'de cima';
+  }, { message: 'metade da janela em que o ⓘ está, já parado', intervals: [200] }).toBe(metade);
 }
 
 /** Balão aberto do lado `lado`, inteiro na janela, sem cobrir o ⓘ e por cima do resto; `texto` confere o conteúdo. */

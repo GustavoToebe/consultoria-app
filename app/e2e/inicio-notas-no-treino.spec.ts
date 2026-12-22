@@ -23,12 +23,12 @@ const TRECHO = 'Pegada mais fechada hoje; o ombro reclamou na última série.';
 const aviso = (id: string, alunoNome: string, data: string, extra: Partial<AvisoDeNotaNoTreino> = {}): AvisoDeNotaNoTreino => ({
   id, alunoId: alunoNome === 'Ana Fictícia' ? ANA_ID : `a0000000-0000-4000-8000-0000000001${id.padStart(2, '0').slice(-2)}`, alunoNome,
   exercicioNome: 'Supino reto', exercicioUid: 'e1', sessaoUid: 'sa', data, criadoEm: `${data}T20:${id.padStart(2, '0').slice(-2)}:00Z`, vistoEm: null,
-  trecho: 'Senti o joelho na descida.', texto: 'Senti o joelho na descida.', vistoPorNome: null, ...extra,
+  trecho: 'Senti o joelho na descida.', vistoPorNome: null, ...extra,
 });
 
 /** 6 para ver (uma a mais que o Médio) e 1 já vista. */
 const AVISOS: AvisoDeNotaNoTreino[] = [
-  aviso('1', 'Ana Fictícia', '2026-10-18', { trecho: TRECHO, texto: TRECHO }),
+  aviso('1', 'Ana Fictícia', '2026-10-18', { trecho: TRECHO }),
   aviso('2', 'Bruno Fictício', '2026-10-17', { exercicioNome: 'Remada curva' }),
   aviso('3', 'Carla Fictícia', '2026-10-16'),
   aviso('4', 'Davi Fictício', '2026-10-15'),
@@ -222,19 +222,24 @@ test('regras de atenção desligadas: sem bloco e sem consulta', async ({ page }
 });
 
 const NOTA_LONGA = 'Fiz o supino com a pegada mais fechada e senti dor no ombro direito a partir da terceira série, então reduzi a carga e parei na quarta; amanhã conto como ficou depois do gelo e do alongamento.';
+/** O que a lista de avisos traz da nota longa: só o trecho (D7), cortado no servidor. */
+const TRECHO_DA_NOTA_LONGA = 'Fiz o supino com a pegada mais fechada e senti dor no ombro direito a partir da…';
 
 for (const largura of [390, 1280]) {
-  test(`dor primeiro, grupo por aluno, nota inteira no modal e cortada no cartão (${largura}px)`, async ({ page }) => {
+  test(`dor primeiro, grupo por aluno, trecho no cartão e nota inteira buscada ao pedir no modal (${largura}px)`, async ({ page }) => {
     const avisos = [
-      aviso('1', 'Ana Fictícia', '2026-10-18', { texto: NOTA_LONGA, trecho: NOTA_LONGA.slice(0, 79) }),
-      aviso('2', 'Ana Fictícia', '2026-10-18', { exercicioNome: 'Remada curva', texto: 'Subi a carga', trecho: 'Subi a carga' }),
-      aviso('3', 'Bruno Fictício', '2026-10-19', { texto: 'Treino leve', trecho: 'Treino leve' }),
-      aviso('4', 'Carla Fictícia', '2026-10-13', { texto: 'Quase não consegui, o joelho travou', trecho: 'Quase não consegui, o joelho travou' }),
+      aviso('1', 'Ana Fictícia', '2026-10-18', { trecho: TRECHO_DA_NOTA_LONGA }),
+      aviso('2', 'Ana Fictícia', '2026-10-18', { exercicioNome: 'Remada curva', exercicioUid: 'e2', trecho: 'Subi a carga' }),
+      aviso('3', 'Bruno Fictício', '2026-10-19', { trecho: 'Treino leve' }),
+      aviso('4', 'Carla Fictícia', '2026-10-13', { trecho: 'Quase não consegui, o joelho travou' }),
       aviso('5', 'Davi Fictício', '2026-10-15'),
       aviso('6', 'Elisa Fictícia', '2026-10-14'),
       aviso('7', 'Fábio Fictício', '2026-10-12'),
     ];
-    const api = await preparar(page, { largura, avisos: { corpo: { avisos } } });
+    const api = await preparar(page, {
+      largura, avisos: { corpo: { avisos } },
+      rotas: { [`GET /alunos/${ANA_ID}/notas-de-exercicio`]: { corpo: { ...NOTAS, notas: [{ ...NOTAS.notas[0], texto: NOTA_LONGA }] } } },
+    });
     await page.goto('/treinador');
     await expect(titulo(page)).toBeVisible();
     // Ana tem dor (e duas notas no dia, num cartão só), Carla também; Bruno, sem dor, vem depois mesmo sendo mais novo. Cabem 5 cartões.
@@ -250,8 +255,14 @@ for (const largura of [390, 1280]) {
     const lista = page.getByRole('dialog', { name: 'Notas para ver' });
     await expect(lista.getByRole('heading', { name: 'Precisa de atenção (3)' })).toBeVisible();
     await expect(lista.getByRole('heading', { name: 'Outras notas (4)' })).toBeVisible();
-    // A nota inteira, sem corte, no modal.
+    // A lista traz só o trecho: a nota inteira só vem da ficha depois do "Ver nota inteira" (D7), e só nas notas cortadas.
+    await expect(lista.getByText(`“${TRECHO_DA_NOTA_LONGA}”`, { exact: true })).toBeVisible();
+    await expect(lista.getByText(NOTA_LONGA)).toHaveCount(0);
+    expect(api.pedidos.filter((p) => p.caminho === `/alunos/${ANA_ID}/notas-de-exercicio`)).toHaveLength(0);
+    await expect(lista.getByRole('button', { name: 'Ver nota inteira' })).toHaveCount(1);
+    await lista.getByRole('button', { name: 'Ver nota inteira' }).click();
     await expect(lista.getByText(`“${NOTA_LONGA}”`, { exact: true })).toBeVisible();
+    await expect(lista.getByRole('button', { name: 'Ver nota inteira' })).toHaveCount(0);
     await capturar(page, `dor-${largura}-todas`);
     expect(api.errosDaPagina).toEqual([]);
   });

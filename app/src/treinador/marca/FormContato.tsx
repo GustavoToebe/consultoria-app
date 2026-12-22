@@ -155,7 +155,7 @@ const estilos = StyleSheet.create({
   campoDoWhatsApp: { gap: espaco(0.5) },
   linhaDoWhatsApp: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), flexWrap: 'wrap' },
   // O país (bandeira e seta) e o número: a caixa do número fica com os 240 de antes.
-  whatsapp: { width: 312, maxWidth: '100%', flexShrink: 1 },
+  whatsapp: { width: 310, maxWidth: '100%', flexShrink: 1 },
   campos: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(2) },
   // Duas colunas iguais na largura toda do cartão; abaixo de 240 cada (o cartão do celular), uma embaixo da outra.
   campoMedio: { flexGrow: 1, flexShrink: 1, flexBasis: 240 },

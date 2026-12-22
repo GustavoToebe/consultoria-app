@@ -8,7 +8,7 @@ import { chavePrimeirosPassos } from '../dominio/primeirosPassos';
 import { emMemoria } from './armazenamento';
 import { fabricaNode, type FabricaDeTeste } from './bancoNode.apoioTeste';
 import { CHAVE_FILAS_RETIDAS, registrarFilaRetida, varrerFilasRetidas } from './filasRetidas';
-import { VERSAO_ESQUEMA } from './banco';
+import { prepararEsquema, VERSAO_ESQUEMA } from './banco';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 import { RepositorioSqlite } from './repositorioSqlite';
@@ -1289,7 +1289,7 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(12);
+    expect(VERSAO_ESQUEMA).toBe(13);
   });
 
   it('esquema 8 antigo: a tabela da marcação por alimento é refeita e a área do aluno abre', async () => {
@@ -1534,6 +1534,31 @@ describe.each(implementacoes)('treino concluído na fila de envio – %s', (_nom
     expect(JSON.stringify(conclusoes)).not.toMatch(/iniciado/i);
     expect((await repo.listarSessoesConcluidas()).map((r) => r.situacao)).toEqual(['ENVIADO']);
     expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
+  });
+
+  it('série ainda na fila depois do envio: a conclusão espera o próximo ciclo (o servidor a recusaria sem as séries)', async () => {
+    const repo = aparelho('u1');
+    await repo.registrarSessaoConcluida(treino('s1'));
+    await repo.registrar(serie('x'));
+    const conclusoes: RegistroSessaoConcluidaEnvio[] = [];
+    let responde = false;
+    // Primeiro ciclo: o servidor não devolve resultado para a série (ela continua LOCAL).
+    const sync = new Sincronizador(
+      repo,
+      async (r) => (responde ? aceitaTudo(r) : { resultados: [] }),
+      aceitaTudoMobilidade,
+      conclusoesLigadas(async (r) => {
+        conclusoes.push(...r);
+        return aceitaTudoConclusoes(r);
+      }),
+    );
+    await sync.sincronizar();
+    expect(conclusoes).toEqual([]);
+    expect((await repo.listarSessoesConcluidas()).map((r) => r.situacao)).toEqual(['LOCAL']);
+    responde = true;
+    await sync.sincronizar();
+    expect(conclusoes.map((r) => r.sessaoUid)).toEqual(['s1']);
+    expect((await repo.listarSessoesConcluidas()).map((r) => r.situacao)).toEqual(['ENVIADO']);
   });
 
   it('reabrir depois de enviado manda o mesmo id com concluida falso e resultado e duração nulos', async () => {
@@ -1890,6 +1915,14 @@ describe('treino concluído no SQLite do celular', () => {
     ]);
   });
 
+  it('a marca de só-guia fica gravada e sai quando a conclusão é refeita sem ela', async () => {
+    const repo = new RepositorioSqlite(fabrica, 'u1', novoId, agora);
+    await repo.registrarSessaoConcluida(treino('s1', { soGuia: true }));
+    expect((await repo.listarSessoesConcluidas())[0].soGuia).toBe(true);
+    await repo.registrarSessaoConcluida(treino('s1', reaberto));
+    expect((await repo.listarSessoesConcluidas())[0].soGuia).toBeUndefined();
+  });
+
   it('sessão recusada: a tabela guarda só o que está na fila e o início do treino sai', async () => {
     const repo = new RepositorioSqlite(fabrica, 'u1', novoId, agora);
     await repo.registrarSessaoConcluida(treino('fila'));
@@ -2242,6 +2275,21 @@ describe('água do dia no SQLite', () => {
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 
+  it('esquema 12 → 13: o registro ganha a coluna da montagem; o banco de antes dela abre sem perder a fila', async () => {
+    const fabrica = fabricaNode();
+    const antigo = fabrica.banco('treinos-u12.db');
+    await prepararEsquema(antigo);
+    await antigo.executar(`
+      alter table registro drop column montagem;
+      insert into kv values ('marca', '1');
+      pragma user_version = 12;
+    `);
+    await prepararEsquema(antigo);
+    expect((await antigo.todos<{ name: string }>('pragma table_info(registro)')).map((c) => c.name)).toContain('montagem');
+    expect(await antigo.primeiro('select valor from kv where chave = ?', ['marca'])).toEqual({ valor: '1' });
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
+  });
+
   it('esquema 8 → 10: a água do dia ganha a coluna das marcações; o dia que já estava na fila continua sem elas', async () => {
     const fabrica = fabricaNode();
     const antigo = fabrica.banco('treinos-u8.db');
@@ -2259,7 +2307,7 @@ describe('água do dia no SQLite', () => {
     const m = { id: 'm1', hora: '2026-10-07T14:00:00.000Z', ml: 250 };
     await repo.registrarAgua({ data: '2026-10-07', aguaMl: 1000, registros: [{ ...m, id: 'm1-anterior-0', ml: 750 }, m] });
     expect((await repo.listarAgua())[0]).toMatchObject({ id: 'a-v8', aguaMl: 1000, registros: [{ id: 'm1-anterior-0', hora: m.hora, ml: 750 }, m] });
-    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(12);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 });
 
