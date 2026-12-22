@@ -85,15 +85,15 @@ public interface CompromissoRepository extends JpaRepository<Compromisso, UUID> 
 
     /**
      * Os próximos do aluno (ainda não terminados) em que a situação DELE é uma das pedidas: cada linha é
-     * {@code [Compromisso, SituacaoCompromisso do aluno]}.
+     * {@code [Compromisso, SituacaoCompromisso do aluno, ConfirmacaoDePresenca ou nulo]}.
      */
-    @Query("select c, ca.situacao from Compromisso c join CompromissoAluno ca on ca.compromissoId = c.id "
+    @Query("select c, ca.situacao, ca.confirmacao from Compromisso c join CompromissoAluno ca on ca.compromissoId = c.id "
             + "where c.consultoriaId = :consultoriaId and ca.consultoriaId = :consultoriaId and ca.alunoId = :alunoId "
             + "and c.fim > :agora and ca.situacao in :situacoes order by c.inicio, c.id")
     List<Object[]> proximosDoAluno(UUID consultoriaId, UUID alunoId, Instant agora, Collection<SituacaoCompromisso> situacoes);
 
-    /** Todos os compromissos do aluno (exportação): cada linha é {@code [Compromisso, SituacaoCompromisso do aluno]}. */
-    @Query("select c, ca.situacao from Compromisso c join CompromissoAluno ca on ca.compromissoId = c.id "
+    /** Todos os compromissos do aluno (exportação): cada linha é {@code [Compromisso, SituacaoCompromisso do aluno, ConfirmacaoDePresenca ou nulo]}. */
+    @Query("select c, ca.situacao, ca.confirmacao from Compromisso c join CompromissoAluno ca on ca.compromissoId = c.id "
             + "where c.consultoriaId = :consultoriaId and ca.consultoriaId = :consultoriaId and ca.alunoId = :alunoId "
             + "order by c.inicio, c.id")
     List<Object[]> doAluno(UUID consultoriaId, UUID alunoId);

@@ -8,7 +8,7 @@ import {
 } from '../../dominio/agendaItem';
 import {
   type AcaoDeSituacao, acaoDeCancelamento, escoposPermitidos, explicacaoDeExcluir, explicacaoDoEscopo, ROTULOS_DO_ESCOPO, textoDaOcorrencia, textoDoCancelamentoDoAluno,
-  textoDoCancelamentoInteiro, textoDoErroDaAgenda,
+  textoDaConfirmacao, textoDoCancelamentoInteiro, textoDoErroDaAgenda,
 } from '../../dominio/agendaPresencial';
 import { copiaDoCompromisso, copiaDoEvento, type RascunhoDaCriacao } from '../../dominio/agendaCriacao';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -82,6 +82,7 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
     agenda: 'Compromissos com alunos',
     responsavel: c.responsavelNome ?? (c.responsavelId ? 'Membro inativo' : null),
     local: c.local,
+    confirmacao: c.cancelado ? null : textoDaConfirmacao(c),
     notificacoes: textoDosLembretes(c.lembretesMinutos),
     // A API já devolve nula sem `ALUNO_SENSIVEL_LER`; a tela confere de novo.
     observacao: pode('ALUNO_SENSIVEL_LER') ? c.observacao : null,
@@ -93,7 +94,7 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
     notificacoes: textoDosLembretes(e?.lembretesMinutos),
     descricao: o.descricao,
   } : {
-    // Atualização e aniversário: só o dia (o chip do cabeçalho já diz o que é).
+    // Atualização, aniversário e agenda extra: só o dia (o chip do cabeçalho já diz o que é).
     quando: quandoEscrito,
   };
 

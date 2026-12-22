@@ -1,5 +1,6 @@
 import type { AgendaPessoal, Compromisso, CorDaAgenda, DiaDoResumo, OcorrenciaDeEvento } from '../api/agendaTipos';
 import type { AtualizacaoDaLista } from '../api/tipos';
+import { agendaExtraDoTipo, chaveDoMembro, type ExtraDaAgenda } from './agendaExtras';
 import { COR_DA_AGENDA_PADRAO } from './agendaEvento';
 import { dataEmBrasilia, horaEmBrasilia, instanteDeBrasilia, situacaoDoCompromisso, nomesCompletos, nomesDosParticipantes } from './agendaPresencial';
 import { diaDaSemanaIso, somarDias } from './formatos';
@@ -384,7 +385,7 @@ const CHAVE_DOS_ANIVERSARIOS = 'aniversarios';
  */
 export function agendasOcultasValidas(ocultas: readonly string[], idsDasPessoais: readonly string[]): string[] {
   const existentes = new Set([AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES, CHAVE_DOS_ANIVERSARIOS, ...idsDasPessoais]);
-  return ocultas.filter((o) => existentes.has(o));
+  return ocultas.filter((o) => existentes.has(o) || o.startsWith(chaveDoMembro('')));
 }
 
 /** Esconde ou mostra uma agenda (devolve a lista nova; no teto de itens, esconder mais uma não faz nada). */
@@ -415,13 +416,14 @@ export function agendasParaBuscar(pessoais: readonly AgendaPessoal[], ocultas: r
 
 // ---- Itens do calendário (a mescla das três fontes) ----
 
-export type OrigemDoItem = 'COMPROMISSO' | 'EVENTO' | 'ATUALIZACAO';
+export type OrigemDoItem = 'COMPROMISSO' | 'EVENTO' | 'ATUALIZACAO' | 'EXTRA';
 
 /** O dado original do item, para a tela abrir a folha ou a rota da fonte sem buscar de novo. */
 export type FonteDoItem =
   | { origem: 'COMPROMISSO'; compromisso: Compromisso }
   | { origem: 'EVENTO'; ocorrencia: OcorrenciaDeEvento }
-  | { origem: 'ATUALIZACAO'; atualizacao: AtualizacaoDaLista };
+  | { origem: 'ATUALIZACAO'; atualizacao: AtualizacaoDaLista }
+  | { origem: 'EXTRA'; extra: ExtraDaAgenda };
 
 /**
  * Um item na agenda, qualquer que seja a fonte. `inicio`/`fim` são instantes ISO (o dia inteiro e a atualização ocupam o
@@ -451,6 +453,8 @@ export interface ItemDoCalendario {
   recorrente: boolean;
   /** Compromisso cancelado: aparece esmaecido e nunca conta no conflito. */
   cancelado: boolean;
+  /** Com "cor por pessoa": de quem é o compromisso (vai no nome acessível, para não depender só da cor). */
+  doResponsavel?: string | null;
 }
 
 const diaDoFim = (fim: string) => dataEmBrasilia(new Date(Date.parse(fim) - 1));
@@ -499,6 +503,18 @@ export function itemDeAtualizacao(a: AtualizacaoDaLista): ItemDoCalendario | nul
 /** As atualizações sem data válida, para o grupo "Sem data". */
 export const atualizacoesSemData = (lista: readonly AtualizacaoDaLista[]): AtualizacaoDaLista[] => lista.filter((a) => !dataDaAtualizacao(a));
 
+const PREFIXO_DO_EXTRA: Partial<Record<ExtraDaAgenda['tipo'], string>> = { COBRANCA: 'Cobrança: ', CONTRATO: 'Fim de contrato: ' };
+
+/** Um dia de agenda extra como item de dia inteiro, só de leitura; `n` separa dois iguais no mesmo dia. */
+export function itemExtra(e: ExtraDaAgenda, n = 0): ItemDoCalendario {
+  const agenda = agendaExtraDoTipo(e.tipo);
+  return {
+    chave: `extra:${e.tipo}:${e.alunoId ?? e.nome}:${e.data}:${n}`, origem: 'EXTRA', refId: null, fonte: { origem: 'EXTRA', extra: e }, ocorrencia: null, agendaId: agenda.chave,
+    cor: agenda.cor, titulo: `${PREFIXO_DO_EXTRA[e.tipo] ?? ''}${e.nome}`, local: null, inicio: instanteDeBrasilia(e.data, '00:00'), fim: instanteDeBrasilia(somarDias(e.data, 1), '00:00'),
+    diaInteiro: true, data: e.data, dataFim: e.data, recorrente: false, cancelado: false,
+  };
+}
+
 /** Por dia, dia inteiro primeiro, depois por horário (quem começou antes vem antes), fim, título e chave. */
 export function compararItensDoCalendario(a: ItemDoCalendario, b: ItemDoCalendario): number {
   return a.data.localeCompare(b.data) || Number(b.diaInteiro) - Number(a.diaInteiro) || Date.parse(a.inicio) - Date.parse(b.inicio)
@@ -515,12 +531,21 @@ interface Fontes {
   atualizacoes?: readonly AtualizacaoDaLista[];
   agendas?: readonly AgendaPessoal[];
   ocultas?: readonly string[];
+  /** Só das agendas extras ligadas (quem chama escolhe). */
+  extras?: readonly ExtraDaAgenda[];
+  /** Visão da equipe: a cor de cada responsável; quem está em `ocultas` como `membro:<id>` sai. */
+  coresDosResponsaveis?: ReadonlyMap<string, CorDaAgenda> | null;
 }
 
 /** Junta as três fontes num só tipo, tira as agendas escondidas e ordena ({@link compararItensDoCalendario}). */
 export function mesclarItens(f: Fontes): ItemDoCalendario[] {
+  const cores = f.coresDosResponsaveis;
+  const compromissos = !cores ? (f.compromissos ?? []).map(itemDeCompromisso) : (f.compromissos ?? [])
+    .filter((c) => !f.ocultas?.includes(chaveDoMembro(c.responsavelId ?? '')))
+    .map((c) => ({ ...itemDeCompromisso(c), cor: cores.get(c.responsavelId ?? '') ?? COR_DOS_COMPROMISSOS, doResponsavel: c.responsavelNome }));
   const itens: ItemDoCalendario[] = [
-    ...(f.compromissos ?? []).map(itemDeCompromisso),
+    ...compromissos,
+    ...(f.extras ?? []).map(itemExtra),
     ...(f.eventos ?? []).map((o) => itemDeEvento(o, f.agendas)),
     ...(f.atualizacoes ?? []).flatMap((a) => itemDeAtualizacao(a) ?? []),
   ];
@@ -633,6 +658,8 @@ export interface ContagemDoDia {
   compromissos: number;
   eventos: number;
   atualizacoes: number;
+  /** Agendas extras ligadas. */
+  extras: number;
   total: number;
 }
 
@@ -641,13 +668,13 @@ export interface ContagemDoDia {
  * está escondido. A API não tem chave para esconder compromissos nem para "nenhum evento": o app zera aqui. Dia sem nada fica de fora.
  */
 export function contagemDoAno(resumo: readonly DiaDoResumo[], atualizacoes: readonly AtualizacaoDaLista[],
-  opcoes: { ocultas: readonly string[]; semEventos: boolean }): Map<string, ContagemDoDia> {
+  opcoes: { ocultas: readonly string[]; semEventos: boolean }, extras: readonly { data: string }[] = []): Map<string, ContagemDoDia> {
   const semCompromissos = opcoes.ocultas.includes(AGENDA_COMPROMISSOS);
   const semAtualizacoes = opcoes.ocultas.includes(AGENDA_ATUALIZACOES);
   const mapa = new Map<string, ContagemDoDia>();
   const dia = (data: string) => {
     let c = mapa.get(data);
-    if (!c) { c = { compromissos: 0, eventos: 0, atualizacoes: 0, total: 0 }; mapa.set(data, c); }
+    if (!c) { c = { compromissos: 0, eventos: 0, atualizacoes: 0, extras: 0, total: 0 }; mapa.set(data, c); }
     return c;
   };
   for (const r of resumo) {
@@ -661,8 +688,9 @@ export function contagemDoAno(resumo: readonly DiaDoResumo[], atualizacoes: read
       if (data) dia(data).atualizacoes += 1;
     }
   }
+  for (const e of extras) dia(e.data).extras += 1;
   for (const [data, c] of mapa) {
-    c.total = c.compromissos + c.eventos + c.atualizacoes;
+    c.total = c.compromissos + c.eventos + c.atualizacoes + c.extras;
     if (c.total === 0) mapa.delete(data);
   }
   return mapa;

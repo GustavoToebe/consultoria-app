@@ -13,11 +13,27 @@ export type TipoDeRepeticao = 'DIARIA' | 'SEMANAL' | 'MENSAL' | 'ANUAL' | 'DIAS_
 /** Nomes de `java.time.DayOfWeek` em texto (nunca número: o Jackson leria 1 como o ordinal do enum). */
 export type DiaDaSemana = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 
+/** A resposta do aluno no app dele (V250); não muda a situação. */
+export type ConfirmacaoDePresenca = 'VOU' | 'NAO_VOU';
+
+/** As agendas extras que a API manda (os feriados são do app). */
+export type TipoExtra = 'COBRANCA' | 'CONTRATO' | 'ANIVERSARIO';
+
+/** Um dia das agendas extras (`GET /agenda/extras`); `valorCentavos` só na cobrança. */
+export interface ItemExtra {
+  tipo: TipoExtra;
+  data: string;
+  alunoId: string;
+  alunoNome: string;
+  valorCentavos: number | null;
+}
+
 /** Um aluno do compromisso para a equipe: `id` é o do aluno (é o da rota da situação dele). */
 export interface Participante {
   id: string;
   nome: string | null;
   situacao: SituacaoCompromisso;
+  confirmacao?: ConfirmacaoDePresenca | null;
 }
 
 /**
@@ -48,6 +64,8 @@ export interface Compromisso {
   /** Antecedências dos lembretes em minutos antes do início (0 a 5, de 1 a 40320); vazia = sem lembrete. */
   lembretesMinutos: number[];
   tipo: TipoDeCompromisso;
+  /** Compromisso online: o endereço `https://` da chamada. */
+  linkChamada?: string | null;
 }
 
 /**
@@ -83,6 +101,8 @@ export interface CompromissoRequest {
   avisarAluno?: boolean;
   /** `true` grava em cima de outro compromisso do responsável, sem o 409 `HORARIO_OCUPADO` (a tela já avisou). */
   aceitarConflito?: boolean;
+  /** Ausente mantém o gravado; vazio apaga. */
+  linkChamada?: string;
 }
 
 /** Cancelar o compromisso inteiro (`true`) ou reabri-lo (`false`). */
@@ -116,6 +136,8 @@ export interface CompromissoDoAluno {
   situacao: SituacaoCompromisso;
   responsavelNome: string | null;
   lembretesMinutos: number[];
+  linkChamada?: string | null;
+  confirmacao?: ConfirmacaoDePresenca | null;
 }
 
 export type TipoAvisoCompromisso = 'NOVO' | 'REMARCADO' | 'CANCELADO';

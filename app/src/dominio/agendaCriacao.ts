@@ -151,6 +151,7 @@ export function trocarTipoDaCriacao(para: TipoDaCriacao, compromisso: Formulario
   if (para === 'evento') {
     const c = compromisso;
     if (c.alunoIds.length) perdas.push(c.alunoIds.length === 1 ? 'aluno' : 'alunos');
+    if (c.linkChamada.trim()) perdas.push('link da chamada');
     const duracao = duracaoQueCabe(c.duracao, LIMITES_DO_EVENTO, DURACAO_PADRAO_DO_EVENTO);
     return {
       compromisso,

@@ -2,6 +2,7 @@ import type {
   AlunoOcupado, Compromisso, CompromissoDoAluno, CompromissoRequest, DiaDaSemana, EscopoDaSerie, FiltroAlunosOcupados, Repeticao,
   SituacaoCompromisso, TipoDeCompromisso, TipoDeRepeticao,
 } from '../api/agendaTipos';
+import { erroDoLink } from './links';
 import type { AtualizacaoDaLista } from '../api/tipos';
 import type { TipoSelo } from '../ui/Selo';
 import { compararItens, rotuloDoDia } from './agenda';
@@ -796,6 +797,33 @@ export function textosDoCompromissoDoAluno(c: CompromissoDoAluno, hoje: string):
   };
 }
 
+// ---- A resposta do aluno ("Vou" / "Não posso") ----
+
+/** O aluno responde enquanto está agendado e não começou (a API confere de novo). */
+export const podeResponderPresenca = (c: Pick<CompromissoDoAluno, 'situacao' | 'inicio'>, agora = new Date()): boolean =>
+  c.situacao === 'AGENDADO' && Date.parse(c.inicio) > agora.getTime();
+
+const respostas = (c: Pick<Compromisso, 'participantes'>) => {
+  const agendados = c.participantes.filter((p) => p.situacao === 'AGENDADO');
+  const nomes = (r: 'VOU' | 'NAO_VOU') => agendados.filter((p) => p.confirmacao === r).map((p) => p.nome ?? 'Aluno');
+  return { agendados: agendados.length, vao: nomes('VOU'), nao: nomes('NAO_VOU') };
+};
+
+/** O selo do item: alguém não pode ir, ou todos os agendados confirmaram; `null` enquanto falta resposta. */
+export function resumoDaConfirmacao(c: Pick<Compromisso, 'participantes'>): 'VOU' | 'NAO_VOU' | null {
+  const r = respostas(c);
+  if (r.nao.length) return 'NAO_VOU';
+  return r.agendados > 0 && r.vao.length === r.agendados ? 'VOU' : null;
+}
+
+/** A linha do item: "Confirmou presença", ou em grupo "Confirmou: Ana · Não pode ir: Bruno"; `null` sem resposta. */
+export function textoDaConfirmacao(c: Pick<Compromisso, 'participantes'>): string | null {
+  const { vao, nao } = respostas(c);
+  if (!vao.length && !nao.length) return null;
+  if (c.participantes.length === 1) return vao.length ? 'Confirmou presença' : 'Avisou que não pode ir';
+  return [vao.length ? `Confirmou: ${juntarComE(vao)}` : null, nao.length ? `Não pode ir: ${juntarComE(nao)}` : null].filter(Boolean).join(' · ');
+}
+
 // ---- Ações sobre a situação ----
 
 export interface AcaoDeSituacao {
@@ -951,6 +979,8 @@ export interface FormularioDoCompromisso {
   duracao: string;
   local: string;
   observacao: string;
+  /** Link da chamada (compromisso online), opcional. */
+  linkChamada: string;
   /** Só vale ao marcar um compromisso novo. */
   repeticao: FormularioDaRepeticao;
   /** As notificações (0 a 5), na ordem digitada; vazia = sem lembrete (`dominio/antecedenciaDoLembrete`). */
@@ -966,7 +996,7 @@ export type ErrosDosLembretes = Record<string, string>;
 /** Compromisso novo no dia `data` (AAAA-MM-DD); `hora` (HH:MM) vem do horário clicado na grade, senão fica para escolher. */
 export function formularioNovo(responsavelId: string, data: string, hora = ''): FormularioDoCompromisso {
   return {
-    tipo: 'CONSULTA', alunoIds: [], responsavelId, data: dataParaTela(data), hora, duracao: String(DURACAO_PADRAO), local: '', observacao: '',
+    tipo: 'CONSULTA', alunoIds: [], responsavelId, data: dataParaTela(data), hora, duracao: String(DURACAO_PADRAO), local: '', observacao: '', linkChamada: '',
     repeticao: { ...SEM_REPETICAO, dias: [] }, lembretes: linhasDosMinutos(LEMBRETES_PADRAO),
   };
 }
@@ -974,7 +1004,7 @@ export function formularioNovo(responsavelId: string, data: string, hora = ''): 
 export function formularioDoCompromisso(c: Compromisso): FormularioDoCompromisso {
   return {
     tipo: c.tipo, alunoIds: c.participantes.map((p) => p.id), responsavelId: c.responsavelId ?? '', data: dataParaTela(c.data), hora: c.hora,
-    duracao: String(c.duracaoMinutos), local: c.local ?? '', observacao: c.observacao ?? '', repeticao: { ...SEM_REPETICAO, dias: [] },
+    duracao: String(c.duracaoMinutos), local: c.local ?? '', observacao: c.observacao ?? '', linkChamada: c.linkChamada ?? '', repeticao: { ...SEM_REPETICAO, dias: [] },
     lembretes: linhasDosMinutos(c.lembretesMinutos),
   };
 }
@@ -1025,7 +1055,7 @@ export function repeticaoDoFormulario(f: FormularioDaRepeticao, primeira: string
  * ausente = marcar, e a repetição escolhida vai no pedido. `lembretesMinutos` vai sempre, também vazio e no PUT (no PUT
  * ausente manteria a lista gravada; com `escopo` de série a mesma lista vale para todas), na ordem da tela.
  */
-export function pedidoDoFormulario(f: FormularioDoCompromisso, comObservacao: boolean, versao?: number):
+export function pedidoDoFormulario(f: FormularioDoCompromisso, comObservacao: boolean, versao?: number, linkGravado = ''):
   { erros: ErrosDoCompromisso; errosDaRepeticao: ErrosDaRepeticao; errosDosLembretes: ErrosDosLembretes; pedido: CompromissoRequest | null } {
   const erros: ErrosDoCompromisso = {};
   const erroDosAlunos = erroDosParticipantes(f.alunoIds);
@@ -1050,6 +1080,9 @@ export function pedidoDoFormulario(f: FormularioDoCompromisso, comObservacao: bo
   if (comObservacao && observacao.length > LIMITES_COMPROMISSO.observacao) {
     erros.observacao = `Use até ${LIMITES_COMPROMISSO.observacao} caracteres.`;
   }
+  const link = f.linkChamada.trim();
+  const erroDaChamada = erroDoLink(link);
+  if (erroDaChamada) erros.linkChamada = erroDaChamada;
   const marcando = versao === undefined;
   const serie = marcando ? repeticaoDoFormulario(f.repeticao, data || null) : null;
   const errosDaRepeticao = serie?.erros ?? {};
@@ -1065,6 +1098,8 @@ export function pedidoDoFormulario(f: FormularioDoCompromisso, comObservacao: bo
     pedido: {
       tipo: f.tipo, alunoIds: [...f.alunoIds], responsavelId: f.responsavelId, data, hora, duracaoMinutos: duracao,
       local: local || null, observacao: comObservacao ? observacao || null : null, lembretesMinutos: lembretes.minutos,
+      // Só quando mudou em relação ao gravado (vazio apaga): arrastar ou salvar outra coisa não reescreve o link da série.
+      ...(link === linkGravado.trim() ? {} : { linkChamada: link }),
       ...(marcando ? (serie?.repeticao ? { repeticao: serie.repeticao } : {}) : { versao }),
     },
   };

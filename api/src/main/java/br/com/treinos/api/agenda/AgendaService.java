@@ -218,6 +218,7 @@ public class AgendaService {
         }
         UUID serieId = r.repeticao() == null ? null : UUID.randomUUID();
         String observacao = AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR") ? Buscas.opcional(r.observacao()) : null;
+        String link = Buscas.opcional(r.linkChamada());
         List<Compromisso> criados = new ArrayList<>();
         List<CompromissoAluno> novosParticipantes = new ArrayList<>();
         List<MudancaDoAluno> mudancas = new ArrayList<>();
@@ -227,6 +228,7 @@ public class AgendaService {
             c.pertencerASerie(serieId);
             c.definirLembretes(lembretes);
             c.definirTipo(r.tipo() == null ? TipoDeCompromisso.OUTRO : r.tipo());
+            c.definirLinkDaChamada(link);
             criados.add(compromissos.save(c));
         }
         compromissos.flush();
@@ -303,10 +305,12 @@ public class AgendaService {
                     .toList(), alvo.stream().map(Compromisso::getId).toList());
         }
         boolean pode = AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR");
+        String link = Buscas.opcional(r.linkChamada());
         List<MudancaDoAluno> mudancas = new ArrayList<>();
         for (PlanoDeAlteracao p : planos) {
             Compromisso c = p.compromisso();
-            boolean remarcou = !p.novoInicio().equals(c.getInicio()) || r.duracaoMinutos() != c.getDuracaoMinutos();
+            boolean mudouInicio = !p.novoInicio().equals(c.getInicio());
+            boolean remarcou = mudouInicio || r.duracaoMinutos() != c.getDuracaoMinutos();
             String observacao = pode ? Buscas.opcional(r.observacao()) : c.getObservacao();
             // Quem sai é avisado do horário e do responsável que ele conhecia, não dos novos.
             MudancaDoAluno.Retrato antes = MudancaDoAluno.Retrato.de(c);
@@ -317,6 +321,13 @@ public class AgendaService {
             }
             if (r.tipo() != null) {
                 c.definirTipo(r.tipo());
+            }
+            if (r.linkChamada() != null) {
+                c.definirLinkDaChamada(link);
+            }
+            // Outro início pede resposta nova: o "Vou" era para o anterior. Só a duração não muda quando ele chega.
+            if (mudouInicio) {
+                p.ficam().forEach(f -> f.confirmar(null));
             }
             p.saem().forEach(participantes::delete);
             SituacaoCompromisso nasce = c.isCancelado() ? SituacaoCompromisso.CANCELADO : SituacaoCompromisso.AGENDADO;
@@ -549,8 +560,32 @@ public class AgendaService {
             Compromisso c = (Compromisso) l[0];
             return new CompromissoDoAluno(c.getId(), c.getInicio(), c.getFim(), data(c.getInicio()), hora(c.getInicio()),
                     hora(c.getFim()), c.getDuracaoMinutos(), c.getLocal(), (SituacaoCompromisso) l[1],
-                    nomes.get(c.getResponsavelId()), c.getLembretesMinutos());
+                    nomes.get(c.getResponsavelId()), c.getLembretesMinutos(),
+                    // O link é de quem vai: cancelado, realizado ou falta não o recebem.
+                    l[1] == SituacaoCompromisso.AGENDADO ? c.getLinkChamada() : null, (ConfirmacaoDePresenca) l[2]);
         }).toList();
+    }
+
+    /**
+     * "Vou" / "Não posso" do próprio aluno: só no compromisso dele (senão 404), agendado e antes do início (409
+     * {@code CONFIRMACAO_ENCERRADA}). O {@code inicio} que o aluno viu precisa ser o gravado (409
+     * {@code COMPROMISSO_REMARCADO}): a resposta não pode valer para um horário que ele não leu. Não muda a situação nem a {@code versao} (a edição da equipe aberta não conflita).
+     */
+    @Transactional
+    public void confirmar(UUID alunoId, UUID compromissoId, ConfirmacaoDePresenca resposta, Instant inicio) {
+        travarConsultoria();
+        CompromissoAluno meu = participantes.findByCompromissoIdIn(List.of(compromissoId)).stream()
+                .filter(p -> p.getAlunoId().equals(alunoId)).findFirst()
+                .orElseThrow(() -> new NaoEncontradoException("Compromisso não encontrado."));
+        Instant gravado = buscar(compromissoId).getInicio();
+        if (meu.getSituacao() != SituacaoCompromisso.AGENDADO || !gravado.isAfter(Instant.now())) {
+            throw new ConflictException("Este compromisso não aceita mais resposta.", "CONFIRMACAO_ENCERRADA");
+        }
+        if (!gravado.equals(inicio)) {
+            throw new ConflictException("O compromisso mudou de horário. Confira o novo horário e responda de novo.",
+                    "COMPROMISSO_REMARCADO");
+        }
+        meu.confirmar(resposta);
     }
 
     // ---- Privacidade ----
@@ -574,7 +609,7 @@ public class AgendaService {
             boolean emGrupo = quantos.getOrDefault(c.getId(), 1L) > 1;
             return new CompromissoExportado(c.getId(), c.getInicio(), data(c.getInicio()), hora(c.getInicio()),
                     c.getDuracaoMinutos(), c.getLocal(), emGrupo ? null : c.getObservacao(), (SituacaoCompromisso) l[1],
-                    nomes.get(c.getResponsavelId()), c.getCriadoEm(), c.getTipo());
+                    nomes.get(c.getResponsavelId()), c.getCriadoEm(), c.getTipo(), c.getLinkChamada(), (ConfirmacaoDePresenca) l[2]);
         }).toList();
     }
 
@@ -947,13 +982,14 @@ public class AgendaService {
                 nomesEquipe.get(c.getResponsavelId()), c.getInicio(), c.getFim(), data(c.getInicio()), hora(c.getInicio()),
                 hora(c.getFim()), c.getDuracaoMinutos(), c.getLocal(), veObservacao ? c.getObservacao() : null,
                 c.isCancelado(), doCompromisso.getOrDefault(c.getId(), List.of()).stream()
-                        .map(p -> new Participante(p.getAlunoId(), nomesAlunos.get(p.getAlunoId()), p.getSituacao()))
+                        .map(p -> new Participante(p.getAlunoId(), nomesAlunos.get(p.getAlunoId()), p.getSituacao(),
+                                p.getConfirmacao()))
                         .sorted(Comparator.comparing(Participante::nome, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
                                 .thenComparing(Participante::id)).toList(),
                 c.getVersao() == null ? 0 : c.getVersao(), c.getSerieId(),
                 naSerie.containsKey(c.getId()) ? naSerie.get(c.getId())[0] : null,
                 naSerie.containsKey(c.getId()) ? naSerie.get(c.getId())[1] : null, c.getLembretesMinutos(),
-                c.getTipo())).toList();
+                c.getTipo(), c.getLinkChamada())).toList();
     }
 
     private Map<UUID, String> nomesDaEquipe(Collection<UUID> ids) {

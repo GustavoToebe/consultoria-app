@@ -91,6 +91,9 @@ import type {
   AvisoDeCompromisso,
   CancelamentoRequest,
   Compromisso,
+  ConfirmacaoDePresenca,
+  ItemExtra,
+  TipoExtra,
   CompromissoDoAluno,
   CompromissoRequest,
   ContagemDaAgenda,
@@ -1545,6 +1548,13 @@ export const excluirEvento = (
     { metodo: "DELETE" },
   );
 
+/** Cobranças a vencer, fim de contrato e aniversários do período (até 366 dias); cada tipo pede a permissão dele. */
+export const extrasDaAgenda = (filtro: { de: string; ate: string; tipos: readonly TipoExtra[]; responsavel?: string | null }) => {
+  const q = new URLSearchParams({ de: filtro.de, ate: filtro.ate });
+  for (const t of filtro.tipos) q.append("tipo", t);
+  if (filtro.responsavel) q.set("responsavel", filtro.responsavel);
+  return requisicao<ItemExtra[]>(`/agenda/extras?${q}`);
+};
 /** Contagem por dia de compromissos e eventos (sem texto), até 366 dias: o Ano. */
 export const resumoDaAgenda = (filtro: FiltroResumo) => {
   const q = new URLSearchParams({ de: filtro.de, ate: filtro.ate });
@@ -2469,6 +2479,12 @@ export const salvarPlanoComoReceita = (
 /** Próximos compromissos presenciais do aluno (só leitura; sem observação). */
 export const compromissosDoAluno = () =>
   requisicao<CompromissoDoAluno[]>("/aluno/compromissos");
+/**
+ * "Vou" / "Não posso" do próprio aluno, com o `inicio` que ele viu; 409 `CONFIRMACAO_ENCERRADA` depois do início ou
+ * cancelado e `COMPROMISSO_REMARCADO` quando o horário mudou.
+ */
+export const confirmarPresencaNoCompromisso = (id: string, resposta: ConfirmacaoDePresenca, inicio: string) =>
+  requisicao<void>(`/aluno/compromissos/${seg(id)}/confirmacao`, { metodo: "POST", corpo: { resposta, inicio } });
 
 /** Avisos de compromisso não vistos do aluno (até 20, mais novos primeiro). */
 export const avisosDeCompromisso = () =>

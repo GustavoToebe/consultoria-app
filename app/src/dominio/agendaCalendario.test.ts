@@ -372,14 +372,14 @@ describe('contagem do Ano', () => {
 
   it('soma compromissos, eventos e atualizações do dia; dia sem nada fica de fora', () => {
     const mapa = contagemDoAno(resumo, [atualizacao('u1', HOJE), atualizacao('u2', '2026-11-02'), atualizacao('u3', null)], { ocultas: [], semEventos: false });
-    expect(mapa.get(HOJE)).toEqual({ compromissos: 2, eventos: 1, atualizacoes: 1, total: 4 });
-    expect(mapa.get('2026-11-02')).toEqual({ compromissos: 0, eventos: 0, atualizacoes: 1, total: 1 });
+    expect(mapa.get(HOJE)).toEqual({ compromissos: 2, eventos: 1, atualizacoes: 1, extras: 0, total: 4 });
+    expect(mapa.get('2026-11-02')).toEqual({ compromissos: 0, eventos: 0, atualizacoes: 1, extras: 0, total: 1 });
     expect(mapa.has('2026-10-30')).toBe(false);
   });
 
   it('zera o que está escondido ou sem eventos', () => {
     const mapa = contagemDoAno(resumo, [atualizacao('u1', HOJE)], { ocultas: [AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES], semEventos: false });
-    expect(mapa.get(HOJE)).toEqual({ compromissos: 0, eventos: 1, atualizacoes: 0, total: 1 });
+    expect(mapa.get(HOJE)).toEqual({ compromissos: 0, eventos: 1, atualizacoes: 0, extras: 0, total: 1 });
     const sem = contagemDoAno(resumo, [], { ocultas: [AGENDA_COMPROMISSOS], semEventos: true });
     expect(sem.size).toBe(0);
   });
