@@ -2,7 +2,6 @@ import { Check } from 'lucide-react-native';
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { EtapaDaPlanilha } from '../../../dominio/planilhaCompleta';
 import { useTema } from '../../../tema/TemaProvider';
 import { ALVO_TOQUE, RAIO_CONTROLE, espaco, fontes } from '../../../tema/tokens';
 import { sobre } from '../../../ui/sobre';
@@ -22,15 +21,18 @@ const atributosDoPasso = (s: Situacao) => (s === 'atual' ? { 'aria-current': 'st
  * com ✓ neutro (botão que volta a ela pelo mesmo caminho do Voltar, quando `aoVoltarPara` vem), a futura neutra e sem toque.
  * O fio até a atual é mais forte que o das futuras. Cada etapa se chama "Etapa N de M: nome" (", concluída" na feita) e a
  * atual leva `aria-current="step"`. Abaixo de `LARGURA_DO_TEXTO` é só o texto, como antes; a numeração é a posição na
- * lista (sem a amostra, 1 a 5).
+ * lista (sem a amostra, 1 a 5). Também no "Trazer pronto" dos editores (22/12), com `nomesSempre`: são três nomes curtos.
  */
-export function IndicadorDeEtapas({ etapas, atual, largura, aoVoltarPara }: {
-  etapas: readonly { etapa: EtapaDaPlanilha; rotulo: string }[];
-  atual: EtapaDaPlanilha;
+export function IndicadorDeEtapas<E extends string | number>({ etapas, atual, largura, aoVoltarPara, nomesSempre = false, rotuloDaLista = 'Etapas da importação' }: {
+  etapas: readonly { etapa: E; rotulo: string }[];
+  atual: E;
   /** A largura medida do conteúdo. */
   largura: number;
   /** Volta a uma etapa feita; `null` quando voltar não vale agora (enviando, ou no resultado). */
-  aoVoltarPara: ((etapa: EtapaDaPlanilha) => void) | null;
+  aoVoltarPara: ((etapa: E) => void) | null;
+  /** Poucas etapas de nome curto: todos os nomes à vista já a partir de `LARGURA_DO_TEXTO`. */
+  nomesSempre?: boolean;
+  rotuloDaLista?: string;
 }) {
   const { cores } = useTema();
   const total = etapas.length;
@@ -39,9 +41,9 @@ export function IndicadorDeEtapas({ etapas, atual, largura, aoVoltarPara }: {
   if (largura < LARGURA_DO_TEXTO) {
     return <Texto variante="secao" accessibilityLabel={`Etapa ${posicao} de ${total}: ${nome}`}>{`Etapa ${posicao} de ${total} · ${nome}`}</Texto>;
   }
-  const comNomes = largura >= LARGURA_DOS_NOMES;
+  const comNomes = nomesSempre || largura >= LARGURA_DOS_NOMES;
   return (
-    <View role="list" aria-label="Etapas da importação" style={estilos.linha}>
+    <View role="list" aria-label={rotuloDaLista} style={estilos.linha}>
       {etapas.map(({ etapa, rotulo }, i) => {
         const n = i + 1;
         const s: Situacao = n < posicao ? 'feita' : n === posicao ? 'atual' : 'futura';

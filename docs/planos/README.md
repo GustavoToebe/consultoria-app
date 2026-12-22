@@ -19,6 +19,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Acesso pausado do aluno: ajustes](acesso-pausado-do-aluno-21-12.md) · Em andamento. Total para liberar, ação principal pela forma de pagamento (link ou WhatsApp), Vencidas e Próximas, verificação com mensagem por meio; sem mudança na API.
 - [Academia do aluno e cargas possíveis](academia-e-cargas-possiveis-21-12.md) · Planejando. Anilhas, pilhas e halteres que o aluno tem; sugestão de carga só com o que dá para montar.
 - [Ajustes e acabamento da lista de 21/12](ajustes-e-acabamento-21-12.md) · Planejando. Busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil, auditoria.
+- [Trazer conteúdo pronto nos editores](trazer-pronto-22-12.md) · Em andamento (treino e dieta prontos; falta a mobilidade e duas decisões sobre a guarda e a IA do arquivo).
 - [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
 - [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Planejando.
 - [Água: meta definida pelo treinador, sem dieta](agua-meta-do-treinador-21-12.md) · Planejando.

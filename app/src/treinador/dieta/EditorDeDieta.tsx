@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { ChevronsDownUp, ChevronsUpDown, FileText, NotebookTabs, Plus, ShoppingCart, Sigma } from 'lucide-react-native';
+import { ChevronsDownUp, ChevronsUpDown, Import, NotebookTabs, Plus, ShoppingCart, Sigma } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -33,6 +33,7 @@ import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { aoConfirmarNaSessao, gravarNaSessao, lerNaVersao, useCarregarDaSessao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
+import { modoDeTrazerDieta } from '../../dominio/importarDietaDeTexto';
 import { alimentoDaTaco, chaveDoItemDaTaco, emLotes, idsDosAlimentosDaDieta } from '../../dominio/taco';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
@@ -138,8 +139,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
   const cargaDosAlimentos = useCarregarDaSessao(leitura ? null : CHAVE_DOS_ALIMENTOS, () => listarAlimentos());
   const alimentosComuns = cargaDosAlimentos.dados ?? [];
   const { pode } = useSessao();
-  // "Colar dieta (Docs / PDF)" (11/12): só para quem altera; a rota já não monta o editor para quem só vê, e o botão confere de novo.
-  const podeColar = pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR');
+  // "Trazer pronto" (22/12): só para quem altera; a rota já não monta o editor para quem só vê, e o botão confere de novo.
+  const podeTrazer = pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR');
   // Sem BIBLIOTECA_LER a API recusa a lista: nem pede, e o botão "Suplemento da biblioteca" some.
   const veBiblioteca = !leitura && pode('BIBLIOTECA_LER');
   const cargaDosSuplementos = useCarregarDaSessao(veBiblioteca ? CHAVE_DOS_SUPLEMENTOS : null, () => listarAlimentos(undefined, 'SUPLEMENTO'));
@@ -300,6 +301,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
     <BlocoAdicionar titulo="Adicionar próxima refeição" descricao="Comece em branco ou acrescente uma refeição pronta dos modelos.">
       <BotaoAdicionarRefeicao aoAdicionar={adicionarRefeicao} />
       <BotaoDoBloco rotulo="Modelos prontos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setFolha({ tipo: 'modelos' })} />
+      {/* Com a dieta vazia, mais um jeito de começar (o de sempre fica na linha "Refeições"). */}
+      {podeTrazer && modoDeTrazerDieta(c) === 'SUBSTITUIR' ? <BotaoDoBloco rotulo="Trazer pronto" tipo="secundario" Icone={Import} aoTocar={() => setFolha({ tipo: 'pronto' })} /> : null}
     </BlocoAdicionar>
   );
 
@@ -444,8 +447,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
               <TituloComContagens titulo="Refeições" contagens={contagensDasRefeicoes(refs)} />
             </View>
             <LinhaDeAcoes>
-              {/* Como o "Colar treino (Docs / PDF)" na linha "Sessões" do treino: neutro, à vista também com o plano vazio. */}
-              {podeColar && !unica && !leitura ? <Botao rotulo="Colar dieta (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setFolha({ tipo: 'colar' })} /> : null}
+              {/* Como na linha "Sessões" do treino: neutro, à vista também com o plano vazio. */}
+              {podeTrazer && !unica && !leitura ? <Botao rotulo="Trazer pronto" tipo="secundario" Icone={Import} aoTocar={() => setFolha({ tipo: 'pronto' })} /> : null}
               {/* Secundário (30/11): só consulta, não cria nada; a cor de ação fica no "Adicionar refeição". Só no modelo
                   (15/12): na dieta do aluno a lista é a dele, vista pelo "Ver como o aluno". */}
               {modelo ? <Botao rotulo="Lista de compras" tipo="secundario" Icone={ShoppingCart} desabilitado={!temRefeicao}

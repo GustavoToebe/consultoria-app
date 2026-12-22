@@ -15,26 +15,31 @@ const WEB = Platform.OS === 'web';
 /**
  * Área grande de enviar (26/11): ícone, "Arraste os arquivos aqui", "Escolher arquivos" (principal) e "Colar texto", e os
  * formatos e limites dentro dela. Na web aceita soltar vários arquivos; arrastar por cima destaca na cor de ação. No
- * celular não há arrastar: só os botões (WCAG 2.5.7: arrastar sempre tem o botão como alternativa). A área não é um
- * botão (os dois botões ficam dentro dela) e não lê arquivo nem fala com a API: só chama de volta.
+ * celular não há arrastar: só os botões (WCAG 2.5.7: arrastar sempre tem o botão como alternativa).
+ * `umSo` (22/12, "Trazer pronto" dos editores): um arquivo por vez, sem "Colar texto" (lá é a outra aba). A área não é um
+ * botão (os botões ficam dentro dela) e não lê arquivo nem fala com a API: só chama de volta.
  */
-export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, enviando, ocupado, comImagem = false, aviso, bloqueada = false }: {
+export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = false, enviando, ocupado, espera, comImagem = false, aviso, bloqueada = false, umSo }: {
   aoEscolher: () => void;
   /** Só na web: os arquivos soltos sobre a área. */
   aoSoltar: (arquivos: File[]) => void;
-  aoColar: () => void;
+  aoColar?: () => void;
   /** O campo do texto colado está aberto (o botão vira "Fechar o texto"). */
-  colando: boolean;
+  colando?: boolean;
   /** Os arquivos estão subindo: o "Escolher arquivos" mostra o carregando. */
   enviando: boolean;
   /** Alguma ação em andamento: soltar não faz nada. */
   ocupado: boolean;
+  /** O motivo do `ocupado`, quando não é o envio (a biblioteca carregando). */
+  espera?: string | null;
   /** Leitura por imagem ligada (4.2): JPG e PNG entram na lista de formatos e a frase do PDF escaneado sai. */
   comImagem?: boolean;
   /** Logo abaixo dos botões (o aviso de privacidade da leitura por imagem, 10/12). */
   aviso?: ReactNode;
   /** Teste grátis: os dois botões desabilitados e soltar não faz nada (quem usa mostra o aviso com o motivo). */
   bloqueada?: boolean;
+  /** Um arquivo por vez: a linha dos formatos e do limite dele. */
+  umSo?: string;
 }) {
   const { cores } = useTema();
   const area = useRef<View>(null);
@@ -79,17 +84,17 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, e
       style={[estilos.area, { borderColor: destacada ? cores.acao : cores.bordaCampo, backgroundColor: destacada ? cores.acaoSuave : cores.superficie2 }]}>
       <FileUp size={28} color={destacada ? cores.acao : cores.textoSuave} strokeWidth={1.75} aria-hidden />
       <Texto variante="bloco" cor={destacada ? cores.acao : cores.texto} style={estilos.centro} aria-live="polite">
-        {WEB ? (destacada ? 'Solte para enviar' : 'Arraste os arquivos aqui') : 'Escolha os arquivos do aparelho'}
+        {WEB ? (destacada ? 'Solte para enviar' : umSo ? 'Arraste o arquivo aqui' : 'Arraste os arquivos aqui') : umSo ? 'Escolha o arquivo do aparelho' : 'Escolha os arquivos do aparelho'}
       </Texto>
       <LinhaDeAcoes style={estilos.botoes}>
-        <Botao rotulo="Escolher arquivos" tipo="primario" Icone={FileUp} carregando={enviando}
-          desabilitado={bloqueada || (ocupado && !enviando)} motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : 'Aguarde a ação em andamento terminar.'} aoTocar={aoEscolher} />
-        <Botao rotulo={colando ? 'Fechar o texto' : 'Colar texto'} tipo="secundario" Icone={FileText}
-          desabilitado={bloqueada} motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={aoColar} />
+        <Botao rotulo={umSo ? 'Escolher arquivo' : 'Escolher arquivos'} tipo="primario" Icone={FileUp} carregando={enviando}
+          desabilitado={bloqueada || (ocupado && !enviando)} motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : espera ?? 'Aguarde a ação em andamento terminar.'} aoTocar={aoEscolher} />
+        {aoColar ? <Botao rotulo={colando ? 'Fechar o texto' : 'Colar texto'} tipo="secundario" Icone={FileText}
+          desabilitado={bloqueada} motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={aoColar} /> : null}
       </LinhaDeAcoes>
       {aviso}
-      <Texto variante="pequeno" numerico style={estilos.centro}>{comImagem ? FORMATOS_E_LIMITES_COM_IMAGEM : FORMATOS_E_LIMITES}</Texto>
-      {comImagem ? null : <Texto variante="pequeno" style={estilos.centro}>PDF escaneado, sem texto selecionável, é sinalizado na leitura.</Texto>}
+      <Texto variante="pequeno" numerico style={estilos.centro}>{umSo ?? (comImagem ? FORMATOS_E_LIMITES_COM_IMAGEM : FORMATOS_E_LIMITES)}</Texto>
+      {comImagem || umSo ? null : <Texto variante="pequeno" style={estilos.centro}>PDF escaneado, sem texto selecionável, é sinalizado na leitura.</Texto>}
     </View>
   );
 }

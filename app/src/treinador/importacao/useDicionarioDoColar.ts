@@ -9,10 +9,11 @@ import { useAviso } from '../../ui/Aviso';
 import { useCarregar } from '../../ui/useCarregar';
 
 /**
- * O dicionário da consultoria no "Colar treino" e no "Colar dieta" (A1 de 21/12): carrega os apelidos ao abrir a folha (só
+ * O dicionário da consultoria no "Trazer pronto" do treino e da dieta (A1 de 21/12): carrega os apelidos ao abrir a folha (só
  * com `ALUNO_LER`; sem acesso ou com a importação assistida fora, a leitura segue sem dicionário), junta o que o treinador
  * corrige ali mesmo e, se ele deixar "Lembrar para as próximas vezes" ligado, ensina as correções na hora de trazer
  * (`ALUNO_ALTERAR`). Só termo e nome da biblioteca vão à API: o texto colado nunca sai da tela.
+ * `carregando`: ler antes disso perderia o que ela já ensinou.
  */
 export function useDicionarioDoColar<T extends { id: string; nome: string }>(
   tipo: TipoDoApelido,
@@ -52,5 +53,5 @@ export function useDicionarioDoColar<T extends { id: string; nome: string }>(
     });
   }, [lembrar, podeEnsinar, corrigidos, biblioteca, tipo, avisar]);
 
-  return { dicionario, corrigir, corrigiu: corrigidos.size > 0, podeEnsinar, lembrar, setLembrar, ensinarCorrecoes };
+  return { carregando: lista.carregando, dicionario, corrigir, corrigiu: corrigidos.size > 0, podeEnsinar, lembrar, setLembrar, ensinarCorrecoes };
 }

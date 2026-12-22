@@ -443,7 +443,7 @@ test('RIR igual em todas as séries é simples, editável e com o RIR na linha; 
 test('treino colado abre no modo preferido: a WS com o RIR 0 da metodologia é simples, com "RIR 0 (Falha)" na linha; a com aquecimento e Back off é Avançado', async ({ page }) => {
   const { api } = await abrirModelo(page, { largura: 1280, conteudo: conteudo(), preferencias: { modoDoEditor: 'SIMPLES' } });
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
-  await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
+  await page.getByRole('button', { name: 'Trazer pronto', exact: true }).first().click();
   await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill([
     'Segunda - Costas',
     'Remada fictícia na polia',
@@ -455,6 +455,8 @@ test('treino colado abre no modo preferido: a WS com o RIR 0 da metodologia é s
     'Puxada fictícia',
     '3x8 a 12 - WS',
   ].join('\n'));
+  await page.getByRole('button', { name: 'Conferir', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Trazer para o editor', exact: true })).toHaveCount(0);
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
@@ -893,18 +895,18 @@ test('2.4: sessão toda simples sem "de trabalho" na faixa e no resumo; com avan
   expect(api.naoTratadas).toEqual([]);
 });
 
-/** O menor bloco que tem o seletor do modo e o `junto` (o título "Sessões" ou o "Colar treino"): o pai comum mais fundo. */
+/** O menor bloco que tem o seletor do modo e o `junto` (o título "Sessões" ou o "Trazer pronto"): o pai comum mais fundo. */
 const linhaDoSeletor = (page: Page, junto: Locator) => page.locator('div').filter({ has: junto }).filter({ has: segmentoDoModo(page) }).last();
-const COLAR = 'Colar treino (Docs / PDF)';
-// "Sem pendências" saiu da linha das Sessões/Colar e mora no botão da validação do topo (#218, `EditorDeTreino`).
+const TRAZER = 'Trazer pronto';
+// "Sem pendências" saiu da linha das Sessões e mora no botão da validação do topo (#218, `EditorDeTreino`).
 const validacaoDoTopo = (page: Page) => page.getByTestId('botao-da-validacao');
 
 for (const largura of [1280, 390]) {
-  test(`2.5: o seletor Simples · Avançado mora na linha "Sessões" (com o selo e o "Colar treino") nos dois modos e troca o modo (${largura}px)`, async ({ page }) => {
+  test(`2.5: o seletor Simples · Avançado mora na linha "Sessões" (com o selo e o "Trazer pronto") nos dois modos e troca o modo (${largura}px)`, async ({ page }) => {
     const { api } = await abrirModelo(page, { largura, modo: 'simples', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()])) });
     const conferir = async () => {
       const linha = linhaDoSeletor(page, page.getByRole('heading', { name: 'Sessões', level: 2, exact: true }));
-      await expect(linha.getByRole('button', { name: COLAR, exact: true })).toBeVisible();
+      await expect(linha.getByRole('button', { name: TRAZER, exact: true })).toBeVisible();
       await expect(validacaoDoTopo(page)).toHaveText('Sem pendências');
       // A linha não leva as abas das sessões (o seletor não ganhou faixa própria acima delas).
       await expect(linha.getByRole('tablist')).toHaveCount(0);
@@ -925,16 +927,16 @@ for (const largura of [1280, 390]) {
   });
 }
 
-test('2.5: no dia de treino único (sem a linha "Sessões"), o seletor fica na linha do "Colar treino" e troca o modo', async ({ page }) => {
+test('2.5: no dia de treino único (sem a linha "Sessões"), o seletor fica na linha do "Trazer pronto" e troca o modo', async ({ page }) => {
   const { api } = await abrirModelo(page, { largura: 1280, modo: 'simples', tipo: 'SESSAO_TREINO', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()])) });
   await expect(page.getByRole('heading', { name: 'Sessões', level: 2, exact: true })).toHaveCount(0);
-  const linha = linhaDoSeletor(page, page.getByRole('button', { name: COLAR, exact: true }));
-  await expect(linha.getByRole('button', { name: COLAR, exact: true })).toBeVisible();
+  const linha = linhaDoSeletor(page, page.getByRole('button', { name: TRAZER, exact: true }));
+  await expect(linha.getByRole('button', { name: TRAZER, exact: true })).toBeVisible();
   await expect(validacaoDoTopo(page)).toHaveText('Sem pendências');
   await expect(linhaSimples(page, 'Supino reto')).toBeVisible();
   await radioDoModo(page, 'Avançado').click();
   await expect(radioDoModo(page, 'Avançado')).toBeChecked();
-  await expect(linhaDoSeletor(page, page.getByRole('button', { name: COLAR, exact: true }))).toBeVisible();
+  await expect(linhaDoSeletor(page, page.getByRole('button', { name: TRAZER, exact: true }))).toBeVisible();
   await expect(validacaoDoTopo(page)).toHaveText('Sem pendências');
   await radioDoModo(page, 'Simples').click();
   await expect(linhaSimples(page, 'Supino reto')).toBeVisible();

@@ -667,14 +667,14 @@ for (const largura of [1280, 2560, 3440]) {
 
 /**
  * Editor de dieta (25/11): com o Total do dia como 3ª coluna, as três colunas terminam na borda direita do conteúdo (a
- * de "Colar dieta (Docs / PDF)", que vai até a borda dos cartões de cima): sem faixa vazia à direita. `total` = largura esperada
+ * de "Trazer pronto", que vai até a borda dos cartões de cima): sem faixa vazia à direita. `total` = largura esperada
  * da coluna do total, `null` = sem a coluna (o total fica em faixa cheia acima, abaixo da faixa larga).
  */
 async function conferirColunasDaDieta(page: Page, total: number | null) {
   await expect(async () => {
     const refeicao = await caixa(page.locator('#refeicao-almoco'));
-    // A última ação da linha "Refeições" (15/12: a "Lista de compras" saiu da dieta do aluno; o "Colar dieta" ficou no fim).
-    const direita = await caixa(page.getByRole('button', { name: 'Colar dieta (Docs / PDF)' }));
+    // A última ação da linha "Refeições" (15/12: a "Lista de compras" saiu da dieta do aluno; o "Trazer pronto" ficou no fim).
+    const direita = await caixa(page.getByRole('button', { name: 'Trazer pronto', exact: true }));
     if (total === null) {
       expect(await page.getByTestId('coluna-total-dieta').count()).toBe(0);
       expect(refeicao.width).toBeLessThanOrEqual(TETO);
