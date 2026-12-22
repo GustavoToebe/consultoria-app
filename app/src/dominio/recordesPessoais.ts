@@ -1,4 +1,5 @@
 import type { ExercicioPlano, MelhoresDoExercicio, RecordesDoPacote, Serie } from '../api/tipos';
+import { chaveDoRecorde, lerMontagem } from './aparelho';
 import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
 import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
@@ -11,7 +12,8 @@ import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, type 
  * - três tipos, contra o melhor de antes: maior carga do exercício, mais repetições com a MESMA carga e maior volume de
  *   uma série (carga × repetições);
  * - sem nada antes não há recorde: o primeiro dia do exercício não conta; empate não é recorde;
- * - sem 1RM (P7): nada além de carga × repetições.
+ * - sem 1RM (P7): nada além de carga × repetições;
+ * - com a posição do seletor de resistência informada, a série só se compara com a mesma posição (`chaveDoRecorde`).
  *
  * O pacote traz os melhores de antes de `recordes.ate` (hoje de Brasília quando foi baixado). O app soma o que conhece
  * depois disso (aparelho e servidor) e compara as séries do dia na ordem do plano, sem internet. Na dúvida (um registro
@@ -29,6 +31,8 @@ export interface Marca {
   pesoDaPlacaKg?: number;
   /** Série com carga extra: a montagem só muda o texto ("101,25 kg (100 kg + 1,25 kg)"); a conta é a soma em kg. */
   cargaExtra?: CargaExtra;
+  /** Posição do seletor de resistência (`montagem.perfil.id`); ausente = sem informação. */
+  perfilId?: string;
 }
 
 export interface Recorde {
@@ -38,6 +42,8 @@ export interface Recorde {
   /** A série do recorde foi em placas: o texto diz "6 placas" no lugar dos kg (o volume continua em kg). */
   placas?: number;
   cargaExtra?: CargaExtra;
+  /** A posição do seletor em que o recorde foi batido (`Marca.perfilId`). */
+  perfilId?: string;
   /** O que bateu: a carga, as repetições ou o volume. */
   valor: number;
 }
@@ -80,7 +86,11 @@ export function acumular(base: MelhoresDoExercicio | null, marca: Marca): Melhor
 export function recordes(base: MelhoresDoExercicio | null, marca: Marca): Recorde[] {
   if (!base) return [];
   const lista: Recorde[] = [];
-  const placas = { ...(marca.placas != null && { placas: marca.placas }), ...(marca.cargaExtra && { cargaExtra: marca.cargaExtra }) };
+  const placas = {
+    ...(marca.placas != null && { placas: marca.placas }),
+    ...(marca.cargaExtra && { cargaExtra: marca.cargaExtra }),
+    ...(marca.perfilId && { perfilId: marca.perfilId }),
+  };
   if (maior(marca.carga, base.maiorCarga)) lista.push({ tipo: 'MAIOR_CARGA', carga: marca.carga, repeticoes: marca.repeticoes, valor: marca.carga, ...placas });
   const naCarga = base.repeticoesPorCarga.find((r) => igual(r.carga, marca.carga));
   if (naCarga && marca.repeticoes > naCarga.repeticoes) {
@@ -123,12 +133,14 @@ export interface RegistroParaRecorde {
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
   cargaExtra?: CargaExtra | null;
+  montagem?: unknown;
 }
 
 /** A marca do registro, se ele conta: feito, sem etapas, com carga e repetições maiores que zero. */
-export function marcaDoRegistro(r: Pick<RegistroParaRecorde, 'concluida' | 'etapas' | 'carga' | 'repeticoes' | 'placas' | 'pesoDaPlacaKg' | 'cargaExtra'> | undefined): Marca | null {
+export function marcaDoRegistro(r: Pick<RegistroParaRecorde, 'concluida' | 'etapas' | 'carga' | 'repeticoes' | 'placas' | 'pesoDaPlacaKg' | 'cargaExtra' | 'montagem'> | undefined): Marca | null {
   if (!r || !r.concluida || (r.etapas != null && r.etapas.length > 0) || !conta(r.carga, r.repeticoes)) return null;
-  const marca: Marca = { carga: r.carga as number, repeticoes: r.repeticoes as number };
+  const perfilId = lerMontagem(r.montagem)?.perfil?.id;
+  const marca: Marca = { carga: r.carga as number, repeticoes: r.repeticoes as number, ...(perfilId && { perfilId }) };
   if (foiEmPlacas(r)) return { ...marca, placas: r.placas as number, pesoDaPlacaKg: r.pesoDaPlacaKg as number };
   const extra = lerCargaExtra(r.cargaExtra);
   return extra && somaDaCargaExtra(extra) === marca.carga ? { ...marca, cargaExtra: extra } : marca;
@@ -150,7 +162,7 @@ export interface EntradaDoExercicio {
    */
   serieDaVersao: (planoVersaoId: string, serieUid: string) => { exercicio: ExercicioPlano; serie: Serie } | null;
   /** A marcação que acabou de ser feita, ainda não gravada (ela vale no lugar do registro daquela série no dia). */
-  marcacao?: { serieUid: string } & Pick<RegistroParaRecorde, 'carga' | 'repeticoes' | 'concluida' | 'placas' | 'pesoDaPlacaKg' | 'cargaExtra'>;
+  marcacao?: { serieUid: string } & Pick<RegistroParaRecorde, 'carga' | 'repeticoes' | 'concluida' | 'placas' | 'pesoDaPlacaKg' | 'cargaExtra' | 'montagem'>;
 }
 
 /**
@@ -168,20 +180,28 @@ export function recordesDoExercicio(entrada: EntradaDoExercicio): Record<string,
   const doDiaNaTela = (r: RegistroParaRecorde) => r.data === data && r.planoVersaoId === versaoId && r.exercicioUid === exercicio.uid;
   // Base: o pacote mais o que o app conhece depois do corte e antes desta linha do treino (dias anteriores, e no mesmo
   // dia o mesmo exercício em outra linha ou outra versão: na dúvida conta como anterior).
-  let base: MelhoresDoExercicio | null = doPacote.exercicios[exercicio.exercicioId] ?? null;
+  // Uma base por posição do seletor (`chaveDoRecorde`); sem posição, a chave é o próprio exercício.
+  const exercicioId = exercicio.exercicioId;
+  const bases = new Map<string, MelhoresDoExercicio>();
+  const baseDe = (chave: string) => bases.get(chave) ?? doPacote.exercicios[chave] ?? null;
   for (const r of entrada.registros) {
-    if (r.exercicioId !== exercicio.exercicioId || r.data < doPacote.ate || r.data > data || doDiaNaTela(r)) continue;
+    if (r.exercicioId !== exercicioId || r.data < doPacote.ate || r.data > data || doDiaNaTela(r)) continue;
     const marca = marcaDoRegistro(r);
-    if (marca && simplesNaVersao(r)) base = acumular(base, marca);
+    if (!marca || !simplesNaVersao(r)) continue;
+    const chave = chaveDoRecorde(exercicioId, r.montagem);
+    bases.set(chave, acumular(baseDe(chave), marca));
   }
   const marcas = exercicio.series.map((s) => {
     if (!serieSimples(exercicio, s)) return null;
     if (entrada.marcacao?.serieUid === s.uid) return marcaDoRegistro({ ...entrada.marcacao, etapas: null });
     return marcaDoRegistro(entrada.registros.find((r) => doDiaNaTela(r) && r.serieUid === s.uid));
   });
-  doDia(base, marcas).forEach((r, i) => {
-    if (r.length) resultado[exercicio.series[i]!.uid] = r;
-  });
+  const chaveDe = (m: Marca) => (m.perfilId ? `${exercicioId}|${m.perfilId}` : exercicioId);
+  for (const chave of new Set(marcas.filter((m) => m !== null).map(chaveDe))) {
+    doDia(baseDe(chave), marcas.map((m) => (m && chaveDe(m) === chave ? m : null))).forEach((r, i) => {
+      if (r.length) resultado[exercicio.series[i]!.uid] = r;
+    });
+  }
   return resultado;
 }
 

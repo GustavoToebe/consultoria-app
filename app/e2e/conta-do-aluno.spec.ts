@@ -442,7 +442,9 @@ test('390 px: com pendência, o selo diz o estado e "Sincronizar agora" aparece 
   await page.waitForTimeout(300);
   await page.goto('/aluno/conta');
   const app = page.getByTestId('secao-app');
-  await expect(app.getByText(/aguardando envio|salvo no aparelho/)).toBeVisible({ timeout: 15_000 });
+  // Quando a fila carrega, o selo sai do lado do título e desce: por um instante o que sai (esmaecendo) e o que entra coexistem.
+  await expect(app.getByText(/aguardando envio|salvo no aparelho/)).toHaveCount(1, { timeout: 15_000 });
+  await expect(app.getByText(/aguardando envio|salvo no aparelho/)).toBeVisible();
   const sincronizar = app.getByRole('button', { name: 'Sincronizar agora' });
   await expect(sincronizar).toBeVisible();
   const antes = api.pedidos.filter((p) => p.caminho.endsWith('/aluno/execucoes/lote')).length;

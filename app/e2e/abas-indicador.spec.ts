@@ -20,6 +20,19 @@ async function indicadorEAba(page: Page, rotulo: string) {
   return { ind, aba };
 }
 
+/**
+ * Amostra a posição do traço a cada quadro desde antes do toque (um intervalo fixo depois do clique dependia da máquina:
+ * no Actions o deslize já tinha acabado ou nem tinha começado aos 60 ms).
+ */
+const amostrarTraco = (page: Page) => abasDaFicha(page).getByTestId('indicador-das-abas').evaluate((el) => {
+  const amostras: number[] = [];
+  (window as unknown as { amostrasDoTraco: number[] }).amostrasDoTraco = amostras;
+  const fim = performance.now() + 1500;
+  const quadro = () => { amostras.push(el.getBoundingClientRect().x); if (performance.now() < fim) requestAnimationFrame(quadro); };
+  requestAnimationFrame(quadro);
+});
+const amostrasDoTraco = (page: Page) => page.evaluate(() => (window as unknown as { amostrasDoTraco: number[] }).amostrasDoTraco);
+
 test('o sublinhado fica sob a aba ativa e desliza até a nova (e só há um)', async ({ page }) => {
   await abrir(page);
   await expect(abasDaFicha(page).getByTestId('indicador-das-abas')).toHaveCount(1);
@@ -30,29 +43,28 @@ test('o sublinhado fica sob a aba ativa e desliza até a nova (e só há um)', a
   await confere('Resumo');
   const antes = (await indicadorEAba(page, 'Resumo')).ind!;
   const destino = (await page.getByRole('tab', { name: 'Evolução', exact: true }).boundingBox())!;
-  // Amostra a posição do traço a cada quadro desde antes do toque (um intervalo fixo depois do clique dependia da máquina:
-  // no Actions o deslize já tinha acabado ou nem tinha começado aos 60 ms).
-  await abasDaFicha(page).getByTestId('indicador-das-abas').evaluate((el) => {
-    const amostras: number[] = [];
-    (window as unknown as { amostrasDoTraco: number[] }).amostrasDoTraco = amostras;
-    const fim = performance.now() + 1500;
-    const quadro = () => { amostras.push(el.getBoundingClientRect().x); if (performance.now() < fim) requestAnimationFrame(quadro); };
-    requestAnimationFrame(quadro);
-  });
+  await amostrarTraco(page);
   await page.getByRole('tab', { name: 'Evolução', exact: true }).click();
   await confere('Evolução');
   // No meio do deslize o traço passou entre as duas abas (não pulou de uma vez).
-  const amostras = await page.evaluate(() => (window as unknown as { amostrasDoTraco: number[] }).amostrasDoTraco);
+  const amostras = await amostrasDoTraco(page);
   expect(amostras.some((x) => x > antes.x + 1 && x < destino.x - 1)).toBe(true);
 });
 
 test('com movimento reduzido o sublinhado vai direto, sem deslizar', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await abrir(page);
+  await expect.poll(async () => { const { ind, aba } = await indicadorEAba(page, 'Resumo'); return !!ind && !!aba && Math.abs(ind.x - aba.x) < 1.5; }).toBe(true);
+  const antes = (await indicadorEAba(page, 'Resumo')).ind!;
+  await amostrarTraco(page);
   await page.getByRole('tab', { name: 'Evolução', exact: true }).click();
-  await page.waitForTimeout(30);
-  const { ind, aba } = await indicadorEAba(page, 'Evolução');
-  expect(Math.abs(ind!.x - aba!.x)).toBeLessThan(1.5);
+  await expect.poll(async () => {
+    const { ind, aba } = await indicadorEAba(page, 'Evolução');
+    return Math.abs(ind!.x - aba!.x);
+  }).toBeLessThan(1.5);
+  // Nenhum quadro no meio do caminho: saiu de uma aba e apareceu na outra (a folga cobre a aba que muda de peso).
+  const depois = (await indicadorEAba(page, 'Evolução')).ind!;
+  expect((await amostrasDoTraco(page)).filter((x) => Math.abs(x - antes.x) > 8 && Math.abs(x - depois.x) > 8)).toEqual([]);
 });
 
 // O atraso do esqueleto está no `src/ui/Esqueleto.test.tsx` (na ficha o pré-carregamento já enche o cache antes do toque).
