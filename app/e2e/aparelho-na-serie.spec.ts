@@ -97,6 +97,8 @@ for (const largura of [390, 1280]) {
 
     // A série 1, já registrada, não muda com o que veio depois; recarregar mantém a memória no aparelho.
     expect(ultimoDaSerie(api.pedidos, 'w1')?.montagem?.apelido).toBe('Inclinado A');
+    // O `history.go(-1)` da folha que fechou assenta antes do reload (senão ele aborta: net::ERR_ABORTED).
+    await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
     await page.reload();
     await abrirSerie(page, 3);
     await expect(page.getByRole('button', { name: /^Usar Inclinado .* na série 3$/ })).toBeVisible();

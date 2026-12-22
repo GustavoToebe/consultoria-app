@@ -261,8 +261,11 @@ for (const [largura, altura] of [[1280, 720], [1366, 640]]) {
     const lista = page.getByRole('button', { name: 'Lista do dia' });
     const serie = await caixa(cartoes(page).first());
     await page.mouse.move(serie.x, serie.y);
-    await page.mouse.wheel(0, 20_000);
-    await expect(lista).toBeInViewport({ ratio: 1 });
+    // A página ainda cresce enquanto os dados chegam: gira a roda de novo até o fim de verdade.
+    await expect(async () => {
+      await page.mouse.wheel(0, 20_000);
+      await expect(lista).toBeInViewport({ ratio: 1, timeout: 1000 });
+    }).toPass();
     await expect(apoio(page).getByRole('heading', { level: 1, name: 'Remada curvada de teste' })).toBeInViewport({ ratio: 1 });
     await expect(apoio(page).getByRole('button', { name: /^Descanso 1:30/ })).toBeInViewport({ ratio: 1 });
     // A coluna não passa da área que rola: o fim dela (o texto do Como fazer) se alcança rolando a própria coluna.
@@ -398,14 +401,17 @@ for (const largura of [360, 390, 430]) {
       await abrir(page, largura, { comVideo: false, titulo: nome, altura: 844 });
       const titulo = page.getByRole('heading', { name: nome, exact: true });
       await expect(titulo).toHaveText(nome);
-      const forma = await titulo.evaluate((elemento) => {
-        const css = getComputedStyle(elemento);
-        return { linhas: Math.round(elemento.getBoundingClientRect().height / Number.parseFloat(css.lineHeight)),
-          corte: css.textOverflow, sobra: elemento.scrollWidth - elemento.clientWidth };
-      });
-      expect(forma.linhas).toBeLessThanOrEqual(4);
-      expect(forma.corte).not.toBe('ellipsis');
-      expect(forma.sobra).toBeLessThanOrEqual(1);
+      // O título é remontado quando os dados chegam: medir o nó que acabou de sair dá `NaN`; mede de novo.
+      await expect(async () => {
+        const forma = await titulo.evaluate((elemento) => {
+          const css = getComputedStyle(elemento);
+          return { linhas: Math.round(elemento.getBoundingClientRect().height / Number.parseFloat(css.lineHeight)),
+            corte: css.textOverflow, sobra: elemento.scrollWidth - elemento.clientWidth };
+        });
+        expect(forma.linhas).toBeLessThanOrEqual(4);
+        expect(forma.corte).not.toBe('ellipsis');
+        expect(forma.sobra).toBeLessThanOrEqual(1);
+      }).toPass();
       expect(await semRolagemDeLado(page)).toBe(true);
       const trocar = page.getByRole('button', { name: 'Trocar exercício', exact: true });
       const alvo = await caixa(trocar);

@@ -61,10 +61,13 @@ for (const { largura, altura, recolhido, colunas } of LARGURAS) {
     await expect(page.getByRole('heading', { name: 'Próximos envios' })).toHaveCount(0);
     // Leitura direta, sem esperar: as colunas saem da área já medida, então a aba nunca nasce empilhada e salta (30/11).
     {
-      const lembretes = await caixa(cartaoDe(page, 'Lembretes por e-mail'));
-      const aviso = await caixa(cartaoDe(page, 'Avisar-me quando um aluno atrasar'));
-      const pausa = await caixa(cartaoDe(page, 'Pausar o acesso automaticamente'));
-      const quem = await caixa(cartaoDe(page, 'Quem recebe e por onde'));
+      // As quatro caixas no mesmo quadro: lidas uma a uma, a tela ainda assentando dava larguras de quadros diferentes.
+      const cartoes = await Promise.all(['Lembretes por e-mail', 'Avisar-me quando um aluno atrasar', 'Pausar o acesso automaticamente', 'Quem recebe e por onde']
+        .map((t) => cartaoDe(page, t).elementHandle()));
+      const [lembretes, aviso, pausa, quem] = await page.evaluate((els) => els.map((e) => {
+        const { x, y, width, height } = e!.getBoundingClientRect();
+        return { x, y, width, height };
+      }), cartoes);
       // As três linhas na mesma largura, nessa ordem.
       expect(Math.abs(quem.width - lembretes.width)).toBeLessThan(2);
       expect(Math.abs(quem.x - lembretes.x)).toBeLessThan(2);
