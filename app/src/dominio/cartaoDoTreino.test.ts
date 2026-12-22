@@ -2,6 +2,8 @@ import type { ExercicioPlano, Serie } from '../api/tipos';
 import { contraste, misturar, PALETA_DE_IDENTIFICACAO } from '../tema/tokens';
 import {
   arranjoDoCartao,
+  arranjoDosNumeros,
+  numerosDoCartao,
   corDaBolinha,
   coresDoModelo,
   cortar,
@@ -71,7 +73,7 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
   });
 
   it('texto para copiar: treino, duração, volume, séries, cada exercício por tipo e recordes; sem recorde, sem a linha; nunca peso corporal', () => {
-    const numeros = { duracao: '52 min', volume: '1.425 kg', series: 12 };
+    const numeros = numerosDoCartao({ duracaoSegundos: 3120, volume: { valor: 1425, completo: true }, series: 12, unidade: 'kg' });
     const exercicios = [
       { nome: 'Cadeira flexora', tipos: [
         { codigo: 'WARM_UP', nome: 'Aquecimento', cor: 'CIANO' as const, quantidade: 1 },
@@ -83,9 +85,54 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
     expect(textoParaCopiar({ subtitulo: 'Pernas · 19/10', numeros, exercicios, recordes: '1 recorde: Leg press 200 kg × 10' })).toBe(
       'Treino concluído: Pernas · 19/10\nDuração: 52 min\nVolume: 1.425 kg\nSéries: 12\nCadeira flexora: 1 Aquecimento, 2 FS, 3 WS\nLeg press: 6 WS\n1 recorde: Leg press 200 kg × 10',
     );
-    const sem = textoParaCopiar({ subtitulo: 'Pernas · 19/10', numeros: { duracao: '—', volume: '—', series: 0 }, exercicios: [], recordes: null });
-    expect(sem).toBe('Treino concluído: Pernas · 19/10\nDuração: —\nVolume: —\nSéries: 0');
+    // D3 (21/12): o que não existe não entra (antes saía "Duração: —", "Volume: —" e "Séries: 0").
+    const sem = textoParaCopiar({ subtitulo: 'Pernas · 19/10', numeros: numerosDoCartao({ duracaoSegundos: null, volume: null, series: 0, unidade: 'kg' }), exercicios: [], recordes: null });
+    expect(sem).toBe('Treino concluído: Pernas · 19/10');
     expect(sem).not.toMatch(/peso/i);
+  });
+
+  it('números do cartão: só os que existem, sem "—" nem "0" (D3, 21/12); o sozinho fica maior', () => {
+    const todos = numerosDoCartao({ duracaoSegundos: 3120, volume: { valor: 2930, completo: true }, series: 6, unidade: 'kg' });
+    expect(todos.map((n) => [n.rotulo, n.valor])).toEqual([['Duração', '52 min'], ['Volume', '2.930 kg'], ['Séries', '6']]);
+    expect(todos.map((n) => n.falado)).toEqual(['Duração 52 minutos', 'volume 2.930 kg', '6 séries']);
+    // Menos de 1 minuto, volume zero (só peso do corpo) e nenhuma série: saem.
+    expect(numerosDoCartao({ duracaoSegundos: 59, volume: { valor: 0, completo: true }, series: 0, unidade: 'kg' })).toEqual([]);
+    expect(numerosDoCartao({ duracaoSegundos: 60, volume: null, series: 0, unidade: 'kg' }).map((n) => n.valor)).toEqual(['1 min']);
+    expect(numerosDoCartao({ duracaoSegundos: null, volume: null, series: 1, unidade: 'kg' }).map((n) => n.falado)).toEqual(['1 série']);
+    for (const n of numerosDoCartao({ duracaoSegundos: 0, volume: null, series: 3, unidade: 'lb' })) expect(n.valor).not.toMatch(/^—$|^0$/);
+    // Colunas iguais; um número só, maior.
+    const tres = arranjoDosNumeros(todos, false);
+    expect(tres.map((p) => p.x)).toEqual([80, 80 + 920 / 3, 80 + (2 * 920) / 3]);
+    const um = arranjoDosNumeros(todos.slice(0, 1), false);
+    expect(um).toEqual([{ x: 80, fonte: 120 }]);
+    expect(um[0]!.fonte).toBeGreaterThan(Math.max(...tres.map((p) => p.fonte)));
+    expect(arranjoDosNumeros(todos.slice(0, 1), true)[0]!.fonte).toBeGreaterThan(Math.max(...arranjoDosNumeros(todos, true).map((p) => p.fonte)));
+  });
+
+  it('título no centro (modelos sem foto nem lista): o meio não fica vazio, nas duas proporções', () => {
+    for (const altura of [1920, 1350]) {
+      const a = arranjoDoCartao(altura, true);
+      const fundo = arranjoDoCartao(altura);
+      // Os números e o "via" não sobem; o título vai ao centro do espaço entre a faixa de cima e os números.
+      expect([a.valores, a.rotulosDosValores, a.via]).toEqual([fundo.valores, fundo.rotulosDosValores, fundo.via]);
+      const acima = a.rotulo - 34 - fimDoTopo(altura);
+      const abaixo = a.valores - 60 - (a.subtitulo + 12);
+      expect(Math.abs(acima - abaixo)).toBeLessThanOrEqual(2);
+      expect(Math.abs((a.titulo - 60) - altura / 2)).toBeLessThan(altura * 0.08);
+      // Sem o centro (modelos com foto), o bloco fica onde estava, logo acima dos números.
+      expect([fundo.rotulo, fundo.titulo, fundo.subtitulo]).toEqual([altura - 590, altura - 470, altura - 390]);
+    }
+  });
+
+  it('"Lista" com poucos exercícios: a lista fica no meio da área, sem o vão embaixo (D3, 21/12)', () => {
+    for (const altura of [1920, 1350]) {
+      const area = arranjoDoCartao(altura).lista;
+      const l = linhasDaLista([{ nome: 'Cadeira flexora', tipos: [] }], altura);
+      const bloco = l.blocos[0]!;
+      const acima = bloco.nome.y - area.topo;
+      const abaixo = area.fim - bloco.fim;
+      expect(Math.abs(acima - abaixo)).toBeLessThanOrEqual(80);
+    }
   });
 
   it('modelos: "Com foto" só com foto, por último e nunca o inicial (a foto é privada); a escolha vale pelo id', () => {

@@ -1,6 +1,6 @@
 # Overtraining — Assistente Operacional de IA ("Seu agente, moldado por você")
 
-Situação: Planejando · Onde: main · Atualizado: 21/12/2026
+Situação: Em andamento (passos 1 a 4 feitos localmente, falta a CI; passos 5 e 6 abertos) · Onde: branches `assistente-21-12` (passos 1 a 3) e `assistente-tela-21-12` (passo 4) · Atualizado: 21/12/2026
 
 ## Objetivo
 
@@ -25,7 +25,7 @@ Permitir que o treinador e sua equipe consultem dados da consultoria e editem ra
 - [ ] 1. Motor do agente, cliente Claude com `tool_use`, travas de escopo e contabilidade local de Créditos — commit/run: —
 - [ ] 2. Ferramentas (*tools*) cirúrgicas de consulta e edição em rascunho (Treino, Dieta, equivalência nutricional, Pastas e Ficha) — commit/run: —
 - [ ] 3. Identidade customizável ("Seu agente, moldado por você") e memória de preferências da consultoria — commit/run: —
-- [ ] 4. Interface do Assistente no app (painel lateral / `Folha`, anel de créditos, cartões *Antes → Depois* e tela em Configurações) — commit/run: —
+- [x] 4. Interface do Assistente no app (painel lateral / `Folha`, anel de créditos, cartões *Antes → Depois* e tela em Configurações) — commit: pendente
 - [ ] 5. Integração comercial com a Central (`creditos_ia` em *Assinatura e faturas*, pacotes adicionais mensais e recarga avulsa) — commit/run: —
 - [ ] 6. (Opcional futuro) Conector MCP remoto (`/mcp`) reaproveitando as mesmas *tools* Java para planos Pro / pacotes de IA — commit/run: —
 
@@ -48,6 +48,8 @@ Antes do primeiro commit de código, ler integralmente `docs/regras/api-catalogo
 ---
 
 ### 1. Motor do agente, blindagem de escopo e contabilidade de Créditos
+
+> Estado: feito no commit fd1c5c76b (local); run da CI: pendente.
 
 **Experiência (contrato da API).** Membro autenticado da equipe (`Papel.TREINADOR`) envia mensagens ao agente em conversas próprias (`POST /agente/conversas/{id}/mensagens`, com streaming SSE de progresso das etapas e resposta curta final) e consulta seu saldo de créditos (`GET /agente/creditos`). Sem chave configurada no ambiente, a funcionalidade fica *fail-closed* (`503 AGENTE_INDISPONIVEL` e `agenteHabilitado=false` no `GET /eu`).
 
@@ -73,6 +75,8 @@ Antes do primeiro commit de código, ler integralmente `docs/regras/api-catalogo
 ---
 
 ### 2. Ferramentas (*tools*) cirúrgicas de consulta e edição em rascunho
+
+> Estado: feito parcialmente no commit 97cbf4043 (local); run da CI: pendente. Entregues: buscar_alunos, ler_contexto_aluno, ler_plano_treino, ler_plano_dieta, buscar_exercicios_biblioteca, buscar_alimentos_biblioteca, substituir/adicionar/remover exercício, ajustar séries, alterar cabeçalho da sessão, calcular_equivalencia_alimento, substituir/ajustar/adicionar/remover item da dieta. O resto está em "O que ficou para trás".
 
 **Experiência.** O treinador pede alterações naturais (*"No treino A do João, troca supino reto por supino inclinado com halter, 2 WS de 6 a 8 RIR 1, e troca os 150g de arroz do almoço por batata inglesa mantendo os carboidratos"*) e o agente localiza aluno e itens da biblioteca (perguntando se houver homônimo real), aplica a cirurgia apenas no **rascunho**, valida pelas regras do Overtraining e devolve o resumo estruturado (*Antes → Depois*) pronto para desfazer, abrir no editor ou publicar.
 
@@ -103,6 +107,8 @@ Antes do primeiro commit de código, ler integralmente `docs/regras/api-catalogo
 
 ### 3. Identidade customizável ("Seu agente, moldado por você") e memória da consultoria
 
+> Estado: feito no commit 47d251427 (local); run da CI: pendente.
+
 **Experiência.** Cada consultoria tem seu próprio agente com nome (padrão **Over**, editável até 30 caracteres), aparência (formas animadas que vestem `corPrimaria` e `temaPadrao` da consultoria, uso da logo da consultoria ou envio de avatar próprio), tom de conversa (*Direto e técnico*, *Detalhista* ou *Parceiro*) e uma lista viva de **Memórias e preferências** que o agente aprende durante o uso (*"Lembra que meus compostos sempre levam 1 Feeder + 2 WS"*) ou que o treinador cadastra em Configurações.
 
 **Implementação.**
@@ -121,6 +127,8 @@ Antes do primeiro commit de código, ler integralmente `docs/regras/api-catalogo
 ---
 
 ### 4. Interface do Assistente no app e cartão em Configurações
+
+> Estado: feito no worktree `assistente-tela-21-12` em 21/12 (commit: pendente; sem CI). O que saiu diferente deste texto está em "O que ficou para trás".
 
 **Experiência.** Em qualquer tela do treinador, um gatilho com o avatar/nome do agente abre o painel lateral do Assistente (coluna lateral fixa de 400 px nas faixas larga/ultralarga sem tampar a Ficha ou o Editor ao lado; `Folha` em telas menores e no celular). Se o treinador estiver na ficha ou no editor de um aluno, o chat mostra o chip de contexto (*"Contexto: Pedro Henrique · Pasta vigente"*, removível com 1 toque). No topo do chat aparece o **anel visual de créditos** (`72% disponível` · detalhe `180 de 250 créditos · Renova dia 10`, sem nunca escrever "token"). Cada alteração em rascunho exibe um cartão *Antes → Depois* com **[Desfazer]**, **[Abrir no editor]** e **[Publicar]**.
 
@@ -152,8 +160,8 @@ Antes do primeiro commit de código, ler integralmente `docs/regras/api-catalogo
    - Adicionar `LIMITE_CREDITOS_IA = "creditos_ia"` em `RecursosDoApp.LIMITES` (exposto em `GET /integracao/v1/recursos` e reportado em `uso.creditos_ia` no `GET /integracao/v1/instancias/{tenantId}`);
    - Em `ContaService.consumo()`, incluir o 3º `ConsumoPlanoDto.Item` (`codigo: "creditos_ia"`, `nome: "Créditos de IA"`, `unidade: "crédito"`), somando a franquia mensal enviada pela Central em `direitos_locais.limites` (que pelo contrato v1 seção 4 **já traz plano base + adicionais mensais somados**) e expondo `creditosAvulsos` e `renovaEm` de forma aditiva;
    - Migration idempotente para consultorias locais/existentes em `direitos_locais` (nos moldes da `V117`, sem subir `versao` da Central) e ajuste do `SeedContaDemo` / `FonteDaContaLocal` para prévia local.
-2. **Ciclo de renovação mensal alinhado à assinatura:**
-   - Calcular a janela vigente `(ciclo_inicio, ciclo_fim)` pelo `diaVencimento` da contratação (tratando meses de 28/29/30 dias com `CalendarioDeCobranca`, ou dia 1 do mês de Brasília quando sem contratação na Central); virada de ciclo inicia nova contagem `usados_no_ciclo = 0` preservando `saldo_avulso` intacto.
+2. **Ciclo de renovação mensal = mês civil de Brasília (decisão do Gustavo, 21/12):**
+   - A janela `(ciclo_inicio, ciclo_fim)` é sempre o mês civil de Brasília (`CreditosDoAgente`): a franquia volta cheia à 00:00 do dia 1 (03:00 UTC), com `usados_no_ciclo = 0` e `saldo_avulso` intacto, qualquer que seja o vencimento da assinatura (nada de `diaVencimento` nem `CalendarioDeCobranca`). A reserva de 1 crédito por mensagem não muda. Teste: `CreditosDoAgenteTest` (relógio fixo na virada de 31/12 para 01/01).
 3. **Contratação de Adicional Mensal e Recarga Avulsa com a Central:**
    - Na Central (`central-api-back`), cadastrar no produto `TREINOS` as franquias de `creditos_ia` dos planos (`TRIAL=25`, `STARTER=100`, `PREMIUM=250`, `PRO=600`), os 3 adicionais recorrentes e o produto de recarga avulsa;
    - Fluxo de compra pelo treinador (`CONTA_LER`): rotas autenticadas em `/minha-conta/creditos-ia/...` pedindo o checkout Pix/Cartão Asaas à Central (mesmo padrão sem transação aberta durante HTTP de `ContaService.gerarPixAsaas`, validando hosts em `FonteDaContaCentral.HOSTS_DE_CHECKOUT`);
@@ -188,4 +196,28 @@ Antes do primeiro commit de código, ler integralmente `docs/regras/api-catalogo
 
 ## O que ficou para trás
 
-- Nenhuma entrega iniciada. Antes do Passo 5, validar o cadastro dos códigos dos adicionais e da recarga avulsa no painel da Central.
+- Passos 5 e 6 não iniciados. Antes do Passo 5, validar o cadastro dos códigos dos adicionais e da recarga avulsa no painel da Central.
+
+Passos 1 a 3 (21/12, branch `assistente-21-12`, commits locais fd1c5c76b, 97cbf4043 e 47d251427; testes escritos, só `test-compile` rodado; a CI roda `AgenteIntegrationTest`, `AgenteDesligadoIntegrationTest`, `ArquiteturaTest`, `FlywayMigrationIntegrationTest`, `PapeisBancoIntegrationTest`, `ChavesPadraoDaProducaoIntegrationTest`, `TempoDoLoginTest` e os unitários novos):
+
+- Ferramentas do passo 2 que **não** foram entregues: `replicar_pasta_ciclo` (precisa de `PASTA_ALTERAR` e das permissões por tipo; `PastaService.replicar` com `finalizarOrigem=false`), `aplicar_modelo_ao_aluno`, atualizar observação ou tags do aluno, orientações e água da dieta, e leitura de peso, anamnese e check-in. Técnicas estruturadas e edição de carga também ficam de fora (o agente não inventa carga).
+- Atalhos (`shortcut:` no código): resposta síncrona com `etapas` (sem SSE; trocar quando o passo 4 pedir fluxo ao vivo); ciclo de créditos = mês civil em Brasília (decidido, não é atalho); a corrida do limite de 50 preferências pode passar um pouco de 50; retenção fixa de 90 dias; "Assistente IA" ainda não existe como origem do acesso.
+- As V175 a V180 (a V175 tem as tabelas, as V176 a V180 uma FK cada, para o classificador dar `compativel`, conferido): renumerar no merge com a main e acertar as contagens em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest` (157 para 163).
+- Correções da revisão independente (21/12, antes de ligar a chave): preferência só grava com pedido de memória no texto do turno; teto de 8 ferramentas por rodada e de 12 mil caracteres por resultado; prazo restante limita cada chamada ao provedor e a falha tardia cobra só as rodadas já consumidas; faixas e tamanhos conferidos no servidor nas ferramentas de treino; avatar de 1 byte, tag do envelope em qualquer caixa e corrida da preferência (409). **Fora, de propósito:** reserva de créditos proporcional ao preço real (passo 5); permissão própria de uso do assistente (decisão do Gustavo). **Limite conhecido:** desfazer em cadeia (duas alterações do assistente no mesmo plano) dá `CONFLITO_EDICAO` na anterior, porque a versão do plano mudou depois dela; desfaz-se da mais recente para a mais antiga.
+
+Passo 4 (21/12, `assistente-tela-21-12`), o que saiu diferente do texto do passo:
+
+- O cartão e a tela se chamam "Assistente de IA" (o nome do grupo da permissão), não "Seu agente"; endereço `/treinador/configuracoes/assistente-de-ia`.
+- Sem etapas ao vivo: a API responde de uma vez (sem SSE), então a espera mostra "Trabalhando no pedido…" e as etapas chegam com a resposta.
+- *Antes → Depois* só com nomes nas trocas ("Trocou X por Y"). A API não devolve os valores antigos e novos de repetições, descanso ou quantidade: nesses casos o cartão mostra a frase da etapa. Para os valores, `AlteracaoDoAgente` precisa trazê-los.
+- **Desfazer** só na última alteração de cada plano: o servidor compara a versão do plano, e desfazer uma soma outra versão, então desfazer a anterior daria 409.
+- O chip de contexto mostra só o aluno ("Contexto: <nome>"), sem a pasta vigente. O servidor não esquece o aluno da conversa: tirá-lo do contexto depois do primeiro pedido começa conversa nova (pergunta antes).
+- A coluna ao lado vale a partir de 1280 px de janela (o aceite), não só nas faixas larga e ultralarga.
+
+## Decisões abertas do Gustavo (nada disto foi inventado no código)
+
+- Preço do crédito (`custo-base-credito-usd`, hoje 0,001 USD) e tabela de preços do modelo (provisória, `CustoDoAgente`).
+- Franquia mensal por plano (`TREINOS_AGENTE_FRANQUIA_MENSAL`, padrão 0) e o mapeamento com os planos, adicionais e recarga avulsa do Asaas e da Central (passo 5).
+- (Decidido em 21/12) Ciclo dos créditos = mês civil de Brasília. Preço e franquia seguem em aberto: o Gustavo mede o custo real com franquia gratuita antes (`TREINOS_AGENTE_FRANQUIA_MENSAL`, padrão 0).
+- (Decidido em 21/12) Permissão própria de uso `AGENTE_USAR` (grupo Consultoria › Assistente de IA, sem dependências; marcada como sensível por gastar crédito): `POST /agente/conversas`, `GET /agente/conversas/{id}`, `POST .../mensagens`, `GET /agente/creditos` e `POST /agente/alteracoes/{id}/desfazer` exigem `TREINADOR` e `PERM_AGENTE_USAR`; identidade e avatar (`GET /agente/configuracao[/avatar]`) seguem só com o papel. Só o Administrador (acesso total, que deriva o catálogo inteiro) a tem por padrão, em consultorias novas e existentes; Treinador, Nutricionista, Assistente e perfis personalizados ganham pelo editor de perfis. Sem migration: um INSERT em `perfil_permissao` seria `quebra` no classificador (INSERT em tabela que já existe) e o Administrador não precisa da linha.
+- Modelo e esforço do provedor (hoje `claude-haiku-5-5`, esforço alto) e se haverá streaming (SSE).

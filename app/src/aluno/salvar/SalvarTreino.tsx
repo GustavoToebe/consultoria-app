@@ -9,6 +9,7 @@ import { ehSerieDeTrabalho } from '../../dominio/cargas';
 import {
   contagemDeSeries, duracaoDoTreino, precisaAjustarDuracao, sugestaoDoResultado, validarConclusao, type ProblemasDaConclusao,
 } from '../../dominio/conclusaoDoTreino';
+import { conclusaoLiberada, MOTIVO_SEM_SERIES } from '../../dominio/conclusaoComSeries';
 import { campoDaDuracao, PERGUNTA_DURACAO_CURTA, segundosDoCampo, textoDaDuracao, textoDasSeriesMarcadas } from '../../dominio/conclusaoNaTela';
 import { dataParaTela, hojeIso } from '../../dominio/formatos';
 import { gravacaoDaPreenchida } from '../../dominio/marcarSerie';
@@ -205,8 +206,13 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
     perguntarPreenchidas();
   };
 
+  const preenchidasAgora = () => preenchidasSemMarcar(sessao.exercicios.map(diaDe), registroDe, rascunhoDe, (s) => serieDePreparacao(papelDe(metodologia, s.tipo)));
+  // D1 (21/12): sem série marcada só salva marcando as preenchidas (ou na sessão só-guia); o `concluirTreino` confere de novo.
+  const liberado = conclusaoLiberada(sessao, metodologia, feita);
+  const semNadaParaMarcar = !liberado && preenchidasAgora().length === 0;
+
   const perguntarPreenchidas = () => {
-    const series = preenchidasSemMarcar(sessao.exercicios.map(diaDe), registroDe, rascunhoDe, (s) => serieDePreparacao(papelDe(metodologia, s.tipo)));
+    const series = preenchidasAgora();
     if (series.length) setPergunta({ tipo: 'preenchidas', series });
     else void gravar([]);
   };
@@ -369,7 +375,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         acoesNaLinha
         // "Salvar" curto; o nome acessível repete o objeto (começa pelo texto visível). Em 390 px ele desce para a linha de baixo,
         // à direita: a base de 320 px do título no `Cabecalho` (acoesNaLinha) só deixa os dois juntos a partir de ~440 px.
-        acoes={<Botao rotulo="Salvar" rotuloAcessivel="Salvar treino" Icone={Check} carregando={salvando} aoTocar={salvar} />}
+        acoes={<Botao rotulo="Salvar" rotuloAcessivel="Salvar treino" Icone={Check} carregando={salvando} desabilitado={semNadaParaMarcar} motivo={MOTIVO_SEM_SERIES} aoTocar={salvar} />}
       />
       {/* Aqui o treino é enviado: o rodapé do aluno não tem o selo na execução, então o "aguardando envio" fica no topo. */}
       <SeloSincronizacao noRodape />
@@ -422,7 +428,8 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         rotuloConfirmar="Marcar e salvar" rotuloCancelar="Voltar"
         aoConfirmar={() => { if (pergunta?.tipo === 'preenchidas') void gravar(pergunta.series); }}
         aoCancelar={() => setPergunta(null)}>
-        <Botao rotulo="Salvar sem elas" tipo="secundario" aoTocar={() => void gravar([])} />
+        {/* Sem nenhuma marcada, salvar sem elas concluiria com 0 séries (D1): só "Marcar e salvar". */}
+        {liberado ? <Botao rotulo="Salvar sem elas" tipo="secundario" aoTocar={() => void gravar([])} /> : null}
       </PainelConfirmacao>
       <PainelConfirmacao
         visivel={pergunta?.tipo === 'descartar'} titulo="Descartar treino?" mensagem={mensagemDoDescarte(seriesParaApagar, notasDoTreino, form.midias.length > 0)}

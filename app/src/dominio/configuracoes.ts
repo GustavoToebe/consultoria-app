@@ -15,10 +15,10 @@ export type GrupoDeConfiguracao = (typeof GRUPOS_DE_CONFIGURACAO)[number];
  * Booleanos do `GET /eu` (já na sessão) que ligam ou desligam um cartão. Ausente ou `false` = o cartão some. A frente
  * Contato (passo 3 do plano) acrescenta aqui `emailDominioProprioHabilitado` e `whatsappHabilitado`. A aba Recebimento do
  * Financeiro vale sempre (Pix, link próprio e Manual não dependem da InfinitePay): só o cartão da InfinitePay dentro dela
- * usa `recebimentoOnlineHabilitado`, e isso é da tela, não do cartão do hub. Só o cartão "Regras de atenção" usa chave hoje (`regrasAtencaoHabilitada`).
+ * usa `recebimentoOnlineHabilitado`, e isso é da tela, não do cartão do hub. Usam chave: "Regras de atenção" (`regrasAtencaoHabilitada`) e "Assistente de IA" (`agenteHabilitado`).
  * `pagamentosHabilitados` não entra: já vive dentro de `podeAcessarTela`.
  */
-export type ChaveDeConfiguracao = 'recebimentoOnlineHabilitado' | 'overtrainingPayHabilitado' | 'whatsappHabilitado' | 'contratosHabilitados' | 'regrasAtencaoHabilitada';
+export type ChaveDeConfiguracao = 'recebimentoOnlineHabilitado' | 'overtrainingPayHabilitado' | 'whatsappHabilitado' | 'contratosHabilitados' | 'regrasAtencaoHabilitada' | 'agenteHabilitado';
 
 export interface CartaoDeConfiguracao {
   id: string;
@@ -71,6 +71,8 @@ export const CARTOES_DE_CONFIGURACAO: readonly CartaoDeConfiguracao[] = [
   // Padrão do editor de treino (3.3 de `docs/planos/modo-simples-padrao-e-conta.md`): tela própria só de Configurações, com a
   // guarda da Marca e MARCA_ALTERAR (o PUT da marca também exige administrador); os demais têm a preferência pessoal em Aparência.
   { id: 'editor-de-treino', grupo: 'Consultoria', titulo: 'Editor de treino', descricao: 'Como o editor de treino abre para quem ainda não escolheu o próprio modo.', href: '/treinador/configuracoes/editor-de-treino', palavras: ['simples', 'avancado', 'modo', 'editor', 'treino', 'padrao'], permissao: 'MARCA_ALTERAR' },
+  // Assistente de IA (21/12): tela própria só de Configurações; a chave nasce desligada e a guarda (AGENTE_USAR) vem de `podeAcessarTela`.
+  { id: 'assistente-de-ia', grupo: 'Consultoria', titulo: 'Assistente de IA', descricao: 'Nome, aparência e preferências do assistente da equipe.', href: '/treinador/configuracoes/assistente-de-ia', palavras: ['assistente', 'ia', 'inteligencia artificial', 'agente', 'avatar', 'tom', 'preferencias', 'creditos'], chave: 'agenteHabilitado' },
   // A assinatura é da consultoria (10/12): a guarda continua CONTA_LER, como no menu da conta.
   { id: 'minha-conta', grupo: 'Consultoria', titulo: 'Assinatura e faturas', descricao: 'Plano da consultoria, consumo e faturas.', href: '/treinador/minha-conta', palavras: ['minha conta', 'plano', 'assinatura', 'faturas', 'boleto', 'contrato', 'consumo', 'limites'] },
   { id: 'equipe-membros', grupo: 'Equipe', titulo: 'Membros e convites', descricao: 'Quem trabalha com você e os convites pendentes.', href: '/treinador/equipe?aba=membros', palavras: ['equipe', 'usuarios', 'convidar', 'novo membro', 'desativar'] },

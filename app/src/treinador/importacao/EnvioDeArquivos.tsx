@@ -19,8 +19,11 @@ import { AvisoDePrivacidade } from './AvisoDePrivacidade';
  * Com a leitura por imagem ligada (4.2), o aviso do que vai inteiro ao provedor fica logo abaixo dos botões, numa linha
  * com "Saiba mais" (10/12).
  */
-export function EnvioDeArquivos({ aoEscolher, aoSoltar, aoEnviarTexto, enviando, ocupado, erroDoTexto, resultados, erro, comImagem, bloqueado = false }: {
+export function EnvioDeArquivos({ aoEscolher, aoSoltar, aoEnviarTexto, enviando, ocupado, erroDoTexto, resultados, erro, comImagem, bloqueado = false, aoGaleria, lote = null }: {
   aoEscolher: () => void;
+  aoGaleria?: () => void;
+  /** As imagens à espera de ordem e envio (`LoteDeImagens`). */
+  lote?: ReactNode;
   aoSoltar: (arquivos: File[]) => void;
   /** `true` = aceito (o campo limpa e fecha). */
   aoEnviarTexto: (titulo: string, conteudo: string) => Promise<boolean>;
@@ -50,8 +53,9 @@ export function EnvioDeArquivos({ aoEscolher, aoSoltar, aoEnviarTexto, enviando,
   return (
     <>
       <AreaDeSoltarArquivos aoEscolher={aoEscolher} aoSoltar={aoSoltar} aoColar={() => setColando(!colando)} colando={colando}
-        enviando={enviando === 'arquivos'} ocupado={ocupado} comImagem={comImagem} aviso={comImagem ? <AvisoDePrivacidade /> : null} bloqueada={bloqueado} />
+        enviando={enviando === 'arquivos'} ocupado={ocupado} comImagem={comImagem} aviso={comImagem ? <AvisoDePrivacidade /> : null} bloqueada={bloqueado} aoGaleria={aoGaleria} />
       {erro}
+      {lote}
       <ResultadosDoEnvio resultados={resultados} />
       {colando && !bloqueado ? (
         <View style={[estilos.item, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>

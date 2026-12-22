@@ -114,6 +114,14 @@ describe('totalDeConcluidos', () => {
     expect(totalDeConcluidos(12, [], [c({ situacao: 'FALHOU' })])).toBe(12);
   });
 
+  it('só-guia não conta; salvar de novo o que já contava continua contando', () => {
+    expect(totalDeConcluidos(12, [], [c({ soGuia: true })])).toBe(12);
+    expect(totalDeConcluidos(12, [servidor({ soGuia: true })], [c()])).toBe(13);
+    expect(totalDeConcluidos(12, [servidor()], [c({ soGuia: true })])).toBe(12);
+    expect(fundirConclusoes([c({ soGuia: true })], [])[0].soGuia).toBe(true);
+    expect(fundirConclusoes([c({ soGuia: true })], [servidor()])[0].soGuia).toBeUndefined();
+  });
+
   it('nunca fica negativo', () => {
     expect(totalDeConcluidos(0, [servidor()], [c({ concluida: false, resultado: null, duracaoSegundos: null })])).toBe(0);
   });

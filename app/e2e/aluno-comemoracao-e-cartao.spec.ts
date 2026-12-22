@@ -142,6 +142,12 @@ for (const largura of [390, 1280]) {
       await page.setViewportSize({ width: largura, height: 900 });
       const api = await abrir(page, { tema });
       await expect(page.getByText('Esse é o seu 5º treino', { exact: true })).toBeVisible();
+      // Um selo só (21/12): as seis séries feitas = "Treino completo"; nem "Treino concluído" nem "Fiz em parte" ao lado.
+      await expect(page.getByText('Treino completo', { exact: true })).toBeVisible();
+      await expect(page.getByText(/^Fiz em parte/)).toHaveCount(0);
+      // "Treino concluído" só no próprio cartão (o rótulo do desenho), nunca como selo da tela.
+      await expect(page.getByText('Treino concluído', { exact: true })).toHaveCount(1);
+      await expect(cartao(page).getByText('Treino concluído', { exact: true })).toHaveCount(1);
       await expect(page.getByLabel('Duração: 52 min', { exact: true })).toBeVisible();
       // 70×9 + 60×8 + 60×8 + 55×8 + 45×10 + 45×10 = 2.930 kg; seis séries marcadas.
       await expect(page.getByLabel('Volume: 2.930 kg', { exact: true })).toBeVisible();
@@ -153,12 +159,13 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('tab')).toHaveCount(4);
       await expect(page.getByRole('tab', { name: 'Modelo 1 de 4: Cor da marca' })).toHaveAttribute('aria-selected', 'true');
       await expect(cartao(page).getByText('via Overtraining')).toHaveCount(1);
-      // O interruptor do volume saiu (D10) e o texto diz o que o cartão não mostra.
+      // O interruptor do volume saiu (D10); a privacidade virou a lista com ícones (21/12), um item por ideia.
       await expect(page.getByRole('switch', { name: 'Mostrar o volume no cartão' })).toHaveCount(0);
-      await expect(page.getByText(/O cartão não mostra peso corporal, medidas nem dieta\./)).toBeVisible();
+      await expect(page.getByRole('listitem').filter({ hasText: 'O cartão não mostra peso, medidas nem dieta.' })).toHaveCount(1);
+      await expect(page.getByRole('listitem').filter({ hasText: 'Sua foto fica só neste aparelho até você compartilhar.' })).toHaveCount(1);
       // Stories e "Mais" só onde o navegador compartilha arquivo (recurso que não existe não aparece); "Baixar" sempre.
       const compartilha = await page.evaluate(() => !!navigator.canShare?.({ files: [new File([''], 't.png', { type: 'image/png' })] }));
-      await expect(page.getByRole('button', { name: 'Stories (Instagram)' })).toHaveCount(compartilha ? 1 : 0);
+      await expect(page.getByRole('button', { name: 'Compartilhar nos Stories' })).toHaveCount(compartilha ? 1 : 0);
       await expect(page.getByRole('button', { name: 'Mais opções de compartilhar' })).toHaveCount(compartilha ? 1 : 0);
       await expect(page.getByRole('button', { name: 'Baixar imagem' })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -320,12 +327,13 @@ test('copiar texto põe o resumo na área de transferência e avisa; "via Overtr
   );
 });
 
-test('"Concluído" volta ao Início; com "Reduzir animações" o 🎉 fica parado', async ({ page }) => {
+test('"Fechar" volta ao Início (saiu o "✓ Concluído"); com "Reduzir animações" o 🎉 fica parado', async ({ page }) => {
   await abrir(page, { reduzido: true });
   await expect(page.getByTestId('emoji-da-comemoracao')).toBeVisible();
   await expect(page.getByTestId('emoji-animado')).toHaveCount(0);
   await capturar(page, 'comemoracao-reduzido-1280');
-  await page.getByRole('button', { name: 'Concluído', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Concluído', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fechar e voltar ao Início', exact: true }).click();
   await expect(page).toHaveURL(/\/aluno$/);
 });
 
@@ -356,7 +364,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
       }
     }
     // As quatro ações onde o navegador compartilha arquivo; "Copiar texto" confirma com o aviso.
-    for (const nome of ['Stories (Instagram)', 'Mais opções de compartilhar', 'Copiar texto', 'Baixar imagem']) {
+    for (const nome of ['Compartilhar nos Stories', 'Mais opções de compartilhar', 'Copiar texto', 'Baixar imagem']) {
       await expect(page.getByRole('button', { name: nome, exact: true })).toBeVisible();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -375,3 +383,85 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await capturar(page, `celular-cartao-9x16-marca-sem-via-${t}`);
   });
 }
+
+/** Caixa de um botão pelo nome acessível. */
+const caixaDe = async (page: Page, nome: string) => (await page.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+
+test.describe('celular: grades de botões (21/12)', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  for (const largura of [360, 390, 430]) {
+    test(`foto e compartilhar em colunas iguais, Stories largo e sem rolagem horizontal (${largura} px)`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 844 });
+      const api = await abrir(page, { compartilha: true });
+      // Ordem: prévia → Formato → foto → Stories → grade → privacidade.
+      const y = async (nome: string) => (await caixaDe(page, nome)).y;
+      // A prévia do cartão ainda cresce e empurra o resto: as posições são lidas uma a uma, então repete a medida.
+      await expect(async () => {
+        const formato = (await page.getByRole('radio', { name: 'Stories 9:16' }).boundingBox())!.y;
+        const previa = (await cartao(page).boundingBox())!;
+        expect(previa.y).toBeLessThan(formato);
+        expect(formato).toBeLessThan(await y('Usar minha foto'));
+        expect(await y('Usar minha foto')).toBeLessThan(await y('Compartilhar nos Stories'));
+        expect(await y('Compartilhar nos Stories')).toBeLessThan(await y('Baixar imagem'));
+      }).toPass();
+      const lista = (await page.getByRole('listitem').filter({ hasText: 'O cartão não mostra peso' }).boundingBox())!;
+      expect(await y('Publicar na comunidade')).toBeLessThan(lista.y);
+
+      // "Usar minha foto" e "Câmera": mesma largura e altura, lado a lado.
+      const usar = await caixaDe(page, 'Usar minha foto');
+      const camera = await caixaDe(page, 'Tirar foto para o cartão');
+      expect(Math.abs(usar.width - camera.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(usar.height - camera.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(usar.y - camera.y)).toBeLessThanOrEqual(1);
+
+      // Grade 2 × 2: quatro células da mesma largura e altura, duas colunas alinhadas.
+      const celulas = await Promise.all(['Baixar imagem', 'Copiar texto', 'Publicar na comunidade', 'Mais opções de compartilhar'].map((n) => caixaDe(page, n)));
+      for (const c of celulas) {
+        expect(Math.abs(c.width - celulas[0]!.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(c.height - celulas[0]!.height)).toBeLessThanOrEqual(1);
+        expect(c.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(Math.abs(celulas[0]!.x - celulas[2]!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(celulas[1]!.x - celulas[3]!.x)).toBeLessThanOrEqual(1);
+      expect(celulas[1]!.x).toBeGreaterThan(celulas[0]!.x + celulas[0]!.width - 1);
+      // O principal ocupa a largura das duas colunas.
+      const stories = await caixaDe(page, 'Compartilhar nos Stories');
+      expect(Math.abs(stories.x - celulas[0]!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(stories.x + stories.width - (celulas[1]!.x + celulas[1]!.width))).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await capturar(page, `grade-${largura}`);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+
+  test('com foto escolhida: "Trocar foto" e "Remover foto" no mesmo lugar, em duas colunas; a foto da câmera sai sem EXIF', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 844 });
+    const api = await abrir(page, { compartilha: true });
+    // JPEG com um bloco EXIF fictício (APP1 "Exif" logo depois do início do arquivo).
+    const limpo = await jpegVerde(page);
+    const tiff = Buffer.from([0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+    const corpo = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+    const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, (corpo.length + 2) >> 8, (corpo.length + 2) & 0xff]), corpo]);
+    const comExif = Buffer.concat([limpo.subarray(0, 2), app1, limpo.subarray(2)]);
+    expect(comExif.includes(Buffer.from('Exif', 'latin1'))).toBe(true);
+    const seletor = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Tirar foto para o cartão' }).click();
+    await (await seletor).setFiles({ name: 'camera-ficticia.jpg', mimeType: 'image/jpeg', buffer: comExif });
+    await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Foto com exercícios/);
+    const trocar = await caixaDe(page, 'Trocar foto');
+    const remover = await caixaDe(page, 'Remover foto');
+    expect(Math.abs(trocar.width - remover.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(trocar.y - remover.y)).toBeLessThanOrEqual(1);
+    await expect(page.getByRole('button', { name: 'Usar minha foto', exact: true })).toHaveCount(0);
+    // A foto que o cartão desenha foi reencodada: o JPEG dentro do SVG não traz o bloco EXIF.
+    const href = await cartao(page).locator('image').evaluateAll((els) =>
+      els.map((e) => e.getAttribute('href') ?? e.getAttribute('xlink:href') ?? '').find((h) => h.startsWith('data:image/jpeg')) ?? '');
+    expect(href).toMatch(/^data:image\/jpeg;base64,/);
+    const bytes = Buffer.from(href.split(',')[1]!, 'base64');
+    expect([...bytes.subarray(0, 2)]).toEqual([0xff, 0xd8]);
+    expect(bytes.includes(Buffer.from('Exif', 'latin1'))).toBe(false);
+    await page.getByRole('button', { name: 'Remover foto' }).click();
+    await expect(page.getByRole('button', { name: 'Usar minha foto', exact: true })).toBeVisible();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+});

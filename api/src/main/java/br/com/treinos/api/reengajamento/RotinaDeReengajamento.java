@@ -9,6 +9,8 @@ import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
 import br.com.treinos.api.pastas.PastaVigente;
 import br.com.treinos.api.push.PushDeReengajamento;
+import br.com.treinos.api.push.PushService;
+import br.com.treinos.api.push.TipoDePush;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.slf4j.Logger;
@@ -63,6 +65,7 @@ public class RotinaDeReengajamento {
     private final PastaVigente pastaVigente;
     private final AvisosDeReengajamento avisos;
     private final PushDeReengajamento push;
+    private final PushService sino;
     private final ContaLocalRepositorio contas;
     private final TransactionTemplate transacao;
     private final TransactionTemplate leitura;
@@ -70,7 +73,8 @@ public class RotinaDeReengajamento {
 
     public RotinaDeReengajamento(ConsultoriaRepository consultorias, ReengajamentoConfiguracaoRepository configuracoes,
                                  AlunoRepository alunos, ExecucaoSerieRepository execucoes, PastaVigente pastaVigente,
-                                 AvisosDeReengajamento avisos, PushDeReengajamento push, ContaLocalRepositorio contas,
+                                 AvisosDeReengajamento avisos, PushDeReengajamento push, PushService sino,
+                                 ContaLocalRepositorio contas,
                                  PlatformTransactionManager transacoes,
                                  @Value("${treinos.reengajamento.agendado:true}") boolean agendado) {
         this.consultorias = consultorias;
@@ -80,6 +84,7 @@ public class RotinaDeReengajamento {
         this.pastaVigente = pastaVigente;
         this.avisos = avisos;
         this.push = push;
+        this.sino = sino;
         this.contas = contas;
         this.transacao = new TransactionTemplate(transacoes);
         this.leitura = new TransactionTemplate(transacoes);
@@ -135,6 +140,9 @@ public class RotinaDeReengajamento {
                     entregue = push.enviar(c.getId(), a.usuarioId(), a.corpo());
                     if (entregue) {
                         enviados++;
+                        // Só o que chegou (o sumiço é a chave): a falha que solta a reserva não deixa aviso no sino.
+                        transacao.executeWithoutResult(s -> sino.registrarNoSino(c.getId(), a.alunoId(), TipoDePush.REENGAJAMENTO,
+                                a.alunoId() + ":" + a.ultimoRegistro()));
                     } else {
                         transacao.executeWithoutResult(s -> avisos.liberar(c.getId(), a.alunoId(), a.ultimoRegistro()));
                         naoEntregues++;

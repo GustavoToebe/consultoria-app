@@ -108,7 +108,15 @@ test('candidato sem o nutriente não aplica a troca', async ({ page }) => {
   await expect(batata).toContainText('Não dá para igualar a gordura com este alimento.');
   await batata.click();
   await expect(folha).toBeVisible();
-  await expect(folha.getByRole('option', { name: new RegExp(`^${ARROZ.nome},.*atual$`) })).toBeVisible();
+  // 19/12: o alimento de hoje não entra na lista; ele fica no topo, em "No lugar de".
+  const noLugarDe = folha.getByRole('group', { name: 'Item que será trocado' });
+  await expect(noLugarDe).toContainText(ARROZ.nome);
+  await expect(folha.getByRole('option', { name: new RegExp(`^${ARROZ.nome},`) })).toHaveCount(0);
+  // Fechando, o item da dieta continua o arroz, sem nada a salvar.
+  await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await expect(folha).toHaveCount(0);
+  await expect(page.getByRole('button', { name: new RegExp(`^${ARROZ.nome}, quantidade`) })).toBeVisible();
+  await expect(page.getByRole('button', { name: new RegExp(`^${BATATA.nome}, quantidade`) })).toHaveCount(0);
 });
 
 test('ao criar um alimento para a troca, avisa antes de salvar quando a equivalência é impossível', async ({ page }) => {
@@ -147,11 +155,11 @@ for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 
     await expect(folha.getByText('Filtrando:')).toBeVisible();
     await expect(folha.getByRole('button', { name: /^Limpar filtros/ })).toHaveCount(1);
     // Sem rolagem horizontal na janela nem na folha.
-    const estouro = await page.evaluate(() => {
+    // Com `poll`: o painel ao lado entra deslizando da direita (180 ms) e no meio do caminho passa uns px da borda.
+    await expect.poll(async () => Math.max(...await page.evaluate(() => {
       const d = document.querySelector('[role="dialog"]') as HTMLElement;
       return [document.documentElement.scrollWidth - document.documentElement.clientWidth, d.scrollWidth - d.clientWidth];
-    });
-    expect(estouro.every((x) => x <= 1)).toBe(true);
+    }))).toBeLessThanOrEqual(1);
     // A dica do "Manter" abre dentro da janela, com as três regras.
     await folha.getByRole('button', { name: 'Como funciona o Manter' }).click();
     const dica = page.getByText('A quantidade é recalculada para manter o que você escolheu.').last();

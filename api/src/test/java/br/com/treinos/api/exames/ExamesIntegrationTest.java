@@ -19,6 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -205,6 +206,84 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
                 + "(select perfil_id from usuario where id = ?::uuid)", membro.path("usuario").path("id").asString());
 
         api.get(doAluno(), membro, 403);
+    }
+
+    // ---- aviso no sino ----
+
+    private static List<JsonNode> avisosDeExame(JsonNode lista) {
+        List<JsonNode> avisos = new ArrayList<>();
+        lista.path("itens").forEach(i -> {
+            if ("EXAME_ENVIADO".equals(i.path("tipo").asString())) {
+                avisos.add(i);
+            }
+        });
+        return avisos;
+    }
+
+    private List<JsonNode> sino(JsonNode login) throws Exception {
+        return avisosDeExame(api.get("/notificacoes", login, 200));
+    }
+
+    private void responsavel(JsonNode membro) {
+        banco.update("update aluno set responsavel_id = ?::uuid where id = ?", membro.path("usuario").path("id").asString(), alunoId);
+    }
+
+    @Test
+    void exameEnviadoPeloAlunoAvisaOResponsavelSemDadoDoLaudoESoNaConsultoriaDele() throws Exception {
+        JsonNode outro = api.novoTreinador();
+        UUID alunoDeB = api.criarAluno(outro, "Aluno Fictício B");
+        JsonNode loginDeB = api.convidarEEntrar(outro, alunoDeB);
+        // Cadastro pela própria equipe não avisa.
+        api.post(doAluno(), treinador, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(9), "90"), 201);
+        assertThat(sino(treinador)).isEmpty();
+
+        exameDoAluno("92");
+
+        List<JsonNode> avisos = sino(treinador);
+        assertThat(avisos).hasSize(1);
+        assertThat(avisos.get(0).path("destino").asString()).isEqualTo("/treinador/alunos/" + alunoId + "?aba=exames");
+        assertThat(avisos.get(0).path("titulo").asString()).isEqualTo("Exame enviado");
+        assertThat(avisos.get(0).path("texto").asString()).isEqualTo("Um aluno enviou um exame. Abra o app para ver.");
+        assertThat(sino(outro)).isEmpty();
+        String id = avisos.get(0).path("id").asString();
+        api.post("/notificacoes/" + id + "/lida", outro, null, 404);
+
+        api.post("/aluno/exames", loginDeB, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 201);
+        assertThat(sino(outro)).hasSize(1).allSatisfy(a -> assertThat(a.path("destino").asString()).contains(alunoDeB.toString()));
+        assertThat(sino(treinador)).hasSize(1);
+    }
+
+    @Test
+    void avisoDeExameExigeAPermissaoERespeitaATravaDosProprios() throws Exception {
+        JsonNode perfil = api.post("/perfis", treinador, Map.of("nome", "Travado exames " + UUID.randomUUID(), "soAlunosProprios", true,
+                "permissoes", Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "EXAME_LER")), 200);
+        JsonNode convite = api.post("/usuarios/convites", treinador, Map.of("nome", "Membro travado", "email",
+                ApiDeTeste.emailUnico("membro"), "perfilId", perfil.path("id").asString()), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        JsonNode semExame = membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER"));
+
+        // O aluno é de outro: o membro travado não recebe.
+        exameDoAluno("92");
+        assertThat(sino(travado)).isEmpty();
+        assertThat(sino(treinador)).hasSize(1);
+
+        // Responsável sem EXAME_LER: o aviso vai aos administradores.
+        responsavel(semExame);
+        exameDoAluno("93");
+        assertThat(sino(semExame)).isEmpty();
+        assertThat(sino(treinador)).hasSize(2);
+
+        // Sem responsável: administradores também.
+        banco.update("update aluno set responsavel_id = null where id = ?", alunoId);
+        exameDoAluno("95");
+        assertThat(sino(treinador)).hasSize(3);
+
+        // Responsável com a permissão e a trava: só ele.
+        responsavel(travado);
+        exameDoAluno("94");
+        assertThat(sino(travado)).hasSize(1);
+        assertThat(sino(treinador)).hasSize(3);
     }
 
     @Test
