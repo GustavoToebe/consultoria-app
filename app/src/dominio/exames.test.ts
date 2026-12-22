@@ -165,10 +165,12 @@ describe('histórico por marcador', () => {
 
 describe('PDF do exame', () => {
   const pdf = new TextEncoder().encode('%PDF-1.7 ficticio');
-  it('aceita PDF até 1 MB e recusa o grande ou o que não tem a assinatura', () => {
+  it('aceita PDF até 10 MiB e recusa o grande ou o que não tem a assinatura', () => {
     expect(erroDoPdfDoExame({ tamanho: 500_000, inicio: pdf })).toBeNull();
     expect(erroDoPdfDoExame({ tamanho: null, inicio: pdf })).toBeNull();
-    expect(erroDoPdfDoExame({ tamanho: 1_000_001, inicio: null })).toBe(MENSAGEM_DO_PDF_GRANDE);
+    expect(erroDoPdfDoExame({ tamanho: 1_000_001, inicio: pdf })).toBeNull();
+    expect(erroDoPdfDoExame({ tamanho: 10 * 1024 * 1024, inicio: pdf })).toBeNull();
+    expect(erroDoPdfDoExame({ tamanho: 10 * 1024 * 1024 + 1, inicio: null })).toBe(MENSAGEM_DO_PDF_GRANDE);
     expect(erroDoPdfDoExame({ tamanho: 10, inicio: new TextEncoder().encode('<html>') })).toBe(MENSAGEM_DO_ARQUIVO_NAO_PDF);
   });
 });

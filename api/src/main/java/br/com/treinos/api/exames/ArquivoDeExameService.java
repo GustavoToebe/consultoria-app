@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * O original do exame (PDF ou JPEG, até 1 MiB, o teto do corpo da API) e a leitura dele pela IA. Falar com o bucket e com o provedor
+ * O original do exame (PDF ou JPEG, até 10 MiB, {@link RegrasDoExame#ARQUIVO_BYTES_MAXIMO}) e a leitura dele pela IA. Falar com o bucket e com o provedor
  * é HTTP e fica FORA das transações do banco: cada passo de banco é uma chamada curta do {@link ExameService}, que trava o aluno e
  * confere dono e situação. O {@code consultoriaId} do objeto vem sempre do banco. Nada do arquivo, do id nem da chave vai a log.
  */
@@ -29,6 +29,9 @@ public class ArquivoDeExameService {
 
     /** Guarda (ou troca) o original. JPEG sai sem metadados; PDF segue como veio (shortcut: o PDF pode ter metadados, não os limpamos). */
     public ExameResponse anexar(UUID alunoId, UUID exameId, boolean doAluno, byte[] recebido) {
+        if (recebido != null && recebido.length > RegrasDoExame.ARQUIVO_BYTES_MAXIMO) {
+            throw ExameException.arquivoGrande();
+        }
         String tipo = RegrasDoExame.tipoDoArquivo(recebido);
         if (tipo == null) {
             throw ExameException.arquivoInvalido();

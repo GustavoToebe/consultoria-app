@@ -123,6 +123,28 @@ for (const largura of [390, 1280]) {
       }]);
     });
 
+    test('equipe: o PDF do laudo vai até 10 MB; um byte a mais é recusado antes de enviar', async ({ page }) => {
+      await abrirFicha(page, largura, COM_EXAMES);
+      await page.getByRole('button', { name: 'Novo exame' }).click();
+      const folha = page.getByRole('dialog', { name: 'Novo exame' });
+      await expect(folha.getByText('PDF ou foto do laudo, até 10 MB.')).toBeVisible();
+      const pdfDe = (bytes: number) => {
+        const buffer = Buffer.alloc(bytes);
+        buffer.write('%PDF-1.7 laudo ficticio');
+        return { name: 'laudo.pdf', mimeType: 'application/pdf', buffer };
+      };
+      const escolher = async (arquivo: ReturnType<typeof pdfDe>) => {
+        const seletor = page.waitForEvent('filechooser');
+        await folha.getByRole('button', { name: 'Anexar PDF' }).click();
+        await (await seletor).setFiles(arquivo);
+      };
+      await escolher(pdfDe(10 * 1024 * 1024 + 1));
+      await expect(folha.getByText('O arquivo passa de 10 MB. Envie um PDF menor ou uma foto do laudo.')).toBeVisible();
+      await escolher(pdfDe(10 * 1024 * 1024));
+      await expect(folha.getByText('PDF escolhido: será enviado ao salvar.')).toBeVisible();
+      await expect(folha.getByText('O arquivo passa de 10 MB.', { exact: false })).toHaveCount(0);
+    });
+
     test('equipe: marcador sem valor trava o Salvar', async ({ page }) => {
       await abrirFicha(page, largura, COM_EXAMES);
       await page.getByRole('button', { name: 'Novo exame' }).click();
