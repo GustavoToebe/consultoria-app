@@ -67,6 +67,23 @@ public enum TipoDePush {
         return codigoNoApp;
     }
 
+    /**
+     * A rota interna do app a que o item do sino leva (a mesma do toque no push; nunca URL externa). Nula = só avisa. Segue o formato de
+     * {@code ck_notificacao_destino}.
+     */
+    String destinoNoApp() {
+        return switch (this) {
+            case COMPROMISSO -> "/aluno";
+            case PLANO_LIBERADO -> "/aluno/treino";
+            case ATUALIZACAO_ATENCAO -> "/treinador/atualizacoes?comAtencao=true";
+            case NOTA_NO_TREINO -> "/treinador/alunos";
+            case COBRANCA_ATRASADA -> "/treinador/financeiro?aba=cobrancas&situacao=VENCIDA";
+            case ACESSO_PAUSADO -> "/treinador/alunos?emAtraso=true";
+            case SATISFACAO -> "/aluno/satisfacao";
+            case REENGAJAMENTO -> null;
+        };
+    }
+
     /** Vai a um membro da equipe (o job confere o membro, não o aluno): senão o join com {@code aluno} apagaria o token do treinador. */
     boolean paraMembro() {
         return this == ATUALIZACAO_ATENCAO || this == NOTA_NO_TREINO || this == COBRANCA_ATRASADA || this == ACESSO_PAUSADO;

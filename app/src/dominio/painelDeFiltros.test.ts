@@ -58,10 +58,10 @@ describe('selecaoDepoisDosFiltros', () => {
 });
 
 describe('contador do botão = critérios que restringem', () => {
-  it('duas situações são um critério; vencimento é um; nada ligado, nenhum', () => {
-    expect(chipsDasCobrancas(SEM_FILTROS_DE_COBRANCAS, '2026-10-19')).toHaveLength(0);
-    const chips = chipsDasCobrancas({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['A_VENCER', 'PAGA'], proximos7Dias: true }, '2026-10-19');
-    expect(chips.map((c) => c.chave)).toEqual(['situacao', 'vencimento']);
-    expect(chips[0].texto).toBe('Situação: A vencer, Pagas');
+  it('duas situações são um critério; o vencimento mora no topo e não conta; nada ligado, nenhum', () => {
+    expect(chipsDasCobrancas(SEM_FILTROS_DE_COBRANCAS)).toHaveLength(0);
+    const chips = chipsDasCobrancas({ ...SEM_FILTROS_DE_COBRANCAS, situacoes: ['CANCELADA', 'CONTESTADA'], meus: true, proximos7Dias: true });
+    expect(chips.map((c) => c.chave)).toEqual(['responsavel', 'situacao']);
+    expect(chips[1].texto).toBe('Situação: Canceladas, Contestadas');
   });
 });

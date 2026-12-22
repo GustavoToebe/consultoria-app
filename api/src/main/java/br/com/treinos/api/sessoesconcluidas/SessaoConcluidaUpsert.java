@@ -35,7 +35,8 @@ class SessaoConcluidaUpsert {
     /** O {@code toString} deixa o comentário e o nome de fora: records imprimem todos os campos. */
     record Linha(UUID id, UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data,
                  boolean concluida, String resultado, Integer duracaoSegundos, String nome, Instant inicioEm,
-                 Integer esforco, String comentario, String situacao, String motivo, Instant alteradoNoAparelhoEm) {
+                 Integer esforco, String comentario, String situacao, String motivo, Instant alteradoNoAparelhoEm,
+                 boolean soGuia) {
         @Override
         public String toString() {
             return "Linha[id=" + id + "]";
@@ -44,8 +45,8 @@ class SessaoConcluidaUpsert {
 
     private static final String SQL = """
             insert into sessao_concluida (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, data, concluida,
-              resultado, duracao_segundos, nome, inicio_em, esforco, comentario, situacao, motivo, alterado_no_aparelho_em)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              resultado, duracao_segundos, nome, inicio_em, esforco, comentario, situacao, motivo, alterado_no_aparelho_em, so_guia)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict (aluno_id, plano_versao_id, sessao_uid, data) do update set
               concluida = excluded.concluida,
               resultado = excluded.resultado,
@@ -57,6 +58,8 @@ class SessaoConcluidaUpsert {
               situacao = excluded.situacao,
               motivo = excluded.motivo,
               alterado_no_aparelho_em = excluded.alterado_no_aparelho_em,
+              -- Salvar de novo um registro que já contava (antigo, sem série) não o tira da contagem.
+              so_guia = excluded.so_guia and (sessao_concluida.so_guia or not sessao_concluida.concluida),
               atualizado_em = now()
             where excluded.alterado_no_aparelho_em > sessao_concluida.alterado_no_aparelho_em
               and sessao_concluida.consultoria_id = excluded.consultoria_id
@@ -74,8 +77,15 @@ class SessaoConcluidaUpsert {
         List<UUID> gravados = jdbc.query(SQL, (rs, n) -> rs.getObject(1, UUID.class),
                 l.id(), l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.sessaoUid(), l.data(), l.concluida(),
                 l.resultado(), l.duracaoSegundos(), l.nome(), l.inicioEm() == null ? null : Timestamp.from(l.inicioEm()),
-                l.esforco(), l.comentario(), l.situacao(), l.motivo(), Timestamp.from(l.alteradoNoAparelhoEm()));
+                l.esforco(), l.comentario(), l.situacao(), l.motivo(), Timestamp.from(l.alteradoNoAparelhoEm()), l.soGuia());
         return !gravados.isEmpty();
+    }
+
+    /** O dia já está concluído e aceito numa versão tão nova quanto a recebida (ou mais): o envio é uma repetição. */
+    boolean jaConcluida(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data, Instant alteradoNoAparelhoEm) {
+        return !jdbc.queryForList("select 1 from sessao_concluida where consultoria_id = ? and aluno_id = ? and plano_versao_id = ? "
+                        + "and sessao_uid = ? and data = ? and situacao = 'ACEITO' and concluida and alterado_no_aparelho_em >= ?",
+                Integer.class, consultoriaId, alunoId, planoVersaoId, sessaoUid, data, Timestamp.from(alteradoNoAparelhoEm)).isEmpty();
     }
 
     /**

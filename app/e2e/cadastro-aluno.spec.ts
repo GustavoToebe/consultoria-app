@@ -478,13 +478,16 @@ for (const largura of [390, 1280]) {
     });
     await page.goto('/treinador/alunos/novo');
     await expect(page.getByRole('heading', { name: 'Novo aluno', level: 1 })).toBeVisible();
-    await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    // 21/12 (A8): no PC o Cancelar está no cabeçalho e no fim do formulário; no celular, só no fim. Os dois saem pelo mesmo caminho.
+    const cancelar = page.getByRole('button', { name: 'Cancelar', exact: true });
+    await expect(cancelar).toHaveCount(largura >= 1280 ? 2 : 1);
+    await cancelar.first().click();
     await expect(page).toHaveURL(/\/treinador\/alunos$/);
     await expect(sairSemSalvar(page)).toHaveCount(0);
 
     await page.goto('/treinador/alunos/novo');
     await page.getByLabel('Nome', { exact: true }).fill('Aluno Novo Fictício');
-    await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await cancelar.last().click();
     await expect(sairSemSalvar(page)).toBeVisible();
     await page.getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
     await expect(page).toHaveURL(/\/treinador\/alunos$/);

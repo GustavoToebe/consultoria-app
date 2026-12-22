@@ -17,12 +17,18 @@ public interface SessaoConcluidaRepository extends JpaRepository<SessaoConcluida
     List<SessaoConcluida> findByAlunoIdAndSituacaoAndDataBetweenOrderByDataDescIdAsc(UUID alunoId, String situacao,
                                                                                      LocalDate de, LocalDate ate);
 
-    /** Quantos registros do aluno estão concluídos, em todo o histórico (a consultoria sai do {@code @TenantId}). */
+    /**
+     * Quantos treinos do aluno estão concluídos, em todo o histórico (a consultoria sai do {@code @TenantId}). Não conta a conclusão
+     * de sessão só de guia sem série marcada ({@code so_guia}, V183): ela não é treino com carga. Vale também para a frequência, o
+     * ranking e o perfil da comunidade.
+     */
+    @Query("select count(s) from SessaoConcluida s where s.alunoId = :alunoId and s.situacao = :situacao and s.concluida = true "
+            + "and s.soGuia = false")
     long countByAlunoIdAndSituacaoAndConcluidaTrue(UUID alunoId, String situacao);
 
     /** Os dias (sem repetir, do mais antigo ao mais novo) em que o aluno concluiu algum treino em [{@code de}, {@code ate}]: só datas. */
     @Query("select distinct s.data from SessaoConcluida s where s.alunoId = :alunoId and s.situacao = 'ACEITO' "
-            + "and s.concluida = true and s.data between :de and :ate order by s.data asc")
+            + "and s.concluida = true and s.soGuia = false and s.data between :de and :ate order by s.data asc")
     List<LocalDate> diasConcluidos(UUID alunoId, LocalDate de, LocalDate ate);
 
     /** Uma sessão concluída do aluno para o XP: o dia, o resultado e (para a semana completa) a versão e a sessão do plano. */
@@ -32,16 +38,16 @@ public interface SessaoConcluidaRepository extends JpaRepository<SessaoConcluida
     /** Todas as sessões concluídas (aceitas, não reabertas) do aluno: a base do XP, que não tem janela (janela faria o XP cair). */
     @Query("select new br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository$SessaoParaXp(s.data, s.resultado, "
             + "s.planoVersaoId, s.sessaoUid) from SessaoConcluida s where s.alunoId = :alunoId and s.situacao = 'ACEITO' "
-            + "and s.concluida = true")
+            + "and s.concluida = true and s.soGuia = false")
     List<SessaoParaXp> sessoesParaXp(UUID alunoId);
 
     /**
-     * Sessões concluídas (aceitas, não reabertas, completas ou parciais) dos alunos em [{@code de}, {@code ate}]: uma linha por
+     * Sessões concluídas (aceitas, não reabertas, completas ou parciais, sem a só-guia sem série: {@code so_guia}, V183) dos alunos em [{@code de}, {@code ate}]: uma linha por
      * (aluno, versão, sessão, data). A mesma condição serve à contagem do "Início" e à lista que o cartão abre
      * ({@code TreinosConcluidosService}), para os dois números baterem. A consultoria sai do {@code @TenantId}.
      */
     String CONCLUIDAS_DOS_ALUNOS = "from SessaoConcluida s where s.alunoId in :alunoIds and s.situacao = 'ACEITO' "
-            + "and s.concluida = true and s.data between :de and :ate";
+            + "and s.concluida = true and s.soGuia = false and s.data between :de and :ate";
 
     @Query("select count(s) " + CONCLUIDAS_DOS_ALUNOS)
     long contarConcluidasDosAlunos(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);

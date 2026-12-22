@@ -402,6 +402,16 @@ export interface PaginaCobrancas {
   total: number;
   pagina: number;
   totais: TotaisDasCobrancas;
+  /** Opcional até a API publicada trazer o campo: ausente, o segmentado aparece sem números. */
+  contagens?: ContagensDasCobrancas;
+}
+
+/** Quantas cobranças cada segmento do topo mostra, com os mesmos filtros da lista menos a situação. */
+export interface ContagensDasCobrancas {
+  aReceber: number;
+  inadimplentes: number;
+  pagas: number;
+  todas: number;
 }
 
 /**
@@ -565,6 +575,11 @@ export interface Painel {
   proximosRecebimentos: ProximosRecebimentos;
   resultadoDoMes: ResultadoDoMes;
   liquido: Liquido;
+  /**
+   * Contratações ativas cujo fim da vigência cai de hoje ao fim do mês corrente (plano mensal não conta: renova todo mês). Não
+   * depende do período; respeita o `meus`. Ausente na API antiga: a tela não mostra.
+   */
+  contratosTerminamNoMes?: number;
   /**
    * Informativo (13/11): `true` quando parte do histórico financeiro da consultoria foi removida numa limpeza anterior. Não
    * muda valor, fórmula nem permissão e nunca diz quais períodos estão completos; ausente (API antiga, mocks) vale `false`.

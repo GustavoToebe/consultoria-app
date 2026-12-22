@@ -1,6 +1,6 @@
 import { X } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { AgendaPessoal } from '../../api/agendaTipos';
 import { historicoDoCompromisso } from '../../api/rotas';
@@ -21,6 +21,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { type ItemDaAgenda, nomeDoTipo, seloDoParticipante } from './itemDaAgenda';
 import { CabecalhoDoItem, ConfirmacaoDoItem, LinhasDoItem, LinkDaFicha, MensagemDoItem } from './PecasDoItem';
 import { type ItemAberto, useItemAberto } from './useItemAberto';
+import { TABULAR } from './NumeroDoDia';
 
 /** Largura do painel de detalhes ao lado da agenda (o mesmo do painel da cobrança no financeiro). */
 export const LARGURA_DO_PAINEL_DO_ITEM = 440;
@@ -99,7 +100,7 @@ function HistoricoDoCompromisso({ id, versao, hoje }: { id: string; versao: numb
                 {eventos.map((e, i) => (
                   <View key={`${e.tipo}:${e.em}:${i}`} style={estilos.passo}>
                     <Texto>{textoDoHistorico(e, hoje)}</Texto>
-                    <Texto variante="pequeno" numerico cor={cores.textoSuave}>{momentoDoHistorico(e.em, hoje)}</Texto>
+                    <Texto variante="pequeno" style={TABULAR} cor={cores.textoSuave}>{momentoDoHistorico(e.em, hoje)}</Texto>
                   </View>
                 ))}
               </View>
@@ -131,13 +132,6 @@ export function FolhaDosDetalhes({ aberto, aoFechar, aoEditar }: { aberto: ItemA
   );
 }
 
-/**
- * `position: sticky` existe no react-native-web (CSS), não no tipo do React Native (o mesmo jeito do `DetalheDoEvento`):
- * o painel acompanha a rolagem da página e só o corpo dele rola (sem rolagem dupla na janela).
- */
-const grudado = (alturaDaJanela: number) =>
-  (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), maxHeight: alturaDaJanela - espaco(4) } : {}) as unknown as ViewStyle;
-
 interface PropsDoPainel {
   item: ItemDaAgenda;
   hoje: string;
@@ -155,7 +149,6 @@ interface PropsDoPainel {
 export function PainelDoItemNaPagina({ item, hoje, agendas, aoFechar, aoEditar, aoAlterado }: PropsDoPainel) {
   const aberto = useItemAberto(item, { hoje, agendas, aoAlterado, aoFechar });
   const { cores, bordas } = useTema();
-  const { height } = useWindowDimensions();
   const tituloRef = useRef<View>(null);
   const [quemAbriu] = useState(() => (Platform.OS === 'web' && typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null));
   useEffect(() => {
@@ -175,7 +168,7 @@ export function PainelDoItemNaPagina({ item, hoje, agendas, aoFechar, aoEditar, 
   const rodape: ReactNode = <AcoesDosDetalhes aberto={aberto} aoEditar={editavel ? () => aoEditar(item) : undefined} />;
   return (
     <View role="region" aria-label={`Detalhes: ${item.titulo}`} testID="painel-do-item" {...teclado}
-      style={[estilos.painel, grudado(height), { backgroundColor: cores.superficie, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
+      style={[estilos.painel, { backgroundColor: cores.superficie, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
       <View style={[estilos.topo, { backgroundColor: cores.superficie3, borderBottomColor: cores.bordaCampo }]}>
         <View ref={tituloRef} style={estilos.flex} {...(Platform.OS === 'web' ? { tabIndex: -1 } : {})}>
           <Texto variante="bloco" nivel={2}>{nomeDoTipo(item)}</Texto>
@@ -203,7 +196,8 @@ const estilos = StyleSheet.create({
   historico: { gap: espaco(1.5) },
   passo: { gap: 2 },
   flex: { flex: 1, minWidth: 0 },
-  painel: { width: LARGURA_DO_PAINEL_DO_ITEM, flexShrink: 0, alignSelf: 'flex-start', borderRadius: RAIO, overflow: 'hidden' },
+  // As colunas da Agenda têm a altura da janela: o painel vai até a base delas e só o corpo dele rola.
+  painel: { width: LARGURA_DO_PAINEL_DO_ITEM, flexShrink: 0, alignSelf: 'flex-start', maxHeight: '100%', borderRadius: RAIO, overflow: 'hidden' },
   topo: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1),
     paddingLeft: espaco(2), paddingRight: espaco(1.5), paddingVertical: espaco(1), borderBottomWidth: LINHA_DA_FAIXA,

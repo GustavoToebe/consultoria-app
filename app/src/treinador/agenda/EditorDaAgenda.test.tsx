@@ -94,7 +94,8 @@ describe('EditorDaAgenda', () => {
     // Troca para o compromisso: sem título, com alunos "0 de 20".
     await Renderer.act(async () => { (segmento.props.aoMudar as (v: string) => void)('compromisso'); });
     expect(t.existe('campo:Título')).toBe(false);
-    expect(t.textos()).toContain('Alunos · [object Object] de [object Object] | 0 | 20 | Nenhum aluno escolhido ainda.');
+    expect(t.textos()).toContain('Alunos · 0 de 20');
+    expect(t.existe('lista:Aluno')).toBe(true);
   });
 
   it('editar um compromisso de série: sem segmento, "Só este" de partida e a data travada fora dele, com o motivo', async () => {

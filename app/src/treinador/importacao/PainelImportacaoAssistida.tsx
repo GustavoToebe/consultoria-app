@@ -14,6 +14,9 @@ import {
   campoDoErroDoTexto,
   DICA_DE_TREINO_DESMONTADO,
   DICA_DO_ACEITAR_TODAS,
+  ehImagem,
+  IMAGENS_POR_LOTE,
+  precisaConverter,
   rotuloDoAceitarSeguras,
   duvidasComSugestaoSegura,
   duvidasVisiveis,
@@ -96,6 +99,8 @@ import { ArquivosDaImportacao, ChipsDosArquivos } from './ArquivosDaImportacao';
 import { EnvioDeArquivos, ResultadosDoEnvio } from './EnvioDeArquivos';
 import { LinhaDasEtapas } from './EtapasDaImportacao';
 import { formulario, type ArquivoEscolhido } from './formularioDaImportacao';
+import { converterParaJpg, descartarImagens, escolherDaGaleria } from './imagensDoLote';
+import { LoteDeImagens, type ArquivoDoLote } from './LoteDeImagens';
 import { ImportacoesAssistidasEmAberto } from './ImportacoesAssistidasEmAberto';
 import { ResultadoDaGravacao } from './ResultadoDaGravacao';
 import { chaveDaEtapa, SecaoDaEtapa } from './SecaoDaEtapa';
@@ -150,6 +155,8 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
 
   // Envio (2.1): o resultado por arquivo do último envio; o erro do texto colado vai no campo.
   const [envios, setEnvios] = useState<ResultadoDoEnvio[]>([]);
+  // Imagens escolhidas à espera da ordem: só na memória até o "Enviar".
+  const [lote, setLote] = useState<ArquivoDoLote[]>([]);
   // "Adicionar arquivos" com a etapa 1 recolhida: a área de envio aberta de novo.
   const [adicionando, setAdicionando] = useState(false);
   const [erroDoTexto, setErroDoTexto] = useState<{ campo: 'titulo' | 'conteudo'; texto: string } | null>(null);
@@ -317,13 +324,14 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     }
   };
 
+  const jaNaSessao = () => ({ quantos: sessao?.arquivos.length ?? 0, bytes: (sessao?.arquivos ?? []).reduce((t, a) => t + (a.tamanhoBytes ?? 0), 0) });
+
   /**
    * Sobe os arquivos um a um (2.1): o que o app já sabe que a API recusaria nem sobe, e um recusado não para os outros.
    * O resultado de cada um fica na lista do envio.
    */
-  const subir = async (lista: readonly ArquivoEscolhido[]) => {
-    const naSessao = { quantos: sessao?.arquivos.length ?? 0, bytes: (sessao?.arquivos ?? []).reduce((t, a) => t + (a.tamanhoBytes ?? 0), 0) };
-    const motivos = motivosAntesDeEnviar(lista, naSessao, importacaoPorImagemHabilitada);
+  const subir = async (lista: readonly ArquivoEscolhido[], antes: readonly ResultadoDoEnvio[] = []) => {
+    const motivos = motivosAntesDeEnviar(lista, jaNaSessao(), importacaoPorImagemHabilitada);
     const resultados: ResultadoDoEnvio[] = lista.map((a, i) => ({ nome: a.nome, motivo: motivos[i] }));
     if (motivos.some((m) => m === null)) {
       await comSessaoNova(async (id) => {
@@ -338,10 +346,47 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
         }
       });
     }
-    setEnvios(resultados);
+    setEnvios([...antes, ...resultados]);
+    void descartarImagens(lista);
     // Algum arquivo entrou: a área de envio fecha (a lista e o resultado continuam à vista na etapa 1).
     if (resultados.some((r) => !r.motivo)) setAdicionando(false);
   };
+
+  /**
+   * O que foi escolhido ou solto: converte no aparelho o que precisa e, com duas ou mais imagens (ou um lote já aberto),
+   * espera a ordem antes de subir. Cada recusa fica no arquivo dela.
+   */
+  const receber = async (escolhidos: readonly ArquivoEscolhido[], daGaleria = false) => {
+    const novos: (ArquivoEscolhido & { falha?: string; chave?: string })[] = [];
+    // Um a um: a conversão de várias imagens ao mesmo tempo estoura a memória do aparelho.
+    for (const a of escolhidos) novos.push(importacaoPorImagemHabilitada && precisaConverter(a, daGaleria) ? await converterParaJpg(a) : a);
+    const lista = [...lote, ...novos];
+    const motivos = motivosAntesDeEnviar(lista, jaNaSessao(), importacaoPorImagemHabilitada);
+    const aptos = lista.filter((_, i) => !motivos[i]);
+    if (lote.length === 0 && aptos.filter((a) => ehImagem(a.nome)).length < 2) {
+      await subir(lista);
+      return;
+    }
+    setLote(aptos.map((a) => ({ ...a, chave: a.chave ?? gerarChaveIdempotencia() })));
+    setEnvios(lista.flatMap((a, i) => (motivos[i] ? [{ nome: a.nome, motivo: motivos[i] }] : [])));
+    void descartarImagens(lista.filter((_, i) => motivos[i]));
+  };
+
+  const enviarLote = () => void executar('arquivos', 'entrada', async () => {
+    await subir(lote, envios);
+    setLote([]);
+  });
+
+  const esvaziarLote = () => {
+    void descartarImagens(lote);
+    setLote([]);
+  };
+
+  const escolherFotosDaGaleria = () => executar('arquivos', 'entrada', async () => {
+    const vagas = Math.max(1, IMAGENS_POR_LOTE - lote.filter((a) => ehImagem(a.nome)).length);
+    const escolhidas = await escolherDaGaleria(vagas);
+    if (escolhidas.length) await receber(escolhidas, true);
+  });
 
   const escolherArquivos = () => executar('arquivos', 'entrada', async () => {
     const res = await DocumentPicker.getDocumentAsync({
@@ -357,7 +402,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     });
     if (res.canceled || !res.assets || res.assets.length === 0) return;
     // Fora da web o envio vai pelos bytes (`anexarArquivoDoAparelho`, via `formulario`), como a importação manual (0.4).
-    await subir(res.assets.map((asset) => ({
+    await receber(res.assets.map((asset) => ({
       nome: asset.name,
       tamanho: asset.size,
       parte: Platform.OS === 'web' && asset.file ? asset.file : { uri: asset.uri, name: asset.name, type: asset.mimeType ?? 'application/octet-stream' },
@@ -365,7 +410,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   });
 
   const soltarArquivos = (arquivos: File[]) =>
-    void executar('arquivos', 'entrada', () => subir(arquivos.map((f) => ({ parte: f, nome: f.name, tamanho: f.size }))));
+    void executar('arquivos', 'entrada', () => receber(arquivos.map((f) => ({ parte: f, nome: f.name, tamanho: f.size }))));
 
   const enviarTextoLivre = (titulo: string, conteudo: string) => executar('texto', 'entrada', async () => {
     await comSessaoNova((id) => adicionarTexto(id, titulo, conteudo).then(() => undefined));
@@ -430,6 +475,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     setErro(null);
     setErroDoTexto(null);
     setEnvios([]);
+    esvaziarLote();
     setAdicionando(false);
     setDuvidaAtiva(null);
     setRespostaEscolhida('');
@@ -623,8 +669,16 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   const podeLer = !!sessao && sessaoPodeLer(sessao.estado, sessao.arquivos);
   const aceitaArquivos = !!sessao && sessaoAceitaArquivos(sessao.estado) && !lendo;
 
+  const loteNaTela = lote.length > 0 ? (
+    <LoteDeImagens arquivos={lote} ocupado={acao !== null} enviando={acao === 'arquivos'} aoOrdenar={setLote}
+      aoTirar={(chave) => { void descartarImagens(lote.filter((a) => a.chave === chave)); setLote(lote.filter((a) => a.chave !== chave)); }}
+      aoEnviar={enviarLote} aoDescartar={esvaziarLote} />
+  ) : null;
+
   const envio = (
     <EnvioDeArquivos
+      aoGaleria={Platform.OS !== 'web' && importacaoPorImagemHabilitada ? () => void escolherFotosDaGaleria() : undefined}
+      lote={sessao ? null : loteNaTela}
       aoEscolher={() => void escolherArquivos()}
       aoSoltar={soltarArquivos}
       aoEnviarTexto={enviarTextoLivre}
@@ -658,7 +712,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
           {importacaoPorImagemHabilitada ? <DicaDeTexto rotulo="Aviso de privacidade" texto={AVISO_DA_LEITURA_POR_IMAGEM} /> : null}
         </View>
       ) : undefined}
-      sempre={<>{erroEm('entrada')}<ResultadosDoEnvio resultados={envios} /></>}
+      sempre={<>{erroEm('entrada')}{loteNaTela}<ResultadosDoEnvio resultados={envios} /></>}
     >
       <ArquivosDaImportacao arquivos={sessao.arquivos} />
       {adicionando && aceitaArquivos ? envio : null}
@@ -695,7 +749,8 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
       {erroEm('ler')}
       <LinhaDeAcoes>
         <Botao ref={refLer} rotulo={rotuloDoLer(sessao.estado)} tipo="primario" Icone={sessao.estado === 'ERRO' ? RotateCcw : FileSearch}
-          carregando={acao === 'processar'} desabilitado={!!acao && acao !== 'processar'} motivo="Aguarde a ação em andamento terminar." aoTocar={processar} />
+          carregando={acao === 'processar'} desabilitado={(!!acao && acao !== 'processar') || lote.length > 0}
+          motivo={lote.length > 0 ? 'Envie ou descarte o lote de imagens antes de ler.' : 'Aguarde a ação em andamento terminar.'} aoTocar={processar} />
       </LinhaDeAcoes>
     </SecaoDaEtapa>
   ) : nadaEncontrado ? (

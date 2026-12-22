@@ -1,13 +1,16 @@
 import { ChevronRight } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { type ContagemDoDia, DIAS_DA_SEMANA_CURTOS, dataComDiaDaSemana, larguraDoMesNoAno, mesesDoAno, mesesPorLinhaDoAno } from '../../dominio/agendaCalendario';
+import { COR_DA_INTENSIDADE, DEGRAUS_DA_INTENSIDADE, fundoDaIntensidade } from '../../dominio/agendaPorDia';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, LINHA_DA_FAIXA, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { DicaEscura, elementoDaWeb, useDicaDePassar } from '../../ui/Balao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { TracoDeHoje } from '../../ui/TracoDeHoje';
+import { elementoDoToque, useCorDaAgenda } from './itemDaAgenda';
+import { NumeroDoDia } from './NumeroDoDia';
 
 /** Cada dia do mini mês tem o alvo de toque inteiro. */
 const CELULA = ALVO_TOQUE;
@@ -19,7 +22,8 @@ interface Props {
   ano: number;
   hoje: string;
   contagem: ReadonlyMap<string, ContagemDoDia>;
-  aoAbrirDia: (data: string) => void;
+  /** Tocar no dia abre a lista dele, ao lado do que foi tocado. */
+  aoVerDia: (data: string, origem: HTMLElement | null) => void;
   aoAbrirMes: (primeiroDia: string) => void;
 }
 
@@ -36,13 +40,29 @@ function resumoDoDia(c: ContagemDoDia | undefined): string {
  * Ano: os 12 meses em mini calendários, por linha o maior divisor de 12 que cabe (1 no celular; 2, 3, 4 ou 6 no PC, linhas
  * sempre cheias), rolando com a tela. Sem faixa vazia (08/12): com mais de um mês por linha, os meses dividem a linha
  * inteira (`larguraDoMesNoAno`) e os dias dividem o mês, com a altura de sempre; a linha deixa os meses com a mesma altura.
- * No celular (um por linha) os dias seguem com a largura do alvo de toque, centrados. Dia com algo marcado ganha um ponto embaixo e o número em negrito; o toque abre o
- * Dia; o nome do mês abre o Mês. A contagem vem do resumo da API (só números) mais as atualizações do ano. Cada mês é um
+ * No celular (um por linha) os dias seguem com a largura do alvo de toque, centrados. Quanto mais itens, mais forte o
+ * fundo do dia (`fundoDaIntensidade`; 22/12), com a legenda em cima e o resumo na dica de passar o mouse; o toque abre a lista
+ * do dia; o nome do mês abre o Mês. A contagem vem do resumo da API (só números) mais as atualizações do ano. Cada mês é um
  * bloco, com o nome (o botão que abre o Mês) na faixa.
  */
-export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Props) {
-  const { cores, bordas, marcaTexto } = useTema();
+export function VisaoDoAno({ ano, hoje, contagem, aoVerDia, aoAbrirMes }: Props) {
+  const { cores, bordas } = useTema();
+  const corDaIntensidade = useCorDaAgenda()(COR_DA_INTENSIDADE);
+  const fundoDe = (total: number) => fundoDaIntensidade(corDaIntensidade, cores.superficie, total);
+  // Uma dica só para os 365 dias: quem tem o mouse ou o foco do teclado diz a data e o elemento.
+  const dica = useDicaDePassar(true);
+  const [daDica, setDaDica] = useState<{ data: string; ancora: RefObject<View | null> } | null>(null);
+  const apontar = (data: string, e: unknown) => {
+    const no = alvoDoEvento(e);
+    if (!no) return false;
+    setDaDica({ data, ancora: { current: no as unknown as View } });
+    return true;
+  };
+  const contaDaDica = daDica ? contagem.get(daDica.data) : undefined;
   const [largura, setLargura] = useState(0);
+  // A primeira medida é antes da pintura: esperar o `onLayout` deixava um quadro vazio ao trocar para o Ano.
+  const caixa = useRef<View>(null);
+  useLayoutEffect(() => { setLargura(caixa.current?.getBoundingClientRect?.().width ?? 0); }, []);
   const porLinha = mesesPorLinhaDoAno(Math.floor((largura + VAO) / (LARGURA_DO_MES + VAO)));
   const meses = mesesDoAno(ano, hoje);
   // Mais de um mês por linha: o mês e os dias esticam até a linha acabar (nada de sobra à direita).
@@ -52,7 +72,16 @@ export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Prop
   return (
     // Mede por fora: a largura de cada mês sai da linha inteira dividida pelas colunas escolhidas.
     // Cresce até a base da coluna principal quando a lateral da Agenda é mais alta (3440×1440: duas linhas de seis meses).
-    <View style={estilos.cresce} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+    <View ref={caixa} style={estilos.cresce} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+    <View style={estilos.legenda}>
+      <Texto variante="pequeno" cor={cores.textoSuave}>Itens no dia</Texto>
+      {DEGRAUS_DA_INTENSIDADE.map((d) => (
+        <View key={d.texto} style={estilos.degrau}>
+          <View aria-hidden style={[estilos.amostra, { backgroundColor: fundoDe(d.de), borderColor: cores.borda }]} />
+          <Texto variante="pequeno">{d.texto}</Texto>
+        </View>
+      ))}
+    </View>
     <View testID="grade-do-ano" style={[estilos.grade, esticado && estilos.cresce]}>
       {largura > 0 ? meses.map((m) => (
         <View key={m.mes} style={[estilos.mes, {
@@ -72,15 +101,16 @@ export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Prop
                 if (!c.doMes) return <View key={c.data} style={dia} />;
                 const conta = contagem.get(c.data);
                 return (
-                  <Pressable key={c.data} accessibilityRole="button" onPress={() => aoAbrirDia(c.data)}
-                    accessibilityLabel={`${dataComDiaDaSemana(c.data)}${c.hoje ? ', hoje' : ''}, ${resumoDoDia(conta)}. Abrir o dia`}
-                    style={(e) => [dia, sobre(e) && { backgroundColor: cores.sobre }]}>
-                    {/* Hoje: o número na cor da marca, sem círculo invertido, e o traço embaixo (a cor não fala sozinha). */}
-                    <View style={estilos.numero}>
-                      <Texto variante="pequeno" numerico cor={c.hoje ? marcaTexto : cores.texto} style={conta || c.hoje ? estilos.forte : undefined}>{String(c.dia)}</Texto>
-                      {c.hoje ? <TracoDeHoje /> : null}
-                    </View>
-                    <View style={[estilos.marca, conta && { backgroundColor: cores.texto }]} />
+                  <Pressable key={c.data} accessibilityRole="button" onPress={(e) => { dica.sair(); aoVerDia(c.data, elementoDoToque(e)); }}
+                    accessibilityLabel={`${dataComDiaDaSemana(c.data)}${c.hoje ? ', hoje' : ''}, ${resumoDoDia(conta)}. Ver o dia`}
+                    onHoverIn={(e) => { if (conta && apontar(c.data, e)) dica.entrar(); }} onHoverOut={dica.sair}
+                    onFocus={(e) => { if (conta && focoDoTeclado(e) && apontar(c.data, e)) dica.focar(); }} onBlur={dica.desfocar}
+                    style={dia}>
+                    {(e) => (
+                      <View style={[estilos.fundo, { backgroundColor: conta ? fundoDe(conta.total) : undefined, borderColor: sobre(e) ? cores.bordaCampo : 'transparent' }]}>
+                        <NumeroDoDia dia={c.dia} hoje={c.hoje} forte={!!conta} tamanho={26} />
+                      </View>
+                    )}
                   </Pressable>
                 );
               })}
@@ -89,9 +119,17 @@ export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Prop
         </View>
       )) : null}
     </View>
+    {dica.aberta && daDica && contaDaDica
+      ? <DicaEscura key={daDica.data} ancora={daDica.ancora} texto={resumoDoDia(contaDaDica)} alinhar="centro" aoEntrar={dica.ficar} aoSair={dica.sair} testID="dica-do-dia" /> : null}
     </View>
   );
 }
+
+/** O elemento do dia que recebeu o evento (só na web; o react-native-web entrega o evento do DOM). */
+const alvoDoEvento = (e: unknown): HTMLElement | null =>
+  (Platform.OS === 'web' ? elementoDaWeb((e as { currentTarget?: unknown } | undefined)?.currentTarget) : null);
+/** O foco do clique não abre a dica (a lista do dia já abre); o do Tab, sim. */
+const focoDoTeclado = (e: unknown): boolean => !!alvoDoEvento(e)?.matches(':focus-visible');
 
 const estilos = StyleSheet.create({
   // `stretch`: com altura sobrando, as linhas de meses crescem e as semanas de cada mês dividem a altura (nada vazio no fim do mês).
@@ -107,9 +145,11 @@ const estilos = StyleSheet.create({
   // Esticado: as semanas vão de ponta a ponta do mês (com a folga de 4 px de cada lado) e os dias dividem a semana.
   semana: { flexDirection: 'row' },
   semanaEsticada: { flexDirection: 'row', alignSelf: 'stretch', marginHorizontal: espaco(0.5) },
-  dia: { width: CELULA, height: CELULA, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO, gap: 1 },
-  diaEsticado: { flex: 1, minWidth: 0, minHeight: CELULA, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO, gap: 1 },
-  numero: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  forte: { fontFamily: fontes.semi },
-  marca: { width: 5, height: 5, borderRadius: 3 },
+  dia: { width: CELULA, height: CELULA, alignItems: 'center', justifyContent: 'center' },
+  diaEsticado: { flex: 1, minWidth: 0, minHeight: CELULA, alignItems: 'center', justifyContent: 'center' },
+  // 2 px de cada lado separam os dias pintados.
+  fundo: { flex: 1, alignSelf: 'stretch', margin: 2, borderWidth: 1, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' },
+  legenda: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(0.5), marginBottom: espaco(1.5) },
+  degrau: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
+  amostra: { width: 16, height: 16, borderRadius: 4, borderWidth: 1 },
 });

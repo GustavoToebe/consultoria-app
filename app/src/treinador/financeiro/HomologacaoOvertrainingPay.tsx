@@ -48,7 +48,6 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
-import { LinhaDeOpcao } from './AjustesDaAba';
 import { avisoDeConflito, CampoMoeda, ehConflito } from './comum';
 import { ComoFuncionaOAsaas } from './ComoFuncionaOAsaas';
 import { FolhaCobrancaTeste } from './FolhaCobrancaTeste';
@@ -563,14 +562,6 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
                   </View>
                 )}
 
-                <LinhaDeOpcao
-                  titulo="Repasse Pix diário automático"
-                  descricao="Transfere automaticamente o saldo disponível para sua conta bancária cadastrada."
-                  interruptor={{
-                    valor: estado.repasseAutomatico,
-                    aoMudar: (repasseAutomatico) => mudar({ repasseAutomatico }),
-                  }}
-                />
               </View>
             </View>
 

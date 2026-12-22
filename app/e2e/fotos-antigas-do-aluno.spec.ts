@@ -1,3 +1,5 @@
+import { writeFileSync, utimesSync } from 'node:fs';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, FotoDaLinha } from '../src/api/tipos';
@@ -19,6 +21,15 @@ const FICHA: AlunoDetalhe = {
 const DO_ALUNO: FotoDaLinha = { fotoId: 'f0', origem: 'ATUALIZACAO', origemId: 'u0', data: '2026-10-10', perguntaId: 'frente', posicao: 'Frente', ordem: 0, pesoKg: 80 };
 const PERMISSOES = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'FOTO_HISTORICA_ALTERAR'];
 
+// O que a ficha pede por conta própria (foto do cabeçalho e a pré-carga das outras abas), que não é assunto deste spec.
+const DA_FICHA = {
+  [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
+  [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
+  [`GET /alunos/${ALUNO_ID}/atualizacao`]: erroApi(404, 'Nenhuma atualização.', 'NAO_ENCONTRADO'),
+  [`GET /alunos/${ALUNO_ID}/atualizacoes`]: { corpo: [] },
+  [`GET /alunos/${ALUNO_ID}/atualizacoes/evolucao`]: { corpo: { limite: 24, atualizacoes: 0, series: [] } },
+};
+
 /** JPEG fictício gerado no navegador (um quadrado de uma cor, sem pessoa nenhuma). */
 async function jpegFicticio(page: Page, cor: string): Promise<Buffer> {
   const base64 = await page.evaluate((c) => {
@@ -34,7 +45,7 @@ async function jpegFicticio(page: Page, cor: string): Promise<Buffer> {
 }
 
 for (const largura of [390, 1280]) {
-  test(`treinador adiciona fotos antigas com data e posição, a que falha fica na lista e depois remove (${largura}px)`, async ({ page }) => {
+  test(`treinador adiciona fotos antigas com data e posição, a que falha fica na lista e depois remove (${largura}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const linha: FotoDaLinha[] = [DO_ALUNO];
     let envios = 0;
@@ -43,6 +54,7 @@ for (const largura of [390, 1280]) {
       ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES })),
       'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
       'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+      ...DA_FICHA,
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { ...FICHA, usoDeImagemAutorizadoEm: null } },
       [`GET /alunos/${ALUNO_ID}/fotos`]: (_p, route) => json(route, linha),
       'GET /atualizacoes/{id}/fotos/{fotoId}': (_p, route) => route.fulfill({ status: 200, contentType: 'image/png', body: pngDeCor(16, [90, 125, 154]) }),
@@ -72,19 +84,28 @@ for (const largura of [390, 1280]) {
     await expect(folha).toBeVisible();
 
     const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher fotos da galeria' }).click()]);
-    await seletor.setFiles([
-      { name: 'antiga-1.jpg', mimeType: 'image/jpeg', buffer: await jpegFicticio(page, '#5a7d9a') },
-      { name: 'antiga-2.jpg', mimeType: 'image/jpeg', buffer: await jpegFicticio(page, '#9a7d5a') },
-    ]);
+    // Arquivos no disco, com a data de modificação escolhida: é ela que a folha sugere como data da foto (F4 do plano).
+    const arquivo = async (nome: string, cor: string, modificadoEm: string) => {
+      const caminho = testInfo.outputPath(nome);
+      writeFileSync(caminho, await jpegFicticio(page, cor));
+      utimesSync(caminho, new Date(modificadoEm), new Date(modificadoEm));
+      return caminho;
+    };
+    await seletor.setFiles([await arquivo('antiga-1.jpg', '#5a7d9a', '2023-02-10T12:00:00-03:00'), await arquivo('antiga-2.jpg', '#9a7d5a', '2023-07-20T12:00:00-03:00')]);
     await expect(folha.getByText('Aguardando envio')).toHaveCount(2);
 
-    // Sem data nem posição, nada sobe e cada foto mostra o que falta.
+    const datas = folha.getByRole('textbox', { name: 'Data da foto' });
+    await expect(datas.nth(0)).toHaveValue('10/02/2023');
+    await expect(datas.nth(1)).toHaveValue('20/07/2023');
+
+    // Sem data (apagada a sugestão) nem posição, nada sobe e cada foto mostra o que falta.
+    await datas.nth(0).fill('');
+    await datas.nth(1).fill('');
     await folha.getByRole('button', { name: 'Enviar 2 fotos' }).click();
     await expect(folha.getByText('Informe a data da foto.')).toHaveCount(2);
     await expect(folha.getByText('Escolha a posição.')).toHaveCount(2);
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/fotos/historicas'))).toHaveLength(0);
 
-    const datas = folha.getByRole('textbox', { name: 'Data da foto' });
     await datas.nth(0).fill('01/03/2024');
     await datas.nth(1).fill('15/06/2024');
     await folha.getByRole('radio', { name: 'Frente', exact: true }).nth(0).click();
@@ -127,6 +148,7 @@ test('sem a permissão de fotos antigas o botão não aparece', async ({ page })
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER'] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    ...DA_FICHA,
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { ...FICHA, usoDeImagemAutorizadoEm: null } },
     [`GET /alunos/${ALUNO_ID}/fotos`]: { corpo: [DO_ALUNO] },
     'GET /atualizacoes/{id}/fotos/{fotoId}': (_p, route) => route.fulfill({ status: 200, contentType: 'image/png', body: pngDeCor(16, [90, 125, 154]) }),

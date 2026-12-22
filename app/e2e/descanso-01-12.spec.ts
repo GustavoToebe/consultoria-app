@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoTreino } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { confereValidacao } from './barra-do-editor-apoio';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { linhaDaSerie } from './linhaDaSerie';
 
@@ -61,15 +62,17 @@ test('treino colado sem descanso: sem "Falta o descanso", publica com o aviso â
   await page.setViewportSize({ width: 1280, height: 1000 });
   const { api, rascunho } = await abrir(page);
 
-  await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
+  await page.getByRole('button', { name: 'Trazer pronto', exact: true }).first().click();
   await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill(TEXTO);
+  await page.getByRole('button', { name: 'Conferir', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
   // Os totais da linha "Sessões" agora são selos separados (10/12).
   for (const t of ['1 sessão', '2 exercícios']) await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
 
   // R1128-C19: nenhuma pendência por descanso; validado (10/12: abre com "Validar"), o botão de estado diz que dá para publicar.
   await page.getByRole('button', { name: 'Validar', exact: true }).click();
-  await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();
+  await confereValidacao(page, 'Pronto para publicar');
   await semFaltaODescanso(page);
   await expect(item(page, 'Agachamento livre')).toHaveAccessibleName(/^Exercício 1 de 2: Agachamento livre\. /);
 
@@ -103,7 +106,7 @@ test('treino colado sem descanso: sem "Falta o descanso", publica com o aviso â
   await expect(descanso(page, 'Nenhum')).toBeVisible();
   await expect(item(page, 'Agachamento livre')).toHaveAccessibleName(/^Exercício 1 de 2: Agachamento livre\. 3 séries · 3 WS$/);
   await semFaltaODescanso(page);
-  await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();
+  await confereValidacao(page, 'Pronto para publicar');
 
   // Limpo é nulo (não 0): é o que vai ao rascunho.
   const puts = () => api.pedidos.filter((p) => p.metodo === 'PUT').length;
@@ -158,7 +161,7 @@ test('cluster sem descanso acusa e some ao preencher; o cartão do Validar não 
   await expect(descanso(page, '90 s')).toBeVisible();
   await expect(crucifixo).toHaveAccessibleName(/^Exercício 3 de 7: Crucifixo na máquina\. /);
   await expect(page.getByText('Defina o descanso. Sem ele, o aluno não tem o timer entre as séries.')).toHaveCount(0);
-  await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();
+  await confereValidacao(page, 'Pronto para publicar');
   await expect(page.getByText('Exercício arquivado na biblioteca.')).toHaveCount(0);
 
   // Limpar ("Nenhum") volta a acusar o cluster.

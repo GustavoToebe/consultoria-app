@@ -51,7 +51,8 @@ for (const tipo of ['treino', 'dieta', 'mobilidade'] as const) {
     });
   }
 
-  test(`${tipo}: trocar pelo seletor e voltar abre recolhida (1280px)`, async ({ page }) => {
+  // 18/12 (`docs/planos/editor-da-pasta-18-12.md`, D2): a aba da mesma pasta volta como a pessoa deixou, só em memória.
+  test(`${tipo}: trocar pelo seletor abre o outro recolhido e voltar mantém como estava; recarregar recolhe (1280px)`, async ({ page }) => {
     const api = await abrir(page, `${CAMINHO[tipo]}/${PLANO_ID[tipo]}/editar`);
     const seletor = page.getByRole('tablist', { name: 'Planos desta pasta' });
     await recolhida(page).click();
@@ -61,6 +62,10 @@ for (const tipo of ['treino', 'dieta', 'mobilidade'] as const) {
     await expect(page.getByRole('heading', { level: 1, name: H1[outro] })).toBeVisible();
     await expect(recolhida(page)).toBeVisible();
     await seletor.getByRole('tab', { name: new RegExp(`^${H1[tipo].split(' ')[0]}`) }).click();
+    await expect(page.getByRole('heading', { level: 1, name: H1[tipo] })).toBeVisible();
+    await expect(expandida(page)).toBeVisible();
+    // Nada é lembrado fora da sessão da pasta.
+    await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: H1[tipo] })).toBeVisible();
     await expect(recolhida(page)).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);

@@ -68,6 +68,7 @@ import type {
   ConfiguracaoInscricao,
   ConfiguracaoInscricaoRequest,
   ContagensInscricoes,
+  CriarInscricaoManualRequest,
   EncerrarRequest,
   EtapaAberta,
   FiltroDaFila,
@@ -1247,6 +1248,10 @@ export const indicadoresInscricoes = (de: string, ate: string) =>
 /** Planos do Financeiro para a proposta; vazio com o Financeiro desligado. */
 export const planosDeReferencia = () =>
   requisicao<PlanoDeReferencia[]>("/inscricoes/planos-de-referencia");
+
+/** Cadastro à mão de quem chegou fora do link (`INSCRICAO_ALTERAR`); devolve o detalhe novo. */
+export const criarInscricaoManual = (corpo: CriarInscricaoManualRequest) =>
+  requisicao<InscricaoDetalhe>("/inscricoes", { metodo: "POST", corpo });
 
 export const inscricao = (id: string) =>
   requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`);
@@ -2927,12 +2932,11 @@ export const listarCobrancasDoAluno = (alunoId: string) =>
  * Cobranças filtradas: `situacoes` repetidas (vazio = todas; "Em aberto" inclui as vencidas), vencimento `de`/`ate`,
  * `busca` no nome do aluno, `alunoId`, `planoId` e `forma` da baixa.
  */
-export const listarCobrancas = (filtro: {
+export interface FiltroDaListaDeCobrancas {
   situacoes?: readonly FiltroDeSituacao[];
   de?: string;
   ate?: string;
   meus?: boolean;
-  pagina?: number;
   busca?: string;
   alunoId?: string;
   planoId?: string;
@@ -2942,7 +2946,8 @@ export const listarCobrancas = (filtro: {
   emissaoAte?: string;
   pagoDe?: string;
   pagoAte?: string;
-}) => {
+}
+const consultaDeCobrancas = (filtro: FiltroDaListaDeCobrancas) => {
   const q = new URLSearchParams();
   (filtro.situacoes ?? [])
     .filter((s) => s !== "TODAS")
@@ -2959,12 +2964,24 @@ export const listarCobrancas = (filtro: {
     pagoDe: filtro.pagoDe,
     pagoAte: filtro.pagoAte,
     meus: filtro.meus ? "true" : undefined,
-    pagina: String(filtro.pagina ?? 0),
   };
   for (const [campo, valor] of Object.entries(resto))
     if (valor) q.set(campo, valor);
+  return q;
+};
+export const listarCobrancas = (
+  filtro: FiltroDaListaDeCobrancas & { pagina?: number },
+) => {
+  const q = consultaDeCobrancas(filtro);
+  q.set("pagina", String(filtro.pagina ?? 0));
   return requisicao<PaginaCobrancas>(`/financeiro/cobrancas?${q.toString()}`);
 };
+/** CSV como texto de todas as cobranças da lista filtrada (até 5.000; acima, 422 `EXPORTACAO_GRANDE_DEMAIS`). */
+export const exportarCobrancasFiltradas = (filtro: FiltroDaListaDeCobrancas) =>
+  requisicao<string>(
+    `/financeiro/exportacao/cobrancas?${consultaDeCobrancas(filtro).toString()}`,
+    { aceita: "text/csv" },
+  );
 export const registrarPagamentoManual = (
   id: string,
   corpo: BaixaManualRequest,
@@ -3367,3 +3384,74 @@ export const adiarNovidades = () =>
   requisicao<import("./tipos").EstadoDasNovidades>("/novidades/adiar", {
     metodo: "POST",
   });
+
+// ---- Sino (central de notificações): avisos do sistema e comunicados da Central, só os do usuário da sessão ----
+/**
+ * Mais novos primeiro (`criadaEm` e depois `id`, decrescentes); `limite` de 1 a 100 (padrão 30). A página seguinte manda o
+ * cursor do ÚLTIMO item da anterior: `antes` = `criadaEm` e `antesId` = `id` (sem `antes`, a API ignora o `antesId`).
+ */
+export const listarNotificacoes = (opcoes: { limite?: number; antes?: string; antesId?: string } = {}) => {
+  const query = [
+    opcoes.limite === undefined ? "" : `limite=${seg(opcoes.limite)}`,
+    opcoes.antes === undefined ? "" : `antes=${seg(opcoes.antes)}`,
+    opcoes.antes === undefined || opcoes.antesId === undefined ? "" : `antesId=${seg(opcoes.antesId)}`,
+  ].filter(Boolean);
+  return requisicao<import("./tipos").ListaDoSino>(
+    `/notificacoes${query.length ? `?${query.join("&")}` : ""}`,
+  );
+};
+export const contagemDeNotificacoes = () =>
+  requisicao<import("./tipos").ContagemDoSino>("/notificacoes/contagem");
+/** Aviso ou comunicado; idempotente. Item de outro usuário ou que não existe é 404. */
+export const marcarNotificacaoLida = (id: string) =>
+  requisicao<void>(`/notificacoes/${seg(id)}/lida`, { metodo: "POST" });
+/** Avisos e comunicados; as novidades têm a rota delas (`marcarNovidadesVistas`). */
+export const marcarTodasNotificacoesLidas = () =>
+  requisicao<void>("/notificacoes/lidas", { metodo: "POST" });
+
+// ---- Assistente de IA do treinador (só com `agenteHabilitado` e AGENTE_USAR; desligado, 503 `AGENTE_INDISPONIVEL`) ----
+
+/** Sem repetição na troca de versão: cada envio cria conversa ou edita rascunho, e repetir faria duas vezes. */
+export const criarConversaDoAgente = (alunoContextoId: string | null) =>
+  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoContextoId }, semRepetir: true });
+export const conversaDoAgente = (id: string) =>
+  requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
+/** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */
+export const enviarAoAgente = (conversaId: string, corpo: { texto: string; alunoContextoId: string | null }) =>
+  requisicao<import("./tipos").RespostaDoAgente>(`/agente/conversas/${seg(conversaId)}/mensagens`, {
+    metodo: "POST",
+    corpo,
+    semRepetir: true,
+    limiteMs: 110_000,
+  });
+export const saldoDoAgente = () =>
+  requisicao<import("./tipos").SaldoDoAgente>("/agente/creditos");
+export const desfazerAlteracaoDoAgente = (id: string) =>
+  requisicao<import("./tipos").AlteracaoDoAgente>(`/agente/alteracoes/${seg(id)}/desfazer`, { metodo: "POST", semRepetir: true });
+
+export const identidadeDoAgente = () =>
+  requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao");
+/** MARCA_ALTERAR. */
+export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "nome" | "estiloAvatar" | "tom">) =>
+  requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao", { metodo: "PUT", corpo });
+export const baixarAvatarDoAgente = () =>
+  requisicao<Blob>("/agente/configuracao/avatar", { binario: true, limiteMs: 30000 });
+/** MARCA_ALTERAR. `arquivo`: FormData com `arquivo` (PNG ou JPEG, até 256 KB e 512 px de lado); já passa a usar a imagem. */
+export const enviarAvatarDoAgente = (arquivo: FormData) =>
+  requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao/avatar", {
+    metodo: "PUT",
+    corpoBruto: arquivo,
+    limiteMs: 30000,
+  });
+export const removerAvatarDoAgente = () =>
+  requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao/avatar", { metodo: "DELETE" });
+
+/** TREINO_ALTERAR, DIETA_ALTERAR ou MARCA_ALTERAR. */
+export const preferenciasDoAgente = () =>
+  requisicao<import("./tipos").PreferenciaDoAgente[]>("/agente/preferencias");
+export const criarPreferenciaDoAgente = (corpo: Omit<import("./tipos").PreferenciaDoAgente, "id">) =>
+  requisicao<import("./tipos").PreferenciaDoAgente>("/agente/preferencias", { metodo: "POST", corpo });
+export const alterarPreferenciaDoAgente = (id: string, corpo: Omit<import("./tipos").PreferenciaDoAgente, "id">) =>
+  requisicao<import("./tipos").PreferenciaDoAgente>(`/agente/preferencias/${seg(id)}`, { metodo: "PUT", corpo });
+export const apagarPreferenciaDoAgente = (id: string) =>
+  requisicao<void>(`/agente/preferencias/${seg(id)}`, { metodo: "DELETE" });

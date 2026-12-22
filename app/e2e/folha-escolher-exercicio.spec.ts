@@ -108,6 +108,9 @@ for (const largura of [1280, 390]) {
     const ativa = await opcoes(page).nth(1).getAttribute('id');
     await expect(busca).toHaveAttribute('aria-activedescendant', ativa!);
     await page.keyboard.press('ArrowUp');
+    // A lista dá a volta: antes da 1ª vem a linha "Criar exercício" (sempre a última, 16/12, criar na montagem).
+    await page.keyboard.press('ArrowUp');
+    await expect(folha.getByRole('option', { name: 'Criar exercício' })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('ArrowUp');
     await expect(opcoes(page).nth(2)).toHaveAttribute('aria-selected', 'true');
     // O ✕ do chip tira o pré-filtro: a biblioteca inteira volta.
@@ -117,8 +120,9 @@ for (const largura of [1280, 390]) {
     await opcoes(page).nth(3).hover();
     await expect(opcoes(page).nth(3)).toHaveAttribute('aria-selected', 'true');
     await busca.fill('remada');
-    // Com resultado na lista, não há a linha do manual (só quando a busca não acha nada).
+    // Com resultado na lista, a linha de criar continua no fim e não é ela que o Enter escolhe.
     await expect(opcoes(page)).toHaveCount(1);
+    await expect(folha.getByRole('option', { name: 'Criar “remada”' })).toHaveAttribute('aria-selected', 'false');
     await expect(folhaDe(page).getByRole('option', { name: /^Usar só o nome/ })).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(folha).toHaveCount(0);

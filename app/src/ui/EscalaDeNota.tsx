@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useLayoutEffect, useState, type Ref } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 import { StyleSheet, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -39,13 +39,20 @@ export function EscalaDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10, 
   // Última nota enviada no gesto atual: o arraste pode passar várias vezes pelo mesmo valor antes de a tela repintar.
   const ultimo = useSharedValue(Number.NaN);
 
-  const aplicar = (x: number) => {
+  const aplicarAgora = (x: number) => {
     const nota = valorDaPosicao(x, largura, minimo, maximo, MARGEM);
     if (nota === null || nota === ultimo.get()) return;
     ultimo.set(nota);
     vibrar.leve();
     aoMudar(nota);
   };
+  // Na web o `GestureDetector` pode ficar com os callbacks do primeiro render (largura 0: o toque era ignorado até outro
+  // render). O gesto chama sempre a versão do render atual.
+  const [doGesto] = useState(() => {
+    let atual: (x: number) => void = () => {};
+    return { trocar: (f: (x: number) => void) => { atual = f; }, aplicar: (x: number) => atual(x) };
+  });
+  useLayoutEffect(() => { doGesto.trocar(aplicarAgora); });
   // Arraste horizontal escolhe a nota; arraste vertical reprova o gesto e a rolagem da tela segue (o sistema de
   // responder do RN prenderia o dedo na faixa). Filhos têm `pointerEvents="none"`: o alvo é sempre a faixa, e o `x`
   // do gesto é relativo a ela.
@@ -54,11 +61,11 @@ export function EscalaDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10, 
     .activeOffsetX([-8, 8])
     .failOffsetY([-10, 10])
     .onBegin(comecar)
-    .onUpdate((evento) => aplicar(evento.x));
+    .onUpdate((evento) => doGesto.aplicar(evento.x));
   const tocar = Gesture.Tap().runOnJS(true)
     .maxDistance(10)
     .onBegin(comecar)
-    .onEnd((evento, sucesso) => { if (sucesso) aplicar(evento.x); });
+    .onEnd((evento, sucesso) => { if (sucesso) doGesto.aplicar(evento.x); });
   const gesto = Gesture.Race(arrastar, tocar);
 
   const passo = (direcao: 1 | -1) => aoMudar(valorAposPasso(valor, direcao, minimo, maximo));

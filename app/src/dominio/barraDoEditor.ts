@@ -57,6 +57,24 @@ export function motivoSemPublicar(situacao: SituacaoDoEditor, p: { versao: numbe
   return `Nada novo para publicar: o aluno já vê a v${p.versao}.`;
 }
 
+/**
+ * Arranjo da barra do editor do plano do aluno (21/12), pela largura da faixa do título: `rotulos` (tudo por extenso, ao lado
+ * do título), `icones` (Ver como o aluno, PDF e Validar só com o ícone), `mais` (os três em "Mais ações") e `duasLinhas` (celular
+ * e janela estreita: o estado numa linha e Salvar e Publicar na de baixo). Estado, Salvar e Publicar aparecem em todos.
+ * Larguras com o texto no tamanho normal, medidas na tela com o texto mais longo de cada peça; o texto maior as multiplica.
+ */
+export type ArranjoDaBarra = 'rotulos' | 'icones' | 'mais' | 'duasLinhas';
+/** 320 do título, o vão e a barra por extenso (1243); só com os ícones, a barra mede 980; com "Mais ações", 876. */
+const CABEM_OS_ROTULOS = 1580;
+const CABEM_OS_ICONES = 984;
+const CABE_NUMA_LINHA = 880;
+
+export function arranjoDaBarra(largura: number, fatorTexto: number): ArranjoDaBarra {
+  const l = largura / Math.max(1, fatorTexto);
+  if (l >= CABEM_OS_ROTULOS) return 'rotulos';
+  return l >= CABEM_OS_ICONES ? 'icones' : l >= CABE_NUMA_LINHA ? 'mais' : 'duasLinhas';
+}
+
 /** `19/10/2026` → `19/10` quando o ano é o corrente (textos curtos omitem o ano de agora). */
 export function dataSemAnoCorrente(tela: string, agora: Date = new Date()): string {
   const ano = String(agora.getFullYear());

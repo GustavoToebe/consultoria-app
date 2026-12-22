@@ -8,6 +8,7 @@ import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, misturar, RAIO_CONTROLE } from '../tema/tokens';
 import { DicaDoBotao } from './DicaDoBotao';
 import { Esmaecido, LARGURA_ESMAECIDO, useEsmaecimento } from './FaixaDeChips';
+import { RECUO_DA_ALCA } from './medidasDaAlca';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
 import { useMovimentoReduzido } from './useMovimentoReduzido';
@@ -70,9 +71,9 @@ interface PropsDasAbas {
   /** A opção aberta (`tabpanel`). Sem ele, só a faixa (o conteúdo vem depois, fora das abas). */
   children?: ReactNode;
   /**
-   * Põe algo em volta de cada aba (o editor: a caixa que o arraste mede e, na aberta, a alça, 26/11). A alça fica ao lado
-   * do gatilho, nunca dentro dele: o gatilho escolhe a aba no `mousedown`. Com ele, as medidas são as da volta inteira e
-   * a aberta cede à alça o recuo da esquerda.
+   * Põe algo em volta de cada aba (o editor: o `ChipArrastavel`, com a alça em todas desde 22/12). A alça fica por cima do
+   * recuo da esquerda da aba, nunca dentro do gatilho: ele escolhe a aba no `mousedown`. Com ele, as medidas são as da
+   * volta inteira.
    */
   envolver?: (aba: ReactNode, valor: string, indice: number) => ReactNode;
   /** Cor que o esmaecido das pontas pinta: a do que está atrás da faixa (padrão `superficie`, dentro de cartão). */
@@ -153,7 +154,7 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
                   <TabsTrigger key={a.valor} value={a.valor} ref={(no: View | null) => { registrar?.(a.valor, no); if (!envolver) guardarNo(a.valor, no); }}
                     accessibilityRole="tab" accessibilityLabel={a.rotuloAcessivel} accessibilityState={{ selected: sel }}
                     onLayout={envolver ? undefined : medir(a.valor, sel)}
-                    style={[estilos.aba, envolver && sel ? estilos.abaComAlca : null, sel && comAcao ? estilos.abaComAcao : null, { borderColor: sel ? cores.acao : 'transparent' }]}>
+                    style={[estilos.aba, envolver ? estilos.abaComAlca : null, sel && comAcao ? estilos.abaComAcao : null, { borderColor: sel ? cores.acao : 'transparent' }]}>
                     <View style={estilos.conteudo}>
                       {a.antes}
                       <MarcadorDeOpcao letra={a.letra} selecionado={sel} />
@@ -260,8 +261,8 @@ const estilos = StyleSheet.create({
     backgroundColor: 'transparent',
     marginBottom: -1,
   },
-  // Com a alça ao lado (editor), o recuo de 12 do começo fica com ela.
-  abaComAlca: { paddingLeft: espaco(0.25) },
+  // Com a alça (editor), o recuo do começo é o lugar dela e o do fim aperta, para caberem mais abas na faixa.
+  abaComAlca: { paddingLeft: RECUO_DA_ALCA, paddingRight: espaco(1) },
   // A aba aberta com o ⋯ guarda à direita o alvo dele (44); o desenho compacto de 32 fica centrado ali.
   abaComAcao: { paddingRight: ALVO_TOQUE },
   acaoDaAberta: { position: 'absolute', width: ALVO_TOQUE, justifyContent: 'center', alignItems: 'center' },

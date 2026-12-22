@@ -52,6 +52,13 @@ import java.util.stream.Collectors;
 @Service
 public class AlunoAppService {
 
+    /**
+     * Chave desligada (22/12): o treino vai ao aluno sem a cor do tipo de série, porque o app instalado antes da OTA que a
+     * tolera recusa a chave {@code cor} e descarta o plano offline. Ligar só com a OTA/APK nos aparelhos, junto de
+     * {@code COR_DO_TIPO_LIGADA} em {@code app/src/dominio/coresDeSerie.ts} (o seletor do treinador).
+     */
+    private static final boolean COR_DO_TIPO_NO_ALUNO = false;
+
     private final AlunoRepository alunos;
     private final PlanoTreinoService treinos;
     private final PlanoDietaService dietas;
@@ -187,7 +194,14 @@ public class AlunoAppService {
 
     private static TreinoAtual treinoDe(VersaoAtiva<? extends PlanoBase, ? extends VersaoBase, ConteudoTreino> a) {
         return new TreinoAtual(a.plano().getId(), a.versao().getId(), a.versao().getNumero(), a.versao().getTitulo(),
-                a.versao().getInicio(), a.versao().getFim(), a.versao().getPublicadoEm(), a.conteudo());
+                a.versao().getInicio(), a.versao().getFim(), a.versao().getPublicadoEm(), paraOAluno(a.conteudo()));
+    }
+
+    private static ConteudoTreino paraOAluno(ConteudoTreino c) {
+        ConteudoTreino.Metodologia m = c.metodologia();
+        if (COR_DO_TIPO_NO_ALUNO || m == null || m.configuracao() == null) return c;
+        return new ConteudoTreino(c.objetivo(), c.orientacoes(), c.sessoes(),
+                new ConteudoTreino.Metodologia(m.id(), m.nome(), m.configuracao().semCoresDosTipos()), c.semanas());
     }
 
     /** Dieta e mobilidade: a mesma forma, só muda o conteúdo. */

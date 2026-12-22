@@ -1,4 +1,4 @@
-import { AGENDA_SEM_FILTRO, chipsDaAgenda, enderecoDaAgenda, lerFiltrosDaAgenda, semOFiltroDaAgenda } from './filtrosDaAgenda';
+import { AGENDA_SEM_FILTRO, chipsDaAgenda, comInicioDoTrabalho, enderecoDaAgenda, lerFiltrosDaAgenda, semOFiltroDaAgenda } from './filtrosDaAgenda';
 
 const tudo = { agenda: true, equipe: true };
 const nomes: Record<string, string> = { m1: 'Bruno Equipe' };
@@ -30,6 +30,12 @@ describe('filtros da agenda', () => {
     expect(chipsDaAgenda({ responsavel: 'm1', situacoes: [] }, nomeDe)[0].texto).toBe('Responsável: Bruno Equipe');
     expect(chipsDaAgenda({ responsavel: 'sumiu', situacoes: [] }, nomeDe)[0].texto).toBe('Responsável: Membro da equipe');
     expect(chipsDaAgenda({ responsavel: '', situacoes: ['AGENDADO', 'REALIZADO', 'FALTOU', 'CANCELADO'] }, nomeDe)).toEqual([]);
+  });
+
+  it('horário de trabalho: o começo que passa do fim empurra o fim', () => {
+    expect(comInicioDoTrabalho({ inicio: 6, fim: 22 }, 8)).toEqual({ inicio: 8, fim: 22 });
+    expect(comInicioDoTrabalho({ inicio: 6, fim: 12 }, 13)).toEqual({ inicio: 13, fim: 14 });
+    expect(comInicioDoTrabalho({ inicio: 6, fim: 22 }, 23)).toEqual({ inicio: 23, fim: 24 });
   });
 
   it('tirar uma etiqueta volta só aquele critério', () => {

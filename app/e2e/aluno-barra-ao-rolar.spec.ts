@@ -141,6 +141,15 @@ const ABAS: { nome: string; rotulo: RegExp; caminho: string }[] = [
 test('390: some ao descer, volta ao subir e no topo, sem mudar o tamanho do conteúdo', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, '/aluno/dieta');
   await barraVisivel(page);
+  // A folga do fim nasce das medidas (onLayout) e chega em partes depois da tela: só com o máximo parado ele é o final.
+  const altura = (await bloco(page).boundingBox())?.height ?? Number.POSITIVE_INFINITY;
+  let anterior = Number.NaN;
+  await expect.poll(async () => {
+    const m = await medidasDaRolagem(page);
+    const parado = m?.maximo === anterior && m.maximo + ALTURA - (m.fimDoConteudo + m.topo) >= altura;
+    anterior = m?.maximo ?? Number.NaN;
+    return parado;
+  }, { intervals: [500] }).toBe(true);
   const antes = await medidasDaRolagem(page);
   expect(antes?.maximo ?? 0).toBeGreaterThan(200);
 

@@ -1,19 +1,22 @@
 package br.com.treinos.api.exames;
 
-import br.com.treinos.api.exames.ExameService.Reserva;
 import br.com.treinos.api.fotos.ArquivosDeExame;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -24,33 +27,36 @@ class ArquivoDeExameServiceTest {
 
     private final ExameService exames = mock(ExameService.class);
     private final ArquivosDeExame arquivos = mock(ArquivosDeExame.class);
-    private final ArquivoDeExameService servico = new ArquivoDeExameService(exames, arquivos, mock(LeitorDeExameIa.class));
+    private final LeitorDeExameIa leitor = mock(LeitorDeExameIa.class);
+    private final ArquivoDeExameService servico = new ArquivoDeExameService(exames, arquivos, leitor);
     private final UUID aluno = UUID.randomUUID();
     private final UUID exame = UUID.randomUUID();
     private final UUID consultoria = UUID.randomUUID();
 
-    private void registroFalha(String tipoAtual) {
-        when(exames.reservarArquivo(aluno, exame, true)).thenReturn(new Reserva(consultoria, tipoAtual));
-        when(exames.registrarArquivo(any(), any(), org.mockito.ArgumentMatchers.anyBoolean(), anyString(), anyInt()))
+    @Test
+    void registroQueFalhaApagaOObjetoQueJaEstavaNoBucket() {
+        when(exames.reservarArquivo(eq(aluno), eq(exame), eq(true), any())).thenReturn(consultoria);
+        when(exames.registrarArquivo(any(), any(), anyBoolean(), any(), anyString(), anyInt()))
                 .thenThrow(new NaoEncontradoException("Exame não encontrado."));
-    }
-
-    @Test
-    void registroQueFalhaApagaAChaveNovaQuandoNaoHaviaArquivo() {
-        registroFalha(null);
 
         assertThatThrownBy(() -> servico.anexar(aluno, exame, true, PDF)).isInstanceOf(NaoEncontradoException.class);
 
-        verify(arquivos).gravar(consultoria, exame, "pdf", PDF);
-        verify(arquivos).apagarExtensao(consultoria, exame, "pdf");
+        ArgumentCaptor<UUID> arquivo = ArgumentCaptor.forClass(UUID.class);
+        verify(arquivos).gravar(eq(consultoria), arquivo.capture(), eq("pdf"), eq(PDF));
+        verify(arquivos).apagarExtensao(consultoria, arquivo.getValue(), "pdf");
+        // A reserva (que marca a remoção na fila) usa o mesmo id e vem antes do bucket: o processo pode cair logo depois.
+        var ordem = inOrder(exames, arquivos);
+        ordem.verify(exames).reservarArquivo(aluno, exame, true, arquivo.getValue());
+        ordem.verify(arquivos).gravar(any(), any(), anyString(), any());
     }
 
     @Test
-    void registroQueFalhaNaoApagaAChaveQueJaEraDoExameNoMesmoTipo() {
-        registroFalha("PDF");
+    void leituraPorIaSoApareceComALeituraDosExamesLigada() {
+        when(arquivos.disponivel()).thenReturn(true);
+        var servicoDoExame = new ExameService(null, null, null, null, null, arquivos, leitor, null, null, null);
 
-        assertThatThrownBy(() -> servico.anexar(aluno, exame, true, PDF)).isInstanceOf(NaoEncontradoException.class);
-
-        verify(arquivos, never()).apagarExtensao(any(), any(), anyString());
+        assertThat(servicoDoExame.leituraPorIa()).isFalse();
+        when(leitor.disponivel()).thenReturn(true);
+        assertThat(servicoDoExame.leituraPorIa()).isTrue();
     }
 }

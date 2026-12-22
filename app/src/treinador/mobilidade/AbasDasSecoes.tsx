@@ -6,10 +6,10 @@ import { tituloDaSecao } from '../../dominio/resumoDaMobilidade';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { ChipArrastavel } from '../../ui/ChipArrastavel';
 import { FaixaDeChips } from '../../ui/FaixaDeChips';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { ChipArrastavel } from '../treino/ChipArrastavel';
 import { ChipDaSessao, estilosDoChip } from '../treino/ChipDaSessao';
 
 /**
@@ -24,7 +24,7 @@ export function AbasDasSecoes({ secoes, selecionada, comProblema, aoSelecionar, 
   aoSelecionar: (uid: string) => void;
   /** "+ Seção"; sem ele (a visualização, ou o limite) a faixa só troca de seção. */
   aoAdicionar?: () => void;
-  /** Arrastar o chip para reordenar (21/12); o teclado usa o "Mover" do ⋯ da seção. */
+  /** Arrastar o chip para reordenar (21/12), pela alça ⠿ ou por ele inteiro, como as sessões do treino. */
   aoMover?: (de: number, para: number) => void;
 }) {
   const { cores } = useTema();
@@ -36,8 +36,8 @@ export function AbasDasSecoes({ secoes, selecionada, comProblema, aoSelecionar, 
           const erro = comProblema.has(s.uid);
           const titulo = tituloDaSecao(s, i);
           return (
-            <ChipArrastavel key={s.uid} arraste={arraste} indice={i}>
-              <ChipDaSessao papel="tab" Icone={LayoutList} nome={titulo} contagem={s.itens.length} ativo={s.uid === selecionada} erro={erro}
+            <ChipArrastavel key={s.uid} arraste={arraste} indice={i} aberta={s.uid === selecionada}>
+              <ChipDaSessao papel="tab" Icone={LayoutList} nome={titulo} contagem={s.itens.length} ativo={s.uid === selecionada} erro={erro} comAlca={arraste.ativo}
                 rotuloAcessivel={`${titulo}, ${s.itens.length} ${s.itens.length === 1 ? 'item' : 'itens'}${erro ? ', precisa corrigir' : ''}`}
                 aoTocar={() => { if (!arraste.arrastouHaPouco()) aoSelecionar(s.uid); }} />
             </ChipArrastavel>

@@ -19,7 +19,7 @@ import { Tela } from '../../ui/Tela';
 /** Biblioteca da consultoria: exercícios, alimentos, suplementos e o catálogo. Planilhas vão em Importação. */
 export default function Biblioteca() {
   const {pode}=useSessao();
-  const { aba: abaPedida } = useLocalSearchParams<{ aba?: string }>();
+  const { aba: abaPedida, busca } = useLocalSearchParams<{ aba?: string; busca?: string }>();
   const pedido = Array.isArray(abaPedida) ? abaPedida[0] : abaPedida;
   const verSuplementos = pedido === 'suplementos';
   const abas = abasDaBiblioteca(pode);
@@ -36,7 +36,7 @@ export default function Biblioteca() {
         descricao="Exercícios, alimentos e suplementos que você usa nos planos: cadastre, copie do catálogo pronto ou importe da sua planilha." />
       {/* O conteúdo é o painel da aba (`tabpanel`), com o vão da `Tela`. */}
       <Abas abas={abas} ativa={aba} aoMudar={setAba} vao={espaco(3)}>
-      {aba === 'exercicios' ? <AbaExercicios /> : null}
+      {aba === 'exercicios' ? <AbaExercicios buscaInicial={typeof busca === 'string' ? busca : undefined} /> : null}
       {aba === 'alimentos' ? (
         <>
           {/* Seleção neutra (não é ação): o primário da área é o "Novo alimento"/"Novo suplemento" do cartão. */}

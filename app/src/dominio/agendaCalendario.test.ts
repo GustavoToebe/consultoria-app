@@ -26,15 +26,13 @@ import {
   lerVisaoDoCalendario,
   mesclarItens,
   mesesDoAno,
-  ALTURA_DO_MINI_MES,
-  alturaDoRestoDaLateral,
   larguraDoMesNoAno,
-  MAXIMO_DE_MINI_MESES,
-  mesesNoMiniCalendario,
   mesesPorLinhaDoAno,
-  miniCalendarios,
   minutoDoDiaEmBrasilia,
   minutoInicialDaGrade,
+  itensDoPeriodo,
+  janelaDaBusca,
+  janelasVizinhas,
   miniCalendario,
   modoDaVisao,
   periodoDoCalendario,
@@ -147,6 +145,31 @@ describe('visões, endereço e período', () => {
     // O Mês são as 6 semanas desenhadas: da segunda da semana do dia 1 (28/09) por 42 dias.
     expect(periodoDoCalendario('mes', '2026-10-15')).toEqual({ de: '2026-09-28', ate: '2026-11-08' });
     expect(periodoDoCalendario('ano', '2026-10-15')).toEqual({ de: '2026-01-01', ate: '2026-12-31' });
+  });
+
+  it('Dia, Semana e Mês buscam a mesma janela, que contém o período de cada um; o Ano busca o ano', () => {
+    // 01/11 é domingo: a semana dele começa em outubro e ainda cabe na grade de novembro.
+    for (const data of [HOJE, '2026-11-01', '2026-10-01', '2026-12-31', '2027-01-01', '2028-02-29']) {
+      const janela = janelaDaBusca('mes', data);
+      for (const visao of ['dia', 'semana', 'mes'] as const) {
+        expect(janelaDaBusca(visao, data)).toEqual(janela);
+        const { de, ate } = periodoDoCalendario(visao, data);
+        expect(janela.de <= de && ate <= janela.ate).toBe(true);
+      }
+    }
+    expect(janelaDaBusca('ano', HOJE)).toEqual({ de: '2026-01-01', ate: '2026-12-31' });
+  });
+
+  it('as janelas vizinhas são a anterior e a próxima; no limite do calendário só a de dentro', () => {
+    expect(janelasVizinhas('semana', '2026-10-31').map((j) => j.de)).toEqual([janelaDaBusca('mes', '2026-09-15').de, janelaDaBusca('mes', '2026-11-15').de]);
+    expect(janelasVizinhas('ano', HOJE).map((j) => j.de)).toEqual(['2025-01-01', '2027-01-01']);
+    expect(janelasVizinhas('mes', '2100-12-10')).toHaveLength(1);
+  });
+
+  it('itensDoPeriodo fica com o que toca o período, inclusive o que atravessa a meia-noite', () => {
+    const item = (chave: string, data: string, dataFim = data) => ({ chave, data, dataFim }) as unknown as Parameters<typeof itensDoPeriodo>[0][number];
+    const itens = [item('antes', '2026-10-18'), item('vira', '2026-10-18', '2026-10-19'), item('dentro', '2026-10-20'), item('depois', '2026-10-26')];
+    expect(itensDoPeriodo(itens, '2026-10-19', '2026-10-25').map((i) => i.chave)).toEqual(['vira', 'dentro']);
   });
 
   it('o Mês cabe na janela de 62 dias da listagem', () => {
@@ -462,61 +485,5 @@ describe('larguraDoMesNoAno', () => {
     expect(1952 - (4 * larguraDoMesNoAno(1952, 4, 16) + 3 * 16)).toBeLessThan(8);
     expect(larguraDoMesNoAno(2832, 6, 16)).toBe(458);
     expect(larguraDoMesNoAno(358, 1, 16)).toBe(357);
-  });
-});
-
-describe('mini meses da lateral', () => {
-  it('o resto da lateral sai da conta do que ela mostra: as agendas e, quando há, as atualizações atrasadas', () => {
-    expect(alturaDoRestoDaLateral(0, false)).toBe(0);
-    // As duas fixas e duas pessoais: 235 px (o que a tela mede).
-    expect(alturaDoRestoDaLateral(4, false)).toBe(235);
-    expect(alturaDoRestoDaLateral(4, true)).toBe(235 + 16 + 96);
-    expect(alturaDoRestoDaLateral(0, true)).toBe(96);
-  });
-
-  it('um mês só no notebook; dois em 1080 e três em 1440, até o teto', () => {
-    expect(mesesNoMiniCalendario(0, 235)).toBe(1);
-    expect(mesesNoMiniCalendario(720, 235)).toBe(1);
-    expect(mesesNoMiniCalendario(768, 235)).toBe(1);
-    expect(mesesNoMiniCalendario(900, 235)).toBe(1);
-    expect(mesesNoMiniCalendario(1080, 235)).toBe(2);
-    expect(mesesNoMiniCalendario(1440, 235)).toBe(3);
-    expect(mesesNoMiniCalendario(2160, 235)).toBe(MAXIMO_DE_MINI_MESES);
-  });
-
-  it('muitas agendas na lateral deixam menos meses, nunca menos de um', () => {
-    expect(mesesNoMiniCalendario(1080, 500)).toBe(1);
-    expect(mesesNoMiniCalendario(1440, 500)).toBe(2);
-    expect(mesesNoMiniCalendario(1440, 2000)).toBe(1);
-    // O que cabe: cada mês a mais ocupa a altura dele e o vão.
-    expect(mesesNoMiniCalendario(132 + 16 + 235 + 24 + 2 * ALTURA_DO_MINI_MES + 16, 235)).toBe(2);
-    expect(mesesNoMiniCalendario(132 + 16 + 235 + 24 + 2 * ALTURA_DO_MINI_MES + 15, 235)).toBe(1);
-  });
-
-  it('um mês: o mini de sempre, com os dias dos meses vizinhos', () => {
-    const [so] = miniCalendarios('2026-10-15', 1, 'semana', HOJE, HOJE);
-    expect(miniCalendarios('2026-10-15', 1, 'semana', HOJE, HOJE)).toHaveLength(1);
-    expect(so.mes).toBe('2026-10-01');
-    expect(so.escondidos.size).toBe(0);
-    expect(so.semanas).toEqual(miniCalendario('2026-10-15', 'semana', HOJE, HOJE).semanas);
-  });
-
-  it('em pilha, o dia de outro mês só aparece nas pontas e nenhum dia aparece duas vezes', () => {
-    const pilha = miniCalendarios('2026-10-15', 3, 'semana', HOJE, HOJE);
-    expect(pilha.map((m) => m.titulo)).toEqual(['outubro de 2026', 'novembro de 2026', 'dezembro de 2026']);
-    const aVista = pilha.flatMap((m) => m.semanas.flat().filter((c) => !m.escondidos.has(c.data)).map((c) => c.data));
-    expect(new Set(aVista).size).toBe(aVista.length);
-    // Outubro mostra o fim de setembro (ponta de cima) e esconde o começo de novembro; dezembro mostra o começo de janeiro.
-    expect(aVista).toContain('2026-09-28');
-    expect(pilha[0].escondidos.has('2026-11-01')).toBe(true);
-    expect(pilha[1].escondidos.has('2026-10-31')).toBe(true);
-    expect(pilha[1].escondidos.has('2026-12-01')).toBe(true);
-    expect(aVista).toContain('2027-01-03');
-    // Semana que ficou sem nenhum dia à vista sai (outubro de 2026 termina num sábado: a 6ª semana seria só de novembro).
-    expect(pilha[0].semanas).toHaveLength(5);
-    expect(pilha.every((m) => m.semanas.every((s) => s.some((c) => !m.escondidos.has(c.data))))).toBe(true);
-    // As setas continuam a andar um mês a partir do primeiro.
-    expect(pilha[0].anterior).toBe('2026-09-01');
-    expect(pilha[0].proximo).toBe('2026-11-01');
   });
 });

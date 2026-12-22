@@ -77,7 +77,8 @@ class DetalheDaInscricao {
         List<UUID> pessoas = new ArrayList<>(List.of(Objects.requireNonNullElse(i.getResponsavelId(), ZERO),
                 Objects.requireNonNullElse(i.getPagamentoConfirmadoPor(), ZERO),
                 Objects.requireNonNullElse(i.getEncerradaPor(), ZERO),
-                Objects.requireNonNullElse(i.getPropostaAtualizadaPor(), ZERO)));
+                Objects.requireNonNullElse(i.getPropostaAtualizadaPor(), ZERO),
+                Objects.requireNonNullElse(i.getCriadaPor(), ZERO)));
         listaNotas.forEach(n -> pessoas.add(n.getAutorId()));
         listaEventos.forEach(e -> pessoas.add(e.getAutorId()));
         listaRetornos.forEach(r -> {
@@ -108,7 +109,8 @@ class DetalheDaInscricao {
                 respostas(i),
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), indicadoPorAluno(i), i.getInstagram(),
                 i.isAceitaSemCobranca(), i.getPlanoComercialId(),
-                planosComerciais.nome(i.getPlanoComercialId()), i.getPlanoOutroTexto(), camposOcultos(i));
+                planosComerciais.nome(i.getPlanoComercialId()), i.getPlanoOutroTexto(), camposOcultos(i),
+                i.getOrigemCadastro(), nomes.get(i.getCriadaPor()));
     }
 
     /** Campos fixos que o formulário da inscrição escondia (na ordem do enum); vazio sem formulário. */
@@ -147,7 +149,8 @@ class DetalheDaInscricao {
                 i.getCiclo(), i.getOrigem(), i.getPropostaPlanoNome(), proximos.get(i.getId()), i.getVersao(),
                 duplicidades.getOrDefault(i.getId(), Duplicidade.NENHUMA),
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), i.isAceitaSemCobranca(),
-                i.getPlanoComercialId(), planos.get(i.getPlanoComercialId()), i.getPlanoOutroTexto())).toList();
+                i.getPlanoComercialId(), planos.get(i.getPlanoComercialId()), i.getPlanoOutroTexto(),
+                i.getOrigemCadastro())).toList();
     }
 
     static Retorno retorno(InscricaoRetorno r, Map<UUID, String> nomes) {

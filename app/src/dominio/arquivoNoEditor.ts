@@ -6,7 +6,7 @@ import { comUidsNovos as treinoComUidsNovos, normalizarTreino } from './editorTr
 import { todasAsSessoes } from './semanasDoTreino';
 
 /**
- * "Enviar arquivo" dentro do editor (A3 do bloco 7): o arquivo passa pela leitura da importação assistida (a mesma do
+ * O arquivo do "Trazer pronto" dos editores (A3 do bloco 7): o arquivo passa pela leitura da importação assistida (a mesma do
  * Painel, com IA quando o plano permite) numa sessão descartável, e só o conteúdo lido volta ao rascunho aberto. Aqui fica a
  * regra pura de o que sai da sessão lida; falar com a API é do `servicos/arquivoNoEditor`.
  */
