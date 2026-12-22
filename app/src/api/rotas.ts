@@ -1219,6 +1219,8 @@ function filtroDaFila(
     const valor = filtro[chave];
     if (valor) q.set(chave, valor);
   }
+  if (filtro.semRetorno) q.set("semRetorno", "true");
+  if (filtro.esfriando) q.set("esfriando", "true");
   return q;
 }
 
@@ -1227,6 +1229,7 @@ export const listarInscricoes = (filtro: FiltroDaFila) => {
   q.set("situacao", filtro.situacao);
   q.set("pagina", String(filtro.pagina));
   if (filtro.tamanho) q.set("tamanho", String(filtro.tamanho));
+  if (filtro.ordem && filtro.ordem !== "FILA") q.set("ordem", filtro.ordem);
   return requisicao<PaginaInscricoes>(`/inscricoes?${q.toString()}`);
 };
 
@@ -1237,6 +1240,20 @@ export const contagensInscricoes = (
   requisicao<ContagensInscricoes>(
     `/inscricoes/contagens?${filtroDaFila(filtro).toString()}`,
   );
+
+/** Troca o responsável de até 100 inscrições (nulo = sem responsável); tudo ou nada. */
+export const responsavelDasInscricoes = (ids: string[], responsavelId: string | null) =>
+  requisicao<{ alteradas: number }>("/inscricoes/lote/responsavel", {
+    metodo: "PUT",
+    corpo: { ids, responsavelId },
+  });
+
+/** Recusa ou desistência de até 100 inscrições abertas, com um motivo só; tudo ou nada. */
+export const encerrarInscricoes = (ids: string[], corpo: Omit<EncerrarRequest, "versao">) =>
+  requisicao<{ alteradas: number }>("/inscricoes/lote/encerrar", {
+    metodo: "POST",
+    corpo: { ids, ...corpo },
+  });
 
 /** Retornos pendentes das inscrições em atendimento, do mais antigo ao mais novo. */
 export const retornosPendentes = (meus: boolean) =>

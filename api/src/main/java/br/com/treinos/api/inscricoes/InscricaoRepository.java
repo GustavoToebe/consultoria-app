@@ -42,6 +42,11 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
     @Query("select i from Inscricao i where i.id = :id")
     Optional<Inscricao> buscarParaAlterar(UUID id);
 
+    /** Trava várias (ações em lote) sempre na ordem do id, para dois lotes não se travarem em cruz. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Inscricao i where i.id in :ids order by i.id")
+    List<Inscricao> travarVarias(Collection<UUID> ids);
+
     /** Inscrições (de qualquer situação) com o mesmo e-mail ou WhatsApp (o chamador tira a própria da conta). */
     @Query("select new br.com.treinos.api.inscricoes.InscricaoRepository$Contato(i.id, lower(i.email), i.whatsapp, i.situacao) "
             + "from Inscricao i where lower(i.email) in :emails or i.whatsapp in :whatsapps")

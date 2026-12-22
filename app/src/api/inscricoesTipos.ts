@@ -215,6 +215,8 @@ export interface InscricaoResumo {
   /** Texto de "Outro" que a pessoa escreveu na página completa (V116); nulo sem ele. */
   planoOutroTexto?: string | null;
   origemCadastro: OrigemCadastro;
+  /** Há retorno pendente de hoje em diante (com ele a inscrição não está esfriando). */
+  temRetornoEmDia: boolean;
 }
 
 export interface PaginaInscricoes {
@@ -238,6 +240,12 @@ export interface FiltroDaFila {
   /** Última atividade (`AAAA-MM-DD`, Brasília, cada ponta opcional). */
   atividadeDe?: string;
   atividadeAte?: string;
+  /** Sem nenhum retorno pendente. */
+  semRetorno?: boolean;
+  /** Etapa aberta sem atividade (regra de `seloEsfriando`). */
+  esfriando?: boolean;
+  /** Só da lista; ausente = `FILA`. */
+  ordem?: OrdemDaFila;
   pagina: number;
   tamanho?: number;
 }
@@ -249,7 +257,12 @@ export interface ContagensInscricoes {
   todas: number;
   retornosAtrasados: number;
   retornosHoje: number;
+  /** Soma das propostas com valor em cada situação, em centavos. */
+  valorPropostasPorSituacao: Record<SituacaoInscricao, number>;
 }
+
+/** Ordem da lista: mais novas, há mais tempo sem atividade, entrada ou próximo retorno. */
+export type OrdemDaFila = 'FILA' | 'SEM_ATIVIDADE' | 'ENTRADA' | 'RETORNO';
 
 export interface NotaInscricao {
   id: string;

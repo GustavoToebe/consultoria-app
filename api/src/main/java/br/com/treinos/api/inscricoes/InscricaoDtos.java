@@ -17,6 +17,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -226,12 +227,25 @@ public final class InscricaoDtos {
                                   UUID planoComercialId, String planoComercialNome,
                                   /** Texto de "Outro" que a pessoa escreveu na página completa (V116); nulo sem ele. */
                                   String planoOutroTexto,
-                                  OrigemCadastro origemCadastro) {
+                                  OrigemCadastro origemCadastro,
+                                  /** Há retorno pendente de hoje em diante (com ele a inscrição não está esfriando). */
+                                  boolean temRetornoEmDia) {
     }
 
-    /** Contagens no escopo dos filtros (sem a situação). */
+    /** Contagens no escopo dos filtros (sem a situação); o valor é a soma das propostas, em centavos. */
     public record Contagens(Map<SituacaoInscricao, Long> porSituacao, long abertas, long todas, long retornosAtrasados,
-                            long retornosHoje) {
+                            long retornosHoje, Map<SituacaoInscricao, Long> valorPropostasPorSituacao) {
+    }
+
+    /** Ações em lote: de 1 a 100 inscrições, sem repetir. */
+    public record LoteResponsavelRequest(@NotEmpty @Size(max = 100) List<@NotNull UUID> ids, UUID responsavelId) {
+    }
+
+    public record LoteEncerrarRequest(@NotEmpty @Size(max = 100) List<@NotNull UUID> ids, @NotNull SituacaoInscricao situacao,
+                                      @NotNull MotivoEncerramento motivo, @Size(max = 300) String detalhe) {
+    }
+
+    public record LoteResultado(int alteradas) {
     }
 
     public record PaginaInscricoes(List<InscricaoResumo> itens, long total) {

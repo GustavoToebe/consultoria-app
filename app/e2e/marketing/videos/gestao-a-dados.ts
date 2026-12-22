@@ -245,7 +245,7 @@ function resumoInteressado(
     situacao, pagamento: 'NAO_CONTROLADO', responsavelId: TREINADORA_AURORA.id, responsavelNome: TREINADORA_AURORA.nome,
     alunoId: null, criadaEm, ultimaAtividadeEm: criadaEm, ciclo: 1, origem, propostaPlanoNome: null,
     proximoRetorno: retorno ? { id: `ret-${id.slice(-2)}`, ...retorno, atrasado: false } : null,
-    planoComercialId: plano.id, planoComercialNome: plano.nome, versao, duplicidade: SEM_DUPLICIDADE, origemCadastro: 'LINK_PUBLICO',
+    planoComercialId: plano.id, planoComercialNome: plano.nome, versao, duplicidade: SEM_DUPLICIDADE, origemCadastro: 'LINK_PUBLICO', temRetornoEmDia: false,
   };
 }
 
@@ -356,6 +356,7 @@ export function contagensInteressados(comInteressada: boolean, aceita: boolean):
     todas: 11 + (comInteressada ? 1 : 0),
     retornosAtrasados: 0,
     retornosHoje: 0,
+    valorPropostasPorSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 },
   };
 }
 

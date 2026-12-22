@@ -39,6 +39,7 @@ export function resumoFalso(n: number, extra: Partial<InscricaoResumo> = {}): In
     planoComercialId: null,
     planoComercialNome: null,
     origemCadastro: 'LINK_PUBLICO',
+    temRetornoEmDia: false,
     versao: 1,
     duplicidade: { alunoExistente: false, alunoId: null, outrasInscricoesAbertas: 0, outrasInscricoesAnteriores: 0 },
     ...extra,
@@ -84,7 +85,8 @@ export function contagensFalsas(extra: Partial<ContagensInscricoes['porSituacao'
   const porSituacao = { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0, ...extra };
   const abertas = porSituacao.NOVA + porSituacao.EM_CONTATO + porSituacao.EM_NEGOCIACAO;
   const todas = abertas + porSituacao.ACEITA + porSituacao.RECUSADA + porSituacao.DESISTIU;
-  return { porSituacao, abertas, todas, retornosAtrasados: 0, retornosHoje: 0, ...retornos };
+  const valorPropostasPorSituacao = { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 };
+  return { porSituacao, abertas, todas, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao, ...retornos };
 }
 
 /** Rotas de apoio da tela (link, equipe, contagens, retornos); quem testa soma as da lista e da inscrição. */

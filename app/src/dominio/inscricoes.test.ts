@@ -65,6 +65,7 @@ import {
   rotuloDoMotivo,
   rotuloOpcional,
   seloDoRetorno,
+  seloEsfriando,
   temDuplicidade,
   textoDaColuna,
   textoDoEvento,
@@ -86,6 +87,22 @@ describe('selos da inscrição', () => {
     expect(seloDoPagamento('CONFIRMADO_MANUAL')).toEqual({ texto: 'Confirmado (manual)', tipo: 'sucesso' });
     expect(seloDoPagamento('AGUARDANDO').tipo).toBe('atencao');
     expect(seloDoPagamento('NAO_CONTROLADO').tipo).toBe('neutro');
+  });
+});
+
+describe('esfriando', () => {
+  const agora = new Date('2026-12-22T12:00:00Z');
+  const ha = (situacao: 'NOVA' | 'EM_CONTATO' | 'EM_NEGOCIACAO' | 'RECUSADA', horas: number, temRetornoEmDia = false) =>
+    seloEsfriando({ situacao, ultimaAtividadeEm: new Date(agora.getTime() - horas * 3_600_000).toISOString(), temRetornoEmDia }, agora);
+
+  test('nova: a partir de 24 h; em contato ou negociação: a partir de 72 h; retorno em dia e encerrada não alertam', () => {
+    expect(ha('NOVA', 23)).toBeNull();
+    expect(ha('NOVA', 30)).toBe('Sem 1º contato há 30h');
+    expect(ha('NOVA', 50)).toBe('Sem 1º contato há 2d');
+    expect(ha('EM_CONTATO', 71)).toBeNull();
+    expect(ha('EM_NEGOCIACAO', 96)).toBe('Parado há 4d');
+    expect(ha('NOVA', 30, true)).toBeNull();
+    expect(ha('RECUSADA', 500)).toBeNull();
   });
 });
 
@@ -553,7 +570,7 @@ describe('CRM: estados vazios, retornos, proposta e indicadores', () => {
   });
 
   it('lista vazia com resultado em outra situação: diz onde (contagens já carregadas) e oferece Ver todas', () => {
-    const c = { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 1, RECUSADA: 0, DESISTIU: 2 }, abertas: 0, todas: 3, retornosAtrasados: 0, retornosHoje: 0 };
+    const c = { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 1, RECUSADA: 0, DESISTIU: 2 }, abertas: 0, todas: 3, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 } };
     const v = estadoVazio({ filtro: 'ABERTAS', meus: false, busca: 'ana', temFiltros: false, contagens: c });
     expect(v).toEqual({ titulo: 'Nada encontrado para esta busca.', texto: 'Também há inscrições em: Aceitas (1), Desistiram (2).', verTodas: true });
     // A situação em que já está não se repete; sem resultado em lugar nenhum, o texto de sempre.
@@ -565,7 +582,7 @@ describe('CRM: estados vazios, retornos, proposta e indicadores', () => {
   });
 
   it('o aviso de onde há resultado vale também com etapas abertas, Meus e outros filtros', () => {
-    const c = { porSituacao: { NOVA: 1, EM_CONTATO: 2, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 3, todas: 3, retornosAtrasados: 0, retornosHoje: 0 };
+    const c = { porSituacao: { NOVA: 1, EM_CONTATO: 2, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 3, todas: 3, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 } };
     // Fila em Aceitas vazia, mas há abertas: lista as etapas abertas uma a uma (não "Em atendimento").
     expect(estadoVazio({ filtro: 'ACEITA', meus: false, busca: '', temFiltros: false, contagens: c }))
       .toEqual({ titulo: 'Nenhuma inscrição nesta lista', texto: 'Também há inscrições em: Novas (1), Em contato (2).', verTodas: true });

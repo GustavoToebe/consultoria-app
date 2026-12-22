@@ -10,7 +10,8 @@ import { instanteRelativo } from '../../dominio/datasRelativas';
 import { paraSetParams } from '../../dominio/filtrosComuns';
 import {
   chaveDosFiltros as chaveDaFila, CHAVES_DO_ENDERECO, chipsDosFiltros, ehSoMeus, filtrosDaFila, filtrosVisiveis, lerDoEndereco, limpos,
-  OPCOES_FILTRO_ORIGEM, opcoesDeResponsavel, paraEndereco, paraEnderecoSemSituacao, semOFiltro, temOutrosFiltros,
+  OPCOES_FILTRO_ORIGEM, opcoesDeResponsavel, ORDENS_DA_FILA, ordemDoEndereco, paraEndereco, paraEnderecoSemSituacao, ROTULO_ESFRIANDO,
+  ROTULO_SEM_RETORNO, semOFiltro, temOutrosFiltros,
   type ChaveDoFiltro, type FiltroDeOrigem, type FiltrosDeInteressados,
 } from '../../dominio/filtrosDeInteressados';
 import { dataParaTela } from '../../dominio/formatos';
@@ -22,6 +23,7 @@ import {
   paginaQueSobra,
   seloDaSituacao,
   seloDoRetorno,
+  seloEsfriando,
   temDuplicidade,
 } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -31,6 +33,7 @@ import { CartaoLinkInscricao } from './CartaoLinkInscricao';
 import { CartaoRetornos, retornosAteHoje } from './CartaoRetornos';
 import { FolhaDaInscricao, type PedidoDaFolha } from './FolhaDaInscricao';
 import { FolhaNovoInteressado } from './FolhaNovoInteressado';
+import { useLoteDeInteressados } from './useLoteDeInteressados';
 import { Indicadores } from './Indicadores';
 import { QuadroKanban, type FiltrosDoQuadro } from './QuadroKanban';
 import { useAbrirWhatsApp } from './useAbrirWhatsApp';
@@ -43,12 +46,15 @@ import { Abas } from '../../ui/Abas';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
+import { CaixaSelecao } from '../../ui/CaixaSelecao';
 import { Cartao } from '../../ui/Cartao';
+import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { CaixaDaLinha } from '../../ui/LinhaDaLista';
 import { iconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { Selo } from '../../ui/Selo';
 import { Tabela } from '../../ui/Tabela';
@@ -107,13 +113,14 @@ export function TelaInteressados({ inscricaoInicial }: {
   // `?situacao=NOVA` vem do contador "Interessados novos" do Início; `?meus=true`, do filtro "Meus" de lá. Os mini-cartões
   // do painel trazem `?retornos=ATE_HOJE` (na Lista) e `?visao=kanban&etapas=EM_CONTATO,EM_NEGOCIACAO`; trocar de visão
   // pelas abas leva só a `visao`, então o filtro do endereço sai junto.
-  const parametros = useLocalSearchParams<{ situacao?: string; visao?: string; meus?: string; responsavel?: string; origem?: string; de?: string; ate?: string; atividadeDe?: string; atividadeAte?: string; retornos?: string; etapas?: string | string[] }>();
+  const parametros = useLocalSearchParams<{ situacao?: string; visao?: string; meus?: string; responsavel?: string; origem?: string; de?: string; ate?: string; atividadeDe?: string; atividadeAte?: string; semRetorno?: string; esfriando?: string; ordem?: string; retornos?: string; etapas?: string | string[] }>();
   const { visao: visaoPedida, retornos: retornosPedidos, etapas: etapasPedidas } = parametros;
   const visao: Visao = VISOES.find((v) => v.valor === visaoPedida)?.valor ?? 'lista';
   const soRetornos = visao === 'lista' && retornosPedidos === RETORNOS_ATE_HOJE;
   const etapas = visao === 'kanban' ? etapasDoEndereco(etapasPedidas) : null;
   const filtrosDaTela = lerDoEndereco(parametros);
   const filtro = filtrosDaTela.situacao;
+  const ordem = ordemDoEndereco(parametros.ordem);
   const [buscaDigitada, setBuscaDigitada] = useState('');
   const busca = useAtrasado(buscaDigitada.trim(), 300);
   const [pagina, setPagina] = useState(0);
@@ -134,8 +141,8 @@ export function TelaInteressados({ inscricaoInicial }: {
   const meus = ehSoMeus(filtrosDaTela);
   const filtros: FiltrosDoQuadro = filtrosDaFila(filtrosDaTela, busca, usuario?.id);
   const chaveDosFiltros = chaveDaFila(filtrosDaTela, busca);
-  const lista = useCarregar(visao === 'lista' && !soRetornos ? `${filtro}|${chaveDosFiltros}|${pagina}|${rodada}` : null, () =>
-    listarInscricoes({ ...filtros, situacao: filtro, pagina }));
+  const lista = useCarregar(visao === 'lista' && !soRetornos ? `${filtro}|${ordem}|${chaveDosFiltros}|${pagina}|${rodada}` : null, () =>
+    listarInscricoes({ ...filtros, situacao: filtro, ordem, pagina }));
   const contagens = useCarregar(visao !== 'indicadores' && !soRetornos ? `contagens|${chaveDosFiltros}|${rodada}` : null, () => contagensInscricoes(filtros));
   const retornos = useCarregar(visao !== 'indicadores' ? `retornos|${meus}|${rodada}` : null, () => retornosPendentes(meus));
   // Nomes para o responsável (padrão do link e de cada inscrição); falha deixa só "Sem responsável".
@@ -175,14 +182,25 @@ export function TelaInteressados({ inscricaoInicial }: {
   const limparEtapas = () => trocarEndereco({ visao: 'kanban', ...manterEscopo });
   const respostasProntas = atalhoRespostasProntas(pode);
   const podeCadastrar = pode('INSCRICAO_ALTERAR');
+  const lote = useLoteDeInteressados({
+    // Só na Lista; a marcação vale entre páginas e cai quando a lista muda (busca, filtro ou visão).
+    chave: visao === 'lista' && !soRetornos ? `${filtro}|${chaveDosFiltros}` : null,
+    daPagina: lista.dadosDeOutraChave ? [] : dados?.itens ?? [],
+    responsaveis: responsaveis.dados ?? [],
+    aoMudar: recarregar,
+  });
   const dosRetornos = { podeAlterar: podeCadastrar, responsaveis: responsaveis.dados ?? [], aoAbrir: (id: string) => abrir(id), aoMudou: recarregar };
 
   return (
+    <View style={estilos.raiz}>
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
       <Cabecalho titulo="Interessados" mostrarMarca="celular"
         descricao="Quem se inscreveu pelo link ou você cadastrou. Converse pelo WhatsApp; só o aceite cadastra o aluno."
         acoes={respostasProntas || podeCadastrar ? (
           <>
+            {podeCadastrar && visao === 'lista' && !soRetornos ? (
+              <Botao rotulo={lote.selecionando ? 'Sair da seleção' : 'Selecionar'} tipo="secundario" aoTocar={lote.alternarModo} />
+            ) : null}
             {respostasProntas}
             {podeCadastrar ? <Botao rotulo="Novo interessado" Icone={UserPlus} aoTocar={() => setCadastrando(true)} /> : null}
           </>
@@ -217,6 +235,9 @@ export function TelaInteressados({ inscricaoInicial }: {
             busca={{ valor: buscaDigitada, aoMudar: (t) => { setBuscaDigitada(t); setPagina(0); }, placeholder: 'Nome, e-mail ou WhatsApp' }}
             valor={filtrosDaTela} aoAplicar={aplicar} limpo={limpos(filtrosDaTela, visaoDosFiltros)} chips={chips}
             aoTirar={(chave) => aplicar(semOFiltro(filtrosDaTela, chave as ChaveDoFiltro))}
+            depois={visao === 'lista' ? <EscolhaSuspensa rotulo="Ordenar por" semBusca opcoes={ORDENS_DA_FILA} valor={ordem} style={estilos.ordem}
+              // No celular a lista abre numa folha: o endereço só grava depois de o histórico dela assentar.
+              aoMudar={(nova) => { setPagina(0); depoisDeFecharAsFolhas(() => router.setParams({ ordem: nova === 'FILA' ? undefined : nova })); }} /> : undefined}
             painelLateral={{ titulo: 'Filtros de inscrições' }}
             resultado={{ itens: { um: 'inscrição', varios: 'inscrições' }, total: visao === 'lista' && !lista.dadosDeOutraChave ? lista.dados?.total : undefined, buscar: (r) => listarInscricoes({ ...filtrosDaFila(r, busca, usuario?.id), situacao: r.situacao, pagina: 0 }).then((p) => p.total) }}
             seletores={(atuais, mudar) => <SeletoresDeInteressados visiveis={visiveis} filtros={atuais} aoMudar={mudar}
@@ -231,8 +252,11 @@ export function TelaInteressados({ inscricaoInicial }: {
                 <Cartao descricao={`${rotuloDoFiltro}: ${dados.total} ${dados.total === 1 ? 'inscrição' : 'inscrições'}. Toque na linha para abrir.`}>
                   <View style={lista.carregando ? estilos.esmaecido : null}>
                     <Tabela rotulo="Inscrições" larguraMinima={LARGURA_DA_TABELA} linhas={dados.itens} chave={(i) => i.id}
-                      aoTocarLinha={(i) => abrir(i.id)} rotuloDaLinha={(i) => `Abrir inscrição de ${i.nome}`}
-                      fim={width >= LARGURA_DA_TABELA ? (i) => {
+                      aoTocarLinha={(i) => (lote.selecionando ? lote.alternar(i.id) : abrir(i.id))}
+                      rotuloDaLinha={(i) => (lote.selecionando ? `Marcar ${i.nome}` : `Abrir inscrição de ${i.nome}`)}
+                      inicio={lote.selecionando ? (i) => <CaixaDaLinha rotulo={`Selecionar inscrição de ${i.nome}`} marcado={lote.marcados.has(i.id)} aoMudar={() => lote.alternar(i.id)} /> : undefined}
+                      selecionada={lote.selecionando ? (i) => lote.marcados.has(i.id) : undefined}
+                      fim={width >= LARGURA_DA_TABELA && !lote.selecionando ? (i) => {
                         const temNumero = !!linkDoWhatsApp(i.whatsapp);
                         return <IconeBotao Icone={iconeWhatsApp(temNumero)} rotulo={`Abrir WhatsApp de ${i.nome}`} dica="Abrir WhatsApp" aoTocar={() => abrirWhatsApp(i.whatsapp)}
                           desabilitado={!temNumero} motivo="O número não tem DDD válido." />;
@@ -271,6 +295,8 @@ export function TelaInteressados({ inscricaoInicial }: {
           if (inscricaoInicial) depoisDeFecharAsFolhas(() => router.replace('/treinador/interessados'));
         }} aoMudar={recarregar} aoAbrirOutra={(id) => setAberta({ id })} />
     </Tela>
+    {lote.rodape}
+    </View>
   );
 }
 
@@ -292,6 +318,10 @@ function SeletoresDeInteressados({ visiveis, filtros, aoMudar, opcoesDeSituacao,
         <SelecaoMultiplaSuspensa rotulo="Responsável" opcoes={opcoesDeResponsavel} marcados={new Set(filtros.responsaveis)} rotuloDeTodos="Toda a equipe"
           aoMudar={(m) => aoMudar({ ...filtros, responsaveis: [...m] })} style={estilos.cheio} />
         <ChipsMultiplos<FiltroDeOrigem> rotulo="Origem" opcoes={OPCOES_FILTRO_ORIGEM} marcados={filtros.origens} aoMudar={(origens) => aoMudar({ ...filtros, origens })} />
+      </GrupoDoPainel>
+      <GrupoDoPainel titulo="Acompanhamento">
+        <CaixaSelecao rotulo={ROTULO_SEM_RETORNO} marcado={filtros.semRetorno} aoMudar={(semRetorno) => aoMudar({ ...filtros, semRetorno })} />
+        <CaixaSelecao rotulo={ROTULO_ESFRIANDO} marcado={filtros.esfriando} aoMudar={(esfriando) => aoMudar({ ...filtros, esfriando })} />
       </GrupoDoPainel>
       {visiveis.includes('situacao') ? (
         <GrupoDoPainel titulo="Situação">
@@ -326,9 +356,11 @@ function ProximoRetorno({ inscricao, hoje }: { inscricao: InscricaoResumo; hoje:
 
 function Situacao({ inscricao }: { inscricao: InscricaoResumo }) {
   const selo = seloDaSituacao(inscricao.situacao);
+  const esfriando = seloEsfriando(inscricao);
   return (
     <View style={estilos.selos}>
       <Selo texto={selo.texto} tipo={selo.tipo} />
+      {esfriando ? <Selo texto={esfriando} tipo="atencao" /> : null}
       {inscricao.ciclo > 1 ? <Selo texto={`${inscricao.ciclo}º atendimento`} tipo="neutro" /> : null}
       {temDuplicidade(inscricao.duplicidade) ? <Selo texto="Possível duplicidade" tipo="atencao" /> : null}
     </View>
@@ -336,10 +368,12 @@ function Situacao({ inscricao }: { inscricao: InscricaoResumo }) {
 }
 
 const estilos = StyleSheet.create({
+  raiz: { flex: 1 },
   filtros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(1.5), alignItems: 'flex-end' },
   selos: { flexDirection: 'row', gap: espaco(0.75), flexWrap: 'wrap', alignItems: 'center' },
   caber: { flexShrink: 1, maxWidth: '100%' },
   cheio: { alignSelf: 'stretch' },
+  ordem: { minWidth: espaco(30) },
   esmaecido: { opacity: 0.6 },
   paginacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
 });

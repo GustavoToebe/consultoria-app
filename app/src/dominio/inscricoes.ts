@@ -116,6 +116,20 @@ export function situacoesDoAndamento(atual: SituacaoInscricao): { valor: Situaca
 }
 
 /** Aceitar e encerrar só de uma etapa aberta; de encerrada, primeiro "Reabrir". */
+const HORA_MS = 3_600_000;
+
+/**
+ * Alerta de "esfriando" (a mesma regra do filtro `esfriando` da API): nova sem atividade há mais de 24 h ("Sem 1º contato há
+ * 30h", em dias a partir de 48 h); em contato ou em negociação há mais de 72 h ("Parado há 4d"). Com retorno de hoje em
+ * diante, ou fora das etapas abertas, nada.
+ */
+export function seloEsfriando(i: { situacao: SituacaoInscricao; ultimaAtividadeEm: string; temRetornoEmDia?: boolean }, agora = new Date()): string | null {
+  if (!estaAberta(i.situacao) || i.temRetornoEmDia) return null;
+  const horas = Math.floor((agora.getTime() - Date.parse(i.ultimaAtividadeEm)) / HORA_MS);
+  if (i.situacao === 'NOVA') return horas >= 24 ? `Sem 1º contato há ${horas < 48 ? `${horas}h` : `${Math.floor(horas / 24)}d`}` : null;
+  return horas >= 72 ? `Parado há ${Math.floor(horas / 24)}d` : null;
+}
+
 export const podeAceitar = (s: SituacaoInscricao) => estaAberta(s);
 /** Aceite pago exige etapa aberta e pagamento confirmado manualmente. */
 export const podeAceitarPago = (s: SituacaoInscricao, p: PagamentoInscricao) =>
