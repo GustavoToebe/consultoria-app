@@ -321,6 +321,8 @@ for (const largura of [390, 1280]) {
       await page.keyboard.press('Escape');
       // A folha entra no histórico: espera ela fechar antes de recarregar.
       await expect(menu).toHaveCount(0);
+      // Fechar volta o histórico; recarregar antes de a volta chegar é abortado.
+      await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
 
       // Sem saber (as cobranças do aluno falharam): habilitado, e o 409 da API vira texto claro no cartão.
       atrasoDisponivel = false;

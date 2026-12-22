@@ -74,7 +74,12 @@ const AVISO_DO_MARCAR = 'As séries seguintes só usam este peso depois que voc�
 test('C30: o Back off só recalcula depois do ✓ da WS (regra de 31/10), e a própria série avisa', async ({ page }) => {
   const api = await abrir(page, [ws, backOff]);
   await page.goto(EXERCICIO);
-  await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('40');
+  // O que o aparelho guardou chega depois da primeira pintura e zera o campo: só digita quando ele assentar.
+  const cargaDeHoje = page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true });
+  await expect(async () => {
+    await cargaDeHoje.fill('40');
+    await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, cerca de 32 kg\b/, { timeout: 1000 });
+  }).toPass();
   // Com a WS pendente o Back off é uma linha fechada da sanfona (15/12): a sugestão vem na prévia dela ("~32 kg").
   await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, cerca de 32 kg\b/);
   // O aviso só aparece com carga digitada na WS e sem o ✓ (25/11).
