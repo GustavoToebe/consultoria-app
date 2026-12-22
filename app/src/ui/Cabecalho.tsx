@@ -174,7 +174,9 @@ export function Cabecalho({ titulo, subtitulo, descricao, descricaoEmLista, tril
   ) : null;
   const linha = (
     // Com o balão aberto, o cabeçalho sobe por cima do que vem depois (cartões e a barra grudada dos editores, z 10).
-    <View style={[estilos.cabecalho, balaoAberto ? estilos.porCima : null]} onLayout={meio ? medir('linha') : undefined}>
+    // A chave impede o React de reaproveitar aqui o nó da peça fixa quando a trilha chega: nó reaproveitado não ganha o
+    // `onLayout` na web, e o `meio` não subiria para a linha do título.
+    <View key="linha" style={[estilos.cabecalho, balaoAberto ? estilos.porCima : null]} onLayout={meio ? medir('linha') : undefined}>
       <View style={[estilos.inicio, acoesNaLinha ? estilos.inicioNaLinha : null, meioNaLinha ? estilos.inicioAoLadoDoMeio : null]}>
         {seta && !setaPequena ? <View style={estilos.seta}>{seta}</View> : null}
         {antesDoTitulo}
