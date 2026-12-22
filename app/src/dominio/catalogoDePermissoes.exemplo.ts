@@ -63,4 +63,5 @@ export const CATALOGO_DE_EXEMPLO: PermissaoEquipe[] = [
   p('SATISFACAO_ALTERAR', 'Consultoria', 'Satisfação', 'Configurar e pedir: pesquisa de satisfação (ligar, áreas e convidar os alunos).', true),
   p('LAYOUT_LER', 'Consultoria', 'Layouts', 'Consultar: layouts de comunicação da consultoria.'),
   p('LAYOUT_ALTERAR', 'Consultoria', 'Layouts', 'Criar, editar e definir padrão: layouts de comunicação da consultoria.'),
+  p('AGENTE_USAR', 'Consultoria', 'Assistente de IA', 'Usar: o assistente de IA da consultoria. Cada mensagem gasta créditos; ele só mostra e edita o que as outras permissões do perfil permitem.', true),
 ];
