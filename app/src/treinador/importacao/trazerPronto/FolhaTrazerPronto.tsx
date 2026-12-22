@@ -21,11 +21,11 @@ const PASSOS = [{ etapa: 'origem', rotulo: 'Origem' }, { etapa: 'conferir', rotu
 /**
  * "Trazer pronto" (22/12, `docs/planos/trazer-pronto-22-12.md`): a janela única dos editores da pasta, em três passos (Origem →
  * Conferir → Pronto). Aqui moram os passos, o texto e o arquivo; o que foi lido (`L`), a conferência e o que "trazer" faz são do
- * editor (`FolhaTrazerTreino`, `FolhaTrazerDieta`). Nada muda no rascunho antes do "Trazer para o editor". O texto e o arquivo
+ * editor (`FolhaTrazerTreino`, `FolhaTrazerDieta`, `FolhaTrazerMobilidade`). Nada muda no rascunho antes do "Trazer para o editor". O texto e o arquivo
  * ficam só na memória desta janela: nem em log nem no aparelho.
  */
 export function FolhaTrazerPronto<L>({
-  titulo, rotuloDoTexto, exemplo, comArquivo, comecarPeloTexto, espera, avisoDaBiblioteca, lerTexto, nadaNoTexto, lerArquivo, aoLer,
+  titulo, rotuloDoTexto, exemplo, comArquivo, semIA = false, comecarPeloTexto, espera, avisoDaBiblioteca, lerTexto, nadaNoTexto, lerArquivo, aoLer,
   conferencia, contagem, resumo, comoEntra, impedimento, aoTrazer, aoFechar, children,
 }: {
   titulo: string;
@@ -33,6 +33,8 @@ export function FolhaTrazerPronto<L>({
   exemplo: string;
   /** Pode ler arquivo (chave ligada e permissão); sem isso a janela é só de colar. */
   comArquivo: boolean;
+  /** O arquivo é lido só pelo texto, sem provedor de IA (mobilidade): só PDF e DOCX e sem o aviso de privacidade. */
+  semIA?: boolean;
   /** Abre em "Colar texto" (o atalho `?colar=1` da Importação). */
   comecarPeloTexto?: boolean;
   /** Por que ainda não dá para ler (a biblioteca carregando). */
@@ -57,7 +59,8 @@ export function FolhaTrazerPronto<L>({
   /** Folha por cima desta (escolher da biblioteca). */
   children?: ReactNode;
 }) {
-  const { emTeste, importacaoPorImagemHabilitada: comImagem } = useSessao();
+  const { emTeste, importacaoPorImagemHabilitada } = useSessao();
+  const comImagem = importacaoPorImagemHabilitada && !semIA;
   const [passo, setPasso] = useState<Passo>('origem');
   const [aba, setAba] = useState<AbaDaOrigem>(!comArquivo || comecarPeloTexto || emTeste ? 'texto' : 'arquivo');
   const [texto, setTexto] = useState('');
@@ -151,7 +154,7 @@ export function FolhaTrazerPronto<L>({
       )}>
       <View ref={corpo} role="group" aria-label={`Etapa ${PASSOS.find((p) => p.etapa === passo)?.rotulo}`} tabIndex={-1} style={[estilos.corpo, SEM_ANEL]}>
         {passo === 'origem' ? (
-          <PassoOrigem comArquivo={comArquivo} aba={aba} aoMudarAba={mudarAba} texto={texto} aoMudarTexto={(t) => { setTexto(t); setErroDoTexto(null); }}
+          <PassoOrigem comArquivo={comArquivo} semIA={semIA} aba={aba} aoMudarAba={mudarAba} texto={texto} aoMudarTexto={(t) => { setTexto(t); setErroDoTexto(null); }}
             rotuloDoTexto={rotuloDoTexto} exemplo={exemplo} erroDoTexto={erroDoTexto} avisoDaBiblioteca={avisoDaBiblioteca}
             arquivo={arquivo} espera={espera} comImagem={comImagem} aoEscolher={escolher} aoSoltar={soltar} />
         ) : passo === 'conferir' ? conferencia : (
