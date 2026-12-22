@@ -124,7 +124,7 @@ for (const largura of [390, 1280]) {
 
     // Cartão: número, treino, duração, volume (sempre, D10) e séries.
     await expect(cartao(page)).toHaveAttribute('aria-label',
-      'Cartão do treino, modelo Cor da marca, Stories 9:16: 12º treino, Treino curto · 19/10. Duração 45 minutos, volume 1.425 kg, 3 séries. Equipe Teste.');
+      'Cartão do treino, layout Clássico, fundo Cor da marca, Stories 9:16: 12º treino, Segunda · Treino curto · 19/10. Duração 45 minutos, volume 1.425 kg, 3 séries. Equipe Teste.');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     const baixando = page.waitForEvent('download');
