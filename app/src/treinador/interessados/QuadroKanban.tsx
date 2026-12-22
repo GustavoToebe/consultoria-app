@@ -14,6 +14,7 @@ import {
   estaAberta,
   ETAPAS_ABERTAS,
   FILTROS_INSCRICOES,
+  linkDoWhatsApp,
   seloDaSituacao,
   seloDoRetorno,
   SITUACOES_ENCERRADAS,
@@ -23,6 +24,7 @@ import {
 } from '../../dominio/inscricoes';
 import { planoEscolhidoNaPagina } from '../../dominio/planosDaInscricao';
 import { alvoSobOPonteiro } from '../../dominio/reordenar';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
 import { ItemArrastavel, useArraste, type Arraste } from '../../ui/ArrasteDaLista';
@@ -40,6 +42,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import type { PedidoDaFolha } from './FolhaDaInscricao';
+import { useAbrirWhatsApp } from './useAbrirWhatsApp';
 
 type ArrasteDoQuadro = Arraste<InscricaoResumo, SituacaoInscricao>;
 
@@ -59,7 +62,7 @@ export type FiltrosDoQuadro = Omit<FiltroDaFila, 'situacao' | 'pagina' | 'tamanh
  * Mover entre etapas abertas vai direto à API (com a versão do cartão); aprovar (inclusive soltar em Aceitas), encerrar e
  * reabrir abrem a folha da inscrição com a aprovação ou a confirmação. Arrastar (a peça `ui/ArrasteDaLista`, plano `docs/planos/arrastar-com-copia-translucida.md` D5:
  * no mouse o cartão inteiro depois de 4 px, no toque o toque longo; só com as colunas lado a lado) e o ⋯ do cartão
- * ("Mover para", teclado e leitor de tela) fazem o mesmo. O cartão só muda de coluna quando as colunas recarregam depois
+ * ("Ações de", teclado e leitor de tela) fazem o mesmo; o ⋯ também abre o WhatsApp e a resposta com modelo. O cartão só muda de coluna quando as colunas recarregam depois
  * da resposta: nunca fica num lugar falso. `etapas` (o filtro do endereço, `?etapas=`) limita o quadro a essas colunas,
  * sem "Mostrar encerradas"; quem sai delas some do quadro.
  */
@@ -121,7 +124,7 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
     aoSoltar: (item, alvo) => {
       const destino = destinoDaColuna(item.situacao, alvo);
       if (destino) executar(item, destino);
-      else if (alvo !== item.situacao) avisar('Esta inscrição não pode ir para essa coluna. Use "Mover para" no ⋯ do cartão.', 'neutro');
+      else if (alvo !== item.situacao) avisar('Esta inscrição não pode ir para essa coluna. Use o ⋯ do cartão.', 'neutro');
       return !!destino;
     },
   });
@@ -147,15 +150,36 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
           </View>
         ))}
       </View>
-      <Folha visivel={!!mover} titulo={mover ? `Mover ${mover.nome}` : 'Mover'} aoFechar={() => setMover(null)}>
-        {mover ? <DestinosDoCartao situacao={mover.situacao} rotuloDaEtapa={seloDaSituacao(mover.situacao).texto} aoEscolher={(d) => executar(mover, d)} /> : null}
+      <Folha visivel={!!mover} titulo={mover ? `Ações de ${mover.nome}` : 'Ações'} aoFechar={() => setMover(null)}>
+        {mover ? (
+          <View style={estilos.destinos}>
+            <ContatoDoCartao whatsapp={mover.whatsapp} aoFechar={() => setMover(null)}
+              aoResponder={() => { setMover(null); aoAbrir(mover.id, { tipo: 'responder_modelo' }); }} />
+            <DestinosDoCartao situacao={mover.situacao} rotuloDaEtapa={seloDaSituacao(mover.situacao).texto} aoEscolher={(d) => executar(mover, d)} />
+          </View>
+        ) : null}
       </Folha>
     </View>
   );
 }
 
+/** Falar com a pessoa direto do quadro: a conversa no WhatsApp ou a resposta com modelo, já aberta na folha da inscrição. */
+function ContatoDoCartao({ whatsapp, aoFechar, aoResponder }: { whatsapp: string; aoFechar: () => void; aoResponder: () => void }) {
+  const { pode } = useSessao();
+  const abrirWhatsApp = useAbrirWhatsApp();
+  const temNumero = !!linkDoWhatsApp(whatsapp);
+  return (
+    <View style={estilos.grupo} role="group" aria-label="Contato">
+      <Texto variante="rotulo">Contato</Texto>
+      <ItemDeLista titulo="Abrir WhatsApp" detalhe={temNumero ? undefined : 'O número não tem DDD válido.'} desabilitado={!temNumero}
+        aoTocar={() => { aoFechar(); abrirWhatsApp(whatsapp); }} />
+      {pode('INSCRICAO_ALTERAR') ? <ItemDeLista titulo="Responder com modelo" aoTocar={aoResponder} /> : null}
+    </View>
+  );
+}
+
 /**
- * Destinos do "Mover para" (P3 de `docs/design-e-front.md` 4.6): uma ação por linha, todas da mesma largura
+ * Mudar de etapa e decidir pelo ⋯ (P3 de `docs/design-e-front.md` 4.6): uma ação por linha, todas da mesma largura
  * (`ItemDeLista`, como a `FolhaDeAcoes`), em dois grupos. "Mudar de etapa" vale na hora; aceitar, encerrar e reabrir
  * só abrem a confirmação na folha da inscrição (encerrar e reabrir pedem o motivo), por isso ficam à parte, com
  * Recusar e Desistiu em vermelho como o painel deles.
@@ -243,7 +267,7 @@ function Coluna({ situacao, titulo, total, filtros, rodada, movendo, arraste, re
 
 /**
  * Cartão do quadro (D5): ⋮⋮ à esquerda do nome (só o sinal: no mouse o cartão inteiro arrasta depois de 4 px e clicar abre
- * a inscrição; no toque, toque longo) e o ⋯ no canto, que abre os destinos ("Mover para"), com o nome acessível de antes.
+ * a inscrição; no toque, toque longo) e o ⋯ no canto, com o contato e os destinos ("Ações de").
  */
 function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
   item: InscricaoResumo;
@@ -285,7 +309,7 @@ function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
               ? <Texto variante="pequeno" numberOfLines={1}>Plano: {item.propostaPlanoNome ?? planoEscolhidoNaPagina(item)}</Texto> : null}
             {item.indicadoPor ? <Texto variante="pequeno" numberOfLines={1}>Indicado por: {item.indicadoPor}</Texto> : null}
           </Pressable>
-          <IconeBotao Icone={Ellipsis} rotulo={`Mover ${item.nome} para`} aoTocar={aoMover} />
+          <IconeBotao Icone={Ellipsis} rotulo={`Ações de ${item.nome}`} aoTocar={aoMover} />
         </View>
       </GestureDetector>
     </ItemArrastavel>

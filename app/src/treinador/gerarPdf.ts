@@ -52,7 +52,7 @@ export async function gerarPdfDoPlano(tipo: TipoPlano, plano: PlanoResumo, rascu
   } else if (tipo === 'mobilidade') {
     await imprimir(documentoMobilidade({ ...comum, conteudo: normalizarMobilidade(conteudo) }));
   } else {
-    await imprimir(documentoDieta({ ...comum, conteudo: normalizarDieta(conteudo) as ConteudoDieta, variacaoUid, pesos, lista }));
+    await imprimir(documentoDieta({ ...comum, inicio: versao?.inicio ?? plano.inicio, conteudo: normalizarDieta(conteudo) as ConteudoDieta, variacaoUid, pesos, lista }));
   }
 }
 

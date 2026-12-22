@@ -63,6 +63,8 @@ import { useCarregar } from '../../ui/useCarregar';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { buscarFatores } from '../dieta/buscarFatores';
 import { placasDoAlunoParaTreinador } from '../../api/rotas';
+import type { ConteudoMobilidade } from '../../dominio/mobilidade';
+import { MobilidadeComoOAluno } from '../mobilidade/PreviaDaMobilidade';
 
 
 /** Texto exato da D4 do plano `ver-como-aluno`. */
@@ -78,6 +80,7 @@ const SEM_REGISTRO = () => undefined;
 /** As descrições do ⓘ das telas do aluno (`app/aluno/treino.tsx` e `dieta.tsx`). */
 const SOBRE_O_TREINO = 'As divisões da semana, do jeito que o treinador montou.';
 const SOBRE_A_DIETA = 'A dieta que o seu treinador publicou, só para consulta.';
+const SOBRE_A_MOBILIDADE = 'Mobilidade e alongamentos do seu treinador, com vídeo quando houver.';
 
 /**
  * O que a folha mostra. No treino, `abrirEm` é onde ela abre (e até onde o "Voltar" sobe): `semana` (o padrão: o plano do
@@ -87,7 +90,8 @@ const SOBRE_A_DIETA = 'A dieta que o seu treinador publicou, só para consulta.'
  */
 export type PreviaDoPlano =
   | { tipo: 'treino'; estado: PlanoNoEditor<ConteudoTreino>; abrirEm?: 'semana' | 'dia' | 'exercicio' }
-  | { tipo: 'dieta'; estado: PlanoNoEditor<ConteudoDieta>; refeicao?: boolean };
+  | { tipo: 'dieta'; estado: PlanoNoEditor<ConteudoDieta>; refeicao?: boolean }
+  | { tipo: 'mobilidade'; conteudo: ConteudoMobilidade };
 
 /**
  * O botão "Ver como o aluno" (C34) e a folha, a mesma peça na barra do plano do aluno e no cabeçalho dos modelos (D7 de
@@ -121,6 +125,16 @@ export function BotaoVerComoAluno({ previa }: { previa: () => PreviaDoPlano }) {
 export function FolhaVerComoAluno({ previa, aoFechar }: { previa: PreviaDoPlano; aoFechar: () => void }) {
   // "Agora" da versão simulada: fixo enquanto a folha está aberta.
   const [agora] = useState(() => new Date());
+  if (previa.tipo === 'mobilidade') {
+    return (
+      <FolhaDaPrevia aoFechar={aoFechar}>
+        <Entrada chave="mobilidade">
+          <TituloDaTela titulo="Mobilidade" descricao={SOBRE_A_MOBILIDADE} />
+          <MobilidadeComoOAluno conteudo={previa.conteudo} />
+        </Entrada>
+      </FolhaDaPrevia>
+    );
+  }
   return previa.tipo === 'treino'
     ? <ComPlacasDoAluno alunoId={previa.estado.plano.alunoId ?? null}><PreviaDoTreino estado={previa.estado} abrirEm={previa.abrirEm ?? 'semana'} agora={agora} aoFechar={aoFechar} /></ComPlacasDoAluno>
     : <PreviaDaDieta estado={previa.refeicao ? planoDaRefeicao(previa.estado) : previa.estado} refeicao={previa.refeicao ?? false} agora={agora} aoFechar={aoFechar} />;

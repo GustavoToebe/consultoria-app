@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Receita } from '../src/api/tipos';
 import { exercicio, serie } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { confereValidacao } from './barra-do-editor-apoio';
 import { ALUNO_ID, BIBLIOTECA, conteudoDoPlano, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { esperarSelos, linhaDoCabecalho, totaisDoCabecalho } from './selosDeContagem';
 
@@ -160,7 +161,7 @@ test.describe('PC (1280)', () => {
     // O botão de estado vem depois do primeiro "Validar" (10/12, como na dieta).
     await page.getByRole('button', { name: 'Validar', exact: true }).click();
     await expect(estado).toBeVisible();
-    await expect(page.getByText('Pronto para publicar', { exact: true })).toHaveCount(0);
+    await expect(estado).not.toHaveAccessibleName(/^Pronto para publicar/);
     await estado.click();
     await expect(page.getByRole('button', { name: /^Exercício 2 de 7:/ })).toHaveAttribute('aria-current', 'true');
     await expect(bloco(page, 2)).toHaveAttribute('aria-expanded', 'true');
@@ -175,7 +176,7 @@ test.describe('PC (1280)', () => {
   test('sem pendência, o plano do aluno diz "Pronto para publicar"; totais no cabeçalho da sessão e distribuição recolhível', async ({ page }) => {
     await abrirPlano(page, false);
     await page.getByRole('button', { name: 'Validar', exact: true }).click();
-    await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();
+    await confereValidacao(page, 'Pronto para publicar');
     // 27/11: os totais da sessão vão para o cabeçalho dela, depois do dia e do tipo.
     // 11/12: "Segunda · Treino" segue em texto; os totais viram selos ao lado.
     await expect(linhaDoCabecalho(page)).toContainText(/^Segunda · Treino/);
@@ -258,7 +259,7 @@ test.describe('PC (1280)', () => {
 
   test('configuração: recolhida com o resumo no modelo e no plano com título, aberta no plano recém-criado sem título', async ({ page }) => {
     await abrirModelo(page);
-    await expect(page.getByText('Sem objetivo · Metodologia: Metodologia de teste', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('resumo-da-configuracao').getByText('Metodologia: Metodologia de teste', { exact: true })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Objetivo (opcional)' })).toHaveCount(0);
     await page.getByRole('button', { name: /^Configuração do plano/ }).click();
     await expect(page.getByRole('textbox', { name: 'Objetivo (opcional)' })).toBeVisible();

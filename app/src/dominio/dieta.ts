@@ -599,20 +599,28 @@ export function normalizarObservacaoDoItem(texto: string | null | undefined): st
   return t ? t : null;
 }
 
-/** Faixa da água por dia aceita pelo servidor (`ValidadorDieta`): de 0,1 a 20 L, no máximo uma casa decimal. */
+/** Faixa da água por dia aceita pelo servidor (`ValidadorDieta`): de 0,1 a 20 L, até duas casas (o passo é de 0,25 L, 22/12). */
 export const AGUA_MINIMA = 0.1;
 export const AGUA_MAXIMA = 20;
+export const PASSO_DA_AGUA = 0.25;
+export const ERRO_DA_AGUA = 'De 0,1 a 20 L, com até duas casas decimais.';
 
-/** Água vazia é válida (não aparece); preenchida, fica na faixa e com uma casa decimal no máximo. */
+/** Água vazia é válida (não aparece); preenchida, fica na faixa e com até duas casas decimais. */
 export function aguaValida(litros: number | null): boolean {
   if (litros == null) return true;
-  return litros >= AGUA_MINIMA && litros <= AGUA_MAXIMA && Math.abs(Math.round(litros * 10) - litros * 10) < 1e-9;
+  return litros >= AGUA_MINIMA && litros <= AGUA_MAXIMA && Math.abs(Math.round(litros * 100) - litros * 100) < 1e-9;
+}
+
+/** O − e o + do campo da água: um passo de 0,25 L, sempre dentro da faixa; do vazio, o + começa em 0,25 e o − não faz nada. */
+export function passoDaAgua(litros: number | null, passo: 1 | -1): number | null {
+  if (litros === null) return passo > 0 ? PASSO_DA_AGUA : null;
+  return Math.round(Math.min(AGUA_MAXIMA, Math.max(AGUA_MINIMA, litros + passo * PASSO_DA_AGUA)) * 100) / 100;
 }
 
 /** "3,5 L por dia" (o número que o treinador escreveu); sem água, `null` e nada aparece. */
 export function textoDaAgua(litros: number | null | undefined): string | null {
   if (litros == null) return null;
-  return `${numeroParaTela(litros, 1)} L por dia`;
+  return `${numeroParaTela(litros)} L por dia`;
 }
 
 /**

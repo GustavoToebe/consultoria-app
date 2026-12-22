@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, larguraMaximaDasColunas, ordemNumaColuna, pecaQueEstica, tetoDaColunaUnica, type ArranjoDoFormulario, type ColunaDaAbaDados, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
+import { abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, formularioEmLinha, larguraMaximaDasColunas, ordemNumaColuna, pecaQueEstica, tetoDaColunaUnica, type ColunaDaAbaDados, type SecaoDosDados } from '../dominio/colunasDaFicha';
 import type { BlocoDaFicha } from '../dominio/fichaDoAluno';
 import { espaco, LARGURA_EDITOR_DE_CAMPOS, LARGURA_FAIXA_NORMAL } from '../tema/tokens';
 import { useFaixaDaTela } from '../ui/Tela';
@@ -9,14 +9,14 @@ import { CartaoLesoes, useLesoes } from './CartaoLesoes';
 
 /**
  * Uma coluna da aba: as seções dos Dados que a abrem (postas pelo `DadosDoAluno`) e os blocos que vêm depois; `teto`, a largura
- * máxima dela; `noFormulario`, a medida da coluna do formulário de edição que começa nela (`colunasDoFormulario`).
+ * máxima dela; `noFormulario`, a proporção da coluna do formulário de edição que começa nela (`colunasDoFormulario`).
  */
 export interface ColunaDaFicha {
-  secoes: SecaoDosDados[]; blocos: ReactNode[]; proporcao: number; teto?: number; noFormulario?: MedidaDaColuna;
+  secoes: SecaoDosDados[]; blocos: ReactNode[]; proporcao: number; teto?: number; noFormulario?: number;
   /** A coluna do arranjo (nomes das peças): o `DadosDoAluno` escolhe por ela a seção que estica (`pecaQueEstica`) quando a coluna não tem bloco. */
   arranjo: ColunaDaAbaDados;
-  /** Como o formulário de edição arruma os cartões (o mesmo valor em todas as colunas): em tela larga, linhas que ocupam a aba. */
-  formularioEm?: ArranjoDoFormulario;
+  /** O formulário de edição com os quatro cartões lado a lado (o mesmo valor em todas as colunas). */
+  formularioEmLinha?: boolean;
 }
 
 const VAO = espaco(3);
@@ -55,9 +55,9 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   const atrasada = faixa === 'compacta' && largura + 2 * espaco(2) >= LARGURA_FAIXA_NORMAL;
   const arranjo = colunasDaAbaDados(faixa, largura, VAO, blocos);
   const maximo = larguraMaximaDasColunas(arranjo, VAO, faixa);
-  // Em três, cada coluna para no editor de campos; numa só (a esquerda vazia), na largura que a esquerda teria nas duas.
-  const formulario = colunasDoFormulario(arranjo, Math.min(largura, maximo ?? largura), VAO);
-  const formularioEm = arranjoDoFormulario(arranjo, Math.min(largura, maximo ?? largura), VAO);
+  // Numa só (a esquerda vazia), na largura que a esquerda teria nas duas.
+  const formulario = colunasDoFormulario(arranjo);
+  const emLinha = formularioEmLinha(arranjo, Math.min(largura, maximo ?? largura), VAO);
   // Editando em três colunas, a das seções some (o formulário fica em cima) e as duas que sobram dividem a aba toda, sem teto.
   const teto = arranjo?.length === 3 ? (editando ? undefined : LARGURA_EDITOR_DE_CAMPOS) : colunaUnica(arranjo, editando) ? tetoDaColunaUnica(Math.min(largura, maximo ?? largura), VAO) : undefined;
   // Sem embrulho em volta do bloco: um que não desenha nada (as lesões fora do `CartaoLesoes`) não ocupa um vão da pilha.
@@ -67,7 +67,7 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
     const estica = !tem('dadosDoAluno') ? pecaQueEstica(c, editando, () => true)
       : (editando ? 0 : c.secoes.length) === 0 && c.blocos.length === 1 ? c.blocos[0] : null;
     return {
-      secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEm, arranjo: c,
+      secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEmLinha: emLinha, arranjo: c,
       blocos: c.blocos.map((b) => (b === 'lesoes'
         ? <CartaoLesoes key={b} alunoId={alunoId} carga={lesoes} parte="tudo" esticar={b === estica} />
         : <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>)),

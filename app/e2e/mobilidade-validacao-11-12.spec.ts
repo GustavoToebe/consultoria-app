@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoMobilidadeApi, PlanoDetalhe, Receita } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { confereValidacao, tocarNaBarra } from './barra-do-editor-apoio';
 
 /**
  * Validação da mobilidade igual à do treino e da dieta (pedido de 11/12, `docs/planos/mobilidade-item-e-validacao-11-12.md`).
@@ -98,9 +99,7 @@ for (const largura of [1920, 390]) {
         { uid: 's2', titulo: 'Alongamento', itens: [item('i3', 'Posterior'), item('i4', '', '30s')] },
       ],
     });
-    const botao = botaoDeEstado(page);
-    await expect(botao).toHaveText('1 problema para publicar');
-    await expect(botao).toHaveAccessibleName('1 problema para publicar · Validar · Ir à primeira pendência');
+    await confereValidacao(page, '1 problema para publicar · Validar · Ir à primeira pendência');
     // Publicar com erro segue a regra do treino: a API recusa, nada é publicado e a lista mostra o erro.
     await publicar(page);
     await expect(page.getByText('Corrija os erros marcados antes de publicar.')).toBeVisible();
@@ -110,7 +109,7 @@ for (const largura of [1920, 390]) {
     await page.getByRole('button', { name: 'Fechar', exact: true }).first().click();
     await expect(lista(page)).toHaveCount(0);
     // O botão valida, abre a lista e leva ao campo: a seção Alongamento, o item 2 aberto e o foco no Nome.
-    await botao.click();
+    await tocarNaBarra(page, /· Validar/);
     await expect(lista(page)).toBeVisible();
     const nome = page.getByRole('textbox', { name: 'Nome do item 2' });
     await expect(nome).toBeFocused();
@@ -123,7 +122,7 @@ for (const largura of [1920, 390]) {
     await expect(page.getByRole('textbox', { name: 'Nome do item 2' })).toBeFocused();
     // Corrigir zera: o botão fica verde e a lista acompanha a edição.
     await page.getByRole('textbox', { name: 'Nome do item 2' }).fill('Borboleta');
-    await expect(botao).toHaveText('Pronto para publicar');
+    await confereValidacao(page, 'Pronto para publicar');
     await expect(page.getByText('Sem erros nem avisos', { exact: true })).toBeVisible();
     await publicar(page);
     await expect(page.getByText('Publicado v1. O aluno já vê esta versão.', { exact: true })).toBeVisible();
@@ -140,7 +139,7 @@ test('plano do aluno (1280px): aviso (seção sem nome, item sem prescrição) �
     ],
   });
   const botao = botaoDeEstado(page);
-  await expect(botao).toHaveText('2 pontos para revisar');
+  await confereValidacao(page, '2 pontos para revisar');
   await botao.click();
   await expect(page.getByRole('textbox', { name: 'Prescrição do item 2' })).toBeFocused();
   // A lista traz os dois avisos (o da prescrição só daqui; o da seção também da API), cada um com o seu campo.
@@ -156,11 +155,11 @@ test('plano do aluno (1280px): aviso (seção sem nome, item sem prescrição) �
   expect(publicacoes).toEqual([false, true]);
   // Corrigir os dois zera.
   await page.getByRole('textbox', { name: 'Título da seção 2' }).fill('Alongamento');
-  await expect(botao).toHaveText('1 ponto para revisar');
+  await confereValidacao(page, '1 ponto para revisar');
   await botao.click();
   await expect(page.getByRole('textbox', { name: 'Prescrição do item 2' })).toBeFocused();
   await page.keyboard.type('2 x 20s');
-  await expect(botao).toHaveText('Pronto para publicar');
+  await confereValidacao(page, 'Pronto para publicar');
 });
 
 test('plano do aluno (1920px): a pendência do Resumo também abre a linha e foca o campo', async ({ page }) => {
@@ -168,12 +167,12 @@ test('plano do aluno (1920px): a pendência do Resumo também abre a linha e foc
     orientacoes: null,
     secoes: [{ uid: 's1', titulo: 'Aquecimento', itens: [item('i1', 'Gato-vaca'), item('i2', 'Lunge', '2 x 10', { videoUrl: 'https://exemplo.com/video' })] }],
   });
-  await expect(botaoDeEstado(page)).toHaveText('1 problema para publicar');
+  await confereValidacao(page, '1 problema para publicar');
   // As pendências ficam no Resumo da 3ª coluna (o `ResumoDaMobilidade` com `aoAbrirPendencia`).
   await page.getByTestId('coluna-resumo-mobilidade').getByRole('button', { name: 'Abrir: Aquecimento · Lunge com link de vídeo inválido' }).click();
   await expect(page.getByRole('textbox', { name: 'Vídeo do item 2 (link do YouTube, opcional)' })).toBeFocused();
   await page.getByRole('textbox', { name: 'Vídeo do item 2 (link do YouTube, opcional)' }).fill('');
-  await expect(botaoDeEstado(page)).toHaveText('Pronto para publicar');
+  await confereValidacao(page, 'Pronto para publicar');
 });
 
 // ---- Modelo do Planejamento ----

@@ -72,12 +72,16 @@ test.describe('Novo aluno', () => {
     expect(acompanhamento.x).toBeGreaterThan(identificacao.x + identificacao.width - 1);
     expect(c.y).toBeGreaterThan(n.y);
     expect(d.x).toBeGreaterThan(n.x + n.width);
-    // Lote E (15/12, AGENTS.md "Identificação no formulário"): a Identificação é uma grade de 2 colunas na largura do cartão
-    // e o Nome ocupa a linha inteira dela (com uma ou duas colunas, começa com o CPF e não acaba antes dele); o teto de 560
-    // vale para os outros campos.
-    expect(Math.abs(n.x - c.x)).toBeLessThan(2);
-    expect(n.x + n.width).toBeGreaterThanOrEqual(c.x + c.width - 1);
-    for (const campo of [c, d, await caixa(page.getByLabel('Rua, avenida… *', { exact: true }))]) expect(campo.width).toBeLessThanOrEqual(560);
+    // Identificação (22/12): Nome na linha inteira e, embaixo, Data de nascimento · CPF (um por linha no cartão estreito): a
+    // data começa e o CPF acaba junto com o Nome. O teto de 560 vale para os outros campos.
+    const nasc = await caixa(page.getByLabel('Data de nascimento (opcional)', { exact: true }));
+    expect(Math.abs(n.x - nasc.x)).toBeLessThan(2);
+    expect(Math.abs(n.x + n.width - (c.x + c.width))).toBeLessThan(2);
+    if (c.x > nasc.x + 2) expect(Math.abs(nasc.y - c.y)).toBeLessThan(2);
+    // Sem ciclo padrão não há "Próxima atualização": o Dias continua na metade dele. `toPass`: a grade mede o cartão antes.
+    await expect(async () => {
+      for (const campo of [cpf(page), dias(page), page.getByLabel('Rua, avenida… *', { exact: true })]) expect((await caixa(campo)).width).toBeLessThanOrEqual(560);
+    }).toPass();
     // Ordem de foco: o Tab sai do CEP para a rua (dentro da coluna), sem pular para outra seção.
     await page.getByLabel('CEP *', { exact: true }).focus();
     await page.keyboard.press('Tab');

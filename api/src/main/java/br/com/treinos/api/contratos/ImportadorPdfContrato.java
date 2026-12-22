@@ -55,7 +55,7 @@ final class ImportadorPdfContrato {
     /** Leituras ao mesmo tempo na API toda (o pior caso de memória é vagas × o teto por arquivo). */
     static final int VAGAS = 2;
     static final Semaphore LENDO = new Semaphore(VAGAS);
-    // shortcut: o pior caso real é VAGAS × (MEMORIA_MAXIMA + GLIFOS_MAXIMOS glifos); bomba de Flate num content stream não está provada contra este teto e fica para uma frente própria (vale também para o ler-dieta e o RenderizadorPdfContrato)
+    // shortcut: o pior caso real é VAGAS × (MEMORIA_MAXIMA + GLIFOS_MAXIMOS glifos); bomba de Flate num content stream não está provada contra este teto e fica para uma frente própria (vale também para o ler-dieta, para o ler-texto da importação assistida, com VAGAS próprias, e para o RenderizadorPdfContrato)
     private static final long MEMORIA_MAXIMA = 64L * 1024 * 1024;
 
     static final String SEM_TEXTO = "PDF_SEM_TEXTO";

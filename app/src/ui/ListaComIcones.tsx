@@ -7,8 +7,8 @@ import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
 import { Texto } from './Texto';
 
-/** Cor do ícone: `neutro` (texto suave, o padrão), `aviso` (atenção) e `perigo`; o texto não muda de cor. */
-export type TomDaLista = 'neutro' | 'aviso' | 'perigo';
+/** Cor do ícone: `neutro` (texto suave, o padrão), `sucesso`, `aviso` (atenção) e `perigo`; o texto não muda de cor. */
+export type TomDaLista = 'neutro' | 'sucesso' | 'aviso' | 'perigo';
 
 interface BaseDoItem {
   /** Uma frase curta; pode levar um link no meio (o "Cobranças" do "Quem recebe e por onde"). */
@@ -94,7 +94,7 @@ function EmColunas({ celulas, colunas, vao }: { celulas: ReactNode[]; colunas: n
 function Item({ icone: Icone, numero, tom, nome, mais, children }: { icone?: LucideIcon; numero?: number; tom: TomDaLista; nome?: string; mais?: string; children: ReactNode }) {
   const { cores } = useTema();
   const [aberto, setAberto] = useState(false);
-  const cor = tom === 'aviso' ? cores.atencao : tom === 'perigo' ? cores.perigo : cores.textoSuave;
+  const cor = tom === 'aviso' ? cores.atencao : tom === 'perigo' ? cores.perigo : tom === 'sucesso' ? cores.sucesso : cores.textoSuave;
   const texto = mais && aberto
     ? <Texto variante="pequeno" style={estilos.texto}>{children}{` ${mais}`}</Texto>
     : <Texto variante="pequeno" style={estilos.texto}>{children}</Texto>;

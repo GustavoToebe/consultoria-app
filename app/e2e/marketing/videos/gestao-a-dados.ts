@@ -245,7 +245,7 @@ function resumoInteressado(
     situacao, pagamento: 'NAO_CONTROLADO', responsavelId: TREINADORA_AURORA.id, responsavelNome: TREINADORA_AURORA.nome,
     alunoId: null, criadaEm, ultimaAtividadeEm: criadaEm, ciclo: 1, origem, propostaPlanoNome: null,
     proximoRetorno: retorno ? { id: `ret-${id.slice(-2)}`, ...retorno, atrasado: false } : null,
-    planoComercialId: plano.id, planoComercialNome: plano.nome, versao, duplicidade: SEM_DUPLICIDADE,
+    planoComercialId: plano.id, planoComercialNome: plano.nome, versao, duplicidade: SEM_DUPLICIDADE, origemCadastro: 'LINK_PUBLICO',
   };
 }
 
@@ -279,6 +279,8 @@ export const DETALHE_INTERESSADA: InscricaoDetalhe = {
   instagram: null,
   objetivo: INTERESSADA.objetivo,
   observacao: null,
+  origemCadastro: 'LINK_PUBLICO',
+  criadaPorNome: null,
   sexo: 'FEMININO',
   interesse: 'TREINO_E_DIETA',
   modalidadeDesejada: 'ONLINE',

@@ -48,9 +48,9 @@ class AnonimizacaoRepositorio {
         jdbc.update("delete from comunicado_leitura where consultoria_id = ? and usuario_id = ?", consultoriaId, usuarioId);
     }
 
-    /** A observação da série é texto livre do aluno (dado sensível); carga, repetições e datas ficam. */
+    /** A observação da série e os nomes da montagem são texto livre do aluno (dado sensível); carga, repetições e datas ficam. */
     void apagarObservacoesDasExecucoes(UUID consultoriaId, UUID alunoId) {
-        jdbc.update("update execucao_serie set observacao = null where consultoria_id = ? and aluno_id = ?",
+        jdbc.update("update execucao_serie set observacao = null, montagem = null where consultoria_id = ? and aluno_id = ?",
                 consultoriaId, alunoId);
     }
 

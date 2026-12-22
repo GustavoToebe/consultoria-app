@@ -172,7 +172,7 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
     resumo: 'Onde se monta o treino, a dieta e a mobilidade; nada é salvo sozinho.',
     pontos: [
       { icone: Save, texto: 'Toque em Salvar rascunho; Validar e Publicar também salvam antes.' },
-      { icone: BadgeCheck, texto: 'O selo do topo diz "Alterações não salvas" ou, depois de salvar, "Salvo às HH:MM".' },
+      { icone: BadgeCheck, texto: 'O selo do topo diz se há alterações não salvas, se o rascunho está salvo ou se o aluno já vê tudo.' },
       { icone: DoorOpen, texto: 'Se sair com alterações não salvas, o app pergunta antes.' },
       { icone: Lock, texto: 'Plano publicado não muda.' },
     ],

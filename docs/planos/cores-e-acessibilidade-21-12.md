@@ -41,4 +41,5 @@ O treinador escolhe a cor de cada tipo de série (Aquecimento, Feeder set, Worki
 
 ## O que ficou para trás
 
-- Nenhuma entrega iniciada. Conferir se `ConfiguracaoConsultoria` é JSON em coluna (sem migration) e se o aluno recebe o tipo no pacote.
+- Passos 1 a 6 entraram na `main` pelo PR #426 (21/12; `4d5567081` e `917cb2ec7`); as caixas acima não foram marcadas na época.
+- **22/12, chave desligada até a OTA** (branch `cor-serie-22-12`): o app instalado antes do #426 recusa `cor` no pacote e descarta o plano offline. O seletor fica escondido (`COR_DO_TIPO_LIGADA`, `app/src/dominio/coresDeSerie.ts`) e a API não manda `cor` ao aluno (`COR_DO_TIPO_NO_ALUNO`, `AlunoAppService`). Falta (Gustavo): publicar a OTA da `main` (comando em `docs/regras/app-testes-e-build.md`, `preview` antes de `production`; a linha leva `EXPO_PUBLIC_API_URL`), conferir que os APKs dos alunos a recebem (`runtimeVersion` por fingerprint: APK de fingerprint antigo precisa de APK novo) e só então ligar as duas chaves juntas.

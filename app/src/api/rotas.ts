@@ -68,6 +68,7 @@ import type {
   ConfiguracaoInscricao,
   ConfiguracaoInscricaoRequest,
   ContagensInscricoes,
+  CriarInscricaoManualRequest,
   EncerrarRequest,
   EtapaAberta,
   FiltroDaFila,
@@ -112,6 +113,7 @@ import type {
 import type {
   Atualizacao,
   AtualizacaoDaLista,
+  OrdemDasAtualizacoes,
   PaginaDeAtualizacoes,
   ItemDeAtualizacao,
   OcorrenciaDaPasta,
@@ -613,15 +615,17 @@ export const listarAtualizacoes = (
   return requisicao<AtualizacaoDaLista[]>(`/atualizacoes?${q.toString()}`);
 };
 export const TAMANHO_DA_PAGINA_DE_ATUALIZACOES = 30;
-/** Uma página da lista (`GET /atualizacoes/pagina`): na ordem da tela (mais antiga primeiro), com o total da situação e dos filtros. */
+/** Uma página da lista (`GET /atualizacoes/pagina`): na `ordem` pedida (sem ela, pela data da atualização), com o total da situação e dos filtros. */
 export const listarAtualizacoesPagina = (
   situacao: SituacaoAtualizacao,
   pagina: number,
   meus = false,
   filtro: FiltroAtualizacoes = {},
+  ordem?: OrdemDasAtualizacoes,
 ) => {
   const q = filtroDeAtualizacoes(meus, filtro, {
     situacao,
+    ...(ordem ? { ordem } : {}),
     pagina: String(pagina),
     tamanho: String(TAMANHO_DA_PAGINA_DE_ATUALIZACOES),
   });
@@ -1247,6 +1251,10 @@ export const indicadoresInscricoes = (de: string, ate: string) =>
 /** Planos do Financeiro para a proposta; vazio com o Financeiro desligado. */
 export const planosDeReferencia = () =>
   requisicao<PlanoDeReferencia[]>("/inscricoes/planos-de-referencia");
+
+/** Cadastro à mão de quem chegou fora do link (`INSCRICAO_ALTERAR`); devolve o detalhe novo. */
+export const criarInscricaoManual = (corpo: CriarInscricaoManualRequest) =>
+  requisicao<InscricaoDetalhe>("/inscricoes", { metodo: "POST", corpo });
 
 export const inscricao = (id: string) =>
   requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`);
@@ -2048,6 +2056,8 @@ export const baixarImagemDoExercicioDoAluno = (id: string) =>
     limiteMs: 30000,
   });
 
+/** Objetivos já escritos nas dietas da consultoria, os mais usados primeiro: sugestão do campo Objetivo. */
+export const objetivosDeDieta = () => requisicao<string[]>("/objetivos-de-dieta");
 export const listarAlimentos = (
   texto?: string,
   tipo?: "ALIMENTO" | "SUPLEMENTO",

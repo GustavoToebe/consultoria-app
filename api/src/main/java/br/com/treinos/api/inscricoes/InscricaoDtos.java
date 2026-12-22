@@ -8,6 +8,7 @@ import br.com.treinos.api.inscricoes.Crm.Modalidade;
 import br.com.treinos.api.inscricoes.Crm.ModalidadeDesejada;
 import br.com.treinos.api.inscricoes.Crm.MotivoEncerramento;
 import br.com.treinos.api.inscricoes.Crm.Origem;
+import br.com.treinos.api.inscricoes.Crm.OrigemCadastro;
 import br.com.treinos.api.inscricoes.Crm.OrigemInformada;
 import br.com.treinos.api.inscricoes.Crm.Periodicidade;
 import br.com.treinos.api.inscricoes.Crm.PrevisaoInicio;
@@ -182,6 +183,26 @@ public final class InscricaoDtos {
     // ---- Fila ----
 
     /**
+     * Cadastro à mão pela equipe: só nome e WhatsApp são obrigatórios; vazio vale como ausente. A consultoria sai da
+     * sessão. {@code responsavelId} ausente = quem cadastra; {@code situacaoInicial} só {@code NOVA} (padrão) ou
+     * {@code EM_CONTATO}.
+     */
+    public record CriarInscricaoManualRequest(@NotNull UUID pedidoId,
+                                              @NotBlank @Size(max = 120) String nome,
+                                              @NotBlank @Size(max = 30) String whatsapp,
+                                              @Email @Size(max = 254) String email,
+                                              @Size(max = 200) String instagram,
+                                              Origem origem, UUID responsavelId, SituacaoInscricao situacaoInicial,
+                                              @Size(max = 500) String objetivo,
+                                              @Size(max = 1000) String notaInicial) {
+        /** Dado pessoal: fora de log. */
+        @Override
+        public String toString() {
+            return "CriarInscricaoManualRequest[***]";
+        }
+    }
+
+    /**
      * Possível duplicidade, só como aviso: aluno da consultoria com o mesmo e-mail ({@code alunoId} só para quem pode ver
      * alunos) e outras inscrições ainda em atendimento com o mesmo e-mail ou WhatsApp. Nada é fundido sozinho.
      */
@@ -204,7 +225,8 @@ public final class InscricaoDtos {
                                   /** Plano comercial que a pessoa escolheu na página; o nome é resolvido na hora (nulo se o plano foi apagado). */
                                   UUID planoComercialId, String planoComercialNome,
                                   /** Texto de "Outro" que a pessoa escreveu na página completa (V116); nulo sem ele. */
-                                  String planoOutroTexto) {
+                                  String planoOutroTexto,
+                                  OrigemCadastro origemCadastro) {
     }
 
     /** Contagens no escopo dos filtros (sem a situação). */
@@ -269,7 +291,10 @@ public final class InscricaoDtos {
                                     * inscrição): se o treinador mudar os campos escondidos depois, a ficha antiga segue o formulário atual. Vazio
                                     * sem formulário (inscrição de antes dos formulários) ou com o formulário apagado.
                                     */
-                                   List<CampoDaInscricao> camposOcultos) {
+                                   List<CampoDaInscricao> camposOcultos,
+                                   OrigemCadastro origemCadastro,
+                                   /** Quem cadastrou à mão; nulo nas do link (ou se a pessoa saiu da equipe). */
+                                   String criadaPorNome) {
     }
 
     /**
@@ -432,7 +457,8 @@ public final class InscricaoDtos {
                                      OrigemInformada origemInformada, PropostaExportada proposta,
                                      UUID questionarioVersaoId, JsonNode respostas, String instagram,
                                      /** Texto de "Outro" na escolha do plano (V116): o que a pessoa escreveu é dela. */
-                                     String planoOutroTexto) {
+                                     String planoOutroTexto,
+                                     OrigemCadastro origemCadastro) {
     }
 
     /** Os termos que a consultoria propôs à pessoa (nulo sem proposta). */

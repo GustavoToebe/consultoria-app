@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import { ConfiguracaoDoTreino, resumoDaConfiguracao } from './ConfiguracaoDoTreino';
+import { ConfiguracaoDoTreino } from './ConfiguracaoDoTreino';
 
 /**
  * Configuração do treino no Simples: sem a Metodologia, resumo só do objetivo. Abrir ou não é do `ConfiguracaoDoPlano`
@@ -12,7 +12,7 @@ jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: unknown 
 jest.mock('../../ui/Campo', () => ({ Campo: (p: { rotulo: string }) => require('react').createElement(require('react-native').View, { testID: `campo ${p.rotulo}` }) }));
 jest.mock('../../ui/CampoQueCresce', () => ({ CampoQueCresce: (p: { rotulo: string }) => require('react').createElement(require('react-native').View, { testID: `campo ${p.rotulo}` }) }));
 jest.mock('../plano/ConfiguracaoDoPlano', () => ({
-  ConfiguracaoDoPlano: (p: { aberta: boolean; focar?: string | null; resumo: string; children?: unknown }) => require('react').createElement(require('react-native').View, { testID: 'configuracao', aberta: p.aberta, focar: p.focar, resumo: p.resumo }, p.children),
+  ConfiguracaoDoPlano: (p: { aberta: boolean; focar?: string | null; resumo: { texto: string }[]; children?: unknown }) => require('react').createElement(require('react-native').View, { testID: 'configuracao', aberta: p.aberta, focar: p.focar, resumo: p.resumo }, p.children),
 }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -29,12 +29,14 @@ function montar(simples: boolean, aberta = false) {
   return { bloco, metodologia };
 }
 
+const textos = (chips: { texto: string }[]) => chips.map((c) => c.texto);
+
 describe('ConfiguracaoDoTreino', () => {
   it('Simples: sem Metodologia, resumo só do objetivo; a pendência (aberta + campo) passa adiante', () => {
     const { bloco, metodologia } = montar(true);
     expect(metodologia).toHaveLength(0);
     expect(bloco.props.aberta).toBe(false);
-    expect(bloco.props.resumo).toBe('Objetivo: Hipertrofia');
+    expect(textos(bloco.props.resumo)).toEqual(['Hipertrofia']);
     expect(montar(true, true).bloco.props).toMatchObject({ aberta: true, focar: 'objetivo' });
   });
 
@@ -42,6 +44,6 @@ describe('ConfiguracaoDoTreino', () => {
     const { bloco, metodologia } = montar(false);
     expect(metodologia.length).toBeGreaterThan(0);
     expect(bloco.props.aberta).toBe(false);
-    expect(resumoDaConfiguracao(conteudo as never)).toBe('Objetivo: Hipertrofia · Metodologia: Padrão');
+    expect(textos(bloco.props.resumo)).toEqual(['Hipertrofia', 'Metodologia: Padrão']);
   });
 });

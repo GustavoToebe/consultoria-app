@@ -1,5 +1,5 @@
 import { LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
-import { ABAIXO_DAS_DUAS_COLUNAS, ABAIXO_DAS_TRES_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, acompanhamentoEmDuasPilhas, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, lugarDasRedes, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
+import { ABAIXO_DAS_DUAS_COLUNAS, ABAIXO_DAS_TRES_COLUNAS, abaixoDasColunas, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, formularioEmLinha, larguraMaximaDasColunas, ordemNumaColuna, acompanhamentoEmDuasPilhas, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
 import type { BlocoDaFicha } from './fichaDoAluno';
 
 // ficha: colunas independentes (24/11)
@@ -94,8 +94,8 @@ describe('colunasDaFicha', () => {
         { secoes: ['acompanhamento', 'objetivo'], blocos: ['acessoAoApp'], proporcao: 2 },
       ]);
     }
-    // Na edição o formulário ocupa a aba em linhas, como no perfil completo.
-    expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 3150, VAO, SEM_O_MEIO), 3150, VAO)).toBe('umaLinha');
+    // Na edição o formulário vai em linha, como no perfil completo.
+    expect(formularioEmLinha(colunasDaAbaDados('ultralarga', 3150, VAO, SEM_O_MEIO), 3150, VAO)).toBe(true);
   });
 
   it('sem os Dados na aba, as colunas ficam só com os blocos; a primeira das três, vazia, volta às duas (lesões embaixo)', () => {
@@ -190,30 +190,17 @@ describe('colunasDaFicha', () => {
     expect(acompanhamentoEmDuasPilhas(['frequencia'], 3000, 24)).toBeNull();
     expect(acompanhamentoEmDuasPilhas([], 3000, 24)).toBeNull();
   });
-  it('o formulário dos Dados com o vão no x do da leitura (26/11)', () => {
-    expect(colunasDoFormulario(null, 900, VAO)).toBeNull();
-    // Duas colunas: as proporções da leitura, 3:2.
-    expect(colunasDoFormulario(colunasDaAbaDados('normal', 928, VAO, TODOS), 928, VAO)).toEqual([{ flex: 3 }, { flex: 2 }]);
-    // Três: a esquerda na largura da 1ª coluna da leitura, (largura - 2 vãos) / 3,2; a direita, o resto do teto.
-    const tres = colunasDoFormulario(colunasDaAbaDados('larga', 2270, VAO, TODOS), 2270, VAO);
-    expect(tres?.[0]).toEqual({ largura: expect.closeTo(694.375, 3) });
-    expect(tres?.[1]).toEqual({ flex: 1 });
-    expect(colunasDoFormulario(colunasDaAbaDados('ultralarga', 3150, VAO, TODOS), 3150, VAO)?.[0]).toEqual({ largura: expect.closeTo(969.375, 3) });
-    // Acima de ~3781 a do meio para no teto e a 1ª fica com metade do resto; na soma dos tetos, todas no teto.
-    expect(colunasDoFormulario(colunasDaAbaDados('ultralarga', 4000, VAO, TODOS), 4000, VAO)?.[0]).toEqual({ largura: expect.closeTo((4000 - 2 * VAO - LARGURA_EDITOR_DE_CAMPOS) / 2, 3) });
-    expect(colunasDoFormulario(colunasDaAbaDados('ultralarga', 4248, VAO, TODOS), 4248, VAO)?.[0]).toEqual({ largura: LARGURA_EDITOR_DE_CAMPOS });
+  it('o formulário dos Dados: as proporções da leitura em duas colunas (26/11), metade e metade em três (21/12)', () => {
+    expect(colunasDoFormulario(null)).toBeNull();
+    expect(colunasDoFormulario(colunasDaAbaDados('normal', 928, VAO, TODOS))).toEqual([3, 2]);
+    expect(colunasDoFormulario(colunasDaAbaDados('larga', 2270, VAO, TODOS))).toEqual([1, 1]);
   });
-  it('o formulário de edição em linhas de cartões quando a aba tem as três colunas (08/12)', () => {
-    // Compacta e duas colunas (1280 e 1920): o de sempre.
-    expect(arranjoDoFormulario(null, 700, VAO)).toBe('colunas');
-    expect(arranjoDoFormulario(colunasDaAbaDados('normal', 928, VAO, TODOS), 928, VAO)).toBe('colunas');
-    expect(arranjoDoFormulario(colunasDaAbaDados('larga', 1632, VAO, TODOS), 1632, VAO)).toBe('colunas');
-    // 2560 (~2272 de aba, três colunas): três cartões em cima e dois embaixo.
-    expect(arranjoDoFormulario(colunasDaAbaDados('larga', 2272, VAO, TODOS), 2272, VAO)).toBe('duasLinhas');
-    // 3440 (~3150): os cinco numa linha (cada um com 480 ou mais).
-    expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 2495, VAO, TODOS), 2495, VAO)).toBe('duasLinhas');
-    expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 2496, VAO, TODOS), 2496, VAO)).toBe('umaLinha');
-    expect(arranjoDoFormulario(colunasDaAbaDados('ultralarga', 3150, VAO, TODOS), 3150, VAO)).toBe('umaLinha');
+  it('os quatro cartões do formulário em linha só quando cada um cabe em 720 (21/12): 3440 sim, 2560 não', () => {
+    expect(formularioEmLinha(null, 3150, VAO)).toBe(false);
+    expect(formularioEmLinha(colunasDaAbaDados('larga', 1632, VAO, TODOS), 1632, VAO)).toBe(false);
+    expect(formularioEmLinha(colunasDaAbaDados('larga', 2272, VAO, TODOS), 2272, VAO)).toBe(false);
+    expect(formularioEmLinha(colunasDaAbaDados('ultralarga', 2951, VAO, TODOS), 2951, VAO)).toBe(false);
+    expect(formularioEmLinha(colunasDaAbaDados('ultralarga', 2952, VAO, TODOS), 2952, VAO)).toBe(true);
   });
 
   it('a peça que estica até a base: o último bloco; sem bloco, a última seção que aparece; editando, só bloco (09/12)', () => {
@@ -224,17 +211,5 @@ describe('colunasDaFicha', () => {
     // Sem os dados sensíveis o Objetivo não aparece: estica a seção de antes.
     expect(pecaQueEstica({ secoes: ['acompanhamento', 'objetivo'], blocos: [], proporcao: 1 }, false, (s) => s !== 'objetivo')).toBe('acompanhamento');
     expect(pecaQueEstica({ secoes: ['identificacao'], blocos: [], proporcao: 1 }, true, todas)).toBeNull();
-  });
-
-  it('redes no formulário: com o Contato nas linhas e na ficha com o Objetivo; na segunda no Novo aluno; abaixo sem o Objetivo (09/12)', () => {
-    expect(lugarDasRedes('colunas', true, true)).toBe('contato');
-    // Ficha em duas colunas, sem dado sensível: a segunda seria só o Acompanhamento.
-    expect(lugarDasRedes('colunas', true, false)).toBe('abaixo');
-    // Novo aluno e faixa compacta (colunas que dividem a largura).
-    expect(lugarDasRedes('colunas', false, true)).toBe('segunda');
-    expect(lugarDasRedes('colunas', false, false)).toBe('segunda');
-    // Aba em três colunas: linhas de cartões.
-    expect(lugarDasRedes('duasLinhas', true, false)).toBe('contato');
-    expect(lugarDasRedes('umaLinha', true, true)).toBe('contato');
   });
 });

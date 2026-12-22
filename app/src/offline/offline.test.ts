@@ -8,7 +8,7 @@ import { chavePrimeirosPassos } from '../dominio/primeirosPassos';
 import { emMemoria } from './armazenamento';
 import { fabricaNode, type FabricaDeTeste } from './bancoNode.apoioTeste';
 import { CHAVE_FILAS_RETIDAS, registrarFilaRetida, varrerFilasRetidas } from './filasRetidas';
-import { VERSAO_ESQUEMA } from './banco';
+import { prepararEsquema, VERSAO_ESQUEMA } from './banco';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 import { RepositorioSqlite } from './repositorioSqlite';
@@ -1289,7 +1289,7 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(12);
+    expect(VERSAO_ESQUEMA).toBe(13);
   });
 
   it('esquema 8 antigo: a tabela da marcação por alimento é refeita e a área do aluno abre', async () => {
@@ -2272,6 +2272,21 @@ describe('água do dia no SQLite', () => {
     expect(await repo.listarAgua()).toEqual([]);
     const agua = await repo.registrarAgua({ data: '2026-10-07', aguaMl: 250 });
     expect((await repo.listarAgua()).map((r) => r.id)).toEqual([agua.id]);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
+  });
+
+  it('esquema 12 → 13: o registro ganha a coluna da montagem; o banco de antes dela abre sem perder a fila', async () => {
+    const fabrica = fabricaNode();
+    const antigo = fabrica.banco('treinos-u12.db');
+    await prepararEsquema(antigo);
+    await antigo.executar(`
+      alter table registro drop column montagem;
+      insert into kv values ('marca', '1');
+      pragma user_version = 12;
+    `);
+    await prepararEsquema(antigo);
+    expect((await antigo.todos<{ name: string }>('pragma table_info(registro)')).map((c) => c.name)).toContain('montagem');
+    expect(await antigo.primeiro('select valor from kv where chave = ?', ['marca'])).toEqual({ valor: '1' });
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 

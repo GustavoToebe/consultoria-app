@@ -2,10 +2,10 @@
 import type { ReactNode } from 'react';
 import { Pressable } from 'react-native';
 
-import type { AlunoDetalhe, AlunoRequest } from '../api/tipos';
+import type { AlunoDetalhe, AlunoRequest, TagDeAluno } from '../api/tipos';
 import type { RedeSocialDoAluno, ValoresDasRedes } from '../dominio/redesSociais';
 import { GuardaDeSaida, useSaidaGuardada } from '../ui/GuardaDeSaida';
-import { FormAluno } from './FormAluno';
+import { ErroDepoisDosDados, FormAluno, type MudancasDoAcompanhamento } from './FormAluno';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), setParams: jest.fn() },
@@ -55,7 +55,11 @@ jest.mock('../ui/Campos', () => ({
 }));
 jest.mock('../ui/Estados', () => ({ MensagemErro: () => null }));
 // Rótulo com o ⓘ e os selos (lotes E e F): só o texto, como o `Texto` acima.
-jest.mock('../ui/RotuloDoCampo', () => ({ RotuloDoCampo: () => null, SeloDePrivacidade: () => null, SeloDaHora: () => null }));
+jest.mock('../ui/RotuloDoCampo', () => ({ RotuloDoCampo: () => null, SeloDePrivacidade: () => null }));
+// O questionário e as tags (testados no e2e): guardam as props para o teste escolher.
+const mockAcompanhamento: { questionario?: { valor: string | null; aoMudar: (id: string | null) => void }; tags?: { valor: readonly TagDeAluno[]; aoMudar: (t: TagDeAluno[]) => void } } = {};
+jest.mock('./questionarios/SeletorDeQuestionario', () => ({ SeletorDeQuestionario: (p: NonNullable<typeof mockAcompanhamento.questionario>) => { mockAcompanhamento.questionario = p; return null; } }));
+jest.mock('./tags/CampoDeTags', () => ({ CampoDeTags: (p: NonNullable<typeof mockAcompanhamento.tags>) => { mockAcompanhamento.tags = p; return null; } }));
 jest.mock('../ui/Botao', () => ({
   Botao: ({ rotulo, aoTocar, desabilitado }: { rotulo: string; aoTocar: () => void; desabilitado?: boolean }) =>
     require('react').createElement(require('react-native').Pressable, {
@@ -65,7 +69,7 @@ jest.mock('../ui/Botao', () => ({
     }),
 }));
 jest.mock('../ui/Escolha', () => ({
-  Escolha: ({ rotulo, opcoes, valor, aoMudar }: { rotulo: string; opcoes: { valor: string; rotulo: string }[]; valor: string; aoMudar: (valor: string) => void }) =>
+  Escolha: ({ rotulo = 'Escolha', opcoes, valor, aoMudar }: { rotulo?: string; opcoes: { valor: string; rotulo: string }[]; valor: string; aoMudar: (valor: string) => void }) =>
     require('react').createElement(require('react-native').View, { accessibilityLabel: rotulo },
       opcoes.map((opcao) => require('react').createElement(require('react-native').Pressable, {
         key: `${rotulo}-${opcao.valor}`,
@@ -137,27 +141,31 @@ function escolhida(raiz: import('react-test-renderer').ReactTestRenderer, rotulo
 async function montar(inicial?: AlunoDetalhe) {
   saiu = false;
   const aoSalvar = jest.fn((_dados: AlunoRequest) => Promise.resolve());
+  const mudancas = jest.fn((_m: MudancasDoAcompanhamento) => undefined);
   let raiz!: import('react-test-renderer').ReactTestRenderer;
   await Renderer.act(async () => {
     raiz = Renderer.create(
       <GuardaDeSaida>
-        <FormAluno inicial={inicial} rotuloSalvar={inicial ? 'Salvar' : 'Cadastrar'} aoSalvar={aoSalvar} />
+        <FormAluno inicial={inicial} rotuloSalvar={inicial ? 'Salvar' : 'Cadastrar'} comTags={!!inicial} questionarios={inicial ? ({} as never) : undefined}
+          aoSalvar={(dados, m) => { mudancas(m); return aoSalvar(dados); }} />
         <Sonda />
       </GuardaDeSaida>,
     );
   });
-  return { raiz, aoSalvar };
+  return { raiz, aoSalvar, mudancas };
 }
 
 describe('FormAluno responsável', () => {
-  it('editar aluno sem responsável e salvar sem mexer manda null e não marca alteração', async () => {
+  it('editar aluno sem responsável não marca alteração (o Salvar fica desabilitado) e mudar outro campo manda null', async () => {
     const { raiz, aoSalvar } = await montar(aluno());
 
     expect(escolhida(raiz, 'Sem responsável')).toBe(true);
     tocar(raiz, 'Sair da edição');
     expect(saiu).toBe(true);
     expect(raiz.root.findAll((n) => n.props.accessibilityLabel === 'Sair sem salvar?')).toHaveLength(0);
+    expect(alvoDe(raiz, 'Salvar').props.accessibilityState).toEqual({ disabled: true });
 
+    tocar(raiz, 'Objetivo (opcional)');
     await tocarEEsperar(raiz, 'Salvar');
     expect(aoSalvar).toHaveBeenCalledWith(expect.objectContaining({ responsavelId: null }));
     await Renderer.act(async () => { raiz.unmount(); });
@@ -187,6 +195,7 @@ describe('FormAluno responsável', () => {
 describe('FormAluno data de nascimento', () => {
   it('salvar outro campo reenvia a data que já estava, sem apagar', async () => {
     const { raiz, aoSalvar } = await montar(aluno({ dataNascimento: '2001-03-09' }));
+    tocar(raiz, 'Objetivo (opcional)');
     await tocarEEsperar(raiz, 'Salvar');
     expect(aoSalvar).toHaveBeenCalledWith(expect.objectContaining({ dataNascimento: '2001-03-09' }));
     await Renderer.act(async () => { raiz.unmount(); });
@@ -194,6 +203,7 @@ describe('FormAluno data de nascimento', () => {
 
   it('sem data antes e sem digitar manda null (não mexe); apagar a que havia manda texto vazio', async () => {
     const semData = await montar(aluno());
+    tocar(semData.raiz, 'Objetivo (opcional)');
     await tocarEEsperar(semData.raiz, 'Salvar');
     expect(semData.aoSalvar).toHaveBeenCalledWith(expect.objectContaining({ dataNascimento: null }));
     await Renderer.act(async () => { semData.raiz.unmount(); });
@@ -209,6 +219,7 @@ describe('FormAluno data de nascimento', () => {
     const { ErroApi } = require('@plataforma/web') as typeof import('@plataforma/web');
     const { raiz, aoSalvar } = await montar(aluno({ dataNascimento: '2001-03-09' }));
     aoSalvar.mockImplementationOnce(() => Promise.reject(new ErroApi(422, 'ALUNO_INVALIDO', 'Confira os dados.', [{ field: 'dataNascimento', message: 'Data fora do intervalo permitido.' }])));
+    tocar(raiz, 'Objetivo (opcional)');
     await tocarEEsperar(raiz, 'Salvar');
     expect(alvoDe(raiz, 'Data de nascimento (opcional)').props.accessibilityHint).toBe('Data fora do intervalo permitido.');
     await Renderer.act(async () => { raiz.unmount(); });
@@ -222,7 +233,7 @@ describe('FormAluno redes sociais', () => {
   };
   const mudarRedes = (valores: ValoresDasRedes<RedeSocialDoAluno>) => Renderer.act(() => { redes().aoMudar(valores); });
 
-  it('abre só com as redes preenchidas (o @ no Instagram), as seis permitidas, e salvar sem mexer não manda rede nem marca alteração', async () => {
+  it('abre só com as redes preenchidas (o @ no Instagram), as seis permitidas, e salvar sem mexer nelas não manda rede nem marca alteração', async () => {
     const { raiz, aoSalvar } = await montar(aluno({ instagram: 'ana.amostra', tiktok: null, youtube: 'https://www.youtube.com/@ana' }));
     expect(redes().redesPermitidas).toEqual(['instagram', 'tiktok', 'youtube', 'facebook', 'linkedin', 'telegram']);
     expect(redes().valores).toEqual({ instagram: '@ana.amostra', youtube: 'https://www.youtube.com/@ana' });
@@ -230,6 +241,7 @@ describe('FormAluno redes sociais', () => {
     mudarRedes({ ...redes().valores, telegram: '' });
     tocar(raiz, 'Sair da edição');
     expect(saiu).toBe(true);
+    tocar(raiz, 'Objetivo (opcional)');
     await tocarEEsperar(raiz, 'Salvar');
     const enviado = aoSalvar.mock.calls[0][0];
     for (const rede of ['instagram', 'tiktok', 'youtube', 'facebook', 'linkedin', 'telegram'] as const) expect(enviado).not.toHaveProperty(rede);
@@ -279,6 +291,44 @@ describe('FormAluno redes sociais', () => {
     mudarRedes({ youtube: 'https://exemplo.com/ana' });
     await tocarEEsperar(raiz, 'Salvar');
     expect(redes().erros?.youtube).toBe('Use um link do YouTube.');
+    await Renderer.act(async () => { raiz.unmount(); });
+  });
+});
+
+describe('FormAluno questionário e tags (21/12: entram no Salvar)', () => {
+  const tag = (id: string): TagDeAluno => ({ id, nome: `Tag ${id}`, cor: '#2B6CD0' });
+  const escolherQuestionario = (id: string | null) => Renderer.act(() => { mockAcompanhamento.questionario?.aoMudar(id); });
+  const mudarTags = (tags: TagDeAluno[]) => Renderer.act(() => { mockAcompanhamento.tags?.aoMudar(tags); });
+
+  it('mudar os dois marca alteração e o Salvar manda só o que mudou; sair antes pergunta e nada é gravado', async () => {
+    const { raiz, aoSalvar, mudancas } = await montar(aluno({ questionarioId: 'q1', tags: [tag('a'), tag('b')] }));
+    escolherQuestionario(null);
+    mudarTags([tag('b')]);
+    tocar(raiz, 'Sair da edição');
+    expect(saiu).toBe(false);
+    expect(aoSalvar).not.toHaveBeenCalled();
+    await tocarEEsperar(raiz, 'Salvar');
+    expect(mudancas).toHaveBeenCalledWith({ questionarioId: null, tags: [tag('b')] });
+    await Renderer.act(async () => { raiz.unmount(); });
+  });
+
+  it('tirar uma tag e pôr de volta não é alteração; mudar só um dado não manda nenhum dos dois', async () => {
+    const { raiz, mudancas } = await montar(aluno({ questionarioId: 'q1', tags: [tag('a'), tag('b')] }));
+    mudarTags([tag('b'), tag('a')]);
+    expect(alvoDe(raiz, 'Salvar').props.accessibilityState).toEqual({ disabled: true });
+    tocar(raiz, 'Objetivo (opcional)');
+    await tocarEEsperar(raiz, 'Salvar');
+    expect(mudancas).toHaveBeenCalledWith({});
+    await Renderer.act(async () => { raiz.unmount(); });
+  });
+
+  it('gravou os dados e a tag falhou: mesmo com a tag de volta, ainda há o que salvar', async () => {
+    const { raiz, aoSalvar } = await montar(aluno({ tags: [tag('a')] }));
+    aoSalvar.mockImplementationOnce(() => Promise.reject(new ErroDepoisDosDados('Os dados foram salvos, mas as tags não.')));
+    mudarTags([]);
+    await tocarEEsperar(raiz, 'Salvar');
+    mudarTags([tag('a')]);
+    expect(alvoDe(raiz, 'Salvar').props.accessibilityState).toEqual({ disabled: false });
     await Renderer.act(async () => { raiz.unmount(); });
   });
 });

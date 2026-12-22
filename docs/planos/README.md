@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Editar aluno](editar-aluno-21-12.md) · Em andamento (feito no código; falta CI e publicação). Rótulos alinhados, tags e questionário no Salvar, redes numa faixa embaixo das duas colunas.
 - [Agenda: etapa visual](agenda-visual-22-12.md) · Em andamento (branch `agenda-etapa2-22-12`). Dia em duas áreas, "+N" e agrupamento de atualizações, intensidade no Ano, hoje no círculo, horário de trabalho na grade e lateral com um mini calendário.
 - [Agenda: uso rápido](agenda-uso-rapido-22-12.md) · Em andamento (branch `agenda-etapa3-22-12`). Criação rápida, arrastar e esticar com "Avisar o aluno?" e "Desfazer", ações no balão, Lista contínua, busca, conflito que só avisa, tipo do compromisso (V210 provisória) e atalhos.
 - [Arraste igual nos três editores](arraste-dos-editores-22-12.md) · Em andamento (falta conferir no aparelho e decidir a ordem por dia fixo no app do aluno). Alça, teclado e "Mover para…" em Treino, Dieta e Mobilidade.
@@ -25,7 +26,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Ajustes e acabamento da lista de 21/12](ajustes-e-acabamento-21-12.md) · Planejando. Busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil, auditoria.
 - [Trazer conteúdo pronto nos editores](trazer-pronto-22-12.md) · Em andamento (treino e dieta prontos; falta a mobilidade e duas decisões sobre a guarda e a IA do arquivo).
 - [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
-- [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Planejando.
+- [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Em andamento. No código (#426); seletor de cor do tipo desligado até a OTA tolerante (22/12).
 - [Água: meta definida pelo treinador, sem dieta](agua-meta-do-treinador-21-12.md) · Planejando.
 - [App do aluno: tela Acesso pausado](acesso-pausado-do-aluno-21-12.md) · Planejando.
 - [Exames de sangue](exames-de-sangue-21-12.md) · Em execução (passos 1 a 5 na branch `exames-21-12`, CI pendente; 6 bloqueado pela Central de notificações, 7 após o lançamento). Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
@@ -132,6 +133,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
 | Financeiro › Cobranças: o topo de filtros numa linha, com mês, situação com contagem e Exportar CSV do filtrado (pedido do Gustavo, 21/12) | [cobrancas-topo-21-12.md](cobrancas-topo-21-12.md) | branch `cobrancas-topo-21-12` | Em andamento | 21/12/2026 |
+| Interessados, mini CRM v2 (21/12): cadastro manual, velocidade no atendimento, leads esfriando e lote, indicadores, retornos na Agenda e link de pagamento pré-aceite | [interessados-crm-v2-21-12.md](interessados-crm-v2-21-12.md) | branches `interessados-manual-22-12` e `interessados-lote2-22-12` | Lotes 1 e 2 implementados (2 sem commit); lotes 3 a 5 a fazer | 22/12/2026 |
 | Arrastar o que faltava: sessões do treino (pedido do Saraiva), seções da mobilidade, variações da dieta e refeições no editor empilhado (21/12) | [arrastar-sessoes-do-treino.md](arrastar-sessoes-do-treino.md) | branch `claude/fervent-carson-w2fhii` | Concluída (PR) | 21/12/2026 |
 | Planos comerciais: lista em tabela (equivalente mensal, inscrição, link, ⋯) e modal Novo/Editar em duas colunas com a prévia da inscrição (pedido do Gustavo, 15/12) | [planos-comerciais-redesenho-15-12.md](planos-comerciais-redesenho-15-12.md) | main (PR) | Concluída | 15/12/2026 |
 | Importação assistida (15/12): a situação do aluno é lida do documento e a palavra desconhecida vira dúvida (Ativo · Inativo), sem padrão silencioso | [importacao-assistida-situacao-15-12.md](importacao-assistida-situacao-15-12.md) | branch `fix/assistida-situacao-duvida` | Concluído (PR #335, merge d6d12d44, deploy 49542834450) | 15/12/2026 |

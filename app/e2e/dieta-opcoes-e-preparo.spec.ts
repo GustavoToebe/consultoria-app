@@ -394,7 +394,7 @@ for (const [largura, escuro] of [[390, false], [390, true], [1280, false]] as co
 
 /**
  * 30/11: "Água por dia" voltou à "Configuração do plano" (é configuração, não total), que nasce recolhida; o resumo da
- * linha fechada mostra a água ("Água —"), para o treinador achá-la sem abrir. Aberta, o campo salva no rascunho.
+ * linha fechada mostra a água num chip (22/12), quando há. Aberta, o campo salva no rascunho.
  */
 for (const largura of [390, 1280]) {
   test(`treinador: água por dia no resumo da Configuração do plano, no campo dela e salva no rascunho (${largura}px)`, async ({ page }) => {
@@ -415,13 +415,16 @@ for (const largura of [390, 1280]) {
     await expect(total).toBeVisible();
     // A configuração do plano está fechada: sem campos, com a água no resumo.
     await expect(page.getByLabel('Objetivo (opcional)')).toHaveCount(0);
-    const agua = page.getByLabel('Água por dia, em litros (opcional)');
+    const agua = page.getByLabel('Água por dia (opcional), em litros');
     await expect(agua).toHaveCount(0);
-    await expect(page.getByText('Mesma dieta todos os dias · Água —', { exact: true })).toBeVisible();
+    // Sem água, o resumo em chips (22/12) não fala dela.
+    const chips = page.getByTestId('resumo-da-configuracao');
+    await expect(chips).toHaveText('TudoMesma dieta todos os dias');
     await page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true }).click();
     await expect(agua).toBeVisible();
     await agua.fill('2,5');
-    await expect(page.getByText('Mesma dieta todos os dias · Água 2,5 L', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Configuração do plano, expandido', exact: true }).click();
+    await expect(chips.getByRole('img', { name: 'Água por dia: 2,5 L', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Salvar rascunho' }).click();
     await expect.poll(() => pedidos.filter((p) => p.metodo === 'PUT' && p.caminho.endsWith('/rascunho')).length).toBe(1);
     const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho.endsWith('/rascunho'));

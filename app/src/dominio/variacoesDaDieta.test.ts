@@ -2,8 +2,8 @@ import type { ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
 import { normalizarDieta } from './dieta';
 import { localizar, uidsComProblema } from './caminhos';
 import {
-  alternarDia, criarVariacoes, DIAS_DA_SEMANA, diaDeHojeEmBrasilia, diasSemVariacao, dividirPorDia, duplicarVariacao, excluirVariacao,
-  LIMITE_DE_VARIACOES, moverVariacao, mudarRefeicoesDaSecao, novaVariacao, numeroDaVariacaoNoDia, refeicoesDaSecao, refeicoesDoDia, renomearVariacao, ROTULO_MAXIMO,
+  criarVariacoes, diaDeHojeEmBrasilia, diasSemVariacao, dividirPorDia, duplicarVariacao, excluirVariacao,
+  LIMITE_DE_VARIACOES, moverVariacao, mudarRefeicoesDaSecao, novaVariacao, passarDia, herdeiraDosDias, refeicoesDaSecao, refeicoesDoDia, renomearVariacao, ROTULO_MAXIMO,
   secoesDaDieta, soAVariacao, textoDosDiasCurtos, totalDaSemana, usarEmTodosOsDias, variacaoAberta, variacaoDoDia, variacaoMostrada,
 } from './variacoesDaDieta';
 
@@ -81,27 +81,26 @@ describe('qual variação vale em cada dia', () => {
   });
 });
 
-describe('alternarDia', () => {
-  it('marcar o dia tira o dia da outra variação; desmarcar só tira', () => {
-    const c = alternarDia(duas(), 'zero', 1);
+describe('passarDia', () => {
+  it('o dia sai da outra variação e entra nesta; passar de volta desfaz; nenhum dia fica sem variação', () => {
+    const c = passarDia(duas(), 'zero', 1);
     expect(c.variacoes[0].dias).toEqual([3, 5, 7]);
     expect(c.variacoes[1].dias).toEqual([1, 2, 4, 6]);
-    expect(alternarDia(c, 'zero', 1).variacoes.map((v) => v.dias)).toEqual([[3, 5, 7], [2, 4, 6]]);
+    expect(diasSemVariacao(c)).toEqual([]);
+    expect(passarDia(c, 'alto', 1).variacoes.map((v) => v.dias)).toEqual(duas().variacoes.map((v) => v.dias));
   });
 
-  it('uid desconhecido ou dia fora de 1 a 7 não muda nada', () => {
+  it('o dia que já é dela, uid desconhecido ou dia fora de 1 a 7 não muda nada', () => {
     const c = duas();
-    expect(alternarDia(c, 'nao-existe', 1)).toBe(c);
-    expect(alternarDia(c, 'zero', 0)).toBe(c);
-    expect(alternarDia(c, 'zero', 8)).toBe(c);
-    expect(alternarDia(c, 'zero', 1.5)).toBe(c);
+    expect(passarDia(c, 'alto', 1)).toBe(c);
+    expect(passarDia(c, 'nao-existe', 1)).toBe(c);
+    for (const dia of [0, 8, 1.5]) expect(passarDia(c, 'zero', dia)).toBe(c);
   });
 
-  it('não repete dia dentro da variação (nunca)', () => {
-    let c = duas();
-    for (const dia of [1, 1, 3, 3, 3]) c = alternarDia(c, 'zero', dia);
-    const todos = c.variacoes.flatMap((v) => v.dias);
-    expect(new Set(todos).size).toBe(todos.length);
+  it('reordenar as variações não muda os dias de nenhuma', () => {
+    const c = duas();
+    const movida = moverVariacao(c, 0, 1);
+    for (const v of c.variacoes) expect(movida.variacoes.find((x) => x.uid === v.uid)?.dias).toEqual(v.dias);
   });
 });
 
@@ -198,13 +197,15 @@ describe('editor: criar, renomear, excluir e voltar à dieta sem variação', ()
     expect(dividirPorDia(c)).toBe(c);
   });
 
-  it('renomear corta no limite; excluir deixa os dias dela sem variação e nunca tira a última', () => {
+  it('renomear corta no limite; excluir passa os dias dela à primeira das outras e nunca tira a última', () => {
     const c = duas();
     expect(renomearVariacao(c, 'zero', 'x'.repeat(ROTULO_MAXIMO + 5)).variacoes[1].rotulo).toHaveLength(ROTULO_MAXIMO);
     expect(renomearVariacao(c, 'sumiu', 'Outro')).toBe(c);
     const sem = excluirVariacao(c, 'zero');
     expect(sem.variacoes.map((v) => v.uid)).toEqual(['alto']);
-    expect(diasSemVariacao(sem)).toEqual([2, 4, 6]);
+    expect(sem.variacoes[0].dias).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(herdeiraDosDias(c, 'alto')?.uid).toBe('zero');
+    expect(herdeiraDosDias(sem, 'alto')).toBeNull();
     expect(excluirVariacao(sem, 'alto')).toBe(sem);
   });
 
@@ -222,11 +223,11 @@ describe('editor: criar, renomear, excluir e voltar à dieta sem variação', ()
     expect(textoDosDiasCurtos([])).toBe('Nenhum dia');
   });
 
-  it('número da variação de cada dia (a da faixa da semana); dia descoberto, nulo', () => {
-    const c = excluirVariacao(duas(), 'alto');
-    expect(DIAS_DA_SEMANA.map((d) => numeroDaVariacaoNoDia(duas(), d))).toEqual([1, 2, 1, 2, 1, 2, 1]);
-    expect(numeroDaVariacaoNoDia(c, 1)).toBeNull();
-    expect(numeroDaVariacaoNoDia(c, 2)).toBe(1);
+  it('três ou mais dias seguidos viram faixa; dois, não', () => {
+    expect(textoDosDiasCurtos([3, 4, 5])).toBe('Qua a Sex');
+    expect(textoDosDiasCurtos([1, 2, 6, 7])).toBe('Seg, Ter, Sáb e Dom');
+    expect(textoDosDiasCurtos([6, 1, 3, 4, 5])).toBe('Seg e Qua a Sáb');
+    expect(textoDosDiasCurtos([1, 2, 3, 4, 5, 6, 7])).toBe('Seg a Dom');
   });
 
   it('nova variação: vazia no fim, com o primeiro "Variação N" livre; no limite ou sem variações, igual', () => {

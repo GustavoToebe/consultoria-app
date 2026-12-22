@@ -3,10 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao, VariacaoDaDieta, VersaoDetalhe } from '../src/api/tipos';
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } from './aluno';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 /**
  * Dieta por dia da semana (passos 3 e 4 do plano `dieta-por-dia-da-semana`; abas e faixa da semana em 25/11): no editor,
- * as abas das variações e a faixa da semana da aberta (o número da variação de cada dia; marcar tira da outra), duplicar,
- * nova variação, excluir com confirmação, criar a partir da dieta sem variação e voltar; no aluno, a dieta abre na
+ * as abas das variações e a faixa dos dias (o nome da variação de cada um; tocar passa o dia para a aberta), duplicar,
+ * nova variação, excluir com confirmação (tudo no ⋯ da aba desde 22/12), criar a partir da dieta sem variação e voltar; no aluno, a dieta abre na
  * variação de hoje (relógio em segunda-feira, 19/10/2026, Brasília) com troca à mão, o Início conta as refeições de hoje e
  * a prévia do rascunho com segunda descoberta avisa. Só dados fictícios.
  */
@@ -60,11 +61,15 @@ async function abrirEditor(page: Page, rascunho: ConteudoDieta | 'erro', extra: 
   return api;
 }
 
-/**
- * Nome, dias, duplicar, excluir, "Criar variação por dia" e a água moram na "Configuração do plano" (30/11), que nasce
- * recolhida com o resumo à vista; as abas e o aviso dos dias ficam fora.
- */
+/** A água e a leitura dos dias moram na "Configuração do plano", que nasce recolhida; as variações mudam só nas abas (22/12). */
 const abrirConfiguracao = (page: Page) => page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true }).click();
+const faixa = (page: Page) => page.getByRole('group', { name: 'Dias da semana e a variação de cada um' });
+const menuDa = async (page: Page, nome: string, acao: string) => {
+  await page.getByRole('button', { name: `Mais ações da variação ${nome}`, exact: true }).click();
+  await page.getByRole('dialog', { name: nome, exact: true }).getByRole('button', { name: new RegExp(`^${acao}`) }).click();
+};
+/** O último aviso rápido (os de antes podem ainda estar à vista). */
+const desfazer = (page: Page) => page.getByRole('button', { name: 'Desfazer', exact: true }).last().click();
 
 /** O conteúdo do último "Salvar rascunho". */
 async function salvarERetornar(page: Page, pedidos: { metodo: string; caminho: string; corpo: unknown }[]): Promise<ConteudoDieta> {
@@ -91,33 +96,29 @@ for (const largura of [390, 1280]) {
     await abas.getByRole('tab', { name: /^Descanso,/ }).click();
     await expect(page.getByRole('heading', { name: 'Total do dia · Descanso' })).toBeVisible();
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
-    await abrirConfiguracao(page);
-    await expect(page.getByRole('textbox', { name: 'Nome da variação' })).toHaveValue('Descanso');
 
-    // Segunda está no "Dia de treino": marcar aqui tira de lá.
-    const segunda = page.getByRole('checkbox', { name: /^Segunda, está em Dia de treino/ });
-    await expect(segunda).toHaveAttribute('aria-checked', 'false');
-    await segunda.click();
-    await expect(page.getByRole('checkbox', { name: /^Segunda$/ })).toHaveAttribute('aria-checked', 'true');
+    // Segunda está no "Dia de treino": tocar aqui tira de lá.
+    await faixa(page).getByRole('button', { name: 'Segunda: Dia de treino' }).click();
+    await expect(faixa(page).getByRole('button', { name: 'Segunda: Descanso' })).toHaveAttribute('aria-pressed', 'true');
     await expect(abas.getByRole('tab', { name: /^Dia de treino, Qua e Sex/ })).toBeVisible();
 
-    // Duplicar: a cópia abre, sem dia marcado, e o aviso diz o que falta para publicar.
-    await page.getByRole('button', { name: 'Duplicar a variação Descanso' }).click();
+    // Duplicar (no ⋯ da aba, 22/12): a cópia abre, sem dia marcado, e o aviso diz o que falta para publicar.
+    await menuDa(page, 'Descanso', 'Duplicar');
     await expect(abas.getByRole('tab')).toHaveCount(3);
-    await expect(abas.getByRole('tab', { name: /^Descanso \(cópia\), Nenhum dia/ })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText('Sem dia marcado: Descanso (cópia).')).toBeVisible();
+    await expect(abas.getByRole('tab', { name: /^Descanso \(cópia\), Sem dias/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('Descanso (cópia) ainda não tem dia.', { exact: false })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`editor-duplicada-${largura}.png`), fullPage: true });
-    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+    await desfazer(page);
     await expect(abas.getByRole('tab')).toHaveCount(2);
-    // A cópia sumiu: o editor cai na primeira variação; volta ao Descanso.
-    await abas.getByRole('tab', { name: /^Descanso,/ }).click();
 
-    // Nome vazio: erro ao sair do campo.
-    const nome = page.getByRole('textbox', { name: 'Nome da variação' });
-    await nome.fill('');
-    await nome.blur();
-    await expect(page.getByText(/Dê um nome à variação/)).toBeVisible();
-    await nome.fill('Fim de semana');
+    // Nome vazio não grava: fica o de antes.
+    await menuDa(page, 'Descanso', 'Renomear');
+    await page.getByRole('textbox', { name: 'Nome da variação' }).fill('');
+    await page.getByRole('textbox', { name: 'Nome da variação' }).press('Enter');
+    await expect(abas.getByRole('tab', { name: /^Descanso,/ })).toBeVisible();
+    await menuDa(page, 'Descanso', 'Renomear');
+    await page.getByRole('textbox', { name: 'Nome da variação' }).fill('Fim de semana');
+    await page.getByRole('textbox', { name: 'Nome da variação' }).press('Enter');
 
     const salvo = await salvarERetornar(page, pedidos);
     expect(salvo.refeicoes).toEqual([]);
@@ -126,73 +127,45 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`editor: abas, faixa da semana com o número de cada dia, contador, dica, nova variação e excluir (${largura}px)`, async ({ page }) => {
+  test(`editor: abas, faixa com o nome em cada dia, nova variação e excluir (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     const { pedidos, naoTratadas, errosDaPagina } = await abrirEditor(page, COM_VARIACOES);
     const abas = page.getByRole('tablist', { name: 'Variações da dieta' });
-    await expect(abas.getByRole('tab', { name: /^Dia de treino, Seg, Qua e Sex$/ })).toContainText('Dia de treino· Seg, Qua e Sex');
-    await expect(abas.getByRole('tab', { name: /^Descanso, Ter, Qui, Sáb e Dom$/ })).toContainText('2');
-    await expect(page.getByText('2 variações por dia · Água —', { exact: true })).toBeVisible();
-    await abrirConfiguracao(page);
+    await expect(abas.getByRole('tab', { name: 'Dia de treino, Seg, Qua e Sex, 1.100 kcal' })).toContainText('Seg, Qua e Sex · 1.100 kcal');
+    await expect(abas.getByRole('tab', { name: 'Descanso, Ter, Qui, Sáb e Dom, 500 kcal' })).toContainText('2');
+    await expect(page.getByTestId('resumo-da-configuracao')).toHaveText('Tudo2 variações por dia');
 
-    // Faixa: os dias da aberta (1) marcados com o número dela; os outros com o número da outra (2).
-    const faixa = page.getByRole('group', { name: 'Dias da variação Dia de treino' });
-    const dias = faixa.getByRole('checkbox');
-    await expect(dias).toHaveCount(7);
-    await expect(dias).toHaveText(['Seg1', 'Ter2', 'Qua1', 'Qui2', 'Sex1', 'Sáb2', 'Dom2']);
-    await expect(faixa.getByRole('checkbox', { checked: true })).toHaveCount(3);
-    // Sete numa linha também em 390, cada um com pelo menos 44 px.
-    const caixas = await dias.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ y: Math.round(r.y), w: r.width, h: r.height })));
-    expect(new Set(caixas.map((c) => c.y)).size).toBe(1);
-    for (const c of caixas) { expect(c.w).toBeGreaterThanOrEqual(44); expect(c.h).toBeGreaterThanOrEqual(44); }
+    // Cada dia com o nome da variação dele (22/12, no lugar do número); os da aberta, pressionados.
+    const dias = faixa(page).getByRole('button');
+    await expect(dias).toHaveText(['SegDia de treino', 'TerDescanso', 'QuaDia de treino', 'QuiDescanso', 'SexDia de treino', 'SábDescanso', 'DomDescanso']);
+    await expect(faixa(page).getByRole('button', { pressed: true })).toHaveCount(3);
 
-    // Tocar num dia da outra passa o dia para a aberta (e o número muda para 1).
-    await faixa.getByRole('checkbox', { name: 'Terça, está em Descanso' }).click();
-    await expect(faixa.getByRole('checkbox', { name: 'Terça' })).toHaveAttribute('aria-checked', 'true');
-    await expect(dias.nth(1)).toHaveText('Ter1');
-    await expect(abas.getByRole('tab', { name: /^Descanso, Qui, Sáb e Dom$/ })).toBeVisible();
-
-    // Contador no lugar da frase de limite.
-    await expect(page.getByText('13/40', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Até 40 caracteres/)).toHaveCount(0);
-    await page.getByRole('textbox', { name: 'Nome da variação' }).fill('');
-    await expect(page.getByText('0/40', { exact: true })).toBeVisible();
-    await page.getByRole('textbox', { name: 'Nome da variação' }).fill('Treino');
-
-    // A frase da regra virou a dica do ⓘ.
-    // (o texto também mora, oculto, na descrição acessível do ⓘ: conta só o que está à vista)
-    const dica = page.getByText('Marcar um dia o tira da outra variação.').filter({ visible: true });
-    const info = page.getByRole('button', { name: 'Sobre dias desta variação' });
-    await expect(dica).toHaveCount(0);
-    await expect(info).toHaveAccessibleDescription('Marcar um dia o tira da outra variação.');
-    await info.hover();
-    await expect(dica).toHaveCount(1);
-    await page.keyboard.press('Escape');
-    await expect(dica).toHaveCount(0);
+    await faixa(page).getByRole('button', { name: 'Terça: Descanso' }).click();
+    await expect(dias.nth(1)).toHaveText('TerDia de treino');
+    await expect(abas.getByRole('tab', { name: /^Descanso, Qui, Sáb e Dom,/ })).toBeVisible();
 
     // "+ Nova variação": vazia, aberta, sem dia e sem refeição.
     await page.getByRole('button', { name: 'Nova variação' }).click();
-    await expect(abas.getByRole('tab', { name: /^Variação 3, Nenhum dia$/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(abas.getByRole('tab', { name: /^Variação 3, Sem dias/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)0 refeiç/ })).toBeVisible();
-    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+    await desfazer(page);
     await expect(abas.getByRole('tab')).toHaveCount(2);
 
-    // Excluir pede confirmação; cancelar não muda nada; confirmar exclui com Desfazer.
-    await abas.getByRole('tab', { name: /^Descanso,/ }).click();
-    await page.getByRole('button', { name: 'Excluir a variação Descanso' }).click();
-    const painel = page.getByRole('alertdialog', { name: 'Excluir a variação “Descanso”?' });
-    await expect(painel).toContainText('Qui, Sáb e Dom ficam sem dieta');
+    // Excluir pede confirmação e diz para quem vão os dias; cancelar não muda nada.
+    await menuDa(page, 'Descanso', 'Excluir');
+    const painel = page.getByRole('alertdialog', { name: 'Excluir “Descanso”?' });
+    await expect(painel).toContainText('Os dias dela (Qui, Sáb e Dom) passam para “Dia de treino”.');
     await painel.getByRole('button', { name: 'Cancelar' }).click();
     await expect(abas.getByRole('tab')).toHaveCount(2);
-    await page.getByRole('button', { name: 'Excluir a variação Descanso' }).click();
+    await menuDa(page, 'Descanso', 'Excluir');
     await painel.getByRole('button', { name: 'Excluir variação' }).click();
     await expect(abas.getByRole('tab')).toHaveCount(1);
-    await expect(page.getByText('Dias sem variação: Qui, Sáb e Dom.', { exact: false })).toBeVisible();
-    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+    await expect(abas.getByRole('tab', { name: /^Dia de treino, Seg a Dom,/ })).toBeVisible();
+    await desfazer(page);
     await expect(abas.getByRole('tab')).toHaveCount(2);
 
     const salvo = await salvarERetornar(page, pedidos);
-    expect(salvo.variacoes.map((v) => [v.rotulo, v.dias])).toEqual([['Treino', [1, 2, 3, 5]], ['Descanso', [4, 6, 7]]]);
+    expect(salvo.variacoes.map((v) => [v.rotulo, v.dias])).toEqual([['Dia de treino', [1, 2, 3, 5]], ['Descanso', [4, 6, 7]]]);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -203,23 +176,24 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('heading', { name: 'Total do dia' })).toBeVisible();
     await expect(page.getByRole('tablist', { name: 'Variações da dieta' })).toHaveCount(0);
     // Recolhida, a configuração já diz como está a semana e a água.
-    await expect(page.getByText('Mesma dieta todos os dias · Água —', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('resumo-da-configuracao')).toHaveText('TudoMesma dieta todos os dias');
     await expect(page.getByRole('button', { name: 'Criar variação por dia' })).toHaveCount(0);
     await abrirConfiguracao(page);
 
     await page.getByRole('button', { name: 'Criar variação por dia' }).click();
     const abas = page.getByRole('tablist', { name: 'Variações da dieta' });
-    await expect(abas.getByRole('tab', { name: /^Variação 1, Seg, Ter, Qua, Qui, Sex, Sáb e Dom/ })).toBeVisible();
-    await expect(abas.getByRole('tab', { name: /^Variação 2, Nenhum dia/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(abas.getByRole('tab', { name: /^Variação 1, Seg a Dom/ })).toBeVisible();
+    await expect(abas.getByRole('tab', { name: /^Variação 2, Sem dias/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: 'Total do dia · Variação 2' })).toBeVisible();
-    await expect(page.getByText('2 variações por dia · Água —', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('bloco-da-configuracao').getByText('2 variações', { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`editor-criada-${largura}.png`), fullPage: true });
     const dividida = await salvarERetornar(page, pedidos);
     expect(dividida.refeicoes).toEqual([]);
     expect(dividida.variacoes).toHaveLength(2);
     expect(dividida.variacoes[1].refeicoes[0].uid).not.toBe(dividida.variacoes[0].refeicoes[0].uid);
 
-    await page.getByRole('button', { name: /^Usar a variação Variação 2 em todos os dias/ }).click();
+    await menuDa(page, 'Variação 2', 'Usar em todos os dias');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Usar em todos os dias' }).click();
     await expect(page.getByRole('button', { name: 'Criar variação por dia' })).toBeVisible();
     const uma = await salvarERetornar(page, pedidos);
     expect(uma.variacoes).toEqual([]);
@@ -232,14 +206,13 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 1000 });
     const { pedidos, naoTratadas, errosDaPagina } = await abrirEditor(page, SEM_VARIACAO);
     await expect(page.getByRole('heading', { name: 'Total do dia' })).toBeVisible();
-    const agua = page.getByLabel('Água por dia, em litros (opcional)');
+    const agua = page.getByLabel('Água por dia (opcional), em litros');
     // Fechada, nem o campo nem o resto da configuração aparecem; o Total do dia não tem mais a água.
     await expect(agua).toHaveCount(0);
     await expect(page.getByLabel('Objetivo (opcional)')).toHaveCount(0);
     await abrirConfiguracao(page);
     await expect(page.getByRole('button', { name: 'Configuração do plano, expandido', exact: true })).toBeVisible();
     await agua.fill('2,5');
-    await expect(page.getByText('Mesma dieta todos os dias · Água 2,5 L', { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`editor-configuracao-${largura}.png`), fullPage: true });
     const salvo = await salvarERetornar(page, pedidos);
     expect(salvo.aguaLitros).toBe(2.5);
@@ -323,8 +296,8 @@ for (const largura of [390, 1280]) {
   test(`prévia: segunda sem dieta marcada diz isso, não mostra refeições e deixa escolher a variação (${largura}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     const { naoTratadas, errosDaPagina } = await abrirEditor(page, { ...VAZIA, variacoes: [{ ...TREINO, dias: [3, 5] }, DESCANSO] });
-    await expect(page.getByText('Dias sem variação: Seg.', { exact: false })).toBeVisible();
-    await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+    await expect(page.getByText('Seg: o aluno vê "Sem dieta marcada para hoje"', { exact: false })).toBeVisible();
+    await tocarNaBarra(page, 'Ver como o aluno');
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await expect(folha.getByRole('heading', { name: 'Sem dieta marcada para hoje' })).toBeVisible();
     // Nada de refeições de outro dia como se fossem as de hoje.
@@ -437,10 +410,10 @@ for (const tema of ['CLARO', 'AREIA', 'ESCURO'] as const) {
       await abrirEditor(page, { ...VAZIA, variacoes: [TREINO, { ...DESCANSO, dias: [2, 4, 6] }] }, {
         [`POST /planos-dieta/${PLANO_ID}/validar`]: { corpo: { erros: [{ caminho: 'variacoes[1].dias', mensagem: 'Dia em mais de uma variação ou repetido: domingo.' }], avisos: [] } },
       });
-      await expect(page.getByText('Dias sem variação: Dom.', { exact: false })).toBeVisible();
+      await expect(page.getByText('Dom: o aluno vê "Sem dieta marcada para hoje"', { exact: false })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`editor-${largura}-${tema}.png`), fullPage: true });
       // O ícone de erro na aba da variação com problema (contraste nos três temas).
-      await page.getByRole('button', { name: 'Validar' }).click();
+      await tocarNaBarra(page, 'Validar');
       await expect(page.getByRole('tab', { name: /^Descanso, .*precisa corrigir$/ })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`editor-erro-${largura}-${tema}.png`) });
     });

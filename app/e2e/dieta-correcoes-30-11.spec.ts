@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 
 /**
  * Correções da tela de Dieta (30/11, à tarde) e a observação por alimento:
@@ -9,7 +10,7 @@ import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } f
  * - em duas colunas, o cartão da coluna do editor termina na linha da coluna mais alta (o "Total do dia" fica mais baixo,
  *   grudado abaixo da barra ao rolar);
  * - o item do índice sem o fundo de "escolhido" ao passar o mouse (a prévia do complemento saiu em 01/12, D7);
- * - campos da configuração com a largura do editor e a ajuda da Água numa linha;
+ * - a ajuda da Água numa linha (os campos em blocos: `dieta-configuracao-e-variacoes`);
  * - conteúdo da refeição (dados, tabela, alimento aberto) com a mesma borda direita, na medida do editor;
  * - "Salvar como modelo de refeição" com a cara do "Item manual" (secundário);
  * - no Total do dia em faixa (1366), os cinco cartões numa linha e o "Por refeição" embaixo (11/12; antes, lado a lado).
@@ -152,19 +153,16 @@ for (const [largura, altura] of TELAS) {
       expect(Math.abs((await caixa(salvar)).height - (await caixa(manual)).height)).toBeLessThanOrEqual(1);
       await capturar(page, `dieta-alimento-aberto-${sufixo}`);
 
-      // 1 e 3) Configuração: "Dias da semana" colado na frase; Objetivo na largura toda da coluna, da borda da Data de início
-      // à da Água (regra "sem faixa vazia", 07/12, design 4.19 item 2, mantida no plano de 08/12: saiu o teto de 1040); ajuda da Água numa linha.
+      // 1 e 3) Configuração em blocos (22/12, no lugar da linha Data | Profissional | Água na largura toda): o título "Dias da
+      // semana" colado no texto dele e a ajuda da Água numa linha. O teto dos campos está em `dieta-configuracao-e-variacoes`.
       const config = page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true });
       await config.scrollIntoViewIfNeeded();
       await config.click();
       const dias = await caixa(page.getByText('Dias da semana', { exact: true }));
-      const frase = await caixa(page.getByText(/^A mesma dieta vale em todos os dias/));
+      const frase = await caixa(page.getByText('Mesma dieta todos os dias', { exact: true }));
       expect(frase.y - dias.base).toBeGreaterThanOrEqual(0);
-      expect(frase.y - dias.base).toBeLessThanOrEqual(8);
-      const objetivo = await caixa(page.getByRole('textbox', { name: 'Objetivo (opcional)' }));
-      expect(Math.abs(objetivo.x - (await caixa(page.getByRole('textbox', { name: 'Data de início (opcional)' }))).x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(objetivo.direita - (await caixa(page.getByRole('textbox', { name: 'Água por dia, em litros (opcional)' }))).direita)).toBeLessThanOrEqual(1);
-      expect((await caixa(page.getByText('Aparece no início e na dieta do aluno. Vazio não aparece.'))).height).toBeLessThanOrEqual(24);
+      expect(frase.y - dias.base).toBeLessThanOrEqual(16);
+      expect((await caixa(page.getByText('Vazio não aparece para o aluno.'))).height).toBeLessThanOrEqual(24);
       await page.getByRole('button', { name: /^Configuração do plano/ }).first().scrollIntoViewIfNeeded();
       await capturar(page, `dieta-configuracao-aberta-${sufixo}`);
 
@@ -238,7 +236,7 @@ for (const largura of [1280, 390]) {
     expect(itens.map((i) => [i.uid, i.quantidade, i.observacao])).toEqual([['pao', 150, 'Sem casca, pode ser integral'], ['ovo', 100, null]]);
 
     // "Ver como o aluno": a tela do aluno mostra a observação abaixo do alimento.
-    await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+    await tocarNaBarra(page, 'Ver como o aluno');
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await expect(folha.getByText('Sem casca, pode ser integral')).toBeVisible();
     const nomeNoAluno = await caixa(folha.getByText('Pão fictício', { exact: true }).first());

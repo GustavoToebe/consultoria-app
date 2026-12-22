@@ -124,6 +124,9 @@ class RecursosForaDoTesteIntegrationTest extends AbstractIntegrationTest {
         assertForaDoTeste(enviarArquivo(HttpMethod.POST, "/importacoes/assistidas/ler-dieta", "dieta.pdf", "application/pdf",
                 "%PDF-1.4\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII), 403));
 
+        assertForaDoTeste(enviarArquivo(HttpMethod.POST, "/importacoes/assistidas/ler-texto", "mobilidade.pdf", "application/pdf",
+                "%PDF-1.4\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII), 403));
+
         // Ler e descartar seguem livres.
         api.get(SESSOES, admin, 200);
         api.get("/importacoes/assistidas/apelidos", admin, 200);
