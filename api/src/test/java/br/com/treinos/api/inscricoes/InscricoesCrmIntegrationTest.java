@@ -843,6 +843,18 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
         api.put("/inscricoes/lote/responsavel", travado, mapa("ids", List.of(aberta, aceita), "responsavelId", usuarioId(travado)), 404);
         assertThat(api.put("/inscricoes/lote/responsavel", travado, mapa("ids", List.of(aberta), "responsavelId",
                 usuarioId(travado)), 200).path("alteradas").asInt()).isEqualTo(1);
+        // A aceita alheia é 404 (não 409 com o aluno), também no encerrar.
+        api.post("/inscricoes/lote/encerrar", travado, mapa("ids", List.of(aberta, aceita), "situacao", "RECUSADA",
+                "motivo", "PRECO"), 404);
+
+        JsonNode soLeitura = api.post("/perfis", admin, Map.of("nome", "Lote só leitura fictício",
+                "permissoes", Set.of("INSCRICAO_LER")), 200);
+        JsonNode conviteDeLeitura = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", soLeitura.path("id").asString()), 200);
+        JsonNode leitor = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", conviteDeLeitura.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        api.put("/inscricoes/lote/responsavel", leitor, mapa("ids", List.of(aberta), "responsavelId", null), 403);
+        api.post("/inscricoes/lote/encerrar", leitor, mapa("ids", List.of(aberta), "situacao", "RECUSADA", "motivo", "PRECO"), 403);
     }
 
     // ---- privacidade ----
