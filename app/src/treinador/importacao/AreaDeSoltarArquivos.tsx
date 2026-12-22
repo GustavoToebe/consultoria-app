@@ -1,5 +1,5 @@
 import { FileText, FileUp } from 'lucide-react-native';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { FORMATOS_E_LIMITES, FORMATOS_E_LIMITES_COM_IMAGEM } from '../../dominio/importacaoAssistida';
@@ -9,6 +9,7 @@ import { espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
+import { useSoltarArquivos } from '../../ui/useSoltarArquivos';
 
 const WEB = Platform.OS === 'web';
 
@@ -38,42 +39,7 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, e
 }) {
   const { cores } = useTema();
   const area = useRef<View>(null);
-  const [sobreAArea, setSobreAArea] = useState(false);
-  const soltarRef = useRef(aoSoltar);
-  const travada = ocupado || bloqueada;
-  const ocupadoRef = useRef(travada);
-  useEffect(() => { soltarRef.current = aoSoltar; ocupadoRef.current = travada; });
-
-  // O react-native-web não repassa os eventos de arrastar: vão direto no elemento, com limpeza (como na `AreaDeFoto`).
-  // O contador evita o pisca do `dragleave` ao passar sobre os botões de dentro.
-  useEffect(() => {
-    const no = area.current as unknown as HTMLElement | null;
-    if (!WEB || !no?.addEventListener) return undefined;
-    let dentro = 0;
-    const temArquivo = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
-    const entrou = (e: DragEvent) => { if (!temArquivo(e)) return; e.preventDefault(); dentro += 1; setSobreAArea(true); };
-    const passando = (e: DragEvent) => { if (!temArquivo(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = ocupadoRef.current ? 'none' : 'copy'; };
-    const saiu = () => { dentro = Math.max(0, dentro - 1); if (dentro === 0) setSobreAArea(false); };
-    const soltou = (e: DragEvent) => {
-      e.preventDefault();
-      dentro = 0;
-      setSobreAArea(false);
-      const arquivos = Array.from(e.dataTransfer?.files ?? []);
-      if (arquivos.length && !ocupadoRef.current) soltarRef.current(arquivos);
-    };
-    no.addEventListener('dragenter', entrou);
-    no.addEventListener('dragover', passando);
-    no.addEventListener('dragleave', saiu);
-    no.addEventListener('drop', soltou);
-    return () => {
-      no.removeEventListener('dragenter', entrou);
-      no.removeEventListener('dragover', passando);
-      no.removeEventListener('dragleave', saiu);
-      no.removeEventListener('drop', soltou);
-    };
-  }, []);
-
-  const destacada = sobreAArea && !travada;
+  const destacada = useSoltarArquivos(area, aoSoltar, ocupado || bloqueada);
   return (
     <View ref={area} collapsable={false} testID="area-de-soltar"
       style={[estilos.area, { borderColor: destacada ? cores.acao : cores.bordaCampo, backgroundColor: destacada ? cores.acaoSuave : cores.superficie2 }]}>

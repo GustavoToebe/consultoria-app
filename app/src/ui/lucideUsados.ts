@@ -249,6 +249,7 @@ export { default as ScrollText } from 'lucide-react-native/icons/scroll-text';
 export { default as Search } from 'lucide-react-native/icons/search';
 export { default as SearchX } from 'lucide-react-native/icons/search-x';
 export { default as Send } from 'lucide-react-native/icons/send';
+export { default as ServerCog } from 'lucide-react-native/icons/server-cog';
 export { default as Settings } from 'lucide-react-native/icons/settings';
 export { default as Settings2 } from 'lucide-react-native/icons/settings-2';
 export { default as Share } from 'lucide-react-native/icons/share';

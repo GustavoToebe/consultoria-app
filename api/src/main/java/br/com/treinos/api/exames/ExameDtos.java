@@ -52,17 +52,24 @@ public final class ExameDtos {
         }
     }
 
+    /** Um arquivo do laudo: {@code tipo} {@code PDF} ou {@code JPEG} e o tamanho em bytes. O nome original não é guardado. */
+    public record ArquivoResponse(UUID id, String tipo, int tamanho) {
+        static ArquivoResponse de(ExameArquivo a) {
+            return new ArquivoResponse(a.getId(), a.getTipo(), a.getTamanho());
+        }
+    }
+
     /** {@code origem}: {@code ALUNO} ou {@code TREINADOR}. {@code situacao}: {@code ENVIADO_PELO_ALUNO} ou {@code CONFERIDO}. */
     public record ExameResponse(UUID id, LocalDate dataColeta, String laboratorio, String origem, String situacao, Instant conferidoEm,
-                                boolean temArquivo, String arquivoTipo, Instant criadoEm, List<MarcadorResponse> marcadores) {
+                                List<ArquivoResponse> arquivos, Instant criadoEm, List<MarcadorResponse> marcadores) {
         @Override
         public String toString() {
             return "ExameResponse[***]";
         }
 
-        static ExameResponse de(Exame e, List<ExameMarcador> marcadores) {
+        static ExameResponse de(Exame e, List<ExameArquivo> arquivos, List<ExameMarcador> marcadores) {
             return new ExameResponse(e.getId(), e.getDataColeta(), e.getLaboratorio(), e.getOrigem(), e.getSituacao(), e.getConferidoEm(),
-                    e.temArquivo(), e.getArquivoTipo(), e.getCriadoEm(), marcadores.stream().map(MarcadorResponse::de).toList());
+                    arquivos.stream().map(ArquivoResponse::de).toList(), e.getCriadoEm(), marcadores.stream().map(MarcadorResponse::de).toList());
         }
     }
 
@@ -87,6 +94,14 @@ public final class ExameDtos {
         public String toString() {
             return "SerieDoMarcador[***]";
         }
+    }
+
+    /** Um marcador já usado na consultoria, com a unidade mais usada nele (pode ser nula). Nunca um valor. */
+    public record MarcadorSugerido(String nome, String unidade) {
+    }
+
+    /** O que o formulário da equipe sugere: laboratórios e marcadores já escritos na consultoria, do mais usado ao menos usado. */
+    public record SugestoesResponse(List<String> laboratorios, List<MarcadorSugerido> marcadores) {
     }
 
     /** O que a leitura por IA propõe: nada é gravado até a pessoa conferir e salvar. */

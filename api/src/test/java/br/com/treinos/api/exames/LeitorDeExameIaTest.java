@@ -1,5 +1,6 @@
 package br.com.treinos.api.exames;
 
+import br.com.treinos.api.exames.ArquivoDeExameService.Original;
 import br.com.treinos.api.exames.ExameDtos.LeituraProposta;
 import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
 import com.sun.net.httpserver.HttpServer;
@@ -15,6 +16,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,6 +32,8 @@ class LeitorDeExameIaTest {
               {"nome":"","valor":"1"},
               {"nome":"Sem valor","valor":null}]}""";
 
+    private static final Original PDF = new Original("PDF", "%PDF-1.7 ficticio".getBytes(StandardCharsets.UTF_8));
+
     private final JsonMapper json = JsonMapper.builder().build();
     private final AtomicReference<String> corpoRecebido = new AtomicReference<>();
     private HttpServer servidor;
@@ -42,7 +46,7 @@ class LeitorDeExameIaTest {
         servidor.createContext("/v1/messages", troca -> {
             corpoRecebido.set(new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             String corpo = status == 200
-                    ? json.writeValueAsString(java.util.Map.of("content", java.util.List.of(java.util.Map.of("type", "text", "text", texto))))
+                    ? json.writeValueAsString(java.util.Map.of("content", List.of(java.util.Map.of("type", "text", "text", texto))))
                     : "{}";
             byte[] bytes = corpo.getBytes(StandardCharsets.UTF_8);
             troca.sendResponseHeaders(status, bytes.length);
@@ -71,7 +75,7 @@ class LeitorDeExameIaTest {
 
     @Test
     void leOLaudoELimpaAProposta() {
-        LeituraProposta p = leitor(true).ler("%PDF-1.7 ficticio".getBytes(StandardCharsets.UTF_8), "PDF");
+        LeituraProposta p = leitor(true).ler(List.of(PDF));
 
         assertThat(p.dataColeta()).isEqualTo(LocalDate.of(2026, 3, 10));
         assertThat(p.laboratorio()).isEqualTo("Laboratorio Ficticio");
@@ -85,11 +89,15 @@ class LeitorDeExameIaTest {
     }
 
     @Test
-    void jpegVaiComoImagem() {
-        leitor(true).ler(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2}, "JPEG");
+    void laudoEmVariosArquivosVaiInteiroNaOrdem() {
+        leitor(true).ler(List.of(new Original("JPEG", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2}), PDF));
 
-        assertThat(json.readTree(corpoRecebido.get()).path("messages").get(0).path("content").get(0).path("type").asText())
-                .isEqualTo("image");
+        JsonNode blocos = json.readTree(corpoRecebido.get()).path("messages").get(0).path("content");
+        assertThat(blocos).hasSize(3);
+        assertThat(blocos.get(0).path("type").asText()).isEqualTo("image");
+        assertThat(blocos.get(0).path("source").path("media_type").asText()).isEqualTo("image/jpeg");
+        assertThat(blocos.get(1).path("type").asText()).isEqualTo("document");
+        assertThat(blocos.get(2).path("type").asText()).isEqualTo("text");
     }
 
     @Test
@@ -97,7 +105,7 @@ class LeitorDeExameIaTest {
         LeitorDeExameIa desligado = leitor(false);
 
         assertThat(desligado.disponivel()).isFalse();
-        assertThatThrownBy(() -> desligado.ler(new byte[] {1}, "PDF")).isInstanceOf(ExameException.class);
+        assertThatThrownBy(() -> desligado.ler(List.of(PDF))).isInstanceOf(ExameException.class);
         assertThat(corpoRecebido.get()).isNull();
     }
 
@@ -105,13 +113,13 @@ class LeitorDeExameIaTest {
     void falhaDoProvedorViraErroSemVazarOConteudo() {
         status = 500;
 
-        assertThatThrownBy(() -> leitor(true).ler(new byte[] {1}, "PDF")).isInstanceOf(ExameException.class);
+        assertThatThrownBy(() -> leitor(true).ler(List.of(PDF))).isInstanceOf(ExameException.class);
     }
 
     @Test
     void respostaSemJsonEhFalha() {
         texto = "nao consegui ler";
 
-        assertThatThrownBy(() -> leitor(true).ler(new byte[] {1}, "PDF")).isInstanceOf(ExameException.class);
+        assertThatThrownBy(() -> leitor(true).ler(List.of(PDF))).isInstanceOf(ExameException.class);
     }
 }

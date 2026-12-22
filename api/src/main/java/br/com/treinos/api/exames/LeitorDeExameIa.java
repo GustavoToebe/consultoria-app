@@ -1,5 +1,6 @@
 package br.com.treinos.api.exames;
 
+import br.com.treinos.api.exames.ArquivoDeExameService.Original;
 import br.com.treinos.api.exames.ExameDtos.LeituraProposta;
 import br.com.treinos.api.exames.ExameDtos.MarcadorEntrada;
 import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
@@ -72,7 +73,7 @@ public class LeitorDeExameIa {
     }
 
     /** @throws ExameException 503 {@code EXAME_LEITURA_INDISPONIVEL} sem as chaves; {@code EXAME_LEITURA_FALHOU} se o provedor falhar */
-    public LeituraProposta ler(byte[] arquivo, String tipo) {
+    public LeituraProposta ler(List<Original> laudo) {
         if (!disponivel()) {
             throw ExameException.leituraIndisponivel();
         }
@@ -82,7 +83,7 @@ public class LeitorDeExameIa {
                     .header("anthropic-version", "2023-06-01")
                     .header("content-type", "application/json")
                     .timeout(ATE_RESPONDER)
-                    .POST(HttpRequest.BodyPublishers.ofString(corpo(arquivo, tipo), StandardCharsets.UTF_8)).build();
+                    .POST(HttpRequest.BodyPublishers.ofString(corpo(laudo), StandardCharsets.UTF_8)).build();
             HttpResponse<String> resposta = http.send(pedido, HttpResponse.BodyHandlers.ofString());
             if (resposta.statusCode() != 200) {
                 LOG.warn("Leitura de exame: o provedor respondeu {}.", resposta.statusCode());
@@ -100,8 +101,8 @@ public class LeitorDeExameIa {
         }
     }
 
-    String corpo(byte[] arquivo, String tipo) {
-        boolean pdf = "PDF".equals(tipo);
+    /** Um bloco por arquivo do laudo, na ordem em que foram anexados, e a instrução no fim. */
+    String corpo(List<Original> laudo) {
         Map<String, Object> req = new LinkedHashMap<>();
         String modelo = config.getClaudeModelo();
         req.put("model", modelo);
@@ -113,10 +114,13 @@ public class LeitorDeExameIa {
             req.put("thinking", Map.of("type", "disabled"));
         }
         req.put("system", SISTEMA);
-        req.put("messages", List.of(Map.of("role", "user", "content", List.of(
-                Map.of("type", pdf ? "document" : "image", "source", Map.of("type", "base64",
-                        "media_type", pdf ? "application/pdf" : "image/jpeg", "data", Base64.getEncoder().encodeToString(arquivo))),
-                Map.of("type", "text", "text", "Leia o laudo anexo e responda só com o JSON.")))));
+        List<Object> blocos = new ArrayList<>();
+        for (Original arquivo : laudo) {
+            blocos.add(Map.of("type", "PDF".equals(arquivo.tipo()) ? "document" : "image", "source", Map.of("type", "base64",
+                    "media_type", arquivo.contentType(), "data", Base64.getEncoder().encodeToString(arquivo.bytes()))));
+        }
+        blocos.add(Map.of("type", "text", "text", "Leia o laudo anexo e responda só com o JSON."));
+        req.put("messages", List.of(Map.of("role", "user", "content", blocos)));
         return json.writeValueAsString(req);
     }
 

@@ -7,7 +7,7 @@ import { requisicao } from './cliente';
  * Exames de sangue (V169; `docs/planos/exames-de-sangue-21-12.md`): espelho à mão de `ExameDtos.java` e uma função por rota de
  * `ExameTreinadorController` (`/alunos/{id}/exames`, `EXAME_LER`/`EXAME_ALTERAR` + `ALUNO_SENSIVEL_LER`) e `AlunoExamesController`
  * (`/aluno/exames`). Tudo aqui é dado de saúde: nunca em log, nome de arquivo ou mensagem. O app só organiza e mostra o que o
- * laudo traz. Erros: 409 `EXAME_CONFERIDO`, 422 `EXAME_INVALIDO` (com `fieldErrors`), `EXAME_ARQUIVO_INVALIDO`, `EXAME_SEM_ARQUIVO`,
+ * laudo traz. Erros: 409 `EXAME_CONFERIDO`, 422 `EXAME_INVALIDO` (com `fieldErrors`), `EXAME_ARQUIVO_INVALIDO`, `EXAME_ARQUIVOS_LIMITE`, `EXAME_SEM_ARQUIVO`,
  * `EXAME_LIMITE`, 503 `EXAME_ARQUIVO_INDISPONIVEL` (sem o bucket das fotos) e `EXAME_LEITURA_INDISPONIVEL`/`EXAME_LEITURA_FALHOU` (IA).
  */
 
@@ -28,6 +28,14 @@ export interface MarcadorDoExame {
   foraDaFaixaNoLaudo: boolean;
 }
 
+/** Um arquivo do laudo já guardado. O nome original não vai à API: pode trazer o nome da pessoa. */
+export interface ArquivoGravado {
+  id: string;
+  tipo: TipoDoArquivoDoExame;
+  /** Em bytes. */
+  tamanho: number;
+}
+
 export interface Exame {
   id: string;
   dataColeta: string;
@@ -35,8 +43,8 @@ export interface Exame {
   origem: OrigemDoExame;
   situacao: SituacaoDoExame;
   conferidoEm: string | null;
-  temArquivo: boolean;
-  arquivoTipo: TipoDoArquivoDoExame | null;
+  /** Na ordem em que foram anexados. */
+  arquivos: ArquivoGravado[];
   criadoEm: string;
   marcadores: MarcadorDoExame[];
 }
@@ -79,6 +87,12 @@ export interface SerieDoMarcador {
   pontos: PontoDoMarcador[];
 }
 
+/** O que a consultoria já usou, do mais usado ao menos usado; sem valores nem aluno. */
+export interface SugestoesDoExame {
+  laboratorios: string[];
+  marcadores: { nome: string; unidade: string | null }[];
+}
+
 /** A proposta da leitura por IA: nada foi gravado; a pessoa confere e salva. */
 export interface LeituraProposta {
   dataColeta: string | null;
@@ -107,11 +121,15 @@ export interface FonteDeExames {
   criar: (corpo: ExameEntrada) => Promise<Exame>;
   alterar: (id: string, corpo: ExameEntrada) => Promise<Exame>;
   remover: (id: string) => Promise<void>;
+  /** Soma um arquivo ao laudo (nunca troca o que já está lá). */
   anexar: (id: string, arquivo: ArquivoDoExame) => Promise<Exame>;
-  baixar: (id: string) => Promise<Blob>;
+  baixar: (id: string, arquivoId: string) => Promise<Blob>;
+  removerArquivo: (id: string, arquivoId: string) => Promise<Exame>;
   lerComIa: (id: string) => Promise<LeituraProposta>;
   /** Só a equipe: a leitura confere e o valor passa a valer como "conferido" (o aluno não altera mais). */
   conferir?: (id: string) => Promise<Exame>;
+  /** Só a equipe: laboratórios e marcadores já usados na consultoria. */
+  sugestoes?: () => Promise<SugestoesDoExame>;
 }
 
 async function corpoDoArquivo(arquivo: ArquivoDoExame): Promise<FormData> {
@@ -125,19 +143,20 @@ async function corpoDoArquivo(arquivo: ArquivoDoExame): Promise<FormData> {
   return dados;
 }
 
-const doAluno = (base: string): Omit<FonteDeExames, 'chave' | 'daEquipe' | 'conferir'> => ({
+const doAluno = (base: string): Omit<FonteDeExames, 'chave' | 'daEquipe' | 'conferir' | 'sugestoes'> => ({
   listar: () => requisicao<ExamesDoAluno>(base),
   marcadores: () => requisicao<SerieDoMarcador[]>(`${base}/marcadores`),
   criar: (corpo) => requisicao<Exame>(base, { metodo: 'POST', corpo }),
   alterar: (id, corpo) => requisicao<Exame>(`${base}/${seg(id)}`, { metodo: 'PUT', corpo }),
   remover: (id) => requisicao<void>(`${base}/${seg(id)}`, { metodo: 'DELETE' }),
   anexar: async (id, arquivo) =>
-    requisicao<Exame>(`${base}/${seg(id)}/arquivo`, { metodo: 'PUT', corpoBruto: await corpoDoArquivo(arquivo), limiteMs: LIMITE_DO_ARQUIVO_MS }),
-  baixar: (id) => requisicao<Blob>(`${base}/${seg(id)}/arquivo`, { binario: true, aceita: 'application/pdf,image/jpeg', limiteMs: LIMITE_DO_ARQUIVO_MS }),
+    requisicao<Exame>(`${base}/${seg(id)}/arquivos`, { metodo: 'POST', corpoBruto: await corpoDoArquivo(arquivo), limiteMs: LIMITE_DO_ARQUIVO_MS }),
+  baixar: (id, arquivoId) => requisicao<Blob>(`${base}/${seg(id)}/arquivos/${seg(arquivoId)}`, { binario: true, aceita: 'application/pdf,image/jpeg', limiteMs: LIMITE_DO_ARQUIVO_MS }),
+  removerArquivo: (id, arquivoId) => requisicao<Exame>(`${base}/${seg(id)}/arquivos/${seg(arquivoId)}`, { metodo: 'DELETE' }),
   lerComIa: (id) => requisicao<LeituraProposta>(`${base}/${seg(id)}/ler`, { metodo: 'POST', limiteMs: LIMITE_DA_LEITURA_MS, semRepetir: true }),
 });
 
-/** Equipe: `GET/POST/PUT/DELETE /alunos/{alunoId}/exames` (e `/marcadores`, `/conferir`, `/arquivo`, `/ler`). */
+/** Equipe: `GET/POST/PUT/DELETE /alunos/{alunoId}/exames` (e `/marcadores`, `/conferir`, `/arquivos`, `/ler`, `/sugestoes`). */
 export const examesDaEquipe = (alunoId: string): FonteDeExames => {
   const base = `/alunos/${seg(alunoId)}/exames`;
   return {
@@ -145,6 +164,7 @@ export const examesDaEquipe = (alunoId: string): FonteDeExames => {
     daEquipe: true,
     ...doAluno(base),
     conferir: (id) => requisicao<Exame>(`${base}/${seg(id)}/conferir`, { metodo: 'POST' }),
+    sugestoes: () => requisicao<SugestoesDoExame>(`${base}/sugestoes`),
   };
 };
 

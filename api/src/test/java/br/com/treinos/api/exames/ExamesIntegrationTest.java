@@ -76,11 +76,17 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
     }
 
     private MvcResult enviarArquivo(String caminho, JsonNode login, byte[] bytes, int esperado) throws Exception {
-        return mvc.perform(multipart(HttpMethod.PUT, caminho)
+        return mvc.perform(multipart(HttpMethod.POST, caminho)
                         .file(new MockMultipartFile("arquivo", "qualquer-nome.pdf", "application/pdf", bytes))
                         .header("X-Treinos-Cliente", "nativo")
                         .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
                 .andExpect(status().is(esperado)).andReturn();
+    }
+
+    /** Anexa e devolve o id do arquivo novo (o último da lista). */
+    private UUID anexar(String exame, JsonNode login, byte[] bytes) throws Exception {
+        JsonNode arquivos = api.ler(enviarArquivo(exame + "/arquivos", login, bytes, 201)).path("arquivos");
+        return UUID.fromString(arquivos.get(arquivos.size() - 1).path("id").asString());
     }
 
     private MvcResult baixar(String caminho, JsonNode login, int esperado) throws Exception {
@@ -141,7 +147,7 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         // Depois de conferido o aluno não altera, não apaga e não anexa outro arquivo.
         api.put("/aluno/exames/" + exame, aluno, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(3), "50"), 409);
         api.delete("/aluno/exames/" + exame, aluno, 409);
-        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 409);
+        enviarArquivo("/aluno/exames/" + exame + "/arquivos", aluno, PDF, 409);
         JsonNode lido = api.get("/aluno/exames", aluno, 200).path("exames").get(0);
         assertThat(lido.path("marcadores").get(0).path("valor").asString()).isEqualTo("95");
     }
@@ -155,12 +161,18 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/aluno/exames", outroLogin, 200).path("exames")).isEmpty();
         api.put("/aluno/exames/" + exame, outroLogin, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 404);
         api.delete("/aluno/exames/" + exame, outroLogin, 404);
-        baixar("/aluno/exames/" + exame + "/arquivo", outroLogin, 404);
+        UUID arquivo = anexar("/aluno/exames/" + exame, aluno, PDF);
+        baixar("/aluno/exames/" + exame + "/arquivos/" + arquivo, outroLogin, 404);
+        api.delete("/aluno/exames/" + exame + "/arquivos/" + arquivo, outroLogin, 404);
+        // Nem pelo exame dele: o arquivo tem de ser do exame do caminho.
+        UUID exameDoOutro = UUID.fromString(api.post("/aluno/exames", outroLogin, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 201).path("id").asString());
+        baixar("/aluno/exames/" + exameDoOutro + "/arquivos/" + arquivo, outroLogin, 404);
     }
 
     @Test
     void outraConsultoriaRecebe404EmTudo() throws Exception {
         UUID exame = exameDoAluno("92");
+        UUID arquivo = anexar("/aluno/exames/" + exame, aluno, PDF);
         JsonNode outro = api.novoTreinador();
 
         api.get(doAluno(), outro, 404);
@@ -169,16 +181,25 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         api.put(doAluno() + "/" + exame, outro, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 404);
         api.post(doAluno() + "/" + exame + "/conferir", outro, null, 404);
         api.delete(doAluno() + "/" + exame, outro, 404);
-        baixar(doAluno() + "/" + exame + "/arquivo", outro, 404);
+        api.get(doAluno() + "/sugestoes", outro, 404);
+        baixar(doAluno() + "/" + exame + "/arquivos/" + arquivo, outro, 404);
+        api.delete(doAluno() + "/" + exame + "/arquivos/" + arquivo, outro, 404);
+        enviarArquivo(doAluno() + "/" + exame + "/arquivos", outro, PDF, 404);
         // O exame do aluno de A não aparece pelo aluno de B.
         UUID alunoDeB = api.criarAluno(outro, "Aluno Fictício B");
         api.put("/alunos/" + alunoDeB + "/exames/" + exame, outro, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 404);
         api.delete("/alunos/" + alunoDeB + "/exames/" + exame, outro, 404);
+        baixar("/alunos/" + alunoDeB + "/exames/" + exame + "/arquivos/" + arquivo, outro, 404);
+        // As sugestões de B não trazem nada escrito em A.
+        JsonNode sugestoesDeB = api.get("/alunos/" + alunoDeB + "/exames/sugestoes", outro, 200);
+        assertThat(sugestoesDeB.path("laboratorios")).isEmpty();
+        assertThat(sugestoesDeB.path("marcadores")).isEmpty();
     }
 
     @Test
     void permissoesDaEquipeSeparamLerDeAlterar() throws Exception {
         UUID exame = exameDoAluno("92");
+        UUID arquivo = anexar("/aluno/exames/" + exame, aluno, PDF);
         JsonNode semExame = membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER"));
         JsonNode soLeitura = membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "EXAME_LER"));
         JsonNode completo = membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "EXAME_LER", "EXAME_ALTERAR"));
@@ -186,11 +207,14 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         // O auxiliar sem a permissão não vê a aba: nem a lista, nem o histórico, nem o original.
         api.get(doAluno(), semExame, 403);
         api.get(doAluno() + "/marcadores", semExame, 403);
-        baixar(doAluno() + "/" + exame + "/arquivo", semExame, 403);
+        api.get(doAluno() + "/sugestoes", semExame, 403);
+        baixar(doAluno() + "/" + exame + "/arquivos/" + arquivo, semExame, 403);
         api.get(doAluno(), soLeitura, 200);
         api.post(doAluno(), soLeitura, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 403);
         api.post(doAluno() + "/" + exame + "/conferir", soLeitura, null, 403);
         api.delete(doAluno() + "/" + exame, soLeitura, 403);
+        api.delete(doAluno() + "/" + exame + "/arquivos/" + arquivo, soLeitura, 403);
+        baixar(doAluno() + "/" + exame + "/arquivos/" + arquivo, soLeitura, 200);
         api.post(doAluno(), completo, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 201);
     }
 
@@ -223,28 +247,71 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
     void alunoAnexaOLaudoEAEquipeBaixaOMesmoArquivo() throws Exception {
         UUID exame = exameDoAluno("92");
 
-        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);
+        UUID arquivo = anexar("/aluno/exames/" + exame, aluno, PDF);
 
-        MvcResult baixado = baixar(doAluno() + "/" + exame + "/arquivo", treinador, 200);
+        MvcResult baixado = baixar(doAluno() + "/" + exame + "/arquivos/" + arquivo, treinador, 200);
         assertThat(baixado.getResponse().getContentAsByteArray()).isEqualTo(PDF);
         assertThat(baixado.getResponse().getContentType()).isEqualTo("application/pdf");
         assertThat(baixado.getResponse().getHeader("Cache-Control")).contains("no-store");
         assertThat(baixado.getResponse().getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
         JsonNode lista = api.get("/aluno/exames", aluno, 200);
         assertThat(lista.path("arquivoHabilitado").asBoolean()).isTrue();
-        assertThat(lista.path("exames").get(0).path("temArquivo").asBoolean()).isTrue();
-        assertThat(lista.path("exames").get(0).path("arquivoTipo").asString()).isEqualTo("PDF");
-        assertThat(baixar("/aluno/exames/" + exame + "/arquivo", aluno, 200).getResponse().getContentAsByteArray()).isEqualTo(PDF);
+        JsonNode doLaudo = lista.path("exames").get(0).path("arquivos");
+        assertThat(doLaudo).hasSize(1);
+        assertThat(doLaudo.get(0).path("tipo").asString()).isEqualTo("PDF");
+        assertThat(doLaudo.get(0).path("tamanho").asInt()).isEqualTo(PDF.length);
+        assertThat(baixar("/aluno/exames/" + exame + "/arquivos/" + arquivo, aluno, 200).getResponse().getContentAsByteArray()).isEqualTo(PDF);
+    }
+
+    @Test
+    void laudoEmVariosArquivosGuardaNaOrdemRemoveUmSoEParaNoLimite() throws Exception {
+        String exame = "/aluno/exames/" + exameDoAluno("92");
+        byte[] outroPdf = "%PDF-1.7 segunda folha ficticia".getBytes(StandardCharsets.UTF_8);
+        UUID primeiro = anexar(exame, aluno, PDF);
+        UUID segundo = anexar(exame, aluno, outroPdf);
+        assertThat(baixar(exame + "/arquivos/" + primeiro, aluno, 200).getResponse().getContentAsByteArray()).isEqualTo(PDF);
+        assertThat(baixar(exame + "/arquivos/" + segundo, aluno, 200).getResponse().getContentAsByteArray()).isEqualTo(outroPdf);
+
+        api.delete(exame + "/arquivos/" + primeiro, aluno, 200);
+
+        JsonNode sobrou = api.get("/aluno/exames", aluno, 200).path("exames").get(0).path("arquivos");
+        assertThat(sobrou).hasSize(1);
+        assertThat(sobrou.get(0).path("id").asString()).isEqualTo(segundo.toString());
+        baixar(exame + "/arquivos/" + primeiro, aluno, 404);
+        assertThat(MinioDeTeste.existe(chaveDoOriginal(primeiro))).isFalse();
+        assertThat(MinioDeTeste.existe(chaveDoOriginal(segundo))).isTrue();
+
+        for (int i = 1; i < RegrasDoExame.ARQUIVOS_POR_EXAME; i++) {
+            anexar(exame, aluno, PDF);
+        }
+        assertThat(api.ler(enviarArquivo(exame + "/arquivos", aluno, PDF, 422)).path("codigo").asString()).isEqualTo("EXAME_ARQUIVOS_LIMITE");
+    }
+
+    @Test
+    void sugestoesTrazemLaboratorioEMarcadorDaConsultoriaSemValorESemRepetir() throws Exception {
+        exameDoAluno("77777");
+        UUID outroAluno = api.criarAluno(treinador, "Outro Aluno Fictício");
+        api.post("/alunos/" + outroAluno + "/exames", treinador, Map.of("dataColeta", LocalDate.now(Fuso.BRASILIA).toString(),
+                "laboratorio", "LABORATORIO ficticio", "marcadores", List.of(Map.of("nome", "GLICOSE", "valor", "1"),
+                        Map.of("nome", "TSH", "valor", "<0,01", "unidade", "mUI/L"))), 201);
+
+        JsonNode sugestoes = api.get(doAluno() + "/sugestoes", treinador, 200);
+
+        assertThat(sugestoes.path("laboratorios")).hasSize(1);
+        assertThat(sugestoes.path("marcadores")).hasSize(3);
+        for (JsonNode m : sugestoes.path("marcadores")) {
+            assertThat(m.path("unidade").asString()).isEqualTo("TSH".equals(m.path("nome").asString()) ? "mUI/L" : "mg/dL");
+        }
+        assertThat(sugestoes.toString()).doesNotContain("77777", "0,01");
     }
 
     @Test
     void recusaArquivoQueNaoEPdfNemJpegPelaAssinatura() throws Exception {
         UUID exame = exameDoAluno("92");
 
-        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, "<html>nao e laudo</html>".getBytes(StandardCharsets.UTF_8), 422);
-        // Nada ficou guardado: o exame segue sem original (baixar dá 404, não 422).
-        baixar("/aluno/exames/" + exame + "/arquivo", aluno, 404);
-        assertThat(api.get("/aluno/exames", aluno, 200).path("exames").get(0).path("temArquivo").asBoolean()).isFalse();
+        enviarArquivo("/aluno/exames/" + exame + "/arquivos", aluno, "<html>nao e laudo</html>".getBytes(StandardCharsets.UTF_8), 422);
+        // Nada ficou guardado: o exame segue sem arquivo.
+        assertThat(api.get("/aluno/exames", aluno, 200).path("exames").get(0).path("arquivos")).isEmpty();
     }
 
     @Test
@@ -253,38 +320,38 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         byte[] noLimite = new byte[RegrasDoExame.ARQUIVO_BYTES_MAXIMO];
         System.arraycopy(PDF, 0, noLimite, 0, PDF.length);
 
-        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, noLimite, 200);
-        assertThat(baixar(doAluno() + "/" + exame + "/arquivo", treinador, 200).getResponse().getContentAsByteArray()).hasSize(noLimite.length);
+        UUID arquivo = anexar("/aluno/exames/" + exame, aluno, noLimite);
+        assertThat(baixar(doAluno() + "/" + exame + "/arquivos/" + arquivo, treinador, 200).getResponse().getContentAsByteArray()).hasSize(noLimite.length);
 
-        UUID outro = exameDoAluno("93");
         byte[] acima = new byte[RegrasDoExame.ARQUIVO_BYTES_MAXIMO + 1];
         System.arraycopy(PDF, 0, acima, 0, PDF.length);
-        MvcResult recusado = enviarArquivo("/aluno/exames/" + outro + "/arquivo", aluno, acima, 413);
+        MvcResult recusado = enviarArquivo("/aluno/exames/" + exame + "/arquivos", aluno, acima, 413);
         assertThat(api.ler(recusado).path("codigo").asString()).isEqualTo("EXAME_ARQUIVO_GRANDE");
-        // Nada ficou guardado: o exame segue sem original.
-        baixar("/aluno/exames/" + outro + "/arquivo", aluno, 404);
+        // Nada mais ficou guardado: segue só o arquivo que coube.
+        assertThat(api.get("/aluno/exames", aluno, 200).path("exames").get(0).path("arquivos")).hasSize(1);
     }
 
     @Test
     void apagarOExameTiraOArquivoDoBucketEDeixaAFilaVazia() throws Exception {
         UUID exame = exameDoAluno("92");
-        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);
-        String chave = chaveDoOriginal(exame);
+        UUID arquivo = anexar("/aluno/exames/" + exame, aluno, PDF);
+        String chave = chaveDoOriginal(arquivo);
         assertThat(MinioDeTeste.existe(chave)).isTrue();
 
         api.delete("/aluno/exames/" + exame, aluno, 204);
 
         assertThat(banco.queryForObject("select count(*) from exame where id = ?", Integer.class, exame)).isZero();
         assertThat(banco.queryForObject("select count(*) from exame_marcador where exame_id = ?", Integer.class, exame)).isZero();
+        assertThat(banco.queryForObject("select count(*) from exame_arquivo where exame_id = ?", Integer.class, exame)).isZero();
         // Entra na fila, mas depois do commit a API já apaga no bucket e conclui o item: com o MinIO de pé não sobra nada nem na fila.
         assertThat(MinioDeTeste.existe(chave)).isFalse();
-        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, exame)).isZero();
+        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, arquivo)).isZero();
     }
 
-    /** Chave do original (PDF) no bucket: consultorias/&lt;consultoria do aluno&gt;/exames/&lt;exame&gt;.pdf. */
-    private String chaveDoOriginal(UUID exame) {
+    /** Chave do arquivo (PDF) no bucket: consultorias/&lt;consultoria do aluno&gt;/exames/&lt;arquivo&gt;.pdf. */
+    private String chaveDoOriginal(UUID arquivo) {
         UUID consultoria = banco.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, alunoId);
-        return "consultorias/" + consultoria + "/exames/" + exame + ".pdf";
+        return "consultorias/" + consultoria + "/exames/" + arquivo + ".pdf";
     }
 
     // ---- leitura por IA ----
@@ -292,7 +359,7 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void semAsChavesDeIaALeituraRespondeIndisponivelENadaSaiDoServidor() throws Exception {
         UUID exame = exameDoAluno("92");
-        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);
+        anexar("/aluno/exames/" + exame, aluno, PDF);
 
         assertThat(api.get("/aluno/exames", aluno, 200).path("leituraPorIa").asBoolean()).isFalse();
         JsonNode erro = api.post("/aluno/exames/" + exame + "/ler", aluno, null, 503);
@@ -320,8 +387,8 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void exportacaoTrazOsExamesEAnonimizarApagaTudoComOArquivo() throws Exception {
         UUID exame = exameDoAluno("92");
-        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);
-        String chave = chaveDoOriginal(exame);
+        UUID arquivo = anexar("/aluno/exames/" + exame, aluno, PDF);
+        String chave = chaveDoOriginal(arquivo);
 
         JsonNode exportacao = api.get("/alunos/" + alunoId + "/exportacao", treinador, 200);
         assertThat(exportacao.path("exames").path("itens")).hasSize(1);
@@ -332,8 +399,9 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(banco.queryForObject("select count(*) from exame where aluno_id = ?", Integer.class, alunoId)).isZero();
         assertThat(banco.queryForObject("select count(*) from exame_marcador where aluno_id = ?", Integer.class, alunoId)).isZero();
+        assertThat(banco.queryForObject("select count(*) from exame_arquivo where aluno_id = ?", Integer.class, alunoId)).isZero();
         assertThat(MinioDeTeste.existe(chave)).isFalse();
-        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, exame)).isZero();
+        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, arquivo)).isZero();
     }
 
     @Test

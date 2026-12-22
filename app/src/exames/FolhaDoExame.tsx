@@ -1,111 +1,208 @@
-import { FileText, ImageIcon, Plus, Trash2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { CircleAlert, Eye, ServerCog, UserRound } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { ArquivoDoExame, Exame, FonteDeExames } from '../api/exames';
+import type { Exame, FonteDeExames, SerieDoMarcador } from '../api/exames';
 import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import {
-  analisarRascunho, DICA_DA_PRIVACIDADE_DOS_EXAMES, linhaVazia, LIMITES_DO_EXAME, rascunhoAlterado, rascunhoDoExame, rascunhoVazio, SELO_DE_PRIVACIDADE,
-  type LinhaDoRascunho, type RascunhoDoExame,
+  analisarRascunho, avisoDeArquivosDemais, avisoDeExameRepetido, AVISO_DOS_VALORES, DICA_DA_DATA_DA_COLETA, exameRepetido, laboratoriosConhecidos,
+  LIMITES_DO_EXAME, marcadoresConhecidos, PRIVACIDADE_DO_EXAME, rascunhoAlterado, rascunhoDoExame, rascunhoVazio, SELO_DE_PRIVACIDADE, ultimoComMarcadores,
+  type RascunhoDoExame,
 } from '../dominio/exames';
-import { dataParaTela } from '../dominio/formatos';
+import { dataDaTela, dataParaTela, plural, somarDias } from '../dominio/formatos';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
-import { espaco } from '../tema/tokens';
+import { useTema } from '../tema/TemaProvider';
+import { espaco, LARGURA_EDITOR, RAIO_CONTROLE } from '../tema/tokens';
+import { AtalhoDeData } from '../ui/AtalhoDeData';
 import { Botao } from '../ui/Botao';
-import { Campo } from '../ui/Campo';
-import { CaixaSelecao } from '../ui/CaixaSelecao';
+import { CampoLeitura } from '../ui/CampoLeitura';
 import { CampoData } from '../ui/Campos';
-import { DicaDoBotao } from '../ui/DicaDoBotao';
-import { Divisor } from '../ui/Divisor';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Folha } from '../ui/Folha';
-import { IconeBotao } from '../ui/IconeBotao';
+import { AvisoSairSemSalvar } from '../ui/GuardaDeSaida';
+import { comIcones } from '../ui/ListaComIcones';
 import { SeloDePrivacidade } from '../ui/RotuloDoCampo';
 import { Texto } from '../ui/Texto';
-import { FotoRecusada } from '../aluno/atualizacao/fotos/prepararFoto';
-import { escolherFotoDoExame, escolherPdfDoExame, type ArquivoEscolhido } from './escolherArquivoDoExame';
+import { useCarregar } from '../ui/useCarregar';
+import { CampoComSugestoes } from './CampoComSugestoes';
+import { prepararArquivo, type ArquivoEscolhido, type Candidato } from './escolherArquivoDoExame';
+import { AnexarLaudo, ArquivosDoLaudo, mensagemDoArquivo } from './LaudoDoExame';
+import { TabelaDeMarcadores } from './TabelaDeMarcadores';
+import { ValoresDoExame } from './ValoresDoExame';
 
-/**
- * Cadastrar, corrigir e conferir um exame de sangue. Também é a tela de CONFERÊNCIA da leitura por IA: a proposta chega em
- * `inicial` (nada foi gravado) e a pessoa confere cada linha com o laudo antes de salvar; a equipe que salva confere o exame (o
- * aluno não altera mais), e o aluno que salva continua "Enviado pelo aluno" até a equipe conferir. O formulário guarda o texto
- * como o laudo traz (vírgula, "<", "Ausente"): quem lê o número é a API. Nada daqui vai a log: é dado de saúde.
- */
-export function FolhaDoExame({ fonte, exame, inicial, deLeitura, arquivoHabilitado, aoFechar, aoSalvar }: {
+interface Props {
   fonte: FonteDeExames;
   /** `null` = exame novo. */
   exame: Exame | null;
+  /** Quem não altera (só leitura da equipe, ou o aluno depois de conferido) e quem só abriu para ver o laudo. */
+  somenteLeitura?: boolean;
   /** O que a folha abre mostrando (a proposta da IA); sem ele, o gravado do exame ou um formulário vazio. */
   inicial?: RascunhoDoExame;
   /** Veio da leitura por IA: mostra o aviso de conferência. */
   deLeitura?: boolean;
+  /** Os exames e o histórico do aluno: o repetido, o "último exame" e o resultado anterior saem daqui. */
+  exames: readonly Exame[];
+  series: readonly SerieDoMarcador[];
   arquivoHabilitado: boolean;
-  aoFechar: () => void;
-  aoSalvar: (exame: Exame, mensagem: string) => void;
-}) {
+  /** "Já existe um exame em 10/12. Abrir aquele?" */
+  aoAbrir: (exame: Exame) => void;
+  /** `mudou`: algo já foi gravado (o exame entrou, mas um arquivo falhou); a lista recarrega. */
+  aoFechar: (mudou: boolean) => void;
+  aoSalvar: (mensagem: string) => void;
+}
+
+/**
+ * A folha do exame de sangue: cadastrar, corrigir, conferir a leitura por IA e, com `somenteLeitura`, só ver. Uma folha só, com o
+ * título, a privacidade e o rodapé fixos. O texto dos valores vai como o laudo traz (vírgula, "<", "não reagente"): quem lê o
+ * número é a API. Nada daqui vai a log: é dado de saúde.
+ */
+export function FolhaDoExame(props: Props) {
+  return props.somenteLeitura && props.exame ? <LeituraDoExame {...props} exame={props.exame} /> : <EdicaoDoExame {...props} />;
+}
+
+function PrivacidadeDoExame({ daEquipe }: { daEquipe: boolean }) {
+  const textos = PRIVACIDADE_DO_EXAME[daEquipe ? 'equipe' : 'aluno'];
+  return <SeloDePrivacidade texto={SELO_DE_PRIVACIDADE} dica={textos.join(' ')} itens={comIcones(textos, [Eye, ServerCog, UserRound])} />;
+}
+
+function LeituraDoExame({ fonte, exame, aoFechar }: Props & { exame: Exame }) {
+  const fechar = () => aoFechar(false);
+  return (
+    <Folha visivel titulo="Exame de sangue" aoFechar={fechar} largura={LARGURA_EDITOR} telaCheiaNoCelular acaoNoTopo={<PrivacidadeDoExame daEquipe={fonte.daEquipe} />}
+      rodape={<Botao rotulo="Fechar" tipo="secundario" aoTocar={fechar} />}>
+      <View style={estilos.duas}>
+        <View style={estilos.metade}><CampoLeitura rotulo="Data da coleta" valor={dataParaTela(exame.dataColeta)} numerico /></View>
+        <View style={estilos.metade}><CampoLeitura rotulo="Laboratório" valor={exame.laboratorio} /></View>
+      </View>
+      <View style={estilos.secao}>
+        <Texto variante="subtitulo" nivel={3}>Laudo</Texto>
+        {exame.arquivos.length > 0 ? <ArquivosDoLaudo gravados={exame.arquivos} baixar={(id) => fonte.baixar(exame.id, id)} /> : <Texto variante="suave">Nenhum arquivo anexado.</Texto>}
+      </View>
+      <View style={estilos.secao}>
+        <Texto variante="subtitulo" nivel={3}>Valores do laudo</Texto>
+        {exame.marcadores.length > 0 ? <ValoresDoExame exame={exame} /> : <Texto variante="suave">Nenhum valor digitado.</Texto>}
+      </View>
+    </Folha>
+  );
+}
+
+function EdicaoDoExame({ fonte, exame, inicial, deLeitura, exames, series, arquivoHabilitado, aoAbrir, aoFechar, aoSalvar }: Props) {
+  const { cores } = useTema();
   const hoje = hojeEmBrasilia();
-  const [aberto] = useState(() => (exame ? rascunhoDoExame(exame) : rascunhoVazio(dataParaTela(hoje))));
+  const [aberto] = useState(() => (exame ? rascunhoDoExame(exame) : rascunhoVazio()));
   const [form, setForm] = useState<RascunhoDoExame>(inicial ?? aberto);
-  const [arquivo, setArquivo] = useState<ArquivoEscolhido | null>(null);
-  const [erroDoArquivo, setErroDoArquivo] = useState<string | null>(null);
+  const [marcadasNoLaudo] = useState<ReadonlySet<string>>(() => new Set(form.linhas.filter((l) => l.foraDaFaixa).map((l) => l.chave)));
+  // O exame como está na API agora: muda a cada resposta, então tentar de novo só refaz o que faltou (nunca cria um segundo exame).
+  const [gravado, setGravado] = useState(exame);
+  const [novos, setNovos] = useState<ArquivoEscolhido[]>([]);
+  const [removidos, setRemovidos] = useState<string[]>([]);
+  const [lendo, setLendo] = useState(false);
+  const [errosDoArquivo, setErrosDoArquivo] = useState<string[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
-  // Exame criado, mas com o arquivo que falhou: tentar de novo só reenvia o arquivo (nunca cria um segundo exame).
-  const [criado, setCriado] = useState<Exame | null>(null);
-  const analise = analisarRascunho(form, hoje);
-  const alterado = rascunhoAlterado(aberto, form) || arquivo !== null || deLeitura === true;
-  const { fechar, aviso } = useFecharComAviso(true, alterado && !salvando, () => { void arquivo?.descartar(); aoFechar(); });
+  const [perguntandoAbrir, setPerguntandoAbrir] = useState(false);
+  const sugestoes = useCarregar(fonte.sugestoes ? `${fonte.chave}:sugestoes` : null, async () => fonte.sugestoes?.());
+  const naTela = useRef(true);
+  useEffect(() => {
+    naTela.current = true;
+    return () => { naTela.current = false; };
+  }, []);
+
+  const abertoId = gravado?.id ?? null;
+  const guardados = (gravado?.arquivos ?? []).filter((a) => !removidos.includes(a.id));
+  const vagas = Math.max(0, LIMITES_DO_EXAME.arquivos - guardados.length - novos.length);
+  const analise = analisarRascunho(form, hoje, { arquivos: guardados.length + novos.length, arquivoHabilitado });
+  const motivo = lendo ? 'Aguarde a preparação dos arquivos' : analise.motivo;
+  // Só no exame novo: na edição, abrir o outro perderia o que está aberto sem motivo.
+  const repetido = gravado ? undefined : exameRepetido(exames, form.data, form.laboratorio, null);
+  const mudou = gravado !== exame;
+  const alterado = rascunhoAlterado(aberto, form) || novos.length > 0 || removidos.length > 0 || deLeitura === true;
   const mudar = (parte: Partial<RascunhoDoExame>) => setForm((f) => ({ ...f, ...parte }));
-  const mudarLinha = (chave: string, parte: Partial<LinhaDoRascunho>) =>
-    setForm((f) => ({ ...f, linhas: f.linhas.map((l) => (l.chave === chave ? { ...l, ...parte } : l)) }));
 
-  const escolher = (qual: 'pdf' | 'foto') => {
-    setErroDoArquivo(null);
-    (qual === 'pdf' ? escolherPdfDoExame() : escolherFotoDoExame('galeria')).then(
-      (a) => { if (a) { void arquivo?.descartar(); setArquivo(a); } },
-      (e: unknown) => setErroDoArquivo(e instanceof FotoRecusada ? e.message : textoDoErro(e)),
-    );
+  const sair = async () => {
+    for (const n of novos) void n.descartar();
+    // Criado aqui, mas nenhum arquivo subiu e não há valor: não deixa um exame vazio para trás.
+    if (!exame && gravado && gravado.arquivos.length === 0 && gravado.marcadores.length === 0) await fonte.remover(gravado.id).catch(() => undefined);
+    aoFechar(mudou);
   };
-  const tirarArquivo = () => { void arquivo?.descartar(); setArquivo(null); };
+  const { fechar, aviso } = useFecharComAviso(true, alterado, () => void sair());
+  // Enquanto salva, nada fecha: o laudo pela metade só apareceria depois.
+  const pedirParaFechar = () => { if (!salvando) fechar(); };
 
-  const enviarArquivo = (alvo: Exame, a: ArquivoDoExame) => fonte.anexar(alvo.id, a);
+  const receber = async (obter: () => Promise<Candidato[]>) => {
+    setErrosDoArquivo([]);
+    try {
+      const candidatos = await obter();
+      if (candidatos.length === 0) return;
+      setLendo(true);
+      const erros = candidatos.length > vagas ? [avisoDeArquivosDemais(candidatos.length - vagas)] : [];
+      const prontos: ArquivoEscolhido[] = [];
+      for (const c of candidatos.slice(0, vagas)) {
+        const r = await prepararArquivo(c);
+        if ('erro' in r) erros.push(r.erro);
+        else prontos.push(r);
+      }
+      // A folha fechou enquanto preparava: as cópias temporárias não ficam no aparelho.
+      if (!naTela.current) prontos.forEach((p) => void p.descartar());
+      setNovos((ns) => [...ns, ...prontos]);
+      setErrosDoArquivo(erros);
+    } catch (e) {
+      setErrosDoArquivo([mensagemDoArquivo(e)]);
+    }
+    setLendo(false);
+  };
+  const tirarNovo = (chave: string) => {
+    void novos.find((n) => n.chave === chave)?.descartar();
+    setNovos((ns) => ns.filter((n) => n.chave !== chave));
+  };
+
+  const abrirRepetido = () => {
+    if (!repetido) return;
+    if (form.linhas.some((l) => l.nome.trim() || l.valor.trim()) || novos.length > 0) setPerguntandoAbrir(true);
+    else aoAbrir(repetido);
+  };
+
   const salvar = async () => {
     if (!analise.corpo) return;
     setSalvando(true);
     setErro(null);
     try {
-      let salvo = criado ?? (exame ? await fonte.alterar(exame.id, analise.corpo) : await fonte.criar(analise.corpo));
-      if (!criado && !exame) setCriado(salvo);
-      if (arquivo) {
-        try {
-          salvo = await enviarArquivo(salvo, arquivo.arquivo);
-        } catch (e) {
-          setSalvando(false);
-          setErro(e);
-          return;
-        }
-        void arquivo.descartar();
+      let atual = gravado ? await fonte.alterar(gravado.id, analise.corpo) : await fonte.criar(analise.corpo);
+      setGravado(atual);
+      for (const id of removidos) {
+        if (!atual.arquivos.some((a) => a.id === id)) continue;
+        atual = await fonte.removerArquivo(atual.id, id);
+        setGravado(atual);
       }
-      aoSalvar(salvo, exame ? 'Exame salvo.' : 'Exame cadastrado.');
+      for (const novo of novos) {
+        atual = await fonte.anexar(atual.id, novo.arquivo);
+        setGravado(atual);
+        setNovos((ns) => ns.filter((n) => n.chave !== novo.chave));
+        void novo.descartar();
+      }
+      aoSalvar(exame ? 'Exame salvo.' : 'Exame cadastrado.');
     } catch (e) {
-      setSalvando(false);
       setErro(e);
+      setSalvando(false);
     }
   };
 
-  const temArquivo = arquivo !== null || exame?.temArquivo === true;
   return (
-    <Folha visivel titulo={exame ? 'Editar exame' : 'Novo exame'} aoFechar={fechar} telaCheiaNoCelular
+    <Folha visivel titulo={exame ? 'Editar exame' : 'Novo exame'} aoFechar={pedirParaFechar} largura={LARGURA_EDITOR} telaCheiaNoCelular
+      acaoNoTopo={<PrivacidadeDoExame daEquipe={fonte.daEquipe} />}
+      statusDoRodape={erro ? (
+        <>
+          {mudou ? <Texto variante="pequeno">Os dados do exame foram salvos, mas o laudo não. Toque em Salvar para tentar de novo.</Texto> : null}
+          <MensagemErro texto={textoDoErro(erro)} erro={erro} />
+        </>
+      ) : undefined}
       rodape={(
         <>
-          <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />
-          <DicaDoBotao rotulo="Salvar" acima motivo={salvando ? undefined : analise.motivo ?? undefined}>
-            {(motivoNoBotao) => <Botao rotulo="Salvar" aoTocar={() => void salvar()} carregando={salvando} desabilitado={!analise.corpo} motivo={motivoNoBotao} />}
-          </DicaDoBotao>
+          <Botao rotulo="Cancelar" tipo="secundario" aoTocar={pedirParaFechar} desabilitado={salvando} />
+          <Botao rotulo="Salvar" aoTocar={() => void salvar()} carregando={salvando} desabilitado={!analise.corpo || lendo} motivo={motivo ?? undefined} />
         </>
       )}>
-      <View style={estilos.privacidade}><SeloDePrivacidade texto={SELO_DE_PRIVACIDADE} dica={DICA_DA_PRIVACIDADE_DOS_EXAMES} /></View>
       {deLeitura ? (
         <Texto variante="pequeno" accessibilityRole="alert">
           Leitura por IA: confira cada linha com o laudo, corrija o que estiver errado e adicione o que faltar antes de salvar. Nada foi salvo ainda.
@@ -113,78 +210,62 @@ export function FolhaDoExame({ fonte, exame, inicial, deLeitura, arquivoHabilita
       ) : null}
       <View style={estilos.duas}>
         <View style={estilos.metade}>
-          <CampoData rotulo="Data da coleta" nome="Data da coleta" regra="REGISTRO" valor={form.data} aoMudar={(data) => mudar({ data })} erro={analise.erroDaData} />
+          <CampoData rotulo="Data da coleta" regra="REGISTRO" valor={form.data} aoMudar={(data) => mudar({ data })} erro={analise.erroDaData}
+            acaoExtra={(
+              <View style={estilos.atalhos}>
+                <AtalhoDeData rotulo="Hoje" rotuloAcessivel="Hoje na data da coleta" aoTocar={() => mudar({ data: dataParaTela(hoje) })} />
+                <AtalhoDeData rotulo="Ontem" rotuloAcessivel="Ontem na data da coleta" aoTocar={() => mudar({ data: dataParaTela(somarDias(hoje, -1)) })} />
+              </View>
+            )} />
+          <Texto variante="pequeno">{DICA_DA_DATA_DA_COLETA}</Texto>
         </View>
         <View style={estilos.metade}>
-          <Campo rotulo="Laboratório (opcional)" valor={form.laboratorio} aoMudar={(laboratorio) => mudar({ laboratorio })} maxLength={LIMITES_DO_EXAME.laboratorio} />
+          <CampoComSugestoes rotulo="Laboratório (opcional)" valor={form.laboratorio} aoMudar={(laboratorio) => mudar({ laboratorio })} aoConfirmar={(laboratorio) => mudar({ laboratorio })}
+            nomes={laboratoriosConhecidos(exames, sugestoes.dados)} maxLength={LIMITES_DO_EXAME.laboratorio} />
         </View>
       </View>
-
-      <View style={estilos.bloco}>
-        <Texto variante="rotulo">Arquivo do laudo (opcional)</Texto>
-        {arquivoHabilitado ? (
-          <>
-            <Texto variante="pequeno">
-              {arquivo ? `${arquivo.arquivo.tipo === 'application/pdf' ? 'PDF' : 'Foto'} escolhido: será enviado ao salvar.`
-                : exame?.temArquivo ? `${exame.arquivoTipo === 'PDF' ? 'PDF' : 'Foto'} já anexado. Escolha outro para trocar.` : 'PDF ou foto do laudo, até 10 MB.'}
-            </Texto>
-            <View style={estilos.botoes}>
-              <Botao rotulo={temArquivo ? 'Trocar por PDF' : 'Anexar PDF'} tipo="secundario" Icone={FileText} aoTocar={() => escolher('pdf')} desabilitado={salvando} />
-              <Botao rotulo={temArquivo ? 'Trocar por foto' : 'Anexar foto'} tipo="secundario" Icone={ImageIcon} aoTocar={() => escolher('foto')} desabilitado={salvando} />
-              {arquivo ? <Botao rotulo="Remover escolha" tipo="fantasma" aoTocar={tirarArquivo} desabilitado={salvando} /> : null}
-            </View>
-            {erroDoArquivo ? <MensagemErro texto={erroDoArquivo} /> : null}
-          </>
-        ) : (
-          <Texto variante="pequeno">O envio de arquivos não está disponível agora. Você ainda pode digitar os valores do laudo.</Texto>
-        )}
-      </View>
-
-      <Divisor />
-      <View style={estilos.bloco}>
-        <Texto variante="rotulo">Valores do laudo</Texto>
-        <Texto variante="pequeno">Digite como está impresso no laudo. O app não interpreta os valores.</Texto>
-        {form.linhas.map((l, i) => (
-          <View key={l.chave} style={estilos.linha}>
-            <View style={estilos.cabecaDaLinha}>
-              <Texto variante="subtitulo">{`Marcador ${i + 1}`}</Texto>
-              <IconeBotao Icone={Trash2} rotulo={`Remover o marcador ${i + 1}`} aoTocar={() => setForm((f) => ({ ...f, linhas: f.linhas.filter((x) => x.chave !== l.chave) }))} />
-            </View>
-            <Campo rotulo="Nome do marcador" rotuloAcessivel={`Nome do marcador ${i + 1}`} valor={l.nome} aoMudar={(nome) => mudarLinha(l.chave, { nome })}
-              maxLength={LIMITES_DO_EXAME.nome} placeholder="Ex.: Glicose" erro={analise.erroDasLinhas[l.chave]?.nome} />
-            <View style={estilos.duas}>
-              <View style={estilos.metade}>
-                <Campo rotulo="Valor" rotuloAcessivel={`Valor do marcador ${i + 1}`} valor={l.valor} aoMudar={(valor) => mudarLinha(l.chave, { valor })}
-                  maxLength={LIMITES_DO_EXAME.valor} erro={analise.erroDasLinhas[l.chave]?.valor} />
-              </View>
-              <View style={estilos.metade}>
-                <Campo rotulo="Unidade (opcional)" rotuloAcessivel={`Unidade do marcador ${i + 1}`} valor={l.unidade} aoMudar={(unidade) => mudarLinha(l.chave, { unidade })}
-                  maxLength={LIMITES_DO_EXAME.unidade} placeholder="mg/dL" />
-              </View>
-            </View>
-            <Campo rotulo="Faixa do laudo (opcional)" rotuloAcessivel={`Faixa do laudo do marcador ${i + 1}`} valor={l.faixa} aoMudar={(faixa) => mudarLinha(l.chave, { faixa })}
-              maxLength={LIMITES_DO_EXAME.faixa} placeholder="Como o laudo traz, ex.: 70 a 99" />
-            <CaixaSelecao rotulo="O laudo marca este valor como fora da faixa" marcado={l.foraDaFaixa} aoMudar={(foraDaFaixa) => mudarLinha(l.chave, { foraDaFaixa })} />
-          </View>
-        ))}
-        <View style={estilos.botoes}>
-          <Botao rotulo="Adicionar marcador" tipo="acao" Icone={Plus} aoTocar={() => setForm((f) => ({ ...f, linhas: [...f.linhas, linhaVazia()] }))}
-            desabilitado={form.linhas.length >= LIMITES_DO_EXAME.marcadores} motivo={`Use até ${LIMITES_DO_EXAME.marcadores} marcadores por exame.`} />
+      {repetido ? (
+        <View role="status" aria-live="polite" style={[estilos.repetido, { borderColor: cores.bordaCampo, backgroundColor: cores.superficie2 }]}>
+          <CircleAlert size={18} color={cores.atencao} strokeWidth={2} aria-hidden />
+          <Texto style={estilos.textoDoRepetido}>{avisoDeExameRepetido(repetido, hoje)}</Texto>
+          <Botao rotulo="Abrir" rotuloAcessivel={`Abrir o exame de ${dataParaTela(repetido.dataColeta)}`} tipo="secundario" tamanho="pequeno" aoTocar={abrirRepetido} />
         </View>
+      ) : null}
+
+      <View style={estilos.secao}>
+        <Texto variante="subtitulo" nivel={3}>Laudo</Texto>
+        <ArquivosDoLaudo gravados={guardados} novos={novos} baixar={(id) => fonte.baixar(abertoId ?? '', id)} desabilitado={salvando}
+          aoRemoverGravado={(id) => setRemovidos((r) => [...r, id])} aoRemoverNovo={tirarNovo} />
+        {arquivoHabilitado ? <AnexarLaudo vagas={vagas} lendo={lendo} desabilitado={salvando} aoReceber={(obter) => void receber(obter)} />
+          : <Texto variante="pequeno">O envio de arquivos não está disponível agora. Você ainda pode digitar os valores do laudo.</Texto>}
+        {errosDoArquivo.map((e) => <MensagemErro key={e} texto={e} />)}
       </View>
-      {criado ? <Texto variante="pequeno">O exame foi salvo, mas o arquivo não foi enviado. Toque em Salvar para tentar de novo.</Texto> : null}
-      {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
+
+      <View style={estilos.secao}>
+        <View style={estilos.titulo}>
+          <Texto variante="subtitulo" nivel={3}>Valores do laudo</Texto>
+          <Texto variante="pequeno">{AVISO_DOS_VALORES}</Texto>
+        </View>
+        <TabelaDeMarcadores linhas={form.linhas} aoMudar={(mudanca) => setForm((f) => ({ ...f, linhas: mudanca(f.linhas) }))} erros={analise.erroDasLinhas}
+          conhecidos={marcadoresConhecidos(series, sugestoes.dados)} series={series} ultimo={ultimoComMarcadores(exames, abertoId)} dataDaColeta={dataDaTela(form.data) ?? null}
+          abertoId={abertoId} hoje={hoje} marcadasNoLaudo={marcadasNoLaudo} desabilitado={salvando} />
+        {analise.semValor > 0 ? (
+          <Texto variante="pequeno" aria-live="polite">{`${plural(analise.semValor, 'marcador sem valor não será salvo', 'marcadores sem valor não serão salvos')}.`}</Texto>
+        ) : null}
+      </View>
       {aviso}
+      <AvisoSairSemSalvar visivel={perguntandoAbrir} aoContinuar={() => setPerguntandoAbrir(false)}
+        aoSair={() => { for (const n of novos) void n.descartar(); if (repetido) aoAbrir(repetido); }} />
     </Folha>
   );
 }
 
 const estilos = StyleSheet.create({
-  privacidade: { flexDirection: 'row' },
   duas: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },
-  metade: { flexGrow: 1, flexBasis: 220, minWidth: 0 },
-  bloco: { gap: espaco(1.5) },
-  botoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  linha: { gap: espaco(1.5) },
-  cabecaDaLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  metade: { flexGrow: 1, flexBasis: 260, minWidth: 0, gap: espaco(0.5) },
+  atalhos: { flexDirection: 'row', alignSelf: 'stretch' },
+  secao: { gap: espaco(1.5), marginTop: espaco(1.5) },
+  titulo: { gap: espaco(0.25) },
+  repetido: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.5), borderWidth: 1, borderRadius: RAIO_CONTROLE },
+  textoDoRepetido: { flexShrink: 1 },
 });

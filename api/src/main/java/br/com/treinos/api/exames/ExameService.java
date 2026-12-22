@@ -9,13 +9,16 @@ import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
 import br.com.treinos.api.exames.ExameDtos.ExameResponse;
 import br.com.treinos.api.exames.ExameDtos.ExamesResponse;
 import br.com.treinos.api.exames.ExameDtos.MarcadorEntrada;
+import br.com.treinos.api.exames.ExameDtos.MarcadorSugerido;
 import br.com.treinos.api.exames.ExameDtos.PontoDoMarcador;
 import br.com.treinos.api.exames.ExameDtos.SerieDoMarcador;
+import br.com.treinos.api.exames.ExameDtos.SugestoesResponse;
 import br.com.treinos.api.fotos.ArquivosDeExame;
 import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,19 +43,22 @@ import java.util.stream.Collectors;
 public class ExameService {
 
     private static final String CODIGO = "EXAME_INVALIDO";
+    private static final Limit SUGESTOES_LIDAS = Limit.of(400);
     private static final LocalDate DATA_MINIMA = LocalDate.of(1990, 1, 1);
 
     private final ExameRepository exames;
     private final ExameMarcadorRepository marcadores;
+    private final ExameArquivoRepository arquivosDoLaudo;
     private final AlunoRepository alunos;
     private final Auditoria auditoria;
     private final ArquivosDeExame arquivos;
     private final ConfiguracaoIaImportacao ia;
 
-    public ExameService(ExameRepository exames, ExameMarcadorRepository marcadores, AlunoRepository alunos, Auditoria auditoria,
-                        ArquivosDeExame arquivos, ConfiguracaoIaImportacao ia) {
+    public ExameService(ExameRepository exames, ExameMarcadorRepository marcadores, ExameArquivoRepository arquivosDoLaudo,
+                        AlunoRepository alunos, Auditoria auditoria, ArquivosDeExame arquivos, ConfiguracaoIaImportacao ia) {
         this.exames = exames;
         this.marcadores = marcadores;
+        this.arquivosDoLaudo = arquivosDoLaudo;
         this.alunos = alunos;
         this.auditoria = auditoria;
         this.arquivos = arquivos;
@@ -99,6 +105,22 @@ public class ExameService {
         });
         series.sort(Comparator.comparing(SerieDoMarcador::nome, String.CASE_INSENSITIVE_ORDER));
         return series;
+    }
+
+    /** Laboratórios e marcadores já usados na consultoria, sem repetir o nome escrito de outro jeito; a unidade é a mais usada. */
+    @Transactional(readOnly = true)
+    public SugestoesResponse sugestoes(UUID alunoId) {
+        exigirAluno(alunoId);
+        Map<String, String> laboratorios = new LinkedHashMap<>();
+        exames.laboratoriosUsados(SUGESTOES_LIDAS).forEach(l -> laboratorios.putIfAbsent(RegrasDoExame.chaveDoNome(l), l));
+        Map<String, MarcadorSugerido> usados = new LinkedHashMap<>();
+        for (Object[] par : marcadores.nomesUsados(SUGESTOES_LIDAS)) {
+            String nome = (String) par[0];
+            String unidade = (String) par[1];
+            usados.merge(RegrasDoExame.chaveDoNome(nome), new MarcadorSugerido(nome, unidade),
+                    (antes, novo) -> antes.unidade() == null ? new MarcadorSugerido(antes.nome(), novo.unidade()) : antes);
+        }
+        return new SugestoesResponse(List.copyOf(laboratorios.values()), List.copyOf(usados.values()));
     }
 
     // ---- escrita ----
@@ -152,72 +174,83 @@ public class ExameService {
         return resposta(exame);
     }
 
-    /** Apaga o exame, os valores e (pela fila) o original. O aluno só apaga o que ainda não foi conferido. */
+    /** Apaga o exame, os valores e (pela fila) os arquivos. O aluno só apaga o que ainda não foi conferido. */
     @Transactional
     public void remover(UUID alunoId, UUID exameId, boolean doAluno) {
         Aluno aluno = alunoParaAlterar(alunoId);
         Exame exame = exameEditavel(alunoId, exameId, doAluno);
-        boolean tinhaArquivo = exame.temArquivo();
         UUID id = exame.getId();
+        List<UUID> doLaudo = arquivosDoLaudo.findByExameIdOrderByCriadoEmAscIdAsc(id).stream().map(ExameArquivo::getId).toList();
         marcadores.apagarDoExame(id);
+        arquivosDoLaudo.apagarDoExame(id);
         exames.delete(exame);
         exames.flush();
-        if (tinhaArquivo) {
-            arquivos.enfileirarRemocao(aluno.getConsultoriaId(), List.of(id));
-        }
+        arquivos.enfileirarRemocao(aluno.getConsultoriaId(), doLaudo);
         auditoria.registrarEvento("EXAME_REMOVIDO", "EXAME", id, "Removeu um exame de sangue.");
     }
 
-    /** Anonimização e "Excluir minha conta": some tudo do aluno e o original vai para a fila de remoção. Consultoria explícita. */
+    /** Anonimização e "Excluir minha conta": some tudo do aluno e os arquivos vão para a fila de remoção. Consultoria explícita. */
     @Transactional
     public void apagarDoAluno(UUID consultoriaId, UUID alunoId) {
-        List<UUID> comArquivo = exames.idsComArquivoDoAluno(consultoriaId, alunoId);
+        List<UUID> doLaudo = arquivosDoLaudo.idsDoAluno(consultoriaId, alunoId);
         marcadores.apagarDoAluno(consultoriaId, alunoId);
+        arquivosDoLaudo.apagarDoAluno(consultoriaId, alunoId);
         exames.apagarDoAluno(consultoriaId, alunoId);
-        arquivos.enfileirarRemocao(consultoriaId, comArquivo);
+        arquivos.enfileirarRemocao(consultoriaId, doLaudo);
     }
 
     // ---- ajuda do serviço do arquivo ----
 
-    /** O aluno e o exame prontos para receber um arquivo novo; devolve a consultoria (do banco) e o tipo que já havia. */
+    /** O exame pronto para receber mais um arquivo; devolve a consultoria (sempre do banco). */
     @Transactional
-    public Reserva reservarArquivo(UUID alunoId, UUID exameId, boolean doAluno) {
+    public UUID reservarArquivo(UUID alunoId, UUID exameId, boolean doAluno) {
         Aluno aluno = alunoParaAlterar(alunoId);
-        Exame exame = exameEditavel(alunoId, exameId, doAluno);
-        return new Reserva(aluno.getConsultoriaId(), exame.getArquivoTipo());
+        exigirVagaDeArquivo(exameEditavel(alunoId, exameId, doAluno));
+        return aluno.getConsultoriaId();
     }
 
     @Transactional
-    public ExameResponse registrarArquivo(UUID alunoId, UUID exameId, boolean doAluno, String tipo, int tamanho) {
+    public ExameResponse registrarArquivo(UUID alunoId, UUID exameId, boolean doAluno, UUID arquivoId, String tipo, int tamanho) {
         alunoParaAlterar(alunoId);
-        // Confere de novo: entre a reserva e aqui o arquivo foi ao bucket e o exame pode ter sido conferido ou apagado.
+        // Confere de novo: entre a reserva e aqui o arquivo foi ao bucket e o exame pode ter sido conferido, apagado ou enchido.
         Exame exame = exameEditavel(alunoId, exameId, doAluno);
-        exame.guardarArquivo(tipo, tamanho, Instant.now());
-        exames.saveAndFlush(exame);
+        exigirVagaDeArquivo(exame);
+        arquivosDoLaudo.saveAndFlush(new ExameArquivo(arquivoId, exameId, alunoId, tipo, tamanho, Instant.now()));
         auditoria.registrarEvento("EXAME_ARQUIVO_ENVIADO", "EXAME", exame.getId(), "Anexou o laudo de um exame de sangue.");
         return resposta(exame);
     }
 
-    /** Onde está o original (para baixar ou ler): consultoria do banco e tipo; 404 sem arquivo ou de outro aluno. */
-    @Transactional(readOnly = true)
-    public Reserva localizarArquivo(UUID alunoId, UUID exameId) {
-        Aluno aluno = exigirAluno(alunoId);
-        Exame exame = exameDoAluno(alunoId, exameId);
-        if (!exame.temArquivo()) {
-            throw new NaoEncontradoException("Arquivo do exame não encontrado.");
-        }
-        return new Reserva(aluno.getConsultoriaId(), exame.getArquivoTipo());
+    /** Tira um arquivo do laudo; o objeto sai do bucket pela fila. */
+    @Transactional
+    public ExameResponse removerArquivo(UUID alunoId, UUID exameId, UUID arquivoId, boolean doAluno) {
+        Aluno aluno = alunoParaAlterar(alunoId);
+        Exame exame = exameEditavel(alunoId, exameId, doAluno);
+        arquivosDoLaudo.delete(arquivoDoExame(exameId, arquivoId));
+        arquivosDoLaudo.flush();
+        arquivos.enfileirarRemocao(aluno.getConsultoriaId(), List.of(arquivoId));
+        auditoria.registrarEvento("EXAME_ARQUIVO_REMOVIDO", "EXAME", exame.getId(), "Removeu um arquivo do laudo de um exame de sangue.");
+        return resposta(exame);
     }
 
-    /** O mesmo que {@link #localizarArquivo}, para ler pela IA: o aluno só pode se o exame ainda não foi conferido. */
+    /** Onde está um arquivo do laudo (para baixar): consultoria do banco, id e tipo; 404 se não for deste exame e deste aluno. */
     @Transactional(readOnly = true)
-    public Reserva localizarParaLeitura(UUID alunoId, UUID exameId, boolean doAluno) {
+    public Localizado localizarArquivo(UUID alunoId, UUID exameId, UUID arquivoId) {
         Aluno aluno = exigirAluno(alunoId);
-        Exame exame = exameEditavel(alunoId, exameId, doAluno);
-        if (!exame.temArquivo()) {
+        exameDoAluno(alunoId, exameId);
+        return new Localizado(aluno.getConsultoriaId(), arquivoId, arquivoDoExame(exameId, arquivoId).getTipo());
+    }
+
+    /** Todos os arquivos do laudo, para ler pela IA: o aluno só pode se o exame ainda não foi conferido. */
+    @Transactional(readOnly = true)
+    public List<Localizado> localizarParaLeitura(UUID alunoId, UUID exameId, boolean doAluno) {
+        Aluno aluno = exigirAluno(alunoId);
+        exameEditavel(alunoId, exameId, doAluno);
+        List<Localizado> doLaudo = arquivosDoLaudo.findByExameIdOrderByCriadoEmAscIdAsc(exameId).stream()
+                .map(a -> new Localizado(aluno.getConsultoriaId(), a.getId(), a.getTipo())).toList();
+        if (doLaudo.isEmpty()) {
             throw ExameException.semArquivo();
         }
-        return new Reserva(aluno.getConsultoriaId(), exame.getArquivoTipo());
+        return doLaudo;
     }
 
     @Transactional
@@ -225,8 +258,8 @@ public class ExameService {
         auditoria.registrarEvento("EXAME_LIDO_POR_IA", "EXAME", exameId, "Pediu a leitura de um laudo por inteligência artificial.");
     }
 
-    /** Consultoria do objeto (sempre do banco) e o tipo do original. */
-    public record Reserva(UUID consultoriaId, String tipoAtual) {
+    /** Um arquivo do laudo no bucket: a consultoria (sempre do banco), o id e o tipo. */
+    public record Localizado(UUID consultoriaId, UUID arquivoId, String tipo) {
     }
 
     public boolean leituraPorIa() {
@@ -236,14 +269,18 @@ public class ExameService {
     // ---- interno ----
 
     private ExameResponse resposta(Exame exame) {
-        return ExameResponse.de(exame, marcadores.findByExameIdOrderByOrdemAsc(exame.getId()));
+        return ExameResponse.de(exame, arquivosDoLaudo.findByExameIdOrderByCriadoEmAscIdAsc(exame.getId()),
+                marcadores.findByExameIdOrderByOrdemAsc(exame.getId()));
     }
 
     private List<ExameResponse> respostasDoAluno(UUID alunoId) {
         Map<UUID, List<ExameMarcador>> porExame = marcadores.findByAlunoIdOrderByOrdemAsc(alunoId).stream()
                 .collect(Collectors.groupingBy(ExameMarcador::getExameId));
+        Map<UUID, List<ExameArquivo>> arquivosPorExame = arquivosDoLaudo.findByAlunoIdOrderByCriadoEmAscIdAsc(alunoId).stream()
+                .collect(Collectors.groupingBy(ExameArquivo::getExameId));
         return exames.findByAlunoIdOrderByDataColetaDescCriadoEmDesc(alunoId).stream()
-                .map(e -> ExameResponse.de(e, porExame.getOrDefault(e.getId(), List.of()))).toList();
+                .map(e -> ExameResponse.de(e, arquivosPorExame.getOrDefault(e.getId(), List.of()),
+                        porExame.getOrDefault(e.getId(), List.of()))).toList();
     }
 
     private void gravarMarcadores(Exame exame, UUID alunoId, List<MarcadorEntrada> linhas) {
@@ -295,6 +332,17 @@ public class ExameService {
 
     private Exame exameDoAluno(UUID alunoId, UUID exameId) {
         return exames.findByIdAndAlunoId(exameId, alunoId).orElseThrow(() -> new NaoEncontradoException("Exame não encontrado."));
+    }
+
+    private ExameArquivo arquivoDoExame(UUID exameId, UUID arquivoId) {
+        return arquivosDoLaudo.findByIdAndExameId(arquivoId, exameId)
+                .orElseThrow(() -> new NaoEncontradoException("Arquivo do exame não encontrado."));
+    }
+
+    private void exigirVagaDeArquivo(Exame exame) {
+        if (arquivosDoLaudo.countByExameId(exame.getId()) >= RegrasDoExame.ARQUIVOS_POR_EXAME) {
+            throw ExameException.limiteDeArquivos();
+        }
     }
 
     /** O aluno só mexe no que ainda não foi conferido; a equipe sempre. */
