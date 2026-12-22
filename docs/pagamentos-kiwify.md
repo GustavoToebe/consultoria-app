@@ -2,7 +2,7 @@
 
 A Kiwify cobra a assinatura mensal do aluno e avisa a API por webhook. A API não dá baixa pelo aviso: consulta a venda na
 Kiwify (`GET /v1/sales/{id}`) e só então baixa a mensalidade. O app não gera link nem Pix para essa mensalidade. Código em
-`api/.../pagamentos/Kiwify*`, regras no `AGENTS.md` (item "Kiwify automática") e decisões D16 a D20 em
+`api/.../pagamentos/Kiwify*`, regras em `docs/regras/api-pagamentos-e-financeiro.md` (item "Kiwify automática") e decisões D16 a D20 em
 `docs/planos/financeiro-em-fases.md`. Desligada por padrão.
 
 **Antes de ligar em produção:** os nomes de menu da Kiwify abaixo podem ter mudado, e o payload real do evento de compra

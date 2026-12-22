@@ -4,11 +4,11 @@ description: Lista de conferência do back do consultoria-app (api/, Java 25, Sp
 ---
 # Back do consultoria-app: lista de conferência
 
-O `AGENTS.md` do repositório é a fonte e vence esta lista. Aqui fica só o que mais se erra; o detalhe de cada módulo
-está no item dele em "API: convenções".
+O `AGENTS.md` do repositório e o `docs/regras/` são a fonte e vencem esta lista. Aqui fica só o que mais se erra; o
+detalhe de cada módulo está em `docs/regras/api-*.md`, pelo índice do `AGENTS.md`.
 
 ## Antes de escrever
-- Leia o item do módulo no `AGENTS.md` e um controller e um service vizinhos; siga o padrão deles.
+- Leia o arquivo do módulo em `docs/regras/` (índice no `AGENTS.md`) e um controller e um service vizinhos; siga o padrão deles.
 - Padrão de segurança que veio da Central ou do Servirea: leia o arquivo de lá antes de reimplementar.
 
 ## Isolamento e autorização
@@ -53,7 +53,7 @@ No app o 503 nunca vira erro na tela.
 - Contrato: `app/src/api/tipos.ts` e `app/src/api/rotas.ts`.
 - Regra pareada entre a API e `app/src/dominio/` (validações, faixas de data, metodologia padrão, questionário com
   as fixtures de paridade).
-- Mudança que invalida algo do `AGENTS.md` atualiza o `AGENTS.md` junto.
+- Mudança que invalida uma regra atualiza junto o arquivo dela em `docs/regras/` (ou o `AGENTS.md`, se for do núcleo).
 
 ## Antes de entregar
 - Teste de integração da rota: caminho feliz, outra consultoria (404), sem permissão (403) e, se houver, a chave
