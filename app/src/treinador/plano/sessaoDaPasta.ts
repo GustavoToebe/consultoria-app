@@ -1,7 +1,7 @@
 import { usePathname } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react';
 
-import type { PlanoResumo, TipoPlano } from '../../api/tipos';
+import type { PlanoDetalhe, PlanoResumo, TipoPlano } from '../../api/tipos';
 
 /**
  * Sessão da pasta aberta nos editores (pedido de 18/12, `docs/planos/editor-da-pasta-18-12.md`): Treino, Dieta e Mobilidade
@@ -33,6 +33,8 @@ export interface OperacoesDoItem {
   salvar: () => Promise<boolean>;
   descartar: () => void;
   falhaAoSalvar: () => string | null;
+  /** O assistente mudou este rascunho no servidor: mostra o novo, sem piscar. `false` = há alteração não salva aqui e nada mudou na tela. */
+  receberDoServidor: (d: PlanoDetalhe<unknown>) => boolean;
 }
 
 const itens = new Map<string, ItemDaSessao>();

@@ -167,6 +167,11 @@ describe('juntarConclusoes', () => {
     expect(porDia.has('2026-11-05')).toBe(false);
   });
 
+  it('só-guia não marca o dia, venha da API ou do aparelho', () => {
+    const porDia = treinosPorDia(juntarConclusoes([{ ...conclusao('2026-11-02', 'COMPLETA'), soGuia: true }], [local('2026-11-03', { soGuia: true })]), HOJE);
+    expect(porDia.size).toBe(0);
+  });
+
   it('reaberta no aparelho tira o dia mesmo que a API ainda o tenha', () => {
     expect(treinosPorDia(juntarConclusoes([conclusao('2026-11-02', 'COMPLETA')], [local('2026-11-02', { concluida: false, resultado: null })]), HOJE).size).toBe(0);
   });

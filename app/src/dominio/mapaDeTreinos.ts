@@ -63,12 +63,12 @@ export function juntarConclusoes(doServidor: readonly ConclusaoDoTreino[], locai
   return fundirConclusoes(locais, doServidor).map((c) => ({ ...c, sessaoNome: nomes.get(chaveDaConclusao(c)) ?? null }));
 }
 
-/** Treinos concluídos por data ("AAAA-MM-DD"). Reaberta (`concluida` falso) não conta; antes do mapa ou depois de hoje também não. */
+/** Treinos concluídos por data ("AAAA-MM-DD"). Reaberta (`concluida` falso) e só-guia (`soGuia`) não contam; antes do mapa ou depois de hoje também não. */
 export function treinosPorDia(conclusoes: readonly ConclusaoDoTreino[], hoje: string): Map<string, TreinoDoDia[]> {
   const { inicio } = periodoDoMapa(hoje);
   const porDia = new Map<string, TreinoDoDia[]>();
   for (const c of conclusoes) {
-    if (!c.concluida || !c.resultado || c.data < inicio || c.data > hoje) continue;
+    if (!c.concluida || c.soGuia || !c.resultado || c.data < inicio || c.data > hoje) continue;
     porDia.set(c.data, [...(porDia.get(c.data) ?? []), { nome: c.sessaoNome || 'Treino', resultado: c.resultado }]);
   }
   return porDia;

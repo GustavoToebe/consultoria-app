@@ -89,7 +89,7 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
      * ranking de constância da comunidade é este número + 1. Uma consulta só, sem nome nem id de ninguém.
      */
     @Query("select count(a) from Aluno a where a.ativo = true and (select count(s) from SessaoConcluida s "
-            + "where s.alunoId = a.id and s.situacao = 'ACEITO' and s.concluida = true) > :treinos")
+            + "where s.alunoId = a.id and s.situacao = 'ACEITO' and s.concluida = true and s.soGuia = false) > :treinos")
     long contarAtivosComMaisTreinosConcluidos(long treinos);
 
     List<Aluno> findByAtivoTrueOrderByNomeAsc();

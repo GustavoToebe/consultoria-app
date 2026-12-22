@@ -341,6 +341,12 @@ class TreinosConcluidosIntegrationTest extends AbstractIntegrationTest {
         r.put("duracaoSegundos", duracao);
         r.put("comentario", comentario);
         r.put("alteradoNoAparelhoEm", Instant.now().toString());
+        // Concluir exige série marcada: marca uma só se o teste ainda não mandou nenhuma neste dia (os casos que contam séries as mandam).
+        Integer feitas = jdbc.queryForObject("select count(*) from execucao_serie where aluno_id = ? and plano_versao_id = ?::uuid "
+                + "and sessao_uid = ?::uuid and data = ? and concluida", Integer.class, a.id(), a.versaoId(), a.treino().sessaoUid(), dia);
+        if (concluida && feitas != null && feitas == 0) {
+            api.marcarSerie(a.login(), a.versaoId(), a.treino(), dia);
+        }
         JsonNode resposta = api.post("/aluno/sessoes-concluidas", a.login(), Map.of("registros", List.of(r)), 200);
         assertThat(resposta.path("resultados").get(0).path("situacao").asString()).isEqualTo("ACEITO");
     }

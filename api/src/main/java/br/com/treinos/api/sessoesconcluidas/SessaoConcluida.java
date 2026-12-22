@@ -63,6 +63,10 @@ public class SessaoConcluida {
     @Column(nullable = false)
     private String situacao;
 
+    /** V183: conclusão de sessão só de guia sem série marcada; não conta como treino com carga. Só a API a grava (upsert); só leitura aqui. */
+    @Column(name = "so_guia", nullable = false, insertable = false, updatable = false)
+    private boolean soGuia;
+
     /** Instante em que o servidor gravou a última mudança (a conclusão, enquanto ela vale); só leitura. */
     @Column(name = "atualizado_em", nullable = false, insertable = false, updatable = false)
     private Instant atualizadoEm;
@@ -84,6 +88,7 @@ public class SessaoConcluida {
     public Instant getInicioEm() { return inicioEm; }
     public Short getEsforco() { return esforco; }
     public String getSituacao() { return situacao; }
+    public boolean isSoGuia() { return soGuia; }
     public Instant getAtualizadoEm() { return atualizadoEm; }
 
     @Override

@@ -48,12 +48,14 @@ export interface SecaoGuia {
   soComLoja?: boolean;
   /** Só com `contratosHabilitados` (contrato digital): a tela tira a seção com a chave desligada e o PDF nunca a leva. */
   soComContratos?: boolean;
+  /** Só com `agenteHabilitado` (assistente de IA): a tela tira a seção com a chave desligada e o PDF nunca a leva. */
+  soComAgente?: boolean;
 }
 
 /** Seções do guia que valem agora: sem as do retorno imediato, da vitrine, da página pública e dos contratos quando as chaves estão desligadas. */
-export function secoesDoGuia(guia: Guia, retornoHabilitado: boolean, vitrineHabilitada: boolean, lojaHabilitada = false, contratosHabilitados = false): SecaoGuia[] {
+export function secoesDoGuia(guia: Guia, retornoHabilitado: boolean, vitrineHabilitada: boolean, lojaHabilitada = false, contratosHabilitados = false, agenteHabilitado = false): SecaoGuia[] {
   return guia.secoes.filter((s) => (retornoHabilitado || !s.soComRetorno) && (vitrineHabilitada || !s.soComVitrine) && (lojaHabilitada || !s.soComLoja)
-    && (contratosHabilitados || !s.soComContratos));
+    && (contratosHabilitados || !s.soComContratos) && (agenteHabilitado || !s.soComAgente));
 }
 
 export interface Guia {
@@ -408,6 +410,19 @@ const TREINADOR: Guia = {
       ],
     },
     {
+      id: 'assistente-de-ia',
+      titulo: 'Assistente de IA',
+      soComAgente: true,
+      itens: [
+        { titulo: 'O que é', texto: 'Um assistente para a equipe consultar e ajustar o treino e a dieta escrevendo o pedido. Ele muda só o rascunho: o aluno só vê o que você publicar, e nunca conversa com ele. O botão fica no topo da tela, ao lado do sino, para quem tem a permissão Assistente de IA (Equipe › Perfis e permissões).' },
+        { titulo: 'Fazer um pedido', texto: 'Abra a ficha, o treino ou a dieta do aluno e toque no botão do assistente: o nome dele aparece em Contexto. Escreva o que precisa e toque em **Enviar**. Se o editor tiver alterações não salvas, salve antes: o assistente só mexe no que está salvo.' },
+        { titulo: 'Conferir e desfazer', texto: 'Cada mudança aparece num cartão com o antes e o depois. **Desfazer** volta o rascunho e vale para a última alteração de cada plano. **Publicar** pergunta antes e publica o rascunho inteiro do plano. O assistente pode errar: confira antes de publicar.' },
+        { titulo: 'Créditos', texto: 'Cada pedido gasta créditos da consultoria. O anel no topo da conversa mostra quanto resta e quando renova; sem créditos, o envio fica bloqueado.' },
+        { titulo: 'Nome, aparência e preferências', texto: 'Em Configurações › Assistente de IA, quem altera a marca escolhe o nome, a aparência e o jeito de responder. Em Preferências ficam os combinados da consultoria, como "3 séries nos isolados". Não escreva nome, contato nem dado de aluno ali.' },
+        { titulo: 'A conversa não fica no aparelho', texto: 'Recarregar a página ou sair da conta começa uma conversa nova. O que já mudou nos rascunhos continua valendo.' },
+      ],
+    },
+    {
       id: 'satisfacao',
       titulo: 'Satisfação',
       itens: [
@@ -644,7 +659,7 @@ const ALUNO: Guia = {
         { titulo: 'Nota do exercício', texto: 'Ao lado do "Descanso", toque em **Nota** para escrever algo sobre o exercício (até 300 caracteres): como sentiu a carga, uma dor, um ajuste. O treinador lê na sua ficha. A nota salva sozinha ao sair do campo e, apagando o texto, ela some. Dentro do campo vazio aparece a nota da última vez desse exercício. Quando o treinador abre o treino e lê a nota, aparece "Visto" embaixo dela (se você mudar o texto, o "Visto" some até ele ler de novo). Funciona sem internet.' },
         { titulo: 'Recordes', texto: 'Ao marcar uma série que bate um recorde seu (maior carga, mais repetições com a mesma carga ou maior volume da série), aparece um aviso e uma medalha no lugar do número da série. Só contam séries sem técnica, e o primeiro registro de um exercício não conta. Funciona sem internet. Os recordes que você já tem de cada exercício, e a última vez que você o fez, também ficam na folha Histórico (ícone na linha do "Como fazer"), no mesmo critério.' },
         { titulo: 'Concluir treino', texto: 'Na tela do dia, "Concluir treino" abre a tela **Salvar treino**:\n- o nome do treino e o resumo;\n- "Fiz tudo" ou "Fiz em parte";\n- "Como foi o seu treino?" (até 1.000 caracteres, o treinador lê) e o esforço de 0 a 10, se quiser;\n- até 4 fotos e 1 vídeo de até 30 segundos (quando o recurso de fotos está ligado);\n- o início e a duração, para corrigir se esqueceu de começar ou de concluir (o início fica no dia do treino ou na véspera).\n\n"Descartar treino" desmarca as séries do dia e apaga o que estava em andamento. Salvar funciona sem internet: as fotos e o vídeo sobem quando a conexão voltar. Se concluiu por engano, "Reabrir treino" desfaz.' },
-        { titulo: 'Mandou bem!', texto: 'Depois de salvar, a tela mostra o número do treino, a duração, o volume, as séries e os recordes do dia, e monta um cartão para compartilhar com a logo da sua consultoria: Stories (9:16) ou feed (4:5), em modelos que você troca deslizando (Cor da marca, Escuro, Claro e Lista de exercícios). Toque em "Usar minha foto" para pôr uma foto sua de fundo, da galeria ou da câmera: aparecem os modelos "Foto com exercícios" e "Com foto". Em "Ajustar" você move, aproxima, gira e pode cobrir outras pessoas com uma tarja ("Cobrir área"). Essa foto fica só no seu aparelho até você compartilhar: seu treinador não a recebe. Dá para mandar aos Stories, compartilhar, copiar o texto ou baixar. O cartão nunca leva seu nome, peso, medidas, dieta, comentário nem notas. Quando o treinador vê o treino, aparece "Visto pelo treinador".' },
+        { titulo: 'Mandou bem!', texto: 'Depois de salvar, a tela mostra o número do treino, um selo ("Treino completo" ou "Fiz em parte" com quantas séries você fez), a duração, o volume, as séries e os recordes do dia, e monta um cartão para compartilhar com a logo da sua consultoria: Stories (9:16) ou feed (4:5), em modelos que você troca deslizando (Cor da marca, Escuro, Claro e Lista de exercícios). Toque em "Usar minha foto" para pôr uma foto sua de fundo, da galeria ou da câmera: aparecem os modelos "Foto com exercícios" e "Com foto". Em "Ajustar foto" você move, aproxima, gira e pode cobrir outras pessoas com uma tarja ("Cobrir área"). Essa foto fica só no seu aparelho até você compartilhar: seu treinador não a recebe. Dá para compartilhar nos Stories, baixar a imagem, copiar o texto, publicar na comunidade ou abrir mais opções. O cartão só mostra os números que existem (duração de 1 minuto ou mais, volume e séries) e nunca leva seu nome, peso, medidas, dieta, comentário nem notas. Quando o treinador vê o treino, aparece "Visto pelo treinador".' },
         { titulo: 'Dias de treino', texto: 'No Início, e no topo do seu perfil na Comunidade, o cartão Dias de treino mostra o calendário do mês, de segunda a domingo. Use as setas ao lado do mês (ou deslize para o lado) para ver os meses anteriores, desde o primeiro mês com treino. Fundo verde com ✓ é "Fiz tudo", contorno verde com ◐ é "Fiz em parte" e só o número é dia sem treino; hoje tem um anel e, se o seu plano tem dia fixo, um ponto embaixo do número marca os dias previstos. Toque num dia para ver o treino e o resultado, com o atalho para o Histórico. Só entram os treinos que você concluiu em "Concluir treino", e só você vê o seu calendário.' },
         { titulo: 'Seu nível', texto: 'No Início e no seu perfil na Comunidade, o cartão "Seu nível" mostra o seu nível, "Nível 3", por exemplo, e uma barra com quanto falta para o próximo. O nível sobe com treinos concluídos (no máximo um por dia conta, e reabrir um treino tira o que ele valia), semanas completas, conquistas e recordes. Nada de peso, medidas, fotos ou dieta entra na conta. Não há prêmio nem troca por nada: é só um número para você acompanhar. Os colegas que abrem o seu perfil veem só "Nível N", nunca o que falta. Sem internet, o cartão mostra o último nível lido.' },
         { titulo: 'Semana completa', texto: 'Em "Sua semana", no Início, quando você fez todos os treinos com dia marcado da semana, aparece a comemoração. Plano sem dia fixo não mostra. Enquanto o treino de hoje está em andamento, a comemoração espera você concluir.' },
