@@ -37,7 +37,7 @@ spring:
       papelApp: ${PLATAFORMA_PAPEL_APP:}
   servlet:
     multipart:
-      # Teto do servidor para o original do exame (10 MiB; PUT .../exames/{id}/arquivo). Só o exame passa de 1 MiB: nas demais rotas
+      # Teto do servidor para o original do exame (10 MiB; POST .../exames/{id}/arquivos). Só o exame passa de 1 MiB: nas demais rotas
       # multipart o LimiteDeUploadFilter mantém o limite de 1 MiB (cabe a foto de atualização, FotoService.BYTES_MAXIMO; o logo da
       # consultoria continua limitado a 512 KiB no MarcaService). max-request-size dá folga para o envelope do multipart.
       max-file-size: 10MB

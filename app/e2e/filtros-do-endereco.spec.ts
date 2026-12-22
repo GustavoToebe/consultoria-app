@@ -174,20 +174,17 @@ test('Financeiro ?situacao=VENCIDA com meus=true: o atalho "Inadimplentes" (list
   await page.setViewportSize({ width: 1280, height: 900 });
   const { pedidos, naoTratadas, errosDaPagina } = await abrirFinanceiro(page, '/treinador/financeiro?aba=cobrancas&situacao=VENCIDA&meus=true');
   // Atalhos (30/11): só Vencidas é o "Inadimplentes", que troca a tabela pela lista por aluno (`InadimplentesPorAluno`).
-  const atalhos = page.getByRole('radiogroup', { name: 'Atalhos de cobranças' });
+  const atalhos = page.getByRole('radiogroup', { name: 'Situação das cobranças' });
   await expect(atalhos.getByRole('radio', { name: 'Inadimplentes' })).toBeChecked();
   await expect.poll(() => pedidos.filter((p) => p.caminho === '/financeiro/inadimplentes/por-aluno').at(-1)?.busca.get('meus')).toBe('true');
   await expect(page.getByRole('table', { name: 'Cobranças' })).toHaveCount(0);
-  expect(pedidos.filter((p) => p.caminho === '/financeiro/cobrancas')).toEqual([]);
-  // Os filtros do endereço aparecem como chips no "Filtrando:"; no painel, só o responsável (o resto não se aplica à lista por aluno).
-  await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Vencidas' })).toBeVisible();
+  // Só o filtro do painel aparece como chip no "Filtrando:"; a situação é o próprio segmento (21/12).
+  await expect(page.getByRole('button', { name: /^Tirar filtro/ })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Tirar filtro: Responsável: Meus' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Buscar' })).toHaveCount(0);
   await page.getByRole('button', { name: /^Filtros, / }).click();
   const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
   await expect(opcao(painel, 'Responsável', 'Meus')).toHaveAttribute('aria-checked', 'true');
-  await expect(painel.getByRole('group', { name: 'Situação' })).toHaveCount(0);
-  await expect(painel.getByText('Mês de vencimento')).toHaveCount(0);
+  await expect(painel.getByRole('group', { name: 'Situação' }).getByRole('button', { pressed: true })).toHaveCount(0);
   await painel.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(painel).toHaveCount(0);
   // Fechar a Folha volta a entrada dela no histórico (assíncrono): o atalho espera, senão o endereço novo se perde.
@@ -210,24 +207,25 @@ for (const largura of [390, 1280]) {
   test(`Financeiro ?situacao=ABERTA&vencimento=PROXIMOS_7_DIAS em ${largura}px: só as abertas que vencem até 26/10; limpar tira a janela`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { pedidos, naoTratadas, errosDaPagina } = await abrirFinanceiro(page, '/treinador/financeiro?aba=cobrancas&situacao=ABERTA&vencimento=PROXIMOS_7_DIAS');
-    const chipDaJanela = page.getByRole('button', { name: 'Tirar filtro: Vencimento: de hoje até 26/10/2026' });
-    await expect(chipDaJanela).toBeVisible();
+    const janela = page.getByRole('button', { name: 'Mês de vencimento: Próximos 7 dias. Escolher.' });
+    await expect(janela).toBeVisible();
     await expect(page.getByText('Aluno Vencendo', { exact: true })).toBeVisible();
     await expect(page.getByText('Aluno Depois', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Aluna Atrasada', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Aluna Paga', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: A vencer, Vencidas' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'A receber' })).toBeChecked();
     const comJanela = pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
     // O ABERTA do endereço (link do Início) vai à API como A_VENCER + VENCIDA: a mesma lista.
     expect([comJanela?.busca.getAll('situacao'), comJanela?.busca.get('de'), comJanela?.busca.get('ate')]).toEqual([['A_VENCER', 'VENCIDA'], '2026-10-19', '2026-10-26']);
 
-    // O ✕ do chip tira só a janela; a situação fica.
-    await chipDaJanela.click();
+    // "Todos os meses" tira só a janela; a situação fica.
+    await janela.click();
+    await page.getByRole('option', { name: 'Todos os meses', exact: true }).click();
     await expect(page).toHaveURL(/\/treinador\/financeiro\?aba=cobrancas&situacao=A_VENCER(%2C|,)VENCIDA$/);
     await expect(page.getByText('Aluno Depois', { exact: true })).toBeVisible();
     await expect(page.getByText('Aluna Atrasada', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: A vencer, Vencidas' })).toBeVisible();
-    await expect(chipDaJanela).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: 'A receber' })).toBeChecked();
+    await expect(janela).toHaveCount(0);
     const semJanela = pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
     expect(semJanela?.busca.get('de')).toBeNull();
     expect(naoTratadas).toEqual([]);

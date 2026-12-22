@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Exame, FonteDeExames } from '../api/exames';
 import {
-  AVISOS_DA_LEITURA_POR_IA, COMO_FUNCIONA_DOS_EXAMES, DICA_DA_PRIVACIDADE_DOS_EXAMES, rascunhoDaProposta, rascunhoDoExame, SELO_DE_PRIVACIDADE,
+  AVISOS_DA_LEITURA_POR_IA, COMO_FUNCIONA_DOS_EXAMES, DICA_DA_PRIVACIDADE_DOS_EXAMES, podeAlterarOExame, rascunhoDaProposta, rascunhoDoExame, SELO_DE_PRIVACIDADE,
   tituloDoExame, type RascunhoDoExame,
 } from '../dominio/exames';
 import { espaco } from '../tema/tokens';
@@ -28,7 +28,7 @@ const ICONES_DO_COMO_FUNCIONA = [FileText, ShieldCheck, CircleAlert, CircleAlert
 const ICONES_DA_LEITURA = [FileText, ShieldCheck, CircleAlert] as const;
 
 type Aberto =
-  | { tipo: 'folha'; exame: Exame | null; inicial?: RascunhoDoExame; deLeitura?: boolean }
+  | { tipo: 'folha'; exame: Exame | null; somenteLeitura?: boolean; inicial?: RascunhoDoExame; deLeitura?: boolean }
   | { tipo: 'ler'; exame: Exame }
   | { tipo: 'conferir'; exame: Exame }
   | { tipo: 'apagar'; exame: Exame };
@@ -52,9 +52,11 @@ export function PainelDeExames({ fonte, podeAlterar }: { fonte: FonteDeExames; p
   const falha = (e: unknown) => { setOcupado(null); setErro(e); };
 
   const baixar = (e: Exame) => {
+    const [arquivo] = e.arquivos;
+    if (!arquivo) return;
     setErro(null);
     setOcupado(`baixar:${e.id}`);
-    baixarOriginal(() => fonte.baixar(e.id), e.arquivoTipo).then(() => setOcupado(null), falha);
+    baixarOriginal(() => fonte.baixar(e.id, arquivo.id), arquivo.tipo).then(() => setOcupado(null), falha);
   };
   const ler = (e: Exame) => {
     setAberto(null);
@@ -93,8 +95,9 @@ export function PainelDeExames({ fonte, podeAlterar }: { fonte: FonteDeExames; p
       {exames.map((e, i) => (
         <View key={e.id} style={estilos.pilha}>
           {i > 0 ? <Divisor /> : null}
-          <ItemDoExame exame={e} daEquipe={fonte.daEquipe} leituraPorIa={dados?.leituraPorIa === true && dados.arquivoHabilitado} ocupado={ocupado}
-            aoEditar={(x) => setAberto({ tipo: 'folha', exame: x })} aoBaixar={baixar} aoConferir={(x) => setAberto({ tipo: 'conferir', exame: x })}
+          <ItemDoExame exame={e} daEquipe={fonte.daEquipe} podeAlterar={podeAlterar} leituraPorIa={dados?.leituraPorIa === true && dados.arquivoHabilitado} ocupado={ocupado}
+            aoEditar={(x) => setAberto({ tipo: 'folha', exame: x })} aoVer={(x) => setAberto({ tipo: 'folha', exame: x, somenteLeitura: true })}
+            aoBaixar={baixar} aoConferir={(x) => setAberto({ tipo: 'conferir', exame: x })}
             aoApagar={(x) => setAberto({ tipo: 'apagar', exame: x })} aoLerComIa={(x) => setAberto({ tipo: 'ler', exame: x })} />
         </View>
       ))}
@@ -107,8 +110,11 @@ export function PainelDeExames({ fonte, podeAlterar }: { fonte: FonteDeExames; p
       ) : null}
 
       {aberto?.tipo === 'folha' ? (
-        <FolhaDoExame fonte={fonte} exame={aberto.exame} inicial={aberto.inicial} deLeitura={aberto.deLeitura} arquivoHabilitado={dados?.arquivoHabilitado === true}
-          aoFechar={() => setAberto(null)} aoSalvar={(_, mensagem) => { setAberto(null); avisar(mensagem); recarregar(); }} />
+        // A chave remonta a folha quando "Abrir aquele?" troca o exame novo pelo que já existe.
+        <FolhaDoExame key={aberto.exame?.id ?? 'novo'} fonte={fonte} exame={aberto.exame} somenteLeitura={aberto.somenteLeitura} inicial={aberto.inicial} deLeitura={aberto.deLeitura}
+          exames={exames} series={series.dados ?? []} arquivoHabilitado={dados?.arquivoHabilitado === true}
+          aoAbrir={(e) => setAberto({ tipo: 'folha', exame: e, somenteLeitura: !podeAlterarOExame(e, fonte.daEquipe) })}
+          aoFechar={(mudou) => { setAberto(null); if (mudou) recarregar(); }} aoSalvar={(mensagem) => { setAberto(null); avisar(mensagem); recarregar(); }} />
       ) : null}
       <PainelConfirmacao visivel={aberto?.tipo === 'ler'} titulo="Ler o laudo com IA?" rotuloConfirmar="Ler com IA" rotuloCancelar="Cancelar"
         aoConfirmar={() => { if (aberto?.tipo === 'ler') ler(aberto.exame); }} aoCancelar={() => setAberto(null)}>

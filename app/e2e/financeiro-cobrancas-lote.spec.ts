@@ -79,10 +79,10 @@ test('cobranças: situação, emissão e pagamento combinados vão juntos ao end
   await expect(page.getByRole('table', { name: 'Cobranças' }).getByText('Consultoria mensal')).toHaveCount(0);
   await expect(page.getByText('12/10/2026', { exact: true })).toBeVisible();
 
-  // Painel lateral "Filtros de cobranças": rascunho até o "Aplicar filtros".
+  // A situação é o segmento do topo; as datas, no painel lateral "Filtros de cobranças" (rascunho até aplicar).
+  await page.getByRole('radio', { name: 'Pagas' }).click();
   await page.getByRole('button', { name: /^Filtros/ }).click();
   const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
-  await painel.getByRole('group', { name: 'Situação' }).getByRole('button', { name: 'Pagas', exact: true }).click();
   const emissao = painel.getByRole('group', { name: 'Emissão' });
   await emissao.getByRole('textbox', { name: 'De' }).fill('01/10/2026');
   await emissao.getByRole('textbox', { name: 'Até' }).fill('19/10/2026');

@@ -144,7 +144,7 @@ test('2560 px com o menu recolhido: na cobrança paga as ações que valem ficam
   });
   const { errosDaPagina } = await abrir(page, 2560, estadoFinanceiro({ cobrancas: [paga] }), 'cobrancas', true);
   // A aba abre em "A receber" (30/11): a cobrança paga só aparece em "Todas".
-  await page.getByRole('radiogroup', { name: 'Atalhos de cobranças' }).getByRole('radio', { name: 'Todas' }).click();
+  await page.getByRole('radiogroup', { name: 'Situação das cobranças' }).getByRole('radio', { name: 'Todas' }).click();
   await page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' }).click();
   const modal = page.getByRole('dialog', { name: 'Cobrança · Dora Teste' });
   await expect(modal).toBeVisible();

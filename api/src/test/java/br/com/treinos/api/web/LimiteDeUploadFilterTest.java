@@ -47,8 +47,8 @@ class LimiteDeUploadFilterTest {
 
     @Test
     void oOriginalDoExamePassaDeUmMiBNasDuasRotas() throws Exception {
-        assertThat(enviar("/aluno/exames/e1/arquivo", "multipart/form-data; boundary=x", 10 * UM_MIB).getStatus()).isEqualTo(200);
-        assertThat(enviar("/alunos/a1/exames/e1/arquivo", "multipart/form-data; boundary=x", 10 * UM_MIB).getStatus()).isEqualTo(200);
+        assertThat(enviar("/aluno/exames/e1/arquivos", "multipart/form-data; boundary=x", 10 * UM_MIB).getStatus()).isEqualTo(200);
+        assertThat(enviar("/alunos/a1/exames/e1/arquivos", "multipart/form-data; boundary=x", 10 * UM_MIB).getStatus()).isEqualTo(200);
 
         verify(cadeia, org.mockito.Mockito.times(2)).doFilter(any(), any());
     }

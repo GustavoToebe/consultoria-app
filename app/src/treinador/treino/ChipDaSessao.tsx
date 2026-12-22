@@ -5,6 +5,7 @@ import type { TipoSessao } from '../../api/tipos';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
 import { elementoDaWeb } from '../../ui/FaixaRolavel';
+import { RECUO_DA_ALCA } from '../../ui/medidasDaAlca';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 
@@ -35,6 +36,8 @@ interface Props {
   rotuloAcessivel: string;
   /** Dica do mouse (web). */
   dica?: string;
+  /** Deixa à esquerda o lugar da alça do `ChipArrastavel` e aperta o recuo do fim, para o nome não perder largura. */
+  comAlca?: boolean;
   aoTocar: () => void;
 }
 
@@ -43,7 +46,7 @@ interface Props {
  * (`docs/planos/chips-prescricao-no-envio.md`): ícone + apoio (secundário) + nome (pleno) + contagem na caixinha. Ativo:
  * `acaoSuave` com contorno `acao`. Apagado (descanso): tudo em texto secundário.
  */
-export function ChipDaSessao({ Icone, apoio, nome, contagem, ativo, apagado = false, erro = false, papel, rotuloAcessivel, dica, aoTocar }: Props) {
+export function ChipDaSessao({ Icone, apoio, nome, contagem, ativo, apagado = false, erro = false, papel, rotuloAcessivel, dica, comAlca = false, aoTocar }: Props) {
   const { cores } = useTema();
   // Ativo: tudo pleno. Inativo: o nome pleno e o resto secundário; o apagado todo em secundário.
   const corDoNome = ativo || !apagado ? cores.texto : cores.textoSuave;
@@ -62,6 +65,7 @@ export function ChipDaSessao({ Icone, apoio, nome, contagem, ativo, apagado = fa
       onPress={aoTocar}
       style={(st) => [
         estilos.chip,
+        comAlca ? estilos.comAlca : null,
         {
           backgroundColor: ativo ? cores.acaoSuave : sobre(st) ? cores.sobre : cores.superficie2,
           borderColor: ativo ? cores.acao : cores.borda,
@@ -94,6 +98,7 @@ export const estilosDoChip = StyleSheet.create({
     borderRadius: RAIO,
     borderWidth: 1,
   },
+  comAlca: { paddingLeft: RECUO_DA_ALCA, paddingRight: espaco(1) },
   apoio: { fontFamily: fontes.normal, fontSize: 14 },
   nome: { fontFamily: fontes.semi, fontSize: 14 },
   // Nome muito longo: reticências dentro do chip em vez de empurrar a contagem para fora (o nome inteiro vai ao leitor de tela).

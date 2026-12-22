@@ -297,7 +297,7 @@ test('aviso âmbar de parecido: com o alimento original e com outro substituto',
 test('reordenar na grade: arrastando pela alça (ordem de leitura, com Desfazer) e pelo "Mover para baixo" da alça', async ({ page }) => {
   const { aberto, naoTratadas, errosDaPagina } = await abrir(page, 1920, [...DOIS, sub(CANDIDATOS[0], 240, 192)]);
   expect(await nomesNaOrdem(aberto)).toEqual([FEIJAO.nome, NOME_LONGO, CANDIDATOS[0].nome]);
-  const alcas = aberto.getByTestId('alca-do-substituto');
+  const alcas = aberto.getByTestId('alca-de-arraste');
   await aberto.getByTestId('linha-do-substituto').nth(2).scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   const de = await caixa(alcas.nth(0));

@@ -8,10 +8,10 @@ import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanc
 /**
  * Filtro padrão das cobranças (19/11; "A receber" no lugar de "Ativas" em 30/11): a aba abre no atalho A receber (A vencer +
  * Vencida) e no Mês de vencimento: o mês atual (relógio em 19/10/2026,
- * então 10/2026), que vai à API como vencimento de 01/10 a 31/10; os chips tiram um de cada vez, "Limpar filtros" grava
- * `filtro=nenhum` e o recarregar e o voltar continuam sem filtro; o mês vazio oferece "Ver todos os meses"; quem
- * chega com filtro próprio fica com o dele; "Inadimplentes" (30/11, inadimplência) troca a tabela pela lista por aluno, e com o
- * aluno da ficha continua a tabela das vencidas dele. Também as capturas da tabela e dos Totais em 1920 e 1280, claro e
+ * então 10/2026), que vai à API como vencimento de 01/10 a 31/10. Os dois moram no topo e não são chip (21/12): "Todas" em
+ * "Todos os meses" grava `filtro=nenhum` e o recarregar e o voltar continuam sem filtro; o mês vazio oferece "Ver todos os
+ * meses"; quem chega com filtro próprio fica com o dele; "Inadimplentes" em todos os meses troca a tabela pela lista por
+ * aluno, e com o aluno da ficha continua a tabela das vencidas dele. Também as capturas da tabela e dos Totais em 1920 e 1280, claro e
  * escuro. Só dados fictícios, API simulada.
  */
 
@@ -44,21 +44,28 @@ async function abrir(page: Page, estado: EstadoFinanceiro, consulta = '') {
 const comTema = (page: Page, tema: 'CLARO' | 'ESCURO') =>
   page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
 
-const chip = (page: Page, texto: string) => page.getByRole('button', { name: `Tirar filtro: ${texto}` });
+const chips = (page: Page) => page.getByRole('button', { name: /^Tirar filtro/ });
+const mes = (page: Page, texto: string) => page.getByRole('button', { name: `Mês de vencimento: ${texto}. Escolher.` });
+async function escolherMes(page: Page, rotulo: string) {
+  await page.getByRole('button', { name: /^Mês de vencimento: .*Escolher\.$/ }).click();
+  await page.getByRole('listbox', { name: 'Mês de vencimento' }).getByRole('option', { name: rotulo, exact: true }).click();
+  await historicoAssentado(page);
+}
 const ultimoPedido = (pedidos: { caminho: string; busca: URLSearchParams }[]) => pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
-const atalho = (page: Page, rotulo: string) => page.getByRole('radiogroup', { name: 'Atalhos de cobranças' }).getByRole('radio', { name: rotulo, exact: true });
+const atalho = (page: Page, rotulo: string) => page.getByRole('radiogroup', { name: 'Situação das cobranças' }).getByRole('radio', { name: new RegExp(`^${rotulo}, \\d+$`) });
 const nome = (page: Page, texto: string) => page.getByText(texto, { exact: true });
 /** Fechar a Folha volta a entrada dela no histórico (assíncrono): o próximo passo espera, senão o endereço novo se perde. */
 const historicoAssentado = (page: Page) => page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
 
 for (const largura of [390, 1280]) {
-  test(`abre em A receber e 10/2026 (${largura}px); os chips tiram um a um, Limpar grava filtro=nenhum e o recarregar e o voltar continuam sem filtro`, async ({ page }) => {
+  test(`abre em A receber e 10/2026 (${largura}px) sem nenhum chip; Todas em todos os meses grava filtro=nenhum e o recarregar e o voltar continuam sem filtro`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: todas() }));
-    await expect(chip(page, 'Situação: A vencer, Vencidas')).toBeVisible();
-    await expect(chip(page, 'Mês de vencimento: 10/2026')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Filtros, 2 ligados' })).toBeVisible();
-    await expect(page.getByRole('radiogroup', { name: 'Atalhos de cobranças' }).getByRole('radio', { name: 'A receber' })).toHaveAttribute('aria-checked', 'true');
+    await expect(mes(page, 'Outubro 2026')).toBeVisible();
+    await expect(chips(page)).toHaveCount(0);
+    await expect(page.getByText('Filtrando:')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Filtros, nenhum ligado' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Situação das cobranças' }).getByRole('radio', { name: 'A receber' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByText('Bruna Teste', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Fabiana Albuquerque de Souza Teste', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Dora Teste', { exact: true })).toHaveCount(0);
@@ -71,17 +78,17 @@ for (const largura of [390, 1280]) {
     // O padrão não escreve no endereço.
     await expect(page).toHaveURL(/\/treinador\/financeiro\?aba=cobrancas$/);
     await page.reload();
-    await expect(chip(page, 'Mês de vencimento: 10/2026')).toBeVisible();
+    await expect(mes(page, 'Outubro 2026')).toBeVisible();
 
-    // O ✕ do mês de vencimento tira só ele: o mês seguinte aparece, a situação fica no endereço.
-    await chip(page, 'Mês de vencimento: 10/2026').click();
+    // "Todos os meses" tira só o mês: a do mês seguinte aparece, a situação fica no endereço.
+    await escolherMes(page, 'Todos os meses');
     await expect(page.getByText('Elis Teste', { exact: true }).first()).toBeVisible();
-    await expect(chip(page, 'Situação: A vencer, Vencidas')).toBeVisible();
+    await expect(atalho(page, 'A receber')).toBeChecked();
     await expect(page).toHaveURL(/situacao=A_VENCER%2CVENCIDA|situacao=A_VENCER,VENCIDA/);
     expect(ultimoPedido(pedidos)?.busca.get('de')).toBeNull();
 
-    // Limpar filtros: tudo à vista e a marca no endereço; recarregar não traz o padrão de volta.
-    await page.getByRole('button', { name: 'Limpar filtros aplicados' }).click();
+    // "Todas": tudo à vista e a marca no endereço; recarregar não traz o padrão de volta.
+    await atalho(page, 'Todas').click();
     await expect(page).toHaveURL(/filtro=nenhum/);
     await expect(page.getByText('Dora Teste', { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Filtros, nenhum ligado' })).toBeVisible();
@@ -111,40 +118,47 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Ver todos os meses' }).click();
     await expect(page.getByText('Elis Teste', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Dora Teste', { exact: true })).toHaveCount(0);
-    await expect(chip(page, 'Situação: A vencer, Vencidas')).toBeVisible();
-    await expect(chip(page, 'Mês de vencimento: 10/2026')).toHaveCount(0);
+    await expect(atalho(page, 'A receber')).toBeChecked();
+    await expect(mes(page, 'Todos os meses')).toBeVisible();
     // Só as do financeiro: o `GET /inscricoes` do menu não é desta tela.
     expect(naoTratadas.filter((r) => r.includes('/financeiro'))).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`"Inadimplentes" (${largura}px): a lista por aluno no lugar da tabela, sem busca nem lote; no painel, só o responsável`, async ({ page }, testInfo) => {
+  test(`"Inadimplentes" (${largura}px): em todos os meses, a lista por aluno no lugar da tabela, sem lote; a busca volta à tabela`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { pedidos, errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: todas() }));
     await expect(nome(page, 'Bruna Teste').first()).toBeVisible();
-    const antes = pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').length;
     await atalho(page, 'Inadimplentes').click();
+    await expect(page).toHaveURL(/mesVencimento=2026-10/);
+    await expect(nome(page, 'Fabiana Albuquerque de Souza Teste')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' })).toBeVisible();
+    await escolherMes(page, 'Todos os meses');
     await expect(page).toHaveURL(/situacao=VENCIDA$/);
     await expect.poll(() => pedidos.some((p) => p.caminho === '/financeiro/inadimplentes/por-aluno')).toBe(true);
     await expect(page.getByRole('table', { name: 'Cobranças' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Abrir cobrança de/ })).toHaveCount(0);
     await expect(page.getByRole('checkbox', { name: /^Selecionar cobrança de/ })).toHaveCount(0);
-    await expect(page.getByRole('textbox', { name: 'Buscar' })).toHaveCount(0);
-    expect(pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').length).toBe(antes);
     await page.screenshot({ path: testInfo.outputPath(`inadimplentes-${largura}.png`), fullPage: true });
 
-    await page.getByRole('button', { name: 'Filtros, 1 ligado' }).click();
+    // A lista por aluno não busca pelo nome: digitar mostra a tabela das vencidas daquele aluno; apagar volta à lista.
+    const busca = page.getByRole('textbox', { name: 'Buscar nome do aluno' });
+    await busca.fill('bruna');
+    await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' })).toBeVisible();
+    await busca.fill('');
+    await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' })).toHaveCount(0);
+
+    // O painel não tem mais o vencimento, que mora no topo.
+    await page.getByRole('button', { name: 'Filtros, nenhum ligado' }).click();
     const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
     await expect(painel.getByRole('radiogroup', { name: 'Responsável' })).toBeVisible();
-    await expect(painel.getByRole('group', { name: 'Situação' })).toHaveCount(0);
-    await expect(painel.getByText('Mês de vencimento')).toHaveCount(0);
+    await expect(painel.getByText(/vencimento/i)).toHaveCount(0);
     await painel.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await historicoAssentado(page);
 
-    // De volta a "A receber": a tabela e a busca voltam.
+    // De volta a "A receber": a tabela volta.
     await atalho(page, 'A receber').click();
-    await expect(nome(page, 'Bruna Teste').first()).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Buscar' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 }
@@ -152,10 +166,10 @@ for (const largura of [390, 1280]) {
 test('quem chega com filtro próprio fica com o dele: Vencidas do Início (o atalho Inadimplentes, a lista por aluno) e o aluno da ficha, sem o mês de vencimento', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { pedidos, errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: todas() }), '&situacao=VENCIDA');
-  await expect(chip(page, 'Situação: Vencidas')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'Atalhos de cobranças' }).getByRole('radio', { name: 'Inadimplentes' })).toHaveAttribute('aria-checked', 'true');
-  await expect(chip(page, 'Mês de vencimento: 10/2026')).toHaveCount(0);
-  // Inadimplentes sem outro filtro é a lista por aluno: a tabela nem é buscada.
+  await expect(chips(page)).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'Situação das cobranças' }).getByRole('radio', { name: 'Inadimplentes' })).toHaveAttribute('aria-checked', 'true');
+  await expect(mes(page, 'Todos os meses')).toBeVisible();
+  // Inadimplentes sem outro filtro é a lista por aluno.
   await expect.poll(() => pedidos.some((p) => p.caminho === '/financeiro/inadimplentes/por-aluno')).toBe(true);
   await expect(page.getByRole('table', { name: 'Cobranças' })).toHaveCount(0);
   // Com o aluno da ficha, as vencidas dele continuam na tabela (a lista por aluno é da consultoria inteira), sem o mês.
@@ -174,18 +188,14 @@ test('quem chega com filtro próprio fica com o dele: Vencidas do Início (o ata
   expect(errosDaPagina).toEqual([]);
 });
 
-test('no painel, Mês de vencimento e Vencimento não valem juntos: escolher os próximos 7 dias tira o mês de vencimento', async ({ page }) => {
+test('na lista do mês, os próximos 7 dias entram no lugar do mês de vencimento e não viram chip', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { pedidos, errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: todas() }));
-  await page.getByRole('button', { name: 'Filtros, 2 ligados' }).click();
-  const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
-  await expect(painel.getByRole('button', { name: 'Mês de vencimento: 10/2026. Escolher.' })).toBeVisible();
-  await painel.getByRole('radiogroup', { name: 'Vencimento' }).getByRole('radio', { name: 'Próximos 7 dias' }).click();
-  await expect(painel.getByRole('button', { name: 'Mês de vencimento: Qualquer. Escolher.' })).toBeVisible();
-  await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
-  await expect(chip(page, 'Vencimento: de hoje até 26/10/2026')).toBeVisible();
-  await expect(chip(page, 'Mês de vencimento: 10/2026')).toHaveCount(0);
-  expect([ultimoPedido(pedidos)?.busca.get('de'), ultimoPedido(pedidos)?.busca.get('ate')]).toEqual(['2026-10-19', '2026-10-26']);
+  await escolherMes(page, 'Próximos 7 dias');
+  await expect(mes(page, 'Próximos 7 dias')).toBeVisible();
+  await expect(chips(page)).toHaveCount(0);
+  await expect(page).not.toHaveURL(/mesVencimento/);
+  await expect.poll(() => [ultimoPedido(pedidos)?.busca.get('de'), ultimoPedido(pedidos)?.busca.get('ate')]).toEqual(['2026-10-19', '2026-10-26']);
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -205,7 +215,7 @@ for (const largura of [1920, 1280]) {
       expect(await nome.evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`padrao-${largura}-${tema.toLowerCase()}.png`), fullPage: true });
 
-      await page.getByRole('button', { name: 'Limpar filtros aplicados' }).click();
+      await atalho(page, 'Todas').click();
       await expect(page.getByText('Dora Teste', { exact: true }).first()).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`sem-filtro-${largura}-${tema.toLowerCase()}.png`), fullPage: true });
 

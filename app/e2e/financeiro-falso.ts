@@ -398,6 +398,41 @@ function totaisDoFalso(itens: readonly CobrancaResponse[]) {
   };
 }
 
+/**
+ * Os filtros do `GET /financeiro/cobrancas` (e do CSV dele), como a API: várias situações em OU (VENCIDA = aberta já vencida,
+ * A_VENCER = aberta ainda no prazo), a busca pelo nome do aluno e vencimento, emissão (dia de `criadoEm`) e pagamento
+ * (`pagoEm`) em dias inclusivos. As contagens dos segmentos usam os mesmos filtros, menos a situação.
+ */
+export function filtrarCobrancasFalsas(estado: Pick<EstadoFinanceiro, 'cobrancas'>, p: PedidoFalso) {
+  const q = (k: string) => p.busca.get(k);
+  const situacoes = p.busca.getAll('situacao');
+  const busca = (q('busca') ?? '').toLowerCase();
+  const entre = (dia: string | null | undefined, de: string | null, ate: string | null) =>
+    (!de && !ate) || (!!dia && (!de || dia >= de) && (!ate || dia <= ate));
+  const semSituacao = estado.cobrancas.filter((c) => (!busca || (c.alunoNome ?? '').toLowerCase().includes(busca))
+    && (!q('alunoId') || c.alunoId === q('alunoId'))
+    && entre(c.vencimento, q('de'), q('ate'))
+    && entre(c.criadoEm?.slice(0, 10), q('emissaoDe'), q('emissaoAte'))
+    && entre(c.pagoEm, q('pagoDe'), q('pagoAte')));
+  const da = (s: string) => (c: CobrancaResponse) => (s === 'VENCIDA' ? c.situacao === 'ABERTA' && c.vencida
+    : s === 'A_VENCER' ? c.situacao === 'ABERTA' && !c.vencida : c.situacao === s);
+  return {
+    itens: semSituacao.filter((c) => !situacoes.length || situacoes.some((s) => da(s)(c))),
+    contagens: {
+      aReceber: semSituacao.filter(da('ABERTA')).length, inadimplentes: semSituacao.filter(da('VENCIDA')).length,
+      pagas: semSituacao.filter(da('PAGA')).length, todas: semSituacao.length,
+    },
+  };
+}
+
+/** O CSV de cobranças, com as colunas da exportação por período (só dados fictícios). */
+function csvDasCobrancas(route: Route, cobrancas: readonly CobrancaResponse[]) {
+  const linhas = cobrancas
+    .map((c) => `COBRANCA;${c.vencimento};${c.descricao ?? c.planoNome ?? ''};${c.alunoNome ?? ''};${c.situacao};;;${c.tipo};;${(c.valorCentavos / 100).toFixed(2).replace('.', ',')};false`);
+  const cabecalho = 'registro;data;descricao;aluno;situacao;forma;pago_em;tipo;categoria;valor;historico_financeiro_parcial';
+  return route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: [cabecalho, ...linhas].join('\n') });
+}
+
 const avulsaInvalida = (route: Route, fieldErrors: { field: string; message: string }[]) =>
   json(route, { status: 422, message: 'Confira os dados da cobrança avulsa.', codigo: 'COBRANCA_AVULSA_INVALIDA', fieldErrors }, 422);
 
@@ -772,22 +807,10 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       return json(route, resposta);
     },
     'GET /financeiro/cobrancas': (p, route) => {
-      // Várias situações em OU (VENCIDA = aberta já vencida, A_VENCER = aberta ainda no prazo) e a busca pelo nome do aluno, como a API.
-      const situacoes = p.busca.getAll('situacao');
-      const busca = (p.busca.get('busca') ?? '').toLowerCase();
-      // Vencimento (`de`/`ate`), emissão (dia de `criadoEm`) e pagamento (`pagoEm`), dias inclusivos como na API.
-      const entre = (dia: string | null | undefined, de: string | null, ate: string | null) =>
-        (!de && !ate) || (!!dia && (!de || dia >= de) && (!ate || dia <= ate));
-      const q = (k: string) => p.busca.get(k);
-      const itens = estado.cobrancas.filter((c) => (!situacoes.length || situacoes.some((s) => (s === 'VENCIDA' ? c.situacao === 'ABERTA' && c.vencida
-        : s === 'A_VENCER' ? c.situacao === 'ABERTA' && !c.vencida : c.situacao === s)))
-        && (!busca || (c.alunoNome ?? '').toLowerCase().includes(busca))
-        && (!q('alunoId') || c.alunoId === q('alunoId'))
-        && entre(c.vencimento, q('de'), q('ate'))
-        && entre(c.criadoEm?.slice(0, 10), q('emissaoDe'), q('emissaoAte'))
-        && entre(c.pagoEm, q('pagoDe'), q('pagoAte')));
-      return json(route, { itens, total: itens.length, pagina: 0, totais: totaisDoFalso(itens) });
+      const { itens, contagens } = filtrarCobrancasFalsas(estado, p);
+      return json(route, { itens, total: itens.length, pagina: 0, totais: totaisDoFalso(itens), contagens });
     },
+    'GET /financeiro/exportacao/cobrancas': (p, route) => csvDasCobrancas(route, filtrarCobrancasFalsas(estado, p).itens),
     // Como a API: a situação (padrão ATIVO), busca no nome e páginas de `tamanho` (padrão 30, de 1 a 100).
     'GET /alunos': (p, route) => {
       const busca = (p.busca.get('busca') ?? '').toLowerCase();
@@ -872,10 +895,7 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
     'POST /financeiro/exportacao/selecionadas': (p, route) => {
       const ids = (p.corpo as { cobrancaIds?: unknown }).cobrancaIds;
       if (!idsDoLoteValidos(ids)) return json(route, erroApi(400, 'Lote inválido.', 'LOTE_INVALIDO').corpo, 400);
-      const linhas = estado.cobrancas.filter((c) => ids.includes(c.id))
-        .map((c) => `COBRANCA;${c.vencimento};${c.descricao ?? c.planoNome ?? ''};${c.alunoNome ?? ''};${c.situacao};;;${c.tipo};;${(c.valorCentavos / 100).toFixed(2).replace('.', ',')};false`);
-      const cabecalho = 'registro;data;descricao;aluno;situacao;forma;pago_em;tipo;categoria;valor;historico_financeiro_parcial';
-      return route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: [cabecalho, ...linhas].join('\n') });
+      return csvDasCobrancas(route, estado.cobrancas.filter((c) => ids.includes(c.id)));
     },
     'GET /financeiro/inadimplentes/por-aluno': (_p, route) => json(route, {
       itens: estado.inadimplentes,

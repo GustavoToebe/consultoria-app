@@ -57,6 +57,9 @@ export interface PropsDoCartaoExercicio {
   aoAbrir?: () => void;
   aoMudar: (e: ExercicioPlano) => void;
   aoMover: (delta: -1 | 1) => void;
+  /** "Mover para…" do ⋯: o mesmo soltar do arraste; `nomes` diz quem está em cada posição. */
+  aoMoverPara?: (para: number) => void;
+  nomes?: readonly string[];
   aoRemover: () => void;
   aoTirarDoGrupo?: () => void;
   aoEscolherDaBiblioteca: () => void;
@@ -134,7 +137,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   // R1128-C11 (01/12): a seta da sessão parecia "voltar"; mudar o exercício de dia é uma ação com nome, no ⋯.
   const aoMoverParaSessao = p.destinos?.length ? p.aoMoverParaSessao : undefined;
   const acoesDoMenu = [
-    ...acoesDeMover({ nome: nomeDoExercicio, posicao: p.posicao, total: p.total, aoMover: p.aoMover }),
+    ...acoesDeMover({ nome: nomeDoExercicio, posicao: p.posicao, total: p.total, aoMover: p.aoMover, aoMoverPara: p.aoMoverPara, nomes: p.nomes }),
     ...(aoMoverParaSessao ? [{ rotulo: 'Mover para outra sessão…', detalhe: `Leva ${nomeDoExercicio} para outro dia do plano.`, Icone: CalendarDays, aoTocar: () => setEscolhendoSessao(true) }] : []),
   ];
   const [explicarExecucao, setExplicarExecucao] = useState(false);

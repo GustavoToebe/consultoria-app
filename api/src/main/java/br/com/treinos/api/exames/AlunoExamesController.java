@@ -79,16 +79,25 @@ public class AlunoExamesController {
     }
 
     @PreAuthorize("hasRole('ALUNO')")
-    @PutMapping(value = "/{exameId}/arquivo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/{exameId}/arquivos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
     public ExameResponse anexar(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID exameId,
                                 @RequestPart("arquivo") MultipartFile arquivo) {
         return arquivos.anexar(AlunoAppService.alunoDaSessao(eu), exameId, true, ExameHttp.bytes(arquivo));
     }
 
     @PreAuthorize("hasRole('ALUNO')")
-    @GetMapping("/{exameId}/arquivo")
-    public ResponseEntity<byte[]> baixar(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID exameId) {
-        return ExameHttp.paraDownload(arquivos.original(AlunoAppService.alunoDaSessao(eu), exameId));
+    @GetMapping("/{exameId}/arquivos/{arquivoId}")
+    public ResponseEntity<byte[]> baixar(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID exameId,
+                                         @PathVariable UUID arquivoId) {
+        return ExameHttp.paraDownload(arquivos.original(AlunoAppService.alunoDaSessao(eu), exameId, arquivoId));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @DeleteMapping("/{exameId}/arquivos/{arquivoId}")
+    public ExameResponse removerArquivo(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID exameId,
+                                        @PathVariable UUID arquivoId) {
+        return exames.removerArquivo(AlunoAppService.alunoDaSessao(eu), exameId, arquivoId, true);
     }
 
     @PreAuthorize("hasRole('ALUNO')")

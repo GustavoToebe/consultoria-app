@@ -49,8 +49,10 @@ async function abrirDieta(page: Page, escuro = false, rascunho: ConteudoDieta = 
   return api;
 }
 
+// A alça também é botão desde 22/12 (reordena pelo teclado): os itens são os outros.
+const BOTOES = 'button:not([data-testid="alca-de-arraste"])';
 const ordemDasRefeicoes = (page: Page) =>
-  page.getByRole('group', { name: 'Refeições do plano' }).getByRole('button').evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? '').replace(/^Refeição \d+ de \d+: (?:\d\d:\d\d · )?([^.,]+).*$/, '$1')));
+  page.getByRole('group', { name: 'Refeições do plano' }).locator(BOTOES).evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? '').replace(/^Refeição \d+ de \d+: (?:\d\d:\d\d · )?([^.,]+).*$/, '$1')));
 
 /**
  * Segura a alça e leva o ponteiro, em passos, até o topo do `alvo` (4 px abaixo da borda de cima); `noMeio` roda com o
@@ -80,8 +82,8 @@ for (const escuro of [false, true]) {
     const alcas = page.getByRole('group', { name: 'Refeições do plano' }).getByTestId('alca-de-arraste');
     await expect(alcas).toHaveCount(3);
     await page.getByRole('group', { name: 'Refeições do plano' }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    // A alça fica fora da árvore de acessibilidade: quem usa teclado reordena pelo ⋯ da refeição.
-    await expect(alcas.first()).toHaveAttribute('aria-hidden', 'true');
+    // A alça tem nome e reordena pelo teclado (22/12; antes ficava fora da árvore de acessibilidade).
+    await expect(alcas.first()).toHaveAccessibleName('Reordenar, posição 1 de 3');
     await arrastar(page, alcas.nth(2), page.getByRole('button', { name: /^Refeição 1 de 3: 07:00 · Café da manhã/ }), async () => {
       if (capturas) await page.screenshot({ path: `${capturas}/dieta-arrastando-1280-${escuro ? 'escuro' : 'claro'}.png` });
     });
@@ -171,7 +173,7 @@ async function abrirTreino(page: Page, escuro = false) {
   return api;
 }
 
-const rotulos = (grupo: Locator) => grupo.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? ''));
+const rotulos = (grupo: Locator) => grupo.locator(BOTOES).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? ''));
 // As linhas da tabela de blocos são as sanfonas (`aria-expanded`); o editor aberto embaixo tem outros botões.
 const linhas = (blocos: Locator) => blocos.locator('[aria-expanded]').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? ''));
 const nomesDosExercicios = async (lista: Locator) => (await rotulos(lista)).map((r) => r.replace(/^Exercício \d de 3: ([^.,]+).*$/, '$1'));
@@ -249,10 +251,10 @@ test('Esc cancela o arraste: a cópia some, a origem volta e a ordem não muda (
   await page.mouse.move(x, y0);
   await page.mouse.down();
   for (let k = 1; k <= 8; k += 1) await page.mouse.move(x, y0 + ((alvo.y + 4 - y0) * k) / 8);
-  // No meio: a cópia translúcida (0,6) existe, fora da árvore de acessibilidade.
+  // No meio: a cópia existe, fora da árvore de acessibilidade, e opaca (22/12: translúcida, o nome dela se misturava com os de baixo).
   await expect(copia(page)).toHaveCount(1);
   await expect(copia(page)).toHaveAttribute('aria-hidden', 'true');
-  expect(await copia(page).evaluate((el) => getComputedStyle(el).opacity)).toBe('0.6');
+  expect(await copia(page).evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
   await page.keyboard.press('Escape');
   // Volta para a origem (encaixe curto) e some; soltar depois não muda nada nem avisa.
   await expect(copia(page)).toHaveCount(0);
@@ -462,8 +464,9 @@ test('dieta: arrastar a aba da variação pela alça e Mover pelo ⋯ (1280)', a
   const abas = faixa.getByRole('tab');
   const nomes = () => abas.evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? '').split(',')[0]));
   await expect.poll(nomes).toEqual(['Dia de treino', 'Dia de folga']);
-  // A alça da aberta fica ao lado dela, dentro da lista de abas.
-  await arrastarDeLado(page, faixa.getByTestId('alca-de-arraste'), abas.nth(1));
+  // A alça está nas duas abas (22/12), não só na aberta.
+  await expect(faixa.getByTestId('alca-de-arraste')).toHaveCount(2);
+  await arrastarDeLado(page, faixa.getByTestId('alca-de-arraste').first(), abas.nth(1));
   await expect.poll(nomes).toEqual(['Dia de folga', 'Dia de treino']);
   await expect(abas.nth(1)).toHaveAttribute('aria-selected', 'true');
   if (capturas) {

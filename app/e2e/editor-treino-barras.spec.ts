@@ -149,9 +149,9 @@ for (const largura of [1280, 1920, 2560]) {
       expect(botoesDoDesfazer[1].x + botoesDoDesfazer[1].width).toBeLessThanOrEqual(botoesDoDesfazer[2].x + 1);
       await expect(page.getByRole('button', { name: 'Desfazer: nada para desfazer' })).toBeDisabled();
       await expect(page.getByText(/02\/11 a 29\/11 · da pasta/)).toHaveCount(0);
-      // Sessões: sem o selo das pendências; o seletor do modo, o ⓘ e o "Colar treino" no mesmo centro.
+      // Sessões: sem o selo das pendências; o seletor do modo, o ⓘ e o "Trazer pronto" no mesmo centro.
       await expect(page.getByText('Pronto para publicar', { exact: true })).toHaveCount(1);
-      await alinhados([page.getByRole('button', { name: /^Colar treino/ }), segmentoDoModo(page), page.getByRole('button', { name: 'Sobre os modos' })], false);
+      await alinhados([page.getByRole('button', { name: 'Trazer pronto', exact: true }), segmentoDoModo(page), page.getByRole('button', { name: 'Sobre os modos' })], false);
       expect(api.errosDaPagina).toEqual([]);
     });
 
