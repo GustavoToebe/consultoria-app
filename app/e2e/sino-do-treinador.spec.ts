@@ -152,7 +152,7 @@ for (const largura of [360, 390, 430, 1280]) {
     await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 800 });
     const servidor = servidorDoSino([aviso('a1', { titulo: 'Atualização pede atenção', criadaEm: haMinutos(10) }), comunicado('c1')]);
     const { errosDaPagina } = await simularApi(page, {
-      ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES, 'AGENDA_LER', 'BIBLIOTECA_LER', 'MODELO_LER', 'FINANCEIRO_LER', 'EQUIPE_LER'], pagamentosHabilitados: true })),
+      ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES, 'AGENDA_LER', 'BIBLIOTECA_LER', 'MODELO_LER', 'FINANCEIRO_LER', 'EQUIPE_LER', 'TREINO_LER', 'TREINO_ALTERAR', 'PASTA_LER'], pagamentosHabilitados: true })),
       'GET /inscricoes': { corpo: { itens: [], total: 0 } },
       'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
       [`GET /alunos/${ALUNO_DA_FICHA}`]: { corpo: { id: ALUNO_DA_FICHA, nome: 'Aluna Fictícia', email: 'aluna@exemplo.test', ativo: true, temAcesso: true, versao: 1, anonimizado: false } },
