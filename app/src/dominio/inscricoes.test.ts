@@ -65,6 +65,7 @@ import {
   textoDaColuna,
   textoDoEvento,
   valorDaProposta,
+  CADASTRO_MANUAL_VAZIO, corpoDoCadastroManual, errosDoCadastroManual,
 } from './inscricoes';
 
 describe('selos da inscrição', () => {
@@ -656,5 +657,29 @@ describe('linhasDoQueEscreveu', () => {
   it('a ciência só aparece quando havia texto ou ela foi marcada', () => {
     expect(linhasDoQueEscreveu({ ...base, cienciaTexto: 'Texto' }, null).ciencia).toBe(true);
     expect(linhasDoQueEscreveu({ ...base, cienciaEm: '2026-11-30T10:00:00Z' }, null).ciencia).toBe(true);
+  });
+});
+
+describe('cadastro manual', () => {
+  const completo = { ...CADASTRO_MANUAL_VAZIO, nome: '  Pessoa Fictícia ', whatsapp: '(11) 98765-4321', responsavelId: 'u-1' };
+
+  it('só nome e WhatsApp são obrigatórios; e-mail e Instagram só são conferidos se preenchidos', () => {
+    expect(Object.keys(errosDoCadastroManual(CADASTRO_MANUAL_VAZIO))).toEqual(['nome', 'whatsapp']);
+    expect(errosDoCadastroManual(completo)).toEqual({});
+    expect(Object.keys(errosDoCadastroManual({ ...completo, nome: ' a ', whatsapp: '123', email: 'sem-arroba', instagram: 'não vale!' })))
+      .toEqual(['nome', 'whatsapp', 'email', 'instagram']);
+  });
+
+  it('o corpo vai aparado, com vazio como nulo e o responsável só se for da equipe', () => {
+    expect(corpoDoCadastroManual(completo, [{ id: 'u-1' }])).toEqual({
+      nome: 'Pessoa Fictícia', whatsapp: '(11) 98765-4321', email: null, instagram: null, origem: null, responsavelId: 'u-1',
+      situacaoInicial: 'NOVA', objetivo: null, notaInicial: null,
+    });
+    expect(corpoDoCadastroManual(completo, []).responsavelId).toBeNull();
+  });
+
+  it('o histórico diz que o cadastro foi manual', () => {
+    expect(textoDoEvento({ tipo: 'CRIADA', de: null, para: null, motivo: null, detalhe: 'Cadastrado manualmente' })).toBe('Cadastrado manualmente');
+    expect(textoDoEvento({ tipo: 'CRIADA', de: null, para: null, motivo: null, detalhe: null })).toBe('Inscrição recebida');
   });
 });

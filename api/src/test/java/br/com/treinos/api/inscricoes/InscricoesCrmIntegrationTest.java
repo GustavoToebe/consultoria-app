@@ -112,6 +112,58 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
         return LocalDate.now(Fuso.BRASILIA).toString();
     }
 
+    // ---- cadastro manual (Lote 1, V200) ----
+
+    @Test
+    void cadastroManualCompletoEMinimoComNotaDuplicidadeEAuditoriaSemDadoPessoal() throws Exception {
+        JsonNode completo = api.post("/inscricoes", admin, mapa("nome", "  Pessoa Fictícia Manual  ", "whatsapp", "11987654321",
+                "email", "manual@exemplo.invalid", "instagram", "@pessoa.ficticia", "origem", "INSTAGRAM",
+                "situacaoInicial", "EM_CONTATO", "objetivo", "Objetivo fictício", "notaInicial", "Nota fictícia"), 201);
+        assertThat(completo.path("nome").asString()).isEqualTo("Pessoa Fictícia Manual");
+        assertThat(completo.path("whatsapp").asString()).isEqualTo("(11) 98765-4321");
+        assertThat(completo.path("instagram").asString()).isEqualTo("pessoa.ficticia");
+        assertThat(completo.path("origem").asString()).isEqualTo("INSTAGRAM");
+        assertThat(completo.path("situacao").asString()).isEqualTo("EM_CONTATO");
+        assertThat(completo.path("origemCadastro").asString()).isEqualTo("MANUAL");
+        assertThat(completo.path("criadaPorNome").isNull()).isFalse();
+        assertThat(completo.path("responsavelId").asString()).isEqualTo(usuarioId(admin));
+        assertThat(completo.path("questionarioId").isNull()).isTrue();
+        assertThat(completo.path("cienciaEm").isNull()).isTrue();
+        assertThat(completo.path("notas").get(0).path("texto").asString()).isEqualTo("Nota fictícia");
+        assertThat(tipos(completo)).containsExactly("CRIADA");
+        assertThat(completo.path("eventos").get(0).path("detalhe").asString()).isEqualTo("Cadastrado manualmente");
+
+        JsonNode minimo = api.post("/inscricoes", admin, mapa("nome", "Zé", "whatsapp", "(11) 98765-4321", "email", ""), 201);
+        assertThat(minimo.path("situacao").asString()).isEqualTo("NOVA");
+        assertThat(minimo.path("email").isNull()).isTrue();
+        assertThat(minimo.path("notas").size()).isZero();
+        assertThat(minimo.path("duplicidade").path("outrasInscricoesAbertas").asInt()).isEqualTo(1);
+
+        assertThat(api.get("/inscricoes", admin, 200).path("itens").get(0).path("origemCadastro").asString()).isEqualTo("MANUAL");
+        assertThat(detalhe(inscrever("Pessoa Fictícia Do Link")).path("origemCadastro").asString()).isEqualTo("LINK_PUBLICO");
+
+        assertThat(banco.queryForList("select resumo from auditoria where consultoria_id = ? and acao = 'INSCRICAO_CRIADA_MANUAL'",
+                String.class, consultoriaDe(admin))).hasSize(2).containsOnly("Cadastrou um interessado manualmente.");
+    }
+
+    @Test
+    void cadastroManualRecusaCamposInvalidosResponsavelDeForaEPerfilSemAlterar() throws Exception {
+        JsonNode outro = api.novoTreinador();
+        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321",
+                "responsavelId", usuarioId(outro)), 404);
+        api.post("/inscricoes", admin, mapa("nome", " A ", "whatsapp", "11987654321"), 422);
+        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "situacaoInicial", "ACEITA"), 422);
+        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "instagram", "não vale!"), 422);
+        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "123"), 400);
+        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "email", "sem-arroba"), 400);
+        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321", "notaInicial", "a".repeat(1001)), 400);
+        assertThat(api.get("/inscricoes?situacao=TODAS", admin, 200).path("total").asLong()).isZero();
+        assertThat(api.get("/inscricoes?situacao=TODAS", outro, 200).path("total").asLong()).isZero();
+
+        perfil(admin, "Nutricionista");
+        api.post("/inscricoes", admin, mapa("nome", "Pessoa Fictícia", "whatsapp", "11987654321"), 403);
+    }
+
     // ---- formulário público ----
 
     @Test

@@ -491,3 +491,56 @@ test('Kanban com movimento reduzido: a cópia segue o mouse (D2), o cartão fica
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
+
+// Cadastro manual (Lote 1): quem chega fora do link. Larguras do computador e celular (com CAPTURAS_DIR, guarda as imagens).
+for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
+  test(`${largura}px: Novo interessado cadastra e abre a inscrição como cadastrada manualmente`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: largura < 800 ? 844 : 900 });
+    const captura = async (nome: string) => {
+      if (process.env.CAPTURAS_DIR) await page.screenshot({ path: `${process.env.CAPTURAS_DIR}/${nome}-${largura}.png` });
+    };
+    const r = resumoFalso(7, { origemCadastro: 'MANUAL', situacao: 'EM_CONTATO', objetivo: 'Voltar a treinar' });
+    const criada = detalheFalso(r, {
+      criadaPorNome: TREINADOR.nome,
+      eventos: [{ id: 'e1', tipo: 'CRIADA', ciclo: 1, de: null, para: null, motivo: null, detalhe: 'Cadastrado manualmente', autorNome: TREINADOR.nome, criadoEm: '2026-10-18T13:00:00Z' }],
+    });
+    const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, {
+      'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+      'POST /inscricoes': { status: 201, corpo: criada },
+      [`GET /inscricoes/${r.id}`]: { corpo: criada },
+    });
+    await expect(page.getByRole('button', { name: 'Novo interessado' })).toBeVisible();
+    await captura('lista');
+    await page.getByRole('button', { name: 'Novo interessado' }).click();
+    const folha = page.getByRole('dialog', { name: 'Novo interessado' });
+    await folha.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+    await expect(folha.getByText('Informe o nome com pelo menos 2 letras.')).toBeVisible();
+    expect(pedidos.some((p) => p.metodo === 'POST' && p.caminho === '/inscricoes')).toBe(false);
+    await captura('folha-com-erros');
+    await folha.getByLabel('Nome', { exact: true }).fill('Pessoa Fictícia 7');
+    await folha.getByLabel('WhatsApp', { exact: true }).fill('11987654321');
+    await folha.getByLabel('Objetivo (opcional)').fill('Voltar a treinar');
+    await folha.getByRole('radio', { name: 'Em contato', exact: true }).click();
+    // Fechar com algo digitado pergunta antes de perder.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('alertdialog', { name: 'Sair sem salvar?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Continuar editando' }).click();
+    // Responsável e Origem com altura de campo (com o rótulo em cima, o `flexBasis` do par virava 200 px de altura).
+    for (const nome of [/^Responsável:/, /^Origem:/]) {
+      expect((await folha.getByRole('button', { name: nome }).boundingBox())!.height).toBeLessThan(80);
+    }
+    await folha.getByRole('button', { name: /^Origem:/ }).scrollIntoViewIfNeeded();
+    await captura('folha-preenchida');
+    await folha.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+    await expect(page.getByText('Interessado cadastrado.')).toBeVisible();
+    await expect(page.getByText(`Cadastrado manualmente por ${TREINADOR.nome}`, { exact: false })).toBeVisible();
+    await expect(page.getByText('Ciência do texto da consultoria')).toHaveCount(0);
+    await captura('detalhe');
+    expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/inscricoes')?.corpo).toEqual({
+      nome: 'Pessoa Fictícia 7', whatsapp: '(11) 98765-4321', email: null, instagram: null, origem: null, responsavelId: TREINADOR.id,
+      situacaoInicial: 'EM_CONTATO', objetivo: 'Voltar a treinar', notaInicial: null,
+    });
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

@@ -25,6 +25,7 @@ import type {
   PropostaInscricao,
   SituacaoInscricao,
   TipoEventoInscricao,
+  CriarInscricaoManualRequest,
 } from '../api/inscricoesTipos';
 import type { ConteudoQuestionario, OpcaoQuestionario, RespostasAtualizacao } from '../api/tipos';
 import { centavosDaTela, inteiroComMilhar, SEM_DADO } from './formatos';
@@ -46,7 +47,7 @@ export type TipoDeSelo = 'sucesso' | 'atencao' | 'perigo' | 'neutro';
 export const LIMITES_INSCRICAO = {
   nome: 120, email: 254, instagram: 200, objetivo: 500, texto: 2000, nota: 2000,
   motivoDetalhe: 300, motivoReabertura: 200, condicoes: 500, planoNome: 120, retorno: 200,
-  modeloNome: 60, modeloTexto: 1000,
+  modeloNome: 60, modeloTexto: 1000, notaInicial: 1000,
 } as const;
 
 /** `GET /inscricoes/configuracao` responde 404 sem formulário de inscrição padrão (a API não devolve mais "desligado"). */
@@ -590,7 +591,7 @@ const rotuloDeCodigo = (codigo: string | null): string => {
 export function textoDoEvento(e: Pick<EventoInscricao, 'tipo' | 'de' | 'para' | 'motivo' | 'detalhe'>): string {
   const comDetalhe = (base: string) => (e.detalhe ? `${base}: ${e.detalhe}` : base);
   switch (e.tipo) {
-    case 'CRIADA': return 'Inscrição recebida';
+    case 'CRIADA': return e.detalhe ?? 'Inscrição recebida';
     case 'ETAPA': return `Etapa: ${rotuloDeCodigo(e.de)} → ${rotuloDeCodigo(e.para)}`;
     case 'RESPONSAVEL': return `Responsável: ${e.detalhe ?? 'Sem responsável'}`;
     case 'PAGAMENTO': return `Pagamento: ${rotuloDeCodigo(e.de)} → ${rotuloDeCodigo(e.para)}`;
@@ -939,4 +940,50 @@ export function avisosDaAprovacao(a: Pick<AprovacaoResponse, 'emailEmUso' | 'ace
   else if (!a.acessoLiberado) avisos.push('O aluno ficou sem acesso: faltou o e-mail. Informe o e-mail na ficha para liberar o acesso.');
   if (pediuAnamnese && !a.anamneseId) avisos.push('A anamnese não foi enviada. Envie pela ficha do aluno.');
   return avisos;
+}
+
+// ---- Cadastro à mão (quem chega fora do link) ----
+
+export interface CadastroManual {
+  nome: string;
+  whatsapp: string;
+  email: string;
+  instagram: string;
+  origem: Origem | '';
+  situacaoInicial: 'NOVA' | 'EM_CONTATO';
+  responsavelId: string;
+  objetivo: string;
+  notaInicial: string;
+}
+
+export const CADASTRO_MANUAL_VAZIO: CadastroManual = {
+  nome: '', whatsapp: '', email: '', instagram: '', origem: '', situacaoInicial: 'NOVA', responsavelId: '', objetivo: '', notaInicial: '',
+};
+
+/** Erros por campo antes de salvar (vazio = pode salvar); só nome e WhatsApp são obrigatórios. */
+export function errosDoCadastroManual(d: CadastroManual): Record<string, string> {
+  const erros: Record<string, string> = {};
+  if (d.nome.trim().length < 2) erros.nome = 'Informe o nome com pelo menos 2 letras.';
+  if (!d.whatsapp.trim()) erros.whatsapp = 'Informe o WhatsApp com DDD.';
+  else if (erroDoTelefonePais(d.whatsapp)) erros.whatsapp = 'WhatsApp inválido. Informe o DDD e o número.';
+  if (d.email.trim() && !emailValido(d.email.trim())) erros.email = 'E-mail inválido.';
+  const instagram = d.instagram.trim() ? erroDoUsuarioDaRede('instagram', d.instagram.trim()) : null;
+  if (instagram) erros.instagram = instagram;
+  return erros;
+}
+
+/** O corpo do `POST /inscricoes`: aparado, vazio vira nulo; responsável fora da lista da equipe = quem cadastra (nulo). */
+export function corpoDoCadastroManual(d: CadastroManual, equipe: readonly { id: string }[]): CriarInscricaoManualRequest {
+  const texto = (v: string) => v.trim() || null;
+  return {
+    nome: d.nome.trim(),
+    whatsapp: d.whatsapp.trim(),
+    email: texto(d.email),
+    instagram: texto(d.instagram),
+    origem: d.origem || null,
+    responsavelId: equipe.some((r) => r.id === d.responsavelId) ? d.responsavelId : null,
+    situacaoInicial: d.situacaoInicial,
+    objetivo: texto(d.objetivo),
+    notaInicial: texto(d.notaInicial),
+  };
 }

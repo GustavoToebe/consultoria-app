@@ -15,10 +15,12 @@ import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.RedesSociais;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.inscricoes.Crm.OrigemCadastro;
 import br.com.treinos.api.inscricoes.Crm.TipoEvento;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AceitarRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AceiteResponse;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AlterarInscricaoRequest;
+import br.com.treinos.api.inscricoes.InscricaoDtos.CriarInscricaoManualRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.EncerrarRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.EtapaRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoDetalhe;
@@ -208,7 +210,8 @@ public class InscricaoService {
         // shortcut: a trava é da linha do link e o teto é da consultoria; vários links abertos ao mesmo tempo podem passar
         // do teto por até (links - 1) envios; trocar por consultorias.travar se isso importar.
         Questionario q = resolver.porCodigoPublicoParaTrava(codigo).orElseThrow(InscricaoPublicaService::linkInvalido);
-        if (inscricoes.countByCriadaEmAfter(Instant.now().minus(JANELA_DO_TETO)) >= limiteDiario) {
+        if (inscricoes.countByOrigemCadastroAndCriadaEmAfter(OrigemCadastro.LINK_PUBLICO,
+                Instant.now().minus(JANELA_DO_TETO)) >= limiteDiario) {
             throw new MuitasRequisicoesException(JANELA_DO_TETO.toSeconds());
         }
         String texto = q.getTextoApresentacao();
@@ -264,6 +267,11 @@ public class InscricaoService {
         }
         historico.registrar(gravada, TipoEvento.CRIADA, null, null, null, null);
         return codigoDoProximo(q);
+    }
+
+    private static br.com.treinos.api.web.ValidacaoException invalido(String campo, String mensagem) {
+        return new br.com.treinos.api.web.ValidacaoException("Confira os campos.", "INSCRICAO_INVALIDA",
+                List.of(new br.com.plataforma.comum.web.ApiError.FieldError(campo, mensagem)));
     }
 
     /** Instagram fixo e opcional: só o usuário (nulo para vazio); inválido é 422 no campo {@code instagram}, com a mensagem fixa e sem o valor. */
@@ -359,6 +367,35 @@ public class InscricaoService {
     @Transactional(readOnly = true)
     public InscricaoDetalhe detalhe(UUID id) {
         return detalhes.detalhe(buscar(id));
+    }
+
+    /**
+     * Cadastro à mão de quem chegou fora do link (Direct, WhatsApp, indicação presencial). Normaliza como o envio
+     * público, sem formulário, ciência nem teto diário (o teto é da página aberta ao mundo). Sem {@code responsavelId}
+     * fica com quem cadastrou, se for membro ativo; informado, precisa ser (404). Duplicidade só é avisada no detalhe.
+     */
+    @Transactional
+    @Auditar(acao = "INSCRICAO_CRIADA_MANUAL", entidade = "INSCRICAO", resumo = "Cadastrou um interessado manualmente.")
+    public InscricaoDetalhe criarManual(CriarInscricaoManualRequest r, UUID quem) {
+        String nome = r.nome().trim();
+        if (nome.length() < 2) throw invalido("nome", "Informe o nome com pelo menos 2 letras.");
+        SituacaoInscricao etapa = r.situacaoInicial() == null ? SituacaoInscricao.NOVA : r.situacaoInicial();
+        if (etapa != SituacaoInscricao.NOVA && etapa != SituacaoInscricao.EM_CONTATO) {
+            throw invalido("situacaoInicial", "A etapa inicial é Nova ou Em contato.");
+        }
+        UUID responsavel = r.responsavelId() != null ? responsaveis.exigirValido(r.responsavelId())
+                : responsaveis.ativo(quem) ? quem : null;
+        Inscricao nova = new Inscricao(nome, Formatos.telefone(r.whatsapp()), Buscas.opcional(r.email()),
+                Buscas.opcional(r.objetivo()), null, null, responsavel, null);
+        nova.informarInstagram(instagramDaInscricao(r.instagram()));
+        nova.cadastradaManualmente(quem);
+        if (r.origem() != null) nova.alterarOrigem(r.origem());
+        if (etapa != nova.getSituacao()) nova.alterarSituacao(etapa);
+        Inscricao gravada = inscricoes.saveAndFlush(nova);
+        historico.registrar(gravada, TipoEvento.CRIADA, null, null, "Cadastrado manualmente", quem);
+        String nota = Buscas.opcional(r.notaInicial());
+        if (nota != null) notas.saveAndFlush(new InscricaoNota(gravada.getId(), quem, nota));
+        return detalhes.detalhe(gravada);
     }
 
     /**

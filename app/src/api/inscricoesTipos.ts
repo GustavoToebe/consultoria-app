@@ -10,6 +10,8 @@ export type PagamentoInscricao = 'NAO_CONTROLADO' | 'AGUARDANDO' | 'CONFIRMADO_M
 /** Filtro da lista: `ABERTAS` (nova, em contato, em negociação), `TODAS` ou uma situação. */
 export type FiltroInscricoes = 'ABERTAS' | 'TODAS' | SituacaoInscricao;
 
+/** Como a inscrição entrou: pela página do link ou cadastrada à mão pela equipe. */
+export type OrigemCadastro = 'LINK_PUBLICO' | 'MANUAL';
 /** Motivo de perda ou desistência (lista fixa). Registros antigos vêm nulos ("Não informado"). */
 export type MotivoEncerramento = 'PRECO' | 'SEM_RETORNO' | 'MOMENTO' | 'OUTRO_SERVICO' | 'SERVICO_INCOMPATIVEL' | 'OUTRO';
 export type Modalidade = 'ONLINE' | 'PRESENCIAL' | 'HIBRIDO';
@@ -212,6 +214,7 @@ export interface InscricaoResumo {
   planoComercialNome: string | null;
   /** Texto de "Outro" que a pessoa escreveu na página completa (V116); nulo sem ele. */
   planoOutroTexto?: string | null;
+  origemCadastro: OrigemCadastro;
 }
 
 export interface PaginaInscricoes {
@@ -371,6 +374,9 @@ export interface InscricaoDetalhe {
    * mostra. Ausente (API antiga) ou vazio = o formulário perguntou tudo.
    */
   camposOcultos?: CampoDaInscricao[];
+  origemCadastro: OrigemCadastro;
+  /** Quem cadastrou à mão; nulo nas do link (ou se a pessoa saiu da equipe). */
+  criadaPorNome: string | null;
   criadaEm: string;
   atualizadaEm: string;
   ultimaAtividadeEm: string;
@@ -399,6 +405,20 @@ export interface AlterarInscricaoRequest {
   pagamento: PagamentoInscricao;
   responsavelId: string | null;
   versao: number;
+}
+
+/** `POST /inscricoes`: cadastro à mão. Só nome e WhatsApp são obrigatórios. */
+export interface CriarInscricaoManualRequest {
+  nome: string;
+  whatsapp: string;
+  email: string | null;
+  instagram: string | null;
+  origem: Origem | null;
+  /** Nulo = quem cadastra. */
+  responsavelId: string | null;
+  situacaoInicial: 'NOVA' | 'EM_CONTATO';
+  objetivo: string | null;
+  notaInicial: string | null;
 }
 
 export interface EncerrarRequest {

@@ -6,6 +6,7 @@ import br.com.treinos.api.inscricoes.Crm.Modalidade;
 import br.com.treinos.api.inscricoes.Crm.ModalidadeDesejada;
 import br.com.treinos.api.inscricoes.Crm.MotivoEncerramento;
 import br.com.treinos.api.inscricoes.Crm.Origem;
+import br.com.treinos.api.inscricoes.Crm.OrigemCadastro;
 import br.com.treinos.api.inscricoes.Crm.OrigemInformada;
 import br.com.treinos.api.inscricoes.Crm.Periodicidade;
 import br.com.treinos.api.inscricoes.Crm.PrevisaoInicio;
@@ -26,9 +27,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Inscrição de um interessado pelo link público da consultoria. Dado pessoal (nome, WhatsApp, e-mail e o que a pessoa
- * escreveu): nunca em log nem na auditoria. A consultoria sai do código do link, nunca do corpo. Situação comercial e
- * pagamento são independentes; o aceite liga o aluno criado (no máximo um).
+ * Inscrição de um interessado, pelo link público da consultoria ou cadastrada à mão pela equipe ({@link OrigemCadastro}).
+ * Dado pessoal (nome, WhatsApp, e-mail e o que a pessoa escreveu): nunca em log nem na auditoria. A consultoria sai do
+ * código do link ou da sessão, nunca do corpo. Situação comercial e pagamento são independentes; o aceite liga o aluno
+ * criado (no máximo um).
  */
 @Entity
 @Table(name = "inscricao")
@@ -202,6 +204,14 @@ public class Inscricao {
     @Column(name = "plano_outro_texto", updatable = false)
     private String planoOutroTexto;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "origem_cadastro", nullable = false, updatable = false)
+    private OrigemCadastro origemCadastro = OrigemCadastro.LINK_PUBLICO;
+
+    /** Membro da equipe que cadastrou à mão; nulo nas do link (ou se o usuário saiu: o banco zera). */
+    @Column(name = "criada_por", updatable = false)
+    private UUID criadaPor;
+
     /** Coluna gerada no banco (nome sem acento, em minúsculas), lida pela busca. */
     @Column(name = "nome_busca", insertable = false, updatable = false)
     private String nomeBusca;
@@ -312,6 +322,14 @@ public class Inscricao {
     public String getPlanoOutroTexto() { return planoOutroTexto; }
     /** Só antes de gravar a linha nova, com o texto já normalizado (ou nulo). */
     void escreverPlanoOutro(String texto) { this.planoOutroTexto = texto; }
+
+    public OrigemCadastro getOrigemCadastro() { return origemCadastro; }
+    public UUID getCriadaPor() { return criadaPor; }
+    /** Só antes de gravar a linha nova. */
+    void cadastradaManualmente(UUID quem) {
+        this.origemCadastro = OrigemCadastro.MANUAL;
+        this.criadaPor = quem;
+    }
 
     /** Só na criação, com o usuário já normalizado (ou nulo). */
     void informarInstagram(String instagram) {
