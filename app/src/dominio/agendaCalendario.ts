@@ -314,64 +314,6 @@ export function miniCalendario(mesVisivel: string, visao: VisaoDoCalendario, dat
   };
 }
 
-/** Altura de um mini mês da lateral: o título (44), as letras dos dias (24) e 6 semanas de 34 px. */
-export const ALTURA_DO_MINI_MES = 272;
-/** No máximo três mini meses empilhados (o trimestre à vista), mesmo com a tela muito alta. */
-export const MAXIMO_DE_MINI_MESES = 3;
-/** Do topo da janela ao mini calendário (cabeçalho da tela e o "Criar"), o vão entre as seções e a folga embaixo. */
-const TOPO_ATE_O_MINI = 132;
-const VAO_DA_LATERAL = 16;
-const FOLGA_EMBAIXO = 24;
-
-/**
- * Altura do que fica embaixo do mini calendário na lateral, pela conta do que ela mostra (sem medir a tela, para os mini
- * meses não chegarem um quadro depois): o título "Minhas agendas" (51 px com o respiro) e 46 px por agenda; a seção das
- * atualizações atrasadas, quando existe, com o vão.
- */
-export function alturaDoRestoDaLateral(agendas: number, comAtrasadas: boolean): number {
-  const minhasAgendas = agendas > 0 ? 51 + 46 * agendas : 0;
-  const atrasadas = comAtrasadas ? 96 : 0;
-  return minhasAgendas + (minhasAgendas && atrasadas ? VAO_DA_LATERAL : 0) + atrasadas;
-}
-
-/**
- * Quantos mini meses a lateral da agenda mostra (sem faixa vazia, 08/12): em tela alta (1080, 1440) sobrava a lateral
- * inteira vazia embaixo de "Minhas agendas"; agora os meses seguintes ao visível ocupam o que couber na altura da janela,
- * descontado o resto da lateral ({@link alturaDoRestoDaLateral}). Nunca menos de 1 (notebook, ou muitas agendas) nem mais
- * de {@link MAXIMO_DE_MINI_MESES}.
- */
-export function mesesNoMiniCalendario(alturaDaJanela: number, alturaDoResto: number): number {
-  if (!(alturaDaJanela > 0)) return 1;
-  const livre = alturaDaJanela - TOPO_ATE_O_MINI - VAO_DA_LATERAL - alturaDoResto - FOLGA_EMBAIXO;
-  const cabem = Math.floor((livre + VAO_DA_LATERAL) / (ALTURA_DO_MINI_MES + VAO_DA_LATERAL));
-  return Math.min(MAXIMO_DE_MINI_MESES, Math.max(1, cabem));
-}
-
-export interface MiniMesDaPilha extends MiniCalendario {
-  /** `AAAA-MM-01` do mês. */
-  mes: string;
-  /** Dias de outro mês que este mini não mostra (já estão no vizinho da pilha). */
-  escondidos: ReadonlySet<string>;
-}
-
-/**
- * Os mini meses da lateral: o visível e os `quantos - 1` seguintes (mês além do limite do calendário fica de fora). Como
- * no Outlook, dia de outro mês só aparece nas pontas: os de antes no primeiro mês e os de depois no último; no meio a
- * célula fica vazia (`escondidos`), para o mesmo dia não aparecer duas vezes. Semana que
- * ficou sem nenhum dia à vista sai. Com um mês só é o {@link miniCalendario} de sempre.
- */
-export function miniCalendarios(mesVisivel: string, quantos: number, visao: VisaoDoCalendario, data: string, hoje: string): MiniMesDaPilha[] {
-  const primeiro = primeiroDiaDoMes(mesVisivel);
-  const meses = Array.from({ length: Math.max(1, quantos) }, (_, i) => somarMeses(primeiro, i)).filter((m, i) => i === 0 || ehDataDoCalendario(m));
-  return meses.map((mes, i) => {
-    const mini = miniCalendario(mes, visao, data, hoje);
-    const chave = mes.slice(0, 7);
-    const esconde = (c: CelulaDoDia) => !c.doMes && ((c.data.slice(0, 7) < chave && i > 0) || (c.data.slice(0, 7) > chave && i < meses.length - 1));
-    const escondidos = new Set(mini.semanas.flat().filter(esconde).map((c) => c.data));
-    return { ...mini, mes, escondidos, semanas: mini.semanas.filter((semana) => semana.some((c) => !escondidos.has(c.data))) };
-  });
-}
-
 // ---- Agendas: as duas fixas e as pessoais ----
 
 export const AGENDA_COMPROMISSOS = 'compromissos';
@@ -689,6 +631,8 @@ export interface OpcoesDaGrade {
   alturaPorHora: number;
   /** Altura mínima de cada item (toque); o intervalo mostrado já conta com ela na hora de achar sobrepostos. */
   alturaMinima?: number;
+  /** As horas desenhadas (o horário de trabalho, 22/12): `topo` conta a partir de `de`. Sem isto, as 24 horas. */
+  horas?: { de: number; ate: number };
 }
 
 export interface SegmentoNaGrade {
@@ -718,8 +662,8 @@ export interface ColunaDoDia {
   segmentos: SegmentoNaGrade[];
 }
 
-/** Altura total da grade das 24 horas. */
-export const alturaDaGrade = (alturaPorHora: number): number => 24 * alturaPorHora;
+/** Altura total da grade: as 24 horas, ou só as `horas` desenhadas. */
+export const alturaDaGrade = (alturaPorHora: number, horas = 24): number => horas * alturaPorHora;
 
 /** Os rótulos das horas da lateral: "00:00" a "23:00". */
 export const ROTULOS_DAS_HORAS: readonly string[] = Array.from({ length: 24 }, (_, h) => `${doisDigitos(h)}:00`);
@@ -741,7 +685,8 @@ export const posicaoDoMinuto = (minuto: number, alturaPorHora: number): number =
  */
 export function colunaDoDia(itens: readonly ItemDoCalendario[], data: string, opcoes: OpcoesDaGrade): ColunaDoDia {
   const minima = opcoes.alturaMinima ?? ALTURA_MINIMA_DA_GRADE;
-  const totalPx = alturaDaGrade(opcoes.alturaPorHora);
+  const { de, ate } = opcoes.horas ?? { de: 0, ate: 24 };
+  const totalPx = alturaDaGrade(opcoes.alturaPorHora, ate - de);
   const inicioDoDia = Date.parse(instanteDeBrasilia(data, '00:00'));
   const fimDoDia = inicioDoDia + MINUTOS_DO_DIA * MS_DO_MINUTO;
   const diaInteiro: ItemDoCalendario[] = [];
@@ -759,7 +704,7 @@ export function colunaDoDia(itens: readonly ItemDoCalendario[], data: string, op
     const altura = Math.max(posicaoDoMinuto(minutoFim - minutoInicio, opcoes.alturaPorHora), minima);
     brutos.push({
       chave: `${item.chave}@${data}`, item, data, minutoInicio, minutoFim, altura,
-      topo: Math.min(posicaoDoMinuto(minutoInicio, opcoes.alturaPorHora), Math.max(0, totalPx - altura)),
+      topo: Math.min(posicaoDoMinuto(minutoInicio - de * 60, opcoes.alturaPorHora), Math.max(0, totalPx - altura)),
       continuaDeOntem: ini < inicioDoDia, continuaAmanha: fim > fimDoDia,
     });
   }
@@ -799,20 +744,28 @@ export function colunaDoDia(itens: readonly ItemDoCalendario[], data: string, op
 export const colunasDaGrade = (itens: readonly ItemDoCalendario[], dias: readonly string[], opcoes: OpcoesDaGrade): ColunaDoDia[] =>
   dias.map((d) => colunaDoDia(itens, d, opcoes));
 
-/**
- * Minuto em que a grade abre rolada: 07:00, ou uma hora antes do primeiro item com horário se ele for mais cedo. A tela pode
- * preferir a hora de agora quando o dia é hoje.
- */
-export function minutoInicialDaGrade(itens: readonly ItemDoCalendario[], dias: readonly string[], padrao = 7 * 60): number {
-  let cedo = Infinity;
+/** O primeiro e o último minuto ocupados por item com horário nos dias (cortados em cada dia); sem nenhum, `null`. */
+export function minutosOcupados(itens: readonly ItemDoCalendario[], dias: readonly string[]): { de: number; ate: number } | null {
+  let de = Infinity;
+  let ate = -Infinity;
   for (const d of dias) {
     const inicioDoDia = Date.parse(instanteDeBrasilia(d, '00:00'));
     for (const i of itens) {
       if (i.diaInteiro || i.data > d || i.dataFim < d) continue;
-      cedo = Math.min(cedo, Math.max(0, (Date.parse(i.inicio) - inicioDoDia) / MS_DO_MINUTO));
+      de = Math.min(de, Math.max(0, (Date.parse(i.inicio) - inicioDoDia) / MS_DO_MINUTO));
+      ate = Math.max(ate, Math.min(MINUTOS_DO_DIA, (Date.parse(i.fim) - inicioDoDia) / MS_DO_MINUTO));
     }
   }
-  return Number.isFinite(cedo) ? Math.max(0, Math.min(padrao, cedo - 60)) : padrao;
+  return Number.isFinite(de) ? { de, ate } : null;
+}
+
+/**
+ * Minuto em que a grade abre rolada: `padrao` (o começo do horário de trabalho), ou uma hora antes do primeiro item com
+ * horário se ele for mais cedo. A tela pode preferir a hora de agora quando o dia é hoje.
+ */
+export function minutoInicialDaGrade(itens: readonly ItemDoCalendario[], dias: readonly string[], padrao = 7 * 60): number {
+  const ocupados = minutosOcupados(itens, dias);
+  return ocupados ? Math.max(0, Math.min(padrao, ocupados.de - 60)) : padrao;
 }
 
 /**

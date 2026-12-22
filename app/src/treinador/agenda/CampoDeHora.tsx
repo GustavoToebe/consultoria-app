@@ -11,6 +11,7 @@ import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { TABULAR } from './NumeroDoDia';
 
 export interface OpcaoDeHora {
   /** O que vai para o formulário ao escolher (a hora do início ou a duração do fim). */
@@ -65,7 +66,7 @@ export function CampoDeHora({ rotulo, titulo, texto, aoDigitar, aoSair, opcoes, 
                   onPress={() => { aoEscolher(o.valor); setLista(false); }}
                   ref={ativa ? (no) => (no as unknown as HTMLElement | null)?.scrollIntoView?.({ block: 'center' }) : undefined}
                   style={(e) => [estilos.opcao, { backgroundColor: ativa ? cores.sobre : sobre(e) ? cores.superficie2 : 'transparent', borderColor: ativa ? cores.bordaCampo : 'transparent' }]}>
-                  <Texto numerico style={estilos.hora}>{o.hora}</Texto>
+                  <Texto style={[estilos.hora, TABULAR]}>{o.hora}</Texto>
                   {o.detalhe ? <Texto variante="suave" style={estilos.detalhe}>{o.detalhe}</Texto> : <View style={estilos.detalhe} />}
                   {ativa ? <Check size={18} color={cores.texto} strokeWidth={2.5} /> : null}
                 </Pressable>
