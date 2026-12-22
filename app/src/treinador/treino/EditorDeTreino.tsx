@@ -666,6 +666,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
         const escolhido = grupoEscolhido ? null : escolhidoEm(duas);
         let noInspetor: PropsDoInspetor | null = null;
         let grupoNoInspetor: ReactNode = null;
+        const paraPosicao = (ei: number) => ({ aoMoverPara: (para: number) => arraste.moverPara(ei, para), nomes: sessaoAtual.exercicios.map((e) => e.nome) });
         // Simples: a `ListaSimples` monta as linhas; sem cartões nem inspetor (e sem o realce de grupo do Avançado).
         const itens = simples ? [] : blocos.map((g, bi) => {
           const descansoPorSerie = !(g.grupo && descansoSoDoGrupo(g.grupo));
@@ -675,10 +676,10 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
             const alca = leitura ? undefined : <AlcaDeArraste arraste={arraste} indice={ei} />;
             if (!duas) {
               return <ItemArrastavel key={e.uid} arraste={arraste} indice={ei}>
-                <CartaoExercicio {...propsDoExercicio(sessaoAtual, e, ei, g.grupo !== null, descansoPorSerie)} aberto={e.uid === escolhido} aoAbrir={() => alternar(e.uid)} alca={alca} leitura={!!leitura} />
+                <CartaoExercicio {...propsDoExercicio(sessaoAtual, e, ei, g.grupo !== null, descansoPorSerie)} {...paraPosicao(ei)} aberto={e.uid === escolhido} aoAbrir={() => alternar(e.uid)} alca={alca} leitura={!!leitura} />
               </ItemArrastavel>;
             }
-            if (e.uid === escolhido) noInspetor = { ...propsDoExercicio(sessaoAtual, e, ei, g.grupo !== null, descansoPorSerie), leitura: !!leitura };
+            if (e.uid === escolhido) noInspetor = { ...propsDoExercicio(sessaoAtual, e, ei, g.grupo !== null, descansoPorSerie), ...paraPosicao(ei), leitura: !!leitura };
             return <ItemArrastavel key={e.uid} arraste={arraste} indice={ei}>
               <ItemDaListaDeExercicios exercicio={e} posicao={ei} total={sessaoAtual.exercicios.length} config={config} alca={alca} descansoPorSerie={descansoPorSerie}
                 escolhido={e.uid === escolhido} comProblema={comErro.has(e.uid)} semPendencias={!!leitura} aoEscolher={() => { escolherExercicio(e.uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }} />
@@ -752,6 +753,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
             comProblema={sessoesComProblema.has(sessaoAtual.uid)}
             aoMudar={(nova) => mudarSessoes((lista) => substituir(lista, indiceSelecionado, nova))}
             aoMover={(d) => mudarSessoes((lista) => mover(lista, indiceSelecionado, d))}
+            aoMoverPara={(para) => avisar('Ordem alterada.', 'neutro', { rotulo: 'Desfazer', aoTocar: soltarSessao(indiceSelecionado, para) })}
+            nomes={c.sessoes.map((s, i) => s.nome || `Sessão ${i + 1}`)}
             removivel={!unica}
             aoRemover={() => {
               const removida = sessaoAtual;

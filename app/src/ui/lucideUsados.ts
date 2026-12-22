@@ -16,6 +16,7 @@ export { default as ArrowLeftToLine } from 'lucide-react-native/icons/arrow-left
 export { default as ArrowRight } from 'lucide-react-native/icons/arrow-right';
 export { default as ArrowRightLeft } from 'lucide-react-native/icons/arrow-right-left';
 export { default as ArrowUp } from 'lucide-react-native/icons/arrow-up';
+export { default as ArrowUpDown } from 'lucide-react-native/icons/arrow-up-down';
 export { default as ArrowUpRight } from 'lucide-react-native/icons/arrow-up-right';
 export { default as ArrowUpToLine } from 'lucide-react-native/icons/arrow-up-to-line';
 export { default as Asterisk } from 'lucide-react-native/icons/asterisk';

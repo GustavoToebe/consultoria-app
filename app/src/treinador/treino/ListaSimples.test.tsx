@@ -27,7 +27,7 @@ jest.mock('../../ui/Folha', () => ({ Folha: marcador('folha sessao') }));
 jest.mock('../../ui/ItemDeLista', () => ({ ItemDeLista: () => null }));
 jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children) }));
 jest.mock('../../ui/ArrasteDaLista', () => ({
-  ListaArrastavel: (p: { children: (a: object) => unknown }) => { (globalThis as { listaArrastavel?: unknown }).listaArrastavel = p; return p.children({}); },
+  useArrasteDaLista: (p: object) => { (globalThis as { listaArrastavel?: unknown }).listaArrastavel = p; return {}; },
   ItemArrastavel: ({ children }: { children?: unknown }) => children,
   AlcaDeArraste: marcador('alca'),
   LARGURA_DA_ALCA: 24,
@@ -73,11 +73,11 @@ describe('ListaSimples', () => {
     expect(temMarcador(raiz, 'adicionar')).toBe(true);
   });
 
-  it('⋯ do primeiro exercício solto: a ordem do desenho, com mover (só para baixo), outra sessão e excluir', () => {
+  it('⋯ do primeiro exercício solto: a ordem do desenho, com mover (só para baixo e "Mover para…"), outra sessão e excluir', () => {
     const { abrirMenu } = montar();
     expect(abrirMenu(0).map((x) => x.rotulo)).toEqual([
       'Observação para o aluno', 'Nome de exibição e vídeo', 'Alternativas de troca', 'Trocar exercício', 'Carga (opcional)', 'RIR (opcional)',
-      'Mover para baixo', 'Mover para outra sessão…', 'Excluir exercício',
+      'Mover para baixo', 'Mover para…', 'Mover para outra sessão…', 'Excluir exercício',
     ]);
   });
 
@@ -118,7 +118,7 @@ describe('ListaSimples', () => {
   it('soltar dentro do grupo não muda nada e o aviso diz isso; fora dele, reordena pelo moverNoSimples', () => {
     const { arrastavel, aoMudarExercicios } = montar();
     expect(arrastavel().mensagem(0, 1)).toBe('Exercícios em grupo ficam juntos: a ordem não mudou.');
-    // `null` = recusado: a lista não oferece "Desfazer" (contrato 3.1 da `ListaArrastavel`).
+    // `null` = recusado: a lista não oferece "Desfazer" (contrato do `useArrasteDaLista`).
     expect(arrastavel().aoSoltar(0, 1)).toBeNull();
     expect(aoMudarExercicios).not.toHaveBeenCalled();
     expect(arrastavel().mensagem(0, 3)).toBe('Ordem alterada.');

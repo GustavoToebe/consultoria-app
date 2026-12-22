@@ -12,7 +12,7 @@ import type { PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FAIXA_LARGA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
-import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, ListaArrastavel } from '../../ui/ArrasteDaLista';
+import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Cartao } from '../../ui/Cartao';
 import { Folha } from '../../ui/Folha';
 import { ItemDeLista } from '../../ui/ItemDeLista';
@@ -169,6 +169,18 @@ export function ListaSimples(p: PropsDaListaSimples) {
   const indiceDoMenu = menuUid ? exercicios.findIndex((e) => e.uid === menuUid) : -1;
   const doMenu = indiceDoMenu >= 0 ? exercicios[indiceDoMenu] : null;
 
+  const arraste = useArrasteDaLista({
+    total: exercicios.length,
+    mensagem: (de, para) => (indiceDeDestinoValido(exercicios, de, para) === null ? 'Exercícios em grupo ficam juntos: a ordem não mudou.' : 'Ordem alterada.'),
+    aoSoltar: (de, para) => {
+      const destino = indiceDeDestinoValido(exercicios, de, para);
+      // Destino inválido: nada muda e o aviso sai sem "Desfazer" (`null` = recusado, contrato do `useArrasteDaLista`).
+      // Contra a lista atual (pode ter mudado), o mesmo vale: a mesma lista, sem alteração vazia no histórico.
+      if (destino === null || destino === de) return null;
+      return p.aoMudarExercicios((atuais) => moverNoSimples(atuais, de, para));
+    },
+  });
+
   const acoesDoMenu = (e: ExercicioPlano, i: number): AcaoDoMenu[] => {
     const q = p.propsDe(e, i);
     const nome = e.nome.trim() || 'o exercício';
@@ -188,7 +200,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
         ? [{ rotulo: 'RIR (opcional)', detalhe: `O mesmo RIR para todas as séries de ${nome}.`, Icone: Gauge, aoTocar: abrir('rir') }] : []),
       // Linha de grupo: nada que mova ou desmonte o grupo (mover, outra sessão, excluir ficam no Avançado).
       ...(noGrupo ? [] : [
-        ...acoesDeMover({ nome, posicao: i, total: exercicios.length, aoMover: q.aoMover }),
+        ...acoesDeMover({ nome, posicao: i, total: exercicios.length, aoMover: q.aoMover, aoMoverPara: (para) => arraste.moverPara(i, para), nomes: exercicios.map((x) => x.nome) }),
         ...(q.aoMoverParaSessao && q.destinos?.length
           ? [{ rotulo: 'Mover para outra sessão…', detalhe: `Leva ${nome} para outro dia do plano.`, Icone: CalendarDays, aoTocar: () => setFolha({ uid: e.uid, qual: 'sessao' }) }] : []),
         { rotulo: 'Excluir exercício', detalhe: 'Dá para desfazer logo depois.', Icone: Trash2, perigo: true, aoTocar: q.aoRemover },
@@ -199,35 +211,23 @@ export function ListaSimples(p: PropsDaListaSimples) {
   const lista = (
     <View style={[estilos.lista, comColuna ? estilos.flexivel : null]} onLayout={medir}>
       <Texto variante="rotulo" cor="suave" numerico>{`Exercícios · ${exercicios.length}`}</Texto>
-      <ListaArrastavel total={exercicios.length}
-        mensagem={(de, para) => (indiceDeDestinoValido(exercicios, de, para) === null ? 'Exercícios em grupo ficam juntos: a ordem não mudou.' : 'Ordem alterada.')}
-        aoSoltar={(de, para) => {
-          const destino = indiceDeDestinoValido(exercicios, de, para);
-          // Destino inválido: nada muda e o aviso sai sem "Desfazer" (`null` = recusado, contrato da `ListaArrastavel`).
-          // Contra a lista atual (pode ter mudado), o mesmo vale: a mesma lista, sem alteração vazia no histórico.
-          if (destino === null || destino === de) return null;
-          return p.aoMudarExercicios((atuais) => moverNoSimples(atuais, de, para));
-        }}>
-        {(arraste) => (
-          <View role="list" style={estilos.linhas}>
-            {exercicios.map((e, i) => {
-              const q = p.propsDe(e, i);
-              return (
-                <ItemArrastavel key={e.uid} arraste={arraste} indice={i}>
-                  <View role="listitem">
-                    <LinhaDoExercicioSimples exercicio={e} posicao={i} config={p.config} grupos={p.sessao.grupos}
-                      selecionado={escolhido?.uid === e.uid} comProblema={q.comProblema} empilhado={empilhado} larguraDoNome={larguraDoNome}
-                      grupoMuscular={q.grupoMuscular} equipamento={q.equipamento} aoAdicionarNaBiblioteca={q.aoAdicionarNaBiblioteca}
-                      alca={podeArrastarNoSimples(e) ? <AlcaDeArraste arraste={arraste} indice={i} /> : null}
-                      aoSelecionar={() => p.aoSelecionar(e.uid)} aoMudar={q.aoMudar}
-                      aoAbrirMenu={() => setMenuUid(e.uid)} aoAbrirObservacao={() => setFolha({ uid: e.uid, qual: 'observacao' })} aoEditarNoAvancado={() => p.aoEditarNoAvancado(e.uid)} />
-                  </View>
-                </ItemArrastavel>
-              );
-            })}
-          </View>
-        )}
-      </ListaArrastavel>
+      <View role="list" style={estilos.linhas}>
+        {exercicios.map((e, i) => {
+          const q = p.propsDe(e, i);
+          return (
+            <ItemArrastavel key={e.uid} arraste={arraste} indice={i}>
+              <View role="listitem">
+                <LinhaDoExercicioSimples exercicio={e} posicao={i} config={p.config} grupos={p.sessao.grupos}
+                  selecionado={escolhido?.uid === e.uid} comProblema={q.comProblema} empilhado={empilhado} larguraDoNome={larguraDoNome}
+                  grupoMuscular={q.grupoMuscular} equipamento={q.equipamento} aoAdicionarNaBiblioteca={q.aoAdicionarNaBiblioteca}
+                  alca={podeArrastarNoSimples(e) ? <AlcaDeArraste arraste={arraste} indice={i} /> : null}
+                  aoSelecionar={() => p.aoSelecionar(e.uid)} aoMudar={q.aoMudar}
+                  aoAbrirMenu={() => setMenuUid(e.uid)} aoAbrirObservacao={() => setFolha({ uid: e.uid, qual: 'observacao' })} aoEditarNoAvancado={() => p.aoEditarNoAvancado(e.uid)} />
+              </View>
+            </ItemArrastavel>
+          );
+        })}
+      </View>
       <AdicionarProximoNoSimples estreito={empilhado} aoNovoExercicio={p.aoNovoExercicio} aoNovoCardio={p.aoNovoCardio} aoAbrirModelos={p.aoAbrirModelos} />
     </View>
   );
