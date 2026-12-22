@@ -1097,8 +1097,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       // "Salvar" acabou de marcar as preenchidas e o estado da tela ainda não as tem. O servidor confere de novo.
       const plano = pacote?.pacote.treino;
       const daVersao = plano?.versaoId === dados.planoVersaoId ? todasAsSessoes(plano.conteudo).find((x) => x.uid === dados.sessaoUid) : undefined;
-      const soGuia = !!daVersao && sessaoSoGuia(daVersao, plano?.conteudo.metodologia?.configuracao);
-      if (!soGuia && !treinoTemSerieMarcada(fundirComServidor(await repositorio.listar(), doServidor), dados)) {
+      const temSerie = treinoTemSerieMarcada(fundirComServidor(await repositorio.listar(), doServidor), dados);
+      const soGuia = !temSerie && !!daVersao && sessaoSoGuia(daVersao, plano?.conteudo.metodologia?.configuracao);
+      if (!temSerie && !soGuia) {
         return { ok: false, problemas: { geral: `${MOTIVO_SEM_SERIES} para concluir o treino.` } };
       }
       // A mídia é conferida antes de gravar a conclusão: nada fica pela metade. Concluir de novo o mesmo treino conta o que já
@@ -1124,6 +1125,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         nome: validacao.registro.nome,
         inicioEm: validacao.registro.inicioEm,
         esforco: validacao.registro.esforco,
+        soGuia,
       });
       let naoAdicionadas = 0;
       for (const m of novas) {

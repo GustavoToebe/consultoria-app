@@ -1289,7 +1289,7 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(11);
+    expect(VERSAO_ESQUEMA).toBe(12);
   });
 
   it('esquema 8 antigo: a tabela da marcação por alimento é refeita e a área do aluno abre', async () => {
@@ -1915,6 +1915,14 @@ describe('treino concluído no SQLite do celular', () => {
     ]);
   });
 
+  it('a marca de só-guia fica gravada e sai quando a conclusão é refeita sem ela', async () => {
+    const repo = new RepositorioSqlite(fabrica, 'u1', novoId, agora);
+    await repo.registrarSessaoConcluida(treino('s1', { soGuia: true }));
+    expect((await repo.listarSessoesConcluidas())[0].soGuia).toBe(true);
+    await repo.registrarSessaoConcluida(treino('s1', reaberto));
+    expect((await repo.listarSessoesConcluidas())[0].soGuia).toBeUndefined();
+  });
+
   it('sessão recusada: a tabela guarda só o que está na fila e o início do treino sai', async () => {
     const repo = new RepositorioSqlite(fabrica, 'u1', novoId, agora);
     await repo.registrarSessaoConcluida(treino('fila'));
@@ -2284,7 +2292,7 @@ describe('água do dia no SQLite', () => {
     const m = { id: 'm1', hora: '2026-10-07T14:00:00.000Z', ml: 250 };
     await repo.registrarAgua({ data: '2026-10-07', aguaMl: 1000, registros: [{ ...m, id: 'm1-anterior-0', ml: 750 }, m] });
     expect((await repo.listarAgua())[0]).toMatchObject({ id: 'a-v8', aguaMl: 1000, registros: [{ id: 'm1-anterior-0', hora: m.hora, ml: 750 }, m] });
-    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(11);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 });
 

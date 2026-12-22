@@ -2021,6 +2021,8 @@ export interface SessaoConcluidaDoServidor {
    * `comNota`; nome, data, duração e resultado continuam. Sempre falso para o aluno.
    */
   restrito?: boolean;
+  /** Conclusão só de guia sem série: aparece concluída, mas não conta como treino com carga (frequência e total). */
+  soGuia?: boolean;
 }
 
 // ---- Notas do exercício (D5): do aluno, ao treinador ----

@@ -45,7 +45,8 @@ import java.util.UUID;
  * <p>Concluir ({@code concluida = true}) exige pelo menos uma série {@code concluida = true} do mesmo aluno, versão, sessão e dia já
  * gravada ({@code execucao_serie}; o app envia as séries antes, em {@code /aluno/execucoes/lote}, e só então as conclusões). Sem
  * ela (a menos que a sessão seja só guia: sem série que peça registro, ver {@code IndiceVersao.sessaoSoGuia}), {@code RECUSADO} com {@code codigo SEM_SERIES_MARCADAS}, que o app trata como definitivo (a conclusão vira FALHOU e sai da
- * fila). Reabrir não confere nada. A recusa só sai na resposta, nunca é gravada.</p>
+ * fila). Reabrir não confere nada. A recusa só sai na resposta, nunca é gravada. Se o dia já está concluído e aceito com
+ * {@code alterado_no_aparelho_em} igual ou mais novo que o recebido, é reenvio: responde {@code IGNORADO_ANTIGO}, sem recusar.</p>
  *
  * <p>O comentário é dado sensível: nunca em log, auditoria nem mensagem de erro. Os motivos são textos fixos e não citam
  * o comentário nem a duração.</p>
@@ -110,7 +111,10 @@ public class SessaoConcluidaService {
             boolean semSerie = motivo == null && Boolean.TRUE.equals(r.concluida())
                     && !comSerieMarcada.contains(new Chave(r.planoVersaoId(), r.sessaoUid(), r.data()));
             if (semSerie && !indices.get(r.planoVersaoId()).sessaoSoGuia(r.sessaoUid())) {
-                resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, MOTIVO_SEM_SERIES, SEM_SERIES_MARCADAS));
+                // Reenvio do que já foi aceito (resposta perdida, série desmarcada depois) não é recusa: o app prenderia a mídia.
+                resultados.add(upsert.jaConcluida(consultoriaId, alunoId, r.planoVersaoId(), r.sessaoUid(), r.data(), r.alteradoNoAparelhoEm())
+                        ? new ResultadoRegistro(r.id(), Situacao.IGNORADO_ANTIGO, null)
+                        : new ResultadoRegistro(r.id(), Situacao.RECUSADO, MOTIVO_SEM_SERIES, SEM_SERIES_MARCADAS));
                 continue;
             }
             if (motivo != null) {
@@ -221,7 +225,7 @@ public class SessaoConcluidaService {
                         sensivel && r.getEsforco() != null ? r.getEsforco().intValue() : null,
                         sensivel ? r.getComentario() : null,
                         comNota.contains(new NotaDeExercicioRepository.ChaveDaSessao(r.getPlanoVersaoId(), r.getSessaoUid(), r.getData())),
-                        midias.getOrDefault(r.getId(), 0), vistoEm.get(r.getId()), !sensivel))
+                        midias.getOrDefault(r.getId(), 0), vistoEm.get(r.getId()), !sensivel, r.isSoGuia()))
                 .toList();
     }
 

@@ -58,7 +58,8 @@ class SessaoConcluidaUpsert {
               situacao = excluded.situacao,
               motivo = excluded.motivo,
               alterado_no_aparelho_em = excluded.alterado_no_aparelho_em,
-              so_guia = excluded.so_guia,
+              -- Salvar de novo um registro que já contava (antigo, sem série) não o tira da contagem.
+              so_guia = excluded.so_guia and (sessao_concluida.so_guia or not sessao_concluida.concluida),
               atualizado_em = now()
             where excluded.alterado_no_aparelho_em > sessao_concluida.alterado_no_aparelho_em
               and sessao_concluida.consultoria_id = excluded.consultoria_id
@@ -78,6 +79,13 @@ class SessaoConcluidaUpsert {
                 l.resultado(), l.duracaoSegundos(), l.nome(), l.inicioEm() == null ? null : Timestamp.from(l.inicioEm()),
                 l.esforco(), l.comentario(), l.situacao(), l.motivo(), Timestamp.from(l.alteradoNoAparelhoEm()), l.soGuia());
         return !gravados.isEmpty();
+    }
+
+    /** O dia já está concluído e aceito numa versão tão nova quanto a recebida (ou mais): o envio é uma repetição. */
+    boolean jaConcluida(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data, Instant alteradoNoAparelhoEm) {
+        return !jdbc.queryForList("select 1 from sessao_concluida where consultoria_id = ? and aluno_id = ? and plano_versao_id = ? "
+                        + "and sessao_uid = ? and data = ? and situacao = 'ACEITO' and concluida and alterado_no_aparelho_em >= ?",
+                Integer.class, consultoriaId, alunoId, planoVersaoId, sessaoUid, data, Timestamp.from(alteradoNoAparelhoEm)).isEmpty();
     }
 
     /**

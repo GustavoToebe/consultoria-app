@@ -396,7 +396,7 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
     void toStringDosDtosNaoRepeteOComentarioNemADuracao() {
         UUID id = UUID.randomUUID();
         var registro = new RegistroSessaoConcluida(id, id, id, hoje, true, "COMPLETA", 4321L, NOME, Instant.now(), 7L, COMENTARIO, Instant.now());
-        var linha = new SessaoConcluidaLinha(id, id, id, "Treino A", hoje, true, "COMPLETA", 4321, NOME, Instant.now(), 7, COMENTARIO, true, 2, null, false);
+        var linha = new SessaoConcluidaLinha(id, id, id, "Treino A", hoje, true, "COMPLETA", 4321, NOME, Instant.now(), 7, COMENTARIO, true, 2, null, false, false);
         var lote = new SessaoConcluidaDtos.LoteSessoesConcluidasRequest(List.of(registro));
         var resposta = new SessaoConcluidaDtos.SessoesConcluidasResponse(1, List.of(linha));
         for (Object o : List.of(registro, linha, lote, resposta)) {
@@ -730,6 +730,7 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         JsonNode doAluno = api.get("/aluno/sessoes-concluidas", outro, 200);
         assertThat(doAluno.get("sessoes")).hasSize(1);
         assertThat(doAluno.get("sessoes").get(0).get("concluida").asBoolean()).isTrue();
+        assertThat(doAluno.get("sessoes").get(0).get("soGuia").asBoolean()).isTrue();
         assertThat(doAluno.get("totalConcluidos").asLong()).isZero();
         assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(0L, 0L);
 
@@ -746,6 +747,34 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select so_guia from sessao_concluida where aluno_id = ? and sessao_uid = ?", Boolean.class,
                 outroAlunoId, guiaUid)).isFalse();
         assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(2L, 2L);
+
+        // Registro antigo da sessão só-guia (contava, sem série): salvar de novo não o tira da contagem.
+        LocalDate ontem = hoje.minusDays(1);
+        jdbc.update("insert into sessao_concluida (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, data, concluida, resultado, "
+                + "alterado_no_aparelho_em) select ?, consultoria_id, id, ?::uuid, ?, ?, true, 'COMPLETA', now() - interval '1 minute' "
+                + "from aluno where id = ?", UUID.randomUUID(), versao, guiaUid, ontem, outroAlunoId);
+        deGuia.put("id", UUID.randomUUID().toString());
+        deGuia.put("data", ontem.toString());
+        assertThat(situacoes(api.post("/aluno/sessoes-concluidas", outro, Map.of("registros", List.of(deGuia)), 200)))
+                .containsExactly("ACEITO");
+        assertThat(jdbc.queryForObject("select so_guia from sessao_concluida where aluno_id = ? and data = ?", Boolean.class,
+                outroAlunoId, ontem)).isFalse();
+        assertThat(contagensDoTreinador(outroAlunoId)).containsExactly(3L, 3L);
+    }
+
+    @Test
+    void reenviarAConclusaoAceitaDepoisDeDesmarcarASerieNaoViraRecusa() throws Exception {
+        UUID serie = UUID.randomUUID();
+        Instant marcou = Instant.now().minusSeconds(120);
+        enviarSerie(serie, hoje, true, marcou);
+        Map<String, Object> conclusao = registro(UUID.randomUUID(), hoje, true, "COMPLETA", null, null, marcou.plusSeconds(30));
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("ACEITO");
+        enviarSerie(serie, hoje, false, marcou.plusSeconds(60));
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("IGNORADO_ANTIGO");
+        // Uma conclusão mais nova não é repetição: sem série marcada, é recusada.
+        conclusao.put("alteradoNoAparelhoEm", marcou.plusSeconds(90).toString());
+        assertThat(situacoes(enviarSemMarcarSerie(List.of(conclusao)))).containsExactly("RECUSADO");
+        assertThat(contar()).isEqualTo(1);
     }
 
     @Test
