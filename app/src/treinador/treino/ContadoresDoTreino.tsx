@@ -16,11 +16,12 @@ import { textoDoSeloDeCardio, type CardioDoResumo } from '../../dominio/volumeDo
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { coresDoBotaoDePerigo } from '../../ui/botaoDePerigo';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { BotaoDeEstadoDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
+import { BotaoDeEstadoDaValidacao, type FormaDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
 import { TituloComContagens, type Contagem } from '../plano/SeloContagem';
 
 /** Ids no DOM (web) da sessão e da configuração: o foco procura o campo marcado só dentro da área da pendência. */
@@ -110,13 +111,14 @@ function useIrAPendencia({ conteudo, erros, modelo, aoIrAPendencia, aoIrAoPonto 
     // Depois de a seleção abrir sessão, exercício, bloco e o recolhido: foca o 1º campo marcado e o põe no meio da tela
     // (fora da barra grudada). Pendência sem campo (sessão de treino sem exercício) só rola até o item.
     // shortcut: no celular nativo só rola até o item, sem focar o campo; trocar por ref por campo se pedirem foco lá.
-    setTimeout(() => {
+    // Vindo do "Mais ações" (celular), espera o menu sair: ele prende o foco e, ao fechar, o devolve ao ⋯.
+    depoisDeFecharAsFolhas(() => setTimeout(() => {
       const area = pendencia.sessaoUid ? `[id="${idDaSessao(pendencia.sessaoUid)}"]` : `[id="${ID_DA_CONFIGURACAO}"]`;
       const campo = document.querySelector<HTMLElement>(`${area} [aria-invalid="true"]`);
       if (!campo) { rolarAte(uids); return; }
       campo.focus({ preventScroll: true });
       campo.scrollIntoView({ block: 'center' });
-    }, ESPERA_DA_SELECAO);
+    }, ESPERA_DA_SELECAO));
   };
   return { resumo, ir };
 }
@@ -127,10 +129,10 @@ function useIrAPendencia({ conteudo, erros, modelo, aoIrAPendencia, aoIrAoPonto 
  * revisar" (pedido do Gustavo: âmbar também com erro; o vermelho fica no campo). O clique roda a validação de sempre
  * (`aoValidar`: salva, valida no servidor e abre o cartão do resultado) e, com pendência, leva à primeira, como o selo fazia.
  */
-export function BotaoDaValidacao({ aoValidar, validando, ...estado }: PropsDoEstado & { aoValidar: () => void; validando: boolean }) {
+export function BotaoDaValidacao({ aoValidar, validando, forma, ...estado }: PropsDoEstado & { aoValidar: () => void; validando: boolean; forma?: FormaDaValidacao }) {
   const { resumo, ir } = useIrAPendencia(estado);
   return (
-    <BotaoDeEstadoDaValidacao texto={resumo.texto} pronto={!resumo.alvo} validando={validando}
+    <BotaoDeEstadoDaValidacao texto={resumo.texto} pronto={!resumo.alvo} validando={validando} forma={forma}
       rotuloAcessivel={`${resumo.texto} · Validar${resumo.alvo ? ' · Ir à primeira pendência' : ''}`}
       aoTocar={() => { aoValidar(); ir(); }} />
   );

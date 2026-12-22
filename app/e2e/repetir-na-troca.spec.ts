@@ -4,6 +4,7 @@ import type { AlunoResumo, PlanoDetalhe } from '../src/api/tipos';
 import { ALUNO, json, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { ACESSO_TOTAL, PAINEL_BASE } from './sem-faixa-vazia/base';
 import { PLANO_ID, ROTAS_DOS_EDITORES } from './sem-faixa-vazia/dados-b/editores';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 
 /**
  * Troca de versão da API (deploy): o proxy responde 502/503 sem corpo enquanto a API sobe. O app repete sozinho, mostra a
@@ -159,7 +160,7 @@ test.describe('o que não repete', () => {
         return status ? route.fulfill({ status }) : json(route, { erros: [], avisos: [] });
       },
     });
-    const validar = page.getByRole('button', { name: 'Validar', exact: true }).locator('visible=true').first();
+    const validar = { click: () => tocarNaBarra(page, 'Validar') };
 
     respostas.push(502);
     await validar.click();

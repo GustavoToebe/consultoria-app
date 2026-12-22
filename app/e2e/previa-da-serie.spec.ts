@@ -55,7 +55,7 @@ for (const [largura, previa] of CASOS) {
     await page.getByRole('group', { name: 'Blocos do exercício' }).getByRole('button', { name: /^Série 2 · WS/ }).click();
     await expect(page.getByRole('region', { name: /^Editando série 2/ })).toBeVisible();
     await semPreviaNaSerie(page);
-    await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toBeVisible();
+    await expect(page.getByRole('toolbar', { name: 'Ações do editor' }).getByRole('button', { name: largura < 768 ? 'Mais ações' : 'Ver como o aluno', exact: true })).toBeVisible();
     expect(await gravada(page)).toBe(antes);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(api.errosDaPagina).toEqual([]);
