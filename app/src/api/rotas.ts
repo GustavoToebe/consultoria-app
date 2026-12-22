@@ -855,6 +855,14 @@ export const baixarFotoDoTreinador = (atualizacaoId: string, fotoId: string) =>
     limiteMs: 60000,
   });
 
+/** Equipe (`FOTO_HISTORICA_ALTERAR`): foto antiga do aluno. `dados`: FormData com `arquivo` (JPEG já reduzido), `data` (AAAA-MM-DD) e `posicao`. */
+export const enviarFotoAntiga = (alunoId: string, dados: FormData) =>
+  requisicao<{ id: string }>(`/alunos/${seg(alunoId)}/fotos/historicas`, { metodo: "POST", corpoBruto: dados, limiteMs: 60000 });
+export const removerFotoAntiga = (alunoId: string, fotoId: string) =>
+  requisicao<void>(`/alunos/${seg(alunoId)}/fotos/historicas/${seg(fotoId)}`, { metodo: "DELETE" });
+export const baixarFotoAntiga = (alunoId: string, fotoId: string) =>
+  requisicao<Blob>(`/alunos/${seg(alunoId)}/fotos/historicas/${seg(fotoId)}`, { binario: true, limiteMs: 60000 });
+
 export const fotosDoAluno = (id: string) =>
   requisicao<FotoDaLinha[]>(`/alunos/${seg(id)}/fotos`);
 export const linhaDoTempoDeFotos = () =>

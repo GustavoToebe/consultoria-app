@@ -191,8 +191,9 @@ public class NotaDeExercicioService {
      * carrega a sessão do banco (consultoria, aluno, versão, sessão e dia nunca vêm do cliente). Idempotente.
      */
     @Transactional
-    public void marcarVistasDaSessao(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data) {
-        upsert.marcarVistas(consultoriaId, alunoId, planoVersaoId, sessaoUid, data, Instant.now().truncatedTo(ChronoUnit.MICROS));
+    public void marcarVistasDaSessao(UUID consultoriaId, UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data,
+                                    UUID usuarioId) {
+        upsert.marcarVistas(consultoriaId, alunoId, planoVersaoId, sessaoUid, data, Instant.now().truncatedTo(ChronoUnit.MICROS), usuarioId);
     }
 
     /**
