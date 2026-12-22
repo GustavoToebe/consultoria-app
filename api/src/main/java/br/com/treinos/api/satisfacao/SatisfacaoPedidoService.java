@@ -4,6 +4,8 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.push.PushService;
+import br.com.treinos.api.push.TipoDePush;
 import br.com.treinos.api.satisfacao.SatisfacaoDtos.PedirResponse;
 import br.com.treinos.api.satisfacao.SatisfacaoDtos.PreviaDoPedido;
 import org.springframework.stereotype.Service;
@@ -35,13 +37,15 @@ public class SatisfacaoPedidoService {
     private final AlunoRepository alunos;
     private final SatisfacaoConviteRepository convites;
     private final Auditoria auditoria;
+    private final PushService sino;
 
     public SatisfacaoPedidoService(SatisfacaoConfiguracaoService configuracao, AlunoRepository alunos,
-                                   SatisfacaoConviteRepository convites, Auditoria auditoria) {
+                                   SatisfacaoConviteRepository convites, Auditoria auditoria, PushService sino) {
         this.configuracao = configuracao;
         this.alunos = alunos;
         this.convites = convites;
         this.auditoria = auditoria;
+        this.sino = sino;
     }
 
     @Transactional
@@ -51,7 +55,8 @@ public class SatisfacaoPedidoService {
         Elegiveis e = elegiveis(agora);
         List<UUID> usuarios = new ArrayList<>();
         for (Aluno a : e.convidar()) {
-            convites.save(new SatisfacaoConvite(a.getId(), agora));
+            SatisfacaoConvite convite = convites.save(new SatisfacaoConvite(a.getId(), agora));
+            sino.registrarNoSino(a.getConsultoriaId(), a.getId(), TipoDePush.SATISFACAO, convite.getId().toString());
             usuarios.add(a.getUsuarioId());
         }
         convites.flush();

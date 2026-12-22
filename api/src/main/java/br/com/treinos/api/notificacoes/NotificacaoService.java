@@ -19,8 +19,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * O sino de cada usuário (treinador ou aluno): os avisos que o sistema grava ({@code notificacao}, chamado pelo {@code PushService} na
- * mesma transação do evento) e os comunicados da Central ({@code comunicado}, buscados por {@link ComunicadosDaCentral}), numa lista
+ * O sino de cada usuário (treinador ou aluno): os avisos que o sistema grava ({@code notificacao}, chamado pelo {@code PushService} e
+ * pelo {@code ExameService} na transação do evento) e os comunicados da Central ({@code comunicado}, buscados por {@link ComunicadosDaCentral}), numa lista
  * só, mais novos primeiro. As novidades do treinador ficam no estado que já existe ({@link NovidadesService}); o conteúdo delas mora no
  * app, então a lista só devolve esse estado para o app somar e mostrar. Tudo é sempre do usuário da sessão: o id de outro usuário (ou de
  * outra consultoria) responde 404.
