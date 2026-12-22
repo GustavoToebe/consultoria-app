@@ -1,25 +1,24 @@
 import { ArrowUp } from 'lucide-react-native';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { baixarCapaDaEquipe, baixarFotoDoMuralDaEquipe, baixarFotoDoVotanteDaEquipe } from '../../api/comunidade';
 import type { PostDoMural } from '../../api/comunidadeTipos';
 import { BarraDoMural } from '../../comunidade/BarraDoMural';
 import { CartaoDaPublicacao } from '../../comunidade/CartaoDaPublicacao';
+import { FimDaLista } from '../../comunidade/FimDaLista';
 import { arranjoDoMuralDaEquipe, VAO_DO_MURAL } from '../../dominio/arranjoDoMuralDaEquipe';
 import { MURAL_SEM_FILTRO, opcoesDoTipoDoMural } from '../../dominio/comunidade';
-import { ORDENS_DO_MURAL, pesoDaPublicacao, rotuloDasNovas, temMais, textoSemPublicacoes } from '../../dominio/publicacoesDoMural';
+import { ORDENS_DO_MURAL, pesoDaPublicacao, rotuloDasNovas, textoSemPublicacoes } from '../../dominio/publicacoesDoMural';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { elementoDaWeb } from '../../ui/Balao';
-import { Botao } from '../../ui/Botao';
 import { ColunasLivres } from '../../ui/ColunasLivres';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { observarChegada } from '../../ui/observarChegada';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -30,8 +29,6 @@ import type { MuralDaEquipeNaTela } from './useMuralDaEquipe';
 
 const TIPOS_DO_FILTRO = opcoesDoTipoDoMural().filter((o) => o.valor !== 'AVISO');
 const INICIO_DAS_PUBLICACOES = 'inicio-das-publicacoes';
-/** A próxima página começa a vir quando faltam uns dois cartões para o fim. */
-const ANTES_DO_FIM = 800;
 
 /**
  * A aba Mural da equipe (22/12): a barra numa linha, as publicações em colunas independentes e os avisos à direita (no
@@ -93,7 +90,7 @@ export function MuralDaEquipe({ v, podePublicar, aoComentarios, aoVotos, aoAbrir
 }
 
 function Publicacoes({ v, colunas, children }: { v: MuralDaEquipeNaTela; colunas: number; children: (post: PostDoMural) => React.ReactNode }) {
-  const { posts, erro, pagina, carregandoMais, erroAoCarregarMais, carregarMais } = v.publicacoes;
+  const { posts, erro } = v.publicacoes;
   if (erro) return <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={v.publicacoes.recarregar} />;
   if (!posts) return <Esqueleto texto="Carregando as publicações" />;
   if (!posts.length) {
@@ -106,23 +103,7 @@ function Publicacoes({ v, colunas, children }: { v: MuralDaEquipeNaTela; colunas
   return (
     <View style={estilos.lista}>
       <ColunasLivres itens={posts} chave={(p) => p.id} peso={pesoDaPublicacao} colunas={colunas} vao={VAO_DO_MURAL}>{children}</ColunasLivres>
-      {erroAoCarregarMais ? (
-        <MensagemErro texto={`Não deu para carregar mais publicações. ${textoDoErro(erroAoCarregarMais)}`} erro={erroAoCarregarMais} tentarDeNovo={carregarMais} />
-      ) : temMais(pagina) ? <CarregarMais quantas={posts.length} carregando={carregandoMais} aoCarregar={carregarMais} /> : null}
-    </View>
-  );
-}
-
-/** O fim da lista: na web a próxima página vem sozinha ao chegar perto; o botão serve ao teclado e ao celular. */
-function CarregarMais({ quantas, carregando, aoCarregar }: { quantas: number; carregando: boolean; aoCarregar: () => void }) {
-  const pe = useRef<View>(null);
-  const carregar = useRef(aoCarregar);
-  useEffect(() => { carregar.current = aoCarregar; });
-  // `quantas` recomeça a observação: página curta, que deixa o fim ainda à vista, chama a seguinte.
-  useEffect(() => observarChegada(pe.current, ANTES_DO_FIM, () => carregar.current()), [quantas]);
-  return (
-    <View ref={pe} collapsable={false} style={estilos.pe}>
-      <Botao rotulo="Carregar mais" tipo="secundario" carregando={carregando} aoTocar={aoCarregar} style={estilos.centro} />
+      <FimDaLista lista={v.publicacoes} />
     </View>
   );
 }
@@ -169,8 +150,6 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DO_MURAL },
   principal: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   lista: { gap: VAO_DO_MURAL },
-  pe: { alignItems: 'center' },
-  centro: { alignSelf: 'center' },
   novas: { height: 0, alignItems: 'center', zIndex: 5 },
   pilula: { position: 'absolute', top: -SUBIDA, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(2), borderWidth: 1, borderRadius: ALVO_TOQUE / 2 },
   textoDaPilula: { fontFamily: fontes.semi },

@@ -1,16 +1,8 @@
-import type { FiltrosDoMural, PaginaDoMural, PostDoMural, TipoDePost } from '../api/comunidadeTipos';
 import { MURAL_SEM_FILTRO, TIPOS_DE_POST } from './comunidade';
 import {
-  ABA_PADRAO_DO_MURAL, abaDoParametro, abaDoTipo, carregarMuralDaAba, filtroNaAba, juntarPaginas, opcoesDoTipoNaAba,
+  ABA_PADRAO_DO_MURAL, abaDoParametro, abaDoTipo, filtroNaAba, opcoesDoTipoNaAba,
   PARAMETRO_DO_MEU_GRUPO, postAlterado, rascunhoAoAbrir, textoDoVazioDaAba, tiposDaAba, tiposParaBuscar, visaoDoParametro,
 } from './muralEmAbas';
-
-const post = (id: string, tipo: TipoDePost, criadoEm: string, fixado = false): PostDoMural => ({
-  id, autorId: 'u1', autorNome: 'Pessoa Teste', autorApelido: null, autorEhAluno: false, autorFotoUrl: null, texto: `Post ${id}`, tipo,
-  videoUrl: null, capaId: null, fotos: [], enquete: null, respondida: false, fixado, criadoEm, reacoes: {}, podId: null, podNome: null,
-  minhasReacoes: [], totalComentarios: 0,
-});
-const pagina = (...content: PostDoMural[]): PaginaDoMural => ({ content, totalElements: content.length });
 
 describe('tipos de cada aba', () => {
   it('Avisos = aviso, vídeo e enquete; Alunos = conversa, dúvida e resultado', () => {
@@ -65,57 +57,6 @@ describe('filtro de tipo dentro da aba', () => {
     expect(tiposParaBuscar({ tipo: null, denunciados: false }, 'avisos')).toEqual(['AVISO', 'VIDEO', 'ENQUETE']);
     expect(tiposParaBuscar({ tipo: 'VIDEO', denunciados: false }, 'avisos')).toEqual(['VIDEO']);
     expect(tiposParaBuscar({ tipo: 'VIDEO', denunciados: false }, 'alunos')).toEqual(['CONVERSA', 'DUVIDA', 'RESULTADO']);
-  });
-});
-
-describe('juntar as páginas de cada tipo', () => {
-  it('fixados primeiro, depois o mais novo, como a API; o fixado fica na aba do tipo dele', () => {
-    const aviso = post('a', 'AVISO', '2026-11-01T10:00:00Z', true);
-    const video = post('v', 'VIDEO', '2026-11-10T10:00:00Z');
-    const enquete = post('e', 'ENQUETE', '2026-11-12T10:00:00Z');
-    const junta = juntarPaginas([pagina(aviso), pagina(video), pagina(enquete)]);
-    expect(junta.content.map((p) => p.id)).toEqual(['a', 'e', 'v']);
-    expect(junta.totalElements).toBe(3);
-  });
-
-  it('mesmo instante: desempata pelo id, maior primeiro (a ordem da consulta)', () => {
-    const junta = juntarPaginas([pagina(post('a1', 'AVISO', '2026-11-01T10:00:00Z')), pagina(post('b1', 'VIDEO', '2026-11-01T10:00:00Z'))]);
-    expect(junta.content.map((p) => p.id)).toEqual(['b1', 'a1']);
-  });
-
-  it('o mesmo post em duas páginas aparece uma vez', () => {
-    const p = post('x', 'AVISO', '2026-11-01T10:00:00Z');
-    expect(juntarPaginas([pagina(p), pagina(p)]).content).toHaveLength(1);
-  });
-
-  it('corta no teto da página: os 50 mais recentes da união são exatos', () => {
-    const muitos = (tipo: TipoDePost, dia: number) =>
-      pagina(...Array.from({ length: 50 }, (_, i) => post(`${tipo}${i}`, tipo, `2026-11-${String(dia).padStart(2, '0')}T${String(23 - (i % 24)).padStart(2, '0')}:00:00Z`)));
-    const junta = juntarPaginas([muitos('AVISO', 10), muitos('VIDEO', 5)]);
-    expect(junta.content).toHaveLength(50);
-    expect(junta.content.every((p) => p.tipo === 'AVISO')).toBe(true);
-    expect(junta.totalElements).toBe(100);
-  });
-});
-
-describe('carregar a aba', () => {
-  it('uma chamada por tipo da aba, com o resto dos filtros; o chip de tipo faz uma chamada só', async () => {
-    const pedidos: FiltrosDoMural[] = [];
-    const listar = async (f: FiltrosDoMural) => { pedidos.push(f); return pagina(post(`p-${f.tipo}`, f.tipo ?? 'AVISO', '2026-11-01T10:00:00Z')); };
-    const junta = await carregarMuralDaAba(listar, { busca: 'supino', podId: 'pod-1' }, ['AVISO', 'VIDEO', 'ENQUETE']);
-    expect(pedidos).toEqual([
-      { busca: 'supino', podId: 'pod-1', tipo: 'AVISO' }, { busca: 'supino', podId: 'pod-1', tipo: 'VIDEO' }, { busca: 'supino', podId: 'pod-1', tipo: 'ENQUETE' },
-    ]);
-    expect(junta.content).toHaveLength(3);
-
-    pedidos.length = 0;
-    await carregarMuralDaAba(listar, { denunciados: true }, ['DUVIDA']);
-    expect(pedidos).toEqual([{ denunciados: true, tipo: 'DUVIDA' }]);
-  });
-
-  it('a falha de qualquer tipo é a falha da aba (o 404 do grupo chega uma vez a quem chamou)', async () => {
-    const erro = new Error('404');
-    await expect(carregarMuralDaAba(async (f) => { if (f.tipo === 'VIDEO') throw erro; return pagina(); }, {}, ['AVISO', 'VIDEO'])).rejects.toBe(erro);
   });
 });
 

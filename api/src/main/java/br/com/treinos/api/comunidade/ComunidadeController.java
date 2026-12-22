@@ -193,12 +193,7 @@ public class ComunidadeController {
     @GetMapping("/mural/fotos/{id}")
     public ResponseEntity<byte[]> fotoDoPost(@PathVariable UUID id, @RequestParam(required = false) Integer largura,
                                              @AuthenticationPrincipal UsuarioAutenticado eu) {
-        if (largura != null && !JpegDoMural.LARGURAS.contains(largura)) {
-            throw new BadRequestException("Largura não aceita: use 480, 800 ou 1200.", "LARGURA_INVALIDA");
-        }
-        byte[] jpeg = fotos.lerDaEquipe(id, eu);
-        // A redução fica fora da transação da leitura: não segura conexão do banco.
-        return RespostaDeFoto.de(largura == null ? jpeg : JpegDoMural.reduzir(jpeg, largura));
+        return RespostaDeFoto.de(JpegDoMural.naLargura(largura, () -> fotos.lerDaEquipe(id, eu)));
     }
 
     /** Dispensa as denúncias do post (apaga todas); o post continua. Remover o post é o {@code DELETE /mural/{id}}. */

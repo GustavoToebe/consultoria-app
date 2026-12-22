@@ -258,6 +258,20 @@ class MuralDaEquipeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void fotoReduzidaNaRotaDoAlunoSemSairDaConsultoria() throws Exception {
+        String id = enviarFoto(1600, 900);
+        api.post(MURAL, admin, Map.of("texto", "Com foto", "fotoIds", List.of(id)), 200);
+        String rota = DO_ALUNO + "/fotos/" + id;
+        JsonNode aluno = api.convidarEEntrar(admin, api.criarAluno(admin, "Ana Fictícia"));
+        assertThat(imagem(baixar(rota, aluno, 200)).getWidth()).isEqualTo(1600);
+        assertThat(imagem(baixar(rota + "?largura=480", aluno, 200)).getWidth()).isEqualTo(480);
+        baixar(rota + "?largura=481", aluno, 400);
+
+        JsonNode outro = api.novoTreinador();
+        baixar(rota + "?largura=480", api.convidarEEntrar(outro, api.criarAluno(outro, "Caio Fictício")), 404);
+    }
+
+    @Test
     void alunoDeOutroGrupoNaoVeOPostNemAFoto() throws Exception {
         String pod = api.post("/comunidade/pods", admin, Map.of("nome", "Turma fictícia"), 200).get("id").asString();
         JsonNode aluno = api.convidarEEntrar(admin, api.criarAluno(admin, "Beto Fictício"));
@@ -267,6 +281,7 @@ class MuralDaEquipeIntegrationTest extends AbstractIntegrationTest {
         api.get(DO_ALUNO + "?podId=" + pod, aluno, 404);
         assertThat(api.get(DO_ALUNO, aluno, 200).get("content")).isEmpty();
         baixar(DO_ALUNO + "/fotos/" + id, aluno, 404);
+        baixar(DO_ALUNO + "/fotos/" + id + "?largura=480", aluno, 404);
         assertThat(imagem(baixar(MURAL + "/fotos/" + id + "?largura=480", admin, 200)).getWidth()).isEqualTo(480);
     }
 

@@ -1,4 +1,4 @@
-import type { FiltrosDoMural, PaginaDoMural, TipoDePost } from '../api/comunidadeTipos';
+import type { TipoDePost } from '../api/comunidadeTipos';
 import { type FiltroDoMural, opcoesDoTipoDoMural, type PapelNoMural, type RascunhoDoPost, textoDoMuralVazio } from './comunidade';
 
 /**
@@ -46,33 +46,6 @@ export const tiposParaBuscar = (filtro: FiltroDoMural, aba: AbaDoMural): readonl
   const tipo = filtroNaAba(filtro, aba).tipo;
   return tipo ? [tipo] : TIPOS[aba];
 };
-
-/** O mesmo teto do `PAGINA_DO_MURAL` do cliente: só a página mais recente. */
-const POSTS_NA_PAGINA = 50;
-
-/**
- * Junta as páginas de cada tipo na ordem da API (`fixado desc, criadoEm desc, id desc`) e corta no teto: os primeiros 50 da
- * união são exatos, porque cada tipo trouxe os seus 50 mais recentes. Post repetido entra uma vez.
- */
-export function juntarPaginas(paginas: readonly PaginaDoMural[], teto = POSTS_NA_PAGINA): PaginaDoMural {
-  const posts = [...new Map(paginas.flatMap((p) => p.content).map((p) => [p.id, p])).values()];
-  posts.sort((a, b) => Number(b.fixado) - Number(a.fixado)
-    || Date.parse(b.criadoEm) - Date.parse(a.criadoEm)
-    || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
-  return { content: posts.slice(0, teto), totalElements: paginas.reduce((t, p) => t + p.totalElements, 0) };
-}
-
-/**
- * A aba vem da API: uma chamada por tipo (a rota aceita um `tipo` só) e as páginas juntas. A falha de qualquer uma é a falha
- * da aba, uma vez só.
- * shortcut: até 3 pedidos e 150 posts por aba; trocar por uma chamada quando a API aceitar `tipo` repetível.
- */
-export async function carregarMuralDaAba(
-  listar: (f: FiltrosDoMural) => Promise<PaginaDoMural>, filtros: FiltrosDoMural, tipos: readonly TipoDePost[],
-): Promise<PaginaDoMural> {
-  if (tipos.length === 1) return listar({ ...filtros, tipo: tipos[0] });
-  return juntarPaginas(await Promise.all(tipos.map((tipo) => listar({ ...filtros, tipo }))));
-}
 
 const intocado = (r: RascunhoDoPost): boolean => !r.texto.trim() && !r.videoUrl?.trim() && !r.fotoIds?.length && !r.capaId
   && !(r.opcoes ?? []).some((o) => o.trim()) && !r.encerraEm?.trim();

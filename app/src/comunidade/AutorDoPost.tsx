@@ -32,7 +32,7 @@ export function AutorDoPost({ post, aoAbrirPerfil, acao, selos }: {
           <Texto variante="bloco" nivel={3}>{post.autorNome}</Texto>
           {post.autorApelido ? <Texto variante="suave" accessibilityLabel={`apelido ${post.autorApelido}`}>{`· ${post.autorApelido}`}</Texto> : null}
         </View>
-        {selos ? null : <Texto variante="pequeno" cor={cores.textoSuave} numerico>{dataHoraParaTela(post.criadoEm)}</Texto>}
+        {selos ? null : <Texto variante="pequeno">{dataHoraParaTela(post.criadoEm)}</Texto>}
       </View>
     </>
   );
@@ -54,7 +54,7 @@ export function AutorDoPost({ post, aoAbrirPerfil, acao, selos }: {
     <View style={estilos.bloco}>
       {cabeca}
       <View style={[estilos.linha, estilos.meta]}>
-        <Texto variante="pequeno" cor={cores.textoSuave} numerico>{dataHoraParaTela(post.criadoEm)}</Texto>
+        <Texto variante="pequeno">{dataHoraParaTela(post.criadoEm)}</Texto>
         {selos}
       </View>
     </View>

@@ -175,11 +175,12 @@ export interface ConfiguracaoDoAluno { alunosPublicam: boolean; podeAnexarFoto: 
 export interface FiltrosDoMural { tipo?: TipoDePost; busca?: string; denunciados?: boolean; podId?: string }
 
 /**
- * O mural da equipe, página a página (`GET /comunidade/mural`). `tipos` vai repetido na query (nenhum = todos). `RECENTES`:
+ * O mural página a página. `tipos` vai repetido na query (nenhum = todos); a rota do aluno aceita um só, e nela `ordem`, `ate`
+ * e `desde` não existem. `RECENTES`:
  * fixado primeiro, depois o mais novo; `REACOES`: mais reações primeiro. `ate` congela a lista no instante da primeira
  * leitura (`lidoEm`): a publicação que chega depois não empurra as páginas. `desde` traz só o que veio depois dele.
  */
-export interface FiltrosDoMuralDaEquipe extends Omit<FiltrosDoMural, 'tipo'> {
+export interface FiltrosDoMuralEmPaginas extends Omit<FiltrosDoMural, 'tipo'> {
   tipos?: readonly TipoDePost[];
   ordem?: 'RECENTES' | 'REACOES';
   ate?: string;

@@ -1,17 +1,17 @@
 import { useState } from 'react';
 
 import {
-  alternarFixadoDoPost, dispensarDenuncias, listarPods, reagirComoEquipe, removerApelidoDoAutor, removerPostDoMural, votarComoEquipe,
+  alternarFixadoDoPost, dispensarDenuncias, listarMuralDaEquipe, listarPods, reagirComoEquipe, removerApelidoDoAutor, removerPostDoMural, votarComoEquipe,
 } from '../../api/comunidade';
 import type { PostDoMural } from '../../api/comunidadeTipos';
 import { ErroApi } from '../../api/cliente';
 import { useAcoesDoPost } from '../../comunidade/useAcoesDoPost';
+import { chaveDoMural, usePaginasDoMural, usePublicacoesNovas } from '../../comunidade/usePaginasDoMural';
 import { type FiltroDoMural, filtrosParaApi, MURAL_SEM_FILTRO, type RascunhoDoPost, TIPO_PADRAO_DO_POST } from '../../dominio/comunidade';
 import { type OrdemDoMural, TIPOS_DOS_AVISOS, tiposDasPublicacoes } from '../../dominio/publicacoesDoMural';
 import { useAviso } from '../../ui/Aviso';
 import { textoDoErro } from '../../ui/erros';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
-import { chaveDoMural, usePaginasDoMural, usePublicacoesNovas } from './usePaginasDoMural';
 
 export type MuralDaEquipeNaTela = ReturnType<typeof useMuralDaEquipe>;
 
@@ -38,13 +38,13 @@ export function useMuralDaEquipe({ ativa, comGrupos, podePublicar, podeVotar }: 
   const comuns = filtrosParaApi({ ...filtro, tipo: null }, buscaAtrasada, grupo?.id);
   const chaveDasPublicacoes = ativa ? chaveDoMural({ ...comuns, tipos: tiposDasPublicacoes(filtro), ordem }) : null;
   const chaveDosAvisos = ativa ? chaveDoMural({ ...comuns, tipos: TIPOS_DOS_AVISOS }) : null;
-  const publicacoes = usePaginasDoMural(chaveDasPublicacoes);
-  const avisos = usePaginasDoMural(chaveDosAvisos);
+  const publicacoes = usePaginasDoMural(chaveDasPublicacoes, listarMuralDaEquipe);
+  const avisos = usePaginasDoMural(chaveDosAvisos, listarMuralDaEquipe);
   const novas = usePublicacoesNovas(chaveDasPublicacoes, publicacoes.pagina?.lidoEm);
   const reagir = podePublicar ? reagirComoEquipe : undefined;
   const votar = podeVotar ? votarComoEquipe : undefined;
-  const acoes = useAcoesDoPost({ mural: publicacoes.mural, chave: chaveDasPublicacoes, reagir, votar });
-  const acoesDosAvisos = useAcoesDoPost({ mural: avisos.mural, chave: chaveDosAvisos, reagir });
+  const acoes = useAcoesDoPost({ mural: publicacoes.mural, reagir, votar });
+  const acoesDosAvisos = useAcoesDoPost({ mural: avisos.mural, reagir });
 
   const recarregar = () => { publicacoes.recarregar(); avisos.recarregar(); };
   const recomecar = () => { publicacoes.recomecar(); avisos.recomecar(); };

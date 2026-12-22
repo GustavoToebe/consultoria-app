@@ -196,11 +196,11 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expect(page.getByText('Semana de constância, time!')).toBeVisible();
       await expect(page.getByText('Fixado', { exact: true })).toBeVisible();
-      // As cinco reações, cada uma com a própria contagem; "você reagiu" no nome e no aria-pressed, não só na cor.
+      // Só as reações com contagem (22/12, como na equipe); "você reagiu" no nome e no aria-pressed, não só na cor.
       const curtirP1 = page.getByRole('button', { name: 'Curtir, 2 reações', exact: true });
       await expect(curtirP1).toHaveAttribute('aria-pressed', 'false');
       await expect(page.getByRole('button', { name: 'Fogo, 5 reações', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Risada, 0 reações', exact: true })).toHaveCount(2);
+      await expect(page.getByRole('button', { name: /^Risada/ })).toHaveCount(0);
       const curtidoP2 = page.getByRole('button', { name: 'Curtir, 1 reação, você reagiu' });
       await expect(curtidoP2).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByText('4 comentários', { exact: true })).toBeVisible();
@@ -212,7 +212,8 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('button', { name: 'Curtir, 3 reações, você reagiu' })).toHaveAttribute('aria-pressed', 'true');
       await curtidoP2.click();
       await expect.poll(() => api.pedidos.some((p) => p.metodo === 'DELETE' && p.caminho === '/aluno/comunidade/mural/p2/reacoes/CURTIR')).toBe(true);
-      await expect(page.getByRole('button', { name: 'Curtir, 0 reações', exact: true })).toBeVisible();
+      // Era a única: a pílula some e o foco vai para o Reagir daquela publicação.
+      await expect(page.getByRole('button', { name: /^Curtir/ })).toHaveCount(1);
 
       await page.getByRole('tab', { name: 'Vídeos' }).click();
       await expect(page.getByText('Pauta do vídeo de teste.')).toBeVisible();
@@ -275,7 +276,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('No momento, só a equipe publica no mural. Você pode reagir, votar nas enquetes e comentar.')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Nova publicação' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Curtir, 2 reações', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Ver comentários: 4 comentários' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^4 comentários, publicação de / })).toBeVisible();
       expect(api.errosDaPagina).toEqual([]);
     });
 
@@ -725,7 +726,7 @@ for (const largura of [390, 1280]) {
         },
       });
       await page.goto(MURAL_DOS_ALUNOS);
-      const abrir = page.getByRole('button', { name: 'Ver comentários: 2 comentários' });
+      const abrir = page.getByRole('button', { name: /^2 comentários, publicação de / });
       expect((await abrir.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await abrir.click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
@@ -758,7 +759,7 @@ for (const largura of [390, 1280]) {
       await expect(folha).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(folha).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Ver comentários: 3 comentários' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^3 comentários, publicação de / })).toBeVisible();
       expect(api.naoTratadas).toEqual([]);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -773,7 +774,7 @@ for (const largura of [390, 1280]) {
         }),
       });
       await page.goto(MURAL_DOS_ALUNOS);
-      await page.getByRole('button', { name: 'Ver comentários: 2 comentários' }).click();
+      await page.getByRole('button', { name: /^2 comentários, publicação de / }).click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
       const campo = folha.getByRole('textbox', { name: 'Seu comentário' });
       await campo.fill('Oi, time');
@@ -796,7 +797,7 @@ for (const largura of [390, 1280]) {
         }),
       });
       await page.goto(MURAL_DOS_ALUNOS);
-      await page.getByRole('button', { name: 'Ver comentários: 3 comentários' }).click();
+      await page.getByRole('button', { name: /^3 comentários, publicação de / }).click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
       await expect(folha.getByText(ANTIGO)).toBeVisible();
       const campo = folha.getByRole('textbox', { name: 'Seu comentário' });
@@ -849,7 +850,7 @@ for (const largura of [390, 1280]) {
         },
       });
       await page.goto(MURAL_DOS_ALUNOS);
-      await page.getByRole('button', { name: 'Ver comentários: 35 comentários' }).click();
+      await page.getByRole('button', { name: /^35 comentários, publicação de / }).click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
       await expect(folha.getByText('Comentário de teste 30', { exact: true })).toBeVisible();
       await expect(folha.getByText('Comentário de teste 31', { exact: true })).toHaveCount(0);
@@ -979,7 +980,7 @@ for (const largura of [390, 1280]) {
         },
       });
       await page.goto(MURAL_DOS_ALUNOS);
-      await page.getByRole('button', { name: 'Ver comentários: 4 comentários' }).click();
+      await page.getByRole('button', { name: /^4 comentários, publicação de / }).click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
       await expect(folha.getByText('Post não disponível')).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
@@ -988,7 +989,7 @@ for (const largura of [390, 1280]) {
       await page.keyboard.press('Escape');
 
       lista = 'ok';
-      await page.getByRole('button', { name: 'Ver comentários: 4 comentários' }).click();
+      await page.getByRole('button', { name: /^4 comentários, publicação de / }).click();
       await expect(folha.getByText('Bora, time!')).toBeVisible();
       const campo = folha.getByRole('textbox', { name: 'Seu comentário' });
       await campo.fill('Rascunho');
@@ -1004,7 +1005,7 @@ for (const largura of [390, 1280]) {
     test('aluno: post sem comentários mostra "Ninguém comentou ainda."', async ({ page }) => {
       await simularApi(page, { ...(await sessaoDeAluno(page)), ...cheia, 'GET /aluno/comunidade/mural/{id}/comentarios': { corpo: { itens: [], total: 0 } } });
       await page.goto(MURAL_DOS_ALUNOS);
-      await page.getByRole('button', { name: 'Ver comentários: Nenhum comentário' }).click();
+      await page.getByRole('button', { name: /^Comentar, publicação de / }).click();
       await expect(page.getByRole('dialog', { name: 'Comentários' }).getByText('Ninguém comentou ainda.')).toBeVisible();
       await capturar(page, `aluno-comentarios-vazio-${largura}`);
     });
@@ -1015,7 +1016,7 @@ for (const largura of [390, 1280]) {
         const { rotas } = comComentarios('/aluno/comunidade/mural', '/aluno/comunidade/mural/{id}/comentarios');
         await simularApi(page, { ...(await sessaoDeAluno(page)), ...cheia, ...rotas });
         await page.goto(MURAL_DOS_ALUNOS);
-        await page.getByRole('button', { name: 'Ver comentários: 2 comentários' }).click();
+        await page.getByRole('button', { name: /^2 comentários, publicação de / }).click();
         await expect(page.getByRole('dialog', { name: 'Comentários' }).getByText('Mandou bem.')).toBeVisible();
         await capturar(page, `aluno-comentarios-tema-${nome}-${largura}`);
       });

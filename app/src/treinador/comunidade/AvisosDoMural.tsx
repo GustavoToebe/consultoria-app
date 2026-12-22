@@ -6,6 +6,7 @@ import type { PostDoMural } from '../../api/comunidadeTipos';
 import { Alfinete, BotaoDeAcoes, Interacoes, type PropsDaPublicacao, SelosDaPublicacao } from '../../comunidade/CartaoDaPublicacao';
 import { FotosDaPublicacao } from '../../comunidade/FotosDaPublicacao';
 import { TempoDaPublicacao } from '../../comunidade/TempoDaPublicacao';
+import type { PaginasDoMural } from '../../comunidade/usePaginasDoMural';
 import { VAO_DO_MURAL } from '../../dominio/arranjoDoMuralDaEquipe';
 import { avisoLongo, LINHAS_DO_AVISO, rotuloDosAvisos, temMais } from '../../dominio/publicacoesDoMural';
 import { useTema } from '../../tema/TemaProvider';
@@ -18,7 +19,6 @@ import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import type { PaginasDoMural } from './usePaginasDoMural';
 
 /** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo do `MuralComLateral`). */
 const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2) } : {}) as unknown as ViewStyle;

@@ -1,8 +1,8 @@
 import type { PostDoMural } from '../api/comunidadeTipos';
 import { TIPOS_DE_POST } from './comunidade';
 import {
-  alturaMaximaDaFoto, avisoLongo, colunasDasFotos, juntarPublicacoes, larguraDaFoto, pesoDaPublicacao, proporcaoDaFoto, proximaPagina,
-  reacoesComContagem, rotuloDasNovas, rotuloDosAvisos, temMais, tempoDaPublicacao, textoDosComentarios, textoSemPublicacoes, TIPOS_DOS_AVISOS,
+  alturaMaximaDaFoto, avisoLongo, colunasDasFotos, fontesParaBuscar, juntarFontes, juntarPublicacoes, larguraDaFoto, pesoDaPublicacao, proporcaoDaFoto, proximaPagina,
+  reacoesComContagem, rotuloDaFotoDoPost, rotuloDasNovas, rotuloDosAvisos, temMais, tempoDaPublicacao, textoDosComentarios, textoSemPublicacoes, TIPOS_DOS_AVISOS,
   tiposDasPublicacoes,
 } from './publicacoesDoMural';
 
@@ -43,7 +43,66 @@ describe('páginas', () => {
   });
 });
 
+describe('uma fonte por tipo (a aba do aluno)', () => {
+  /** `quantos` posts do tipo, um por minuto, do minuto `de` para trás, de um total de `total`. */
+  const fonte = (tipo: PostDoMural['tipo'], de: number, quantos: number, total = quantos) => ({
+    content: Array.from({ length: quantos }, (_, i) => post(`${tipo}-${de - i}`, { tipo, criadoEm: new Date(Date.UTC(2026, 10, 1) + (de - i) * 60_000).toISOString() })),
+    totalElements: total,
+  });
+  const ids = (p: { content: PostDoMural[] }) => p.content.map((x) => x.id);
+
+  it('uma fonte só sai como veio (a ordem por reações da equipe não muda)', () => {
+    const f = fonte('CONVERSA', 5, 3);
+    expect(juntarFontes([f])).toBe(f);
+  });
+
+  it('fixado primeiro, depois o mais novo; no mesmo instante, o maior id', () => {
+    const junta = juntarFontes([
+      { content: [post('a', { fixado: true, criadoEm: '2026-11-01T10:00:00Z' })], totalElements: 1 },
+      { content: [post('v', { criadoEm: '2026-11-10T10:00:00Z' })], totalElements: 1 },
+      { content: [post('e', { criadoEm: '2026-11-10T10:00:00Z' })], totalElements: 1 },
+    ]);
+    expect(ids(junta)).toEqual(['a', 'v', 'e']);
+    expect(temMais(junta)).toBe(false);
+  });
+
+  it('para na última da primeira fonte que ainda tem mais, e só lê a que está acabando', () => {
+    // As conversas vão até o minuto 81; as dúvidas, bem mais velhas, ficam guardadas até as conversas chegarem lá.
+    const fontes = [fonte('CONVERSA', 100, 20, 60), fonte('DUVIDA', 50, 20, 30), fonte('RESULTADO', 90, 1)];
+    const junta = juntarFontes(fontes);
+    expect(junta.content).toHaveLength(21);
+    expect(junta.content.at(-1)?.id).toBe('CONVERSA-81');
+    expect(junta.totalElements).toBe(91);
+    expect(fontesParaBuscar(fontes)).toEqual([true, false, false]);
+  });
+
+  it('lendo até o fim, aparecem todas, uma vez cada e na ordem', () => {
+    const todas = [fonte('CONVERSA', 200, 47), fonte('DUVIDA', 180, 25), fonte('RESULTADO', 120, 3)];
+    let fontes = todas.map((t) => ({ ...t, content: t.content.slice(0, 20) }));
+    let antes = juntarFontes(fontes);
+    for (let n = 0; temMais(antes) && n < 10; n += 1) {
+      const buscar = fontesParaBuscar(fontes);
+      fontes = fontes.map((f, i) => {
+        const pagina = proximaPagina(f.content.length);
+        return buscar[i] ? juntarPublicacoes(f, { ...todas[i], content: todas[i].content.slice(pagina * 20, (pagina + 1) * 20) }) : f;
+      });
+      const agora = juntarFontes(fontes);
+      // O que já estava na tela não sai do lugar.
+      expect(ids(agora).slice(0, antes.content.length)).toEqual(ids(antes));
+      expect(agora.content.length).toBeGreaterThan(antes.content.length);
+      antes = agora;
+    }
+    expect(ids(antes)).toEqual(ids(juntarFontes(todas)));
+    expect(antes.content).toHaveLength(75);
+  });
+});
+
 describe('foto', () => {
+  it('o nome do botão diz a posição só quando há mais de uma', () => {
+    expect(rotuloDaFotoDoPost(0, 1, 'Ana')).toBe('Ver foto da publicação de Ana');
+    expect(rotuloDaFotoDoPost(1, 3, 'Ana')).toBe('Ver foto 2 de 3 da publicação de Ana');
+  });
+
   const com = (largura: number | null, altura: number | null) => post('p', { fotos: ['f'], medidasDasFotos: [{ id: 'f', largura, altura }] });
 
   it('deitada e quadrada na proporção delas; em pé, no máximo 4:5; sem medida, 4:5', () => {

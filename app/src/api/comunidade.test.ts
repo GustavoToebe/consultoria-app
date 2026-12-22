@@ -1,5 +1,5 @@
 import {
-  baixarFotoDoMuralDaEquipe, comentarComoAluno, criarPlaylist, excluirPlaylist, listarComentariosDaEquipe, listarComentariosDoAluno, listarMuralDaEquipe, listarPlaylists,
+  baixarFotoDoMuralDaEquipe, baixarFotoDoMuralDoAluno, comentarComoAluno, criarPlaylist, excluirPlaylist, listarComentariosDaEquipe, listarComentariosDoAluno, listarMuralDaEquipe, listarMuralDoAluno, listarPlaylists,
   listarPlaylistsDoAluno, moverAulasParaPlaylist, removerComentario, renomearPlaylist, reordenarAulasDaPlaylist, reordenarPlaylists,
 } from './comunidade';
 import { requisicao } from './cliente';
@@ -24,7 +24,7 @@ describe('rotas dos comentários', () => {
   });
 });
 
-describe('mural da equipe', () => {
+describe('mural', () => {
   it('página, tipos repetidos, ordem e os instantes na query; sem filtro, só a página', async () => {
     await expect(listarMuralDaEquipe()).resolves.toBe('/comunidade/mural?pagina=0&tamanho=20');
     await expect(listarMuralDaEquipe({ tipos: ['VIDEO', 'DUVIDA'], ordem: 'REACOES', ate: '2026-12-22T10:00:00+00:00', pagina: 2, busca: ' a b ', podId: 'g1' }))
@@ -36,6 +36,11 @@ describe('mural da equipe', () => {
   it('a foto da lista pede a largura; a do visualizador, a original', async () => {
     await expect(baixarFotoDoMuralDaEquipe('f/1', 800)).resolves.toBe('/comunidade/mural/fotos/f%2F1?largura=800');
     await expect(baixarFotoDoMuralDaEquipe('f1')).resolves.toBe('/comunidade/mural/fotos/f1');
+    await expect(baixarFotoDoMuralDoAluno('f1', 480)).resolves.toBe('/aluno/comunidade/mural/fotos/f1?largura=480');
+  });
+
+  it('o do aluno pagina pela rota dele', async () => {
+    await expect(listarMuralDoAluno({ tipos: ['DUVIDA'], pagina: 1, podId: 'g1' })).resolves.toBe('/aluno/comunidade/mural?pagina=1&tamanho=20&tipo=DUVIDA&podId=g1');
   });
 });
 

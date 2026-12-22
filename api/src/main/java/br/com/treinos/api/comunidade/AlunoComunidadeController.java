@@ -193,11 +193,12 @@ public class AlunoComunidadeController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Bytes da foto de um post visível ou da própria pendente, sempre {@code no-store}. */
+    /** Bytes da foto de um post visível ou da própria pendente, sempre {@code no-store}; {@code largura} como na rota da equipe. */
     @PreAuthorize("hasRole('ALUNO')")
     @GetMapping("/mural/fotos/{id}")
-    public ResponseEntity<byte[]> foto(@PathVariable UUID id, @AuthenticationPrincipal UsuarioAutenticado eu) {
-        return RespostaDeFoto.de(fotos.lerDoAluno(eu, id));
+    public ResponseEntity<byte[]> foto(@PathVariable UUID id, @RequestParam(required = false) Integer largura,
+                                       @AuthenticationPrincipal UsuarioAutenticado eu) {
+        return RespostaDeFoto.de(JpegDoMural.naLargura(largura, () -> fotos.lerDoAluno(eu, id)));
     }
 
     /** Denuncia um post (204, idempotente). O aluno nunca vê quem denunciou nem a contagem. */

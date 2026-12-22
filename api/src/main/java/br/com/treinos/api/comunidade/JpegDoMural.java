@@ -1,5 +1,7 @@
 package br.com.treinos.api.comunidade;
 
+import br.com.plataforma.comum.web.BadRequestException;
+
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
@@ -14,6 +16,7 @@ import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * Medida e versão reduzida das fotos do mural. Só fluxos em memória (nenhum arquivo temporário com foto de aluno). A entrada
@@ -52,6 +55,15 @@ final class JpegDoMural {
         } catch (IOException | RuntimeException e) {
             return new Medida(null, null);
         }
+    }
+
+    /** As duas rotas da foto (equipe e aluno): recusa a largura antes de ler e reduz fora da transação, sem segurar conexão do banco. */
+    static byte[] naLargura(Integer largura, Supplier<byte[]> ler) {
+        if (largura != null && !LARGURAS.contains(largura)) {
+            throw new BadRequestException("Largura não aceita: use 480, 800 ou 1200.", "LARGURA_INVALIDA");
+        }
+        byte[] jpeg = ler.get();
+        return largura == null ? jpeg : reduzir(jpeg, largura);
     }
 
     /**

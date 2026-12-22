@@ -5,8 +5,8 @@ import { type FiltroDoMural, REACOES, textoDeComentarios, textoDoMuralVazio, TIP
 import { dataParaTela } from './formatos';
 
 /**
- * Mural da equipe (22/12): os avisos têm a coluna deles e as publicações são todos os outros tipos, então nada aparece duas
- * vezes. Aqui ficam as contas da tela: o que cada lista pede, as páginas, o peso na coluna, a foto e os textos.
+ * Mural (22/12). Na equipe, os avisos têm a coluna deles e as publicações são todos os outros tipos, então nada aparece duas
+ * vezes. Aqui ficam as contas da tela dela e do aluno: o que cada lista pede, as páginas, o peso na coluna, a foto e os textos.
  */
 export const TIPOS_DOS_AVISOS: readonly TipoDePost[] = ['AVISO'];
 const TIPOS_DAS_PUBLICACOES: readonly TipoDePost[] = TIPOS_DE_POST.map((t) => t.tipo).filter((t) => t !== 'AVISO');
@@ -40,7 +40,32 @@ export function juntarPublicacoes(lida: PaginaDoMural, nova: PaginaDoMural): Pag
   return { ...lida, content, totalElements: novas.length ? Math.max(nova.totalElements, content.length) : content.length };
 }
 
+/**
+ * As fontes de uma lista numa página só. A rota do aluno aceita um `tipo` por chamada, então cada tipo da aba é uma fonte: a
+ * união sai na ordem da API (fixado, mais novo, `id`) e para na última publicação da primeira fonte que ainda tem mais, porque
+ * depois dela pode faltar alguma. Nada aparece fora de ordem nem entra acima do que já foi lido.
+ * shortcut: até 3 pedidos por página; com `tipo` repetível na rota do aluno, vira uma fonte só, como na equipe.
+ */
+export function juntarFontes(fontes: readonly PaginaDoMural[]): PaginaDoMural {
+  if (fontes.length === 1) return fontes[0];
+  const posts = fontes.flatMap((f) => f.content).sort((a, b) => Number(b.fixado) - Number(a.fixado)
+    || Date.parse(b.criadoEm) - Date.parse(a.criadoEm)
+    || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  const certos = Math.min(posts.length, ...fontes.filter(temMais).map((f) => posts.findIndex((p) => p.id === f.content.at(-1)?.id) + 1));
+  return { content: posts.slice(0, certos), totalElements: fontes.reduce((t, f) => t + f.totalElements, 0) };
+}
+
+/** As fontes a ler no "Carregar mais": as que têm menos de uma página guardada além do que está na tela. */
+export function fontesParaBuscar(fontes: readonly PaginaDoMural[]): boolean[] {
+  const naTela = new Set(juntarFontes(fontes).content.map((p) => p.id));
+  return fontes.map((f) => temMais(f) && f.content.filter((p) => !naTela.has(p.id)).length < PUBLICACOES_POR_PAGINA);
+}
+
 // ---- Foto ----
+
+/** Nome do botão de cada foto: "Ver foto da publicação de Ana" (uma) ou "Ver foto 2 de 3 da publicação de Ana". */
+export const rotuloDaFotoDoPost = (indice: number, total: number, autor: string): string =>
+  total > 1 ? `Ver foto ${indice + 1} de ${total} da publicação de ${autor}` : `Ver foto da publicação de ${autor}`;
 
 /** A foto mais em pé que aparece na lista: 4:5; mais alta que isso é cortada pelo centro (tocar abre inteira). */
 const PROPORCAO_MINIMA = 4 / 5;

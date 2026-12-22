@@ -17,7 +17,7 @@ export const grupoFalso = (n: number, nome: string): PodResumo =>
 const reacoes = (p: PostDoMural) => Object.values(p.reacoes).reduce((a, b) => a + (b ?? 0), 0);
 
 /**
- * `GET /comunidade/mural` como a API: `tipo` repetível, grupo, denunciadas, busca, `ate`/`desde`, as duas ordens e a página.
+ * `GET /comunidade/mural` como a API (serve ao do aluno, que é um recorte dele): `tipo` repetível, grupo, denunciadas, busca, `ate`/`desde`, as duas ordens e a página.
  * `lidoEm` é o instante da resposta.
  */
 export function muralDaEquipeFalso(posts: readonly PostDoMural[], p: PedidoFalso, lidoEm = new Date().toISOString()): PaginaDoMural {

@@ -3,9 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { PixelRatio, Pressable, StyleSheet, View } from 'react-native';
 
 import type { PostDoMural } from '../api/comunidadeTipos';
-import { rotuloDaFotoDoPost } from '../dominio/formatoDaFotoDoFeed';
 import {
-  alturaMaximaDaFoto, colunasDasFotos, type LarguraDaFoto, larguraDaFoto, proporcaoDaFoto, VAO_DAS_FOTOS,
+  alturaMaximaDaFoto, colunasDasFotos, type LarguraDaFoto, larguraDaFoto, proporcaoDaFoto, rotuloDaFotoDoPost, VAO_DAS_FOTOS,
 } from '../dominio/publicacoesDoMural';
 import { VisualizadorDeImagens } from '../fotos/VisualizadorDeImagens';
 import { useTema } from '../tema/TemaProvider';
