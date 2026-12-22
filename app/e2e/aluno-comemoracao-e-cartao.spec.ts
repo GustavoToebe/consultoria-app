@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import type { DiaDeTreino, PainelAluno, RecordesDoPacote, SessoesConcluidasResponse } from '../src/api/tipos';
+import type { DiaDeTreino, PainelAluno, RecordesDoPacote, SessaoConcluidaDoServidor, SessoesConcluidasResponse } from '../src/api/tipos';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, sessao, simularApi } from './api-falsa';
 
@@ -24,7 +24,7 @@ const RECORDES: RecordesDoPacote = {
   },
 };
 
-const serie = (uid: string, carga: number, repeticoes: number) => ({
+const serie = (uid: string, carga: number | null, repeticoes: number) => ({
   id: `id-${uid}`, serieUid: uid, tipo: 'WORKING', trabalho: true, carga, unidade: 'kg', repeticoes, concluida: true, observacao: null,
 });
 
@@ -37,6 +37,10 @@ interface Opcoes {
   compartilha?: boolean;
   /** Foto em faixas de cor (para ver o recorte nas capturas) no lugar da verde. */
   listrada?: boolean;
+  /** Séries feitas sem carga: não há "Melhores séries". */
+  semCarga?: boolean;
+  /** Outros dias com treino concluído, além de hoje. */
+  diasAntes?: string[];
 }
 
 /** Um JPEG verde de verdade (gerado no próprio navegador), para conferir que a foto entra no PNG. */
@@ -57,7 +61,14 @@ async function jpegVerde(page: Page, listrada = false): Promise<Buffer> {
   return Buffer.from(base64, 'base64');
 }
 
+/** Escolhe o layout do cartão pela miniatura. */
+async function layout(page: Page, nome: string) {
+  await page.getByRole('radio', { name: nome, exact: true }).click();
+  await expect(cartao(page)).toHaveAttribute('aria-label', new RegExp(`layout ${nome},`));
+}
+
 async function abrir(page: Page, o: Opcoes = {}) {
+  const kg = (carga: number) => (o.semCarga ? null : carga);
   const jpeg = o.comFoto ? await jpegVerde(page, o.listrada) : null;
   if (o.compartilha) {
     await page.addInitScript(() => {
@@ -80,8 +91,8 @@ async function abrir(page: Page, o: Opcoes = {}) {
     sessoes: [{
       sessaoUid: 'sx', sessao: 'Posterior de coxa', planoVersaoId: VERSAO,
       exercicios: [
-        { exercicioUid: 'sxe1', exercicioId: 'x1', nome: 'Mesa flexora', series: [serie('sxe1-s1', 70, 9), serie('sxe1-s2', 60, 8), serie('sxe1-s3', 60, 8)] },
-        { exercicioUid: 'sxe2', exercicioId: 'x2', nome: 'Cadeira flexora', series: [serie('sxe2-s1', 55, 8), serie('sxe2-s2', 45, 10), serie('sxe2-s3', 45, 10)] },
+        { exercicioUid: 'sxe1', exercicioId: 'x1', nome: 'Mesa flexora', series: [serie('sxe1-s1', kg(70), 9), serie('sxe1-s2', kg(60), 8), serie('sxe1-s3', kg(60), 8)] },
+        { exercicioUid: 'sxe2', exercicioId: 'x2', nome: 'Cadeira flexora', series: [serie('sxe2-s1', kg(55), 8), serie('sxe2-s2', kg(45), 10), serie('sxe2-s3', kg(45), 10)] },
       ],
     }],
   }];
@@ -95,7 +106,10 @@ async function abrir(page: Page, o: Opcoes = {}) {
     'GET /aluno/sessoes-concluidas': {
       corpo: {
         totalConcluidos: 5,
-        sessoes: [{ id: SESSAO_ID, planoVersaoId: VERSAO, sessaoUid: 'sx', data: '2026-10-19', concluida: true, resultado: 'COMPLETA', duracaoSegundos: 3120, comentario: null, ...(o.comFoto ? { midias: 1 } : {}) }],
+        sessoes: ['2026-10-19', ...(o.diasAntes ?? [])].map((data, i): SessaoConcluidaDoServidor => ({
+          id: i ? `c0000000-0000-4000-8000-0000000000b${i}` : SESSAO_ID, planoVersaoId: VERSAO, sessaoUid: 'sx', data, concluida: true, resultado: 'COMPLETA',
+          duracaoSegundos: 3120, comentario: null, ...(o.comFoto && !i ? { midias: 1 } : {}),
+        })),
       } satisfies SessoesConcluidasResponse,
     },
     'GET /aluno/sessoes-concluidas/{id}/midias': { corpo: { midias: [{ id: 'm0000000-0000-4000-8000-000000000001', tipo: 'FOTO', ordem: 0, tamanho: jpeg?.length ?? 0 }] } },
@@ -153,12 +167,12 @@ for (const largura of [390, 1280]) {
       await expect(page.getByLabel('Volume: 2.930 kg', { exact: true })).toBeVisible();
       await expect(page.getByLabel('Séries: 6', { exact: true })).toBeVisible();
       await expect(page.getByText('2 recordes: Mesa flexora 70 kg × 9 · Cadeira flexora 55 kg × 8', { exact: true })).toBeVisible();
-      // Sem foto, o cartão abre na cor da marca, Stories; com o "via Overtraining" (padrão) e a contagem acessível.
+      // Sem foto, o cartão abre na cor da marca, Stories; com o "Overtraining" (padrão) e a contagem acessível.
       await expect(cartao(page)).toHaveAttribute('aria-label',
-        'Cartão do treino, modelo Cor da marca, Stories 9:16: 5º treino, Posterior de coxa · 19/10. Duração 52 minutos, volume 2.930 kg, 6 séries. Equipe Teste.');
-      await expect(page.getByRole('tab')).toHaveCount(4);
-      await expect(page.getByRole('tab', { name: 'Modelo 1 de 4: Cor da marca' })).toHaveAttribute('aria-selected', 'true');
-      await expect(cartao(page).getByText('via Overtraining')).toHaveCount(1);
+        'Cartão do treino, layout Clássico, fundo Cor da marca, Stories 9:16: 5º treino, Segunda · Posterior de coxa · 19/10. Duração 52 minutos, volume 2.930 kg, 6 séries. Equipe Teste.');
+      await expect(page.getByRole('tab')).toHaveCount(3);
+      await expect(page.getByRole('tab', { name: 'Fundo 1 de 3: Cor da marca' })).toHaveAttribute('aria-selected', 'true');
+      await expect(cartao(page).getByText('Overtraining', { exact: true })).toHaveCount(1);
       // O interruptor do volume saiu (D10); a privacidade virou a lista com ícones (21/12), um item por ideia.
       await expect(page.getByRole('switch', { name: 'Mostrar o volume no cartão' })).toHaveCount(0);
       await expect(page.getByRole('listitem').filter({ hasText: 'O cartão não mostra peso, medidas nem dieta.' })).toHaveCount(1);
@@ -173,26 +187,35 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Copiar texto' }).scrollIntoViewIfNeeded();
       await capturar(page, `comemoracao-cartao-${largura}-${tema.toLowerCase()}`);
 
-      // Botões e pontinhos trocam o modelo; o "anterior" do primeiro vai ao último.
-      await page.getByRole('button', { name: 'Próximo modelo' }).click();
-      await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Escuro, Stories 9:16/);
-      await page.getByRole('button', { name: 'Modelo anterior' }).click();
-      await page.getByRole('button', { name: 'Modelo anterior' }).click();
-      await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Lista de exercícios/);
-      // Cada exercício com o nome e, embaixo, as séries feitas por tipo (rodada 2 do APK, 01/12).
-      await expect(cartao(page).getByText('Mesa flexora', { exact: true })).toHaveCount(1);
-      await expect(cartao(page).getByText('WS 3×', { exact: true })).toHaveCount(2);
-      await expect(cartao(page)).toHaveAttribute('aria-label', /Exercícios: Mesa flexora: 3 WS; Cadeira flexora: 3 WS\./);
-      await page.getByRole('tab', { name: 'Modelo 3 de 4: Claro' }).click();
-      await expect(page.getByRole('tab', { name: 'Modelo 3 de 4: Claro' })).toHaveAttribute('aria-selected', 'true');
+      // Botões e pontinhos trocam o fundo; o "próximo" do último volta ao primeiro.
+      await page.getByRole('button', { name: 'Próximo fundo' }).click();
+      await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Escuro, Stories 9:16/);
+      await page.getByRole('button', { name: 'Fundo anterior' }).click();
+      await page.getByRole('button', { name: 'Fundo anterior' }).click();
+      await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Claro/);
+      await page.getByRole('tab', { name: 'Fundo 2 de 3: Escuro' }).click();
+      await expect(page.getByRole('tab', { name: 'Fundo 2 de 3: Escuro' })).toHaveAttribute('aria-selected', 'true');
 
-      // Deslizar para a esquerda vai ao próximo (Claro → Lista).
+      // Deslizar para a esquerda vai ao próximo (Escuro → Claro).
       const area = (await page.getByTestId('area-de-deslizar').boundingBox())!;
       await page.mouse.move(area.x + area.width * 0.8, area.y + area.height / 2);
       await page.mouse.down();
       await page.mouse.move(area.x + area.width * 0.2, area.y + area.height / 2 + 5, { steps: 10 });
       await page.mouse.up();
-      await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Lista de exercícios/);
+      await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Claro/);
+
+      // O layout não muda o fundo. Lista: cada exercício com o nome e, embaixo, as séries feitas por tipo.
+      await expect(page.getByRole('radio', { name: 'Clássico', exact: true })).toBeChecked();
+      await layout(page, 'Lista do treino');
+      await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Claro.*Exercícios: Mesa flexora: 3 WS; Cadeira flexora: 3 WS\./);
+      await expect(cartao(page).getByText('Mesa flexora', { exact: true })).toHaveCount(1);
+      await expect(cartao(page).getByText('WS 3×', { exact: true })).toHaveCount(2);
+      // Melhores séries: os recordes, com quanto passaram do melhor de antes (60 e 50 kg).
+      await layout(page, 'Melhores séries');
+      for (const x of ['70 kg × 9', '+10', '55 kg × 8', '+5']) await expect(cartao(page).getByText(x, { exact: true })).toHaveCount(1);
+      await layout(page, 'Semana');
+      await expect(cartao(page)).toHaveAttribute('aria-label', /Treinos em 1 dos últimos 7 dias, 1 semana seguida\./);
+      await capturar(page, `layouts-${largura}-${tema.toLowerCase()}`);
 
       // Feed 4:5: prévia e arquivo na proporção escolhida.
       await page.getByRole('radio', { name: 'Feed 4:5' }).click();
@@ -203,7 +226,7 @@ for (const largura of [390, 1280]) {
       expect(feed.nome).toBe('treino-2026-10-19-feed.png');
       expect([feed.largura, feed.altura]).toEqual([1080, 1350]);
       await page.getByRole('button', { name: 'Copiar texto' }).scrollIntoViewIfNeeded();
-      await capturar(page, `comemoracao-feed-lista-${largura}-${tema.toLowerCase()}`);
+      await capturar(page, `comemoracao-feed-semana-${largura}-${tema.toLowerCase()}`);
       await page.getByRole('radio', { name: 'Stories 9:16' }).click();
       const stories = await baixar(page, 10, 10);
       expect([stories.nome, stories.largura, stories.altura]).toEqual(['treino-2026-10-19-stories.png', 1080, 1920]);
@@ -215,10 +238,10 @@ for (const largura of [390, 1280]) {
 test('com foto: o cartão não abre na foto (privada); escolhida, ela vai para dentro do PNG baixado', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const api = await abrir(page, { comFoto: true });
-  await expect(page.getByRole('tab')).toHaveCount(6);
-  await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Cor da marca, Stories 9:16/);
-  await page.getByRole('tab', { name: 'Modelo 6 de 6: Com foto' }).click();
-  await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Com foto, Stories 9:16/);
+  await expect(page.getByRole('tab')).toHaveCount(4);
+  await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Cor da marca, Stories 9:16/);
+  await page.getByRole('tab', { name: 'Fundo 4 de 4: Com foto' }).click();
+  await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Com foto, Stories 9:16/);
   await page.getByRole('button', { name: 'Copiar texto' }).scrollIntoViewIfNeeded();
   await capturar(page, 'comemoracao-com-foto-390');
   // No meio da imagem (faixa da foto, pouco escurecida) o verde domina.
@@ -232,12 +255,13 @@ test('com foto: o cartão não abre na foto (privada); escolhida, ela vai para d
 });
 
 for (const largura of [390, 1280]) {
-  test(`"Usar minha foto": entra no cartão com os exercícios, ajusta, cobre, vai no PNG, sai e nada é enviado (${largura} px)`, async ({ page }) => {
+  test(`"Usar minha foto": entra no cartão sem trocar o layout, ajusta, cobre, vai no PNG, sai e nada é enviado (${largura} px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 844 });
     const api = await abrir(page, { tema: 'ESCURO' });
     const enviados: string[] = [];
     page.on('request', (r) => { if (r.method() !== 'GET' && r.url().includes('/api/')) enviados.push(`${r.method()} ${r.url()}`); });
-    await expect(page.getByRole('tab')).toHaveCount(4);
+    await expect(page.getByRole('tab')).toHaveCount(3);
+    await layout(page, 'Lista do treino');
     // No computador não há câmera para abrir: só "Usar minha foto".
     await expect(page.getByRole('button', { name: 'Tirar foto para o cartão' })).toHaveCount(0);
     const usar = page.getByRole('button', { name: 'Usar minha foto', exact: true });
@@ -250,9 +274,9 @@ for (const largura of [390, 1280]) {
       await (await seletor).setFiles({ name: 'espelho-ficticio.jpg', mimeType: 'image/jpeg', buffer: jpeg });
     };
     await escolher('Usar minha foto');
-    // Vai direto ao cartão com a foto e a lista.
-    await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Foto com exercícios, Stories 9:16.*Exercícios: Mesa flexora: 3 WS; Cadeira flexora: 3 WS\./);
-    await expect(page.getByRole('tab')).toHaveCount(6);
+    // Vai direto ao cartão com a foto, no layout escolhido.
+    await expect(cartao(page)).toHaveAttribute('aria-label', /layout Lista do treino, fundo Com foto, Stories 9:16.*Exercícios: Mesa flexora: 3 WS; Cadeira flexora: 3 WS\./);
+    await expect(page.getByRole('tab')).toHaveCount(4);
     await cartao(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await capturar(page, `minha-foto-cartao-${largura}`);
     const verde = (p: number[]) => p[1]! > 120 && p[1]! > p[0]! + 80 && p[1]! > p[2]! + 80;
@@ -276,7 +300,7 @@ for (const largura of [390, 1280]) {
     expect(Math.max(...coberta.pixel.slice(0, 3))).toBeLessThan(60);
     // No feed a tarja continua: o que foi coberto não volta por trocar o formato.
     await page.getByRole('radio', { name: 'Feed 4:5' }).click();
-    await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Foto com exercícios, Feed 4:5/);
+    await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Com foto, Feed 4:5/);
     const feed = await baixar(page, 540, 660);
     expect(Math.max(...feed.pixel.slice(0, 3))).toBeLessThan(60);
     await capturar(page, `minha-foto-feed-${largura}`);
@@ -285,8 +309,8 @@ for (const largura of [390, 1280]) {
     await page.getByRole('radio', { name: 'Stories 9:16' }).click();
     await expect.poll(async () => verde((await baixar(page, 540, 800)).pixel)).toBe(true);
     await page.getByRole('button', { name: 'Remover foto' }).click();
-    await expect(page.getByRole('tab')).toHaveCount(4);
-    await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Cor da marca/);
+    await expect(page.getByRole('tab')).toHaveCount(3);
+    await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Cor da marca/);
     await expect(usar).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(enviados).toEqual([]);
@@ -306,7 +330,7 @@ test.describe('navegador do celular', () => {
     const aberto = await seletor;
     expect(await aberto.element().getAttribute('capture')).not.toBeNull();
     await aberto.setFiles({ name: 'camera-ficticia.jpg', mimeType: 'image/jpeg', buffer: jpeg });
-    await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Foto com exercícios/);
+    await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Com foto/);
     await expect(page.getByRole('button', { name: 'Trocar foto' })).toBeVisible();
     await capturar(page, 'camera-no-navegador-390');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -314,10 +338,10 @@ test.describe('navegador do celular', () => {
   });
 });
 
-test('copiar texto põe o resumo na área de transferência e avisa; "via Overtraining" desligado some do cartão', async ({ page, context }) => {
+test('copiar texto põe o resumo na área de transferência e avisa; "Overtraining" desligado some do cartão', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await abrir(page, { semVia: true });
-  await expect(cartao(page).getByText('via Overtraining')).toHaveCount(0);
+  await expect(cartao(page).getByText('Overtraining', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Copiar texto' }).click();
   await expect(page.getByText('Texto copiado', { exact: true })).toBeVisible();
   // A área de transferência do Windows devolve as quebras como CRLF.
@@ -342,23 +366,88 @@ test('sem "Reduzir animações" o 🎉 anima', async ({ page }) => {
   await expect(page.getByTestId('emoji-animado')).toHaveCount(1);
 });
 
-const MODELOS = [['Cor da marca', 'marca'], ['Escuro', 'escuro'], ['Claro', 'claro'], ['Lista de exercícios', 'lista'], ['Foto com exercícios', 'foto-lista'], ['Com foto', 'foto']] as const;
+test('o último layout fica lembrado no aparelho; sem carga, "Melhores séries" fica desabilitado com o motivo e o cartão abre no clássico', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await abrir(page);
+  await layout(page, 'Melhores séries');
+  await page.reload();
+  await expect(cartao(page)).toHaveAttribute('aria-label', /layout Melhores séries/);
+
+  await abrir(page, { semCarga: true });
+  const melhores = page.getByRole('radio', { name: 'Melhores séries. Precisa de séries com carga', exact: true });
+  await expect(melhores).toBeDisabled();
+  await expect(cartao(page)).toHaveAttribute('aria-label', /layout Clássico/);
+  await expect(page.getByText('Precisa de séries com carga', { exact: true })).toBeVisible();
+  await melhores.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await capturar(page, 'layout-desabilitado-390');
+});
+
+/** A diferença média (0 a 255) entre a imagem baixada e a prévia fotografada na tela, na resolução da prévia. */
+async function diferencaDaPrevia(page: Page): Promise<number> {
+  const previa = (await cartao(page).locator('svg').screenshot()).toString('base64');
+  const baixando = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar imagem' }).click();
+  const baixada = readFileSync((await (await baixando).path())!).toString('base64');
+  return page.evaluate(async (imagens) => {
+    const lidas = await Promise.all(imagens.map(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      return img;
+    }));
+    const [l, a] = [lidas[0]!.width, lidas[0]!.height];
+    const [x, y] = lidas.map((img) => {
+      const c = document.createElement('canvas');
+      c.width = l;
+      c.height = a;
+      const ctx = c.getContext('2d')!;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, l, a);
+      return ctx.getImageData(0, 0, l, a).data;
+    });
+    let soma = 0;
+    for (let i = 0; i < x!.length; i++) soma += Math.abs(x![i]! - y![i]!);
+    return soma / x!.length;
+  }, [previa, baixada]);
+}
+
+test('a imagem baixada é igual à prévia nos quatro layouts e nos dois formatos, com foto e sem', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await abrir(page, { comFoto: true, listrada: true, diasAntes: ['2026-10-17', '2026-10-15', '2026-10-07'] });
+  await expect(page.getByRole('tab')).toHaveCount(4);
+  for (const fundo of ['Escuro', 'Com foto']) {
+    await page.getByRole('tab', { name: new RegExp(`: ${fundo}$`) }).click();
+    for (const formato of ['Stories 9:16', 'Feed 4:5']) {
+      await page.getByRole('radio', { name: formato }).click();
+      for (const nome of ['Clássico', 'Lista do treino', 'Melhores séries', 'Semana']) {
+        await layout(page, nome);
+        expect(await diferencaDaPrevia(page), `${nome}, ${fundo}, ${formato}`).toBeLessThan(6);
+      }
+    }
+  }
+  await expect(cartao(page)).toHaveAttribute('aria-label', /Treinos em 3 dos últimos 7 dias, 3 semanas seguidas\./);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+const LAYOUTS = [['Clássico', 'classico'], ['Lista do treino', 'lista'], ['Melhores séries', 'melhores'], ['Semana', 'semana']] as const;
 
 for (const tema of ['ESCURO', 'CLARO'] as const) {
   const t = tema.toLowerCase();
-  test(`celular: cada modelo em 9:16 e 4:5, as quatro ações e sem "via Overtraining" (390px, ${t})`, async ({ page, context }) => {
+  test(`celular: cada layout em 9:16 e 4:5 com foto e as quatro ações (390px, ${t})`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.setViewportSize({ width: 390, height: 844 });
     const api = await abrir(page, { tema, comFoto: true, listrada: true, compartilha: true });
-    await expect(page.getByRole('tab')).toHaveCount(6);
+    await expect(page.getByRole('tab')).toHaveCount(4);
+    await page.getByRole('tab', { name: /: Com foto$/ }).click();
     await page.waitForTimeout(1000); // o 🎉 termina de entrar
     await capturar(page, `celular-topo-${t}`);
     for (const [formato, sufixo] of [['Stories 9:16', '9x16'], ['Feed 4:5', '4x5']] as const) {
       await page.getByRole('radio', { name: formato }).click();
-      for (const [rotulo, id] of MODELOS) {
-        await page.getByRole('tab', { name: new RegExp(`: ${rotulo}$`) }).click();
-        await expect(cartao(page)).toHaveAttribute('aria-label', new RegExp(`modelo ${rotulo}, ${formato}`));
+      for (const [rotulo, id] of LAYOUTS) {
+        await layout(page, rotulo);
+        await expect(cartao(page)).toHaveAttribute('aria-label', new RegExp(`fundo Com foto, ${formato}`));
         await cartao(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
         await capturar(page, `celular-cartao-${sufixo}-${id}-${t}`);
       }
@@ -375,10 +464,10 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test(`celular: sem "via Overtraining" (390px, ${t})`, async ({ page }) => {
+  test(`celular: sem "Overtraining" (390px, ${t})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await abrir(page, { tema, semVia: true });
-    await expect(cartao(page).getByText('via Overtraining')).toHaveCount(0);
+    await expect(cartao(page).getByText('Overtraining', { exact: true })).toHaveCount(0);
     await cartao(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await capturar(page, `celular-cartao-9x16-marca-sem-via-${t}`);
   });
@@ -393,13 +482,17 @@ test.describe('celular: grades de botões (21/12)', () => {
     test(`foto e compartilhar em colunas iguais, Stories largo e sem rolagem horizontal (${largura} px)`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 844 });
       const api = await abrir(page, { compartilha: true });
-      // Ordem: prévia → Formato → foto → Stories → grade → privacidade.
+      // Ordem: prévia → Layout → Formato → foto → Stories → grade → privacidade.
       const y = async (nome: string) => (await caixaDe(page, nome)).y;
-      // A prévia do cartão ainda cresce e empurra o resto: as posições são lidas uma a uma, então repete a medida.
+      // A prévia nasce com 300 e encolhe ao medir a tela, empurrando o resto: repete a medida.
       await expect(async () => {
-        const formato = (await page.getByRole('radio', { name: 'Stories 9:16' }).boundingBox())!.y;
         const previa = (await cartao(page).boundingBox())!;
-        expect(previa.y).toBeLessThan(formato);
+        expect(previa.width).toBeLessThan(300);
+        const formato = (await page.getByRole('radio', { name: 'Stories 9:16' }).boundingBox())!.y;
+        const classico = (await page.getByRole('radio', { name: 'Clássico', exact: true }).boundingBox())!;
+        expect(previa.y + previa.height).toBeLessThan(classico.y);
+        expect(classico.y).toBeLessThan(formato);
+        expect(classico.height).toBeGreaterThanOrEqual(44);
         expect(formato).toBeLessThan(await y('Usar minha foto'));
         expect(await y('Usar minha foto')).toBeLessThan(await y('Compartilhar nos Stories'));
         expect(await y('Compartilhar nos Stories')).toBeLessThan(await y('Baixar imagem'));
@@ -447,7 +540,7 @@ test.describe('celular: grades de botões (21/12)', () => {
     const seletor = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Tirar foto para o cartão' }).click();
     await (await seletor).setFiles({ name: 'camera-ficticia.jpg', mimeType: 'image/jpeg', buffer: comExif });
-    await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Foto com exercícios/);
+    await expect(cartao(page)).toHaveAttribute('aria-label', /fundo Com foto/);
     const trocar = await caixaDe(page, 'Trocar foto');
     const remover = await caixaDe(page, 'Remover foto');
     expect(Math.abs(trocar.width - remover.width)).toBeLessThanOrEqual(1);
