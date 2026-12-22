@@ -360,7 +360,12 @@ test('vídeo: link inválido mostra o erro embaixo do campo e a área fica no pl
   const descrito = await campo.getAttribute('aria-describedby');
   expect(await page.locator(`[id="${descrito}"]`).textContent()).toContain('Use um link https do YouTube.');
   // O erro não tira a caixa do link da linha do botão da imagem.
-  naMesmaLinha(await caixaDe(campo), await caixaDe(botaoDaImagem));
+  // Também no mesmo quadro (a folha rola ao mostrar o erro; na CI as duas medidas separadas deram 10 e 22 px).
+  const [caixaDoCampo, caixaDoBotao] = await campo.evaluate((c, b) => [c, b as Element].map((e) => {
+    const r = e.getBoundingClientRect();
+    return { y: r.y, height: r.height };
+  }), await botaoDaImagem.elementHandle());
+  naMesmaLinha(caixaDoCampo, caixaDoBotao);
 
   // Válido: a miniatura entra na área (16:9, mesma altura da prévia ao lado) e o campo continua (dá para seguir digitando).
   await campo.fill(`https://youtu.be/${ID_DO_VIDEO}`);
