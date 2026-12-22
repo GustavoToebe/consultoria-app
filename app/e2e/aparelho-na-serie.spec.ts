@@ -107,3 +107,99 @@ for (const largura of [390, 1280]) {
     expect(api.errosDaPagina).toEqual([]);
   });
 }
+
+/**
+ * Perfil de resistência (passo 5): as posições do seletor no cadastro do aparelho, a última sugerida e trocada por série, e
+ * o histórico separado por posição. Sem internet até o fim do registro.
+ */
+for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
+  test(`perfil de resistência: posição por série, offline, renomear e histórico por posição (${largura})`, async ({ page, context }) => {
+    const melhores = { maiorCarga: 65, maiorVolume: 650, repeticoesPorCarga: [{ carga: 65, repeticoes: 10 }] };
+    const ponto = (data: string, perfilId: string, rotulo: string, carga: number) =>
+      ({ data, maiorCargaTrabalho: carga, repeticoes: 10, perfilId, perfil: `Inclinado A · Perfil ${rotulo}` });
+    const api = await prepararAluno(page, {
+      largura, sessoes: plano(), eu: { retornoHabilitado: true },
+      rotas: () => ({ 'GET /aluno/progresso': { corpo: [ponto('2026-10-05', 'p3', '3', 80), ponto('2026-10-12', 'p5', '5', 65)] } }),
+    });
+    await page.goto(SUPINO_DO_DIA);
+    await expect(page.getByRole('heading', { level: 1, name: 'Supino inclinado' })).toBeVisible();
+    const reps = (n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
+    const posicao = (nome: string) => folha(page).getByRole('radio', { name: nome, exact: true });
+
+    // Máquina sem seletor configurado: a folha só oferece o botão.
+    await page.getByRole('button', { name: 'Aparelho da série 1' }).click();
+    await campo(page, 'Apelido').fill('Inclinado A');
+    await expect(folha(page).getByRole('radiogroup', { name: 'Posição nesta série' })).toHaveCount(0);
+    for (let i = 0; i < 5; i++) await folha(page).getByRole('button', { name: 'Adicionar posição', exact: true }).click();
+    await posicao('5').click();
+    await semRolagemHorizontal(page);
+    await capturar(page, `perfil-folha-${largura}`);
+    await context.setOffline(true);
+    await folha(page).getByRole('button', { name: 'Usar na série 1' }).click();
+    await carga(page, 1).fill('65');
+    await reps(1).fill('10');
+    await marcar(page, 1).click();
+
+    // Série 2: a última posição vem sugerida e é trocada sem mexer na série 1.
+    await abrirSerie(page, 2);
+    await expect(page.getByText('Da última vez: Inclinado A · Perfil 5')).toBeVisible();
+    await page.getByRole('button', { name: 'Alterar aparelho da série 2' }).click();
+    await expect(posicao('5')).toBeChecked();
+    await posicao('3').click();
+    await folha(page).getByRole('button', { name: 'Usar na série 2' }).click();
+    await expect(page.getByText('Aparelho: Inclinado A · Perfil 3')).toBeVisible();
+    await carga(page, 2).fill('65');
+    await reps(2).fill('9');
+    await marcar(page, 2).click();
+    await context.setOffline(false);
+    await expect.poll(() => [ultimoDaSerie(api.pedidos, 'w1'), ultimoDaSerie(api.pedidos, 'w2')].map((r) => [r?.carga, r?.repeticoes, r?.montagem?.perfil?.rotulo]))
+      .toEqual([[65, 10, '5'], [65, 9, '3']]);
+
+    // Renomear a posição muda o que vem depois, não o registrado.
+    await abrirSerie(page, 3);
+    await page.getByRole('button', { name: 'Alterar aparelho da série 3' }).click();
+    await folha(page).getByRole('button', { name: 'Editar posições' }).click();
+    await campo(page, 'Nome da posição 5').fill('Alongado');
+    await posicao('Alongado').click();
+    await folha(page).getByRole('button', { name: 'Usar na série 3' }).click();
+    await expect(page.getByText('Aparelho: Inclinado A · Perfil Alongado')).toBeVisible();
+    expect(ultimoDaSerie(api.pedidos, 'w1')?.montagem?.perfil?.rotulo).toBe('5');
+    await capturar(page, `perfil-na-serie-${largura}`);
+    await semRolagemHorizontal(page);
+
+    // Histórico: recordes com o nome da posição e um gráfico por posição. O id é o que o app criou; a rota do painel
+    // guarda o objeto, então muda-se ele e recarrega.
+    const id = ultimoDaSerie(api.pedidos, 'w1')!.montagem!.perfil!.id;
+    Object.assign(api.f.painel!, { recordes: { ate: '2026-10-19', exercicios: { [`${SUPINO}|${id}`]: melhores } } });
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Supino inclinado' })).toBeVisible();
+    // A partir de 1920 o histórico já está aberto na coluna do apoio, sem botão.
+    if (largura < 1920) await page.getByRole('button', { name: 'Histórico de Supino inclinado' }).click();
+    await expect(page.getByText('Inclinado A · Perfil Alongado', { exact: true })).toBeVisible();
+    const posicoes = page.getByRole('radiogroup', { name: 'Posição do seletor' });
+    await expect(posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 5' })).toBeChecked();
+    await expect(page.getByText(/^Último: 65 kg/)).toBeVisible();
+    await posicoes.getByRole('radio', { name: 'Inclinado A · Perfil 3' }).click();
+    await expect(page.getByText(/^Último: 80 kg/)).toBeVisible();
+    await capturar(page, `perfil-historico-${largura}`);
+    await semRolagemHorizontal(page);
+    expect(api.naoTratadas).toEqual([]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('perfil de resistência: avisa quando a posição difere da última vez', async ({ page }) => {
+  const api = await prepararAluno(page, { sessoes: plano(), eu: { retornoHabilitado: true } });
+  const montagem = { aparelhoId: 'a1', apelido: 'Inclinado A', ajustes: [], esquerdo: [], direito: [], perfil: { id: 'p5', rotulo: '5' } };
+  Object.assign(api.f.painel!, { anteriores: { ate: '2026-10-19', exercicios: { [SUPINO]: { data: '2026-10-12', series: [{ tipo: 'WORKING', ordem: 1, carga: 65, repeticoes: 10, etapas: null, montagem }] } } } });
+  await page.goto(SUPINO_DO_DIA);
+  await expect(page.getByText('Da última vez: Inclinado A · Perfil 5')).toBeVisible();
+  await page.getByRole('button', { name: 'Alterar aparelho da série 1' }).click();
+  await folha(page).getByRole('button', { name: 'Adicionar posição', exact: true }).click();
+  await campo(page, 'Nome da posição 2').fill('3');
+  await folha(page).getByRole('radio', { name: '3', exact: true }).click();
+  await folha(page).getByRole('button', { name: 'Usar na série 1' }).click();
+  await expect(page.getByText('Posição diferente da última vez (era Perfil 5).')).toBeVisible();
+  await capturar(page, 'perfil-mudou-390');
+  expect(api.errosDaPagina).toEqual([]);
+});
