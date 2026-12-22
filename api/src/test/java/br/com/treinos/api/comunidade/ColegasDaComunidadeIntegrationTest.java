@@ -126,6 +126,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         sessao.put("duracaoSegundos", 3000);
         sessao.put("comentario", "comentário fictício secreto");
         sessao.put("alteradoNoAparelhoEm", Instant.now().toString());
+        api.marcarSerie(loginB, versao, treino, hoje);
         api.post("/aluno/sessoes-concluidas", loginB, Map.of("registros", List.of(sessao)), 200);
 
         Map<String, Object> serie = new LinkedHashMap<>();

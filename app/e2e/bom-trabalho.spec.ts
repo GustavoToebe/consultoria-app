@@ -99,7 +99,9 @@ for (const largura of [390, 1280]) {
     // A comemoração ("Mandou bem!") foi refeita em 30/11 (D10); o detalhe dela está em `aluno-comemoracao-e-cartao.spec.ts`.
     await expect(page.getByRole('heading', { name: 'Mandou bem!' })).toBeVisible();
     await expect(page.getByText('Esse é o seu 12º treino', { exact: true })).toBeVisible();
-    await expect(page.getByText('Fiz tudo', { exact: true })).toBeVisible();
+    // Um selo só (21/12): as três séries feitas = "Treino completo", sem o "Fiz tudo" ao lado.
+    await expect(page.getByText('Treino completo', { exact: true })).toBeVisible();
+    await expect(page.getByText('Fiz tudo', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Duração: 45 min', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Volume: 1.425 kg', { exact: true })).toBeVisible();
     await expect(page.getByText('1 recorde: Supino de teste 62,5 kg × 10', { exact: true })).toBeVisible();
@@ -108,7 +110,7 @@ for (const largura of [390, 1280]) {
     expect((await medalha.getAttribute('stroke'))?.toLowerCase()).toBe(PALETA_DE_DESTAQUE.claro.violeta.toLowerCase());
     const verde = `rgb(${[1, 3, 5].map((i) => parseInt(CLARO.sucesso.slice(i, i + 2), 16)).join(', ')})`;
     // Asserção que espera (o selo pode ser redesenhado logo depois de aparecer; o `evaluate` lia o nó velho, cor "").
-    await expect(page.getByText('Treino concluído', { exact: true }).first()).toHaveCSS('color', verde);
+    await expect(page.getByText('Treino completo', { exact: true }).first()).toHaveCSS('color', verde);
 
     // Cartão: número, treino, duração, volume (sempre, D10) e séries.
     await expect(cartao(page)).toHaveAttribute('aria-label',
@@ -153,19 +155,27 @@ for (const largura of [390, 1280]) {
 
 test('"Ver resumo" no treino concluído leva de volta ao "Bom trabalho!"', async ({ page }) => {
   const api = await abrir(page);
+  // D1 (21/12): concluir pede pelo menos uma série marcada; antes este teste concluía pela lista sem marcar nenhuma.
+  await page.goto(EXERCICIO);
+  await peso(page, 1).fill('62,5');
+  await reps(page, 1).fill('10');
+  await marcar(page, 1);
+  await page.getByRole('button', { name: 'Fechar aviso de recorde' }).click();
+  // A série marca o início (12:00): uma hora depois, os 40 min cabem antes de "agora".
+  await page.clock.setFixedTime(new Date('2026-10-19T13:00:00-03:00'));
   await page.goto(LISTA);
   await page.getByRole('button', { name: 'Concluir treino', exact: true }).first().click();
   await page.getByRole('textbox', { name: 'Duração', exact: true }).fill('40');
   await salvarTreino(page).click();
   await expect(page).toHaveURL(/\/concluido\?data=2026-10-19$/);
-  // Sem série marcada: sem recorde e sem volume.
-  await expect(page.getByText(/Maior carga/)).toHaveCount(0);
-  await expect(page.getByLabel('Volume: —', { exact: true })).toBeVisible();
+  // Uma de três séries: o selo único diz quantas, sem o "Treino concluído" ao lado.
+  await expect(page.getByText('Fiz em parte · 1 de 3 séries', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Volume: 625 kg', { exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/aluno\/sessao\/sx\?data=2026-10-19$/);
   await page.getByRole('button', { name: 'Ver o resumo do treino' }).first().click();
   await expect(page).toHaveURL(/\/concluido\?data=2026-10-19$/);
-  await expect(page.getByText('Fiz em parte', { exact: true })).toBeVisible();
+  await expect(page.getByText('Fiz em parte · 1 de 3 séries', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Duração: 40 min', { exact: true })).toBeVisible();
   expect(api.errosDaPagina).toEqual([]);
 });
