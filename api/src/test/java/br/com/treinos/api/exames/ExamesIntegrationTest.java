@@ -248,6 +248,24 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aceitaOriginalDeAte10MiBERecusaUmByteAMais() throws Exception {
+        UUID exame = exameDoAluno("92");
+        byte[] noLimite = new byte[RegrasDoExame.ARQUIVO_BYTES_MAXIMO];
+        System.arraycopy(PDF, 0, noLimite, 0, PDF.length);
+
+        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, noLimite, 200);
+        assertThat(baixar(doAluno() + "/" + exame + "/arquivo", treinador, 200).getResponse().getContentAsByteArray()).hasSize(noLimite.length);
+
+        UUID outro = exameDoAluno("93");
+        byte[] acima = new byte[RegrasDoExame.ARQUIVO_BYTES_MAXIMO + 1];
+        System.arraycopy(PDF, 0, acima, 0, PDF.length);
+        MvcResult recusado = enviarArquivo("/aluno/exames/" + outro + "/arquivo", aluno, acima, 413);
+        assertThat(api.ler(recusado).path("codigo").asString()).isEqualTo("EXAME_ARQUIVO_GRANDE");
+        // Nada ficou guardado: o exame segue sem original.
+        baixar("/aluno/exames/" + outro + "/arquivo", aluno, 404);
+    }
+
+    @Test
     void apagarOExameTiraOArquivoDoBucketEDeixaAFilaVazia() throws Exception {
         UUID exame = exameDoAluno("92");
         enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);

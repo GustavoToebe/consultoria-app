@@ -17,7 +17,12 @@ public class ExameException extends ApiException {
 
     public static ExameException arquivoInvalido() {
         return new ExameException(HttpStatus.UNPROCESSABLE_CONTENT,
-                "Envie o laudo em PDF ou em foto JPEG, com até 1 MB.", "EXAME_ARQUIVO_INVALIDO");
+                "Envie o laudo em PDF ou em foto JPEG, com até 10 MB.", "EXAME_ARQUIVO_INVALIDO");
+    }
+
+    /** O arquivo passou de {@link RegrasDoExame#ARQUIVO_BYTES_MAXIMO}; 413 como o corpo grande demais do resto da API. */
+    public static ExameException arquivoGrande() {
+        return new ExameException(HttpStatus.CONTENT_TOO_LARGE, "O arquivo passa de 10 MB.", "EXAME_ARQUIVO_GRANDE");
     }
 
     public static ExameException semArquivo() {

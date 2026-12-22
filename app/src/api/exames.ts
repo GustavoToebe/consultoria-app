@@ -94,7 +94,7 @@ export interface ArquivoDoExame {
 }
 
 const seg = encodeURIComponent;
-const LIMITE_DO_ARQUIVO_MS = 60_000;
+const LIMITE_DO_ARQUIVO_MS = 180_000;
 /** A leitura por IA do laudo pode levar minutos (o servidor espera até 3). */
 const LIMITE_DA_LEITURA_MS = 200_000;
 

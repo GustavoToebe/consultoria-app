@@ -17,7 +17,7 @@ type Filtro = 'dor' | 'vistas';
 const FILTROS = [{ valor: 'dor' as const, rotulo: 'Só dor' }, { valor: 'vistas' as const, rotulo: 'Mostrar vistas' }];
 
 /**
- * A lista inteira das notas para ver, na `Folha` do bloco: a nota inteira (quebra em quantas linhas precisar), os grupos
+ * A lista inteira das notas para ver, na `Folha` do bloco: o trecho de cada nota (com "Ver nota inteira" nas cortadas), os grupos
  * "Precisa de atenção" (menciona dor) e "Outras notas", o filtro "Só dor", "Marcar todas como vistas" (com confirmação curta, só
  * para o que está na tela) e, em "Mostrar vistas", o histórico de quem viu e quando ("Vista por Saraiva · hoje 15:02"). O estado
  * de visto vale para a equipe toda.

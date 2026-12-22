@@ -1,5 +1,5 @@
 import type { SessaoDetalhe } from '../servicos/importacaoAssistida';
-import { dietaDoArquivo, treinoDoArquivo } from './arquivoNoEditor';
+import { dietaDoArquivo, ehRecusaDaLeitura, RecusaDaLeitura, treinoDoArquivo } from './arquivoNoEditor';
 
 jest.mock('./uid', () => {
   let n = 0;
@@ -19,7 +19,7 @@ describe('dietaDoArquivo', () => {
   });
   it('recusa arquivo com mais de uma pessoa em vez de escolher uma', () => {
     const r = dietaDoArquivo(sessao([grupo({ dieta }), grupo({ id: 'g2', dieta })]));
-    expect(r).toMatchObject({ ok: false, motivo: 'VARIAS_PESSOAS' });
+    expect(r).toMatchObject({ ok: false, motivo: 'VARIAS_PESSOAS', mensagem: expect.stringContaining('Use a importação assistida') });
   });
   it('diz que o arquivo não foi lido quando ele deu erro, antes de dizer que não há dieta', () => {
     const r = dietaDoArquivo(sessao([], [{ id: 'a', erroCodigo: 'PDF_PROTEGIDO_POR_SENHA' }]));
@@ -49,6 +49,14 @@ describe('treinoDoArquivo', () => {
     expect(treinoDoArquivo(sessao([grupo({ treino: vazio })]))).toMatchObject({ ok: false, motivo: 'SEM_CONTEUDO' });
   });
   it('recusa mais de uma pessoa', () => {
-    expect(treinoDoArquivo(sessao([grupo({ treino: treino('A') }), grupo({ id: 'g2', treino: treino('B') })]))).toMatchObject({ ok: false, motivo: 'VARIAS_PESSOAS' });
+    expect(treinoDoArquivo(sessao([grupo({ treino: treino('A') }), grupo({ id: 'g2', treino: treino('B') })]))).toMatchObject({ ok: false, motivo: 'VARIAS_PESSOAS', mensagem: expect.stringContaining('Use a importação assistida') });
+  });
+});
+
+describe('ehRecusaDaLeitura', () => {
+  it('só reconhece a recusa com texto próprio, não um Error comum', () => {
+    expect(ehRecusaDaLeitura(new RecusaDaLeitura('Use a importação assistida.'))).toBe(true);
+    expect(ehRecusaDaLeitura(new Error('x'))).toBe(false);
+    expect(ehRecusaDaLeitura(null)).toBe(false);
   });
 });

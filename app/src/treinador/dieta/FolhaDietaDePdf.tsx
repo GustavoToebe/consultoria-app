@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { ConteudoDieta } from '../../api/tipos';
-import { dietaDoArquivo } from '../../dominio/arquivoNoEditor';
+import { dietaDoArquivo, ehRecusaDaLeitura, RecusaDaLeitura } from '../../dominio/arquivoNoEditor';
 import { AJUDA_DA_DIETA_DE_PDF, resumoDaDietaLida, textoDoResumoDaDietaLida } from '../../dominio/dietaDePdf';
 import { erroForaDoTeste, MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
 import { lerArquivoParaOEditor } from '../../servicos/arquivoNoEditor';
@@ -61,7 +61,7 @@ export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: Cont
         }
       }
       const leitura = dietaDoArquivo(await lerArquivoParaOEditor(escolhido.dados));
-      if (!leitura.ok) throw new Error(leitura.mensagem);
+      if (!leitura.ok) throw new RecusaDaLeitura(leitura.mensagem);
       setLida({ dieta: leitura.conteudo, avisos: leitura.avisos });
     } catch (e: unknown) {
       setLida(null);
@@ -96,7 +96,7 @@ export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: Cont
           motivo={foraDoTeste ? MENSAGEM_FORA_DO_TESTE : undefined}
         />
       </View>
-      {erro && !foraDoTeste ? <MensagemErro texto={textoDoErro(erro)} /> : null}
+      {erro && !foraDoTeste ? <MensagemErro texto={ehRecusaDaLeitura(erro) ? erro.message : textoDoErro(erro)} /> : null}
       {lida ? (
         <View accessibilityRole="summary" accessibilityLabel="O que foi lido do arquivo" style={{ gap: espaco(1) }}>
           {textoDoResumoDaDietaLida(resumoDaDietaLida(lida.dieta)).map((linha) => <Texto key={linha} variante="bloco">{linha}</Texto>)}

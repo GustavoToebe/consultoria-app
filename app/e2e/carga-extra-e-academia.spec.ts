@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Serie, Sessao } from '../src/api/tipos';
 import { abrirSerie, sessaoFalsa } from './aluno';
 import { ALUNO } from './api-falsa';
-import { capturar, prepararAluno, semRolagemHorizontal, SUPINO, ultimoDaSerie } from './placasDoAluno';
+import { capturar, LEG, prepararAluno, semRolagemHorizontal, SUPINO, ultimoDaSerie } from './placasDoAluno';
 
 /**
  * Telas da segunda leva de 21/12 (`docs/planos/registro-e-acompanhamento-21-12.md` P1 e `academia-e-cargas-possiveis-21-12.md`
@@ -14,13 +14,21 @@ import { capturar, prepararAluno, semRolagemHorizontal, SUPINO, ultimoDaSerie } 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const SUPINO_DO_DIA = '/aluno/sessao/sa/ex-sup?data=2026-10-19';
+const LEG_DO_DIA = '/aluno/sessao/sa/ex-leg?data=2026-10-19';
 const ws = (uid: string, carga: Serie['carga']): Serie => ({ uid, tipo: 'WORKING', repsMin: 6, repsMax: 8, carga, esforco: null, descansoSegundos: null });
 const TRABALHO = { modo: 'CARGA_TRABALHO', percentualMin: null, percentualMax: null } as const;
 
 /** Supino com barra (equipamento da biblioteca), três WS iguais; ou uma série de carga fixa de 53,9 kg (77 × 70 %). */
 function plano(series: Serie[]): Sessao[] {
   const s = sessaoFalsa('sa', 'Pernas', 1, 1);
-  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-sup', exercicioId: SUPINO, nome: 'Supino reto', modalidade: 'PESO_LIVRE', equipamento: 'Barra', alternativas: [], series };
+  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-sup', exercicioId: SUPINO, nome: 'Supino reto', modalidade: 'LIVRE', equipamento: 'Barra', alternativas: [], series };
+  return [s];
+}
+
+/** Leg press (máquina): a carga extra só aparece em exercício de máquina (decisão de 21/12). */
+function planoDaMaquina(series: Serie[]): Sessao[] {
+  const s = sessaoFalsa('sa', 'Pernas', 1, 1);
+  s.exercicios[0] = { ...s.exercicios[0]!, uid: 'ex-leg', exercicioId: LEG, nome: 'Leg press', modalidade: 'MAQUINA', equipamento: 'Máquina', alternativas: [], series };
   return [s];
 }
 
@@ -37,9 +45,9 @@ const parte = (page: Page, n: number, qual: 'Base' | 'Adicional', unidade: 'quil
 
 for (const largura of [390, 1280]) {
   test(`carga extra: base + adicional, soma, kg/lb independentes, repetir e remover (${largura})`, async ({ page }) => {
-    const api = await prepararAluno(page, { largura, sessoes: plano([ws('w1', TRABALHO), ws('w2', TRABALHO), ws('w3', TRABALHO)]) });
-    await page.goto(SUPINO_DO_DIA);
-    await expect(page.getByRole('heading', { level: 1, name: 'Supino reto' })).toBeVisible();
+    const api = await prepararAluno(page, { largura, sessoes: planoDaMaquina([ws('w1', TRABALHO), ws('w2', TRABALHO), ws('w3', TRABALHO)]) });
+    await page.goto(LEG_DO_DIA);
+    await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
     // Sem academia: nenhuma linha de equipamento nem de cargas possíveis (nada muda para quem não cadastrou).
     await expect(page.getByRole('button', { name: /^Equipamento:/ })).toHaveCount(0);
 
@@ -83,6 +91,8 @@ for (const largura of [390, 1280]) {
     const api = await prepararAluno(page, { largura, sessoes: plano([ws('f1', { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 53.9 })]) });
     await page.goto(SUPINO_DO_DIA);
     await expect(page.getByRole('button', { name: 'Equipamento: Barra com anilhas. Escolher.' })).toBeVisible();
+    // Barra não é máquina: sem "Adicionar carga extra" (decisão de 21/12).
+    await expect(page.getByRole('button', { name: /^Adicionar carga extra/ })).toHaveCount(0);
     // A carga do treinador não muda: continua 53,9 no campo; a dica traz a mais próxima (55) e a vizinha de baixo (50).
     await expect(carga(page, 1)).toHaveAttribute('placeholder', '53,9');
     await expect(page.getByText('Mais próxima que dá para montar: 55 kg')).toBeVisible();
@@ -100,6 +110,18 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Mais próxima que dá para montar: 55 kg')).toHaveCount(0);
     await page.getByRole('button', { name: 'Abrir Minha academia na Conta' }).click();
     await expect(page.getByRole('heading', { name: 'Minha academia' })).toBeVisible();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`carga extra nunca em Cluster nem Rest-pause, mesmo na máquina (${largura})`, async ({ page }) => {
+    const restPause: Serie = { ...ws('rp', TRABALHO), tecnica: { tipo: 'REST_PAUSE', pausaSegundos: 15, pausas: 1 } };
+    const cluster: Serie = { ...ws('cl', TRABALHO), repsMin: 6, repsMax: 6, tecnica: { tipo: 'CLUSTER', pausaSegundos: 15, blocos: [3, 3] } };
+    const api = await prepararAluno(page, { largura, sessoes: planoDaMaquina([restPause, cluster]) });
+    await page.goto(LEG_DO_DIA);
+    await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
+    await expect(page.getByTestId('serie-rp')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Adicionar carga extra/ })).toHaveCount(0);
+    await capturar(page, `carga-extra-sem-botao-etapas-${largura}`);
     expect(api.errosDaPagina).toEqual([]);
   });
 
