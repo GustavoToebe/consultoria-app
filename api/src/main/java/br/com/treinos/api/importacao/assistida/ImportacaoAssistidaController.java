@@ -16,6 +16,7 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.AceitarSu
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RevogarDecisaoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoDetalhe;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoListaItem;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.TextoDoArquivo;
 import br.com.treinos.api.migracao.ExigeMigracaoAssistida;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import org.springframework.http.CacheControl;
@@ -44,7 +45,8 @@ import java.util.UUID;
  * migração assistida ({@link ExigeMigracaoAssistida}); toda rota que grava ou processa passa pelo limite de tentativas
  * (fora da transação, a recusa também conta). As permissões finas (sensível, treino, dieta, pasta, modelo) são do serviço.
  * No teste grátis ({@link IndisponivelNoTeste}) fecham as rotas que criam, enviam, leem (IA ou regras, inclusive o "Trazer dieta
- * de PDF" do editor, {@code /ler-dieta}) e gravam; listar, abrir, baixar o arquivo, cancelar e o dicionário seguem livres.
+ * de PDF" do editor, {@code /ler-dieta}, e o texto do arquivo da mobilidade, {@code /ler-texto}) e gravam; listar, abrir, baixar
+ * o arquivo, cancelar e o dicionário seguem livres.
  */
 @ExigeMigracaoAssistida
 @RestController
@@ -98,6 +100,16 @@ public class ImportacaoAssistidaController {
                                                    @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
         limites.importacaoAssistida(eu.usuarioId());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.lerDietaDePdf(arquivo));
+    }
+
+    /** Texto selecionável de um PDF ou DOCX (mobilidade): sem sessão, sem guardar o arquivo, sem IA. */
+    @IndisponivelNoTeste
+    @PostMapping(value = "/ler-texto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('PERM_TREINO_ALTERAR') or hasAuthority('PERM_MODELO_ALTERAR')")
+    public ResponseEntity<TextoDoArquivo> lerTexto(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                   @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
+        limites.importacaoAssistida(eu.usuarioId());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.lerTextoDoArquivo(arquivo));
     }
 
     @IndisponivelNoTeste

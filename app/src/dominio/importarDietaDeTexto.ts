@@ -279,7 +279,7 @@ const ORIENTACOES = /^(?:orientacoes|recomendacoes|orientacoes (?:e recomendacoe
 const SUPLEMENTACAO = /^(?:sugestao de\s+)?suplementacao(?:\s+\w+)?\s*:?$/;
 /** Título de outra parte do documento (em maiúsculas): o que vem embaixo não é dieta. */
 const OUTRA_PARTE = /(?:acompanhamento|identificacao|distribuicao|macronutrientes|historico|evolucao|avaliacao|protocolo|exames|lista de compras|plano alimentar|treino)/;
-const AGUA = /^(?:meta de agua|agua(?: por dia)?|hidratacao|ingestao de agua)\s*:?\s*(\d+(?:[.,]\d)?)\s*(?:l|lts?|litros?)(?![a-z])(?!\s*(?:a|-|ou)\s*\d)/;
+const AGUA = /^(?:meta de agua|agua(?: por dia)?|hidratacao|ingestao de agua)\s*:?\s*(\d+(?:[.,]\d{1,2})?)\s*(?:l|lts?|litros?)(?![a-z])(?!\s*(?:a|-|ou)\s*\d)/;
 const DIA = /^(?:segunda|seg|terca|ter|quarta|qua|quinta|qui|sexta|sex|sabado|sab|domingo|dom)$/;
 const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'];
 

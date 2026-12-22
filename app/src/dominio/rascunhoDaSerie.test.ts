@@ -97,3 +97,20 @@ describe('carga extra no rascunho', () => {
     expect(valido[chave]?.cargaExtra).toEqual(extra);
   });
 });
+
+describe('aparelho no rascunho', () => {
+  const ref: ReferenciaDaSerie = { planoVersaoId: 'v1', exercicioUid: 'e1', exercicioId: 'x1', serieUid: 's1', data: '2026-10-19' };
+  const chave = chaveDoRascunhoDaSerie(ref);
+  const lado = [{ nome: 'Superior', anilhas: [{ kg: 20, quantidade: 1 }] }];
+  const montagem = { aparelhoId: 'a1', apelido: 'Inclinado A', ajustes: [], esquerdo: lado, direito: lado };
+
+  it('só o aparelho já guarda; carga digitada por cima tira as anilhas; `null` tira o aparelho', () => {
+    const pino = { ...montagem, esquerdo: [], direito: [] };
+    expect(rascunhoDaSerie(aplicarRascunho({}, chave, { montagem: pino }, '2026-10-19'), ref)?.montagem).toEqual(pino);
+    const com = aplicarRascunho({}, chave, { montagem, carga: 40 }, '2026-10-19');
+    expect(podarRascunhos(JSON.parse(JSON.stringify(com)), '2026-10-19')).toEqual(com);
+    expect(rascunhoDaSerie(aplicarRascunho(com, chave, { repeticoes: 8 }, '2026-10-19'), ref)?.montagem).toEqual(montagem);
+    expect(rascunhoDaSerie(aplicarRascunho(com, chave, { carga: 45 }, '2026-10-19'), ref)?.montagem).toEqual(pino);
+    expect(rascunhoDaSerie(aplicarRascunho(com, chave, { montagem: null }, '2026-10-19'), ref)).toEqual({ carga: 40, repeticoes: null });
+  });
+});

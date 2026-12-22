@@ -51,6 +51,13 @@ public class PlanoDietaController {
         return planos.listar(alunoId);
     }
 
+    /** Fora de {@code /planos-dieta/{id}}: não é um plano, e a trava "só os próprios alunos" leria o fim do caminho como id. */
+    @PreAuthorize("hasAuthority('PERM_DIETA_ALTERAR')")
+    @GetMapping("/objetivos-de-dieta")
+    public List<String> objetivosUsados() {
+        return planos.objetivosUsados();
+    }
+
     @PreAuthorize("hasAuthority('PERM_DIETA_ALTERAR')")
     @PostMapping("/alunos/{alunoId}/planos-dieta")
     public PlanoDetalhe<ConteudoDieta> criar(@PathVariable UUID alunoId, @RequestBody @Valid CriarPlanoRequest request) {

@@ -27,6 +27,8 @@ export interface DadosPdfDieta {
   aluno: string;
   titulo: string;
   versao: number | null;
+  /** Início do período do plano (o da pasta); sem ele, a linha "Data Início" não sai. */
+  inicio: string | null;
   conteudo: ConteudoDieta;
   /** Uid de uma variação: o PDF leva só ela. Nulo, ausente ou desconhecido = todas as variações. */
   variacaoUid?: string | null;
@@ -212,7 +214,7 @@ ${v.fibra ? `<tr><td>Fibra</td><td>${esc(fibra(t))}</td></tr>` : ''}</tbody></ta
   // Nome do aluno e data de emissão ficam no cabeçalho comum (`cabecalhoDoPdf`), sem repetir aqui.
   const identificacao = [
     ['Objetivo', c.objetivo],
-    ['Data Início', dataParaTela(c.dataInicio)],
+    ...(d.inicio ? [['Data Início', dataParaTela(d.inicio)]] : []),
     ...(textoDaAgua(c.aguaLitros) ? [['Água', textoDaAgua(c.aguaLitros)]] : []),
   ]
     .map(([r, v]) => `<tr><td>${esc(r)}</td><td>${esc(v || '—')}</td></tr>`)
