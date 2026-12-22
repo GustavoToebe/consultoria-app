@@ -50,3 +50,4 @@ Não há entidade, aba ou anexo de exame. Existem só upload da importação ass
 ## O que ficou para trás
 
 - Pendências abertas (decisão do Gustavo): arquivo pela API até 1 MiB (PDF maior exige URL pré-assinada); perfis não administradores só ganham `EXAME_*` pelo editor de perfis (um backfill seria migration não aditiva); passos 6 e 7 acima. Decisão 4 é do Gustavo: o risco de adiar a LGPD é dele; a exclusão do aluno e a retenção dos arquivos precisam existir antes de o primeiro cliente real enviar exame.
+- Backfill nos perfis padrão em 21/12, V182 provisória (`EXAME_LER` e `EXAME_ALTERAR` só no Treinador padrão que já tem `ALUNO_SENSIVEL_LER`; substitui a pendência de backfill acima; demais perfis pelo editor de perfis; `PermissoesDeFotosEExamesMigrationTest`).

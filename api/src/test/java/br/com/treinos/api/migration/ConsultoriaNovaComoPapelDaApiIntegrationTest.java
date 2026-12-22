@@ -68,6 +68,11 @@ class ConsultoriaNovaComoPapelDaApiIntegrationTest extends AbstractIntegrationTe
                 assertThat(codigos(c, consultoria, "Nutricionista")).doesNotContain("VITRINE_LER", "VITRINE_ALTERAR");
                 assertThat(codigos(c, consultoria, "Assistente")).doesNotContain("VITRINE_LER", "VITRINE_ALTERAR");
 
+                // V182: Treinador padrão com fotos antigas e exames; os outros dois não.
+                assertThat(codigos(c, consultoria, "Treinador")).contains("FOTO_HISTORICA_ALTERAR", "EXAME_LER", "EXAME_ALTERAR");
+                assertThat(codigos(c, consultoria, "Nutricionista")).doesNotContain("FOTO_HISTORICA_ALTERAR", "EXAME_LER", "EXAME_ALTERAR");
+                assertThat(codigos(c, consultoria, "Assistente")).doesNotContain("FOTO_HISTORICA_ALTERAR", "EXAME_LER", "EXAME_ALTERAR");
+
                 // Os demais gatilhos também rodaram no mesmo INSERT: perfis padrão e questionários padrão nasceram.
                 assertThat(contar(c, "select count(*) from perfil where consultoria_id = '" + consultoria + "'")).isGreaterThan(0);
                 assertThat(contar(c, "select count(*) from questionario where consultoria_id = '" + consultoria + "'")).isGreaterThan(0);
