@@ -1268,9 +1268,14 @@ Nenhuma tela do painel (tudo que tem o menu lateral) deixa faixa vazia em monito
 `LIMITADA` (escolha explícita em Aparência e preferências) limita a `LARGURA_MAXIMA` (1800). O padrão é ocupar tudo.
 
 **Telas.** Editores de questionário: índice 240 fixo, vãos de 24, formulário 1,2 e prévia 1 (mínimo 420), barra de
-Salvar/Publicar até a borda direita (`dominio/colunasDoQuestionario`). Modelo de metodologia (08/12): "Geral" na largura toda
-(duas colunas por dentro) e as três listas em cartões iguais lado a lado, da mesma altura (`ui/Grade`, 1 a 3 colunas de no
-mínimo 360); o índice "Ir para" só com as listas empilhadas. Configurações com prévia
+Salvar/Publicar até a borda direita (`dominio/colunasDoQuestionario`). Modelo de metodologia (08/12; arranjo
+de 21/12, `docs/planos/metodologia-leitura-21-12.md`, igual no editor e na leitura): "Geral" na largura toda em três colunas
+iguais de no mínimo 320 (2 nas médias, 1 no celular; arredondamento e progressão | instruções | rodapé, com a troca livre só
+no editor) e as três listas em colunas de no mínimo 360 (`treinador/marca/ColunasDaMetodologia`): cada cartão com a altura
+do conteúdo, ordem fixa por número de colunas (3: uma lista por coluna; 2: tipos | técnicas e combinações), vão fixo e a
+diferença só no fim da coluna (substitui os "cartões da mesma altura" de 08/12). Na leitura, o item usa a largura toda (sem
+o teto de 72ch), o tipo mostra a prescrição padrão em chips neutros e a explicação perde o nome repetido no começo
+(`dominio/leituraDaMetodologia`, só na exibição); o índice "Ir para" só com as listas empilhadas. Configurações com prévia
 (`dominio/arranjoDoAviso`, `dominio/arranjoDaMarca`): a prévia tem a largura do que mostra e a sobra vai para o formulário,
 em cartões da mesma altura por linha. Revisão da atualização e Números
 sem teto. Início em colunas independentes: o próximo cartão vai para a coluna mais baixa (ordem de prioridade
@@ -1487,7 +1492,7 @@ Como garantimos:
 
 ## 8. Onde ler mais
 
-- `AGENTS.md` (raiz) e `app/AGENTS.md`: todas as regras do projeto, inclusive design (seções "Design", "Níveis",
+- `AGENTS.md` (raiz), `docs/regras/` e `app/AGENTS.md`: todas as regras do projeto; o design está em `docs/regras/app-design-e-pecas.md` (seções "Design", "Níveis",
   "Tipografia", "Botões" e "Seleção").
 - `app/src/tema/tokens.ts`: as cores e medidas, com o porquê de cada uma.
 - `docs/planos/clareza-do-treinador.md`: decisões e entregas da frente de clareza (reunião de 29/10).

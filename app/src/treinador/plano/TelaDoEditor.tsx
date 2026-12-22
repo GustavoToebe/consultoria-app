@@ -177,14 +177,15 @@ export function useFixoAbaixoDaBarra(): ViewStyle | undefined {
  * dentro quando passa da janela (o resumo do treino, o total do dia da dieta, as colunas da mobilidade), por cima do conteúdo
  * que passa embaixo, com a barra fina do app (11/12, editor vazio até a base: `data-rolagem-fina` do `global.css`, sem as
  * setas da nativa, nas cores do tema; clara no tema escuro com "Barras de rolagem escuras" desligada, a mesma condição do
- * `color-scheme` do `_layout`).
+ * `color-scheme` do `_layout`). `gruda`: marca `data-coluna-que-gruda`, a decisão de tela de que a coluna termina junto com o
+ * centro ao fim da página (a lista da dieta, como as da Ajuda): o guarda de rolagem interna dos e2e não a cobra.
  */
-export function FixoAbaixoDaBarra({ style, rola = false, ...resto }: ViewProps & { rola?: boolean }) {
+export function FixoAbaixoDaBarra({ style, rola = false, gruda = false, ...resto }: ViewProps & { rola?: boolean; gruda?: boolean }) {
   const fixo = useFixoAbaixoDaBarra();
   const { modo, preferencias } = useTema();
   const rolagem = fixo && rola ? ({ zIndex: 1, overflowY: 'auto' } as unknown as ViewStyle) : null;
   // O `dataSet` do react-native-web vira `data-*` no DOM; não está no tipo da `View`.
-  const barra: object = rolagem ? { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } : {};
+  const barra: object = rolagem ? { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema', ...(gruda && { colunaQueGruda: 'sim' }) } } : {};
   return <View {...resto} {...barra} style={[style, fixo, rolagem]} />;
 }
 
