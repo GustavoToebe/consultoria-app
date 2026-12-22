@@ -56,10 +56,18 @@ export interface TrocaDeTipo {
 }
 
 /**
- * Trocar o tipo no segmento: o destino recebe da origem o que os dois têm (data, início e fim, local, notificações e a observação, que
- * no evento se chama descrição); o resto do destino fica como estava (aluno, responsável, título, agenda, repetição). A
+ * A repetição do compromisso no evento. O compromisso não tem "Nunca": o "Depois de algumas vezes" sem número (o jeito como um
+ * "Nunca" do evento chega nele, e o padrão) não apaga o término que o evento já tinha.
+ */
+function repeticaoDoEventoNaTroca(c: FormularioDoCompromisso['repeticao'], e: FormularioDoEvento['repeticao']): FormularioDoEvento['repeticao'] {
+  return { ...c, fim: c.fim === 'VEZES' && !c.vezes.trim() ? e.fim : c.fim };
+}
+
+/**
+ * Trocar o tipo no segmento: o destino recebe da origem o que os dois têm (data, início e fim, local, notificações, repetição e a observação,
+ * que no evento se chama descrição); o resto do destino fica como estava (aluno, responsável, título, agenda). A
  * origem não muda: voltar ao tipo anterior mostra o que foi digitado nele. `comObservacao` = o compromisso tem o campo
- * (`ALUNO_SENSIVEL_ALTERAR`). Não migram e entram em `perdas` quando preenchidos: alunos, título, repetição, dia inteiro,
+ * (`ALUNO_SENSIVEL_ALTERAR`). Não migram e entram em `perdas` quando preenchidos: alunos, título, dia inteiro, a repetição sem fim (o compromisso exige um),
  * a duração acima do máximo do compromisso (volta a 1 h) e o texto que não cabe ou não tem campo no destino.
  */
 export function trocarTipoDaCriacao(para: TipoDaCriacao, compromisso: FormularioDoCompromisso, evento: FormularioDoEvento,
@@ -68,12 +76,11 @@ export function trocarTipoDaCriacao(para: TipoDaCriacao, compromisso: Formulario
   if (para === 'evento') {
     const c = compromisso;
     if (c.alunoIds.length) perdas.push(c.alunoIds.length === 1 ? 'aluno' : 'alunos');
-    if (c.repeticao.tipo !== 'NENHUMA') perdas.push('repetição');
     const duracao = duracaoQueCabe(c.duracao, LIMITES_DO_EVENTO, DURACAO_PADRAO_DO_EVENTO);
     return {
       compromisso,
       evento: {
-        ...evento, data: c.data, hora: c.hora, duracao: duracao.valor, local: c.local.slice(0, LIMITES_DO_EVENTO.local), lembretes: c.lembretes,
+        ...evento, repeticao: repeticaoDoEventoNaTroca(c.repeticao, evento.repeticao), data: c.data, hora: c.hora, duracao: duracao.valor, local: c.local.slice(0, LIMITES_DO_EVENTO.local), lembretes: c.lembretes,
         descricao: comObservacao ? c.observacao.slice(0, LIMITES_DO_EVENTO.descricao) : evento.descricao,
       },
       perdas,
@@ -81,7 +88,8 @@ export function trocarTipoDaCriacao(para: TipoDaCriacao, compromisso: Formulario
   }
   const e = evento;
   if (e.titulo.trim()) perdas.push('título');
-  if (e.repeticao.tipo !== 'NENHUMA') perdas.push('repetição');
+  const semFim = e.repeticao.tipo !== 'NENHUMA' && e.repeticao.fim === 'NUNCA';
+  if (semFim) perdas.push('repetição sem fim');
   if (e.diaInteiro) perdas.push('dia inteiro');
   const duracao = duracaoQueCabe(e.duracao, LIMITES_COMPROMISSO, DURACAO_PADRAO);
   if (!e.diaInteiro && e.hora && !duracao.coube) perdas.push('duração');
@@ -90,7 +98,7 @@ export function trocarTipoDaCriacao(para: TipoDaCriacao, compromisso: Formulario
   return {
     evento,
     compromisso: {
-      ...compromisso, data: e.data, hora: e.hora, duracao: duracao.valor, local: e.local.slice(0, LIMITES_COMPROMISSO.local), lembretes: e.lembretes,
+      ...compromisso, repeticao: { ...e.repeticao, fim: e.repeticao.fim === 'NUNCA' ? 'VEZES' : e.repeticao.fim }, data: e.data, hora: e.hora, duracao: duracao.valor, local: e.local.slice(0, LIMITES_COMPROMISSO.local), lembretes: e.lembretes,
       observacao: comObservacao ? e.descricao.slice(0, LIMITES_COMPROMISSO.observacao) : compromisso.observacao,
     },
     perdas,

@@ -74,6 +74,7 @@ async function abrirComoTreinador(page: Page, lista: Compromisso[], opcoes: {
     'GET /atualizacoes': { corpo: [ATUALIZACAO] },
     'GET /agenda/compromissos': (_p, route) => json(route, lista),
     'GET /agenda/agendas': { corpo: [] },
+    'GET /agenda/resumo': { corpo: { dias: [] } },
     'GET /agenda/compromissos/{id}/historico': { corpo: { eventos: [] } },
     'GET /agenda/compromissos/alunos-ocupados': (p, route) => json(route, opcoes.ocupados?.(p) ?? []),
     'POST /agenda/compromissos/{id}/alunos/{alunoId}/situacao': (p, route) => {
@@ -179,10 +180,10 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       if (naLista) await expect(page.getByText('Compromisso · Sala 2 · com Treinadora Teste · Ocorrência 3 de 10')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Ana Fictícia, Bruno Exemplo e mais 2, das 15h às 16h', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Bruno Exemplo, das 11h às 12h, cancelado', exact: true })).toBeVisible();
-      // O período pedido é o da semana (segunda a domingo).
+      // O período pedido são as semanas do mês (21/12: serve às quatro visões).
       const consulta = pedidos.find((p) => p.metodo === 'GET' && p.caminho === '/agenda/compromissos');
-      expect(consulta?.busca.get('de')).toBe('2026-10-19');
-      expect(consulta?.busca.get('ate')).toBe('2026-10-25');
+      expect(consulta?.busca.get('de')).toBe('2026-09-28');
+      expect(consulta?.busca.get('ate')).toBe('2026-11-08');
 
       await novoCompromisso(page);
       const folha = page.getByRole('dialog', { name: 'Criar', exact: true });

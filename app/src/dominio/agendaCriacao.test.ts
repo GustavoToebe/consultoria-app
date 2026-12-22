@@ -58,9 +58,10 @@ describe('trocarTipoDaCriacao', () => {
   it('alunos e repetição do compromisso ficam nele (perdas)', () => {
     const c = { ...compromisso(), alunoIds: ['a1', 'a2'], repeticao: { tipo: 'SEMANAL' as const, dias: ['MONDAY' as const], fim: 'VEZES' as const, ate: '', vezes: '4' } };
     const r = trocarTipoDaCriacao('evento', c, evento(), true);
-    expect(r.perdas).toEqual(['alunos', 'repetição']);
-    expect(r.evento.repeticao.tipo).toBe('NENHUMA');
-    expect(textoDasPerdas('evento', r.perdas)).toBe('Fica só no compromisso: alunos e repetição.');
+    expect(r.perdas).toEqual(['alunos']);
+    // 21/12: trocar de tipo mantém a repetição já preenchida.
+    expect(r.evento.repeticao).toEqual(c.repeticao);
+    expect(textoDasPerdas('evento', r.perdas)).toBe('Fica só no compromisso: alunos.');
     expect(trocarTipoDaCriacao('evento', { ...c, alunoIds: ['a1'], repeticao: compromisso().repeticao }, evento(), true).perdas).toEqual(['aluno']);
   });
   it('sem a permissão da observação, o evento mantém a descrição que já tinha', () => {
@@ -68,14 +69,18 @@ describe('trocarTipoDaCriacao', () => {
     expect(trocarTipoDaCriacao('evento', { ...compromisso(), observacao: '' }, e, false).evento.descricao).toBe('minha nota');
   });
 
-  it('do evento para o compromisso: título, repetição e dia inteiro entram em perdas; aluno e responsável ficam', () => {
+  it('do evento para o compromisso: título, repetição sem fim e dia inteiro entram em perdas; aluno e responsável ficam', () => {
     const c = { ...compromisso(), alunoIds: ['a9'] };
     const e = { ...evento(), titulo: 'Dentista', diaInteiro: true, hora: '08:00', duracao: '60', descricao: 'curta',
       repeticao: { tipo: 'DIARIA' as const, dias: [], fim: 'NUNCA' as const, ate: '', vezes: '' } };
     const r = trocarTipoDaCriacao('compromisso', c, e, true);
-    expect(r.perdas).toEqual(['título', 'repetição', 'dia inteiro']);
+    expect(r.perdas).toEqual(['título', 'repetição sem fim', 'dia inteiro']);
+    // A repetição vai junto; só o "Nunca" vira "Depois de algumas vezes" (o compromisso exige um fim).
+    expect(r.compromisso.repeticao).toEqual({ ...e.repeticao, fim: 'VEZES' });
+    // Voltar ao evento devolve o "Nunca".
+    expect(trocarTipoDaCriacao('evento', r.compromisso, e, true).evento.repeticao).toEqual(e.repeticao);
     expect(r.compromisso).toMatchObject({ alunoIds: ['a9'], responsavelId: 'r1', hora: '08:00', duracao: '60', observacao: 'curta' });
-    expect(textoDasPerdas('compromisso', r.perdas)).toBe('Fica só no evento pessoal: título, repetição e dia inteiro.');
+    expect(textoDasPerdas('compromisso', r.perdas)).toBe('Fica só no evento pessoal: título, repetição sem fim e dia inteiro.');
   });
   it('duração acima do máximo do compromisso volta a 1 h e avisa', () => {
     const r = trocarTipoDaCriacao('compromisso', compromisso(), { ...evento(), hora: '09:00', duracao: '600' }, true);
