@@ -113,5 +113,8 @@
     "setupFilesAfterEnv": [
       "<rootDir>/jest.setup.ts"
     ]
+  },
+  "overrides": {
+    "plist": "5.0.1"
   }
 }

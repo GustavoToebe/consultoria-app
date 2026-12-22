@@ -61,9 +61,22 @@ public interface AvisoNotaNoTreinoRepository extends JpaRepository<AvisoNotaNoTr
     @Query("select a.alunoId from AvisoNotaNoTreino a where a.id in :ids")
     List<UUID> alunosDosAvisos(java.util.Collection<UUID> ids);
 
+    /** O texto da nota de cada aviso ({@code @TenantId}), só para o servidor decidir se menciona dor: nunca sai na resposta nem em log. */
+    @Query("select new br.com.treinos.api.atencao.AvisoNotaNoTreinoRepository$TextoDoAviso(a.id, n.texto) "
+            + "from AvisoNotaNoTreino a join NotaDeExercicio n on n.id = a.notaId where a.id in :ids")
+    List<TextoDoAviso> textosDosAvisos(java.util.Collection<UUID> ids);
+
     /** Quantos destes avisos existem na consultoria da sessão ({@code @TenantId}): id de outra consultoria não conta. */
     @Query("select count(a) from AvisoNotaNoTreino a where a.id in :ids")
     long contarDaConsultoria(java.util.Collection<UUID> ids);
+
+    /** {@code texto} é dado sensível do aluno: fora do {@code toString}. */
+    record TextoDoAviso(UUID id, String texto) {
+        @Override
+        public String toString() {
+            return "TextoDoAviso[id=" + id + "]";
+        }
+    }
 
     /** {@code texto} é dado sensível do aluno: fora do {@code toString}. */
     record Linha(UUID id, UUID alunoId, String alunoNome, UUID planoVersaoId, UUID sessaoUid, UUID exercicioUid, UUID exercicioId,

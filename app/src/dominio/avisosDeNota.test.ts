@@ -1,7 +1,8 @@
 import type { AvisoDeNotaNoTreino } from '../api/avisosDeNota';
 import {
-  contagemDasNotas, EXERCICIO_SEM_NOME, gruposParaVer, temMaisNotas, textoDaContagem, LIMITE_DOS_AVISOS, limiteDeNotasNoBloco, linhaDaNota, mencionaDor,
-  notaDoAviso, notasParaVer, notasVistas, ordenarAvisos, quandoDaNota, rotuloDaVista, secoesDasNotas, sessaoDaNota, TAMANHO_DO_TRECHO, trechoCurto, VAZIO_DAS_NOTAS,
+  colunasDoCartao, colunasDoModal, contagemDasNotas, EXERCICIO_SEM_NOME, filtrarNotas, gruposParaVer, temMaisNotas, textoDaContagem, LIMITE_DOS_AVISOS,
+  alunosNoCartao, linhaDaNota, notaDoAviso, notasNoCartao, rotuloDeMaisNotas, notasParaVer, notasVistas, opcoesDoFiltro, ordenarAvisos, quandoDaNota, resumoDoModal,
+  rotuloDaVista, rotuloDeMarcar, secoesDasNotas, sessaoDaNota, TAMANHO_DO_TRECHO, textoDasNotasDeCima, textoDoMarcarTodas, trechoCurto, VAZIO_DAS_NOTAS,
 } from './avisosDeNota';
 
 const HOJE = '2026-11-30';
@@ -9,7 +10,7 @@ const HOJE = '2026-11-30';
 function aviso(id: string, alunoNome: string, data: string, criadoEm: string, extra: Partial<AvisoDeNotaNoTreino> = {}): AvisoDeNotaNoTreino {
   return {
     id, alunoId: `al-${alunoNome}`, alunoNome, exercicioNome: 'Agachamento livre', exercicioUid: `ex-${id}`, sessaoUid: 'sessao-a',
-    data, criadoEm, vistoEm: null, trecho: 'Senti o joelho na última série.', vistoPorNome: null, ...extra,
+    data, criadoEm, vistoEm: null, trecho: 'Senti o joelho na última série.', dor: false, vistoPorNome: null, ...extra,
   };
 }
 
@@ -104,24 +105,31 @@ describe('notas para ver', () => {
     expect(secoesDasNotas([seis, tres, zero, dois], HOJE)[0].grupos.map((g) => g.quando)).toEqual(['Hoje · 12:00', 'Há 2 dias', 'Há 3 dias', 'Há 6 dias']);
   });
 
-  test('dor: palavras da constante, sem acento, sem diferenciar maiúsculas, palavra inteira', () => {
-    for (const t of ['Senti DOR no ombro', 'o joelho está doendo', 'Lesão antiga voltou', 'me machuquei... machuquei o pulso', 'incômodo na lombar', 'formigamento na mão',
-      'a barra travou', 'ouvi um estalo', 'Dores fortes']) expect(mencionaDor(t)).toBe(true);
-    for (const t of ['Treino melhor que o de ontem', 'Corredor de 10 km', 'Subi a carga', '', null, undefined]) expect(mencionaDor(t)).toBe(false);
+  test('dor é a do servidor (lê a nota inteira), não a do trecho; sem permissão (nulo) não marca', () => {
+    expect(linhaDaNota({ ...ANA, trecho: 'Treino bom hoje…', dor: true }, HOJE).dor).toBe(true);
+    expect(linhaDaNota({ ...ANA, dor: null }, HOJE).dor).toBe(false);
   });
 
   test('agrupa por aluno e dia; "Precisa de atenção" (dor) primeiro e "Outras notas" depois; seção vazia não entra', () => {
     const ana1 = aviso('a1', 'Ana', '2026-11-30', '2026-11-30T15:00:00Z', { exercicioNome: 'Supino', trecho: 'Subi a carga' });
-    const ana2 = aviso('a2', 'Ana', '2026-11-30', '2026-11-30T14:00:00Z', { exercicioNome: 'Remada', trecho: 'Senti dor no ombro' });
+    const ana2 = aviso('a2', 'Ana', '2026-11-30', '2026-11-30T14:00:00Z', { exercicioNome: 'Remada', trecho: 'Senti dor no ombro', dor: true });
     const anaOntem = aviso('a3', 'Ana', '2026-11-29', '2026-11-29T15:00:00Z', { trecho: 'Tudo certo' });
     const bia = aviso('b1', 'Bia', '2026-11-30', '2026-11-30T16:00:00Z', { trecho: 'Gostei' });
     const secoes = secoesDasNotas([bia, anaOntem, ana2, ana1], HOJE);
     expect(secoes.map((s) => [s.chave, s.titulo, s.grupos.map((g) => [g.alunoNome, g.notas.map((n) => n.chave)])])).toEqual([
-      ['atencao', 'Precisa de atenção', [['Ana', ['a1', 'a2']]]],
+      ['atencao', 'Precisa de atenção', [['Ana', ['a2', 'a1']]]],
       ['outras', 'Outras notas', [['Bia', ['b1']], ['Ana', ['a3']]]],
     ]);
     expect(secoes[0].grupos[0]).toMatchObject({ dor: true, quando: 'Hoje · 12:00' });
-    expect(secoes[0].grupos[0].notas.map((n) => n.dor)).toEqual([false, true]);
+    // A nota de dor vem primeiro no cartão, mesmo sendo a mais antiga.
+    expect(secoes[0].grupos[0].notas.map((n) => n.dor)).toEqual([true, false]);
+    // "Precisa de atenção" conta só a de dor; a outra nota da Ana conta em "Outras notas" e a soma é o total.
+    expect(secoes.map((s) => [s.total, s.noCartaoDeCima])).toEqual([[1, 0], [3, 1]]);
+    expect(secoes[0].total + secoes[1].total).toBe(4);
+    // Todas as sem dor estão no cartão de cima: a seção continua contando, sem cartão próprio.
+    expect(secoesDasNotas([ana2, ana1], HOJE).map((s) => [s.chave, s.total, s.grupos.length])).toEqual([['atencao', 1, 1], ['outras', 1, 0]]);
+    expect([textoDasNotasDeCima(0), textoDasNotasDeCima(1), textoDasNotasDeCima(2)]).toEqual([null, '1 delas está acima, no cartão de quem também tem nota de dor.',
+      '2 delas estão acima, no cartão de quem também tem nota de dor.']);
     expect(secoesDasNotas([bia], HOJE).map((s) => s.chave)).toEqual(['outras']);
     expect(secoesDasNotas([], HOJE)).toEqual([]);
     expect(gruposParaVer([bia, anaOntem, ana2, ana1], HOJE).map((g) => g.chave)).toEqual(['al-Ana|2026-11-30', 'al-Bia|2026-11-30', 'al-Ana|2026-11-29']);
@@ -136,8 +144,42 @@ describe('notas para ver', () => {
     expect(rotuloDaVista(null, outra.vistoEm!, HOJE)).toBe('Vista · ontem 15:02');
   });
 
-  test('linhas no bloco pelo tamanho', () => {
-    expect([limiteDeNotasNoBloco(1), limiteDeNotasNoBloco(2), limiteDeNotasNoBloco(3)]).toEqual([3, 5, 10]);
+  test('filtro e busca do modal: contagens, resumo e o que "Marcar todas" diz', () => {
+    const dor = aviso('d', 'Bianca', '2026-11-30', '2026-11-30T12:00:00Z', { dor: true });
+    const jose = aviso('j', 'José Fictício', '2026-11-30', '2026-11-30T12:00:00Z');
+    const todas = [ANA, ANA_VISTA, dor, jose];
+    const ids = (f: 'ver' | 'dor' | 'vistas', b?: string) => filtrarNotas(todas, f, b).map((a) => a.id);
+    expect([ids('ver'), ids('dor'), ids('vistas')]).toEqual([['a1', 'd', 'j'], ['d'], ['a2']]);
+    // Sem acento e sem maiúsculas; a busca combina com o filtro.
+    expect([ids('ver', ' JOSE '), ids('dor', 'jose'), ids('vistas', 'an')]).toEqual([['j'], [], ['a2']]);
+    expect(opcoesDoFiltro(todas).map((o) => o.rotulo)).toEqual(['Para ver 3', 'Só dor 1', 'Já vistas']);
+    expect([resumoDoModal(todas, 'ver', ''), resumoDoModal(todas, 'dor', ''), resumoDoModal(todas, 'ver', 'jose'), resumoDoModal(todas, 'vistas', '')]).toEqual([
+      '3 notas · últimos 14 dias', '1 de 3 notas · últimos 14 dias', '1 de 3 notas · últimos 14 dias', '1 nota vista · últimos 14 dias']);
+    const cheio = Array.from({ length: LIMITE_DOS_AVISOS }, (_, i) => aviso(`t${i}`, 'Ana', '2026-11-30', '2026-11-30T12:00:00Z', { dor: i < 2 }));
+    expect(opcoesDoFiltro(cheio).map((o) => o.rotulo)).toEqual(['Para ver 50+', 'Só dor 2+', 'Já vistas']);
+    expect(resumoDoModal(cheio, 'ver', '')).toBe('50+ notas · últimos 14 dias');
+    expect([textoDoMarcarTodas(40, 2), textoDoMarcarTodas(1, 1), textoDoMarcarTodas(3, 0)]).toEqual([
+      'Marcar 40 como vistas (as 2 de dor continuam na lista)', 'Marcar 1 como vista (a de dor continua na lista)', 'Marcar 3 como vistas']);
+    expect([rotuloDeMarcar(1), rotuloDeMarcar(3)]).toEqual(['Marcar como vista', 'Marcar as 3 como vistas']);
+  });
+
+  test('colunas: nunca mais que os cartões', () => {
+    expect([colunasDoCartao(5)(500), colunasDoCartao(5)(800), colunasDoCartao(5)(1300), colunasDoCartao(2)(1300), colunasDoCartao(1)(1300)]).toEqual([1, 2, 3, 2, 1]);
+    expect([colunasDoModal(5)(899), colunasDoModal(5)(900), colunasDoModal(1)(1066)]).toEqual([1, 2, 1]);
+  });
+
+  test('alunos no cartão pela largura: 3 numa coluna, 4 em duas, 6 em três', () => {
+    expect([alunosNoCartao(0), alunosNoCartao(500), alunosNoCartao(800), alunosNoCartao(1300)]).toEqual([3, 3, 4, 6]);
+  });
+
+  test('até 2 notas por cartão, e nenhuma de dor escondida no "+1 nota"', () => {
+    const n = (chave: string, dor = false) => ({ chave, dor });
+    const chaves = (notas: { chave: string; dor: boolean }[]) => notasNoCartao(notas).map((x) => x.chave);
+    expect(chaves([n('a')])).toEqual(['a']);
+    expect(chaves([n('a'), n('b'), n('c')])).toEqual(['a', 'b']);
+    expect(chaves([n('d', true), n('a'), n('b')])).toEqual(['d', 'a']);
+    expect(chaves([n('d1', true), n('d2', true), n('d3', true), n('a'), n('b')])).toEqual(['d1', 'd2', 'd3']);
+    expect([rotuloDeMaisNotas(1), rotuloDeMaisNotas(3)]).toEqual(['+1 nota', '+3 notas']);
   });
 
   test('o treino da nota: mesma sessão e mesmo dia, só com id do servidor', () => {
