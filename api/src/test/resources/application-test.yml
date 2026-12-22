@@ -114,6 +114,9 @@ treinos:
   agenda:
     avisos:
       limpeza-agendada: false
+  # A retenção diária do sino fica desligada: o teste chama RetencaoDeNotificacoes.limpar à mão.
+  notificacoes:
+    limpeza-agendada: false
   # A rotina diária do reengajamento fica desligada: o teste chama RotinaDeReengajamento.rodar à mão.
   reengajamento:
     agendado: false

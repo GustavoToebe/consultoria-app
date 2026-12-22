@@ -1,8 +1,10 @@
 package br.com.treinos.api.notificacoes;
 
+import br.com.treinos.api.web.Fuso;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
 import java.util.Set;
@@ -39,9 +41,9 @@ record ComunicadoDaCentral(UUID id, String titulo, String resumo, String corpo, 
             String resumo = texto(item, "resumo");
             String corpo = texto(item, "corpo");
             String publico = texto(item, "publico");
-            Instant publicarEm = Instant.parse(texto(item, "publicarEm"));
+            Instant publicarEm = horario(texto(item, "publicarEm"), false);
             Instant expiraEm = item.path("expiraEm").isNull() || item.path("expiraEm").isMissingNode() ? null
-                    : Instant.parse(texto(item, "expiraEm"));
+                    : horario(texto(item, "expiraEm"), true);
             String destino = item.path("destino").isNull() || item.path("destino").isMissingNode() ? null : texto(item, "destino");
             if (!item.path("urgente").isBoolean()) {
                 return Optional.empty();
@@ -56,6 +58,18 @@ record ComunicadoDaCentral(UUID id, String titulo, String resumo, String corpo, 
         } catch (IllegalArgumentException | DateTimeParseException | NullPointerException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * O horário do contrato 6.10: instante ISO-8601 ({@code Z} ou com offset). Tolera data pura enquanto a Central troca o formato
+     * (shortcut: tirar a data pura quando a Central só mandar instante): a vigência começa à 0h de Brasília e, no fim, vale o dia inteiro.
+     */
+    static Instant horario(String valor, boolean fim) {
+        if (valor.length() == 10) {
+            LocalDate dia = LocalDate.parse(valor);
+            return (fim ? dia.plusDays(1) : dia).atStartOfDay(Fuso.BRASILIA).toInstant();
+        }
+        return Instant.parse(valor);
     }
 
     static boolean destinoValido(String destino) {

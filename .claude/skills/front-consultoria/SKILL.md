@@ -4,7 +4,7 @@ description: Lista de conferência das telas do consultoria-app (app/src/aluno, 
 ---
 # Front do consultoria-app: lista de conferência
 
-O `docs/design-e-front.md` e o `AGENTS.md` são a fonte e vencem esta lista. Aqui fica só o que mais se erra; o porquê
+O `docs/design-e-front.md`, o `docs/regras/app-design-e-pecas.md` e o `AGENTS.md` são a fonte e vencem esta lista. Aqui fica só o que mais se erra; o porquê
 da cor está na seção 10 da skill `referencias-front`.
 
 Skill de site institucional (`design-taste-frontend`) não entra em tela de `aluno/`, `treinador/` ou `ui/`: ela traz

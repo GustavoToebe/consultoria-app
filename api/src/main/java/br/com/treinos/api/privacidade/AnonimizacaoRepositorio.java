@@ -40,6 +40,12 @@ class AnonimizacaoRepositorio {
         jdbc.update("delete from agente_conversa where consultoria_id = ? and aluno_contexto_id = ?", consultoriaId, alunoId);
     }
 
+    /** O sino do usuário-aluno (V173): os avisos e as marcas de leitura de comunicado saem. O usuário fica anonimizado (não é apagado), então o cascade da FK não roda. */
+    void apagarNotificacoesDoUsuario(UUID consultoriaId, UUID usuarioId) {
+        jdbc.update("delete from notificacao where consultoria_id = ? and usuario_id = ?", consultoriaId, usuarioId);
+        jdbc.update("delete from comunicado_leitura where consultoria_id = ? and usuario_id = ?", consultoriaId, usuarioId);
+    }
+
     /** A observação da série é texto livre do aluno (dado sensível); carga, repetições e datas ficam. */
     void apagarObservacoesDasExecucoes(UUID consultoriaId, UUID alunoId) {
         jdbc.update("update execucao_serie set observacao = null where consultoria_id = ? and aluno_id = ?",

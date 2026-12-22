@@ -46,9 +46,9 @@ Saída grande vai ao `executor-rapido` para filtrar: falha, arquivo:linha e mens
   no PR com a mesma árvore (`arvore-ja-testada.sh`). Na dúvida, os scripts mandam testar tudo; mexeu neles, rode os
   `*.test.sh`.
 - Com 3 ou mais PRs prontos da mesma parte, sem migration e sem mudança sensível: lote `lote-DD-MM` (regra completa
-  no `AGENTS.md`).
-- Push na `main` publica produção: só a pedido do Gustavo e pela sessão principal. Subagente nunca faz commit nem
-  push.
+  em `docs/regras/fluxo-de-entrega.md`).
+- Push na `main` publica produção: pronto e verde sobe sem pedir, avisando depois (Gustavo, 21/12), sempre pela sessão
+  principal. Subagente nunca faz commit nem push.
 - O deploy de produção vive em `../central/central-api-back/deploy/`. Script de produção nunca é rodado como teste.
 
 ## No relatório

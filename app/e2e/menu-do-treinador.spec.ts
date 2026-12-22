@@ -472,34 +472,35 @@ for (const [largura, onde] of [[1024, 'menu aberto'], [911, 'trilho']] as const)
   });
 }
 
-test('PC (1280) e trilho (900): as não lidas do sino (aqui as 4 novidades não vistas) contam só no item Início (número aberto, ponto recolhido e no trilho); o cartão da conta e o item Novidades não contam mais', async ({ page }) => {
+test('PC (1280) e trilho (900): as não lidas do sino (aqui as 4 novidades não vistas) contam só no sino do cabeçalho, em qualquer tela; o item Início, o cartão da conta e o item Novidades não contam', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, 900, TODAS, {}, { revisar: 0, novas: 0 }, '/treinador/numeros', NOVIDADES_NAO_VISTAS);
   const conta = botaoDaConta(page);
-  // N4 (21/12): o sino mora no cabeçalho do Início (o topo do menu não cabe um terceiro ícone); fora dele, o item Início conta.
-  const inicio = menu(page).getByRole('link', { name: /^Início/ });
+  // N4 (21/12): o sino fica no canto de cima à direita de toda tela do treinador; o menu não repete o número dele.
+  const sino = page.getByRole('button', { name: '4 notificações não lidas', exact: true });
+  const inicio = menu(page).getByRole('link', { name: 'Início', exact: true });
   const item = menuDaConta(page).getByRole('menuitem', { name: 'Novidades', exact: true });
-  await expect(menu(page).getByRole('link', { name: 'Início, 4 notificações não lidas', exact: true })).toBeVisible();
-  await expect(inicio.getByText('4', { exact: true })).toBeVisible();
+  await expect(sino).toHaveCount(1);
+  await expect(sino).toBeVisible();
+  await expect(inicio).toBeVisible();
+  expect(await temPonto(inicio)).toBe(false);
   await expect(conta).toHaveAccessibleName(`Conta de ${TREINADOR.nome}`);
   expect(await temPonto(conta)).toBe(false);
-  await page.screenshot({ path: test.info().outputPath('menu-inicio-conta-1280.png') });
+  await page.screenshot({ path: test.info().outputPath('menu-sino-numeros-1280.png') });
   await conta.click();
   await expect(item).toBeVisible();
   await expect(item.getByText('4', { exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  // Minimizado e trilho: o ponto no Início, sem número.
+  // Minimizado e trilho: nenhum ponto no Início nem na conta; o sino continua no cabeçalho.
   await menu(page).getByRole('button', { name: 'Recolher barra lateral' }).click();
-  await expect(inicio.getByText('4', { exact: true })).toHaveCount(0);
-  expect(await temPonto(inicio)).toBe(true);
+  expect(await temPonto(inicio)).toBe(false);
+  await expect(sino).toBeVisible();
   await menu(page).getByRole('button', { name: 'Expandir barra lateral' }).click();
   await page.setViewportSize({ width: 900, height: 720 });
   await expect(inicio).toBeVisible();
-  expect(await temPonto(inicio)).toBe(true);
+  expect(await temPonto(inicio)).toBe(false);
   expect(await temPonto(conta)).toBe(false);
-  // No Início, o sino no cabeçalho, com o nome dizendo quantas.
+  await expect(sino).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 900 });
-  await inicio.click();
-  await expect(page.getByRole('button', { name: '4 notificações não lidas', exact: true })).toBeVisible();
   // A tela de Novidades aberta pelo item fica marcada no item e no cartão.
   await conta.click();
   await item.click();

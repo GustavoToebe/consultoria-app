@@ -3,12 +3,14 @@ package br.com.treinos.api.notificacoes;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
  * SQL nativo do sino (V173), permitido no {@code ArquiteturaTest}: a gravação é um INSERT ... SELECT que confere o destinatário
  * (usuário ativo, aluno ativo e não anonimizado) e é idempotente pela chave de origem; toda escrita leva {@code consultoria_id}
- * explícito. A limpeza apaga os lidos antigos de todas as consultorias de uma vez (rotina sem {@code TenantContext}). Nada daqui lê
+ * explícito. A limpeza roda uma consultoria por vez. Nada daqui lê
  * dado de saúde, nome ou valor: o texto vem pronto, fixo e genérico, de quem registra.
  */
 @Component
@@ -38,8 +40,9 @@ class NotificacaoRepositorio {
                 UUID.randomUUID(), tipo, titulo, texto, destino, chave, consultoriaId, usuarioId) > 0;
     }
 
-    /** Retenção (decisão 7 do plano): os lidos há mais de {@code dias} dias, de todas as consultorias. Devolve quantos saíram. */
-    int limparLidas(int dias) {
-        return jdbc.update("delete from notificacao where lida_em is not null and lida_em < now() - make_interval(days => ?)", dias);
+    /** Retenção (decisão 7 do plano): os lidos de uma consultoria antes de {@code limite}. Devolve quantos saíram. */
+    int limparLidas(UUID consultoriaId, Instant limite) {
+        return jdbc.update("delete from notificacao where consultoria_id = ? and lida_em is not null and lida_em < ?",
+                consultoriaId, Timestamp.from(limite));
     }
 }

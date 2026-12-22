@@ -27,8 +27,8 @@ function ContadorDoSino({ total }: { total: number }) {
 }
 
 /**
- * O sino no cabeçalho do Início (treinador e aluno, em qualquer largura): alvo de 44 com a moldura dos botões de
- * ícone (`IconeBotao moldura`), para ler como botão no topo da tela.
+ * O sino no topo da tela: no treinador, no canto de cima à direita de todo `ui/Cabecalho` e da ficha (`ContextoDoTopo`,
+ * dado pelo layout); no aluno, só no cabeçalho do Início. Alvo de 44 com a moldura dos botões de ícone (`IconeBotao moldura`).
  */
 export function SinoDoCabecalho() {
   const sino = useSino();

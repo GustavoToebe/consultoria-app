@@ -5,7 +5,10 @@ import { aparenciaDoChip } from '../src/dominio/corDaTag';
 import { CLARO, contraste, ESCURO } from '../src/tema/tokens';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { RESOLUCOES } from './sem-faixa-vazia/base';
+import { SOBRA_NA_BASE } from './sem-faixa-vazia/base-da-janela';
 import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
+import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
+import { medirRolagemInterna } from './sem-faixa-vazia/rolagem-interna';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 
 /**
@@ -300,8 +303,8 @@ const alunosDaTag = (): RespostasApi => ({
 
 /**
  * Tela Tags dos alunos (15/12, `docs/planos/configuracoes-tres-telas-15-12.md`, lote C): o aviso de saúde numa faixa âmbar no
- * topo; a lista em linhas (chip, "N alunos", ⋯) e o painel "Nova tag" / "Editar tag" ao lado, as duas colunas da altura do
- * painel; no estreito (390) o painel fica em cima da lista. 1600 px de janela: área ~1310 com o menu aberto.
+ * topo; a lista em linhas (chip, "N alunos", ⋯) e o painel "Nova tag" / "Editar tag" ao lado, as duas colunas da mesma altura
+ * (a da lista, até a base da janela, ou a do painel, se for mais alto; 15/12); no estreito (390) o painel fica em cima da lista. 1600 px de janela: área ~1310 com o menu aberto.
  */
 for (const [largura, aoLado] of [[1600, true], [390, false]] as const) {
   test.describe(`Tags dos alunos ${largura} px`, () => {
@@ -351,13 +354,26 @@ for (const [largura, aoLado] of [[1600, true], [390, false]] as const) {
       const cp = (await nova.boundingBox())!;
       const cl = (await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: /^Tags da consultoria/ }) }).boundingBox())!;
       if (aoLado) {
-        // O painel à direita, com ~420 px, e as duas colunas com a mesma altura.
+        // A lateral à direita, com ~420 px, e cada coluna com a altura do próprio conteúdo (decisão de 15/12): "Como
+        // funcionam" no topo da lateral, alinhado ao topo da lista, e o painel logo abaixo, sem vão dentro.
         expect(cp.x).toBeGreaterThan(cl.x + cl.width - 1);
         expect(Math.abs(cp.width - 420)).toBeLessThanOrEqual(2);
-        expect(Math.abs(cp.height - cl.height)).toBeLessThanOrEqual(1);
+        const como = (await comoFuncionamNaLateral(page).boundingBox())!;
+        expect(Math.abs(como.y - cl.y)).toBeLessThanOrEqual(1);
+        expect(como.y + como.height).toBeLessThanOrEqual(cp.y);
+        await semVazioNoPainel(page);
       } else {
-        // No estreito o painel vai para cima da lista.
+        // No estreito o painel vai para cima da lista e "Como funcionam" é o ⓘ ao lado do título dela, com a lista no balão.
         expect(cp.y + cp.height).toBeLessThanOrEqual(cl.y + 1);
+        const dica = page.getByRole('button', { name: 'Como funcionam', exact: true });
+        const tituloDaLista = (await page.getByRole('heading', { name: /^Tags da consultoria/ }).boundingBox())!;
+        const caixaDaDica = (await dica.boundingBox())!;
+        expect(Math.abs(caixaDaDica.y + caixaDaDica.height / 2 - (tituloDaLista.y + tituloDaLista.height / 2))).toBeLessThan(12);
+        await expect(page.getByText('Só a equipe vê as tags: o aluno não vê.', { exact: true })).toHaveCount(0);
+        await dica.click();
+        await expect(page.getByText('Só a equipe vê as tags: o aluno não vê.', { exact: true })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByText('Só a equipe vê as tags: o aluno não vê.', { exact: true })).toHaveCount(0);
       }
       await capturar(page, `tela-${largura}-claro`);
       await page.getByRole('link', { name: '3 alunos', exact: true }).click();
@@ -502,9 +518,10 @@ for (const [largura, aoLado] of [[1600, true], [390, false]] as const) {
       await nome.press('Enter');
       await expect(nova.getByText('Confira o nome da tag: de 1 a 30 caracteres.')).toBeVisible();
       if (aoLado) {
-        // 30 tags: a lista tem a altura do painel e rola por dentro.
-        const cl = (await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: /^Tags da consultoria/ }) }).boundingBox())!;
-        expect(Math.abs(cl.height - (await nova.boundingBox())!.height)).toBeLessThanOrEqual(1);
+        // 30 tags: a lista vai até a base da janela e rola por dentro (o painel fica com a altura do conteúdo).
+        const rolagem = (await rolagemDaLista(page))!;
+        expect(rolagem.rola).toBe(true);
+        expect(rolagem.janela - rolagem.base).toBeLessThanOrEqual(SOBRA_NA_BASE);
         await expect(linha(page, 'Retorno')).not.toBeInViewport();
       }
       const busca = page.getByRole('textbox', { name: 'Buscar tag' });
@@ -541,24 +558,24 @@ for (const [largura, aoLado] of [[1600, true], [390, false]] as const) {
   });
 }
 
-// ---- Colunas da mesma altura sem área vazia interna (15/12), com 0, 5 e 30 tags, nas cinco resoluções do teste-guarda ----
+// ---- Colunas da mesma altura sem área vazia interna (15/12), com 0, 2, 5 e 30 tags, nas cinco resoluções do teste-guarda ----
 
 const LISTAS: Record<string, TagDaConsultoria[]> = {
   '0 tags': [],
+  '2 tags': CONSULTORIA.slice(0, 2),
   '5 tags': [...CONSULTORIA, daConsultoria(tag(9, 'Manhã'), 1)],
   '30 tags': [...CONSULTORIA, ...Array.from({ length: 26 }, (_, i) => daConsultoria(tag(30 + i, `Grupo ${i + 1}`), i))],
 };
 for (const r of RESOLUCOES) for (const [nome, tags] of Object.entries(LISTAS)) {
-  test(`${r.nome}, ${nome}: lista e painel da mesma altura, sem área vazia nos cartões`, async ({ page }) => {
+  test(`${r.nome}, ${nome}: lista e lateral com a altura do conteúdo, sem área vazia nos cartões`, async ({ page }) => {
     const e: Estado = { consultoria: [...tags], doAluno: [] };
     const { errosDaPagina } = await preparar(page, { largura: r.largura, altura: r.altura, rotas: rotasDasTags(e, alunosDaTag()) });
     await page.goto('/treinador/alunos/tags');
     const nova = page.getByRole('region', { name: 'Nova tag', exact: true });
     await expect(nova).toBeVisible();
     await expect(page.getByRole('heading', { name: `Tags da consultoria · ${tags.length}` })).toBeVisible();
-    const cl = (await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: /^Tags da consultoria/ }) }).boundingBox())!;
-    expect(Math.abs(cl.height - (await nova.boundingBox())!.height)).toBeLessThanOrEqual(1);
     expect(await medirColunasQueAcabamCedo(page)).toEqual([]);
+    expect(await medirRolagemInterna(page)).toEqual([]);
     const vazio = await maiorVazioNosCartoes(page, '[data-testid="cartao"]');
     expect(vazio.vazio, `vazio dentro de "${vazio.cartao}"`).toBeLessThan(VAZIO_MAXIMO_NO_CARTAO);
     expect(errosDaPagina).toEqual([]);
@@ -654,3 +671,118 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+// ---- Decisões de 15/12: a lista cresce e só rola passando da base; a lateral tem a altura do conteúdo ----
+
+const linhaDaTag = (page: Page, nome: string) => page.getByRole('button', { name: `Editar a tag ${nome}`, exact: true });
+const comoFuncionamNaLateral = (page: Page) => page.getByTestId('lateral-das-tags').getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Como funcionam' }) });
+const grupos = (n: number) => Array.from({ length: n }, (_, i) => daConsultoria(tag(30 + i, `Grupo ${String(i + 1).padStart(2, '0')}`), i));
+const QUARENTA = [...CONSULTORIA, ...grupos(36)];
+/** 3, 15 e 40 tags: "Retorno" é sempre a última (ordem alfabética). */
+const CASOS = { 3: CONSULTORIA.filter((t) => t.id !== PRESENCIAL.id), 15: [...CONSULTORIA, ...grupos(11)], 40: QUARENTA } as const;
+/** A caixa que rola dentro do cartão da lista (a `ScrollView`), se houver. */
+async function rolagemDaLista(page: Page) {
+  return page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: /^Tags da consultoria/ }) }).first().evaluate((cartao) => {
+    const caixa = [...cartao.querySelectorAll<HTMLElement>('div')].find((el) => /^(auto|scroll)$/.test(getComputedStyle(el).overflowY));
+    if (!caixa) return null;
+    const r = caixa.getBoundingClientRect();
+    return { rola: caixa.scrollHeight > caixa.clientHeight + 1, cabe: r.top + caixa.scrollHeight <= window.innerHeight - 36, base: r.bottom, janela: window.innerHeight, barra: caixa.getAttribute('data-rolagem-fina') };
+  });
+}
+/** O painel "Nova tag" com a altura do conteúdo: "Como aparece" junto do botão e nenhuma faixa vazia na área. */
+async function semVazioNoPainel(page: Page) {
+  const nova = page.getByRole('region', { name: 'Nova tag', exact: true });
+  const exemplo = (await nova.getByLabel(/^Na lista de alunos: /).boundingBox())!;
+  const botao = (await nova.getByRole('button', { name: 'Criar tag' }).boundingBox())!;
+  expect(botao.y - (exemplo.y + exemplo.height)).toBeLessThan(VAZIO_MAXIMO_NO_CARTAO);
+  const vazio = await maiorVazioNosCartoes(page, '[data-testid="lateral-das-tags"] [data-testid="cartao"]');
+  expect(vazio.vazio, `vazio dentro de "${vazio.cartao}"`).toBeLessThan(VAZIO_MAXIMO_NO_CARTAO);
+  expect((await medirFaixasInternas(page))?.faixas ?? []).toEqual([]);
+}
+/** Os vãos entre as seções do painel (Nome → Cor, Cor → Como aparece, Como aparece → botão) e a altura dele. */
+async function vaosDoPainel(page: Page) {
+  const nova = page.getByRole('region', { name: 'Nova tag', exact: true });
+  const caixa = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
+  const nome = await caixa(nova.getByRole('textbox', { name: 'Nome da nova tag' }));
+  const cor = await caixa(nova.getByRole('heading', { name: 'Cor da tag' }));
+  const cores = await caixa(nova.getByRole('radiogroup', { name: 'Cor da nova tag' }));
+  const como = await caixa(nova.getByRole('heading', { name: 'Como aparece' }));
+  const exemplo = await caixa(nova.getByLabel(/^Na lista de alunos: /));
+  const botao = await caixa(nova.getByRole('button', { name: 'Criar tag' }));
+  const fim = (c: { y: number; height: number }) => c.y + c.height;
+  return { vaos: [cor.y - fim(nome), como.y - fim(cores), botao.y - fim(exemplo)].map(Math.round), altura: Math.round((await caixa(nova)).height) };
+}
+
+for (const tema of ['CLARO', 'ESCURO', 'AREIA'] as const) for (const r of RESOLUCOES) {
+  test(`${r.nome} ${tema}: 3, 15 e 40 tags; a lista só rola passando da base, "Como funcionam" à vista e o painel igual`, async ({ page }) => {
+    const medidas: Awaited<ReturnType<typeof vaosDoPainel>>[] = [];
+    for (const [n, tags] of Object.entries(CASOS)) {
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      const e: Estado = { consultoria: [...tags], doAluno: [] };
+      const { errosDaPagina } = await preparar(page, { largura: r.largura, altura: r.altura, tema, rotas: rotasDasTags(e, alunosDaTag()) });
+      await page.goto('/treinador/alunos/tags');
+      await expect(page.getByRole('heading', { name: `Tags da consultoria · ${n}` })).toBeVisible();
+      // "Como funcionam" no topo da lateral, à vista sem rolar (nunca no fim da lista).
+      await expect(comoFuncionamNaLateral(page)).toBeInViewport({ ratio: 1 });
+      const rolagem = (await rolagemDaLista(page))!;
+      // Rola por dentro só se as tags não cabem até a base; rolando, vai até a base, com a barra fina do app.
+      expect(rolagem.rola, `${n} tags`).toBe(!rolagem.cabe);
+      if (n === '3') expect(rolagem.rola).toBe(false);
+      if (n === '40') expect(rolagem.rola).toBe(true);
+      if (rolagem.rola) {
+        expect(rolagem.janela - rolagem.base).toBeLessThanOrEqual(SOBRA_NA_BASE);
+        expect(rolagem.barra).toBe('tema');
+        await expect(linhaDaTag(page, 'Retorno')).not.toBeInViewport();
+      } else {
+        for (const t of tags) await expect(linhaDaTag(page, t.nome)).toBeInViewport({ ratio: 1 });
+      }
+      expect(await medirRolagemInterna(page)).toEqual([]);
+      await semVazioNoPainel(page);
+      medidas.push(await vaosDoPainel(page));
+      expect(errosDaPagina).toEqual([]);
+    }
+    // O painel não muda com o tamanho da lista: os mesmos vãos e a mesma altura nos três casos.
+    for (const m of medidas) expect(m).toEqual(medidas[0]);
+  });
+}
+
+test('tema escuro com "Barras de rolagem escuras" desligada: a barra da lista é a clara', async ({ page }) => {
+  const e: Estado = { consultoria: [...QUARENTA], doAluno: [] };
+  await preparar(page, { largura: 1366, altura: 768, tema: 'ESCURO', rotas: rotasDasTags(e, alunosDaTag()) });
+  await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO', barrasEscuras: false })), TREINADOR.id);
+  await page.goto('/treinador/alunos/tags');
+  await expect(page.getByRole('heading', { name: 'Tags da consultoria · 40' })).toBeVisible();
+  expect((await rolagemDaLista(page))?.barra).toBe('clara');
+});
+
+/** A verificação nova pega o caso antigo: a lista de altura fixa pequena (2,5 de 5 tags) acusa; a que cresce, não. */
+test('verificação "rolagem interna desnecessária": acusa a caixa pequena que rola com espaço embaixo', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const montar = (estiloDaLista: string, linhas: number) => page.setContent(`<body style="margin:0">
+    <div style="height:100vh;width:1000px;overflow-y:auto"><div style="padding:16px">
+      <div id="lista" style="width:400px;overflow-y:auto;${estiloDaLista}">${'<div style="height:52px">tag</div>'.repeat(linhas)}</div>
+    </div></div></body>`);
+  await montar('height:130px', 5);
+  const falhas = await medirRolagemInterna(page);
+  expect(falhas).toHaveLength(1);
+  expect(falhas[0]).toContain('o conteúdo caberia');
+  await montar('', 5);
+  expect(await medirRolagemInterna(page)).toEqual([]);
+  // Muitas linhas: rola, mas até a base da janela.
+  await montar('max-height:calc(100vh - 32px)', 40);
+  expect(await medirRolagemInterna(page)).toEqual([]);
+  // Muitas linhas numa altura fixa pequena: acusa (cortava havendo espaço), sem dizer que caberia.
+  await montar('max-height:460px', 40);
+  const cortada = await medirRolagemInterna(page);
+  expect(cortada).toHaveLength(1);
+  expect(cortada[0]).not.toContain('o conteúdo caberia');
+  // Um `sticky` sem a marca `data-coluna-que-gruda` continua acusando; com a marca, a caixa dentro dela passa.
+  const dentroDeSticky = (marca: string) => page.setContent(`<body style="margin:0">
+    <div style="height:100vh;width:1000px;overflow-y:auto"><div style="padding:16px">
+      <div ${marca} style="position:sticky;top:0;height:300px"><div style="width:400px;height:130px;overflow-y:auto">${'<div style="height:52px">tag</div>'.repeat(5)}</div></div>
+    </div></div></body>`);
+  await dentroDeSticky('');
+  expect(await medirRolagemInterna(page)).toHaveLength(1);
+  await dentroDeSticky('data-coluna-que-gruda');
+  expect(await medirRolagemInterna(page)).toEqual([]);
+});
