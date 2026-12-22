@@ -36,6 +36,8 @@ import { JanelaDeNovidades } from '../../novidades/JanelaDeNovidades';
 import { ItemInstalarNoMenu } from '../../pwa/CartaoInstalarPwa';
 import { ProvedorDoSino } from '../../notificacoes/ProvedorDoSino';
 import { useSinoDoPainel } from '../../notificacoes/sino';
+import { SinoDoCabecalho } from '../../notificacoes/BotaoDoSino';
+import { ContextoDoTopo } from '../../ui/Cabecalho';
 
 /**
  * Só aparecem no menu as telas que já existem (nada de recurso fingido). Menu = trabalho do dia a dia, cada coisa num lugar só
@@ -74,6 +76,8 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
  * em "Sem acesso". Só essa rota; as outras seguem na guarda. Sem tela nenhuma, fica o aviso (não há laço: o destino nunca é o Início).
  */
 const web = Platform.OS === 'web';
+/** O sino no canto de cima à direita de todo `Cabecalho` do treinador (N4, 21/12; a ficha o põe no `CabecalhoDaFicha`). */
+const SINO = <SinoDoCabecalho />;
 
 function SemInicio() {
   const {pode,funcionalidadesDoPlano,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();const caminho=usePathname();
@@ -142,8 +146,8 @@ function LayoutComMenu() {
   const naoVistas=novidades.estado?novidades.naoVistas.length:0;
   const sino=useSinoDoPainel(naoVistas,!offline);
   const comPontos=(i:ItemMenu):ItemMenu=>{
-    // O sino mora no topo do Início: o item Início leva o número das não lidas no menu aberto e o ponto nos outros modos.
-    if(i.caminho==='/treinador') return {...i,ponto:sino.total>0?true:pontoAtualizacoes?'inferior':false,contagem:{numero:sino.total,descricao:sino.total===1?'notificação não lida':'notificações não lidas'}};
+    // O sino está no topo de toda tela (N4, 21/12): o item Início não repete o número dele.
+    if(i.caminho==='/treinador') return {...i,ponto:pontoAtualizacoes?'inferior':false};
     if(i.caminho==='/treinador/atualizacoes') return {...i,ponto:pontoAtualizacoes,contagem:{numero:paraRevisar,descricao:'para revisar'}};
     if(i.caminho==='/treinador/sem-registro') return {...i,ponto:semRegistro>0,contagem:{numero:semRegistro,descricao:semRegistro===1?'aluno sem registro':'alunos sem registro'}};
     if(i.caminho==='/treinador/interessados') return {...i,ponto:pontoInteressados,contagem:{numero:inscricoesNovas,descricao:inscricoesNovas===1?'inscrição nova':'inscrições novas'}};
@@ -163,7 +167,7 @@ function LayoutComMenu() {
       <SincronizarPushDoTreinador />
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte && !dadosCobrancaPendentes ? GUIAS.treinador.passeio : []}>
         <ProvedorDeNovidades valor={novidades}>
-        <ProvedorDoSino valor={sino}>
+        <ProvedorDoSino valor={sino}><ContextoDoTopo.Provider value={SINO}>
         {dadosCobrancaPendentes ? <ModalDadosCobrancaPendentes /> : <JanelaDeNovidades key={usuario?.id ?? ''} />}
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
@@ -179,7 +183,7 @@ function LayoutComMenu() {
         </View>
         </ProvedorDaBuscaGlobal>
         </ProvedorDaUnidadeDeCarga>
-        </ProvedorDoSino>
+        </ContextoDoTopo.Provider></ProvedorDoSino>
         </ProvedorDeNovidades>
       </ProvedorDoPasseio>
     </GuardaDeSaida></GuardaDePapel></Navigator>

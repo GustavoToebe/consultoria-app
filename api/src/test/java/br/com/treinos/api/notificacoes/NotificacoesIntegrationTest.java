@@ -38,6 +38,7 @@ class NotificacoesIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private RetencaoDeNotificacoes retencao;
     @Autowired private PushService push;
     @Autowired private PlatformTransactionManager transacoes;
 
@@ -321,7 +322,7 @@ class NotificacoesIntegrationTest extends AbstractIntegrationTest {
         UUID id = idDoPlanoLiberado(aluno);
         api.post("/notificacoes/" + id + "/lida", aluno, null, 204);
         jdbc.update("update notificacao set lida_em = now() - interval '91 days' where id = ?", id);
-        new NotificacaoRepositorio(jdbc).limparLidas(RetencaoDeNotificacoes.DIAS);
+        retencao.limpar(Instant.now());
         assertThat(jdbc.queryForObject("select count(*) from notificacao where id = ?", Integer.class, id)).isZero();
     }
 }

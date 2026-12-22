@@ -36,6 +36,18 @@ class ComunicadoDaCentralTest {
     }
 
     @Test
+    void horarioAceitaInstanteComOffsetEDataPuraDeBrasilia() throws Exception {
+        var com = JSON.readTree("{\"id\":\"" + ID + "\",\"titulo\":\"t\",\"resumo\":\"r\",\"corpo\":\"c\",\"publico\":\"TODOS\","
+                + "\"urgente\":false,\"publicarEm\":\"2026-12-22T09:00:00-03:00\",\"expiraEm\":\"2026-12-27\",\"destino\":null}");
+        var c = ComunicadoDaCentral.de(com).orElseThrow();
+        assertThat(c.publicarEm()).isEqualTo(Instant.parse("2026-12-22T12:00:00Z"));
+        // Data pura no fim: vale o dia 27 inteiro em Brasília (até 0h do 28, 03:00Z).
+        assertThat(c.expiraEm()).isEqualTo(Instant.parse("2026-12-28T03:00:00Z"));
+        assertThat(ComunicadoDaCentral.horario("2026-12-22", false)).isEqualTo(Instant.parse("2026-12-22T03:00:00Z"));
+        assertThat(ComunicadoDaCentral.de(JSON.readTree(com.toString().replace("\"2026-12-27\"", "\"amanhã\""))) ).isEmpty();
+    }
+
+    @Test
     void htmlELinkForaDeHttpsDescartamOItemInteiro() throws Exception {
         assertThat(ComunicadoDaCentral.de(item("<script>x</script>", null, null))).isEmpty();
         assertThat(ComunicadoDaCentral.de(item("texto <b>negrito</b>", null, null))).isEmpty();

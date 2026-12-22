@@ -76,9 +76,10 @@ for (const largura of [390, 1280]) {
     test('o sino conta as não vistas e "Marcar todas como vistas" zera', async ({ page }) => {
       const servidor = servidorDasNovidades({ adiadoHoje: true });
       await abrir(page, largura, '/treinador/ajuda', servidor.api);
-      // A contagem mora só no sino (N4, 21/12), no cabeçalho do Início; fora dele o item Início conta. O cartão da conta não.
+      // A contagem mora só no sino (N4, 21/12), no canto de cima de toda tela do treinador; o menu e o cartão da conta não contam.
+      await expect(page.getByRole('button', { name: '4 notificações não lidas', exact: true })).toBeVisible();
       if (largura >= 1024) {
-        await expect(page.getByRole('menubar').getByRole('link', { name: 'Início, 4 notificações não lidas', exact: true })).toBeVisible();
+        await expect(page.getByRole('menubar').getByRole('link', { name: 'Início', exact: true })).toBeVisible();
         await expect(botaoDaConta(page)).toHaveAccessibleName(`Conta de ${TREINADOR.nome}`);
       }
       await page.goto('/treinador/novidades');
@@ -91,6 +92,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Você já viu todas.')).toBeVisible();
       await expect(pontos(page)).toHaveCount(0);
       await expect(bloco(page).getByText(/^\d+ não vistas?$/)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Notificações', exact: true })).toBeVisible();
       if (largura >= 1024) {
         await expect(page.getByRole('menubar').getByRole('link', { name: 'Início', exact: true })).toBeVisible();
         await expect(botaoDaConta(page)).toHaveAccessibleName(`Conta de ${TREINADOR.nome}`);

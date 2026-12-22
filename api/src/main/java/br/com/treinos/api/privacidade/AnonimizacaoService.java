@@ -249,6 +249,7 @@ public class AnonimizacaoService {
                         senhas.encode(segredoAleatorio()));
             });
             push.apagarDoUsuario(consultoriaId, aluno.getUsuarioId());
+            nativo.apagarNotificacoesDoUsuario(consultoriaId, aluno.getUsuarioId()); // o sino (V173): avisos do aluno saem junto
             // Códigos de 6 dígitos pendentes (entrar, criar senha, excluir): o usuário fica anonimizado, então o cascade do banco não roda.
             codigosDeLogin.apagarDoUsuario(aluno.getUsuarioId());
             // Posts e comentários da comunidade (autor_nome e texto) e as reações dele; as conquistas não têm texto e ficam.

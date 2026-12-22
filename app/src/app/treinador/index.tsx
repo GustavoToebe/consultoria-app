@@ -71,7 +71,6 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
-import { SinoDoCabecalho } from '../../notificacoes/BotaoDoSino';
 import { EditorDaAgenda } from '../../treinador/agenda/EditorDaAgenda';
 import { ancoraDoToque, type ItemDaAgenda } from '../../treinador/agenda/itemDaAgenda';
 import { ItemDaAgendaAberto } from '../../treinador/agenda/ItemDaAgendaAberto';
@@ -472,8 +471,6 @@ export default function InicioTreinador() {
   const motivoEditar = motivoDoEditar(semAlunos);
   const acoes = (
     <>
-      {/* O sino mora aqui em toda largura (o topo do menu não cabe um terceiro ícone); fora do Início, o item Início conta. */}
-      <SinoDoCabecalho />
       <Permitido codigo="ALUNO_ALTERAR"><Botao rotulo="Novo aluno" tipo="acao" Icone={Plus} aoTocar={() => router.push('/treinador/alunos/novo')} /></Permitido>
       {permitidos.length ? (
         <View nativeID={ID_DO_EDITAR}>

@@ -1,6 +1,6 @@
 import { Link, router, usePathname, type Href } from 'expo-router';
 import { ArrowLeft, WifiOff } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import { artigoDaTela } from '../dominio/ajudaDaTela';
@@ -81,6 +81,13 @@ interface Props {
 }
 
 /**
+ * Peça fixa no canto de cima à direita de todo `Cabecalho` da área (o sino do treinador, N4 de 21/12). Quem dá é o layout
+ * da área; fora dele (aluno, público, travas) não há nada. Fica fora das `acoes`: elas descem de linha na janela estreita e
+ * o sino continua no mesmo lugar em toda tela.
+ */
+export const ContextoDoTopo = createContext<ReactNode>(null);
+
+/**
  * Topo das telas: marca do treinador (ou título da página), selo de "sem conexão" e ações à direita. O título é o
  * único h1 da tela (a marca sem título vira o h1 nas telas públicas e do aluno).
  */
@@ -91,6 +98,7 @@ export function Cabecalho({ titulo, subtitulo, descricao, descricaoEmLista, tril
   const caminho = usePathname();
   const { confirmar, pendente } = useSaidaGuardada();
   const [balaoAberto, setBalaoAberto] = useState(false);
+  const fixo = useContext(ContextoDoTopo);
   // Medidas (só com `meio`): a linha, a peça do meio (em qualquer lugar), as ações e o título na largura natural dele (o
   // recuo da coluna do título, depois da seta e da foto, mais a linha do título, que com `meio` não estica).
   const [medidas, setMedidas] = useState({ linha: 0, meio: 0, alturaDoMeio: 0, acoes: 0, recuoDoTitulo: 0, titulo: 0 });
@@ -197,9 +205,16 @@ export function Cabecalho({ titulo, subtitulo, descricao, descricaoEmLista, tril
       ]}
     </View>
   );
-  if (!setaPequena) return linha;
+  // A peça fixa à direita, centrada na primeira linha do título; a linha (título, meio e ações) fica com o resto da largura.
+  const comFixo = fixo ? (
+    <View style={[estilos.comFixo, balaoAberto ? estilos.porCima : null]}>
+      <View style={[estilos.antesDoFixo, balaoAberto ? estilos.porCima : null]}>{linha}</View>
+      <View style={[estilos.fixo, { marginTop: (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 }]}>{fixo}</View>
+    </View>
+  ) : linha;
+  if (!setaPequena) return comFixo;
   // Trilha (com a seta) numa linha só dela, em cima; embaixo, o título com as ações centradas na primeira linha dele.
-  return <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>{linhaDaTrilha}{linha}</View>;
+  return <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>{linhaDaTrilha}{comFixo}</View>;
 }
 
 
@@ -252,4 +267,7 @@ const estilos = StyleSheet.create({
   // Linha própria embaixo do título e das ações (o `gap` da linha dá 8 px; a margem completa os 12 de antes).
   meioAbaixo: { flexBasis: '100%', flexDirection: 'row', marginTop: espaco(0.5) },
   meioMedido: { maxWidth: '100%' },
+  comFixo: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
+  antesDoFixo: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  fixo: { flexShrink: 0 },
 });
