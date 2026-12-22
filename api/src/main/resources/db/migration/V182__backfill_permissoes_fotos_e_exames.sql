@@ -1,6 +1,5 @@
 -- Permissões FOTO_HISTORICA_ALTERAR (V171, fotos antigas) e EXAME_LER/EXAME_ALTERAR (V169/V170, exames de sangue) no Treinador padrão
--- (decisão do Gustavo, 21/12). NÚMERO PROVISÓRIO: a coordenadora renumera no merge com a origin/main (a main está na V172; os PRs
--- #435 e #436 trazem a V173 a V181).
+-- (decisão do Gustavo, 21/12). Entra depois da V173 a V180 (#435 e #436) e da V183 (#443).
 -- Só o perfil padrão: o Administrador tem acesso total (não guarda linha) e os demais perfis (Nutricionista, Assistente e os
 -- personalizados) ficam de fora e ganham pelo editor de perfis. O Treinador padrão é o de id md5(consultoria || ':Treinador'), o mesmo
 -- critério da V013/V075, mesmo que tenha sido renomeado.
