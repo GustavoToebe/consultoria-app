@@ -231,6 +231,10 @@ fechado por `TREINOS_CADASTRO_ABERTO=false`: nada disto foi ligado.
   `CadastroComDadosDeCobrancaIntegrationTest` (campos ausentes, documento, formatos, opcionais, apagados na confirmação), `CepDoCadastroIntegrationTest`
   (sem login, só os quatro campos, erros, limite por IP) e o fechado em `CadastroFechadoIntegrationTest`.
 
+## 4.4. Taxas e prazos do Asaas (contrato 6.9, 21/12/2026)
+
+Leitura assinada, sem dado de cliente: `GET /integracao/v1/produtos/{produto}/taxas-asaas` (`TaxasAsaasService`, pelo `CentralClient`; só com `TREINOS_INTEGRACAO_ATIVA=true`, senão vazio). A Central é a fonte única (tabela `taxa_asaas`, editada no painel): o app não grava taxa nem prazo, só guarda a última resposta em memória por 5 min (falha, 30 s) e **nunca serve valor velho depois disso**. Valor fixo vira centavos e percentual vira milésimos de ponto (2,99% = 2990), arredondados uma vez, sem ponto flutuante; linha sem número válido é descartada, código desconhecido passa (o app escolhe o que mostra) e `prazoDias` nulo segue nulo ("—"). Central fora do ar, `401`, `403`, `5xx` ou corpo fora do contrato não lançam: a rota do app responde `200 {disponivel:false, aviso, taxas:[]}`. Rota do app: `GET /financeiro/overtraining-pay/taxas` (`FINANCEIRO_LER`, `TaxasOvertrainingPayController`), que junta o `split` (modo e bps de `direitos_locais`) para a simulação. Testes: `TaxasOvertrainingPayIntegrationTest` (Central de mentira com HMAC: valores, cache, falha, 403) e `TaxasAsaasServiceTest`.
+
 ## 5. Como ligar (lado da Central e deste app)
 
 1. **Central: cadastrar o produto** `TREINOS` com `url_base_integracao` = URL que a Central alcança. Na VPS é a **interna**,
