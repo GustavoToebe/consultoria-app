@@ -5,8 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import {
   ANILHAS_POR_SUPORTE_MAXIMO, AJUSTES_MAXIMO, APELIDO_MAXIMO, aparelhosDoExercicio, comAnilha, copiarLado, formularioDaMontagem, montagemDoFormulario,
-  NOME_DO_AJUSTE_MAXIMO, SUPORTES_MAXIMO, subtotalDoLado, suporteNovo, totalDaMontagem, type FormularioDaMontagem, type MontagemDoAparelho,
-  type SuporteDeAnilhas,
+  NOME_DO_AJUSTE_MAXIMO, perfilNovo, perfisDoFormulario, PERFIS_MAXIMO, ROTULO_DO_PERFIL_MAXIMO, SUPORTES_MAXIMO, subtotalDoLado, suporteNovo, totalDaMontagem,
+  type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from '../dominio/aparelho';
 import { ANILHAS_COMUNS } from '../dominio/cargasPossiveis';
 import { numeroParaTela } from '../dominio/formatos';
@@ -27,10 +27,12 @@ import { OutroPeso } from './conta/FolhaMinhaAcademia';
 
 const NOVO = 'novo';
 const AJUSTES_COMUNS = ['Banco', 'Encosto'] as const;
+const SEM_POSICAO = '';
 
 /**
  * "Aparelho" da série (passo 2 de `docs/planos/registro-e-acompanhamento-21-12.md`): escolher ou cadastrar o aparelho por apelido,
- * os ajustes (posição e total opcional) e, em "Anilhas por lado", os suportes de cada lado. O apelido editado renomeia o
+ * os ajustes (posição e total opcional), o seletor de resistência (só em máquina que tem) e, em "Anilhas por lado", os
+ * suportes de cada lado. O apelido editado renomeia o
  * aparelho; arquivar tira da lista (as séries já registradas guardam a cópia delas).
  */
 export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnilhas, aoUsar, aoArquivar, aoFechar }: {
@@ -41,7 +43,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
   atual: MontagemDoAparelho | null;
   /** Série em placas: só aparelho e ajustes. */
   semAnilhas: boolean;
-  aoUsar: (m: MontagemDoAparelho) => void;
+  aoUsar: (m: MontagemDoAparelho, perfis: PerfilDeResistencia[]) => void;
   aoArquivar: (aparelhoId: string) => void;
   aoFechar: () => void;
 }) {
@@ -54,7 +56,8 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
   // Arquivado abre como "novo"; o apelido igual o traz de volta (abaixo).
   const [id, setId] = useState(() => (atual && !guardado?.arquivado ? atual.aparelhoId : NOVO));
   const [idNovo] = useState(novoUid);
-  const [partida, setPartida] = useState(() => formularioDaMontagem(atual, semAnilhas));
+  const [partida, setPartida] = useState(() => formularioDaMontagem(atual, semAnilhas, guardado?.arquivado ? [] : guardado?.perfis));
+  const [editandoPosicoes, setEditandoPosicoes] = useState(false);
   const [f, setF] = useState(partida);
   const [tentou, setTentou] = useState(false);
   const alterado = JSON.stringify(f) !== JSON.stringify(partida);
@@ -64,13 +67,15 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
   const arquivado = id === NOVO ? preferencias.aparelhos.find((a) => a.arquivado && a.apelido.toLowerCase() === f.apelido.trim().toLowerCase()) : undefined;
   const idFinal = id === NOVO ? (arquivado?.id ?? idNovo) : id;
   const { montagem, erros } = montagemDoFormulario(f, idFinal);
+  const perfis = perfisDoFormulario(f);
 
   const escolher = (novo: string) => {
     const a = preferencias.aparelhos.find((x) => x.id === novo);
     // A última montagem dele neste exercício; sem ela, só os ajustes de outro exercício (as anilhas não passam).
     const deOutro = Object.values(a?.ultimas ?? {}).sort((x, y) => (x.data < y.data ? 1 : -1))[0]?.montagem;
     const daqui = a?.ultimas[exercicioId]?.montagem ?? (deOutro ? { ...deOutro, esquerdo: [], direito: [] } : null) ?? (novo === doServidor?.aparelhoId ? doServidor : null);
-    const proximo = { ...formularioDaMontagem(daqui, semAnilhas), apelido: a?.apelido ?? daqui?.apelido ?? '' };
+    const proximo = { ...formularioDaMontagem(daqui, semAnilhas, a?.perfis), apelido: a?.apelido ?? daqui?.apelido ?? '' };
+    setEditandoPosicoes(false);
     setId(novo);
     setPartida(proximo);
     setF(proximo);
@@ -78,7 +83,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
   };
   const usar = () => {
     setTentou(true);
-    if (montagem) aoUsar(montagem);
+    if (montagem) aoUsar(montagem, perfis);
   };
 
   const pesos = preferencias.academia?.anilhasKg.length ? preferencias.academia.anilhasKg : ANILHAS_COMUNS;
@@ -174,6 +179,31 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
             ))}
           </View>
         ) : null}
+      </View>
+
+      <View style={estilos.secao}>
+        <Texto variante="bloco" nivel={3}>Seletor de resistência</Texto>
+        {f.perfis.length ? null : <Texto variante="pequeno">Só em máquina com posições (came). Use a numeração ou o nome que está nela.</Texto>}
+        {perfis.length ? (
+          <ChipsDeUmaOpcao rotulo="Posição nesta série" opcoes={[...perfis.map((p) => ({ valor: p.id, rotulo: p.rotulo })), { valor: SEM_POSICAO, rotulo: 'Não informar' }]}
+            valor={f.perfilId ?? SEM_POSICAO} aoMudar={(v) => mudar({ perfilId: v === SEM_POSICAO ? null : v })} />
+        ) : null}
+        {editandoPosicoes ? f.perfis.map((p, i) => (
+          <View key={p.id} style={estilos.linha}>
+            <View style={estilos.campo}>
+              <Campo rotulo={`Nome da posição ${i + 1}`} valor={p.rotulo} maxLength={ROTULO_DO_PERFIL_MAXIMO}
+                aoMudar={(v) => mudar({ perfis: f.perfis.map((x) => (x.id === p.id ? { ...x, rotulo: v } : x)) })} />
+            </View>
+            <IconeBotao Icone={X} rotulo={`Remover a posição ${i + 1}`} aoTocar={() => mudar({ perfis: f.perfis.filter((x) => x.id !== p.id) })} />
+          </View>
+        )) : null}
+        <View style={estilos.chips}>
+          {f.perfis.length < PERFIS_MAXIMO ? (
+            <Botao rotulo="Adicionar posição" tipo="acao" tamanho="pequeno" Icone={Plus}
+              aoTocar={() => { setEditandoPosicoes(true); mudar({ perfis: [...f.perfis, perfilNovo(f.perfis, novoUid())] }); }} />
+          ) : null}
+          {f.perfis.length && !editandoPosicoes ? <Botao rotulo="Editar posições" tipo="fantasma" tamanho="pequeno" aoTocar={() => setEditandoPosicoes(true)} /> : null}
+        </View>
       </View>
 
       {semAnilhas ? null : (

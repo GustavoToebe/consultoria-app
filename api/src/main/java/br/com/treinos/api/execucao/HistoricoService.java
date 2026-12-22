@@ -104,15 +104,28 @@ public class HistoricoService {
                 nomes, comObservacao, this::lerEtapas, this::lerMontagem);
     }
 
+    /** Treinador: como {@link #progresso}; o nome da posição só com {@code ALUNO_SENSIVEL_LER}. */
+    @Transactional(readOnly = true)
+    public List<ProgressoPonto> progressoDoAluno(UUID alunoId, UUID exercicioId) {
+        return pontos(alunoId, exercicioId, AcessoAtual.pode("ALUNO_SENSIVEL_LER"));
+    }
+
     @Transactional(readOnly = true)
     public List<ProgressoPonto> progresso(UUID alunoId, UUID exercicioId) {
+        return pontos(alunoId, exercicioId, true);
+    }
+
+    private List<ProgressoPonto> pontos(UUID alunoId, UUID exercicioId, boolean comTexto) {
         exigirAluno(alunoId);
-        Map<LocalDate, ProgressoPonto> porDia = new LinkedHashMap<>();
+        // Um ponto por data e posição do seletor: cargas de posições diferentes não se comparam.
+        Map<String, ProgressoPonto> porDia = new LinkedHashMap<>();
         for (ExecucaoSerie e : execucoes
                 .findByAlunoIdAndExercicioIdAndContaNoProgressoTrueAndCargaNotNullOrderByDataAsc(alunoId, exercicioId)) {
-            ProgressoPonto atual = porDia.get(e.getData());
+            String chave = e.getData() + "|" + e.getPerfilId();
+            ProgressoPonto atual = porDia.get(chave);
             if (atual == null || e.getCarga().compareTo(atual.maiorCargaTrabalho()) > 0) {
-                porDia.put(e.getData(), new ProgressoPonto(e.getData(), e.getCarga(), e.getRepeticoes()));
+                porDia.put(chave, new ProgressoPonto(e.getData(), e.getCarga(), e.getRepeticoes(), e.getPerfilId(),
+                        comTexto ? nomeDaPosicao(lerMontagem(e.getMontagem())) : null));
             }
         }
         return new ArrayList<>(porDia.values());
@@ -152,7 +165,7 @@ public class HistoricoService {
             UltimaCarga atual = mapa.get(e.getExercicioId());
             if (atual == null || prevaleceNoMesmoDia(e, atual)) {
                 mapa.put(e.getExercicioId(), new UltimaCarga(e.getCarga(), e.getRepeticoes(), e.getData(),
-                        e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra()));
+                        e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra(), e.getPerfilId()));
             }
         }
         return mapa;
@@ -178,7 +191,7 @@ public class HistoricoService {
             UltimaCarga atual = mapa.get(e.getExercicioUid());
             if (atual == null || prevaleceNoMesmoDia(e, atual)) {
                 mapa.put(e.getExercicioUid(), new UltimaCarga(e.getCarga(), e.getRepeticoes(), e.getData(),
-                        e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra()));
+                        e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra(), e.getPerfilId()));
             }
         }
         return mapa;
@@ -234,7 +247,10 @@ public class HistoricoService {
                 : indice.nomeExercicio(exercicioUid, exercicioId);
     }
 
-    /** Etapas gravadas pelo upsert (já conferidas e em ordem); nulo = série registrada inteira. */
+    private static String nomeDaPosicao(MontagemDoAparelho m) {
+        return m == null || m.perfil() == null ? null : m.apelido() + " · Perfil " + m.perfil().rotulo();
+    }
+
     private MontagemDoAparelho lerMontagem(String montagem) {
         return montagem == null ? null : json.readValue(montagem, MontagemDoAparelho.class);
     }

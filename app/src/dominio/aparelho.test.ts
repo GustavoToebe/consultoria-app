@@ -1,6 +1,6 @@
 import {
   aparelhosDoExercicio, APARELHOS_MAXIMO, arquivarAparelho, comAnilha, lembrarMontagem, lerMontagem, montagemDaSerie, normalizarAparelhos, subtotalDoLado,
-  textoDaMontagem, totalDaMontagem, ultimaMontagemDe, formularioDaMontagem, montagemDoFormulario, suporteNovo, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas,
+  textoDaMontagem, totalDaMontagem, ultimaMontagemDe, chaveDoRecorde, comCadastro, mudancaDePosicao, perfilNovo, formularioDaMontagem, montagemDoFormulario, suporteNovo, type Aparelho, type MontagemDoAparelho, type SuporteDeAnilhas,
 } from './aparelho';
 
 const suporte = (nome: string, kg: number, quantidade = 1): SuporteDeAnilhas => ({ nome, anilhas: [{ kg, quantidade }] });
@@ -117,5 +117,47 @@ describe('aparelhos do aluno', () => {
     for (let i = 0; i <= APARELHOS_MAXIMO; i++) cheio = lembrarMontagem(cheio, 'sup', montagem({ aparelhoId: `id${i}` }), '2026-10-19', String(i).padStart(3, '0'));
     expect(cheio).toHaveLength(APARELHOS_MAXIMO);
     expect(cheio.some((a) => a.id === `id${APARELHOS_MAXIMO}`)).toBe(true);
+  });
+});
+
+describe('perfil de resistência (seletor)', () => {
+  const com = (id: string, rotulo: string) => montagem({ esquerdo: [], direito: [], perfil: { id, rotulo } });
+  const lista = (rotulo: string): Aparelho[] => [{ id: 'a1', apelido: 'Inclinado A', arquivado: false, perfis: [{ id: 'p5', rotulo }], ultimas: {} }];
+
+  it('vai no texto e na leitura; fora da regra derruba a montagem; sem posição, nada muda', () => {
+    expect(textoDaMontagem(com('p5', '5'))).toBe('Inclinado A · Banco 4/8 · Encosto 2/3 · Perfil 5');
+    expect(lerMontagem(JSON.stringify(com('p5', '5')))).toEqual(com('p5', '5'));
+    expect(lerMontagem({ ...pino, perfil: null })).toEqual(pino);
+    expect(lerMontagem(com('p5', 'x'.repeat(21)))).toBeNull();
+    expect(chaveDoRecorde('e', com('p5', '5'))).toBe('e|p5');
+    expect(chaveDoRecorde('e', pino)).toBe('e');
+  });
+
+  it('o cadastro guarda as posições; renomear muda a sugestão, não a série registrada', () => {
+    const registrada = com('p5', '5');
+    const [a] = lembrarMontagem([], 'e', registrada, '2026-10-19', 'x', [{ id: 'p5', rotulo: '5' }, { id: 'p3', rotulo: '3' }]);
+    expect(a!.perfis).toHaveLength(2);
+    expect(a!.ultimas.e!.montagem.perfil).toEqual({ id: 'p5', rotulo: '5' });
+    expect(comCadastro(registrada, lista('Alongado')).perfil?.rotulo).toBe('Alongado');
+    expect(registrada.perfil?.rotulo).toBe('5');
+    // Tirada do cadastro: não volta na sugestão.
+    expect(comCadastro(com('p9', '9'), lista('5')).perfil).toBeUndefined();
+    expect(normalizarAparelhos(lista('5'))).toEqual(lista('5'));
+  });
+
+  it('a folha abre na última posição, deixa trocar e não numera repetido', () => {
+    const f = formularioDaMontagem(com('p5', '5'), false, [{ id: 'p3', rotulo: '3' }]);
+    expect(f.perfilId).toBe('p5');
+    expect(f.perfis.map((p) => p.id)).toEqual(['p3', 'p5']);
+    expect(montagemDoFormulario({ ...f, perfilId: 'p3' }, 'a1').montagem?.perfil).toEqual({ id: 'p3', rotulo: '3' });
+    expect(montagemDoFormulario({ ...f, perfilId: null }, 'a1').montagem).not.toHaveProperty('perfil');
+    expect(perfilNovo([{ id: 'a', rotulo: '2' }], 'b')).toEqual({ id: 'b', rotulo: '3' });
+  });
+
+  it('sinaliza a mudança de posição só no mesmo aparelho', () => {
+    expect(mudancaDePosicao(com('p3', '3'), com('p5', '5'))).toBe('Posição diferente da última vez (era Perfil 5).');
+    expect(mudancaDePosicao(com('p5', '5'), com('p5', '5'))).toBeNull();
+    expect(mudancaDePosicao({ ...com('p3', '3'), aparelhoId: 'a2' }, com('p5', '5'))).toBeNull();
+    expect(mudancaDePosicao(com('p3', '3'), pino)).toBeNull();
   });
 });
