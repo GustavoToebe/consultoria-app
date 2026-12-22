@@ -6,7 +6,7 @@ import { aviso, comunicado, haMinutos, painel, servidorDoSino } from './sino-apo
 
 /**
  * Sino do aluno (N5 de `docs/planos/central-de-notificacoes-21-12.md`): no cabeçalho do Início, nas duas larguras; o painel
- * com Todas e Não lidas e "Ver histórico", que abre `/aluno/notificacoes` (sem item de menu) com "Carregar mais antigas" pelo
+ * só com os avisos (sem abas), "Só não lidas" e "Ver histórico", que abre `/aluno/notificacoes` (sem item de menu) com "Carregar mais antigas" pelo
  * cursor `antes` + `antesId`. Sem novidades (são só do treinador). Erro da API e lista vazia no histórico.
  */
 async function abrir(page: Page, largura: number, api: RespostasApi, caminho = '/aluno') {
@@ -34,11 +34,13 @@ for (const largura of [390, 1280]) {
       await page.screenshot({ path: test.info().outputPath(`sino-aluno-inicio-${largura}.png`) });
       await sino(page, '2 notificações não lidas').click();
       await expect(painel(page).getByRole('button', { name: /^Plano liberado\..*não lida$/ })).toBeVisible();
+      await expect(painel(page).getByRole('tab')).toHaveCount(0);
       await page.screenshot({ path: test.info().outputPath(`sino-aluno-painel-${largura}.png`) });
       await painel(page).getByRole('button', { name: 'Ver histórico' }).click();
 
       await expect(page).toHaveURL(/\/aluno\/notificacoes$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Notificações' })).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath(`sino-aluno-historico-topo-${largura}.png`) });
       await expect(page.getByRole('button', { name: /^Aviso antigo 28\./ })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Aviso antigo 32\./ })).toHaveCount(0);
       await page.getByRole('button', { name: 'Carregar mais antigas' }).click();

@@ -331,12 +331,12 @@ class PushDeAtencaoIntegrationTest extends AbstractIntegrationTest {
     void enfileiraSoDentroDaTransacaoDeQuemChamaEORollbackLevaOPush() throws Exception {
         registrar(admin);
         AlunoDeTeste a = aluno();
-        assertThatThrownBy(() -> push.enfileirarAtencaoAoResponsavel(consultoria, a.id()))
+        assertThatThrownBy(() -> push.enfileirarAtencaoAoResponsavel(consultoria, a.id(), UUID.randomUUID()))
                 .isInstanceOf(IllegalTransactionStateException.class);
         TransactionTemplate t = new TransactionTemplate(transacoes);
         TenantContext.executarComo(consultoria, () -> {
             t.executeWithoutResult(s -> {
-                push.enfileirarAtencaoAoResponsavel(consultoria, a.id());
+                push.enfileirarAtencaoAoResponsavel(consultoria, a.id(), UUID.randomUUID());
                 assertThat(pendentes(admin)).isEqualTo(1);
                 s.setRollbackOnly();
             });

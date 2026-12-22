@@ -2675,8 +2675,7 @@ export interface EstadoDasNovidades {
  */
 export interface ItemDoSino {
   id: string;
-  /** `NOVIDADE` nunca vem da API: é a novidade do app montada por `dominio/notificacoes.itemDaNovidade`. */
-  origem: 'NOTIFICACAO' | 'COMUNICADO' | 'NOVIDADE';
+  origem: 'NOTIFICACAO' | 'COMUNICADO';
   tipo: string;
   titulo: string;
   texto: string;
@@ -2695,7 +2694,7 @@ export interface ListaDoSino {
   novidades: EstadoDasNovidades | null;
 }
 
-/** `GET /notificacoes/contagem`: avisos e comunicados ainda não lidos (as novidades não vistas o app soma do que já tem). */
+/** `GET /notificacoes/contagem`: avisos e comunicados ainda não lidos (o número do sino; as novidades não entram). */
 export interface ContagemDoSino {
   naoLidas: number;
 }

@@ -5,7 +5,7 @@ import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, 
 /**
  * Apoio dos e2e das Novidades (`novidades.spec.ts`, a página, e `novidades-janela.spec.ts`, a janela de entrada): as
  * novidades FICTÍCIAS do build do e2e (`EXPO_PUBLIC_NOVIDADES_FICTICIAS=1`, `src/novidades/ficticias.ts`) e o estado "já vi"
- * em memória, como o servidor: `GET /novidades/estado`, `POST /novidades/vistas {ids}` e `POST /novidades/adiar` devolvem o
+ * em memória, como o servidor: `GET /novidades/estado`, `POST /novidades/vistas {ids}`, `POST /novidades/nao-vistas {ids}` e `POST /novidades/adiar` devolvem o
  * estado atualizado.
  */
 export const COM_FINANCEIRO = [...PERMISSOES_TREINADOR, 'FINANCEIRO_LER', 'AGENDA_LER'];
@@ -26,6 +26,10 @@ export function servidorDasNovidades(inicial: { vistas?: string[]; adiadoHoje?: 
       const ids = (p.corpo as { ids: string[] }).ids;
       enviadas.push(ids);
       for (const id of ids) estado.vistas.add(id);
+      return responder(route);
+    },
+    'POST /novidades/nao-vistas': (p: PedidoFalso, route: Route) => {
+      for (const id of (p.corpo as { ids: string[] }).ids) estado.vistas.delete(id);
       return responder(route);
     },
     'POST /novidades/adiar': (_p: PedidoFalso, route: Route) => {

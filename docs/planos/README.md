@@ -28,7 +28,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Água: meta definida pelo treinador, sem dieta](agua-meta-do-treinador-21-12.md) · Planejando.
 - [App do aluno: tela Acesso pausado](acesso-pausado-do-aluno-21-12.md) · Planejando.
 - [Exames de sangue](exames-de-sangue-21-12.md) · Em execução (passos 1 a 5 na branch `exames-21-12`, CI pendente; 6 bloqueado pela Central de notificações, 7 após o lançamento). Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
-- [Central de notificações](central-de-notificacoes-21-12.md) · Em andamento (PR #435). Sino do treinador e do aluno, painel, comunicados da Central e retenção de 90 dias (V173 e V174); falta o PR dos tipos novos (N7).
+- [Central de notificações](central-de-notificacoes-21-12.md) · Em andamento (PR #435). Sino do treinador e do aluno, painel, comunicados da Central e retenção de 90 dias (V173 e V174); falta o PR dos tipos novos (N7). Em 22/12, N8: "Para você" e "Novidades" separadas, no worktree `notificacoes-painel-22-12`, sem commit.
 - [Overtraining Pay: prazos e taxas](overtraining-pay-taxas-21-12.md) · Em andamento (T1 na Central, T2 a T5 feitos; publicados nos PRs #446 e #447). Folha de taxas com simulação; as taxas vêm da tabela `taxa_asaas` que já existe na Central.
 - [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Feito no código (21/12), CI e commit pendentes. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
 - [Notas para ver (painel do treinador)](notas-para-ver-21-12.md) · Em execução (Bloco 14). Ordem real pela data da nota, trecho no modal e nota inteira buscada ao pedir, cartões em grade, selo "Dor" no topo, agrupar por aluno e "marcar como vista" para a equipe toda.

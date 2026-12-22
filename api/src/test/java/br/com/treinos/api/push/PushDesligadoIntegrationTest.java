@@ -82,7 +82,7 @@ class PushDesligadoIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("insert into push_token (id, consultoria_id, usuario_id, token, plataforma) "
                 + "select ?, consultoria_id, id, ?, 'ANDROID' from usuario where id = ?::uuid", UUID.randomUUID(), token, doTreinador);
         UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class, doTreinador);
-        new TransactionTemplate(transacoes).executeWithoutResult(s -> push.enfileirarAtencaoAoResponsavel(consultoria, aluno));
+        new TransactionTemplate(transacoes).executeWithoutResult(s -> push.enfileirarAtencaoAoResponsavel(consultoria, aluno, UUID.randomUUID()));
         assertThat(jdbc.queryForObject("select count(*) from push_envio where usuario_id = ?::uuid", Integer.class, doTreinador)).isZero();
         api.delete("/eu/push-token", treinador, 204);
         assertThat(tokensDe(doTreinador)).isZero();

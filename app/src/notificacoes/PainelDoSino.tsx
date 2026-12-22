@@ -29,7 +29,7 @@ export function PainelDoSino({ historico }: { historico?: string }) {
     : historico ? <Botao rotulo="Ver histórico" tipo="secundario" aoTocar={() => irPara(historico)} /> : undefined;
   return (
     <Folha visivel lateral titulo="Notificações" aoFechar={sino.fechar} rodape={rodape}>
-      <ConteudoDoSino lista={lista} irPara={irPara} />
+      <ConteudoDoSino lista={lista} irPara={irPara} aoFecharTudo={sino.fechar} />
     </Folha>
   );
 }

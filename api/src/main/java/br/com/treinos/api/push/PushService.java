@@ -120,10 +120,12 @@ public class PushService {
      * fatos serem gravados), deixa um {@code ATUALIZACAO_ATENCAO} para o responsável do aluno, se ele é membro ativo, tem
      * {@link #PERMISSOES_DA_ATENCAO}, a preferência ligada e token. Sem responsável, ninguém; nenhum outro membro da equipe. O corpo
      * (primeiro nome do aluno, sem quantos nem o que bateu) é montado pelo job na hora do envio. Chave do push desligada: nada.
+     * O item do sino abre a própria atualização.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void enfileirarAtencaoAoResponsavel(UUID consultoriaId, UUID alunoId) {
-        responsavelDoSino(consultoriaId, alunoId).ifPresent(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.ATUALIZACAO_ATENCAO, chaveDaHora(alunoId)));
+    public void enfileirarAtencaoAoResponsavel(UUID consultoriaId, UUID alunoId, UUID atualizacaoId) {
+        responsavelDoSino(consultoriaId, alunoId).ifPresent(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.ATUALIZACAO_ATENCAO,
+                "/treinador/atualizacoes/" + atualizacaoId, chaveDaHora(alunoId)));
         responsavelQueRecebe(consultoriaId, alunoId).ifPresent(u -> repositorio.enfileirarAtencao(consultoriaId, u.getId(), alunoId));
     }
 
@@ -137,7 +139,8 @@ public class PushService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void enfileirarNotaNoTreinoAoResponsavel(UUID consultoriaId, UUID alunoId, String exercicioNome) {
-        responsavelDoSino(consultoriaId, alunoId).ifPresent(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.NOTA_NO_TREINO, chaveDaHora(alunoId)));
+        responsavelDoSino(consultoriaId, alunoId).ifPresent(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.NOTA_NO_TREINO,
+                "/treinador/alunos/" + alunoId + "?aba=acompanhamento", chaveDaHora(alunoId)));
         responsavelQueRecebe(consultoriaId, alunoId).ifPresent(u -> repositorio.enfileirarNotaNoTreino(consultoriaId, u.getId(),
                 alunoId, TipoDePush.corpoDaNota(repositorio.nomeDoAluno(consultoriaId, alunoId), exercicioNome)));
     }
@@ -160,13 +163,15 @@ public class PushService {
      * Gancho da regra "Pagamento atrasado" (V141), chamado pela rotina do financeiro na MESMA transação que grava o marco em
      * {@code aviso_de_atraso}: um {@code COBRANCA_ATRASADA} para cada membro que recebe o financeiro do aluno
      * ({@link #quemRecebeOFinanceiro}). {@code referencia} é a da cobrança e do marco (dois marcos não se juntam); {@code dias} nulo
-     * = o marco do último lembrete. O corpo leva o primeiro nome e os dias, nunca o valor. Devolve quantas linhas entraram.
+     * = o marco do último lembrete. O corpo leva o primeiro nome e os dias, nunca o valor. O item do sino abre a {@code cobrancaId} nas
+     * cobranças do aluno. Devolve quantas linhas entraram.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public int enfileirarCobrancaAtrasada(UUID consultoriaId, UUID alunoId, UUID referencia, Integer dias) {
+    public int enfileirarCobrancaAtrasada(UUID consultoriaId, UUID alunoId, UUID cobrancaId, UUID referencia, Integer dias) {
         // O sino registra para quem vê o financeiro mesmo sem push; a chave é a cobrança e o marco, então a repetição diária não duplica.
         quemRecebeOFinanceiro(consultoriaId, alunoId, false)
-                .forEach(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.COBRANCA_ATRASADA, referencia.toString()));
+                .forEach(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.COBRANCA_ATRASADA,
+                        "/treinador/financeiro?aba=cobrancas&alunoId=" + alunoId + "&cobranca=" + cobrancaId, referencia.toString()));
         List<Usuario> quem = quemRecebeOFinanceiro(consultoriaId, alunoId, true);
         if (quem.isEmpty()) {
             return 0;
@@ -183,7 +188,8 @@ public class PushService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void enfileirarAcessoPausado(UUID consultoriaId, UUID alunoId) {
         quemRecebeOFinanceiro(consultoriaId, alunoId, false)
-                .forEach(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.ACESSO_PAUSADO, chaveDaHora(alunoId)));
+                .forEach(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.ACESSO_PAUSADO,
+                        "/treinador/alunos/" + alunoId + "?aba=ficha&secao=acesso", chaveDaHora(alunoId)));
         List<Usuario> quem = quemRecebeOFinanceiro(consultoriaId, alunoId, true);
         if (!quem.isEmpty()) {
             String corpo = TipoDePush.corpoDoAcessoPausado(repositorio.nomeDoAluno(consultoriaId, alunoId));
@@ -261,8 +267,8 @@ public class PushService {
         notificacoes.registrarParaAluno(consultoriaId, alunoId, tipo.name(), tipo.titulo(), tipo.corpo(), tipo.destinoNoApp(), chaveDaHora(alunoId));
     }
 
-    private void avisarMembro(UUID consultoriaId, UUID usuarioId, TipoDePush tipo, String chave) {
-        notificacoes.registrarParaMembro(consultoriaId, usuarioId, tipo.name(), tipo.titulo(), tipo.corpo(), tipo.destinoNoApp(), chave);
+    private void avisarMembro(UUID consultoriaId, UUID usuarioId, TipoDePush tipo, String destino, String chave) {
+        notificacoes.registrarParaMembro(consultoriaId, usuarioId, tipo.name(), tipo.titulo(), tipo.corpo(), destino, chave);
     }
 
     /**
