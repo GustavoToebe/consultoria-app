@@ -210,7 +210,7 @@ Passos (cada um com "anotar"):
     - a Tag basta: os passos 1 e 2 deram certo sem API Key;
     - a API Key é obrigatória: o passo 1 ou o 2 foi recusado sem ela.
 
-    Registrar a decisão no `AGENTS.md`, no bullet da credencial da InfinitePay. Fontes: [documentação do checkout](https://www.infinitepay.io/checkout-documentacao)
+    Registrar a decisão em `docs/regras/api-pagamentos-e-financeiro.md`, no bullet da credencial da InfinitePay. Fontes: [documentação do checkout](https://www.infinitepay.io/checkout-documentacao)
     e [artigo da central de ajuda](https://ajuda.infinitepay.io/pt-BR/articles/10766888).
 
 ## Lacunas da pesquisa

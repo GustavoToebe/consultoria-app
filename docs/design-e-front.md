@@ -1492,7 +1492,7 @@ Como garantimos:
 
 ## 8. Onde ler mais
 
-- `AGENTS.md` (raiz) e `app/AGENTS.md`: todas as regras do projeto, inclusive design (seções "Design", "Níveis",
+- `AGENTS.md` (raiz), `docs/regras/` e `app/AGENTS.md`: todas as regras do projeto; o design está em `docs/regras/app-design-e-pecas.md` (seções "Design", "Níveis",
   "Tipografia", "Botões" e "Seleção").
 - `app/src/tema/tokens.ts`: as cores e medidas, com o porquê de cada uma.
 - `docs/planos/clareza-do-treinador.md`: decisões e entregas da frente de clareza (reunião de 29/10).
