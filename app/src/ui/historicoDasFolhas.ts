@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import {
@@ -176,6 +176,7 @@ function registrar(folha: Aberta) {
   abertas.push(folha);
   idAtual = idDoEstado();
   agendar();
+  avisarOuvintes();
 }
 
 function remover(id: string) {
@@ -189,6 +190,7 @@ function remover(id: string) {
   nivelAoRemover = nivelDoEstado(window.history.state);
   idAtual = idDoEstado();
   agendar();
+  avisarOuvintes();
 }
 
 /**
@@ -213,10 +215,52 @@ export function portalDaFolhaDoTopo(): PortalDaFolhaValor | undefined {
   return abertas.findLast((a) => !a.guarda)?.portal();
 }
 
-/** A Folha do topo está fechando. No celular o diálogo da guarda passa a usar a de baixo, ou a raiz. Na web não faz nada. */
+/**
+ * A Folha do topo está fechando. No celular o diálogo da guarda passa a usar a de baixo, ou a raiz. Na web não faz nada.
+ * A Folha que não fechou (perguntou "Sair sem salvar?") continua sendo a do topo: a marca sai no instante seguinte.
+ */
 export function marcarFolhaDoTopoFechando() {
   const topo = abertasNoNativo.at(-1);
-  if (topo) topo.fechando = true;
+  if (!topo) return;
+  topo.fechando = true;
+  setTimeout(() => { topo.fechando = false; avisarOuvintes(); }, 0);
+}
+
+/** Quem se desenha por cima da Folha do topo precisa saber quando ela muda (abriu, fechou, o nó do portal chegou). */
+const ouvintes = new Set<() => void>();
+const avisarOuvintes = () => ouvintes.forEach((avisar) => avisar());
+const ouvir = (avisar: () => void) => { ouvintes.add(avisar); return () => { ouvintes.delete(avisar); }; };
+const semPortal = () => undefined;
+
+/** O portal da Folha do topo, vivo: se ela fechar com a confirmação aberta, a confirmação passa para a de baixo ou para a raiz. */
+export function usePortalDaFolhaDoTopo(ativo: boolean): PortalDaFolhaValor | undefined {
+  return useSyncExternalStore(ouvir, ativo ? portalDaFolhaDoTopo : semPortal, semPortal);
+}
+
+/** Confirmações abertas (`PainelConfirmacao`), a última por cima, com o nome do portal da Folha em que estão. */
+const confirmacoes: { portal: string | undefined; cancelar: () => void }[] = [];
+
+export function useConfirmacaoPorCima(visivel: boolean, portal: string | undefined, aoCancelar: () => void) {
+  const cancelar = useRef(aoCancelar);
+  useEffect(() => { cancelar.current = aoCancelar; });
+  useEffect(() => {
+    if (!visivel) return;
+    const esta = { portal, cancelar: () => cancelar.current() };
+    confirmacoes.push(esta);
+    return () => { confirmacoes.splice(confirmacoes.indexOf(esta), 1); };
+  }, [visivel, portal]);
+}
+
+/**
+ * O voltar (do Android ou do navegador) chega à Folha, não à confirmação que está por cima dela: fecha só a confirmação e
+ * devolve `true`. Sem confirmação sobre a Folha do topo, `false` e a Folha segue o caminho dela.
+ */
+export function cancelarConfirmacaoDoTopo(): boolean {
+  const topo = confirmacoes.at(-1);
+  const folha = portalDaFolhaDoTopo();
+  if (!topo || !folha || topo.portal !== folha.nome) return false;
+  topo.cancelar();
+  return true;
 }
 
 /** Chamado pelo painel da Folha enquanto está aberto. `portal` devolve o valor atual (o elemento chega depois da montagem). */
@@ -224,12 +268,22 @@ export function useFolhaNoHistorico(aoFechar: () => void, portal: PortalDaFolhaV
   const id = useId();
   const fechar = useRef(aoFechar);
   const valorPortal = useRef(portal);
-  useEffect(() => { fechar.current = aoFechar; valorPortal.current = portal; });
+  useEffect(() => {
+    fechar.current = aoFechar;
+    if (valorPortal.current === portal) return;
+    valorPortal.current = portal;
+    avisarOuvintes();
+  });
   useEffect(() => {
     if (!web()) {
       aberturasNoNativo += 1;
       abertasNoNativo.push({ id, fechando: false, portal: () => valorPortal.current });
-      return () => { const i = abertasNoNativo.findIndex((a) => a.id === id); if (i >= 0) abertasNoNativo.splice(i, 1); };
+      avisarOuvintes();
+      return () => {
+        const i = abertasNoNativo.findIndex((a) => a.id === id);
+        if (i >= 0) abertasNoNativo.splice(i, 1);
+        avisarOuvintes();
+      };
     }
     registrar({ id, tela: idDoEstado(), fechar: () => fechar.current(), portal: () => valorPortal.current });
     return () => remover(id);

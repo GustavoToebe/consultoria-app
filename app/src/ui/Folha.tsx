@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTema } from '../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL, LINHA_DA_FAIXA, RAIO, VEU } from '../tema/tokens';
-import { marcarFolhaDoTopoFechando, useFolhaNoHistorico } from './historicoDasFolhas';
+import { cancelarConfirmacaoDoTopo, marcarFolhaDoTopoFechando, useFolhaNoHistorico } from './historicoDasFolhas';
 import { ajusteDoRodape } from './ancoraDoRodape';
 import { ComMargemDaJanela, TEXTO_NEUTRO_DA_ATUALIZACAO, useEmTroca } from './FaixaDeAtualizacao';
 import { capturaDoGatilho, useDevolverFocoNoNativo } from './focoDaFolha';
@@ -129,14 +129,16 @@ export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, chi
     marcarFolhaDoTopoFechando();
     aoFechar();
   }, [aoFechar]);
+  // O voltar com uma confirmação por cima fecha só a confirmação.
+  const voltar = useCallback(() => { if (!cancelarConfirmacaoDoTopo()) fechar(); }, [fechar]);
   // Folha aberta de dentro do painel de filtros (a lista "Situação"): o painel já escurece a tela, um segundo véu escureceria
   // duas vezes. As outras folhas aninhadas do sistema seguem como antes até haver captura de cada uma.
   const dentroDeOutra = usePortalDaFolha()?.lateral === true;
   // Na web o `onRequestClose` só vem do Esc (o `keyup` que o Modal ouve); o Esc que outra camada já tratou não fecha esta.
-  const aoPedirParaFechar = Platform.OS === 'web' ? () => { if (!escDeOutraCamada()) fechar(); } : fechar;
+  const aoPedirParaFechar = Platform.OS === 'web' ? () => { if (!escDeOutraCamada()) voltar(); } : voltar;
   return <Modal ref={semPapelNoModal} transparent visible={visivel} animationType="none" onRequestClose={aoPedirParaFechar} onDismiss={() => devolverFoco(quemAbriuRef)}>
     {/* O Modal cobre a faixa "Estamos atualizando": a folha usa a margem segura da janela inteira. */}
-    {visivel ? <ComMargemDaJanela><Painel titulo={titulo} subtitulo={subtitulo} iconeDoTitulo={iconeDoTitulo} aoFechar={fechar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} telaCheiaNaJanela={telaCheiaNaJanela} corpoQuePreenche={corpoQuePreenche} aoLado={aoLado} reservarBarra={reservarBarra} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel></ComMargemDaJanela> : null}
+    {visivel ? <ComMargemDaJanela><Painel titulo={titulo} subtitulo={subtitulo} iconeDoTitulo={iconeDoTitulo} aoFechar={fechar} aoVoltar={voltar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} telaCheiaNaJanela={telaCheiaNaJanela} corpoQuePreenche={corpoQuePreenche} aoLado={aoLado} reservarBarra={reservarBarra} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel></ComMargemDaJanela> : null}
   </Modal>;
 }
 
@@ -169,7 +171,7 @@ function devolverFoco(quemAbriuRef: RefObject<HTMLElement | null>) {
 }
 
 /** Arraste no cabeçalho para preservar a rolagem e os campos dentro do conteúdo: no PC move a folha, no celular fecha. */
-function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusDoRodape,largura:larguraPedida,acaoNoTopo,faixa,lateral:lateralPedida,detalhe,telaCheiaNoCelular,telaCheiaNaJanela,corpoQuePreenche,aoLado,reservarBarra,semVeu,quemAbriuRef}:Omit<Props,'visivel'> &{ semVeu: boolean; quemAbriuRef: RefObject<HTMLElement | null> }) {
+function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,aoVoltar,children,rodape,statusDoRodape,largura:larguraPedida,acaoNoTopo,faixa,lateral:lateralPedida,detalhe,telaCheiaNoCelular,telaCheiaNaJanela,corpoQuePreenche,aoLado,reservarBarra,semVeu,quemAbriuRef}:Omit<Props,'visivel'> &{ aoVoltar: () => void; semVeu: boolean; quemAbriuRef: RefObject<HTMLElement | null> }) {
   const { cores, bordas, preferencias } = useTema();
   const { width, height } = useWindowDimensions();
   // "Detalhes abrem" lido ao abrir (a folha "Aparência e preferências" é ela mesma um detalhe: não pula de lugar ao escolher).
@@ -207,7 +209,7 @@ function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusD
     setElementoPortal(Platform.OS === 'web' ? (no as unknown as HTMLElement | null) : null);
   }, []);
   const valorPortal = useMemo(() => ({ nome: portal, elemento: elementoPortal, lateral: !!lateral }), [portal, elementoPortal, lateral]);
-  useFolhaNoHistorico(aoFechar, valorPortal);
+  useFolhaNoHistorico(aoVoltar, valorPortal);
   useDevolverFocoNoNativo();
   const conteudo = useRef<View>(null);
   const fechar = useRef<View>(null);
