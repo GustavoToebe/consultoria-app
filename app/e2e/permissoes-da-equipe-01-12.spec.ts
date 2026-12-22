@@ -92,7 +92,9 @@ test.describe('ver abre em leitura (R1130-C26)', () => {
     await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
     // 15/12 (61a31a85b): a visualização é o editor em leitura (lista + item aberto); o item aberto tem o nome no título.
     await expect(page.getByRole('heading', { name: 'Gato-vaca', exact: true })).toBeVisible();
-    await expect(page.getByText('Faça antes do treino, sem pressa.')).toBeVisible();
+    // 14/12: as orientações ficam no "Sobre o modelo", que nasce recolhido (como no editor).
+    await page.getByRole('button', { name: 'Sobre o modelo, recolhido' }).click();
+    await expect(page.getByText('Faça antes do treino, sem pressa.', { exact: true })).toBeVisible();
     for (const nome of ['Salvar modelo', 'Aplicar ao aluno', 'Editar nome', 'Novo item', 'Nova seção']) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
     await expect(page.getByRole('textbox')).toHaveCount(0);
     expect(escritas(pedidos)).toEqual([]);

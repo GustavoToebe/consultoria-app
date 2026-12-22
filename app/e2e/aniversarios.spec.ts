@@ -294,23 +294,26 @@ for (const largura of [390, 1280]) {
       for (const [i, a] of lista.entries()) {
         const link = linhasDoBloco(page).nth(i);
         const botao = page.getByRole('button', { name: `Dar parabéns a ${a.nome} pelo WhatsApp` });
-        const [l, b, seta] = [(await link.boundingBox())!, (await botao.boundingBox())!, (await link.locator('svg').last().boundingBox())!];
-        // O botão é irmão do link (nunca dentro dele), mas fica dentro da caixa da linha: uma linha só.
-        expect(await botao.evaluate((e) => !!e.closest('a'))).toBe(false);
-        expect(b.y).toBeGreaterThanOrEqual(l.y - 1);
-        expect(b.y + b.height).toBeLessThanOrEqual(l.y + l.height + 1);
-        // Alvo de 44 no botão.
-        expect(b.height).toBeGreaterThanOrEqual(44);
-        // À direita: depois do nome, antes da seta, e a seta colada na borda direita da linha.
-        expect(b.x + b.width).toBeLessThanOrEqual(seta.x + 1);
-        expect(l.x + l.width - (seta.x + seta.width)).toBeLessThan(12);
-        const nome = (await link.getByText(a.nome, { exact: true }).boundingBox())!;
-        expect(nome.x + nome.width).toBeLessThanOrEqual(b.x + 1);
-        if (a.telefone) {
-          // Com telefone (sem o motivo embaixo), o centro do botão é o centro da linha (e o das iniciais).
-          expect(Math.abs((b.y + b.height / 2) - (l.y + l.height / 2))).toBeLessThan(2);
-          expect(Math.abs((b.y + b.height / 2) - (seta.y + seta.height / 2))).toBeLessThan(2);
-        }
+        // As caixas são lidas uma a uma: o Início ainda pode empurrar o bloco (o "Próximo passo" chega depois), então repete a medida.
+        await expect(async () => {
+          const [l, b, seta] = [(await link.boundingBox())!, (await botao.boundingBox())!, (await link.locator('svg').last().boundingBox())!];
+          // O botão é irmão do link (nunca dentro dele), mas fica dentro da caixa da linha: uma linha só.
+          expect(await botao.evaluate((e) => !!e.closest('a'))).toBe(false);
+          expect(b.y).toBeGreaterThanOrEqual(l.y - 1);
+          expect(b.y + b.height).toBeLessThanOrEqual(l.y + l.height + 1);
+          // Alvo de 44 no botão.
+          expect(b.height).toBeGreaterThanOrEqual(44);
+          // À direita: depois do nome, antes da seta, e a seta colada na borda direita da linha.
+          expect(b.x + b.width).toBeLessThanOrEqual(seta.x + 1);
+          expect(l.x + l.width - (seta.x + seta.width)).toBeLessThan(12);
+          const nome = (await link.getByText(a.nome, { exact: true }).boundingBox())!;
+          expect(nome.x + nome.width).toBeLessThanOrEqual(b.x + 1);
+          if (a.telefone) {
+            // Com telefone (sem o motivo embaixo), o centro do botão é o centro da linha (e o das iniciais).
+            expect(Math.abs((b.y + b.height / 2) - (l.y + l.height / 2))).toBeLessThan(2);
+            expect(Math.abs((b.y + b.height / 2) - (seta.y + seta.height / 2))).toBeLessThan(2);
+          }
+        }).toPass();
       }
       // O mouse em cima do botão: a linha inteira acende (o mesmo fundo atrás do nome e do botão).
       const primeiro = page.getByRole('button', { name: `Dar parabéns a ${lista[0].nome} pelo WhatsApp` });

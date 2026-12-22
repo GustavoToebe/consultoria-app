@@ -108,17 +108,23 @@ for (const largura of [360, 390]) {
   }
 }
 
-test('lista do dia: o exercício trocado mostra a "Última carga" do Hack', async ({ page }) => {
+test('lista do dia: o exercício trocado mostra a carga do Hack, nunca a do Leg press', async ({ page }) => {
   const api = await prepararAluno(page, { estado: { dias: HISTORICO() } });
   await page.goto(EXERCICIO_LEG);
   await trocarPeloNome(page, 'hack', 'Hack, Pernas');
+  const voltarALista = async () => {
+    await page.getByRole('button', { name: 'Voltar à lista do dia' }).or(page.getByRole('button', { name: 'Lista do dia', exact: true })).first().click();
+    await expect(page).toHaveURL(new RegExp(`${LISTA_DO_DIA.replace('?', '\\?')}$`));
+    await expect(page.getByText('1. Hack', { exact: true })).toBeVisible();
+  };
+  // Antes de marcar, a base é a última carga do Hack (80 kg), não a do Leg press.
+  await expect(carga(page, 1)).toHaveAttribute('placeholder', /^8\d$/);
   await fazer(page, 1, '85');
   await expect.poll(() => api.f.dias.some((d) => d.data === '2026-10-19')).toBe(true);
-  await page.getByRole('button', { name: 'Voltar à lista do dia' }).or(page.getByRole('button', { name: 'Lista do dia', exact: true })).first().click();
-  await expect(page).toHaveURL(new RegExp(`${LISTA_DO_DIA.replace('?', '\\?')}$`));
-  await expect(page.getByText('1. Hack', { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Última carga: 8\d kg$/).first()).toBeVisible();
-  await expect(page.getByText(/^Última carga: 120 kg$/)).toHaveCount(0);
+  // Com a série marcada, o cartão mostra a carga de hoje (16/12), a do Hack.
+  await voltarALista();
+  await expect(page.getByText('Carga hoje: 85 kg', { exact: true })).toBeVisible();
+  await expect(page.getByText(/(Última carga|Carga hoje): 120 kg/)).toHaveCount(0);
   expect(api.errosDaPagina).toEqual([]);
 });
 
