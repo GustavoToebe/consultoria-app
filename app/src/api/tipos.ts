@@ -1812,10 +1812,12 @@ export interface VersaoDetalhe<C> {
   conteudo: C;
 }
 
-/** `GET /atualizacoes/{id}/prescricao/{treino|dieta}`: a versão que o aluno via em `referencia` (o envio; sem envio, agora). `versao` nula = nada publicado na pasta até lá. */
+/** `GET /atualizacoes/{id}/prescricao/{treino|dieta|mobilidade}`: a versão que o aluno via em `referencia` (o envio; sem envio, agora). `versao` nula = nada publicado na pasta até lá. */
 export interface PrescricaoDaAtualizacao<C> {
   referencia: string;
   versao: VersaoDetalhe<C> | null;
+  /** A versão publicada na mesma pasta agora (só para avisar que o plano mudou depois do envio); nula = nada publicado. */
+  atual?: { planoId: string; numero: number } | null;
 }
 
 /**

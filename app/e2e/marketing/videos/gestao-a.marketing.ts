@@ -93,6 +93,7 @@ test('P09 Regras de atenção', async ({ page }) => {
       [`GET /atualizacoes/${ATUALIZACAO_CAMILA_ID}`]: { corpo: DETALHE_CAMILA },
       [`GET /atualizacoes/${ATUALIZACAO_CAMILA_ID}/prescricao/treino`]: { corpo: PRESCRICAO_TREINO_CAMILA },
       [`GET /atualizacoes/${ATUALIZACAO_CAMILA_ID}/prescricao/dieta`]: { corpo: { referencia: DETALHE_CAMILA.enviadaEm, versao: null } },
+      [`GET /atualizacoes/${ATUALIZACAO_CAMILA_ID}/prescricao/mobilidade`]: { corpo: { referencia: DETALHE_CAMILA.enviadaEm, versao: null } },
       [`GET /alunos/${ALUNO_CAMILA.id}/pesos`]: { corpo: PESOS_CAMILA },
     },
   });

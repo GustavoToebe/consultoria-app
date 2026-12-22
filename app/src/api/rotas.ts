@@ -2709,7 +2709,7 @@ export const versaoPlano = <C>(tipo: TipoPlano, id: string, numero: number) =>
 /** A versão da pasta da atualização que o aluno via no envio (revisão do treinador). */
 export const prescricaoDaAtualizacao = <C>(
   id: string,
-  tipo: "treino" | "dieta",
+  tipo: TipoPlano,
 ) =>
   requisicao<PrescricaoDaAtualizacao<C>>(
     `/atualizacoes/${seg(id)}/prescricao/${tipo}`,
