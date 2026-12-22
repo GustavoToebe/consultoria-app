@@ -73,11 +73,11 @@ test('limite de 4: o cartão conta; com 4, a foto que sobra não marca até tira
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('modelo "Com foto": o cartão mostra a foto privada e só vai se a pessoa anexar', async ({ page }) => {
+test('fundo "Com foto": o cartão mostra a foto privada e só vai se a pessoa anexar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const { envios } = await abrirTreinoConcluido(page);
   await page.getByRole('tab', { name: /: Com foto$/ }).click();
-  await expect(page.getByRole('img', { name: /^Cartão do treino/ })).toHaveAttribute('aria-label', /modelo Com foto/);
+  await expect(page.getByRole('img', { name: /^Cartão do treino/ })).toHaveAttribute('aria-label', /fundo Com foto/);
   await publicarNaComunidade(page);
   const folha = novaPublicacao(page);
   await expect(folha.getByText('0/4 fotos', { exact: true })).toBeVisible();
