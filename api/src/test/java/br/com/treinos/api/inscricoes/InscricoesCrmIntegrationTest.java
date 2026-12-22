@@ -697,6 +697,217 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
         api.get("/inscricoes/indicadores", admin, 403);
     }
 
+    @Test
+    void indicadoresComerciaisTrazemPrimeiroContatoFunilCanalResponsavelEPropostas() throws Exception {
+        String porMensagem = inscrever(corpo("Pessoa Fictícia Mensagem", "11987651101", null));
+        String porEtapa = inscrever(corpo("Pessoa Fictícia Etapa", "11987651102", null));
+        inscrever(corpo("Pessoa Fictícia Parada", "11987651103", null));
+        String manual = api.post("/inscricoes", admin, mapa("pedidoId", UUID.randomUUID().toString(),
+                "nome", "Pessoa Fictícia Manual", "whatsapp", "11987651104", "situacaoInicial", "EM_CONTATO"), 201)
+                .path("id").asString();
+        // Entradas recuadas no banco para os tempos terem valor conhecido: 2 h por mensagem e 4 h por etapa.
+        banco.update("update inscricao set criada_em = now() - interval '2 hours' where id = ?::uuid", porMensagem);
+        banco.update("update inscricao set criada_em = now() - interval '4 hours' where id = ?::uuid", porEtapa);
+        api.post("/inscricoes/" + porMensagem + "/mensagens", admin, mapa("acao", "COPIADA"), 204);
+        api.put("/inscricoes/" + porEtapa + "/etapa", admin,
+                mapa("situacao", "EM_NEGOCIACAO", "versao", versao(porEtapa)), 200);
+        api.put("/inscricoes/" + porEtapa + "/proposta", admin,
+                mapa("planoNome", "Plano Fictício", "valorCentavos", 30000, "versao", versao(porEtapa)), 200);
+        long v = api.put("/inscricoes/" + manual + "/proposta", admin,
+                mapa("planoNome", "Plano Fictício", "valorCentavos", 25000, "versao", versao(manual)), 200)
+                .path("versao").asLong();
+        api.post("/inscricoes/" + manual + "/aceitar", admin, mapa("convidar", false, "versao", v, "semCobranca", true), 200);
+
+        String periodo = "/inscricoes/indicadores?de=" + LocalDate.now(Fuso.BRASILIA).minusDays(1) + "&ate=" + hoje();
+        JsonNode ind = api.get(periodo, admin, 200);
+        assertThat(ind.path("horasAtePrimeiroContato").path("mediana").asDouble()).isEqualTo(3.0);
+        assertThat(ind.path("horasAtePrimeiroContato").path("media").asDouble()).isEqualTo(3.0);
+        JsonNode funil = ind.path("funil");
+        assertThat(List.of("novas", "emContato", "emNegociacao", "aceitas", "recusadas", "desistencias").stream()
+                .map(c -> funil.path(c).asLong()).toList()).containsExactly(2L, 0L, 1L, 1L, 0L, 0L);
+        assertThat(ind.path("porOrigemCadastro").valueStream()
+                .map(o -> o.path("origemCadastro").asString() + " " + o.path("entradas").asLong() + " " + o.path("aceites").asLong())
+                .toList()).containsExactly("LINK_PUBLICO 3 0", "MANUAL 1 1");
+        long somaDasEntradas = ind.path("porResponsavel").valueStream().mapToLong(r -> r.path("entradas").asLong()).sum();
+        assertThat(somaDasEntradas).isEqualTo(4);
+        JsonNode daEquipe = ind.path("porResponsavel").valueStream()
+                .filter(r -> usuarioId(admin).equals(r.path("responsavelId").asString(""))).findFirst().orElseThrow();
+        assertThat(daEquipe.path("responsavelNome").asString()).isEqualTo("Treinador Teste");
+        JsonNode propostas = ind.path("propostas");
+        assertThat(propostas.path("abertasCentavos").asLong()).isEqualTo(30000);
+        assertThat(propostas.path("abertasQuantidade").asLong()).isEqualTo(1);
+        assertThat(propostas.path("aceitasCentavos").asLong()).isEqualTo(25000);
+        assertThat(propostas.path("aceitasQuantidade").asLong()).isEqualTo(1);
+
+        // Outra consultoria não soma nada desta: sem base é nulo, nunca zero inventado.
+        JsonNode outra = api.get(periodo, api.novoTreinador(), 200);
+        assertThat(outra.path("horasAtePrimeiroContato").path("mediana").isNull()).isTrue();
+        assertThat(outra.path("porResponsavel").size()).isZero();
+        assertThat(outra.path("porOrigemCadastro").size()).isZero();
+        assertThat(outra.path("propostas").path("abertasCentavos").isNull()).isTrue();
+        assertThat(outra.path("propostas").path("aceitasCentavos").isNull()).isTrue();
+    }
+
+    // ---- esfriando, ordem, soma e lote (lote 3 do v2) ----
+
+    private void paradaHa(String id, int horas) {
+        banco.update("update inscricao set ultima_atividade_em = now() - make_interval(hours => ?) where id = ?::uuid", horas, id);
+    }
+
+    private void retornoEm(String id, int dias) throws Exception {
+        api.post("/inscricoes/" + id + "/retornos", admin, mapa("descricao", "Retorno fictício",
+                "data", LocalDate.now(Fuso.BRASILIA).plusDays(dias).toString()), 200);
+    }
+
+    private void etapa(String id, String situacao) throws Exception {
+        api.put("/inscricoes/" + id + "/etapa", admin, mapa("situacao", situacao, "versao", versao(id)), 200);
+    }
+
+    private List<String> ids(String consulta) throws Exception {
+        List<String> ids = new ArrayList<>();
+        api.get("/inscricoes" + consulta, admin, 200).path("itens").forEach(i -> ids.add(i.path("id").asString()));
+        return ids;
+    }
+
+    @Test
+    void esfriandoPorEtapaESemRetornoNaListaENasContagens() throws Exception {
+        String novaRecente = inscrever("Pessoa Fictícia Nova Recente");
+        String novaParada = inscrever("Pessoa Fictícia Nova Parada");
+        String contatoRecente = inscrever("Pessoa Fictícia Contato Recente");
+        String contatoParado = inscrever("Pessoa Fictícia Contato Parado");
+        String comFuturo = inscrever("Pessoa Fictícia Com Retorno Futuro");
+        String comVencido = inscrever("Pessoa Fictícia Com Retorno Vencido");
+        for (String id : List.of(contatoRecente, contatoParado, comFuturo, comVencido)) etapa(id, "EM_CONTATO");
+        retornoEm(comFuturo, 2);
+        // Um vencido junto de um de hoje: o de hoje segura.
+        retornoEm(comFuturo, -2);
+        retornoEm(comVencido, -1);
+        paradaHa(novaRecente, 23);
+        paradaHa(novaParada, 25);
+        paradaHa(contatoRecente, 71);
+        for (String id : List.of(contatoParado, comFuturo, comVencido)) paradaHa(id, 73);
+
+        assertThat(ids("?esfriando=true")).containsExactlyInAnyOrder(novaParada, contatoParado, comVencido);
+        assertThat(ids("?semRetorno=true")).containsExactlyInAnyOrder(novaRecente, novaParada, contatoRecente, contatoParado);
+        assertThat(ids("?semRetorno=true&esfriando=true")).containsExactlyInAnyOrder(novaParada, contatoParado);
+        JsonNode contagens = api.get("/inscricoes/contagens?esfriando=true", admin, 200);
+        assertThat(contagens.path("porSituacao").path("NOVA").asLong()).isEqualTo(1);
+        assertThat(contagens.path("porSituacao").path("EM_CONTATO").asLong()).isEqualTo(2);
+        api.get("/inscricoes?situacao=TODAS", admin, 200).path("itens").forEach(i -> assertThat(
+                i.path("temRetornoEmDia").asBoolean()).isEqualTo(i.path("id").asString().equals(comFuturo)));
+    }
+
+    @Test
+    void ordensDaListaEOrdemDesconhecida() throws Exception {
+        String a = inscrever("Pessoa Fictícia A");
+        String b = inscrever("Pessoa Fictícia B");
+        String c = inscrever("Pessoa Fictícia C");
+        retornoEm(a, 5);
+        retornoEm(a, 3);
+        retornoEm(c, 1);
+        paradaHa(a, 1);
+        paradaHa(b, 50);
+        paradaHa(c, 10);
+        assertThat(ids("")).containsExactly(c, b, a);
+        assertThat(ids("?ordem=FILA")).containsExactly(c, b, a);
+        assertThat(ids("?ordem=ENTRADA")).containsExactly(c, b, a);
+        assertThat(ids("?ordem=SEM_ATIVIDADE")).containsExactly(b, c, a);
+        assertThat(ids("?ordem=RETORNO")).containsExactly(c, a, b);
+        assertThat(ids("?ordem=RETORNO&tamanho=1&pagina=1")).containsExactly(a);
+        assertThat(api.get("/inscricoes?ordem=RETORNO&tamanho=1", admin, 200).path("total").asLong()).isEqualTo(3);
+        assertThat(api.get("/inscricoes?ordem=NOME", admin, 400).path("codigo").asString()).isEqualTo("FILTRO_INVALIDO");
+    }
+
+    @Test
+    void contagensSomamAsPropostasPorSituacaoComOsMesmosFiltros() throws Exception {
+        String a = inscrever("Pessoa Fictícia Soma A");
+        String b = inscrever("Pessoa Fictícia Soma B");
+        inscrever("Pessoa Fictícia Sem Proposta");
+        api.put("/inscricoes/" + a + "/proposta", admin, mapa("valorCentavos", 20000, "versao", versao(a)), 200);
+        api.put("/inscricoes/" + b + "/proposta", admin, mapa("valorCentavos", 4000, "versao", versao(b)), 200);
+
+        JsonNode soma = api.get("/inscricoes/contagens", admin, 200).path("valorPropostasPorSituacao");
+        assertThat(soma.path("NOVA").asLong()).isEqualTo(24000);
+        assertThat(soma.path("EM_CONTATO").asLong()).isZero();
+        assertThat(api.get("/inscricoes/contagens?busca=Soma A", admin, 200).path("valorPropostasPorSituacao").path("NOVA")
+                .asLong()).isEqualTo(20000);
+        assertThat(api.get("/inscricoes/contagens", api.novoTreinador(), 200).path("valorPropostasPorSituacao").path("NOVA")
+                .asLong()).isZero();
+    }
+
+    @Test
+    void loteTrocaResponsavelEEncerraTudoOuNada() throws Exception {
+        String a = inscrever("Pessoa Fictícia Lote A");
+        String b = inscrever("Pessoa Fictícia Lote B");
+        JsonNode outroTreinador = api.novoTreinador();
+        String alheia = api.post("/inscricoes", outroTreinador, manual("nome", "Pessoa Fictícia Alheia", "whatsapp",
+                "11987654321"), 201).path("id").asString();
+
+        // De outra consultoria: 404 e nada muda; responsável de fora também.
+        api.put("/inscricoes/lote/responsavel", admin, mapa("ids", List.of(a, alheia), "responsavelId", usuarioId(admin)), 404);
+        api.put("/inscricoes/lote/responsavel", admin, mapa("ids", List.of(a), "responsavelId", usuarioId(outroTreinador)), 404);
+        api.put("/inscricoes/lote/responsavel", admin, mapa("ids", List.of(a, a), "responsavelId", null), 400);
+        api.post("/inscricoes/lote/encerrar", admin, mapa("ids", List.of(a, alheia), "situacao", "RECUSADA", "motivo", "PRECO"), 404);
+        assertThat(detalhe(a).path("responsavelId").isNull()).isTrue();
+        assertThat(detalhe(a).path("situacao").asString()).isEqualTo("NOVA");
+
+        assertThat(api.put("/inscricoes/lote/responsavel", admin, mapa("ids", List.of(a, b), "responsavelId", usuarioId(admin)), 200)
+                .path("alteradas").asInt()).isEqualTo(2);
+        assertThat(api.put("/inscricoes/lote/responsavel", admin, mapa("ids", List.of(a, b), "responsavelId", usuarioId(admin)), 200)
+                .path("alteradas").asInt()).isZero();
+        assertThat(detalhe(b).path("responsavelId").asString()).isEqualTo(usuarioId(admin));
+        assertThat(tipos(detalhe(b))).contains("RESPONSAVEL");
+
+        api.post("/inscricoes/" + b + "/encerrar", admin, mapa("situacao", "DESISTIU", "motivo", "PRECO", "versao", versao(b)), 200);
+        assertThat(api.post("/inscricoes/lote/encerrar", admin, mapa("ids", List.of(a, b), "situacao", "RECUSADA",
+                "motivo", "PRECO"), 409).path("codigo").asString()).isEqualTo("INSCRICAO_ENCERRADA");
+        assertThat(detalhe(a).path("situacao").asString()).isEqualTo("NOVA");
+
+        String aceita = inscrever("Pessoa Fictícia Aceita");
+        api.post("/inscricoes/" + aceita + "/aceitar", admin, mapa("convidar", false, "versao", versao(aceita), "semCobranca", true), 200);
+        assertThat(api.post("/inscricoes/lote/encerrar", admin, mapa("ids", List.of(a, aceita), "situacao", "RECUSADA",
+                "motivo", "PRECO"), 409).path("codigo").asString()).isEqualTo("INSCRICAO_JA_ACEITA");
+        api.post("/inscricoes/lote/encerrar", admin, mapa("ids", List.of(a), "situacao", "ACEITA", "motivo", "PRECO"), 400);
+
+        assertThat(api.post("/inscricoes/lote/encerrar", admin, mapa("ids", List.of(a), "situacao", "RECUSADA",
+                "motivo", "MOMENTO", "detalhe", "Detalhe fictício"), 200).path("alteradas").asInt()).isEqualTo(1);
+        assertThat(detalhe(a).path("situacao").asString()).isEqualTo("RECUSADA");
+        assertThat(detalhe(a).path("motivoEncerramento").asString()).isEqualTo("MOMENTO");
+        assertThat(tipos(detalhe(a))).contains("ENCERRADA");
+        assertThat(banco.queryForList("select resumo from auditoria where consultoria_id = ? and acao like 'INSCRICAO\\_%\\_LOTE' "
+                + "order by acao", String.class, consultoriaDe(admin)))
+                .containsExactly("Encerrou inscrições em lote: 1.", "Trocou o responsável de inscrições em lote: 2.");
+    }
+
+    @Test
+    void loteComSoOsPropriosNaoAlcancaAceitaDeOutroResponsavel() throws Exception {
+        String aceita = inscrever("Pessoa Fictícia Aceita Alheia");
+        api.post("/inscricoes/" + aceita + "/aceitar", admin, mapa("convidar", false, "versao", versao(aceita), "semCobranca", true), 200);
+        String aberta = inscrever("Pessoa Fictícia Aberta");
+        JsonNode perfilTravado = api.post("/perfis", admin, Map.of("nome", "Lote travado fictício", "soAlunosProprios", true,
+                "permissoes", Set.of("INSCRICAO_LER", "INSCRICAO_ALTERAR", "ALUNO_LER")), 200);
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfilTravado.path("id").asString()), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+
+        api.put("/inscricoes/lote/responsavel", travado, mapa("ids", List.of(aberta, aceita), "responsavelId", usuarioId(travado)), 404);
+        assertThat(api.put("/inscricoes/lote/responsavel", travado, mapa("ids", List.of(aberta), "responsavelId",
+                usuarioId(travado)), 200).path("alteradas").asInt()).isEqualTo(1);
+        // A aceita alheia é 404 (não 409 com o aluno), também no encerrar.
+        api.post("/inscricoes/lote/encerrar", travado, mapa("ids", List.of(aberta, aceita), "situacao", "RECUSADA",
+                "motivo", "PRECO"), 404);
+
+        JsonNode soLeitura = api.post("/perfis", admin, Map.of("nome", "Lote só leitura fictício",
+                "permissoes", Set.of("INSCRICAO_LER")), 200);
+        JsonNode conviteDeLeitura = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", soLeitura.path("id").asString()), 200);
+        JsonNode leitor = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", conviteDeLeitura.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        api.put("/inscricoes/lote/responsavel", leitor, mapa("ids", List.of(aberta), "responsavelId", null), 403);
+        api.post("/inscricoes/lote/encerrar", leitor, mapa("ids", List.of(aberta), "situacao", "RECUSADA", "motivo", "PRECO"), 403);
+    }
+
     // ---- privacidade ----
 
     @Test

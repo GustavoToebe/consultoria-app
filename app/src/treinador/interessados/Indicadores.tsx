@@ -1,12 +1,13 @@
 import {
-  BadgeCheck, CalendarClock, Gift, Hourglass, Inbox, ListX, Minus, Percent, RotateCcw, Signpost, Tag, Timer, Trash2, UserCheck, Users, UserX,
+  BadgeCheck, CalendarClock, CircleDollarSign, Filter, Gift, Handshake, Hourglass, Inbox, Link2, ListX, MessageCircle, Minus, Percent,
+  RotateCcw, Signpost, Tag, Timer, Trash2, UserCheck, UserRound, Users, UserX,
 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { indicadoresInscricoes } from '../../api/rotas';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
-import { dataParaTela, SEM_DADO } from '../../dominio/formatos';
+import { centavosParaTela, dataParaTela, SEM_DADO } from '../../dominio/formatos';
 import { contagemParaTela } from '../../dominio/numeros';
 import { analisesEmUmaLinha, arranjoDosGrupos, MINIMO_DO_CARTAO, VAO_DOS_CARTOES, VAO_DOS_GRUPOS } from '../../dominio/colunasDeInteressados';
 import { COMO_CONTAMOS_INTERESSADOS, definicaoDeInteressados, type TermoDeInteressados } from '../../dominio/definicoesDeInteressados';
@@ -14,14 +15,18 @@ import { duasColunasCom } from '../../dominio/grade';
 import {
   dias,
   intervaloDoPeriodo,
+  linhasDoFunil,
+  linhasPorCadastro,
   linhasPorMotivo,
   linhasPorOrigem,
   PERIODOS_DOS_INDICADORES,
   porcentagem,
+  tempoAteContato,
   type PeriodoDosIndicadores,
 } from '../../dominio/inscricoes';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
+import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Cartao } from '../../ui/Cartao';
 import { CartaoDeIndicador, type TomDoIndicador } from '../../ui/CartaoDeIndicador';
 import { Escolha } from '../../ui/Escolha';
@@ -42,7 +47,7 @@ const LIMITES_DOS_DADOS: readonly ItemComIcone[] = [
   { icone: Trash2, texto: 'Recusadas e desistências sem atividade há mais de 180 dias são apagadas pela retenção, com o histórico delas, e saem das contas: períodos antigos mostram menos do que houve.' },
   { icone: Tag, texto: 'A origem conta como está registrada hoje: corrigir a origem de uma inscrição muda os períodos em que ela entra.' },
   { icone: CalendarClock, texto: 'As datas são as de Brasília.' },
-  { icone: Minus, texto: `"${SEM_DADO}" quer dizer sem dado (conversão sem entradas, tempo sem nenhum aceite); zero é zero de verdade.` },
+  { icone: Minus, texto: `"${SEM_DADO}" quer dizer sem dado (conversão sem entradas, tempo sem contato ou aceite, valor sem proposta); zero é zero de verdade.` },
 ];
 
 /** Ícone de cada termo no glossário (14/12); os cartões não têm ícone próprio. */
@@ -59,6 +64,12 @@ const ICONES: Record<TermoDeInteressados, MetricaDoGlossario['icone']> = {
   'Aguardando pagamento': Hourglass,
   Pagaram: BadgeCheck,
   Cortesias: Gift,
+  '1º contato': MessageCircle,
+  'Em negociação (propostas)': Handshake,
+  'Aceitas com proposta': CircleDollarSign,
+  'Funil das entradas': Filter,
+  'Por responsável': UserRound,
+  'Link público e cadastro manual': Link2,
 };
 const METRICAS: readonly MetricaDoGlossario[] = COMO_CONTAMOS_INTERESSADOS.map((d) => ({ ...d, icone: ICONES[d.termo] }));
 
@@ -67,14 +78,14 @@ const VAO_ANALISES = espaco(2);
 const COLUNAS_DAS_ANALISES = duasColunasCom(360, VAO_ANALISES);
 
 /**
- * Indicadores de conversão dos interessados: entradas, pessoas, aceites, conversão, tempo até o aceite, perdas por motivo
- * e entradas por origem, num período de datas de Brasília. Só contagens; sem dado vira "—", nunca zero inventado. Os doze
- * números em três grupos (Funil, Saídas, Pagamento; 14/12), lado a lado quando cabem (`arranjoDosGrupos`), cada cartão e
- * tabela com o ⓘ da definição do "Como contamos", que fica no fim, recolhido. O período e o intervalo efetivo andam
- * juntos; trocar o período esmaece os números até a resposta.
+ * Indicadores comerciais dos interessados num período de datas de Brasília: números em quatro grupos (Funil, Comercial,
+ * Saídas, Pagamento), lado a lado quando cabem (`arranjoDosGrupos`); funil, canal e responsável; perdas e origens. Sem dado
+ * vira "—", nunca zero inventado. O valor das propostas é o mesmo que quem tem `INSCRICAO_LER` já vê em cada inscrição. Cada
+ * cartão e tabela tem o ⓘ da definição do "Como contamos", que fica no fim, recolhido. O período e o intervalo efetivo
+ * andam juntos; trocar o período esmaece os números até a resposta.
  */
 export function Indicadores() {
-  const { fatorTexto } = useTema();
+  const { cores, fatorTexto } = useTema();
   const { largura: larguraDosGrupos, aoMedir: aoMedirGrupos } = useFaixaDeLargura();
   const [periodo, setPeriodo] = useState<PeriodoDosIndicadores>('30');
   const { de, ate } = intervaloDoPeriodo(periodo, hojeEmBrasilia());
@@ -101,6 +112,43 @@ export function Indicadores() {
           { chave: 'aceites', titulo: 'Aceites', flex: 1, alinhar: 'direita', render: (l) => <Texto numerico>{contagemParaTela(l.aceites)}</Texto> },
         ]} />
       )}
+    </Cartao>
+  ) : null;
+  const funil = ind ? (
+    <Cartao titulo="Funil das entradas do período" aoLadoDoTitulo={<Dica termo="Funil das entradas" />} style={estilos.esticado}>
+      {ind.entradas === 0 ? <Texto variante="suave">Nenhuma entrada no período.</Texto> : linhasDoFunil(ind).map((l) => (
+        <View key={l.situacao} style={estilos.etapa}>
+          <View style={estilos.etapaTexto}>
+            <Texto>{l.rotulo}</Texto>
+            <Texto numerico>{contagemParaTela(l.quantidade)} · {l.parte}</Texto>
+          </View>
+          <BarraProgresso feitas={l.quantidade} total={ind.entradas} cor={l.situacao === 'ACEITA' ? cores.sucesso : cores.textoSuave}
+            rotulo={l.rotulo} valorEmTexto={`${l.quantidade} de ${ind.entradas} (${l.parte})`} />
+        </View>
+      ))}
+    </Cartao>
+  ) : null;
+  const cadastros = ind ? (
+    <Cartao titulo="Link público e cadastro manual" aoLadoDoTitulo={<Dica termo="Link público e cadastro manual" />} style={estilos.esticado}>
+      {ind.entradas === 0 ? <Texto variante="suave">Nenhuma entrada no período.</Texto> : (
+        <Tabela rotulo="Link público e cadastro manual" larguraMinima={440} linhas={linhasPorCadastro(ind)} chave={(l) => l.rotulo} colunas={[
+          { chave: 'canal', titulo: 'Como chegou', flex: 2, principal: true, render: (l) => <Texto>{l.rotulo}</Texto> },
+          { chave: 'entradas', titulo: 'Entradas', flex: 1, alinhar: 'direita', render: (l) => <Texto numerico>{contagemParaTela(l.entradas)}</Texto> },
+          { chave: 'aceites', titulo: 'Aceites', flex: 1, alinhar: 'direita', render: (l) => <Texto numerico>{contagemParaTela(l.aceites)}</Texto> },
+          { chave: 'conversao', titulo: 'Conversão', flex: 1, alinhar: 'direita', render: (l) => <Texto numerico>{l.conversao}</Texto> },
+        ]} />
+      )}
+    </Cartao>
+  ) : null;
+  // Com uma linha só não há o que comparar.
+  const responsaveis = ind && ind.porResponsavel.length > 1 ? (
+    <Cartao titulo="Por responsável" aoLadoDoTitulo={<Dica termo="Por responsável" />} style={estilos.esticado}>
+      <Tabela rotulo="Por responsável" larguraMinima={440} linhas={ind.porResponsavel} chave={(l) => l.responsavelId ?? 'nenhum'} colunas={[
+        { chave: 'responsavel', titulo: 'Responsável', flex: 2, principal: true, render: (l) => <Texto>{l.responsavelId ? l.responsavelNome ?? SEM_DADO : 'Sem responsável'}</Texto> },
+        { chave: 'entradas', titulo: 'Entradas', flex: 1, alinhar: 'direita', render: (l) => <Texto numerico>{contagemParaTela(l.entradas)}</Texto> },
+        { chave: 'aceites', titulo: 'Aceites', flex: 1, alinhar: 'direita', render: (l) => <Texto numerico>{contagemParaTela(l.aceites)}</Texto> },
+        { chave: 'conversao', titulo: 'Conversão', flex: 1, alinhar: 'direita', render: (l) => <Texto numerico>{porcentagem(l.conversao)}</Texto> },
+      ]} />
     </Cartao>
   ) : null;
   const glossario = <GlossarioDeMetricas titulo="Como contamos" chave="interessados" metricas={METRICAS} />;
@@ -130,6 +178,15 @@ export function Indicadores() {
                 <Numero key="dias" rotulo="Dias até o aceite (mediana)" valor={ind.diasAteAceite.mediana} texto={dias(ind.diasAteAceite.mediana)} medida motivo="Sem aceites no período"
                   detalhe={`Média: ${dias(ind.diasAteAceite.media)}`} termo="Dias até o aceite" />,
               ] },
+              { titulo: 'Comercial', cartoes: [
+                <Numero key="contato" rotulo="1º contato (mediana)" valor={ind.horasAtePrimeiroContato.mediana} texto={tempoAteContato(ind.horasAtePrimeiroContato.mediana)} medida
+                  motivo="Sem contato registrado" termo="1º contato"
+                  detalhe={ind.horasAtePrimeiroContato.media === null ? undefined : `Média: ${tempoAteContato(ind.horasAtePrimeiroContato.media)}`} />,
+                <Numero key="abertas" rotulo="Em negociação (propostas)" valor={ind.propostas.abertasCentavos} texto={centavosParaTela(ind.propostas.abertasCentavos)} medida
+                  motivo="Nenhuma proposta em aberto" detalhe={propostasEmTexto(ind.propostas.abertasQuantidade, 'em aberto hoje')} termo="Em negociação (propostas)" />,
+                <Numero key="aceitas" rotulo="Aceitas com proposta" valor={ind.propostas.aceitasCentavos} texto={centavosParaTela(ind.propostas.aceitasCentavos)} medida tom="sucesso"
+                  motivo="Sem aceite com proposta" detalhe={propostasEmTexto(ind.propostas.aceitasQuantidade, 'no período')} termo="Aceitas com proposta" />,
+              ] },
               // D6: recusas e desistências neutras, para não tratar como falha.
               { titulo: 'Saídas', cartoes: [
                 <Numero key="recusadas" rotulo="Recusadas" valor={ind.recusadas} termo="Recusadas e desistências" />,
@@ -150,6 +207,7 @@ export function Indicadores() {
               da tabela). Com espaço, as duas tabelas e os limites numa linha; antes disso, as tabelas lado a lado e os limites
               embaixo. "Como contamos" sempre no fim, em faixa inteira e recolhido (14/12). */}
           <View onLayout={aoMedir} style={estilos.analises}>
+            <Grade gap={VAO_ANALISES} ultimaLinha="esticar" colunas={analisesEmUmaLinha(largura) ? () => 3 : COLUNAS_DAS_ANALISES}>{funil}{cadastros}{responsaveis}</Grade>
             {analisesEmUmaLinha(largura) ? (
               <Grade gap={VAO_ANALISES} colunas={() => 3}>{perdas}{origens}{limites}</Grade>
             ) : (
@@ -178,6 +236,9 @@ function Numero({ rotulo, valor, texto, tom = 'neutro', medida, detalhe, motivo,
     ajuda={definicaoDeInteressados(termo)} />;
 }
 
+const propostasEmTexto = (quantidade: number, quando: string) =>
+  quantidade === 0 ? undefined : `${quantidade} ${quantidade === 1 ? 'proposta' : 'propostas'} ${quando}`;
+
 /** ⓘ de uma tabela, com a definição do "Como contamos". */
 function Dica({ termo }: { termo: TermoDeInteressados }) {
   return <DicaDaMetrica termo={termo} texto={definicaoDeInteressados(termo)} />;
@@ -197,7 +258,7 @@ interface GrupoDeIndicadores {
 }
 
 /**
- * Os três grupos com o título pequeno (h3) em cima. `umaLinha`/`duasLinhas`: grupos da mesma linha lado a lado, cada um com
+ * Os grupos com o título pequeno (h3) em cima. `umaLinha`/`duasLinhas`/`tresLinhas`: grupos da mesma linha lado a lado, cada um com
  * a largura de `larguraDoGrupo` (todo cartão da linha com a mesma largura) e esticados na altura (todos com a mesma altura);
  * `empilhado`: cada grupo na sua `GradeDeIndicadores` (linhas equilibradas, sem buraco). Antes da medida, empilhado.
  */
@@ -216,7 +277,10 @@ function GruposDeIndicadores({ grupos, largura, fatorTexto }: { grupos: GrupoDeI
       </View>
     );
   }
-  const linhas = arranjo === 'umaLinha' ? [grupos] : [grupos.slice(0, 1), grupos.slice(1)];
+  // Ordem dos grupos: Funil, Comercial, Saídas, Pagamento.
+  const linhas = arranjo === 'umaLinha' ? [grupos]
+    : arranjo === 'duasLinhas' ? [grupos.slice(0, 2), grupos.slice(2)]
+      : [grupos.slice(0, 1), grupos.slice(1, 2), grupos.slice(2)];
   return (
     <View style={estilos.grupos}>
       {linhas.map((linha, i) => (
@@ -249,4 +313,6 @@ const estilos = StyleSheet.create({
   analises: { gap: espaco(3) },
   esticado: { flexGrow: 1 },
   textoCorrido: { maxWidth: LARGURA_TEXTO_CORRIDO },
+  etapa: { gap: espaco(0.5) },
+  etapaTexto: { flexDirection: 'row', justifyContent: 'space-between', gap: espaco(1) },
 });
