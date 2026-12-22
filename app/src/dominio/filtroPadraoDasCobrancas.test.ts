@@ -1,9 +1,9 @@
-import { atalhoDasSituacoes } from './atalhosDeCobrancas';
+import { atalhoDasSituacoes, comOAtalho } from './atalhosDeCobrancas';
 import {
-  mesesDoFiltro, enderecoDasCobrancas, filtroPadraoDasCobrancas, filtrosDaAbaDeCobrancas, temChaveDasCobrancas,
+  enderecoDasCobrancas, filtroPadraoDasCobrancas, filtrosDaAbaDeCobrancas, mesesDoFiltro, mesVizinho, rotuloDoVencimento, temChaveDasCobrancas,
 } from './filtroPadraoDasCobrancas';
 import {
-  chipsDasCobrancas, cobrancasParaApi, descricaoDasCobrancas, lerCobrancasDoEndereco, limpoDasCobrancas, SEM_FILTROS_DE_COBRANCAS,
+  chipsDasCobrancas, cobrancasParaApi, comOVencimento, descricaoDasCobrancas, lerCobrancasDoEndereco, limpoDasCobrancas, SEM_FILTROS_DE_COBRANCAS,
   semOFiltroDeCobrancas, textoDasSituacoes,
 } from './filtrosDoFinanceiro';
 
@@ -22,7 +22,7 @@ describe('filtro padrão das cobranças', () => {
     expect(f).toEqual(filtroPadraoDasCobrancas(HOJE));
     expect(f.mesVencimento).toBe('2026-11');
     expect(cobrancasParaApi(f, HOJE)).toMatchObject({ situacoes: ['A_VENCER', 'VENCIDA'], de: '2026-11-01', ate: '2026-11-30' });
-    expect(chipsDasCobrancas(f, HOJE).map((c) => c.texto)).toEqual(['Situação: A vencer, Vencidas', 'Mês de vencimento: 11/2026']);
+    expect(chipsDasCobrancas(f)).toEqual([]);
     expect(descricaoDasCobrancas(f, HOJE, 2)).toBe('A vencer, Vencidas, mês de vencimento 11/2026: 2 cobranças, por vencimento. Toque na linha para abrir.');
     // Fevereiro de ano bissexto e virada do ano.
     expect(cobrancasParaApi(filtroPadraoDasCobrancas('2028-02-10'), '2028-02-10')).toMatchObject({ de: '2028-02-01', ate: '2028-02-29' });
@@ -42,12 +42,14 @@ describe('filtro padrão das cobranças', () => {
     expect(temChaveDasCobrancas({})).toBe(false);
   });
 
-  it('tirar todos grava filtro=nenhum, e o recarregar continua sem filtro', () => {
-    const tudoFora = limpoDasCobrancas(filtroPadraoDasCobrancas(HOJE));
+  it('"Todas" em todos os meses grava filtro=nenhum, e o recarregar continua sem filtro', () => {
+    // "Limpar filtros" não mexe no padrão: o mês e o segmento são do topo.
+    expect(limpoDasCobrancas(filtroPadraoDasCobrancas(HOJE))).toEqual(filtroPadraoDasCobrancas(HOJE));
+    const tudoFora = comOVencimento(comOAtalho(filtroPadraoDasCobrancas(HOJE), 'TODAS'), null);
     expect(enderecoDasCobrancas(tudoFora)).toEqual({ filtro: 'nenhum' });
     expect(filtrosDaAbaDeCobrancas(enderecoDasCobrancas(tudoFora), HOJE)).toEqual(SEM_FILTROS_DE_COBRANCAS);
     // Tirar só um mantém o outro no endereço, e a marca não vai junto.
-    const semMes = semOFiltroDeCobrancas(filtroPadraoDasCobrancas(HOJE), 'mesVencimento');
+    const semMes = comOVencimento(filtroPadraoDasCobrancas(HOJE), null);
     expect(enderecoDasCobrancas(semMes)).toEqual({ situacao: 'A_VENCER,VENCIDA' });
     expect(filtrosDaAbaDeCobrancas(enderecoDasCobrancas(semMes), HOJE)).toEqual(semMes);
     const semSituacao = semOFiltroDeCobrancas(filtroPadraoDasCobrancas(HOJE), 'situacao');
@@ -61,15 +63,25 @@ describe('filtro padrão das cobranças', () => {
     expect(lerCobrancasDoEndereco({ mesVencimento: '2026-10', de: '2026-10-05' }).mesVencimento).toBeNull();
   });
 
-  it('os meses do painel: o mês seguinte, o atual e 11 anteriores, em MM/AAAA; a escolhida de fora entra no fim', () => {
+  it('os meses da lista: o mês seguinte, o atual e 11 anteriores, por extenso; o escolhido de fora entra no lugar dele', () => {
     const meses = mesesDoFiltro('2026-01-15');
     expect(meses).toHaveLength(13);
     expect(meses.slice(0, 3)).toEqual([
-      { valor: '2026-02', rotulo: '02/2026' }, { valor: '2026-01', rotulo: '01/2026' }, { valor: '2025-12', rotulo: '12/2025' },
+      { valor: '2026-02', rotulo: 'Fevereiro 2026' }, { valor: '2026-01', rotulo: 'Janeiro 2026' }, { valor: '2025-12', rotulo: 'Dezembro 2025' },
     ]);
     expect(meses.at(-1)?.valor).toBe('2025-02');
-    expect(mesesDoFiltro('2026-01-15', '2024-05').at(-1)).toEqual({ valor: '2024-05', rotulo: '05/2024' });
+    expect(mesesDoFiltro('2026-01-15', '2024-05').at(-1)).toEqual({ valor: '2024-05', rotulo: 'Maio 2024' });
+    expect(mesesDoFiltro('2026-01-15', '2027-03')[0].valor).toBe('2027-03');
     expect(mesesDoFiltro('2026-01-15', '2026-01')).toHaveLength(13);
+  });
+
+  it('as setas viram o ano e o seletor diz o vencimento em vigor', () => {
+    expect([mesVizinho('2026-12', 1), mesVizinho('2026-01', -1)]).toEqual(['2027-01', '2025-12']);
+    const f = filtroPadraoDasCobrancas(HOJE);
+    expect(rotuloDoVencimento(f)).toBe('Novembro 2026');
+    expect(rotuloDoVencimento(comOVencimento(f, null))).toBe('Todos os meses');
+    expect(rotuloDoVencimento(comOVencimento(f, { proximos7Dias: true }))).toBe('Próximos 7 dias');
+    expect(rotuloDoVencimento(comOVencimento(f, { periodo: { de: '2026-11-01', ate: '2026-11-15' } }))).toBe('01/11/2026 a 15/11/2026');
   });
 });
 

@@ -613,7 +613,7 @@ export function resumoDoModoProcessamento(modo?: ModoProcessamentoResumo | null)
 export const lidoSemIa = (modo?: ModoProcessamentoResumo | null): boolean => !!modo && (modo.fallbackParaRegras || modo.modoEfetivo === 'REGRAS');
 
 export const DICA_DE_TREINO_DESMONTADO =
-  'Se o treino veio desmontado, copie o texto do PDF e cole em "Colar treino (Docs / PDF)", no editor do modelo de treino.';
+  'Se o treino veio desmontado, copie o texto do PDF e cole em "Trazer pronto", no editor do modelo de treino.';
 
 /**
  * Diagnóstico legível da cobertura de leitura de um arquivo (páginas lidas vs. sem texto / truncamento). Lido pela imagem

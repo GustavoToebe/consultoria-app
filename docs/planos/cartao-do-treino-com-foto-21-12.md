@@ -24,8 +24,9 @@ Na tela "Mandou bem!", o aluno põe uma foto dele (a do espelho, por exemplo) de
 | D5 | Abertura | O cartão continua abrindo num modelo sem foto; escolher uma foto pelo botão leva ao "Foto com exercícios" | Gustavo, 21/12 (aprovou o plano) |
 | D6 | Outras pessoas na foto | Oferecer o "Cobrir área" que já existe; nada automático | Gustavo, 21/12 (aprovou o plano) |
 | D7 | Câmera no navegador | O botão "Câmera" aparece também na web do celular e do tablet (`aluno/cartao/aparelhoComCamera`, abre com `capture`); no computador, não | Gustavo, 21/12 |
+| D8 | Layouts do cartão (substitui D2 e o "Desenho" abaixo) | Quatro, copiados da referência aprovada: Clássico, Lista do treino, Melhores séries e Semana; a cor ou a foto de fundo é escolha à parte; último layout lembrado no aparelho | Gustavo, 21/12 |
 
-## Desenho (9:16, 1080 × 1920)
+## Desenho antigo (9:16, 1080 × 1920; valeu até os quatro layouts)
 - Topo em 190: logo de 144 e nome. A faixa de cima fica livre para o cabeçalho do Instagram.
 - Foto cobrindo o cartão, com degradê forte só no topo e no bloco de baixo; o meio fica claro para a pessoa aparecer.
 - "Foto com exercícios": o bloco começa perto de 1020 (rótulo, título 96, subtítulo), lista compacta a partir de 1256
@@ -51,6 +52,8 @@ então deve ir por OTA (conferir a `Runtime version` antes de publicar).
   (`cartaoComFoto`); trocar as comparações `modelo === 'foto'` por uma função só. — no PR desta branch
 - [x] 6. Texto da tela, Ajuda, guias em PDF e `AGENTS.md`. Sem novidade do painel: 2 pontos na regra (só `app/src`). — no PR desta branch
 - [x] 7. E2e no `aluno-comemoracao-e-cartao.spec.ts` (escolher, ajustar, cobrir, trocar, tirar, PNG baixado; 390 e 1280). — no PR desta branch
+- [x] 7b. Quatro layouts (D8): `dominio/layoutsDoCartao.ts`, `aluno/CartaoDoTreino.tsx`, `aluno/cartao/blocosDoCartao.tsx` e `EscolhaDeLayout.tsx`;
+  jest e e2e `aluno-comemoracao-e-cartao` (imagem baixada igual à prévia). — branch `cartoes-layouts-21-12`
 - [ ] 8. Teste num Android e num iPhone: PNG do "Baixar" e do Stories com foto grande (`toDataURL`), câmera e "Ajustar". — commit/run: —
 - [ ] 9. OTA para o app instalado (`eas update`, canal `preview` e depois `production`; login do EAS é do Gustavo). — commit/run: —
 
@@ -59,7 +62,8 @@ então deve ir por OTA (conferir a `Runtime version` antes de publicar).
 - Recortar a pessoa do fundo, filtros e desfoque automático de rostos.
 
 ## O que ficou para trás
+- Na referência a logo fica a 24 do topo (72 px em 1080), então o cabeçalho do Instagram volta a cobri-la no Stories. Descer é mudar
+  `TOPO` em `aluno/CartaoDoTreino.tsx`; falta o Gustavo decidir.
 - O "Ajustar" recorta para o formato aberto; no outro formato vale o centro desse recorte (dá para ajustar de novo).
-- Com a logo mais baixa, a "Lista de exercícios" do Stories com 8 exercícios ou mais mostra um a menos antes do "+ N".
 - Os textos de permissão de câmera e galeria do `app.json` só citam atualização e treino: mudar pede APK novo (muda o fingerprint).
 - `e2e/bom-trabalho.spec.ts` (390 e 1280) já falha na `main`: espera "Duração: 45 min" e a tela mostra "—".

@@ -6,12 +6,14 @@ import type { VariacaoDaDieta } from '../../api/tipos';
 import { textoDosDiasCurtos } from '../../dominio/variacoesDaDieta';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
-import { AlcaDeArraste, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { ChipArrastavel } from '../../ui/ChipArrastavel';
 import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { AbasDasOpcoes } from '../../ui/MarcadorDeOpcao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { acaoMoverPara } from '../acoesDeMover';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 
 interface Props {
@@ -24,7 +26,7 @@ interface Props {
   aoCriar?: () => void;
   /** Motivo do "+ Nova variação" travado (no limite); `null` = liberado. */
   motivoDoCriar: string | null;
-  /** Reordenar (21/12): a alça na aba aberta e o ⋯ dela, para o teclado. Sem ele, a ordem fica. */
+  /** Reordenar (21/12): a alça em cada aba e o ⋯ da aberta. Sem ele, a ordem fica. */
   aoMover?: (de: number, para: number) => void;
 }
 
@@ -37,19 +39,15 @@ export function AbasDeVariacao({ variacoes, aberta, comProblema, nomeDe, aoAbrir
   const { cores } = useTema();
   const reordena = !!aoMover && variacoes.length > 1;
   const arraste = useArrasteDaLista({ total: reordena ? variacoes.length : 0, eixo: 'horizontal', folga: 0, aoSoltar: (de, para) => aoMover?.(de, para) });
-  // Faixa estreita (celular): sem a alça, como nas opções da refeição; fica o ⋯.
-  const [largura, setLargura] = useState(0);
   const [menu, setMenu] = useState(false);
   const indice = variacoes.findIndex((v) => v.uid === aberta);
   const atual = variacoes[indice];
   return (
-    <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+    <View>
     <AbasDasOpcoes rotulo="Variações da dieta" aberta={aberta} aoAbrir={aoAbrir}
       depois={aoCriar ? <NovaVariacao aoTocar={aoCriar} motivo={motivoDoCriar} /> : undefined}
-      acaoDaAberta={reordena && atual ? <IconeBotao compacto Icone={Ellipsis} rotulo={`Mais ações da variação ${nomeDe(atual)}`} aoTocar={() => setMenu(true)} /> : undefined}
-      envolver={arraste.ativo && largura >= FAIXA_ESTREITA ? (aba, uid, i) => (
-        <ItemArrastavel arraste={arraste} indice={i} style={estilos.comAlca}>{uid === aberta ? <AlcaDeArraste arraste={arraste} indice={i} /> : null}{aba}</ItemArrastavel>
-      ) : undefined}
+      acaoDaAberta={reordena && atual ? arraste.de !== null ? <View /> : <IconeBotao compacto Icone={Ellipsis} rotulo={`Mais ações da variação ${nomeDe(atual)}`} aoTocar={() => setMenu(true)} /> : undefined}
+      envolver={arraste.ativo ? (aba, valor, i) => <ChipArrastavel arraste={arraste} indice={i} aberta={valor === aberta}>{aba}</ChipArrastavel> : undefined}
       abas={variacoes.map((v, i) => {
         const erro = comProblema.has(v.uid);
         const dias = textoDosDiasCurtos(v.dias);
@@ -68,6 +66,7 @@ export function AbasDeVariacao({ variacoes, aberta, comProblema, nomeDe, aoAbrir
             Icone: ArrowLeft, desabilitado: indice === 0, aoTocar: () => aoMover?.(indice, indice - 1) },
           { rotulo: 'Mover para a direita', detalhe: indice === variacoes.length - 1 ? 'Já é a última.' : `Passa para a posição ${indice + 2}.`,
             Icone: ArrowRight, desabilitado: indice === variacoes.length - 1, aoTocar: () => aoMover?.(indice, indice + 1) },
+          acaoMoverPara({ posicao: indice, total: variacoes.length, aoMoverPara: (para) => arraste.moverPara(indice, para), nomes: variacoes.map(nomeDe) }),
         ]} />
       ) : null}
     </View>
@@ -90,11 +89,7 @@ function NovaVariacao({ aoTocar, motivo }: { aoTocar: () => void; motivo: string
   );
 }
 
-/** Abaixo desta largura a alça sai (a mesma medida das opções da refeição). */
-const FAIXA_ESTREITA = 480;
-
 const estilos = StyleSheet.create({
-  comAlca: { flexDirection: 'row', alignItems: 'center' },
   nova: {
     flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE,
     paddingHorizontal: espaco(1.5), borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO_CONTROLE, marginBottom: espaco(0.5),

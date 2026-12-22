@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronDown, ChevronUp, Ellipsis, GripVertical, PencilLine, Plus, RotateCcw, Ruler, Trash2, TriangleAlert, X } from 'lucide-react-native';
+import { ArrowLeftRight, ChevronDown, ChevronUp, Ellipsis, PencilLine, Plus, RotateCcw, Ruler, Trash2, TriangleAlert, X } from 'lucide-react-native';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -11,7 +11,7 @@ import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import { comNomeDeExibicao, nomeDaBiblioteca, nomeFoiAlterado } from '../../dominio/nomeDoAlimento';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
-import { type ArrasteDoItem, ItemArrastavel, LARGURA_DA_ALCA } from '../../ui/ArrasteDaLista';
+import { type ArrasteDaLista, ItemArrastavel, LARGURA_DA_ALCA } from '../../ui/ArrasteDaLista';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
@@ -65,9 +65,11 @@ interface Props {
   aoTrocar?: () => void;
   /** Alimentos da biblioteca para escolher substitutos (D3); sem ela, a linha dos substitutos não oferece "Adicionar". */
   biblioteca?: Alimento[];
-  /** A alça de arrastar (ou a desativada, com um item só), fora do botão da linha. */
+  /** O nome de cada alimento da opção, na ordem (o "Mover para…"). */
+  nomes: readonly string[];
+  /** A alça de arrastar (nada com um item só), fora do botão da linha. */
   alca: ReactNode;
-  arraste: ArrasteDoItem<number>;
+  arraste: ArrasteDaLista;
   /** O nó do botão da linha, para as setas, o Home e o End moverem o foco entre os alimentos e o "Fechar edição" devolvê-lo. */
   registrar: (no: View | null) => void;
   /** `onKeyDown` da linha na web (setas, Home e End). */
@@ -160,7 +162,8 @@ export function LinhaDoAlimento(p: Props) {
     ? { rotulo: 'Restaurar nome da biblioteca', detalhe: `Volta para "${original}".`, Icone: RotateCcw, aoTocar: () => (p.aoRenomear ?? p.aoMudar)(comNomeDeExibicao(item, original)) }
     : null;
   const excluir: AcaoDoMenu = { rotulo: 'Excluir alimento', detalhe: 'Dá para desfazer logo depois.', Icone: Trash2, perigo: true, aoTocar: p.aoRemover };
-  const acoesDoMenu = [renomear, restaurar, ...acoesDeMover({ nome, posicao: p.posicao, total: p.total, aoMover: p.aoMover }), excluir]
+  const acoesDoMenu = [renomear, restaurar, ...acoesDeMover({ nome, posicao: p.posicao, total: p.total, aoMover: p.aoMover,
+    aoMoverPara: (para) => p.arraste.moverPara(p.posicao, para), nomes: p.nomes }), excluir]
     .filter((a): a is AcaoDoMenu => a !== null);
   // O leitor ouve a linha numa frase só (o que se vê dentro do botão não é lido de novo).
   const rotuloDaLinha = [
@@ -478,16 +481,6 @@ function Grupo({ nome, children }: { nome: string; children: ReactNode }) {
 /** O nome estica a partir do mínimo dele; as outras colunas têm a largura da conta (as mesmas no cabeçalho, nas linhas e no total). */
 export const estiloDaColuna = (c: ColunaDoItem, larguras: LargurasDasColunas) => (c.chave === 'nome' ? [estilos.colunaDoNome, { minWidth: c.largura }] : { width: larguras[c.chave] ?? c.largura });
 
-/** A alça com um item só: o mesmo ícone, apagado e sem gesto (não há para onde arrastar), no mesmo lugar da de verdade. */
-export function AlcaDesativada() {
-  const { cores } = useTema();
-  return (
-    <View aria-hidden style={estilos.alcaDesativada}>
-      <GripVertical size={18} color={cores.borda} strokeWidth={2} />
-    </View>
-  );
-}
-
 /**
  * "Trocar" do item da biblioteca, no cabeçalho do alimento aberto ao lado do nome (o nome acessível é "Trocar alimento: X"): compacto e secundário neutro (`superficie2`, contorno `borda` / `bordaCampo`
  * ao passar o mouse, rótulo e ícone `texto`), para não multiplicar a cor de ação. O desenho tem 32 px e o alvo, 44.
@@ -599,7 +592,6 @@ const estilos = StyleSheet.create({
   numeroDaQuantidade: { width: 104 },
   // Mesma altura do campo da quantidade ao lado (a lista suspensa tem 52 de mínimo), como o RIR na série.
   unidade: { width: 104, minHeight: 44 },
-  alcaDesativada: { width: LARGURA_DA_ALCA, minHeight: ALVO_TOQUE, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   alvoDoTrocar: { minHeight: ALVO_TOQUE, justifyContent: 'center', alignSelf: 'flex-start', borderRadius: RAIO_CONTROLE },
   desenhoDoTrocar: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: espaco(1.25), borderWidth: 1, borderRadius: RAIO_CONTROLE },
   textoDoTrocar: { fontFamily: fontes.semi, fontSize: 13, lineHeight: 18 },

@@ -89,19 +89,19 @@ for (const { largura, altura, tema } of CASOS) {
     expect(api.naoTratadas).toEqual([]);
   });
 
-  test(`colar treino: ação e motivo inteiros no rodapé (${largura}x${altura}, ${tema.toLowerCase()})`, async ({ page }, testInfo) => {
+  test(`trazer pronto: ação e motivo inteiros no rodapé (${largura}x${altura}, ${tema.toLowerCase()})`, async ({ page }, testInfo) => {
     const plano = receita(ID_PLANO, 'PLANO_TREINO', 'Semana fictícia', {
       objetivo: null, orientacoes: null, sessoes: [],
       metodologia: { id: null, nome: 'Metodologia fictícia', configuracao: structuredClone(CONFIGURACAO_PADRAO) },
     });
     const api = await abrirModelo(page, largura, altura, tema, plano);
-    await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
-    const dialogo = page.getByRole('dialog', { name: 'Colar treino (Docs / PDF)' });
-    await expect(dialogo.getByText('Cole o texto do treino primeiro.', { exact: true })).toBeVisible();
-    const motivo = await caixaDoTexto(page, 'Cole o texto do treino primeiro.');
-    const trazer = (await dialogo.getByRole('button', { name: 'Trazer para o editor', exact: true }).boundingBox())!;
+    await page.getByRole('button', { name: 'Trazer pronto', exact: true }).first().click();
+    const dialogo = page.getByRole('dialog', { name: 'Trazer treino pronto' });
+    await expect(dialogo.getByText('Cole o texto primeiro.', { exact: true })).toBeVisible();
+    const motivo = await caixaDoTexto(page, 'Cole o texto primeiro.');
+    const trazer = (await dialogo.getByRole('button', { name: 'Conferir', exact: true }).boundingBox())!;
     const cancelar = (await dialogo.getByRole('button', { name: 'Cancelar', exact: true }).boundingBox())!;
-    // O motivo é do "Trazer": colado nele e com o dobro do vão até o vizinho (no celular, o Cancelar embaixo).
+    // O motivo é do "Conferir": colado nele e com o dobro do vão até o vizinho (no celular, o Cancelar embaixo).
     if (largura < 768) expect(motivo.y - (trazer.y + trazer.height)).toBeLessThanOrEqual((cancelar.y - (motivo.y + motivo.height)) / 2 + 0.5);
     else expect(Math.abs(motivo.x + motivo.width - (trazer.x + trazer.width))).toBeLessThanOrEqual(1);
     expect(await rodapeInteiro(page)).toBe(true);

@@ -261,7 +261,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
     test('Cobranças: busca pelo aluno, várias situações, plano e forma; o aluno vem do endereço e "Ver cobranças de todos os alunos" o tira', async ({ page }) => {
       await fixarHoje(page);
       const PLANO = 'b0000000-0000-4000-8000-0000000000f1';
-      const paga = { ...COBRANCA_ATRASADA, id: 'c0000000-0000-4000-8000-0000000000a9', alunoNome: 'Bruno Exemplo', situacao: 'PAGA' as const,
+      const paga = { ...COBRANCA_ATRASADA, id: 'c0000000-0000-4000-8000-0000000000a9', alunoNome: 'Bruno Exemplo', situacao: 'CONTESTADA' as const,
         vencida: false, diasDeAtraso: 0, pagoEm: '2026-10-18', forma: 'PIX' as const, provedor: 'INFINITEPAY' };
       const estado = estadoFinanceiro({ cobrancas: [COBRANCA_ATRASADA, paga] });
       const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
@@ -291,22 +291,22 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await botaoFiltros(page).click();
       const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
       await expect(painel).toBeVisible();
-      await marcar(page, painel, 'Situação', 'Todas', ['Vencidas', 'Pagas'], celular);
+      await marcar(page, painel, 'Situação', 'Todas', ['Canceladas', 'Contestadas'], celular);
       await opcao(painel, 'Plano', 'Consultoria mensal').click();
       await opcao(painel, 'Forma da baixa', 'Pagamento online').click();
       await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
       await expect.poll(() => ultimo(pedidos, '/financeiro/cobrancas')?.get('forma')).toBe('ONLINE');
-      expect(ultimo(pedidos, '/financeiro/cobrancas')?.getAll('situacao')).toEqual(['VENCIDA', 'PAGA']);
+      expect(ultimo(pedidos, '/financeiro/cobrancas')?.getAll('situacao')).toEqual(['CANCELADA', 'CONTESTADA']);
       expect(ultimo(pedidos, '/financeiro/cobrancas')?.get('planoId')).toBe(PLANO);
-      await expect(page).toHaveURL(/situacao=VENCIDA(%2C|,)PAGA/);
+      await expect(page).toHaveURL(/situacao=CANCELADA(%2C|,)CONTESTADA/);
       await expect(page).toHaveURL(new RegExp(`planoId=${PLANO}`));
-      await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Vencidas, Pagas' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Tirar filtro: Situação: Canceladas, Contestadas' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Tirar filtro: Plano: Consultoria mensal' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Tirar filtro: Forma: Pagamento online' })).toBeVisible();
 
       await page.getByRole('button', { name: 'Tirar filtro: Forma: Pagamento online' }).click();
       await expect.poll(() => ultimo(pedidos, '/financeiro/cobrancas')?.has('forma')).toBe(false);
-      expect(ultimo(pedidos, '/financeiro/cobrancas')?.getAll('situacao')).toEqual(['VENCIDA', 'PAGA']);
+      expect(ultimo(pedidos, '/financeiro/cobrancas')?.getAll('situacao')).toEqual(['CANCELADA', 'CONTESTADA']);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });

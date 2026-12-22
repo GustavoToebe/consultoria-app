@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { lerMobilidadeDeTexto, modoDeTrazer, SECOES_MAXIMAS, secoesQueCabem, textoDoResumo } from '../../dominio/importarMobilidadeDeTexto';
 import type { ConteudoMobilidade, SecaoMobilidade } from '../../dominio/mobilidade';
+import { LIMITE_DO_TEXTO_COLADO } from '../../dominio/trazerPronto';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -11,7 +12,6 @@ import { Alerta } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
-import { LIMITE_DO_TEXTO_COLADO } from '../treino/FolhaImportarDeTexto';
 
 const EXEMPLO = 'Aquecimento\n1. Gato-camelo – 2x10\n2. Rotação torácica: 10 repetições cada lado\n\nMobilidade de quadril\n- 90/90 de quadril 2x8\nhttps://youtu.be/…';
 

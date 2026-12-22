@@ -133,7 +133,8 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
   const comMenu = !somenteLeitura && !!aoMover && linhas.length > 1;
   const [menuDe, setMenuDe] = useState<number | null>(null);
   const acoesDoMenu = menuDe !== null && aoMover && menuDe < linhas.length
-    ? acoesDeMover({ nome: `série ${menuDe + 1}`, posicao: menuDe, total: linhas.length, aoMover: (d) => aoMover(menuDe, d) })
+    ? acoesDeMover({ nome: `série ${menuDe + 1}`, posicao: menuDe, total: linhas.length, aoMover: (d) => aoMover(menuDe, d),
+      aoMoverPara: aoSoltar ? (para) => arraste.moverPara(menuDe, para) : undefined })
     : [];
   const idDoDetalhe = `detalhe-da-serie-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   // Teclado na sanfona (APG Accordion, opcional): setas para cima e para baixo, Home e End movem o foco entre as linhas
