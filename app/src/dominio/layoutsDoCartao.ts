@@ -119,7 +119,7 @@ export function melhoresSeries(entrada: EntradaDasMelhores): MelhorSerie[] {
       : e.series.flatMap((s) => (serieSimples(e, s) ? (marcaDoRegistro(entrada.registroDe(s.uid)) ?? []) : []));
     const melhor = [...candidatas].sort((a, b) => b.carga - a.carga || b.repeticoes - a.repeticoes)[0];
     if (!melhor) return [];
-    const antes = doRecorde.length ? maiorCargaAntes(entrada, e) : null;
+    const antes = doRecorde.length ? maiorCargaAntes(entrada, e, melhor.perfilId) : null;
     return [
       {
         nome: e.nome,
@@ -136,13 +136,15 @@ export function melhoresSeries(entrada: EntradaDasMelhores): MelhorSerie[] {
 // A base de `recordesDoExercicio`, só a carga: o pacote mais o registrado depois do corte, fora esta linha do treino.
 // shortcut: não descarta série com técnica sem etapas (exigiria `serieDaVersao`); se a diferença sair menor ou sumir,
 // exportar a base de `recordesPessoais` e usar aqui.
-function maiorCargaAntes({ recordesDoPacote, registros, versaoId, data }: EntradaDasMelhores, e: ExercicioPlano): number | null {
+function maiorCargaAntes({ recordesDoPacote, registros, versaoId, data }: EntradaDasMelhores, e: ExercicioPlano, perfilId?: string): number | null {
   if (!recordesDoPacote || !e.exercicioId) return null;
-  let maior = recordesDoPacote.exercicios[e.exercicioId]?.maiorCarga ?? 0;
+  // Posições diferentes do seletor não se comparam: a base é a da posição do recorde (sem posição, a do exercício).
+  let maior = recordesDoPacote.exercicios[perfilId ? `${e.exercicioId}|${perfilId}` : e.exercicioId]?.maiorCarga ?? 0;
   for (const r of registros) {
     if (r.exercicioId !== e.exercicioId || r.data < recordesDoPacote.ate || r.data > data) continue;
     if (r.data === data && r.planoVersaoId === versaoId && r.exercicioUid === e.uid) continue;
-    maior = Math.max(maior, marcaDoRegistro(r)?.carga ?? 0);
+    const marca = marcaDoRegistro(r);
+    if (marca?.perfilId === perfilId) maior = Math.max(maior, marca?.carga ?? 0);
   }
   return maior || null;
 }

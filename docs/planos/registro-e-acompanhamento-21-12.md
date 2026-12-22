@@ -26,7 +26,7 @@ As escolhas de produto abaixo são propostas para validação durante a implemen
 - [x] 2. Recuperar ajustes e anilhas por lado (18) — regra (`dominio/aparelho`, `RegrasDeMontagem`), API (V202 provisória, `execucao_serie.montagem`), offline (esquema 13) e tela ("Aparelho" na série aberta; histórico e "Ver treino"); commit: pendente; run da CI: pendente
 - [ ] 3. Automatizar o acompanhamento e melhorar a importação por imagens (04) — commit/run: —
 - [ ] 4. Criar desafios de comunidade com premiação (04) — commit/run: —
-- [ ] 5. Registrar perfil de resistência por série (17) — commit/run: —
+- [x] 5. Registrar perfil de resistência por série (17) — `montagem.perfil` (sem migration e sem mudar o esquema offline), posições na folha "Aparelho", recordes, "recorde na WS" e progresso separados por posição; branch `perfil-resistencia-22-12`; commit: pendente; run da CI: pendente
 
 Entregar cada passo de ponta a ponta e validar antes do seguinte. O passo 2 usa a composição do 1 e o 5 usa a identidade do aparelho do 2. Os passos 3 e 4 compartilham a identificação da sessão concluída. O desafio deve funcionar mesmo sem nenhuma automação configurada.
 
@@ -110,4 +110,5 @@ Congelar critério e prêmio ao abrir adesões. Durante as 48 h propostas após 
 - 3B: corrigir ou reenviar só a página problemática exige rota por arquivo (hoje a sessão não remove nem relê um arquivo).
 - 3B: conciliação de páginas além da junção por aluno, aviso de duplicata entre páginas e origem de cada campo exigem mudança no contrato da leitura.
 - 3B: reduzir no aparelho o JPG ou PNG acima de 900 KB escolhido em arquivo ou arrastado (hoje só pela galeria) é decisão de produto (legibilidade).
-- Passos 3 a 5 e o 3A ainda não entregues. Validar com o treinador os padrões propostos de empate, tolerância offline e apresentação de cargas assimétricas antes de fechar as respectivas regras.
+- Passo 5, limites: (1) as posições do seletor ficam no cadastro do aparelho do aluno; em outro celular volta só a posição usada na última montagem, e recadastrar gera identificador novo (os recordes recomeçam nessa posição); (2) o "Ver treino" lista as montagens do exercício na ordem das séries, sem numerar cada uma; (3) sem posição informada a série forma um grupo próprio de recordes, separado das que têm posição.
+- Passos 3 e 4 e o 3A ainda não entregues. Validar com o treinador os padrões propostos de empate, tolerância offline e apresentação de cargas assimétricas antes de fechar as respectivas regras.

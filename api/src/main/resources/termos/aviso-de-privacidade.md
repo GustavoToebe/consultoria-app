@@ -33,6 +33,13 @@ arquivo (o texto lido dele e, quando o arquivo é escaneado ou é uma imagem, o 
 provedor de inteligência artificial contratado (Anthropic) apenas para ler o conteúdo e montar o cadastro, o treino ou
 a dieta, e não para propaganda. O nome do arquivo não é enviado. [REVISAR COM ADVOGADO: base legal e transferência internacional para o provedor de IA]
 
+**Assistente por inteligência artificial.** Quando a equipe da consultoria conversa com o assistente, são enviados ao
+provedor de inteligência artificial contratado (Anthropic) o que foi escrito na conversa e o que o assistente consulta
+para responder: o nome do aluno, o objetivo e as observações (que podem ter dados de saúde), os planos de treino e de
+dieta e as preferências de trabalho da consultoria. O assistente não consulta o telefone, o e-mail, o CPF nem o endereço
+do cadastro. Os dados servem para responder e preparar o que a equipe pediu, e não para propaganda. As conversas são
+apagadas depois de 90 dias.
+
 ## 6. Onde os dados ficam
 Os dados ficam em servidor localizado no **Canadá**. Isso é uma transferência internacional de dados, feita com as
 medidas de segurança descritas abaixo. [REVISAR COM ADVOGADO: base legal da transferência internacional]
