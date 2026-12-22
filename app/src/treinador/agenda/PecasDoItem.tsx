@@ -20,6 +20,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import type { ItemAberto } from './useItemAberto';
 import { iconeDoTipo, MarcadorDaAgenda, nomeDoTipo, seloDoCompromissoComIcone, useCorDaAgenda } from './itemDaAgenda';
+import { TABULAR } from './NumeroDoDia';
 
 const ICONES: Record<Exclude<TipoDaLinha, 'agenda'>, LucideIcon> = {
   quando: Clock, repeticao: Repeat, responsavel: UserCog, local: MapPin, notificacoes: Bell, descricao: AlignLeft, observacao: Lock,
@@ -113,7 +114,7 @@ export function AlunosDoItem({ aberto }: { aberto: ItemAberto }) {
             <Texto numberOfLines={1} style={estilos.flex}>{p.nome ?? 'Aluno'}</Texto>
           </View>
         ))}
-        {mais > 0 ? <Texto variante="suave" numerico>{`+${mais} ${mais === 1 ? 'aluno' : 'alunos'}`}</Texto> : null}
+        {mais > 0 ? <Texto variante="suave" style={TABULAR}>{`+${mais} ${mais === 1 ? 'aluno' : 'alunos'}`}</Texto> : null}
       </View>
     </View>
   );

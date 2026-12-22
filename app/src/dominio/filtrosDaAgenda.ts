@@ -1,4 +1,5 @@
 import type { SituacaoCompromisso } from '../api/agendaTipos';
+import type { Preferencias } from './preferencias';
 import { lerSituacoes, OPCOES_SITUACAO, parametroDasSituacoes } from './agendaPresencial';
 
 /**
@@ -12,6 +13,14 @@ export interface FiltrosDaAgenda {
   situacoes: SituacaoCompromisso[];
 }
 export type ChaveDoFiltroDaAgenda = keyof FiltrosDaAgenda;
+
+/** O que o mesmo painel guarda na preferência da pessoa, e não no endereço (22/12): como o calendário se mostra, sem filtrar nada. */
+export type ExibicaoDaAgenda = Pick<Preferencias, 'agruparAtualizacoes' | 'horarioDeTrabalho'>;
+/** O rascunho do painel "Filtros da agenda". */
+export type PainelDaAgenda = FiltrosDaAgenda & ExibicaoDaAgenda;
+
+/** Troca o começo do horário de trabalho; o fim é empurrado quando fica antes dele. */
+export const comInicioDoTrabalho = (h: ExibicaoDaAgenda['horarioDeTrabalho'], inicio: number) => ({ inicio, fim: Math.max(h.fim, inicio + 1) });
 
 export const TODA_A_EQUIPE = '';
 export const SO_OS_MEUS = 'meus';
