@@ -8,6 +8,9 @@ public final class Crm {
 
     private Crm() { }
 
+    /** Como a inscrição entrou (V200): pela página do link ou cadastrada à mão pela equipe. Nunca muda. */
+    public enum OrigemCadastro { LINK_PUBLICO, MANUAL }
+
     /** Motivo de perda ou desistência. Nulo nas inscrições antigas ("Não informado"). */
     public enum MotivoEncerramento { PRECO, SEM_RETORNO, MOMENTO, OUTRO_SERVICO, SERVICO_INCOMPATIVEL, OUTRO }
 

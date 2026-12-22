@@ -3,7 +3,7 @@ import { Copy, ExternalLink, Mail, MessageSquareText } from 'lucide-react-native
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import type { InscricaoDetalhe } from '../../api/inscricoesTipos';
-import { SEM_DADO } from '../../dominio/formatos';
+import { dataHoraParaTela, SEM_DADO } from '../../dominio/formatos';
 import { linkDoWhatsApp } from '../../dominio/inscricoes';
 import { linkDoPerfilDoAluno, type MarcaDoBotao } from '../../dominio/redesSociais';
 import { useTema } from '../../tema/TemaProvider';
@@ -52,6 +52,9 @@ export function ContatoDaInscricao({ dados, podeAlterar, aoResponder }: {
   const instagram = dados.instagram ? `@${dados.instagram}` : null;
   return (
     <Cartao titulo="Contato" nivel={3}>
+      {dados.origemCadastro === 'MANUAL' ? (
+        <Texto variante="pequeno">Cadastrado manualmente por {dados.criadaPorNome ?? SEM_DADO} em {dataHoraParaTela(dados.criadaEm)}.</Texto>
+      ) : null}
       <ListaDeDados>
         <LinhaDeDado rotulo="WhatsApp" valor={dados.whatsapp} conteudo={<ValorDoContato marca="whatsapp" valor={dados.whatsapp} telefone />}
           acoes={(
