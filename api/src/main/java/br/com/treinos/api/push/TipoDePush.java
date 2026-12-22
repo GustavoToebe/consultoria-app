@@ -79,7 +79,8 @@ public enum TipoDePush {
             case NOTA_NO_TREINO -> "/treinador/alunos";
             case COBRANCA_ATRASADA -> "/treinador/financeiro?aba=cobrancas&situacao=VENCIDA";
             case ACESSO_PAUSADO -> "/treinador/alunos?emAtraso=true";
-            case REENGAJAMENTO, SATISFACAO -> null;
+            case SATISFACAO -> "/aluno/satisfacao";
+            case REENGAJAMENTO -> null;
         };
     }
 

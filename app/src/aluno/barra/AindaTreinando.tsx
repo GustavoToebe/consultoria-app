@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { algumaSerieMarcada } from '../../dominio/conclusaoComSeries';
 import { contagemDeSeries, DURACAO_MAXIMA_SEGUNDOS, DURACAO_MINIMA_SEGUNDOS, sugestaoDoResultado } from '../../dominio/conclusaoDoTreino';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { duracaoAteUltimaSerie, treinoEsquecido } from '../../dominio/treinoEmAndamento';
@@ -43,7 +44,9 @@ export function AindaTreinando() {
 
   const fechar = () => setRespondida(chave);
   const duracao = duracaoAteUltimaSerie(andamento);
-  const podeConcluir = !!andamento.ultimaSerieEm;
+  // Precisa de uma série ainda marcada (D1, 21/12): a última pode ter sido desmarcada depois.
+  const podeConcluir = !!andamento.ultimaSerieEm
+    && algumaSerieMarcada(andamento.sessao, (uid) => !!registroDe(andamento.versaoId, uid, andamento.data)?.concluida);
   const concluir = async () => {
     setOcupado(true);
     const metodologia = pacote?.pacote.treino?.conteudo.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;

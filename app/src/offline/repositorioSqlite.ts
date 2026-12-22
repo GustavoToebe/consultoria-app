@@ -138,13 +138,14 @@ interface LinhaSessaoConcluida {
   nome: string | null;
   inicio_em: string | null;
   esforco: number | null;
+  so_guia: number | null;
   alterado_em: string;
   situacao: RegistroSessaoConcluidaLocal['situacao'];
   motivo: string | null;
 }
 
 const COLUNAS_CONCLUIDA =
-  'id, plano_versao_id, sessao_uid, data, concluida, resultado, duracao_segundos, comentario, nome, inicio_em, esforco, alterado_em, situacao, motivo';
+  'id, plano_versao_id, sessao_uid, data, concluida, resultado, duracao_segundos, comentario, nome, inicio_em, esforco, so_guia, alterado_em, situacao, motivo';
 
 const paraSessaoConcluida = (l: LinhaSessaoConcluida): RegistroSessaoConcluidaLocal => ({
   id: l.id,
@@ -158,6 +159,7 @@ const paraSessaoConcluida = (l: LinhaSessaoConcluida): RegistroSessaoConcluidaLo
   nome: l.nome,
   inicioEm: l.inicio_em,
   esforco: l.esforco,
+  ...(l.so_guia ? { soGuia: true } : {}),
   alteradoEm: l.alterado_em,
   situacao: l.situacao,
   motivo: l.motivo,
@@ -942,7 +944,7 @@ export class RepositorioSqlite implements RepositorioLocal {
         if (anterior) {
           await t.rodar(
             'update sessao_concluida set concluida = ?, resultado = ?, duracao_segundos = ?, comentario = ?, ' +
-              "nome = ?, inicio_em = ?, esforco = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null where id = ?",
+              "nome = ?, inicio_em = ?, esforco = ?, so_guia = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null where id = ?",
             [
               registro.concluida ? 1 : 0,
               registro.resultado,
@@ -951,12 +953,13 @@ export class RepositorioSqlite implements RepositorioLocal {
               registro.nome,
               registro.inicioEm,
               registro.esforco,
+              registro.soGuia ? 1 : 0,
               registro.alteradoEm,
               registro.id,
             ],
           );
         } else {
-          await t.rodar(`insert into sessao_concluida (${COLUNAS_CONCLUIDA}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+          await t.rodar(`insert into sessao_concluida (${COLUNAS_CONCLUIDA}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
             registro.id,
             registro.planoVersaoId,
             registro.sessaoUid,
@@ -968,6 +971,7 @@ export class RepositorioSqlite implements RepositorioLocal {
             registro.nome,
             registro.inicioEm,
             registro.esforco,
+            registro.soGuia ? 1 : 0,
             registro.alteradoEm,
             registro.situacao,
             registro.motivo,

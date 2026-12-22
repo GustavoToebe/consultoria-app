@@ -31,6 +31,11 @@ async function abrirEditor(page: Page, opcoes: { permissoes?: string[]; pagament
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /exercicios': { corpo: [] },
+    'GET /exercicios/similares': { corpo: [] },
+    'POST /exercicios': (pedido, route) => json(route, {
+      id: 'e0000000-0000-4000-8000-000000000001', grupoMuscular: null, equipamento: null, videoUrl: null, observacoes: null,
+      imagemPropriaEm: null, imagens: [], ...(pedido.corpo as object), criadoNaMontagem: true,
+    }),
     [`GET /receitas/${ID}`]: { corpo: { id: ID, tipo: 'SESSAO_TREINO', nome: 'Dia de treino', descricao: null, conteudo: { sessoes: [{ nome: 'Treino A' }] }, ordem: 0, pastaId: null, versao: 1 } },
     [`PUT /receitas/${ID}`]: (pedido, route) => json(route, { id: ID, tipo: 'SESSAO_TREINO', nome: 'Dia de treino', descricao: null, conteudo: pedido.corpo, ordem: 0, pastaId: null, versao: 2 }),
   });
@@ -79,7 +84,10 @@ test('menu lateral: o clique simples navega dentro do app e, com alteração pen
   await page.getByRole('button', { name: 'Adicionar exercício' }).first().click();
   const folha = page.getByRole('dialog', { name: 'Escolher exercício' });
   await folha.getByRole('textbox', { name: 'Buscar na biblioteca' }).fill('Flexão diamante');
-  await folha.getByRole('option', { name: /Usar só o nome Flexão diamante/ }).click();
+  // Criar na montagem (`docs/planos/criar-na-montagem.md`): a linha "Criar" abre o formulário rápido, que salva na Biblioteca e
+  // já põe o exercício no treino.
+  await folha.getByRole('option', { name: 'Criar “Flexão diamante”' }).click();
+  await page.getByRole('dialog', { name: 'Criar exercício' }).getByRole('button', { name: 'Salvar na biblioteca' }).click();
   await expect(folha).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Biblioteca', exact: true }).click();

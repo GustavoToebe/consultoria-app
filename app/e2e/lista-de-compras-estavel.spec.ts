@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
-import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import type { ConteudoDieta, ItemDieta, Receita } from '../src/api/tipos';
+import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { colunasDosCartoes, conferirLayoutEstavel, conferirVaosEntreCartoes, contarMutacoes, esperarAssentar, lerCartoes, vigiarConsole, vigiarQuadros } from './layoutEstavel';
 
 /**
@@ -16,8 +16,7 @@ test.use({
   contextOptions: { reducedMotion: 'reduce' },
 });
 
-const PLANO_ID = 'p0000000-0000-4000-8000-000000000001';
-const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
+const MODELO_ID = 'b0000000-0000-4000-8000-000000000001';
 const VAO = 24;
 const GRUPOS = 'grupo-da-lista-';
 const DIALOGO = '[role="dialog"]';
@@ -40,17 +39,14 @@ const POR_GRUPO: [string, string[]][] = [
 ];
 const itens = (n: number) => POR_GRUPO.slice(0, n).flatMap(([, nomes], g) => nomes.map((nome, i) => item(`g${g}i${i}`, nome, 50 + 10 * i)));
 const fatores = (n: number) => POR_GRUPO.slice(0, n).flatMap(([grupo, nomes], g) => nomes.map((_n, i) => ({ alimentoId: `g${g}i${i}`, fatorCorrecao: 1, fatorCoccao: 1, grupo })));
-const detalhe = (n: number): PlanoDetalhe<ConteudoDieta> => ({
-  plano: {
-    id: PLANO_ID, alunoId: ALUNO_ID, pastaId: null, titulo: 'Dieta de teste', inicio: '2026-10-01', fim: '2026-10-31', ativo: true,
-    versaoPublicada: 1, publicadoEm: '2026-10-01T12:00:00Z', rascunhoAlteradoDepoisDePublicar: false, versao: 1,
-  },
-  rascunho: {
+/** O botão "Lista de compras" só existe no modelo de dieta (15/12): a do aluno é vista pelo "Ver como o aluno". */
+const modelo = (n: number): Receita => ({
+  id: MODELO_ID, tipo: 'PLANO_DIETA', origem: 'CONSULTORIA', nome: 'Dieta de teste', descricao: null, ordem: 0, pastaId: null, versao: 1,
+  conteudo: {
     objetivo: null, dataInicio: null, profissional: null,
     refeicoes: [{ uid: 'almoco', nome: 'Almoço', horario: '12:00', observacao: null, opcoes: [{ uid: 'almoco-a', rotulo: 'A', itens: itens(n) }] }],
     orientacoes: [], observacoes: null, suplementacao: [], ergogenicos: null, aguaLitros: null, variacoes: [],
-  },
-  versoes: [{ id: 'v0000000-0000-4000-8000-000000000001', numero: 1, publicadoEm: '2026-10-01T12:00:00Z' }],
+  } satisfies ConteudoDieta,
 });
 
 /**
@@ -61,18 +57,16 @@ async function abrir(page: Page, largura: number, altura = 800, grupos = POR_GRU
   await page.setViewportSize({ width: largura, height: altura });
   const consoleDaPagina = vigiarConsole(page);
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR'] })),
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR', 'MODELO_LER', 'MODELO_ALTERAR'] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /alimentos': { corpo: [] },
     'GET /alimentos/fatores': { corpo: fatores(grupos) },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
-    [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluno Teste' } },
-    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
-    [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
-    [`GET /planos-dieta/${PLANO_ID}`]: { corpo: detalhe(grupos) },
+    'GET /receitas': { corpo: [] },
+    [`GET /receitas/${MODELO_ID}`]: { corpo: modelo(grupos) },
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   await page.getByRole('button', { name: 'Lista de compras', exact: true }).click();
   const folha = page.getByRole('dialog', { name: 'Lista de compras' });
   await expect(folha.getByRole('heading', { name: POR_GRUPO[grupos - 1][0], level: 3 })).toBeVisible();

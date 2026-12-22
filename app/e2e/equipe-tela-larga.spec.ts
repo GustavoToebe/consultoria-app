@@ -95,7 +95,10 @@ test('3440 px: os 4 perfis numa linha, na largura toda, com os botões na mesma 
   // longa (cartão mais alto), e os botões continuam na mesma base.
   // Medido em `expect.poll`: logo ao abrir, a grade ainda assenta e um cartão chegava a 20 px fora da base (intermitente).
   const desvioDaBase = async () => {
-    const bases = (await Promise.all(PERFIS.map((p) => caixa(page.getByRole('button', { name: `Duplicar ${p.nome}` }))))).map((b) => b.y + b.height);
+    const caixas = await Promise.all(PERFIS.map((p) => page.getByRole('button', { name: `Duplicar ${p.nome}` }).boundingBox()));
+    // A grade remonta o botão ao assentar: sem caixa ainda, o `poll` mede de novo.
+    const bases = caixas.map((c) => (c ? c.y + c.height : Number.POSITIVE_INFINITY));
+    if (bases.some((y) => !Number.isFinite(y))) return Number.POSITIVE_INFINITY;
     return Math.max(...bases.map((y) => Math.abs(y - bases[0])));
   };
   await expect.poll(desvioDaBase).toBeLessThan(2);

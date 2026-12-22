@@ -53,6 +53,7 @@ async function capturar(page: Page, caso: string, largura: number, tema: Tema) {
 
 /** Rola a área do conteúdo (a `Tela`, não a janela) e confere que o resumo ficou onde estava e o conteúdo andou. */
 async function resumoFixoAoRolar(page: Page, conteudo: ReturnType<Page['getByText']>) {
+  await expect(conteudo).toBeVisible();
   const antes = (await resumo(page).boundingBox())!;
   const conteudoAntes = (await conteudo.boundingBox())!;
   await page.mouse.move(antes.x + antes.width / 2, antes.y + antes.height + 200);
@@ -73,7 +74,10 @@ for (const largura of [390, 1280]) {
       await expect(page.getByLabel('Duração do treino: ainda não começou', { exact: true })).toBeVisible();
       await expect(page.getByLabel('0 séries feitas', { exact: true })).toBeVisible();
       // A referência é o último exercício da lista (na tela larga o apoio à esquerda gruda e não anda).
-      await resumoFixoAoRolar(page, page.getByRole('link', { name: /Exercício sxe6/ }).first());
+      const ultimo = page.getByRole('link', { name: /Exercício sxe6/ }).first();
+      // A tela larga mede a área e só então passa de uma coluna para as colunas: espera a troca antes de medir.
+      if (largura > 600) await expect.poll(async () => (await ultimo.boundingBox())?.width ?? Infinity).toBeLessThan(700);
+      await resumoFixoAoRolar(page, ultimo);
       await capturar(page, 'lista-rolada', largura, tema);
 
       // "Começar treino" grava o início: a duração conta a partir dele, sem série marcada.
@@ -177,10 +181,18 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Como o volume é contado', exact: true }).click();
       const balao = page.getByText('Volume = carga × repetições das séries de trabalho feitas. Aquecimento, feeder e exercícios sem carga não entram.').last();
       await expect(balao).toBeVisible();
-      const caixa = (await balao.boundingBox())!;
-      const titulo = (await page.getByRole('heading', { name: 'Supino de teste', level: 1 }).boundingBox())!;
-      // O balão desce sobre a região do conteúdo: o teste só vale se ele realmente cobre a área do título.
-      expect(caixa.y + caixa.height).toBeGreaterThan(titulo.y);
+      // O balão (portal, PR #360) nasce transparente no canto para se medir e só então vai para o lugar: medir antes disso
+      // pegaria a caixa provisória.
+      await expect(page.locator('[data-balao]')).toHaveCSS('opacity', '1');
+      // O balão desce sobre a região do conteúdo: o teste só vale se ele realmente cobre a área do título. Medido de novo até
+      // valer: a tela larga pode ainda estar trocando para as colunas, e o título some da caixa por um quadro.
+      await expect(async () => {
+        const caixa = await balao.boundingBox();
+        const titulo = await page.getByRole('heading', { name: 'Supino de teste', level: 1 }).boundingBox();
+        expect(caixa).not.toBeNull();
+        expect(titulo).not.toBeNull();
+        expect(caixa!.y + caixa!.height).toBeGreaterThan(titulo!.y);
+      }).toPass({ timeout: 10_000 });
 
       // Pontos do texto do balão: o que está no topo de cada um tem de ser o próprio balão, nunca o conteúdo de baixo.
       const cobertos = await balao.evaluate((no) => {
