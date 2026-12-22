@@ -62,7 +62,7 @@ public interface AtualizacaoRepository extends JpaRepository<Atualizacao, UUID> 
      */
     String ENVIADAS = "select new br.com.treinos.api.atualizacoes.LinhaAtualizacao(a.id, a.nome, p.id, p.fim, u.id, "
             + "u.dataAtualizacao, u.atrasoAte, u.estado, a.responsavelId, i.tipo, i.semanas, "
-            + "case when p.id = coalesce(t.pastaId, d.pastaId) then false else true end) from Atualizacao u "
+            + "case when p.id = coalesce(t.pastaId, d.pastaId) then false else true end, u.enviadaEm) from Atualizacao u "
             + "join Aluno a on a.id = u.alunoId join PastaPlano p on p.id = u.pastaId join AtualizacaoItem i on i.id = u.itemId "
             + "left join PlanoTreino t on t.alunoId = a.id and t.ativo = true "
             + "left join PlanoDieta d on d.alunoId = a.id and d.ativo = true "
