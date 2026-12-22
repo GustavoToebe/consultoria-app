@@ -40,9 +40,9 @@ class NotificacaoRepositorio {
                 UUID.randomUUID(), tipo, titulo, texto, destino, chave, consultoriaId, usuarioId) > 0;
     }
 
-    /** Retenção (decisão 7 do plano): os lidos de uma consultoria antes de {@code limite}. Devolve quantos saíram. */
-    int limparLidas(UUID consultoriaId, Instant limite) {
-        return jdbc.update("delete from notificacao where consultoria_id = ? and lida_em is not null and lida_em < ?",
-                consultoriaId, Timestamp.from(limite));
+    /** Retenção: os lidos antes de {@code lidas} e os não lidos criados antes de {@code naoLidas}. Devolve quantos saíram. */
+    int limpar(UUID consultoriaId, Instant lidas, Instant naoLidas) {
+        return jdbc.update("delete from notificacao where consultoria_id = ? and (lida_em < ? or (lida_em is null and criada_em < ?))",
+                consultoriaId, Timestamp.from(lidas), Timestamp.from(naoLidas));
     }
 }

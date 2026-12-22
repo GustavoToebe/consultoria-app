@@ -93,7 +93,8 @@ async function validarPrimeiro(page: Page) {
 }
 const pedidosDeValidar = (api: { pedidos: { caminho: string }[] }) => api.pedidos.filter((p) => p.caminho.endsWith('/validar')).length;
 const salvar = (page: Page) => page.getByRole('button', { name: 'Salvar rascunho', exact: true });
-const publicar = (page: Page) => page.getByRole('button', { name: 'Publicar treino', exact: true });
+// No plano de pasta o botão principal publica tudo da pasta (18/12); o "Publicar treino…" (data e aviso) fica no ▾.
+const publicar = (page: Page) => page.getByRole('button', { name: /^Publicar alterações/ });
 const salvamento = (page: Page) => page.getByTestId('indicador-de-salvamento');
 const visibilidade = (page: Page, texto: string | RegExp) => page.getByRole('heading', { level: 1 }).locator('xpath=..').getByText(texto);
 /** A pílula do selo (o texto fica dentro dela). */
@@ -122,7 +123,9 @@ for (const largura of [1280, 1920, 2560]) {
         expect(s.y + s.height).toBeGreaterThan(titulo.y);
       } else {
         expect(s.y).toBeGreaterThanOrEqual(titulo.y + titulo.height - 1);
-        expect(pub.x + pub.width).toBeGreaterThan(largura - 64);
+        // O botão é dividido: quem encosta na direita é o ▾.
+        const seta = await caixa(page.getByRole('button', { name: 'Escolher o que publicar' }));
+        expect(seta.x + seta.width).toBeGreaterThan(largura - 64);
       }
       // "Treino de novembro" (a descrição) logo abaixo do título; a frase da cópia mora no ⓘ, não numa linha solta.
       await expect(page.getByText('Treino de novembro', { exact: true })).toBeVisible();
@@ -248,7 +251,8 @@ test.describe('1280px: ações e navegação do topo', () => {
     await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
 
     await expect(visibilidade(page, 'O aluno ainda não vê')).toHaveCount(1);
-    await publicar(page).click();
+    await page.getByRole('button', { name: 'Escolher o que publicar' }).click();
+    await page.getByRole('button', { name: 'Publicar treino…' }).click();
     await page.getByRole('dialog', { name: 'Publicar treino' }).getByRole('button', { name: 'Publicar agora' }).click();
     await expect(page.getByText('Publicado v1. O aluno já vê esta versão.')).toBeVisible();
     await expect(visibilidade(page, /^Publicado v1/)).toBeVisible();
@@ -277,7 +281,7 @@ test.describe('1280px: ações e navegação do topo', () => {
     await expect(page.getByText('Sair sem salvar?')).toBeVisible();
     // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
     expect(new URL(page.url()).pathname).toBe(`/treinador/treinos/${PLANO_ID}/editar`);
-    await page.getByRole('button', { name: 'Sair sem salvar' }).click();
+    await page.getByRole('alertdialog', { name: 'Sair sem salvar?' }).getByRole('button', { name: 'Descartar tudo' }).click();
     await expect(page.getByRole('dialog', { name: 'Pasta de 02/11 a 29/11' })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?aba=planos$`));
     expect(api.errosDaPagina).toEqual([]);
@@ -304,7 +308,7 @@ test('390px: o cabeçalho rola e a barra fixa traz o estado (salvamento, Desfaze
   await barra.getByRole('button', { name: 'Validar', exact: true }).click();
   await expect(barra.getByTestId('botao-da-validacao')).toBeVisible();
   await expect(barra.getByRole('button', { name: 'Salvar rascunho', exact: true })).toBeVisible();
-  await expect(barra.getByRole('button', { name: 'Publicar treino', exact: true })).toBeVisible();
+  await expect(barra.getByRole('button', { name: /^Publicar alterações/ })).toBeVisible();
   await expect(barra.getByRole('heading', { level: 1 })).toHaveCount(0);
   const largura = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(largura).toBeLessThanOrEqual(390);

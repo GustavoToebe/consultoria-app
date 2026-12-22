@@ -83,6 +83,10 @@ for (const largura of [390, 1280]) {
       await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
       expect(ws(api.salvo())?.cor).toBe('#5B21B6');
 
+      // Salvar recarrega o modelo e os tipos voltam a nascer fechados (18/11): reabre, já com a cor que o servidor guardou.
+      await page.getByRole('button', { name: 'WS, recolhido', exact: true }).click();
+      await expect(grupo.getByRole('radio', { name: 'Personalizada. #5B21B6', exact: true })).toHaveAttribute('aria-checked', 'true');
+
       // Voltar à cor padrão limpa a cor (nulo no corpo).
       await page.getByRole('button', { name: 'Voltar à cor padrão' }).click();
       await expect(page.getByText('Usando a cor padrão deste tipo.', { exact: true })).toBeVisible();

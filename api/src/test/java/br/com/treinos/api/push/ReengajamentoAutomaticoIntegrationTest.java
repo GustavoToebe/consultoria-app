@@ -187,6 +187,10 @@ class ReengajamentoAutomaticoIntegrationTest extends AbstractIntegrationTest {
         rotina.rodar(hoje.plusDays(8));
         assertThat(mensagensPara(ana)).hasSize(2);
         assertThat(avisos(ana)).containsExactly(primeiro, hoje);
+        // Um item no sino por sumiço avisado, com o texto fixo (sem o nome que vai no push).
+        List<String> noSino = jdbc.queryForList("select texto from notificacao where usuario_id = (select usuario_id from aluno "
+                + "where id = ?) and tipo = 'REENGAJAMENTO'", String.class, ana.id());
+        assertThat(noSino).hasSize(2).allSatisfy(t -> assertThat(t).isEqualTo("Seu treino está esperando. Abra o app."));
         assertThat(jdbc.queryForObject("select count(*) from push_envio where usuario_id = (select usuario_id from aluno where id = ?) "
                 + "and tipo = 'REENGAJAMENTO'", Integer.class, ana.id())).as("não passa pela fila").isZero();
     }
@@ -269,6 +273,7 @@ class ReengajamentoAutomaticoIntegrationTest extends AbstractIntegrationTest {
         EXPO.modo(ExpoFalso.Modo.ERRO_500);
         rotina.rodar(hoje);
         assertThat(avisos(davi)).as("reserva liberada").isEmpty();
+        assertThat(api.get("/notificacoes/contagem", davi.login(), 200).path("naoLidas").asLong()).as("não chegou, sem item").isZero();
 
         EXPO.modo(ExpoFalso.Modo.OK);
         rotina.rodar(hoje.plusDays(1));
