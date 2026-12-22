@@ -42,6 +42,8 @@ export interface Recorde {
   /** A série do recorde foi em placas: o texto diz "6 placas" no lugar dos kg (o volume continua em kg). */
   placas?: number;
   cargaExtra?: CargaExtra;
+  /** A posição do seletor em que o recorde foi batido (`Marca.perfilId`). */
+  perfilId?: string;
   /** O que bateu: a carga, as repetições ou o volume. */
   valor: number;
 }
@@ -84,7 +86,11 @@ export function acumular(base: MelhoresDoExercicio | null, marca: Marca): Melhor
 export function recordes(base: MelhoresDoExercicio | null, marca: Marca): Recorde[] {
   if (!base) return [];
   const lista: Recorde[] = [];
-  const placas = { ...(marca.placas != null && { placas: marca.placas }), ...(marca.cargaExtra && { cargaExtra: marca.cargaExtra }) };
+  const placas = {
+    ...(marca.placas != null && { placas: marca.placas }),
+    ...(marca.cargaExtra && { cargaExtra: marca.cargaExtra }),
+    ...(marca.perfilId && { perfilId: marca.perfilId }),
+  };
   if (maior(marca.carga, base.maiorCarga)) lista.push({ tipo: 'MAIOR_CARGA', carga: marca.carga, repeticoes: marca.repeticoes, valor: marca.carga, ...placas });
   const naCarga = base.repeticoesPorCarga.find((r) => igual(r.carga, marca.carga));
   if (naCarga && marca.repeticoes > naCarga.repeticoes) {
