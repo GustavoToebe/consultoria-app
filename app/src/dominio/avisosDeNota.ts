@@ -110,10 +110,14 @@ export interface LinhaDaNota {
   alunoId: string;
   alunoNome: string;
   exercicio: string;
-  /** Nota inteira (o modal quebra em várias linhas); nulo = sem texto (ou sem `ALUNO_SENSIVEL_LER`, que o bloco nem mostra). */
-  texto: string | null;
-  /** Começo da nota, em até duas linhas no cartão do painel (a API já manda cortado; sem `texto`, este vale). */
+  /** Começo da nota, em até duas linhas (a API já manda cortado); nulo = sem texto (ou sem `ALUNO_SENSIVEL_LER`, que o bloco nem mostra). */
   trecho: string | null;
+  /** O trecho foi cortado ("…"): a nota inteira só se lê buscando-a ao abrir (a lista nunca traz o texto inteiro, D7). */
+  cortada: boolean;
+  /** Com `alunoId` e `data`, acham a nota na ficha (`GET /alunos/{id}/notas-de-exercicio`) para "Ver nota inteira". */
+  sessaoUid: string;
+  exercicioUid: string;
+  data: string;
   /** "Hoje · 14:32", "Ontem · 09:10", "Há 3 dias", "17/11": quando a nota chegou. */
   quando: string;
   /** Dica da data: "18/10/2026 às 14:32". */
@@ -131,14 +135,26 @@ export interface LinhaDaNota {
 export function linhaDaNota(a: AvisoDeNotaNoTreino, hoje: string): LinhaDaNota {
   const exercicio = a.exercicioNome?.trim() || EXERCICIO_SEM_NOME;
   const trecho = trechoCurto(a.trecho);
-  const texto = a.texto?.trim() || null;
   const q = quandoDaNota(a.criadoEm, hoje);
   const dia = comMaiuscula(dataRelativa(q.dia, hoje)).toLowerCase();
   return {
-    chave: a.id, alunoId: a.alunoId, alunoNome: a.alunoNome, exercicio, texto, trecho: trecho ?? (texto ? trechoCurto(texto) : null),
-    quando: q.curto, quandoCompleto: q.completo, dor: mencionaDor(texto ?? a.trecho), vistaPor: a.vistoPorNome, vistoEm: a.vistoEm,
+    chave: a.id, alunoId: a.alunoId, alunoNome: a.alunoNome, exercicio, trecho, cortada: !!trecho?.endsWith('…'),
+    sessaoUid: a.sessaoUid, exercicioUid: a.exercicioUid, data: a.data,
+    quando: q.curto, quandoCompleto: q.completo,
+    // shortcut: a busca de dor lê só o trecho (80 caracteres), não a nota inteira (D7); troque por um indicador calculado no servidor se faltar dor.
+    dor: mencionaDor(a.trecho), vistaPor: a.vistoPorNome, vistoEm: a.vistoEm,
     falado: `${a.alunoNome}, ${exercicio}, ${dia}${trecho ? `: ${trecho}` : ''}. Ver treino`,
   };
+}
+
+export const NOTA_INTEIRA_SEM_PERMISSAO = 'Sem permissão para ver a nota inteira.';
+export const NOTA_INTEIRA_NAO_ENCONTRADA = 'A nota inteira não está mais disponível.';
+
+/** A nota da lista da ficha (`GET /alunos/{id}/notas-de-exercicio` do dia) que é a do aviso: mesma sessão, exercício e dia. */
+export function notaDoAviso<N extends { sessaoUid: string; exercicioUid: string; data: string }>(
+  notas: readonly N[], aviso: Pick<LinhaDaNota, 'sessaoUid' | 'exercicioUid' | 'data'>,
+): N | null {
+  return notas.find((n) => n.sessaoUid === aviso.sessaoUid && n.exercicioUid === aviso.exercicioUid && n.data === aviso.data) ?? null;
 }
 
 /** Notas do mesmo aluno no mesmo dia (de Brasília): uma linha só, com as notas dentro (da mais nova à mais antiga). */
