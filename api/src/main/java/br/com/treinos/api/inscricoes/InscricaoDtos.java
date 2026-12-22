@@ -331,9 +331,9 @@ public final class InscricaoDtos {
     public record EtapaRequest(@NotNull SituacaoInscricao situacao, @NotNull Long versao) {
     }
 
-    /** Recusar ou "desistiu", sempre com motivo; detalhe opcional. */
+    /** Recusar ou "desistiu", sempre com motivo; detalhe opcional. {@code cienteDoPagamento}: obrigatório (true) se já pagou online. */
     public record EncerrarRequest(@NotNull SituacaoInscricao situacao, @NotNull MotivoEncerramento motivo,
-                                  @Size(max = 300) String detalhe, @NotNull Long versao) {
+                                  @Size(max = 300) String detalhe, @NotNull Long versao, Boolean cienteDoPagamento) {
     }
 
     public record ReabrirRequest(@NotBlank @Size(max = 200) String motivo, @NotNull Long versao) {

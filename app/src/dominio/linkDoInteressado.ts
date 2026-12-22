@@ -34,6 +34,9 @@ export function valorDoLink(d: ParaOLink): string {
   return nome ? `o valor do plano ${nome}` : 'o valor do plano';
 }
 
-/** O link aberto ficou com um valor que a proposta já não combina: ele não muda sozinho. */
-export const propostaMudouDepoisDoLink = (d: ParaOLink): boolean => d.cobrancaOnline?.situacao === 'ABERTA'
-  && d.proposta.valorCentavos !== null && d.proposta.valorCentavos !== d.cobrancaOnline.valorCentavos;
+/** No formulário da proposta: a API cancela o link em aberto que cobra outro plano ou valor (o preço do plano pode ter mudado no Financeiro). */
+export function avisoDaPropostaComLink(link: CobrancaOnline | null): string | null {
+  if (link?.situacao !== 'ABERTA') return null;
+  const base = 'Há um link de pagamento em aberto. Se o plano ou o valor mudou, salvar cancela esse link: gere outro depois.';
+  return link.provedor === 'INFINITEPAY' ? `${base} A InfinitePay ainda aceita o antigo, então avise a pessoa para não pagar por ele.` : base;
+}

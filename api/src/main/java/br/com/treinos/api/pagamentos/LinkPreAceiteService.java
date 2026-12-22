@@ -229,11 +229,12 @@ public class LinkPreAceiteService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void gravar(Preparo p, Gerado g, UUID usuarioId) {
-        exigirSemLinkAberto(p.pedido().inscricaoId());
+        // A credencial trava antes do link vencido, na ordem de quem a troca (credencial, depois os links): sem isso, deadlock.
         boolean mesma = ASAAS.equals(p.provedor())
-                ? subcontaAtiva().filter(s -> s.getId().equals(p.credencialId())).isPresent()
-                : credenciais.findByProvedor(INFINITEPAY).filter(c -> c.getId().equals(p.credencialId())
+                ? ativa(subcontas.daConsultoriaParaAlterar()).filter(s -> s.getId().equals(p.credencialId())).isPresent()
+                : credenciais.buscarParaAlterar(INFINITEPAY).filter(c -> c.getId().equals(p.credencialId())
                         && Objects.equals(c.getVersao(), p.versaoDaCredencial())).isPresent();
+        exigirSemLinkAberto(p.pedido().inscricaoId());
         if (!mesma) {
             throw new ConflictException("O recebimento online mudou enquanto o link era gerado. Tente de novo.", "CONFLITO_EDICAO");
         }
@@ -269,6 +270,12 @@ public class LinkPreAceiteService {
         }
     }
 
+    /** As inscrições com pagamento de link em "para conferir": a limpeza das encerradas não as apaga. */
+    @Transactional(readOnly = true)
+    public List<UUID> inscricoesEmConferencia() {
+        return avisos.inscricoesEmConferencia(consultoriaAtual());
+    }
+
     /** Cancela este link; 404 se não é desta inscrição, 409 se já foi pago. Já cancelado ou vencido: {@code false}, nada muda. */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean cancelar(UUID inscricaoId, UUID cobrancaId) {
@@ -286,9 +293,20 @@ public class LinkPreAceiteService {
         return cobrancas.daInscricaoParaAlterar(inscricaoId, Situacao.ABERTA).map(this::cancelar).orElse(false);
     }
 
+    /** O link aberto da inscrição, só se ele cobra outro plano ou outro valor. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean cancelarAbertoDiferente(UUID inscricaoId, UUID planoComercialId, Long valorCentavos) {
+        return cobrancas.daInscricaoParaAlterar(inscricaoId, Situacao.ABERTA)
+                .filter(c -> !Objects.equals(c.getPlanoComercialId(), planoComercialId)
+                        || !Objects.equals(c.getValorCentavos(), valorCentavos))
+                .map(this::cancelar).orElse(false);
+    }
+
     /**
-     * No Asaas a cobrança é apagada pela fila. A InfinitePay não cancela link pela API: se a pessoa pagar o antigo, o pagamento
-     * vai para a conferência ({@code COBRANCA_CANCELADA}), nunca para a inscrição.
+     * No Asaas a cobrança é apagada pela fila. A InfinitePay não cancela link pela API: se a pessoa pagar o antigo com a mesma
+     * conta ainda configurada, o pagamento vai para a conferência ({@code COBRANCA_CANCELADA}), nunca para a inscrição. Com a conta
+     * trocada ou removida o app não fica sabendo (a consulta usa a conta nova e o aviso termina IGNORADO, ou o aviso dá 404): o dinheiro só aparece na
+     * InfinitePay, e por isso a tela avisa antes quantos links seguem pagáveis ({@link RecebimentoOnlineService#obter}).
      */
     private boolean cancelar(CobrancaPreAceite c) {
         if (c.getSituacao() != Situacao.ABERTA) {
@@ -303,8 +321,11 @@ public class LinkPreAceiteService {
     }
 
     private Optional<SubcontaAsaas> subcontaAtiva() {
-        return subcontas.daConsultoria()
-                .filter(s -> s.getSituacao() == SubcontaAsaas.Situacao.ATIVA && s.getApiKeyCifrada() != null);
+        return ativa(subcontas.daConsultoria());
+    }
+
+    private static Optional<SubcontaAsaas> ativa(Optional<SubcontaAsaas> subconta) {
+        return subconta.filter(s -> s.getSituacao() == SubcontaAsaas.Situacao.ATIVA && s.getApiKeyCifrada() != null);
     }
 
     /** Só o nome do plano do Financeiro: o texto livre da proposta e o nome da pessoa nunca entram na descrição. */

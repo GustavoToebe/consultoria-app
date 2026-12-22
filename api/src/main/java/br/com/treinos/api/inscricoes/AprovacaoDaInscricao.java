@@ -29,7 +29,7 @@ import java.util.UUID;
  * acesso por e-mail quando o e-mail está livre, que é do {@code AlunoService.criar}), aceita a inscrição, contrata o plano
  * (com a primeira cobrança já paga se for {@code PAGO_AGORA}) e envia a anamnese com o link. Qualquer recusa desfaz tudo.
  * Paga pelo link ({@code PAGO_ONLINE}), só aceita {@code PAGO_AGORA}, e a primeira cobrança recebe aquele pagamento em vez de um
- * registro manual; nos outros casos o link ainda aberto é cancelado.
+ * registro manual (estornada, 409 {@code PAGAMENTO_ESTORNADO}); nos outros casos o link ainda aberto é cancelado.
  *
  * <p>Ordem: permissões e pedido (nada mudou ainda), trava da consultoria e da inscrição (aprovação repetida é 409
  * {@code INSCRICAO_JA_ACEITA} com o aluno, antes de conferir a versão), questionário, e-mail de aluno existente, e então os
@@ -104,7 +104,7 @@ public class AprovacaoDaInscricao {
         if (questionarioId != null) questionarios.exigirAnamneseUsavel(questionarioId);
         String informado = Buscas.opcional(r.email());
         String email = informado != null ? informado : i.getEmail();
-        base.exigirEmailSemAluno(email);
+        InscricaoService.exigirEmailSemAluno(inscricoes, email);
 
         AlunoDetalhe aluno = base.cadastrarAluno(i, email);
         String de = i.getSituacao().name();

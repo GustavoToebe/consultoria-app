@@ -60,6 +60,7 @@ async function abrir(page: Page, largura: number, dados: () => InscricaoDetalhe,
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /inscricoes/${dados().id}`]: (_p, route) => json(route, dados()),
     'GET /financeiro/planos': { corpo: [PLANO] },
+    'GET /inscricoes/planos-de-referencia': { corpo: [PLANO] },
     ...respostas,
   });
   await page.goto(`/treinador/interessados/${dados().id}`);
@@ -77,17 +78,20 @@ const semRolagemLateral = async (page: Page) =>
 const gerarLink = (modal: Locator) => modal.getByRole('button', { name: 'Gerar link de pagamento', exact: true });
 
 for (const largura of LARGURAS) {
-  test(`${largura}px: gera pela InfinitePay, copia, avisa que a proposta mudou e cancela`, async ({ page }) => {
+  test(`${largura}px: gera pela InfinitePay, copia, cancela, e mudar o valor da proposta cancela o link`, async ({ page }) => {
     let atual = inscricao();
     const id = atual.id;
     const { modal, pedidos, naoTratadas, errosDaPagina } = await abrir(page, largura, () => atual, {
       [`POST /inscricoes/${id}/cobranca-online`]: (_p, route) => {
-        // A proposta mudou depois do link: o valor dele não acompanha.
-        atual = inscricao({ versao: 4, pagamento: 'AGUARDANDO', cobrancaOnline: LINK, provedoresDoLink: [], proposta: { ...atual.proposta, valorCentavos: 15000 } });
+        atual = inscricao({ versao: 4, pagamento: 'AGUARDANDO', cobrancaOnline: LINK, provedoresDoLink: ['INFINITEPAY'] });
         return json(route, atual, 201);
       },
       [`DELETE /inscricoes/${id}/cobranca-online/${LINK.id}`]: (_p, route) => {
         atual = inscricao({ versao: 5, cobrancaOnline: { ...LINK, situacao: 'CANCELADA', urlPagamento: null } });
+        return json(route, atual);
+      },
+      [`PUT /inscricoes/${id}/proposta`]: (_p, route) => {
+        atual = inscricao({ versao: 6, cobrancaOnline: { ...LINK, situacao: 'CANCELADA', urlPagamento: null }, proposta: { ...atual.proposta, valorCentavos: 15000 } });
         return json(route, atual);
       },
     });
@@ -100,7 +104,6 @@ for (const largura of LARGURAS) {
     await confirmar.getByRole('button', { name: 'Gerar link', exact: true }).click();
 
     await expect(modal.getByText(URL_DO_LINK)).toBeVisible();
-    await expect(modal.getByText('A proposta agora é de R$ 150,00.', { exact: false })).toBeVisible();
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/cobranca-online')).map((p) => p.corpo))
       .toEqual([{ versao: 3, provedor: 'INFINITEPAY', cpfPagador: null }]);
     await modal.getByRole('button', { name: 'Copiar link' }).click();
@@ -118,6 +121,21 @@ for (const largura of LARGURAS) {
     await expect(modal.getByText('Link cancelado', { exact: true })).toBeVisible();
     await expect(modal.getByText(URL_DO_LINK)).toHaveCount(0);
     await expect(gerarLink(modal)).toBeEnabled();
+
+    // Outro link: agora quem o derruba é a mudança do valor na proposta.
+    await gerarLink(modal).click();
+    await confirmar.getByRole('button', { name: 'Gerar link', exact: true }).click();
+    await expect(modal.getByText(URL_DO_LINK)).toBeVisible();
+    await modal.getByRole('button', { name: 'Editar proposta' }).click();
+    await expect(modal.getByText('Se o plano ou o valor mudou, salvar cancela esse link', { exact: false })).toBeVisible();
+    await modal.getByLabel('Valor proposto (R$)').fill('150,00');
+    await modal.getByText('Se o plano ou o valor mudou, salvar cancela esse link', { exact: false }).scrollIntoViewIfNeeded();
+    await capturar(page, `proposta-aviso-${largura}`);
+    await modal.getByRole('button', { name: 'Salvar proposta' }).click();
+    await expect(modal.getByText('O link de R$ 180,00 foi cancelado. Para cobrar, gere outro e envie.')).toBeVisible();
+    await expect(gerarLink(modal)).toBeEnabled();
+    await gerarLink(modal).scrollIntoViewIfNeeded();
+    await capturar(page, `proposta-cancelou-${largura}`);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -181,6 +199,49 @@ for (const largura of LARGURAS) {
     expect(corpo).toMatchObject({ versao: 3, modoFinanceiro: 'PAGO_AGORA', planoComercialId: PLANO.id });
     expect(corpo.valorCentavos ?? null).toBeNull();
     await semRolagemLateral(page);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const largura of LARGURAS) {
+  test(`${largura}px: encerrar quem pagou online exige a ciência do pagamento`, async ({ page }) => {
+    let atual = paga();
+    const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, largura, () => atual, {
+      [`POST /inscricoes/${atual.id}/encerrar`]: (_p, route) => {
+        atual = { ...atual, situacao: 'RECUSADA', motivoEncerramento: 'PRECO', versao: 4 };
+        return json(route, atual);
+      },
+    });
+    await page.getByRole('button', { name: 'Encerrar', exact: true }).click();
+    const painel = page.getByRole('alertdialog', { name: 'Encerrar atendimento?' });
+    await expect(painel.getByText('O pagamento de R$ 180,00 pelo link já foi recebido.', { exact: false })).toBeVisible();
+    await expect(painel.getByText('o estorno não é automático', { exact: false }).first()).toBeVisible();
+    await painel.getByRole('radio', { name: 'Preço' }).click();
+    await expect(painel.getByRole('button', { name: /^Recusar/ })).toBeDisabled();
+    await capturar(page, `encerrar-pago-${largura}`);
+    await painel.getByRole('checkbox', { name: /^Sei que o dinheiro foi recebido/ }).click();
+    await painel.getByRole('button', { name: /^Recusar/ }).click();
+    await expect(page.getByText('Inscrição recusada.')).toBeVisible();
+    expect(pedidos.find((p) => p.caminho.endsWith('/encerrar'))?.corpo)
+      .toEqual({ situacao: 'RECUSADA', motivo: 'PRECO', detalhe: null, versao: 3, cienteDoPagamento: true });
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`${largura}px: aprovar com estorno ou contestação informados diz o que fazer`, async ({ page }) => {
+    const dados = paga({ paraConferir: true });
+    const mensagem = 'O provedor avisou estorno ou contestação neste pagamento, então não dá para aprovar com ele. Confira no provedor. Se o dinheiro voltou para a pessoa, encerre esta inscrição, cadastre de novo e cobre. Se ficou com você, encerre, cadastre de novo e aprove com Pagamento confirmado.';
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, () => dados, {
+      'GET /layouts/ativos': { corpo: [] },
+      [`POST /inscricoes/${dados.id}/aprovar`]: erroApi(409, mensagem, 'PAGAMENTO_ESTORNADO'),
+    });
+    await page.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
+    const folha = page.getByRole('dialog', { name: 'Aprovar aluno' });
+    await folha.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
+    await expect(folha.getByText(mensagem)).toBeVisible();
+    await folha.getByText(mensagem).scrollIntoViewIfNeeded();
+    await capturar(page, `aprovar-estornado-${largura}`);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

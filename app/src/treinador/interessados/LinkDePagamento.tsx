@@ -7,7 +7,7 @@ import type { InscricaoDetalhe, ProvedorDoLink } from '../../api/inscricoesTipos
 import { cancelarLinkDaInscricao, gerarLinkDaInscricao } from '../../api/rotas';
 import { erroCpfPagador, mascaraCpf, somenteDigitos } from '../../dominio/checkoutTransparente';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
-import { motivoSemValor, propostaMudouDepoisDoLink, PROVEDORES_DO_LINK, seloDoLink, valorDoLink } from '../../dominio/linkDoInteressado';
+import { motivoSemValor, PROVEDORES_DO_LINK, seloDoLink, valorDoLink } from '../../dominio/linkDoInteressado';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
@@ -78,12 +78,10 @@ export function LinkDePagamento({ dados, executar, ocupado }: { dados: Inscricao
           <View style={[estilos.caixa, { borderColor: cores.borda, backgroundColor: cores.superficie2 }]}>
             <Texto selectable variante="pequeno" cor={cores.texto} accessibilityLabel="Link de pagamento">{link.urlPagamento}</Texto>
           </View>
-          {propostaMudouDepoisDoLink(dados) ? (
-            <Texto variante="pequeno" cor={cores.atencao}>
-              {`A proposta agora é de ${centavosParaTela(dados.proposta.valorCentavos)}. O link não muda: cancele e gere outro.`}
-            </Texto>
-          ) : null}
         </>
+      ) : null}
+      {link?.situacao === 'CANCELADA' && provedores.length > 0 ? (
+        <Texto variante="pequeno">{`O link de ${centavosParaTela(link.valorCentavos)} foi cancelado. Para cobrar, gere outro e envie.`}</Texto>
       ) : null}
       {link?.paraConferir ? (
         <Texto variante="pequeno" cor={cores.atencao}>Um pagamento desta pessoa precisa de conferência. Veja em Financeiro, Para conferir.</Texto>

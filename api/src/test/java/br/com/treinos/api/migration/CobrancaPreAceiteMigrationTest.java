@@ -62,6 +62,15 @@ class CobrancaPreAceiteMigrationTest extends AbstractIntegrationTest {
                 assertThatThrownBy(() -> st.execute(pagar)).hasMessageContaining("ux_inscricao_cobranca_paga");
                 st.execute(link("CANCELADA", 1000));
 
+                // A mesma transação não paga o link de outra inscrição.
+                UUID outra = UUID.randomUUID();
+                st.execute("insert into inscricao(id, consultoria_id, nome, whatsapp, pagamento) values ('" + outra + "', '"
+                        + CONSULTORIA + "', 'Outra inscrição fictícia', '(11) 98765-4322', 'AGUARDANDO')");
+                st.execute(link("ABERTA", 1000).replace(INSCRICAO.toString(), outra.toString()));
+                assertThatThrownBy(() -> st.execute(pagar + " and inscricao_id = '" + outra + "'"))
+                        .hasMessageContaining("ux_inscricao_cobranca_transacao");
+                st.execute("delete from inscricao where id = '" + outra + "'");
+
                 st.execute("delete from inscricao where id = '" + INSCRICAO + "'");
                 assertThat(texto(c, "select count(*) from inscricao_cobranca")).isEqualTo("0");
             }

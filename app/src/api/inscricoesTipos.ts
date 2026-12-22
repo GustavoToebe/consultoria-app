@@ -456,6 +456,8 @@ export interface EncerrarRequest {
   motivo: MotivoEncerramento;
   detalhe: string | null;
   versao: number;
+  /** Obrigatório (true) quando a pessoa já pagou online; sem ele, 409 `PAGAMENTO_ONLINE_RECEBIDO`. */
+  cienteDoPagamento?: boolean;
 }
 
 export interface RetornoRequest {

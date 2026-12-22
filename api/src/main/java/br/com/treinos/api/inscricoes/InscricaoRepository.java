@@ -130,13 +130,43 @@ public interface InscricaoRepository extends JpaRepository<Inscricao, UUID>, Jpa
      * Retenção: recusadas e desistentes sem atividade desde antes do limite. As notas saem pela FK em cascata. Quem
      * registra atividade grava {@code ultimaAtividadeEm} na mesma linha antes (ver {@link #registrarAtividade}): o
      * {@code delete} espera a trava da linha e confere de novo o valor gravado, então uma nota de agora segura a limpeza.
-     * Quem pagou pelo link nunca é apagado: é o registro de um dinheiro recebido.
+     * Quem pagou pelo link nunca é apagado (é o registro de um dinheiro recebido), nem quem tem pagamento em conferência
+     * ({@code emConferencia}): os dois passam pelo {@link #reduzirEncerradas}.
      */
     @Modifying
     @Query("delete from Inscricao i where i.consultoriaId = :consultoriaId and i.situacao in :situacoes "
             + "and i.ultimaAtividadeEm < :limite and not exists (select 1 from CobrancaPreAceite c where c.inscricaoId = i.id "
-            + "and c.situacao = br.com.treinos.api.pagamentos.CobrancaPreAceite.Situacao.PAGA)")
-    int apagarEncerradas(UUID consultoriaId, Collection<SituacaoInscricao> situacoes, Instant limite);
+            + "and c.situacao = br.com.treinos.api.pagamentos.CobrancaPreAceite.Situacao.PAGA) and i.id not in :emConferencia")
+    int apagarEncerradas(UUID consultoriaId, Collection<SituacaoInscricao> situacoes, Instant limite, Collection<UUID> emConferencia);
+
+    /**
+     * Retenção das que não são apagadas (pagaram): sai o que a pessoa respondeu e o que a equipe escreveu, ficam a identificação e o
+     * pagamento. Rodar depois de {@link #apagarEncerradas}, com {@link #apagarNotasDasEncerradas} e as outras do mesmo filtro.
+     */
+    @Modifying
+    @Query("update Inscricao i set i.questionarioVersaoId = null, i.respostas = null, i.objetivo = null, i.observacao = null, "
+            + "i.sexo = null, i.interesse = null, i.modalidadeDesejada = null, i.previsaoInicio = null, i.indicadoPor = null, "
+            + "i.indicadoPorAlunoId = null, i.planoOutroTexto = null, i.motivoDetalhe = null, i.propostaCondicoes = null "
+            + "where i.consultoriaId = :consultoriaId and i.situacao in :situacoes and i.ultimaAtividadeEm < :limite")
+    int reduzirEncerradas(UUID consultoriaId, Collection<SituacaoInscricao> situacoes, Instant limite);
+
+    @Modifying
+    @Query("delete from InscricaoNota n where n.consultoriaId = :consultoriaId and n.inscricaoId in (select i.id from Inscricao i "
+            + "where i.consultoriaId = :consultoriaId and i.situacao in :situacoes and i.ultimaAtividadeEm < :limite)")
+    int apagarNotasDasEncerradas(UUID consultoriaId, Collection<SituacaoInscricao> situacoes, Instant limite);
+
+    @Modifying
+    @Query("delete from InscricaoRetorno r where r.consultoriaId = :consultoriaId and r.inscricaoId in (select i.id from Inscricao i "
+            + "where i.consultoriaId = :consultoriaId and i.situacao in :situacoes and i.ultimaAtividadeEm < :limite)")
+    int apagarRetornosDasEncerradas(UUID consultoriaId, Collection<SituacaoInscricao> situacoes, Instant limite);
+
+    /** Do histórico só ficam os eventos do pagamento ({@code manter}); os outros levam texto da equipe. */
+    @Modifying
+    @Query("delete from InscricaoEvento e where e.consultoriaId = :consultoriaId and e.tipo not in :manter and e.inscricaoId in "
+            + "(select i.id from Inscricao i where i.consultoriaId = :consultoriaId and i.situacao in :situacoes "
+            + "and i.ultimaAtividadeEm < :limite)")
+    int apagarEventosDasEncerradas(UUID consultoriaId, Collection<SituacaoInscricao> situacoes, Instant limite,
+                                   Collection<Crm.TipoEvento> manter);
 
     /**
      * Atividade que não altera a inscrição (nota, retorno, mensagem preparada): só a coluna da atividade, sem subir a

@@ -38,8 +38,19 @@ public interface CobrancaPreAceiteRepository extends JpaRepository<CobrancaPreAc
 
     Optional<CobrancaPreAceite> findByIdAndTransacaoAndSituacao(UUID id, String transacao, CobrancaPreAceite.Situacao situacao);
 
+    boolean existsByProvedorAndTransacao(String provedor, String transacao);
+
+    boolean existsByProvedorAndSituacao(String provedor, CobrancaPreAceite.Situacao situacao);
+
+    /** Quantos links o provedor ainda aceita: abertos e não vencidos. */
+    @Query("select count(c) from CobrancaPreAceite c where c.provedor = :provedor "
+            + "and c.situacao = br.com.treinos.api.pagamentos.CobrancaPreAceite.Situacao.ABERTA "
+            + "and (c.validoAte is null or c.validoAte > :agora)")
+    long contarPagaveis(String provedor, Instant agora);
+
     /**
-     * Trocou ou removeu a credencial: os links abertos levam a conta antiga e deixam de valer. A linha travada pela conclusão de
+     * Trocou ou removeu a credencial da InfinitePay: os links abertos levam a conta antiga e deixam de valer.
+     * A linha travada pela conclusão de
      * um pagamento é esperada e conferida de novo (só muda o que segue aberto).
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)

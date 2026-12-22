@@ -475,7 +475,10 @@ public class InscricaoService {
         return detalhes.detalhe(inscricoes.saveAndFlush(i));
     }
 
-    /** Recusar ou "desistiu", sempre com motivo (detalhe opcional). Só de uma etapa aberta. O link de pagamento aberto é cancelado. */
+    /**
+     * Recusar ou "desistiu", sempre com motivo (detalhe opcional). Só de uma etapa aberta. O link de pagamento aberto é cancelado; o
+     * pago só encerra com {@code cienteDoPagamento} (409 {@code PAGAMENTO_ONLINE_RECEBIDO}), porque nada é devolvido sozinho.
+     */
     @Transactional
     @Auditar(acao = "INSCRICAO_ENCERRADA", entidade = "INSCRICAO", resumo = "Encerrou uma inscrição (recusa ou desistência).")
     public InscricaoDetalhe encerrar(UUID id, EncerrarRequest r, UUID quem) {
@@ -488,6 +491,10 @@ public class InscricaoService {
         if (!i.getSituacao().aberta()) {
             throw new ConflictException("Esta inscrição já está encerrada. Para mudar, reabra o atendimento.",
                     "INSCRICAO_ENCERRADA");
+        }
+        if (i.getPagamento() == PagamentoInscricao.PAGO_ONLINE && !Boolean.TRUE.equals(r.cienteDoPagamento())) {
+            throw new ConflictException("Esta pessoa já pagou pelo link, e encerrar não devolve o dinheiro. Confirme que está ciente "
+                    + "para encerrar.", "PAGAMENTO_ONLINE_RECEBIDO");
         }
         String de = i.getSituacao().name();
         String detalhe = Buscas.opcional(r.detalhe());
@@ -584,7 +591,7 @@ public class InscricaoService {
         // Depois do estado da inscrição: o aceite repetido diz "já aceita" (com o aluno), mesmo que o questionário escolhido
         // tenha sido arquivado entretanto. Ainda antes de qualquer efeito.
         if (questionarioId != null) questionarios.exigirAnamneseUsavel(questionarioId);
-        exigirEmailSemAluno(i.getEmail());
+        exigirEmailSemAluno(inscricoes, i.getEmail());
         AlunoDetalhe aluno = cadastrarAluno(i, i.getEmail());
         String de = i.getSituacao().name();
         i.aceitar(aluno.id());
@@ -640,13 +647,15 @@ public class InscricaoService {
         return anamneses.gravarAnamneseRespondida(alunoId, i.getQuestionarioVersaoId(), i.getRespostas(), usuarioId).getId();
     }
 
-    /** Aluno com este e-mail na consultoria: 409 {@code ALUNO_JA_EXISTE} com o id (a ficha dele); e-mail nulo não confere. */
-    void exigirEmailSemAluno(String email) {
+    /** Aluno com este e-mail na consultoria: 409 {@code ALUNO_JA_EXISTE} com o id (só para quem vê alunos); e-mail nulo não confere. */
+    static void exigirEmailSemAluno(InscricaoRepository inscricoes, String email) {
         if (email == null) return;
         var mesmos = inscricoes.alunosComEmail(List.of(email.toLowerCase(Locale.ROOT)));
         if (!mesmos.isEmpty()) {
-            throw new ConflitoComRecursoException("Já existe um aluno com este e-mail. Abra a ficha dele.",
-                    "ALUNO_JA_EXISTE", "alunoId", mesmos.getFirst().id());
+            String mensagem = "Já existe um aluno com este e-mail. Abra a ficha dele.";
+            UUID aluno = DetalheDaInscricao.alunoVisivel(mesmos.getFirst().id());
+            if (aluno == null) throw new ConflictException(mensagem, "ALUNO_JA_EXISTE");
+            throw new ConflitoComRecursoException(mensagem, "ALUNO_JA_EXISTE", "alunoId", aluno);
         }
     }
 

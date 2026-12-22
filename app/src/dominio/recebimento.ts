@@ -223,3 +223,17 @@ export function textoDoResultado(resultados: readonly ResultadoDoSalvar[]): stri
   if (nomes('recarregado')) partes.push(`Alterado em outro lugar, mostramos o mais recente: ${nomes('recarregado')}.`);
   return partes.join(' ');
 }
+
+/**
+ * Links de interessados em aberto ao mexer na InfinitePay: a API cancela todos, mas a InfinitePay continua aceitando. Com outra
+ * conta (ou nenhuma) o app não fica sabendo do pagamento; com a mesma, ele cai em Para conferir.
+ */
+export function avisoDosLinksDeInteressados(quantos: number, mudaConta: boolean): string | null {
+  if (!(quantos > 0)) return null;
+  const [sujeito, sao] = quantos === 1
+    ? ['1 link de pagamento de interessado em aberto', 'Ele é cancelado no app, mas continua pagável na InfinitePay']
+    : [`${quantos} links de pagamento de interessados em aberto`, 'Eles são cancelados no app, mas continuam pagáveis na InfinitePay'];
+  return `Há ${sujeito}. ${sao}. ${mudaConta
+    ? 'Se alguém pagar, o app não fica sabendo: avise as pessoas e confira na InfinitePay.'
+    : 'Se alguém pagar, o valor vai para Pagamentos para conferir: avise as pessoas.'}`;
+}

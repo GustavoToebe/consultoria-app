@@ -50,6 +50,7 @@ public class OvertrainingPayService {
     private final FormasDeRecebimentoRepository formas;
     private final CobrancaAlunoRepository cobrancas;
     private final CobrancaPreAceiteRepository preAceite;
+    private final FilaDeCancelamentoAsaas fila;
     private final CifraDePagamento cifra;
     private final AsaasCliente asaasCliente;
     private final AsaasProperties asaasProperties;
@@ -59,9 +60,9 @@ public class OvertrainingPayService {
     private final TransactionTemplate leitura;
     private final SecureRandom aleatorio = new SecureRandom();
 
-    public OvertrainingPayService(SubcontaAsaasRepository subcontas, FormasDeRecebimentoRepository formas,
+    OvertrainingPayService(SubcontaAsaasRepository subcontas, FormasDeRecebimentoRepository formas,
                                   CobrancaAlunoRepository cobrancas, CobrancaPreAceiteRepository preAceite,
-                                  CifraDePagamento cifra,
+                                  FilaDeCancelamentoAsaas fila, CifraDePagamento cifra,
                                   AsaasCliente asaasCliente, AsaasProperties asaasProperties,
                                   InfinitePayProperties infinitePayProperties, Auditoria auditoria,
                                   PlatformTransactionManager transacoes) {
@@ -69,6 +70,7 @@ public class OvertrainingPayService {
         this.formas = formas;
         this.cobrancas = cobrancas;
         this.preAceite = preAceite;
+        this.fila = fila;
         this.cifra = cifra;
         this.asaasCliente = asaasCliente;
         this.asaasProperties = asaasProperties;
@@ -243,11 +245,22 @@ public class OvertrainingPayService {
         })));
     }
 
-    /** Desliga {@code overtraining_pay} nas formas de recebimento, remove as chaves cifradas locais e audita. */
+    /**
+     * Desliga {@code overtraining_pay} nas formas de recebimento, remove as chaves cifradas locais e audita. Com link de interessado
+     * aberto ou cobrança ainda por apagar no Asaas é 409: sem a chave, elas continuariam pagáveis e ninguém as apagaria.
+     */
     public void remover(Long versao) {
-        escrita.executeWithoutResult(st -> subcontas.daConsultoria().ifPresent(s -> {
+        escrita.executeWithoutResult(st -> subcontas.daConsultoriaParaAlterar().ifPresent(s -> {
             if (versao != null && !versao.equals(s.getVersao())) {
                 throw conflito();
+            }
+            if (preAceite.existsByProvedorAndSituacao(ProvedorAsaas.CODIGO, CobrancaPreAceite.Situacao.ABERTA)) {
+                throw new ConflictException("Há link de pagamento de interessado em aberto nesta conta. Cancele o link em "
+                        + "Interessados antes de desativar.", "LINKS_DE_INTERESSADOS_ABERTOS");
+            }
+            if (fila.temPendente(consultoriaAtual())) {
+                throw new ConflictException("Ainda há cobranças sendo apagadas no Asaas. Espere alguns minutos e tente de novo.",
+                        "CANCELAMENTO_EM_ANDAMENTO");
             }
             formas.daConsultoria().ifPresent(f -> {
                 if (f.desligarOvertrainingPay(Instant.now())) {
@@ -258,7 +271,6 @@ public class OvertrainingPayService {
             subcontas.delete(s);
             subcontas.flush();
             cobrancas.esquecerCobrancaAsaasDasAbertas(CobrancaAluno.Situacao.ABERTA);
-            preAceite.cancelarAbertasDo(ProvedorAsaas.CODIGO, Instant.now());
             auditoria.registrarEvento("OVERTRAINING_PAY_REMOVIDO", "OVERTRAINING_PAY", id,
                     "Removeu a configuração do Overtraining Pay.");
         }));

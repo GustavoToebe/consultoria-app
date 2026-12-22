@@ -26,6 +26,8 @@ class AvisoDePagamentoRepositorio {
     static final int MAXIMO_DE_AVISOS = 20;
     /** Motivo da conferência de uma transação aplicada que o provedor diz ter sido estornada. */
     static final String ESTORNO_INFORMADO = "ESTORNO_INFORMADO";
+    /** Pelo motivo ou pela marca do evento: o aviso que já estava em conferência por outro motivo só ganha a marca. */
+    private static final String TEM_ESTORNO = "(a.estorno_avisado_em is not null or coalesce(a.motivo, '') = '" + ESTORNO_INFORMADO + "')";
 
     /** Um aviso arrendado pelo conciliador. {@code revisao} é a lida na reserva: se mudar até o fim, o aviso foi rearmado. */
     record Reservado(UUID id, UUID consultoriaId, String referencia, String transacao, String slug, int revisao,
@@ -270,10 +272,22 @@ class AvisoDePagamentoRepositorio {
                 cobrancaId, valorPagoCentavos, id, consultoriaId);
     }
 
-    /** Apaga o que já foi resolvido e é velho. Global, sem dado de pessoa. Devolve quantos. */
+    /**
+     * Apaga o que já foi resolvido e é velho. Global, sem dado de pessoa. Devolve quantos. O estorno do pagamento de um link
+     * pré-aceite ainda sem aluno fica: é ele que impede a aprovação ({@link #estornoInformado}).
+     */
     int limpar(int dias) {
-        return jdbc.update("delete from aviso_de_pagamento where situacao in ('APLICADO', 'IGNORADO', 'CONFERIDO') "
-                + "and recebido_em < now() - make_interval(days => ?)", dias);
+        return jdbc.update("delete from aviso_de_pagamento a where a.situacao in ('APLICADO', 'IGNORADO', 'CONFERIDO') "
+                + "and a.recebido_em < now() - make_interval(days => ?) and not (" + TEM_ESTORNO + " and exists (select 1 "
+                + "from inscricao_cobranca p where p.consultoria_id = a.consultoria_id and p.provedor = a.provedor "
+                + "and p.transacao = a.transacao and p.cobranca_aluno_id is null))", dias);
+    }
+
+    /** O provedor já informou o estorno desta transação, tenha o treinador conferido ou não. */
+    boolean estornoInformado(UUID consultoriaId, String provedor, String transacao) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from aviso_de_pagamento a "
+                + "where a.consultoria_id = ? and a.provedor = ? and a.transacao = ? and " + TEM_ESTORNO + ")", Boolean.class,
+                consultoriaId, provedor, transacao));
     }
 
     /**
@@ -304,6 +318,13 @@ class AvisoDePagamentoRepositorio {
                 + "join aviso_de_pagamento a on a.consultoria_id = p.consultoria_id and a.referencia = p.id::text "
                 + "where p.consultoria_id = ? and p.inscricao_id = ? and a.situacao = 'CONFERIR')", Boolean.class,
                 consultoriaId, inscricaoId));
+    }
+
+    /** As inscrições com algum pagamento em conferência (a limpeza das encerradas não as apaga). */
+    List<UUID> inscricoesEmConferencia(UUID consultoriaId) {
+        return jdbc.query("select distinct p.inscricao_id from inscricao_cobranca p "
+                + "join aviso_de_pagamento a on a.consultoria_id = p.consultoria_id and a.referencia = p.id::text "
+                + "where p.consultoria_id = ? and a.situacao = 'CONFERIR'", (rs, n) -> rs.getObject(1, UUID.class), consultoriaId);
     }
 
     /** A situação do aviso da consultoria, já com a linha travada (o "conferido" não concorre com o conciliador). */

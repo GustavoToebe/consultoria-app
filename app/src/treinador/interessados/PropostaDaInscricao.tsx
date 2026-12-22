@@ -14,6 +14,8 @@ import {
   temProposta,
   valorDaProposta,
 } from '../../dominio/inscricoes';
+import { avisoDaPropostaComLink } from '../../dominio/linkDoInteressado';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -89,6 +91,8 @@ function FormularioDaProposta({ dados, executar, ocupado, aoFechar }: {
   aoFechar: () => void;
 }) {
   const p = dados.proposta;
+  const { cores } = useTema();
+  const avisoDoLink = avisoDaPropostaComLink(dados.cobrancaOnline);
   const planos = useCarregar('inscricoes:planos-de-referencia', () => planosDeReferencia());
   // Sem plano na proposta, abre no plano que a pessoa escolheu na página (27/11); só o estado inicial, nada grava sozinho.
   const [planoId, setPlanoId] = useState<string>(p.planoId ?? dados.planoComercialId ?? PLANO_LIVRE);
@@ -161,6 +165,7 @@ function FormularioDaProposta({ dados, executar, ocupado, aoFechar }: {
       <Campo rotulo="Valor proposto (R$)" valor={valor} aoMudar={setValor} inputMode="decimal" erro={tentou ? proposto.erro : null} />
       <Campo rotulo="Condições combinadas" valor={condicoes} aoMudar={setCondicoes} linhas={3} maxLength={LIMITES_INSCRICAO.condicoes} />
       <Texto variante="pequeno">{AVISO}</Texto>
+      {avisoDoLink ? <Texto variante="pequeno" cor={cores.atencao}>{avisoDoLink}</Texto> : null}
       <LinhaDeAcoes>
         <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
         {temProposta(p) ? <Botao rotulo="Limpar proposta" tipo="perigoTexto" aoTocar={limpar} desabilitado={ocupado === 'proposta'} /> : null}

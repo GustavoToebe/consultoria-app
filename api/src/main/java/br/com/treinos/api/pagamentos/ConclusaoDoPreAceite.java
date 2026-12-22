@@ -69,6 +69,10 @@ class ConclusaoDoPreAceite {
         if (outroLink) {
             return Desfecho.conferir("LINK_DIFERENTE");
         }
+        // A transação já pagou outro link (ux_inscricao_cobranca_transacao): nunca vale duas vezes.
+        if (cobrancas.existsByProvedorAndTransacao(p.provedor(), p.transacao())) {
+            return Desfecho.conferir("COBRANCA_JA_PAGA");
+        }
         if (p.forma() == null) {
             return Desfecho.conferir("FORMA_DESCONHECIDA");
         }

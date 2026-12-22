@@ -62,6 +62,7 @@ import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { MensagemErro } from '../../ui/Estados';
 import { codigoApi, textoDoErro } from '../../ui/erros';
+import { CaixaSelecao } from '../../ui/CaixaSelecao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
@@ -265,6 +266,9 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   }
   const [motivo, setMotivo] = useState<MotivoEncerramento | null>(null);
   const [motivoDetalhe, setMotivoDetalhe] = useState('');
+  // O dinheiro do link já entrou e não volta sozinho: a API só encerra com esta ciência.
+  const pagouOnline = dados.pagamento === 'PAGO_ONLINE';
+  const [ciente, setCiente] = useState(false);
   const [motivoReabertura, setMotivoReabertura] = useState('');
 
   const mudouOrigem = origem !== (dados.origem ?? SEM_ORIGEM);
@@ -331,12 +335,13 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
   };
 
   const encerrar = () => {
-    if (!motivo) return;
+    if (!motivo || (pagouOnline && !ciente)) return;
     aoFecharPedido();
     aoDecidindo('encerrar');
     executar('encerrar', () => encerrarInscricao(dados.id, {
       situacao: encerramento, motivo, detalhe: motivoDetalhe.trim() || null, versao: dados.versao,
-    }), encerramento === 'RECUSADA' ? 'Inscrição recusada.' : 'Desistência registrada.', () => { setMotivo(null); setMotivoDetalhe(''); });
+      ...(pagouOnline ? { cienteDoPagamento: true } : {}),
+    }), encerramento === 'RECUSADA' ? 'Inscrição recusada.' : 'Desistência registrada.', () => { setMotivo(null); setMotivoDetalhe(''); setCiente(false); });
   };
 
   const reabrir = () => {
@@ -386,7 +391,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
       ) : null}
       {encerrada ? (
         <Cartao titulo={dados.situacao === 'RECUSADA' ? 'Inscrição recusada' : 'A pessoa desistiu'} nivel={3}
-          aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o encerramento" texto={dados.pagamento === 'PAGO_ONLINE' ? 'Quem pagou pelo link não é apagado: a inscrição fica guardada como registro do pagamento.' : 'Recusadas e desistentes sem atividade são apagadas sozinhas depois de 180 dias.'} />}>
+          aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o encerramento" texto={pagouOnline ? 'Quem pagou pelo link não é apagado: 180 dias depois da última atividade saem as respostas, o objetivo, as notas e o histórico do atendimento, e ficam só a identificação e o pagamento.' : 'Recusadas e desistentes sem atividade são apagadas sozinhas depois de 180 dias.'} />}>
           <CampoLeitura rotulo="Motivo" valor={rotuloDoMotivo(dados.motivoEncerramento)} />
           <CampoLeitura rotulo="Detalhe" valor={dados.motivoDetalhe} />
           <Texto variante="pequeno">
@@ -454,10 +459,13 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
       <PainelConfirmacao visivel={pedido?.tipo === 'encerrar' && podeAlterar && podeEncerrar(dados.situacao)} titulo="Encerrar atendimento?" perigo
         mensagem={mensagemDoEncerramento(dados)}
         rotuloConfirmar={encerramento === 'RECUSADA' ? 'Recusar' : 'Registrar desistência'} aoConfirmar={encerrar} aoCancelar={aoFecharPedido}
-        desabilitado={!motivo} motivo="Escolha o motivo.">
+        desabilitado={!motivo || (pagouOnline && !ciente)} motivo={motivo ? 'Confirme que está ciente do pagamento.' : 'Escolha o motivo.'}>
         <Escolha rotulo="Como encerrar" opcoes={ENCERRAMENTOS} valor={encerramento} aoMudar={setEncerramento} />
         <Escolha rotulo="Motivo" opcoes={OPCOES_MOTIVO} valor={motivo} aoMudar={setMotivo} />
         <Campo rotulo="Detalhe (opcional)" valor={motivoDetalhe} aoMudar={setMotivoDetalhe} maxLength={LIMITES_INSCRICAO.motivoDetalhe} linhas={2} />
+        {pagouOnline ? (
+          <CaixaSelecao rotulo="Sei que o dinheiro foi recebido e que o estorno não é automático" marcado={ciente} aoMudar={setCiente} />
+        ) : null}
       </PainelConfirmacao>
       <PainelConfirmacao visivel={pedido?.tipo === 'reabrir' && podeAlterar && podeReabrir(dados.situacao)} titulo="Reabrir atendimento?"
         mensagem="A inscrição volta para Em contato num novo ciclo. O encerramento anterior fica no histórico."
@@ -473,7 +481,7 @@ function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFech
 /** O que acontece com o dinheiro ao encerrar: o app nunca devolve pagamento sozinho. */
 function mensagemDoEncerramento(dados: InscricaoDetalhe): string {
   if (dados.pagamento === 'PAGO_ONLINE') {
-    return `Esta pessoa já pagou ${centavosParaTela(dados.cobrancaOnline?.valorCentavos ?? null)} pelo link. Encerrar não devolve o valor: se for o caso, faça a devolução no provedor. A inscrição sai da fila e fica guardada.`;
+    return `O pagamento de ${centavosParaTela(dados.cobrancaOnline?.valorCentavos ?? null)} pelo link já foi recebido. Encerrar não devolve o dinheiro: o estorno não é automático e, se for o caso, é feito por você no provedor. A inscrição sai da fila.`;
   }
   const link = dados.cobrancaOnline?.situacao === 'ABERTA' ? ' O link de pagamento em aberto será cancelado.' : '';
   return `A inscrição sai da fila de atendimento.${link} Recusadas e desistentes sem atividade são apagadas sozinhas depois de 180 dias; dá para reabrir antes disso.`;

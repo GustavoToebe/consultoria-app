@@ -1,5 +1,5 @@
 import type { CobrancaOnline, InscricaoDetalhe } from '../api/inscricoesTipos';
-import { motivoSemValor, propostaMudouDepoisDoLink, seloDoLink, valorDoLink } from './linkDoInteressado';
+import { avisoDaPropostaComLink, motivoSemValor, seloDoLink, valorDoLink } from './linkDoInteressado';
 
 const LINK: CobrancaOnline = {
   id: 'l1', provedor: 'INFINITEPAY', urlPagamento: 'https://link.exemplo.test/1', valorCentavos: 18000, situacao: 'ABERTA', pagaEm: null, paraConferir: false,
@@ -30,10 +30,11 @@ test('mostra o valor combinado ou diz que é o do plano, sem inventar', () => {
   expect(valorDoLink(dados({}, { planoComercialId: 'p1', planoComercialNome: 'Mensal' }))).toBe('o valor do plano Mensal');
 });
 
-test('avisa quando a proposta mudou com o link aberto, e só com ele aberto', () => {
-  expect(propostaMudouDepoisDoLink(dados({ valorCentavos: 20000 }, { cobrancaOnline: LINK }))).toBe(true);
-  expect(propostaMudouDepoisDoLink(dados({ valorCentavos: 18000 }, { cobrancaOnline: LINK }))).toBe(false);
-  expect(propostaMudouDepoisDoLink(dados({ valorCentavos: 20000 }, { cobrancaOnline: { ...LINK, situacao: 'PAGA' } }))).toBe(false);
+test('a proposta avisa que cancela o link, só com ele aberto; na InfinitePay ele ainda pode ser pago', () => {
+  expect(avisoDaPropostaComLink({ ...LINK, provedor: 'INFINITEPAY' })).toContain('avise a pessoa');
+  expect(avisoDaPropostaComLink({ ...LINK, provedor: 'ASAAS' })).not.toContain('InfinitePay');
+  expect(avisoDaPropostaComLink({ ...LINK, situacao: 'CANCELADA' })).toBeNull();
+  expect(avisoDaPropostaComLink(null)).toBeNull();
 });
 
 test('selo de cada situação', () => {

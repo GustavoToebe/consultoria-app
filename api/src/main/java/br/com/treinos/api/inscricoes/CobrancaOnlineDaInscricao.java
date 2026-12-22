@@ -90,6 +90,30 @@ public class CobrancaOnlineDaInscricao {
         if (links.cancelarAberto(i.getId())) cancelado(i, quem);
     }
 
+    /** O que o link cobra: plano do Financeiro (ou o escrito à mão) e valor, nulo sem nenhum definido. */
+    record Termos(UUID planoId, String planoLivre, Long valorCentavos) {
+    }
+
+    /** A proposta vale mais que a escolha da pessoa na página; plano escrito à mão na proposta só cobra com o valor combinado. */
+    Termos termos(Inscricao i) {
+        UUID planoId = i.getPropostaPlanoId() != null || i.getPropostaPlanoNome() != null ? i.getPropostaPlanoId()
+                : i.getPlanoComercialId();
+        PlanoComercial plano = planoId == null ? null : planos.findById(planoId).filter(p -> !p.isArquivado()).orElse(null);
+        Long valor = i.getPropostaValorCentavos() != null ? i.getPropostaValorCentavos()
+                : plano == null ? null : Long.valueOf(plano.getValorCentavos());
+        return new Termos(plano == null ? null : plano.getId(), planoId == null ? i.getPropostaPlanoNome() : null, valor);
+    }
+
+    /**
+     * Mudou o plano ou o valor: o link aberto cobraria o que não vale mais. O próprio link é conferido, porque o preço do plano pode
+     * ter mudado no Financeiro depois dele; {@code antes} pega o plano escrito à mão, que o link não guarda. Com a inscrição travada.
+     */
+    void cancelarSeMudou(Inscricao i, Termos antes, UUID quem) {
+        Termos agora = termos(i);
+        if (!agora.equals(antes)) cancelarAberto(i, quem);
+        else if (links.cancelarAbertoDiferente(i.getId(), agora.planoId(), agora.valorCentavos())) cancelado(i, quem);
+    }
+
     private void cancelado(Inscricao i, UUID quem) {
         i.tocar();
         historico.registrar(i, TipoEvento.COBRANCA_ONLINE_CANCELADA, null, null, null, quem);
@@ -97,7 +121,10 @@ public class CobrancaOnlineDaInscricao {
                 "Cancelou o link de pagamento de um interessado.");
     }
 
-    /** Trava a inscrição e confere que ela ainda pode ser cobrada, na versão que a pessoa viu. */
+    /**
+     * Trava a inscrição e confere que ela ainda pode ser cobrada, na versão que a pessoa viu. O e-mail de um aluno é recusado já
+     * aqui, como no aceite: senão a pessoa pagaria e a inscrição não poderia ser aprovada.
+     */
     private Inscricao cobravel(UUID id, Long versao) {
         Inscricao i = inscricoes.buscarParaAlterar(id).orElseThrow(InscricaoService::naoEncontrada);
         InscricaoService.exigirNaoAceita(i);
@@ -108,21 +135,18 @@ public class CobrancaOnlineDaInscricao {
         if (i.getPagamento().confirmado()) {
             throw new ConflictException("O pagamento desta inscrição já foi confirmado.", "PAGAMENTO_JA_CONFIRMADO");
         }
+        InscricaoService.exigirEmailSemAluno(inscricoes, i.getEmail());
         return i;
     }
 
-    /** A proposta vale mais que a escolha da pessoa na página; plano escrito à mão na proposta só cobra com o valor combinado. */
     private Pedido pedido(Inscricao i, GerarCobrancaOnlineRequest r) {
-        UUID planoId = i.getPropostaPlanoId() != null || i.getPropostaPlanoNome() != null ? i.getPropostaPlanoId()
-                : i.getPlanoComercialId();
-        PlanoComercial plano = planoId == null ? null : planos.findById(planoId).filter(p -> !p.isArquivado()).orElse(null);
-        Long valor = i.getPropostaValorCentavos() != null ? i.getPropostaValorCentavos()
-                : plano == null ? null : Long.valueOf(plano.getValorCentavos());
+        Termos termos = termos(i);
+        Long valor = termos.valorCentavos();
         if (valor == null || valor <= 0 || valor > PagamentosDtos.VALOR_MAXIMO) {
             throw new ValidacaoException("Informe na proposta o valor combinado para gerar o link.", "VALOR_NAO_DEFINIDO",
                     List.of(new FieldError("valorCentavos", "Informe o valor combinado na proposta.")));
         }
-        return new Pedido(i.getId(), i.getNome(), i.getEmail(), plano == null ? null : plano.getId(), valor, r.provedor(),
+        return new Pedido(i.getId(), i.getNome(), i.getEmail(), termos.planoId(), valor, r.provedor(),
                 r.cpfPagador());
     }
 }

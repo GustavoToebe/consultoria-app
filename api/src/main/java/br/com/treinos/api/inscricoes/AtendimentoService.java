@@ -50,12 +50,13 @@ public class AtendimentoService {
     private final DetalheDaInscricao detalhes;
     private final PlanoComercialRepository planos;
     private final PagamentosProperties pagamentos;
+    private final CobrancaOnlineDaInscricao cobrancaOnline;
     private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
 
     public AtendimentoService(InscricaoRepository inscricoes, LayoutEnvioRepository layouts,
                               HistoricoDaInscricao historico, DetalheDaInscricao detalhes,
                               PlanoComercialRepository planos, PagamentosProperties pagamentos,
-                              br.com.treinos.api.alunos.AlunosDoEscopo escopo) {
+                              CobrancaOnlineDaInscricao cobrancaOnline, br.com.treinos.api.alunos.AlunosDoEscopo escopo) {
         this.escopo = escopo;
         this.inscricoes = inscricoes;
         this.layouts = layouts;
@@ -63,6 +64,7 @@ public class AtendimentoService {
         this.detalhes = detalhes;
         this.planos = planos;
         this.pagamentos = pagamentos;
+        this.cobrancaOnline = cobrancaOnline;
     }
 
     // ---- Proposta ----
@@ -81,7 +83,8 @@ public class AtendimentoService {
     /**
      * Grava a proposta (cópia dos termos). Com {@code planoId}, nome, periodicidade e valor de referência vêm do plano do
      * Financeiro (o corpo é ignorado nesses três); plano arquivado, de outra consultoria ou com o Financeiro desligado =
-     * 404. Tudo nulo apaga a proposta. Depois do aceite não muda mais (409 {@code INSCRICAO_JA_ACEITA}).
+     * 404. Mudar o plano ou o valor cancela o link de pagamento aberto. Tudo nulo apaga a proposta. Depois do aceite não
+     * muda mais (409 {@code INSCRICAO_JA_ACEITA}).
      */
     @Transactional
     @Auditar(acao = "INSCRICAO_PROPOSTA_ALTERADA", entidade = "INSCRICAO", resumo = "Alterou a proposta de uma inscrição.")
@@ -101,9 +104,11 @@ public class AtendimentoService {
             periodicidade = Periodicidade.valueOf(plano.getPeriodicidade().name());
             referencia = plano.getValorCentavos();
         }
+        CobrancaOnlineDaInscricao.Termos antes = cobrancaOnline.termos(i);
         i.definirProposta(planoId, nome, r.modalidade(), periodicidade, referencia, r.valorCentavos(),
                 Buscas.opcional(r.condicoes()), quem);
         historico.registrar(i, TipoEvento.PROPOSTA, null, null, resumoDaProposta(i), quem);
+        cobrancaOnline.cancelarSeMudou(i, antes, quem);
         return detalhes.detalhe(inscricoes.saveAndFlush(i));
     }
 

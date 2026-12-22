@@ -463,6 +463,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Pagamento de link antigo depois de trocar a InfiniteTag (22/12/2026):** se um interessado paga um link gerado com a conta anterior, o aviso termina `IGNORADO` (a consulta usa a conta nova) e o app não mostra esse dinheiro; hoje a tela só avisa antes da troca. Origem: [interessados-crm-v2-21-12.md](interessados-crm-v2-21-12.md), segunda revisão do Lote 5B. Responsável: Gustavo (decidir) / Executor (API).
 - **Lista de espera sem uso (15/12/2026):** a landing não usa mais `POST /publico/lista-de-espera` (o formulário saiu com o cadastro aberto). A rota, a tabela e a limpeza diária continuam no ar. Decidir se apaga. Origem: abertura do cadastro. Responsável: Gustavo.
 - **Termos no teste grátis (15/12/2026):** `TesteGratisNoCadastro` manda à Central `termosAceitosEm` = instante do cadastro, mas o aceite real só acontece no primeiro login (PENDENTE DE DECISÃO no código). Responsável: Gustavo.
 - **Marca e parecido da TACO no "Criar alimento" (18/12/2026):** a API ignora `marca` no alimento comum (`Alimento.Valores.deAlimento` não a recebe; só o suplemento a grava), por isso o campo "Marca" pedido não foi desenhado; e o "Já existe parecido" usa `/alimentos/similares`, que só busca a biblioteca da consultoria (um alimento só na TACO de leitura direta não aparece). Origem: [criar-alimento-18-12.md](criar-alimento-18-12.md). Responsável: executor da API, com o aval do Gustavo.

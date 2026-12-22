@@ -19,6 +19,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -29,7 +31,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -77,6 +84,8 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
     @Autowired private ConciliadorAsaas conciliadorAsaas;
     @Autowired private CancelamentoDeCobrancaAsaas cancelamentos;
     @Autowired private InscricaoRetencao retencao;
+    @Autowired private AvisoDePagamentoRepositorio avisos;
+    @Autowired private PlatformTransactionManager transacoes;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -188,7 +197,31 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void encerrar(String id) throws Exception {
-        api.post("/inscricoes/" + id + "/encerrar", admin, Map.of("situacao", "RECUSADA", "motivo", "PRECO", "versao", versao(id)), 200);
+        encerrar(id, Map.of(), 200);
+    }
+
+    private JsonNode encerrar(String id, Map<String, Object> extra, int esperado) throws Exception {
+        Map<String, Object> corpo = new HashMap<>(extra);
+        corpo.putAll(Map.of("situacao", "RECUSADA", "motivo", "PRECO", "versao", versao(id)));
+        return api.post("/inscricoes/" + id + "/encerrar", admin, corpo, esperado);
+    }
+
+    private void proposta(String id, String planoId, String nome, Long valorCentavos, String condicoes) throws Exception {
+        Map<String, Object> corpo = new HashMap<>();
+        corpo.put("planoId", planoId);
+        corpo.put("planoNome", nome);
+        corpo.put("valorCentavos", valorCentavos);
+        corpo.put("condicoes", condicoes);
+        corpo.put("versao", versao(id));
+        api.put("/inscricoes/" + id + "/proposta", admin, corpo, 200);
+    }
+
+    private void estornarNaInfinite(String cobrancaId, String transacao) throws Exception {
+        String token = banco.queryForObject("select token_aviso from credencial_pagamento where consultoria_id = ?", String.class,
+                consultoria);
+        mvc.perform(MockMvcRequestBuilders.post("/publico/pagamentos/infinitepay/" + token).contentType("application/json")
+                .content("{\"order_nsu\":\"" + cobrancaId + "\",\"transaction_nsu\":\"" + transacao
+                        + "\",\"event\":\"refunded\"}")).andExpect(status().isOk());
     }
 
     private JsonNode aprovar(String id, String modo, Map<String, Object> extra, int esperado) throws Exception {
@@ -398,6 +431,144 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void linkEstornadoAntesDoAceiteNaoViraMensalidadePaga() throws Exception {
+        ligarInfinitePay();
+        String id = comProposta(VALOR_COMBINADO);
+        String cobranca = gerarInfinite(id).path("id").asString();
+        String transacao = transacao();
+        pagarNaInfinite(cobranca, transacao, VALOR_COMBINADO);
+        estornarNaInfinite(cobranca, transacao);
+        assertThat(aviso(transacao)).isEqualTo("CONFERIR:ESTORNO_INFORMADO");
+        naoAprovaEstornado(id, cobranca);
+
+        // Dar como conferido não devolve o direito, nem a limpeza dos avisos velhos.
+        String avisoId = banco.queryForObject("select id::text from aviso_de_pagamento where consultoria_id = ? and transacao = ?",
+                String.class, consultoria, transacao);
+        api.post("/financeiro/conferencias/" + avisoId + "/conferido", admin, Map.of(), 204);
+        banco.update("update aviso_de_pagamento set recebido_em = now() - interval '400 days' where id = ?::uuid", avisoId);
+        avisos.limpar(180);
+        assertThat(aviso(transacao)).startsWith("CONFERIDO");
+        naoAprovaEstornado(id, cobranca);
+    }
+
+    private void naoAprovaEstornado(String id, String cobranca) throws Exception {
+        long antes = alunos();
+        assertThat(aprovar(id, "PAGO_AGORA", Map.of("planoComercialId", plano), 409).path("codigo").asString())
+                .isEqualTo("PAGAMENTO_ESTORNADO");
+        assertThat(alunos()).isEqualTo(antes);
+        assertThat(contar("select count(*) from cobranca_aluno where consultoria_id = ?", consultoria)).isZero();
+        assertThat(link(cobranca).get("cobranca_aluno_id")).isNull();
+        assertThat(detalhe(id).path("pagamento").asString()).isEqualTo("PAGO_ONLINE");
+    }
+
+    @Test
+    void mudarPlanoOuValorDaPropostaDerrubaOLinkMasCondicaoNao() throws Exception {
+        ligarInfinitePay();
+        String id = comProposta(VALOR_COMBINADO);
+        String cobranca = gerarInfinite(id).path("id").asString();
+        proposta(id, plano, null, VALOR_COMBINADO, "Condição fictícia");
+        assertThat(link(cobranca)).containsEntry("situacao", "ABERTA");
+        assertThat(detalhe(id).path("proposta").path("condicoes").asString()).isEqualTo("Condição fictícia");
+
+        proposta(id, plano, null, VALOR_COMBINADO + 100, null);
+        assertThat(link(cobranca)).containsEntry("situacao", "CANCELADA");
+        assertThat(eventos(id, "COBRANCA_ONLINE_CANCELADA")).isEqualTo(1);
+
+        String outro = gerarInfinite(id).path("id").asString();
+        proposta(id, null, "Plano à mão fictício", VALOR_COMBINADO + 100, null);
+        assertThat(link(outro)).as("só o plano mudou").containsEntry("situacao", "CANCELADA");
+    }
+
+    @Test
+    void precoDoPlanoQueMudouNoFinanceiroDerrubaOLinkAoSalvarAProposta() throws Exception {
+        ligarInfinitePay();
+        String id = comProposta(null);
+        String cobranca = gerarInfinite(id).path("id").asString();
+        proposta(id, plano, null, null, null);
+        assertThat(link(cobranca)).as("o mesmo preço").containsEntry("situacao", "ABERTA");
+
+        banco.update("update plano_comercial set valor_centavos = valor_centavos + 100 where id = ?::uuid", plano);
+        proposta(id, plano, null, null, null);
+        assertThat(link(cobranca)).containsEntry("situacao", "CANCELADA");
+        assertThat(eventos(id, "COBRANCA_ONLINE_CANCELADA")).isEqualTo(1);
+        String novo = gerarInfinite(id).path("id").asString();
+        assertThat(link(novo)).containsEntry("valor_centavos", VALOR_DO_PLANO + 100);
+    }
+
+    @Test
+    void gravarOLinkEsperaATrocaDaContaENaoGravaComAAntiga() throws Exception {
+        ligarInfinitePay();
+        String id = comProposta(VALOR_COMBINADO);
+        // A troca da conta começou e ainda não terminou quando o link vai ser gravado: sem a trava, ele leria a conta antiga.
+        CountDownLatch trocando = new CountDownLatch(1);
+        AtomicReference<CompletableFuture<Void>> troca = new AtomicReference<>();
+        INFINITE.aoReceberLink(() -> {
+            troca.set(CompletableFuture.runAsync(() -> new TransactionTemplate(transacoes).executeWithoutResult(st -> {
+                banco.update("update credencial_pagamento set conta = 'outra-fake', versao = versao + 1 where consultoria_id = ?",
+                        consultoria);
+                trocando.countDown();
+                LockSupport.parkNanos(Duration.ofMillis(1500).toNanos());
+            })));
+            try {
+                trocando.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        assertThat(gerar(id, Map.of(), 409).path("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
+        troca.get().get(10, TimeUnit.SECONDS);
+        assertThat(contar("select count(*) from inscricao_cobranca where consultoria_id = ?", consultoria)).isZero();
+    }
+
+    @Test
+    void emailDeAlunoERecusadoAntesDeGerarOLink() throws Exception {
+        ligarInfinitePay();
+        String id = comProposta(VALOR_COMBINADO);
+        String aluno = api.post("/alunos", admin, Map.of("nome", "Aluna Fictícia", "email", detalhe(id).path("email").asString()), 200)
+                .path("id").asString();
+        JsonNode erro = gerar(id, Map.of(), 409);
+        assertThat(erro.path("codigo").asString()).isEqualTo("ALUNO_JA_EXISTE");
+        assertThat(erro.toString()).contains(aluno);
+        assertThat(INFINITE.requisicoes("/links")).isEmpty();
+    }
+
+    @Test
+    void encerrarQuemPagouOnlineExigeCiencia() throws Exception {
+        ligarInfinitePay();
+        String id = comProposta(VALOR_COMBINADO);
+        pagarNaInfinite(gerarInfinite(id).path("id").asString(), transacao(), VALOR_COMBINADO);
+        assertThat(encerrar(id, Map.of(), 409).path("codigo").asString()).isEqualTo("PAGAMENTO_ONLINE_RECEBIDO");
+        assertThat(encerrar(id, Map.of("cienteDoPagamento", false), 409).path("codigo").asString()).isEqualTo("PAGAMENTO_ONLINE_RECEBIDO");
+        encerrar(id, Map.of("cienteDoPagamento", true), 200);
+        assertThat(detalhe(id).path("situacao").asString()).isEqualTo("RECUSADA");
+    }
+
+    @Test
+    void aMesmaTransacaoNaoPagaDoisLinks() throws Exception {
+        ligarInfinitePay();
+        String primeira = comProposta(VALOR_COMBINADO);
+        String transacao = transacao();
+        pagarNaInfinite(gerarInfinite(primeira).path("id").asString(), transacao, VALOR_COMBINADO);
+        // O aviso é único por transação: sem o primeiro (a limpeza o leva), só a regra do link segura a repetição.
+        banco.update("delete from aviso_de_pagamento where consultoria_id = ?", consultoria);
+        String segunda = comProposta(VALOR_COMBINADO);
+        pagarNaInfinite(gerarInfinite(segunda).path("id").asString(), transacao, VALOR_COMBINADO);
+        assertThat(aviso(transacao)).isEqualTo("CONFERIR:COBRANCA_JA_PAGA");
+        assertThat(detalhe(segunda).path("pagamento").asString()).isEqualTo("AGUARDANDO");
+    }
+
+    @Test
+    void recebimentoOnlineDizQuantosLinksSeguemPagaveis() throws Exception {
+        ligarInfinitePay();
+        gerarInfinite(comProposta(VALOR_COMBINADO));
+        String cancelado = comProposta(VALOR_COMBINADO);
+        gerarInfinite(cancelado);
+        assertThat(api.get("/financeiro/recebimento-online", admin, 200).path("linksDeInteressadosAbertos").asLong()).isEqualTo(2);
+        encerrar(cancelado);
+        assertThat(api.get("/financeiro/recebimento-online", admin, 200).path("linksDeInteressadosAbertos").asLong()).isEqualTo(1);
+    }
+
+    @Test
     void semRecebimentoSemValorOuComVersaoVelhaNaoGeraLink() throws Exception {
         String id = comProposta(VALOR_COMBINADO);
         assertThat(detalhe(id).path("provedoresDoLink")).isEmpty();
@@ -422,15 +593,46 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
         pagarNaInfinite(gerarInfinite(pagou).path("id").asString(), transacao(), VALOR_COMBINADO);
         String naoPagou = comProposta(VALOR_COMBINADO);
         gerarInfinite(naoPagou);
-        encerrar(pagou);
+        String emConferencia = comProposta(VALOR_COMBINADO);
+        pagarNaInfinite(gerarInfinite(emConferencia).path("id").asString(), transacao(), VALOR_COMBINADO - 1);
+        String recente = comProposta(VALOR_COMBINADO);
+        for (String id : List.of(pagou, recente)) {
+            proposta(id, plano, null, VALOR_COMBINADO, "Condição fictícia");
+            api.post("/inscricoes/" + id + "/notas", admin, Map.of("texto", "Nota fictícia"), 200);
+            api.post("/inscricoes/" + id + "/retornos", admin, Map.of("descricao", "Retorno fictício", "data", "2030-01-10"), 200);
+            banco.update("update inscricao set objetivo = 'Objetivo fictício', observacao = 'Observação fictícia', respostas = '{}', "
+                    + "questionario_versao_id = (select id from questionario_versao where consultoria_id = ? limit 1) where id = ?::uuid",
+                    consultoria, id);
+        }
+        encerrar(pagou, Map.of("cienteDoPagamento", true, "detalhe", "Detalhe fictício"), 200);
         encerrar(naoPagou);
-        banco.update("update inscricao set ultima_atividade_em = now() - interval '200 days' where consultoria_id = ?", consultoria);
+        encerrar(emConferencia);
+        encerrar(recente);
+        banco.update("update inscricao set ultima_atividade_em = now() - interval '200 days' where consultoria_id = ? "
+                + "and id <> ?::uuid", consultoria, recente);
 
         retencao.limpar(Instant.now().minus(Duration.ofDays(180)));
 
         assertThat(banco.queryForList("select id::text from inscricao where consultoria_id = ?", String.class, consultoria))
-                .containsExactly(pagou);
-        assertThat(contar("select count(*) from inscricao_cobranca where consultoria_id = ?", consultoria)).isEqualTo(1);
+                .containsExactlyInAnyOrder(pagou, emConferencia, recente);
+        assertThat(contar("select count(*) from inscricao_cobranca where consultoria_id = ?", consultoria)).isEqualTo(2);
+        Map<String, Object> reduzida = banco.queryForMap("select * from inscricao where id = ?::uuid", pagou);
+        assertThat(reduzida).containsEntry("nome", NOME).containsEntry("pagamento", "PAGO_ONLINE");
+        assertThat(reduzida.get("email")).isNotNull();
+        for (String coluna : List.of("respostas", "questionario_versao_id", "objetivo", "observacao", "motivo_detalhe",
+                "proposta_condicoes")) {
+            assertThat(reduzida.get(coluna)).as(coluna).isNull();
+        }
+        for (String tabela : List.of("inscricao_nota", "inscricao_retorno")) {
+            assertThat(contar("select count(*) from " + tabela + " where inscricao_id = ?::uuid", pagou)).as(tabela).isZero();
+            assertThat(contar("select count(*) from " + tabela + " where inscricao_id = ?::uuid", recente)).as(tabela).isEqualTo(1);
+        }
+        assertThat(banco.queryForList("select tipo || coalesce(':' || replace(detalhe, chr(160), ' '), '') from inscricao_evento "
+                + "where inscricao_id = ?::uuid", String.class, pagou)).as("do histórico só sobra o pagamento, com o valor")
+                .containsExactlyInAnyOrder("COBRANCA_ONLINE_GERADA:R$ 150,00", "PAGAMENTO_ONLINE_CONFIRMADO:R$ 150,00");
+        assertThat(banco.queryForMap("select * from inscricao where id = ?::uuid", recente))
+                .containsEntry("objetivo", "Objetivo fictício");
+        detalhe(pagou);
     }
 
     @Test
@@ -525,5 +727,36 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
         cancelamentos.processarPendentes();
         // Só a desta cobrança: a fila é de todas as consultorias e pode trazer sobras de outros testes.
         assertThat(exclusoesNoAsaas((String) link(cobranca).get("referencia_externa"))).isEqualTo(1);
+    }
+
+    @Test
+    void overtrainingPaySoSaiSemLinkAbertoESemExclusaoPendente() throws Exception {
+        ligarOvertrainingPay();
+        String id = comProposta(VALOR_COMBINADO);
+        String cobranca = gerar(id, Map.of("cpfPagador", CPF_VALIDO), 200).path("cobrancaOnline").path("id").asString();
+        assertThat(api.delete("/financeiro/overtraining-pay", admin, 409).path("codigo").asString())
+                .isEqualTo("LINKS_DE_INTERESSADOS_ABERTOS");
+        assertThat(link(cobranca)).containsEntry("situacao", "ABERTA");
+
+        api.delete("/inscricoes/" + id + "/cobranca-online/" + cobranca, admin, 200);
+        // A exclusão no Asaas ainda está na fila.
+        assertThat(api.delete("/financeiro/overtraining-pay", admin, 409).path("codigo").asString())
+                .isEqualTo("CANCELAMENTO_EM_ANDAMENTO");
+
+        cancelamentos.processarPendentes();
+        api.delete("/financeiro/overtraining-pay", admin, 204);
+    }
+
+    @Test
+    void overtrainingPayEstornadoAntesDoAceiteNaoAprova() throws Exception {
+        ligarOvertrainingPay();
+        String id = comProposta(VALOR_COMBINADO);
+        String cobranca = gerar(id, Map.of("cpfPagador", CPF_VALIDO), 200).path("cobrancaOnline").path("id").asString();
+        String pagamento = (String) link(cobranca).get("referencia_externa");
+        ASAAS.marcarPago(pagamento);
+        avisarAsaas("PAYMENT_RECEIVED", pagamento, cobranca);
+        ASAAS.marcarStatus(pagamento, "REFUNDED");
+        avisarAsaas("PAYMENT_REFUNDED", pagamento, cobranca);
+        naoAprovaEstornado(id, cobranca);
     }
 }

@@ -44,6 +44,9 @@ CREATE UNIQUE INDEX ux_inscricao_cobranca_aberta ON inscricao_cobranca (consulto
 CREATE UNIQUE INDEX ux_inscricao_cobranca_paga ON inscricao_cobranca (consultoria_id, inscricao_id) WHERE situacao = 'PAGA';
 CREATE INDEX ix_inscricao_cobranca ON inscricao_cobranca (consultoria_id, inscricao_id, criada_em DESC);
 CREATE INDEX ix_inscricao_cobranca_aluno ON inscricao_cobranca (consultoria_id, cobranca_aluno_id) WHERE cobranca_aluno_id IS NOT NULL;
+-- Uma transação do provedor paga um link só.
+CREATE UNIQUE INDEX ux_inscricao_cobranca_transacao ON inscricao_cobranca (consultoria_id, provedor, transacao)
+    WHERE transacao IS NOT NULL;
 
 -- PAGO_ONLINE: só o sistema grava, quando o provedor confirma o pagamento do link.
 ALTER TABLE inscricao DROP CONSTRAINT inscricao_pagamento_check;

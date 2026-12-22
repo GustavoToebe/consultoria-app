@@ -128,7 +128,8 @@ public class RecebimentoOnlineService {
      * Sem credencial não há o que remover (204 do mesmo jeito, sem auditoria); versão dada e velha é 409. Os links das
      * cobranças abertas saem junto (a pagas e as demais mantêm o histórico). Risco aceito: um novo cadastro gera outro
      * {@code token_aviso}, então o webhook dos links que já estavam com o aluno passa a dar 404; a cobrança, se paga por um
-     * deles, não é baixada sozinha (o treinador a vê paga na InfinitePay e registra à mão).
+     * deles, não é baixada sozinha (o treinador a vê paga na InfinitePay e registra à mão). O mesmo vale para os links de
+     * interessados, cancelados aqui e ainda pagáveis lá: {@link #obter} diz quantos, para a tela avisar antes.
      */
     @Transactional
     public void remover(Long versao) {
@@ -150,7 +151,8 @@ public class RecebimentoOnlineService {
                 credencial.map(CredencialPagamento::getConta).orElse(null),
                 credencial.map(c -> c.getSegredoCifrado() != null).orElse(false),
                 credencial.map(CredencialPagamento::getVersao).orElse(null),
-                credencial.map(c -> c.getJurosDoParcelamento().name()).orElse(null));
+                credencial.map(c -> c.getJurosDoParcelamento().name()).orElse(null),
+                preAceite.contarPagaveis(PROVEDOR, Instant.now()));
     }
 
     /** Tira espaços e o cifrão do começo, e minúscula; o que sobrar precisa ser uma InfiniteTag. */
