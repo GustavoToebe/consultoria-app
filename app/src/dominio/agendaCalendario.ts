@@ -158,6 +158,20 @@ export function periodoDoCalendario(visao: VisaoDoCalendario, data: string): { d
   return { de: `${ano}-01-01`, ate: `${ano}-12-31` };
 }
 
+export type PeriodoDoCalendario = ReturnType<typeof periodoDoCalendario>;
+
+/**
+ * O que se busca na API para a visão (agenda sem piscar, 21/12): Dia, Semana e Mês usam a mesma janela, a grade de 42 dias do
+ * mês da data (a semana e o dia dela sempre cabem), e o Ano, o ano. Trocar entre as três não busca nada.
+ */
+export const janelaDaBusca = (visao: VisaoDoCalendario, data: string): PeriodoDoCalendario => periodoDoCalendario(visao === 'ano' ? 'ano' : 'mes', data);
+
+/** A janela anterior e a próxima, que ficam carregadas para as setas; no limite do calendário (2000 a 2100) a de fora não vem. */
+export function janelasVizinhas(visao: VisaoDoCalendario, data: string): PeriodoDoCalendario[] {
+  const passo = visao === 'ano' ? 'ano' : 'mes';
+  return ([-1, 1] as const).map((s) => deslocarCalendario(passo, data, s)).filter((d) => d !== data).map((d) => janelaDaBusca(visao, d));
+}
+
 /**
  * Anterior (-1) ou próximo (1) da visão: um dia, uma semana, um mês (o dia limitado ao fim do mês) ou um ano. Quem passaria
  * de 2000 a 2100 fica onde está.
@@ -551,6 +565,10 @@ export function mesclarItens(f: Fontes): ItemDoCalendario[] {
 
 /** Os dias que o item toca (um compromisso de 23:30 de 60 min toca dois). */
 export const diasDoItem = (i: Pick<ItemDoCalendario, 'data' | 'dataFim'>): string[] => diasDoPeriodo(i.data, i.dataFim);
+
+/** Só os itens que tocam algum dia de `de` a `ate`. */
+export const itensDoPeriodo = (itens: readonly ItemDoCalendario[], de: string, ate: string): ItemDoCalendario[] =>
+  itens.filter((i) => i.data <= ate && i.dataFim >= de);
 
 export interface DiaDoCalendario {
   data: string;

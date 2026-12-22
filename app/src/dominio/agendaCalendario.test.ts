@@ -35,6 +35,9 @@ import {
   miniCalendarios,
   minutoDoDiaEmBrasilia,
   minutoInicialDaGrade,
+  itensDoPeriodo,
+  janelaDaBusca,
+  janelasVizinhas,
   miniCalendario,
   modoDaVisao,
   periodoDoCalendario,
@@ -147,6 +150,31 @@ describe('visões, endereço e período', () => {
     // O Mês são as 6 semanas desenhadas: da segunda da semana do dia 1 (28/09) por 42 dias.
     expect(periodoDoCalendario('mes', '2026-10-15')).toEqual({ de: '2026-09-28', ate: '2026-11-08' });
     expect(periodoDoCalendario('ano', '2026-10-15')).toEqual({ de: '2026-01-01', ate: '2026-12-31' });
+  });
+
+  it('Dia, Semana e Mês buscam a mesma janela, que contém o período de cada um; o Ano busca o ano', () => {
+    // 01/11 é domingo: a semana dele começa em outubro e ainda cabe na grade de novembro.
+    for (const data of [HOJE, '2026-11-01', '2026-10-01', '2026-12-31', '2027-01-01', '2028-02-29']) {
+      const janela = janelaDaBusca('mes', data);
+      for (const visao of ['dia', 'semana', 'mes'] as const) {
+        expect(janelaDaBusca(visao, data)).toEqual(janela);
+        const { de, ate } = periodoDoCalendario(visao, data);
+        expect(janela.de <= de && ate <= janela.ate).toBe(true);
+      }
+    }
+    expect(janelaDaBusca('ano', HOJE)).toEqual({ de: '2026-01-01', ate: '2026-12-31' });
+  });
+
+  it('as janelas vizinhas são a anterior e a próxima; no limite do calendário só a de dentro', () => {
+    expect(janelasVizinhas('semana', '2026-10-31').map((j) => j.de)).toEqual([janelaDaBusca('mes', '2026-09-15').de, janelaDaBusca('mes', '2026-11-15').de]);
+    expect(janelasVizinhas('ano', HOJE).map((j) => j.de)).toEqual(['2025-01-01', '2027-01-01']);
+    expect(janelasVizinhas('mes', '2100-12-10')).toHaveLength(1);
+  });
+
+  it('itensDoPeriodo fica com o que toca o período, inclusive o que atravessa a meia-noite', () => {
+    const item = (chave: string, data: string, dataFim = data) => ({ chave, data, dataFim }) as unknown as Parameters<typeof itensDoPeriodo>[0][number];
+    const itens = [item('antes', '2026-10-18'), item('vira', '2026-10-18', '2026-10-19'), item('dentro', '2026-10-20'), item('depois', '2026-10-26')];
+    expect(itensDoPeriodo(itens, '2026-10-19', '2026-10-25').map((i) => i.chave)).toEqual(['vira', 'dentro']);
   });
 
   it('o Mês cabe na janela de 62 dias da listagem', () => {

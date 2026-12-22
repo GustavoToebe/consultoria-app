@@ -24,11 +24,13 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { ListaDeNotificacoes } from './ListaDeNotificacoes';
-import { CamposDoHorario, ErroDoCampo, RepeticaoDoFormulario, TituloDaParte } from './PecasDoFormulario';
+import { CampoDeNotas, CamposDoHorario, ErroDoCampo, RepeticaoDoFormulario, TituloDaParte } from './PecasDoFormulario';
 
 // O `PainelDeAgendas` importa o erro daqui.
 export { ErroDoCampo } from './PecasDoFormulario';
 
+/** O campo do título do evento (`Campo grande`). */
+const ALTURA_DO_CAMPO_GRANDE = ALVO_TOQUE + 8;
 /** Alunos por página de `GET /alunos` (igual à API). */
 const TAMANHO_PAGINA = 30;
 
@@ -61,10 +63,11 @@ interface Props {
 }
 
 /**
- * Campos do compromisso com aluno no editor unificado (30/11): "Quem" (alunos em chips, "1 de 20") e "Quando" (data, início
- * e fim digitáveis com atalhos, repetição ao marcar e os avisos) à esquerda; "Detalhes" (responsável, local, observação com
- * "Só a equipe vê" e as notificações) à direita, uma coluna só abaixo de 760 px. Sem título nem dia inteiro (A2: o título é
- * o nome do aluno). Os botões ficam no rodapé da folha. Toda regra vem de `dominio/agendaPresencial`, `agendaHorario` e
+ * Campos do compromisso com aluno no editor unificado (30/11), com a mesma estrutura do evento (21/12, trocar o tipo não mexe
+ * na janela): o primeiro bloco são os alunos (em chips, "1 de 20"), no lugar e no tamanho do título do evento; "Quando" (data,
+ * início e fim digitáveis com atalhos, repetição ao marcar e os avisos) à esquerda; "Detalhes" (responsável, local, observação
+ * com "Só a equipe vê" e as notificações) à direita, uma coluna só abaixo de 760 px. Sem título nem dia inteiro (A2: o título
+ * é o nome do aluno). Os botões ficam no rodapé da folha. Toda regra vem de `dominio/agendaPresencial`, `agendaHorario` e
  * `agendaRepeticao`.
  */
 export function CamposDoCompromisso(p: Props) {
@@ -74,10 +77,10 @@ export function CamposDoCompromisso(p: Props) {
   const { previsao } = repeticaoDoFormulario(r, dataDaTela(form.data) || null);
   const previa = previsao ? (previsao.erro ? previsao.erro.mensagem : textoDaPrevisao(previsao, p.hoje)) : null;
   return (
+    <View style={estilos.parte}>
+    <Participantes alunoIds={form.alunoIds} nomes={p.nomes} erro={erros.alunoIds} aoAdicionar={p.aoAdicionarAluno} aoRemover={p.aoRemoverAluno} />
     <Grade gap={espaco(3)} alinhar="inicio">
       <View style={estilos.parte}>
-        <TituloDaParte texto="Quem" />
-        <Participantes alunoIds={form.alunoIds} nomes={p.nomes} erro={erros.alunoIds} aoAdicionar={p.aoAdicionarAluno} aoRemover={p.aoRemoverAluno} />
         <TituloDaParte texto="Quando" />
         <CamposDoHorario tipo="compromisso" data={form.data} hora={form.hora} duracao={form.duracao} nomeDaData="Data do compromisso"
           erros={{ data: erros.data, hora: erros.hora, duracao: erros.duracao }} aoMudarData={(t) => mudar('data', t)}
@@ -95,13 +98,14 @@ export function CamposDoCompromisso(p: Props) {
         </View>
         <Campo rotulo="Local (opcional)" valor={form.local} aoMudar={(t) => mudar('local', t)} erro={erros.local}
           maxLength={LIMITES_COMPROMISSO.local} placeholder="Ex.: Sala 2, academia, online" onSubmitEditing={p.aoEnviar} />
-        {p.comObservacao ? <Campo rotulo="Observação (opcional)" valor={form.observacao} aoMudar={(t) => mudar('observacao', t)}
-          erro={erros.observacao} linhas={3} maxLength={LIMITES_COMPROMISSO.observacao} ajuda="Só a equipe vê. Os alunos não veem a observação." /> : null}
+        {p.comObservacao ? <CampoDeNotas rotulo="Observação (opcional)" valor={form.observacao} aoMudar={(t) => mudar('observacao', t)}
+          erro={erros.observacao} maxLength={LIMITES_COMPROMISSO.observacao} nota="Só a equipe vê. Os alunos não veem a observação." /> : null}
         <ListaDeNotificacoes lembretes={form.lembretes} erros={p.errosDosLembretes} erroDaLista={erros.lembretes} aoMudar={p.mudarLembretes}
           ajuda="No app do celular, antes do início, para os alunos e o responsável."
           textoVazio="Sem notificação: ninguém recebe lembrete deste compromisso." />
       </View>
     </Grade>
+    </View>
   );
 }
 
@@ -120,9 +124,11 @@ function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }: {
   const cheio = alunoIds.length >= ALUNOS_MAXIMO;
   const opcoes = itens.filter((a) => !alunoIds.includes(a.id)).map((a) => ({ valor: a.id, rotulo: a.nome }));
   return (
-    <View style={estilos.grupo}>
+    <View testID="primeiro-bloco" style={estilos.participantes}>
       {/* Só os números em fonte numérica; o resto fica na fonte do texto. */}
-      <Texto variante="rotulo">Alunos · <Texto variante="rotulo" numerico>{String(alunoIds.length)}</Texto> de <Texto variante="rotulo" numerico>{String(ALUNOS_MAXIMO)}</Texto></Texto>
+      <Texto variante="rotulo" cor={cores.texto}>Alunos · <Texto variante="rotulo" cor={cores.texto} numerico>{String(alunoIds.length)}</Texto> de <Texto variante="rotulo" cor={cores.texto} numerico>{String(ALUNOS_MAXIMO)}</Texto></Texto>
+      {/* Os chips e o "Adicionar" na mesma faixa, com a altura do campo do título do evento. */}
+      <View style={estilos.faixa}>
       {alunoIds.length ? (
         <View style={estilos.chips} accessibilityRole="list" accessibilityLabel="Alunos do compromisso">
           {alunoIds.map((id) => {
@@ -135,8 +141,8 @@ function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }: {
             );
           })}
         </View>
-      ) : <Texto variante="suave">Nenhum aluno escolhido ainda.</Texto>}
-      <EscolhaEmFolha rotulo="Aluno" titulo="Adicionar aluno" valor="" rotuloDoValor="Adicionar" opcoes={opcoes} desabilitado={cheio}
+      ) : null}
+      <EscolhaEmFolha rotulo="Aluno" titulo="Adicionar aluno" valor="" rotuloDoValor="Adicionar" opcoes={opcoes} desabilitado={cheio} style={alunoIds.length ? estilos.adicionar : estilos.adicionarSozinho}
         aoMudar={(id) => { const a = itens.find((i) => i.id === id); if (a) aoAdicionar(a.id, a.nome); }}
         busca={{ valor: busca, rotulo: 'Buscar aluno', aoMudar: (v) => { setBusca(v); setPagina(0); } }}
         textoVazio={itens.length ? 'Todos os alunos desta busca já estão no compromisso.' : 'Nenhum aluno ativo encontrado.'} carregando={alunos.carregando}
@@ -147,6 +153,7 @@ function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }: {
           </LinhaDeAcoes> : null}
           {alunos.erro ? <MensagemErro texto={textoDoErro(alunos.erro)} erro={alunos.erro} tentarDeNovo={alunos.recarregar} /> : null}
         </>} />
+      </View>
       {cheio ? <Texto variante="pequeno">{`O compromisso já tem ${ALUNOS_MAXIMO} alunos, o máximo. Remova um para incluir outro.`}</Texto> : null}
       {erro ? <ErroDoCampo texto={erro} /> : null}
     </View>
@@ -156,7 +163,12 @@ function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }: {
 const estilos = StyleSheet.create({
   parte: { gap: espaco(2) },
   grupo: { gap: espaco(1) },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  // O vão entre o rótulo e o campo é o do `Campo`; a altura da faixa, a do campo grande do título.
+  participantes: { gap: espaco(0.5) },
+  faixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), minHeight: ALTURA_DO_CAMPO_GRANDE },
+  adicionar: { minHeight: ALTURA_DO_CAMPO_GRANDE },
+  adicionarSozinho: { minHeight: ALTURA_DO_CAMPO_GRANDE, flexGrow: 1, maxWidth: '100%' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), flexShrink: 1 },
   chip: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%', minHeight: ALVO_TOQUE, paddingLeft: espaco(1.5), borderWidth: 1, borderRadius: RAIO },
   nomeDoChip: { flexShrink: 1 },
 });
