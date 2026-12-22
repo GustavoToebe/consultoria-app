@@ -232,6 +232,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
           placas: d.carga != null ? d.placas : null, pesoDaPlacaKg: d.carga != null ? d.pesoDaPlacaKg : null,
           // A carga extra digitada antes do ✓ vai junto; o repositório a descarta se a soma não bater com a carga.
           cargaExtra: d.carga != null && d.placas == null ? (registro?.cargaExtra ?? rascunhoDe(p.exercicio, p.serie.uid)?.cargaExtra ?? null) : null,
+          montagem: registro?.montagem ?? rascunhoDe(p.exercicio, p.serie.uid)?.montagem ?? null,
         });
 
       }

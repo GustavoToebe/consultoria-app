@@ -7,6 +7,7 @@ import br.com.treinos.api.execucao.ExecucaoSerieRepository;
 import br.com.treinos.api.execucao.IndiceVersao;
 import br.com.treinos.api.execucao.IndicesDeVersao;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.EtapaRegistrada;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.MontagemDoAparelho;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,9 +72,13 @@ public class SeriesAnterioresService {
             }
             indice.serie(e.getSerieUid()).ifPresent(local -> feitas.add(new Feita(e.getExercicioId(), e.getData(),
                     e.getExercicioUid(), local.ordem(), local.codigo(), local.ordemNoTipo(), e.getCarga(), e.getRepeticoes(),
-                    lerEtapas(e.getEtapas()), e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra())));
+                    lerEtapas(e.getEtapas()), e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra(), lerMontagem(e.getMontagem()))));
         }
         return new AnterioresDoPacote(ate, SeriesAnteriores.escolher(feitas));
+    }
+
+    private MontagemDoAparelho lerMontagem(String montagem) {
+        return montagem == null ? null : json.readValue(montagem, MontagemDoAparelho.class);
     }
 
     /** Etapas gravadas pelo upsert (já conferidas e em ordem); nulo = série registrada inteira. */

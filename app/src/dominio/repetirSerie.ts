@@ -1,4 +1,5 @@
 import type { Serie } from '../api/tipos';
+import { montagemDaSerie, type MontagemDoAparelho } from './aparelho';
 import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
 import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
@@ -44,6 +45,8 @@ export interface Repeticao {
   pesoDaPlacaKg: number | null;
   /** A montagem da anterior (base + adicional), quando houve; nulo = carga simples. */
   cargaExtra: CargaExtra | null;
+  /** O aparelho e as anilhas da anterior; nulo = sem aparelho. */
+  montagem: MontagemDoAparelho | null;
   /** "Repetir 40 kg × 6", "Repetir 6 placas × 6", "Repetir 100 kg + 1,25 kg × 6", "Repetir 12 reps". */
   rotulo: string;
 }
@@ -57,7 +60,7 @@ export interface Repeticao {
 export function repeticaoDaAnterior(
   anterior: Serie | undefined,
   atual: Serie,
-  registroAnterior: { carga: number | null; repeticoes: number | null; placas?: number | null; pesoDaPlacaKg?: number | null; cargaExtra?: CargaExtra | null } | undefined,
+  registroAnterior: { carga: number | null; repeticoes: number | null; placas?: number | null; pesoDaPlacaKg?: number | null; cargaExtra?: CargaExtra | null; montagem?: MontagemDoAparelho | null } | undefined,
   semCarga: boolean,
   unidade: UnidadeDeCarga = 'kg',
   emPlacas = false,
@@ -73,7 +76,7 @@ export function repeticaoDaAnterior(
   const partes: string[] = [];
   if (carga !== null) partes.push(placas !== null ? textoDasPlacas(placas) : cargaExtra ? textoDaCargaExtra(cargaExtra) : textoDaCarga(carga, unidade));
   if (repeticoes !== null) partes.push(carga !== null ? `× ${repeticoes}` : `${repeticoes} ${repeticoes === 1 ? 'rep' : 'reps'}`);
-  return { carga, repeticoes, placas, pesoDaPlacaKg: placas !== null ? registroAnterior.pesoDaPlacaKg as number : null, cargaExtra, rotulo: `Repetir ${partes.join(' ')}` };
+  return { carga, repeticoes, placas, pesoDaPlacaKg: placas !== null ? registroAnterior.pesoDaPlacaKg as number : null, cargaExtra, montagem: montagemDaSerie(registroAnterior.montagem, { carga, semAnilhas: placas !== null || cargaExtra !== null }), rotulo: `Repetir ${partes.join(' ')}` };
 }
 
 /** Carga `NENHUMA` sem parâmetros é o mesmo que não ter carga. */

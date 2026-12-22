@@ -31,7 +31,7 @@ function opcoesDe(comuns: readonly number[], marcados: readonly number[], ordem:
 }
 
 /** Campo "Outro peso" + "Adicionar" de uma lista de pesos. */
-function OutroPeso({ rotulo, lista, maximo, aoAdicionar }: { rotulo: string; lista: readonly number[]; maximo: number; aoAdicionar: (kg: number) => void }) {
+export function OutroPeso({ rotulo, lista, maximo, aoAdicionar }: { rotulo: string; lista: readonly number[]; maximo: number; aoAdicionar: (kg: number) => void }) {
   const [valor, setValor] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const cheio = lista.length >= maximo;

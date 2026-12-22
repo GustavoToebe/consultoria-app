@@ -5,6 +5,7 @@
 import type { OpcoesPdf } from '../dominio/configuracaoPdf';
 import type { ModoDoEditor } from '../dominio/preferencias';
 import type { CargaExtra } from '../dominio/unidadeDeCarga';
+import type { MontagemDoAparelho } from '../dominio/aparelho';
 
 export type Papel ='TREINADOR' | 'ALUNO';
 export type Fonte = 'PADRAO' | 'METAL' | 'ESPORTIVA' | 'CONDENSADA' | 'BLOCO' | 'IMPACTO' | 'VELOCIDADE' | 'TECNICA' | 'MILITAR' | 'GOTICA'
@@ -1594,6 +1595,8 @@ export interface SerieFeita {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
+  /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho. */
+  montagem?: MontagemDoAparelho | null;
 }
 
 export interface DiaDeTreino {
@@ -1754,6 +1757,8 @@ export interface SerieAnterior {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
+  /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho. */
+  montagem?: MontagemDoAparelho | null;
 }
 
 /** A última vez de um exercício: a data e as séries feitas, na ordem do plano. */
@@ -1844,6 +1849,8 @@ export interface RegistroEnvio {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
+  /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho. */
+  montagem?: MontagemDoAparelho | null;
 }
 
 /** Item da mobilidade marcado (ou desmarcado) no aparelho; o `id` nasce no aparelho e torna o reenvio idempotente. */

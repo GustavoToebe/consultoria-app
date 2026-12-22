@@ -3,6 +3,7 @@ package br.com.treinos.api.anteriores;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.EtapaRegistrada;
 
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.CargaExtra;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.MontagemDoAparelho;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -32,7 +33,7 @@ public final class SeriesAnteriores {
 
     /** Uma série da última vez: o que foi registrado e onde ela fica no exercício. */
     public record SerieAnterior(String tipo, int ordem, BigDecimal carga, Integer repeticoes, List<EtapaRegistrada> etapas,
-                                Integer placas, BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra) {
+                                Integer placas, BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra, MontagemDoAparelho montagem) {
     }
 
     /** A última vez de um exercício: a data e as séries feitas, na ordem do plano. */
@@ -46,7 +47,7 @@ public final class SeriesAnteriores {
      */
     public record Feita(UUID exercicioId, LocalDate data, UUID exercicioUid, int ordemNoPlano, String tipo, int ordemNoTipo,
                         BigDecimal carga, Integer repeticoes, List<EtapaRegistrada> etapas,
-                        Integer placas, BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra) {
+                        Integer placas, BigDecimal pesoDaPlacaKg, CargaExtra cargaExtra, MontagemDoAparelho montagem) {
     }
 
     /** A última vez de cada exercício; série sem tipo (cardio) não entra. */
@@ -65,7 +66,7 @@ public final class SeriesAnteriores {
             UUID linha = doDia.get(0).exercicioUid();
             List<SerieAnterior> series = doDia.stream().filter(f -> f.exercicioUid().equals(linha))
                     .map(f -> new SerieAnterior(f.tipo(), f.ordemNoTipo(), f.carga(), f.repeticoes(), f.etapas(),
-                            f.placas(), f.pesoDaPlacaKg(), f.cargaExtra())).toList();
+                            f.placas(), f.pesoDaPlacaKg(), f.cargaExtra(), f.montagem())).toList();
             resultado.put(exercicioId, new AnteriorDoExercicio(ultima, series));
         });
         return resultado;

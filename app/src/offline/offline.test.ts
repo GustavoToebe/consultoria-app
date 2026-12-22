@@ -1289,7 +1289,7 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(11);
+    expect(VERSAO_ESQUEMA).toBe(12);
   });
 
   it('esquema 8 antigo: a tabela da marcação por alimento é refeita e a área do aluno abre', async () => {
@@ -2259,7 +2259,7 @@ describe('água do dia no SQLite', () => {
     const m = { id: 'm1', hora: '2026-10-07T14:00:00.000Z', ml: 250 };
     await repo.registrarAgua({ data: '2026-10-07', aguaMl: 1000, registros: [{ ...m, id: 'm1-anterior-0', ml: 750 }, m] });
     expect((await repo.listarAgua())[0]).toMatchObject({ id: 'a-v8', aguaMl: 1000, registros: [{ id: 'm1-anterior-0', hora: m.hora, ml: 750 }, m] });
-    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(11);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(12);
   });
 });
 

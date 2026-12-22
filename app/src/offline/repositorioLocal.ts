@@ -5,6 +5,7 @@ import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
 import { cargaDasPlacas, pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
 import { somaDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
+import { montagemDaSerie, type MontagemDoAparelho } from '../dominio/aparelho';
 import type { ChaveValor } from './armazenamento';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
@@ -56,6 +57,8 @@ export interface RegistroLocal {
    * nem em série com etapas (`registroComPlacas` descarta o que o servidor recusaria); ausente/nulo = carga simples.
    */
   cargaExtra?: CargaExtra | null;
+  /** Cópia do aparelho, ajustes e anilhas do dia (`dominio/aparelho`); sem etapas, e anilhas só com a carga igual ao total. */
+  montagem?: MontagemDoAparelho | null;
   /** Instante da última mudança no aparelho (ISO); é o que decide o mais novo no servidor. */
   alteradoEm: string;
   situacao: SituacaoLocal;
@@ -69,11 +72,14 @@ export type DadosRegistro = Omit<RegistroLocal, 'id' | 'alteradoEm' | 'situacao'
  * sem placas as duas ficam nulas (volta a kg), e placas sem peso contam o padrão (5 kg). A carga não é recalculada: é da tela;
  * se ela não bate com placas × peso (o servidor recusaria), grava em kg.
  */
-export function registroComPlacas<T extends DadosRegistro>(dados: T): T & { placas: number | null; pesoDaPlacaKg: number | null; cargaExtra: CargaExtra | null } {
+export function registroComPlacas<T extends DadosRegistro>(
+  dados: T,
+): T & { placas: number | null; pesoDaPlacaKg: number | null; cargaExtra: CargaExtra | null; montagem: MontagemDoAparelho | null } {
   const emPlacas = dados.placas != null && !dados.etapas && !!dados.exercicioId && cargaDasPlacas(dados.placas, dados.pesoDaPlacaKg) === dados.carga;
   // Carga extra: só com a carga igual à soma, sem etapas e sem placas (o servidor recusaria o resto); senão volta à carga simples.
   const comExtra = !emPlacas && !dados.etapas && dados.cargaExtra != null && dados.carga != null && somaDaCargaExtra(dados.cargaExtra) === dados.carga;
-  return { ...dados, placas: emPlacas ? dados.placas! : null, pesoDaPlacaKg: emPlacas ? pesoEfetivoDaPlaca(dados.pesoDaPlacaKg) : null, cargaExtra: comExtra ? dados.cargaExtra! : null };
+  const montagem = dados.etapas ? null : montagemDaSerie(dados.montagem, { carga: dados.carga, semAnilhas: emPlacas || comExtra });
+  return { ...dados, placas: emPlacas ? dados.placas! : null, pesoDaPlacaKg: emPlacas ? pesoEfetivoDaPlaca(dados.pesoDaPlacaKg) : null, cargaExtra: comExtra ? dados.cargaExtra! : null, montagem };
 }
 
 /**
@@ -1421,6 +1427,7 @@ export function paraEnvio(r: RegistroLocal): RegistroEnvio {
     placas: r.placas ?? null,
     pesoDaPlacaKg: r.pesoDaPlacaKg ?? null,
     cargaExtra: r.cargaExtra ?? null,
+    montagem: r.montagem ?? null,
   };
 }
 

@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
+import { lerMontagem, ultimaMontagemDe, type MontagemDoAparelho } from '../dominio/aparelho';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
 import { pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
 import { lerCargaExtra, textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
@@ -63,6 +64,8 @@ export interface DadosSerie {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional como digitados); `carga` é a soma em kg. Ausente/nulo = carga simples. */
   cargaExtra?: CargaExtra | null;
+  /** Aparelho, ajustes e anilhas do dia (`dominio/aparelho`); nulo/ausente = sem aparelho. */
+  montagem?: MontagemDoAparelho | null;
 }
 
 interface Props {
@@ -245,6 +248,16 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const anterior = (i: number) => (ultima ? textoDoAnterior(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(e.series[i]), unidade) : null);
   // A montagem para repetir com um toque: a da série anterior de hoje, senão a desta série da última vez.
   const extraAnterior = (i: number) => lerCargaExtra(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.cargaExtra : null) ?? lerCargaExtra(anteriorDaSerie(ultima, e, i)?.cargaExtra);
+  // O aparelho para repetir com um toque: o da série anterior de hoje, o último confirmado neste exercício ou o da última vez
+  // (que veio do servidor), se o aluno não o arquivou. Só exercício da biblioteca.
+  const aparelhoDaSerie = (i: number) => {
+    const id = e.exercicioId;
+    if (p.previa || !id) return null;
+    const daUltimaVez = lerMontagem(anteriorDaSerie(ultima, e, i)?.montagem);
+    const anterior = lerMontagem(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.montagem : null) ?? ultimaMontagemDe(preferencias.aparelhos, id)
+      ?? (preferencias.aparelhos.some((a) => a.id === daUltimaVez?.aparelhoId && a.arquivado) ? null : daUltimaVez);
+    return { exercicioId: id, exercicio: e.nome, data: p.data, anterior };
+  };
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);
   // Recorde = bater a WS anterior (`recordeDaWs`), só com o exercício inteiro feito.
   const recorde = ativa === -1 && !cardio ? recordeDaWs(melhorWsDeHoje(e, p.registroDe), p.ultima) : null;
@@ -403,6 +416,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         pesoDaPlacaKg={pesoDaPlacaKg}
         ultimaDoExercicioAnterior={p.ultima}
         cargaExtraAnterior={extraAnterior(i)}
+        aparelho={aparelhoDaSerie(i)}
         aoRegistrar={(d) => p.aoRegistrar(c.serie.uid, d)}
         aoIniciarPausa={p.aoIniciarPausa}
       />

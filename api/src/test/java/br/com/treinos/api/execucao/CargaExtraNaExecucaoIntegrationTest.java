@@ -147,6 +147,33 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(situacoes(enviar(etapasSemExtra))).containsExactly("ACEITO");
     }
 
+    /** Aparelho e anilhas por lado (V202): a cópia vai com a série, volta no histórico e a carga é o total dos dois lados. */
+    @Test
+    void montagemDoAparelhoGravaACopiaConfereACargaERemover() throws Exception {
+        UUID id = UUID.randomUUID();
+        Instant quando = Instant.now();
+        Map<String, Object> lado = Map.of("nome", "Superior", "anilhas", List.of(Map.of("kg", 20, "quantidade", 2), Map.of("kg", 17.5, "quantidade", 1)));
+        Map<String, Object> montagem = Map.of("aparelhoId", "a1", "apelido", "Inclinado A",
+                "ajustes", List.of(Map.of("nome", "Banco", "posicao", 4, "limite", 8)), "esquerdo", List.of(lado), "direito", List.of(lado));
+
+        Map<String, Object> errada = registro(UUID.randomUUID(), ws, "57.5", quando);
+        errada.put("montagem", montagem);
+        Map<String, Object> comPlacasEExtra = comExtra(registro(UUID.randomUUID(), ws, "115", quando), "100", "kg", "15", "kg");
+        comPlacasEExtra.put("montagem", montagem);
+        Map<String, Object> certa = registro(id, ws, "115", quando);
+        certa.put("montagem", montagem);
+        assertThat(situacoes(enviar(errada, comPlacasEExtra, certa))).containsExactly("RECUSADO", "RECUSADO", "ACEITO");
+
+        JsonNode serie = api.get("/alunos/" + alunoId + "/execucoes", treinador, 200).get(0).get("sessoes").get(0)
+                .get("exercicios").get(0).get("series").get(0);
+        assertThat(serie.get("montagem").get("apelido").asString()).isEqualTo("Inclinado A");
+        assertThat(serie.get("montagem").get("ajustes").get(0).get("posicao").asInt()).isEqualTo(4);
+        assertThat(serie.get("montagem").get("direito").get(0).get("anilhas").get(1).get("kg").decimalValue()).isEqualByComparingTo("17.5");
+
+        assertThat(situacoes(enviar(registro(id, ws, "60", quando.plusSeconds(5))))).containsExactly("ACEITO");
+        assertThat(jdbc.queryForMap("select montagem from execucao_serie where id = ?", id).get("montagem")).isNull();
+    }
+
     // ---- Apoio ----
 
     private void assertExtra(UUID id, String baseValor, String baseUnidade, String extraValor, String extraUnidade) {

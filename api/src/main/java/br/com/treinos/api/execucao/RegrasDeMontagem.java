@@ -1,0 +1,81 @@
+package br.com.treinos.api.execucao;
+
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.AjusteDoAparelho;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.AnilhaNoSuporte;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.MontagemDoAparelho;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.SuporteDeAnilhas;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+/**
+ * Montagem do aparelho (V202, {@code docs/planos/registro-e-acompanhamento-21-12.md}, passo 2). Espelho de
+ * {@code app/src/dominio/aparelho.ts}: os mesmos limites. A carga do registro é o total em kg dos dois lados; com um lado
+ * só não há total (nada é inferido). Funções puras, sem acesso a banco.
+ */
+public final class RegrasDeMontagem {
+
+    static final int APELIDO_MAXIMO = 40;
+    static final int NOME_MAXIMO = 30;
+    static final int AJUSTES_MAXIMO = 6;
+    static final int POSICAO_MAXIMA = 99;
+    static final int SUPORTES_MAXIMO = 6;
+    static final int ANILHAS_POR_SUPORTE_MAXIMO = 12;
+    static final int QUANTIDADE_MAXIMA = 20;
+    private static final BigDecimal ANILHA_MAXIMA = new BigDecimal("1000");
+
+    private RegrasDeMontagem() {
+    }
+
+    public static boolean valida(MontagemDoAparelho m) {
+        if (m == null || !texto(m.aparelhoId(), 64) || !texto(m.apelido(), APELIDO_MAXIMO)
+                || !cabe(m.ajustes(), AJUSTES_MAXIMO) || !cabe(m.esquerdo(), SUPORTES_MAXIMO) || !cabe(m.direito(), SUPORTES_MAXIMO)) {
+            return false;
+        }
+        return m.ajustes().stream().allMatch(RegrasDeMontagem::ajusteValido)
+                && m.esquerdo().stream().allMatch(RegrasDeMontagem::suporteValido)
+                && m.direito().stream().allMatch(RegrasDeMontagem::suporteValido)
+                && lado(m.esquerdo()).add(lado(m.direito())).compareTo(RegrasDeCargaExtra.CARGA_MAXIMA) <= 0;
+    }
+
+    public static boolean temAnilhas(MontagemDoAparelho m) {
+        return !m.esquerdo().isEmpty() || !m.direito().isEmpty();
+    }
+
+    /** A carga gravada confere com as anilhas: com os dois lados, é a soma deles; com um lado só (ou nenhum), não há o que conferir. */
+    public static boolean cargaConfere(BigDecimal carga, MontagemDoAparelho m) {
+        if (m.esquerdo().isEmpty() || m.direito().isEmpty()) {
+            return true;
+        }
+        return carga != null && carga.compareTo(lado(m.esquerdo()).add(lado(m.direito()))) == 0;
+    }
+
+    private static BigDecimal lado(List<SuporteDeAnilhas> suportes) {
+        return suportes.stream().flatMap(s -> s.anilhas().stream())
+                .map(a -> a.kg().multiply(BigDecimal.valueOf(a.quantidade())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static boolean texto(String valor, int maximo) {
+        return valor != null && !valor.isBlank() && valor.length() <= maximo;
+    }
+
+    private static boolean cabe(List<?> lista, int maximo) {
+        return lista != null && lista.size() <= maximo && lista.stream().allMatch(java.util.Objects::nonNull);
+    }
+
+    private static boolean ajusteValido(AjusteDoAparelho a) {
+        return texto(a.nome(), NOME_MAXIMO) && a.posicao() != null && a.posicao() >= 0 && a.posicao() <= POSICAO_MAXIMA
+                && (a.limite() == null || (a.limite() >= a.posicao() && a.limite() <= POSICAO_MAXIMA));
+    }
+
+    private static boolean suporteValido(SuporteDeAnilhas s) {
+        return texto(s.nome(), NOME_MAXIMO) && cabe(s.anilhas(), ANILHAS_POR_SUPORTE_MAXIMO) && !s.anilhas().isEmpty()
+                && s.anilhas().stream().allMatch(RegrasDeMontagem::anilhaValida);
+    }
+
+    private static boolean anilhaValida(AnilhaNoSuporte a) {
+        return a.kg() != null && a.kg().signum() > 0 && a.kg().compareTo(ANILHA_MAXIMA) <= 0 && a.kg().stripTrailingZeros().scale() <= 2
+                && a.quantidade() != null && a.quantidade() > 0 && a.quantidade() <= QUANTIDADE_MAXIMA;
+    }
+}
