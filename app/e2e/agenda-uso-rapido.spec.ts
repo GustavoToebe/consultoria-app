@@ -387,6 +387,19 @@ test('balão: a atualização abre ali, com a ficha; duplicar abre o Criar preen
   await expect(noDia(page, '2026-10-22', /Carla Teste/)).toHaveCount(0);
 });
 
+test('excluir recusado (409): o balão diz o motivo que a API mandou', async ({ page }) => {
+  const motivo = 'O aluno ainda não viu o aviso do cancelamento (mensagem fictícia).';
+  await abrir(page, '/treinador/agenda', 1366, 768, { rotas: {
+    'DELETE /agenda/compromissos/{id}': (_p, route) => json(route, erroApi(409, motivo).corpo, 409),
+  } });
+  const balao = page.getByTestId('balao-do-item');
+  await noDia(page, '2026-10-22', /Carla Teste/).click();
+  await balao.getByRole('button', { name: 'Excluir compromisso' }).click();
+  await balao.getByRole('button', { name: /^Excluir/ }).last().click();
+  await expect(balao.getByText(motivo)).toBeVisible();
+  await foto(page, '1366-excluir-recusado');
+});
+
 test('busca: acha por nome, título e local; sem resultado e com falha, diz', async ({ page }) => {
   let falha = false;
   const { pedidos } = await abrir(page, '/treinador/agenda', 1366, 768, { rotas: {

@@ -109,7 +109,10 @@ public class AgendaController {
         return agenda.alterar(id, request, escopo);
     }
 
-    /** Exclui o compromisso já cancelado (senão 409 {@code COMPROMISSO_NAO_CANCELADO}), com o {@code escopo} da série. */
+    /**
+     * Exclui o compromisso já cancelado, com o {@code escopo} da série. 409 {@code COMPROMISSO_NAO_CANCELADO},
+     * {@code COMPROMISSO_COM_PRESENCA}, {@code AVISO_DE_CANCELAMENTO_NAO_VISTO} ou {@code NADA_A_EXCLUIR}.
+     */
     @PreAuthorize("hasAuthority('PERM_AGENDA_ALTERAR')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

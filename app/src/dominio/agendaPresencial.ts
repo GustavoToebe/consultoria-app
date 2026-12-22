@@ -472,7 +472,8 @@ export function explicacaoDoEscopo(escopo: EscopoDaSerie, data: string, hoje: st
 /** O que a exclusão alcança: só os que já estão cancelados (`DELETE /agenda/compromissos/{id}`). `data` é a da ocorrência aberta. */
 export function explicacaoDeExcluir(escopo: EscopoDaSerie, data: string, hoje: string): string {
   if (escopo === 'ESTA') return `Só o compromisso de ${dataSemAnoCorrente(data, hoje)}.`;
-  return escopo === 'SEGUINTES' ? `Os cancelados da série, de ${dataSemAnoCorrente(data, hoje)} em diante.` : 'Todos os cancelados da série.';
+  const quais = escopo === 'SEGUINTES' ? `de ${dataSemAnoCorrente(data, hoje)} em diante que ainda não terminaram` : 'que ainda não começaram';
+  return `Os cancelados da série ${quais}. Os que têm presença ou falta registrada ficam.`;
 }
 
 /** A data do formulário é outra que a do compromisso gravado (numa série, só vale para esta ocorrência). */

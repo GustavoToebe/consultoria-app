@@ -13,6 +13,7 @@ import br.com.treinos.api.agenda.AgendaDtos.HistoricoDoCompromissoResponse;
 import br.com.treinos.api.agenda.AgendaDtos.Participante;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditar;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Papel;
@@ -53,6 +54,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Agenda presencial do consultório (28/10): só a equipe marca, com de 1 a {@value AgendaDtos#ALUNOS_MAXIMO} alunos ativos
@@ -403,6 +405,8 @@ public class AgendaService {
      * Exclui de vez compromissos já cancelados (o histórico, os participantes e os avisos saem junto, pelo CASCADE). Só o
      * cancelado: cancelar é o que avisa o aluno e guarda o histórico; excluir só tira da agenda o que não vai acontecer.
      * Fora isso, 409 {@code COMPROMISSO_NAO_CANCELADO}. Com {@code SEGUINTES} ou {@code TODAS}, saem as canceladas do escopo.
+     * Quem tem realizado ou falta no histórico fica (pulado na série; sozinho, 409 {@code COMPROMISSO_COM_PRESENCA}), nada a
+     * apagar é 409 {@code NADA_A_EXCLUIR} e o aviso de cancelamento não visto segura ({@link #exigirCancelamentoVisto}).
      */
     @Transactional
     public void excluir(UUID id, Long versao, EscopoDaSerie escopo) {
@@ -412,8 +416,47 @@ public class AgendaService {
         if (!c.isCancelado()) {
             throw new ConflictException("Cancele o compromisso antes de excluir.", "COMPROMISSO_NAO_CANCELADO");
         }
-        compromissos.deleteAll(ocorrenciasDoEscopo(c, escopo).stream().filter(Compromisso::isCancelado).toList());
-        auditoria.registrarEvento("COMPROMISSO_EXCLUIDO", "COMPROMISSO", id, "Excluiu um compromisso cancelado da agenda.");
+        List<Compromisso> cancelados = ocorrenciasDoEscopo(c, escopo).stream().filter(Compromisso::isCancelado).toList();
+        Set<UUID> comPresenca = cancelados.isEmpty() ? Set.of()
+                : historico.comPresenca(cancelados.stream().map(Compromisso::getId).toList());
+        List<Compromisso> apagam = cancelados.stream().filter(o -> !comPresenca.contains(o.getId())).toList();
+        if (apagam.isEmpty()) {
+            if (!comPresenca.isEmpty()) {
+                throw new ConflictException("Presença ou falta registrada: o compromisso fica na agenda como histórico.",
+                        "COMPROMISSO_COM_PRESENCA");
+            }
+            throw new ConflictException("Não há compromisso cancelado para excluir nesta escolha.", "NADA_A_EXCLUIR");
+        }
+        exigirCancelamentoVisto(c, apagam);
+        compromissos.deleteAll(apagam);
+        int total = apagam.size();
+        auditoria.registrarEvento("COMPROMISSO_EXCLUIDO", "COMPROMISSO", id, "Excluiu " + total
+                + (total == 1 ? " compromisso cancelado" : " compromissos cancelados") + " da agenda.");
+    }
+
+    /**
+     * O CASCADE leva os avisos do que é apagado, e o cancelamento de uma série tem um aviso só, preso a uma ocorrência:
+     * enquanto o compromisso (ou a série) não terminou, o cancelamento não visto segura a exclusão do compromisso em que o
+     * aviso está e a das ocorrências por terminar do mesmo aluno (409 {@code AVISO_DE_CANCELAMENTO_NAO_VISTO}).
+     */
+    private void exigirCancelamentoVisto(Compromisso c, List<Compromisso> apagam) {
+        Instant agora = Instant.now();
+        List<Compromisso> serie = c.getSerieId() == null ? List.of(c)
+                : compromissos.findBySerieIdOrderByInicioAscIdAsc(c.getSerieId());
+        if (serie.stream().noneMatch(o -> o.getFim().isAfter(agora))) {
+            return;
+        }
+        Set<UUID> ids = apagam.stream().map(Compromisso::getId).collect(Collectors.toSet());
+        Set<UUID> alunosEmAberto = participantesPorCompromisso(apagam.stream().filter(o -> o.getFim().isAfter(agora)).toList())
+                .values().stream().flatMap(List::stream).map(CompromissoAluno::getAlunoId).collect(Collectors.toSet());
+        boolean pendente = avisos.findByConsultoriaIdAndCompromissoIdInAndTipoAndVistoEmIsNull(TenantContext.get(),
+                        serie.stream().map(Compromisso::getId).toList(), TipoAvisoCompromisso.CANCELADO).stream()
+                .anyMatch(a -> ids.contains(a.getCompromissoId()) || alunosEmAberto.contains(a.getAlunoId()));
+        if (pendente) {
+            throw new ConflictException("O aluno ainda não viu o aviso do cancelamento, e excluir apagaria o aviso. Exclua "
+                    + "depois que ele vir ou depois que o horário passar (numa série, o do último).",
+                    "AVISO_DE_CANCELAMENTO_NAO_VISTO");
+        }
     }
 
     /**
@@ -775,7 +818,8 @@ public class AgendaService {
      * da escolhida (inclusive) e ainda não terminaram. {@code TODAS}: as da série que ainda não começaram. As passadas nunca
      * entram, então a escolhida pode ficar de fora (já terminou, ou já começou em {@code TODAS}). Escopo diferente de
      * {@code ESTA} num compromisso avulso = 400 {@code COMPROMISSO_SEM_SERIE}; escopo sem nenhuma ocorrência a alterar = 409
-     * {@code SERIE_SEM_OCORRENCIAS}. Em ordem de início.
+     * {@code SERIE_SEM_OCORRENCIAS}. Com a trava "só os próprios alunos", só as de quem pede (o compromisso passado a outro
+     * responsável fica de fora). Em ordem de início.
      */
     private List<Compromisso> ocorrenciasDoEscopo(Compromisso escolhida, EscopoDaSerie escopo) {
         if (escopo == EscopoDaSerie.ESTA) {
@@ -786,7 +830,9 @@ public class AgendaService {
                     "COMPROMISSO_SEM_SERIE");
         }
         Instant agora = Instant.now();
+        UUID travado = AlunosDoEscopo.responsavelTravado();
         List<Compromisso> alvo = compromissos.findBySerieIdOrderByInicioAscIdAsc(escolhida.getSerieId()).stream()
+                .filter(o -> travado == null || travado.equals(o.getResponsavelId()))
                 .filter(o -> escopo == EscopoDaSerie.TODAS ? o.getInicio().isAfter(agora)
                         : !o.getInicio().isBefore(escolhida.getInicio()) && o.getFim().isAfter(agora))
                 .toList();

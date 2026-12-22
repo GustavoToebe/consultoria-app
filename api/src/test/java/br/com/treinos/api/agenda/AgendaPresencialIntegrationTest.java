@@ -183,6 +183,10 @@ class AgendaPresencialIntegrationTest extends AbstractIntegrationTest {
         return total == null ? 0 : total;
     }
 
+    private void verAvisos(UUID alunoId) {
+        banco.update("update aviso_compromisso set visto_em = now() where aluno_id = ?", alunoId);
+    }
+
     private long auditorias(UUID consultoria, String acao) {
         Long total = banco.queryForObject("select count(*) from auditoria where consultoria_id = ? and acao = ?",
                 Long.class, consultoria, acao);
@@ -310,9 +314,29 @@ class AgendaPresencialIntegrationTest extends AbstractIntegrationTest {
         JsonNode cancelado = cancelar(admin, c, true, 200);
         assertThat(api.delete(rota + c.path("versao").asLong(), admin, 409).path("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
         api.delete(rota + cancelado.path("versao").asLong(), api.novoTreinador(), 404);
+        // O aluno ainda não viu o cancelamento: excluir levaria o aviso junto (CASCADE).
+        assertThat(api.delete(rota + cancelado.path("versao").asLong(), admin, 409).path("codigo").asString())
+                .isEqualTo("AVISO_DE_CANCELAMENTO_NAO_VISTO");
+        assertThat(avisosDoAluno(aluno)).isEqualTo(1);
+        verAvisos(aluno);
         api.delete(rota + cancelado.path("versao").asLong(), admin, 204);
         assertThat(compromissosExistentes(c.path("id").asString())).isZero();
         assertThat(auditorias(consultoriaDe(admin), "COMPROMISSO_EXCLUIDO")).isEqualTo(1);
+        assertThat(banco.queryForObject("select resumo from auditoria where consultoria_id = ? and acao = 'COMPROMISSO_EXCLUIDO'",
+                String.class, consultoriaDe(admin))).isEqualTo("Excluiu 1 compromisso cancelado da agenda.");
+    }
+
+    @Test
+    void excluirNaoApagaAtendimentoQueAconteceu() throws Exception {
+        for (String situacao : List.of("REALIZADO", "FALTOU")) {
+            JsonNode c = marcar(admin, hoje().minusDays("REALIZADO".equals(situacao) ? 3 : 4), "09:00", 30, 200);
+            JsonNode atendido = situacaoDoAluno(admin, c, aluno, situacao, 200);
+            JsonNode cancelado = cancelar(admin, atendido, true, 200);
+            String rota = "/agenda/compromissos/" + c.path("id").asString() + "?versao=" + cancelado.path("versao").asLong();
+            assertThat(api.delete(rota, admin, 409).path("codigo").asString()).isEqualTo("COMPROMISSO_COM_PRESENCA");
+            assertThat(compromissosExistentes(c.path("id").asString())).isEqualTo(1);
+        }
+        assertThat(auditorias(consultoriaDe(admin), "COMPROMISSO_EXCLUIDO")).isZero();
     }
 
     // ---- fuso e conflito ----

@@ -53,6 +53,11 @@ public interface AvisoCompromissoRepository extends JpaRepository<AvisoCompromis
 
     boolean existsByConsultoriaIdAndAlunoIdAndId(UUID consultoriaId, UUID alunoId, UUID id);
 
+    /** Os ainda não vistos destes compromissos, de um tipo (excluir compromisso confere o cancelamento). */
+    List<AvisoCompromisso> findByConsultoriaIdAndCompromissoIdInAndTipoAndVistoEmIsNull(UUID consultoriaId,
+                                                                                       Collection<UUID> compromissoIds,
+                                                                                       TipoAvisoCompromisso tipo);
+
     /** Todos os avisos do aluno, do mais antigo ao mais novo (exportação). */
     List<AvisoCompromisso> findByConsultoriaIdAndAlunoIdOrderByCriadoEmAscIdAsc(UUID consultoriaId, UUID alunoId);
 
