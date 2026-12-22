@@ -87,7 +87,7 @@ jest.mock('../../ui/PainelConfirmacao', () => ({
 // O arraste (gesto e Reanimated) tem e2e próprio (`e2e/arrastar.spec.ts`); aqui a caixa só passa o item adiante.
 jest.mock('../../ui/ArrasteDaLista', () => ({
   LARGURA_DA_ALCA: 24,
-  useArrasteDaLista: () => ({}),
+  useArrasteDaLista: () => ({ de: null }),
   ItemArrastavel: ({ children }: { children: unknown }) => children,
   AlcaDeArraste: () => null,
 }));

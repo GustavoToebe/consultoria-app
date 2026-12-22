@@ -1,5 +1,7 @@
-import type { Exame, ExameEntrada, LeituraProposta, MarcadorDoExame, SerieDoMarcador } from '../api/exames';
-import { dataDaTela, dataParaTela } from './formatos';
+import type { ArquivoGravado, Exame, ExameEntrada, LeituraProposta, MarcadorDoExame, PontoDoMarcador, SerieDoMarcador, SugestoesDoExame } from '../api/exames';
+import { dataCurta, dataDaTela, dataParaTela } from './formatos';
+import { formatoPelaAssinatura } from './fotosAtualizacao';
+import { semAcento } from './telas';
 import { novoUid } from './uid';
 
 /**
@@ -13,6 +15,8 @@ export const LIMITES_DO_EXAME = {
   marcadores: 80, nome: 120, valor: 40, unidade: 30, faixa: 80, laboratorio: 120,
   /** O original (PDF ou JPEG): a API recusa mais de 10 MiB (`RegrasDoExame.ARQUIVO_BYTES_MAXIMO`); o multipart tem folga para o envelope. */
   arquivoBytes: 10 * 1024 * 1024,
+  /** Arquivos num mesmo exame (`RegrasDoExame.ARQUIVOS_POR_EXAME`). */
+  arquivos: 10,
   /** Menor data aceita (a mesma da API). */
   dataMinima: '1990-01-01',
 } as const;
@@ -21,6 +25,36 @@ export const TEXTO_FORA_DA_FAIXA = 'Fora da faixa no laudo';
 
 export const SELO_DE_PRIVACIDADE = 'Dado de saúde';
 export const DICA_DA_PRIVACIDADE_DOS_EXAMES = 'Só o aluno e quem tem acesso a dados sensíveis e a exames veem.';
+
+/** O ⓘ da folha do exame: quem vê, onde fica guardado e se o aluno vê (as regras reais do acesso e do armazenamento). */
+export const PRIVACIDADE_DO_EXAME = {
+  equipe: [
+    'Na equipe, só vê quem tem as permissões de exames de sangue e de dados sensíveis.',
+    'O laudo fica num armazenamento privado e só abre pelo app, com login. Nada fica guardado neste aparelho.',
+    'O aluno vê este exame em Conta › Meus exames.',
+  ],
+  aluno: [
+    'Na equipe que cuida de você, só vê quem tem as permissões de exames de sangue e de dados sensíveis.',
+    'O laudo fica num armazenamento privado e só abre pelo app, com login. Nada fica guardado neste aparelho.',
+    'Você vê este exame aqui, em Conta › Meus exames.',
+  ],
+} as const;
+
+export const AVISO_DOS_VALORES = 'Digite como está no laudo. O app não interpreta os valores.';
+export const DICA_DA_DATA_DA_COLETA = 'A data da coleta, não a do resultado.';
+
+/** Atalhos de "Adicionar vários" (22/12, aprovados pelo Gustavo): só o nome entra na linha; valor, unidade e referência vêm do laudo. */
+export const GRUPOS_DE_MARCADORES = [
+  { nome: 'Hemograma', marcadores: ['Hemácias', 'Hemoglobina', 'Hematócrito', 'VCM', 'HCM', 'CHCM', 'RDW', 'Leucócitos', 'Neutrófilos', 'Linfócitos', 'Monócitos', 'Eosinófilos', 'Basófilos', 'Plaquetas'] },
+  { nome: 'Lipídios', marcadores: ['Colesterol total', 'HDL', 'LDL', 'VLDL', 'Não-HDL', 'Triglicerídeos'] },
+  { nome: 'Fígado', marcadores: ['AST (TGO)', 'ALT (TGP)', 'Gama GT', 'Fosfatase alcalina', 'Bilirrubina total', 'Bilirrubina direta', 'Bilirrubina indireta', 'Albumina'] },
+  { nome: 'Rins', marcadores: ['Ureia', 'Creatinina', 'Filtração glomerular estimada', 'Ácido úrico', 'Sódio', 'Potássio'] },
+  { nome: 'Tireoide', marcadores: ['TSH', 'T4 livre', 'T4 total', 'T3 livre', 'T3 total', 'Anti-TPO'] },
+  { nome: 'Hormônios', marcadores: ['Testosterona total', 'Testosterona livre', 'SHBG', 'Estradiol', 'Progesterona', 'LH', 'FSH', 'Prolactina', 'Cortisol', 'DHEA-S', 'Insulina'] },
+] as const;
+
+/** Compara nomes, unidades e laboratórios sem diferença de caixa, acento ou espaço. */
+const chaveDoNome = (texto: string): string => semAcento(texto).replace(/\s+/g, ' ');
 
 export interface LinhaDoRascunho {
   /** Chave só da tela (a API dá o id do marcador; aqui a linha ainda pode nem existir). */
@@ -41,7 +75,8 @@ export interface RascunhoDoExame {
 
 export const linhaVazia = (): LinhaDoRascunho => ({ chave: novoUid(), nome: '', valor: '', unidade: '', faixa: '', foraDaFaixa: false });
 
-export const rascunhoVazio = (hojeTela: string): RascunhoDoExame => ({ data: hojeTela, laboratorio: '', linhas: [] });
+/** A data nasce vazia: a de hoje pronta fazia salvar a data do lançamento como se fosse a da coleta. */
+export const rascunhoVazio = (): RascunhoDoExame => ({ data: '', laboratorio: '', linhas: [] });
 
 const linhaDoMarcador = (m: MarcadorDoExame): LinhaDoRascunho => ({
   chave: m.id, nome: m.nome, valor: m.valor, unidade: m.unidade ?? '', faixa: m.faixaDoLaudo ?? '', foraDaFaixa: m.foraDaFaixaNoLaudo,
@@ -69,46 +104,134 @@ export function rascunhoDaProposta(atual: RascunhoDoExame, proposta: LeituraProp
 /** Linha sem nada digitado: some ao salvar (a que a pessoa adicionou e deixou em branco). */
 const emBranco = (l: LinhaDoRascunho): boolean => !l.nome.trim() && !l.valor.trim() && !l.unidade.trim() && !l.faixa.trim();
 
-export interface ErroDaLinha { nome?: string; valor?: string }
-
 export interface AnaliseDoRascunho {
   /** O corpo da API, ou `null` enquanto houver erro. */
   corpo: ExameEntrada | null;
   erroDaData: string | null;
-  erroDasLinhas: Record<string, ErroDaLinha>;
+  /** Linha com valor e sem nome: a mensagem do campo do nome. */
+  erroDasLinhas: Record<string, string>;
+  /** Linhas com nome e sem valor: não são salvas (a tela avisa quantas). */
+  semValor: number;
   /** O que falta, para a dica do botão Salvar desabilitado. */
   motivo: string | null;
 }
 
-/** Confere o formulário e monta o corpo. `hojeIsoBrasilia`: a data de hoje (ISO) para recusar coleta no futuro. */
-export function analisarRascunho(r: RascunhoDoExame, hojeIsoBrasilia: string): AnaliseDoRascunho {
+/**
+ * Confere o formulário e monta o corpo. O mínimo é a data da coleta e o laudo (`arquivos`: os que o exame terá ao salvar) ou um
+ * valor. Linha sem valor é descartada (o grupo inteiro entra na tabela e nem tudo vem no laudo). `hojeIsoBrasilia`: a data de
+ * hoje (ISO) para recusar coleta no futuro. Data vazia ou pela metade não é erro no campo, só o motivo do Salvar.
+ */
+export function analisarRascunho(r: RascunhoDoExame, hojeIsoBrasilia: string, { arquivos, arquivoHabilitado }: { arquivos: number; arquivoHabilitado: boolean }): AnaliseDoRascunho {
   const iso = dataDaTela(r.data);
   let erroDaData: string | null = null;
-  if (iso === null) erroDaData = 'Informe a data da coleta.';
-  else if (iso === undefined) erroDaData = 'Data inválida.';
-  else if (iso > hojeIsoBrasilia) erroDaData = 'A data da coleta não pode ser no futuro.';
-  else if (iso < LIMITES_DO_EXAME.dataMinima) erroDaData = 'Informe uma data a partir de 1990.';
+  if (iso === undefined) erroDaData = r.data.length >= 10 ? 'Data inválida.' : null;
+  else if (iso !== null && iso > hojeIsoBrasilia) erroDaData = 'A data da coleta não pode ser no futuro.';
+  else if (iso !== null && iso < LIMITES_DO_EXAME.dataMinima) erroDaData = 'Informe uma data a partir de 1990.';
 
-  const preenchidas = r.linhas.filter((l) => !emBranco(l));
-  const erroDasLinhas: Record<string, ErroDaLinha> = {};
-  for (const l of preenchidas) {
-    const erro: ErroDaLinha = {};
-    if (!l.nome.trim()) erro.nome = 'Informe o nome do marcador.';
-    if (!l.valor.trim()) erro.valor = 'Informe o valor como está no laudo.';
-    if (erro.nome || erro.valor) erroDasLinhas[l.chave] = erro;
-  }
-  const excesso = preenchidas.length > LIMITES_DO_EXAME.marcadores;
-  const motivo = erroDaData ?? (Object.keys(erroDasLinhas).length > 0 ? 'Complete o nome e o valor de cada marcador.' : excesso ? `Use até ${LIMITES_DO_EXAME.marcadores} marcadores por exame.` : null);
-  if (motivo || !iso) return { corpo: null, erroDaData, erroDasLinhas, motivo };
+  const comValor = r.linhas.filter((l) => l.valor.trim());
+  const semValor = r.linhas.filter((l) => l.nome.trim() && !l.valor.trim()).length;
+  const erroDasLinhas: Record<string, string> = {};
+  for (const l of comValor) if (!l.nome.trim()) erroDasLinhas[l.chave] = 'Informe o nome do marcador.';
+  const motivo = erroDaData
+    ?? (!iso ? 'Falta: data da coleta'
+      : Object.keys(erroDasLinhas).length > 0 ? 'Informe o nome de cada marcador com valor'
+        : comValor.length === 0 && arquivos === 0 ? (arquivoHabilitado ? 'Anexe o laudo ou digite um valor' : 'Digite um valor')
+          : comValor.length > LIMITES_DO_EXAME.marcadores ? `Use até ${LIMITES_DO_EXAME.marcadores} marcadores por exame.` : null);
+  if (motivo || !iso) return { corpo: null, erroDaData, erroDasLinhas, semValor, motivo };
   const corpo: ExameEntrada = {
     dataColeta: iso,
     laboratorio: r.laboratorio.trim() || null,
-    marcadores: preenchidas.map((l) => ({
+    marcadores: comValor.map((l) => ({
       nome: l.nome.trim(), valor: l.valor.trim(), unidade: l.unidade.trim() || null, faixaDoLaudo: l.faixa.trim() || null, foraDaFaixaNoLaudo: l.foraDaFaixa,
     })),
   };
-  return { corpo, erroDaData: null, erroDasLinhas, motivo: null };
+  return { corpo, erroDaData: null, erroDasLinhas, semValor, motivo: null };
 }
+
+export interface MarcadorConhecido { nome: string; unidade: string | null }
+
+/** Os marcadores para a busca: os do próprio aluno (com a unidade mais recente dele), os da consultoria e os nomes dos grupos, sem repetir. */
+export function marcadoresConhecidos(series: readonly SerieDoMarcador[], sugestoes: SugestoesDoExame | undefined): MarcadorConhecido[] {
+  const todos: MarcadorConhecido[] = [
+    ...series.map((s) => ({ nome: s.nome, unidade: unidadeDaSerie(s) || null })),
+    ...(sugestoes?.marcadores ?? []),
+    ...GRUPOS_DE_MARCADORES.flatMap((g) => g.marcadores.map((nome) => ({ nome, unidade: null }))),
+  ];
+  return semRepetir(todos, (m) => m.nome);
+}
+
+/** Os laboratórios para a sugestão: os dos exames do aluno e os da consultoria, sem repetir. */
+export const laboratoriosConhecidos = (exames: readonly Pick<Exame, 'laboratorio'>[], sugestoes: SugestoesDoExame | undefined): string[] =>
+  semRepetir([...exames.flatMap((e) => (e.laboratorio ? [e.laboratorio] : [])), ...(sugestoes?.laboratorios ?? [])], (l) => l);
+
+function semRepetir<T>(itens: readonly T[], nome: (item: T) => string): T[] {
+  const vistos = new Set<string>();
+  return itens.filter((item) => {
+    const chave = chaveDoNome(nome(item));
+    if (vistos.has(chave)) return false;
+    vistos.add(chave);
+    return true;
+  });
+}
+
+export const marcadorPeloNome = (conhecidos: readonly MarcadorConhecido[], nome: string): MarcadorConhecido | undefined =>
+  nome.trim() ? conhecidos.find((m) => chaveDoNome(m.nome) === chaveDoNome(nome)) : undefined;
+
+const MAXIMO_DE_SUGESTOES = 8;
+
+/** As sugestões do que foi digitado: a de nome `igual`, as que começam pelo texto e as que o contêm, nesta ordem. */
+export function sugestoesPara(texto: string, nomes: readonly string[]): { opcoes: string[]; igual: string | undefined } {
+  const busca = chaveDoNome(texto);
+  if (!busca) return { opcoes: nomes.slice(0, MAXIMO_DE_SUGESTOES), igual: undefined };
+  const peso = (n: string) => { const c = chaveDoNome(n); return c === busca ? 0 : c.startsWith(busca) ? 1 : c.includes(busca) ? 2 : 3; };
+  const opcoes = [0, 1, 2].flatMap((p) => nomes.filter((n) => peso(n) === p)).slice(0, MAXIMO_DE_SUGESTOES);
+  return { opcoes, igual: nomes.find((n) => peso(n) === 0) };
+}
+
+/**
+ * Junta vários marcadores à tabela (grupo ou os do último exame), com o valor vazio: pula os que já estão nela, reaproveita as
+ * linhas em branco e para no limite. `novas`: as chaves das linhas que entraram.
+ */
+export function comMarcadores(linhas: readonly LinhaDoRascunho[], marcadores: readonly MarcadorConhecido[]): { linhas: LinhaDoRascunho[]; novas: string[] } {
+  const atuais = linhas.filter((l) => !emBranco(l));
+  const naTabela = new Set(atuais.map((l) => chaveDoNome(l.nome)));
+  const entram = semRepetir(marcadores, (m) => m.nome)
+    .filter((m) => !naTabela.has(chaveDoNome(m.nome)))
+    .slice(0, Math.max(0, LIMITES_DO_EXAME.marcadores - atuais.length))
+    .map((m) => ({ ...linhaVazia(), nome: m.nome, unidade: m.unidade ?? '' }));
+  return { linhas: [...atuais, ...entram], novas: entram.map((l) => l.chave) };
+}
+
+/** O exame mais recente do aluno com marcadores, sem contar o que está aberto. */
+export function ultimoComMarcadores(exames: readonly Exame[], abertoId: string | null): Exame | undefined {
+  return exames.filter((e) => e.id !== abertoId && e.marcadores.length > 0).reduce<Exame | undefined>((a, e) => (!a || e.dataColeta > a.dataColeta ? e : a), undefined);
+}
+
+/** O resultado anterior do mesmo marcador: o mais novo antes da data da coleta (sem data ainda, o mais novo), sem o exame aberto. */
+export function anteriorDoMarcador(series: readonly SerieDoMarcador[], nome: string, dataDaColeta: string | null, abertoId: string | null): PontoDoMarcador | null {
+  if (!nome.trim()) return null;
+  const pontos = series.find((s) => chaveDoNome(s.nome) === chaveDoNome(nome))?.pontos ?? [];
+  return pontos.filter((p) => p.exameId !== abertoId && (!dataDaColeta || p.dataColeta < dataDaColeta))
+    .reduce<PontoDoMarcador | null>((a, p) => (!a || p.dataColeta >= a.dataColeta ? p : a), null);
+}
+
+/** "Anterior: 92 · 10/09" (com o ano quando não é o de hoje): só o registro, sem seta, cor nem comparação. */
+export const textoDoAnterior = (p: Pick<PontoDoMarcador, 'valor' | 'dataColeta'>, hojeIsoBrasilia: string): string =>
+  `Anterior: ${p.valor} · ${p.dataColeta.slice(0, 4) === hojeIsoBrasilia.slice(0, 4) ? dataCurta(p.dataColeta) : dataParaTela(p.dataColeta)}`;
+
+/** Unidade digitada diferente da do resultado anterior; faltando uma das duas, nada a dizer. */
+export const avisoDaUnidade = (unidade: string, anterior: Pick<PontoDoMarcador, 'unidade'> | null): string | null =>
+  unidade.trim() && anterior?.unidade && chaveDoNome(unidade).replace(/ /g, '') !== chaveDoNome(anterior.unidade).replace(/ /g, '')
+    ? `Unidade diferente do último exame (${anterior.unidade})` : null;
+
+/** Exame já cadastrado com a mesma data e o mesmo laboratório (os dois sem laboratório também contam). */
+export const exameRepetido = (exames: readonly Exame[], data: string, laboratorio: string, abertoId: string | null): Exame | undefined => {
+  const iso = dataDaTela(data);
+  return iso ? exames.find((e) => e.id !== abertoId && e.dataColeta === iso && chaveDoNome(e.laboratorio ?? '') === chaveDoNome(laboratorio)) : undefined;
+};
+
+export const avisoDeExameRepetido = (e: Pick<Exame, 'dataColeta'>, hojeIsoBrasilia: string): string =>
+  `Já existe um exame em ${e.dataColeta.slice(0, 4) === hojeIsoBrasilia.slice(0, 4) ? dataCurta(e.dataColeta) : dataParaTela(e.dataColeta)}. Abrir aquele?`;
 
 /** O formulário mudou em relação ao que abriu (para o "Sair sem salvar?"). */
 export function rascunhoAlterado(aberto: RascunhoDoExame, atual: RascunhoDoExame): boolean {
@@ -135,8 +258,8 @@ export const podeConferirOExame = (e: Pick<Exame, 'situacao'>, daEquipe: boolean
 /** "92 mg/dL": o texto do laudo e a unidade, sem conta. */
 export const textoDoResultado = (m: Pick<MarcadorDoExame, 'valor' | 'unidade'>): string => (m.unidade ? `${m.valor} ${m.unidade}` : m.valor);
 
-/** "Faixa do laudo: 70 a 99", só a que o laudo traz; sem ela, `null` (nunca "—" inventando referência). */
-export const textoDaFaixa = (m: Pick<MarcadorDoExame, 'faixaDoLaudo'>): string | null => (m.faixaDoLaudo ? `Faixa do laudo: ${m.faixaDoLaudo}` : null);
+/** "Referência do laudo: 70 a 99", só a que o laudo traz; sem ela, `null` (nunca "—" inventando referência). */
+export const textoDaFaixa = (m: Pick<MarcadorDoExame, 'faixaDoLaudo'>): string | null => (m.faixaDoLaudo ? `Referência do laudo: ${m.faixaDoLaudo}` : null);
 
 /** "Fora da faixa no laudo" só quando o laudo marcou; nunca calculado aqui. */
 export const avisoDaFaixa = (m: Pick<MarcadorDoExame, 'foraDaFaixaNoLaudo'>): string | null => (m.foraDaFaixaNoLaudo ? TEXTO_FORA_DA_FAIXA : null);
@@ -148,9 +271,19 @@ export const tituloDoExame = (e: Pick<Exame, 'dataColeta' | 'laboratorio'>): str
 export const contagemDeMarcadores = (e: Pick<Exame, 'marcadores'>): string =>
   e.marcadores.length === 0 ? 'Sem valores cadastrados' : e.marcadores.length === 1 ? '1 marcador' : `${e.marcadores.length} marcadores`;
 
-export const rotuloDoArquivo = (e: Pick<Exame, 'arquivoTipo'>): string => (e.arquivoTipo === 'PDF' ? 'PDF' : 'Foto');
+/** "PDF anexado", "3 arquivos anexados"; sem nenhum, `null`. */
+export const textoDosArquivos = ({ arquivos }: Pick<Exame, 'arquivos'>): string | null =>
+  arquivos.length === 0 ? null : arquivos.length > 1 ? `${arquivos.length} arquivos anexados` : arquivos[0].tipo === 'PDF' ? 'PDF anexado' : 'Foto anexada';
 
-export const nomeDoArquivoBaixado = (tipo: 'PDF' | 'JPEG' | null): string => (tipo === 'JPEG' ? 'exame.jpg' : 'exame.pdf');
+/** O nome de um arquivo guardado (o original não é guardado): "PDF", ou "Foto 2" quando há mais de um do tipo. */
+export function nomeDoArquivoGravado(arquivos: readonly ArquivoGravado[], id: string): string {
+  const alvo = arquivos.find((a) => a.id === id);
+  const doTipo = arquivos.filter((a) => a.tipo === alvo?.tipo);
+  const nome = alvo?.tipo === 'PDF' ? 'PDF' : 'Foto';
+  return doTipo.length > 1 ? `${nome} ${doTipo.findIndex((a) => a.id === id) + 1}` : nome;
+}
+
+export const nomeDoArquivoBaixado = (tipo: ArquivoGravado['tipo']): string => (tipo === 'JPEG' ? 'exame.jpg' : 'exame.pdf');
 
 /** Só os pontos com número (o gráfico nunca interpola nem inventa); `semNumero` conta os que ficam só na lista. */
 export function pontosDoGrafico(serie: SerieDoMarcador): { pontos: { rotulo: string; valor: number; data: string }[]; semNumero: number } {
@@ -180,7 +313,7 @@ export const AVISO_NAO_INTERPRETA = 'O app só organiza o que o laudo traz: não
 export const COMO_FUNCIONA_DOS_EXAMES = [
   'Envie o PDF ou uma foto do laudo e, se quiser, digite os valores como estão impressos.',
   'O aluno corrige o que enviou até a equipe conferir; depois de conferido, só a equipe altera.',
-  'A "Faixa do laudo" e o aviso "Fora da faixa no laudo" aparecem só quando o próprio laudo traz.',
+  'A "Referência do laudo" e o aviso "Fora da faixa no laudo" aparecem só quando o próprio laudo traz.',
   AVISO_NAO_INTERPRETA,
 ] as const;
 
@@ -194,17 +327,20 @@ export const AVISOS_DA_LEITURA_POR_IA = [
   'Valores que o provedor não conseguir ler ficam em branco: o app nunca inventa um número.',
 ] as const;
 
-export const MENSAGEM_DO_PDF_GRANDE = 'O arquivo passa de 10 MB. Envie um PDF menor ou uma foto do laudo.';
-/** A foto já foi reduzida e ainda assim não coube. */
-export const MENSAGEM_DA_FOTO_GRANDE = 'O arquivo passa de 10 MB mesmo depois de reduzido. Escolha outro.';
-export const MENSAGEM_DO_ARQUIVO_NAO_PDF = 'Escolha um arquivo PDF.';
-
 /**
- * O PDF escolhido, antes de enviar: o tamanho (a API recusa mais de 10 MiB) e os primeiros bytes `%PDF-` (a API confere de novo
- * pela assinatura, nunca pelo nome). `null` = pode enviar. `tamanho` desconhecido não trava: a API decide.
+ * O arquivo escolhido, antes de enviar, pelos primeiros bytes (o nome e o tipo que o sistema informa enganam; a API confere de
+ * novo). O erro diz QUAL arquivo: vários são escolhidos de uma vez. Foto grande não é erro: ela é reduzida no aparelho.
  */
-export function erroDoPdfDoExame({ tamanho, inicio }: { tamanho: number | null; inicio: Uint8Array | null }): string | null {
-  if (tamanho !== null && tamanho > LIMITES_DO_EXAME.arquivoBytes) return MENSAGEM_DO_PDF_GRANDE;
-  if (inicio && !(inicio.length >= 5 && String.fromCharCode(...inicio.subarray(0, 5)) === '%PDF-')) return MENSAGEM_DO_ARQUIVO_NAO_PDF;
-  return null;
+export function tipoDoArquivoEscolhido({ nome, tamanho, inicio }: { nome: string; tamanho: number | null; inicio: Uint8Array }): { tipo: 'PDF' | 'JPEG' } | { erro: string } {
+  if (String.fromCharCode(...inicio.subarray(0, 5)) === '%PDF-') {
+    return tamanho !== null && tamanho > LIMITES_DO_EXAME.arquivoBytes ? { erro: `“${nome}” passa de 10 MB. Envie um PDF menor ou uma foto do laudo.` } : { tipo: 'PDF' };
+  }
+  return formatoPelaAssinatura(inicio) ? { tipo: 'JPEG' } : { erro: `“${nome}” não é PDF nem foto. Escolha outro arquivo.` };
 }
+
+export const MENSAGEM_DA_FOTO_GRANDE = 'A foto passa de 10 MB mesmo depois de reduzida. Escolha outra.';
+/** A foto foi reconhecida, mas não entrou (estragada, grande demais mesmo reduzida): a mensagem com o nome dela. */
+export const erroDaFotoDoExame = (nome: string, mensagem: string): string => `“${nome}” não entrou. ${mensagem}`;
+
+export const avisoDeArquivosDemais = (deFora: number): string =>
+  `Use até ${LIMITES_DO_EXAME.arquivos} arquivos por exame: ${deFora === 1 ? '1 ficou de fora.' : `${deFora} ficaram de fora.`}`;

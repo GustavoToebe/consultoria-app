@@ -1,6 +1,6 @@
 import { Link, router, usePathname, type Href } from 'expo-router';
 import { ArrowLeft, WifiOff } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import { artigoDaTela } from '../dominio/ajudaDaTela';
@@ -81,6 +81,13 @@ interface Props {
 }
 
 /**
+ * Peça fixa no canto de cima à direita de todo `Cabecalho` da área (o sino do treinador, N4 de 21/12). Quem dá é o layout
+ * da área; fora dele (aluno, público, travas) não há nada. Fica fora das `acoes`: elas descem de linha na janela estreita e
+ * o sino continua no mesmo lugar em toda tela.
+ */
+export const ContextoDoTopo = createContext<ReactNode>(null);
+
+/**
  * Topo das telas: marca do treinador (ou título da página), selo de "sem conexão" e ações à direita. O título é o
  * único h1 da tela (a marca sem título vira o h1 nas telas públicas e do aluno).
  */
@@ -91,6 +98,7 @@ export function Cabecalho({ titulo, subtitulo, descricao, descricaoEmLista, tril
   const caminho = usePathname();
   const { confirmar, pendente } = useSaidaGuardada();
   const [balaoAberto, setBalaoAberto] = useState(false);
+  const fixo = useContext(ContextoDoTopo);
   // Medidas (só com `meio`): a linha, a peça do meio (em qualquer lugar), as ações e o título na largura natural dele (o
   // recuo da coluna do título, depois da seta e da foto, mais a linha do título, que com `meio` não estica).
   const [medidas, setMedidas] = useState({ linha: 0, meio: 0, alturaDoMeio: 0, acoes: 0, recuoDoTitulo: 0, titulo: 0 });
@@ -166,7 +174,9 @@ export function Cabecalho({ titulo, subtitulo, descricao, descricaoEmLista, tril
   ) : null;
   const linha = (
     // Com o balão aberto, o cabeçalho sobe por cima do que vem depois (cartões e a barra grudada dos editores, z 10).
-    <View style={[estilos.cabecalho, balaoAberto ? estilos.porCima : null]} onLayout={meio ? medir('linha') : undefined}>
+    // A chave impede o React de reaproveitar aqui o nó da peça fixa quando a trilha chega: nó reaproveitado não ganha o
+    // `onLayout` na web, e o `meio` não subiria para a linha do título.
+    <View key="linha" style={[estilos.cabecalho, balaoAberto ? estilos.porCima : null]} onLayout={meio ? medir('linha') : undefined}>
       <View style={[estilos.inicio, acoesNaLinha ? estilos.inicioNaLinha : null, meioNaLinha ? estilos.inicioAoLadoDoMeio : null]}>
         {seta && !setaPequena ? <View style={estilos.seta}>{seta}</View> : null}
         {antesDoTitulo}
@@ -197,9 +207,32 @@ export function Cabecalho({ titulo, subtitulo, descricao, descricaoEmLista, tril
       ]}
     </View>
   );
-  if (!setaPequena) return linha;
-  // Trilha (com a seta) numa linha só dela, em cima; embaixo, o título com as ações centradas na primeira linha dele.
-  return <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>{linhaDaTrilha}{linha}</View>;
+  // Com a seta na trilha (editores no PC): a trilha (com a seta) numa linha só dela, em cima; embaixo, o título com as ações
+  // centradas na primeira linha dele. A peça fixa vai para o fim da linha da trilha, como na ficha do aluno: numa coluna ao
+  // lado do título ela tirava 52 px das ações, e em 1280 o "Publicar" descia sozinho para outra linha (22/12).
+  if (setaPequena) {
+    return (
+      <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>
+        {fixo ? (
+          <View style={[estilos.comFixo, estilos.trilhaComFixo]}>
+            <View style={estilos.antesDoFixo}>{linhaDaTrilha}</View>
+            <View style={[estilos.fixo, estilos.fixoNaTrilha]}>{fixo}</View>
+          </View>
+        ) : linhaDaTrilha}
+        {linha}
+      </View>
+    );
+  }
+  if (!fixo) return linha;
+  // A peça fixa à direita, centrada na primeira linha do título; a linha (título, meio e ações) fica com o resto da largura.
+  // No PC as ações ficam nessa linha, a partir do topo: aí a peça acompanha as ações, não o título.
+  const fixoComAsAcoes = !!acoes && width >= LARGURA_MENU_LATERAL;
+  return (
+    <View style={[estilos.comFixo, balaoAberto ? estilos.porCima : null]}>
+      <View style={[estilos.antesDoFixo, balaoAberto ? estilos.porCima : null]}>{linha}</View>
+      <View style={[estilos.fixo, { marginTop: fixoComAsAcoes ? 0 : (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 }]}>{fixo}</View>
+    </View>
+  );
 }
 
 
@@ -252,4 +285,11 @@ const estilos = StyleSheet.create({
   // Linha própria embaixo do título e das ações (o `gap` da linha dá 8 px; a margem completa os 12 de antes).
   meioAbaixo: { flexBasis: '100%', flexDirection: 'row', marginTop: espaco(0.5) },
   meioMedido: { maxWidth: '100%' },
+  comFixo: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
+  antesDoFixo: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  fixo: { flexShrink: 0 },
+  // Sobe o mesmo que a `trilha`, para a peça ficar no centro dos passos.
+  fixoNaTrilha: { marginTop: -espaco(1.5) },
+  // As ações sobem 6 px para centrar no título: sem este respiro elas encostavam na peça.
+  trilhaComFixo: { marginBottom: espaco(0.75) },
 });

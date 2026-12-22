@@ -18,7 +18,7 @@ const MINIATURA = 96;
 
 /**
  * Quem vê (rodada 2 do APK, 01/12, item 6: texto curto). Os limites estão no contador; que a foto só vai ao cartão de
- * compartilhar com um modelo "Com foto" é dito na escolha do modelo, no cartão do treino.
+ * compartilhar com o fundo "Com foto" é dito na escolha do fundo, no cartão do treino.
  */
 export const TEXTO_DA_MIDIA = 'Só você e seu treinador veem.';
 

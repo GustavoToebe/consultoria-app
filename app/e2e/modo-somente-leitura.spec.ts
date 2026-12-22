@@ -77,6 +77,7 @@ for (const largura of [390, 1280]) {
       // Nada de escrita: nem Editar, nem campo, alça, ⋯, adicionar, excluir, trocar, salvar ou publicar.
       await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
       await expect(page.getByRole('textbox')).toHaveCount(0);
+      await expect(page.getByTestId('alca-de-arraste')).toHaveCount(0);
       for (const nome of [/^Adicionar/, /^Excluir/, /^Mais ações/, /^Arrastar/, /^Trocar/, /^Editar sessão/, /^Salvar/, /^Publicar/, /^Validar/, /^Desfazer/, /Sessão$/]) {
         await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
       }

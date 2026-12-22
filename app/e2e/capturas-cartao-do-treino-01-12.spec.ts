@@ -8,13 +8,11 @@ import { fixarHoje, sessaoDeAlunoComTreino } from './aluno';
 import { ALUNO, sessao, simularApi } from './api-falsa';
 
 /**
- * Capturas do cartão do treino concluído (rodada 2 do APK, item 3, 01/12): o PNG EXPORTADO de verdade (o "Baixar imagem"
- * do "Mandou bem!", 1080 de largura) de um treino de 4 e de um de 8 exercícios, em cada modelo e nas duas proporções.
- * Séries de tipos variados (aquecimento, FS, WS, back off), um exercício com uma série só, séries do plano que não foram
- * marcadas e o treino salvo como "Fiz em parte" (resultado PARCIAL). O cartão tem cores fixas (é uma imagem): não muda com
- * o tema do app, por isso o nome não leva o tema. Só roda com `CAPTURAS_PASTA=<pasta>`; grava
- * `cartao-<4|8>-<modelo>-<9x16|4x5>.png`. Nada é conferido sobre o texto novo: a mesma spec gera o "antes" e o "depois".
- * Só dados fictícios.
+ * Capturas do cartão do treino concluído: o PNG EXPORTADO de verdade (o "Baixar imagem" do "Mandou bem!", 1080 de largura)
+ * nos quatro layouts de 21/12 e nos dois formatos, com 2, 6 e 8 exercícios, sem foto (cor da marca e claro) e com foto
+ * clara e escura. Séries de tipos variados e o treino salvo como "Fiz em parte" (resultado PARCIAL). O cartão tem cores
+ * fixas (é uma imagem): não muda com o tema do app. Só roda com `CAPTURAS_PASTA=<pasta>`; `CAPTURAS_FOTO=<jpg>` põe também
+ * uma foto do disco. Grava `cartao-<n>-<layout>-<fundo>-<9x16|4x5>.png`. Só dados fictícios.
  */
 const PASTA = process.env.CAPTURAS_PASTA;
 test.skip(!PASTA, 'Só gera capturas com CAPTURAS_PASTA');
@@ -29,17 +27,17 @@ type Tipo = 'WARM_UP' | 'FEEDER' | 'WORKING' | 'BACK_OFF' | 'TOP_SET';
 interface Ex { nome: string; series: [Tipo, boolean][] }
 
 const W: [Tipo, boolean] = ['WORKING', true];
-const TREINO_4: Ex[] = [
+const TREINO_6: Ex[] = [
   { nome: 'Cadeira flexora', series: [['WARM_UP', true], ['FEEDER', true], ['FEEDER', true], W, W, W] },
   { nome: 'Mesa flexora', series: [['FEEDER', true], W, W, ['BACK_OFF', true]] },
   { nome: 'Stiff com halteres', series: [W] },
   // "Fiz em parte": o plano tem 4 séries e só 2 foram marcadas.
   { nome: 'Elevação pélvica na máquina com pausa no topo', series: [['WARM_UP', true], W, ['WORKING', false], ['BACK_OFF', false]] },
-];
-const TREINO_8: Ex[] = [
-  ...TREINO_4,
   { nome: 'Agachamento livre', series: [['WARM_UP', true], ['WARM_UP', true], ['FEEDER', true], ['TOP_SET', true], W, W, ['BACK_OFF', true]] },
   { nome: 'Leg press 45°', series: [['FEEDER', true], W, W, W] },
+];
+const TREINO_8: Ex[] = [
+  ...TREINO_6,
   { nome: 'Cadeira extensora', series: [W, W, ['BACK_OFF', true], ['BACK_OFF', true]] },
   { nome: 'Panturrilha em pé', series: [W, W, W, ['WORKING', false]] },
 ];
@@ -86,31 +84,55 @@ async function abrir(page: Page, treino: Ex[]) {
   await expect(page.getByRole('heading', { name: 'Mandou bem!' })).toBeVisible();
 }
 
-const MODELOS = [['Cor da marca', 'marca'], ['Escuro', 'escuro'], ['Claro', 'claro'], ['Lista de exercícios', 'lista']] as const;
+const LAYOUTS = [['Clássico', 'classico'], ['Lista do treino', 'lista'], ['Melhores séries', 'melhores'], ['Semana', 'semana']] as const;
 const FORMATOS = [['Stories 9:16', '9x16'], ['Feed 4:5', '4x5']] as const;
 
-for (const [treino, n] of [[TREINO_4, 4], [TREINO_8, 8]] as const) {
-  test(`cartão exportado: treino de ${n} exercícios, cada modelo e proporção`, async ({ page }) => {
-    test.setTimeout(120_000);
+/** Uma foto lisa, clara ou escura (o pior caso do contraste do texto). */
+async function fotoLisa(page: Page, cor: string): Promise<Buffer> {
+  const base64 = await page.evaluate((c) => {
+    const quadro = document.createElement('canvas');
+    quadro.width = 720;
+    quadro.height = 1280;
+    const x = quadro.getContext('2d')!;
+    x.fillStyle = c;
+    x.fillRect(0, 0, 720, 1280);
+    return quadro.toDataURL('image/jpeg', 0.9).split(',')[1]!;
+  }, cor);
+  return Buffer.from(base64, 'base64');
+}
+
+for (const [treino, n] of [[TREINO_6.slice(0, 2), 2], [TREINO_6, 6], [TREINO_8, 8]] as const) {
+  test(`cartão exportado: treino de ${n} exercícios, cada layout, formato e fundo`, async ({ page }) => {
+    test.setTimeout(180_000);
     await page.setViewportSize({ width: 390, height: 900 });
-    await abrir(page, treino);
+    await abrir(page, [...treino]);
     mkdirSync(PASTA!, { recursive: true });
     const cartao = page.getByRole('img', { name: /^Cartão do treino/ });
-    const rotulos: Record<string, string | null> = {};
-    for (const [formato, sufixo] of FORMATOS) {
-      await page.getByRole('radio', { name: formato }).click();
-      for (const [rotulo, id] of MODELOS) {
-        await page.getByRole('tab', { name: new RegExp(`: ${rotulo}$`) }).click();
-        await expect(cartao).toHaveAttribute('aria-label', new RegExp(`modelo ${rotulo}, ${formato}`));
-        const baixando = page.waitForEvent('download');
-        await page.getByRole('button', { name: 'Baixar imagem' }).click();
-        const arquivo = await baixando;
-        const nome = `cartao-${n}-${id}-${sufixo}`;
-        writeFileSync(path.join(PASTA!, `${nome}.png`), readFileSync((await arquivo.path())!));
-        rotulos[nome] = await cartao.getAttribute('aria-label');
+    const gravar = async (fundo: string) => {
+      for (const [formato, sufixo] of FORMATOS) {
+        await page.getByRole('radio', { name: formato }).click();
+        for (const [rotulo, id] of LAYOUTS) {
+          await page.getByRole('radio', { name: rotulo, exact: true }).click();
+          await expect(cartao).toHaveAttribute('aria-label', new RegExp(`layout ${rotulo}, .*${formato}`));
+          const baixando = page.waitForEvent('download');
+          await page.getByRole('button', { name: 'Baixar imagem' }).click();
+          writeFileSync(path.join(PASTA!, `cartao-${n}-${id}-${fundo}-${sufixo}.png`), readFileSync((await (await baixando).path())!));
+        }
       }
+    };
+    await gravar('marca');
+    await page.getByRole('tab', { name: /: Claro$/ }).click();
+    await gravar('claro');
+    const fotos: [string, Buffer][] = [['foto-clara', await fotoLisa(page, '#FFFFFF')], ['foto-escura', await fotoLisa(page, '#202020')]];
+    if (process.env.CAPTURAS_FOTO) fotos.push(['foto', readFileSync(process.env.CAPTURAS_FOTO)]);
+    for (const [nome, buffer] of fotos) {
+      const seletor = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: /^(Usar minha|Trocar) foto$/ }).click();
+      const antes = await cartao.locator('image').count() ? await cartao.locator('image').first().getAttribute('href') : null;
+      await (await seletor).setFiles({ name: 'ficticia.jpg', mimeType: 'image/jpeg', buffer });
+      await expect(cartao).toHaveAttribute('aria-label', /fundo Com foto/);
+      await expect(cartao.locator('image').first()).not.toHaveAttribute('href', antes ?? '');
+      await gravar(nome);
     }
-    // O rótulo acessível de cada cartão, para conferir ao lado da imagem.
-    writeFileSync(path.join(PASTA!, `cartao-${n}-rotulos.json`), JSON.stringify(rotulos, null, 2));
   });
 }

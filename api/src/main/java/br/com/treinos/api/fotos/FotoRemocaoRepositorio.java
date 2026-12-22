@@ -42,6 +42,15 @@ class FotoRemocaoRepositorio {
     }
 
     /**
+     * Remoção marcada ANTES de o objeto ir ao bucket: se o processo cair entre o envio e o registro, a fila o apaga depois de
+     * {@code quando}. Quem registra o arquivo desmarca com {@link #concluir}, na mesma transação.
+     */
+    void agendar(ObjetoDeFoto objeto, Instant quando) {
+        jdbc.update("insert into foto_remocao (objeto, consultoria_id, proxima_tentativa) values (?, ?, ?)",
+                objeto.fotoId(), objeto.consultoriaId(), em(quando));
+    }
+
+    /**
      * Pendentes que nenhum envio (atualização ou anamnese) ligou dentro do prazo: marca como removidas e enfileira o objeto, na mesma
      * transação. Devolve quantas.
      */
@@ -97,9 +106,9 @@ class FotoRemocaoRepositorio {
      * que é única por id). Devolve só sim ou não.
      */
     boolean ehIdDeFotoDeAtualizacao(UUID id) {
-        // Inclui o id de uma foto antiga e o de um exame de sangue: os originais também saem pela fila e o id da mídia vem do aparelho.
+        // Inclui o id de uma foto antiga e o de um arquivo de exame de sangue: os originais também saem pela fila e o id da mídia vem do aparelho.
         return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from atualizacao_foto where id = ?) "
-                + "or exists (select 1 from foto_historica where id = ?) or exists (select 1 from exame where id = ?)", Boolean.class, id, id, id));
+                + "or exists (select 1 from foto_historica where id = ?) or exists (select 1 from exame_arquivo where id = ?)", Boolean.class, id, id, id));
     }
 
     long naFila() {

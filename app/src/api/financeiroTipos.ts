@@ -402,6 +402,16 @@ export interface PaginaCobrancas {
   total: number;
   pagina: number;
   totais: TotaisDasCobrancas;
+  /** Opcional até a API publicada trazer o campo: ausente, o segmentado aparece sem números. */
+  contagens?: ContagensDasCobrancas;
+}
+
+/** Quantas cobranças cada segmento do topo mostra, com os mesmos filtros da lista menos a situação. */
+export interface ContagensDasCobrancas {
+  aReceber: number;
+  inadimplentes: number;
+  pagas: number;
+  todas: number;
 }
 
 /**

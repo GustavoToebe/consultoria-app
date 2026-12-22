@@ -3,8 +3,8 @@ import type { FiltrosDeCobrancas, SituacaoDoFiltro } from './filtrosDoFinanceiro
 import { centavosParaTela } from './formatos';
 
 /**
- * Atalhos acima da lista de cobranças (Gustavo, 30/11; `docs/planos/financeiro-cobrancas-filtros-30-11.md`): escolha única
- * que só troca as situações do filtro, sem chave própria no endereço. O atalho em vigor é lido das situações (o conjunto
+ * O segmentado do topo das cobranças (atalhos de 30/11; topo numa linha só, 21/12, `docs/planos/cobrancas-topo-21-12.md`):
+ * é o filtro de situação, escolha única que só troca as situações, sem chave própria no endereço nem chip. O atalho em vigor é lido das situações (o conjunto
  * exato); qualquer outra combinação do painel deixa nenhum atalho escolhido. "A receber" vai como A_VENCER + VENCIDA, que
  * a API trata como ABERTA (o `situacao=ABERTA` de link antigo abre neste atalho, `lerCobrancasDoEndereco`). Funções puras.
  */
@@ -16,6 +16,15 @@ export const ATALHOS_DE_COBRANCAS: readonly { valor: AtalhoDeCobrancas; rotulo: 
   { valor: 'PAGAS', rotulo: 'Pagas', situacoes: ['PAGA'] },
   { valor: 'TODAS', rotulo: 'Todas', situacoes: [] },
 ];
+
+/** A regra de cada segmento, no ⓘ do título (padrão "Quem recebe e por onde"); a API é quem decide, pela data de Brasília. */
+export const REGRAS_DOS_SEGMENTOS = [
+  'A receber: tudo o que está em aberto, o que ainda vai vencer (de hoje em diante) e o que já venceu.',
+  'Inadimplentes: só o que já venceu, com vencimento antes de hoje (horário de Brasília). O que vence hoje ainda não entra. Também está em A receber.',
+  'Pagas: com pagamento registrado por você ou confirmado online.',
+  'Todas: inclui também canceladas, estornadas, renegociadas e contestadas, que ficam em Filtros, Situação.',
+  'O número ao lado de cada uma conta cobranças, não alunos, no mês escolhido e com a busca e os filtros em vigor.',
+] as const;
 
 const mesmoConjunto = (a: readonly string[], b: readonly string[]) => {
   const sa = new Set(a);
@@ -31,13 +40,11 @@ export function atalhoDasSituacoes(situacoes: readonly SituacaoDoFiltro[]): Atal
 export const rotuloDoAtalho = (atalho: AtalhoDeCobrancas) => ATALHOS_DE_COBRANCAS.find((a) => a.valor === atalho)?.rotulo ?? '';
 
 /**
- * Os filtros com o atalho escolhido: troca só as situações, e o resto continua. Inadimplentes também tira o Mês de
- * vencimento (a vencida de um mês anterior ficaria fora da lista, da ordem por atraso e da contagem de alunos) e os
- * "próximos 7 dias" do Vencendo do Início (de hoje em diante nunca há vencida); um período escolhido à mão fica.
+ * Os filtros com o segmento escolhido: troca só as situações, e o resto continua. Desde 21/12 Inadimplentes também mantém o
+ * mês de vencimento: o número no segmento é o do mês à vista, e a lista tem de bater com ele.
  */
 export function comOAtalho(f: FiltrosDeCobrancas, atalho: AtalhoDeCobrancas): FiltrosDeCobrancas {
-  const situacoes = [...(ATALHOS_DE_COBRANCAS.find((a) => a.valor === atalho)?.situacoes ?? [])];
-  return { ...f, situacoes, ...(atalho === 'INADIMPLENTES' ? { mesVencimento: null, proximos7Dias: false } : {}) };
+  return { ...f, situacoes: [...(ATALHOS_DE_COBRANCAS.find((a) => a.valor === atalho)?.situacoes ?? [])] };
 }
 
 /**

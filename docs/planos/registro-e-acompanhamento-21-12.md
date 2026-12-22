@@ -67,6 +67,8 @@ Separar os modos “Pino + extra” e “Anilhas”. Distinguir carga por lado d
 
 **3B · Importação por prints.** Reaproveitar TelaImportacao, EnvioDeArquivos, AreaDeSoltarArquivos, ConferirOArquivo e o processamento assistido. A web já aceita vários arquivos. Verificar a seleção múltipla no celular e completar a experiência de galeria. Agrupar e ordenar até dez imagens por lote dentro dos limites existentes. Manter JPG/PNG e prever conversão local de HEIC/WebP quando suportada, com erro claro por arquivo. Respeitar a configuração e o aviso de envio integral ao provedor.
 
+  Entregue em 21/12 (branch `importacao-prints-21-12`; commit: pendente; run da CI: pendente), só no app: lote de até 10 imagens com ordem antes do envio, "Escolher da galeria" no celular, HEIC e WebP convertidos no aparelho e motivo por arquivo. Alunos, treino, dieta e peso já eram destinos do motor. Falta conferir a galeria num celular real.
+
 Oferecer destinos para alunos, treinos, avaliações físicas e anamnese. Esta última aparece na chamada do vídeo e exige validar o mapeamento das perguntas. Conciliar páginas do mesmo registro, sinalizar duplicatas, mostrar a origem de cada campo e deixar dúvidas para revisão. Não inferir respostas nem vincular automaticamente pessoas pelo nome. Salvar treinos como rascunhos e separar gravação, convite e primeiro acesso. Com leitura por imagem indisponível, manter as alternativas de texto e planilha.
 
 **Aceite.** Importar prints fictícios sobrepostos e uma imagem ilegível, corrigir só a página problemática e repetir a confirmação sem duplicar aluno ou treino. Nenhum convite ou mensagem sai na importação. Primeiro acesso gera uma única saudação. Duas execuções simultâneas do agendador geram um aviso por ocorrência. O aluno não vê o alerta privado do treinador. Uma regra pausada não envia pendências. A resposta semanal permanece privada.
@@ -102,4 +104,9 @@ Congelar critério e prêmio ao abrir adesões. Durante as 48 h propostas após 
 
 ## O que ficou para trás
 
-- Nenhuma entrega iniciada. Validar com o treinador os padrões propostos de empate, tolerância offline e apresentação de cargas assimétricas antes de fechar as respectivas regras.
+- 3B: destino avaliação física na leitura assistida não existe no motor (pede formato novo na IA e gravação na API).
+- 3B: destino anamnese não implementado (validar o mapeamento das perguntas é decisão de produto).
+- 3B: corrigir ou reenviar só a página problemática exige rota por arquivo (hoje a sessão não remove nem relê um arquivo).
+- 3B: conciliação de páginas além da junção por aluno, aviso de duplicata entre páginas e origem de cada campo exigem mudança no contrato da leitura.
+- 3B: reduzir no aparelho o JPG ou PNG acima de 900 KB escolhido em arquivo ou arrastado (hoje só pela galeria) é decisão de produto (legibilidade).
+- Passos 2 a 5 e o 3A ainda não entregues. Validar com o treinador os padrões propostos de empate, tolerância offline e apresentação de cargas assimétricas antes de fechar as respectivas regras.

@@ -316,6 +316,52 @@ public final class ApiDeTeste {
         return new TreinoDeTeste(c, sessao, exercicio, exercicioId, fs, ws, backOff);
     }
 
+    /**
+     * Como {@link #marcarSerie(JsonNode, String, TreinoDeTeste, java.time.LocalDate)}, para quem só tem o uid da sessão: lê o
+     * primeiro exercício e a primeira série dela no painel do aluno.
+     */
+    public void marcarSerie(JsonNode loginDoAluno, String versaoId, String sessaoUid, java.time.LocalDate data) throws Exception {
+        JsonNode conteudo = get("/aluno/painel", loginDoAluno, 200).path("treino").path("conteudo");
+        List<JsonNode> sessoes = new java.util.ArrayList<>();
+        conteudo.path("sessoes").forEach(sessoes::add);
+        conteudo.path("semanas").forEach(semana -> semana.path("sessoes").forEach(sessoes::add));
+        for (JsonNode sessao : sessoes) {
+            if (sessaoUid.equals(sessao.path("uid").asString())) {
+                JsonNode exercicio = sessao.path("exercicios").get(0);
+                marcarSerie(loginDoAluno, versaoId, UUID.fromString(sessaoUid), UUID.fromString(exercicio.path("uid").asString()),
+                        UUID.fromString(exercicio.path("series").get(0).path("uid").asString()), data);
+                return;
+            }
+        }
+        throw new AssertionError("Sessão não está no treino publicado do aluno.");
+    }
+
+    /**
+     * Marca uma série (a de trabalho de {@link #treino()}, sem carga) da sessão no dia, como o app envia antes de concluir: a API só
+     * aceita concluir o treino com pelo menos uma série marcada. Uma chamada por dia basta.
+     */
+    public void marcarSerie(JsonNode loginDoAluno, String versaoId, TreinoDeTeste treino, java.time.LocalDate data) throws Exception {
+        marcarSerie(loginDoAluno, versaoId, treino.sessaoUid(), treino.exercicioUid(), treino.wsUid(), data);
+    }
+
+    private void marcarSerie(JsonNode loginDoAluno, String versaoId, UUID sessaoUid, UUID exercicioUid, UUID serieUid,
+                             java.time.LocalDate data) throws Exception {
+        Map<String, Object> serie = new LinkedHashMap<>();
+        serie.put("id", UUID.randomUUID().toString());
+        serie.put("planoVersaoId", versaoId);
+        serie.put("sessaoUid", sessaoUid.toString());
+        serie.put("exercicioUid", exercicioUid.toString());
+        serie.put("serieUid", serieUid.toString());
+        serie.put("data", data.toString());
+        // Sem carga nem repetições: não cria recorde, volume nem progresso que outros testes não esperam.
+        serie.put("concluida", true);
+        serie.put("alteradoNoAparelhoEm", java.time.Instant.now().toString());
+        JsonNode resposta = post("/aluno/execucoes/lote", loginDoAluno, Map.of("registros", List.of(serie)), 200);
+        if (!"ACEITO".equals(resposta.get("resultados").get(0).get("situacao").asString())) {
+            throw new AssertionError("Série de teste não aceita: " + resposta.get("resultados").get(0));
+        }
+    }
+
     /** Mobilidade válida com uids conhecidos: uma seção com dois itens. */
     public record MobilidadeDeTeste(Map<String, Object> conteudo, UUID secaoUid, UUID itemUid, UUID outroItemUid) {
     }

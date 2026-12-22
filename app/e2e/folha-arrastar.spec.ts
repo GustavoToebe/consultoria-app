@@ -15,10 +15,11 @@ function exercicio(n: number, nome: string, grupo: string): Exercicio {
 const opcao = (folha: import('@playwright/test').Locator, nome: string) => folha.getByRole('option', { name: new RegExp(`^${nome},`) });
 const BIBLIOTECA = [exercicio(1, 'Supino reto', 'Peito'), exercicio(2, 'Crucifixo', 'Peito'), exercicio(3, 'Remada baixa', 'Costas')];
 
-async function abrirEditor(page: import('@playwright/test').Page, biblioteca: Exercicio[] = BIBLIOTECA) {
+async function abrirEditor(page: import('@playwright/test').Page, biblioteca: Exercicio[] = BIBLIOTECA, alteraBiblioteca = true) {
   const salvos: unknown[] = [];
   const { naoTratadas, errosDaPagina } = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'BIBLIOTECA_LER', 'BIBLIOTECA_ALTERAR', 'MODELO_LER', 'MODELO_ALTERAR'] })),
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'BIBLIOTECA_LER', ...(alteraBiblioteca ? ['BIBLIOTECA_ALTERAR'] : []), 'MODELO_LER', 'MODELO_ALTERAR'] })),
+    'GET /exercicios/similares': { corpo: [] },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /exercicios': { corpo: biblioteca },
     [`GET /receitas/${ID}`]: { corpo: { id: ID, tipo: 'SESSAO_TREINO', nome: 'Dia de treino', descricao: null, conteudo: { sessoes: [{ nome: 'Treino A' }] }, ordem: 0, pastaId: null, versao: 1 } },
@@ -94,13 +95,15 @@ test('escolher exercício: marca vários do grupo escolhido e adiciona de uma ve
 });
 
 test('escolher exercício: o manual leva junto os já marcados', async ({ page }) => {
-  const { naoTratadas, errosDaPagina } = await abrirEditor(page);
+  // Sem escrita na biblioteca o exercício criado vale só no treino (16/12, criar na montagem).
+  const { naoTratadas, errosDaPagina } = await abrirEditor(page, BIBLIOTECA, false);
   await page.getByRole('button', { name: 'Adicionar exercício' }).first().click();
   const folha = page.getByRole('dialog', { name: 'Escolher exercício' });
   await opcao(folha, 'Supino reto').click();
   await opcao(folha, 'Remada baixa').click();
   await folha.getByRole('textbox', { name: 'Buscar na biblioteca' }).fill('Flexão diamante');
-  await folha.getByRole('option', { name: /Usar só o nome Flexão diamante/ }).click();
+  await folha.getByRole('option', { name: 'Criar “Flexão diamante”' }).click();
+  await page.getByRole('dialog', { name: 'Criar exercício' }).getByRole('button', { name: 'Usar só neste treino' }).click();
   await expect(folha).toHaveCount(0);
   for (const nome of ['Supino reto', 'Remada baixa', 'Flexão diamante']) await expect(page.getByText(nome).first()).toBeVisible();
   expect(naoTratadas).toEqual([]);

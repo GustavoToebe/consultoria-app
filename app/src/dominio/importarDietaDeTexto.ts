@@ -1,9 +1,11 @@
-import type { Alimento, ConteudoDieta, ItemDieta, Refeicao, UnidadeAlimento, VariacaoDaDieta } from '../api/tipos';
+import type { Alimento, ConteudoDieta, ItemDieta, MedidaCaseira, Refeicao, SubstitutoDieta, UnidadeAlimento, VariacaoDaDieta } from '../api/tipos';
 import { type Dicionario, SEM_DICIONARIO } from './dicionarioDoColar';
 import { aguaValida, aplicarReceitaDeDieta, comUidsNovos, novaRefeicao, novoItem, OBSERVACAO_DO_ITEM_MAXIMO, recalcularItem } from './dieta';
 import { chaveDeNome, cortar, limparLinha, semMarcadores, simples } from './importarTreinoDeTexto';
+import { comMedidaCaseira, medidasDoAlimento, pluralDaMedida, temMedida } from './medidaCaseira';
+import { SUBSTITUTOS_MAXIMO } from './substitutos';
 import { novoUid } from './uid';
-import { LIMITE_DE_VARIACOES, mudarRefeicoesDaSecao, ROTULO_MAXIMO, secoesDaDieta } from './variacoesDaDieta';
+import { criarVariacoes, LIMITE_DE_VARIACOES, mudarRefeicoesDaSecao, ROTULO_MAXIMO, secoesDaDieta } from './variacoesDaDieta';
 
 /**
  * Colar dieta (Docs / PDF): transforma o texto copiado de um PDF, Google Docs, Word ou WhatsApp em refeições e alimentos do
@@ -17,9 +19,11 @@ import { LIMITE_DE_VARIACOES, mudarRefeicoesDaSecao, ROTULO_MAXIMO, secoesDaDiet
  *
  * Mesma regra do "Trazer dieta de PDF": o alimento com o MESMO nome de um único item da biblioteca vem ligado, com kcal e
  * macros pela conta do editor (`recalcularItem`); os outros ficam com o nome do texto e sem valor (o kcal escrito no texto
- * não é usado). Do grupo de substituição, o primeiro é o item e os outros vão na observação "Ou: …", sem somar. Quantidade
- * só a escrita em g, ml ou unidade (kg e litro convertidos); medida caseira sem o peso vai para a observação e a quantidade
- * fica vazia. O que não se entende vira aviso ou linha ignorada, nunca valor.
+ * não é usado). Do grupo de substituição ("ou", "pode trocar por"), o primeiro é o item e os outros entram como substitutos
+ * dele, sem somar; o que não tem quantidade (ou não cabe) vai na observação "Ou: …". Quantidade só a escrita em g, ml ou
+ * unidade (kg e litro convertidos); medida caseira só vira peso quando o alimento da biblioteca tem essa medida, senão vai
+ * para a observação e a quantidade fica vazia, como em "à vontade" e no número sem unidade ("150 arroz"). O que não se
+ * entende vira aviso ou linha não reconhecida, sempre à vista, nunca valor.
  */
 
 /** Limites do servidor (`ConteudoDieta`): passar deles faz o rascunho ser recusado ao salvar. */
@@ -31,9 +35,12 @@ const OBSERVACAO_DA_REFEICAO_MAXIMO = 1000;
 const ORIENTACOES_MAXIMO = 30;
 const TITULO_DA_ORIENTACAO_MAXIMO = 80;
 const TEXTO_DA_ORIENTACAO_MAXIMO = 2000;
-const MAXIMO_DE_IGNORADAS = 8;
+/** Linha não reconhecida muito longa: o começo basta para achá-la no texto. */
+const LINHA_MAXIMA = 200;
 
 export type AlimentoDaBibliotecaParaTexto = Alimento;
+
+export interface OrigemDoItem { termo: string; medida: string | null }
 
 export interface LeituraDaDieta {
   /** Sem variação: as refeições lidas; com variação, vazia. */
@@ -41,9 +48,13 @@ export interface LeituraDaDieta {
   variacoes: VariacaoDaDieta[];
   orientacoes: { titulo: string; texto: string }[];
   aguaLitros: number | null;
+  /** Só no arquivo: o texto colado não traz objetivo (a linha fica em "Não reconhecido"). */
+  objetivo?: string | null;
+  /** Como cada item veio escrito (pelo uid), para a conferência: o nome do texto e a medida ("2 fatias"). */
+  origens: Record<string, OrigemDoItem>;
   resumo: { refeicoes: number; alimentos: number; semVinculo: number; semQuantidade: number; variacoes: number; orientacoes: number };
   avisos: string[];
-  /** Linhas que não viraram nada, cortadas em 60 caracteres (o cabeçalho do documento, antes da 1ª refeição, não entra). */
+  /** Todas as linhas que não viraram nada, também as de antes da 1ª refeição (nada some calado). */
   ignoradas: string[];
 }
 
@@ -82,6 +93,11 @@ const SO_NUMERO_ANTES = re(String.raw`^(${NUM})\s+([a-z].*)$`);
 const COM_MEDIDA_E_PESO = re(String.raw`^(.*\S)\s+((?:${NUM})\s+\S.*?)\s*\(\s*(${NUM})\s*(g|ml)\s*\)$`);
 const COM_UNIDADE_DEPOIS = re(String.raw`^(.*[a-z].*?)\s*[-:]?\s+(${NUM})\s*(${UNIDADE})\.?$`);
 const COM_MEDIDA_DEPOIS = re(String.raw`^(.*[a-z].*?)\s*[-:]?\s+((?:${NUM})\s+(?:${MEDIDA})(?![a-z]).*)$`);
+const SO_NUMERO_DEPOIS = re(String.raw`^(.*[a-z].*?)\s*[-:]?\s+(\d+(?:[.,]\d+)?)$`);
+/** "à vontade", "a gosto": não é quantidade; sai do nome e fica na observação. */
+const A_VONTADE = /[\s,(-]*\b(?:a vontade|a gosto|livremente|quanto quiser)\)?$/;
+/** "pode trocar por", "substituir por": o que vem depois é substituto, mesmo sem quantidade dos dois lados. */
+const TROCAR_POR = /[\s,;.(-]*(?:\b(?:pode(?:-se)?\s+)?(?:ser\s+)?(?:trocar|trocad[oa]|substituir|substituid[oa]|substitua|troque)\s+por|\b(?:substituicao|substituto|substituir)\s*:)\s*/;
 const PESO_NO_NOME = re(String.raw`\s*\(\s*(${NUM})\s*(g|ml)\s*\)\s*$`);
 
 interface Lido {
@@ -93,6 +109,16 @@ interface Lido {
 }
 
 const arredondar = (n: number) => Math.round(n * 1000) / 1000;
+
+/** "150 arroz", "arroz 150": o número fica à vista na observação e a quantidade, vazia (g? ml? unidades? quem decide é o treinador). */
+function lerNumeroSemUnidade(s: string): Lido | null {
+  const p = simples(s);
+  const antes = SO_NUMERO_ANTES.exec(p);
+  const depois = antes ? null : SO_NUMERO_DEPOIS.exec(p);
+  if (!antes && !depois) return null;
+  const nome = antes ? s.slice(p.length - antes[2].length) : s.slice(0, depois![1].length);
+  return { nome: nome.trim(), quantidade: null, unidade: 'g', medida: `${antes ? antes[1] : depois![2]} (sem unidade no texto)` };
+}
 
 /** Um alimento com quantidade reconhecível, ou `null`. Os grupos casam em `simples(s)` (mesmo tamanho); o texto sai de `s`. */
 function lerQuantidade(s: string): Lido | null {
@@ -122,7 +148,7 @@ function lerQuantidade(s: string): Lido | null {
   }
   m = COM_MEDIDA_DEPOIS.exec(p);
   if (m) return comPeso(s.slice(0, m[1].length), fim(m[2]), null, 'g');
-  // "2 ovos", "1 banana": a contagem é a unidade; número grande sem unidade ("150 arroz") não vira quantidade.
+  // "2 ovos", "1 banana": a contagem é a unidade; número grande sem unidade ("150 arroz") não vira quantidade (`lerNumeroSemUnidade`).
   m = SO_NUMERO_ANTES.exec(p);
   if (m && numero(m[1]) <= 12 && !/^x\b/.test(m[2])) return comPeso(fim(m[2]), null, numero(m[1]), 'un');
   return null;
@@ -136,7 +162,12 @@ function semDetalhe(linha: string): string {
 /** O alimento da linha: com quantidade, ou só o nome (sem quantidade; nunca inventada). */
 function lerAlimento(linha: string): Lido & { comQuantidade: boolean } {
   const s = semDetalhe(linha);
-  const lido = lerQuantidade(s) ?? lerQuantidade(s.replace(/\s*\|\s*/g, ' '));
+  const vontade = A_VONTADE.exec(simples(s));
+  if (vontade && vontade.index > 0) {
+    const antes = lerAlimento(s.slice(0, vontade.index));
+    return { ...antes, medida: [antes.medida, s.slice(vontade.index).replace(/^[\s,(-]+|\)$/g, '')].filter(Boolean).join(', ') };
+  }
+  const lido = lerQuantidade(s) ?? lerQuantidade(s.replace(/\s*\|\s*/g, ' ')) ?? lerNumeroSemUnidade(s);
   if (lido && lido.nome.replace(/[^\p{L}]/gu, '').length > 0 && (lido.quantidade === null || lido.quantidade > 0)) {
     return { ...lido, nome: semMarcadores(lido.nome), comQuantidade: true };
   }
@@ -167,6 +198,74 @@ function acharAlimento(nome: string, porChave: Map<string, Alimento[]>, ensinado
     if (iguais) return iguais.length === 1 ? iguais[0] : null;
   }
   return null;
+}
+
+/** A medida escrita ("2 fatias", "1 colher de sopa") quando o alimento da biblioteca a tem; o peso é sempre o dela. */
+function medidaDaBiblioteca(escrita: string | null, alimento: Alimento): { medida: MedidaCaseira; qtd: number } | null {
+  const texto = (escrita ?? '').replace(/\((?:s|es)\)/g, '').trim();
+  const m = re(String.raw`^(${NUM})\s+(.+)$`).exec(simples(texto));
+  if (!m || !(numero(m[1]) > 0)) return null;
+  const nome = m[2].trim();
+  const iguais = medidasDoAlimento(alimento).filter((x) => [x.nome, pluralDaMedida(x.nome)].some((n) => simples(n.trim()) === nome));
+  return iguais.length === 1 ? { medida: iguais[0], qtd: numero(m[1]) } : null;
+}
+
+/**
+ * Liga o item ao alimento da biblioteca (na leitura e na conferência): nome e valores da biblioteca; sem quantidade, a medida
+ * escrita vira peso se o alimento a tem (e sai da observação). Nunca inventa o peso de uma medida.
+ */
+export function ligarAlimento(item: ItemDieta, alimento: Alimento, medidaEscrita: string | null): ItemDieta {
+  const ligado: ItemDieta = { ...item, alimentoId: alimento.id, nome: alimento.nome, manual: false };
+  const achada = item.quantidade === null ? medidaDaBiblioteca(medidaEscrita, alimento) : null;
+  if (!achada) return recalcularItem(ligado, alimento);
+  const observacao = medidaEscrita && item.observacao?.startsWith(medidaEscrita) ? item.observacao.slice(medidaEscrita.length).replace(/^[.\s]+/, '') || null : item.observacao;
+  return recalcularItem({ ...comMedidaCaseira(ligado, achada.medida, achada.qtd, alimento), observacao }, alimento);
+}
+
+/** Substituto lido, com os valores da biblioteca quando o nome casa. Só com quantidade: o servidor não publica sem ela. */
+function substitutoLido(l: Lido, alimento: Alimento | null): SubstitutoDieta | null {
+  const base = { ...novoItem(), quantidade: l.quantidade, unidade: l.unidade, nome: cortar(l.nome, NOME_DO_ITEM_MAXIMO) };
+  const i = alimento ? ligarAlimento(base, alimento, l.medida) : base;
+  if (!i.quantidade || !i.nome.trim()) return null;
+  return {
+    alimentoId: i.alimentoId, nome: i.nome, quantidade: i.quantidade, unidade: i.unidade,
+    kcal: i.kcal, proteina: i.proteina, carboidrato: i.carboidrato, gordura: i.gordura,
+  };
+}
+
+/** Os lidos depois do "ou": os que têm quantidade viram substitutos (até 6, sem repetir); o resto volta como texto. */
+function comSubstitutos(item: ItemDieta, ou: readonly Lido[], achar: (nome: string) => Alimento | null): { substitutos: SubstitutoDieta[]; sobra: string[] } {
+  const substitutos: SubstitutoDieta[] = [];
+  const sobra: string[] = [];
+  for (const l of ou) {
+    const s = substitutoLido(l, achar(l.nome));
+    const repetido = !!s?.alimentoId && (s.alimentoId === item.alimentoId || substitutos.some((x) => x.alimentoId === s.alimentoId));
+    if (s && !repetido && substitutos.length < SUBSTITUTOS_MAXIMO) substitutos.push(s);
+    else sobra.push(descricao(l));
+  }
+  return { substitutos, sobra };
+}
+
+/**
+ * Item de um arquivo já lido pela API: o "Ou: A 100 g · B 2 un" que ela guarda na observação vira substituto de verdade,
+ * como no texto colado.
+ */
+export function comSubstitutosDaObservacao(item: ItemDieta, achar: (nome: string) => Alimento | null): ItemDieta {
+  const m = /^(.*?)(?:\.\s*)?\bOu: (.+)$/s.exec(item.observacao ?? '');
+  if (!m || item.substitutos?.length) return item;
+  const { substitutos, sobra } = comSubstitutos(item, m[2].split(/\s*·\s*/).map(lerAlimento), achar);
+  if (!substitutos.length) return item;
+  return { ...item, substitutos, observacao: [m[1].trim(), sobra.length ? `Ou: ${sobra.join(' · ')}` : null].filter(Boolean).join('. ') || null };
+}
+
+/** Quem acha o alimento pelo nome nesta biblioteca, com o dicionário da consultoria na frente. */
+export function procuradorDeAlimento(biblioteca: readonly Alimento[], ensinados: Dicionario<Alimento> = SEM_DICIONARIO): (nome: string) => Alimento | null {
+  const porChave = new Map<string, Alimento[]>();
+  for (const a of biblioteca) {
+    const k = chaveDoAlimento(a.nome);
+    if (k) porChave.set(k, [...(porChave.get(k) ?? []), a]);
+  }
+  return (nome) => acharAlimento(nome, porChave, ensinados);
 }
 
 // ---- Linhas que não são alimento ----
@@ -230,7 +329,7 @@ function lerRefeicao(s: string, aviso: (t: string) => void): { nome: string; hor
 
 // ---- Leitura ----
 
-interface ItemEmLeitura { lido: Lido; ou: string[]; linha: number }
+interface ItemEmLeitura { lido: Lido; ou: Lido[]; linha: number }
 interface RefeicaoEmLeitura { nome: string; horario: string | null; observacao: string[]; itens: ItemEmLeitura[] }
 interface SecaoEmLeitura { rotulo: string; dias: number[]; refeicoes: RefeicaoEmLeitura[] }
 
@@ -246,15 +345,25 @@ function juntarQuebradas(linhas: string[]): string[] {
 }
 
 export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], ensinados: Dicionario<Alimento> = SEM_DICIONARIO): LeituraDaDieta {
+  const lida = lerComRefeicoes(texto, biblioteca, ensinados);
+  if (lida.resumo.alimentos > 0) return lida;
+  // Só a lista de alimentos, sem o nome da refeição: entra numa refeição só, dita no aviso, em vez de sumir.
+  const semNome = lerComRefeicoes(`${REFEICAO_SEM_NOME}\n${texto}`, biblioteca, ensinados);
+  if (semNome.resumo.alimentos === 0 || semNome.resumo.semQuantidade === semNome.resumo.alimentos) return lida;
+  return { ...semNome, avisos: [`O texto não diz de qual refeição são os alimentos: eles entraram em “${REFEICAO_SEM_NOME}”.`, ...semNome.avisos] };
+}
+
+const REFEICAO_SEM_NOME = 'Refeição 1';
+
+function lerComRefeicoes(texto: string, biblioteca: readonly Alimento[], ensinados: Dicionario<Alimento>): LeituraDaDieta {
   const avisos: string[] = [];
   const aviso = (t: string) => { if (!avisos.includes(t)) avisos.push(t); };
   const ignoradas: string[] = [];
-  const ignorar = (t: string) => { if (ignoradas.length < MAXIMO_DE_IGNORADAS) ignoradas.push(cortar(t, 60)); };
-  const porChave = new Map<string, Alimento[]>();
-  for (const a of biblioteca) {
-    const k = chaveDoAlimento(a.nome);
-    if (k) porChave.set(k, [...(porChave.get(k) ?? []), a]);
-  }
+  const ignorar = (t: string) => { ignoradas.push(cortar(t, LINHA_MAXIMA)); };
+  /** A linha solta virou nome de refeição ou de variação: não é mais uma linha sem uso. */
+  const usarSolta = () => { if (solta !== null && ignoradas[ignoradas.length - 1] === cortar(solta, LINHA_MAXIMA)) ignoradas.pop(); };
+  const achar = procuradorDeAlimento(biblioteca, ensinados);
+  const origens: Record<string, OrigemDoItem> = {};
 
   const raiz: SecaoEmLeitura = { rotulo: '', dias: [], refeicoes: [] };
   const variacoes: SecaoEmLeitura[] = [];
@@ -264,7 +373,6 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], 
   let algumaRefeicao = false;
   let proximoEhOu = false;
   let solta: string | null = null;
-  let substituicoes = 0;
   let bordaNaLegenda = false;
   let aguaLitros: number | null = null;
   const orientacoes: { titulo: string; texto: string }[] = [];
@@ -292,14 +400,23 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], 
       if (resto) r.observacao.push(resto);
       return;
     }
+    const troca = TROCAR_POR.exec(semMarca);
+    if (troca && r.itens.length + troca.index > 0) {
+      const limpa = semMarcadores(s);
+      const depois = limpa.slice(troca.index + troca[0].length).replace(/\)\s*$/, '');
+      if (depois.trim()) {
+        if (troca.index > 0) lerLinhaDeAlimento(r, limpa.slice(0, troca.index), n);
+        lerLinhaDeAlimento(r, `Ou: ${depois}`, n);
+        return;
+      }
+    }
     if (semMarca === 'ou') { proximoEhOu = r.itens.length > 0; return; }
     const ou = /^ou\b\s*[:-]?\s*(.+)$/.exec(semMarca);
     const anterior = r.itens[r.itens.length - 1];
     if ((ou || proximoEhOu) && anterior) {
       const resto = ou ? semMarcadores(s).slice(semMarcadores(s).length - ou[1].length) : s;
       const partes = resto.split(/\s*[·;]\s*|\s+ou\s+(?![^(]*\))/i).filter(Boolean);
-      anterior.ou.push(...partes.map((x) => descricao(lerAlimento(x))));
-      substituicoes += partes.length;
+      anterior.ou.push(...partes.map(lerAlimento));
       proximoEhOu = false;
       return;
     }
@@ -307,8 +424,7 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], 
     // "Arroz 100 g ou Macarrão 120 g": só quando os dois lados têm quantidade ("Ovo cozido ou frito 3 un" é um alimento só).
     const lidos = semDetalhe(s).split(/\s+ou\s+(?![^(]*\))/i).map(lerAlimento);
     if (lidos.length > 1 && lidos.every((l) => l.comQuantidade)) {
-      r.itens.push({ lido: lidos[0], ou: lidos.slice(1).map(descricao), linha: n });
-      substituicoes += lidos.length - 1;
+      r.itens.push({ lido: lidos[0], ou: lidos.slice(1), linha: n });
       return;
     }
     const lido = lerAlimento(s);
@@ -329,7 +445,7 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], 
       // "Alimento Quantidade" logo depois de um nome solto: o nome era o cabeçalho da refeição.
       if (CABECALHO_DE_TABELA.test(semMarca)) {
         const ultimo = r?.itens[r.itens.length - 1];
-        const nome = ultimo && ultimo.linha === n - 1 && ultimo.lido.quantidade === null && !ultimo.lido.medida ? (r!.itens.pop(), ultimo.lido.nome) : solta;
+        const nome = ultimo && ultimo.linha === n - 1 && ultimo.lido.quantidade === null && !ultimo.lido.medida ? (r!.itens.pop(), ultimo.lido.nome) : (usarSolta(), solta);
         if (nome && !(r && r.nome === nome && r.itens.length === 0)) abrirRefeicao(cortar(semGritar(nome), NOME_DA_REFEICAO_MAXIMO), null);
         solta = null;
       }
@@ -367,7 +483,7 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], 
     const dias = lerDias(s);
     if (dias && dias.dias.length) {
       const ultimo = r?.itens[r.itens.length - 1];
-      const anterior = ultimo && ultimo.linha === n - 1 && ultimo.lido.quantidade === null && !ultimo.lido.medida ? (r!.itens.pop(), ultimo.lido.nome) : solta;
+      const anterior = ultimo && ultimo.linha === n - 1 && ultimo.lido.quantidade === null && !ultimo.lido.medida ? (r!.itens.pop(), ultimo.lido.nome) : dias.rotulo ? null : (usarSolta(), solta);
       if (variacoes.length >= LIMITE_DE_VARIACOES) {
         aviso(`O texto tem mais de ${LIMITE_DE_VARIACOES} variações por dia: o resto ficou de fora.`);
         secao = { rotulo: '', dias: [], refeicoes: [] };
@@ -384,8 +500,8 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], 
     if (parte === 'orientacoes') { orientar(null, s); return; }
     if (parte !== 'dieta') return;
     if (!r) {
-      // Antes da primeira refeição é o cabeçalho do documento (nome, objetivo, data...): não vira nada nem aparece.
-      if (algumaRefeicao) ignorar(s);
+      // Antes da primeira refeição costuma ser o cabeçalho do documento (nome, objetivo, data...): aparece em "Não reconhecido".
+      ignorar(s);
       solta = s;
       return;
     }
@@ -414,19 +530,21 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], 
       }
       if (lida.itens.length > ITENS_POR_OPCAO) aviso(`“${lida.nome}” passou de ${ITENS_POR_OPCAO} alimentos: o resto ficou de fora.`);
       const itens = lida.itens.slice(0, ITENS_POR_OPCAO).map(({ lido, ou }): ItemDieta => {
-        let observacao = [lido.medida, ou.length ? `Ou: ${ou.join(' · ')}` : null].filter(Boolean).join('. ') || null;
+        const alimento = achar(lido.nome);
+        const base = { ...novoItem(), quantidade: lido.quantidade, unidade: lido.unidade, nome: cortar(lido.nome, NOME_DO_ITEM_MAXIMO) };
+        const ligado = alimento ? ligarAlimento(base, alimento, lido.medida) : base;
+        const { substitutos, sobra } = comSubstitutos(ligado, ou, achar);
+        // A medida escrita que virou a medida caseira do item não se repete na observação.
+        let observacao = [temMedida(ligado) ? null : lido.medida, sobra.length ? `Ou: ${sobra.join(' · ')}` : null].filter(Boolean).join('. ') || null;
         if (observacao && observacao.length > OBSERVACAO_DO_ITEM_MAXIMO) {
           observacao = cortar(observacao, OBSERVACAO_DO_ITEM_MAXIMO);
           aviso(`A observação de “${lido.nome}” passou de ${OBSERVACAO_DO_ITEM_MAXIMO} caracteres e foi cortada.`);
         }
-        const alimento = acharAlimento(lido.nome, porChave, ensinados);
         alimentos += 1;
         if (!alimento) semVinculo += 1;
-        if (lido.quantidade === null) semQuantidade += 1;
-        const base = { ...novoItem(), quantidade: lido.quantidade, unidade: lido.unidade, observacao };
-        return alimento
-          ? recalcularItem({ ...base, alimentoId: alimento.id, nome: alimento.nome, manual: false }, alimento)
-          : { ...base, nome: cortar(lido.nome, NOME_DO_ITEM_MAXIMO) };
+        if (ligado.quantidade === null) semQuantidade += 1;
+        origens[ligado.uid] = { termo: lido.nome, medida: lido.medida };
+        return { ...ligado, observacao, ...(substitutos.length ? { substitutos } : {}) };
       });
       const refeicao = novaRefeicao(lida.nome);
       saida.push({
@@ -441,9 +559,7 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], 
   const refeicoes = umaSo ? montar(variacoes[0].refeicoes) : variacoes.length ? [] : montar(raiz.refeicoes);
   const variacoesFinais: VariacaoDaDieta[] = umaSo ? [] : variacoes.map((v) => ({ uid: novoUid(), rotulo: v.rotulo, dias: v.dias, refeicoes: montar(v.refeicoes) }));
 
-  if (substituicoes > 0) aviso(`${substituicoes === 1 ? '1 alimento foi lido' : `${substituicoes} alimentos foram lidos`} como substituição: o primeiro é o item e os outros foram para a observação “Ou: …”, fora do total.`);
   if (bordaNaLegenda) aviso('Este PDF agrupa as substituições por uma borda, que não vem no texto colado: todos os alimentos entraram como itens e o total do dia soma os substitutos. Confira antes de publicar.');
-  if (semQuantidade > 0) aviso(`${semQuantidade === 1 ? '1 alimento ficou' : `${semQuantidade} alimentos ficaram`} sem quantidade (medida caseira sem o peso, ou nada escrito): a medida foi para a observação; informe a quantidade no editor antes de publicar.`);
   if (orientacoes.length > ORIENTACOES_MAXIMO) aviso(`O texto passou de ${ORIENTACOES_MAXIMO} orientações: o resto ficou de fora.`);
   const orientacoesFinais = orientacoes.slice(0, ORIENTACOES_MAXIMO).filter((o) => o.texto.trim()).map((o) => ({ titulo: o.titulo, texto: cortar(o.texto.trim(), TEXTO_DA_ORIENTACAO_MAXIMO) }));
   const total = refeicoes.length + variacoesFinais.reduce((n, v) => n + v.refeicoes.length, 0);
@@ -455,6 +571,7 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], 
     resumo: { refeicoes: total, alimentos, semVinculo, semQuantidade, variacoes: variacoesFinais.length, orientacoes: orientacoesFinais.length },
     avisos,
     ignoradas,
+    origens,
   };
 }
 
@@ -464,17 +581,11 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], 
 const semAlimento = (c: ConteudoDieta) => secoesDaDieta(c).every((s) => s.refeicoes.every((r) => r.opcoes.every((o) => o.itens.length === 0)));
 
 /**
- * Plano vazio, ou texto com variações por dia (não se juntam às refeições que o plano já tem): SUBSTITUIR as refeições e as
- * variações. Senão, ACRESCENTAR as refeições lidas ao fim da seção aberta.
+ * Plano vazio: o conteúdo vira o que veio. Senão, sempre ACRESCENTAR: as refeições ao fim da seção aberta; as variações por
+ * dia, depois das que o plano tem.
  */
-export function modoDeTrazerDieta(atual: ConteudoDieta, lida: Pick<LeituraDaDieta, 'variacoes'>): 'SUBSTITUIR' | 'ADICIONAR' {
-  return semAlimento(atual) || lida.variacoes.length > 0 ? 'SUBSTITUIR' : 'ADICIONAR';
-}
-
-/** Como a folha chama a ação: "Trazer para o editor" no plano vazio, "Adicionar ao plano" ou "Trocar as refeições do plano". */
-export function rotuloDeTrazerDieta(atual: ConteudoDieta, lida: Pick<LeituraDaDieta, 'variacoes'>): string {
-  if (semAlimento(atual)) return 'Trazer para o editor';
-  return modoDeTrazerDieta(atual, lida) === 'ADICIONAR' ? 'Adicionar ao plano' : 'Trocar as refeições do plano';
+export function modoDeTrazerDieta(atual: ConteudoDieta): 'SUBSTITUIR' | 'ADICIONAR' {
+  return semAlimento(atual) ? 'SUBSTITUIR' : 'ADICIONAR';
 }
 
 /** Quantas refeições lidas cabem na seção aberta ao acrescentar (limite de {@link REFEICOES_POR_SECAO} do servidor). */
@@ -482,16 +593,28 @@ export function refeicoesQueCabem(jaTem: number, lida: Pick<LeituraDaDieta, 'ref
   return Math.max(0, Math.min(lida.refeicoes.length, REFEICOES_POR_SECAO - jaTem));
 }
 
+/** Quantas variações lidas cabem (até {@link LIMITE_DE_VARIACOES}); a dieta sem variação vira a primeira. */
+export function variacoesQueCabem(atual: ConteudoDieta, lida: Pick<LeituraDaDieta, 'variacoes'>): number {
+  return Math.max(0, Math.min(lida.variacoes.length, LIMITE_DE_VARIACOES - Math.max(1, atual.variacoes.length)));
+}
+
 /**
- * O rascunho depois de trazer (uids novos): substitui refeições e variações (o resto do plano fica) ou acrescenta ao fim da
- * seção aberta (`secao`: `null` = a raiz). As orientações lidas entram no fim das do plano e a água só onde o plano não tem.
+ * O rascunho depois de trazer (uids novos): no plano vazio substitui refeições e variações; senão acrescenta ao fim da seção
+ * aberta (`secao`: `null` = a raiz). Com variações por dia num plano já montado, a dieta de antes fica como "Variação 1" com
+ * os dias dela e as trazidas entram depois, sem dia (um dia só cabe em uma variação: quem marca é o treinador). As orientações
+ * lidas entram no fim das do plano; objetivo e água só onde o plano não tem.
  */
-export function trazerDietaDeTexto(atual: ConteudoDieta, lida: LeituraDaDieta, secao: string | null): ConteudoDieta {
-  const comRefeicoes = modoDeTrazerDieta(atual, lida) === 'SUBSTITUIR'
-    ? aplicarReceitaDeDieta(atual, { refeicoes: lida.refeicoes, variacoes: lida.variacoes })
-    : mudarRefeicoesDaSecao(atual, secao, (r) => [...r, ...comUidsNovos(lida.refeicoes).slice(0, refeicoesQueCabem(r.length, lida))]);
+export function trazerDietaLida(atual: ConteudoDieta, lida: LeituraDaDieta, secao: string | null): ConteudoDieta {
+  const juntar = (): ConteudoDieta => {
+    if (modoDeTrazerDieta(atual) === 'SUBSTITUIR') return aplicarReceitaDeDieta(atual, { refeicoes: lida.refeicoes, variacoes: lida.variacoes });
+    if (lida.variacoes.length === 0) return mudarRefeicoesDaSecao(atual, secao, (r) => [...r, ...comUidsNovos(lida.refeicoes).slice(0, refeicoesQueCabem(r.length, lida))]);
+    const base = criarVariacoes(atual);
+    const novas = lida.variacoes.slice(0, variacoesQueCabem(atual, lida)).map((v) => ({ ...v, uid: novoUid(), dias: [], refeicoes: comUidsNovos(v.refeicoes) }));
+    return { ...base, variacoes: [...base.variacoes, ...novas] };
+  };
   return {
-    ...comRefeicoes,
+    ...juntar(),
+    objetivo: atual.objetivo?.trim() ? atual.objetivo : lida.objetivo ?? atual.objetivo,
     orientacoes: [...atual.orientacoes, ...lida.orientacoes].slice(0, ORIENTACOES_MAXIMO),
     aguaLitros: atual.aguaLitros ?? lida.aguaLitros,
   };
@@ -499,10 +622,7 @@ export function trazerDietaDeTexto(atual: ConteudoDieta, lida: LeituraDaDieta, s
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-/** "5 refeições · 23 alimentos · 4 sem vínculo", como a folha mostra. */
-export function textoDoResumoDaDieta(r: LeituraDaDieta['resumo']): string {
-  return `${plural(r.refeicoes, 'refeição', 'refeições')} · ${plural(r.alimentos, 'alimento', 'alimentos')} · ${r.semVinculo} sem vínculo`;
+/** "3 refeições · 12 alimentos", como o passo Pronto e o aviso mostram. */
+export function textoDoResumoDaDieta(r: Pick<LeituraDaDieta['resumo'], 'refeicoes' | 'alimentos'>): string {
+  return `${plural(r.refeicoes, 'refeição', 'refeições')} · ${plural(r.alimentos, 'alimento', 'alimentos')}`;
 }
-
-/** A quantidade do item na prévia: "100 g", "2 un", ou "sem quantidade". */
-export const quantidadeNaPrevia = (i: Pick<ItemDieta, 'quantidade' | 'unidade'>) => (i.quantidade === null ? 'sem quantidade' : `${formatar(i.quantidade)} ${i.unidade}`);

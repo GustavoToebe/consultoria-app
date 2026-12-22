@@ -77,7 +77,11 @@ const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new
 const opcao = (page: Page, rotulo: string) => page.getByRole('radiogroup', { name: 'Unidade da carga' }).getByRole('radio', { name: rotulo, exact: true });
 const abrirPreferencias = async (page: Page) => {
   await page.goto('/aluno/conta');
-  await page.getByRole('button', { name: /^Aparência e preferências/ }).click();
+  // A Conta ainda pode empurrar a linha enquanto os cartões chegam: repete o toque até a folha abrir.
+  await expect(async () => {
+    await page.getByRole('button', { name: /^Aparência e preferências/ }).click({ timeout: 2000 });
+    await expect(page.getByRole('dialog', { name: 'Aparência e preferências' })).toBeVisible({ timeout: 2000 });
+  }).toPass();
 };
 const semEstourar = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

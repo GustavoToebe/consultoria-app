@@ -61,8 +61,10 @@ test('treino colado sem descanso: sem "Falta o descanso", publica com o aviso â
   await page.setViewportSize({ width: 1280, height: 1000 });
   const { api, rascunho } = await abrir(page);
 
-  await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
+  await page.getByRole('button', { name: 'Trazer pronto', exact: true }).first().click();
   await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill(TEXTO);
+  await page.getByRole('button', { name: 'Conferir', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
   // Os totais da linha "Sessões" agora são selos separados (10/12).
   for (const t of ['1 sessão', '2 exercícios']) await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
