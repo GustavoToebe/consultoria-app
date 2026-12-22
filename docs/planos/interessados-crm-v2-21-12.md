@@ -1,6 +1,6 @@
 # Interessados: evolução do mini CRM (v2)
 
-Situação: Em andamento (Lote 1 implementado, sem commit) · Onde: branch `interessados-manual-22-12` · Atualizado: 22/12/2026
+Situação: Em andamento (Lotes 1 e 2 implementados; Lote 2 sem commit) · Onde: branches `interessados-manual-22-12` (Lote 1) e `interessados-lote2-22-12` (Lote 2) · Atualizado: 22/12/2026
 
 ## Objetivo
 Evoluir o mini CRM de Interessados em cinco lotes completos — sem atalhos — cobrindo captura manual de leads, velocidade no atendimento diário, controle de pipeline e leads esfriando, indicadores comerciais acionáveis e integração real com Agenda e recebimento online (link de pagamento pré-aceite com baixa automática por webhook). O atendimento segue humano (nenhuma mensagem é enviada e nenhum aluno é cadastrado sem clique explícito).
@@ -35,7 +35,7 @@ Invariantes que **não** podem ser quebradas:
 
 ## Passos
 - [ ] 1. **Lote 1 — Cadastro manual de interessado** (migration `V200` + API `POST /inscricoes` + `FolhaNovoInteressado` + testes) — implementado em 22/12; verificado sem commit (base `origin/main` com `V183`): typecheck, eslint e jest dos tocados; `mvn` das classes de inscrição, migration e arquitetura; e2e `interessado*` e `tela-larga-interessados*` (134 de 134, depois a spec do cadastro 6 de 6); falta commit, `mvn verify` e a e2e completa — commit/run: —
-- [ ] 2. **Lote 2 — Velocidade no atendimento** (abas na `FolhaDaInscricao`, atalhos de retorno + concluir inline, `{plano}` fallback e `{valor}` nos modelos, WhatsApp rápido no Kanban/Lista) — commit/run: —
+- [ ] 2. **Lote 2 — Velocidade no atendimento** (abas na `FolhaDaInscricao`, atalhos de retorno + concluir inline, `{plano}` fallback e `{valor}` nos modelos, WhatsApp rápido no Kanban/Lista) — implementado em 22/12, só `app/`; e2e em `interessados-velocidade.spec.ts` — commit/run: —
 - [ ] 3. **Lote 3 — Leads esfriando, ordenação, soma no Kanban e ações em lote** (filtros `semRetorno`/`esfriando`, `ordem`, `valorPropostasPorSituacao` nas contagens, endpoints de lote + UI) — commit/run: —
 - [ ] 4. **Lote 4 — Indicadores comerciais avançados** (tempo até 1º contato, funil das entradas, por responsável, link vs. manual, valor negociado vs. fechado) — commit/run: —
 - [ ] 5. **Lote 5A — Retornos de interessados na Agenda do treinador** (filtro de janela nos retornos + integração no `useCalendario` e `PainelDeAgendas`) — commit/run: —
@@ -338,4 +338,6 @@ Antes de escrever código neste lote, ler inteiramente `docs/regras/api-pagament
 ## O que ficou para trás
 - **Lote 1 (22/12):** a `V200` sai como `quebra` no `classificar-migrations.sh` (CHECK e FK em tabela que já existe): o deploy para a API antes, cerca de 1 min fora do ar. A `V184` está reservada a outra frente: como o Flyway roda sem `outOfOrder`, ela precisa ser renumerada acima da `V200` se entrar depois.
 - **Lote 1 (22/12):** o teto diário do link público passou a contar só as inscrições do link (o cadastro manual não consome a cota).
+- **Lote 2 (22/12), diferenças do texto acima:** no PC as decisões ficam no cabeçalho do modal (decisão de 14/12) e só no celular no rodapé; "Aceitar" e "Confirmar pagamento" já eram "Aprovar aluno"; a `FolhaModelosDeMensagem` não existe mais, e a dica de `{valor}` ficou no `RespostaComModelo`; usado o `somarDias` que já existia no lugar de `somarDiasDataIso`; concluir não mostra aviso embaixo (cobria a pergunta no celular): a própria barra diz "Retorno concluído. Marcar próximo?".
+- **Lote 2 (22/12), sobras de desenho:** a faixa de título do `ui/Cartao` fica ~22 px mais alta com o ⓘ, então cartões lado a lado desalinham; em 390 px a barra das etapas corta "Nova" e "Em contato" (já era assim).
 - **Lote 1 (22/12):** nos indicadores, as entradas somam link e cadastro manual até o Lote 4 separar.
