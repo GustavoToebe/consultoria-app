@@ -365,40 +365,37 @@ describe('agenda padrão', () => {
     const listar = jest.fn(async () => []);
     const a = await garantirAgendaPadrao({ criar, listar });
     expect(criar).toHaveBeenCalledWith({ nome: NOME_DA_AGENDA_PADRAO, cor: 'AZUL' });
-    expect(listar).not.toHaveBeenCalled();
     expect(a.id).toBe('nova');
   });
 
-  it('409 AGENDA_NOME_EM_USO (outra aba criou): relê a lista e usa a que existe', async () => {
-    const criar = jest.fn(async () => { throw Object.assign(new Error('x'), { codigo: 'AGENDA_NOME_EM_USO' }); });
+  it('outra aba já criou a "Pessoal": relê a lista e usa a que existe', async () => {
+    const criar = jest.fn();
     const listar = jest.fn(async () => [agenda('a9', 'Trabalho'), agenda('a8', 'PESSOAL')]);
     expect((await garantirAgendaPadrao({ criar, listar })).id).toBe('a8');
+    expect(criar).not.toHaveBeenCalled();
   });
 
-  it('outro erro, ou 409 sem a agenda na lista, sobe', async () => {
-    const lista = jest.fn(async () => []);
-    await expect(garantirAgendaPadrao({ criar: async () => { throw Object.assign(new Error('x'), { codigo: 'LIMITE_DE_AGENDAS' }); }, listar: lista })).rejects.toMatchObject({ codigo: 'LIMITE_DE_AGENDAS' });
-    expect(lista).not.toHaveBeenCalled();
-    await expect(garantirAgendaPadrao({ criar: async () => { throw Object.assign(new Error('x'), { codigo: 'AGENDA_NOME_EM_USO' }); }, listar: lista })).rejects.toMatchObject({ codigo: 'AGENDA_NOME_EM_USO' });
+  it('o erro da criação sobe', async () => {
+    await expect(garantirAgendaPadrao({ criar: async () => { throw Object.assign(new Error('x'), { codigo: 'LIMITE_DE_AGENDAS' }); }, listar: async () => [] })).rejects.toMatchObject({ codigo: 'LIMITE_DE_AGENDAS' });
   });
 });
 
 describe('agendas pessoais', () => {
   const existentes = [agenda('a1', 'Trabalho'), agenda('a2', 'Casa')];
 
-  it('nome de 1 a 40, único sem diferenciar maiúsculas, cor da paleta', () => {
+  it('nome de 1 a 40, que pode repetir, cor da paleta', () => {
     expect(pedidoDaAgenda('  Estudos ', 'VIOLETA', existentes)).toEqual({ erros: {}, pedido: { nome: 'Estudos', cor: 'VIOLETA' } });
     expect(pedidoDaAgenda('', 'AZUL', existentes).erros.nome).toBe('Informe o nome da agenda.');
     expect(pedidoDaAgenda('x'.repeat(41), 'AZUL', existentes).erros.nome).toMatch(/40/);
     expect(pedidoDaAgenda('x'.repeat(40), 'AZUL', existentes).erros).toEqual({});
-    expect(pedidoDaAgenda('TRABALHO', 'AZUL', existentes).erros.nome).toBe('Você já tem uma agenda com esse nome.');
+    expect(pedidoDaAgenda('TRABALHO', 'AZUL', existentes).erros).toEqual({});
     expect(pedidoDaAgenda('Rosa', 'ROSA', existentes).erros.cor).toBe('Escolha uma das cores da lista.');
     expect(pedidoDaAgenda('Rosa', 'ROSA', existentes).pedido).toBeNull();
   });
 
-  it('renomear mantém o próprio nome e leva a versão', () => {
+  it('renomear aceita o próprio nome ou o de outra e leva a versão', () => {
     expect(pedidoDaAgenda('trabalho', 'TERRA', existentes, { id: 'a1', versao: 4 })).toEqual({ erros: {}, pedido: { nome: 'trabalho', cor: 'TERRA', versao: 4 } });
-    expect(pedidoDaAgenda('Casa', 'TERRA', existentes, { id: 'a1', versao: 4 }).erros.nome).toBeDefined();
+    expect(pedidoDaAgenda('Casa', 'TERRA', existentes, { id: 'a1', versao: 4 }).erros).toEqual({});
   });
 
   it('no máximo 20 agendas: criar a 21ª é recusado, renomear não', () => {
@@ -419,7 +416,7 @@ describe('agendas pessoais', () => {
 describe('erros do calendário', () => {
   it('um texto em português por código da API', () => {
     const codigos = [
-      'LIMITE_DE_AGENDAS', 'AGENDA_NOME_EM_USO', 'AGENDA_INVALIDA', 'COR_INVALIDA', 'LIMITE_DE_EVENTOS', 'REPETICAO_INVALIDA', 'EVENTO_INVALIDO',
+      'LIMITE_DE_AGENDAS', 'AGENDA_INVALIDA', 'COR_INVALIDA', 'LIMITE_DE_EVENTOS', 'REPETICAO_INVALIDA', 'EVENTO_INVALIDO',
       'EVENTO_SEM_SERIE', 'OCORRENCIA_OBRIGATORIA', 'DATA_SO_NESTA_OCORRENCIA', 'AGENDA_SO_NA_SERIE_TODA', 'CONFLITO_EDICAO', 'PERIODO_INVALIDO', 'FILTRO_INVALIDO',
     ];
     for (const codigo of codigos) expect(textoDoErroDoCalendario({ codigo })).toEqual(expect.any(String));

@@ -377,24 +377,18 @@ interface ApiDeAgendas {
 }
 
 /**
- * Quem ainda não tem agenda ganha a "Pessoal" (azul) ao salvar o primeiro evento: a API não cria sozinha. Se a criação
- * responde 409 `AGENDA_NOME_EM_USO` (outra aba criou), usa a que já existe; qualquer outro erro sobe.
+ * Quem ainda não tem agenda ganha a "Pessoal" (azul) ao salvar o primeiro evento: a API não cria sozinha. Relê a lista
+ * antes: se outra aba já criou, usa a que existe.
  */
 export async function garantirAgendaPadrao(api: ApiDeAgendas): Promise<AgendaPessoal> {
-  try {
-    return await api.criar({ nome: NOME_DA_AGENDA_PADRAO, cor: COR_DA_AGENDA_PADRAO });
-  } catch (erro) {
-    if ((erro as { codigo?: unknown } | null)?.codigo !== 'AGENDA_NOME_EM_USO') throw erro;
-    const existente = (await api.listar()).find((a) => chaveDoNome(a.nome) === chaveDoNome(NOME_DA_AGENDA_PADRAO));
-    if (!existente) throw erro;
-    return existente;
-  }
+  const existente = (await api.listar()).find((a) => chaveDoNome(a.nome) === chaveDoNome(NOME_DA_AGENDA_PADRAO));
+  return existente ?? api.criar({ nome: NOME_DA_AGENDA_PADRAO, cor: COR_DA_AGENDA_PADRAO });
 }
 
 export interface ErrosDaAgenda { nome?: string; cor?: string; geral?: string }
 
 /**
- * Confere nome e cor da agenda pessoal (nome de 1 a 40 caracteres, único ignorando maiúsculas, uma das 8 cores, no máximo
+ * Confere nome e cor da agenda pessoal (nome de 1 a 40 caracteres, que pode repetir, uma das 8 cores, no máximo
  * 20 agendas) e monta o pedido. `id` e `versao` presentes = renomear ou recolorir; ausentes = criar.
  */
 export function pedidoDaAgenda(nome: string, cor: string, existentes: readonly AgendaPessoal[], editando?: { id: string; versao: number }):
@@ -403,7 +397,6 @@ export function pedidoDaAgenda(nome: string, cor: string, existentes: readonly A
   const limpo = nome.trim();
   if (!limpo) erros.nome = 'Informe o nome da agenda.';
   else if (limpo.length > LIMITES_DA_AGENDA.nome) erros.nome = `Use até ${LIMITES_DA_AGENDA.nome} caracteres.`;
-  else if (existentes.some((a) => a.id !== editando?.id && chaveDoNome(a.nome) === chaveDoNome(limpo))) erros.nome = 'Você já tem uma agenda com esse nome.';
   if (!(CHAVES_DA_AGENDA as readonly string[]).includes(cor)) erros.cor = 'Escolha uma das cores da lista.';
   if (!editando && existentes.length >= LIMITES_DA_AGENDA.agendas) {
     erros.geral = `Você já tem ${LIMITES_DA_AGENDA.agendas} agendas. Apague uma para criar outra.`;
@@ -432,7 +425,6 @@ export function textoDoErroDoCalendario(erro: unknown, contexto: 'agenda' | 'eve
   const codigo = (erro as { codigo?: unknown } | null)?.codigo;
   switch (codigo) {
     case 'LIMITE_DE_AGENDAS': return `Você já tem ${LIMITES_DA_AGENDA.agendas} agendas. Apague uma para criar outra.`;
-    case 'AGENDA_NOME_EM_USO': return 'Você já tem uma agenda com esse nome.';
     case 'AGENDA_INVALIDA': return `O nome da agenda precisa ter de 1 a ${LIMITES_DA_AGENDA.nome} caracteres.`;
     case 'COR_INVALIDA': return 'Escolha uma das cores da lista.';
     case 'LIMITE_DE_EVENTOS': return `Você já tem ${LIMITES_DO_EVENTO.eventos} eventos. Exclua algum para criar outro.`;

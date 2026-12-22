@@ -135,22 +135,20 @@ class AgendaCalendarioIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/agenda/agendas", admin, 200)).extracting(a -> a.path("nome").asString())
                 .containsExactly("aulas", "Pessoal");
 
-        // nome repetido (sem diferença de caixa), cor fora da paleta e nome em branco
-        assertThat(codigo(agenda(admin, "PESSOAL", 409))).isEqualTo("AGENDA_NOME_EM_USO");
+        // nome repetido aceito (vale a agenda nova, com outro id); cor fora da paleta e nome em branco, não
+        assertThat(agenda(admin, "PESSOAL", 200).path("id").asString()).isNotEqualTo(pessoal.path("id").asString());
         assertThat(codigo(api.post("/agenda/agendas", admin, Map.of("nome", "Outra", "cor", "VERDE"), 400)))
                 .isEqualTo("COR_INVALIDA");
         agenda(admin, "   ", 400);
         agenda(admin, "x".repeat(41), 400);
 
-        // renomear: versão obrigatória, nome de outra agenda recusado, o próprio nome em outra caixa aceito
+        // renomear: versão obrigatória, o nome de outra agenda é aceito
         long versao = pessoal.path("versao").asLong();
         String caminho = "/agenda/agendas/" + pessoal.path("id").asString();
         assertThat(codigo(api.put(caminho, admin, Map.of("nome", "Pessoal", "cor", "OLIVA", "versao", versao + 5), 409)))
                 .isEqualTo("CONFLITO_EDICAO");
-        assertThat(codigo(api.put(caminho, admin, Map.of("nome", "Aulas", "cor", "OLIVA", "versao", versao), 409)))
-                .isEqualTo("AGENDA_NOME_EM_USO");
-        JsonNode renomeada = api.put(caminho, admin, Map.of("nome", "PESSOAL", "cor", "OLIVA", "versao", versao), 200);
-        assertThat(renomeada.path("nome").asString()).isEqualTo("PESSOAL");
+        JsonNode renomeada = api.put(caminho, admin, Map.of("nome", "aulas", "cor", "OLIVA", "versao", versao), 200);
+        assertThat(renomeada.path("nome").asString()).isEqualTo("aulas");
         assertThat(renomeada.path("cor").asString()).isEqualTo("OLIVA");
         assertThat(renomeada.path("versao").asLong()).isEqualTo(versao + 1);
         assertThat(aulas.path("id").asString()).isNotEqualTo(renomeada.path("id").asString());
