@@ -211,6 +211,7 @@ export function documentoDeExemploDeDieta(marca: Marca, emitidoEm: Date, logoDat
     aluno: NOME_DO_ALUNO,
     titulo: 'Plano de Exemplo',
     versao: 1,
+    inicio: '2026-01-05',
     conteudo: conteudoDeDieta(),
     pesos: PESOS,
     rodapePdf: NOTA_DO_RODAPE,

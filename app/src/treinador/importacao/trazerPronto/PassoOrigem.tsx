@@ -32,8 +32,9 @@ const COMO_FUNCIONA: ItemComIcone[] = [
 ];
 
 /** Passo 1 do "Trazer pronto": o arquivo ou o texto colado. Só mostra e chama de volta; ler é da `FolhaTrazerPronto`. */
-export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, rotuloDoTexto, exemplo, erroDoTexto, avisoDaBiblioteca, arquivo, espera, comImagem, aoEscolher, aoSoltar }: {
+export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudarTexto, rotuloDoTexto, exemplo, erroDoTexto, avisoDaBiblioteca, arquivo, espera, comImagem, aoEscolher, aoSoltar }: {
   comArquivo: boolean;
+  semIA: boolean;
   aba: AbaDaOrigem;
   aoMudarAba: (aba: AbaDaOrigem) => void;
   texto: string;
@@ -61,9 +62,9 @@ export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, 
         <>
           {foraDoTeste ? <AvisoForaDoTeste /> : null}
           <AreaDeSoltarArquivos aoEscolher={aoEscolher} aoSoltar={aoSoltar} enviando={arquivo.estado === 'lendo'} ocupado={arquivo.estado === 'lendo' || espera !== null}
-            espera={espera} bloqueada={foraDoTeste} umSo={`${formatosDoArquivo(comImagem)} · até ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB`} />
+            espera={espera} bloqueada={foraDoTeste} umSo={`${formatosDoArquivo(comImagem)}${semIA ? ' com texto selecionável' : ''} · até ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB`} />
           <View aria-live="polite" accessibilityLiveRegion="polite">
-            {arquivo.estado === 'lendo' ? <Texto variante="suave">{`Lendo “${arquivo.nome}”… Pode levar até um minuto e meio.`}</Texto>
+            {arquivo.estado === 'lendo' ? <Texto variante="suave">{`Lendo “${arquivo.nome}”…${semIA ? '' : ' Pode levar até um minuto e meio.'}`}</Texto>
               : arquivo.estado === 'lido' ? <Texto variante="suave">{`“${arquivo.nome}” já foi lido. Confira ou escolha outro.`}</Texto> : null}
           </View>
           {erro && !foraDoTeste ? <MensagemErro texto={ehRecusaDaLeitura(erro) ? erro.message : textoDoErro(erro)} /> : null}
@@ -86,7 +87,7 @@ export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, 
       {avisoDaBiblioteca ? <Alerta tom="atencao" texto={avisoDaBiblioteca} /> : null}
       <View style={estilos.regras}>
         <ListaComIcones itens={COMO_FUNCIONA} compacta />
-        {noArquivo ? <AvisoDePrivacidade naLista /> : null}
+        {noArquivo && !semIA ? <AvisoDePrivacidade naLista /> : null}
       </View>
     </>
   );

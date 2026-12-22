@@ -7,7 +7,7 @@ import { abrirRota, type Resolucao } from './sem-faixa-vazia/base';
 /**
  * Editor vazio até a base (pedido de 11/12): com o plano novo, o Resumo da direita da mobilidade não corta (altura do
  * conteúdo, sem rolagem própria quando cabe), a área de trabalho vai até a base da janela e, sem seções, o bloco "O plano
- * ainda não tem seções" cresce no vazio com os atalhos "Modelos" e "Colar mobilidade" (14/12, a mobilidade na estrutura do
+ * ainda não tem seções" cresce no vazio com os atalhos "Modelos" e "Trazer pronto" (14/12, a mobilidade na estrutura do
  * treino); com 10 seções nada corta; treino e dieta (aluno e modelo) também vão até a base. Só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -80,7 +80,7 @@ test('mobilidade sem seções em 1920: o bloco "O plano ainda não tem seções"
   await expect(page.getByText(titulo, { exact: true })).toBeVisible();
   await page.waitForTimeout(400);
   const bloco = await blocoTracejado(page, titulo);
-  expect(bloco.botoes).toEqual(['Nova seção', 'Modelos', 'Colar mobilidade (Docs / PDF)']);
+  expect(bloco.botoes).toEqual(['Nova seção', 'Modelos', 'Trazer pronto']);
   expect(LARGA.altura - bloco.base, 'o bloco vai até a base da janela').toBeLessThanOrEqual(SOBRA_NA_BASE);
   // Um botão de cada na tela (nada repetido fora do bloco).
   await expect(page.getByRole('button', { name: 'Modelos', exact: true })).toHaveCount(1);

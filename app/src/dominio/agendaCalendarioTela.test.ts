@@ -1,27 +1,44 @@
 import { CHAVES_DA_AGENDA } from '../tema/tokens';
-import { horaDoPontoDaGrade, itensDaCelula, posicaoDoResumo, visaoDoAtalho } from './agendaCalendario';
+import { horaDoPontoDaGrade, itensDaCelula, posicaoDoResumo, acaoDoAtalho, ATALHOS_DA_AGENDA } from './agendaCalendario';
 import { ROTULOS_DAS_CORES_DA_AGENDA, textoDaRepeticaoDoEvento } from './agendaEvento';
 
 /** Regras pequenas da tela da Agenda (passo 13): atalhos, "+N" do Mês, hora do clique na grade, nomes das cores e repetição por extenso. */
 
-describe('visaoDoAtalho', () => {
-  it('D, W, M e Y abrem Dia, Semana, Mês e Ano, também em maiúscula', () => {
-    expect(['d', 'w', 'm', 'y'].map((t) => visaoDoAtalho(t))).toEqual(['dia', 'semana', 'mes', 'ano']);
-    expect(visaoDoAtalho('M')).toBe('mes');
+describe('acaoDoAtalho', () => {
+  it('D, S, M, A e L abrem as visões, também em maiúscula (uso rápido, 22/12)', () => {
+    expect(['d', 's', 'm', 'a', 'l'].map((t) => acaoDoAtalho(t))).toEqual(['dia', 'semana', 'mes', 'ano', 'lista'].map((visao) => ({ tipo: 'visao', visao })));
+    expect(acaoDoAtalho('M')).toEqual({ tipo: 'visao', visao: 'mes' });
+  });
+
+  it('T vai para hoje, C cria, "?" mostra a lista e as setas andam', () => {
+    expect(acaoDoAtalho('t')).toEqual({ tipo: 'hoje' });
+    expect(acaoDoAtalho('C')).toEqual({ tipo: 'criar' });
+    expect(acaoDoAtalho('?')).toEqual({ tipo: 'ajuda' });
+    expect(acaoDoAtalho('ArrowLeft')).toEqual({ tipo: 'andar', sentido: -1 });
+    expect(acaoDoAtalho('ArrowRight')).toEqual({ tipo: 'andar', sentido: 1 });
+    expect(acaoDoAtalho('ArrowRight', { setasOcupadas: true })).toBeNull();
+  });
+
+  it('toda tecla da janela dos atalhos faz alguma coisa', () => {
+    const tecla: Record<string, string> = { '←': 'ArrowLeft', '→': 'ArrowRight' };
+    for (const a of ATALHOS_DA_AGENDA) for (const t of a.teclas) expect(acaoDoAtalho(tecla[t] ?? t)).not.toBeNull();
   });
 
   it('não vale com Ctrl, Alt ou Meta, com o foco num campo nem com algo aberto por cima', () => {
-    expect(visaoDoAtalho('d', { ctrl: true })).toBeNull();
-    expect(visaoDoAtalho('d', { alt: true })).toBeNull();
-    expect(visaoDoAtalho('d', { meta: true })).toBeNull();
-    expect(visaoDoAtalho('d', { emCampo: true })).toBeNull();
-    expect(visaoDoAtalho('d', { sobreposto: true })).toBeNull();
+    expect(acaoDoAtalho('d', { ctrl: true })).toBeNull();
+    expect(acaoDoAtalho('d', { alt: true })).toBeNull();
+    expect(acaoDoAtalho('d', { meta: true })).toBeNull();
+    expect(acaoDoAtalho('d', { emCampo: true })).toBeNull();
+    expect(acaoDoAtalho('d', { sobreposto: true })).toBeNull();
   });
 
   it('outra tecla não é atalho', () => {
-    expect(visaoDoAtalho('k')).toBeNull();
-    expect(visaoDoAtalho('Enter')).toBeNull();
-    expect(visaoDoAtalho('')).toBeNull();
+    expect(acaoDoAtalho('k')).toBeNull();
+    expect(acaoDoAtalho('Enter')).toBeNull();
+    // As teclas de antes (W e Y) saíram: as visões têm a letra do nome em português.
+    expect(acaoDoAtalho('w')).toBeNull();
+    expect(acaoDoAtalho('constructor')).toBeNull();
+    expect(acaoDoAtalho('')).toBeNull();
   });
 });
 

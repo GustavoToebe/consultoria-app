@@ -90,7 +90,9 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
       const hoje = await caixa(page.getByRole('button', { name: 'Hoje', exact: true }));
       const filtros = await caixa(page.getByRole('button', { name: 'Filtros, nenhum ligado', exact: true }));
       const visao = page.getByRole('radiogroup', { name: 'Visão do calendário' });
-      await expect(visao.getByRole('radio')).toHaveCount(4);
+      await expect(visao.getByRole('radio')).toHaveCount(5);
+      // No celular a Agenda abre na Lista (22/12); a barra conferida aqui é a da Semana.
+      if (celular) await visao.getByRole('radio', { name: 'Semana', exact: true }).click();
       await expect(visao.getByRole('radio', { name: 'Semana', exact: true })).toHaveAttribute('aria-checked', 'true');
       await expect(page.getByRole('heading', { name: '19–25 out. 2026', level: 2 })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Visão do calendário: / })).toHaveCount(0);
@@ -206,7 +208,7 @@ for (const [largura, altura] of [[1280, 900], [390, 844]] as const) {
 function compromisso(id: string, nome: string, hora: string, horaFim: string): Compromisso {
   return {
     id, responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome,
-    participantes: [{ id: `p-${id}`, nome, situacao: 'AGENDADO' }], cancelado: false, serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+    participantes: [{ id: `p-${id}`, nome, situacao: 'AGENDADO' }], cancelado: false, serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
     inicio: `${HOJE}T${String(Number(hora.slice(0, 2)) + 3).padStart(2, '0')}${hora.slice(2)}:00.000Z`,
     fim: `${HOJE}T${String(Number(horaFim.slice(0, 2)) + 3).padStart(2, '0')}${horaFim.slice(2)}:00.000Z`,
     data: HOJE, hora, horaFim, duracaoMinutos: 60, local: null, observacao: null, versao: 0, lembretesMinutos: [30],

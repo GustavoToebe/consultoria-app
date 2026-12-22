@@ -10,6 +10,7 @@ import {
   MODALIDADES_DESEJADAS,
   ORIGENS_INFORMADAS,
   PREVISOES,
+  rotuloDaOrigem,
   rotuloOpcional,
   secoesDasRespostas,
 } from '../../dominio/inscricoes';
@@ -17,18 +18,16 @@ import { planoEscolhidoNaPagina } from '../../dominio/planosDaInscricao';
 import { rotuloDoSexo } from '../../dominio/sexo';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
+import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { comIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 
-/**
- * O que a pessoa respondeu na página, só leitura: os campos fixos que o formulário perguntou ("Sobre a pessoa") e as
- * perguntas do treinador, na versão respondida, uma seção por grupo com a pergunta à esquerda e a resposta à direita.
- * Campo que o formulário não perguntou não aparece; pergunta sem resposta diz "Não respondeu". O aceite não copia nada
- * disto para o cadastro (o ⓘ do título diz). `null` = nada para mostrar.
- */
-export function RespostasDaInscricao({ dados }: { dados: InscricaoDetalhe }) {
+/** Há o que mostrar na aba Inscrição: o cadastro à mão sempre tem (objetivo e origem); o do link, só se a página perguntou algo. */
+export const temRespostas = (dados: InscricaoDetalhe) => dados.origemCadastro === 'MANUAL' || secoesDaPagina(dados).length > 0;
+
+function secoesDaPagina(dados: InscricaoDetalhe) {
   // Plano da lista ou o texto de "Outro" da página completa (V116).
   const planoDaPagina = planoEscolhidoNaPagina(dados);
   const quais = linhasDoQueEscreveu(dados, planoDaPagina);
@@ -50,10 +49,29 @@ export function RespostasDaInscricao({ dados }: { dados: InscricaoDetalhe }) {
     ...(quais.ciencia ? [linha('ciencia', 'Ciência do texto da consultoria',
       dados.cienciaEm ? `Marcada em ${dataHoraParaTela(dados.cienciaEm)}` : 'Não marcada')] : []),
   ];
-  const secoes = [
+  return [
     ...(fixas.length ? [{ titulo: 'O que a pessoa escreveu', linhas: fixas }] : []),
     ...(dados.respostas ? secoesDasRespostas(dados.respostas.modelo, dados.respostas.respostas) : []),
   ];
+}
+
+/**
+ * O que a pessoa respondeu na página, só leitura: os campos fixos que o formulário perguntou ("Sobre a pessoa") e as
+ * perguntas do treinador, na versão respondida, uma seção por grupo com a pergunta à esquerda e a resposta à direita.
+ * Campo que o formulário não perguntou não aparece; pergunta sem resposta diz "Não respondeu". O aceite não copia nada
+ * disto para o cadastro (o ⓘ do título diz). `null` = nada para mostrar. No cadastro à mão ninguém respondeu a página:
+ * ficam o objetivo e a origem que a equipe anotou.
+ */
+export function RespostasDaInscricao({ dados }: { dados: InscricaoDetalhe }) {
+  if (dados.origemCadastro === 'MANUAL') {
+    return (
+      <Cartao titulo="Cadastro manual" nivel={3}>
+        <CampoLeitura rotulo="Objetivo" valor={dados.objetivo} />
+        <CampoLeitura rotulo="Origem" valor={rotuloDaOrigem(dados.origem)} />
+      </Cartao>
+    );
+  }
+  const secoes = secoesDaPagina(dados);
   if (!secoes.length) return null;
   const versao = dados.respostas?.questionarioVersaoNumero;
   // Duas ideias (a versão e o aceite) viram lista com ícones no ⓘ; sem versão, fica a frase do aceite.

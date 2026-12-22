@@ -21,6 +21,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { type ItemDaAgenda, nomeDoTipo, seloDoParticipante } from './itemDaAgenda';
 import { CabecalhoDoItem, ConfirmacaoDoItem, LinhasDoItem, LinkDaFicha, MensagemDoItem } from './PecasDoItem';
 import { type ItemAberto, useItemAberto } from './useItemAberto';
+import { TABULAR } from './NumeroDoDia';
 
 /** Largura do painel de detalhes ao lado da agenda (o mesmo do painel da cobrança no financeiro). */
 export const LARGURA_DO_PAINEL_DO_ITEM = 440;
@@ -99,7 +100,7 @@ function HistoricoDoCompromisso({ id, versao, hoje }: { id: string; versao: numb
                 {eventos.map((e, i) => (
                   <View key={`${e.tipo}:${e.em}:${i}`} style={estilos.passo}>
                     <Texto>{textoDoHistorico(e, hoje)}</Texto>
-                    <Texto variante="pequeno" numerico cor={cores.textoSuave}>{momentoDoHistorico(e.em, hoje)}</Texto>
+                    <Texto variante="pequeno" style={TABULAR} cor={cores.textoSuave}>{momentoDoHistorico(e.em, hoje)}</Texto>
                   </View>
                 ))}
               </View>
@@ -110,10 +111,11 @@ function HistoricoDoCompromisso({ id, versao, hoje }: { id: string; versao: numb
 
 /** As ações do rodapé dos detalhes: Editar (secundário) e Excluir/Cancelar (perigo, com texto). */
 function AcoesDosDetalhes({ aberto, aoEditar }: { aberto: ItemAberto; aoEditar?: () => void }) {
-  const { remover } = aberto;
+  const { remover, excluir } = aberto;
   const ocupado = aberto.enviando !== null;
   if (!aoEditar && !remover) return null;
   return <>
+    {excluir ? <Botao rotulo="Excluir compromisso" tipo="perigo" aoTocar={excluir.pedir} desabilitado={ocupado} motivo="Salvando." /> : null}
     {remover ? <Botao rotulo={remover.rotulo} tipo={remover.perigo ? 'perigo' : 'secundario'} aoTocar={remover.pedir}
       carregando={ocupado && !aberto.pergunta} desabilitado={!remover.disponivel || ocupado} motivo={ocupado ? 'Salvando.' : 'Carregando o evento.'} /> : null}
     {aoEditar ? <Botao rotulo="Editar" tipo="secundario" aoTocar={aoEditar} desabilitado={ocupado} motivo="Salvando." /> : null}

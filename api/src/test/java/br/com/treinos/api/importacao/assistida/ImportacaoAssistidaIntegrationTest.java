@@ -267,6 +267,7 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
         // Após conclusão integral da sessão, os bytes dos arquivos são apagados.
         assertThat(banco.queryForObject("select count(*) from importacao_arquivo where sessao_id = ?::uuid "
                 + "and conteudo_bytes is not null", Long.class, sessao)).isZero();
+        assertThat(comNomeOuHash(sessao)).isZero();
         assertThat(r.path("gruposImportados").asInt()).isEqualTo(2);
         assertThat(r.path("alunosCriados").asInt()).isEqualTo(2);
         assertThat(r.path("pesosGravados").asInt()).isEqualTo(2);
@@ -565,6 +566,7 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
         api.get(apelidos, null, 401);
         api.delete(apelidos + "/" + UUID.randomUUID(), null, 401);
         lerDieta(null, 401);
+        lerTexto(null, 401);
 
         // Só ler aluno: 403 ao ensinar, remover, criar sessão de leitura e ler dieta; ALUNO_ALTERAR ensina.
         var leitor = new LimiteDoTreinadorDeTeste(api, admin, banco).membro(java.util.Set.of("ALUNO_LER"));
@@ -572,6 +574,9 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
         api.delete(apelidos + "/" + UUID.randomUUID(), leitor.login(), 403);
         api.post(BASE, leitor.login(), null, 403);
         lerDieta(leitor.login(), 403);
+        lerTexto(leitor.login(), 403);
+        // Quem altera treino (e não aluno nem dieta) passa da permissão: o PDF vazio dá 400.
+        lerTexto(new LimiteDoTreinadorDeTeste(api, admin, banco).membro(java.util.Set.of("TREINO_LER", "TREINO_ALTERAR")).login(), 400);
         api.get(apelidos, leitor.login(), 200);
         api.post(apelidos, new LimiteDoTreinadorDeTeste(api, admin, banco).membro().login(), apelido, 200);
 
@@ -580,9 +585,22 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
         api.delete(apelidos + "/" + id, api.novoTreinador(), 404);
     }
 
+    private long comNomeOuHash(String sessao) {
+        return banco.queryForObject("select count(*) from importacao_arquivo where sessao_id = ?::uuid "
+                + "and (nome_original <> 'arquivo' or hash_sha256 <> '')", Long.class, sessao);
+    }
+
     private void lerDieta(JsonNode login, int esperado) throws Exception {
+        enviarPdfQuebrado("ler-dieta", login, esperado);
+    }
+
+    private void lerTexto(JsonNode login, int esperado) throws Exception {
+        enviarPdfQuebrado("ler-texto", login, esperado);
+    }
+
+    private void enviarPdfQuebrado(String rota, JsonNode login, int esperado) throws Exception {
         var req = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .multipart("/importacoes/assistidas/ler-dieta")
+                .multipart("/importacoes/assistidas/" + rota)
                 .file(new org.springframework.mock.web.MockMultipartFile("arquivo", "dieta.pdf", "application/pdf",
                         "%PDF-1.4\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII)))
                 .header("X-Treinos-Cliente", "nativo");
@@ -669,11 +687,17 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
 
-        // Cancelar sessão -> limpa bytes; depois /conteudo dá 404 CONTEUDO_INDISPONIVEL
+        // Aberta, a revisão segue com o nome do arquivo.
+        assertThat(comNomeOuHash(sessao)).isEqualTo(1);
+
+        // Cancelar sessão -> limpa bytes, nome e hash; depois /conteudo dá 404 CONTEUDO_INDISPONIVEL
         JsonNode cancelada = api.post(BASE + "/" + sessao + "/cancelar", admin, null, 200);
         assertThat(cancelada.path("estado").asString()).isEqualTo("CANCELADA");
         JsonNode semConteudo = api.get(rotaConteudo, admin, 404);
         assertThat(semConteudo.path("codigo").asString()).isEqualTo("CONTEUDO_INDISPONIVEL");
+        assertThat(comNomeOuHash(sessao)).isZero();
+        assertThat(cancelada.path("arquivos").get(0).path("nomeOriginal").asString()).isEqualTo("arquivo");
+        assertThat(cancelada.path("grupos")).allSatisfy(g -> assertThat(g.path("treino").isNull()).isTrue());
     }
 
     // ------------------------------------------------------------------------------------------------ leva 4 (28/11)

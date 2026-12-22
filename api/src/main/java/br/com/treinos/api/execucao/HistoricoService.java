@@ -8,6 +8,7 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.EtapaRegistrada;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ExercicioFeito;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ProgressoPonto;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.SerieFeita;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.MontagemDoAparelho;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.SessaoFeita;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.UltimaCarga;
 import br.com.plataforma.comum.web.BadRequestException;
@@ -100,7 +101,7 @@ public class HistoricoService {
                     if (e.getGrupoMuscular() != null) grupos.put(e.getId(), e.getGrupoMuscular());
                 });
         return agrupar(lista, indices.carregar(lista.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList()), grupos,
-                nomes, comObservacao, this::lerEtapas);
+                nomes, comObservacao, this::lerEtapas, this::lerMontagem);
     }
 
     @Transactional(readOnly = true)
@@ -186,7 +187,8 @@ public class HistoricoService {
     /** {@code nomes}: nomes da biblioteca, para a troca livre (exercício fora da versão, que o índice não conhece). */
     static List<DiaDeTreino> agrupar(List<ExecucaoSerie> lista, Map<UUID, IndiceVersao> indices, Map<UUID, String> grupos,
                                      Map<UUID, String> nomes, boolean comObservacao,
-                                     Function<String, List<EtapaRegistrada>> lerEtapas) {
+                                     Function<String, List<EtapaRegistrada>> lerEtapas,
+                                     Function<String, MontagemDoAparelho> lerMontagem) {
         Map<LocalDate, Map<UUID, List<ExecucaoSerie>>> porDia = new LinkedHashMap<>();
         for (ExecucaoSerie e : lista) {
             porDia.computeIfAbsent(e.getData(), d -> new LinkedHashMap<>())
@@ -209,7 +211,7 @@ public class HistoricoService {
                                     e.getUnidade(), e.getRepeticoes(), e.isConcluida(), comObservacao ? e.getObservacao() : null,
                                     lerEtapas.apply(e.getEtapas()), e.getReferenciaCarga(), e.getReferenciaOrigem(),
                                     indice == null ? null : indice.papel(e.getSerieUid()), e.getPlacas(),
-                                    e.getPesoDaPlacaKg(), e.getCargaExtra()));
+                                    e.getPesoDaPlacaKg(), e.getCargaExtra(), comObservacao ? lerMontagem.apply(e.getMontagem()) : null));
                 }
                 List<ExercicioFeito> exercicios = new ArrayList<>();
                 porExercicio.forEach((exercicioUid, feitas2) -> exercicios.add(new ExercicioFeito(exercicioUid,
@@ -233,6 +235,10 @@ public class HistoricoService {
     }
 
     /** Etapas gravadas pelo upsert (já conferidas e em ordem); nulo = série registrada inteira. */
+    private MontagemDoAparelho lerMontagem(String montagem) {
+        return montagem == null ? null : json.readValue(montagem, MontagemDoAparelho.class);
+    }
+
     private List<EtapaRegistrada> lerEtapas(String etapas) {
         return etapas == null ? null : List.of(json.readValue(etapas, EtapaRegistrada[].class));
     }

@@ -9,8 +9,8 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 import { fixarHoje } from './aluno';
 
 /**
- * Agenda em calendário (passo 14 de `docs/planos/agenda-calendario.md`): as visões Dia, Semana, Mês e Ano no endereço
- * (`?visao=&data=`), setas, "Hoje", atalhos D/W/M/Y e o voltar do navegador; a grade de horários, o mini calendário e o
+ * Agenda em calendário (passo 14 de `docs/planos/agenda-calendario.md`): as visões no endereço
+ * (`?visao=&data=`), setas, "Hoje", atalhos D/S/M/A e o voltar do navegador; a grade de horários, o mini calendário e o
  * painel "Minhas agendas" no PC; a lista por dia, o Mês compacto e o Ano no celular; esconder uma agenda (preferência do
  * aparelho, sobrevive ao recarregar); o evento pessoal (a "Pessoal" nasce no primeiro evento, repetição, privacidade,
  * escopo da série, 409); o filtro de responsável; as permissões; e o Ano, que só lê o resumo e as atualizações.
@@ -51,7 +51,7 @@ function compromisso(id: string, alunos: AlunoResumo[], data: string, hora: stri
   return {
     id, responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome,
     participantes: alunos.map((a) => ({ id: a.id, nome: a.nome, situacao: 'AGENDADO' })), cancelado: false,
-    serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+    serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
     inicio: inicio.toISOString(), fim: fim.toISOString(), data, hora, horaFim: horaDe(fim), duracaoMinutos: 60, local: 'Sala 2',
     observacao: null, versao: 0, lembretesMinutos: [30],
   };
@@ -283,10 +283,16 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
     }
 
+    /** A Semana: o padrão do PC (fora do endereço); no celular o padrão é a Lista (22/12). */
+    const naSemana = (resto = '') => {
+      const busca = [celular ? 'visao=semana' : '', resto].filter(Boolean).join('&');
+      return `/treinador/agenda${busca ? `?${busca}` : ''}`;
+    };
+
     test('visões pela barra, setas e Hoje no endereço; o voltar desfaz a troca de visão', async ({ page }) => {
       const estado: Estado = { agendas: [], eventos: [], compromissos: [compromisso('k1', [ANA], HOJE, '09:00')] };
       const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado);
-      await page.goto('/treinador/agenda');
+      await page.goto(naSemana());
 
       // Um h1 só; a Semana de hoje (o padrão). O "Hoje" fica sempre habilitado (a barra não muda de altura com um motivo).
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
@@ -298,14 +304,14 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(page.getByText('Hoje já está na tela.')).toHaveCount(0);
       // "Hoje" já no período de hoje não mexe no endereço.
       await page.getByRole('button', { name: 'Hoje', exact: true }).click();
-      await expect.poll(() => endereco(page)).toBe('/treinador/agenda');
+      await expect.poll(() => endereco(page)).toBe(naSemana());
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Ana Fictícia, das 9h às 10h', exact: true })).toBeVisible();
       // Um período serve às quatro visões (21/12): a Semana já pede as semanas do mês inteiro.
       expect(janelas(pedidos)).toContain('2026-09-28 a 2026-11-08');
 
       // Seta: troca a data sem empilhar.
       await page.getByRole('button', { name: 'Próxima semana', exact: true }).click();
-      await expect.poll(() => endereco(page)).toBe('/treinador/agenda?data=2026-10-26');
+      await expect.poll(() => endereco(page)).toBe(naSemana('data=2026-10-26'));
       await expect(page.getByRole('heading', { name: '26 out.–1 nov. 2026', exact: true })).toBeVisible();
 
       // Mês pela barra (empilha) e o voltar do navegador volta à Semana na mesma data.
@@ -314,12 +320,12 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       // O Mês usa o que a Semana já trouxe: nenhuma janela pedida duas vezes.
       expect(new Set(janelas(pedidos)).size).toBe(janelas(pedidos).length);
       await page.goBack();
-      await expect.poll(() => endereco(page)).toBe('/treinador/agenda?data=2026-10-26');
+      await expect.poll(() => endereco(page)).toBe(naSemana('data=2026-10-26'));
       await expect(botaoDaVisao(page, 'Semana')).toBeVisible();
 
       // "Hoje" tira a data do endereço.
       await page.getByRole('button', { name: 'Hoje', exact: true }).click();
-      await expect.poll(() => endereco(page)).toBe('/treinador/agenda');
+      await expect.poll(() => endereco(page)).toBe(naSemana());
       await expect(page.getByRole('heading', { name: '19–25 out. 2026', exact: true })).toBeVisible();
 
       // Ano: as setas andam um ano; voltar ao ano de hoje tira a data.
@@ -342,23 +348,23 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(botaoDaVisao(page, 'Ano')).toBeVisible();
 
       if (!celular) {
-        // O segmento da visão: quatro opções, a atual marcada (aria-checked); escolher empilha como antes.
+        // O segmento da visão: cinco opções, a atual marcada (aria-checked); escolher empilha como antes.
         const segmento = page.getByRole('radiogroup', { name: 'Visão do calendário' });
-        await expect(segmento.getByRole('radio')).toHaveCount(4);
+        await expect(segmento.getByRole('radio')).toHaveCount(5);
         await expect(segmento.getByRole('radio', { name: 'Dia', exact: true })).toHaveAttribute('aria-checked', 'false');
         await escolherVisao(page, 'Mês');
         await expect.poll(() => endereco(page)).toBe('/treinador/agenda?visao=mes');
         await page.goBack();
         await expect.poll(() => endereco(page)).toBe('/treinador/agenda?visao=ano');
 
-        // Atalhos de teclado (web): D, W, M e Y trocam a visão e empilham como a barra.
+        // Atalhos de teclado (web): D, S, M e A trocam a visão e empilham como a barra.
         await page.keyboard.press('d');
         await expect.poll(() => endereco(page)).toBe('/treinador/agenda?visao=dia');
-        await page.keyboard.press('w');
-        await expect.poll(() => endereco(page)).toBe('/treinador/agenda');
+        await page.keyboard.press('s');
+        await expect.poll(() => endereco(page)).toBe(naSemana());
         await page.keyboard.press('m');
         await expect.poll(() => endereco(page)).toBe('/treinador/agenda?visao=mes');
-        await page.keyboard.press('Y');
+        await page.keyboard.press('A');
         await expect.poll(() => endereco(page)).toBe('/treinador/agenda?visao=ano');
         // Com Ctrl o atalho é do navegador, não da agenda.
         await page.keyboard.press('Control+d').catch(() => undefined);
@@ -379,12 +385,12 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         compromissos: [compromisso('k1', [ANA], HOJE, '09:00')],
       };
       const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado);
-      await page.goto('/treinador/agenda');
+      await page.goto(naSemana());
       const doCompromisso = page.getByRole('button', { name: 'Abrir compromisso de Ana Fictícia, das 9h às 10h', exact: true });
       const doEvento = page.getByRole('button', { name: 'Abrir evento Consulta pessoal, 10:00', exact: true });
       await expect(doCompromisso).toBeVisible();
       await expect(doEvento).toBeVisible();
-      await expect(page.getByRole('link', { name: /^Abrir atualização de Bruno Exemplo/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Abrir atualização de Bruno Exemplo/ })).toBeVisible();
 
       if (!celular) {
         // Grade: um cabeçalho por dia (abre o Dia) e o bloco com a borda na cor da agenda.
@@ -407,12 +413,13 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
         // Mini calendário: as setas trocam só o mês dele; o dia tocado leva a Semana para lá (sem trocar de visão).
         await expect(page.getByRole('heading', { name: 'Outubro de 2026', exact: true })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje', exact: true })).toBeVisible();
+        // 22/12: o dia com item tem o pontinho, e o nome diz.
+        await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje, com itens', exact: true })).toBeVisible();
         await page.getByRole('button', { name: 'Próximo mês no mini calendário', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'Novembro de 2026', exact: true })).toBeVisible();
-        await expect.poll(() => endereco(page)).toBe('/treinador/agenda');
+        await expect.poll(() => endereco(page)).toBe(naSemana());
         await page.getByRole('button', { name: 'quinta-feira, 5 de novembro de 2026', exact: true }).click();
-        await expect.poll(() => endereco(page)).toBe('/treinador/agenda?data=2026-11-05');
+        await expect.poll(() => endereco(page)).toBe(naSemana('data=2026-11-05'));
         await expect(page.getByRole('heading', { name: '2–8 nov. 2026', exact: true })).toBeVisible();
         await expect.poll(() => janelas(pedidos)).toContain('2026-10-26 a 2026-12-06');
 
@@ -473,7 +480,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const outros: AlunoResumo[] = ['Bia Fictícia', 'Caio Fictício', 'Dani Fictícia'].map((nome, i) => ({ ...ANA, id: `a000000${i + 5}-0000-4000-8000-000000000001`, nome }));
       const estado: Estado = { agendas: [], eventos: [], compromissos: [compromisso('k4', [ANA, ...outros], HOJE, '09:00')] };
       const { naoTratadas, errosDaPagina } = await abrirAgenda(page, estado);
-      await page.goto('/treinador/agenda');
+      await page.goto(naSemana());
       const hoje = page.getByRole('button', { name: 'Hoje', exact: true });
       await expect(hoje).toBeVisible();
 
@@ -511,7 +518,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         compromissos: [compromisso('k1', [ANA], HOJE, '09:00')],
       };
       const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado);
-      await page.goto('/treinador/agenda');
+      await page.goto(naSemana());
       const leitura = page.getByRole('button', { name: 'Abrir evento Leitura de teste, 16:00', exact: true });
       const consulta = page.getByRole('button', { name: 'Abrir evento Consulta pessoal, 10:00', exact: true });
       const doCompromisso = page.getByRole('button', { name: 'Abrir compromisso de Ana Fictícia, das 9h às 10h', exact: true });
@@ -567,8 +574,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
     test('criar evento pelo "Criar": sem agenda nasce a "Pessoal" (azul) antes do evento; dias úteis e privacidade', async ({ page }) => {
       const estado: Estado = { agendas: [], eventos: [], compromissos: [] };
       const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado);
-      await page.goto('/treinador/agenda');
-      await expect(page.getByRole('link', { name: /^Abrir atualização de Bruno Exemplo/ })).toBeVisible();
+      await page.goto(naSemana());
+      await expect(page.getByRole('button', { name: /^Abrir atualização de Bruno Exemplo/ })).toBeVisible();
       // Sem agenda pessoal, os eventos nem são pedidos.
       expect(pedidos.some((p) => p.caminho === '/agenda/eventos')).toBe(false);
 
@@ -584,10 +591,9 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('12:00');
       await expect(folha.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('13:00');
       await expect(folha.getByRole('radio', { name: '1 h', exact: true, checked: true })).toBeVisible();
-      // Sem título: o erro fica junto do campo e nada vai à API.
-      await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
-      await expect(folha.getByText('Informe o título.')).toBeVisible();
-      await expect(folha.getByText('Confira os campos destacados.')).toBeVisible();
+      // Sem título (22/12): o "Salvar" fica desabilitado, diz o que falta, e nada vai à API.
+      await expect(folha.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+      await expect(folha.getByText('Falta o título')).toBeVisible();
       expect(doCaminho(pedidos, 'POST', '/agenda/agendas')).toEqual([]);
 
       await folha.getByLabel('Título', { exact: true }).fill('Estudo de teste');
@@ -636,7 +642,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const avulso: EventoFalso = { id: 'ev-avulso', agendaId: 'g1', titulo: 'Reunião de teste', hora: '14:00', datas: ['2026-10-22'], repeticao: null, versao: 1 };
       const estado: Estado = { agendas: [agenda('g1', 'Pessoal', 'AZUL')], eventos: [serie, avulso], compromissos: [] };
       const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado);
-      await page.goto('/treinador/agenda');
+      await page.goto(naSemana());
 
       await page.getByRole('button', { name: /^Abrir evento Estudo/ }).click();
       const balao = page.getByRole('dialog', { name: 'Resumo do evento', exact: true });
@@ -694,19 +700,19 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         await expect(page.getByRole('button', { name: 'Filtros, 1 ligado', exact: true })).toBeVisible();
       };
       // O filtro é lido do endereço (`?meus=true` / `?membro=`); aqui se entra por ele. Escolher pela folha está no fim do arquivo.
-      await page.goto('/treinador/agenda');
+      await page.goto(naSemana());
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Ana Fictícia, das 9h às 10h', exact: true })).toBeVisible();
       // Toda a equipe: atualizações com meus=false; compromissos sem responsável.
       await expect.poll(atualizacoes).toEqual(['false', null, '2026-09-28']);
       expect(compromissos()).toEqual([null, null, '2026-09-28']);
       await botao('Toda a equipe');
 
-      await page.goto('/treinador/agenda?meus=true');
+      await page.goto(naSemana('meus=true'));
       await expect.poll(atualizacoes).toEqual(['true', null, '2026-09-28']);
       await expect.poll(compromissos).toEqual([null, TREINADOR.id, '2026-09-28']);
       await botao('Só os meus');
 
-      await page.goto(`/treinador/agenda?membro=${OUTRO_MEMBRO.id}`);
+      await page.goto(naSemana(`membro=${OUTRO_MEMBRO.id}`));
       await expect.poll(atualizacoes).toEqual([null, OUTRO_MEMBRO.id, '2026-09-28']);
       await expect.poll(compromissos).toEqual([null, OUTRO_MEMBRO.id, '2026-09-28']);
       await botao('Bruno Equipe');
@@ -723,7 +729,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect.poll(resumo).toEqual([null, null, '2026-01-01']);
       await expect.poll(atualizacoes).toEqual(['false', null, '2026-01-01']);
       // Trocar de visão mantém o filtro no endereço.
-      await page.goto('/treinador/agenda?meus=true');
+      await page.goto(naSemana('meus=true'));
       await escolherVisao(page, 'Ano');
       await expect.poll(() => endereco(page)).toBe('/treinador/agenda?visao=ano&meus=true');
       await expect.poll(resumo).toEqual([null, TREINADOR.id, '2026-01-01']);
@@ -743,8 +749,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       };
       // Sem AGENDA_LER: só as atualizações, também no Ano; o painel só tem a agenda delas.
       const sem = await abrirAgenda(page, estado, { permissoes: ['ATUALIZACAO_LER'] });
-      await page.goto('/treinador/agenda');
-      await expect(page.getByRole('link', { name: /^Abrir atualização de Bruno Exemplo/ })).toBeVisible();
+      await page.goto(naSemana());
+      await expect(page.getByRole('button', { name: /^Abrir atualização de Bruno Exemplo/ })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Criar', exact: true })).toHaveCount(0);
       const onde = await painel(page);
       await expect(onde.getByRole('group', { name: 'Agendas visíveis' }).getByRole('checkbox')).toHaveCount(1);
@@ -752,7 +758,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(onde.getByRole('button', { name: 'Nova agenda', exact: true })).toHaveCount(0);
       await fecharPainel(page);
       await page.goto('/treinador/agenda?visao=ano');
-      await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje, 1 atualização. Abrir o dia', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje, 1 atualização. Ver o dia', exact: true })).toBeVisible();
       expect(sem.pedidos.filter((p) => p.caminho.startsWith('/agenda'))).toEqual([]);
       expect(sem.naoTratadas).toEqual([]);
       expect(sem.errosDaPagina).toEqual([]);
@@ -765,7 +771,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         compromissos: [compromisso('k1', [ANA], HOJE, '09:00')],
       };
       const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado, { permissoes: ['AGENDA_LER', 'ATUALIZACAO_LER'] });
-      await page.goto('/treinador/agenda');
+      await page.goto(naSemana());
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Ana Fictícia, das 9h às 10h', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Criar', exact: true })).toHaveCount(0);
       const onde = await painel(page);
@@ -795,9 +801,9 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const { naoTratadas, errosDaPagina, pedidos } = await abrirAgenda(page, estado);
       await page.goto('/treinador/agenda?visao=ano');
       await expect(page.getByRole('heading', { name: '2026', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje, 1 compromisso, 1 evento, 1 atualização. Abrir o dia', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'quarta-feira, 21 de outubro de 2026, 1 evento. Abrir o dia', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'terça-feira, 20 de outubro de 2026, nada marcado. Abrir o dia', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'segunda-feira, 19 de outubro de 2026, hoje, 1 compromisso, 1 evento, 1 atualização. Ver o dia', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'quarta-feira, 21 de outubro de 2026, 1 evento. Ver o dia', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'terça-feira, 20 de outubro de 2026, nada marcado. Ver o dia', exact: true })).toBeVisible();
 
       // O ano aberto primeiro; os vizinhos (as setas) vêm depois, por trás.
       expect(janelas(pedidos, '/agenda/resumo')[0]).toBe('2026-01-01 a 2026-12-31');
@@ -864,7 +870,7 @@ test.describe('filtros em Folha e preferências (1280 px)', () => {
     await expect.poll(() => page.evaluate((id) => localStorage.getItem(`treinos:${id}:preferencias`) ?? '', TREINADOR.id)).toContain('compromissos');
     const antes = pedidos.length;
     await page.reload();
-    await expect(page.getByRole('link', { name: /^Abrir atualização de Bruno Exemplo/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Abrir atualização de Bruno Exemplo/ })).toBeVisible();
     expect(pedidos.slice(antes).filter((p) => p.caminho === '/agenda/compromissos')).toEqual([]);
   });
 });
@@ -924,7 +930,7 @@ test.describe('filtros da agenda no painel (1280 px)', () => {
     const responsavel = painel.getByRole('radiogroup', { name: 'Responsável' });
     await expect(responsavel.getByRole('radio')).toHaveText(['Toda a equipe', 'Só os meus', 'Bruno Equipe']);
     await expect(responsavel.getByRole('radio', { name: 'Toda a equipe', exact: true })).toBeChecked();
-    // Com o painel aberto os atalhos D/W/M/Y não trocam a visão.
+    // Com o painel aberto os atalhos D/S/M/A não trocam a visão.
     await page.keyboard.press('m');
     expect(endereco(page)).toBe('/treinador/agenda');
     await responsavel.getByRole('radio', { name: 'Bruno Equipe', exact: true }).click();

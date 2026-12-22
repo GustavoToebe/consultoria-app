@@ -18,7 +18,8 @@ import java.util.UUID;
  * do momento (início e nome do responsável, nulo = "a equipe"); nunca a observação, o local nem o nome de outro aluno.
  * Gerado por {@link AgendaService} na mesma transação da mudança, lido e marcado como visto por
  * {@link AvisosDeCompromissoService} e limpo por {@link AvisosDeCompromissoRetencao}; sai com o aluno em
- * {@link AgendaService#apagarDoAluno}. Só {@code visto_em} muda depois de criado (e só pelo repositório, sem sobrescrever).
+ * {@link AgendaService#apagarDoAluno}. Depois de criado só mudam, e só pelo repositório, {@code visto_em} (sem sobrescrever) e
+ * o {@code inicio} do não visto quando a equipe remarca sem avisar.
  */
 @Entity
 @Table(name = "aviso_compromisso")
@@ -42,7 +43,7 @@ public class AvisoCompromisso {
     @Column(nullable = false, updatable = false)
     private TipoAvisoCompromisso tipo;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     private Instant inicio;
 
     @Column(name = "responsavel_nome", updatable = false)

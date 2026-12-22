@@ -9,10 +9,12 @@ import type { ContagensInscricoes } from '../../api/inscricoesTipos';
 import type { AvisosDeNotaNoTreino } from '../../api/avisosDeNota';
 import type { PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../../api/tipos';
 import { alternarAgendaOculta, type RetanguloNaJanela } from '../../dominio/agendaCalendario';
+import type { RascunhoDaCriacao } from '../../dominio/agendaCriacao';
 import { aniversariantesDosProximosDias } from '../../dominio/aniversariosDosAlunos';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
 import { estadoDaFonte, resumoDoInicio, type DestinoDoInicio } from '../../dominio/inicioTreinador';
 import { linhasNasListasDoInicio } from '../../dominio/listasDoInicio';
+import { resumoDaAgenda } from '../../dominio/resumoDaAgendaDoInicio';
 import { botaoDoWhatsApp } from '../../dominio/lembretesDeCobranca';
 import {
   fichaDaCobranca, pendenciaMaisAtrasada, TEXTO_COBRANCA_JA_RESOLVIDA, TEXTO_FALHA_LEMBRETES, TEXTO_FALHA_WHATSAPP,
@@ -80,7 +82,7 @@ import { CartaoSemRegistro } from '../../treinador/painel/CartaoSemRegistro';
 import { telaSemRegistro } from '../../api/semRegistro';
 import { enderecoDoSemRegistro } from '../../dominio/semRegistro';
 import { BlocoDoPainel, CorpoDoBloco } from '../../treinador/painel/BlocoDoPainel';
-import { BotaoCriarNaAgenda, CartaoAgendaDoInicio, FolhaFiltroDaAgenda } from '../../treinador/painel/CartaoAgendaDoInicio';
+import { AcoesDaAgenda, CartaoAgendaDoInicio, FolhaFiltroDaAgenda } from '../../treinador/painel/CartaoAgendaDoInicio';
 import { LinhaDeBlocos } from '../../treinador/painel/FaixaDoPainel';
 import { PrimeirosPassosAberto, PrimeirosPassosConcluidos, type AcaoGuardada } from '../../treinador/painel/BlocoPrimeirosPassos';
 import { BarraDaEdicao } from '../../treinador/painel/edicao/BarraDaEdicao';
@@ -126,7 +128,7 @@ const SEM_ALUNOS_DA_ULTIMA_VEZ = new Set<string>();
  * abrem numa `Folha` e, na tela alta e larga, os primeiros nomes aparecem dentro de quatro blocos (`dominio/listasDoInicio`). As regras moram em `dominio/painelDoInicio.ts` e `dominio/primeirosPassos.ts`.
  */
 export default function InicioTreinador() {
-  const { usuario, perfilEquipe, pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada, marca, offline } = useSessao();
+  const { usuario, perfilEquipe, pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada, contratosHabilitados, marca, offline } = useSessao();
   const { preferencias, preferenciasLidas, escolherPreferencia, fatorTexto } = useTema();
   const unidade = useUnidadeDeCarga();
   const ctx: ContextoDoPainel = useMemo(() => ({ pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada: !!regrasAtencaoHabilitada }),
@@ -205,7 +207,7 @@ export default function InicioTreinador() {
   const recarregarSemRegistro = carregarSemRegistro.recarregar;
   const fonteDoSemRegistro = chaveDoSemRegistro ? fonteDaConsulta(carregarSemRegistro) : FONTE_CARREGANDO;
 
-  // ---- Agenda em lista: consulta própria (compromissos, eventos e aniversariantes de hoje ao fim do mês), só com o bloco na
+  // ---- Agenda: consulta própria (compromissos, eventos e aniversariantes do mês e dos próximos 30 dias), só com o bloco na
   // grade e depois de ler o aparelho (o Todos/Meus e as agendas escondidas moram lá).
   const meusDaAgenda = meusDe('agenda');
   const agendaDoInicio = useAgendaDoInicio({
@@ -216,7 +218,7 @@ export default function InicioTreinador() {
   const fonteDaAgenda: Fonte<unknown> = agendaDoInicio.situacao === 'carregando' ? FONTE_CARREGANDO : { situacao: 'pronta', dados: null };
   const [filtroDaAgenda, setFiltroDaAgenda] = useState(false);
   const [itemAberto, setItemAberto] = useState<{ item: ItemDaAgenda; ancora: RetanguloNaJanela | null } | null>(null);
-  const [editor, setEditor] = useState<{ editar?: ItemDaAgenda } | null>(null);
+  const [editor, setEditor] = useState<{ editar?: ItemDaAgenda; data?: string; copia?: RascunhoDaCriacao } | null>(null);
   const podeCriarNaAgenda = pode('AGENDA_ALTERAR');
   const abrirItemDaAgenda = (item: ItemDaAgenda, origem: HTMLElement | null) => setItemAberto({ item, ancora: ancoraDoToque(origem, larguraDaJanela) });
   // ---- Pendências de cobrança (Próximo passo): consulta própria, só com o Financeiro ligado e as duas permissões da rota.
@@ -398,7 +400,8 @@ export default function InicioTreinador() {
 
   const aoAtualizarBloco = (id: BlocoDoPainelId) => {
     if (id === 'semRegistro') recarregarSemRegistro();
-    return id === 'aniversarios' ? recarregarAniversarios() : id === 'agenda' ? recarregarAgenda() : recarregar(porBloco.get(id) ?? []);
+    if (id === 'agenda') recarregarAgenda();
+    return id === 'aniversarios' ? recarregarAniversarios() : recarregar(porBloco.get(id) ?? []);
   };
   /** Corpo próprio do bloco sem cartões (Aniversários, Agenda e Notas para ver), no tamanho que vale (na edição, o da prévia). */
   const corpoProprio = (id: BlocoDoPainelId, tamanho: TamanhoDoBloco) => {
@@ -410,9 +413,9 @@ export default function InicioTreinador() {
     }
     if (id === 'agenda') {
       return (
-        <CartaoAgendaDoInicio situacao={agendaDoInicio.situacao} agenda={agendaDoInicio.agenda} aviso={agendaDoInicio.aviso}
-          escondidas={agendaDoInicio.escondidas} podeCriar={podeCriarNaAgenda} hoje={hoje} enderecoCompleto={enderecoDoBloco('agenda', meusDaAgenda)}
-          aoCriar={() => setEditor({})} aoAbrirItem={abrirItemDaAgenda} aoTentarDeNovo={recarregarAgenda} />
+        <CartaoAgendaDoInicio agenda={agendaDoInicio} podeCriar={podeCriarNaAgenda} hoje={hoje} meus={meusDaAgenda} enderecoCompleto={enderecoDoBloco('agenda', meusDaAgenda)}
+          resumo={resumoDaAgenda({ fontes: fontesDe(porBloco.get('agenda') ?? []), meus: meusDaAgenda, verContratos: contratosHabilitados && pode('CONTRATO_LER') })}
+          aoCriar={(data) => setEditor({ data })} aoAbrirItem={abrirItemDaAgenda} aoTentarDeNovo={() => aoAtualizarBloco('agenda')} />
       );
     }
     if (id === 'semRegistro') {
@@ -554,9 +557,11 @@ export default function InicioTreinador() {
                     <View key={c.id} testID={`bloco-do-inicio-${c.id}`} style={{ flex: c.colunas, flexBasis: 0, minWidth: 0 }}>
                       <BlocoDoPainel bloco={bloco} style={estilos.bloco}
                         aoAtualizar={() => aoAtualizarBloco(c.id)}
-                        aoAlternarFiltro={c.id === 'agenda' ? () => setFiltroDaAgenda(true)
-                          : () => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, [c.id]: !meusDe(c.id) } } })}
-                        acaoNaFaixa={c.id === 'agenda' && podeCriarNaAgenda ? <BotaoCriarNaAgenda aoTocar={() => setEditor({})} /> : undefined}
+                        aoAlternarFiltro={() => escolherPreferencia({ painelDoInicio: { ...pref, meus: { ...pref.meus, [c.id]: !meusDe(c.id) } } })}
+                        acoes={c.id === 'agenda' ? (
+                          <AcoesDaAgenda podeCriar={podeCriarNaAgenda} abrir={enderecoDoBloco('agenda', meusDaAgenda)} rotuloDoFiltro={bloco.rotuloDoFiltro}
+                            filtrosAtivos={bloco.filtrosAtivos ?? 0} aoCriar={() => setEditor({})} aoFiltrar={() => setFiltroDaAgenda(true)} />
+                        ) : undefined}
                         aoAbrirFolha={(folhaId) => setFolhaAberta({ id: folhaId, meus: bloco.meus })}>
                         {corpoProprio(c.id, tamanhoDoBloco(c.id, painel.tamanhos))}
                       </BlocoDoPainel>
@@ -578,9 +583,9 @@ export default function InicioTreinador() {
           aoAlternar={(chave) => escolherPreferencia({ agendasOcultas: alternarAgendaOculta(agendaDoInicio.ocultas, chave) })} />
         <ItemDaAgendaAberto item={itemAberto?.item ?? null} ancora={itemAberto?.ancora ?? null} hoje={hoje} agendas={agendaDoInicio.pessoais}
           aoFechar={() => setItemAberto(null)}
-          aoEditar={(item) => { setItemAberto(null); setEditor({ editar: item }); }} aoAlterado={recarregarAgenda} />
+          aoEditar={(item) => { setItemAberto(null); setEditor({ editar: item }); }} aoDuplicar={(copia) => { setItemAberto(null); setEditor({ copia }); }} aoAlterado={recarregarAgenda} />
         {editor ? (
-          <EditorDaAgenda visivel aoFechar={() => setEditor(null)} editar={editor.editar}
+          <EditorDaAgenda visivel aoFechar={() => setEditor(null)} editar={editor.editar} inicial={editor.copia ? { rascunho: editor.copia } : { data: editor.data }}
             aoSalvar={() => { setEditor(null); recarregarAgenda(); }} />
         ) : null}
         <PainelConfirmacao visivel={confirmarDispensa} titulo={CONFIRMACAO_DE_DISPENSAR.titulo} mensagem={CONFIRMACAO_DE_DISPENSAR.texto}

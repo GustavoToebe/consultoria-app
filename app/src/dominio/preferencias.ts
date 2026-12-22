@@ -7,6 +7,7 @@ import { BORDA_BLOCO, BORDA_ITEM, CODIGOS_DA_COR_DE_ACAO, contraste, misturar, t
 import { normalizarPassoDoTutorial } from './tutorial';
 import { UNIDADES_DE_CARGA, type UnidadeDeCarga } from './unidadeDeCarga';
 import { normalizarAcademia, normalizarTiposDosExercicios, type Academia, type TipoDeEquipamento } from './cargasPossiveis';
+import { normalizarAparelhos, type Aparelho } from './aparelho';
 import {
   AVISOS_DO_DESCANSO, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_DO_TREINO_FORA_PADRAO as TREINO_FORA, type AvisoDoDescanso, type IntensidadeDaVibracao,
 } from './treinoForaDoApp';
@@ -49,6 +50,9 @@ export interface PdfDietaPreferida {
   /** Só mostra as colunas. A conta da lista usa os fatores mesmo com isto desligado. */
   fatores: boolean;
 }
+
+/** Horas inteiras de Brasília, `inicio` < `fim` (0 a 24): 6 e 22 = das 06:00 às 22:00. */
+export interface HorarioDeTrabalho { inicio: number; fim: number }
 
 export interface Preferencias {
   tema: TemaEscolhido;
@@ -124,6 +128,13 @@ export interface Preferencias {
    */
   agendasOcultas: string[];
   /**
+   * Só treinador: as horas à vista na grade do Dia e da Semana (22/12). Fora delas a grade fica recolhida, e abre quando há
+   * algo marcado (`dominio/agendaPorDia.horasDaGrade`).
+   */
+  horarioDeTrabalho: HorarioDeTrabalho;
+  /** Só treinador: no Mês da Agenda, muitas atualizações no mesmo dia viram uma linha ("11 atualizações"; 22/12). */
+  agruparAtualizacoes: boolean;
+  /**
    * Só treinador, só no menu lateral aberto: grupos recolhidos neste aparelho (D2). Nenhum é o padrão (tudo aberto). Fica
    * depois do "Sair" (a chave `preferencias` inteira sobrevive); quem usa filtra com `gruposRecolhidos` (todo grupo recolhe,
    * o da tela aberta também: D9, 19/11).
@@ -157,6 +168,8 @@ export interface Preferencias {
   academia: Academia | null;
   /** Só aluno: o tipo de equipamento escolhido por exercício da biblioteca (vale mais que a sugestão do campo Equipamento). */
   tipoDeEquipamentoPorExercicio: Record<string, TipoDeEquipamento>;
+  /** Só aluno, só neste aparelho (`dominio/aparelho`): os aparelhos com apelido e a última montagem de cada exercício. */
+  aparelhos: Aparelho[];
 }
 
 /** Teto de itens e de tamanho de cada um em `agendasOcultas` (20 agendas pessoais + 2 fixas cabem com folga). */
@@ -199,6 +212,8 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   lembretesCompromisso: false,
   avisoNoCelular: false,
   agendasOcultas: [],
+  horarioDeTrabalho: { inicio: 6, fim: 22 },
+  agruparAtualizacoes: true,
   gruposRecolhidos: [],
   paineisRecolhidos: [],
   painelDoInicio: PAINEL_DO_INICIO_PADRAO,
@@ -206,6 +221,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   passoDoTutorial: null,
   academia: null,
   tipoDeEquipamentoPorExercicio: {},
+  aparelhos: [],
 };
 
 const TEMAS: readonly TemaEscolhido[] = [
@@ -293,6 +309,8 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     lembretesCompromisso: typeof o.lembretesCompromisso === 'boolean' ? o.lembretesCompromisso : PREFERENCIAS_PADRAO.lembretesCompromisso,
     avisoNoCelular: typeof o.avisoNoCelular === 'boolean' ? o.avisoNoCelular : PREFERENCIAS_PADRAO.avisoNoCelular,
     agendasOcultas: agendasOcultasDe(o.agendasOcultas),
+    horarioDeTrabalho: horarioDeTrabalhoDe(o.horarioDeTrabalho),
+    agruparAtualizacoes: typeof o.agruparAtualizacoes === 'boolean' ? o.agruparAtualizacoes : PREFERENCIAS_PADRAO.agruparAtualizacoes,
     gruposRecolhidos: gruposRecolhidosDe(o.gruposRecolhidos),
     paineisRecolhidos: paineisRecolhidosDe(o.paineisRecolhidos),
     painelDoInicio: painelDoInicioDe(o.painelDoInicio, o.diasAniversario),
@@ -300,7 +318,15 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     passoDoTutorial: normalizarPassoDoTutorial(o.passoDoTutorial),
     academia: normalizarAcademia(o.academia),
     tipoDeEquipamentoPorExercicio: normalizarTiposDosExercicios(o.tipoDeEquipamentoPorExercicio),
+    aparelhos: normalizarAparelhos(o.aparelhos),
   };
+}
+
+/** Horas inteiras de 0 a 24, com o fim depois do início; o resto volta ao padrão. */
+function horarioDeTrabalhoDe(valor: unknown): HorarioDeTrabalho {
+  const { inicio, fim } = (valor && typeof valor === 'object' ? valor : {}) as Record<string, unknown>;
+  const hora = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 24;
+  return hora(inicio) && hora(fim) && inicio < fim ? { inicio, fim } : { ...PREFERENCIAS_PADRAO.horarioDeTrabalho };
 }
 
 /**

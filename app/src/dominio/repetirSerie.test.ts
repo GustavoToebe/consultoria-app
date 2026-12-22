@@ -34,9 +34,9 @@ describe('repetir a série anterior', () => {
   });
 
   it('mostra os valores no rótulo e some sem nada registrado', () => {
-    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 6 }, false)).toEqual({ carga: 40, repeticoes: 6, placas: null, pesoDaPlacaKg: null, cargaExtra: null, rotulo: 'Repetir 40 kg × 6' });
+    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 6 }, false)).toEqual({ carga: 40, repeticoes: 6, placas: null, pesoDaPlacaKg: null, cargaExtra: null, montagem: null, rotulo: 'Repetir 40 kg × 6' });
     expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 42.5, repeticoes: null }, false)?.rotulo).toBe('Repetir 42,5 kg');
-    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 12 }, true)).toEqual({ carga: null, repeticoes: 12, placas: null, pesoDaPlacaKg: null, cargaExtra: null, rotulo: 'Repetir 12 reps' });
+    expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 12 }, true)).toEqual({ carga: null, repeticoes: 12, placas: null, pesoDaPlacaKg: null, cargaExtra: null, montagem: null, rotulo: 'Repetir 12 reps' });
     expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: null, repeticoes: null }, false)).toBeNull();
     expect(repeticaoDaAnterior(fs(85), ws, { carga: 40, repeticoes: 3 }, false)).toBeNull();
     expect(repeticaoDaAnterior(undefined, ws, { carga: 40, repeticoes: 3 }, false)).toBeNull();
@@ -45,9 +45,9 @@ describe('repetir a série anterior', () => {
   it('em placas repete as placas e o peso da anterior; com o exercício em kg, só os kg', () => {
     const anterior = { carga: 37.5, repeticoes: 8, placas: 5, pesoDaPlacaKg: 7.5 };
     expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, anterior, false, 'kg', true))
-      .toEqual({ carga: 37.5, repeticoes: 8, placas: 5, pesoDaPlacaKg: 7.5, cargaExtra: null, rotulo: 'Repetir 5 placas × 8' });
+      .toEqual({ carga: 37.5, repeticoes: 8, placas: 5, pesoDaPlacaKg: 7.5, cargaExtra: null, montagem: null, rotulo: 'Repetir 5 placas × 8' });
     expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, anterior, false, 'kg', false))
-      .toEqual({ carga: 37.5, repeticoes: 8, placas: null, pesoDaPlacaKg: null, cargaExtra: null, rotulo: 'Repetir 37,5 kg × 8' });
+      .toEqual({ carga: 37.5, repeticoes: 8, placas: null, pesoDaPlacaKg: null, cargaExtra: null, montagem: null, rotulo: 'Repetir 37,5 kg × 8' });
     // Anterior em kg com o exercício já em placas: repete os kg (a série guarda o que foi).
     expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 6 }, false, 'kg', true)?.placas).toBeNull();
   });
@@ -57,7 +57,7 @@ describe('repetir com carga extra', () => {
   const extra = { base: { valor: 230, unidade: 'lb' as const }, adicional: { valor: 2.5, unidade: 'kg' as const } };
   it('repete a montagem e mostra como foi digitada', () => {
     const r = repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 106.83, repeticoes: 6, cargaExtra: extra }, false);
-    expect(r).toEqual({ carga: 106.83, repeticoes: 6, placas: null, pesoDaPlacaKg: null, cargaExtra: extra, rotulo: 'Repetir 230 lb + 2,5 kg × 6' });
+    expect(r).toEqual({ carga: 106.83, repeticoes: 6, placas: null, pesoDaPlacaKg: null, cargaExtra: extra, montagem: null, rotulo: 'Repetir 230 lb + 2,5 kg × 6' });
   });
   it('soma que não bate com a carga fica só a carga', () => {
     expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 100, repeticoes: 6, cargaExtra: extra }, false)?.cargaExtra).toBeNull();

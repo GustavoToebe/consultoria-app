@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Refeicao } from '../../api/tipos';
 import { algumValorParcial, descricaoDoTotalDoDia, type ItemSemValor, linksDoAviso, textoItensSemValor, totalDoDia } from '../../dominio/dieta';
+import { inteiroComMilhar } from '../../dominio/formatos';
 import { colunasDaGradeDeIndicadores, VAO_DA_GRADE } from '../../dominio/gradeDeIndicadores';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, PALETA_DA_FIBRA } from '../../tema/tokens';
@@ -85,7 +86,7 @@ export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao, aoIrA
           <View role="list" onLayout={aoMedir} testID="cartoes-do-total">
             <GradeDeIndicadores minimo={MINIMO_DO_CARTAO}>
               <Ladrilho rotulo="Calorias" valor={t.kcal} unidade="kcal" nota={nota('kcal')} grande={umaLinha}
-                acessivel={`Calorias: ${t.kcal === null ? kcalNaTela(t.kcal) : `${kcalNaTela(t.kcal)} kcal`}${lido('kcal')}`} />
+                acessivel={`Calorias: ${t.kcal === null ? kcalNaTela(t.kcal) : `${inteiroComMilhar(Math.round(t.kcal))} kcal`}${lido('kcal')}`} />
               {MACROS.map((m) => (
                 <Ladrilho key={m.chave} rotulo={m.nome} valor={t[m.chave]} unidade="g" cor={m.cor} nota={nota(m.chave)} grande={umaLinha}
                   acessivel={`${m.nome}: ${gramasNaTela(t[m.chave])}${lido(m.chave)}`} />
@@ -140,8 +141,9 @@ const comTitulo = (texto: string) => (el: View | null) => {
   if (Platform.OS === 'web' && el && 'setAttribute' in el && typeof el.setAttribute === 'function') el.setAttribute('title', texto);
 };
 
-/** O número do cartão sem a unidade ("30,0", "2010"); "—" sem valor, e aí a unidade não aparece. */
-const numeroDoLadrilho = (v: number | null, unidade: 'g' | 'kcal') => (unidade === 'kcal' ? kcalNaTela(v) : gramasNaTela(v).replace(/ g$/, ''));
+/** O número do cartão sem a unidade ("30,0", "2.010"); "—" sem valor, e aí a unidade não aparece. `inteiro`: gramas sem casa. */
+const numeroDoLadrilho = (v: number | null, unidade: 'g' | 'kcal', inteiro: boolean) =>
+  (v !== null && (unidade === 'kcal' || inteiro) ? inteiroComMilhar(Math.round(v)) : gramasNaTela(v).replace(/ g$/, ''));
 
 /**
  * Um cartão do total: rótulo pequeno com a marca da cor em cima, o número grande embaixo e a nota "parcial". Com `cor`, o
@@ -149,8 +151,8 @@ const numeroDoLadrilho = (v: number | null, unidade: 'g' | 'kcal') => (unidade =
  * (número de 30, o `destaque` dos indicadores); senão 22. `flexGrow`: a célula da grade estica e todos da linha ficam com a
  * mesma altura.
  */
-export function Ladrilho({ rotulo, valor, unidade, acessivel, cor, nota, grande }: {
-  rotulo: string; valor: number | null; unidade: 'g' | 'kcal'; acessivel: string; cor?: CorDoMacro; nota?: string; grande: boolean;
+export function Ladrilho({ rotulo, valor, unidade, acessivel, cor, nota, grande, inteiro = false }: {
+  rotulo: string; valor: number | null; unidade: 'g' | 'kcal'; acessivel: string; cor?: CorDoMacro; nota?: string; grande: boolean; inteiro?: boolean;
 }) {
   const { cores, identificacao, variante } = useTema();
   const tinta = !cor ? undefined : cor === 'FIBRA' ? (identificacao ? PALETA_DA_FIBRA[variante] : undefined) : identificacao?.[cor]?.cor;
@@ -163,7 +165,7 @@ export function Ladrilho({ rotulo, valor, unidade, acessivel, cor, nota, grande 
         <Texto variante="rotulo" cor="suave" numberOfLines={1} style={estilos.flexivel}>{rotulo}</Texto>
       </View>
       <View style={estilos.linhaDoValor} aria-hidden>
-        <Texto numerico style={grande ? estilos.numeroGrande : estilos.numero}>{numeroDoLadrilho(valor, unidade)}</Texto>
+        <Texto numerico style={grande ? estilos.numeroGrande : estilos.numero}>{numeroDoLadrilho(valor, unidade, inteiro)}</Texto>
         {valor === null ? null : <Texto variante="pequeno" cor="suave">{unidade}</Texto>}
       </View>
       {nota ? <Texto variante="pequeno" cor="suave" aria-hidden>{nota}</Texto> : null}

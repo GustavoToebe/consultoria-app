@@ -58,6 +58,7 @@ function rotasDasTags(e: Estado, extra: RespostasApi = {}): RespostasApi {
       e.doAluno = ids.map((id) => e.consultoria.find((t) => t.id === id)!).map(({ id, nome, cor }) => ({ id, nome, cor }));
       return json(r, e.doAluno);
     },
+    [`PUT /alunos/${ALUNO_ID}`]: (p, r) => json(r, { ...FICHA, ...(p.corpo as object), versao: 2 }),
     'PUT /tags-de-alunos/{id}': (p, r) => {
       const id = p.caminho.split('/').at(-1)!;
       const c = p.corpo as { nome: string; cor: TagDeAluno['cor']; versao: number };
@@ -118,7 +119,7 @@ async function editar(page: Page) {
 
 for (const largura of [1280, 390]) {
   test.describe(`${largura} px`, () => {
-    test('Dados do aluno: chips na leitura; na edição sugere, cria ao digitar e remove pelo botão', async ({ page }) => {
+    test('Dados do aluno: chips na leitura; na edição sugere, cria ao digitar e remove pelo botão, e só o Salvar grava (21/12)', async ({ page }) => {
       const e: Estado = { consultoria: [...CONSULTORIA], doAluno: [ONLINE] };
       const { pedidos, errosDaPagina } = await preparar(page, { largura, rotas: rotasDasTags(e) });
       await abrirFicha(page);
@@ -146,15 +147,12 @@ for (const largura of [1280, 390]) {
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');
       await expect(page.getByRole('button', { name: 'Remover tag Presencial' })).toBeVisible();
-      expect(pedidos.filter((p) => p.metodo === 'PUT').at(-1)!.corpo).toEqual({ tagIds: [ONLINE.id, PRESENCIAL.id] });
 
       // Digitar um nome novo: "Criar tag" e o Enter cria com a primeira cor livre (Ciano, Roxo, Rosa e Azul em uso: Cinza) e põe no aluno.
       await campo(page).fill('Manhã');
       await expect(sugestoes(page).getByRole('option', { name: 'Criar tag “Manhã”' })).toBeVisible();
       await campo(page).press('Enter');
       await expect(page.getByRole('button', { name: 'Remover tag Manhã' })).toBeVisible();
-      expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/tags-de-alunos')!.corpo).toEqual({ nome: 'Manhã', cor: '#6B7280' });
-      expect((pedidos.filter((p) => p.metodo === 'PUT').at(-1)!.corpo as { tagIds: string[] }).tagIds).toHaveLength(3);
       await expect(campo(page)).toHaveValue('');
 
       // O nome de uma tag que já existe (sem acento e caixa) usa a existente, sem criar outra.
@@ -162,15 +160,13 @@ for (const largura of [1280, 390]) {
       await expect(sugestoes(page).getByRole('option')).toHaveText(['Avançado']);
       await campo(page).press('Enter');
       await expect(page.getByRole('button', { name: 'Remover tag Avançado' })).toBeVisible();
-      expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/tags-de-alunos')).toHaveLength(1);
 
-      // Remover pelo botão (alvo de 44 px): espera a resposta, sem otimismo.
+      // Remover pelo botão (alvo de 44 px).
       const remover = page.getByRole('button', { name: 'Remover tag Online' });
       const alvo = (await remover.boundingBox())!;
       expect([Math.round(alvo.width), Math.round(alvo.height)]).toEqual([44, 44]);
       await remover.click();
       await expect(remover).toHaveCount(0);
-      expect(e.doAluno.map((t) => t.nome)).toEqual(['Presencial', 'Manhã', 'Avançado']);
 
       // Esc fecha só a lista.
       await campo(page).click();
@@ -178,14 +174,23 @@ for (const largura of [1280, 390]) {
       await page.keyboard.press('Escape');
       await expect(sugestoes(page)).toHaveCount(0);
       await expect(campo(page)).toBeVisible();
+
+      // Nada foi gravado até aqui; o Salvar cria a tag nova (uma só) e troca as do aluno de uma vez.
+      expect(pedidos.filter((p) => p.metodo !== 'GET' && /tags/.test(p.caminho))).toHaveLength(0);
+      await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+      await expect(linhaDasTags(page)).toHaveAttribute('aria-label', 'Tags: Presencial, Manhã, Avançado');
+      expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/tags-de-alunos').map((p) => p.corpo)).toEqual([{ nome: 'Manhã', cor: '#6B7280' }]);
+      expect(pedidos.filter((p) => p.metodo === 'PUT' && p.caminho.endsWith('/tags'))).toHaveLength(1);
+      expect(e.doAluno.map((t) => t.nome)).toEqual(['Presencial', 'Manhã', 'Avançado']);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('Dados do aluno: 409 de nome em uso recarrega a lista e usa a tag existente; limite de 10 trava o campo', async ({ page }) => {
+    test('Dados do aluno: 409 de nome em uso no Salvar usa a tag que já existe; limite de 10 tira o campo', async ({ page }) => {
       // Outra pessoa criou "Noite" agora: o POST dá 409 e a lista nova já a traz.
       const noite = daConsultoria(tag(9, 'Noite', '#00799E'), 1);
-      const e: Estado = { consultoria: [...CONSULTORIA], doAluno: [ONLINE] };
+      const oito = Array.from({ length: 8 }, (_, i) => daConsultoria(tag(20 + i, `Grupo ${i + 1}`), 1));
+      const e: Estado = { consultoria: [...CONSULTORIA, ...oito], doAluno: [ONLINE] };
       let listas = 0;
       const { pedidos } = await preparar(page, {
         largura, tema: 'ESCURO',
@@ -198,13 +203,10 @@ for (const largura of [1280, 390]) {
       await editar(page);
       await campo(page).fill('noite');
       await campo(page).press('Enter');
-      await expect(page.getByRole('button', { name: 'Remover tag Noite' })).toBeVisible();
-      expect(pedidos.filter((p) => p.metodo === 'PUT').at(-1)!.corpo).toEqual({ tagIds: [ONLINE.id, noite.id] });
+      await expect(page.getByRole('button', { name: 'Remover tag noite' })).toBeVisible();
 
-      // Dez tags: o campo trava com a mensagem e as sugestões somem.
-      const dez = Array.from({ length: 8 }, (_, i) => daConsultoria(tag(20 + i, `Grupo ${i + 1}`), 1));
-      e.consultoria = [...e.consultoria, ...dez];
-      for (const t of dez) {
+      // Dez tags: o campo sai com a mensagem e as sugestões somem.
+      for (const t of oito) {
         await campo(page).fill(t.nome);
         await campo(page).press('Enter');
         await expect(page.getByRole('button', { name: `Remover tag ${t.nome}` })).toBeVisible();
@@ -215,6 +217,9 @@ for (const largura of [1280, 390]) {
       await capturar(page, `ficha-limite-${largura}-escuro`);
       await page.getByRole('button', { name: 'Remover tag Grupo 8' }).click();
       await expect(campo(page)).toBeVisible();
+      await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+      await expect(linhaDasTags(page)).toHaveAttribute('aria-label', /^Tags: Online, Noite, Grupo 1/);
+      expect(pedidos.filter((p) => p.metodo === 'PUT' && p.caminho.endsWith('/tags')).map((p) => p.corpo)).toEqual([{ tagIds: [ONLINE.id, noite.id, ...oito.slice(0, 7).map((t) => t.id)] }]);
     });
 
     test('sem ALUNO_ALTERAR: chips só de leitura, nenhum campo e nenhuma busca da lista; sem tags, a linha some', async ({ page }) => {

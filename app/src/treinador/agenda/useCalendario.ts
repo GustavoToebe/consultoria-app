@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { AgendaPessoal, SituacaoCompromisso } from '../../api/agendaTipos';
+import type { AgendaPessoal, Compromisso, DiaDoResumo, OcorrenciaDeEvento, SituacaoCompromisso } from '../../api/agendaTipos';
 import type { AtualizacaoDaLista } from '../../api/tipos';
 import {
   listarAgendasPessoais, listarAtualizacoes, listarCompromissos, listarEventos, painelTreinador, responsaveisEquipe, resumoDaAgenda,
@@ -8,10 +8,10 @@ import {
 import { resumoDeAtrasadas } from '../../dominio/agenda';
 import {
   AGENDA_ATUALIZACOES, AGENDA_COMPROMISSOS, type AgendaDoPainel, agendasDoPainel, agendasOcultasValidas, agendasParaBuscar,
-  atualizacoesSemData, contagemDoAno, type ContagemDoDia, itensDoPeriodo, type ItemDoCalendario, janelaDaBusca, janelasVizinhas, mesclarItens,
+  atualizacoesDaBusca, atualizacoesSemData, contagemDoAno, contagemPorDia, type ContagemDoDia, itensDoPeriodo, type ItemDoCalendario, janelaDaBusca, janelasVizinhas, mesclarItens,
   periodoDoCalendario, type PeriodoDoCalendario, type VisaoDoCalendario,
 } from '../../dominio/agendaCalendario';
-import { envelhecerDaSessao, esquecerDaSessao, preCarregar, useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { buscarDaSessao, envelhecerDaSessao, esquecerDaSessao, lerNaVersao, preCarregar, useCarregarDaSessao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
 import { useCarregar } from '../../ui/useCarregar';
 
 /** As chaves da Agenda no cache da sessão (só em memória, limpo ao sair da conta). */
@@ -24,6 +24,25 @@ type Consulta = readonly [chave: string, buscar: () => Promise<unknown>];
 /** Os dados da chave pedida agora; os de outra chave (o recorte anterior) não contam. */
 function doRecorte<T>(chave: string | null, carga: { dados: T | undefined; dadosDeOutraChave: boolean }): T | undefined {
   return chave !== null && !carga.dadosDeOutraChave ? carga.dados : undefined;
+}
+
+type FontesDoPeriodo = { compromissos: Compromisso[]; eventos: OcorrenciaDeEvento[]; atualizacoes: AtualizacaoDaLista[] };
+
+/** Um período qualquer das três fontes, com os filtros e as agendas da tela (as páginas da Lista e a busca). */
+export interface ConsultaDeItens {
+  /** O recorte pedido; a resposta de outro nunca aparece como se fosse dele. */
+  recorte: string;
+  /** Sobe a cada mudança gravada: a consulta aberta é refeita sem sumir da tela. */
+  mudancas: number;
+  buscar: () => Promise<FontesDoPeriodo>;
+  juntar: (fontes: FontesDoPeriodo) => ItemDoCalendario[];
+}
+
+export function useItensDaConsulta(consulta: ConsultaDeItens | null) {
+  const { recorte = null, mudancas = 0 } = consulta ?? {};
+  const carga = useCarregar(recorte === null ? null : `${recorte}#${mudancas}`, async () => ({ recorte, fontes: await consulta?.buscar() }));
+  const fontes = carga.dados?.recorte === recorte ? carga.dados?.fontes : undefined;
+  return { itens: fontes && consulta ? consulta.juntar(fontes) : undefined, erro: carga.erro, recarregar: carga.recarregar };
 }
 
 /** Lista vazia estável (a fonte que a pessoa não pode ver ou escondeu), para o `useMemo` não refazer a conta à toa. */
@@ -52,6 +71,10 @@ export interface FiltrosDoCalendario {
   usuarioId: string | null;
   /** A preferência `agendasOcultas` como está gravada (pode ter id de agenda apagada). */
   ocultasGravadas: readonly string[];
+  /** Ano: o dia tocado, para o resumo dele. Só aí os itens do mês dele são pedidos (abrir o Ano não baixa listas). */
+  diaDoAno?: string | null;
+  /** O mês folheado no mini calendário (`AAAA-MM-DD`): o ano dele também fica carregado, para os pontinhos. */
+  mesDoMini?: string | null;
   /** A leitura das preferências terminou: antes disso `ocultasGravadas` é o padrão e nada que dependa dele é pedido. */
   preferenciasLidas: boolean;
 }
@@ -70,6 +93,8 @@ export interface ErroDaFonte {
  * Sem piscar (21/12): Dia, Semana e Mês usam a mesma janela, a grade do mês (`janelaDaBusca`), guardada no cache da sessão
  * (só em memória); trocar entre elas não busca nada. Com a tela pronta, a janela anterior, a próxima e o ano ficam
  * carregados, para as setas e o Ano serem imediatos. O guardado que venceu aparece e é revalidado por trás.
+ *
+ * Os pontinhos do mini calendário (22/12) saem do que já está carregado (a janela aberta e o ano), sem pedido próprio.
  */
 export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCalendario) {
   const ano = f.visao === 'ano';
@@ -112,12 +137,14 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   // Ano: o resumo por dia (compromissos e eventos, só contagens). Com a leitura das agendas falhando, vai sem os eventos.
   const buscaResumo = lidas && permissoes.agenda && (agendasLidas || !!agendas.erro);
 
-  const [chaveC, buscarC] = compromissosDe(janela);
-  const [chaveE, buscarE] = eventosDe(janela);
+  // No Ano, compromissos e eventos só com um dia tocado, e os do mês dele (a mesma janela das outras visões).
+  const janelaDosItens = !ano ? janela : f.diaDoAno ? janelaDaBusca('mes', f.diaDoAno) : null;
+  const [chaveC, buscarC] = compromissosDe(janelaDosItens ?? janela);
+  const [chaveE, buscarE] = eventosDe(janelaDosItens ?? janela);
   const [chaveA, buscarA] = atualizacoesDe(janela);
   const [chaveR, buscarR] = resumoDe(janela);
-  const chaveCompromissos = buscaCompromissos && !ano ? chaveC : null;
-  const chaveEventos = buscaEventos && !ano ? chaveE : null;
+  const chaveCompromissos = buscaCompromissos && janelaDosItens ? chaveC : null;
+  const chaveEventos = buscaEventos && janelaDosItens ? chaveE : null;
   const chaveAtualizacoes = buscaAtualizacoes ? chaveA : null;
   const chaveResumo = buscaResumo && ano ? chaveR : null;
   const compromissos = useCarregarDaSessao(chaveCompromissos, buscarC);
@@ -129,19 +156,33 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const painel = useCarregar(permissoes.atualizacoes && permissoes.painel && !f.membro ? `agenda-painel:${f.meus}` : null, () => painelTreinador(f.meus));
 
   // Só os dados da chave atual: enquanto o novo recorte chega, nada do anterior aparece como se fosse dele.
-  const listaCompromissos = !lidas ? undefined : !verCompromissos || ano ? NADA : doRecorte(chaveCompromissos, compromissos);
+  const comItens = janelaDosItens !== null;
+  const listaCompromissos = !lidas ? undefined : !verCompromissos || !comItens ? NADA : doRecorte(chaveCompromissos, compromissos);
   const listaAtualizacoes: AtualizacaoDaLista[] | undefined = !lidas ? undefined : !verAtualizacoes ? NADA : doRecorte(chaveAtualizacoes, atualizacoes);
-  const listaEventos = !permissoes.agenda || ano ? NADA : !lidas ? undefined
+  const listaEventos = !permissoes.agenda || !comItens ? NADA : !lidas ? undefined
     : agendas.erro || (agendasLidas && escolha.semEventos) ? NADA : doRecorte(chaveEventos, eventos);
   const diasDoResumo = !permissoes.agenda ? NADA : doRecorte(chaveResumo, resumo);
 
   // A janela buscada é maior que o Dia e a Semana: a tela recebe só o que toca o período aberto.
-  const itens: ItemDoCalendario[] | undefined = useMemo(() => (listaCompromissos && listaEventos && listaAtualizacoes
-    ? itensDoPeriodo(mesclarItens({ compromissos: listaCompromissos, eventos: listaEventos, atualizacoes: listaAtualizacoes, agendas: pessoais ?? [], ocultas }), de, ate)
-    : undefined), [listaCompromissos, listaEventos, listaAtualizacoes, pessoais, ocultas, de, ate]);
+  const daJanela: ItemDoCalendario[] | undefined = useMemo(() => (listaCompromissos && listaEventos && listaAtualizacoes
+    ? mesclarItens({ compromissos: listaCompromissos, eventos: listaEventos, atualizacoes: listaAtualizacoes, agendas: pessoais ?? [], ocultas })
+    : undefined), [listaCompromissos, listaEventos, listaAtualizacoes, pessoais, ocultas]);
+  const itens = useMemo(() => (daJanela ? itensDoPeriodo(daJanela, de, ate) : undefined), [daJanela, de, ate]);
   const semData = useMemo(() => (listaAtualizacoes ? atualizacoesSemData(listaAtualizacoes) : NADA), [listaAtualizacoes]);
   const contagem: Map<string, ContagemDoDia> | undefined = ano && diasDoResumo && listaAtualizacoes
     ? contagemDoAno(diasDoResumo, listaAtualizacoes, { ocultas, semEventos: escolha.semEventos }) : undefined;
+
+  // Pontinhos do mini calendário: os dias da janela aberta e, já carregado por trás, o ano da data (e o do mês folheado).
+  const versao = useVersaoDaSessao();
+  const anosDoMini = [...new Set([f.data, f.mesDoMini ?? f.data].map((d) => d.slice(0, 4)))].map((a) => janelaDaBusca('ano', `${a}-01-01`));
+  const diasComItem = new Set([
+    ...(daJanela ? contagemPorDia(daJanela).keys() : []),
+    ...anosDoMini.flatMap((j) => {
+      const dias = buscaResumo ? lerNaVersao<DiaDoResumo[]>(resumoDe(j)[0], versao) : undefined;
+      const atualizacoesDoAno = buscaAtualizacoes ? lerNaVersao<AtualizacaoDaLista[]>(atualizacoesDe(j)[0], versao) : undefined;
+      return [...contagemDoAno(dias ?? [], atualizacoesDoAno ?? [], { ocultas, semEventos: escolha.semEventos }).keys()];
+    }),
+  ]);
 
   const painelDeAgendas: AgendaDoPainel[] = useMemo(() => agendasDoPainel(pessoais ?? [], ocultas,
     { compromissos: permissoes.agenda, atualizacoes: permissoes.atualizacoes }), [pessoais, ocultas, permissoes.agenda, permissoes.atualizacoes]);
@@ -153,12 +194,15 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
     atualizacoes.erro ? { chave: 'atualizacoes', erro: atualizacoes.erro, tentarDeNovo: atualizacoes.recarregar } : null,
     resumo.erro ? { chave: 'resumo', erro: resumo.erro, tentarDeNovo: resumo.recarregar } : null,
   ];
-  const erros = possiveis.filter((e): e is ErroDaFonte => e !== null);
+  const todosOsErros = possiveis.filter((e): e is ErroDaFonte => e !== null);
+  // No Ano, a falha dos itens do dia tocado aparece no resumo dele, não em cima do calendário.
+  const errosDoDia = ano ? todosOsErros.filter((e) => e.chave === 'compromissos' || e.chave === 'eventos') : [];
+  const erros = todosOsErros.filter((e) => !errosDoDia.includes(e));
 
   const pronto = ano ? contagem !== undefined : itens !== undefined;
   // Com erro numa fonte, o que chegou das outras ainda aparece (a fonte que falhou fica vazia, com a mensagem acima).
   const comFalha = erros.length > 0;
-  const itensMostrados = itens ?? (comFalha ? itensDoPeriodo(mesclarItens({
+  const itensMostrados = itens ?? (comFalha || errosDoDia.length ? itensDoPeriodo(mesclarItens({
     compromissos: listaCompromissos ?? [], eventos: listaEventos ?? [], atualizacoes: listaAtualizacoes ?? [], agendas: pessoais ?? [], ocultas,
   }), de, ate) : undefined);
   const contagemMostrada = contagem ?? (ano && comFalha ? contagemDoAno(diasDoResumo ?? [], listaAtualizacoes ?? [], { ocultas, semEventos: escolha.semEventos }) : undefined);
@@ -169,7 +213,7 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
       ...(ano ? (buscaResumo ? [resumoDe(j)] : []) : [...(buscaCompromissos ? [compromissosDe(j)] : []), ...(buscaEventos ? [eventosDe(j)] : [])]),
       ...(buscaAtualizacoes ? [atualizacoesDe(j)] : []),
     ]),
-    ...(ano ? [] : [janelaDaBusca('ano', f.data)].flatMap((j) => [...(buscaResumo ? [resumoDe(j)] : []), ...(buscaAtualizacoes ? [atualizacoesDe(j)] : [])])),
+    ...anosDoMini.filter((j) => !ano || j.de !== janela.de).flatMap((j) => [...(buscaResumo ? [resumoDe(j)] : []), ...(buscaAtualizacoes ? [atualizacoesDe(j)] : [])]),
   ];
   const vizinhasAtuais = useRef(vizinhas);
   useEffect(() => { vizinhasAtuais.current = vizinhas; });
@@ -177,6 +221,26 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const chavesVizinhas = vizinhas.map(([chave]) => chave).join('|');
   const calmo = pronto && !comFalha;
   useEffect(() => { if (calmo) carregarVizinhas(); }, [calmo, chavesVizinhas, carregarVizinhas]);
+
+  // As páginas da Lista vêm das mesmas janelas do mês (já carregadas por trás); a busca vai à API com o texto, sem guardar.
+  const [mudancas, setMudancas] = useState(0);
+  const consultaDeItens = (periodo: PeriodoDoCalendario, busca = ''): ConsultaDeItens | null => {
+    if (!lidas || (permissoes.agenda && !agendasLidas && !agendas.erro)) return null;
+    const j = busca ? periodo : janelaDaBusca('mes', periodo.de);
+    const [c, e, a] = [compromissosDe(j), eventosDe(j), atualizacoesDe(j)];
+    return {
+      recorte: [buscaCompromissos && c[0], buscaEventos && e[0], buscaAtualizacoes && a[0], periodo.de, periodo.ate, busca].join('|'), mudancas,
+      buscar: async () => {
+        const [compromissosDoPeriodo, eventosDoPeriodo, atualizacoesDoPeriodo] = await Promise.all([
+          !buscaCompromissos ? [] : busca ? listarCompromissos({ ...j, responsavel, situacoes: f.situacoes, busca }) : buscarDaSessao(...c),
+          !buscaEventos ? [] : busca ? listarEventos({ ...j, agendas: escolha.ids, busca }) : buscarDaSessao(...e),
+          buscaAtualizacoes ? buscarDaSessao(...a) : [],
+        ]);
+        return { compromissos: compromissosDoPeriodo, eventos: eventosDoPeriodo, atualizacoes: busca ? atualizacoesDaBusca(atualizacoesDoPeriodo, busca) : atualizacoesDoPeriodo };
+      },
+      juntar: (fontes) => itensDoPeriodo(mesclarItens({ ...fontes, agendas: pessoais ?? [], ocultas }), periodo.de, periodo.ate),
+    };
+  };
 
   const { recarregar: recAgendas } = agendas;
   const { recarregar: recCompromissos } = compromissos;
@@ -189,6 +253,7 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const recarregarFontes = useCallback((fontes: readonly string[], recarregar: readonly (() => void)[]) => {
     fontes.forEach((fonte) => esquecerDaSessao(`${CACHE}${fonte}:`));
     recarregar.forEach((r) => r());
+    setMudancas((n) => n + 1);
     carregarVizinhas();
   }, [carregarVizinhas]);
   const recarregarCompromissos = useCallback(() => recarregarFontes(['c', 'r'], [recCompromissos, recResumo]), [recarregarFontes, recCompromissos, recResumo]);
@@ -200,6 +265,13 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   return {
     de, ate, responsavel, pronto,
     itens: itensMostrados,
+    /** Os itens da janela inteira (a grade do mês), para achar o próximo horário livre. */
+    daJanela: daJanela ?? NADA,
+    consultaDeItens,
+    /** Os dias com algo marcado, para os pontinhos do mini calendário. */
+    diasComItem,
+    /** Ano: as falhas dos itens do dia tocado (`diaDoAno`). */
+    errosDoDia,
     semData,
     contagem: contagemMostrada,
     compromissosCarregados: listaCompromissos ?? NADA,

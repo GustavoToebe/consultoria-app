@@ -1,138 +1,262 @@
 import { router, type Href } from 'expo-router';
-import { Plus, RefreshCw, TriangleAlert } from 'lucide-react-native';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { ArrowRight, Banknote, ClipboardCheck, FileSignature, Funnel, type LucideIcon, Plus, RefreshCw, SquareArrowOutUpRight, TriangleAlert } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { AgendaPessoal } from '../../api/agendaTipos';
 import type { AgendaDoPainel } from '../../dominio/agendaCalendario';
 import {
-  type AgendaDoInicio, type DiaDaAgendaDoInicio, FRASE_HOJE_VAZIO, fraseDaAgendaVazia, type ItemDaAgendaDoInicio, textoDoFimDaAgenda,
+  diaDaAgenda, type DiaDaAgendaDoInicio, type DiaDoMesDaAgenda, enderecoDoDiaNaAgenda, FRASE_DIA_VAZIO, FRASE_NADA_MARCADO, type ItemDaAgendaDoInicio,
+  mesDaAgenda, proximosDaAgenda,
 } from '../../dominio/agendaDoInicio';
+import { somarDias } from '../../dominio/formatos';
+import { outroMes, tituloDoMes } from '../../dominio/mapaDeTreinos';
+import type { LinhaDoResumo } from '../../dominio/resumoDaAgendaDoInicio';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, misturar, RAIO_CONTROLE } from '../../tema/tokens';
-import { BlocoDaAgenda, type ItemDaAgenda, itemDeAniversario } from '../agenda/itemDaAgenda';
+import { ALVO_TOQUE, espaco, RAIO_CONTROLE } from '../../tema/tokens';
+import { BlocoDaAgenda, type ItemDaAgenda, itemDeAniversario, MarcadorDaAgenda, useCorDaAgenda } from '../agenda/itemDaAgenda';
 import { PainelDeAgendas } from '../agenda/PainelDeAgendas';
 import { Botao } from '../../ui/Botao';
 import { Escolha } from '../../ui/Escolha';
 import { Alerta } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
+import { IconeBotao } from '../../ui/IconeBotao';
+import { DiaDaGrade, MesEmGrade } from '../../ui/MesEmGrade';
+import { propsDeLink } from '../../ui/propsDeLink';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import type { AgendaDoInicio } from './useAgendaDoInicio';
 
-export const ROTULO_DE_CRIAR = 'Marcar na agenda';
+/** Até onde o calendário anda (os mesmos anos da tela Agenda). */
+const LIMITES = { primeiro: '2000-01', ultimo: '2100-12' };
+
+interface Props {
+  hoje: string;
+  agenda: AgendaDoInicio;
+  /** As contagens de prazos (`dominio/resumoDaAgendaDoInicio`). */
+  resumo: { linhas: readonly LinhaDoResumo[]; falhou: boolean };
+  /** `AGENDA_ALTERAR`: o "Marcar neste dia". */
+  podeCriar: boolean;
+  /** Só os meus compromissos: segue nos links para a Agenda. */
+  meus: boolean;
+  enderecoCompleto: string;
+  /** Abre o editor, no dia tocado. */
+  aoCriar: (data: string) => void;
+  aoAbrirItem: (item: ItemDaAgenda, origem: HTMLElement | null) => void;
+  /** Busca de novo a agenda e as contagens. */
+  aoTentarDeNovo: () => void;
+}
 
 /**
- * Corpo do bloco "Agenda" do Início, no jeito do widget de agenda do celular (`docs/planos/agenda-mes-03-12.md`): de hoje ao fim
- * do mês (nos 7 últimos dias, também o mês seguinte), com o mês como cabeçalho, o dia à esquerda ("dom." e o número; hoje num
- * círculo na cor de ação) e cada item no bloco unificado da agenda (`BlocoDaAgenda`: fundo tonal na cor da agenda, horário e
- * selo da situação). Hoje sempre aparece ("Nada agendado"); os outros dias, só com algo. A lista rola dentro do cartão (altura
- * máxima); o aviso fica acima e "Ver agenda completa" abaixo, sempre à vista (no vazio, só quando não há "Marcar na agenda").
+ * Corpo do bloco "Agenda" do Início (21/12): o calendário do mês (a mesma `MesEmGrade` dos "Dias de treino" do aluno), com
+ * até três pontos por dia na cor de cada agenda, a lista "Próximos" (30 dias, até 5 itens, por dia) e o resumo de prazos, só
+ * com contagens. Tocar num dia troca a lista pelos itens dele, com "Marcar neste dia". No cartão largo o calendário fica à
+ * esquerda; no estreito e no celular, em cima. A altura é a do conteúdo: nada rola por dentro nem estica.
  * Falha total: alerta com "Tentar de novo"; falha de uma fonte: o que veio e um aviso discreto.
  */
-export function CartaoAgendaDoInicio({ situacao, agenda, aviso, escondidas, podeCriar, enderecoCompleto, hoje, aoCriar, aoAbrirItem, aoTentarDeNovo }: {
-  hoje: string;
-  situacao: 'carregando' | 'falhou' | 'pronta';
-  agenda: AgendaDoInicio;
-  aviso: string | null;
-  /** Agendas escondidas pelo filtro: o vazio diz que pode ser o filtro. */
-  escondidas: number;
-  /** `AGENDA_ALTERAR`: o "+" do vazio. */
-  podeCriar: boolean;
-  enderecoCompleto: string;
-  aoCriar: () => void;
-  aoAbrirItem: (item: ItemDaAgenda, origem: HTMLElement | null) => void;
-  aoTentarDeNovo: () => void;
-}) {
-  const { cores } = useTema();
-  if (situacao === 'carregando') return null;
-  if (situacao === 'falhou') {
-    return (
-      <Alerta tom="perigo" texto="A agenda não carregou.">
-        <Botao rotulo="Tentar de novo" rotuloAcessivel="Tentar carregar a agenda de novo" tipo="secundario" Icone={RefreshCw} aoTocar={aoTentarDeNovo} />
-      </Alerta>
-    );
-  }
-  const fim = textoDoFimDaAgenda(agenda.ate);
+export function CartaoAgendaDoInicio(p: Props) {
+  const { agenda, resumo, aoTentarDeNovo } = p;
+  if (agenda.situacao === 'carregando') return null;
   return (
     <View style={estilos.corpo}>
-      {aviso ? (
-        <View style={estilos.aviso} accessibilityRole="summary" aria-live="polite">
-          <TriangleAlert size={16} color={cores.atencao} strokeWidth={2.25} aria-hidden />
-          <Texto variante="pequeno" style={estilos.textoDoAviso}>{aviso}</Texto>
-          <Botao rotulo="Tentar de novo" tipo="fantasma" tamanho="pequeno" aoTocar={aoTentarDeNovo} />
-        </View>
-      ) : null}
-      {/* Só a lista rola: o resto da página não cresce com ela. Na web a região entra no Tab (rolar pelo teclado).
-          shortcut: sem virtualização (um mês dá dezenas de itens, 150 no teste); trocar por FlatList se a equipe passar de uns 300 por mês. */}
-      <ScrollView style={[estilos.rolagem, ROLAGEM_DA_WEB]} contentContainerStyle={estilos.meses} nestedScrollEnabled
-        role="region" aria-label={`Agenda de hoje a ${fim}`} focusable={Platform.OS === 'web'}>
-        {agenda.meses.map((mes) => (
-          <View key={mes.chave} style={estilos.mes}>
-            <Texto variante="rotulo" nivel={3}>{mes.titulo}</Texto>
-            <View role="list" style={estilos.dias}>
-              {mes.dias.map((dia) => <LinhaDoDia key={dia.data} dia={dia} hoje={hoje} aoAbrirItem={aoAbrirItem} />)}
-            </View>
-          </View>
-        ))}
-      </ScrollView>
-      {agenda.vazia ? (
-        <View style={estilos.vazio}>
-          <Texto variante="suave">{fraseDaAgendaVazia(agenda.ate)}</Texto>
-          {escondidas ? <Texto variante="pequeno">{escondidas === 1 ? 'Uma agenda está escondida pelo filtro.' : `${escondidas} agendas estão escondidas pelo filtro.`}</Texto> : null}
-          {podeCriar ? <Botao rotulo={ROTULO_DE_CRIAR} tipo="acao" Icone={Plus} aoTocar={aoCriar} style={estilos.botaoDoVazio} /> : null}
-        </View>
-      ) : null}
-      {/* Sempre com itens; no vazio só sem o "Marcar na agenda" (uma ação por vez, mas nunca nenhuma). */}
-      {!agenda.vazia || !podeCriar ? (
-        <Botao rotulo="Ver agenda completa" tipo="fantasma" aoTocar={() => router.push(enderecoCompleto as Href)} style={estilos.verTudo}
-          rotuloAcessivel={agenda.total ? `Ver agenda completa: ${agenda.total} ${agenda.total === 1 ? 'item' : 'itens'} até ${fim}` : undefined} />
-      ) : null}
+      {agenda.situacao === 'falhou' ? (
+        <>
+          <Alerta tom="perigo" texto="A agenda não carregou.">
+            <Botao rotulo="Tentar de novo" rotuloAcessivel="Tentar carregar a agenda de novo" tipo="secundario" Icone={RefreshCw} aoTocar={aoTentarDeNovo} />
+          </Alerta>
+          <Resumo {...resumo} aoTentarDeNovo={aoTentarDeNovo} />
+        </>
+      ) : <CalendarioEProximos {...p} />}
     </View>
   );
 }
 
-function LinhaDoDia({ dia, hoje, aoAbrirItem }: { dia: DiaDaAgendaDoInicio; hoje: string; aoAbrirItem: (item: ItemDaAgenda, origem: HTMLElement | null) => void }) {
+function CalendarioEProximos({ hoje, agenda, resumo, podeCriar, meus, enderecoCompleto, aoCriar, aoAbrirItem, aoTentarDeNovo }: Props) {
   const { cores } = useTema();
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const { mes, situacaoDoMes } = agenda;
+  const semanas = mesDaAgenda(mes, agenda.itensDoMes, hoje);
+  const dias = semanas.flat().filter((d): d is DiaDoMesDaAgenda => !!d);
+  const selecionado = dias.find((d) => d.data === escolhida)?.data ?? null;
+  // Lista longa: o resumo vai para uma faixa embaixo das duas colunas, senão sobra um vazio sob o calendário. Depende só dos
+  // Próximos, não do dia tocado, para nada pular ao tocar.
+  const resumoEmbaixo = proximosDaAgenda(agenda.itens, hoje).total >= ITENS_PARA_O_RESUMO_DESCER;
+  const titulo = tituloDoMes(mes);
+  const anterior = outroMes(mes, -1, LIMITES);
+  const proximo = outroMes(mes, 1, LIMITES);
+  const irPara = (m: string) => { agenda.irParaMes(m); setEscolhida(null); };
+  const andar = (salto: number) => {
+    const alvo = somarDias(selecionado ?? (mes === hoje.slice(0, 7) ? hoje : `${mes}-01`), salto);
+    agenda.irParaMes(alvo.slice(0, 7));
+    setEscolhida(alvo);
+  };
+  // A legenda só das agendas com ponto no mês: a cor nunca fala sozinha.
+  const comPonto = new Set(dias.flatMap((d) => d.cores));
+  const legenda = agenda.filtro.filter((a) => a.visivel && comPonto.has(a.cor));
+
   return (
-    <View role="listitem" style={estilos.dia}>
-      {/* O dia visível é curto ("dom. 6") e fica fora do leitor de tela: a lista do dia se chama "domingo, 6 de dezembro". */}
-      <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.colunaDoDia}>
-        <Texto variante="pequeno" style={estilos.centro}>{dia.curto}</Texto>
-        <View style={[estilos.numero, dia.hoje && { backgroundColor: cores.acao }]}>
-          <Texto variante="bloco" numerico cor={dia.hoje ? cores.sobreAcao : cores.texto}>{dia.numero}</Texto>
+    <>
+      {agenda.aviso ? <AvisoComTentar texto={agenda.aviso} aoTentarDeNovo={aoTentarDeNovo} /> : null}
+      <View style={estilos.partes}>
+        <View testID="agenda-calendario" style={estilos.calendario}>
+          <MesEmGrade titulo={titulo} rotulo={`Calendário da agenda: ${titulo}`} semanas={semanas}
+            aoAnterior={anterior ? () => irPara(anterior) : undefined} aoProximo={proximo ? () => irPara(proximo) : undefined} aoAndar={andar}
+            desenharDia={(d) => (
+              <DiaDaGrade dia={d.dia} rotulo={d.rotulo} hoje={d.hoje} selecionado={d.data === selecionado} corDoNumero={d.doMes ? cores.texto : cores.textoSuave}
+                sinal={d.cores.length ? <Pontos cores={d.cores} /> : undefined} aoTocar={() => setEscolhida(d.data === selecionado ? null : d.data)} />
+            )} />
+          {situacaoDoMes === 'falhou' ? <AvisoComTentar texto="Este mês não carregou inteiro." aoTentarDeNovo={aoTentarDeNovo} /> : null}
+          {legenda.length ? (
+            <View style={estilos.legenda}>
+              {legenda.map((a) => (
+                <View key={a.chave} style={estilos.itemDaLegenda}><MarcadorDaAgenda cor={a.cor} /><Texto variante="pequeno">{a.nome}</Texto></View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+        <View testID="agenda-lista" style={estilos.apoio}>
+          {selecionado ? (
+            <DiaTocado data={selecionado} hoje={hoje} itens={agenda.itensDoMes} carregando={situacaoDoMes === 'carregando'} podeCriar={podeCriar} meus={meus}
+              aoCriar={aoCriar} aoAbrirItem={aoAbrirItem} aoVoltar={() => setEscolhida(null)} />
+          ) : <Proximos itens={agenda.itens} hoje={hoje} enderecoCompleto={enderecoCompleto} aoAbrirItem={aoAbrirItem} />}
+          {resumoEmbaixo ? null : <Resumo {...resumo} aoTentarDeNovo={aoTentarDeNovo} />}
         </View>
       </View>
-      {dia.itens.length ? (
-        <View role="list" aria-label={dia.rotulo} style={estilos.itens}>
-          {dia.itens.map((item) => (
-            <View key={item.chave} role="listitem">
-              {/* O bloco mostra o título do Início ("3 alunos"); o balão e o editor recebem o item original. */}
-              <BlocoDaAgenda item={paraOBloco(item, hoje)} hoje={hoje} aoAbrir={(_i, origem) => aoAbrirItem(original(item, hoje), origem ?? null)} />
-            </View>
-          ))}
-        </View>
-      ) : (
-        // Só hoje fica vazio (D2): a frase na altura de um item, com o dia por extenso para o leitor de tela.
-        <View style={[estilos.itens, estilos.diaVazio]}>
-          <Texto variante="suave" accessibilityLabel={`${dia.rotulo}: ${FRASE_HOJE_VAZIO}`}>{FRASE_HOJE_VAZIO}</Texto>
-        </View>
-      )}
+      {resumoEmbaixo ? <Resumo {...resumo} emFaixa aoTentarDeNovo={aoTentarDeNovo} /> : null}
+    </>
+  );
+}
+
+function Proximos({ itens, hoje, enderecoCompleto, aoAbrirItem }: {
+  itens: readonly ItemDaAgendaDoInicio[]; hoje: string; enderecoCompleto: string; aoAbrirItem: Props['aoAbrirItem'];
+}) {
+  const { dias, total } = proximosDaAgenda(itens, hoje);
+  return (
+    <View style={estilos.secao}>
+      <Topo titulo="Próximos" acao="Ver agenda completa" aoTocar={() => router.push(enderecoCompleto as Href)}
+        falado={total ? `Ver agenda completa: ${total} ${total === 1 ? 'item' : 'itens'} nos próximos 30 dias` : undefined} />
+      {dias.length ? dias.map((d) => <LinhaDoDia key={d.data} dia={d} hoje={hoje} comTitulo aoAbrirItem={aoAbrirItem} />)
+        : <Texto variante="suave">{FRASE_NADA_MARCADO}</Texto>}
     </View>
   );
 }
 
-/** O "+" da faixa do bloco (ação tonal, como o botão `acao`): cria compromisso ou evento. */
-export function BotaoCriarNaAgenda({ aoTocar }: { aoTocar: () => void }) {
+function DiaTocado({ data, hoje, itens, carregando, podeCriar, meus, aoCriar, aoAbrirItem, aoVoltar }: {
+  data: string; hoje: string; itens: readonly ItemDaAgendaDoInicio[]; carregando: boolean; podeCriar: boolean; meus: boolean;
+  aoCriar: Props['aoCriar']; aoAbrirItem: Props['aoAbrirItem']; aoVoltar: () => void;
+}) {
+  const { dia, total } = diaDaAgenda(itens, data, hoje);
+  const mais = total - dia.itens.length;
+  return (
+    <View style={estilos.secao}>
+      <Topo titulo={dia.titulo} acao="Ver próximos" aoTocar={aoVoltar} />
+      {dia.itens.length ? <LinhaDoDia dia={dia} hoje={hoje} aoAbrirItem={aoAbrirItem} />
+        : <Texto variante="suave" accessibilityLiveRegion="polite">{carregando ? 'Carregando…' : FRASE_DIA_VAZIO}</Texto>}
+      {mais > 0 || (podeCriar && data >= hoje) ? (
+        <View style={estilos.acoes}>
+          {podeCriar && data >= hoje ? (
+            <Botao rotulo="Marcar neste dia" rotuloAcessivel={`Marcar neste dia: ${dia.rotulo}`} tipo="secundario" Icone={Plus} aoTocar={() => aoCriar(data)} />
+          ) : null}
+          {mais > 0 ? (
+            <Botao rotulo={`Ver mais ${mais} na agenda`} tipo="fantasma" aoTocar={() => router.push(enderecoDoDiaNaAgenda(data, meus) as Href)} />
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Título da parte da direita com a ação dela na mesma linha. */
+function Topo({ titulo, acao, falado, aoTocar }: { titulo: string; acao: string; falado?: string; aoTocar: () => void }) {
+  return (
+    <View style={estilos.topo}>
+      <Texto variante="subtitulo" nivel={3} accessibilityLiveRegion="polite" style={estilos.encolhe}>{titulo}</Texto>
+      <Botao rotulo={acao} rotuloAcessivel={falado} tipo="fantasma" tamanho="pequeno" aoTocar={aoTocar} />
+    </View>
+  );
+}
+
+function LinhaDoDia({ dia, hoje, comTitulo = false, aoAbrirItem }: { dia: DiaDaAgendaDoInicio; hoje: string; comTitulo?: boolean; aoAbrirItem: Props['aoAbrirItem'] }) {
+  return (
+    <View style={estilos.dia}>
+      {/* O título curto ("sex. 25/12") fica fora do leitor de tela: a lista se chama "sexta-feira, 25 de dezembro". */}
+      {comTitulo ? (
+        <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.colunaDoDia}><Texto variante="rotulo">{dia.titulo}</Texto></View>
+      ) : null}
+      <View role="list" aria-label={dia.rotulo} style={estilos.itens}>
+        {dia.itens.map((item) => (
+          <View key={item.chave} role="listitem">
+            {/* O bloco mostra o título do Início ("3 alunos"); o balão e o editor recebem o item original. */}
+            <BlocoDaAgenda item={paraOBloco(item, hoje)} hoje={hoje} atualizacaoEhLink aoAbrir={(_i, origem) => aoAbrirItem(original(item, hoje), origem ?? null)} />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Pontos({ cores }: { cores: DiaDoMesDaAgenda['cores'] }) {
+  const corDe = useCorDaAgenda();
+  return <View style={estilos.pontos}>{cores.map((c) => <View key={c} style={[estilos.ponto, { backgroundColor: corDe(c) }]} />)}</View>;
+}
+
+const ICONE_DO_RESUMO: Record<LinhaDoResumo['tipo'], LucideIcon> = { atualizacoes: ClipboardCheck, cobrancas: Banknote, contratos: FileSignature };
+
+/** Os prazos que o app já tem, uma linha por tipo: a contagem e o link; o detalhe (com nomes) fica na tela própria. */
+function Resumo({ linhas, falhou, emFaixa = false, aoTentarDeNovo }: Props['resumo'] & { emFaixa?: boolean; aoTentarDeNovo: () => void }) {
+  const { cores } = useTema();
+  if (!linhas.length && !falhou) return null;
+  return (
+    <View style={[estilos.resumo, emFaixa ? estilos.faixa : null, { borderTopColor: cores.divisor }]}>
+      {linhas.map((l) => {
+        const Icone = ICONE_DO_RESUMO[l.tipo];
+        const href = l.href as Href;
+        return (
+          <Pressable key={l.tipo} accessibilityRole="link" {...propsDeLink(href, () => router.push(href))}
+            style={(e) => [estilos.linhaDoResumo, emFaixa ? estilos.linhaNaFaixa : null, sobre(e) ? { backgroundColor: cores.sobre } : null]}>
+            <Icone size={16} color={cores.textoSuave} strokeWidth={2} aria-hidden />
+            <Texto numerico style={estilos.textoDoResumo}>{l.texto}</Texto>
+            <ArrowRight size={16} color={cores.textoSuave} strokeWidth={2} aria-hidden />
+          </Pressable>
+        );
+      })}
+      {falhou ? <AvisoComTentar texto="Parte dos prazos não carregou." aoTentarDeNovo={aoTentarDeNovo} /> : null}
+    </View>
+  );
+}
+
+function AvisoComTentar({ texto, aoTentarDeNovo }: { texto: string; aoTentarDeNovo: () => void }) {
   const { cores } = useTema();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={ROTULO_DE_CRIAR} onPress={aoTocar} style={estilos.alvo}>
-      {(e) => (
-        <View style={[estilos.mais, {
-          backgroundColor: sobre(e) ? misturar(cores.acaoSuave, cores.acao, 0.12) : cores.acaoSuave, borderColor: misturar(cores.acaoSuave, cores.acao, 0.35),
-        }]}>
-          <Plus size={20} color={cores.acao} strokeWidth={2.25} />
-        </View>
-      )}
-    </Pressable>
+    <View style={estilos.aviso} accessibilityRole="summary" aria-live="polite">
+      <TriangleAlert size={16} color={cores.atencao} strokeWidth={2.25} aria-hidden />
+      <Texto variante="pequeno" style={estilos.encolhe}>{texto}</Texto>
+      <Botao rotulo="Tentar de novo" tipo="fantasma" tamanho="pequeno" aoTocar={aoTentarDeNovo} />
+    </View>
+  );
+}
+
+/**
+ * As ações da faixa: "Marcar" (o único botão de criar do cartão), abrir a tela e filtrar, com o número de filtros valendo. Sem
+ * "Atualizar": o cartão busca de novo ao voltar para o Início e depois de cada mudança feita nele.
+ */
+export function AcoesDaAgenda({ podeCriar, abrir, rotuloDoFiltro, filtrosAtivos, aoCriar, aoFiltrar }: {
+  podeCriar: boolean; abrir: string; rotuloDoFiltro: string; filtrosAtivos: number; aoCriar: () => void; aoFiltrar: () => void;
+}) {
+  const { cores } = useTema();
+  return (
+    <>
+      {podeCriar ? <Botao rotulo="Marcar" rotuloAcessivel="Marcar na agenda" tipo="acao" Icone={Plus} aoTocar={aoCriar} /> : null}
+      <IconeBotao Icone={SquareArrowOutUpRight} rotulo="Abrir agenda" dica="Abrir agenda" aoTocar={() => router.push(abrir as Href)} />
+      <View>
+        <IconeBotao Icone={Funnel} rotulo={rotuloDoFiltro} dica="Filtrar a agenda" moldura={filtrosAtivos > 0} aoTocar={aoFiltrar} />
+        {filtrosAtivos ? (
+          <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[estilos.contador, { backgroundColor: cores.texto }]}>
+            <Texto variante="pequeno" numerico cor={cores.superficie} style={estilos.numeroDoContador}>{filtrosAtivos}</Texto>
+          </View>
+        ) : null}
+      </View>
+    </>
   );
 }
 
@@ -173,31 +297,34 @@ function paraOBloco(i: ItemDaAgendaDoInicio, hoje: string): ItemDaAgenda {
 
 const original = (i: ItemDaAgendaDoInicio, hoje: string): ItemDaAgenda => (i.tipo === 'aniversario' ? itemDeAniversario(i.aluno, hoje) : i.item);
 
-const LARGURA_DO_DIA = 48;
-/** Uns 6 itens à vista: a faixa, a lista e o "Ver agenda completa" cabem juntos em 390 × 844. */
-const ALTURA_MAXIMA_DA_LISTA = 440;
-// Na web a rolagem para no fim da lista (não arrasta a página junto).
-const ROLAGEM_DA_WEB = Platform.OS === 'web' ? ({ overscrollBehavior: 'contain' } as unknown as ViewStyle) : null;
+/** Com 4 itens a lista já tem a altura do calendário. */
+const ITENS_PARA_O_RESUMO_DESCER = 4;
 
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(2) },
-  aviso: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1) },
-  textoDoAviso: { flexShrink: 1 },
-  vazio: { gap: espaco(1), alignItems: 'flex-start' },
-  botaoDoVazio: { marginTop: espaco(0.5) },
-  rolagem: { maxHeight: ALTURA_MAXIMA_DA_LISTA, flexGrow: 0 },
-  meses: { gap: espaco(2) },
-  mes: { gap: espaco(1) },
-  dias: { gap: espaco(1.5) },
-  dia: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
-  colunaDoDia: { width: LARGURA_DO_DIA, alignItems: 'center', gap: 2, paddingTop: 2 },
-  centro: { textAlign: 'center' },
-  numero: { minWidth: 32, minHeight: 32, paddingHorizontal: 4, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  // Lado a lado quando cabem os 7 dias de 44 px, o vão e a lista (~564 px de miolo); senão a lista desce. Sem medir, sem salto.
+  partes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'center', columnGap: espaco(3), rowGap: espaco(2) },
+  calendario: { flexGrow: 1, flexShrink: 1, flexBasis: 7 * ALVO_TOQUE, minWidth: 0, maxWidth: 448, gap: espaco(1) },
+  apoio: { flexGrow: 3, flexShrink: 1, flexBasis: 232, minWidth: 0, gap: espaco(2) },
+  legenda: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2), rowGap: espaco(0.5) },
+  itemDaLegenda: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
+  pontos: { height: espaco(1.25), flexDirection: 'row', alignItems: 'center', gap: 2 },
+  ponto: { width: 6, height: 6, borderRadius: 3 },
+  secao: { gap: espaco(1) },
+  // A ação fantasma encosta o texto dela na borda direita da coluna.
+  topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: ALVO_TOQUE, marginRight: -espaco(1) },
+  encolhe: { flexShrink: 1 },
+  dia: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
+  colunaDoDia: { width: 72, minHeight: ALVO_TOQUE, justifyContent: 'center' },
   itens: { flex: 1, minWidth: 0, gap: 4 },
-  diaVazio: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
-  // O texto do botão fantasma (recuo de 16) alinhado à coluna dos dias.
-  verTudo: { alignSelf: 'flex-start', marginLeft: -espaco(2) },
-  alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
-  mais: { width: 40, height: 40, borderRadius: RAIO_CONTROLE, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  resumo: { borderTopWidth: 1, paddingTop: espaco(1) },
+  faixa: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3) },
+  linhaNaFaixa: { flexGrow: 1, flexShrink: 1, flexBasis: 240 },
+  linhaDoResumo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, borderRadius: RAIO_CONTROLE },
+  textoDoResumo: { flex: 1, minWidth: 0 },
+  aviso: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1) },
+  contador: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
+  numeroDoContador: { fontSize: 12, lineHeight: 16 },
   filtro: { gap: espaco(2) },
 });

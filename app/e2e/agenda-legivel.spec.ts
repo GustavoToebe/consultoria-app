@@ -36,7 +36,7 @@ function compromisso(id: string, a: AlunoResumo, hora: string, minutos: number, 
   const participante: Participante = { id: a.id, nome: a.nome, situacao };
   return {
     id, responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome, participantes: [participante], cancelado: situacao === 'CANCELADO',
-    serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+    serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
     inicio: inicio.toISOString(), fim: fim.toISOString(), data: HOJE, hora, horaFim: horaDe(fim), duracaoMinutos: minutos, local: 'Sala 2',
     observacao: null, versao: 0, lembretesMinutos: [30],
   };
@@ -149,7 +149,7 @@ test.describe('390 px (lista do celular)', () => {
     for (const nome of [NOMES.realizado, NOMES.curto, NOMES.cancelado, NOMES.sobreposto, NOMES.reuniao, NOMES.feriado]) {
       await expect(page.getByRole('button', { name: nome, exact: true })).toBeVisible();
     }
-    await expect(page.getByRole('link', { name: /^Abrir atualização de Bruno Exemplo, .*Adiada para 21\/10$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Abrir atualização de Bruno Exemplo, .*Adiada para 21\/10$/ })).toBeVisible();
 
     // Selos escritos: realizado, cancelado e a atualização adiada.
     await expect(page.getByText('Realizado', { exact: true })).toBeVisible();
@@ -210,7 +210,7 @@ test.describe('1280 px (grade de horários)', () => {
     await expect(feriado).toHaveCSS('border-left-width', '8px');
     await expect(feriado).toHaveCSS('border-left-color', CLARO.oliva);
     await expect(feriado).toHaveCSS('background-color', CLARO.fundoOliva);
-    const atualizacao = page.getByRole('link', { name: /^Abrir atualização de Bruno Exemplo, .*Adiada para 21\/10$/ });
+    const atualizacao = page.getByRole('button', { name: /^Abrir atualização de Bruno Exemplo, .*Adiada para 21\/10$/ });
     await expect(atualizacao.getByText('Adiada para 21/10', { exact: true })).toBeVisible();
     await expect(atualizacao).toHaveCSS('border-left-width', '8px');
 
@@ -236,7 +236,7 @@ test.describe('1280 px (grade de horários)', () => {
       await expect(item).toBeVisible();
       await expect(item).toHaveCSS('border-left-width', '8px');
     }
-    await expect(page.getByRole('link', { name: /^Abrir atualização de Bruno Exemplo, .*Adiada para 21\/10$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Abrir atualização de Bruno Exemplo, .*Adiada para 21\/10$/ })).toBeVisible();
     await expect(doCompromisso(page, NOMES.curto).getByText('Davi Modelo', { exact: true })).toBeVisible();
     await expect.poll(() => opacidadeAcumulada(doCompromisso(page, NOMES.cancelado))).toBe(1);
     expect(naoTratadas).toEqual([]);

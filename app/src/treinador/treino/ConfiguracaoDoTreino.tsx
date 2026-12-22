@@ -1,8 +1,9 @@
 import { ChevronDown } from 'lucide-react-native';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { ConteudoTreino } from '../../api/tipos';
+import { resumoDoTreino } from '../../dominio/resumoDaConfiguracao';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Campo } from '../../ui/Campo';
@@ -13,8 +14,6 @@ import { Texto } from '../../ui/Texto';
 import { ConfiguracaoDoPlano } from '../plano/ConfiguracaoDoPlano';
 import type { usePlanoEditor } from '../plano/usePlanoEditor';
 
-/** Abaixo disto (largura do próprio bloco), Metodologia e Objetivo empilham: lado a lado o Objetivo ficaria com menos de ~350 px. */
-const LARGURA_LADO_A_LADO = 900;
 const DICA_DA_METODOLOGIA = 'Orienta as novas séries; as que já existem continuam editáveis.';
 const LIMITE_DAS_ORIENTACOES = 8000;
 /** Orientações: nascem com 4 linhas e crescem com o texto até ~60% da janela; dali, rolam por dentro. */
@@ -22,10 +21,9 @@ const LINHAS_MINIMAS_DAS_ORIENTACOES = 4;
 const ALTURA_DA_LINHA = 22;
 
 /**
- * "Configuração do plano" do treino (arranjo de 10/12): Título na largura toda, com o período da pasta na dica; embaixo,
- * Metodologia (cerca de 1/3, a dica dela abaixo do seletor) e Objetivo (uma linha, o resto); por fim, Orientações gerais
- * na largura toda, que crescem com o texto e mostram o contador. Abaixo de 900 px do bloco, tudo empilha. A metodologia
- * mora só aqui, em qualquer largura (o exercício não a repete).
+ * "Configuração do plano" do treino, no arranjo comum dos três editores (22/12, `BlocosDaConfiguracao`): o bloco Plano (Título,
+ * Metodologia com a dica embaixo, Objetivo e o período da pasta) e, ao lado, as Orientações gerais, que ocupam a sobra, crescem
+ * com o texto e mostram o contador. A metodologia mora só aqui, em qualquer largura (o exercício não a repete).
  */
 export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, focar, simples = false, aoTrocarMetodologia, leitura = false }: {
   editor: ReturnType<typeof usePlanoEditor<ConteudoTreino>>;
@@ -43,51 +41,26 @@ export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, focar, si
   /** Visualização (o editor em leitura, 14/12): Metodologia, Objetivo e Orientações como valores, sem campos. */
   leitura?: boolean;
 }) {
-  const [largura, setLargura] = useState(0);
   const janela = useWindowDimensions().height;
   const estado = editor.estado;
   if (!estado) return null;
   const c = estado.conteudo;
-  const ladoALado = largura >= LARGURA_LADO_A_LADO;
   const maximoDeLinhas = Math.max(LINHAS_MINIMAS_DAS_ORIENTACOES, Math.floor((0.6 * janela) / ALTURA_DA_LINHA));
   const orientacoes = c.orientacoes ?? '';
   if (leitura) {
     return (
-      <ConfiguracaoDoPlano editor={editor} modelo={modelo} leitura resumo={resumoDaConfiguracao(c)}>
-        <View onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))} style={[estilos.textos, ladoALado ? estilos.ladoALado : null]}>
-          <View style={ladoALado ? estilos.metodologiaAoLado : null}><CampoLeitura rotulo="Metodologia" valor={c.metodologia?.nome ?? 'Nenhuma vinculada'} /></View>
-          <View style={ladoALado ? estilos.objetivo : null}><CampoLeitura rotulo="Objetivo" valor={c.objetivo?.trim()} /></View>
-        </View>
-        <View style={estilos.largura}><CampoLeitura rotulo="Orientações gerais" valor={orientacoes.trim()} /></View>
+      <ConfiguracaoDoPlano editor={editor} modelo={modelo} leitura resumo={resumoDoTreino(c)}
+        blocos={[{ titulo: 'Orientações', largo: true, conteudo: <CampoLeitura rotulo="Orientações gerais" valor={orientacoes.trim()} /> }]}>
+        <CampoLeitura rotulo="Metodologia" valor={c.metodologia?.nome ?? 'Nenhuma vinculada'} />
+        <CampoLeitura rotulo="Objetivo" valor={c.objetivo?.trim()} />
       </ConfiguracaoDoPlano>
     );
   }
   return (
-    <ConfiguracaoDoPlano
-      editor={editor}
-      modelo={modelo}
-      periodoNaDica
-      aberta={aberta}
-      focar={focar}
-      resumo={resumoDaConfiguracao(c, simples)}>
-      <View onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))} style={[estilos.textos, ladoALado ? estilos.ladoALado : null]}>
-        {simples ? null : (
-          <View style={ladoALado ? estilos.metodologiaAoLado : null}>
-            <SeletorDeMetodologia nome={c.metodologia?.nome ?? null} aoTocar={aoTrocarMetodologia} />
-          </View>
-        )}
-        <View style={ladoALado ? estilos.objetivo : null}>
-          <Campo
-            rotulo="Objetivo (opcional)"
-            placeholder="Ex.: ganho de força com boa técnica"
-            valor={c.objetivo ?? ''}
-            // O objetivo é uma linha (vai no resumo da faixa): a quebra colada vira espaço.
-            aoMudar={(t) => editor.alterarConteudo((a) => ({ ...a, objetivo: t.replace(/\n/g, ' ') || null }))}
-            maxLength={200}
-          />
-        </View>
-      </View>
-      <View style={estilos.largura}>
+    <ConfiguracaoDoPlano editor={editor} modelo={modelo} aberta={aberta} focar={focar} resumo={resumoDoTreino(c, simples)} blocos={[{
+      titulo: 'Orientações',
+      largo: true,
+      conteudo: (
         <CampoQueCresce
           rotulo="Orientações gerais (opcional)"
           placeholder="Ex.: beba água durante o treino e anote como se sentiu"
@@ -98,7 +71,17 @@ export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, focar, si
           maximoDeLinhas={maximoDeLinhas}
           maxLength={LIMITE_DAS_ORIENTACOES}
         />
-      </View>
+      ),
+    }]}>
+      {simples ? null : <SeletorDeMetodologia nome={c.metodologia?.nome ?? null} aoTocar={aoTrocarMetodologia} />}
+      <Campo
+        rotulo="Objetivo (opcional)"
+        placeholder="Ex.: ganho de força com boa técnica"
+        valor={c.objetivo ?? ''}
+        // O objetivo é uma linha (vai no resumo da faixa): a quebra colada vira espaço.
+        aoMudar={(t) => editor.alterarConteudo((a) => ({ ...a, objetivo: t.replace(/\n/g, ' ') || null }))}
+        maxLength={200}
+      />
     </ConfiguracaoDoPlano>
   );
 }
@@ -115,7 +98,7 @@ function SeletorDeMetodologia({ nome, aoTocar }: { nome: string | null; aoTocar:
   // O rótulo em cima e a dica embaixo, como os campos vizinhos (Carbon): a caixa alinha com a do Objetivo ao lado.
   return (
     <View style={estilos.metodologia}>
-      <Texto variante="rotulo" accessible={false}>Metodologia</Texto>
+      <Texto variante="rotulo" cor={cores.texto} accessible={false}>Metodologia</Texto>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Metodologia: ${valor}. ${nome ? 'Trocar' : 'Vincular'}.`}
@@ -133,13 +116,6 @@ function SeletorDeMetodologia({ nome, aoTocar }: { nome: string | null; aoTocar:
   );
 }
 
-/** Resumo na faixa, à vista também recolhida (10/11): "Objetivo: hipertrofia · Metodologia: Padrão"; no Simples, só o objetivo. */
-export function resumoDaConfiguracao(c: Pick<ConteudoTreino, 'objetivo' | 'metodologia'>, simples = false): string {
-  const objetivo = c.objetivo ? `Objetivo: ${c.objetivo}` : 'Sem objetivo';
-  if (simples) return objetivo;
-  return [objetivo, c.metodologia ? `Metodologia: ${c.metodologia.nome}` : 'Sem metodologia'].join(' · ');
-}
-
 const estilos = StyleSheet.create({
   metodologia: { gap: espaco(0.5) },
   seletor: {
@@ -155,10 +131,4 @@ const estilos = StyleSheet.create({
   },
   valores: { flex: 1 },
   valor: { fontFamily: fontes.semi, fontSize: 15 },
-  // Sem teto (11/12): Metodologia + Objetivo e as Orientações vão até a borda do cartão em qualquer tela ("sem faixa vazia").
-  textos: { width: '100%', gap: espaco(2) },
-  largura: { width: '100%' },
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start' },
-  metodologiaAoLado: { flex: 1, minWidth: 0 },
-  objetivo: { flex: 2, minWidth: 0 },
 });

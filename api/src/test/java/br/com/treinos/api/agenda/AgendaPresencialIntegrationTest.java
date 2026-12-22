@@ -183,6 +183,10 @@ class AgendaPresencialIntegrationTest extends AbstractIntegrationTest {
         return total == null ? 0 : total;
     }
 
+    private void verAvisos(UUID alunoId) {
+        banco.update("update aviso_compromisso set visto_em = now() where aluno_id = ?", alunoId);
+    }
+
     private long auditorias(UUID consultoria, String acao) {
         Long total = banco.queryForObject("select count(*) from auditoria where consultoria_id = ? and acao = ?",
                 Long.class, consultoria, acao);
@@ -238,6 +242,101 @@ class AgendaPresencialIntegrationTest extends AbstractIntegrationTest {
         api.post("/agenda/compromissos/" + id + "/situacao", admin, Map.of("cancelado", true, "versao", 0), 403);
         api.post("/agenda/compromissos/" + id + "/alunos/" + aluno + "/situacao", admin,
                 Map.of("situacao", "CANCELADO", "versao", 0), 403);
+    }
+
+    // ---- uso rápido (22/12): tipo, conflito que só avisa, busca e excluir ----
+
+    @Test
+    void tipoDoCompromissoGravaMantemEVemNaResposta() throws Exception {
+        LocalDate dia = hoje().plusDays(40);
+        assertThat(marcar(admin, dia, "08:00", 30, 200).path("tipo").asString()).isEqualTo("OUTRO");
+        Map<String, Object> corpo = pedido(aluno, usuarioId(admin), dia, "10:00", 30);
+        corpo.put("tipo", "RETORNO");
+        JsonNode retorno = api.post("/agenda/compromissos", admin, corpo, 200);
+        assertThat(retorno.path("tipo").asString()).isEqualTo("RETORNO");
+        // Sem o tipo no PUT, o gravado fica; com ele, muda.
+        corpo.remove("tipo");
+        corpo.put("versao", retorno.path("versao").asLong());
+        corpo.put("local", "Sala 3");
+        JsonNode mantido = api.put("/agenda/compromissos/" + retorno.path("id").asString(), admin, corpo, 200);
+        assertThat(mantido.path("tipo").asString()).isEqualTo("RETORNO");
+        corpo.put("tipo", "AVALIACAO");
+        corpo.put("versao", mantido.path("versao").asLong());
+        assertThat(api.put("/agenda/compromissos/" + retorno.path("id").asString(), admin, corpo, 200).path("tipo").asString())
+                .isEqualTo("AVALIACAO");
+        corpo.put("tipo", "OUTRA_COISA");
+        api.put("/agenda/compromissos/" + retorno.path("id").asString(), admin, corpo, 400);
+    }
+
+    @Test
+    void conflitoAvisaEComAceitarConflitoGravaAoMarcarEAoRemarcar() throws Exception {
+        LocalDate dia = hoje().plusDays(41);
+        marcar(admin, dia, "09:00", 60, 200);
+        Map<String, Object> corpo = pedido(aluno, usuarioId(admin), dia, "09:30", 60);
+        assertThat(api.post("/agenda/compromissos", admin, corpo, 409).path("codigo").asString()).isEqualTo("HORARIO_OCUPADO");
+        corpo.put("aceitarConflito", true);
+        JsonNode junto = api.post("/agenda/compromissos", admin, corpo, 200);
+        assertThat(ids(listar(admin, dia, dia))).hasSize(2);
+        corpo.put("hora", "09:15");
+        corpo.put("versao", junto.path("versao").asLong());
+        corpo.remove("aceitarConflito");
+        api.put("/agenda/compromissos/" + junto.path("id").asString(), admin, corpo, 409);
+        corpo.put("aceitarConflito", true);
+        assertThat(api.put("/agenda/compromissos/" + junto.path("id").asString(), admin, corpo, 200).path("hora").asString())
+                .isEqualTo("09:15");
+    }
+
+    @Test
+    void buscaPorAlunoOuLocalSemAcentoEmAteUmAnoESoDaPropriaConsultoria() throws Exception {
+        LocalDate dia = hoje().plusDays(42);
+        UUID joao = novoAluno("João Fictício da Busca");
+        Map<String, Object> corpo = pedido(joao, usuarioId(admin), dia, "09:00", 30);
+        corpo.put("local", "Clínica Central");
+        String id = api.post("/agenda/compromissos", admin, corpo, 200).path("id").asString();
+        marcar(admin, dia, "11:00", 30, 200);
+        String periodo = "/agenda/compromissos?de=" + hoje().minusDays(180) + "&ate=" + hoje().plusDays(185);
+        assertThat(ids(api.get(periodo + "&busca=joao fict", admin, 200))).containsExactly(id);
+        assertThat(ids(api.get(periodo + "&busca=clinica", admin, 200))).containsExactly(id);
+        // O texto é literal (nada de curinga) e, sem ele, o limite continua 62 dias.
+        assertThat(api.get(periodo + "&busca=_", admin, 200)).isEmpty();
+        assertThat(api.get(periodo, admin, 400).path("codigo").asString()).isEqualTo("PERIODO_INVALIDO");
+        api.get("/agenda/compromissos?de=" + hoje() + "&ate=" + hoje().plusDays(366) + "&busca=joao", admin, 400);
+        assertThat(api.get(periodo + "&busca=joao", api.novoTreinador(), 200)).isEmpty();
+    }
+
+    @Test
+    void excluirSoOJaCanceladoComVersaoEPermissao() throws Exception {
+        LocalDate dia = hoje().plusDays(43);
+        JsonNode c = marcar(admin, dia, "09:00", 30, 200);
+        String rota = "/agenda/compromissos/" + c.path("id").asString() + "?versao=";
+        assertThat(api.delete(rota + c.path("versao").asLong(), admin, 409).path("codigo").asString())
+                .isEqualTo("COMPROMISSO_NAO_CANCELADO");
+        JsonNode cancelado = cancelar(admin, c, true, 200);
+        assertThat(api.delete(rota + c.path("versao").asLong(), admin, 409).path("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
+        api.delete(rota + cancelado.path("versao").asLong(), api.novoTreinador(), 404);
+        // O aluno ainda não viu o cancelamento: excluir levaria o aviso junto (CASCADE).
+        assertThat(api.delete(rota + cancelado.path("versao").asLong(), admin, 409).path("codigo").asString())
+                .isEqualTo("AVISO_DE_CANCELAMENTO_NAO_VISTO");
+        assertThat(avisosDoAluno(aluno)).isEqualTo(1);
+        verAvisos(aluno);
+        api.delete(rota + cancelado.path("versao").asLong(), admin, 204);
+        assertThat(compromissosExistentes(c.path("id").asString())).isZero();
+        assertThat(auditorias(consultoriaDe(admin), "COMPROMISSO_EXCLUIDO")).isEqualTo(1);
+        assertThat(banco.queryForObject("select resumo from auditoria where consultoria_id = ? and acao = 'COMPROMISSO_EXCLUIDO'",
+                String.class, consultoriaDe(admin))).isEqualTo("Excluiu 1 compromisso cancelado da agenda.");
+    }
+
+    @Test
+    void excluirNaoApagaAtendimentoQueAconteceu() throws Exception {
+        for (String situacao : List.of("REALIZADO", "FALTOU")) {
+            JsonNode c = marcar(admin, hoje().minusDays("REALIZADO".equals(situacao) ? 3 : 4), "09:00", 30, 200);
+            JsonNode atendido = situacaoDoAluno(admin, c, aluno, situacao, 200);
+            JsonNode cancelado = cancelar(admin, atendido, true, 200);
+            String rota = "/agenda/compromissos/" + c.path("id").asString() + "?versao=" + cancelado.path("versao").asLong();
+            assertThat(api.delete(rota, admin, 409).path("codigo").asString()).isEqualTo("COMPROMISSO_COM_PRESENCA");
+            assertThat(compromissosExistentes(c.path("id").asString())).isEqualTo(1);
+        }
+        assertThat(auditorias(consultoriaDe(admin), "COMPROMISSO_EXCLUIDO")).isZero();
     }
 
     // ---- fuso e conflito ----

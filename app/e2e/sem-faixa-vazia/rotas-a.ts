@@ -33,6 +33,10 @@ const TELAS_PEQUENAS = [{ largura: 1024, altura: 768, nome: '1024×768' }, { lar
 const FEEDBACK_SEM_ESTICAR = 'coluna do feedback com a altura do conteúdo, sem esticar (pedido de 11/12, revisão em telas pequenas); em 1440 de altura sobra a faixa embaixo dela';
 const FEEDBACK_EM_3440 = { '3440×1440 · aberto': FEEDBACK_SEM_ESTICAR, '3440×1440 · recolhido': FEEDBACK_SEM_ESTICAR };
 
+/** Agenda (22/12, pedido do Gustavo): a lateral tem um mini calendário só, e na tela alta ela acaba antes da grade. */
+const LATERAL_DA_AGENDA = 'lateral da Agenda com um mini calendário só, por pedido (22/12): na tela de 1440 de altura ela acaba antes da base da grade';
+const LATERAL_EM_3440 = { '3440×1440 · aberto': LATERAL_DA_AGENDA, '3440×1440 · recolhido': LATERAL_DA_AGENDA };
+
 const ABAS_DA_FICHA = [
   ['resumo', 'Resumo', 'Plano publicado'], ['planos', 'Planos', 'Pasta de setembro'], ['acompanhamento', 'Acompanhamento', 'Supino com halteres'],
   ['evolucao', 'Evolução', '17/10/2026'], ['ficha', 'Dados', 'Ombro direito'],
@@ -90,8 +94,8 @@ export const ROTAS_A: RotaDoPainel[] = [
     preparar: async (page) => { await fixarHoje(page); await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: ['revisao:prescricao-ao-lado'] })), TREINADOR.id); },
     pronta: /Semana corrida no trabalho/ },
 
-  ...(['dia', 'semana', 'mes', 'ano'] as const).map((visao, i): RotaDoPainel => ({
-    arquivo: 'treinador/agenda/index', nome: `Agenda · ${['Dia', 'Semana', 'Mês', 'Ano'][i]}`, caminho: `/treinador/agenda?visao=${visao}`, api: API_DA_AGENDA, ...comRelogio,
+  ...(['dia', 'semana', 'mes', 'ano', 'lista'] as const).map((visao, i): RotaDoPainel => ({
+    arquivo: 'treinador/agenda/index', nome: `Agenda · ${['Dia', 'Semana', 'Mês', 'Ano', 'Lista'][i]}`, caminho: `/treinador/agenda?visao=${visao}`, api: API_DA_AGENDA, ...comRelogio, faixaAceitaEm: LATERAL_EM_3440,
     pronta: visao === 'ano' ? 'Estudos' : NOMES_DA_AGENDA[1],
   })),
 

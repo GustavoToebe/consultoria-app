@@ -19,7 +19,7 @@ function compromisso(parcial: Partial<Compromisso> & Pick<Compromisso, 'id' | 'i
     responsavelId: 'r1', responsavelNome: 'Ana', data: dataEmBrasilia(parcial.inicio),
     hora: horaEmBrasilia(parcial.inicio), horaFim: horaEmBrasilia(parcial.fim), duracaoMinutos: 60, local: null, observacao: null,
     cancelado: false, participantes: [{ id: 'a1', nome: 'Aluna Fictícia', situacao: 'AGENDADO' }], versao: 0,
-    serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [30], ...parcial,
+    serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [30], ...parcial,
   };
 }
 
@@ -210,7 +210,7 @@ describe('formulário', () => {
     expect(f.data).toBe('10/11/2026');
     const { erros, pedido } = pedidoDoFormulario(f, true);
     expect(erros).toEqual({});
-    expect(pedido).toEqual({ alunoIds: ['a1'], responsavelId: 'r1', data: '2026-11-10', hora: '22:30', duracaoMinutos: 60, local: 'Sala 2', observacao: 'Nota fictícia', lembretesMinutos: [30] });
+    expect(pedido).toEqual({ tipo: 'CONSULTA', alunoIds: ['a1'], responsavelId: 'r1', data: '2026-11-10', hora: '22:30', duracaoMinutos: 60, local: 'Sala 2', observacao: 'Nota fictícia', lembretesMinutos: [30] });
     expect(pedidoDoFormulario(f, false, 4).pedido).toMatchObject({ observacao: null, versao: 4, lembretesMinutos: [30] });
     expect(intervaloDoPedido(pedido!)).toEqual({ inicio: '2026-11-11T01:30:00.000Z', fim: '2026-11-11T02:30:00.000Z' });
   });
@@ -244,7 +244,7 @@ describe('formulário', () => {
   });
 
   it('erros por campo, com os limites da API', () => {
-    const { erros, pedido } = pedidoDoFormulario({ alunoIds: [], responsavelId: '', data: '31/02/2026', hora: '25:00', duracao: '481',
+    const { erros, pedido } = pedidoDoFormulario({ tipo: 'OUTRO', alunoIds: [], responsavelId: '', data: '31/02/2026', hora: '25:00', duracao: '481',
       local: 'x'.repeat(121), observacao: 'x'.repeat(501), repeticao: SEM_REPETICAO, lembretes: [] }, true);
     expect(pedido).toBeNull();
     expect(Object.keys(erros).sort()).toEqual(['alunoIds', 'data', 'duracao', 'hora', 'local', 'observacao', 'responsavelId']);
@@ -256,7 +256,7 @@ describe('formulário', () => {
     const c = compromisso({ id: 'c', inicio: '2026-11-04T12:00:00Z', fim: '2026-11-04T12:45:00Z', duracaoMinutos: 45, local: 'Sala 1', observacao: null,
       lembretesMinutos: [1440, 90] });
     expect(formularioDoCompromisso(c)).toEqual({
-      alunoIds: ['a1'], responsavelId: 'r1', data: '04/11/2026', hora: '09:00', duracao: '45', local: 'Sala 1', observacao: '', repeticao: SEM_REPETICAO,
+      tipo: 'OUTRO', alunoIds: ['a1'], responsavelId: 'r1', data: '04/11/2026', hora: '09:00', duracao: '45', local: 'Sala 1', observacao: '', repeticao: SEM_REPETICAO,
       lembretes: [{ id: 'n1', valor: '1', unidade: 'DIAS' }, { id: 'n2', valor: '90', unidade: 'MINUTOS' }],
     });
     expect(formularioDoCompromisso({ ...c, lembretesMinutos: [] }).lembretes).toEqual([]);
@@ -357,7 +357,7 @@ describe('participantes', () => {
 describe('escopo, aviso de aluno ocupado e repetição no formulário', () => {
   it('explica o alcance de cada escopo e percebe a data mudada', () => {
     expect(explicacaoDoEscopo('ESTA', '2026-11-05', '2026-10-19')).toBe('Só o compromisso de 05/11.');
-    expect(explicacaoDoEscopo('SEGUINTES', '2026-11-05', '2026-10-19')).toBe('O de 05/11 e os seguintes da série que ainda não terminaram.');
+    expect(explicacaoDoEscopo('SEGUINTES', '2026-11-05', '2026-10-19')).toBe('O de 05/11 e os próximos da série que ainda não terminaram.');
     expect(explicacaoDoEscopo('TODAS', '2026-11-05', '2026-10-19')).toContain('Os que já passaram não mudam.');
     expect(mudouAData({ data: '05/11/2026' }, { data: '2026-11-05' })).toBe(false);
     expect(mudouAData({ data: '06/11/2026' }, { data: '2026-11-05' })).toBe(true);

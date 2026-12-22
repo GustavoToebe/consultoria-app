@@ -1,146 +1,179 @@
+import { Minus, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { ConteudoDieta, VariacaoDaDieta } from '../../api/tipos';
-import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
-import { AGUA_MAXIMA, AGUA_MINIMA, aguaValida, textoDaAgua } from '../../dominio/dieta';
-import { avisoDoModoNoEditor, MODOS_DE_EXIBICAO, modoDaDieta } from '../../dominio/exibicaoDosValores';
-import { dataParaTela, numeroParaTela } from '../../dominio/formatos';
-import { resumoDaConfiguracaoDaDieta } from '../../dominio/resumoDaDieta';
+import { aluno, objetivosDeDieta, responsaveisEquipe } from '../../api/rotas';
+import type { ConteudoDieta } from '../../api/tipos';
+import { AGUA_MAXIMA, AGUA_MINIMA, aguaValida, ERRO_DA_AGUA, passoDaAgua, textoDaAgua } from '../../dominio/dieta';
+import { MODOS_DE_EXIBICAO, modoDaDieta } from '../../dominio/exibicaoDosValores';
+import { resumoDaDieta, sugestoesDeObjetivo } from '../../dominio/resumoDaConfiguracao';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
-import { Campo } from '../../ui/Campo';
+import { Botao } from '../../ui/Botao';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
-import { CampoData, CampoNumerico } from '../../ui/Campos';
+import { CampoNumerico } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
+import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
+import { chaveDoAluno } from '../plano/cacheDosPlanos';
 import { ConfiguracaoDoPlano } from '../plano/ConfiguracaoDoPlano';
 import type { usePlanoEditor } from '../plano/usePlanoEditor';
-import { VariacoesDaDieta } from './VariacoesDaDieta';
+import { type AplicarNasVariacoes, criarPrimeiraVariacao, DiasDaSemanaDaDieta } from './VariacoesDaDieta';
 
-/**
- * "Configuração do plano" da dieta (30/11): uma linha recolhível no topo do editor, com o resumo à vista também fechada
- * ("Mesma dieta todos os dias · Água —", `resumoDaConfiguracaoDaDieta`). Aberta: título (com o período da pasta na dica, 10/12), objetivo,
- * data de início, profissional e água por dia (configuração, não resumo: saiu do Total do dia) e os "Dias da semana" da
- * variação aberta. As abas das variações e o aviso dos dias ficam fora, à vista (`VariacoesNoTopo`). O modelo não tem
- * data de início (C59). Nasce fechada (11/12); `aberta` abre na montagem (quem monta remonta por `key` para abrir).
- * "O que o aluno vê" (D1 de 14/12, `exibicaoValores`): Tudo, Sem kcal ou Só quantidades, só para quem altera; o editor
- * continua mostrando tudo, e o resumo à vista diz quando o aluno não vê tudo ("Aluno vê sem kcal").
- */
-export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, focar, aoMudar, variacao, aoAbrirVariacao, comDesfazer, leitura = false }: {
+interface Props {
   editor: ReturnType<typeof usePlanoEditor<ConteudoDieta>>;
   modelo: boolean;
   aberta?: boolean;
   /** Caminho do problema que a abriu: o campo dele recebe o foco. */
   focar?: string | null;
-  /** Campos da raiz (objetivo, data, profissional, água), pelo `mudar` do editor (que completa os nomes das refeições). */
+  /** Campos da raiz (objetivo, profissional, água), pelo `mudar` do editor (que completa os nomes das refeições). */
   aoMudar: (parcial: Partial<ConteudoDieta>) => void;
-  variacao: VariacaoDaDieta | null;
   aoAbrirVariacao: (uid: string) => void;
-  comDesfazer: (rotulo: string, mudanca: (a: ConteudoDieta) => ConteudoDieta) => void;
-  /** O editor em leitura (15/12): Título, Período e os campos da dieta como valores, sem campos ("—" no que falta). */
+  aplicarNasVariacoes: AplicarNasVariacoes;
+  /** O editor em leitura (15/12): os campos como valores, sem botões ("—" no que falta). */
   leitura?: boolean;
-}) {
+}
+
+/**
+ * "Configuração do plano" da dieta em três blocos (22/12): Plano (título, objetivo, profissional e o período da pasta), O que o
+ * aluno vê (os valores e a água por dia) e Dias da semana (só leitura; as variações mudam nas abas, `VariacoesNoTopo`). Nasce
+ * recolhida, com o resumo em chips. A data de início da dieta saiu da tela, mas o valor gravado continua indo no conteúdo: o
+ * aluno e o PDF mostram o início do período da pasta.
+ */
+export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, focar, aoMudar, aoAbrirVariacao, aplicarNasVariacoes, leitura = false }: Props) {
+  const { pode } = useSessao();
   const estado = editor.estado;
   if (!estado) return null;
   const c = estado.conteudo;
-  const resumo = [resumoDaConfiguracaoDaDieta(c), avisoDoModoNoEditor(c.exibicaoValores)].filter(Boolean).join(' · ');
-  if (leitura) {
-    const n = c.variacoes.length;
-    return (
-      <ConfiguracaoDoPlano editor={editor} modelo={modelo} leitura resumo={resumo}>
-        <CampoLeitura rotulo="Objetivo" valor={c.objetivo?.trim()} />
-        <View style={estilos.dados}>
-          {modelo ? null : <View style={estilos.dado}><CampoLeitura rotulo="Data de início" numerico valor={c.dataInicio ? dataParaTela(c.dataInicio) : null} /></View>}
-          <View style={estilos.dado}><CampoLeitura rotulo="Profissional" valor={c.profissional?.trim()} /></View>
-          <View style={estilos.dado}><CampoLeitura rotulo="Água por dia" numerico valor={textoDaAgua(c.aguaLitros)} /></View>
-          <View style={estilos.dado}><CampoLeitura rotulo="Semana" valor={n === 0 ? 'Mesma dieta todos os dias' : `${n} ${n === 1 ? 'variação' : 'variações'} por dia`} /></View>
-        </View>
-      </ConfiguracaoDoPlano>
-    );
-  }
+  const campos = { conteudo: c, aoMudar };
   return (
-    <ConfiguracaoDoPlano
-      editor={editor}
-      modelo={modelo}
-      // Plano de pasta (10/12, como o treino): o período na dica do Título, sem a linha solta "Período: …".
-      periodoNaDica
-      aberta={aberta}
-      focar={focar}
-      descricao="Título, período, objetivo, profissional, água por dia, o que o aluno vê e dias da semana da dieta."
-      resumo={resumo}>
-      <CamposDaDieta conteudo={c} aoMudar={aoMudar} modelo={modelo} />
-      <OQueOAlunoVe conteudo={c} aoMudar={aoMudar} modelo={modelo} />
-      <VariacoesDaDieta conteudo={c} aberta={variacao} aoAbrir={aoAbrirVariacao}
-        alterar={(mudanca) => editor.alterarConteudo(mudanca)} comDesfazer={comDesfazer} />
+    <ConfiguracaoDoPlano editor={editor} modelo={modelo} aberta={aberta} focar={focar} leitura={leitura} resumo={resumoDaDieta(c)} blocos={[
+      { titulo: 'O que o aluno vê', conteudo: leitura ? <>
+        <CampoLeitura rotulo="Valores" valor={MODOS_DE_EXIBICAO.find((m) => m.valor === modoDaDieta(c))?.rotulo} />
+        <CampoLeitura rotulo="Água por dia" numerico valor={textoDaAgua(c.aguaLitros)} />
+      </> : <>
+        {pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR') ? <ValoresDoAluno {...campos} /> : null}
+        <Agua {...campos} />
+      </> },
+      { titulo: 'Dias da semana', conteudo: <DiasDaSemanaDaDieta conteudo={c} aoCriar={leitura ? undefined : () => criarPrimeiraVariacao(c, aplicarNasVariacoes, aoAbrirVariacao)} /> },
+    ]}>
+      {leitura ? <>
+        <CampoLeitura rotulo="Objetivo" valor={c.objetivo?.trim()} />
+        <CampoLeitura rotulo="Profissional" valor={c.profissional?.trim()} />
+      </> : <>
+        <Objetivo {...campos} />
+        <Profissional {...campos} alunoId={modelo ? null : estado.plano.alunoId} />
+      </>}
     </ConfiguracaoDoPlano>
   );
 }
 
-/**
- * Objetivo, data de início, profissional (como no topo do PDF do Saraiva) e água por dia. O modelo não tem data de início
- * (C59). Ocupa a largura toda da coluna (regra "sem faixa vazia", 07/12: o teto de `LARGURA_EDITOR` saiu); a data tem teto e a
- * água tem a largura da ajuda dela numa linha.
- */
-function CamposDaDieta({ conteudo, aoMudar, modelo }: { conteudo: ConteudoDieta; aoMudar: (p: Partial<ConteudoDieta>) => void; modelo: boolean }) {
-  const [inicio, setInicio] = useState(dataParaTela(conteudo.dataInicio));
+interface PropsDoCampo { conteudo: ConteudoDieta; aoMudar: (p: Partial<ConteudoDieta>) => void }
+
+/** Texto livre, com os objetivos já usados na consultoria como sugestão embaixo (os que contêm o que foi digitado). */
+function Objetivo({ conteudo: c, aoMudar }: PropsDoCampo) {
+  const { pode } = useSessao();
+  // Se falhar, o campo continua servindo: só não há sugestão.
+  const usados = useCarregarDaSessao(pode('DIETA_ALTERAR') ? 'objetivos-de-dieta' : null, () => objetivosDeDieta()).dados ?? [];
+  const sugestoes = sugestoesDeObjetivo(usados, c.objetivo);
   return (
-    <View style={estilos.medida}>
-      <Campo rotulo="Objetivo (opcional)" valor={conteudo.objetivo ?? ''} aoMudar={(t) => aoMudar({ objetivo: t || null })} maxLength={200} />
-      <View style={estilos.grade}>
-        {modelo ? null : <View style={estilos.campo}>
-          <CampoData
-            rotulo="Data de início (opcional)"
-            nome="Data de início da dieta"
-            regra="PLANEJAMENTO"
-            valor={inicio}
-            aoMudar={(t) => {
-              setInicio(t);
-              const iso = dataDaTelaNaFaixa(t, 'PLANEJAMENTO');
-              if (iso !== undefined) aoMudar({ dataInicio: iso });
-            }}
-          />
-        </View>}
-        <View style={estilos.cresce}>
-          <Campo rotulo="Profissional (opcional)" valor={conteudo.profissional ?? ''} aoMudar={(t) => aoMudar({ profissional: t || null })} maxLength={120} />
+    <View style={estilos.campo}>
+      <Campo rotulo="Objetivo (opcional)" valor={c.objetivo ?? ''} aoMudar={(t) => aoMudar({ objetivo: t || null })} maxLength={200} />
+      {sugestoes.length ? (
+        <View role="group" aria-label="Objetivos já usados" style={estilos.atalhos}>
+          {sugestoes.map((s) => <Botao key={s} rotulo={s} rotuloAcessivel={`${s}, usar este objetivo`} tipo="secundario" tamanho="pequeno" style={estilos.atalho} aoTocar={() => aoMudar({ objetivo: s })} />)}
         </View>
-        <View style={estilos.agua}>
-          <CampoNumerico
-            rotulo="Água por dia, em litros (opcional)"
-            valor={conteudo.aguaLitros ?? null}
-            aoMudar={(aguaLitros) => aoMudar({ aguaLitros })}
-            erro={aguaValida(conteudo.aguaLitros ?? null) ? null : `De ${numeroParaTela(AGUA_MINIMA)} a ${AGUA_MAXIMA} L, com uma casa decimal.`}
-            ajuda="Aparece no início e na dieta do aluno. Vazio não aparece."
-          />
-        </View>
-      </View>
+      ) : null}
     </View>
   );
 }
 
-/** Os três modos num segmento e a frase do escolhido embaixo (como a "Forma do PDF"); some para quem não altera a dieta. */
-function OQueOAlunoVe({ conteudo, aoMudar, modelo }: { conteudo: ConteudoDieta; aoMudar: (p: Partial<ConteudoDieta>) => void; modelo: boolean }) {
+/** O valor da opção "Outro nome": nenhum nome o tem (o campo corta os espaços das pontas). */
+const OUTRO = ' ';
+
+/**
+ * Quem assina a dieta: um membro da equipe ou "Outro nome", que abre o campo. Vazio, oferece o treinador responsável pelo
+ * aluno (nunca preenche sozinho). Um nome antigo fora da equipe continua na lista.
+ */
+function Profissional({ conteudo: c, aoMudar, alunoId }: PropsDoCampo & { alunoId: string | null }) {
+  const { cores } = useTema();
   const { pode } = useSessao();
-  if (!pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR')) return null;
-  const modo = modoDaDieta(conteudo);
+  const equipe = useCarregarDaSessao(pode('ALUNO_LER') || pode('INSCRICAO_LER') ? 'responsaveis-da-dieta' : null, () => responsaveisEquipe()).dados ?? [];
+  const ficha = useCarregarDaSessao(alunoId && !c.profissional ? chaveDoAluno(alunoId) : null, () => aluno(alunoId ?? '')).dados;
+  const [outro, setOutro] = useState(false);
+  const atual = c.profissional?.trim() || null;
+  const nomes = [...new Set(equipe.map((p) => p.nome.trim()))];
+  const responsavel = ficha?.id === alunoId ? equipe.find((p) => p.id === ficha?.responsavelId)?.nome.trim() : undefined;
   return (
-    <View style={estilos.exibicao}>
-      <Escolha rotulo="O que o aluno vê" opcoes={MODOS_DE_EXIBICAO.map(({ valor, rotulo }) => ({ valor, rotulo }))} valor={modo}
-        aoMudar={(exibicaoValores) => aoMudar({ exibicaoValores })} />
-      <Texto variante="suave">{MODOS_DE_EXIBICAO.find((m) => m.valor === modo)?.descricao} Vale na dieta e no PDF do aluno; aqui você vê tudo.</Texto>
+    <View style={estilos.campo}>
+      <Texto variante="rotulo" cor={cores.texto} accessible={false}>Profissional (opcional)</Texto>
+      <EscolhaSuspensa<string | null> rotulo="Profissional (opcional)" titulo="Profissional" rotuloFora semBusca valor={outro ? OUTRO : atual}
+        opcoes={[
+          { valor: null, rotulo: 'Não informado' },
+          ...nomes.map((nome) => ({ valor: nome, rotulo: nome })),
+          ...(atual && !outro && !nomes.includes(atual) ? [{ valor: atual, rotulo: atual }] : []),
+          { valor: OUTRO, rotulo: 'Outro nome' },
+        ]}
+        aoMudar={(v) => {
+          setOutro(v === OUTRO);
+          // O nome de um membro não vira rascunho do "Outro nome"; o que já era de fora continua, para corrigir.
+          if (v !== OUTRO) aoMudar({ profissional: v });
+          else if (atual && nomes.includes(atual)) aoMudar({ profissional: null });
+        }} />
+      {outro ? <Campo rotulo="Nome do profissional" valor={c.profissional ?? ''} aoMudar={(t) => aoMudar({ profissional: t || null })} maxLength={120} autoFocus /> : null}
+      {!atual && !outro && responsavel ? (
+        <Botao rotulo={`Usar ${responsavel}`} rotuloAcessivel={`Usar ${responsavel}, responsável pelo aluno`} tipo="secundario" tamanho="pequeno" style={estilos.atalho} aoTocar={() => aoMudar({ profissional: responsavel })} />
+      ) : null}
+    </View>
+  );
+}
+
+/** Os três modos num segmento e, embaixo, o que o aluno recebe no escolhido (a mesma regra do app dele e do PDF). */
+function ValoresDoAluno({ conteudo: c, aoMudar }: PropsDoCampo) {
+  const modo = modoDaDieta(c);
+  return (
+    <View style={estilos.campo}>
+      <Escolha descricao="O que o aluno vê" opcoes={MODOS_DE_EXIBICAO.map(({ valor, rotulo }) => ({ valor, rotulo }))} valor={modo} aoMudar={(exibicaoValores) => aoMudar({ exibicaoValores })} />
+      <Texto variante="suave" aria-live="polite">{`${MODOS_DE_EXIBICAO.find((m) => m.valor === modo)?.descricao}. Vale também no PDF.`}</Texto>
+    </View>
+  );
+}
+
+const ATALHOS_DA_AGUA = [2, 3, 4];
+
+/** Água por dia: digitar (com vírgula), − e + de 0,25 L ou os atalhos. */
+function Agua({ conteudo: c, aoMudar }: PropsDoCampo) {
+  const { cores } = useTema();
+  const litros = c.aguaLitros ?? null;
+  const mudar = (aguaLitros: number | null) => aoMudar({ aguaLitros });
+  const valida = aguaValida(litros);
+  return (
+    <View style={estilos.campo}>
+      <Texto variante="rotulo" cor={cores.texto} accessible={false}>Água por dia (opcional)</Texto>
+      <View style={estilos.agua}>
+        <IconeBotao moldura Icone={Minus} rotulo="Diminuir 0,25 L" desabilitado={litros === null || litros <= AGUA_MINIMA} motivo="Já está no mínimo." aoTocar={() => mudar(passoDaAgua(litros, -1))} />
+        <View style={estilos.litros}>
+          <CampoNumerico rotulo="Água por dia (opcional)" rotuloOculto rotuloAcessivel="Água por dia (opcional), em litros" sufixo="L" sufixoNaCaixa valor={litros} aoMudar={mudar}
+            erro={valida ? null : ERRO_DA_AGUA} erroSemTexto />
+        </View>
+        <IconeBotao moldura Icone={Plus} rotulo="Aumentar 0,25 L" desabilitado={litros !== null && litros >= AGUA_MAXIMA} motivo="Já está no máximo." aoTocar={() => mudar(passoDaAgua(litros, 1))} />
+        <View role="group" aria-label="Atalhos da água por dia" style={estilos.atalhos}>
+          {ATALHOS_DA_AGUA.map((l) => <Botao key={l} rotulo={`${l} L`} rotuloAcessivel={`${l} L por dia`} tipo="secundario" tamanho="pequeno" style={estilos.atalho} aoTocar={() => mudar(l)} />)}
+        </View>
+      </View>
+      {valida ? <Texto variante="pequeno">Vazio não aparece para o aluno.</Texto> : <MensagemDeErro erro={ERRO_DA_AGUA} />}
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  dados: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(4), rowGap: espaco(2) },
-  dado: { minWidth: 160 },
-  exibicao: { gap: espaco(1) },
-  // O mesmo vão da peça comum (`ConfiguracaoDoPlano`) entre os campos.
-  medida: { width: '100%', gap: espaco(2) },
-  cresce: { flex: 1, minWidth: 220, gap: espaco(1) },
-  grade: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1.5) },
-  campo: { minWidth: 190, flexGrow: 1, flexBasis: 200, maxWidth: 240 },
-  // "Aparece no início e na dieta do aluno. Vazio não aparece." numa linha (quebrava em 320).
-  agua: { flexGrow: 1, flexBasis: 380, maxWidth: 400 },
+  campo: { gap: espaco(0.75) },
+  atalhos: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(0.75) },
+  atalho: { alignSelf: 'flex-start', maxWidth: '100%' },
+  agua: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.5) },
+  litros: { width: 104 },
 });

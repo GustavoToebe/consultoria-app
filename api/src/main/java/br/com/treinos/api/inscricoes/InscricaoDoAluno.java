@@ -42,7 +42,7 @@ public class InscricaoDoAluno {
                         i.getPropostaPlanoNome(), i.getPropostaModalidade(), i.getPropostaPeriodicidade(),
                         i.getPropostaValorCentavos(), i.getPropostaCondicoes()) : null,
                 i.getQuestionarioVersaoId(), i.getRespostas() == null ? null : json.readTree(i.getRespostas()), i.getInstagram(),
-                i.getPlanoOutroTexto())))
+                i.getPlanoOutroTexto(), i.getOrigemCadastro())))
                 .orElse(List.of());
     }
 

@@ -1,5 +1,6 @@
 import type { CorDaAgenda } from '../../api/agendaTipos';
 import { fundoDoBloco } from '../../dominio/agendaItem';
+import { COR_DA_INTENSIDADE, fundoDaIntensidade } from '../../dominio/agendaPorDia';
 import { CONTRASTE_DO_GRAFICO, CONTRASTE_DO_TEXTO } from '../../dominio/agendaLegivel';
 import { coresComBordasReforcadas, coresComContraste } from '../../dominio/preferencias';
 import { CHAVES_DA_AGENDA, contraste, PALETA_DA_AGENDA, PALETAS, type Cores, type VarianteDoTema } from '../../tema/tokens';
@@ -28,6 +29,20 @@ describe.each(VARIANTES)('bloco tonal no tema %s', (_nome, cores, variante) => {
       expect(contraste(cores.textoSuave, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
       expect(contraste(cor, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_GRAFICO);
       for (const tom of [cores.sucesso, cores.atencao, cores.perigo, cores.neutro]) expect(contraste(tom, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_GRAFICO);
+    }
+  });
+
+  it('estados e intensidade do Ano: atrasada em vermelho, concluída no texto suave e o número do dia em cada degrau', () => {
+    for (const aceso of [false, true]) {
+      const fundo = fundoDoBloco(cores.perigo, cores.superficie, aceso);
+      expect(contraste(cores.texto, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
+      expect(contraste(cores.perigo, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_GRAFICO);
+    }
+    for (const fundo of [cores.superficie, cores.sobre]) expect(contraste(cores.textoSuave, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
+    expect(contraste(cores.perigo, cores.superficie2)).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
+    expect(contraste(cores.sobreAcao, cores.acao)).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
+    for (const total of [1, 2, 4, 7]) {
+      expect(contraste(cores.texto, fundoDaIntensidade(PALETA_DA_AGENDA[variante][COR_DA_INTENSIDADE], cores.superficie, total))).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
     }
   });
 });

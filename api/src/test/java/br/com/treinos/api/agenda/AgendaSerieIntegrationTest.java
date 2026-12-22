@@ -127,6 +127,11 @@ class AgendaSerieIntegrationTest extends AbstractIntegrationTest {
                 Map.of("cancelado", cancelado, "versao", c.path("versao").asLong()), status);
     }
 
+    private JsonNode excluir(JsonNode login, JsonNode c, String escopo, int status) throws Exception {
+        return api.delete("/agenda/compromissos/" + c.path("id").asString() + "?versao=" + c.path("versao").asLong()
+                + "&escopo=" + escopo, login, status);
+    }
+
     private long compromissosDaConsultoria() {
         Long total = banco.queryForObject("select count(*) from compromisso where consultoria_id = ?", Long.class, consultoria());
         return total == null ? 0 : total;
@@ -556,4 +561,91 @@ class AgendaSerieIntegrationTest extends AbstractIntegrationTest {
         // Os dias da série existem em outra consultoria sem se misturar.
         assertThat(api.get("/agenda/compromissos?de=" + inicio + "&ate=" + inicio.plusWeeks(3), estranho, 200)).isEmpty();
     }
+
+    // ---- excluir e a trava "só os próprios alunos" ----
+
+    @Test
+    void naSerieOCancelamentoNaoVistoSeguraQualquerOcorrenciaDoAluno() throws Exception {
+        JsonNode primeira = criarSerie(List.of(aluno), hoje().plusDays(5), "09:00", 30, diaria(3, null), 200);
+        List<String> ids = ocorrencias(primeira);
+        cancelar(primeira, true, "TODAS", 200);
+        // Um aviso só, preso à primeira: apagar a segunda também esconderia parte do que ele conta.
+        for (String id : ids) {
+            assertThat(excluir(admin, detalhe(id), "ESTA", 409).path("codigo").asString())
+                    .isEqualTo("AVISO_DE_CANCELAMENTO_NAO_VISTO");
+        }
+        excluir(admin, detalhe(ids.get(1)), "TODAS", 409);
+        assertThat(ocorrencias(primeira)).hasSize(3);
+        assertThat(auditorias("COMPROMISSO_EXCLUIDO")).isZero();
+
+        banco.update("update aviso_compromisso set visto_em = now() where aluno_id = ?", aluno);
+        excluir(admin, detalhe(ids.get(1)), "TODAS", 204);
+        assertThat(ocorrencias(primeira)).isEmpty();
+        assertThat(banco.queryForObject("select resumo from auditoria where consultoria_id = ? and acao = 'COMPROMISSO_EXCLUIDO'",
+                String.class, consultoria())).isEqualTo("Excluiu 3 compromissos cancelados da agenda.");
+    }
+
+    @Test
+    void excluirNaSeriePulaAsComPresencaENadaAApagarE409() throws Exception {
+        JsonNode primeira = criarSerie(List.of(aluno), hoje().minusDays(3), "09:00", 30, diaria(2, null), 200);
+        List<String> ids = ocorrencias(primeira);
+        api.post("/agenda/compromissos/" + ids.get(0) + "/alunos/" + aluno + "/situacao", admin,
+                Map.of("situacao", "REALIZADO", "versao", primeira.path("versao").asLong()), 200);
+        cancelar(detalhe(ids.get(0)), true, null, 200);
+        cancelar(detalhe(ids.get(1)), true, null, 200);
+        // As duas já passaram: a série não tem o que alcançar.
+        assertThat(excluir(admin, detalhe(ids.get(1)), "TODAS", 409).path("codigo").asString())
+                .isEqualTo("SERIE_SEM_OCORRENCIAS");
+        // A atendida volta para o futuro, cancelada: continua com o histórico.
+        alterar(ids.get(0), pedido(List.of(aluno), eu(), hoje().plusDays(5), "09:00", 30),
+                detalhe(ids.get(0)).path("versao").asLong(), null, 200);
+        assertThat(excluir(admin, detalhe(ids.get(0)), "TODAS", 409).path("codigo").asString())
+                .isEqualTo("COMPROMISSO_COM_PRESENCA");
+        // A escolhida (passada) fica fora do "Todos" e a futura é a atendida: nada é apagado nem auditado.
+        assertThat(excluir(admin, detalhe(ids.get(1)), "TODAS", 409).path("codigo").asString())
+                .isEqualTo("COMPROMISSO_COM_PRESENCA");
+        assertThat(ocorrencias(primeira)).hasSize(2);
+        assertThat(auditorias("COMPROMISSO_EXCLUIDO")).isZero();
+    }
+
+    @Test
+    void comATravaOEscopoDaSerieSoAlcancaAsOcorrenciasDeQuemPede() throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Travado fictício", "soAlunosProprios", true,
+                "permissoes", List.of("ALUNO_LER", "AGENDA_LER", "AGENDA_ALTERAR")), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        String dele = travado.path("usuario").path("id").asString();
+        UUID meu = UUID.fromString(api.post("/alunos", admin,
+                Map.of("nome", "Aluno Próprio Fictício", "responsavelId", dele), 200).path("id").asString());
+        Map<String, Object> corpo = pedido(List.of(meu), dele, hoje().plusDays(5), "09:00", 30);
+        corpo.put("repeticao", diaria(3, null));
+        JsonNode primeira = api.post("/agenda/compromissos", admin, corpo, 200);
+        List<String> ids = ocorrencias(primeira);
+        // A do meio passa para o administrador ("Só este").
+        String alheia = ids.get(1);
+        alterar(alheia, pedido(List.of(meu), eu(), hoje().plusDays(6), "09:00", 30),
+                detalhe(alheia).path("versao").asLong(), null, 200);
+        JsonNode antes = detalhe(alheia);
+
+        Map<String, Object> mudanca = pedido(List.of(meu), dele, hoje().plusDays(5), "10:00", 30);
+        mudanca.put("versao", detalhe(ids.get(0)).path("versao").asLong());
+        api.put("/agenda/compromissos/" + ids.get(0) + "?escopo=TODAS", travado, mudanca, 200);
+        assertThat(detalhe(ids.get(2)).path("hora").asString()).isEqualTo("10:00");
+        api.post("/agenda/compromissos/" + ids.get(0) + "/alunos/" + meu + "/situacao?escopo=TODAS", travado,
+                Map.of("situacao", "CANCELADO", "versao", detalhe(ids.get(0)).path("versao").asLong()), 200);
+        assertThat(detalhe(alheia)).isEqualTo(antes);
+        api.post("/agenda/compromissos/" + ids.get(0) + "/situacao?escopo=TODAS", travado,
+                Map.of("cancelado", false, "versao", detalhe(ids.get(0)).path("versao").asLong()), 200);
+        api.post("/agenda/compromissos/" + ids.get(0) + "/situacao?escopo=SEGUINTES", travado,
+                Map.of("cancelado", true, "versao", detalhe(ids.get(0)).path("versao").asLong()), 200);
+        assertThat(detalhe(alheia)).isEqualTo(antes);
+
+        cancelar(detalhe(alheia), true, null, 200);
+        banco.update("update aviso_compromisso set visto_em = now() where aluno_id = ?", meu);
+        excluir(travado, detalhe(ids.get(0)), "TODAS", 204);
+        assertThat(ocorrencias(primeira)).containsExactly(alheia);
+    }
+
 }

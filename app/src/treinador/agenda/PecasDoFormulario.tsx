@@ -27,6 +27,7 @@ import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { ESTILOS_TEXTO } from '../../ui/tipografia';
 import { CampoDeHora } from './CampoDeHora';
+import { TABULAR } from './NumeroDoDia';
 
 /** Título de uma parte do editor ("Quem", "Quando", "Detalhes"): `secao`, h3, na cor do texto. */
 export function TituloDaParte({ texto }: { texto: string }) {
@@ -79,6 +80,8 @@ interface PropsDoHorario {
   /** O "Dia inteiro" do evento (sem ele, não aparece). */
   diaInteiro?: { valor: boolean; aoMudar: (v: boolean) => void };
   aoEnviar?: () => void;
+  /** Criação rápida: só o início e o fim (o dia já foi escolhido na grade). */
+  soAsHoras?: boolean;
 }
 
 /**
@@ -122,13 +125,13 @@ export function CamposDoHorario(p: PropsDoHorario) {
 
   return (
     <View style={estilos.horario}>
-      <View style={estilos.linha}>
+      {p.soAsHoras ? null : <View style={estilos.linha}>
         <View style={[estilos.data, { width: escalar(190, fatorTexto) }]}>
           <CampoData rotulo="Data" nome={p.nomeDaData} regra="PLANEJAMENTO" valor={p.data} aoMudar={p.aoMudarData} erro={p.erros.data}
             desabilitado={!!p.dataTravada} />
         </View>
         {p.diaInteiro ? <View style={estilos.naBase}><Interruptor rotulo="Dia inteiro" valor={p.diaInteiro.valor} aoMudar={p.diaInteiro.aoMudar} /></View> : null}
-      </View>
+      </View>}
       <MotivoDaTrava texto={p.dataTravada ?? null} />
       {semHoras ? null : <>
         <View style={estilos.linha}>
@@ -142,8 +145,8 @@ export function CamposDoHorario(p: PropsDoHorario) {
         </View>
         {erroDoInicio ? <MensagemDeErro erro={`Início: ${erroDoInicio}`} /> : null}
         {erroDoFim ? <MensagemDeErro erro={`Fim: ${erroDoFim}`} /> : null}
-        <Escolha<string | null> rotulo="Duração" compacta chips valor={atalho} aoMudar={(v) => { if (v) escolherDuracao(v); }}
-          opcoes={ATALHOS_DE_DURACAO.map((a) => ({ valor: String(a.minutos), rotulo: a.rotulo }))} />
+        {p.soAsHoras ? null : <Escolha<string | null> rotulo="Duração" compacta chips valor={atalho} aoMudar={(v) => { if (v) escolherDuracao(v); }}
+          opcoes={ATALHOS_DE_DURACAO.map((a) => ({ valor: String(a.minutos), rotulo: a.rotulo }))} />}
       </>}
     </View>
   );
@@ -209,7 +212,7 @@ export function RepeticaoDoFormulario({ tipoDoItem, repeticao: r, data, hoje, er
       </> : null}
       <View accessibilityLiveRegion="polite" aria-live="polite" style={estilos.resumo}>
         {repete ? <Texto variante="bloco">{resumo}</Texto> : null}
-        {repete && previa ? <Texto variante="suave" numerico>{previa}</Texto> : null}
+        {repete && previa ? <Texto variante="suave" style={TABULAR}>{previa}</Texto> : null}
       </View>
     </View>
   );

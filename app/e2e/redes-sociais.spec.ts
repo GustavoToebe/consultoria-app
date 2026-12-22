@@ -523,7 +523,7 @@ test('ficha: com rede e sem telefone, o cartão não tem WhatsApp', async ({ pag
   await expect(page.getByRole('button', { name: /^(Abrir )?WhatsApp/ })).toHaveCount(0);
 });
 
-test('edição da ficha com 3 redes: remover uma e adicionar outra; só essas duas vão no PUT (a mexida; as intactas ficam ausentes)', async ({ page, context }) => {
+test('edição da ficha com 3 redes: as seis à mostra; apagar o texto de uma e escrever outra; só essas duas vão no PUT', async ({ page, context }) => {
   await interceptarRedes(context);
   const estado: { atual: AlunoDetalhe } = { atual: COM_TRES_REDES };
   const { pedidos, errosDaPagina } = await abrirFicha(page, COM_TRES_REDES, 1280, {
@@ -538,19 +538,11 @@ test('edição da ficha com 3 redes: remover uma e adicionar outra; só essas du
   await expect(campo(page, 'Instagram')).toHaveValue('@aluno.ficticio');
   await expect(campo(page, 'TikTok')).toHaveValue('@aluno.tt');
   await expect(campo(page, 'YouTube')).toHaveValue('https://www.youtube.com/@aluno');
-  // O menu oferece só as que faltam; Esc fecha.
-  await botaoAdicionar(page).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Facebook', 'LinkedIn', 'Telegram']);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
-
-  // Remove o TikTok: a linha some e ele volta ao menu.
-  await page.getByRole('button', { name: 'Remover TikTok', exact: true }).click();
-  await expect(campo(page, 'TikTok')).toHaveCount(0);
-  await botaoAdicionar(page).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['TikTok', 'Facebook', 'LinkedIn', 'Telegram']);
-  await page.getByRole('menuitem', { name: 'Facebook', exact: true }).click();
-  await expect(campo(page, 'Facebook')).toBeFocused();
+  // As outras três já estão na tela, vazias; sem "Adicionar rede" nem lixeira (21/12).
+  for (const vazia of ['Facebook', 'LinkedIn', 'Telegram']) await expect(campo(page, vazia)).toHaveValue('');
+  await expect(botaoAdicionar(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Remover (Instagram|TikTok|YouTube)$/ })).toHaveCount(0);
+  await campo(page, 'TikTok').fill('');
   await campo(page, 'Facebook').fill('facebook.com/aluno.ficticio');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByText('Dados salvos.')).toBeVisible();
@@ -608,13 +600,11 @@ async function abrirCadastro(page: Page, largura: number) {
   return { ...api, NOVO_ID };
 }
 
-test('cadastro: o cartão nasce só com o "Adicionar rede"; o Instagram digitado vai no POST e o TikTok vazio não vai', async ({ page }) => {
+test('cadastro: as seis redes nascem vazias; o Instagram digitado vai no POST e as vazias não vão', async ({ page }) => {
   const { pedidos, errosDaPagina, NOVO_ID } = await abrirCadastro(page, 1280);
-  await expect(page.getByRole('textbox', { name: /: @usuário ou link$/ })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: /: @usuário ou link$/ })).toHaveCount(6);
   await page.getByLabel('Nome', { exact: true }).fill('Aluno Novo Fictício');
-  await adicionarRede(page, 'Instagram');
   await campo(page, 'Instagram').fill('https://www.instagram.com/aluno.novo/');
-  await adicionarRede(page, 'TikTok');
   await page.getByRole('button', { name: 'Salvar aluno', exact: true }).first().click();
   await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${NOVO_ID}$`));
   const corpo = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/alunos')?.corpo as Record<string, unknown>;
@@ -623,20 +613,16 @@ test('cadastro: o cartão nasce só com o "Adicionar rede"; o Instagram digitado
   expect(errosDaPagina).toEqual([]);
 });
 
-test('cadastro (390): as seis redes entram uma a uma, o "Adicionar rede" some e remover devolve a rede ao menu', async ({ page }) => {
+test('cadastro (390): as seis redes à mostra, uma por linha, sem rolagem lateral', async ({ page }) => {
   const { errosDaPagina } = await abrirCadastro(page, 390);
-  const seis = ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'LinkedIn', 'Telegram'];
-  for (const rede of seis) await adicionarRede(page, rede);
-  await expect(botaoAdicionar(page)).toHaveCount(0);
-  // Cada campo cabe na janela, sem rolagem lateral.
-  for (const rede of seis) {
+  let base = 0;
+  for (const rede of ['Instagram', 'TikTok', 'YouTube', 'Facebook', 'LinkedIn', 'Telegram']) {
     const caixa = (await campo(page, rede).boundingBox())!;
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(390);
+    expect(caixa.y).toBeGreaterThan(base);
+    base = caixa.y + caixa.height;
   }
+  await expect(botaoAdicionar(page)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Remover YouTube', exact: true }).click();
-  await expect(botaoAdicionar(page)).toBeVisible();
-  await botaoAdicionar(page).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['YouTube']);
   expect(errosDaPagina).toEqual([]);
 });

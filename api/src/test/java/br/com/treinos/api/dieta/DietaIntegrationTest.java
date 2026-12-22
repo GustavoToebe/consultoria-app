@@ -75,7 +75,7 @@ class DietaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void aguaPorDiaForaDaFaixaOuComMaisDeUmaCasaNaoPublica() throws Exception {
+    void aguaPorDiaForaDaFaixaOuComMaisDeDuasCasasNaoPublica() throws Exception {
         ApiDeTeste api = new ApiDeTeste(mvc, json);
         JsonNode treinador = api.novoTreinador();
         UUID aluno = api.criarAluno(treinador, "Aluno Fictício");
@@ -84,7 +84,7 @@ class DietaIntegrationTest extends AbstractIntegrationTest {
         long versao = plano.get("plano").get("versao").asLong();
         List<Refeicao> refeicoes = List.of(refeicao("Almoço", "12:00", List.of(
                 new Opcao(UUID.randomUUID(), "A", List.of(item("Arroz branco cozido", "150", "191.7"))))));
-        for (String agua : List.of("0.05", "21", "2.25")) {
+        for (String agua : List.of("0.05", "21", "2.125")) {
             ConteudoDieta conteudo = new ConteudoDieta(null, null, null, refeicoes, List.of(), null, List.of(), null,
                     new BigDecimal(agua), null);
             versao = api.put("/planos-dieta/" + id + "/rascunho", treinador,
@@ -93,7 +93,7 @@ class DietaIntegrationTest extends AbstractIntegrationTest {
             assertThat(v.get("erros").valueStream().map(e -> e.get("caminho").asString())).containsExactly("aguaLitros");
         }
         ConteudoDieta certa = new ConteudoDieta(null, null, null, refeicoes, List.of(), null, List.of(), null,
-                new BigDecimal("20"), null);
+                new BigDecimal("2.25"), null);
         api.put("/planos-dieta/" + id + "/rascunho", treinador, ApiDeTeste.rascunho("Dieta", certa, versao), 200);
         assertThat(api.post("/planos-dieta/" + id + "/validar", treinador, null, 200).get("erros")).isEmpty();
     }

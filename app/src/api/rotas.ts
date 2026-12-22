@@ -68,6 +68,7 @@ import type {
   ConfiguracaoInscricao,
   ConfiguracaoInscricaoRequest,
   ContagensInscricoes,
+  CriarInscricaoManualRequest,
   EncerrarRequest,
   EtapaAberta,
   FiltroDaFila,
@@ -112,6 +113,7 @@ import type {
 import type {
   Atualizacao,
   AtualizacaoDaLista,
+  OrdemDasAtualizacoes,
   PaginaDeAtualizacoes,
   ItemDeAtualizacao,
   OcorrenciaDaPasta,
@@ -613,15 +615,17 @@ export const listarAtualizacoes = (
   return requisicao<AtualizacaoDaLista[]>(`/atualizacoes?${q.toString()}`);
 };
 export const TAMANHO_DA_PAGINA_DE_ATUALIZACOES = 30;
-/** Uma página da lista (`GET /atualizacoes/pagina`): na ordem da tela (mais antiga primeiro), com o total da situação e dos filtros. */
+/** Uma página da lista (`GET /atualizacoes/pagina`): na `ordem` pedida (sem ela, pela data da atualização), com o total da situação e dos filtros. */
 export const listarAtualizacoesPagina = (
   situacao: SituacaoAtualizacao,
   pagina: number,
   meus = false,
   filtro: FiltroAtualizacoes = {},
+  ordem?: OrdemDasAtualizacoes,
 ) => {
   const q = filtroDeAtualizacoes(meus, filtro, {
     situacao,
+    ...(ordem ? { ordem } : {}),
     pagina: String(pagina),
     tamanho: String(TAMANHO_DA_PAGINA_DE_ATUALIZACOES),
   });
@@ -1248,6 +1252,10 @@ export const indicadoresInscricoes = (de: string, ate: string) =>
 export const planosDeReferencia = () =>
   requisicao<PlanoDeReferencia[]>("/inscricoes/planos-de-referencia");
 
+/** Cadastro à mão de quem chegou fora do link (`INSCRICAO_ALTERAR`); devolve o detalhe novo. */
+export const criarInscricaoManual = (corpo: CriarInscricaoManualRequest) =>
+  requisicao<InscricaoDetalhe>("/inscricoes", { metodo: "POST", corpo });
+
 export const inscricao = (id: string) =>
   requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}`);
 
@@ -1391,11 +1399,12 @@ export const aprovarInscricao = (id: string, corpo: AprovarInscricaoRequest) =>
 
 // ---- Treinador: agenda presencial (AGENDA_LER / AGENDA_ALTERAR) ----
 
-/** Compromissos que tocam os dias `de`..`ate` (Brasília, até 62 dias). */
+/** Compromissos que tocam os dias `de`..`ate` (Brasília, até 62 dias; com `busca`, 366). */
 export const listarCompromissos = (filtro: FiltroCompromissos) => {
   const q = new URLSearchParams({ de: filtro.de, ate: filtro.ate });
   if (filtro.responsavel) q.set("responsavel", filtro.responsavel);
   for (const s of filtro.situacoes ?? []) q.append("situacao", s);
+  if (filtro.busca) q.set("busca", filtro.busca);
   return requisicao<Compromisso[]>(`/agenda/compromissos?${q.toString()}`);
 };
 /** `?escopo=` só quando não é `ESTA` (o padrão da API); compromisso avulso aceita só `ESTA`. */
@@ -1424,6 +1433,16 @@ export const alterarCancelamentoCompromisso = (
   requisicao<Compromisso>(
     comEscopo(`/agenda/compromissos/${seg(id)}/situacao`, escopo),
     { metodo: "POST", corpo },
+  );
+/** Exclui de vez o que já está cancelado (na série, os cancelados do escopo); 409 `COMPROMISSO_NAO_CANCELADO` nos outros. */
+export const excluirCompromisso = (
+  id: string,
+  versao: number,
+  escopo: EscopoDaSerie = "ESTA",
+) =>
+  requisicao<void>(
+    `/agenda/compromissos/${seg(id)}?versao=${versao}&escopo=${escopo}`,
+    { metodo: "DELETE" },
   );
 /** A situação de um aluno no compromisso (realizado e falta só em `ESTA`, depois do início). */
 export const alterarSituacaoDoAluno = (
@@ -1480,10 +1499,11 @@ export const apagarAgendaPessoal = (id: string, versao: number) =>
     metodo: "DELETE",
   });
 
-/** Ocorrências já expandidas dos meus eventos que tocam `de`..`ate` (até 62 dias). Sem `agendas`, todas as minhas. */
+/** Ocorrências já expandidas dos meus eventos que tocam `de`..`ate` (até 62 dias; com `busca`, 366). Sem `agendas`, todas as minhas. */
 export const listarEventos = (filtro: FiltroEventos) => {
   const q = new URLSearchParams({ de: filtro.de, ate: filtro.ate });
   for (const id of filtro.agendas ?? []) q.append("agendas", id);
+  if (filtro.busca) q.set("busca", filtro.busca);
   return requisicao<OcorrenciaDeEvento[]>(`/agenda/eventos?${q.toString()}`);
 };
 /** O evento (a regra) e a ocorrência `ocorrencia` (`dataOriginal`, AAAA-MM-DD); sem ela, a primeira. */
@@ -2036,6 +2056,8 @@ export const baixarImagemDoExercicioDoAluno = (id: string) =>
     limiteMs: 30000,
   });
 
+/** Objetivos já escritos nas dietas da consultoria, os mais usados primeiro: sugestão do campo Objetivo. */
+export const objetivosDeDieta = () => requisicao<string[]>("/objetivos-de-dieta");
 export const listarAlimentos = (
   texto?: string,
   tipo?: "ALIMENTO" | "SUPLEMENTO",

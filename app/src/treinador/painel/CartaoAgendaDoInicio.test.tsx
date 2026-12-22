@@ -3,9 +3,11 @@ import type { ReactNode } from 'react';
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 
 import type { Compromisso } from '../../api/agendaTipos';
-import { montarAgendaDoInicio, type AgendaDoInicio } from '../../dominio/agendaDoInicio';
+import { agendasDoFiltroDoInicio, itensDaAgendaDoInicio } from '../../dominio/agendaDoInicio';
 import { instanteDeBrasilia } from '../../dominio/agendaPresencial';
-import { CartaoAgendaDoInicio } from './CartaoAgendaDoInicio';
+import { somarDias } from '../../dominio/formatos';
+import { AcoesDaAgenda, CartaoAgendaDoInicio } from './CartaoAgendaDoInicio';
+import type { AgendaDoInicio } from './useAgendaDoInicio';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
@@ -29,11 +31,25 @@ jest.mock('../../ui/Estados', () => ({
 jest.mock('../agenda/itemDaAgenda', () => ({
   BlocoDaAgenda: ({ item, aoAbrir }: { item: { chave: string; titulo: string; origem: string }; aoAbrir: (i: unknown, o: null) => void }) =>
     require('react').createElement(require('react-native').Pressable, { testID: `bloco-${item.origem}`, accessibilityLabel: item.titulo, onPress: () => aoAbrir(item, null) }),
+  MarcadorDaAgenda: () => null,
+  useCorDaAgenda: () => () => 'transparent',
   itemDeAniversario: (a: { alunoId: string; nome: string }) => ({ chave: `aniversario:${a.alunoId}`, origem: 'ANIVERSARIO', titulo: a.nome }),
 }));
 jest.mock('../agenda/PainelDeAgendas', () => ({ PainelDeAgendas: () => null }));
 jest.mock('../../ui/Escolha', () => ({ Escolha: () => null }));
 jest.mock('../../ui/Folha', () => ({ Folha: () => null }));
+jest.mock('../../ui/IconeBotao', () => ({
+  IconeBotao: ({ rotulo, dica, aoTocar }: { rotulo: string; dica?: string; aoTocar: () => void }) =>
+    require('react').createElement(require('react-native').Pressable, { accessibilityRole: 'button', accessibilityLabel: rotulo, dica, onPress: aoTocar }),
+}));
+// A grade é da peça (`ui/MesEmGrade`): aqui importam os dias que o cartão entrega e o toque neles.
+jest.mock('../../ui/MesEmGrade', () => ({
+  MesEmGrade: ({ titulo, semanas, desenharDia, aoAnterior, aoProximo, aoAndar }: { titulo: string; semanas: ({ data: string } | null)[][]; desenharDia: (d: unknown) => ReactNode; aoAnterior: () => void; aoProximo: () => void; aoAndar: (n: number) => void }) =>
+    require('react').createElement(require('react-native').View, { testID: 'mes', titulo, aoAnterior, aoProximo, aoAndar },
+      semanas.flat().filter(Boolean).map((d) => require('react').createElement(require('react').Fragment, { key: d?.data }, desenharDia(d)))),
+  DiaDaGrade: ({ rotulo, selecionado, sinal, aoTocar }: { rotulo: string; selecionado: boolean; sinal?: ReactNode; aoTocar: () => void }) =>
+    require('react').createElement(require('react-native').Pressable, { accessibilityRole: 'button', accessibilityLabel: rotulo, accessibilityState: { selected: selecionado }, onPress: aoTocar }, sinal),
+}));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 
@@ -44,16 +60,27 @@ function compromisso(id: string, data: string, hora: string, nomes: string[]): C
   return {
     id, responsavelId: null, responsavelNome: null, inicio: instanteDeBrasilia(data, hora), fim: instanteDeBrasilia(data, `${String(h + 1).padStart(2, '0')}:00`),
     data, hora, horaFim: `${String(h + 1).padStart(2, '0')}:00`, duracaoMinutos: 60, local: null, observacao: null, cancelado: false, versao: 0,
-    serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [],
+    serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [],
     participantes: nomes.map((nome, i) => ({ id: `al${i}`, nome, situacao: 'AGENDADO' as const })),
   };
+}
+
+const ENDERECO = '/treinador/agenda?visao=semana';
+const SEM_RESUMO = { linhas: [], falhou: false };
+const itensDe = (compromissos: Compromisso[]) => itensDaAgendaDoInicio({ hoje: HOJE, compromissos, aniversariantes: [{ alunoId: 'a1', nome: 'Zeca', dia: 6, mes: 12 }] });
+
+function agendaCom(itens: AgendaDoInicio['itens'], extra: Partial<AgendaDoInicio> = {}): AgendaDoInicio {
+  return {
+    situacao: 'pronta', itens, mes: HOJE.slice(0, 7), irParaMes: jest.fn(), itensDoMes: itens, situacaoDoMes: 'pronta', aviso: null,
+    filtro: agendasDoFiltroDoInicio([], [], true), ...extra,
+  } as AgendaDoInicio;
 }
 
 function montar(agenda: AgendaDoInicio, extra: Partial<Parameters<typeof CartaoAgendaDoInicio>[0]> = {}) {
   let r!: ReactTestRenderer;
   Renderer.act(() => {
     r = Renderer.create(
-      <CartaoAgendaDoInicio situacao="pronta" agenda={agenda} aviso={null} escondidas={0} podeCriar hoje={HOJE} enderecoCompleto="/treinador/agenda?visao=semana"
+      <CartaoAgendaDoInicio agenda={agenda} resumo={SEM_RESUMO} podeCriar meus={false} hoje={HOJE} enderecoCompleto={ENDERECO}
         aoCriar={() => undefined} aoAbrirItem={() => undefined} aoTentarDeNovo={() => undefined} {...extra} />,
     );
   });
@@ -61,79 +88,131 @@ function montar(agenda: AgendaDoInicio, extra: Partial<Parameters<typeof CartaoA
 }
 
 const textos = (r: ReactTestRenderer) => r.root.findAll((n) => String(n.type) === 'Text').flatMap((n) => n.children.filter((c): c is string => typeof c === 'string'));
-const botao = (r: ReactTestRenderer, nome: string): ReactTestInstance => r.root.find((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === nome);
-const VAZIA = montarAgendaDoInicio({ hoje: HOJE });
+const comNome = (r: ReactTestRenderer, nome: string) => r.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === nome);
+const botao = (r: ReactTestRenderer, nome: string): ReactTestInstance => comNome(r, nome)[0];
+const tocar = (r: ReactTestRenderer, nome: string) => Renderer.act(() => botao(r, nome).props.onPress());
+const blocos = (r: ReactTestRenderer) => r.root.findAll((n) => typeof n.type !== 'string' && typeof n.props.testID === 'string' && n.props.testID.startsWith('bloco-') && n.props.onPress);
+const push = () => require('expo-router').router.push as jest.Mock;
 
 describe('CartaoAgendaDoInicio', () => {
   it('carregando: nada (o bloco mostra o esqueleto)', () => {
-    expect(montar(VAZIA, { situacao: 'carregando' }).toJSON()).toBeNull();
+    expect(montar(agendaCom([], { situacao: 'carregando' })).toJSON()).toBeNull();
   });
 
-  it('falha total: alerta com "Tentar de novo"', () => {
+  it('falha total: alerta com "Tentar de novo", e o resumo continua', () => {
     const tentar = jest.fn();
-    const r = montar(VAZIA, { situacao: 'falhou', aoTentarDeNovo: tentar });
-    expect(textos(r)).toContain('A agenda não carregou.');
-    Renderer.act(() => botao(r, 'Tentar carregar a agenda de novo').props.onPress());
+    const r = montar(agendaCom([], { situacao: 'falhou' }), { aoTentarDeNovo: tentar, resumo: { linhas: [{ tipo: 'cobrancas', texto: '4 cobranças', href: '/x' }], falhou: false } });
+    expect(textos(r)).toEqual(expect.arrayContaining(['A agenda não carregou.', '4 cobranças']));
+    tocar(r, 'Tentar carregar a agenda de novo');
     expect(tentar).toHaveBeenCalled();
   });
 
-  it('vazio: a frase e o "+" (só com permissão de criar); diz quando o filtro esconde agendas', () => {
-    const criar = jest.fn();
-    const r = montar(VAZIA, { aoCriar: criar, escondidas: 2 });
-    expect(textos(r)).toEqual(expect.arrayContaining(['Novembro', 'Nada agendado', 'Nada mais até 31 de dezembro', '2 agendas estão escondidas pelo filtro.']));
-    Renderer.act(() => botao(r, 'Marcar na agenda').props.onPress());
-    expect(criar).toHaveBeenCalled();
-    // No vazio com o "Marcar na agenda", uma ação só; sem permissão de criar, o "Ver agenda completa" no lugar.
-    expect(r.root.findAll((n) => n.props.accessibilityLabel?.startsWith?.('Ver agenda completa'))).toHaveLength(0);
-    const semCriar = montar(VAZIA, { podeCriar: false });
-    expect(semCriar.root.findAll((n) => n.props.accessibilityLabel === 'Marcar na agenda')).toHaveLength(0);
-    expect(botao(semCriar, 'Ver agenda completa')).toBeTruthy();
+  it('vazio: uma frase só, com o calendário; nenhum botão de criar no corpo', () => {
+    const r = montar(agendaCom([]));
+    expect(textos(r).filter((t) => t.startsWith('Nada'))).toEqual(['Nada marcado nos próximos 30 dias']);
+    expect(r.root.findAll((n) => n.props.testID === 'mes').length).toBeGreaterThan(0);
+    expect(r.root.findAll((n) => /^Marcar/.test(String(n.props.accessibilityLabel)))).toHaveLength(0);
+    expect(botao(r, 'Ver agenda completa')).toBeTruthy();
   });
 
-  it('hoje sem nada e itens depois: "Nada agendado" em hoje, com o dia por extenso', () => {
-    const r = montar(montarAgendaDoInicio({ hoje: HOJE, compromissos: [compromisso('c1', '2026-12-03', '10:00', ['Maria'])] }));
-    expect(textos(r)).toEqual(expect.arrayContaining(['Novembro', 'Dezembro', 'Nada agendado']));
-    expect(r.root.findAll((n) => n.props.accessibilityLabel === 'segunda-feira, 30 de novembro, hoje: Nada agendado').length).toBeGreaterThan(0);
-    // Com itens na janela, sem a frase do vazio nem o "Marcar na agenda" do vazio.
-    expect(textos(r)).not.toContain('Nada mais até 31 de dezembro');
-    expect(r.root.findAll((n) => n.props.accessibilityLabel === 'Marcar na agenda')).toHaveLength(0);
-  });
-
-  it('lista por mês e dia, hoje marcado no rótulo, "3 alunos" e o aniversário no bloco unificado; tocar abre o item', () => {
-    const agenda = montarAgendaDoInicio({
-      hoje: HOJE,
-      compromissos: [compromisso('c1', HOJE, '17:00', ['Maria']), compromisso('c2', '2026-12-06', '09:00', ['Ana', 'Bia', 'Cris'])],
-      aniversariantes: [{ alunoId: 'a1', nome: 'Zeca', dia: 6, mes: 12 }],
-    });
+  it('Próximos: por dia, "3 alunos" e o aniversário no bloco unificado; tocar abre o item original', () => {
     const abrir = jest.fn();
-    const r = montar(agenda, { aoAbrirItem: abrir });
-    expect(textos(r)).toEqual(expect.arrayContaining(['Novembro', 'Dezembro', 'seg.', 'dom.']));
-    const rotulos = r.root.findAll((n) => typeof n.type === 'string' && n.props.role === 'list' && typeof n.props['aria-label'] === 'string').map((n) => n.props['aria-label']);
-    expect(rotulos).toEqual(expect.arrayContaining(['segunda-feira, 30 de novembro, hoje', 'domingo, 6 de dezembro']));
-    const blocos = r.root.findAll((n) => typeof n.type !== 'string' && typeof n.props.testID === 'string' && n.props.testID.startsWith('bloco-') && n.props.onPress);
-    expect(blocos.map((b) => b.props.accessibilityLabel)).toEqual(['Maria', 'Zeca', '3 alunos']);
-    Renderer.act(() => blocos[1].props.onPress());
+    const r = montar(agendaCom(itensDe([compromisso('c1', HOJE, '17:00', ['Maria']), compromisso('c2', '2026-12-06', '09:00', ['Ana', 'Bia', 'Cris'])])), { aoAbrirItem: abrir });
+    expect(textos(r)).toEqual(expect.arrayContaining(['Próximos', 'Hoje', 'dom. 06/12']));
+    const rotulos = r.root.findAll((n) => typeof n.type === 'string' && n.props.role === 'list').map((n) => n.props['aria-label']);
+    expect(rotulos).toEqual(['segunda-feira, 30 de novembro, hoje', 'domingo, 6 de dezembro']);
+    expect(blocos(r).map((b) => b.props.accessibilityLabel)).toEqual(['Maria', 'Zeca', '3 alunos']);
+    Renderer.act(() => blocos(r)[1].props.onPress());
     expect(abrir).toHaveBeenCalledWith(expect.objectContaining({ origem: 'ANIVERSARIO', titulo: 'Zeca' }), null);
     // O balão recebe o compromisso original (com os nomes), não a cópia com "3 alunos".
-    Renderer.act(() => blocos[2].props.onPress());
+    Renderer.act(() => blocos(r)[2].props.onPress());
     expect(abrir).toHaveBeenLastCalledWith(expect.objectContaining({ chave: 'compromisso:c2', titulo: 'Ana, Bia +1' }), null);
-    // Com itens, o "Ver agenda completa" está sempre lá (não só acima de 8) e leva à agenda.
-    Renderer.act(() => botao(r, 'Ver agenda completa: 3 itens até 31 de dezembro').props.onPress());
-    expect(require('expo-router').router.push).toHaveBeenCalledWith('/treinador/agenda?visao=semana');
-    expect(botao(montar(montarAgendaDoInicio({ hoje: HOJE, compromissos: [compromisso('c1', HOJE, '17:00', ['Maria'])] })),
-      'Ver agenda completa: 1 item até 31 de dezembro')).toBeTruthy();
+    tocar(r, 'Ver agenda completa: 3 itens nos próximos 30 dias');
+    expect(push()).toHaveBeenLastCalledWith(ENDERECO);
   });
 
-  it('sem corte: todos os itens na região que rola; falha parcial: o aviso com "Tentar de novo"', () => {
-    const compromissos = Array.from({ length: 150 }, (_, i) => compromisso(`c${i}`, `2026-12-${String(1 + (i % 31)).padStart(2, '0')}`, `${String(6 + (i % 12)).padStart(2, '0')}:00`, ['Maria']));
-    const r = montar(montarAgendaDoInicio({ hoje: HOJE, compromissos }), { aviso: 'Não carregaram os eventos pessoais.' });
-    const regiao = r.root.find((n) => typeof n.type !== 'string' && n.props.role === 'region');
-    expect(regiao.props['aria-label']).toBe('Agenda de hoje a 31 de dezembro');
-    expect(regiao.findAll((n) => typeof n.props.testID === 'string' && n.props.testID.startsWith('bloco-') && n.props.onPress)).toHaveLength(150);
-    // O aviso e o "Ver agenda completa" ficam fora da rolagem, sempre à vista.
-    expect(regiao.findAll((n) => n.props.accessibilityLabel?.startsWith?.('Ver agenda completa'))).toHaveLength(0);
-    expect(botao(r, 'Ver agenda completa: 150 itens até 31 de dezembro')).toBeTruthy();
-    expect(textos(r)).toContain('Não carregaram os eventos pessoais.');
-    expect(botao(r, 'Tentar de novo')).toBeTruthy();
+  it('com 12 itens mostra 5, e o "Ver agenda completa" diz quantos são', () => {
+    const r = montar(agendaCom(itensDaAgendaDoInicio({ hoje: HOJE, compromissos: Array.from({ length: 12 }, (_, i) => compromisso(`c${i}`, somarDias(HOJE, i), '10:00', ['Maria'])) })));
+    expect(blocos(r)).toHaveLength(5);
+    expect(botao(r, 'Ver agenda completa: 12 itens nos próximos 30 dias')).toBeTruthy();
+  });
+
+  it('dia vazio tocado: "Marcar neste dia" cria nele; tocar de novo volta aos Próximos', () => {
+    const criar = jest.fn();
+    const r = montar(agendaCom([], { mes: '2026-12' }), { aoCriar: criar });
+    tocar(r, 'sexta-feira, 25 de dezembro');
+    expect(textos(r)).toEqual(expect.arrayContaining(['sex. 25/12', 'Nada marcado neste dia']));
+    tocar(r, 'Marcar neste dia: sexta-feira, 25 de dezembro');
+    expect(criar).toHaveBeenCalledWith('2026-12-25');
+    tocar(r, 'sexta-feira, 25 de dezembro');
+    expect(textos(r)).toContain('Próximos');
+  });
+
+  it('sem permissão de criar, ou em dia que já passou, não oferece "Marcar neste dia"', () => {
+    const semCriar = montar(agendaCom([], { mes: '2026-12' }), { podeCriar: false });
+    tocar(semCriar, 'sexta-feira, 25 de dezembro');
+    expect(textos(semCriar)).not.toContain('Marcar neste dia');
+    const passado = montar(agendaCom([]));
+    tocar(passado, 'terça-feira, 10 de novembro');
+    expect(textos(passado)).toContain('Nada marcado neste dia');
+    expect(textos(passado)).not.toContain('Marcar neste dia');
+  });
+
+  it('dia com mais de 5: mostra 5 e leva ao dia na Agenda, no mesmo Meus', () => {
+    const r = montar(agendaCom(itensDaAgendaDoInicio({ hoje: HOJE, compromissos: Array.from({ length: 7 }, (_, i) => compromisso(`c${i}`, HOJE, `${String(8 + i).padStart(2, '0')}:00`, ['Maria'])) })), { meus: true });
+    tocar(r, 'segunda-feira, 30 de novembro, 7 itens, hoje');
+    expect(blocos(r)).toHaveLength(5);
+    tocar(r, 'Ver mais 2 na agenda');
+    expect(push()).toHaveBeenLastCalledWith('/treinador/agenda?visao=dia&data=2026-11-30&meus=true');
+  });
+
+  it('o mês anda pelas setas e pelo teclado; a legenda só tem as agendas com ponto', () => {
+    const agenda = agendaCom(itensDe([]), { mes: '2026-12' });
+    const r = montar(agenda);
+    expect(textos(r)).toContain('Aniversários');
+    expect(textos(r)).not.toContain('Compromissos com alunos');
+    const mes = r.root.findAll((n) => n.props.testID === 'mes')[0];
+    Renderer.act(() => mes.props.aoProximo());
+    expect(agenda.irParaMes).toHaveBeenLastCalledWith('2027-01');
+    Renderer.act(() => mes.props.aoAndar(-1));
+    expect(agenda.irParaMes).toHaveBeenLastCalledWith('2026-11');
+  });
+
+  it('resumo: cada linha é link; falha de uma fonte avisa com "Tentar de novo"', () => {
+    const tentar = jest.fn();
+    const r = montar(agendaCom([], { aviso: 'Não carregaram os eventos pessoais.' }), {
+      aoTentarDeNovo: tentar, resumo: { linhas: [{ tipo: 'atualizacoes', texto: '35 atualizações nos próximos 7 dias', href: '/treinador/atualizacoes' }], falhou: true },
+    });
+    const link = r.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'link')[0];
+    Renderer.act(() => link.props.onPress());
+    expect(push()).toHaveBeenLastCalledWith('/treinador/atualizacoes');
+    expect(textos(r)).toEqual(expect.arrayContaining(['35 atualizações nos próximos 7 dias', 'Não carregaram os eventos pessoais.', 'Parte dos prazos não carregou.']));
+    tocar(r, 'Tentar de novo');
+    expect(tentar).toHaveBeenCalled();
+  });
+});
+
+describe('AcoesDaAgenda', () => {
+  const acoes = (extra: Partial<Parameters<typeof AcoesDaAgenda>[0]> = {}) => {
+    let r!: ReactTestRenderer;
+    Renderer.act(() => {
+      r = Renderer.create(<AcoesDaAgenda podeCriar abrir={ENDERECO} rotuloDoFiltro="Filtrar a agenda: compromissos de todos" filtrosAtivos={0} aoCriar={() => undefined} aoFiltrar={() => undefined} {...extra} />);
+    });
+    return r;
+  };
+
+  it('"Marcar" com texto, abrir e filtrar com dica e nome; sem "Atualizar"', () => {
+    const criar = jest.fn();
+    const r = acoes({ aoCriar: criar });
+    expect(textos(r)).toEqual(['Marcar']);
+    tocar(r, 'Marcar na agenda');
+    expect(criar).toHaveBeenCalled();
+    expect(botao(r, 'Abrir agenda').props.dica).toBe('Abrir agenda');
+    expect(botao(r, 'Filtrar a agenda: compromissos de todos').props.dica).toBe('Filtrar a agenda');
+    expect(r.root.findAll((n) => /^Atualizar/.test(String(n.props.accessibilityLabel)))).toHaveLength(0);
+  });
+
+  it('conta os filtros valendo; sem permissão não há "Marcar"', () => {
+    expect(textos(acoes({ filtrosAtivos: 3, podeCriar: false }))).toEqual(['3']);
   });
 });
