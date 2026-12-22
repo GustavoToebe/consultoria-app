@@ -7,6 +7,7 @@ import type {
 import type { EuResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type Resposta, type RespostasApi } from './api-falsa';
+import { sinoDoTopo } from './sino-apoio';
 
 /**
  * Comunidade do aluno e do treinador, com a API simulada nas rotas e nos formatos reais (`/aluno/comunidade/{aulas, mural,
@@ -1054,7 +1055,10 @@ for (const largura of [390, 1280]) {
         const titulo = await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox();
         const acao = await page.getByRole('button', { name: 'Novo vídeo' }).boundingBox();
         expect(acao!.x + acao!.width - titulo!.x).toBeGreaterThan(800);
-        expect(largura - (acao!.x + acao!.width)).toBeLessThanOrEqual(48);
+        // O canto é o do sino (N4, 21/12); a ação encosta nele, a um vão.
+        const sino = (await sinoDoTopo(page).boundingBox())!;
+        expect(largura - (sino.x + sino.width)).toBeLessThanOrEqual(48);
+        expect(Math.abs(sino.x - (acao!.x + acao!.width) - 8)).toBeLessThanOrEqual(1);
       }
       await capturar(page, `treinador-auloes-${largura}`);
 
@@ -2174,10 +2178,10 @@ async function colunasDosAuloes(page: Page) {
 }
 
 /** Borda esquerda e direita do conteúdo: o título da tela e a ação do cabeçalho, que vai até a borda direita. */
-async function bordasDoConteudo(page: Page, acao: string) {
+async function bordasDoConteudo(page: Page) {
   const titulo = (await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox())!;
-  const botao = (await page.getByRole('button', { name: acao }).boundingBox())!;
-  return { esquerda: titulo.x, direita: botao.x + botao.width };
+  const sino = (await sinoDoTopo(page).boundingBox())!;
+  return { esquerda: titulo.x, direita: sino.x + sino.width };
 }
 
 const semRolagemHorizontal = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
@@ -2205,7 +2209,7 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920, 
       await page.goto('/treinador/comunidade');
       const video = page.getByRole('button', { name: 'Abrir vídeo: Vídeo de teste 1' });
       await expect(video).toBeVisible();
-      const { esquerda, direita } = await bordasDoConteudo(page, 'Novo vídeo');
+      const { esquerda, direita } = await bordasDoConteudo(page);
       const comentarios = (await page.getByRole('button', { name: /^Ver comentários do vídeo Vídeo de teste 1:/ }).boundingBox())!;
       // O botão de comentários fica rente ao recuo do cartão, colado à borda esquerda do conteúdo.
       expect(comentarios.x - esquerda).toBeLessThanOrEqual(32);
@@ -2218,7 +2222,7 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920, 
       await abrir(page, {});
       await page.goto(MURAL_DOS_ALUNOS_DA_EQUIPE);
       await expect(page.getByText('Treino feito.')).toBeVisible();
-      const { esquerda, direita } = await bordasDoConteudo(page, 'Nova publicação');
+      const { esquerda, direita } = await bordasDoConteudo(page);
       // Sem faixa vazia (08/12): em 1920 os dois murais ficam lado a lado (Avisos | Alunos), sem o seletor "Publicações";
       // em 1440 o mural da aba ocupa a área; no celular, a coluna de ~720 px de sempre. Em nenhum a publicação estica.
       const doisMurais = largura >= 1920;

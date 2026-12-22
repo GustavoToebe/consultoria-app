@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ALUNO, erroApi, sessao, simularApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { abrirAceiteDoAluno, abrirTermosDaEquipe, COLCHETE_DE_MODELO, TERMOS, TERMOS_DO_ALUNO } from './termos-falsos';
+import { sinoDoTopo } from './sino-apoio';
 
 /*
  * Termos e privacidade em coluna de leitura (pedido de 11/12; plano `docs/planos/termos-coluna-de-leitura-11-12.md`):
@@ -85,11 +86,13 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
       await expect(pdf).toHaveCount(1);
       await expect(pdf).toBeEnabled();
       if (largura > 390) {
-        // "Baixar PDF" à direita do título, na borda direita do conjunto.
+        // "Baixar PDF" à direita do título; na borda direita do conjunto fica o sino (N4, 21/12), um vão depois dele.
         const caixaDoPdf = (await pdf.boundingBox())!;
         const bloco = (await page.getByTestId('bloco-dos-termos').boundingBox())!;
         expect(caixaDoPdf.x).toBeGreaterThan((await h1.boundingBox())!.x + 200);
-        expect(Math.abs(caixaDoPdf.x + caixaDoPdf.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(2);
+        const sino = (await sinoDoTopo(page).boundingBox())!;
+        expect(Math.abs(sino.x + sino.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(2);
+        expect(Math.abs(sino.x - (caixaDoPdf.x + caixaDoPdf.width) - 8)).toBeLessThanOrEqual(2);
       }
 
       // Um documento por vez, numa coluna só de até 720 (nunca em várias colunas), com o contato montado e nenhum colchete.

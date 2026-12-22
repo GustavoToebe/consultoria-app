@@ -9,6 +9,7 @@ import type { ItemDaVitrine } from '../src/api/vitrineTipos';
 import { fixarHoje, RANKING_SEM_TREINO, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, type PedidoFalso, sessao, simularApi, TREINADOR } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
+import { sinoDoTopo } from './sino-apoio';
 
 /**
  * tela larga: revisão (24/11). Agenda (Dia, Semana, Mês, Ano), Comunidade (Vídeos e Mural) e Vitrine em 1920, 2560 e
@@ -479,11 +480,11 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
         await assentado(async () => {
           const a = await caixa(avisos);
           const b = await caixa(alunos);
-          const cabecalho = await caixa(page.getByRole('button', { name: 'Nova publicação' }));
+          const cabecalho = await caixa(sinoDoTopo(page));
           expect(Math.abs(a.y - b.y)).toBeLessThan(2);
           expect(Math.abs(a.width - b.width)).toBeLessThan(2);
           expect(b.x).toBeGreaterThanOrEqual(a.x + a.width + 16);
-          // De ponta a ponta: o segundo mural acaba na borda direita do cabeçalho (o botão "Nova publicação").
+          // De ponta a ponta: o segundo mural acaba na borda direita do cabeçalho (a do sino).
           expect(Math.abs(b.x + b.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
           // Os destaques no topo do mural de Avisos, antes da primeira publicação; nenhuma publicação passa da largura de leitura.
           const f = await caixa(fixados);
@@ -503,7 +504,7 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
         await assentado(async () => {
           const f = await caixa(feed);
           const c = await caixa(coluna);
-          const cabecalho = await caixa(page.getByRole('button', { name: 'Nova publicação' }));
+          const cabecalho = await caixa(sinoDoTopo(page));
           expect(f.width).toBeGreaterThanOrEqual(536);
           expect(f.width).toBeLessThanOrEqual(801);
           expect(c.x).toBeGreaterThanOrEqual(f.x + f.width + 16);

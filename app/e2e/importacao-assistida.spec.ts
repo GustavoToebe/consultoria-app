@@ -545,13 +545,15 @@ test.describe('1920 px', () => {
 
 /** Importações em aberto da lista (26/11): datas fixas no fuso do teste e prazo relativo ao relógio de verdade. */
 const DIA = 86_400_000;
+/** Meio-dia de Brasília daqui a `n` dias: a tela conta datas, e "agora + n dias + 1 h" virava n+1 entre 23h e 0h. */
+const meioDiaDaquiA = (n: number) => new Date(Date.parse(new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10)) + n * DIA + 15 * 3_600_000).toISOString();
 const emAberto = (id: string, extra: Partial<SessaoListaItem> = {}): SessaoListaItem => ({
   id, estado: 'REVISANDO', revisao: 1, totalArquivos: 2, totalGrupos: 16, duvidasAbertas: 26,
-  criadoEm: '2026-11-24T17:30:00Z', expiraEm: new Date(Date.now() + 3 * DIA + 3_600_000).toISOString(), ...extra,
+  criadoEm: '2026-11-24T17:30:00Z', expiraEm: meioDiaDaquiA(3), ...extra,
 });
 const ABERTAS = [
   emAberto('s1'),
-  emAberto('s2', { estado: 'RECEBENDO', totalArquivos: 1, totalGrupos: 0, duvidasAbertas: 0, criadoEm: '2026-11-25T12:05:00Z', expiraEm: new Date(Date.now() + DIA + 3_600_000).toISOString() }),
+  emAberto('s2', { estado: 'RECEBENDO', totalArquivos: 1, totalGrupos: 0, duvidasAbertas: 0, criadoEm: '2026-11-25T12:05:00Z', expiraEm: meioDiaDaquiA(1) }),
 ];
 
 /** Arquivos de mentira num `DataTransfer` criado na página. */

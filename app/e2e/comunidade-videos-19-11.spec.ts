@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { AulaDaComunidade, PlaylistDaComunidade } from '../src/api/comunidadeTipos';
 import { erroApi, json, PERMISSOES_TREINADOR, semInternet, sessao, simularApi, TREINADOR, voltaAInternet, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { sinoDoTopo } from './sino-apoio';
 
 /**
  * Aba Vídeos do treinador em grade (D2 e D3 de 19/11, `docs/planos/comunidade-19-11.md`): uma seção por coleção com o
@@ -161,9 +162,10 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1280, 900, 3], [1920, 
         const ultimo = page.getByRole('button', { name: /^Ver comentários do vídeo Proteína no café/ });
         await expect(ultimo).toBeVisible();
         const titulo = (await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox())!;
-        const novo = (await page.getByRole('button', { name: 'Novo vídeo' }).boundingBox())!;
         const capa = (await page.getByRole('button', { name: 'Assistir: Vídeo de técnica' }).boundingBox())!;
-        const area = novo.x + novo.width - titulo.x;
+        // A área vai do título ao sino (o canto do cabeçalho, N4 de 21/12).
+        const sino = (await sinoDoTopo(page).boundingBox())!;
+        const area = sino.x + sino.width - titulo.x;
         expect(capa.x - titulo.x).toBeLessThanOrEqual(4);
         if (colunas > 1) expect(capa.width).toBeLessThanOrEqual(area / colunas + 2);
         if (largura >= 1280) {
