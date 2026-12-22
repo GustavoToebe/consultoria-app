@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Receita, VersaoDetalhe } from '../src/api/tipos';
 import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 
 function item(uid: string, nome: string, quantidade: number, unidade: ItemDieta['unidade'], fatores: Partial<ItemDieta> = {}): ItemDieta {
   return {
@@ -377,7 +378,7 @@ for (const largura of [390, 1280]) {
       [`GET /planos-dieta/${PLANO_ID}/versoes/1`]: { corpo: { ...DIETA, planoId: PLANO_ID, numero: 1 } },
     });
     await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
-    await page.getByRole('button', { name: /^PDF da versão/ }).click();
+    await tocarNaBarra(page, /^PDF da versão/);
     const folha = page.getByRole('dialog', { name: 'PDF da dieta' });
     await expect(folha).toBeVisible();
     await folha.getByRole('radiogroup', { name: 'Forma do PDF' }).getByRole('radio', { name: 'Detalhado' }).click();

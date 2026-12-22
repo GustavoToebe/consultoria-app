@@ -577,7 +577,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   const topoDoAluno = (
     <TopoDoPlano tipo="treino" editor={comVerificacao} cabecalho={doAluno}
       aoProblemas={(r) => { if (r) setValidou(true); aoProblemas(r); }}
-      validacao={(validar, validando) => (validou ? <BotaoDaValidacao {...estadoDasPendencias} aoValidar={validar} validando={validando} /> : null)} />
+      validacao={(validar, validando, forma) => (validou ? <BotaoDaValidacao {...estadoDasPendencias} aoValidar={validar} validando={validando} forma={forma} /> : null)} />
   );
   const doModelo = {
     titulo: nomeDoModelo || titulo,

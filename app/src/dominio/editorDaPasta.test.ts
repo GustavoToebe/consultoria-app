@@ -1,6 +1,6 @@
 import type { PlanoResumo } from '../api/tipos';
 import {
-  contagemPublicavel, itensParaPublicar, motivoDoPublicarAlteracoes, MOTIVO_NADA_A_PUBLICAR_NA_PASTA, juntarComE, resumoDosResultados, resumoDasAlteracoes, rotuloDoPublicarAlteracoes, textoDaSaidaDaPasta,
+  contagemPublicavel, estadoDaBarra, itensParaPublicar, juntarComE, resumoDosResultados, resumoDasAlteracoes, rotuloDoPublicarAlteracoes, textoDaSaidaDaPasta,
   textoDoResultado, TEXTO_DO_CONFLITO_DO_PLANO, type ResultadoDoItem,
 } from './editorDaPasta';
 
@@ -42,9 +42,6 @@ describe('itensParaPublicar', () => {
     expect(itens).toHaveLength(1);
     expect(itens[0].motivo).toBe('Sem permissão para publicar dieta.');
     expect(contagemPublicavel(itens)).toBe(0);
-    // Pendente só do que não pode publicar: o motivo é a permissão, não "nada para publicar".
-    expect(motivoDoPublicarAlteracoes(itens)).toBe('Sem permissão para publicar dieta.');
-    expect(motivoDoPublicarAlteracoes([])).toBe(MOTIVO_NADA_A_PUBLICAR_NA_PASTA);
   });
 
   it('dois pendentes do mesmo tipo levam o título no rótulo', () => {
@@ -55,6 +52,36 @@ describe('itensParaPublicar', () => {
       podePublicar: todos,
     });
     expect(itens.map((i) => i.rotulo).sort()).toEqual(['Treino · Plano t1', 'Treino · Plano t2']);
+  });
+});
+
+describe('estadoDaBarra (o selo único, 21/12)', () => {
+  const item = (tipo: 'treino' | 'dieta', naoSalvo: boolean) => ({ tipo, planoId: tipo, rotulo: tipo === 'treino' ? 'Treino' : 'Dieta', versao: 1, naoSalvo, motivo: null });
+  const base = { situacao: 'salvo' as const, salvoAs: null, itens: [], agendados: [], foraDeUso: false, daPasta: true, conferidos: true, publicacao: 'Publicado v3 em 19/10 às 18:32' };
+
+  it('os três estados do pedido', () => {
+    expect(estadoDaBarra(base)).toEqual({ texto: 'Tudo publicado', tipo: 'sucesso', explicacao: 'Nada para publicar: o aluno já vê tudo desta pasta. Publicado v3 em 19/10 às 18:32.' });
+    expect(estadoDaBarra({ ...base, salvoAs: new Date(2026, 11, 21, 14, 32), itens: [item('treino', false), item('dieta', false)] }))
+      .toEqual({ texto: 'Rascunho salvo', tipo: 'neutro', explicacao: 'Salvo às 14:32. Falta publicar: Treino e Dieta.' });
+    expect(estadoDaBarra({ ...base, situacao: 'pendente', itens: [item('treino', true), item('dieta', false)] }))
+      .toEqual({ texto: 'Alterações não salvas', tipo: 'atencao', explicacao: 'Falta salvar: Treino.' });
+  });
+
+  it('a alteração de outra aba também conta, mesmo com o plano aberto salvo', () => {
+    expect(estadoDaBarra({ ...base, itens: [item('dieta', true)] })).toMatchObject({ texto: 'Alterações não salvas', explicacao: 'Falta salvar: Dieta.' });
+  });
+
+  it('a falha ao salvar vem antes, com a mensagem', () => {
+    expect(estadoDaBarra({ ...base, situacao: 'erro', mensagemDeErro: 'Sem conexão.', itens: [item('treino', true)] })).toEqual({ texto: 'Falha ao salvar', tipo: 'perigo', explicacao: 'Sem conexão.' });
+    expect(estadoDaBarra({ ...base, situacao: 'conflito' }).tipo).toBe('perigo');
+    expect(estadoDaBarra({ ...base, situacao: 'dataInvalida' }).tipo).toBe('perigo');
+  });
+
+  it('não diz "Tudo publicado" quando o aluno ainda não vê ou não se sabe', () => {
+    expect(estadoDaBarra({ ...base, agendados: ['Treino: agendado para 30/12'] })).toEqual({ texto: 'Publicação agendada', tipo: 'neutro', explicacao: 'Nada para publicar. Treino: agendado para 30/12.' });
+    expect(estadoDaBarra({ ...base, foraDeUso: true }).texto).toBe('Fora de uso');
+    expect(estadoDaBarra({ ...base, conferidos: false }).texto).toBe('Publicado');
+    expect(estadoDaBarra({ ...base, daPasta: false, conferidos: false }).texto).toBe('Tudo publicado');
   });
 });
 
