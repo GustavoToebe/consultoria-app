@@ -5,6 +5,7 @@ import { Check, Lock } from 'lucide-react-native';
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
 import { DicaDeTexto } from './DicaDeTexto';
+import type { ItemComIcone } from './ListaComIcones';
 import { Selo } from './Selo';
 import { Texto } from './Texto';
 import { ESTILOS_TEXTO } from './tipografia';
@@ -27,13 +28,14 @@ export function RotuloDoCampo({ rotulo, dica, extras }: { rotulo: string; dica?:
 
 /**
  * Selo de privacidade no rótulo (o cadeado e o texto curto, com a explicação no ⓘ): CPF, tags, lesão. Neutro, em pílula
- * (o mesmo `Selo` da folha de lesão), para não se confundir com situação.
+ * (o mesmo `Selo` da folha de lesão), para não se confundir com situação. Com `itens` (22/12), o ⓘ abre a lista com ícones.
  */
-export function SeloDePrivacidade({ texto, dica }: { texto: string; dica: string }) {
+export function SeloDePrivacidade({ texto, dica, itens }: { texto: string; dica: string; itens?: readonly ItemComIcone[] }) {
   return (
     <View style={estilos.selo}>
-      <Selo texto={texto} Icone={Lock} pilula />
-      <DicaDeTexto rotulo={texto} texto={dica} />
+      {/* O `Selo` se prende ao topo (`alignSelf`): a caixa dele é que centraliza com o ⓘ. */}
+      <View><Selo texto={texto} Icone={Lock} pilula /></View>
+      <DicaDeTexto rotulo={texto} texto={dica} itens={itens} />
     </View>
   );
 }

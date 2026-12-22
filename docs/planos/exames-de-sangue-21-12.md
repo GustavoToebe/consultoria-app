@@ -18,6 +18,8 @@ Aba "Exames" na ficha do aluno (treinador) e "Meus exames" no app do aluno. Qual
 | 6 | "Fora da faixa" | Só aparece quando o próprio laudo marca; o app não calcula | Proposta |
 | 7 | Aviso ao treinador | Aluno enviou exame gera item na Central de notificações | Proposta |
 | 8 | Fases | 1: arquivo, cadastro manual e histórico. 2: leitura por IA | Proposta |
+| 9 | Folha "Novo exame" (22/12) | Data vazia, vários arquivos, tabela rápida, grupos de marcadores, repetir do último exame, sem leitura automática | Gustavo (22/12) |
+| 10 | Nome original do arquivo | Não é guardado (pode ter o nome da pessoa): o guardado aparece como "PDF" ou "Foto 1" | Proposta (22/12) |
 
 ## Passos
 
@@ -28,6 +30,8 @@ Aba "Exames" na ficha do aluno (treinador) e "Meus exames" no app do aluno. Qual
 - [x] 5. Leitura assistida por IA com tela de conferência — feito nos commits b2f13ad79 e 191ca72ac (`LeitorDeExameIa`, só com as chaves de envio ligadas; devolve proposta, nada é gravado antes da conferência); run da CI: pendente
 - [x] 6. Aviso de "exame enviado" na Central de notificações — feito na branch `aviso-exame-21-12` (commit: pendente; run da CI: pendente): o exame cadastrado pelo aluno grava `EXAME_ENVIADO` no sino do responsável do aluno (ativo, com `EXAME_LER` e `ALUNO_SENSIVEL_LER`; a trava "só os próprios alunos" vale por ser o responsável; sem responsável ou sem permissão, ninguém), texto fixo sem nome nem dado do laudo, um por exame, destino a aba Exames da ficha, sem push
 - [ ] 7. Revisão de LGPD (retenção, consentimento, exclusão e anonimização do aluno, política do provedor) — **depois do lançamento**, anotada aqui para não se perder. Já feito por regra fixa: isolamento por consultoria (teste A/B), valor nunca em log, auditoria com resumo fixo, exportação e anonimização/exclusão cobrem as tabelas — commit/run: —
+
+- [x] 8. Folha "Novo exame" refeita (22/12): V185 `exame_arquivo`, rotas `/arquivos` e `/sugestoes`, tabela de marcadores, só leitura no mesmo modal — branch `novo-exame-22-12`; commit/run: pendente (a coordenadora sobe). Evidência local: 127 testes da área na API, `dominio/exames.test.ts` e `e2e/novo-exame.spec.ts`.
 
 Passos 1, 4 e 5 ficam com o `executor`; 2 e 3 com o `executor-front`. A leitura do passo 5 respeita `IA_ENVIAR_ARQUIVO_AO_PROVEDOR` e o bloqueio do teste grátis.
 
@@ -45,7 +49,7 @@ Não há entidade, aba ou anexo de exame. Existem só upload da importação ass
 
 - Limite de chamadas na leitura por IA (`POST .../ler`, aluno e equipe): o aluno pode repetir sem teto; cada chamada manda até 10 MiB ao provedor (o limite por imagem do provedor não foi conferido; o app reduz a foto antes de enviar) e prende a thread até 3 min. Falta um limite por aluno e por hora (como o das outras rotas de IA). Não implementado.
 - `exame_marcador.aluno_id` não está amarrado ao exame por FK (só `exame_id`): o `aluno_id` do marcador é copiado do exame pela API e nada no banco impede divergir. Amarrar com FK composta `(exame_id, aluno_id)` em migration futura. Não implementado.
-- Anexo que troca o original pelo mesmo tipo (PDF por PDF) sobrescreve a chave no bucket antes de o banco confirmar; se o registro falhar (exame conferido ou apagado no meio), o objeto antigo não é restaurado (sem versão de objeto). A chave nova de outro tipo é apagada nesse caso.
+- `exame.arquivo_tipo` e `exame.arquivo_tamanho` ficaram sem uso desde a V185 (a cópia antiga da API ainda os lê durante a troca de versão): remover numa migration futura.
 
 ## O que ficou para trás
 
