@@ -238,6 +238,38 @@ class PainelEListaDeAtualizacoesIntegrationTest extends AbstractIntegrationTest 
         api.get("/atualizacoes/pagina?situacao=QUALQUER", admin, 400);
     }
 
+    private List<String> nomesDaPagina(String resto) throws Exception {
+        List<String> nomes = new java.util.ArrayList<>();
+        api.get("/atualizacoes/pagina?situacao=PARA_REVISAR" + resto, admin, 200).path("itens").forEach(i -> nomes.add(i.path("nomeAluno").asString()));
+        return nomes;
+    }
+
+    /** Aluno com a atualização enviada há {@code dias} dias (o envio é de agora; só a hora gravada volta no tempo). */
+    private void enviouHa(JsonNode responsavel, String nome, LocalDate fimDaPasta, int dias) throws Exception {
+        UUID aluno = alunoDe(responsavel, nome, fimDaPasta);
+        enviar(loginDoAluno(aluno));
+        banco.update("update atualizacao set enviada_em = enviada_em - make_interval(days => ?) where aluno_id = ? and estado = 'ENVIADA'", dias, aluno);
+    }
+
+    @Test
+    void paraRevisarOrdenaPeloEnvioPeloFimDaPastaOuPeloNome() throws Exception {
+        // O fim da pasta e o envio em ordens contrárias: quem envia por último pode ter a pasta mais antiga.
+        enviouHa(admin, "Ana fictícia", hoje, 2);
+        enviouHa(admin, "Bruno fictício", hoje.minusDays(3), 0);
+        enviouHa(membro, "Carla fictícia", hoje.minusDays(1), 1);
+
+        assertThat(nomesDaPagina("&ordem=ENVIO")).containsExactly("Ana fictícia", "Carla fictícia", "Bruno fictício");
+        assertThat(nomesDaPagina("&ordem=ENVIO&tamanho=2&pagina=1")).containsExactly("Bruno fictício");
+        assertThat(nomesDaPagina("&ordem=FIM_DA_PASTA")).containsExactly("Bruno fictício", "Carla fictícia", "Ana fictícia");
+        assertThat(nomesDaPagina("&ordem=NOME")).containsExactly("Ana fictícia", "Bruno fictício", "Carla fictícia");
+        // Sem ordem, a data da atualização, como antes.
+        assertThat(nomesDaPagina("")).containsExactly("Bruno fictício", "Carla fictícia", "Ana fictícia");
+        api.get("/atualizacoes/pagina?situacao=PARA_REVISAR&ordem=QUALQUER", admin, 400);
+        // Mais de um responsável na lista inteira, mesmo que a página só mostre um.
+        assertThat(api.get("/atualizacoes/pagina?situacao=PARA_REVISAR&tamanho=1", admin, 200).path("variosResponsaveis").asBoolean()).isTrue();
+        assertThat(api.get("/atualizacoes/pagina?situacao=PARA_REVISAR&meus=true", admin, 200).path("variosResponsaveis").asBoolean()).isFalse();
+    }
+
     @Test
     void outraConsultoriaNaoVeNemContaNada() throws Exception {
         alunoDe(admin, "Aluno atrasado", hoje.minusDays(2));
