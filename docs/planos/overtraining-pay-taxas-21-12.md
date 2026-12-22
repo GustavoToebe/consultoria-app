@@ -1,6 +1,6 @@
 # Overtraining Pay — prazos e taxas claros para o treinador
 
-Situação: Em andamento (T1 na main da Central, T2 e T3 feitos neste worktree sem commit; T4 e T5 pendentes) · Onde: main (app) e Central (`central-api-back`) · Atualizado: 21/12/2026, conferido na `origin/main` do app (20/12, `7d2f40c8b`) e da Central (15/12, `38470d4`)
+Situação: Em andamento (T1 na main da Central, T2 e T3 feitos neste worktree sem commit; T4 e T5 feitos no worktree `taxas-tela-21-12`, sem commit) · Onde: main (app) e Central (`central-api-back`) · Atualizado: 21/12/2026, conferido na `origin/main` do app (20/12, `7d2f40c8b`) e da Central (15/12, `38470d4`)
 
 ## Objetivo
 
@@ -36,10 +36,10 @@ Fato observado no sandbox em 07/12: o percentual do split incide sobre o valor *
 ## Passos
 
 - [x] T1. Central: coluna `prazo_dias` em `taxa_asaas` (migration compatível com o blue-green), campo na tela de taxas do painel e rota HMAC de leitura (seção nova do contrato de integração v1, app → Central, só leitura, sem dado de cliente; contrato 6.9) — commit/run: `f89586947` na main da Central; run: já publicado (back da Central no ar)
-- [x] T2. App, API: cliente da rota nova, com cache curto e falha graciosa ("—" quando a Central não responde), e rota `GET /financeiro/overtraining-pay/taxas` para `FINANCEIRO_LER`; guardas escolhidas lendo `OvertrainingPayController` (a folha deve abrir antes de ativar: só `@ExigePagamentos`, sem `@ExigeAsaas`) — feito no worktree `taxas-app-21-12` (`TaxasAsaasService`, `TaxasOvertrainingPayController` novo no pacote `financeiro`, `OvertrainingPayController` intacto; `TaxasOvertrainingPayIntegrationTest`, `TaxasAsaasServiceTest`); commit: pendente da coordenadora; run da CI: pendente
-- [x] T3. Regra pura em `dominio/` que simula "aluno paga → você recebe" por forma, com teste, reutilizando a conta do split — feito: `app/src/dominio/simulacaoDeTaxasAsaas.ts` + teste (espelha o `CalculadorDeSplitAsaas`, com os mesmos casos); commit: pendente da coordenadora; run da CI: pendente
-- [ ] T4. Folha "Prazos e taxas" no padrão de acordeão da referência (Cartão, Pix, Boleto, Transferência), com a simulação — commit/run: —
-- [ ] T5. Texto explicativo do Asaas na ativação (passo 1) — commit/run: —
+- [x] T2. App, API: cliente da rota nova, com cache curto e falha graciosa ("—" quando a Central não responde), e rota `GET /financeiro/overtraining-pay/taxas` para `FINANCEIRO_LER`; guardas escolhidas lendo `OvertrainingPayController` (a folha deve abrir antes de ativar: só `@ExigePagamentos`, sem `@ExigeAsaas`) — feito no worktree `taxas-app-21-12` (`TaxasAsaasService`, `TaxasOvertrainingPayController` novo no pacote `financeiro`, `OvertrainingPayController` intacto; `TaxasOvertrainingPayIntegrationTest`, `TaxasAsaasServiceTest`); `58f1345dd` (#446)
+- [x] T3. Regra pura em `dominio/` que simula "aluno paga → você recebe" por forma, com teste, reutilizando a conta do split — feito: `app/src/dominio/simulacaoDeTaxasAsaas.ts` + teste (espelha o `CalculadorDeSplitAsaas`, com os mesmos casos); `58f1345dd` (#446)
+- [x] T4. Folha "Prazos e taxas" no padrão de acordeão da referência (Cartão, Pix, Boleto, Transferência), com a simulação — feito: `treinador/financeiro/FolhaPrazosETaxas.tsx` (o cartão mostra só o crédito à vista, decisão 6: a cobrança do app não tem parcelas), aberta por "Ver prazos e taxas" no cartão de homologação, que fica em Financeiro › Recebimento e em Configurações; e2e `prazos-e-taxas.spec.ts`; `1dc270147`
+- [x] T5. Texto explicativo do Asaas na ativação (passo 1) — feito: `treinador/financeiro/ComoFuncionaOAsaas.tsx` (quem recebe, quando cai, quando pode sacar; some com a conta ativa e fica só o botão); `1dc270147`
 
 T1 é do repositório da Central: ler `AGENTS.md` dela e `docs/integracao-central.md` antes, mapear os dois lados e levar a mudança de HMAC e contrato à revisão (regra "Integração com a Central"). Ordem de entrega: a Central sobe primeiro (migration e rota), depois o app. T1 e T2 com o `executor`; T3 também; T4 com o `executor-front`; T5 é texto. Revisão de segurança do dinheiro já prevista na onda 6 do plano de 24/11.
 
@@ -57,5 +57,7 @@ T1 é do repositório da Central: ler `AGENTS.md` dela e `docs/integracao-centra
 
 ## O que ficou para trás
 
-- Nenhuma entrega iniciada. A frase "quando for abrir subconta no Asaas" (item 5 da lista) segue sem fim; ficou como lembrete do Gustavo.
+- A frase "quando for abrir subconta no Asaas" (item 5 da lista) segue sem fim; ficou como lembrete do Gustavo.
 - Prazos de cada forma: dado do Gustavo (decisão 2).
+- Repasse Pix diário automático: a opção é gravada na subconta (`repasse_automatico`), mas em 21/12 nada na API lê o campo para transferir. Por isso o texto do passo 1 não promete repasse automático. Conferir antes de ligar o Overtraining Pay.
+- Ajuda (`ajuda/conteudo.ts`): ainda não fala da folha; entra com os PDFs dos guias (`scripts/guias/gerar.mjs`).

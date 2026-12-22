@@ -50,6 +50,7 @@ import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { LinhaDeOpcao } from './AjustesDaAba';
 import { avisoDeConflito, CampoMoeda, ehConflito } from './comum';
+import { ComoFuncionaOAsaas } from './ComoFuncionaOAsaas';
 import { FolhaCobrancaTeste } from './FolhaCobrancaTeste';
 
 /** Documento e nome do titular só dividem a linha quando cada um fica com ao menos isto (só com as seções lado a lado). */
@@ -102,6 +103,7 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
   const podeTestar = podeGerarCobrancaTeste(dados.situacao);
   const motivoTeste = motivoBloqueioCobrancaTeste(dados.situacao);
   const configurada = dados.situacao !== 'NAO_CONFIGURADA';
+  const comoFunciona = <ComoFuncionaOAsaas resumido={dados.situacao === 'ATIVA'} />;
   const liquidadasTexto = dados.cobrancasLiquidadas === 1
     ? '1 cobrança liquidada'
     : `${dados.cobrancasLiquidadas} cobranças liquidadas`;
@@ -324,6 +326,7 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
               {/* 1. Titular / Emissor */}
               <View style={[estilos.secao, emColunas ? [estilos.metade, { borderColor: cores.borda }] : null]}>
                 <Texto variante="secao">1. Titular da conta</Texto>
+                {comoFunciona}
                 <Escolha
                   rotulo="Tipo de cadastro"
                   valor={estado.tipoPessoa}
@@ -586,6 +589,7 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
           </View>
         ) : (
           <View style={estilos.formulario}>
+            {comoFunciona}
             <CamposEmLinha minimo={180}>
               <CampoLeitura rotulo="Titular" valor={dados.nomeTitular ?? SEM_DADO} />
               <CampoLeitura rotulo="Documento" valor={dados.documentoMascarado ?? SEM_DADO} />
