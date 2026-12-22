@@ -150,12 +150,12 @@ test('Interessados: resposta atrasada de outra inscrição não deixa a aberta c
   await expect.poll(() => soltarA !== null).toBe(true);
   await page.getByRole('button', { name: 'Fechar' }).first().click();
   await page.getByRole('button', { name: 'Abrir inscrição de Pessoa Fictícia 2' }).click();
-  await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
+  const deB = page.getByRole('dialog', { name: /^Pessoa Fictícia 2/ }).getByLabel('Nova nota');
+  await expect(deB).toBeVisible();
   (soltarA as unknown as () => void)();
   // A resposta de A chega com B aberta: B continua visível e usável.
   await page.waitForTimeout(500);
-  await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
-  await expect(page.getByLabel('Nova nota')).toBeEditable();
+  await expect(deB).toBeEditable();
   await expect(page.getByText('Nota A.')).toHaveCount(0);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);

@@ -9,7 +9,7 @@ import { contagensFalsas, detalheFalso, resumoFalso, rotasDaTela } from './inscr
 /**
  * "Aprovar aluno" em um passo (D7 de `docs/planos/onboarding-otp-anamnese-04-12.md`): a folha já preenchida (e-mail, pagamento
  * com o plano escolhido na página, anamnese padrão), o corpo exato do `POST /inscricoes/{id}/aprovar`, o erro da API, o
- * estado sem e-mail e sem WhatsApp válido, e o Kanban (arrastar para Aceitas ou "Mover para") abrindo a mesma folha. Só
+ * estado sem e-mail e sem WhatsApp válido, e o Kanban (arrastar para Aceitas ou o ⋯ do cartão) abrindo a mesma folha. Só
  * dados fictícios, em 390 e 1280 px.
  */
 
@@ -237,9 +237,9 @@ for (const largura of [390, 1280]) {
         }
         await page.mouse.up();
       } else {
-        // Celular (uma coluna por vez, sem arrastar): o ⋯ "Mover para" faz o mesmo.
-        await page.getByRole('button', { name: `Mover ${item.nome} para` }).click();
-        await page.getByRole('dialog', { name: `Mover ${item.nome}` }).getByRole('button', { name: 'Aprovar aluno' }).click();
+        // Celular (uma coluna por vez, sem arrastar): o ⋯ do cartão faz o mesmo.
+        await page.getByRole('button', { name: `Ações de ${item.nome}` }).click();
+        await page.getByRole('dialog', { name: `Ações de ${item.nome}` }).getByRole('button', { name: 'Aprovar aluno' }).click();
       }
 
       const folha = page.getByRole('dialog', { name: 'Aprovar aluno' });

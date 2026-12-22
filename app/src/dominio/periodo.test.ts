@@ -1,4 +1,4 @@
-import { cicloDoAluno, dadosDaRenovacao, diasDoPeriodo, fimQueAcompanha, periodoInicial, proximoPeriodo, textoDoCiclo, tituloRenovado } from './periodo';
+import { cicloDoAluno, dadosDaRenovacao, diasDoPeriodo, fimQueAcompanha, periodoInicial, proximaAtualizacao, proximoPeriodo, textoDoCiclo, tituloRenovado } from './periodo';
 
 it('começa hoje e termina depois de N dias contando o primeiro', () => {
   expect(periodoInicial('2026-02-15', 30)).toEqual({ inicio: '15/02/2026', fim: '16/03/2026' });
@@ -98,4 +98,11 @@ describe('fim que acompanha o início (pasta nova)', () => {
     expect(fimQueAcompanha('01/11/2026', null)).toBeNull();
     expect(fimQueAcompanha('01/11/2026', 0)).toBeNull();
   });
+});
+
+it('próxima atualização: a data e em quantos dias; hoje, amanhã e sem ciclo', () => {
+  expect(proximaAtualizacao('2026-12-21', 15)).toBe('04/01 · em 14 dias');
+  expect(proximaAtualizacao('2026-12-21', 2)).toBe('22/12 · em 1 dia');
+  expect(proximaAtualizacao('2026-12-21', 1)).toBe('21/12 · hoje');
+  expect(proximaAtualizacao('2026-12-21', null)).toBeNull();
 });

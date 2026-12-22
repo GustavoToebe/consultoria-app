@@ -1,13 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { InscricaoDetalhe } from '../src/api/inscricoesTipos';
 import { json, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { detalheCheio, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
- * Detalhe do interessado em modal largo (pedido de 14/12, `docs/planos/interessado-modal-largo-14-12.md`): duas colunas no
- * largo e uma no estreito, link direto, barra de etapas, salvar andamento, duplicidade, contato, respostas, proposta,
- * retornos, notas, linha do tempo e as decisões do cabeçalho. A API é simulada; só dados fictícios.
+ * Detalhe do interessado em modal largo (pedido de 14/12, `docs/planos/interessado-modal-largo-14-12.md`): três abas
+ * (22/12) com duas colunas no largo e uma no estreito, link direto, barra de etapas, salvar andamento, duplicidade, contato, respostas, proposta,
+ * retornos, notas, linha do tempo e as decisões do cabeçalho (rodapé no celular). A API é simulada; só dados fictícios.
  */
 
 const ID = idDe(1);
@@ -34,53 +34,86 @@ async function abrir(page: Page, { largura = 1280, caminho = '/treinador/interes
 async function abrirDetalhe(page: Page) {
   await page.getByRole('button', { name: `Abrir inscrição de ${NOME}` }).click();
   const modal = page.getByRole('dialog', { name: new RegExp(`^${NOME}, Inscrição em`) });
-  await expect(modal.getByRole('region', { name: 'Atendimento' })).toBeVisible();
+  await expect(painel(modal, 'Atendimento')).toBeVisible();
   return modal;
 }
 
-test('largo: duas colunas lado a lado, cabeçalho com data, selos e decisões; estreito: uma coluna, Inscrição antes de Atendimento', async ({ page }) => {
+const painel = (modal: Locator, nome: string) => modal.getByRole('tabpanel', { name: new RegExp(`^${nome}`) });
+const irPara = (modal: Locator, nome: string) => modal.getByRole('tab', { name: new RegExp(`^${nome}`) }).click();
+
+test('largo: três abas, colunas lado a lado, cabeçalho com data, selos e decisões; estreito: uma coluna na ordem do atendimento', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, { largura: 1440 });
   const modal = await abrirDetalhe(page);
   await expect(modal.getByText('Pagamento confirmado · manual', { exact: true })).toBeVisible();
+  await expect(modal.getByRole('tab')).toHaveText(['Atendimento', 'Inscrição', 'Proposta e históricoCom proposta']);
+  await expect(modal.getByRole('tab', { name: 'Atendimento' })).toHaveAttribute('aria-selected', 'true');
+  const titulo = (nome: string) => modal.getByRole('heading', { name: nome, exact: true });
+  const topo = async (nome: string) => (await titulo(nome).boundingBox())!;
+  const [contato, retornos] = [await topo('Contato'), await topo('Retornos')];
+  // Lado a lado: o ⓘ deixa a faixa do título uns 11 px mais alta, por isso a folga.
+  expect(Math.abs(contato.y - retornos.y)).toBeLessThan(16);
+  expect(retornos.x).toBeGreaterThan(contato.x + 300);
+  // PC: as decisões ficam no cabeçalho, acima das abas.
+  const abas = (await modal.getByRole('tablist').boundingBox())!;
+  for (const nome of ['Aprovar aluno', 'Encerrar']) expect((await modal.getByRole('button', { name: nome, exact: true }).boundingBox())!.y).toBeLessThan(abas.y);
+  // Proposta ao lado do histórico, e as decisões continuam à vista.
+  await irPara(modal, 'Proposta');
+  expect(Math.abs((await topo('Proposta')).y - (await topo('Histórico e notas')).y)).toBeLessThan(16);
   await expect(modal.getByRole('button', { name: 'Aprovar aluno' })).toBeVisible();
-  await expect(modal.getByRole('button', { name: 'Encerrar', exact: true })).toBeVisible();
-  const inscricao = await modal.getByRole('region', { name: 'Inscrição' }).boundingBox();
-  const atendimento = await modal.getByRole('region', { name: 'Atendimento' }).boundingBox();
-  expect(Math.abs(inscricao!.y - atendimento!.y)).toBeLessThan(2);
-  expect(atendimento!.x).toBeGreaterThan(inscricao!.x + inscricao!.width - 1);
-  // O rodapé saiu: as decisões estão no cabeçalho, acima do corpo.
-  expect((await modal.getByRole('button', { name: 'Aprovar aluno' }).boundingBox())!.y).toBeLessThan(inscricao!.y);
 
+  await irPara(modal, 'Atendimento');
   await page.setViewportSize({ width: 900, height: 900 });
-  // A troca para uma coluna chega depois do redimensionar: repete a medida.
-  await expect(async () => {
-    const i2 = await modal.getByRole('region', { name: 'Inscrição' }).boundingBox();
-    const a2 = await modal.getByRole('region', { name: 'Atendimento' }).boundingBox();
-    expect(a2!.y).toBeGreaterThan(i2!.y + i2!.height - 1);
-    // O fim da coluna Inscrição (a proposta) fica acima do começo de Atendimento: nada passa por baixo da outra.
-    const fimDaInscricao = await modal.getByRole('button', { name: 'Editar proposta' }).boundingBox();
-    expect(a2!.y).toBeGreaterThanOrEqual(fimDaInscricao!.y + fimDaInscricao!.height);
-  }).toPass();
+  const ys = [];
+  for (const nome of ['Contato', 'Andamento', 'Retornos', 'Notas e últimas atividades']) ys.push((await topo(nome)).y);
+  expect([...ys].sort((a, b) => a - b)).toEqual(ys);
   expect(errosDaPagina).toEqual([]);
 });
 
-test('celular: tela cheia, selos e decisões na primeira linha do corpo', async ({ page }) => {
+test('celular: tela cheia, selos na primeira linha do corpo e decisões fixas no rodapé, com o corpo rolado e em qualquer aba', async ({ page }) => {
   await abrir(page, { largura: 390 });
   const modal = await abrirDetalhe(page);
-  const caixa = await modal.boundingBox();
-  expect(caixa!.width).toBeGreaterThan(385);
-  await expect(modal.getByRole('button', { name: 'Aprovar aluno' })).toBeVisible();
-  const inscricao = await modal.getByRole('region', { name: 'Inscrição' }).boundingBox();
-  expect((await modal.getByRole('button', { name: 'Aprovar aluno' }).boundingBox())!.y).toBeLessThan(inscricao!.y);
-  const atendimento = await modal.getByRole('region', { name: 'Atendimento' }).boundingBox();
-  const fimDaInscricao = await modal.getByRole('button', { name: 'Editar proposta' }).boundingBox();
-  expect(atendimento!.y).toBeGreaterThanOrEqual(fimDaInscricao!.y + fimDaInscricao!.height);
+  expect((await modal.boundingBox())!.width).toBeGreaterThan(385);
+  const aprovar = modal.getByRole('button', { name: 'Aprovar aluno' });
+  const antes = (await aprovar.boundingBox())!;
+  // As ações da faixa de duplicidade quebram de linha em vez de sair pela direita.
+  const semelhantes = (await modal.getByRole('button', { name: 'Ver inscrições semelhantes' }).boundingBox())!;
+  expect(semelhantes.x + semelhantes.width).toBeLessThan(390);
+  expect((await modal.getByText('Pagamento confirmado · manual', { exact: true }).boundingBox())!.y).toBeLessThan((await modal.getByRole('tablist').boundingBox())!.y);
+  await modal.getByLabel('Nova nota').scrollIntoViewIfNeeded();
+  expect((await aprovar.boundingBox())!.y).toBe(antes.y);
+  expect(antes.y).toBeGreaterThan(700);
+  await expect(modal.getByRole('button', { name: 'Encerrar', exact: true })).toBeInViewport();
+  await modal.getByRole('tab', { name: 'Inscrição' }).click();
+  await expect(aprovar).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('trocar de aba não perde o que está sendo preenchido, e "Ver histórico completo" leva ao histórico inteiro', async ({ page }) => {
+  await abrir(page, { extra: { 'GET /inscricoes/planos-de-referencia': { corpo: [] } } });
+  const modal = await abrirDetalhe(page);
+  await modal.getByLabel('Nova nota').fill('Rascunho da nota');
+  await modal.getByRole('button', { name: 'Marcar retorno' }).click();
+  await modal.getByLabel('O que fazer').fill('Mandar o contrato');
+  await irPara(modal, 'Proposta');
+  await modal.getByRole('button', { name: 'Editar proposta' }).click();
+  await modal.getByLabel('Condições combinadas').fill('Condição ainda não salva');
+  await irPara(modal, 'Atendimento');
+  await expect(modal.getByLabel('Nova nota')).toHaveValue('Rascunho da nota');
+  await expect(modal.getByLabel('O que fazer')).toHaveValue('Mandar o contrato');
+  // Três recentes aqui; o histórico inteiro (três eventos e uma nota) na outra aba, com o foco nele.
+  await expect(modal.getByRole('list', { name: 'Últimas atividades' }).getByRole('listitem')).toHaveCount(3);
+  await modal.getByRole('button', { name: 'Ver histórico completo' }).click();
+  const linha = modal.getByRole('list', { name: 'Linha do tempo do atendimento' });
+  await expect(linha.getByRole('listitem')).toHaveCount(4);
+  await expect(linha).toBeInViewport();
+  await expect.poll(() => linha.evaluate((el) => !!document.activeElement?.contains(el) && document.activeElement !== document.body)).toBe(true);
+  await expect(modal.getByLabel('Condições combinadas')).toHaveValue('Condição ainda não salva');
 });
 
 test('link direto abre a lista com o modal; fechar volta para a lista', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, { caminho: `/treinador/interessados/${ID}` });
   const modal = page.getByRole('dialog', { name: new RegExp(`^${NOME}, Inscrição em`) });
-  await expect(modal.getByRole('region', { name: 'Inscrição' })).toBeVisible();
+  await expect(painel(modal, 'Atendimento')).toBeVisible();
   await modal.getByRole('button', { name: 'Fechar' }).click();
   await expect(modal).toHaveCount(0);
   await expect(page).toHaveURL(/\/treinador\/interessados$/);
@@ -150,16 +183,17 @@ test('contato: copiar cada um, abrir WhatsApp e Instagram fora do app', async ({
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(esperado);
   }
   const [whats] = await Promise.all([page.waitForEvent('popup'), modal.getByRole('button', { name: 'Abrir WhatsApp' }).click()]);
-  // A janela nasce sem endereço; espera ele chegar.
-  await expect.poll(() => whats.url()).toMatch(/^https:\/\/wa\.me\//);
+  // A aba nasce em branco: espera o endereço chegar. Fechá-la devolve a frente à tela (atrás de outra aba o Chromium a deixa lenta).
+  await whats.waitForURL('https://wa.me/**');
+  await whats.close();
   const [insta] = await Promise.all([page.waitForEvent('popup'), modal.getByRole('button', { name: 'Abrir Instagram' }).click()]);
-  await expect.poll(() => insta.url()).toContain('instagram.com/pessoa.ficticia');
+  await insta.waitForURL(/instagram\.com\/pessoa\.ficticia/);
 });
 
 test('contato: uma linha por contato com as ações à direita, sem os botões grandes de abrir', async ({ page }) => {
   await abrir(page);
   const modal = await abrirDetalhe(page);
-  const contato = modal.getByRole('region', { name: 'Inscrição' }).getByRole('list').first();
+  const contato = modal.getByRole('list').filter({ has: page.getByText('WhatsApp', { exact: true }) });
   const linha = (rotulo: string) => contato.getByRole('listitem').filter({ has: page.getByText(rotulo, { exact: true }) });
   await expect(contato.getByRole('listitem')).toHaveCount(3);
   await expect(linha('WhatsApp').getByRole('button')).toHaveCount(2);
@@ -220,9 +254,9 @@ test('nova nota: caixa na largura toda (3 linhas no mínimo), botão embaixo à 
     } },
   });
   const modal = await abrirDetalhe(page);
-  const cartao = modal.getByRole('region', { name: 'Atendimento' });
+  const cartao = painel(modal, 'Atendimento');
   const campo = modal.getByLabel('Nova nota');
-  const linhaDoTempo = modal.getByRole('list', { name: 'Linha do tempo do atendimento' });
+  const linhaDoTempo = modal.getByRole('list', { name: 'Últimas atividades' });
   const caixa = await campo.boundingBox();
   const lista = await linhaDoTempo.boundingBox();
   // Na largura toda do cartão: o mesmo começo e fim da linha do tempo, logo abaixo.
@@ -261,7 +295,8 @@ test('responder com modelo abre a escolha do modelo', async ({ page }) => {
 test('respostas em linhas por grupo, com "Não respondeu"', async ({ page }) => {
   await abrir(page);
   const modal = await abrirDetalhe(page);
-  const respostas = modal.getByRole('region', { name: 'Inscrição' });
+  await irPara(modal, 'Inscrição');
+  const respostas = painel(modal, 'Inscrição');
   await expect(respostas.getByText('Plano combinado', { exact: true })).toBeVisible();
   const pergunta = await respostas.getByText('Qual plano combinou?', { exact: true }).boundingBox();
   const resposta = await respostas.getByText('Plano mensal', { exact: true }).boundingBox();
@@ -272,7 +307,7 @@ test('respostas em linhas por grupo, com "Não respondeu"', async ({ page }) => 
   await expect(semResposta).toBeVisible();
 });
 
-test('registrar proposta e marcar retorno pela coluna certa', async ({ page }) => {
+test('registrar proposta e marcar retorno, cada um na sua aba', async ({ page }) => {
   const { pedidos, estado } = await abrir(page, {
     detalhe: detalheCheio(1, { proposta: { planoId: null, planoNome: null, modalidade: null, periodicidade: null, valorReferenciaCentavos: null,
       valorCentavos: null, condicoes: null, atualizadaEm: null, atualizadaPorNome: null } }),
@@ -283,14 +318,16 @@ test('registrar proposta e marcar retorno pela coluna certa', async ({ page }) =
     },
   });
   const modal = await abrirDetalhe(page);
-  await modal.getByRole('region', { name: 'Inscrição' }).getByRole('button', { name: 'Registrar proposta' }).click();
+  await irPara(modal, 'Proposta');
+  await modal.getByRole('button', { name: 'Registrar proposta' }).click();
   await modal.getByLabel('Plano', { exact: true }).fill('Consultoria online');
   await modal.getByLabel('Valor proposto (R$)').fill('180');
   await modal.getByRole('button', { name: 'Salvar proposta' }).click();
   await expect(page.getByText('Proposta salva.')).toBeVisible();
   expect(pedidos.find((p) => p.metodo === 'PUT' && p.caminho.endsWith('/proposta'))?.corpo).toMatchObject({ planoNome: 'Consultoria online', valorCentavos: 18000 });
 
-  await modal.getByRole('region', { name: 'Atendimento' }).getByRole('button', { name: 'Marcar retorno' }).click();
+  await irPara(modal, 'Atendimento');
+  await modal.getByRole('button', { name: 'Marcar retorno' }).click();
   await modal.getByLabel('O que fazer').fill('Mandar o contrato');
   await modal.getByLabel('Data do retorno').fill('30/10/2030');
   await modal.getByRole('button', { name: 'Marcar', exact: true }).click();
@@ -308,8 +345,10 @@ test('linha do tempo: nota nova em cima e a inscrição recebida vem da "Página
   });
   const modal = await abrirDetalhe(page);
   const linha = modal.getByRole('list', { name: 'Linha do tempo do atendimento' });
+  await irPara(modal, 'Proposta');
   await expect(linha.getByRole('listitem').last()).toContainText('Página de inscrição');
   await expect(linha.getByRole('listitem').last()).toContainText('Inscrição recebida');
+  await irPara(modal, 'Atendimento');
   // "Só a equipe vê" e "fica guardado" são duas ideias: no ⓘ, em lista com ícones; a descrição acessível as junta. Lista não
   // vai em dica de passar o mouse (15/12): é popover, que abre no clique, com título, num portal fora do modal; o Esc o fecha.
   const sobre = modal.getByRole('button', { name: 'Sobre o histórico' });
@@ -324,6 +363,7 @@ test('linha do tempo: nota nova em cima e a inscrição recebida vem da "Página
   await modal.getByLabel('Nova nota').fill('Combinou de pagar na sexta.');
   await acrescentar.last().click();
   await expect(page.getByText('Nota acrescentada.')).toBeVisible();
+  await irPara(modal, 'Proposta');
   await expect(linha.getByRole('listitem').first()).toContainText('Combinou de pagar na sexta.');
   await expect(linha.getByRole('listitem').first()).toContainText(`Nota · ${TREINADOR.nome}`);
 });

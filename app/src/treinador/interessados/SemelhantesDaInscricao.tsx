@@ -123,7 +123,7 @@ const estilos = StyleSheet.create({
   bloco: { gap: espaco(1) },
   faixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(1), borderWidth: 1, borderRadius: RAIO, paddingVertical: espaco(1), paddingHorizontal: espaco(1.5) },
   textoDaFaixa: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 },
-  acoesDaFaixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  acoesDaFaixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexShrink: 1 },
   lista: { gap: espaco(1) },
   item: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.75) },
   linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },

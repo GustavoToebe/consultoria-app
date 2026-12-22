@@ -146,6 +146,7 @@ for (const largura of [390, 1280]) {
 
       // 1. Com AGUARDANDO: um botão só, "Aprovar aluno", e a folha oferece "Sem cobrança".
       await page.getByRole('button', { name: 'Abrir inscrição de Lucas Aguardando' }).click();
+      await page.getByRole('tab', { name: 'Inscrição' }).click();
       await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Aceitar sem cobrança', exact: true })).toHaveCount(0);
       await page.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
@@ -164,6 +165,7 @@ for (const largura of [390, 1280]) {
       await expect(feito).toHaveCount(0);
       await page.getByRole('dialog', { name: 'Lucas Aguardando' }).getByRole('button', { name: 'Fechar', exact: true }).click();
       await page.getByRole('button', { name: 'Abrir inscrição de Marina Paga' }).click();
+      await page.getByRole('tab', { name: 'Inscrição' }).click();
       await expect(page.getByText('O que a pessoa escreveu')).toBeVisible();
       await page.getByRole('button', { name: 'Aprovar aluno', exact: true }).click();
       const folhaPaga = page.getByRole('dialog', { name: 'Aprovar aluno' });
@@ -191,9 +193,12 @@ for (const largura of [390, 1280]) {
         'Ciência do texto da consultoria', 'Prefiro não informar', 'Não havia texto de privacidade']) {
         await expect(page.getByText(texto, { exact: true })).toHaveCount(0);
       }
+      // Nada perguntado = a aba Inscrição nem aparece.
+      await expect(page.getByRole('tab', { name: 'Inscrição' })).toHaveCount(0);
 
       await page.getByRole('button', { name: 'Fechar', exact: true }).click();
       await page.getByRole('button', { name: 'Abrir inscrição de Caio Completo' }).click();
+      await page.getByRole('tab', { name: 'Inscrição' }).click();
       for (const texto of ['O que a pessoa escreveu', 'Sexo', 'Objetivo', 'O que procura', 'Quando quer começar', 'Como conheceu',
         'Ciência do texto da consultoria']) {
         await expect(page.getByText(texto, { exact: true })).toBeVisible();
@@ -211,7 +216,7 @@ for (const largura of [390, 1280]) {
         [`GET /inscricoes/${aguardando.id}`]: { corpo: detalheFalso(aguardando) },
       }, '/treinador/interessados?visao=kanban');
 
-      await page.getByRole('button', { name: 'Mover Card Aguardando para' }).click();
+      await page.getByRole('button', { name: 'Ações de Card Aguardando' }).click();
       await page.getByRole('button', { name: 'Aprovar aluno' }).click();
       const folha = page.getByRole('dialog', { name: 'Aprovar aluno' });
       await expect(folha.getByText('Ao aprovar')).toBeVisible();

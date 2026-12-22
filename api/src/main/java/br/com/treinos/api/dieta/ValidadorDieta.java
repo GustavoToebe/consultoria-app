@@ -82,8 +82,8 @@ public class ValidadorDieta {
         }
         BigDecimal agua = conteudo.aguaLitros();
         if (agua != null && (agua.compareTo(AGUA_MINIMA) < 0 || agua.compareTo(AGUA_MAXIMA) > 0
-                || agua.stripTrailingZeros().scale() > 1)) {
-            c.erro("aguaLitros", "Água por dia entre 0,1 e 20 litros, com no máximo uma casa decimal.");
+                || agua.stripTrailingZeros().scale() > 2)) {
+            c.erro("aguaLitros", "Água por dia entre 0,1 e 20 litros, com no máximo duas casas decimais.");
         }
         // Mensagem fixa: o valor recebido nunca volta na resposta.
         if (!ConteudoDieta.EXIBICOES_DE_VALORES.contains(conteudo.exibicaoValores())) {

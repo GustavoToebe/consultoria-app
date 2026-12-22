@@ -28,15 +28,16 @@ export default function NovoAluno() {
   const { confirmar } = useSaidaGuardada();
   const sairSemPerguntar = useSairSemPerguntar();
   const lista = '/treinador/alunos' as const;
-  // Ciclo padrão da consultoria, mostrado no campo vazio; quem não pode ler a consultoria fica sem a dica.
-  const padrao = useCarregar('consultoria-ciclo', () => consultoria().then((c) => c.diasAtualizacaoPadrao ?? null, () => null)).dados ?? null;
+  // Ciclo e meta do peso padrão da consultoria, ditos no formulário; quem não pode ler a consultoria fica sem a dica.
+  const padrao = useCarregar('consultoria-ciclo', () => consultoria().then((c) => ({ dias: c.diasAtualizacaoPadrao, meta: c.metaDoPeso }), () => null)).dados;
   const noPc = width >= LARGURA_MENU_LATERAL;
   const cancelar = () => confirmar(() => (router.canGoBack() ? router.back() : router.replace(lista)));
   return (
     <Tela bordas={['top']} folga={noPc ? espaco(3.5) : undefined}>
       <FormAluno
         rotuloSalvar="Salvar aluno"
-        diasPadrao={padrao}
+        diasPadrao={padrao?.dias ?? null}
+        metaPadrao={padrao?.meta}
         aoCancelar={cancelar}
         topo={(salvar) => (
           <Cabecalho titulo="Novo aluno" descricao="Cadastre o aluno e, depois, convide-o para entrar no app. Só o nome é obrigatório." voltar={lista}

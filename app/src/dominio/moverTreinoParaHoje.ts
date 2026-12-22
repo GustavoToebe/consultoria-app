@@ -20,7 +20,7 @@ export function registrosParaMoverParaHoje(
   const novos = daData.filter((r) => !jaHoje.has(r.serieUid)).map((r): DadosRegistro => ({
     planoVersaoId: r.planoVersaoId, sessaoUid: r.sessaoUid, exercicioUid: r.exercicioUid, serieUid: r.serieUid, exercicioId: r.exercicioId,
     trabalho: r.trabalho, data: hoje, carga: r.carga, repeticoes: r.repeticoes, concluida: r.concluida, observacao: r.observacao,
-    etapas: r.etapas, referenciaCarga: r.referenciaCarga, referenciaOrigem: r.referenciaOrigem, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null,
+    etapas: r.etapas, referenciaCarga: r.referenciaCarga, referenciaOrigem: r.referenciaOrigem, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, montagem: r.montagem ?? null,
   }));
   const instantes = daData.map((r) => r.alteradoEm).sort();
   return { desmarcar: seriesParaDesmarcar(registros, treino), novos, inicioEm: instantes[0] ?? null };

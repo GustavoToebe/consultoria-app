@@ -269,7 +269,7 @@ test.describe('mobilidade', () => {
         // à esquerda; esperada antes de medir) ou da seção empilhada.
         const duas = largura >= 1280;
         if (duas) await expect(page.getByTestId('lista-de-itens')).toBeVisible(); else await expect(page.getByTestId('lista-de-itens')).toHaveCount(0);
-        await conferir(page, 'Adicionar próximo item', ['Novo item', 'Modelos', 'Colar mobilidade (Docs / PDF)'], tema);
+        await conferir(page, 'Adicionar próximo item', ['Novo item', 'Modelos'], tema);
         expect(api.errosDaPagina).toEqual([]);
       });
     }

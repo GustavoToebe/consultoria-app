@@ -192,6 +192,8 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
       ...placas,
       // Carga extra só junto da carga que é a soma dela (o repositório confere e descarta o que o servidor recusaria).
       cargaExtra: d.carga != null && d.placas == null ? (d.cargaExtra ?? null) : null,
+      // O repositório tira as anilhas quando a carga não é o total delas.
+      montagem: d.montagem ?? null,
     }).then(
 () => { if (descanso) aluno.iniciarDescanso(descanso, undefined, { reserva }); }).catch(erro => avisar(textoDoErro(erro), 'perigo'));
     return novos;

@@ -1,18 +1,19 @@
 import { Copy, Pencil } from 'lucide-react-native';
-import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
 import { alterarAluno, escolherQuestionarioDoAluno, opcoesDeQuestionario, responsaveisEquipe } from '../api/rotas';
 import type { AlunoDetalhe, MetaDoPeso } from '../api/tipos';
 import { enderecoParaLeitura, NAO_INFORMADO, NOTA_TELEFONE_SEM_ACESSO, SECOES_DO_ALUNO } from '../dominio/cadastroDoAluno';
-import { pecaQueEstica, SECOES_DOS_DADOS, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
+import { pecaQueEstica, SECOES_DOS_DADOS, type SecaoDosDados } from '../dominio/colunasDaFicha';
 import { linkParaFalarComOTreinador } from '../dominio/contatoDaConsultoria';
 import { dataParaTela } from '../dominio/formatos';
 import { OPCOES_DA_META, textoDaMeta } from '../dominio/metaDoPesoNaFicha';
 import { textoDoCiclo } from '../dominio/periodo';
 import { linhaDosPlanosAtivos } from '../dominio/planosAtivos';
 import { textoDoQuestionarioEscolhido } from '../dominio/seletorQuestionario';
+import { traduzirErroDeTag } from '../dominio/tagsDeAluno';
 import { redesDaFicha } from '../dominio/redesNaFicha';
 import { rotuloDoSexo } from '../dominio/sexo';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -22,7 +23,7 @@ import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { MensagemErro } from '../ui/Estados';
-import { textoDoErro } from '../ui/erros';
+import { codigoApi, textoDoErro } from '../ui/erros';
 import { AvisoSairSemSalvar, useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { IconeBotao } from '../ui/IconeBotao';
 import { IconeWhatsApp } from '../ui/IconeWhatsApp';
@@ -34,12 +35,12 @@ import { ColunasDaFicha, type ColunaDaFicha } from './BlocosDaFicha';
 import { LinhaDoCicloNaFicha } from './ciclo/CicloNaFicha';
 import { copiarTexto } from './financeiro/comum';
 import { GrupoDoAlunoNaFicha } from './comunidade/GrupoDoAlunoNaFicha';
-import { FormAluno, TITULO_DAS_REDES } from './FormAluno';
+import { ErroDepoisDosDados, FormAluno, TITULO_DAS_REDES } from './FormAluno';
 import { RedesDaFicha } from './RedesDaFicha';
-import { SeletorDeQuestionario } from './questionarios/SeletorDeQuestionario';
+import type { CargaDosQuestionarios } from './questionarios/SeletorDeQuestionario';
 import { RegrasDoAlunoNaFicha } from './regras/RegrasDoAlunoNaFicha';
-import { CampoDeTags } from './tags/CampoDeTags';
 import { ChipDeTag } from './tags/ChipDeTag';
+import { gravarTags } from './tags/gravarTags';
 import { nomesDasTags } from './tags/textosDasTags';
 import { useCarregarDaFicha } from './cacheDaFicha';
 
@@ -56,11 +57,9 @@ const PADRAO = 'Padrão da consultoria';
  * WhatsApp (`BotoesDeContato`), só com valor. Logo abaixo do Contato, na mesma coluna, o cartão "Redes sociais" (`RedesDaFicha`,
  * lote 01/12): uma linha por rede com o identificador visível e o "Copiar"; com alguma rede o WhatsApp entra primeiro e sai da
  * linha do telefone; sem nenhuma, "Nenhuma rede informada". Tags (`docs/planos/tags-de-aluno.md`, D10) na Configuração do acompanhamento,
- * logo depois do questionário e no mesmo padrão dele: na leitura, os chips; na edição, o `CampoDeTags`, que grava na hora.
+ * logo depois do questionário: na leitura, os chips; na edição, o `CampoDeTags`. Tudo grava no Salvar (21/12): os dados e, depois, o
+ * questionário e as tags, que têm rota própria.
  */
-/** Quanto o "✓ Salvo" fica no rótulo do campo que gravou na hora. */
-const TEMPO_DO_SALVO = 2500;
-
 export function DadosDoAluno({ aluno, padrao, metaPadrao, aoAlterar, editando, aoEditar, colunas }: {
   aluno: AlunoDetalhe; padrao: number | null;
   /** A meta do peso padrão da consultoria (a mesma busca do ciclo padrão); nula sem ela: a linha diz só "Padrão da consultoria". */
@@ -71,19 +70,10 @@ export function DadosDoAluno({ aluno, padrao, metaPadrao, aoAlterar, editando, a
 }) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
-  // "Cancelar" com algum campo mudado pergunta "Descartar alterações?" (não é sair da ficha). Sem alteração, fecha na hora.
+  // "Cancelar" com algum campo mudado faz a pergunta padrão, "Sair sem salvar?". Sem alteração, fecha na hora.
   const { pendente } = useSaidaGuardada();
   const setEditando = aoEditar;
   const [descartar, setDescartar] = useState(false);
-  // O campo que acabou de gravar na hora: o rótulo diz "✓ Salvo" por `TEMPO_DO_SALVO` e volta ao "Salva na hora".
-  const [salvoAgora, setSalvoAgora] = useState<'questionario' | 'tags' | null>(null);
-  const relogioDoSalvo = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (relogioDoSalvo.current) clearTimeout(relogioDoSalvo.current); }, []);
-  const marcarSalvo = (campo: 'questionario' | 'tags') => {
-    if (relogioDoSalvo.current) clearTimeout(relogioDoSalvo.current);
-    setSalvoAgora(campo);
-    relogioDoSalvo.current = setTimeout(() => setSalvoAgora(null), TEMPO_DO_SALVO);
-  };
   const podeEditar = !aluno.anonimizado && pode('ALUNO_ALTERAR');
   // As mesmas permissões do `SeletorDeQuestionario`: sem elas (ou com 403 nas opções) a linha do questionário some.
   const podeVerQuestionario = pode('QUESTIONARIO_LER') || pode('ALUNO_ALTERAR') || pode('PASTA_ALTERAR');
@@ -100,30 +90,36 @@ export function DadosDoAluno({ aluno, padrao, metaPadrao, aoAlterar, editando, a
           editor de campos); com a aba em três, o teto do editor de campos (4.10). As colunas dele começam nas da leitura, para o
           vão do meio não mudar de lugar ao entrar na edição (`colunasDoFormulario`, 26/11). */}
       {editando ? (
-        // Com a aba em três colunas (2560 e 3440) o formulário ocupa a largura dela em linhas de cartões (`arranjoDoFormulario`,
-        // 08/12): antes parava no teto do editor de campos e mais da metade da tela ficava vazia.
-        <View><FormAluno
+        // Com a aba em três colunas (2560 e 3440) o formulário ocupa a largura dela (08/12), em duas colunas iguais ou em linha.
+        <View style={estilos.formulario}><FormAluno
           inicial={aluno}
           colunas={medidasDoFormulario(colunas)}
-          arranjo={colunas?.[0]?.formularioEm}
+          emLinha={colunas?.[0]?.formularioEmLinha}
           nivel={3}
           diasPadrao={padrao}
+          metaPadrao={metaPadrao}
+          questionarios={comQuestionario ? questionarios : undefined}
+          comTags
           rotuloSalvar="Salvar"
           aoCancelar={() => { if (pendente()) setDescartar(true); else setEditando(false); }}
-          // O questionário e as tags ficam na seção do acompanhamento, mas gravam na hora (não esperam o Salvar), como antes; o
-          // rótulo com o "Salva na hora" e o "✓ Salvo" de um instante ficam com o formulário (lote F, 15/12).
-          noAcompanhamento={{
-            questionario: comQuestionario ? (
-              <SeletorDeQuestionario rotulo="Questionário de atualização" rotuloFora valor={aluno.questionarioId} rotuloDoNulo={PADRAO} podeAlterar={pode('ALUNO_ALTERAR')}
-                aoSalvar={() => marcarSalvo('questionario')}
-                aoEscolher={async (questionarioId) => { aoAlterar(await escolherQuestionarioDoAluno(aluno.id, questionarioId)); avisar('Questionário trocado.', 'sucesso'); }} />
-            ) : undefined,
-            tags: podeEditar ? <CampoDeTags aluno={aluno} semTopo aoAlterar={(a) => { aoAlterar(a); marcarSalvo('tags'); }} /> : undefined,
-            salvoAgora,
-          }}
-          aoSalvar={async (dados) => {
-            const a = await alterarAluno(aluno.id, dados);
+          aoSalvar={async (dados, mudancas) => {
+            let a = await alterarAluno(aluno.id, dados);
             aoAlterar(a);
+            // Os dados já entraram: se uma das duas falhar, a edição continua aberta e o próximo Salvar manda só o que falta.
+            if (mudancas.questionarioId !== undefined) {
+              a = await escolherQuestionarioDoAluno(aluno.id, mudancas.questionarioId).catch((e: unknown) => {
+                // Arquivado ou despublicado depois de a lista abrir: busca as opções de novo para não oferecer o mesmo erro.
+                if (codigoApi(e) === 'QUESTIONARIO_INDISPONIVEL') questionarios.recarregar();
+                throw new ErroDepoisDosDados(`Os dados foram salvos, mas o questionário não. ${textoDoErro(e)}`);
+              });
+              aoAlterar(a);
+            }
+            if (mudancas.tags) {
+              const tags = await gravarTags(aluno.id, mudancas.tags).catch((e: unknown) => {
+                throw new ErroDepoisDosDados(`Os dados foram salvos, mas as tags não. ${traduzirErroDeTag(e).mensagem}`);
+              });
+              aoAlterar({ ...a, tags });
+            }
             setEditando(false);
             avisar('Dados salvos.', 'sucesso');
           }}
@@ -135,7 +131,6 @@ export function DadosDoAluno({ aluno, padrao, metaPadrao, aoAlterar, editando, a
       ) : null}
       <AvisoSairSemSalvar
         visivel={descartar}
-        textos={{ titulo: 'Descartar alterações?', sair: 'Descartar' }}
         nome={`Dados de ${aluno.nome}`}
         aoSair={() => { setDescartar(false); setEditando(false); }}
         aoContinuar={() => setDescartar(false)}
@@ -144,16 +139,14 @@ export function DadosDoAluno({ aluno, padrao, metaPadrao, aoAlterar, editando, a
   );
 }
 
-/** As medidas das duas colunas do formulário, das colunas da aba que as abrem; sem as duas, o formulário quebra sozinho. */
-function medidasDoFormulario(colunas: ColunaDaFicha[] | undefined): readonly [MedidaDaColuna, MedidaDaColuna] | undefined {
+/** As proporções das duas colunas do formulário, das colunas da aba que as abrem; sem as duas, o formulário quebra sozinho. */
+function medidasDoFormulario(colunas: ColunaDaFicha[] | undefined): readonly [number, number] | undefined {
   const [esquerda, direita] = colunas?.map((c) => c.noFormulario) ?? [];
   return esquerda && direita ? [esquerda, direita] : undefined;
 }
 
-type Questionarios = ReturnType<typeof useCarregar<Awaited<ReturnType<typeof opcoesDeQuestionario>>>>;
-
 function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando, colunas, aoEditar }: {
-  aluno: AlunoDetalhe; padrao: number | null; metaPadrao: MetaDoPeso | null; questionario: Questionarios | null; aoAlterar: (a: AlunoDetalhe) => void;
+  aluno: AlunoDetalhe; padrao: number | null; metaPadrao: MetaDoPeso | null; questionario: CargaDosQuestionarios | null; aoAlterar: (a: AlunoDetalhe) => void;
   editando: boolean; colunas?: ColunaDaFicha[];
   /** O "Editar" do cartão Objetivo e observações: abre a mesma edição do "Editar dados" (sem a permissão, não aparece). */
   aoEditar?: () => void;
@@ -337,6 +330,8 @@ const estilos = StyleSheet.create({
   // O desenho compacto (32) fica centrado no alvo de 44: -6 alinha a borda dele à dos botões das outras linhas.
   botoes: { flexDirection: 'row', gap: espaco(0.5), marginRight: -espaco(0.75) },
   dados: { gap: espaco(2) },
+  // Afasta o rodapé dos cartões de baixo, que ele não salva (o vão entre cartões é 24).
+  formulario: { marginBottom: espaco(2) },
   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: espaco(1), minHeight: 44 },
   titulo: { flexShrink: 1 },
   // Faixa compacta: as quatro seções numa coluna, na ordem do celular (24/11; em colunas, `ColunasDaFicha`).

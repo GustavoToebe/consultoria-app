@@ -103,4 +103,16 @@ describe('AbasDasOpcoes', () => {
     const [fechada] = a.root.findAll((n) => n.props.accessibilityRole === 'tab' && typeof n.props.onLayout === 'function' && typeof n.type === 'string');
     expect(estiloDo(fechada).paddingRight).not.toBe(44);
   });
+
+  it('acaoDeCada: o ⋯ em todas as abas medidas; a do `noLugarDa` dá lugar ao campo', () => {
+    mockCores = ESCURO;
+    const a = montar(<AbasDasOpcoes rotulo="Variações" abas={abas} aberta="0" aoAbrir={() => undefined} acaoDeCada={(v) => <Text>{`⋯${v}`}</Text>}
+      noLugarDa={{ valor: '1', conteudo: <Text>Nome</Text> }} />);
+    a.root.findAll((n) => n.props.accessibilityRole === 'tab' && typeof n.props.onLayout === 'function' && typeof n.type === 'string')
+      .forEach((aba, i) => Renderer.act(() => aba.props.onLayout({ nativeEvent: { layout: { x: 150 * i, y: 0, width: 150, height: 46 } } })));
+    const textos = a.root.findAll((n) => n.type === Text).map((n) => n.props.children);
+    expect(textos).toContain('⋯0');
+    expect(textos).not.toContain('⋯1');
+    expect(textos).toContain('Nome');
+  });
 });

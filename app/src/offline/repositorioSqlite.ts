@@ -7,6 +7,7 @@ import type { UltimaNota } from '../dominio/notaDoExercicio';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
 import { lerCargaExtra } from '../dominio/unidadeDeCarga';
+import { lerMontagem } from '../dominio/aparelho';
 import {
   filaRetidaVenceu,
   limiteGuardados,
@@ -59,11 +60,12 @@ interface LinhaRegistro {
   placas: number | null;
   peso_da_placa_kg: number | null;
   carga_extra: string | null;
+  montagem: string | null;
 }
 
 const COLUNAS =
   'id, plano_versao_id, sessao_uid, exercicio_uid, serie_uid, exercicio_id, trabalho, data, carga, repeticoes, ' +
-  'concluida, observacao, alterado_em, situacao, motivo, etapas, referencia_carga, referencia_origem, placas, peso_da_placa_kg, carga_extra';
+  'concluida, observacao, alterado_em, situacao, motivo, etapas, referencia_carga, referencia_origem, placas, peso_da_placa_kg, carga_extra, montagem';
 
 /** Etapas guardadas como JSON numa coluna de texto; texto ilegível vira nulo (o registro continua, sem detalhe). */
 function lerEtapas(texto: string | null): EtapaRegistrada[] | null {
@@ -98,6 +100,7 @@ const paraRegistro = (l: LinhaRegistro): RegistroLocal => ({
   placas: l.placas,
   pesoDaPlacaKg: l.peso_da_placa_kg,
   cargaExtra: lerCargaExtra(l.carga_extra),
+  montagem: lerMontagem(l.montagem),
 });
 
 interface LinhaMobilidade {
@@ -291,6 +294,7 @@ const paraLinha = (r: RegistroLocal): ValorSql[] => [
   r.placas ?? null,
   r.pesoDaPlacaKg ?? null,
   r.cargaExtra ? JSON.stringify(r.cargaExtra) : null,
+  r.montagem ? JSON.stringify(r.montagem) : null,
 ];
 
 const INSERIR_REGISTRO = `insert into registro (${COLUNAS}) values (${COLUNAS.split(',').map(() => '?').join(', ')})`;
@@ -533,7 +537,7 @@ export class RepositorioSqlite implements RepositorioLocal {
           await t.rodar(
             'update registro set sessao_uid = ?, exercicio_uid = ?, exercicio_id = ?, trabalho = ?, carga = ?, ' +
               "repeticoes = ?, concluida = ?, observacao = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null, " +
-              'etapas = ?, referencia_carga = ?, referencia_origem = ?, placas = ?, peso_da_placa_kg = ?, carga_extra = ? where id = ?',
+              'etapas = ?, referencia_carga = ?, referencia_origem = ?, placas = ?, peso_da_placa_kg = ?, carga_extra = ?, montagem = ? where id = ?',
             [
               registro.sessaoUid,
               registro.exercicioUid,
@@ -550,6 +554,7 @@ export class RepositorioSqlite implements RepositorioLocal {
               registro.placas ?? null,
               registro.pesoDaPlacaKg ?? null,
               registro.cargaExtra ? JSON.stringify(registro.cargaExtra) : null,
+              registro.montagem ? JSON.stringify(registro.montagem) : null,
               registro.id,
             ],
           );

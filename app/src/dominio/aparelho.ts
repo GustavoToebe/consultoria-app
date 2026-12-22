@@ -1,0 +1,284 @@
+/**
+ * Memória de aparelhos e anilhas por lado (passo 2 de `docs/planos/registro-e-acompanhamento-21-12.md`). Regra pura.
+ *
+ * A montagem vai COPIADA em cada série registrada (ajustes e anilhas daquele dia); a lista de aparelhos, com a última montagem
+ * confirmada de cada exercício, mora no aparelho do aluno (`Preferencias.aparelhos`). A `carga` do registro continua sendo o
+ * total em kg (os dois lados; a barra e a máquina ficam fora): por lado é só o que se mostra, nunca o que se grava como carga.
+ * Sem anilhas nos dois lados = "Pino + extra" (a carga é a de sempre). Um lado só: não se infere o outro, não há total.
+ * Espelho de `execucao/RegrasDeMontagem` (Java): os mesmos limites.
+ */
+import { pesoDoInventarioValido } from './cargasPossiveis';
+import { CARGA_MAXIMA_KG, textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
+
+export interface AjusteDoAparelho {
+  nome: string;
+  posicao: number;
+  /** Quantas posições o ajuste tem ("4/8"); nulo = não informado. */
+  limite: number | null;
+}
+export interface AnilhaNoSuporte {
+  kg: number;
+  quantidade: number;
+}
+export interface SuporteDeAnilhas {
+  nome: string;
+  anilhas: AnilhaNoSuporte[];
+}
+export interface MontagemDoAparelho {
+  aparelhoId: string;
+  apelido: string;
+  ajustes: AjusteDoAparelho[];
+  esquerdo: SuporteDeAnilhas[];
+  direito: SuporteDeAnilhas[];
+}
+
+export const APELIDO_MAXIMO = 40;
+export const NOME_DO_AJUSTE_MAXIMO = 30;
+export const AJUSTES_MAXIMO = 6;
+export const POSICAO_MAXIMA = 99;
+export const SUPORTES_MAXIMO = 6;
+export const ANILHAS_POR_SUPORTE_MAXIMO = 12;
+export const QUANTIDADE_MAXIMA = 20;
+
+const emCentesimos = (kg: number) => Math.round(kg * 100);
+
+/** Soma das anilhas de um lado, em kg; `null` sem anilha nenhuma (lado não informado). */
+export function subtotalDoLado(lado: readonly SuporteDeAnilhas[]): number | null {
+  const anilhas = lado.flatMap((s) => s.anilhas);
+  return anilhas.length ? anilhas.reduce((t, a) => t + emCentesimos(a.kg) * a.quantidade, 0) / 100 : null;
+}
+
+export const temAnilhas = (m: MontagemDoAparelho) => m.esquerdo.length > 0 || m.direito.length > 0;
+
+/** Os dois lados somados; `null` enquanto um deles não foi informado. */
+export function totalDaMontagem(m: MontagemDoAparelho): number | null {
+  const e = subtotalDoLado(m.esquerdo);
+  const d = subtotalDoLado(m.direito);
+  return e == null || d == null ? null : (emCentesimos(e) + emCentesimos(d)) / 100;
+}
+
+const texto = (v: unknown, maximo: number): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= maximo;
+const inteiro = (v: unknown, maximo: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= maximo;
+const objeto = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+/** Cada item convertido, ou `null` se a lista (ou um item) não vale. */
+function lista<T>(v: unknown, maximo: number, ler: (o: Record<string, unknown>) => T | null): T[] | null {
+  if (!Array.isArray(v) || v.length > maximo) return null;
+  const itens = v.map((x) => {
+    const o = objeto(x);
+    return o ? ler(o) : null;
+  });
+  return itens.some((i) => i === null) ? null : (itens as T[]);
+}
+
+const lerAjuste = (o: Record<string, unknown>): AjusteDoAparelho | null => {
+  const limite = o.limite ?? null;
+  if (!texto(o.nome, NOME_DO_AJUSTE_MAXIMO) || !inteiro(o.posicao, POSICAO_MAXIMA)) return null;
+  if (limite !== null && (!inteiro(limite, POSICAO_MAXIMA) || limite < o.posicao)) return null;
+  return { nome: o.nome, posicao: o.posicao, limite };
+};
+const lerAnilha = (o: Record<string, unknown>): AnilhaNoSuporte | null =>
+  pesoDoInventarioValido(o.kg) && inteiro(o.quantidade, QUANTIDADE_MAXIMA) && o.quantidade > 0 ? { kg: o.kg, quantidade: o.quantidade } : null;
+const lerSuporte = (o: Record<string, unknown>): SuporteDeAnilhas | null => {
+  const anilhas = lista(o.anilhas, ANILHAS_POR_SUPORTE_MAXIMO, lerAnilha);
+  return texto(o.nome, NOME_DO_AJUSTE_MAXIMO) && anilhas?.length ? { nome: o.nome, anilhas } : null;
+};
+
+/** A montagem lida do aparelho (texto JSON ou objeto) ou do servidor; fora da regra vira `null`, nunca derruba o app. */
+export function lerMontagem(qualquer: unknown): MontagemDoAparelho | null {
+  let bruto = qualquer;
+  if (typeof bruto === 'string') {
+    try {
+      bruto = JSON.parse(bruto);
+    } catch {
+      return null;
+    }
+  }
+  const o = objeto(bruto);
+  if (!o || !texto(o.aparelhoId, 64) || !texto(o.apelido, APELIDO_MAXIMO)) return null;
+  const ajustes = lista(o.ajustes, AJUSTES_MAXIMO, lerAjuste);
+  const esquerdo = lista(o.esquerdo, SUPORTES_MAXIMO, lerSuporte);
+  const direito = lista(o.direito, SUPORTES_MAXIMO, lerSuporte);
+  if (!ajustes || !esquerdo || !direito) return null;
+  if ((subtotalDoLado(esquerdo) ?? 0) + (subtotalDoLado(direito) ?? 0) > CARGA_MAXIMA_KG) return null;
+  return { aparelhoId: o.aparelhoId, apelido: o.apelido, ajustes, esquerdo, direito };
+}
+
+/**
+ * A montagem que acompanha a série: aparelho e ajustes sempre; as anilhas só enquanto a carga é o total delas. Carga digitada
+ * por cima, placas ou carga extra (`semAnilhas`) tiram a distribuição, que o servidor recusaria.
+ */
+export function montagemDaSerie(
+  montagem: MontagemDoAparelho | null | undefined,
+  serie: { carga: number | null; semAnilhas?: boolean },
+): MontagemDoAparelho | null {
+  if (!montagem) return null;
+  const total = totalDaMontagem(montagem);
+  const fica = !serie.semAnilhas && (total == null || total === serie.carga);
+  return fica ? montagem : { ...montagem, esquerdo: [], direito: [] };
+}
+
+/** Uma anilha a mais (`delta` 1) ou a menos (-1) no suporte; a que zera sai. */
+export function comAnilha(suporte: SuporteDeAnilhas, kg: number, delta: 1 | -1): SuporteDeAnilhas {
+  const atual = suporte.anilhas.find((a) => a.kg === kg)?.quantidade ?? 0;
+  const quantidade = Math.min(QUANTIDADE_MAXIMA, Math.max(0, atual + delta));
+  const resto = suporte.anilhas.filter((a) => a.kg !== kg);
+  return { ...suporte, anilhas: (quantidade ? [...resto, { kg, quantidade }] : resto).sort((a, b) => b.kg - a.kg) };
+}
+
+export const textoDoAjuste = (a: AjusteDoAparelho) => `${a.nome} ${a.posicao}${a.limite == null ? '' : `/${a.limite}`}`;
+
+/** "57,5 kg por lado", os dois quando diferem, ou só o informado; `null` sem anilhas. */
+export function textoDosLados(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg'): string | null {
+  const e = subtotalDoLado(m.esquerdo);
+  const d = subtotalDoLado(m.direito);
+  if (e != null && d != null) {
+    return e === d ? `${textoDaCarga(e, unidade)} por lado` : `esquerdo ${textoDaCarga(e, unidade)}, direito ${textoDaCarga(d, unidade)}`;
+  }
+  if (e != null) return `só o lado esquerdo: ${textoDaCarga(e, unidade)}`;
+  return d != null ? `só o lado direito: ${textoDaCarga(d, unidade)}` : null;
+}
+
+/** "Inclinado A · Banco 4/8 · Encosto 2/3 · 57,5 kg por lado". */
+export function textoDaMontagem(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg'): string {
+  return [m.apelido, ...m.ajustes.map(textoDoAjuste), textoDosLados(m, unidade)].filter(Boolean).join(' · ');
+}
+
+/** As montagens de uma lista de séries, sem repetir, para o histórico e o "Ver treino"; `null` sem nenhuma. */
+export function montagensDoAparelho(series: readonly { montagem?: unknown }[], unidade: UnidadeDeCarga = 'kg'): string | null {
+  const textos = [...new Set(series.map((s) => lerMontagem(s.montagem)).filter((m) => m != null).map((m) => textoDaMontagem(m, unidade)))];
+  return textos.length ? textos.join('; ') : null;
+}
+
+// ---- A folha "Aparelho" ----
+
+export interface FormularioDaMontagem {
+  apelido: string;
+  ajustes: { nome: string; posicao: number | null; limite: number | null }[];
+  /** "Anilhas por lado"; falso = "Pino + extra". */
+  comAnilhas: boolean;
+  esquerdo: SuporteDeAnilhas[];
+  direito: SuporteDeAnilhas[];
+}
+
+export const suporteNovo = (lado: readonly SuporteDeAnilhas[]): SuporteDeAnilhas => ({ nome: `Suporte ${lado.length + 1}`, anilhas: [] });
+export const copiarLado = (lado: readonly SuporteDeAnilhas[]): SuporteDeAnilhas[] => lado.map((s) => ({ nome: s.nome, anilhas: s.anilhas.map((a) => ({ ...a })) }));
+
+/** A folha a partir de uma montagem (ou em branco): cada lado começa com um suporte vazio para receber as anilhas. */
+export function formularioDaMontagem(m: MontagemDoAparelho | null, semAnilhas = false): FormularioDaMontagem {
+  const lado = (l: readonly SuporteDeAnilhas[]) => (l.length ? copiarLado(l) : [suporteNovo([])]);
+  return {
+    apelido: m?.apelido ?? '',
+    ajustes: m?.ajustes.map((a) => ({ ...a })) ?? [],
+    comAnilhas: !semAnilhas && !!m && temAnilhas(m),
+    esquerdo: lado(m?.esquerdo ?? []),
+    direito: lado(m?.direito ?? []),
+  };
+}
+
+/**
+ * O que a folha grava, ou os erros. Linha de ajuste vazia e suporte sem anilha saem; suporte sem nome ganha "Suporte N"; um
+ * lado vazio continua vazio (não se copia do outro).
+ */
+export function montagemDoFormulario(
+  f: FormularioDaMontagem,
+  aparelhoId: string,
+): { montagem: MontagemDoAparelho | null; erros: { apelido?: string; ajustes?: string; anilhas?: string } } {
+  const erros: { apelido?: string; ajustes?: string; anilhas?: string } = {};
+  const apelido = f.apelido.trim();
+  if (!apelido) erros.apelido = 'Dê um apelido ao aparelho.';
+  const ajustes = f.ajustes
+    .filter((a) => a.nome.trim() || a.posicao != null || a.limite != null)
+    .map((a) => ({ nome: a.nome.trim(), posicao: a.posicao as number, limite: a.limite }));
+  if (ajustes.some((a) => !lerAjuste({ ...a }))) {
+    erros.ajustes = `Cada ajuste precisa de nome e posição de 0 a ${POSICAO_MAXIMA}; o total, se informado, não pode ser menor que a posição.`;
+  }
+  const lado = (l: readonly SuporteDeAnilhas[]) =>
+    f.comAnilhas ? l.map((s, i) => ({ nome: s.nome.trim() || `Suporte ${i + 1}`, anilhas: s.anilhas })).filter((s) => s.anilhas.length) : [];
+  const esquerdo = lado(f.esquerdo);
+  const direito = lado(f.direito);
+  if (f.comAnilhas && !esquerdo.length && !direito.length) erros.anilhas = 'Adicione as anilhas de pelo menos um lado ou escolha "Pino + extra".';
+  else if ((subtotalDoLado(esquerdo) ?? 0) + (subtotalDoLado(direito) ?? 0) > CARGA_MAXIMA_KG) erros.anilhas = `A soma passa de ${CARGA_MAXIMA_KG} kg.`;
+  const montagem = Object.keys(erros).length ? null : lerMontagem({ aparelhoId, apelido, ajustes, esquerdo, direito });
+  return { montagem, erros };
+}
+
+// ---- A lista de aparelhos do aluno (no aparelho dele) ----
+
+export interface UltimaMontagem {
+  montagem: MontagemDoAparelho;
+  /** Data do treino (AAAA-MM-DD): é ela que decide a mais recente. */
+  data: string;
+  /** Instante da confirmação (ISO): desempate no mesmo dia. */
+  em: string;
+}
+export interface Aparelho {
+  id: string;
+  apelido: string;
+  arquivado: boolean;
+  /** Última montagem confirmada por exercício da biblioteca. */
+  ultimas: Record<string, UltimaMontagem>;
+}
+
+export const APARELHOS_MAXIMO = 30;
+export const EXERCICIOS_POR_APARELHO_MAXIMO = 30;
+
+const maisNova = (a: UltimaMontagem, b: UltimaMontagem) => (a.data !== b.data ? a.data > b.data : a.em >= b.em);
+
+/**
+ * Guarda a montagem confirmada. Registro de data anterior à que já está lá não a substitui (o aluno mexendo num treino antigo,
+ * ou o que chega atrasado). O apelido é o da montagem (renomear), e usar um arquivado o traz de volta.
+ */
+export function lembrarMontagem(aparelhos: readonly Aparelho[], exercicioId: string, montagem: MontagemDoAparelho, data: string, em: string): Aparelho[] {
+  const antes = aparelhos.find((a) => a.id === montagem.aparelhoId);
+  const nova: UltimaMontagem = { montagem, data, em };
+  const atual = antes?.ultimas[exercicioId];
+  const ultimas = { ...antes?.ultimas, ...((!atual || maisNova(nova, atual)) && { [exercicioId]: nova }) };
+  const aparelho: Aparelho = {
+    id: montagem.aparelhoId, apelido: montagem.apelido, arquivado: false,
+    ultimas: Object.fromEntries(Object.entries(ultimas).slice(-EXERCICIOS_POR_APARELHO_MAXIMO)),
+  };
+  if (antes) return aparelhos.map((a) => (a.id === aparelho.id ? aparelho : a));
+  const resto = [...aparelhos];
+  // Lista cheia: sai o primeiro arquivado e, sem nenhum, o mais antigo (as séries registradas guardam a cópia delas).
+  if (resto.length >= APARELHOS_MAXIMO) resto.splice(Math.max(0, resto.findIndex((a) => a.arquivado)), 1);
+  return [...resto, aparelho];
+}
+
+export const arquivarAparelho = (aparelhos: readonly Aparelho[], id: string): Aparelho[] =>
+  aparelhos.map((a) => (a.id === id ? { ...a, arquivado: true } : a));
+
+/** Os não arquivados: os já usados neste exercício primeiro (o mais recente na frente), depois os outros. */
+export function aparelhosDoExercicio(aparelhos: readonly Aparelho[], exercicioId: string): Aparelho[] {
+  return aparelhos.filter((a) => !a.arquivado).sort((x, y) => {
+    const a = x.ultimas[exercicioId];
+    const b = y.ultimas[exercicioId];
+    if (a && b) return maisNova(a, b) ? -1 : 1;
+    if (a || b) return a ? -1 : 1;
+    return x.apelido.localeCompare(y.apelido, 'pt-BR');
+  });
+}
+
+/** A última montagem confirmada do exercício (a do aparelho usado por último), com o apelido de agora. */
+export function ultimaMontagemDe(aparelhos: readonly Aparelho[], exercicioId: string): MontagemDoAparelho | null {
+  const aparelho = aparelhosDoExercicio(aparelhos, exercicioId)[0];
+  const ultima = aparelho?.ultimas[exercicioId];
+  return ultima ? { ...ultima.montagem, apelido: aparelho!.apelido } : null;
+}
+
+/** A lista salva (ou qualquer lixo), conferida. */
+export function normalizarAparelhos(valor: unknown): Aparelho[] {
+  if (!Array.isArray(valor)) return [];
+  const saida: Aparelho[] = [];
+  for (const item of valor) {
+    const o = objeto(item);
+    if (!o || !texto(o.id, 64) || !texto(o.apelido, APELIDO_MAXIMO) || saida.length >= APARELHOS_MAXIMO) continue;
+    const ultimas: Record<string, UltimaMontagem> = {};
+    for (const [exercicioId, u] of Object.entries(objeto(o.ultimas) ?? {}).slice(0, EXERCICIOS_POR_APARELHO_MAXIMO)) {
+      const x = objeto(u);
+      const montagem = x ? lerMontagem(x.montagem) : null;
+      if (montagem && typeof x!.data === 'string' && typeof x!.em === 'string') ultimas[exercicioId] = { montagem, data: x!.data, em: x!.em };
+    }
+    saida.push({ id: o.id, apelido: o.apelido, arquivado: o.arquivado === true, ultimas });
+  }
+  return saida;
+}

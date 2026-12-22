@@ -1,6 +1,6 @@
 # Trazer conteúdo pronto nos editores (22/12)
 
-Situação: Em andamento · Onde: branch trazer-pronto-22-12 · Atualizado: 22/12/2026
+Situação: Em andamento · Onde: PR1 na main; PR2 na branch trazer-mobilidade-22-12 (worktree, sem commit) · Atualizado: 22/12/2026
 
 ## Objetivo
 Um caminho só para trazer treino, dieta e mobilidade que já existem em PDF, Word, print ou texto: "Trazer pronto", com conferência
@@ -15,17 +15,17 @@ antes de entrar no editor. Antes havia dois botões no treino, um botão e um it
 | 4 | Conteúdo que já existe | Sempre acrescenta no fim (a dieta de arquivo antes trocava) | Pedido de 22/12 |
 | 5 | Dieta com variações por dia em plano cheio | Entram depois das que existem, sem dia marcado | Execução, a confirmar |
 | 6 | Sugestão da TACO | Só o nome do alimento vai à busca do catálogo da própria API | Execução, a confirmar |
+| 7 | Arquivo de mobilidade | PDF ou DOCX com texto selecionável, por `POST /importacoes/assistidas/ler-texto`: sem IA, sem sessão, sem guardar | Execução, a confirmar |
+| 8 | Arquivo depois de lido | Sessão concluída ou cancelada apaga bytes, nome e hash (os grupos já saíam limpos); vale para toda importação assistida, sem migration | Coordenação (privacidade) |
 
 ## Passos
 - [x] 0. Levantar o que cada editor já tinha — commit/run: —
 - [x] 1. Treino e Dieta (PR1) — commit/run: —
-- [ ] 2. Mobilidade (PR2): a mesma janela, leitura de arquivo e barra de cima — commit/run: —
+- [x] 2. Mobilidade (PR2): a mesma janela, leitura de arquivo, "Ver como o aluno" e a privacidade do arquivo — commit/run: —
 
 ## Fora do escopo
-- Ler a mobilidade de arquivo: o servidor não tem esse tipo na leitura (contrato e instrução da IA). Entra no PR2.
+- Print e PDF escaneado de mobilidade: pedem mobilidade no contrato e na instrução da IA.
 
 ## O que ficou para trás
-- Decidir (Gustavo): a sessão descartável é cancelada logo depois da leitura, mas `importacao_arquivo` ainda guarda nome, hash, tamanho e o
-  texto extraído até a limpeza de 7 dias (`ImportacaoAssistidaRetencao`). Apagar no cancelamento exige mudança na API.
 - Decidir (Gustavo): com a IA ligada, o texto de PDF selecionável e de Word também vai ao provedor quando o formato não é conhecido (só
   print e PDF escaneado vão inteiros). Ler sem IA o que tem texto selecionável exige mudança na API.

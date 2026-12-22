@@ -423,4 +423,13 @@ public final class ImportacaoAssistidaDtos {
     /** A dieta lida de um PDF de formato conhecido, para o editor do aluno; sem nome nem dado do aluno. */
     public record DietaLidaDoPdf(ConteudoDieta dieta, List<String> avisos) {
     }
+
+    /** O texto selecionável de um PDF ou DOCX; {@code incompleto} = houve página sem texto ou o teto de leitura cortou. */
+    public record TextoDoArquivo(String texto, boolean incompleto) {
+        /** Pode ter dado de saúde: nunca em log. */
+        @Override
+        public String toString() {
+            return "TextoDoArquivo[incompleto=" + incompleto + "]";
+        }
+    }
 }

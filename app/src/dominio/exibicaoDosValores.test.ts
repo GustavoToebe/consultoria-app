@@ -1,5 +1,5 @@
 import type { ExibicaoValores } from '../api/tipos';
-import { avisoDoModoNoEditor, MODOS_DE_EXIBICAO, modoDaDieta, valoresVisiveis } from './exibicaoDosValores';
+import { MODOS_DE_EXIBICAO, modoDaDieta, valoresVisiveis } from './exibicaoDosValores';
 
 describe('valoresVisiveis', () => {
   it('COMPLETO mostra tudo', () => {
@@ -27,14 +27,15 @@ describe('modoDaDieta', () => {
   });
 });
 
-describe('avisoDoModoNoEditor', () => {
-  it('só avisa quando o aluno não vê tudo', () => {
-    expect(avisoDoModoNoEditor('COMPLETO')).toBeNull();
-    expect(avisoDoModoNoEditor(undefined)).toBeNull();
-    expect(avisoDoModoNoEditor('SEM_KCAL')).toBe('Aluno vê sem kcal');
-    expect(avisoDoModoNoEditor('SO_QUANTIDADES')).toBe('Aluno vê só quantidades');
-  });
+describe('MODOS_DE_EXIBICAO', () => {
   it('as três escolhas do editor, na ordem', () => {
     expect(MODOS_DE_EXIBICAO.map((m) => m.valor)).toEqual(['COMPLETO', 'SEM_KCAL', 'SO_QUANTIDADES']);
+  });
+  it('a linha de cada escolha diz o que o aluno e o PDF mostram (`valoresVisiveis`)', () => {
+    for (const { valor, descricao } of MODOS_DE_EXIBICAO) {
+      const v = valoresVisiveis(valor);
+      const mostra = descricao.replace(/, sem kcal$/, '').toLowerCase();
+      expect([valor, mostra.includes('kcal'), mostra.includes('macros'), mostra.includes('fibra')]).toEqual([valor, v.kcal, v.macros, v.fibra]);
+    }
   });
 });

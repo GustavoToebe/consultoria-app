@@ -32,7 +32,7 @@ public final class ExtratorDocx {
 
         StringBuilder textoCompleto = new StringBuilder();
         List<BlocoTexto> blocos = new ArrayList<>();
-        int blocoIdx = 1;
+        boolean cortado = false;
 
         try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(bytes))) {
             ZipEntry entry;
@@ -59,7 +59,7 @@ public final class ExtratorDocx {
                     int tabelaProfundidade = 0;
                     boolean emTexto = false;
 
-                    while (reader.hasNext()) {
+                    while (!cortado && reader.hasNext()) {
                         int event = reader.next();
                         boolean emTabela = tabelaProfundidade > 0;
                         switch (event) {
@@ -74,6 +74,15 @@ public final class ExtratorDocx {
                                     celulaAtual.setLength(0);
                                 } else if ("t".equals(localName)) {
                                     emTexto = true;
+                                } else if ("br".equals(localName) || "cr".equals(localName)) {
+                                    if (emTabela) {
+                                        celulaAtual.append(' ');
+                                    } else {
+                                        paragrafoAtual.append('\n');
+                                    }
+                                } else if ("tab".equals(localName) && reader.getAttributeCount() == 0) {
+                                    // Com atributos é a parada de tabulação do parágrafo (w:tabs), não um caractere do texto.
+                                    (emTabela ? celulaAtual : paragrafoAtual).append(' ');
                                 }
                             }
                             case XMLStreamConstants.CHARACTERS -> {
@@ -101,8 +110,7 @@ public final class ExtratorDocx {
                                     if (!celulasLinha.isEmpty()) {
                                         String lin = String.join(" | ", celulasLinha).strip();
                                         if (!lin.isEmpty()) {
-                                            textoCompleto.append(lin).append('\n');
-                                            blocos.add(new BlocoTexto("Tabela linha " + blocoIdx, lin, nomeArquivo, blocoIdx++));
+                                            cortado = guardar(textoCompleto, blocos, "Tabela linha ", lin, nomeArquivo);
                                         }
                                     }
                                     celulasLinha.clear();
@@ -122,8 +130,7 @@ public final class ExtratorDocx {
                                     } else if (paragrafoAtual.length() > 0) {
                                         String p = paragrafoAtual.toString().strip();
                                         if (!p.isEmpty()) {
-                                            textoCompleto.append(p).append('\n');
-                                            blocos.add(new BlocoTexto("Parágrafo " + blocoIdx, p, nomeArquivo, blocoIdx++));
+                                            cortado = guardar(textoCompleto, blocos, "Parágrafo ", p, nomeArquivo);
                                         }
                                         paragrafoAtual.setLength(0);
                                     }
@@ -140,8 +147,22 @@ public final class ExtratorDocx {
             throw new ExtracaoRecusadaException("DOCX_CORROMPIDO");
         }
 
-        String cobertura = blocos.isEmpty() ? "SEM_TEXTO" : "COMPLETA";
+        String cobertura = blocos.isEmpty() ? "SEM_TEXTO" : cortado ? "PARCIAL" : "COMPLETA";
         return new ResultadoExtracao("DOCX", textoCompleto.toString(), List.copyOf(blocos),
                 Map.of("cobertura", cobertura, "paragrafosETabelas", blocos.size(), "blocos", blocos.size()));
+    }
+
+    /** Mesmo teto de caracteres do PDF; devolve true quando precisou cortar. */
+    private static boolean guardar(StringBuilder texto, List<BlocoTexto> blocos, String rotulo, String conteudo,
+                                   String nomeArquivo) {
+        int restante = Math.max(0, ExtratorPdf.CARACTERES_MAXIMOS - texto.length());
+        boolean cortou = conteudo.length() > restante;
+        String cabe = cortou ? conteudo.substring(0, restante).strip() : conteudo;
+        if (!cabe.isEmpty()) {
+            int numero = blocos.size() + 1;
+            texto.append(cabe).append('\n');
+            blocos.add(new BlocoTexto(rotulo + numero, cabe, nomeArquivo, numero));
+        }
+        return cortou;
     }
 }

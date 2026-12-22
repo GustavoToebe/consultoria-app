@@ -1,5 +1,5 @@
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
-import { aguaValida, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comKcalDosMacros, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, itemSemValor, soFaltaFibra, linksDoAviso, textoDoChipSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
+import { aguaValida, passoDaAgua, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comKcalDosMacros, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, itemSemValor, soFaltaFibra, linksDoAviso, textoDoChipSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
 import { dataDaTela, dataParaTela, mascaraData, numeroDaTela, numeroParaTela } from './formatos';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid' }));
@@ -286,9 +286,19 @@ describe('água por dia (reunião de 17/10)', () => {
     expect(textoDaAgua(3)).toBe('3 L por dia');
   });
 
-  it('mesma faixa do servidor: 0,1 a 20 L, uma casa decimal', () => {
-    expect([0.1, 2.5, 20].map(aguaValida)).toEqual([true, true, true]);
-    expect([0.05, 21, 2.25, -1].map(aguaValida)).toEqual([false, false, false, false]);
+  it('mesma faixa do servidor: 0,1 a 20 L, até duas casas decimais', () => {
+    expect([0.1, 2.25, 2.5, 20].map(aguaValida)).toEqual([true, true, true, true]);
+    expect([0.05, 21, 2.125, -1].map(aguaValida)).toEqual([false, false, false, false]);
+    expect(textoDaAgua(2.25)).toBe('2,25 L por dia');
+  });
+
+  it('o passo é de 0,25 L e para nas pontas da faixa; do vazio, só o + começa', () => {
+    expect(passoDaAgua(2, 1)).toBe(2.25);
+    expect(passoDaAgua(2.1, -1)).toBe(1.85);
+    expect(passoDaAgua(20, 1)).toBe(20);
+    expect(passoDaAgua(0.2, -1)).toBe(0.1);
+    expect(passoDaAgua(null, 1)).toBe(0.25);
+    expect(passoDaAgua(null, -1)).toBeNull();
   });
 });
 

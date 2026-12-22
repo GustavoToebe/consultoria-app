@@ -168,3 +168,15 @@ describe('edição', () => {
     expect(campos(raiz)[0].props.accessibilityLabel).toBe('Site: link');
   });
 });
+
+describe('campos', () => {
+  it('todas as redes à mostra, sem adicionar nem remover; apagar o texto deixa a rede em branco; erro no campo dela', () => {
+    const aoMudar = jest.fn();
+    const raiz = montar(<RedesSociais modo="campos" redesPermitidas={REDES_SOCIAIS_DO_ALUNO} valores={{ instagram: '@ana' }} aoMudar={aoMudar} erros={{ youtube: 'Use um link.' }} />);
+    expect(campos(raiz).map((c) => (c.props.accessibilityLabel as string).split(':')[0])).toEqual(['Instagram', 'TikTok', 'YouTube', 'Facebook', 'LinkedIn', 'Telegram']);
+    expect(nomes(raiz)).toEqual([]);
+    expect(campos(raiz)[2].props.accessibilityHint).toBe('Use um link.');
+    Renderer.act(() => { (campos(raiz)[0].props.onChangeText as (t: string) => void)(''); });
+    expect(aoMudar).toHaveBeenCalledWith({ instagram: '' });
+  });
+});

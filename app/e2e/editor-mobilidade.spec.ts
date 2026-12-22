@@ -363,6 +363,23 @@ test('celular: uma seção por vez, item aberto embaixo da linha com os rótulos
   expect(errosDaPagina).toEqual([]);
 });
 
+for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
+  test(`plano do aluno: Configuração do plano no arranjo comum, campo até 640 px e Orientações ao lado (${largura}px)`, async ({ page }, testInfo) => {
+    await abrir(page, largura);
+    await expect(page.getByTestId('bloco-da-configuracao')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Configuração do plano, recolhido' }).click();
+    const [plano, orientacoes] = [(await page.getByTestId('bloco-da-configuracao').first().boundingBox())!, (await page.getByTestId('bloco-da-configuracao').last().boundingBox())!];
+    await page.screenshot({ path: testInfo.outputPath(`mobilidade-${largura}.png`) });
+    expect((await page.getByRole('textbox', { name: 'Título', exact: true }).boundingBox())!.width).toBeLessThanOrEqual(640);
+    if (largura === 390) expect(orientacoes.y).toBeGreaterThanOrEqual(plano.y + plano.height);
+    else {
+      expect(orientacoes.x).toBeGreaterThan(plano.x + plano.width);
+      expect(Math.abs(orientacoes.y - plano.y)).toBeLessThanOrEqual(1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
+
 test('plano do aluno: Orientações dentro da Configuração do plano, como campo normal (sem o "Orientações ⌄")', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280, { conteudo: { ...MOBILIDADE, orientacoes: 'Faça antes do treino.' } });
   await page.getByRole('button', { name: 'Configuração do plano, recolhido' }).click();
