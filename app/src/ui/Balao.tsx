@@ -21,7 +21,7 @@ export function foraDe(alvo: EventTarget | null, ...nos: unknown[]): boolean {
   return nos.every((no) => !elementoDaWeb(no)?.contains(alvo));
 }
 
-function medirNaJanela(no: View | null, pronto: (r: Retangulo) => void) {
+export function medirNaJanela(no: View | null, pronto: (r: Retangulo) => void) {
   const el = elementoDaWeb(no);
   if (el) {
     const r = el.getBoundingClientRect();

@@ -1,7 +1,7 @@
 import type { AlteracaoDoAgente, RespostaDoAgente, SaldoDoAgente } from '../api/tipos';
 import {
-  assistenteVisivel, buscarPreferencias, contextoDaRota, contextoDoPedido, conversaRelida, creditosParaTela, erroDaPreferencia, erroDoNomeDoAgente, falhaDoEnvio, formasDisponiveis,
-  lerMudanca, linhasDaAlteracao, pedidoChegou, podeDesfazer, saldoDepoisDaResposta, SEM_RESPOSTA, sugestoes, tirarPedeConversaNova, trocaDaResposta,
+  assistenteVisivel, buscarPreferencias, contextoDaRota, contextoDoPedido, conversaRelida, creditosParaTela, erroDaPreferencia, erroDoNomeDoAgente, falhaDoEnvio, comArtigo,
+  lerMudanca, linhasDaAlteracao, modoDaConversa, pedidoChegou, podeDesfazer, saldoDepoisDaResposta, SEM_RESPOSTA, sugestoes, tirarPedeConversaNova, trocaDaResposta,
 } from './agente';
 
 const saldo = (p: Partial<SaldoDoAgente> = {}): SaldoDoAgente => ({
@@ -23,15 +23,21 @@ it('aparece só com a chave e a permissão', () => {
 
 describe('créditos', () => {
   it('texto e tom pelo que resta', () => {
-    expect(creditosParaTela(saldo(), '2026-12-21')).toEqual({ tom: 'sucesso', proporcao: 0.72, resumo: '72% disponível', detalhe: '180 de 250 créditos · Renova em 01/01/2027', esgotado: false });
-    expect(creditosParaTela(saldo({ percentualDisponivel: 26 }), '2026-12-21').tom).toBe('sucesso');
-    expect(creditosParaTela(saldo({ percentualDisponivel: 25 }), '2026-12-21').tom).toBe('atencao');
+    expect(creditosParaTela(saldo(), '2026-12-21')).toEqual({ tom: 'neutro', numero: '180', resumo: '72% disponível', detalhe: '180 de 250 · Renova em 01/01/2027' });
+  });
+  it('âmbar abaixo de 10%, e nunca 100% depois de usar', () => {
+    const mil = (disponivelTotal: number) => creditosParaTela(saldo({ franquiaMensal: 1000, saldoAvulso: 0, disponivelTotal, percentualDisponivel: 100 }), '2026-12-21');
+    expect(mil(1000)).toMatchObject({ tom: 'neutro', numero: '1.000', resumo: '100% disponível', detalhe: '1.000 de 1.000 · Renova em 01/01/2027' });
+    expect(mil(999)).toMatchObject({ tom: 'neutro', numero: '999', resumo: '99% disponível' });
+    expect(mil(100).tom).toBe('neutro');
+    expect(mil(90)).toMatchObject({ tom: 'atencao', numero: '90', resumo: '9% disponível' });
+    expect(mil(0)).toMatchObject({ tom: 'perigo', numero: '0', resumo: 'Sem créditos' });
   });
   it('esgotado, quase esgotado, sem franquia e só avulso', () => {
-    expect(creditosParaTela(saldo({ disponivelTotal: 0, percentualDisponivel: 0 }), '2026-12-21')).toMatchObject({ tom: 'perigo', resumo: 'Sem créditos', esgotado: true });
-    expect(creditosParaTela(saldo({ disponivelTotal: 1, percentualDisponivel: 0 }), '2026-12-21')).toMatchObject({ tom: 'atencao', resumo: 'Menos de 1% disponível', esgotado: false });
+    expect(creditosParaTela(saldo({ disponivelTotal: 0, percentualDisponivel: 0 }), '2026-12-21')).toMatchObject({ tom: 'perigo', resumo: 'Sem créditos' });
+    expect(creditosParaTela(saldo({ disponivelTotal: 1, percentualDisponivel: 0 }), '2026-12-21')).toMatchObject({ tom: 'atencao', resumo: 'Menos de 1% disponível' });
     expect(creditosParaTela(saldo({ franquiaMensal: 0, saldoAvulso: 0, disponivelTotal: 0 }), '2026-12-21').detalhe).toBe('A consultoria ainda não tem créditos do assistente');
-    expect(creditosParaTela(saldo({ franquiaMensal: 0, saldoAvulso: 1200, disponivelTotal: 1200, percentualDisponivel: 100 }), '2026-12-21').detalhe).toBe('1.200 de 1.200 créditos');
+    expect(creditosParaTela(saldo({ franquiaMensal: 0, saldoAvulso: 1200, disponivelTotal: 1200, percentualDisponivel: 100 }), '2026-12-21').detalhe).toBe('1.200 de 1.200');
   });
   it('a resposta atualiza o que sobrou e mantém franquia e renovação', () => {
     expect(saldoDepoisDaResposta(saldo(), resposta().creditos)).toEqual(saldo({ usadosNoCiclo: 73, disponivelMensal: 127, disponivelTotal: 177, percentualDisponivel: 71 }));
@@ -101,18 +107,29 @@ it('a conversa relida mantém as etapas já vistas e diz quando não houve respo
 });
 
 it('sugestões só do que o perfil pode ver', () => {
-  expect(sugestoes(null, () => false)).toEqual([]);
-  expect(sugestoes(null, () => true)).toHaveLength(1);
-  expect(sugestoes({ id: 'a1', nome: 'Ana Souza' }, (c) => c === 'TREINO_LER')).toEqual(['Resuma o treino de Ana']);
+  const ana = { id: 'a1', nome: 'Ana Souza' };
+  expect(sugestoes(null, null, () => false)).toEqual([]);
+  expect(sugestoes(null, null, () => true)).toHaveLength(4);
+  expect(sugestoes(ana, null, () => true)).toHaveLength(4);
+  expect(sugestoes(ana, null, (c) => c === 'TREINO_LER').map((s) => s.rotulo)).toEqual(['Revisar o rascunho do treino']);
+  expect(sugestoes(ana, 'treino', () => true).every((s) => !/dieta|alimento/i.test(s.rotulo))).toBe(true);
+  expect(sugestoes(ana, 'dieta', () => true).every((s) => !/treino|exercício/i.test(s.rotulo))).toBe(true);
 });
 
-it('identidade: nome, formas e preferência', () => {
+it('a conversa flutua, vira coluna expandida e ocupa a tela onde não cabe', () => {
+  const modo = (largura: number, expandida: boolean, altura = 900) => modoDaConversa({ largura, altura }, expandida);
+  expect([modo(390, false), modo(390, true), modo(767, false)]).toEqual(['folha', 'folha', 'folha']);
+  expect([modo(768, false), modo(1280, false), modo(3440, false)]).toEqual(['flutuante', 'flutuante', 'flutuante']);
+  expect([modo(1279, true), modo(1280, true)]).toEqual(['folha', 'coluna']);
+  expect([modo(1280, false, 499), modo(1280, true, 499)]).toEqual(['folha', 'coluna']);
+});
+
+it('identidade: nome, artigo e preferência', () => {
   expect(erroDoNomeDoAgente(' ')).toBe('Dê um nome ao assistente.');
   expect(erroDoNomeDoAgente('x'.repeat(31))).toContain('até 30');
   expect(erroDoNomeDoAgente('Over!')).toContain('Use só letras');
   expect(erroDoNomeDoAgente("Zé D'Ávila-2.0")).toBeNull();
-  expect(formasDisponiveis(false, false).map((f) => f.valor)).toEqual(['ORBE', 'PRISMA', 'PULSO', 'ESCUDO']);
-  expect(formasDisponiveis(true, true)).toHaveLength(6);
+  expect([comArtigo('Over'), comArtigo('Ana')]).toEqual(['o Over', 'Ana']);
   expect(erroDaPreferencia('  ')).toBe('Escreva a preferência.');
   expect(erroDaPreferencia('a'.repeat(241))).toContain('241');
   expect(erroDaPreferencia('ok')).toBeNull();
@@ -123,8 +140,8 @@ it('falha do envio: desligado some, rede caída não repete, o resto diz o que h
   expect(falhaDoEnvio({ status: 0 }, 'x')).toEqual({ tipo: 'incerto' });
   expect(falhaDoEnvio({ status: 504, codigo: null }, 'x')).toEqual({ tipo: 'incerto' });
   expect(falhaDoEnvio({ status: 503, codigo: 'AGENTE_PROVEDOR_INDISPONIVEL' }, 'x')).toMatchObject({ tipo: 'erro' });
-  expect(falhaDoEnvio({ status: 409, codigo: 'CREDITOS_IA_ESGOTADOS' }, 'x')).toMatchObject({ mensagem: 'Os créditos do assistente acabaram.' });
-  expect(falhaDoEnvio({ status: 429, codigo: null }, 'Muitas mensagens.')).toEqual({ tipo: 'erro', mensagem: 'Muitas mensagens.' });
+  expect(falhaDoEnvio({ status: 409, codigo: 'CREDITOS_IA_ESGOTADOS' }, 'x')).toMatchObject({ mensagem: 'Os créditos do assistente acabaram.', repetir: false });
+  expect(falhaDoEnvio({ status: 429, codigo: null }, 'Muitas mensagens.')).toEqual({ tipo: 'erro', mensagem: 'Muitas mensagens.', repetir: true });
 });
 
 it('a busca das preferências olha o texto e o assunto, sem acento', () => {

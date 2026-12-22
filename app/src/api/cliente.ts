@@ -251,6 +251,8 @@ export interface Opcoes {
   binario?: boolean;
   /** Prazo da chamada; o padrão é de 15 s (envio de foto em rede lenta pede mais). */
   limiteMs?: number;
+  /** Quem chamou desistiu de esperar (o "Parar" do assistente): vira "sem conexão" sem repetir; o servidor pode ter atendido. */
+  sinal?: AbortSignal;
   /** Ignora o cache HTTP do navegador (a configuração pública vem com `max-age`; a conferência depois de um 400 precisa da atual). */
   semCache?: boolean;
   /** Tipo aceito na resposta, quando não é JSON (CSV de exportação; com `binario`, troca o padrão de imagem e ZIP). Erros continuam vindo em JSON. */
@@ -464,7 +466,10 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
     Object.assign(headers, cabecalhosDeCredencial({ token: accessToken, xsrf: cookieXsrf(), metodo: opcoes.metodo ?? 'GET' }));
   }
   const controle = new AbortController();
-  const limite = setTimeout(() => controle.abort(), opcoes.limiteMs ?? TIMEOUT_MS);
+  const desistir = () => controle.abort();
+  const limite = setTimeout(desistir, opcoes.limiteMs ?? TIMEOUT_MS);
+  if (opcoes.sinal?.aborted) desistir();
+  opcoes.sinal?.addEventListener('abort', desistir);
   try {
     return await fetch(url, {
       method: opcoes.metodo ?? 'GET',
@@ -480,6 +485,7 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
     throw erro;
   } finally {
     clearTimeout(limite);
+    opcoes.sinal?.removeEventListener('abort', desistir);
   }
 }
 

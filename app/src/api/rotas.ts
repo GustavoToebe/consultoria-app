@@ -3417,17 +3417,18 @@ export const marcarTodasNotificacoesLidas = () =>
 // ---- Assistente de IA do treinador (só com `agenteHabilitado` e AGENTE_USAR; desligado, 503 `AGENTE_INDISPONIVEL`) ----
 
 /** Sem repetição na troca de versão: cada envio cria conversa ou edita rascunho, e repetir faria duas vezes. */
-export const criarConversaDoAgente = (alunoContextoId: string | null) =>
-  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoContextoId }, semRepetir: true });
+export const criarConversaDoAgente = (alunoContextoId: string | null, sinal?: AbortSignal) =>
+  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoContextoId }, semRepetir: true, sinal });
 export const conversaDoAgente = (id: string) =>
   requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
 /** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */
-export const enviarAoAgente = (conversaId: string, corpo: { texto: string; alunoContextoId: string | null }) =>
+export const enviarAoAgente = (conversaId: string, corpo: { texto: string; alunoContextoId: string | null }, sinal?: AbortSignal) =>
   requisicao<import("./tipos").RespostaDoAgente>(`/agente/conversas/${seg(conversaId)}/mensagens`, {
     metodo: "POST",
     corpo,
     semRepetir: true,
     limiteMs: 110_000,
+    sinal,
   });
 export const saldoDoAgente = () =>
   requisicao<import("./tipos").SaldoDoAgente>("/agente/creditos");
@@ -3439,17 +3440,6 @@ export const identidadeDoAgente = () =>
 /** MARCA_ALTERAR. */
 export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "nome" | "estiloAvatar" | "tom">) =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao", { metodo: "PUT", corpo });
-export const baixarAvatarDoAgente = () =>
-  requisicao<Blob>("/agente/configuracao/avatar", { binario: true, limiteMs: 30000 });
-/** MARCA_ALTERAR. `arquivo`: FormData com `arquivo` (PNG ou JPEG, até 256 KB e 512 px de lado); já passa a usar a imagem. */
-export const enviarAvatarDoAgente = (arquivo: FormData) =>
-  requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao/avatar", {
-    metodo: "PUT",
-    corpoBruto: arquivo,
-    limiteMs: 30000,
-  });
-export const removerAvatarDoAgente = () =>
-  requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao/avatar", { metodo: "DELETE" });
 
 /** TREINO_ALTERAR, DIETA_ALTERAR ou MARCA_ALTERAR. */
 export const preferenciasDoAgente = () =>

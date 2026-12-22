@@ -1,0 +1,340 @@
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+
+import { abrir, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, painel, PERMISSOES, RESPOSTA, SALDO } from './agente-treinador.dados';
+import { ALUNO, json, MARCA, sessao, simularApi } from './api-falsa';
+import { ALUNO_ID, PLANO_ID } from './editor-inspetor.dados';
+
+/**
+ * O balão do assistente e a janela que abre dele: mover, esconder, desfazer, trazer de volta, recarregar, não cobrir as ações
+ * da tela, continuar entre telas e o símbolo oficial. API simulada, só dados fictícios.
+ */
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+const FICHA = `/treinador/alunos/${ALUNO_ID}`;
+const caixa = async (l: Locator) => (await l.boundingBox())!;
+const encosta = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const sino = (page: Page) => page.getByRole('button', { name: /^Notificações/ });
+const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+/** Leva o balão com o mouse até o ponto (o centro dele). */
+async function arrastar(page: Page, para: { x: number; y: number }) {
+  const b = await caixa(botao(page));
+  await page.mouse.move(b.x + 28, b.y + 28);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 8, b.y + 8, { steps: 4 });
+  await page.mouse.move(para.x, para.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+/** Uma resposta que só sai quando o teste manda. */
+function respostaPresa(corpo: object = RESPOSTA) {
+  let soltar: () => void = () => undefined;
+  const espera = new Promise<void>((ok) => { soltar = ok; });
+  return { rota: async (_p: unknown, route: Route) => { await espera; await json(route, corpo).catch(() => undefined); }, soltar };
+}
+
+for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
+  test(`o balão fica no canto, longe das ações, e a conversa cabe em ${largura} px`, async ({ page }) => {
+    const api = await abrir(page, { largura, caminho: FICHA });
+    await expect(botao(page)).toBeVisible();
+    // Com o balão, nenhum ícone no topo.
+    await expect(botao(page)).toHaveCount(1);
+    const b = await caixa(botao(page));
+    expect([b.width, b.height]).toEqual([56, 56]);
+    expect(Math.round(largura - b.x - b.width)).toBe(24);
+    if (largura >= 768) expect(Math.round(900 - b.y - b.height)).toBe(24);
+    else expect(b.y + b.height).toBeLessThan((await caixa(page.getByRole('link', { name: 'Perfil' }).first())).y);
+    expect(await semRolagemLateral(page)).toBe(true);
+    await capturar(page, `balao-${largura}`);
+    await botao(page).click();
+    const p = painel(page, largura);
+    await expect(campo(page)).toBeVisible();
+    await expect(botao(page)).toHaveCount(0);
+    const j = await caixa(p);
+    expect(j.x).toBeGreaterThanOrEqual(0);
+    expect(j.y).toBeGreaterThanOrEqual(0);
+    expect(j.x + j.width).toBeLessThanOrEqual(largura);
+    expect(j.y + j.height).toBeLessThanOrEqual(900);
+    if (largura >= 768) expect([j.width, j.height]).toEqual([400, 640]);
+    else expect(j.width).toBe(largura);
+    expect(await semRolagemLateral(page)).toBe(true);
+    await capturar(page, `conversa-${largura}`);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+test('arrasta, encosta na lateral mais perto e recarregar mantém', async ({ page }) => {
+  await abrir(page, { largura: 1280, caminho: FICHA });
+  await expect(botao(page)).toBeVisible();
+  const menu = (await caixa(page.getByTestId('balao-do-assistente').locator('xpath=..'))).x;
+  await arrastar(page, { x: 420, y: 400 });
+  await expect.poll(async () => Math.round((await caixa(botao(page))).x - menu)).toBe(24);
+  // Soltar o arraste não abre a conversa.
+  await expect(campo(page)).toHaveCount(0);
+  const { y } = await caixa(botao(page));
+  // O arraste só começa depois de 6 px de movimento.
+  expect(Math.abs(y - 372)).toBeLessThanOrEqual(8);
+  await page.reload();
+  await expect.poll(async () => Math.round((await caixa(botao(page))).x - menu)).toBe(24);
+  expect(Math.round((await caixa(botao(page))).y)).toBe(Math.round(y));
+  // A janela abre do lado do balão.
+  await botao(page).click();
+  await expect.poll(async () => Math.round((await caixa(painel(page, 1280))).x - menu)).toBe(24);
+  await capturar(page, 'conversa-a-esquerda-1280');
+});
+
+test('esconde pelo ✕, desfaz, esconde de novo, recarrega e volta pela conversa', async ({ page }) => {
+  await abrir(page, { largura: 1280, caminho: FICHA });
+  await botao(page).hover();
+  await expect(page.getByText('Falar com o Over', { exact: true })).toBeVisible();
+  await capturar(page, 'balao-com-mouse-1280');
+  await page.getByRole('button', { name: 'Esconder balão' }).click();
+  await expect(page.getByText('O Over agora fica aqui em cima')).toBeVisible();
+  await expect(page.getByTestId('balao-do-assistente')).toHaveCount(0);
+  await expect(botao(page)).toHaveCount(1);
+  // Ao lado do sino.
+  const [i, s] = [await caixa(botao(page)), await caixa(sino(page))];
+  expect(Math.abs(i.y - s.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(s.x - i.x - i.width)).toBeLessThanOrEqual(8);
+  await capturar(page, 'balao-escondido-1280');
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(page.getByTestId('balao-do-assistente')).toBeVisible();
+  await expect(botao(page)).toHaveCount(1);
+
+  await botao(page).hover();
+  await page.getByRole('button', { name: 'Esconder balão' }).click();
+  await page.reload();
+  await expect(botao(page)).toBeVisible();
+  await expect(page.getByTestId('balao-do-assistente')).toHaveCount(0);
+  await botao(page).click();
+  await page.getByRole('button', { name: 'Mais opções do assistente' }).click();
+  await page.getByRole('button', { name: /^Mostrar balão/ }).click();
+  await page.getByRole('button', { name: 'Minimizar conversa' }).click();
+  await expect(page.getByTestId('balao-do-assistente')).toBeVisible();
+});
+
+test('celular: segurar o balão abre o menu, que troca de lado e esconde', async ({ page }) => {
+  await abrir(page, { largura: 390, caminho: FICHA });
+  await botao(page).click({ delay: 700 });
+  const menu = page.getByRole('dialog', { name: 'Over' });
+  await expect(menu.getByRole('button', { name: /^Esconder balão/ })).toBeVisible();
+  await capturar(page, 'menu-do-balao-390');
+  await menu.getByRole('button', { name: /^Passar o balão para a esquerda/ }).click();
+  await expect.poll(async () => Math.round((await caixa(botao(page))).x)).toBe(24);
+  await botao(page).click({ delay: 700 });
+  await menu.getByRole('button', { name: /^Esconder balão/ }).click();
+  await expect(page.getByTestId('balao-do-assistente')).toHaveCount(0);
+  await expect(botao(page)).toBeVisible();
+  await capturar(page, 'balao-escondido-390');
+});
+
+for (const largura of [390, 1280]) {
+  test(`não cobre a barra de salvar, o "↑" nem o fim da página em ${largura} px`, async ({ page }) => {
+    await abrir(page, { largura, permissoes: [...PERMISSOES, 'MARCA_ALTERAR'], caminho: CONFIGURACAO });
+    await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('Max');
+    const salvar = page.getByRole('button', { name: 'Salvar assistente' });
+    await expect(salvar).toBeVisible();
+    await expect.poll(async () => encosta(await caixa(botao(page)), await caixa(salvar))).toBe(false);
+    await capturar(page, `balao-e-barra-de-salvar-${largura}`);
+    // O editor de treino rola bastante: o "↑" aparece e o balão sobe acima dele; no fim, nada fica embaixo do balão.
+    await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
+    await expect(botao(page)).toBeVisible();
+    await page.setViewportSize({ width: largura, height: 420 });
+    await page.mouse.move(largura - 200, 200);
+    for (let i = 0; i < 12; i += 1) await page.mouse.wheel(0, 400);
+    const topo = page.getByRole('button', { name: 'Voltar ao início da página' });
+    if (await topo.count()) await expect.poll(async () => encosta(await caixa(botao(page)), await caixa(topo))).toBe(false);
+    await capturar(page, `balao-no-fim-${largura}`);
+    const b = await caixa(botao(page));
+    const embaixo = await page.evaluate((r) => {
+      const fora = (el: Element) => !el.closest('[data-testid="balao-do-assistente"]');
+      return [...document.querySelectorAll('[role="button"],button,a[href],input')].filter(fora).filter((el) => {
+        const c = el.getBoundingClientRect();
+        if (!c.width || c.bottom < 0 || c.top > window.innerHeight) return false;
+        // Coberto de verdade: o centro do controle está debaixo do balão.
+        const [x, y] = [c.left + c.width / 2, c.top + c.height / 2];
+        return x > r.x && x < r.x + r.width && y > r.y && y < r.y + r.height;
+      }).map((el) => el.getAttribute('aria-label') ?? el.textContent);
+    }, b);
+    expect(embaixo).toEqual([]);
+  });
+
+  test(`minimizada durante a resposta, trocando de tela, e aberta de novo em ${largura} px`, async ({ page }) => {
+    const presa = respostaPresa();
+    const api = await abrir(page, { largura, caminho: FICHA, rotas: { 'POST /agente/conversas/{id}/mensagens': presa.rota } });
+    await botao(page).click();
+    await campo(page).fill('Troque o supino');
+    await enviar(page).click();
+    await expect(painel(page, largura).getByRole('status', { name: 'Respondendo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Parar de esperar a resposta' })).toBeVisible();
+    await capturar(page, `pensando-${largura}`);
+    await page.keyboard.press('Escape');
+    await expect(campo(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Falar com o Over. Respondendo' })).toBeFocused();
+    await expect(page.getByTestId('over-respondendo')).toBeAttached();
+    await capturar(page, `balao-respondendo-${largura}`);
+    await page.getByRole('link', { name: 'Alunos', exact: true }).first().click();
+    await expect(page).toHaveURL(/\/treinador\/alunos$/);
+    presa.soltar();
+    await expect(page.getByRole('button', { name: 'Falar com o Over. Resposta nova' })).toBeVisible();
+    await expect(page.getByTestId('over-respondeu')).toBeAttached();
+    await capturar(page, `balao-respondeu-${largura}`);
+    await botao(page).click();
+    await expect(painel(page, largura).getByText('Pronto. Troquei o supino e mantive as séries.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Falar com o Over', exact: true })).toBeVisible();
+    expect(api.pedidos.filter((p) => p.caminho.endsWith('/mensagens'))).toHaveLength(1);
+  });
+
+  test(`"Parar" devolve o texto e pede para conferir antes de repetir em ${largura} px`, async ({ page }) => {
+    const presa = respostaPresa();
+    await abrir(page, {
+      largura, caminho: FICHA,
+      rotas: {
+        'POST /agente/conversas/{id}/mensagens': presa.rota,
+        'GET /agente/conversas/{id}': { corpo: { id: 'b0000000-0000-4000-8000-000000000001', alunoContextoId: ALUNO_ID, mensagens: [
+          { id: 'm1', papel: 'USUARIO', texto: 'Troque o supino', criadoEm: '2026-12-22T12:00:00Z', alteracoes: [] },
+          { id: 'm2', papel: 'ASSISTENTE', texto: '', criadoEm: '2026-12-22T12:00:00Z', alteracoes: [] },
+        ] } },
+      },
+    });
+    await botao(page).click();
+    await campo(page).fill('Troque o supino');
+    await enviar(page).click();
+    await page.getByRole('button', { name: 'Parar de esperar a resposta' }).click();
+    await expect(page.getByText(/^Você parou de esperar/)).toBeVisible();
+    await expect(campo(page)).toHaveValue('Troque o supino');
+    await expect(enviar(page)).toBeDisabled();
+    // O servidor ainda não terminou: a resposta em branco não vira "não respondeu".
+    await page.getByRole('button', { name: 'Atualizar conversa' }).click();
+    await expect(page.getByText(/^O pedido ainda está sendo atendido/)).toBeVisible();
+    await capturar(page, `parou-${largura}`);
+    presa.soltar();
+  });
+
+  test(`a resposta em Markdown com o aluno como link em ${largura} px`, async ({ page }) => {
+    const resposta = 'O treino de **Aluna Fictícia** tem dois pontos:\n\n- **Supino:** faltam as repetições\n- Remada repetida\n\n1. Ajuste o supino\n2. Tire uma remada\n\n<b>Quer</b> que eu mude?';
+    await abrir(page, { largura, caminho: `/treinador/treinos/${PLANO_ID}/editar`, rotas: { 'POST /agente/conversas/{id}/mensagens': (_p, route) => json(route, { ...RESPOSTA, resposta, etapas: [], alteracoes: [] }) } });
+    await botao(page).click();
+    await expect(page.getByTestId('contexto-do-agente')).toContainText('Aluna Fictícia');
+    await campo(page).fill('Revise o treino');
+    await enviar(page).click();
+    const p = painel(page, largura);
+    await expect(p.getByText('faltam as repetições')).toBeVisible();
+    await expect(p.getByRole('listitem')).toHaveCount(4);
+    expect(await p.innerText()).not.toMatch(/\*\*|<b>|^- /m);
+    await capturar(page, `markdown-${largura}`);
+    await p.getByRole('link', { name: 'Abrir a ficha de Aluna Fictícia' }).click();
+    await expect(page).toHaveURL(new RegExp(`${FICHA}$`));
+    // No PC a conversa continua ao lado; no celular a ficha fica à vista e a conversa espera no balão.
+    await expect(campo(page)).toHaveCount(largura >= 768 ? 1 : 0);
+  });
+
+  test(`créditos: 1.000, 999, 90 e 0 em ${largura} px`, async ({ page }) => {
+    let resta = 1000;
+    await abrir(page, { largura, caminho: FICHA, rotas: { 'GET /agente/creditos': (_p, route) => json(route, { ...SALDO, franquiaMensal: 1000, usadosNoCiclo: 1000 - resta, disponivelMensal: resta, saldoAvulso: 0, disponivelTotal: resta, percentualDisponivel: Math.round(resta / 10) }) } });
+    for (const [valor, numero, detalhe] of [[1000, '1.000', '100% disponível. 1.000 de 1.000'], [999, '999', '99% disponível. 999 de 1.000'], [90, '90', '9% disponível. 90 de 1.000'], [0, '0', 'Sem créditos. 0 de 1.000']] as const) {
+      resta = valor;
+      await botao(page).click();
+      await painel(page, largura).getByRole('button', { name: `Créditos: ${numero}`, exact: true }).click();
+      await expect(page.getByTestId('detalhe-dos-creditos')).toContainText(`${detalhe} · Renova em 01/01/2027`);
+      if (valor === 90) await capturar(page, `creditos-baixos-${largura}`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('detalhe-dos-creditos')).toHaveCount(0);
+      if (largura >= 768) await page.getByRole('button', { name: 'Minimizar conversa' }).click();
+      else await page.keyboard.press('Escape');
+      await expect(campo(page)).toHaveCount(0);
+    }
+  });
+}
+
+test('expande para a coluna, recolhe, e a escolha fica no aparelho', async ({ page }) => {
+  await abrir(page, { largura: 1280 });
+  await expect(page.getByText('Supino reto com barra').first()).toBeVisible();
+  await botao(page).click();
+  await campo(page).fill('Rascunho do pedido');
+  await page.getByRole('button', { name: 'Expandir conversa' }).click();
+  const coluna = page.getByRole('complementary', { name: 'Assistente Over' });
+  await expect(coluna).toBeVisible();
+  const c = await caixa(coluna);
+  expect([Math.round(c.x + c.width), Math.round(c.height)]).toEqual([1280, 900]);
+  await expect(campo(page)).toHaveValue('Rascunho do pedido');
+  await capturar(page, 'expandida-1280');
+  await page.reload();
+  await botao(page).click();
+  await expect(coluna).toBeVisible();
+  await page.getByRole('button', { name: 'Recolher conversa' }).click();
+  await expect(page.getByRole('dialog', { name: 'Assistente Over' })).toBeVisible();
+});
+
+test('o campo cresce até cinco linhas, Shift+Enter quebra e o foco tem um contorno só', async ({ page }) => {
+  const api = await abrir(page, { largura: 1280, caminho: FICHA });
+  await botao(page).click();
+  await expect(campo(page)).toBeFocused();
+  const contornos = await campo(page).evaluate((el) => { const c = getComputedStyle(el); return { fora: c.outlineStyle, borda: c.borderTopWidth }; });
+  expect(contornos).toEqual({ fora: 'none', borda: '2px' });
+  const uma = (await caixa(campo(page))).height;
+  await campo(page).pressSequentially('um');
+  for (let i = 0; i < 4; i += 1) { await campo(page).press('Shift+Enter'); await campo(page).pressSequentially('linha'); }
+  const cinco = (await caixa(campo(page))).height;
+  expect(cinco).toBeGreaterThan(uma + 60);
+  await campo(page).press('Shift+Enter');
+  await campo(page).pressSequentially('mais uma');
+  expect((await caixa(campo(page))).height).toBe(cinco);
+  await capturar(page, 'campo-cheio-1280');
+  expect(api.pedidos.filter((p) => p.caminho.endsWith('/mensagens'))).toEqual([]);
+});
+
+for (const tema of ['CLARO', 'ESCURO'] as const) {
+  test(`o símbolo oficial, centrado e nítido em 20, 28 e 56 px (${tema.toLowerCase()})`, async ({ page }) => {
+    await abrir(page, { largura: 1280, tema, caminho: FICHA, eu: { marca: { ...MARCA, logoUrl: '/logo-falsa.png' } } });
+    const conferir = async (l: Locator, tamanho: number) => {
+      const m = await l.evaluate((el) => {
+        const c = el.getBoundingClientRect();
+        const barras = [...el.querySelectorAll('rect')].slice(1).map((r) => r.getBoundingClientRect());
+        const esquerda = Math.min(...barras.map((b) => b.left)); const direita = Math.max(...barras.map((b) => b.right));
+        const topo = Math.min(...barras.map((b) => b.top)); const pe = Math.max(...barras.map((b) => b.bottom));
+        return { w: c.width, h: c.height, cores: [...el.querySelectorAll('rect')].map((r) => r.getAttribute('fill')), dx: (esquerda + direita) / 2 - (c.left + c.right) / 2, dy: (topo + pe) / 2 - (c.top + c.bottom) / 2, alto: (pe - topo) / c.height, imagens: el.querySelectorAll('img').length };
+      });
+      expect([m.w, m.h]).toEqual([tamanho, tamanho]);
+      expect(m.cores).toEqual(['#0A0A0A', '#F2050B', '#F2050B', '#F2050B']);
+      expect(Math.abs(m.dx)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(m.dy)).toBeLessThanOrEqual(0.5);
+      expect(m.alto).toBeGreaterThan(0.55);
+      expect(m.alto).toBeLessThan(0.7);
+      expect(m.imagens).toBe(0);
+    };
+    await conferir(botao(page).getByTestId('simbolo-do-over'), 56);
+    await botao(page).click();
+    await campo(page).fill('Troque o supino');
+    await enviar(page).click();
+    await expect(page.getByText('Pronto. Troquei o supino e mantive as séries.')).toBeVisible();
+    const p = painel(page, 1280);
+    await conferir(p.getByTestId('simbolo-do-over').first(), 28);
+    await conferir(p.getByRole('group', { name: 'Resposta do assistente' }).getByTestId('simbolo-do-over'), 20);
+    await capturar(page, `simbolo-${tema}`);
+  });
+}
+
+test('o aluno nunca vê o balão nem consulta o assistente', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const api = await simularApi(page, await sessao(page, ALUNO, { agenteHabilitado: true, permissoes: ['AGENTE_USAR'] }));
+  await page.goto('/aluno');
+  await expect(page.getByRole('link', { name: /Início/ }).first()).toBeVisible();
+  await expect(botao(page)).toHaveCount(0);
+  await expect(page.getByTestId('simbolo-do-over')).toHaveCount(0);
+  expect(doAgente(api.pedidos)).toEqual([]);
+});
+
+test('o teclado alcança o balão, abre, e o Esc devolve o foco a ele', async ({ page }) => {
+  await abrir(page, { largura: 1280, caminho: FICHA });
+  await botao(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(campo(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(botao(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Esconder balão' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Esconder balão' })).toHaveCSS('opacity', '1');
+});
