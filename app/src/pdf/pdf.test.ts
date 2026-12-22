@@ -62,7 +62,7 @@ const treino: ConteudoTreino = normalizarTreino({
   ],
 });
 
-const base = { marca, logoDataUri: null, aluno: 'Aluno Demonstração', titulo: 'Plano 16', rodapePdf: null, emitidoEm: new Date('2026-10-11T19:30:00Z') };
+const base = { marca, logoDataUri: null, aluno: 'Aluno Demonstração', titulo: 'Plano 16', inicio: '2026-10-05', rodapePdf: null, emitidoEm: new Date('2026-10-11T19:30:00Z') };
 const dadosDoTreino = (conteudo: ConteudoTreino) => ({ ...base, inicio: null, fim: null, versao: 1, conteudo, instrucoesTreino: null });
 const treinoCom = (...exercicios: ReturnType<typeof exercicio>[]) => normalizarTreino({ sessoes: [sessao('s', exercicios, [], { nome: 'Terça - Peito', diaSemana: 2 })] });
 
@@ -341,6 +341,14 @@ describe('PDF da dieta', () => {
     suplementacao: [{ uid: 's1', nome: '', dose: '', horario: '', observacao: '', link: null }],
   });
   const html = documentoDieta({ ...base, versao: 1, conteudo: dieta, pesos: [] }).corpo;
+
+  it('"Data Início" é o começo do período da pasta, nunca a data gravada na dieta; sem período a linha não sai (22/12)', () => {
+    const doPeriodo = documentoDieta({ ...base, versao: 1, conteudo: { ...dieta, dataInicio: '2026-09-15' }, pesos: [] }).corpo;
+    expect(doPeriodo).toContain('Data Início');
+    expect(doPeriodo).toContain('05/10/2026');
+    expect(doPeriodo).not.toContain('15/09/2026');
+    expect(documentoDieta({ ...base, inicio: null, versao: 1, conteudo: { ...dieta, dataInicio: '2026-09-15' }, pesos: [] }).corpo).not.toContain('Data Início');
+  });
 
   it('total do dia só com a opção A', () => {
     expect(html).toContain('133 kcal');

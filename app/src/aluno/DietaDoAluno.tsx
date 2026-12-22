@@ -185,7 +185,8 @@ function CorpoDaDieta({
     rolarAte([alvoDaRefeicao(refeicaoPedida)]);
   }, [prontaPara, refeicaoPedida, rolarAte]);
   const ergogenicos = ergogenicosPreenchidos(c.ergogenicos);
-  const inicioEProfissional = [c.dataInicio ? `Início: ${dataParaTela(c.dataInicio)}` : null, c.profissional].filter(Boolean).join(' · ');
+  // O início é o do período (22/12, o da pasta), não a antiga data de início da dieta.
+  const inicioEProfissional = [versao.inicio ? `Início: ${dataParaTela(versao.inicio)}` : null, c.profissional].filter(Boolean).join(' · ');
 
   const selo = salva ? <Selo texto="Sem conexão — mostrando a última versão salva" tipo="neutro" /> : null;
   const agua = aguaNoCartao ? null : textoDaAgua(c.aguaLitros);

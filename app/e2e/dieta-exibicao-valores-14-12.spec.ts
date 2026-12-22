@@ -139,15 +139,15 @@ for (const largura of [390, 1280]) {
     test('editor: mostra tudo, o resumo diz o modo e a escolha muda a prévia do aluno', async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrirEditor(page, 'SEM_KCAL');
       // O modo gravado aparece no resumo da configuração, mesmo recolhida; o editor continua com a kcal.
-      await expect(page.getByText(/Aluno vê sem kcal/).first()).toBeVisible();
+      const chip = (modo: string) => page.getByTestId('resumo-da-configuracao').getByRole('img', { name: `O que o aluno vê: ${modo}`, exact: true });
+      await expect(chip('sem kcal')).toBeVisible();
       expect(await textoEAcessivel(page)).toMatch(/kcal/);
 
       await page.getByRole('button', { name: /Configuração do plano/ }).click();
       const escolha = page.getByRole('radiogroup', { name: 'O que o aluno vê' });
       await expect(escolha).toBeVisible();
       await escolha.getByRole('radio', { name: 'Só quantidades' }).click();
-      await expect(page.getByText('O aluno vê só os alimentos e as quantidades.', { exact: false })).toBeVisible();
-      await expect(page.getByText(/Aluno vê só quantidades/).first()).toBeVisible();
+      await expect(page.getByText('Só os alimentos e as quantidades. Vale também no PDF.', { exact: true })).toBeVisible();
 
       await page.getByRole('button', { name: 'Ver como o aluno' }).click();
       const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
@@ -156,9 +156,10 @@ for (const largura of [390, 1280]) {
       expect(await textoEAcessivel(page, '[role="dialog"]')).not.toMatch(/kcal|proteína|fibra/i);
       await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
 
-      // "Tudo" tira o aviso do resumo.
+      // Recolhida de novo, o chip diz o modo escolhido.
       await escolha.getByRole('radio', { name: 'Tudo' }).click();
-      await expect(page.getByText(/Aluno vê/)).toHaveCount(0);
+      await page.getByRole('button', { name: /Configuração do plano/ }).click();
+      await expect(chip('tudo')).toBeVisible();
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });

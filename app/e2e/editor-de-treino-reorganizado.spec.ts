@@ -258,7 +258,7 @@ test.describe('PC (1280)', () => {
 
   test('configuração: recolhida com o resumo no modelo e no plano com título, aberta no plano recém-criado sem título', async ({ page }) => {
     await abrirModelo(page);
-    await expect(page.getByText('Sem objetivo · Metodologia: Metodologia de teste', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('resumo-da-configuracao').getByText('Metodologia: Metodologia de teste', { exact: true })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Objetivo (opcional)' })).toHaveCount(0);
     await page.getByRole('button', { name: /^Configuração do plano/ }).click();
     await expect(page.getByRole('textbox', { name: 'Objetivo (opcional)' })).toBeVisible();

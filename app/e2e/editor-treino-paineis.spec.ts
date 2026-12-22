@@ -7,7 +7,7 @@ import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.
 /**
  * Editor de treino do aluno, lote de 10/12 (só visual e organização):
  * - trilha da pasta sem travessão ("Pasta sem período") e o subtítulo que repete o título some;
- * - configuração: o período na dica do Título; Título, Objetivo e Orientações editam e salvam; a Metodologia abre a folha;
+ * - configuração: o período da pasta num chip só leitura; Título, Objetivo e Orientações editam e salvam; a Metodologia abre a folha;
  * - painéis recolhíveis (lista, "Adicionar próximo exercício" e resumo da sessão): recolher e expandir pelo botão (com
  *   `aria-expanded`), o editor fica com o espaço, o estado é lembrado no aparelho depois de recarregar; o trilho troca o
  *   exercício pelos números e o "+" e a linha "+ Adicionar" abrem as mesmas ações; no celular nada recolhe.
@@ -68,25 +68,26 @@ const botao = (page: Page, nome: string) => page.getByRole('button', { name: nom
 const largura = async (page: Page, id: string) => (await page.locator(`#${id}`).boundingBox())!.width;
 const preferencias = (page: Page) => page.evaluate((id) => localStorage.getItem(`treinos:${id}:preferencias`) ?? '', TREINADOR.id);
 
-test('trilha sem travessão: "Pasta sem período"; o subtítulo igual ao título (sem caixa, acento nem espaço) some; a dica do Título diz que falta o período (1280)', async ({ page }) => {
+test('trilha sem travessão: "Pasta sem período"; o subtítulo igual ao título (sem caixa, acento nem espaço) some; a configuração diz que falta o período (1280)', async ({ page }) => {
   const { api } = await abrir(page, 1280, { semPeriodo: true, subtitulo: '  treino de  ALUNA Ficticia ' });
   await expect(trilha(page).getByRole('link', { name: 'Pasta sem período', exact: true })).toBeVisible();
   await expect(trilha(page)).not.toContainText('—');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Treino de Aluna Fictícia');
   await expect(page.getByText(/ALUNA Ficticia/)).toHaveCount(0);
   await botao(page, 'Configuração do plano, recolhido').click();
-  await expect(page.getByText('A pasta ainda não tem período. Para definir, edite a pasta na ficha do aluno.', { exact: true })).toBeVisible();
+  await expect(page.getByText('A pasta ainda não tem período', { exact: true })).toBeVisible();
   await expect(page.getByText(/^Período: /)).toHaveCount(0);
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('configuração: período na dica do Título; Título, Objetivo e Orientações editam e vão no salvar; a Metodologia abre a folha (1280)', async ({ page }) => {
+test('configuração: o período da pasta num chip com "Editar pasta"; Título, Objetivo e Orientações editam e vão no salvar; a Metodologia abre a folha (1280)', async ({ page }) => {
   const { api, salvos } = await abrir(page, 1280);
   // Com período: a trilha "Pasta 02/11–29/11" e o subtítulo diferente do título fica.
   await expect(trilha(page).getByRole('link', { name: 'Pasta 02/11–29/11', exact: true })).toBeVisible();
   await expect(page.getByText('Treino de novembro', { exact: true })).toBeVisible();
   await botao(page, 'Configuração do plano, recolhido').click();
-  await expect(page.getByText('Período da pasta: 02/11 a 29/11. Para mudar, edite a pasta na ficha do aluno.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Período da pasta: 02/11 a 29/11', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Editar pasta', exact: true })).toBeVisible();
   await expect(page.getByText(/^Período: /)).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Título' }).fill('Treino fictício de dezembro');
   await page.getByRole('textbox', { name: 'Objetivo (opcional)' }).fill('Força fictícia');

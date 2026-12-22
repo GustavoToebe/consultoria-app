@@ -13,6 +13,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
 import { Folha } from '../../ui/Folha';
 import { FolhaReceitas } from '../FolhaReceitas';
+import { resumoDaMobilidade } from '../../dominio/resumoDaConfiguracao';
 import { FolhaSalvarReceita } from '../FolhaSalvarReceita';
 import { avisoModeloSalvo, rotuloSalvarComo } from '../planejamento/modelos';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
@@ -137,9 +138,8 @@ export default function EditorDeMobilidade({ leitura }: {
     return (
       <TelaDaVisualizacao colunas cabecalho={{ ...doAluno, descricao: leitura.descricao }} visibilidade={visibilidadeDoEstado(estado)}
         pdf={{ versao: p.versaoPublicada, gerar: () => gerarPdfDoPlano('mobilidade', p, estado.conteudo) }} editar={leitura.editar}>
-        <ConfiguracaoDoPlano editor={editor} leitura descricao="Título, período e orientações da mobilidade." resumo={estado.conteudo.orientacoes.trim() ? 'Com orientações' : 'Sem orientações'}>
-          <CampoLeitura rotulo="Orientações" valor={estado.conteudo.orientacoes.trim()} />
-        </ConfiguracaoDoPlano>
+        <ConfiguracaoDoPlano editor={editor} leitura resumo={resumoDaMobilidade(estado.conteudo.orientacoes)}
+          blocos={[{ titulo: 'Orientações', largo: true, conteudo: <CampoLeitura rotulo="Orientações" valor={estado.conteudo.orientacoes.trim()} /> }]} />
         <EditorDaMobilidade conteudo={estado.conteudo} leitura situacao={situacaoDoRascunho(p.versaoPublicada, p.rascunhoAlteradoDepoisDePublicar)} />
       </TelaDaVisualizacao>
     );
@@ -152,11 +152,13 @@ export default function EditorDeMobilidade({ leitura }: {
       {topoDoAluno}
       {/* A mesma ordem do treino e da dieta: pasta, problemas, o plano. */}
       <ProblemasDoPlano editor={editor} problemas={problemas} aoProblemas={aoProblemas} aoIrAoPrimeiro={irAoProblema} />
-      {/* Um cartão só no topo (19/11): título (com o período da pasta na dica, 10/12) e as Orientações na largura toda. */}
+      {/* O arranjo comum dos três editores (22/12): o bloco Plano (título e período da pasta) e as Orientações ao lado. */}
       <ConfiguracaoDoPlano key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho}
-        editor={editor} periodoNaDica descricao="Título, período e orientações da mobilidade.">
-        <OrientacoesDaMobilidade larguraToda valor={estado.conteudo.orientacoes} aoMudar={(orientacoes) => editor.alterarConteudo((c) => ({ ...c, orientacoes }))} />
-      </ConfiguracaoDoPlano>
+        editor={editor} resumo={resumoDaMobilidade(estado.conteudo.orientacoes)} blocos={[{
+          titulo: 'Orientações',
+          largo: true,
+          conteudo: <OrientacoesDaMobilidade larguraToda valor={estado.conteudo.orientacoes} aoMudar={(orientacoes) => editor.alterarConteudo((c) => ({ ...c, orientacoes }))} />,
+        }]} />
       {/* O modelo aplicado troca as seções inteiras: o Desfazer fica logo acima delas. */}
       {desfazer ? (
         <BarraDesfazer

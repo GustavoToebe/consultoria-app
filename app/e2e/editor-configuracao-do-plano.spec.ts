@@ -5,9 +5,9 @@ import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.
 
 /**
  * "Configuração do plano" do treino (proposta de 27/11; arranjo de 10/12): recolhida com o resumo, o seletor da
- * metodologia ("Nenhuma vinculada" ou o nome) que abre a folha "Vincular metodologia"; no PC, Título na largura toda,
- * Metodologia (~1/3, dica embaixo) e Objetivo (o resto) lado a lado e Orientações gerais na largura toda, que crescem com
- * o texto e mostram o contador; tudo empilhado no celular. Só dados fictícios.
+ * metodologia ("Nenhuma vinculada" ou o nome) que abre a folha "Vincular metodologia"; no PC (22/12, o arranjo comum dos três
+ * editores), o bloco Plano (Título, Metodologia com a dica embaixo, Objetivo) e, ao lado, as Orientações gerais, que crescem
+ * com o texto e mostram o contador; tudo empilhado no celular. Só dados fictícios.
  * Capturas só com `E2E_CAPTURAS` (fora do git), nos temas escuro e claro.
  */
 
@@ -46,7 +46,7 @@ const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentE
 for (const largura of [390, 1280]) {
   test(`recolhida com o resumo; aberta, o seletor mostra o nome e abre a folha "Vincular metodologia" (${largura}px)`, async ({ page }) => {
     const api = await abrirPlano(page, largura);
-    await expect(page.getByText('Sem objetivo · Metodologia: Metodologia de teste', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('resumo-da-configuracao').getByText('Metodologia: Metodologia de teste', { exact: true })).toBeVisible();
     await expect(objetivo(page)).toHaveCount(0);
     await abrirConfiguracao(page);
     await expect(page.getByRole('button', { name: 'Configuração do plano, expandido', exact: true })).toBeVisible();
@@ -73,7 +73,7 @@ for (const largura of [390, 1280]) {
 
 test('sem metodologia: o resumo diz "Sem metodologia" e o seletor "Nenhuma vinculada", que também abre a folha (1280px)', async ({ page }) => {
   const api = await abrirPlano(page, 1280, (d) => { d.rascunho.metodologia = null; });
-  await expect(page.getByText('Sem objetivo · Sem metodologia', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('resumo-da-configuracao').getByText('Sem metodologia', { exact: true })).toBeVisible();
   await abrirConfiguracao(page);
   await expect(seletor(page)).toHaveAccessibleName('Metodologia: Nenhuma vinculada. Vincular.');
   await expect(page.getByRole('button', { name: 'Vincular', exact: true })).toHaveCount(0);
@@ -84,32 +84,25 @@ test('sem metodologia: o resumo diz "Sem metodologia" e o seletor "Nenhuma vincu
   expect(api.naoTratadas).toEqual([]);
 });
 
-for (const largura of [1280, 1600]) {
-  test(`PC: Título na largura toda; Metodologia (~1/3) e Objetivo lado a lado, alinhados; Orientações na largura toda, crescem com o texto (${largura}px)`, async ({ page }) => {
-  // Em 1600 o bloco mede ~1300 px; em 1280, com o menu aberto, ~950: lado a lado por pouco (limite de 900).
+for (const largura of [1280, 1366, 1920, 2560, 3440]) {
+  test(`PC: o bloco Plano (Título, Metodologia, Objetivo, até 640 px) e as Orientações ao lado, na sobra, que crescem com o texto (${largura}px)`, async ({ page }) => {
   const api = await abrirPlano(page, largura);
   await abrirConfiguracao(page);
   const titulo = (await page.getByRole('textbox', { name: 'Título' }).boundingBox())!;
   const [m, o, g] = [(await seletor(page).boundingBox())!, (await objetivo(page).boundingBox())!, (await orientacoes(page).boundingBox())!];
-  // Linha 2: as caixas da Metodologia e do Objetivo no mesmo topo e na mesma altura (44); a Metodologia com ~1/3.
-  expect(Math.abs(m.y - o.y)).toBeLessThanOrEqual(1);
-  expect(Math.abs(m.height - o.height)).toBeLessThanOrEqual(1);
+  for (const c of [titulo, m, o]) {
+    expect(Math.abs(c.x - titulo.x)).toBeLessThanOrEqual(1);
+    expect(c.width).toBeLessThanOrEqual(640);
+  }
   expect(o.height).toBeGreaterThanOrEqual(44);
-  expect(m.x).toBeLessThan(o.x);
-  const proporcao = m.width / (m.width + o.width);
-  expect(proporcao).toBeGreaterThan(0.3);
-  expect(proporcao).toBeLessThan(0.36);
-  // A dica da metodologia embaixo do seletor, não ao lado.
+  // A dica da metodologia embaixo do seletor.
   const dica = (await page.getByText('Orienta as novas séries; as que já existem continuam editáveis.', { exact: true }).boundingBox())!;
   expect(dica.y).toBeGreaterThanOrEqual(m.y + m.height);
-  expect(dica.x).toBeLessThan(o.x);
-  // Linhas 1 e 3 na largura toda: o Título e as Orientações começam na Metodologia e acabam no Objetivo.
-  for (const c of [titulo, g]) {
-    expect(Math.abs(c.x - m.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(c.x + c.width - (o.x + o.width))).toBeLessThanOrEqual(1);
-  }
-  expect(titulo.y).toBeLessThan(m.y);
-  expect(g.y).toBeGreaterThan(dica.y);
+  // As Orientações ao lado, começando no topo dos campos e indo até o fim do cartão.
+  expect(g.x).toBeGreaterThan(titulo.x + titulo.width);
+  expect(Math.abs(g.y - titulo.y)).toBeLessThanOrEqual(2);
+  const blocos = (await page.getByTestId('blocos-da-configuracao').boundingBox())!;
+  expect(Math.abs(g.x + g.width - (blocos.x + blocos.width))).toBeLessThanOrEqual(1);
   // As Orientações nascem com 4 linhas e mostram o contador do limite que já existia (8.000).
   expect(g.height).toBeGreaterThan(3 * o.height - 40);
   await expect(page.getByText('0 / 8.000 caracteres', { exact: true })).toBeVisible();
@@ -127,9 +120,10 @@ for (const largura of [1280, 1600]) {
   // O Objetivo não estica junto.
   expect((await objetivo(page).boundingBox())!.height).toBe(o.height);
 
-  // O objetivo é uma linha: a quebra vira espaço e o resumo da faixa mostra o texto.
+  // O objetivo é uma linha: a quebra vira espaço e, recolhida, o chip mostra o texto.
   await objetivo(page).fill('Força fictícia com técnica');
-  await expect(page.getByText('Objetivo: Força fictícia com técnica · Metodologia: Metodologia de teste', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Configuração do plano, expandido', exact: true }).click();
+  await expect(page.getByTestId('resumo-da-configuracao')).toHaveText('Força fictícia com técnicaMetodologia: Metodologia de teste');
   expect(api.errosDaPagina).toEqual([]);
   expect(api.naoTratadas).toEqual([]);
   });

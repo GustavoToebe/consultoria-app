@@ -2036,6 +2036,8 @@ export const baixarImagemDoExercicioDoAluno = (id: string) =>
     limiteMs: 30000,
   });
 
+/** Objetivos já escritos nas dietas da consultoria, os mais usados primeiro: sugestão do campo Objetivo. */
+export const objetivosDeDieta = () => requisicao<string[]>("/objetivos-de-dieta");
 export const listarAlimentos = (
   texto?: string,
   tipo?: "ALIMENTO" | "SUPLEMENTO",
