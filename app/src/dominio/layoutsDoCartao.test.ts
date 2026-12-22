@@ -1,0 +1,87 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import type { ExercicioPlano } from '../api/tipos';
+import {
+  guardarLayoutDoCartao,
+  lerLayoutDoCartao,
+  linhaDoTreino,
+  listaDoCartao,
+  melhoresSeries,
+  motivoSemLayout,
+  numerosDoCartao,
+  resumoEmUmaLinha,
+  textoDaMelhorSerie,
+  textoDaSequencia,
+  ultimosSeteDias,
+  type EntradaDasMelhores,
+} from './layoutsDoCartao';
+
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+
+const exercicio = (uid: string, nome: string) => ({ uid, exercicioId: `ex-${uid}`, nome, series: [{ uid: `${uid}-1` }] }) as unknown as ExercicioPlano;
+const feita = (carga: number | null, repeticoes: number) => ({ carga, repeticoes, concluida: true, etapas: null });
+
+const exercicios = [exercicio('a', 'Puxada'), exercicio('b', 'Remada'), exercicio('c', 'Baixa'), exercicio('d', 'Rosca')];
+const registros: Record<string, ReturnType<typeof feita>> = { 'a-1': feita(70, 10), 'b-1': feita(60, 8), 'c-1': feita(35, 12), 'd-1': feita(20, 10) };
+
+const entrada: EntradaDasMelhores = {
+  exercicios,
+  registroDe: (uid) => registros[uid],
+  recordesDe: (e): ReturnType<EntradaDasMelhores['recordesDe']> =>
+    e.uid === 'b' ? { 'b-1': [{ tipo: 'MAIOR_CARGA', carga: 60, repeticoes: 8, valor: 60 }] } : {},
+  recordesDoPacote: { ate: '2026-12-01', exercicios: { 'ex-b': { maiorCarga: 55, maiorVolume: 440, repeticoesPorCarga: [] } } },
+  registros: [
+    // registrado depois do corte: vira a base do recorde
+    { planoVersaoId: 'v', exercicioUid: 'b', serieUid: 'b-1', exercicioId: 'ex-b', data: '2026-12-14', ...feita(57.5, 8) },
+    // o de hoje nesta linha não conta como anterior
+    { planoVersaoId: 'v', exercicioUid: 'b', serieUid: 'b-1', exercicioId: 'ex-b', data: '2026-12-21', ...feita(60, 8) },
+  ],
+  versaoId: 'v',
+  data: '2026-12-21',
+};
+
+it('melhores séries: recorde primeiro, com a diferença, até 3', () => {
+  const linhas = melhoresSeries(entrada);
+  expect(linhas.map((l) => l.nome)).toEqual(['Remada', 'Puxada', 'Baixa']);
+  expect(textoDaMelhorSerie(linhas[0]!, 'kg')).toEqual({ serie: '60 kg × 8', aMais: '+2,5' });
+  expect(textoDaMelhorSerie(linhas[1]!, 'kg').aMais).toBeNull();
+});
+
+it('melhores séries: sem série com carga o layout fica indisponível', () => {
+  const vazio = melhoresSeries({ ...entrada, registroDe: () => feita(null, 10), recordesDe: () => ({}) });
+  expect(motivoSemLayout('melhores', vazio)).toBe('Precisa de séries com carga');
+  expect(motivoSemLayout('classico', vazio)).toBeNull();
+});
+
+it('só números que existem', () => {
+  const numeros = { duracao: '—', volume: '8.240 kg', series: 0 };
+  expect(numerosDoCartao(numeros)).toEqual([{ rotulo: 'Volume', valor: '8.240 kg' }]);
+  expect(resumoEmUmaLinha('Costas', '2026-12-21', numeros)).toBe('Costas · 21/12');
+  expect(resumoEmUmaLinha('Costas', '2026-12-21', { ...numeros, duracao: '52 min' }, true)).toBe('Costas · 21/12 · 52 min · 8.240 kg');
+  expect(linhaDoTreino('Costas', '2026-12-21')).toBe('Segunda · Costas · 21/12');
+});
+
+it('lista: 6 exercícios e o resto contado', () => {
+  const tipos = [{ codigo: 'AQ', nome: 'Aquecimento', cor: null, quantidade: 1 }];
+  const lista = listaDoCartao(Array.from({ length: 8 }, (_, i) => ({ nome: `E${i}`, tipos })));
+  expect(lista.exercicios).toHaveLength(6);
+  expect(lista.exercicios[0]!.tipos[0]!.texto).toBe('Aquec. 1×');
+  expect(lista.mais).toBe('+ 2 exercícios');
+});
+
+it('semana: 7 dias até hoje e sequência', () => {
+  const dias = ultimosSeteDias('2026-12-21', new Map([['2026-12-16', []]]));
+  expect(dias.map((d) => d.letra).join('')).toBe('TQQSSDS');
+  expect(dias.filter((d) => d.treinou).map((d) => d.numero)).toEqual([16]);
+  expect(dias[6]!.hoje).toBe(true);
+  expect(textoDaSequencia(0)).toBeNull();
+  expect(textoDaSequencia(2)).toBe('2 semanas seguidas');
+});
+
+it('lembra o último layout no aparelho e ignora valor desconhecido', async () => {
+  expect(await lerLayoutDoCartao('u')).toBe('classico');
+  await guardarLayoutDoCartao('u', 'semana');
+  expect(await lerLayoutDoCartao('u')).toBe('semana');
+  await AsyncStorage.setItem('treinos:u:layout-do-cartao', 'outro');
+  expect(await lerLayoutDoCartao('u')).toBe('classico');
+});
