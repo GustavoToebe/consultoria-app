@@ -31,7 +31,10 @@ FROM eclipse-temurin:25-jre-alpine
 # espera a próxima tag da imagem para passar no Trivy. O cache de camadas da CI (type=gha) reaproveita esta linha
 # enquanto o texto dela não muda: o mínimo explícito do libexpat (CVE-2026-117610 e CVE-2026-118370, 03/11) força a
 # camada nova; o mesmo vale para o openssl 3.5.10-r0 (CVE-2026-107494 e CVE-2026-124709, QUIC, 02/12). Na próxima correção do Alpine, subir o mínimo aqui.
-RUN apk upgrade --no-cache && apk add --no-cache 'libexpat>=2.10.0-r0' 'openssl>=3.5.10-r0' fontconfig font-dejavu
+# A data refaz a camada quando o Trivy acusar o que o apk já corrige (busybox, CVE-2026-124747 e CVE-2026-38754): o texto do
+# RUN não muda sozinho e o cache guardaria o pacote antigo. Troque a data, como em app/Dockerfile.
+ARG ALPINE_ATUALIZADO_EM=2026-12-22
+RUN : "${ALPINE_ATUALIZADO_EM}" && apk upgrade --no-cache && apk add --no-cache 'libexpat>=2.10.0-r0' 'openssl>=3.5.10-r0' fontconfig font-dejavu
 RUN addgroup -S treinos && adduser -S treinos -G treinos
 WORKDIR /app
 COPY --from=build /src/target/treinos-api-*.jar app.jar
