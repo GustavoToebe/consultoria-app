@@ -103,6 +103,8 @@ function EdicaoDoExame({ fonte, exame, inicial, deLeitura, exames, series, arqui
   const [erro, setErro] = useState<unknown>(null);
   const [perguntandoAbrir, setPerguntandoAbrir] = useState(false);
   const sugestoes = useCarregar(fonte.sugestoes ? `${fonte.chave}:sugestoes` : null, async () => fonte.sugestoes?.());
+  // O arquivo que estava subindo quando o envio falhou: a API pode tê-lo guardado e só a resposta se perdeu.
+  const semResposta = useRef<ArquivoEscolhido | null>(null);
   const naTela = useRef(true);
   useEffect(() => {
     naTela.current = true;
@@ -169,14 +171,23 @@ function EdicaoDoExame({ fonte, exame, inicial, deLeitura, exames, series, arqui
     setErro(null);
     try {
       let atual = gravado ? await fonte.alterar(gravado.id, analise.corpo) : await fonte.criar(analise.corpo);
+      const incerto = semResposta.current;
+      const recebido = incerto ? atual.arquivos.find((a) => a.tipo === incerto.tipo && !gravado?.arquivos.some((g) => g.id === a.id)) : undefined;
+      // Chegou e a pessoa já o tirou da lista: sai de lá também.
+      const aRemover = incerto && recebido && !novos.includes(incerto) ? [...removidos, recebido.id] : removidos;
+      if (incerto && recebido) tirarNovo(incerto.chave);
+      semResposta.current = null;
       setGravado(atual);
-      for (const id of removidos) {
+      for (const id of aRemover) {
         if (!atual.arquivos.some((a) => a.id === id)) continue;
         atual = await fonte.removerArquivo(atual.id, id);
         setGravado(atual);
       }
       for (const novo of novos) {
+        if (recebido && novo === incerto) continue;
+        semResposta.current = novo;
         atual = await fonte.anexar(atual.id, novo.arquivo);
+        semResposta.current = null;
         setGravado(atual);
         setNovos((ns) => ns.filter((n) => n.chave !== novo.chave));
         void novo.descartar();

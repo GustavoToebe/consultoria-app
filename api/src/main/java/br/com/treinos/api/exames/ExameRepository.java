@@ -18,9 +18,11 @@ interface ExameRepository extends JpaRepository<Exame, UUID> {
 
     long countByAlunoId(UUID alunoId);
 
-    /** Os laboratórios já escritos na consultoria, do mais usado ao menos usado (sugestão do formulário; nada do aluno sai junto). */
-    @Query("select e.laboratorio from Exame e where e.laboratorio is not null group by e.laboratorio order by count(e) desc, e.laboratorio")
-    List<String> laboratoriosUsados(Limit limite);
+    /** Os laboratórios dos exames conferidos da consultoria (de um responsável, se vier), do mais usado ao menos usado (sugestão do formulário; nada do aluno sai junto). */
+    @Query("select e.laboratorio from Exame e where e.laboratorio is not null and e.situacao = 'CONFERIDO' "
+            + "and (:responsavelId is null or exists (select 1 from Aluno a where a.id = e.alunoId and a.responsavelId = :responsavelId)) "
+            + "group by e.laboratorio order by count(e) desc, e.laboratorio")
+    List<String> laboratoriosUsados(UUID responsavelId, Limit limite);
 
     // Sem clearAutomatically: roda no meio da anonimização e não pode desligar o aluno já travado do contexto.
     @Modifying(flushAutomatically = true)

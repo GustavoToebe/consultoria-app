@@ -15,9 +15,11 @@ interface ExameMarcadorRepository extends JpaRepository<ExameMarcador, UUID> {
 
     List<ExameMarcador> findByExameIdOrderByOrdemAsc(UUID exameId);
 
-    /** Nome e unidade já escritos na consultoria, do par mais usado ao menos usado (sugestão do formulário; nunca o valor). */
-    @Query("select m.nome, m.unidade from ExameMarcador m group by m.nome, m.unidade order by count(m) desc, m.nome")
-    List<Object[]> nomesUsados(Limit limite);
+    /** Nome e unidade dos exames conferidos da consultoria (de um responsável, se vier), do par mais usado ao menos usado (sugestão do formulário; nunca o valor). */
+    @Query("select m.nome, m.unidade from ExameMarcador m join Exame e on e.id = m.exameId where e.situacao = 'CONFERIDO' "
+            + "and (:responsavelId is null or exists (select 1 from Aluno a where a.id = e.alunoId and a.responsavelId = :responsavelId)) "
+            + "group by m.nome, m.unidade order by count(m) desc, m.nome")
+    List<Object[]> nomesUsados(UUID responsavelId, Limit limite);
 
     @Modifying(flushAutomatically = true)
     @Query("delete from ExameMarcador m where m.exameId = :exameId")

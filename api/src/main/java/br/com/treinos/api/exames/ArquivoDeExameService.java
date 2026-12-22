@@ -45,13 +45,13 @@ public class ArquivoDeExameService {
                 throw ExameException.arquivoInvalido();
             }
         }
-        UUID consultoriaId = exames.reservarArquivo(alunoId, exameId, doAluno);
         UUID arquivoId = UUID.randomUUID();
+        UUID consultoriaId = exames.reservarArquivo(alunoId, exameId, doAluno, arquivoId);
         arquivos.gravar(consultoriaId, arquivoId, RegrasDoExame.extensao(tipo), bytes);
         try {
             return exames.registrarArquivo(alunoId, exameId, doAluno, arquivoId, tipo, bytes.length);
         } catch (RuntimeException falha) {
-            // O objeto novo já está no bucket: sem linha que o aponte, sairia órfão.
+            // O objeto já está no bucket e nenhuma linha o aponta: sai agora, sem esperar a reserva vencer na fila.
             arquivos.apagarExtensao(consultoriaId, arquivoId, RegrasDoExame.extensao(tipo));
             throw falha;
         }

@@ -251,6 +251,32 @@ for (const largura of [390, 1280]) {
       expect(alterados[0].marcadores[1].foraDaFaixaNoLaudo).toBe(true);
     });
 
+    test('envio cuja resposta se perde: o arquivo que a API já guardou não sobe de novo', async ({ page }) => {
+      let envios = 0;
+      let doServidor: Exame['arquivos'] = [];
+      const exame = () => ({ ...ANTERIOR, id: 'e-novo', marcadores: [], arquivos: doServidor });
+      await abrir(page, largura, {
+        extra: {
+          [`POST ${BASE}/e-novo/arquivos`]: (_p, route) => {
+            envios += 1;
+            doServidor = [...doServidor, { id: `q-${20 + envios}`, tipo: 'PDF', tamanho: 2000 }];
+            return envios === 1 ? route.abort('connectionreset') : json(route, exame(), 201);
+          },
+          [`PUT ${BASE}/e-novo`]: (_p, route) => json(route, exame()),
+        },
+      });
+      const folha = await abrirNovo(page);
+      await folha.getByRole('button', { name: 'Hoje na data da coleta' }).click();
+      await anexar(page, folha, [pdf('frente.pdf'), pdf('verso.pdf')]);
+      await expect(folha.getByText('verso.pdf')).toBeVisible();
+      await salvar(folha).click();
+      await expect(folha.getByText(/Os dados do exame foram salvos, mas o laudo não/)).toBeVisible();
+      await salvar(folha).click();
+      await expect(folha).toBeHidden();
+      // Um envio por arquivo: a frente na primeira vez, só o verso na segunda.
+      expect(envios).toBe(2);
+    });
+
     test('arquivo que falha: o exame não é criado duas vezes e o Salvar reenvia só o que faltou', async ({ page }) => {
       let tentativas = 0;
       const { criados, alterados } = await abrir(page, largura, {

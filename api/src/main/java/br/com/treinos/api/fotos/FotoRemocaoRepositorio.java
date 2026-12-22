@@ -42,6 +42,15 @@ class FotoRemocaoRepositorio {
     }
 
     /**
+     * Remoção marcada ANTES de o objeto ir ao bucket: se o processo cair entre o envio e o registro, a fila o apaga depois de
+     * {@code quando}. Quem registra o arquivo desmarca com {@link #concluir}, na mesma transação.
+     */
+    void agendar(ObjetoDeFoto objeto, Instant quando) {
+        jdbc.update("insert into foto_remocao (objeto, consultoria_id, proxima_tentativa) values (?, ?, ?)",
+                objeto.fotoId(), objeto.consultoriaId(), em(quando));
+    }
+
+    /**
      * Pendentes que nenhum envio (atualização ou anamnese) ligou dentro do prazo: marca como removidas e enfileira o objeto, na mesma
      * transação. Devolve quantas.
      */

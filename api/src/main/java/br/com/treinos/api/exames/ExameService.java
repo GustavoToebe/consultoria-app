@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.ApiError;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Papel;
 import br.com.treinos.api.auth.Usuario;
@@ -18,7 +19,6 @@ import br.com.treinos.api.exames.ExameDtos.PontoDoMarcador;
 import br.com.treinos.api.exames.ExameDtos.SerieDoMarcador;
 import br.com.treinos.api.exames.ExameDtos.SugestoesResponse;
 import br.com.treinos.api.fotos.ArquivosDeExame;
-import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
 import br.com.treinos.api.notificacoes.NotificacaoService;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -62,13 +62,13 @@ public class ExameService {
     private final AlunoRepository alunos;
     private final Auditoria auditoria;
     private final ArquivosDeExame arquivos;
-    private final ConfiguracaoIaImportacao ia;
+    private final LeitorDeExameIa leitor;
     private final NotificacaoService notificacoes;
     private final UsuarioRepository usuarios;
     private final PermissoesDoUsuario permissoes;
 
     public ExameService(ExameRepository exames, ExameMarcadorRepository marcadores, ExameArquivoRepository arquivosDoLaudo,
-                        AlunoRepository alunos, Auditoria auditoria, ArquivosDeExame arquivos, ConfiguracaoIaImportacao ia,
+                        AlunoRepository alunos, Auditoria auditoria, ArquivosDeExame arquivos, LeitorDeExameIa leitor,
                         NotificacaoService notificacoes, UsuarioRepository usuarios, PermissoesDoUsuario permissoes) {
         this.exames = exames;
         this.marcadores = marcadores;
@@ -76,7 +76,7 @@ public class ExameService {
         this.alunos = alunos;
         this.auditoria = auditoria;
         this.arquivos = arquivos;
-        this.ia = ia;
+        this.leitor = leitor;
         this.notificacoes = notificacoes;
         this.usuarios = usuarios;
         this.permissoes = permissoes;
@@ -124,14 +124,19 @@ public class ExameService {
         return series;
     }
 
-    /** Laboratórios e marcadores já usados na consultoria, sem repetir o nome escrito de outro jeito; a unidade é a mais usada. */
+    /**
+     * Laboratórios e marcadores já usados na consultoria, sem repetir o nome escrito de outro jeito; a unidade é a mais usada. Só de
+     * exame CONFERIDO (o que um aluno escreve não chega aos outros sem a equipe ver) e, com a trava "só os próprios alunos", só dos
+     * alunos de quem pede.
+     */
     @Transactional(readOnly = true)
     public SugestoesResponse sugestoes(UUID alunoId) {
         exigirAluno(alunoId);
+        UUID responsavelId = AlunosDoEscopo.responsavelTravado();
         Map<String, String> laboratorios = new LinkedHashMap<>();
-        exames.laboratoriosUsados(SUGESTOES_LIDAS).forEach(l -> laboratorios.putIfAbsent(RegrasDoExame.chaveDoNome(l), l));
+        exames.laboratoriosUsados(responsavelId, SUGESTOES_LIDAS).forEach(l -> laboratorios.putIfAbsent(RegrasDoExame.chaveDoNome(l), l));
         Map<String, MarcadorSugerido> usados = new LinkedHashMap<>();
-        for (Object[] par : marcadores.nomesUsados(SUGESTOES_LIDAS)) {
+        for (Object[] par : marcadores.nomesUsados(responsavelId, SUGESTOES_LIDAS)) {
             String nome = (String) par[0];
             String unidade = (String) par[1];
             usados.merge(RegrasDoExame.chaveDoNome(nome), new MarcadorSugerido(nome, unidade),
@@ -155,7 +160,8 @@ public class ExameService {
         gravarMarcadores(exame, aluno.getId(), linhas);
         auditoria.registrarEvento("EXAME_ENVIADO", "EXAME", exame.getId(),
                 doAluno ? "Enviou um exame de sangue." : "Cadastrou um exame de sangue do aluno.");
-        if (doAluno) {
+        // Exame vazio não avisa: quando o arquivo chegar, o registrarArquivo avisa.
+        if (doAluno && !linhas.isEmpty()) {
             avisarResponsavel(aluno, exame);
         }
         return resposta(exame);
@@ -178,6 +184,9 @@ public class ExameService {
         exames.saveAndFlush(exame);
         auditoria.registrarEvento(doAluno ? "EXAME_ALTERADO" : "EXAME_CONFERIDO", "EXAME", exame.getId(),
                 doAluno ? "Alterou os valores de um exame de sangue." : "Conferiu e salvou os valores de um exame de sangue.");
+        if (doAluno && !linhas.isEmpty()) {
+            avisarResponsavel(aluno, exame);
+        }
         return resposta(exame);
     }
 
@@ -221,22 +230,27 @@ public class ExameService {
 
     // ---- ajuda do serviço do arquivo ----
 
-    /** O exame pronto para receber mais um arquivo; devolve a consultoria (sempre do banco). */
+    /** O exame pronto para receber o arquivo, com a remoção já marcada para o caso de ele nunca ser registrado; devolve a consultoria (sempre do banco). */
     @Transactional
-    public UUID reservarArquivo(UUID alunoId, UUID exameId, boolean doAluno) {
+    public UUID reservarArquivo(UUID alunoId, UUID exameId, boolean doAluno, UUID arquivoId) {
         Aluno aluno = alunoParaAlterar(alunoId);
         exigirVagaDeArquivo(exameEditavel(alunoId, exameId, doAluno));
+        arquivos.reservar(aluno.getConsultoriaId(), arquivoId);
         return aluno.getConsultoriaId();
     }
 
     @Transactional
     public ExameResponse registrarArquivo(UUID alunoId, UUID exameId, boolean doAluno, UUID arquivoId, String tipo, int tamanho) {
-        alunoParaAlterar(alunoId);
+        Aluno aluno = alunoParaAlterar(alunoId);
         // Confere de novo: entre a reserva e aqui o arquivo foi ao bucket e o exame pode ter sido conferido, apagado ou enchido.
         Exame exame = exameEditavel(alunoId, exameId, doAluno);
         exigirVagaDeArquivo(exame);
         arquivosDoLaudo.saveAndFlush(new ExameArquivo(arquivoId, exameId, alunoId, tipo, tamanho, Instant.now()));
+        arquivos.confirmar(aluno.getConsultoriaId(), arquivoId);
         auditoria.registrarEvento("EXAME_ARQUIVO_ENVIADO", "EXAME", exame.getId(), "Anexou o laudo de um exame de sangue.");
+        if (doAluno) {
+            avisarResponsavel(aluno, exame);
+        }
         return resposta(exame);
     }
 
@@ -260,17 +274,19 @@ public class ExameService {
         return new Localizado(aluno.getConsultoriaId(), arquivoId, arquivoDoExame(exameId, arquivoId).getTipo());
     }
 
-    /** Todos os arquivos do laudo, para ler pela IA: o aluno só pode se o exame ainda não foi conferido. */
+    /** Todos os arquivos do laudo, para ler pela IA: o aluno só pode se o exame ainda não foi conferido. A soma é conferida antes de baixar. */
     @Transactional(readOnly = true)
     public List<Localizado> localizarParaLeitura(UUID alunoId, UUID exameId, boolean doAluno) {
         Aluno aluno = exigirAluno(alunoId);
         exameEditavel(alunoId, exameId, doAluno);
-        List<Localizado> doLaudo = arquivosDoLaudo.findByExameIdOrderByCriadoEmAscIdAsc(exameId).stream()
-                .map(a -> new Localizado(aluno.getConsultoriaId(), a.getId(), a.getTipo())).toList();
+        List<ExameArquivo> doLaudo = arquivosDoLaudo.findByExameIdOrderByCriadoEmAscIdAsc(exameId);
         if (doLaudo.isEmpty()) {
             throw ExameException.semArquivo();
         }
-        return doLaudo;
+        if (doLaudo.stream().mapToLong(ExameArquivo::getTamanho).sum() > RegrasDoExame.LEITURA_BYTES_MAXIMO) {
+            throw ExameException.leituraGrande();
+        }
+        return doLaudo.stream().map(a -> new Localizado(aluno.getConsultoriaId(), a.getId(), a.getTipo())).toList();
     }
 
     @Transactional
@@ -283,13 +299,13 @@ public class ExameService {
     }
 
     public boolean leituraPorIa() {
-        return arquivos.disponivel() && ia.arquivoVaiAoProvedor();
+        return arquivos.disponivel() && leitor.disponivel();
     }
 
     // ---- interno ----
 
     /**
-     * Aviso no sino (só ele, sem push), na mesma transação: vai ao responsável do aluno que abre a aba (ativo, com
+     * Aviso no sino (só ele, sem push), uma vez por exame (a chave é o id dele) e só quando há valor ou arquivo, na mesma transação: vai ao responsável do aluno que abre a aba (ativo, com
      * {@link #PERMISSOES_DO_AVISO}), como o aviso de ponto de atenção; assim a trava "só os próprios alunos" vale sempre. Sem
      * responsável que a abra, vai aos administradores, que veem todos os alunos. Texto fixo: sem nome, valor nem nada do laudo.
      */

@@ -7,7 +7,7 @@ import { requisicao } from './cliente';
  * Exames de sangue (V169; `docs/planos/exames-de-sangue-21-12.md`): espelho à mão de `ExameDtos.java` e uma função por rota de
  * `ExameTreinadorController` (`/alunos/{id}/exames`, `EXAME_LER`/`EXAME_ALTERAR` + `ALUNO_SENSIVEL_LER`) e `AlunoExamesController`
  * (`/aluno/exames`). Tudo aqui é dado de saúde: nunca em log, nome de arquivo ou mensagem. O app só organiza e mostra o que o
- * laudo traz. Erros: 409 `EXAME_CONFERIDO`, 422 `EXAME_INVALIDO` (com `fieldErrors`), `EXAME_ARQUIVO_INVALIDO`, `EXAME_ARQUIVOS_LIMITE`, `EXAME_SEM_ARQUIVO`,
+ * laudo traz. Erros: 409 `EXAME_CONFERIDO`, 422 `EXAME_INVALIDO` (com `fieldErrors`), `EXAME_ARQUIVO_INVALIDO`, `EXAME_ARQUIVOS_LIMITE`, `EXAME_SEM_ARQUIVO`, `EXAME_LEITURA_GRANDE`,
  * `EXAME_LIMITE`, 503 `EXAME_ARQUIVO_INDISPONIVEL` (sem o bucket das fotos) e `EXAME_LEITURA_INDISPONIVEL`/`EXAME_LEITURA_FALHOU` (IA).
  */
 
@@ -87,7 +87,7 @@ export interface SerieDoMarcador {
   pontos: PontoDoMarcador[];
 }
 
-/** O que a consultoria já usou, do mais usado ao menos usado; sem valores nem aluno. */
+/** O que a consultoria já usou em exame conferido (de quem tem a trava, só dos próprios alunos), do mais usado ao menos usado; sem valores nem aluno. */
 export interface SugestoesDoExame {
   laboratorios: string[];
   marcadores: { nome: string; unidade: string | null }[];

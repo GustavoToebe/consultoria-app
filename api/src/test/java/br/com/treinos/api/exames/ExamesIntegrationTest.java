@@ -3,6 +3,7 @@ package br.com.treinos.api.exames;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.MinioDeTeste;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,6 +44,7 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate banco;
+    @Autowired private ExameService servico;
 
     private ApiDeTeste api;
     private JsonNode treinador;
@@ -93,6 +96,15 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
     private MvcResult baixar(String caminho, JsonNode login, int esperado) throws Exception {
         return mvc.perform(get(caminho).header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
                 .andExpect(status().is(esperado)).andReturn();
+    }
+
+    private JsonNode membroTravado() throws Exception {
+        JsonNode perfil = api.post("/perfis", treinador, Map.of("nome", "Travado exames " + UUID.randomUUID(), "soAlunosProprios", true,
+                "permissoes", Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "EXAME_LER")), 200);
+        JsonNode convite = api.post("/usuarios/convites", treinador, Map.of("nome", "Membro travado", "email",
+                ApiDeTeste.emailUnico("membro"), "perfilId", perfil.path("id").asString()), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
     }
 
     private JsonNode membroComPermissoes(Set<String> permissoes) throws Exception {
@@ -279,12 +291,7 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void avisoDeExameExigeAPermissaoERespeitaATravaDosProprios() throws Exception {
-        JsonNode perfil = api.post("/perfis", treinador, Map.of("nome", "Travado exames " + UUID.randomUUID(), "soAlunosProprios", true,
-                "permissoes", Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "EXAME_LER")), 200);
-        JsonNode convite = api.post("/usuarios/convites", treinador, Map.of("nome", "Membro travado", "email",
-                ApiDeTeste.emailUnico("membro"), "perfilId", perfil.path("id").asString()), 200);
-        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
-                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        JsonNode travado = membroTravado();
         JsonNode semExame = membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER"));
 
         // O aluno é de outro: o membro travado não recebe.
@@ -308,6 +315,29 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         exameDoAluno("94");
         assertThat(sino(travado)).hasSize(1);
         assertThat(sino(treinador)).hasSize(3);
+    }
+
+    @Test
+    void exameVazioSoAvisaQuandoChegaValorOuOPrimeiroArquivoESoUmaVez() throws Exception {
+        Map<String, Object> vazio = Map.of("dataColeta", LocalDate.now(Fuso.BRASILIA).toString());
+        String comArquivo = "/aluno/exames/" + api.post("/aluno/exames", aluno, vazio, 201).path("id").asString();
+        assertThat(sino(treinador)).isEmpty();
+        anexar(comArquivo, aluno, PDF);
+        assertThat(sino(treinador)).hasSize(1);
+        anexar(comArquivo, aluno, PDF);
+        api.put(comArquivo, aluno, entrada(LocalDate.now(Fuso.BRASILIA), "92"), 200);
+        assertThat(sino(treinador)).hasSize(1);
+
+        String comValor = "/aluno/exames/" + api.post("/aluno/exames", aluno, vazio, 201).path("id").asString();
+        api.put(comValor, aluno, vazio, 200);
+        assertThat(sino(treinador)).hasSize(1);
+        api.put(comValor, aluno, entrada(LocalDate.now(Fuso.BRASILIA), "92"), 200);
+        assertThat(sino(treinador)).hasSize(2);
+
+        // O arquivo que a equipe anexa não avisa ninguém.
+        String daEquipe = doAluno() + "/" + api.post(doAluno(), treinador, vazio, 201).path("id").asString();
+        anexar(daEquipe, treinador, PDF);
+        assertThat(sino(treinador)).hasSize(2);
     }
 
     @Test
@@ -368,7 +398,7 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void sugestoesTrazemLaboratorioEMarcadorDaConsultoriaSemValorESemRepetir() throws Exception {
-        exameDoAluno("77777");
+        api.post(doAluno() + "/" + exameDoAluno("77777") + "/conferir", treinador, null, 200);
         UUID outroAluno = api.criarAluno(treinador, "Outro Aluno Fictício");
         api.post("/alunos/" + outroAluno + "/exames", treinador, Map.of("dataColeta", LocalDate.now(Fuso.BRASILIA).toString(),
                 "laboratorio", "LABORATORIO ficticio", "marcadores", List.of(Map.of("nome", "GLICOSE", "valor", "1"),
@@ -382,6 +412,56 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
             assertThat(m.path("unidade").asString()).isEqualTo("TSH".equals(m.path("nome").asString()) ? "mUI/L" : "mg/dL");
         }
         assertThat(sugestoes.toString()).doesNotContain("77777", "0,01");
+    }
+
+    @Test
+    void sugestoesSoVemDeExameConferidoEComATravaSoDosProprios() throws Exception {
+        UUID exame = exameDoAluno("92");
+        UUID outroAluno = api.criarAluno(treinador, "Outro Aluno Fictício");
+        api.post("/alunos/" + outroAluno + "/exames", treinador, Map.of("dataColeta", LocalDate.now(Fuso.BRASILIA).toString(),
+                "laboratorio", "Outro Lab", "marcadores", List.of(Map.of("nome", "TSH", "valor", "1"))), 201);
+        // O que o aluno escreveu só entra depois de a equipe conferir.
+        assertThat(api.get(doAluno() + "/sugestoes", treinador, 200).toString()).contains("TSH", "Outro Lab").doesNotContain("Glicose", "Laboratório Fictício");
+        api.post(doAluno() + "/" + exame + "/conferir", treinador, null, 200);
+        assertThat(api.get(doAluno() + "/sugestoes", treinador, 200).toString()).contains("TSH", "Outro Lab", "Glicose", "Laboratório Fictício");
+
+        JsonNode travado = membroTravado();
+        responsavel(travado);
+
+        assertThat(api.get(doAluno() + "/sugestoes", travado, 200).toString()).contains("Glicose", "Laboratório Fictício").doesNotContain("TSH", "Outro Lab");
+    }
+
+    @Test
+    void envioInterrompidoFicaNaFilaDeRemocaoEORegistradoSaiDela() throws Exception {
+        UUID exame = exameDoAluno("92");
+        UUID consultoria = banco.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, alunoId);
+        UUID interrompido = UUID.randomUUID();
+        TenantContext.executarComo(consultoria, () -> servico.reservarArquivo(alunoId, exame, true, interrompido));
+
+        // Uma hora de prazo: a fila não apaga um envio em andamento.
+        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ? and consultoria_id = ? and proxima_tentativa "
+                + "between now() + interval '50 minutes' and now() + interval '70 minutes'", Integer.class, interrompido, consultoria)).isEqualTo(1);
+
+        UUID registrado = anexar("/aluno/exames/" + exame, aluno, PDF);
+        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, registrado)).isZero();
+        banco.update("delete from foto_remocao where objeto = ?", interrompido);
+    }
+
+    @Test
+    void laudoGrandeDemaisParaAIaERecusadoAntesDeBaixar() throws Exception {
+        UUID exame = exameDoAluno("92");
+        UUID consultoria = banco.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, alunoId);
+        // Só as linhas, sem objeto no bucket: a recusa sai da soma dos tamanhos.
+        for (int i = 0; i < 2; i++) {
+            banco.update("insert into exame_arquivo (id, consultoria_id, exame_id, aluno_id, tipo, tamanho) values (?, ?, ?, ?, 'PDF', ?)",
+                    UUID.randomUUID(), consultoria, exame, alunoId, RegrasDoExame.ARQUIVO_BYTES_MAXIMO);
+        }
+        assertThat(TenantContext.executarComo(consultoria, () -> servico.localizarParaLeitura(alunoId, exame, true))).hasSize(2);
+        banco.update("insert into exame_arquivo (id, consultoria_id, exame_id, aluno_id, tipo, tamanho) values (?, ?, ?, ?, 'JPEG', 1)",
+                UUID.randomUUID(), consultoria, exame, alunoId);
+
+        assertThatThrownBy(() -> TenantContext.executarComo(consultoria, () -> servico.localizarParaLeitura(alunoId, exame, true)))
+                .isInstanceOf(ExameException.class).hasMessageContaining("20 MB");
     }
 
     @Test

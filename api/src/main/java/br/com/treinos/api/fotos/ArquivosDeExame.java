@@ -10,6 +10,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -26,6 +28,8 @@ public class ArquivosDeExame {
     private static final Logger LOG = LoggerFactory.getLogger(ArquivosDeExame.class);
     /** Mesmo teto da remoção imediata da mídia do treino: o resto fica para a fila. */
     private static final int APAGADOS_NA_HORA = 20;
+    /** Prazo do envio entre a reserva e o registro; muito acima do tempo de gravar 10 MiB no bucket. */
+    private static final Duration PRAZO_DO_ENVIO = Duration.ofHours(1);
 
     private final ObjectProvider<ArmazenamentoDeFotos> armazenamento;
     private final FotosProperties fotos;
@@ -45,6 +49,16 @@ public class ArquivosDeExame {
     /** Com as fotos desligadas (sem bucket) o exame só aceita cadastro manual. */
     public boolean disponivel() {
         return fotos.habilitado() && armazenamento.getIfAvailable() != null;
+    }
+
+    /** Na transação da reserva, antes de o objeto ir ao bucket: sem o registro em uma hora, a fila o apaga. */
+    public void reservar(UUID consultoriaId, UUID arquivoId) {
+        remocoes.agendar(new ObjetoDeFoto(consultoriaId, arquivoId), Instant.now().plus(PRAZO_DO_ENVIO));
+    }
+
+    /** Na transação que grava a linha do arquivo: o objeto tem dono e sai da fila. */
+    public void confirmar(UUID consultoriaId, UUID arquivoId) {
+        remocoes.concluir(new ObjetoDeFoto(consultoriaId, arquivoId));
     }
 
     /** @throws FotoException 503 se o bucket não está ligado ou a gravação falhou */
@@ -69,7 +83,7 @@ public class ArquivosDeExame {
         }
     }
 
-    /** Apaga o objeto que ficou sem linha no banco (o registro falhou depois do envio). Falhar não é erro para quem chamou. */
+    /** Apaga o objeto que ficou sem linha no banco (o registro falhou depois do envio). Falhar não é erro para quem chamou: a reserva segue na fila. */
     public void apagarExtensao(UUID consultoriaId, UUID arquivoId, String extensao) {
         ArmazenamentoDeFotos bucket = fotos.habilitado() ? armazenamento.getIfAvailable() : null;
         if (bucket == null) {

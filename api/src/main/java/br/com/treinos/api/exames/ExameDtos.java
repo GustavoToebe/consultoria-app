@@ -75,7 +75,7 @@ public final class ExameDtos {
 
     /**
      * A lista de quem vê. {@code arquivoHabilitado}: o bucket das fotos está ligado (sem ele só cabe o cadastro manual).
-     * {@code leituraPorIa}: o laudo pode ser lido pela IA (chaves de envio de dados e de arquivo ao provedor ligadas).
+     * {@code leituraPorIa}: o laudo pode ser lido pela IA ({@link LeitorDeExameIa#disponivel()}: a chave dos exames e as de envio ao provedor ligadas).
      */
     public record ExamesResponse(boolean arquivoHabilitado, boolean leituraPorIa, List<ExameResponse> exames) {
     }
