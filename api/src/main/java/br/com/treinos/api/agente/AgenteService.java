@@ -11,6 +11,7 @@ import br.com.treinos.api.agente.ferramentas.CatalogoDeFerramentas;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -57,11 +58,12 @@ public class AgenteService {
     private final RascunhosDoAgente rascunhos;
     private final LimiteTentativas limite;
     private final AlunoService alunos;
+    private final AlunosDoEscopo escopo;
     private final JsonMapper json;
 
     public AgenteService(AgenteProperties propriedades, ProvedorDoAgente provedor, CreditosDoAgente creditos, CatalogoDeFerramentas catalogo,
                          ConversasDoAgente conversas, MemoriaDoAgente memoria, RascunhosDoAgente rascunhos, LimiteTentativas limite,
-                         AlunoService alunos, JsonMapper json) {
+                         AlunoService alunos, AlunosDoEscopo escopo, JsonMapper json) {
         this.propriedades = propriedades;
         this.provedor = provedor;
         this.creditos = creditos;
@@ -71,6 +73,7 @@ public class AgenteService {
         this.rascunhos = rascunhos;
         this.limite = limite;
         this.alunos = alunos;
+        this.escopo = escopo;
         this.json = json;
     }
 
@@ -203,6 +206,7 @@ public class AgenteService {
     private void conferirAluno(UUID alunoId) {
         if (alunoId == null) return;
         AcessoAtual.exigir("ALUNO_LER");
+        escopo.exigir(alunoId); // o detalhe não aplica "só os próprios alunos": nas rotas /alunos quem trava é o filtro
         alunos.detalhe(alunoId);
     }
 

@@ -139,6 +139,17 @@ export function podeRegistrarEmPlacas(e: { exercicioId: string | null | undefine
 }
 
 /**
+ * A série mostra "Adicionar carga extra" (decisões do Gustavo de 21/12): só em exercício de máquina da biblioteca (máquina,
+ * polia, Smith: o "pino + extra", `registro-e-acompanhamento-21-12.md` P1 e P2), com campo de peso, fora das placas e nunca
+ * em série com etapas (Cluster e Rest-pause; o servidor recusa igual, `SincronizacaoService.motivoDaCargaExtra`). Montagem
+ * já gravada (registro ou rascunho) continua à mostra para corrigir ou remover, salvo em etapas.
+ */
+export function podeTerCargaExtra(e: { modalidade: string | null | undefined; comEtapas: boolean; semCampoDePeso: boolean; emPlacas: boolean; montagemGravada: boolean }): boolean {
+  if (e.comEtapas || e.semCampoDePeso || e.emPlacas) return false;
+  return e.montagemGravada || exercicioEhDeMaquina(e.modalidade);
+}
+
+/**
  * "Trocar por outro exercício" aparece? Precisa da opção da consultoria ligada e do exercício do plano ter id. A troca já
  * feita fica presa a séries marcadas (mesma regra do "Trocar só hoje": a folha diz como destravar).
  */

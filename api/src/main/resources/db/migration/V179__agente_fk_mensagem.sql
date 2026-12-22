@@ -2,4 +2,6 @@
 
 ALTER TABLE agente_mensagem
     ADD CONSTRAINT fk_agente_mensagem_conversa FOREIGN KEY (consultoria_id, conversa_id) REFERENCES agente_conversa (consultoria_id, id)
-        ON DELETE CASCADE;
+        ON DELETE CASCADE,
+    ADD CONSTRAINT fk_agente_mensagem_aluno FOREIGN KEY (consultoria_id, aluno_id) REFERENCES aluno (consultoria_id, id)
+        ON DELETE SET NULL (aluno_id);

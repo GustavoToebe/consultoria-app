@@ -108,7 +108,8 @@ public final class ExecucaoDtos {
 
     /**
      * Resultado de cada registro do lote. {@code codigo} só vem numa recusa que o app trata à parte ({@code PASTA_CONCLUIDA},
-     * {@code pastas/TravaDaPastaConcluida}); nas outras é nulo e vale o {@code motivo}.
+     * {@code pastas/TravaDaPastaConcluida}) e {@code SEM_SERIES_MARCADAS} (conclusão de treino sem nenhuma série marcada,
+     * {@code sessoesconcluidas/SessaoConcluidaService}); nas outras é nulo e vale o {@code motivo}.
      */
     public record ResultadoRegistro(UUID id, Situacao situacao, String motivo, String codigo) {
         public ResultadoRegistro(UUID id, Situacao situacao, String motivo) {

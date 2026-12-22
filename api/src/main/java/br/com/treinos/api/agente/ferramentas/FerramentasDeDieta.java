@@ -13,6 +13,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 
@@ -119,7 +120,10 @@ class FerramentasDeDieta implements GrupoDeFerramentas {
                     Alimento a = alimento(Dados.uuid(item, "alimentoId"));
                     String un = unidade != null ? unidade : item.path("unidade").asText(a.getBaseUnidade());
                     nome[0] = item.path("nome").asText("");
-                    preencher(item, null, qtd, un, EquivalenciaNutricional.valores(a, qtd, un));
+                    Valores v = EquivalenciaNutricional.valores(a, qtd, un);
+                    // outra unidade não é proporção: os substitutos ficam (como no editor, escalarNaEdicao)
+                    if (un.equals(item.path("unidade").asText(""))) escalarSubstitutos(item, qtd);
+                    preencher(item, null, qtd, un, v);
                     return raiz;
                 });
         ctx.etapas().add("Ajustou a quantidade de " + nome[0]);
@@ -163,20 +167,40 @@ class FerramentasDeDieta implements GrupoDeFerramentas {
                 .orElseThrow(() -> new ErroDaFerramenta("Alimento não encontrado na biblioteca da consultoria (o do catálogo TACO se ajusta no editor)."));
     }
 
+    /**
+     * Cada substituto acompanha a quantidade do item na mesma proporção, arredondado ao passo (5 g/ml, meia unidade em "un"), com a
+     * kcal e os macros junto. Espelha {@code escalarSubstitutos} e {@code comQuantidadeDoSubstituto} de {@code dominio/substitutos.ts}.
+     */
+    private static void escalarSubstitutos(ObjectNode item, BigDecimal depois) {
+        BigDecimal antes = item.path("quantidade").decimalValue(BigDecimal.ZERO);
+        if (antes.signum() <= 0 || depois.signum() <= 0 || antes.compareTo(depois) == 0) return;
+        for (JsonNode no : item.path("substitutos")) {
+            BigDecimal q = no.path("quantidade").decimalValue(BigDecimal.ZERO);
+            if (!(no instanceof ObjectNode s) || q.signum() == 0) continue;
+            BigDecimal passo = new BigDecimal("un".equals(s.path("unidade").asText("")) ? "0.5" : "5");
+            BigDecimal nova = q.multiply(depois).divide(antes.multiply(passo), 0, RoundingMode.HALF_UP).multiply(passo).max(passo);
+            s.put("quantidade", nova);
+            if (!s.hasNonNull("kcal")) continue;
+            for (String m : List.of("kcal", "proteina", "carboidrato", "gordura")) {
+                if (s.hasNonNull(m)) s.put(m, s.get(m).decimalValue().multiply(nova).divide(q, 2, RoundingMode.HALF_UP));
+            }
+        }
+    }
+
     /** Grava no item o alimento (se vier), a quantidade e os valores recalculados; limpa o que era do alimento antigo. */
     private static void preencher(ObjectNode item, Alimento a, BigDecimal quantidade, String unidade, Valores v) {
         if (a != null) {
             item.put("alimentoId", a.getId().toString());
             item.put("nome", a.getNome());
             item.put("manual", false);
-            item.putNull("medidaCaseira");
-            item.putNull("medidaCaseiraQtd");
             item.putNull("substitutos");
             item.putNull("nomeBiblioteca");
             item.putNull("fatorCorrecao");
             item.putNull("fatorCoccao");
             item.putNull("grupo");
         }
+        item.putNull("medidaCaseira"); // a quantidade em g/ml passa a valer: o número já não é "N medidas"
+        item.putNull("medidaCaseiraQtd");
         item.put("quantidade", quantidade);
         item.put("unidade", unidade);
         item.put("kcal", v.kcal());

@@ -206,10 +206,12 @@ export function Cabecalho({ titulo, subtitulo, descricao, descricaoEmLista, tril
     </View>
   );
   // A peça fixa à direita, centrada na primeira linha do título; a linha (título, meio e ações) fica com o resto da largura.
+  // No PC as ações ficam nessa linha, a partir do topo: aí a peça acompanha as ações, não o título.
+  const fixoComAsAcoes = !!acoes && !setaPequena && width >= LARGURA_MENU_LATERAL;
   const comFixo = fixo ? (
     <View style={[estilos.comFixo, balaoAberto ? estilos.porCima : null]}>
       <View style={[estilos.antesDoFixo, balaoAberto ? estilos.porCima : null]}>{linha}</View>
-      <View style={[estilos.fixo, { marginTop: (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 }]}>{fixo}</View>
+      <View style={[estilos.fixo, { marginTop: fixoComAsAcoes ? 0 : (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 }]}>{fixo}</View>
     </View>
   ) : linha;
   if (!setaPequena) return comFixo;

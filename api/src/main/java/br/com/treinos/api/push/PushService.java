@@ -26,6 +26,7 @@ import java.util.UUID;
  * usuário da sessão (o controller o entrega). O valor do token nunca vai a log, auditoria nem exportação. Cada gancho de aviso grava também o
  * item do sino ({@link NotificacaoService}, V173) na mesma transação, com o mesmo texto fixo do push e SEM depender da chave do push, do
  * token nem da preferência de push: o push é só o aviso e o sino é o histórico (decisão 3 e 6 do plano da central de notificações).
+ * Os dois que saem direto, fora da fila, registram por {@link #registrarNoSino}.
  */
 @Service
 public class PushService {
@@ -139,6 +140,15 @@ public class PushService {
         responsavelDoSino(consultoriaId, alunoId).ifPresent(u -> avisarMembro(consultoriaId, u.getId(), TipoDePush.NOTA_NO_TREINO, chaveDaHora(alunoId)));
         responsavelQueRecebe(consultoriaId, alunoId).ifPresent(u -> repositorio.enfileirarNotaNoTreino(consultoriaId, u.getId(),
                 alunoId, TipoDePush.corpoDaNota(repositorio.nomeDoAluno(consultoriaId, alunoId), exercicioNome)));
+    }
+
+    /**
+     * Item do sino do aluno para os avisos que saem direto, fora da fila ({@code REENGAJAMENTO} e {@code SATISFACAO}): texto fixo do
+     * tipo (nunca o texto da consultoria, que leva o nome). Quem chama é dono do evento e dá a {@code chave} dele.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void registrarNoSino(UUID consultoriaId, UUID alunoId, TipoDePush tipo, String chave) {
+        notificacoes.registrarParaAluno(consultoriaId, alunoId, tipo.name(), tipo.titulo(), tipo.corpo(), tipo.destinoNoApp(), chave);
     }
 
     /** A chave do push ({@code TREINOS_PUSH_HABILITADO}): a rotina do pagamento atrasado não grava marco com ela desligada. */

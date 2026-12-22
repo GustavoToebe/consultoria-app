@@ -2,6 +2,7 @@ package br.com.treinos.api.agente.ferramentas;
 
 import br.com.treinos.api.agente.RascunhosDoAgente;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.alunos.dto.AlunoDtos.PaginaAlunos;
 import br.com.treinos.api.biblioteca.Alimento;
@@ -33,6 +34,7 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
     private static final int LIMITE_DA_BIBLIOTECA = 15;
 
     private final AlunoService alunos;
+    private final AlunosDoEscopo escopo;
     private final RascunhosDoAgente rascunhos;
     private final PastaService pastas;
     private final PlanoTreinoService treinos;
@@ -41,9 +43,10 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
     private final AlimentoRepository alimentos;
     private final JsonMapper json;
 
-    FerramentasDeConsulta(AlunoService alunos, RascunhosDoAgente rascunhos, PastaService pastas, PlanoTreinoService treinos,
-                          PlanoDietaService dietas, ExercicioRepository exercicios, AlimentoRepository alimentos, JsonMapper json) {
+    FerramentasDeConsulta(AlunoService alunos, AlunosDoEscopo escopo, RascunhosDoAgente rascunhos, PastaService pastas,
+                          PlanoTreinoService treinos, PlanoDietaService dietas, ExercicioRepository exercicios, AlimentoRepository alimentos, JsonMapper json) {
         this.alunos = alunos;
+        this.escopo = escopo;
         this.rascunhos = rascunhos;
         this.pastas = pastas;
         this.treinos = treinos;
@@ -101,6 +104,7 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
     private JsonNode contextoDoAluno(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ALUNO_LER");
         UUID alunoId = Dados.uuid(entrada, "alunoId");
+        escopo.exigir(alunoId); // "só os próprios alunos": o detalhe não aplica a trava
         AlunoDetalhe a = alunos.detalhe(alunoId);
         ObjectNode r = Dados.objeto();
         r.put("id", a.id().toString()).put("nome", Dados.neutro(a.nome())).put("ativo", a.ativo());

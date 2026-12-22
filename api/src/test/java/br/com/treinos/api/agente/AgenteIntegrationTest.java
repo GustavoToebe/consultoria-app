@@ -669,6 +669,142 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
         assertThat(s.path("descansoSegundos").asInt()).isEqualTo(90);
     }
 
+    // ---- "só os próprios alunos" ----
+
+    @Test
+    void perfilSoComOsPropriosAlunosNaoAlcancaAlunoDeOutroResponsavel() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluna Alheia Fictícia");
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Travado fictício", "soAlunosProprios", true,
+                "permissoes", Set.of("ALUNO_LER", "AGENTE_USAR")), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+
+        api.post("/agente/conversas", travado, Map.of("alunoContextoId", aluno), 404);
+        String conversa = novaConversa(travado, null);
+        api.post("/agente/conversas/" + conversa + "/mensagens", travado, Map.of("texto", "Oi", "alunoContextoId", aluno), 404);
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_contexto_aluno", entrada("alunoId", aluno)),
+                ProvedorDoAgenteDeTeste.texto("Não achei."));
+        enviar(travado, conversa, "Resuma o aluno", 200);
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(1)).contains("Aluno não encontrado").doesNotContain("Aluna Alheia");
+    }
+
+    // ---- inclusão de exercício e quantidade da dieta ----
+
+    @Test
+    void adicionarExercicioCopiaSoTipoEDescansoDaReferenciaERecusaCardio() throws Exception {
+        var p = alunoComTreino("Aluno Fictício Inclusão");
+        JsonNode detalhe = detalheDoTreino(p.planoId());
+        var rascunho = (tools.jackson.databind.node.ObjectNode) detalhe.path("rascunho").deepCopy();
+        var ultima = (tools.jackson.databind.node.ObjectNode) rascunho.path("sessoes").get(0).path("exercicios").get(0).path("series").get(2);
+        ultima.put("descansoSegundos", 75).put("alvoExtra", "Falhar na última");
+        api.put("/planos-treino/" + p.planoId() + "/rascunho", admin,
+                ApiDeTeste.rascunho("Plano de teste", rascunho, detalhe.path("plano").path("versao").asLong()), 200);
+        String sessaoUid = rascunho.path("sessoes").get(0).path("uid").asString();
+        UUID novo = api.criarExercicio(admin, "Crucifixo fictício");
+        String cardio = api.post("/exercicios", admin, Map.of("nome", "Bicicleta fictícia", "modalidade", "CARDIO"), 200)
+                .path("id").asString();
+        String conversa = novaConversa(admin, p.aluno());
+
+        ProvedorDoAgenteDeTeste.enfileirar(
+                ProvedorDoAgenteDeTeste.ferramenta("t1", "adicionar_exercicio_treino", entrada("alunoId", p.aluno(), "planoId",
+                        p.planoId(), "sessaoUid", sessaoUid, "exercicioId", cardio, "series", 1, "repsMin", 10, "repsMax", 12)),
+                ProvedorDoAgenteDeTeste.ferramenta("t2", "adicionar_exercicio_treino", entrada("alunoId", p.aluno(), "planoId",
+                        p.planoId(), "sessaoUid", sessaoUid, "exercicioId", novo, "series", 2, "repsMin", 10, "repsMax", 12)),
+                ProvedorDoAgenteDeTeste.texto("Incluí."));
+        JsonNode r = enviar(admin, conversa, "Inclua um crucifixo", 200);
+
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(1)).contains("cardio se inclui pelo editor");
+        assertThat(r.path("alteracoes")).hasSize(1);
+        JsonNode exs = detalheDoTreino(p.planoId()).path("rascunho").path("sessoes").get(0).path("exercicios");
+        assertThat(exs).hasSize(2);
+        JsonNode incluido = exs.get(1);
+        assertThat(incluido.path("nome").asString()).isEqualTo("Crucifixo fictício");
+        assertThat(incluido.path("series")).hasSize(2);
+        for (JsonNode s : incluido.path("series")) {
+            assertThat(s.path("tipo").asString()).isEqualTo("BACK_OFF");
+            assertThat(s.path("descansoSegundos").asInt()).isEqualTo(75);
+            assertThat(s.path("repsMin").asInt()).isEqualTo(10);
+            assertThat(s.path("repsMax").asInt()).isEqualTo(12);
+            for (String campo : new String[] {"carga", "esforco", "tecnica", "cardio", "alvoExtra"}) {
+                assertThat(s.hasNonNull(campo)).as(campo).isFalse();
+            }
+        }
+    }
+
+    @Test
+    void ajustarQuantidadeAnulaAMedidaCaseiraEEscalaOsSubstitutos() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Medida");
+        UUID arroz = alimento("Arroz de medida fictício", 3, 28, 0);
+        UUID itemUid = UUID.randomUUID();
+        Map<String, Object> item = itemDeDieta(itemUid, arroz, "Arroz de medida fictício", 150, "42");
+        item.put("medidaCaseira", "colher de sopa");
+        item.put("medidaCaseiraQtd", 6);
+        item.put("substitutos", List.of(
+                Map.of("nome", "Batata fictícia", "quantidade", 112, "unidade", "g", "kcal", 100, "proteina", 2),
+                Map.of("nome", "Pão fictício", "quantidade", 2, "unidade", "un")));
+        Map<String, Object> conteudo = Map.of("refeicoes", List.of(Map.of("uid", UUID.randomUUID(), "nome", "Almoço", "horario", "12:00",
+                "opcoes", List.of(Map.of("uid", UUID.randomUUID(), "rotulo", "A", "itens", List.of(item))))));
+        JsonNode plano = api.post("/alunos/" + aluno + "/planos-dieta", admin, Map.of("titulo", "Dieta fictícia"), 200);
+        String planoId = plano.path("plano").path("id").asString();
+        api.put("/planos-dieta/" + planoId + "/rascunho", admin,
+                ApiDeTeste.rascunho("Dieta fictícia", conteudo, plano.path("plano").path("versao").asLong()), 200);
+        String conversa = novaConversa(admin, aluno);
+        ProvedorDoAgenteDeTeste.enfileirar(
+                ProvedorDoAgenteDeTeste.ferramenta("t1", "ajustar_quantidade_item_dieta", entrada("alunoId", aluno, "planoId", planoId,
+                        "itemUid", itemUid, "quantidade", 225)),
+                ProvedorDoAgenteDeTeste.texto("Ajustei."));
+        assertThat(enviar(admin, conversa, "Aumente o arroz", 200).path("alteracoes")).hasSize(1);
+
+        JsonNode depois = api.get("/planos-dieta/" + planoId, admin, 200).path("rascunho").path("refeicoes").get(0).path("opcoes").get(0)
+                .path("itens").get(0);
+        assertThat(depois.path("quantidade").decimalValue()).isEqualByComparingTo("225");
+        assertThat(depois.hasNonNull("medidaCaseira")).isFalse();
+        assertThat(depois.hasNonNull("medidaCaseiraQtd")).isFalse();
+        JsonNode batata = depois.path("substitutos").get(0);
+        assertThat(batata.path("quantidade").decimalValue()).isEqualByComparingTo("170"); // 112 x 1,5 = 168, no passo de 5 g
+        assertThat(batata.path("kcal").decimalValue()).isEqualByComparingTo("151.79");
+        assertThat(batata.path("proteina").decimalValue()).isEqualByComparingTo("3.04");
+        assertThat(depois.path("substitutos").get(1).path("quantidade").decimalValue()).isEqualByComparingTo("3");
+    }
+
+    // ---- anonimização ----
+
+    @Test
+    void anonimizarApagaAsConversasDoAlunoMesmoComOFocoTrocado() throws Exception {
+        var p = alunoComTreino("Aluno Fictício Anonimizado");
+        UUID outro = api.criarAluno(admin, "Outro Aluno Fictício");
+        UUID novo = api.criarExercicio(admin, "Remada fictícia");
+        String exUid = primeiroExercicio(detalheDoTreino(p.planoId())).path("uid").asString();
+
+        // 1: falou do aluno e depois trocou o foco da conversa
+        String focoTrocado = novaConversa(admin, p.aluno());
+        enviar(admin, focoTrocado, "Sobre este aluno", 200);
+        api.post("/agente/conversas/" + focoTrocado + "/mensagens", admin, Map.of("texto", "Agora o outro", "alunoContextoId", outro), 200);
+        // 2: sem aluno em foco, mas alterou o plano dele
+        String soAlteracao = novaConversa(admin, null);
+        ProvedorDoAgenteDeTeste.enfileirar(
+                ProvedorDoAgenteDeTeste.ferramenta("t1", "substituir_exercicio_treino", entrada("alunoId", p.aluno(), "planoId",
+                        p.planoId(), "exercicioUid", exUid, "novoExercicioId", novo)),
+                ProvedorDoAgenteDeTeste.texto("Troquei."));
+        assertThat(enviar(admin, soAlteracao, "Troque", 200).path("alteracoes")).hasSize(1);
+        // 3: aberta com ele em foco, sem mensagem; 4: só do outro aluno
+        String vazia = novaConversa(admin, p.aluno());
+        String doOutro = novaConversa(admin, outro);
+        enviar(admin, doOutro, "Sobre o outro", 200);
+
+        api.patch("/alunos/" + p.aluno() + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + p.aluno() + "/anonimizar", admin, Map.of("nomeConfirmado", "Aluno Fictício Anonimizado"), 200);
+
+        for (String apagada : new String[] {focoTrocado, soAlteracao, vazia}) {
+            api.get("/agente/conversas/" + apagada, admin, 404);
+        }
+        api.get("/agente/conversas/" + doOutro, admin, 200);
+        assertThat(jdbc.queryForObject("select count(*) from agente_alteracao where consultoria_id = ?", Integer.class,
+                consultoriaDe(admin))).isZero();
+    }
+
     // ---- retenção ----
 
     @Test
@@ -678,10 +814,15 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
         String nova = novaConversa(admin, null);
         enviar(admin, nova, "Oi", 200);
         jdbc.update("update agente_conversa set atualizado_em = now() - interval '91 days' where id = ?::uuid", velha);
+        jdbc.update("update agente_mensagem set criado_em = now() - interval '91 days' where conversa_id = ?::uuid", velha);
+        // conversa ainda usada: a mensagem velha sai, a recente fica
+        enviar(admin, nova, "De novo", 200);
+        jdbc.update("update agente_mensagem set criado_em = now() - interval '91 days' where id in"
+                + " (select id from agente_mensagem where conversa_id = ?::uuid order by criado_em limit 2)", nova);
 
         assertThat(retencao.limpar(Instant.now())).isGreaterThanOrEqualTo(1);
         api.get("/agente/conversas/" + velha, admin, 404);
-        api.get("/agente/conversas/" + nova, admin, 200);
+        assertThat(api.get("/agente/conversas/" + nova, admin, 200).path("mensagens")).hasSize(2);
         assertThat(jdbc.queryForObject("select count(*) from agente_mensagem where conversa_id = ?::uuid", Integer.class, velha)).isZero();
     }
 }

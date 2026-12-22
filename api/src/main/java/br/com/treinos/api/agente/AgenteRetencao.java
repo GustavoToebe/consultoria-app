@@ -12,8 +12,8 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Retenção das conversas do assistente (texto de pergunta e resposta, rascunho de antes de cada alteração): 90 dias parados e saem
- * (mensagens e alterações em cascata). Uma consultoria por vez, cada uma na própria transação dentro do {@link TenantContext},
+ * Retenção das conversas do assistente (texto de pergunta e resposta, rascunho de antes de cada alteração): cada mensagem sai 90 dias
+ * depois de escrita (alterações em cascata), mesmo em conversa ainda usada, e a conversa antiga sem mensagem sai junto. Uma consultoria por vez, cada uma na própria transação dentro do {@link TenantContext},
  * como as outras limpezas diárias. Só o total é devolvido; nada em log.
  */
 @Component
@@ -40,7 +40,7 @@ public class AgenteRetencao {
         }
     }
 
-    /** Apaga as conversas sem atividade há mais que {@code retencaoDias}; devolve quantas saíram. */
+    /** Apaga o que foi escrito há mais que {@code retencaoDias}; devolve quantas conversas saíram. */
     public int limpar(Instant agora) {
         Instant limite = agora.minus(Duration.ofDays(propriedades.getRetencaoDias()));
         int total = 0;

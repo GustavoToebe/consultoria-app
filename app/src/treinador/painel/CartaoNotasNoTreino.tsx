@@ -28,7 +28,7 @@ import { useVistoDasNotas } from './useVistoDasNotas';
  * Corpo do bloco "Notas para ver" do Início (D7 e D15, regra `NOTA_NO_TREINO`; o título, os 14 dias e o Todos/Meus ficam na
  * faixa do `BlocoDoPainel`): as notas que a equipe ainda não viu, o aluno e o dia agrupados num cartão compacto (`GrupoDaNota`),
  * em grade (1 coluna no celular, 2 em telas médias, 3 nas largas), com as que falam de dor na frente. Pequeno mostra 3, Médio 5
- * e Grande 10; "Ver todas (N)" abre a lista inteira (até as 50 da API) numa `Folha` (`ListaDasNotas`: a nota inteira, os grupos
+ * e Grande 10; "Ver todas (N)" abre a lista inteira (até as 50 da API) numa `Folha` (`ListaDasNotas`: o trecho e "Ver nota inteira", os grupos
  * "Precisa de atenção" e "Outras notas", os filtros e o "Marcar todas como vistas"). "Marcar como vista" vale para a equipe toda
  * (`useVistoDasNotas`). Tocar numa nota busca o treino concluído daquele dia (`GET /alunos/{id}/sessoes-concluidas`) e abre o
  * "Ver treino" (`FolhaTreinoConcluido`), que marca o "Visto"; ao fechar, o bloco recarrega e a nota sai. Treino ainda não

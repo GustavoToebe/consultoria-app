@@ -41,6 +41,7 @@ class XpNoRankingIntegrationTest extends AbstractIntegrationTest {
     private JsonNode loginA;
     private JsonNode loginB;
     private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+    private final java.util.Set<String> jaMarcadas = new java.util.HashSet<>();
 
     /** O treino publicado de um aluno: o plano de teste tem uma sessão TREINO de dia fixo (segunda) e um descanso. */
     private record Plano(ApiDeTeste.TreinoDeTeste treino, String versao) {
@@ -75,6 +76,10 @@ class XpNoRankingIntegrationTest extends AbstractIntegrationTest {
             sessao.put("resultado", resultado);
         }
         sessao.put("alteradoNoAparelhoEm", quando.toString());
+        // Concluir exige série marcada: uma por plano e dia (reenviar a conclusão do mesmo dia não marca de novo).
+        if (resultado != null && jaMarcadas.add(p.versao() + data)) {
+            api.marcarSerie(login, p.versao(), p.treino(), data);
+        }
         api.post("/aluno/sessoes-concluidas", login, Map.of("registros", List.of(sessao)), 200);
     }
 

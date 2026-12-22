@@ -77,15 +77,19 @@ public class CreditosDoAgente {
 
     /**
      * Acerta o custo real: além da reserva de 1 crédito, cobra o excedente da franquia e depois do saldo avulso, sem passar do que há
-     * (a mensagem já foi atendida: o saldo não fica negativo). Devolve quantos créditos a mensagem custou ao todo.
+     * (a mensagem já foi atendida: o saldo não fica negativo). Se o ciclo virou depois da reserva, o excedente não é cobrado: nem do
+     * mês novo nem do saldo avulso comprado. Devolve quantos créditos a mensagem custou ao todo.
      */
     @Transactional
     public long liquidar(Reserva reserva, long creditosTotais) {
         AgenteSaldo s = saldos.daConsultoriaTravada().orElseThrow(() -> new IllegalStateException("Saldo do assistente ausente."));
+        if (!s.getCicloInicio().equals(reserva.cicloInicio())) {
+            return 1;
+        }
         long extra = Math.max(0, creditosTotais - 1);
         long cobrado = 1;
         Instant agora = Instant.now();
-        if (extra > 0 && s.getCicloInicio().equals(reserva.cicloInicio())) {
+        if (extra > 0) {
             long mensal = Math.min(extra, Math.max(0, propriedades.getFranquiaMensalPadrao() - s.getUsadosNoCiclo()));
             if (mensal > 0) {
                 s.usarDoMes(mensal, agora);
