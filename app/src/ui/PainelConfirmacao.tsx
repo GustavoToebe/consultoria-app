@@ -11,6 +11,7 @@ import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, LINHA_DA_FAIXA, RAIO,
 import { Botao } from './Botao';
 import { MensagemDeErro } from './Campo';
 import { usePortalDaFolha, type PortalDaFolhaValor } from './Folha';
+import { useConfirmacaoPorCima, usePortalDaFolhaDoTopo } from './historicoDasFolhas';
 import { RodapeDeAcoes } from './LinhaDeAcoes';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
@@ -59,9 +60,12 @@ export function PainelConfirmacao(props: Props) {
   const { cores, bordas } = useTema();
   const { width } = useWindowDimensions();
   const focoAnterior = useRef<HTMLElement | null>(null);
-  // Dentro de uma Folha o diálogo vai para o portal dela; no da raiz ficaria escondido atrás do Modal.
+  // Com uma Folha aberta o diálogo vai para o portal dela; no da raiz ficaria escondido atrás do Modal. Desenhado fora da
+  // Folha que o abriu (irmão dela no JSX), vale a do topo (22/12: a pergunta das fotos antigas abria atrás da janela).
   const portalDeQuemContem = usePortalDaFolha();
-  const portal = props.portal ?? portalDeQuemContem;
+  const portalDoTopo = usePortalDaFolhaDoTopo(props.visivel && !props.portal && !portalDeQuemContem);
+  const portal = props.portal ?? portalDeQuemContem ?? portalDoTopo;
+  useConfirmacaoPorCima(props.visivel, portal?.nome, props.aoCancelar);
   const saida = props.variante === 'saida';
   const estreito = width < LARGURA_MENU_LATERAL;
   const principal = useRef<View>(null);
