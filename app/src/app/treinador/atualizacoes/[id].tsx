@@ -23,7 +23,7 @@ import { ContadorDeCaracteres } from '../../../treinador/dieta/ContadorDeCaracte
 import { usePainelRecolhivel } from '../../../treinador/plano/PainelRecolhivel';
 import { blocosDaEvolucaoDaRevisao, EvolucaoDaRevisao } from '../../../treinador/revisao/EvolucaoDaRevisao';
 import { MudancasDaAtualizacao } from '../../../treinador/revisao/MudancasDaAtualizacao';
-import { PrescritoDaAtualizacao } from '../../../treinador/revisao/PrescritoDaAtualizacao';
+import { ACAO_DO_TOPO, PrescritoDaAtualizacao } from '../../../treinador/revisao/PrescritoDaAtualizacao';
 import { RespostasDaRevisao } from '../../../treinador/revisao/RespostasDaRevisao';
 import { Abas } from '../../../ui/Abas';
 import { useAviso } from '../../../ui/Aviso';
@@ -164,12 +164,12 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl}: {
   const alternarAoLado=(proximaAba:AbaDaRevisao)=>{focarAlternar.current=true;aoLadoGuardado.alternar();router.setParams({aba:proximaAba==='respostas'?undefined:proximaAba});};
   const conteudo=aba.ativa==='evolucao'?<EvolucaoDaRevisao alunoId={a.alunoId} />
     :aba.ativa==='prescricao'?<PrescritoDaAtualizacao atualizacao={a} curto={curto}
-      acao={aoLadoGuardado.ativo?<Botao rotulo="Ver ao lado" rotuloAcessivel="Ver a prescrição ao lado das respostas" tipo="secundario" tamanho="pequeno" ref={botaoAlternar} aoTocar={()=>alternarAoLado('respostas')} />:undefined} />
+      acao={aoLadoGuardado.ativo?<Botao rotulo="Ver ao lado" rotuloAcessivel="Ver a prescrição ao lado das respostas" tipo="secundario" tamanho="pequeno" style={ACAO_DO_TOPO} ref={botaoAlternar} aoTocar={()=>alternarAoLado('respostas')} />:undefined} />
     :aoLado?<View style={estilos.comparar}>
       <View style={estilos.coluna}>{respostas(true)}</View>
       <View style={estilos.coluna}>
-        <PrescritoDaAtualizacao atualizacao={a} curto={false} esticar
-          acao={<Botao rotulo="Ver na aba" rotuloAcessivel="Ver a prescrição numa aba" tipo="secundario" tamanho="pequeno" ref={botaoAlternar} aoTocar={()=>alternarAoLado('prescricao')} />} />
+        <PrescritoDaAtualizacao atualizacao={a} curto={false} aoLado
+          acao={<Botao rotulo="Ver na aba" rotuloAcessivel="Ver a prescrição numa aba" tipo="secundario" tamanho="pequeno" style={ACAO_DO_TOPO} ref={botaoAlternar} aoTocar={()=>alternarAoLado('prescricao')} />} />
       </View>
     </View>
     :respostas(false);
