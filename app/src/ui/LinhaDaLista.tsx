@@ -45,6 +45,8 @@ interface Base {
   aoPararEmCima?: () => void;
   /** Borda na cor do texto (item escolhido, como no Catálogo). */
   marcado?: boolean;
+  /** Título riscado (compromisso cancelado), sempre com um selo que diga o porquê. */
+  riscado?: boolean;
   /** Linha apagada (0,6), por exemplo o que já está na biblioteca. Ações e `children` não apagam. */
   esmaecido?: boolean;
   /** Conteúdo embaixo da linha, dentro da mesma borda (as instruções abertas do Catálogo). */
@@ -152,7 +154,7 @@ export function LinhaDaLista(p: PropsDaLinha) {
         // O nome que abre outra tela (`rotuloDosTextos`) tem a marca de link do app: sublinhado, na cor do texto.
         : p.tituloEmUmaLinha
           ? <View ref={comDica(p.titulo)}><Texto variante="bloco" numberOfLines={1}>{p.titulo}</Texto></View>
-          : <Texto variante="bloco" style={p.aoTocarTextos && p.rotuloDosTextos ? estilos.tituloDoLink : undefined}>{p.titulo}</Texto>}
+          : <Texto variante="bloco" style={[p.aoTocarTextos && p.rotuloDosTextos ? estilos.tituloDoLink : undefined, p.riscado && estilos.riscado]}>{p.titulo}</Texto>}
       {p.metadados ? <Texto variante="pequeno" numerico>{p.metadados}</Texto> : null}
       {p.valores ?? null}
       {p.descricao ? <Texto variante="suave" numberOfLines={2}>{p.descricao}</Texto> : null}
@@ -372,6 +374,7 @@ const estilos = StyleSheet.create({
   // Linha de tabela: cantos retos, para o realce encostar na divisória de cima e na de baixo.
   linhaDeTabela: { borderRadius: 0 },
   esmaecido: { opacity: 0.6 },
+  riscado: { textDecorationLine: 'line-through' },
   // Seta, caixa e miniatura nunca encolhem quando o nome é comprido.
   fixo: { flexShrink: 0 },
   // Igual à `LinhaDeModelo` de antes: o Planejamento não muda.

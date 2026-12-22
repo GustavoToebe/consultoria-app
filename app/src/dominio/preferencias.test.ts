@@ -26,7 +26,7 @@ describe('preferências pessoais', () => {
   });
 
   it('aceita o objeto e o texto salvo, valor por valor', () => {
-    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', modoDaltonico: true, previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', academia: { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: 5, maximoKg: 100, auxiliaresKg: [1.25, 2.5] }, halteresKg: [10, 12] }, tipoDeEquipamentoPorExercicio: { ex1: 'HALTER' }, passoDoTutorial: 4, corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'semRegistro'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
+    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', modoDaltonico: true, previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], horarioDeTrabalho: { inicio: 7, fim: 20 }, agruparAtualizacoes: false, gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', academia: { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: 5, maximoKg: 100, auxiliaresKg: [1.25, 2.5] }, halteresKg: [10, 12] }, tipoDeEquipamentoPorExercicio: { ex1: 'HALTER' }, passoDoTutorial: 4, corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'semRegistro'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
     expect(normalizarPreferencias(salvo)).toEqual(salvo);
     expect(normalizarPreferencias(JSON.stringify(salvo))).toEqual(salvo);
     expect(normalizarPreferencias({ tema: 'CLARO' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'CLARO' });
@@ -54,6 +54,16 @@ describe('preferências pessoais', () => {
     // Progresso do tutorial (11/12): só um índice inteiro plausível; o resto é "sem progresso".
     expect(normalizarPreferencias({ passoDoTutorial: 0 }).passoDoTutorial).toBe(0);
     for (const v of [-1, 2.5, '3', 64, null, undefined]) expect(normalizarPreferencias({ passoDoTutorial: v }).passoDoTutorial).toBeNull();
+  });
+
+  it('agenda: das 6h às 22h e atualizações agrupadas por padrão; horário impossível volta ao padrão', () => {
+    expect(PREFERENCIAS_PADRAO.horarioDeTrabalho).toEqual({ inicio: 6, fim: 22 });
+    expect(PREFERENCIAS_PADRAO.agruparAtualizacoes).toBe(true);
+    expect(normalizarPreferencias({ horarioDeTrabalho: { inicio: 0, fim: 24 } }).horarioDeTrabalho).toEqual({ inicio: 0, fim: 24 });
+    for (const v of [null, '6-22', { inicio: 22, fim: 6 }, { inicio: 8, fim: 8 }, { inicio: 6.5, fim: 22 }, { inicio: -1, fim: 10 }, { inicio: 6, fim: 25 }, { inicio: 6 }]) {
+      expect(normalizarPreferencias({ horarioDeTrabalho: v }).horarioDeTrabalho).toEqual({ inicio: 6, fim: 22 });
+    }
+    expect(normalizarPreferencias({ agruparAtualizacoes: 'não' }).agruparAtualizacoes).toBe(true);
   });
 
   it('largura do conteúdo: Automática por padrão; só AUTOMATICA ou LIMITADA valem e o resto volta ao padrão', () => {

@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Configuracao } from '../../api/tipos';
 import { barraDoTipo } from '../../aluno/PartesDaSerie';
 import type { TipoEmEdicao } from '../../dominio/edicaoMetodologia';
-import { marcadorDoTipoDeSerie } from '../../dominio/coresDeSerie';
+import { COR_DO_TIPO_LIGADA, marcadorDoTipoDeSerie } from '../../dominio/coresDeSerie';
 import { duasColunasCom } from '../../dominio/grade';
 import { PAPEIS, rotuloDoPapel, tipoTrabalho } from '../../dominio/metodologia';
 import { seloDaPrescricaoPadrao } from '../../dominio/prescricaoPadraoDoTipo';
@@ -50,7 +50,8 @@ interface Props {
 /**
  * Um tipo de série (linha da lista, com o ⋯ de mover e excluir). Recolhido: a barra na cor do tipo, o nome, o papel e a
  * pílula com a prescrição padrão. Aberto (11/12), blocos com título: Identificação (nome e papel; o código num selo de
- * leitura), Cor (21/12: paleta, "Personalizada" com a trava de contraste e a prévia no claro e no escuro), Explicação para o aluno (com a prévia do que ele vê), Prescrição padrão (em frase, com o resumo ao vivo) e, no
+ * leitura), Cor (21/12: paleta, "Personalizada" com a trava de contraste e a prévia no claro e no escuro; só com
+ * `COR_DO_TIPO_LIGADA`), Explicação para o aluno (com a prévia do que ele vê), Prescrição padrão (em frase, com o resumo ao vivo) e, no
  * tipo de preparação, os percentuais por quantidade. Em pares numa `Grade` (duas colunas quando cabem; as linhas alinhadas
  * e da mesma altura). Só organização: os campos, as regras e o que se grava são os de antes.
  */
@@ -63,9 +64,9 @@ export function CartaoDoTipo({ tipo: t, config, problemas: p, posicao, total, ab
   const faixa = barraDoTipo(corDoTipo(t.codigo, t.papel, t.cor)?.cor ?? null);
   const blocos = [
     <Identificacao key="identificacao" tipo={t} problemas={p} aoMudar={aoMudar} />,
-    <Bloco key="cor" titulo="Cor" dica="A faixa e o selo deste tipo no treino e no app do aluno. Um tom só; o app ajusta a leitura em cada tema.">
+    ...(COR_DO_TIPO_LIGADA ? [<Bloco key="cor" titulo="Cor" dica="A faixa e o selo deste tipo no treino e no app do aluno. Um tom só; o app ajusta a leitura em cada tema.">
       <CorDoTipoDeSerie codigo={t.codigo} papel={t.papel} nome={nome} cor={t.cor} aoMudar={(cor) => aoMudar({ cor })} />
-    </Bloco>,
+    </Bloco>] : []),
     <ExplicacaoParaOAluno key="explicacao" tipo={t} nome={nome} erro={p.explicacao} aoMudar={aoMudar} />,
     <Bloco key="prescricao" titulo="Prescrição padrão" dica="O que as séries novas deste tipo recebem. Mudar aqui não altera séries já gravadas.">
       <PrescricaoPadraoDoTipo tipo={t} config={config} problemas={p} aoMudar={aoMudar} />

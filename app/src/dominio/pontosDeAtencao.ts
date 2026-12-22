@@ -104,9 +104,16 @@ export function pontosDeAtencao(atual: ComAtencao): PontoDeAtencao[] {
     });
 }
 
-/** Os chips da linha da lista: os textos dos 2 primeiros pontos (a ordem da API, a mesma do detalhe) e quantos sobram ("+N"). */
+/** O ponto "Poucos dias com treino" da linha, ou nulo: na lista ele pinta o chip de treino (`chipsDaAtualizacao`), não ganha outro. */
+export const pontoDePoucosTreinos = (pontos: readonly PontoDaLista[] | null | undefined): PontoDaLista | null =>
+  pontos?.find((p) => p.tipo === 'POUCOS_TREINOS') ?? null;
+
+/**
+ * Os chips de atenção da linha da lista: os textos dos 2 primeiros pontos (a ordem da API, a mesma do detalhe) e quantos sobram
+ * ("+N"), sem o de poucos treinos, que é o chip de treino em âmbar.
+ */
 export function chipsDosPontos(pontos: readonly PontoDaLista[] | null | undefined, maximo = 2): { textos: string[]; mais: number } {
-  const conhecidos = (pontos ?? []).filter((p) => ehTipoDeRegra(p.tipo));
+  const conhecidos = (pontos ?? []).filter((p) => ehTipoDeRegra(p.tipo) && p.tipo !== 'POUCOS_TREINOS');
   return { textos: conhecidos.slice(0, maximo).map((p) => textoDoPonto(p, p.rotulo).texto), mais: Math.max(0, conhecidos.length - maximo) };
 }
 

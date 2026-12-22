@@ -25,6 +25,7 @@ import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { ListaDeNotificacoes } from './ListaDeNotificacoes';
 import { CampoDeNotas, CamposDoHorario, ErroDoCampo, RepeticaoDoFormulario, TituloDaParte } from './PecasDoFormulario';
+import { TABULAR } from './NumeroDoDia';
 
 // O `PainelDeAgendas` importa o erro daqui.
 export { ErroDoCampo } from './PecasDoFormulario';
@@ -126,7 +127,7 @@ function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }: {
   return (
     <View testID="primeiro-bloco" style={estilos.participantes}>
       {/* Só os números em fonte numérica; o resto fica na fonte do texto. */}
-      <Texto variante="rotulo" cor={cores.texto}>Alunos · <Texto variante="rotulo" cor={cores.texto} numerico>{String(alunoIds.length)}</Texto> de <Texto variante="rotulo" cor={cores.texto} numerico>{String(ALUNOS_MAXIMO)}</Texto></Texto>
+      <Texto variante="rotulo" cor={cores.texto} style={TABULAR}>{`Alunos · ${alunoIds.length} de ${ALUNOS_MAXIMO}`}</Texto>
       {/* Os chips e o "Adicionar" na mesma faixa, com a altura do campo do título do evento. */}
       <View style={estilos.faixa}>
       {alunoIds.length ? (

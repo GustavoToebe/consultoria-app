@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao, VariacaoDaDieta, VersaoDetalhe } from '../src/api/tipos';
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } from './aluno';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 /**
  * Dieta por dia da semana (passos 3 e 4 do plano `dieta-por-dia-da-semana`; abas e faixa da semana em 25/11): no editor,
  * as abas das variações e a faixa dos dias (o nome da variação de cada um; tocar passa o dia para a aberta), duplicar,
@@ -296,7 +297,7 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 1000 });
     const { naoTratadas, errosDaPagina } = await abrirEditor(page, { ...VAZIA, variacoes: [{ ...TREINO, dias: [3, 5] }, DESCANSO] });
     await expect(page.getByText('Seg: o aluno vê "Sem dieta marcada para hoje"', { exact: false })).toBeVisible();
-    await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+    await tocarNaBarra(page, 'Ver como o aluno');
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await expect(folha.getByRole('heading', { name: 'Sem dieta marcada para hoje' })).toBeVisible();
     // Nada de refeições de outro dia como se fossem as de hoje.
@@ -412,7 +413,7 @@ for (const tema of ['CLARO', 'AREIA', 'ESCURO'] as const) {
       await expect(page.getByText('Dom: o aluno vê "Sem dieta marcada para hoje"', { exact: false })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`editor-${largura}-${tema}.png`), fullPage: true });
       // O ícone de erro na aba da variação com problema (contraste nos três temas).
-      await page.getByRole('button', { name: 'Validar' }).click();
+      await tocarNaBarra(page, 'Validar');
       await expect(page.getByRole('tab', { name: /^Descanso, .*precisa corrigir$/ })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`editor-erro-${largura}-${tema}.png`) });
     });

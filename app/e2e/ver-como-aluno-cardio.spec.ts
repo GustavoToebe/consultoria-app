@@ -4,6 +4,7 @@ import type { ConteudoTreino, PlanoDetalhe, PlanoResumo } from '../src/api/tipos
 import { exercicio, serie, sessao as sessaoDeTreino } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { padraoDoProtocolo } from '../src/dominio/cardio';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 
 /**
  * Cardio no "Ver como o aluno" (hotfix 15/12): a lista do dia mostrava só o primeiro bloco. Contínuo e intervalado no mesmo
@@ -62,7 +63,7 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 900 });
     await abrirApi(page, 'CLARO', { [`GET /planos-treino/${TREINO_ID}`]: { corpo: TREINO } });
     await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
-    await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+    await tocarNaBarra(page, 'Ver como o aluno');
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await expect(folha).toBeVisible();
     await folha.getByRole('button', { name: /Cardio e força/ }).first().click();

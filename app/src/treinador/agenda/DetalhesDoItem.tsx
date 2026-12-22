@@ -21,6 +21,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { type ItemDaAgenda, nomeDoTipo, seloDoParticipante } from './itemDaAgenda';
 import { CabecalhoDoItem, ConfirmacaoDoItem, LinhasDoItem, LinkDaFicha, MensagemDoItem } from './PecasDoItem';
 import { type ItemAberto, useItemAberto } from './useItemAberto';
+import { TABULAR } from './NumeroDoDia';
 
 /** Largura do painel de detalhes ao lado da agenda (o mesmo do painel da cobrança no financeiro). */
 export const LARGURA_DO_PAINEL_DO_ITEM = 440;
@@ -99,7 +100,7 @@ function HistoricoDoCompromisso({ id, versao, hoje }: { id: string; versao: numb
                 {eventos.map((e, i) => (
                   <View key={`${e.tipo}:${e.em}:${i}`} style={estilos.passo}>
                     <Texto>{textoDoHistorico(e, hoje)}</Texto>
-                    <Texto variante="pequeno" numerico cor={cores.textoSuave}>{momentoDoHistorico(e.em, hoje)}</Texto>
+                    <Texto variante="pequeno" style={TABULAR} cor={cores.textoSuave}>{momentoDoHistorico(e.em, hoje)}</Texto>
                   </View>
                 ))}
               </View>
