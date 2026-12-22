@@ -6,7 +6,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -38,6 +40,14 @@ public class AgenteMensagem {
     private int creditosConsumidos;
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
+    /** Cartões "Publicar" desta resposta (lista de {@code ContextoDoAgente.Publicacao}). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String publicacoes;
+    /** Ids dos alunos que as ferramentas tocaram: a anonimização deles apaga a conversa. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "alunos_citados", columnDefinition = "jsonb")
+    private String alunosCitados;
 
     protected AgenteMensagem() {
     }
@@ -55,9 +65,15 @@ public class AgenteMensagem {
         return s.length() <= TEXTO_MAXIMO ? s : s.substring(0, TEXTO_MAXIMO);
     }
 
-    void concluir(String texto, int creditos) {
+    void concluir(String texto, int creditos, String publicacoes, String alunosCitados) {
         this.texto = limitar(texto);
         this.creditosConsumidos = creditos;
+        this.publicacoes = publicacoes;
+        this.alunosCitados = alunosCitados;
+    }
+
+    public String getPublicacoes() {
+        return publicacoes;
     }
 
     public UUID getId() {

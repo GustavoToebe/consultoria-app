@@ -1,7 +1,11 @@
 package br.com.treinos.api.agente.ferramentas;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Estado de uma chamada ao assistente (uma mensagem do treinador), na thread da requisição. */
@@ -11,6 +15,16 @@ public final class ContextoDoAgente {
     public record PreferenciaSalva(UUID id, String texto) {
     }
 
+    /** Cartão "Publicar" preparado nesta mensagem (é o que fica gravado nela). */
+    public record Publicacao(String tipo, UUID planoId, UUID alunoId, String titulo, long versao) {
+    }
+
+    /** Teto de alunos que recebem escrita numa mesma mensagem: ação em massa o assistente não faz. */
+    public static final int ALUNOS_COM_ESCRITA_MAXIMOS = 3;
+
+    private final Set<UUID> alunosComEscrita = new LinkedHashSet<>();
+    private final Map<UUID, Publicacao> publicacoes = new LinkedHashMap<>();
+    private final Set<UUID> alunosCitados = new LinkedHashSet<>();
     private final UUID mensagemId;
     private final UUID alunoContextoId;
     private final String textoDoTurno;
@@ -38,6 +52,30 @@ public final class ContextoDoAgente {
 
     public List<String> etapas() {
         return etapas;
+    }
+
+    /** Chamar logo antes de gravar em algo do aluno. */
+    public void reservarEscrita(UUID alunoId) {
+        if (!alunosComEscrita.contains(alunoId) && alunosComEscrita.size() >= ALUNOS_COM_ESCRITA_MAXIMOS) {
+            throw new ErroDaFerramenta("Só altero até " + ALUNOS_COM_ESCRITA_MAXIMOS + " alunos por mensagem. Nada foi gravado para este.");
+        }
+        alunosComEscrita.add(alunoId);
+    }
+
+    public void preparar(Publicacao p) {
+        publicacoes.put(p.planoId(), p);
+    }
+
+    public List<Publicacao> publicacoes() {
+        return List.copyOf(publicacoes.values());
+    }
+
+    public void citar(UUID alunoId) {
+        alunosCitados.add(alunoId);
+    }
+
+    public Set<UUID> alunosCitados() {
+        return alunosCitados;
     }
 
     public PreferenciaSalva preferenciaSalva() {

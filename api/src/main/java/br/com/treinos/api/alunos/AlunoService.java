@@ -733,6 +733,20 @@ public class AlunoService {
         usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> u.alterarTelefone(normalizado));
     }
 
+    /** O assistente só ACRESCENTA à observação da ficha: nunca substitui o que está escrito nem o devolve. */
+    @Transactional
+    public void acrescentarObservacao(UUID id, String texto) {
+        br.com.treinos.api.equipe.AcessoAtual.exigir("ALUNO_ALTERAR");
+        br.com.treinos.api.equipe.AcessoAtual.exigir("ALUNO_SENSIVEL_ALTERAR");
+        Aluno aluno = alunos.buscarParaAlterar(id).orElseThrow(AlunoService::naoEncontrado);
+        exigirNaoAnonimizado(aluno);
+        String atual = aluno.getObservacoes();
+        String nova = atual == null || atual.isBlank() ? texto : atual + "\n" + texto;
+        if (nova.length() > 4000) throw new BadRequestException("A observação passaria de 4000 caracteres; edite na ficha.");
+        aluno.alterarDados(aluno.getNome(), aluno.getEmail(), aluno.getObjetivo(), nova, aluno.getDiasAtualizacao());
+        auditoria.registrarEvento("ALUNO_ALTERADO", "ALUNO", id, "Editou o cadastro do aluno.", List.of("Observações"));
+    }
+
     private Aluno buscar(UUID id) {
         return alunos.findById(id).orElseThrow(AlunoService::naoEncontrado);
     }

@@ -3,6 +3,7 @@ package br.com.treinos.api.agente;
 import br.com.treinos.api.agente.AgenteDtos.Alteracao;
 import br.com.treinos.api.agente.AgenteDtos.ConversaCriada;
 import br.com.treinos.api.agente.AgenteDtos.ConversaDetalhe;
+import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
 import br.com.treinos.api.agente.AgenteDtos.EnviarMensagem;
 import br.com.treinos.api.agente.AgenteDtos.NovaConversa;
 import br.com.treinos.api.agente.AgenteDtos.RespostaDoAgente;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -45,6 +47,12 @@ public class AgenteController {
     public ResponseEntity<ConversaCriada> criarConversa(@RequestBody(required = false) NovaConversa corpo) {
         UUID id = agente.criarConversa(corpo == null ? null : corpo.alunoContextoId());
         return semCache(new ConversaCriada(id));
+    }
+
+    @PreAuthorize(USAR)
+    @GetMapping("/agente/conversas")
+    public ResponseEntity<List<ConversaResumo>> conversas() {
+        return semCache(agente.conversas());
     }
 
     @PreAuthorize(USAR)
