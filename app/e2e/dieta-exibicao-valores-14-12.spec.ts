@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoDieta, ExibicaoValores, ItemDieta, PlanoDetalhe, VersaoDetalhe } from '../src/api/tipos';
 import { sessaoDeAluno } from './aluno';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 
 /**
  * O que o aluno vê dos valores da dieta (D1 de 14/12, `ConteudoDieta.exibicaoValores`): "Tudo" (ausente), "Sem kcal" (macros
@@ -149,7 +150,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('O aluno vê só os alimentos e as quantidades.', { exact: false })).toBeVisible();
       await expect(page.getByText(/Aluno vê só quantidades/).first()).toBeVisible();
 
-      await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+      await tocarNaBarra(page, 'Ver como o aluno');
       const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
       await expect(folha.getByText('Arroz fictício').first()).toBeVisible();
       await expect(folha.getByText('Total do dia', { exact: true })).toHaveCount(0);
