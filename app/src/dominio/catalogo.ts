@@ -1,7 +1,7 @@
 import type { Modalidade } from '../api/tipos';
 import { chipDeUmaOpcao, chipDeVarias } from './filtrosDaBiblioteca';
 import { chipsDosExercicios, nomeDaModalidade, semOFiltro, SEM_FILTROS_DE_EXERCICIOS, type FiltrosDeExercicios } from './exerciciosDaBiblioteca';
-import { inteiroComMilhar } from './formatos';
+import { inteiroComMilhar, plural } from './formatos';
 
 export const CREDITOS_CATALOGO = {
   alimentos:
@@ -13,6 +13,16 @@ export const CREDITOS_CATALOGO = {
 export function textoMostrando(mostrados: number, total: number): string | null {
   if (total <= mostrados) return null;
   return `Mostrando ${mostrados} de ${inteiroComMilhar(total)}. Refine a busca ou escolha um grupo para ver mais.`;
+}
+
+/** "Importar 3 selecionados"; sem nada marcado, sem número (o botão fica desabilitado). */
+export function rotuloDoImportar(quantos: number): string {
+  return quantos === 0 ? 'Importar selecionados' : `Importar ${plural(quantos, 'selecionado', 'selecionados')}`;
+}
+
+/** Aviso depois de importar exercícios: "3 exercícios importados, 1 já estava na biblioteca." */
+export function textoDaImportacao({ importados, ignorados }: { importados: number; ignorados: number }): string {
+  return `${plural(importados, 'exercício importado', 'exercícios importados')}${ignorados ? `, ${plural(ignorados, 'já estava', 'já estavam')} na biblioteca` : ''}.`;
 }
 
 /** Instruções vêm separadas por quebra de linha, um passo por linha. */

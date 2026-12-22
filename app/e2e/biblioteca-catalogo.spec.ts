@@ -102,22 +102,26 @@ test('catálogo: a foto preenche a miniatura e, ao tocar, abre grande sem marcar
     'GET /catalogo/exercicios': { corpo: { itens: [CATALOGO[0]], total: 1 } },
   });
   await page.goto('/treinador/biblioteca?aba=catalogo');
-  const foto = page.getByRole('button', { name: /Demonstração: Supino reto\. Tocar para ampliar/ });
+  const item = page.getByTestId('item-do-catalogo').first();
+  const foto = item.locator('img').first();
   await expect(foto).toBeVisible();
-  await expect(foto.locator('img').first()).toHaveCSS('object-fit', 'cover');
+  await expect(foto).toHaveCSS('object-fit', 'cover');
 
-  await foto.click();
-  const grande = page.getByRole('dialog', { name: 'Demonstração: Supino reto' });
-  await expect(grande).toBeVisible();
-  await expect(grande.locator('img').first()).toHaveCSS('object-fit', 'contain');
-  // Tocar na foto só amplia: o item não foi marcado.
-  await page.keyboard.press('Escape');
-  await expect(grande).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Importar selecionados (0)' })).toBeVisible();
+  // A foto, o nome e o ícone abrem a mesma janela, com a foto inteira; nenhum deles marca o item.
+  const janela = page.getByRole('dialog', { name: /^Supino reto/ });
+  // As duas fotos se alternam uma sobre a outra: quem recebe o toque é a de cima.
+  for (const alvo of [item.locator('img').last(), page.getByText('Supino reto', { exact: true }), page.getByRole('button', { name: 'Ver instruções de Supino reto' })]) {
+    await alvo.click();
+    await expect(janela).toBeVisible();
+    await expect(janela.locator('img').first()).toHaveCSS('object-fit', 'contain');
+    await page.keyboard.press('Escape');
+    await expect(janela).toHaveCount(0);
+  }
+  await expect(page.getByRole('checkbox', { name: 'Supino reto' })).not.toBeChecked();
 
-  // Tocar no nome marca.
-  await page.getByText('Supino reto', { exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Importar selecionados (1)' })).toBeVisible();
+  // Só a caixa marca.
+  await page.getByRole('checkbox', { name: 'Supino reto' }).click();
+  await expect(page.getByRole('button', { name: 'Importar 1 selecionado' })).toBeVisible();
 
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -153,7 +157,7 @@ test('catálogo de alimentos mostra o fator, a importação copia e a biblioteca
   await expect(page.getByText('Abacaxi com casca', { exact: true })).toBeVisible();
   await expect(page.getByText('FC 1,75')).toBeVisible();
   await page.getByText('Abacaxi com casca', { exact: true }).click();
-  await page.getByRole('button', { name: 'Importar selecionados (1)' }).click();
+  await page.getByRole('button', { name: 'Duplicar para editar (1)' }).click();
   await expect(page.getByText('1 importado.')).toBeVisible();
 
   await page.goto('/treinador/biblioteca?aba=alimentos');
@@ -438,77 +442,6 @@ for (const largura of [390, 1280]) {
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
-}
-
-/**
- * Instruções do catálogo: um controle só ("Ver instruções" ↔ "Recolher instruções", com `aria-expanded`) abre a região
- * "Instruções de execução" com os passos na ordem da fonte, numerados pela apresentação (o texto do passo não leva o
- * número). Abrir e recolher não marca o item. Com `CAPTURAS_DIR`, também o tema escuro.
- */
-const PASSOS = ['Deite no banco com os pés apoiados no chão.', 'Desça a barra até a linha do peito, controlando o movimento.', 'Empurre a barra para cima até estender os braços.'];
-const temasDasInstrucoes = process.env.CAPTURAS_DIR ? (['claro', 'escuro'] as const) : (['claro'] as const);
-for (const largura of [390, 1280]) {
-  for (const nomeDoTema of temasDasInstrucoes) {
-    test(`catálogo em ${largura}px, tema ${nomeDoTema}: instruções abrem numa região com os passos em ordem e recolhem`, async ({ page }) => {
-      await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 900 });
-      await page.addInitScript(([id, pref]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(pref)), [TREINADOR.id, TEMAS_DA_FOLHA[nomeDoTema]] as const);
-      await servirFotos(page);
-      const comPassos = { ...CATALOGO[0], instrucoes: PASSOS.join('\n') };
-      const { naoTratadas, errosDaPagina } = await simularApi(page, {
-        ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'BIBLIOTECA_LER', 'BIBLIOTECA_ALTERAR'] })),
-        'GET /inscricoes': { corpo: { itens: [], total: 0 } },
-        'GET /exercicios': { corpo: [] },
-        'GET /catalogo/exercicios/grupos': { corpo: GRUPOS },
-        'GET /catalogo/exercicios': { corpo: { itens: [comPassos, CATALOGO[1]], total: 2 } },
-      });
-      await page.goto('/treinador/biblioteca?aba=catalogo');
-      const ver = page.getByRole('button', { name: 'Ver instruções de Supino reto', exact: true });
-      await expect(ver).toBeVisible();
-      await expect(ver).toHaveAttribute('aria-expanded', 'false');
-      // Sem instruções na fonte, sem controle.
-      await expect(page.getByRole('button', { name: 'Ver instruções de Remada baixa' })).toHaveCount(0);
-      await capturar(page, `catalogo-instrucoes-${largura}-${nomeDoTema}-fechado`);
-
-      await ver.click();
-      const regiao = page.getByRole('region', { name: 'Instruções de execução de Supino reto' });
-      await expect(regiao).toBeVisible();
-      await expect(regiao.getByText('Instruções de execução', { exact: true })).toBeVisible();
-      const passos = regiao.getByRole('listitem');
-      await expect(passos).toHaveCount(PASSOS.length);
-      for (const [i, passo] of PASSOS.entries()) {
-        // Número na coluna própria e o texto da fonte intacto: nada de "1. 1." nem número dentro do passo.
-        await expect(passos.nth(i).getByText(passo, { exact: true })).toBeVisible();
-        await expect(passos.nth(i).getByText(`${i + 1}.`, { exact: true })).toBeVisible();
-        await expect(passos.nth(i)).not.toContainText(`${i + 1}. ${i + 1}.`);
-      }
-      const recolher = page.getByRole('button', { name: 'Recolher instruções de Supino reto', exact: true });
-      await expect(recolher).toHaveAttribute('aria-expanded', 'true');
-      await expect(recolher).toBeFocused();
-      if (largura >= 768) {
-        // No PC o bloco começa onde começa o nome do exercício e o texto não passa de ~640 px.
-        const nome = (await page.getByText('Supino reto', { exact: true }).boundingBox())!;
-        const bloco = (await regiao.boundingBox())!;
-        expect(Math.abs(bloco.x - nome.x)).toBeLessThanOrEqual(1);
-        expect((await regiao.getByRole('list').boundingBox())!.width).toBeLessThanOrEqual(640.5);
-      } else {
-        const janela = page.viewportSize()!;
-        const bloco = (await regiao.boundingBox())!;
-        expect(bloco.x + bloco.width).toBeLessThanOrEqual(janela.width + 0.5);
-      }
-      await regiao.scrollIntoViewIfNeeded();
-      await capturar(page, `catalogo-instrucoes-${largura}-${nomeDoTema}-aberto`);
-
-      // Pelo teclado: Enter recolhe e o foco fica no mesmo controle.
-      await page.keyboard.press('Enter');
-      await expect(regiao).toHaveCount(0);
-      await expect(ver).toBeFocused();
-      await expect(ver).toHaveAttribute('aria-expanded', 'false');
-      // Abrir e recolher não marcou o item.
-      await expect(page.getByRole('button', { name: 'Importar selecionados (0)' })).toBeVisible();
-      expect(naoTratadas).toEqual([]);
-      expect(errosDaPagina).toEqual([]);
-    });
-  }
 }
 
 test('exercícios da biblioteca: filtro de vários grupos no servidor', async ({ page }) => {
