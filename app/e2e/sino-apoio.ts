@@ -8,14 +8,6 @@ import { erroApi, json, type PedidoFalso, type RespostasApi } from './api-falsa'
  * em memória, como o servidor (contagem, lista do mais novo ao mais antigo com o cursor `antes` + `antesId`, marcar uma e
  * todas). Só dados fictícios; as datas saem de "agora" para os grupos "Hoje" e "Ontem" existirem em qualquer dia.
  */
-/**
- * O sino no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12, `ContextoDoTopo`): a borda direita do
- * cabeçalho é a dele, e as ações terminam antes. O nome muda com as não lidas.
- */
-export const sinoDoTopo = (page: Page) => page.getByRole('button', { name: /^Notificações$|notificaç(ão|ões) não lidas?$/ });
-/** O mesmo sino, para o `evaluate` que sobe a árvore até a caixa que o contém (o bloco da tela, não só a linha do título). */
-export const SELETOR_DO_SINO = '[aria-label="Notificações"], [aria-label*="notificaç"]';
-
 const MIN = 60_000;
 export const haMinutos = (m: number) => new Date(Date.now() - m * MIN).toISOString();
 
