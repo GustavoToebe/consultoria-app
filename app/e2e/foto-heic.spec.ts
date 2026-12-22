@@ -154,6 +154,36 @@ test('HEIC 3000×4000 girada com GPS: abre no ajuste já reduzida e em pé, acei
   expect(errosDaPagina).toEqual([]);
 });
 
+test('HEIC de 50 MP em blocos (modo de 50 MP da Samsung): abre sem montar a imagem inteira na memória', async ({ page }) => {
+  // O celular nega a memória da foto inteira (22/12): aqui, um ImageData acima de 20 MP falha como lá.
+  await page.addInitScript(() => {
+    const Original = window.ImageData;
+    window.ImageData = new Proxy(Original, {
+      construct(alvo, args: ConstructorParameters<typeof ImageData>) {
+        if (typeof args[0] === 'number' && args[0] * args[1] > 20_000_000) throw new RangeError('Array buffer allocation failed');
+        return new alvo(...args);
+      },
+    });
+  });
+  const { subidas, violacoes, originaisEnviadas, errosDaPagina } = await abrirAnamnese(page);
+  await escolher(page, { name: '20260804_072134.heic', mimeType: 'image/heic', buffer: ficticia('cinquenta-megapixels-em-blocos.heic') });
+  const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
+  await expect(folha.getByRole('button', { name: 'Aproximar' })).toBeEnabled({ timeout: 45_000 });
+  await folha.getByRole('button', { name: 'Usar foto' }).click();
+  await expect.poll(() => subidas.length).toBe(1);
+  const enviado = jpegDoCorpo(subidas[0]);
+  semMetadados(enviado);
+  // Em pé, com as cores encostando nas quatro bordas: a sobra preta da grade de blocos ficou de fora.
+  expect(await coresDoJpeg(page, enviado, {
+    cimaEsquerda: [0, 0], cimaDireita: [0.999, 0], baixoEsquerda: [0, 0.999], baixoDireita: [0.999, 0.999], antesDoMeio: [0.5, 0.49], depoisDoMeio: [0.5, 0.51],
+  })).toEqual({
+    largura: '1200', altura: '1600', cimaEsquerda: 'laranja', cimaDireita: 'laranja', baixoEsquerda: 'azul', baixoDireita: 'azul', antesDoMeio: 'laranja', depoisDoMeio: 'azul',
+  });
+  expect(violacoes).toEqual([]);
+  expect(originaisEnviadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('HEIC pequena girada: sobe em pé, no tamanho dela, sem EXIF', async ({ page }) => {
   const { subidas, violacoes, errosDaPagina } = await abrirAnamnese(page, 1280);
   await escolher(page, { name: 'foto.HEIC', mimeType: '', buffer: ficticia('girada-com-gps.heic') });
