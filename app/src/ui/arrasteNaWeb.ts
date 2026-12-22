@@ -266,6 +266,8 @@ export function rolagemAutomatica(no: unknown, aoRolar: () => void, deLado = fal
     quadro = requestAnimationFrame(passo);
   };
   document.addEventListener('scroll', aoRolar, true);
+  // Os itens trocam de lugar embaixo do ponteiro: a ancoragem do navegador seguia um deles e a página pulava uma altura inteira.
+  alvo.style.setProperty('overflow-anchor', 'none');
   return {
     ponteiro: (x, y) => {
       ponto = { x, y };
@@ -276,6 +278,8 @@ export function rolagemAutomatica(no: unknown, aoRolar: () => void, deLado = fal
       if (quadro) cancelAnimationFrame(quadro);
       quadro = 0;
       document.removeEventListener('scroll', aoRolar, true);
+      // Dois quadros, como a cópia: soltar ainda redesenha a lista na ordem nova.
+      requestAnimationFrame(() => requestAnimationFrame(() => alvo.style.removeProperty('overflow-anchor')));
     },
   };
 }
