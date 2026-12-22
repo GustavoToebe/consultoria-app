@@ -27,7 +27,7 @@ export interface MetadadosCaptura {
 const TEXTOS_EXCECAO_PRODUTO: Record<ExcecaoTextoProduto, string> = {
   'previa-email-ficticios': 'Exemplo com dados fictícios. Nada é enviado daqui.',
   'previa-recebimento-ficticios':
-    'Uma cobrança em aberto na Conta do aluno, com o que está ligado e configurado aqui. Dados fictícios.',
+    'Dados de exemplo.',
   'selo-corrigir-em-edicao': 'Corrigir',
   'exemplo-telefone-galeria': '(45) 99999-8888',
 };
