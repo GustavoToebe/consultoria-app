@@ -300,35 +300,38 @@ export default function ExercicioDaSessao() {
     <View style={estilos.raiz} onLayout={(ev) => setAlturaDaRolagem(ev.nativeEvent.layout.height)}>
     <Tela bordas={[]}>
       <View ref={blocoMedido} style={estilos.conteudo} onLayout={(ev) => { setArea(ev.nativeEvent.layout.width); medirBloco(); }}>
-        {emColunas ? null : cabecalho}
-        <ExercicioAluno
-          acaoDescanso={<DescansoManual sugeridoSegundos={descansoDoPlano} />}
-          acaoHistorico={<HistoricoDoExercicio exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e)} cardio={cardio} />}
-          key={`${e.uid}|${data}|${e.exercicioId ?? ''}`}
-          exercicio={e}
-          data={data}
-          cargaDoDia={dia.cargaDoDia(e)}
-          ultima={dia.ultimaCarga(e)}
-          registroDe={dia.registroDe}
-          rascunhoDe={(serieUid) => dia.rascunhoDe(e, serieUid)}
-          salvarRascunho={(serieUid, mudanca) => dia.salvarRascunho(e, serieUid, mudanca)}
-          config={dia.config}
-          aoMudarCargaDoDia={(c) => dia.salvarCargaDoDia(e, c)}
-          aoRegistrar={registrarSerie}
-          recordes={dia.recordesDe(e)}
-          ultimaVez={dia.ultimaVezDe(e)}
-          aoIniciarPausa={iniciarDescanso}
-          aoCancelarPausa={cancelarDescansoDe}
-          chaveDaExecucao={dia.chaveDaExecucao}
-          descansoNaSerie={!noGrupo || noGrupo.descansoPorSerie}
-          demonstracao={demonstracao}
-          nota={nota}
-          emColunas={emColunas ? {
-            topo: cabecalho, fim, proximo: cartaoDoProximo, historico: historicoAberto,
-            alturaForaDaRolagem: alturaDaRolagem === null ? 0 : Math.max(0, janela.height - alturaDaRolagem) + FOLGA_NO_FIM_DA_ROLAGEM,
-          } : undefined}
-        />
-        {emColunas ? null : fim}
+        {/* Só depois de medir: desenhar em uma coluna e trocar para duas remontava as séries e apagava o que o aluno já digitava. */}
+        {area === null || !larguraDaRota ? null : (<>
+          {emColunas ? null : cabecalho}
+          <ExercicioAluno
+            acaoDescanso={<DescansoManual sugeridoSegundos={descansoDoPlano} />}
+            acaoHistorico={<HistoricoDoExercicio exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e)} cardio={cardio} />}
+            key={`${e.uid}|${data}|${e.exercicioId ?? ''}`}
+            exercicio={e}
+            data={data}
+            cargaDoDia={dia.cargaDoDia(e)}
+            ultima={dia.ultimaCarga(e)}
+            registroDe={dia.registroDe}
+            rascunhoDe={(serieUid) => dia.rascunhoDe(e, serieUid)}
+            salvarRascunho={(serieUid, mudanca) => dia.salvarRascunho(e, serieUid, mudanca)}
+            config={dia.config}
+            aoMudarCargaDoDia={(c) => dia.salvarCargaDoDia(e, c)}
+            aoRegistrar={registrarSerie}
+            recordes={dia.recordesDe(e)}
+            ultimaVez={dia.ultimaVezDe(e)}
+            aoIniciarPausa={iniciarDescanso}
+            aoCancelarPausa={cancelarDescansoDe}
+            chaveDaExecucao={dia.chaveDaExecucao}
+            descansoNaSerie={!noGrupo || noGrupo.descansoPorSerie}
+            demonstracao={demonstracao}
+            nota={nota}
+            emColunas={emColunas ? {
+              topo: cabecalho, fim, proximo: cartaoDoProximo, historico: historicoAberto,
+              alturaForaDaRolagem: alturaDaRolagem === null ? 0 : Math.max(0, janela.height - alturaDaRolagem) + FOLGA_NO_FIM_DA_ROLAGEM,
+            } : undefined}
+          />
+          {emColunas ? null : fim}
+        </>)}
       </View>
     </Tela>
     </View>

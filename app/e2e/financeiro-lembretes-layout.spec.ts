@@ -332,9 +332,12 @@ for (const { largura, altura, onde } of ALINHADAS) {
     await expect(campos[1]).toHaveAccessibleName('Quando mandar: No dia do vencimento. Escolher.');
     await expect(campos[1]).toBeDisabled();
     await expect(campos[1].getByText('No dia do vencimento', { exact: true })).toBeVisible();
+    // As linhas se igualam pela medida (`onLayout`), alguns quadros depois do primeiro desenho: a conta espera a tela assentar.
     const alinhados = async (alvos: Locator[], lado: (c: { y: number; height: number }) => number) => {
-      const [p, ...resto] = await Promise.all(alvos.map(caixa));
-      for (const c of resto) expect(Math.abs(lado(c) - lado(p))).toBeLessThanOrEqual(2);
+      await expect.poll(async () => {
+        const [p, ...resto] = await Promise.all(alvos.map(caixa));
+        return Math.max(...resto.map((c) => Math.abs(lado(c) - lado(p))));
+      }).toBeLessThanOrEqual(2);
     };
     // Linha 2: os três campos na mesma altura; linha 3 e 4: o topo das prévias e a base dos e-mails juntos.
     await alinhados(campos, (c) => c.y);
