@@ -1,4 +1,4 @@
-import type { CorDaAgenda } from '../api/agendaTipos';
+import type { ChaveDaCorDaAgenda } from '../api/agendaTipos';
 import type { Tema } from '../api/tipos';
 import type { FuncaoDeDestaque } from '../dominio/destaque';
 
@@ -604,9 +604,9 @@ export const modoDaPaleta = (codigo: string | null | undefined): ModoDoTema => p
  * de superfície e não muda no contraste alto (o texto do evento usa `texto`). Cada cor chega a 3:1 sobre o fundo e as
  * superfícies do tema (marcador, WCAG 1.4.11); `tokens.test.ts` confere isso e a distância das cores de status.
  */
-export const CHAVES_DA_AGENDA: readonly CorDaAgenda[] = ['AZUL', 'INDIGO', 'VIOLETA', 'MAGENTA', 'TURQUESA', 'ARDOSIA', 'TERRA', 'OLIVA'];
+export const CHAVES_DA_AGENDA: readonly ChaveDaCorDaAgenda[] = ['AZUL', 'INDIGO', 'VIOLETA', 'MAGENTA', 'TURQUESA', 'ARDOSIA', 'TERRA', 'OLIVA'];
 
-export const PALETA_DA_AGENDA: Record<VarianteDoTema, Record<CorDaAgenda, string>> = {
+export const PALETA_DA_AGENDA: Record<VarianteDoTema, Record<ChaveDaCorDaAgenda, string>> = {
   claro: {
     AZUL: '#1B6FD6', INDIGO: '#4B3FBF', VIOLETA: '#9333B8', MAGENTA: '#C0306F',
     TURQUESA: '#0B7F8A', ARDOSIA: '#51677E', TERRA: '#A85347', OLIVA: '#758418',
@@ -624,10 +624,11 @@ export const PALETA_DA_AGENDA: Record<VarianteDoTema, Record<CorDaAgenda, string
   },
 };
 
-/** Cor do marcador de uma agenda pela chave e pela variante do tema em uso; chave desconhecida cai em ARDOSIA, a mais neutra. */
+/** Cor de uma agenda no tema em uso: o par da chave, ou o próprio hex da personalizada; chave desconhecida cai em ARDOSIA, a mais neutra. */
 export function corDaAgenda(chave: string | null | undefined, variante: VarianteDoTema): string {
   const paleta = PALETA_DA_AGENDA[variante];
-  return (CHAVES_DA_AGENDA as readonly string[]).includes(chave ?? '') ? paleta[chave as CorDaAgenda] : paleta.ARDOSIA;
+  if (chave && /^#[0-9a-f]{6}$/i.test(chave)) return chave;
+  return (CHAVES_DA_AGENDA as readonly string[]).includes(chave ?? '') ? paleta[chave as ChaveDaCorDaAgenda] : paleta.ARDOSIA;
 }
 
 /**
@@ -646,7 +647,7 @@ export const PALETA_SO_DO_PERFIL: Record<VarianteDoTema, Record<CorSoDoPerfil, s
 };
 
 /** Tom de uma cor do perfil: uma das agendas ou uma só do perfil. */
-export type TomDoPerfil = CorDaAgenda | CorSoDoPerfil;
+export type TomDoPerfil = ChaveDaCorDaAgenda | CorSoDoPerfil;
 
 /** Cor do anel e da amostra do perfil no tema em uso; o que não é só do perfil sai da paleta das agendas. */
 export function corDoTomDoPerfil(tom: TomDoPerfil, variante: VarianteDoTema): string {
@@ -972,6 +973,14 @@ export function tingido(cor: string, base: string): string {
  */
 export function coresDoBotaoPrincipal(cores: Pick<Cores, 'texto' | 'fundo'>): { fundo: string; texto: string; fundoAoPassar: string } {
   return { fundo: cores.texto, texto: cores.fundo, fundoAoPassar: misturar(cores.texto, cores.fundo, 0.15) };
+}
+
+/**
+ * Botão principal na cor de ação (22/12: `Botao tipo="acaoCheia"`, só no app do aluno): fundo `acao` e rótulo `sobreAcao` (preto
+ * ou branco, ≥ 4,5:1); com o mouse em cima ou apertado o fundo se afasta do rótulo, então o contraste só cresce.
+ */
+export function coresDoBotaoDeAcao(cores: Pick<Cores, 'acao' | 'sobreAcao'>): { fundo: string; texto: string; fundoAoPassar: string } {
+  return { fundo: cores.acao, texto: cores.sobreAcao, fundoAoPassar: marcaAoPassar(cores.acao) };
 }
 
 /** Fundo opaco da pílula de situação (D9, 17/11): `cor` a 12% sobre `base` (o cartão). */

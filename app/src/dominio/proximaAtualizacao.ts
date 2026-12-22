@@ -1,45 +1,31 @@
 import type { Atualizacao } from '../api/tipos';
-import { comMaiuscula, dataSemAnoCorrente } from './datasRelativas';
+import { dataSemAnoCorrente } from './datasRelativas';
 import { emDias, faseAtualizacao, prazoAtualizacao } from './atualizacao';
 
 export interface ProximaAtualizacao {
-  /** "Sua próxima atualização" ou, passado o prazo, a frase inteira "Atualização marcada para 26/10" (uma linha só). */
-  rotulo: string;
-  /** dd/mm (com o ano só se for de outro ano). */
-  data: string;
-  /** "Sua próxima atualização: 26/10": a frase inteira (e o começo do nome acessível). */
+  situacao: 'FUTURA' | 'HOJE' | 'ATRASADA';
+  /** A frase inteira do cartão. */
   texto: string;
-  /** Data grande embaixo do rótulo; falso depois do prazo (a data já vai na frase, sem quebrar em tela estreita). */
-  destaque: boolean;
-  /** "Em 7 dias", "Amanhã", "Hoje"; nulo depois do prazo (o atraso já aparece em Suas pendências). */
-  quando: string | null;
   destino: '/aluno/atualizacao';
 }
 
 /**
- * Data da próxima atualização no topo do Início do aluno (pedido do Saraiva, 01/12; regras a confirmar pelo Gustavo):
- * - nada sem pasta ativa (a API manda `dataAtualizacao` nulo) e nada com a atualização ENVIADA ou REVISADA (a data é a da
- *   já enviada; a próxima ainda não existe);
- * - NENHUMA, AVISO e ABERTA: "Sua próxima atualização: dd/mm", pela data efetiva (o novo prazo, se o aluno avisou atraso);
- * - ATRASADA: "Atualização marcada para dd/mm" numa linha só (espaço sem quebra antes da data), neutro (o alarme fica em
- *   Suas pendências).
- * A fase é recalculada para `hoje`: a cópia salva no aparelho pode ter a fase de dias atrás (sem internet).
- * Não muda quando o questionário abre (véspera): só mostra a data.
+ * O cartão da atualização no topo do Início do aluno (pedido do Saraiva, 01/12; textos do Gustavo, 22/12):
+ * - nada sem pasta ativa (a API manda `dataAtualizacao` nulo) e nada com a atualização ENVIADA ou REVISADA;
+ * - antes do dia: "Próxima atualização: 14/11 · em 5 dias"; no dia: "Sua atualização é hoje"; depois, sem envio: "Sua
+ *   atualização era para 14/11" (o cartão põe o chip "Atrasada"). A data é a efetiva (o novo prazo, se o aluno avisou atraso).
+ * A API manda a atualização não enviada **mais antiga** da pasta: uma atrasada continua aqui, na frente das seguintes, até ser
+ * enviada. A fase é recalculada para `hoje` (o dia de Brasília): a cópia salva no aparelho pode ser de dias atrás.
  */
-export function proximaAtualizacao(a: Atualizacao | null | undefined, hoje: string): ProximaAtualizacao | null {
+export function proximaAtualizacao(a: Pick<Atualizacao, 'dataAtualizacao' | 'atrasoAte' | 'fase'> | null | undefined, hoje: string): ProximaAtualizacao | null {
   if (!a?.dataAtualizacao) return null;
   const { fase, diasParaData } = faseAtualizacao(hoje, a.dataAtualizacao, a.atrasoAte, a.fase);
   if (fase === 'ENVIADA' || fase === 'REVISADA') return null;
   const data = dataSemAnoCorrente(prazoAtualizacao(a.dataAtualizacao, a.atrasoAte), hoje);
-  const atrasada = fase === 'ATRASADA';
-  // U+00A0: "para" e a data nunca se separam; se faltar largura, a frase quebra antes deles, não no meio da data.
-  const rotulo = atrasada ? `Atualização marcada para\u00A0${data}` : 'Sua próxima atualização';
-  return {
-    rotulo,
-    data,
-    texto: atrasada ? rotulo : `${rotulo}: ${data}`,
-    destaque: !atrasada,
-    quando: atrasada ? null : comMaiuscula(emDias(diasParaData)),
-    destino: '/aluno/atualizacao',
-  };
+  const destino = '/aluno/atualizacao';
+  if (diasParaData === 0) return { situacao: 'HOJE', texto: 'Sua atualização é hoje', destino };
+  // U+00A0: a data nunca se separa da palavra de antes; se faltar largura, a frase quebra antes das duas.
+  return diasParaData < 0
+    ? { situacao: 'ATRASADA', texto: `Sua atualização era para\u00A0${data}`, destino }
+    : { situacao: 'FUTURA', texto: `Próxima atualização:\u00A0${data} · ${emDias(diasParaData)}`, destino };
 }

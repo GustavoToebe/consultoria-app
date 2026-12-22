@@ -137,6 +137,12 @@ async function abrirAgenda(page: Page, estado: Estado, opcoes: { permissoes?: st
       estado.agendas.push(nova);
       return json(route, nova);
     },
+    'PUT /agenda/agendas/{id}': (p, route) => {
+      const atual = estado.agendas.find((a) => a.id === p.caminho.split('/')[3])!;
+      const { nome, cor } = p.corpo as AgendaPessoalRequest;
+      Object.assign(atual, { nome, cor, versao: atual.versao + 1 });
+      return json(route, atual);
+    },
     'GET /agenda/eventos': (p, route) => json(route, eventosNoPeriodo(p)),
     'GET /agenda/eventos/{id}': (p, route) => {
       const e = achar(p);
@@ -1239,3 +1245,162 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
     });
   });
 }
+
+// ---------- Nova agenda e Editar agenda: o seletor de cor compartilhado (22/12) ----------
+
+const PRONTAS = ['Azul', 'Índigo', 'Violeta', 'Magenta', 'Turquesa', 'Ardósia', 'Terra', 'Oliva'];
+const folhaDaAgenda = (page: Page, titulo = 'Nova agenda') => page.getByRole('dialog', { name: titulo, exact: true });
+const coresDaFolha = (page: Page) => page.getByRole('radiogroup', { name: 'Cor da agenda' });
+const caixaDaCor = (page: Page) => page.getByRole('dialog', { name: 'Cor personalizada' });
+
+/** Razão de contraste WCAG entre o texto e o fundo do elemento (o fundo do evento de exemplo é sólido). */
+const contrasteDoTexto = (alvo: Locator) => alvo.evaluate((caixa) => {
+  const canais = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+  const luz = (c: string) => {
+    const [r, g, b] = canais(c).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const texto = [...caixa.querySelectorAll('[dir="auto"]')][0]!;
+  const [x, y] = [luz(getComputedStyle(texto).color), luz(getComputedStyle(caixa).backgroundColor)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+});
+
+async function abrirFolhaDeAgendas(page: Page, estado: Estado, largura: number) {
+  await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 900 });
+  const api = await abrirAgenda(page, estado);
+  await page.goto('/treinador/agenda');
+  if (largura < 768) await page.getByRole('button', { name: 'Agendas', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Nova agenda', exact: true })).toBeVisible();
+  return api;
+}
+
+for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
+  test(`Nova agenda (${largura} px): cor livre de início, motivo do botão, prévia do evento e as oito cores`, async ({ page }) => {
+    const estado: Estado = { agendas: [agenda('g1', 'Pessoal', 'AZUL')], eventos: [], compromissos: [] };
+    const { pedidos, errosDaPagina, naoTratadas } = await abrirFolhaDeAgendas(page, estado, largura);
+    await page.getByRole('button', { name: 'Nova agenda', exact: true }).click();
+    const folha = folhaDaAgenda(page);
+    const nome = folha.getByRole('textbox', { name: 'Nome da agenda' });
+    const criar = folha.getByRole('button', { name: 'Criar agenda', exact: true });
+    await expect(nome).toBeVisible();
+
+    // Sem nome: desabilitado, com o motivo escrito na linha dos botões.
+    await expect(criar).toBeDisabled();
+    const motivo = folha.getByText('Dê um nome à agenda.', { exact: true });
+    await expect(motivo).toBeVisible();
+    if (largura >= 768) {
+      const [m, c] = [(await motivo.boundingBox())!, (await criar.boundingBox())!];
+      expect(Math.abs(m.y + m.height / 2 - (c.y + c.height / 2))).toBeLessThan(6);
+      expect(m.x + m.width).toBeLessThan(c.x);
+    }
+    await expect(folha.getByText('Ex.: Pessoal, Estudos.', { exact: true })).toBeVisible();
+    await expect(folha.getByText('Só você vê esta agenda e os eventos dela.', { exact: true })).toBeVisible();
+
+    // As oito prontas, com nome; a inicial é a primeira que nenhuma agenda usa (Índigo é dos compromissos, Azul da Pessoal).
+    const cores = coresDaFolha(page).getByRole('radio');
+    expect(await cores.evaluateAll((rs) => rs.map((r) => r.getAttribute('aria-label')))).toEqual(PRONTAS.map((c) => `Cor: ${c}`));
+    await expect(coresDaFolha(page).getByRole('radio', { checked: true })).toHaveCount(1);
+    await expect(coresDaFolha(page).getByRole('radio', { name: /^Cor: (Índigo|Azul)$/, checked: true })).toHaveCount(0);
+    const topos = await cores.evaluateAll((rs) => rs.map((r) => Math.round(r.getBoundingClientRect().top)));
+    if (largura >= 768) expect(new Set(topos).size, 'uma linha só').toBe(1);
+    expect(await folha.evaluate((f) => [...f.querySelectorAll('*')].every((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflowX !== 'auto'))).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    // Um foco só: a borda do campo, sem o contorno do navegador por fora.
+    await nome.focus();
+    expect(await nome.evaluate((e) => { const c = getComputedStyle(e); return { borda: c.borderTopWidth, contorno: c.outlineWidth }; })).toEqual({ borda: '2px', contorno: '0px' });
+
+    // O contador só perto do limite.
+    await expect(folha.getByText(/\/40$/)).toHaveCount(0);
+    await nome.fill('Agenda com o nome bem comprido 01');
+    await expect(folha.getByText('33/40', { exact: true })).toBeVisible();
+    await nome.fill('Estudos');
+    await expect(motivo).toHaveCount(0);
+    const exemplo = folha.getByTestId('evento-de-exemplo');
+    await expect(exemplo).toHaveAccessibleName('Prévia do evento: Estudos, 14:00');
+    await coresDaFolha(page).getByRole('radio', { name: 'Cor: Magenta', exact: true }).click();
+    if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/agenda-nova-${largura}.png` });
+    await criar.click();
+    await expect(folha).toBeHidden();
+    expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/agenda/agendas').map((p) => p.corpo)).toEqual([{ nome: 'Estudos', cor: 'MAGENTA' }]);
+    // A próxima não abre com a cor de nenhuma das que já existem.
+    if (largura < 768 && !(await page.getByRole('button', { name: 'Nova agenda', exact: true }).isVisible())) await page.getByRole('button', { name: 'Agendas', exact: true }).click();
+    await page.getByRole('button', { name: 'Nova agenda', exact: true }).click();
+    await expect(coresDaFolha(page).getByRole('radio', { checked: true })).toHaveCount(1);
+    await expect(coresDaFolha(page).getByRole('radio', { name: /^Cor: (Índigo|Azul|Magenta)$/, checked: true })).toHaveCount(0);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const largura of [390, 1280]) {
+  test(`Cor personalizada da agenda (${largura} px): por cima da folha, Esc e voltar fecham só ela, HEX inválido e gravação`, async ({ page }) => {
+    const estado: Estado = { agendas: [agenda('g1', 'Pessoal', 'AZUL')], eventos: [], compromissos: [] };
+    const { pedidos, errosDaPagina } = await abrirFolhaDeAgendas(page, estado, largura);
+    await page.getByRole('button', { name: 'Editar a agenda Pessoal', exact: true }).click();
+    const folha = folhaDaAgenda(page, 'Editar agenda');
+    await expect(coresDaFolha(page).getByRole('radio', { name: 'Cor: Azul', exact: true })).toBeChecked();
+    // Nome igual ao de outra agenda só avisa; o próprio nome, não.
+    await expect(folha.getByText('Você já tem uma agenda com esse nome.')).toHaveCount(0);
+    const abrirSeletor = () => folha.getByRole('button', { name: /^Cor personalizada/ }).click();
+
+    await abrirSeletor();
+    await expect(caixaDaCor(page)).toBeVisible();
+    await expect(caixaDaCor(page)).toBeInViewport({ ratio: 1 });
+    await expect(caixaDaCor(page).getByText('Nome da tag')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(caixaDaCor(page)).toBeHidden();
+    await expect(folha).toBeVisible();
+    // Depois da volta que o próprio Esc fez no histórico, o "voltar" do aparelho fecha só a de cima.
+    await page.waitForTimeout(300);
+    await abrirSeletor();
+    await expect(caixaDaCor(page)).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.goBack();
+    await expect(caixaDaCor(page)).toBeHidden();
+    await expect(folha).toBeVisible();
+    await page.waitForTimeout(300);
+
+    await abrirSeletor();
+    const hex = caixaDaCor(page).getByRole('textbox', { name: 'Código HEX' });
+    const exemplo = caixaDaCor(page).getByTestId('evento-de-exemplo');
+    await expect(exemplo).toHaveAccessibleName('Prévia do evento: Pessoal, 14:00');
+    // Texto legível em qualquer cor.
+    for (const cor of ['#FFF59D', '#FFFFFF', '#000000', '#1565C0']) {
+      await hex.fill(cor);
+      await expect(caixaDaCor(page).getByRole('button', { name: `Usar a cor ${cor}` })).toBeEnabled();
+      expect(await contrasteDoTexto(exemplo), cor).toBeGreaterThanOrEqual(4.5);
+      if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/agenda-cor-${largura}-${cor.slice(1)}.png` });
+    }
+    // HEX inválido não vira cor.
+    await hex.fill('#12');
+    await hex.blur();
+    await expect(caixaDaCor(page).getByRole('button', { name: /#12$/ })).toHaveCount(0);
+    await hex.fill('#FFF59D');
+    await caixaDaCor(page).getByRole('button', { name: 'Usar a cor #FFF59D' }).click();
+    await expect(caixaDaCor(page)).toBeHidden();
+    await expect(folha.getByRole('button', { name: 'Cor personalizada: #FFF59D, escolhida' })).toBeVisible();
+    await expect(coresDaFolha(page).getByRole('radio', { checked: true })).toHaveCount(0);
+    if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/agenda-editar-personalizada-${largura}.png` });
+    await folha.getByRole('button', { name: 'Salvar agenda', exact: true }).click();
+    await expect(folha).toBeHidden();
+    expect(pedidos.filter((p) => p.metodo === 'PUT').map((p) => p.corpo)).toEqual([{ nome: 'Pessoal', cor: '#FFF59D', versao: 0 }]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('nome igual ao de outra agenda: avisa sem travar o botão; a recusa da API aparece na folha e nada se perde', async ({ page }) => {
+  const estado: Estado = { agendas: [agenda('g1', 'Pessoal', 'AZUL')], eventos: [], compromissos: [] };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await abrirAgenda(page, estado, { extra: { 'POST /agenda/agendas': erroApi(409, 'Você já tem uma agenda com esse nome.', 'AGENDA_NOME_EM_USO') } });
+  await page.goto('/treinador/agenda');
+  await page.getByRole('button', { name: 'Nova agenda', exact: true }).click();
+  const folha = folhaDaAgenda(page);
+  await folha.getByRole('textbox', { name: 'Nome da agenda' }).fill(' pessoal ');
+  await expect(folha.getByText('Você já tem uma agenda com esse nome.', { exact: true })).toBeVisible();
+  await expect(folha.getByRole('button', { name: 'Criar agenda', exact: true })).toBeEnabled();
+  await folha.getByRole('button', { name: 'Criar agenda', exact: true }).click();
+  // O aviso do campo e a recusa da API, na faixa dos botões.
+  await expect(folha.getByText('Você já tem uma agenda com esse nome.', { exact: true })).toHaveCount(2);
+  await expect(folha.getByRole('textbox', { name: 'Nome da agenda' })).toHaveValue(' pessoal ');
+});

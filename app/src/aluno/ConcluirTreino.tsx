@@ -38,7 +38,7 @@ interface Props {
   /**
    * Um primário por área: o rodapé do último exercício (e o da lista quando não há o que começar) é primário; com todas
    * as séries marcadas, também o rodapé de qualquer exercício (`concluirEmDestaque`, B5). `fantasma`: no cartão do dia,
-   * enquanto nenhuma série foi feita (15/12), abaixo do "Começar/Continuar".
+   * enquanto nenhuma série foi feita (15/12), abaixo do "Começar/Continuar". O primário sai na cor de ação cheia (22/12).
    */
   tipo: 'primario' | 'secundario' | 'fantasma';
   cheio?: boolean;
@@ -66,7 +66,7 @@ function ConcluirNaPrevia({ sessao, data, hoje, metodologia, feita, tipo, cheio,
   if (!retornoHabilitado) return null;
   if (!podeConcluirEm(data, hoje)) return avisarDataFutura && data > hoje ? <Texto variante="suave">{disponivelAPartirDe(data)}</Texto> : null;
   const marcadas = contagemDeSeries(sessao, feita, metodologia);
-  return <Botao rotulo={rotuloDoConcluir(marcadas.total, marcadas.feitas)} tipo={tipo} cheio={cheio} Icone={CheckCheck} desabilitado motivo={MOTIVO_NA_PREVIA} aoTocar={() => undefined} />;
+  return <Botao rotulo={rotuloDoConcluir(marcadas.total, marcadas.feitas)} tipo={tipo === 'primario' ? 'acaoCheia' : tipo} cheio={cheio} Icone={CheckCheck} desabilitado motivo={MOTIVO_NA_PREVIA} aoTocar={() => undefined} />;
 }
 
 function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura, comFilaDeMidia, semVerResumo }: Props) {
@@ -146,7 +146,7 @@ function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, tip
     </Animated.View>
   ) : (
     // D1 (21/12): sem série marcada não conclui (a sessão só-guia, sim); o motivo fica sob o botão.
-    <Botao rotulo={rotulo} tipo={tipo} cheio={cheio} Icone={CheckCheck} desabilitado={!liberado} motivo={MOTIVO_SEM_SERIES}
+    <Botao rotulo={rotulo} tipo={tipo === 'primario' ? 'acaoCheia' : tipo} cheio={cheio} Icone={CheckCheck} desabilitado={!liberado} motivo={MOTIVO_SEM_SERIES}
       aoTocar={() => router.push(caminhoDoSalvar(sessao.uid, data))} />
   );
 

@@ -194,7 +194,7 @@ export default function ExercicioDaSessao() {
   // treino inteiro marcado (B5) o principal é o "Revisar e concluir" do fim da tela e o "Próximo" continua secundário.
   // No último exercício a barra fixa vira o Concluir treino, com o mesmo estilo (pedido de 17/12).
   const botaoDoProximo = proximo ? (
-    <BotaoProximoDoExercicio nome={nomeDe(proximo)} rotulo={completo ? 'Próximo exercício' : 'Próximo'} aoTocar={() => ir(proximo.uid)} />
+    <BotaoProximoDoExercicio nome={nomeDe(proximo)} rotulo={completo ? 'Próximo exercício' : 'Próximo'} secundario={emDestaque && retornoHabilitado} aoTocar={() => ir(proximo.uid)} />
   ) : retornoHabilitado ? (
     <ConcluirTreino {...conclusao} tipo="primario" cheio avisarDataFutura comFilaDeMidia />
   ) : null;

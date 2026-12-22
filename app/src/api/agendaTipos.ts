@@ -172,7 +172,9 @@ export interface HistoricoDoCompromisso {
 // ---- Calendário: agendas pessoais e eventos sem aluno (`agenda/AgendaCalendarioDtos`) ----
 
 /** Chaves da paleta fixa das agendas (D7); o app tem o par claro e escuro de cada uma em `tema/tokens` (`PALETA_DA_AGENDA`). */
-export type CorDaAgenda = 'AZUL' | 'INDIGO' | 'VIOLETA' | 'MAGENTA' | 'TURQUESA' | 'ARDOSIA' | 'TERRA' | 'OLIVA';
+export type ChaveDaCorDaAgenda = 'AZUL' | 'INDIGO' | 'VIOLETA' | 'MAGENTA' | 'TURQUESA' | 'ARDOSIA' | 'TERRA' | 'OLIVA';
+/** Uma das oito prontas ou a cor livre `#RRGGBB` em maiúsculas (22/12; fora disso a API responde 400 `COR_INVALIDA`). */
+export type CorDaAgenda = ChaveDaCorDaAgenda | `#${string}`;
 
 /** Uma agenda pessoal (só do dono). `versao` vai de volta ao renomear, recolorir e apagar. */
 export interface AgendaPessoal {

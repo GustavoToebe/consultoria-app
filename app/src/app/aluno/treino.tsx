@@ -270,9 +270,9 @@ function TreinoDaDivisao({ sessao, letra, animar }: { sessao: Sessao; letra: str
       {base.observacao ? <Texto variante="suave">{base.observacao}</Texto> : null}
       <View style={estilos.acoes}>
         {acao.principal === 'VER_RESUMO' ? (
-          <Botao rotulo="Ver resumo" rotuloAcessivel="Ver o resumo do treino" Icone={Trophy} aoTocar={() => router.push(caminhoDaConclusao(sessao.uid, data))} />
+          <Botao rotulo="Ver resumo" rotuloAcessivel="Ver o resumo do treino" tipo="acaoCheia" Icone={Trophy} aoTocar={() => router.push(caminhoDaConclusao(sessao.uid, data))} />
         ) : pendente ? (
-          <Botao rotulo={continuar ? `Continuar: ${pendente.nome}` : 'Começar treino'} Icone={Play} aoTocar={comecarOuContinuar} />
+          <Botao rotulo={continuar ? `Continuar: ${pendente.nome}` : 'Começar treino'} tipo="acaoCheia" Icone={Play} aoTocar={comecarOuContinuar} />
         ) : null}
         {acao.treinarDeNovo ? <Botao rotulo="Treinar de novo" tipo="secundario" Icone={Play} aoTocar={comecarOuContinuar} /> : null}
         {/* Sem nada por fazer: a tela do dia (onde ficam o "Reabrir" e as outras datas). */}

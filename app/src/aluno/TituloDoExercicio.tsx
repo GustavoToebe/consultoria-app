@@ -63,15 +63,15 @@ export function NomeCompactoDoExercicio({ nome, forte = false }: { nome: string;
   );
 }
 
-/** O Próximo fixo do rodapé usa a cor de ação (`primario`, o mesmo do Começar treino), pedido de 17/12. */
-export function BotaoProximoDoExercicio({ nome, rotulo, aoTocar }: {
-  nome: string; rotulo: string; aoTocar: () => void;
+/** O Próximo fixo do rodapé, na cor de ação cheia (22/12); `secundario` quando outro botão é o principal da tela. */
+export function BotaoProximoDoExercicio({ nome, rotulo, secundario = false, aoTocar }: {
+  nome: string; rotulo: string; secundario?: boolean; aoTocar: () => void;
 }) {
   return (
     <View style={estilos.linha}>
       <View style={estilos.container}>
         <Botao rotulo={`${rotulo}: ${nome} ›`} rotuloAcessivel={`${rotulo}: ${nome}`}
-          tipo="primario" cheio aoTocar={aoTocar} />
+          tipo={secundario ? 'secundario' : 'acaoCheia'} cheio aoTocar={aoTocar} />
       </View>
       {nome.length > 36 && <DicaDeTexto rotulo="Ver nome completo do próximo exercício" texto={nome} />}
     </View>

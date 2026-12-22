@@ -9,20 +9,38 @@ import { contraste, misturar, textoSobre } from '../tema/tokens';
 /** O cinza dos atalhos: cor de quem chega sem hex válido (API mais nova, fixture antiga), nunca transição de formato. */
 export const COR_PADRAO_DA_TAG = '#6B7280';
 
+/** Cor livre: `#RRGGBB`. */
+export type Hex = `#${string}`;
+
 const HEX = /^#[0-9A-F]{6}$/i;
 
 /** O hex como a tela usa: válido em maiúsculas, senão o cinza padrão. */
-export const hexDaTag = (cor: string | null | undefined): string => (typeof cor === 'string' && HEX.test(cor) ? cor.toUpperCase() : COR_PADRAO_DA_TAG);
+export const hexDaTag = (cor: string | null | undefined): Hex => (typeof cor === 'string' && HEX.test(cor) ? cor.toUpperCase() as Hex : COR_PADRAO_DA_TAG);
+
+/** É uma cor livre (`#RRGGBB`), e não a chave de uma cor pronta? */
+export const ehHex = (cor: string): cor is Hex => HEX.test(cor);
 
 /** Mesma cor? (sem diferença de caixa; inválido nunca é igual a nada). */
 export const mesmaCor = (a: string | null | undefined, b: string | null | undefined): boolean =>
   typeof a === 'string' && typeof b === 'string' && HEX.test(a) && a.toUpperCase() === b.toUpperCase();
 
+/** Mesma escolha? A mesma chave de uma cor pronta ou o mesmo hex. */
+export const corIgual = (a: string, b: string): boolean => a === b || mesmaCor(a, b);
+
+/**
+ * Cor inicial de algo novo (tag, agenda): a primeira das prontas que ninguém usa; com todas em uso, a menos usada (empate: a
+ * primeira na ordem). Cor personalizada não ocupa pronta.
+ */
+export function primeiraCorLivreDe<T extends string>(prontas: readonly T[], emUso: readonly string[]): T {
+  const usos = (cor: T) => emUso.filter((c) => corIgual(c, cor)).length;
+  return prontas.reduce((menor, c) => (usos(c) < usos(menor) ? c : menor));
+}
+
 /**
  * O que a pessoa digitou no campo HEX, tolerante (Postel): espaços, com ou sem "#", 3 ou 6 dígitos, qualquer caixa.
  * Devolve `#RRGGBB` em maiúsculas ou `null`.
  */
-export function lerHex(texto: string): string | null {
+export function lerHex(texto: string): Hex | null {
   const limpo = texto.replace(/\s+/g, '').replace(/^#/, '').toUpperCase();
   if (/^[0-9A-F]{6}$/.test(limpo)) return `#${limpo}`;
   if (/^[0-9A-F]{3}$/.test(limpo)) return `#${limpo.split('').map((c) => c + c).join('')}`;
@@ -51,7 +69,7 @@ export function hexParaHsv(hex: string): Hsv {
   return { h, s: max === 0 ? 0 : (d / max) * 100, v: max * 100 };
 }
 
-export function hsvParaHex({ h, s, v }: Hsv): string {
+export function hsvParaHex({ h, s, v }: Hsv): Hex {
   const sat = prender(s, 0, 100) / 100;
   const bri = prender(v, 0, 100) / 100;
   const k = (n: number) => (n + prender(h, 0, 360) / 60) % 6;

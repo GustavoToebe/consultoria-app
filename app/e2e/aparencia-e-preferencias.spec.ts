@@ -160,16 +160,15 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     // Grades sem buraco (11/12, `dominio/colunasSemBuraco`): em cada linha as opções têm a mesma largura e vão de uma borda à
     // outra da grade, todas as linhas com o mesmo número de opções e todas as opções do grupo com a mesma altura. As
     // quantidades por linha saem da largura da grade (324 em 390, 434 em 1280, 477 em 1366, 754 em 1920, 697 em 2560, 977
-    // em 3440): Escuras 3 a partir de 3 × 96 + 2 × 8; Claras 4 a partir de 4 × 96 + 3 × 8 (senão 2 + 2); as duas com
-    // subtítulo lado a lado a partir de 2 × 212 + 8; as cinco cores e o Tamanho do texto numa linha a partir de 5 × 76 + 4 × 8
-    // (o nome embaixo da amostra ou do ✓), senão uma por linha.
-    const POR_LINHA: Record<number, { escuras: number; claras: number; comSubtitulo: number; cinco: number; tamanho: number }> = {
-      390: { escuras: 3, claras: 2, comSubtitulo: 1, cinco: 1, tamanho: 1 },
-      1280: { escuras: 3, claras: 4, comSubtitulo: 2, cinco: 5, tamanho: 5 },
-      1366: { escuras: 3, claras: 4, comSubtitulo: 2, cinco: 5, tamanho: 5 },
-      1920: { escuras: 3, claras: 4, comSubtitulo: 2, cinco: 5, tamanho: 5 },
-      2560: { escuras: 3, claras: 4, comSubtitulo: 2, cinco: 5, tamanho: 5 },
-      3440: { escuras: 3, claras: 4, comSubtitulo: 2, cinco: 5, tamanho: 5 },
+    // em 3440): Escuras 3 a partir de 3 × 96 + 2 × 8; Claras 4 a partir de 4 × 96 + 3 × 8 (senão 2 + 2); o Tamanho do texto
+    // numa linha a partir de 5 × 76 + 4 × 8 (o nome embaixo do ✓), senão uma por linha.
+    const POR_LINHA: Record<number, { escuras: number; claras: number; tamanho: number }> = {
+      390: { escuras: 3, claras: 2, tamanho: 1 },
+      1280: { escuras: 3, claras: 4, tamanho: 5 },
+      1366: { escuras: 3, claras: 4, tamanho: 5 },
+      1920: { escuras: 3, claras: 4, tamanho: 5 },
+      2560: { escuras: 3, claras: 4, tamanho: 5 },
+      3440: { escuras: 3, claras: 4, tamanho: 5 },
     };
     const esperado = POR_LINHA[largura];
     const conferir = async (grupo: Locator, nomes: RegExp | null, porLinha: number, total: number) => {
@@ -192,19 +191,19 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     expect(await page.getByRole('group', { name: 'Escuras', exact: true }).getByRole('radio').allInnerTexts()).toEqual(['Meia-noite', 'Oceano', 'Ameixa']);
     expect(await page.getByRole('group', { name: 'Claras', exact: true }).getByRole('radio').allInnerTexts()).toEqual(['Areia', 'Céu', 'Lavanda', 'Rosa']);
     const acao = page.getByRole('radiogroup', { name: 'Cor de ação' });
-    await conferir(acao, /^(Índigo|Cor da marca)\./, esperado.comSubtitulo, 2);
-    await conferir(acao, /^(Azul|Verde-água|Violeta|Laranja|Personalizada)(\.|$)/, esperado.cinco, 5);
-    // As duas com subtítulo em cima das cinco.
-    const indigoEmCima = await caixa(acao.getByRole('radio', { name: 'Índigo. Padrão' }));
-    expect((await caixa(acao.getByRole('radio', { name: 'Azul', exact: true }))).y).toBeGreaterThan(indigoEmCima.y + indigoEmCima.height);
+    // Cor de ação (22/12): as seis prontas em bolinhas numa linha só, cada uma com o alvo de 44, e o nome da escolhida escrito.
+    const bolinhas = await acao.getByRole('radio').all();
+    expect(await acao.getByRole('radio').evaluateAll((rs) => rs.map((x) => x.getAttribute('aria-label')))).toEqual(
+      ['Cor: Índigo (padrão)', 'Cor: Cor da marca', 'Cor: Azul', 'Cor: Verde-água', 'Cor: Violeta', 'Cor: Laranja']);
+    const caixas = await Promise.all(bolinhas.map(caixa));
+    for (const c of caixas) { expect(Math.abs(c.y - caixas[0].y)).toBeLessThan(1); expect(c.height).toBeGreaterThanOrEqual(44); expect(c.width).toBeGreaterThanOrEqual(44); }
+    await expect(page.getByText('Índigo (padrão)', { exact: true })).toBeVisible();
     await conferir(page.getByRole('radiogroup', { name: 'Tamanho do texto' }), null, esperado.tamanho, 5);
     // Nenhum título de opção cortado nem partido no meio da palavra: inteiro, em no máximo duas linhas (as opções estreitas
-    // quebram o nome entre palavras, no hífen ou no hífen opcional de "Persona-lizada"). O Tamanho do texto, as variações e a
-    // cor de ação.
+    // quebram o nome entre palavras, no hífen). O Tamanho do texto e as variações.
     for (const r of [
       ...await page.getByRole('radiogroup', { name: 'Tamanho do texto' }).getByRole('radio').all(),
       ...await page.getByRole('group', { name: 'Variações de tom' }).getByRole('radio').all(),
-      ...await acao.getByRole('radio').all(),
     ]) {
       const titulo = r.locator('div[dir="auto"]').first();
       const medida = await titulo.evaluate((e) => {
@@ -230,11 +229,6 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     const padrao = await caixa(page.getByRole('radio', { name: 'Padrão da consultoria. O tema escolhido em Marca' }));
     const escuro = await caixa(page.getByRole('radio', { name: 'Escuro', exact: true }));
     if (Math.abs(padrao.y - escuro.y) < 2) expect(Math.abs(padrao.height - escuro.height)).toBeLessThanOrEqual(8);
-    // "Cor da marca" com a descrição em uma linha só (antes, três linhas e o cartão mais alto que os vizinhos).
-    const corDaMarca = await caixa(page.getByRole('radio', { name: 'Cor da marca. A cor da consultoria' }));
-    const indigo = await caixa(page.getByRole('radio', { name: 'Índigo. Padrão' }));
-    expect(Math.abs(corDaMarca.height - indigo.height)).toBeLessThanOrEqual(1);
-
     // Controles na borda direita do cartão (09/12, sem teto de largura): o mesmo recuo em todas as linhas e em todos os
     // cartões, e os interruptores na mesma coluna. No celular o segmento desce para baixo do nome; o interruptor, não.
     const controles: [string, 'switch' | 'radiogroup'][] = [['Bordas reforçadas', 'switch'], ['Mostrar gráficos', 'switch'], ['Barras de rolagem escuras', 'switch'],
@@ -251,13 +245,17 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
       expect(controle.y, `${nome} ao lado do texto`).toBeLessThan(textos.y + textos.height);
       expect(controle.x, `${nome} à direita do texto`).toBeGreaterThanOrEqual(textos.x + textos.width);
     }
-    // Prévias na largura toda do bloco, logo abaixo da grade (09/12; antes, na largura de um celular).
-    for (const id of ['previa-do-texto', 'previa-da-acao']) {
-      const p = await caixa(page.getByTestId(id));
-      const grade = await caixa(page.getByRole('radiogroup', { name: id === 'previa-do-texto' ? 'Tamanho do texto' : 'Cor de ação' }));
-      expect(Math.abs(p.x - grade.x), id).toBeLessThanOrEqual(1);
-      expect(Math.abs(p.width - grade.width), id).toBeLessThanOrEqual(1);
-    }
+    // Prévias na largura toda do bloco: a do texto embaixo da grade; a da cor de ação em cima das cores (22/12).
+    const daPrevia = await caixa(page.getByTestId('previa-do-texto'));
+    const tamanhos = await caixa(page.getByRole('radiogroup', { name: 'Tamanho do texto' }));
+    expect(Math.abs(daPrevia.x - tamanhos.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(daPrevia.width - tamanhos.width)).toBeLessThanOrEqual(1);
+    const daAcao = await caixa(page.getByTestId('previa-da-acao'));
+    // No mesmo cartão das variações de tom, que ocupam a largura toda.
+    const doCartao = await caixa(page.getByRole('group', { name: 'Variações de tom' }));
+    expect(Math.abs(daAcao.x - doCartao.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(daAcao.width - doCartao.width)).toBeLessThanOrEqual(1);
+    expect((await caixa(acao)).y).toBeGreaterThanOrEqual(daAcao.y + daAcao.height);
 
     // Cada opção tem o nome escrito uma vez só (o "Variações de tom" também), e nenhum título repete o da seção.
     // "Cor de ação" também é opção da linha "Cor das séries" (a outra é "Cor do tipo"): 2 textos.
@@ -337,6 +335,8 @@ test('treinador 1280 px: "Prévia do aluno no editor de séries" nasce Automáti
 /** As preferências gravadas no aparelho (o que a tela salva e o que volta ao recarregar). */
 const gravadas = (page: Page) => page.evaluate((id) => JSON.parse(localStorage.getItem(`treinos:${id}:preferencias`) ?? '{}') as Record<string, unknown>, TREINADOR.id);
 const opcao = (page: Page, grupo: string, nome: string) => page.getByRole('radiogroup', { name: grupo, exact: true }).getByRole('radio', { name: nome, exact: true });
+/** O "Personalizada" do seletor compartilhado (22/12: um botão ao lado das bolinhas, com a cor escolhida no nome). */
+const botaoPersonalizada = (onde: Page | Locator) => onde.getByRole('button', { name: /^Cor personalizada/ });
 const AVISO = 'Avisar quando a atualização de um aluno tiver pontos de atenção';
 
 for (const largura of [390, 1280]) {
@@ -355,10 +355,10 @@ for (const largura of [390, 1280]) {
     await page.getByRole('group', { name: 'Variações de tom' }).getByRole('radio', { name: 'Oceano', exact: true }).click();
     await expect.poll(async () => (await gravadas(page)).tema).toBe('OCEANO');
     // Cor de ação pronta e depois a personalizada (o mesmo seletor da tag e da Marca).
-    await page.getByRole('radio', { name: 'Azul', exact: true }).click();
+    await opcao(page, 'Cor de ação', 'Cor: Azul').click();
     await expect.poll(async () => (await gravadas(page)).corDeAcao).toBe('AZUL');
-    const personalizada = page.getByRole('radiogroup', { name: 'Cor de ação' }).getByRole('radio', { name: /^Personalizada/ });
-    await expect(personalizada).toHaveAttribute('aria-checked', 'false');
+    const personalizada = botaoPersonalizada(page);
+    await expect(personalizada).toHaveAccessibleName('Cor personalizada');
     await expect(personalizada).toHaveAttribute('aria-haspopup', 'dialog');
     await personalizada.click();
     const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
@@ -369,8 +369,8 @@ for (const largura of [390, 1280]) {
     await expect(seletor.getByText(/Neste tema o tom fica um pouco mais/)).toBeVisible();
     await seletor.getByRole('button', { name: 'Usar a cor #1E3A8A' }).click();
     await expect(seletor).toBeHidden();
-    await expect(page.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await expect(opcao(page, 'Cor de ação', 'Azul')).toHaveAttribute('aria-checked', 'false');
+    await expect(botaoPersonalizada(page)).toHaveAccessibleName('Cor personalizada: #1E3A8A, escolhida');
+    await expect(opcao(page, 'Cor de ação', 'Cor: Azul')).toHaveAttribute('aria-checked', 'false');
     await expect.poll(async () => (await gravadas(page)).corDeAcaoPersonalizada).toBe('#1E3A8A');
     // Leitura.
     await opcao(page, 'Tamanho do texto', 'Grande. 125% do original').click();
@@ -398,7 +398,7 @@ for (const largura of [390, 1280]) {
     await expect(secao(page, 'Navegador e app')).toBeVisible();
     expect(await gravadas(page)).toMatchObject(esperado);
     await expect(page.getByRole('group', { name: 'Variações de tom' }).getByRole('radio', { name: 'Oceano', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(botaoPersonalizada(page)).toHaveAccessibleName('Cor personalizada: #1E3A8A, escolhida');
     await expect(opcao(page, 'Tamanho do texto', 'Grande. 125% do original')).toHaveAttribute('aria-checked', 'true');
     await expect(opcao(page, 'Contraste', 'Alto')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('switch', { name: 'Bordas reforçadas' })).toBeChecked();
@@ -412,7 +412,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('switch', { name: 'Barras de rolagem escuras' })).not.toBeChecked();
     await expect(page.getByRole('switch', { name: AVISO })).not.toBeChecked();
     // Reabrir a "Personalizada" abre o seletor na cor escolhida; Esc fecha sem mudar nada.
-    await page.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true }).click();
+    await botaoPersonalizada(page).click();
     await expect(page.getByRole('dialog', { name: 'Cor personalizada' }).getByRole('textbox', { name: 'Código HEX' })).toHaveValue('#1E3A8A');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Cor personalizada' })).toBeHidden();
@@ -422,8 +422,8 @@ for (const largura of [390, 1280]) {
     await page.getByRole('alertdialog', { name: 'Restaurar as preferências?' }).getByRole('button', { name: 'Restaurar', exact: true }).click();
     await expect(page.getByText('Preferências restauradas.')).toBeVisible();
     await expect.poll(() => gravadas(page)).toMatchObject({ tema: 'CONSULTORIA', corDeAcao: 'INDIGO', corDeAcaoPersonalizada: null, tamanhoTexto: 'PADRAO', contraste: 'PADRAO', bordasReforcadas: false, modoDaltonico: false, larguraConteudo: 'AUTOMATICA', unidadeDeCarga: 'kg', graficos: true });
-    await expect(opcao(page, 'Cor de ação', 'Índigo. Padrão')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true })).toHaveAttribute('aria-checked', 'false');
+    await expect(opcao(page, 'Cor de ação', 'Cor: Índigo (padrão)')).toHaveAttribute('aria-checked', 'true');
+    await expect(botaoPersonalizada(page)).toHaveAccessibleName('Cor personalizada');
     expect(errosDaPagina).toEqual([]);
   });
 }
@@ -439,7 +439,7 @@ for (const largura of [390, 1280]) {
       await expect(variacao(grupo, nome)).toHaveAttribute('aria-checked', 'true');
     }
     // Cada cor de ação pronta: escolhida, gravada e de volta escolhida depois de recarregar (e só ela).
-    const NOMES_DA_ACAO = { INDIGO: 'Índigo. Padrão', MARCA: 'Cor da marca. A cor da consultoria', AZUL: 'Azul', VERDE_AGUA: 'Verde-água', VIOLETA: 'Violeta', LARANJA: 'Laranja' };
+    const NOMES_DA_ACAO = { INDIGO: 'Cor: Índigo (padrão)', MARCA: 'Cor: Cor da marca', AZUL: 'Cor: Azul', VERDE_AGUA: 'Cor: Verde-água', VIOLETA: 'Cor: Violeta', LARANJA: 'Cor: Laranja' };
     for (const [codigo, nome] of Object.entries(NOMES_DA_ACAO).reverse()) {
       await opcao(page, 'Cor de ação', nome).click();
       await expect.poll(async () => (await gravadas(page)).corDeAcao).toBe(codigo);
@@ -448,14 +448,14 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('radiogroup', { name: 'Cor de ação' }).locator('[role="radio"][aria-checked="true"]')).toHaveCount(1);
     }
     // A personalizada, pelo seletor compartilhado: mostra a cor escolhida e volta escolhida ao recarregar.
-    await page.getByRole('radiogroup', { name: 'Cor de ação' }).getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true }).click();
+    await botaoPersonalizada(page).click();
     const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
     await seletor.getByRole('textbox', { name: 'Código HEX' }).fill('#1E3A8A');
     await seletor.getByRole('button', { name: 'Usar a cor #1E3A8A' }).click();
     await expect.poll(async () => (await gravadas(page)).corDeAcaoPersonalizada).toBe('#1E3A8A');
     await page.reload();
-    await expect(page.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await expect(opcao(page, 'Cor de ação', 'Laranja')).toHaveAttribute('aria-checked', 'false');
+    await expect(botaoPersonalizada(page)).toHaveAccessibleName('Cor personalizada: #1E3A8A, escolhida');
+    await expect(opcao(page, 'Cor de ação', 'Cor: Laranja')).toHaveAttribute('aria-checked', 'false');
     await semRolagemHorizontal(page);
     expect(errosDaPagina).toEqual([]);
   });
@@ -481,7 +481,7 @@ test('treinador 1280 px: Restaurar abre a confirmação, Cancelar não muda nada
   expect(errosDaPagina).toEqual([]);
 });
 
-for (const largura of [390, 1280]) {
+for (const largura of [360, 390, 430, 1280]) {
   test(`aluno ${largura} px: a folha de Aparência numa coluna, sem Aniversários, com Restaurar no topo`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await simularApi(page, {
@@ -519,21 +519,48 @@ for (const largura of [390, 1280]) {
     // O aluno não tem o editor de séries: a linha da prévia é só do treinador.
     await expect(folha.getByText(PREVIA_NO_EDITOR, { exact: true })).toHaveCount(0);
     await expect(folha.getByRole('radio', { name: 'Padrão da consultoria. O tema que o seu treinador escolheu' })).toBeVisible();
-    await expect(folha.getByRole('button', { name: 'Adicionar refeição', disabled: true })).toBeVisible();
+    // Prévia do aluno (22/12): as peças dele, em cima das cores, só para olhar; nada do painel do treinador.
+    await expect(folha.getByText('Botões principais, avisos e a data escolhida.', { exact: true })).toBeVisible();
+    await expect(folha.getByText('Adicionar refeição')).toHaveCount(0);
+    const previa = folha.getByTestId('previa-da-acao');
+    await expect(previa.getByText('Começar treino', { exact: true })).toBeVisible();
+    await expect(previa.getByText(/^Próxima atualização:.\d{2}\/\d{2}.* · em 5 dias$/)).toBeVisible();
+    await expect(previa.getByText(/^Hoje · \d{2}\/\d{2}$/)).toBeVisible();
+    // Inerte: `inert` tira do Tab, do clique e da leitura (nenhum botão nem link com nome).
+    await expect(previa.getByRole('button')).toHaveCount(0);
+    await expect(previa.getByRole('link')).toHaveCount(0);
+    await expect(previa.locator('[inert]')).toHaveCount(1);
+    const seletorDaAcao = folha.getByRole('radiogroup', { name: 'Cor de ação' });
+    await previa.scrollIntoViewIfNeeded();
+    const [daPrevia, dasCores] = [await caixa(previa), await caixa(botaoPersonalizada(folha))];
+    // Prévia e cores cabem juntas na tela.
+    expect(dasCores.y + dasCores.height - daPrevia.y).toBeLessThan(600);
+    // Cada cor muda a prévia na hora.
+    const botaoDaPrevia = previa.getByText('Começar treino', { exact: true }).locator('xpath=ancestor::*[@role="button"][1]');
+    const vistas = new Set<string>();
+    for (const cor of ['Índigo (padrão)', 'Azul', 'Verde-água', 'Violeta', 'Laranja']) {
+      await seletorDaAcao.getByRole('radio', { name: `Cor: ${cor}`, exact: true }).click();
+      await expect(folha.getByText(cor, { exact: true })).toBeVisible();
+      await expect.poll(async () => {
+        vistas.add(await botaoDaPrevia.evaluate((e) => getComputedStyle(e).backgroundColor));
+        return vistas.size;
+      }).toBe(['Índigo (padrão)', 'Azul', 'Verde-água', 'Violeta', 'Laranja'].indexOf(cor) + 1);
+    }
+    await seletorDaAcao.getByRole('radio', { name: 'Cor: Índigo (padrão)', exact: true }).click();
     await capturar(page, `aluno-${largura}`);
 
     // A "Personalizada" da cor de ação abre o seletor por cima da folha; Esc fecha só ele, e "Usar" grava.
-    await folha.getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true }).click();
+    await botaoPersonalizada(folha).click();
     const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
     await expect(seletor.getByRole('textbox', { name: 'Código HEX' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(seletor).toBeHidden();
     await expect(folha).toBeVisible();
-    await folha.getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true }).click();
+    await botaoPersonalizada(folha).click();
     await seletor.getByRole('textbox', { name: 'Código HEX' }).fill('#1E3A8A');
     await seletor.getByRole('button', { name: 'Usar a cor #1E3A8A' }).click();
     await expect(seletor).toBeHidden();
-    await expect(folha.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(botaoPersonalizada(folha)).toHaveAccessibleName('Cor personalizada: #1E3A8A, escolhida');
 
     // A confirmação abre por cima da folha e responde ao toque.
     await folha.getByRole('button', { name: 'Restaurar padrão' }).click();

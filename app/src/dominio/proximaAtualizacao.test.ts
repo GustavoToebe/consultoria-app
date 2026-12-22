@@ -1,4 +1,5 @@
 import type { Atualizacao, FaseAtualizacao } from '../api/tipos';
+import { hojeEmBrasilia } from './financeiro';
 import { proximaAtualizacao } from './proximaAtualizacao';
 
 const HOJE = '2026-10-19';
@@ -12,20 +13,16 @@ describe('data da próxima atualização no Início do aluno', () => {
     expect(proximaAtualizacao(atualizacao(null), HOJE)).toBeNull();
   });
 
-  it('pasta ativa a mais de 3 dias (fase NENHUMA, o caso do Saraiva): "Sua próxima atualização: 26/10", em 7 dias', () => {
+  it('antes do dia: a data e quanto falta', () => {
     expect(proximaAtualizacao(atualizacao('2026-10-26'), HOJE)).toEqual({
-      rotulo: 'Sua próxima atualização', data: '26/10', texto: 'Sua próxima atualização: 26/10', destaque: true, quando: 'Em 7 dias', destino: '/aluno/atualizacao',
+      situacao: 'FUTURA', texto: 'Próxima atualização:\u00A026/10 · em 7 dias', destino: '/aluno/atualizacao',
     });
+    expect(proximaAtualizacao(atualizacao('2026-10-22', 'AVISO'), HOJE)?.texto).toBe('Próxima atualização:\u00A022/10 · em 3 dias');
+    expect(proximaAtualizacao(atualizacao('2026-10-20', 'ABERTA'), HOJE)?.texto).toBe('Próxima atualização:\u00A020/10 · amanhã');
   });
 
-  it.each([
-    ['2026-10-22', 'AVISO', 'Em 3 dias'],
-    ['2026-10-20', 'ABERTA', 'Amanhã'],
-    ['2026-10-19', 'ABERTA', 'Hoje'],
-  ] as const)('%s (%s): mesma frase, com "%s"', (data, fase, quando) => {
-    const r = proximaAtualizacao(atualizacao(data, fase), HOJE);
-    expect(r?.texto).toBe(`Sua próxima atualização: ${data.slice(8, 10)}/10`);
-    expect(r?.quando).toBe(quando);
+  it('no dia: "Sua atualização é hoje"', () => {
+    expect(proximaAtualizacao(atualizacao('2026-10-19', 'ABERTA'), HOJE)).toMatchObject({ situacao: 'HOJE', texto: 'Sua atualização é hoje' });
   });
 
   it('enviada ou revisada: a próxima ainda não existe, nada', () => {
@@ -34,24 +31,29 @@ describe('data da próxima atualização no Início do aluno', () => {
   });
 
   it('com atraso avisado vale o novo prazo', () => {
-    const r = proximaAtualizacao(atualizacao('2026-10-17', 'ABERTA', '2026-10-24'), HOJE);
-    expect(r?.texto).toBe('Sua próxima atualização: 24/10');
-    expect(r?.quando).toBe('Em 5 dias');
+    expect(proximaAtualizacao(atualizacao('2026-10-17', 'ABERTA', '2026-10-24'), HOJE)?.texto).toBe('Próxima atualização:\u00A024/10 · em 5 dias');
+    expect(proximaAtualizacao(atualizacao('2026-10-17', 'ABERTA', '2026-10-19'), HOJE)?.situacao).toBe('HOJE');
   });
 
-  it('atrasada: "Atualização marcada para dd/mm" numa linha, neutra, sem "há N dias" (o atraso já está em Suas pendências)', () => {
-    expect(proximaAtualizacao(atualizacao('2026-10-17', 'ATRASADA'), HOJE)).toMatchObject({
-      texto: 'Atualização marcada para\u00A017/10', quando: null, destaque: false,
-    });
-    // O espaço antes da data não quebra: a data nunca fica partida nem sozinha na linha de baixo em 360 ou 390 px.
-    expect(proximaAtualizacao(atualizacao('2026-10-17', 'ATRASADA'), HOJE)?.rotulo).toContain('para'+String.fromCharCode(0xa0)+'17/10');
+  it('passou sem envio: "Sua atualização era para dd/mm", com a data presa à palavra de antes', () => {
+    expect(proximaAtualizacao(atualizacao('2026-10-17', 'ATRASADA'), HOJE)).toMatchObject({ situacao: 'ATRASADA', texto: 'Sua atualização era para\u00A017/10' });
+    // O caso do Gustavo: mais de um mês atrás (a não enviada mais antiga continua na frente).
+    expect(proximaAtualizacao(atualizacao('2026-11-14', 'ATRASADA'), '2026-12-22')?.texto).toBe('Sua atualização era para\u00A014/11');
   });
 
   it('a fase salva no aparelho pode estar velha (sem internet): vale a recalculada para hoje', () => {
-    expect(proximaAtualizacao(atualizacao('2026-10-17', 'NENHUMA'), HOJE)?.texto).toBe('Atualização marcada para\u00A017/10');
+    expect(proximaAtualizacao(atualizacao('2026-10-17', 'NENHUMA'), HOJE)?.situacao).toBe('ATRASADA');
+  });
+
+  it('a virada é a da meia-noite de São Paulo, não a do aparelho nem a de UTC', () => {
+    const em = (instante: string) => proximaAtualizacao(atualizacao('2026-11-14'), hojeEmBrasilia(new Date(instante)))?.situacao;
+    expect(em('2026-11-14T02:59:59Z')).toBe('FUTURA'); // 23:59:59 do dia 13
+    expect(em('2026-11-14T03:00:00Z')).toBe('HOJE');
+    expect(em('2026-11-15T02:59:59Z')).toBe('HOJE'); // 23:59:59 do dia 14
+    expect(em('2026-11-15T03:00:00Z')).toBe('ATRASADA');
   });
 
   it('data de outro ano leva o ano', () => {
-    expect(proximaAtualizacao(atualizacao('2027-01-05'), '2026-12-20')?.texto).toBe('Sua próxima atualização: 05/01/2027');
+    expect(proximaAtualizacao(atualizacao('2027-01-05'), '2026-12-20')?.texto).toBe('Próxima atualização:\u00A005/01/2027 · em 16 dias');
   });
 });
