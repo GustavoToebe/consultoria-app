@@ -1,4 +1,4 @@
-import { configuracaoComecaAberta, dicaDoPeriodo, rotuloDaPasta, subtituloVisivel } from './cabecalhoDoEditor';
+import { configuracaoComecaAberta, textoDoPeriodoDaPasta, rotuloDaPasta, subtituloVisivel } from './cabecalhoDoEditor';
 
 const AGORA = new Date('2026-12-10T12:00:00');
 
@@ -36,16 +36,16 @@ describe('subtituloVisivel', () => {
   });
 });
 
-describe('dicaDoPeriodo', () => {
-  it('diz o período da pasta e onde mudar', () => {
-    expect(dicaDoPeriodo('02/11/2026', '29/11/2026', AGORA)).toBe('Período da pasta: 02/11 a 29/11. Para mudar, edite a pasta na ficha do aluno.');
-    expect(dicaDoPeriodo('02/11/2026', '', AGORA)).toBe('Período da pasta: desde 02/11. Para mudar, edite a pasta na ficha do aluno.');
-    expect(dicaDoPeriodo(null, '29/11/2027', AGORA)).toBe('Período da pasta: até 29/11/2027. Para mudar, edite a pasta na ficha do aluno.');
+describe('textoDoPeriodoDaPasta', () => {
+  it('diz o período da pasta', () => {
+    expect(textoDoPeriodoDaPasta('02/11/2026', '29/11/2026', AGORA)).toBe('Período da pasta: 02/11 a 29/11');
+    expect(textoDoPeriodoDaPasta('02/11/2026', '', AGORA)).toBe('Período da pasta: desde 02/11');
+    expect(textoDoPeriodoDaPasta(null, '29/11/2027', AGORA)).toBe('Período da pasta: até 29/11/2027');
   });
 
   it('sem período, diz que a pasta ainda não tem; nunca "Período: —"', () => {
-    expect(dicaDoPeriodo('', '', AGORA)).toBe('A pasta ainda não tem período. Para definir, edite a pasta na ficha do aluno.');
-    expect(dicaDoPeriodo(null, undefined, AGORA)).not.toMatch(/—/);
+    expect(textoDoPeriodoDaPasta('', '', AGORA)).toBe('A pasta ainda não tem período');
+    expect(textoDoPeriodoDaPasta(null, undefined, AGORA)).not.toMatch(/—/);
   });
 });
 

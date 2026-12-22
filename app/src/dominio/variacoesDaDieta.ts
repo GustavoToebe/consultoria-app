@@ -85,21 +85,16 @@ export function diasSemVariacao(c: ConteudoDieta): number[] {
 }
 
 /**
- * Marca ou desmarca o dia na variação. Marcar tira o dia de qualquer outra (um dia, uma variação). Uid desconhecido não
- * muda nada.
+ * Passa o dia para a variação (22/12): sai da que o tinha e entra nela. Todo dia fica sempre com uma variação, então não há
+ * "desmarcar": o dia que já é dela, uid desconhecido ou dia fora de 1 a 7 não mudam nada (a mesma referência).
  */
-export function alternarDia(c: ConteudoDieta, uid: string, dia: number): ConteudoDieta {
+export function passarDia(c: ConteudoDieta, uid: string, dia: number): ConteudoDieta {
   const alvo = c.variacoes.find((v) => v.uid === uid);
-  if (!alvo || !DIAS_DA_SEMANA.includes(dia as (typeof DIAS_DA_SEMANA)[number])) return c;
-  const marcando = !alvo.dias.includes(dia);
+  if (!alvo || alvo.dias.includes(dia) || !DIAS_DA_SEMANA.includes(dia as (typeof DIAS_DA_SEMANA)[number])) return c;
   return {
     ...c,
-    variacoes: c.variacoes.map((v) => {
-      if (v.uid === uid) {
-        return { ...v, dias: marcando ? [...v.dias, dia].sort((a, b) => a - b) : v.dias.filter((d) => d !== dia) };
-      }
-      return marcando && v.dias.includes(dia) ? { ...v, dias: v.dias.filter((d) => d !== dia) } : v;
-    }),
+    variacoes: c.variacoes.map((v) => (v.uid === uid ? { ...v, dias: [...v.dias, dia].sort((a, b) => a - b) }
+      : v.dias.includes(dia) ? { ...v, dias: v.dias.filter((d) => d !== dia) } : v)),
   };
 }
 
@@ -156,16 +151,30 @@ export function mudarRefeicoesDaSecao(c: ConteudoDieta, uid: string | null, fn: 
   return { ...c, variacoes: c.variacoes.map((v) => (v.uid === uid ? { ...v, refeicoes: fn(v.refeicoes) } : v)) };
 }
 
+/** O nome como a tela o mostra; em branco, "Variação sem nome" (só dieta antiga: renomear não aceita vazio). */
+export const nomeDaVariacao = (v: Pick<VariacaoDaDieta, 'rotulo'>): string => v.rotulo.trim() || 'Variação sem nome';
+
 /** Troca o nome da variação (cortado em {@link ROTULO_MAXIMO}); uid desconhecido não muda nada. */
 export function renomearVariacao(c: ConteudoDieta, uid: string, rotulo: string): ConteudoDieta {
   if (!c.variacoes.some((v) => v.uid === uid)) return c;
   return { ...c, variacoes: c.variacoes.map((v) => (v.uid === uid ? { ...v, rotulo: rotulo.slice(0, ROTULO_MAXIMO) } : v)) };
 }
 
-/** Tira a variação; os dias dela ficam sem variação até o treinador marcar. Nunca tira a última (para isso, {@link usarEmTodosOsDias}). */
+/** Quem fica com os dias da variação excluída: a primeira das outras; nulo quando ela é a única. */
+export function herdeiraDosDias(c: ConteudoDieta, uid: string): VariacaoDaDieta | null {
+  return c.variacoes.find((v) => v.uid !== uid) ?? null;
+}
+
+/**
+ * Tira a variação; os dias dela passam para a {@link herdeiraDosDias} (nenhum dia fica sem dieta, 22/12). Nunca tira a última
+ * (para isso, {@link usarEmTodosOsDias}).
+ */
 export function excluirVariacao(c: ConteudoDieta, uid: string): ConteudoDieta {
-  if (c.variacoes.length <= 1 || !c.variacoes.some((v) => v.uid === uid)) return c;
-  return { ...c, variacoes: c.variacoes.filter((v) => v.uid !== uid) };
+  const sai = c.variacoes.find((v) => v.uid === uid);
+  const herdeira = herdeiraDosDias(c, uid);
+  if (!sai || !herdeira) return c;
+  const comDias = sai.dias.reduce((a, dia) => passarDia(a, herdeira.uid, dia), c);
+  return { ...comDias, variacoes: comDias.variacoes.filter((v) => v.uid !== uid) };
 }
 
 /** O inverso de {@link criarVariacoes}: as refeições da variação voltam à raiz, valendo nos 7 dias, e as variações saem. */
@@ -183,12 +192,6 @@ export function dividirPorDia(c: ConteudoDieta): ConteudoDieta {
   const com = criarVariacoes(c);
   const dividida = duplicarVariacao(com, com.variacoes[0].uid);
   return renomearVariacao(dividida, dividida.variacoes[1].uid, 'Variação 2');
-}
-
-/** Número (1, 2…, a posição na dieta) da variação que vale no dia, para a faixa da semana; `null` em dia sem variação. */
-export function numeroDaVariacaoNoDia(c: ConteudoDieta, dia: number): number | null {
-  const i = c.variacoes.findIndex((v) => v.dias.includes(dia));
-  return i < 0 ? null : i + 1;
 }
 
 /**
@@ -214,9 +217,21 @@ export function moverVariacao(c: ConteudoDieta, de: number, para: number): Conte
   return { ...c, variacoes: movidas.map((v, i) => (/^Variação \d+$/.test(v.rotulo.trim()) ? { ...v, rotulo: `Variação ${i + 1}` } : v)) };
 }
 
-/** "Seg, Qua e Sex" (dias curtos, em ordem); sem dia, "Nenhum dia". */
+/**
+ * "Seg, Qua e Sex" (dias curtos, em ordem); três ou mais seguidos viram faixa: "Qua a Sex", "Seg e Qua a Sáb" (22/12). Sem
+ * dia, "Nenhum dia".
+ */
 export function textoDosDiasCurtos(dias: number[]): string {
-  const nomes = [...new Set(dias)].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b).map((d) => DIAS_CURTOS[d - 1]);
-  if (nomes.length === 0) return 'Nenhum dia';
-  return nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`;
+  const ordem = [...new Set(dias)].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
+  if (ordem.length === 0) return 'Nenhum dia';
+  const curto = (d: number) => DIAS_CURTOS[d - 1];
+  const partes: string[] = [];
+  for (let i = 0; i < ordem.length;) {
+    let fim = i;
+    while (ordem[fim + 1] === ordem[fim] + 1) fim++;
+    if (fim - i >= 2) partes.push(`${curto(ordem[i])} a ${curto(ordem[fim])}`);
+    else partes.push(...ordem.slice(i, fim + 1).map(curto));
+    i = fim + 1;
+  }
+  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
 }

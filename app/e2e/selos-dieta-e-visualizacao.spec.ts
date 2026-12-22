@@ -243,7 +243,7 @@ for (const [onde, editar] of [['editor', true], ['visualização', false]] as co
     // Mesma dieta todos os dias: o dia (471 kcal, o almoço com um item sem valor) × 7, média 471 por dia.
     const selos = page.getByRole('group', { name: 'Totais da semana da dieta', exact: true });
     for (const t of ['2 refeições', '5 itens', '471 kcal/dia']) await expect(selos.getByText(t, { exact: true })).toBeVisible();
-    await expect(cartao.getByRole('listitem', { name: 'Calorias na semana: 3297 kcal, 471 kcal/dia · parcial', exact: true })).toBeVisible();
+    await expect(cartao.getByRole('listitem', { name: 'Calorias na semana: 3.297 kcal, 471 kcal/dia · parcial', exact: true })).toBeVisible();
     await expect(cartao.getByText(/^Água: 21(,0)? L na semana \(3(,0)? L por dia\)$/)).toBeVisible();
     // Antes das Refeições.
     const y = async (l: Locator) => (await l.boundingBox())?.y ?? NaN;

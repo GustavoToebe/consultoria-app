@@ -35,17 +35,24 @@ function Inerte({ children, testID }: { children: ReactNode; testID?: string }) 
  * contorno em volta deles fazia moldura dupla e terminava no meio do painel, deixando uma faixa vazia embaixo).
  */
 export function PreviaDaMobilidade({ conteudo, aoFechar }: { conteudo: ConteudoMobilidade; aoFechar: () => void }) {
-  const api = mobilidadeParaApi(conteudo);
   return (
     <Folha visivel lateral titulo={TITULO_DA_PREVIA} aoFechar={aoFechar}
       faixa={<Texto variante="suave">{AVISO_DA_PREVIA}</Texto>}>
       <View testID="previa-da-mobilidade">
-        <Inerte>
-          <CartaoDasOrientacoesDaMobilidade texto={api.orientacoes} />
-          {api.secoes.map((s) => <View key={s.uid} testID={`previa-secao-${s.uid}`}><CartaoDaSecaoDaMobilidade secao={s} aoVerVideo={nada} /></View>)}
-        </Inerte>
+        <MobilidadeComoOAluno conteudo={conteudo} />
       </View>
     </Folha>
+  );
+}
+
+/** Os cartões do aluno, só para olhar: os do painel acima e os do "Ver como o aluno" da barra (`plano/FolhaVerComoAluno`). */
+export function MobilidadeComoOAluno({ conteudo }: { conteudo: ConteudoMobilidade }) {
+  const api = mobilidadeParaApi(conteudo);
+  return (
+    <Inerte>
+      <CartaoDasOrientacoesDaMobilidade texto={api.orientacoes} />
+      {api.secoes.map((s) => <View key={s.uid} testID={`previa-secao-${s.uid}`}><CartaoDaSecaoDaMobilidade secao={s} aoVerVideo={nada} /></View>)}
+    </Inerte>
   );
 }
 

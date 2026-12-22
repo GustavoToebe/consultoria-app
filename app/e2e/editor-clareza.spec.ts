@@ -402,12 +402,12 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await planoComDoisExercicios(page);
     // A coluna dos exercícios não repete a metodologia (04/11); ela mora só na configuração, recolhida aqui, que mostra
-    // o resumo "Objetivo · Metodologia" na faixa (10/11).
+    // o chip "Metodologia: …" (22/12); aberta, o chip some e fica o campo.
     await expect(page.getByText(/Metodologia fictícia/)).toHaveCount(1);
-    await expect(page.getByText(/^(Sem objetivo|Objetivo: .*) · Metodologia: Metodologia fictícia$/)).toBeVisible();
+    await expect(page.getByTestId('resumo-da-configuracao').getByText('Metodologia: Metodologia fictícia', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Trocar a metodologia', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true }).click();
-    await expect(page.getByText(/Metodologia fictícia/)).toHaveCount(2);
+    await expect(page.getByText(/Metodologia fictícia/)).toHaveCount(1);
     await expect(page.getByRole('button', { name: /^Metodologia: Metodologia fictícia\./ })).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);

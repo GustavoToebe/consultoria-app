@@ -473,7 +473,9 @@ test('dieta: arrastar a aba da variação pela alça e Mover pelo ⋯ (1280)', a
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `${capturas}/variacoes-1280.png` });
   }
-  // O ⋯ acompanha a aba aberta para o lugar novo (fica na ponta dela).
+  // O ⋯ (em todas as abas desde 22/12) acompanha a aba para o lugar novo, na ponta dela; reordenar não muda os dias.
+  await expect(page.getByRole('button', { name: /^Mais ações da variação/ })).toHaveCount(2);
+  await expect(abas.nth(1)).toHaveAccessibleName(/^Dia de treino, Seg, Qua e Sex/);
   const menu = page.getByRole('button', { name: 'Mais ações da variação Dia de treino', exact: true });
   await expect.poll(async () => {
     const m = (await menu.boundingBox())!;

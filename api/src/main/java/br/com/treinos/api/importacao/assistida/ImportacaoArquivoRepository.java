@@ -22,8 +22,11 @@ public interface ImportacaoArquivoRepository extends JpaRepository<ImportacaoArq
     @Query("select coalesce(sum(a.tamanhoBytes), 0) from ImportacaoArquivo a where a.sessaoId = :sessaoId")
     long somaDeBytes(UUID sessaoId);
 
-    /** Libera os bytes originais quando a sessão é concluída ou não restam grupos pendentes. */
+    /**
+     * Sessão concluída, cancelada ou sem grupo pendente: saem os bytes, o nome do arquivo (costuma ter o nome do aluno) e o
+     * hash do conteúdo. A linha fica até a retenção só com formato, tamanho e cobertura da leitura.
+     */
     @Modifying
-    @Query("update ImportacaoArquivo a set a.conteudoBytes = null where a.sessaoId = :sessaoId and a.conteudoBytes is not null")
-    int limparConteudoBytesDaSessao(UUID sessaoId);
+    @Query("update ImportacaoArquivo a set a.conteudoBytes = null, a.nomeOriginal = 'arquivo', a.hashSha256 = '' where a.sessaoId = :sessaoId")
+    int esquecerArquivosDaSessao(UUID sessaoId);
 }

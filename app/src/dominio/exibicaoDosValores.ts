@@ -14,11 +14,11 @@ export interface ValoresVisiveis {
 
 export const EXIBICAO_PADRAO: ExibicaoValores = 'COMPLETO';
 
-/** As três escolhas do editor, na ordem do mais para o menos. */
+/** As três escolhas do editor, na ordem do mais para o menos; a `descricao` é a linha embaixo delas, a mesma regra do `valoresVisiveis`. */
 export const MODOS_DE_EXIBICAO: readonly { valor: ExibicaoValores; rotulo: string; descricao: string }[] = [
-  { valor: 'COMPLETO', rotulo: 'Tudo', descricao: 'O aluno vê kcal, macros e fibra.' },
-  { valor: 'SEM_KCAL', rotulo: 'Sem kcal', descricao: 'O aluno vê os macros e a fibra, sem as calorias.' },
-  { valor: 'SO_QUANTIDADES', rotulo: 'Só quantidades', descricao: 'O aluno vê só os alimentos e as quantidades.' },
+  { valor: 'COMPLETO', rotulo: 'Tudo', descricao: 'Kcal, macros e fibra' },
+  { valor: 'SEM_KCAL', rotulo: 'Sem kcal', descricao: 'Macros e fibra, sem kcal' },
+  { valor: 'SO_QUANTIDADES', rotulo: 'Só quantidades', descricao: 'Só os alimentos e as quantidades' },
 ];
 
 export const modoDaDieta = (c: Pick<ConteudoDieta, 'exibicaoValores'> | null | undefined): ExibicaoValores =>
@@ -28,11 +28,4 @@ export function valoresVisiveis(modo: ExibicaoValores | null | undefined): Valor
   if (modo === 'SEM_KCAL') return { kcal: false, macros: true, fibra: true };
   if (modo === 'SO_QUANTIDADES') return { kcal: false, macros: false, fibra: false };
   return { kcal: true, macros: true, fibra: true };
-}
-
-/** Texto do aviso do editor quando o aluno não vê tudo ("Aluno vê sem kcal"); nulo no `COMPLETO`. */
-export function avisoDoModoNoEditor(modo: ExibicaoValores | null | undefined): string | null {
-  if (modo === 'SEM_KCAL') return 'Aluno vê sem kcal';
-  if (modo === 'SO_QUANTIDADES') return 'Aluno vê só quantidades';
-  return null;
 }
