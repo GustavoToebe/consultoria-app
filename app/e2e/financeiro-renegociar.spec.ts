@@ -6,6 +6,7 @@ import { fixarHoje, sessaoDeAluno } from './aluno';
 import { acaoDoLote, esperarAcaoApagada, fecharMaisDoLote } from './barra-de-selecao';
 import { abrirCobrar, abrirMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 import { COBRANCA_ATRASADA, estadoFinanceiro, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * Renegociar (D14): pela barra de seleção do lote (D18) e pela folha de uma cobrança, em três etapas (cobranças, condições, prévia do
@@ -154,7 +155,11 @@ test('alunos diferentes: o aviso vem antes, na barra (ação apagada); só inele
   await page.setViewportSize({ width: 1280, height: 900 });
   const { pedidos, errosDaPagina } = await abrir(page, comCobrancas());
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna Teste, 09\/2026/ }).click();
+  // A barra da seleção aparece acima da tabela e empurra as linhas: a segunda caixa só é tocada com elas paradas.
+  await expect(page.getByText('1 cobrança selecionada')).toBeVisible();
+  await esperarAssentar(page, 'css:[role="checkbox"]');
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Caio Teste/ }).click();
+  await expect(page.getByText('2 cobranças selecionadas')).toBeVisible();
   // O aviso vem ANTES de abrir a renegociação: a ação fica apagada e a explicação é o motivo (nenhuma folha, nenhum pedido).
   // D18: a ação está na barra de seleção (ou no "Mais" dela, se não couber), não mais no menu "Ações com N cobranças".
   const item = await esperarAcaoApagada(page, /^Renegociar/, 'As cobranças são de alunos diferentes. Renegocie um aluno por vez: filtre pelo aluno e marque só as dele.');

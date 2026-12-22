@@ -221,3 +221,9 @@ Passo 4 (21/12, `assistente-tela-21-12`), o que saiu diferente do texto do passo
 - (Decidido em 21/12) Ciclo dos créditos = mês civil de Brasília. Preço e franquia seguem em aberto: o Gustavo mede o custo real com franquia gratuita antes (`TREINOS_AGENTE_FRANQUIA_MENSAL`, padrão 0).
 - (Decidido em 21/12) Permissão própria de uso `AGENTE_USAR` (grupo Consultoria › Assistente de IA, sem dependências; marcada como sensível por gastar crédito): `POST /agente/conversas`, `GET /agente/conversas/{id}`, `POST .../mensagens`, `GET /agente/creditos` e `POST /agente/alteracoes/{id}/desfazer` exigem `TREINADOR` e `PERM_AGENTE_USAR`; identidade e avatar (`GET /agente/configuracao[/avatar]`) seguem só com o papel. Só o Administrador (acesso total, que deriva o catálogo inteiro) a tem por padrão, em consultorias novas e existentes; Treinador, Nutricionista, Assistente e perfis personalizados ganham pelo editor de perfis. Sem migration: um INSERT em `perfil_permissao` seria `quebra` no classificador (INSERT em tabela que já existe) e o Administrador não precisa da linha.
 - Modelo e esforço do provedor (hoje `claude-haiku-5-5`, esforço alto) e se haverá streaming (SSE).
+
+## Ativação em produção (22/12)
+
+- Ligado a pedido do Gustavo: `TREINOS_AGENTE_HABILITADO=true` e `TREINOS_AGENTE_FRANQUIA_MENSAL=1000` ("por enquanto") no `consultoria.env`; API recriada e saudável. Usa a chave da importação assistida (`TREINOS_IA_CLAUDE_API_KEY`), sem chave própria.
+- Aviso de privacidade §5 passou a citar o assistente, sem subir `Termos.VERSAO` (mesma regra da D11: sobe com a revisão do advogado).
+- Falta: a primeira conversa real (teste do Gustavo), a revisão do advogado e a cobrança de créditos pela Central.
