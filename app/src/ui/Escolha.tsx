@@ -31,8 +31,9 @@ interface Props<T> {
   descricao?: string;
   /** Tocar na opção ativa desmarca e devolve `null` (resposta opcional). Sem isto, a opção ativa não muda. */
   limpavel?: boolean;
-  /** As opções dividem a largura da linha: numa linha só ocupam tudo, e ao quebrar nenhuma linha termina com sobra. */
-  distribuida?: boolean;
+  /** As opções dividem a largura da linha: numa linha só ocupam tudo, e ao quebrar nenhuma linha termina com sobra. Na web a trilha
+   * ainda fica na largura do conteúdo quando cabe numa linha (o `w-fit` do grupo); `larguraToda` a estica até o fim. */
+  distribuida?: boolean | 'larguraToda';
   /**
    * Segmento na largura toda com as opções de largura igual (Convidar membro, 24/11): o rótulo fica centralizado e quebra
    * linha em vez de cortar, e todos os segmentos têm a altura do mais alto. Só vale no segmento (até cinco opções).
@@ -71,7 +72,7 @@ export function Escolha<T extends string | number | null>({ opcoes, valor, aoMud
   return (
     <View ref={grupo} style={[estilos.campo, erro ? { borderWidth: 1, borderColor: cores.perigo, borderRadius: RAIO, padding: espaco(1) } : null]} aria-invalid={!!erro}>
       {rotulo ? <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto> : null}
-      <ToggleGroup type="single" role="radiogroup" accessibilityRole="radiogroup" value={String(opcoes.findIndex((o) => o.valor === valor))} onValueChange={(v) => { if (v === undefined || v === '') { if (limpavel) aoMudar(null as T); return; } const opcao = opcoes[Number(v)]; if (opcao) aoMudar(opcao.valor); }} style={[estilos.linha, compacta && estilos.linhaCompacta, segmento && [estilos.trilha, distribuida && { alignSelf: 'stretch' }, iguais && estilos.trilhaIgual, { backgroundColor: cores.superficie2 }], erro ? { borderColor: cores.perigo } : null]} accessibilityLabel={rotulo ?? descricao} accessibilityHint={erro ?? undefined}>
+      <ToggleGroup type="single" role="radiogroup" accessibilityRole="radiogroup" value={String(opcoes.findIndex((o) => o.valor === valor))} onValueChange={(v) => { if (v === undefined || v === '') { if (limpavel) aoMudar(null as T); return; } const opcao = opcoes[Number(v)]; if (opcao) aoMudar(opcao.valor); }} style={[estilos.linha, compacta && estilos.linhaCompacta, segmento && [estilos.trilha, distribuida && { alignSelf: 'stretch' }, distribuida === 'larguraToda' && { width: '100%' }, iguais && estilos.trilhaIgual, { backgroundColor: cores.superficie2 }], erro ? { borderColor: cores.perigo } : null]} accessibilityLabel={rotulo ?? descricao} accessibilityHint={erro ?? undefined}>
         {opcoes.map((o, indice) => {
           const ativo = o.valor === valor;
           // Desabilitada e selecionada ao mesmo tempo fica igual à desabilitada não selecionada (hoje nenhuma tela faz isso).
@@ -88,7 +89,7 @@ export function Escolha<T extends string | number | null>({ opcoes, valor, aoMud
               style={[
                 estilos.opcao,
                 compacta && estilos.opcaoCompacta,
-                distribuida && estilos.opcaoDistribuida,
+                !!distribuida && estilos.opcaoDistribuida,
                 iguais && estilos.opcaoIgual,
                 { backgroundColor: visual.fundo, borderColor: visual.borda },
               ]}>

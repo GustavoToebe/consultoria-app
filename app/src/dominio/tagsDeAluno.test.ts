@@ -2,8 +2,8 @@ import { ErroApi } from '@plataforma/web';
 
 import type { TagDeAluno } from '../api/tipos';
 import {
-  chaveDaTag, COR_DAS_TAGS, erroDoNomeDaTag, idsDasTags, LIMITE_DE_TAGS, lerTagsDoEndereco, nomeDaCor, nomeDaTagParaEnviar,
-  podeAdicionarTag, primeiraCorLivre, proximasTags, resumoDasTagsNaLinha, tagPeloNome, tagsParaEndereco, textoDeRenomear,
+  chaveDaTag, COR_DAS_TAGS, ehTagNova, erroDoNomeDaTag, idsDasTags, LIMITE_DE_TAGS, lerTagsDoEndereco, nomeDaCor, nomeDaTagParaEnviar,
+  podeAdicionarTag, primeiraCorLivre, proximasTags, resumoDasTagsNaLinha, tagNova, tagPeloNome, tagsParaEndereco, textoDeRenomear,
   traduzirErroDeTag,
 } from './tagsDeAluno';
 
@@ -149,4 +149,12 @@ describe('traduzirErroDeTag', () => {
     expect(traduzirErroDeTag(new Error('boom')).mensagem).toBe('Não foi possível salvar a tag. Tente de novo.');
     expect(traduzirErroDeTag(new ErroApi(403, 'PERMISSAO_NEGADA', 'Sem permissão.')).mensagem).toBe('Sem permissão.');
   });
+});
+
+it('tag nova da ficha: nome limpo, cor livre e um id próprio pela chave (o mesmo nome dá o mesmo id)', () => {
+  const nova = tagNova('  Retorno ', [{ cor: '#6B7280' }]);
+  expect(nova).toEqual({ id: 'nova:retorno', nome: 'Retorno', cor: '#D92D20' });
+  expect(tagNova('RETORNO', []).id).toBe(nova.id);
+  expect(ehTagNova(nova)).toBe(true);
+  expect(ehTagNova(tag(1))).toBe(false);
 });

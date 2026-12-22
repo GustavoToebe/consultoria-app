@@ -38,6 +38,11 @@ interface Props {
    * "Endereço" e diz se a pergunta é obrigatória. Sem isto (ficha do aluno), o subtítulo "Endereço · opcional" e a regra abaixo dele.
    */
   naPergunta?: { obrigatoria: boolean };
+  /**
+   * Entre `GRADE_MEDIA_A_PARTIR_DE` e `GRADE_A_PARTIR_DE`, em vez de um campo por linha: CEP · Rua / Número · Complemento /
+   * Bairro / Cidade · UF. Na ficha (22/12), onde a pilha deixava a coluna da esquerda bem mais alta que a outra.
+   */
+  gradeMedia?: boolean;
 }
 
 /**
@@ -47,7 +52,7 @@ interface Props {
  * não fala com serviço de fora); se a busca falha, a pessoa preenche à mão. Um CEP que já veio preenchido (edição) não é
  * buscado de novo, para não trocar um endereço salvo. Usado na ficha do aluno e na pergunta de endereço da anamnese.
  */
-export function CamposDeEndereco({ valor, aoMudar, erros = {}, desabilitado, naPergunta }: Props) {
+export function CamposDeEndereco({ valor, aoMudar, erros = {}, desabilitado, naPergunta, gradeMedia }: Props) {
   const [buscando, setBuscando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   // `tratado`: CEP (só dígitos) que já veio preenchido ou já foi buscado: apagar um dígito e digitar o mesmo não busca de novo
@@ -100,8 +105,9 @@ export function CamposDeEndereco({ valor, aoMudar, erros = {}, desabilitado, naP
   // Grade de 4 colunas na largura medida (a do pai inteiro); abaixo de `GRADE_A_PARTIR_DE`, um campo por linha. A mesma árvore
   // nos dois modos (só a largura das células muda): passar de um para o outro não remonta os campos nem tira o foco.
   const { largura, aoMedir } = useFaixaDeLargura();
-  const emGrade = largura >= GRADE_A_PARTIR_DE;
-  const celula = (colunas: 1 | 2 | 3) => (emGrade ? { width: larguraDaCelula(largura, colunas, VAO) } : null);
+  const media = !!gradeMedia && largura >= GRADE_MEDIA_A_PARTIR_DE && largura < GRADE_A_PARTIR_DE;
+  const emGrade = media || largura >= GRADE_A_PARTIR_DE;
+  const celula = (colunas: 1 | 2 | 3 | 4) => (emGrade ? { width: larguraDaCelula(largura, colunas, VAO) } : null);
   return (
     <View style={estilos.grupo}>
       {!naPergunta ? (
@@ -115,7 +121,7 @@ export function CamposDeEndereco({ valor, aoMudar, erros = {}, desabilitado, naP
       )}
       <View testID="grade-do-endereco" onLayout={aoMedir} style={emGrade ? estilos.grade : estilos.pilha}>
         {/* Linha 1: CEP (1) · Rua (3). Linha 2: Número (1) · Complemento (1) · Bairro (2). Linha 3: Cidade (3) · UF (1). Cada linha
-            soma 4 colunas e a seguinte quebra sozinha; a ordem do Tab é a da leitura. */}
+            soma 4 colunas e a seguinte quebra sozinha; a ordem do Tab é a da leitura. Na média, o Bairro tem a linha dele. */}
         <View style={celula(1)}>
           <Campo rotulo="CEP *" valor={valor.cep} aoMudar={mudarCep} erro={erros.cep} ajuda={buscando ? 'Buscando o endereço…' : aviso ?? undefined}
             keyboardType="number-pad" inputMode="numeric" autoComplete={AUTOCOMPLETE.cep} maxLength={LIMITES_ENDERECO.cep} editable={!desabilitado} />
@@ -127,11 +133,11 @@ export function CamposDeEndereco({ valor, aoMudar, erros = {}, desabilitado, naP
         <View style={celula(1)}>
           <Campo rotulo="Número *" placeholder="ou s/n" valor={valor.numero} aoMudar={(t) => mudar('numero', t)} erro={erros.numero} maxLength={LIMITES_ENDERECO.numero} editable={!desabilitado} />
         </View>
-        <View style={celula(1)}>
+        <View style={celula(media ? 3 : 1)}>
           <Campo rotulo="Complemento (opcional)" valor={valor.complemento} aoMudar={(t) => mudar('complemento', t)} erro={erros.complemento}
             autoComplete={AUTOCOMPLETE.complemento} maxLength={LIMITES_ENDERECO.complemento} editable={!desabilitado} />
         </View>
-        <View style={celula(2)}>
+        <View style={celula(media ? 4 : 2)}>
           <Campo rotulo="Bairro (opcional)" valor={valor.bairro} aoMudar={(t) => mudar('bairro', t)} erro={erros.bairro} autoComplete={AUTOCOMPLETE.bairro}
             maxLength={LIMITES_ENDERECO.bairro} editable={!desabilitado} />
         </View>
@@ -152,6 +158,8 @@ export function CamposDeEndereco({ valor, aoMudar, erros = {}, desabilitado, naP
 
 /** Largura do contêiner a partir da qual o endereço vira grade: a coluna (~160 px) cabe "Complemento (opcional)" numa linha com folga (a 641 ele já quebrava em duas, 14/12). */
 export const GRADE_A_PARTIR_DE = 680;
+/** A partir daqui a coluna (~120 px) cabe o CEP inteiro. */
+export const GRADE_MEDIA_A_PARTIR_DE = 520;
 const VAO = espaco(1.5);
 
 /**
