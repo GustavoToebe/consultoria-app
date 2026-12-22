@@ -1,0 +1,87 @@
+package br.com.treinos.api.agente;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.util.Locale;
+
+/**
+ * Assistente Operacional de IA ({@code treinos.agente.*}). Fail-closed: desligado por padrão e sem chave de API a rota responde
+ * 503 {@code AGENTE_INDISPONIVEL}. Classe com setters (e não record) para o {@code toString} nunca imprimir a chave.
+ */
+@Component
+@ConfigurationProperties("treinos.agente")
+public class AgenteProperties {
+
+    private boolean habilitado;
+    private String claudeApiKey = "";
+    private String modelo = "claude-haiku-5-5";
+    private String esforco = "high";
+    /** Créditos mensais da franquia. shortcut: valor único da configuração, no passo 5 vem dos direitos da Central por consultoria. */
+    private long franquiaMensalPadrao;
+    private int rodadasDeFerramentasMaximas = 5;
+    private int maxTokensPorRodada = 1536;
+    // Preços em US$ por 1 milhão de tokens: Haiku 5.5 em 21/12/2026 (tabela de modelos da Anthropic); revisar quando mudar de modelo.
+    private BigDecimal precoEntradaUsdPorMilhao = new BigDecimal("0.10");
+    private BigDecimal precoSaidaUsdPorMilhao = new BigDecimal("0.50");
+    private BigDecimal precoCacheLeituraUsdPorMilhao = new BigDecimal("0.01");
+    private BigDecimal precoCacheEscritaUsdPorMilhao = new BigDecimal("0.125");
+    /** US$ que valem 1 crédito. Decisão comercial do Gustavo (pendente): o padrão só garante o mínimo de 1 crédito por mensagem. */
+    private BigDecimal custoBaseCreditoUsd = new BigDecimal("0.001");
+    private int mensagensPorMinutoPorUsuario = 20;
+    private int mensagensPorHoraPorConsultoria = 300;
+    private int retencaoDias = 90;
+    private boolean retencaoAgendada = true;
+    private int tempoLimiteSegundos = 90;
+
+    public boolean isHabilitado() { return habilitado; }
+    public void setHabilitado(boolean habilitado) { this.habilitado = habilitado; }
+
+    public String getClaudeApiKey() { return claudeApiKey == null ? "" : claudeApiKey.strip(); }
+    public void setClaudeApiKey(String claudeApiKey) { this.claudeApiKey = claudeApiKey; }
+
+    public String getModelo() { return modelo == null || modelo.isBlank() ? "claude-haiku-5-5" : modelo.strip(); }
+    public void setModelo(String modelo) { this.modelo = modelo; }
+
+    public String getEsforco() { return esforco == null || esforco.isBlank() ? "high" : esforco.strip().toLowerCase(Locale.ROOT); }
+    public void setEsforco(String esforco) { this.esforco = esforco; }
+
+    public long getFranquiaMensalPadrao() { return franquiaMensalPadrao; }
+    public void setFranquiaMensalPadrao(long franquiaMensalPadrao) { this.franquiaMensalPadrao = Math.max(0, franquiaMensalPadrao); }
+
+    public int getRodadasDeFerramentasMaximas() { return rodadasDeFerramentasMaximas; }
+    public void setRodadasDeFerramentasMaximas(int valor) { this.rodadasDeFerramentasMaximas = Math.max(1, valor); }
+
+    public int getMaxTokensPorRodada() { return maxTokensPorRodada; }
+    public void setMaxTokensPorRodada(int valor) { this.maxTokensPorRodada = Math.max(256, valor); }
+
+    public BigDecimal getPrecoEntradaUsdPorMilhao() { return precoEntradaUsdPorMilhao; }
+    public void setPrecoEntradaUsdPorMilhao(BigDecimal v) { this.precoEntradaUsdPorMilhao = v; }
+    public BigDecimal getPrecoSaidaUsdPorMilhao() { return precoSaidaUsdPorMilhao; }
+    public void setPrecoSaidaUsdPorMilhao(BigDecimal v) { this.precoSaidaUsdPorMilhao = v; }
+    public BigDecimal getPrecoCacheLeituraUsdPorMilhao() { return precoCacheLeituraUsdPorMilhao; }
+    public void setPrecoCacheLeituraUsdPorMilhao(BigDecimal v) { this.precoCacheLeituraUsdPorMilhao = v; }
+    public BigDecimal getPrecoCacheEscritaUsdPorMilhao() { return precoCacheEscritaUsdPorMilhao; }
+    public void setPrecoCacheEscritaUsdPorMilhao(BigDecimal v) { this.precoCacheEscritaUsdPorMilhao = v; }
+    public BigDecimal getCustoBaseCreditoUsd() { return custoBaseCreditoUsd; }
+    public void setCustoBaseCreditoUsd(BigDecimal v) { this.custoBaseCreditoUsd = v; }
+
+    public int getMensagensPorMinutoPorUsuario() { return mensagensPorMinutoPorUsuario; }
+    public void setMensagensPorMinutoPorUsuario(int v) { this.mensagensPorMinutoPorUsuario = Math.max(1, v); }
+    public int getMensagensPorHoraPorConsultoria() { return mensagensPorHoraPorConsultoria; }
+    public void setMensagensPorHoraPorConsultoria(int v) { this.mensagensPorHoraPorConsultoria = Math.max(1, v); }
+
+    public int getRetencaoDias() { return retencaoDias; }
+    public void setRetencaoDias(int v) { this.retencaoDias = Math.max(1, v); }
+    public boolean isRetencaoAgendada() { return retencaoAgendada; }
+    public void setRetencaoAgendada(boolean v) { this.retencaoAgendada = v; }
+
+    public int getTempoLimiteSegundos() { return tempoLimiteSegundos; }
+    public void setTempoLimiteSegundos(int v) { this.tempoLimiteSegundos = Math.max(5, v); }
+
+    @Override
+    public String toString() {
+        return "AgenteProperties[habilitado=" + habilitado + ", modelo=" + getModelo() + "]";
+    }
+}

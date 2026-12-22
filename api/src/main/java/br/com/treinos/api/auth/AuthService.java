@@ -88,6 +88,7 @@ public class AuthService {
     private final br.com.treinos.api.contratos.ContratosProperties contratos;
     private final br.com.treinos.api.contratos.TravaPorContrato travaPorContrato;
     private final br.com.treinos.api.atencao.RegrasAtencaoProperties regrasAtencao;
+    private final br.com.treinos.api.agente.AgenteDisponibilidade agente;
     private final br.com.treinos.api.treino.CardioProperties cardio;
     private final br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao ia;
     private final TransactionTemplate transacao;
@@ -116,7 +117,9 @@ public class AuthService {
                        br.com.treinos.api.atencao.RegrasAtencaoProperties regrasAtencao,
                        br.com.treinos.api.treino.CardioProperties cardio,
                        br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao ia,
-                       br.com.treinos.api.integracao.SuporteService suporte) {
+                       br.com.treinos.api.integracao.SuporteService suporte,
+                       br.com.treinos.api.agente.AgenteDisponibilidade agente) {
+        this.agente = agente;
         this.suporte = suporte;
         this.ia = ia;
         this.regrasAtencao = regrasAtencao;
@@ -424,7 +427,8 @@ public class AuthService {
                 contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null),
                 contato.map(c -> c.getTotaisContam().name()).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null),
-                modoDoEditor, temSenha, suporteResumo, bloqueio, plano.emTeste(consultoriaId), dadosCobrancaPendentes, prazoTeste);
+                modoDoEditor, temSenha, suporteResumo, bloqueio, plano.emTeste(consultoriaId), dadosCobrancaPendentes, prazoTeste,
+                agente.disponivel() && Papel.TREINADOR.name().equals(usuario.papel()));
     }
 
     /**
