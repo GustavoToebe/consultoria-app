@@ -10,13 +10,15 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * O original do exame de sangue (PDF ou JPEG) no bucket das fotos ({@code TREINOS_FOTOS_HABILITADO}), na chave
- * {@code consultorias/<consultoriaId>/exames/<exameId>.pdf|jpg} ({@link ChaveDeFoto#deExame}). Dado de saúde: nunca em log nem em
+ * Cada arquivo do laudo do exame de sangue (PDF ou JPEG) no bucket das fotos ({@code TREINOS_FOTOS_HABILITADO}), na chave
+ * {@code consultorias/<consultoriaId>/exames/<arquivoId>.pdf|jpg} ({@link ChaveDeFoto#deExame}). Dado de saúde: nunca em log nem em
  * erro, nem o id nem a chave. Gravar, ler e apagar no bucket é HTTP e fica FORA das transações do banco; a remoção por aluno ou
  * por exame usa a fila {@code foto_remocao} (a mesma das fotos) e já tenta apagar na hora, depois do commit.
  */
@@ -26,6 +28,8 @@ public class ArquivosDeExame {
     private static final Logger LOG = LoggerFactory.getLogger(ArquivosDeExame.class);
     /** Mesmo teto da remoção imediata da mídia do treino: o resto fica para a fila. */
     private static final int APAGADOS_NA_HORA = 20;
+    /** Prazo do envio entre a reserva e o registro; muito acima do tempo de gravar 10 MiB no bucket. */
+    private static final Duration PRAZO_DO_ENVIO = Duration.ofHours(1);
 
     private final ObjectProvider<ArmazenamentoDeFotos> armazenamento;
     private final FotosProperties fotos;
@@ -47,21 +51,31 @@ public class ArquivosDeExame {
         return fotos.habilitado() && armazenamento.getIfAvailable() != null;
     }
 
+    /** Na transação da reserva, antes de o objeto ir ao bucket: sem o registro em uma hora, a fila o apaga. */
+    public void reservar(UUID consultoriaId, UUID arquivoId) {
+        remocoes.agendar(new ObjetoDeFoto(consultoriaId, arquivoId), Instant.now().plus(PRAZO_DO_ENVIO));
+    }
+
+    /** Na transação que grava a linha do arquivo: o objeto tem dono e sai da fila. */
+    public void confirmar(UUID consultoriaId, UUID arquivoId) {
+        remocoes.concluir(new ObjetoDeFoto(consultoriaId, arquivoId));
+    }
+
     /** @throws FotoException 503 se o bucket não está ligado ou a gravação falhou */
-    public void gravar(UUID consultoriaId, UUID exameId, String extensao, byte[] bytes) {
+    public void gravar(UUID consultoriaId, UUID arquivoId, String extensao, byte[] bytes) {
         ArmazenamentoDeFotos bucket = exigir();
         try {
-            bucket.gravar(ChaveDeFoto.deExame(consultoriaId, exameId, extensao), bytes);
+            bucket.gravar(ChaveDeFoto.deExame(consultoriaId, arquivoId, extensao), bytes);
         } catch (RuntimeException falha) {
             throw FotoException.falhaNoArquivoDeExame();
         }
     }
 
     /** @throws br.com.treinos.api.web.NaoEncontradoException se o objeto não existe no bucket */
-    public byte[] ler(UUID consultoriaId, UUID exameId, String extensao) {
+    public byte[] ler(UUID consultoriaId, UUID arquivoId, String extensao) {
         ArmazenamentoDeFotos bucket = exigir();
         try {
-            return bucket.ler(ChaveDeFoto.deExame(consultoriaId, exameId, extensao));
+            return bucket.ler(ChaveDeFoto.deExame(consultoriaId, arquivoId, extensao));
         } catch (br.com.treinos.api.web.NaoEncontradoException naoExiste) {
             throw naoExiste;
         } catch (RuntimeException falha) {
@@ -69,14 +83,14 @@ public class ArquivosDeExame {
         }
     }
 
-    /** Apaga uma chave que ficou para trás (troca de PDF por foto). Falhar não é erro: a remoção do exame apaga as duas. */
-    public void apagarExtensao(UUID consultoriaId, UUID exameId, String extensao) {
+    /** Apaga o objeto que ficou sem linha no banco (o registro falhou depois do envio). Falhar não é erro para quem chamou: a reserva segue na fila. */
+    public void apagarExtensao(UUID consultoriaId, UUID arquivoId, String extensao) {
         ArmazenamentoDeFotos bucket = fotos.habilitado() ? armazenamento.getIfAvailable() : null;
         if (bucket == null) {
             return;
         }
         try {
-            bucket.apagar(ChaveDeFoto.deExame(consultoriaId, exameId, extensao));
+            bucket.apagar(ChaveDeFoto.deExame(consultoriaId, arquivoId, extensao));
         } catch (RuntimeException falha) {
             LOG.warn("Remoção de original de exame no bucket falhou ({}).", falha.getClass().getSimpleName());
         }
@@ -86,8 +100,8 @@ public class ArquivosDeExame {
      * Enfileira a remoção dos originais (na transação do chamador, que apaga as linhas) e, depois do commit, já tenta apagar no
      * bucket; o que falhar fica na fila, que repete com espera crescente. Sem bucket ligado só fica na fila (o arquivo não existe).
      */
-    public void enfileirarRemocao(UUID consultoriaId, Collection<UUID> exameIds) {
-        List<ObjetoDeFoto> objetos = exameIds.stream().map(id -> new ObjetoDeFoto(consultoriaId, id)).toList();
+    public void enfileirarRemocao(UUID consultoriaId, Collection<UUID> arquivoIds) {
+        List<ObjetoDeFoto> objetos = arquivoIds.stream().map(id -> new ObjetoDeFoto(consultoriaId, id)).toList();
         if (objetos.isEmpty()) {
             return;
         }

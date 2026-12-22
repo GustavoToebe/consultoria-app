@@ -492,7 +492,8 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
     void slugEmUsoRepeteComSufixoAteAcharUmLivre() throws Exception {
         Conta conta = cadastrar();
         String base = jdbc.queryForObject("select slug from consultoria where id = ?", String.class, conta.consultoria());
-        CENTRAL.regra.set(p -> json.readTree(p.corpo()).path("slugInstancia").asString().endsWith("-3")
+        // Igual, e não "termina em -3": o slug de teste é cortado em 50 caracteres e às vezes já termina assim.
+        CENTRAL.regra.set(p -> json.readTree(p.corpo()).path("slugInstancia").asString().equals(base + "-3")
                 ? CENTRAL.concede(p) : new CentralFalsa.Resposta(422, "{\"codigo\":\"SLUG_EM_USO\",\"message\":\"x\"}"));
 
         entregador.entregar();

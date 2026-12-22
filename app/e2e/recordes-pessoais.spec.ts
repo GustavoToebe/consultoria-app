@@ -41,11 +41,21 @@ const marcar = (page: Page, n: number) => fazerSerie(page, n);
 // Pelo nome acessível (o que o leitor de tela anuncia); o texto visível é o selo "Recorde" e o nome do exercício.
 const aviso = (page: Page) => page.getByRole('status', { name: /^Recorde pessoal em / });
 
+/**
+ * Abre a tela do exercício já assentada. Na web larga ela troca para duas colunas depois de medir a própria largura e os
+ * campos são montados de novo: o que o teste digitasse antes disso caía no campo descartado (a carga sumia e o ✓ usava a
+ * sugestão).
+ */
+async function abrirExercicio(page: Page) {
+  await page.goto(EXERCICIO);
+  if (page.viewportSize()!.width >= 1280) await expect(page.getByRole('complementary', { name: 'Sobre o exercício' })).toBeVisible();
+}
+
 for (const largura of [390, 1280]) {
   test(`chave ligada (${largura} px): aviso no topo ao marcar, medalha na série e contagem no resumo`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await abrir(page, true);
-    await page.goto(EXERCICIO);
+    await abrirExercicio(page);
 
     // Série 1: 62,5 kg × 10 bate a maior carga e o maior volume.
     await peso(page, 1).fill('62,5');
@@ -87,7 +97,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     const { sucesso: verde, conquista } = tema === 'CLARO' ? CLARO : ESCURO;
     const sucesso = rgb(verde);
     const cor = (l: ReturnType<Page['getByText']>) => l.evaluate((e) => getComputedStyle(e).color);
-    await page.goto(EXERCICIO);
+    await abrirExercicio(page);
     await peso(page, 1).fill('62,5');
     await reps(page, 1).fill('10');
     await marcar(page, 1);
@@ -113,7 +123,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
 
 test('sem internet o aviso aparece do mesmo jeito (decisão no aparelho, P10)', async ({ page }) => {
   await abrir(page, true);
-  await page.goto(EXERCICIO);
+  await abrirExercicio(page);
   await expect(peso(page, 1)).toBeVisible();
   await page.context().setOffline(true);
   await peso(page, 1).fill('65');
@@ -125,7 +135,7 @@ test('sem internet o aviso aparece do mesmo jeito (decisão no aparelho, P10)', 
 
 test('chave desligada: o pacote não traz a lista e nada de recorde aparece', async ({ page }) => {
   const api = await abrir(page, false);
-  await page.goto(EXERCICIO);
+  await abrirExercicio(page);
   await peso(page, 1).fill('80');
   await reps(page, 1).fill('10');
   await marcar(page, 1);

@@ -167,7 +167,14 @@ async function naPrimeiraLinha(page: Page, nomes: string[]) {
 async function blocoDoTitulo(page: Page, h1: string) {
   return page.getByRole('heading', { name: h1, level: 1 }).evaluate((titulo) => {
     // O primeiro ancestral de pelo menos 900 px cujo pai é mais largo (o título e o cabeçalho podem ser só da largura do texto).
+    // A conta parte da linha que já tem o sino (N4, 21/12): ele fica em coluna própria, na borda direita do bloco, e sem isso a
+    // medida pararia no resto do cabeçalho, 52 px antes.
     let bloco = titulo as HTMLElement;
+    const sino = '[aria-label="Notificações"], [aria-label$="não lida"], [aria-label$="não lidas"]';
+    while (!bloco.querySelector(sino)) {
+      if (!bloco.parentElement) throw new Error('tela sem o sino');
+      bloco = bloco.parentElement;
+    }
     while (bloco.parentElement && (bloco.getBoundingClientRect().width < 900 || bloco.parentElement.getBoundingClientRect().width - bloco.getBoundingClientRect().width < 4)) bloco = bloco.parentElement;
     const b = bloco.getBoundingClientRect();
     const area = bloco.parentElement!.getBoundingClientRect();

@@ -1,4 +1,4 @@
-import { dataSemAnoCorrente, infoDoPlano, motivoSemPublicar, periodoDoPlano, quandoPublicado, seloDoEditor, visibilidadeDoPlano } from './barraDoEditor';
+import { arranjoDaBarra, dataSemAnoCorrente, infoDoPlano, motivoSemPublicar, periodoDoPlano, quandoPublicado, seloDoEditor, visibilidadeDoPlano } from './barraDoEditor';
 
 const AGORA = new Date(2026, 9, 19, 20, 0);
 
@@ -78,5 +78,16 @@ describe('periodoDoPlano e visibilidadeDoPlano (faixa do editor de treino)', () 
     expect(visibilidadeDoPlano({ ...base, alterado: true }, AGORA)).toEqual({ texto: 'Alterações não publicadas', tipo: 'neutro' });
     expect(visibilidadeDoPlano(base, AGORA)).toEqual({ texto: 'Publicado v3 em 19/10 às 18:32', tipo: 'sucesso' });
     expect(visibilidadeDoPlano({ ...base, publicadoEm: null }, AGORA).texto).toBe('Publicado v3');
+  });
+});
+
+describe('arranjoDaBarra', () => {
+  it('Conferir vira ícones e depois "Mais ações"; só na janela estreita a barra tem duas linhas', () => {
+    expect([3100, 1648, 1326, 1008, 904, 648].map((l) => arranjoDaBarra(l, 1))).toEqual(['rotulos', 'rotulos', 'icones', 'icones', 'mais', 'duasLinhas']);
+  });
+  it('o texto grande muda de arranjo antes', () => {
+    expect(arranjoDaBarra(1108, 1.15)).toBe('mais');
+    // Texto menor não promete caber mais.
+    expect(arranjoDaBarra(1500, 0.9)).toBe('icones');
   });
 });

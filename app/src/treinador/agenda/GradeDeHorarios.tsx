@@ -1,25 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
-import { type GestureResponderEvent, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type GestureResponderEvent, Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import {
   alturaDaGrade, colunasDaGrade, DIAS_DA_SEMANA_CURTOS, dataComDiaDaSemana, horaDoPontoDaGrade, type ItemDoCalendario, minutoDoDiaEmBrasilia,
   minutoInicialDaGrade, posicaoDoMinuto, ROTULOS_DAS_HORAS, type SegmentoNaGrade,
 } from '../../dominio/agendaCalendario';
+import { horasDaGrade } from '../../dominio/agendaPorDia';
 import { diaDaSemanaIso } from '../../dominio/formatos';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_TEXTO_CORRIDO, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
-import { useAteABaseDaJanela } from '../../ui/ateABaseDaJanela';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { TracoDeHoje } from '../../ui/TracoDeHoje';
+import { FaixaDeDiaInteiro, ListaDeDiaInteiro } from './DiaInteiro';
 import { type AoAbrirItem, BlocoDaAgenda } from './itemDaAgenda';
+import { NumeroDoDia, TABULAR } from './NumeroDoDia';
 
 /** Altura de uma hora: 48 px, como no Google Agenda, vezes o tamanho do texto (o bloco de 1 h precisa de título e horário). O item tem no mínimo o alvo de toque (44 px). */
 const ALTURA_BASE_DA_HORA = 48;
-const LARGURA_DAS_HORAS = 52;
-/** Quantos itens de dia inteiro cada dia mostra na faixa do topo da Semana antes do "+N". */
-const DIA_INTEIRO_NA_SEMANA = 2;
+/** A coluna das horas, vezes o tamanho do texto: cabe o "Expandir" da faixa de dia inteiro. */
+const LARGURA_DAS_HORAS = 64;
+/** Altura do cabeçalho dos dias (o dia da semana e o número no círculo). */
+const ALTURA_DO_CABECALHO = ALVO_TOQUE + espaco(2);
 
 interface Props {
   dias: readonly string[];
@@ -31,6 +34,8 @@ interface Props {
   aoAbrir: AoAbrirItem;
   /** Tocar no cabeçalho do dia (na Semana) abre o Dia. */
   aoAbrirDia?: (data: string) => void;
+  /** O "+3" do dia inteiro (na Semana): a lista do dia, ao lado do que foi tocado. */
+  aoVerDia: (data: string, origem: HTMLElement | null) => void;
   /** Clique num horário vazio (só no PC, com `AGENDA_ALTERAR`): abre o compromisso novo já com o dia e a hora (F13). */
   aoCriarNoHorario?: (data: string, hora: string) => void;
   /** Chave do item aberto na folha (`ItemDoCalendario.chave`): ganha o contorno forte. */
@@ -40,55 +45,57 @@ interface Props {
 }
 
 /**
- * Dia e Semana no PC: uma coluna por dia, uma linha por hora, a faixa de "dia inteiro" no topo (as atualizações entram
- * aqui), os itens sobrepostos lado a lado (`colunasDaGrade`), a rolagem inicial em `minutoInicialDaGrade` (uma vez por
- * período) e a linha do "agora" no dia de hoje. O cabeçalho e a faixa ficam fora da rolagem. A grade é um bloco (borda do
- * bloco) e a linha dos dias é a faixa dele (`superficie3` com a linha forte embaixo); os itens são o nível de item.
+ * Dia e Semana no PC: uma coluna por dia, uma linha por hora, o "dia inteiro" (as atualizações entram aqui) numa faixa no
+ * topo da Semana ou, no Dia, numa lista à direita da grade (`DiaInteiro`; 22/12), os itens sobrepostos lado a lado
+ * (`colunasDaGrade`), a rolagem inicial em `minutoInicialDaGrade` (uma vez por período) e a linha do "agora" no dia de hoje. O cabeçalho e a faixa ficam fora da rolagem. A grade é um bloco (borda do
+ * bloco) e a linha dos dias é a faixa dele (`superficie3` com a linha forte embaixo); os itens são o nível de item. Só o
+ * horário de trabalho aparece (preferência, 6h às 22h por padrão; `horasDaGrade`): o resto fica recolhido num botão em cima e
+ * outro embaixo, e abre sozinho quando há item ali.
  */
-export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbrir, aoAbrirDia, aoCriarNoHorario, escolhido = null, vazio }: Props) {
-  const { cores, bordas, marcaTexto, fatorTexto, modo, preferencias } = useTema();
+export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbrir, aoAbrirDia, aoVerDia, aoCriarNoHorario, escolhido = null, vazio }: Props) {
+  const { cores, bordas, fatorTexto, modo, preferencias } = useTema();
   const alturaDaHora = escalar(ALTURA_BASE_DA_HORA, fatorTexto);
-  const { height } = useWindowDimensions();
-  const colunas = colunasDaGrade(itens, dias, { alturaPorHora: alturaDaHora, alturaMinima: ALVO_TOQUE });
-  const altura = alturaDaGrade(alturaDaHora);
-  // A janela da rolagem vai do topo dela até a base da janela, medida (15/12; antes a conta estimava 320 px acima dela e a
-  // grade acabava 71 a 120 px antes da base em 1920×1080). Até a medida chegar, e no nativo, a estimativa de antes.
-  const janelaDaGrade = useRef<View>(null);
-  // A linha "Dia inteiro" (acima da grade) vem e vai com o período: relê o topo quando ela muda.
-  const base = useAteABaseDaJanela(janelaDaGrade, `${chaveDoPeriodo}|${colunas.some((c) => c.diaInteiro.length)}`);
-  const alturaDaJanela = Math.max(360, Math.min(altura, base.disponivel ?? height - 320));
+  const calha = { width: escalar(LARGURA_DAS_HORAS, fatorTexto) };
+  const horario = preferencias.horarioDeTrabalho;
+  const [abertas, setAbertas] = useState({ antes: false, depois: false });
+  const horas = horasDaGrade(itens, dias, horario, abertas);
+  const colunas = colunasDaGrade(itens, dias, { alturaPorHora: alturaDaHora, alturaMinima: ALVO_TOQUE, horas });
+  const altura = alturaDaGrade(alturaDaHora, horas.ate - horas.de);
+  // O lugar dos botões "Mostrar 00:00 – 06:00", dentro da rolagem.
+  const emCima = horas.antes ? ALVO_TOQUE : 0;
+  const embaixo = horas.depois ? ALVO_TOQUE : 0;
   const barraFina = { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object;
   const rolagem = useRef<ScrollView>(null);
   const rolouPara = useRef<string | null>(null);
   const agora = useAgora();
   const minutoDeAgora = minutoDoDiaEmBrasilia(agora);
   const umDia = dias.length === 1;
-  // O item de dia inteiro aberto (nome inteiro ao passar o mouse ou focar) cai por cima da grade: a linha dele sobe.
-  const [diaInteiroAberto, setDiaInteiroAberto] = useState(false);
+  const inicioDaGrade = horas.de * 60;
+  const agoraNaGrade = minutoDeAgora >= inicioDaGrade && minutoDeAgora <= horas.ate * 60;
 
-  // Rolagem inicial: uma vez por período (voltar à tela recarrega os itens e não deve puxar a grade de volta).
-  useEffect(() => {
+  // Rolagem inicial: uma vez por período (recarregar os itens não deve puxar a grade de volta) e antes da pintura, para a
+  // grade já aparecer na hora certa.
+  useLayoutEffect(() => {
     if (rolouPara.current === chaveDoPeriodo) return;
     rolouPara.current = chaveDoPeriodo;
-    const minuto = dias.includes(hoje) && itens.length === 0 ? Math.max(0, minutoDeAgora - 60) : minutoInicialDaGrade(itens, dias);
-    rolagem.current?.scrollTo({ y: posicaoDoMinuto(minuto, alturaDaHora), animated: false });
-  }, [alturaDaHora, chaveDoPeriodo, dias, hoje, itens, minutoDeAgora]);
+    const minuto = dias.includes(hoje) && itens.length === 0 ? minutoDeAgora - 60 : minutoInicialDaGrade(itens, dias, horario.inicio * 60);
+    // No começo da grade fica tudo em cima, com o botão das horas recolhidas à vista.
+    rolagem.current?.scrollTo({ y: minuto <= inicioDaGrade ? 0 : emCima + posicaoDoMinuto(minuto - inicioDaGrade, alturaDaHora), animated: false });
+  }, [alturaDaHora, chaveDoPeriodo, dias, emCima, hoje, horario.inicio, inicioDaGrade, itens, minutoDeAgora]);
 
-  return (
-    <View style={[estilos.moldura, { borderWidth: bordas.bloco, borderColor: cores.borda, backgroundColor: cores.superficie }]}>
+  const alternar = (lado: 'antes' | 'depois') => setAbertas((a) => ({ ...a, [lado]: !a[lado] }));
+  const doBloco = { hoje, meus, aoAbrir, escolhido, barraFina };
+
+  const grade = (
+    <View style={[estilos.moldura, umDia ? estilos.noLado : estilos.naAltura, { borderWidth: bordas.bloco, borderColor: cores.borda, backgroundColor: cores.superficie }]}>
       {/* Cabeçalho dos dias (a faixa do bloco) e a linha de dia inteiro. */}
       <View style={[estilos.linha, estilos.faixa, { backgroundColor: cores.superficie3, borderBottomColor: cores.bordaCampo }]}>
-        <View style={estilos.calha} />
+        <View style={[estilos.calha, calha]} />
         {colunas.map((c) => {
           const ehHoje = c.data === hoje;
-          const dia = Number(c.data.slice(8, 10));
           const conteudo = <>
             <Texto variante="pequeno" cor={cores.textoSuave}>{DIAS_DA_SEMANA_CURTOS[diaDaSemanaIso(c.data) - 1]}</Texto>
-            {/* Hoje: o número na cor da marca, sem círculo invertido, e o traço embaixo (a cor não fala sozinha). */}
-            <View style={estilos.numero}>
-              <Texto variante="bloco" numerico cor={ehHoje ? marcaTexto : cores.texto}>{String(dia)}</Texto>
-              {ehHoje ? <TracoDeHoje /> : null}
-            </View>
+            <NumeroDoDia dia={Number(c.data.slice(8, 10))} hoje={ehHoje} tamanho={32} grande />
           </>;
           return (
             <View key={c.data} style={[estilos.cabecalhoDoDia, { borderLeftColor: cores.divisor }]}>
@@ -101,64 +108,48 @@ export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbr
           );
         })}
       </View>
-      {colunas.some((c) => c.diaInteiro.length) ? (
-        <View style={[estilos.linha, { borderBottomColor: cores.divisor }, diaInteiroAberto && estilos.porCima]}>
-          <View style={[estilos.calha, estilos.rotuloDiaInteiro]}><Texto variante="pequeno" cor={cores.textoSuave}>Dia inteiro</Texto></View>
-          {colunas.map((c) => {
-            const limite = umDia ? c.diaInteiro.length : DIA_INTEIRO_NA_SEMANA;
-            const visiveis = c.diaInteiro.length > limite ? c.diaInteiro.slice(0, limite - 1) : c.diaInteiro;
-            const mais = c.diaInteiro.length - visiveis.length;
-            return (
-              <View key={c.data} style={[estilos.faixaDoDia, { borderLeftColor: cores.divisor }]}>
-                {visiveis.map((item) => <ItemDeDiaInteiro key={item.chave} item={item} hoje={hoje} meus={meus} aoAbrir={aoAbrir} aoRotulo={setDiaInteiroAberto} escolhido={item.chave === escolhido} />)}
-                {mais > 0 ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Mais ${mais} de dia inteiro em ${dataComDiaDaSemana(c.data)}. Abrir o dia`}
-                    onPress={() => aoAbrirDia?.(c.data)} style={(e) => [estilos.mais, sobre(e) && { backgroundColor: cores.sobre }]}>
-                    <Texto variante="pequeno" numerico>{`+${mais}`}</Texto>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
+      {umDia ? null : <FaixaDeDiaInteiro colunas={colunas} larguraDaCalha={calha.width} aoVerDia={aoVerDia} {...doBloco} />}
 
-      {/* A janela da rolagem parte da altura da janela e cresce até a base da coluna (a lateral da Agenda mais alta; sem faixa
-          vazia embaixo das colunas, 09/12), no máximo o dia inteiro. */}
-      <View ref={janelaDaGrade} onLayout={base.aoMedir} style={estilos.cresce}>
-      <ScrollView ref={rolagem} {...barraFina} style={{ flexBasis: alturaDaJanela, flexGrow: 1, flexShrink: 0, maxHeight: altura }} contentContainerStyle={estilos.corpo}>
-        <View style={[estilos.calha, { height: altura }]} aria-hidden>
-          {ROTULOS_DAS_HORAS.map((h, i) => i === 0 ? null : (
-            <Texto key={h} variante="pequeno" numerico cor={cores.textoSuave}
-              style={[estilos.hora, { top: i * alturaDaHora - 9 }]}>{h}</Texto>
+      {/* A janela da rolagem é o que sobra da área da Agenda (a altura da janela), no máximo o dia inteiro. */}
+      <View style={estilos.cresce}>
+      <ScrollView ref={rolagem} {...barraFina} style={[estilos.rolagem, { maxHeight: altura + emCima + embaixo }]} contentContainerStyle={[estilos.corpo, { paddingTop: emCima, paddingBottom: embaixo }]}>
+        <View style={[estilos.calha, calha, { height: altura }]} aria-hidden>
+          {ROTULOS_DAS_HORAS.map((h, i) => i === 0 || i < horas.de || i > horas.ate ? null : (
+            <Texto key={h} variante="pequeno" cor={cores.textoSuave}
+              style={[estilos.hora, TABULAR, { top: (i - horas.de) * alturaDaHora - 9 }]}>{h}</Texto>
           ))}
         </View>
         {colunas.map((c) => (
           <View key={c.data} style={[estilos.coluna, { height: altura, borderLeftColor: cores.divisor }]}>
             {/* Linhas das horas (decorativas) e o fundo clicável do horário vazio. */}
-            {ROTULOS_DAS_HORAS.map((h, i) => <View key={h} pointerEvents="none"
+            {ROTULOS_DAS_HORAS.slice(horas.de, horas.ate).map((h, i) => <View key={h} pointerEvents="none"
               style={[estilos.linhaDaHora, { top: i * alturaDaHora, borderTopColor: cores.divisor }]} />)}
             {aoCriarNoHorario && Platform.OS === 'web' ? (
               <Pressable accessible={false} focusable={false} tabIndex={-1} style={StyleSheet.absoluteFill}
-                onPress={(e) => aoCriarNoHorario(c.data, horaDoPontoDaGrade(pontoY(e), alturaDaHora))} />
+                onPress={(e) => aoCriarNoHorario(c.data, horaDoPontoDaGrade(horas.de * alturaDaHora + pontoY(e), alturaDaHora))} />
             ) : null}
             {/* A pista dos blocos para em ~72 caracteres (tela larga: o Dia não estica o bloco por 2000 px); o fundo clicável e
                 as linhas seguem na coluna toda. `box-none`: o clique fora dos blocos chega ao fundo e cria no horário. */}
             <View testID="pista-dos-blocos" pointerEvents="box-none" style={[estilos.pista, PISTA_SEM_CAMADA]}>
               {c.segmentos.map((s) => <Bloco key={s.chave} segmento={s} hoje={hoje} meus={meus} aoAbrir={aoAbrir} escolhido={s.item.chave === escolhido} />)}
             </View>
-            {c.data === hoje ? (
-              <View pointerEvents="none" aria-hidden style={[estilos.agora, { top: posicaoDoMinuto(minutoDeAgora, alturaDaHora) }]}>
+            {c.data === hoje && agoraNaGrade ? (
+              <View pointerEvents="none" aria-hidden style={[estilos.agora, { top: posicaoDoMinuto(minutoDeAgora - inicioDaGrade, alturaDaHora) }]}>
                 <View style={[estilos.pontoDoAgora, { backgroundColor: cores.texto }]} />
                 <View style={[estilos.linhaDoAgora, { backgroundColor: cores.texto }]} />
               </View>
             ) : null}
           </View>
         ))}
+        {/* Por cima do conteúdo, no respiro que a rolagem reserva: as colunas seguem filhas diretas dela. */}
+        {horas.antes ? <HorasDoLado aberta={horas.antes === 'aberta'} de={0} ate={horario.inicio} Icone={horas.antes === 'aberta' ? ChevronDown : ChevronUp}
+          aoTocar={() => alternar('antes')} lugar={{ top: 0, left: calha.width }} /> : null}
+        {horas.depois ? <HorasDoLado aberta={horas.depois === 'aberta'} de={horario.fim} ate={24} Icone={horas.depois === 'aberta' ? ChevronUp : ChevronDown}
+          aoTocar={() => alternar('depois')} lugar={{ bottom: 0, left: calha.width }} /> : null}
       </ScrollView>
-      {/* Por cima da janela da rolagem (não do conteúdo de 24 h), sem pegar o clique: o horário embaixo continua criando. */}
+      {/* Por cima da janela da rolagem (não do conteúdo), sem pegar o clique: o horário embaixo continua criando. */}
       {vazio ? (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, estilos.vazio]}>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, estilos.vazio, { paddingLeft: calha.width }]}>
           <View style={[estilos.dica, { backgroundColor: cores.superficie, borderColor: cores.divisor }]} accessibilityLiveRegion="polite" aria-live="polite">
             <Texto variante="suave" style={estilos.textoDaDica}>{vazio}</Texto>
           </View>
@@ -166,6 +157,27 @@ export function GradeDeHorarios({ dias, itens, hoje, meus, chaveDoPeriodo, aoAbr
       ) : null}
       </View>
     </View>
+  );
+  return umDia ? (
+    <View style={estilos.lado}>
+      {grade}
+      <ListaDeDiaInteiro itens={colunas[0].diaInteiro} alturaDaFaixa={ALTURA_DO_CABECALHO} {...doBloco} />
+    </View>
+  ) : grade;
+}
+
+/** O botão das horas fora do horário de trabalho: mostra ou recolhe a madrugada (em cima) e o fim da noite (embaixo). */
+function HorasDoLado({ aberta, de, ate, Icone, aoTocar, lugar }: {
+  aberta: boolean; de: number; ate: number; Icone: typeof ChevronDown; aoTocar: () => void; lugar: ViewStyle;
+}) {
+  const { cores } = useTema();
+  const hora = (h: number) => `${String(h).padStart(2, '0')}:00`;
+  return (
+    <Pressable accessibilityRole="button" aria-expanded={aberta} onPress={aoTocar}
+      style={(e) => [estilos.horasDoLado, lugar, { borderColor: cores.divisor, backgroundColor: sobre(e) ? cores.sobre : cores.superficie2 }]}>
+      <Icone size={16} color={cores.textoSuave} aria-hidden />
+      <Texto variante="pequeno" cor={cores.texto} style={TABULAR}>{`${aberta ? 'Recolher' : 'Mostrar'} ${hora(de)} – ${hora(ate)}`}</Texto>
+    </Pressable>
   );
 }
 
@@ -205,41 +217,24 @@ function Bloco({ segmento: s, hoje, meus, aoAbrir, escolhido }: { segmento: Segm
   );
 }
 
-/**
- * Item de dia inteiro (evento ou atualização) na faixa do topo: o mesmo bloco, numa linha, com o status em selo ao lado do
- * título quando cabe, ou em ícone.
- */
-function ItemDeDiaInteiro({ item, hoje, meus, aoAbrir, aoRotulo, escolhido }: { item: ItemDoCalendario; hoje: string; meus: boolean; aoAbrir: AoAbrirItem; aoRotulo: (aberto: boolean) => void; escolhido: boolean }) {
-  const [aberto, setAberto] = useState(false);
-  // Aberto, o item deixa o fluxo (a linha não muda de altura) e cresce por cima da grade com o nome inteiro.
-  return (
-    <View style={[estilos.reserva, aberto && estilos.porCima]}>
-      <BlocoDaAgenda item={item} hoje={hoje} meus={meus} aoAbrir={aoAbrir} escolhido={escolhido} estiloAberto={estilos.soltoDoFluxo}
-        aoMudarAberto={(v) => { setAberto(v); aoRotulo(v); }} />
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
-  // Cresce na coluna principal da Agenda quando a lateral é mais alta (fora da linha com a lateral, nada sobra para crescer).
-  moldura: { borderRadius: RAIO, overflow: 'hidden', flexGrow: 1 },
-  cresce: { flexGrow: 1 },
+  // Dia: a grade de horas e o "Dia inteiro" lado a lado (3:2); sem item de dia inteiro, só a grade, na largura toda.
+  lado: { flexDirection: 'row', flexGrow: 1, flexShrink: 0, flexBasis: 360, gap: espaco(2) },
+  horasDoLado: { position: 'absolute', right: 0, height: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.5), borderLeftWidth: 1 },
+  // Ocupa a área da Agenda; numa janela muito baixa para em 360 e a área rola.
+  naAltura: { flexGrow: 1, flexShrink: 0, flexBasis: 360 },
+  noLado: { flex: 3, minWidth: 0 },
+  moldura: { borderRadius: RAIO, overflow: 'hidden' },
+  cresce: { flex: 1, minHeight: 0 },
+  rolagem: { flex: 1, minHeight: 0 },
   linha: { flexDirection: 'row', borderBottomWidth: 1 },
   faixa: { borderBottomWidth: LINHA_DA_FAIXA },
-  calha: { width: LARGURA_DAS_HORAS, flexShrink: 0 },
-  rotuloDiaInteiro: { justifyContent: 'center', paddingHorizontal: espaco(0.5) },
+  calha: { flexShrink: 0 },
   cabecalhoDoDia: { flex: 1, minWidth: 0, borderLeftWidth: 1 },
-  botaoDoDia: { minHeight: ALVO_TOQUE + espaco(2), alignItems: 'center', justifyContent: 'center', paddingVertical: espaco(0.5), gap: 2 },
-  numero: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  faixaDoDia: { flex: 1, minWidth: 0, borderLeftWidth: 1, padding: 2, gap: 2 },
+  botaoDoDia: { minHeight: ALTURA_DO_CABECALHO, alignItems: 'center', justifyContent: 'center', paddingVertical: espaco(0.5), gap: 2 },
   pista: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, maxWidth: LARGURA_TEXTO_CORRIDO },
-  // O item de dia inteiro para na mesma largura da pista dos blocos.
-  reserva: { minHeight: ALVO_TOQUE, maxWidth: LARGURA_TEXTO_CORRIDO },
-  porCima: { zIndex: 30 },
-  soltoDoFluxo: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 30 },
-  mais: { minHeight: ALVO_TOQUE, justifyContent: 'center', paddingHorizontal: espaco(0.75), borderRadius: 4 },
   corpo: { flexDirection: 'row' },
-  vazio: { alignItems: 'center', justifyContent: 'center', paddingLeft: LARGURA_DAS_HORAS, paddingHorizontal: espaco(2) },
+  vazio: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: espaco(2) },
   dica: { maxWidth: 420, paddingHorizontal: espaco(2), paddingVertical: espaco(1.5), borderRadius: RAIO, borderWidth: 1 },
   textoDaDica: { textAlign: 'center' },
   hora: { position: 'absolute', right: espaco(1), fontFamily: fontes.normal },

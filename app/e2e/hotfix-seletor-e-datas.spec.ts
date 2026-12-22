@@ -8,7 +8,8 @@ import { capturar, diaComExercicio, EXERCICIO_LEG, LEG, LISTA_DO_DIA, prepararAl
  * título "Séries X de Y feitas" (ao lado do Histórico), com as duas opções lado a lado e no mesmo lugar em kg e em Placas (com
  * e sem peso informado); o "placa de 5 kg · Ajustar" e o aviso da primeira vez ficam logo abaixo dessa faixa, antes das
  * séries; e as "Outras datas" da tela do dia (limpeza de 04/12: era uma grade de 3 por linha) são uma fileira só de chips da
- * mesma altura, que rola de lado, com "Hoje · dd/mm", a aberta preenchida na cor de ação e o ✓ só onde há registro.
+ * mesma altura, que rola de lado, sem data futura (18/12), com "Hoje · dd/mm", a aberta preenchida na cor de ação e o ✓ ou o
+ * ◐ só onde há registro, mais o "Escolher data" no fim.
  * Mede no navegador em 360 e 390, claro e escuro. API simulada, só dados fictícios; relógio em 19/10/2026.
  * Capturas só com `E2E_CAPTURAS=<pasta fora do git>` (prefixo em `E2E_PREFIXO`, padrão `depois`).
  */
@@ -107,15 +108,22 @@ for (const largura of [360, 390]) {
       await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
       await expect(modo(page).getByRole('radio', { name: 'kg' })).toBeChecked();
       const emKg = await medirSeletor(page);
+      const abaixoDoTitulo = async () => Math.round((await caixa(modo(page))).y - (await caixa(tituloDasSeries(page))).y);
+      const noTitulo = await abaixoDoTitulo();
 
       await modo(page).getByRole('radio', { name: 'Placas' }).click();
-      const aviso = page.getByText(AVISO_PRIMEIRA_VEZ_EM_PLACAS, { exact: true });
+      // 18/12 (D9 de `hotfix-placas-e-data-futura.md`): com cartão da carga de trabalho, o aviso é a linha neutra dentro dele.
+      const aviso = page.getByText('placa sem peso informado: conta como 5 kg', { exact: true });
       await expect(aviso).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Informar o peso da placa de Leg press' })).toBeVisible();
+      await expect(page.getByText(AVISO_PRIMEIRA_VEZ_EM_PLACAS, { exact: true })).toHaveCount(0);
       await capturar(page, `${PREFIXO}-seletor-placas-sem-peso-${sufixo}`);
       const emPlacas = await medirSeletor(page);
-      expect.soft(emPlacas, 'o seletor não se mexe quando o aviso aparece').toEqual(emKg);
-      expect.soft((await caixa(aviso)).y).toBeGreaterThanOrEqual(emPlacas.y + emPlacas.altura);
-      expect.soft((await caixa(aviso)).y).toBeLessThan((await caixa(primeiraSerie(page))).y);
+      // O cartão da carga (acima das séries) cresce com a linha do aviso e leva a faixa do título junto; dentro dela o seletor
+      // não se mexe (mesma borda direita, altura, opção "kg" e posição em relação ao título).
+      expect.soft({ ...emPlacas, y: 0 }, 'o seletor não se mexe quando o aviso aparece').toEqual({ ...emKg, y: 0 });
+      expect.soft(await abaixoDoTitulo()).toBe(noTitulo);
+      expect.soft((await caixa(aviso)).y).toBeLessThan((await caixa(tituloDasSeries(page))).y);
 
       // Volta a kg: o aviso some e o seletor continua onde estava.
       await modo(page).getByRole('radio', { name: 'kg' }).click();
@@ -127,36 +135,40 @@ for (const largura of [360, 390]) {
 
     test(`Outras datas: 5 datas numa fileira só que rola, mesma altura, "Hoje · dd/mm", a aberta preenchida (${sufixo})`, async ({ page }) => {
       const api = await prepararAluno(page, { largura, tema, estado: { dias: [diaComExercicio('2026-10-12', 'ex-leg', LEG, 'Leg press', [serieFeita('s-12', 'leg-1', 40, 10)])] } });
-      // Cinco segundas no período (05/10 a 02/11); a base traz quatro.
+      // Cinco segundas até hoje (21/09 a 19/10): o cartão nunca lista data futura (18/12), então o período começa antes.
       const treino = api.f.painel?.treino;
       if (!treino) throw new Error('painel sem treino');
-      treino.fim = '2026-11-08';
+      treino.inicio = '2026-09-21';
       await page.goto(LISTA_DO_DIA);
       await expect(page.getByRole('heading', { name: 'Outras datas' })).toBeVisible();
       const datas = page.getByRole('button', { name: /^Segunda · Pernas, \d\d\/\d\d/ });
       await expect(datas).toHaveCount(5);
+      // Não cabem: a fileira rola de lado (a página não), e a aberta (hoje, a última data) nasce inteira à vista. Conferido
+      // antes de o teste rolar até a primeira.
+      const ddmm = await page.evaluate(() => new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
+      const hoje = page.getByRole('button', { name: new RegExp(`^Segunda · Pernas, ${ddmm.replace('/', '\\/')}, hoje`) });
+      await expect.poll(() => naRolagem(hoje)).toEqual({ transborda: true, inteiro: true });
       await datas.first().scrollIntoViewIfNeeded();
       await capturar(page, `${PREFIXO}-outras-datas-${sufixo}`);
 
       const caixas = await medirFileira(datas, /, com registro/);
 
-      // Treinou em 12/10: o ✓ pequeno no chip (e só nele).
+      // Treinou em parte em 12/10 (1 de 3 séries): o ◐ com "em parte" no chip (e só nele).
       const doze = page.getByRole('button', { name: /^Segunda · Pernas, 12\/10/ });
-      await expect(doze).toHaveAccessibleName(/, com registro/);
+      await expect(doze).toHaveAccessibleName(/, em parte/);
+      await expect(doze).toContainText('◐');
+      await expect(page.getByRole('button', { name: /^Segunda · Pernas, .*, (em parte|com registro)/ })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Segunda · Pernas, escolher outra data' })).toBeVisible();
 
       // Hoje é um chip igual aos outros com "Hoje · dd/mm" (o dd/mm do relógio do teste), e é a data aberta: preenchida na cor
       // de ação, marcada como a atual e sem toque; as outras no fundo neutro.
-      const ddmm = await page.evaluate(() => new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
-      const hoje = page.getByRole('button', { name: new RegExp(`^Segunda · Pernas, ${ddmm.replace('/', '\\/')}, hoje`) });
       await expect(hoje).toHaveText(`Hoje · ${ddmm}`);
       await expect(hoje).toBeDisabled();
       await expect(hoje).toHaveAttribute('aria-current', 'date');
-      const vinteESeis = page.getByRole('button', { name: /^Segunda · Pernas, 26\/10/ });
+      const outra = page.getByRole('button', { name: /^Segunda · Pernas, 05\/10/ });
       const fundo = (l: Locator) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect.soft(await fundo(hoje), 'a aberta preenchida, diferente das outras').not.toBe(await fundo(vinteESeis));
-      expect.soft(Math.abs((await caixa(hoje)).height - (await caixa(vinteESeis)).height), '"Hoje" com a altura dos outros').toBeLessThanOrEqual(1);
-      // Não cabem: a fileira rola de lado (a página não), e a aberta nasce inteira à vista.
-      expect.soft(await naRolagem(hoje)).toEqual({ transborda: true, inteiro: true });
+      expect.soft(await fundo(hoje), 'a aberta preenchida, diferente das outras').not.toBe(await fundo(outra));
+      expect.soft(Math.abs((await caixa(hoje)).height - (await caixa(outra)).height), '"Hoje" com a altura dos outros').toBeLessThanOrEqual(1);
 
       // O toque ainda abre a data; aberta 12/10 (≠ hoje), o preenchimento passa para ela e "Hoje" continua escrito e tocável.
       await doze.click();
@@ -173,11 +185,10 @@ for (const largura of [360, 390]) {
       await capturar(page, `${PREFIXO}-outras-datas-aberta-12-10-${sufixo}`);
       await semRolagemHorizontal(page);
 
-      // A última data aberta pelo endereço: a fileira nasce rolada até ela, inteira à vista.
-      await page.goto('/aluno/sessao/sa?data=2026-11-02');
-      const ultima = page.getByRole('button', { name: /^Segunda · Pernas, 02\/11/ });
-      await expect(ultima).toHaveAttribute('aria-current', 'date');
-      await expect.poll(async () => (await naRolagem(ultima))?.inteiro).toBe(true);
+      // Uma data do fim da fileira aberta pelo endereço: a fileira nasce rolada até ela, inteira à vista.
+      await page.goto('/aluno/sessao/sa?data=2026-10-12');
+      await expect(doze).toHaveAttribute('aria-current', 'date');
+      await expect.poll(async () => (await naRolagem(doze))?.inteiro).toBe(true);
       console.log(`[medida] datas ${sufixo}: ${caixas.map((c) => `${Math.round(c.x)},${Math.round(c.y)} ${Math.round(c.width)}x${Math.round(c.height)}`).join(' | ')}`);
     });
   }

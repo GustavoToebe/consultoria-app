@@ -9,6 +9,7 @@ import br.com.treinos.api.inscricoes.InscricaoDtos.ConfiguracaoRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.ConfiguracaoResponse;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Contagens;
 import br.com.treinos.api.inscricoes.InscricaoDtos.CriarFichaRapidaRequest;
+import br.com.treinos.api.inscricoes.InscricaoDtos.CriarInscricaoManualRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.EncerrarRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.EtapaRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Indicadores;
@@ -50,7 +51,7 @@ import java.util.UUID;
 
 /**
  * Fila de interessados (o CRM) e o link de inscrição da consultoria da sessão. Ler (fila, contagens, detalhe,
- * semelhantes, indicadores) com {@code INSCRICAO_LER}; atender (andamento, etapa, encerrar, reabrir, notas, proposta,
+ * semelhantes, indicadores) com {@code INSCRICAO_LER}; cadastrar à mão, atender (andamento, etapa, encerrar, reabrir, notas, proposta,
  * origem, mesma pessoa, mensagem preparada) e configurar o link com {@code INSCRICAO_ALTERAR}; aceitar
  * e aprovar (aceitar em 1 passo) criam um aluno e pedem também {@code ALUNO_ALTERAR} (e o convite, {@code ALUNO_CONVITE}, conferido
  * no serviço antes de qualquer efeito).
@@ -155,6 +156,15 @@ public class InscricaoController {
                                @RequestParam(required = false) UUID questionarioId) {
         return fila.contar(new Filtro(null, meus ? eu.usuarioId() : null, responsavel, origem, busca, de, ate, atividadeDe,
                 atividadeAte, questionarioId));
+    }
+
+    /** Cadastro à mão de um interessado que chegou fora do link. 201; o mesmo {@code pedidoId} de novo devolve o mesmo, em 200. */
+    @PreAuthorize("hasAuthority('PERM_INSCRICAO_ALTERAR')")
+    @PostMapping
+    public ResponseEntity<InscricaoDetalhe> criar(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                  @RequestBody @Valid CriarInscricaoManualRequest request) {
+        var r = inscricoes.criarManual(request, eu.usuarioId());
+        return ResponseEntity.status(r.nova() ? HttpStatus.CREATED : HttpStatus.OK).body(r.inscricao());
     }
 
     /** Período em dias de Brasília ({@code de}/{@code ate}, até 366 dias; sem eles, os últimos 30). */

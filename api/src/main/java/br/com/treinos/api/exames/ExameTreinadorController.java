@@ -6,6 +6,7 @@ import br.com.treinos.api.exames.ExameDtos.ExameResponse;
 import br.com.treinos.api.exames.ExameDtos.ExamesResponse;
 import br.com.treinos.api.exames.ExameDtos.LeituraProposta;
 import br.com.treinos.api.exames.ExameDtos.SerieDoMarcador;
+import br.com.treinos.api.exames.ExameDtos.SugestoesResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -57,6 +58,13 @@ public class ExameTreinadorController {
         return exames.historico(alunoId);
     }
 
+    /** Laboratórios e marcadores já usados na consultoria, para o formulário sugerir (nenhum valor, nenhum aluno). */
+    @PreAuthorize(LER)
+    @GetMapping("/sugestoes")
+    public SugestoesResponse sugestoes(@PathVariable UUID alunoId) {
+        return exames.sugestoes(alunoId);
+    }
+
     @PreAuthorize(ALTERAR)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -84,15 +92,22 @@ public class ExameTreinadorController {
     }
 
     @PreAuthorize(ALTERAR)
-    @PutMapping(value = "/{exameId}/arquivo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/{exameId}/arquivos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
     public ExameResponse anexar(@PathVariable UUID alunoId, @PathVariable UUID exameId, @RequestPart("arquivo") MultipartFile arquivo) {
         return arquivos.anexar(alunoId, exameId, false, ExameHttp.bytes(arquivo));
     }
 
     @PreAuthorize(LER)
-    @GetMapping("/{exameId}/arquivo")
-    public ResponseEntity<byte[]> baixar(@PathVariable UUID alunoId, @PathVariable UUID exameId) {
-        return ExameHttp.paraDownload(arquivos.original(alunoId, exameId));
+    @GetMapping("/{exameId}/arquivos/{arquivoId}")
+    public ResponseEntity<byte[]> baixar(@PathVariable UUID alunoId, @PathVariable UUID exameId, @PathVariable UUID arquivoId) {
+        return ExameHttp.paraDownload(arquivos.original(alunoId, exameId, arquivoId));
+    }
+
+    @PreAuthorize(ALTERAR)
+    @DeleteMapping("/{exameId}/arquivos/{arquivoId}")
+    public ExameResponse removerArquivo(@PathVariable UUID alunoId, @PathVariable UUID exameId, @PathVariable UUID arquivoId) {
+        return exames.removerArquivo(alunoId, exameId, arquivoId, false);
     }
 
     /** Pede à IA uma proposta de valores; nada é gravado até quem confere salvar pelo {@code PUT}. */

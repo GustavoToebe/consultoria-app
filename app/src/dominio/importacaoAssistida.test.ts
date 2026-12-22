@@ -63,6 +63,11 @@ import {
   rotuloDoAceitarSeguras,
   termosDeVariosArquivos,
   motivosAntesDeEnviar,
+  moverNoLote,
+  nomeEmJpg,
+  precisaConverter,
+  MENSAGEM_IMAGEM_NAO_CONVERTIDA,
+  MENSAGEM_LOTE_CHEIO,
   mudancasDoCadastro,
   resumoDaGravacao,
   rotuloDoLer,
@@ -702,6 +707,20 @@ describe('revisão de 28/11', () => {
       .toEqual([ERROS.LIMITE_DE_VOLUME]);
     expect(textoDoEnvio({ nome: 'a.pdf', motivo: null })).toBe('Enviado');
     expect(textoDoEnvio({ nome: 'x.png', motivo: 'Formato não aceito.' })).toBe('Recusado: Formato não aceito.');
+  });
+
+  it('lote de prints: até 10 imagens, a falha da conversão é o motivo, ordem e o que converte no aparelho', () => {
+    const prints = Array.from({ length: 11 }, (_, i) => ({ nome: `print-${i}.png`, tamanho: 10 }));
+    const motivos = motivosAntesDeEnviar([...prints, { nome: 'a.pdf', tamanho: 10 }, { nome: 'x.heic', falha: MENSAGEM_IMAGEM_NAO_CONVERTIDA }], { quantos: 0, bytes: 0 }, true);
+    expect(motivos.slice(0, 10)).toEqual(Array(10).fill(null));
+    expect(motivos.slice(10)).toEqual([MENSAGEM_LOTE_CHEIO, null, MENSAGEM_IMAGEM_NAO_CONVERTIDA]);
+    expect(moverNoLote(['a', 'b', 'c'], 2, -1)).toEqual(['a', 'c', 'b']);
+    expect(moverNoLote(['a', 'b'], 0, -1)).toEqual(['a', 'b']);
+    const grande = { nome: 'print.png', tamanho: 901 * 1024 };
+    expect([precisaConverter({ nome: 'a.HEIC' }), precisaConverter({ nome: 'a.webp' }), precisaConverter(grande), precisaConverter(grande, true)])
+      .toEqual([true, true, false, true]);
+    expect(precisaConverter({ nome: 'print.png', tamanho: 10 }, true)).toBe(false);
+    expect(nomeEmJpg('foto.de.teste.HEIC')).toBe('foto.de.teste.jpg');
   });
 
   it('4.2: com a leitura por imagem ligada, JPG e PNG passam no mesmo 900 KB; desligada, nada muda', () => {

@@ -25,9 +25,20 @@ public class ExameException extends ApiException {
         return new ExameException(HttpStatus.CONTENT_TOO_LARGE, "O arquivo passa de 10 MB.", "EXAME_ARQUIVO_GRANDE");
     }
 
+    public static ExameException limiteDeArquivos() {
+        return new ExameException(HttpStatus.UNPROCESSABLE_CONTENT,
+                "Use até " + RegrasDoExame.ARQUIVOS_POR_EXAME + " arquivos por exame.", "EXAME_ARQUIVOS_LIMITE");
+    }
+
     public static ExameException semArquivo() {
         return new ExameException(HttpStatus.UNPROCESSABLE_CONTENT,
                 "Este exame ainda não tem arquivo para ler.", "EXAME_SEM_ARQUIVO");
+    }
+
+    /** A soma dos arquivos passou de {@link RegrasDoExame#LEITURA_BYTES_MAXIMO}. */
+    public static ExameException leituraGrande() {
+        return new ExameException(HttpStatus.UNPROCESSABLE_CONTENT,
+                "O laudo passa de 20 MB, o limite da leitura automática. Preencha os valores à mão.", "EXAME_LEITURA_GRANDE");
     }
 
     public static ExameException limiteDeExames() {

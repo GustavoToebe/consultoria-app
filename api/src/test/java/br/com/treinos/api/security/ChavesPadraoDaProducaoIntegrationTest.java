@@ -45,6 +45,8 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
         PADROES.put("treinos.importacao.ia.enviar-dados-ao-provedor", "true");
         PADROES.put("treinos.importacao.ia.enviar-arquivo-ao-provedor", "true");
         PADROES.put("treinos.cep.habilitado", "true");
+        // Exceção decidida em 21/12: leitura do laudo por IA só depois da revisão de LGPD.
+        PADROES.put("treinos.exames.leitura-ia", "false");
         PADROES.put("treinos.ciclo.habilitado", "true");
         PADROES.put("treinos.retorno.habilitado", "true");
         PADROES.put("treinos.push.habilitado", "true");
@@ -72,6 +74,8 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
         PADROES.put("treinos.integracao.bloqueio-ativo", "false");
         // Cadastro aberto só pelo ambiente, depois do Turnstile ligado (decisão de 29/11): esquecer a variável não abre sem proteção.
         PADROES.put("treinos.cadastro.aberto", "false");
+        // Assistente de IA: desligado até a chave do Claude existir (sem ela as rotas respondem 503 e o GET /eu traz agenteHabilitado=false).
+        PADROES.put("treinos.agente.habilitado", "false");
         // Cardio intervalado: ligado desde 30/11 (o APK novo está nos aparelhos de teste); deixou de ser exceção da regra.
         PADROES.put("treinos.cardio.intervalado-habilitado", "true");
     }
@@ -121,7 +125,7 @@ class ChavesPadraoDaProducaoIntegrationTest extends AbstractIntegrationTest {
             assertThat(eu.path(ligada).asBoolean()).as(ligada).isTrue();
         }
         for (String desligada : new String[] {"recebimentoOnlineHabilitado", "kiwifyHabilitada", "overtrainingPayHabilitado",
-                "whatsappHabilitado"}) {
+                "whatsappHabilitado", "agenteHabilitado"}) {
             assertThat(eu.path(desligada).asBoolean()).as(desligada).isFalse();
         }
         // Plano aplicado ligado, mas a consultoria sem linha em direitos_locais: nada é barrado.

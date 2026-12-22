@@ -743,7 +743,11 @@ for (const largura of [390, 1600]) {
     await expect(treino).toHaveAttribute('aria-selected', 'true');
     await voltarAoComeco(faixa);
     for (let i = 0; i < 5 && (await faixa.getByTestId('seta-direita').count()) > 0; i++) {
-      await faixa.getByTestId('seta-direita').click();
+      // Com a máquina carregada a rolagem suave do clique anterior pode terminar (e tirar a seta) no meio deste clique.
+      const seta = faixa.getByTestId('seta-direita');
+      await seta.click({ timeout: 3000 }).catch(async (erro) => {
+        if ((await seta.count()) > 0) throw erro;
+      });
       await page.waitForTimeout(350);
     }
     await expect(faixa.getByTestId('seta-direita')).toHaveCount(0);

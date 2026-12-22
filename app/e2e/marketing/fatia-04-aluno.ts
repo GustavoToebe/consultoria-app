@@ -841,7 +841,7 @@ export function registrarCapturasAlunoMobile(test: typeof import('@playwright/te
     const cartao = page.locator('#cartao-do-treino');
     await expect(cartao).toBeVisible();
     await expect(cartao).toHaveAttribute('aria-label', /Consultoria Aurora/);
-    await expect(cartao).toHaveAttribute('aria-label', /modelo Cor da marca/);
+    await expect(cartao).toHaveAttribute('aria-label', /fundo Cor da marca/);
     await expect(cartao).toHaveAttribute('aria-label', /8\.420 kg/);
     await expect(cartao).toHaveAttribute('aria-label', /18 séries/);
 
@@ -852,7 +852,7 @@ export function registrarCapturasAlunoMobile(test: typeof import('@playwright/te
       ordem: 'm05',
       tela: 'Compartilhar treino concluído',
       rota: `/aluno/sessao/${SESSAO_A_UID}/concluido?data=${HOJE_DATA}`,
-      estado: 'Cartão do treino modelo Cor da marca (14º treino, 52 min, 8.420 kg, 18 séries) com ações de compartilhamento',
+      estado: 'Cartão do treino, fundo Cor da marca (14º treino, 52 min, 8.420 kg, 18 séries) com ações de compartilhamento',
       api,
     });
   });

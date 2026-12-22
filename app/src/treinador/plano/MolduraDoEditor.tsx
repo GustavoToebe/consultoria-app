@@ -45,20 +45,16 @@ export interface QuadroDoTopo {
   plano: PlanoResumo | null;
   /** Nulo enquanto o editor do destino carrega: as ações ficam apagadas e o seletor não pergunta nada ao trocar. */
   editor: ComponentProps<typeof SeletorDePlanosDaPasta>['editor'];
-  /** As ações da faixa do título (web larga) ou da barra (celular). */
+  /** A barra de ações (conferir, estado, salvar), na faixa do título (web larga) ou na barra (celular). */
   acoes: ReactNode;
-  /** Selo do que o aluno vê, depois do ⓘ do título (web larga). */
-  selo: ReactNode;
-  /** Celular: a linha do estado (salvamento, desfazer, selo) e o aviso de só consulta, acima das ações. */
-  estado: ReactNode;
   colunas: boolean;
   tresDesde: 'larga' | 'ultralarga';
-  /** Largura medida da faixa do título (web larga): o editor decide se "Ver como o aluno" e o PDF levam o rótulo. */
+  /** Largura medida da faixa do título (web larga): o editor decide o arranjo da barra (`arranjoDaBarra`). */
   largura: number | null;
 }
 
 const VAZIO: QuadroDoTopo = {
-  tipo: null, cabecalho: {}, plano: null, editor: null, acoes: null, selo: null, estado: null, colunas: true, tresDesde: 'ultralarga', largura: null,
+  tipo: null, cabecalho: {}, plano: null, editor: null, acoes: null, colunas: true, tresDesde: 'ultralarga', largura: null,
 };
 
 /** Guarda fora do React, lido só pelo topo (`useSyncExternalStore`): publicar não redesenha a área de conteúdo. */
@@ -117,13 +113,12 @@ export function MolduraDoEditor({ children }: { children: ReactNode }) {
       const largura = Math.round(ev.nativeEvent.layout.width);
       if (largura !== quadro.ler().largura) quadro.publicar({ largura });
     }}>
-      <Cabecalho {...q.cabecalho} setaNaTrilha acoesNaLinha acoes={acoes} meio={seletor} depoisDaAjuda={carregando ? undefined : q.selo} />
+      <Cabecalho {...q.cabecalho} setaNaTrilha acoesNaLinha acoes={acoes} meio={seletor} />
     </View>
   ) : <Cabecalho {...q.cabecalho} />;
   const barra = unico ? null : (
     <View style={estilos.barra}>
       {seletor ? <View style={estilos.linhaDoSeletor}>{seletor}</View> : null}
-      {carregando ? null : q.estado}
       {acoes}
     </View>
   );
@@ -320,7 +315,7 @@ const estilos = StyleSheet.create({
   topo: { zIndex: 2 },
   barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   linhaDoSeletor: { flexBasis: '100%' },
-  acoesVelhas: { opacity: 0, maxWidth: '100%' },
+  acoesVelhas: { opacity: 0, maxWidth: '100%', flexGrow: 1 },
   // `flexGrow` (editor vazio até a base, 11/12): repassa a sobra da `TelaDoEditor` ao editor, que a dá ao bloco que cresce.
   conteudo: { gap: espaco(3), flexGrow: 1 },
   esqueleto: { gap: espaco(3) },

@@ -26,9 +26,13 @@ import { Texto } from '../../ui/Texto';
  * O que a pessoa respondeu na página, só leitura: os campos fixos que o formulário perguntou ("Sobre a pessoa") e as
  * perguntas do treinador, na versão respondida, uma seção por grupo com a pergunta à esquerda e a resposta à direita.
  * Campo que o formulário não perguntou não aparece; pergunta sem resposta diz "Não respondeu". O aceite não copia nada
- * disto para o cadastro (o ⓘ do título diz). `null` = nada para mostrar.
+ * disto para o cadastro (o ⓘ do título diz). `null` = nada para mostrar. No cadastro à mão ninguém respondeu a página:
+ * sobra o objetivo, se a equipe anotou.
  */
 export function RespostasDaInscricao({ dados }: { dados: InscricaoDetalhe }) {
+  if (dados.origemCadastro === 'MANUAL') {
+    return dados.objetivo ? <Cartao titulo="Objetivo" nivel={3}><Texto selectable>{dados.objetivo}</Texto></Cartao> : null;
+  }
   // Plano da lista ou o texto de "Outro" da página completa (V116).
   const planoDaPagina = planoEscolhidoNaPagina(dados);
   const quais = linhasDoQueEscreveu(dados, planoDaPagina);

@@ -215,6 +215,9 @@ test('chave desligada: nada de pontos de atenção na lista nem na revisão, nem
   await page.getByRole('button', { name: /^Filtros, / }).click();
   await expect(page.getByRole('dialog', { name: 'Filtros de atualizações' }).getByRole('checkbox', { name: 'Só com pontos de atenção' })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  // Fechar a folha volta a entrada dela no histórico (`history.go(-1)`, assíncrono): o `goto` no meio é cancelado (ERR_ABORTED).
+  await expect(page.getByRole('dialog', { name: 'Filtros de atualizações' })).toHaveCount(0);
+  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
   await page.goto(`/treinador/atualizacoes/${LISTA[0].id}?situacao=PARA_REVISAR&comAtencao=true`);
   await expect(page.getByRole('heading', { name: 'O que mudou' })).toBeVisible();
   await expect(page.getByTestId('pontos-de-atencao')).toHaveCount(0);

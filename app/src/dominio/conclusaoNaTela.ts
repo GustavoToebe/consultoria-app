@@ -54,6 +54,19 @@ export function disponivelAPartirDe(data: string): string {
   return `Você poderá concluir este treino a partir de ${dataParaTela(data)}.`;
 }
 
+/**
+ * O selo único da comemoração ("Mandou bem!", D2 de 21/12): "Treino completo" (verde) com todas as séries previstas feitas,
+ * senão "Fiz em parte · 8 de 15 séries" (âmbar suave); nunca os dois. A contagem é a da D6 (`contagemDeSeries`), a mesma do
+ * "Você marcou X de Y". Sem série prevista na contagem não há "0 de 0": a sessão só-guia (aquecimento e feeder, decisão de
+ * 21/12) é "Treino completo", e a outra vale o resultado escolhido, sem números.
+ */
+export function seloDaConclusao(p: { total: number; feitas: number; soGuia: boolean; resultado: ResultadoDoTreino | null }): { texto: string; tipo: 'sucesso' | 'atencao' } {
+  if (p.soGuia) return { texto: 'Treino completo', tipo: 'sucesso' };
+  if (p.total === 0) return p.resultado === 'COMPLETA' ? { texto: 'Treino completo', tipo: 'sucesso' } : { texto: ROTULO_DO_RESULTADO.PARCIAL, tipo: 'atencao' };
+  if (p.feitas >= p.total) return { texto: 'Treino completo', tipo: 'sucesso' };
+  return { texto: `${ROTULO_DO_RESULTADO.PARCIAL} · ${p.feitas} de ${p.total} ${p.total === 1 ? 'série' : 'séries'}`, tipo: 'atencao' };
+}
+
 /** "Você marcou 3 de 15 séries." (ajuda da escolha do resultado). */
 export function textoDasSeriesMarcadas(feitas: number, total: number): string {
   if (total === 0) return 'Este treino não tem séries para marcar.';

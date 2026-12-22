@@ -1,4 +1,4 @@
-import { passoDaRolagem, type CaixaDoItem } from '../dominio/reordenar';
+import { moverPara, passoDaRolagem, type CaixaDoItem } from '../dominio/reordenar';
 
 /**
  * A parte do arraste que só existe na web (plano `docs/planos/arrastar-com-copia-translucida.md`, D1): a cópia translúcida
@@ -17,6 +17,96 @@ export function caixaNaWeb(no: unknown): CaixaDoItem | undefined {
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 }
 
+/** O tempo de tudo que se ajeita no arraste: os irmãos cedendo o lugar e a cópia encaixando. */
+export const DURACAO_DO_LUGAR = 150;
+
+export interface LugarNaLista<K> {
+  /** As caixas do começo do arraste, levadas pela rolagem: o destino é medido na ordem de antes, não na que se abriu. */
+  caixas: () => ReadonlyMap<K, CaixaDoItem>;
+  /** Abre o lugar em `para` (nulo: fecha). Falso quando o destino está fora do grupo do item: aí vale a linha guia. */
+  abrir: (para: K | null) => boolean;
+}
+
+/**
+ * O lugar que se abre durante o arraste de uma lista (22/12): os irmãos do item trocam de lugar pelo `order` do flex, então
+ * quem recalcula a fileira (inclusive chips de larguras diferentes que quebram linha) é o navegador, e nada fica por cima de
+ * nada. O DOM e o React não mudam: soltar aplica a ordem de verdade e o `order` sai. Os itens podem estar dentro de uma caixa
+ * (a série pintada, a célula da grade); num grupo de exercícios, o membro só abre lugar dentro do grupo dele.
+ */
+export function abrirLugarNaWeb(nos: ReadonlyMap<number, unknown>, de: number, reduzido: boolean): (LugarNaLista<number> & { fechar: () => void }) | null {
+  const els = Array.from({ length: nos.size }, (_, i) => nos.get(i)).filter(naWeb);
+  if (els.length < 2 || els.length !== nos.size) return null;
+  /** O ancestral comum dos itens `de..ate` e, de cada um, a caixa que é filha direta dele. */
+  const familia = (inicio: number, fim: number) => {
+    const membros = els.slice(inicio, fim + 1);
+    let pai = membros[0].parentElement;
+    while (pai && !membros.every((el) => pai!.contains(el))) pai = pai.parentElement;
+    if (!pai) return null;
+    const raiz = pai;
+    const caixas = membros.map((el) => { let c = el; while (c.parentElement && c.parentElement !== raiz) c = c.parentElement; return c; });
+    return { pai: raiz, inicio, fim, caixas };
+  };
+  let f = familia(0, els.length - 1);
+  const grupo = f ? f.caixas.flatMap((c, i) => (c === f!.caixas[de] ? [i] : [])) : [];
+  if (grupo.length > 1) f = familia(grupo[0], grupo[grupo.length - 1]);
+  if (!f) return null;
+  const { pai, inicio, fim, caixas } = f;
+  const filhos = Array.from(pai.children).filter(naWeb);
+  const daLista = new Set(caixas);
+  const doComeco = els.map((el) => caixaNaWeb(el)!);
+  const origem = pai.getBoundingClientRect();
+  let aberto = de;
+  return {
+    caixas: () => {
+      const agora = pai.getBoundingClientRect();
+      return new Map(doComeco.map((c, i) => [i, { ...c, x: c.x + agora.left - origem.left, y: c.y + agora.top - origem.top }]));
+    },
+    abrir: (pedido) => {
+      const fora = pedido !== null && (pedido < inicio || pedido > fim);
+      const para = pedido === null || fora ? de : pedido;
+      if (para !== aberto) {
+        aberto = para;
+        const nova = moverPara(caixas, de - inicio, para - inicio);
+        // O solto que para no meio de um grupo passa por ele inteiro: subindo, o grupo fica depois; descendo, antes.
+        const fila = para > de ? [...new Set(nova)] : [...new Set([...nova].reverse())].reverse();
+        const antes = reduzido ? [] : filhos.map((el) => el.getBoundingClientRect());
+        // Cada vaga da lista recebe o próximo da fila; o que não é item ("+ Sessão", o cabeçalho) fica onde está.
+        let k = 0;
+        filhos.forEach((el, i) => { (daLista.has(el) ? fila[k++] : el).style.order = String(i); });
+        if (!reduzido) filhos.forEach((el, i) => {
+          if (el === caixas[de - inicio]) return;
+          el.getAnimations().forEach((a) => { if (a.id === ANIMACAO) a.cancel(); });
+          const depois = el.getBoundingClientRect();
+          const dx = antes[i].left - depois.left;
+          const dy = antes[i].top - depois.top;
+          if (dx || dy) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { id: ANIMACAO, duration: DURACAO_DO_LUGAR, easing: 'ease-out' });
+        });
+      }
+      return !fora;
+    },
+    fechar: () => filhos.forEach((el) => {
+      el.getAnimations().forEach((a) => { if (a.id === ANIMACAO) a.cancel(); });
+      el.style.order = '';
+    }),
+  };
+}
+const ANIMACAO = 'lugar-do-arraste';
+
+/** Diz ao leitor de tela onde o item está enquanto se move pelo teclado (o react-native-web não implementa o anúncio). */
+export function anunciar(texto: string) {
+  if (typeof document === 'undefined') return;
+  let regiao = document.getElementById(REGIAO);
+  if (!regiao) {
+    regiao = document.createElement('div');
+    regiao.id = REGIAO;
+    regiao.setAttribute('role', 'status');
+    Object.assign(regiao.style, { position: 'fixed', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' });
+    document.body.appendChild(regiao);
+  }
+  regiao.textContent = texto;
+}
+const REGIAO = 'anuncio-do-arraste';
+
 export interface CoresDaCamada {
   superficie: string;
   sombra: string;
@@ -34,7 +124,6 @@ export interface CamadaDoArraste {
 }
 
 const RAIO_DA_COPIA = 10;
-const DURACAO_DO_ENCAIXE = 150;
 
 function caixaFixa(estilo: Partial<CSSStyleDeclaration>): HTMLDivElement {
   const el = document.createElement('div');
@@ -46,12 +135,26 @@ function caixaFixa(estilo: Partial<CSSStyleDeclaration>): HTMLDivElement {
 
 const posicionar = (el: HTMLElement, c: CaixaDoItem) => Object.assign(el.style, { left: `${c.x}px`, top: `${c.y}px`, width: `${c.w}px`, height: `${c.h}px` });
 
-/** Abre a camada para o item `no` (o nó do `ItemArrastavel`). Nulo fora da web. */
-export function abrirCamada(no: unknown, cores: CoresDaCamada): CamadaDoArraste | null {
+/**
+ * Abre a camada para o item `no` (o nó do `ItemArrastavel`). Nulo fora da web. `lista` (22/12): o item sobe opaco, para os
+ * nomes não se misturarem com os de baixo, e o tracejado, na cor de ação, marca onde ele vai cair (o nó acompanha o lugar que
+ * se abre). `teclado`: não há ponteiro para seguir, então o próprio item anda e só o tracejado o marca.
+ */
+export function abrirCamada(no: unknown, cores: CoresDaCamada, { lista = false, teclado = false } = {}): CamadaDoArraste | null {
   if (!naWeb(no)) return null;
   const inicio = caixaNaWeb(no)!;
+  const espaco = caixaFixa({ border: lista ? `2px dashed ${cores.acao}` : `1px dashed ${cores.bordaCampo}`, borderRadius: `${RAIO_DA_COPIA}px` });
+  espaco.setAttribute('data-espaco-do-arraste', '');
+  posicionar(espaco, inicio);
+  const acompanhar = () => { const agora = caixaNaWeb(no); if (agora) posicionar(espaco, agora); };
+  const linha = caixaFixa({ backgroundColor: cores.acao, borderRadius: '1px', display: 'none' });
+  const guia = (c: CaixaDoItem | null) => {
+    linha.style.display = c ? 'block' : 'none';
+    if (c) posicionar(linha, c);
+  };
+  if (teclado) return { mover: acompanhar, guia, terminar: () => { espaco.remove(); linha.remove(); } };
   const copia = no.cloneNode(true);
-  if (!naWeb(copia)) return null;
+  if (!naWeb(copia)) { espaco.remove(); linha.remove(); return null; }
   // O clone leva o atributo `value` dos campos, não o que foi digitado: copia o valor de agora.
   const campos = no.querySelectorAll('input, textarea');
   copia.querySelectorAll('input, textarea').forEach((c, i) => {
@@ -68,15 +171,11 @@ export function abrirCamada(no: unknown, cores: CoresDaCamada): CamadaDoArraste 
   Object.assign(copia.style, {
     position: 'fixed', margin: '0', left: `${inicio.x}px`, top: `${inicio.y}px`, width: `${inicio.w}px`, height: `${inicio.h}px`,
     // Sem `scale` (26/11): com 1,02 em volta do centro, uma linha de 950 px saía 9,5 px para cada lado e 1 px para cima.
-    opacity: '0.6', transform: 'translate(0px, 0px)', pointerEvents: 'none', zIndex: '2147483001',
+    opacity: lista ? '1' : '0.6', transform: 'translate(0px, 0px)', pointerEvents: 'none', zIndex: '2147483001',
     backgroundColor: cores.superficie, boxShadow: cores.sombra, borderRadius: `${RAIO_DA_COPIA}px`, overflow: 'hidden',
   });
   document.body.appendChild(copia);
 
-  const espaco = caixaFixa({ border: `1px dashed ${cores.bordaCampo}`, borderRadius: `${RAIO_DA_COPIA}px` });
-  espaco.setAttribute('data-espaco-do-arraste', '');
-  posicionar(espaco, inicio);
-  const linha = caixaFixa({ backgroundColor: cores.acao, borderRadius: '1px', display: 'none' });
   // Segurando: a mão fechada em qualquer lugar (o ponteiro fica preso ao item, que pode ter outro cursor) e sem selecionar texto.
   const cursor = document.createElement('style');
   cursor.textContent = '* { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }';
@@ -100,18 +199,9 @@ export function abrirCamada(no: unknown, cores: CoresDaCamada): CamadaDoArraste 
     mover: (dx, dy) => {
       if (!aberta) return;
       copia.style.transform = `translate(${dx}px, ${dy}px)`;
-      const agora = caixaNaWeb(no);
-      if (agora) posicionar(espaco, agora);
+      acompanhar();
     },
-    guia: (c) => {
-      if (!aberta) return;
-      if (!c) {
-        linha.style.display = 'none';
-        return;
-      }
-      linha.style.display = 'block';
-      posicionar(linha, c);
-    },
+    guia: (c) => { if (aberta) guia(c); },
     terminar: (fim, reduzido) => {
       fechar();
       if (fim === 'sumir' || reduzido) return devolver();
@@ -119,60 +209,77 @@ export function abrirCamada(no: unknown, cores: CoresDaCamada): CamadaDoArraste 
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (!no.isConnected) return devolver();
         const r = no.getBoundingClientRect();
-        copia.style.transition = `transform ${DURACAO_DO_ENCAIXE}ms ease-out, opacity ${DURACAO_DO_ENCAIXE}ms ease-out`;
+        copia.style.transition = `transform ${DURACAO_DO_LUGAR}ms ease-out, opacity ${DURACAO_DO_LUGAR}ms ease-out`;
         copia.style.transform = `translate(${r.left - inicio.x}px, ${r.top - inicio.y}px)`;
         copia.style.opacity = '1';
-        setTimeout(devolver, DURACAO_DO_ENCAIXE + 20);
+        setTimeout(devolver, DURACAO_DO_LUGAR + 20);
       }));
     },
   };
 }
 
+const rola = (valor: string) => valor === 'auto' || valor === 'scroll';
+
 /** O ancestral mais próximo que rola na vertical (o inspetor do editor tem rolagem própria), ou a página. */
 function rolavelDe(no: HTMLElement): HTMLElement {
   for (let p = no.parentElement; p; p = p.parentElement) {
-    const { overflowY } = getComputedStyle(p);
-    if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+    if (rola(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) return p;
   }
   return document.documentElement;
 }
 
+/** A faixa que rola de lado (as abas e os chips no celular), se houver. */
+function faixaRolavelDe(no: HTMLElement): HTMLElement | null {
+  for (let p = no.parentElement; p; p = p.parentElement) {
+    if (rola(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth) return p;
+  }
+  return null;
+}
+
 /**
  * Rolagem automática perto da borda de cima ou de baixo da área que rola, enquanto o ponteiro estiver lá (um laço por
- * quadro: com o mouse parado não há evento de movimento). `aoRolar` roda a cada rolagem, também a da roda do mouse no
- * meio do arraste, para o destino ser recalculado com as medidas novas. Nulo fora da web.
+ * quadro: com o mouse parado não há evento de movimento); com `deLado` (as listas), também nas pontas da faixa horizontal.
+ * `aoRolar` roda a cada rolagem, também a da roda do mouse no meio do arraste, para o destino ser recalculado com as medidas novas. Nulo fora da web.
  */
-export function rolagemAutomatica(no: unknown, aoRolar: () => void): { ponteiro: (y: number) => void; parar: () => void } | null {
+export function rolagemAutomatica(no: unknown, aoRolar: () => void, deLado = false): { ponteiro: (x: number, y: number) => void; parar: () => void } | null {
   if (!naWeb(no)) return null;
   const alvo = rolavelDe(no);
+  const faixa = deLado ? faixaRolavelDe(no) : null;
   const pagina = alvo === document.documentElement;
   const area = () => {
     if (pagina) return { topo: 0, base: window.innerHeight };
     const r = alvo.getBoundingClientRect();
     return { topo: Math.max(0, r.top), base: Math.min(window.innerHeight, r.bottom) };
   };
-  let y: number | null = null;
+  let ponto: { x: number; y: number } | null = null;
   let quadro = 0;
   const passo = () => {
     quadro = 0;
-    if (y === null) return;
-    const v = passoDaRolagem(y, area());
-    if (!v) return;
+    if (ponto === null) return;
+    const v = passoDaRolagem(ponto.y, area());
+    const r = faixa?.getBoundingClientRect();
+    const h = r ? passoDaRolagem(ponto.x, { topo: r.left, base: r.right }) : 0;
+    if (!v && !h) return;
+    if (faixa) faixa.scrollLeft += h;
     if (pagina) window.scrollBy(0, v);
     else alvo.scrollTop += v;
     quadro = requestAnimationFrame(passo);
   };
   document.addEventListener('scroll', aoRolar, true);
+  // Os itens trocam de lugar embaixo do ponteiro: a ancoragem do navegador seguia um deles e a página pulava uma altura inteira.
+  alvo.style.setProperty('overflow-anchor', 'none');
   return {
-    ponteiro: (novo) => {
-      y = novo;
+    ponteiro: (x, y) => {
+      ponto = { x, y };
       if (!quadro) quadro = requestAnimationFrame(passo);
     },
     parar: () => {
-      y = null;
+      ponto = null;
       if (quadro) cancelAnimationFrame(quadro);
       quadro = 0;
       document.removeEventListener('scroll', aoRolar, true);
+      // Dois quadros, como a cópia: soltar ainda redesenha a lista na ordem nova.
+      requestAnimationFrame(() => requestAnimationFrame(() => alvo.style.removeProperty('overflow-anchor')));
     },
   };
 }
@@ -188,4 +295,16 @@ export function ouvirEsc(aoCancelar: () => void): (() => void) | null {
   };
   window.addEventListener('keydown', tecla, true);
   return () => window.removeEventListener('keydown', tecla, true);
+}
+
+/**
+ * Segurar o chip com o dedo e então arrastar (22/12): o chip deixa a faixa rolar (`touch-action: manipulation`), então, com o
+ * arraste já começado, é este ouvinte que impede o navegador de tomar o gesto para a rolagem. Precisa existir desde antes do
+ * toque. Devolve quem para de ouvir.
+ */
+export function segurarRolagem(no: unknown, arrastando: () => boolean): (() => void) | undefined {
+  if (!naWeb(no)) return undefined;
+  const toque = (e: TouchEvent) => { if (arrastando() && e.cancelable) e.preventDefault(); };
+  no.addEventListener('touchmove', toque, { passive: false });
+  return () => no.removeEventListener('touchmove', toque);
 }

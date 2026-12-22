@@ -239,6 +239,7 @@ class ComunidadeIntegrationTest extends AbstractIntegrationTest {
         sessao.put("resultado", "COMPLETA");
         sessao.put("duracaoSegundos", 3000);
         sessao.put("alteradoNoAparelhoEm", Instant.now().toString());
+        api.marcarSerie(loginB, versaoB, treinoB, hoje);
         api.post("/aluno/sessoes-concluidas", loginB, Map.of("registros", List.of(sessao)), 200);
 
         JsonNode daAna = api.get("/aluno/comunidade/ranking", loginA, 200);

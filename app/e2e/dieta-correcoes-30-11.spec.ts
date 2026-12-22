@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { tocarNaBarra } from './barra-do-editor-apoio';
 
 /**
  * Correções da tela de Dieta (30/11, à tarde) e a observação por alimento:
@@ -238,7 +239,7 @@ for (const largura of [1280, 390]) {
     expect(itens.map((i) => [i.uid, i.quantidade, i.observacao])).toEqual([['pao', 150, 'Sem casca, pode ser integral'], ['ovo', 100, null]]);
 
     // "Ver como o aluno": a tela do aluno mostra a observação abaixo do alimento.
-    await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+    await tocarNaBarra(page, 'Ver como o aluno');
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await expect(folha.getByText('Sem casca, pode ser integral')).toBeVisible();
     const nomeNoAluno = await caixa(folha.getByText('Pão fictício', { exact: true }).first());

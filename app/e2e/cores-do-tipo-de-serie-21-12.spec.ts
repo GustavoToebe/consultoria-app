@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Configuracao, Receita } from '../src/api/tipos';
+import { COR_DO_TIPO_LIGADA } from '../src/dominio/coresDeSerie';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
@@ -36,6 +37,25 @@ async function metodologia(page: Page, tema: 'CLARO' | 'ESCURO', falharAoSalvar 
 
 const ws = (salvo: Configuracao) => salvo.tipos.find((t) => t.codigo === 'WORKING');
 const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+// Com a chave desligada o seletor não existe; os testes dele voltam sozinhos quando ela ligar.
+for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
+  test(`cor do tipo: chave desligada esconde o seletor (${largura}px)`, async ({ page }) => {
+    test.skip(COR_DO_TIPO_LIGADA, 'Chave ligada: valem os testes do seletor.');
+    await page.setViewportSize({ width: largura, height: 900 });
+    await metodologia(page, 'CLARO');
+    await page.getByRole('button', { name: 'WS, recolhido', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Prescrição padrão', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cor', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('radiogroup', { name: 'Cor do tipo WS', exact: true })).toHaveCount(0);
+    expect(await semRolagemLateral(page)).toBe(true);
+    await page.getByRole('heading', { name: 'Explicação', exact: true }).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/cor-do-tipo-escondida-${largura}.png`, fullPage: true });
+  });
+}
+
+test.describe('com o seletor ligado', () => {
+  test.skip(!COR_DO_TIPO_LIGADA, 'Chave desligada até a OTA tolerante (`COR_DO_TIPO_LIGADA`).');
 
 for (const largura of [390, 1280]) {
   for (const tema of ['CLARO', 'ESCURO'] as const) {
@@ -83,6 +103,10 @@ for (const largura of [390, 1280]) {
       await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
       expect(ws(api.salvo())?.cor).toBe('#5B21B6');
 
+      // Salvar recarrega o modelo e os tipos voltam a nascer fechados (18/11): reabre, já com a cor que o servidor guardou.
+      await page.getByRole('button', { name: 'WS, recolhido', exact: true }).click();
+      await expect(grupo.getByRole('radio', { name: 'Personalizada. #5B21B6', exact: true })).toHaveAttribute('aria-checked', 'true');
+
       // Voltar à cor padrão limpa a cor (nulo no corpo).
       await page.getByRole('button', { name: 'Voltar à cor padrão' }).click();
       await expect(page.getByText('Usando a cor padrão deste tipo.', { exact: true })).toBeVisible();
@@ -111,4 +135,5 @@ test('cor do tipo: tipo do treinador com papel "Outro" fica neutro e diz como es
   await expect(page.getByText('Sem cor padrão: escolha uma ou deixe o selo neutro.', { exact: true })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Cor do tipo Extra', exact: true }).getByRole('radio', { checked: true })).toHaveCount(0);
   if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/cor-do-tipo-outro-390-escuro.png`, fullPage: true });
+});
 });

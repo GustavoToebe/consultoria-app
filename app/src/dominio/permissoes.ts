@@ -134,6 +134,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho==='/treinador/layouts') return tem('LAYOUT_LER');
   // Regras de atenção: ler pede as atualizações e os dados sensíveis (a API também); editar (REGRA_ATENCAO_ALTERAR) a tela confere. A chave esconde o item no hub.
   if(caminho==='/treinador/regras-de-atencao') return tem('ATUALIZACAO_LER')&&tem('ALUNO_SENSIVEL_LER');
+  // Assistente de IA (tela só de Configurações): usar o assistente; mudar a identidade ou as preferências a tela confere.
+  if(caminho==='/treinador/assistente-de-ia') return tem('AGENTE_USAR');
   if(caminho==='/treinador/equipe') return tem('EQUIPE_LER');
   // Página do perfil de acesso (11/12): editar e criar (`/perfis/novo`), a mesma permissão dos botões Editar e Novo perfil.
   if(caminho.startsWith('/treinador/equipe/perfis/')) return tem('PERFIL_ALTERAR');
