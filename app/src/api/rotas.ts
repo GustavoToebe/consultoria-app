@@ -3407,6 +3407,12 @@ export const marcarNovidadesVistas = (ids: string[]) =>
     metodo: "POST",
     corpo: { ids },
   });
+/** "Marcar como não lida" no sino: devolve as novidades às não vistas. */
+export const desmarcarNovidadesVistas = (ids: string[]) =>
+  requisicao<import("./tipos").EstadoDasNovidades>("/novidades/nao-vistas", {
+    metodo: "POST",
+    corpo: { ids },
+  });
 /** "Ver amanhã": a janela de entrada não abre de novo hoje. */
 export const adiarNovidades = () =>
   requisicao<import("./tipos").EstadoDasNovidades>("/novidades/adiar", {
@@ -3433,6 +3439,9 @@ export const contagemDeNotificacoes = () =>
 /** Aviso ou comunicado; idempotente. Item de outro usuário ou que não existe é 404. */
 export const marcarNotificacaoLida = (id: string) =>
   requisicao<void>(`/notificacoes/${seg(id)}/lida`, { metodo: "POST" });
+/** Desfaz a leitura; idempotente, com o mesmo 404. */
+export const desmarcarNotificacaoLida = (id: string) =>
+  requisicao<void>(`/notificacoes/${seg(id)}/lida`, { metodo: "DELETE" });
 /** Avisos e comunicados; as novidades têm a rota delas (`marcarNovidadesVistas`). */
 export const marcarTodasNotificacoesLidas = () =>
   requisicao<void>("/notificacoes/lidas", { metodo: "POST" });

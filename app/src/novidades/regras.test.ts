@@ -1,8 +1,8 @@
 import { NOVIDADES_FICTICIAS } from './ficticias';
 import type { Novidade } from './leitura';
 import {
-  arranjoDasNovidades, areasDoFiltro, areasDoMes, CARTAO_MINIMO, chipsDoFiltro, dataComSemana, VAO_DA_GRADE, conteudoDaJanela, contagensDoFiltro, emLotes, filtrar, filtroAtivo, irPara, janelaDeveAbrir, linkNoTempo, mesDeHoje,
-  mostraRascunhos, naoVistas, porMes, resumoDoMes, rotuloDoMes, SEM_FILTRO, textoDasOutras, visiveisPara,
+  arranjoDasNovidades, areasDoFiltro, areasDoMes, CARTAO_MINIMO, chipsDoFiltro, dataComSemana, VAO_DA_GRADE, conteudoDaJanela, contagensDoFiltro, emLotes, filtrar, filtroAtivo, fraseDoDetalhe, irPara, janelaDeveAbrir, linkNoTempo, mesDeHoje,
+  mostraRascunhos, naoVistas, porMes, resumoDoMes, rotuloDoMes, SEM_FILTRO, semanaDoEndereco, textoDasOutras, textoDaSemana, visiveisPara,
 } from './regras';
 
 const todos = () => true;
@@ -30,6 +30,39 @@ describe('para quem', () => {
     expect(ids(visiveisPara(NOVIDADES_FICTICIAS, nada, false))).not.toContain('nov-teste-financeiro-pix');
     expect(ids(visiveisPara(NOVIDADES_FICTICIAS, (c) => c === 'FINANCEIRO_LER', false))).toContain('nov-teste-financeiro-pix');
     expect(ids(visiveisPara(NOVIDADES_FICTICIAS, nada, false))).toContain('nov-teste-agenda-nova');
+  });
+
+  it('a interna e a do aluno nunca aparecem ao treinador, nem para quem pode tudo ou na prévia', () => {
+    for (const rascunhos of [false, true]) {
+      const vistas = ids(visiveisPara(NOVIDADES_FICTICIAS, todos, rascunhos));
+      expect(vistas).not.toContain('nov-teste-interna');
+      expect(vistas).not.toContain('nov-teste-do-aluno');
+    }
+  });
+});
+
+describe('semana e detalhe do sino', () => {
+  it('`?semana=` vale para qualquer dia da semana; o que não é data não filtra', () => {
+    expect(semanaDoEndereco('2026-12-14')).toBe('2026-12-14');
+    expect(semanaDoEndereco('2026-12-20')).toBe('2026-12-14');
+    for (const ruim of [undefined, '', 'x', '2026-13-40', ['2026-12-14']]) expect(semanaDoEndereco(ruim)).toBeNull();
+    expect(textoDaSemana('2026-12-14')).toBe('14 a 20/12');
+    expect(textoDaSemana('2026-11-30')).toBe('30/11 a 06/12');
+  });
+
+  it('a semana filtra a página de segunda a domingo e conta como filtro', () => {
+    const lista = visiveisPara(NOVIDADES_FICTICIAS, todos, false);
+    const daSemana = { ...SEM_FILTRO, semana: '2026-11-30' };
+    expect(ids(filtrar(lista, daSemana, '')).filter((id) => !id.includes('volume'))).toEqual(['nov-teste-financeiro-pix', 'nov-teste-treino-rapido']);
+    expect(filtroAtivo(daSemana)).toBe(true);
+  });
+
+  it('a frase do detalhe não repete o que o corpo já diz', () => {
+    const resumo = 'Marque o horário em dois toques. O aluno recebe o aviso.';
+    expect(fraseDoDetalhe({ resumo, corpo: '' })).toBe(resumo);
+    expect(fraseDoDetalhe({ resumo, corpo: '- Um\n- Dois' })).toBe('Marque o horário em dois toques.');
+    expect(fraseDoDetalhe({ resumo, corpo: '## Como usar\n\nTexto.' })).toBe('Marque o horário em dois toques.');
+    expect(fraseDoDetalhe({ resumo, corpo: 'Um parágrafo.\n\n- Um' })).toBeNull();
   });
 });
 
@@ -114,7 +147,8 @@ describe('linha do tempo e filtros laterais', () => {
     expect(filtrar(lista, so, '', null)).toHaveLength(lista.length);
     expect(filtroAtivo(SEM_FILTRO)).toBe(false);
     expect(filtroAtivo(so)).toBe(true);
-    expect(chipsDoFiltro({ tipo: 'melhoria', area: 'Treino', soNaoVistas: true }).map((c) => c.texto)).toEqual(['Tipo: Melhoria', 'Área: Treino', 'Só não vistas']);
+    expect(chipsDoFiltro({ tipo: 'melhoria', area: 'Treino', semana: '2026-12-14', soNaoVistas: true }).map((c) => c.texto))
+      .toEqual(['Semana: 14 a 20/12', 'Tipo: Melhoria', 'Área: Treino', 'Só não vistas']);
   });
 
   it('a contagem de cada opção respeita a busca e os outros filtros, não o próprio grupo', () => {

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { adiarNovidades, estadoDasNovidades, marcarNovidadesVistas } from '../api/rotas';
+import { adiarNovidades, desmarcarNovidadesVistas, estadoDasNovidades, marcarNovidadesVistas } from '../api/rotas';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useCarregar } from '../ui/useCarregar';
 import { TODAS_AS_NOVIDADES } from './fonte';
@@ -15,11 +15,13 @@ export interface NovidadesDoPainel {
   naoVistas: Novidade[];
   /** Otimista: some da contagem na hora e vai ao servidor em lote, com uma pequena espera. */
   marcarVistas: (ids: readonly string[]) => void;
+  /** "Marcar como não lida" (o sino): otimista; se o servidor recusar, volta a vista e a promessa falha (quem chamou avisa). */
+  desmarcarVistas: (ids: readonly string[]) => Promise<void>;
   /** "Ver amanhã": fecha a janela de hoje, mesmo se a chamada falhar (vale nesta sessão). */
   adiar: () => void;
 }
 
-const VAZIO: NovidadesDoPainel = { lista: [], estado: null, naoVistas: [], marcarVistas: () => undefined, adiar: () => undefined };
+const VAZIO: NovidadesDoPainel = { lista: [], estado: null, naoVistas: [], marcarVistas: () => undefined, desmarcarVistas: async () => undefined, adiar: () => undefined };
 const Contexto = createContext<NovidadesDoPainel>(VAZIO);
 export const useNovidades = () => useContext(Contexto);
 export const ProvedorDeNovidades = ({ valor, children }: { valor: NovidadesDoPainel; children: ReactNode }) =>
@@ -95,11 +97,25 @@ export function useNovidadesDoPainel(): NovidadesDoPainel {
     if (relogio.current === null) relogio.current = setTimeout(() => { void enviar(); }, ESPERA_DO_LOTE);
   }, [dono, estado, doDono.vistas, enviar]);
 
+  const desmarcarVistas = useCallback(async (ids: readonly string[]) => {
+    if (!dono || !remoto) return;
+    const fora = new Set(ids);
+    for (const id of ids) pendentes.current.delete(id);
+    setLocal((atual) => (atual.dono === dono ? { ...atual, vistas: new Set([...atual.vistas].filter((id) => !fora.has(id))) } : atual));
+    definir({ ...remoto, vistas: remoto.vistas.filter((id) => !fora.has(id)) });
+    try {
+      definir(await desmarcarNovidadesVistas([...ids]));
+    } catch (e) {
+      setLocal((atual) => ({ ...(atual.dono === dono ? atual : { dono, adiado: false }), vistas: new Set([...(atual.dono === dono ? atual.vistas : []), ...ids]) }));
+      throw e;
+    }
+  }, [dono, remoto, definir]);
+
   const adiar = useCallback(() => {
     if (!dono) return;
     setLocal((atual) => ({ ...(atual.dono === dono ? atual : { dono, vistas: new Set<string>() }), adiado: true }));
     adiarNovidades().then(definir, () => undefined);
   }, [dono, definir]);
 
-  return { lista, estado, naoVistas: naoVistas(lista, estado), marcarVistas, adiar };
+  return { lista, estado, naoVistas: naoVistas(lista, estado), marcarVistas, desmarcarVistas, adiar };
 }

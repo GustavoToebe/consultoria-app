@@ -148,6 +148,16 @@ export const ROTAS_A: RotaDoPainel[] = [
   // filtros | feed em grade | resumo, desde 14/12 sem exceção. A lista com uma já vista, um item aberto (vídeo) e a janela de entrada.
   { arquivo: 'treinador/novidades', nome: 'Novidades', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta' },
   { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios' },
+  // Aberta pela linha "Novidades da semana" do sino, e o painel do sino aberto na aba dela (22/12).
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Uma semana', eu, caminho: '/treinador/novidades?semana=2026-11-30', api: NOVIDADES_ADIADAS, pronta: 'Editor de treino fictício mais rápido' },
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Painel do sino', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS,
+    pronta: 'Correção fictícia na dieta',
+    depoisDeAbrir: async (page) => {
+      await page.getByRole('button', { name: /^Notificações/ }).first().click();
+      const sino = page.getByRole('dialog', { name: 'Notificações' });
+      await sino.getByRole('tab', { name: /^Novidades/ }).click();
+      await sino.getByRole('button', { name: /^Novidades da semana/ }).first().waitFor();
+    } },
   { arquivo: 'treinador/ajuda', nome: 'Novidades · Janela de entrada', eu, caminho: '/treinador/ajuda', api: { 'GET /novidades/estado': { corpo: { vistas: [], adiadoHoje: false } } },
     pronta: (page) => page.getByRole('dialog', { name: 'O que há de novo' }).getByText('Agenda fictícia com lembretes') },
   { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/,
