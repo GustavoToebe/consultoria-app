@@ -284,21 +284,24 @@ const cartaoCom = (page: Page, titulo: string) =>
 
 /** A moldura do celular termina no fim do conteúdo dela e o cartão, no fim das notas (22/12: altura pelo conteúdo, sem vazio antes da última linha). */
 async function molduraSemVazio(page: Page) {
-  const desenho = page.getByRole('img', { name: /^Prévia, / });
-  const moldura = await caixa(desenho.locator('xpath=..'));
-  const tela = await caixa(page.getByTestId('tela-da-previa'));
-  // A borda e nada mais entre o fim do conteúdo e o fim da moldura.
-  expect(moldura.y + moldura.height - (tela.y + tela.height)).toBeLessThanOrEqual(4);
-  // O "Como funciona" da InfinitePay repete a frase: a da prévia é a do cartão "O que o aluno vê".
-  const previa = cartaoCom(page, 'O que o aluno vê');
-  const nota = await caixa(previa.getByText('O app não recebe nem guarda dinheiro.', { exact: true }));
-  const cartao = await caixa(previa);
-  // As notas são uma lista só, sem buraco entre elas nem antes da última.
-  const notas = await Promise.all((await previa.getByRole('listitem').all()).map(caixa));
-  expect(notas.length).toBeGreaterThanOrEqual(2);
-  for (let i = 1; i < notas.length; i++) expect(notas[i].y - (notas[i - 1].y + notas[i - 1].height)).toBeLessThanOrEqual(16);
-  expect(nota.y).toBeGreaterThan(moldura.y + moldura.height);
-  expect(cartao.y + cartao.height - (nota.y + nota.height)).toBeLessThanOrEqual(32);
+  // A prévia e os cartões ainda assentam quando o resto chega: mede tudo de novo até parar.
+  await expect(async () => {
+    const desenho = page.getByRole('img', { name: /^Prévia, / });
+    const moldura = await caixa(desenho.locator('xpath=..'));
+    const tela = await caixa(page.getByTestId('tela-da-previa'));
+    // A borda e nada mais entre o fim do conteúdo e o fim da moldura.
+    expect(moldura.y + moldura.height - (tela.y + tela.height)).toBeLessThanOrEqual(4);
+    // O "Como funciona" da InfinitePay repete a frase: a da prévia é a do cartão "O que o aluno vê".
+    const previa = cartaoCom(page, 'O que o aluno vê');
+    const nota = await caixa(previa.getByText('O app não recebe nem guarda dinheiro.', { exact: true }));
+    const cartao = await caixa(previa);
+    // As notas são uma lista só, sem buraco entre elas nem antes da última.
+    const notas = await Promise.all((await previa.getByRole('listitem').all()).map(caixa));
+    expect(notas.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < notas.length; i++) expect(notas[i].y - (notas[i - 1].y + notas[i - 1].height)).toBeLessThanOrEqual(16);
+    expect(nota.y).toBeGreaterThan(moldura.y + moldura.height);
+    expect(cartao.y + cartao.height - (nota.y + nota.height)).toBeLessThanOrEqual(32);
+  }).toPass({ timeout: 10_000 });
 }
 
 for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as const) for (const [largura, altura] of LARGURAS_DA_REVISAO) {
