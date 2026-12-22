@@ -38,6 +38,8 @@ import { ProvedorDoSino } from '../../notificacoes/ProvedorDoSino';
 import { useSinoDoPainel } from '../../notificacoes/sino';
 import { SinoDoCabecalho } from '../../notificacoes/BotaoDoSino';
 import { ContextoDoTopo } from '../../ui/Cabecalho';
+import { BotaoDoAgente } from '../../treinador/agente/BotaoDoAgente';
+import { AoLadoDoAgente, ProvedorDoAgente } from '../../treinador/agente/ProvedorDoAgente';
 
 /**
  * Só aparecem no menu as telas que já existem (nada de recurso fingido). Menu = trabalho do dia a dia, cada coisa num lugar só
@@ -76,8 +78,8 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
  * em "Sem acesso". Só essa rota; as outras seguem na guarda. Sem tela nenhuma, fica o aviso (não há laço: o destino nunca é o Início).
  */
 const web = Platform.OS === 'web';
-/** O sino no canto de cima à direita de todo `Cabecalho` do treinador (N4, 21/12; a ficha o põe no `CabecalhoDaFicha`). */
-const SINO = <SinoDoCabecalho />;
+/** O assistente (só com a chave e a permissão) e o sino no canto de cima à direita de todo `Cabecalho` do treinador (N4, 21/12; a ficha os põe no `CabecalhoDaFicha`). */
+const TOPO = <View style={{ flexDirection: 'row' }}><BotaoDoAgente /><SinoDoCabecalho /></View>;
 
 function SemInicio() {
   const {pode,funcionalidadesDoPlano,pagamentosHabilitados,vitrineHabilitada,perfilEquipe,soAlunosProprios}=useSessao();const caminho=usePathname();
@@ -167,7 +169,7 @@ function LayoutComMenu() {
       <SincronizarPushDoTreinador />
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte && !dadosCobrancaPendentes ? GUIAS.treinador.passeio : []}>
         <ProvedorDeNovidades valor={novidades}>
-        <ProvedorDoSino valor={sino}><ContextoDoTopo.Provider value={SINO}>
+        <ProvedorDoSino valor={sino}><ProvedorDoAgente><ContextoDoTopo.Provider value={TOPO}>
         {dadosCobrancaPendentes ? <ModalDadosCobrancaPendentes /> : <JanelaDeNovidades key={usuario?.id ?? ''} />}
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
@@ -178,12 +180,12 @@ function LayoutComMenu() {
         <View style={{ flex: 1 }}>
         {/* "Instalar o app" fixo no rodapé, acima da conta (só aparece com como instalar neste navegador). */}
         <Navegacao rodape={<TarjaDoTeste />} rodapeLateral={<TarjaDoTeste lateral />} busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario atalhos={atalhosDaConta} /></> : undefined}
-          itens={itensDoMenu.filter(i=>!atalhosDaConta.includes(i))} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao></ProvedorDoTutorial>} />
+          itens={itensDoMenu.filter(i=>!atalhosDaConta.includes(i))} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><AoLadoDoAgente><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></AoLadoDoAgente></GuardaDePermissao></ProvedorDoTutorial>} />
         </View>
         </View>
         </ProvedorDaBuscaGlobal>
         </ProvedorDaUnidadeDeCarga>
-        </ContextoDoTopo.Provider></ProvedorDoSino>
+        </ContextoDoTopo.Provider></ProvedorDoAgente></ProvedorDoSino>
         </ProvedorDeNovidades>
       </ProvedorDoPasseio>
     </GuardaDeSaida></GuardaDePapel></Navigator>
