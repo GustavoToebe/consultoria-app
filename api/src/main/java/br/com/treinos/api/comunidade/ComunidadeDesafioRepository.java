@@ -20,6 +20,10 @@ public interface ComunidadeDesafioRepository extends JpaRepository<ComunidadeDes
     @Query("select d from ComunidadeDesafio d where d.id = :id")
     Optional<ComunidadeDesafio> travar(UUID id);
 
+    /** Só a coluna, sem carregar a entidade (que precisa vir fresca do {@link #travar}); vazio se é de todos. */
+    @Query("select d.podId from ComunidadeDesafio d where d.id = :id")
+    Optional<UUID> podDoDesafio(UUID id);
+
     /** Publicados, ainda não congelados, cujo último dia já passou (a tolerância é conferida depois). */
     @Query("select d.id from ComunidadeDesafio d where d.publicadoEm is not null and d.canceladoEm is null "
             + "and d.encerradoEm is null and d.fim < :hoje")

@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.comunidade.ComunidadeDesafio.Situacao;
@@ -42,8 +43,9 @@ import java.util.stream.Collectors;
  * Desafios da comunidade: adesão voluntária, um ponto por treino concluído (dia e sessão; sem descartados nem só-guia) feito no
  * período e a partir do dia da adesão, empate na mesma colocação e 48 h de tolerância para sincronizar. Até congelar, o placar é
  * calculado a cada leitura; depois vale o gravado. Só a equipe e quem aderiu veem nomes, e o aluno vê o colega pelo nome que a
- * Comunidade já mostra ({@link NomeExibido}); nada de carga, peso ou outro dado. O prêmio é só texto. Título, prêmio e nomes nunca
- * vão a log, auditoria nem notificação.
+ * Comunidade já mostra ({@link NomeExibido}); o membro da equipe travado nos próprios alunos ({@link AlunosDoEscopo}) vê os demais
+ * do mesmo jeito. Nada de carga, peso ou outro dado. O prêmio é só texto. Título, prêmio e nomes nunca vão a log, auditoria nem
+ * notificação.
  */
 @Service
 @Transactional
@@ -66,11 +68,12 @@ public class DesafiosService {
     private final UsuarioRepository usuarios;
     private final NotificacaoService notificacoes;
     private final Auditoria auditoria;
+    private final AlunosDoEscopo escopo;
 
     public DesafiosService(ComunidadeDesafioRepository desafios, ComunidadeDesafioParticipanteRepository participantes,
                            AlunoRepository alunos, ComunidadePodRepository pods, SessaoConcluidaRepository sessoes,
                            ComunidadeMuralPostRepository posts, UsuarioRepository usuarios, NotificacaoService notificacoes,
-                           Auditoria auditoria) {
+                           Auditoria auditoria, AlunosDoEscopo escopo) {
         this.desafios = desafios;
         this.participantes = participantes;
         this.alunos = alunos;
@@ -80,11 +83,12 @@ public class DesafiosService {
         this.usuarios = usuarios;
         this.notificacoes = notificacoes;
         this.auditoria = auditoria;
+        this.escopo = escopo;
     }
 
     // ---- Leitura ----
 
-    /** Todos os desafios, com o placar e o nome completo (a equipe). */
+    /** Todos os desafios, com o placar (a equipe: nome completo de quem ela alcança). */
     // shortcut: a lista traz todos os desafios com o placar; paginar (ou rota de detalhe) quando uma consultoria passar de dezenas.
     @Transactional(readOnly = true)
     public List<DesafioResponse> listar() {
@@ -126,6 +130,7 @@ public class DesafiosService {
 
     /** Congela critério, datas e prêmio, chama a turma no mural e avisa no sino quem pode participar. */
     public DesafioResponse publicar(UUID id, UsuarioAutenticado eu) {
+        travarPod(id);
         ComunidadeDesafio d = rascunho(id);
         if (d.getFim().isBefore(hoje())) {
             throw invalido(List.of(new ApiError.FieldError("fim", "O término já passou.")));
@@ -201,29 +206,32 @@ public class DesafiosService {
 
     // ---- Apuração ----
 
+    /** Os desafios da consultoria do contexto que passaram do último dia e seguem abertos. */
+    @Transactional(readOnly = true)
+    public List<UUID> terminados(Instant agora) {
+        return desafios.terminados(LocalDate.ofInstant(agora, Fuso.BRASILIA));
+    }
+
     /**
-     * Congela os desafios da consultoria do contexto cuja tolerância acabou: grava treinos e posição de quem ainda está na turma,
-     * avisa no mural e no sino de quem participou. A trava da linha faz a segunda instância ver o desafio já encerrado.
+     * Congela um desafio cuja tolerância acabou: grava treinos e posição de quem ainda está na turma, avisa no mural e no sino de
+     * quem participou. Uma transação por desafio; a trava da linha faz a segunda instância ver o desafio já encerrado.
      */
-    public int encerrarVencidos(Instant agora) {
-        int feitos = 0;
-        for (UUID id : desafios.terminados(LocalDate.ofInstant(agora, Fuso.BRASILIA))) {
-            ComunidadeDesafio d = travar(id);
-            if (d.getEncerradoEm() != null || d.getCanceladoEm() != null || agora.isBefore(d.sincronizaAte())) {
-                continue;
-            }
-            List<ComunidadeDesafioParticipante> todos = participantes.findByDesafioIdIn(List.of(id));
-            Map<UUID, Aluno> porId = alunosDe(todos);
-            List<ComunidadeDesafioParticipante> elegiveis = todos.stream().filter(p -> elegivel(d, porId.get(p.getAlunoId()))).toList();
-            Map<UUID, Integer> pontos = contar(d, elegiveis);
-            elegiveis.forEach(p -> p.congelar(pontos.get(p.getAlunoId()), posicao(pontos, p.getAlunoId())));
-            d.encerrar(agora);
-            chamarNoMural(d, "O desafio " + d.getTitulo() + " terminou. O resultado está na aba Desafios.");
-            elegiveis.forEach(p -> notificacoes.registrarParaAluno(d.getConsultoriaId(), p.getAlunoId(), "DESAFIO_RESULTADO",
-                    "Desafio encerrado", "O resultado está na Comunidade.", DESTINO_DO_ALUNO, id.toString()));
-            feitos++;
+    public boolean encerrar(UUID id, Instant agora) {
+        travarPod(id);
+        ComunidadeDesafio d = travar(id);
+        if (d.getEncerradoEm() != null || d.getCanceladoEm() != null || agora.isBefore(d.sincronizaAte())) {
+            return false;
         }
-        return feitos;
+        List<ComunidadeDesafioParticipante> todos = participantes.findByDesafioIdIn(List.of(id));
+        Map<UUID, Aluno> porId = alunosDe(todos);
+        List<ComunidadeDesafioParticipante> elegiveis = todos.stream().filter(p -> elegivel(d, porId.get(p.getAlunoId()))).toList();
+        Map<UUID, Integer> pontos = contar(d, elegiveis);
+        elegiveis.forEach(p -> p.congelar(pontos.get(p.getAlunoId()), posicao(pontos, p.getAlunoId())));
+        d.encerrar(agora);
+        chamarNoMural(d, "O desafio " + d.getTitulo() + " terminou. O resultado está na aba Desafios.");
+        elegiveis.forEach(p -> notificacoes.registrarParaAluno(d.getConsultoriaId(), p.getAlunoId(), "DESAFIO_RESULTADO",
+                "Desafio encerrado", "O resultado está na Comunidade.", DESTINO_DO_ALUNO, id.toString()));
+        return true;
     }
 
     /** Exportação do aluno (LGPD): os desafios a que ele aderiu; nada de colega. */
@@ -241,7 +249,7 @@ public class DesafiosService {
         return montar(List.of(d), null).getFirst();
     }
 
-    /** {@code alunoId} nulo = visão da equipe (todos os nomes, completos). */
+    /** {@code alunoId} nulo = visão da equipe (todos os nomes; completos só os de quem ela alcança). */
     private List<DesafioResponse> montar(List<ComunidadeDesafio> lista, UUID alunoId) {
         if (lista.isEmpty()) {
             return List.of();
@@ -250,6 +258,7 @@ public class DesafiosService {
                 .findByDesafioIdIn(lista.stream().map(ComunidadeDesafio::getId).toList()).stream()
                 .collect(Collectors.groupingBy(ComunidadeDesafioParticipante::getDesafioId));
         Map<UUID, Aluno> porId = alunosDe(porDesafio.values().stream().flatMap(List::stream).toList());
+        Set<UUID> nomeCompleto = alunoId == null ? escopo.alcancaveis(porId.keySet()) : Set.of();
         Map<UUID, String> grupos = pods.findAllById(lista.stream().map(ComunidadeDesafio::getPodId).filter(Objects::nonNull).toList())
                 .stream().collect(Collectors.toMap(ComunidadePod::getId, ComunidadePod::getNome));
         LocalDate hoje = hoje();
@@ -264,18 +273,18 @@ public class DesafiosService {
             return new DesafioResponse(d.getId(), d.getTitulo(), d.getDescricao(), d.getPremio(), d.getEmpate(), d.getInicio(),
                     d.getFim(), d.sincronizaAte(), d.getPodId(), d.getPodId() == null ? null : grupos.get(d.getPodId()),
                     situacao.name(), contados.size(), participando,
-                    comPlacar ? placar(d, contados, porId, alunoId) : List.of(), d.getPremioEntregueEm(), d.getRevisao());
+                    comPlacar ? placar(d, contados, porId, alunoId, nomeCompleto) : List.of(), d.getPremioEntregueEm(), d.getRevisao());
         }).toList();
     }
 
     private List<Colocado> placar(ComunidadeDesafio d, List<ComunidadeDesafioParticipante> contados, Map<UUID, Aluno> porId,
-                                  UUID alunoId) {
+                                  UUID alunoId, Set<UUID> nomeCompleto) {
         boolean congelado = d.getEncerradoEm() != null;
         Map<UUID, Integer> pontos = congelado ? Map.of() : contar(d, contados);
         return contados.stream()
                 .map(p -> new Colocado(
                         congelado ? p.getPosicao() : posicao(pontos, p.getAlunoId()),
-                        nome(porId.get(p.getAlunoId()), alunoId != null),
+                        nome(porId.get(p.getAlunoId()), !nomeCompleto.contains(p.getAlunoId())),
                         congelado ? p.getTreinos() : pontos.get(p.getAlunoId()),
                         p.getAlunoId().equals(alunoId)))
                 // Pelo nome já exibido: ordenar pelo completo revelaria a ordem dos sobrenomes.
@@ -293,7 +302,8 @@ public class DesafiosService {
         if (!quem.isEmpty()) {
             Instant limite = d.sincronizaAte();
             for (SessaoConcluida s : sessoes.concluidasDosAlunos(feitos.keySet(), d.getInicio(), d.getFim())) {
-                if (s.getCriadoEm().isBefore(limite) && !s.getData().isBefore(adesao.get(s.getAlunoId()))) {
+                // atualizado_em = quando o servidor recebeu a conclusão (ou a última edição dela); ver ApuracaoDosDesafios.
+                if (s.getAtualizadoEm().isBefore(limite) && !s.getData().isBefore(adesao.get(s.getAlunoId()))) {
                     feitos.get(s.getAlunoId()).add(s.getData() + " " + s.getSessaoUid());
                 }
             }
@@ -339,6 +349,14 @@ public class DesafiosService {
             throw new NaoEncontradoException("Desafio não encontrado.");
         }
         return d;
+    }
+
+    /**
+     * Pod antes do desafio, a mesma ordem de {@link PodsService#excluir} (que trava o pod e apaga o desafio em cascata): publicar e
+     * encerrar escrevem no mural do pod, e na ordem inversa as duas transações se travariam.
+     */
+    private void travarPod(UUID desafioId) {
+        desafios.podDoDesafio(desafioId).ifPresent(pods::travar);
     }
 
     private ComunidadeDesafio travar(UUID id) {

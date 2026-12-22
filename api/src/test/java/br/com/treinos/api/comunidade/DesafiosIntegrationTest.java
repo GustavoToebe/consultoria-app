@@ -92,9 +92,9 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
     private UUID sessao(int i, LocalDate data, boolean concluida, boolean soGuia, Instant recebidaEm) {
         UUID uid = UUID.randomUUID();
         jdbc.update("insert into sessao_concluida(id,consultoria_id,aluno_id,plano_versao_id,sessao_uid,data,concluida,resultado,"
-                + "so_guia,alterado_no_aparelho_em,criado_em) select ?, consultoria_id, id, ?::uuid, ?, ?, ?, ?::varchar, ?, now(), ? "
-                + "from aluno where id = ?", UUID.randomUUID(), versao, uid, data, concluida, concluida ? "COMPLETA" : null, soGuia,
-                Timestamp.from(recebidaEm), alunos.get(i));
+                + "so_guia,alterado_no_aparelho_em,criado_em,atualizado_em) select ?, consultoria_id, id, ?::uuid, ?, ?, ?, ?::varchar, ?, "
+                + "now(), ?, ? from aluno where id = ?", UUID.randomUUID(), versao, uid, data, concluida, concluida ? "COMPLETA" : null,
+                soGuia, Timestamp.from(recebidaEm), Timestamp.from(recebidaEm), alunos.get(i));
         return uid;
     }
 
@@ -200,6 +200,10 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         Instant prazo = hoje.atStartOfDay(Fuso.BRASILIA).toInstant().plus(48, ChronoUnit.HOURS);
         sessao(0, hoje.minusDays(1), true, false, Instant.now());
         sessao(1, hoje.minusDays(1), true, false, prazo.plusSeconds(3600));
+        // Enviado a tempo como não concluído e concluído depois do prazo: também não conta.
+        UUID tardia = sessao(1, hoje.minusDays(3), false, false, Instant.now());
+        jdbc.update("update sessao_concluida set concluida = true, resultado = 'COMPLETA', atualizado_em = ? where sessao_uid = ?",
+                Timestamp.from(prazo.plusSeconds(3600)), tardia);
         JsonNode provisorio = equipe(id);
         assertThat(provisorio.get("situacao").asString()).isEqualTo("PROVISORIO");
         assertThat(Instant.parse(provisorio.get("sincronizaAte").asString())).isEqualTo(prazo);
@@ -274,6 +278,49 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         api.post(EQUIPE + "/" + id + "/cancelar", outra, Map.of(), 404);
         UUID deFora = api.criarAluno(outra, "Outro Fictício");
         api.put(ALUNO + "/" + id + "/participacao", api.convidarEEntrar(outra, deFora), Map.of(), 404);
+    }
+
+    @Test
+    void membroTravadoVeOsAlunosDeOutroPeloNomeQueOsColegasVeem() throws Exception {
+        String id = publicado(null);
+        aderir(0, id, hoje);
+        aderir(1, id, hoje);
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Travado " + UUID.randomUUID(),
+                "permissoes", Set.of("TREINO_LER", "COMUNIDADE_MODERAR"), "soAlunosProprios", true), 200).get("id").asString();
+        String email = ApiDeTeste.emailUnico("travado");
+        JsonNode convite = api.post("/usuarios/convites", admin,
+                Map.of("nome", "Membro fictício", "email", email, "perfilId", perfil), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        jdbc.update("update aluno set responsavel_id = (select id from usuario where email = ?) where id = ?", email, alunos.getFirst());
+
+        assertThat(placar(doDesafio(api.get(EQUIPE, travado, 200), id))).containsExactly("1 Ana Alfa Fictício 0", "1 Bia 0");
+        assertThat(placar(equipe(id))).containsExactly("1 Ana Alfa Fictício 0", "1 Bia Beta Fictício 0");
+        assertThat(placar(api.post(EQUIPE + "/" + id + "/cancelar", travado, Map.of(), 200))).isEmpty();
+        String outro = publicado(null);
+        aderir(1, outro, hoje);
+        jdbc.update("update comunidade_desafio set fim = ?, inicio = ? where id = ?::uuid", hoje.minusDays(5), hoje.minusDays(10), outro);
+        apuracao.apurar(Instant.now());
+        // Detalhe devolvido por uma ação, já congelado: o mesmo recorte.
+        assertThat(placar(api.post(EQUIPE + "/" + outro + "/premio-entregue", travado, Map.of(), 200))).containsExactly("1 Bia 0");
+    }
+
+    @Test
+    void falhaAoFecharUmDesafioNaoDesfazOsOutros() throws Exception {
+        String quebrado = publicado(null);
+        String bom = publicado(null);
+        jdbc.update("update comunidade_desafio set fim = ?, inicio = ? where id in (?::uuid, ?::uuid)", hoje.minusDays(5),
+                hoje.minusDays(10), quebrado, bom);
+        jdbc.execute("create function falhar_no_teste() returns trigger language plpgsql as $$ begin raise exception 'teste'; end $$");
+        try {
+            jdbc.execute("create trigger falhar_no_teste before update on comunidade_desafio for each row when (old.id = '" + quebrado
+                    + "') execute function falhar_no_teste()");
+            apuracao.apurar(Instant.now());
+            assertThat(equipe(bom).get("situacao").asString()).isEqualTo("ENCERRADO");
+            assertThat(equipe(quebrado).get("situacao").asString()).isEqualTo("PROVISORIO");
+        } finally {
+            jdbc.execute("drop function falhar_no_teste() cascade");
+        }
     }
 
     @Test

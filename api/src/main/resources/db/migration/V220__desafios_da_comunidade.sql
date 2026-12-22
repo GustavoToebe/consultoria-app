@@ -1,4 +1,4 @@
--- Desafios da comunidade (passo 4 de docs/planos/registro-e-acompanhamento-21-12.md). NÚMERO PROVISÓRIO: renumerar no merge.
+-- Desafios da comunidade (passo 4 de docs/planos/registro-e-acompanhamento-21-12.md).
 -- Só aditiva (blue-green): tabela nova, índice nela e as FKs num ALTER só, no fim (os participantes vêm na V221).
 -- O desafio é um rascunho até publicado_em; depois de publicado, critério (treinos concluídos), datas e prêmio não mudam.
 -- encerrado_em = resultado congelado (48 h depois do fim, horário de Brasília). Prêmio é só texto: nada de dinheiro nem cobrança.

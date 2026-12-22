@@ -1,4 +1,4 @@
--- Adesão voluntária ao desafio (V220). NÚMERO PROVISÓRIO. treinos e posicao ficam nulos até o resultado ser congelado; antes disso
+-- Adesão voluntária ao desafio (V220). treinos e posicao ficam nulos até o resultado ser congelado; antes disso
 -- o placar é calculado das sessões concluídas (um treino por dia e sessão: não existe linha por sessão para duplicar).
 CREATE TABLE comunidade_desafio_participante (
     id             uuid        PRIMARY KEY,
