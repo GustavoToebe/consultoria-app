@@ -836,6 +836,34 @@ export function dias(valor: number | null | undefined): string {
 }
 
 /** Períodos prontos dos indicadores, em datas de Brasília. */
+/** Tempo até o 1º contato (horas): minutos abaixo de 1 h, horas até 48 h, dias depois disso; nulo = "—". */
+export function tempoAteContato(horas: number | null | undefined): string {
+  if (horas === null || horas === undefined || !Number.isFinite(horas)) return SEM_DADO;
+  // A API arredonda a 0,1 h (6 min): zero é "menos que isso", não "na hora".
+  if (horas < 0.1) return '< 6 min';
+  if (horas < 1) return `${Math.round(horas * 60)} min`;
+  if (horas > 48) return dias(horas / 24);
+  return `${String(Math.round(horas * 10) / 10).replace('.', ',')} h`;
+}
+
+/** Funil das entradas: a situação atual de cada uma, com a parte sobre o total. */
+export function linhasDoFunil(ind: Pick<IndicadoresInscricoes, 'funil' | 'entradas'>) {
+  const f = ind.funil;
+  const linhas: [SituacaoInscricao, number][] = [['NOVA', f.novas], ['EM_CONTATO', f.emContato], ['EM_NEGOCIACAO', f.emNegociacao],
+    ['ACEITA', f.aceitas], ['RECUSADA', f.recusadas], ['DESISTIU', f.desistencias]];
+  return linhas.map(([situacao, quantidade]) => ({
+    situacao, rotulo: seloDaSituacao(situacao).texto, quantidade, parte: porcentagem(ind.entradas > 0 ? quantidade / ind.entradas : null),
+  }));
+}
+
+/** Link público × cadastro manual: os dois sempre aparecem (zero é zero), a conversão é "—" sem entradas. */
+export function linhasPorCadastro(ind: Pick<IndicadoresInscricoes, 'porOrigemCadastro'>) {
+  return ([['LINK_PUBLICO', 'Link público'], ['MANUAL', 'Cadastro manual']] as const).map(([origem, rotulo]) => {
+    const { entradas = 0, aceites = 0 } = ind.porOrigemCadastro.find((l) => l.origemCadastro === origem) ?? {};
+    return { rotulo, entradas, aceites, conversao: porcentagem(entradas > 0 ? aceites / entradas : null) };
+  });
+}
+
 export type PeriodoDosIndicadores = '30' | '90' | 'ano';
 export const PERIODOS_DOS_INDICADORES: { valor: PeriodoDosIndicadores; rotulo: string }[] = [
   { valor: '30', rotulo: 'Últimos 30 dias' },

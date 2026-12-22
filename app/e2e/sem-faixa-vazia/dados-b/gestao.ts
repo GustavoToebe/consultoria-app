@@ -7,7 +7,7 @@ import { CATALOGO_DE_EXEMPLO } from '../../../src/dominio/catalogoDePermissoes.e
 import type { ModeloWhatsApp } from '../../../src/servicos/whatsapp';
 import { json, TREINADOR, type RespostasApi } from '../../api-falsa';
 import { pngDeCor } from '../../imagens-falsas';
-import { contagensFalsas, detalheCheio, resumoFalso, rotasDaTela } from '../../inscricoes-falsas';
+import { SEM_COMERCIAIS, contagensFalsas, detalheCheio, resumoFalso, rotasDaTela } from '../../inscricoes-falsas';
 
 /** Interessados, Vitrine, WhatsApp, Equipe, Auditoria, Contratos, Layouts e Documentos do grupo B. Só dados fictícios. */
 const dois = (n: number) => String(n).padStart(2, '0');
@@ -22,6 +22,7 @@ const INSCRICOES: InscricaoResumo[] = Array.from({ length: 28 }, (_, i) => resum
 }));
 const INDICADORES: IndicadoresInscricoes = {
   de: '2026-09-20', ate: '2026-10-19', entradas: 42, pessoas: 39, aceites: 9, recusadas: 5, desistencias: 3, reaberturas: 2,
+  ...SEM_COMERCIAIS,
   aceitesDasEntradas: 7, conversao: 7 / 42, diasAteAceite: { mediana: 4, media: 5.5 },
   porMotivo: [{ motivo: 'PRECO', quantidade: 4 }, { motivo: 'SEM_RETORNO', quantidade: 3 }],
   porOrigem: [{ origem: 'INSTAGRAM', entradas: 25, aceites: 5 }, { origem: 'INDICACAO', entradas: 17, aceites: 4 }],
