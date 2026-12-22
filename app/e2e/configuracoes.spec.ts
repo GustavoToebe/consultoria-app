@@ -502,7 +502,10 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
  */
 async function blocoDoItem(page: Page) {
   return h1(page).evaluate((titulo) => {
+    // Desde 21/12 o sino ocupa uma coluna do cabeçalho: parte do nó que tem o título e o sino (a borda direita do bloco é a
+    // dele), e não da coluna do título.
     let b = titulo as HTMLElement;
+    while (b.parentElement && !b.querySelector('[aria-label="Notificações"], [aria-label*="não lida"]')) b = b.parentElement;
     while (b.parentElement && (b.getBoundingClientRect().width < 900 || b.parentElement.getBoundingClientRect().width - b.getBoundingClientRect().width < 4)) b = b.parentElement;
     const r = b.getBoundingClientRect();
     let coluna = document.querySelector('nav[aria-label="Configurações"], [role="navigation"][aria-label="Configurações"]') as HTMLElement;
@@ -566,7 +569,10 @@ for (const larguraConteudo of ['AUTOMATICA', 'LIMITADA'] as const) {
 async function colunasDaMarca(page: Page) {
   const caixa = async (id: string) => (await page.getByTestId(id).boundingBox())!;
   const bloco = await h1(page).evaluate((titulo) => {
+    // Desde 21/12 o sino ocupa uma coluna do cabeçalho: parte do nó que tem o título e o sino (a borda direita do bloco é a
+    // dele), e não da coluna do título.
     let b = titulo as HTMLElement;
+    while (b.parentElement && !b.querySelector('[aria-label="Notificações"], [aria-label*="não lida"]')) b = b.parentElement;
     while (b.parentElement && (b.getBoundingClientRect().width < 900 || b.parentElement.getBoundingClientRect().width - b.getBoundingClientRect().width < 4)) b = b.parentElement;
     const r = b.getBoundingClientRect();
     return { x: r.left, direita: r.right };

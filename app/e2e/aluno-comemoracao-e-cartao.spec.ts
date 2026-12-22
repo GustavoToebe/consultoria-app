@@ -484,17 +484,19 @@ test.describe('celular: grades de botões (21/12)', () => {
       const api = await abrir(page, { compartilha: true });
       // Ordem: prévia → Layout → Formato → foto → Stories → grade → privacidade.
       const y = async (nome: string) => (await caixaDe(page, nome)).y;
-      // A prévia nasce com 300 e encolhe ao medir a tela: só vale medir depois.
-      await expect.poll(async () => (await cartao(page).boundingBox())!.width).toBeLessThan(300);
-      const formato = (await page.getByRole('radio', { name: 'Stories 9:16' }).boundingBox())!.y;
-      const previa = (await cartao(page).boundingBox())!;
-      const classico = (await page.getByRole('radio', { name: 'Clássico', exact: true }).boundingBox())!;
-      expect(previa.y + previa.height).toBeLessThan(classico.y);
-      expect(classico.y).toBeLessThan(formato);
-      expect(classico.height).toBeGreaterThanOrEqual(44);
-      expect(formato).toBeLessThan(await y('Usar minha foto'));
-      expect(await y('Usar minha foto')).toBeLessThan(await y('Compartilhar nos Stories'));
-      expect(await y('Compartilhar nos Stories')).toBeLessThan(await y('Baixar imagem'));
+      // A prévia nasce com 300 e encolhe ao medir a tela, empurrando o resto: repete a medida.
+      await expect(async () => {
+        const previa = (await cartao(page).boundingBox())!;
+        expect(previa.width).toBeLessThan(300);
+        const formato = (await page.getByRole('radio', { name: 'Stories 9:16' }).boundingBox())!.y;
+        const classico = (await page.getByRole('radio', { name: 'Clássico', exact: true }).boundingBox())!;
+        expect(previa.y + previa.height).toBeLessThan(classico.y);
+        expect(classico.y).toBeLessThan(formato);
+        expect(classico.height).toBeGreaterThanOrEqual(44);
+        expect(formato).toBeLessThan(await y('Usar minha foto'));
+        expect(await y('Usar minha foto')).toBeLessThan(await y('Compartilhar nos Stories'));
+        expect(await y('Compartilhar nos Stories')).toBeLessThan(await y('Baixar imagem'));
+      }).toPass();
       const lista = (await page.getByRole('listitem').filter({ hasText: 'O cartão não mostra peso' }).boundingBox())!;
       expect(await y('Publicar na comunidade')).toBeLessThan(lista.y);
 

@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react-native';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { type ContagemDoDia, DIAS_DA_SEMANA_CURTOS, dataComDiaDaSemana, larguraDoMesNoAno, mesesDoAno, mesesPorLinhaDoAno } from '../../dominio/agendaCalendario';
@@ -43,6 +43,9 @@ function resumoDoDia(c: ContagemDoDia | undefined): string {
 export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Props) {
   const { cores, bordas, marcaTexto } = useTema();
   const [largura, setLargura] = useState(0);
+  // A primeira medida é antes da pintura: esperar o `onLayout` deixava um quadro vazio ao trocar para o Ano.
+  const caixa = useRef<View>(null);
+  useLayoutEffect(() => { setLargura(caixa.current?.getBoundingClientRect?.().width ?? 0); }, []);
   const porLinha = mesesPorLinhaDoAno(Math.floor((largura + VAO) / (LARGURA_DO_MES + VAO)));
   const meses = mesesDoAno(ano, hoje);
   // Mais de um mês por linha: o mês e os dias esticam até a linha acabar (nada de sobra à direita).
@@ -52,7 +55,7 @@ export function VisaoDoAno({ ano, hoje, contagem, aoAbrirDia, aoAbrirMes }: Prop
   return (
     // Mede por fora: a largura de cada mês sai da linha inteira dividida pelas colunas escolhidas.
     // Cresce até a base da coluna principal quando a lateral da Agenda é mais alta (3440×1440: duas linhas de seis meses).
-    <View style={estilos.cresce} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+    <View ref={caixa} style={estilos.cresce} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
     <View testID="grade-do-ano" style={[estilos.grade, esticado && estilos.cresce]}>
       {largura > 0 ? meses.map((m) => (
         <View key={m.mes} style={[estilos.mes, {

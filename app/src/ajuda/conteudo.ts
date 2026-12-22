@@ -48,12 +48,14 @@ export interface SecaoGuia {
   soComLoja?: boolean;
   /** Só com `contratosHabilitados` (contrato digital): a tela tira a seção com a chave desligada e o PDF nunca a leva. */
   soComContratos?: boolean;
+  /** Só com `agenteHabilitado` (assistente de IA): a tela tira a seção com a chave desligada e o PDF nunca a leva. */
+  soComAgente?: boolean;
 }
 
 /** Seções do guia que valem agora: sem as do retorno imediato, da vitrine, da página pública e dos contratos quando as chaves estão desligadas. */
-export function secoesDoGuia(guia: Guia, retornoHabilitado: boolean, vitrineHabilitada: boolean, lojaHabilitada = false, contratosHabilitados = false): SecaoGuia[] {
+export function secoesDoGuia(guia: Guia, retornoHabilitado: boolean, vitrineHabilitada: boolean, lojaHabilitada = false, contratosHabilitados = false, agenteHabilitado = false): SecaoGuia[] {
   return guia.secoes.filter((s) => (retornoHabilitado || !s.soComRetorno) && (vitrineHabilitada || !s.soComVitrine) && (lojaHabilitada || !s.soComLoja)
-    && (contratosHabilitados || !s.soComContratos));
+    && (contratosHabilitados || !s.soComContratos) && (agenteHabilitado || !s.soComAgente));
 }
 
 export interface Guia {
@@ -213,7 +215,7 @@ const TREINADOR: Guia = {
       id: 'agenda',
       titulo: 'Agenda presencial',
       itens: [
-        { titulo: 'Marcar um compromisso', texto: 'Na Agenda, toque em **Criar** (no topo da coluna da esquerda no computador; no alto da tela no celular) e escolha Compromisso com aluno. No Início, o **+** do bloco Agenda faz o mesmo.\n\nAbre a janela Criar, com o segmento Compromisso com aluno / Evento pessoal no alto; trocar de tipo leva a data, o horário e o local, e o app avisa o que fica só no outro tipo. No computador, clicar num horário vazio da grade também abre a janela Criar no compromisso, já com o dia e a hora.\n\nO formulário vem inteiro, de uma vez:\n- **Quem:** de 1 a 20 alunos (só os ativos);\n- **Quando:** a data, o início e o fim, e a repetição;\n- **Detalhes:** o responsável da equipe, o local e a observação (opcionais) e as notificações.\n\nO compromisso não tem título nem dia inteiro: na agenda ele aparece com o nome do aluno, ou "3 alunos". O início já vem na próxima meia hora; início e fim aceitam a hora digitada (ex.: 09:10), com a lista de 15 em 15 minutos de apoio e os atalhos 30 min, 45 min, 1 h e 1h30; a duração aparece ao lado (de 5 minutos a 8 horas).\n\nSair da janela com algo preenchido pergunta "Sair sem salvar?". A hora é sempre a de Brasília.\n\n! Só a equipe marca: o aluno não escolhe horário.' },
+        { titulo: 'Marcar um compromisso', texto: 'Na Agenda, toque em **Criar** (no topo da coluna da esquerda no computador; no alto da tela no celular) e escolha Compromisso com aluno. No Início, o **+** do bloco Agenda faz o mesmo.\n\nAbre a janela Criar, com o segmento Compromisso com aluno / Evento pessoal no alto; trocar de tipo leva a data, o horário, a repetição, o local e as notificações, e o app avisa o que fica só no outro tipo. No computador, clicar num horário vazio da grade também abre a janela Criar no compromisso, já com o dia e a hora.\n\nO formulário vem inteiro, de uma vez:\n- **Alunos:** de 1 a 20 (só os ativos);\n- **Quando:** a data, o início e o fim, e a repetição;\n- **Detalhes:** o responsável da equipe, o local e a observação (opcionais) e as notificações.\n\nO compromisso não tem título nem dia inteiro: na agenda ele aparece com o nome do aluno, ou "3 alunos". O início já vem na próxima meia hora; início e fim aceitam a hora digitada (ex.: 09:10), com a lista de 15 em 15 minutos de apoio e os atalhos 30 min, 45 min, 1 h e 1h30; a duração aparece ao lado (de 5 minutos a 8 horas).\n\nSair da janela com algo preenchido pergunta "Sair sem salvar?". A hora é sempre a de Brasília.\n\n! Só a equipe marca: o aluno não escolhe horário.' },
         { titulo: 'Repetir', texto: 'Na lista Repetição, escolha Não se repete, Todo dia, Toda semana (marque os dias da semana), Todo mês ou Personalizar… (dias úteis, de segunda a sexta-feira, e todo ano; feriados não são pulados, então cancele só a ocorrência do feriado). Embaixo aparece o resumo, como "Repete toda segunda, 10 vezes". O fim é obrigatório: numa data ou em até 52 ocorrências, contando a primeira. Cada data vira um compromisso próprio, com a própria situação e o próprio conflito de horário.' },
         { titulo: 'Horário ocupado', texto: 'O mesmo responsável não pode ter dois compromissos ao mesmo tempo. Se o horário já estiver tomado, o app avisa e não salva; escolha outro horário ou outro responsável. Numa repetição, se alguma data cair num horário ocupado, nada é salvo e o app mostra as datas que conflitam. Um compromisso que termina às 10:00 não impede outro que começa às 10:00. Cancelado libera o horário. Se um dos alunos já tem outro compromisso nesse horário, o app só avisa, com o nome dele, e deixa salvar.' },
         { titulo: 'Dia, Semana, Mês e Ano', texto: 'Dia mostra um dia e Semana vai de segunda a domingo; o título do período fica curto, como "19–25 out. 2026". Troque a visão no segmento à direita da barra (ou pelas teclas D, W, M e Y, no computador).\n\nNo computador há uma grade de horários; no celular, uma lista por dia. Nos blocos estreitos da Semana aparece só o horário de início; o intervalo completo aparece ao abrir o compromisso e no nome acessível do bloco.\n\nSemana ou dia sem nada mostra "Nenhum compromisso nesta semana." (ou "neste dia.") dentro da grade, e, no computador, com permissão de criar, "Clique num horário para criar.".\n\nMês mostra o mês inteiro (no celular, pontos nos dias e a lista do dia ao tocar) e Ano mostra os 12 meses com a quantidade de itens por dia.\n\nNo painel **Filtros** da agenda, Responsável escolhe Toda a equipe, Só os meus ou um membro, e Compromissos filtra por uma ou mais situações; as escolhas valem em **Aplicar filtros**, que não cria passo no histórico (o Voltar do navegador não desfaz o filtro). As atualizações entram no dia em que vencem.' },
@@ -405,6 +407,19 @@ const TREINADOR: Guia = {
         { titulo: 'Quando sai', texto: 'Todo dia às 10h (horário de Brasília), o app procura os alunos sem treino registrado há o número de dias escolhido e manda a notificação. Cada aluno recebe um aviso por sumiço: só recebe outro se voltar a registrar treino e sumir de novo.' },
         { titulo: 'Quem fica de fora', texto: 'Não recebem o aviso:\n- quem nunca registrou um treino (o aluno que ainda está começando);\n- quem está inativo, sem acesso ao app ou não permitiu as notificações no celular;\n- quem está com a pasta vencida (a pasta sem data de fim recebe, e no dia do fim ainda recebe);\n- nenhum aluno, se a consultoria estiver bloqueada.' },
         { titulo: 'Onde aparece', texto: 'No bloco Sem registro do Início e na tela Sem registro, o aluno que já foi avisado mostra "Aviso enviado em" com a data.' },
+      ],
+    },
+    {
+      id: 'assistente-de-ia',
+      titulo: 'Assistente de IA',
+      soComAgente: true,
+      itens: [
+        { titulo: 'O que é', texto: 'Um assistente para a equipe consultar e ajustar o treino e a dieta escrevendo o pedido. Ele muda só o rascunho: o aluno só vê o que você publicar, e nunca conversa com ele. O botão fica no topo da tela, ao lado do sino, para quem tem a permissão Assistente de IA (Equipe › Perfis e permissões).' },
+        { titulo: 'Fazer um pedido', texto: 'Abra a ficha, o treino ou a dieta do aluno e toque no botão do assistente: o nome dele aparece em Contexto. Escreva o que precisa e toque em **Enviar**. Se o editor tiver alterações não salvas, salve antes: o assistente só mexe no que está salvo.' },
+        { titulo: 'Conferir e desfazer', texto: 'Cada mudança aparece num cartão com o antes e o depois. **Desfazer** volta o rascunho e vale para a última alteração de cada plano. **Publicar** pergunta antes e publica o rascunho inteiro do plano. O assistente pode errar: confira antes de publicar.' },
+        { titulo: 'Créditos', texto: 'Cada pedido gasta créditos da consultoria. O anel no topo da conversa mostra quanto resta e quando renova; sem créditos, o envio fica bloqueado.' },
+        { titulo: 'Nome, aparência e preferências', texto: 'Em Configurações › Assistente de IA, quem altera a marca escolhe o nome, a aparência e o jeito de responder. Em Preferências ficam os combinados da consultoria, como "3 séries nos isolados". Não escreva nome, contato nem dado de aluno ali.' },
+        { titulo: 'A conversa não fica no aparelho', texto: 'Recarregar a página ou sair da conta começa uma conversa nova. O que já mudou nos rascunhos continua valendo.' },
       ],
     },
     {
