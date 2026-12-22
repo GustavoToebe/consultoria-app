@@ -1,5 +1,5 @@
 import { Children, isValidElement, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { colunasPorLargura } from '../dominio/grade';
 import { linhasDaGrade } from '../dominio/gradeDeIndicadores';
@@ -13,14 +13,16 @@ import { useFaixaDeLargura } from './useFaixaDeLargura';
  * regra (os indicadores de Interessados: 4, 2 ou 1); sem ela, a de sempre. `alinhar` `inicio`: cada item com a própria
  * altura (cartões de conteúdos diferentes lado a lado), em vez de esticar até o vizinho. `ultimaLinha` `esticar`: as linhas
  * ficam equilibradas (`linhasDaGrade`: 7 em 3 colunas = 3 + 2 + 2) e cada uma divide a largura toda entre os seus cartões,
- * sem buraco à direita (`GradeDeIndicadores`); o padrão `igual` deixa cada célula com a largura das outras.
+ * sem buraco à direita (`GradeDeIndicadores`); o padrão `igual` deixa cada célula com a largura das outras. `mesmaAltura`: com mais
+ * de uma coluna, TODAS as linhas têm a altura da mais alta (grade do CSS; no app nativo, só os cartões da mesma linha se igualam).
  */
-export function Grade({ children, gap = espaco(1), colunas: regra = colunasPorLargura, alinhar = 'esticar', ultimaLinha = 'igual' }: {
+export function Grade({ children, gap = espaco(1), colunas: regra = colunasPorLargura, alinhar = 'esticar', ultimaLinha = 'igual', mesmaAltura = false }: {
   children: ReactNode;
   gap?: number;
   colunas?: (largura: number) => number;
   alinhar?: 'esticar' | 'inicio';
   ultimaLinha?: 'igual' | 'esticar';
+  mesmaAltura?: boolean;
 }) {
   const { largura, aoMedir } = useFaixaDeLargura();
   const colunas = largura > 0 ? regra(largura) : 1;
@@ -35,10 +37,13 @@ export function Grade({ children, gap = espaco(1), colunas: regra = colunasPorLa
   const larguras = colunas > 1 && ultimaLinha === 'esticar'
     ? linhasDaGrade(itens.length, colunas).flatMap((k) => Array<number>(k).fill(largo(k)))
     : null;
+  const emGrade = mesmaAltura && colunas > 1 && Platform.OS === 'web'
+    ? { display: 'grid', gridTemplateColumns: `repeat(${colunas}, minmax(0, 1fr))`, gridAutoRows: '1fr' } as unknown as ViewStyle
+    : null;
   return (
-    <View onLayout={aoMedir} style={[colunas === 1 ? null : estilos.linha, colunas > 1 && alinhar === 'inicio' ? estilos.inicio : null, { gap }]}>
+    <View onLayout={aoMedir} style={[emGrade ?? (colunas === 1 ? null : estilos.linha), colunas > 1 && alinhar === 'inicio' ? estilos.inicio : null, { gap }]}>
       {itens.map((item, i) => {
-        const width = larguras ? larguras[i] : celula;
+        const width = emGrade ? undefined : larguras ? larguras[i] : celula;
         // A chave do filho (a própria, se ele tem; senão a posição): item que muda de lugar leva a célula junto, sem remontar
         // (o foco continua no botão que o moveu).
         return <View key={isValidElement(item) && item.key !== null ? item.key : i} style={width === undefined ? undefined : { width }}>{item}</View>;

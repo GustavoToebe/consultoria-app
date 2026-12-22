@@ -107,6 +107,12 @@ describe('revisão em fila', () => {
   });
 
   it('a fila leva o "Só com pontos de atenção" só quando a tela os vê (falha fechada)', () => {
+    // A ordem escolhida na lista segue para a fila; a padrão não vai no endereço e as outras abas não têm ordem.
+    const porNome = filaDosParametros('PARA_REVISAR', undefined, { ordem: 'NOME' })!;
+    expect(porNome).toEqual({ situacao: 'PARA_REVISAR', meus: false, ordem: 'NOME' });
+    expect(caminhoAtualizacaoTreinador({ id: 'c1', alunoId: 'a1' }, porNome)).toBe('/treinador/atualizacoes/c1?situacao=PARA_REVISAR&ordem=NOME');
+    for (const ordem of ['ENVIO', 'qualquer']) expect(filaDosParametros('PARA_REVISAR', undefined, { ordem })).toEqual({ situacao: 'PARA_REVISAR', meus: false });
+    expect(filaDosParametros('ATRASADAS', undefined, { ordem: 'NOME' })).toEqual({ situacao: 'ATRASADAS', meus: false });
     expect(filaDosParametros('PARA_REVISAR', undefined, { comAtencao: 'true' })).toEqual({ situacao: 'PARA_REVISAR', meus: false });
     expect(filaDosParametros('PARA_REVISAR', undefined, { comAtencao: 'sim' }, true)).toEqual({ situacao: 'PARA_REVISAR', meus: false });
     const fila = filaDosParametros('PARA_REVISAR', 'true', { comAtencao: 'true' }, true)!;

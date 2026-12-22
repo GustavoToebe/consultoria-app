@@ -104,7 +104,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       });
       await page.goto('/treinador/atualizacoes?situacao=PARA_REVISAR');
       await expect(page.getByRole('link', { name: /Ana Fictícia/ })).toBeVisible();
-      expect(ultimo(pedidos, '/atualizacoes/pagina')?.toString()).toBe('situacao=PARA_REVISAR&pagina=0&tamanho=30&meus=false');
+      expect(ultimo(pedidos, '/atualizacoes/pagina')?.toString()).toBe('situacao=PARA_REVISAR&ordem=ENVIO&pagina=0&tamanho=30&meus=false');
       await expect(page.getByRole('tab', { name: /Para revisar/ })).toContainText('2');
 
       // A busca vai à API (300 ms depois de digitar) e segue para a fila.
@@ -120,7 +120,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const painel = await abrirPainelLateral(page, 'Filtros de atualizações');
       const antes = pedidos.length;
       await marcar(page, painel, 'Responsável', 'Todos', ['Bia Fictícia', 'Sem responsável'], false);
-      expect(pedidos.slice(antes).some((p) => p.caminho === '/atualizacoes/pagina')).toBe(false);
+      // Só a lista conta (leva `ordem`): a prévia do "Mostrar N" usa a mesma rota, sem ordem, 300 ms depois da última marcação.
+      expect(pedidos.slice(antes).some((p) => p.caminho === '/atualizacoes/pagina' && p.busca.has('ordem'))).toBe(false);
       await expect(page).not.toHaveURL(/responsavel=/);
       await aplicarFiltros(painel);
       await expect.poll(() => ultimo(pedidos, '/atualizacoes/pagina')?.getAll('responsavel')).toEqual([OUTRA.id, 'nenhum']);

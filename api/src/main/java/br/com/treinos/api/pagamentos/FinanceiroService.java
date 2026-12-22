@@ -190,7 +190,16 @@ public class FinanceiroService {
                 movimento(primeiro, ultimo, responsavelId), proximos(hoje, responsavelId),
                 resultadoDoMes(atual, hoje, responsavelId, mesDaCriacao), new Liquido(false,
                         "O líquido precisa das taxas do provedor, que ainda não estão informadas.", recebidoTotal),
-                consultoria.historicoParcial());
+                consultoria.historicoParcial(), contratosTerminamNoMes(hoje, responsavelId));
+    }
+
+    /** De hoje ao fim do mês corrente; o mensal fica fora (renova todo mês), pela mesma regra das renovações próximas. */
+    private int contratosTerminamNoMes(LocalDate hoje, UUID responsavelId) {
+        YearMonth mes = YearMonth.from(hoje);
+        return (int) contratacoes.ativasDoEscopo(ContratacaoAluno.Situacao.ATIVA, responsavelId).stream()
+                .map(c -> VigenciaDoPlano.de(c, hoje))
+                .filter(v -> v.renovacaoProxima() && YearMonth.from(v.termino()).equals(mes))
+                .count();
     }
 
     /**

@@ -57,7 +57,9 @@ public final class RegrasDeMontagem {
     }
 
     private static boolean texto(String valor, int maximo) {
-        return valor != null && !valor.isBlank() && valor.length() <= maximo;
+        return valor != null && !valor.isBlank() && valor.length() <= maximo
+                // \u0000 é recusado pelo jsonb e derrubaria o lote inteiro da fila do aluno.
+                && valor.chars().noneMatch(Character::isISOControl);
     }
 
     private static boolean cabe(List<?> lista, int maximo) {

@@ -2429,17 +2429,20 @@ export type AtualizacaoDaLista = Pick<Atualizacao, 'id' | 'pastaId' | 'alunoId' 
   /** Responsável do aluno (id de membro); nulo sem responsável. */
   responsavelId?: string | null;
   fimDaPasta?: string | null;
-  /** Só nos itens de `/pagina`: o envio, o início da pasta e os pontos descritos (nulo sem envio ou com a chave desligada). */
+  /** Quando o aluno enviou; nulo sem envio. */
   enviadaEm?: string | null;
+  /** Só nos itens de `/pagina`: o início da pasta e os pontos descritos (nulo sem envio ou com a chave desligada). */
   inicioDaPasta?: string | null;
-  /** Dias com treino registrado no período do envio; ainda não vem de `/pagina` (o chip só aparece com o número). */
+  /** Dias com treino registrado no período da atualização; só nos itens de `/pagina`, nulo sem envio. */
   diasComTreino?: number | null;
   atencao?: PontoDaLista[] | null;
 };
 /** Um ponto de atenção na linha da lista: o fato e o rótulo da pergunta na versão respondida (nulo sem pergunta ou fora dela). */
 export type PontoDaLista = Pick<FatoDeAtencao, 'tipo' | 'perguntaId' | 'limiteVigente' | 'valorObservado'> & { rotulo: string | null };
-/** Uma página de `GET /atualizacoes/pagina`; `total` é o da situação com os mesmos filtros. */
-export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: number }
+/** Uma página de `GET /atualizacoes/pagina`; `total` é o da situação com os mesmos filtros e `variosResponsaveis`, o da lista inteira. */
+export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: number; variosResponsaveis?: boolean }
+/** Ordem de `GET /atualizacoes/pagina`; sem ela, pela data da atualização. */
+export type OrdemDasAtualizacoes = 'ENVIO' | 'FIM_DA_PASTA' | 'NOME';
 
 /**
  * Regras de atenção do treinador (`docs/planos/regras-de-atencao.md`, R1 a R9 e C1 a C8). O servidor avalia no envio e

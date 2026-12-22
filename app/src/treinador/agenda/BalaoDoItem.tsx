@@ -69,9 +69,12 @@ export function BalaoDoItem({ aberto, ancora, aoFechar, aoEditar, aoAbrirDetalhe
 /**
  * O cartão do PC: `Modal` transparente (a trava de foco e o Esc são dele), o fundo inteiro fecha no clique e o cartão fica
  * ao lado do bloco (`posicaoDoResumo`), na superfície elevada com o contorno do contêiner, sem sombra. O foco entra no
- * cartão (o leitor de tela lê o nome do diálogo e segue pelo conteúdo).
+ * cartão (o leitor de tela lê o nome do diálogo e segue pelo conteúdo). `topo` fica parado enquanto o conteúdo rola. Quem usa:
+ * o balão do item e a lista do dia (`ItensDoDia`).
  */
-function CartaoAncorado({ ancora, titulo, aoFechar, aoEsc, children }: { ancora: RetanguloNaJanela; titulo: string; aoFechar: () => void; aoEsc: () => void; children: ReactNode }) {
+export function CartaoAncorado({ ancora, titulo, aoFechar, aoEsc = aoFechar, topo, testID = 'balao-do-item', children }: {
+  ancora: RetanguloNaJanela; titulo: string; aoFechar: () => void; aoEsc?: () => void; topo?: ReactNode; testID?: string; children: ReactNode;
+}) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
   const [altura, setAltura] = useState(0);
@@ -86,12 +89,13 @@ function CartaoAncorado({ ancora, titulo, aoFechar, aoEsc, children }: { ancora:
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={aoEsc}>
       <Pressable style={StyleSheet.absoluteFill} onPress={aoFechar} accessible={false} focusable={false} tabIndex={-1} />
-      <View ref={cartao} role="dialog" aria-modal aria-label={titulo} tabIndex={-1} testID="balao-do-item"
+      <View ref={cartao} role="dialog" aria-modal aria-label={titulo} tabIndex={-1} testID={testID}
         onLayout={(e) => setAltura(Math.round(e.nativeEvent.layout.height))}
         style={[estilos.cartao, {
           left: lugar.esquerda, top: lugar.topo, width: largura, maxHeight: height - 2 * FOLGA,
           backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco,
         }]}>
+        {topo}
         <ScrollView contentContainerStyle={estilos.rolagem}>{children}</ScrollView>
       </View>
     </Modal>
