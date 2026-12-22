@@ -420,6 +420,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
               })),
               { refeicaoDaOpcao: r.uid, doAlimento: true })}
             aoMover={(d) => mudarRefeicoes((lista) => mover(lista, ri, d))}
+            aoMoverPara={(para) => avisar('Ordem alterada.', 'neutro', { rotulo: 'Desfazer', aoTocar: soltarRefeicao(ri, para) })}
+            nomes={refs.map(tituloDaRefeicao)}
             aoRemover={unica ? undefined : () => {
               const depois = remover(refs, ri);
               if (escolhida) {

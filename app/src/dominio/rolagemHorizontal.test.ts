@@ -19,6 +19,8 @@ describe('deslocamentoParaVer', () => {
   it('não passa do fim do conteúdo e alinha pelo começo a aba mais larga que a vista', () => {
     expect(deslocamentoParaVer({ x: 800, largura: 100 }, VISTA, 28, 900)).toBe(540);
     expect(deslocamentoParaVer({ x: 400, largura: 500 }, VISTA, 28, 2000)).toBe(372);
+    // Cabe, mas não com a folga inteira: divide o que sobra.
+    expect(deslocamentoParaVer({ x: 400, largura: 340 }, VISTA, 28, 2000)).toBe(390);
   });
 });
 

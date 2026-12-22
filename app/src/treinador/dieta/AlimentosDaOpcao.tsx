@@ -19,7 +19,7 @@ import { SeloComDica } from '../../ui/SeloComDica';
 import { fibraParcial, gramasNaTela, kcalNaTela, MACROS, MarcaDoMacro, TotalParaLeitor } from '../../ui/ValoresDaDieta';
 import { BarraTracejada } from './BarraTracejada';
 import { type ChaveDoValor, COLUNAS, COLUNAS_DE_VALOR, CONTORNO_DA_FAIXA, FIM_DA_LINHA, larguraDaTabela, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA } from './colunasDoAlimento';
-import { AlcaDesativada, estiloDaColuna, LinhaDoAlimento } from './LinhaDoAlimento';
+import { estiloDaColuna, LinhaDoAlimento } from './LinhaDoAlimento';
 
 /** Nenhum alimento aberto ("Fechar edição", tocar na linha aberta): nunca é uid de item (`novoUid` gera UUID). */
 const NENHUM_ABERTO = 'nenhum-alimento-aberto';
@@ -154,8 +154,9 @@ export function AlimentosDaOpcao({
             aoTrocar={aoTrocarAlimento && (!item.manual || itemSemValor(item)) ? () => aoTrocarAlimento(item.uid) : undefined}
             biblioteca={biblioteca}
             podeSalvarNaBiblioteca={podeSalvarNaBiblioteca}
-            // Com um item só a alça aparece desativada: o nome começa sempre no mesmo lugar.
-            alca={itens.length > 1 ? <AlcaDeArraste arraste={arraste} indice={ii} /> : <AlcaDesativada />}
+            // Com um item só não há alça (22/12), mas o lugar dela fica: o nome começa sempre no mesmo ponto.
+            alca={<AlcaDeArraste arraste={arraste} indice={ii} />}
+            nomes={itens.map((x) => x.nome)}
             arraste={arraste}
             registrar={(no) => { linhas.current[ii] = no; }}
             teclado={web ? ({ onKeyDown: aoTecla(ii) } as object) : {}}

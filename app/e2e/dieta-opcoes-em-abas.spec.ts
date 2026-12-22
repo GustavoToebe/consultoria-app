@@ -138,7 +138,7 @@ for (const largura of [1280, 390, 1920]) {
     await expect(aba(page, 'C')).toHaveAccessibleName('Opção C, vazia');
     await expect(almoco.getByText('Cada opção substitui a refeição inteira: o aluno escolhe uma.')).toBeVisible();
     const comparacao = almoco.getByRole('group', { name: 'Comparação das opções' });
-    await expect(comparacao.getByRole('button')).toHaveCount(3);
+    await expect(comparacao.getByRole('button', { name: /^Opção / })).toHaveCount(3);
     // O painel da aba: rótulo dela no `tabpanel` (Radix liga o painel à aba).
     await expect(almoco.getByRole('tabpanel', { name: /^Opção A,/ })).toBeVisible();
     await expect(almoco.getByRole('group', { name: 'Total da opção A' })).toBeVisible();

@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Arraste igual nos três editores](arraste-dos-editores-22-12.md) · Em andamento (falta conferir no aparelho e decidir a ordem por dia fixo no app do aluno). Alça, teclado e "Mover para…" em Treino, Dieta e Mobilidade.
 - [Divisão do AGENTS.md](divisao-do-agents-md.md) · Concluída. Núcleo de 16 KB no `AGENTS.md` (eram 733 KB) e o detalhe de cada módulo em `docs/regras/`; falta levar os trechos dos PRs abertos que ainda editam o `AGENTS.md`.
 - [Cartão do treino com a foto do aluno](cartao-do-treino-com-foto-21-12.md) · Em andamento (falta conferir em aparelho e a OTA). Escolher a foto na tela "Mandou bem!", modelo novo com foto e exercícios, ajuste de posição e topo livre para o cabeçalho do Instagram.
 - [Vídeos 04 e 15 a 18 — registro de treino e acompanhamento](registro-e-acompanhamento-21-12.md) · Planejando. Carga extra, aparelhos, automações e importação, desafios e perfis de resistência.

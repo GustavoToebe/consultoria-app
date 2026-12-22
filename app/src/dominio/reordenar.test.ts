@@ -2,7 +2,7 @@ import type { ExercicioPlano } from '../api/tipos';
 import { moverExercicio, type ExerciciosEGrupos } from './combinacoes';
 import { mover } from './editorTreino';
 import { exercicio, grupo } from './exemplosDeTreino.apoioTeste';
-import { alvoSobOPonteiro, destinoDoArraste, linhaGuia, moverPara, passoDaRolagem, reordenarPorPassos } from './reordenar';
+import { abrirLugar, alvoSobOPonteiro, destinoDoArraste, linhaGuia, moverPara, passoDaRolagem, reordenarPorPassos } from './reordenar';
 
 const lista = ['A', 'B', 'C', 'D'];
 // Quatro itens de 40 px de altura, um embaixo do outro, com 8 px entre eles (meios em 20, 68, 116, 164).
@@ -145,5 +145,34 @@ describe('reordenarPorPassos', () => {
     const r = reordenarPorPassos(s, 1, onde, moverExercicio);
     expect(r.exercicios.map((e) => e.nome)).toEqual(['Agachamento', 'Supino', 'Remada']);
     expect(r).toEqual(moverExercicio(s, 2, -1));
+  });
+});
+
+describe('abrirLugar (os vizinhos cedem o lugar no aparelho)', () => {
+  const fila = [{ x: 0, y: 0, w: 100, h: 40 }, { x: 0, y: 48, w: 100, h: 60 }, { x: 0, y: 116, w: 100, h: 40 }];
+
+  it('descendo, os do caminho sobem a altura do item mais o vão; o lugar é depois deles', () => {
+    const r = abrirLugar(fila, 0, 2);
+    expect([...r!.desvios]).toEqual([[1, { x: 0, y: -48 }], [2, { x: 0, y: -48 }]]);
+    expect(r!.lugar).toEqual({ x: 0, y: 116 });
+  });
+
+  it('subindo, os do caminho descem; o lugar é o do alvo', () => {
+    const r = abrirLugar(fila, 2, 1);
+    expect([...r!.desvios]).toEqual([[1, { x: 0, y: 48 }]]);
+    expect(r!.lugar).toEqual({ x: 0, y: -68 });
+  });
+
+  it('fileira de chips de larguras diferentes anda no x', () => {
+    const chips = [{ x: 0, y: 0, w: 80, h: 44 }, { x: 88, y: 0, w: 120, h: 44 }];
+    const r = abrirLugar(chips, 0, 1);
+    expect([...r!.desvios]).toEqual([[1, { x: -88, y: 0 }]]);
+    expect(r!.lugar).toEqual({ x: 128, y: 0 });
+  });
+
+  it('em várias linhas, com vãos diferentes ou sem medida, não abre (vale a linha guia)', () => {
+    expect(abrirLugar([fila[0], { x: 108, y: 48, w: 100, h: 40 }], 0, 1)).toBeNull();
+    expect(abrirLugar([fila[0], fila[1], { x: 0, y: 150, w: 100, h: 40 }], 0, 2)).toBeNull();
+    expect(abrirLugar([fila[0], undefined, fila[2]], 0, 2)).toBeNull();
   });
 });
