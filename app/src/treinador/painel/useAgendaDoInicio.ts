@@ -1,11 +1,11 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { AgendaPessoal } from '../../api/agendaTipos';
 import { aniversariantesDosAlunos, listarAgendasPessoais, listarCompromissos, listarEventos } from '../../api/rotas';
 import { AGENDA_COMPROMISSOS, agendasParaBuscar } from '../../dominio/agendaCalendario';
 import {
-  AGENDA_ANIVERSARIOS, agendasDoFiltroDoInicio, agendasEscondidasNoFiltro, avisoDeFalhaParcial, diasDosAniversariosDaAgenda, type FonteDaAgendaDoInicio, montarAgendaDoInicio,
-  ocultasDoInicio, periodoDaAgendaDoInicio,
+  AGENDA_ANIVERSARIOS, agendasDoFiltroDoInicio, agendasEscondidasNoFiltro, avisoDeFalhaParcial, diasDosAniversariosDaAgenda, type FonteDaAgendaDoInicio, itensDaAgendaDoInicio,
+  ocultasDoInicio, periodoDaAgendaDoInicio, periodoDoMesNaGrade,
 } from '../../dominio/agendaDoInicio';
 import { useCarregar } from '../../ui/useCarregar';
 
@@ -32,8 +32,8 @@ export interface OpcoesDaAgendaDoInicio {
 
 /**
  * Carga do cartão Agenda do Início: as agendas pessoais (cores e filtro), os compromissos (Meus = `responsavel`), os eventos
- * pessoais (sempre do próprio usuário) e os aniversariantes, de hoje ao fim do mês (nos 7 últimos dias, ao fim do mês seguinte:
- * `periodoDaAgendaDoInicio`). Uma fonte que falha não derruba as
+ * pessoais (sempre do próprio usuário) e os aniversariantes. Um pedido por fonte cobre o mês de hoje e os próximos 30 dias
+ * (`periodoDaAgendaDoInicio`); folhear o calendário para outro mês pede só aquele mês. Uma fonte que falha não derruba as
  * outras: o que veio aparece, com o aviso do que faltou. Agenda escondida no filtro não é pedida.
  */
 export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
@@ -47,16 +47,28 @@ export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
   // Meus sem o id do usuário: não há consulta correta (contaria a equipe toda), então os compromissos falham.
   const semResponsavel = o.meus && !o.usuarioId;
   const responsavel = o.meus ? o.usuarioId : null;
-  const chaveC = o.ligada && !semResponsavel && !ocultas.includes(AGENDA_COMPROMISSOS) ? `inicio:agenda:c:${de}:${ate}:${responsavel ?? ''}` : null;
+  const verCompromissos = o.ligada && !semResponsavel && !ocultas.includes(AGENDA_COMPROMISSOS);
+  const chaveC = verCompromissos ? `inicio:agenda:c:${de}:${ate}:${responsavel ?? ''}` : null;
   const compromissos = useCarregar(chaveC, () => listarCompromissos({ de, ate, responsavel }));
 
   const idsDasAgendas = escolha?.ids.join(',') ?? '';
-  const chaveE = o.ligada && escolha && !escolha.semEventos ? `inicio:agenda:e:${de}:${ate}:${idsDasAgendas}` : null;
+  const verEventos = o.ligada && !!escolha && !escolha.semEventos;
+  const chaveE = verEventos ? `inicio:agenda:e:${de}:${ate}:${idsDasAgendas}` : null;
   const eventos = useCarregar(chaveE, () => listarEventos({ de, ate, agendas: escolha?.ids ?? [] }));
 
   const diasA = diasDosAniversariosDaAgenda(o.hoje);
   const chaveA = o.ligada && o.verAniversarios && !ocultas.includes(AGENDA_ANIVERSARIOS) ? `inicio:agenda:a:${o.meus}:${diasA}` : null;
   const aniversarios = useCarregar(chaveA, () => aniversariantesDosAlunos(diasA, o.meus));
+
+  // O mês folheado no calendário (AAAA-MM). O de hoje já veio no pedido de cima.
+  const [mes, irParaMes] = useState(() => o.hoje.slice(0, 7));
+  const folheado = mes === o.hoje.slice(0, 7) ? null : periodoDoMesNaGrade(mes);
+  const chaveCM = folheado && verCompromissos ? `inicio:agenda:c:${folheado.de}:${folheado.ate}:${responsavel ?? ''}` : null;
+  const compromissosDoMes = useCarregar(chaveCM, () => listarCompromissos({ ...(folheado ?? { de, ate }), responsavel }));
+  const chaveEM = folheado && verEventos ? `inicio:agenda:e:${folheado.de}:${folheado.ate}:${idsDasAgendas}` : null;
+  const eventosDoMes = useCarregar(chaveEM, () => listarEventos({ ...(folheado ?? { de, ate }), agendas: escolha?.ids ?? [] }));
+  const sitCM = situacaoDe(chaveCM, compromissosDoMes);
+  const sitEM = situacaoDe(chaveEM, eventosDoMes);
 
   const sitC: Situacao = o.ligada && semResponsavel ? 'falhou' : situacaoDe(chaveC, compromissos);
   // Sem a lista de agendas não dá para saber quais eventos pedir: a falha dela é a falha dos eventos.
@@ -71,9 +83,16 @@ export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
   const dadosC = sitC === 'pronta' ? compromissos.dados : null;
   const dadosE = sitE === 'pronta' ? eventos.dados : null;
   const dadosA = sitA === 'pronta' ? aniversarios.dados : null;
-  const agenda = useMemo(() => montarAgendaDoInicio({
+  const itens = useMemo(() => itensDaAgendaDoInicio({
     hoje: o.hoje, compromissos: dadosC, eventos: dadosE, aniversariantes: dadosA, agendas: pessoais, ocultas,
   }), [o.hoje, dadosC, dadosE, dadosA, pessoais, ocultas]);
+  const dadosCM = sitCM === 'pronta' ? compromissosDoMes.dados : null;
+  const dadosEM = sitEM === 'pronta' ? eventosDoMes.dados : null;
+  // shortcut: aniversário só até 38 dias à frente (o que a API entrega); meses folheados além disso mostram compromissos e
+  // eventos. Pedir por mês quando `GET /alunos/aniversariantes` aceitar um período.
+  const itensDoMes = useMemo(() => (mes === o.hoje.slice(0, 7) ? itens : itensDaAgendaDoInicio({
+    hoje: o.hoje, compromissos: dadosCM, eventos: dadosEM, aniversariantes: dadosA, agendas: pessoais, ocultas,
+  })), [mes, itens, o.hoje, dadosCM, dadosEM, dadosA, pessoais, ocultas]);
 
   const filtro = useMemo(() => agendasDoFiltroDoInicio(pessoais ?? [], ocultas, o.verAniversarios), [pessoais, ocultas, o.verAniversarios]);
 
@@ -81,13 +100,21 @@ export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
   const { recarregar: recC } = compromissos;
   const { recarregar: recE } = eventos;
   const { recarregar: recA } = aniversarios;
+  const { recarregar: recCM } = compromissosDoMes;
+  const { recarregar: recEM } = eventosDoMes;
   const recarregar = useCallback(() => {
-    recAgendas(); recC(); recE(); recA();
-  }, [recAgendas, recC, recE, recA]);
+    recAgendas(); recC(); recE(); recA(); recCM(); recEM();
+  }, [recAgendas, recC, recE, recA, recCM, recEM]);
 
   return {
     situacao,
-    agenda,
+    /** Os do mês de hoje e dos próximos 30 dias (a lista "Próximos"). */
+    itens,
+    /** O mês no calendário (AAAA-MM), os itens dele e a carga dele (o de hoje vem junto com `itens`). */
+    mes,
+    irParaMes,
+    itensDoMes,
+    situacaoDoMes: [sitCM, sitEM].includes('falhou') ? 'falhou' as const : [sitCM, sitEM].includes('carregando') ? 'carregando' as const : 'pronta' as const,
     /** Aviso discreto quando parte falhou e o resto apareceu. */
     aviso: situacao === 'pronta' ? avisoDeFalhaParcial(falhas) : null,
     pessoais,
@@ -98,3 +125,5 @@ export function useAgendaDoInicio(o: OpcoesDaAgendaDoInicio) {
     recarregar,
   };
 }
+
+export type AgendaDoInicio = ReturnType<typeof useAgendaDoInicio>;
