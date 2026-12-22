@@ -75,6 +75,7 @@ class TreinoPorSemanasIntegrationTest extends AbstractIntegrationTest {
         registro.put("duracaoSegundos", 1800);
         registro.put("alteradoNoAparelhoEm", Instant.now().toString());
         Map<String, Object> lote = Map.of("registros", List.of(registro));
+        api.marcarSerie(aluno, versaoId, semana2.sessoesOuVazio().get(0).uid().toString(), LocalDate.now(Fuso.BRASILIA));
         assertThat(api.post("/aluno/sessoes-concluidas", aluno, lote, 200).get("resultados").get(0).get("situacao").asString())
                 .isEqualTo("ACEITO");
         assertThat(api.post("/aluno/sessoes-concluidas", aluno, lote, 200).get("resultados").get(0).get("situacao").asString())

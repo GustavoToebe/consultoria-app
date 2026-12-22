@@ -6,6 +6,7 @@ import { Fragment, useEffect, type ReactNode } from 'react';
 import type { CartaoDeConfiguracao } from '../../dominio/configuracoes';
 import { BASE_DAS_CONFIGURACOES, caminhoDoItem, ehItemEmbutido, itemDoCaminho, type ItemEmbutido } from '../../dominio/rotasDasConfiguracoes';
 import { LARGURA_FORMULARIO } from '../../tema/tokens';
+import { TelaConfiguracaoAgente } from '../agente/TelaConfiguracaoAgente';
 import { TelaAuditoria } from '../auditoria/TelaAuditoria';
 import { TelaDocumentos } from '../documentos/TelaDocumentos';
 import { TelaEquipe } from '../equipe/TelaEquipe';
@@ -46,6 +47,7 @@ const TELA_DO_ITEM: Record<ItemEmbutido, ((c: CartaoDeConfiguracao) => ReactNode
   'padroes-do-acompanhamento': () => <TelaPadroesDoAcompanhamento />,
   'editor-de-treino': () => <TelaEditorDeTreino />,
   reengajamento: () => <TelaReengajamento />,
+  'assistente-de-ia': () => <TelaConfiguracaoAgente />,
   'whatsapp-oficial': () => <TelaWhatsApp />,
   'documentos-pdf': () => <TelaDocumentos />,
   'tags-dos-alunos': () => <TelaTagsDosAlunos embutida />,
@@ -77,7 +79,7 @@ const ABA_DA_IMPORTACAO: Readonly<Record<string, string>> = { 'planilha-completa
 /**
  * `/treinador/configuracoes/<item>`: a tela do item na coluna da direita (a guarda já conferiu a rota inteira dele). Abaixo
  * de 1024 px de janela não há coluna: vai para a rota inteira, com a seta e o voltar de sempre; a tela que só existe em
- * Configurações (o `href` do cartão é este endereço: Contato, Padrões do acompanhamento, Editor de treino, Aviso para quem sumiu) abre aqui mesmo. Item que o perfil não vê
+ * Configurações (o `href` do cartão é este endereço: Contato, Padrões do acompanhamento, Editor de treino, Aviso para quem sumiu, Assistente de IA) abre aqui mesmo. Item que o perfil não vê
  * (sem a permissão extra, fora do plano ou com a chave desligada) mostra o vazio, sem a tela.
  */
 export function TelaDoItem() {

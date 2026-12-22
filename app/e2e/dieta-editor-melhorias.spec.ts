@@ -135,9 +135,9 @@ for (const tema of ['CLARO', 'AREIA', 'ESCURO'] as const) {
       const troca = page.getByRole('dialog', { name: 'Trocar alimento' });
       await expect(troca.getByText('No lugar de:')).toBeVisible();
       await expect(troca.getByRole('group', { name: 'Item que será trocado' }).getByText('Leite fictício', { exact: true })).toBeVisible();
-      // Como o "Trocar exercício" (14/12): o alimento atual aparece marcado "Atual" e a folha abre filtrada pelo macro
+      // O alimento atual não entra na lista (19/12) e a folha abre filtrada pelo macro
       // predominante dele (o leite, carboidrato: um chip que se tira); a busca sem resultado diz o que buscou.
-      await expect(page.getByRole('option', { name: /^Leite fictício,.*atual$/ })).toBeVisible();
+      await expect(page.getByRole('option', { name: /^Leite fictício,/ })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' })).toBeVisible();
       await page.getByRole('textbox', { name: 'Buscar alimento' }).fill('nada parecido');
       await expect(page.getByText('Nenhum alimento com “nada parecido” nesses filtros.')).toBeVisible();

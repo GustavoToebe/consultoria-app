@@ -189,6 +189,11 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(segundo.path("ignorados").asInt()).isEqualTo(1);
         assertThat(contar("satisfacao_convite")).isEqualTo(1);
         assertThat(api.get("/aluno/satisfacao/pendente", ana.path("login"), 200).path("disponivel").asBoolean()).isTrue();
+        // Um convite, um item no sino do aluno convidado (mesmo sem push); o segundo pedido não duplica.
+        JsonNode sino = api.get("/notificacoes", ana.path("login"), 200).path("itens");
+        assertThat(sino).hasSize(1);
+        assertThat(sino.get(0).path("tipo").asString()).isEqualTo("SATISFACAO");
+        assertThat(sino.get(0).path("destino").asString()).isEqualTo("/aluno/satisfacao");
 
         // Depois de 30 dias do convite, convida de novo (o convite antigo já expirou, em 14).
         jdbc.update("update satisfacao_convite set criado_em = now() - interval '31 days', expira_em = now() - interval '17 days' "

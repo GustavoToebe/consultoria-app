@@ -1,116 +1,170 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { fundosDisponiveis, numerosDoCartao, type ExercicioDaLista, type FundoDoCartao, type Proporcao } from '../dominio/cartaoDoTreino';
+import { LAYOUTS_DO_CARTAO, ultimosSeteDias, type LayoutDoCartao } from '../dominio/layoutsDoCartao';
+import { CartaoDoTreino, inicioDosTextosNaFoto, rotuloDoCartao, type DadosDoCartao } from './CartaoDoTreino';
 
-import type { ExercicioDaLista, ModeloDoCartao, Proporcao } from '../dominio/cartaoDoTreino';
-import { CartaoDoTreino, rotuloDoCartao, type DadosDoCartao } from './CartaoDoTreino';
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 type No = import('react-test-renderer').ReactTestRendererJSON;
 
-/**
- * O cartão do treino desenhado (rodada 2 do APK, item 3): a lista mostra o nome do exercício e, embaixo, as séries feitas
- * por tipo com a bolinha; o rótulo acessível diz o mesmo. Com `CARTAO_SVG=<pasta>` grava o SVG de cada caso para conferir
- * a imagem (o PNG de verdade sai do e2e `capturas-cartao-do-treino-01-12`). Só dados fictícios.
- */
-const t = (codigo: string, nome: string, cor: 'CIANO' | 'AZUL' | 'INDIGO' | 'MAGENTA' | 'VIOLETA' | null, quantidade: number) => ({ codigo, nome, cor, quantidade });
-const CADEIRA: ExercicioDaLista = { nome: 'Cadeira flexora', tipos: [t('WARM_UP', 'Aquecimento', 'CIANO', 1), t('FEEDER', 'FS', 'AZUL', 2), t('WORKING', 'WS', 'INDIGO', 3)] };
-const OUTROS: ExercicioDaLista[] = [
-  { nome: 'Mesa flexora', tipos: [t('FEEDER', 'FS', 'AZUL', 1), t('WORKING', 'WS', 'INDIGO', 2), t('BACK_OFF', 'Back off', 'MAGENTA', 1)] },
-  { nome: 'Stiff com halteres', tipos: [t('WORKING', 'WS', 'INDIGO', 1)] },
-  { nome: 'Elevação pélvica na máquina com pausa no topo e banda nos joelhos', tipos: [t('WARM_UP', 'Aquecimento', 'CIANO', 1), t('WORKING', 'WS', 'INDIGO', 1)] },
-  { nome: 'Agachamento livre', tipos: [t('WARM_UP', 'Aquecimento', 'CIANO', 2), t('FEEDER', 'FS', 'AZUL', 1), t('TOP_SET', 'Top set', 'VIOLETA', 1), t('WORKING', 'WS', 'INDIGO', 2), t('BACK_OFF', 'Back off', 'MAGENTA', 1), t('X', 'Tipo da casa', null, 1)] },
-  { nome: 'Leg press 45°', tipos: [t('FEEDER', 'FS', 'AZUL', 1), t('WORKING', 'WS', 'INDIGO', 3)] },
-  { nome: 'Cadeira extensora', tipos: [t('WORKING', 'WS', 'INDIGO', 2), t('BACK_OFF', 'Back off', 'MAGENTA', 2)] },
-  { nome: 'Panturrilha em pé', tipos: [t('WORKING', 'WS', 'INDIGO', 3)] },
-];
+/** Os quatro layouts do cartão do treino (21/12) desenhados, nos dois formatos e em cada fundo. Só dados fictícios. */
+const t = (codigo: string, nome: string, cor: 'CIANO' | 'AZUL' | 'INDIGO' | 'MAGENTA' | null, quantidade: number) => ({ codigo, nome, cor, quantidade });
+const TIPOS = [t('WARM_UP', 'Aquecimento', 'CIANO', 1), t('FEEDER', 'FS', 'AZUL', 2), t('WORKING', 'WS', 'INDIGO', 3)];
+const exercicios = (n: number, nome = 'Cadeira'): ExercicioDaLista[] => Array.from({ length: n }, (_, i) => ({ nome: `${nome} ${i + 1}`, tipos: TIPOS }));
+const HOJE = '2026-12-21';
+const semana = (...datas: string[]) => ultimosSeteDias(HOJE, new Map(datas.map((d) => [d, []])));
 
-function dados(exercicios: ExercicioDaLista[]): DadosDoCartao {
-  return {
-    nomeDaConsultoria: 'Equipe Teste', corPrimaria: '#C62828', logo: null, foto: null, titulo: '12º treino', subtitulo: 'Posterior e pernas · 19/10',
-    numeros: { duracao: '65 min', volume: '5.200 kg', series: 13 }, duracaoSegundos: 3900, exercicios, via: true,
-  };
-}
+const BASE: DadosDoCartao = {
+  nomeDaConsultoria: 'Equipe Teste', corPrimaria: '#C62828', logo: null, foto: 'data:image/jpeg;base64,QUJD', titulo: '4º treino',
+  linhaDoTreino: 'Segunda · Costas · 21/12', resumo: 'Costas · 21/12 · 52 min', resumoComVolume: 'Costas · 21/12 · 52 min · 8.240 kg',
+  numeros: numerosDoCartao({ duracaoSegundos: 3120, volume: { valor: 8240, completo: true }, series: 18, unidade: 'kg' }),
+  exercicios: exercicios(4),
+  melhores: [
+    { nome: 'Remada na máquina', recorde: true, serie: '60 kg × 8', aMais: '+2,5' },
+    { nome: 'Puxada alta', recorde: false, serie: '70 kg × 10', aMais: null },
+  ],
+  dias: semana('2026-12-17', HOJE), sequencia: '2 semanas seguidas', via: true,
+};
+const ALTURA: Record<Proporcao, number> = { '9:16': 640, '4:5': 450 };
+const PROPORCOES = ['9:16', '4:5'] as const;
 
-function montar(d: DadosDoCartao, modelo: ModeloDoCartao, proporcao: Proporcao): No {
+interface Escrito { texto: string; x: number; y: number; tamanho: number }
+
+/** Os textos do desenho, na ordem (sem os contornos da sombra), com a posição. */
+function escritos(d: DadosDoCartao, layout: LayoutDoCartao, fundo: FundoDoCartao, proporcao: Proporcao): Escrito[] {
   let raiz!: import('react-test-renderer').ReactTestRenderer;
-  Renderer.act(() => {
-    raiz = Renderer.create(<CartaoDoTreino dados={d} modelo={modelo} proporcao={proporcao} largura={1080} />);
-  });
-  return raiz.toJSON() as No;
+  Renderer.act(() => { raiz = Renderer.create(<CartaoDoTreino dados={d} layout={layout} fundo={fundo} proporcao={proporcao} largura={360} />); });
+  const um = (v: unknown) => Number(Array.isArray(v) ? v[0] : v);
+  const visitar = (no: No | string, pai: No | null): Escrito[] => {
+    if (typeof no === 'string') return [];
+    if (no.type === 'RNSVGTSpan' && typeof no.props.content === 'string') {
+      const p = pai!.props as { x: unknown; y: unknown; stroke?: unknown; font: { fontSize: unknown } };
+      return p.stroke ? [] : [{ texto: no.props.content, x: um(p.x), y: um(p.y), tamanho: Number(p.font.fontSize) }];
+    }
+    return (no.children ?? []).flatMap((f) => visitar(f, no));
+  };
+  return visitar(raiz.toJSON() as No, null);
 }
+const textos = (...a: Parameters<typeof escritos>) => escritos(...a).map((e) => e.texto);
 
-/** O texto de um nó `TSpan` (o react-native-svg o guarda em `content`). */
-const conteudo = (no: No) => (no.type === 'RNSVGTSpan' && typeof no.props.content === 'string' ? no.props.content : null);
-
-/** Os textos do desenho, na ordem. */
-function textos(no: No | string): string[] {
-  if (typeof no === 'string') return [no];
-  const c = conteudo(no);
-  return c != null ? [c] : (no.children ?? []).flatMap((f) => textos(f));
-}
-
-/** O SVG do desenho (os nós do react-native-svg viram as tags do SVG), para abrir no navegador. */
-function paraSvg(no: No | string): string {
-  if (typeof no === 'string') return no.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const c = conteudo(no);
-  if (c != null) return paraSvg(c);
-  const filhos = (no.children ?? []).map(paraSvg).join('');
-  const tag = ({ RNSVGSvgView: 'svg', RNSVGRect: 'rect', RNSVGCircle: 'circle', RNSVGText: 'text' } as Record<string, string>)[no.type];
-  if (!tag) return filhos;
-  const p = no.props as Record<string, unknown>;
-  const cor = (v: unknown) => (typeof v === 'number' ? `#${(v >>> 0).toString(16).padStart(8, '0').slice(2)}` : String(v));
-  const atributos = Object.entries({
-    viewBox: p.vbWidth ? `0 0 ${String(p.vbWidth)} ${String(p.vbHeight)}` : undefined, xmlns: tag === 'svg' ? 'http://www.w3.org/2000/svg' : undefined,
-    width: tag === 'svg' ? 540 : p.width, height: tag === 'svg' ? undefined : p.height, x: Array.isArray(p.x) ? p.x[0] : p.x, y: Array.isArray(p.y) ? p.y[0] : p.y,
-    cx: p.cx, cy: p.cy, r: p.r, rx: p.rx, fill: p.fill && typeof p.fill === 'object' ? cor((p.fill as { payload?: unknown }).payload) : undefined,
-    'font-size': (p.font as { fontSize?: unknown } | undefined)?.fontSize, 'font-weight': (p.font as { fontWeight?: unknown } | undefined)?.fontWeight,
-    'font-family': (p.font as { fontFamily?: unknown } | undefined)?.fontFamily, 'text-anchor': (p.font as { textAnchor?: unknown } | undefined)?.textAnchor,
-  }).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${k}="${String(v)}"`).join(' ');
-  return `<${tag} ${atributos}>${filhos}</${tag}>`;
-}
-
-function gravar(nome: string, no: No) {
-  const pasta = process.env.CARTAO_SVG;
-  if (pasta) writeFileSync(path.join(pasta, `${nome}.svg`), paraSvg(no));
-}
-
-describe('cartão do treino: lista com as séries feitas por tipo', () => {
-  it('cada exercício com o nome e, embaixo, "Aquec. 1×", "FS 2×", "WS 3×"; com mais do que cabe, "+ N exercícios"', () => {
-    for (const proporcao of ['9:16', '4:5'] as const) {
-      for (const lista of [[CADEIRA, ...OUTROS.slice(0, 3)], [CADEIRA, ...OUTROS]]) {
-        const no = montar(dados(lista), 'lista', proporcao);
-        gravar(`lista-${lista.length}-${proporcao === '9:16' ? '9x16' : '4x5'}`, no);
-        const ts = textos(no);
-        expect(ts.slice(ts.indexOf('Cadeira flexora'), ts.indexOf('Cadeira flexora') + 4)).toEqual(['Cadeira flexora', 'Aquec. 1×', 'FS 2×', 'WS 3×']);
-        expect(ts.some((x) => x.includes('6×'))).toBe(false);
+describe('cartão do treino: os quatro layouts', () => {
+  it('em cada fundo e formato: consultoria em cima, "Overtraining" embaixo, nada fora da margem nem "—", "0" ou "…"', () => {
+    for (const { id } of LAYOUTS_DO_CARTAO) {
+      for (const proporcao of PROPORCOES) {
+        for (const fundo of fundosDisponiveis(true)) {
+          const es = escritos(BASE, id, fundo, proporcao);
+          const H = ALTURA[proporcao];
+          expect(es.find((e) => e.texto === 'EQUIPE TESTE')!.y).toBeLessThan(60);
+          expect(es.find((e) => e.texto === 'Overtraining')!.y).toBeGreaterThan(H - 40);
+          expect(es.some((e) => e.texto === '4º treino')).toBe(true);
+          for (const e of es) {
+            expect(e.y - e.tamanho).toBeGreaterThanOrEqual(20);
+            expect(e.y).toBeLessThanOrEqual(H - 24);
+            expect(e.x).toBeGreaterThanOrEqual(24);
+            expect(e.x).toBeLessThanOrEqual(336);
+            expect(e.texto).not.toMatch(/^—$|^0$|…/);
+          }
+        }
       }
     }
-    const feed = textos(montar(dados([CADEIRA, ...OUTROS.slice(0, 3)]), 'lista', '4:5'));
-    expect(feed).toContain('+ 2 exercícios');
-    // O agachamento tem seis tipos e quebra em duas linhas: no Stories cabem seis dos oito.
-    const stories = textos(montar(dados([CADEIRA, ...OUTROS]), 'lista', '9:16'));
-    expect(stories).toContain('Leg press 45°');
-    expect(stories).toContain('+ 2 exercícios');
-    expect(stories).toEqual(expect.arrayContaining(['Back off 1×', 'Tipo da casa 1×']));
   });
 
-  it('"Foto com exercícios": a foto, os exercícios que cabem e os números; o leitor ouve os mesmos exercícios', () => {
-    const d = { ...dados([CADEIRA, ...OUTROS]), foto: 'data:image/jpeg;base64,QUJD' };
-    const ts = textos(montar(d, 'fotoLista', '9:16'));
-    expect(ts).toEqual(expect.arrayContaining(['Equipe Teste', 'Cadeira flexora', 'WS 3×', 'Treino concluído', '12º treino', '65 min', '5.200 kg', '13', 'via Overtraining']));
-    const mostrados = [CADEIRA, ...OUTROS].filter((e) => ts.some((x) => x === e.nome)).length;
-    expect(mostrados).toBeGreaterThanOrEqual(3);
-    expect(rotuloDoCartao(d, 'fotoLista', '9:16')).toMatch(/modelo Foto com exercícios, Stories 9:16.*Exercícios: Cadeira flexora: 1 Aquecimento, 2 FS, 3 WS;.*e mais \d+ exercícios?\./);
+  it('sem duração, volume nem séries: nenhum número no desenho nem no leitor de tela; sem "Overtraining" quando desligado', () => {
+    const d = { ...BASE, numeros: [], resumo: 'Costas · 21/12', resumoComVolume: 'Costas · 21/12', via: false };
+    for (const { id } of LAYOUTS_DO_CARTAO) {
+      const ts = textos(d, id, 'marca', '9:16');
+      for (const x of ['Duração', 'Volume', 'Séries', '—', 'Overtraining']) expect(ts).not.toContain(x);
+    }
+    expect(rotuloDoCartao(d, 'classico', 'marca', '9:16')).toBe('Cartão do treino, layout Clássico, fundo Cor da marca, Stories 9:16: 4º treino, Segunda · Costas · 21/12. Equipe Teste.');
   });
 
-  it('rótulo acessível do "Lista": os exercícios mostrados com os tipos e "e mais N"; os outros modelos não listam', () => {
-    const d = dados([CADEIRA, ...OUTROS.slice(0, 3)]);
-    expect(rotuloDoCartao(d, 'lista', '4:5')).toBe(
-      'Cartão do treino, modelo Lista de exercícios, Feed 4:5: 12º treino, Posterior e pernas · 19/10. Duração 1 hora e 5 minutos, volume 5.200 kg, 13 séries. '
-        + 'Exercícios: Cadeira flexora: 1 Aquecimento, 2 FS, 3 WS; Mesa flexora: 1 FS, 2 WS, 1 Back off; e mais 2 exercícios. Equipe Teste.',
+  it('Clássico: um número só fica maior; sem foto o título vai ao centro, sem o meio vazio', () => {
+    const fonte = (d: DadosDoCartao) => escritos(d, 'classico', 'marca', '9:16').find((e) => e.texto === '52 min')!.tamanho;
+    expect(fonte({ ...BASE, numeros: BASE.numeros.slice(0, 1) })).toBeGreaterThan(fonte(BASE));
+    for (const proporcao of PROPORCOES) {
+      const y = (fundo: FundoDoCartao) => escritos(BASE, 'classico', fundo, proporcao).find((e) => e.texto === '4º treino')!.y / ALTURA[proporcao];
+      expect(Math.abs(y('escuro') - 0.5)).toBeLessThan(0.1);
+      expect(y('foto')).toBeGreaterThan(0.6);
+    }
+  });
+
+  it('título e nomes compridos aparecem inteiros', () => {
+    const longo = 'Elevação pélvica na máquina com pausa no topo e banda elástica nos joelhos';
+    const d = {
+      ...BASE, titulo: '128 treinos concluídos', nomeDaConsultoria: 'Consultoria Esportiva de Nome Bem Comprido',
+      exercicios: [{ nome: longo, tipos: TIPOS }], melhores: [{ nome: longo, recorde: true, serie: '122,5 kg × 12', aMais: '+2,5' }],
+    };
+    for (const { id } of LAYOUTS_DO_CARTAO) {
+      const tudo = textos(d, id, 'foto', '4:5').join(' ');
+      expect(tudo).toContain('128 treinos concluídos');
+      expect(tudo).toContain('CONSULTORIA ESPORTIVA DE NOME BEM COMPRIDO');
+      if (id === 'lista' || id === 'melhores') expect(tudo).toContain(longo);
+    }
+  });
+});
+
+describe('Lista do treino', () => {
+  it('2, 6 e 8 exercícios nos dois formatos, sem encostar no título; o que não cabe vira "+ N exercícios"', () => {
+    for (const proporcao of PROPORCOES) {
+      const casos: [number, number, string | null][] = [[2, 2, null], [6, 6, null], proporcao === '9:16' ? [8, 6, '+ 2 exercícios'] : [8, 5, '+ 3 exercícios']];
+      for (const [n, aparecem, resto] of casos) {
+        const es = escritos({ ...BASE, exercicios: exercicios(n) }, 'lista', 'foto', proporcao);
+        expect(es.filter((e) => e.texto.startsWith('Cadeira'))).toHaveLength(aparecem);
+        expect(es.filter((e) => e.texto === 'Aquec. 1×')).toHaveLength(aparecem);
+        expect(es.find((e) => e.texto.startsWith('+ '))?.texto ?? null).toBe(resto);
+        const fimDaLista = Math.max(...es.filter((e) => /^Cadeira|×$|^\+ /.test(e.texto)).map((e) => e.y));
+        const titulo = es.find((e) => e.texto === '4º treino')!;
+        expect(titulo.y - titulo.tamanho).toBeGreaterThan(fimDaLista);
+        // No Stories cabe tudo da referência; no Feed cheio, Duração e Volume vão para a linha do resumo.
+        expect(es.some((e) => e.texto === 'Séries')).toBe(proporcao === '9:16' || n === 2);
+      }
+    }
+  });
+
+  it('nomes de duas linhas e muitos tipos: entra o que cabe e o resto é contado; o leitor de tela ouve o mesmo', () => {
+    const longos = exercicios(6, 'Elevação pélvica na máquina com pausa no topo e banda nos joelhos').map((e) => ({
+      ...e, tipos: [...TIPOS, t('BACK_OFF', 'Back off', 'MAGENTA', 2), t('X', 'Tipo da casa', null, 1), t('Y', 'Outro tipo', null, 1)],
+    }));
+    const d = { ...BASE, exercicios: longos };
+    const es = escritos(d, 'lista', 'foto', '4:5');
+    const mostrados = es.filter((e) => e.texto === 'Aquec. 1×').length;
+    expect(mostrados).toBeGreaterThanOrEqual(1);
+    expect(es.map((e) => e.texto)).toContain(`+ ${6 - mostrados} exercícios`);
+    expect(rotuloDoCartao(d, 'lista', 'foto', '4:5')).toContain(`e mais ${6 - mostrados} exercícios`);
+  });
+
+  it('rótulo acessível: os exercícios com os tipos pelo nome inteiro', () => {
+    expect(rotuloDoCartao({ ...BASE, exercicios: exercicios(1) }, 'lista', 'escuro', '4:5')).toBe(
+      'Cartão do treino, layout Lista do treino, fundo Escuro, Feed 4:5: 4º treino, Segunda · Costas · 21/12. Duração 52 minutos, volume 8.240 kg, 18 séries. '
+        + 'Exercícios: Cadeira 1: 1 Aquecimento, 2 FS, 3 WS. Equipe Teste.',
     );
-    expect(rotuloDoCartao(d, 'escuro', '4:5')).not.toMatch(/Exercícios:/);
-    for (const modelo of ['marca', 'escuro', 'claro'] as const) gravar(`${modelo}-9x16`, montar(d, modelo, '9:16'));
   });
+});
+
+it('Melhores séries: a série de cada exercício; "+2,5" só no recorde', () => {
+  expect(textos(BASE, 'melhores', 'foto', '9:16')).toEqual(expect.arrayContaining(['Remada na máquina', '60 kg × 8', '+2,5', 'Puxada alta', '70 kg × 10', 'Costas · 21/12 · 52 min']));
+  expect(textos({ ...BASE, melhores: BASE.melhores.slice(1) }, 'melhores', 'foto', '9:16').some((x) => x.startsWith('+'))).toBe(false);
+  expect(rotuloDoCartao(BASE, 'melhores', 'foto', '9:16')).toContain('Duração 52 minutos. Melhores séries: Remada na máquina 60 kg × 8 (recorde); Puxada alta 70 kg × 10.');
+});
+
+it('Semana: os 7 dias até hoje, com e sem sequência', () => {
+  const dias = ['2026-12-15', '2026-12-17', '2026-12-19', HOJE];
+  for (const n of [0, 2, 4]) {
+    const d = { ...BASE, dias: semana(...dias.slice(4 - n)), sequencia: n ? `${n} semanas seguidas` : null };
+    const ts = textos(d, 'semana', 'foto', '9:16');
+    expect(ts).toEqual(expect.arrayContaining(['ÚLTIMOS 7 DIAS', '15', '16', '17', '18', '19', '20', '21', 'Hoje']));
+    expect(ts.some((x) => x.includes('seguidas'))).toBe(n > 0);
+    expect(rotuloDoCartao(d, 'semana', 'foto', '9:16')).toContain(`Treinos em ${n} dos últimos 7 dias${n ? `, ${n} semanas seguidas` : ''}.`);
+  }
+});
+
+it('"Ajustar foto" sabe onde os textos começam em cada layout', () => {
+  for (const { id } of LAYOUTS_DO_CARTAO) {
+    for (const proporcao of PROPORCOES) {
+      const inicio = inicioDosTextosNaFoto(BASE, id, proporcao);
+      expect(inicio).toBeGreaterThan(0.5);
+      expect(inicio).toBeLessThan(0.85);
+    }
+  }
 });

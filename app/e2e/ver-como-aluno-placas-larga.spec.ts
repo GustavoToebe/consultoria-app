@@ -181,11 +181,13 @@ async function marcarCartaoDasPlacas(page: Page) {
   });
 }
 
-/** O balão do ⓘ (irmão seguinte da descrição oculta do `aria-describedby`): caixa, a do ⓘ e os pontos encobertos. */
+/**
+ * O balão do ⓘ: mora num portal fora da folha (`ui/Balao`, PR #360), leva `data-balao` e só um fica aberto por vez.
+ * Devolve a caixa dele, a do ⓘ e os pontos encobertos.
+ */
 function medirBalao(botao: Locator) {
   return botao.evaluate((b) => {
-    const descricao = document.getElementById(b.getAttribute('aria-describedby') ?? '');
-    const balao = descricao?.nextElementSibling ?? null;
+    const balao = document.querySelector('[data-balao]');
     const r = balao?.getBoundingClientRect() ?? null;
     const rb = b.getBoundingClientRect();
     const encobertos: string[] = [];
@@ -250,22 +252,28 @@ for (const tamanho of TAMANHOS) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`(${sufixo}) prévia: o ⓘ do "Próximo" com nome longo no rodapé da folha abre o balão em cima, inteiro e por cima`, async ({ page }) => {
+  test(`(${sufixo}) prévia: o ⓘ do "Próximo" com nome longo no rodapé da folha abre o balão inteiro na janela, por cima e sem cobrir o ⓘ`, async ({ page }) => {
     await page.setViewportSize(tamanho);
     const { naoTratadas, errosDaPagina } = await abrirApi(page);
     const { folha } = await abrirOExercicio(page);
     const botao = folha.getByRole('button', { name: 'Ver nome completo do próximo exercício', exact: true });
     await expect(botao).toBeVisible();
     await botao.click();
+    // A regra única do PR #360 (`dominio/lugarDoBalao`): o balão abre embaixo e só vira para cima quando não cabe na janela
+    // (ele mora fora da folha, então o fim da folha não conta). Até 800 px de altura a folha vai ao pé da janela.
+    const ladoEsperado = tamanho.height <= 800 ? 'acima' : 'abaixo';
     await expect.poll(async () => {
       const m = await medirBalao(botao);
-      return m.balao ? (m.balao.bottom <= m.botao.top + 0.5 ? 'acima' : 'não está acima') : 'fechado';
-    }, { message: 'lado do balão' }).toBe('acima');
+      if (!m.balao) return 'fechado';
+      if (m.balao.bottom <= m.botao.top + 0.5) return 'acima';
+      return m.balao.top >= m.botao.bottom - 0.5 ? 'abaixo' : 'sobre o ⓘ';
+    }, { message: 'lado do balão' }).toBe(ladoEsperado);
     const m = await medirBalao(botao);
     console.log(`[medida] ⓘ do próximo na prévia ${sufixo}: ${JSON.stringify(m)}`);
     expect(m.balao!.top).toBeGreaterThanOrEqual(0);
     expect(m.balao!.left).toBeGreaterThanOrEqual(0);
     expect(m.balao!.right).toBeLessThanOrEqual(m.janela.largura);
+    expect(m.balao!.bottom).toBeLessThanOrEqual(m.janela.altura);
     expect(m.encobertos, 'partes do balão cortadas pela folha ou cobertas').toEqual([]);
     expect(m.texto.replace(/\s+/g, ' ').trim()).toBe(NOME_DO_PROXIMO);
     await capturar(page, `previa-dica-proximo-${sufixo}`);
