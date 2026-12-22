@@ -119,7 +119,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
               <Bolinha cor={escolhida.cor} />
               <Texto style={[estilos.valor, estilos.encolhe]} cor={desabilitado ? inativo.texto : undefined} numberOfLines={linhasDoValor}>{texto}</Texto>
             </View>
-          ) : <Texto style={estilos.valor} cor={desabilitado ? inativo.texto : undefined} numberOfLines={linhasDoValor}>{texto}</Texto>}
+          ) : <Texto style={[estilos.valor, rotuloFora ? estilos.valorComRotuloFora : null]} cor={desabilitado ? inativo.texto : undefined} numberOfLines={linhasDoValor}>{texto}</Texto>}
         </View>
         <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
       </Pressable>}
@@ -285,6 +285,8 @@ const estilos = StyleSheet.create({
   botaoSoValor: { minHeight: ALVO_TOQUE },
   textos: { flex: 1, gap: 1 },
   valor: { fontFamily: fontes.semi, fontSize: 15 },
+  // Só o valor: o peso de um campo digitado, igual ao da `EscolhaEmFolha` ao lado.
+  valorComRotuloFora: { fontFamily: fontes.normal },
   comBolinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   encolhe: { flexShrink: 1 },
   bolinha: { width: 8, height: 8, borderRadius: 4 },

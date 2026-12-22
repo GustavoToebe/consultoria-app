@@ -98,8 +98,8 @@ for (const largura of [390, 1280]) {
     const campo = page.getByLabel('Data de nascimento (opcional)');
     await campo.pressSequentially('09032001');
     await expect(campo).toHaveValue('09/03/2001');
-    // Lote E (15/12): a ajuda virou a linha curta embaixo do campo, com o texto inteiro no ⓘ do rótulo.
-    await expect(page.getByText('Para o perfil na comunidade · só a equipe vê.', { exact: true })).toBeVisible();
+    // A linha curta embaixo do campo diz só o que é verdade para os colegas (21/12); o resto está no ⓘ do rótulo.
+    await expect(page.getByText('Não aparece para outros alunos.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sobre Data de nascimento' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
@@ -161,7 +161,8 @@ test('ficha: endereço parcial é recusado (só a cidade), "s/n" vale e tudo em 
   await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
   await page.getByRole('button', { name: 'Editar dados', exact: true }).click();
   const salvar = page.getByRole('button', { name: 'Salvar', exact: true });
-  await expect(salvar).toBeEnabled();
+  // Sem alteração não há o que salvar (21/12).
+  await expect(salvar).toBeDisabled();
 
   // Só a cidade: cada campo obrigatório que falta é marcado embaixo dele e o salvar não sai.
   await page.getByLabel('Cidade').fill('Cidade Exemplo');
@@ -655,8 +656,8 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  // D8: o "Cancelar" da edição só pergunta quando algum campo mudou. A pergunta é descartar a edição, não sair da ficha.
-  test(`ficha (${largura}px): "Cancelar" sem alteração fecha direto; com alteração pergunta "Descartar alterações?"`, async ({ page }) => {
+  // D8: o "Cancelar" da edição só pergunta quando algum campo mudou, com a janela padrão (21/12).
+  test(`ficha (${largura}px): "Cancelar" sem alteração fecha direto; com alteração pergunta "Sair sem salvar?"`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina, pedidos } = await simularApi(page, {
       ...(await sessao(page, TREINADOR)),
@@ -677,12 +678,11 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Editar dados', exact: true }).click();
     await nome.fill('Nome Trocado Fictício');
     await cancelar.click();
-    await expect(page.getByText('Descartar alterações?', { exact: true })).toBeVisible();
-    await expect(sairSemSalvar(page)).toHaveCount(0);
+    await expect(sairSemSalvar(page)).toBeVisible();
     await page.getByRole('button', { name: 'Continuar editando', exact: true }).click();
     await expect(nome).toHaveValue('Nome Trocado Fictício');
     await cancelar.click();
-    await page.getByRole('button', { name: 'Descartar', exact: true }).click();
+    await page.getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
     await expect(nome).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?aba=ficha$`));
     await expect(page.getByText(ALUNO.nome).first()).toBeVisible();
