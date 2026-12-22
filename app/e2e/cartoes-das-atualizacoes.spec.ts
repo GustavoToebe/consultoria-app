@@ -122,7 +122,11 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
   test(`grade: as mesmas colunas em todas as linhas e cartões iguais, com 4, 5, 13 e 14 itens (${largura}px)`, async ({ page }) => {
     for (const n of [4, 5, 13, 14]) {
       await abrir(page, largura, { itens: muitos(n) });
-      const caixas = await Promise.all((await page.getByTestId('cartao-da-atualizacao').all()).map(caixa));
+      const cartoes = page.getByTestId('cartao-da-atualizacao');
+      await expect(cartoes).toHaveCount(n);
+      // A grade começa em 1 coluna até medir a própria largura: espera o segundo cartão subir para a primeira linha.
+      if (largura >= 1280) await expect.poll(async () => (await caixa(cartoes.nth(1))).y - (await caixa(cartoes.nth(0))).y).toBe(0);
+      const caixas = await Promise.all((await cartoes.all()).map(caixa));
       const linhas = new Map<number, number[]>();
       for (const c of caixas) linhas.set(Math.round(c.y), [...(linhas.get(Math.round(c.y)) ?? []), Math.round(c.x)]);
       const porLinha = [...linhas.values()];
