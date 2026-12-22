@@ -377,7 +377,7 @@ describe('contas do painel', () => {
     });
     expect(r.rotulo).toBe('Resultado do mês (entradas − saídas registradas)');
     expect(r.mes).toBe('06/2026');
-    expect(r.descricao).toBe('Mês de 06/2026 · sempre o mês de hoje, não muda com o período acima');
+    expect(r.descricao).toBe('Mês de 06/2026 · sempre o mês de hoje, não muda com o período escolhido');
     expect(r.entradas).toBe('—');
     expect(r.resultado).toBe('—');
     expect(r.rotulo.toLowerCase()).not.toContain('lucro');

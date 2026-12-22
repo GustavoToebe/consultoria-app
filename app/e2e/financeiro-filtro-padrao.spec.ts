@@ -4,6 +4,7 @@ import type { CobrancaResponse } from '../src/api/financeiroTipos';
 import { simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { escolherMes } from './seletor-de-mes';
 
 /**
  * Filtro padrão das cobranças (19/11; "A receber" no lugar de "Ativas" em 30/11): a aba abre no atalho A receber (A vencer +
@@ -46,11 +47,6 @@ const comTema = (page: Page, tema: 'CLARO' | 'ESCURO') =>
 
 const chips = (page: Page) => page.getByRole('button', { name: /^Tirar filtro/ });
 const mes = (page: Page, texto: string) => page.getByRole('button', { name: `Mês de vencimento: ${texto}. Escolher.` });
-async function escolherMes(page: Page, rotulo: string) {
-  await page.getByRole('button', { name: /^Mês de vencimento: .*Escolher\.$/ }).click();
-  await page.getByRole('listbox', { name: 'Mês de vencimento' }).getByRole('option', { name: rotulo, exact: true }).click();
-  await historicoAssentado(page);
-}
 const ultimoPedido = (pedidos: { caminho: string; busca: URLSearchParams }[]) => pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
 const atalho = (page: Page, rotulo: string) => page.getByRole('radiogroup', { name: 'Situação das cobranças' }).getByRole('radio', { name: new RegExp(`^${rotulo}, \\d+$`) });
 const nome = (page: Page, texto: string) => page.getByText(texto, { exact: true });
@@ -188,7 +184,7 @@ test('quem chega com filtro próprio fica com o dele: Vencidas do Início (o ata
   expect(errosDaPagina).toEqual([]);
 });
 
-test('na lista do mês, os próximos 7 dias entram no lugar do mês de vencimento e não viram chip', async ({ page }) => {
+test('no seletor do mês, os próximos 7 dias entram no lugar do mês de vencimento e não viram chip', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { pedidos, errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: todas() }));
   await escolherMes(page, 'Próximos 7 dias');

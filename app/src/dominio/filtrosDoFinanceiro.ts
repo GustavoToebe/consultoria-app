@@ -6,6 +6,7 @@ import { atalhoDasSituacoes } from './atalhosDeCobrancas';
 import { periodoDoMes } from './financeiro';
 import { dataParaTela, somarDias } from './formatos';
 import { rotuloDoMesNumerico } from './mesDaCompetencia';
+import { mesDoPeriodo, type EscolhaDeMes } from './seletorDeMes';
 
 /**
  * Filtros do Financeiro (`docs/planos/filtros-nas-listas.md`, D7, D8 e lote 2): Cobranças (responsável, situações,
@@ -225,7 +226,7 @@ export function semOFiltroDeCobrancas(f: FiltrosDeCobrancas, chave: ChaveDoFiltr
 }
 
 /** Só o vencimento muda: um mês, os próximos 7 dias, um período ou, com `null`, todos os meses. Um tira o outro. */
-export function comOVencimento(f: FiltrosDeCobrancas, v: { mes: string } | { proximos7Dias: true } | { periodo: Periodo } | null): FiltrosDeCobrancas {
+export function comOVencimento(f: FiltrosDeCobrancas, v: EscolhaDeMes): FiltrosDeCobrancas {
   return {
     ...f, mesVencimento: v && 'mes' in v ? v.mes : null, proximos7Dias: !!v && 'proximos7Dias' in v, periodo: v && 'periodo' in v ? v.periodo : SEM_PERIODO,
   };
@@ -260,7 +261,7 @@ export interface FiltrosDeLancamentos {
   /** Categorias (texto livre, como gravadas); vazio = todas. */
   categorias: string[];
 }
-export type ChaveDoFiltroDeLancamentos = 'periodo' | 'tipo' | 'categoria';
+export type ChaveDoFiltroDeLancamentos = 'tipo' | 'categoria';
 export const SEM_FILTROS_DE_LANCAMENTOS: FiltrosDeLancamentos = { periodo: SEM_PERIODO, tipo: null, categorias: [] };
 export const CHAVES_DE_LANCAMENTOS = ['de', 'ate', 'tipo', 'categoria'] as const;
 
@@ -289,18 +290,31 @@ export const lancamentosParaEndereco = (f: FiltrosDeLancamentos): Record<string,
 export const chaveDosLancamentos = (f: FiltrosDeLancamentos, busca = '') =>
   JSON.stringify([f.periodo.de, f.periodo.ate, f.tipo, [...f.categorias].sort(), busca.trim()]);
 
-export const temFiltroDeLancamentos = (f: FiltrosDeLancamentos) => temPeriodo(f.periodo) || !!f.tipo || f.categorias.length > 0;
+/** Só o que veio do painel: o mês (ou o período) é do seletor do topo, que mostra e troca o seu; não vira chip nem conta aqui. */
+export const temFiltroDeLancamentos = (f: FiltrosDeLancamentos) => !!f.tipo || f.categorias.length > 0;
+
+/** O "Limpar filtros" dos lançamentos: tira o do painel e deixa o mês (ou o período) do topo. */
+export const limpoDosLancamentos = (f: FiltrosDeLancamentos): FiltrosDeLancamentos => ({ ...SEM_FILTROS_DE_LANCAMENTOS, periodo: f.periodo });
+
+/** O período em vigor, para o seletor de mês do topo: o do dia 1 ao último é o mês. */
+export function escolhaDosLancamentos({ periodo }: Pick<FiltrosDeLancamentos, 'periodo'>): EscolhaDeMes {
+  const mes = mesDoPeriodo(periodo);
+  return mes ? { mes } : temPeriodo(periodo) ? { periodo } : null;
+}
+
+/** Só o período muda. Os lançamentos não têm "Próximos 7 dias": o seletor de lá não o oferece. */
+export function comOPeriodoDosLancamentos(f: FiltrosDeLancamentos, e: EscolhaDeMes): FiltrosDeLancamentos {
+  return { ...f, periodo: e && 'mes' in e ? periodoDoMes(e.mes) : e && 'periodo' in e ? e.periodo : SEM_PERIODO };
+}
 
 export function chipsDosLancamentos(f: FiltrosDeLancamentos): ChipDoFinanceiro<ChaveDoFiltroDeLancamentos>[] {
   return [
-    ...(temPeriodo(f.periodo) ? [{ chave: 'periodo' as const, texto: `Data: ${textoDoPeriodo(f.periodo)}` }] : []),
     ...(f.tipo ? [{ chave: 'tipo' as const, texto: `Tipo: ${TIPOS_DO_FILTRO.find((o) => o.valor === f.tipo)?.rotulo ?? f.tipo}` }] : []),
     ...(f.categorias.length ? [{ chave: 'categoria' as const, texto: `Categoria: ${f.categorias.join(', ')}` }] : []),
   ];
 }
 
 export function semOFiltroDeLancamentos(f: FiltrosDeLancamentos, chave: ChaveDoFiltroDeLancamentos): FiltrosDeLancamentos {
-  if (chave === 'periodo') return { ...f, periodo: SEM_PERIODO };
   if (chave === 'tipo') return { ...f, tipo: null };
   return { ...f, categorias: [] };
 }

@@ -914,7 +914,7 @@ export function resultadoDoMesParaTela(r: Painel['resultadoDoMes'] | null | unde
   return {
     rotulo: ROTULO_RESULTADO_DO_MES,
     mes: rotuloDoMesNumerico(r?.mes),
-    descricao: `Mês de ${rotuloDoMesNumerico(r?.mes)} · sempre o mês de hoje, não muda com o período acima`,
+    descricao: `Mês de ${rotuloDoMesNumerico(r?.mes)} · sempre o mês de hoje, não muda com o período escolhido`,
     recebido: centavosParaTela(recebido),
     entradas: centavosParaTela(r?.entradasAvulsasCentavos),
     saidas: centavosParaTela(r?.saidasAvulsasCentavos),
