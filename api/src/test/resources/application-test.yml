@@ -120,6 +120,9 @@ treinos:
   # A rotina diária do reengajamento fica desligada: o teste chama RotinaDeReengajamento.rodar à mão.
   reengajamento:
     agendado: false
+  # Automações: o teste chama RotinaDeAutomacoes.rodar à mão.
+  automacoes:
+    agendado: false
   # Push ligado na suíte; o envio agendado fica desligado (o teste chama PushDoExpo.rodar à mão) e a URL do Expo é a do servidor
   # de mentira de cada teste. O modo desligado tem a sua classe (PushDesligadoIntegrationTest).
   push:

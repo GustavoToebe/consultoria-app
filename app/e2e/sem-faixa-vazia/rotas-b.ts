@@ -9,6 +9,7 @@ import { PLANO_ID, ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, ROTAS_DA_DIETA_COM_SUBSTI
 import { MUITOS_PLANOS, rotasDoFinanceiroB } from './dados-b/financeiro';
 import { INTERESSADO_ABERTO, ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
+import { ROTAS_AUTOMACOES } from './dados-b/automacoes';
 import { ROTAS_SATISFACAO, ROTAS_SATISFACAO_NAO_CONFIGURADA, ROTAS_SATISFACAO_SEM_RESPOSTAS } from './dados-b/satisfacao';
 import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
 import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionarios';
@@ -234,6 +235,9 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Configurar aberto', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01',
     depoisDeAbrir: (page) => page.getByRole('button', { name: 'Configurar pesquisa' }).click() },
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Sem respostas', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO_SEM_RESPOSTAS, preparar: fixarHoje, pronta: 'Sem respostas no período' },
+  { arquivo: 'treinador/automacoes', nome: 'Automações · Para revisar', caminho: '/treinador/automacoes', api: ROTAS_AUTOMACOES, pronta: 'Aluno Fictício 01' },
+  { arquivo: 'treinador/automacoes', nome: 'Automações · Regras', caminho: '/treinador/automacoes?aba=regras', api: ROTAS_AUTOMACOES, pronta: 'Pergunta da semana' },
+  { arquivo: 'treinador/automacoes', nome: 'Automações · Histórico', caminho: '/treinador/automacoes?aba=historico', api: ROTAS_AUTOMACOES, pronta: 'Aluno Fictício 04' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01' },
   // Modelos e regras (14/12): com modelos (lista e prazo lado a lado, mesma altura) e sem nenhum (os pontos de partida em cartões).
   { arquivo: 'treinador/contratos', nome: 'Contratos · Modelos e regras', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01', eu: COM_CONTRATO_ALTERAR,

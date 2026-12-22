@@ -43,7 +43,12 @@ public enum TipoDePush {
      * Ao aluno convidado a avaliar a consultoria (pesquisa de satisfação). Também não passa pela fila: sai direto por
      * {@link PushDeSatisfacao}, uma vez por convite, com este texto fixo.
      */
-    SATISFACAO("Como está sendo sua experiência?", "Leva menos de 1 minuto. Abra o app para avaliar.", "satisfacao");
+    SATISFACAO("Como está sendo sua experiência?", "Leva menos de 1 minuto. Abra o app para avaliar.", "satisfacao"),
+    /**
+     * Ao aluno que recebeu mensagem ou resposta pelas Automações (V230). Sai direto ({@link PushDeReengajamento#avisarMensagem}), fora
+     * da fila; texto fixo: o conteúdo só se lê dentro do app, autenticado.
+     */
+    MENSAGEM("Nova mensagem", "Abra o app para ler.", "mensagem");
 
     private final String titulo;
     private final String corpo;
@@ -80,6 +85,7 @@ public enum TipoDePush {
             case COBRANCA_ATRASADA -> "/treinador/financeiro?aba=cobrancas&situacao=VENCIDA";
             case ACESSO_PAUSADO -> "/treinador/alunos?emAtraso=true";
             case SATISFACAO -> "/aluno/satisfacao";
+            case MENSAGEM -> "/aluno/mensagens";
             case REENGAJAMENTO -> null;
         };
     }

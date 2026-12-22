@@ -151,9 +151,9 @@ describe('MENU_DO_TREINADOR', () => {
     expect(rodape.every((m) => m.rodape && !m.grupo)).toBe(true);
   });
 
-  it('o menu do dia a dia tem 12 itens, cada um num lugar só (10/12; Sem registro em 14/12)', () => {
+  it('o menu do dia a dia tem 13 itens, cada um num lugar só (10/12; Sem registro em 14/12; Automações em 22/12)', () => {
     const porGrupo = (g: GrupoDoMenu) => MENU_DO_TREINADOR.filter((m) => m.grupo === g).map((m) => m.caminho.replace('/treinador/', ''));
-    expect(porGrupo('Acompanhamento')).toEqual(['alunos', 'atualizacoes', 'sem-registro', 'agenda', 'comunidade', 'satisfacao']);
+    expect(porGrupo('Acompanhamento')).toEqual(['alunos', 'atualizacoes', 'sem-registro', 'agenda', 'comunidade', 'satisfacao', 'automacoes']);
     expect(porGrupo('Conteúdo')).toEqual(['planejamento', 'biblioteca']);
     expect(porGrupo('Vendas')).toEqual(['interessados', 'vitrine']);
     expect(porGrupo('Gestão')).toEqual(['financeiro', 'contratos', 'numeros']);

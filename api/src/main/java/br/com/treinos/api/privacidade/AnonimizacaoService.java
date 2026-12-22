@@ -69,6 +69,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDoAluno importacoesAssistidas;
     private final br.com.treinos.api.whatsapp.FilaDeAvisos avisosPeloWhatsApp;
     private final br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano;
+    private final br.com.treinos.api.automacoes.AutomacoesRepositorio automacoes;
     private final br.com.treinos.api.contratos.ContratoService contratos;
     private final br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes;
@@ -93,6 +94,7 @@ public class AnonimizacaoService {
                                br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDoAluno importacoesAssistidas,
                                br.com.treinos.api.whatsapp.FilaDeAvisos avisosPeloWhatsApp,
                                br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano,
+                               br.com.treinos.api.automacoes.AutomacoesRepositorio automacoes,
                                br.com.treinos.api.contratos.ContratoService contratos,
                                br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
                                br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes,
@@ -109,6 +111,7 @@ public class AnonimizacaoService {
         this.midiasDasSessoes = midiasDasSessoes;
         this.atencao = atencao;
         this.avisosDePlano = avisosDePlano;
+        this.automacoes = automacoes;
         this.contratos = contratos;
         this.avisosPeloWhatsApp = avisosPeloWhatsApp;
         this.importacoesAssistidas = importacoesAssistidas;
@@ -230,6 +233,8 @@ public class AnonimizacaoService {
         // As tags do aluno (V093): o nome é texto livre do treinador e pode identificar a pessoa; a ligação sai e a tag da consultoria fica.
         nativo.apagarTagsDoAluno(consultoriaId, alunoId);
         nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
+        // Automações (V230): as mensagens e respostas dele saem, e ele deixa o público das regras.
+        automacoes.apagarDoAluno(consultoriaId, alunoId);
         // Placas por exercício (V131): preferência de quem não usa mais o app; as séries guardam as placas de cada registro e ficam.
         placas.apagarDoAluno(consultoriaId, alunoId);
         // Pesquisa de satisfação (V142): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.

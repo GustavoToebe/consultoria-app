@@ -13,7 +13,7 @@ jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }))
 /** Os passos, a ordem e o que cada um ensina não mudam (pedido de 11/12): só a forma de mostrar. */
 const TITULOS: Record<Publico, string[]> = {
   treinador: [
-    'Boas-vindas', 'Menu e busca', 'Alunos', 'Interessados', 'Ficha do aluno', 'Pastas de plano', 'Atualizações', 'Agenda', 'Comunidade', 'Satisfação',
+    'Boas-vindas', 'Menu e busca', 'Alunos', 'Interessados', 'Ficha do aluno', 'Pastas de plano', 'Atualizações', 'Agenda', 'Comunidade', 'Satisfação', 'Automações',
     'Números', 'Editores de plano', 'Biblioteca', 'Importar planilhas', 'Planejamento', 'Marca, Equipe e Auditoria', 'Sua conta e Ajuda',
   ],
   aluno: [

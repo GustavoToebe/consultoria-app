@@ -70,6 +70,7 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
             new Recurso("/contratos/{id}", "id", "ContratoAluno", "Contrato não encontrado."),
             // "Visto" do aviso da nota no treino (PUT/DELETE .../{id}/visto); o lote (.../vistas) confere os alunos no serviço.
             new Recurso("/notas-de-exercicio/avisos/{id}", "id", "AvisoNotaNoTreino", "Nota não encontrada."),
+            new Recurso("/automacoes/entregas/{id}", "id", "EntregaDeAutomacao", "Mensagem não encontrada."),
             // O compromisso pode ter vários alunos: com a trava, só abre e altera o que é do próprio membro.
             new Recurso("/agenda/compromissos/{id}", "id", "select c.responsavelId from Compromisso c where c.id = :id", Dono.RESPONSAVEL,
                     "Compromisso não encontrado."),

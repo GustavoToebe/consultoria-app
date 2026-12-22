@@ -57,7 +57,7 @@ public class AniversariantesService {
                 .toList();
     }
 
-    static int diasAte(MonthDay aniversario, LocalDate hoje) {
+    public static int diasAte(MonthDay aniversario, LocalDate hoje) {
         LocalDate proximo = aniversario.atYear(hoje.getYear());
         if (proximo.isBefore(hoje)) {
             proximo = aniversario.atYear(hoje.getYear() + 1);

@@ -65,6 +65,8 @@ Separar os modos “Pino + extra” e “Anilhas”. Distinguir carga por lado d
 3. Persistir eventos e entregas de forma transacional. Usar chave única por consultoria, regra, destinatário e ocorrência (sessão, aniversário anual, semana ou episódio de ausência). Reavaliar pausa, acesso, preferências, fuso e horário de silêncio antes de disparar. Encerrar o episódio ao voltar a treinar. Não disparar elogios retroativos de importações. Repetir falhas transitórias com limite e identificar casos de entrega incerta para conferência.
 4. Usar push genérico para abrir o conteúdo autenticado. WhatsApp oficial apenas se configurado e com modelo permitido e adesão do destinatário. Manter a fila manual identificada como manual. Preservar os lembretes financeiros existentes sem duplicá-los.
 
+  Entregue em 22/12 (branch `automacoes-22-12`; commit: pendente; run da CI: pendente): itens 1 a 3 e o push genérico do 4. Canal: app com push genérico; WhatsApp só manual (o envio oficial pela Meta não foi ligado às automações). "Turma" é a tag de aluno.
+
 **3B · Importação por prints.** Reaproveitar TelaImportacao, EnvioDeArquivos, AreaDeSoltarArquivos, ConferirOArquivo e o processamento assistido. A web já aceita vários arquivos. Verificar a seleção múltipla no celular e completar a experiência de galeria. Agrupar e ordenar até dez imagens por lote dentro dos limites existentes. Manter JPG/PNG e prever conversão local de HEIC/WebP quando suportada, com erro claro por arquivo. Respeitar a configuração e o aviso de envio integral ao provedor.
 
   Entregue em 21/12 (branch `importacao-prints-21-12`; commit: pendente; run da CI: pendente), só no app: lote de até 10 imagens com ordem antes do envio, "Escolher da galeria" no celular, HEIC e WebP convertidos no aparelho e motivo por arquivo. Alunos, treino, dieta e peso já eram destinos do motor. Falta conferir a galeria num celular real.
@@ -109,4 +111,5 @@ Congelar critério e prêmio ao abrir adesões. Durante as 48 h propostas após 
 - 3B: corrigir ou reenviar só a página problemática exige rota por arquivo (hoje a sessão não remove nem relê um arquivo).
 - 3B: conciliação de páginas além da junção por aluno, aviso de duplicata entre páginas e origem de cada campo exigem mudança no contrato da leitura.
 - 3B: reduzir no aparelho o JPG ou PNG acima de 900 KB escolhido em arquivo ou arrastado (hoje só pela galeria) é decisão de produto (legibilidade).
-- Passos 2 a 5 e o 3A ainda não entregues. Validar com o treinador os padrões propostos de empate, tolerância offline e apresentação de cargas assimétricas antes de fechar as respectivas regras.
+- 3A: envio automático por WhatsApp oficial (modelo aprovado e adesão), nova tentativa do push e conferência de entrega incerta, retenção das mensagens e sobreposição com o aviso "para quem sumiu" (quem liga os dois manda dois avisos).
+- Passos 2, 4 e 5 ainda não entregues. Validar com o treinador os padrões propostos de empate, tolerância offline e apresentação de cargas assimétricas antes de fechar as respectivas regras.
