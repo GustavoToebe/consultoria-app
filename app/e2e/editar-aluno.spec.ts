@@ -33,7 +33,7 @@ async function abrir(page: Page, { largura, eu = ACESSO_TOTAL, tema = 'CLARO', t
       await fixarHoje(p);
       await p.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema]);
     },
-    pronta: 'Dias para nova atualização (opcional)',
+    pronta: 'Atualização a cada',
     api: {
       ...api,
       [chave]: (_p, r) => json(r, ficha),
@@ -79,7 +79,7 @@ async function trocarQuestionarioETags(page: Page) {
 for (const largura of LARGURAS) {
   test(`${largura} px: rótulos na mesma altura (com e sem selo e ⓘ), redes na largura toda, colunas parecidas e nada para o lado`, async ({ page }) => {
     await abrir(page, { largura });
-    await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Próxima atualização: 02/11 · em 14 dias');
+    await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Plano começando hoje vai até 02/11');
     // Todo rótulo tem a mesma altura, e o ⓘ e o selo ficam no centro da linha dele (nunca embaixo).
     await expect(async () => {
       const linhas = await page.getByTestId('rotulo-do-campo').evaluateAll((nos) => nos.map((no) => {
@@ -168,7 +168,7 @@ test('Salvar grava os dados, o questionário e as tags (a nova é criada só ago
   const { gravados } = await abrir(page, { largura: 1280 });
   await trocarQuestionarioETags(page);
   await page.getByRole('radio', { name: '30', exact: true }).click();
-  await expect(campo(page, 'Dias para nova atualização (opcional)')).toHaveValue('30');
+  await expect(campo(page, 'Atualização a cada, em dias')).toHaveValue('30');
   expect(gravados).toEqual([]);
   await salvar(page).click();
   await expect(page.getByText('Dados salvos.')).toBeVisible();
