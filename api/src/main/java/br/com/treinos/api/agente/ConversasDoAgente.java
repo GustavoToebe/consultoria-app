@@ -70,8 +70,8 @@ public class ConversasDoAgente {
         AgenteConversa c = conversas.findById(conversaId).orElseThrow(() -> new NaoEncontradoException("Conversa não encontrada."));
         List<AgenteMensagem> anteriores = mensagens.findByConversaIdOrderByCriadoEmAsc(conversaId);
         List<AgenteMensagem> recentes = anteriores.subList(Math.max(0, anteriores.size() - HISTORICO_MAXIMO), anteriores.size());
-        AgenteMensagem pergunta = mensagens.save(new AgenteMensagem(conversaId, AgenteMensagem.USUARIO, texto, agora));
-        AgenteMensagem resposta = mensagens.save(new AgenteMensagem(conversaId, AgenteMensagem.ASSISTENTE, "", agora.plusMillis(1)));
+        AgenteMensagem pergunta = mensagens.save(new AgenteMensagem(conversaId, alunoContextoId, AgenteMensagem.USUARIO, texto, agora));
+        AgenteMensagem resposta = mensagens.save(new AgenteMensagem(conversaId, alunoContextoId, AgenteMensagem.ASSISTENTE, "", agora.plusMillis(1)));
         c.tocar(alunoContextoId, agora);
         conversas.save(c);
         return new Turno(pergunta.getId(), resposta.getId(), List.copyOf(recentes));
@@ -87,10 +87,14 @@ public class ConversasDoAgente {
         return alteracoes.findByMensagemId(mensagemId);
     }
 
-    /** Retenção: apaga as conversas paradas antes do limite (mensagens e alterações saem em cascata). Do tenant atual. */
+    /**
+     * Retenção: apaga as mensagens escritas antes do limite (alterações em cascata) e depois as conversas antigas que ficaram sem
+     * mensagem; devolve quantas conversas saíram. Do tenant atual.
+     */
     @Transactional
     public int apagarAntesDe(Instant limite) {
-        return conversas.apagarAntesDe(limite);
+        mensagens.apagarAntesDe(limite);
+        return conversas.apagarVaziasAntesDe(limite);
     }
 
 }

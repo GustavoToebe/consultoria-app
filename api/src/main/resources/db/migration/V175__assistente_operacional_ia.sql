@@ -73,6 +73,8 @@ CREATE TABLE agente_mensagem (
     id                  uuid PRIMARY KEY,
     consultoria_id      uuid NOT NULL,
     conversa_id         uuid NOT NULL,
+    -- aluno em foco quando a mensagem foi escrita (o da conversa muda): é por ele que a anonimização acha a conversa
+    aluno_id            uuid,
     papel               varchar(10) NOT NULL,
     texto               text NOT NULL DEFAULT '',
     creditos_consumidos integer NOT NULL DEFAULT 0,
@@ -83,6 +85,8 @@ CREATE TABLE agente_mensagem (
     CONSTRAINT ux_agente_mensagem_consultoria_id UNIQUE (consultoria_id, id)
 );
 CREATE INDEX ix_agente_mensagem_conversa ON agente_mensagem (consultoria_id, conversa_id, criado_em);
+CREATE INDEX ix_agente_mensagem_aluno ON agente_mensagem (consultoria_id, aluno_id) WHERE aluno_id IS NOT NULL;
+CREATE INDEX ix_agente_mensagem_criado ON agente_mensagem (consultoria_id, criado_em);
 
 -- 5. Alteração em rascunho feita pelo agente numa mensagem (um plano por linha): o rascunho de antes, para o Desfazer, e a versão
 --    do plano logo depois (o Desfazer só vale se ninguém mexeu depois: 409 CONFLITO_EDICAO). Sem FK para o plano (treino e dieta são

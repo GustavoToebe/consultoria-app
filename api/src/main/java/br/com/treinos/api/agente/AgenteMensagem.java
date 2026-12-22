@@ -28,6 +28,8 @@ public class AgenteMensagem {
     private UUID consultoriaId;
     @Column(name = "conversa_id", nullable = false, updatable = false)
     private UUID conversaId;
+    @Column(name = "aluno_id", updatable = false)
+    private UUID alunoId;
     @Column(nullable = false, updatable = false, length = 10)
     private String papel;
     @Column(nullable = false)
@@ -40,8 +42,9 @@ public class AgenteMensagem {
     protected AgenteMensagem() {
     }
 
-    AgenteMensagem(UUID conversaId, String papel, String texto, Instant agora) {
+    AgenteMensagem(UUID conversaId, UUID alunoId, String papel, String texto, Instant agora) {
         this.conversaId = conversaId;
+        this.alunoId = alunoId;
         this.papel = papel;
         this.texto = limitar(texto);
         this.criadoEm = agora;

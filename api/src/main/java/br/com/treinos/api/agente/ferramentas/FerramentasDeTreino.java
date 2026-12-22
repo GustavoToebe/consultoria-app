@@ -55,7 +55,8 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
                                 + "\"required\":[\"alunoId\",\"planoId\",\"exercicioUid\",\"novoExercicioId\"]}",
                         FerramentasDeTreino::podeComBiblioteca, this::substituir),
                 new FerramentaDoAgente("adicionar_exercicio_treino",
-                        "Inclui um exercício da biblioteca no fim de uma sessão do rascunho, com séries e repetições.",
+                        "Inclui um exercício de força da biblioteca no fim de uma sessão do rascunho, com séries e repetições. "
+                                + "Não inclui cardio.",
                         "{\"type\":\"object\",\"properties\":{" + base + ",\"sessaoUid\":{\"type\":\"string\"},"
                                 + "\"exercicioId\":{\"type\":\"string\"},\"series\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":10},"
                                 + "\"repsMin\":{\"type\":\"integer\"},\"repsMax\":{\"type\":\"integer\"}},"
@@ -111,6 +112,9 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
     private JsonNode adicionar(JsonNode in, ContextoDoAgente ctx) {
         AcessoAtual.exigir("BIBLIOTECA_LER");
         Exercicio novo = daBiblioteca(Dados.uuid(in, "exercicioId"));
+        if (novo.getModalidade() == Exercicio.Modalidade.CARDIO) {
+            throw new ErroDaFerramenta("Exercício de cardio se inclui pelo editor, com o bloco de cardio dele.");
+        }
         String sessaoUid = Dados.textoObrigatorio(in, "sessaoUid");
         Integer n = Dados.inteiroNaFaixa(in, "series", 1, MAXIMO_DE_SERIES_NOVAS);
         Integer min = Dados.inteiroNaFaixa(in, "repsMin", REPS_MINIMAS, REPS_MAXIMAS);
@@ -123,10 +127,10 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
                 List.of("exercicio", "series"), raiz -> {
                     ObjectNode sessao = ArvoreDoPlano.sessao(raiz, sessaoUid).no();
                     ArrayNode exs = sessao.get("exercicios") instanceof ArrayNode a ? a : sessao.putArray("exercicios");
-                    // o tipo da série (da metodologia da consultoria) e a unidade vêm de um exercício que já existe: o modelo não os inventa
-                    ObjectNode modelo = exs.size() > 0 && exs.get(0) instanceof ObjectNode o ? o : primeiroExercicioDoPlano(raiz);
-                    ObjectNode serieModelo = modelo.path("series").size() > 0 && modelo.path("series").get(0) instanceof ObjectNode s ? s : null;
-                    if (serieModelo == null) throw new ErroDaFerramenta("Não há uma série de referência neste plano; inclua o exercício pelo editor.");
+                    // o tipo da série (da metodologia da consultoria), o descanso e a unidade vêm de um exercício de força que já existe: o
+                    // modelo não os inventa. Carga, esforço, técnica e texto são daquele exercício e não são copiados.
+                    ObjectNode modelo = exercicioDeReferencia(exs, raiz);
+                    JsonNode serieModelo = modelo.path("series").get(modelo.path("series").size() - 1); // a última: depois do aquecimento
                     ObjectNode ex = exs.addObject();
                     ex.put("uid", UUID.randomUUID().toString());
                     ex.put("exercicioId", novo.getId().toString());
@@ -136,10 +140,11 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
                     if (modelo.hasNonNull("unidade")) ex.set("unidade", modelo.get("unidade"));
                     ArrayNode series = ex.putArray("series");
                     for (int i = 0; i < n; i++) {
-                        ObjectNode s = serieNova(serieModelo);
+                        ObjectNode s = series.addObject().put("uid", UUID.randomUUID().toString());
+                        s.set("tipo", serieModelo.get("tipo"));
+                        if (serieModelo.hasNonNull("descansoSegundos")) s.set("descansoSegundos", serieModelo.get("descansoSegundos"));
                         s.put("repsMin", min);
                         s.put("repsMax", max);
-                        series.add(s);
                     }
                     return raiz;
                 });
@@ -231,13 +236,21 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
                 .orElseThrow(() -> new ErroDaFerramenta("Exercício não encontrado na biblioteca."));
     }
 
-    private static ObjectNode primeiroExercicioDoPlano(ObjectNode raiz) {
+    /** O primeiro exercício de força (da sessão; senão do plano) cuja última série tem tipo. */
+    private static ObjectNode exercicioDeReferencia(ArrayNode daSessao, ObjectNode raiz) {
+        List<JsonNode> candidatos = new java.util.ArrayList<>();
+        daSessao.forEach(candidatos::add);
         for (ArrayNode sessoes : ArvoreDoPlano.listasDeSessoes(raiz)) {
-            for (JsonNode s : sessoes) {
-                for (JsonNode e : s.path("exercicios")) if (e instanceof ObjectNode o) return o;
+            for (JsonNode s : sessoes) s.path("exercicios").forEach(candidatos::add);
+        }
+        for (JsonNode e : candidatos) {
+            JsonNode series = e.path("series");
+            if (e instanceof ObjectNode o && !"CARDIO".equals(e.path("modalidade").asText("")) && series.size() > 0
+                    && series.get(series.size() - 1).hasNonNull("tipo")) {
+                return o;
             }
         }
-        throw new ErroDaFerramenta("O plano não tem nenhum exercício de referência; monte o primeiro pelo editor.");
+        throw new ErroDaFerramenta("Não há uma série de referência neste plano; inclua o exercício pelo editor.");
     }
 
     private static ObjectNode serie(ArrayNode series, String uid) {

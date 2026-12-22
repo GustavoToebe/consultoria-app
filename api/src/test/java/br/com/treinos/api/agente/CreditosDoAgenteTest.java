@@ -59,6 +59,21 @@ class CreditosDoAgenteTest {
     }
 
     @Test
+    void cicloQueVirouEntreAReservaEOAcertoNaoCobraOExcedenteDoAvulso() {
+        var saldo = new AgenteSaldo(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), Instant.parse("2026-12-01T12:00:00Z"));
+        saldo.devolverAoAvulso(10, Instant.parse("2026-12-01T12:00:00Z")); // avulso comprado
+        var dezembro = em("2027-01-01T02:59:00Z", saldo, 5);
+        var janeiro = em("2027-01-01T03:01:00Z", saldo, 5);
+
+        var reserva = dezembro.reservar();
+        janeiro.reservar(); // outra mensagem vira o ciclo antes do acerto
+
+        assertThat(janeiro.liquidar(reserva, 4)).isEqualTo(1);
+        assertThat(saldo.getSaldoAvulso()).isEqualTo(10);
+        assertThat(saldo.getUsadosNoCiclo()).isEqualTo(1);
+    }
+
+    @Test
     void semFranquiaConfiguradaNaoHaCreditoMensal() {
         // Padrão 0 (decisão de preço do Gustavo pendente): só o saldo avulso paga mensagem.
         var saldo = new AgenteSaldo(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), Instant.parse("2026-12-01T12:00:00Z"));
