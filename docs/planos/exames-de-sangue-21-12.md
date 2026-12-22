@@ -47,6 +47,8 @@ Não há entidade, aba ou anexo de exame. Existem só upload da importação ass
 
 ## Pendências
 
+As três abaixo passaram para o L6 de [leitura-com-ia-e-dicionario-22-12.md](leitura-com-ia-e-dicionario-22-12.md) (22/12).
+
 - Limite de chamadas na leitura por IA (`POST .../ler`, aluno e equipe): o aluno pode repetir sem teto; cada chamada manda até 10 MiB ao provedor (o limite por imagem do provedor não foi conferido; o app reduz a foto antes de enviar) e prende a thread até 3 min. Falta um limite por aluno e por hora (como o das outras rotas de IA). Não implementado.
 - `exame_marcador.aluno_id` não está amarrado ao exame por FK (só `exame_id`): o `aluno_id` do marcador é copiado do exame pela API e nada no banco impede divergir. Amarrar com FK composta `(exame_id, aluno_id)` em migration futura. Não implementado.
 - `exame.arquivo_tipo` e `exame.arquivo_tamanho` ficaram sem uso desde a V185 (a cópia antiga da API ainda os lê durante a troca de versão): remover numa migration futura.
