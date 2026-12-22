@@ -126,7 +126,7 @@ export function FolhaDoExame({ fonte, exame, inicial, deLeitura, arquivoHabilita
           <>
             <Texto variante="pequeno">
               {arquivo ? `${arquivo.arquivo.tipo === 'application/pdf' ? 'PDF' : 'Foto'} escolhido: será enviado ao salvar.`
-                : exame?.temArquivo ? `${exame.arquivoTipo === 'PDF' ? 'PDF' : 'Foto'} já anexado. Escolha outro para trocar.` : 'PDF ou foto do laudo, até 1 MB.'}
+                : exame?.temArquivo ? `${exame.arquivoTipo === 'PDF' ? 'PDF' : 'Foto'} já anexado. Escolha outro para trocar.` : 'PDF ou foto do laudo, até 10 MB.'}
             </Texto>
             <View style={estilos.botoes}>
               <Botao rotulo={temArquivo ? 'Trocar por PDF' : 'Anexar PDF'} tipo="secundario" Icone={FileText} aoTocar={() => escolher('pdf')} desabilitado={salvando} />

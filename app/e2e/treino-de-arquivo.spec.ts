@@ -99,7 +99,7 @@ test('arquivo com mais de uma pessoa é recusado, não traz nada e a sessão tam
   const { canceladas } = await abrir(page, { largura: 1280, pessoas: 2 });
   await page.getByRole('button', { name: 'Enviar arquivo', exact: true }).click();
   const folha = await escolher(page);
-  await expect(folha.getByText(/mais de uma pessoa/)).toBeVisible();
+  await expect(folha.getByText(/mais de uma pessoa\. Use a importação assistida/)).toBeVisible();
   await expect(folha.getByRole('button', { name: 'Trazer para o editor' })).toBeDisabled();
   expect(canceladas).toEqual([SESSAO_ID]);
 });

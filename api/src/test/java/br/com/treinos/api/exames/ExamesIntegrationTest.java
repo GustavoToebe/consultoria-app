@@ -268,17 +268,22 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         assertThat(sino(travado)).isEmpty();
         assertThat(sino(treinador)).hasSize(1);
 
-        // Responsável sem EXAME_LER: ninguém recebe.
+        // Responsável sem EXAME_LER: o aviso vai aos administradores.
         responsavel(semExame);
         exameDoAluno("93");
         assertThat(sino(semExame)).isEmpty();
-        assertThat(sino(treinador)).hasSize(1);
+        assertThat(sino(treinador)).hasSize(2);
+
+        // Sem responsável: administradores também.
+        banco.update("update aluno set responsavel_id = null where id = ?", alunoId);
+        exameDoAluno("95");
+        assertThat(sino(treinador)).hasSize(3);
 
         // Responsável com a permissão e a trava: só ele.
         responsavel(travado);
         exameDoAluno("94");
         assertThat(sino(travado)).hasSize(1);
-        assertThat(sino(treinador)).hasSize(1);
+        assertThat(sino(treinador)).hasSize(3);
     }
 
     @Test
@@ -319,6 +324,24 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         // Nada ficou guardado: o exame segue sem original (baixar dá 404, não 422).
         baixar("/aluno/exames/" + exame + "/arquivo", aluno, 404);
         assertThat(api.get("/aluno/exames", aluno, 200).path("exames").get(0).path("temArquivo").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aceitaOriginalDeAte10MiBERecusaUmByteAMais() throws Exception {
+        UUID exame = exameDoAluno("92");
+        byte[] noLimite = new byte[RegrasDoExame.ARQUIVO_BYTES_MAXIMO];
+        System.arraycopy(PDF, 0, noLimite, 0, PDF.length);
+
+        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, noLimite, 200);
+        assertThat(baixar(doAluno() + "/" + exame + "/arquivo", treinador, 200).getResponse().getContentAsByteArray()).hasSize(noLimite.length);
+
+        UUID outro = exameDoAluno("93");
+        byte[] acima = new byte[RegrasDoExame.ARQUIVO_BYTES_MAXIMO + 1];
+        System.arraycopy(PDF, 0, acima, 0, PDF.length);
+        MvcResult recusado = enviarArquivo("/aluno/exames/" + outro + "/arquivo", aluno, acima, 413);
+        assertThat(api.ler(recusado).path("codigo").asString()).isEqualTo("EXAME_ARQUIVO_GRANDE");
+        // Nada ficou guardado: o exame segue sem original.
+        baixar("/aluno/exames/" + outro + "/arquivo", aluno, 404);
     }
 
     @Test

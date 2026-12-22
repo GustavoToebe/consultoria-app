@@ -16,6 +16,8 @@ public final class RegrasDoExame {
     /** Marcadores por exame e exames por aluno (teto contra abuso; um laudo comum tem de 5 a 60 linhas). */
     public static final int MARCADORES_POR_EXAME = 80;
     public static final int EXAMES_POR_ALUNO = 200;
+    /** O original do exame (PDF ou JPEG): 10 MiB, o mesmo teto do multipart do servidor para a rota do arquivo. */
+    public static final int ARQUIVO_BYTES_MAXIMO = 10 * 1024 * 1024;
 
     // "13,5", "13.5", "1.234,5" e "-2": só número. "<0,5", "Reagente" e "1/80" não são números e ficam sem ponto no gráfico.
     private static final Pattern COM_MILHAR = Pattern.compile("-?\\d{1,3}(\\.\\d{3})+,\\d+");

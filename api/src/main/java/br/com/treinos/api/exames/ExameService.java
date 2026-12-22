@@ -5,6 +5,8 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.Papel;
+import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
@@ -29,6 +31,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -253,20 +256,25 @@ public class ExameService {
     // ---- interno ----
 
     /**
-     * Aviso no sino (só ele, sem push), na mesma transação: vai apenas ao responsável do aluno que abre a aba (ativo, com
+     * Aviso no sino (só ele, sem push), na mesma transação: vai ao responsável do aluno que abre a aba (ativo, com
      * {@link #PERMISSOES_DO_AVISO}), como o aviso de ponto de atenção; assim a trava "só os próprios alunos" vale sempre. Sem
-     * responsável, ou sem a permissão, ninguém. Texto fixo: sem nome, valor nem nada do laudo.
+     * responsável que a abra, vai aos administradores, que veem todos os alunos. Texto fixo: sem nome, valor nem nada do laudo.
      */
     private void avisarResponsavel(Aluno aluno, Exame exame) {
-        if (aluno.getResponsavelId() == null) {
-            return;
-        }
-        usuarios.findById(aluno.getResponsavelId())
-                .filter(u -> aluno.getConsultoriaId().equals(u.getConsultoriaId()) && !u.isTecnico()
-                        && permissoes.codigos(u).containsAll(PERMISSOES_DO_AVISO))
-                .ifPresent(u -> notificacoes.registrarParaMembro(aluno.getConsultoriaId(), u.getId(), "EXAME_ENVIADO", "Exame enviado",
-                        "Um aluno enviou um exame. Abra o app para ver.", "/treinador/alunos/" + aluno.getId() + "?aba=exames",
-                        exame.getId().toString()));
+        List<Usuario> destinos = Optional.ofNullable(aluno.getResponsavelId())
+                .flatMap(usuarios::findById)
+                .filter(u -> abreOsExames(aluno, u))
+                .map(List::of)
+                .orElseGet(() -> usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(aluno.getConsultoriaId(), Papel.TREINADOR).stream()
+                        .filter(u -> abreOsExames(aluno, u) && permissoes.administrador(u)).toList());
+        destinos.forEach(u -> notificacoes.registrarParaMembro(aluno.getConsultoriaId(), u.getId(), "EXAME_ENVIADO", "Exame enviado",
+                "Um aluno enviou um exame. Abra o app para ver.", "/treinador/alunos/" + aluno.getId() + "?aba=exames",
+                exame.getId().toString()));
+    }
+
+    private boolean abreOsExames(Aluno aluno, Usuario u) {
+        return aluno.getConsultoriaId().equals(u.getConsultoriaId()) && u.isAtivo() && !u.isTecnico()
+                && permissoes.codigos(u).containsAll(PERMISSOES_DO_AVISO);
     }
 
     private ExameResponse resposta(Exame exame) {
