@@ -4,6 +4,7 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.RemetenteDaConsultoria;
@@ -37,6 +38,8 @@ class PreparoDoLembrete {
     static final String NAO_E_MENSALIDADE = "NAO_E_MENSALIDADE";
     /** D18: a mensalidade que a Kiwify cobra não recebe lembrete por e-mail (a Kiwify tenta de novo por conta própria). */
     static final String COBRANCA_AUTOMATICA = "COBRANCA_AUTOMATICA";
+    /** O teste grátis da consultoria acabou: nenhuma cobrança automática sai aos alunos dela. */
+    static final String TESTE_ENCERRADO = "TESTE_ENCERRADO";
 
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@<>\"(),;:]+@[^\\s@<>\"(),;:]+\\.[^\\s@<>\"(),;:]+$");
 
@@ -65,14 +68,17 @@ class PreparoDoLembrete {
     private final ConsultoriaRepository consultorias;
     private final ResponsavelFinanceiroRepository responsaveis;
     private final CobrancaAutomatica automatica;
+    private final ContaLocalRepositorio contas;
     private final RemetenteProprio proprio;
     private final String appUrl;
 
     PreparoDoLembrete(CobrancaAlunoRepository cobrancas, ContratacaoAlunoRepository contratacoes,
                       ConfiguracaoDeLembretesRepository configuracoes, AlunoRepository alunos, UsuarioRepository usuarios,
                       ConsultoriaRepository consultorias, ResponsavelFinanceiroRepository responsaveis,
-                      CobrancaAutomatica automatica, RemetenteProprio proprio, @Value("${treinos.app-url:}") String appUrl) {
+                      CobrancaAutomatica automatica, ContaLocalRepositorio contas, RemetenteProprio proprio,
+                      @Value("${treinos.app-url:}") String appUrl) {
         this.automatica = automatica;
+        this.contas = contas;
         this.proprio = proprio;
         this.cobrancas = cobrancas;
         this.contratacoes = contratacoes;
@@ -86,6 +92,9 @@ class PreparoDoLembrete {
 
     @Transactional(readOnly = true)
     Preparo preparar(LembretesRepositorio.Reservado lembrete, LocalDate hoje) {
+        if (contas.testeEncerrado(lembrete.consultoriaId())) {
+            return Preparo.cancelar(TESTE_ENCERRADO);
+        }
         Optional<CobrancaAluno> achada = cobrancas.findById(lembrete.cobrancaId());
         if (achada.isEmpty() || achada.get().getSituacao() != CobrancaAluno.Situacao.ABERTA) {
             return Preparo.cancelar(COBRANCA_NAO_ABERTA);

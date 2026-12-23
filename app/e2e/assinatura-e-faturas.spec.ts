@@ -129,7 +129,7 @@ test('1280: faturas em tabela, da mais recente para a mais antiga, com a situaç
   const linhas = tabela.getByRole('row').filter({ has: page.getByRole('cell') });
   await expect(linhas).toHaveCount(4);
   await expect(linhas.nth(0)).toContainText('25/10/2026');
-  await expect(linhas.nth(0)).toContainText('Em aberto');
+  await expect(linhas.nth(0)).toContainText('A vencer');
   await expect(linhas.nth(1)).toContainText('10/09/2026');
   await expect(linhas.nth(1)).toContainText('Vencida');
   await expect(linhas.nth(2)).toContainText('10/08/2026');
@@ -141,7 +141,7 @@ test('1280: faturas em tabela, da mais recente para a mais antiga, com a situaç
   await expect(linhas.nth(1).getByRole('button', { name: ONLINE ? 'Pagar' : 'Pagar pelo WhatsApp' })).toBeVisible();
   await expect(linhas.nth(2).getByRole('button')).toHaveCount(0);
   await expect(linhas.nth(3).getByRole('button')).toHaveCount(0);
-  await expect(faturas.getByText('1 em aberto', { exact: true })).toBeVisible();
+  await expect(faturas.getByText('1 a vencer', { exact: true })).toBeVisible();
   await expect(faturas.getByText('1 vencida', { exact: true })).toBeVisible();
 });
 
@@ -266,6 +266,6 @@ test('Starter em teste aparece como Free e preserva somente a fatura quitada', a
   await expect(assinatura.getByText('Teste até 25/10.', { exact: true })).toBeVisible();
   await expect(assinatura.getByText('Vencimento', { exact: true })).toHaveCount(0);
   await expect(faturas.getByText('Paga', { exact: true })).toBeVisible();
-  await expect(faturas.getByText(/em aberto|vencida/i)).toHaveCount(0);
+  await expect(faturas.getByText(/a vencer|vencida/i)).toHaveCount(0);
   await expect(faturas.getByRole('button', { name: /Pagar/ })).toHaveCount(0);
 });

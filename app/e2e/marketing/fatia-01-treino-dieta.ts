@@ -379,7 +379,7 @@ export function criarConteudoTreino(): ConteudoTreino {
     grupos: [],
     exercicios: [
       criarExercicio('ex-a1', 'Supino reto com barra', [
-        criarSerie('s-a1-1', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: null, esforco: null, descansoSegundos: 60 }),
+        criarSerie('s-a1-1', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: null, esforco: null }),
         criarSerie('s-a1-2', { tipo: 'FEEDER', repsMin: 3, repsMax: 5, carga: cargaPercentual(70), esforco: null, descansoSegundos: 90 }),
         criarSerie('s-a1-3', { tipo: 'FEEDER', repsMin: 3, repsMax: 5, carga: cargaPercentual(85, 90), esforco: null, descansoSegundos: 90 }),
         criarSerie('s-a1-4', { tipo: 'WORKING', repsMin: 6, repsMax: 8, carga: cargaTrabalho(), esforco: esforcoRir(1), descansoSegundos: 180 }),
@@ -438,7 +438,7 @@ export function criarConteudoTreino(): ConteudoTreino {
     exercicios: [
       // Exatamente os 4 tipos em sequência (WARM_UP, FEEDER, WORKING, BACK_OFF) para a captura 02.
       criarExercicio('ex-b1', 'Agachamento livre', [
-        criarSerie('s-b1-1', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: null, esforco: null, descansoSegundos: 60 }),
+        criarSerie('s-b1-1', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: null, esforco: null }),
         criarSerie('s-b1-2', { tipo: 'FEEDER', repsMin: 3, repsMax: 5, carga: cargaPercentual(70), esforco: null, descansoSegundos: 90 }),
         criarSerie('s-b1-3', { tipo: 'FEEDER', repsMin: 3, repsMax: 5, carga: cargaPercentual(85), esforco: null, descansoSegundos: 90 }),
         criarSerie('s-b1-4', { tipo: 'WORKING', repsMin: 6, repsMax: 8, carga: cargaTrabalho(), esforco: esforcoRir(1), descansoSegundos: 180 }),
@@ -1030,7 +1030,7 @@ function criarConteudoTreinoTela01(): ConteudoTreino {
     ...supino,
     observacao: 'Retrair escápulas e controlar a descida em 2 segundos.',
     series: [
-      criarSerie('s-a1-1', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: null, esforco: null, descansoSegundos: 60 }),
+      criarSerie('s-a1-1', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: null, esforco: null }),
       criarSerie('s-a1-6', {
         tipo: 'WORKING',
         repsMin: 8,

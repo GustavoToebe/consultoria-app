@@ -15,7 +15,12 @@ public final class AvisosDeNotaNoTreinoDtos {
     private AvisosDeNotaNoTreinoDtos() {
     }
 
-    public record Avisos(List<Aviso> avisos) { }
+    /**
+     * {@code avisos}: até {@value AvisosDeNotaNoTreinoService#LIMITE}; primeiro os não vistos com dor (do mais novo ao mais antigo,
+     * mesmo os mais antigos que o corte), depois os demais pelo mais novo; sem {@code ALUNO_SENSIVEL_LER}, só pelo mais novo.
+     * {@code totalParaVer}: contagem exata dos não vistos na janela e no filtro de responsável, sem o corte.
+     */
+    public record Avisos(List<Aviso> avisos, int totalParaVer) { }
 
     /** Corpo de {@code POST /notas-de-exercicio/avisos/vistas}: os avisos da lista na tela (até {@value MarcarVistas#MAXIMO}). */
     public record MarcarVistas(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Size(min = 1, max = MarcarVistas.MAXIMO)

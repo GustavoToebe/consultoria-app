@@ -34,11 +34,14 @@ const COMO_FUNCIONA: ItemComIcone[] = [
 
 /**
  * A entrada (rótulo, caixa, ajuda e "Ver exemplo", ou a área de soltar) tem a mesma altura nas duas abas: a lista de baixo
- * começa sempre no mesmo lugar. No PC baixo ela cede até o mínimo; o que não cabe rola no miolo.
+ * começa sempre no mesmo lugar. No celular, esta; o que não cabe rola no miolo.
  */
 const ALTURA_DA_ENTRADA = 336;
-/** A área de enviar com o erro dentro (23/12): menor que isto, o erro empurraria a lista. */
-const MINIMO_DA_ENTRADA = 248;
+/**
+ * Na janela do PC, a altura da área de enviar: a lista vem logo embaixo dela, sem vão (23/12), e a sobra da janela fica no fim.
+ * Com o erro dentro, a área cresce e a lista desce junto.
+ */
+const MINIMO_DA_ENTRADA = 200;
 
 /** A caixa já ocupa o espaço dela: sem a alça de redimensionar do navegador, que mudaria a altura da janela. */
 const semAlca = (no: TextInput | null) => {
@@ -61,7 +64,7 @@ export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, 
   comImagem: boolean;
   /** O texto com sobra vai à IA: a aba de texto avisa. */
   comIa: boolean;
-  /** Na janela do PC a entrada ocupa a sobra da altura fixa; no celular a folha rola e ela tem a altura de sempre. */
+  /** Na janela do PC a entrada é baixa (a altura da área de enviar); no celular a folha rola e ela tem a altura de sempre. */
   preencher: boolean;
   aoEscolher: () => void;
   aoRemover: () => void;
@@ -117,7 +120,7 @@ export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, 
 
 const estilos = StyleSheet.create({
   entrada: { minHeight: ALTURA_DA_ENTRADA, gap: espaco(1.5) },
-  entradaQuePreenche: { minHeight: MINIMO_DA_ENTRADA, flexGrow: 1, flexShrink: 0 },
+  entradaQuePreenche: { minHeight: MINIMO_DA_ENTRADA },
   texto: { gap: espaco(0.5) },
   verExemplo: { alignSelf: 'flex-start' },
   lugarDoAviso: { minHeight: ALVO_TOQUE, justifyContent: 'center' },

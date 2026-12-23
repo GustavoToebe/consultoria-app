@@ -1,5 +1,6 @@
 package br.com.treinos.api.inscricoes;
 
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -25,8 +26,9 @@ public class InscricaoBusca {
         if (!CodigoDeInscricao.valido(codigo)) {
             return Optional.empty();
         }
-        return jdbc.query("select consultoria_id from questionario where codigo_publico = ? and finalidade = 'INSCRICAO'"
-                        + " and publico_aberto and not arquivado",
+        // Consultoria suspensa não recebe inscrição: o mesmo 404 do link encerrado, sem dizer o motivo.
+        return jdbc.query("select q.consultoria_id from questionario q where q.codigo_publico = ? and q.finalidade = 'INSCRICAO'"
+                        + " and q.publico_aberto and not q.arquivado and not " + ContaLocalRepositorio.suspensaSql("q.consultoria_id"),
                 (rs, n) -> rs.getObject(1, UUID.class), codigo).stream().findFirst();
     }
 }

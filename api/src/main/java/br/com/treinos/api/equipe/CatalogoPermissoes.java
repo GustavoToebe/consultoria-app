@@ -39,7 +39,7 @@ public final class CatalogoPermissoes {
         new Permissao("REGRA_ATENCAO_ALTERAR","Atualizações","Regras de atenção","Criar, editar e desligar: regras de atenção das atualizações.",false),
         new Permissao("ANAMNESE_LER","Atualizações","Anamnese","Consultar: anamnese dos alunos.",true),
         new Permissao("ANAMNESE_ALTERAR","Atualizações","Anamnese","Enviar, dispensar e marcar revisada: anamnese dos alunos.",true),
-        new Permissao("FOTO_HISTORICA_ALTERAR","Atualizações","Fotos antigas","Adicionar e remover: fotos antigas dos alunos, com a data original (migração de outra plataforma).",true),
+        new Permissao("FOTO_HISTORICA_ALTERAR","Atualizações","Fotos antigas","Adicionar fotos antigas dos alunos, com a data original (migração de outra plataforma), e excluir fotos de evolução.",true),
         new Permissao("BIBLIOTECA_LER","Conteúdo","Biblioteca","Consultar: exercícios, alimentos e suplementos da biblioteca.",false),
         new Permissao("BIBLIOTECA_ALTERAR","Conteúdo","Biblioteca","Criar e editar: exercícios, alimentos e suplementos da biblioteca. Sem ela, a biblioteca fica só para consulta.",false),
         new Permissao("ERGOGENICO_LER","Conteúdo","Biblioteca","Consultar: medicação e ergogênicos (aba Outros da biblioteca e da dieta). Sem ela, eles não aparecem.",true),

@@ -1,5 +1,8 @@
 package br.com.treinos.api.importacao.assistida.ia;
 
+import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
+import br.com.treinos.api.agente.UsoDoProvedor;
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.importacao.assistida.BlocoTexto;
@@ -27,7 +30,7 @@ import java.util.stream.Stream;
 /**
  * Roteador dos interpretadores de IA: seleciona o provedor configurado (Gemini / Claude / Regras)
  * e garante fallback determinístico transparente para regras caso as chaves não estejam disponíveis,
- * o envio esteja desligado ou a chamada externa falhe. Documento grande (resposta cortada, ou texto acima de
+ * o envio esteja desligado, os créditos de IA tenham acabado ({@link CreditosDaLeitura}) ou a chamada externa falhe. Documento grande (resposta cortada, ou texto acima de
  * {@link #CARACTERES_PARA_DIVIDIR_NA_IDA}) é lido em partes, em série, e os grupos do mesmo aluno se juntam.
  * Cada arquivo deixa uma linha de log de uso, sem conteúdo, nome de arquivo nem nome de aluno.
  */
@@ -77,6 +80,7 @@ public class RoteadorInterpretadorIa {
     private final InterpretadorGemini gemini;
     private final InterpretadorClaude claude;
     private final InterpretadorPorRegras regras;
+    private final CreditosDaLeitura creditos;
     // Só o teste mexe: sem espera de verdade entre as tentativas e um orçamento curto.
     Duration espera = ESPERA_ENTRE_TENTATIVAS;
     Duration orcamento = ORCAMENTO_POR_ARQUIVO;
@@ -85,11 +89,13 @@ public class RoteadorInterpretadorIa {
     public RoteadorInterpretadorIa(ConfiguracaoIaImportacao config,
                                   InterpretadorGemini gemini,
                                   InterpretadorClaude claude,
-                                  InterpretadorPorRegras regras) {
+                                  InterpretadorPorRegras regras,
+                                  CreditosDaLeitura creditos) {
         this.config = config;
         this.gemini = gemini;
         this.claude = claude;
         this.regras = regras;
+        this.creditos = creditos;
     }
 
     public ResultadoInterpretacao interpretar(ContextoIa contexto) {
@@ -187,6 +193,20 @@ public class RoteadorInterpretadorIa {
         if (!temChave) {
             return porRegras(contexto, provedor, "CHAVE_AUSENTE");
         }
+        Reserva reserva;
+        try {
+            reserva = creditos.reservar();
+        } catch (ConflictException e) {
+            return porRegras(contexto, provedor, CreditosDaLeitura.SEM_SALDO);
+        }
+        try {
+            return comIa(contexto, provedor, conector, registro);
+        } finally {
+            creditos.acertar(reserva, registro.uso()); // o arquivo inteiro (partes e tentativas) numa cobrança só
+        }
+    }
+
+    private ExecucaoInterpretacao comIa(ContextoIa contexto, String provedor, InterpretadorIa conector, Registro registro) {
         String texto = contexto.textoParaProvedor();
         try {
             // Só aqui (depois do fail-closed) a biblioteca vai junto: a IA devolve o nome que já existe nela. Dentro do
@@ -571,6 +591,10 @@ public class RoteadorInterpretadorIa {
             if (e instanceof FalhaDoProvedor f && f.detalhe() != null) {
                 detalhe = f.detalhe();
             }
+        }
+
+        UsoDoProvedor uso() {
+            return new UsoDoProvedor(entrada, saida, cacheLido, cacheGravado);
         }
 
         void somar(ResultadoInterpretacao.Uso uso) {

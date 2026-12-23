@@ -68,10 +68,11 @@ for (const largura of [390, 1440]) {
     // Mudou de ideia: a condição esconde de novo e a resposta escondida não vai.
     await page.getByRole('radiogroup', { name: 'Já treina? *' }).getByRole('radio', { name: 'Não', exact: true }).click();
     await expect(page.getByLabel('Onde treina? *')).toHaveCount(0);
-    await page.getByRole('radiogroup', { name: 'Melhor horário' }).getByRole('radio', { name: 'Noite', exact: true }).click();
-    // As respostas ficam só na memória: a guia guarda o contato e nada mais.
+    await page.getByRole('radiogroup', { name: 'Melhor horário (opcional)' }).getByRole('radio', { name: 'Noite', exact: true }).click();
+    // 23/12: a guia guarda também as respostas visíveis (antes, só o contato); a que a condição escondeu não fica guardada.
     const salvo = await page.evaluate((c) => window.sessionStorage.getItem(`inscricao_${c}`), CODIGO);
-    expect(JSON.parse(salvo!)).toEqual({ nome: 'Pessoa Fictícia', whatsapp: '(11) 98765-4321', email: '', instagram: '' });
+    expect(JSON.parse(salvo!)).toMatchObject({ nome: 'Pessoa Fictícia', whatsapp: '(11) 98765-4321' });
+    expect(JSON.parse(salvo!).respostas).toEqual({ treina: false, horario: 'noite' });
     expect(salvo).not.toContain('Academia do bairro');
     await page.getByRole('button', { name: 'Enviar inscrição' }).click();
 
@@ -114,7 +115,7 @@ test('inscrição pública: perguntas trocadas no meio do preenchimento recarreg
   await page.getByLabel('WhatsApp com DDD').pressSequentially('11987654321');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('radiogroup', { name: 'Já treina? *' }).getByRole('radio', { name: 'Não', exact: true }).click();
-  await page.getByRole('radiogroup', { name: 'Melhor horário' }).getByRole('radio', { name: 'Manhã', exact: true }).click();
+  await page.getByRole('radiogroup', { name: 'Melhor horário (opcional)' }).getByRole('radio', { name: 'Manhã', exact: true }).click();
   await page.getByRole('button', { name: 'Enviar inscrição' }).click();
 
   await expect(page.getByText('As perguntas da consultoria mudaram. Confira as perguntas e envie de novo.')).toBeVisible();

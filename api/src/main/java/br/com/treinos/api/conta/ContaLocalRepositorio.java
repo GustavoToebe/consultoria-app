@@ -170,6 +170,23 @@ public class ContaLocalRepositorio {
         return Boolean.TRUE.equals(jdbc.queryForObject("select " + suspensaSql("?"), Boolean.class, consultoriaId));
     }
 
+    /**
+     * Teste grátis encerrado, em SQL (o mesmo do {@code AcessoPorDireitos.testeEncerrado}), sobre a coluna qualificada com o id da
+     * consultoria. Cala as cobranças automáticas aos alunos dela (lembretes por e-mail e WhatsApp, aviso e pausa por atraso); o
+     * resto segue. Mais estreita que {@link #suspensaSql}: consultoria em atraso com a plataforma continua cobrando.
+     */
+    public static String testeEncerradoSql(String colunaDaConsultoria) {
+        return "exists (select 1 from direitos_locais d where d.consultoria_id = " + colunaDaConsultoria
+                + " and ((d.situacao = 'TRIAL' and d.plano_codigo = 'TESTE'"
+                + " and d.vigente_ate < (now() at time zone '" + Fuso.ID + "')::date)"
+                + " or (d.situacao = 'BLOQUEADA' and d.motivo_bloqueio = 'TESTE_ENCERRADO')))";
+    }
+
+    /** {@link #testeEncerradoSql} para uma consultoria. */
+    public boolean testeEncerrado(UUID consultoriaId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select " + testeEncerradoSql("?"), Boolean.class, consultoriaId));
+    }
+
     public Optional<DireitosLocais> direitos(UUID consultoriaId) {
         return jdbc.query("select contratacao_id, versao, situacao, acesso_liberado, motivo_bloqueio, vigente_ate, "
                         + "plano_codigo, plano_nome, limites::text, funcionalidades, confirmado_em, "

@@ -221,7 +221,8 @@ test('atalhos: viram a lista de ações, combinam com o filtro Ação e o confli
   // +1 de 22/12: compromisso cancelado excluído da agenda (`COMPROMISSO_EXCLUIDO`).
   // +5 ações sensíveis do assistente (`AGENTE_ACAO_*`, 22/12).
   // +1 das Automações: mensagem enviada (`AUTOMACAO_MENSAGEM_ENVIADA`).
-  expect(ultimo().getAll('acao').length).toBe(92);
+  // +2 de 23/12: foto de evolução baixada e excluída (`FOTO_BAIXADA`, `FOTO_EXCLUIDA`).
+  expect(ultimo().getAll('acao').length).toBe(94);
 
   // Equipe com a Ação "Aluno cadastrado" e "Perfil editado": fica só o que está nos dois.
   await page.goto('/treinador/auditoria?atalho=equipe&acao=ALUNO_CRIADO,PERFIL_ALTERADO', { waitUntil: 'domcontentloaded' });

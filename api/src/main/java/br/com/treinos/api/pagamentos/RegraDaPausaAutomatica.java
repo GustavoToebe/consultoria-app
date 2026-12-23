@@ -14,7 +14,7 @@ import java.util.UUID;
  * relógio: o "hoje" é o de Brasília, de quem chama. Conta pela cobrança ABERTA vencida mais antiga do aluno: o atraso chega ao
  * limite em {@code vencimento + pausaAutomaticaDias} ({@link #pausaEm}); o aviso prévio sai a partir de {@value #DIAS_DO_AVISO_PREVIO}
  * dias antes dele (ou depois, se a opção foi ligada tarde) e a pausa vale em {@link #pausaEfetiva}: nunca menos de
- * {@value #DIAS_DO_AVISO_PREVIO} dias depois do aviso. Também guarda as faixas das opções de atraso da configuração dos lembretes (o aviso ao treinador e a pausa).
+ * {@value #DIAS_DO_AVISO_PREVIO} dias depois do aviso. Também guarda as faixas das opções de atraso do salvar dos lembretes (o aviso ao treinador e a pausa).
  */
 public final class RegraDaPausaAutomatica {
 
@@ -25,10 +25,10 @@ public final class RegraDaPausaAutomatica {
     /** O aviso prévio sai quando faltam este número de dias ou menos para a pausa. */
     public static final int DIAS_DO_AVISO_PREVIO = 3;
 
-    /** As opções de atraso de {@code lembrete_configuracao} (V124); sem linha = {@link #PADRAO}, tudo desligado. */
-    public record Opcoes(boolean atrasoAvisoLigado, int atrasoAvisoDias, boolean pausaAutomaticaLigada, int pausaAutomaticaDias) {
+    /** A pausa em {@code lembrete_configuracao} (V124); sem linha = {@link #PADRAO}, desligada. O aviso de atraso é a regra de atenção. */
+    public record Opcoes(boolean pausaAutomaticaLigada, int pausaAutomaticaDias) {
 
-        public static final Opcoes PADRAO = new Opcoes(false, 3, false, 10);
+        public static final Opcoes PADRAO = new Opcoes(false, 10);
     }
 
     private RegraDaPausaAutomatica() {

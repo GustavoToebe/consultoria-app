@@ -381,7 +381,7 @@ test('P18 - Equipe', async ({ page }) => {
 // ---- P19: telas gerais, uma pasta por tela (cada uma com a sua pagina-inteira.png) ----
 
 const ROTAS_DO_INICIO: RespostasApi = {
-  'GET /notas-de-exercicio/avisos': { corpo: { avisos: [] } },
+  'GET /notas-de-exercicio/avisos': { corpo: { avisos: [], totalParaVer: 0 } },
   'GET /recordes/semana': { corpo: { de: '2026-11-24', ate: '2026-11-30', total: 0, series: [] } },
   'GET /financeiro/inadimplentes/por-aluno': { corpo: { itens: [], total: 1, cobrancas: 1, valorTotalCentavos: 35000, pagina: 0 } },
   'GET /financeiro/painel': { corpo: PAINEL_FINANCEIRO_AURORA },

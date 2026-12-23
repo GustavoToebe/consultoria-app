@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { AlunoDetalhe, FotoDaLinha } from '../src/api/tipos';
-import { ALUNO, MARCA, PERMISSOES_TREINADOR, type Resposta, sessao, simularApi, TREINADOR } from './api-falsa';
+import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, type Resposta, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 
 /**
@@ -46,18 +46,19 @@ async function capturar(page: Page, nome: string) {
   if (pasta) await page.screenshot({ path: `${pasta}/${nome}.png`, fullPage: false });
 }
 
-async function abrirFicha(page: Page, opcoes: { largura: number; tema?: keyof typeof TEMAS; fotos?: FotoDaLinha[]; foto?: Resposta }) {
+async function abrirFicha(page: Page, opcoes: { largura: number; tema?: keyof typeof TEMAS; fotos?: FotoDaLinha[]; foto?: Resposta; permissoes?: string[]; extras?: RespostasApi }) {
   await page.setViewportSize({ width: opcoes.largura, height: opcoes.largura >= 1920 ? 1080 : opcoes.largura >= 1280 ? 900 : 844 });
   await page.addInitScript(([id, pref]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(pref)),
     [TREINADOR.id, TEMAS[opcoes.tema ?? 'claro']] as const);
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES, marca: MARCA })),
+    ...(await sessao(page, TREINADOR, { permissoes: opcoes.permissoes ?? PERMISSOES, marca: MARCA })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { ...FICHA, usoDeImagemAutorizadoEm: null } },
     [`GET /alunos/${ALUNO_ID}/fotos`]: { corpo: opcoes.fotos ?? FOTOS },
     'GET /atualizacoes/{id}/fotos/{fotoId}': opcoes.foto ?? jpeg,
     'GET /anamneses/{id}/fotos/{fotoId}': opcoes.foto ?? jpeg,
+    ...opcoes.extras,
   });
   await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=evolucao`);
   return api;
@@ -180,6 +181,65 @@ for (const largura of [390, 1280]) {
   });
 }
 
+for (const largura of [360, 1280]) {
+  test(`equipe baixa a foto aberta e só exclui depois de confirmar em ${largura}px`, async ({ page }) => {
+    let fotos = FOTOS;
+    const { pedidos, errosDaPagina } = await abrirFicha(page, {
+      largura,
+      permissoes: [...PERMISSOES, 'FOTO_HISTORICA_ALTERAR', 'ATUALIZACAO_RESPONDER'],
+      extras: {
+        [`GET /alunos/${ALUNO_ID}/fotos`]: (_p, route) => json(route, fotos),
+        'POST /alunos/{id}/fotos/{fotoId}/download': jpeg,
+        'DELETE /alunos/{id}/fotos/{fotoId}': (_p, route) => {
+          fotos = fotos.filter((f) => f.fotoId !== 'f8');
+          return route.fulfill({ status: 204 });
+        },
+      },
+    });
+    await page.getByRole('button', { name: 'Abrir foto: Frente, 04/03/2026' }).click();
+    const foto = dialogo(page, 'Foto');
+    const download = page.waitForEvent('download');
+    await foto.getByRole('button', { name: 'Baixar foto' }).click();
+    expect((await download).suggestedFilename()).toBe('foto-de-evolucao-2026-03-04.jpg');
+
+    // A barra do topo cabe na tela, com todos os botões.
+    for (const nome of ['Baixar foto', 'Excluir foto', 'Fechar']) {
+      const caixa = (await foto.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+      expect(caixa.x).toBeGreaterThanOrEqual(0);
+      expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura + 1);
+    }
+
+    // Esc cancela a confirmação sem fechar a foto, e nada é pedido à API.
+    await foto.getByRole('button', { name: 'Excluir foto', exact: true }).click();
+    await expect(page.getByText('Excluir esta foto?')).toBeVisible();
+    await capturar(page, `visualizador-excluir-${largura}`);
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Excluir esta foto?')).toHaveCount(0);
+    await expect(foto).toBeVisible();
+    expect(pedidos.some((p) => p.metodo === 'DELETE')).toBe(false);
+
+    await foto.getByRole('button', { name: 'Excluir foto', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Excluir foto', exact: true }).filter({ hasText: 'Excluir foto' }).click();
+    await expect(dialogo(page, 'Foto')).toHaveCount(0);
+    await expect(page.getByText('Foto excluída.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abrir foto: Frente, 04/03/2026' })).toHaveCount(0);
+    expect(pedidos.filter((p) => p.metodo === 'DELETE').map((p) => p.caminho.split('/').pop())).toEqual(['f8']);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('"Excluir foto" some na foto do módulo que a pessoa não altera', async ({ page }) => {
+  // Altera a anamnese (vem nas permissões do treinador) mas não responde o check-in.
+  await abrirFicha(page, { largura: 390, permissoes: [...PERMISSOES, 'FOTO_HISTORICA_ALTERAR'] });
+  await page.getByRole('button', { name: 'Abrir foto: Frente, 04/03/2026' }).click();
+  const foto = dialogo(page, 'Foto');
+  await expect(foto.getByRole('button', { name: 'Baixar foto' })).toBeVisible();
+  await expect(foto.getByRole('button', { name: 'Excluir foto', exact: true })).toHaveCount(0);
+  await foto.getByRole('button', { name: 'Fechar' }).click();
+  await page.getByRole('button', { name: 'Abrir foto: Frente, 01/01/2026' }).click();
+  await expect(foto.getByRole('button', { name: 'Excluir foto', exact: true })).toBeVisible();
+});
+
 test('o aluno abre a própria foto no Histórico, sem pedir rota de equipe', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { pedidos, errosDaPagina } = await simularApi(page, {
@@ -195,6 +255,7 @@ test('o aluno abre a própria foto no Histórico, sem pedir rota de equipe', asy
   await expect(foto.getByRole('heading', { name: '12 de 12' })).toBeVisible();
   await foto.getByRole('button', { name: 'Comparar' }).click();
   await expect(dialogo(page, 'Comparar fotos').getByText('62 dias · peso −2,4 kg')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Baixar|Excluir) foto$/ })).toHaveCount(0);
   expect(pedidos.some((p) => p.caminho.includes('/alunos/') || p.caminho.includes('/atualizacoes/'))).toBe(false);
   expect(errosDaPagina).toEqual([]);
 });

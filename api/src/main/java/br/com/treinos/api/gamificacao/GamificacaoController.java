@@ -3,6 +3,7 @@ package br.com.treinos.api.gamificacao;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Configuracao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.DoAluno;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Regras;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +36,12 @@ public class GamificacaoController {
     @GetMapping("/consultoria/gamificacao")
     public Configuracao configuracao() {
         return gamificacao.configuracao();
+    }
+
+    @PreAuthorize("hasAuthority('PERM_COMUNIDADE_MODERAR')")
+    @GetMapping("/consultoria/gamificacao/regras")
+    public ResponseEntity<Regras> regras() {
+        return semCache(gamificacao.regrasDaEquipe(AcessoAtual.pode("ALUNO_LER")));
     }
 
     @PreAuthorize("hasAuthority('PERM_COMUNIDADE_MODERAR')")

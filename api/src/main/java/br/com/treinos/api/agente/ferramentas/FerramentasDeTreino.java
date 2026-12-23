@@ -142,7 +142,7 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
                     for (int i = 0; i < n; i++) {
                         ObjectNode s = series.addObject().put("uid", UUID.randomUUID().toString());
                         s.set("tipo", serieModelo.get("tipo"));
-                        if (serieModelo.hasNonNull("descansoSegundos")) s.set("descansoSegundos", serieModelo.get("descansoSegundos"));
+                        if (serieModelo.hasNonNull("descansoSegundos") && !deAquecimento(raiz, serieModelo)) s.set("descansoSegundos", serieModelo.get("descansoSegundos"));
                         s.put("repsMin", min);
                         s.put("repsMax", max);
                     }
@@ -188,7 +188,10 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
                         ObjectNode s = serie(series, aj.serieUid());
                         if (aj.repsMin() != null) s.put("repsMin", aj.repsMin());
                         if (aj.repsMax() != null) s.put("repsMax", aj.repsMax());
-                        if (aj.descanso() != null) s.put("descansoSegundos", aj.descanso());
+                        if (aj.descanso() != null) {
+                            if (aj.descanso() > 0 && deAquecimento(raiz, s)) throw new ErroDaFerramenta("Série de aquecimento não leva descanso.");
+                            s.put("descansoSegundos", aj.descanso());
+                        }
                         // só um dos dois veio: o par resultante também tem de fazer sentido
                         if (s.path("repsMin").isInt() && s.path("repsMax").isInt() && s.path("repsMin").asInt() > s.path("repsMax").asInt()) {
                             throw new ErroDaFerramenta("A repetição mínima não pode ser maior que a máxima.");
@@ -211,6 +214,15 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
                     return raiz;
                 });
         return resposta(ctx, "Ajustou as séries de " + nome[0], r);
+    }
+
+    /** A série é de aquecimento pela metodologia do próprio plano (sem metodologia, o papel é desconhecido). */
+    private static boolean deAquecimento(ObjectNode raiz, JsonNode serie) {
+        String tipo = serie.path("tipo").asText("");
+        for (JsonNode t : raiz.path("metodologia").path("configuracao").path("tipos")) {
+            if (tipo.equals(t.path("codigo").asText(""))) return "AQUECIMENTO".equals(t.path("papel").asText(""));
+        }
+        return false;
     }
 
     private record Ajuste(String serieUid, Integer repsMin, Integer repsMax, Integer descanso) {

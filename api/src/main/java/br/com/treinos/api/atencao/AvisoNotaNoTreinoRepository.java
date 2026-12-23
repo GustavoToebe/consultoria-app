@@ -1,6 +1,5 @@
 package br.com.treinos.api.atencao;
 
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -22,7 +21,7 @@ public interface AvisoNotaNoTreinoRepository extends JpaRepository<AvisoNotaNoTr
     List<AvisoNotaNoTreino> findByAlunoIdOrderByCriadoEmAsc(UUID alunoId);
 
     /**
-     * Os avisos mais novos de alunos ATIVOS, de notas ainda com texto (a nota apagada leva o aviso embora da lista); com
+     * Todos os avisos desde {@code desde}, do mais novo ao mais antigo, de alunos ATIVOS, de notas ainda com texto (a nota apagada leva o aviso embora da lista); com
      * {@code responsavelId} só os alunos dele ("Meus alunos"). O texto da nota só é selecionado com {@code comTexto} (quem tem
      * {@code ALUNO_SENSIVEL_LER}); sem ele a coluna vem nula do banco.
      */
@@ -33,7 +32,7 @@ public interface AvisoNotaNoTreinoRepository extends JpaRepository<AvisoNotaNoTr
             + "left join Usuario u on u.id = a.vistoPor and u.consultoriaId = a.consultoriaId "
             + "where al.ativo = true and n.situacao = 'ACEITO' and n.texto is not null and a.criadoEm >= :desde "
             + "and (:responsavelId is null or al.responsavelId = :responsavelId) order by a.criadoEm desc, a.id asc")
-    List<Linha> recentes(Instant desde, UUID responsavelId, boolean comTexto, Pageable limite);
+    List<Linha> daJanela(Instant desde, UUID responsavelId, boolean comTexto);
 
     /**
      * Dá o "visto" ao aviso (só se ainda não tinha: o primeiro vale, idempotente e sem corrida). JPQL em massa: as colunas são só

@@ -243,9 +243,9 @@ export function cargaInicial(tipo: TipoDeSerie | null | undefined): Carga | null
   return copiarCarga(tipo?.cargaPadrao);
 }
 
-/** Esforço com que uma série desse tipo nasce: o padrão do tipo. Cópia. */
+/** Esforço com que uma série desse tipo nasce: o padrão do tipo; aquecimento nunca leva. Cópia. */
 export function esforcoInicial(tipo: TipoDeSerie | null | undefined): Esforco | null {
-  return copiarEsforco(tipo?.esforcoPadrao);
+  return tipo?.papel === 'AQUECIMENTO' ? null : copiarEsforco(tipo?.esforcoPadrao);
 }
 
 /** Faixas da regra de percentuais para `n` séries, se o tipo (de preparação) tiver regra para esse número. */

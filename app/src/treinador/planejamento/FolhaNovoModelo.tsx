@@ -25,12 +25,14 @@ const MAXIMO_DO_NOME = 120;
  * Semana e dia de treino novos também escolhem o modo do editor (Simples ou Avançado), como o "Novo treino" da pasta do aluno;
  * o modo vai ao editor do modelo pelo `?modo=`.
  */
-export function FolhaNovoModelo({ receita, pastaInicial, tipo, colecoes, aoCriarColecao, aoFechar, aoSalvar }: {
+export function FolhaNovoModelo({ receita, pastaInicial, tipo, colecoes, modelos, aoCriarColecao, aoFechar, aoSalvar }: {
   receita: Receita | null;
   /** A coleção já escolhida ao abrir (a "+" da faixa de uma coleção); `null` = "Sem coleção". */
   pastaInicial: string | null;
   tipo: TipoReceita;
+  /** Todas as coleções (o seletor mostra as da área do `tipo`). */
   colecoes: readonly PastaModelo[];
+  modelos: readonly Receita[] | undefined;
   /** Coleção criada pelo seletor: quem usa recarrega a lista. */
   aoCriarColecao: () => void;
   aoFechar: () => void;
@@ -80,7 +82,7 @@ export function FolhaNovoModelo({ receita, pastaInicial, tipo, colecoes, aoCriar
         {descricao.length}/{LIMITE_DESCRICAO_DO_MODELO}
       </Texto>
     </View>
-    <SeletorDeColecao valor={colecao} colecoes={lista} aoEscolher={setColecao}
+    <SeletorDeColecao valor={colecao} tipo={tipo} colecoes={lista} modelos={modelos} aoEscolher={setColecao}
       aoCriar={(c) => { setCriadas((atual) => [...atual, c]); setColecao(c.id); aoCriarColecao(); }} />
     {comModo ? <CamposDoModo escolha={escolhaDoModo} /> : null}
     {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}

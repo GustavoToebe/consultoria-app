@@ -5,8 +5,8 @@ import { simularApi } from './api-falsa';
 import { dietaFalsa, fixarHoje, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } from './aluno';
 
 /**
- * O cartão da atualização no topo do Início do aluno (pedido do Saraiva, 01/12; estados e cor de ação do pedido de 22/12;
- * `dominio/proximaAtualizacao`): futura ("Próxima atualização: 26/10 · em 7 dias"), no dia e atrasada (com "Enviar"), e nada
+ * O aviso da atualização no topo do Início do aluno (pedido do Saraiva, 01/12; textos de 23/12;
+ * `dominio/proximaAtualizacao`): futura ("Próxima atualização" · "26/10, em 7 dias"), no dia e atrasada (com "Enviar"), e nada
  * sem pasta ativa nem com a atualização já enviada. O dia é o de Brasília. Relógio em segunda-feira, 19/10/2026.
  */
 
@@ -34,7 +34,7 @@ async function abrirInicio(page: Page, a: Atualizacao) {
 
 const proxima = (page: Page) => page.getByRole('link', { name: /^Próxima atualização:/ });
 /** No dia e atrasada: uma região com o botão "Enviar" (o cartão deixa de ser link). */
-const aEnviar = (page: Page) => page.getByRole('region', { name: /^Sua atualização / });
+const aEnviar = (page: Page) => page.getByRole('region', { name: 'Enviar atualização', exact: true });
 
 
 for (const largura of [360, 390, 1366, 2560]) {
@@ -44,8 +44,8 @@ for (const largura of [360, 390, 1366, 2560]) {
     test('pasta ativa a mais de 3 dias da data: a data aparece no topo, acima do Hoje, e abre a atualização', async ({ page }) => {
       await abrirInicio(page, atualizacao('2026-10-26'));
       const item = proxima(page);
-      await expect(item).toHaveAccessibleName(/^Próxima atualização:.26\/10 · em 7 dias\. Ver a atualização$/);
-      await expect(item).toContainText('26/10');
+      await expect(item).toHaveAccessibleName('Próxima atualização: 26/10, em 7 dias. Ver a atualização');
+      await expect(item.getByText('26/10, em 7 dias', { exact: true })).toBeVisible();
       expect((await item.boundingBox())!.y).toBeLessThan((await page.getByRole('heading', { name: /^Hoje$/ }).first().boundingBox())!.y);
       // Não vira pendência: longe da data, "Suas pendências" continua sem a atualização.
       await expect(page.getByRole('link', { name: /^Atualização do período/ })).toHaveCount(0);
@@ -55,28 +55,26 @@ for (const largura of [360, 390, 1366, 2560]) {
       await expect(page).toHaveURL(/\/aluno\/atualizacao$/);
     });
 
-    test('atrasada: "Sua atualização era para dd/mm" numa linha só, o chip "Atrasada" e "Enviar" abre a atualização', async ({ page }) => {
+    test('atrasada: "Enviar atualização" numa linha só, o selo "Atrasada", "Era para dd/mm" e "Enviar" abre a atualização', async ({ page }) => {
       await abrirInicio(page, atualizacao('2026-10-17', 'NENHUMA'));
       const cartao = aEnviar(page);
-      await expect(cartao).toHaveAccessibleName(/^Sua atualização era para.17\/10$/);
-      const titulo = cartao.getByText(/^Sua atualização era para.17\/10$/);
-      // A data nunca se parte: no celular estreito a frase pode ir a duas linhas, com "para 17/10" junto.
-      expect((await titulo.boundingBox())!.height).toBeLessThan(largura < 500 ? 56 : 30);
+      expect((await cartao.getByRole('heading', { name: 'Enviar atualização' }).boundingBox())!.height).toBeLessThan(30);
+      expect((await cartao.getByText('Era para 17/10', { exact: true }).boundingBox())!.height).toBeLessThan(30);
       await expect(cartao.getByText('Atrasada', { exact: true })).toBeVisible();
       await expect(proxima(page)).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       const enviar = cartao.getByRole('button', { name: 'Enviar a atualização', exact: true });
       expect((await enviar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       const [b, c] = [(await enviar.boundingBox())!, (await cartao.boundingBox())!];
-      expect(Math.abs(b.y + b.height / 2 - (c.y + c.height / 2)), 'no meio do cartão').toBeLessThan(2);
+      expect(b.width, 'na largura do cartão').toBeGreaterThan(c.width - 45);
       if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/atualizacao-atrasada-${largura}.png` });
       await enviar.click();
       await expect(page).toHaveURL(/\/aluno\/atualizacao$/);
     });
 
-    test('no dia: "Sua atualização é hoje" com "Enviar", sem o chip de atraso', async ({ page }) => {
+    test('no dia: "Enviar atualização" com o selo "Hoje" e "Enviar", sem o selo de atraso', async ({ page }) => {
       await abrirInicio(page, atualizacao('2026-10-19', 'ABERTA'));
-      await expect(aEnviar(page)).toHaveAccessibleName('Sua atualização é hoje');
+      await expect(aEnviar(page).getByText('Hoje', { exact: true })).toBeVisible();
       await expect(aEnviar(page).getByRole('button', { name: 'Enviar a atualização', exact: true })).toBeVisible();
       await expect(aEnviar(page).getByText('Atrasada')).toHaveCount(0);
     });
@@ -117,9 +115,9 @@ test('a virada do dia é a de Brasília: 23:59 de 25/10 ainda é "amanhã"; 00:0
     await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); });
   };
   await mudarHora('2026-10-25T23:59:00-03:00');
-  await expect(proxima(page)).toHaveAccessibleName(/26\/10 · amanhã/);
+  await expect(proxima(page)).toHaveAccessibleName(/26\/10, amanhã/);
   await mudarHora('2026-10-26T00:01:00-03:00');
-  await expect(aEnviar(page)).toHaveAccessibleName('Sua atualização é hoje');
+  await expect(aEnviar(page).getByText('Hoje', { exact: true })).toBeVisible();
   await mudarHora('2026-10-27T00:01:00-03:00');
-  await expect(aEnviar(page)).toHaveAccessibleName(/^Sua atualização era para.26\/10$/);
+  await expect(aEnviar(page).getByText('Era para 26/10', { exact: true })).toBeVisible();
 });

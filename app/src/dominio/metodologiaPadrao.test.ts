@@ -44,3 +44,7 @@ test('rest pause padrão usa uma pausa de 20 s, sem prescrição de reps nas ret
   expect(c.tecnicas.find((t) => t.tipo === 'CLUSTER')?.padrao).toMatchObject({ pausaSegundos: 15 });
   expect(c.tecnicas.find((t) => t.tipo === 'DROP_SET')?.padrao).toMatchObject({ quedas: 1 });
 });
+
+test('a explicação da série de trabalho não manda ir até a falha (23/12)', () => {
+  for (const t of c.tipos) expect(t.explicacao ?? '').not.toMatch(/vá até a falha/i);
+});

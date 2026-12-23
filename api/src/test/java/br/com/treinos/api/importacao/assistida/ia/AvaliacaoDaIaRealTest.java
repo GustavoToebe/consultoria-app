@@ -180,7 +180,7 @@ class AvaliacaoDaIaRealTest {
         ConfiguracaoIaImportacao config = configuracao();
         assertThat(bytes.length).isLessThanOrEqualTo(RoteadorInterpretadorIa.BYTES_MAXIMOS_DO_ARQUIVO);
         InterpretadorClaude claude = new InterpretadorClaude(config, json);
-        ContextoIa contexto = new RoteadorInterpretadorIa(config, null, claude, new InterpretadorPorRegras())
+        ContextoIa contexto = new RoteadorInterpretadorIa(config, null, claude, new InterpretadorPorRegras(), org.mockito.Mockito.mock(CreditosDaLeitura.class))
                 .comArquivoSeCouber(new ContextoIa("treino-ficticio", formato, List.of(), "", List.of(), Map.of()),
                         bytes, "SEM_TEXTO");
         assertThat(contexto.arquivo()).as("o arquivo vai ao provedor").isNotNull();

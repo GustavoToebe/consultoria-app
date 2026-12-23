@@ -2,13 +2,12 @@ import { CODIGOS_DA_COR_DE_ACAO, contraste, coresDaAcao, misturar, PALETAS } fro
 
 /**
  * O ícone do `CartaoDeAviso` fica na cor do aviso sobre o círculo (a cor a 16% sobre o cartão): em todas as paletas, com
- * toda cor de ação (e a marca de uma cor ruim, como o amarelo), e com o âmbar do contrato, o ícone passa 3:1 sobre o círculo.
+ * toda cor de ação (e a marca de uma cor ruim, como o amarelo), e com o âmbar, o vermelho e o cinza das outras situações, o ícone passa 3:1 sobre o círculo.
  */
 describe.each(Object.entries(PALETAS))('cartão de aviso do Início (%s)', (_codigo, { cores, variante }) => {
   const circulo = (cor: string) => misturar(cores.superficie, cor, 0.16);
-  it('âmbar do contrato e cinza da atualização', () => {
-    expect(contraste(cores.atencao, circulo(cores.atencao))).toBeGreaterThanOrEqual(3);
-    expect(contraste(cores.textoSuave, circulo(cores.textoSuave))).toBeGreaterThanOrEqual(3);
+  it.each(['atencao', 'perigo', 'textoSuave'] as const)('situação %s', (cor) => {
+    expect(contraste(cores[cor], circulo(cores[cor]))).toBeGreaterThanOrEqual(3);
   });
   it.each(CODIGOS_DA_COR_DE_ACAO)('cor de ação %s', (opcao) => {
     for (const marca of ['#386CB8', '#FFFF00', '#1F2937']) {

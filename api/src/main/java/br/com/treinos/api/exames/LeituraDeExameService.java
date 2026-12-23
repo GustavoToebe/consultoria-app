@@ -1,5 +1,6 @@
 package br.com.treinos.api.exames;
 
+import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.exames.ArquivoDeExameService.Original;
 import br.com.treinos.api.exames.ExameDtos.Coleta;
 import br.com.treinos.api.exames.ExameDtos.MarcadorProposto;
@@ -8,6 +9,7 @@ import br.com.treinos.api.importacao.assistida.BlocoTexto;
 import br.com.treinos.api.importacao.assistida.ExtracaoRecusadaException;
 import br.com.treinos.api.importacao.assistida.ExtratorPdf;
 import br.com.treinos.api.importacao.assistida.ResultadoExtracao;
+import br.com.treinos.api.importacao.assistida.ia.CreditosDaLeitura;
 import br.com.treinos.api.leitura.Alvo;
 import br.com.treinos.api.leitura.Leitura;
 import br.com.treinos.api.leitura.LeituraDto;
@@ -112,6 +114,12 @@ public class LeituraDeExameService {
                 throw e;
             }
             return doCodigo(codigo, "IA_FALHOU");
+        } catch (ConflictException e) { // sem créditos de IA
+            if (codigo == null) {
+                throw new ConflictException("Seus créditos de IA acabaram e este laudo não tem texto para ler sem ela. Digite os valores.",
+                        CreditosDaLeitura.SEM_SALDO);
+            }
+            return doCodigo(codigo, CreditosDaLeitura.SEM_SALDO);
         }
         // A IA sem nada não apaga o que o código já tinha lido.
         if (coletas.isEmpty() && codigo != null && !codigo.marcadores().isEmpty()) {

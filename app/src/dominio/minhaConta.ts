@@ -44,7 +44,7 @@ export function situacaoDaCobrancaParaTela(c: Pick<CobrancaDaConta, 'situacao' |
   if (c.vencida) return { texto: 'Vencida', tipo: 'perigo' };
   switch (c.situacao) {
     case 'PAGA': return { texto: 'Paga', tipo: 'sucesso' };
-    case 'ABERTA': return { texto: 'Em aberto', tipo: 'atencao' };
+    case 'ABERTA': return { texto: 'A vencer', tipo: 'atencao' };
     case 'CANCELADA': return { texto: 'Cancelada', tipo: 'neutro' };
     case 'ISENTA': return { texto: 'Isenta', tipo: 'neutro' };
     default: return { texto: SEM_DADO, tipo: 'neutro' };
@@ -65,7 +65,7 @@ export function competenciaParaTela(inicio: string, fim: string): string {
 
 /** Cobranças em aberto (a vencer ou vencidas), para o resumo do cabeçalho das Faturas. */
 /**
- * Contagens do topo das Faturas. "Em aberto" são as abertas **ainda no prazo**: a vencida conta só em "vencidas",
+ * Contagens do topo das Faturas. `emAberto` ("a vencer") são as abertas **ainda no prazo**: a vencida conta só em "vencidas",
  * senão o resumo dizia "1 vencida · 2 em aberto" com uma vencida e uma aberta na lista (visto na reunião de 17/10).
  */
 export function resumoFinanceiro(cobrancas: CobrancaDaConta[]): { emAberto: number; vencidas: number } {

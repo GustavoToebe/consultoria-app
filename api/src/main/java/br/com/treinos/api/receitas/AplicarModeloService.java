@@ -74,7 +74,7 @@ public class AplicarModeloService {
                 if (p.treino()!=null) {
                     var novo=treinos.criar(r.alunoId(),pedido);
                     treinos.salvarRascunho(novo.plano().id(),new SalvarRascunhoRequest<>(p.titulo(),novo.plano().inicio(),
-                            novo.plano().fim(),p.treino().comUidsNovos(),novo.plano().versao()));
+                            novo.plano().fim(),receitas.paraCopiar(p.treino()),novo.plano().versao()));
                 } else if (p.dieta()!=null) {
                     var novo=dietas.criar(r.alunoId(),pedido);
                     dietas.salvarRascunho(novo.plano().id(),new SalvarRascunhoRequest<>(p.titulo(),novo.plano().inicio(),

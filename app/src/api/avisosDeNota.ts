@@ -2,8 +2,8 @@ import { requisicao } from './cliente';
 
 /**
  * Avisos de nota no treino (D7 e D15, regra de atenção `NOTA_NO_TREINO`): `GET /notas-de-exercicio/avisos?meus=` (`REGISTRO_LER`;
- * 503 `REGRAS_ATENCAO_INDISPONIVEIS` com a chave das regras desligada). Últimos 14 dias, alunos ativos, até 50, do mais novo ao
- * mais antigo, vistos e não vistos. Vem só o `trecho` (cortado no servidor), nulo sem `ALUNO_SENSIVEL_LER`: nunca o texto inteiro (D7, mantido pelo
+ * 503 `REGRAS_ATENCAO_INDISPONIVEIS` com a chave das regras desligada). Últimos 14 dias, alunos ativos, até 50, vistos e não
+ * vistos: os não vistos com dor primeiro, depois do mais novo ao mais antigo. Vem só o `trecho` (cortado no servidor), nulo sem `ALUNO_SENSIVEL_LER`: nunca o texto inteiro (D7, mantido pelo
  * Gustavo em 21/12). A nota inteira se busca ao abrir, em `notasDeExercicioDoAlunoParaTreinador` (`GET /alunos/{id}/notas-de-exercicio`). Dado do aluno: nunca em log nem em aviso.
  */
 export interface AvisoDeNotaNoTreino {
@@ -32,6 +32,8 @@ export interface AvisoDeNotaNoTreino {
 
 export interface AvisosDeNotaNoTreino {
   avisos: AvisoDeNotaNoTreino[];
+  /** Quantas notas há para ver na janela e no filtro Todos/Meus: exato, também das que o corte de 50 deixou de fora. */
+  totalParaVer: number;
 }
 
 /** Marca a nota como vista para a equipe toda (`REGISTRO_REAGIR`; idempotente). Aviso de outra consultoria: 404. */

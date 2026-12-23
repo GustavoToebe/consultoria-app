@@ -256,6 +256,14 @@ for (const largura of [390, 1280]) {
       await expect(page.getByLabel('Senha', { exact: true })).toBeVisible();
       await expect(campoEmail(page)).toHaveValue(EMAIL);
       await expect(page.getByRole('link', { name: 'Esqueci minha senha' })).toBeVisible();
+      // Centrado como os links de baixo (sem `cheio`, o botão encostava à esquerda). Mede o texto: o botão ocupa a largura toda.
+      const meioDoTexto = (rotulo: string | RegExp) => page.getByText(rotulo).evaluate((e) => {
+        const trecho = document.createRange();
+        trecho.selectNodeContents(e);
+        const r = trecho.getBoundingClientRect();
+        return r.x + r.width / 2;
+      });
+      await expect.poll(async () => Math.abs(await meioDoTexto('Entrar com código') - await meioDoTexto(/^É treinador\?/))).toBeLessThan(2);
       await page.getByRole('button', { name: 'Entrar com código' }).click();
       await expect(page.getByRole('button', { name: 'Enviar código' })).toBeVisible();
       await expect(campoEmail(page)).toHaveValue(EMAIL);

@@ -25,6 +25,7 @@ import { DiaDaGrade, MesEmGrade } from '../../ui/MesEmGrade';
 import { propsDeLink } from '../../ui/propsDeLink';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { RodapeVerTodos } from './RodapeVerTodos';
 import type { AgendaDoInicio } from './useAgendaDoInicio';
 
 /** Até onde o calendário anda (os mesmos anos da tela Agenda). */
@@ -137,8 +138,8 @@ function Proximos({ itens, hoje, enderecoCompleto, aoAbrirItem }: {
       <Topo titulo="Próximos" />
       {dias.length ? dias.map((d) => <LinhaDoDia key={d.data} dia={d} hoje={hoje} comTitulo aoAbrirItem={aoAbrirItem} />)
         : <Texto variante="suave">{FRASE_NADA_MARCADO}</Texto>}
-      <Botao rotulo="Ver agenda completa" rotuloAcessivel={total ? `Ver agenda completa: ${total} ${total === 1 ? 'item' : 'itens'} nos próximos 30 dias` : undefined}
-        tipo="fantasma" tamanho="pequeno" style={estilos.verAgenda} aoTocar={() => router.push(enderecoCompleto as Href)} />
+      <RodapeVerTodos rotulo="Ver agenda completa" complemento={total ? `${total} ${total === 1 ? 'item' : 'itens'} nos próximos 30 dias` : undefined}
+        aoTocar={() => router.push(enderecoCompleto as Href)} />
     </View>
   );
 }
@@ -314,7 +315,6 @@ const estilos = StyleSheet.create({
   pontos: { height: espaco(1.25), flexDirection: 'row', alignItems: 'center', gap: 2 },
   ponto: { width: 6, height: 6, borderRadius: 3 },
   secao: { flexGrow: 1, gap: espaco(1) },
-  verAgenda: { marginTop: 'auto', alignSelf: 'flex-start', marginLeft: -espaco(1.5) },
   // A ação fantasma encosta o texto dela na borda direita da coluna.
   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: ALVO_TOQUE, marginRight: -espaco(1) },
   encolhe: { flexShrink: 1 },

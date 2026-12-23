@@ -75,6 +75,11 @@ public record ConfiguracaoConsultoria(
                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                               String cor) {
 
+        /** Aquecimento não leva esforço (decisão de 23/12): o padrão gravado antes dela some na leitura. */
+        public TipoDeSerie {
+            esforcoPadrao = papel == Papel.AQUECIMENTO ? null : esforcoPadrao;
+        }
+
         public TipoDeSerie(String codigo, String nome, Papel papel, Repeticoes repeticoes, Carga cargaPadrao,
                            Esforco esforcoPadrao, Map<String, List<Faixa>> regraPercentuais, String explicacao) {
             this(codigo, nome, papel, repeticoes, cargaPadrao, esforcoPadrao, regraPercentuais, explicacao, null, null);
@@ -243,7 +248,7 @@ public record ConfiguracaoConsultoria(
                 new TipoDeSerie("WORKING", "WS", Papel.TRABALHO, new Repeticoes(3, 6),
                         Carga.de(ConteudoTreino.CARGA_TRABALHO), Esforco.deRir(0), null,
                         "Working set: a série de trabalho, com a carga máxima do dia nas repetições propostas. "
-                                + "Vá até a falha. Se passar das repetições, aumente a carga na semana seguinte."),
+                                + "Se passar das repetições, aumente a carga na semana seguinte."),
                 new TipoDeSerie("BACK_OFF", "Back off", Papel.POS_TRABALHO, new Repeticoes(6, 8), percentual(85, null),
                         Esforco.deRir(0), null,
                         "Depois da série de trabalho, com menos carga. No padrão, 85% da carga da série de trabalho."),

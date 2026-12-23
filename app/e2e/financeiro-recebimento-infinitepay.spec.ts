@@ -268,12 +268,12 @@ for (const largura of [390, 1366]) {
     const aviso = 'Há 2 links de pagamento de interessados em aberto.';
     await expect(cartao.getByText(aviso, { exact: false })).toHaveCount(0);
     await cartao.getByLabel('InfiniteTag', { exact: true }).fill('outra.tag');
-    await expect(cartao.getByText(aviso, { exact: false })).toContainText('o app não fica sabendo');
+    await expect(cartao.getByText(aviso, { exact: false })).toContainText('o valor vai para Pagamentos para conferir');
     await cartao.getByText(aviso, { exact: false }).scrollIntoViewIfNeeded();
     await capturar(page, `infinitepay-links-abertos-tag-${largura}`);
     await cartao.getByRole('button', { name: 'Remover recebimento online' }).click();
     const painel = page.getByRole('alertdialog', { name: 'Remover o recebimento online?' });
-    await expect(painel.getByText(aviso, { exact: false })).toBeVisible();
+    await expect(painel.getByText(aviso, { exact: false })).toContainText('o app não fica sabendo');
     await capturar(page, `infinitepay-links-abertos-remover-${largura}`);
   });
 }

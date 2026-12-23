@@ -57,7 +57,7 @@ export async function abrirEditorDoLucas(page: Page, rascunho: ConteudoTreino, e
 
 const pct = (min: number, max: number | null = null): Carga => ({ modo: 'PERCENTUAL_WS', percentualMin: min, percentualMax: max });
 const ws = (): Carga => ({ modo: 'CARGA_TRABALHO', percentualMin: null, percentualMax: null });
-const aquec = (uid: string) => criarSerie(uid, { tipo: 'WARM_UP', repsMin: 10, repsMax: 15, carga: null, esforco: null, descansoSegundos: 60 });
+const aquec = (uid: string) => criarSerie(uid, { tipo: 'WARM_UP', repsMin: 10, repsMax: 15, carga: null, esforco: null });
 const fs = (uid: string, min: number, max: number | null = null) =>
   criarSerie(uid, { tipo: 'FEEDER', repsMin: 3, repsMax: 3, carga: pct(min, max), esforco: null, descansoSegundos: 90 });
 const trabalho = (uid: string, min = 3, max = 6, rir = 0) => criarSerie(uid, { repsMin: min, repsMax: max, carga: ws(), esforco: { rir, rpe: null }, descansoSegundos: 180 });
