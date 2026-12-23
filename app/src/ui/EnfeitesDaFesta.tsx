@@ -1,5 +1,5 @@
-import { type ReactNode, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
 import Animated, { type CSSAnimationKeyframes } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, Path, Polygon, RadialGradient, Rect, Stop, Text as TextoSvg } from 'react-native-svg';
 
@@ -17,6 +17,15 @@ export function useFestaDeHoje(): Festa | null {
   const [festa] = useState(() => festaDoInstante(Date.now()));
   return festa;
 }
+
+const aoVoltarAoApp = (avisar: () => void) => {
+  const escuta = AppState.addEventListener('change', avisar);
+  return () => escuta.remove();
+};
+const festaAgora = () => festaDoInstante(Date.now());
+
+/** Para o que fica dias na tela sem remontar (o Over): confere a data de novo quando a pessoa volta ao app ou à aba. */
+export const useFestaAgora = (): Festa | null => useSyncExternalStore(aoVoltarAoApp, festaAgora, festaAgora);
 
 const laco = (animar: boolean, nome: CSSAnimationKeyframes, duracaoMs: number, atrasoMs = 0, curva: 'linear' | 'ease-in-out' | 'ease-out' = 'linear') =>
   animar ? { animationName: nome, animationDuration: duracaoMs, animationDelay: atrasoMs, animationIterationCount: 'infinite' as const, animationTimingFunction: curva } : null;
@@ -265,14 +274,14 @@ export function RaiosDoFogo({ r, a, b, raios = 14 }: { r: number; a: string; b: 
 /** Medidas do chapéu para um símbolo de largura `simbolo`: ele começa na esquerda do símbolo e a base fica no topo dele. */
 export const medidasDoChapeu = (simbolo: number) => {
   const k = simbolo / 56;
-  return { width: 74 * k, height: 54 * k, left: 0, top: -46 * k };
+  return { width: 74 * k, height: 58 * k, left: 0, top: -50 * k };
 };
 
 /** O gorro do Natal ou o chapéu do Ano Novo sobre o símbolo; quem usa posiciona com `medidasDoChapeu`. */
 export function Chapeu({ festa, modo, simbolo }: { festa: Festa; modo: ModoDaAbertura; simbolo: number }) {
   const { width, height } = medidasDoChapeu(simbolo);
   return (
-    <Svg width={width} height={height} viewBox="0 -46 74 54" {...decorativo}>
+    <Svg width={width} height={height} viewBox="0 -50 74 58" {...decorativo}>
       {festa === 'natal' ? (
         <G transform={CHAPEU.natal.lugar}>
           <Path d={CHAPEU.natal.corpo} fill={NATAL[modo].gorro} />

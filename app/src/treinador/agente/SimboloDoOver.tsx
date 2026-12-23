@@ -4,20 +4,41 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, wi
 import Svg, { Circle } from 'react-native-svg';
 
 import { useTema } from '../../tema/TemaProvider';
+import { Chapeu, medidasDoChapeu, useFestaAgora } from '../../ui/EnfeitesDaFesta';
 import { IconeDoProduto } from '../../ui/MarcaDoProduto';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 
 /**
  * O rosto do assistente em todo lugar: o símbolo oficial do Overtraining (o do login), num disco com borda fina. É sempre o
  * do produto, mesmo com a consultoria tendo logo própria, e nenhuma cor do tema o pinta. Decorativo: o nome vai ao lado ou
- * no botão.
+ * no botão. No Natal e no Ano Novo ganha o gorro ou o chapéu, menos no tamanho das falas, que se repete na conversa.
  */
 export function SimboloDoOver({ tamanho }: { tamanho: number }) {
   const { cores } = useTema();
   return (
-    <View aria-hidden importantForAccessibility="no-hide-descendants" testID="simbolo-do-over"
-      style={[estilos.disco, { width: tamanho, height: tamanho, borderRadius: tamanho / 2, borderColor: cores.bordaCampo }]}>
-      <IconeDoProduto tamanho={tamanho} />
+    <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.simbolo}>
+      <View testID="simbolo-do-over" style={[estilos.disco, { width: tamanho, height: tamanho, borderRadius: tamanho / 2, borderColor: cores.bordaCampo }]}>
+        <IconeDoProduto tamanho={tamanho} />
+      </View>
+      {tamanho >= MENOR_COM_CHAPEU ? <ChapeuDoOver tamanho={tamanho} /> : null}
+    </View>
+  );
+}
+
+const MENOR_COM_CHAPEU = 28;
+/** No `IconeDoProduto` as barras ocupam 56% da largura e começam a 18,4% da altura; o chapéu sobra um pouco para os lados. */
+const CHAPEU = { largura: 0.62, topoDasBarras: 0.184 } as const;
+
+/** Fora do disco, que corta o que passa da borda: o chapéu senta nas barras e sobe além do círculo, sem mudar o tamanho de quem o contém. */
+function ChapeuDoOver({ tamanho }: { tamanho: number }) {
+  const { modo } = useTema();
+  const festa = useFestaAgora();
+  if (!festa) return null;
+  const simbolo = tamanho * CHAPEU.largura;
+  const { top, ...medidas } = medidasDoChapeu(simbolo);
+  return (
+    <View testID={`over-${festa}`} style={[estilos.chapeu, medidas, { left: (tamanho - simbolo) / 2, top: top + tamanho * CHAPEU.topoDasBarras }]}>
+      <Chapeu festa={festa} modo={modo} simbolo={simbolo} />
     </View>
   );
 }
@@ -55,6 +76,8 @@ function Anel({ tamanho, cor }: { tamanho: number; cor: string }) {
 }
 
 const estilos = StyleSheet.create({
+  simbolo: { flexShrink: 0 },
+  chapeu: { position: 'absolute', pointerEvents: 'none' },
   disco: { overflow: 'hidden', borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   // Quatro pixels por fora do símbolo, sem mudar o tamanho de quem o contém.
   anel: { position: 'absolute', left: -4, top: -4 },
