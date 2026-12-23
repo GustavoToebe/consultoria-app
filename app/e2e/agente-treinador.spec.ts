@@ -120,8 +120,8 @@ for (const largura of [390, 1280]) {
         rotas: {
           'POST /agente/conversas/{id}/mensagens': (_p, route) => route.abort(),
           'GET /agente/conversas/{id}': { corpo: { id: 'b0000000-0000-4000-8000-000000000001', alunoContextoId: ALUNO_ID, mensagens: [
-            { id: 'm1', papel: 'USUARIO', texto: 'Troque o supino', criadoEm: '2026-12-21T12:00:00Z', alteracoes: [] },
-            { id: 'm2', papel: 'ASSISTENTE', texto: 'Feito.', criadoEm: '2026-12-21T12:00:09Z', alteracoes: [ALTERACAO] },
+            { id: 'm1', papel: 'USUARIO', texto: 'Troque o supino', criadoEm: '2026-12-21T12:00:00Z', alteracoes: [], acoes: [] },
+            { id: 'm2', papel: 'ASSISTENTE', texto: 'Feito.', criadoEm: '2026-12-21T12:00:09Z', alteracoes: [ALTERACAO], acoes: [] },
           ] } },
         },
       });

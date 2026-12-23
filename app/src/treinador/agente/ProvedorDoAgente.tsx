@@ -240,7 +240,8 @@ function Provedor({ children }: { children: ReactNode }) {
     mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t) => void enviar(t), parar: () => espera.current?.controle.abort(), falha, relerConversa: () => void relerConversa(), relendo,
     contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0 && tirarPedeConversaNova(contexto.id, conversa?.aluno ?? null), novaConversa,
     saldo: saldo.dados, erroDoSaldo: saldo.erro, relerSaldo: saldo.recarregar,
-    desfazendo, desfazer: (a) => void desfazer(a), esquecerPreferencia: (m, p) => void esquecerPreferencia(m, p), foraDoEditor, publicadas,
+    desfazendo, desfazer: (a) => void desfazer(a), esquecerPreferencia: (m, p) => void esquecerPreferencia(m, p),
+    mudarAcao: (id, mudanca) => setMensagens((ms) => ms.map((m) => ({ ...m, acoes: m.acoes.map((a) => (a.id === id ? { ...a, ...mudanca } : a)) }))), foraDoEditor, publicadas,
     marcarPublicado: (planoId) => setPublicadas(new Set([...publicadas, ...mensagens.flatMap((m) => m.alteracoes).filter((a) => a.planoId === planoId).map((a) => a.id)])),
   };
   return (

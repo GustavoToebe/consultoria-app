@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 
 import { identidadeDoAgente, preferenciasDoAgente } from '../../api/rotas';
 import type { AlteracaoDoAgente, IdentidadeDoAgente, SaldoDoAgente } from '../../api/tipos';
-import { comArtigo, IDENTIDADE_PADRAO, type AlunoDoContexto, type MensagemNaTela, type ModoDaConversa } from '../../dominio/agente';
+import { comArtigo, IDENTIDADE_PADRAO, type AcaoNaTela, type AlunoDoContexto, type MensagemNaTela, type ModoDaConversa } from '../../dominio/agente';
 import { useAviso } from '../../ui/Aviso';
 import { buscarNaRede, lerDaSessao, useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import type { AcaoDoMenu } from '../FolhaDeAcoes';
@@ -54,6 +54,8 @@ export interface Agente {
   desfazendo: string | null;
   desfazer: (a: AlteracaoDoAgente) => void;
   esquecerPreferencia: (mensagemId: string, preferenciaId: string) => void;
+  /** O que mudou numa ação sensível: mora na conversa, não no cartão, que some quando ela é minimizada. */
+  mudarAcao: (id: string, mudanca: Partial<AcaoNaTela>) => void;
   /** Planos que o assistente mudou e o editor aberto não mostra, porque tem alteração não salva. */
   foraDoEditor: ReadonlySet<string>;
   /** Alterações que já foram publicadas por aqui. */

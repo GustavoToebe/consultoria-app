@@ -1,7 +1,7 @@
-import type { AlteracaoDoAgente, RespostaDoAgente, SaldoDoAgente } from '../api/tipos';
+import type { AcaoDoAgente, AlteracaoDoAgente, RespostaDoAgente, SaldoDoAgente } from '../api/tipos';
 import {
-  assistenteVisivel, buscarPreferencias, contextoDaRota, contextoDoPedido, conversaRelida, creditosParaTela, erroDaPreferencia, erroDoNomeDoAgente, falhaDoEnvio, comArtigo,
-  lerMudanca, linhasDaAlteracao, modoDaConversa, pedidoChegou, podeDesfazer, saldoDepoisDaResposta, SEM_RESPOSTA, sugestoes, tirarPedeConversaNova, trocaDaResposta,
+  acaoFoiRecusada, alvoDoCaminho, assistenteVisivel, buscarPreferencias, contextoDaRota, contextoDoPedido, conversaRelida, creditosParaTela, erroDaPreferencia, erroDoNomeDoAgente, falhaDoEnvio, comArtigo,
+  lerMudanca, linhasDaAlteracao, modoDaConversa, nomeDigitadoConfere, nomeNoAlvo, pedidoChegou, podeDesfazer, saldoDepoisDaResposta, SEM_RESPOSTA, situacaoNaTela, sugestoes, tirarPedeConversaNova, trocaDaResposta,
 } from './agente';
 
 const saldo = (p: Partial<SaldoDoAgente> = {}): SaldoDoAgente => ({
@@ -11,7 +11,7 @@ const alteracao = (id: string, p: Partial<AlteracaoDoAgente> = {}): AlteracaoDoA
   id, tipo: 'TREINO', planoId: 'p1', alunoId: 'a1', descricoes: ['Trocou um exercício'], desfeita: false, ...p,
 });
 const resposta = (p: Partial<RespostaDoAgente> = {}): RespostaDoAgente => ({
-  mensagemId: 'm1', resposta: 'Pronto.', etapas: [], alteracoes: [], preferenciaSalva: null,
+  mensagemId: 'm1', resposta: 'Pronto.', etapas: [], alteracoes: [], acoes: [], preferenciaSalva: null,
   creditos: { consumidos: 3, disponivelTotal: 177, disponivelMensal: 127, saldoAvulso: 50, percentualDisponivel: 71 }, ...p,
 });
 
@@ -93,10 +93,10 @@ it('a conversa relida mantém as etapas já vistas e diz quando não houve respo
   const antes = trocaDaResposta('Troque', resposta({ etapas: ['Trocou A por B'] }));
   const c = {
     id: 'c1', alunoContextoId: null, mensagens: [
-      { id: 'u1', papel: 'USUARIO' as const, texto: 'Troque', criadoEm: '', alteracoes: [] },
-      { id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Pronto.', criadoEm: '', alteracoes: [] },
-      { id: 'u2', papel: 'USUARIO' as const, texto: 'E agora?', criadoEm: '', alteracoes: [] },
-      { id: 'm2', papel: 'ASSISTENTE' as const, texto: '', criadoEm: '', alteracoes: [] },
+      { id: 'u1', papel: 'USUARIO' as const, texto: 'Troque', criadoEm: '', alteracoes: [], acoes: [] },
+      { id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Pronto.', criadoEm: '', alteracoes: [], acoes: [] },
+      { id: 'u2', papel: 'USUARIO' as const, texto: 'E agora?', criadoEm: '', alteracoes: [], acoes: [] },
+      { id: 'm2', papel: 'ASSISTENTE' as const, texto: '', criadoEm: '', alteracoes: [], acoes: [] },
     ],
   };
   const relida = conversaRelida(c, antes);
@@ -149,4 +149,46 @@ it('a busca das preferências olha o texto e o assunto, sem acento', () => {
   expect(buscarPreferencias(lista, 'SERIES').map((p) => p.id)).toEqual(['1']);
   expect(buscarPreferencias(lista, 'dieta').map((p) => p.id)).toEqual(['2']);
   expect(buscarPreferencias(lista, '')).toHaveLength(2);
+});
+
+describe('ações sensíveis', () => {
+  const acao = (p: Partial<AcaoDoAgente> = {}): AcaoDoAgente => ({
+    id: 'p1', acao: 'TREINO_EXCLUIR', area: 'EXCLUSAO', alunoId: 'a1', titulo: 'Excluir um treino nunca publicado', alvo: 'Zé Ávila · treino "A · B"', efeito: [], exigeNome: true,
+    situacao: 'PROPOSTA', expiraEm: '2026-12-22T15:00:00Z', ...p,
+  });
+  const antes = Date.parse('2026-12-22T14:59:59Z');
+  const depois = Date.parse('2026-12-22T15:00:00Z');
+
+  it('no prazo vale o que o servidor disse; depois dele, aberta venceu e a que executava ninguém sabe', () => {
+    const vista = (situacao: AcaoDoAgente['situacao'], agora: number) => situacaoNaTela(acao({ situacao }), agora);
+    expect((['PROPOSTA', 'CONFIRMADA', 'LIBERADA', 'EXECUTANDO'] as const).map((s) => vista(s, antes))).toEqual(['PROPOSTA', 'CONFIRMADA', 'LIBERADA', 'EXECUTANDO']);
+    expect((['PROPOSTA', 'CONFIRMADA', 'LIBERADA'] as const).map((s) => vista(s, depois))).toEqual(['EXPIRADA', 'EXPIRADA', 'EXPIRADA']);
+    expect(vista('EXECUTANDO', depois)).toBe('INCERTA');
+    expect((['EXECUTADA', 'FALHOU', 'RECUSADA'] as const).map((s) => vista(s, depois))).toEqual(['EXECUTADA', 'FALHOU', 'RECUSADA']);
+  });
+
+  it('o nome digitado é o do aluno, inteiro, sem acento nem maiúscula', () => {
+    const alvo = acao().alvo!;
+    expect(nomeNoAlvo(alvo)).toBe('Zé Ávila');
+    expect(['Zé Ávila', ' ze avila '].map((n) => nomeDigitadoConfere(alvo, n))).toEqual([true, true]);
+    expect(['', '  ', 'Zé', 'sim', 'Zé Ávila Junior', 'treino "A'].map((n) => nomeDigitadoConfere(alvo, n))).toEqual([false, false, false, false, false, false]);
+  });
+
+  it('só diz que não foi feito quando a rota recusou; rede, 5xx e confirmação já usada são dúvida', () => {
+    const recusada = (status: number, codigo: string | null = null) => acaoFoiRecusada({ status, codigo });
+    expect([recusada(403), recusada(404), recusada(409, 'CONFLITO_EDICAO'), recusada(409, 'PROPOSTA_INVALIDA'), recusada(503, 'AGENTE_INDISPONIVEL')]).toEqual([true, true, true, true, true]);
+    expect([recusada(0), recusada(500), recusada(504), recusada(409, 'PROPOSTA_JA_USADA')]).toEqual([false, false, false, false]);
+  });
+
+  it('acha a cobrança ou o plano no caminho', () => {
+    expect(['/cobrancas/c1/vencimento', '/planos-treino/t1?versao=3', '/planos-dieta/d1?versao=0', '/alunos/a1/acesso/desativar'].map(alvoDoCaminho)).toEqual(['c1', 't1', 'd1', null]);
+  });
+
+  it('reler a conversa traz a situação do servidor e não perde a cobrança mudada por aqui', () => {
+    const m = (acoes: AcaoDoAgente[]) => ({ id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Veja o cartão.', criadoEm: '', alteracoes: [], acoes }] });
+    const [, daResposta] = trocaDaResposta('Mude', resposta({ acoes: [acao()] }));
+    expect(daResposta.acoes).toEqual([acao()]);
+    const relida = conversaRelida(m([acao({ situacao: 'EXECUTADA' })]), [{ ...daResposta, acoes: [{ ...acao(), cobrancaId: 'c1' }] }]);
+    expect(relida[0].acoes[0]).toMatchObject({ situacao: 'EXECUTADA', cobrancaId: 'c1' });
+  });
 });

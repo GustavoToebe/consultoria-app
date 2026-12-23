@@ -1,4 +1,4 @@
-import type { AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, IdentidadeDoAgente, PreferenciaDoAgente, RespostaDoAgente, SaldoDoAgente, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { AcaoDoAgente, AcaoSensivel, AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, IdentidadeDoAgente, PreferenciaDoAgente, RespostaDoAgente, SaldoDoAgente, SituacaoDaAcao, TipoPlano, TomDoAgente } from '../api/tipos';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { inteiroComMilhar } from './formatos';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
@@ -86,6 +86,7 @@ export interface MensagemNaTela {
   texto: string;
   etapas: string[];
   alteracoes: AlteracaoDoAgente[];
+  acoes: AcaoNaTela[];
   preferencia: { id: string; texto: string; desfeita: boolean } | null;
   /** O aluno que ia com o pedido: o nome dele na resposta vira o caminho da ficha. */
   aluno?: AlunoDoContexto | null;
@@ -98,8 +99,8 @@ export const SEM_RESPOSTA = 'O assistente não chegou a responder este pedido.';
 /** O par pedido e resposta que entra na conversa depois de um envio. */
 export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return [
-    { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, etapas: [], alteracoes: [], preferencia: null },
-    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, etapas: r.etapas, alteracoes: r.alteracoes, preferencia: r.preferenciaSalva ? { ...r.preferenciaSalva, desfeita: false } : null, aluno },
+    { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, etapas: [], alteracoes: [], acoes: [], preferencia: null },
+    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, etapas: r.etapas, alteracoes: r.alteracoes, acoes: r.acoes, preferencia: r.preferenciaSalva ? { ...r.preferenciaSalva, desfeita: false } : null, aluno },
   ];
 }
 
@@ -107,7 +108,8 @@ export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: Aluno
 export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTela[]): MensagemNaTela[] {
   return c.mensagens.map((m) => {
     const tinha = antes.find((a) => a.id === m.id);
-    return { id: m.id, papel: m.papel, texto: m.papel === 'ASSISTENTE' && !m.texto.trim() ? SEM_RESPOSTA : m.texto, etapas: tinha?.etapas ?? [], alteracoes: m.alteracoes, preferencia: tinha?.preferencia ?? null, aluno: tinha?.aluno ?? null };
+    return { id: m.id, papel: m.papel, texto: m.papel === 'ASSISTENTE' && !m.texto.trim() ? SEM_RESPOSTA : m.texto, etapas: tinha?.etapas ?? [], alteracoes: m.alteracoes,
+      acoes: m.acoes.map((a) => ({ ...a, cobrancaId: tinha?.acoes.find((x) => x.id === a.id)?.cobrancaId })), preferencia: tinha?.preferencia ?? null, aluno: tinha?.aluno ?? null };
   });
 }
 
@@ -257,3 +259,58 @@ export function falhaDoEnvio(e: { status: number; codigo?: string | null }, mens
   if (e.status === 404) return { tipo: 'erro', mensagem: 'Esta conversa ou o aluno não está mais disponível. Comece uma conversa nova.', repetir: false };
   return { tipo: 'erro', mensagem, repetir: e.status >= 500 || e.status === 429 };
 }
+
+// ---- Ações sensíveis (dinheiro, exclusão, acesso): duas confirmações, uma requisição ----
+
+/** `cobrancaId`: a cobrança que a ação mudou por aqui, para reler e mostrar o que ficou gravado. */
+export interface AcaoNaTela extends AcaoDoAgente {
+  cobrancaId?: string;
+}
+
+/** `INCERTA`: o prazo acabou e o servidor ainda não sabe o fim (o processo pode ter caído no meio). */
+export type SituacaoNaTela = SituacaoDaAcao | 'INCERTA';
+const ABERTAS: readonly SituacaoDaAcao[] = ['PROPOSTA', 'CONFIRMADA', 'LIBERADA'];
+
+/** A situação de agora: a que veio do servidor envelhece na tela. Quem decide continua sendo ele, a cada confirmação. */
+export function situacaoNaTela(a: Pick<AcaoDoAgente, 'situacao' | 'expiraEm'>, agora: number): SituacaoNaTela {
+  if (agora < Date.parse(a.expiraEm)) return a.situacao;
+  if (a.situacao === 'EXECUTANDO') return 'INCERTA';
+  return ABERTAS.includes(a.situacao) ? 'EXPIRADA' : a.situacao;
+}
+
+export const TEXTOS_DA_SITUACAO: Readonly<Record<SituacaoNaTela, { selo: string; tom: 'neutro' | 'atencao' | 'perigo' | 'sucesso'; texto: string | null }>> = {
+  PROPOSTA: { selo: 'Falta confirmar', tom: 'atencao', texto: null },
+  CONFIRMADA: { selo: 'Falta confirmar', tom: 'atencao', texto: null },
+  LIBERADA: { selo: 'Não saiu', tom: 'atencao', texto: 'Você confirmou, mas o pedido não saiu e nada mudou. Recuse este cartão e peça de novo ao assistente.' },
+  EXECUTANDO: { selo: 'Sem resposta', tom: 'atencao', texto: 'O pedido saiu e o resultado ainda não chegou. Não faça de novo: confira a situação.' },
+  INCERTA: { selo: 'Confira', tom: 'atencao', texto: 'Não sabemos se foi feito. Confira antes de pedir de novo.' },
+  EXECUTADA: { selo: 'Feito', tom: 'sucesso', texto: null },
+  FALHOU: { selo: 'Não foi feito', tom: 'perigo', texto: 'Se ainda precisar, peça de novo ao assistente.' },
+  RECUSADA: { selo: 'Recusada', tom: 'neutro', texto: 'Nada mudou.' },
+  EXPIRADA: { selo: 'Venceu', tom: 'neutro', texto: 'O prazo para confirmar acabou e nada mudou. Se ainda precisar, peça de novo ao assistente.' },
+};
+
+export const TEXTOS_DA_ACAO: Readonly<Record<AcaoSensivel, { pergunta: string; confirmar: string; feito: string; perigo: boolean }>> = {
+  COBRANCA_VENCIMENTO: { pergunta: 'Mudar o vencimento?', confirmar: 'Mudar vencimento', feito: 'Vencimento alterado.', perigo: false },
+  COBRANCA_PAGAMENTO: { pergunta: 'Registrar o pagamento?', confirmar: 'Registrar pagamento', feito: 'Pagamento registrado.', perigo: false },
+  TREINO_EXCLUIR: { pergunta: 'Excluir o treino?', confirmar: 'Excluir treino', feito: 'Treino excluído.', perigo: true },
+  DIETA_EXCLUIR: { pergunta: 'Excluir a dieta?', confirmar: 'Excluir dieta', feito: 'Dieta excluída.', perigo: true },
+  ACESSO_DESATIVAR: { pergunta: 'Desativar o acesso do aluno?', confirmar: 'Desativar acesso', feito: 'Acesso desativado.', perigo: true },
+  ACESSO_REATIVAR: { pergunta: 'Reativar o acesso do aluno?', confirmar: 'Reativar acesso', feito: 'Acesso reativado.', perigo: false },
+};
+
+/** O nome do aluno abre o alvo ("Ana Souza · treino "Ciclo 1""). */
+export const nomeNoAlvo = (alvo: string): string => alvo.split(' · ')[0];
+/** Sem acento nem maiúscula, como o servidor, que confere de novo. */
+export const nomeDigitadoConfere = (alvo: string, digitado: string): boolean =>
+  digitado.trim() !== '' && semAcento(alvo).startsWith(`${semAcento(digitado)} · `);
+
+/** A cobrança ou o plano da rota comum ("/cobrancas/{id}/vencimento", "/planos-treino/{id}?versao=3"). */
+export const alvoDoCaminho = (caminho: string): string | null => /^\/(?:cobrancas|planos-treino|planos-dieta)\/([^/?]+)/.exec(caminho)?.[1] ?? null;
+
+/**
+ * A requisição da ação falhou: foi recusada (nada mudou) ou não dá para saber? Queda da rede, prazo e 5xx podem ter vindo
+ * depois de o servidor fazer; confirmação já usada quer dizer que outro pedido passou. Na dúvida, nunca "não foi feito".
+ */
+export const acaoFoiRecusada = (e: { status: number; codigo?: string | null }): boolean =>
+  e.codigo === 'AGENTE_INDISPONIVEL' || (e.status >= 400 && e.status < 500 && e.codigo !== 'PROPOSTA_JA_USADA');

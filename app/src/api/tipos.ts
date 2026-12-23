@@ -2741,6 +2741,30 @@ export interface AlteracaoDoAgente {
   desfeita: boolean;
 }
 
+export type AcaoSensivel = 'COBRANCA_VENCIMENTO' | 'COBRANCA_PAGAMENTO' | 'TREINO_EXCLUIR' | 'DIETA_EXCLUIR' | 'ACESSO_DESATIVAR' | 'ACESSO_REATIVAR';
+export type SituacaoDaAcao = 'PROPOSTA' | 'CONFIRMADA' | 'LIBERADA' | 'EXECUTANDO' | 'EXECUTADA' | 'FALHOU' | 'RECUSADA' | 'EXPIRADA';
+/** Ação sensível que o assistente propôs (`docs/planos/assistente-acoes-sensiveis.md`); nada muda antes das duas confirmações. */
+export interface AcaoDoAgente {
+  id: string;
+  acao: AcaoSensivel;
+  area: 'DINHEIRO' | 'EXCLUSAO' | 'PERMISSOES';
+  alunoId: string;
+  titulo: string;
+  /** "Ana Souza · treino "Ciclo 1"", do banco com a permissão de agora; sem ela, nulo e `efeito` vazio. */
+  alvo: string | null;
+  efeito: string[];
+  /** A pessoa digita o nome do aluno para confirmar. */
+  exigeNome: boolean;
+  situacao: SituacaoDaAcao;
+  expiraEm: string;
+}
+/** O que o app faz UMA vez depois da segunda confirmação, na rota comum. `corpo` nulo = sem corpo. */
+export interface RequisicaoDaAcao {
+  metodo: 'POST' | 'DELETE';
+  caminho: string;
+  corpo: Record<string, unknown> | null;
+}
+
 export interface SaldoDoAgente {
   franquiaMensal: number;
   usadosNoCiclo: number;
@@ -2758,6 +2782,7 @@ export interface RespostaDoAgente {
   /** O que ele fez, em ordem ("Trocou Supino reto por Supino inclinado"). Só vem aqui, nunca no `GET` da conversa. */
   etapas: string[];
   alteracoes: AlteracaoDoAgente[];
+  acoes: AcaoDoAgente[];
   preferenciaSalva: { id: string; texto: string } | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
@@ -2765,5 +2790,5 @@ export interface RespostaDoAgente {
 export interface ConversaDoAgente {
   id: string;
   alunoContextoId: string | null;
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[] }[];
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[]; acoes: AcaoDoAgente[] }[];
 }
