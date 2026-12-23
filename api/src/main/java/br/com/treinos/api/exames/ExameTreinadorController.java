@@ -1,5 +1,6 @@
 package br.com.treinos.api.exames;
 
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.conta.IndisponivelNoTeste;
 import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
 import br.com.treinos.api.exames.ExameDtos.ExameResponse;
@@ -7,11 +8,13 @@ import br.com.treinos.api.exames.ExameDtos.ExamesResponse;
 import br.com.treinos.api.exames.ExameDtos.LeituraProposta;
 import br.com.treinos.api.exames.ExameDtos.SerieDoMarcador;
 import br.com.treinos.api.exames.ExameDtos.SugestoesResponse;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,10 +43,12 @@ public class ExameTreinadorController {
 
     private final ExameService exames;
     private final ArquivoDeExameService arquivos;
+    private final LimiteTentativas limite;
 
-    public ExameTreinadorController(ExameService exames, ArquivoDeExameService arquivos) {
+    public ExameTreinadorController(ExameService exames, ArquivoDeExameService arquivos, LimiteTentativas limite) {
         this.exames = exames;
         this.arquivos = arquivos;
+        this.limite = limite;
     }
 
     @PreAuthorize(LER)
@@ -114,7 +119,8 @@ public class ExameTreinadorController {
     @PreAuthorize(ALTERAR)
     @IndisponivelNoTeste
     @PostMapping("/{exameId}/ler")
-    public LeituraProposta ler(@PathVariable UUID alunoId, @PathVariable UUID exameId) {
+    public LeituraProposta ler(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID alunoId, @PathVariable UUID exameId) {
+        limite.leituraDeExame(eu.consultoriaId(), eu.usuarioId());
         return arquivos.lerComIa(alunoId, exameId, false);
     }
 }

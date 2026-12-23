@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -526,6 +527,44 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         api.post(doAluno() + "/" + exame + "/ler", treinador, null, 503);
         assertThat(banco.queryForObject("select count(*) from auditoria where entidade = 'EXAME' and acao = 'EXAME_LIDO_POR_IA'"
                 + " and consultoria_id = (select consultoria_id from aluno where id = ?)", Integer.class, alunoId)).isZero();
+    }
+
+    @Test
+    void leituraPorIaPara429NaDecimaPrimeiraDaHoraPorUsuarioDaConsultoria() throws Exception {
+        UUID exame = exameDoAluno("92");
+        String doProprio = "/aluno/exames/" + exame + "/ler";
+        String daEquipe = doAluno() + "/" + exame + "/ler";
+
+        for (String[] caso : new String[][] {{doProprio, "aluno"}, {daEquipe, "equipe"}}) {
+            JsonNode login = "aluno".equals(caso[1]) ? aluno : treinador;
+            // Sem as chaves cada tentativa é 503, e conta: cada usuário tem o próprio balde.
+            for (int i = 0; i < 10; i++) {
+                api.post(caso[0], login, null, 503);
+            }
+            MvcResult barrado = mvc.perform(post(caso[0]).header("X-Treinos-Cliente", "nativo")
+                    .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login))).andExpect(status().is(429)).andReturn();
+            assertThat(api.ler(barrado).path("codigo").asString()).isEqualTo("EXAME_LEITURA_LIMITE");
+            assertThat(api.ler(barrado).path("message").asString()).contains("leituras com IA");
+            assertThat(barrado.getResponse().getHeader(HttpHeaders.RETRY_AFTER)).isNotBlank();
+        }
+
+        // Quem estourou não gasta o de outra pessoa: outro membro da mesma consultoria e outra consultoria seguem.
+        api.post(daEquipe, membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "EXAME_LER", "EXAME_ALTERAR")), null, 503);
+        JsonNode outro = api.novoTreinador();
+        UUID alunoDeLa = api.criarAluno(outro, "Aluno Fictício de Fora");
+        api.post("/alunos/" + alunoDeLa + "/exames/" + exame + "/ler", outro, null, 503);
+    }
+
+    @Test
+    void bancoRecusaMarcadorEArquivoDeOutroAlunoQueNaoODoExame() throws Exception {
+        UUID exame = exameDoAluno("92");
+        UUID arquivo = anexar("/aluno/exames/" + exame, aluno, PDF);
+        UUID colega = api.criarAluno(treinador, "Aluno Fictício Colega");
+
+        assertThatThrownBy(() -> banco.update("update exame_marcador set aluno_id = ? where exame_id = ?", colega, exame))
+                .hasMessageContaining("fk_exame_marcador_exame");
+        assertThatThrownBy(() -> banco.update("update exame_arquivo set aluno_id = ? where id = ?", colega, arquivo))
+                .hasMessageContaining("fk_exame_arquivo_exame");
     }
 
     // ---- auditoria, exportação e anonimização ----
