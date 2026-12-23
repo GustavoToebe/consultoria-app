@@ -86,8 +86,10 @@ export function proximoPassoDoAluno(entrada: {
   pastas: readonly PastaDoResumo[];
   hoje: string;
   fontes: { atualizacao: SituacaoDaFonte; pastas: Exclude<SituacaoDaFonte, 'sem-permissao'> };
+  /** `PASTA_ALTERAR`: sem ela a frase manda pedir a quem tem (a tela não oferece o botão). */
+  podeRenovar?: boolean;
 }): ProximoPasso {
-  const { aluno, atualizacao, pasta, pastas, hoje, fontes } = entrada;
+  const { aluno, atualizacao, pasta, pastas, hoje, fontes, podeRenovar = true } = entrada;
   if (aluno.anonimizado) return { texto: 'Aluno anonimizado: ficam só as contagens de treino.', acao: null, tipo: 'neutro' };
   if (!aluno.ativo) return { texto: 'Aluno inativo. Para voltar a acompanhar, reative pelo menu ⋯.', acao: null, tipo: 'neutro' };
   if (fontes.atualizacao === 'carregando') return CARREGANDO;
@@ -100,7 +102,8 @@ export function proximoPassoDoAluno(entrada: {
   if (fontes.pastas === 'carregando') return CARREGANDO;
   if (fontes.pastas === 'ok' && pasta && precisaRenovar(pasta, pastas, hoje)) {
     const quando = pasta.fim && pasta.fim < hoje ? `terminou ${dataRelativa(pasta.fim, hoje)}` : `termina ${dataRelativa(pasta.fim, hoje)}`;
-    return { texto: `A pasta ${pasta.titulo} ${quando}. Renove para o próximo ciclo.`, acao: 'renovar', tipo: 'atencao' };
+    const pedido = podeRenovar ? 'Renove para o próximo ciclo.' : 'Peça ao responsável para renovar.';
+    return { texto: `A pasta ${pasta.titulo} ${quando}. ${pedido}`, acao: 'renovar', tipo: 'atencao' };
   }
   if (fontes.pastas === 'ok' && pasta === null && pastas.length === 0) {
     return { texto: 'Sem pasta ainda. Crie a primeira com o treino e a dieta.', acao: null, tipo: 'atencao' };

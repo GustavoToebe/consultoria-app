@@ -20,6 +20,7 @@ import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { ehCicloDesligado } from '../dominio/cicloDesligado';
 import { ehLojaDesligada } from '../dominio/lojaDesligada';
 import { ehMarketplaceDesligado } from '../dominio/marketplaceDesligado';
+import { corpoComEspera } from '../dominio/otpAluno';
 import { ehVitrineDesligada } from '../dominio/vitrineDesligada';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
 import { CODIGO_ACESSO_BLOQUEADO, ehAtrasoDePagamento, ehTesteEncerrado } from '../dominio/testeEncerrado';
@@ -505,8 +506,9 @@ async function tratar<T>(resposta: Response, opcoes: Opcoes = {}): Promise<T> {
     const tipo = resposta.headers.get('Content-Type') ?? '';
     return (tipo.includes('application/json') ? await resposta.json() : await resposta.text()) as T;
   }
-  const erro = erroApiDaResposta(resposta.status, await lerCorpo(resposta));
   const espera = resposta.headers.get('Retry-After');
+  const corpo = await lerCorpo(resposta);
+  const erro = erroApiDaResposta(resposta.status, resposta.status === 429 ? corpoComEspera(corpo, espera) : corpo);
   if (espera) retryAfterDosErros.set(erro, espera);
   throw erro;
 }

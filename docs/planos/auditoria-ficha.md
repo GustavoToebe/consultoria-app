@@ -52,7 +52,7 @@ Executor entre parênteses. "Espera" quer dizer que o passo toca arquivo de outr
   - Muda a linha de ajuda junto: sem asterisco na tela, "(* obrigatório)" sai do texto de "Endereço (opcional)" e vira "Se preencher, informe CEP, rua, número, cidade e UF." Regra `enderecoComCampoPreenchido` em `dominio/cadastroDoAluno.ts`, com jest em `cadastroDoAluno.test.ts`.
   - O componente também aparece em Conta do aluno (`CartaoMeusDados`) e na anamnese/atualização (frente Aluno); não são editados, mas mudam de comportamento: o e2e confere os dois.
   - Aceite: no Novo aluno, com o endereço em branco, nenhum rótulo tem "*"; ao digitar o CEP, aparecem em CEP, rua, número e cidade. Na pergunta de endereço obrigatória da anamnese e da atualização, o "*" continua.
-- [ ] 5. N11: "Tente de novo em N minutos" (executor) — commit: —
+- [x] 5. N11: "Tente de novo em N minutos" (executor; feito em 23/12 com minutos também abaixo de 90 s, pela `textoDeTentarDeNovo`; a regra ficou em `dominio/otpAluno.ts`) — commit: —
   - Aceite: 429 do login com `Retry-After: 300` mostra "Muitas tentativas de acesso. Tente de novo em 5 minutos."; sem o cabeçalho, o texto do servidor fica como está. Jest em `dominio/esperaDoLimite.test.ts` e em `api/cliente.test.ts`; e2e novo `e2e/login-limite.spec.ts` com `page.route` e o cabeçalho. O e2e novo do PR B (`telas-publicas-erros.spec.ts`) não confere o texto do 429, então não conflita.
 - [x] 6. Menu do tablet, código compartilhado: rótulo embaixo do ícone no trilho de 768 a 1023 px (executor-front) — commit: `6d3d2d4c`
   - Aceite: em 900 px todo item do menu tem texto visível embaixo do ícone, sem corte nem rolagem horizontal; em 768 px também. Em 1280 px e em 390 px o menu é igual ao de hoje. O aluno (barra inferior em qualquer largura) não muda. A largura do trilho (72 px) mora só em `ui/Navegacao.tsx` (não há token), então não depende da frente Peças; a dica `left: 64` do hover é ajustada junto. Conferir `e2e/links-do-menu.spec.ts` (usa o nome completo do link, que não muda).
@@ -61,7 +61,7 @@ Executor entre parênteses. "Espera" quer dizer que o passo toca arquivo de outr
   - Sem `grupo` em nenhum item, o menu fica idêntico ao de hoje (por isso pode entrar antes do passo 13).
 
 ### Espera o merge do PR B (lote 1)
-- [ ] 8. N22: próximo passo sem a permissão de pasta (executor) — espera o merge do PR B (`ResumoDoAluno.tsx`) — commit: —
+- [x] 8. N22: próximo passo sem a permissão de pasta (executor; feito em 23/12) — commit: —
   - Aceite: com o perfil sem `PASTA_ALTERAR`, o texto diz "Peça ao responsável para renovar" e não há botão; com a permissão, igual a hoje. Jest em `resumoDoAluno`.
 - [ ] 9. Título da Folha da pasta (executor) — espera o merge do PR B (`CartaoPastas.tsx`) e o da frente Peças (o e2e de foco da Folha abre esta folha pelo nome) — commit: —
   - Aceite: o título da folha identifica a pasta e a primeira linha traz o aluno e o período. Os e2e `pasta-e-atualizacao`, `pasta-periodo` e `cores-historico-dieta` seguem verdes.
