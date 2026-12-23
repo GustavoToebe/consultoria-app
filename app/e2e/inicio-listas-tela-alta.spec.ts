@@ -96,7 +96,7 @@ test('3440×1440: os quatro blocos listam os nomes, com teto e "Ver todos"', asy
   await page.goBack();
 
   // "Ver todos" de Sem registro (no bloco próprio desde 14/12) leva à tela "Sem registro", no escopo do bloco.
-  await page.getByRole('button', { name: 'Ver todos os 31 alunos sem registro' }).click();
+  await page.getByRole('button', { name: 'Ver todos sem registro (31)' }).click();
   await expect(page).toHaveURL(/\/treinador\/sem-registro\?meus=true$/);
 });
 

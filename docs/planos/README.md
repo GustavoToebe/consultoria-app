@@ -11,6 +11,8 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 ## Planejamento de 21/12/2026
 
 - [Gamificação explicada](gamificacao-explicada.md) · Em andamento (branch `gamificacao-explicada-23-12`). Configurações › Gamificação e Conquistas › Como funciona explicam patentes, XP, sequência, emblemas e ranking com os números da API.
+- [Over sabe o sistema](over-sabe-o-sistema-23-12.md) · Em andamento (branch `over-sabe-o-sistema-23-12`; falta PR e CI). O assistente consulta a Ajuda e tira dúvidas sobre o app.
+- [Notas para ver](notas-para-ver.md) · Em andamento (branch `notas-para-ver-23-12`). "Ver todas" como rodapé único dos cartões do Início, total exato, selo Dor por palavras com negação e dor primeiro.
 - [Área de enviar arquivo](area-de-envio.md) · Em andamento (branch `area-de-envio-23-12`; feito no código, falta PR e CI). `ui/AreaDeEnvio` no "Trazer pronto", fotos antigas, exame, planilha, PDF do contrato e logo.
 - [Acabamento visual que ficou para trás](acabamento-visual-23-12.md) · Em andamento (branch `acabamento-23-12`; falta a CI). Lembretes sem pular ao salvar, "Salvar como receita" inteiro no celular, contorno das escolhas sem resposta e coluna fixa sem o topo cortado.
 - [Evolução da ficha](evolucao-da-ficha-22-12.md) · Em andamento (branch `evolucao-22-12`; aguardando PR e CI). Período único da aba, progresso por exercício em lista, esforço e duração em barras e fotos por data com peso e filtros.
@@ -49,6 +51,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Feito no código (21/12), CI e commit pendentes. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
 - [Notas para ver (painel do treinador)](notas-para-ver-21-12.md) · Em execução (Bloco 14). Ordem real pela data da nota, trecho no modal e nota inteira buscada ao pedir, cartões em colunas independentes, selo "Dor" no topo (lido na nota inteira, no servidor), agrupar por aluno, "marcar como vista" para a equipe toda e o modal "Ver todas" com topo fixo, filtro, busca e já vistas.
 - [Metodologia da consultoria: leitura e editor](metodologia-leitura-21-12.md) · Feito, aguardando a CI (branch `metodologia-21-12`). Itens na largura toda, chips da prescrição, nome sem repetir na explicação, listas em colunas pelo conteúdo e "Geral" em grade.
+- [Natal, Ano Novo e modo claro](carregamento-natal-ano-novo-23-12.md) · Em andamento. Abertura, carregamento, telas de entrada e ícone da aba com o tema da festa (Natal até 27/12, Ano Novo de 28/12 a 04/01) e no claro ou escuro da pessoa; falta a OTA do Android.
 - [Carregamento e abertura](carregamento-e-abertura-21-12.md) · Em andamento. Abertura de ~1 s (5 variações) e tela de carregamento (5 variações) na web (HTML do `index.html`) e no celular (porte RN); splash nativa do Android fica com o Gustavo.
 
 ## Noite de 16/11

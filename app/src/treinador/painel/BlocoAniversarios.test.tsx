@@ -85,8 +85,8 @@ describe('BlocoAniversarios', () => {
   ] as const)('%i aniversariantes no tamanho %i: mostra %i e o "Ver todos (N)" quando sobra', (total, tamanho, mostrados) => {
     const r = montar(total, tamanho);
     expect(linhas(r)).toHaveLength(mostrados);
-    expect(verTodos(r).map((b) => b.props.accessibilityLabel)).toEqual(total > mostrados ? [`Ver todos os ${total} aniversários`] : []);
-    expect(r.root.findAll((no) => typeof no.type === 'string' && no.props.children === `Ver todos (${total})`)).toHaveLength(total > mostrados ? 1 : 0);
+    expect(verTodos(r).map((b) => b.props.accessibilityLabel)).toEqual(total > mostrados ? [`Ver todos os aniversários (${total})`] : []);
+    expect(r.root.findAll((no) => typeof no.type === 'string' && no.props.children === `Ver todos os aniversários (${total})`)).toHaveLength(total > mostrados ? 1 : 0);
   });
 
   it('na ordem da data, com as iniciais, "Hoje" no selo do bolo na cor dos Aniversários, "Amanhã · dia dd/mm" e "Em N dias · dia dd/mm"', () => {

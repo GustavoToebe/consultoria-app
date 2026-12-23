@@ -92,8 +92,8 @@ for (const largura of [390, 1280]) {
       await page.setViewportSize({ width: largura, height: 900 });
       await abrir(page, { lista: DOZE, preferencias: { painelDoInicio: { ordem: ['aniversarios'], escondidos: [], meus: {}, tamanhos: { aniversarios: t }, opcoes: { aniversarios: { dias: 15 } } } } });
       await expect(linhasDoBloco(page)).toHaveCount(n);
-      await expect(page.getByText('Ver todos (12)', { exact: true })).toBeVisible();
-      await page.getByRole('button', { name: 'Ver todos os 12 aniversários' }).click();
+      await expect(page.getByText('Ver todos os aniversários (12)', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Ver todos os aniversários (12)' }).click();
       const folha = page.getByRole('dialog', { name: 'Aniversários' });
       await expect(folha.getByText('12 aniversários · Hoje e nos próximos 15 dias')).toBeVisible();
       await expect(folha.getByRole('link', { name: /^Pessoa Fictícia / })).toHaveCount(12);
@@ -228,10 +228,10 @@ for (const largura of [390, 1280]) {
       await expect(cartao).toBeVisible();
       // O que fecha o cartão: a frase do vazio, a única linha ou o "Ver todos (6)".
       const ultimo = n === 0 ? cartao.getByText('Nenhum aniversário nos próximos 7 dias', { exact: true })
-        : n === 1 ? linhasDoBloco(page).last() : cartao.getByRole('button', { name: 'Ver todos os 6 aniversários' });
+        : n === 1 ? linhasDoBloco(page).last() : cartao.getByRole('button', { name: 'Ver todos os aniversários (6)' });
       await expect(ultimo).toBeVisible();
       await expect(linhasDoBloco(page)).toHaveCount(Math.min(n, 5));
-      await expect(cartao.getByText(/^Ver todos \(\d+\)$/)).toHaveCount(n === 6 ? 1 : 0);
+      await expect(cartao.getByText(/^Ver todos os aniversários \(\d+\)$/)).toHaveCount(n === 6 ? 1 : 0);
       const c = (await cartao.boundingBox())!;
       const u = (await ultimo.boundingBox())!;
       if (largura === 1280) {
