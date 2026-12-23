@@ -70,6 +70,8 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i
 const corDoPonto = (c: Locator) => ponto(c).evaluate((e) => getComputedStyle(e).backgroundColor);
 const borda = (c: Locator) => c.evaluate((e) => getComputedStyle(e).borderTopColor);
 const DESTAQUES = coresDeDestaque(CLARO, 'claro');
+/** A grade nasce em 1 coluna e passa a 3 quando mede a largura: no PC, espera os cartões ficarem lado a lado antes de medir. */
+const ladoALado = (a: Locator, b: Locator) => expect.poll(async () => Math.abs((await a.boundingBox())!.y - (await b.boundingBox())!.y)).toBeLessThanOrEqual(1);
 
 for (const largura of [390, 1280]) {
   test(`${largura}px: com atualização para revisar, os três cartões na mesma grade e mesma altura; treino azul, atualização âmbar e último neutro`, async ({ page }) => {
@@ -83,6 +85,7 @@ for (const largura of [390, 1280]) {
     await expect(ultimo).toHaveAccessibleName(/^Último registro: Hoje\. (nesta semana|desde \d\d\/\d\d)$/);
 
     // Mesma grade (pais da célula com o mesmo avô), mesma largura e altura; em 1280, na mesma linha.
+    if (largura === 1280) await ladoALado(atualizacao, ultimo);
     const caixas = await Promise.all([atualizacao, treinos, ultimo].map(async (c) => (await c.boundingBox())!));
     for (const c of caixas) expect(Math.abs(c.width - caixas[0].width)).toBeLessThanOrEqual(1);
     const mesmaGrade = await page.evaluate(() => {
@@ -157,6 +160,7 @@ test('atualização que não carregou: o cartão fica neutro, com o motivo, e os
   expect(await fundoDe(atualizacao)).toBe('none');
   await expect(ponto(atualizacao)).toHaveCount(0);
   expect(await borda(atualizacao)).toBe(rgb(CLARO.divisor));
+  await ladoALado(atualizacao, cartao(page, 'Último registro'));
   const caixas = await Promise.all([atualizacao, cartao(page, 'Treinos registrados'), cartao(page, 'Último registro')].map(async (c) => (await c.boundingBox())!));
   for (const c of caixas) expect(Math.abs(c.height - caixas[0].height)).toBeLessThanOrEqual(1);
 });

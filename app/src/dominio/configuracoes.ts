@@ -17,7 +17,7 @@ export type GrupoDeConfiguracao = (typeof GRUPOS_DE_CONFIGURACAO)[number];
  * usa `recebimentoOnlineHabilitado`, e isso é da tela, não do cartão do hub. Usam chave: "Regras de atenção" (`regrasAtencaoHabilitada`) e "Assistente de IA" (`agenteHabilitado`).
  * `pagamentosHabilitados` não entra: já vive dentro de `podeAcessarTela`.
  */
-export type ChaveDeConfiguracao = 'recebimentoOnlineHabilitado' | 'overtrainingPayHabilitado' | 'whatsappHabilitado' | 'emailDominioProprioHabilitado' | 'contratosHabilitados' | 'regrasAtencaoHabilitada' | 'agenteHabilitado';
+export type ChaveDeConfiguracao = 'recebimentoOnlineHabilitado' | 'overtrainingPayHabilitado' | 'whatsappHabilitado' | 'googleAgendaHabilitado' | 'emailDominioProprioHabilitado' | 'contratosHabilitados' | 'regrasAtencaoHabilitada' | 'agenteHabilitado';
 
 export interface CartaoDeConfiguracao {
   id: string;
@@ -58,6 +58,8 @@ export const CARTOES_DE_CONFIGURACAO: readonly CartaoDeConfiguracao[] = [
   { id: 'meus-dados', grupo: 'Sua conta', titulo: 'Meus dados', descricao: 'Seu nome, e-mail e telefone.', href: '/treinador/meus-dados', palavras: ['nome', 'email', 'telefone', 'perfil', 'trocar senha'] },
   { id: 'seguranca', grupo: 'Sua conta', titulo: 'Segurança', descricao: 'Senha e verificação em duas etapas.', href: '/treinador/seguranca', palavras: ['senha', 'duas etapas', '2fa', 'mfa', 'autenticador', 'codigos de recuperacao'] },
   { id: 'ajustes', grupo: 'Sua conta', titulo: 'Aparência e preferências', descricao: 'Tema, tamanho do texto e outras preferências deste aparelho.', href: '/treinador/ajustes', palavras: ['ajustes', 'tema', 'escuro', 'claro', 'contraste', 'fonte', 'animacoes', 'vibracao', 'unidade de carga', 'libras'] },
+  // Cada membro liga a própria conta: guarda AGENDA_LER (`podeAcessarTela`); a chave nasce desligada.
+  { id: 'google-agenda', grupo: 'Sua conta', titulo: 'Google Agenda', descricao: 'Seus compromissos na sua agenda do Google.', href: '/treinador/google-agenda', palavras: ['google', 'agenda', 'calendario', 'calendar', 'sincronizar', 'compromissos'], chave: 'googleAgendaHabilitado' },
   // MARCA_ALTERAR além da guarda da tela (administrador): decisão do Gustavo em 16/11 (H10), o administrador tem as duas.
   { id: 'marca', grupo: 'Consultoria', titulo: 'Marca', descricao: 'Nome, logo, cor, fonte e tema que o aluno vê.', href: '/treinador/marca', palavras: ['logo', 'cor', 'cores', 'paleta', 'tema', 'tema padrao', 'fonte', 'identidade', 'visual', 'nome', 'previa'], permissao: 'MARCA_ALTERAR' },
   // Tela própria só de Configurações (27/11, saiu da Marca): a guarda da Marca (`rotasDasConfiguracoes`) e MARCA_ALTERAR.

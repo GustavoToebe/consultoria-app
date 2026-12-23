@@ -107,8 +107,10 @@ for (const largura of [390, 1280]) {
     if (largura >= 768) await expect(aba(page, 'treino')).toHaveAttribute('title', 'Alterações não salvas');
     // Rola um pouco: ao voltar, o Treino está no mesmo lugar.
     await page.mouse.move(largura / 2, 600);
-    await page.mouse.wheel(0, 300);
+    // Só até onde as abas seguem à vista: para tocar numa que saiu da tela é preciso voltar até ela, e o lugar guardado passa a ser esse.
+    await page.mouse.wheel(0, 120);
     await expect.poll(() => rolagem(page)).toBeGreaterThan(100);
+    await expect(aba(page, 'dieta')).toBeInViewport({ ratio: 1 });
     const antes = await rolagem(page);
 
     await aba(page, 'dieta').click();

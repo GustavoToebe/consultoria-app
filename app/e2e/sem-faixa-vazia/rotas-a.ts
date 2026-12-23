@@ -136,6 +136,7 @@ export const ROTAS_A: RotaDoPainel[] = [
   // Página única (14/12): as quatro seções numa entrada só; os `?aba=` antigos só redirecionam para ela.
   { arquivo: 'treinador/minha-conta', nome: 'Assinatura e faturas', caminho: '/treinador/minha-conta', api: API_DA_CONTA, ...comRelogio, pronta: /Consultoria Fictícia LTDA/ },
   { arquivo: 'treinador/seguranca', nome: 'Segurança', eu, caminho: '/treinador/seguranca', api: API_DA_CONTA, pronta: /8 códigos/ },
+  { arquivo: 'treinador/google-agenda', nome: 'Google Agenda', eu: { googleAgendaHabilitado: true }, caminho: '/treinador/google-agenda', api: { 'GET /agenda/google': { corpo: { situacao: 'DESCONECTADA' } } }, pronta: 'Conectar ao Google' },
   { arquivo: 'treinador/ajustes', nome: 'Aparência e preferências', eu, caminho: '/treinador/ajustes', api: { 'GET /eu/preferencias-de-push': { corpo: { atencao: true } } }, pronta: 'Tema e cores' },
   { arquivo: 'treinador/ajuda', nome: 'Ajuda', eu, caminho: '/treinador/ajuda', pronta: 'Primeiros passos' },
   // Com um assunto aberto (11/12): índice à esquerda, o artigo e, na área larga, "Nesta página" e as perguntas frequentes.

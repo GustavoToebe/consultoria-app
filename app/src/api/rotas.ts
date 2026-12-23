@@ -265,6 +265,7 @@ import type {
   SalvarRegraDoAluno,
   SalvarRegrasDeAtencao,
   PrescricaoDaAtualizacao,
+  SituacaoGoogleAgenda,
 } from "./tipos";
 
 /**
@@ -1527,6 +1528,14 @@ export const historicoDoCompromisso = (id: string) =>
   requisicao<HistoricoDoCompromisso>(
     `/agenda/compromissos/${seg(id)}/historico`,
   );
+
+// ---- Google Agenda do próprio membro (AGENDA_LER; só com a chave ligada, senão 503) ----
+export const obterGoogleAgenda = () => requisicao<{ situacao: SituacaoGoogleAgenda }>("/agenda/google");
+/** Devolve o endereço da tela de consentimento do Google (com o `state` de uso único). */
+export const autorizarGoogleAgenda = () => requisicao<{ url: string }>("/agenda/google/autorizacao", { metodo: "POST" });
+export const conectarGoogleAgenda = (codigo: string, estado: string) =>
+  requisicao<{ situacao: SituacaoGoogleAgenda }>("/agenda/google/conexao", { metodo: "POST", corpo: { codigo, estado } });
+export const desconectarGoogleAgenda = () => requisicao<void>("/agenda/google/conexao", { metodo: "DELETE" });
 
 // ---- Treinador: calendário (agendas pessoais e eventos sem aluno; AGENDA_LER / AGENDA_ALTERAR) ----
 

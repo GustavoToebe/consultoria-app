@@ -120,7 +120,9 @@ class ArquiteturaTest {
      * renovar) e a fila antiga; o valor do token só sai para o envio; a fila não guarda compromisso nem texto do aluno, só o
      * usuário, o andamento e, no aviso {@code NOTA_NO_TREINO} (V122), o aluno em {@code referencia} e o {@code corpo} pronto com o
      * primeiro nome dele e o nome do exercício (nunca o texto da nota), apagado quando o envio sai, é cancelado, esgota as tentativas
-     * ou vence e na anonimização; o nome do aluno é lido, com consultoria explícita, só para montar esse corpo e o do aviso de atenção).
+     * ou vence e na anonimização; o nome do aluno é lido, com consultoria explícita, só para montar esse corpo e o do aviso de atenção);
+     * {@code GoogleAgendaRepositorio} (V233, conexão e fila do Google Agenda: o job reserva e encerra de todas as consultorias, sem
+     * tenant; toda consulta e escrita leva {@code consultoria_id} explícito e do compromisso só lê horário, tipo, local e link).
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             "br.com.treinos.api.auth.ContadorBanco",
@@ -160,6 +162,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.pagamentos.FilaDeCancelamentoAsaas",
             "br.com.treinos.api.pagamentos.LembretesRepositorio",
             "br.com.treinos.api.push.PushRepositorio",
+            // V233: Google Agenda (o job sem TenantContext; consultoria_id explícito em tudo)
+            "br.com.treinos.api.googleagenda.GoogleAgendaRepositorio",
             // V173: avisos do sino (INSERT ... SELECT idempotente pela chave de origem, consultoria_id explícito; a retenção apaga os lidos
             // antigos de todas as consultorias numa rotina sem TenantContext)
             "br.com.treinos.api.notificacoes.NotificacaoRepositorio",
@@ -325,6 +329,11 @@ class ArquiteturaTest {
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {
+                            // Só este método: quem perdeu a Agenda ainda desliga a própria conta do Google (sempre a da sessão).
+                            if (c.getSimpleName().equals("GoogleAgendaController") && m.getName().equals("desconectar")
+                                    && m.isAnnotatedWith(PreAuthorize.class)
+                                    && m.getAnnotationOfType(PreAuthorize.class).value().equals("hasRole('TREINADOR')"))
+                                return;
                             if (!m.isAnnotatedWith(PreAuthorize.class)
                                     || !m.getAnnotationOfType(PreAuthorize.class).value().contains("hasAuthority('PERM_"))
                                 eventos.add(SimpleConditionEvent.violated(m, m.getFullName()+" não declara permissão"));

@@ -85,6 +85,7 @@ public class AuthService {
     private final br.com.treinos.api.migracao.MigracaoAssistidaProperties migracao;
     private final br.com.treinos.api.vitrine.VitrineProperties vitrine;
     private final br.com.treinos.api.whatsapp.WhatsAppProperties whatsapp;
+    private final br.com.treinos.api.googleagenda.GoogleAgendaProperties googleAgenda;
     private final br.com.treinos.api.dominioemail.DominioDeEmailProperties dominioDeEmail;
     private final br.com.treinos.api.contratos.ContratosProperties contratos;
     private final br.com.treinos.api.contratos.TravaPorContrato travaPorContrato;
@@ -113,6 +114,7 @@ public class AuthService {
                        br.com.treinos.api.pagamentos.KiwifyProperties kiwify,
                        br.com.treinos.api.pagamentos.AsaasProperties asaas,
                        br.com.treinos.api.whatsapp.WhatsAppProperties whatsapp,
+                       br.com.treinos.api.googleagenda.GoogleAgendaProperties googleAgenda,
                        br.com.treinos.api.dominioemail.DominioDeEmailProperties dominioDeEmail,
                        br.com.treinos.api.contratos.ContratosProperties contratos,
                        br.com.treinos.api.contratos.TravaPorContrato travaPorContrato,
@@ -130,6 +132,7 @@ public class AuthService {
         this.travaPorContrato = travaPorContrato;
         this.contratos = contratos;
         this.whatsapp = whatsapp;
+        this.googleAgenda = googleAgenda;
         this.asaas = asaas;
         this.kiwify = kiwify;
         this.vitrine = vitrine;
@@ -432,7 +435,8 @@ public class AuthService {
                 contato.map(c -> c.getTotaisContam().name()).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null),
                 modoDoEditor, temSenha, suporteResumo, bloqueio, plano.emTeste(consultoriaId), dadosCobrancaPendentes, prazoTeste,
-                agente.disponivel() && Papel.TREINADOR.name().equals(usuario.papel()));
+                agente.disponivel() && Papel.TREINADOR.name().equals(usuario.papel()),
+                googleAgenda.habilitado() && Papel.TREINADOR.name().equals(usuario.papel()));
     }
 
     /**

@@ -4,6 +4,7 @@ import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao, VariacaoDaDieta,
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } from './aluno';
 import { tocarNaBarra } from './barra-do-editor-apoio';
+import { esperarAssentar } from './layoutEstavel';
 /**
  * Dieta por dia da semana (passos 3 e 4 do plano `dieta-por-dia-da-semana`; abas e faixa da semana em 25/11): no editor,
  * as abas das variações e a faixa dos dias (o nome da variação de cada um; tocar passa o dia para a aberta), duplicar,
@@ -58,6 +59,8 @@ async function abrirEditor(page: Page, rascunho: ConteudoDieta | 'erro', extra: 
     ...extra,
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
+  // O "Resumo da semana" nasce em 1 coluna e encolhe quando mede a largura, subindo a faixa dos dias: um toque dado antes se perde.
+  if (rascunho !== 'erro' && rascunho.variacoes.length) await esperarAssentar(page, 'css:[aria-label="Dias da semana e a variação de cada um"] [role="button"]', 7);
   return api;
 }
 

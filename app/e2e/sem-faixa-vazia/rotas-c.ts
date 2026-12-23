@@ -10,7 +10,7 @@ import type { RotaDoPainel } from './tipos';
  */
 const ITENS: readonly (readonly [id: string, titulo: string])[] = [
   ['meus-dados', 'Meus dados'], ['seguranca', 'Segurança'], ['ajustes', 'Aparência e preferências'], ['minha-conta', 'Assinatura e faturas'],
-  ['marca', 'Marca'], ['contato', 'Contato'], ['whatsapp-oficial', 'WhatsApp oficial'], ['editor-de-treino', 'Editor de treino'],
+  ['google-agenda', 'Google Agenda'], ['marca', 'Marca'], ['contato', 'Contato'], ['whatsapp-oficial', 'WhatsApp oficial'], ['editor-de-treino', 'Editor de treino'],
   ['documentos-pdf', 'Documentos (PDF)'], ['regras-de-atencao', 'Regras de atenção'], ['equipe-membros', 'Membros e convites'],
   ['equipe-perfis', 'Perfis e permissões'], ['auditoria', 'Auditoria'], ['reengajamento', 'Aviso para quem sumiu'],
   ['padroes-do-acompanhamento', 'Padrões do acompanhamento'], ['questionarios', 'Questionários de atualização'], ['anamneses', 'Anamneses'],
@@ -26,7 +26,7 @@ const h1 = (titulo: string) => (page: import('@playwright/test').Page) => page.g
 /** O item que mostra a tela de outro grupo reaproveita os dados fictícios da entrada dela (nome da entrada em A ou B). */
 const REAPROVEITA: Record<string, string> = {
   'meus-dados': 'Meus dados', seguranca: 'Segurança', ajustes: 'Aparência e preferências', 'minha-conta': 'Assinatura e faturas',
-  'whatsapp-oficial': 'WhatsApp', 'documentos-pdf': 'Documentos', 'equipe-membros': 'Equipe · Membros', 'equipe-perfis': 'Equipe · Perfis',
+  'google-agenda': 'Google Agenda', 'whatsapp-oficial': 'WhatsApp', 'documentos-pdf': 'Documentos', 'equipe-membros': 'Equipe · Membros', 'equipe-perfis': 'Equipe · Perfis',
   auditoria: 'Auditoria', questionarios: 'Planejamento · Atualização', anamneses: 'Planejamento · Anamnese',
   'perguntas-inscricao': 'Planejamento · Inscrição', interessados: 'Interessados · Lista', metodologias: 'Planejamento · Treino',
   'tags-dos-alunos': 'Tags dos alunos', layouts: 'Layouts', contratos: 'Contratos', 'financeiro-planos': 'Financeiro · Planos',

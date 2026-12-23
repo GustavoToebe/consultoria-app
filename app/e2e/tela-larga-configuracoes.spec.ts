@@ -23,7 +23,7 @@ async function abrir(page: Page, largura: number, caminho: string) {
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, {
       permissoes: ACESSO_TOTAL, perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true }, pagamentosHabilitados: true,
-      recebimentoOnlineHabilitado: true, overtrainingPayHabilitado: true, whatsappHabilitado: true, contratosHabilitados: true, regrasAtencaoHabilitada: true, emailDominioProprioHabilitado: true,
+      recebimentoOnlineHabilitado: true, overtrainingPayHabilitado: true, whatsappHabilitado: true, contratosHabilitados: true, regrasAtencaoHabilitada: true, emailDominioProprioHabilitado: true, googleAgendaHabilitado: true,
     })),
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },

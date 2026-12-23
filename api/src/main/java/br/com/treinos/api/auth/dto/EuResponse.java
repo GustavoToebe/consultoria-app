@@ -66,7 +66,9 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          boolean dadosCobrancaPendentes,
                          PrazoTesteResumo prazoTeste,
                          /* O assistente de IA está ligado e com chave (TREINOS_AGENTE_HABILITADO): só a equipe vê; o app esconde o assistente quando falso. */
-                         boolean agenteHabilitado) {
+                         boolean agenteHabilitado,
+                         /* Sincronização com o Google Agenda ligada ({@code TREINOS_GOOGLE_AGENDA_HABILITADO}): só a equipe vê; desligada, o app esconde tudo dela. */
+                         boolean googleAgendaHabilitado) {
 
     public record PrazoTesteResumo(java.time.Instant terminaEm, java.time.Instant servidorEm) { }
 

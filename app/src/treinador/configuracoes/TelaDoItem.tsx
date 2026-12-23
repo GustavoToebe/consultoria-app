@@ -12,6 +12,7 @@ import { TelaDocumentos } from '../documentos/TelaDocumentos';
 import { TelaEquipe } from '../equipe/TelaEquipe';
 import { TelaDaParteDoFinanceiro } from '../financeiro/TelaDaParteDoFinanceiro';
 import { TelaGamificacao } from '../gamificacao/TelaGamificacao';
+import { TelaGoogleAgenda } from '../googleAgenda/TelaGoogleAgenda';
 import { PaginaDaImportacao } from '../importacao/PaginasDaImportacao';
 import { TelaInteressados } from '../interessados/TelaInteressados';
 import { TelaLayouts } from '../layouts/TelaLayouts';
@@ -44,6 +45,7 @@ const TELA_DO_ITEM: Record<ItemEmbutido, ((c: CartaoDeConfiguracao) => ReactNode
   seguranca: () => <TelaSeguranca />,
   ajustes: () => <TelaAjustes />,
   'minha-conta': () => <TelaMinhaConta />,
+  'google-agenda': () => <TelaGoogleAgenda />,
   marca: () => <TelaMarca />,
   contato: () => <TelaContato />,
   'padroes-do-acompanhamento': () => <TelaPadroesDoAcompanhamento />,
