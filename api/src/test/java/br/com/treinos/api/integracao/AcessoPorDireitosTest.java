@@ -63,6 +63,16 @@ class AcessoPorDireitosTest {
     }
 
     @Test
+    void atrasoDoPagamentoTemCodigoMensagemPropriaESoValeComAChave() {
+        var atraso = teste("BLOQUEADA", false, "ATRASO_PAGAMENTO", null);
+        var decisao = AcessoPorDireitos.avaliar(atraso, DIA_DO_CORTE, 72, true);
+        assertThat(decisao.liberado()).isFalse();
+        assertThat(decisao.bloqueio()).isEqualTo("ATRASO_PAGAMENTO");
+        assertThat(decisao.motivo()).contains("administrador").doesNotContain("ATRASO_");
+        assertThat(AcessoPorDireitos.avaliar(atraso, DIA_DO_CORTE, 72, false).liberado()).isTrue();
+    }
+
+    @Test
     void trialVencidoDeOutroPlanoNaoExpiraSozinho() {
         // Contrato 6.7.1: TRIAL criado pelo operador (outro plano) só bloqueia pela Central; o corte local é só do plano TESTE.
         var outro = doPlano("PRO", "TRIAL", true, null, LocalDate.of(2026, 12, 1));
