@@ -161,6 +161,7 @@ export { default as House } from 'lucide-react-native/icons/house';
 export { default as IdCard } from 'lucide-react-native/icons/id-card';
 export { default as Image } from 'lucide-react-native/icons/image';
 export { default as ImageIcon } from 'lucide-react-native/icons/image';
+export { default as ImageOff } from 'lucide-react-native/icons/image-off';
 export { default as ImagePlus } from 'lucide-react-native/icons/image-plus';
 export { default as Images } from 'lucide-react-native/icons/images';
 export { default as Import } from 'lucide-react-native/icons/import';

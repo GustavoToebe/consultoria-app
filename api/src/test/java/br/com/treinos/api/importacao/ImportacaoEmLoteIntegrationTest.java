@@ -102,6 +102,27 @@ class ImportacaoEmLoteIntegrationTest extends AbstractIntegrationTest {
         assertThat(denovoPesos.path("atualizados").asInt()).isEqualTo(ALUNOS * PESOS_POR_ALUNO + 1);
     }
 
+    @Test
+    void planilhaNaoTrocaOPesoQueOAlunoInformou() throws Exception {
+        ApiDeTeste api = new ApiDeTeste(mvc, json);
+        String email = ApiDeTeste.emailUnico("planilha");
+        UUID aluno = UUID.fromString(api.post("/alunos", treinador, Map.of("nome", "Aluna Planilha Fictícia", "email", email), 200)
+                .path("id").asString());
+        api.convidarEEntrar(treinador, aluno);
+        api.post("/alunos/" + aluno + "/pesos", treinador, Map.of("data", "2026-01-01", "pesoKg", 60), 200);
+        jdbc.update("update registro_peso set registrado_por = (select usuario_id from aluno where id = ?) where aluno_id = ?",
+                aluno, aluno);
+        String config = json.writeValueAsString(Map.of("aba", 0, "linhaDoCabecalho", 1, "chave", "email",
+                "existentes", "SUBSTITUIR", "mapeamento", Map.of("aluno", 0, "data", 1, "peso", 2)));
+
+        JsonNode resultado = enviar("pesos", "aluno;data;peso\n" + email + ";01/01/2026;99\n", config);
+
+        assertThat(resultado.path("ignorados").asInt()).isEqualTo(1);
+        assertThat(resultado.path("atualizados").asInt()).isZero();
+        assertThat(jdbc.queryForObject("select peso_kg from registro_peso where aluno_id = ?", BigDecimal.class, aluno))
+                .isEqualByComparingTo("60");
+    }
+
     /** Prévia, depois confirmação com o hash dela; só a confirmação é cronometrada (a saída vai para o relatório). */
     private JsonNode enviar(String destino, String csv, String config) throws Exception {
         byte[] bytes = csv.getBytes(StandardCharsets.UTF_8);

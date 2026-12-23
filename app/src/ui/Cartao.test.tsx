@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -66,6 +66,17 @@ describe('aoLadoDoTitulo', () => {
     const r = com(true);
     expect(peca(r)).toHaveLength(1);
     expect(botao(r).findAll((n) => n.props.testID === 'peca')).toHaveLength(0);
+  });
+
+  it('`null` reserva o lugar: a peça chegar ou sair não remonta o título', () => {
+    const montagem = jest.fn();
+    function Marcador() { useEffect(montagem, []); return null; }
+    const cartao = (peca: ReactNode) => <Cartao titulo="Seus dados" marcador={<Marcador />} aoLadoDoTitulo={peca}><View testID="corpo" /></Cartao>;
+    let r!: ReactTestRenderer;
+    act(() => { r = create(cartao(null)); });
+    act(() => r.update(cartao(<View testID="peca" />)));
+    act(() => r.update(cartao(null)));
+    expect(montagem).toHaveBeenCalledTimes(1);
   });
 
   it('sem a prop, nada muda: não há a linha do título', () => {

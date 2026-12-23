@@ -1597,8 +1597,10 @@ export interface SerieFeita {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
-  /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho. */
+  /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho ou sem `ALUNO_SENSIVEL_LER`. */
   montagem?: MontagemDoAparelho | null;
+  /** Posição do seletor de resistência, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
+  perfilId?: string | null;
 }
 
 export interface DiaDeTreino {
@@ -1642,6 +1644,8 @@ export interface RegistroPeso {
   pesoKg: number;
   variacao: number | null;
   observacao: string | null;
+  /** O próprio aluno informou (na atualização ou na anamnese): a equipe vê e não muda. */
+  registradoPeloAluno?: boolean;
   /** Meta efetiva do aluno (a dele ou a da consultoria), igual em todos os itens; ausente = sem cor. */
   metaDoPeso?: MetaDoPeso;
 }

@@ -224,7 +224,8 @@ public class HistoricoService {
                                     e.getUnidade(), e.getRepeticoes(), e.isConcluida(), comObservacao ? e.getObservacao() : null,
                                     lerEtapas.apply(e.getEtapas()), e.getReferenciaCarga(), e.getReferenciaOrigem(),
                                     indice == null ? null : indice.papel(e.getSerieUid()), e.getPlacas(),
-                                    e.getPesoDaPlacaKg(), e.getCargaExtra(), comObservacao ? lerMontagem.apply(e.getMontagem()) : null));
+                                    e.getPesoDaPlacaKg(), e.getCargaExtra(), comObservacao ? lerMontagem.apply(e.getMontagem()) : null,
+                                    e.getPerfilId()));
                 }
                 List<ExercicioFeito> exercicios = new ArrayList<>();
                 porExercicio.forEach((exercicioUid, feitas2) -> exercicios.add(new ExercicioFeito(exercicioUid,

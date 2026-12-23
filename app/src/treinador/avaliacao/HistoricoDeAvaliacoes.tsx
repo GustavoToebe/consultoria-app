@@ -46,6 +46,8 @@ const falado = (nome: string, c: CelulaDoHistorico) => {
 
 interface Props {
   avaliacoes: AvaliacaoFisica[];
+  /** Todas as do aluno quando `avaliacoes` são só as de um período: a variação da primeira linha é contra a anterior de verdade. */
+  todasAsDatas?: AvaliacaoFisica[];
   /** Meta efetiva do peso do aluno (do registro de peso); sem ela, tudo neutro. */
   meta: MetaDoPeso | null | undefined;
   podeGravar: boolean;
@@ -62,7 +64,7 @@ interface Props {
  * avaliação). O "Comparar" fica no cabeçalho da tabela das datas da Evolução. Lápis e ⋯ (Excluir) só com
  * `ALUNO_SENSIVEL_ALTERAR`.
  */
-export function HistoricoDeAvaliacoes({ avaliacoes, meta, podeGravar, aoEditar, aoExcluir }: Props) {
+export function HistoricoDeAvaliacoes({ avaliacoes, todasAsDatas = avaliacoes, meta, podeGravar, aoEditar, aoExcluir }: Props) {
   const { fatorTexto, modo, preferencias } = useTema();
   const barraFina = { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object;
   const [todas, setTodas] = useState(false);
@@ -73,7 +75,7 @@ export function HistoricoDeAvaliacoes({ avaliacoes, meta, podeGravar, aoEditar, 
   const ordenadas = maisRecentesPrimeiro(avaliacoes);
   const maisRecente = ordenadas[0]?.id ?? null;
   const visiveis = todas ? ordenadas : ordenadas.slice(0, LINHAS_INICIAIS);
-  const linhas = visiveis.map((a) => ({ a, celulas: linhaDoHistorico(avaliacoes, a, meta) }));
+  const linhas = visiveis.map((a) => ({ a, celulas: linhaDoHistorico(todasAsDatas, a, meta) }));
   const larguraMinima = larguraDaTabela(fatorTexto, podeGravar);
   const emTabela = largura !== null && largura >= larguraMinima;
 

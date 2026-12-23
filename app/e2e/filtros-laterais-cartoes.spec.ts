@@ -333,8 +333,16 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('Progresso: o grupo é etapa da folha "Escolher exercícios" e as marcações ficam', async ({ page }, testInfo) => {
-      const { errosDaPagina } = await ficha(page, 'evolucao');
+    // Só no Histórico do aluno: na ficha do treinador o cartão virou a lista de todos os exercícios (22/12, `evolucao-da-ficha.spec.ts`).
+    test('Progresso do aluno: o grupo é etapa da folha "Escolher exercícios" e as marcações ficam', async ({ page }, testInfo) => {
+      await fixarHoje(page);
+      await tema(page, ALUNO.id);
+      const { errosDaPagina } = await simularApi(page, {
+        ...(await sessaoDeAluno(page)), 'GET /aluno/pastas': { corpo: [] }, 'GET /aluno/execucoes': { corpo: DIAS }, 'GET /aluno/progresso': { corpo: [] }, 'GET /aluno/pesos': { corpo: [] },
+      });
+      await page.goto('/aluno/historico');
+      const cartao = page.getByRole('button', { name: /^Progresso por exercício, recolhido/ });
+      if (await cartao.waitFor({ timeout: 10_000 }).then(() => true, () => false)) await cartao.click();
       await page.getByRole('button', { name: 'Exercícios: 1 escolhido' }).click();
       const lista = page.getByRole('dialog', { name: 'Escolher exercícios' });
       await lista.getByRole('checkbox', { name: 'Remada baixa' }).click();

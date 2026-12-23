@@ -1,6 +1,6 @@
 import {
-  dataSugeridaDaFoto, errosDaFotoAntiga, fotoAntigaPronta, perguntaDeSairSemEnviar, POSICOES_DA_FOTO_ANTIGA, resumoDoEnvioDasFotosAntigas,
-  rotuloDaPosicaoAntiga,
+  dataDaFotoParaCampo, dataSugeridaDaFoto, errosDaFotoAntiga, fotoAntigaPronta, perguntaDeSairSemEnviar, POSICOES_AO_ADICIONAR, POSICOES_DA_FOTO_ANTIGA,
+  resumoDoEnvioDasFotosAntigas, rotuloDaPosicaoAntiga,
 } from './fotosAntigas';
 
 const HOJE = '2026-12-21';
@@ -10,6 +10,9 @@ describe('posições das fotos antigas', () => {
     expect(POSICOES_DA_FOTO_ANTIGA.map((p) => p.valor)).toEqual(['FRENTE', 'LADO_ESQUERDO', 'LADO_DIREITO', 'LADO', 'COSTAS', 'LIVRE']);
     expect(rotuloDaPosicaoAntiga('LADO_ESQUERDO')).toBe('Lado esquerdo');
     expect(rotuloDaPosicaoAntiga(null)).toBe('');
+  });
+  it('a tela oferece as do filtro, na ordem dos blocos', () => {
+    expect(POSICOES_AO_ADICIONAR.map((p) => p.rotulo)).toEqual(['Frente', 'Costas', 'Lado direito', 'Lado esquerdo', 'Livre']);
   });
 });
 
@@ -27,9 +30,18 @@ describe('dataSugeridaDaFoto', () => {
   });
 });
 
+describe('dataDaFotoParaCampo', () => {
+  it('usa o dia lido da foto; data impossível, futura ou ausente fica vazia', () => {
+    expect(dataDaFotoParaCampo('2023-02-10', HOJE)).toBe('10/02/2023');
+    expect(dataDaFotoParaCampo('2023-02-31', HOJE)).toBe('');
+    expect(dataDaFotoParaCampo('2027-01-01', HOJE)).toBe('');
+    expect(dataDaFotoParaCampo(null, HOJE)).toBe('');
+  });
+});
+
 describe('errosDaFotoAntiga', () => {
   it('pede data e posição', () => {
-    expect(errosDaFotoAntiga({ data: '', posicao: null }, HOJE)).toEqual({ data: 'Informe a data da foto.', posicao: 'Escolha a posição.' });
+    expect(errosDaFotoAntiga({ data: '', posicao: null }, HOJE)).toEqual({ data: 'Falta a data', posicao: 'Falta a posição' });
   });
   it('recusa data inválida, futura e muito antiga; aceita hoje', () => {
     expect(errosDaFotoAntiga({ data: '31/02/2025', posicao: 'FRENTE' }, HOJE).data).toBe('Data inválida.');

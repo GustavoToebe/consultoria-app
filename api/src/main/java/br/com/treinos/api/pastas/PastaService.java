@@ -218,7 +218,8 @@ public class PastaService {
 
     /**
      * Dá a pasta como concluída. Com peso informado, grava (ou substitui, na mesma data) o registro de peso do aluno
-     * na mesma transação: se o peso for recusado, a pasta continua aberta.
+     * na mesma transação: se o peso for recusado, a pasta continua aberta. O peso que o próprio aluno informou no dia
+     * não é trocado ({@link PesoService#anotarNoPesoDoAluno}).
      */
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="PASTA_FINALIZADA",entidade="PASTA",resumo="Finalizou uma pasta de plano.")
@@ -233,7 +234,9 @@ public class PastaService {
         if (r.pesoKg() != null) {
             br.com.treinos.api.equipe.AcessoAtual.exigir("ALUNO_SENSIVEL_ALTERAR");
             LocalDate data = r.data() != null ? r.data() : LocalDate.now(Fuso.BRASILIA);
-            pesos.registrar(pasta.getAlunoId(), new PesoRequest(data, r.pesoKg(), r.observacao()), usuarioId);
+            if (!pesos.anotarNoPesoDoAluno(pasta.getAlunoId(), data, r.observacao())) {
+                pesos.registrar(pasta.getAlunoId(), new PesoRequest(data, r.pesoKg(), r.observacao()), usuarioId);
+            }
         }
         return resumo(concluir(pasta));
     }
