@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { DiaDeTreino, PainelAluno, RecordesDoPacote, SessaoConcluidaDoServidor, SessoesConcluidasResponse } from '../src/api/tipos';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, sessao, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Mandou bem!" e o cartão para compartilhar (Engajamento 0.4 refeito com a D10, 30/11). Abre direto no endereço da
@@ -197,7 +198,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('tab', { name: 'Fundo 2 de 3: Escuro' })).toHaveAttribute('aria-selected', 'true');
 
       // Deslizar para a esquerda vai ao próximo (Escuro → Claro).
-      const area = (await page.getByTestId('area-de-deslizar').boundingBox())!;
+      const area = (await caixaParada(page.getByTestId('area-de-deslizar')))!;
       await page.mouse.move(area.x + area.width * 0.8, area.y + area.height / 2);
       await page.mouse.down();
       await page.mouse.move(area.x + area.width * 0.2, area.y + area.height / 2 + 5, { steps: 10 });
@@ -220,7 +221,7 @@ for (const largura of [390, 1280]) {
       // Feed 4:5: prévia e arquivo na proporção escolhida.
       await page.getByRole('radio', { name: 'Feed 4:5' }).click();
       await expect(cartao(page)).toHaveAttribute('aria-label', /Feed 4:5/);
-      const caixa = (await cartao(page).locator('svg').boundingBox())!;
+      const caixa = (await caixaParada(cartao(page).locator('svg')))!;
       expect(Math.abs(caixa.width / caixa.height - 0.8)).toBeLessThan(0.02);
       const feed = await baixar(page, 10, 10);
       expect(feed.nome).toBe('treino-2026-10-19-feed.png');
@@ -292,7 +293,7 @@ for (const largura of [390, 1280]) {
     await folha.getByTestId('cobrir-area').click();
     await folha.getByRole('button', { name: 'Adicionar tarja' }).click();
     await capturar(page, `minha-foto-ajuste-${largura}`);
-    const caixa = (await folha.getByTestId('moldura-da-foto').boundingBox())!;
+    const caixa = (await caixaParada(folha.getByTestId('moldura-da-foto')))!;
     expect(Math.abs(caixa.width / caixa.height - 9 / 16)).toBeLessThan(0.02);
     await folha.getByRole('button', { name: 'Usar foto' }).click();
     await expect(folha).toHaveCount(0);
@@ -479,7 +480,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
 }
 
 /** Caixa de um botão pelo nome acessível. */
-const caixaDe = async (page: Page, nome: string) => (await page.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+const caixaDe = async (page: Page, nome: string) => (await caixaParada(page.getByRole('button', { name: nome, exact: true })))!;
 
 test.describe('celular: grades de botões (21/12)', () => {
   test.use({ hasTouch: true, isMobile: true });
@@ -502,7 +503,7 @@ test.describe('celular: grades de botões (21/12)', () => {
         expect(await y('Usar minha foto')).toBeLessThan(await y('Compartilhar nos Stories'));
         expect(await y('Compartilhar nos Stories')).toBeLessThan(await y('Baixar imagem'));
       }).toPass();
-      const lista = (await page.getByRole('listitem').filter({ hasText: 'O cartão não mostra peso' }).boundingBox())!;
+      const lista = (await caixaParada(page.getByRole('listitem').filter({ hasText: 'O cartão não mostra peso' })))!;
       expect(await y('Publicar na comunidade')).toBeLessThan(lista.y);
 
       // "Usar minha foto" e "Câmera": mesma largura e altura, lado a lado.

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { caixaParada } from './layoutEstavel';
 import { maiorVazioNosCartoes } from './sem-faixa-vazia/vazio-nos-cartoes';
 
 /**
@@ -64,7 +65,7 @@ export const maiorVazioDentroDosCartoes = (page: Page, prefixo: string) => maior
  * largura; numa lista estreita (ou de uma coluna) eles a enchem, e a linha incompleta segue as colunas da de cima.
  */
 export async function conferirItensJuntos(lista: Locator, vao: number) {
-  const { x, width } = (await lista.boundingBox())!;
+  const { x, width } = (await caixaParada(lista))!;
   const itens: { x: number; y: number; width: number }[] = await lista.getByRole('listitem').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
   const linhas = [...Map.groupBy(itens, (c) => Math.round(c.y)).values()];
   const colunas = Math.max(...linhas.map((l) => l.length));

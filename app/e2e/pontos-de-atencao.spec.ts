@@ -6,6 +6,7 @@ import type { Atualizacao } from '../src/api/tipos';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 import { ANTERIOR, ATUAL, ID, LISTA, rotasDaRevisao, SO_COM_PONTOS, SO_PONTOS } from './pontos-de-atencao-falsos';
 import { resposta as regrasFalsas } from './regras-de-atencao-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Pontos de atenção (`docs/planos/regras-de-atencao.md`, R4, R9, C5, e `docs/planos/atualizacoes-pontos-de-atencao.md`): os pontos
@@ -82,7 +83,7 @@ for (const largura of [390, 1280, 1920]) {
       for (const nome of ['Bruno Exemplo', 'Diego Modelo']) await expect(linha(page, nome)).not.toContainText(':');
       // O nome numa linha só (reticências), mesmo com chips ao lado.
       const titulo = ana.getByText('Ana Fictícia', { exact: true });
-      const caixa = await titulo.boundingBox();
+      const caixa = await caixaParada(titulo);
       const altura = await titulo.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
       expect(caixa!.height).toBeLessThanOrEqual(altura + 1);
       expect(comAtencaoEmAlgum(pedidos)).toBe(false);
@@ -142,7 +143,7 @@ for (const largura of [390, 1280, 1920]) {
       }
       // O valor fica na MESMA linha do rótulo (uma linha de texto) e em negrito.
       const dias = itens.nth(4).getByText('Dias com treino registrado: 3', { exact: true });
-      const caixa = await dias.boundingBox();
+      const caixa = await caixaParada(dias);
       const altura = await dias.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
       expect(caixa!.height).toBeLessThanOrEqual(altura + 1);
       expect(await itens.nth(4).getByText('3', { exact: true }).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Geist_700Bold/);
@@ -158,8 +159,8 @@ for (const largura of [390, 1280, 1920]) {
       await expect(mudou).toContainText('Dias com treino');
       await expect(mudou).toContainText('Peso em jejum');
       // O grupo vem antes do título "O que mudou".
-      const yBloco = (await bloco.boundingBox())!.y;
-      const yMudou = (await page.getByRole('heading', { name: 'O que mudou' }).boundingBox())!.y;
+      const yBloco = (await caixaParada(bloco))!.y;
+      const yMudou = (await caixaParada(page.getByRole('heading', { name: 'O que mudou' })))!.y;
       expect(yBloco).toBeLessThan(yMudou);
       if (largura < 768) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
       await bloco.scrollIntoViewIfNeeded();

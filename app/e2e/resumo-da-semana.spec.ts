@@ -4,6 +4,7 @@ import type { Receita } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, conteudoDoPlano, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { linhaDaSerie } from './linhaDaSerie';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Resumo da semana" e cardio no editor de treino (11/12, pedido do Saraiva), no treino do aluno e no modelo de semana:
@@ -63,7 +64,7 @@ for (const onde of ['aluno', 'modelo'] as const) {
       await expect(c.getByRole('button', { name: 'Como a semana é contada' })).toHaveCount(0);
       await expect(c.getByRole('button', { name: 'Como o cardio é contado' })).toBeVisible();
       // Entre a Configuração do plano e as Sessões.
-      const y = async (l: ReturnType<Page['getByText']>) => (await l.first().boundingBox())!.y;
+      const y = async (l: ReturnType<Page['getByText']>) => (await caixaParada(l.first()))!.y;
       const configuracao = await y(page.getByRole('button', { name: /^Configuração do plano/ }));
       const sessoes = await y(page.getByRole('heading', { name: 'Sessões', exact: true }));
       const semana = await y(page.getByRole('heading', { name: 'Resumo da semana', exact: true }));

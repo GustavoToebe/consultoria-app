@@ -4,6 +4,7 @@ import type { AgendaPessoal, Compromisso } from '../src/api/agendaTipos';
 import type { AlunoResumo } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, type PedidoFalso, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Composição da Agenda (F20, F12 e F13 de `docs/planos/ajustes-e-funcionalidades-12-11.md`): a lateral compacta do PC
@@ -87,12 +88,12 @@ test.describe('F20: lateral compacta no PC', () => {
       const { errosDaPagina } = await abrir(page, { compromissos: [compromisso('k1', [ANA], HOJE, '09:00')], recolhido });
       const lateral = page.getByTestId('lateral-da-agenda');
       await expect(lateral).toBeVisible();
-      const caixa = (await lateral.boundingBox())!;
+      const caixa = (await caixaParada(lateral))!;
       const dias = page.getByRole('button', { name: /^Abrir o dia / });
       await expect(dias).toHaveCount(7);
-      const grade = Math.round((await dias.last().boundingBox())!.x + (await dias.last().boundingBox())!.width - (await dias.first().boundingBox())!.x);
+      const grade = Math.round((await caixaParada(dias.last()))!.x + (await caixaParada(dias.last()))!.width - (await caixaParada(dias.first()))!.x);
       const ultimaAgenda = page.getByRole('checkbox', { name: /^Estudos e cursos de atualização profissional, cor / });
-      const fimDasAgendas = (await ultimaAgenda.boundingBox())!;
+      const fimDasAgendas = (await caixaParada(ultimaAgenda))!;
       console.log(`F20 ${largura}${recolhido ? ' recolhido' : ''}: lateral ${Math.round(caixa.width)} px; grade ${grade} px; última agenda termina em ${Math.round(fimDasAgendas.y + fimDasAgendas.height)} px`);
       await page.screenshot({ path: captura(`f20-lateral-${largura}${recolhido ? '-recolhido' : ''}.png`) });
 
@@ -105,7 +106,7 @@ test.describe('F20: lateral compacta no PC', () => {
       // Nome longo: uma linha com reticências, e o nome inteiro no nome acessível.
       expect(fimDasAgendas.height).toBeLessThanOrEqual(44);
       // Os dias do mini calendário: alvo de pelo menos 32 px.
-      const dia = (await page.getByRole('button', { name: /^terça-feira, 20 de outubro de 2026$/i }).boundingBox())!;
+      const dia = (await caixaParada(page.getByRole('button', { name: /^terça-feira, 20 de outubro de 2026$/i })))!;
       expect(dia.width).toBeGreaterThanOrEqual(32);
       expect(dia.height).toBeGreaterThanOrEqual(32);
       await semRolagemHorizontal(page);
@@ -127,7 +128,7 @@ test.describe('F20: lateral compacta no PC', () => {
 
 const corposDe = (pedidos: PedidoFalso[], metodo: string, caminho: string) =>
   pedidos.filter((p) => p.metodo === metodo && p.caminho === caminho).map((p) => p.corpo);
-const topo = async (l: Locator) => (await l.boundingBox())!.y;
+const topo = async (l: Locator) => (await caixaParada(l))!.y;
 
 /** O POST do compromisso novo: devolve o compromisso e o põe na lista (a agenda recarrega). */
 const criarNaLista = (lista: Compromisso[]): RespostasApi => ({
@@ -180,7 +181,7 @@ test.describe('F12: formulário do compromisso novo', () => {
       const ys2 = await ysDe(detalhes);
       expect([...ys1].sort((a, b) => a - b)).toEqual(ys1);
       expect([...ys2].sort((a, b) => a - b)).toEqual(ys2);
-      if (largura >= 1024) expect((await detalhes[0].boundingBox())!.x).toBeGreaterThan((await quemEQuando[0].boundingBox())!.x + 200);
+      if (largura >= 1024) expect((await caixaParada(detalhes[0]))!.x).toBeGreaterThan((await caixaParada(quemEQuando[0]))!.x + 200);
       else expect(ys2[0]).toBeGreaterThan(ys1[ys1.length - 1]);
       // Rótulos sempre visíveis, opcionais marcados; o rodapé fica fixo à vista.
       await expect(folha.getByText('Local (opcional)')).toBeVisible();
@@ -189,8 +190,8 @@ test.describe('F12: formulário do compromisso novo', () => {
       await expect(folha.getByRole('button', { name: 'Cancelar', exact: true })).toBeInViewport();
       await expect(marcar).toBeInViewport();
       // Início e Fim na mesma linha, com a mesma base.
-      const inicio = (await folha.getByRole('textbox', { name: 'Início', exact: true }).boundingBox())!;
-      const fim = (await folha.getByRole('textbox', { name: 'Fim', exact: true }).boundingBox())!;
+      const inicio = (await caixaParada(folha.getByRole('textbox', { name: 'Início', exact: true })))!;
+      const fim = (await caixaParada(folha.getByRole('textbox', { name: 'Fim', exact: true })))!;
       expect(Math.abs(inicio.y + inicio.height - (fim.y + fim.height))).toBeLessThanOrEqual(2);
 
       // Sem aluno (22/12): o "Salvar" fica desabilitado, diz o que falta, e a API não é chamada.
@@ -208,8 +209,8 @@ test.describe('F12: formulário do compromisso novo', () => {
       await expect(busca).toBeHidden();
       await escolherInicio(page, folha, '09:30');
       await expect(folha.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('10:30');
-      const chip = (await folha.getByRole('button', { name: `Remover ${NOME_LONGO.nome}`, exact: true }).boundingBox())!;
-      const caixa = (await folha.boundingBox())!;
+      const chip = (await caixaParada(folha.getByRole('button', { name: `Remover ${NOME_LONGO.nome}`, exact: true })))!;
+      const caixa = (await caixaParada(folha))!;
       expect(chip.x + chip.width).toBeLessThanOrEqual(caixa.x + caixa.width);
       await semRolagemHorizontal(page);
       await page.screenshot({ path: captura(`f12-preenchido-${largura}.png`) });
@@ -326,10 +327,10 @@ test.describe('Notificações do compromisso', () => {
       await expect(folha.getByText('Máximo de 5 notificações.', { exact: true })).toBeVisible();
       await semRolagemHorizontal(page);
       // Número, unidade e X na mesma linha, dentro da folha.
-      const caixa = (await folha.boundingBox())!;
-      const remover = (await notificacao(folha, 5).getByRole('button', { name: 'Remover a notificação 5' }).boundingBox())!;
+      const caixa = (await caixaParada(folha))!;
+      const remover = (await caixaParada(notificacao(folha, 5).getByRole('button', { name: 'Remover a notificação 5' })))!;
       expect(remover.x + remover.width).toBeLessThanOrEqual(caixa.x + caixa.width);
-      expect(Math.abs(remover.y - (await quantidade(folha, 5).boundingBox())!.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(remover.y - (await caixaParada(quantidade(folha, 5)))!.y)).toBeLessThanOrEqual(2);
       await page.screenshot({ path: captura(`notificacoes-cinco-${largura}.png`) });
 
       await marcar.click();
@@ -393,8 +394,8 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     await expect(resumo.getByText(/09:00 – 10:00/)).toBeVisible();
     for (const t of ['Compromissos com alunos', 'Sala 2', 'Observação fictícia', 'Treinadora Teste']) await expect(resumo.getByText(t, { exact: true })).toBeVisible();
     // Ao lado do bloco, na altura dele.
-    const b = (await bloco.boundingBox())!;
-    const r = (await resumo.boundingBox())!;
+    const b = (await caixaParada(bloco))!;
+    const r = (await caixaParada(resumo))!;
     expect(r.x >= b.x + b.width || r.x + r.width <= b.x).toBe(true);
     expect(r.y < b.y + b.height && r.y + r.height > b.y).toBe(true);
     await page.screenshot({ path: captura('f13-resumo-1280.png') });
@@ -474,8 +475,8 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     await page.keyboard.press('Enter');
     const resumo = page.getByRole('dialog', { name: 'Resumo do compromisso' });
     await expect(resumo).toBeVisible();
-    const b = (await bloco.boundingBox())!;
-    const r = (await resumo.boundingBox())!;
+    const b = (await caixaParada(bloco))!;
+    const r = (await caixaParada(resumo))!;
     expect(r.x >= b.x + b.width).toBe(true);
     // O Tab anda dentro do resumo (as ações e o fechar).
     await page.keyboard.press('Tab');
@@ -539,8 +540,8 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
   test('PC: clicar num horário vazio abre a criação rápida com o dia e a hora', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await abrir(page);
-    const dia = (await page.getByRole('button', { name: /^Abrir o dia quarta-feira, 21 de outubro de 2026/ }).boundingBox())!;
-    const hora = (await page.getByText('14:00', { exact: true }).first().boundingBox())!;
+    const dia = (await caixaParada(page.getByRole('button', { name: /^Abrir o dia quarta-feira, 21 de outubro de 2026/ })))!;
+    const hora = (await caixaParada(page.getByText('14:00', { exact: true }).first()))!;
     await page.mouse.click(dia.x + dia.width / 2, hora.y + hora.height / 2 + 12);
     const folha = page.getByRole('dialog', { name: 'Criar · Quarta-feira, 21/10', exact: true });
     await expect(folha).toBeVisible();
@@ -558,8 +559,8 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     const item = page.getByRole('button', { name: BLOCO, exact: true });
     await item.click();
     await expect(resumo).toBeVisible();
-    const b = (await item.boundingBox())!;
-    const r = (await resumo.boundingBox())!;
+    const b = (await caixaParada(item))!;
+    const r = (await caixaParada(resumo))!;
     expect(r.x >= b.x + b.width - 1 || r.x + r.width <= b.x + 1).toBe(true);
     await page.screenshot({ path: captura('f13-resumo-dia-1280.png') });
     await page.keyboard.press('Escape');
@@ -569,8 +570,8 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
   test('sem AGENDA_ALTERAR: o horário vazio não abre nada', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await abrir(page, { permissoes: ['AGENDA_LER', 'ATUALIZACAO_LER'] });
-    const dia = (await page.getByRole('button', { name: /^Abrir o dia quarta-feira, 21 de outubro de 2026/ }).boundingBox())!;
-    const hora = (await page.getByText('14:00', { exact: true }).first().boundingBox())!;
+    const dia = (await caixaParada(page.getByRole('button', { name: /^Abrir o dia quarta-feira, 21 de outubro de 2026/ })))!;
+    const hora = (await caixaParada(page.getByText('14:00', { exact: true }).first()))!;
     await page.mouse.click(dia.x + dia.width / 2, hora.y + hora.height / 2 + 12);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });

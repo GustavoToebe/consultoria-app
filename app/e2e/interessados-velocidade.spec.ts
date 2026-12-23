@@ -5,6 +5,7 @@ import { hojeEmBrasilia } from '../src/dominio/agendaPresencial';
 import { dataParaTela, somarDias } from '../src/dominio/formatos';
 import { erroApi, json, PERMISSOES_TREINADOR, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { contagensFalsas, detalheCheio, detalheFalso, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Velocidade no atendimento (Lote 2 de `docs/planos/interessados-crm-v2-21-12.md`): concluir o retorno num clique e marcar o
@@ -65,7 +66,7 @@ for (const largura of LARGURAS) {
     // A recarga tirou o retorno da resposta, mas a pergunta fica no lugar dele, acima do seguinte; o foco veio junto.
     await expect(page.getByText('1 pendente.')).toBeVisible();
     await expect(barra).toBeFocused();
-    expect((await barra.boundingBox())!.y).toBeLessThan((await page.getByRole('button', { name: 'Concluir retorno de Pessoa Fictícia 2' }).boundingBox())!.y);
+    expect((await caixaParada(barra))!.y).toBeLessThan((await caixaParada(page.getByRole('button', { name: 'Concluir retorno de Pessoa Fictícia 2' })))!.y);
     await semRolagemLateral(page);
     await capturar(page, `proximo-passo-${largura}`);
 

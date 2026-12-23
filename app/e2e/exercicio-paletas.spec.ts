@@ -9,6 +9,7 @@ import { sessaoFalsa } from './aluno';
 import { ALUNO } from './api-falsa';
 import { pedirRegistroNasGuias } from './guias-com-registro';
 import { diaComExercicio, EXERCICIO_LEG, LEG, prepararAluno, semRolagemHorizontal, serieFeita } from './placasDoAluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Tela do exercício (sanfona de 15/12) nas 9 paletas, com o contraste padrão e com "Contraste alto" + bordas reforçadas, em
@@ -48,7 +49,8 @@ for (const alto of [false, true]) {
 
   for (const tema of CODIGOS_PALETAS_VISIVEIS) {
     test(`${PALETAS[tema].nome} (${rotulo}): série feita, aberta e fechadas, sem rolagem de lado`, async ({ page }) => {
-      const api = await prepararAluno(page, { largura: 390, tema, sessoes: plano(), arredondamentoKg: 2.5, estado: { dias: historico } });
+      // Cópia: a API falsa grava o registro na própria lista, e o caso seguinte abria com a série 1 já feita.
+      const api = await prepararAluno(page, { largura: 390, tema, sessoes: plano(), arredondamentoKg: 2.5, estado: { dias: structuredClone(historico) } });
       pedirRegistroNasGuias(api.f.treino);
       // Depois do init script do tema: este vence e liga o contraste alto e as bordas reforçadas.
       await page.addInitScript(([id, t, a]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t, contraste: a ? 'ALTO' : 'PADRAO', bordasReforcadas: a })), [ALUNO.id, tema, alto] as const);
@@ -66,8 +68,8 @@ for (const alto of [false, true]) {
       await page.setViewportSize({ width: janela.width, height: 1600 });
       await page.waitForTimeout(300);
       const cartoes = page.locator('[data-testid^="serie-"]:not([data-testid$="-faixa"])');
-      const topo = (await page.getByRole('heading', { name: /^\d+ de \d+ séries? de trabalho feitas?$/ }).boundingBox())!;
-      const fim = (await cartoes.last().boundingBox())!;
+      const topo = (await caixaParada(page.getByRole('heading', { name: /^\d+ de \d+ séries? de trabalho feitas?$/ })))!;
+      const fim = (await caixaParada(cartoes.last()))!;
       const png = await page.screenshot({ clip: { x: 0, y: topo.y - 12, width: janela.width, height: fim.y + fim.height - topo.y + 24 } });
       capturas.push({ nome: PALETAS[tema].nome, png });
     });

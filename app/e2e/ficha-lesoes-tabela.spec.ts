@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { abrirLesoes, CENAS } from './lesoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * ficha: tabela com linha tingida (24/11, `docs/planos/tabela-linha-tingida.md`). A `ui/Tabela` recorta pelo próprio raio,
@@ -20,9 +21,9 @@ const corDoFio = (el: Locator) => el.evaluate((e) => getComputedStyle(e).borderB
  */
 async function desvioDoMais(page: Page, linha: Locator, regiao: string) {
   const nome = linha.getByText(regiao, { exact: true });
-  const texto = (await nome.boundingBox())!;
+  const texto = (await caixaParada(nome))!;
   const altura = await nome.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight) || e.getBoundingClientRect().height);
-  const mais = (await page.getByRole('button', { name: `Mais ações da lesão em ${regiao}` }).boundingBox())!;
+  const mais = (await caixaParada(page.getByRole('button', { name: `Mais ações da lesão em ${regiao}` })))!;
   return Math.abs(mais.y + mais.height / 2 - (texto.y + Math.min(altura, texto.height) / 2));
 }
 
@@ -99,8 +100,8 @@ test('1920px: colunas Região, O que é, Período e Situação; "Cuidados no tre
   await expect(caixa).toBeVisible();
   await expect(caixa.getByRole('columnheader').filter({ hasText: /\S/ })).toHaveText(['Região', 'O que é', 'Período', 'Situação']);
   const linha = page.getByRole('row').filter({ hasText: 'Ombro direito' });
-  const oQueE = (await linha.getByText('Tendinite', { exact: true }).boundingBox())!;
-  const cuidados = (await linha.getByLabel('Cuidados no treino: Evitar desenvolvimento acima da cabeça.').boundingBox())!;
+  const oQueE = (await caixaParada(linha.getByText('Tendinite', { exact: true })))!;
+  const cuidados = (await caixaParada(linha.getByLabel('Cuidados no treino: Evitar desenvolvimento acima da cabeça.')))!;
   expect(cuidados.y).toBeGreaterThan(oQueE.y + oQueE.height - 1);
   expect(Math.abs(cuidados.x - oQueE.x)).toBeLessThan(2);
   await expect(linha.getByText('Cuidados no treino:')).toBeVisible();

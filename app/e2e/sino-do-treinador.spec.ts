@@ -5,6 +5,7 @@ import { COM_FINANCEIRO, servidorDasNovidades } from './novidades-apoio';
 import { ALUNO_ID as ALUNO_DA_FICHA, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { vazaParaOLado } from './sem-faixa-vazia/medida';
 import { aviso, comunicado, haMinutos, painel, servidorDoSino } from './sino-apoio';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Sino do treinador (`docs/planos/central-de-notificacoes-21-12.md`): no canto de cima à direita de toda tela do treinador (o
@@ -243,7 +244,7 @@ for (const largura of [360, 390, 430, 1280]) {
       await expect(botao, caminho).toHaveCount(1);
       await expect(botao).toBeVisible();
       // No alto (antes do fim da primeira linha do título) e na borda direita, dentro da janela; o título não passa por baixo.
-      const [c, t] = [(await botao.boundingBox())!, (await h1.boundingBox())!];
+      const [c, t] = [(await caixaParada(botao))!, (await caixaParada(h1))!];
       expect(c.y, caminho).toBeLessThan(t.y + t.height);
       expect(c.x + c.width, caminho).toBeLessThanOrEqual(largura);
       expect(c.x, caminho).toBeGreaterThanOrEqual(t.x + t.width - 1);

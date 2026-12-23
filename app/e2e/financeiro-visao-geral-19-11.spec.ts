@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { estadoFinanceiro, INADIMPLENTE, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Visão geral do Financeiro, financeiro (19/11): os seis indicadores em colunas iguais (6, 3 + 3, 2 ou 1; nunca 5 + 1) com
@@ -33,7 +34,7 @@ async function abrir(page: Page, largura: number, preferencias: Record<string, u
 }
 
 const caixa = async (l: Locator) => {
-  const c = await l.boundingBox();
+  const c = await caixaParada(l);
   if (!c) throw new Error('sem caixa');
   return c;
 };

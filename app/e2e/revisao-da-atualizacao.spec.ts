@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { AlunoDetalhe, Atualizacao, ConteudoDieta, ConteudoQuestionario, ConteudoTreino, Serie, Sessao, VersaoDetalhe } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Revisão da atualização pelo treinador (bloco D de `docs/planos/atualizacao-pasta-e-questionarios.md`; telas pequenas em
@@ -229,13 +230,13 @@ for (const largura of [390, 1280, 1920, 3440]) {
           page.getByText('Resumo do período', { exact: true }),
           page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true }),
           page.getByLabel('Seu feedback para o aluno', { exact: true }),
-        ].map(async (l) => (await l.boundingBox())?.y ?? -1));
+        ].map(async (l) => (await caixaParada(l))?.y ?? -1));
         expect(ys).toEqual([...ys].sort((a, b) => a - b));
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
       } else {
         // Lado a lado: o feedback à direita da principal, com a largura da faixa.
-        const caixa = await apoio(page).boundingBox();
-        const resumo = await page.getByText('Resumo do período', { exact: true }).boundingBox();
+        const caixa = await caixaParada(apoio(page));
+        const resumo = await caixaParada(page.getByText('Resumo do período', { exact: true }));
         expect(Math.round(caixa?.width ?? 0)).toBe(esperado);
         expect(caixa!.x).toBeGreaterThan(resumo!.x + 400);
         await expect(apoio(page)).toHaveAttribute('role', 'complementary');
@@ -246,7 +247,7 @@ for (const largura of [390, 1280, 1920, 3440]) {
         // Fixo ao rolar (1280 × 720): depois de descer a página, o apoio continua à vista e o campo do feedback também.
         await page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true }).scrollIntoViewIfNeeded();
         await page.waitForTimeout(200);
-        const caixa = await apoio(page).boundingBox();
+        const caixa = await caixaParada(apoio(page));
         expect(caixa!.y).toBeGreaterThanOrEqual(0);
         expect(caixa!.y).toBeLessThan(120);
         expect(caixa!.y + caixa!.height).toBeLessThanOrEqual(720 + 1);
@@ -265,7 +266,7 @@ for (const largura of [390, 1280, 1920, 3440]) {
       await expect(p.getByRole('button', { name: 'Abrir', exact: true })).toBeVisible();
       await expect(p.getByRole('button', { name: 'Abrir no editor', exact: true })).toHaveCount(0);
       // Na aba, o painel tem a largura da área principal (a das Respostas) e nenhuma rolagem própria.
-      if (esperado !== null) expect((await p.boundingBox())!.x + (await p.boundingBox())!.width).toBeLessThan((await apoio(page).boundingBox())!.x);
+      if (esperado !== null) expect((await caixaParada(p))!.x + (await caixaParada(p))!.width).toBeLessThan((await caixaParada(apoio(page)))!.x);
       expect(await rolagensInternas(page)).toEqual([]);
       // O feedback continua à vista na aba da prescrição (lado a lado) ou no fim (uma coluna).
       await expect(page.getByLabel('Seu feedback para o aluno', { exact: true })).toBeAttached();
@@ -532,7 +533,7 @@ for (const largura of [390, 1280]) {
     await expect(folgas).toHaveCount(1);
     await expect(folgas.getByText('Off: sábado · Cardio 1× 50 min', { exact: true })).toBeVisible();
     await expect(folgas.getByText('Descanso: domingo', { exact: true })).toBeVisible();
-    expect((await folgas.boundingBox())!.height).toBeLessThan(64);
+    expect((await caixaParada(folgas))!.height).toBeLessThan(64);
     await expect(p.getByRole('button', { name: /^(Sábado|Sáb|Dom)/ })).toHaveCount(0);
 
     // Atalho de dia: a Sexta está fora da vista e o atalho rola até ela (no PC, as abas e os atalhos grudam no topo).
@@ -543,7 +544,7 @@ for (const largura of [390, 1280]) {
     if (largura === 1280) {
       const abas = p.getByRole('tablist');
       await expect(abas).toBeInViewport();
-      const [a, d] = [await abas.boundingBox(), await sexta.boundingBox()];
+      const [a, d] = [await caixaParada(abas), await caixaParada(sexta)];
       expect(d!.y).toBeGreaterThanOrEqual(a!.y + a!.height);
     }
 
@@ -732,7 +733,7 @@ for (const largura of [390, 1600]) {
     const fora = await rolagensDeFora(p);
 
     // Arrastar começando numa aba que NÃO é a ativa: a faixa rola, a aba ativa não muda e a de baixo do mouse não é clicada.
-    const d = (await dieta.boundingBox())!;
+    const d = (await caixaParada(dieta))!;
     await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
     await page.mouse.down();
     await page.mouse.move(d.x + d.width / 2 - 260, d.y + d.height / 2, { steps: 12 });
@@ -772,7 +773,7 @@ for (const largura of [390, 1600]) {
     await treino.click();
     await voltarAoComeco(faixa);
     const antes = await rolagensDeFora(p);
-    const t = (await treino.boundingBox())!;
+    const t = (await caixaParada(treino))!;
     await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2);
     await page.mouse.wheel(0, 400);
     await expect.poll(async () => (await rolagemDa(faixa)).x).toBeGreaterThan(0);
@@ -809,7 +810,7 @@ for (const largura of [390, 1280]) {
     const versaoNaFaixa = p.getByTestId('versao-do-prescrito');
     await expect(versaoNaFaixa).toHaveText('Treino de novembro · versão 2');
     const centro = (r: { y: number; height: number }) => r.y + r.height / 2;
-    const [t, v, e, abas] = [(await titulo.boundingBox())!, (await versaoNaFaixa.boundingBox())!, (await p.getByRole('button', { name: 'Abrir no editor', exact: true }).boundingBox())!, (await p.getByRole('tablist').boundingBox())!];
+    const [t, v, e, abas] = [(await caixaParada(titulo))!, (await caixaParada(versaoNaFaixa))!, (await caixaParada(p.getByRole('button', { name: 'Abrir no editor', exact: true })))!, (await caixaParada(p.getByRole('tablist')))!];
     const medidas = JSON.stringify({ t, v, e, abas });
     // Tudo acima das abas; no PC, numa linha só: título, versão e, à direita, o editor.
     expect(e.y + e.height, medidas).toBeLessThanOrEqual(abas.y);
@@ -842,10 +843,10 @@ for (const largura of [390, 1280]) {
     await expect(quinta).toHaveAttribute('title', 'Quinta - Costas');
     // O ícone de recolher na linha dos atalhos, com a altura deles, encostado à direita do painel e fora da faixa que rola.
     const recolher = p.getByRole('button', { name: 'Recolher todos os dias', exact: true });
-    const [g, r, abas] = [await grupo.boundingBox(), await recolher.boundingBox(), await faixaDe(p, page.getByRole('tablist')).boundingBox()];
+    const [g, r, abas] = [await caixaParada(grupo), await caixaParada(recolher), await caixaParada(faixaDe(p, page.getByRole('tablist')))];
     expect(Math.abs((g!.y + g!.height / 2) - (r!.y + r!.height / 2))).toBeLessThanOrEqual(2);
     expect(Math.abs((r!.x + r!.width) - (abas!.x + abas!.width))).toBeLessThanOrEqual(1);
-    expect(Math.abs(r!.height - (await atalhos.first().boundingBox())!.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(r!.height - (await caixaParada(atalhos.first()))!.height)).toBeLessThanOrEqual(1);
     await expect(p.getByTestId('recolher-todos')).toHaveAttribute('title', 'Recolher todos');
     const faixa = faixaDe(p, page.getByRole('group', { name: 'Ir para o dia' }));
     await expect(faixa.getByRole('button', { name: /todos os dias$/ })).toHaveCount(0);
@@ -858,7 +859,7 @@ for (const largura of [390, 1280]) {
     await transborda(faixa);
     const fora = await rolagensDeFora(p);
     const arrastar = async (de: Locator) => {
-      const s = (await de.boundingBox())!;
+      const s = (await caixaParada(de))!;
       await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
       await page.mouse.down();
       await page.mouse.move(s.x + s.width / 2 - 200, s.y + s.height / 2, { steps: 10 });
@@ -873,7 +874,7 @@ for (const largura of [390, 1280]) {
     await inteiroNaFaixa(atalhos.last(), faixa);
     expect(await rolagensDeFora(p)).toEqual(fora);
     await expect(recolher).toBeInViewport({ ratio: 1 });
-    const [rr, f] = [await recolher.boundingBox(), await faixa.boundingBox()];
+    const [rr, f] = [await caixaParada(recolher), await caixaParada(faixa)];
     expect(Math.abs(rr!.x - r!.x)).toBeLessThanOrEqual(1);
     expect(rr!.x).toBeGreaterThanOrEqual(f!.x + f!.width);
 
@@ -1020,11 +1021,11 @@ for (const largura of [390, 1280]) {
     await expect(proxima).toBeVisible();
     // Fora da coluna do feedback e acima das abas.
     await expect(apoio(page).getByRole('button', { name: /Abrir pasta|próxima/ })).toHaveCount(0);
-    const abas = (await page.getByRole('tab', { name: 'Respostas', exact: true }).boundingBox())!;
-    expect((await pasta.boundingBox())!.y + 44).toBeLessThanOrEqual(abas.y);
+    const abas = (await caixaParada(page.getByRole('tab', { name: 'Respostas', exact: true })))!;
+    expect((await caixaParada(pasta))!.y + 44).toBeLessThanOrEqual(abas.y);
     if (largura === 1280) {
       // Na linha do título (a seta fica na linha da trilha), à direita dele, "Próxima ›" por último.
-      const [t, a, b] = [(await titulo.boundingBox())!, (await pasta.boundingBox())!, (await proxima.boundingBox())!];
+      const [t, a, b] = [(await caixaParada(titulo))!, (await caixaParada(pasta))!, (await caixaParada(proxima))!];
       expect(Math.abs(a.y + a.height / 2 - (t.y + t.height / 2))).toBeLessThan(12);
       expect(a.x).toBeGreaterThan(t.x + t.width);
       expect(b.x).toBeGreaterThan(a.x + a.width);
@@ -1075,14 +1076,14 @@ for (const largura of [390, 1280]) {
       await expect(page.getByTestId('dica-do-botao')).toHaveText('Escreva o feedback.');
       await page.mouse.move(0, 0);
       // Lado a lado, na mesma altura.
-      const [e, m] = [(await enviar.boundingBox())!, (await marcar.boundingBox())!];
+      const [e, m] = [(await caixaParada(enviar))!, (await caixaParada(marcar))!];
       expect(Math.abs(e.y - m.y)).toBeLessThanOrEqual(1);
       expect(Math.abs(e.height - m.height)).toBeLessThanOrEqual(1);
       expect(m.x).toBeGreaterThan(e.x + e.width);
     }
     // Contador embaixo do campo, encostado à direita; o campo descreve o limite para o leitor de tela.
     const contador = page.getByText('0/4.000', { exact: true });
-    const [c, f] = [(await contador.boundingBox())!, (await campo.boundingBox())!];
+    const [c, f] = [(await caixaParada(contador))!, (await caixaParada(campo))!];
     expect(c.y).toBeGreaterThanOrEqual(f.y + f.height - 1);
     expect(Math.abs(c.x + c.width - (f.x + f.width))).toBeLessThanOrEqual(2);
     // Mínimo de 5 linhas; cresce com o texto, sem rolar por dentro.
@@ -1108,7 +1109,7 @@ for (const [largura, altura] of [[1024, 768], [1099, 800]]) {
     const resumo = page.getByTestId('cartao').filter({ has: page.getByText('Resumo do período', { exact: true }) });
     const ultima = page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true });
     const feedback = page.getByTestId('cartao').filter({ has: page.getByLabel('Seu feedback para o aluno', { exact: true }) });
-    const [r, u, f] = [(await resumo.boundingBox())!, (await ultima.boundingBox())!, (await feedback.boundingBox())!];
+    const [r, u, f] = [(await caixaParada(resumo))!, (await caixaParada(ultima))!, (await caixaParada(feedback))!];
     // O feedback depois das respostas, na largura da área (a mesma borda e a mesma largura do Resumo).
     expect(f.y).toBeGreaterThan(u.y);
     expect(Math.abs(f.x - r.x)).toBeLessThanOrEqual(1);
@@ -1126,7 +1127,7 @@ test('1366×650: nenhum bloco rola por dentro e nada fica cortado (Respostas, Pr
   const { naoTratadas, errosDaPagina } = await abrir(page, 1366, 650);
   // O feedback inteiro cabe na janela e gruda ao rolar (sem rolagem própria).
   const conferirFeedback = async () => {
-    const a = (await apoio(page).boundingBox())!;
+    const a = (await caixaParada(apoio(page)))!;
     expect(a.y).toBeGreaterThanOrEqual(0);
     expect(a.y + a.height).toBeLessThanOrEqual(650);
     await expect(page.getByRole('button', { name: 'Enviar feedback', exact: true })).toBeInViewport({ ratio: 1 });
@@ -1143,7 +1144,7 @@ test('1366×650: nenhum bloco rola por dentro e nada fica cortado (Respostas, Pr
   await expect(p.getByTestId('dias-de-folga')).toBeInViewport();
   await conferirFeedback();
   // As abas do painel grudam no topo da janela: nada do conteúdo aparece por cima delas.
-  const abasGrudadas = (await p.getByRole('tablist').boundingBox())!;
+  const abasGrudadas = (await caixaParada(p.getByRole('tablist')))!;
   expect(Math.abs(abasGrudadas.y)).toBeLessThanOrEqual(1);
   await page.getByRole('tab', { name: 'Evolução', exact: true }).click();
   await expect(page.getByText('Avaliação física', { exact: true }).first()).toBeVisible();
@@ -1169,7 +1170,7 @@ test('"Ver ao lado" só a partir de 1600 px, lembrado neste aparelho', async ({ 
   await expect(abaDaPrescricao(page)).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Respostas', exact: true })).toHaveAttribute('aria-selected', 'true');
   const resumo = page.getByTestId('cartao').filter({ has: page.getByText('Resumo do período', { exact: true }) });
-  const [r, p, a] = [(await resumo.boundingBox())!, (await prescrito(page).boundingBox())!, (await apoio(page).boundingBox())!];
+  const [r, p, a] = [(await caixaParada(resumo))!, (await caixaParada(prescrito(page)))!, (await caixaParada(apoio(page)))!];
   expect(p.x).toBeGreaterThan(r.x + r.width);
   expect(p.x + p.width).toBeLessThan(a.x);
   expect(Math.abs(p.y - r.y)).toBeLessThanOrEqual(1);

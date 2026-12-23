@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Cardio, ConteudoTreino, Exercicio, Receita, Serie } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoFalsa } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editor de blocos de cardio no editor de treino (docs/planos/cardio-e-hiit.md, P2): cada série do exercício de cardio é
@@ -220,7 +221,7 @@ for (const [largura, altura] of [[1366, 768], [1536, 864], [1920, 1080], [2560, 
           return [el, ...Array.from(el.querySelectorAll('*'))].filter(cortado).map((e) => (e.textContent ?? '').trim()).filter(Boolean);
         }, CORTADOS.toString());
         expect(cortados, `${campo} cortado`).toEqual([]);
-        caixas.push(await botao.boundingBox());
+        caixas.push(await caixaParada(botao));
       }
       // Nada passa da janela nem se sobrepõe ao vizinho da mesma linha.
       for (const c of caixas) expect(c!.x + c!.width).toBeLessThanOrEqual(largura);

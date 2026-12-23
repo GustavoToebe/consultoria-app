@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixarHoje, sessaoDeAlunoComTreino, SESSOES_COM_DIAS } from './aluno';
 import type { Sessao } from '../src/api/tipos';
 import { ALUNO, sessao, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Tela do dia de treino (pedido de 15/12, `docs/planos/chips-e-cartao-do-dia-15-12.md`): o cartão "Hoje" com o rótulo
@@ -29,9 +30,9 @@ for (const largura of [320, 360, 412]) {
     const concluir = cartao.getByRole('button', { name: 'Concluir treino', exact: true });
     await expect(comecar).toBeVisible();
     await expect(concluir).toBeVisible();
-    const c = (await comecar.boundingBox())!;
-    const k = (await concluir.boundingBox())!;
-    const caixa = (await cartao.boundingBox())!;
+    const c = (await caixaParada(comecar))!;
+    const k = (await caixaParada(concluir))!;
+    const caixa = (await caixaParada(cartao))!;
     expect(k.y).toBeGreaterThan(c.y + c.height - 1); // o concluir vem embaixo
     expect(c.width).toBeGreaterThan(caixa.width * 0.8); // o começar ocupa a largura do cartão
     // Sem série feita, o concluir não tem fundo (o único com fundo é o começar).
@@ -55,7 +56,7 @@ test('nome longo no "Continuar": uma linha com reticências, o nome inteiro no n
   await page.goto(DIA);
   const continuar = page.getByRole('button', { name: `Continuar: ${longo}`, exact: true });
   await expect(continuar).toBeVisible();
-  expect((await continuar.boundingBox())!.height).toBeLessThan(60);
+  expect((await caixaParada(continuar))!.height).toBeLessThan(60);
 });
 
 test('Outras datas em 320 px: a faixa rola e esmaece a borda com datas escondidas', async ({ page }) => {

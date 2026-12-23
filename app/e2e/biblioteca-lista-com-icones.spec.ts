@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { API_DA_BIBLIOTECA, prepararBiblioteca } from './sem-faixa-vazia/dados-a/biblioteca';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca (15/12, `docs/planos/biblioteca-lista-com-icones-15-12.md`): Exercícios, Alimentos e Suplementos (a do
@@ -58,13 +59,13 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
         // Cada item tem o seu ícone (o svg do lucide, escondido do leitor de tela).
         for (let i = 0; i < frases.length; i++) await expect(itens.nth(i).locator('svg')).toHaveCount(1);
 
-        const topoDaLista = (await lista.boundingBox())!.y;
+        const topoDaLista = (await caixaParada(lista))!.y;
         if (subtitulo) {
-          const sub = await page.getByText(subtitulo, { exact: true }).boundingBox();
+          const sub = await caixaParada(page.getByText(subtitulo, { exact: true }));
           expect(sub!.y + sub!.height).toBeLessThanOrEqual(topoDaLista);
         }
         if (busca) {
-          const campo = await page.getByRole('textbox', { name: busca }).boundingBox();
+          const campo = await caixaParada(page.getByRole('textbox', { name: busca }));
           expect(campo!.y).toBeGreaterThan(topoDaLista);
         }
         expect(naoTratadas).toEqual([]);

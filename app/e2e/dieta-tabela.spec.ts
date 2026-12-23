@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 import { tocarNaBarra } from './barra-do-editor-apoio';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Dieta em tabela (18/11; em 1280 com o menu aberto desde 20/11; linhas expansíveis desde 30/11, no padrão das séries do
@@ -139,15 +140,15 @@ async function mesmaLarguraNosValoresDoManual(page: Page) {
 
 /** Campo e unidade são uma peça: o segmento tem a altura do campo e fica dentro do contorno; o realce do mouse também. */
 async function unidadeDentroDoCampo(page: Page, campo: Locator, segmento: Locator, realce: Locator) {
-  const caixa = (await campo.boundingBox())!;
-  const s = (await segmento.boundingBox())!;
+  const caixa = (await caixaParada(campo))!;
+  const s = (await caixaParada(segmento))!;
   expect(Math.abs(s.height - caixa.height)).toBeLessThanOrEqual(1);
   expect(s.y).toBeGreaterThanOrEqual(caixa.y - 0.5);
   expect(s.x).toBeGreaterThan(caixa.x);
   expect(s.x + s.width).toBeLessThanOrEqual(caixa.x + caixa.width + 0.5);
   await segmento.hover();
   // Medido depois do hover, que pode rolar a página.
-  const [aberta, r] = [(await campo.boundingBox())!, (await realce.boundingBox())!];
+  const [aberta, r] = [(await caixaParada(campo))!, (await caixaParada(realce))!];
   expect(r.y).toBeGreaterThanOrEqual(aberta.y + 1);
   expect(r.y + r.height).toBeLessThanOrEqual(aberta.y + aberta.height - 1);
   expect(r.x + r.width).toBeLessThanOrEqual(aberta.x + aberta.width - 1);
@@ -171,7 +172,7 @@ for (const escuro of [false, true]) {
   for (const largura of [1920, 1280]) {
     test(`opção larga: cabeçalho uma vez, colunas alinhadas, uma linha aberta e contorno do problema (${largura}, ${sufixo})`, async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrir(page, largura, { escuro });
-      expect((await opcoes(page).boundingBox())!.width).toBeGreaterThan(660);
+      expect((await caixaParada(opcoes(page)))!.width).toBeGreaterThan(660);
       await expect(cabecalho(page)).toHaveCount(1);
       await expect(cabecalho(page).getByText('Alimento', { exact: true })).toHaveCount(1);
       // Quatro linhas expansíveis, todas recolhidas ao abrir (11/12); aberta a primeira, as outras ficam recolhidas (uma
@@ -183,22 +184,22 @@ for (const escuro of [false, true]) {
       for (const nome of [FRANGO.nome, SALADA, MOLHO]) await expect(linha(page, nome)).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByRole('region', { name: /^Editando / })).toHaveCount(1);
       // A linha recolhida: a quantidade embaixo do título da coluna, o número da kcal à direita da coluna dela, sem o "g".
-      const titulo = (await cabecalho(page).getByText('Quantidade', { exact: true }).boundingBox())!;
+      const titulo = (await caixaParada(cabecalho(page).getByText('Quantidade', { exact: true })))!;
       for (const [nome, texto] of [[ARROZ.nome, '150 g'], [SALADA, '80 g'], [MOLHO, '0 g']] as const) {
-        expect(Math.abs((await linha(page, nome).getByText(texto, { exact: true }).boundingBox())!.x - titulo.x)).toBeLessThan(2);
+        expect(Math.abs((await caixaParada(linha(page, nome).getByText(texto, { exact: true })))!.x - titulo.x)).toBeLessThan(2);
       }
-      const kcal = (await cabecalho(page).getByText('Kcal', { exact: true }).boundingBox())!;
-      const numero = (await linha(page, ARROZ.nome).getByText('192', { exact: true }).boundingBox())!;
+      const kcal = (await caixaParada(cabecalho(page).getByText('Kcal', { exact: true })))!;
+      const numero = (await caixaParada(linha(page, ARROZ.nome).getByText('192', { exact: true })))!;
       expect(Math.abs(numero.x + numero.width - (kcal.x + kcal.width))).toBeLessThan(2);
       await expect(linha(page, ARROZ.nome).getByText('3,8', { exact: true })).toBeVisible();
       // Os valores do item manual também ficam nas colunas da linha recolhida (o campo só na aberta).
-      const kcalDaSalada = (await linha(page, SALADA).getByText('45', { exact: true }).boundingBox())!;
+      const kcalDaSalada = (await caixaParada(linha(page, SALADA).getByText('45', { exact: true })))!;
       expect(Math.abs(kcalDaSalada.x + kcalDaSalada.width - (kcal.x + kcal.width))).toBeLessThan(2);
       // Sem valor, "—", nunca zero: o frango sem quantidade não tem kcal.
       await expect(linha(page, FRANGO.nome).getByText('Falta a quantidade', { exact: true })).toBeVisible();
       await expect(linha(page, FRANGO.nome).getByText('0', { exact: true })).toHaveCount(0);
       // "Fibras (g)" no cabeçalho numa linha só (25/11), com a mesma altura do "Kcal".
-      const fibras = (await cabecalho(page).getByText('Fibras (g)', { exact: true }).boundingBox())!;
+      const fibras = (await caixaParada(cabecalho(page).getByText('Fibras (g)', { exact: true })))!;
       expect(Math.abs(fibras.height - kcal.height)).toBeLessThan(1);
 
       // A linha aberta (o arroz): o formulário com o rótulo em cima do controle; o "Trocar alimento", o
@@ -207,9 +208,9 @@ for (const escuro of [false, true]) {
       await expect(aberto.getByRole('button', { name: `Trocar alimento: ${ARROZ.nome}` })).toBeVisible();
       const campos = page.getByRole('textbox', { name: 'Quantidade', exact: true });
       await expect(campos).toHaveCount(1);
-      const rotuloDaQuantidade = (await aberto.getByText('Quantidade', { exact: true }).boundingBox())!;
+      const rotuloDaQuantidade = (await caixaParada(aberto.getByText('Quantidade', { exact: true })))!;
       // Hotfix 14/12 (pedido do Gustavo): a coluna "Quanto" tem o rótulo em cima do campo, não mais à esquerda.
-      expect((await campos.first().boundingBox())!.y).toBeGreaterThanOrEqual(rotuloDaQuantidade.y + rotuloDaQuantidade.height);
+      expect((await caixaParada(campos.first()))!.y).toBeGreaterThanOrEqual(rotuloDaQuantidade.y + rotuloDaQuantidade.height);
       await expect(page.getByRole('button', { name: 'Unidade: g. Escolher.' })).toHaveCount(1);
       await unidadeDentroDoCampo(page, campos.first(), aberto.getByTestId('segmento-da-unidade'), aberto.getByTestId('realce-da-unidade'));
       // O rodapé da aberta: "Excluir alimento" (perigo) e "Fechar edição"; a lixeira não aparece nas recolhidas.
@@ -287,7 +288,7 @@ for (const escuro of [false, true]) {
 // tabela começa em ~1263 px de janela (22/12: a barra de rolagem passou a 8 px); 1256 (663 px) empilha e 1266 (673 px) já é tabela.
 test('o limite sai das colunas: a opção abaixo de 670 px empilha e a partir dele vira tabela (janelas de 1256 e 1266)', async ({ page }) => {
   await abrir(page, 1256);
-  const estreita = (await opcoes(page).boundingBox())!.width;
+  const estreita = (await caixaParada(opcoes(page)))!.width;
   expect(estreita).toBeLessThan(670);
   expect(estreita).toBeGreaterThan(656);
   await expect(cabecalho(page)).toHaveCount(0);
@@ -295,8 +296,8 @@ test('o limite sai das colunas: a opção abaixo de 670 px empilha e a partir de
   await expect.poll(async () => (await opcoes(page).boundingBox())!.width).toBeGreaterThanOrEqual(670);
   await expect(cabecalho(page)).toHaveCount(1);
   // No limite, nada da linha passa da faixa: o ⋯ da última coluna fica dentro da opção.
-  const caixa = (await opcoes(page).boundingBox())!;
-  const menu = (await page.getByRole('button', { name: `Mais ações de ${FRANGO.nome}`, exact: true }).boundingBox())!;
+  const caixa = (await caixaParada(opcoes(page)))!;
+  const menu = (await caixaParada(page.getByRole('button', { name: `Mais ações de ${FRANGO.nome}`, exact: true })))!;
   expect(menu.x + menu.width).toBeLessThanOrEqual(caixa.x + caixa.width + 1);
   await capturar(page, 'opcao-670-claro');
 });

@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Receita } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Por refeição" e "Total da opção A" mais legíveis (01/12, plano `docs/planos/dieta-totais-por-refeicao-e-opcao-01-12.md`),
@@ -129,8 +130,8 @@ for (const largura of [1366, 390]) {
         if (largura >= 1366) {
           // Tabela: o número com a unidade embaixo da coluna dele, terminando onde termina o título "Kcal".
           await expect(total.getByText('271', { exact: true })).toBeVisible();
-          const titulo = (await page.getByTestId('cabecalho-dos-alimentos').first().getByText('Kcal', { exact: true }).boundingBox())!;
-          const unidade = (await total.getByText('kcal', { exact: true }).boundingBox())!;
+          const titulo = (await caixaParada(page.getByTestId('cabecalho-dos-alimentos').first().getByText('Kcal', { exact: true })))!;
+          const unidade = (await caixaParada(total.getByText('kcal', { exact: true })))!;
           expect(Math.abs(unidade.x + unidade.width - (titulo.x + titulo.width))).toBeLessThan(2);
         } else {
           // Celular: em grade, "● P 18,0 g" inteiro.
@@ -151,12 +152,12 @@ for (const largura of [1366, 390]) {
         else await selo.click();
         await expect(balao).toHaveText('Ovo cozido fictício sem fibra.');
         // Balão inteiro dentro da janela.
-        const caixa = (await balao.boundingBox())!;
+        const caixa = (await caixaParada(balao))!;
         expect(caixa.x).toBeGreaterThanOrEqual(0);
         expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
         if (PASTA) {
           // Recorte da janela (sem rolar nem mover o mouse, que fecharia o balão aberto pelo mouse): o total e o balão em cima.
-          const t = (await total.boundingBox())!;
+          const t = (await caixaParada(total))!;
           const topo = Math.max(0, Math.min(caixa.y, t.y) - 8);
           await page.screenshot({ path: path.join(PASTA, `dieta-totais-completo-balao-${contexto}-${largura}-${tema}.png`), clip: { x: 0, y: topo, width: largura, height: t.y + t.height + 8 - topo } });
         }

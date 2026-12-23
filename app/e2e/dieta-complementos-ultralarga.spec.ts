@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editor de dieta › Complementos na tela larga. Desde 30/11, em duas colunas (a partir de 1280) cada complemento é um item
@@ -105,7 +106,7 @@ const opcao = (page: Page, n: number) => lista(page).getByRole('option', { name:
 /** A prévia do complemento que existia até 01/12 (D7): não pode voltar. */
 const previa = (page: Page) => page.getByRole('region', { name: 'Como o aluno vê' });
 const botaoDaPrevia = (page: Page) => page.getByRole('button', { name: /^(Mostrar prévia para o aluno|Minimizar prévia)$/ });
-const caixa = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
+const caixa = async (l: ReturnType<Page['locator']>) => (await caixaParada(l))!;
 
 async function capturar(page: Page, nome: string) {
   if (!BASE) return;

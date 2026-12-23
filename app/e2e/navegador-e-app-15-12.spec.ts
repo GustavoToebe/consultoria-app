@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { colunasEstaveis } from './alturasDeColunas';
 import { RESOLUCOES } from './sem-faixa-vazia/base';
-import { conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
+import { caixaParada, conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
 import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 
@@ -84,8 +84,8 @@ for (const r of RESOLUCOES) for (const estado of ['prompt', 'instalado', 'menu']
     if (colunas.length === 3) expect(colunas[2].pecas[0], resumo).toBe('navegador');
     const fins = colunas.map((c) => c.fim);
     expect(Math.max(...fins) - Math.min(...fins), `diferença entre o fim das colunas · ${resumo}`).toBeLessThanOrEqual(DIFERENCA_MAXIMA[r.largura]);
-    const larguraDaColuna = (await page.getByTestId('preferencias-tema').boundingBox())!.width;
-    expect(Math.abs((await navegador.boundingBox())!.width - larguraDaColuna)).toBeLessThan(2);
+    const larguraDaColuna = (await caixaParada(page.getByTestId('preferencias-tema')))!.width;
+    expect(Math.abs((await caixaParada(navegador))!.width - larguraDaColuna)).toBeLessThan(2);
     // 15/12 (regra do Gustavo, trocada): o vão padrão entre os cartões; a diferença entre as colunas fica no fim da mais curta ...
     await conferirVaosEntreCartoes(page, 'preferencias-', 16);
     expect(await medirColunasQueAcabamCedo(page), resumo).toEqual([]);
@@ -102,10 +102,10 @@ for (const r of RESOLUCOES) for (const estado of ['prompt', 'instalado', 'menu']
 test('1280: instalar troca o botão por "✓ App instalado neste aparelho" sem mudar a altura do cartão', async ({ page }) => {
   const errosDaPagina = await abrir(page, 1280, 720, 'prompt');
   await colunasEstaveis(page, 'preferencias');
-  const antes = (await cartao(page).boundingBox())!.height;
+  const antes = (await caixaParada(cartao(page)))!.height;
   await cartao(page).getByRole('button', { name: 'Instalar app' }).click();
   await expect(cartao(page).getByText('App instalado neste aparelho', { exact: true })).toBeVisible();
   await expect(cartao(page).getByRole('heading', { name: 'Instalar o app', level: 3 })).toBeVisible();
-  expect(Math.abs((await cartao(page).boundingBox())!.height - antes)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await caixaParada(cartao(page)))!.height - antes)).toBeLessThanOrEqual(1);
   expect(errosDaPagina).toEqual([]);
 });

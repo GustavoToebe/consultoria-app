@@ -5,6 +5,7 @@ import type { AlunoDetalhe, ConsultoriaResponse, RegistroPeso } from '../src/api
 import { medidasVazias } from '../src/dominio/avaliacaoFisica';
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, semInternet, sessao, simularApi, TREINADOR, type Resposta, type RespostasApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Avaliação física (Evolução por medida, histórico em tabela com a variação desde a anterior, "Comparar" de 2 a 4 datas e a
@@ -690,7 +691,7 @@ for (const largura of LARGURAS) {
     await expect(page.getByText(/linha tracejada/)).toHaveCount(0);
     await expect(page.getByText(/^Escala vertical:/)).toHaveCount(0);
     // O selo do período cabe numa linha no topo do cartão (o "Comparar" não divide mais a faixa com ele).
-    const periodo = await faixaDoCartao(page).getByLabel(/^Período: Desde o primeiro registro \(01\/07\/2026\)/).boundingBox();
+    const periodo = await caixaParada(faixaDoCartao(page).getByLabel(/^Período: Desde o primeiro registro \(01\/07\/2026\)/));
     expect(periodo?.height ?? 99).toBeLessThan(32);
 
     // Braço direito 34,4 → 35,2 → 34,4; esquerdo 34 → 34,6 → 34,6. Uma linha por lado: última, desde a anterior, desde a primeira.
@@ -708,8 +709,8 @@ for (const largura of LARGURAS) {
     const grafico = page.getByRole('img', { name: /^Gráfico de Braço direito \(3 datas\) e braço esquerdo \(3 datas\)\./ });
     await expect(grafico.locator('path[stroke-dasharray]')).toHaveCount(0);
     await expect(grafico.locator('rect')).toHaveCount(3);
-    const legenda = await page.getByText('Braço esquerdo', { exact: true }).first().boundingBox();
-    const desenho = await grafico.boundingBox();
+    const legenda = await caixaParada(page.getByText('Braço esquerdo', { exact: true }).first());
+    const desenho = await caixaParada(grafico);
     expect((legenda?.y ?? 9999)).toBeLessThan(desenho?.y ?? 0);
 
     // A tabela das datas: o ícone de nota só nas datas com observação; o texto abre dentro da linha, sem cobrir a de baixo.
@@ -724,8 +725,8 @@ for (const largura of LARGURAS) {
     await expect(nota).toHaveAttribute('aria-expanded', 'true');
     const aberta = tabela.getByText(texto, { exact: true });
     await expect(aberta).toBeVisible();
-    const caixaDoTexto = await aberta.boundingBox();
-    const linhaDeBaixo = await tabela.getByRole('row').filter({ hasText: '01/07/2026' }).boundingBox();
+    const caixaDoTexto = await caixaParada(aberta);
+    const linhaDeBaixo = await caixaParada(tabela.getByRole('row').filter({ hasText: '01/07/2026' }));
     expect((caixaDoTexto?.y ?? 0) + (caixaDoTexto?.height ?? 0)).toBeLessThanOrEqual(linhaDeBaixo?.y ?? 0);
     expect(await semRolagemLateral(page)).toBe(true);
     await nota.click();
@@ -865,7 +866,7 @@ test.describe('avaliação física na ficha: topo, gráfico, tabela das datas e 
       antes = agora;
       return parou;
     }, { intervals: [150] }).toBe(true);
-    const b = await l.boundingBox();
+    const b = await caixaParada(l);
     if (!b) throw new Error('sem caixa');
     return b;
   };

@@ -7,6 +7,7 @@ import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.
 import { abrirEditor } from './editor-questionario.dados';
 import { CONVITE, MEMBROS, prepararEquipe } from './equipe-dados';
 import { estadoFinanceiro, LEMBRETES_PADRAO, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Acabamento visual que ficou para trás (23/12, `docs/planos/acabamento-visual-23-12.md`): salvar os Lembretes não move a
@@ -19,7 +20,7 @@ const capturar = async (page: Page, nome: string) => {
 const comTema = (page: Page, tema: string, extra: object = {}) =>
   page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, p), [TREINADOR.id, JSON.stringify({ tema, ...extra })] as const);
 const caixa = async (l: Locator) => {
-  const c = await l.boundingBox();
+  const c = await caixaParada(l);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 };
