@@ -6,7 +6,7 @@ import type {
   PagamentoInscricao,
   SituacaoInscricao,
 } from '../api/inscricoesTipos';
-import { estaAberta } from './inscricoes';
+import { estaAberta, foiPago } from './inscricoes';
 
 /**
  * "Confirmar pagamento" e "Gerar cobrança" de Interessados (pedido 7, item 4, de 27/11). A inscrição ainda não é aluno e a
@@ -17,7 +17,7 @@ import { estaAberta } from './inscricoes';
 
 /** Só inscrição em atendimento e ainda sem pagamento confirmado. */
 export const podeConfirmarPagamento = (situacao: SituacaoInscricao, pagamento: PagamentoInscricao) =>
-  estaAberta(situacao) && pagamento !== 'CONFIRMADO_MANUAL';
+  estaAberta(situacao) && !foiPago(pagamento);
 
 /**
  * Corpo do `PUT /inscricoes/{id}` que confirma o pagamento: etapa e responsável como estão gravados (nunca o andamento ainda
@@ -37,9 +37,12 @@ export function planoDoInteressado(d: Pick<InscricaoDetalhe, 'proposta' | 'plano
   return { id: d.planoComercialId, nome: d.planoComercialNome };
 }
 
-/** "Gerar cobrança" só para inscrição aceita, ligada a um aluno e que não foi cortesia. */
-export const podeGerarCobranca = (d: { situacao: SituacaoInscricao; alunoId: string | null; aceitaSemCobranca?: boolean }) =>
-  d.situacao === 'ACEITA' && !!d.alunoId && !d.aceitaSemCobranca;
+/**
+ * "Gerar cobrança" só para inscrição aceita, ligada a um aluno, que não foi cortesia nem paga pelo link (a aprovação já contratou
+ * e vinculou o pagamento: oferecer de novo cobraria duas vezes).
+ */
+export const podeGerarCobranca = (d: { situacao: SituacaoInscricao; alunoId: string | null; aceitaSemCobranca?: boolean; pagamento: PagamentoInscricao }) =>
+  d.situacao === 'ACEITA' && !!d.alunoId && !d.aceitaSemCobranca && d.pagamento !== 'PAGO_ONLINE';
 
 /** Contratação que ainda vale (ativa ou pausada): contratar de novo daria 409 `CONTRATACAO_VIGENTE`. */
 export const temContratacaoVigente = (lista: readonly { situacao: SituacaoDaContratacao }[]) =>

@@ -281,6 +281,8 @@ export const DETALHE_INTERESSADA: InscricaoDetalhe = {
   observacao: null,
   origemCadastro: 'LINK_PUBLICO',
   criadaPorNome: null,
+  cobrancaOnline: null,
+  provedoresDoLink: [],
   sexo: 'FEMININO',
   interesse: 'TREINO_E_DIETA',
   modalidadeDesejada: 'ONLINE',

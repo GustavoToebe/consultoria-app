@@ -18,6 +18,7 @@ import {
   avisosDaAprovacao,
   corpoDaAprovacao,
   errosDaAprovacao,
+  foiPago,
   linkDasBoasVindas,
   mensagemDeBoasVindas,
   MODOS_DE_APROVACAO,
@@ -58,10 +59,12 @@ const CARREGANDO_A_MENSAGEM = 'Carregando a mensagem…';
 /**
  * Modos que a folha oferece. Parte de `modosDeAprovacao` (Financeiro ligado + `FINANCEIRO_ALTERAR`) e corrige dois casos que
  * a API aceita ou recusa (`AprovacaoDaInscricao`): "Cobrar depois" sem plano não pede o Financeiro (só aceita o aluno), então
- * sempre existe; a cortesia de uma inscrição com o pagamento já confirmado é 409 `PAGAMENTO_JA_CONFIRMADO`, então some.
+ * sempre existe; a cortesia de uma inscrição com o pagamento já confirmado é 409 `PAGAMENTO_JA_CONFIRMADO`, então some. Paga pelo
+ * link, só "Pagamento confirmado" vale (a API vincula aquele pagamento).
  * shortcut: regra local à tela, trocar por `modosDeAprovacao` quando o F1 levar o pagamento em conta (pedido no relatório).
  */
-function modosDaFolha(base: readonly ModoFinanceiroDaAprovacao[], pagamentoConfirmado: boolean): ModoFinanceiroDaAprovacao[] {
+function modosDaFolha(base: readonly ModoFinanceiroDaAprovacao[], pagamentoConfirmado: boolean, pagoOnline: boolean): ModoFinanceiroDaAprovacao[] {
+  if (pagoOnline) return ['PAGO_AGORA'];
   return MODOS_DE_APROVACAO.map((m) => m.valor).filter((m) =>
     m === 'COBRAR_DEPOIS' || (base.includes(m) && !(m === 'CORTESIA' && pagamentoConfirmado)));
 }
@@ -122,9 +125,13 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
   // Contratar pede o Financeiro ligado, ler os planos e `FINANCEIRO_ALTERAR` (a API confere de novo).
   const podeContratar = pagamentosHabilitados && pode('FINANCEIRO_LER') && pode('FINANCEIRO_ALTERAR');
   const podeEnviarAnamnese = pode('ANAMNESE_LER') && pode('ANAMNESE_ALTERAR') && pode('ALUNO_SENSIVEL_LER');
-  const pagamentoConfirmado = dados.pagamento === 'CONFIRMADO_MANUAL';
+  const pagamentoConfirmado = foiPago(dados.pagamento);
+  const pagoOnline = dados.pagamento === 'PAGO_ONLINE';
+  const valorPago = pagoOnline ? dados.cobrancaOnline?.valorCentavos ?? null : null;
   const modos = modosDaFolha(modosDeAprovacao({ financeiroLigado: pagamentosHabilitados && pode('FINANCEIRO_LER'), financeiroAlterar: pode('FINANCEIRO_ALTERAR') }),
-    pagamentoConfirmado);
+    pagamentoConfirmado, pagoOnline);
+  // Vincular o pagamento é contratar: sem o Financeiro, a API recusa.
+  const semFinanceiro = pagoOnline && !podeContratar;
 
   const planos = useCarregar(podeContratar ? 'interessado:planos-comerciais' : null, () => listarPlanosComerciais(false));
   const opcoes = useCarregar(podeEnviarAnamnese ? 'aceite:anamneses' : null, () => opcoesDeQuestionario('ANAMNESE'));
@@ -250,6 +257,8 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
   const descricaoDoModo = (m: ModoFinanceiroDaAprovacao, padrao: string) => {
     // Sem poder contratar, "Cobrar depois" só aceita: o pagamento fica combinado fora do app.
     if (m === 'COBRAR_DEPOIS' && !podeContratar) return 'Aceita o aluno agora, sem cobrança no app. O pagamento fica combinado com você.';
+    if (semFinanceiro) return 'O pagamento foi feito pelo link. Para vincular ao aluno, quem aprova precisa de acesso ao Financeiro.';
+    if (pagoOnline) return 'O pagamento foi feito pelo link. Cria o plano contratado e vincula o pagamento como a primeira cobrança, sem cobrar de novo.';
     if (m === 'PAGO_AGORA' && pagamentoConfirmado) return 'O pagamento já foi confirmado na inscrição. Cria o plano contratado e a primeira cobrança já paga.';
     return padrao;
   };
@@ -258,7 +267,7 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
       semPlano={modo === 'COBRAR_DEPOIS'} planoId={planoId} plano={plano} aoMudarPlano={(id) => { setPlano(id); limpar('planoId'); }}
       valor={valor} aoMudarValor={(t) => { setValor(t); limpar('valor'); }} motivo={motivoValor}
       aoMudarMotivo={(t) => { setMotivoValor(t); limpar('motivoValor'); }} valorDiferente={valorDiferente}
-      valorDaProposta={dados.proposta.valorCentavos} erros={erros} refPlano={refPlano} refValor={refValor} refMotivo={refMotivo} />
+      valorDaProposta={dados.proposta.valorCentavos} valorPago={valorPago} erros={erros} refPlano={refPlano} refValor={refValor} refMotivo={refMotivo} />
   ) : null;
   const opcoesDoModo: OpcaoEmCartao<ModoFinanceiroDaAprovacao>[] = MODOS_DE_APROVACAO.filter((m) => modos.includes(m.valor)).map((m) => ({
     valor: m.valor,
@@ -274,15 +283,16 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
       ? { icone: KeyRound, texto: `Libera o acesso ao app pelo e-mail ${emailDeAcesso}: o aluno entra com um código de ${TAMANHO_DO_CODIGO} dígitos, sem senha.` }
       : { icone: KeyRound, tom: 'aviso', texto: 'Sem e-mail, o aluno fica sem acesso ao app até você informar o e-mail na ficha.' },
     modo === 'CORTESIA' ? { icone: Gift, texto: 'Aceita como cortesia, sem plano nem cobrança.' }
-      : { icone: Wallet, texto: plano ? (modo === 'PAGO_AGORA' ? `Contrata ${plano.nome} e registra a primeira cobrança como paga.` : `Contrata ${plano.nome}; a primeira cobrança fica em aberto.`)
+      : { icone: Wallet, texto: plano && pagoOnline ? `Contrata ${plano.nome} por ${centavosParaTela(valorPago)} e vincula o pagamento online como a primeira cobrança paga.` : plano ? (modo === 'PAGO_AGORA' ? `Contrata ${plano.nome} e registra a primeira cobrança como paga.` : `Contrata ${plano.nome}; a primeira cobrança fica em aberto.`)
         : 'Não cria plano nem cobrança.' },
+    ...(dados.cobrancaOnline?.situacao === 'ABERTA' ? [{ icone: Link, texto: 'Cancela o link de pagamento em aberto.' }] : []),
     ...(anamneseId ? [{ icone: ClipboardList, texto: 'Envia a anamnese com um link para o aluno responder, sem precisar entrar no app.' }] : []),
   ];
 
   return {
     rodape: (
-      <Botao rotulo="Aprovar aluno" aoTocar={aprovar} carregando={enviando} desabilitado={carregandoListas}
-        motivo="Aguarde as listas de planos e anamneses." />
+      <Botao rotulo="Aprovar aluno" aoTocar={aprovar} carregando={enviando} desabilitado={carregandoListas || semFinanceiro}
+        motivo={semFinanceiro ? 'Peça a quem tem acesso ao Financeiro.' : 'Aguarde as listas de planos e anamneses.'} />
     ),
     conteudo: (
       <View style={estilos.corpo}>
@@ -320,7 +330,7 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
 
 /** Plano (com "Sem plano" no "Cobrar depois"), valor e, só com valor diferente do plano, o motivo. Mora dentro do cartão do modo. */
 function CamposDoPlano({ planos, carregando, erroDaLista, aoTentarDeNovo, semPlano, planoId, plano, aoMudarPlano, valor, aoMudarValor,
-  motivo, aoMudarMotivo, valorDiferente, valorDaProposta: proposta, erros, refPlano, refValor, refMotivo }: {
+  motivo, aoMudarMotivo, valorDiferente, valorDaProposta: proposta, valorPago, erros, refPlano, refValor, refMotivo }: {
   planos: readonly PlanoResponse[];
   carregando: boolean;
   erroDaLista: unknown;
@@ -336,6 +346,8 @@ function CamposDoPlano({ planos, carregando, erroDaLista, aoTentarDeNovo, semPla
   aoMudarMotivo: (t: string) => void;
   valorDiferente: boolean;
   valorDaProposta: number | null;
+  /** Pago pelo link: o contrato sai neste valor e o campo some. */
+  valorPago: number | null;
   erros: Record<string, string>;
   refPlano: RefObject<{ focus: () => void } | null>;
   refValor: RefObject<TextInput | null>;
@@ -359,7 +371,14 @@ function CamposDoPlano({ planos, carregando, erroDaLista, aoTentarDeNovo, semPla
           semBusca={opcoes.length <= 8} />
         {erros.planoId ? <MensagemDeErro erro={erros.planoId} /> : null}
       </View>
-      {plano ? (
+      {valorPago !== null ? (
+        <View style={estilos.grupo}>
+          <CampoLeitura rotulo="Valor pago pelo link" valor={centavosParaTela(valorPago)} numerico />
+          {plano && plano.periodicidade !== 'PARCELA_UNICA' ? (
+            <Texto variante="pequeno">O contrato fica neste valor. Se as próximas cobranças forem de outro, altere depois na ficha do aluno.</Texto>
+          ) : null}
+        </View>
+      ) : plano ? (
         <CampoMoeda ref={refValor} mascara rotulo="Valor (opcional)" texto={valor} aoMudar={aoMudarValor} erro={erros.valor}
           ajuda={`Em branco, vale o do plano: ${centavosParaTela(plano.valorCentavos)}.${propostaDiferente ? ` A proposta combinou ${centavosParaTela(proposta)}.` : ''}`} />
       ) : null}

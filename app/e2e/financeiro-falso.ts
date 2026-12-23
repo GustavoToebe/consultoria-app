@@ -46,11 +46,13 @@ export function sessaoComFinanceiro(
 
 export const RECEBIMENTO_NAO_CONFIGURADO: RecebimentoOnline = {
   habilitado: true, configurado: false, infiniteTag: null, apiKeyConfigurada: false, jurosDoParcelamento: null, versao: null,
+  linksDeInteressadosAbertos: 0,
 };
 
 /** Recebimento online já configurado (Tag e chave), como a API devolve: a chave nunca vem, só `apiKeyConfigurada`. */
 export const RECEBIMENTO_CONFIGURADO: RecebimentoOnline = {
   habilitado: true, configurado: true, infiniteTag: 'saraiva.team', apiKeyConfigurada: true, jurosDoParcelamento: 'ALUNO', versao: 0,
+  linksDeInteressadosAbertos: 0,
 };
 
 /** Um pagamento que a InfinitePay avisou com valor diferente do da cobrança. */
@@ -1232,7 +1234,7 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       else if (c.removerApiKey) estado.chaveGuardada = null;
       estado.recebimento = {
         habilitado: true, configurado: true, infiniteTag: tag, apiKeyConfigurada: temChave, jurosDoParcelamento: juros,
-        versao: atual.configurado ? (atual.versao ?? 0) + 1 : 0,
+        versao: atual.configurado ? (atual.versao ?? 0) + 1 : 0, linksDeInteressadosAbertos: 0,
       };
       return json(route, estado.recebimento);
     },

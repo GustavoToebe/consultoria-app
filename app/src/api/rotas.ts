@@ -74,6 +74,7 @@ import type {
   EtapaAberta,
   FiltroDaFila,
   IndicadoresInscricoes,
+  GerarCobrancaOnlineRequest,
   InscricaoDetalhe,
   InscricaoPublica,
   InscricaoPublicaRequest,
@@ -1368,6 +1369,22 @@ export const relacionarInscricao = (
 export const desfazerRelacaoDaInscricao = (id: string, versao: number) =>
   requisicao<InscricaoDetalhe>(
     `/inscricoes/${seg(id)}/relacao?versao=${seg(versao)}`,
+    { metodo: "DELETE" },
+  );
+
+/** Gera o link de pagamento do interessado, no valor da proposta ou do plano (`INSCRICAO_ALTERAR` + `FINANCEIRO_ALTERAR`). */
+export const gerarLinkDaInscricao = (
+  id: string,
+  corpo: GerarCobrancaOnlineRequest,
+) =>
+  requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}/cobranca-online`, {
+    metodo: "POST",
+    corpo,
+  });
+
+export const cancelarLinkDaInscricao = (id: string, cobrancaId: string) =>
+  requisicao<InscricaoDetalhe>(
+    `/inscricoes/${seg(id)}/cobranca-online/${seg(cobrancaId)}`,
     { metodo: "DELETE" },
   );
 

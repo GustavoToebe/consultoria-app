@@ -26,6 +26,8 @@ class AvisoDePagamentoRepositorio {
     static final int MAXIMO_DE_AVISOS = 20;
     /** Motivo da conferência de uma transação aplicada que o provedor diz ter sido estornada. */
     static final String ESTORNO_INFORMADO = "ESTORNO_INFORMADO";
+    /** Pelo motivo ou pela marca do evento: o aviso que já estava em conferência por outro motivo só ganha a marca. */
+    private static final String TEM_ESTORNO = "(a.estorno_avisado_em is not null or coalesce(a.motivo, '') = '" + ESTORNO_INFORMADO + "')";
 
     /** Um aviso arrendado pelo conciliador. {@code revisao} é a lida na reserva: se mudar até o fim, o aviso foi rearmado. */
     record Reservado(UUID id, UUID consultoriaId, String referencia, String transacao, String slug, int revisao,
@@ -56,7 +58,8 @@ class AvisoDePagamentoRepositorio {
         }
     }
 
-    record Conferencia(UUID id, UUID alunoId, String alunoNome, UUID cobrancaId, LocalDate competencia,
+    /** {@code interessadoNome} só no link pré-aceite ainda sem aluno. */
+    record Conferencia(UUID id, UUID alunoId, String alunoNome, String interessadoNome, UUID cobrancaId, LocalDate competencia,
                        Long valorCobrancaCentavos, Long valorPagoCentavos, String motivo, Instant recebidoEm, String provedor,
                        String idExterno) {
 
@@ -198,11 +201,13 @@ class AvisoDePagamentoRepositorio {
             return new EstornoRegistrado(linha.id(), false);
         }
         // O valor, a forma e os demais dados do pagamento que o aviso já guardava ficam; a cobrança só entra se faltava a
-        // ligação (a referência gravada é o id dela), para a conferência mostrar de quem é. Reabrir o CONFERIDO limpa quem o conferiu.
+        // ligação (a referência gravada é o id dela; no link pré-aceite, a cobrança que ele virou é a baixada por esta
+        // transação), para a conferência mostrar de quem é. Reabrir o CONFERIDO limpa quem o conferiu.
         jdbc.update("update aviso_de_pagamento set estorno_avisado_em = now(), situacao = 'CONFERIR', motivo = '"
                 + ESTORNO_INFORMADO + "', recebido_em = now(), reservado_por = null, reserva_ate = null, conferido_por = null, "
                 + "conferido_em = null, cobranca_id = coalesce(cobranca_id, (select c.id from cobranca_aluno c "
-                + "where c.consultoria_id = aviso_de_pagamento.consultoria_id and c.id::text = aviso_de_pagamento.referencia)) "
+                + "where c.consultoria_id = aviso_de_pagamento.consultoria_id and (c.id::text = aviso_de_pagamento.referencia "
+                + "or (c.provedor = aviso_de_pagamento.provedor and c.id_externo = aviso_de_pagamento.transacao)) limit 1)) "
                 + "where id = ? and consultoria_id = ?",
                 linha.id(), consultoriaId);
         return new EstornoRegistrado(linha.id(), true);
@@ -267,10 +272,22 @@ class AvisoDePagamentoRepositorio {
                 cobrancaId, valorPagoCentavos, id, consultoriaId);
     }
 
-    /** Apaga o que já foi resolvido e é velho. Global, sem dado de pessoa. Devolve quantos. */
+    /**
+     * Apaga o que já foi resolvido e é velho. Global, sem dado de pessoa. Devolve quantos. O estorno do pagamento de um link
+     * pré-aceite ainda sem aluno fica: é ele que impede a aprovação ({@link #estornoInformado}).
+     */
     int limpar(int dias) {
-        return jdbc.update("delete from aviso_de_pagamento where situacao in ('APLICADO', 'IGNORADO', 'CONFERIDO') "
-                + "and recebido_em < now() - make_interval(days => ?)", dias);
+        return jdbc.update("delete from aviso_de_pagamento a where a.situacao in ('APLICADO', 'IGNORADO', 'CONFERIDO') "
+                + "and a.recebido_em < now() - make_interval(days => ?) and not (" + TEM_ESTORNO + " and exists (select 1 "
+                + "from inscricao_cobranca p where p.consultoria_id = a.consultoria_id and p.provedor = a.provedor "
+                + "and p.transacao = a.transacao and p.cobranca_aluno_id is null))", dias);
+    }
+
+    /** O provedor já informou o estorno desta transação, tenha o treinador conferido ou não. */
+    boolean estornoInformado(UUID consultoriaId, String provedor, String transacao) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from aviso_de_pagamento a "
+                + "where a.consultoria_id = ? and a.provedor = ? and a.transacao = ? and " + TEM_ESTORNO + ")", Boolean.class,
+                consultoriaId, provedor, transacao));
     }
 
     /**
@@ -278,19 +295,36 @@ class AvisoDePagamentoRepositorio {
      * aluno entram pela mesma consultoria do aviso; sem cobrança (ou sem aluno) esses campos voltam nulos.
      */
     List<Conferencia> conferencias(UUID consultoriaId, int limite) {
-        return jdbc.query("select a.id, c.aluno_id, al.nome, a.cobranca_id, c.competencia, c.valor_centavos, "
+        return jdbc.query("select a.id, c.aluno_id, al.nome, i.nome as interessado, a.cobranca_id, c.competencia, c.valor_centavos, "
                 + "a.valor_pago_centavos, a.motivo, a.recebido_em, a.provedor, "
                 + "case when a.provedor = 'KIWIFY' then a.referencia else a.transacao end as id_externo "
                 + "from aviso_de_pagamento a "
                 + "left join cobranca_aluno c on c.consultoria_id = a.consultoria_id and c.id = a.cobranca_id "
                 + "left join aluno al on al.consultoria_id = c.consultoria_id and al.id = c.aluno_id "
+                + "left join inscricao_cobranca p on p.consultoria_id = a.consultoria_id and p.id::text = a.referencia "
+                + "left join inscricao i on i.consultoria_id = p.consultoria_id and i.id = p.inscricao_id and c.id is null "
                 + "where a.consultoria_id = ? and a.situacao = 'CONFERIR' order by a.recebido_em desc, a.id desc limit ?",
                 (rs, n) -> new Conferencia(rs.getObject("id", UUID.class), rs.getObject("aluno_id", UUID.class),
-                        rs.getString("nome"), rs.getObject("cobranca_id", UUID.class),
+                        rs.getString("nome"), rs.getString("interessado"), rs.getObject("cobranca_id", UUID.class),
                         rs.getObject("competencia", LocalDate.class), rs.getObject("valor_centavos", Long.class),
                         rs.getObject("valor_pago_centavos", Long.class), rs.getString("motivo"),
                         rs.getObject("recebido_em", OffsetDateTime.class).toInstant(), rs.getString("provedor"),
                         rs.getString("id_externo")), consultoriaId, limite);
+    }
+
+    /** Algum pagamento dos links desta inscrição (o atual ou um já cancelado) espera a conferência do treinador. */
+    boolean temConferenciaDaInscricao(UUID consultoriaId, UUID inscricaoId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from inscricao_cobranca p "
+                + "join aviso_de_pagamento a on a.consultoria_id = p.consultoria_id and a.referencia = p.id::text "
+                + "where p.consultoria_id = ? and p.inscricao_id = ? and a.situacao = 'CONFERIR')", Boolean.class,
+                consultoriaId, inscricaoId));
+    }
+
+    /** As inscrições com algum pagamento em conferência (a limpeza das encerradas não as apaga). */
+    List<UUID> inscricoesEmConferencia(UUID consultoriaId) {
+        return jdbc.query("select distinct p.inscricao_id from inscricao_cobranca p "
+                + "join aviso_de_pagamento a on a.consultoria_id = p.consultoria_id and a.referencia = p.id::text "
+                + "where p.consultoria_id = ? and a.situacao = 'CONFERIR'", (rs, n) -> rs.getObject(1, UUID.class), consultoriaId);
     }
 
     /** A situação do aviso da consultoria, já com a linha travada (o "conferido" não concorre com o conciliador). */
@@ -306,11 +340,14 @@ class AvisoDePagamentoRepositorio {
 
     /**
      * O slug do aviso é o do link do pagador: sai junto com o da cobrança quando o aluno é anonimizado. As cobranças do
-     * aluno são achadas pelo {@code order_nsu} (o id delas), que o aviso guarda mesmo sem ligação.
+     * aluno são achadas pelo {@code order_nsu} (o id delas), que o aviso guarda mesmo sem ligação; a que nasceu de um link
+     * pré-aceite, pela transação que a pagou.
      */
     void limparSlugsDoAluno(UUID consultoriaId, UUID alunoId) {
         jdbc.update("update aviso_de_pagamento set slug = null where consultoria_id = ? and slug is not null "
-                + "and referencia in (select id::text from cobranca_aluno where consultoria_id = ? and aluno_id = ?)",
-                consultoriaId, consultoriaId, alunoId);
+                + "and (referencia in (select id::text from cobranca_aluno where consultoria_id = ? and aluno_id = ?) "
+                + "or (provedor, transacao) in (select provedor, id_externo from cobranca_aluno where consultoria_id = ? "
+                + "and aluno_id = ?))",
+                consultoriaId, consultoriaId, alunoId, consultoriaId, alunoId);
     }
 }

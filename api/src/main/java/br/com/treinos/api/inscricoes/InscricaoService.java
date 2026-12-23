@@ -91,6 +91,7 @@ public class InscricaoService {
     private final ValidadorAtualizacao validadorDeRespostas;
     private final PlanosDaInscricao planosComerciais;
     private final PerguntarPlanoDoLinkRepository perguntarPlano;
+    private final CobrancaOnlineDaInscricao cobrancaOnline;
     private final JsonMapper json;
     private final int limiteDiario;
 
@@ -100,7 +101,8 @@ public class InscricaoService {
                             AnamneseService anamneses, QuestionarioService questionarios, Auditoria auditoria,
                             ConsultoriaRepository consultorias, QuestionarioResolver resolver,
                             ValidadorAtualizacao validadorDeRespostas, PlanosDaInscricao planosComerciais,
-                            PerguntarPlanoDoLinkRepository perguntarPlano, JsonMapper json,
+                            PerguntarPlanoDoLinkRepository perguntarPlano, CobrancaOnlineDaInscricao cobrancaOnline,
+                            JsonMapper json,
                             @Value("${treinos.limites.inscricao-consultoria-dia:200}") int limiteDiario) {
         if (limiteDiario < 1) {
             throw new IllegalArgumentException("Limite diário de inscrições inválido.");
@@ -121,6 +123,7 @@ public class InscricaoService {
         this.validadorDeRespostas = validadorDeRespostas;
         this.planosComerciais = planosComerciais;
         this.perguntarPlano = perguntarPlano;
+        this.cobrancaOnline = cobrancaOnline;
         this.json = json;
     }
 
@@ -410,7 +413,8 @@ public class InscricaoService {
     /**
      * Andamento: situação, pagamento manual e responsável, com a versão lida. Em atendimento, a situação só vai para
      * outra etapa aberta; encerrada ou aceita, ela não muda aqui (encerrar, reabrir e aceitar têm rota própria), mas
-     * pagamento e responsável continuam editáveis. Cada mudança vira um evento.
+     * pagamento e responsável continuam editáveis. Cada mudança vira um evento. {@code PAGO_ONLINE} nunca entra nem sai por aqui
+     * (422), e confirmar o pagamento à mão cancela o link de pagamento em aberto.
      */
     @Transactional
     @Auditar(acao = "INSCRICAO_ALTERADA", entidade = "INSCRICAO", resumo = "Alterou o andamento de uma inscrição.")
@@ -435,6 +439,11 @@ public class InscricaoService {
             historico.registrar(i, TipoEvento.RESPONSAVEL, null, null, nome, quem);
         }
         if (r.pagamento() != i.getPagamento()) {
+            if (r.pagamento() == PagamentoInscricao.PAGO_ONLINE || i.getPagamento() == PagamentoInscricao.PAGO_ONLINE) {
+                throw new br.com.treinos.api.web.ValidacaoException("Confira os campos.", "PAGAMENTO_ONLINE_AUTOMATICO",
+                        List.of(new br.com.plataforma.comum.web.ApiError.FieldError("pagamento",
+                                "O pagamento online é confirmado pelo provedor e não muda à mão.")));
+            }
             boolean confirmou = r.pagamento() == PagamentoInscricao.CONFIRMADO_MANUAL;
             if (confirmou && i.isAceitaSemCobranca()) {
                 throw new ConflictException("Esta inscrição foi aceita sem cobrança (cortesia).", "INSCRICAO_CORTESIA");
@@ -443,6 +452,7 @@ public class InscricaoService {
             i.alterarPagamento(r.pagamento(), quem);
             historico.registrar(i, TipoEvento.PAGAMENTO, de, r.pagamento().name(), null, quem);
             if (confirmou) {
+                cobrancaOnline.cancelarAberto(i, quem);
                 auditoria.registrarEvento("INSCRICAO_PAGAMENTO_CONFIRMADO", "INSCRICAO", i.getId(),
                         "Registrou o pagamento de uma inscrição como confirmado manualmente.");
             }
@@ -465,7 +475,10 @@ public class InscricaoService {
         return detalhes.detalhe(inscricoes.saveAndFlush(i));
     }
 
-    /** Recusar ou "desistiu", sempre com motivo (detalhe opcional). Só de uma etapa aberta. */
+    /**
+     * Recusar ou "desistiu", sempre com motivo (detalhe opcional). Só de uma etapa aberta. O link de pagamento aberto é cancelado; o
+     * pago só encerra com {@code cienteDoPagamento} (409 {@code PAGAMENTO_ONLINE_RECEBIDO}), porque nada é devolvido sozinho.
+     */
     @Transactional
     @Auditar(acao = "INSCRICAO_ENCERRADA", entidade = "INSCRICAO", resumo = "Encerrou uma inscrição (recusa ou desistência).")
     public InscricaoDetalhe encerrar(UUID id, EncerrarRequest r, UUID quem) {
@@ -479,10 +492,15 @@ public class InscricaoService {
             throw new ConflictException("Esta inscrição já está encerrada. Para mudar, reabra o atendimento.",
                     "INSCRICAO_ENCERRADA");
         }
+        if (i.getPagamento() == PagamentoInscricao.PAGO_ONLINE && !Boolean.TRUE.equals(r.cienteDoPagamento())) {
+            throw new ConflictException("Esta pessoa já pagou pelo link, e encerrar não devolve o dinheiro. Confirme que está ciente "
+                    + "para encerrar.", "PAGAMENTO_ONLINE_RECEBIDO");
+        }
         String de = i.getSituacao().name();
         String detalhe = Buscas.opcional(r.detalhe());
         i.encerrar(r.situacao(), r.motivo(), detalhe, quem);
         historico.encerramento(i, de, r.motivo(), detalhe, quem);
+        cobrancaOnline.cancelarAberto(i, quem);
         return detalhes.detalhe(inscricoes.saveAndFlush(i));
     }
 
@@ -557,24 +575,30 @@ public class InscricaoService {
         exigirNaoAceita(i);
         exigirVersao(i, r.versao());
         if (!semCobranca) {
+            // Esta rota não contrata: o pagamento do link ficaria sem a cobrança do aluno. Quem vincula é o aprovar.
+            if (i.getPagamento() == PagamentoInscricao.PAGO_ONLINE) {
+                throw new ConflictException("Esta inscrição foi paga pelo link: use Aprovar aluno, que vincula o pagamento.",
+                        "PAGAMENTO_ONLINE_USE_APROVAR");
+            }
             if (i.getPagamento() != PagamentoInscricao.CONFIRMADO_MANUAL) {
                 throw new ConflictException("Confirme o pagamento antes de aceitar, ou use Aceitar sem cobrança.",
                         "PAGAMENTO_NAO_CONFIRMADO");
             }
-        } else if (i.getPagamento() == PagamentoInscricao.CONFIRMADO_MANUAL) {
+        } else if (i.getPagamento().confirmado()) {
             throw new ConflictException("O pagamento desta inscrição já foi confirmado; use Aceitar.",
                     "PAGAMENTO_JA_CONFIRMADO");
         }
         // Depois do estado da inscrição: o aceite repetido diz "já aceita" (com o aluno), mesmo que o questionário escolhido
         // tenha sido arquivado entretanto. Ainda antes de qualquer efeito.
         if (questionarioId != null) questionarios.exigirAnamneseUsavel(questionarioId);
-        exigirEmailSemAluno(i.getEmail());
+        exigirEmailSemAluno(inscricoes, i.getEmail());
         AlunoDetalhe aluno = cadastrarAluno(i, i.getEmail());
         String de = i.getSituacao().name();
         i.aceitar(aluno.id());
         if (semCobranca) {
             i.marcarAceitaSemCobranca();
         }
+        cobrancaOnline.cancelarAberto(i, usuarioId);
         inscricoes.saveAndFlush(i);
         historico.registrar(i, TipoEvento.ACEITA, de, SituacaoInscricao.ACEITA.name(),
                 semCobranca ? "Aceita sem cobrança (cortesia)" : null, usuarioId);
@@ -623,13 +647,15 @@ public class InscricaoService {
         return anamneses.gravarAnamneseRespondida(alunoId, i.getQuestionarioVersaoId(), i.getRespostas(), usuarioId).getId();
     }
 
-    /** Aluno com este e-mail na consultoria: 409 {@code ALUNO_JA_EXISTE} com o id (a ficha dele); e-mail nulo não confere. */
-    void exigirEmailSemAluno(String email) {
+    /** Aluno com este e-mail na consultoria: 409 {@code ALUNO_JA_EXISTE} com o id (só para quem vê alunos); e-mail nulo não confere. */
+    static void exigirEmailSemAluno(InscricaoRepository inscricoes, String email) {
         if (email == null) return;
         var mesmos = inscricoes.alunosComEmail(List.of(email.toLowerCase(Locale.ROOT)));
         if (!mesmos.isEmpty()) {
-            throw new ConflitoComRecursoException("Já existe um aluno com este e-mail. Abra a ficha dele.",
-                    "ALUNO_JA_EXISTE", "alunoId", mesmos.getFirst().id());
+            String mensagem = "Já existe um aluno com este e-mail. Abra a ficha dele.";
+            UUID aluno = DetalheDaInscricao.alunoVisivel(mesmos.getFirst().id());
+            if (aluno == null) throw new ConflictException(mensagem, "ALUNO_JA_EXISTE");
+            throw new ConflitoComRecursoException(mensagem, "ALUNO_JA_EXISTE", "alunoId", aluno);
         }
     }
 

@@ -24,7 +24,7 @@ export const COMO_CONTAMOS_INTERESSADOS = [
     explicacao: 'As entradas do período pela origem registrada em cada inscrição: a que a pessoa respondeu ou, sem resposta, a do link; a equipe pode corrigi-la. Os aceites são os dessas entradas.',
   },
   { termo: 'Aguardando pagamento', explicacao: 'Inscrições em atendimento cujo pagamento está marcado como aguardando confirmação.' },
-  { termo: 'Pagaram', explicacao: 'Inscrições do período com pagamento confirmado manualmente pela equipe.' },
+  { termo: 'Pagaram', explicacao: 'Inscrições do período com pagamento confirmado pela equipe ou pelo link de pagamento.' },
   { termo: 'Cortesias', explicacao: 'Inscrições aceitas sem cobrança (cortesia) no período, sem pagamento confirmado.' },
   { termo: '1º contato', explicacao: 'Da entrada ao primeiro contato registrado no app, nas entradas do período: mensagem preparada (copiada ou aberta no WhatsApp) ou a saída de "Nova" para "Em contato" ou "Em negociação". Conta só o primeiro ciclo.' },
   { termo: 'Em negociação (propostas)', explicacao: 'Soma do valor proposto das inscrições abertas hoje (Nova, Em contato e Em negociação), de qualquer entrada: não muda com o período.' },

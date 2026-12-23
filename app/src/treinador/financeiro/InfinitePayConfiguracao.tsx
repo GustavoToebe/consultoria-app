@@ -11,7 +11,7 @@ import {
   validarJurosDoParcelamento, validarRecebimentoOnline,
 } from '../../dominio/financeiro';
 import { colunasDeQuemRecebe } from '../../dominio/colunasDosLembretes';
-import { AVISO_SEM_DINHEIRO, colunasDaInfinitePay, type ResultadoDaSecao } from '../../dominio/recebimento';
+import { AVISO_SEM_DINHEIRO, avisoDosLinksDeInteressados, colunasDaInfinitePay, type ResultadoDaSecao } from '../../dominio/recebimento';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FORMULARIO, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -176,6 +176,12 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoMudarTag, aoSalv
   const erroDosJuros = tentou ? validarJurosDoParcelamento(jurosEscolhidos, temChave) : (doServidor.jurosDoParcelamento ?? null);
   // Sem nada gravado, vazio também é "sem mudança": o rodapé da aba só aparece com o que salvar.
   const mudou = tagNormalizada !== (dados.infiniteTag ?? '') || !!chave.trim() || jurosEscolhidos !== (dados.jurosDoParcelamento ?? 'ALUNO');
+  // As mesmas mudanças que fazem a API cancelar os links (`RecebimentoOnlineService.salvar`).
+  const trocaConta = dados.configurado && tagNormalizada !== dados.infiniteTag;
+  const mudaOLink = trocaConta || (dados.configurado && (jurosEscolhidos !== dados.jurosDoParcelamento || (!dados.apiKeyConfigurada && !!chave.trim())));
+  const avisoAoSalvar = mudaOLink ? avisoDosLinksDeInteressados(dados.linksDeInteressadosAbertos, trocaConta) : null;
+  const avisoAoRemover = avisoDosLinksDeInteressados(dados.linksDeInteressadosAbertos, true);
+  const avisoSemChave = avisoDosLinksDeInteressados(dados.linksDeInteressadosAbertos, false);
   const erroGeral = erro && !pergunta && Object.keys(doServidor).length === 0 ? erro : null;
 
   const descartar = () => {
@@ -264,7 +270,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoMudarTag, aoSalv
 
   const removerTudo = () => concluir(
     () => removerRecebimentoOnline(dados.versao).then(() => {
-      aoMudar({ habilitado: dados.habilitado, configurado: false, infiniteTag: null, apiKeyConfigurada: false, jurosDoParcelamento: null, versao: null });
+      aoMudar({ habilitado: dados.habilitado, configurado: false, infiniteTag: null, apiKeyConfigurada: false, jurosDoParcelamento: null, versao: null, linksDeInteressadosAbertos: 0 });
     }),
     () => avisar('Recebimento online removido.', 'sucesso'),
   );
@@ -328,6 +334,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoMudarTag, aoSalv
           {erroDosJuros ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{erroDosJuros}</Texto> : null}
         </Passo>
       </View>
+      {avisoAoSalvar ? <Texto variante="pequeno" cor={cores.atencao} accessibilityLiveRegion="polite">{avisoAoSalvar}</Texto> : null}
       {erroGeral ? <MensagemErro texto={textoDoErro(erroGeral)} erro={erroGeral} /> : null}
       {/* Remover tudo é raro e destrutivo: fica no fim do cartão, longe do Salvar do rodapé, com confirmação. */}
       {dados.configurado ? (
@@ -339,6 +346,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoMudarTag, aoSalv
         mensagem={`A chave é apagada. Os links voltam a ser gerados sem ela, e então podem ser pagos mais de uma vez e não vencem.${dados.jurosDoParcelamento === 'TREINADOR' ? ' Sem a chave os juros do parcelamento voltam a ser do aluno.' : ''}`}
         rotuloConfirmar="Remover chave" rotuloCancelar="Voltar" perigo carregando={enviando}
         aoConfirmar={removerChave} aoCancelar={() => setPergunta(null)}>
+        {avisoSemChave ? <Texto cor={cores.atencao}>{avisoSemChave}</Texto> : null}
         {/* Remover grava na hora e o formulário nasce de novo com a resposta: o que não foi salvo some junto. */}
         {mudou ? <Texto variante="suave">As alterações ainda não salvas da InfinitePay também serão descartadas.</Texto> : null}
         {erro && pergunta === 'chave' ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
@@ -347,6 +355,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoMudarTag, aoSalv
         mensagem="A InfiniteTag e a chave são apagadas e o aluno deixa de ver o Pagar. Os pagamentos já registrados continuam nas cobranças."
         rotuloConfirmar="Remover recebimento online" rotuloCancelar="Voltar" perigo carregando={enviando}
         aoConfirmar={removerTudo} aoCancelar={() => setPergunta(null)}>
+        {avisoAoRemover ? <Texto cor={cores.atencao}>{avisoAoRemover}</Texto> : null}
         {mudou ? <Texto variante="suave">As alterações ainda não salvas da InfinitePay também serão descartadas.</Texto> : null}
         {erro && pergunta === 'tudo' ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
       </PainelConfirmacao>

@@ -55,6 +55,7 @@ public class AtendimentoService {
     private final DetalheDaInscricao detalhes;
     private final PlanoComercialRepository planos;
     private final PagamentosProperties pagamentos;
+    private final CobrancaOnlineDaInscricao cobrancaOnline;
     private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
     private final ResponsaveisDaInscricao responsaveis;
     private final Auditoria auditoria;
@@ -62,7 +63,7 @@ public class AtendimentoService {
     public AtendimentoService(InscricaoRepository inscricoes, LayoutEnvioRepository layouts,
                               HistoricoDaInscricao historico, DetalheDaInscricao detalhes,
                               PlanoComercialRepository planos, PagamentosProperties pagamentos,
-                              br.com.treinos.api.alunos.AlunosDoEscopo escopo, ResponsaveisDaInscricao responsaveis,
+                              CobrancaOnlineDaInscricao cobrancaOnline, br.com.treinos.api.alunos.AlunosDoEscopo escopo, ResponsaveisDaInscricao responsaveis,
                               Auditoria auditoria) {
         this.responsaveis = responsaveis;
         this.auditoria = auditoria;
@@ -73,6 +74,7 @@ public class AtendimentoService {
         this.detalhes = detalhes;
         this.planos = planos;
         this.pagamentos = pagamentos;
+        this.cobrancaOnline = cobrancaOnline;
     }
 
     // ---- Proposta ----
@@ -91,7 +93,8 @@ public class AtendimentoService {
     /**
      * Grava a proposta (cópia dos termos). Com {@code planoId}, nome, periodicidade e valor de referência vêm do plano do
      * Financeiro (o corpo é ignorado nesses três); plano arquivado, de outra consultoria ou com o Financeiro desligado =
-     * 404. Tudo nulo apaga a proposta. Depois do aceite não muda mais (409 {@code INSCRICAO_JA_ACEITA}).
+     * 404. Mudar o plano ou o valor cancela o link de pagamento aberto. Tudo nulo apaga a proposta. Depois do aceite não
+     * muda mais (409 {@code INSCRICAO_JA_ACEITA}).
      */
     @Transactional
     @Auditar(acao = "INSCRICAO_PROPOSTA_ALTERADA", entidade = "INSCRICAO", resumo = "Alterou a proposta de uma inscrição.")
@@ -111,9 +114,11 @@ public class AtendimentoService {
             periodicidade = Periodicidade.valueOf(plano.getPeriodicidade().name());
             referencia = plano.getValorCentavos();
         }
+        CobrancaOnlineDaInscricao.Termos antes = cobrancaOnline.termos(i);
         i.definirProposta(planoId, nome, r.modalidade(), periodicidade, referencia, r.valorCentavos(),
                 Buscas.opcional(r.condicoes()), quem);
         historico.registrar(i, TipoEvento.PROPOSTA, null, null, resumoDaProposta(i), quem);
+        cobrancaOnline.cancelarSeMudou(i, antes, quem);
         return detalhes.detalhe(inscricoes.saveAndFlush(i));
     }
 
@@ -261,7 +266,10 @@ public class AtendimentoService {
         return new LoteResultado(alteradas);
     }
 
-    /** Uma aceita ou já encerrada recusa o lote inteiro (409), antes de mexer em qualquer uma. */
+    /**
+     * Uma aceita, já encerrada ou paga pelo link recusa o lote inteiro (409), antes de mexer em qualquer uma: a paga se encerra uma a
+     * uma, com a ciência de que o dinheiro não volta. O link aberto é cancelado, como no encerramento simples.
+     */
     @Transactional
     public LoteResultado encerrarEmLote(LoteEncerrarRequest r, UUID quem) {
         if (!SituacaoInscricao.ENCERRADAS_SEM_ALUNO.contains(r.situacao())) {
@@ -273,11 +281,16 @@ public class AtendimentoService {
             throw new ConflictException("Há inscrição já encerrada na seleção. Para mudar, reabra o atendimento.",
                     "INSCRICAO_ENCERRADA");
         }
+        if (lista.stream().anyMatch(i -> i.getPagamento() == PagamentoInscricao.PAGO_ONLINE)) {
+            throw new ConflictException("Há inscrição paga pelo link na seleção, e encerrar não devolve o dinheiro. Tire essa da seleção "
+                    + "e encerre uma a uma.", "PAGAMENTO_ONLINE_RECEBIDO");
+        }
         String detalhe = Buscas.opcional(r.detalhe());
         for (Inscricao i : lista) {
             String de = i.getSituacao().name();
             i.encerrar(r.situacao(), r.motivo(), detalhe, quem);
             historico.encerramento(i, de, r.motivo(), detalhe, quem);
+            cobrancaOnline.cancelarAberto(i, quem);
         }
         auditoria.registrarEvento("INSCRICAO_ENCERRADA_LOTE", "INSCRICAO", null,
                 "Encerrou inscrições em lote: " + lista.size() + ".");
