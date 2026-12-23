@@ -82,13 +82,14 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Últimos 14 dias · 12 treinos concluídos no total')).toBeVisible();
     // Só o concluído aparece (o reaberto não), com o que o aluno informou.
     await expect(page.getByText('Treino curto · ontem')).toBeVisible();
-    await expect(page.getByText('Fiz tudo · 52 min')).toBeVisible();
-    await expect(page.getByText('Comentário fictício do aluno.')).toBeVisible();
+    await expect(page.getByText('Fiz tudo', { exact: true })).toBeVisible();
+    await expect(page.getByText('52 min', { exact: true })).toBeVisible();
+    await expect(page.getByText('“Comentário fictício do aluno.”', { exact: true })).toBeVisible();
     await expect(page.getByText(/Treino curto · 17\/10|anteontem/)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Marcar Treino curto · ontem como visto' }).click();
-    await expect(page.getByRole('button', { name: 'Treino curto · ontem: visto. Tocar desfaz.' })).toBeVisible();
-    await page.getByRole('button', { name: 'Treino curto · ontem: visto. Tocar desfaz.' }).click();
+    await expect(page.getByRole('button', { name: 'Treino curto · ontem. Visto por Treinadora Teste · hoje. Tocar desfaz.' })).toBeVisible();
+    await page.getByRole('button', { name: 'Treino curto · ontem. Visto por Treinadora Teste · hoje. Tocar desfaz.' }).click();
     await expect(page.getByRole('button', { name: 'Marcar Treino curto · ontem como visto' })).toBeVisible();
     expect(api.vistos.map((v) => v.metodo)).toEqual(['PUT', 'DELETE']);
 

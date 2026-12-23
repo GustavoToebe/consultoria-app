@@ -3,6 +3,9 @@ package br.com.treinos.api.sessoesconcluidas;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.atencao.DorNaNota;
+import br.com.treinos.api.auth.Usuario;
+import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
 import br.com.treinos.api.execucao.IndiceVersao;
@@ -12,6 +15,7 @@ import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
 import br.com.treinos.api.notas.NotaDeExercicioRepository;
 import br.com.treinos.api.notas.NotaDeExercicioService;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.RegistroSessaoConcluida;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.SessaoConcluidaLinha;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaDtos.SessoesConcluidasResponse;
@@ -26,11 +30,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Recebe o lote de sessões concluídas no aparelho (a mesma fila das séries e da mobilidade). Cada registro é conferido
@@ -79,10 +85,12 @@ public class SessaoConcluidaService {
     private final SessaoConcluidaVistoRepository vistos;
     private final NotaDeExercicioService notas;
     private final ExecucaoSerieRepository series;
+    private final UsuarioRepository usuarios;
 
     public SessaoConcluidaService(SessaoConcluidaUpsert upsert, SessaoConcluidaRepository registros,
                                   IndicesDeVersao indicesDeVersao, AlunoRepository alunos, SessaoConcluidaVistoRepository vistos,
-                                  NotaDeExercicioService notas, ExecucaoSerieRepository series) {
+                                  NotaDeExercicioService notas, ExecucaoSerieRepository series,
+                                  UsuarioRepository usuarios) {
         this.series = series;
         this.vistos = vistos;
         this.notas = notas;
@@ -90,6 +98,7 @@ public class SessaoConcluidaService {
         this.registros = registros;
         this.indicesDeVersao = indicesDeVersao;
         this.alunos = alunos;
+        this.usuarios = usuarios;
     }
 
     @Transactional
@@ -151,7 +160,7 @@ public class SessaoConcluidaService {
             return Set.of();
         }
         return series.seriesFeitasPorSessao(List.of(alunoId), datas.get(0), datas.get(datas.size() - 1)).stream()
-                .map(s -> new Chave(s.planoVersaoId(), s.sessaoUid(), s.data())).collect(java.util.stream.Collectors.toSet());
+                .map(s -> new Chave(s.planoVersaoId(), s.sessaoUid(), s.data())).collect(Collectors.toSet());
     }
 
     /** Sessões aceitas do próprio aluno (da sessão do app) no período, com o comentário dele. */
@@ -167,7 +176,86 @@ public class SessaoConcluidaService {
     @Transactional(readOnly = true)
     public SessoesConcluidasResponse doAluno(UUID alunoId, LocalDate de, LocalDate ate) {
         exigirAluno(alunoId);
-        return montar(alunoId, de, ate, AcessoAtual.pode("ALUNO_SENSIVEL_LER"));
+        boolean sensivel = AcessoAtual.pode("ALUNO_SENSIVEL_LER");
+        SessoesConcluidasResponse base = montar(alunoId, de, ate, sensivel);
+        return new SessoesConcluidasResponse(base.totalConcluidos(), comAcompanhamento(alunoId, base.sessoes(), sensivel));
+    }
+
+    /** O que só o cartão da ficha usa: quem viu, a dor, as séries e a miniatura. As linhas vêm da mais nova para a mais antiga. */
+    private List<SessaoConcluidaLinha> comAcompanhamento(UUID alunoId, List<SessaoConcluidaLinha> linhas, boolean sensivel) {
+        if (linhas.isEmpty()) {
+            return linhas;
+        }
+        LocalDate de = linhas.getLast().data();
+        LocalDate ate = linhas.getFirst().data();
+        List<UUID> ids = linhas.stream().map(SessaoConcluidaLinha::id).toList();
+        Map<UUID, String> quemViu = nomesDeQuemViu(ids);
+        Map<Chave, Long> feitas = series.seriesFeitasPorSessao(List.of(alunoId), de, ate).stream().collect(Collectors.toMap(
+                s -> new Chave(s.planoVersaoId(), s.sessaoUid(), s.data()), ExecucaoSerieRepository.SeriesFeitas::feitas));
+        Map<UUID, IndiceVersao> versoes = indicesDeVersao.carregar(linhas.stream().map(SessaoConcluidaLinha::planoVersaoId).distinct().toList());
+        Set<NotaDeExercicioRepository.ChaveDaSessao> notaComDor = sensivel ? notas.sessoesComDor(alunoId, de, ate) : Set.of();
+        Map<UUID, SessaoConcluidaDtos.Capa> capas = sensivel ? upsert.capas(TenantContext.get(), alunoId, ids) : Map.of();
+        return linhas.stream().map(l -> {
+            IndiceVersao indice = versoes.get(l.planoVersaoId());
+            return l.comAcompanhamento(quemViu.get(l.id()),
+                    sensivel ? DorNaNota.menciona(l.comentario()) : null,
+                    sensivel ? notaComDor.contains(new NotaDeExercicioRepository.ChaveDaSessao(l.planoVersaoId(), l.sessaoUid(), l.data())) : null,
+                    feitas.getOrDefault(new Chave(l.planoVersaoId(), l.sessaoUid(), l.data()), 0L),
+                    indice == null ? null : indice.seriesDaSessao(l.sessaoUid()), capas.get(l.id()));
+        }).toList();
+    }
+
+    /** Por sessão, o nome de quem marcou "Visto"; quem saiu da equipe fica sem nome. */
+    private Map<UUID, String> nomesDeQuemViu(List<UUID> sessaoIds) {
+        List<SessaoConcluidaVisto> marcas = vistos.findBySessaoConcluidaIdIn(sessaoIds);
+        if (marcas.isEmpty()) {
+            return Map.of();
+        }
+        UUID consultoriaId = TenantContext.get();
+        // Usuario não tem @TenantId (login global): a consultoria é conferida aqui.
+        Map<UUID, String> nomes = usuarios.findAllById(marcas.stream().map(SessaoConcluidaVisto::getUsuarioId).distinct().toList()).stream()
+                .filter(u -> u.isAtivo() && u.getConsultoriaId().equals(consultoriaId))
+                .collect(Collectors.toMap(Usuario::getId, Usuario::getNome));
+        return marcas.stream().filter(v -> nomes.containsKey(v.getUsuarioId()))
+                .collect(Collectors.toMap(SessaoConcluidaVisto::getSessaoConcluidaId, v -> nomes.get(v.getUsuarioId())));
+    }
+
+    /**
+     * "Marcar todos como vistos". O treino em que o aluno fala de dor (no comentário ou na nota) nunca é marcado por aqui, mesmo
+     * que o id venha no pedido. Id de outro aluno ou consultoria = 404 e reaberto = 409, como no "Visto" de um, sem marcar nada.
+     */
+    @Transactional
+    public SessaoConcluidaDtos.VistosEmLote marcarVistos(UUID alunoId, List<UUID> ids, UUID usuarioId) {
+        exigirAluno(alunoId);
+        Set<UUID> pedidos = new LinkedHashSet<>(ids);
+        Map<UUID, SessaoConcluida> porId = registros.travarTodas(pedidos).stream()
+                .filter(s -> s.getAlunoId().equals(alunoId) && ACEITO.equals(s.getSituacao()))
+                .collect(Collectors.toMap(SessaoConcluida::getId, s -> s));
+        if (porId.size() != pedidos.size()) {
+            throw new NaoEncontradoException("Treino concluído não encontrado.");
+        }
+        if (porId.values().stream().anyMatch(s -> !s.isConcluida())) {
+            throw new ConflictException("Este treino foi reaberto pelo aluno.", "TREINO_NAO_CONCLUIDO");
+        }
+        Set<UUID> jaVistos = vistos.findBySessaoConcluidaIdIn(pedidos).stream()
+                .map(SessaoConcluidaVisto::getSessaoConcluidaId).collect(Collectors.toSet());
+        List<SessaoConcluida> paraVer = pedidos.stream().filter(id -> !jaVistos.contains(id)).map(porId::get).toList();
+        Set<NotaDeExercicioRepository.ChaveDaSessao> notaComDor = paraVer.isEmpty() ? Set.of() : notas.sessoesComDor(alunoId,
+                paraVer.stream().map(SessaoConcluida::getData).min(LocalDate::compareTo).orElseThrow(),
+                paraVer.stream().map(SessaoConcluida::getData).max(LocalDate::compareTo).orElseThrow());
+        Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        List<UUID> marcadas = new ArrayList<>();
+        List<UUID> mantidas = new ArrayList<>();
+        for (SessaoConcluida s : paraVer) {
+            if (DorNaNota.menciona(s.getComentario()) || notaComDor.contains(
+                    new NotaDeExercicioRepository.ChaveDaSessao(s.getPlanoVersaoId(), s.getSessaoUid(), s.getData()))) {
+                mantidas.add(s.getId());
+            } else {
+                vistos.save(new SessaoConcluidaVisto(s.getId(), alunoId, usuarioId, agora));
+                marcadas.add(s.getId());
+            }
+        }
+        return new SessaoConcluidaDtos.VistosEmLote(agora, marcadas, mantidas);
     }
 
     /**
@@ -225,7 +313,8 @@ public class SessaoConcluidaService {
                         sensivel && r.getEsforco() != null ? r.getEsforco().intValue() : null,
                         sensivel ? r.getComentario() : null,
                         comNota.contains(new NotaDeExercicioRepository.ChaveDaSessao(r.getPlanoVersaoId(), r.getSessaoUid(), r.getData())),
-                        midias.getOrDefault(r.getId(), 0), vistoEm.get(r.getId()), !sensivel, r.isSoGuia()))
+                        midias.getOrDefault(r.getId(), 0), vistoEm.get(r.getId()), !sensivel, r.isSoGuia(),
+                        null, null, null, null, null, null))
                 .toList();
     }
 
