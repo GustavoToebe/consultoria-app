@@ -30,6 +30,7 @@ class LeituraUnicaComIaTest {
     private HttpServer servidor;
     private volatile String resposta;
     private LeitorDoPlano leitor;
+    private final CreditosDaLeitura creditos = mock(CreditosDaLeitura.class);
 
     @BeforeEach
     void subir() throws IOException {
@@ -50,7 +51,7 @@ class LeituraUnicaComIaTest {
         InterpretadorClaude claude = new InterpretadorClaude(config, json);
         claude.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/v1/messages");
         leitor = new LeitorDoPlano(mock(ImportacaoAssistidaService.class), new RoteadorInterpretadorIa(config,
-                new InterpretadorGemini(config, json), claude, new InterpretadorPorRegras()), mock(ReceitaService.class));
+                new InterpretadorGemini(config, json), claude, new InterpretadorPorRegras(), creditos), mock(ReceitaService.class));
     }
 
     @AfterEach
@@ -108,5 +109,18 @@ class LeituraUnicaComIaTest {
         assertThat(lida.lidoComIa()).isTrue();
         assertThat(lida.mobilidade().secoes().getFirst().itens().getFirst().nome()).isEqualTo("Gato-camelo");
         assertThat(enviado().path("messages").toString()).contains("https://vimeo.com/76979871").doesNotContain("98888-7777");
+    }
+
+    @Test
+    void semCreditosNadaVaiAoProvedorEVoltaOTextoParaOLeitorDoApp() throws IOException {
+        org.mockito.Mockito.when(creditos.reservar())
+                .thenThrow(new br.com.plataforma.comum.web.ConflictException("Sem saldo.", CreditosDaLeitura.SEM_SALDO));
+
+        PropostaDoPlano lida = ler(Alvo.TREINO, "supino 3x8");
+
+        assertThat(lida.lidoComIa()).isFalse();
+        assertThat(lida.aviso()).isEqualTo(CreditosDaLeitura.SEM_SALDO);
+        assertThat(lida.texto()).isEqualTo("supino 3x8");
+        assertThat(recebido.get()).isNull();
     }
 }
