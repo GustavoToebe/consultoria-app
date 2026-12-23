@@ -129,6 +129,17 @@ class PushUnitarioTest {
         assertThat(TipoDePush.corpoDeVariasNotas(7)).isEqualTo("7 alunos escreveram notas no treino");
     }
 
+    @Test
+    void lembreteDiarioEhGenericoDoNomeAoCodigo() {
+        TipoDePush t = TipoDePush.LEMBRETE_DIARIO;
+        assertThat(t.titulo()).isEqualTo("Lembrete diário");
+        assertThat(t.corpo()).isEqualTo("Lembrete: registre seu dia no app");
+        assertThat(t.codigoNoApp()).isEqualTo("registro");
+        assertThat(t.paraMembro()).isFalse();
+        assertThat((t.name() + " " + t.titulo() + " " + t.corpo() + " " + t.codigoNoApp()).toLowerCase(java.util.Locale.ROOT))
+                .doesNotContain("ciclo", "menstr", "saude", "saúde", "sintoma", "fluxo", "colica", "cólica", "período");
+    }
+
     /** Item 4 do Gustavo (ciclo): nenhum push fala de ciclo menstrual, nem o título, nem o corpo, nem o de atenção com nome. */
     @Test
     void nenhumTextoDePushFalaDeCiclo() {

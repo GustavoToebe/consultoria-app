@@ -1,8 +1,10 @@
 package br.com.treinos.api.push;
 
+import br.com.treinos.api.web.Fuso;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -186,6 +188,42 @@ class PushRepositorio {
         Integer n = jdbc.queryForObject("select count(*) from usuario u join aluno a on a.consultoria_id = u.consultoria_id "
                 + "and a.usuario_id = u.id where u.consultoria_id = ? and u.id = ? and u.ativo and a.ativo "
                 + "and a.anonimizado_em is null", Integer.class, consultoriaId, usuarioId);
+        return n != null && n > 0;
+    }
+
+    // ---- lembrete diário (V320) ----
+
+    /**
+     * Quem ainda deve receber o lembrete em {@code data} (parâmetros: consultoria e data): aluna ativa, com acesso e conta ativos,
+     * que ligou o lembrete, tem o acompanhamento ativo e não registrou o dia. Vale para enfileirar e para reconferir no envio.
+     */
+    private static final String QUEM_LEMBRAR = "from aluno a join usuario u on u.consultoria_id = a.consultoria_id "
+            + "and u.id = a.usuario_id where a.consultoria_id = ? and a.ativo and a.anonimizado_em is null "
+            + "and a.acesso_desativado_em is null and a.sexo = 'FEMININO' and a.ciclo_ativado_em is not null "
+            + "and u.ativo and u.push_lembrete_diario and not exists (select 1 from ciclo_dia d "
+            + "where d.consultoria_id = a.consultoria_id and d.aluno_id = a.id and d.data = ?) ";
+
+    /**
+     * Um envio por aluna e por dia de Brasília, devolvendo quantos entraram. A trava por consultoria põe em fila duas rodadas ao
+     * mesmo tempo (instâncias sobrepostas no deploy): a segunda já vê o que a primeira gravou. O índice do PENDENTE não basta, porque
+     * o job passa a linha a ENVIADO em segundos. Exige transação aberta.
+     */
+    int enfileirarLembretes(UUID consultoriaId, LocalDate hoje) {
+        jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> null, "lembrete-diario:" + consultoriaId);
+        return jdbc.update("insert into push_envio (id, consultoria_id, usuario_id, tipo) "
+                + "select gen_random_uuid(), a.consultoria_id, a.usuario_id, 'LEMBRETE_DIARIO' " + QUEM_LEMBRAR
+                + "and exists (select 1 from push_token t where t.consultoria_id = a.consultoria_id and t.usuario_id = a.usuario_id) "
+                + "and not exists (select 1 from push_envio p where p.consultoria_id = a.consultoria_id "
+                + "and p.usuario_id = a.usuario_id and p.tipo = 'LEMBRETE_DIARIO' and p.criado_em >= ? and p.criado_em < ?) "
+                + "on conflict (consultoria_id, usuario_id, tipo, referencia) where situacao = 'PENDENTE' and reservado_por is null do nothing",
+                consultoriaId, hoje, hoje.atStartOfDay(Fuso.BRASILIA).toOffsetDateTime(),
+                hoje.plusDays(1).atStartOfDay(Fuso.BRASILIA).toOffsetDateTime());
+    }
+
+    /** Na hora do envio: ela não registrou o dia, não desligou o lembrete nem o acompanhamento depois de entrar na fila? */
+    boolean lembreteAindaVale(UUID consultoriaId, UUID usuarioId, LocalDate hoje) {
+        Integer n = jdbc.queryForObject("select count(*) " + QUEM_LEMBRAR + "and a.usuario_id = ?", Integer.class,
+                consultoriaId, hoje, usuarioId);
         return n != null && n > 0;
     }
 

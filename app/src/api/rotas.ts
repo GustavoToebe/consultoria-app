@@ -250,6 +250,7 @@ import type {
   TipoPlano,
   TipoReceita,
   VersaoDetalhe,
+  PreferenciaDoLembrete,
   PreferenciasDePush,
   ReengajamentoConfiguracao,
   RegrasDeAtencaoResposta,
@@ -1105,6 +1106,13 @@ export const removerPushToken = (token?: string) =>
       ? { metodo: "DELETE", corpo: { token }, semRepetir: true }
       : { metodo: "DELETE", semRepetir: true },
   );
+export const obterPreferenciaDoLembrete = () =>
+  requisicao<PreferenciaDoLembrete>("/aluno/preferencias-de-push");
+export const salvarPreferenciaDoLembrete = (lembreteDiario: boolean) =>
+  requisicao<PreferenciaDoLembrete>("/aluno/preferencias-de-push", {
+    metodo: "PUT",
+    corpo: { lembreteDiario },
+  });
 
 /**
  * "Excluir minha conta" do aluno: 204 e a sessão deixa de valer no servidor (a do aparelho sai pelo `encerrarLocal`).
