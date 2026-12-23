@@ -184,7 +184,8 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         ObjectNode r = Dados.objeto();
         r.put("pendentes", pendentes.size()).put("atrasados", pendentes.stream().filter(RetornoPendente::atrasado).count());
         lista(r, "retornos", pendentes, ITENS, (p, o) -> {
-            o.put("interessado", Dados.neutro(p.inscricaoNome())).put("data", String.valueOf(p.data()))
+            ctx.citar(p.inscricaoId()); // vira aluno e é anonimizado: a conversa com o nome sai pela inscrição
+            o.put("interessado",Dados.neutro(p.inscricaoNome())).put("data", String.valueOf(p.data()))
                     .put("situacao", p.situacao().name()).put("atrasado", p.atrasado());
             if (p.responsavelNome() != null) o.put("responsavel", Dados.neutro(p.responsavelNome()));
         });
@@ -307,7 +308,7 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         LocalDate de = hoje.minusDays(DIAS_DO_ALUNO - 1L);
         List<SessaoConcluidaLinha> feitos = sessoes.doAluno(alunoId, de, hoje).sessoes().stream()
-                .filter(SessaoConcluidaLinha::concluida).toList();
+                .filter(s -> s.concluida() && !s.soGuia()).toList();
         r.put("de", de.toString()).put("ate", hoje.toString()).put("treinos", feitos.size());
         lista(r, "sessoes", feitos, ITENS, (s, o) -> {
             o.put("data", String.valueOf(s.data()));

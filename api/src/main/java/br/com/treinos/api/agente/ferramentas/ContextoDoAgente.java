@@ -89,6 +89,7 @@ public final class ContextoDoAgente {
         return List.copyOf(publicacoes.values());
     }
 
+    /** Id de quem teve o nome levado à conversa: o aluno ou, para interessado, a inscrição (a anonimização procura os dois). */
     public void citar(UUID alunoId) {
         alunosCitados.add(alunoId);
     }

@@ -54,7 +54,7 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
     // ---- apoio ----
 
     /** O que o provedor recebeu: se a ferramenta foi oferecida e o resultado dela. */
-    private record Uso(boolean ofertada, boolean erro, String texto, JsonNode dados) {
+    private record Uso(boolean ofertada, boolean erro, String texto, JsonNode dados, String conversa) {
     }
 
     private Uso usar(JsonNode login, String ferramenta, Object... entrada) throws Exception {
@@ -74,7 +74,7 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
         api.post("/agente/conversas/" + conversa + "/mensagens", login, Map.of("texto", "Consulta fictícia"), 200);
         String texto = resultado.get().path("content").asString();
         return new Uso(ofertadas.get().contains("\"" + ferramenta + "\""), resultado.get().path("is_error").asBoolean(), texto,
-                json.readTree(texto.replace("<dados_do_sistema>", "").replace("</dados_do_sistema>", "")));
+                json.readTree(texto.replace("<dados_do_sistema>", "").replace("</dados_do_sistema>", "")), conversa);
     }
 
     private Uso feliz(JsonNode login, String ferramenta, Object... entrada) throws Exception {
@@ -166,20 +166,49 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
         assertThat(feliz(api.novoTreinador(), "ver_desafios").dados().path("total").asInt()).isZero();
     }
 
-    @Test
-    void retornosDeInteressadosSemContato() throws Exception {
-        JsonNode config = api.get("/inscricoes/configuracao", admin, 200);
+    /** Inscrição pública aberta e uma interessada com retorno vencido; devolve o item da fila (id e versao). */
+    private JsonNode interessadaComRetorno(JsonNode login) throws Exception {
+        JsonNode config = api.get("/inscricoes/configuracao", login, 200);
         Map<String, Object> abrir = new HashMap<>();
         abrir.put("aberta", true);
         abrir.put("responsavelId", null);
         abrir.put("texto", null);
         abrir.put("versao", config.path("versao").isNull() ? null : config.path("versao").asLong());
-        String codigo = api.put("/inscricoes/configuracao", admin, abrir, 200).path("codigo").asString();
+        String codigo = api.put("/inscricoes/configuracao", login, abrir, 200).path("codigo").asString();
         api.post("/publico/inscricoes/" + codigo, null, Map.of("nome", "Interessada Fictícia", "whatsapp", TELEFONE,
-                "email", "interessada@exemplo.invalid"), 202);
-        String inscricao = api.get("/inscricoes?situacao=TODAS", admin, 200).path("itens").get(0).path("id").asString();
-        api.post("/inscricoes/" + inscricao + "/retornos", admin, Map.of("descricao", SEGREDO, "data", hoje.minusDays(1).toString(),
-                "responsavelId", usuarioId(admin)), 200);
+                "email", ApiDeTeste.emailUnico("interessada")), 202);
+        JsonNode item = api.get("/inscricoes?situacao=TODAS", login, 200).path("itens").get(0);
+        api.post("/inscricoes/" + item.path("id").asString() + "/retornos", login, Map.of("descricao", SEGREDO,
+                "data", hoje.minusDays(1).toString(), "responsavelId", usuarioId(login)), 200);
+        return item;
+    }
+
+    @Test
+    void anonimizarQuemEraInteressadoApagaAConversaSoDaConsultoriaDele() throws Exception {
+        JsonNode item = interessadaComRetorno(admin);
+        String inscricao = item.path("id").asString();
+        String conversa = feliz(admin, "ver_retornos_de_interessados").conversa();
+        assertThat(citado(UUID.fromString(inscricao))).isTrue();
+
+        JsonNode outro = api.novoTreinador();
+        interessadaComRetorno(outro);
+        String alheia = feliz(outro, "ver_retornos_de_interessados").conversa();
+        // isolamento: mesmo com o id gravado na conversa de outra consultoria, a anonimização não a alcança
+        jdbc.update("update agente_mensagem set alunos_citados = ?::jsonb where conversa_id = ?::uuid and alunos_citados is not null",
+                "[\"" + inscricao + "\"]", alheia);
+
+        String aluno = api.post("/inscricoes/" + inscricao + "/aceitar", admin,
+                Map.of("convidar", false, "versao", item.path("versao").asLong(), "semCobranca", true), 200).path("alunoId").asString();
+        api.patch("/alunos/" + aluno + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + aluno + "/anonimizar", admin, Map.of("nomeConfirmado", "Interessada Fictícia"), 200);
+
+        api.get("/agente/conversas/" + conversa, admin, 404);
+        api.get("/agente/conversas/" + alheia, outro, 200);
+    }
+
+    @Test
+    void retornosDeInteressadosSemContato() throws Exception {
+        interessadaComRetorno(admin);
 
         Uso r = feliz(admin, "ver_retornos_de_interessados");
         assertThat(r.dados().path("atrasados").asInt()).isEqualTo(1);
@@ -307,12 +336,17 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
                 + "comentario,alterado_no_aparelho_em,criado_em,atualizado_em) select ?, consultoria_id, id, ?::uuid, ?, ?, true, "
                 + "'COMPLETA', ?, now(), now(), now() from aluno where id = ?", UUID.randomUUID(), versao, UUID.randomUUID(), hoje,
                 SEGREDO, ana.id());
+        // só de guia, sem série: não conta em nenhum dos dois
+        jdbc.update("insert into sessao_concluida(id,consultoria_id,aluno_id,plano_versao_id,sessao_uid,data,concluida,so_guia,"
+                + "resultado,alterado_no_aparelho_em,criado_em,atualizado_em) select ?, consultoria_id, id, ?::uuid, ?, ?, true, true, "
+                + "'COMPLETA', now(), now(), now() from aluno where id = ?", UUID.randomUUID(), versao, UUID.randomUUID(), hoje, ana.id());
 
         Uso geral = feliz(admin, "ver_treinos_concluidos");
         assertThat(geral.dados().path("treinos").asInt()).isEqualTo(1);
         assertThat(geral.dados().path("alunos").get(0).path("aluno").asString()).isEqualTo("Ana Fictícia Treino");
         assertThat(citado(ana.id())).isTrue();
         Uso dela = feliz(admin, "ver_treinos_concluidos", "alunoId", ana.id().toString());
+        assertThat(dela.dados().path("treinos").asInt()).isEqualTo(1);
         assertThat(dela.dados().path("sessoes").get(0).path("resultado").asString()).isEqualTo("COMPLETA");
 
         semPermissao("ver_treinos_concluidos");
