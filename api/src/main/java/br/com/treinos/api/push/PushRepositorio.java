@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -216,15 +217,23 @@ class PushRepositorio {
                 + "and not exists (select 1 from push_envio p where p.consultoria_id = a.consultoria_id "
                 + "and p.usuario_id = a.usuario_id and p.tipo = 'LEMBRETE_DIARIO' and p.criado_em >= ? and p.criado_em < ?) "
                 + "on conflict (consultoria_id, usuario_id, tipo, referencia) where situacao = 'PENDENTE' and reservado_por is null do nothing",
-                consultoriaId, hoje, hoje.atStartOfDay(Fuso.BRASILIA).toOffsetDateTime(),
-                hoje.plusDays(1).atStartOfDay(Fuso.BRASILIA).toOffsetDateTime());
+                consultoriaId, hoje, inicioDoDia(hoje), inicioDoDia(hoje.plusDays(1)));
     }
 
-    /** Na hora do envio: ela não registrou o dia, não desligou o lembrete nem o acompanhamento depois de entrar na fila? */
-    boolean lembreteAindaVale(UUID consultoriaId, UUID usuarioId, LocalDate hoje) {
-        Integer n = jdbc.queryForObject("select count(*) " + QUEM_LEMBRAR + "and a.usuario_id = ?", Integer.class,
-                consultoriaId, hoje, usuarioId);
+    /**
+     * Na hora do envio: o envio é de {@code hoje} (o lembrete de um dia só vale nele; a fila atrasada não passa da meia-noite
+     * de Brasília) e ela não registrou o dia, não desligou o lembrete nem o acompanhamento depois de entrar na fila?
+     */
+    boolean lembreteAindaVale(UUID consultoriaId, UUID usuarioId, UUID envioId, LocalDate hoje) {
+        Integer n = jdbc.queryForObject("select count(*) " + QUEM_LEMBRAR + "and a.usuario_id = ? and exists (select 1 "
+                + "from push_envio p where p.consultoria_id = a.consultoria_id and p.id = ? and p.criado_em >= ? "
+                + "and p.criado_em < ?)", Integer.class, consultoriaId, hoje, usuarioId, envioId, inicioDoDia(hoje),
+                inicioDoDia(hoje.plusDays(1)));
         return n != null && n > 0;
+    }
+
+    private static OffsetDateTime inicioDoDia(LocalDate dia) {
+        return dia.atStartOfDay(Fuso.BRASILIA).toOffsetDateTime();
     }
 
     List<String> tokens(UUID consultoriaId, UUID usuarioId) {

@@ -201,12 +201,12 @@ function salvarPerfil(perfil: Perfil): Promise<void> {
   return AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(perfil)).catch(() => undefined);
 }
 
-/** Id do aluno de um perfil salvo (texto do AsyncStorage); nulo se não há, está ilegível ou não é de aluno. */
-function alunoDoPerfilSalvo(salvo: string | null): string | null {
+/** Id e papel de um perfil salvo (texto do AsyncStorage); nulo se não há ou está ilegível. */
+function donoDoPerfilSalvo(salvo: string | null): Pick<UsuarioResumo, 'id' | 'papel'> | null {
   if (!salvo) return null;
   try {
     const { usuario } = JSON.parse(salvo) as Partial<Perfil>;
-    return usuario?.papel === 'ALUNO' && usuario.id ? usuario.id : null;
+    return usuario?.id ? usuario : null;
   } catch {
     return null;
   }
@@ -377,12 +377,14 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (sessao) {
           await abrir(sessao);
         } else {
-          // O servidor recusou a sessão guardada (ou ela já não existia). Com um perfil de aluno salvo, é sessão
-          // derrubada na ausência: apaga o que é dado sensível e guarda só a fila de registros não enviados.
+          // O servidor recusou a sessão guardada (ou ela já não existia). Com um perfil salvo, é sessão derrubada na
+          // ausência: do aluno, apaga o que é dado sensível e guarda só a fila de registros não enviados; do treinador,
+          // cancela os lembretes de compromisso agendados no aparelho.
           const salvo = await AsyncStorage.getItem(CHAVE_PERFIL).catch(() => null);
           await AsyncStorage.removeItem(CHAVE_PERFIL).catch(() => undefined);
-          const aluno = alunoDoPerfilSalvo(salvo);
-          if (aluno) await limparDadosDoAluno(aluno, 'recusada').catch(() => undefined);
+          const dono = donoDoPerfilSalvo(salvo);
+          if (dono?.papel === 'ALUNO') await limparDadosDoAluno(dono.id, 'recusada').catch(() => undefined);
+          else if (dono?.papel === 'TREINADOR') await encerrarLembretesDeCompromisso(dono.id).catch(() => undefined);
           if (!ativo) return;
           setSituacao('anonimo');
         }

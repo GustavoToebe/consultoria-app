@@ -341,13 +341,16 @@ class AvisoDePagamentoRepositorio {
     /**
      * O slug do aviso é o do link do pagador: sai junto com o da cobrança quando o aluno é anonimizado. As cobranças do
      * aluno são achadas pelo {@code order_nsu} (o id delas), que o aviso guarda mesmo sem ligação; a que nasceu de um link
-     * pré-aceite, pela transação que a pagou.
+     * pré-aceite, pela transação que a pagou. O aviso do link pré-aceite que não virou cobrança (cancelado e pago mesmo
+     * assim) só se liga ao aluno pela inscrição: chamar antes de ela ser apagada, que leva os links em cascata.
      */
     void limparSlugsDoAluno(UUID consultoriaId, UUID alunoId) {
         jdbc.update("update aviso_de_pagamento set slug = null where consultoria_id = ? and slug is not null "
                 + "and (referencia in (select id::text from cobranca_aluno where consultoria_id = ? and aluno_id = ?) "
                 + "or (provedor, transacao) in (select provedor, id_externo from cobranca_aluno where consultoria_id = ? "
-                + "and aluno_id = ?))",
-                consultoriaId, consultoriaId, alunoId, consultoriaId, alunoId);
+                + "and aluno_id = ?) "
+                + "or referencia in (select p.id::text from inscricao i join inscricao_cobranca p "
+                + "on p.consultoria_id = i.consultoria_id and p.inscricao_id = i.id where i.consultoria_id = ? and i.aluno_id = ?))",
+                consultoriaId, consultoriaId, alunoId, consultoriaId, alunoId, consultoriaId, alunoId);
     }
 }

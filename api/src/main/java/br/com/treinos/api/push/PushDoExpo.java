@@ -300,9 +300,9 @@ public class PushDoExpo {
         if (!fila.elegivel(envio.consultoriaId(), envio.usuarioId())) {
             return PushService.Membro.INATIVO;
         }
-        // O lembrete é reconferido aqui: registrou o dia ou desligou depois da fila = só cancela, os tokens ficam.
+        // O lembrete é reconferido aqui: o dia virou, registrou o dia ou desligou depois da fila = só cancela, os tokens ficam.
         return envio.tipo() == TipoDePush.LEMBRETE_DIARIO
-                && !fila.lembreteAindaVale(envio.consultoriaId(), envio.usuarioId(), LocalDate.now(Fuso.BRASILIA))
+                && !fila.lembreteAindaVale(envio.consultoriaId(), envio.usuarioId(), envio.id(), LocalDate.now(Fuso.BRASILIA))
                 ? PushService.Membro.NAO_RECEBE : PushService.Membro.RECEBE;
     }
 
