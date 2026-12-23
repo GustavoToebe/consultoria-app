@@ -1,10 +1,13 @@
 package br.com.treinos.api.agente;
 
+import br.com.treinos.api.agente.AgenteDtos.AcaoProposta;
 import br.com.treinos.api.agente.AgenteDtos.Alteracao;
 import br.com.treinos.api.agente.AgenteDtos.ConversaDetalhe;
+import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
 import br.com.treinos.api.agente.AgenteDtos.Creditos;
 import br.com.treinos.api.agente.AgenteDtos.MensagemDaConversa;
 import br.com.treinos.api.agente.AgenteDtos.PreferenciaGuardada;
+import br.com.treinos.api.agente.AgenteDtos.Publicacao;
 import br.com.treinos.api.agente.AgenteDtos.RespostaDoAgente;
 import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import br.com.treinos.api.agente.ferramentas.CatalogoDeFerramentas;
@@ -12,10 +15,12 @@ import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
+import br.com.treinos.api.auditoria.ViaAssistente;
 import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Fuso;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -27,8 +32,11 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -43,6 +51,7 @@ import java.util.stream.Collectors;
 public class AgenteService {
 
     private static final Logger LOG = LoggerFactory.getLogger(AgenteService.class);
+    private static final DateTimeFormatter HOJE = DateTimeFormatter.ofPattern("EEEE, dd/MM/yyyy", Locale.forLanguageTag("pt-BR"));
     static final String TEXTO_DA_FALHA = "Não consegui concluir agora. Confira o que já foi alterado e tente de novo em instantes.";
     static final String TEXTO_DA_RECUSA = "Não posso ajudar com esse pedido.";
     /** Ferramentas por rodada: o resto recebe erro (todo tool_use precisa de um resultado) sem ser executado. */
@@ -56,14 +65,15 @@ public class AgenteService {
     private final ConversasDoAgente conversas;
     private final MemoriaDoAgente memoria;
     private final RascunhosDoAgente rascunhos;
+    private final PropostasDoAgente propostas;
     private final LimiteTentativas limite;
     private final AlunoService alunos;
     private final AlunosDoEscopo escopo;
     private final JsonMapper json;
 
     public AgenteService(AgenteProperties propriedades, ProvedorDoAgente provedor, CreditosDoAgente creditos, CatalogoDeFerramentas catalogo,
-                         ConversasDoAgente conversas, MemoriaDoAgente memoria, RascunhosDoAgente rascunhos, LimiteTentativas limite,
-                         AlunoService alunos, AlunosDoEscopo escopo, JsonMapper json) {
+                         ConversasDoAgente conversas, MemoriaDoAgente memoria, RascunhosDoAgente rascunhos,
+                         PropostasDoAgente propostas, LimiteTentativas limite, AlunoService alunos, AlunosDoEscopo escopo, JsonMapper json) {
         this.propriedades = propriedades;
         this.provedor = provedor;
         this.creditos = creditos;
@@ -71,6 +81,7 @@ public class AgenteService {
         this.conversas = conversas;
         this.memoria = memoria;
         this.rascunhos = rascunhos;
+        this.propostas = propostas;
         this.limite = limite;
         this.alunos = alunos;
         this.escopo = escopo;
@@ -83,6 +94,12 @@ public class AgenteService {
         return conversas.criar(eu.usuarioId(), alunoContextoId).getId();
     }
 
+    /** Só as da própria pessoa. A sessão de suporte usa um usuário técnico de vários operadores: não lista nada. */
+    public List<ConversaResumo> conversas() {
+        UsuarioAutenticado eu = AgenteSessao.usuario();
+        return eu.suporte() ? List.of() : conversas.doUsuario(eu.usuarioId());
+    }
+
     public CreditosDoAgente.Saldo saldo() {
         return creditos.saldo();
     }
@@ -90,7 +107,12 @@ public class AgenteService {
     /** Desfaz uma alteração do assistente (só de conversa do próprio usuário); 409 {@code CONFLITO_EDICAO} se o plano mudou depois. */
     public Alteracao desfazer(UUID alteracaoId) {
         conversas.alteracaoDoUsuario(alteracaoId, AgenteSessao.usuario().usuarioId());
-        return alteracao(rascunhos.desfazer(alteracaoId));
+        ViaAssistente.marcar(memoria.identidade().nome(), null);
+        try {
+            return alteracao(rascunhos.desfazer(alteracaoId));
+        } finally {
+            ViaAssistente.limpar();
+        }
     }
 
     public ConversaDetalhe conversa(UUID conversaId) {
@@ -99,9 +121,11 @@ public class AgenteService {
         List<AgenteMensagem> ms = conversas.mensagens(conversaId, eu.usuarioId());
         Map<UUID, List<Alteracao>> porMensagem = conversas.alteracoesDe(ms.stream().map(AgenteMensagem::getId).toList()).stream()
                 .collect(Collectors.groupingBy(AgenteAlteracao::getMensagemId, Collectors.mapping(this::alteracao, Collectors.toList())));
+        Map<UUID, List<AcaoProposta>> acoes = propostas.dasMensagens(ms.stream().map(AgenteMensagem::getId).toList());
         return new ConversaDetalhe(c.getId(), c.getAlunoContextoId(), ms.stream()
                 .map(m -> new MensagemDaConversa(m.getId(), m.getPapel(), m.getTexto(), m.getCriadoEm(),
-                        porMensagem.getOrDefault(m.getId(), List.of()))).toList());
+                        porMensagem.getOrDefault(m.getId(), List.of()), publicacoes(conversas.publicacoes(m)),
+                        acoes.getOrDefault(m.getId(), List.of()))).toList());
     }
 
     public RespostaDoAgente enviar(UUID conversaId, String texto, UUID alunoContextoId) {
@@ -126,13 +150,18 @@ public class AgenteService {
             creditos.devolver(reserva);
             throw e;
         }
-        ContextoDoAgente ctx = new ContextoDoAgente(turno.mensagemDoAssistenteId(), alunoEmFoco, texto);
+        String textoAnterior = turno.historico().stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
+                .reduce((a, b) -> b).map(AgenteMensagem::getTexto).orElse("");
+        ContextoDoAgente ctx = new ContextoDoAgente(turno.mensagemDoAssistenteId(), alunoEmFoco, texto, textoAnterior);
         UsoDoProvedor uso = UsoDoProvedor.ZERO;
         String resposta = null;
         boolean falhou = false;
         try {
+            // tudo que as ferramentas gravarem sai na auditoria com o nome do assistente, a pedido de quem escreveu
+            ViaAssistente.marcar(memoria.identidade().nome(), null);
             ArrayNode mensagens = mensagensIniciais(turno, texto, alunoEmFoco);
-            String sistemaDaConsultoria = memoria.textoDoSistema();
+            // sem o dia de hoje, "passa para dia 20" não vira data
+            String sistemaDaConsultoria = memoria.textoDoSistema() + "\n\nHoje é " + HOJE.format(LocalDate.now(Fuso.BRASILIA)) + ".";
             long limiteDeTempo = System.nanoTime() + propriedades.getTempoLimiteSegundos() * 1_000_000_000L;
             for (int rodada = 0; rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
                 if (System.nanoTime() > limiteDeTempo) {
@@ -163,14 +192,17 @@ public class AgenteService {
         } catch (RuntimeException e) {
             LOG.warn("Falha no laço do assistente: {}", e.getClass().getSimpleName()); // só a classe: a mensagem pode ter dado
             falhou = true;
+        } finally {
+            ViaAssistente.limpar();
         }
 
-        boolean mudouAlgo = !conversas.alteracoesDaMensagem(turno.mensagemDoAssistenteId()).isEmpty();
+        boolean mudouAlgo = !ctx.etapas().isEmpty() || !ctx.publicacoes().isEmpty() || ctx.propostaId() != null
+                || !conversas.alteracoesDaMensagem(turno.mensagemDoAssistenteId()).isEmpty();
         if (falhou) {
             // sem nenhuma rodada concluída o provedor não consumiu nada: devolve tudo. Com rodadas já consumidas (a falha veio depois,
             // por tempo ou rede), cobra só o que elas custaram: o provedor já nos cobrou por elas.
             long cobrado = UsoDoProvedor.ZERO.equals(uso) ? devolvendo(reserva) : creditos.liquidar(reserva, CustoDoAgente.creditos(uso, propriedades));
-            conversas.concluirTurno(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, (int) cobrado);
+            conversas.concluirTurno(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, (int) cobrado, ctx);
             if (!mudouAlgo) {
                 throw new AgenteProvedorIndisponivelException();
             }
@@ -178,7 +210,7 @@ public class AgenteService {
         }
         long cobrado = creditos.liquidar(reserva, CustoDoAgente.creditos(uso, propriedades));
         String texto2 = resposta == null || resposta.isBlank() ? TEXTO_SEM_RESPOSTA : resposta;
-        conversas.concluirTurno(turno.mensagemDoAssistenteId(), texto2, (int) cobrado);
+        conversas.concluirTurno(turno.mensagemDoAssistenteId(), texto2, (int) cobrado, ctx);
         return montar(turno.mensagemDoAssistenteId(), texto2, ctx, cobrado);
     }
 
@@ -192,14 +224,21 @@ public class AgenteService {
         var s = creditos.saldo();
         PreferenciaGuardada pref = ctx.preferenciaSalva() == null ? null
                 : new PreferenciaGuardada(ctx.preferenciaSalva().id(), ctx.preferenciaSalva().texto());
-        return new RespostaDoAgente(mensagemId, texto, List.copyOf(ctx.etapas()), alteracoes, pref,
+        List<AcaoProposta> acoes = ctx.propostaId() == null ? List.of() : List.of(propostas.ver(ctx.propostaId()));
+        return new RespostaDoAgente(mensagemId, texto, List.copyOf(ctx.etapas()), alteracoes, publicacoes(ctx.publicacoes()), acoes, pref,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
     }
 
     private Alteracao alteracao(AgenteAlteracao a) {
         List<String> ds = new ArrayList<>();
         json.readTree(a.getDescricoes()).forEach(n -> ds.add(n.asText()));
-        return new Alteracao(a.getId(), a.getTipo(), a.getPlanoId(), a.getAlunoId(), ds, a.getDesfeitoEm() != null);
+        return new Alteracao(a.getId(), a.getTipo(), a.getPlanoId(), a.getAlunoId(), ds, a.getDesfeitoEm() != null,
+                rascunhos.aPublicar(a.getTipo(), a.getPlanoId()));
+    }
+
+    private List<Publicacao> publicacoes(List<ContextoDoAgente.Publicacao> preparadas) {
+        return preparadas.stream().map(p -> new Publicacao(p.tipo(), p.planoId(), p.alunoId(), p.titulo(), p.versao(),
+                rascunhos.aPublicar(p.tipo(), p.planoId()))).toList();
     }
 
     /** O aluno em foco tem de ser de quem pode lê-lo (outra consultoria ou fora do escopo da pessoa = 404). */

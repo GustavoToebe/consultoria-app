@@ -7,6 +7,7 @@ import br.com.treinos.api.agente.ferramentas.EquivalenciaNutricional.Valores;
 import br.com.treinos.api.biblioteca.Alimento;
 import br.com.treinos.api.biblioteca.AlimentoRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.web.Buscas;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -70,7 +71,62 @@ class FerramentasDeDieta implements GrupoDeFerramentas {
                         "Remove um item do rascunho da dieta.",
                         "{\"type\":\"object\",\"properties\":{" + base + ",\"itemUid\":{\"type\":\"string\"}},"
                                 + "\"required\":[\"alunoId\",\"planoId\",\"itemUid\"]}",
-                        () -> AcessoAtual.pode("DIETA_LER") && AcessoAtual.pode("DIETA_ALTERAR") && AcessoAtual.pode("ALUNO_LER"), this::remover));
+                        FerramentasDeDieta::podeSemBiblioteca, this::remover),
+                new FerramentaDoAgente("definir_agua_dieta",
+                        "Grava no rascunho da dieta a água por dia (em litros) que o treinador pediu. Não sugira nem calcule o valor.",
+                        "{\"type\":\"object\",\"properties\":{" + base + ",\"litros\":{\"type\":\"number\"}},"
+                                + "\"required\":[\"alunoId\",\"planoId\",\"litros\"]}",
+                        FerramentasDeDieta::podeSemBiblioteca, this::agua),
+                new FerramentaDoAgente("definir_orientacao_dieta",
+                        "Grava no rascunho da dieta um bloco de orientação (título e texto ditados pelo treinador). Título que já existe "
+                                + "tem o texto trocado; título novo vira um bloco novo. Não escreva opinião nem conselho seu.",
+                        "{\"type\":\"object\",\"properties\":{" + base + ",\"titulo\":{\"type\":\"string\",\"maxLength\":80},"
+                                + "\"texto\":{\"type\":\"string\",\"maxLength\":2000}},"
+                                + "\"required\":[\"alunoId\",\"planoId\",\"titulo\",\"texto\"]}",
+                        FerramentasDeDieta::podeSemBiblioteca, this::orientacao));
+    }
+
+    private static boolean podeSemBiblioteca() {
+        return AcessoAtual.pode("DIETA_LER") && AcessoAtual.pode("DIETA_ALTERAR") && AcessoAtual.pode("ALUNO_LER");
+    }
+
+    private JsonNode agua(JsonNode in, ContextoDoAgente ctx) {
+        BigDecimal litros = Dados.decimal(in, "litros");
+        // o mesmo teto do conteúdo da dieta (@DecimalMax): aqui o corpo não passa pela validação do controller
+        if (litros.signum() <= 0 || litros.compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new ErroDaFerramenta("Informe a água por dia em litros.");
+        }
+        var r = rascunhos.alterarDieta(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Definiu a água por dia", List.of("agua"),
+                raiz -> raiz.put("aguaLitros", litros));
+        ctx.etapas().add("Definiu a água por dia: " + litros.stripTrailingZeros().toPlainString() + " L");
+        return resposta(r, null);
+    }
+
+    private JsonNode orientacao(JsonNode in, ContextoDoAgente ctx) {
+        String titulo = Dados.textoAte(in, "titulo", 80);
+        String texto = Dados.textoAte(in, "texto", 2000);
+        if (titulo == null || texto == null) throw new ErroDaFerramenta("Informe o título e o texto da orientação.");
+        UUID alunoId = Dados.uuid(in, "alunoId");
+        UUID planoId = Dados.uuid(in, "planoId");
+        String chave = Buscas.semAcento(titulo);
+        var atuais = rascunhos.lerDieta(alunoId, planoId).rascunho().orientacoes();
+        boolean troca = atuais != null && atuais.stream()
+                .anyMatch(o -> o.titulo() != null && Buscas.semAcento(o.titulo()).equals(chave));
+        String descricao = (troca ? "Trocou o texto da orientação " : "Escreveu a orientação ") + titulo;
+        var r = rascunhos.alterarDieta(ctx, alunoId, planoId, descricao, List.of("orientacoes"), raiz -> {
+                    ArrayNode lista = raiz.get("orientacoes") instanceof ArrayNode a ? a : raiz.putArray("orientacoes");
+                    for (JsonNode o : lista) {
+                        if (o instanceof ObjectNode bloco && Buscas.semAcento(bloco.path("titulo").asText("")).equals(chave)) {
+                            bloco.put("texto", texto);
+                            return raiz;
+                        }
+                    }
+                    if (lista.size() >= 30) throw new ErroDaFerramenta("A dieta já tem o máximo de orientações.");
+                    lista.addObject().put("titulo", titulo).put("texto", texto);
+                    return raiz;
+                });
+        ctx.etapas().add(descricao);
+        return resposta(r, null);
     }
 
     private JsonNode calcular(JsonNode in, ContextoDoAgente ctx) {

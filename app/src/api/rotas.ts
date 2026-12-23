@@ -3496,39 +3496,53 @@ export const marcarTodasNotificacoesLidas = () =>
 // ---- Assistente de IA do treinador (só com `agenteHabilitado` e AGENTE_USAR; desligado, 503 `AGENTE_INDISPONIVEL`) ----
 
 /** Sem repetição na troca de versão: cada envio cria conversa ou edita rascunho, e repetir faria duas vezes. */
-export const criarConversaDoAgente = (alunoContextoId: string | null) =>
-  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoContextoId }, semRepetir: true });
+export const criarConversaDoAgente = (alunoContextoId: string | null, sinal?: AbortSignal) =>
+  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoContextoId }, semRepetir: true, sinal });
 export const conversaDoAgente = (id: string) =>
   requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
 /** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */
-export const enviarAoAgente = (conversaId: string, corpo: { texto: string; alunoContextoId: string | null }) =>
+export const enviarAoAgente = (conversaId: string, corpo: { texto: string; alunoContextoId: string | null }, sinal?: AbortSignal) =>
   requisicao<import("./tipos").RespostaDoAgente>(`/agente/conversas/${seg(conversaId)}/mensagens`, {
     metodo: "POST",
     corpo,
     semRepetir: true,
     limiteMs: 110_000,
+    sinal,
   });
 export const saldoDoAgente = () =>
   requisicao<import("./tipos").SaldoDoAgente>("/agente/creditos");
 export const desfazerAlteracaoDoAgente = (id: string) =>
   requisicao<import("./tipos").AlteracaoDoAgente>(`/agente/alteracoes/${seg(id)}/desfazer`, { metodo: "POST", semRepetir: true });
 
+// Ações sensíveis: 404 para quem não é dono da proposta.
+export const propostaDoAgente = (id: string) =>
+  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}`);
+export const recusarPropostaDoAgente = (id: string) =>
+  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}/recusar`, { metodo: "POST", semRepetir: true });
+/** Primeira confirmação: a proposta relida. Pode repetir até a segunda. */
+export const confirmarPropostaDoAgente = (id: string) =>
+  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", corpo: { etapa: 1 }, semRepetir: true });
+/** Segunda confirmação: devolve a requisição que `executarAcaoDoAgente` faz. `nomeDigitado` só com `exigeNome`. */
+export const reconfirmarPropostaDoAgente = (id: string, nomeDigitado?: string) =>
+  requisicao<{ requisicao: import("./tipos").RequisicaoDaAcao }>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", corpo: { etapa: 2, nomeDigitado }, semRepetir: true });
+/**
+ * A ação confirmada duas vezes, na rota comum e com a permissão da pessoa. Sai UMA vez: não repete na troca de versão nem
+ * depois de renovar a sessão (a segunda confirmação acabou de passar com o mesmo token).
+ */
+export const executarAcaoDoAgente = (propostaId: string, r: import("./tipos").RequisicaoDaAcao) =>
+  requisicao<unknown>(r.caminho, {
+    metodo: r.metodo,
+    corpo: r.corpo ?? undefined,
+    cabecalhos: { "X-Treinos-Agente-Proposta": propostaId },
+    semRepetir: true,
+    semRenovar: true,
+  });
+
 export const identidadeDoAgente = () =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao");
 /** MARCA_ALTERAR. */
 export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "nome" | "estiloAvatar" | "tom">) =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao", { metodo: "PUT", corpo });
-export const baixarAvatarDoAgente = () =>
-  requisicao<Blob>("/agente/configuracao/avatar", { binario: true, limiteMs: 30000 });
-/** MARCA_ALTERAR. `arquivo`: FormData com `arquivo` (PNG ou JPEG, até 256 KB e 512 px de lado); já passa a usar a imagem. */
-export const enviarAvatarDoAgente = (arquivo: FormData) =>
-  requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao/avatar", {
-    metodo: "PUT",
-    corpoBruto: arquivo,
-    limiteMs: 30000,
-  });
-export const removerAvatarDoAgente = () =>
-  requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao/avatar", { metodo: "DELETE" });
 
 /** TREINO_ALTERAR, DIETA_ALTERAR ou MARCA_ALTERAR. */
 export const preferenciasDoAgente = () =>

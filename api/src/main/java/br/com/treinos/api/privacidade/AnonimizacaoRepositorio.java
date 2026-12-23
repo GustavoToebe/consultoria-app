@@ -32,14 +32,18 @@ class AnonimizacaoRepositorio {
 
     /**
      * Assistente de IA (V175): texto da conversa e rascunho de antes de cada alteração citam o aluno. Sai inteira toda conversa que o
-     * teve em foco (agora ou em alguma mensagem) ou que alterou um plano dele; mensagens e alterações em cascata.
+     * teve em foco (agora ou em alguma mensagem), que alterou um plano dele, que propôs uma ação sensível sobre ele ou em que uma
+     * ferramenta o citou; mensagens e
+     * alterações em cascata.
      */
     void apagarAssistenteDoAluno(UUID consultoriaId, UUID alunoId) {
         jdbc.update("delete from agente_conversa c where c.consultoria_id = ? and (c.aluno_contexto_id = ? or exists ("
                         + "select 1 from agente_mensagem m"
                         + " left join agente_alteracao a on a.consultoria_id = m.consultoria_id and a.mensagem_id = m.id"
-                        + " where m.consultoria_id = c.consultoria_id and m.conversa_id = c.id and (m.aluno_id = ? or a.aluno_id = ?)))",
-                consultoriaId, alunoId, alunoId, alunoId);
+                        + " left join agente_proposta p on p.consultoria_id = m.consultoria_id and p.mensagem_id = m.id"
+                        + " where m.consultoria_id = c.consultoria_id and m.conversa_id = c.id and (m.aluno_id = ? or a.aluno_id = ? or p.aluno_id = ?"
+                        + " or jsonb_exists(m.alunos_citados, ?))))",
+                consultoriaId, alunoId, alunoId, alunoId, alunoId, alunoId.toString());
     }
 
     /** O sino do usuário-aluno (V173): os avisos e as marcas de leitura de comunicado saem. O usuário fica anonimizado (não é apagado), então o cascade da FK não roda. */

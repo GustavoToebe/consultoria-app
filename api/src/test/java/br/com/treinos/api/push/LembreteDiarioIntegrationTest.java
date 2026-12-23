@@ -186,12 +186,13 @@ class LembreteDiarioIntegrationTest extends AbstractIntegrationTest {
         assertThat(envios(a, "PENDENTE")).as("chave desligada").isZero();
 
         // Teste vencido, ainda sem o bloqueio da Central: ela não consegue entrar, então não recebe.
-        ContaLocalRepositorio vencida = org.mockito.Mockito.mock(ContaLocalRepositorio.class);
-        org.mockito.Mockito.when(vencida.direitos(org.mockito.ArgumentMatchers.any())).thenReturn(java.util.Optional.of(
-                new br.com.treinos.api.conta.DireitosLocais(a.consultoriaId(), UUID.randomUUID(), 1, "TRIAL", true, null, hoje.minusDays(1),
-                        "TESTE", "Teste", Map.of(), java.util.List.of(), java.time.Instant.now())));
-        new LembreteDiario(consultorias, vencida, alunos, usuarios, fila, push, new CicloProperties(true), transacoes).rodar(hoje);
+        jdbc.update("""
+                insert into direitos_locais (consultoria_id, contratacao_id, versao, situacao, acesso_liberado, plano_codigo,
+                    plano_nome, vigente_ate, confirmado_em) values (?, ?, 1, 'TRIAL', true, 'TESTE', 'Teste', ?, now())""",
+                a.consultoriaId(), UUID.randomUUID(), hoje.minusDays(1));
+        rotina.rodar(hoje);
         assertThat(envios(a, "PENDENTE")).as("teste vencido").isZero();
+        jdbc.update("delete from direitos_locais where consultoria_id = ?", a.consultoriaId());
 
         // Controle: desfeito tudo, ela recebe.
         rotina.rodar(hoje);

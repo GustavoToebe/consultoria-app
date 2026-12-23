@@ -95,4 +95,9 @@ public final class Dados {
     public static String neutro(String texto) {
         return texto == null ? null : TAG_DO_ENVELOPE.matcher(texto).replaceAll(m -> m.group(1).isEmpty() ? "[" : "]");
     }
+
+    /** "caminho: mensagem" do validador; o que é de medicação e ergogênicos (dado sensível) não vai ao provedor. */
+    public static String problema(String caminho, String mensagem) {
+        return (caminho + mensagem).contains("ergog") ? "plano: há um item a conferir no editor." : caminho + ": " + mensagem;
+    }
 }

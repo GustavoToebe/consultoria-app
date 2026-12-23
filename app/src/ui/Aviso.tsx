@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
 import { CamadaDoAviso } from './camadaDoAviso';
+import { Flutuante } from './Flutuante';
 import { portalDaFolhaDoTopo } from './historicoDasFolhas';
 import { baseDoAviso, distanciaDoRodapeDaFolha, distanciaDoRodapeRegistrado, registrarPeDaCamada, topoDoRodapeFixo } from './rodapeFixoDaPagina';
 import { fundoPintado, superficiePintada } from './superficiePintada';
@@ -85,7 +86,7 @@ export function AvisoProvider({ children }: { children: ReactNode }) {
 
   const cartao = aviso ? (
     <View key="aviso" pointerEvents="box-none" style={[estilos.camada, { bottom }]}>
-      <View
+      <Flutuante
         role="alert"
         accessibilityLiveRegion={aviso.tipo === 'perigo' ? 'assertive' : 'polite'}
         style={[estilos.aviso, p ? [fundoPintado(p), { borderColor: p.borda }] : { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
@@ -106,7 +107,7 @@ export function AvisoProvider({ children }: { children: ReactNode }) {
         <Pressable accessibilityRole="button" accessibilityLabel="Fechar aviso" onPress={() => setAviso(null)} style={estilos.fechar}>
           <X size={18} color={cores.textoSuave} strokeWidth={2} />
         </Pressable>
-      </View>
+      </Flutuante>
     </View>
   ) : null;
 

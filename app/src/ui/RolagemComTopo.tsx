@@ -9,7 +9,9 @@ import { useTema } from '../tema/TemaProvider';
 import { BARRA_VISIVEL, proximaBarra, TOPO_DA_BARRA } from '../dominio/barraAoRolar';
 import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL, RAIO } from '../tema/tokens';
 import { useBarraAoRolar, useDonaDaBarra } from './BarraAoRolar';
+import { Flutuante, FolgaDoBalao } from './Flutuante';
 import { FOLGA_DO_BOTAO } from './folgaDoBotao';
+import { usePortalDaFolha } from './portalDaFolha';
 import { useMovimentoReduzido } from './useMovimentoReduzido';
 
 /** Quem está dentro de uma rolagem registra pontos (`AlvoDeRolagem`) e pede para rolar até eles. */
@@ -34,6 +36,8 @@ const SEM_ROLAGEM: Rolagem = { registrar: () => undefined, rolarAte: () => undef
 
 /** Rolagem (px) a partir da qual aparece o botão de voltar ao início. */
 const LIMITE_TOPO = 400;
+/** O maior recuo de baixo que uma tela usa no conteúdo da rolagem. */
+const MARGEM_DA_FOLGA = espaco(6);
 /** Movimento mínimo (px) para contar como rolar para cima ou para baixo (ignora o tremor do dedo). */
 const DIFERENCA_MINIMA = 4;
 
@@ -101,8 +105,12 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
   // A folga só existe quando o botão pode aparecer (dá para rolar mais de `LIMITE_TOPO`). Antes valia sempre: numa folha
   // ou tela curta sobravam 68 px vazios embaixo do último item, acima do rodapé (evidência 05 do guia de 10/11).
   // `conteudo` é a altura sem a folga, para a decisão não oscilar ao pôr ou tirar a folga; `total` é a altura medida inteira.
-  const medidas = useRef({ conteudo: 0, total: 0, janela: 0, folga: false });
-  const [folga, setFolga] = useState(false);
+  // Com o balão do assistente na tela (`FolgaDoBalao`), a página que rola reserva a altura dele, mesmo rolando pouco.
+  const doBalao = useContext(FolgaDoBalao);
+  const naFolha = usePortalDaFolha() !== null;
+  const folgaDoBalao = preencher && !aninhada && !naFolha ? doBalao : 0;
+  const medidas = useRef({ conteudo: 0, total: 0, janela: 0, folga: 0 });
+  const [folga, setFolga] = useState(0);
   const conferirFolga = useCallback(() => {
     const m = medidas.current;
     // Tela que (já) não rola: a barra de baixo volta.
@@ -110,11 +118,14 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
       estadoDaBarra.current = BARRA_VISIVEL;
       if (dona) barra?.publicar(false);
     }
-    const precisa = m.conteudo - m.janela > LIMITE_TOPO;
-    if (precisa === m.folga) return;
-    m.folga = precisa;
-    setFolga(precisa);
-  }, [dona, barra]);
+    // A folga toma o lugar do recuo do conteúdo, então a conta cai um pouco ao entrar: a margem evita ligar e desligar sem fim.
+    const limite = (folgaDoBalao ? 0 : LIMITE_TOPO) - (m.folga ? MARGEM_DA_FOLGA : 0);
+    const nova = m.conteudo - m.janela > limite ? folgaDoBalao || FOLGA_DO_BOTAO : 0;
+    if (nova === m.folga) return;
+    m.folga = nova;
+    setFolga(nova);
+  }, [dona, barra, folgaDoBalao]);
+  useEffect(() => { if (medidas.current.janela) conferirFolga(); }, [conferirFolga]);
   const registrar = useCallback((chave: string, vista: View | null) => {
     if (vista) alvos.current.set(chave, vista);
     else alvos.current.delete(chave);
@@ -175,7 +186,7 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
       <ScrollView
         ref={rolagem}
         style={reservarBarra ? FAIXA_DOS_DOIS_LADOS : preencher && width >= LARGURA_MENU_LATERAL ? FAIXA_DA_BARRA : undefined}
-        contentContainerStyle={[contentContainerStyle, folga && estilos.fim]}
+        contentContainerStyle={[contentContainerStyle, folga ? { paddingBottom: folga } : null]}
         keyboardShouldPersistTaps="handled"
         onLayout={(e) => {
           medidas.current.janela = e.nativeEvent.layout.height;
@@ -185,7 +196,7 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
         }}
         onContentSizeChange={(_largura, altura) => {
           medidas.current.total = altura;
-          medidas.current.conteudo = altura - (medidas.current.folga ? FOLGA_DO_BOTAO : 0) - folgaDaBarra;
+          medidas.current.conteudo = altura - medidas.current.folga - folgaDaBarra;
           conferirFolga();
         }}
         scrollEventThrottle={100}
@@ -209,6 +220,7 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
       </ScrollView>
       {longe ? (
         <Animated.View style={[estilos.botao, { bottom: espaco(2) + folgaDaBarra }, subirComABarra]}>
+          <Flutuante>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Voltar ao início da página"
@@ -216,6 +228,7 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
             style={({ pressed }) => [estilos.botaoDesenho, { backgroundColor: cores.superficie, borderColor: cores.bordaCampo, opacity: pressed ? 0.7 : 1 }]}>
             <ArrowUp size={20} color={cores.texto} />
           </Pressable>
+          </Flutuante>
         </Animated.View>
       ) : null}
     </View>
@@ -234,8 +247,6 @@ function conteudoDaRolagem(rolagem: ScrollView | null): HostInstance | null {
 const estilos = StyleSheet.create({
   area: { flexShrink: 1, minHeight: 0 },
   preencher: { flex: 1 },
-  // Espaço no fim da rolagem: o botão flutuante nunca cobre o último botão ou item da tela.
-  fim: { paddingBottom: FOLGA_DO_BOTAO },
   botao: { position: 'absolute', right: espaco(2), bottom: espaco(2) },
   botaoDesenho: { width: ALVO_TOQUE, height: ALVO_TOQUE, borderRadius: RAIO, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

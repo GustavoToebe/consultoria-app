@@ -1,6 +1,7 @@
-import type { AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, EstiloDoAgente, IdentidadeDoAgente, PreferenciaDoAgente, RespostaDoAgente, SaldoDoAgente, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { AcaoDoAgente, AcaoSensivel, AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, IdentidadeDoAgente, PreferenciaDoAgente, RespostaDoAgente, SaldoDoAgente, SituacaoDaAcao, TipoPlano, TomDoAgente } from '../api/tipos';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { inteiroComMilhar } from './formatos';
+import { LARGURA_MENU_LATERAL } from '../tema/tokens';
 import { semAcento } from './telas';
 
 /**
@@ -14,32 +15,31 @@ export const assistenteVisivel = (agenteHabilitado: boolean, pode: (codigo: stri
 
 // ---- Créditos ----
 
-/** Abaixo ou igual a isto o anel vira atenção. */
-const PERCENTUAL_DE_ATENCAO = 25;
+/** Abaixo disto (fração do total) o número vira atenção. */
+const FRACAO_DE_ATENCAO = 0.1;
 
 export interface TextosDosCreditos {
-  tom: 'sucesso' | 'atencao' | 'perigo';
-  /** 0 a 1. */
-  proporcao: number;
+  tom: 'neutro' | 'atencao' | 'perigo';
+  /** Só o que resta, no chip: "999". */
+  numero: string;
+  /** Quanto isso é do total: "99% disponível". */
   resumo: string;
   detalhe: string;
-  esgotado: boolean;
 }
 
 export function creditosParaTela(s: SaldoDoAgente, hoje: string): TextosDosCreditos {
   const base = s.franquiaMensal + s.saldoAvulso;
-  const esgotado = s.disponivelTotal <= 0;
-  const percentual = esgotado ? 0 : s.percentualDisponivel;
+  const resta = Math.max(0, s.disponivelTotal);
+  // A conta é daqui, para baixo: o percentual da API arredonda, e 999 de 1.000 virava "100% disponível".
+  const percentual = base > 0 ? Math.min(100, Math.floor((resta / base) * 100)) : 0;
   const renova = `Renova em ${dataSemAnoCorrente(s.renovaEm, hoje)}`;
   return {
-    tom: esgotado ? 'perigo' : percentual <= PERCENTUAL_DE_ATENCAO ? 'atencao' : 'sucesso',
-    proporcao: percentual / 100,
-    // 1 de 1.000 arredonda para 0%: ainda há crédito, então não se diz "0% disponível".
-    resumo: esgotado ? 'Sem créditos' : percentual === 0 ? 'Menos de 1% disponível' : `${percentual}% disponível`,
+    tom: resta === 0 ? 'perigo' : resta < base * FRACAO_DE_ATENCAO ? 'atencao' : 'neutro',
+    numero: inteiroComMilhar(resta),
+    resumo: resta === 0 ? 'Sem créditos' : percentual === 0 ? 'Menos de 1% disponível' : `${percentual}% disponível`,
     detalhe: base <= 0
       ? 'A consultoria ainda não tem créditos do assistente'
-      : `${inteiroComMilhar(s.disponivelTotal)} de ${inteiroComMilhar(base)} ${base === 1 ? 'crédito' : 'créditos'}${s.franquiaMensal > 0 ? ` · ${renova}` : ''}`,
-    esgotado,
+      : `${inteiroComMilhar(resta)} de ${inteiroComMilhar(base)}${s.franquiaMensal > 0 ? ` · ${renova}` : ''}`,
   };
 }
 
@@ -86,7 +86,10 @@ export interface MensagemNaTela {
   texto: string;
   etapas: string[];
   alteracoes: AlteracaoDoAgente[];
+  acoes: AcaoNaTela[];
   preferencia: { id: string; texto: string; desfeita: boolean } | null;
+  /** O aluno que ia com o pedido: o nome dele na resposta vira o caminho da ficha. */
+  aluno?: AlunoDoContexto | null;
 }
 
 export const TEXTO_MAXIMO_DO_PEDIDO = 2000;
@@ -94,10 +97,10 @@ export const TEXTO_MAXIMO_DO_PEDIDO = 2000;
 export const SEM_RESPOSTA = 'O assistente não chegou a responder este pedido.';
 
 /** O par pedido e resposta que entra na conversa depois de um envio. */
-export function trocaDaResposta(texto: string, r: RespostaDoAgente): MensagemNaTela[] {
+export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return [
-    { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, etapas: [], alteracoes: [], preferencia: null },
-    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, etapas: r.etapas, alteracoes: r.alteracoes, preferencia: r.preferenciaSalva ? { ...r.preferenciaSalva, desfeita: false } : null },
+    { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, etapas: [], alteracoes: [], acoes: [], preferencia: null },
+    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, etapas: r.etapas, alteracoes: r.alteracoes, acoes: r.acoes, preferencia: r.preferenciaSalva ? { ...r.preferenciaSalva, desfeita: false } : null, aluno },
   ];
 }
 
@@ -105,7 +108,8 @@ export function trocaDaResposta(texto: string, r: RespostaDoAgente): MensagemNaT
 export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTela[]): MensagemNaTela[] {
   return c.mensagens.map((m) => {
     const tinha = antes.find((a) => a.id === m.id);
-    return { id: m.id, papel: m.papel, texto: m.papel === 'ASSISTENTE' && !m.texto.trim() ? SEM_RESPOSTA : m.texto, etapas: tinha?.etapas ?? [], alteracoes: m.alteracoes, preferencia: tinha?.preferencia ?? null };
+    return { id: m.id, papel: m.papel, texto: m.papel === 'ASSISTENTE' && !m.texto.trim() ? SEM_RESPOSTA : m.texto, etapas: tinha?.etapas ?? [], alteracoes: m.alteracoes,
+      acoes: m.acoes.map((a) => ({ ...a, cobrancaId: tinha?.acoes.find((x) => x.id === a.id)?.cobrancaId })), preferencia: tinha?.preferencia ?? null, aluno: tinha?.aluno ?? null };
   });
 }
 
@@ -143,23 +147,64 @@ export function podeDesfazer(mensagens: readonly Pick<MensagemNaTela, 'alteracoe
 
 export const tipoDoPlano = (a: AlteracaoDoAgente): TipoPlano => (a.tipo === 'TREINO' ? 'treino' : 'dieta');
 
-/** Pedidos prontos do começo da conversa: só o que as ferramentas dele fazem hoje e o perfil pode ver. */
-export function sugestoes(aluno: AlunoDoContexto | null, pode: (codigo: string) => boolean): string[] {
-  if (!aluno) return pode('BIBLIOTECA_LER') ? ['Quais exercícios de posterior de coxa há na biblioteca?'] : [];
-  const nome = aluno.nome.trim().split(/\s+/)[0];
-  return [
-    pode('TREINO_LER') ? `Resuma o treino de ${nome}` : null,
-    pode('TREINO_ALTERAR') ? 'Troque um exercício do treino por outro parecido' : null,
-    pode('DIETA_LER') ? `Resuma a dieta de ${nome}` : null,
-  ].filter((s): s is string => s !== null);
+export interface Sugestao {
+  rotulo: string;
+  /** O que vai para o campo; o que termina em espaço espera a pessoa completar. */
+  pedido: string;
 }
 
-/** Largura da janela em que o painel fica ao lado do conteúdo; abaixo disso é a folha. */
+/**
+ * Pedidos prontos da conversa vazia, pela tela aberta: só o que as ferramentas dele fazem hoje e o perfil pode. Ele acha o
+ * aluno pelo nome e lê o rascunho dos planos; não sabe quem está sem treino publicado, então isso não se sugere.
+ */
+export function sugestoes(aluno: AlunoDoContexto | null, plano: TipoPlano | null, pode: (codigo: string) => boolean): Sugestao[] {
+  const se = (codigo: string, rotulo: string, pedido: string) => (pode(codigo) ? [{ rotulo, pedido }] : []);
+  if (!aluno) {
+    return [
+      ...(pode('ALUNO_LER') ? [
+        ...se('TREINO_LER', 'Resumir o treino de um aluno', 'Resuma o treino de '),
+        ...se('DIETA_LER', 'Resumir a dieta de um aluno', 'Resuma a dieta de '),
+      ] : []),
+      ...se('BIBLIOTECA_LER', 'Procurar um exercício na biblioteca', 'Quais exercícios da biblioteca têm no nome '),
+      ...se('BIBLIOTECA_LER', 'Ver os macros de um alimento', 'Quais são os macros de '),
+    ];
+  }
+  const treino = [
+    ...se('TREINO_LER', 'Revisar o rascunho do treino', 'Revise o rascunho do treino e aponte o que falta ou se repete'),
+    ...se('TREINO_ALTERAR', 'Trocar um exercício por outro parecido', 'Troque um exercício do treino por outro parecido: '),
+    ...se('TREINO_ALTERAR', 'Ajustar as séries de um exercício', 'Ajuste as séries do exercício '),
+  ];
+  const dieta = [
+    ...se('DIETA_LER', 'Revisar o rascunho da dieta', 'Revise o rascunho da dieta e aponte o que falta ou se repete'),
+    ...se('DIETA_ALTERAR', 'Trocar um alimento por outro equivalente', 'Troque por um alimento equivalente: '),
+    ...se('DIETA_ALTERAR', 'Ajustar a quantidade de um alimento', 'Ajuste a quantidade de '),
+  ];
+  if (plano === 'treino') return treino;
+  if (plano === 'dieta') return dieta;
+  return [...treino.slice(0, 2), ...dieta.slice(0, 2)];
+}
+
+// ---- Onde a conversa abre ----
+
+/** Largura da janela a partir da qual a conversa expandida fica ao lado do conteúdo; abaixo disso é a folha lateral. */
 export const JANELA_DO_PAINEL_AO_LADO = 1280;
+/** Mais baixa que isto, a janela flutuante não deixa espaço para ler. */
+const ALTURA_DA_FLUTUANTE = 500;
+
+/** `folha` cobre a tela (celular inteiro, lateral no tablet); `flutuante` abre junto do balão; `coluna` fica presa à direita. */
+export type ModoDaConversa = 'folha' | 'flutuante' | 'coluna';
+export function modoDaConversa(janela: { largura: number; altura: number }, expandida: boolean): ModoDaConversa {
+  if (janela.largura < LARGURA_MENU_LATERAL) return 'folha';
+  if (expandida) return janela.largura >= JANELA_DO_PAINEL_AO_LADO ? 'coluna' : 'folha';
+  return janela.altura < ALTURA_DA_FLUTUANTE ? 'folha' : 'flutuante';
+}
 
 // ---- Identidade e preferências ----
 
 export const IDENTIDADE_PADRAO: IdentidadeDoAgente = { nome: 'Over', estiloAvatar: 'ORBE', tom: 'DIRETO', temAvatarProprio: false, versao: null };
+
+/** "o Over", mas "Ana": o artigo só no nome de fábrica (o que a consultoria deu não tem gênero conhecido). */
+export const comArtigo = (nome: string): string => (nome === IDENTIDADE_PADRAO.nome ? `o ${nome}` : nome);
 
 export const NOME_MAXIMO_DO_AGENTE = 30;
 /** O mesmo da API (`IdentidadeDoAgente`). */
@@ -170,28 +215,11 @@ export function erroDoNomeDoAgente(nome: string): string | null {
   return /^[\p{L}\p{N} .'-]+$/u.test(n) ? null : 'Use só letras, números, espaço, ponto, apóstrofo ou hífen.';
 }
 
-export const FORMAS_DO_AGENTE: readonly { valor: EstiloDoAgente; rotulo: string }[] = [
-  { valor: 'ORBE', rotulo: 'Orbe' },
-  { valor: 'PRISMA', rotulo: 'Prisma' },
-  { valor: 'PULSO', rotulo: 'Pulso' },
-  { valor: 'ESCUDO', rotulo: 'Escudo' },
-  { valor: 'LOGO_CONSULTORIA', rotulo: 'Logo da consultoria' },
-  { valor: 'AVATAR_PROPRIO', rotulo: 'Imagem própria' },
-];
-
-/** As formas que dá para escolher agora: a logo pede logo na Marca e a imagem própria, uma imagem enviada. */
-export const formasDisponiveis = (temLogo: boolean, temImagem: boolean) =>
-  FORMAS_DO_AGENTE.filter((f) => (f.valor !== 'LOGO_CONSULTORIA' || temLogo) && (f.valor !== 'AVATAR_PROPRIO' || temImagem));
-
 export const TONS_DO_AGENTE: readonly { valor: TomDoAgente; rotulo: string; descricao: string }[] = [
   { valor: 'DIRETO', rotulo: 'Direto', descricao: 'Respostas curtas e objetivas.' },
   { valor: 'DETALHISTA', rotulo: 'Detalhista', descricao: 'Explica com mais detalhe, passo a passo.' },
   { valor: 'PARCEIRO', rotulo: 'Parceiro', descricao: 'Próximo e amigável, como um colega de equipe.' },
 ];
-
-export const AVATAR_MAXIMO = 256 * 1024;
-/** px, na largura e na altura. */
-export const AVATAR_LADO_MAXIMO = 512;
 
 export const CATEGORIAS_DA_PREFERENCIA: readonly { valor: CategoriaDaPreferencia; rotulo: string }[] = [
   { valor: 'TREINO', rotulo: 'Treino' },
@@ -219,14 +247,70 @@ export type FalhaDoEnvio =
   | { tipo: 'desligado' }
   /** A rede caiu depois de o pedido sair: ele pode ter sido atendido, então não se repete; relê a conversa. */
   | { tipo: 'incerto' }
-  | { tipo: 'erro'; mensagem: string };
+  /** `repetir`: o mesmo pedido pode dar certo daqui a pouco. */
+  | { tipo: 'erro'; mensagem: string; repetir: boolean };
 
 /** O que fazer com o erro de um envio. `mensagem` é o texto da API, usado quando não há um melhor aqui. */
 export function falhaDoEnvio(e: { status: number; codigo?: string | null }, mensagem: string): FalhaDoEnvio {
   if (e.codigo === 'AGENTE_INDISPONIVEL') return { tipo: 'desligado' };
-  if (e.codigo === 'AGENTE_PROVEDOR_INDISPONIVEL') return { tipo: 'erro', mensagem: 'O assistente não respondeu agora. Tente de novo em alguns minutos.' };
-  if (e.codigo === 'CREDITOS_IA_ESGOTADOS') return { tipo: 'erro', mensagem: 'Os créditos do assistente acabaram.' };
+  if (e.codigo === 'AGENTE_PROVEDOR_INDISPONIVEL') return { tipo: 'erro', mensagem: 'O serviço de IA está fora do ar agora. Espere alguns minutos.', repetir: true };
+  if (e.codigo === 'CREDITOS_IA_ESGOTADOS') return { tipo: 'erro', mensagem: 'Os créditos do assistente acabaram.', repetir: false };
   if (e.status === 0 || (e.status >= 502 && !e.codigo)) return { tipo: 'incerto' };
-  if (e.status === 404) return { tipo: 'erro', mensagem: 'Esta conversa ou o aluno não está mais disponível. Comece uma conversa nova.' };
-  return { tipo: 'erro', mensagem };
+  if (e.status === 404) return { tipo: 'erro', mensagem: 'Esta conversa ou o aluno não está mais disponível. Comece uma conversa nova.', repetir: false };
+  return { tipo: 'erro', mensagem, repetir: e.status >= 500 || e.status === 429 };
 }
+
+// ---- Ações sensíveis (dinheiro, exclusão, acesso): duas confirmações, uma requisição ----
+
+/** `cobrancaId`: a cobrança que a ação mudou por aqui, para reler e mostrar o que ficou gravado. */
+export interface AcaoNaTela extends AcaoDoAgente {
+  cobrancaId?: string;
+}
+
+/** `INCERTA`: o prazo acabou e o servidor ainda não sabe o fim (o processo pode ter caído no meio). */
+export type SituacaoNaTela = SituacaoDaAcao | 'INCERTA';
+const ABERTAS: readonly SituacaoDaAcao[] = ['PROPOSTA', 'CONFIRMADA', 'LIBERADA'];
+
+/** A situação de agora: a que veio do servidor envelhece na tela. Quem decide continua sendo ele, a cada confirmação. */
+export function situacaoNaTela(a: Pick<AcaoDoAgente, 'situacao' | 'expiraEm'>, agora: number): SituacaoNaTela {
+  if (agora < Date.parse(a.expiraEm)) return a.situacao;
+  if (a.situacao === 'EXECUTANDO') return 'INCERTA';
+  return ABERTAS.includes(a.situacao) ? 'EXPIRADA' : a.situacao;
+}
+
+export const TEXTOS_DA_SITUACAO: Readonly<Record<SituacaoNaTela, { selo: string; tom: 'neutro' | 'atencao' | 'perigo' | 'sucesso'; texto: string | null }>> = {
+  PROPOSTA: { selo: 'Falta confirmar', tom: 'atencao', texto: null },
+  CONFIRMADA: { selo: 'Falta confirmar', tom: 'atencao', texto: null },
+  LIBERADA: { selo: 'Não saiu', tom: 'atencao', texto: 'Você confirmou, mas o pedido não saiu e nada mudou. Recuse este cartão e peça de novo ao assistente.' },
+  EXECUTANDO: { selo: 'Sem resposta', tom: 'atencao', texto: 'O pedido saiu e o resultado ainda não chegou. Não faça de novo: confira a situação.' },
+  INCERTA: { selo: 'Confira', tom: 'atencao', texto: 'Não sabemos se foi feito. Confira antes de pedir de novo.' },
+  EXECUTADA: { selo: 'Feito', tom: 'sucesso', texto: null },
+  FALHOU: { selo: 'Não foi feito', tom: 'perigo', texto: 'Se ainda precisar, peça de novo ao assistente.' },
+  RECUSADA: { selo: 'Recusada', tom: 'neutro', texto: 'Nada mudou.' },
+  EXPIRADA: { selo: 'Venceu', tom: 'neutro', texto: 'O prazo para confirmar acabou e nada mudou. Se ainda precisar, peça de novo ao assistente.' },
+};
+
+export const TEXTOS_DA_ACAO: Readonly<Record<AcaoSensivel, { pergunta: string; confirmar: string; feito: string; perigo: boolean }>> = {
+  COBRANCA_VENCIMENTO: { pergunta: 'Mudar o vencimento?', confirmar: 'Mudar vencimento', feito: 'Vencimento alterado.', perigo: false },
+  COBRANCA_PAGAMENTO: { pergunta: 'Registrar o pagamento?', confirmar: 'Registrar pagamento', feito: 'Pagamento registrado.', perigo: false },
+  TREINO_EXCLUIR: { pergunta: 'Excluir o treino?', confirmar: 'Excluir treino', feito: 'Treino excluído.', perigo: true },
+  DIETA_EXCLUIR: { pergunta: 'Excluir a dieta?', confirmar: 'Excluir dieta', feito: 'Dieta excluída.', perigo: true },
+  ACESSO_DESATIVAR: { pergunta: 'Desativar o acesso do aluno?', confirmar: 'Desativar acesso', feito: 'Acesso desativado.', perigo: true },
+  ACESSO_REATIVAR: { pergunta: 'Reativar o acesso do aluno?', confirmar: 'Reativar acesso', feito: 'Acesso reativado.', perigo: false },
+};
+
+/** O nome do aluno abre o alvo ("Ana Souza · treino "Ciclo 1""). */
+export const nomeNoAlvo = (alvo: string): string => alvo.split(' · ')[0];
+/** Sem acento nem maiúscula, como o servidor, que confere de novo. */
+export const nomeDigitadoConfere = (alvo: string, digitado: string): boolean =>
+  digitado.trim() !== '' && semAcento(alvo).startsWith(`${semAcento(digitado)} · `);
+
+/** A cobrança ou o plano da rota comum ("/cobrancas/{id}/vencimento", "/planos-treino/{id}?versao=3"). */
+export const alvoDoCaminho = (caminho: string): string | null => /^\/(?:cobrancas|planos-treino|planos-dieta)\/([^/?]+)/.exec(caminho)?.[1] ?? null;
+
+/**
+ * A requisição da ação falhou: foi recusada (nada mudou) ou não dá para saber? Queda da rede, prazo e 5xx podem ter vindo
+ * depois de o servidor fazer; confirmação já usada quer dizer que outro pedido passou. Na dúvida, nunca "não foi feito".
+ */
+export const acaoFoiRecusada = (e: { status: number; codigo?: string | null }): boolean =>
+  e.codigo === 'AGENTE_INDISPONIVEL' || (e.status >= 400 && e.status < 500 && e.codigo !== 'PROPOSTA_JA_USADA');

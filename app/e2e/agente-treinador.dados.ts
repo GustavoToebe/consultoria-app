@@ -1,0 +1,76 @@
+import type { Page } from '@playwright/test';
+
+import type { AlteracaoDoAgente, EuResponse, IdentidadeDoAgente, RespostaDoAgente, SaldoDoAgente } from '../src/api/tipos';
+import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+
+/** A tela com o assistente ligado, só com dados fictícios (`agente-treinador.spec` e `balao-do-assistente.spec`). */
+export const PERMISSOES = [...PERMISSOES_TREINADOR, 'AGENTE_USAR', 'TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR', 'DIETA_LER', 'BIBLIOTECA_LER'];
+const PASTA_ID = 'f0000000-0000-4000-8000-0000000000a1';
+export const EDITOR = `/treinador/treinos/${PLANO_ID}/editar`;
+export const CONFIGURACAO = '/treinador/configuracoes/assistente-de-ia';
+export const OVER: IdentidadeDoAgente = { nome: 'Over', estiloAvatar: 'ORBE', tom: 'DIRETO', temAvatarProprio: false, versao: null };
+export const SALDO: SaldoDoAgente = { franquiaMensal: 200, usadosNoCiclo: 70, disponivelMensal: 130, saldoAvulso: 50, disponivelTotal: 180, percentualDisponivel: 72, renovaEm: '2027-01-01' };
+export const ALTERACAO: AlteracaoDoAgente = { id: 'd0000000-0000-4000-8000-000000000001', tipo: 'TREINO', planoId: PLANO_ID, alunoId: ALUNO_ID, descricoes: ['Trocou um exercício'], desfeita: false };
+export const RESPOSTA: RespostaDoAgente = {
+  mensagemId: 'c0000000-0000-4000-8000-000000000001', resposta: 'Pronto. Troquei o supino e mantive as séries.',
+  etapas: ['Trocou Supino reto com barra por Supino com halteres'], alteracoes: [ALTERACAO], acoes: [], preferenciaSalva: null,
+  creditos: { consumidos: 3, disponivelTotal: 60, disponivelMensal: 10, saldoAvulso: 50, percentualDisponivel: 24 },
+};
+
+export interface Opcoes { largura: number; chave?: boolean; permissoes?: string[]; tema?: 'CLARO' | 'ESCURO'; rotas?: RespostasApi; caminho?: string; eu?: Partial<EuResponse> }
+
+export async function abrir(page: Page, o: Opcoes) {
+  await page.setViewportSize({ width: o.largura, height: 900 });
+  if (o.tema) await page.addInitScript(([id, tema]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema })), [TREINADOR.id, o.tema] as const);
+  // O rascunho do servidor: muda quando o assistente responde e volta ao desfazer.
+  let trocado = false;
+  const plano = () => {
+    const d = planoDetalhe(false);
+    // Num plano de pasta, como todo plano que o app cria: é a sessão da pasta que diz o que falta salvar.
+    d.plano.pastaId = PASTA_ID;
+    d.plano.versao = trocado ? 2 : 1;
+    if (trocado) d.rascunho.sessoes[0].exercicios[0].nome = 'Supino com halteres';
+    return d;
+  };
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: o.permissoes ?? PERMISSOES, agenteHabilitado: o.chave ?? true, ...o.eu })),
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
+    'GET /exercicios': { corpo: BIBLIOTECA },
+    [`GET /planos-treino/${PLANO_ID}`]: (_p, route) => json(route, plano()),
+    [`GET /alunos/${ALUNO_ID}/planos-treino`]: (_p, route) => json(route, [plano().plano]),
+    [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
+    [`PUT /planos-treino/${PLANO_ID}/rascunho`]: (p, route) => { const d = plano(); return json(route, { ...d, plano: { ...d.plano, versao: d.plano.versao + 1 }, rascunho: (p.corpo as { conteudo: unknown }).conteudo ?? d.rascunho }); },
+    [`POST /planos-treino/${PLANO_ID}/validar`]: { corpo: { erros: [], avisos: [] } },
+    'GET /agente/configuracao': { corpo: OVER },
+    'GET /agente/creditos': { corpo: SALDO },
+    'GET /agente/preferencias': { corpo: [] },
+    'POST /agente/conversas': { status: 201, corpo: { id: 'b0000000-0000-4000-8000-000000000001' } },
+    'POST /agente/conversas/{id}/mensagens': (_p, route) => { trocado = true; return json(route, RESPOSTA); },
+    [`POST /agente/alteracoes/${ALTERACAO.id}/desfazer`]: (_p, route) => { trocado = false; return json(route, { ...ALTERACAO, desfeita: true }); },
+    ...o.rotas,
+  });
+  await page.goto(o.caminho ?? EDITOR);
+  return api;
+}
+
+export async function capturar(page: Page, nome: string, inteira = false) {
+  const pasta = process.env.E2E_CAPTURAS;
+  if (!pasta) return;
+  const janela = page.viewportSize()!;
+  if (inteira) await page.setViewportSize({ width: janela.width, height: 1800 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${pasta}/${nome}.png` });
+  if (inteira) await page.setViewportSize(janela);
+}
+
+export const botao = (page: Page) => page.getByRole('button', { name: /^Falar com / });
+export const campo = (page: Page) => page.getByRole('textbox', { name: 'Pedido ao assistente' });
+export const enviar = (page: Page) => page.getByRole('button', { name: 'Enviar', exact: true });
+/** O balão (ou o ícone do topo) é `botao`; a conversa é a janela junto dele (PC) ou a folha (celular). */
+export const painel = (page: Page, largura: number) => (largura >= 768 ? page.getByTestId('conversa-do-assistente') : page.getByRole('dialog', { name: /^Over/ }));
+export const doAgente = (pedidos: { caminho: string }[]) => pedidos.filter((p) => p.caminho.startsWith('/agente'));
