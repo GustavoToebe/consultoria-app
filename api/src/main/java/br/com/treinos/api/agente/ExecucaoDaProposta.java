@@ -67,7 +67,7 @@ public class ExecucaoDaProposta implements WebMvcConfigurer {
         String caminho = request.getRequestURI().substring(request.getContextPath().length());
         AgenteProposta p = propostas.iniciar(cabecalho, request.getMethod(), caminho, request.getParameter("versao"));
         request.setAttribute(ATRIBUTO, p);
-        ViaAssistente.marcar(nome, Set.copyOf(List.of(p.getAlvoId(), p.getAlunoId()))); // no acesso, o alvo é o próprio aluno
+        ViaAssistente.marcarCartao(nome, Set.copyOf(List.of(p.getAlvoId(), p.getAlunoId()))); // no acesso, o alvo é o próprio aluno
     }
 
     private void concluir(AgenteProposta p, boolean deuCerto) {

@@ -40,6 +40,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Ações sensíveis (dinheiro, exclusão, acesso) que o assistente propõe e a pessoa confirma duas vezes
@@ -179,7 +180,7 @@ public class PropostasDoAgente {
         Optional<Alvo> alvo = pode(acao) && escopo.alcancaTodos(List.of(p.getAlunoId()))
                 ? ler(acao, p.getAlunoId(), p.getAlvoId()) : Optional.empty();
         return new AcaoProposta(p.getId(), acao.name(), acao.area().name(), p.getAlunoId(), acao.titulo(),
-                alvo.map(Alvo::texto).orElse(null), alvo.isPresent() ? efeito(p) : List.of(), acao.exigeNome(),
+                alvo.map(Alvo::texto).orElse(null), alvo.map(a -> efeito(p, a)).orElse(List.of()), acao.exigeNome(),
                 p.situacaoEm(Instant.now()).name(), p.getExpiraEm());
     }
 
@@ -194,7 +195,8 @@ public class PropostasDoAgente {
             case TREINO_EXCLUIR -> treinos.findById(alvoId).filter(p -> alunoId.equals(p.getAlunoId())).map(p -> plano(aluno, "treino", p));
             case DIETA_EXCLUIR -> dietas.findById(alvoId).filter(p -> alunoId.equals(p.getAlunoId())).map(p -> plano(aluno, "dieta", p));
             case ACESSO_DESATIVAR, ACESSO_REATIVAR ->
-                    Optional.of(new Alvo(aluno.getNome(), aluno.getNome(), null, cabeNoAcesso(acao, aluno)));
+                    Optional.of(new Alvo(aluno.getNome(), aluno.getNome(), versaoDoAcesso(aluno.getAcessoDesativadoMotivo()),
+                            cabeNoAcesso(acao, aluno)));
         };
     }
 
@@ -211,7 +213,27 @@ public class PropostasDoAgente {
         return motivo != null && a.isAtivo();
     }
 
-    private static List<String> efeito(AgenteProposta p) {
+    /** O acesso não tem versão: o que não pode mudar entre o que a pessoa viu e a execução é o motivo da desativação. */
+    private static long versaoDoAcesso(MotivoDoAcessoDesativado motivo) {
+        return motivo == null ? 0 : switch (motivo) {
+            case MANUAL -> 1;
+            case ATRASO -> 2;
+        };
+    }
+
+    private static List<String> efeito(AgenteProposta p, Alvo alvo) {
+        List<String> linhas = efeitoDaAcao(p);
+        // A pausa só é citada a quem pode tirá-la: sem o Financeiro o cartão não revela atraso.
+        if (p.getAcao().area() != AcaoSensivel.Area.PERMISSOES || alvo.versao() != versaoDoAcesso(MotivoDoAcessoDesativado.ATRASO)
+                || !AcessoAtual.pode("FINANCEIRO_ALTERAR")) {
+            return linhas;
+        }
+        return Stream.concat(Stream.of(p.getAcao() == AcaoSensivel.ACESSO_REATIVAR
+                ? "O acesso está pausado por atraso: reativar também tira essa pausa."
+                : "O acesso está pausado por atraso: a pausa vira desativação, e só \"Reativar acesso\" libera."), linhas.stream()).toList();
+    }
+
+    private static List<String> efeitoDaAcao(AgenteProposta p) {
         return switch (p.getAcao()) {
             case COBRANCA_VENCIMENTO -> List.of("Novo vencimento: " + DIA.format(p.getData()) + ".",
                     "O link de pagamento atual deixa de valer; gere outro se precisar.",
@@ -351,6 +373,13 @@ public class PropostasDoAgente {
                         && (x.getAcao().area() != AcaoSensivel.Area.EXCLUSAO || String.valueOf(x.getVersaoVista()).equals(versaoNoEndereco)))
                 .orElseThrow(() -> new ConflictException("Esta confirmação não vale para esta ação. Nada foi feito.", "PROPOSTA_INVALIDA"));
         exigirSituacao(p, Set.of(Situacao.LIBERADA));
+        // A rota do acesso não recebe versão: o motivo confirmado é conferido aqui.
+        // shortcut: uma pausa criada entre esta leitura e a rota ainda passa; se acontecer, levar o motivo para o service.
+        if (p.getAcao().area() == AcaoSensivel.Area.PERMISSOES && !Objects.equals(p.getVersaoVista(),
+                transacao.execute(t -> ler(p.getAcao(), p.getAlunoId(), p.getAlvoId()).map(Alvo::versao).orElse(null)))) {
+            naoExecutada(p);
+            throw mudou();
+        }
         transacao.executeWithoutResult(t -> avancar(p, Set.of(Situacao.LIBERADA), Situacao.EXECUTANDO, p.getVersaoVista()));
         return p;
     }

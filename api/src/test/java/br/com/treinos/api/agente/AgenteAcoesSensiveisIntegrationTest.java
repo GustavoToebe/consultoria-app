@@ -443,6 +443,52 @@ class AgenteAcoesSensiveisIntegrationTest extends AbstractIntegrationTest {
         assertThat(eventos("ALUNO_ACESSO_REATIVADO")).hasSize(1);
     }
 
+    @Test
+    void jaFeitoPorOutroCaminhoNaoContaComoExecutada() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Sara Fictícia");
+        api.convidarEEntrar(admin, aluno);
+        JsonNode c = cobranca(aluno, HOJE.plusDays(11));
+        String conversa = novaConversa(admin);
+        String id = proposta(pedir(admin, conversa, "Sara pagou hoje em dinheiro", "propor_acao_cobranca",
+                "acao", "REGISTRAR_PAGAMENTO", "alunoId", aluno, "data", HOJE.toString(), "forma", "DINHEIRO"));
+        JsonNode requisicao = confirmarAsDuas(admin, id, null);
+        // Paga por outro caminho (como o aviso do provedor) antes de a requisição chegar: a rota devolveria 200 sem gravar.
+        api.post("/cobrancas/" + c.path("id").asString() + "/baixa-manual", admin,
+                Map.of("data", HOJE.toString(), "forma", "PIX_DIRETO", "versao", c.path("versao").asLong()), 200);
+        recusada(executar(admin, requisicao, id), 409, "CONFLITO_EDICAO");
+        assertThat(situacao(id)).isEqualTo("FALHOU");
+
+        String id2 = proposta(pedir(admin, conversa, "Desative o acesso da Sara ao app", "propor_acesso_aluno",
+                "alunoId", aluno, "acao", "DESATIVAR"));
+        JsonNode desativar = confirmarAsDuas(admin, id2, null);
+        api.post("/alunos/" + aluno + "/acesso/desativar", admin, null, 200);
+        recusada(executar(admin, desativar, id2), 409, "CONFLITO_EDICAO");
+        assertThat(situacao(id2)).isEqualTo("FALHOU");
+        assertThat(eventos("AGENTE_ACAO_NAO_EXECUTADA")).hasSize(2);
+    }
+
+    @Test
+    void pausaPorAtrasoDepoisDoCartaoPedeNovaLeitura() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Tito Fictício");
+        api.convidarEEntrar(admin, aluno);
+        cobranca(aluno, HOJE.minusDays(37));
+        api.post("/alunos/" + aluno + "/acesso/desativar", admin, null, 200);
+        String id = proposta(pedir(admin, novaConversa(admin), "Reative o acesso do Tito", "propor_acesso_aluno",
+                "alunoId", aluno, "acao", "REATIVAR"));
+        assertThat(etapa1(admin, id, 200).path("efeito").toString()).doesNotContain("atraso");
+
+        api.post("/alunos/" + aluno + "/acesso/reativar", admin, null, 200);
+        api.post("/alunos/" + aluno + "/pausar-acesso", admin, null, 200);
+        assertThat(etapa2(admin, id, null, 409).path("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
+        assertThat(etapa1(admin, id, 200).path("efeito").toString()).contains("pausado por atraso");
+        JsonNode requisicao = etapa2(admin, id, null, 200).path("requisicao");
+
+        // O motivo também não pode mudar depois da segunda confirmação.
+        api.post("/alunos/" + aluno + "/reativar-acesso", admin, null, 200);
+        recusada(executar(admin, requisicao, id), 409, "CONFLITO_EDICAO");
+        assertThat(situacao(id)).isEqualTo("FALHOU");
+    }
+
     // ---- quem pede e o que pede ----
 
     @Test

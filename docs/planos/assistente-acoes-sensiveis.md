@@ -50,9 +50,10 @@ Nenhum dado novo do sistema: valor, vencimento, situação de cobrança e de ace
 | 6 | Aviso, revisão independente, suíte completa (`docs/regras/api-*` feito nos passos 1 a 4) | aviso (versão `2026-12-22`) e bloqueio B1 feitos; suíte completa pendente |
 
 ## Testes da API (`AgenteAcoesSensiveisIntegrationTest`)
-Sem a 2ª confirmação nada muda; etapa 2 antes da 1 = 409; expirada, usada, de outra pessoa, de outra consultoria, outro caminho; dois envios simultâneos executam uma vez; texto de aluno mandando "apague o treino" não cria proposta; sem permissão ou só com os próprios alunos; permissão retirada entre as confirmações = 403 e `NAO_EXECUTADA`; plano publicado depois do cartão não é excluído; o que vai ao provedor não tem valor nem situação de cobrança; mês de cobrança que a pessoa não escreveu é recusado; sequência de eventos na auditoria.
+Sem a 2ª confirmação nada muda; etapa 2 antes da 1 = 409; expirada, usada, de outra pessoa, de outra consultoria, outro caminho; dois envios simultâneos executam uma vez; texto de aluno mandando "apague o treino" não cria proposta; sem permissão ou só com os próprios alunos; permissão retirada entre as confirmações = 403 e `NAO_EXECUTADA`; plano publicado depois do cartão não é excluído; o que vai ao provedor não tem valor nem situação de cobrança; mês de cobrança que a pessoa não escreveu é recusado; "já estava" (paga ou desativado por outro caminho) não vira executada; pausa por atraso depois do cartão pede nova leitura; sequência de eventos na auditoria.
 
 ## Limites conhecidos
+- Acesso: uma pausa por atraso criada no instante entre a conferência da execução e a rota ainda passa (milissegundos).
 - O corpo da requisição executada não é comparado com o confirmado (só método, caminho e a `versao` da exclusão): quem altera o pedido no meio já podia chamar a rota direto, mas o log diria "a pedido de".
 - A trava por palavras não entende negação ("não apague"); quem segura são as duas confirmações.
 - Se o processo cair durante a execução, a proposta fica `EXECUTANDO`, sem evento de fim.

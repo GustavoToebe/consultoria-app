@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.alunos.dto.AlunoDtos.EmailDeAcessoAlteradoResponse;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auditoria.ViaAssistente;
 import br.com.treinos.api.auth.CodigoLoginEmailRepositorio;
 import br.com.treinos.api.auth.RegrasSenha;
 import br.com.treinos.api.auth.Usuario;
@@ -152,6 +153,7 @@ public class AcessoDoAlunoService {
         Usuario usuario = usuarioDe(aluno);
         Instant quando = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS); // o banco guarda microssegundos: a resposta já sai igual à leitura seguinte
         if (alunos.desativarAcessoManualmente(aluno.getConsultoriaId(), aluno.getId(), quando) == 0) {
+            ViaAssistente.exigirMudanca();
             return alunoService.detalheDe(aluno); // já MANUAL
         }
         aluno.desativarAcesso(quando, MotivoDoAcessoDesativado.MANUAL);
@@ -174,6 +176,7 @@ public class AcessoDoAlunoService {
         AlunoService.exigirNaoAnonimizado(aluno);
         MotivoDoAcessoDesativado motivo = aluno.getAcessoDesativadoMotivo();
         if (motivo == null) {
+            ViaAssistente.exigirMudanca();
             return alunoService.detalheDe(aluno);
         }
         // O motivo ATRASO pode estar mascarado como MANUAL para quem não vê o Financeiro: a pausa só sai com a permissão dele,
