@@ -25,11 +25,14 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Minha conta com os dados reais da Central (contrato 6.3): {@code GET /integracao/v1/produtos/{produto}/instancias/
@@ -43,6 +46,10 @@ public class FonteDaContaCentral implements FonteDaConta {
 
     private static final Logger LOG = LoggerFactory.getLogger(FonteDaContaCentral.class);
 
+    private static final Duration INTERVALO_DA_SINCRONIZACAO = Duration.ofMinutes(1);
+
+    /** Última sincronização disparada pela Minha conta, por consultoria. */
+    private final Map<UUID, Instant> ultimasSincronizacoes = new ConcurrentHashMap<>();
     private final CentralClient central;
     private final IntegracaoProperties propriedades;
     private final JsonMapper json;
@@ -91,13 +98,25 @@ public class FonteDaContaCentral implements FonteDaConta {
 
     /**
      * A Central já a tem como ativa e aqui segue bloqueada (pagou e o webhook falhou): sincroniza agora, sem esperar a rodada de
-     * 8 h. O app recarrega a Minha conta depois do pagamento. A sincronização nunca lança.
+     * 8 h. O app recarrega a Minha conta depois do pagamento. A sincronização lê o produto inteiro na Central, por isso sai no
+     * máximo uma vez por minuto por consultoria. Ela nunca lança.
      */
     private void liberarSeJaPagou(UUID consultoriaId, MinhaContaDto conta) {
         if (conta.contratacao() != null && conta.contratacao().situacaoComercial() == SituacaoComercial.ATIVA
-                && !acesso.decidir(consultoriaId).liberado()) {
+                && !acesso.decidir(consultoriaId).liberado() && podeSincronizar(consultoriaId)) {
             sincronizacao.executar();
         }
+    }
+
+    private boolean podeSincronizar(UUID consultoriaId) {
+        Instant agora = Instant.now();
+        Instant anterior = ultimasSincronizacoes.get(consultoriaId);
+        if (anterior == null) {
+            return ultimasSincronizacoes.putIfAbsent(consultoriaId, agora) == null;
+        }
+        // `replace` só deixa passar um dos pedidos simultâneos.
+        return !agora.isBefore(anterior.plus(INTERVALO_DA_SINCRONIZACAO))
+                && ultimasSincronizacoes.replace(consultoriaId, anterior, agora);
     }
 
     /**

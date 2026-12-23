@@ -42,7 +42,8 @@ public class AcessoPorDireitos {
     static final String MENSAGEM_ALUNO = "O acesso do seu treinador está suspenso. Fale com ele.";
 
     /**
-     * {@code bloqueio}: o código estruturado do bloqueio ({@link #TESTE_ENCERRADO} ou {@link #ATRASO_PAGAMENTO}; nulo nos demais).
+     * {@code bloqueio}: o código estruturado do bloqueio ({@link #TESTE_ENCERRADO} ou {@link #ATRASO_PAGAMENTO}; nulo nos demais,
+     * e no atraso também para equipe e aluno: cobrança só o Administrador enxerga).
      * {@code soAssinatura}: bloqueada, mas este usuário entra e usa só as rotas da assinatura ou do pagamento.
      */
     public record Decisao(boolean liberado, String motivo, String bloqueio, boolean soAssinatura) {
@@ -88,15 +89,16 @@ public class AcessoPorDireitos {
         if (decisao.liberado()) {
             return decisao;
         }
+        String codigoDeQuemNaoPaga = ATRASO_PAGAMENTO.equals(decisao.bloqueio()) ? null : decisao.bloqueio();
         if (papel == Papel.ALUNO) {
-            return new Decisao(false, MENSAGEM_ALUNO, decisao.bloqueio(), false);
+            return new Decisao(false, MENSAGEM_ALUNO, codigoDeQuemNaoPaga, false);
         }
         if (decisao.bloqueio() != null && papel == Papel.TREINADOR && !tecnico
                 && repositorio.podeVerConta(consultoriaId, usuarioId)) {
             String mensagem = ATRASO_PAGAMENTO.equals(decisao.bloqueio()) ? MENSAGEM_ATRASO_ADMINISTRADOR : MENSAGEM_TESTE_ADMINISTRADOR;
             return new Decisao(false, mensagem, decisao.bloqueio(), true);
         }
-        return decisao;
+        return new Decisao(false, decisao.motivo(), codigoDeQuemNaoPaga, false);
     }
 
     /** A Central respondeu que o e-mail do cadastro já tinha usado o teste grátis (o aviso próprio do teste encerrado). */

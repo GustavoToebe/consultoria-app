@@ -711,6 +711,15 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
       expect((await vencida.listar()).map((r) => r.serieUid)).toEqual(['novo']);
     });
 
+    it('reter de novo sem ter retomado (o "Sair" na pausa) não renova o prazo', async () => {
+      const t0 = Date.parse('2026-10-07T12:00:00Z');
+      const repo = aparelho('u1', instante(t0, 0));
+      await repo.registrar(serie('x'));
+      await repo.reterSoAFila();
+      expect(await aparelho('u1', instante(t0, 20 * DIA_MS)).reterSoAFila()).toBe(1);
+      expect(await aparelho('u1', instante(t0, DIAS_FILA_RETIDA * DIA_MS)).descartarFilaRetidaVencida()).toBe('vencida');
+    });
+
     it('a varredura do aparelho apaga a fila vencida de qualquer usuário, sem enviar e sem tocar nas outras', async () => {
       const listaDeFilas = emMemoria();
       const t0 = Date.parse('2026-10-07T12:00:00Z');

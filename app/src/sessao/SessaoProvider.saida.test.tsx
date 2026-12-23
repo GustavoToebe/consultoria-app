@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { SessaoProvider, useSessao } from './SessaoProvider';
 
@@ -53,6 +54,7 @@ jest.mock('../aluno/atualizacao/fotos/configuracaoSalva', () => ({ esquecerConfi
 jest.mock('../offline/arquivoDeMidia', () => ({ apagarTodasAsMidiasLocais: jest.fn() }));
 jest.mock('../offline/arquivosTemporarios', () => ({ apagarArquivosTemporarios: jest.fn() }));
 jest.mock('../aluno/push/pushNativo', () => ({}));
+jest.mock('../treinador/push/pushDoTreinador', () => ({ removerPushDoTreinadorAoSair: jest.fn(async () => undefined) }));
 jest.mock('../pdf/logoEmMemoria', () => ({ limparLogosEmMemoria: jest.fn() }));
 jest.mock('./armazenamentoSeguro', () => ({ lerRefresh: jest.fn(async () => 'refresh') }));
 
@@ -100,4 +102,19 @@ it('com o AlunoProvider montado quem limpa é ele: "Sair" apaga também a fila',
   expect(limpar).toHaveBeenCalledWith('aluno-1', 'sair');
   expect(await AsyncStorage.getItem(`${CHAVE}registros`)).toBeNull();
   expect(await AsyncStorage.getItem('treinos:filasRetidas')).toBeNull();
+});
+
+describe('treinador na tela de bloqueio, sem o `LembretesDoTreinador` montado', () => {
+  const aluno = mockLogin.usuario;
+  beforeAll(() => {
+    mockLogin.usuario = { id: 'treinador-1', papel: 'TREINADOR', nome: 'Treinador Fictício' };
+  });
+  afterAll(() => {
+    mockLogin.usuario = aluno;
+  });
+
+  it('"Sair" encerra os lembretes de compromisso agendados', async () => {
+    await Renderer.act(async () => sessao().sair());
+    expect(encerrarLembretesDeCompromisso).toHaveBeenCalledWith('treinador-1');
+  });
 });

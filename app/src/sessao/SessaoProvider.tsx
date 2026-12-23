@@ -36,6 +36,7 @@ import { registrarPushDoAparelho, removerPushDoAparelho } from '../aluno/push/pu
 import { registrarPushDoTreinador, removerPushDoTreinadorAoSair } from '../treinador/push/pushDoTreinador';
 import { recebePushDeAtencao } from '../treinador/push/regraDoPushDoTreinador';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
+import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { apagarArquivosTemporarios } from '../offline/arquivosTemporarios';
 import { limparLogosEmMemoria } from '../pdf/logoEmMemoria';
 import { lerRefresh } from './armazenamentoSeguro';
@@ -317,7 +318,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     const execucao = (async () => {
       // `AlunoProvider` fora da árvore (acesso pausado, termos por aceitar): ninguém registrou a limpeza nem avisou da fila não
       // enviada, então sai tudo menos ela, como na sessão recusada.
-      const alunoSemProvedor = perfilAtual.current?.usuario.papel === 'ALUNO' && limpezasDoAluno.current.size === 0;
+      const papel = perfilAtual.current?.usuario.papel;
+      const alunoSemProvedor = papel === 'ALUNO' && limpezasDoAluno.current.size === 0;
       try {
         await apagarDadosDaSessaoLocal({
           usuarioId,
@@ -327,6 +329,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           limpezas: limpezas.current,
         });
         if (alunoSemProvedor && usuarioId) await limparDadosDoAluno(usuarioId, 'recusada').catch(() => undefined);
+        // Na tela de bloqueio o `LembretesDoTreinador`, que registra esta limpeza, não está montado.
+        if (papel === 'TREINADOR' && usuarioId) await encerrarLembretesDeCompromisso(usuarioId).catch(() => undefined);
         // PDFs e exportação LGPD gravados para o compartilhar: nada de dado de aluno sobrando no cache.
         try { apagarArquivosTemporarios(); } catch { /* sem a pasta, nada a apagar */ }
       } finally {

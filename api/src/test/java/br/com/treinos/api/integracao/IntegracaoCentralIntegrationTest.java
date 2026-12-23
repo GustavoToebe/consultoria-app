@@ -798,6 +798,7 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
                 Map.of("codigo", codigoDoConvite(resposta), "senha", ApiDeTeste.SENHA), 200);
         String emailMembro = ApiDeTeste.emailUnico("membro");
         JsonNode membro = entrarPorConviteDeEquipe(admin, emailMembro, perfilDe(admin, "Assistente"));
+        JsonNode aluno = api.convidarEEntrar(admin, api.criarAluno(admin, "Aluno Fictício Atraso"));
 
         central("PUT", "/integracao/v1/instancias/" + tenant + "/direitos", emAtraso(contratacao, tenant, 2), null, 200);
 
@@ -821,9 +822,16 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
             assertThat(recusada.path("fieldErrors").path(0).path("field").asString()).isEqualTo("ATRASO_PAGAMENTO");
             assertThat(recusada.path("message").asString()).contains("atraso").doesNotContain("ATRASO_");
         }
+        // Equipe e aluno não recebem o código: cobrança é assunto do Administrador.
         api.get("/eu", membro, 401);
-        assertThat(api.post("/auth/login", null, Map.of("email", emailMembro, "senha", ApiDeTeste.SENHA), 403)
-                .path("message").asString()).contains("administrador").doesNotContain("ATRASO_");
+        JsonNode membroRecusado = api.post("/auth/login", null, Map.of("email", emailMembro, "senha", ApiDeTeste.SENHA), 403);
+        assertThat(membroRecusado.path("message").asString()).contains("administrador").doesNotContain("ATRASO_");
+        assertThat(membroRecusado.path("fieldErrors").isEmpty()).isTrue();
+        api.get("/aluno/painel", aluno, 401);
+        JsonNode alunoRecusado = api.post("/auth/login", null,
+                Map.of("email", aluno.path("usuario").path("email").asString(), "senha", ApiDeTeste.SENHA), 403);
+        assertThat(alunoRecusado.path("message").asString()).contains("treinador").doesNotContain("ATRASO_");
+        assertThat(alunoRecusado.path("fieldErrors").isEmpty()).isTrue();
         CENTRAL.statusTransparente.set(200);
     }
 
@@ -845,6 +853,27 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(api.get("/eu", admin, 200).has("bloqueio")).isFalse();
         api.get("/alunos", admin, 200);
+    }
+
+    /** A Central segue ATIVA e a API bloqueada: recarregar a Minha conta não vira uma sincronização a cada pedido. */
+    @Test
+    void minhaContaNaoSincronizaDeNovoAntesDeUmMinuto() throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        String email = ApiDeTeste.emailUnico("admin");
+        JsonNode resposta = provisionar(contratacao, email);
+        UUID tenant = UUID.fromString(resposta.path("tenantId").asString());
+        JsonNode admin = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", codigoDoConvite(resposta), "senha", ApiDeTeste.SENHA), 200);
+        central("PUT", "/integracao/v1/instancias/" + tenant + "/direitos", emAtraso(contratacao, tenant, 2), null, 200);
+        CENTRAL.direitos.set("{\"itens\":[],\"total\":0}");
+        CENTRAL.minhaConta.set("{\"contratacao\":{\"diaVencimento\":10,\"situacaoComercial\":\"ATIVA\"}}");
+        api.get("/minha-conta", admin, 200);
+
+        CENTRAL.direitos.set(json.writeValueAsString(Map.of("total", 1, "itens",
+                List.of(direitos(contratacao, tenant, 3, "ATIVA", true)))));
+        api.get("/minha-conta", admin, 200);
+
+        assertThat(api.get("/eu", admin, 200).has("bloqueio")).isTrue();
     }
 
     private static Map<String, Object> emAtraso(UUID contratacao, UUID tenant, long versao) {

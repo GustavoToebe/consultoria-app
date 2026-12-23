@@ -1335,7 +1335,9 @@ export class RepositorioChaveValor implements RepositorioLocal {
         // A preferência só fica se ainda não foi enviada; a enviada sai com o resto (o servidor a tem).
         if (!preferenciaPendente) await this.kv.apagar([this.chave('preferenciaDeMarcacao')]);
         if (!aguaPendente) await this.kv.apagar([this.chave('preferenciaDeAgua')]);
-        await this.kv.gravar(this.chave('filaRetida'), JSON.stringify({ desde: this.agora().toISOString() }));
+        // Reter de novo sem ter retomado (o "Sair" na pausa) não renova o prazo.
+        const marca = await this.lerJson<MarcaDaFilaRetida | null>('filaRetida', null);
+        await this.kv.gravar(this.chave('filaRetida'), JSON.stringify({ desde: marca?.desde ?? this.agora().toISOString() }));
       }
       this.encerrado = true;
       await apagarChavesDoUsuario(this.kv, this.usuarioId, total ? CHAVES_DA_FILA_RETIDA : []);
