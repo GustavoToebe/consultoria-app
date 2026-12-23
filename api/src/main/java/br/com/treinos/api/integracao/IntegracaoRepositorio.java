@@ -26,6 +26,14 @@ public class IntegracaoRepositorio {
 
     public record ConviteDoAdministrador(UUID id, String nome, String email) { }
 
+    /** Dado pessoal: {@code toString} sem nada. */
+    public record NovoCliente(String email, String nome, String consultoria, String plano) {
+        @Override
+        public String toString() {
+            return "NovoCliente[***]";
+        }
+    }
+
     private final JdbcTemplate jdbc;
 
     public IntegracaoRepositorio(JdbcTemplate jdbc) {
@@ -104,6 +112,29 @@ public class IntegracaoRepositorio {
                 + "+ (select count(*) from usuario_convite where consultoria_id = ? and usado_em is null and expira_em > now())",
                 Long.class, consultoriaId, consultoriaId);
         return total == null ? 0 : total;
+    }
+
+    // --- boas-vindas ao virar cliente (V290) -------------------------------------------------------------------------
+
+    /**
+     * Marca e devolve a quem escrever (o administrador ativo mais antigo), só se a consultoria está ATIVA, tem um e ainda não foi
+     * marcada. A conferência está no {@code UPDATE}: de duas chamadas simultâneas, só uma recebe a linha.
+     */
+    public Optional<NovoCliente> marcarBoasVindasCliente(UUID consultoriaId) {
+        return jdbc.query("update direitos_locais d set boas_vindas_cliente_em = now(), atualizado_em = now() "
+                        + "from consultoria c, (select u.email, u.nome from usuario u join perfil p on p.consultoria_id = u.consultoria_id "
+                        + "and p.id = u.perfil_id where u.consultoria_id = ? and u.papel = 'TREINADOR' and u.ativo and not u.tecnico "
+                        + "and p.ativo and p.acesso_total order by u.criado_em, u.id limit 1) a "
+                        + "where d.consultoria_id = ? and c.id = d.consultoria_id and d.situacao = 'ATIVA' "
+                        + "and d.boas_vindas_cliente_em is null returning a.email, a.nome, c.nome, d.plano_nome",
+                (rs, n) -> new NovoCliente(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)),
+                consultoriaId, consultoriaId).stream().findFirst();
+    }
+
+    /** Marca sem enviar a consultoria que já era cliente antes desta gravação, qualquer que seja a situação nova. */
+    public void dispensarBoasVindasCliente(UUID consultoriaId) {
+        jdbc.update("update direitos_locais set boas_vindas_cliente_em = now(), atualizado_em = now() "
+                + "where consultoria_id = ? and boas_vindas_cliente_em is null", consultoriaId);
     }
 
     // --- convite do primeiro administrador ---------------------------------------------------------------------------

@@ -41,6 +41,8 @@ Eliminar os atritos, duplicações de cadastro e remendos criados entre os fluxo
 
 - [ ] 0. Alinhar repositórios locais (`central-unificada` em `origin/main` e arquivamento do clone antigo `central`) — commit/run: —
 - [ ] 1. Fluxo atômico **"Ativar assinatura"** a partir do Teste + correção do bug `R16` + **E-mail de boas-vindas de cliente ativo** — commit/run: —
+  - [x] E-mail de boas-vindas (`consultoria-app`, item 5, 22/12): `BoasVindasClienteEmail` + `V290` (número provisório) — commit/run: —
+  - [ ] Parte da Central (itens 1 a 4) — commit/run: —
 - [ ] 2. Fonte única de documento/endereço no `Cliente` em teste e ajustes Asaas (`notificationDisabled`, carteira de sócio opcional com split 0) — commit/run: —
 - [ ] 3. Unificação da troca de plano (upgrade imediato sem ajuste picado) + suporte a **Anual com `USO_MENSAL` de alunos** — commit/run: —
 - [ ] 4. Painel da Central enxuto: **Ficha 360° da Consultoria** e menu lateral focado em operação — commit/run: —
@@ -80,6 +82,7 @@ Na Central, cada passo de código sai em **branch curta a partir de `origin/main
    - Adicionar marca idempotente `boas_vindas_cliente_em timestamptz` em `direitos_locais` (migration aditiva no `consultoria-app`);
    - Em `DireitosService` e `ProvisionamentoService`: na **primeira vez** que a consultoria recebe `situacao = "ATIVA"` (com administrador já ativo e `boas_vindas_cliente_em IS NULL`), marcar o timestamp na transação e agendar no `afterCommit` o envio via `EnviadorDeEmail` (Resend já configurado em produção);
    - **Visual e conteúdo do e-mail:** mesmo padrão visual escuro da marca já aprovado em `ConfirmacaoDaListaDeEspera.java` (`#070707` / `#0F0F0F` / vermelho `#F2050B`, logo das três barras em HTML inline + versão texto puro, `replyTo = contato@overtraining.app`), saudando o fundador pelo primeiro nome, confirmando o **nome da consultoria** e o **plano ativado**, listando os 3 passos rápidos para começar (Marca/PDF, Importação ou 1º ciclo de alunos e App do aluno) e botão **`Acessar meu painel`** (`APP_URL/treinador`). Falha do provedor de e-mail nunca desfaz a ativação dos direitos (apenas registra classe do erro no log, sem e-mail nem nome).
+   - **Feito (22/12):** consultoria que já era `ATIVA` antes da `V290` não recebe (nem a do treinador já em produção, `ATIVA` desde antes de 28/11: a marca só é gravada em quem passa a `ATIVA`, sem preenchimento retroativo). Consultoria nova criada pela Central (`CONVIDADO`) não tem administrador ativo nesse momento e fica só com o convite. Se o provedor falhar, não há reenvio.
 
 **Aceite.** Cadastrar treinador no teste via contrato 6.8 (com CPF no cadastro), clicar em `[Ativar assinatura]` escolhendo `Starter` (padrão proporcional da base), confirmar e liquidar: nenhum segundo cliente é criado, o `Cliente` original passa a `em_teste = false` com o CPF gravado, o `Interessado` vira `CONVERTIDO`, as faturas futuras de R$ 0,00 do teste somem, os direitos `ATIVA` chegam à `consultoriaId` e o fundador recebe **exatamente 1 e-mail de boas-vindas** (reenviar a mesma versão ou trocar de `Starter` para `Premium` depois não dispara segundo e-mail de boas-vindas; provisionar direto como `ATIVA` adotando conta existente — caso Saraiva — também dispara 1 única vez).
 
