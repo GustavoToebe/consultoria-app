@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
+import { assistenteVisivel } from '../../../dominio/agente';
 import { RecusaDaLeitura } from '../../../dominio/arquivoNoEditor';
 import { BYTES_POR_ARQUIVO } from '../../../dominio/importacaoAssistida';
 import { motivoDoArquivo, type AbaDaOrigem } from '../../../dominio/trazerPronto';
@@ -12,8 +13,10 @@ import { type ItemComIcone, ListaComIcones } from '../../../ui/ListaComIcones';
 import { RolagemComTopo } from '../../../ui/RolagemComTopo';
 import { Texto } from '../../../ui/Texto';
 import { useFecharComAviso } from '../../../comunidade/useFecharComAviso';
+import { useAgente } from '../../agente/agente';
 import { arquivoSolto, escolherArquivoDoEditor, type ArquivoDoEditor } from '../escolherArquivoDoEditor';
 import { IndicadorDeEtapas } from '../planilhaCompleta/IndicadorDeEtapas';
+import { type LeituraComAssistente, OfertaDoAssistente } from './OfertaDoAssistente';
 import { PassoOrigem, type EstadoDoArquivo } from './PassoOrigem';
 
 type Passo = 'origem' | 'conferir' | 'pronto';
@@ -23,13 +26,14 @@ const PASSOS = [{ etapa: 'origem', rotulo: 'Origem' }, { etapa: 'conferir', rotu
  * "Trazer pronto" (22/12, `docs/planos/trazer-pronto-22-12.md`): a janela única dos editores da pasta, em três passos (Origem →
  * Conferir → Pronto). Aqui moram os passos, o texto e o arquivo; o que foi lido (`L`), a conferência e o que "trazer" faz são do
  * editor (`FolhaTrazerTreino`, `FolhaTrazerDieta`, `FolhaTrazerMobilidade`). Nada muda no rascunho antes do "Trazer para o editor". O texto e o arquivo
- * ficam só na memória desta janela: nem em log nem no aparelho.
+ * ficam só na memória desta janela: nem em log nem no aparelho. Com o `assistente`, o texto que o leitor não entendeu pode ser
+ * lido pela IA, só no toque (gasta créditos).
  * No PC a janela tem uma altura só, nas duas abas e nos três passos: o miolo é fixo (`ALTURA_DO_MIOLO`, até o que cabe na
  * tela) e o que passa rola dentro dele. No celular a folha já ocupa a tela inteira e rola com o rodapé fixo.
  */
 export function FolhaTrazerPronto<L>({
   titulo, rotuloDoTexto, exemplo, comArquivo, semIA = false, comecarPeloTexto, espera, avisoDaBiblioteca, lerTexto, nadaNoTexto, lerArquivo, aoLer,
-  conferencia, contagem, resumo, comoEntra, impedimento, aoTrazer, aoFechar, children,
+  conferencia, contagem, resumo, comoEntra, impedimento, assistente, aoTrazer, aoFechar, children,
 }: {
   titulo: string;
   rotuloDoTexto: string;
@@ -57,12 +61,19 @@ export function FolhaTrazerPronto<L>({
   comoEntra: ItemComIcone[];
   /** Por que não dá para trazer (limite do plano). */
   impedimento: string | null;
+  /** A leitura pela IA deste editor (a mobilidade não tem) e quantos trechos o leitor do app deixou sem entender. */
+  assistente?: { ler: (texto: string) => Promise<LeituraComAssistente<L>>; naoEntendidas: number };
   aoTrazer: () => void;
   aoFechar: () => void;
   /** Folha por cima desta (escolher da biblioteca). */
   children?: ReactNode;
 }) {
-  const { emTeste, importacaoPorImagemHabilitada } = useSessao();
+  const { emTeste, importacaoPorImagemHabilitada, agenteHabilitado, pode } = useSessao();
+  // No teste grátis a leitura por IA é fechada, como a do arquivo.
+  const comAssistente = assistente !== undefined && !emTeste && assistenteVisivel(agenteHabilitado, pode);
+  const agente = useAgente();
+  const [ia, setIa] = useState<{ estado: 'parado' | 'lendo' } | { estado: 'erro'; erro: unknown } | { estado: 'lido'; creditos: number }>({ estado: 'parado' });
+  const interpretando = ia.estado === 'lendo';
   const comImagem = importacaoPorImagemHabilitada && !semIA;
   const janela = useWindowDimensions();
   // O mesmo corte da `Folha`: daqui para cima ela é centralizada, na altura do conteúdo.
@@ -89,11 +100,12 @@ export function FolhaTrazerPronto<L>({
   }, [passo]);
 
   const lendo = arquivo.estado === 'lendo';
-  const { fechar, aviso } = useFecharComAviso(true, texto.trim() !== '' || lendo || arquivo.estado === 'lido' || passo !== 'origem', aoFechar);
+  const { fechar, aviso } = useFecharComAviso(true, texto.trim() !== '' || lendo || interpretando || arquivo.estado === 'lido' || passo !== 'origem', aoFechar);
 
   const mudarAba = (nova: AbaDaOrigem) => {
     vez.current += 1;
     if (lendo) setArquivo({ estado: 'parado' });
+    if (interpretando) setIa({ estado: 'parado' });
     setAba(nova);
   };
   const conferirTexto = () => {
@@ -103,6 +115,7 @@ export function FolhaTrazerPronto<L>({
       aoLer(lido);
       setTextoLido(texto);
       setArquivo({ estado: 'parado' });
+      setIa({ estado: 'parado' });
     }
     setPasso('conferir');
   };
@@ -116,10 +129,33 @@ export function FolhaTrazerPronto<L>({
       if (esta !== vez.current) return;
       aoLer(lido);
       setTextoLido(null);
+      setIa({ estado: 'parado' });
       setArquivo({ estado: 'lido', nome: escolhido.nome, tamanho: escolhido.tamanho });
       setPasso('conferir');
     }, (erro: unknown) => { if (esta === vez.current) setArquivo({ estado: 'erro', erro }); });
   };
+  const interpretar = () => {
+    if (!assistente || interpretando) return;
+    vez.current += 1;
+    const esta = vez.current;
+    setIa({ estado: 'lendo' });
+    assistente.ler(texto).then(({ lido, creditos }) => {
+      agente?.relerSaldo();
+      if (esta !== vez.current) return;
+      aoLer(lido);
+      setTextoLido(texto);
+      setErroDoTexto(null);
+      setArquivo({ estado: 'parado' });
+      setIa({ estado: 'lido', creditos });
+      setPasso('conferir');
+    }, (erro: unknown) => {
+      agente?.relerSaldo();
+      if (esta === vez.current) setIa({ estado: 'erro', erro });
+    });
+  };
+  const oferta = (explicacao: string) => (
+    <OfertaDoAssistente explicacao={explicacao} lendo={interpretando} erro={ia.estado === 'erro' ? ia.erro : null} aoInterpretar={interpretar} />
+  );
   const escolher = () => {
     const esta = vez.current;
     escolherArquivoDoEditor(comImagem).then((e) => { if (e && esta === vez.current) ler(e); }, (erro: unknown) => setArquivo({ estado: 'erro', erro }));
@@ -134,16 +170,17 @@ export function FolhaTrazerPronto<L>({
   };
 
   // O motivo do botão desabilitado (e o aviso das dúvidas) fica à esquerda, na linha dos botões: embaixo dele, aumentaria o rodapé.
-  const motivo = passo === 'origem' ? (aba === 'texto' ? (texto.trim() ? espera : 'Cole o texto primeiro.') : null)
-    : passo === 'pronto' ? impedimento
-      : contagem.entram === 0 ? 'Tudo foi ignorado: não há o que trazer.'
-        : contagem.pendentes === 0 ? null
-          : contagem.pendentes === 1 ? '1 item com dúvida entra como está.' : `${contagem.pendentes} itens com dúvida entram como estão.`;
+  const motivo = interpretando ? 'Espere o assistente terminar de ler.'
+    : passo === 'origem' ? (aba === 'texto' ? (texto.trim() ? espera : 'Cole o texto primeiro.') : null)
+      : passo === 'pronto' ? impedimento
+        : contagem.entram === 0 ? 'Tudo foi ignorado: não há o que trazer.'
+          : contagem.pendentes === 0 ? null
+            : contagem.pendentes === 1 ? '1 item com dúvida entra como está.' : `${contagem.pendentes} itens com dúvida entram como estão.`;
   const acoes = passo === 'origem' ? (
     <>
       <Botao key="cancelar" rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />
       {aba === 'texto' ? (
-        <Botao key="conferir" rotulo="Conferir" aoTocar={conferirTexto} desabilitado={!texto.trim() || espera !== null} />
+        <Botao key="conferir" rotulo="Conferir" aoTocar={conferirTexto} desabilitado={!texto.trim() || espera !== null || interpretando} />
       ) : arquivo.estado === 'lido' ? <Botao key="conferir" rotulo="Conferir" aoTocar={() => setPasso('conferir')} />
         // Em Arquivo a leitura já leva à conferência, sem botão. No celular os botões são empilhados: o lugar dele fica, para o rodapé não encolher.
         : noCentro ? null : (
@@ -155,7 +192,7 @@ export function FolhaTrazerPronto<L>({
   ) : passo === 'conferir' ? (
     <>
       <Botao key="voltar" rotulo="Voltar" tipo="secundario" aoTocar={() => setPasso('origem')} />
-      <Botao key="continuar" rotulo="Continuar" aoTocar={() => setPasso('pronto')} desabilitado={contagem.entram === 0} />
+      <Botao key="continuar" rotulo="Continuar" aoTocar={() => setPasso('pronto')} desabilitado={contagem.entram === 0 || interpretando} />
     </>
   ) : (
     <>
@@ -165,10 +202,20 @@ export function FolhaTrazerPronto<L>({
   );
 
   const conteudo = passo === 'origem' ? (
-    <PassoOrigem comArquivo={comArquivo} semIA={semIA} aba={aba} aoMudarAba={mudarAba} texto={texto} aoMudarTexto={(t) => { setTexto(t); setErroDoTexto(null); }}
-      rotuloDoTexto={rotuloDoTexto} exemplo={exemplo} erroDoTexto={erroDoTexto} avisoDaBiblioteca={avisoDaBiblioteca}
+    <PassoOrigem comArquivo={comArquivo} semIA={semIA} aba={aba} aoMudarAba={mudarAba} texto={texto} aoMudarTexto={(t) => { setTexto(t); setErroDoTexto(null); if (ia.estado === 'erro') setIa({ estado: 'parado' }); }}
+      rotuloDoTexto={rotuloDoTexto} exemplo={exemplo} erroDoTexto={erroDoTexto} avisoDaBiblioteca={avisoDaBiblioteca} textoTravado={interpretando}
+      oferta={comAssistente && erroDoTexto ? oferta('O leitor do app não entendeu este texto. O assistente de IA pode interpretar.') : null}
       arquivo={arquivo} espera={espera} comImagem={comImagem} preencher={noCentro} aoEscolher={escolher} aoRemover={remover} aoSoltar={soltar} />
-  ) : passo === 'conferir' ? conferencia : (
+  ) : passo === 'conferir' ? (
+    <>
+      {ia.estado === 'lido' ? (
+        <Texto variante="suave">{`O assistente leu o texto e usou ${ia.creditos === 1 ? '1 crédito' : `${ia.creditos} créditos`}. Confira tudo antes de trazer.`}</Texto>
+      ) : comAssistente && textoLido !== null && assistente.naoEntendidas > 0
+        ? oferta(`${assistente.naoEntendidas === 1 ? '1 trecho do texto não foi entendido' : `${assistente.naoEntendidas} trechos do texto não foram entendidos`}. O assistente de IA pode ler o texto inteiro de novo; o que você acertou aqui é substituído.`)
+        : null}
+      {conferencia}
+    </>
+  ) : (
     <>
       <Texto variante="titulo" nivel={3}>{resumo}</Texto>
       <ListaComIcones itens={comoEntra} compacta />

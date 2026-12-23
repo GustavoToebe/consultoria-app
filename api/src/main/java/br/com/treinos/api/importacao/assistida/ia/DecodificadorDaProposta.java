@@ -1,7 +1,9 @@
 package br.com.treinos.api.importacao.assistida.ia;
 
+import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.treino.ConteudoTreino;
+import br.com.treinos.api.treino.ValidadorTreino;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -10,6 +12,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -38,6 +41,9 @@ final class DecodificadorDaProposta {
                     ou outra nota, ou null,
                   "cadencia": "3-1-1-0" (4 partes separadas por hífen, cada uma de 0 a 9 ou X) ou null,
                   "isometriaSegundos": 1 a 120 ou null,
+                  "grupo": {"tipo": "SUPERSET" (bi-set ou superset), "AGONISTA_ANTAGONISTA", "TRI_SET", "GIANT_SET",
+                    "CIRCUITO", "PRE_EXAUSTAO" ou "POS_EXAUSTAO", "id": número, "voltas": voltas do circuito ou null}
+                    ou null,
                   "series": [{"quantidade": quantas séries iguais, "tipo": o CODIGO da metodologia ou null,
                     "repsMin": número ou null, "repsMax": número ou null, "amrap": true ou null,
                     "rir": 0 a 10 ou null, "rpe": 1 a 10, de meio em meio, ou null,
@@ -66,6 +72,10 @@ final class DecodificadorDaProposta {
             "1 aquec, 2 prep, 3 válidas": três grupos de séries do mesmo exercício (aquecimento, preparação e válidas,
             as de trabalho); a faixa de repetições escrita vale só para as válidas. A borda laranja em volta de exercícios
             (superset) ou de alimentos (opções de substituição) não aparece no texto: não invente esse agrupamento.
+            "grupo": só quando o texto diz que exercícios são feitos em sequência (bi-set, superset, tri-set, giant set,
+            circuito, pré ou pós-exaustão, marcas como "A1" e "A2", ou "+" ligando dois nomes). Cada exercício é um item
+            próprio, um ao lado do outro, com o mesmo "tipo" e o mesmo "id"; cada conjunto tem um "id" diferente.
+            "voltas" só quando o documento escreve.
             Em planilhas, a linha "Colunas:" dá o nome de cada coluna; as linhas seguintes são os dados.
             "suplementos": whey, creatina, vitaminas e similares. "medicacoes": remédios, hormônios, anabolizantes,
             ergogênicos e qualquer outra substância com dose (ex.: "Testosterona enantato 250 mg/sem").
@@ -271,6 +281,7 @@ final class DecodificadorDaProposta {
                 "Treino: só as " + MAX_SESSOES + " primeiras divisões entraram.")) {
             String nomeSessao = texto(s, "nome", 80, avisos, "um nome de divisão");
             List<ConteudoTreino.ExercicioPlano> exercicios = new ArrayList<>();
+            List<JsonNode> conjuntos = new ArrayList<>(); // o "grupo" de cada exercício que entrou, na mesma posição
             for (JsonNode e : lista(s.path("exercicios"), MAX_EXERCICIOS, avisos,
                     (nomeSessao == null ? "Treino" : nomeSessao) + ": só os " + MAX_EXERCICIOS + " primeiros exercícios entraram.")) {
                 String nome = texto(e, "nome", 120, avisos, "um nome de exercício");
@@ -312,13 +323,52 @@ final class DecodificadorDaProposta {
                         comNotas(texto(e, "observacao", 1000, avisos, "uma observação de exercício"), notas), true, "kg",
                         List.copyOf(series), cadencia != null && CADENCIA.matcher(cadencia).matches() ? cadencia : null,
                         inteiro(e, "isometriaSegundos", 1, 120), null));
+                conjuntos.add(e.path("grupo"));
             }
             if (!exercicios.isEmpty()) {
+                List<ConteudoTreino.Grupo> gruposDaSessao = conjugar(exercicios, conjuntos);
                 sessoes.add(new ConteudoTreino.Sessao(UUID.randomUUID(), nomeSessao,
-                        inteiro(s, "diaSemana", 1, 7), null, null, null, null, List.copyOf(exercicios)));
+                        inteiro(s, "diaSemana", 1, 7), null, null, null, null, List.copyOf(exercicios), gruposDaSessao));
             }
         }
         return sessoes.isEmpty() ? null : new ConteudoTreino(null, null, List.copyOf(sessoes));
+    }
+
+    /**
+     * Exercícios conjugados: os de mesmo "tipo" e "id" viram um grupo da sessão (e apontam para ele) quando estão um ao
+     * lado do outro e no tamanho que a técnica aceita; senão ficam soltos, com o conjugado anotado na observação (nada se
+     * perde e nada é inventado). A metodologia da consultoria é conferida depois, pelo {@code TiposDaMetodologia}.
+     */
+    private static List<ConteudoTreino.Grupo> conjugar(List<ConteudoTreino.ExercicioPlano> exercicios, List<JsonNode> conjuntos) {
+        Map<String, List<Integer>> porConjunto = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < conjuntos.size(); i++) {
+            String tipo = texto(conjuntos.get(i), "tipo");
+            if (tipo != null) {
+                String id = texto(conjuntos.get(i), "id");
+                tipo = tipo.toUpperCase(java.util.Locale.ROOT);
+                porConjunto.computeIfAbsent(("BI_SET".equals(tipo) ? ConteudoTreino.SUPERSET : tipo) + "|" + id,
+                        k -> new ArrayList<>()).add(i);
+            }
+        }
+        List<ConteudoTreino.Grupo> grupos = new ArrayList<>();
+        porConjunto.forEach((chave, membros) -> {
+            String tipo = chave.substring(0, chave.indexOf('|'));
+            boolean juntos = membros.getLast() - membros.getFirst() + 1 == membros.size();
+            if (!chave.endsWith("|null") && juntos && grupos.size() < 20
+                    && ValidadorTreino.tamanhoDoGrupoServe(tipo, membros.size())) {
+                Integer voltas = ConteudoTreino.CIRCUITO.equals(tipo)
+                        ? inteiro(conjuntos.get(membros.getFirst()), "voltas", 1, ValidadorTreino.MAXIMO_DE_VOLTAS) : null;
+                ConteudoTreino.Grupo grupo = new ConteudoTreino.Grupo(UUID.randomUUID(), tipo, null, voltas);
+                grupos.add(grupo);
+                membros.forEach(i -> exercicios.set(i, exercicios.get(i).comGrupoUid(grupo.uid())));
+            } else {
+                var combinacao = ConfiguracaoConsultoria.padrao().combinacao(tipo);
+                Set<String> nota = Set.of("Conjugado no documento: " + (combinacao == null ? "sim" : combinacao.nome()) + ".");
+                membros.forEach(i -> exercicios.set(i,
+                        exercicios.get(i).comObservacao(comNotas(exercicios.get(i).observacao(), nota))));
+            }
+        });
+        return List.copyOf(grupos);
     }
 
     /**

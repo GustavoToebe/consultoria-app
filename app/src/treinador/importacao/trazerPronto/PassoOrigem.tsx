@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, Eye, ListPlus, Undo2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import { ehRecusaDaLeitura } from '../../../dominio/arquivoNoEditor';
@@ -45,7 +45,7 @@ const semAlca = (no: TextInput | null) => {
 };
 
 /** Passo 1 do "Trazer pronto": o arquivo ou o texto colado. Só mostra e chama de volta; ler é da `FolhaTrazerPronto`. */
-export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudarTexto, rotuloDoTexto, exemplo, erroDoTexto, avisoDaBiblioteca, arquivo, espera, comImagem, preencher, aoEscolher, aoRemover, aoSoltar }: {
+export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudarTexto, rotuloDoTexto, exemplo, erroDoTexto, avisoDaBiblioteca, arquivo, espera, comImagem, preencher, textoTravado, oferta, aoEscolher, aoRemover, aoSoltar }: {
   comArquivo: boolean;
   semIA: boolean;
   aba: AbaDaOrigem;
@@ -61,6 +61,10 @@ export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudar
   comImagem: boolean;
   /** Na janela do PC a entrada ocupa a sobra da altura fixa; no celular a folha rola e ela tem a altura de sempre. */
   preencher: boolean;
+  /** A IA está lendo o texto: mudar agora jogaria fora uma leitura já cobrada. */
+  textoTravado: boolean;
+  /** "Interpretar com o assistente", quando o leitor do app não entendeu o texto. */
+  oferta: ReactNode;
   aoEscolher: () => void;
   aoRemover: () => void;
   aoSoltar: (arquivos: File[]) => void;
@@ -91,7 +95,7 @@ export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudar
         <>
         <View testID="entrada-do-trazer" style={[entrada, estilos.texto]}>
           <Campo ref={semAlca} rotulo={rotuloDoTexto} valor={texto} aoMudar={aoMudarTexto} linhas={4} preencher maxLength={LIMITE_DO_TEXTO_COLADO} erro={erroDoTexto}
-            ajuda="Copie do PDF, Google Docs, Word ou WhatsApp. Um item por linha." autoCapitalize="none" autoCorrect={false} />
+            ajuda="Copie do PDF, Google Docs, Word ou WhatsApp. Um item por linha." autoCapitalize="none" autoCorrect={false} editable={!textoTravado} />
           <Botao rotulo={comExemplo ? 'Esconder exemplo' : 'Ver exemplo'} tipo="fantasma" tamanho="pequeno" Icone={comExemplo ? ChevronUp : ChevronDown}
             style={estilos.verExemplo} aoTocar={() => setComExemplo(!comExemplo)} />
         </View>
@@ -100,6 +104,7 @@ export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudar
             <Texto variante="suave" cor={cores.texto} selectable>{exemplo}</Texto>
           </View>
         ) : null}
+        {oferta}
         </>
       )}
       {avisoDaBiblioteca ? <Alerta tom="atencao" texto={avisoDaBiblioteca} /> : null}
