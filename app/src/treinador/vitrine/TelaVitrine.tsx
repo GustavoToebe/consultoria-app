@@ -3,10 +3,11 @@ import { useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { itensDaVitrine, ordenarItensDaVitrine } from '../../api/rotas';
+import { itensDaVitrine, ordenarItensDaVitrine, paginaDaVitrine } from '../../api/rotas';
 import { categoriasDaVitrine } from '../../api/vitrineCategorias';
 import type { ItemDaVitrine } from '../../api/vitrineTipos';
-import { colunasDaVitrine, contagemDeItens, LARGURA_DA_GRADE_COMPACTA, paginaPublicaEmLinha, podeAdicionarItem } from '../../dominio/vitrine';
+import { consultoriaNaLista } from '../../dominio/marketplace';
+import { colunasDaVitrine, contagemDeItens, formaDaPaginaPublica, type FormaDaPagina, LARGURA_DA_GRADE_COMPACTA, podeAdicionarItem } from '../../dominio/vitrine';
 import { agruparPorCategoria, categoriaDoItemDaEquipe, idsDepoisDeMoverNoGrupo, type GrupoDaVitrine } from '../../dominio/vitrineCategorias';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -41,11 +42,12 @@ const VAO_DA_GRADE = espaco(2);
  * desligada e a falta de `VITRINE_LER` ficam na guarda da rota (`GuardaDePermissao`).
  */
 export function TelaVitrine() {
-  const { pode, lojaHabilitada } = useSessao();
+  const { pode, lojaHabilitada, marketplaceHabilitado } = useSessao();
   const { avisar } = useAviso();
   const podeAlterar = pode('VITRINE_ALTERAR');
   const lista = useCarregar('vitrine-da-equipe', () => itensDaVitrine());
   const categorias = useCarregar('vitrine-categorias', () => categoriasDaVitrine());
+  const pagina = useCarregar(lojaHabilitada ? 'vitrine-pagina' : null, () => paginaDaVitrine());
   const { recarregar, definir } = lista;
   const recarregarCategorias = categorias.recarregar;
   const recarregarTudo = useCallback(() => { recarregar(); recarregarCategorias(); }, [recarregar, recarregarCategorias]);
@@ -101,7 +103,8 @@ export function TelaVitrine() {
             <Botao rotulo="Novo item" Icone={Plus} aoTocar={() => setAberto('novo')} desabilitado={!adicionar.pode} motivo={adicionar.motivo ?? undefined} />
           </LinhaDeAcoes>
         ) : undefined} />
-      <Blocos pagina={lojaHabilitada ? (emLinha) => <CartaoPaginaPublica podeAlterar={podeAlterar} emLinha={emLinha} /> : null}>
+      <Blocos comParticipacao={marketplaceHabilitado}
+        pagina={lojaHabilitada ? (forma) => <CartaoPaginaPublica config={pagina} podeAlterar={podeAlterar} forma={forma} /> : null}>
         {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
         {!itens && lista.carregando ? <Esqueleto texto="Carregando a vitrine" /> : null}
         {itens && itens.length === 0 ? (
@@ -125,7 +128,8 @@ export function TelaVitrine() {
           </View>
         ) : null}
       </Blocos>
-      <FolhaDoItem item={aberto} podeAlterar={podeAlterar} categorias={categorias.dados} aoFechar={() => setAberto(null)} aoMudar={recarregarTudo} />
+      <FolhaDoItem item={aberto} podeAlterar={podeAlterar} categorias={categorias.dados}
+        naListaDeConsultorias={pagina.dados ? consultoriaNaLista(pagina.dados) : undefined} aoFechar={() => setAberto(null)} aoMudar={recarregarTudo} />
       {organizando ? (
         <FolhaCategorias categorias={categorias.dados} erroDasCategorias={categorias.erro} aoFechar={() => setOrganizando(false)}
           definir={categorias.definir} atualizar={recarregarTudo} />
@@ -173,16 +177,17 @@ function GrupoDeItens({ grupo, compacto, ordenavel, aoSoltar, cartao }: {
 /**
  * Sem faixa vazia (08/12): a Página pública fica sempre em cima da grade, que ocupa a largura toda da área (as colunas de
  * cartões crescem com ela). Com a área larga (`paginaPublicaEmLinha`, medida aqui) a página é uma faixa de uma linha só, do
- * tamanho da área; abaixo disso, o cartão empilhado de sempre, até `LARGURA_FORMULARIO`. Antes (24/11) a página era uma
+ * tamanho da área; abaixo disso, o cartão empilhado de sempre, até `LARGURA_FORMULARIO`, ou em duas colunas na largura toda quando
+ * tem a participação na vitrine de consultorias (`formaDaPaginaPublica`). Antes (24/11) a página era uma
  * coluna de 380 px à esquerda, com a tela inteira vazia embaixo dela. Uma árvore só nas duas formas: cruzar o limite não
  * remonta a página nem a lista.
  */
-function Blocos({ pagina, children }: { pagina: ((emLinha: boolean) => ReactNode) | null; children: ReactNode }) {
+function Blocos({ pagina, comParticipacao, children }: { pagina: ((forma: FormaDaPagina) => ReactNode) | null; comParticipacao: boolean; children: ReactNode }) {
   const { largura, aoMedir } = useFaixaDeLargura();
-  const emLinha = paginaPublicaEmLinha(largura);
+  const forma = formaDaPaginaPublica(largura, comParticipacao);
   return (
     <View testID="colunas-da-vitrine" style={estilos.empilhado} onLayout={aoMedir}>
-      {pagina ? <View testID="pagina-publica-da-vitrine" style={emLinha ? undefined : estilos.paginaEmpilhada}>{pagina(emLinha)}</View> : null}
+      {pagina ? <View testID="pagina-publica-da-vitrine" style={forma === 'empilhada' ? estilos.paginaEmpilhada : undefined}>{pagina(forma)}</View> : null}
       <View style={estilos.empilhado}>{children}</View>
     </View>
   );

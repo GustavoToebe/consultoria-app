@@ -1,6 +1,6 @@
 # Vitrine, loja e marketplace (F1, F2 e F3)
 
-Situação: Em andamento. F1 feita na noite de 16/11 (API `88d5372b`, app `56003fa7`, Ajuda `8a8e0745`, ajustes da revisão `e21f01f2`); F2a feita na manhã de 16/11 (API `b7801986`, app `76b5487f`, Ajuda `0cd1279e`); F3 em andamento (API num worktree); F2b não começou. Tudo local, sem push · Onde: `main` · Atualizado: 16/11/2026
+Situação: Em andamento. F1 feita na noite de 16/11 (API `88d5372b`, app `56003fa7`, Ajuda `8a8e0745`, ajustes da revisão `e21f01f2`); F2a feita na manhã de 16/11 (API `b7801986`, app `76b5487f`, Ajuda `0cd1279e`); F3.1 e F3.2 feitas, falta a revisão final (F3.3); F2b não começou. Tudo local, sem push · Onde: `main` · Atualizado: 22/12/2026 (F3.2)
 
 ## Objetivo
 O treinador mostra e vende aos alunos o que ele tem (planilhas de treino, roupa), com preço especial e cupom; depois vende planilha pela web a quem ainda não é aluno; no fim, uma página pública reúne os itens de várias consultorias. Caso que puxou a frente: o Saraiva tem cinco planilhas (Memento Mori, Wellness feminina, Fullbody, Torso limbs e PPL) e quer fazer Black Friday (27/11/2026). Pedido do Gustavo de 15/11/2026.
@@ -71,7 +71,7 @@ Dentro de cada fase, API e regra pura do app andam juntas (arquivos disjuntos, c
 
 ### F3. Vitrine entre consultorias (marketplace sem comissão)
 - [x] F3.1 API (executor; `revisor` no SQL nativo): V079 (a V078 está reservada ao Contato N2, que está no worktree `n2`) (os dois `no_marketplace`); `marketplace(pagina, tamanho)` no `VitrinePublicaRepositorio`; `GET /publico/lojas?pagina=&tamanho=` (`@ExigeMarketplace`, limite por IP, `Cache-Control: public, max-age=60`); opt-in no `PUT /vitrine/configuracao` e no item; justificativa no `ArquiteturaTest`. Aceitação: teste com valores-sentinela (aluno, membro da equipe, item sem opt-in, consultoria sem opt-in, consultoria suspensa) que nunca aparecem — commit: o commit "Vitrine (F3.1, API e regra do app): marketplace, V079" (título; local, sem push). Evidência: `mvn verify`, typecheck, jest e e2e `loja-publica` e `vitrine-treinador` em 390 e 1280 (ver relatório de 16/11). **Não existe tela do opt-in ainda** (ver F3.2).
-- [ ] F3.2 App (executor-front) — **FICOU DE FORA do commit da F3.1** (só entraram `dominio/marketplace.ts`, tipos, rotas e o espelho do opt-in; faltam: a rota/tela `/consultorias`, o interruptor da página pública do marketplace na vitrine do treinador e a escolha por item na Folha do item): `app/consultorias.tsx` (a `TelaPublica` ganha a prop opcional `largura`, padrão 440), interruptor de opt-in e escolha por item. Aceitação: e2e `vitrine-de-consultorias.spec.ts` — commit: —
+- [x] F3.2 App (executor-front, 22/12/2026, branch `vitrine-consultorias-22-12`): tela pública `/consultorias` (`publico/consultorias/`), opt-in da consultoria no bloco Página pública e por item na Folha do item, seção da Ajuda `soComMarketplace`. A lista já excluía suspensa e sem opt-in. **Decisão do Gustavo (22/12): suspensa some também do link direto** (página e foto, mesmo 404), com a regra única `ContaLocalRepositorio.suspensaSql`, que agora conta o teste encerrado e também vale para o reengajamento (`VitrinePaginaPublicaIntegrationTest`, `MarketplaceIntegrationTest`). A chave continua desligada em produção. Decisões do Claude, a confirmar: até 3 itens por consultoria, ordem alfabética (a da API), "Ver página" neutro em vez da cor de cada marca. Evidência: e2e `vitrine-de-consultorias.spec.ts` em 390 e 1280 — commit: —
 - [ ] F3.3 Fechamento: `revisao-trio` final da frente; relatório com ✅/❌ de cada verificação, lacunas e o que ficou para depois — commit: —
 
 ## Fora do escopo
@@ -82,6 +82,9 @@ Dentro de cada fase, API e regra pura do app andam juntas (arquivos disjuntos, c
 - Comissão, divisão do pagamento entre a plataforma e o treinador, nota fiscal, intermediação, termos de uso do marketplace, busca por recomendação: **pendência jurídica e fiscal**, fora do código (README, Pendências soltas).
 
 ## O que ficou para trás
+- (22/12) Nenhuma tela leva a `/consultorias`: só quem tem o endereço chega. De onde apontar (Entrar, site, bloco do treinador) é decisão do Gustavo, para quando ligar a chave.
+- (22/12) O link público de inscrição (`InscricaoBusca.consultoriaDoLinkAberto`) não olha `direitos_locais`: consultoria suspensa continua recebendo inscrição. Fora da decisão de 22/12, que é da vitrine; aplicar a mesma `suspensaSql` é uma linha.
+- (22/12) No bloco Página pública, a equipe de uma consultoria suspensa que ainda entra no app vê "Ligada" com o link em 404: falta a API dizer o motivo na `GET /vitrine/configuracao`.
 - Pendências jurídicas que travam ligar a loja em produção, não o código: comprador menor de idade (o Saraiva atende menores); base legal e termos da loja; direito de arrependimento de 7 dias (CDC) e como a devolução é feita por fora; retenção fiscal do pedido.
 - Risco que já existe hoje nas cobranças e não está escrito como aceito: trocar a Tag com link vivo faz o aviso virar IGNORADO em silêncio. A F2b recusa a troca com pedido AGUARDANDO; para as cobranças nada muda nesta frente.
 - Não conferido neste plano: se há link profundo configurado no app nativo (`app.json`), a ordem dos cartões do Início do aluno, o componente de campo de dinheiro a reaproveitar e se o Financeiro está ligado na produção do Saraiva. Cada passo confere o seu antes de começar.

@@ -6,6 +6,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import br.com.treinos.api.conta.MinhaContaDto.ClienteDto;
 import br.com.treinos.api.conta.MinhaContaDto.ContratacaoDto;
+import br.com.treinos.api.web.Fuso;
 import tools.jackson.core.type.TypeReference;
 
 import java.sql.Date;
@@ -147,6 +148,25 @@ public class ContaLocalRepositorio {
                 c.id(), consultoriaId, Date.valueOf(c.competenciaInicio()), Date.valueOf(c.competenciaFim()),
                 Date.valueOf(c.vencimento()), c.valor(), c.situacao(),
                 c.pagoEm() == null ? null : Date.valueOf(c.pagoEm()));
+    }
+
+    /**
+     * A regra única de consultoria <b>suspensa</b> para o que não tem usuário entrando (página, foto e lista públicas da vitrine,
+     * reengajamento), como condição SQL sobre a coluna com o id da consultoria: acesso não liberado, situação BLOQUEADA ou CANCELADA,
+     * ou teste encerrado (o mesmo do {@code AcessoPorDireitos.testeEncerrado}, que já barra o login sem a Central responder). Vale com
+     * {@code TREINOS_INTEGRACAO_BLOQUEIO_ATIVO} ligada ou não e ignora a tolerância de 72 h do {@code confirmado_em}: a Central fora do ar
+     * não tira ninguém do ar. Sem linha de direitos, não é suspensa.
+     */
+    public static String suspensaSql(String colunaDaConsultoria) {
+        return "exists (select 1 from direitos_locais d where d.consultoria_id = " + colunaDaConsultoria
+                + " and (not d.acesso_liberado or d.situacao in ('BLOQUEADA', 'CANCELADA')"
+                + " or (d.situacao = 'TRIAL' and d.plano_codigo = 'TESTE'"
+                + " and d.vigente_ate < (now() at time zone '" + Fuso.ID + "')::date)))";
+    }
+
+    /** {@link #suspensaSql} para uma consultoria. */
+    public boolean suspensa(UUID consultoriaId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select " + suspensaSql("?"), Boolean.class, consultoriaId));
     }
 
     public Optional<DireitosLocais> direitos(UUID consultoriaId) {

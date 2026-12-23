@@ -10,9 +10,12 @@ import { anexarFoto } from '../../aluno/atualizacao/fotos/enviarFotoDoAparelho';
 import { escolherFoto, FotoRecusada, type FotoPronta, type OrigemDaFoto } from '../../aluno/atualizacao/fotos/prepararFoto';
 import { MiniaturaDoItem } from '../../aluno/vitrine/MiniaturaDoItem';
 import { centavosParaTela, dataDaTela, dataParaTela, mascaraDeMoeda, centavosDaTela } from '../../dominio/formatos';
+import { interruptorDoItemNaLista } from '../../dominio/marketplace';
+import { NOME_DA_VITRINE_DE_CONSULTORIAS } from '../../dominio/produto';
 import { MAX_CUPOM } from '../../dominio/suplementos';
 import {
-  comPreco, comTipoDoItem, corpoDoItem, DESCRICAO_MAXIMA, DICA_DA_FOTO_DA_VITRINE, erroDaPaginaPublicaDoItem, FOTO_NAO_SUBIU, interruptorDaPaginaPublica,
+  comPreco, comTipoDoItem, corpoDoItem, DESCRICAO_MAXIMA, DICA_DA_FOTO_DA_VITRINE, erroDaListaDeConsultoriasDoItem, erroDaPaginaPublicaDoItem,
+  FOTO_NAO_SUBIU, interruptorDaPaginaPublica,
   LIMITES_FOTO_DA_VITRINE, MOTIVO_SEM_PRECO, NOME_MAXIMO, NOTA_DO_ITEM_DIGITAL, precoEspecialLiberado, problemasDoItem, rascunhoDoItem, rascunhoVazio,
   rotuloDoTipo, TIPOS_DE_ITEM, type RascunhoDoItem,
 } from '../../dominio/vitrine';
@@ -28,7 +31,7 @@ import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CampoData, Interruptor } from '../../ui/Campos';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Escolha } from '../../ui/Escolha';
-import { MensagemErro } from '../../ui/Estados';
+import { Alerta, MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -57,6 +60,8 @@ interface PropsDaFolha {
   podeAlterar: boolean;
   /** `undefined` enquanto carrega ou se falhou. */
   categorias: readonly CategoriaDaVitrine[] | undefined;
+  /** A consultoria está na vitrine de consultorias; `undefined` = ainda não se sabe (a folha não avisa nada). */
+  naListaDeConsultorias: boolean | undefined;
   aoFechar: () => void;
   /** Algo mudou no servidor (item, foto ou categoria criada): a lista e as categorias recarregam. */
   aoMudar: () => void;
@@ -72,9 +77,9 @@ export function FolhaDoItem({ item, ...resto }: PropsDaFolha) {
   return <Formulario key={item === 'novo' ? 'novo' : `${item.id}:${item.versao}`} inicial={item === 'novo' ? null : item} {...resto} />;
 }
 
-function Formulario({ inicial, podeAlterar, categorias, aoFechar, aoMudar }: Omit<PropsDaFolha, 'item'> & { inicial: ItemDaVitrine | null }) {
+function Formulario({ inicial, podeAlterar, categorias, naListaDeConsultorias, aoFechar, aoMudar }: Omit<PropsDaFolha, 'item'> & { inicial: ItemDaVitrine | null }) {
   const { avisar } = useAviso();
-  const { lojaHabilitada } = useSessao();
+  const { lojaHabilitada, marketplaceHabilitado } = useSessao();
   const { largura, aoMedir } = useFaixaDeLargura();
   const aoLado = largura >= LARGURA_FOTO_AO_LADO;
   // A foto muda o item sem mudar a versão (tabela à parte na API): o estado local evita remontar e perder o que foi digitado.
@@ -120,6 +125,8 @@ function Formulario({ inicial, podeAlterar, categorias, aoFechar, aoMudar }: Omi
   };
   const pagina = interruptorDaPaginaPublica(r.tipo, lojaHabilitada);
   const erroDaPagina = erroDaPaginaPublicaDoItem(erros);
+  const lista = interruptorDoItemNaLista(r, marketplaceHabilitado, naListaDeConsultorias ?? true);
+  const erroDaLista = erroDaListaDeConsultoriasDoItem(erros);
 
   const falhar = (e: unknown) => {
     setEnviando(false);
@@ -249,7 +256,7 @@ function Formulario({ inicial, podeAlterar, categorias, aoFechar, aoMudar }: Omi
   if (!podeAlterar) {
     return (
       <Folha visivel titulo={titulo} aoFechar={aoFechar} largura={LARGURA_FOLHA_LARGA}>
-        {item ? <SomenteLeitura item={item} lojaHabilitada={lojaHabilitada} /> : null}
+        {item ? <SomenteLeitura item={item} lojaHabilitada={lojaHabilitada} marketplaceHabilitado={marketplaceHabilitado} /> : null}
       </Folha>
     );
   }
@@ -321,6 +328,14 @@ function Formulario({ inicial, podeAlterar, categorias, aoFechar, aoMudar }: Omi
               {erroDaPagina ? <MensagemDeErro erro={erroDaPagina} /> : null}
             </View>
           ) : null}
+          {lista.visivel ? (
+            <View style={estilos.grupoCurto}>
+              <InterruptorComMotivo rotulo={lista.rotulo} valor={r.noMarketplace} aoMudar={(v) => mudar('noMarketplace', v)}
+                desabilitado={!lista.habilitado} motivo={lista.motivo} ajuda={lista.habilitado ? lista.explicacao : undefined} />
+              {lista.semEfeito ? <Alerta tom="atencao" texto={lista.semEfeito} /> : null}
+              {erroDaLista ? <MensagemDeErro erro={erroDaLista} /> : null}
+            </View>
+          ) : null}
         </Secao>
         {erro && !excluindo ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
       </View>
@@ -357,7 +372,7 @@ function CampoDePreco({ rotulo, texto, aoMudar, erro, desabilitado }: { rotulo: 
   );
 }
 
-function SomenteLeitura({ item, lojaHabilitada }: { item: ItemDaVitrine; lojaHabilitada: boolean }) {
+function SomenteLeitura({ item, lojaHabilitada, marketplaceHabilitado }: { item: ItemDaVitrine; lojaHabilitada: boolean; marketplaceHabilitado: boolean }) {
   return (
     <View style={estilos.secoes}>
       <Secao titulo="Item">
@@ -388,6 +403,7 @@ function SomenteLeitura({ item, lojaHabilitada }: { item: ItemDaVitrine; lojaHab
         <CamposEmLinha>
           <CampoLeitura rotulo="Situação" valor={item.ativo ? 'Ativo' : 'Inativo'} />
           {lojaHabilitada ? <CampoLeitura rotulo="Página pública" valor={item.naPaginaPublica ? 'Aparece' : 'Não aparece'} /> : null}
+          {marketplaceHabilitado ? <CampoLeitura rotulo={NOME_DA_VITRINE_DE_CONSULTORIAS} valor={item.noMarketplace ? 'Aparece' : 'Não aparece'} /> : null}
         </CamposEmLinha>
       </Secao>
     </View>

@@ -1,7 +1,7 @@
 import type { ItemDaVitrine, ItemDaVitrineDoAluno, TipoDoItem } from '../api/vitrineTipos';
 import type { PlataformaDoApp } from './financeiro';
 import {
-  colunasDaVitrine, LARGURA_DA_PAGINA_EM_LINHA, paginaPublicaEmLinha,
+  colunasDaVitrine, formaDaPaginaPublica, LARGURA_DA_PAGINA_EM_LINHA, paginaPublicaEmLinha,
   comoMostrarItem, comTipoDoItem, contagemDeItens, corpoDoItem, emPromocao, erroDaListaDeConsultoriasDoItem, erroDaPaginaPublicaDoItem, interruptorDaPaginaPublica, itensDoCartaoDoInicio,
   MOTIVO_SO_DIGITAL, MOTIVO_SO_DIGITAL_NA_LISTA, podeAdicionarItem, problemasDoItem, rascunhoDoItem, rascunhoVazio, textoDoPreco, TETO_DE_ITENS, type RascunhoDoItem,
 } from './vitrine';
@@ -248,6 +248,12 @@ describe('tela larga: a página pública em linha e as colunas da grade', () => 
     expect(paginaPublicaEmLinha(3128)).toBe(true);
     // Antes de medir (0) nunca nasce em linha.
     expect(paginaPublicaEmLinha(0)).toBe(false);
+  });
+
+  it('com a vitrine de consultorias, o cartão da página vira duas colunas no notebook (sem faixa vazia ao lado)', () => {
+    expect([0, 358, 759, 760, 1238, LARGURA_DA_PAGINA_EM_LINHA].map((l) => formaDaPaginaPublica(l, true)))
+      .toEqual(['empilhada', 'empilhada', 'empilhada', 'duasColunas', 'duasColunas', 'emLinha']);
+    expect([992, LARGURA_DA_PAGINA_EM_LINHA].map((l) => formaDaPaginaPublica(l, false))).toEqual(['empilhada', 'emLinha']);
   });
 
   it('a grade ganha colunas com a largura toda (sem a coluna da página ao lado)', () => {
