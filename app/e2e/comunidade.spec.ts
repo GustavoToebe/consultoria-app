@@ -2,18 +2,19 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type {
   AulaDaComunidade, ComentarioDoMural, ConquistaDoAluno, EnqueteDoMural, PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade,
-  PosicaoNoRanking, PostDoMural, VotosDaEnquete,
+  PostDoMural, VotosDaEnquete,
 } from '../src/api/comunidadeTipos';
+import type { RankingDoMes } from '../src/api/gamificacaoTipos';
 import type { EuResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
-import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type Resposta, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type Resposta, type RespostasApi, PATENTE_BRONZE } from './api-falsa';
 
 /** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
 const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|\d+ notificaç(ão não lida|ões não lidas))$/ });
 
 /**
  * Comunidade do aluno e do treinador, com a API simulada nas rotas e nos formatos reais (`/aluno/comunidade/{aulas, mural,
- * mural/{id}/reacoes, conquistas, ranking}` e `/comunidade/{aulas, mural}`). Só dados fictícios. O erro da API chega à tela
+ * mural/{id}/reacoes} e /aluno/gamificacao/ranking` e `/comunidade/{aulas, mural}`). Só dados fictícios. O erro da API chega à tela
  * como erro de verdade, com "Tentar de novo": o cliente não troca falha por dado de exemplo.
  */
 const POST: PostDoMural = {
@@ -53,15 +54,18 @@ const AULA: AulaDaComunidade = {
 const PLAYLIST_TECNICA: PlaylistDaComunidade = { id: 'p1', nome: 'Técnica', ordem: 0, totalAulas: 2 };
 const PLAYLIST_ALIMENTACAO: PlaylistDaComunidade = { id: 'p2', nome: 'Alimentação', ordem: 1, totalAulas: 1 };
 const CONQUISTAS: ConquistaDoAluno[] = [
-  { id: 'c1', tipo: 'PRIMEIRO_TREINO', titulo: 'Primeiro treino', descricao: 'Concluiu o primeiro treino.', icone: 'award', conquistadaEm: '2026-10-19T12:00:00-03:00' },
+  { id: 'c1', tipo: 'PRIMEIRO_TREINO', titulo: 'Primeiro treino', descricao: 'Concluiu o primeiro treino.', familia: 'PRESENCA', grau: 1, raridade: 'COMUM', conquistadaEm: '2026-10-19T12:00:00-03:00' },
 ];
 // Colega visível como a API manda (V070): conquistas sem id nem horário, sem foto; o nome já montado (V085).
 const PERFIL: PerfilDaComunidade = {
-  autorId: 'u2', nome: NOME_DO_COLEGA, ehVoce: false, reservado: false, treinosConcluidos: 8, nivel: 2,
-  conquistas: CONQUISTAS.map(({ tipo, titulo, descricao, icone }) => ({ tipo, titulo, descricao, icone })), destaques: [],
+  autorId: 'u2', nome: NOME_DO_COLEGA, ehVoce: false, reservado: false, treinosConcluidos: 8, patente: PATENTE_BRONZE,
+  conquistas: CONQUISTAS.map(({ tipo, titulo, descricao, familia, grau, raridade }) => ({ tipo, titulo, descricao, familia, grau, raridade })), destaques: [],
   temFoto: false, atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, recordes: [],
 };
-const RANKING: PosicaoNoRanking = { posicao: 2, treinosConcluidos: 8, pontuacao: 80, participantes: 12, nivel: 2, xp: 130, xpNoNivel: 30, faltam: 70 };
+const RANKING: RankingDoMes = {
+  mes: '2026-10', ativo: true, participa: true, podeParticipar: true, voce: { posicao: 2, nome: 'Aluno Fictício', xp: 80, ehVoce: true },
+  primeiros: [{ posicao: 1, nome: NOME_DO_COLEGA, xp: 130, ehVoce: false }, { posicao: 2, nome: 'Aluno Fictício', xp: 80, ehVoce: true }],
+};
 
 const COMENTARIOS: ComentarioDoMural[] = [
   { id: 'c1', autorId: 'u2', autorNome: 'Aluno Fictício', autorApelido: 'Fictí', autorEhAluno: true, autorFotoUrl: null, texto: 'Bora, time!', criadoEm: '2026-10-19T13:00:00-03:00', daEquipe: false },
@@ -109,8 +113,7 @@ const cheia: RespostasApi = {
   'GET /comunidade/configuracao': { corpo: CONFIGURACAO_DA_EQUIPE },
   'GET /aluno/comunidade/mural': muralFalso(POST, POST_CURTIDO),
   'GET /aluno/comunidade/aulas': { corpo: [AULA] },
-  'GET /aluno/comunidade/conquistas': { corpo: CONQUISTAS },
-  'GET /aluno/comunidade/ranking': { corpo: RANKING },
+  'GET /aluno/gamificacao/ranking': { corpo: RANKING },
   'PUT /aluno/comunidade/mural/{id}/reacoes/{codigo}': { status: 204 },
   'DELETE /aluno/comunidade/mural/{id}/reacoes/{codigo}': { status: 204 },
   'GET /comunidade/mural': muralFalso(POST, POST_CURTIDO),
@@ -122,8 +125,6 @@ const vazia: RespostasApi = {
   'GET /comunidade/configuracao': { corpo: CONFIGURACAO_DA_EQUIPE },
   'GET /aluno/comunidade/mural': { corpo: pagina() },
   'GET /aluno/comunidade/aulas': { corpo: [] },
-  'GET /aluno/comunidade/conquistas': { corpo: [] },
-  'GET /aluno/comunidade/ranking': { corpo: RANKING },
   'GET /comunidade/mural': { corpo: pagina() },
   'GET /comunidade/aulas': { corpo: [] },
   'GET /comunidade/pods': { corpo: [] },
@@ -188,9 +189,12 @@ for (const largura of [390, 1280]) {
   test.describe(`${largura} px`, () => {
     test.use({ viewport: { width: largura, height: 900 } });
 
-    test('aluno: mural, vídeos, conquistas e a própria posição; um h1 e selos neutros', async ({ page }) => {
+    test('aluno: mural, vídeos e o ranking do mês; um h1 e selos neutros', async ({ page }) => {
       await tema(page, ALUNO.id, 'CLARO');
-      const api = await simularApi(page, { ...(await sessaoDeAluno(page)), ...cheia });
+      const api = await simularApi(page, { ...(await sessaoDeAluno(page)), ...(await sessao(page, ALUNO, { retornoHabilitado: true })), ...cheia,
+        // Com o retorno ligado (a patente e o ranking pedem), o app do aluno também lê as conclusões e as notas.
+        'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } },
+        'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } }, 'GET /aluno/notas-de-exercicio': { corpo: { notas: [] } } });
       await page.goto(MURAL_DOS_ALUNOS);
       await expect(page.getByRole('heading', { level: 1, name: 'Comunidade' })).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
@@ -220,11 +224,11 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('button', { name: 'Abrir vídeo: Vídeo de técnica' })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Assistir aqui/ })).toHaveCount(0);
 
-      await page.getByRole('tab', { name: 'Conquistas' }).click();
-      await expect(page.getByText('Conquistada', { exact: true })).toBeVisible();
-      await expect(page.getByText('2º de 12 participantes')).toBeVisible();
-      await expect(page.getByText('8 treinos concluídos · 80 pts')).toBeVisible();
-      await capturar(page, `aluno-conquistas-${largura}`);
+      await page.getByRole('tab', { name: 'Ranking' }).click();
+      await expect(page.getByRole('heading', { name: 'Ranking do mês' })).toBeVisible();
+      await expect(page.getByLabel('2º, Aluno Fictício, você, 80 XP')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Sua patente' })).toBeVisible();
+      await capturar(page, `aluno-ranking-${largura}`);
       expect(api.naoTratadas).toEqual([]);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -313,7 +317,7 @@ for (const largura of [390, 1280]) {
     });
 
     test('aluno: vazio em cada fonte e aviso sem conexão', async ({ page }) => {
-      const api = await simularApi(page, { ...(await sessaoDeAluno(page)), ...vazia });
+      const api = await simularApi(page, { ...(await sessaoDeAluno(page)), ...(await sessao(page, ALUNO, { retornoHabilitado: true })), ...vazia });
       await page.goto('/aluno/comunidade');
       // Cada aba do mural diz o que falta nela.
       await expect(page.getByText('Nenhum aviso, vídeo ou enquete ainda.')).toBeVisible();
@@ -324,8 +328,8 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('button', { name: 'Ver publicações dos alunos' })).toHaveCount(0);
       await page.getByRole('tab', { name: 'Vídeos' }).click();
       await expect(page.getByText('Nenhum vídeo por enquanto.')).toBeVisible();
-      await page.getByRole('tab', { name: 'Conquistas' }).click();
-      await expect(page.getByText('Nenhuma conquista por enquanto.')).toBeVisible();
+      await page.getByRole('tab', { name: 'Ranking' }).click();
+      await expect(page.getByRole('button', { name: 'Participar do ranking' })).toBeVisible();
       await capturar(page, `aluno-vazio-${largura}`);
 
       await page.context().setOffline(true);
@@ -599,7 +603,7 @@ for (const largura of [390, 1280]) {
         await expect(folha.getByText(NOME_DO_COLEGA, { exact: true })).toBeVisible();
         await expect(folha.getByText('«Fictí»')).toHaveCount(0);
         await expect(folha.getByText('8 treinos concluídos')).toBeVisible();
-        await expect(folha.getByText('Nível 2', { exact: true })).toBeVisible();
+        await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
         await expect(folha.getByText('Primeiro treino', { exact: true })).toBeVisible();
         // Nunca horário de conquista.
         await expect(folha.getByText(/\d{2}:\d{2}/)).toHaveCount(0);
@@ -1022,12 +1026,12 @@ for (const largura of [390, 1280]) {
     }
 
     for (const [nome, t, contraste] of TEMAS) {
-      test(`aluno: conquistas no tema ${nome}`, async ({ page }) => {
+      test(`aluno: ranking no tema ${nome}`, async ({ page }) => {
         await tema(page, ALUNO.id, t, contraste);
-        const api = await simularApi(page, { ...(await sessaoDeAluno(page)), ...cheia });
+        const api = await simularApi(page, { ...(await sessaoDeAluno(page)), ...(await sessao(page, ALUNO, { retornoHabilitado: true })), ...cheia });
         await page.goto('/aluno/comunidade');
-        await page.getByRole('tab', { name: 'Conquistas' }).click();
-        await expect(page.getByText('2º de 12 participantes')).toBeVisible();
+        await page.getByRole('tab', { name: 'Ranking' }).click();
+        await expect(page.getByRole('heading', { name: 'Ranking do mês' })).toBeVisible();
         await capturar(page, `aluno-tema-${nome}-${largura}`);
         expect(api.errosDaPagina).toEqual([]);
       });

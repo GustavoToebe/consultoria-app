@@ -162,7 +162,7 @@ describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
     for (const s of [cores.superficie2, cores.superficie3]) expect(contraste(cor, s)).toBeGreaterThanOrEqual(3);
   });
 
-  it('pílulas de situação: o número e o texto que ficam por cima seguem em `texto`/`textoSuave` ≥ 4,5:1 (Próximo passo, série em andamento, BadgeNivel)', () => {
+  it('pílulas de situação: o número e o texto que ficam por cima seguem em `texto`/`textoSuave` ≥ 4,5:1 (Próximo passo, série em andamento)', () => {
     for (const fundo of [cores.sucessoSuave, cores.atencaoSuave, cores.perigoSuave, cores.informacaoSuave, cores.conquistaSuave]) {
       expect(contraste(cores.texto, fundo)).toBeGreaterThanOrEqual(4.5);
       expect(contraste(cores.textoSuave, fundo)).toBeGreaterThanOrEqual(4.5);

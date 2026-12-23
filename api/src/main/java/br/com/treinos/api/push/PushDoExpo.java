@@ -319,6 +319,10 @@ public class PushDoExpo {
             String guardado = fila.corpoGuardado(envio.consultoriaId(), envio.id());
             return guardado == null || guardado.isBlank() ? envio.tipo().corpo() : guardado;
         }
+        if (envio.tipo() == TipoDePush.EMBLEMAS) {
+            String guardado = fila.corpoGuardado(envio.consultoriaId(), envio.id());
+            return guardado == null || guardado.isBlank() ? envio.tipo().corpo() : guardado;
+        }
         if (envio.tipo() != TipoDePush.ATUALIZACAO_ATENCAO) {
             return envio.tipo().corpo();
         }

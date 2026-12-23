@@ -105,6 +105,16 @@ class PushRepositorio {
      * fatos do envio serem gravados: o {@code criado_em} do envio é o dos fatos deste aluno (o mesmo relógio, o da API), e é dele
      * que {@link #nomesDaAtencao} conta os alunos do aviso.
      */
+    /** Como {@link #enfileirar}, com o corpo guardado; o pendente que ainda não saiu passa a levar a contagem nova. */
+    void enfileirarEmblemas(UUID consultoriaId, UUID alunoId, String corpo) {
+        jdbc.update("insert into push_envio (id, consultoria_id, usuario_id, tipo, corpo) "
+                + "select ?, a.consultoria_id, a.usuario_id, 'EMBLEMAS', ? from aluno a where a.consultoria_id = ? and a.id = ? "
+                + "and a.ativo and a.anonimizado_em is null and a.usuario_id is not null "
+                + "and exists (select 1 from push_token t where t.consultoria_id = a.consultoria_id and t.usuario_id = a.usuario_id) "
+                + "on conflict (consultoria_id, usuario_id, tipo, referencia) where situacao = 'PENDENTE' and reservado_por is null "
+                + "do update set corpo = excluded.corpo", UUID.randomUUID(), corpo, consultoriaId, alunoId);
+    }
+
     void enfileirarAtencao(UUID consultoriaId, UUID usuarioId, UUID alunoId) {
         jdbc.update("insert into push_envio (id, consultoria_id, usuario_id, tipo, criado_em) "
                 + "select ?, u.consultoria_id, u.id, ?, coalesce((select max(f.criado_em) from atualizacao_atencao f "

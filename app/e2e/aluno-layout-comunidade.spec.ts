@@ -2,16 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import type { AulaDaComunidade, ColegaDaLista, ConquistaDoAluno, PaginaDoMural, PodDoAluno, PosicaoNoRanking, PostDoMural } from '../src/api/comunidadeTipos';
+import type { AulaDaComunidade, ColegaDaLista, PaginaDoMural, PodDoAluno, PostDoMural } from '../src/api/comunidadeTipos';
+import type { RankingDoMes } from '../src/api/gamificacaoTipos';
 import { fixarHoje, sessaoDeAluno } from './aluno';
-import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { ALUNO, erroApi, json, PATENTE_BRONZE, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
  * App do aluno na web, Comunidade (27/11, contêiner do treinador): título e abas na largura do contêiner, ao lado do menu; o
  * mural no padrão do treinador, feed de 720 + coluna de 340 (vão 32) alinhados à esquerda, com a coluna dos números ao lado
  * assim que o bloco de 1092 cabe na área do mural (abaixo, a faixa dos números no topo do feed); a linha de controles
  * (Avisos/Alunos, busca, Filtros e "Nova publicação") na largura do feed; Vídeos e Colegas medem a própria largura; em
- * Conquistas a posição vai no apoio da `PrincipalComApoio`. O celular (390) não muda. Relógio fixo; API simulada, só dados
+ * Ranking a patente vai no apoio da `PrincipalComApoio`. O celular (390) não muda. Relógio fixo; API simulada, só dados
  * fictícios. Capturas com `E2E_CAPTURAS` (ou `CAPTURAS_ALUNO_LAYOUT`): `<base>/comunidade-<nome>-<largura>-<tema>.png`, mais
  * o Mural do treinador na mesma largura, para comparar.
  */
@@ -69,28 +70,28 @@ const POSTS: PostDoMural[] = Array.from({ length: 6 }, (_, i) => ({
   texto: `Publicação fictícia ${i + 1}: treino de teste concluído, cargas registradas e a semana fechada com constância.`,
 }));
 const AVISO: PostDoMural = { ...POST, id: 'av', autorEhAluno: false, autorNome: 'Treinadora Teste', tipo: 'AVISO', fixado: true, texto: 'Aviso fictício fixado: a academia fecha mais cedo na sexta.' };
-const CONQUISTAS: ConquistaDoAluno[] = ['Primeiro treino', 'Dez treinos', 'Semana completa', 'Novo recorde'].map((titulo, i) => ({
-  id: `c${i}`, tipo: `T${i}`, titulo, descricao: `Conquista fictícia ${i + 1}.`, icone: 'award', conquistadaEm: `2026-10-1${i}T12:00:00-03:00`,
-}));
-const RANKING: PosicaoNoRanking = { posicao: 2, treinosConcluidos: 8, pontuacao: 80, participantes: 12, nivel: 2, xp: 130, xpNoNivel: 30, faltam: 70 };
+const RANKING: RankingDoMes = {
+  mes: '2026-10', ativo: true, participa: true, podeParticipar: true, voce: null,
+  primeiros: Array.from({ length: 6 }, (_, i) => ({ posicao: i + 1, nome: `Colega Fictício ${i + 1}`, xp: 300 - i * 30, ehVoce: i === 1 })),
+};
 const AULA: AulaDaComunidade = {
   id: 'v1', titulo: 'Vídeo fictício', descricao: 'Descrição fictícia do vídeo.', videoUrl: 'https://exemplo.test/video', capaId: null,
   playlistId: null, ordem: 0, publicada: true, criadaEm: '2026-10-19T12:00:00-03:00', totalComentarios: 0,
 };
 const AULAS: AulaDaComunidade[] = Array.from({ length: 7 }, (_, i) => ({ ...AULA, id: `v${i}`, titulo: `Vídeo fictício ${i + 1}`, ordem: i }));
-const COLEGAS: ColegaDaLista[] = Array.from({ length: 8 }, (_, i) => ({ autorId: `k${i}`, nome: `Colega Fictício ${i + 1}`, nivel: 1 + (i % 4), temFoto: false }));
+const COLEGAS: ColegaDaLista[] = Array.from({ length: 8 }, (_, i) => ({ autorId: `k${i}`, nome: `Colega Fictício ${i + 1}`, patente: PATENTE_BRONZE, temFoto: false }));
 const POD: PodDoAluno = { id: 'd0000000-0000-4000-8000-0000000000a1', nome: 'Turma das 6h' };
 const pagina = (content: PostDoMural[]): PaginaDoMural => ({ content, totalElements: content.length });
 
 async function abrir(page: Page, { aba = '', pod = null as PodDoAluno | null, publica = true, mural = 'ok' as 'ok' | 'vazio' | 'erro' } = {}) {
   const api = await simularApi(page, {
     ...(await sessaoDeAluno(page)),
+    ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: publica, podeAnexarFoto: false, pod } },
     'GET /aluno/comunidade/mural': (p, route) => mural === 'erro' ? json(route, erroApi(500, 'Falha no servidor.').corpo, 500)
       : json(route, pagina(mural === 'vazio' ? [] : POSTS.filter((x) => x.tipo === p.busca.get('tipo')))),
     'GET /aluno/comunidade/aulas': { corpo: AULAS },
-    'GET /aluno/comunidade/conquistas': { corpo: CONQUISTAS },
-    'GET /aluno/comunidade/ranking': { corpo: RANKING },
+    'GET /aluno/gamificacao/ranking': { corpo: RANKING },
     'GET /aluno/comunidade/perfis': { corpo: { itens: COLEGAS, total: COLEGAS.length } },
   });
   await page.goto(`/aluno/comunidade?mural=alunos${aba ? `&aba=${aba}` : ''}`);
@@ -105,7 +106,7 @@ test.describe('capturas da Comunidade do aluno', () => {
   for (const m of MATRIZ) {
     for (const tema of m.temas) {
       const largura = nomeDa(m);
-      test(`mural, grupo, vídeos, conquistas, colegas e erro em ${largura} px, ${tema}`, async ({ page }) => {
+      test(`mural, grupo, vídeos, ranking, colegas e erro em ${largura} px, ${tema}`, async ({ page }) => {
         test.slow();
         await preparar(page, m.largura, m.altura, tema, m.recolhido);
         await abrir(page);
@@ -118,8 +119,8 @@ test.describe('capturas da Comunidade do aluno', () => {
         await expect(page.getByText('Vídeo fictício 1', { exact: true }).first()).toBeVisible();
         await capturar(page, 'comunidade-videos', largura, tema);
         await abrir(page, { aba: 'ranking' });
-        await expect(page.getByRole('heading', { name: 'Suas conquistas' })).toBeVisible();
-        await capturar(page, 'comunidade-conquistas', largura, tema);
+        await expect(page.getByRole('heading', { name: 'Ranking do mês' })).toBeVisible();
+        await capturar(page, 'comunidade-ranking', largura, tema);
         await abrir(page, { aba: 'colegas' });
         await expect(page.getByText('Colega Fictício 1', { exact: true })).toBeVisible();
         await capturar(page, 'comunidade-colegas', largura, tema);
@@ -245,15 +246,15 @@ for (const { largura, altura, recolhido } of MATRIZ.filter((m) => m.largura >= 1
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('Conquistas na principal e a posição no apoio ao lado, no topo das duas', async ({ page }) => {
+    test('Ranking na principal e a patente no apoio ao lado, no topo das duas', async ({ page }) => {
       await preparar(page, largura, altura, 'ESCURO', recolhido);
       const { errosDaPagina } = await abrir(page, { aba: 'ranking' });
-      const conquistas = page.getByRole('heading', { name: 'Suas conquistas' });
-      await expect(conquistas).toBeVisible();
+      const ranking = page.getByRole('heading', { name: 'Ranking do mês' });
+      await expect(ranking).toBeVisible();
       await assentado(async () => {
         const b = await bloco(page);
         const apoio = await caixa(page.getByTestId('apoio-da-posicao'));
-        const c = await caixa(conquistas);
+        const c = await caixa(ranking);
         if (b.width >= 972) {
           // Lado a lado: o apoio à direita, de 380 a 440 pela faixa, encostado na borda direita do bloco.
           expect(apoio.x).toBeGreaterThan(c.x + 300);

@@ -3,10 +3,10 @@ import { ErroApi } from '@plataforma/web';
 import type { ColegaDaLista } from '../api/comunidadeTipos';
 import {
   buscarFotoDoColega, colegasDaPrimeiraPagina, COLEGAS_POR_PAGINA, erroDaLeitura, gradeDaAtividade, haMaisColegas, juntarPaginaDeColegas,
-  proximaPaginaDeColegas, rotuloDoColega, soONome, textoDoNivel, textoDoQueFalta, textoDosTreinos,
+  proximaPaginaDeColegas, rotuloDoColega, soONome, textoDosTreinos,
 } from './perfilDoColega';
 
-const colega = (i: number): ColegaDaLista => ({ autorId: `u${i}`, nome: `Colega ${i}`, nivel: 1, temFoto: false });
+const colega = (i: number): ColegaDaLista => ({ autorId: `u${i}`, nome: `Colega ${i}`, temFoto: false });
 const varios = (de: number, ate: number) => Array.from({ length: ate - de }, (_, i) => colega(de + i));
 
 describe('lista de colegas', () => {
@@ -33,9 +33,9 @@ describe('lista de colegas', () => {
     expect(haMaisColegas(parado)).toBe(false);
   });
 
-  it('rótulo da linha com o nome montado pelo servidor e o nível', () => {
-    expect(rotuloDoColega({ nome: 'Ana (Aninha)', nivel: 3 })).toBe('Ana (Aninha), Nível 3');
-    expect(rotuloDoColega({ nome: 'Ana', nivel: 1 })).toBe('Ana, Nível 1');
+  it('rótulo da linha com o nome montado pelo servidor e a patente, quando a gamificação está ligada', () => {
+    expect(rotuloDoColega({ nome: 'Ana (Aninha)', patente: { codigo: 'BRONZE', nome: 'Bronze', divisao: 2, inicio: 410, proximo: 580 } })).toBe('Ana (Aninha), Bronze II');
+    expect(rotuloDoColega({ nome: 'Ana' })).toBe('Ana');
   });
 });
 
@@ -61,17 +61,11 @@ describe('perfil do colega', () => {
     expect(buscarFotoDoColega({ reservado: true, ehVoce: true, temFoto: true })).toBe(true);
   });
 
-  it('textos de nível e treinos', () => {
-    expect(textoDoNivel(2)).toBe('Nível 2');
+  it('textos de treinos', () => {
     expect(textoDosTreinos(1)).toBe('1 treino concluído');
     expect(textoDosTreinos(0)).toBe('0 treinos concluídos');
   });
 
-  it('o que falta para o próximo nível, no singular e no plural, sem a sigla XP', () => {
-    expect(textoDoQueFalta(1, 100)).toBe('Faltam 100 para o nível 2');
-    expect(textoDoQueFalta(3, 1)).toBe('Falta 1 para o nível 4');
-    expect(textoDoQueFalta(3, 40)).not.toMatch(/XP/i);
-  });
 });
 
 describe('gradeDaAtividade', () => {

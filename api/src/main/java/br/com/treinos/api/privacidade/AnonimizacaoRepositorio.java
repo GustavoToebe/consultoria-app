@@ -48,6 +48,13 @@ class AnonimizacaoRepositorio {
         jdbc.update("delete from comunicado_leitura where consultoria_id = ? and usuario_id = ?", consultoriaId, usuarioId);
     }
 
+    /** Gamificação (V410/V411): extrato de XP, total, escolhas e emblemas saem. A família Diário diz o que o aluno registrava. */
+    void apagarGamificacao(UUID consultoriaId, UUID alunoId) {
+        jdbc.update("delete from xp_lancamento where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+        jdbc.update("delete from gamificacao_aluno where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+        jdbc.update("delete from conquista_aluno where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+    }
+
     /** A observação da série e os nomes da montagem são texto livre do aluno (dado sensível); carga, repetições e datas ficam. */
     void apagarObservacoesDasExecucoes(UUID consultoriaId, UUID alunoId) {
         jdbc.update("update execucao_serie set observacao = null, montagem = null where consultoria_id = ? and aluno_id = ?",

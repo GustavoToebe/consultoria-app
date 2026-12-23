@@ -44,8 +44,6 @@ const TEMAS = [['claro', 'CLARO'], ['areia', 'AREIA'], ['escuro', 'ESCURO']] as 
 
 const ALUNO_COMUM: RespostasApi = {
   'GET /aluno/comunidade/aulas': { corpo: [] },
-  'GET /aluno/comunidade/conquistas': { corpo: [] },
-  'GET /aluno/comunidade/ranking': { corpo: { posicao: 1, treinosConcluidos: 1, pontuacao: 10, participantes: 2, nivel: 1, xp: 10, xpNoNivel: 10, faltam: 90 } },
   'GET /aluno/comunidade/mural': (p, route) => json(route, muralPorGrupo(p)),
   'POST /aluno/comunidade/mural': { status: 201, corpo: POST_GERAL },
 };

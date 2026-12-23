@@ -2,6 +2,12 @@ package br.com.treinos.api.comunidade;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import br.com.treinos.api.gamificacao.ConquistaAlunoRepository;
+import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.gamificacao.regras.Emblema;
+import br.com.treinos.api.gamificacao.regras.Familia;
+import org.springframework.context.ApplicationEventPublisher;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.VotanteDaComunidade;
@@ -10,8 +16,6 @@ import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.*;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.security.UsuarioAutenticado;
-import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
-import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.LinksExternos;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -43,14 +47,13 @@ public class ComunidadeService {
     private static final int MAXIMO_DE_FOTOS = 4;
 
     private final ComunidadeAulaRepository aulas;
+    private final ApplicationEventPublisher eventos;
     private final ComunidadeAulaComentarioRepository aulaComentarios;
     private final ComunidadeMuralPostRepository muralPosts;
     private final ComunidadeMuralReacaoRepository muralReacoes;
     private final ComunidadeMuralComentarioRepository muralComentarios;
     private final ConquistaAlunoRepository conquistas;
-    private final ConquistaGravacao gravacao;
     private final AlunoRepository alunos;
-    private final SessaoConcluidaRepository sessoes;
     private final UsuarioRepository usuarios;
     private final ComunidadeMuralFotoRepository fotos;
     private final ComunidadeMuralDenunciaRepository denuncias;
@@ -58,7 +61,6 @@ public class ComunidadeService {
     private final ReacoesDoMuralService reacoes;
     private final EnquetesDoMuralService enquetes;
     private final CapasDaComunidadeService capas;
-    private final XpService xp;
     private final PostsVisiveisDoMural visiveis;
     private final ComunidadePodRepository pods;
     private final PlaylistsService playlists;
@@ -69,9 +71,7 @@ public class ComunidadeService {
                              ComunidadeMuralReacaoRepository muralReacoes,
                              ComunidadeMuralComentarioRepository muralComentarios,
                              ConquistaAlunoRepository conquistas,
-                             ConquistaGravacao gravacao,
                              AlunoRepository alunos,
-                             SessaoConcluidaRepository sessoes,
                              UsuarioRepository usuarios,
                              ComunidadeMuralFotoRepository fotos,
                              ComunidadeMuralDenunciaRepository denuncias,
@@ -79,10 +79,11 @@ public class ComunidadeService {
                              ReacoesDoMuralService reacoes,
                              EnquetesDoMuralService enquetes,
                              CapasDaComunidadeService capas,
-                             XpService xp,
                              PostsVisiveisDoMural visiveis,
                              ComunidadePodRepository pods,
-                             PlaylistsService playlists) {
+                             PlaylistsService playlists,
+                             ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.playlists = playlists;
         this.visiveis = visiveis;
         this.pods = pods;
@@ -92,9 +93,7 @@ public class ComunidadeService {
         this.muralReacoes = muralReacoes;
         this.muralComentarios = muralComentarios;
         this.conquistas = conquistas;
-        this.gravacao = gravacao;
         this.alunos = alunos;
-        this.sessoes = sessoes;
         this.usuarios = usuarios;
         this.fotos = fotos;
         this.denuncias = denuncias;
@@ -102,7 +101,6 @@ public class ComunidadeService {
         this.reacoes = reacoes;
         this.enquetes = enquetes;
         this.capas = capas;
-        this.xp = xp;
     }
 
     // ---- Aulões ----
@@ -180,6 +178,7 @@ public class ComunidadeService {
     }
 
     public ComentarioResponse adicionarComentarioAula(UUID aulaId, String texto, UsuarioAutenticado eu) {
+        avisarAtividade(eu);
         exigirAula(aulaId, eu);
         exigirTextoPermitido(texto, eu);
         String nome = usuarios.findById(eu.usuarioId()).map(Usuario::getNome).orElse("Membro");
@@ -351,6 +350,7 @@ public class ComunidadeService {
      * UPDATE só e, se alguma falhar (ou a capa não estiver disponível), nada é publicado.
      */
     public MuralPostResponse criarPostMural(CriarPostRequest r, UsuarioAutenticado eu) {
+        avisarAtividade(eu);
         boolean aluno = souAluno(eu);
         if (aluno) {
             configuracao.exigirQueAlunosPublicam(eu);
@@ -478,6 +478,7 @@ public class ComunidadeService {
     }
 
     public ComentarioResponse adicionarComentarioMural(UUID postId, String texto, UsuarioAutenticado eu) {
+        avisarAtividade(eu);
         visiveis.exigirPostVisivel(postId, eu);
         exigirTextoPermitido(texto, eu);
         String nome = usuarios.findById(eu.usuarioId()).map(Usuario::getNome).orElse("Membro");
@@ -554,48 +555,11 @@ public class ComunidadeService {
         return new ComentarioResponse(id, autorId, a.nome(), a.apelido(), a.ehAluno(), fotoUrl, texto, criadoEm, daEquipe);
     }
 
-    // ---- Conquistas ----
-
-    public List<ConquistaResponse> minhasConquistas(UUID alunoId) {
-        avaliarConquistas(alunoId);
-        return conquistas.findByAlunoIdOrderByConquistadaEmDesc(alunoId).stream()
-                .map(c -> new ConquistaResponse(c.getId(), c.getTipo(), c.getTitulo(), c.getDescricao(), c.getIcone(), c.getConquistadaEm()))
-                .toList();
-    }
-
-    public void avaliarConquistas(UUID alunoId) {
-        long concluidos = sessoes.countByAlunoIdAndSituacaoAndConcluidaTrue(alunoId, "ACEITO");
-        if (concluidos >= 1) desbloquear(alunoId, TipoConquista.PRIMEIRO_TREINO);
-        if (concluidos >= 10) desbloquear(alunoId, TipoConquista.TREINOS_10);
-        if (concluidos >= 25) desbloquear(alunoId, TipoConquista.TREINOS_25);
-        if (concluidos >= 50) desbloquear(alunoId, TipoConquista.TREINOS_50);
-        if (concluidos >= 100) desbloquear(alunoId, TipoConquista.TREINOS_100);
-    }
-
-    private void desbloquear(UUID alunoId, TipoConquista t) {
-        // O exists poupa a escrita no caminho comum (já ganha); o insert idempotente cobre a corrida entre requisições do mesmo aluno.
-        if (!conquistas.existsByAlunoIdAndTipo(alunoId, t.name())) {
-            gravacao.desbloquear(TenantContext.get(), alunoId, t);
+    /** Publicação e comentário do aluno contam para a gamificação, que recalcula depois do commit. A equipe não entra. */
+    private void avisarAtividade(UsuarioAutenticado eu) {
+        if (eu.alunoId() != null) {
+            eventos.publishEvent(new AtividadeDoAluno(eu.consultoriaId(), eu.alunoId()));
         }
-    }
-
-    // ---- Ranking ----
-
-    /**
-     * A posição do próprio aluno entre os ativos da consultoria (empate divide a posição) e quantos são, mais o XP e o nível dele.
-     * Não há apelido público nem opt-in, então nada de outro aluno (nome, id, contagem) sai daqui. O ranking de força saiu: carga
-     * nunca se inventa. Grava as conquistas devidas antes (como {@code GET /conquistas}), porque o XP conta as já gravadas.
-     */
-    public RankingResponse obterRanking(UUID alunoId) {
-        if (alunos.findById(alunoId).isEmpty()) {
-            throw new NaoEncontradoException("Aluno não encontrado.");
-        }
-        avaliarConquistas(alunoId);
-        long treinos = sessoes.countByAlunoIdAndSituacaoAndConcluidaTrue(alunoId, "ACEITO");
-        long adiante = alunos.contarAtivosComMaisTreinosConcluidos(treinos);
-        RegrasXp.Xp pontos = xp.doAluno(alunoId);
-        return new RankingResponse((int) (adiante + 1), (int) treinos, (int) treinos * 10, alunos.countByAtivoTrue(),
-                pontos.nivel(), pontos.xp(), pontos.xpNoNivel(), pontos.faltam());
     }
 
     // ---- Exportação LGPD ----
@@ -605,7 +569,9 @@ public class ComunidadeService {
     public ComunidadeExportada exportarDoAluno(UUID alunoId) {
         Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         var minhasConquistas = conquistas.findByAlunoIdOrderByConquistadaEmDesc(alunoId).stream()
-                .map(c -> new ConquistaResponse(c.getId(), c.getTipo(), c.getTitulo(), c.getDescricao(), c.getIcone(), c.getConquistadaEm()))
+                .flatMap(c -> Emblema.de(c.getTipo())
+                        // A família Diário diz o que o aluno registrava: só sai para quem lê dado sensível.
+                        .filter(e -> e.familia() != Familia.DIARIO || AcessoAtual.pode("ALUNO_SENSIVEL_LER")).map(e -> ConquistaResponse.de(c.getId(), e, c.getConquistadaEm())).stream())
                 .toList();
         var perfil = new PerfilExportado(aluno.getPerfilReservado(), aluno.getPerfilDestaques(),
                 aluno.getPerfilCor() == null ? null : aluno.getPerfilCor().name(),

@@ -48,7 +48,12 @@ public enum TipoDePush {
      * À aluna que ligou o lembrete e ainda não registrou o dia (V214, {@link LembreteDiario}). Texto fixo e genérico: aparece na
      * tela bloqueada, então nada aqui (nem o nome do tipo nem o código) diz do que é o registro. Não entra no sino.
      */
-    LEMBRETE_DIARIO("Lembrete diário", "Lembrete: registre seu dia no app", "registro");
+    LEMBRETE_DIARIO("Lembrete diário", "Lembrete: registre seu dia no app", "registro"),
+    /**
+     * Ao aluno que ganhou emblema (gamificação, V411): um aviso por sincronização, com quantos estão por ver. Nunca o nome do
+     * emblema (a família Diário diria que ele registra dieta ou água).
+     */
+    EMBLEMAS("Conquista nova", "Você ganhou um emblema.", "conquistas");
 
     private final String titulo;
     private final String corpo;
@@ -82,6 +87,7 @@ public enum TipoDePush {
             case COMPROMISSO -> "/aluno";
             case PLANO_LIBERADO -> "/aluno/treino";
             case SATISFACAO -> "/aluno/satisfacao";
+            case EMBLEMAS -> "/aluno/conquistas";
             case REENGAJAMENTO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, LEMBRETE_DIARIO -> null;
         };
     }
@@ -130,6 +136,11 @@ public enum TipoDePush {
     /** O corpo do push que junta {@code n} (2 ou mais) avisos de alunos diferentes do mesmo responsável: sem nome, sem exercício, sem nota. */
     static String corpoDeVariasNotas(int n) {
         return n + " alunos escreveram notas no treino";
+    }
+
+    /** "Você ganhou um emblema." ou "Você ganhou 2 emblemas.": só a contagem. */
+    static String corpoDosEmblemas(int n) {
+        return n <= 1 ? EMBLEMAS.corpo : "Você ganhou " + n + " emblemas.";
     }
 
     /** O corpo que junta {@code n} (2 ou mais) linhas do mesmo membro reservadas juntas ({@link #juntaPorDestino}); sem nome nem valor. */

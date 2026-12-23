@@ -1,5 +1,6 @@
 package br.com.treinos.api.comunidade;
 
+import br.com.treinos.api.gamificacao.regras.Emblema;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.fotos.FotosDeTeste;
@@ -151,34 +152,33 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         reservar(alunoB, false);
         var treino = treinarB();
         enviarFoto(loginB, FotosDeTeste.jpeg(Color.BLUE));
-        assertThat(api.get("/aluno/comunidade/conquistas", loginB, 200)).isNotEmpty();
         api.put("/aluno/comunidade/perfil", loginB, Map.of("perfilReservado", false, "destaques", List.of("PRIMEIRO_TREINO"),
                 "cor", "ROXO", "moldura", "DUPLA"), 200);
 
         JsonNode perfil = api.get("/aluno/comunidade/perfis/" + usuarioB, loginA, 200);
         assertThat(campos(perfil)).containsExactlyInAnyOrder("autorId", "nome", "apelido", "ehVoce", "reservado", "treinosConcluidos",
-                "nivel", "conquistas", "destaques", "cor", "moldura", "temFoto", "atividade", "recordes");
+                "patente", "conquistas", "destaques", "cor", "moldura", "temFoto", "atividade", "recordes");
         assertThat(perfil.get("reservado").asBoolean()).isFalse();
         assertThat(perfil.get("ehVoce").asBoolean()).isFalse();
         assertThat(perfil.get("treinosConcluidos").asInt()).isEqualTo(1);
-        assertThat(perfil.get("nivel").asInt()).isEqualTo(1);
+        assertThat(perfil.get("patente").get("codigo").asString()).isEqualTo("FERRO");
         assertThat(perfil.get("cor").asString()).isEqualTo("ROXO");
         assertThat(perfil.get("moldura").asString()).isEqualTo("DUPLA");
         assertThat(perfil.get("temFoto").asBoolean()).isTrue();
 
         JsonNode destaque = perfil.get("destaques").get(0);
         assertThat(perfil.get("destaques")).hasSize(1);
-        assertThat(campos(destaque)).containsExactlyInAnyOrder("tipo", "titulo", "icone");
+        assertThat(campos(destaque)).containsExactlyInAnyOrder("tipo", "titulo", "familia", "grau", "raridade");
         assertThat(destaque.get("tipo").asString()).isEqualTo("PRIMEIRO_TREINO");
-        assertThat(destaque.get("titulo").asString()).isEqualTo(TipoConquista.PRIMEIRO_TREINO.titulo());
-        assertThat(destaque.get("icone").asString()).isEqualTo(TipoConquista.PRIMEIRO_TREINO.icone());
+        assertThat(destaque.get("titulo").asString()).isEqualTo(Emblema.PRIMEIRO_TREINO.titulo());
+        assertThat(destaque.get("familia").asString()).isEqualTo("PRESENCA");
 
         // Atividade: só datas (os dias treinados) e as últimas conquistas com tipo, título, ícone e o dia.
         JsonNode atividade = perfil.get("atividade");
         assertThat(campos(atividade)).containsExactlyInAnyOrder("diasTreinadosUltimos30", "ultimasConquistas");
         assertThat(atividade.get("diasTreinadosUltimos30").valueStream().map(JsonNode::asString)).containsExactly(hoje.toString());
         JsonNode ultima = atividade.get("ultimasConquistas").get(0);
-        assertThat(campos(ultima)).containsExactlyInAnyOrder("tipo", "titulo", "icone", "data");
+        assertThat(campos(ultima)).containsExactlyInAnyOrder("tipo", "titulo", "familia", "grau", "raridade", "data");
         assertThat(ultima.get("data").asString()).matches("\\d{4}-\\d{2}-\\d{2}");
 
         // Recordes: só exercício e carga.
@@ -214,7 +214,7 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode proprio = api.get("/aluno/comunidade/perfis/" + usuarioB, loginB, 200);
         assertThat(proprio.get("ehVoce").asBoolean()).isTrue();
-        assertThat(campos(proprio)).contains("nivel", "conquistas", "destaques", "atividade", "recordes", "temFoto");
+        assertThat(campos(proprio)).contains("patente", "conquistas", "destaques", "atividade", "recordes", "temFoto");
         assertThat(proprio.get("temFoto").asBoolean()).isTrue();
         // A foto do próprio perfil abre mesmo reservado; a dos outros, não.
         assertThat(baixar("/aluno/comunidade/perfis/" + usuarioB + "/foto", loginB, 200)).isNotEmpty();
@@ -237,18 +237,17 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
     void conquistasDoColegaNaoTrazemIdNemHorarioMasODonoVeAsDele() throws Exception {
         reservar(alunoB, false);
         treinarB();
-        assertThat(api.get("/aluno/comunidade/conquistas", loginB, 200)).isNotEmpty();
 
         JsonNode doColega = api.get("/aluno/comunidade/perfis/" + usuarioB, loginA, 200).get("conquistas");
         assertThat(doColega).isNotEmpty();
         for (JsonNode c : doColega) {
-            assertThat(campos(c)).containsExactlyInAnyOrder("tipo", "titulo", "descricao", "icone");
+            assertThat(campos(c)).containsExactlyInAnyOrder("tipo", "titulo", "descricao", "familia", "grau", "raridade");
         }
         assertThat(doColega.toString()).doesNotContain("conquistadaEm").doesNotContain("\"id\"");
 
         JsonNode doDono = api.get("/aluno/comunidade/perfis/" + usuarioB, loginB, 200).get("conquistas");
         assertThat(doDono).hasSameSizeAs(doColega);
-        assertThat(campos(doDono.get(0))).containsExactlyInAnyOrder("id", "tipo", "titulo", "descricao", "icone", "conquistadaEm");
+        assertThat(campos(doDono.get(0))).containsExactlyInAnyOrder("id", "tipo", "titulo", "descricao", "familia", "grau", "raridade", "conquistadaEm");
     }
 
     // ---- balde de leitura do perfil e da lista ----
@@ -473,10 +472,10 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
                 .containsExactly("Ágata", "Édson", "Eduardo");
         assertThat(lista.get("total").asLong()).isEqualTo(3);
         JsonNode primeiro = lista.get("itens").get(0);
-        assertThat(campos(primeiro)).containsExactlyInAnyOrder("autorId", "nome", "apelido", "nivel", "temFoto");
+        assertThat(campos(primeiro)).containsExactlyInAnyOrder("autorId", "nome", "apelido", "patente", "temFoto");
         assertThat(primeiro.get("autorId").asString()).isEqualTo(usuarioDoAluno(comFoto).toString());
         assertThat(primeiro.get("temFoto").asBoolean()).isTrue();
-        assertThat(primeiro.get("nivel").asInt()).isEqualTo(1);
+        assertThat(primeiro.get("patente").get("codigo").asString()).isEqualTo("FERRO");
         assertThat(lista.get("itens").get(1).get("temFoto").asBoolean()).isFalse();
         String texto = lista.toString();
         assertThat(texto).doesNotContain("nascimento").doesNotContain("reservado").doesNotContain("Beto").doesNotContain("Zeca")

@@ -4,8 +4,8 @@ import { COLEGAS_POR_PAGINA } from '../dominio/perfilDoColega';
 import { requisicao } from './cliente';
 import type {
   AlvoDosComentarios, AulaDaComunidade, CodigoDeReacao, ComentarioDoMural, ConfiguracaoDaComunidade, ConfiguracaoDoAluno,
-  ConquistaDoAluno, CriarPostRequest, EnqueteDoMural, FiltrosDoMural, MotivoDeDenuncia, NovaAula, PaginaDeColegas,
-  PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade, PodResumo, PosicaoNoRanking, PostDoMural, PreferenciasDoPerfil,
+  CriarPostRequest, EnqueteDoMural, FiltrosDoMural, MotivoDeDenuncia, NovaAula, PaginaDeColegas,
+  PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade, PodResumo, PostDoMural, PreferenciasDoPerfil,
   VotosDaEnquete,
 } from './comunidadeTipos';
 
@@ -104,10 +104,6 @@ export const listarComentariosDoAluno = (alvo: AlvoDosComentarios, n: number) =>
 /** A API faz o trim e confere 1 a 280 caracteres (UTF-16); passa pelo limite de 120 por hora (429 `LOGIN_LIMITADO`). */
 export const comentarComoAluno = (alvo: AlvoDosComentarios, texto: string) =>
   requisicao<ComentarioDoMural>(`/aluno/comunidade/${comentariosDoAlvo(alvo)}`, { metodo: 'POST', corpo: { texto } });
-
-export const listarMinhasConquistas = () => requisicao<ConquistaDoAluno[]>('/aluno/comunidade/conquistas');
-
-export const obterMeuRanking = () => requisicao<PosicaoNoRanking>('/aluno/comunidade/ranking');
 
 /** 404 de mensagem fixa para qualquer autor fora do alcance (equipe, outra consultoria, anonimizado); 429 no balde de 300/h. */
 export const obterPerfilDaComunidade = (autorId: string) =>

@@ -10,7 +10,7 @@ import { CartaoHoje } from '../../aluno/CartaoHoje';
 import { DescartarTreinoEmAndamento } from '../../aluno/DescartarTreinoEmAndamento';
 import { FaixaTreinoEmAndamento, useTreinoEmAndamento } from '../../aluno/FaixaTreinoEmAndamento';
 import { MapaDeTreinos } from '../../aluno/MapaDeTreinos';
-import { NivelDoAluno } from '../../aluno/NivelDoAluno';
+import { CartaoDaPatente } from '../../aluno/conquistas/CartaoDaPatente';
 import { ParaFazer } from '../../aluno/ParaFazer';
 import { ProgressoSemana } from '../../aluno/ProgressoSemana';
 import { ProximaAtualizacao } from '../../aluno/ProximaAtualizacao';
@@ -130,7 +130,7 @@ export default function InicioAluno() {
       case 'pendencias': return pacote ? <ParaFazer estreito={largo} /> : null;
       case 'compromissos': return <CartaoCompromissos />;
       case 'semana': return pacote ? <ProgressoSemana hoje={hoje} treinoEmAndamento={andamentoNoHoje} /> : null;
-      case 'nivel': return <NivelDoAluno />;
+      case 'nivel': return <CartaoDaPatente />;
       case 'vitrine': return largo ? <CartaoVitrineLarga itens={vitrine} /> : <CartaoVitrineDoInicio itens={vitrine} />;
       case 'mapa': return <MapaDeTreinos />;
       // Celular e tablet: lado a lado e da mesma altura (a linha estica os dois): nenhum vão embaixo do mais curto.
@@ -139,7 +139,7 @@ export default function InicioAluno() {
           <View style={estilos.linha}>
             {/* Sem plano de treino a semana não aparece e o nível ocupa o lugar dela; ele fica na mesma posição (não remonta). */}
             {pacote ? <ProgressoSemana hoje={hoje} treinoEmAndamento={andamentoNoHoje} style={estilos.metade} /> : null}
-            <NivelDoAluno style={estilos.metade} />
+            <CartaoDaPatente style={estilos.metade} />
           </View>
         );
     }

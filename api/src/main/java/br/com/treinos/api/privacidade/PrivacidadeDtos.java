@@ -88,7 +88,9 @@ public final class PrivacidadeDtos {
                              /** Fotos antigas que a equipe adicionou (V171): só data, posição e envio, sem os bytes; com {@code ATUALIZACAO_LER}, como as fotos da atualização. */
                              Secao<br.com.treinos.api.fotos.FotoHistoricaService.FotoExportada> fotosHistoricas,
                              /** Exames de sangue e marcadores cadastrados (V169): com {@code EXAME_LER} e {@code ALUNO_SENSIVEL_LER}; o arquivo original não sai. */
-                             Secao<br.com.treinos.api.exames.ExameDtos.ExameResponse> exames) { }
+                             Secao<br.com.treinos.api.exames.ExameDtos.ExameResponse> exames,
+                             /** Extrato de XP, patente e escolhas na gamificação, com {@code TREINO_LER}; os emblemas saem em {@code comunidade}. */
+                             br.com.treinos.api.gamificacao.GamificacaoDtos.Exportacao gamificacao) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

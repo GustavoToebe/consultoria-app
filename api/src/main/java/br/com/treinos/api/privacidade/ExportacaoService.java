@@ -77,6 +77,8 @@ public class ExportacaoService {
     private final br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao;
     private final br.com.treinos.api.exames.ExameService exames;
 
+    private final br.com.treinos.api.gamificacao.GamificacaoService gamificacao;
+
     public ExportacaoService(AlunoService alunos, PastaRepository pastas, PlanoTreinoService treinos,
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
                              br.com.treinos.api.mobilidade.MobilidadeRegistroService mobilidadeRegistros,
@@ -101,7 +103,8 @@ public class ExportacaoService {
                              br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
                              br.com.treinos.api.placas.PlacasDoExercicioService placas,
                              br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
-                             br.com.treinos.api.exames.ExameService exames) {
+                             br.com.treinos.api.exames.ExameService exames, br.com.treinos.api.gamificacao.GamificacaoService gamificacao) {
+        this.gamificacao = gamificacao;
         this.exames = exames;
         this.satisfacao = satisfacao;
         this.placas = placas;
@@ -242,10 +245,14 @@ public class ExportacaoService {
         // Exames de sangue (V169): a mesma permissão da rota da equipe; só o texto cadastrado (o arquivo original fica no bucket).
         var examesDeSangue = secao(AcessoAtual.pode("EXAME_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "exames", omitidas,
                 () -> exames.exportar(alunoId));
+        var gamificacaoDoAluno = AcessoAtual.pode("TREINO_LER") ? gamificacao.exportar(alunoId) : null;
+        if (gamificacaoDoAluno == null) {
+            omitidas.add("gamificacao");
+        }
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
-                tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue);
+                tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue, gamificacaoDoAluno);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

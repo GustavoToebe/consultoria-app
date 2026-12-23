@@ -7,6 +7,8 @@ import {
   CHAVES_DE_IDENTIFICACAO,
   CLARO,
   CODIGOS_DA_COR_DE_ACAO,
+  COR_DA_PATENTE,
+  COR_DA_RARIDADE,
   ESCURO,
   PALETA_DA_AGENDA,
   PALETA_DA_AGUA,
@@ -747,5 +749,12 @@ describe.each(['CLARO', 'AREIA', 'CEU', 'LAVANDA', 'ROSA'] as const)('textoSuave
     for (const cor of todas) {
       expect(contraste(cores.textoSuave, superficiePintada(cor, cores[base], variante, cores).forte)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('cores dos desenhos de patente e emblema (gamificação)', () => {
+  it.each(Object.entries({ ...COR_DA_RARIDADE, ...COR_DA_PATENTE }))('%s: branco por cima e contra o cartão de cada tema', (_nome, cor) => {
+    expect(contraste('#FFFFFF', cor)).toBeGreaterThanOrEqual(4.5);
+    for (const { cores } of Object.values(PALETAS)) expect(contraste(cor, cores.superficie)).toBeGreaterThanOrEqual(3);
   });
 });

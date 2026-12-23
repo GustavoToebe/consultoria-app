@@ -196,8 +196,6 @@ export const TELAS_NOVAS: Tela[] = [
       'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
       'GET /aluno/comunidade/mural': mural,
       'GET /aluno/comunidade/aulas': { corpo: [AULA] },
-      'GET /aluno/comunidade/conquistas': { corpo: [] },
-      'GET /aluno/comunidade/ranking': { corpo: { posicao: 2, treinosConcluidos: 8, pontuacao: 80, participantes: 12, nivel: 2, xp: 130, xpNoNivel: 30, faltam: 70 } },
       'GET /aluno/comunidade/mural/{id}/comentarios': { corpo: COMENTARIOS },
     }),
     pronto: async (page) => {

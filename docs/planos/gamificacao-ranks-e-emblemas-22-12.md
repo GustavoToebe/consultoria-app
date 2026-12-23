@@ -131,16 +131,16 @@ A família Diário só sai para o treinador com `ALUNO_SENSIVEL_LER`. O app para
 
 **Ondas:** G1 → G2 → G3 e G4 → G5 e G6 → G7 e G9 → G8 → G10. G4 a G8 sobem no mesmo lote, para nenhuma tela ficar sem o número antigo nem o novo. Em G3 e G4 a sessão principal aplica qualquer mudança em arquivo comum.
 
-- [ ] G1 — commit/run: —
-- [ ] G2 — commit/run: —
-- [ ] G3 — commit/run: —
-- [ ] G4 — commit/run: —
-- [ ] G5 — commit/run: —
-- [ ] G6 — commit/run: —
-- [ ] G7 — commit/run: —
-- [ ] G8 — commit/run: —
-- [ ] G9 — commit/run: —
-- [ ] G10 — commit/run: —
+- [x] G1 — commit/run: feito, sem commit
+- [x] G2 — commit/run: feito, sem commit
+- [x] G3 — commit/run: feito, sem commit
+- [x] G4 — commit/run: feito, sem commit
+- [x] G5 — commit/run: feito, sem commit
+- [x] G6 — commit/run: feito, sem commit
+- [x] G7 — commit/run: feito, sem commit
+- [x] G8 — commit/run: feito, sem commit
+- [x] G9 — commit/run: feito, sem commit
+- [x] G10 — commit/run: feito, sem commit
 
 ## Aceite
 - Cada emblema do catálogo tem teste que o ganha e teste no limite de baixo. Um teste falha se existir tipo sem concessão (o erro A1 não volta).
@@ -160,4 +160,18 @@ A família Diário só sai para o treinador com `ALUNO_SENSIVEL_LER`. O app para
 - Desafios com prêmio, ranking por pod, emblema criado ou entregue à mão pelo treinador, tonelagem levantada (soma cargas digitadas) e loja de pontos.
 
 ## O que ficou para trás
-- Nada ainda.
+Escolhas conservadoras da implementação (23/12), a confirmar:
+- O XP e o dia do emblema são os de quando o critério foi cumprido; a carga inicial é silenciosa, só o que é de hoje comemora, e ganho com mais de 7 dias entra como visto.
+- A caixa de aviso desligada vale para o sino e o push (rota nova `PUT /aluno/gamificacao/avisos`).
+- O ranking só é visto por quem participa e só lista XP acima de zero.
+- "Em dia" é a atualização enviada até a data marcada; tempo de casa conta meses desde o primeiro treino; "Ano inteiro" é o mesmo ano civil.
+- As chaves da consultoria usam `COMUNIDADE_MODERAR` (no app a tela também pede `TREINO_LER`, como a Comunidade) e ficam numa tela nova de Configurações.
+- O perfil do colega mantém a lista de emblemas (sem o Diário), além da patente e dos destaques. A aba "Conquistas" da Comunidade virou "Ranking" e a patente leva à tela nova.
+- Cartão, tela e ranking do aluno seguem a chave do retorno imediato (sem "Concluir treino" não há XP de treino).
+- A V411 não é compatível com a versão anterior da API (pequena indisponibilidade no deploy).
+
+Falta:
+- Cache offline do resumo (hoje só na memória).
+- Teste de número fixo de consultas na lista de 50 colegas.
+- Medir o motor com um aluno de 2 anos e conferir a curva com dados de demonstração.
+- Revisão independente de G2 e G3, `mvn verify` e a e2e inteira.

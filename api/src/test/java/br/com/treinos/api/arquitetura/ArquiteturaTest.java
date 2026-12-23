@@ -61,8 +61,6 @@ class ArquiteturaTest {
      * {@code NotaDeExercicioUpsert} (V122, nota do aluno num exercício do treino: idempotente pelo id do aparelho e pela chave natural
      * (aluno, versão, exercício, dia), {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na sessão
      * concluída; guarda o texto do aluno, dado sensível, que a anonimização apaga);
-     * {@code ConquistaGravacao} (conquista do aluno, idempotente pela chave (aluno, tipo) com {@code ON CONFLICT DO NOTHING}: duas
-     * requisições simultâneas não dão 500; consultoria e aluno vêm da sessão, a consultoria pelo {@code TenantContext} da requisição);
      * {@code AguaDoDiaUpsert} (água que o aluno marcou no dia e a preferência de recipientes e meta, idempotentes pelo id do aparelho e pela chave (aluno, dia),
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na mobilidade; apaga as linhas do
      * aluno na anonimização, filtrando consultoria e aluno);
@@ -140,7 +138,6 @@ class ArquiteturaTest {
             "br.com.treinos.api.notas.NotaDeExercicioUpsert",
             "br.com.treinos.api.agua.AguaDoDiaUpsert",
             "br.com.treinos.api.marcacaodieta.MarcacaoDaDietaUpsert",
-            "br.com.treinos.api.comunidade.ConquistaGravacao",
             "br.com.treinos.api.consultoria.LogoRepositorio",
             "br.com.treinos.api.alunos.ConviteBusca",
             "br.com.treinos.api.contratos.ContratoPublicoBusca",
@@ -312,7 +309,9 @@ class ArquiteturaTest {
                                 "AgenteController",
                                 // Sino do treinador e do aluno (V190): a caixa de entrada da própria conta (hasAnyRole TREINADOR/ALUNO, sempre o
                                 // usuário da sessão; item de outro usuário é 404); sem permissão granular.
-                                "NotificacoesController").contains(c.getSimpleName())))
+                                "NotificacoesController",
+                                // Patente, emblemas, extrato e ranking do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe lê no GamificacaoController.
+                                "AlunoGamificacaoController").contains(c.getSimpleName())))
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {
@@ -461,13 +460,6 @@ class ArquiteturaTest {
     void gravacaoDeNotaDeExercicioNaoEPublica() {
         classes().that().haveSimpleName("NotaDeExercicioUpsert").should().notBePublic()
                 .because("grava nota_de_exercicio com consultoria e aluno explícitos; só o pacote notas usa")
-                .check(codigo);
-    }
-
-    @Test
-    void gravacaoDeConquistaNaoEPublica() {
-        classes().that().haveSimpleName("ConquistaGravacao").should().notBePublic()
-                .because("grava conquista_aluno com consultoria e aluno explícitos; só o pacote comunidade usa")
                 .check(codigo);
     }
 

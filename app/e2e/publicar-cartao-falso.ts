@@ -73,8 +73,6 @@ export async function abrirTreinoConcluido(page: Page, o: { tema?: 'CLARO' | 'ES
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: true } },
     'GET /aluno/comunidade/mural': { corpo: { content: [], totalElements: 0 } },
     'GET /aluno/comunidade/aulas': { corpo: [] },
-    'GET /aluno/comunidade/conquistas': { corpo: [] },
-    'GET /aluno/comunidade/ranking': { corpo: { posicao: 1, treinosConcluidos: 5, pontuacao: 0, participantes: 1, nivel: 1, xp: 50, xpNoNivel: 50, faltam: 50 } },
     'POST /aluno/comunidade/mural/fotos': (_p, route) => {
       envios.push(route.request().postDataBuffer() ?? Buffer.alloc(0));
       return json(route, { id: `f${++n}` });

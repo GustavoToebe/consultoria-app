@@ -5,7 +5,7 @@ import { test, type Page, type Route } from '@playwright/test';
 import type { PaginaDoMural, PerfilDaComunidade, PostDoMural } from '../src/api/comunidadeTipos';
 import type { MeusDadosResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
-import { ALUNO, erroApi, json, simularApi, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, simularApi, type RespostasApi, PATENTE_BRONZE } from './api-falsa';
 
 /**
  * Capturas dos itens 8, 9 e 10 do lote aluno-telas-01-12 (antes e depois): perfil do colega com foto e redes, publicação com
@@ -20,8 +20,8 @@ const ALTURA = 800;
 const ALTURA_COM_TECLADO = 430;
 
 const PERFIL: PerfilDaComunidade & { redes?: Record<string, string> } = {
-  autorId: 'c1', nome: 'Ana (Aninha)', ehVoce: false, reservado: false, treinosConcluidos: 42, nivel: 3,
-  conquistas: [], destaques: [{ tipo: 'DEZ_TREINOS', titulo: 'Dez treinos', icone: 'medal-10' }],
+  autorId: 'c1', nome: 'Ana (Aninha)', ehVoce: false, reservado: false, treinosConcluidos: 42, patente: PATENTE_BRONZE,
+  conquistas: [], destaques: [{ tipo: 'DEZ_TREINOS', titulo: 'Dez treinos', familia: 'PRESENCA', grau: 1, raridade: 'COMUM' }],
   cor: 'LARANJA', moldura: 'DUPLA', temFoto: true,
   atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, recordes: [],
   redes: { instagram: 'ana.ficticia', tiktok: 'ana.tt', youtube: 'https://www.youtube.com/@canalficticio' },
@@ -78,8 +78,7 @@ async function abrirApp(page: Page, tema: 'CLARO' | 'ESCURO', largura: number) {
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
     'GET /aluno/comunidade/mural': { corpo: mural },
     'GET /aluno/comunidade/aulas': { corpo: [] },
-    'GET /aluno/comunidade/conquistas': { corpo: [] },
-    'GET /aluno/comunidade/perfis': { corpo: { itens: [{ autorId: 'c1', nome: 'Ana (Aninha)', nivel: 3, temFoto: true }], total: 1 } },
+    'GET /aluno/comunidade/perfis': { corpo: { itens: [{ autorId: 'c1', nome: 'Ana (Aninha)', patente: PATENTE_BRONZE, temFoto: true }], total: 1 } },
     'GET /aluno/comunidade/perfis/{id}': (_p, route: Route) => json(route, PERFIL),
     'GET /aluno/comunidade/perfis/{id}/foto': (_p, route: Route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: fotos.perfil }),
     'GET /aluno/comunidade/mural/fotos/{id}': (p, route: Route) => {
@@ -141,7 +140,7 @@ for (const largura of [360, 390]) {
       await page.goto('/aluno/comunidade?aba=colegas');
       await page.getByRole('button', { name: 'Ver perfil de Ana (Aninha)' }).click();
       const folha = page.getByRole('dialog', { name: 'Perfil na Comunidade' });
-      await folha.getByText('Nível 3', { exact: true }).waitFor();
+      await folha.getByText('Bronze II', { exact: true }).waitFor();
       await page.waitForTimeout(1200);
       await page.screenshot({ path: nome('perfil-colega', largura, tema) });
       if (await tocarSeExistir(page, /^Ver foto de Ana/)) {

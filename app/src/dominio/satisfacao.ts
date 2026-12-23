@@ -103,10 +103,11 @@ export const NOTAS_DA_REGUA: readonly number[] = Array.from({ length: NOTA_MAXIM
 /** Para onde levam o cartão do Início e o toque no push do convite. */
 export const DESTINO_DA_PESQUISA = '/aluno/satisfacao';
 
-/** Só o toque no corpo (ação padrão) de um push `satisfacao` (`TipoDePush.SATISFACAO`) abre a pesquisa; o resto não. */
+/** Só o toque no corpo (ação padrão) abre tela: o push `satisfacao` leva à pesquisa e o `conquistas` aos emblemas; o resto não. */
 export function destinoDoToqueNaPesquisa(dados: unknown, acao: string, acaoPadrao: string): string | null {
   if (acao !== acaoPadrao) return null;
   const tipo = dados && typeof dados === 'object' ? (dados as { tipo?: unknown }).tipo : undefined;
+  if (tipo === 'conquistas') return '/aluno/conquistas';
   return tipo === 'satisfacao' ? DESTINO_DA_PESQUISA : null;
 }
 

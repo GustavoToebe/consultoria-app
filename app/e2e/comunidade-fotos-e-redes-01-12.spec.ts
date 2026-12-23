@@ -3,7 +3,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import type { PaginaDoMural, PerfilDaComunidade, PostDoMural } from '../src/api/comunidadeTipos';
 import type { MeusDadosRequest, MeusDadosResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
-import { erroApi, json, simularApi, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { erroApi, json, simularApi, type PedidoFalso, type RespostasApi, PATENTE_BRONZE, PATENTE_FERRO } from './api-falsa';
 
 /**
  * Itens 8 e 9 do lote aluno-telas-01-12, com a API simulada no formato da V129: as fotos da publicação em 4:5 abrem o
@@ -12,7 +12,7 @@ import { erroApi, json, simularApi, type PedidoFalso, type RespostasApi } from '
  * dados fictícios; as fotos são desenhos gerados no navegador.
  */
 const PERFIL: PerfilDaComunidade = {
-  autorId: 'c1', nome: 'Ana (Aninha)', ehVoce: false, reservado: false, treinosConcluidos: 42, nivel: 3,
+  autorId: 'c1', nome: 'Ana (Aninha)', ehVoce: false, reservado: false, treinosConcluidos: 42, patente: PATENTE_BRONZE,
   conquistas: [], destaques: [], cor: 'AZUL', moldura: 'SIMPLES', temFoto: true,
   atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, recordes: [],
   redes: { instagram: 'ana.ficticia', youtube: 'https://www.youtube.com/@canalficticio' },
@@ -49,11 +49,10 @@ async function abrir(page: Page, extra: RespostasApi = {}) {
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
     'GET /aluno/comunidade/mural': { corpo: mural },
     'GET /aluno/comunidade/aulas': { corpo: [] },
-    'GET /aluno/comunidade/conquistas': { corpo: [] },
     'GET /aluno/comunidade/perfis': { corpo: { itens: [
-      { autorId: 'c1', nome: PERFIL.nome, nivel: 3, temFoto: true },
-      { autorId: 'c2', nome: SEM_REDES.nome, nivel: 3, temFoto: false },
-      { autorId: 'c3', nome: RESERVADO.nome, nivel: 1, temFoto: false },
+      { autorId: 'c1', nome: PERFIL.nome, patente: PATENTE_BRONZE, temFoto: true },
+      { autorId: 'c2', nome: SEM_REDES.nome, patente: PATENTE_BRONZE, temFoto: false },
+      { autorId: 'c3', nome: RESERVADO.nome, patente: PATENTE_FERRO, temFoto: false },
     ], total: 3 } },
     'GET /aluno/comunidade/perfis/{id}': (p: PedidoFalso, route: Route) => json(route, perfis[p.caminho.split('/').at(-1)!]),
     'GET /aluno/comunidade/perfis/{id}/foto': (_p, route: Route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: foto }),
@@ -118,7 +117,7 @@ test('perfil do colega: a foto abre sem novo pedido, Esc fecha só o visualizado
 
   await folha.getByRole('button', { name: 'Fechar' }).click();
   await page.getByRole('button', { name: 'Ver perfil de Bia Fictícia' }).click();
-  await expect(folha.getByText('Nível 3', { exact: true })).toBeVisible();
+  await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
   await expect(folha.getByRole('button', { name: /^Abrir / })).toHaveCount(0);
   await expect(folha.getByRole('button', { name: /^Ver foto/ })).toHaveCount(0);
 

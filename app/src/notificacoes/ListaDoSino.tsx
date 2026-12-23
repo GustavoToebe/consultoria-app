@@ -1,5 +1,5 @@
 import {
-  Bell, CalendarDays, CirclePause, Dumbbell, Ellipsis, FlaskConical, Mail, MailOpen, Megaphone, MessageSquareText, RotateCcw, Smile, Sparkles,
+  Award, Bell, CalendarDays, CirclePause, Dumbbell, Ellipsis, FlaskConical, Mail, MailOpen, Megaphone, MessageSquareText, RotateCcw, Smile, Sparkles,
   TriangleAlert, Wallet, type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -24,6 +24,7 @@ const ICONES: Record<IconeDoSino, LucideIcon> = {
   satisfacao: Smile,
   exame: FlaskConical,
   comunicado: Megaphone,
+  conquista: Award,
   novidade: Sparkles,
   sino: Bell,
 };
@@ -36,7 +37,7 @@ function corDoIcone(icone: IconeDoSino, { cores, identificacao }: ReturnType<typ
     case 'nota': case 'retorno': return identificacao.VIOLETA;
     case 'exame': case 'calendario': return identificacao.CIANO;
     case 'treino': case 'novidade': return identificacao.AZUL;
-    case 'comunicado': return identificacao.INDIGO;
+    case 'comunicado': case 'conquista': return identificacao.INDIGO;
     case 'satisfacao': return identificacao.MAGENTA;
     default: return { cor: cores.textoSuave, fundo: cores.superficie3 };
   }

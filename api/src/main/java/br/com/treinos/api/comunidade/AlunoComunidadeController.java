@@ -272,22 +272,4 @@ public class AlunoComunidadeController {
         limite.fotoDoColega(eu.usuarioId());
         return RespostaDeFoto.de(colegas.foto(autorId, eu));
     }
-
-    // ---- Conquistas ----
-
-    @PreAuthorize("hasRole('ALUNO')")
-    @GetMapping("/conquistas")
-    public List<ConquistaResponse> minhasConquistas(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        UUID alunoId = AlunoAppService.alunoDaSessao(eu);
-        return comunidade.minhasConquistas(alunoId);
-    }
-
-    // ---- Ranking ----
-
-    @PreAuthorize("hasRole('ALUNO')")
-    @GetMapping("/ranking")
-    public RankingResponse ranking(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        UUID alunoId = AlunoAppService.alunoDaSessao(eu);
-        return comunidade.obterRanking(alunoId);
-    }
 }

@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
-  baixarCapaDoAluno, baixarFotoDoColega, baixarFotoDoMuralDoAluno, listarAulasDoAluno, listarMinhasConquistas, listarMuralDoAluno,
-  obterConfiguracaoDoAluno, obterMeuRanking, reagirComoAluno, votarComoAluno,
+  baixarCapaDoAluno, baixarFotoDoColega, baixarFotoDoMuralDoAluno, listarAulasDoAluno, listarMuralDoAluno,
+  obterConfiguracaoDoAluno, reagirComoAluno, votarComoAluno,
 } from '../../api/comunidade';
 import { ErroApi } from '../../api/cliente';
-import type { AlvoDosComentarios, ConquistaDoAluno, FiltrosDoMural, PostDoMural, TipoDePost } from '../../api/comunidadeTipos';
+import type { AlvoDosComentarios, FiltrosDoMural, PostDoMural, TipoDePost } from '../../api/comunidadeTipos';
 import { AvisoDoPerfilNaComunidade } from '../../aluno/AvisoDoPerfil';
 import { ColecoesDeAuloes } from '../../aluno/ColecoesDeAuloes';
 import { type AnexosDoTreino, retirarAnexosDoTreino } from '../../comunidade/anexosDoTreino';
@@ -20,7 +20,10 @@ import { FolhaNovaPublicacao } from '../../comunidade/FolhaNovaPublicacao';
 import { FolhaPerfilDoColega } from '../../comunidade/FolhaPerfilDoColega';
 import { ListaDeColegas } from '../../comunidade/ListaDeColegas';
 import { MuralComLateral } from '../../comunidade/MuralComLateral';
-import { CartaoDaConquista, FaixaDosNumeros, LinhaDaPosicao, NumerosDoMural } from '../../comunidade/NumerosDoAluno';
+import { FaixaDosNumeros } from '../../comunidade/NumerosDoAluno';
+import { CartaoDaPatente } from '../../aluno/conquistas/CartaoDaPatente';
+import { RankingDoMes } from '../../aluno/conquistas/RankingDoMes';
+import { obterResumoDaGamificacao } from '../../api/gamificacao';
 import { estadoDosNumeros, LARGURA_DO_BLOCO_DO_MURAL, LARGURA_DO_FEED } from '../../dominio/arranjoDoMural';
 import { PainelDeDenuncia } from '../../comunidade/PainelDeDenuncia';
 import { useAcoesDoPost } from '../../comunidade/useAcoesDoPost';
@@ -48,10 +51,6 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { TelaDoAluno } from '../../aluno/TelaDoAluno';
 import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
-import { Grade } from '../../ui/Grade';
-import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
-import { colunasPorCelula } from '../../dominio/colunasPorCelula';
-import { vagasDosVideos } from '../../dominio/gradeDosVideos';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 
@@ -75,14 +74,14 @@ const PREFIXO_DO_MURAL = 'mural-posts:';
 const fixadosPrimeiro = (posts: PostDoMural[]) => [...posts].sort((a, b) => Number(b.fixado) - Number(a.fixado));
 
 /**
- * Comunidade do aluno: mural do time, aulões, conquistas, a própria posição no ranking e os colegas com perfil visível. Tudo vem da API e nada fica no aparelho:
+ * Comunidade do aluno: mural do time, aulões, a patente, o ranking do mês (quem escolheu participar) e os colegas com perfil visível. Tudo vem da API e nada fica no aparelho:
  * sem conexão a tela só avisa. O nome do autor chega montado pela API (a escolha dele, V085); tocar num autor que é aluno abre o perfil dele.
  */
 export default function ComunidadeAluno() {
   const { online } = useAluno();
   const noCelular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const { avisar } = useAviso();
-  const { usuario } = useSessao();
+  const { usuario, retornoHabilitado } = useSessao();
   const params = useLocalSearchParams<{ aba?: string; mural?: string; grupo?: string; publicar?: string; texto?: string; treino?: string }>();
   // A aba mora no endereço (`?aba=`). `setParams` mantém a tela montada e preserva os outros parâmetros.
   const aba: AbaComunidade = params.aba === 'auloes' || params.aba === 'ranking' || params.aba === 'colegas' ? params.aba : 'mural';
@@ -170,9 +169,13 @@ export default function ComunidadeAluno() {
   // Post ou aula cujos comentários estão abertos; a folha fica aberta sem internet (o campo trava com o motivo).
   const [comentariosDe, setComentariosDe] = useState<AlvoDosComentarios | null>(null);
   const auloes = useCarregar(online ? 'auloes-lista' : null, () => listarAulasDoAluno());
-  const ranking = useCarregar(online ? 'ranking-lista' : null, () => obterMeuRanking());
-  const conquistas = useCarregar(online ? 'conquistas-lista' : null, () => listarMinhasConquistas());
-  const numeros = estadoDosNumeros(ranking, conquistas, online);
+  // Gamificação (desligada pela consultoria ou com o retorno desligado): sem a patente no mural e sem a aba do ranking.
+  const resumo = useCarregar(online && retornoHabilitado ? 'patente-na-comunidade' : null, () => obterResumoDaGamificacao());
+  const numeros = estadoDosNumeros(resumo, online);
+  const temPatente = retornoHabilitado && resumo.dados?.ativa !== false;
+  // Enquanto o resumo não chega, a aba só existe para quem abriu direto nela (`?aba=ranking`).
+  const temRanking = retornoHabilitado && (resumo.dados ? resumo.dados.ativa && resumo.dados.rankingAtivo : aba === 'ranking');
+  const verConquistas = () => router.push('/aluno/conquistas');
 
   const publicado = (podId: string | null) => {
     // O post do aluno mora na aba Alunos: publicando de Avisos, a tela segue para lá, senão ele "some" logo depois do aviso.
@@ -221,13 +224,13 @@ export default function ComunidadeAluno() {
     ) : null}
   </>);
 
-  // Feed de ~720 px e os números do aluno, sempre presentes e com a mesma regra: com o bloco inteiro (1092) numa coluna ao
-  // lado; abaixo, numa faixa de altura fixa no topo do feed (esqueleto dentro dela enquanto carrega).
+  // Feed de ~720 px e a patente do aluno: com o bloco inteiro (1092) o cartão numa coluna ao lado; abaixo, numa faixa de
+  // altura fixa no topo do feed (esqueleto dentro dela enquanto carrega).
   const feed = (
-    <MuralComLateral idDaLateral="coluna-dos-numeros" rotulo="Seus números" temLateral areaParaALateral={LARGURA_DO_BLOCO_DO_MURAL}
+    <MuralComLateral idDaLateral="coluna-dos-numeros" rotulo="Sua patente" temLateral={temPatente} areaParaALateral={LARGURA_DO_BLOCO_DO_MURAL}
       lateral={(noTopo, largura) => noTopo
-        ? <FaixaDosNumeros estado={numeros} largura={largura} aoVerConquistas={() => setAba('ranking')} />
-        : <NumerosDoMural estado={numeros} conquistas={conquistas.dados} aoVerConquistas={() => setAba('ranking')} />}>
+        ? <FaixaDosNumeros estado={numeros} largura={largura} aoVerConquistas={verConquistas} />
+        : <CartaoDaPatente />}>
       <EstadoDaFonte carregando={mural.carregando} erro={mural.erro} vazio={!posts?.length}
         textoVazio={textoDoVazioDaAba(abaDoMural, filtro, busca, podDoMural?.nome)}
         recarregar={mural.recarregar}
@@ -243,12 +246,12 @@ export default function ComunidadeAluno() {
       {(largo) => (<>
       {/* Título e abas na largura do contêiner (o do treinador, ao lado do menu); o mural em feed 720 + coluna 340 à esquerda. */}
       <View testID="bloco-da-comunidade" style={estilos.bloco}>
-      <Cabecalho titulo="Comunidade" descricao="Mural do time, vídeos, conquistas e colegas da sua consultoria." />
+      <Cabecalho titulo="Comunidade" descricao="Mural do time, vídeos, ranking e colegas da sua consultoria." />
       <AvisoDoPerfilNaComunidade online={online} />
 
       {!online ? (
         <Cartao>
-          <Vazio Icone={WifiOff} texto="Sem conexão. O mural, os vídeos, as conquistas e os colegas aparecem quando o aparelho voltar a ter internet." />
+          <Vazio Icone={WifiOff} texto="Sem conexão. O mural, os vídeos, o ranking e os colegas aparecem quando o aparelho voltar a ter internet." />
         </Cartao>
       ) : (
         <>
@@ -258,7 +261,7 @@ export default function ComunidadeAluno() {
             abas={[
               { valor: 'mural', rotulo: 'Mural' },
               { valor: 'auloes', rotulo: 'Vídeos' },
-              { valor: 'ranking', rotulo: 'Conquistas' },
+              ...(temRanking ? [{ valor: 'ranking', rotulo: 'Ranking' } as const] : []),
               { valor: 'colegas', rotulo: 'Colegas' },
             ]}
           />
@@ -324,24 +327,9 @@ export default function ComunidadeAluno() {
             </View>
           ) : null}
 
-          {aba === 'ranking' ? (
-            // Conquistas na principal e a posição no apoio (380/420/440 pela faixa, fixo ao rolar), como as outras telas do
-            // aluno: o cartão curto não fica ao lado de uma grade alta com um buraco embaixo. Empilhado, a posição vem depois.
-            <PrincipalComApoio rotuloDoApoio="Sua posição" idDoApoio="apoio-da-posicao"
-              principal={(
-                <Cartao titulo="Suas conquistas" descricao="Liberadas conforme você conclui treinos.">
-                  <EstadoDaFonte carregando={conquistas.carregando} erro={conquistas.erro} vazio={!conquistas.dados?.length}
-                    textoVazio="Nenhuma conquista por enquanto." recarregar={conquistas.recarregar} />
-                  {conquistas.dados?.length ? <GradeDasConquistas conquistas={conquistas.dados} /> : null}
-                </Cartao>
-              )}
-              apoio={(
-                <Cartao titulo="Sua posição" descricao="Pelo número de treinos concluídos. Só você vê a sua posição; nomes de outros alunos não aparecem.">
-                  <EstadoDaFonte carregando={ranking.carregando} erro={ranking.erro} vazio={!ranking.dados}
-                    textoVazio="A sua posição ainda não está disponível." recarregar={ranking.recarregar} />
-                  {ranking.dados ? <LinhaDaPosicao ranking={ranking.dados} /> : null}
-                </Cartao>
-              )} />
+          {aba === 'ranking' && temRanking ? (
+            // O ranking na principal e a patente no apoio (fixo ao rolar), como as outras telas do aluno.
+            <PrincipalComApoio rotuloDoApoio="Sua patente" idDoApoio="apoio-da-posicao" principal={<RankingDoMes />} apoio={<CartaoDaPatente />} />
           ) : null}
 
           {aba === 'colegas' ? <ListaDeColegas aoAbrir={setPerfilAberto} /> : null}
@@ -368,35 +356,11 @@ export default function ComunidadeAluno() {
   );
 }
 
-/** Conquista não fica mais estreita que isto (título de duas palavras numa linha). */
-const CELULA_DA_CONQUISTA = 180;
-
-/**
- * As conquistas em colunas iguais pela largura da própria grade, em linhas equilibradas com a vaga vazia à direita (a regra
- * dos vídeos, `vagasDosVideos`): 4 em 3 colunas = 2 + 2, nunca 3 + 1 com a última esticada na largura toda.
- */
-function GradeDasConquistas({ conquistas }: { conquistas: readonly ConquistaDoAluno[] }) {
-  const { largura, aoMedir } = useFaixaDeLargura();
-  const colunas = largura > 0 ? colunasPorCelula(largura, CELULA_DA_CONQUISTA, espaco(2), 6) : 1;
-  return (
-    <View onLayout={aoMedir}>
-      <Grade gap={espaco(2)} colunas={() => colunas}>
-        {vagasDosVideos(conquistas.length, colunas).map((i, n) => {
-          const c = i === null ? undefined : conquistas[i];
-          // Em linha: o `flexBasis` do cartão vale na largura (numa coluna ele achataria a altura e o ícone).
-          return c ? <View key={c.id} style={estilos.celulaDaConquista}><CartaoDaConquista conquista={c} /></View> : <View key={`vaga-${n}`} aria-hidden />;
-        })}
-      </Grade>
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
   // 24 px entre blocos; 16 px dentro do cartão e do item.
   blocos: { gap: espaco(3) },
   // Na largura do contêiner das telas do aluno (27/11, o do treinador); o mural mede a própria área (`MuralComLateral`).
   bloco: { width: '100%', gap: espaco(3) },
-  celulaDaConquista: { flex: 1, flexDirection: 'row' },
   // Seletor do mural à esquerda e a ação principal à direita; no celular estreito, o botão desce para a linha de baixo.
   topoDoMural: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(2) },
   topoDoMuralEmPilha: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', justifyContent: 'flex-start' },

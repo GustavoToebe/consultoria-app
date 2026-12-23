@@ -1,0 +1,61 @@
+import { router, useFocusEffect } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
+import { useCallback, useRef } from 'react';
+import { useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { obterResumoDaGamificacao } from '../../api/gamificacao';
+import { PainelDaPatente } from '../../gamificacao/PainelDaPatente';
+import { useAluno } from '../../offline/AlunoProvider';
+import { useSessao } from '../../sessao/SessaoProvider';
+import { LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
+import { Cartao } from '../../ui/Cartao';
+import { textoDoErro } from '../../ui/erros';
+import { Esqueleto } from '../../ui/Esqueleto';
+import { MensagemErro } from '../../ui/Estados';
+import { Texto } from '../../ui/Texto';
+import { useCarregar } from '../../ui/useCarregar';
+
+/**
+ * "Sua patente" no Início e no próprio perfil (gamificação, G7). Some com o retorno desligado ou a gamificação desligada
+ * pela consultoria. Nada fica no aparelho: sem internet mostra o último valor lido nesta abertura, avisando; aberto já sem
+ * internet, não aparece. Lê de novo a cada vez que a aba ganha o foco (a volta do "Mandou bem!").
+ */
+export function CartaoDaPatente({ style }: { style?: StyleProp<ViewStyle> } = {}) {
+  const { online } = useAluno();
+  const { retornoHabilitado } = useSessao();
+  const largo = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
+  // shortcut: o resumo vive só na memória; guardar no aparelho (para abrir sem internet) quando um aluno pedir.
+  const leitura = useCarregar(online && retornoHabilitado ? 'patente-do-aluno' : null, () => obterResumoDaGamificacao());
+  const { recarregar } = leitura;
+  // O primeiro foco é a própria montagem, que já busca: só as voltas leem de novo.
+  const montou = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (montou.current) recarregar();
+    montou.current = true;
+  }, [recarregar]));
+
+  if (!retornoHabilitado) return null;
+  const dados = leitura.dados;
+  if (!dados) {
+    if (leitura.erro) {
+      return (
+        <Cartao titulo="Sua patente" style={style}>
+          <MensagemErro texto={textoDoErro(leitura.erro)} erro={leitura.erro} tentarDeNovo={recarregar} />
+        </Cartao>
+      );
+    }
+    return leitura.carregando ? <View style={style}><Esqueleto texto="Carregando sua patente" cartoes={1} /></View> : null;
+  }
+  if (!dados.ativa) return null;
+
+  const verConquistas = <Botao tipo="fantasma" Icone={ChevronRight} rotulo="Ver conquistas" aoTocar={() => router.push('/aluno/conquistas')} />;
+  // Na tela larga o botão vai na faixa do título (o cartão baixo mantém as colunas do Início niveladas); no celular ali ele quebraria de linha.
+  return (
+    <Cartao titulo="Sua patente" style={style} acoes={largo ? verConquistas : undefined}>
+      <PainelDaPatente resumo={dados} />
+      {!online ? <Texto variante="pequeno">Sem conexão: mostrando o último valor lido.</Texto> : null}
+      {largo ? null : verConquistas}
+    </Cartao>
+  );
+}

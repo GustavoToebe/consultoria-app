@@ -2,6 +2,8 @@ package br.com.treinos.api.sessoesconcluidas;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import org.springframework.context.ApplicationEventPublisher;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
@@ -80,9 +82,12 @@ public class SessaoConcluidaService {
     private final NotaDeExercicioService notas;
     private final ExecucaoSerieRepository series;
 
+    private final ApplicationEventPublisher eventos;
+
     public SessaoConcluidaService(SessaoConcluidaUpsert upsert, SessaoConcluidaRepository registros,
                                   IndicesDeVersao indicesDeVersao, AlunoRepository alunos, SessaoConcluidaVistoRepository vistos,
-                                  NotaDeExercicioService notas, ExecucaoSerieRepository series) {
+                                  NotaDeExercicioService notas, ExecucaoSerieRepository series, ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.series = series;
         this.vistos = vistos;
         this.notas = notas;
@@ -137,6 +142,7 @@ public class SessaoConcluidaService {
             existentes.putIfAbsent(r.id(), chaveDe(alunoId, r));
             resultados.add(new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null));
         }
+        eventos.publishEvent(new AtividadeDoAluno(consultoriaId, alunoId));
         return new LoteResponse(resultados);
     }
 

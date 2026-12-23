@@ -1,12 +1,12 @@
 package br.com.treinos.api.comunidade;
 
+import br.com.treinos.api.gamificacao.ConquistaAlunoRepository;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.*;
 import br.com.treinos.api.security.UsuarioAutenticado;
-import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,9 +34,7 @@ class ComunidadeServiceTest {
     @Mock private ComunidadeMuralReacaoRepository muralReacoes;
     @Mock private ComunidadeMuralComentarioRepository muralComentarios;
     @Mock private ConquistaAlunoRepository conquistas;
-    @Mock private ConquistaGravacao gravacao;
     @Mock private AlunoRepository alunos;
-    @Mock private SessaoConcluidaRepository sessoes;
     @Mock private UsuarioRepository usuarios;
     @Mock private ComunidadeMuralFotoRepository fotos;
     @Mock private ComunidadeMuralDenunciaRepository denuncias;
@@ -44,9 +42,9 @@ class ComunidadeServiceTest {
     @Mock private ReacoesDoMuralService reacoes;
     @Mock private EnquetesDoMuralService enquetes;
     @Mock private CapasDaComunidadeService capas;
-    @Mock private XpService xp;
     @Mock private ComunidadePodRepository pods;
     @Mock private PlaylistsService playlists;
+    @Mock private org.springframework.context.ApplicationEventPublisher eventos;
 
     private ComunidadeService service;
     private final UUID consultoriaId = UUID.randomUUID();
@@ -57,8 +55,8 @@ class ComunidadeServiceTest {
     @BeforeEach
     void setUp() {
         service = new ComunidadeService(aulas, aulaComentarios, muralPosts, muralReacoes, muralComentarios,
-                conquistas, gravacao, alunos, sessoes, usuarios, fotos, denuncias, configuracao, reacoes, enquetes, capas, xp,
-                new PostsVisiveisDoMural(muralPosts, alunos), pods, playlists);
+                conquistas, alunos, usuarios, fotos, denuncias, configuracao, reacoes, enquetes, capas,
+                new PostsVisiveisDoMural(muralPosts, alunos), pods, playlists, eventos);
         eu = new UsuarioAutenticado(usuarioId, consultoriaId, "ALUNO", alunoId);
     }
 
@@ -201,31 +199,6 @@ class ComunidadeServiceTest {
         when(usuarios.findById(usuarioId)).thenReturn(Optional.empty());
         service.adicionarComentarioAula(rascunho, "Resposta", equipe);
         verify(aulaComentarios).saveAndFlush(any(ComunidadeAulaComentario.class));
-    }
-
-    @Test
-    void rankingDevolveSoAPosicaoDoProprioAluno() {
-        when(alunos.findById(alunoId)).thenReturn(Optional.of(mock(Aluno.class)));
-        when(sessoes.countByAlunoIdAndSituacaoAndConcluidaTrue(alunoId, "ACEITO")).thenReturn(7L);
-        when(alunos.contarAtivosComMaisTreinosConcluidos(7L)).thenReturn(2L);
-        when(alunos.countByAtivoTrue()).thenReturn(9L);
-        when(xp.doAluno(alunoId)).thenReturn(new RegrasXp.Xp(230, 3, 30, 70));
-
-        RankingResponse r = service.obterRanking(alunoId);
-
-        assertThat(r).isEqualTo(new RankingResponse(3, 7, 70, 9, 3, 230, 30, 70));
-        verify(gravacao).desbloquear(any(), eq(alunoId), eq(TipoConquista.PRIMEIRO_TREINO));
-    }
-
-    @Test
-    void avaliarEDesbloquearConquistas() {
-        when(sessoes.countByAlunoIdAndSituacaoAndConcluidaTrue(alunoId, "ACEITO")).thenReturn(10L);
-        when(conquistas.existsByAlunoIdAndTipo(eq(alunoId), any())).thenReturn(false);
-
-        service.avaliarConquistas(alunoId);
-
-        verify(gravacao).desbloquear(any(), eq(alunoId), eq(TipoConquista.PRIMEIRO_TREINO));
-        verify(gravacao).desbloquear(any(), eq(alunoId), eq(TipoConquista.TREINOS_10));
     }
 
     @Test

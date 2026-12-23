@@ -5,6 +5,7 @@ import type {
   PesoSugeridoDaPasta, PlacasDoExercicio, PlanoPuladoNaCopia, PlanoResumo, RegistroEnvio, TipoPlano, TreinoAtual, TrocaDeExercicio,
   UltimaCarga, UsuarioResumo,
 } from '../src/api/tipos';
+import type { RankingDoMes, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
 import { NOVIDADES_FICTICIAS } from '../src/novidades/ficticias';
 import { vigiarConfirmacoes } from './confirmacaoPorCima';
 
@@ -73,6 +74,21 @@ function casar(rota: string, chave: string): boolean {
  * `/actuator/health` e `/publico/configuracao` (verificação humana desligada) já vêm prontos; sem sessão, o refresh é
  * recusado (401) e a web abre como anônima.
  */
+/** Gamificação de quem ainda não treinou: Ferro III, 0 XP, gamificação e ranking ligados. Só dados fictícios. */
+export const RESUMO_SEM_TREINO: ResumoDaGamificacao = {
+  ativa: true, rankingAtivo: true, xp: 0,
+  patente: { codigo: 'FERRO', nome: 'Ferro', divisao: 3, inicio: 0, proximo: 80 },
+  seguinte: { codigo: 'FERRO', nome: 'Ferro', divisao: 2, inicio: 80, proximo: 160 },
+  sequencia: { atual: 0, maior: 0, folgas: 0 },
+  participaDoRanking: false, podeParticipar: true, avisarEmblemas: true,
+};
+
+/** Patentes fictícias dos colegas. */
+export const PATENTE_BRONZE: ResumoDaGamificacao['patente'] = { codigo: 'BRONZE', nome: 'Bronze', divisao: 2, inicio: 410, proximo: 580 };
+export const PATENTE_FERRO = RESUMO_SEM_TREINO.patente;
+
+const RANKING_FORA: RankingDoMes = { mes: '2026-10', ativo: true, participa: false, podeParticipar: true, primeiros: [], voce: null };
+
 export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   const naoTratadas: string[] = [];
   const pedidos: PedidoFalso[] = [];
@@ -95,6 +111,14 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /aluno/anamnese': erroApi(404, 'Nenhuma anamnese.', 'NAO_ENCONTRADO'),
     // O cartão "Meu perfil" da Conta e o aviso da Comunidade leem isto; visível por escolha (sem aviso) e sem conquistas.
     'GET /aluno/comunidade/perfil': { corpo: { perfilReservado: false, reservadoEfetivo: false, destaques: [], cor: 'AZUL', moldura: 'SIMPLES', opcoesDeDestaque: [] } },
+    // Gamificação: o cartão "Sua patente" (Início, mural, perfil) e as novidades do "Mandou bem!"; o `gamificacao.spec.ts` troca.
+    'GET /aluno/gamificacao': { corpo: RESUMO_SEM_TREINO },
+    'GET /aluno/gamificacao/novidades': { corpo: { emblemas: [], xpDeHoje: [], conquistasAtualizadas: false } },
+    'GET /aluno/gamificacao/ranking': { corpo: RANKING_FORA },
+    'GET /aluno/gamificacao/emblemas': { corpo: [] },
+    // Ficha e Configurações do treinador: desligada nos testes que não conferem isso (o cartão da ficha some).
+    'GET /alunos/{id}/gamificacao': { corpo: { resumo: { ...RESUMO_SEM_TREINO, ativa: false }, emblemas: [] } },
+    'GET /consultoria/gamificacao': { corpo: { gamificacaoAtiva: true, rankingAtivo: true } },
     // Coleções dos vídeos (V088): nenhuma nos testes que não conferem isso (sem elas, a tela não mostra o filtro por coleção).
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },

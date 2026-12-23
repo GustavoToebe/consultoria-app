@@ -1,10 +1,11 @@
-import type { ConquistaDoAluno } from '../api/comunidadeTipos';
+import type { ResumoDaGamificacao } from '../api/gamificacaoTipos';
 import { ALVO_TOQUE } from '../tema/tokens';
+import { nomeDaPatente, textoDoXp } from './gamificacao';
 
 /**
  * Arranjo do mural em tela larga (decisão 3 de `docs/planos/tela-larga-revisao-2.md`, 24/11), o mesmo no treinador e no
  * aluno: o feed numa coluna de leitura de ~720 px e, ao lado, uma coluna de apoio (treinador: "Fixados" e "Enquetes
- * abertas"; aluno: "Sua posição" e "Suas conquistas"), fixa ao rolar na web. A medida é a da própria área do mural (o
+ * abertas"; aluno: o cartão "Sua patente"), fixa ao rolar na web. A medida é a da própria área do mural (o
  * `onLayout` dele), nunca a da janela: o menu lateral e o teto da tela do aluno comem largura.
  */
 export const LARGURA_DO_FEED = 720;
@@ -35,31 +36,20 @@ export function arranjoDoMural(area: number | null, temLateral: boolean, limite:
 }
 
 interface Fonte<T> { dados?: T; erro?: unknown }
-interface Posicao { posicao: number; participantes: number; treinosConcluidos: number }
 
-export const TEXTO_SEM_NUMEROS = 'Treine para entrar no ranking';
-export const TEXTO_NUMEROS_INDISPONIVEIS = 'Números indisponíveis';
+export const TEXTO_NUMEROS_INDISPONIVEIS = 'Patente indisponível';
 
-/**
- * `com`: há posição (com treino) ou conquista, e `texto` é a linha da faixa; `sem`: nenhum número, e `texto` é o convite
- * neutro ou o aviso de indisponível.
- */
-export type EstadoDosNumeros<P> = { tipo: 'carregando' } | { tipo: 'com'; posicao: P | undefined; texto: string } | { tipo: 'sem'; texto: string };
+/** `com`: `texto` é a linha da faixa ("Bronze II · 420 XP"); `sem`: o aviso de indisponível. */
+export type EstadoDosNumeros = { tipo: 'carregando' } | { tipo: 'com' | 'sem'; texto: string };
 
 /**
- * Os números do aluno no mural, a mesma regra na faixa do topo e na coluna ao lado. Com dado, só o que existe ("2º de 12 ·
- * 4 conquistas", "4 conquistas", "2º de 12"; a posição só conta com treino concluído, nunca "1º de 1" de quem não treinou).
- * Sem dado: carregando enquanto alguma leitura não respondeu; leitura com falha ou sem rede, "Números indisponíveis" (nunca
- * "treine" por falha); respondeu sem treino e sem conquista, "Treine para entrar no ranking".
+ * A patente do aluno na faixa do mural. Com dado, a patente e o XP; sem dado, carregando enquanto a leitura não respondeu e
+ * "Patente indisponível" na falha ou sem rede.
  */
-export function estadoDosNumeros<P extends Posicao>(ranking: Fonte<P>, conquistas: Fonte<readonly unknown[]>, conectado = true): EstadoDosNumeros<P> {
-  const posicao = ranking.dados && ranking.dados.treinosConcluidos > 0 ? ranking.dados : undefined;
-  const texto = textoDaFaixaDosNumeros(posicao, conquistas.dados?.length ?? 0);
-  if (texto) return { tipo: 'com', posicao, texto };
-  const esperando = (f: Fonte<unknown>) => f.dados === undefined && f.erro === undefined;
-  if (conectado && (esperando(ranking) || esperando(conquistas))) return { tipo: 'carregando' };
-  const falhou = !conectado || (!ranking.dados && ranking.erro !== undefined) || conquistas.erro !== undefined;
-  return { tipo: 'sem', texto: falhou ? TEXTO_NUMEROS_INDISPONIVEIS : TEXTO_SEM_NUMEROS };
+export function estadoDosNumeros(resumo: Fonte<Pick<ResumoDaGamificacao, 'patente' | 'xp'>>, conectado = true): EstadoDosNumeros {
+  if (resumo.dados) return { tipo: 'com', texto: `${nomeDaPatente(resumo.dados.patente)} · ${textoDoXp(resumo.dados.xp)}` };
+  if (conectado && resumo.erro === undefined) return { tipo: 'carregando' };
+  return { tipo: 'sem', texto: TEXTO_NUMEROS_INDISPONIVEIS };
 }
 
 /** Altura da faixa no tamanho padrão do texto: o alvo de toque de 44 mais o respiro da borda. */
@@ -77,21 +67,3 @@ export const alturaDaFaixa = (escala: number): number => Math.max(ALVO_TOQUE, Ma
  * escala: ao lado, o texto teria pouco lugar e passaria de duas linhas.
  */
 export const rotuloEmbaixo = (largura: number, escala: number): boolean => largura < 340 * escala;
-
-/** A faixa de uma linha do topo: "2º de 12 · 4 conquistas" (só o que existe). */
-export function textoDaFaixaDosNumeros(ranking: { posicao: number; participantes: number } | undefined, conquistas: number): string {
-  const partes = [
-    ranking ? `${ranking.posicao}º de ${ranking.participantes}` : null,
-    conquistas > 0 ? (conquistas === 1 ? '1 conquista' : `${conquistas} conquistas`) : null,
-  ];
-  return partes.filter(Boolean).join(' · ');
-}
-
-/** Conquistas que cabem na coluna do aluno; as demais ficam na aba Conquistas ("Ver todas as conquistas"). */
-export const CONQUISTAS_NA_LATERAL = 3;
-
-/** As mais recentes primeiro, até `limite`, e quantas ficaram de fora. */
-export function conquistasRecentes(lista: readonly ConquistaDoAluno[], limite = CONQUISTAS_NA_LATERAL): { itens: ConquistaDoAluno[]; aMais: number } {
-  const ordenadas = [...lista].sort((a, b) => Date.parse(b.conquistadaEm) - Date.parse(a.conquistadaEm));
-  return { itens: ordenadas.slice(0, limite), aMais: Math.max(0, lista.length - limite) };
-}

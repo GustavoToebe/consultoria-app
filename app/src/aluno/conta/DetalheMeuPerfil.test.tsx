@@ -79,7 +79,7 @@ const lerMeusDados = meusDados as jest.Mock;
 const salvar = salvarMeuPerfilDaComunidade as jest.Mock;
 const salvarApelido = definirMeuApelido as jest.Mock;
 
-const conquista = (tipo: string) => ({ id: `id-${tipo}`, tipo, titulo: `Conquista ${tipo}`, descricao: 'Fictícia', icone: 'award', conquistadaEm: '2026-11-01T12:00:00Z' });
+const conquista = (tipo: string) => ({ id: `id-${tipo}`, tipo, titulo: `Conquista ${tipo}`, descricao: 'Fictícia', familia: 'PRESENCA' as const, grau: 1, raridade: 'COMUM' as const, conquistadaEm: '2026-11-01T12:00:00Z' });
 const perfil = (p: Partial<PreferenciasDoPerfil> = {}): PreferenciasDoPerfil => ({
   perfilReservado: false, reservadoEfetivo: false, destaques: [], cor: 'AZUL', moldura: 'SIMPLES', exibicaoDoNome: 'NOME',
   opcoesDeDestaque: ['A', 'B', 'C', 'D', 'E'].map(conquista), ...p,

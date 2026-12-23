@@ -312,15 +312,15 @@ const ALUNO: Readonly<Record<string, ExtraDoPasso>> = {
     nomes: ['Treino'],
   },
   Comunidade: {
-    resumo: 'O Mural do time, os Vídeos, as suas Conquistas e os Colegas.',
+    resumo: 'O Mural do time, os Vídeos, o Ranking e os Colegas.',
     pontos: [
       { icone: MessageSquare, texto: 'O Mural do time.' },
       { icone: Video, texto: 'Em Vídeos, os vídeos vêm em coleções, na ordem do seu treinador.' },
       { icone: CirclePlay, texto: 'O vídeo do YouTube toca dentro do app ao tocar na capa; "Abrir no YouTube" abre fora.' },
-      { icone: Trophy, texto: 'As suas Conquistas e os Colegas, cada um na sua aba.' },
+      { icone: Trophy, texto: 'O Ranking do mês e os Colegas, cada um na sua aba. As suas conquistas abrem pela patente.' },
     ],
     alvos: ['menu:/aluno/comunidade'],
-    nomes: ['Mural', 'Vídeos', 'Conquistas', 'Colegas', 'Abrir no YouTube'],
+    nomes: ['Mural', 'Vídeos', 'Ranking', 'Colegas', 'Abrir no YouTube'],
   },
   'Histórico': {
     resumo: 'Cargas e treinos que você já fez, por divisão ou por semana.',

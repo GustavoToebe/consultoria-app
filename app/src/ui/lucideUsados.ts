@@ -97,7 +97,6 @@ export { default as CornerDownRight } from 'lucide-react-native/icons/corner-dow
 export { default as CreditCard } from 'lucide-react-native/icons/credit-card';
 export { default as Crop } from 'lucide-react-native/icons/crop';
 export { default as Crosshair } from 'lucide-react-native/icons/crosshair';
-export { default as Crown } from 'lucide-react-native/icons/crown';
 export { default as CupSoda } from 'lucide-react-native/icons/cup-soda';
 export { default as DoorOpen } from 'lucide-react-native/icons/door-open';
 export { default as Download } from 'lucide-react-native/icons/download';
@@ -204,6 +203,7 @@ export { default as MessageSquare } from 'lucide-react-native/icons/message-squa
 export { default as MessageSquareOff } from 'lucide-react-native/icons/message-square-off';
 export { default as MessageSquarePlus } from 'lucide-react-native/icons/message-square-plus';
 export { default as MessageSquareText } from 'lucide-react-native/icons/message-square-text';
+export { default as MessagesSquare } from 'lucide-react-native/icons/messages-square';
 export { default as Milk } from 'lucide-react-native/icons/milk';
 export { default as Minus } from 'lucide-react-native/icons/minus';
 export { default as Monitor } from 'lucide-react-native/icons/monitor';
@@ -263,7 +263,6 @@ export { default as Settings2 } from 'lucide-react-native/icons/settings-2';
 export { default as Share } from 'lucide-react-native/icons/share';
 export { default as Share2 } from 'lucide-react-native/icons/share-2';
 export { default as Sheet } from 'lucide-react-native/icons/sheet';
-export { default as Shield } from 'lucide-react-native/icons/shield';
 export { default as ShieldAlert } from 'lucide-react-native/icons/shield-alert';
 export { default as ShieldCheck } from 'lucide-react-native/icons/shield-check';
 export { default as ShoppingCart } from 'lucide-react-native/icons/shopping-cart';

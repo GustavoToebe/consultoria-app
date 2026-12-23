@@ -1,5 +1,7 @@
 package br.com.treinos.api.pastas;
 
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import org.springframework.context.ApplicationEventPublisher;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.atualizacoes.AtualizacoesDaPasta;
 import br.com.treinos.api.dieta.PlanoDietaRepository;
@@ -74,12 +76,15 @@ public class PastaService {
     private final br.com.treinos.api.conta.PlanoDaConsultoria plano;
     private final Auditoria auditoria;
 
+    private final ApplicationEventPublisher eventos;
+
     public PastaService(PastaRepository pastas, AlunoRepository alunos, PlanoTreinoRepository treinos,
                         PlanoDietaRepository dietas, PlanoMobilidadeRepository mobilidades,
                         PlanoTreinoService servicoTreino, PlanoDietaService servicoDieta,
                         PlanoMobilidadeService servicoMobilidade, PesoService pesos,
                         AtualizacoesDaPasta atualizacoes, PastaVigente vigente,
-                        br.com.treinos.api.conta.PlanoDaConsultoria plano, Auditoria auditoria) {
+                        br.com.treinos.api.conta.PlanoDaConsultoria plano, Auditoria auditoria, ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.plano = plano;
         this.auditoria = auditoria;
         this.atualizacoes = atualizacoes;
@@ -213,6 +218,8 @@ public class PastaService {
     /** Dá a pasta como concluída agora (o "Finalizar" e o replicar com {@code finalizarOrigem}). */
     private PastaPlano concluir(PastaPlano pasta) {
         pasta.concluir(Instant.now());
+        // Plano concluído pode fechar um ciclo (emblema); a conta roda depois do commit.
+        eventos.publishEvent(new AtividadeDoAluno(br.com.treinos.api.tenant.TenantContext.get(), pasta.getAlunoId()));
         return pastas.saveAndFlush(pasta);
     }
 

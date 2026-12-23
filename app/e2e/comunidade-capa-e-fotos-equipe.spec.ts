@@ -226,8 +226,6 @@ for (const largura of [390, 1280]) {
         'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
         'GET /aluno/comunidade/mural': { corpo: pagina(POST) },
         'GET /aluno/comunidade/aulas': { corpo: [] },
-        'GET /aluno/comunidade/conquistas': { corpo: [] },
-        'GET /aluno/comunidade/ranking': { corpo: { posicao: 1, treinosConcluidos: 1, pontuacao: 10, participantes: 2, nivel: 1, xp: 10, xpNoNivel: 10, faltam: 90 } },
         'GET /aluno/comunidade/mural/{id}/comentarios': { corpo: { itens: comentarios, total: 0 } },
         'POST /aluno/comunidade/mural/{id}/comentarios': (_p, route) => json(route, e.corpo, e.status),
       });

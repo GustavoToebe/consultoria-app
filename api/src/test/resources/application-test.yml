@@ -30,6 +30,9 @@ plataforma:
       chaves: "teste:Y2hhdmUtYWVzLTI1Ni1zby1kYS1zdWl0ZS10ZXN0ZSE="
       chave-ativa: teste
 treinos:
+  # A rotina da gamificação só roda quando o teste chama.
+  gamificacao:
+    job-agendado: false
   # Cerca de 52 testes mudam usuario/perfil por SQL direto, o que não invalida o cache: fora do CacheDeAutenticacaoIntegrationTest ele fica desligado.
   autenticacao:
     cache-ttl: 0s
