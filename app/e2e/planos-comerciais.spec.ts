@@ -149,10 +149,13 @@ test.describe('modal', () => {
     await page.getByRole('button', { name: 'Novo plano' }).first().click();
     const folha = page.getByRole('dialog', { name: 'Novo plano' });
     for (const secao of ['Plano', 'Cobrança', 'Onde aparece']) await expect(folha.getByRole('group', { name: secao, exact: true })).toBeVisible();
-    const valor = (await folha.getByLabel('Valor', { exact: true }).boundingBox())!;
-    const periodicidade = (await folha.getByRole('button', { name: /^Periodicidade: / }).boundingBox())!;
-    expect(Math.abs(valor.y + valor.height - (periodicidade.y + periodicidade.height))).toBeLessThanOrEqual(12);
-    expect(periodicidade.x).toBeGreaterThan(valor.x + valor.width - 1);
+    // Folha/grade ainda assentando: as caixas lidas em quadros diferentes não batiam na CI (22/12). Repete até valer no mesmo estado.
+    await expect(async () => {
+      const valor = (await folha.getByLabel('Valor', { exact: true }).boundingBox())!;
+      const periodicidade = (await folha.getByRole('button', { name: /^Periodicidade: / }).boundingBox())!;
+      expect(Math.abs(valor.y + valor.height - (periodicidade.y + periodicidade.height))).toBeLessThanOrEqual(12);
+      expect(periodicidade.x).toBeGreaterThan(valor.x + valor.width - 1);
+    }).toPass({ timeout: 5_000 });
 
     await folha.getByLabel('Nome do plano').fill('Plano anual fictício');
     await folha.getByLabel('Valor', { exact: true }).fill('2997,00');
