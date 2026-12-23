@@ -497,6 +497,29 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
         assertThat(preparo.credencial().toString()).doesNotContain(CHAVE).doesNotContain(TAG);
     }
 
+    // ---- link antigo depois de trocar a conta ----
+
+    @Test
+    void linkPagoDepoisDeTrocarAContaEConferidoNaContaQueOGerou() throws Exception {
+        Conta conta = novaConta("conta-antiga", CHAVE);
+        CobrancaDeTeste c = novaCobranca(conta);
+        api.post("/cobrancas/" + c.id() + "/link", conta.login(), Map.of(), 200);
+        long versao = api.get("/financeiro/recebimento-online", conta.login(), 200).get("versao").asLong();
+        api.put("/financeiro/recebimento-online", conta.login(), Map.of("infiniteTag", "conta-nova", "versao", versao), 200);
+        FALSA.pagoSoNoHandle("conta-antiga");
+
+        String transacao = transacao();
+        avisar(c, transacao);
+        rodar();
+
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("APLICADO");
+        assertThat(cobrancaNoBanco(c).get("situacao")).isEqualTo("PAGA");
+        // Só a conta que gerou o link foi perguntada, sem a chave (a guardada é a da conta atual).
+        assertThat(consultas(c)).hasSize(1);
+        assertThat(consultas(c).get(0).corpo().path("handle").asString()).isEqualTo("conta-antiga");
+        assertThat(consultas(c).get(0).chave()).isNull();
+    }
+
     // ---- a baixa ----
 
     @Test

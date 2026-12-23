@@ -45,7 +45,7 @@ describe('rótulos da contratação', () => {
 describe('cobranças', () => {
   it('vencida vence a situação gravada', () => {
     expect(situacaoDaCobrancaParaTela(cobranca('ABERTA', true))).toEqual({ texto: 'Vencida', tipo: 'perigo' });
-    expect(situacaoDaCobrancaParaTela(cobranca('ABERTA'))).toEqual({ texto: 'Em aberto', tipo: 'atencao' });
+    expect(situacaoDaCobrancaParaTela(cobranca('ABERTA'))).toEqual({ texto: 'A vencer', tipo: 'atencao' });
     expect(situacaoDaCobrancaParaTela(cobranca('PAGA'))).toEqual({ texto: 'Paga', tipo: 'sucesso' });
     expect(situacaoDaCobrancaParaTela(cobranca('CANCELADA')).tipo).toBe('neutro');
     expect(situacaoDaCobrancaParaTela(cobranca('ISENTA')).texto).toBe('Isenta');

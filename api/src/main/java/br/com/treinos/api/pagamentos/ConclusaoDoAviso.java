@@ -13,6 +13,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,8 +46,15 @@ class ConclusaoDoAviso {
     private static final String RESUMO_PARA_CONFERIR =
             "Pagamento online confirmado que não pôde ser aplicado sozinho; ficou para conferir.";
 
-    /** O que a chamada ao provedor precisa: a credencial (nula se não há ou não decifra) e o slug do link da cobrança. */
-    record Preparo(CredencialDoProvedor credencial, String slugDoLink) {
+    /**
+     * O que a chamada ao provedor precisa: a credencial (nula se não há ou não decifra), o slug do link da cobrança e as demais
+     * contas que também geraram link desta referência (sem chave: a guardada é só a da conta atual).
+     */
+    record Preparo(CredencialDoProvedor credencial, String slugDoLink, List<CredencialDoProvedor> outras) {
+
+        Preparo(CredencialDoProvedor credencial, String slugDoLink) {
+            this(credencial, slugDoLink, List.of());
+        }
 
         @Override
         public String toString() {
@@ -100,13 +109,21 @@ class ConclusaoDoAviso {
         if (credencial == null) {
             return new Preparo(null, slug);
         }
+        // As contas vêm do nosso banco (nunca do aviso): as que geraram link desta referência; sem registro, a atual.
+        List<String> contas = referencia(aviso).map(id -> avisos.contasDoLink(aviso.consultoriaId(), id)).orElse(List.of());
+        List<CredencialDoProvedor> aConsultar = new ArrayList<>();
         try {
-            String segredo = credencial.getSegredoCifrado() == null ? null
-                    : cifra.decifrar(aviso.consultoriaId(), credencial.getSegredoCifrado());
-            return new Preparo(new CredencialDoProvedor(aviso.consultoriaId(), credencial.getConta(), segredo), slug);
+            if (contas.isEmpty() || contas.contains(credencial.getConta())) {
+                String segredo = credencial.getSegredoCifrado() == null ? null
+                        : cifra.decifrar(aviso.consultoriaId(), credencial.getSegredoCifrado());
+                aConsultar.add(new CredencialDoProvedor(aviso.consultoriaId(), credencial.getConta(), segredo));
+            }
         } catch (CifraIndisponivelException e) {
             return new Preparo(null, slug);
         }
+        contas.stream().filter(conta -> !conta.equals(credencial.getConta()))
+                .forEach(conta -> aConsultar.add(new CredencialDoProvedor(aviso.consultoriaId(), conta, null)));
+        return new Preparo(aConsultar.getFirst(), slug, aConsultar.subList(1, aConsultar.size()));
     }
 
     /**

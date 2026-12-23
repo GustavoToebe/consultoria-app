@@ -85,6 +85,7 @@ public final class InfinitePayFalsa implements AutoCloseable {
     private volatile long jurosDoCartao = 250L;
     private volatile Runnable aoReceberLink;
     private volatile Runnable aoReceberConsulta;
+    private volatile String handleQuePagou;
 
     public InfinitePayFalsa() {
         try {
@@ -121,6 +122,7 @@ public final class InfinitePayFalsa implements AutoCloseable {
         jurosDoCartao = 250L;
         aoReceberLink = null;
         aoReceberConsulta = null;
+        handleQuePagou = null;
     }
 
     public InfinitePayFalsa linkResponde(ModoDoLink modo) {
@@ -151,6 +153,12 @@ public final class InfinitePayFalsa implements AutoCloseable {
 
     public InfinitePayFalsa esperaHandle(String handle) {
         this.handleEsperado = handle;
+        return this;
+    }
+
+    /** O pagamento está só nesta conta: a consulta por outra responde "não pago". Nulo: qualquer conta vê. */
+    public InfinitePayFalsa pagoSoNoHandle(String handle) {
+        this.handleQuePagou = handle;
         return this;
     }
 
@@ -249,7 +257,7 @@ public final class InfinitePayFalsa implements AutoCloseable {
             if ("/links".equals(caminho)) {
                 responderLink(troca, corpo);
             } else {
-                responderConsulta(troca);
+                responderConsulta(troca, corpo);
             }
         } catch (IOException | RuntimeException e) {
             // Falha de escrita (o cliente largou a resposta grande) não é violação; erro nosso é.
@@ -455,12 +463,16 @@ public final class InfinitePayFalsa implements AutoCloseable {
         }
     }
 
-    private void responderConsulta(HttpExchange troca) throws IOException {
+    private void responderConsulta(HttpExchange troca, JsonNode corpo) throws IOException {
         Runnable acao = aoReceberConsulta;
         if (acao != null) {
             acao.run();
         }
         long valor = valorDaConsulta;
+        if (handleQuePagou != null && !handleQuePagou.equals(corpo.path("handle").asString(""))) {
+            responder(troca, 200, "{\"success\":true,\"paid\":false,\"amount\":" + valor + "}");
+            return;
+        }
         switch (modoDaConsulta) {
             case PAGO_PIX -> responder(troca, 200, pago(valor, valor, "1", "pix"));
             case PAGO_CARTAO -> responder(troca, 200, pago(valor, valor + jurosDoCartao, "3", "credit_card"));

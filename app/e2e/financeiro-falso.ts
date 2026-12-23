@@ -1289,7 +1289,9 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       estado.lembretes = {
         ligado: c.ligado, diasAntes: c.diasAntes, noDia: c.noDia, diasDepois: c.diasDepois,
         versao: estado.lembretes.versao === null ? 0 : estado.lembretes.versao + 1, emailDisponivel: estado.lembretes.emailDisponivel,
-        atrasoAvisoLigado: c.atrasoAvisoLigado, atrasoAvisoDias: c.atrasoAvisoDias, pausaAutomaticaLigada: c.pausaAutomaticaLigada, pausaAutomaticaDias: c.pausaAutomaticaDias,
+        // Ausente mantém o gravado, como na API.
+        atrasoAvisoLigado: c.atrasoAvisoLigado ?? estado.lembretes.atrasoAvisoLigado, atrasoAvisoDias: c.atrasoAvisoDias ?? estado.lembretes.atrasoAvisoDias,
+        pausaAutomaticaLigada: c.pausaAutomaticaLigada, pausaAutomaticaDias: c.pausaAutomaticaDias,
       };
       return json(route, estado.lembretes);
     },

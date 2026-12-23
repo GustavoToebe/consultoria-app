@@ -43,7 +43,8 @@ const MOTIVO_DIAS_DO_ATRASO = 'Confira os dias de atraso.';
  * 2. "Atraso": o aviso ao treinador e a pausa automática, dois cartões lado a lado (`lembretes/CartaoDoAtraso`);
  * 3. "Quem recebe e por onde".
  * Salvar pelo rodapé fixo das telas da consultoria (`RodapeDeSalvar`), só com alteração; Cancelar volta ao salvo. Tudo num
- * `PUT` (a API exige os quatro campos do atraso sempre). Ler com `FINANCEIRO_LER`, mudar com `FINANCEIRO_ALTERAR`. Nada é
+ * `PUT`; o aviso de atraso só vai quando mudou aqui, porque é a mesma regra das Regras de atenção.
+ * Ler com `FINANCEIRO_LER`, mudar com `FINANCEIRO_ALTERAR`. Nada é
  * enviado por esta tela. A mesma peça na tela Financeiro e em Configurações.
  */
 export function AbaLembretes({ podeAlterar }: { podeAlterar: boolean }) {
@@ -52,8 +53,8 @@ export function AbaLembretes({ podeAlterar }: { podeAlterar: boolean }) {
     <View style={estilos.coluna}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto /> : null}
-      {/* A chave é a versão: salvar traz outra e o formulário nasce de novo, sem resto de alteração. */}
-      {dados ? <Formulario key={dados.versao ?? 'novo'} dados={dados} podeAlterar={podeAlterar} aoMudar={definir} aoRecarregar={recarregar} /> : null}
+      {/* A chave é a versão e o aviso de atraso (a regra muda sem mexer na versão): o formulário nasce de novo, sem resto de alteração. */}
+      {dados ? <Formulario key={`${dados.versao ?? 'novo'}|${dados.atrasoAvisoLigado}|${dados.atrasoAvisoDias}`} dados={dados} podeAlterar={podeAlterar} aoMudar={definir} aoRecarregar={recarregar} /> : null}
     </View>
   );
 }
@@ -108,7 +109,10 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
     if (enviando || atrasoComErro) return;
     setEnviando(true);
     setErro(null);
-    salvarLembretes({ ligado, ...dias, ...doAtraso.corpo, versao: dados.versao }).then(
+    const { atrasoAvisoLigado, atrasoAvisoDias, ...pausa } = doAtraso.corpo;
+    const aviso = atrasoAvisoLigado !== dados.atrasoAvisoLigado || atrasoAvisoDias !== dados.atrasoAvisoDias
+      ? { atrasoAvisoLigado, atrasoAvisoDias } : {};
+    salvarLembretes({ ligado, ...dias, ...pausa, ...aviso, versao: dados.versao }).then(
       (novo) => {
         setEnviando(false);
         avisar('Lembretes salvos.', 'sucesso');

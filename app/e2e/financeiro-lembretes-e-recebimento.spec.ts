@@ -151,7 +151,7 @@ for (const largura of [390, 1280]) {
     await expect(diasDaPausa(page)).toHaveValue('10');
     await expect(diasDaPausa(page)).not.toBeEditable();
     await expect(diasDaPausa(page)).toBeDisabled();
-    await expect(cartaoDoAviso(page).getByText('Aparece no Início, em Próximo passo, quando uma cobrança passa desses dias vencida.')).toBeVisible();
+    await expect(cartaoDoAviso(page).getByText('Quando uma cobrança passa desses dias vencida, aparece no Início e avisa no celular de quem vê o financeiro. É a regra Pagamento atrasado.')).toBeVisible();
     await expect(cartaoDaPausa(page).getByText('Depois desses dias de atraso, o aluno só vê as cobranças em aberto até pagar.', { exact: true })).toBeVisible();
     // "Como funciona" guarda o texto completo de antes (aviso 3 dias antes, volta ao pagar, Kiwify fora, "Nunca pausar"), uma regra por item da lista com ícones (14/12), na ordem.
     for (const item of COMO_FUNCIONA_A_PAUSA) await expect(cartaoDaPausa(page).getByText(item, { exact: true })).toHaveCount(0);

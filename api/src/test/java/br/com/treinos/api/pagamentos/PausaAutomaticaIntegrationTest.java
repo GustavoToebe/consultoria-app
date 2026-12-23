@@ -6,6 +6,8 @@ import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.EmailDeTeste;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.web.Fuso;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
+import br.com.treinos.api.conta.DireitosLocais;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -43,6 +46,7 @@ class PausaAutomaticaIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PausaAutomaticaDeAcesso rotina;
+    @Autowired private ContaLocalRepositorio contas;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -341,6 +345,22 @@ class PausaAutomaticaIntegrationTest extends AbstractIntegrationTest {
         assertThat(motivo(daqui)).isEqualTo("ATRASO");
         assertThat(motivo(dali)).isNull();
         assertThat(marcos(cobrancaDali)).containsExactly("PAUSA_AVISO_PREVIO");
+    }
+
+    @Test
+    void testeGratisEncerradoNaoAvisaNemPausa() throws Exception {
+        ligar(5);
+        String email = ApiDeTeste.emailUnico("aluno-teste-encerrado");
+        UUID alunoId = alunoComAcesso("Aluno Teste Encerrado Fictício", email);
+        UUID cobranca = cobranca(alunoId, hoje.minusDays(3), 10_000);
+        contas.gravarDireitos(new DireitosLocais(consultoriaId, null, 1, "TRIAL", true, null, hoje.minusDays(1),
+                "TESTE", "Teste", Map.of(), List.of(), Instant.now()));
+
+        rotina.rodarNa(consultoriaId, hoje);
+
+        assertThat(marcos(cobranca)).isEmpty();
+        assertThat(EmailDeTeste.para(email)).isEmpty();
+        assertThat(motivo(alunoId)).isNull();
     }
 
     // ---- aviso vencido e vencimento empurrado ----

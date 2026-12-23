@@ -16,7 +16,7 @@ import { ColunasIguais } from './ColunasIguais';
 export const ROTULO_AVISO_DE_ATRASO = 'Avisar-me quando um aluno atrasar';
 export const ROTULO_PAUSA_AUTOMATICA = 'Pausar o acesso automaticamente por atraso';
 const TITULO_DA_PAUSA = 'Pausar o acesso automaticamente';
-const AJUDA_DO_AVISO = 'Aparece no Início, em Próximo passo, quando uma cobrança passa desses dias vencida.';
+const AJUDA_DO_AVISO = 'Quando uma cobrança passa desses dias vencida, aparece no Início e avisa no celular de quem vê o financeiro. É a regra Pagamento atrasado.';
 const RESUMO_DA_PAUSA = 'Depois desses dias de atraso, o aluno só vê as cobranças em aberto até pagar.';
 /** O texto completo de antes de 11/12, sem cortar nada, uma regra por item (14/12, `ui/ListaComIcones`): fica em "Como funciona". */
 const COMO_FUNCIONA_A_PAUSA: readonly ItemComIcone[] = [

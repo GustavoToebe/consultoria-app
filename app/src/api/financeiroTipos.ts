@@ -857,7 +857,7 @@ export interface Lembretes {
   diasDepois: number;
   versao: number | null;
   emailDisponivel: boolean;
-  /** Avisa o treinador (pendência no Início) quando uma cobrança passa de `atrasoAvisoDias` dias vencida. Desligado por padrão. */
+  /** A regra "Pagamento atrasado": pendência no Início e push quando uma cobrança passa de `atrasoAvisoDias` dias vencida. */
   atrasoAvisoLigado: boolean;
   /** De 1 a 60 (padrão 3). */
   atrasoAvisoDias: number;
@@ -874,8 +874,9 @@ export interface LembretesRequest {
   noDia: boolean;
   diasDepois: number;
   versao: number | null;
-  atrasoAvisoLigado: boolean;
-  atrasoAvisoDias: number;
+  /** O aviso de atraso é a regra "Pagamento atrasado": ausente mantém o gravado. */
+  atrasoAvisoLigado?: boolean;
+  atrasoAvisoDias?: number;
   pausaAutomaticaLigada: boolean;
   pausaAutomaticaDias: number;
 }

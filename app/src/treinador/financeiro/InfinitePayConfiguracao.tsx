@@ -179,7 +179,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoMudarTag, aoSalv
   // As mesmas mudanças que fazem a API cancelar os links (`RecebimentoOnlineService.salvar`).
   const trocaConta = dados.configurado && tagNormalizada !== dados.infiniteTag;
   const mudaOLink = trocaConta || (dados.configurado && (jurosEscolhidos !== dados.jurosDoParcelamento || (!dados.apiKeyConfigurada && !!chave.trim())));
-  const avisoAoSalvar = mudaOLink ? avisoDosLinksDeInteressados(dados.linksDeInteressadosAbertos, trocaConta) : null;
+  const avisoAoSalvar = mudaOLink ? avisoDosLinksDeInteressados(dados.linksDeInteressadosAbertos, false) : null;
   const avisoAoRemover = avisoDosLinksDeInteressados(dados.linksDeInteressadosAbertos, true);
   const avisoSemChave = avisoDosLinksDeInteressados(dados.linksDeInteressadosAbertos, false);
   const erroGeral = erro && !pergunta && Object.keys(doServidor).length === 0 ? erro : null;

@@ -240,6 +240,9 @@ public class LinkPreAceiteService {
         }
         cobrancas.saveAndFlush(new CobrancaPreAceite(p.id(), p.pedido().inscricaoId(), p.pedido().planoComercialId(), p.provedor(),
                 g.referencia(), g.url(), g.slug(), p.pedido().valorCentavos(), p.validade(), usuarioId));
+        if (INFINITEPAY.equals(p.provedor())) {
+            avisos.registrarContaDoLink(p.consultoriaId(), p.id(), p.infinitePay().conta());
+        }
     }
 
     /** 409 {@code LINK_ABERTO} se a inscrição tem um link que ainda pode ser pago; o vencido é fechado como EXPIRADA. */
@@ -303,9 +306,9 @@ public class LinkPreAceiteService {
     }
 
     /**
-     * No Asaas a cobrança é apagada pela fila. A InfinitePay não cancela link pela API: se a pessoa pagar o antigo com a mesma
-     * conta ainda configurada, o pagamento vai para a conferência ({@code COBRANCA_CANCELADA}), nunca para a inscrição. Com a conta
-     * trocada ou removida o app não fica sabendo (a consulta usa a conta nova e o aviso termina IGNORADO, ou o aviso dá 404): o dinheiro só aparece na
+     * No Asaas a cobrança é apagada pela fila. A InfinitePay não cancela link pela API: se a pessoa pagar o antigo, o pagamento
+     * vai para a conferência ({@code COBRANCA_CANCELADA}), nunca para a inscrição, mesmo com a conta trocada (a consulta usa a
+     * conta que gerou o link, {@code link_infinitepay}). Com o recebimento online removido o aviso dá 404: o dinheiro só aparece na
      * InfinitePay, e por isso a tela avisa antes quantos links seguem pagáveis ({@link RecebimentoOnlineService#obter}).
      */
     private boolean cancelar(CobrancaPreAceite c) {
