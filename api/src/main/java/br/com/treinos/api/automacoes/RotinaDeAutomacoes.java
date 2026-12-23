@@ -6,7 +6,6 @@ import br.com.treinos.api.automacoes.EntregaDeAutomacao.Situacao;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
-import br.com.treinos.api.conta.DireitosLocais;
 import br.com.treinos.api.push.PushDeReengajamento;
 import br.com.treinos.api.push.PushService;
 import br.com.treinos.api.push.TipoDePush;
@@ -104,7 +103,7 @@ public class RotinaDeAutomacoes {
         for (Consultoria c : consultorias.findAll()) {
             List<UUID> ligadas;
             try {
-                if (contas.direitos(c.getId()).filter(DireitosLocais::suspensa).isPresent()) {
+                if (contas.suspensa(c.getId())) {
                     continue;
                 }
                 ligadas = TenantContext.executarComo(c.getId(), () -> regras.ativas().stream().map(RegraDeAutomacao::getId).toList());
@@ -155,6 +154,12 @@ public class RotinaDeAutomacoes {
         boolean automatico = regra.getModo() == RegraDeAutomacao.Modo.AUTOMATICO;
         for (Candidato candidato : lista) {
             Aluno a = candidato.aluno();
+            // Só a ausência que acabou de passar do limite (3 dias de folga para rotina parada): quem entra no público já sumido há
+            // tempos (convite aceito tarde, reativado, tag nova) não recebe, e o episódio fica marcado.
+            if (automatico && regra.getEvento() == Evento.SEM_TREINO && candidato.dias() > regra.getDias() + 3) {
+                gravacao.inserir(c.getId(), regra.getId(), a.getId(), candidato.ocorrencia(), Situacao.IGNORADA, "");
+                continue;
+            }
             String texto = TextoDaAutomacao.montar(regra.getTexto(), a.getNome(), c.getNome(), candidato.dias());
             UUID entrega = gravacao.inserir(c.getId(), regra.getId(), a.getId(), candidato.ocorrencia(),
                     automatico ? Situacao.ENVIADA : Situacao.PENDENTE, texto);

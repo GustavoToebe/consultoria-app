@@ -1,5 +1,5 @@
--- Automações (22/12/2026; docs/planos/registro-e-acompanhamento-21-12.md, passo 3A). NÚMERO PROVISÓRIO: a coordenadora renumera no
--- merge. Só aditiva (blue-green): tabelas novas, índices nelas e, no fim, a FK em ALTER. Regra nasce desligada: nada é enviado até
+-- Automações (22/12/2026; docs/planos/registro-e-acompanhamento-21-12.md, passo 3A).
+-- Só aditiva (blue-green): tabelas novas, índices nelas e, no fim, a FK em ALTER. Regra nasce desligada: nada é enviado até
 -- o treinador ativar. Uma entrega por (regra, aluno, ocorrência): é o "o mesmo aviso não sai duas vezes", mesmo com duas instâncias.
 -- `texto` leva o primeiro nome do aluno e a resposta é texto livre dele: nunca em log; a anonimização apaga as linhas do aluno.
 CREATE TABLE automacao_regra (

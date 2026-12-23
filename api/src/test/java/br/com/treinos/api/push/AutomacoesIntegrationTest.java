@@ -152,6 +152,30 @@ class AutomacoesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void quemEntraNoPublicoJaSumidoHaTemposNaoRecebe() throws Exception {
+        ligada("SEM_TREINO", "AUTOMATICO", "Oi, {primeiro_nome}.");
+        Aluno leo = parado(admin, "Leo Fictício Auto", 20); // entra no público depois de ligada
+        rotina.rodar(as(10));
+        assertThat(mensagens(leo)).isEmpty();
+        assertThat(noSino(leo)).isZero();
+    }
+
+    @Test
+    void consultoriaSuspensaNaoEnvia() throws Exception {
+        Aluno nina = parado(admin, "Nina Fictícia Auto", 5);
+        ligada("SEM_TREINO", "AUTOMATICO", "Oi, {primeiro_nome}.");
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, nina.id());
+        jdbc.update("""
+                insert into direitos_locais (consultoria_id, contratacao_id, versao, situacao, acesso_liberado, plano_codigo,
+                    plano_nome, confirmado_em) values (?, ?, 1, 'BLOQUEADA', false, 'PLANO_FICTICIO', 'Plano Fictício', now())""",
+                consultoria, UUID.randomUUID());
+        rotina.rodar(as(10).plusDays(3));
+        jdbc.update("delete from direitos_locais where consultoria_id = ?", consultoria);
+        assertThat(mensagens(nina)).isEmpty();
+        assertThat(noSino(nina)).isZero();
+    }
+
+    @Test
     void revisarEhPrivadoAteOTreinadorEnviarEARespostaEhIdempotente() throws Exception {
         Aluno bia = parado(admin, "Bia Fictícia Auto", 20);
         ligada("SEM_TREINO", "REVISAR", "Oi, {primeiro_nome}.");
