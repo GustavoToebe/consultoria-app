@@ -155,7 +155,8 @@ public class ContaLocalRepositorio {
      * reengajamento), como condição SQL sobre a coluna com o id da consultoria: acesso não liberado, situação BLOQUEADA ou CANCELADA,
      * ou teste encerrado (o mesmo do {@code AcessoPorDireitos.testeEncerrado}, que já barra o login sem a Central responder). Vale com
      * {@code TREINOS_INTEGRACAO_BLOQUEIO_ATIVO} ligada ou não e ignora a tolerância de 72 h do {@code confirmado_em}: a Central fora do ar
-     * não tira ninguém do ar. Sem linha de direitos, não é suspensa.
+     * não tira ninguém do ar. Sem linha de direitos, não é suspensa. A coluna vem <b>qualificada</b> ({@code vc.consultoria_id}): sem o alias, o
+     * Postgres a resolve dentro da subconsulta e uma suspensa derrubaria todas.
      */
     public static String suspensaSql(String colunaDaConsultoria) {
         return "exists (select 1 from direitos_locais d where d.consultoria_id = " + colunaDaConsultoria
