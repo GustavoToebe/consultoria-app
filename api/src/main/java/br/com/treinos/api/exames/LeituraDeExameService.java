@@ -143,7 +143,7 @@ public class LeituraDeExameService {
     }
 
     /** O texto de um PDF que o tem em todas as páginas; foto e escaneado (mesmo em parte) vão inteiros ({@code null}). */
-    private static String textoDo(Original arquivo) {
+    static String textoDo(Original arquivo) {
         if (!"PDF".equals(arquivo.tipo())) {
             return null;
         }

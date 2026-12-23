@@ -1,0 +1,362 @@
+package br.com.treinos.api.agente;
+
+import br.com.treinos.api.AbstractIntegrationTest;
+import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.fotos.FotosDeTeste;
+import br.com.treinos.api.termos.Termos;
+import br.com.treinos.api.web.Fuso;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Financeiro, anamnese, exames e fotos pelo assistente, e o modelo de plano: permissão, outra consultoria, aluno sem o aceite do
+ * aviso, anexos que não ficam guardados e o crédito no preço do modelo que rodou. Provedor simulado, dados fictícios.
+ */
+@AutoConfigureMockMvc
+@TestPropertySource(properties = {"treinos.agente.franquia-mensal-padrao=200", "treinos.agente.modelo-de-plano=claude-sonnet-5-5"})
+class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
+
+    private static final String TELEFONE = "11987654321";
+
+    @Autowired private MockMvc mvc;
+    @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate jdbc;
+
+    private ApiDeTeste api;
+    private JsonNode admin;
+    private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+
+    @BeforeEach
+    void preparar() throws Exception {
+        ProvedorDoAgenteDeTeste.limpar();
+        api = new ApiDeTeste(mvc, json);
+        admin = api.novoTreinador();
+    }
+
+    // ---- ferramentas ----
+
+    @Test
+    void financeiroSoComPermissaoNaConsultoriaESemDadoDePagamento() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Cobrança");
+        api.post("/financeiro/cobrancas-avulsas", admin, Map.of("pedidoId", UUID.randomUUID().toString(), "alunoIds",
+                List.of(aluno.toString()), "descricao", "Descrição reservada", "valorCentavos", 15000, "primeiroVencimento",
+                hoje.toString(), "parcelas", 1), 201);
+
+        Uso doAluno = feliz(admin, "ver_financeiro", "alunoId", aluno.toString());
+        assertThat(doAluno.texto()).contains("150.00", "ABERTA", hoje.toString())
+                .doesNotContain("Descrição reservada", "cpf", "Cpf", "forma", "idExterno");
+        Uso geral = feliz(admin, "ver_financeiro", "situacao", "A_VENCER");
+        assertThat(geral.texto()).contains("Aluno Fictício Cobrança", "totalEmAbertoReais");
+
+        semPermissao("ver_financeiro", "alunoId", aluno.toString());
+        // permissão de aluno sem a de financeiro não basta
+        assertThat(usar(membro(false, "ALUNO_LER"), "ver_financeiro").ofertada()).isFalse();
+        recusa(api.novoTreinador(), "não encontrado", "ver_financeiro", "alunoId", aluno.toString());
+        recusa(membro(true, "FINANCEIRO_LER", "ALUNO_LER"), "não encontrado", "ver_financeiro", "alunoId", aluno.toString());
+    }
+
+    @Test
+    void anamneseSoDeQuemAceitouOAvisoESemContato() throws Exception {
+        UUID semConta = api.criarAluno(admin, "Aluno Fictício Sem Conta");
+        UUID id = api.criarAluno(admin, "Aluno Fictício Anamnese");
+        JsonNode login = api.convidarEEntrar(admin, id);
+        anamneseEnviada(id, login);
+
+        recusa(admin, "ainda não aceitou", "ver_anamnese_aluno", "alunoId", semConta.toString());
+        recusa(admin, "ainda não aceitou", "ver_anamnese_aluno", "alunoId", id.toString());
+        aceitar(login);
+
+        Uso uso = feliz(admin, "ver_anamnese_aluno", "alunoId", id.toString());
+        assertThat(uso.texto()).contains("Alguma lesão?", "Joelho fictício", "Objetivo principal", "Força", "Rotina: Sempre")
+                .doesNotContain(TELEFONE, "Seu telefone", "pessoa@exemplo.test");
+
+        semPermissao("ver_anamnese_aluno", "alunoId", id.toString());
+        assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_anamnese_aluno", "alunoId", id.toString()).ofertada()).isFalse();
+        recusa(api.novoTreinador(), "não encontrado", "ver_anamnese_aluno", "alunoId", id.toString());
+    }
+
+    @Test
+    void examesAbremSoQuandoPedidosComoAnexoQueNaoFicaGuardado() throws Exception {
+        UUID id = api.criarAluno(admin, "Zuleica Fictícia");
+        JsonNode login = api.convidarEEntrar(admin, id);
+        String exames = "/alunos/" + id + "/exames";
+        String exame = api.post(exames, admin, Map.of("dataColeta", hoje.minusDays(3).toString(), "laboratorio", "Laboratório Fictício",
+                "marcadores", List.of(Map.of("nome", "Glicose", "valor", "92", "unidade", "mg/dL", "faixaDoLaudo", "70 a 99",
+                        "foraDaFaixaNoLaudo", false))), 201).path("id").asString();
+        anexarAoExame(exames + "/" + exame + "/arquivos", pdfComTexto("Paciente: Zuleica Ficticia", "Glicose: 92 mg/dL 70 a 99"));
+        anexarAoExame(exames + "/" + exame + "/arquivos", FotosDeTeste.jpeg(Color.RED));
+
+        recusa(admin, "ainda não aceitou", "ver_exames_aluno", "alunoId", id.toString());
+        aceitar(login);
+
+        Uso lista = feliz(admin, "ver_exames_aluno", "alunoId", id.toString());
+        assertThat(lista.texto()).contains(exame, "Laboratório Fictício");
+        assertThat(lista.anexos()).isEmpty();
+        Uso marcadores = feliz(admin, "ver_exames_aluno", "alunoId", id.toString(), "exameId", exame);
+        assertThat(marcadores.texto()).contains("Glicose", "70 a 99");
+        assertThat(marcadores.anexos()).isEmpty();
+        assertThat(auditorias("EXAME_LIDO_POR_IA")).isZero();
+
+        Uso aberto = feliz(admin, "ver_exames_aluno", "alunoId", id.toString(), "exameId", exame, "abrirArquivos", true);
+        assertThat(aberto.anexos()).hasSize(3); // texto do PDF; rótulo e imagem da foto
+        assertThat(aberto.anexos().get(0).path("text").asString()).contains("Glicose").doesNotContain("Zuleica");
+        assertThat(aberto.anexos().get(2).path("type").asString()).isEqualTo("image");
+        assertThat(aberto.anexos().get(2).path("source").path("media_type").asString()).isEqualTo("image/jpeg");
+        assertThat(auditorias("EXAME_LIDO_POR_IA")).isOne();
+
+        // a mensagem seguinte da mesma conversa não leva mais o arquivo
+        api.post("/agente/conversas/" + aberto.conversa() + "/mensagens", admin, Map.of("texto", "E agora?"), 200);
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).doesNotContain("\"base64\"");
+
+        semPermissao("ver_exames_aluno", "alunoId", id.toString());
+        assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_exames_aluno", "alunoId", id.toString()).ofertada()).isFalse();
+        recusa(api.novoTreinador(), "não encontrado", "ver_exames_aluno", "alunoId", id.toString(), "exameId", exame,
+                "abrirArquivos", true);
+        assertThat(auditorias("EXAME_LIDO_POR_IA")).isOne();
+    }
+
+    @Test
+    void fotosVaoReduzidasNoMaximoTresEFicamNaAuditoria() throws Exception {
+        UUID id = api.criarAluno(admin, "Aluno Fictício Fotos");
+        JsonNode login = api.convidarEEntrar(admin, id);
+        List<String> fotos = new ArrayList<>();
+        for (int i = 0; i < 4; i++) fotos.add(fotoHistorica(id, hoje.minusDays(40 - i)));
+
+        recusa(admin, "ainda não aceitou", "ver_fotos_aluno", "alunoId", id.toString());
+        aceitar(login);
+
+        Uso lista = feliz(admin, "ver_fotos_aluno", "alunoId", id.toString());
+        assertThat(lista.dados().path("fotos")).hasSize(4);
+        assertThat(lista.anexos()).isEmpty();
+        recusa(admin, "Só cabem", "ver_fotos_aluno", "alunoId", id.toString(), "fotoIds", fotos);
+        recusa(admin, "Foto não encontrada", "ver_fotos_aluno", "alunoId", id.toString(), "fotoIds", List.of(UUID.randomUUID().toString()));
+        assertThat(auditorias("FOTO_BAIXADA")).isZero();
+
+        Uso aberta = feliz(admin, "ver_fotos_aluno", "alunoId", id.toString(), "fotoIds", List.of(fotos.get(0)));
+        assertThat(aberta.anexos()).hasSize(2);
+        byte[] enviada = Base64.getDecoder().decode(aberta.anexos().get(1).path("source").path("data").asString());
+        var imagem = ImageIO.read(new ByteArrayInputStream(enviada));
+        assertThat(Math.max(imagem.getWidth(), imagem.getHeight())).isLessThanOrEqualTo(1024);
+        assertThat(auditorias("FOTO_BAIXADA")).isOne();
+
+        semPermissao("ver_fotos_aluno", "alunoId", id.toString());
+        assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_fotos_aluno", "alunoId", id.toString()).ofertada()).isFalse();
+        recusa(api.novoTreinador(), "não encontrado", "ver_fotos_aluno", "alunoId", id.toString(), "fotoIds", List.of(fotos.get(0)));
+    }
+
+    // ---- modelo de plano ----
+
+    @Test
+    void pedirOPlanoRefazARodadaNoModeloDePlanoECobraOPrecoDele() throws Exception {
+        List<Boolean> modelos = new ArrayList<>();
+        List<Integer> mensagens = new ArrayList<>();
+        AtomicReference<Integer> teto = new AtomicReference<>();
+        String entrada = json.writeValueAsString(Map.of("planoId", UUID.randomUUID().toString()));
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            modelos.add(p.modeloDePlano());
+            mensagens.add(p.mensagens().size());
+            return ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_plano_treino", entrada);
+        });
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            modelos.add(p.modeloDePlano());
+            mensagens.add(p.mensagens().size());
+            teto.set(p.maxTokens());
+            return ProvedorDoAgenteDeTeste.texto("Revisado.");
+        });
+
+        JsonNode r = enviar(admin, conversa(admin), "Revise o treino");
+
+        assertThat(modelos).containsExactly(false, true);
+        assertThat(mensagens.get(1)).isEqualTo(mensagens.get(0)); // o pedido do modelo da conversa foi descartado
+        assertThat(teto.get()).isEqualTo(8192);
+        // uso de 1000 entrada e 200 saída: 0,0002 USD no modelo da conversa + 0,004 no de plano = 4,2 créditos, arredonda para 5
+        assertThat(r.path("creditos").path("consumidos").asLong()).isEqualTo(5);
+    }
+
+    @Test
+    void consultaSemPlanoFicaNoModeloDaConversa() throws Exception {
+        List<Boolean> modelos = new ArrayList<>();
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            modelos.add(p.modeloDePlano());
+            return ProvedorDoAgenteDeTeste.ferramenta("t1", "buscar_alunos", "{}");
+        });
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            modelos.add(p.modeloDePlano());
+            return ProvedorDoAgenteDeTeste.texto("Pronto.");
+        });
+
+        JsonNode r = enviar(admin, conversa(admin), "Quem são os alunos?");
+
+        assertThat(modelos).containsExactly(false, false);
+        assertThat(r.path("creditos").path("consumidos").asLong()).isEqualTo(1);
+    }
+
+    // ---- apoio ----
+
+    private record Uso(boolean ofertada, boolean erro, String texto, JsonNode dados, List<JsonNode> anexos, String conversa) {
+    }
+
+    private String conversa(JsonNode login) throws Exception {
+        return api.post("/agente/conversas", login, Map.of(), 200).path("id").asString();
+    }
+
+    private JsonNode enviar(JsonNode login, String conversa, String texto) throws Exception {
+        return api.post("/agente/conversas/" + conversa + "/mensagens", login, Map.of("texto", texto), 200);
+    }
+
+    private Uso usar(JsonNode login, String ferramenta, Object... entrada) throws Exception {
+        Map<String, Object> pedido = new LinkedHashMap<>();
+        for (int i = 0; i < entrada.length; i += 2) pedido.put((String) entrada[i], entrada[i + 1]);
+        AtomicReference<String> ofertadas = new AtomicReference<>();
+        AtomicReference<JsonNode> resultado = new AtomicReference<>();
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            ofertadas.set(p.ferramentas().toString());
+            return ProvedorDoAgenteDeTeste.ferramenta("t1", ferramenta, json.writeValueAsString(pedido));
+        });
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            resultado.set(p.mensagens().get(p.mensagens().size() - 1).path("content").get(0).deepCopy());
+            return ProvedorDoAgenteDeTeste.texto("Feito.");
+        });
+        String conversa = conversa(login);
+        enviar(login, conversa, "Consulta fictícia");
+        JsonNode conteudo = resultado.get().path("content");
+        List<JsonNode> anexos = new ArrayList<>();
+        if (conteudo.isArray()) for (int i = 1; i < conteudo.size(); i++) anexos.add(conteudo.get(i));
+        String texto = conteudo.isArray() ? conteudo.get(0).path("text").asString() : conteudo.asString();
+        return new Uso(ofertadas.get().contains("\"" + ferramenta + "\""), resultado.get().path("is_error").asBoolean(), texto,
+                json.readTree(texto.replace("<dados_do_sistema>", "").replace("</dados_do_sistema>", "")), anexos, conversa);
+    }
+
+    private Uso feliz(JsonNode login, String ferramenta, Object... entrada) throws Exception {
+        Uso uso = usar(login, ferramenta, entrada);
+        assertThat(uso.ofertada()).isTrue();
+        assertThat(uso.erro()).as(uso.texto()).isFalse();
+        return uso;
+    }
+
+    private void recusa(JsonNode login, String trecho, String ferramenta, Object... entrada) throws Exception {
+        Uso uso = usar(login, ferramenta, entrada);
+        assertThat(uso.erro()).as(uso.texto()).isTrue();
+        assertThat(uso.texto()).contains(trecho);
+        assertThat(uso.anexos()).isEmpty();
+    }
+
+    private void semPermissao(String ferramenta, Object... entrada) throws Exception {
+        Uso uso = usar(membro(false, "BIBLIOTECA_LER"), ferramenta, entrada);
+        assertThat(uso.ofertada()).isFalse();
+        assertThat(uso.erro()).isTrue();
+        assertThat(uso.texto()).contains("não está disponível");
+    }
+
+    private JsonNode membro(boolean soProprios, String... permissoes) throws Exception {
+        List<String> lista = new ArrayList<>(List.of(permissoes));
+        lista.add("AGENTE_USAR");
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil fictício " + UUID.randomUUID(), "permissoes", Set.copyOf(lista),
+                "soAlunosProprios", soProprios), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    private void aceitar(JsonNode loginAluno) throws Exception {
+        api.post("/termos/aceite", loginAluno, Map.of("versao", Termos.VERSAO), 200);
+    }
+
+    private int auditorias(String acao) {
+        return jdbc.queryForObject("select count(*) from auditoria where acao = ? and usuario_id = ?::uuid", Integer.class, acao,
+                admin.path("usuario").path("id").asString());
+    }
+
+    private void anamneseEnviada(UUID alunoId, JsonNode login) throws Exception {
+        List<Map<String, Object>> perguntas = List.of(
+                Map.of("id", "lesao", "tipo", "TEXTO_LONGO", "rotulo", "Alguma lesão?", "obrigatoria", true),
+                Map.of("id", "objetivo", "tipo", "ESCOLHA_UNICA", "rotulo", "Objetivo principal", "obrigatoria", true,
+                        "opcoes", List.of(Map.of("id", "o1", "rotulo", "Força"), Map.of("id", "o2", "rotulo", "Saúde"))),
+                Map.of("id", "fone", "tipo", "TELEFONE", "rotulo", "Seu telefone", "obrigatoria", true),
+                Map.of("id", "grade", "tipo", "GRADE", "rotulo", "Frequência", "obrigatoria", true,
+                        "linhas", List.of(Map.of("id", "l1", "rotulo", "Rotina")),
+                        "colunas", List.of(Map.of("id", "c1", "rotulo", "Nunca"), Map.of("id", "c2", "rotulo", "Sempre"))));
+        JsonNode q = api.post("/questionarios", admin, Map.of("nome", "Anamnese fictícia", "origem", "VAZIO", "finalidade", "ANAMNESE"), 200);
+        String base = "/questionarios/" + q.path("id").asString();
+        JsonNode salvo = api.put(base, admin, Map.of("nome", "Anamnese fictícia", "versao", q.path("versao").asLong(), "conteudo",
+                Map.of("instrucoes", List.of(), "secoes", List.of(Map.of("uid", "s1", "titulo", "Geral", "perguntas", perguntas)))), 200);
+        api.post(base + "/publicar", admin, Map.of("versao", salvo.path("versao").asLong(), "confirmarAvisos", true), 200);
+        JsonNode a = api.post("/alunos/" + alunoId + "/anamneses", admin, Map.of("questionarioId", q.path("id").asString()), 200)
+                .path("anamnese");
+        api.post("/aluno/anamnese/" + a.path("id").asString() + "/enviar", login, Map.of("questionarioVersaoId",
+                a.path("questionarioVersaoId").asString(), "respostas", Map.of("lesao",
+                        "Joelho fictício, falar em pessoa@exemplo.test", "objetivo", "o1", "fone", TELEFONE, "grade", Map.of("l1", "c2"))), 200);
+    }
+
+    private void anexarAoExame(String caminho, byte[] bytes) throws Exception {
+        comoAdmin(multipart(caminho), "laudo.pdf", "application/pdf", bytes, 201);
+    }
+
+    private String fotoHistorica(UUID alunoId, LocalDate data) throws Exception {
+        var pedido = multipart("/alunos/" + alunoId + "/fotos/historicas");
+        pedido.param("data", data.toString()).param("posicao", "FRENTE");
+        comoAdmin(pedido, "foto.jpg", "image/jpeg", FotosDeTeste.jpeg(Color.BLUE), 200);
+        return jdbc.queryForObject("select id from foto_historica where aluno_id = ? and data_da_foto = ?", UUID.class, alunoId, data).toString();
+    }
+
+    private void comoAdmin(MockMultipartHttpServletRequestBuilder pedido, String nome, String tipo, byte[] bytes, int esperado) throws Exception {
+        mvc.perform(pedido.file(new MockMultipartFile("arquivo", nome, tipo, bytes))
+                        .header("X-Treinos-Cliente", "nativo")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin)))
+                .andExpect(status().is(esperado));
+    }
+
+    private static byte[] pdfComTexto(String... linhas) throws IOException {
+        try (var documento = new PDDocument(); var saida = new ByteArrayOutputStream()) {
+            var pagina = new PDPage();
+            documento.addPage(pagina);
+            try (var texto = new PDPageContentStream(documento, pagina)) {
+                texto.beginText();
+                texto.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                texto.newLineAtOffset(50, 700);
+                for (String linha : linhas) {
+                    texto.showText(linha);
+                    texto.newLineAtOffset(0, -18);
+                }
+                texto.endText();
+            }
+            documento.save(saida);
+            return saida.toByteArray();
+        }
+    }
+}

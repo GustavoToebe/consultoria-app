@@ -1,5 +1,7 @@
 package br.com.treinos.api.agente.ferramentas;
 
+import tools.jackson.databind.node.ObjectNode;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -22,6 +24,11 @@ public final class ContextoDoAgente {
     /** Teto de alunos que recebem escrita numa mesma mensagem: ação em massa o assistente não faz. */
     public static final int ALUNOS_COM_ESCRITA_MAXIMOS = 3;
 
+    /** Teto de arquivos (fotos e exames) anexados numa mesma mensagem: cada um custa crédito e volta ao provedor a cada rodada. */
+    public static final int ANEXOS_POR_MENSAGEM = 6;
+
+    private final List<ObjectNode> anexos = new ArrayList<>();
+    private int anexados;
     private final Set<UUID> alunosComEscrita = new LinkedHashSet<>();
     private final Map<UUID, Publicacao> publicacoes = new LinkedHashMap<>();
     private final Set<UUID> alunosCitados = new LinkedHashSet<>();
@@ -71,6 +78,22 @@ public final class ContextoDoAgente {
 
     public List<String> etapas() {
         return etapas;
+    }
+
+    public int vagasDeAnexo() {
+        return ANEXOS_POR_MENSAGEM - anexados;
+    }
+
+    /** Um arquivo (com o rótulo dele) que vai junto do resultado da ferramenta em execução; não é gravado em lugar nenhum. */
+    public void anexar(ObjectNode... blocos) {
+        anexos.addAll(List.of(blocos));
+        anexados++;
+    }
+
+    List<ObjectNode> retirarAnexos() {
+        List<ObjectNode> prontos = List.copyOf(anexos);
+        anexos.clear();
+        return prontos;
     }
 
     /** Chamar logo antes de gravar em algo do aluno. */

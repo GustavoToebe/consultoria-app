@@ -32,6 +32,16 @@ class CustoDoAgenteTest {
     }
 
     @Test
+    void oUsoNoModeloDePlanoEhCobradoNoPrecoDele() {
+        AgenteProperties p = props("0.001");
+        var uso = new UsoDoProvedor(1000, 200, 0, 0);
+        // 0,0002 USD na conversa + 0,004 no plano (2 e 10 por milhão) = 4,2 créditos, um arredondamento só
+        assertThat(CustoDoAgente.creditos(uso, uso, p)).isEqualTo(5);
+        assertThat(CustoDoAgente.creditos(uso, UsoDoProvedor.ZERO, p)).isEqualTo(1);
+        assertThat(CustoDoAgente.creditos(UsoDoProvedor.ZERO, new UsoDoProvedor(0, 0, 1_000_000, 1_000_000), p)).isEqualTo(2600);
+    }
+
+    @Test
     void usoSomaTodasAsParcelas() {
         var a = new UsoDoProvedor(1, 2, 3, 4);
         var b = new UsoDoProvedor(10, 20, 30, 40);

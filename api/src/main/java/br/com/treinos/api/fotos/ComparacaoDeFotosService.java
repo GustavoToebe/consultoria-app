@@ -640,6 +640,22 @@ public class ComparacaoDeFotosService {
         }
     }
 
+    /** O JPEG com o lado maior até {@code ladoMaximo}, sem metadados: o tamanho que vai ao assistente de IA. */
+    public static byte[] reduzida(byte[] jpeg, int ladoMaximo) {
+        BufferedImage origem = decodificar(jpeg, List.of(new Alvo(ladoMaximo, ladoMaximo)));
+        double escala = Math.min(1, ladoMaximo / (double) Math.max(origem.getWidth(), origem.getHeight()));
+        BufferedImage saida = new BufferedImage(Math.max(1, (int) Math.round(origem.getWidth() * escala)),
+                Math.max(1, (int) Math.round(origem.getHeight() * escala)), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = saida.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(origem, 0, 0, saida.getWidth(), saida.getHeight(), null);
+        } finally {
+            g.dispose();
+        }
+        return JpegSemMetadados.limpar(jpeg(saida));
+    }
+
     /** Quantas vezes a foto excede o menor lugar necessário (cobrir o lugar), arredondado para baixo; no mínimo 1. */
     static int passoDeSubamostragem(int largura, int altura, List<Alvo> alvos) {
         double menor = Double.MAX_VALUE;

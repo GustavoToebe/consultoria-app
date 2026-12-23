@@ -154,6 +154,8 @@ public class AgenteService {
                 .reduce((a, b) -> b).map(AgenteMensagem::getTexto).orElse("");
         ContextoDoAgente ctx = new ContextoDoAgente(turno.mensagemDoAssistenteId(), alunoEmFoco, texto, textoAnterior);
         UsoDoProvedor uso = UsoDoProvedor.ZERO;
+        UsoDoProvedor usoDePlano = UsoDoProvedor.ZERO; // cobrado no preço do modelo de plano
+        boolean dePlano = false;
         String resposta = null;
         boolean falhou = false;
         try {
@@ -172,10 +174,12 @@ public class AgenteService {
                 boolean ultima = rodada == propriedades.getRodadasDeFerramentasMaximas();
                 // o prazo é conferido acima, antes de cada HTTP, e o que sobra limita o tempo da chamada (nunca passa do total)
                 var pedido = new ProvedorDoAgente.Pedido(PromptDoAgente.SISTEMA, sistemaDaConsultoria,
-                        catalogo.definicoesPermitidas(), mensagens, propriedades.getMaxTokensPorRodada(),
-                        Duration.ofNanos(limiteDeTempo - System.nanoTime()));
+                        catalogo.definicoesPermitidas(), mensagens,
+                        dePlano ? propriedades.getMaxTokensPorRodadaDePlano() : propriedades.getMaxTokensPorRodada(),
+                        Duration.ofNanos(limiteDeTempo - System.nanoTime()), dePlano);
                 var r = provedor.completar(pedido);
-                uso = uso.mais(r.uso());
+                if (dePlano) usoDePlano = usoDePlano.mais(r.uso());
+                else uso = uso.mais(r.uso());
                 resposta = textoDe(r.conteudo());
                 if ("refusal".equals(r.paradaPor())) {
                     resposta = TEXTO_DA_RECUSA;
@@ -183,6 +187,13 @@ public class AgenteService {
                 }
                 if (!"tool_use".equals(r.paradaPor()) || ultima) {
                     break;
+                }
+                // montar ou revisar treino/dieta: o que o modelo da conversa pediu é descartado e a mesma rodada é refeita no modelo
+                // de plano, que segue até o fim desta mensagem
+                if (!dePlano && !propriedades.getModeloDePlano().equals(propriedades.getModelo()) && pedePlano(r.conteudo())) {
+                    dePlano = true;
+                    rodada--;
+                    continue;
                 }
                 mensagens.addObject().put("role", "assistant").set("content", r.conteudo());
                 mensagens.addObject().put("role", "user").set("content", executarFerramentas(r.conteudo(), ctx));
@@ -201,14 +212,15 @@ public class AgenteService {
         if (falhou) {
             // sem nenhuma rodada concluída o provedor não consumiu nada: devolve tudo. Com rodadas já consumidas (a falha veio depois,
             // por tempo ou rede), cobra só o que elas custaram: o provedor já nos cobrou por elas.
-            long cobrado = UsoDoProvedor.ZERO.equals(uso) ? devolvendo(reserva) : creditos.liquidar(reserva, CustoDoAgente.creditos(uso, propriedades));
+            long cobrado = UsoDoProvedor.ZERO.equals(uso) ? devolvendo(reserva)
+                    : creditos.liquidar(reserva, CustoDoAgente.creditos(uso, usoDePlano, propriedades));
             conversas.concluirTurno(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, (int) cobrado, ctx);
             if (!mudouAlgo) {
                 throw new AgenteProvedorIndisponivelException();
             }
             return montar(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, ctx, cobrado);
         }
-        long cobrado = creditos.liquidar(reserva, CustoDoAgente.creditos(uso, propriedades));
+        long cobrado = creditos.liquidar(reserva, CustoDoAgente.creditos(uso, usoDePlano, propriedades));
         String texto2 = resposta == null || resposta.isBlank() ? TEXTO_SEM_RESPOSTA : resposta;
         conversas.concluirTurno(turno.mensagemDoAssistenteId(), texto2, (int) cobrado, ctx);
         return montar(turno.mensagemDoAssistenteId(), texto2, ctx, cobrado);
@@ -271,10 +283,24 @@ public class AgenteService {
             ObjectNode res = resultados.addObject();
             res.put("type", "tool_result");
             res.put("tool_use_id", bloco.path("id").asText(""));
-            res.put("content", r.conteudo());
+            if (r.anexos().isEmpty()) {
+                res.put("content", r.conteudo());
+            } else {
+                // imagem e documento só existem nesta mensagem: a conversa guarda o texto, nunca o resultado de ferramenta
+                ArrayNode blocos = res.putArray("content");
+                blocos.addObject().put("type", "text").put("text", r.conteudo());
+                r.anexos().forEach(blocos::add);
+            }
             if (r.erro()) res.put("is_error", true);
         }
         return resultados;
+    }
+
+    private static boolean pedePlano(ArrayNode conteudo) {
+        for (JsonNode b : conteudo) {
+            if ("tool_use".equals(b.path("type").asText("")) && CatalogoDeFerramentas.DE_PLANO.contains(b.path("name").asText(""))) return true;
+        }
+        return false;
     }
 
     private static String textoDe(ArrayNode conteudo) {

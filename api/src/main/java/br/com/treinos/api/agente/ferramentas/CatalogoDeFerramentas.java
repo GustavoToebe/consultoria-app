@@ -14,6 +14,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -28,8 +29,17 @@ public class CatalogoDeFerramentas {
     /** Teto do resultado de UMA ferramenta (o resultado volta ao provedor a cada rodada e custa crédito e tempo). */
     public static final int RESULTADO_MAXIMO_CARACTERES = 12_000;
 
-    /** {@code conteudo}: texto do resultado, já no envelope de dado do sistema. */
-    public record Resultado(String conteudo, boolean erro) {
+    /**
+     * Pedir uma destas é montar ou revisar treino ou dieta (todo ajuste começa lendo o plano): a mensagem passa ao modelo de plano
+     * ({@code treinos.agente.modelo-de-plano}).
+     */
+    public static final Set<String> DE_PLANO = Set.of("ler_plano_treino", "ler_plano_dieta", "substituir_exercicio_treino",
+            "adicionar_exercicio_treino", "remover_exercicio_treino", "ajustar_series_exercicio", "alterar_cabecalho_sessao",
+            "substituir_item_refeicao", "ajustar_quantidade_item_dieta", "adicionar_item_refeicao", "remover_item_refeicao",
+            "definir_orientacao_dieta");
+
+    /** {@code conteudo}: texto do resultado, já no envelope de dado do sistema; {@code anexos}: blocos de imagem, documento ou texto. */
+    public record Resultado(String conteudo, boolean erro, List<ObjectNode> anexos) {
     }
 
     private final Map<String, FerramentaDoAgente> porNome = new LinkedHashMap<>();
@@ -74,7 +84,7 @@ public class CatalogoDeFerramentas {
             if (corpo.length() > RESULTADO_MAXIMO_CARACTERES) {
                 return erro("Resultado cortado: grande demais para devolver inteiro. Peça menos itens por vez ou restrinja a busca.", List.of());
             }
-            return new Resultado(Dados.envelope(corpo), false);
+            return new Resultado(Dados.envelope(corpo), false, contexto.retirarAnexos());
         } catch (ErroDaFerramenta e) {
             return erro(e.getMessage(), e.detalhes());
         } catch (ValidacaoException e) {
@@ -89,6 +99,8 @@ public class CatalogoDeFerramentas {
             // só a classe: a mensagem pode trazer dado do aluno
             LOG.warn("Falha inesperada em ferramenta do assistente: {}", e.getClass().getSimpleName());
             return erro("Não consegui executar esta ação agora.", List.of());
+        } finally {
+            contexto.retirarAnexos(); // ferramenta que falhou depois de anexar não deixa arquivo para a próxima
         }
     }
 
@@ -112,6 +124,6 @@ public class CatalogoDeFerramentas {
             ArrayNode a = o.putArray("detalhes");
             detalhes.forEach(d -> a.add(Dados.neutro(d)));
         }
-        return new Resultado(Dados.envelope(o.toString()), true);
+        return new Resultado(Dados.envelope(o.toString()), true, List.of());
     }
 }

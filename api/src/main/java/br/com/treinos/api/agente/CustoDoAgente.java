@@ -17,14 +17,28 @@ public final class CustoDoAgente {
                 p.getPrecoCacheEscritaUsdPorMilhao(), p.getCustoBaseCreditoUsd());
     }
 
+    /** A mensagem que passou pelo modelo de plano: cada uso no preço do modelo que rodou, somados antes de arredondar. */
+    public static long creditos(UsoDoProvedor conversa, UsoDoProvedor plano, AgenteProperties p) {
+        return emCreditos(usd(conversa, p.getPrecoEntradaUsdPorMilhao(), p.getPrecoSaidaUsdPorMilhao(), p.getPrecoCacheLeituraUsdPorMilhao(),
+                p.getPrecoCacheEscritaUsdPorMilhao()).add(usd(plano, p.getPrecoPlanoEntradaUsdPorMilhao(), p.getPrecoPlanoSaidaUsdPorMilhao(),
+                p.getPrecoPlanoCacheLeituraUsdPorMilhao(), p.getPrecoPlanoCacheEscritaUsdPorMilhao())), p.getCustoBaseCreditoUsd());
+    }
+
     /** A mesma conta com os preços (US$ por milhão) de outro modelo: a leitura com IA tem o dela. */
     public static long creditos(UsoDoProvedor uso, BigDecimal entrada, BigDecimal saida, BigDecimal cacheLido,
                                 BigDecimal cacheGravado, BigDecimal base) {
-        BigDecimal usd = BigDecimal.valueOf(uso.entrada()).multiply(entrada)
+        return emCreditos(usd(uso, entrada, saida, cacheLido, cacheGravado), base);
+    }
+
+    private static BigDecimal usd(UsoDoProvedor uso, BigDecimal entrada, BigDecimal saida, BigDecimal cacheLido, BigDecimal cacheGravado) {
+        return BigDecimal.valueOf(uso.entrada()).multiply(entrada)
                 .add(BigDecimal.valueOf(uso.saida()).multiply(saida))
                 .add(BigDecimal.valueOf(uso.cacheLido()).multiply(cacheLido))
                 .add(BigDecimal.valueOf(uso.cacheGravado()).multiply(cacheGravado))
                 .divide(MILHAO, 10, RoundingMode.HALF_UP);
+    }
+
+    private static long emCreditos(BigDecimal usd, BigDecimal base) {
         if (base == null || base.signum() <= 0) {
             return 1;
         }

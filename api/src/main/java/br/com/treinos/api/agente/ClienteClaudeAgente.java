@@ -84,8 +84,8 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
 
     String corpo(Pedido pedido) {
         ObjectNode req = json.createObjectNode();
-        String modelo = propriedades.getModelo();
-        String esforco = propriedades.getEsforco();
+        String modelo = pedido.modeloDePlano() ? propriedades.getModeloDePlano() : propriedades.getModelo();
+        String esforco = pedido.modeloDePlano() ? propriedades.getEsforcoDePlano() : propriedades.getEsforco();
         req.put("model", modelo);
         req.put("max_tokens", pedido.maxTokens());
         req.putObject("output_config").put("effort", esforco);

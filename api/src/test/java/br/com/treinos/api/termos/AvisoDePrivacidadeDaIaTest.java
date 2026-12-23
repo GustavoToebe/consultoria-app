@@ -7,7 +7,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Seção 5 do aviso de privacidade (28/11): a importação assistida envia o texto lido e, no arquivo escaneado ou imagem,
  * o arquivo inteiro ao provedor de IA, sem o nome do arquivo. Em 22/12 o assistente passou a propor ações sensíveis e, por
- * decisão do Gustavo, {@link Termos#VERSAO} subiu (todos aceitam de novo).
+ * decisão do Gustavo, {@link Termos#VERSAO} subiu (todos aceitam de novo). Em 23/12 o assistente passou a ler cobranças, anamnese,
+ * exames e fotos, e o aviso ganhou o parágrafo da Google Agenda: novo aceite.
  */
 class AvisoDePrivacidadeDaIaTest {
 
@@ -44,12 +45,30 @@ class AvisoDePrivacidadeDaIaTest {
     }
 
     @Test
+    void secaoCincoDizTudoQueOAssistenteConsultaEOQueEDadoDeSaude() {
+        assertThat(aviso().replaceAll("\\s+", " "))
+                .contains("a presença e as faltas", "os treinos feitos", "as atualizações pendentes", "os desafios", "a gamificação")
+                .contains("o nome de interessados", "as cobranças (valor, vencimento e situação)")
+                .contains("já aceitou a versão atual deste aviso", "respostas da anamnese", "arquivos de exames", "as fotos de progresso")
+                .contains("São dados de saúde", "transferência internacional")
+                // o que deixou de ser verdade quando ele passou a ler as cobranças
+                .doesNotContain("o sistema não envia ao provedor o valor");
+    }
+
+    @Test
+    void secaoCincoDizOQueVaiParaAGoogleAgenda() {
+        assertThat(aviso().replaceAll("\\s+", " "))
+                .contains("Google Agenda (opcional, só a equipe)", "os próprios eventos pessoais", "os retornos de interessados")
+                .contains("Não vão o título escrito no evento, o nome do aluno ou do interessado", "uso limitado");
+    }
+
+    @Test
     void notaDoAdvogadoNaoVazaParaOTextoDoAluno() {
         assertThat(aviso()).doesNotContain("REVISAR COM ADVOGADO");
     }
 
     @Test
-    void aVersaoDosTermosSubiuComAsAcoesDoAssistente() {
-        assertThat(Termos.VERSAO).isEqualTo("2026-12-22");
+    void aVersaoDosTermosSubiuComAsLeiturasDoAssistente() {
+        assertThat(Termos.VERSAO).isEqualTo("2026-12-23");
     }
 }

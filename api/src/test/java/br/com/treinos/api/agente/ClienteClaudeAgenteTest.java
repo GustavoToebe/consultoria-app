@@ -41,6 +41,17 @@ class ClienteClaudeAgenteTest {
     }
 
     @Test
+    void rodadaDePlanoVaiNoModeloDePlanoComRaciocinioAdaptativo() {
+        var pedido = new ProvedorDoAgente.Pedido("Regras", "", json.createArrayNode(), json.createArrayNode(), 8192, null, true);
+        var raiz = json.readTree(cliente().corpo(pedido));
+        assertThat(raiz.path("model").asString()).isEqualTo("claude-sonnet-5-5");
+        assertThat(raiz.path("max_tokens").asInt()).isEqualTo(8192);
+        assertThat(raiz.path("output_config").path("effort").asString()).isEqualTo("medium");
+        // no Sonnet 5.5 "disabled" responde 400: o campo não vai
+        assertThat(raiz.has("thinking")).isFalse();
+    }
+
+    @Test
     void tempoDaChamadaNuncaPassaDoPrazoRestanteNemDoLimiteDeUmaChamada() {
         var c = cliente(); // limite de uma chamada: 90 s
         var ms = json.createArrayNode();
