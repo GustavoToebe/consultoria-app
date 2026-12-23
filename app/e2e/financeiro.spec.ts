@@ -230,18 +230,21 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     await page.goto('/treinador/financeiro');
     await expect(page.getByText('Renovações próximas')).toBeVisible();
 
-    const ordem = ['linha-mensal-0', 'linha-mensal-1', 'linha-previsoes-0', 'linha-previsoes-1', 'linha-previsoes-2', 'linha-quebras-0', 'linha-quebras-1'];
-    const caixas = [];
-    for (const id of ordem) caixas.push(await caixa(page, id));
-    for (let i = 1; i < caixas.length; i++) {
-      expect(caixas[i].y).toBeGreaterThan(caixas[i - 1].y);
-      expect(Math.abs(caixas[i].x - caixas[0].x)).toBeLessThan(1);
-      expect(caixas[i].x + caixas[i].width).toBeLessThanOrEqual(390);
-    }
-    // O resultado do mês fica entre os resumos e as quebras.
-    const resultado = await page.getByText('Resultado do mês (entradas − saídas registradas)').boundingBox();
-    expect(resultado!.y).toBeGreaterThan(caixas[4].y);
-    expect(resultado!.y).toBeLessThan(caixas[5].y);
+    // O gráfico se desenha depois de medir a própria largura: os blocos são lidos um a um, então esperam a tela assentar.
+    await expect(async () => {
+      const ordem = ['linha-mensal-0', 'linha-mensal-1', 'linha-previsoes-0', 'linha-previsoes-1', 'linha-previsoes-2', 'linha-quebras-0', 'linha-quebras-1'];
+      const caixas = [];
+      for (const id of ordem) caixas.push(await caixa(page, id));
+      for (let i = 1; i < caixas.length; i++) {
+        expect(caixas[i].y).toBeGreaterThan(caixas[i - 1].y);
+        expect(Math.abs(caixas[i].x - caixas[0].x)).toBeLessThan(1);
+        expect(caixas[i].x + caixas[i].width).toBeLessThanOrEqual(390);
+      }
+      // O resultado do mês fica entre os resumos e as quebras.
+      const resultado = await page.getByText('Resultado do mês (entradas − saídas registradas)').boundingBox();
+      expect(resultado!.y).toBeGreaterThan(caixas[4].y);
+      expect(resultado!.y).toBeLessThan(caixas[5].y);
+    }).toPass({ timeout: 10_000 });
     expect(await semRolagemHorizontal(page)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`visao-geral-390-${tema.toLowerCase()}-topo.png`) });
 
