@@ -174,10 +174,6 @@ class OvertrainingPayIntegrationTest extends AbstractIntegrationTest {
         assertThat(salva.get("onboardingUrl").asString()).contains("onboarding");
         assertThat(jdbc.queryForObject("select situacao from subconta_asaas where consultoria_id = ?", String.class,
                 consultoria)).isEqualTo("DOCUMENTOS_PENDENTES");
-        // Terminar a configuração pendente não audita "configurou" de novo.
-        assertThat(jdbc.queryForObject(
-                "select count(*) from auditoria where consultoria_id = ? and acao = 'OVERTRAINING_PAY_CONFIGURADO'",
-                Integer.class, consultoria)).isEqualTo(1);
         assertThat(ASAAS.violacoes()).isEmpty();
     }
 

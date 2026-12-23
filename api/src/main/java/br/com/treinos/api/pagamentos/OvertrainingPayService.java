@@ -355,11 +355,8 @@ public class OvertrainingPayService {
                         agora.plus(VALIDADE_TOKEN_ANTERIOR), agora);
             }
             SubcontaAsaas gravada = subcontas.saveAndFlush(s);
-            // Terminar a configuração pendente não é outra configuração: a criação já auditou.
-            if (snapshot.getSituacao() != SubcontaAsaas.Situacao.NAO_CONFIGURADA) {
-                auditoria.registrarEvento("OVERTRAINING_PAY_CONFIGURADO", "OVERTRAINING_PAY", gravada.getId(),
-                        "Configurou o Overtraining Pay.");
-            }
+            auditoria.registrarEvento("OVERTRAINING_PAY_CONFIGURADO", "OVERTRAINING_PAY", gravada.getId(),
+                    "Configurou o Overtraining Pay.");
             return montarResposta(Optional.of(gravada));
         });
     }
