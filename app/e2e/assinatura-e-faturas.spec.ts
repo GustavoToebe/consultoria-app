@@ -68,11 +68,14 @@ async function abrir(page: Page, caminho: string, largura: number, altura = 900,
   });
   await page.goto(caminho);
   await expect(page.getByRole('heading', { level: 2, name: 'Faturas' })).toBeVisible();
-  // A tela desenha uma coluna antes de medir a largura: no PC, só segue com as duas lado a lado.
+  // A tela e a grade do Consumo desenham uma coluna antes de medir a largura: no PC, só segue com as colunas e os mini
+  // cartões lado a lado (antes disso a altura do Consumo e a posição do Cadastro ainda mudam).
   if (largura >= 1280 && caminho === '/treinador/minha-conta') {
     await expect(async () => {
       const [a, c] = [await secao(page, 'assinatura').getByTestId('cartao').first().boundingBox(), await secao(page, 'consumo').getByTestId('cartao').first().boundingBox()];
       expect(a && c && c.x > a.x).toBeTruthy();
+      const [verde, ambar] = [await caixa(page.getByTestId('consumo-VERDE')), await caixa(page.getByTestId('consumo-AMBAR'))];
+      expect(ambar.x).toBeGreaterThan(verde.x);
     }).toPass();
   }
   return api;
