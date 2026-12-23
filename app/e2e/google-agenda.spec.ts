@@ -93,6 +93,15 @@ test('acesso retirado no Google: a tela diz que parou e oferece conectar de novo
   await expect(botao(page, 'Conectar ao Google')).toBeVisible();
 });
 
+test('desconexão ainda em andamento: mostra “Desconectando”, sem botão de conectar', async ({ page }) => {
+  await abrir(page, 390, 'DESCONECTANDO');
+  await expect(page.getByText('Desconectando', { exact: true })).toBeVisible();
+  await expect(page.getByText('O local e o link vão como foram escritos', { exact: false })).toBeVisible();
+  await expect(botao(page, 'Conectar ao Google')).toHaveCount(0);
+  await expect(botao(page, 'Desconectar')).toHaveCount(0);
+  await page.screenshot({ path: captura('desconectando-390') });
+});
+
 test('em Configurações o cartão abre ao lado', async ({ page }) => {
   await abrir(page, 1280, 'DESCONECTADA', '/treinador/configuracoes/google-agenda');
   await expect(page.getByRole('link', { name: /Google Agenda/ }).first()).toBeVisible();

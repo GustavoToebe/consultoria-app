@@ -63,6 +63,16 @@ class GoogleClienteHttp implements GoogleCliente {
     }
 
     @Override
+    public boolean agendaExiste(String tokenDeAcesso, String agendaId) {
+        HttpResponse<String> r = enviar(api("/calendars/" + codificar(agendaId), tokenDeAcesso).GET());
+        if (r.statusCode() == 404 || r.statusCode() == 410) {
+            return false;
+        }
+        exigir2xx(r);
+        return true;
+    }
+
+    @Override
     public void gravarEvento(String tokenDeAcesso, String agendaId, Evento e) {
         ObjectNode corpo = json.createObjectNode().put("id", e.id()).put("status", "confirmed").put("summary", e.titulo());
         if (e.local() != null) {
@@ -140,7 +150,7 @@ class GoogleClienteHttp implements GoogleCliente {
         try {
             return http.send(pedido.build(), HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
-            throw new Falha(e.getClass().getSimpleName());
+            throw new Indisponivel(e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new Falha("InterruptedException");
@@ -156,6 +166,9 @@ class GoogleClienteHttp implements GoogleCliente {
     }
 
     private static void exigir2xx(HttpResponse<String> r) {
+        if (r.statusCode() >= 500 || r.statusCode() == 429) {
+            throw new Indisponivel("HTTP_" + r.statusCode());
+        }
         if (r.statusCode() / 100 != 2) {
             throw new Falha("HTTP_" + r.statusCode());
         }

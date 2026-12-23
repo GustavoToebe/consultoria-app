@@ -1,15 +1,19 @@
 import type { SituacaoGoogleAgenda } from '../api/tipos';
 
-/** O que o cartão da conta mostra em cada situação: selo, texto e a única ação. */
+/** O que o cartão da conta mostra em cada situação: selo, texto e a única ação (ou nenhuma, enquanto desliga). */
 export function cartaoDaSituacao(situacao: SituacaoGoogleAgenda): {
   selo: string;
   tipo: 'neutro' | 'sucesso' | 'atencao';
   texto: string;
-  acao: 'conectar' | 'desconectar';
+  acao: 'conectar' | 'desconectar' | null;
 } {
   switch (situacao) {
     case 'CONECTADA':
       return { selo: 'Conectada', tipo: 'sucesso', texto: 'Os compromissos em que você é o responsável vão para a agenda “Overtraining” da sua conta do Google.', acao: 'desconectar' };
+    case 'DESCONECTANDO':
+      return { selo: 'Desconectando', tipo: 'neutro', texto: 'Já paramos de enviar. Falta o Google confirmar; depois disso você pode conectar de novo.', acao: null };
+    case 'FALHA_NO_ENVIO':
+      return { selo: 'Com falha', tipo: 'atencao', texto: 'Algum compromisso não chegou ao Google depois de várias tentativas. Desconecte e conecte de novo para reenviar.', acao: 'desconectar' };
     case 'REVOGADO':
       return { selo: 'Parou de sincronizar', tipo: 'atencao', texto: 'O acesso foi retirado no Google. Conecte de novo para voltar a sincronizar.', acao: 'conectar' };
     case 'AGENDA_APAGADA':

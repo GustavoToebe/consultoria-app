@@ -26,6 +26,8 @@ final class GoogleDeMentira {
     volatile boolean fora;
     volatile boolean acessoRetirado;
     volatile boolean agendaSumiu;
+    /** Token e revogação respondem; só o Calendar dá erro. */
+    volatile boolean calendarioFora;
 
     private final AtomicInteger sequencia = new AtomicInteger();
     private final HttpServer servidor;
@@ -48,6 +50,7 @@ final class GoogleDeMentira {
         fora = false;
         acessoRetirado = false;
         agendaSumiu = false;
+        calendarioFora = false;
     }
 
     String endereco(String caminho) {
@@ -63,7 +66,7 @@ final class GoogleDeMentira {
         String caminho = URLDecoder.decode(troca.getRequestURI().getRawPath(), StandardCharsets.UTF_8);
         String corpo = new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         chamadas.add(new Chamada(metodo, caminho, corpo));
-        if (fora) {
+        if (fora || (calendarioFora && caminho.startsWith("/calendar/"))) {
             responder(troca, 500, "{}");
         } else if (caminho.equals("/token")) {
             token(troca, corpo);
@@ -91,7 +94,10 @@ final class GoogleDeMentira {
         String[] partes = resto.split("/");
         if (agendaSumiu) {
             responder(troca, 404, "{}");
+        } else if (partes.length == 1 && metodo.equals("GET")) {
+            responder(troca, 200, "{}");
         } else if (partes.length == 1) {
+            eventos.removeIf(evento -> evento.startsWith(partes[0] + "/"));
             responder(troca, 204, "");
         } else if (partes.length == 2) {
             String id = corpo.replaceFirst("(?s).*?\"id\":\"([^\"]+)\".*", "$1");

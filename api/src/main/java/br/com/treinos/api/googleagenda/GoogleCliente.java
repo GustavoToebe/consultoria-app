@@ -35,6 +35,15 @@ interface GoogleCliente {
         }
     }
 
+    /** Sem resposta, erro do servidor do Google ou limite de chamadas: insistir agora só segura o job. */
+    class Indisponivel extends Falha {
+        private static final long serialVersionUID = 1L;
+
+        Indisponivel(String motivo) {
+            super(motivo);
+        }
+    }
+
     /** O Google não aceita mais o token de renovação (a pessoa tirou o acesso): só conectando de novo. */
     class Revogado extends Falha {
         private static final long serialVersionUID = 1L;
@@ -60,6 +69,9 @@ interface GoogleCliente {
 
     /** Cria a agenda separada e devolve o id. */
     String criarAgenda(String tokenDeAcesso, String nome);
+
+    /** {@code false} quando o Google responde que a agenda não existe (404). */
+    boolean agendaExiste(String tokenDeAcesso, String agendaId);
 
     /** Cria ou substitui o evento (o id é nosso, então repetir não duplica); {@link AgendaNaoEncontrada}. */
     void gravarEvento(String tokenDeAcesso, String agendaId, Evento evento);

@@ -37,7 +37,8 @@ CREATE TABLE google_agenda_fila (
 CREATE INDEX ix_google_agenda_fila_proxima ON google_agenda_fila (proxima_tentativa);
 
 -- A fila nasce na MESMA transação de qualquer mudança do compromisso (marcar, remarcar, cancelar, excluir, anonimizar),
--- sem HTTP. Só entra quem está conectado: com o recurso desligado não há conexão e nada é escrito.
+-- sem HTTP. Só entra quem tem agenda no Google: conectado ou com o acesso retirado (a agenda é reaproveitada na volta e
+-- precisa do que mudou). Com o recurso desligado não há conexão e nada é escrito.
 CREATE FUNCTION public.google_agenda_marcar() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -51,7 +52,7 @@ begin
     insert into google_agenda_fila (consultoria_id, conexao_id, compromisso_id)
     select c.consultoria_id, c.id, linha.id from google_agenda_conexao c
     where c.consultoria_id = linha.consultoria_id and c.usuario_id in (linha.responsavel_id, anterior)
-      and c.token_cifrado is not null and c.encerrar_em is null
+      and c.agenda_id is not null and c.encerrar_em is null
     on conflict (conexao_id, compromisso_id) do update
         set geracao = google_agenda_fila.geracao + 1, tentativas = 0, proxima_tentativa = now();
     return null;

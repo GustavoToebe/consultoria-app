@@ -2910,5 +2910,8 @@ export interface DominioDeEmail {
   versao?: number | null;
 }
 
-/** `REVOGADO` e `AGENDA_APAGADA`: parou de sincronizar, é preciso conectar de novo. */
-export type SituacaoGoogleAgenda = 'DESCONECTADA' | 'CONECTADA' | 'REVOGADO' | 'AGENDA_APAGADA';
+/**
+ * `REVOGADO` e `AGENDA_APAGADA`: parou de sincronizar, é preciso conectar de novo. `DESCONECTANDO`: o Google ainda não
+ * confirmou. `FALHA_NO_ENVIO`: ligada, mas algum compromisso não chegou ao Google.
+ */
+export type SituacaoGoogleAgenda = 'DESCONECTADA' | 'CONECTADA' | 'DESCONECTANDO' | 'FALHA_NO_ENVIO' | 'REVOGADO' | 'AGENDA_APAGADA';

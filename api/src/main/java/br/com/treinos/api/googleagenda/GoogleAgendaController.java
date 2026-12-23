@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** O Google Agenda do próprio membro (sempre o da sessão): quem vê a agenda pode ligar e desligar a sua. */
+/** O Google Agenda do próprio membro (sempre o da sessão): quem vê a agenda liga a sua; qualquer membro desliga a sua. */
 @RestController
 @ExigeGoogleAgenda
 public class GoogleAgendaController {
@@ -66,7 +66,8 @@ public class GoogleAgendaController {
         return new ConexaoResponse(servico.conectar(eu.consultoriaId(), eu.usuarioId(), r.codigo(), r.estado()));
     }
 
-    @PreAuthorize(PERMISSAO)
+    /** Sem exigir a permissão da agenda: quem a perdeu ainda desliga a própria conta. */
+    @PreAuthorize("hasRole('TREINADOR')")
     @DeleteMapping("/agenda/google/conexao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void desconectar(@AuthenticationPrincipal UsuarioAutenticado eu) {

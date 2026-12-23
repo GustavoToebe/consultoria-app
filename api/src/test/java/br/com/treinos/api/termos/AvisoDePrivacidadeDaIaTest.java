@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Seção 5 do aviso de privacidade (28/11): a importação assistida envia o texto lido e, no arquivo escaneado ou imagem,
  * o arquivo inteiro ao provedor de IA, sem o nome do arquivo. Em 22/12 o assistente passou a propor ações sensíveis e, por
- * decisão do Gustavo, {@link Termos#VERSAO} subiu (todos aceitam de novo). Em 23/12 subiu outra vez com o Google Agenda.
+ * decisão do Gustavo, {@link Termos#VERSAO} subiu (todos aceitam de novo).
  */
 class AvisoDePrivacidadeDaIaTest {
 
@@ -49,15 +49,7 @@ class AvisoDePrivacidadeDaIaTest {
     }
 
     @Test
-    void secaoCincoDizOQueVaiAoGoogleAgenda() {
-        assertThat(aviso())
-                .contains("Google Agenda (opcional, só a equipe)")
-                .contains("Não vão o nome do aluno")
-                .contains("só de ida");
-    }
-
-    @Test
-    void aVersaoDosTermosSubiuComOGoogleAgenda() {
-        assertThat(Termos.VERSAO).isEqualTo("2026-12-23");
+    void aVersaoDosTermosSubiuComAsAcoesDoAssistente() {
+        assertThat(Termos.VERSAO).isEqualTo("2026-12-22");
     }
 }

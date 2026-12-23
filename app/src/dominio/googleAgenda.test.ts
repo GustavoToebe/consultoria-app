@@ -8,6 +8,11 @@ describe('cartaoDaSituacao', () => {
       expect(cartaoDaSituacao(s)).toMatchObject({ acao: 'conectar', tipo: 'atencao', selo: 'Parou de sincronizar' });
     }
   });
+
+  it('desligando não oferece ação; com falha no envio avisa e deixa desconectar', () => {
+    expect(cartaoDaSituacao('DESCONECTANDO')).toMatchObject({ acao: null, selo: 'Desconectando' });
+    expect(cartaoDaSituacao('FALHA_NO_ENVIO')).toMatchObject({ acao: 'desconectar', tipo: 'atencao' });
+  });
 });
 
 describe('retornoDoGoogle', () => {

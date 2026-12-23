@@ -30,7 +30,7 @@ public record GoogleAgendaProperties(boolean habilitado, String clientId, String
         revogacaoUrl = endereco(revogacaoUrl, "https://oauth2.googleapis.com/revoke");
         apiUrl = endereco(apiUrl, "https://www.googleapis.com/calendar/v3");
         envioAgendado = envioAgendado == null || envioAgendado;
-        timeoutSegundos = timeoutSegundos == null || timeoutSegundos < 1 ? 10 : timeoutSegundos;
+        timeoutSegundos = timeoutSegundos == null || timeoutSegundos < 1 ? 5 : timeoutSegundos;
         if (habilitado) {
             exigir(clientId, "TREINOS_GOOGLE_AGENDA_CLIENT_ID");
             exigir(clientSecret, "TREINOS_GOOGLE_AGENDA_CLIENT_SECRET");

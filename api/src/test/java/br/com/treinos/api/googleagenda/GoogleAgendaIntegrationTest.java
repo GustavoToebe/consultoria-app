@@ -2,6 +2,9 @@ package br.com.treinos.api.googleagenda;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
+import br.com.treinos.api.conta.DireitosLocais;
+import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -55,6 +59,8 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate banco;
     @Autowired private GoogleAgendaSincronizacao job;
+    @Autowired private GoogleAgendaRepositorio repositorio;
+    @Autowired private ContaLocalRepositorio contas;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -72,7 +78,10 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
     /** O banco é compartilhado e o job olha todas as consultorias: não deixa conexão para o próximo teste. */
     @AfterEach
     void limpar() {
-        consultorias.forEach(c -> banco.update("delete from google_agenda_conexao where consultoria_id = ?", c));
+        consultorias.forEach(c -> {
+            banco.update("delete from google_agenda_conexao where consultoria_id = ?", c);
+            banco.update("delete from direitos_locais where consultoria_id = ?", c);
+        });
     }
 
     // ---- auxiliares ----
@@ -121,6 +130,17 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
     private int conexoes(JsonNode login) {
         return banco.queryForObject("select count(*) from google_agenda_conexao where usuario_id = ?::uuid", Integer.class,
                 usuarioId(login));
+    }
+
+    private void tirarDaAgenda(JsonNode membro) throws Exception {
+        String semAgenda = api.post("/perfis", admin, Map.of("nome", "Sem agenda", "permissoes", List.of(), "ativo", true),
+                200).path("id").asString();
+        banco.update("update usuario set perfil_id = ?::uuid where id = ?::uuid", semAgenda, usuarioId(membro));
+    }
+
+    private void direitos(JsonNode login, String situacao, boolean liberado) {
+        contas.gravarDireitos(new DireitosLocais(consultoriaDe(login), UUID.randomUUID(), 1, situacao, liberado, null, null,
+                "PAGO", "Pago", Map.of(), List.of(), Instant.now(), "ISENTO", 0, 0, 0, null));
     }
 
     private int naFila(JsonNode login) {
@@ -306,7 +326,8 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         job.rodar();
         assertThat(situacao(admin)).isEqualTo("REVOGADO");
         assertThat(conexao(admin).get("token_cifrado")).isNull();
-        assertThat(naFila(admin)).isZero();
+        assertThat(conexao(admin).get("agenda_id")).isNotNull();
+        assertThat(naFila(admin)).as("a agenda continua no Google: o que mudou fica anotado").isEqualTo(1);
 
         GOOGLE.acessoRetirado = false;
         conectar(admin);
@@ -333,7 +354,7 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         conectar(admin);
         GOOGLE.fora = true;
         api.delete("/agenda/google/conexao", admin, 204);
-        assertThat(situacao(admin)).isEqualTo("DESCONECTADA");
+        assertThat(situacao(admin)).isEqualTo("DESCONECTANDO");
         marcar(admin, "09:00");
         assertThat(naFila(admin)).isZero();
         assertThat(conexoes(admin)).isEqualTo(1);
@@ -391,5 +412,145 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         remarcar(c, membro, "10:00");
         job.rodar();
         assertThat(GOOGLE.eventos).isEmpty();
+        assertThat(conexoes(membro)).isZero();
+        assertThat(GOOGLE.chamadas("POST", "/revoke")).hasSize(1);
+    }
+
+    @Test
+    void reconectarDuranteOEncerramentoERecusadoENaoPerdeOTokenAntigo() throws Exception {
+        String agenda = conectar(admin);
+        assertThat(api.post("/agenda/google/autorizacao", admin, Map.of(), 409).path("codigo").asString())
+                .isEqualTo("GOOGLE_AGENDA_EM_USO");
+        GOOGLE.fora = true;
+        api.delete("/agenda/google/conexao", admin, 204);
+        Object token = conexao(admin).get("token_cifrado");
+        api.post("/agenda/google/autorizacao", admin, Map.of(), 409);
+
+        // Um pedido que já estava no ar: o state existe, mas concluir também é recusado, antes de falar com o Google.
+        banco.update("update google_agenda_conexao set estado_hash = ?, estado_expira_em = now() + interval '5 minutes' "
+                + "where usuario_id = ?::uuid", OpaqueTokenGenerator.hash("estado-ficticio"), usuarioId(admin));
+        GOOGLE.fora = false;
+        GOOGLE.chamadas.clear();
+        assertThat(concluir(admin, "estado-ficticio", 409).path("codigo").asString()).isEqualTo("GOOGLE_AGENDA_EM_USO");
+        assertThat(GOOGLE.chamadas).isEmpty();
+        assertThat(repositorio.conectar(consultoriaDe(admin), (UUID) conexao(admin).get("id"), "outro", "outra"))
+                .isFalse();
+        assertThat(conexao(admin)).containsEntry("token_cifrado", token).containsEntry("agenda_id", agenda);
+
+        vencerEspera(admin);
+        job.rodar();
+        assertThat(conexoes(admin)).isZero();
+        assertThat(conectar(admin)).isNotEqualTo(agenda);
+    }
+
+    @Test
+    void quemPerdeuAAgendaAindaDesligaAPropriaConta() throws Exception {
+        JsonNode membro = outroMembro();
+        conectar(membro);
+        tirarDaAgenda(membro);
+
+        api.delete("/agenda/google/conexao", null, 401);
+        api.delete("/agenda/google/conexao", membro, 204);
+
+        assertThat(conexoes(membro)).isZero();
+    }
+
+    @Test
+    void consultoriaSuspensaSoParaDeEnviarECanceladaEncerra() throws Exception {
+        String agenda = conectar(admin);
+        JsonNode c = marcar(admin, "09:00");
+        direitos(admin, "BLOQUEADA", false);
+        job.rodar();
+        assertThat(GOOGLE.eventos).isEmpty();
+        assertThat(naFila(admin)).isEqualTo(1);
+        assertThat(conexoes(admin)).isEqualTo(1);
+
+        direitos(admin, "ATIVA", true);
+        job.rodar();
+        assertThat(GOOGLE.eventos).containsExactly(evento(agenda, c));
+
+        banco.update("update direitos_locais set situacao = 'CANCELADA', acesso_liberado = false where consultoria_id = ?",
+                consultoriaDe(admin));
+        job.rodar();
+        assertThat(conexoes(admin)).isZero();
+        assertThat(GOOGLE.eventos).isEmpty();
+        assertThat(GOOGLE.chamadas("POST", "/revoke")).hasSize(1);
+    }
+
+    @Test
+    void naPrimeiraFalhaDoGoogleORestoDaConexaoNemETentado() throws Exception {
+        conectar(admin);
+        marcar(admin, "09:00");
+        marcar(admin, "11:00");
+        marcar(admin, "13:00");
+        GOOGLE.calendarioFora = true;
+        GOOGLE.chamadas.clear();
+
+        job.rodar();
+
+        assertThat(GOOGLE.chamadas("PUT", "/events/")).hasSize(1);
+        assertThat(banco.queryForList("select tentativas from google_agenda_fila where consultoria_id = ?", Integer.class,
+                consultoriaDe(admin))).containsExactly(1, 1, 1);
+    }
+
+    @Test
+    void depoisDeTodasAsTentativasATelaMostraAFalha() throws Exception {
+        conectar(admin);
+        marcar(admin, "09:00");
+        banco.update("update google_agenda_fila set tentativas = ? where consultoria_id = ?",
+                GoogleAgendaSincronizacao.TENTATIVAS - 1, consultoriaDe(admin));
+        GOOGLE.calendarioFora = true;
+
+        job.rodar();
+
+        assertThat(naFila(admin)).isZero();
+        assertThat(situacao(admin)).isEqualTo("FALHA_NO_ENVIO");
+        assertThat(conexao(admin).get("token_cifrado")).isNotNull();
+    }
+
+    @Test
+    void aoDesistirDeEncerrarRevogaAntesDeApagarOToken() throws Exception {
+        conectar(admin);
+        GOOGLE.calendarioFora = true;
+        api.delete("/agenda/google/conexao", admin, 204);
+        assertThat(GOOGLE.chamadas("POST", "/revoke")).isEmpty();
+        banco.update("update google_agenda_conexao set tentativas = ? where consultoria_id = ?",
+                GoogleAgendaService.TENTATIVAS_DE_ENCERRAR - 1, consultoriaDe(admin));
+        vencerEspera(admin);
+
+        job.rodar();
+
+        assertThat(GOOGLE.chamadas("POST", "/revoke")).hasSize(1);
+        assertThat(conexoes(admin)).isZero();
+    }
+
+    @Test
+    void acessoRetiradoReaproveitaAAgendaEAcertaOQueMudouNaFalta() throws Exception {
+        String agenda = conectar(admin);
+        JsonNode cancelado = marcar(admin, "09:00");
+        JsonNode trocado = marcar(admin, "11:00");
+        job.rodar();
+        assertThat(GOOGLE.eventos).hasSize(2);
+
+        GOOGLE.acessoRetirado = true;
+        cancelar(cancelado, true);
+        job.rodar();
+        assertThat(situacao(admin)).isEqualTo("REVOGADO");
+        remarcar(trocado, outroMembro(), "11:00");
+
+        GOOGLE.acessoRetirado = false;
+        GOOGLE.chamadas.clear();
+        assertThat(conectar(admin)).isEqualTo(agenda);
+        assertThat(GOOGLE.chamadas).noneMatch(chamada -> chamada.caminho().endsWith("/calendars"));
+        job.rodar();
+        assertThat(GOOGLE.eventos).isEmpty();
+
+        // Se a agenda sumiu enquanto isso (404), outra é criada.
+        GOOGLE.acessoRetirado = true;
+        marcar(admin, "15:00");
+        job.rodar();
+        GOOGLE.acessoRetirado = false;
+        GOOGLE.agendaSumiu = true;
+        assertThat(conectar(admin)).isNotEqualTo(agenda);
     }
 }

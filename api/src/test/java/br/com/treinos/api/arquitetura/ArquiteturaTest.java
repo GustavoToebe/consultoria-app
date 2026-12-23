@@ -329,6 +329,11 @@ class ArquiteturaTest {
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {
+                            // Só este método: quem perdeu a Agenda ainda desliga a própria conta do Google (sempre a da sessão).
+                            if (c.getSimpleName().equals("GoogleAgendaController") && m.getName().equals("desconectar")
+                                    && m.isAnnotatedWith(PreAuthorize.class)
+                                    && m.getAnnotationOfType(PreAuthorize.class).value().equals("hasRole('TREINADOR')"))
+                                return;
                             if (!m.isAnnotatedWith(PreAuthorize.class)
                                     || !m.getAnnotationOfType(PreAuthorize.class).value().contains("hasAuthority('PERM_"))
                                 eventos.add(SimpleConditionEvent.violated(m, m.getFullName()+" não declara permissão"));

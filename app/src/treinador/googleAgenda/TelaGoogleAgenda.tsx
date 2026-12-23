@@ -92,14 +92,14 @@ function Conteudo() {
         <Cartao titulo="Sua conta do Google" acoes={<Selo texto={cartao.selo} tipo={cartao.tipo} />}>
           <Texto>{cartao.texto}</Texto>
           <Texto variante="suave">
-            Vão só o tipo (por exemplo, “Consulta”), a data, o horário, o local como estiver escrito e o link da chamada. O nome do
-            aluno e as observações não vão. A sincronização é só daqui para o Google.
+            Vão só o tipo (por exemplo, “Consulta”), a data, o horário, o local e o link da chamada. O nome do aluno e as observações não vão.
+            O local e o link vão como foram escritos: evite nomes neles. A sincronização é só daqui para o Google.
           </Texto>
           {cartao.acao === 'desconectar' ? (
             <LinhaDeAcoes>
               <Botao rotulo="Desconectar" tipo="perigoTexto" Icone={Unplug} aoTocar={() => setConfirmar(true)} />
             </LinhaDeAcoes>
-          ) : Platform.OS === 'web' ? (
+          ) : cartao.acao === null ? null : Platform.OS === 'web' ? (
             <LinhaDeAcoes>
               <Botao rotulo="Conectar ao Google" tipo="primario" Icone={CalendarPlus} carregando={ocupado} aoTocar={() => void conectar()} />
             </LinhaDeAcoes>

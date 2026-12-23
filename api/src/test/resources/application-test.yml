@@ -131,9 +131,6 @@ treinos:
   push:
     habilitado: true
     envio-agendado: false
-  # WhatsApp ligado na suíte, com valores fictícios óbvios (não servem fora do teste); o envio agendado fica desligado (o teste chama
-  # WhatsAppDaFila.rodar à mão) e a URL da Meta é a do servidor de mentira de cada teste. O modo desligado tem a sua classe
-  # (WhatsAppDesligadoIntegrationTest).
   # Google Agenda ligado na suíte com valores fictícios; o job fica desligado (o teste chama rodar à mão) e os endereços são os do
   # servidor de mentira de cada teste (aqui apontam para uma porta fechada: nada sai da máquina).
   google-agenda:
@@ -146,6 +143,9 @@ treinos:
     revogacao-url: http://127.0.0.1:1/revoke
     api-url: http://127.0.0.1:1/calendar/v3
     envio-agendado: false
+  # WhatsApp ligado na suíte, com valores fictícios óbvios (não servem fora do teste); o envio agendado fica desligado (o teste chama
+  # WhatsAppDaFila.rodar à mão) e a URL da Meta é a do servidor de mentira de cada teste. O modo desligado tem a sua classe
+  # (WhatsAppDesligadoIntegrationTest).
   whatsapp:
     habilitado: true
     chaves: "teste:Y2hhdmUtd2hhdHNhcHAtc28tZGEtc3VpdGUtdGVzdGU=,antiga:b3V0cmEtY2hhdmUtd2hhdHNhcHAtdGVzdGUtMzJiISE="

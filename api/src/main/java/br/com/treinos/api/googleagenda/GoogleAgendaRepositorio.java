@@ -1,5 +1,6 @@
 package br.com.treinos.api.googleagenda;
 
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -13,8 +14,8 @@ import java.util.UUID;
 /**
  * SQL nativo do Google Agenda ({@code google_agenda_conexao} e {@code google_agenda_fila}), permitido no
  * {@code ArquiteturaTest}: o job reserva e envia de todas as consultorias, sem {@code TenantContext}. Toda consulta e escrita
- * leva {@code consultoria_id} explícito; as duas globais ({@link #paraEncerrar} e {@link #reservar}) só devolvem ids, o token
- * cifrado e o andamento. A fila nasce pelo gatilho {@code compromisso_google_agenda} (V700).
+ * leva {@code consultoria_id} explícito; as globais ({@link #conectadas}, {@link #paraEncerrar} e {@link #reservar}) só
+ * devolvem ids, o token cifrado e o andamento. A fila nasce pelo gatilho {@code compromisso_google_agenda} (V700).
  */
 @Component
 class GoogleAgendaRepositorio {
@@ -78,10 +79,11 @@ class GoogleAgendaRepositorio {
                 consultoriaId, usuarioId, estadoHash) == 1;
     }
 
-    void conectar(UUID consultoriaId, UUID id, String tokenCifrado, String agendaId) {
-        jdbc.update("update google_agenda_conexao set token_cifrado = ?, agenda_id = ?, erro = null, encerrar_em = null, "
-                + "tentativas = 0, proxima_tentativa = now() where consultoria_id = ? and id = ?",
-                tokenCifrado, agendaId, consultoriaId, id);
+    /** Só liga a linha sem token: quem ainda guarda um (ligado ou encerrando) não é sobrescrito. {@code false} = não ligou. */
+    boolean conectar(UUID consultoriaId, UUID id, String tokenCifrado, String agendaId) {
+        return jdbc.update("update google_agenda_conexao set token_cifrado = ?, agenda_id = ?, erro = null, encerrar_em = null, "
+                + "tentativas = 0, proxima_tentativa = now() where consultoria_id = ? and id = ? and token_cifrado is null",
+                tokenCifrado, agendaId, consultoriaId, id) == 1;
     }
 
     /** Copia para a fila os compromissos do membro que ainda não terminaram. */
@@ -100,16 +102,22 @@ class GoogleAgendaRepositorio {
         esvaziarFila(consultoriaId, id);
     }
 
-    /** Desconexões pedidas e membros desativados, de todas as consultorias. */
+    /** As ligadas de todas as consultorias: o job confere quais ainda podem continuar ligadas. */
+    List<Conexao> conectadas() {
+        return conexoes("select " + COLUNAS
+                + " from google_agenda_conexao c where c.token_cifrado is not null and c.encerrar_em is null");
+    }
+
+    /** Desconexões pedidas, de todas as consultorias. */
     List<Conexao> paraEncerrar(int limite) {
-        return conexoes("select " + COLUNAS + " from google_agenda_conexao c join usuario u "
-                + "on u.consultoria_id = c.consultoria_id and u.id = c.usuario_id "
-                + "where c.token_cifrado is not null and (c.encerrar_em is not null or not u.ativo) "
+        return conexoes("select " + COLUNAS + " from google_agenda_conexao c "
+                + "where c.token_cifrado is not null and c.encerrar_em is not null "
                 + "and c.proxima_tentativa <= now() order by c.proxima_tentativa limit ?", limite);
     }
 
-    void apagarAgendaId(UUID consultoriaId, UUID id) {
-        jdbc.update("update google_agenda_conexao set agenda_id = null where consultoria_id = ? and id = ?", consultoriaId, id);
+    void apagarAgendaId(UUID consultoriaId, UUID id, String tokenCifrado) {
+        jdbc.update("update google_agenda_conexao set agenda_id = null where consultoria_id = ? and id = ? and token_cifrado = ?",
+                consultoriaId, id, tokenCifrado);
     }
 
     /** Falhou ao encerrar: espera (de 1 min a 6 h) e devolve quantas vezes já tentou. */
@@ -130,11 +138,21 @@ class GoogleAgendaRepositorio {
                 consultoriaId, id, tokenCifrado);
     }
 
-    /** Parou de sincronizar (acesso retirado ou agenda apagada no Google): o token sai e a tela pede para conectar de novo. */
-    void interromper(Conexao c, String erro) {
-        if (jdbc.update("update google_agenda_conexao set token_cifrado = null, agenda_id = null, erro = ? "
+    /**
+     * Parou de sincronizar (acesso retirado ou agenda apagada no Google): o token sai e a tela pede para conectar de novo.
+     * Com {@code manterAgenda} a agenda continua no Google, então o id fica e a fila segue anotando o que mudar.
+     */
+    void interromper(Conexao c, String erro, boolean manterAgenda) {
+        if (jdbc.update("update google_agenda_conexao set token_cifrado = null, "
+                + "agenda_id = case when ? then agenda_id end, erro = ? "
                 + "where consultoria_id = ? and id = ? and token_cifrado is not distinct from ?",
-                erro, c.consultoriaId(), c.id(), c.tokenCifrado()) == 1) {
+                manterAgenda, erro, c.consultoriaId(), c.id(), c.tokenCifrado()) != 1) {
+            return;
+        }
+        if (manterAgenda) {
+            jdbc.update("update google_agenda_fila set reservado_ate = null where consultoria_id = ? and conexao_id = ?",
+                    c.consultoriaId(), c.id());
+        } else {
             esvaziarFila(c.consultoriaId(), c.id());
         }
     }
@@ -143,12 +161,18 @@ class GoogleAgendaRepositorio {
         jdbc.update("delete from google_agenda_fila where consultoria_id = ? and conexao_id = ?", consultoriaId, conexaoId);
     }
 
-    /** Arrenda um lote num comando só ({@code skip locked}); quem não concluir devolve à fila quando o arrendamento vence. */
+    /**
+     * Arrenda um lote num comando só ({@code skip locked}); quem não concluir devolve à fila quando o arrendamento vence. Só de
+     * conexão ligada e de consultoria não suspensa (a fila espera).
+     */
     List<Item> reservar(int limite, int segundos) {
         return jdbc.query("update google_agenda_fila f set reservado_ate = now() + make_interval(secs => ?) "
-                + "where (f.conexao_id, f.compromisso_id) in (select conexao_id, compromisso_id from google_agenda_fila "
-                + "where proxima_tentativa <= now() and (reservado_ate is null or reservado_ate < now()) "
-                + "order by proxima_tentativa limit ? for update skip locked) "
+                + "where (f.conexao_id, f.compromisso_id) in (select g.conexao_id, g.compromisso_id from google_agenda_fila g "
+                + "where g.proxima_tentativa <= now() and (g.reservado_ate is null or g.reservado_ate < now()) "
+                + "and exists (select 1 from google_agenda_conexao c where c.consultoria_id = g.consultoria_id "
+                + "and c.id = g.conexao_id and c.token_cifrado is not null and c.encerrar_em is null) "
+                + "and not " + ContaLocalRepositorio.suspensaSql("g.consultoria_id")
+                + " order by g.proxima_tentativa limit ? for update skip locked) "
                 + "returning f.consultoria_id, f.conexao_id, f.compromisso_id, f.geracao",
                 (rs, n) -> new Item(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
                         rs.getLong(4)), (double) segundos, limite);
@@ -171,7 +195,10 @@ class GoogleAgendaRepositorio {
                 + "and compromisso_id = ?", item.consultoriaId(), item.conexaoId(), item.compromissoId());
     }
 
-    /** Falhou: espera (de 1 min a 6 h) e tenta de novo; depois de {@code maximo} tentativas a linha sai. */
+    /**
+     * Falhou: espera (de 1 min a 6 h) e tenta de novo; depois de {@code maximo} tentativas a linha sai e a conexão guarda o
+     * erro que a tela mostra, até conectar de novo.
+     */
     void falhou(Item item, int maximo) {
         jdbc.update("update google_agenda_fila set tentativas = tentativas + 1, reservado_ate = null, "
                 + "proxima_tentativa = now() + least(interval '6 hours', interval '1 minute' * power(2, least(tentativas, 9))) "
@@ -179,7 +206,10 @@ class GoogleAgendaRepositorio {
                 item.consultoriaId(), item.conexaoId(), item.compromissoId(), item.geracao());
         jdbc.update("update google_agenda_fila set reservado_ate = null where consultoria_id = ? and conexao_id = ? "
                 + "and compromisso_id = ?", item.consultoriaId(), item.conexaoId(), item.compromissoId());
-        jdbc.update("delete from google_agenda_fila where consultoria_id = ? and conexao_id = ? and compromisso_id = ? "
-                + "and tentativas >= ?", item.consultoriaId(), item.conexaoId(), item.compromissoId(), maximo);
+        if (jdbc.update("delete from google_agenda_fila where consultoria_id = ? and conexao_id = ? and compromisso_id = ? "
+                + "and tentativas >= ?", item.consultoriaId(), item.conexaoId(), item.compromissoId(), maximo) == 1) {
+            jdbc.update("update google_agenda_conexao set erro = 'FALHA_NO_ENVIO' where consultoria_id = ? and id = ? "
+                    + "and token_cifrado is not null", item.consultoriaId(), item.conexaoId());
+        }
     }
 }
