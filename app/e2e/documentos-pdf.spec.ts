@@ -113,6 +113,8 @@ for (const caso of MATRIZ) {
     // A miniatura é decorativa e a folha não traz um segundo h1.
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await semRolagemLateral(page);
+    // O papel não herda o centralizado do botão do cartão: a miniatura mostra o PDF como ele sai.
+    await expect(page.getByTestId('previa-pdf').first().locator('td').first()).toHaveCSS('text-align', 'left');
     await capturar(page, `galeria-${nome}`);
 
     // O toque em cima da miniatura (inerte) chega ao cartão.
@@ -120,7 +122,7 @@ for (const caso of MATRIZ) {
     if (caso.modo === 'editor') {
       await expect(page).toHaveURL(/\/treinador\/documentos\/personalizar$/);
       // Desde 28/11 a área larga mostra duas ou três prévias (`previasDaLargura`); a do treino vem sempre primeiro.
-      await expect(page.getByLabel('Prévia do PDF de treino no modelo Minimalista, com dados de exemplo', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Prévia do PDF do treino no modelo Minimalista, com dados de exemplo', { exact: true })).toBeVisible();
       expect(escritas(pedidos)).toEqual([]);
     } else {
       const painel = page.getByRole('alertdialog', { name: 'Usar o modelo Minimalista?' });
@@ -188,7 +190,7 @@ test('(390) personalizado: o resumo aparece e trocar de modelo avisa que as pers
   await expect(page.getByText('· personalizado (1 alteração: tamanho do texto)')).toBeVisible();
   await expect(cartao(page, 'Elegante')).toHaveAccessibleName(/, em uso\. /);
   await cartao(page, 'Clássico').click();
-  await expect(page.getByRole('alertdialog', { name: 'Usar o modelo Clássico?' })).toContainText('As personalizações do Elegante (1 alteração: tamanho do texto) deixam de valer.');
+  await expect(page.getByRole('alertdialog', { name: 'Usar o modelo Clássico?' })).toContainText('As mudanças de estilo do Elegante (1 alteração: tamanho do texto) deixam de valer; o rodapé e as seções continuam.');
 });
 
 test('409 ao gravar: avisa para recarregar e volta ao modelo gravado', async ({ page }) => {

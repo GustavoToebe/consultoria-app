@@ -2,8 +2,10 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Switch } from '../../../components/ui/switch';
-import { coresDoDestaque, definir, PALETA_DE_DESTAQUE, type ConfigPdf, type ModeloPdf, type ValoresPdf } from '../../../dominio/configuracaoPdf';
-import { OPCOES_DO_PDF, resumoDoGrupo, VAO_DO_PAINEL, type GrupoDoEditor } from '../../../dominio/editorDoPdf';
+import { coresDoDestaque, definir, PALETA_DE_DESTAQUE, restaurarGrupo, type ConfigPdf, type ModeloPdf, type ValoresPdf } from '../../../dominio/configuracaoPdf';
+import { GRUPOS_DO_ESTILO, mesmaConfig, NOME_DO_GRUPO, OPCOES_DO_PDF, resumoDoGrupo, VAO_DO_PAINEL, type GrupoDoEditor } from '../../../dominio/editorDoPdf';
+import { DOCUMENTOS_DO_PDF, type DocumentoDoPdf } from '../../../dominio/secoesDoPdf';
+import type { ContatoDoPdf } from '../../../pdf/secoes';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, RAIO_CONTROLE } from '../../../tema/tokens';
 import { CabecalhoDeGrupo } from '../../../ui/CabecalhoDeGrupo';
@@ -14,47 +16,53 @@ import { LinhaDeConfiguracao } from '../../../ui/LinhaDeConfiguracao';
 import { LinkTexto } from '../../../ui/LinkTexto';
 import { OpcaoCartao } from '../../../ui/OpcaoCartao';
 import { Texto } from '../../../ui/Texto';
+import { Linhas } from './Linhas';
 import { MiniaturasDosModelos } from './MiniaturasDosModelos';
+import { OpcoesDoRodape } from './OpcoesDoRodape';
+import { SecoesDoDocumento } from './SecoesDoDocumento';
 
 interface Props {
   config: ConfigPdf;
   valores: ValoresPdf;
   /** Cor da marca (`#RRGGBB`), a cor principal dos PDFs: só leitura aqui (D-F8). */
   corDaMarca: string;
+  /** WhatsApp e redes da consultoria: o que o rodapé pode mostrar. */
+  contato: ContatoDoPdf;
   /**
    * Colunas do painel (`colunasDoEditorDoPdf`): com 2 (o painel recebeu a sobra da prévia), "Modelo" e "Cores" ficam à esquerda e as
-   * outras opções à direita, todas abertas e sem recolher (cabem lado a lado: não há o que esconder). Padrão 1.
+   * outras opções de estilo à direita, todas abertas e sem recolher (cabem lado a lado: não há o que esconder); os documentos se
+   * dividem em três e três e continuam recolhíveis (as seis listas abertas dariam metros de rolagem). Padrão 1.
    */
   colunas?: 1 | 2;
-  /** Grupo aberto (só um por vez: o painel não vira uma lista sem fim) ou `null`. Não vale com duas colunas. */
+  /** Grupo aberto (só um por vez: o painel não vira uma lista sem fim) ou `null`. Com duas colunas só vale para os documentos. */
   aberto: GrupoDoEditor | null;
   aoAbrir: (grupo: GrupoDoEditor | null) => void;
   aoMudar: (config: ConfigPdf) => void;
   aoTrocarModelo: (modelo: ModeloPdf) => void;
+  /** "Voltar ao padrão" de um documento: a tela aplica e mostra o Desfazer. */
+  aoRestaurar: (config: ConfigPdf, documento: DocumentoDoPdf) => void;
 }
 
-const TITULOS: Record<GrupoDoEditor, string> = { modelo: 'Modelo', cores: 'Cores', texto: 'Texto', cabecalho: 'Cabeçalho', tabelas: 'Tabelas' };
-const GRUPOS: readonly GrupoDoEditor[] = ['modelo', 'cores', 'texto', 'cabecalho', 'tabelas'];
-const COLUNA_DA_ESQUERDA: readonly GrupoDoEditor[] = ['modelo', 'cores'];
-const COLUNA_DA_DIREITA: readonly GrupoDoEditor[] = ['texto', 'cabecalho', 'tabelas'];
+const COLUNA_DA_ESQUERDA = ['modelo', 'cores'] as const;
+const COLUNA_DA_DIREITA = ['texto', 'cabecalho', 'tabelas', 'rodape'] as const;
 
 /**
- * Painel de opções do editor dos PDFs (D-F5, D-F6): "Estilo de todos os documentos", um cartão recolhível por grupo com o
- * valor escolhido no cabeçalho fechado. O `Cartao recolhivel` guarda o aberto por dentro e não deixa a tela fechar os
+ * Painel de opções do editor dos PDFs (D-F5, D-F6): "Estilo de todos os documentos" e "Seções de cada documento", um cartão recolhível
+ * por grupo com o valor escolhido no cabeçalho fechado. O `Cartao recolhivel` guarda o aberto por dentro e não deixa a tela fechar os
  * outros; por isso o cabeçalho é a `CabecalhoDeGrupo` controlada (o padrão da Ajuda), e só um grupo fica aberto.
  * Nada aqui grava: cada mudança volta à tela como rascunho.
  */
-export function PainelDeOpcoes({ config, valores, corDaMarca, colunas = 1, aberto, aoAbrir, aoMudar, aoTrocarModelo }: Props) {
+export function PainelDeOpcoes({ config, valores, corDaMarca, contato, colunas = 1, aberto, aoAbrir, aoMudar, aoTrocarModelo, aoRestaurar }: Props) {
   const lado = colunas === 2;
   // A mesma árvore nos dois arranjos (cartão › cabeçalho › corpo): trocar de coluna não remonta o grupo que está aberto.
   // `ultimo`: com duas colunas, o último cartão de cada uma cresce até a base da mais alta (sem faixa vazia embaixo, 09/12).
-  const grupo = (g: GrupoDoEditor, corpo: ReactNode, ultimo = false) => (
-    <Cartao key={g} style={ultimo ? estilos.cresce : null} cabecalho={<CabecalhoDeGrupo titulo={TITULOS[g]} resumo={resumoDoGrupo(g, config, valores)} aberto={lado || aberto === g}
-      aoAlternar={lado ? undefined : () => aoAbrir(aberto === g ? null : g)} acoesJuntas />}>
-      {lado || aberto === g ? corpo : null}
+  const grupo = (g: GrupoDoEditor, corpo: ReactNode, sempreAberto = false, ultimo = false) => (
+    <Cartao key={g} style={ultimo ? estilos.cresce : null} cabecalho={<CabecalhoDeGrupo titulo={NOME_DO_GRUPO[g]} resumo={resumoDoGrupo(g, config, valores)} aberto={sempreAberto || aberto === g}
+      aoAlternar={sempreAberto ? undefined : () => aoAbrir(aberto === g ? null : g)} acoesJuntas />}>
+      {sempreAberto || aberto === g ? corpo : null}
     </Cartao>
   );
-  const corpos: Record<GrupoDoEditor, ReactNode> = {
+  const corpos: Record<Exclude<GrupoDoEditor, DocumentoDoPdf>, ReactNode> = {
     modelo: <MiniaturasDosModelos escolhido={config.modelo} destaque={valores.cores.destaque} corDaMarca={corDaMarca} aoEscolher={aoTrocarModelo} />,
     cores: <Cores config={config} valores={valores} corDaMarca={corDaMarca} aoMudar={aoMudar} />,
     texto: (
@@ -93,21 +101,36 @@ export function PainelDeOpcoes({ config, valores, corDaMarca, colunas = 1, abert
         </LinhaDeConfiguracao>
       </Linhas>
     ),
+    rodape: <OpcoesDoRodape config={config} valores={valores} contato={contato} aoMudar={aoMudar} />,
+  };
+  const documento = (d: DocumentoDoPdf) => {
+    const padrao = restaurarGrupo(config, d);
+    return grupo(d, <SecoesDoDocumento documento={d} config={config} valores={valores} aoMudar={aoMudar} aoRestaurar={mesmaConfig(padrao, config) ? null : () => aoRestaurar(padrao, d)} />);
   };
   return (
     <View style={estilos.painel}>
       <View style={estilos.titulo}>
         <Texto variante="bloco" nivel={2}>Estilo de todos os documentos</Texto>
-        <Texto variante="suave">Vale para o treino, a dieta e os demais PDFs da consultoria.</Texto>
+        <Texto variante="suave">Vale para os seis PDFs da consultoria.</Texto>
       </View>
       {lado ? (
         <View style={estilos.duasColunas}>
           {/* Modelo e Cores (as duas grades) à esquerda; texto, cabeçalho e tabelas (as linhas de escolha) à direita: alturas
               parecidas. Com o Modelo sozinho, a coluna dele acabava ~1360 px antes da outra. */}
-          <View style={estilos.coluna}>{COLUNA_DA_ESQUERDA.map((g, i) => grupo(g, corpos[g], i === COLUNA_DA_ESQUERDA.length - 1))}</View>
-          <View style={estilos.coluna}>{COLUNA_DA_DIREITA.map((g, i) => grupo(g, corpos[g], i === COLUNA_DA_DIREITA.length - 1))}</View>
+          <View style={estilos.coluna}>{COLUNA_DA_ESQUERDA.map((g, i) => grupo(g, corpos[g], true, i === COLUNA_DA_ESQUERDA.length - 1))}</View>
+          <View style={estilos.coluna}>{COLUNA_DA_DIREITA.map((g, i) => grupo(g, corpos[g], true, i === COLUNA_DA_DIREITA.length - 1))}</View>
         </View>
-      ) : GRUPOS.map((g) => grupo(g, corpos[g]))}
+      ) : GRUPOS_DO_ESTILO.map((g) => grupo(g, corpos[g]))}
+      <View style={[estilos.titulo, estilos.outraParte]}>
+        <Texto variante="bloco" nivel={2}>Seções de cada documento</Texto>
+        <Texto variante="suave">A ordem, o que aparece e um texto livre em cada PDF.</Texto>
+      </View>
+      {lado ? (
+        <View style={estilos.duasColunas}>
+          <View style={estilos.coluna}>{DOCUMENTOS_DO_PDF.slice(0, 3).map(documento)}</View>
+          <View style={estilos.coluna}>{DOCUMENTOS_DO_PDF.slice(3).map(documento)}</View>
+        </View>
+      ) : DOCUMENTOS_DO_PDF.map(documento)}
     </View>
   );
 }
@@ -136,18 +159,6 @@ function Cores({ config, valores, corDaMarca, aoMudar }: Pick<Props, 'config' | 
   );
 }
 
-/** Linhas de configuração com o fio `divisor` entre elas (o mesmo da `SecaoDeConfiguracao`, sem o cartão dela). */
-function Linhas({ children }: { children: ReactNode[] }) {
-  const { cores } = useTema();
-  return (
-    <View style={estilos.linhas}>
-      {children.map((linha, i) => (
-        <View key={i} style={i < children.length - 1 ? { borderBottomWidth: 1, borderBottomColor: cores.divisor } : null}>{linha}</View>
-      ))}
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
   painel: { gap: espaco(1.5) },
   // `flex-start`: cada coluna tem a altura dos seus cartões (o "Modelo" não estica até a das outras opções).
@@ -156,7 +167,8 @@ const estilos = StyleSheet.create({
   cresce: { flexGrow: 1 },
   coluna: { flex: 1, minWidth: 0, gap: espaco(1.5) },
   titulo: { gap: 2, paddingBottom: espaco(0.5) },
-  linhas: { marginVertical: -espaco(1) },
+  // Mais espaço entre as duas partes do que entre os cartões de cada uma.
+  outraParte: { paddingTop: espaco(2) },
   principal: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1.5) },
   nomeDaCor: { flexGrow: 1 },
   // 34 px dentro da caixa de 40 da `OpcaoCartao`: o alvo (a opção inteira) continua com mais de 44.

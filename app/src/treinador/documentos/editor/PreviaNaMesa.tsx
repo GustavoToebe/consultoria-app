@@ -23,13 +23,13 @@ const ROLA_DE_LADO = (Platform.OS === 'web' ? { overflowX: 'auto' } : {}) as unk
 
 interface Props {
   documento: Documento;
-  /** Nome acessível da folha ("Prévia do PDF de treino no modelo Clássico, com dados de exemplo"). */
+  /** Nome acessível da folha ("Prévia do PDF do treino no modelo Clássico, com dados de exemplo"). */
   rotulo: string;
   /** Nome da região ("Prévia do treino"). */
   regiao: string;
   /** Prende o CSS da prévia a esta instância (prévias lado a lado não trocam de CSS). */
   chave: string;
-  /** O topo da coluna, à esquerda do zoom: o segmento do documento ou o título (três prévias). */
+  /** O topo da coluna, à esquerda do zoom: a escolha do documento. */
   cabeca: ReactNode;
   zoom: ZoomDaFolha;
   aoMudarZoom: (zoom: ZoomDaFolha) => void;
@@ -74,9 +74,9 @@ const estilos = StyleSheet.create({
   coluna: { flex: 1, minWidth: 0, gap: espaco(1.5) },
   // Cresce até a base da coluna (a linha das prévias estica); o contorno de 1 px entra no respiro.
   mesa: { flexGrow: 1, borderWidth: 1, borderRadius: RAIO, padding: RESPIRO_DA_FOLHA - 1 },
-  // A altura do `Escolha` (alvo de 44 mais a trilha): lado a lado, os topos têm a mesma altura e as folhas começam na mesma linha.
+  // A altura do zoom, o `Escolha` (alvo de 44 mais a trilha): lado a lado, os topos têm a mesma altura e as folhas começam na mesma linha.
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', gap: espaco(1.5), minHeight: ALVO_TOQUE + espaco(1) },
   cabeca: { flexGrow: 1, flexShrink: 1, minWidth: 200 },
-  // À esquerda (`flex-start`), sob o segmento; na rolagem lateral, centrada, a borda esquerda ficaria fora do alcance.
+  // À esquerda (`flex-start`), sob a escolha do documento; na rolagem lateral, centrada, a borda esquerda ficaria fora do alcance.
   folha: { flexShrink: 0, alignSelf: 'flex-start' },
 });

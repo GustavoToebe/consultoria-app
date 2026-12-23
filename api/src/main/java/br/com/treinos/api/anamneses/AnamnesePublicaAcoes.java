@@ -55,7 +55,7 @@ public class AnamnesePublicaAcoes {
         Anamnese a = pendente(hash);
         Aluno aluno = aluno(a);
         var v = resolver.fixa(a.getQuestionarioVersaoId());
-        return new AnamnesePublica(marcas.marca(a.getConsultoriaId()), primeiroNome(aluno.getNome()), a.getId(), v.versaoId(),
+        return new AnamnesePublica(marcas.marcaSemLogin(a.getConsultoriaId()), primeiroNome(aluno.getNome()), a.getId(), v.versaoId(),
                 json.readTree(v.conteudo()), fotos.ligadas());
     }
 

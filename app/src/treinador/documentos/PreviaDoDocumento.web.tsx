@@ -49,8 +49,8 @@ export function PreviaDoDocumento({ documento, rotulo, chave }: PropsDaPrevia) {
   return (
     <div ref={caixa} role="img" aria-label={rotulo} style={{ width: '100%' }}>
       {/* `aria-hidden` além do `inert`: nem todo leitor de tela e ferramenta de teste trata o `inert` como oculto. */}
-      {/* Contorno em `divisor`: o papel branco não some sobre o cartão claro; a largura compensa o `zoom` para ficar em 1 px. */}
-      <div ref={papel} className="previa-pdf" data-previa={chaveDaPrevia} data-testid="previa-pdf" inert aria-hidden style={{ zoom: escala, margin: '0 auto', outline: `${1 / escala}px solid ${cores.divisor}` }} />
+      {/* Contorno em `divisor`: o papel branco não some sobre o cartão claro; a largura compensa o `zoom` para ficar em 1 px. `textAlign`: na galeria a prévia fica dentro de um botão, que centraliza. */}
+      <div ref={papel} className="previa-pdf" data-previa={chaveDaPrevia} data-testid="previa-pdf" inert aria-hidden style={{ textAlign: 'left', zoom: escala, margin: '0 auto', outline: `${1 / escala}px solid ${cores.divisor}` }} />
     </div>
   );
 }

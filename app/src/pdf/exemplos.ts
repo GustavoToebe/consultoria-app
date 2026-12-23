@@ -1,16 +1,24 @@
+import type { AvaliacaoFisica, MedidasCorporais } from '../api/avaliacaoFisicaTipos';
 import type { ConteudoDieta, ConteudoTreino, ExercicioPlano, Marca, RegistroPeso, Serie } from '../api/tipos';
+import { medidasVazias } from '../dominio/avaliacaoFisica';
 import { normalizarDieta } from '../dominio/dieta';
 import { normalizarTreino } from '../dominio/editorTreino';
+import type { LinhaDaLista } from '../dominio/listaDeCompras';
 import { CONFIGURACAO_PADRAO } from '../dominio/metodologiaPadrao';
-import type { Documento } from './html';
+import type { LinhaCarga } from '../dominio/relatorio';
+import type { DocumentoDoPdf } from '../dominio/secoesDoPdf';
+import { valoresDoPdf, type Documento } from './html';
+import { documentoAvaliacaoFisica } from './pdfAvaliacaoFisica';
+import { documentoCargas } from './pdfCargas';
 import { documentoDieta } from './pdfDieta';
+import { documentoListaDeCompras } from './pdfListaDeCompras';
 import { documentoMobilidade } from './pdfMobilidade';
 import { documentoTreino } from './pdfTreino';
+import type { ContatoDoPdf } from './secoes';
 
 /**
  * Documentos de exemplo para a prévia dos temas (plano `docs/planos/documentos-pdf-motor.md`, D9): dados 100% fictícios,
- * montados aqui, sem consultar o banco e sem aluno real. Passam pelos geradores de verdade (`documentoTreino` e
- * `documentoDieta`), então a prévia é o mesmo HTML e o mesmo CSS do PDF final. Os uids são fixos para o resultado ser
+ * montados aqui, sem consultar o banco e sem aluno real. Passam pelos geradores de verdade, os seis, então a prévia é o mesmo HTML e o mesmo CSS do PDF final. Os uids são fixos para o resultado ser
  * sempre o mesmo (a data de emissão e a marca vêm de quem chama).
  */
 
@@ -128,7 +136,7 @@ function conteudoDeTreino(): ConteudoTreino {
 }
 
 /** Treino de exemplo pelo gerador real. `marca` traz a cor e o `temaPdf` a mostrar; sem logo, a faixa mostra só o nome. */
-export function documentoDeExemploDeTreino(marca: Marca, emitidoEm: Date, logoDataUri: string | null = null): Documento {
+export function documentoDeExemploDeTreino(marca: Marca, emitidoEm: Date, logoDataUri: string | null = null, contato?: ContatoDoPdf): Documento {
   return documentoTreino({
     marca,
     logoDataUri,
@@ -141,6 +149,7 @@ export function documentoDeExemploDeTreino(marca: Marca, emitidoEm: Date, logoDa
     instrucoesTreino: null,
     rodapePdf: null,
     emitidoEm,
+    contato,
   });
 }
 
@@ -203,8 +212,8 @@ const PESOS: RegistroPeso[] = [
   { id: 'peso-3', data: '2026-02-02', pesoKg: 79.5, variacao: 0.3, observacao: null, metaDoPeso: 'REDUZIR' },
 ];
 
-/** Dieta de exemplo pelo gerador real. Sem lista de compras (é outro documento); `marca` traz a cor e o `temaPdf`. */
-export function documentoDeExemploDeDieta(marca: Marca, emitidoEm: Date, logoDataUri: string | null = null): Documento {
+/** Dieta de exemplo pelo gerador real. A lista de compras vai junto quando a forma padrão da consultoria é a detalhada. */
+export function documentoDeExemploDeDieta(marca: Marca, emitidoEm: Date, logoDataUri: string | null = null, contato?: ContatoDoPdf): Documento {
   return documentoDieta({
     marca,
     logoDataUri,
@@ -216,13 +225,15 @@ export function documentoDeExemploDeDieta(marca: Marca, emitidoEm: Date, logoDat
     pesos: PESOS,
     rodapePdf: NOTA_DO_RODAPE,
     emitidoEm,
+    contato,
+    lista: valoresDoPdf(marca).dieta.formaPadrao === 'DETALHADO' ? { periodo: 'semana', opcoes: ['Café da manhã: opção A'], linhas: LISTA, mostrarFatores: false } : undefined,
   });
 }
 
 const itemMob = (uid: string, nome: string, prescricao: string, videoUrl = '', observacao = '') => ({ uid, nome, prescricao, videoUrl, observacao });
 
 /** Mobilidade de exemplo pelo gerador real: três seções curtas, com um link de vídeo. Sem orientações longas nem dado real. */
-export function documentoDeExemploDeMobilidade(marca: Marca, emitidoEm: Date, logoDataUri: string | null = null): Documento {
+export function documentoDeExemploDeMobilidade(marca: Marca, emitidoEm: Date, logoDataUri: string | null = null, contato?: ContatoDoPdf): Documento {
   return documentoMobilidade({
     marca,
     logoDataUri,
@@ -264,5 +275,83 @@ export function documentoDeExemploDeMobilidade(marca: Marca, emitidoEm: Date, lo
     },
     rodapePdf: NOTA_DO_RODAPE,
     emitidoEm,
+    contato,
   });
 }
+
+const linhaDaLista = (nome: string, grupo: string, naDieta: number, unidade: 'g' | 'un' = 'g', fatorCoccao: number | null = null): LinhaDaLista => {
+  const quantidade = fatorCoccao ? naDieta / fatorCoccao : naDieta;
+  return { chave: nome, nome, unidade, quantidade, cru: fatorCoccao !== null, bruto: false, semFator: unidade === 'un', naDieta, quantidadeCru: fatorCoccao ? quantidade : null, fatorCorrecao: null, fatorCoccao, grupo };
+};
+
+/** A lista da dieta de exemplo para uma semana. */
+const LISTA: LinhaDaLista[] = [
+  linhaDaLista('Arroz', 'Cereais e derivados', 840, 'g', 2.5),
+  linhaDaLista('Aveia em flocos', 'Cereais e derivados', 210),
+  linhaDaLista('Pão integral', 'Cereais e derivados', 350),
+  linhaDaLista('Frango', 'Carnes e derivados', 1050, 'g', 0.7),
+  linhaDaLista('Ovo', 'Ovos e derivados', 14, 'un'),
+  linhaDaLista('Banana', 'Frutas e derivados', 7, 'un'),
+  linhaDaLista('Folhas para salada', 'Verduras, hortaliças e derivados', 560),
+];
+
+/** Lista de compras de exemplo pelo gerador real. */
+function documentoDeExemploDaLista(marca: Marca, emitidoEm: Date, logoDataUri: string | null, contato?: ContatoDoPdf): Documento {
+  return documentoListaDeCompras({
+    marca, logoDataUri, aluno: NOME_DO_ALUNO, titulo: 'Plano de Exemplo', versao: 1, periodo: 'semana', opcoes: ['Café da manhã: opção A'], linhas: LISTA, emitidoEm, contato,
+  });
+}
+
+const dia = (data: string, carga: number, repeticoes: number, series: number, extra: Partial<LinhaCarga> = {}): LinhaCarga => ({
+  data, carga, repeticoes, etapas: null, cargaVariavel: false, volume: { valor: carga * repeticoes * series, completo: true }, series, semCarga: false, feitoSemCarga: false, observacoes: [], ...extra,
+});
+
+/** Relatório de cargas de exemplo pelo gerador real: duas divisões, com uma série por etapas e uma observação. */
+function documentoDeExemploDeCargas(marca: Marca, emitidoEm: Date, logoDataUri: string | null, contato?: ContatoDoPdf): Documento {
+  return documentoCargas({
+    marca, logoDataUri, aluno: NOME_DO_ALUNO, de: '2026-01-05', ate: '2026-02-01', rodapePdf: NOTA_DO_RODAPE, emitidoEm, contato,
+    divisoes: [
+      {
+        chave: 'a',
+        nome: 'Treino A - Peito e tríceps',
+        exercicios: [
+          { chave: 'supino', nome: 'Supino reto', linhas: [dia('2026-01-05', 60, 8, 3), dia('2026-01-12', 62.5, 8, 3), dia('2026-01-19', 62.5, 10, 3, { observacoes: ['Observação de exemplo: senti firme.'] })] },
+          { chave: 'triceps', nome: 'Tríceps corda', linhas: [dia('2026-01-05', 20, 12, 2), dia('2026-01-12', 22.5, 12, 2)] },
+        ],
+      },
+      {
+        chave: 'b',
+        nome: 'Treino B - Costas e bíceps',
+        exercicios: [{ chave: 'puxada', nome: 'Puxada alta', linhas: [dia('2026-01-07', 45, 6, 2, { etapas: '4+2 = 6' }), dia('2026-01-14', 47.5, 6, 2, { etapas: '4+2 = 6' })] }],
+      },
+    ],
+  });
+}
+
+const avaliacao = (id: string, data: string, pesoKg: number | null, medidas: Partial<MedidasCorporais>, observacao: string | null = null): AvaliacaoFisica => ({
+  id, data, medidas: { ...medidasVazias(), ...medidas }, observacao, pesoKg, versao: 0, criadoEm: '', alteradoEm: '',
+});
+
+const AVALIACOES: AvaliacaoFisica[] = [
+  avaliacao('av-1', '2026-01-05', 80, { peitoral: 98, cintura: 86, abdomen: 90, quadril: 99, bracoDireito: 33, bracoEsquerdo: 32.5, coxaDireita: 55, coxaEsquerda: 54.5 }),
+  avaliacao('av-2', '2026-02-02', 79.5, { peitoral: 98.5, cintura: 85, abdomen: 88.5, quadril: 98.5, bracoDireito: 33.5, bracoEsquerdo: 33, coxaDireita: 55.5, coxaEsquerda: 55 }),
+  avaliacao('av-3', '2026-03-02', 79, { peitoral: 99, cintura: 84, abdomen: 87, quadril: 98, bracoDireito: 34, bracoEsquerdo: 33.5, coxaDireita: 56, coxaEsquerda: 55.5 }, 'Observação de exemplo: medidas feitas pela manhã.'),
+];
+
+/** Avaliação física de exemplo pelo gerador real: três datas, o peso do dia, o gráfico da cintura e uma observação. */
+function documentoDeExemploDeAvaliacao(marca: Marca, emitidoEm: Date, logoDataUri: string | null, contato?: ContatoDoPdf): Documento {
+  return documentoAvaliacaoFisica({
+    marca, logoDataUri, aluno: NOME_DO_ALUNO, avaliacoes: AVALIACOES, escolhidas: AVALIACOES.map((a) => a.id), emitidoEm, contato,
+    grafico: { rotulo: 'Cintura', unidade: 'cm', pontos: AVALIACOES.map((a) => ({ data: a.data, valor: a.medidas.cintura ?? 0 })) },
+  });
+}
+
+/** O exemplo de cada documento, para a prévia do editor. */
+export const EXEMPLO_DO_DOCUMENTO: Record<DocumentoDoPdf, (marca: Marca, emitidoEm: Date, logoDataUri: string | null, contato?: ContatoDoPdf) => Documento> = {
+  treino: documentoDeExemploDeTreino,
+  dieta: documentoDeExemploDeDieta,
+  mobilidade: documentoDeExemploDeMobilidade,
+  listaDeCompras: documentoDeExemploDaLista,
+  cargas: documentoDeExemploDeCargas,
+  avaliacaoFisica: documentoDeExemploDeAvaliacao,
+};

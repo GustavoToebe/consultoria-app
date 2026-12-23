@@ -1,32 +1,17 @@
 import type { Marca } from '../api/tipos';
 import { MODELOS_PDF, PALETA_DE_DESTAQUE, type OpcoesPdf } from '../dominio/configuracaoPdf';
-import { normalizarMobilidade } from '../dominio/mobilidade';
 import { contraste } from '../tema/tokens';
 import { textosSemContraste } from './contrasteDoCss.apoioTeste';
-import { documentoDeExemploDeDieta, documentoDeExemploDeTreino } from './exemplos';
-import { coresDoPdf, cssBase, faixaDaMarca, type Documento } from './html';
-import { documentoCargas } from './pdfCargas';
-import { documentoListaDeCompras } from './pdfListaDeCompras';
-import { documentoMobilidade } from './pdfMobilidade';
+import { GERADORES_DE_TESTE } from './documentosDeTeste.apoioTeste';
+import { coresDoPdf, cssBase, faixaDaMarca } from './html';
 import { FUNDO_LEVE } from './cssDosTemas';
 import { TEMAS_PDF, temaValido } from './temas';
 
 /** Os seis modelos em todos os geradores: o que muda é só o CSS do código; texto da marca e do usuário nunca entra nele. */
 
 const MODELOS = MODELOS_PDF.map((m) => m.id);
-const emitidoEm = new Date('2026-10-11T19:30:00Z');
 const marcaBase: Marca = { id: 'm', nome: 'Consultoria de Exemplo', corPrimaria: '#C62828', fonteTitulo: 'METAL', temaPadrao: 'ESCURO', logoUrl: null };
-const base = { logoDataUri: null, aluno: 'Aluno de Exemplo', titulo: 'Plano', rodapePdf: null, emitidoEm };
-const linhaCarga = { data: '2026-10-07', carga: 90, repeticoes: 6, etapas: '4+4 = 8', cargaVariavel: false, volume: { valor: 540, completo: true }, series: 5, semCarga: false, feitoSemCarga: false, observacoes: ['Observação'] };
-const linhaDaLista = { chave: 'a', nome: 'Arroz', unidade: 'g' as const, quantidade: 1225, cru: true, bruto: false, semFator: false, naDieta: 1050, quantidadeCru: 420, fatorCorrecao: null, fatorCoccao: 2.5, grupo: null };
-
-const GERADORES: Record<string, (m: Marca) => Documento> = {
-  treino: (m) => documentoDeExemploDeTreino(m, emitidoEm),
-  dieta: (m) => documentoDeExemploDeDieta(m, emitidoEm),
-  mobilidade: (m) => documentoMobilidade({ ...base, marca: m, versao: 1, conteudo: normalizarMobilidade({ secoes: [{ uid: 's', titulo: 'Seção', itens: [{ uid: 'i', nome: 'Gato-camelo', prescricao: '2x30s', videoUrl: null }] }] }) }),
-  cargas: (m) => documentoCargas({ ...base, marca: m, de: '2026-10-01', ate: '2026-10-14', divisoes: [{ chave: 'd', nome: 'Pernas', exercicios: [{ chave: 'x', nome: 'Mesa flexora', linhas: [linhaCarga] }] }] }),
-  'lista de compras': (m) => documentoListaDeCompras({ ...base, marca: m, versao: 1, periodo: 'semana', opcoes: [], linhas: [linhaDaLista] }),
-};
+const GERADORES = GERADORES_DE_TESTE;
 const NOMES = Object.keys(GERADORES);
 
 /** Um valor diferente do padrão em cada opção. */

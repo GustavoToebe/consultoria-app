@@ -115,7 +115,7 @@ public class ConviteService {
     public ConvitePublico ler(String conviteHash) {
         Aluno aluno = alunos.buscarPorConvite(conviteHash).orElseThrow(ConviteService::naoEncontrado);
         exigirUtilizavel(aluno);
-        return new ConvitePublico(marcas.marca(aluno.getConsultoriaId()), primeiroNome(aluno.getNome()));
+        return new ConvitePublico(marcas.marcaSemLogin(aluno.getConsultoriaId()), primeiroNome(aluno.getNome()));
     }
 
     /**

@@ -74,6 +74,17 @@ describe('o amarelo #FFEB3B em todos os modelos (texto sobre o destaque escuro, 
   });
 });
 
+describe.each(MODELOS_PDF.map((m) => m.id))('%s: rodapé e texto livre (22/12)', (modelo) => {
+  const recado = { textoLivre: 'Recado **em negrito**' };
+  const opcoes: OpcoesPdf = {
+    rodape: { texto: 'Atendimento de segunda a sexta', emissao: true, whatsapp: true, redes: true },
+    treino: { ...recado, paginaPorSessao: true }, dieta: { ...recado, formaPadrao: 'DETALHADO' }, mobilidade: recado, listaDeCompras: recado, cargas: recado, avaliacaoFisica: recado,
+  };
+  it.each(NOMES)('%s: nenhum texto abaixo de 4,5:1, com cada marca', (nome) => {
+    for (const marca of MARCAS) expect({ marca, falhas: falhas(nome, marcaDe(marca, modelo, opcoes)) }).toEqual({ marca, falhas: [] });
+  });
+});
+
 describe.each(MODELOS_PDF.map((m) => m.id))('%s: cabeçalho × tabelas × destaque', (modelo) => {
   // Marca amarela com todos os destaques; as outras marcas só com o destaque `MARCA` (os fixos não dependem da marca).
   const casos = [

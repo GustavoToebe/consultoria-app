@@ -41,11 +41,12 @@ export type CorDasSeries = 'TIPO' | 'ACAO';
 export type PreviaNoEditor = 'AUTOMATICA' | 'SEMPRE_ABERTA' | 'SEMPRE_MINIMIZADA';
 /** Forma de ver o editor de treino: `SIMPLES` mostra uma linha por exercício, `AVANCADO` a tabela de séries. Nada disso é guardado no treino. */
 export type ModoDoEditor = 'SIMPLES' | 'AVANCADO';
-export type ModoPdfDieta = 'simples' | 'detalhado';
+export type ModoPdfDieta = 'SIMPLES' | 'DETALHADO';
 
 /** Última escolha da folha "PDF da dieta". Fica no aparelho, como as outras preferências. */
 export interface PdfDietaPreferida {
-  modo: ModoPdfDieta;
+  /** `null`: a pessoa ainda não escolheu, e a folha abre na forma padrão da consultoria (Documentos em PDF). */
+  modo: ModoPdfDieta | null;
   periodo: PeriodoDaLista;
   /** Só mostra as colunas. A conta da lista usa os fatores mesmo com isto desligado. */
   fatores: boolean;
@@ -206,7 +207,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   bordasReforcadas: false,
   barrasEscuras: true,
   diasSemRegistro: 7,
-  pdfDieta: { modo: 'simples', periodo: 'semana', fatores: true },
+  pdfDieta: { modo: null, periodo: 'semana', fatores: true },
   logoNaComparacao: true,
   mostrarFasesDoCiclo: true,
   lembretesCompromisso: false,
@@ -390,12 +391,12 @@ function gruposRecolhidosDe(valor: unknown): GrupoDoMenu[] {
   return Array.isArray(valor) ? GRUPOS_DO_MENU.filter((g) => valor.includes(g)) : [];
 }
 
-const MODOS_PDF:readonly ModoPdfDieta[] = ['simples', 'detalhado'];
+const MODOS_PDF: readonly ModoPdfDieta[] = ['SIMPLES', 'DETALHADO'];
 
 function pdfDietaDe(valor: unknown): PdfDietaPreferida {
   const o = valor && typeof valor === 'object' ? (valor as Record<string, unknown>) : {};
   return {
-    modo: entre(o.modo, MODOS_PDF, PREFERENCIAS_PADRAO.pdfDieta.modo),
+    modo: MODOS_PDF.find((m) => m === o.modo) ?? null,
     periodo: entre(o.periodo, PERIODOS_DA_LISTA, PREFERENCIAS_PADRAO.pdfDieta.periodo),
     fatores: typeof o.fatores === 'boolean' ? o.fatores : PREFERENCIAS_PADRAO.pdfDieta.fatores,
   };
