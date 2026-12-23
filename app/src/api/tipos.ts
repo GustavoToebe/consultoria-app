@@ -2721,6 +2721,22 @@ export interface ErgogenicoDaBiblioteca {
 }
 export type ErgogenicoDaBibliotecaRequest = Omit<ErgogenicoDaBiblioteca, 'id'>;
 
+/** Fato dos Primeiros passos que a API diz ter acontecido na consultoria (`dominio/primeirosPassos.PASSOS`). */
+export type FatoDosPrimeirosPassos =
+  | 'MARCA' | 'ALUNO' | 'PLANO' | 'ANAMNESE' | 'FREQUENCIA' | 'VER_COMO_ALUNO' | 'ACESSO' | 'RECEBER' | 'PLANO_COMERCIAL' | 'CONTRATO'
+  | 'LEMBRETES' | 'REENGAJAMENTO' | 'AGENDA' | 'EQUIPE' | 'METODOLOGIA' | 'ALIMENTOS' | 'COMUNIDADE' | 'LINK';
+/** Os que não têm dado que os prove: a pessoa abriu ou disse que já conferiu, e vale para a consultoria toda. */
+export type MarcaDosPrimeirosPassos = 'VER_COMO_ALUNO' | 'FREQUENCIA' | 'ACESSO' | 'METODOLOGIA' | 'ALIMENTOS';
+/** `GET /primeiros-passos`: o que a consultoria já fez (só o que o perfil pode saber) e se esta pessoa dispensou. */
+export interface PrimeirosPassosDaApi {
+  feitos: FatoDosPrimeirosPassos[];
+  dispensado: boolean;
+  /** Aluno ativo ao alcance da pessoa, para montar o plano e mandar o acesso; `null` sem nenhum. */
+  alunoId: string | null;
+  /** O último plano publicado ao alcance da pessoa, para o "Ver como o aluno". */
+  plano: { tipo: TipoPlano; id: string } | null;
+}
+
 /** Estado "já vi" das novidades do painel, por usuário (`GET /novidades/estado`; os dois POST devolvem o estado novo). */
 export interface EstadoDasNovidades {
   /** Ids (`id` do frontmatter) já vistos por este usuário. */

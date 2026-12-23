@@ -176,6 +176,7 @@ export { default as Layers } from 'lucide-react-native/icons/layers';
 export { default as LayoutList } from 'lucide-react-native/icons/layout-list';
 export { default as LayoutTemplate } from 'lucide-react-native/icons/layout-template';
 export { default as Library } from 'lucide-react-native/icons/library';
+export { default as LibraryBig } from 'lucide-react-native/icons/library-big';
 export { default as LifeBuoy } from 'lucide-react-native/icons/life-buoy';
 export { default as Lightbulb } from 'lucide-react-native/icons/lightbulb';
 export { default as Link } from 'lucide-react-native/icons/link';
@@ -205,6 +206,7 @@ export { default as MessageSquare } from 'lucide-react-native/icons/message-squa
 export { default as MessageSquareOff } from 'lucide-react-native/icons/message-square-off';
 export { default as MessageSquarePlus } from 'lucide-react-native/icons/message-square-plus';
 export { default as MessageSquareText } from 'lucide-react-native/icons/message-square-text';
+export { default as MessagesSquare } from 'lucide-react-native/icons/messages-square';
 export { default as Milk } from 'lucide-react-native/icons/milk';
 export { default as Minimize2 } from 'lucide-react-native/icons/minimize-2';
 export { default as Minus } from 'lucide-react-native/icons/minus';

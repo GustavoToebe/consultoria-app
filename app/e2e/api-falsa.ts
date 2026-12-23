@@ -136,6 +136,10 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /objetivos-de-dieta': { corpo: [] },
     // Novidades do painel: todas as fictícias já vistas (sem janela de entrada e sem selo no menu); o `e2e/novidades.spec.ts` troca.
     'GET /novidades/estado': { corpo: { vistas: NOVIDADES_FICTICIAS.map((n) => n.id), adiadoHoje: false } },
+    // Primeiros passos: consultoria nova; só o Início sem o dispensado do aparelho e a Ajuda perguntam (`e2e/primeiros-passos.spec.ts` troca).
+    'GET /primeiros-passos': { corpo: { feitos: [], dispensado: false, alunoId: null, plano: null } },
+    'PUT /primeiros-passos/marcas/{marca}': { status: 204 },
+    'DELETE /primeiros-passos/marcas/DISPENSADO': { status: 204 },
     // Sino (N4/N5): nada por ler e lista vazia nos testes que não conferem isso (`e2e/sino-*.spec.ts` trocam).
     'GET /notificacoes/contagem': { corpo: { naoLidas: 0 } },
     'GET /notificacoes': { corpo: { itens: [], naoLidas: 0, novidades: null } },

@@ -47,7 +47,9 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
             "/comunidade/mural/comentarios/{id}", "/comunidade/mural/fotos/{id}", "/comunidade/mural/{id}/denuncias/dispensar",
             "/comunidade/mural/{id}/fixar", "/comunidade/mural/{id}/reacoes/{codigo}", "/comunidade/mural/{id}/votos",
             "/comunidade/perfis/{autorId}/apelido", "/comunidade/perfis/{autorId}/foto", "/comunidade/playlists/{id}",
-            "/comunidade/playlists/{id}/aulas/ordem", "/comunidade/pods/{id}");
+            "/comunidade/playlists/{id}/aulas/ordem", "/comunidade/pods/{id}",
+            // {marca} é um nome fixo (enum), sempre da conta de quem pede.
+            "/primeiros-passos/marcas/{marca}");
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")

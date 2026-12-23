@@ -9,6 +9,7 @@ import { respiroLateralDaTela } from '../dominio/larguraDoConteudo';
 import { temPrimeirosPassos } from '../dominio/primeirosPassos';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL } from '../tema/tokens';
+import { useContextoDosPassos } from '../treinador/painel/usePrimeirosPassos';
 import { Botao } from '../ui/Botao';
 import { Cabecalho } from '../ui/Cabecalho';
 import { Campo } from '../ui/Campo';
@@ -76,7 +77,8 @@ export function TelaAjuda({ publico, videos = VIDEOS_DA_AJUDA }: { publico: Publ
 /** Dentro da `Tela`: só aqui o `useRolagem` enxerga a rolagem da tela. */
 function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: VideosDaAjuda; folga: number | undefined }) {
   const guia = GUIAS[publico];
-  const { cicloHabilitado, retornoHabilitado, vitrineHabilitada, lojaHabilitada, marketplaceHabilitado, contratosHabilitados, agenteHabilitado, pode, perfilEquipe } = useSessao();
+  const { cicloHabilitado, retornoHabilitado, vitrineHabilitada, lojaHabilitada, marketplaceHabilitado, contratosHabilitados, agenteHabilitado, pode } = useSessao();
+  const contextoDosPassos = useContextoDosPassos();
   const { rever } = usePasseio();
   const { width: larguraDaJanela } = useWindowDimensions();
   // No celular o passo da Conta aponta o avatar do Início (a Conta saiu da barra): o Início precisa estar montado para o passeio achar o alvo.
@@ -103,7 +105,7 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
   const recuo = respiroLateralDaTela(faixa, folga) ?? espaco(2);
   const perguntas = comColunaDasPerguntas(largura, recuo) ? todos.find((a) => a.id === PERGUNTAS) ?? null : null;
   const artigos = perguntas ? todos.filter((a) => a !== perguntas) : todos;
-  const comPrimeirosPassos = publico === 'aluno' || temPrimeirosPassos({ pode, administrador: !!perfilEquipe?.acessoTotal });
+  const comPrimeirosPassos = publico === 'aluno' || temPrimeirosPassos(contextoDosPassos);
 
   // O endereço é o dono do assunto aberto: seção que não existe nesta área (ou desligada) abre a página inicial.
   const { secao, topico } = useLocalSearchParams<{ secao?: string; topico?: string }>();
