@@ -141,11 +141,11 @@ export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titul
   );
 }
 
-/** Nenhum plano: o que são os planos, em ícones, e o "Novo plano". */
+/** Nenhum plano: o que é um plano, onde se contrata e onde aparece (o resto está no ⓘ ao lado, sempre na tela) e o "Novo plano". */
 function SemPlanos({ podeAlterar, aoCriar }: { podeAlterar: boolean; aoCriar: () => void }) {
   return (
     <Cartao>
-      <Vazio Icone={WalletCards} titulo="Nenhum plano comercial ainda" nivel={2} itens={ITENS_SOBRE_OS_PLANOS}
+      <Vazio Icone={WalletCards} titulo="Nenhum plano comercial ainda" nivel={2} itens={ITENS_SOBRE_OS_PLANOS.slice(0, 3)}
         texto={podeAlterar ? undefined : 'Peça a quem gerencia o financeiro para criar os planos.'}
         acao={podeAlterar ? { rotulo: 'Novo plano', tipo: 'primario', Icone: Plus, aoTocar: aoCriar } : undefined} />
     </Cartao>

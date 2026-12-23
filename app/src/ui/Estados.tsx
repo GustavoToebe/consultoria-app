@@ -187,7 +187,8 @@ const LARGURA_DO_VAZIO = 640;
 
 const estilos = StyleSheet.create({
   centro: { alignItems: 'center', justifyContent: 'center', gap: espaco(1.5), padding: espaco(4) },
-  bloco: { width: '100%', maxWidth: LARGURA_DO_VAZIO, alignSelf: 'center', padding: espaco(3) },
+  // Respiro em pé menor que o dos lados: o cartão em volta já tem o dele, e o bloco alto deixava os lados vazios em tela baixa.
+  bloco: { width: '100%', maxWidth: LARGURA_DO_VAZIO, alignSelf: 'center', paddingHorizontal: espaco(3), paddingVertical: espaco(2) },
   textoCentro: { textAlign: 'center' },
   // Na web a lista tem a largura do texto e fica no eixo do bloco; no celular nativo o `flex` do item pede largura definida.
   itensDoVazio: { alignSelf: 'center', maxWidth: LARGURA_DO_ITEM, marginTop: espaco(0.5), ...(Platform.OS === 'web' ? null : { width: '100%' }) },
