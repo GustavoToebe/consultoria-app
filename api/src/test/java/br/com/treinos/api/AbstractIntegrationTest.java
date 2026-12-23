@@ -26,7 +26,9 @@ public abstract class AbstractIntegrationTest {
                 .withDatabaseName("treinos_test")
                 .withUsername("treinos_test")
                 .withPassword("treinos_test")
-                .withCommand("postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
+                .withCommand("postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off",
+                        // O WAL mora no tmpfs: no padrão (até 1 GB por Postgres) ele disputa a memória do runner com as JVMs dos testes.
+                        "-c", "max_wal_size=128MB")
                 .withTmpFs(java.util.Map.of("/var/lib/postgresql", "rw"));
         postgres.start();
         return postgres;

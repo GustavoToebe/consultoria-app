@@ -23,6 +23,7 @@ Trecho do `AGENTS.md` movido em 21/12/2026. Três trechos foram atualizados na m
   pronto e verde sobe sem pedir, avisando depois (Gustavo, 21/12); subagente nunca faz push.
 - O coordenador lê o núcleo (`AGENTS.md`) e o arquivo do módulo e envia aos subagentes o escopo e as regras pertinentes. Não tratar
   uma saída truncada como leitura completa; relatar comando, resultado e lacunas.
+- **Memória dos testes da API na CI (23/12, PR #505):** o `testar-api` roda 2 JVMs, cada uma com o seu Postgres em tmpfs, num runner de 16 GB. Sem teto, os contextos fechados do Spring ficam em cache "soft" (e os de `@MockitoSpyBean` podem ficar presos de vez), o heap vai a 4 GB por JVM e o runner para de responder: o job estoura 1 h, sem passos finais no log. Por isso o `deploy.yml` passa `-Xmx2500m`, `SoftRefLRUPolicyMSPerMB=50` e `ExitOnOutOfMemoryError`; não aumente `forkCount` nem o heap sem refazer a conta. `.github/scripts/vigia-dos-testes.sh` mostra a memória a cada minuto (`[vigia` no log) e, aos 35 min, pilhas e travas.
 **O repositório é público, sem cobrança de minutos do GitHub Actions, mas cada push na `main` refaz teste e deploy:** rode os testes locais antes de
 subir (`npm run typecheck && npm run lint && npm test`; `mvn verify` quando mexer na API), junte os commits e faça **um push por
 lote**, não um por commit; não dispare workflow à mão nem reexecute job que falhou sem antes corrigir a causa. Push só de
