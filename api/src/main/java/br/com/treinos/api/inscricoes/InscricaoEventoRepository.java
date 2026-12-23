@@ -19,6 +19,19 @@ public interface InscricaoEventoRepository extends JpaRepository<InscricaoEvento
     record PorChave(String para, String motivo, long quantidade) {
     }
 
+    /** Entrada e primeiro contato registrado de uma inscrição. */
+    record PrimeiroContato(Instant criadaEm, Instant contatoEm) {
+    }
+
+    /** Entradas do período com mensagem preparada ou saída de "Nova" para atendimento no primeiro ciclo. */
+    @Query("select new br.com.treinos.api.inscricoes.InscricaoEventoRepository$PrimeiroContato(i.criadaEm, min(e.criadoEm)) "
+            + "from Inscricao i join InscricaoEvento e on e.inscricaoId = i.id and e.consultoriaId = i.consultoriaId "
+            + "where i.criadaEm >= :inicio and i.criadaEm < :fim and e.ciclo = 1 and (e.tipo = :mensagem "
+            + "or (e.tipo = :etapa and e.de = 'NOVA' and e.para in ('EM_CONTATO', 'EM_NEGOCIACAO'))) "
+            + "group by i.id, i.criadaEm")
+    List<PrimeiroContato> primeirosContatos(Instant inicio, Instant fim, TipoEvento mensagem, TipoEvento etapa,
+                                            Pageable limite);
+
     @Query("select new br.com.treinos.api.inscricoes.InscricaoEventoRepository$PorChave(e.para, e.motivo, count(e)) "
             + "from InscricaoEvento e where e.tipo = :tipo and e.criadoEm >= :inicio and e.criadoEm < :fim "
             + "group by e.para, e.motivo")

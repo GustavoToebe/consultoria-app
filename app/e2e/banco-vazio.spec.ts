@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { PERMISSOES_TREINADOR, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
-import { contagensFalsas } from './inscricoes-falsas';
+import { SEM_COMERCIAIS, contagensFalsas } from './inscricoes-falsas';
 
 /**
  * Banco vazio (consultoria zerada, 05/11): Planejamento, Biblioteca, Interessados, Agenda e Alunos abrem sem nenhum
@@ -27,6 +27,7 @@ const VAZIO: RespostasApi = {
   'GET /inscricoes/indicadores': {
     corpo: {
       de: '2026-10-06', ate: '2026-11-05', entradas: 0, pessoas: 0, aceites: 0, recusadas: 0, desistencias: 0, reaberturas: 0,
+      ...SEM_COMERCIAIS,
       aceitesDasEntradas: 0, conversao: null, diasAteAceite: { mediana: null, media: null }, porMotivo: [], porOrigem: [],
     },
   },

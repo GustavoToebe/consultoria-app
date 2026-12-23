@@ -2,7 +2,9 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { buscarOvertrainingPay } from '../../api/financeiroOvertrainingPay';
+import type { RecebimentoOnline } from '../../api/financeiroTipos';
 import { buscarRecebimentoOnline } from '../../api/rotas';
+import { validarRecebimentoOnline } from '../../dominio/financeiro';
 import { arranjoDoRecebimento, descricaoDasIntegracoes, type LugarDaAba } from '../../dominio/recebimento';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
@@ -38,6 +40,10 @@ export function AbaRecebimentoOnline({ podeAlterar, lugar = 'financeiro' }: { po
   const { dados } = carga;
   const otDados = cargaOvertrainingPay.dados;
   const refDaTag = useRef<TextInput>(null);
+  // A InfiniteTag no campo, para "O que o aluno vê" mudar antes de salvar. Só em memória; salvar, remover ou recarregar a esquece.
+  const [tagNaTela, setTagNaTela] = useState<string | null>(null);
+  const tagNaoSalva = tagNaTela !== null && tagNaTela !== (dados?.infiniteTag ?? '')
+    ? { valida: validarRecebimentoOnline({ infiniteTag: tagNaTela }).infiniteTag === null } : null;
   // Só vale no celular, onde as integrações recolhem (nascem recolhidas).
   const [integracoesAbertas, setIntegracoesAbertas] = useState(false);
   // Defeito de 28/11 (o navegador gravava a senha do login como API Key): com chave gravada, o aviso de conferir fica à vista,
@@ -90,8 +96,9 @@ export function AbaRecebimentoOnline({ podeAlterar, lugar = 'financeiro' }: { po
       aviso={arranjo.integracoesRecolhem ? avisoDaChave : null}
     >
       {recebimentoOnlineHabilitado ? (
-        <InfinitePayConfiguracao dados={dados} erro={carga.erro} carregando={carga.carregando} recarregar={carga.recarregar} definir={carga.definir}
-          podeAlterar={podeAlterar} refDaTag={refDaTag} aoSalvarChaveNova={chaveDaInfinitePay.conferir}
+        <InfinitePayConfiguracao dados={dados} erro={carga.erro} carregando={carga.carregando}
+          recarregar={() => { setTagNaTela(null); carga.recarregar(); }} definir={(novo: RecebimentoOnline) => { setTagNaTela(null); carga.definir(novo); }}
+          podeAlterar={podeAlterar} refDaTag={refDaTag} aoMudarTag={setTagNaTela} aoSalvarChaveNova={chaveDaInfinitePay.conferir}
           aviso={arranjo.integracoesRecolhem ? null : avisoDaChave} style={doCartao} abreColunas={arranjo.tresColunas} />
       ) : null}
       {/* Só com a Kiwify ligada na plataforma (o próprio cartão ainda confere e some com o 503). */}
@@ -106,14 +113,15 @@ export function AbaRecebimentoOnline({ podeAlterar, lugar = 'financeiro' }: { po
           podeAlterar={podeAlterar}
           comInfinitePay={recebimentoOnlineHabilitado}
           infinitePayConfigurada={dados?.configurado}
+          tagNaoSalva={tagNaoSalva}
           comOvertrainingPay={overtrainingPayHabilitado}
           overtrainingPayAtivo={otDados?.situacao === 'ATIVA'}
           overtrainingPaySituacao={otDados?.situacao}
           homologacao={homologacao}
           integracoes={integracoes}
           tresColunas={arranjo.tresColunas}
-          // Ligar a InfinitePay sem a InfiniteTag leva o foco ao campo que falta (no celular, abre antes as integrações).
-          aoLigarInfinitePaySemTag={() => {
+          // Ligar a InfinitePay sem a InfiniteTag, ou o link da prévia, leva o foco ao campo que falta (no celular, abre antes as integrações).
+          aoIrParaATag={() => {
             setIntegracoesAbertas(true);
             requestAnimationFrame(() => refDaTag.current?.focus());
           }}

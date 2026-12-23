@@ -193,6 +193,7 @@ export { default as LockOpen } from 'lucide-react-native/icons/lock-open';
 export { default as LogIn } from 'lucide-react-native/icons/log-in';
 export { default as LogOut } from 'lucide-react-native/icons/log-out';
 export { default as Mail } from 'lucide-react-native/icons/mail';
+export { default as MailOpen } from 'lucide-react-native/icons/mail-open';
 export { default as MapPin } from 'lucide-react-native/icons/map-pin';
 export { default as Medal } from 'lucide-react-native/icons/medal';
 export { default as Megaphone } from 'lucide-react-native/icons/megaphone';

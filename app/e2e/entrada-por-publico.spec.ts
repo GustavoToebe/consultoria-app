@@ -116,6 +116,8 @@ test('390 x 600: começo e fim das entradas alcançáveis pela rolagem, sem rola
   await simularApi(page);
   for (const e of ENTRADAS) {
     await page.goto(e.caminho);
+    // A camada de carregamento do `index.html` tem a mesma marca: espera ela sair.
+    await expect(page.locator('#abertura')).toHaveCount(0);
     const marca = page.getByRole('img', { name: 'Overtraining' });
     await expect(marca).toBeInViewport();
     const fim = page.getByRole('link', { name: 'Termos de uso', exact: true });

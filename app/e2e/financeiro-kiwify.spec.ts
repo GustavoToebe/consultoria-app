@@ -289,8 +289,8 @@ test('sem conexão ao buscar: mensagem de erro e "Tentar de novo"', async ({ pag
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Arranjo da aba Recebimento (28/11, `arranjoDoRecebimento`): da faixa larga em diante, formas (480) | o meio, com as integrações
-// externas (o resto) | "O que o aluno vê" (400); formas e prévia esticam até a base da linha e as integrações têm a altura do
-// conteúdo (15/12); InfinitePay e Kiwify lado a lado só quando cabem dois cartões de 480; abaixo da faixa larga, uma coluna; as
+// externas (o resto) | "O que o aluno vê" (400); as formas esticam até a base da linha, e as integrações (15/12) e a prévia (22/12)
+// têm a altura do conteúdo; InfinitePay e Kiwify lado a lado só quando cabem dois cartões de 480; abaixo da faixa larga, uma coluna; as
 // integrações só recolhem abaixo de 1024 px de área.
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -348,16 +348,15 @@ for (const largura of [1920, 2560, 1280, 390]) {
       // 1920 com o menu aberto não comporta dois de 480 (um embaixo do outro); 2560, sim (lado a lado, do mesmo tamanho).
       expect(doMeio >= 2 * LARGURA_DO_CARTAO_DA_INTEGRACAO + VAO_DO_RECEBIMENTO).toBe(largura === 2560);
       cartoesDasIntegracoes(infinite, kiwify, largura === 2560);
-      // Formas e prévia esticam até a base da linha e terminam juntas; os cartões das integrações têm a altura do conteúdo
-      // (15/12, regra 4.10, substitui o "as três terminam juntas" de 30/11): o meio acaba até a base delas, e a diferença fica no
-      // fim da coluna do meio. Empilhados, o vão entre InfinitePay e Kiwify é o vão padrão. Em `poll`: os cartões que carregam
+      // As formas esticam até a base da linha; as integrações (15/12) e a prévia (22/12, pedido do Gustavo: cartão com altura pelo
+      // conteúdo) acabam até a base delas, e a diferença fica no fim da coluna (regra 4.10). Empilhados, o vão entre InfinitePay e Kiwify é o vão padrão. Em `poll`: os cartões que carregam
       // depois mudam a altura da linha.
       const base = (c: Caixa) => c.y + c.height;
       await expect.poll(async () => {
         const esquerda = base(await caixaDoCartao(page, 'Formas de recebimento'));
         const direita = base(await caixaDoCartao(page, 'O que o aluno vê'));
         const meio = Math.max(base(await caixaDoCartao(page, 'Recebimento online pela InfinitePay')), base(await caixaDoCartao(page, 'Assinaturas pela Kiwify')));
-        return Math.abs(esquerda - direita) < 2 && meio <= Math.max(esquerda, direita) + 1;
+        return Math.max(meio, direita) <= esquerda + 1;
       }).toBe(true);
       if (largura !== 2560) expect(Math.abs(kiwify.y - (infinite.y + infinite.height) - VAO_DO_RECEBIMENTO)).toBeLessThanOrEqual(1);
     } else {

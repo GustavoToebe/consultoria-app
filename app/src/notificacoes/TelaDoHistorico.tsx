@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { TelaDoAluno } from '../aluno/TelaDoAluno';
 import { espaco, LARGURA_FORMULARIO } from '../tema/tokens';
 import { Cabecalho } from '../ui/Cabecalho';
+import { Cartao } from '../ui/Cartao';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { ConteudoDoSino } from './ConteudoDoSino';
 import { useListaDoSino } from './useListaDoSino';
@@ -20,7 +21,8 @@ export function TelaDoHistorico() {
       <View style={estilos.coluna}>
         <Cabecalho titulo="Notificações"
           descricao="Os avisos do seu plano e dos compromissos e os comunicados, do mais novo ao mais antigo. Tocar num aviso abre a tela dele e conta como lido." />
-        <ConteudoDoSino lista={lista} irPara={(destino) => confirmar(() => router.navigate(destino as Href))} />
+        {/* No cartão, como no painel: o fundo da não lida se destaca da superfície (da página do PC, quase não). */}
+        <Cartao><ConteudoDoSino lista={lista} irPara={(destino) => confirmar(() => router.navigate(destino as Href))} /></Cartao>
       </View>
     </TelaDoAluno>
   );

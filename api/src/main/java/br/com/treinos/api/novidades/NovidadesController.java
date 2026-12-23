@@ -45,6 +45,13 @@ public class NovidadesController {
         return novidades.marcarVistas(eu.usuarioId(), corpo.ids());
     }
 
+    /** "Marcar como não lida" no sino: tira as vistas do próprio usuário. Idempotente. */
+    @PreAuthorize("hasRole('TREINADOR')")
+    @PostMapping("/novidades/nao-vistas")
+    public Estado desmarcarVistas(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid MarcarVistas corpo) {
+        return novidades.desmarcarVistas(eu.usuarioId(), corpo.ids());
+    }
+
     @PreAuthorize("hasRole('TREINADOR')")
     @PostMapping("/novidades/adiar")
     public Estado adiar(@AuthenticationPrincipal UsuarioAutenticado eu) {

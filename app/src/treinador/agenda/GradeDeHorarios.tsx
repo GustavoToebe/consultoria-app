@@ -133,7 +133,8 @@ export function GradeDeHorarios({ dias, itens, hoje, chaveDoPeriodo, aoAbrir, ao
         <View style={[estilos.calha, calha, { height: altura }]} aria-hidden>
           {ROTULOS_DAS_HORAS.map((h, i) => i === 0 || i < horas.de || i > horas.ate ? null : (
             <Texto key={h} variante="pequeno" cor={cores.textoSuave}
-              style={[estilos.hora, TABULAR, { top: (i - horas.de) * alturaDaHora - 9 }]}>{h}</Texto>
+              // A primeira e a última ficam dentro da grade: fora dela, a faixa das horas recolhidas as cortaria.
+              style={[estilos.hora, TABULAR, { top: Math.min(Math.max(0, (i - horas.de) * alturaDaHora - 9), altura - 18) }]}>{h}</Texto>
           ))}
         </View>
         {colunas.map((c) => (
@@ -275,7 +276,7 @@ const estilos = StyleSheet.create({
   horasDoLado: { position: 'absolute', left: 0, right: 0, height: ALTURA_DAS_HORAS_DE_FORA, flexDirection: 'row', alignItems: 'center' },
   setaDasHoras: { alignItems: 'flex-end', paddingRight: espaco(1) },
   desenhoDaSeta: { width: 32, alignItems: 'center' },
-  textoDasHoras: { flexShrink: 1, paddingLeft: espaco(1) },
+  textoDasHoras: { flexShrink: 1, marginLeft: espaco(1) },
   // Ocupa a área da Agenda; numa janela muito baixa para em 360 e a área rola.
   naAltura: { flexGrow: 1, flexShrink: 0, flexBasis: 360 },
   noLado: { flex: 3, minWidth: 0 },

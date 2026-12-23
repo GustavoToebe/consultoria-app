@@ -116,7 +116,7 @@ export function BotaoDividido({
   const fio = desabilitado ? cinza.borda : primario ? misturar(principal.fundo, principal.texto, 0.35) : cores.borda;
 
   return (
-    <View style={[estilos.dividido, esticar && estilos.esticar]}>
+    <View style={[estilos.dividido, esticar && estilos.esticar]} {...({ dataSet: { colados: 'sim' } } as object)}>
       {/* Estreito, sem o ícone: "Agendar publicação (N)" cabe numa linha ao lado do selo em 390 px. */}
       <Botao ref={refPrincipal} rotulo={rotulo} rotuloAcessivel={rotuloAcessivel} tipo={primario ? 'primario' : 'secundario'} Icone={esticar ? undefined : agendado ? CalendarClock : Send}
         carregando={carregando} desabilitado={desabilitado} motivo={motivo} cheio={esticar} aoTocar={aoPublicar}

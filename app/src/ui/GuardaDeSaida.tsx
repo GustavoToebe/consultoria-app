@@ -113,6 +113,8 @@ export interface TextosDaSaida {
   sair: string;
   continuar: string;
   salvar: string;
+  /** No lugar de "Você tem alterações não salvas…", quando o que se perde não é uma edição (fotos escolhidas). */
+  mensagem?: string;
 }
 
 const TEXTOS_DA_SAIDA: TextosDaSaida = { titulo: 'Sair sem salvar?', sair: 'Sair sem salvar', continuar: 'Continuar editando', salvar: 'Salvar e sair' };
@@ -156,7 +158,7 @@ export function AvisoSairSemSalvar({ visivel, portal, aoSair, aoContinuar, aoSal
       variante="saida"
       visivel={visivel}
       titulo={t.titulo}
-      mensagem={textoDaSaida({ nome, alteracoes })}
+      mensagem={t.mensagem ?? textoDaSaida({ nome, alteracoes })}
       rotuloConfirmar={t.sair}
       rotuloCancelar={t.continuar}
       portal={portal}

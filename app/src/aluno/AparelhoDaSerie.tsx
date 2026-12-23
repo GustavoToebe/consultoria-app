@@ -2,7 +2,9 @@ import { SlidersHorizontal, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { arquivarAparelho, lembrarMontagem, textoDaMontagem, totalDaMontagem, type MontagemDoAparelho } from '../dominio/aparelho';
+import {
+  arquivarAparelho, comCadastro, lembrarMontagem, mudancaDePosicao, textoDaMontagem, totalDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia,
+} from '../dominio/aparelho';
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
@@ -15,7 +17,7 @@ import { FolhaDoAparelho } from './FolhaDoAparelho';
  * ganha toque nenhum. Com uma montagem conhecida (série anterior ou última vez), ela aparece e "Usar" a repete num toque.
  * Usar na série é a confirmação: guarda a montagem como a última deste exercício neste aparelho do aluno.
  */
-export function AparelhoDaSerie({ numero, exercicioId, exercicio, data, montagem, anterior, semAnilhas, aoMudar }: {
+export function AparelhoDaSerie({ numero, exercicioId, exercicio, data, montagem, anterior, daUltimaVez, semAnilhas, aoMudar }: {
   numero: number;
   exercicioId: string;
   exercicio: string;
@@ -24,6 +26,8 @@ export function AparelhoDaSerie({ numero, exercicioId, exercicio, data, montagem
   /** A da série (registro ou rascunho). */
   montagem: MontagemDoAparelho | null;
   anterior: MontagemDoAparelho | null;
+  /** A desta série da última vez: é contra ela que a mudança de posição do seletor é sinalizada. */
+  daUltimaVez: MontagemDoAparelho | null;
   /** Série em placas: só aparelho e ajustes. */
   semAnilhas: boolean;
   /** `totalKg` nulo = a carga da série não muda (pino, ou um lado só). */
@@ -32,20 +36,22 @@ export function AparelhoDaSerie({ numero, exercicioId, exercicio, data, montagem
   const { preferencias, escolherPreferencia } = useTema();
   const unidade = useUnidadeDeCarga();
   const [aberta, setAberta] = useState(false);
-  // O apelido é o de agora: repetir uma série antiga não desfaz o renomear.
-  const comApelido = (m: MontagemDoAparelho) => ({ ...m, apelido: preferencias.aparelhos.find((a) => a.id === m.aparelhoId)?.apelido ?? m.apelido });
-  const sugerida = anterior ? comApelido(semAnilhas ? { ...anterior, esquerdo: [], direito: [] } : anterior) : null;
-  const usar = (m: MontagemDoAparelho) => {
-    escolherPreferencia({ aparelhos: lembrarMontagem(preferencias.aparelhos, exercicioId, m, data, new Date().toISOString()) });
+  // Os nomes (apelido e posição) são os de agora: repetir uma série antiga não desfaz o renomear.
+  const deAgora = (m: MontagemDoAparelho) => comCadastro(m, preferencias.aparelhos);
+  const sugerida = anterior ? deAgora(semAnilhas ? { ...anterior, esquerdo: [], direito: [] } : anterior) : null;
+  const usar = (m: MontagemDoAparelho, perfis?: PerfilDeResistencia[]) => {
+    escolherPreferencia({ aparelhos: lembrarMontagem(preferencias.aparelhos, exercicioId, m, data, new Date().toISOString(), perfis) });
     aoMudar(m, totalDaMontagem(m));
     setAberta(false);
   };
   const mostrada = montagem ?? sugerida;
-  const naFolha = montagem ? comApelido(montagem) : sugerida;
+  const naFolha = montagem ? deAgora(montagem) : sugerida;
+  const mudou = mudancaDePosicao(mostrada, daUltimaVez);
 
   return (
     <View testID={`aparelho-${numero}`} style={estilos.bloco}>
       {mostrada ? <Texto numerico variante="pequeno">{montagem ? 'Aparelho' : 'Da última vez'}: {textoDaMontagem(mostrada, unidade)}</Texto> : null}
+      {mudou ? <Texto numerico variante="pequeno">{mudou}</Texto> : null}
       <View style={estilos.acoes}>
         {!montagem && sugerida ? (
           <Botao rotulo="Usar" rotuloAcessivel={`Usar ${textoDaMontagem(sugerida, unidade)} na série ${numero}`} tipo="secundario" tamanho="pequeno" aoTocar={() => usar(sugerida)} />

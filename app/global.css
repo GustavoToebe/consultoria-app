@@ -94,18 +94,33 @@
 :focus:not(:focus-visible) {
  outline: none;
 }
+/* Partes dentro de uma borda só (`ui/SeletorDeMes`): o anel fica por dentro, no contorno do realce da parte, sem passar da borda
+   nem ficar debaixo da parte vizinha. */
+[data-partes] :focus-visible {
+ outline-offset: -6px;
+}
+/* Botões colados (`BotaoDividido`): o que tem o foco sobe, e o vizinho não cobre o anel dele. */
+[data-colados] :focus-visible {
+ z-index: 1;
+}
 
-/* Barra de rolagem fina das colunas que rolam por dentro (`data-rolagem-fina`, colunas laterais da Ajuda, 11/12): sem as
-   setas da barra nativa do Windows, nas cores do tema (polegar `bordaCampo`, 3:1, sobre trilho transparente). "clara" é o
-   tema escuro com "Barras de rolagem escuras" desligada: polegar `textoSuave` sobre trilho `texto`. O Chromium ignora
-   `::-webkit-scrollbar` quando há `scrollbar-color`, então o padrão só vale onde não há o pseudo-elemento (Firefox). */
-[data-rolagem-fina]::-webkit-scrollbar { width: 8px; height: 8px; }
-[data-rolagem-fina]::-webkit-scrollbar-button { display: none; }
-[data-rolagem-fina]::-webkit-scrollbar-track { background: transparent; }
-[data-rolagem-fina]::-webkit-scrollbar-thumb { background: var(--color-input); border-radius: 4px; }
-[data-rolagem-fina="clara"]::-webkit-scrollbar-track { background: var(--color-foreground); }
-[data-rolagem-fina="clara"]::-webkit-scrollbar-thumb { background: var(--color-muted-foreground); }
-@supports not selector(::-webkit-scrollbar) {
- [data-rolagem-fina] { scrollbar-width: thin; scrollbar-color: var(--color-input) transparent; }
- [data-rolagem-fina="clara"] { scrollbar-color: var(--color-muted-foreground) var(--color-foreground); }
+/* Barra de rolagem fina em tudo o que rola na web (22/12; antes só onde havia `data-rolagem-fina`): sem as setas da barra nativa
+   do Windows, nas cores do tema (polegar `bordaCampo`, 3:1, sobre trilho transparente). "claras" (`data-barras` na raiz, posto
+   pelo `_layout`) é o tema escuro com "Barras de rolagem escuras" desligada: polegar `textoSuave` sobre trilho `texto`. Quem
+   esconde a barra (`scrollbar-width: none`) continua sem ela. O Chromium ignora `::-webkit-scrollbar` quando há
+   `scrollbar-color`, então o padrão só vale onde não há o pseudo-elemento (Firefox). Aparelho de toque fica de fora:
+   lá a barra é sobreposta e, estilizada, passaria a ocupar largura. */
+@media not all and (pointer: coarse) {
+ ::-webkit-scrollbar { width: 8px; height: 8px; }
+ ::-webkit-scrollbar-button { display: none; }
+ ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+ ::-webkit-scrollbar-thumb { background: var(--color-input); border-radius: 4px; }
+ [data-barras="claras"]::-webkit-scrollbar-track, [data-barras="claras"] ::-webkit-scrollbar-track, [data-rolagem-fina="clara"]::-webkit-scrollbar-track { background: var(--color-foreground); }
+ [data-barras="claras"]::-webkit-scrollbar-thumb, [data-barras="claras"] ::-webkit-scrollbar-thumb, [data-rolagem-fina="clara"]::-webkit-scrollbar-thumb { background: var(--color-muted-foreground); }
+ @supports not selector(::-webkit-scrollbar) {
+  /* `scrollbar-color` é herdado; a largura não, e quem a esconde o faz por classe, que vale mais que `*`. */
+  * { scrollbar-width: thin; }
+  :root { scrollbar-color: var(--color-input) transparent; }
+  :root[data-barras="claras"], [data-rolagem-fina="clara"] { scrollbar-color: var(--color-muted-foreground) var(--color-foreground); }
+ }
 }

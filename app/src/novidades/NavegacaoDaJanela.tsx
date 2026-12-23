@@ -43,7 +43,7 @@ export function NavegacaoDaJanela({ indice, total, aoMudar, largo, children }: P
     aoMudar(novo);
     const ativo = typeof document === 'undefined' ? null : document.activeElement;
     const naSeta = !!ativo && setas.current.some((s) => comoElemento(s)?.contains(ativo));
-    // O conteúdo da novidade é montado de novo (o "Abrir no app" com foco some junto).
+    // O conteúdo da novidade é montado de novo (o "Ver no app" com foco some junto).
     const noConteudo = !!ativo && !!comoElemento(miolo.current)?.contains(ativo);
     if (noConteudo || (naSeta && (novo === 0 || novo === total - 1))) comoElemento(pontos.current[novo])?.focus?.();
   };

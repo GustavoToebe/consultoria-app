@@ -1,15 +1,16 @@
 /**
- * Indicadores de Interessados em três grupos (14/12, `docs/planos/glossario-de-metricas-15-12.md`): Funil (5), Saídas (3) e
- * Pagamento (4). Os grupos ficam lado a lado quando os cartões cabem com o mínimo cada: os 12 numa linha; senão o Funil numa
- * linha e Saídas + Pagamento na de baixo (7); senão cada grupo na sua grade. Cartões da mesma linha têm a mesma largura.
+ * Indicadores de Interessados em quatro grupos (14/12, `docs/planos/glossario-de-metricas-15-12.md`, e o Comercial do lote 4
+ * do CRM): Funil (5), Comercial (3), Saídas (3) e Pagamento (4). Lado a lado quando os cartões cabem com o mínimo cada: os 15
+ * numa linha; senão Funil + Comercial (8) e Saídas + Pagamento (7); senão o Comercial desce para a própria linha; senão cada
+ * grupo na sua grade. Cartões da mesma linha têm a mesma largura.
  */
-export const TAMANHOS_DOS_GRUPOS = { funil: 5, saidas: 3, pagamento: 4 } as const;
-/** Cartão `medio` ("Conversão das entradas" em duas linhas, "R$" não aparece aqui): 200 px, crescendo com o texto ampliado. */
+export const TAMANHOS_DOS_GRUPOS = { funil: 5, comercial: 3, saidas: 3, pagamento: 4 } as const;
+/** Cartão `medio` ("Conversão das entradas" em duas linhas, "R$ 100.000,00" inteiro): 200 px, crescendo com o texto ampliado. */
 export const MINIMO_DO_CARTAO = 200;
 export const VAO_DOS_CARTOES = 12;
 export const VAO_DOS_GRUPOS = 24;
 
-export type ArranjoDosGrupos = 'umaLinha' | 'duasLinhas' | 'empilhado';
+export type ArranjoDosGrupos = 'umaLinha' | 'duasLinhas' | 'tresLinhas' | 'empilhado';
 
 /** Largura de uma linha com estes grupos: os cartões no mínimo, os vãos de dentro e os vãos entre os grupos. */
 function larguraDaLinha(grupos: readonly number[], minimo: number): number {
@@ -19,9 +20,10 @@ function larguraDaLinha(grupos: readonly number[], minimo: number): number {
 
 export function arranjoDosGrupos(largura: number, fatorTexto = 1): ArranjoDosGrupos {
   const minimo = Math.round(MINIMO_DO_CARTAO * fatorTexto);
-  const { funil, saidas, pagamento } = TAMANHOS_DOS_GRUPOS;
-  if (largura >= larguraDaLinha([funil, saidas, pagamento], minimo)) return 'umaLinha';
-  if (largura >= larguraDaLinha([saidas, pagamento], minimo)) return 'duasLinhas';
+  const { funil, comercial, saidas, pagamento } = TAMANHOS_DOS_GRUPOS;
+  if (largura >= larguraDaLinha([funil, comercial, saidas, pagamento], minimo)) return 'umaLinha';
+  if (largura >= larguraDaLinha([funil, comercial], minimo)) return 'duasLinhas';
+  if (largura >= larguraDaLinha([saidas, pagamento], minimo)) return 'tresLinhas';
   return 'empilhado';
 }
 

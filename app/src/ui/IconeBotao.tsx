@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { useId, useRef } from 'react';
+import { createContext, useContext, useId, useRef } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
@@ -7,6 +7,9 @@ import { ALVO_TOQUE, RAIO_CONTROLE } from '../tema/tokens';
 import { DicaEscura, useDicaDePassar } from './Balao';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
+
+/** O `Campo` avisa que o botão está dentro da borda dele: o desenho recua 4 px, e o realce não cobre a borda (22/12). */
+export const DentroDoCampo = createContext(false);
 
 interface Props {
   Icone: LucideIcon;
@@ -40,6 +43,7 @@ interface Props {
  */
 export function IconeBotao({ Icone, rotulo, aoTocar, cor, desabilitado, motivo, compacto, moldura, dica, expandido }: Props) {
   const { cores } = useTema();
+  const noCampo = useContext(DentroDoCampo);
   const web = Platform.OS === 'web';
   const comDica = web && !!dica && !desabilitado;
   const passar = useDicaDePassar(comDica);
@@ -65,7 +69,7 @@ export function IconeBotao({ Icone, rotulo, aoTocar, cor, desabilitado, motivo, 
       {(estado) => (
         <View
           /* `compacto` por último: com `moldura` (linha da `ListaDeDados`) o desenho fica com 32, não 40. */
-          style={[estilos.desenho, moldura && [estilos.moldura, { borderColor: cores.bordaCampo }], compacto && estilos.compacto,
+          style={[estilos.desenho, noCampo && estilos.noCampo, moldura && [estilos.moldura, { borderColor: cores.bordaCampo }], compacto && estilos.compacto,
             { backgroundColor: sobre(estado) && !desabilitado ? cores.sobreNaFaixa : moldura ? cores.superficie : 'transparent' }]}>
           <Icone size={compacto ? 16 : 20} color={desabilitado ? cores.textoSuave : cor ?? cores.texto} strokeWidth={2} />
         </View>
@@ -86,6 +90,7 @@ const estilos = StyleSheet.create({
   alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   desenho: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   compacto: { width: 32, height: 32 },
+  noCampo: { width: ALVO_TOQUE - 8, height: ALVO_TOQUE - 8, borderRadius: RAIO_CONTROLE - 4 },
   moldura: { width: 40, height: 40, borderWidth: 1 },
   oculto: { display: 'none' },
 });

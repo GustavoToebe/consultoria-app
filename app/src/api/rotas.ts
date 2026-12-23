@@ -27,6 +27,7 @@ import type {
   LinkDePagamento,
   MotivoRequest,
   Painel,
+  MesComCobrancas,
   PaginaCobrancas,
   PreviaDoEncerramento,
   ResumoDaSaidaDoAluno,
@@ -1219,6 +1220,8 @@ function filtroDaFila(
     const valor = filtro[chave];
     if (valor) q.set(chave, valor);
   }
+  if (filtro.semRetorno) q.set("semRetorno", "true");
+  if (filtro.esfriando) q.set("esfriando", "true");
   return q;
 }
 
@@ -1227,6 +1230,7 @@ export const listarInscricoes = (filtro: FiltroDaFila) => {
   q.set("situacao", filtro.situacao);
   q.set("pagina", String(filtro.pagina));
   if (filtro.tamanho) q.set("tamanho", String(filtro.tamanho));
+  if (filtro.ordem && filtro.ordem !== "FILA") q.set("ordem", filtro.ordem);
   return requisicao<PaginaInscricoes>(`/inscricoes?${q.toString()}`);
 };
 
@@ -1237,6 +1241,20 @@ export const contagensInscricoes = (
   requisicao<ContagensInscricoes>(
     `/inscricoes/contagens?${filtroDaFila(filtro).toString()}`,
   );
+
+/** Troca o responsável de até 100 inscrições (nulo = sem responsável); tudo ou nada. */
+export const responsavelDasInscricoes = (ids: string[], responsavelId: string | null) =>
+  requisicao<{ alteradas: number }>("/inscricoes/lote/responsavel", {
+    metodo: "PUT",
+    corpo: { ids, responsavelId },
+  });
+
+/** Recusa ou desistência de até 100 inscrições abertas, com um motivo só; tudo ou nada. */
+export const encerrarInscricoes = (ids: string[], corpo: Omit<EncerrarRequest, "versao">) =>
+  requisicao<{ alteradas: number }>("/inscricoes/lote/encerrar", {
+    metodo: "POST",
+    corpo: { ids, ...corpo },
+  });
 
 /** Retornos pendentes das inscrições em atendimento, do mais antigo ao mais novo. */
 export const retornosPendentes = (meus: boolean) =>
@@ -2703,7 +2721,7 @@ export const versaoPlano = <C>(tipo: TipoPlano, id: string, numero: number) =>
 /** A versão da pasta da atualização que o aluno via no envio (revisão do treinador). */
 export const prescricaoDaAtualizacao = <C>(
   id: string,
-  tipo: "treino" | "dieta",
+  tipo: TipoPlano,
 ) =>
   requisicao<PrescricaoDaAtualizacao<C>>(
     `/atualizacoes/${seg(id)}/prescricao/${tipo}`,
@@ -2993,6 +3011,11 @@ export const listarCobrancas = (
   q.set("pagina", String(filtro.pagina ?? 0));
   return requisicao<PaginaCobrancas>(`/financeiro/cobrancas?${q.toString()}`);
 };
+/** Quantas cobranças vencem em cada mês, com os filtros da lista menos o vencimento (o seletor de mês); só os meses com alguma. */
+export const mesesDasCobrancas = (filtro: FiltroDaListaDeCobrancas) =>
+  requisicao<MesComCobrancas[]>(
+    `/financeiro/cobrancas/meses?${consultaDeCobrancas({ ...filtro, de: undefined, ate: undefined }).toString()}`,
+  );
 /** CSV como texto de todas as cobranças da lista filtrada (até 5.000; acima, 422 `EXPORTACAO_GRANDE_DEMAIS`). */
 export const exportarCobrancasFiltradas = (filtro: FiltroDaListaDeCobrancas) =>
   requisicao<string>(
@@ -3396,6 +3419,12 @@ export const marcarNovidadesVistas = (ids: string[]) =>
     metodo: "POST",
     corpo: { ids },
   });
+/** "Marcar como não lida" no sino: devolve as novidades às não vistas. */
+export const desmarcarNovidadesVistas = (ids: string[]) =>
+  requisicao<import("./tipos").EstadoDasNovidades>("/novidades/nao-vistas", {
+    metodo: "POST",
+    corpo: { ids },
+  });
 /** "Ver amanhã": a janela de entrada não abre de novo hoje. */
 export const adiarNovidades = () =>
   requisicao<import("./tipos").EstadoDasNovidades>("/novidades/adiar", {
@@ -3422,6 +3451,9 @@ export const contagemDeNotificacoes = () =>
 /** Aviso ou comunicado; idempotente. Item de outro usuário ou que não existe é 404. */
 export const marcarNotificacaoLida = (id: string) =>
   requisicao<void>(`/notificacoes/${seg(id)}/lida`, { metodo: "POST" });
+/** Desfaz a leitura; idempotente, com o mesmo 404. */
+export const desmarcarNotificacaoLida = (id: string) =>
+  requisicao<void>(`/notificacoes/${seg(id)}/lida`, { metodo: "DELETE" });
 /** Avisos e comunicados; as novidades têm a rota delas (`marcarNovidadesVistas`). */
 export const marcarTodasNotificacoesLidas = () =>
   requisicao<void>("/notificacoes/lidas", { metodo: "POST" });

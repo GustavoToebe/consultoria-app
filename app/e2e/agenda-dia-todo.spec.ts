@@ -7,6 +7,7 @@ import type { AgendaPessoal, OcorrenciaDeEvento } from '../src/api/agendaTipos';
 import type { AtualizacaoDaLista } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { json, PERMISSOES_TREINADOR, type PedidoFalso, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * O canto "Dia todo" da Semana (pedido de 22/12, `docs/regras/app-agenda.md`): o rótulo no desenho das horas, a seta que mostra
@@ -58,6 +59,8 @@ async function abrir(page: Page, largura: number, altura: number, rotas: Respost
   });
   await page.goto(caminho);
   await expect(page.getByRole('radiogroup', { name: 'Visão do calendário' })).toBeVisible();
+  // A margem da `Tela` muda logo depois do primeiro quadro: medir antes disso compara duas larguras.
+  if (largura >= 1280) await esperarAssentar(page, 'css:[data-coluna]', 7);
 }
 const foto = async (page: Page, nome: string) => {
   if (!PASTA) return;
@@ -238,8 +241,11 @@ test('teclado: Tab chega na seta e no "+7", Enter abre e Esc fecha, com o foco d
 
   // Da lista ao aluno.
   await mais.click();
+  // A lista ainda se ajusta ao "+7" depois de abrir: tocar antes perde o toque (o mesmo de `agenda-presencial`).
+  await esperarAssentar(page, 'css:[role="dialog"]');
   await doDia.getByRole('button', { name: /^Abrir atualização de Aluno Fictício 05/ }).click();
-  await expect(page.getByTestId('balao-do-item').getByRole('link', { name: /ficha/i })).toBeVisible();
+  await page.getByTestId('balao-do-item').getByRole('button', { name: 'Abrir ficha', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${DA_SEMANA[5].alunoId}`));
 });
 
 for (const largura of [360, 390, 430]) {

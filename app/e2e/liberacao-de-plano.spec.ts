@@ -240,7 +240,15 @@ for (const largura of [390, 1280]) {
 
     // No rodapé fixo da Folha (11/12, tarde): o ▾ do botão dividido abre "Agendar…", a data vai no popover e vira o selo da
     // barra; o interruptor do aviso tem o rótulo fixo.
-    await folha.getByRole('button', { name: 'Mais opções de publicação' }).click();
+    const seta = folha.getByRole('button', { name: 'Mais opções de publicação' });
+    // O anel do teclado na parte principal fica por cima do ▾ colado a ela (22/12).
+    const principal = seta.locator('xpath=..').getByRole('button').first();
+    await seta.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(principal).toBeFocused();
+    expect(await principal.evaluate((el) => getComputedStyle(el).zIndex)).toBe('1');
+    if (process.env.CAPTURAS) await seta.locator('xpath=../..').screenshot({ path: `${process.env.CAPTURAS}/botao-dividido-foco.png` });
+    await seta.click();
     await page.getByRole('menuitem', { name: 'Agendar…' }).click();
     const popover = page.getByRole('dialog', { name: 'Agendar publicação' });
     await popover.getByRole('textbox', { name: 'Liberar em' }).fill('30/11/2026');

@@ -1,4 +1,4 @@
-import type { FiltroInscricoes, Origem } from '../api/inscricoesTipos';
+import type { FiltroInscricoes, OrdemDaFila, Origem } from '../api/inscricoesTipos';
 import {
   periodoDoEndereco, periodoParaEndereco, SEM_PERIODO, temPeriodo, textoDoPeriodo, um, validos, type Parametro, type Periodo,
 } from './filtrosComuns';
@@ -11,8 +11,9 @@ import {
 /**
  * Filtros de Interessados (`docs/planos/filtros-nas-listas.md`, D6 e lote 2): situação (só na Lista), responsáveis e
  * origens (várias de cada), entrada e última atividade (De/Até), no endereço (`?situacao=&meus=true` ou
- * `&responsavel=<id>,nenhum`, `&origem=INSTAGRAM,NAO_INFORMADA`, `&de=&ate=&atividadeDe=&atividadeAte=`); a busca vai à
- * API mas mora na tela (digitada). Lista, Kanban e contagens usam os mesmos filtros. Funções puras.
+ * `&responsavel=<id>,nenhum`, `&origem=INSTAGRAM,NAO_INFORMADA`, `&de=&ate=&atividadeDe=&atividadeAte=`,
+ * `&semRetorno=true&esfriando=true`); a busca vai à API mas mora na tela (digitada). Lista, Kanban e contagens usam os
+ * mesmos filtros. A ordem (`?ordem=`) é só da Lista e não é filtro. Funções puras.
  */
 export { MEUS, SEM_RESPONSAVEL };
 
@@ -28,14 +29,31 @@ export interface FiltrosDeInteressados {
   entrada: Periodo;
   /** Última atividade. */
   atividade: Periodo;
+  /** Sem retorno marcado. */
+  semRetorno: boolean;
+  /** Sem atividade há tempo demais (`seloEsfriando`). */
+  esfriando: boolean;
 }
 
-export type ChaveDoFiltro = 'situacao' | 'responsavel' | 'origem' | 'entrada' | 'atividade';
+export type ChaveDoFiltro = 'situacao' | 'responsavel' | 'origem' | 'entrada' | 'atividade' | 'semRetorno' | 'esfriando';
 export type VisaoDosFiltros = 'lista' | 'kanban';
 
-export const SEM_FILTROS: FiltrosDeInteressados = { situacao: 'ABERTAS', responsaveis: [], origens: [], entrada: SEM_PERIODO, atividade: SEM_PERIODO };
+export const SEM_FILTROS: FiltrosDeInteressados = {
+  situacao: 'ABERTAS', responsaveis: [], origens: [], entrada: SEM_PERIODO, atividade: SEM_PERIODO, semRetorno: false, esfriando: false,
+};
 
-export const CHAVES_DO_ENDERECO = ['situacao', 'meus', 'responsavel', 'origem', 'de', 'ate', 'atividadeDe', 'atividadeAte'] as const;
+export const ROTULO_SEM_RETORNO = 'Sem retorno marcado';
+export const ROTULO_ESFRIANDO = 'Esfriando (sem atividade)';
+
+export const ORDENS_DA_FILA: { valor: OrdemDaFila; rotulo: string }[] = [
+  { valor: 'FILA', rotulo: 'Mais novas' },
+  { valor: 'SEM_ATIVIDADE', rotulo: 'Há mais tempo sem atividade' },
+  { valor: 'ENTRADA', rotulo: 'Data de entrada' },
+  { valor: 'RETORNO', rotulo: 'Próximo retorno' },
+];
+export const ordemDoEndereco = (valor: Parametro): OrdemDaFila => um(valor, ORDENS_DA_FILA) ?? 'FILA';
+
+export const CHAVES_DO_ENDERECO = ['situacao', 'meus', 'responsavel', 'origem', 'de', 'ate', 'atividadeDe', 'atividadeAte', 'semRetorno', 'esfriando'] as const;
 
 export const OPCOES_FILTRO_ORIGEM: { valor: FiltroDeOrigem; rotulo: string }[] = [
   ...OPCOES_ORIGEM,
@@ -51,6 +69,8 @@ export interface ParametrosDoEndereco {
   ate?: Parametro;
   atividadeDe?: Parametro;
   atividadeAte?: Parametro;
+  semRetorno?: Parametro;
+  esfriando?: Parametro;
 }
 
 export function lerDoEndereco(q: ParametrosDoEndereco): FiltrosDeInteressados {
@@ -60,6 +80,8 @@ export function lerDoEndereco(q: ParametrosDoEndereco): FiltrosDeInteressados {
     origens: validos(q.origem, OPCOES_FILTRO_ORIGEM),
     entrada: periodoDoEndereco(q.de, q.ate),
     atividade: periodoDoEndereco(q.atividadeDe, q.atividadeAte),
+    semRetorno: q.semRetorno === 'true',
+    esfriando: q.esfriando === 'true',
   };
 }
 
@@ -72,6 +94,8 @@ export function paraEnderecoSemSituacao(f: FiltrosDeInteressados): Record<string
     ...periodoParaEndereco(f.entrada),
     ...(atividade.de ? { atividadeDe: atividade.de } : {}),
     ...(atividade.ate ? { atividadeAte: atividade.ate } : {}),
+    ...(f.semRetorno ? { semRetorno: 'true' } : {}),
+    ...(f.esfriando ? { esfriando: 'true' } : {}),
   };
 }
 
@@ -94,20 +118,24 @@ export function filtrosDaFila(f: FiltrosDeInteressados, busca: string, usuarioId
     ate: f.entrada.ate ?? undefined,
     atividadeDe: f.atividade.de ?? undefined,
     atividadeAte: f.atividade.ate ?? undefined,
+    semRetorno: f.semRetorno || undefined,
+    esfriando: f.esfriando || undefined,
   };
 }
 
 export const chaveDosFiltros = (f: FiltrosDeInteressados, busca: string) =>
-  JSON.stringify([[...f.responsaveis].sort(), [...f.origens].sort(), f.entrada, f.atividade, busca.trim()]);
+  JSON.stringify([[...f.responsaveis].sort(), [...f.origens].sort(), f.entrada, f.atividade, f.semRetorno, f.esfriando, busca.trim()]);
 
 /** A situação só vale na Lista; o Kanban já separa por etapa. */
 export function filtrosVisiveis(visao: VisaoDosFiltros): ChaveDoFiltro[] {
-  return visao === 'lista' ? ['situacao', 'responsavel', 'origem', 'entrada', 'atividade'] : ['responsavel', 'origem', 'entrada', 'atividade'];
+  const comuns: ChaveDoFiltro[] = ['responsavel', 'origem', 'semRetorno', 'esfriando', 'entrada', 'atividade'];
+  return visao === 'lista' ? ['situacao', ...comuns] : comuns;
 }
 
 /** Há filtro além da situação, da busca e do "Meus" sozinho? (estado vazio). */
 export const temOutrosFiltros = (f: FiltrosDeInteressados) =>
-  (f.responsaveis.length > 0 && !soMeus(f.responsaveis)) || f.origens.length > 0 || temPeriodo(f.entrada) || temPeriodo(f.atividade);
+  (f.responsaveis.length > 0 && !soMeus(f.responsaveis)) || f.origens.length > 0 || temPeriodo(f.entrada) || temPeriodo(f.atividade)
+  || f.semRetorno || f.esfriando;
 
 export interface ChipDeFiltro { chave: ChaveDoFiltro; texto: string }
 
@@ -121,6 +149,8 @@ export function chipsDosFiltros(f: FiltrosDeInteressados, visao: VisaoDosFiltros
   if (f.origens.length) {
     chips.push({ chave: 'origem', texto: `Origem: ${OPCOES_FILTRO_ORIGEM.filter((o) => f.origens.includes(o.valor)).map((o) => o.rotulo).join(', ')}` });
   }
+  if (f.semRetorno) chips.push({ chave: 'semRetorno', texto: ROTULO_SEM_RETORNO });
+  if (f.esfriando) chips.push({ chave: 'esfriando', texto: 'Esfriando' });
   if (temPeriodo(f.entrada)) chips.push({ chave: 'entrada', texto: `Entrada: ${textoDoPeriodo(f.entrada)}` });
   if (temPeriodo(f.atividade)) chips.push({ chave: 'atividade', texto: `Última atividade: ${textoDoPeriodo(f.atividade)}` });
   return chips;
@@ -133,6 +163,8 @@ export function semOFiltro(f: FiltrosDeInteressados, chave: ChaveDoFiltro): Filt
     case 'origem': return { ...f, origens: [] };
     case 'entrada': return { ...f, entrada: SEM_PERIODO };
     case 'atividade': return { ...f, atividade: SEM_PERIODO };
+    case 'semRetorno': return { ...f, semRetorno: false };
+    case 'esfriando': return { ...f, esfriando: false };
   }
 }
 

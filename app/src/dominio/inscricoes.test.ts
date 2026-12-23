@@ -19,6 +19,8 @@ import {
   parteDoCampoDaInscricao,
   temSegundaParte,
   INSCRICAO_VAZIA,
+  linhasDoFunil,
+  linhasPorCadastro,
   linkDoWhatsApp,
   mascaraWhatsapp,
   podeAceitar,
@@ -29,6 +31,7 @@ import {
   resumoDoObjetivo,
   seloDaSituacao,
   seloDoPagamento,
+  tempoAteContato,
   situacoesDoAndamento,
   textoDaDuplicidade,
   destinoDaColuna,
@@ -65,6 +68,7 @@ import {
   rotuloDoMotivo,
   rotuloOpcional,
   seloDoRetorno,
+  seloEsfriando,
   temDuplicidade,
   textoDaColuna,
   textoDoEvento,
@@ -86,6 +90,22 @@ describe('selos da inscrição', () => {
     expect(seloDoPagamento('CONFIRMADO_MANUAL')).toEqual({ texto: 'Confirmado (manual)', tipo: 'sucesso' });
     expect(seloDoPagamento('AGUARDANDO').tipo).toBe('atencao');
     expect(seloDoPagamento('NAO_CONTROLADO').tipo).toBe('neutro');
+  });
+});
+
+describe('esfriando', () => {
+  const agora = new Date('2026-12-22T12:00:00Z');
+  const ha = (situacao: 'NOVA' | 'EM_CONTATO' | 'EM_NEGOCIACAO' | 'RECUSADA', horas: number, temRetornoEmDia = false) =>
+    seloEsfriando({ situacao, ultimaAtividadeEm: new Date(agora.getTime() - horas * 3_600_000).toISOString(), temRetornoEmDia }, agora);
+
+  test('nova: a partir de 24 h; em contato ou negociação: a partir de 72 h; retorno em dia e encerrada não alertam', () => {
+    expect(ha('NOVA', 23)).toBeNull();
+    expect(ha('NOVA', 30)).toBe('Sem 1º contato há 30h');
+    expect(ha('NOVA', 50)).toBe('Sem 1º contato há 2d');
+    expect(ha('EM_CONTATO', 71)).toBeNull();
+    expect(ha('EM_NEGOCIACAO', 96)).toBe('Parado há 4d');
+    expect(ha('NOVA', 30, true)).toBeNull();
+    expect(ha('RECUSADA', 500)).toBeNull();
   });
 });
 
@@ -553,7 +573,7 @@ describe('CRM: estados vazios, retornos, proposta e indicadores', () => {
   });
 
   it('lista vazia com resultado em outra situação: diz onde (contagens já carregadas) e oferece Ver todas', () => {
-    const c = { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 1, RECUSADA: 0, DESISTIU: 2 }, abertas: 0, todas: 3, retornosAtrasados: 0, retornosHoje: 0 };
+    const c = { porSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 1, RECUSADA: 0, DESISTIU: 2 }, abertas: 0, todas: 3, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 } };
     const v = estadoVazio({ filtro: 'ABERTAS', meus: false, busca: 'ana', temFiltros: false, contagens: c });
     expect(v).toEqual({ titulo: 'Nada encontrado para esta busca.', texto: 'Também há inscrições em: Aceitas (1), Desistiram (2).', verTodas: true });
     // A situação em que já está não se repete; sem resultado em lugar nenhum, o texto de sempre.
@@ -565,7 +585,7 @@ describe('CRM: estados vazios, retornos, proposta e indicadores', () => {
   });
 
   it('o aviso de onde há resultado vale também com etapas abertas, Meus e outros filtros', () => {
-    const c = { porSituacao: { NOVA: 1, EM_CONTATO: 2, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 3, todas: 3, retornosAtrasados: 0, retornosHoje: 0 };
+    const c = { porSituacao: { NOVA: 1, EM_CONTATO: 2, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 }, abertas: 3, todas: 3, retornosAtrasados: 0, retornosHoje: 0, valorPropostasPorSituacao: { NOVA: 0, EM_CONTATO: 0, EM_NEGOCIACAO: 0, ACEITA: 0, RECUSADA: 0, DESISTIU: 0 } };
     // Fila em Aceitas vazia, mas há abertas: lista as etapas abertas uma a uma (não "Em atendimento").
     expect(estadoVazio({ filtro: 'ACEITA', meus: false, busca: '', temFiltros: false, contagens: c }))
       .toEqual({ titulo: 'Nenhuma inscrição nesta lista', texto: 'Também há inscrições em: Novas (1), Em contato (2).', verTodas: true });
@@ -716,5 +736,22 @@ describe('CRM: próximo retorno', () => {
     expect(proximoRetorno({ descricao: 'Ligar', responsavelId: 'm1' }, '2026-12-22', 3, equipe)).toEqual({ descricao: 'Ligar', data: '2026-12-25', responsavelId: 'm1' });
     expect(proximoRetorno({ descricao: 'Ligar', responsavelId: 'saiu' }, '2026-12-22', 3, equipe).responsavelId).toBeNull();
     expect(proximoRetorno({ descricao: 'Ligar', responsavelId: 'm1' }, '2026-12-22', 3, []).responsavelId).toBe('m1');
+  });
+});
+
+describe('CRM: indicadores comerciais', () => {
+  it('tempo até o 1º contato: minutos, horas até 48 h, dias depois; sem base é "—"', () => {
+    expect([null, 0, 0.5, 1, 3.5, 48, 72].map(tempoAteContato)).toEqual(['—', '< 6 min', '30 min', '1 h', '3,5 h', '48 h', '3 dias']);
+  });
+  it('funil com a parte sobre as entradas; sem entradas, "—"', () => {
+    const funil = { novas: 1, emContato: 0, emNegociacao: 0, aceitas: 3, recusadas: 0, desistencias: 0 };
+    expect(linhasDoFunil({ funil, entradas: 4 }).map((l) => l.parte)).toEqual(['25%', '0%', '0%', '75%', '0%', '0%']);
+    expect(linhasDoFunil({ funil, entradas: 0 })[0].parte).toBe('—');
+  });
+  it('link e cadastro manual sempre aparecem; conversão sem entradas é "—"', () => {
+    expect(linhasPorCadastro({ porOrigemCadastro: [{ origemCadastro: 'LINK_PUBLICO', entradas: 4, aceites: 1 }] })).toEqual([
+      { rotulo: 'Link público', entradas: 4, aceites: 1, conversao: '25%' },
+      { rotulo: 'Cadastro manual', entradas: 0, aceites: 0, conversao: '—' },
+    ]);
   });
 });

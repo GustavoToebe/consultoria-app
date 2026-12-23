@@ -31,6 +31,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Ciclo de vida comum aos planos de treino e de dieta: rascunho editável com lock otimista, validação,
@@ -46,6 +47,10 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
 
     /** Versão publicada vigente de um aluno, com o conteúdo já convertido. */
     public record VersaoAtiva<P, V, C>(P plano, V versao, C conteudo) {
+    }
+
+    /** O que está no ar numa pasta agora ({@link #noArNaPasta}). */
+    public record NoAr(UUID planoId, int numero) {
     }
 
     private final PlanoRepositorio<P> planos;
@@ -412,12 +417,21 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
      */
     @Transactional(readOnly = true)
     public Optional<VersaoDetalhe<C>> versaoDaPastaEm(UUID alunoId, UUID pastaId, Instant quando) {
-        return planos.findByPastaId(pastaId).stream()
-                .filter(p -> alunoId.equals(p.getAlunoId()) && p.getVersaoLiberada() > 0)
+        return liberadaMaisRecente(alunoId, planos.findByPastaId(pastaId).stream(), quando).map(this::detalheVersao);
+    }
+
+    /** A mesma escolha de {@link #versaoDaPastaEm}, para agora e sem os planos arquivados (o treinador os tirou da pasta). */
+    @Transactional(readOnly = true)
+    public Optional<NoAr> noArNaPasta(UUID alunoId, UUID pastaId) {
+        return liberadaMaisRecente(alunoId, planos.findByPastaId(pastaId).stream().filter(p -> !p.isArquivado()), Instant.now())
+                .map(v -> new NoAr(v.getPlanoId(), v.getNumero()));
+    }
+
+    private Optional<V> liberadaMaisRecente(UUID alunoId, Stream<P> daPasta, Instant quando) {
+        return daPasta.filter(p -> alunoId.equals(p.getAlunoId()) && p.getVersaoLiberada() > 0)
                 .flatMap(p -> versoes.findFirstByPlanoIdAndNumeroLessThanEqualAndPublicadoEmLessThanEqualOrderByNumeroDesc(
                         p.getId(), p.getVersaoLiberada(), quando).stream())
-                .max(Comparator.comparing(VersaoBase::getPublicadoEm))
-                .map(this::detalheVersao);
+                .max(Comparator.comparing(VersaoBase::getPublicadoEm));
     }
 
     public C ler(String conteudoJson) {

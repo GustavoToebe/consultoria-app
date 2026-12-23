@@ -1,13 +1,12 @@
 import type { CobrancaDoAluno } from '../api/financeiroTipos';
 import type { FaixaDeLargura } from '../tema/tokens';
-import { pagarPermitidoNaPlataforma, type ChavesDePagamentoNoCelular, type PlataformaDoApp } from './financeiro';
-import { previaDoAluno, type EstadoDasFormas } from './formasDeRecebimento';
+import type { ChavesDePagamentoNoCelular } from './financeiro';
+import { somarDias } from './formatos';
 
 /**
- * Aba Recebimento do Financeiro (pedido do Gustavo, 28/11): o arranjo das colunas, o "Ver como" da prévia, os selos do que falta
- * em cada forma e o "Salvar" único da tela, que chama em sequência o endpoint de cada parte alterada. Nada daqui decide
- * pagamento: a prévia só chama as regras de `financeiro.ts` e `formasDeRecebimento.ts`. O aviso da chave gravada mora em
- * `campoDeChave.ts`.
+ * Aba Recebimento do Financeiro (pedido do Gustavo, 28/11): o arranjo das colunas, os avisos da prévia (o resto dela em
+ * `previaDoRecebimento.ts`), os selos do que falta em cada forma e o "Salvar" único da tela, que chama em sequência o endpoint
+ * de cada parte alterada. Nada daqui decide pagamento. O aviso da chave gravada mora em `campoDeChave.ts`.
  */
 
 // ---- Arranjo ----
@@ -98,44 +97,9 @@ export function descricaoDasIntegracoes({ infinitePay, kiwify, overtrainingPay }
 
 // ---- O que o aluno vê ----
 
-export const OPCOES_VER_COMO: readonly { valor: PlataformaDoApp; rotulo: string }[] = [
-  { valor: 'web', rotulo: 'Web' },
-  { valor: 'ios', rotulo: 'iPhone' },
-  { valor: 'android', rotulo: 'Android' },
-];
-
-export interface PreviaNaPlataforma {
-  /** `informar`: celular sem a chave da loja, só valor e vencimento (a `LinhaDaCobranca` do aluno escreve a linha). */
-  modo: 'botao' | 'combinar' | 'informar';
-  botoes: string[];
-  combinar: string | null;
-  resumoOvertrainingPay: string | null;
-  faltam: string[];
-  notaDoLinkProprio: boolean;
-}
-
-/**
- * A prévia na plataforma escolhida em "Ver como": a de sempre (`previaDoAluno`, a mesma `acoesDePagamentoDoAluno` da Conta do
- * aluno) e, no celular sem a chave da loja (`pagarPermitidoNaPlataforma`, com o `pagarNoIos`/`pagarNoAndroid` do `GET /eu`),
- * nenhum botão nem frase de pagamento (D7), como o app do aluno.
- */
-export function previaNaPlataforma(
-  estado: EstadoDasFormas,
-  infinitePay: { naInstalacao: boolean; configurada: boolean },
-  overtrainingPay: { naInstalacao: boolean; ativa: boolean },
-  plataforma: PlataformaDoApp,
-  chaves: ChavesDePagamentoNoCelular,
-): PreviaNaPlataforma {
-  const p = previaDoAluno(estado, infinitePay, overtrainingPay);
-  const base = { faltam: p.faltam, notaDoLinkProprio: p.notaDoLinkProprio };
-  if (!pagarPermitidoNaPlataforma(plataforma, chaves)) {
-    return { ...base, modo: 'informar', botoes: [], combinar: null, resumoOvertrainingPay: null };
-  }
-  return { ...base, modo: p.botoes.length > 0 ? 'botao' : 'combinar', botoes: p.botoes, combinar: p.combinar, resumoOvertrainingPay: p.resumoOvertrainingPay ?? null };
-}
-
 /** Os avisos de sempre da prévia, encurtados sem mudar o sentido. */
 export const AVISO_DO_LINK_PROPRIO = 'Link próprio: só aparece na mensalidade de plano com link.';
+export const AVISO_DADOS_DE_EXEMPLO = 'Dados de exemplo.';
 export const AVISO_SEM_DINHEIRO = 'O app não recebe nem guarda dinheiro.';
 
 /** Regra das lojas (D7): o celular sem a chave da plataforma só mostra valor e vencimento. `null` com as duas ligadas. */
@@ -145,13 +109,12 @@ export function avisoDoCelular(chaves: ChavesDePagamentoNoCelular): string | nul
   return `No app do ${fora.join(' e do ')}: só valor e vencimento, sem botão (regra das lojas).`;
 }
 
-/** A cobrança fictícia da prévia: mensalidade do mês, R$ 150,00, que vence daqui a 5 dias. Nada dela vem de aluno. */
-export function cobrancaDeExemplo(hoje: string): CobrancaDoAluno {
-  const vence = new Date(`${hoje}T12:00:00Z`);
-  vence.setUTCDate(vence.getUTCDate() + 5);
+/** A cobrança fictícia da prévia: mensalidade de R$ 150,00 em aberto, que vence daqui a `dias` (negativo = já venceu). Nada dela vem de aluno. */
+export function cobrancaDeExemplo(hoje: string, dias = 5): CobrancaDoAluno {
+  const vencimento = somarDias(hoje, dias);
   return {
-    id: 'previa', competencia: `${hoje.slice(0, 7)}-01`, vencimento: vence.toISOString().slice(0, 10), valorCentavos: 15_000,
-    situacao: 'ABERTA', vencida: false, forma: null, pagoEm: null, tipo: 'MENSALIDADE',
+    id: 'previa', competencia: `${(dias < 0 ? vencimento : hoje).slice(0, 7)}-01`, vencimento, valorCentavos: 15_000,
+    situacao: 'ABERTA', vencida: dias < 0, forma: null, pagoEm: null, tipo: 'MENSALIDADE',
   };
 }
 

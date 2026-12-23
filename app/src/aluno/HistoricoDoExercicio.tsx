@@ -6,8 +6,8 @@ import { progressoAluno } from '../api/rotas';
 import type { AnteriorDoExercicio, ExercicioPlano, UltimaCarga } from '../api/tipos';
 import { exercicioEhDeMaquina, foiEmPlacas, textoDoPesoDaPlaca, textoDoRegistro } from '../dominio/cargaEmPlacas';
 import { dataCurta, dataParaTela, SEM_DADO } from '../dominio/formatos';
-import { linhasDosRecordes } from '../dominio/historicoDoExercicio';
-import { avisoDoGrafico, linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
+import { gruposDeRecordes, linhasDosRecordes } from '../dominio/historicoDoExercicio';
+import { avisoDoGrafico, linhasDaTabela, pontosDoGrafico, progressoDaPosicao, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
 import { montagensDoAparelho } from '../dominio/aparelho';
 import { kgParaTela, lerCargaExtra, textoDaCarga, textoDaCargaExtra } from '../dominio/unidadeDeCarga';
@@ -19,6 +19,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
+import { ChipsDeUmaOpcao } from '../ui/ChipsDeFiltro';
 import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
@@ -91,7 +92,7 @@ function ConteudoDoHistorico(p: DadosDoHistorico) {
  * próximo exercício (`ExercicioAluno`), sem folha.
  */
 export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDoHistorico) {
-  const { cores } = useTema();
+  const { cores, preferencias } = useTema();
   const unidade = useUnidadeDeCarga();
   const { pacote } = useAluno();
   const { retornoHabilitado } = useSessao();
@@ -136,14 +137,19 @@ export function RecentesDoHistorico({ exercicio: e, ultimaVez, ultima }: DadosDo
         <View style={estilos.secao}>
           <Texto variante="rotulo" cor={cores.texto}>Recordes</Texto>
           <Texto variante="pequeno">Séries sem técnica, feitas antes de {dataParaTela(recordes.ate)}.</Texto>
-          <View style={[estilos.tabela, { borderColor: cores.borda, backgroundColor: cores.superficie }]}>
-            {linhasDosRecordes(recordes.exercicios[exercicioId], unidade).map((l, i) => (
-              <View key={l.rotulo} style={[estilos.linha, i > 0 && estilos.linhaDeDados, { borderColor: cores.borda }]}>
-                <Texto variante="suave" style={estilos.flex}>{l.rotulo}</Texto>
-                <Texto numerico style={estilos.forte}>{l.valor}</Texto>
+          {gruposDeRecordes(recordes.exercicios, exercicioId, preferencias.aparelhos).map((g) => (
+            <View key={g.chave} style={estilos.secao}>
+              {g.titulo ? <Texto numerico variante="pequeno">{g.titulo}</Texto> : null}
+              <View style={[estilos.tabela, { borderColor: cores.borda, backgroundColor: cores.superficie }]}>
+                {linhasDosRecordes(g.melhores, unidade).map((l, i) => (
+                  <View key={l.rotulo} style={[estilos.linha, i > 0 && estilos.linhaDeDados, { borderColor: cores.borda }]}>
+                    <Texto variante="suave" style={estilos.flex}>{l.rotulo}</Texto>
+                    <Texto numerico style={estilos.forte}>{l.valor}</Texto>
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
+            </View>
+          ))}
         </View>
       ) : null}
     </>
@@ -176,15 +182,18 @@ function PorData({ exercicioId, nome }: { exercicioId: string; nome: string }) {
   const colData = { width: larguraDaData(fatorTexto), flexShrink: 0 } as const;
   const { dados, erro, carregando, recarregar } = useCarregar(`historico:${exercicioId}`, () => progressoAluno(exercicioId));
   const [todas, setTodas] = useState(false);
+  const [posicao, setPosicao] = useState<string | null>(null);
   if (erro) return <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} />;
   if (carregando && !dados) return <Esqueleto texto="Carregando o histórico" cartoes={1} />;
   if (!dados) return null;
   if (!dados.length) return <Texto variante="suave">Nenhum registro deste exercício ainda.</Texto>;
-  const resumo = textoDoResumo(resumoDoProgresso(dados), unidade);
-  const pontos = pontosDoGrafico(dados);
+  const daPosicao = progressoDaPosicao(dados, posicao);
+  const resumo = textoDoResumo(resumoDoProgresso(daPosicao.pontos), unidade);
+  const pontos = pontosDoGrafico(daPosicao.pontos);
   const aviso = avisoDoGrafico(pontos.length, preferencias.graficos, 'ALUNO');
   return (
     <>
+      {daPosicao.opcoes.length ? <ChipsDeUmaOpcao rotulo="Posição do seletor" opcoes={daPosicao.opcoes} valor={daPosicao.valor} aoMudar={setPosicao} /> : null}
       <Texto variante="suave" numerico>{resumo ?? 'Sem registros com carga.'}</Texto>
       {preferencias.graficos && pontos.length >= 2 ? (
         <GraficoLinha
@@ -201,7 +210,7 @@ function PorData({ exercicioId, nome }: { exercicioId: string; nome: string }) {
           <Texto variante="secao" style={estilos.colNumero}>Carga</Texto>
           <Texto variante="secao" style={estilos.colNumero}>Reps</Texto>
         </View>
-        {linhasDaTabela(dados, todas ? null : DATAS_RECENTES).map((x) => (
+        {linhasDaTabela(daPosicao.pontos, todas ? null : DATAS_RECENTES).map((x) => (
           <View key={x.data} style={[estilos.linha, estilos.linhaDeDados, { borderColor: cores.borda }]}>
             <Texto numerico style={[colData, estilos.forte]}>{dataParaTela(x.data)}</Texto>
             <Texto numerico style={[estilos.colNumero, estilos.forte]}>
@@ -211,8 +220,8 @@ function PorData({ exercicioId, nome }: { exercicioId: string; nome: string }) {
           </View>
         ))}
       </View>
-      {dados.length > DATAS_RECENTES ? (
-        <Botao rotulo={todas ? 'Mostrar menos' : `Ver todos os registros (${dados.length})`} tipo="fantasma" aoTocar={() => setTodas(!todas)} />
+      {daPosicao.pontos.length > DATAS_RECENTES ? (
+        <Botao rotulo={todas ? 'Mostrar menos' : `Ver todos os registros (${daPosicao.pontos.length})`} tipo="fantasma" aoTocar={() => setTodas(!todas)} />
       ) : null}
     </>
   );

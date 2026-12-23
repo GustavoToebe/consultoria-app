@@ -19,7 +19,8 @@ export function ChipDeTag({ tag, aoRemover, desabilitado, larguraMaxima = 180 }:
   tag: TagDeAluno; aoRemover?: () => void; desabilitado?: boolean; larguraMaxima?: number;
 }) {
   const { cores } = useTema();
-  const { texto: cor, fundo, borda } = aparenciaDoChip(tag.cor, cores.superficie);
+  // O removível mora dentro da caixa do campo; os outros, no cartão.
+  const { texto: cor, fundo, borda } = aparenciaDoChip(tag.cor, aoRemover ? cores.campo : cores.superficie);
   return (
     <View style={[estilos.pilula, aoRemover ? estilos.removivel : null, { backgroundColor: fundo, borderColor: borda ?? fundo, maxWidth: larguraMaxima }]}>
       <Texto numberOfLines={1} style={[aoRemover ? estilos.textoMaior : estilos.texto, { color: cor }]}>{tag.nome}</Texto>

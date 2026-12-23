@@ -82,7 +82,7 @@ export function SelecaoMultiplaSuspensa({ rotulo, opcoes, marcados, aoMudar, rot
         onPress={abrir}
         style={(estado) => [estilos.campo, { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo }, style]}>
         <View style={estilos.textos}>
-          <Texto variante="pequeno" numberOfLines={1}>{rotulo}</Texto>
+          <Texto variante="pequeno">{rotulo}</Texto>
           <View style={estilos.chips}>
             {chips.length === 0 ? <Texto style={estilos.valor} numberOfLines={1}>{rotuloDeTodos}</Texto> : null}
             {chips.map((c) => <Chip key={c} texto={c} />)}

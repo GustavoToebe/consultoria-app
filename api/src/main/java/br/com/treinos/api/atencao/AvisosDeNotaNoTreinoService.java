@@ -75,7 +75,8 @@ public class AvisosDeNotaNoTreinoService {
     /**
      * "Marcar todas como vistas": os avisos que a tela mostra. Um id que não é desta consultoria derruba o pedido inteiro com 404
      * (nada é marcado), para não vazar nem marcar parcial; com a trava "só os próprios alunos", um aviso de aluno de outro responsável
-     * também (mesmo 404, antes de qualquer escrita). Auditado: só a contagem, nunca texto, aluno nem ids.
+     * também (mesmo 404, antes de qualquer escrita). Nota que menciona dor no texto inteiro ({@link DorNaNota}) não é marcada e volta em
+     * {@code mantidasPorDor}, mesmo que a tela a tenha mandado. Auditado: só a contagem, nunca texto, aluno nem ids.
      */
     @Transactional
     public Marcadas marcarVistas(java.util.Collection<UUID> ids, UUID usuarioId) {
@@ -84,11 +85,14 @@ public class AvisosDeNotaNoTreinoService {
         if (alunos.size() != unicos.size() || !escopo.alcancaTodos(alunos)) {
             throw new NaoEncontradoException("Nota não encontrada.");
         }
-        int marcadas = avisos.marcarVistos(unicos, TenantContext.get(), usuarioId, agora());
+        List<UUID> comDor = avisos.textosDosAvisos(unicos).stream().filter(t -> DorNaNota.menciona(t.texto()))
+                .map(AvisoNotaNoTreinoRepository.TextoDoAviso::id).toList();
+        comDor.forEach(unicos::remove);
+        int marcadas = unicos.isEmpty() ? 0 : avisos.marcarVistos(unicos, TenantContext.get(), usuarioId, agora());
         if (marcadas > 0) {
             auditoria.registrarEvento("NOTAS_MARCADAS_VISTAS", "NOTA_NO_TREINO", null, "Marcou " + marcadas + " notas para ver como vistas.");
         }
-        return new Marcadas(marcadas);
+        return new Marcadas(marcadas, comDor);
     }
 
     private void exigir(UUID id) {
@@ -112,7 +116,8 @@ public class AvisosDeNotaNoTreinoService {
                 new HashSet<>(linhas.stream().map(AvisoNotaNoTreinoRepository.Linha::planoVersaoId).toList()));
         return new Avisos(linhas.stream().map(l -> new Aviso(l.id(), l.alunoId(), l.alunoNome(),
                 nomeDoExercicio(porVersao.get(l.planoVersaoId()), l.exercicioUid(), l.exercicioId()), l.exercicioUid(), l.sessaoUid(),
-                l.data(), l.criadoEm(), l.vistoEm(), l.vistoPorNome(), comTexto ? trecho(l.texto()) : null)).toList());
+                l.data(), l.criadoEm(), l.vistoEm(), l.vistoPorNome(), comTexto ? trecho(l.texto()) : null,
+                comTexto ? DorNaNota.menciona(l.texto()) : null)).toList());
     }
 
     /** Uma linha só, até {@value #TRECHO} caracteres, cortada no último espaço (ou no limite, sem partir emoji), com "…" se cortou. */

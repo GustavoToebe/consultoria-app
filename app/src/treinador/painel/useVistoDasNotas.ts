@@ -1,67 +1,77 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 
-import { desfazerNotaVista, marcarNotasVistas, marcarNotaVista } from '../../api/avisosDeNota';
+import { desfazerNotaVista, marcarNotasVistas, marcarNotaVista, type AvisoDeNotaNoTreino } from '../../api/avisosDeNota';
 import { useAviso } from '../../ui/Aviso';
 import { textoDoErro } from '../../ui/erros';
 
-/** O texto do aviso rápido depois de marcar (o "Desfazer" vem junto). */
-export const textoDeMarcadas = (n: number) => (n === 1 ? 'Nota marcada como vista.' : `${n} notas marcadas como vistas.`);
+/** O texto do aviso rápido depois de marcar (o "Desfazer" vem junto); `deDor`: as que o servidor manteve por falar em dor. */
+export function textoDeMarcadas(n: number, deDor = 0): string {
+  const marcadas = n === 0 ? 'Nenhuma nota marcada.' : n === 1 ? 'Nota marcada como vista.' : `${n} notas marcadas como vistas.`;
+  return deDor ? `${marcadas} ${deDor === 1 ? '1 de dor continua' : `${deDor} de dor continuam`} na lista.` : marcadas;
+}
 
 /**
- * "Marcar como vista" das notas para ver (vale para a equipe toda): a nota sai da lista na hora (`ocultas`, sem esperar o
- * servidor) e, se a API recusar, volta com o erro no aviso. Depois do sucesso o aviso rápido oferece "Desfazer" e o bloco recarrega
- * (`aoAtualizar`) para trazer o que a equipe marcou. Uma nota por chamada (as de um mesmo aluno e dia vão juntas); "marcar todas"
- * manda a lista de uma vez.
+ * O "visto" das notas para ver (vale para a equipe toda), para o cartão do Início e o modal: `avisos` já traz a mudança na hora, sem
+ * esperar o servidor (`pendentes`: o `vistoEm` que se espera de cada nota, até a lista recarregada concordar). Se a API recusar, vale
+ * de novo o que ela tem e o erro vai ao aviso. Depois de marcar, o aviso rápido oferece "Desfazer". Uma nota por chamada (as de um
+ * mesmo cartão vão juntas); "marcar todas" manda a lista de uma vez e o servidor deixa as de dor de fora.
  */
-export function useVistoDasNotas(aoAtualizar: () => void) {
+export function useVistoDasNotas(recebidos: readonly AvisoDeNotaNoTreino[] | null, aoAtualizar: () => void) {
   const { avisar } = useAviso();
-  const [ocultas, setOcultas] = useState<ReadonlySet<string>>(new Set());
+  const [pendentes, setPendentes] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const discorda = (a: AvisoDeNotaNoTreino) => pendentes.has(a.id) && !!pendentes.get(a.id) !== !!a.vistoEm;
 
-  const ocultar = useCallback((ids: readonly string[], sim: boolean) => setOcultas((antes) => {
-    const novo = new Set(antes);
-    for (const id of ids) {
-      if (sim) novo.add(id);
-      else novo.delete(id);
-    }
-    return novo;
-  }), []);
+  const esperar = (ids: readonly string[], vistoEm: string | null) => setPendentes((antes) => new Map([...antes, ...ids.map((id) => [id, vistoEm] as const)]));
+  const esquecer = (ids: readonly string[]) => setPendentes((antes) => new Map([...antes].filter(([id]) => !ids.includes(id))));
+  // Ajuste na renderização (não efeito): a lista já diz o mesmo, e dali em diante vale só ela (um colega pode devolver a nota).
+  const resolvidos = recebidos?.filter((a) => pendentes.has(a.id) && !discorda(a)).map((a) => a.id) ?? [];
+  if (resolvidos.length) esquecer(resolvidos);
 
-  const desfazer = useCallback(async (ids: readonly string[]) => {
+  /** Falhou: parte pode ter ido. A lista recarregada diz o que valeu. */
+  const recusar = (ids: readonly string[], e: unknown) => {
+    esquecer(ids);
+    avisar(textoDoErro(e), 'perigo');
+    aoAtualizar();
+  };
+
+  /** Volta para a lista: o "Desfazer" e o "Voltar para a lista" das já vistas. */
+  const devolver = async (ids: readonly string[]) => {
+    esperar(ids, null);
     try {
       await Promise.all(ids.map((id) => desfazerNotaVista(id)));
-      ocultar(ids, false);
+      avisar(ids.length === 1 ? 'A nota voltou para a lista.' : `${ids.length} notas voltaram para a lista.`);
       aoAtualizar();
     } catch (e) {
-      avisar(textoDoErro(e), 'perigo');
+      recusar(ids, e);
     }
-  }, [aoAtualizar, avisar, ocultar]);
+  };
 
-  const depoisDeMarcar = useCallback((ids: readonly string[], marcadas: number) => {
-    avisar(textoDeMarcadas(marcadas), 'neutro', { rotulo: 'Desfazer', aoTocar: () => void desfazer(ids) });
+  const avisarMarcadas = (ids: readonly string[], marcadas: number, deDor = 0) => {
+    avisar(textoDeMarcadas(marcadas, deDor), 'neutro', ids.length ? { rotulo: 'Desfazer', aoTocar: () => void devolver(ids) } : undefined);
     aoAtualizar();
-  }, [aoAtualizar, avisar, desfazer]);
+  };
 
-  const marcar = useCallback(async (ids: readonly string[]) => {
-    ocultar(ids, true);
+  const marcar = async (ids: readonly string[]) => {
+    esperar(ids, new Date().toISOString());
     try {
       await Promise.all(ids.map((id) => marcarNotaVista(id)));
-      depoisDeMarcar(ids, ids.length);
+      avisarMarcadas(ids, ids.length);
     } catch (e) {
-      ocultar(ids, false);
-      avisar(textoDoErro(e), 'perigo');
+      recusar(ids, e);
     }
-  }, [avisar, depoisDeMarcar, ocultar]);
+  };
 
-  const marcarTodas = useCallback(async (ids: readonly string[]) => {
-    ocultar(ids, true);
+  const marcarTodas = async (ids: readonly string[]) => {
+    esperar(ids, new Date().toISOString());
     try {
-      const { marcadas } = await marcarNotasVistas(ids);
-      depoisDeMarcar(ids, marcadas);
+      const { marcadas, mantidasPorDor } = await marcarNotasVistas(ids);
+      esquecer(mantidasPorDor);
+      avisarMarcadas(ids.filter((id) => !mantidasPorDor.includes(id)), marcadas, mantidasPorDor.length);
     } catch (e) {
-      ocultar(ids, false);
-      avisar(textoDoErro(e), 'perigo');
+      recusar(ids, e);
     }
-  }, [avisar, depoisDeMarcar, ocultar]);
+  };
 
-  return { ocultas, marcar, marcarTodas };
+  const avisos = recebidos?.map((a) => (discorda(a) ? { ...a, vistoEm: pendentes.get(a.id) ?? null, vistoPorNome: null } : a)) ?? null;
+  return { avisos, marcar, marcarTodas, devolver };
 }

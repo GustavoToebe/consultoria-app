@@ -79,7 +79,8 @@ class ContatoDosTermosTest {
     void notaInternaSaiDoTextoEFicaSoNaListaDaEquipeSemMexerNoTextoEmVolta() {
         String aviso = Termos.documentos("X").get(1).texto();
         assertThat(aviso).doesNotContain("REVISAR COM ADVOGADO", "base legal da transferência", "base legal e transferência")
-                .contains("não é enviado.\n\n## 6.")
+                .contains("não é enviado.\n\n**Assistente por inteligência artificial.**")
+                .contains("apagadas depois de 90 dias.\n\n## 6.")
                 .contains("feita com as\nmedidas de segurança descritas abaixo.\n\n## 7.");
         // Na ordem do texto: §5 (provedor de IA da importação assistida) e depois §6 (servidor no Canadá).
         assertThat(Termos.notasInternas()).containsExactly(

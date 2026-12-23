@@ -180,6 +180,45 @@ class CargaExtraNaExecucaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForMap("select montagem from execucao_serie where id = ?", id).get("montagem")).isNull();
     }
 
+    /**
+     * Perfil de resistência (passo 5): a série guarda a posição do seletor como estava no dia; progresso e recordes não misturam
+     * posições, e o nome da posição (texto do aluno) só sai para quem lê dado sensível.
+     */
+    @Test
+    void posicaoDoSeletorFicaNaSerieESeparaProgressoERecordes() throws Exception {
+        Instant agora = Instant.now();
+        Map<String, Object> naCinco = registro(UUID.randomUUID(), ws, "65", agora);
+        naCinco.put("data", hoje.minusDays(2).toString());
+        naCinco.put("montagem", comPosicao("p5", "5"));
+        // Renomeou a posição depois: o registro de antes não muda.
+        Map<String, Object> naTres = registro(UUID.randomUUID(), ws, "80", agora);
+        naTres.put("data", hoje.minusDays(1).toString());
+        naTres.put("montagem", comPosicao("p3", "Alongado"));
+        Map<String, Object> semNome = registro(UUID.randomUUID(), ws, "65", agora);
+        semNome.put("montagem", comPosicao("p5", " "));
+        assertThat(situacoes(enviar(naCinco, naTres, semNome))).containsExactly("ACEITO", "ACEITO", "RECUSADO");
+
+        JsonNode dias = api.get("/alunos/" + alunoId + "/execucoes", treinador, 200);
+        assertThat(dias.valueStream().map(d -> d.get("sessoes").get(0).get("exercicios").get(0).get("series").get(0)
+                .get("montagem").get("perfil").get("rotulo").asString())).containsExactly("Alongado", "5");
+
+        JsonNode progresso = api.get("/alunos/" + alunoId + "/progresso?exercicioId=" + exercicioId, treinador, 200);
+        assertThat(progresso.valueStream().map(p -> p.get("perfilId").asString())).containsExactly("p5", "p3");
+        assertThat(progresso.get(0).get("perfil").asString()).isEqualTo("Inclinado A · Perfil 5");
+
+        JsonNode recordes = api.get("/aluno/painel", aluno, 200).get("recordes").get("exercicios");
+        assertThat(recordes.get(exercicioId.toString())).isNull();
+        assertThat(recordes.get(exercicioId + "|p5").get("maiorCarga").decimalValue()).isEqualByComparingTo("65");
+        assertThat(recordes.get(exercicioId + "|p3").get("maiorCarga").decimalValue()).isEqualByComparingTo("80");
+        // 80 kg na posição 3 não é recorde sobre os 65 kg da posição 5: é o primeiro dia daquela posição.
+        assertThat(api.get("/recordes/semana", treinador, 200).get("total").asInt()).isZero();
+    }
+
+    private static Map<String, Object> comPosicao(String id, String rotulo) {
+        return Map.of("aparelhoId", "a1", "apelido", "Inclinado A", "ajustes", List.of(), "esquerdo", List.of(), "direito", List.of(),
+                "perfil", Map.of("id", id, "rotulo", rotulo));
+    }
+
     // ---- Apoio ----
 
     private void assertExtra(UUID id, String baseValor, String baseUnidade, String extraValor, String extraUnidade) {

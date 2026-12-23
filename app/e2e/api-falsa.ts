@@ -6,6 +6,7 @@ import type {
   UltimaCarga, UsuarioResumo,
 } from '../src/api/tipos';
 import { NOVIDADES_FICTICIAS } from '../src/novidades/ficticias';
+import { vigiarConfirmacoes } from './confirmacaoPorCima';
 
 /**
  * API falsa dos testes de tela (`page.route` em `/api/**`, a mesma origem da web servida). As respostas vão por
@@ -78,6 +79,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
   /** Exceções não tratadas na página (tela branca costuma ser isto). */
   const errosDaPagina: string[] = [];
   page.on('pageerror', (erro) => errosDaPagina.push(erro.stack ?? erro.message));
+  await vigiarConfirmacoes(page);
   const mapa: RespostasApi = {
     'GET /actuator/health': { corpo: { status: 'UP' } },
     'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: false } },

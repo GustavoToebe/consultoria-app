@@ -86,7 +86,7 @@ test('configurar o Pix pela primeira vez: erros na tela sem chamar a API, o corp
   }
   await page.getByLabel('Chave Pix', { exact: true }).fill('treinador@');
   await page.getByLabel('Nome do recebedor').fill('Treino Exemplo');
-  await page.getByLabel('Cidade').fill('Cascavel');
+  await page.getByLabel('Cidade', { exact: true }).fill('Cascavel');
   await expect(page.getByText(/8 de 15 caracteres/)).toBeVisible();
   await expect(page.getByText(/14 de 25 caracteres/)).toBeVisible();
   await salvarFormas(page).click();
@@ -108,7 +108,7 @@ test('configurar o Pix pela primeira vez: erros na tela sem chamar a API, o corp
   await page.screenshot({ path: `${CAPTURAS}/pix-salvo-1280.png`, fullPage: true });
 
   // Mudar só a cidade: o corpo vai sem a chave (o servidor mantém a gravada) e com a versão nova.
-  await page.getByLabel('Cidade').fill('Toledo');
+  await page.getByLabel('Cidade', { exact: true }).fill('Toledo');
   await salvarFormas(page).click();
   await expect(page.getByText('Alterações salvas.').first()).toBeVisible();
   await expect.poll(() => corposDasFormas(estado).length).toBe(2);
@@ -179,7 +179,7 @@ test('erros do servidor: cada campo do Pix com a mensagem dele, campo que a tela
     { field: 'pixConfig.nomeRecebedor', message: 'Use só letras no nome do recebedor.' },
     { field: 'pixConfig.cidade', message: 'Use só letras na cidade.' },
   ];
-  await page.getByLabel('Cidade').fill('Toledo');
+  await page.getByLabel('Cidade', { exact: true }).fill('Toledo');
   await salvarFormas(page).click();
   for (const m of ['Tipo de chave não aceito.', 'A chave não confere com o tipo.', 'Use só letras no nome do recebedor.', 'Use só letras na cidade.']) {
     await expect(page.getByText(m)).toBeVisible();
@@ -552,7 +552,7 @@ for (const { nome, preferencias } of TEMAS) for (const largura of [1280, 390]) {
     await page.screenshot({ path: `${CAPTURAS}/${nome}-recebimento-${largura}.png`, fullPage: true });
 
     await page.getByLabel('Nome do recebedor').fill('');
-    await page.getByLabel('Cidade').fill('');
+    await page.getByLabel('Cidade', { exact: true }).fill('');
     await salvarFormas(page).click();
     await expect(page.getByText('Informe a cidade.')).toBeVisible();
     await semRolagemHorizontal(page);

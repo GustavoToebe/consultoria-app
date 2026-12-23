@@ -85,10 +85,10 @@ const numeroDeColunas = async (page: Page) => colunasDosCartoes(await lerCartoes
 
 /**
  * As duas colunas entram quando a lista mede 640 px (`ui/ListaDeCompras`). Abaixo de 768 de janela a folha ocupa a largura
- * toda; o corpo tem 16 px de recuo e a faixa da barra dos dois lados (`both-edges`, 15 px cada na barra clássica) mais a
- * borda: a lista mede a janela − 64 (medido), então a troca é em 704 de janela.
+ * toda; o corpo tem 16 px de recuo e a faixa da barra dos dois lados (`both-edges`, 8 px cada na barra fina do
+ * `global.css`, 22/12; eram 15 na do sistema) mais a borda: a lista mede a janela − 50, então a troca é em 690 de janela.
  */
-const TROCA = 704;
+const TROCA = 690;
 const CASOS: { largura: number; altura?: number; grupos?: number }[] = [
   ...[TROCA - 2, TROCA + 2, 950, 1280, 1366, 1920, 2560, 3440].map((largura) => ({ largura })),
   { largura: 950, altura: 900, grupos: 4 },
