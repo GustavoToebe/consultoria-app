@@ -269,10 +269,8 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
         ctx.etapas().add(etapa);
         ObjectNode o = Dados.objeto();
         o.put("ok", true).put("observacao", "Alterado só no rascunho; o treinador publica.");
-        ArrayNode erros = o.putArray("errosDeValidacao");
-        r.erros().forEach(e -> erros.add(Dados.neutro(e)));
-        ArrayNode avisos = o.putArray("avisosDeValidacao");
-        r.avisos().forEach(e -> avisos.add(Dados.neutro(e)));
+        Dados.problemas(o, "errosDeValidacao", r.erros());
+        Dados.problemas(o, "avisosDeValidacao", r.avisos());
         return o;
     }
 }

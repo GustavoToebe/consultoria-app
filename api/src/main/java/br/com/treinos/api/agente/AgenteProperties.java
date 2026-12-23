@@ -20,7 +20,8 @@ public class AgenteProperties {
     private String esforco = "high";
     /** Créditos mensais da franquia. shortcut: valor único da configuração, no passo 5 vem dos direitos da Central por consultoria. */
     private long franquiaMensalPadrao;
-    private int rodadasDeFerramentasMaximas = 5;
+    /** 9 = achar o aluno, achar o plano, o resumo e um dia por rodada num treino de 6 dias; é teto, não gasto. */
+    private int rodadasDeFerramentasMaximas = 9;
     private int maxTokensPorRodada = 1536;
     // Preços em US$ por 1 milhão de tokens: Haiku 5.5 em 21/12/2026 (tabela de modelos da Anthropic); revisar quando mudar de modelo.
     private BigDecimal precoEntradaUsdPorMilhao = new BigDecimal("0.10");

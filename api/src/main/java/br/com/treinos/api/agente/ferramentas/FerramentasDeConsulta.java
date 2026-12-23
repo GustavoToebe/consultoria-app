@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -71,14 +72,28 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
                         {"type":"object","properties":{"alunoId":{"type":"string"}},"required":["alunoId"]}""",
                         () -> AcessoAtual.pode("ALUNO_LER"), this::contextoDoAluno),
                 new FerramentaDoAgente("ler_plano_treino",
-                        "Lê o RASCUNHO de um plano de treino do aluno: sessões, exercícios e séries com os uids para editar.",
+                        "Lê o RASCUNHO de um plano de treino do aluno: sessões, exercícios e séries com os uids para editar. Plano pequeno "
+                                + "vem inteiro; plano grande vem em resumo (sessões e exercícios, com o número de séries), e as séries se "
+                                + "leem pedindo a sessão (sessaoUid) ou o exercício (exercicioUid). Várias partes podem ser pedidas na mesma "
+                                + "rodada. Campo ausente é vazio ou falso.",
                         """
-                        {"type":"object","properties":{"alunoId":{"type":"string"},"planoId":{"type":"string"}},"required":["alunoId","planoId"]}""",
+                        {"type":"object","properties":{"alunoId":{"type":"string"},"planoId":{"type":"string"},\
+                        "sessaoUid":{"type":"string","description":"Só esta sessão, completa."},\
+                        "exercicioUid":{"type":"string","description":"Só este exercício, completo."},\
+                        "pagina":{"type":"integer","minimum":1,"description":"Quando a resposta disser que há páginas."}},\
+                        "required":["alunoId","planoId"]}""",
                         () -> AcessoAtual.pode("TREINO_LER") && AcessoAtual.pode("ALUNO_LER"), this::lerTreino),
                 new FerramentaDoAgente("ler_plano_dieta",
-                        "Lê o RASCUNHO de um plano de dieta do aluno: refeições, opções e itens (com quantidade e macros) e seus uids.",
+                        "Lê o RASCUNHO de um plano de dieta do aluno: refeições, opções e itens (com quantidade e macros) e seus uids. Plano "
+                                + "pequeno vem inteiro; plano grande vem em resumo (refeições e opções, com o número de itens), e os itens "
+                                + "se leem pedindo a refeição (refeicaoUid) ou a opção (opcaoUid). Várias partes podem ser pedidas na mesma "
+                                + "rodada. Campo ausente é vazio ou falso.",
                         """
-                        {"type":"object","properties":{"alunoId":{"type":"string"},"planoId":{"type":"string"}},"required":["alunoId","planoId"]}""",
+                        {"type":"object","properties":{"alunoId":{"type":"string"},"planoId":{"type":"string"},\
+                        "refeicaoUid":{"type":"string","description":"Só esta refeição, completa."},\
+                        "opcaoUid":{"type":"string","description":"Só esta opção, completa."},\
+                        "pagina":{"type":"integer","minimum":1,"description":"Quando a resposta disser que há páginas."}},\
+                        "required":["alunoId","planoId"]}""",
                         () -> AcessoAtual.pode("DIETA_LER") && AcessoAtual.pode("ALUNO_LER"), this::lerDieta),
                 new FerramentaDoAgente("buscar_exercicios_biblioteca",
                         "Busca exercícios ativos da biblioteca da consultoria pelo nome (até 15). Devolve id, nome, grupo muscular e modalidade.",
@@ -129,7 +144,20 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
             ArrayNode ds = r.putArray("planosDeDieta");
             dietas.listar(alunoId).forEach(p -> plano(ds, p));
         }
+        caber(r);
         return r;
+    }
+
+    /** Aluno com muito histórico: as listas vêm do mais novo para o mais velho e perdem o fim até o resultado caber. */
+    private static void caber(ObjectNode r) {
+        for (int manter = 40; manter > 0 && r.toString().length() > CatalogoDeFerramentas.RESULTADO_MAXIMO_CARACTERES; manter--) {
+            for (String campo : List.of("pastas", "planosDeTreino", "planosDeDieta")) {
+                if (r.get(campo) instanceof ArrayNode lista) {
+                    while (lista.size() > manter) lista.remove(lista.size() - 1);
+                }
+            }
+            r.put("orientacao", "Só os mais recentes de cada lista; o resto está na ficha do aluno.");
+        }
     }
 
     private static void plano(ArrayNode lista, PlanoResumo p) {
@@ -144,24 +172,29 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         ObjectNode raiz = (ObjectNode) json.valueToTree(d.rascunho());
         ObjectNode r = Dados.objeto();
         r.put("titulo", Dados.neutro(d.plano().titulo())).put("versao", d.plano().versao());
-        ArrayNode sessoes = r.putArray("sessoes");
-        for (ArrayNode lista : ArvoreDoPlano.listasDeSessoes(raiz)) {
-            for (JsonNode s : lista) {
-                ObjectNode so = sessoes.addObject();
-                copiar(s, so, "uid", "nome", "diaSemana");
-                ArrayNode exs = so.putArray("exercicios");
-                for (JsonNode e : s.path("exercicios")) {
-                    ObjectNode eo = exs.addObject();
-                    copiar(e, eo, "uid", "exercicioId", "nome", "modalidade");
-                    ArrayNode ss = eo.putArray("series");
-                    for (JsonNode se : e.path("series")) {
-                        ObjectNode so2 = ss.addObject();
-                        copiar(se, so2, "uid", "tipo", "repsMin", "repsMax", "amrap", "descansoSegundos");
-                    }
-                }
+        List<ObjectNode> sessoes = new ArrayList<>();
+        for (JsonNode s : raiz.path("sessoes")) sessoes.add(sessao(s));
+        int semana = 0;
+        for (JsonNode w : raiz.path("semanas")) {
+            semana++;
+            for (JsonNode s : w.path("sessoes")) sessoes.add(sessao(s).put("semana", semana));
+        }
+        return LeituraDoPlano.responder(LeituraDoPlano.TREINO, r, sessoes, entrada);
+    }
+
+    private static ObjectNode sessao(JsonNode s) {
+        ObjectNode so = Dados.objeto();
+        copiar(s, so, "uid", "nome", "diaSemana");
+        ArrayNode exs = so.putArray("exercicios");
+        for (JsonNode e : s.path("exercicios")) {
+            ObjectNode eo = exs.addObject();
+            copiar(e, eo, "uid", "exercicioId", "nome", "modalidade");
+            ArrayNode ss = eo.putArray("series");
+            for (JsonNode se : e.path("series")) {
+                copiar(se, ss.addObject(), "uid", "tipo", "repsMin", "repsMax", "amrap", "descansoSegundos");
             }
         }
-        return r;
+        return semListasVazias(so);
     }
 
     private JsonNode lerDieta(JsonNode entrada, ContextoDoAgente ctx) {
@@ -170,24 +203,41 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         ObjectNode raiz = (ObjectNode) json.valueToTree(d.rascunho());
         ObjectNode r = Dados.objeto();
         r.put("titulo", Dados.neutro(d.plano().titulo())).put("versao", d.plano().versao());
-        ArrayNode refs = r.putArray("refeicoes");
-        for (ArrayNode lista : ArvoreDoPlano.listasDeRefeicoes(raiz)) {
-            for (JsonNode ref : lista) {
-                ObjectNode ro = refs.addObject();
-                copiar(ref, ro, "uid", "nome", "horario");
-                ArrayNode ops = ro.putArray("opcoes");
-                for (JsonNode op : ref.path("opcoes")) {
-                    ObjectNode oo = ops.addObject();
-                    copiar(op, oo, "uid", "rotulo");
-                    ArrayNode its = oo.putArray("itens");
-                    for (JsonNode it : op.path("itens")) {
-                        copiar(it, its.addObject(), "uid", "alimentoId", "nome", "quantidade", "unidade", "kcal", "proteina",
-                                "carboidrato", "gordura", "manual");
-                    }
-                }
+        List<ObjectNode> refeicoes = new ArrayList<>();
+        for (JsonNode ref : raiz.path("refeicoes")) refeicoes.add(refeicao(ref));
+        int n = 0;
+        for (JsonNode v : raiz.path("variacoes")) {
+            n++;
+            String rotulo = v.path("rotulo").asText("");
+            String variacao = rotulo.isBlank() ? "Variação " + n : Dados.neutro(rotulo);
+            for (JsonNode ref : v.path("refeicoes")) refeicoes.add(refeicao(ref).put("variacao", variacao));
+        }
+        return LeituraDoPlano.responder(LeituraDoPlano.DIETA, r, refeicoes, entrada);
+    }
+
+    private static ObjectNode refeicao(JsonNode ref) {
+        ObjectNode ro = Dados.objeto();
+        copiar(ref, ro, "uid", "nome", "horario");
+        ArrayNode ops = ro.putArray("opcoes");
+        for (JsonNode op : ref.path("opcoes")) {
+            ObjectNode oo = ops.addObject();
+            copiar(op, oo, "uid", "rotulo");
+            ArrayNode its = oo.putArray("itens");
+            for (JsonNode it : op.path("itens")) {
+                copiar(it, its.addObject(), "uid", "alimentoId", "nome", "quantidade", "unidade", "kcal", "proteina",
+                        "carboidrato", "gordura", "manual");
             }
         }
-        return r;
+        return semListasVazias(ro);
+    }
+
+    /** Lista vazia fica de fora do resultado, como os campos vazios. */
+    private static ObjectNode semListasVazias(ObjectNode no) {
+        no.properties().removeIf(c -> c.getValue() instanceof ArrayNode a && a.isEmpty());
+        no.properties().forEach(c -> {
+            if (c.getValue() instanceof ArrayNode a) a.forEach(filho -> semListasVazias((ObjectNode) filho));
+        });
+        return no;
     }
 
     private JsonNode buscarExercicios(JsonNode entrada, ContextoDoAgente ctx) {
@@ -214,11 +264,11 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         return r;
     }
 
-    /** Copia só os campos listados; textos livres passam por {@link Dados#neutro}. */
+    /** Copia só os campos listados (vazio e falso ficam de fora); textos livres passam por {@link Dados#neutro}. */
     private static void copiar(JsonNode de, ObjectNode para, String... campos) {
         for (String c : campos) {
             JsonNode v = de.get(c);
-            if (v == null || v.isNull()) continue;
+            if (v == null || v.isNull() || (v.isString() && v.asText().isBlank()) || (v.isBoolean() && !v.asBoolean())) continue;
             if (v.isString()) para.put(c, Dados.neutro(v.asText()));
             else para.set(c, v);
         }

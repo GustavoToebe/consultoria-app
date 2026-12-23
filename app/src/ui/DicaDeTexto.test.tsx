@@ -53,4 +53,15 @@ describe('DicaDeTexto', () => {
     const comQuebra = montar({ texto: 'Ordem:\n1. Ler.' });
     expect(botao(comQuebra).props['aria-haspopup']).toBe('dialog');
   });
+
+  it('o desenho do meio fica entre o título e o texto, só no popover', () => {
+    const { Text } = require('react-native') as typeof import('react-native');
+    const textos = (raiz: ReactTestRenderer) => balao(raiz).findAll((n) => n.type === ('Text' as never)).map((n) => n.children.join(''));
+    const comBarra = montar({ titulo: 'Créditos', desenhoDoMeio: <Text>barra</Text> });
+    Renderer.act(() => botao(comBarra).props.onPress());
+    expect(textos(comBarra)).toEqual(['Créditos', 'barra', CURTO]);
+    const dica = montar({ desenhoDoMeio: <Text>barra</Text> });
+    Renderer.act(() => botao(dica).props.onPress());
+    expect(textos(dica)).toEqual([CURTO]);
+  });
 });
