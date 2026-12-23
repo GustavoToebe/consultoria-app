@@ -8,10 +8,13 @@
  * (`textoDoItem`). O guia em PDF é estático e a mantém.
  */
 export const FRASE_DO_CICLO = 'Sexo diferente de Feminino desliga o acompanhamento do ciclo.';
+/** O lembrete diário só existe com o acompanhamento: sai junto com a frase de cima quando o módulo está desligado. */
+export const FRASE_DO_LEMBRETE_DIARIO = 'Se você usa o acompanhamento do ciclo, o mesmo cartão tem o "Lembrete diário de registro", que vem desligado: ligado, às 20h de Brasília, se você ainda não registrou o dia, chega "Lembrete: registre seu dia no app". O aviso não diz o que você registra.';
 
 /** Texto de um item do guia para a tela: sem a frase do ciclo quando o módulo está desligado. */
 export function textoDoItem(texto: string, cicloHabilitado: boolean): string {
-  return cicloHabilitado ? texto : texto.replace(` ${FRASE_DO_CICLO}`, '').replace(FRASE_DO_CICLO, '').trim();
+  return cicloHabilitado ? texto
+    : [FRASE_DO_CICLO, FRASE_DO_LEMBRETE_DIARIO].reduce((t, frase) => t.replace(` ${frase}`, '').replace(frase, ''), texto).trim();
 }
 
 /** Id da seção "Cardio e HIIT", alvo do "Saiba mais" do ⓘ do protocolo no editor do treino. */
@@ -736,6 +739,7 @@ const ALUNO: Guia = {
         { titulo: 'Uso das suas fotos', texto: 'Em Conta, na seção Privacidade, o interruptor "Uso das suas fotos" liga ou desliga a autorização para a consultoria usar suas fotos de evolução em comparações para divulgação, por exemplo no Instagram. Você desliga quando quiser. Sem internet ele some. A comparação no Histórico continua disponível; quem gera a imagem é o treinador, e só com a autorização ligada.' },
         { titulo: 'Meus exames', texto: 'Em Conta, **Meus exames** guarda os seus exames de sangue: toque em **Novo exame**, informe a data da coleta e anexe o laudo (PDF ou foto, até 10 MB cada arquivo) ou digite os valores como estão impressos. Você corrige o que enviou até o seu treinador conferir; depois de conferido, só ele altera. Precisa de internet e nada fica guardado no aparelho.\n\nO **Histórico por marcador** mostra cada valor ao longo das datas. O app só organiza o que o laudo traz: não interpreta os valores nem recomenda nada. Converse com o profissional de saúde. Quem vê os seus exames é só você e a equipe que cuida de você.' },
         { titulo: 'Convidar um amigo', texto: 'Em Conta, a seção "Convidar um amigo" mostra o seu link de inscrição, para você copiar ("Copiar link") ou compartilhar ("Compartilhar", quando o seu aparelho ou navegador oferece). Quem se inscrever por ele cai na lista de interessados do seu treinador, que vê que foi você quem indicou. Você não vê quem se inscreveu, e não há prêmio nem desconto por indicar. O link é só seu: mande-o a quem você quiser convidar. A seção precisa de internet e só aparece quando o seu treinador tem um formulário de inscrição aberto.' },
+        { titulo: 'Avisos no celular', texto: `Só no app do celular. Em Conta › Aparência e preferências, no cartão Avisos no celular, ligue "Avisar no celular quando um compromisso mudar". O aviso não mostra horário nem nome. ${FRASE_DO_LEMBRETE_DIARIO}` },
         { titulo: 'Tema e texto', texto: 'Em Conta › Aparência e preferências: claro, claro areia, escuro ou do sistema; tamanho do texto, contraste, bordas reforçadas, modo daltônico (cores distinguíveis e letra e forma nos tipos de série), animações e vibração.' },
         { titulo: 'Entrar com o código do e-mail', texto: 'Na tela de entrar, digite o e-mail e toque para receber o código: um código de 6 dígitos chega no e-mail, vale por 10 minutos e só serve uma vez; digite-o e o app abre, sem senha. Se o código não chegar, toque em "Pedir outro código" (há uma espera curta entre os pedidos) ou confira se o e-mail é o que o treinador cadastrou. Quem criou uma senha pode tocar em "Entrar com senha" e usá-la.\n\nO código só vale com o envio de e-mails ligado; se a tela de entrar mostrar só o campo de senha, é com a senha que você entra.' },
         { titulo: 'Senha', texto: 'Em Conta, na seção Conta, **Trocar senha** abre uma folha lateral com Senha atual e Nova senha (precisa de internet). Trocar a senha encerra as outras sessões.\n\nSe você entra só pelo código do e-mail, ainda não tem senha: no lugar de "Trocar senha" aparece **Criar senha**. A folha envia um código de 6 dígitos para o seu e-mail para confirmar que é você; digite o código, escolha a senha e confirme. Criar a senha encerra as outras sessões, e depois você pode entrar pelo código ou pela senha.' },

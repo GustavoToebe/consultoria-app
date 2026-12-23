@@ -8,6 +8,7 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.Sexo;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.web.Fuso;
@@ -35,15 +36,17 @@ public class CicloMenstrualService {
     private final CicloRegistroRepository registros;
     private final CicloDiaRepository dias;
     private final ConsultoriaRepository consultorias;
+    private final UsuarioRepository usuarios;
     private final Auditoria auditoria;
     private final JsonMapper json;
 
     public CicloMenstrualService(AlunoRepository alunos, CicloRegistroRepository registros, CicloDiaRepository dias,
-                                 ConsultoriaRepository consultorias, Auditoria auditoria, JsonMapper json) {
+                                 ConsultoriaRepository consultorias, UsuarioRepository usuarios, Auditoria auditoria, JsonMapper json) {
         this.alunos = alunos;
         this.registros = registros;
         this.dias = dias;
         this.consultorias = consultorias;
+        this.usuarios = usuarios;
         this.auditoria = auditoria;
         this.json = json;
     }
@@ -269,11 +272,15 @@ public class CicloMenstrualService {
         return alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
     }
 
-    private static boolean desligar(Aluno aluno) {
+    private boolean desligar(Aluno aluno) {
         if (aluno.getCicloAtivadoEm() == null) {
             return false;
         }
         aluno.desligarCiclo();
+        // O opt-in do lembrete diário sai junto: ligar o acompanhamento de novo não traz o aviso de volta sozinho.
+        if (aluno.getUsuarioId() != null) {
+            usuarios.findById(aluno.getUsuarioId()).ifPresent(u -> u.alterarPushLembreteDiario(false));
+        }
         return true;
     }
 

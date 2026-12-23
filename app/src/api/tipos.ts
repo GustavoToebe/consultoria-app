@@ -2528,6 +2528,8 @@ export interface FatoDeAtencao {
 }
 /** `GET|PUT /eu/preferencias-de-push`: preferência da conta (C7). */
 export interface PreferenciasDePush { atencao: boolean }
+/** `GET|PUT /aluno/preferencias-de-push`: o lembrete diário da aluna (V214). `lembreteDisponivel` falso = não oferecer. */
+export interface PreferenciaDoLembrete { lembreteDiario: boolean; lembreteDisponivel: boolean }
 /** Etapa 2 (C8): a exceção do aluno numa regra; nula = vale a regra geral. */
 export interface ExcecaoDaRegra { ativa: boolean; limite: number | null; versao?: number | null }
 /** Etapa 2: `GET /alunos/{id}/regras-de-atencao` (`ATUALIZACAO_LER` + `ALUNO_SENSIVEL_LER`): as regras ligadas e a exceção do aluno. */

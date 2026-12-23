@@ -24,4 +24,4 @@ Exemplo de 28 dias, inícios em 01/01 e 29/01, menstruação até o dia 5: 03/01
 
 ## O que fica de fora
 
-Não há lembrete nem notificação da menstruação prevista. O treinador não registra data nem sintoma. Não há gráfico de sintomas nem relação automática entre sintoma e fase. Nada do ciclo fica no aparelho. O app não ajusta treino nem dieta por fase.
+Não há lembrete nem notificação da menstruação prevista (existe só o lembrete diário genérico de registro, opt-in: `docs/planos/lembrete-diario-do-ciclo.md`). O treinador não registra data nem sintoma. Não há gráfico de sintomas nem relação automática entre sintoma e fase. Nada do ciclo fica no aparelho. O app não ajusta treino nem dieta por fase.
