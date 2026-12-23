@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * Ajuda em formato de documentação (28/11): página inicial "Começar a usar" (tutorial, passeio, Primeiros passos e a
@@ -175,7 +176,8 @@ for (const [largura, comPerguntas] of [[1920, false], [2560, true], [3440, true]
     await expect(page.locator('[id^="ajuda-topico-"]').last()).toBeInViewport();
     await nestaPaginaCabeNaJanela(page);
     // A rolagem até o tópico é animada (sem movimento reduzido) e parte do topo da página (ao abrir, a tela não rola
-    // sozinha): a posição é conferida quando a animação termina, não no meio dela.
+    // sozinha): a posição é conferida quando a animação termina (fim da página), não no meio dela.
+    await esperarAssentar(page, 'css:[id^="ajuda-topico-"]');
     const topoDe = (alvo: ReturnType<Page['locator']>) => alvo.evaluate((el) => el.getBoundingClientRect().top);
     await expect.poll(() => topoDe(indice(page))).toBeLessThan(40);
     expect(await topoDe(indice(page))).toBeGreaterThanOrEqual(0);

@@ -113,9 +113,11 @@ function Item({ item, ativo, papel, aoTocar }: { item: ItemDeSecao; ativo: boole
  * Web, com `fixo`: a altura máxima do cartão, da posição dele agora até 16 px acima da base da janela (o `sticky` sozinho
  * só vale grudado; com a página no topo o cabeçalho empurra o cartão para baixo e a base passava da janela). Relida a cada
  * quadro de rolagem (de qualquer rolagem, na captura) e ao mudar a janela; só muda o estado quando o valor muda. Fora da
- * web ou sem `fixo`, `undefined`. Também nas colunas laterais da Ajuda (`ajuda/NavegacaoDaAjuda.useColunaLateral`).
+ * web ou sem `fixo`, `undefined`. Também nas colunas laterais da Ajuda (`ajuda/NavegacaoDaAjuda.useColunaLateral`), que passam
+ * `alturaDaLinha`: o cartão da altura da janela para também no fim da linha dele; mais alto que o resto dela, no fim da página
+ * o `sticky` o puxava para cima e o topo saía da janela.
  */
-export function useTetoNaJanela(fixo: number | undefined, ref: RefObject<View | null>): number | undefined {
+export function useTetoNaJanela(fixo: number | undefined, ref: RefObject<View | null>, alturaDaLinha?: number): number | undefined {
   const { height } = useWindowDimensions();
   const web = Platform.OS === 'web' && typeof window !== 'undefined';
   const [teto, setTeto] = useState<number | null>(null);
@@ -127,7 +129,8 @@ export function useTetoNaJanela(fixo: number | undefined, ref: RefObject<View | 
       const no: unknown = ref.current;
       if (!(no instanceof HTMLElement)) return;
       const cima = Math.max(fixo, no.getBoundingClientRect().top);
-      setTeto(Math.max(MINIMO_DO_CARTAO, Math.floor(window.innerHeight - cima - espaco(2))));
+      const fimDaLinha = alturaDaLinha && no.parentElement ? no.parentElement.getBoundingClientRect().top + alturaDaLinha : Infinity;
+      setTeto(Math.max(MINIMO_DO_CARTAO, Math.floor(Math.min(window.innerHeight - espaco(2), fimDaLinha) - cima)));
     };
     const pedir = () => { if (!quadro) quadro = requestAnimationFrame(medir); };
     window.addEventListener('scroll', pedir, { capture: true, passive: true });
@@ -138,7 +141,7 @@ export function useTetoNaJanela(fixo: number | undefined, ref: RefObject<View | 
       window.removeEventListener('resize', pedir);
       if (quadro) cancelAnimationFrame(quadro);
     };
-  }, [fixo, web, ref, height]);
+  }, [fixo, web, ref, height, alturaDaLinha]);
   if (fixo === undefined || !web) return undefined;
   return teto ?? Math.max(MINIMO_DO_CARTAO, height - fixo - espaco(2));
 }
