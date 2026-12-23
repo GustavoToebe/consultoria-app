@@ -8,6 +8,7 @@ import type {
 } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * Ficha › Acompanhamento › "Treinos concluídos" e o painel "Ver treino" (22/12): o cartão clicável com o comentário em destaque, o selo
@@ -102,6 +103,9 @@ async function abrir(page: Page, o: { largura?: number; altura?: number; tema?: 
     ...o.rotas,
   });
   await page.goto(`/treinador/alunos/${ID}?aba=acompanhamento`);
+  // A ficha em colunas só se arruma depois de medir: devolve com a lista parada, para medir e tocar no lugar certo.
+  await expect(page.getByRole('listitem').or(page.getByRole('button', { name: 'Tentar de novo' })).first()).toBeVisible();
+  await esperarAssentar(page, 'css:[data-testid="cartao"], [role="listitem"], li');
   return api;
 }
 
@@ -115,6 +119,8 @@ async function capturar(page: Page, nome: string) {
 const ver = (page: Page, treino: string) => page.getByRole('button', { name: `Ver treino: ${treino}`, exact: true });
 const linha = (page: Page, treino: string) => page.getByRole('listitem').filter({ has: ver(page, treino) });
 const caixa = async (l: Locator) => (await l.boundingBox())!;
+/** A folha abre e só então mede o que tem dentro. */
+const painelAssentado = (page: Page) => esperarAssentar(page, 'css:[role="dialog"], [role="dialog"] [role="button"]');
 const semRolagemHorizontal = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
 for (const [largura, tema] of [[390, 'CLARO'], [390, 'ESCURO'], [1280, 'CLARO'], [1280, 'ESCURO']] as const) {
@@ -193,6 +199,7 @@ for (const largura of [390, 1280]) {
     const anterior = painel.getByRole('button', { name: 'Treino anterior' });
     await expect(painel.getByText('1 de 4', { exact: true })).toBeVisible();
     await expect(anterior).toBeDisabled();
+    await painelAssentado(page);
     const lugar = await caixa(proximo);
     // Do fim de um treino, o próximo começa do topo.
     await painel.getByText('Mobilidade de ombros', { exact: true }).scrollIntoViewIfNeeded();
@@ -307,6 +314,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     // O último treino não tem comparação nem registro: o painel abre com a frase, e o rodapé cabe inteiro na tela.
     await ver(page, 'Costas · ontem').click();
     const painel = page.getByRole('dialog');
+    await painelAssentado(page);
     const visto = await caixa(painel.getByRole('button', { name: 'Marcar Costas como visto' }));
     const p = await caixa(painel);
     expect(visto.x + visto.width).toBeLessThanOrEqual(p.x + p.width);
