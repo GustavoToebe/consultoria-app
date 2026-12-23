@@ -10,6 +10,7 @@ import {
   type AtrasoNaTela, type FaixaDeDias,
 } from '../../dominio/lembretesDeCobranca';
 import { alternarMomento, diasLembrados, type DiasDosLembretes } from '../../dominio/telaDosLembretes';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -32,6 +33,7 @@ const TITULO = 'Lembretes por e-mail';
 const ROTULO_PRINCIPAL = 'Mandar lembretes por e-mail';
 const MOTIVO_DESLIGADOS = 'Ligue os lembretes para escolher quando mandar.';
 const MOTIVO_SEM_PERMISSAO = 'Para mudar os lembretes, peça a quem administra o financeiro.';
+const MOTIVO_SEM_PERMISSAO_DO_AVISO = 'Para mudar este aviso, peça também a permissão Regras de atenção.';
 const MOTIVO_DIAS_DO_ATRASO = 'Confira os dias de atraso.';
 
 /**
@@ -44,7 +46,7 @@ const MOTIVO_DIAS_DO_ATRASO = 'Confira os dias de atraso.';
  * 3. "Quem recebe e por onde".
  * Salvar pelo rodapé fixo das telas da consultoria (`RodapeDeSalvar`), só com alteração; Cancelar volta ao salvo. Tudo num
  * `PUT`; o aviso de atraso só vai quando mudou aqui, porque é a mesma regra das Regras de atenção.
- * Ler com `FINANCEIRO_LER`, mudar com `FINANCEIRO_ALTERAR`. Nada é
+ * Ler com `FINANCEIRO_LER`, mudar com `FINANCEIRO_ALTERAR`; o aviso de atraso pede também `REGRA_ATENCAO_ALTERAR`. Nada é
  * enviado por esta tela. A mesma peça na tela Financeiro e em Configurações.
  */
 export function AbaLembretes({ podeAlterar }: { podeAlterar: boolean }) {
@@ -66,6 +68,7 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   aoRecarregar: () => void;
 }) {
   const { avisar } = useAviso();
+  const podeRegra = useSessao().pode('REGRA_ATENCAO_ALTERAR');
   const { cores } = useTema();
   const remetente = useRemetenteDoEmail();
   const area = useAreaDaTela();
@@ -168,6 +171,7 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
         {erroGeral}
       </Cartao>
       <CartoesDoAtraso tela={podeAlterar ? atraso : atrasoParaTela(dados)} aoMudar={mudarAtraso} podeAlterar={podeAlterar} motivo={podeAlterar ? undefined : MOTIVO_SEM_PERMISSAO}
+        semPermissaoDoAviso={podeAlterar && !podeRegra ? MOTIVO_SEM_PERMISSAO_DO_AVISO : undefined}
         erros={{
           atrasoAvisoDias: doAtraso.erros.atrasoAvisoDias ?? doServidor.atrasoAvisoDias ?? null,
           pausaAutomaticaDias: doAtraso.erros.pausaAutomaticaDias ?? doServidor.pausaAutomaticaDias ?? null,

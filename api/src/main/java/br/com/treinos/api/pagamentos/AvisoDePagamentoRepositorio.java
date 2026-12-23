@@ -116,7 +116,7 @@ class AvisoDePagamentoRepositorio {
      */
     void registrarContaDoLink(UUID consultoriaId, UUID referencia, String conta) {
         jdbc.update("insert into link_infinitepay (consultoria_id, referencia, conta) values (?, ?, ?) "
-                + "on conflict (consultoria_id, referencia, conta) do nothing", consultoriaId, referencia, conta);
+                + "on conflict (consultoria_id, referencia, conta) do update set criado_em = now()", consultoriaId, referencia, conta);
     }
 
     /** As contas que geraram links desta referência, da mais nova para a mais antiga. */

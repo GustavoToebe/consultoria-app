@@ -47,13 +47,13 @@ class ConclusaoDoAviso {
             "Pagamento online confirmado que não pôde ser aplicado sozinho; ficou para conferir.";
 
     /**
-     * O que a chamada ao provedor precisa: a credencial (nula se não há ou não decifra), o slug do link da cobrança e as demais
-     * contas que também geraram link desta referência (sem chave: a guardada é só a da conta atual).
+     * O que a chamada ao provedor precisa: a primeira credencial a consultar (nula se não há ou não decifra), as demais, o slug
+     * do link da cobrança e a conta desse link (o slug só vale nela). Só a conta atual leva chave: a guardada é a dela.
      */
-    record Preparo(CredencialDoProvedor credencial, String slugDoLink, List<CredencialDoProvedor> outras) {
+    record Preparo(CredencialDoProvedor credencial, String slugDoLink, List<CredencialDoProvedor> outras, String contaDoLink) {
 
         Preparo(CredencialDoProvedor credencial, String slugDoLink) {
-            this(credencial, slugDoLink, List.of());
+            this(credencial, slugDoLink, List.of(), credencial == null ? null : credencial.conta());
         }
 
         @Override
@@ -109,21 +109,26 @@ class ConclusaoDoAviso {
         if (credencial == null) {
             return new Preparo(null, slug);
         }
-        // As contas vêm do nosso banco (nunca do aviso): as que geraram link desta referência; sem registro, a atual.
+        // As contas vêm do nosso banco (nunca do aviso): as que geraram link desta referência, a mais nova primeiro.
         List<String> contas = referencia(aviso).map(id -> avisos.contasDoLink(aviso.consultoriaId(), id)).orElse(List.of());
-        List<CredencialDoProvedor> aConsultar = new ArrayList<>();
+        CredencialDoProvedor atual;
         try {
-            if (contas.isEmpty() || contas.contains(credencial.getConta())) {
-                String segredo = credencial.getSegredoCifrado() == null ? null
-                        : cifra.decifrar(aviso.consultoriaId(), credencial.getSegredoCifrado());
-                aConsultar.add(new CredencialDoProvedor(aviso.consultoriaId(), credencial.getConta(), segredo));
-            }
+            atual = new CredencialDoProvedor(aviso.consultoriaId(), credencial.getConta(), credencial.getSegredoCifrado() == null
+                    ? null : cifra.decifrar(aviso.consultoriaId(), credencial.getSegredoCifrado()));
         } catch (CifraIndisponivelException e) {
             return new Preparo(null, slug);
         }
-        contas.stream().filter(conta -> !conta.equals(credencial.getConta()))
-                .forEach(conta -> aConsultar.add(new CredencialDoProvedor(aviso.consultoriaId(), conta, null)));
-        return new Preparo(aConsultar.getFirst(), slug, aConsultar.subList(1, aConsultar.size()));
+        List<CredencialDoProvedor> aConsultar = new ArrayList<>(contas.stream().filter(conta -> !conta.equals(atual.conta()))
+                .map(conta -> new CredencialDoProvedor(aviso.consultoriaId(), conta, null)).toList());
+        // A conta atual entra sempre (renomear a InfiniteTag não perde a baixa do link antigo): primeiro se gerou link ou se não
+        // há registro; por último se os links são só de outras contas.
+        if (contas.isEmpty() || contas.contains(atual.conta())) {
+            aConsultar.addFirst(atual);
+        } else {
+            aConsultar.addLast(atual);
+        }
+        return new Preparo(aConsultar.getFirst(), slug, aConsultar.subList(1, aConsultar.size()),
+                contas.isEmpty() ? atual.conta() : contas.getFirst());
     }
 
     /**

@@ -200,6 +200,19 @@ for (const largura of [390, 1280]) {
   });
 }
 
+test('atraso: sem a permissão das Regras de atenção o aviso fica desabilitado com a explicação; a pausa segue editável', async ({ page }) => {
+  await fixarHoje(page);
+  await simularApi(page, {
+    ...(await sessaoComFinanceiro(page, ['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR'])),
+    ...rotasDoFinanceiro(estadoFinanceiro()),
+  });
+  await page.goto('/treinador/financeiro?aba=lembretes');
+  await expect(aviso(page)).toBeDisabled();
+  await expect(diasDoAviso(page)).toBeDisabled();
+  await expect(cartaoDoAviso(page).getByText('Para mudar este aviso, peça também a permissão Regras de atenção.')).toBeVisible();
+  await expect(pausa(page)).toBeEnabled();
+});
+
 test('atraso: desligar com um número inválido volta ao salvo; o 422 da API aparece no campo', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const estado = estadoFinanceiro({ lembretes: { ...LEMBRETES_PADRAO, versao: 0, pausaAutomaticaLigada: true, pausaAutomaticaDias: 12 } });

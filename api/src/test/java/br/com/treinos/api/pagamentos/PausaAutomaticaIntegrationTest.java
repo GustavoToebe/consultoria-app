@@ -1,6 +1,7 @@
 package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.auth.EnviadorDeEmail;
+import br.com.treinos.api.atencao.RegrasDeAtencaoService;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.EmailDeTeste;
@@ -95,6 +96,31 @@ class PausaAutomaticaIntegrationTest extends AbstractIntegrationTest {
         assertThat(desligada.get("pausaAutomaticaLigada").asBoolean()).isFalse();
         assertThat(resumos("LEMBRETES_DE_COBRANCA_CONFIGURADOS")).containsOnly("Configurou os lembretes de cobrança.");
         assertThat(api.get(ROTA, admin, 200).get("pausaAutomaticaLigada").asBoolean()).isFalse();
+    }
+
+    @Test
+    void mudarOAvisoDeAtrasoExigeAPermissaoDasRegrasDeAtencao() throws Exception {
+        JsonNode financeiro = membro(Set.of("FINANCEIRO_ALTERAR"));
+        api.put(ROTA, financeiro, config(true, 5, false, 10, null), 403);
+        // O resto do cartão segue só com o financeiro (o aviso vai igual ao gravado).
+        long versao = api.put(ROTA, financeiro, config(false, 3, true, 12, null), 200).get("versao").asLong();
+
+        JsonNode comRegras = membro(Set.of("FINANCEIRO_ALTERAR", "REGRA_ATENCAO_ALTERAR"));
+        assertThat(api.put(ROTA, comRegras, config(true, 5, true, 12, versao), 200).get("atrasoAvisoLigado").asBoolean()).isTrue();
+    }
+
+    @Test
+    void oAvisoDeAtrasoNaoPassaDoTetoDeRegras() throws Exception {
+        for (int i = 0; i < RegrasDeAtencaoService.TETO; i++) {
+            jdbc.update("insert into regra_de_atencao (id, consultoria_id, tipo, pergunta_id) values (gen_random_uuid(), ?, 'SIM', ?)",
+                    consultoriaId, "pergunta-" + i);
+        }
+
+        JsonNode erro = api.put(ROTA, admin, config(true, 3, false, 10, null), 422);
+        assertThat(erro.get("codigo").asString()).isEqualTo("REGRA_INVALIDA");
+        assertThat(erro.get("message").asString()).contains("50 regras");
+        assertThat(campos(erro)).containsExactly("atrasoAvisoDias");
+        assertThat(api.get(ROTA, admin, 200).get("atrasoAvisoLigado").asBoolean()).isFalse();
     }
 
     // ---- exceção por aluno ----

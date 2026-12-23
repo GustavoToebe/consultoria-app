@@ -1,9 +1,12 @@
 package br.com.treinos.api.atencao;
 
+import br.com.plataforma.comum.web.ApiError;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.NaoEncontradoException;
+import br.com.treinos.api.web.ValidacaoException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -59,7 +63,8 @@ public class PagamentoAtrasadoAtencao {
 
     /**
      * Grava o que o cartão pediu (o nulo mantém o atual), na mesma trava do salvar das Regras de atenção; desligado com os dias
-     * padrão e sem regra não cria nada. Devolve se algo mudou.
+     * padrão e sem regra não cria nada. Devolve se algo mudou. Mudar exige {@code REGRA_ATENCAO_ALTERAR} (403) e criar a regra
+     * respeita o teto da tela de Regras (422 {@code REGRA_INVALIDA}).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean definir(Boolean ligado, Integer dias) {
@@ -75,6 +80,7 @@ public class PagamentoAtrasadoAtencao {
         if (novoLigado == atual.ligado() && novosDias == atual.dias()) {
             return false;
         }
+        AcessoAtual.exigir("REGRA_ATENCAO_ALTERAR");
         BigDecimal limite = BigDecimal.valueOf(novosDias).setScale(1);
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
         Optional<RegraDeAtencao> existente = regras.findFirstByTipo(TipoDeRegra.PAGAMENTO_ATRASADO);
@@ -83,6 +89,12 @@ public class PagamentoAtrasadoAtencao {
             auditoria.registrarEvento("REGRA_ATENCAO_ALTERADA", "REGRA_ATENCAO", existente.get().getId(),
                     "Alterou uma regra de atenção.");
         } else {
+            if (regras.count() >= RegrasDeAtencaoService.TETO) {
+                String mensagem = "Você já tem " + RegrasDeAtencaoService.TETO
+                        + " regras de atenção, o máximo. Apague uma em Regras de atenção para criar este aviso.";
+                throw new ValidacaoException(mensagem, "REGRA_INVALIDA",
+                        List.of(new ApiError.FieldError("atrasoAvisoDias", mensagem)));
+            }
             RegraDeAtencao nova = regras.save(new RegraDeAtencao(TipoDeRegra.PAGAMENTO_ATRASADO, null, limite, novoLigado, agora));
             auditoria.registrarEvento("REGRA_ATENCAO_CRIADA", "REGRA_ATENCAO", nova.getId(), "Criou uma regra de atenção.");
         }
