@@ -23,16 +23,15 @@ const TOPO_DO_FIXO = espaco(2);
 /**
  * Coluna lateral da Ajuda (índice e perguntas frequentes; pedido de 11/12, sem faixa vazia): um cartão que ocupa a altura
  * disponível, da posição dele até 16 px acima da base da janela (`useTetoNaJanela`, relida ao rolar), e que nunca passa da
- * altura da coluna principal (`teto`): com a página mais baixa que a janela, termina junto com o centro. Na web ele gruda
+ * fim da coluna principal (`teto`): com a página mais baixa que a janela, ou rolada até o fim, termina junto com o centro. Na web ele gruda
  * ao rolar e só a lista rola por dentro, com a barra fina do `global.css` (`data-rolagem-fina`: sem setas, nas cores do
  * tema). A barra respeita "Barras de rolagem escuras" (a mesma condição do `color-scheme` do `_layout`): no tema escuro com
  * a preferência desligada, ela fica clara.
  */
 export function useColunaLateral(ref: RefObject<View | null>, teto?: number): { coluna: ViewStyle; lista: ViewStyle; barra: object } {
   const { modo, preferencias } = useTema();
-  const naJanela = useTetoNaJanela(TOPO_DO_FIXO, ref);
-  if (Platform.OS !== 'web' || naJanela === undefined) return { coluna: {}, lista: {}, barra: {} };
-  const height = Math.min(naJanela, teto ? Math.max(teto, MINIMO_DO_FIXO) : Infinity);
+  const height = useTetoNaJanela(TOPO_DO_FIXO, ref, teto ? Math.max(teto, MINIMO_DO_FIXO) : undefined);
+  if (Platform.OS !== 'web' || height === undefined) return { coluna: {}, lista: {}, barra: {} };
   const clara = modo === 'ESCURO' && !preferencias.barrasEscuras;
   // `sticky` e `overflowY` não estão no tipo do React Native; o react-native-web os passa ao CSS (e o `dataSet` vira `data-*`).
   return {

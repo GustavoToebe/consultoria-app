@@ -97,8 +97,9 @@ function Item({ c, hoje }: { c: CompromissoDoAluno; hoje: string }) {
 
 const estilos = StyleSheet.create({
   lista: { gap: espaco(1) },
-  item: { gap: espaco(1.5), padding: espaco(1.5), borderRadius: RAIO, borderWidth: 1 },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
+  // A resposta fica ao lado do texto quando cabe (computador) e desce para a linha de baixo quando não (celular).
+  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5), padding: espaco(1.5), borderRadius: RAIO, borderWidth: 1 },
+  linha: { flexGrow: 1, flexShrink: 1, flexBasis: 240, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
   textos: { flex: 1, gap: espaco(0.5) },
   tabular: { fontVariant: ['tabular-nums'] },
   apagado: { opacity: 0.7 },

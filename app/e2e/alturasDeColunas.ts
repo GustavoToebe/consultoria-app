@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { maiorVazioNosCartoes } from './sem-faixa-vazia/vazio-nos-cartoes';
 
@@ -58,3 +58,19 @@ export async function conferirAlturasDeColunas(page: Page, o: { prefixo: string;
 
 /** Maior vazio dentro dos cartões das peças `<prefixo>-*` (a medida e o limite moram em `sem-faixa-vazia/vazio-nos-cartoes.ts`). */
 export const maiorVazioDentroDosCartoes = (page: Page, prefixo: string) => maiorVazioNosCartoes(page, `[data-testid^="${prefixo}-"] [data-testid="cartao"]`);
+
+/**
+ * `ListaComIcones` em colunas (22/12): os itens ficam juntos à esquerda, com `vao` fixo e até 420 px cada, todos da mesma
+ * largura; numa lista estreita (ou de uma coluna) eles a enchem, e a linha incompleta segue as colunas da de cima.
+ */
+export async function conferirItensJuntos(lista: Locator, vao: number) {
+  const { x, width } = (await lista.boundingBox())!;
+  const itens: { x: number; y: number; width: number }[] = await lista.getByRole('listitem').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+  const linhas = [...Map.groupBy(itens, (c) => Math.round(c.y)).values()];
+  const colunas = Math.max(...linhas.map((l) => l.length));
+  const celula = colunas === 1 ? width : Math.min(420, (width - vao * (colunas - 1)) / colunas);
+  for (const linha of linhas) for (const [i, c] of linha.entries()) {
+    expect(Math.abs(c.width - celula), `largura do item ${i + 1} da linha`).toBeLessThan(2);
+    expect(Math.abs(c.x - (x + i * (celula + vao))), `borda esquerda do item ${i + 1} da linha`).toBeLessThan(2);
+  }
+}
