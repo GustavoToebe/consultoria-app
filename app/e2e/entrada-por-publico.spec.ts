@@ -63,6 +63,8 @@ for (const largura of [390, 768, 1280, 1920]) {
         await page.goto(e.caminho);
         const titulo = page.getByRole('heading', { level: 1, name: e.titulo });
         await expect(titulo).toBeVisible();
+        // A camada da abertura (index.html) tem a mesma marca e sai logo depois de a tela aparecer.
+        await expect(page.locator('#abertura')).toHaveCount(0);
         await expect(page).toHaveURL(new RegExp(`${e.caminho}$`));
         await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
         await expect(page.getByText(e.subtitulo, { exact: true })).toBeVisible();
@@ -343,6 +345,8 @@ test('já logado, a entrada do outro público abre a área da conta sem formulá
 });
 
 test('aba do navegador, manifesto PWA e símbolo vetorial do Overtraining nas entradas', async ({ page, request }) => {
+  // Fora do Natal e do Ano Novo, que trocam o ícone da aba (`natal-e-ano-novo.spec.ts`).
+  await page.clock.setFixedTime(new Date('2027-01-05T12:00:00-03:00'));
   await simularApi(page);
   await page.goto('/aluno/entrar');
 
