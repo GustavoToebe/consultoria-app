@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<title>Overtraining</title>
+<rect width="512" height="512" rx="112.6" fill="#0A0A0A"/>
+<rect x="86" y="246" width="340" height="62" rx="16" fill="#F2050B"/>
+<rect x="86" y="332" width="340" height="62" rx="16" fill="#F2050B"/>
+<rect x="86" y="418" width="340" height="62" rx="16" fill="#F2050B"/>
+<path d="M256 48L352 226Q256 244 160 226Z" fill="#EDBE4C"/>
+<path d="M221 113L305 139L330 185L190 170Z" fill="#F2050B"/>
+<circle cx="256" cy="44" r="28" fill="#FFFFFF"/>
+</svg>
