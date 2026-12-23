@@ -174,7 +174,10 @@ class ArquiteturaTest {
             // V222: inserções idempotentes das Automações ("on conflict do nothing") e a limpeza da anonimização; consultoria_id explícito
             "br.com.treinos.api.automacoes.AutomacoesRepositorio",
             "br.com.treinos.api.whatsapp.WhatsAppRepositorio",
-            "br.com.treinos.api.whatsapp.VerificacaoDasConexoes");
+            "br.com.treinos.api.whatsapp.VerificacaoDasConexoes",
+            // Domínio de e-mail: o endereço verificado (lido também pelo job, com a consultoria explícita) e o "já é de outra
+            // consultoria", que só devolve sim ou não.
+            "br.com.treinos.api.dominioemail.DominioDeEmailRepositorio");
 
     /**
      * Entidades sem {@code @TenantId}: {@code Consultoria} é a raiz do isolamento; {@code Usuario}

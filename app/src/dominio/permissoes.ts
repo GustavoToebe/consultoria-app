@@ -126,6 +126,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho.startsWith('/treinador/planejamento')) return tem('MODELO_LER');
   // A tela da marca fica no menu da conta e só o perfil Administrador (acesso total) abre.
   if(caminho==='/treinador/marca') return administrador;
+  // Domínio de e-mail próprio: a mesma regra de quem grava a marca (administrador com MARCA_ALTERAR).
+  if(caminho==='/treinador/marca/dominio-de-email') return administrador&&tem('MARCA_ALTERAR');
   // Documentos (PDF): a mesma regra de quem grava a marca (administrador com MARCA_ALTERAR); o plano sem PDF a tela confere.
   if(caminho==='/treinador/documentos') return administrador&&tem('MARCA_ALTERAR');
   // O editor dos PDFs (fora da busca: só se chega pela galeria) segue a mesma regra; caminho exato, outra subrota falha fechado.

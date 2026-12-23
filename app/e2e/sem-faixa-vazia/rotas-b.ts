@@ -222,6 +222,12 @@ export const ROTAS_B: RotaDoPainel[] = [
 
   { arquivo: 'treinador/vitrine', nome: 'Vitrine', caminho: '/treinador/vitrine', api: ROTAS_VITRINE, eu: { lojaHabilitada: true, marketplaceHabilitado: true }, pronta: 'Item fictício 01' },
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
+  { arquivo: 'treinador/marca/dominio-de-email', nome: 'Domínio de e-mail · sem domínio', caminho: '/treinador/marca/dominio-de-email', eu: { emailDominioProprioHabilitado: true },
+    api: { 'GET /consultoria/dominio-de-email': { corpo: { configurado: false, registros: [] } } }, pronta: 'Seu domínio' },
+  { arquivo: 'treinador/marca/dominio-de-email', nome: 'Domínio de e-mail · registros', caminho: '/treinador/marca/dominio-de-email', eu: { emailDominioProprioHabilitado: true },
+    api: { 'GET /consultoria/dominio-de-email': { corpo: { configurado: true, dominio: 'envio.marcaficticia.com.br', endereco: 'contato', situacao: 'PENDENTE', verificacaoPedidaEm: null, versao: 0,
+      registros: [{ finalidade: 'SPF', tipo: 'MX', nome: 'send.envio', valor: 'feedback-smtp.exemplo.invalid', prioridade: 10, verificado: false },
+        { finalidade: 'DKIM', tipo: 'TXT', nome: 'resend._domainkey.envio', valor: 'p=CHAVEPUBLICAFICTICIA', prioridade: null, verificado: false }] } } }, pronta: 'Registros DNS' },
   { arquivo: 'treinador/equipe', nome: 'Equipe · Membros', caminho: '/treinador/equipe?aba=membros', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Pessoa fictícia 02' },
   { arquivo: 'treinador/equipe', nome: 'Equipe · Perfis', caminho: '/treinador/equipe?aba=perfis', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Estagiário' },
   // Página do perfil de acesso (11/12): editar, criar e editar com seções abertas (a matriz alinhada na largura toda).

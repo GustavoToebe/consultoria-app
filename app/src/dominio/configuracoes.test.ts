@@ -21,8 +21,8 @@ const com = (codigos: string[], resto: Partial<ContextoDeConfiguracoes> = {}): C
   pode: (c) => pode(codigos, c), administrador: false, pagamentosHabilitados: false, chaves: {}, ...resto,
 });
 const ids = (cartoes: readonly { id: string }[]) => cartoes.map((c) => c.id);
-/** O catálogo sem os cartões de chave própria que TUDO não liga (Regras de atenção, Assistente de IA): as listas completas não os trazem. */
-const SEM_REGRAS = CARTOES_DE_CONFIGURACAO.filter((c) => !['regras-de-atencao', 'assistente-de-ia'].includes(c.id));
+/** O catálogo sem os cartões de chave própria que TUDO não liga (Regras de atenção, Assistente de IA, Domínio de e-mail): as listas completas não os trazem. */
+const SEM_REGRAS = CARTOES_DE_CONFIGURACAO.filter((c) => !['regras-de-atencao', 'assistente-de-ia', 'dominio-de-email'].includes(c.id));
 const PESSOAIS = ['meus-dados', 'seguranca', 'ajustes', 'termos', 'ajuda'];
 
 describe('catálogo das configurações', () => {

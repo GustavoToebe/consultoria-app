@@ -1,6 +1,7 @@
 package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.auth.EnviadorDeEmail;
+import br.com.treinos.api.dominioemail.RemetenteProprio;
 import br.com.treinos.api.pagamentos.LembretesRepositorio.Candidata;
 import br.com.treinos.api.pagamentos.LembretesRepositorio.Novo;
 import br.com.treinos.api.pagamentos.LembretesRepositorio.Reservado;
@@ -179,7 +180,7 @@ public class LembretesDeCobranca {
             return Fim.CANCELADO;
         }
         try {
-            enviador.enviar(mensagem(pronto));
+            RemetenteProprio.enviar(enviador, mensagem(pronto));
         } catch (RuntimeException e) {
             return falhou(lembrete, dono, e);
         }

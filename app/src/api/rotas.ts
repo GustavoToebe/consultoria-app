@@ -116,6 +116,7 @@ import type {
   SituacaoDoAlunoRequest,
 } from "./agendaTipos";
 import type {
+  DominioDeEmail,
   Atualizacao,
   AtualizacaoDaLista,
   OrdemDasAtualizacoes,
@@ -1621,6 +1622,23 @@ export const resumoDaAgenda = (filtro: FiltroResumo) => {
 
 export const consultoria = () =>
   requisicao<ConsultoriaResponse>("/consultoria");
+
+/** Domínio de e-mail próprio (`MARCA_ALTERAR`); 503 `DOMINIO_DE_EMAIL_INDISPONIVEL` com a chave desligada. */
+export const dominioDeEmail = () =>
+  requisicao<DominioDeEmail>("/consultoria/dominio-de-email", { semCache: true });
+
+/** Cadastra (sem `versao`) ou troca só o endereço antes do @ (com a `versao` lida). */
+export const salvarDominioDeEmail = (corpo: { dominio: string; endereco: string; versao?: number | null }) =>
+  requisicao<DominioDeEmail>("/consultoria/dominio-de-email", { metodo: "PUT", corpo });
+
+export const verificarDominioDeEmail = () =>
+  requisicao<DominioDeEmail>("/consultoria/dominio-de-email/verificar", { metodo: "POST" });
+
+export const removerDominioDeEmail = (versao?: number | null) =>
+  requisicao<void>(
+    `/consultoria/dominio-de-email${versao === null || versao === undefined ? "" : `?versao=${seg(versao)}`}`,
+    { metodo: "DELETE" },
+  );
 
 export const alterarMarca = (dados: {
   nome: string;
