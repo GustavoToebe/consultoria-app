@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Atualizacao } from '../src/api/tipos';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 import { ANTERIOR, ATUAL, ID, LISTA, rotasDaRevisao, SO_COM_PONTOS, SO_PONTOS } from './pontos-de-atencao-falsos';
+import { resposta as regrasFalsas } from './regras-de-atencao-falsas';
 
 /**
  * Pontos de atenção (`docs/planos/regras-de-atencao.md`, R4, R9, C5, e `docs/planos/atualizacoes-pontos-de-atencao.md`): os pontos
@@ -167,6 +168,23 @@ for (const largura of [390, 1280, 1920]) {
       expect(errosDaPagina).toEqual([]);
     });
   }
+}
+
+for (const largura of [390, 1280, 1920]) {
+  test(`revisão: "Ajustar regra" abre a tela já no cartão da regra daquele ponto (${largura}px)`, async ({ page }) => {
+    const { errosDaPagina } = await preparar(page, largura, {
+      extra: { ...rotasDaRevisao(ATUAL), 'GET /regras-de-atencao': { corpo: regrasFalsas() } },
+    });
+    await page.goto(`/treinador/atualizacoes/${ID}`);
+    // O último ponto é o do peso, cujo cartão fica abaixo da dobra no celular e no notebook.
+    await page.getByTestId('ponto-de-atencao').nth(5).getByRole('link', { name: 'Ajustar regra' }).click();
+    await expect(page).toHaveURL(/regras-de-atencao\?regra=PESO_MUDOU$/);
+    const cartao = page.getByTestId('regra-PESO_MUDOU');
+    await expect(cartao).toBeFocused();
+    await expect(cartao).toBeInViewport({ ratio: 0.9 });
+    await capturar(page, `ajustar-regra-${largura}`);
+    expect(errosDaPagina).toEqual([]);
+  });
 }
 
 test('revisão: o histórico falhou e os pontos de atenção continuam; sem pontos, o bloco não aparece', async ({ page }) => {
