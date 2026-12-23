@@ -104,6 +104,7 @@ export const API_DA_REVISAO: RespostasApi = {
   [`GET /alunos/${ALUNO_ID}/atualizacoes`]: { corpo: [ATUALIZACAO, ANTERIOR] },
   [`GET /atualizacoes/${ID_DA_REVISAO}/prescricao/treino`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('t1', TREINO, 'Treino de outubro') } },
   [`GET /atualizacoes/${ID_DA_REVISAO}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', DIETA, 'Dieta de outubro') } },
+  [`GET /atualizacoes/${ID_DA_REVISAO}/prescricao/mobilidade`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: null } },
   [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: PESOS },
   [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
   [`GET /alunos/${ALUNO_ID}/atualizacoes/evolucao`]: { corpo: EVOLUCAO },

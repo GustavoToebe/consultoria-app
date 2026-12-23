@@ -61,6 +61,8 @@ test('o relógio chega ao fim com hora do servidor e nova leitura do plano pago 
   await page.goto('/treinador/alunos');
   await expect(page.getByRole('button', { name: /^Teste grátis · 00:00:/ })).toBeVisible();
   await page.clock.fastForward(31_000);
+  // O `fastForward` às vezes não leva o `Date.now()` junto, e o `/eu` só é relido 10 s depois da última leitura: acerta a hora.
+  await page.clock.setSystemTime(new Date((await page.evaluate(() => Date.now())) + 31_000));
   await expect(page.getByRole('button', { name: 'Teste grátis terminou' })).toBeVisible();
   pago = true;
   await page.getByRole('button', { name: 'Teste grátis terminou' }).click();

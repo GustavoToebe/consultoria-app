@@ -7,7 +7,7 @@ Pedido do Gustavo em 22/12: reorganizar Comunidade › Mural no painel do treina
 | 1 | Tela do treinador (lista, filtros, ordem, cartões, avisos) | feito | typecheck, lint, jest 20005, e2e da área 521 |
 | 2 | API: filtros, ordem, `ate`/`desde`, `lidoEm`, medidas das fotos e redução (V261, número provisório) | feito | `MuralDaEquipeIntegrationTest` 11/11 |
 | 3 | Revisão independente e correções (limite de redução de foto, página máxima) | feito | 22/12 |
-| 5 | App do aluno: fotos com espaço reservado, carregar mais, data na fonte do texto, reações como na equipe | feito, sem commit (branch `mural-aluno-22-12`) | `e2e/comunidade-mural-aluno-22-12.spec.ts` |
+| 5 | App do aluno: fotos com espaço reservado, carregar mais, data na fonte do texto, reações como na equipe | feito (branch `mural-aluno-22-12`, `069cbb185` e `50b40b760`); PR pendente, depois do mural | `e2e/comunidade-mural-aluno-22-12.spec.ts`; 23/12, sobre o merge com o `lote-22-12` (sem commit): tsc, jest do recorte (225), API (16) e e2e de 6 specs (412, 50 pulados) |
 | 4 | PR depois do #495, renumerando a V261 acima da maior da `main` | pendente | — |
 
 ## O que ficou para trás

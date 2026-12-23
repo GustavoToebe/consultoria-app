@@ -114,7 +114,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     let ultima: UltimaCarga | null = doServidor && doServidor.data < data ? doServidor : null;
     for (const r of aluno.registros) {
       if ((exercicioId ? r.exercicioId === exercicioId : r.exercicioUid === uidLivre) && r.trabalho && r.carga != null && r.data < data) {
-        ultima = melhorUltimaCarga(ultima, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null });
+        ultima = melhorUltimaCarga(ultima, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, ...(r.montagem?.perfil && { perfilId: r.montagem.perfil.id }) });
       }
     }
     return ultima;
@@ -125,7 +125,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     let melhor: UltimaCarga | null = null;
     for (const r of aluno.registros) {
       if (r.exercicioUid === e.uid && r.data === data && r.trabalho && r.concluida && r.carga != null) {
-        melhor = melhorUltimaCarga(melhor, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null });
+        melhor = melhorUltimaCarga(melhor, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, ...(r.montagem?.perfil && { perfilId: r.montagem.perfil.id }) });
       }
     }
     return melhor;
@@ -165,7 +165,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     // Placas só com carga (placas × peso): sem carga o servidor recusaria as placas, e a série volta a ficar sem nada.
     const placas = d.carga != null && d.placas != null ? { placas: d.placas, pesoDaPlacaKg: d.pesoDaPlacaKg ?? null } : { placas: null, pesoDaPlacaKg: null };
     const novos = d.concluida
-      ? recordesDe(e, { serieUid, carga: d.carga, repeticoes: d.repeticoes, concluida: true, ...placas, cargaExtra: d.placas == null ? (d.cargaExtra ?? null) : null })[serieUid] ?? []
+      ? recordesDe(e, { serieUid, carga: d.carga, repeticoes: d.repeticoes, concluida: true, ...placas, cargaExtra: d.placas == null ? (d.cargaExtra ?? null) : null, montagem: d.montagem ?? null })[serieUid] ?? []
       : [];
     const serie = e.series.find((s) => s.uid === serieUid);
     // Descanso da série, ou o do grupo quando a marcação fecha uma volta (superset, circuito...); ver `descansoAoMarcar`.

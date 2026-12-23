@@ -1,76 +1,96 @@
 import { Bell, CheckCheck, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import type { ItemDoSino } from '../api/tipos';
-import { acaoDoToque, destinoValido, soNaoLidas } from '../dominio/notificacoes';
+import { agruparPorPeriodo, linhasDasNovidades, linhasDosAvisos, type LinhaDoSino } from '../dominio/notificacoes';
+import { useNovidades } from '../novidades/estadoDasNovidades';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, LARGURA_MENU_LATERAL } from '../tema/tokens';
+import { espaco } from '../tema/tokens';
 import { Abas } from '../ui/Abas';
 import { Botao } from '../ui/Botao';
+import { ChipsMultiplos } from '../ui/ChipsDeFiltro';
 import { Carregando, MensagemErro, Vazio } from '../ui/Estados';
 import { Texto } from '../ui/Texto';
-import { FolhaDoComunicado } from './FolhaDoComunicado';
+import { FolhaDaNovidade, FolhaDoComunicado } from './FolhaDoComunicado';
 import { ListaDoSino } from './ListaDoSino';
 import { useSino } from './sino';
-import type { useListaDoSino } from './useListaDoSino';
+import type { AbaDoSino, useListaDoSino } from './useListaDoSino';
 
-type Aba = 'todas' | 'nao-lidas';
+const SEM_INTERNET = 'Sem internet: marque quando a conexão voltar.';
 
 /**
- * O miolo do sino, igual no painel e no histórico do aluno: abas Todas e Não lidas com "Marcar todas como lidas" à direita, a
- * lista por dia e "Carregar mais antigas". Comunicado e novidade abrem a folha do texto; aviso vai ao destino (rota interna
- * validada) e conta como lido. `irPara` navega (o painel fecha antes).
+ * O miolo do sino, igual no painel e no histórico do aluno. O treinador tem duas abas: "Para você" (avisos e comunicados, o número
+ * do sino) e "Novidades" (as do app, que não entram nele); o aluno só tem os avisos, sem abas. Acima da lista, "Só não lidas" e
+ * "Marcar todas como lidas" (só a aba aberta). Tocar marca como lida e leva ao lugar; comunicado e novidade em destaque abrem o texto.
+ * `irPara` navega (o painel fecha antes); `aoFecharTudo` é o ✕ do texto aberto por cima do painel.
  */
-export function ConteudoDoSino({ lista, irPara }: { lista: ReturnType<typeof useListaDoSino>; irPara: (destino: string) => void }) {
+export function ConteudoDoSino({ lista, irPara, aoFecharTudo }: {
+  lista: ReturnType<typeof useListaDoSino>;
+  irPara: (destino: string) => void;
+  aoFecharTudo?: () => void;
+}) {
   const { usuario } = useSessao();
   const { cores } = useTema();
   const sino = useSino();
-  const [aba, setAba] = useState<Aba>('todas');
-  const [aberto, setAberto] = useState<ItemDoSino | null>(null);
-  const naoLidas = soNaoLidas(lista.itens);
-  const quantasNaoLidas = Math.max(sino.total, naoLidas.length);
-  const mostrados = aba === 'todas' ? lista.itens : naoLidas;
+  const novidades = useNovidades();
   const treinador = usuario?.papel === 'TREINADOR';
-  const estreito = useWindowDimensions().width < LARGURA_MENU_LATERAL;
+  const [aba, setAba] = useState<AbaDoSino>('para-voce');
+  const [soNaoLidas, setSoNaoLidas] = useState(false);
+  const [aberto, setAberto] = useState<{ abre: 'comunicado' | 'novidade'; id: string } | null>(null);
 
-  const tocar = (item: ItemDoSino) => {
-    const acao = acaoDoToque(item);
-    if (acao === 'folha') { setAberto(item); return; }
-    lista.marcar(item);
-    const destino = destinoValido(item.destino);
-    if (acao === 'destino' && destino) irPara(destino);
+  const dasNovidades = aba === 'novidades';
+  // Estado das novidades desconhecido: não dá para dizer o que falta ler, então o filtro não esconde nada.
+  const linhas = dasNovidades ? linhasDasNovidades(novidades.lista, novidades.estado?.vistas ?? null) : linhasDosAvisos(lista.avisos);
+  const filtrando = soNaoLidas && (!dasNovidades || !!novidades.estado);
+  const mostradas = filtrando ? linhas.filter((l) => !l.lida) : linhas;
+  const avisosPorLer = Math.max(sino.total, lista.avisos.filter((a) => !a.lida).length);
+  const porLer = dasNovidades ? novidades.naoVistas.length : avisosPorLer;
+
+  const tocar = (linha: LinhaDoSino) => {
+    lista.marcar(linha);
+    if (linha.abre === 'destino') { if (linha.destino) irPara(linha.destino); return; }
+    if (linha.abre) setAberto({ abre: linha.abre, id: linha.id });
   };
 
-  // Só com algo por ler: nada por ler é estado vazio, não ação bloqueada (o motivo visível empurrava as abas). Sem internet,
-  // desabilitado com o motivo.
-  const motivoDeMarcar = !sino.online ? 'Sem internet: marque quando a conexão voltar.' : undefined;
-  const marcarTodas = quantasNaoLidas === 0 ? null : (
-    <Botao rotulo="Marcar todas como lidas" tipo="fantasma" tamanho="pequeno" Icone={CheckCheck}
-      desabilitado={!!motivoDeMarcar} motivo={motivoDeMarcar} aoTocar={lista.marcarTodas} />
-  );
+  const barra = linhas.length || soNaoLidas || porLer ? (
+    <View style={estilos.barra}>
+      <ChipsMultiplos rotulo="Filtro das notificações" rotuloVisivel={false} opcoes={[{ valor: 'nao-lidas', rotulo: 'Só não lidas' }]}
+        marcados={soNaoLidas ? ['nao-lidas'] : []} aoMudar={(marcados) => setSoNaoLidas(marcados.length > 0)} />
+      {/* Só com algo por ler: nada por ler é estado, não ação bloqueada. */}
+      {porLer ? (
+        <Botao rotulo="Marcar todas como lidas" tipo="fantasma" tamanho="pequeno" Icone={CheckCheck}
+          desabilitado={!dasNovidades && !sino.online} motivo={SEM_INTERNET} aoTocar={() => lista.marcarTodas(aba)} />
+      ) : null}
+    </View>
+  ) : null;
 
   const corpo = (() => {
-    if (lista.situacao === 'sem-internet') {
+    if (!dasNovidades && lista.situacao === 'sem-internet') {
       return <Vazio Icone={WifiOff} titulo="Sem internet" texto="As notificações aparecem aqui quando a conexão voltar." />;
     }
-    if (lista.situacao === 'carregando') return <Carregando texto="Carregando notificações" />;
-    const erro = lista.situacao === 'erro'
+    if (!dasNovidades && lista.situacao === 'carregando') return <Carregando texto="Carregando notificações" />;
+    const erro = !dasNovidades && lista.situacao === 'erro'
       ? <MensagemErro texto="Não deu para carregar os avisos agora. Confira a conexão e tente de novo." erro={lista.erro} tentarDeNovo={lista.recarregar} />
       : null;
-    if (!mostrados.length) {
+    const temMais = !dasNovidades && lista.temMais;
+    // Filtrando, o que falta ler pode estar nas páginas que ainda não vieram: nesse caso não está tudo em dia.
+    const maisAdiante = filtrando && temMais && avisosPorLer > 0;
+    if (!mostradas.length && !maisAdiante) {
       if (erro) return erro;
-      return aba === 'nao-lidas'
-        ? <Vazio Icone={CheckCheck} titulo="Tudo lido" texto="Você está em dia: nenhuma notificação por ler." acao={{ rotulo: 'Ver todas', aoTocar: () => setAba('todas') }} />
-        : <Vazio Icone={Bell} titulo="Nenhuma notificação"
-            texto={treinador ? 'Avisos do sistema, comunicados e novidades do app aparecem aqui.' : 'Avisos do seu plano, dos compromissos e comunicados aparecem aqui.'} />;
+      if (!treinador && !filtrando) {
+        return <Vazio Icone={Bell} titulo="Nenhuma notificação" texto="Avisos do seu plano, dos compromissos e comunicados aparecem aqui." />;
+      }
+      return <Vazio Icone={CheckCheck} texto="Tudo em dia por aqui." acao={filtrando ? { rotulo: 'Ver todas', aoTocar: () => setSoNaoLidas(false) } : undefined} />;
     }
     return (
       <>
         {erro}
-        <ListaDoSino itens={mostrados} aoTocar={tocar} />
-        {lista.temMais ? (
+        {mostradas.length
+          ? <ListaDoSino grupos={agruparPorPeriodo(mostradas)} aoTocar={tocar} podeMarcar={dasNovidades ? !!novidades.estado : sino.online}
+              aoMarcar={lista.marcar} aoDesmarcar={lista.desmarcar} />
+          : <Texto variante="suave" style={estilos.explicacao}>As que faltam ler são mais antigas.</Texto>}
+        {temMais ? (
           <View style={estilos.mais}>
             <Botao rotulo="Carregar mais antigas" tipo="secundario" carregando={lista.carregandoMais} aoTocar={lista.carregarMais} />
             {lista.erroAoCarregarMais ? <Texto variante="pequeno" style={{ color: cores.perigo }}>Não deu para carregar mais. Tente de novo.</Texto> : null}
@@ -80,26 +100,27 @@ export function ConteudoDoSino({ lista, irPara }: { lista: ReturnType<typeof use
     );
   })();
 
+  const comunicado = aberto?.abre === 'comunicado' ? lista.avisos.find((i) => i.id === aberto.id) : undefined;
+  const voltar = () => setAberto(null);
   return (
     <View style={estilos.conteudo}>
-      {/* No celular o botão ao lado das abas cortava "Não lidas": desce para a própria linha, à direita. */}
-      <Abas<Aba> ativa={aba} aoMudar={setAba} depois={estreito ? undefined : marcarTodas}
-        abas={[{ valor: 'todas', rotulo: 'Todas' }, { valor: 'nao-lidas', rotulo: 'Não lidas', contagem: quantasNaoLidas || undefined }]}>
-        {estreito && marcarTodas ? <View style={estilos.linhaDoMarcar}>{marcarTodas}</View> : null}
-        {corpo}
-      </Abas>
-      {aberto ? (
-        <FolhaDoComunicado item={lista.itens.find((i) => i.id === aberto.id) ?? aberto} podeMarcar={sino.online}
-          aoFechar={() => setAberto(null)}
-          aoMarcar={() => { lista.marcar(aberto); setAberto(null); }}
-          aoAbrir={(destino) => { lista.marcar(aberto); setAberto(null); irPara(destino); }} />
-      ) : null}
+      {treinador ? (
+        <Abas<AbaDoSino> ativa={aba} aoMudar={setAba}
+          abas={[{ valor: 'para-voce', rotulo: 'Para você', contagem: avisosPorLer || undefined },
+            { valor: 'novidades', rotulo: 'Novidades', contagem: novidades.naoVistas.length || undefined }]}>
+          {barra}
+          {corpo}
+        </Abas>
+      ) : <>{barra}{corpo}</>}
+      {comunicado ? <FolhaDoComunicado item={comunicado} aoVoltar={voltar} aoFecharTudo={aoFecharTudo} aoAbrir={(destino) => { voltar(); irPara(destino); }} /> : null}
+      {aberto?.abre === 'novidade' ? <FolhaDaNovidade id={aberto.id} aoTrocar={(id) => setAberto({ abre: 'novidade', id })} aoVoltar={voltar} aoFecharTudo={aoFecharTudo} /> : null}
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
   conteudo: { gap: espaco(2) },
+  barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
+  explicacao: { textAlign: 'center' },
   mais: { alignItems: 'center', gap: espaco(1), paddingTop: espaco(1) },
-  linhaDoMarcar: { alignItems: 'flex-end' },
 });

@@ -8,10 +8,13 @@ menu e janela ao entrar). Comece copiando o `modelo.md`, que explica cada campo.
 - **Rascunho e publicado:** `status: rascunho` só aparece em desenvolvimento (`npm start`) e em build de prévia com
   `EXPO_PUBLIC_NOVIDADES_RASCUNHOS=1`. O build de produção nunca mostra rascunho. Novidade que vai para a `main` já sai
   com `status: publicado` (a `main` é a produção); rascunho fica só para o que ainda não vai subir.
-- **Destaque:** `destaque: true` põe a novidade na janela ao entrar no painel (uma por vez). As demais aparecem só na
-  página e no número do menu.
+- **Destaque:** `destaque: true` põe a novidade na janela ao entrar no painel (uma por vez). No sino ela tem
+  linha própria; as demais entram na linha "Novidades da semana", que abre a página naquele período.
+- **Público:** `publico: treinador` (o padrão), `aluno` ou `interno`. O painel mostra só as de `treinador`; `interno` fica só neste
+  arquivo (não entra no módulo gerado) e `aluno` espera a tela de novidades do aluno.
 - **Para quem:** `para: [FINANCEIRO_LER]` mostra só a quem tem a permissão (qualquer uma da lista); vazio = todos.
-- **Visto:** fica no servidor por usuário (`GET /novidades/estado`, `POST /novidades/vistas`, `POST /novidades/adiar`). O
+- **Visto:** fica no servidor por usuário (`GET /novidades/estado`, `POST /novidades/vistas`, `POST /novidades/nao-vistas`,
+  `POST /novidades/adiar`). O
   `id` é a chave do "já vi": não mude o `id` de novidade publicada.
 - **Vídeo:** link https. O YouTube toca dentro do app (sem cookie) e os capítulos pulam para o tempo; outro link abre fora.
 

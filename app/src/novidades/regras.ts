@@ -1,6 +1,6 @@
-import { dataParaTela } from '../dominio/formatos';
+import { dataParaTela, domingoDaSemana, segundaDaSemana } from '../dominio/formatos';
 import { semAcento } from '../dominio/telas';
-import type { Novidade, TipoDaNovidade } from './leitura';
+import { dataValida, type Novidade, type TipoDaNovidade } from './leitura';
 
 /**
  * Regras puras da área de Novidades do treinador (lista, contagem, janela ao entrar e busca). A tela só desenha; o
@@ -15,9 +15,12 @@ export function mostraRascunhos(ambiente: { nodeEnv?: string; previa?: string })
 /** O ambiente deste build: as variáveis são lidas pelo nome literal para o Babel embuti-las no export. */
 export const RASCUNHOS_NESTE_BUILD = mostraRascunhos({ nodeEnv: process.env.NODE_ENV, previa: process.env.EXPO_PUBLIC_NOVIDADES_RASCUNHOS });
 
-/** O que esta pessoa pode ver: publicadas (e rascunhos, se o build mostra) cujo `para` está vazio ou bate com alguma permissão. */
+/**
+ * O que esta pessoa da equipe pode ver: as de público `treinador`, publicadas (e rascunhos, se o build mostra), cujo `para` está vazio
+ * ou bate com alguma permissão.
+ */
 export function visiveisPara(novidades: readonly Novidade[], pode: (codigo: string) => boolean, rascunhos: boolean): Novidade[] {
-  return novidades.filter((n) => (n.status === 'publicado' || rascunhos) && (n.para.length === 0 || n.para.some(pode)));
+  return novidades.filter((n) => n.publico === 'treinador' && (n.status === 'publicado' || rascunhos) && (n.para.length === 0 || n.para.some(pode)));
 }
 
 /** Estado do servidor somado ao que a tela já marcou e ainda não voltou (otimista). `null` = desconhecido. */
@@ -74,9 +77,20 @@ export function dataComSemana(data: string): string {
   return `${data.slice(8, 10)}/${data.slice(5, 7)}, ${DIAS_DA_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]}`;
 }
 
-export interface FiltroDasNovidades { tipo: TipoDaNovidade | null; area: string | null; soNaoVistas: boolean }
-export const SEM_FILTRO: FiltroDasNovidades = { tipo: null, area: null, soNaoVistas: false };
-export const filtroAtivo = (f: FiltroDasNovidades): boolean => !!f.tipo || !!f.area || f.soNaoVistas;
+/** "14 a 20/12", ou "28/11 a 04/12" quando a semana vira o mês. `segunda`: a segunda-feira dela. */
+export function textoDaSemana(segunda: string): string {
+  const [, m1, d1] = segunda.split('-');
+  const [, m2, d2] = domingoDaSemana(segunda).split('-');
+  return m1 === m2 ? `${d1} a ${d2}/${m2}` : `${d1}/${m1} a ${d2}/${m2}`;
+}
+
+/** `?semana=AAAA-MM-DD` (a linha "Novidades da semana" do sino): a segunda-feira da semana, ou nulo se não é uma data. */
+export const semanaDoEndereco = (valor: unknown): string | null => (typeof valor === 'string' && dataValida(valor) ? segundaDaSemana(valor) : null);
+
+/** `semana`: a segunda-feira (AAAA-MM-DD) da semana escolhida; só vem do endereço. */
+export interface FiltroDasNovidades { tipo: TipoDaNovidade | null; area: string | null; semana: string | null; soNaoVistas: boolean }
+export const SEM_FILTRO: FiltroDasNovidades = { tipo: null, area: null, semana: null, soNaoVistas: false };
+export const filtroAtivo = (f: FiltroDasNovidades): boolean => !!f.tipo || !!f.area || !!f.semana || f.soNaoVistas;
 
 /**
  * Busca sem acento nem caixa no título, resumo, área e corpo; tipo e área exatos. `naoVistas` é a foto dos ids não vistos
@@ -89,6 +103,7 @@ export function filtrar(lista: readonly Novidade[], filtro: FiltroDasNovidades, 
   return lista.filter((n) => {
     if (filtro.tipo && n.tipo !== filtro.tipo) return false;
     if (filtro.area && n.area !== filtro.area) return false;
+    if (filtro.semana && segundaDaSemana(n.data) !== filtro.semana) return false;
     if (filtro.soNaoVistas && naoVistas && !naoVistas.has(n.id)) return false;
     if (!termos.length) return true;
     const texto = semAcento(`${n.titulo} ${n.resumo} ${n.area} ${n.corpo}`);
@@ -118,8 +133,9 @@ export function areasDoMes(lista: readonly Novidade[], mes: string): { area: str
   return [...porArea].map(([area, total]) => ({ area, total })).sort((x, y) => y.total - x.total || x.area.localeCompare(y.area, 'pt-BR'));
 }
 
-export function chipsDoFiltro(filtro: FiltroDasNovidades): { chave: 'tipo' | 'area' | 'soNaoVistas'; texto: string }[] {
+export function chipsDoFiltro(filtro: FiltroDasNovidades): { chave: 'tipo' | 'area' | 'semana' | 'soNaoVistas'; texto: string }[] {
   return [
+    ...(filtro.semana ? [{ chave: 'semana' as const, texto: `Semana: ${textoDaSemana(filtro.semana)}` }] : []),
     ...(filtro.tipo ? [{ chave: 'tipo' as const, texto: `Tipo: ${ROTULO_DO_TIPO[filtro.tipo]}` }] : []),
     ...(filtro.area ? [{ chave: 'area' as const, texto: `Área: ${filtro.area}` }] : []),
     ...(filtro.soNaoVistas ? [{ chave: 'soNaoVistas' as const, texto: 'Só não vistas' }] : []),
@@ -176,6 +192,15 @@ export function arranjoDasNovidades(largura: number): ArranjoDasNovidades {
   if (comTudo >= CARTAO_MINIMO) return { arranjo: 'completo', feed: comTudo, colunas: colunasDe(comTudo) };
   if (comFiltros >= CARTAO_MINIMO) return { arranjo: 'filtros', feed: comFiltros, colunas: colunasDe(comFiltros) };
   return { arranjo: 'estreito', feed: util, colunas: 1 };
+}
+
+/**
+ * A frase que abre o detalhe da novidade, sem repetir o que vem embaixo: corpo que já começa por um parágrafo se basta (nulo);
+ * corpo que começa pela lista (ou por título) leva só a primeira frase do resumo; sem corpo, o resumo inteiro.
+ */
+export function fraseDoDetalhe({ resumo, corpo }: Pick<Novidade, 'resumo' | 'corpo'>): string | null {
+  if (!corpo.trim()) return resumo;
+  return /^\s*([-*]|#{1,6})\s/.test(corpo) ? /^.*?[.!?](?=\s|$)/s.exec(resumo)?.[0] ?? resumo : null;
 }
 
 /** "08/12/2026 · Treino" (a linha de metadados do item). */

@@ -5,7 +5,7 @@ import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, 
 /**
  * Apoio dos e2e das Novidades (`novidades.spec.ts`, a página, e `novidades-janela.spec.ts`, a janela de entrada): as
  * novidades FICTÍCIAS do build do e2e (`EXPO_PUBLIC_NOVIDADES_FICTICIAS=1`, `src/novidades/ficticias.ts`) e o estado "já vi"
- * em memória, como o servidor: `GET /novidades/estado`, `POST /novidades/vistas {ids}` e `POST /novidades/adiar` devolvem o
+ * em memória, como o servidor: `GET /novidades/estado`, `POST /novidades/vistas {ids}`, `POST /novidades/nao-vistas {ids}` e `POST /novidades/adiar` devolvem o
  * estado atualizado.
  */
 export const COM_FINANCEIRO = [...PERMISSOES_TREINADOR, 'FINANCEIRO_LER', 'AGENDA_LER'];
@@ -28,6 +28,10 @@ export function servidorDasNovidades(inicial: { vistas?: string[]; adiadoHoje?: 
       for (const id of ids) estado.vistas.add(id);
       return responder(route);
     },
+    'POST /novidades/nao-vistas': (p: PedidoFalso, route: Route) => {
+      for (const id of (p.corpo as { ids: string[] }).ids) estado.vistas.delete(id);
+      return responder(route);
+    },
     'POST /novidades/adiar': (_p: PedidoFalso, route: Route) => {
       adiamentos += 1;
       estado.adiadoHoje = true;
@@ -46,9 +50,13 @@ export async function abrir(page: Page, largura: number, caminho: string, api: R
 
 export const janela = (page: Page) => page.getByRole('dialog', { name: 'O que há de novo' });
 
+/** Fechar a Folha volta a entrada dela no histórico (`history.go`, assíncrono): recarregar antes do `popstate` aborta a navegação. */
+export const historicoAssentou = (page: Page) => page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+
 /** Recarrega e espera o app ler o estado de novo e redesenhar a Ajuda: só então "a janela não abriu" quer dizer algo. */
 export async function recarregarSemJanela(page: Page, leituras: () => number) {
   const antes = leituras();
+  await historicoAssentou(page);
   await page.reload();
   await expect.poll(leituras).toBeGreaterThan(antes);
   await expect(page.getByRole('heading', { level: 1, name: 'Ajuda', exact: true })).toBeVisible();

@@ -1,5 +1,6 @@
 import {
-  dataSugeridaDaFoto, errosDaFotoAntiga, fotoAntigaPronta, POSICOES_DA_FOTO_ANTIGA, resumoDoEnvioDasFotosAntigas, rotuloDaPosicaoAntiga,
+  dataSugeridaDaFoto, errosDaFotoAntiga, fotoAntigaPronta, perguntaDeSairSemEnviar, POSICOES_DA_FOTO_ANTIGA, resumoDoEnvioDasFotosAntigas,
+  rotuloDaPosicaoAntiga,
 } from './fotosAntigas';
 
 const HOJE = '2026-12-21';
@@ -48,5 +49,14 @@ describe('resumoDoEnvioDasFotosAntigas', () => {
     expect(resumoDoEnvioDasFotosAntigas(1, 1)).toBe('1 foto enviada.');
     expect(resumoDoEnvioDasFotosAntigas(3, 3)).toBe('3 fotos enviadas.');
     expect(resumoDoEnvioDasFotosAntigas(2, 5)).toBe('2 de 5 fotos enviadas.');
+  });
+});
+
+describe('perguntaDeSairSemEnviar', () => {
+  it('conta as fotos escolhidas', () => {
+    expect(perguntaDeSairSemEnviar(4)).toEqual({
+      titulo: 'Sair sem enviar?', mensagem: 'As 4 fotos escolhidas ainda não foram enviadas.', continuar: 'Continuar', sair: 'Descartar fotos',
+    });
+    expect(perguntaDeSairSemEnviar(1)).toMatchObject({ mensagem: 'A foto escolhida ainda não foi enviada.', sair: 'Descartar foto' });
   });
 });

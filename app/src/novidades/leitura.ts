@@ -8,6 +8,7 @@
 
 export type TipoDaNovidade = 'novidade' | 'melhoria' | 'correcao';
 export type SituacaoDaNovidade = 'rascunho' | 'publicado';
+export type PublicoDaNovidade = 'treinador' | 'aluno' | 'interno';
 
 export interface Capitulo {
   /** Como foi escrito ("1:05"). */
@@ -23,11 +24,13 @@ export interface Novidade {
   titulo: string;
   tipo: TipoDaNovidade;
   destaque: boolean;
+  /** Quem recebe: `treinador` (o padrão), `aluno` (ainda sem tela) ou `interno` (só no `.md`: não entra no módulo gerado). */
+  publico: PublicoDaNovidade;
   area: string;
   /** Vazio = todos; senão quem tem ALGUMA destas permissões. */
   para: string[];
   status: SituacaoDaNovidade;
-  /** Rota interna ("Abrir no app"). */
+  /** Rota interna ("Ver no app"). */
   link: string | null;
   /** https (YouTube toca no app; o resto abre fora). */
   video: string | null;
@@ -46,6 +49,7 @@ export const FORMATO_DO_ID = /^[a-z0-9][a-z0-9-]{2,79}$/;
 const FORMATO_DA_PERMISSAO = /^[A-Z][A-Z0-9_]*$/;
 const TEMPO = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/;
 export const TIPOS: readonly TipoDaNovidade[] = ['novidade', 'melhoria', 'correcao'];
+const PUBLICOS: readonly PublicoDaNovidade[] = ['treinador', 'aluno', 'interno'];
 const SITUACOES: readonly SituacaoDaNovidade[] = ['rascunho', 'publicado'];
 /**
  * As áreas válidas (o filtro "Área" da página): uma forma só por área, sem variar singular, plural nem acento ("Treino", não
@@ -56,7 +60,7 @@ export const AREAS_DAS_NOVIDADES: readonly string[] = [
   'Importação', 'Interessados', 'Marca', 'Planejamento', 'Planos', 'Treino',
 ];
 
-const CHAVES = ['id', 'data', 'titulo', 'tipo', 'destaque', 'area', 'para', 'status', 'link', 'video', 'capitulos', 'resumo', 'prs'];
+const CHAVES = ['id', 'data', 'titulo', 'tipo', 'destaque', 'publico', 'area', 'para', 'status', 'link', 'video', 'capitulos', 'resumo', 'prs'];
 export const TITULO_MAXIMO = 120;
 export const RESUMO_MAXIMO = 400;
 
@@ -194,7 +198,10 @@ function httpsValido(url: string): boolean {
   }
 }
 
-const texto = (v: Valor | undefined): string | null => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : null);
+/** A fonte do app não tem a seta: "Marca → Metodologia" sai como "Marca > Metodologia". */
+export const semSeta = (t: string): string => t.replace(/→/g, '>');
+
+const texto = (v: Valor | undefined): string | null => (typeof v === 'string' ? semSeta(v.trim()) : typeof v === 'number' ? String(v) : null);
 
 export interface Leitura { novidade: Novidade | null; problemas: string[] }
 
@@ -226,6 +233,8 @@ export function lerNovidade(nomeDoArquivo: string, conteudo: string): Leitura {
   if (!TIPOS.includes(tipo)) problemas.push('tipo: novidade, melhoria ou correcao');
   const destaque = campos.destaque ?? false;
   if (typeof destaque !== 'boolean') problemas.push('destaque: true ou false');
+  const publico = (texto(campos.publico) ?? 'treinador') as PublicoDaNovidade;
+  if (!PUBLICOS.includes(publico)) problemas.push('publico: treinador, aluno ou interno');
   const area = texto(campos.area) ?? '';
   if (!area) problemas.push(`area: obrigatória (${AREAS_DAS_NOVIDADES.join(', ')})`);
   else if (!AREAS_DAS_NOVIDADES.includes(area)) problemas.push(`area: "${area}" não é uma área válida; use uma de ${AREAS_DAS_NOVIDADES.join(', ')} (ou inclua a nova em AREAS_DAS_NOVIDADES)`);
@@ -270,7 +279,7 @@ export function lerNovidade(nomeDoArquivo: string, conteudo: string): Leitura {
     });
   }
 
-  const corpo = partes[2].trim();
+  const corpo = semSeta(partes[2].trim());
   // Aspa escapada que sobrou depois da leitura apareceria com a barra na tela (o texto do frontmatter já vem sem o escape).
   for (const [nomeDoCampo, valor] of [['titulo', titulo], ['resumo', resumo], ['corpo', corpo]] as const) {
     if (valor.includes('\\"')) problemas.push(`${nomeDoCampo}: tem \\" escapado; escreva só a aspa (")`);
@@ -283,7 +292,7 @@ export function lerNovidade(nomeDoArquivo: string, conteudo: string): Leitura {
   if (problemas.length) return { novidade: null, problemas };
   return {
     novidade: {
-      id, data, titulo, tipo, destaque: destaque as boolean, area, para: listaPara as string[], status, link, video, capitulos, resumo, corpo,
+      id, data, titulo, tipo, destaque: destaque as boolean, publico, area, para: listaPara as string[], status, link, video, capitulos, resumo, corpo,
       prs: listaPrs as number[],
     },
     problemas,
@@ -309,13 +318,13 @@ export function lerTodas(arquivos: readonly { nome: string; conteudo: string }[]
   return { novidades: validas.map((v) => v.novidade).filter((n) => !repetidos.has(n.id)).sort(maisNovaPrimeiro), problemas };
 }
 
-/** O texto do módulo gerado (`src/novidades/gerado/novidades.ts`), igual no gerador e no teste de sincronia. */
+/** O texto do módulo gerado (`src/novidades/gerado/novidades.ts`), igual no gerador e no teste de sincronia. As internas ficam de fora: não chegam ao app. */
 export function moduloGerado(novidades: readonly Novidade[]): string {
   return [
     '// Gerado por `node scripts/novidades/gerar.mjs` a partir de app/novidades/*.md. Não edite à mão: edite o .md e gere de novo.',
     "import type { Novidade } from '../leitura';",
     '',
-    `export const NOVIDADES: readonly Novidade[] = ${JSON.stringify(novidades, null, 2)};`,
+    `export const NOVIDADES: readonly Novidade[] = ${JSON.stringify(novidades.filter((n) => n.publico !== 'interno'), null, 2)};`,
     '',
   ].join('\n');
 }

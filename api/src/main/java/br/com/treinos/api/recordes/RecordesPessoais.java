@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 
 /**
  * Regra pura dos recordes pessoais (frente Engajamento, passo 0.2, decisões P3 e P10). Espelhada em
@@ -20,6 +21,7 @@ import java.util.TreeMap;
  * </ul>
  * Sem nada antes ({@code base} nulo) não há recorde: o primeiro registro do exercício não conta. Empate não é recorde.
  * Não há 1RM estimado (P7): nada é calculado além de carga × repetições.
+ * Com a posição do seletor de resistência informada, a série só se compara com a mesma posição ({@link #chave}).
  */
 public final class RecordesPessoais {
 
@@ -49,6 +51,11 @@ public final class RecordesPessoais {
     }
 
     private RecordesPessoais() {
+    }
+
+    /** Por onde os recordes se agrupam: o exercício e, se informada, a posição do seletor. Espelho de {@code chaveDoRecorde}. */
+    public static String chave(UUID exercicioId, String perfilId) {
+        return perfilId == null ? exercicioId.toString() : exercicioId + "|" + perfilId;
     }
 
     /** A série entra na conta? Carga e repetições presentes e maiores que zero. */

@@ -190,7 +190,7 @@ public class AtualizacaoService {
         var fatos = atencao.avaliarEGravar(atual.getId(), alunoId, modelo.questionarioId(), data, conteudo, respostas,
                 () -> resumos.calcular(alunoId, inicioDaJanela(pasta, item, data), data).diasComTreino());
         // R7: com algum ponto, o push ao responsável entra na fila nesta mesma transação (outbox; o rollback leva os dois).
-        if (fatos != null && !fatos.isEmpty()) push.enfileirarAtencaoAoResponsavel(br.com.treinos.api.tenant.TenantContext.get(), alunoId);
+        if (fatos != null && !fatos.isEmpty()) push.enfileirarAtencaoAoResponsavel(br.com.treinos.api.tenant.TenantContext.get(), alunoId, atual.getId());
         return detalhe(pasta,atual,fatos);
     }
     /** As fotos da resposta FOTOS deixam de ser pendentes e passam a fazer parte desta atualização, na mesma transação. */

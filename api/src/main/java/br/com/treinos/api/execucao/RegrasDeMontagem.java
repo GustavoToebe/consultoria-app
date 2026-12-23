@@ -22,6 +22,7 @@ public final class RegrasDeMontagem {
     static final int SUPORTES_MAXIMO = 6;
     static final int ANILHAS_POR_SUPORTE_MAXIMO = 12;
     static final int QUANTIDADE_MAXIMA = 20;
+    static final int ROTULO_DO_PERFIL_MAXIMO = 20;
     private static final BigDecimal ANILHA_MAXIMA = new BigDecimal("1000");
 
     private RegrasDeMontagem() {
@@ -35,7 +36,8 @@ public final class RegrasDeMontagem {
         return m.ajustes().stream().allMatch(RegrasDeMontagem::ajusteValido)
                 && m.esquerdo().stream().allMatch(RegrasDeMontagem::suporteValido)
                 && m.direito().stream().allMatch(RegrasDeMontagem::suporteValido)
-                && lado(m.esquerdo()).add(lado(m.direito())).compareTo(RegrasDeCargaExtra.CARGA_MAXIMA) <= 0;
+                && lado(m.esquerdo()).add(lado(m.direito())).compareTo(RegrasDeCargaExtra.CARGA_MAXIMA) <= 0
+                && (m.perfil() == null || (texto(m.perfil().id(), 64) && texto(m.perfil().rotulo(), ROTULO_DO_PERFIL_MAXIMO)));
     }
 
     public static boolean temAnilhas(MontagemDoAparelho m) {
