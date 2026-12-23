@@ -105,6 +105,8 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
   const marcada = (l: T) => !!selecionada?.(l);
   return (
     <View
+      // Na web o papel "list" troca o `div` por `ul`, e o react-native-web não observa o `onLayout` do elemento novo: remontar.
+      key={empilhada ? 'cartoes' : 'tabela'}
       accessibilityRole={empilhada ? 'list' : undefined}
       role={empilhada ? undefined : 'table'}
       accessibilityLabel={rotulo}

@@ -74,6 +74,23 @@ test('390px: a ativa é um cartão com a borda inteira tingida e o ⋯ na altura
   expect(errosDaPagina).toEqual([]);
 });
 
+// Regressão (23/12): ao virar cartões o `div` vira `ul` no react-native-web; sem remontar, o `onLayout` não observa o
+// elemento novo e a tabela ficava em cartões para sempre.
+test('estreitar e alargar a janela: a tabela vira cartões e volta a ser tabela', async ({ page }) => {
+  const { errosDaPagina } = await abrirLesoes(page, 1280, 'CLARO', CENAS.ultima);
+  const tabela = page.getByRole('table', { name: 'Lesões' });
+  const cartoes = page.getByRole('list', { name: 'Lesões' });
+  await expect(tabela).toBeVisible();
+  for (let vez = 0; vez < 2; vez++) {
+    await page.setViewportSize({ width: 390, height: 1000 });
+    await expect(cartoes).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await expect(tabela).toBeVisible();
+    await expect(cartoes).toHaveCount(0);
+  }
+  expect(errosDaPagina).toEqual([]);
+});
+
 // ficha: folha de lesão (24/11), parte da tabela do Histórico: colunas Região, O que é, Período e Situação, e os
 // "Cuidados no treino" com rótulo logo abaixo do "O que é" (a observação da lesão).
 test('1920px: colunas Região, O que é, Período e Situação; "Cuidados no treino" abaixo do "O que é"', async ({ page }) => {

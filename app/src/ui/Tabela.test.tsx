@@ -41,11 +41,12 @@ it('não limita larguraMaxima quando empilhada no celular', () => {
   act(() => {
     r = create(<Tabela rotulo="Planos" colunas={COLUNAS} linhas={LINHAS} chave={(i) => i.id} larguraMaxima={1200} />);
   });
-  const raiz = r.root.find((n) => typeof n.props.onLayout === 'function');
+  const raiz = () => r.root.find((n) => String(n.type) === 'View' && typeof n.props.onLayout === 'function');
   act(() => {
-    raiz.props.onLayout({ nativeEvent: { layout: { width: 360 } } });
+    raiz().props.onLayout({ nativeEvent: { layout: { width: 360 } } });
   });
-  expect(StyleSheet.flatten(raiz.props.style)?.maxWidth).toBeUndefined();
+  // Ao virar cartões a View de fora é remontada (`key`): busca de novo.
+  expect(StyleSheet.flatten(raiz().props.style)?.maxWidth).toBeUndefined();
 });
 
 it('o cabeçalho vazio da coluna `fim` tem nome para o leitor de tela', () => {
