@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { CONVITE, MEMBROS, PERFIS, prepararEquipe } from './equipe-dados';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Equipe na tela larga (24/11, "sem meia tela vazia"): da faixa larga (≥ 1600 px de área) em diante, Membros ganha a coluna
@@ -18,7 +19,7 @@ const direitaDasAbas = (page: Page) => page.getByRole('tablist').evaluate((el) =
 });
 
 const caixa = async (alvo: ReturnType<Page['locator']>) => {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 };
@@ -95,7 +96,7 @@ test('3440 px: os 4 perfis numa linha, na largura toda, com os botões na mesma 
   // longa (cartão mais alto), e os botões continuam na mesma base.
   // Medido em `expect.poll`: logo ao abrir, a grade ainda assenta e um cartão chegava a 20 px fora da base (intermitente).
   const desvioDaBase = async () => {
-    const caixas = await Promise.all(PERFIS.map((p) => page.getByRole('button', { name: `Duplicar ${p.nome}` }).boundingBox()));
+    const caixas = await Promise.all(PERFIS.map((p) => caixaParada(page.getByRole('button', { name: `Duplicar ${p.nome}` }))));
     // A grade remonta o botão ao assentar: sem caixa ainda, o `poll` mede de novo.
     const bases = caixas.map((c) => (c ? c.y + c.height : Number.POSITIVE_INFINITY));
     if (bases.some((y) => !Number.isFinite(y))) return Number.POSITIVE_INFINITY;

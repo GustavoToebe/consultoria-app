@@ -10,6 +10,7 @@ import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { medirRolagemInterna } from './sem-faixa-vazia/rolagem-interna';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Tags de aluno (`docs/planos/tags-de-aluno.md`, passo 4): o campo dos Dados do aluno (chips, sugestões, criar ao digitar,
@@ -163,7 +164,7 @@ for (const largura of [1280, 390]) {
 
       // Remover pelo botão (alvo de 44 px).
       const remover = page.getByRole('button', { name: 'Remover tag Online' });
-      const alvo = (await remover.boundingBox())!;
+      const alvo = (await caixaParada(remover))!;
       expect([Math.round(alvo.width), Math.round(alvo.height)]).toEqual([44, 44]);
       await remover.click();
       await expect(remover).toHaveCount(0);
@@ -334,7 +335,7 @@ for (const [largura, aoLado] of [[1600, true], [390, false]] as const) {
       const aviso = page.getByTestId('aviso-das-tags');
       await expect(aviso.getByText('Não use tags para dado de saúde (ex.: lesão, diagnóstico, medicação).')).toBeVisible();
       await expect(aviso.getByText('Tags aparecem em listas e filtros.')).toBeVisible();
-      expect((await aviso.boundingBox())!.y).toBeLessThan((await page.getByRole('heading', { name: /^Tags da consultoria/ }).boundingBox())!.y);
+      expect((await caixaParada(aviso))!.y).toBeLessThan((await caixaParada(page.getByRole('heading', { name: /^Tags da consultoria/ })))!.y);
       await expect(page.getByRole('heading', { name: 'Tags da consultoria · 4' })).toBeVisible();
       // Ordem alfabética sem acento; cada linha: o chip (botão que edita), a contagem (link para Alunos filtrado) e o ⋯.
       const nomes = await page.getByRole('button', { name: /^Editar a tag / }).evaluateAll((l) => l.map((b) => b.getAttribute('aria-label')));
@@ -343,7 +344,7 @@ for (const [largura, aoLado] of [[1600, true], [390, false]] as const) {
       await expect(page.getByText('Nenhum aluno', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Mais ações da tag Online' })).toBeVisible();
       // Linhas, não grade: uma tag por linha, todas na mesma coluna e com a mesma largura.
-      const caixas = await Promise.all(['Avançado', 'Online', 'Presencial', 'Retorno'].map(async (n) => (await page.getByTestId(`linha-da-tag-${CONSULTORIA.find((t) => t.nome === n)!.id}`).boundingBox())!));
+      const caixas = await Promise.all(['Avançado', 'Online', 'Presencial', 'Retorno'].map(async (n) => (await caixaParada(page.getByTestId(`linha-da-tag-${CONSULTORIA.find((t) => t.nome === n)!.id}`)))!));
       for (const c of caixas) { expect(Math.abs(c.x - caixas[0].x)).toBeLessThan(1); expect(Math.abs(c.width - caixas[0].width)).toBeLessThan(1); }
       for (let i = 1; i < caixas.length; i++) expect(caixas[i].y).toBeGreaterThan(caixas[i - 1].y + caixas[i - 1].height - 1);
       // Sem "+ Nova tag" no cabeçalho: o painel "Nova tag" já está à vista, com a primeira cor livre.
@@ -358,14 +359,14 @@ for (const [largura, aoLado] of [[1600, true], [390, false]] as const) {
       const porLinha = [...new Set(topos)].map((t) => topos.filter((x) => Math.abs(x - t) < 2).length);
       expect(new Set(porLinha).size, porLinha.join(' + ')).toBe(1);
       await expect(page.getByRole('textbox', { name: 'Buscar tag' })).toHaveCount(0);
-      const cp = (await nova.boundingBox())!;
-      const cl = (await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: /^Tags da consultoria/ }) }).boundingBox())!;
+      const cp = (await caixaParada(nova))!;
+      const cl = (await caixaParada(page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: /^Tags da consultoria/ }) })))!;
       if (aoLado) {
         // A lateral à direita, com ~420 px, e cada coluna com a altura do próprio conteúdo (decisão de 15/12): "Como
         // funcionam" no topo da lateral, alinhado ao topo da lista, e o painel logo abaixo, sem vão dentro.
         expect(cp.x).toBeGreaterThan(cl.x + cl.width - 1);
         expect(Math.abs(cp.width - 420)).toBeLessThanOrEqual(2);
-        const como = (await comoFuncionamNaLateral(page).boundingBox())!;
+        const como = (await caixaParada(comoFuncionamNaLateral(page)))!;
         expect(Math.abs(como.y - cl.y)).toBeLessThanOrEqual(1);
         expect(como.y + como.height).toBeLessThanOrEqual(cp.y);
         await semVazioNoPainel(page);
@@ -373,8 +374,8 @@ for (const [largura, aoLado] of [[1600, true], [390, false]] as const) {
         // No estreito o painel vai para cima da lista e "Como funcionam" é o ⓘ ao lado do título dela, com a lista no balão.
         expect(cp.y + cp.height).toBeLessThanOrEqual(cl.y + 1);
         const dica = page.getByRole('button', { name: 'Como funcionam', exact: true });
-        const tituloDaLista = (await page.getByRole('heading', { name: /^Tags da consultoria/ }).boundingBox())!;
-        const caixaDaDica = (await dica.boundingBox())!;
+        const tituloDaLista = (await caixaParada(page.getByRole('heading', { name: /^Tags da consultoria/ })))!;
+        const caixaDaDica = (await caixaParada(dica))!;
         expect(Math.abs(caixaDaDica.y + caixaDaDica.height / 2 - (tituloDaLista.y + tituloDaLista.height / 2))).toBeLessThan(12);
         await expect(page.getByText('Só a equipe vê as tags: o aluno não vê.', { exact: true })).toHaveCount(0);
         await dica.click();
@@ -620,9 +621,9 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
 
       // A pílula, a contagem e o ⋯ no mesmo centro vertical da linha (antes a pílula ficava ~11 px acima).
       const item = page.getByRole('listitem').filter({ has: linha });
-      const pilula = (await linha.getByText('Online', { exact: true }).boundingBox())!;
-      const contagem = (await item.getByRole('link', { name: '3 alunos', exact: true }).boundingBox())!;
-      const acoes = (await item.getByRole('button', { name: 'Mais ações da tag Online' }).boundingBox())!;
+      const pilula = (await caixaParada(linha.getByText('Online', { exact: true })))!;
+      const contagem = (await caixaParada(item.getByRole('link', { name: '3 alunos', exact: true })))!;
+      const acoes = (await caixaParada(item.getByRole('button', { name: 'Mais ações da tag Online' })))!;
       expect(Math.abs(centroY(pilula) - centroY(contagem))).toBeLessThanOrEqual(1);
       expect(Math.abs(centroY(pilula) - centroY(acoes))).toBeLessThanOrEqual(1);
       // A contagem logo depois da pílula (15/12: a linha vai de uma borda à outra da lista, a contagem não vai para a outra ponta).
@@ -638,15 +639,15 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
       // Só aparece depois de medido (o lugar provisório não pisca).
       await expect(seletor).toHaveCSS('opacity', '1');
-      const caixa = (await seletor.boundingBox())!;
+      const caixa = (await caixaParada(seletor))!;
       expect(caixa.x).toBeGreaterThanOrEqual(16);
       expect(caixa.y).toBeGreaterThanOrEqual(16);
       expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura - 16);
       expect(caixa.y + caixa.height).toBeLessThanOrEqual(altura - 16);
       // Nunca por cima do botão que o abriu; com o painel ao lado, também não cobre as cores da tag.
-      expect(sobrepoe(caixa, (await botao.boundingBox())!)).toBe(false);
+      expect(sobrepoe(caixa, (await caixaParada(botao))!)).toBe(false);
       if (comPainel) {
-        expect(sobrepoe(caixa, (await painel.getByRole('radiogroup', { name: 'Cor da tag Online' }).boundingBox())!)).toBe(false);
+        expect(sobrepoe(caixa, (await caixaParada(painel.getByRole('radiogroup', { name: 'Cor da tag Online' })))!)).toBe(false);
       }
       // O "Usar esta cor" (o fim da caixa) continua alcançável.
       await expect(seletor.getByRole('button', { name: /^Usar a cor / })).toBeInViewport();
@@ -699,8 +700,8 @@ async function rolagemDaLista(page: Page) {
 /** O painel "Nova tag" com a altura do conteúdo: "Como aparece" junto do botão e nenhuma faixa vazia na área. */
 async function semVazioNoPainel(page: Page) {
   const nova = page.getByRole('region', { name: 'Nova tag', exact: true });
-  const exemplo = (await nova.getByLabel(/^Na lista de alunos: /).boundingBox())!;
-  const botao = (await nova.getByRole('button', { name: 'Criar tag' }).boundingBox())!;
+  const exemplo = (await caixaParada(nova.getByLabel(/^Na lista de alunos: /)))!;
+  const botao = (await caixaParada(nova.getByRole('button', { name: 'Criar tag' })))!;
   expect(botao.y - (exemplo.y + exemplo.height)).toBeLessThan(VAZIO_MAXIMO_NO_CARTAO);
   const vazio = await maiorVazioNosCartoes(page, '[data-testid="lateral-das-tags"] [data-testid="cartao"]');
   expect(vazio.vazio, `vazio dentro de "${vazio.cartao}"`).toBeLessThan(VAZIO_MAXIMO_NO_CARTAO);
@@ -709,7 +710,7 @@ async function semVazioNoPainel(page: Page) {
 /** Os vãos entre as seções do painel (Nome → Cor, Cor → Como aparece, Como aparece → botão) e a altura dele. */
 async function vaosDoPainel(page: Page) {
   const nova = page.getByRole('region', { name: 'Nova tag', exact: true });
-  const caixa = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
+  const caixa = async (l: ReturnType<Page['locator']>) => (await caixaParada(l))!;
   const nome = await caixa(nova.getByRole('textbox', { name: 'Nome da nova tag' }));
   const cor = await caixa(nova.getByRole('heading', { name: 'Cor da tag' }));
   const cores = await caixa(nova.getByRole('radiogroup', { name: 'Cor da nova tag' }));

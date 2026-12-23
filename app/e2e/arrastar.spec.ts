@@ -4,6 +4,7 @@ import type { ConteudoDieta, ExercicioPlano, PlanoDetalhe, Receita, Serie } from
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { contagensFalsas, detalheFalso, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Arrastar para reordenar (18/11, plano `docs/planos/dieta-tabela-e-arrastar.md`): a alça ≡ no começo do item, a linha
@@ -61,8 +62,8 @@ const ordemDasRefeicoes = (page: Page) =>
 async function arrastar(page: Page, alca: Locator, alvo: Locator, noMeio?: () => Promise<void>) {
   await alca.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
-  const de = (await alca.boundingBox())!;
-  const y = (await alvo.boundingBox())!.y + 4;
+  const de = (await caixaParada(alca))!;
+  const y = (await caixaParada(alvo))!.y + 4;
   const x = de.x + de.width / 2;
   const y0 = de.y + de.height / 2;
   await page.mouse.move(x, y0);
@@ -244,8 +245,8 @@ test('Esc cancela o arraste: a cópia some, a origem volta e a ordem não muda (
   const grupo = page.getByRole('group', { name: 'Refeições do plano' });
   await grupo.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(300);
-  const alca = (await grupo.getByTestId('alca-de-arraste').nth(2).boundingBox())!;
-  const alvo = (await page.getByRole('button', { name: /^Refeição 1 de 3/ }).boundingBox())!;
+  const alca = (await caixaParada(grupo.getByTestId('alca-de-arraste').nth(2)))!;
+  const alvo = (await caixaParada(page.getByRole('button', { name: /^Refeição 1 de 3/ })))!;
   const x = alca.x + alca.width / 2;
   const y0 = alca.y + alca.height / 2;
   await page.mouse.move(x, y0);
@@ -304,8 +305,8 @@ for (const escuro of [false, true]) {
     // Sem arraste, a coluna vazia diz "Nenhuma inscrição."; durante, "Solte aqui".
     await expect(emContato.getByText('Nenhuma inscrição.')).toBeVisible();
     if (capturas) await page.screenshot({ path: `${capturas}/kanban-parado-1280-${tema}.png` });
-    const de = (await cartao.boundingBox())!;
-    const para = (await emContato.boundingBox())!;
+    const de = (await caixaParada(cartao))!;
+    const para = (await caixaParada(emContato))!;
     const x0 = de.x + de.width / 2;
     const y0 = de.y + 20;
     await page.mouse.move(x0, y0);
@@ -340,8 +341,8 @@ test('kanban no celular (390): sem arrastar (uma coluna por vez), ⋯ no canto d
   await expect(page.getByText('Use o ⋯ do cartão para mudar de etapa.')).toBeVisible();
   const cartao = page.getByRole('button', { name: 'Abrir inscrição de Pessoa Fictícia 1' });
   const mais = page.getByRole('button', { name: 'Ações de Pessoa Fictícia 1', exact: true });
-  const c = (await cartao.boundingBox())!;
-  const m = (await mais.boundingBox())!;
+  const c = (await caixaParada(cartao))!;
+  const m = (await caixaParada(mais))!;
   // O ⋯ fica à direita do conteúdo, no alto do cartão, com 44 px de alvo.
   expect(m.x).toBeGreaterThan(c.x + c.width - 2);
   expect(Math.abs(m.y - c.y)).toBeLessThan(12);
@@ -364,7 +365,7 @@ test('rolagem automática perto da borda de baixo: a lista rola com o mouse para
   const coluna = page.getByTestId('coluna-lista-dieta');
   const rolado = () => coluna.evaluate((el) => el.scrollTop);
   const antes = await rolado();
-  const alca = (await grupo.getByTestId('alca-de-arraste').first().boundingBox())!;
+  const alca = (await caixaParada(grupo.getByTestId('alca-de-arraste').first()))!;
   const x = alca.x + alca.width / 2;
   const y0 = alca.y + alca.height / 2;
   await page.mouse.move(x, y0);
@@ -375,8 +376,8 @@ test('rolagem automática perto da borda de baixo: a lista rola com o mouse para
   await page.waitForTimeout(600);
   expect((await rolado()) - antes).toBeGreaterThan(60);
   // O espaço tracejado acompanhou a origem (que subiu com a rolagem), em vez de ficar onde ela estava.
-  const origem = (await page.getByRole('button', { name: /^Refeição 1 de 3/ }).boundingBox())!;
-  const espaco = (await page.locator('[data-espaco-do-arraste]').boundingBox())!;
+  const origem = (await caixaParada(page.getByRole('button', { name: /^Refeição 1 de 3/ })))!;
+  const espaco = (await caixaParada(page.locator('[data-espaco-do-arraste]')))!;
   expect(origem.y + origem.height / 2).toBeGreaterThan(espaco.y);
   expect(origem.y + origem.height / 2).toBeLessThan(espaco.y + espaco.height);
   await page.mouse.up();
@@ -413,8 +414,8 @@ test('treino: arrastar o chip da sessão, Desfazer e o clique continua trocando 
 async function arrastarDeLado(page: Page, origem: Locator, alvo: Locator) {
   await origem.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  const de = (await origem.boundingBox())!;
-  const ate = (await alvo.boundingBox())!;
+  const de = (await caixaParada(origem))!;
+  const ate = (await caixaParada(alvo))!;
   const y = de.y + de.height / 2;
   const x0 = de.x + de.width / 2;
   const x1 = ate.x + ate.width - 2;

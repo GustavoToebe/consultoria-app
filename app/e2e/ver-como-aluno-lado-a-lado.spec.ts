@@ -5,6 +5,7 @@ import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { tocarNaBarra } from './barra-do-editor-apoio';
 import { fixarHoje, SESSOES_COM_DIAS, sessaoDeAlunoComTreino } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Ver como o aluno" igual ao celular (lote 5A, 14/12, `docs/planos/ver-como-aluno-14-12.md`): o mesmo plano aberto pelo
@@ -265,8 +266,8 @@ async function balaoPorCima(page: Page, folha: Locator, alvo: Locator[], captura
   await expect(balao).toBeVisible();
   // O balão nasce transparente no canto, se mede e só então vai para o lugar (`ui/Balao`): a caixa só vale depois.
   await expect(balao).toHaveCSS('opacity', '1');
-  const b = (await balao.boundingBox())!;
-  const caixas = await Promise.all(alvo.map(async (l) => (await l.boundingBox())!));
+  const b = (await caixaParada(balao))!;
+  const caixas = await Promise.all(alvo.map(async (l) => (await caixaParada(l))!));
   const a = {
     x: Math.min(...caixas.map((c) => c.x)), y: Math.min(...caixas.map((c) => c.y)),
     fimX: Math.max(...caixas.map((c) => c.x + c.width)), fimY: Math.max(...caixas.map((c) => c.y + c.height)),

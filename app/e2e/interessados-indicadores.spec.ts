@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { IndicadoresInscricoes } from '../src/api/inscricoesTipos';
 import { erroApi, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Interessados (F14 e F15 de 12/11): trocar de visão não monta a tela de novo (o link de inscrição e os responsáveis são
@@ -63,7 +64,7 @@ test('trocar Lista, Kanban, Indicadores e Lista não busca o link de inscrição
 /** Posição dos rótulos dos indicadores (o primeiro de cada texto: o glossário vem depois e repete os termos). */
 async function posicoes(page: Page, rotulos: string[]) {
   const caixas = [];
-  for (const r of rotulos) caixas.push((await page.getByText(r, { exact: true }).first().boundingBox())!);
+  for (const r of rotulos) caixas.push((await caixaParada(page.getByText(r, { exact: true }).first()))!);
   return caixas;
 }
 
@@ -76,7 +77,7 @@ for (const largura of [1920, 1280, 900, 390] as const) {
     await expect(page.getByText('De 30/09/2026 a 29/10/2026')).toBeVisible();
     // Os grupos e a altura por linha estão em `interessados-glossario.spec.ts` (14/12).
     const ordem = ['Entradas', 'Pessoas', 'Aceites', 'Conversão das entradas', 'Dias até o aceite (mediana)', 'Recusadas', 'Desistências', 'Reaberturas'];
-    const caixas = await Promise.all(ordem.map(async (r) => (await page.getByLabel(new RegExp(`^${r.replace(/[()]/g, '\\$&')}: `)).first().boundingBox())!));
+    const caixas = await Promise.all(ordem.map(async (r) => (await caixaParada(page.getByLabel(new RegExp(`^${r.replace(/[()]/g, '\\$&')}: `)).first()))!));
     for (const c of caixas) expect(c.x + c.width).toBeLessThanOrEqual(largura);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     // Conversão com a conta ao lado da porcentagem; zero do período é zero, não "—".
@@ -94,8 +95,8 @@ for (const largura of [1920, 1280, 900, 390] as const) {
     // Glossário (14/12): recolhido no fim; aberto, termo e explicação lado a lado no PC, um embaixo do outro no celular.
     await page.getByRole('button', { name: /^Como contamos, / }).click();
     const glossario = page.getByTestId('glossario-interessados');
-    const entrada = (await glossario.getByText(/^Inscrições recebidas no período/).boundingBox())!;
-    const pessoa = (await glossario.getByText(/^Pessoas diferentes entre essas entradas/).boundingBox())!;
+    const entrada = (await caixaParada(glossario.getByText(/^Inscrições recebidas no período/)))!;
+    const pessoa = (await caixaParada(glossario.getByText(/^Pessoas diferentes entre essas entradas/)))!;
     if (largura >= 1280) expect(Math.abs(entrada.y - pessoa.y)).toBeLessThan(2);
     else if (largura === 390) expect(pessoa.y).toBeGreaterThan(entrada.y + entrada.height - 1);
     await expect(page.getByText(/^\d+\.\s/)).toHaveCount(0);

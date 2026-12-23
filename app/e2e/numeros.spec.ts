@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { NumerosDaConsultoria } from '../src/api/tipos';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Números (plano larguras-das-telas, decisão 2; números (19/11)): indicadores no topo (4 por linha, 2 + 2 ou 1), mês em
@@ -60,12 +61,12 @@ async function abrir(page: Page, largura: number, altura: number, opcoes: { nume
 }
 
 const caixa = async (page: Page, rotulo: string) => {
-  const c = await page.getByLabel(rotulo).boundingBox();
+  const c = await caixaParada(page.getByLabel(rotulo));
   if (!c) throw new Error(`${rotulo} sem caixa`);
   return c;
 };
 const caixaDasRegras = async (page: Page) => {
-  const c = await page.getByRole('button', { name: REGRAS }).boundingBox();
+  const c = await caixaParada(page.getByRole('button', { name: REGRAS }));
   if (!c) throw new Error('Como contamos sem caixa');
   return c;
 };
@@ -92,7 +93,7 @@ async function semRolagemHorizontal(page: Page, rotulos = [MESES, EQUIPE]) {
 }
 
 /** Topo (y) de cada cartão de indicador, pelo rótulo acessível "rótulo: valor". */
-const topos = async (page: Page, rotulos: RegExp[]) => Promise.all(rotulos.map(async (r) => (await page.getByLabel(r).first().boundingBox())!.y));
+const topos = async (page: Page, rotulos: RegExp[]) => Promise.all(rotulos.map(async (r) => (await caixaParada(page.getByLabel(r).first()))!.y));
 // O mês atual do fixture é 11/2026: os títulos dizem "em novembro" (calculado do `mes` da API, não do relógio).
 const INDICADORES = [/^Alunos ativos hoje: /, /^No prazo em novembro: /, /^Atrasadas em novembro: /, /^Para revisar: /];
 
@@ -176,8 +177,8 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     const meses = await caixa(page, MESES);
     const equipe = await caixa(page, EQUIPE);
     expect(equipe.x).toBeGreaterThan(meses.x + meses.width);
-    const esquerda = (await page.getByLabel(/^Alunos ativos hoje: /).boundingBox())!.x;
-    const indicador = (await page.getByLabel(/^Para revisar: /).boundingBox())!;
+    const esquerda = (await caixaParada(page.getByLabel(/^Alunos ativos hoje: /)))!.x;
+    const indicador = (await caixaParada(page.getByLabel(/^Para revisar: /)))!;
     const direita = indicador.x + indicador.width;
     expect(esquerda - 240).toBeLessThanOrEqual(48 + 1);
     expect(2560 - direita).toBeLessThanOrEqual(48 + 20);
@@ -235,7 +236,7 @@ for (const [largura, altura, tema] of [[1920, 1080, 'ESCURO'], [1920, 1080, 'CLA
     const equipe = await caixa(page, EQUIPE);
     expect(Math.abs(meses.y - equipe.y)).toBeLessThan(80);
     expect(equipe.x).toBeGreaterThan(meses.x + meses.width);
-    const selo = await page.getByLabel(EQUIPE).getByText('de 30').first().boundingBox();
+    const selo = await caixaParada(page.getByLabel(EQUIPE).getByText('de 30').first());
     expect(selo!.x + selo!.width).toBeLessThanOrEqual(equipe.x + equipe.width);
     // "Como contamos" (14/12) numa linha própria embaixo das duas colunas, começando na borda de "Mês a mês".
     const regras = await caixaDasRegras(page);
@@ -338,8 +339,8 @@ for (const largura of [1920, 2560, 3440]) {
   test(`${largura} px: glossário na linha própria, recolhido; aberto ou fechado, "Mês a mês" e "Equipe hoje" com a mesma altura`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura, 1080);
     const alturas = async () => {
-      const cartaoMeses = (await page.getByLabel(MESES).locator('xpath=ancestor::*[@data-testid="cartao"][1]').boundingBox())!;
-      const cartaoEquipe = (await page.getByLabel(EQUIPE).locator('xpath=ancestor::*[@data-testid="cartao"][1]').boundingBox())!;
+      const cartaoMeses = (await caixaParada(page.getByLabel(MESES).locator('xpath=ancestor::*[@data-testid="cartao"][1]')))!;
+      const cartaoEquipe = (await caixaParada(page.getByLabel(EQUIPE).locator('xpath=ancestor::*[@data-testid="cartao"][1]')))!;
       return { cartaoMeses, cartaoEquipe };
     };
     const regras = page.getByRole('button', { name: REGRAS });

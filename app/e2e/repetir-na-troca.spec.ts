@@ -5,6 +5,7 @@ import { ALUNO, json, sessao, simularApi, TREINADOR, type PedidoFalso } from './
 import { ACESSO_TOTAL, PAINEL_BASE } from './sem-faixa-vazia/base';
 import { PLANO_ID, ROTAS_DOS_EDITORES } from './sem-faixa-vazia/dados-b/editores';
 import { tocarNaBarra } from './barra-do-editor-apoio';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Troca de versão da API (deploy): o proxy responde 502/503 sem corpo enquanto a API sobe. O app repete sozinho, mostra a
@@ -24,7 +25,7 @@ const faixa = (page: Page) => page.getByTestId('faixa-de-atualizacao');
 const semErro = (page: Page) => expect(page.getByRole('alert').filter({ hasText: /problema|Não deu|Sem conexão/ })).toHaveCount(0);
 const caixaDe = async (alvo: Locator) => {
   await expect(alvo).toBeVisible();
-  const caixa = await alvo.boundingBox();
+  const caixa = await caixaParada(alvo);
   expect(caixa).not.toBeNull();
   return caixa!;
 };

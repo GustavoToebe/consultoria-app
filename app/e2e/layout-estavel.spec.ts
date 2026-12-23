@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar, lerCartoes, colunasDosCartoes, vigiarConsole } from './layoutEstavel';
+import { caixaParada, conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar, lerCartoes, colunasDosCartoes, vigiarConsole } from './layoutEstavel';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { abrirRota, RESOLUCOES } from './sem-faixa-vazia/base';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
@@ -119,13 +119,13 @@ for (const r of [RESOLUCOES[2], RESOLUCOES[3], RESOLUCOES[4]]) {
     const previa = page.getByTestId('coluna-da-previa');
     await expect(previa).toBeVisible();
     expect(await previa.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
-    const form = (await page.getByTestId('coluna-do-formulario').boundingBox())!;
-    expect((await previa.boundingBox())!.x).toBeGreaterThanOrEqual(form.x + form.width);
+    const form = (await caixaParada(page.getByTestId('coluna-do-formulario')))!;
+    expect((await caixaParada(previa))!.x).toBeGreaterThanOrEqual(form.x + form.width);
     // Rolada até o fim: a base da prévia aparece na janela (mais alta que ela, a prévia não fica com a base escondida).
     await page.evaluate(() => {
       for (const d of document.querySelectorAll('div')) if (['auto', 'scroll'].includes(getComputedStyle(d).overflowY) && d.scrollHeight > d.clientHeight) d.scrollTop = d.scrollHeight;
     });
     await expect.poll(async () => (await previa.boundingBox())!.y + (await previa.boundingBox())!.height).toBeLessThanOrEqual(r.altura + 1);
-    expect((await previa.boundingBox())!.x).toBeGreaterThanOrEqual(form.x + form.width);
+    expect((await caixaParada(previa))!.x).toBeGreaterThanOrEqual(form.x + form.width);
   });
 }

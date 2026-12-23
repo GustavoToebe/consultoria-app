@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { conferirSombra } from './sombraDoArraste';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editor de dieta › Complementos (25/11): um cartão com abas (Orientações, Observações, Suplementação e, com
@@ -135,8 +136,8 @@ async function ordemDasOrientacoes(page: Page) {
 async function arrastar(page: Page, alca: Locator, alvo: Locator) {
   await alca.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
-  const de = (await alca.boundingBox())!;
-  const y = (await alvo.boundingBox())!.y + 4;
+  const de = (await caixaParada(alca))!;
+  const y = (await caixaParada(alvo))!.y + 4;
   const x = de.x + de.width / 2;
   const y0 = de.y + de.height / 2;
   await page.mouse.move(x, y0);
@@ -264,7 +265,7 @@ test('observações: largura de leitura e contador de caracteres (1280px)', asyn
   await campo.fill('Texto fictício.');
   await expect(page.getByText('15/8.000')).toBeVisible();
   // ~72 caracteres: bem mais estreito que o cartão em 1280.
-  const largura = (await campo.boundingBox())!.width;
+  const largura = (await caixaParada(campo))!.width;
   expect(largura).toBeLessThan(720);
   expect(largura).toBeGreaterThan(480);
   expect(naoTratadas).toEqual([]);
@@ -281,7 +282,7 @@ test('suplementação em tabela: cabeçalho uma vez, nome em duas linhas, link, 
   await expect(nome).toHaveValue(NOME_LONGO);
   expect(await nome.evaluate((el) => [el.tagName, getComputedStyle(el).resize])).toEqual(['TEXTAREA', 'none']);
   expect(await linhasVisiveis(nome)).toBe(2);
-  expect(Math.round((await page.getByLabel('Nome do suplemento 2').boundingBox())!.height)).toBe(44);
+  expect(Math.round((await caixaParada(page.getByLabel('Nome do suplemento 2')))!.height)).toBe(44);
   // Link: na tabela, "Abrir produto" é item do ⋯ da linha (30/11, saiu do campo do nome), só na que tem link; cupom à vista
   // embaixo; o que falta avisa na linha.
   const excluir = page.getByRole('button', { name: /^Excluir suplemento/ });
@@ -353,15 +354,15 @@ for (const largura of [1920, 3440]) {
     const ultralarga = largura === 3440;
     await abrirComplemento(page, 'Orientações');
     const lista = page.getByRole('listbox', { name: 'Orientações da dieta' });
-    expect((await lista.boundingBox())!.width).toBeLessThan((await cartao(page).boundingBox())!.width * 0.45);
+    expect((await caixaParada(lista))!.width).toBeLessThan((await caixaParada(cartao(page)))!.width * 0.45);
     await abrirComplemento(page, 'Suplementação');
-    const t = (await page.getByRole('group', { name: 'Suplementação da dieta' }).boundingBox())!;
+    const t = (await caixaParada(page.getByRole('group', { name: 'Suplementação da dieta' })))!;
     const tabela = t.width;
     // Sem teto e sem prévia ao lado: a tabela ocupa a largura toda do cartão.
     await expect(page.getByRole('region', { name: 'Como o aluno vê' })).toHaveCount(0);
     expect(Math.abs(tabela - (await larguraInterna(cartao(page))))).toBeLessThan(2);
     if (ultralarga) expect(tabela).toBeGreaterThan(1400);
-    const celula = async (rotulo: string) => (await cartao(page).getByText(rotulo, { exact: true }).locator('..').boundingBox())!.width;
+    const celula = async (rotulo: string) => (await caixaParada(cartao(page).getByText(rotulo, { exact: true }).locator('..')))!.width;
     const linha = tabela - 2 * 9; // a faixa tem 1 px de borda e 8 de recuo de cada lado
     const entre = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
     expect(Math.abs((await celula('Suplemento')) - linha * 0.28)).toBeLessThan(2);
@@ -382,7 +383,7 @@ for (const largura of [1920, 3440]) {
     expect(await page.getByLabel('Observação do suplemento 2').evaluate((e) => (e as HTMLTextAreaElement).rows)).toBe(1);
     // Linha de uma linha só: os quatro campos com a mesma altura (o texto na mesma linha de base).
     const alturas = new Set<number>();
-    for (const campo of ['Nome', 'Dose prescrita', 'Horário', 'Observação']) alturas.add(Math.round((await page.getByLabel(`${campo} do suplemento 3`).boundingBox())!.height));
+    for (const campo of ['Nome', 'Dose prescrita', 'Horário', 'Observação']) alturas.add(Math.round((await caixaParada(page.getByLabel(`${campo} do suplemento 3`)))!.height));
     expect(alturas.size).toBe(1);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
@@ -400,7 +401,7 @@ const OUTROS_LONGOS: NonNullable<ConteudoDieta['ergogenicos']> = [
 /** Caixas dos campos (pelo rótulo exato) de um item de Outros, na ordem da linha. */
 async function caixasDoItem(page: Page, indice: number, rotulos: string[]) {
   const caixas = [];
-  for (const r of rotulos) caixas.push((await cartao(page).getByLabel(r, { exact: true }).nth(indice).boundingBox())!);
+  for (const r of rotulos) caixas.push((await caixaParada(cartao(page).getByLabel(r, { exact: true }).nth(indice)))!);
   return caixas;
 }
 
@@ -476,7 +477,7 @@ for (const [janela, modo] of [[1000, 'colunas'], [898, 'colunas'], [720, 'grade'
       const caixas = [];
       for (const r of rotulos) {
         await expect.poll(async () => Math.round((await campo(r, n).boundingBox())!.height)).toBe(44);
-        caixas.push((await campo(r, n).boundingBox())!);
+        caixas.push((await caixaParada(campo(r, n)))!);
       }
       if (modo === 'colunas') semSobreposicao(caixas);
     }

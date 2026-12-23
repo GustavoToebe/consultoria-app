@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Atualizacao, ConteudoDieta, ConteudoMobilidadeApi, ConteudoQuestionario, ConteudoTreino, ItemDieta, Refeicao, Sessao } from '../src/api/tipos';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Prescrição no envio" em cartões lado a lado (22/12, `docs/planos/prescricao-no-envio-22-12.md`): colunas pela largura,
@@ -185,7 +186,7 @@ for (const [largura, colunas] of COLUNAS) {
     if (largura >= 1920) {
       // "Ver ao lado" e "Abrir" (só leitura na dieta) com a mesma largura, na mesma linha.
       await p.getByRole('tab', { name: /^Dieta/ }).click();
-      const [ver, abrirPlano] = await Promise.all(['Ver a prescrição ao lado das respostas', 'Abrir'].map((name) => p.getByRole('button', { name, exact: true }).locator(':scope > *').first().boundingBox()));
+      const [ver, abrirPlano] = await Promise.all(['Ver a prescrição ao lado das respostas', 'Abrir'].map((name) => caixaParada(p.getByRole('button', { name, exact: true }).locator(':scope > *').first())));
       expect([abrirPlano!.width, abrirPlano!.y]).toEqual([ver!.width, ver!.y]);
     }
     expect(naoTratadas).toEqual([]);

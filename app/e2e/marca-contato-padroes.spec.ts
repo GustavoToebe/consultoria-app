@@ -7,6 +7,7 @@ import type { ConsultoriaResponse } from '../src/api/tipos';
 import { PALETAS } from '../src/tema/tokens';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Configurações › Marca, Contato e Padrões do acompanhamento (27/11): a Marca só com a identidade (Identidade, Cor da marca,
@@ -62,8 +63,8 @@ test('Marca: a prévia muda ao vivo com o tema, o "Ver em", a cor e o nome; PDF 
   for (const fora of ['Contato', 'Acompanhamento', 'Redes sociais']) await expect(page.getByRole('heading', { name: fora, exact: true })).toHaveCount(0);
   // 1920 de janela dentro de Configurações mede ~1348 (≥ 1308 desde 07/12): a prévia fica ao lado do formulário, sem rolagem lateral.
   await expect(page.getByTestId('coluna-da-previa')).toBeVisible();
-  const formulario = await page.getByTestId('coluna-do-formulario').boundingBox();
-  expect((await inicio.boundingBox())!.x).toBeGreaterThan(formulario!.x + formulario!.width);
+  const formulario = await caixaParada(page.getByTestId('coluna-do-formulario'));
+  expect((await caixaParada(inicio))!.x).toBeGreaterThan(formulario!.x + formulario!.width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // O remetente do e-mail vem de Contato.
   await expect(email).toContainText('De: Equipe Fictícia');
@@ -98,7 +99,7 @@ test('Marca: com logo, a tela de entrar da prévia mostra a logo (o topo não fi
   });
   const logo = page.getByTestId('previa-de-entrar').locator('img').first();
   await expect(logo).toBeAttached();
-  const caixa = await logo.boundingBox();
+  const caixa = await caixaParada(logo);
   expect(caixa!.width).toBeGreaterThan(20);
   expect(caixa!.height).toBeGreaterThan(20);
   expect(errosDaPagina).toEqual([]);
@@ -108,15 +109,15 @@ test('Marca 3440: formulário à esquerda e a prévia ao lado, os dois celulares
   const { errosDaPagina } = await abrir(page, 3440, 1440, '/treinador/configuracoes/marca');
   const previa = page.getByTestId('coluna-da-previa');
   await expect(previa).toBeVisible();
-  const inicio = await page.getByTestId('previa-da-paleta').boundingBox();
-  const entrar = await page.getByTestId('previa-de-entrar').boundingBox();
+  const inicio = await caixaParada(page.getByTestId('previa-da-paleta'));
+  const entrar = await caixaParada(page.getByTestId('previa-de-entrar'));
   expect(Math.abs(inicio!.y - entrar!.y)).toBeLessThan(2);
   expect(entrar!.x).toBeGreaterThan(inicio!.x + inicio!.width - 1);
   expect(inicio!.width).toBeLessThanOrEqual(381);
   // Fixa ao rolar: levar o fim do formulário à vista não tira o cartão da janela, e ele nunca passa da altura dela.
   await page.getByRole('link', { name: /^Escolher o tema do meu painel/ }).scrollIntoViewIfNeeded();
   await expect.poll(async () => (await previa.boundingBox())!.y).toBeGreaterThanOrEqual(0);
-  const depois = (await previa.boundingBox())!;
+  const depois = (await caixaParada(previa))!;
   expect(depois.y + depois.height).toBeLessThanOrEqual(1440);
   expect(errosDaPagina).toEqual([]);
 });
@@ -164,18 +165,18 @@ for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 
     await expect(page.getByRole('button', { name: 'Onde o aluno vê o WhatsApp' })).toHaveCount(0);
     const linha = page.getByText('Opcional. Aparece em Conta › Falar com o treinador; vazio, o botão some para o aluno.', { exact: true });
     await expect(linha).toBeVisible();
-    const [w, t, l] = [(await whatsapp.boundingBox())!, (await testar.boundingBox())!, (await linha.boundingBox())!];
+    const [w, t, l] = [(await caixaParada(whatsapp))!, (await caixaParada(testar))!, (await caixaParada(linha))!];
     expect(w.width).toBeLessThanOrEqual(241);
     // "Testar" na mesma linha do campo (o centro dele dentro da altura do campo) e a explicação embaixo dos dois.
     if (largura > 390) expect(Math.abs((t.y + t.height / 2) - (w.y + w.height / 2))).toBeLessThan(w.height / 2);
     expect(l.y).toBeGreaterThanOrEqual(Math.max(w.y + w.height, t.y + t.height) - 1);
 
     const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'E-mails do app' }) });
-    const c = (await cartao.boundingBox())!;
-    const titulo = (await cartao.getByRole('heading', { name: 'E-mails do app' }).boundingBox())!;
+    const c = (await caixaParada(cartao))!;
+    const titulo = (await caixaParada(cartao.getByRole('heading', { name: 'E-mails do app' })))!;
     const recuo = titulo.x - c.x;
-    const nome = (await page.getByRole('textbox', { name: 'Nome que aparece nos e-mails' }).boundingBox())!;
-    const responder = (await page.getByRole('textbox', { name: 'Responder para' }).boundingBox())!;
+    const nome = (await caixaParada(page.getByRole('textbox', { name: 'Nome que aparece nos e-mails' })))!;
+    const responder = (await caixaParada(page.getByRole('textbox', { name: 'Responder para' })))!;
     expect(Math.abs(nome.x - (c.x + recuo))).toBeLessThan(3);
     if (largura === 390) {
       // No celular, um embaixo do outro, cada um na largura do cartão.

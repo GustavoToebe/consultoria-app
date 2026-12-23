@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AnamneseDetalhe, ConteudoQuestionario, PerguntaAtualizacao } from '../src/api/tipos';
 import { json, simularApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Ajustar foto" no envio (pedido de 10/12, parte B; docs/planos/ajuste-de-foto-10-12.md): depois de escolher, a foto
@@ -203,13 +204,13 @@ for (const [largura, altura] of [[360, 640], [360, 740], [390, 844], [430, 932]]
       const palco = folha.getByTestId('palco-da-foto');
       const moldura = palco.getByTestId('moldura-da-foto');
       const checarCaixas = async () => {
-        const p = (await palco.boundingBox())!;
-        const m = (await moldura.boundingBox())!;
+        const p = (await caixaParada(palco))!;
+        const m = (await caixaParada(moldura))!;
         expect(p.height).toBeGreaterThan(150);
         expect(Math.abs((p.x + p.width / 2) - (m.x + m.width / 2))).toBeLessThanOrEqual(2);
         expect(Math.abs((p.y + p.height / 2) - (m.y + m.height / 2))).toBeLessThanOrEqual(2);
         expect(Math.min(p.width - m.width, p.height - m.height)).toBeLessThanOrEqual(2);
-        const usar = (await folha.getByRole('button', { name: 'Usar foto' }).boundingBox())!;
+        const usar = (await caixaParada(folha.getByRole('button', { name: 'Usar foto' })))!;
         expect(usar.y + usar.height).toBeLessThanOrEqual(page.viewportSize()!.height);
         await expect(folha.getByRole('button', { name: 'Trocar foto' })).toBeInViewport();
         await expect(folha.getByRole('button', { name: 'Usar foto' })).toBeInViewport();
@@ -242,8 +243,8 @@ test('girar o aparelho de 390×844 para 844×390 mantém a foto e as ações no 
   const tarja = moldura.locator('[data-testid^="tarja-"]').first();
   await expect(tarja).toBeVisible();
   const posicaoDaTarja = async () => {
-    const m = (await moldura.boundingBox())!;
-    const t = (await tarja.boundingBox())!;
+    const m = (await caixaParada(moldura))!;
+    const t = (await caixaParada(tarja))!;
     return [(t.x - m.x) / m.width, (t.y - m.y) / m.height, t.width / m.width, t.height / m.height];
   };
   const antes = await posicaoDaTarja();
@@ -262,8 +263,8 @@ test('girar o aparelho de 390×844 para 844×390 mantém a foto e as ações no 
     medir();
   }));
   expect(ficouVisivel).toBe(true);
-  const palco = (await folha.getByTestId('palco-da-foto').boundingBox())!;
-  const caixa = (await moldura.boundingBox())!;
+  const palco = (await caixaParada(folha.getByTestId('palco-da-foto')))!;
+  const caixa = (await caixaParada(moldura))!;
   expect(Math.abs(palco.y + palco.height / 2 - caixa.y - caixa.height / 2)).toBeLessThanOrEqual(2);
   const depois = await posicaoDaTarja();
   depois.forEach((posicao, i) => expect(Math.abs(posicao - antes[i])).toBeLessThanOrEqual(0.03));

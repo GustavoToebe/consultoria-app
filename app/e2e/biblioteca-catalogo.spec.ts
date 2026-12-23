@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Alimento, CatalogoExercicio, Exercicio } from '../src/api/tipos';
 import { json, paginaDeExerciciosFalsa, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca › Importar do catálogo e Exercícios: filtro de vários grupos (`grupo` repetido na consulta), foto que
@@ -196,12 +197,12 @@ async function listaNaJanela(page: Page, lista: Locator, quantas: number) {
   await expect(lista.getByRole('option')).toHaveCount(quantas);
   const opcoes = await lista.getByRole('option').all();
   for (const opcao of opcoes) {
-    const b = (await opcao.boundingBox())!;
+    const b = (await caixaParada(opcao))!;
     const nome = await opcao.getAttribute('aria-label');
     expect(b.x, `${nome} começa fora da janela`).toBeGreaterThanOrEqual(-0.5);
     expect(b.x + b.width, `${nome} passa da borda direita`).toBeLessThanOrEqual(janela.width + 0.5);
   }
-  const caixa = (await lista.boundingBox())!;
+  const caixa = (await caixaParada(lista))!;
   expect(caixa.y).toBeGreaterThanOrEqual(-0.5);
 }
 

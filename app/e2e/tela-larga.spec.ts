@@ -12,6 +12,7 @@ import { PROPORCAO_DA_PRINCIPAL } from '../src/dominio/colunasDaVisaoGeral';
 import { LARGURA_DA_LISTA_DO_TREINO, LARGURA_DO_RESUMO_DO_TREINO } from '../src/dominio/colunasDoEditor';
 import { BIBLIOTECA, PLANO_ID as TREINO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { estadoFinanceiro, INADIMPLENTE, PAINEL_COM_DADOS, PERMISSOES_FINANCEIRO, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Tela larga (Ondas A e B): verifica larguras de 1366 a 3440 px com menu aberto e recolhido, ausência de rolagem
@@ -234,7 +235,7 @@ const MOBILIDADE: PlanoDetalhe<ConteudoMobilidadeApi> = {
 const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: nome, level: 2, exact: true }).first();
 
 async function caixa(alvo: Locator) {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 }

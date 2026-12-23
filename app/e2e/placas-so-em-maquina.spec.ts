@@ -10,6 +10,7 @@ import { ALUNO, json, type PedidoFalso } from './api-falsa';
 import {
   diaComExercicio, ELEVACAO, LEG, LISTA_DO_DIA, prepararAluno, semRolagemHorizontal, serieFeita, SUPINO, SUPINO_HALTERES, ultimoDaSerie, type OpcoesDoAluno,
 } from './placasDoAluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Placas só em máquina (D20) e "Carga de trabalho de hoje" em placas (D21), `docs/planos/placas-no-aluno.md`: o seletor
@@ -297,7 +298,7 @@ for (const largura of [360, 390, 430]) {
     await ultima.scrollIntoViewIfNeeded();
     const proximo = page.getByRole('button', { name: /^Próximo: Supino reto/ });
     await expect(proximo).toBeVisible();
-    const [a, b] = [await ultima.boundingBox(), await proximo.boundingBox()];
+    const [a, b] = [await caixaParada(ultima), await caixaParada(proximo)];
     expect(b!.height).toBeGreaterThanOrEqual(44);
     expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y + 1);
     // No último exercício o rodapé vira "Concluir treino".
@@ -306,7 +307,7 @@ for (const largura of [360, 390, 430]) {
     await expect(concluir).toBeVisible();
     const fim = page.getByTestId('serie-cor-2');
     await fim.scrollIntoViewIfNeeded();
-    const [c, d] = [await fim.boundingBox(), await concluir.boundingBox()];
+    const [c, d] = [await caixaParada(fim), await caixaParada(concluir)];
     expect(d!.height).toBeGreaterThanOrEqual(44);
     expect(c!.y + c!.height).toBeLessThanOrEqual(d!.y + 1);
     await semRolagemHorizontal(page);
