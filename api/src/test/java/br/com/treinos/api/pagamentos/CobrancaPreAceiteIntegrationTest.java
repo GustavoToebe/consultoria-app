@@ -560,6 +560,17 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aprovarComOutroPlanoQueNaoODoLinkExigeOMotivoDoValor() throws Exception {
+        ligarInfinitePay();
+        String outro = api.post("/financeiro/planos", admin, Map.of("nome", "Plano Fictício Maior", "valorCentavos", VALOR_DO_PLANO * 3,
+                "periodicidade", "MENSAL"), 200).path("id").asString();
+        String id = comProposta(VALOR_COMBINADO);
+        pagarNaInfinite(gerarInfinite(id).path("id").asString(), transacao(), VALOR_COMBINADO);
+        aprovar(id, "PAGO_AGORA", Map.of("planoComercialId", outro), 422);
+        aprovar(id, "PAGO_AGORA", Map.of("planoComercialId", outro, "motivoValor", "Trocou de plano depois de pagar"), 200);
+    }
+
+    @Test
     void aMesmaTransacaoNaoPagaDoisLinks() throws Exception {
         ligarInfinitePay();
         String primeira = comProposta(VALOR_COMBINADO);

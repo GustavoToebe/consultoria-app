@@ -585,7 +585,9 @@ public class InscricaoService {
                         "PAGAMENTO_NAO_CONFIRMADO");
             }
         } else if (i.getPagamento().confirmado()) {
-            throw new ConflictException("O pagamento desta inscrição já foi confirmado; use Aceitar.",
+            throw new ConflictException(i.getPagamento() == PagamentoInscricao.PAGO_ONLINE
+                    ? "Esta inscrição foi paga pelo link: aprove com Pagamento confirmado."
+                    : "O pagamento desta inscrição já foi confirmado; use Aceitar.",
                     "PAGAMENTO_JA_CONFIRMADO");
         }
         // Depois do estado da inscrição: o aceite repetido diz "já aceita" (com o aluno), mesmo que o questionário escolhido

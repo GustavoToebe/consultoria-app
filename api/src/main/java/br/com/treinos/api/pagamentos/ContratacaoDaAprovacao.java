@@ -89,7 +89,9 @@ public class ContratacaoDaAprovacao {
                     List.of(new FieldError("valorCentavos", "O valor é o que foi pago no link.")));
         }
         String motivo = Buscas.opcional(motivoValor);
-        UUID contratacaoId = contratar(alunoId, planoComercialId, paga.getValorCentavos(), motivo != null ? motivo : MOTIVO_DO_LINK,
+        // Com outro plano que não o do link, o motivo automático não vale: valor diferente do plano exige o motivo de quem aprova.
+        boolean outroPlano = paga.getPlanoComercialId() != null && !paga.getPlanoComercialId().equals(planoComercialId);
+        UUID contratacaoId = contratar(alunoId, planoComercialId, paga.getValorCentavos(), motivo != null || outroPlano ? motivo : MOTIVO_DO_LINK,
                 false, usuarioId);
         // O aluno acabou de nascer: a primeira mensalidade é a única (ou a mais antiga) em aberto.
         CobrancaAluno primeira = cobrancas.findByAlunoIdAndSituacaoOrderByVencimentoAscIdAsc(alunoId,
