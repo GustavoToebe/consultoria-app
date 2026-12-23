@@ -1,9 +1,12 @@
 package br.com.treinos.api.comunidade.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.data.domain.Page;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -193,7 +196,7 @@ public final class ComunidadeDtos {
 
     /**
      * {@code autorEhAluno} como em {@link ComentarioResponse}: só aluno ativo abre o perfil. {@code fotos} são ids, na ordem
-     * (os bytes vêm de {@code .../mural/fotos/{id}}). {@code capaId} (só no {@code VIDEO}; nulo sem capa) abre em
+     * (os bytes vêm de {@code .../mural/fotos/{id}}) e {@code medidasDasFotos} traz a medida de cada uma. {@code capaId} (só no {@code VIDEO}; nulo sem capa) abre em
      * {@code .../comunidade/capas/{id}}. {@code enquete} só vem no tipo {@code ENQUETE} (nulo nos outros). {@code reacoes} conta
      * por código ({@code CURTIR}, {@code FORCA}, {@code FOGO}, {@code PALMAS}, {@code RISO}) e {@code minhasReacoes} lista os
      * códigos que o próprio usuário deu. {@code respondida} só vale em {@code DUVIDA}: existe comentário visível
@@ -211,6 +214,7 @@ public final class ComunidadeDtos {
             String videoUrl,
             UUID capaId,
             List<UUID> fotos,
+            List<MedidaDaFoto> medidasDasFotos,
             EnqueteResponse enquete,
             boolean respondida,
             boolean fixado,
@@ -221,6 +225,12 @@ public final class ComunidadeDtos {
             List<String> minhasReacoes,
             long totalComentarios,
             @JsonInclude(JsonInclude.Include.NON_NULL) Long denuncias) {}
+
+    /** A página do mural da equipe: os campos da página do Spring ({@code content}, {@code totalElements}…) e {@code lidoEm}. */
+    public record PaginaDoMural(@JsonUnwrapped Page<MuralPostResponse> pagina, Instant lidoEm) {}
+
+    /** Medida em px de uma foto do post (mesma ordem de {@code fotos}); nulas em foto antiga. */
+    public record MedidaDaFoto(UUID id, Integer largura, Integer altura) {}
 
     /** Conquista no perfil: a do próprio aluno ({@link ConquistaResponse}) ou a que um colega vê ({@link ConquistaDoColega}). */
     public sealed interface ConquistaDoPerfil permits ConquistaResponse, ConquistaDoColega {}

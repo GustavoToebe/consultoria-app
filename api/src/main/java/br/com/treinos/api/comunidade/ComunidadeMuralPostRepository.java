@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,19 +16,30 @@ import java.util.UUID;
 public interface ComunidadeMuralPostRepository extends JpaRepository<ComunidadeMuralPost, UUID> {
 
     /**
-     * O mural visível: fixados primeiro, depois os mais novos. {@code tipo} vazio = todos; {@code busca} é o padrão de LIKE já sem
+     * O mural visível. {@code tipos} vem sempre preenchido (todos, se não houve filtro); {@code busca} é o padrão de LIKE já sem
      * acento ({@code Buscas.padraoSemAcento}, {@code %} = tudo); {@code soDenunciados} (só a equipe) deixa os que têm denúncia.
      * Dois modos de mural (V082): {@code todosOsPods} (só a fila da equipe) não filtra o pod; senão {@code soGeral} traz
      * {@code pod_id is null} e, sem ele, só o {@code podId} (o chamador passa o UUID zero quando {@code soGeral}: sentinela em
-     * vez de parâmetro nulo, que o JPQL não compara).
+     * vez de parâmetro nulo, que o JPQL não compara). {@code desde} (exclusivo) e {@code ate} (inclusivo) recortam por
+     * {@code criadoEm}, também com sentinelas.
      */
-    @Query("select p from ComunidadeMuralPost p where p.oculto = false and (:tipo = '' or p.tipo = :tipo) "
+    String DO_MURAL = " from ComunidadeMuralPost p where p.oculto = false and p.tipo in :tipos "
             + "and p.textoBusca like :busca escape '\\' "
             + "and (:todosOsPods = true or (:soGeral = true and p.podId is null) or (:soGeral = false and p.podId = :podId)) "
             + "and (:soDenunciados = false or exists (select 1 from ComunidadeMuralDenuncia d where d.postId = p.id)) "
-            + "order by p.fixado desc, p.criadoEm desc, p.id desc")
-    Page<ComunidadeMuralPost> mural(String tipo, String busca, boolean soDenunciados, boolean todosOsPods, boolean soGeral,
-                                    UUID podId, Pageable pageable);
+            + "and p.criadoEm > :desde and p.criadoEm <= :ate";
+
+    /** Fixados primeiro, depois os mais novos. */
+    @Query(value = "select p" + DO_MURAL + " order by p.fixado desc, p.criadoEm desc, p.id desc",
+            countQuery = "select count(p)" + DO_MURAL)
+    Page<ComunidadeMuralPost> mural(Collection<String> tipos, String busca, boolean soDenunciados, boolean todosOsPods,
+                                    boolean soGeral, UUID podId, Instant desde, Instant ate, Pageable pageable);
+
+    /** Mais reações primeiro (todos os códigos somados), sem privilégio do fixado. */
+    @Query(value = "select p" + DO_MURAL + " order by (select count(r) from ComunidadeMuralReacao r where r.postId = p.id) desc, "
+            + "p.criadoEm desc, p.id desc", countQuery = "select count(p)" + DO_MURAL)
+    Page<ComunidadeMuralPost> muralPorReacoes(Collection<String> tipos, String busca, boolean soDenunciados, boolean todosOsPods,
+                                              boolean soGeral, UUID podId, Instant desde, Instant ate, Pageable pageable);
 
     /** Publicações por pod (qualquer uma, inclusive oculta, pois todas somem com o grupo); só as contagens saem daqui. */
     interface ContagemDoPod {

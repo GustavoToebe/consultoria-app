@@ -274,6 +274,7 @@ export { default as SkipForward } from 'lucide-react-native/icons/skip-forward';
 export { default as SlidersHorizontal } from 'lucide-react-native/icons/sliders-horizontal';
 export { default as Smartphone } from 'lucide-react-native/icons/smartphone';
 export { default as Smile } from 'lucide-react-native/icons/face-slightly-smiling';
+export { default as SmilePlus } from 'lucide-react-native/icons/face-slightly-smiling-plus';
 export { default as Soup } from 'lucide-react-native/icons/soup';
 export { default as Sparkles } from 'lucide-react-native/icons/sparkles';
 export { default as Split } from 'lucide-react-native/icons/split';

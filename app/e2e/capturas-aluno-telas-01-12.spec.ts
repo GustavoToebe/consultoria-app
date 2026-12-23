@@ -2,10 +2,11 @@ import { mkdirSync } from 'node:fs';
 
 import { test, type Page, type Route } from '@playwright/test';
 
-import type { PaginaDoMural, PerfilDaComunidade, PostDoMural } from '../src/api/comunidadeTipos';
+import type { PerfilDaComunidade, PostDoMural } from '../src/api/comunidadeTipos';
 import type { MeusDadosResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, simularApi, type RespostasApi } from './api-falsa';
+import { muralDaEquipeFalso } from './mural-falso';
 
 /**
  * Capturas dos itens 8, 9 e 10 do lote aluno-telas-01-12 (antes e depois): perfil do colega com foto e redes, publicação com
@@ -73,10 +74,9 @@ async function abrirApp(page: Page, tema: 'CLARO' | 'ESCURO', largura: number) {
     f4: await jpegPaisagem(page, ['#b38cd9', '#5a9a7d']),
     perfil: await jpegPaisagem(page, ['#e0c090', '#406080']),
   };
-  const mural: PaginaDoMural = { content: [POST_UMA, POST_TRES], totalElements: 2 };
   const rotas: RespostasApi = {
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
-    'GET /aluno/comunidade/mural': { corpo: mural },
+    'GET /aluno/comunidade/mural': (p, route: Route) => json(route, muralDaEquipeFalso([POST_UMA, POST_TRES], p)),
     'GET /aluno/comunidade/aulas': { corpo: [] },
     'GET /aluno/comunidade/conquistas': { corpo: [] },
     'GET /aluno/comunidade/perfis': { corpo: { itens: [{ autorId: 'c1', nome: 'Ana (Aninha)', nivel: 3, temFoto: true }], total: 1 } },
