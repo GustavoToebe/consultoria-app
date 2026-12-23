@@ -189,7 +189,7 @@ function LinhaDoDia({ dia, hoje, comTitulo = false, aoAbrirItem }: { dia: DiaDaA
         {dia.itens.map((item) => (
           <View key={item.chave} role="listitem">
             {/* O bloco mostra o título do Início ("3 alunos"); o balão e o editor recebem o item original. */}
-            <BlocoDaAgenda item={paraOBloco(item, hoje)} hoje={hoje} aoAbrir={(_i, origem) => aoAbrirItem(original(item, hoje), origem ?? null)} />
+            <BlocoDaAgenda item={paraOBloco(item, hoje)} hoje={hoje} atualizacaoEhLink aoAbrir={(_i, origem) => aoAbrirItem(original(item, hoje), origem ?? null)} />
           </View>
         ))}
       </View>

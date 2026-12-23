@@ -4,7 +4,9 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { alunosAVista, fundoDoBloco, linhasDoItem, type LinhaDoItem, type TipoDaLinha } from '../../dominio/agendaItem';
-import { nomesPorExtenso } from '../../dominio/agendaPresencial';
+import { nomeDoCompromisso, nomesPorExtenso } from '../../dominio/agendaPresencial';
+import { caminhoAtualizacaoTreinador } from '../../dominio/atualizacao';
+import type { AtualizacaoDaLista } from '../../api/tipos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
@@ -19,7 +21,7 @@ import { RodapeDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import type { ItemAberto } from './useItemAberto';
-import { iconeDoTipo, MarcadorDaAgenda, nomeDoTipo, seloDoCompromissoComIcone, useCorDaAgenda } from './itemDaAgenda';
+import { iconeDoTipo, MarcadorDaAgenda, nomeDoTipo, seloDaAtualizacaoNaAgenda, seloDoCompromissoComIcone, useCorDaAgenda } from './itemDaAgenda';
 import { TABULAR } from './NumeroDoDia';
 
 const ICONES: Record<Exclude<TipoDaLinha, 'agenda'>, LucideIcon> = {
@@ -43,11 +45,15 @@ export function CabecalhoDoItem({ aberto, grande = false, acoes, noBalao = false
   // O compromisso diz os alunos por extenso (o bloco abrevia).
   const titulo = c ? (noBalao && c.participantes.length > 1 ? `${c.participantes.length} alunos` : nomesPorExtenso(c)) : item.titulo;
   const selo = c ? seloDoCompromissoComIcone(c) : null;
+  const daAtualizacao = item.origem === 'ATUALIZACAO' && item.fonte.origem === 'ATUALIZACAO' ? seloDaAtualizacaoNaAgenda(item.fonte.atualizacao, aberto.hoje) : null;
   const faixa = corDe(item.cor);
   const chip = selo ? <Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.Icone} pilula />
     : item.origem === 'ANIVERSARIO'
       ? <Selo texto={nomeDoTipo(item)} Icone={Cake} corDoIcone={faixa} categoria={{ cor: cores.texto, fundo: fundoDoBloco(faixa, cores.superficie, true) }} />
       : <Selo texto={nomeDoTipo(item)} Icone={iconeDoTipo(item)} pilula />;
+  // Ao lado: o tipo do compromisso (o "Outro" não diz nada) e o prazo da atualização, quando diz algo além do dia.
+  const aoLado = c && c.tipo !== 'OUTRO' ? <Selo texto={nomeDoCompromisso(c)} pilula />
+    : daAtualizacao ? <Selo texto={daAtualizacao.curto} tipo={daAtualizacao.tipo} Icone={daAtualizacao.Icone} pilula /> : null;
   return (
     <View style={estilos.cabecalho}>
       <View style={estilos.titulo}>
@@ -55,7 +61,7 @@ export function CabecalhoDoItem({ aberto, grande = false, acoes, noBalao = false
         <Texto variante={grande ? 'titulo' : 'bloco'} nivel={2} style={[estilos.flex, item.cancelado && estilos.riscado]}>{titulo}</Texto>
         {acoes ? <View style={estilos.acoesDoTopo}>{acoes}</View> : null}
       </View>
-      <View style={[estilos.chip, unico && { paddingLeft: (grande ? 40 : 36) + espaco(1.5) }]}>{chip}</View>
+      <View style={[estilos.chip, unico && { paddingLeft: (grande ? 40 : 36) + espaco(1.5) }]}>{chip}{aoLado}</View>
     </View>
   );
 }
@@ -144,6 +150,12 @@ export function BotaoDaFicha({ alunoId }: { alunoId: string }) {
     aoTocar={() => { if (pendente()) confirmar(() => router.navigate(href)); else router.navigate(href); }} />;
 }
 
+/** A tela da atualização, com a fila das próximas (`aoSair`: o balão fecha antes). */
+export function BotaoDaAtualizacao({ atualizacao, meus, aoSair }: { atualizacao: AtualizacaoDaLista; meus: boolean; aoSair: (ir: () => void) => void }) {
+  return <Botao rotulo="Abrir atualização" style={estilos.aoLado}
+    aoTocar={() => aoSair(() => router.push(caminhoAtualizacaoTreinador(atualizacao, { situacao: 'PROXIMAS', meus }) as Href))} />;
+}
+
 /**
  * A confirmação (excluir, cancelar, escopo da série). `emLinha`: dentro do balão ancorado, que é um `Modal` próprio (o
  * `PainelConfirmacao` iria para o portal da raiz, atrás dele). Fora dele, o painel de sempre.
@@ -206,7 +218,7 @@ const estilos = StyleSheet.create({
   titulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
   // Os ícones do topo têm alvo de 44 e o desenho de 20: o recuo negativo põe o último na margem do conteúdo.
   acoesDoTopo: { flexDirection: 'row', alignItems: 'center', marginRight: -espaco(1) },
-  chip: { flexDirection: 'row' },
+  chip: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.75) },
   aoLado: { alignSelf: 'flex-start' },
   flex: { flex: 1, minWidth: 0 },
   riscado: { textDecorationLine: 'line-through' },

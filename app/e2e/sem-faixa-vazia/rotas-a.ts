@@ -94,8 +94,8 @@ export const ROTAS_A: RotaDoPainel[] = [
     preparar: async (page) => { await fixarHoje(page); await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: ['revisao:prescricao-ao-lado'] })), TREINADOR.id); },
     pronta: /Semana corrida no trabalho/ },
 
-  ...(['dia', 'semana', 'mes', 'ano'] as const).map((visao, i): RotaDoPainel => ({
-    arquivo: 'treinador/agenda/index', nome: `Agenda · ${['Dia', 'Semana', 'Mês', 'Ano'][i]}`, caminho: `/treinador/agenda?visao=${visao}`, api: API_DA_AGENDA, ...comRelogio, faixaAceitaEm: LATERAL_EM_3440,
+  ...(['dia', 'semana', 'mes', 'ano', 'lista'] as const).map((visao, i): RotaDoPainel => ({
+    arquivo: 'treinador/agenda/index', nome: `Agenda · ${['Dia', 'Semana', 'Mês', 'Ano', 'Lista'][i]}`, caminho: `/treinador/agenda?visao=${visao}`, api: API_DA_AGENDA, ...comRelogio, faixaAceitaEm: LATERAL_EM_3440,
     pronta: visao === 'ano' ? 'Estudos' : NOMES_DA_AGENDA[1],
   })),
 

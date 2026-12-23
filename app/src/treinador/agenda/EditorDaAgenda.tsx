@@ -5,8 +5,10 @@ import type { AgendaPessoal, Compromisso, EscopoDaSerie, EventoDetalhe } from '.
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import { detalheDoEvento, listarAgendasPessoais, listarCompromissos, responsaveisEquipe } from '../../api/rotas';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
-import { minutoDoDiaEmBrasilia } from '../../dominio/agendaCalendario';
-import { horarioSugerido, ROTULOS_DA_CRIACAO, textoDasPerdas, type TipoDaCriacao, trocarTipoDaCriacao } from '../../dominio/agendaCriacao';
+import { horariosOcupados, itemDeCompromisso, minutoDoDiaEmBrasilia } from '../../dominio/agendaCalendario';
+import {
+  faltaParaSalvar, proximoHorarioLivre, type RascunhoDaCriacao, ROTULOS_DA_CRIACAO, textoDasPerdas, type TipoDaCriacao, trocarTipoDaCriacao,
+} from '../../dominio/agendaCriacao';
 import {
   agendaDoFormulario, alvoDoEvento, ehSerieDeEventos, explicacaoDoEscopoDoEvento, formularioDeEventoNovo, formularioDoEvento,
 } from '../../dominio/agendaEvento';
@@ -14,8 +16,9 @@ import {
   explicacaoDoEscopo, formularioDoCompromisso, formularioNovo, hojeEmBrasilia, ROTULOS_DO_ESCOPO, textoDaOcorrencia,
 } from '../../dominio/agendaPresencial';
 import { escoposDaEdicao, travasDoEscopo } from '../../dominio/agendaRepeticao';
-import { somarDias } from '../../dominio/formatos';
+import { dataDaTela, somarDias } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Escolha } from '../../ui/Escolha';
@@ -33,8 +36,8 @@ export interface PropsDoEditorDaAgenda {
   visivel: boolean;
   /** Fechar sem salvar (Cancelar, X, Esc ou toque fora; com algo digitado, pergunta "Sair sem salvar?"). */
   aoFechar: () => void;
-  /** Abrir para criar: o tipo do segmento (padrão: compromisso), o dia (AAAA-MM-DD; padrão: hoje) e a hora (HH:MM; padrão: a próxima meia hora). */
-  inicial?: { tipo?: 'COMPROMISSO' | 'EVENTO'; data?: string; hora?: string };
+  /** Abrir para criar: o tipo do segmento (padrão: compromisso), o dia (AAAA-MM-DD; padrão: hoje) e a hora (HH:MM; padrão: o próximo horário livre do expediente). Ou um `rascunho` já preenchido. */
+  inicial?: { tipo?: 'COMPROMISSO' | 'EVENTO'; data?: string; hora?: string; rascunho?: RascunhoDaCriacao };
   /** Abrir para editar: o compromisso ou a ocorrência do evento (o tipo não muda). Aniversário e atualização não se editam aqui. */
   editar?: ItemDaAgenda;
   /** Gravou: quem abriu relê a agenda. O editor fecha logo depois (chama `aoFechar`). */
@@ -44,6 +47,8 @@ export interface PropsDoEditorDaAgenda {
   agendas?: readonly AgendaPessoal[] | null;
   /** Compromissos já na tela, para o aviso de horário do responsável antes de salvar (quem decide é a API). */
   carregados?: readonly Compromisso[];
+  /** Os horários em que a pessoa já está ocupada (compromissos e eventos), para sugerir o início; sem eles, os `carregados`. */
+  ocupados?: readonly { inicio: string; fim: string }[];
 }
 
 const OPCOES_DO_TIPO = (['compromisso', 'evento'] as const).map((valor) => ({ valor, rotulo: ROTULOS_DA_CRIACAO[valor] }));
@@ -55,11 +60,12 @@ const ID_DO_CORPO = 'editor-da-agenda';
  * O editor da Agenda, um só para o compromisso com aluno e o evento pessoal (agenda: editor unificado, 30/11; contrato em
  * `docs/planos/agenda-lista-e-editor-unificado-30-11.md`). Ao criar, o segmento "Compromisso com aluno | Evento pessoal" no
  * topo (trocar leva data, horário, repetição, local, notificações e observação; o que não passa é avisado). Ao editar, o tipo é fixo e,
- * numa série, "Só este | Este e os seguintes | Todos" vem antes dos campos e trava o que a API não deixa mudar naquele escopo
+ * numa série, "Só este | Este e os próximos | Todos" vem antes dos campos e trava o que a API não deixa mudar naquele escopo
  * (a data só em "Só este"; no evento, a agenda só em "Todos" e as notificações fora de "Só este"), com o motivo escrito.
  * Os dois tipos têm a mesma estrutura e altura (21/12): o primeiro bloco são os alunos ou o título e, embaixo, duas colunas no
  * PC (Quando | Detalhes), uma no celular; Salvar e Cancelar no rodapé fixo. Enter num campo de uma
- * linha salva; salvar não dispara duas vezes; o que foi digitado sobrevive ao erro (422 no campo, 409 no rodapé).
+ * linha salva; salvar não dispara duas vezes; o que foi digitado sobrevive ao erro (422 no campo, 409 no rodapé). Faltando algo, o
+ * "Salvar" fica desabilitado e diz o que falta; marcar em cima de outro compromisso avisa e deixa salvar (22/12).
  */
 export function EditorDaAgenda(props: PropsDoEditorDaAgenda) {
   if (!props.visivel) return null;
@@ -110,20 +116,26 @@ interface PropsDoFormulario extends PropsDoEditorDaAgenda {
   recarregarAgendas: () => void;
 }
 
-function Formulario({ alvo, detalheDoEvento: e, responsaveis, agendas, erroDasAgendas, recarregarAgendas, inicial, carregados, aoFechar, aoSalvar }: PropsDoFormulario) {
+function Formulario({ alvo, detalheDoEvento: e, responsaveis, agendas, erroDasAgendas, recarregarAgendas, inicial, carregados, ocupados, aoFechar, aoSalvar }: PropsDoFormulario) {
   const { usuario } = useSessao();
+  const { preferencias } = useTema();
   const hoje = hojeEmBrasilia();
   const c0 = alvo?.tipo === 'compromisso' ? alvo.compromisso : null;
   const editando = alvo !== null;
-  const [tipo, setTipo] = useState<TipoDaCriacao>(alvo?.tipo ?? (inicial?.tipo === 'EVENTO' ? 'evento' : 'compromisso'));
+  const [tipo, setTipo] = useState<TipoDaCriacao>(alvo?.tipo ?? inicial?.rascunho?.tipo ?? (inicial?.tipo === 'EVENTO' ? 'evento' : 'compromisso'));
   // Os formulários de abrir, uma vez: são também a referência do "Sair sem salvar?" e do que o escopo devolve.
   const [iniciais] = useState(() => {
-    const { data, hora } = inicial?.hora ? { data: inicial.data ?? hoje, hora: inicial.hora }
-      : horarioSugerido(inicial?.data ?? hoje, hoje, minutoDoDiaEmBrasilia(new Date()));
+    const r = inicial?.rascunho;
+    const veio = r?.compromisso ?? r?.evento;
+    const { data, hora } = veio ? { data: dataDaTela(veio.data) || hoje, hora: veio.hora } : inicial?.hora ? { data: inicial.data ?? hoje, hora: inicial.hora }
+      : proximoHorarioLivre({
+        data: inicial?.data ?? hoje, hoje, minutoDeAgora: minutoDoDiaEmBrasilia(new Date()), trabalho: preferencias.horarioDeTrabalho,
+        ocupados: ocupados ?? horariosOcupados((carregados ?? NADA).map(itemDeCompromisso), usuario?.id ?? null),
+      });
     const eu = responsaveis.some((r) => r.id === usuario?.id) ? usuario?.id ?? '' : '';
     return {
-      compromisso: c0 ? formularioDoCompromisso(c0) : formularioNovo(eu, data, hora),
-      evento: e ? formularioDoEvento(e) : formularioDeEventoNovo('', data, hora),
+      compromisso: c0 ? formularioDoCompromisso(c0) : r?.compromisso ?? formularioNovo(eu, data, hora),
+      evento: e ? formularioDoEvento(e) : r?.evento ?? formularioDeEventoNovo('', data, hora),
     };
   });
 
@@ -133,7 +145,7 @@ function Formulario({ alvo, detalheDoEvento: e, responsaveis, agendas, erroDasAg
   const proximos = useCarregar(carregados || tipo !== 'compromisso' ? null : `editor-conflitos:${diaAberto}`,
     () => listarCompromissos({ de: somarDias(diaAberto, -1), ate: somarDias(diaAberto, 1) }));
   const c = useFormularioDoCompromisso({
-    compromisso: c0, inicial: () => iniciais.compromisso, ativo: tipo === 'compromisso', hoje, responsaveis, carregados: carregados ?? proximos.dados ?? NADA,
+    compromisso: c0, inicial: () => iniciais.compromisso, nomesDosAlunos: inicial?.rascunho?.nomes, ativo: tipo === 'compromisso', hoje, responsaveis, carregados: carregados ?? proximos.dados ?? NADA,
   });
   const ev = useFormularioDoEvento({ evento: e, inicial: () => iniciais.evento, agendas, ativo: tipo === 'evento', hoje });
   const [perdas, setPerdas] = useState<string | null>(null);
@@ -156,11 +168,11 @@ function Formulario({ alvo, detalheDoEvento: e, responsaveis, agendas, erroDasAg
     setEscopo(novo);
   };
 
-  const agendaSugerida = agendaDoFormulario(agendas ?? [])?.id ?? '';
+  const agendaDeAbrir = iniciais.evento.agendaId || (agendaDoFormulario(agendas ?? [])?.id ?? '');
   const mudouCompromisso = JSON.stringify(c.form) !== JSON.stringify(iniciais.compromisso);
   const mudouEvento = editando ? JSON.stringify(ev.form) !== JSON.stringify(iniciais.evento)
-    : JSON.stringify({ ...ev.form, agendaId: '' }) !== JSON.stringify(iniciais.evento) || ev.form.agendaId !== agendaSugerida;
-  const alterado = editando ? (tipo === 'compromisso' ? mudouCompromisso : mudouEvento) : mudouCompromisso || mudouEvento;
+    : JSON.stringify({ ...ev.form, agendaId: '' }) !== JSON.stringify({ ...iniciais.evento, agendaId: '' }) || ev.form.agendaId !== agendaDeAbrir;
+  const alterado = editando ? (tipo === 'compromisso' ? mudouCompromisso : mudouEvento) : !!inicial?.rascunho?.alterado || mudouCompromisso || mudouEvento;
   const { fechar, aviso: perguntaDeSaida } = useFecharComAviso(true, alterado, aoFechar);
 
   // Trocar o tipo não encolhe a janela: os campos novos ocupam pelo menos a altura dos que saíram.
@@ -199,6 +211,7 @@ function Formulario({ alvo, detalheDoEvento: e, responsaveis, agendas, erroDasAg
     focarErro();
   };
   const enviar = () => void salvar();
+  const falta = faltaParaSalvar(tipo, c.form, ev.form);
 
   const semAgendas = tipo === 'evento' && agendas === null;
   const ocorrencia = c0 ? textoDaOcorrencia(c0) : null;
@@ -230,7 +243,8 @@ function Formulario({ alvo, detalheDoEvento: e, responsaveis, agendas, erroDasAg
 
   const rodape = <>
     <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />
-    {semAgendas ? null : <Botao rotulo="Salvar" aoTocar={enviar} carregando={salvando} desabilitado={salvando} motivo="Salvando." />}
+    {semAgendas ? null : <Botao rotulo={tipo === 'compromisso' ? c.rotuloDoSalvar : 'Salvar'} aoTocar={enviar} carregando={salvando}
+      desabilitado={salvando || !!falta} motivo={salvando ? 'Salvando.' : falta ?? undefined} />}
   </>;
   return (
     <Folha visivel titulo={editando ? (tipo === 'evento' ? 'Editar evento' : 'Editar compromisso') : 'Criar'} aoFechar={fechar} rodape={rodape}

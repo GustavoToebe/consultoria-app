@@ -7,7 +7,6 @@ import br.com.treinos.api.agenda.AgendaCalendarioDtos.AgendaResponse;
 import br.com.treinos.api.agenda.AgendaCalendarioDtos.ContagemDaAgenda;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.web.NaoEncontradoException;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,12 +16,12 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Agendas pessoais de cada membro da equipe (D2): até {@value #AGENDAS_MAXIMO} por membro, cor da paleta fixa ou
- * livre ({@code #RRGGBB}). O dono é sempre quem está na sessão: agenda de outro membro ou de outra consultoria =
+ * Agendas pessoais de cada membro da equipe (D2): até {@value #AGENDAS_MAXIMO} por membro, com nome (que pode repetir) e
+ * cor da paleta fixa ou livre ({@code #RRGGBB}). O dono é sempre quem está na sessão: agenda de outro membro ou de outra consultoria =
  * 404, nunca 403. Apagar a agenda apaga os eventos dela (P4), com a contagem à parte para a confirmação.
  *
  * <p><b>Auditoria.</b> Resumo literal fixo, sem nome da agenda: o nome é texto livre do membro. Não trava a consultoria
- * (o plano dispensa); o limite é conferido antes, e quem recusa nome repetido (409 {@code AGENDA_NOME_EM_USO}) é só o índice único da V043.
+ * (o plano dispensa); o limite é conferido antes.
  */
 @Service
 public class AgendaPessoalService {
@@ -56,12 +55,7 @@ public class AgendaPessoalService {
             throw new ConflictException("Você já tem " + AGENDAS_MAXIMO + " agendas. Apague uma para criar outra.",
                     "LIMITE_DE_AGENDAS");
         }
-        AgendaPessoal criada;
-        try {
-            criada = agendas.saveAndFlush(new AgendaPessoal(dono, nome, cor));
-        } catch (DataIntegrityViolationException corrida) {
-            throw nomeEmUso();
-        }
+        AgendaPessoal criada = agendas.saveAndFlush(new AgendaPessoal(dono, nome, cor));
         auditoria.registrarEvento("AGENDA_PESSOAL_CRIADA", "AGENDA_PESSOAL", criada.getId(), "Criou uma agenda pessoal.");
         return resposta(criada);
     }
@@ -73,12 +67,7 @@ public class AgendaPessoalService {
         String nome = nomeValido(r.nome());
         String cor = corValida(r.cor());
         agenda.alterar(nome, cor);
-        AgendaPessoal salva;
-        try {
-            salva = agendas.saveAndFlush(agenda);
-        } catch (DataIntegrityViolationException corrida) {
-            throw nomeEmUso();
-        }
+        AgendaPessoal salva = agendas.saveAndFlush(agenda);
         auditoria.registrarEvento("AGENDA_PESSOAL_ALTERADA", "AGENDA_PESSOAL", id, "Alterou uma agenda pessoal.");
         return resposta(salva);
     }
@@ -136,9 +125,5 @@ public class AgendaPessoalService {
             throw new BadRequestException("Escolha uma cor da lista ou use um código como #2B6CD0.", "COR_INVALIDA");
         }
         return chave;
-    }
-
-    private static ConflictException nomeEmUso() {
-        return new ConflictException("Você já tem uma agenda com esse nome.", "AGENDA_NOME_EM_USO");
     }
 }

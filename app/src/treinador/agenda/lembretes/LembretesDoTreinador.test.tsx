@@ -41,7 +41,7 @@ const Renderer = require('react-test-renderer') as typeof import('react-test-ren
 const equipe = (id: string, responsavelId: string): Compromisso => ({
   id, responsavelId, responsavelNome: null, inicio: '2030-11-05T12:00:00Z', fim: '2030-11-05T13:00:00Z', data: '2030-11-05', hora: '09:00',
   horaFim: '10:00', duracaoMinutos: 60, local: null, observacao: null, cancelado: false, versao: 0, serieId: null,
-  ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [1440, 30],
+  tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [1440, 30],
   participantes: [{ id: 'a1', nome: 'Aluno Fictício', situacao: 'AGENDADO' }],
 });
 

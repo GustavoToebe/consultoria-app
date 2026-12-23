@@ -28,7 +28,7 @@ function compromisso(data: string, hora: string, horaFim: string, quem: number, 
   vez += 1;
   return {
     id: id('c', vez), responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome, cancelado: situacao === 'CANCELADO',
-    participantes: [{ id: id('a', quem), nome: NOMES[quem], situacao }], serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+    participantes: [{ id: id('a', quem), nome: NOMES[quem], situacao }], serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
     inicio: instante(data, hora), fim: instante(data, horaFim), data, hora, horaFim, duracaoMinutos: 60, local: null, observacao: null, versao: 0, lembretesMinutos: [],
   };
 }
@@ -117,7 +117,7 @@ for (const [largura, altura] of LARGURAS) {
       const conteudo = page.getByTestId('conteudo-da-agenda');
       const lista = page.getByTestId('dia-inteiro');
       await expect(lista.getByText('1 evento · 11 atualizações')).toBeVisible();
-      await expect(lista.getByRole('link', { name: /^Abrir atualização de / })).toHaveCount(11);
+      await expect(lista.getByRole('button', { name: /^Abrir atualização de / })).toHaveCount(11);
       const pista = await caixa(page.getByTestId('pista-dos-blocos').locator('..'));
       const daLista = await caixa(lista);
       expect(daLista.x).toBeGreaterThanOrEqual(pista.x + pista.width);
@@ -127,7 +127,7 @@ for (const [largura, altura] of LARGURAS) {
       expect(daLista.width).toBeGreaterThan(area.width * 0.3);
       await hojeNoCirculo(conteudo);
       // A hora vem antes do nome; o cancelado é riscado, com o selo, e sem perder contraste.
-      const bruno = conteudo.getByRole('button', { name: /Bruno Exemplo/ });
+      const bruno = conteudo.getByRole('button', { name: /^Abrir compromisso de Bruno Exemplo/ });
       expect((await caixa(bruno.getByText('09:00 – 10:00'))).y).toBeLessThan((await caixa(bruno.getByText('Bruno Exemplo'))).y);
       const cancelado = conteudo.getByRole('button', { name: /Carla Teste.*cancelado/ });
       await expect(cancelado.getByText('Carla Teste')).toHaveCSS('text-decoration-line', 'line-through');
@@ -142,7 +142,7 @@ for (const [largura, altura] of LARGURAS) {
       const mais = faixa.getByRole('button', { name: `Mais 8 de dia inteiro em ${SEGUNDA}. Ver todos` });
       await expect(mais).toHaveText('+8');
       // Segunda: 3 atualizações e o evento; quarta: 4 das 7.
-      await expect(faixa.getByRole('link', { name: /^Abrir atualização/ })).toHaveCount(3 + 4);
+      await expect(faixa.getByRole('button', { name: /^Abrir atualização/ })).toHaveCount(3 + 4);
       await hojeNoCirculo(page.getByTestId('conteudo-da-agenda'));
       await semRolagemLateral(page);
       await foto(page, `${largura}-semana`);
@@ -158,7 +158,7 @@ for (const [largura, altura] of LARGURAS) {
 
       const expandir = faixa.getByRole('button', { name: 'Expandir dia inteiro' });
       await expandir.click();
-      await expect(faixa.getByRole('link', { name: /^Abrir atualização/ })).toHaveCount(11 + 7);
+      await expect(faixa.getByRole('button', { name: /^Abrir atualização/ })).toHaveCount(11 + 7);
       await expect(page.getByTestId('pista-dos-blocos').first()).toBeVisible();
       await foto(page, `${largura}-semana-expandida`);
       await faixa.getByRole('button', { name: 'Recolher dia inteiro' }).click();
@@ -191,7 +191,7 @@ for (const [largura, altura] of LARGURAS) {
       await grupo.click();
       const doDia = page.getByTestId('itens-do-dia');
       await dentroDaJanela(page, doDia);
-      await expect(doDia.getByRole('link', { name: /^Abrir atualização/ })).toHaveCount(11);
+      await expect(doDia.getByRole('button', { name: /^Abrir atualização/ })).toHaveCount(11);
       await expect(doDia.getByRole('button', { name: /^Abrir compromisso/ })).toHaveCount(0);
       await foto(page, `${largura}-mes-grupo`);
       await doDia.getByRole('button', { name: 'Fechar' }).click();
@@ -324,7 +324,7 @@ test('erro da API: no Ano, a falha dos itens do dia aparece na lista dele, com n
   const doDia = page.getByTestId('itens-do-dia');
   await expect(doDia.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
   // O que chegou das outras fontes continua na lista.
-  await expect(doDia.getByRole('link', { name: /^Abrir atualização/ })).toHaveCount(11);
+  await expect(doDia.getByRole('button', { name: /^Abrir atualização/ })).toHaveCount(11);
   await foto(page, '1366-ano-erro');
   falha = false;
   await doDia.getByRole('button', { name: 'Tentar de novo' }).click();

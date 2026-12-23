@@ -32,7 +32,7 @@ function compromisso(id: string, alunos: AlunoResumo[], hora: string, extra: Par
   return {
     id, responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome,
     participantes: alunos.map((a) => ({ id: a.id, nome: a.nome, situacao: 'AGENDADO' })), cancelado: false,
-    serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+    serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
     inicio: inicio.toISOString(), fim: fim.toISOString(), data: HOJE, hora, horaFim: horaDe(fim), duracaoMinutos: 60, local: null,
     observacao: null, versao: 0, lembretesMinutos: [30], ...extra,
   };

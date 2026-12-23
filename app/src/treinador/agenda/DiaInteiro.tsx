@@ -19,7 +19,7 @@ const PARTE_DA_JANELA = 0.4;
 /** No Dia, cada item de dia inteiro ocupa uma coluna de pelo menos isto. */
 const COLUNA_DO_ITEM = 280;
 
-interface DosItens { hoje: string; meus: boolean; aoAbrir: AoAbrirItem; escolhido: string | null; barraFina: object }
+interface DosItens { hoje: string; aoAbrir: AoAbrirItem; escolhido: string | null; barraFina: object }
 
 /**
  * "Dia inteiro" da Semana (22/12): até 4 itens por dia, o "+3" que abre a lista do dia e, com algo escondido, "Expandir", que
@@ -88,7 +88,7 @@ function ItemDaFaixa({ item, escolhido, aoRotulo, ...resto }: Omit<DosItens, 'ba
  * "Dia inteiro" do Dia (22/12): a área à direita da grade de horas, com a contagem por tipo na faixa e os itens em lista (em
  * colunas quando a largura deixa), com rolagem própria. Sem nada, some: a coluna vazia seria uma faixa vazia (regra de 08/12).
  */
-export function ListaDeDiaInteiro({ itens, hoje, meus, aoAbrir, escolhido, barraFina, alturaDaFaixa }: DosItens & { itens: readonly ItemDoCalendario[]; alturaDaFaixa: number }) {
+export function ListaDeDiaInteiro({ itens, hoje, aoAbrir, escolhido, barraFina, alturaDaFaixa }: DosItens & { itens: readonly ItemDoCalendario[]; alturaDaFaixa: number }) {
   const { cores, bordas } = useTema();
   if (!itens.length) return null;
   return (
@@ -99,7 +99,7 @@ export function ListaDeDiaInteiro({ itens, hoje, meus, aoAbrir, escolhido, barra
       </View>
       <ScrollView {...barraFina} style={estilos.rolagem} contentContainerStyle={estilos.lista}>
         <Grade gap={espaco(0.75)} colunas={(l) => Math.max(1, Math.floor((l + espaco(0.75)) / (COLUNA_DO_ITEM + espaco(0.75))))}>
-          {itens.map((item) => <BlocoDaAgenda key={item.chave} item={item} hoje={hoje} meus={meus} aoAbrir={aoAbrir} escolhido={item.chave === escolhido} statusEmbaixo />)}
+          {itens.map((item) => <BlocoDaAgenda key={item.chave} item={item} hoje={hoje} aoAbrir={aoAbrir} escolhido={item.chave === escolhido} statusEmbaixo />)}
         </Grade>
       </ScrollView>
     </View>

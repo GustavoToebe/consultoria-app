@@ -1,23 +1,59 @@
 // agenda: criar unificado (23/11)
-import { dicaDaGradeVazia, errosDaApiNoFormulario, horarioSugerido, textoDaDuracaoDoHorario, textoDasPerdas, trocarTipoDaCriacao } from './agendaCriacao';
+import type { Compromisso, EventoDetalhe } from '../api/agendaTipos';
+import { copiaDoCompromisso, copiaDoEvento, dicaDaGradeVazia, errosDaApiNoFormulario, faltaParaSalvar, proximoHorarioLivre, textoDaDuracaoDoHorario, textoDasPerdas, trocarTipoDaCriacao } from './agendaCriacao';
 import { formularioDeEventoNovo } from './agendaEvento';
-import { erroDoFim, fimDaHora, formularioNovo, inicioMudou, LIMITES_COMPROMISSO, opcaoDigitadaDoFim } from './agendaPresencial';
+import { erroDoFim, fimDaHora, formularioNovo, inicioMudou, instanteDeBrasilia, LIMITES_COMPROMISSO, minutosDaHora, opcaoDigitadaDoFim } from './agendaPresencial';
 
 const HOJE = '2026-11-23';
 
-describe('horarioSugerido', () => {
-  it('arredonda para a próxima meia hora; meia hora em ponto fica', () => {
-    expect(horarioSugerido(HOJE, HOJE, 14 * 60 + 10)).toEqual({ data: HOJE, hora: '14:30' });
-    expect(horarioSugerido(HOJE, HOJE, 14 * 60 + 30)).toEqual({ data: HOJE, hora: '14:30' });
-    expect(horarioSugerido(HOJE, HOJE, 0)).toEqual({ data: HOJE, hora: '00:00' });
+describe('proximoHorarioLivre', () => {
+  const trabalho = { inicio: 8, fim: 18 };
+  const ocupado = (data: string, de: string, ate: string) => ({ inicio: instanteDeBrasilia(data, de), fim: instanteDeBrasilia(data, ate) });
+  const livre = (data: string, agora: string, ocupados: ReturnType<typeof ocupado>[] = [], duracao?: number) =>
+    proximoHorarioLivre({ data, hoje: HOJE, minutoDeAgora: minutosDaHora(agora)!, trabalho, ocupados, duracao });
+
+  it('hoje: a próxima meia hora; meia hora em ponto fica; antes do expediente, o começo dele', () => {
+    expect(livre(HOJE, '14:10')).toEqual({ data: HOJE, hora: '14:30' });
+    expect(livre(HOJE, '14:30')).toEqual({ data: HOJE, hora: '14:30' });
+    expect(livre(HOJE, '05:00')).toEqual({ data: HOJE, hora: '08:00' });
   });
-  it('em hoje, depois das 23:30 vira o dia seguinte às 00:00', () => {
-    expect(horarioSugerido(HOJE, HOJE, 23 * 60 + 50)).toEqual({ data: '2026-11-24', hora: '00:00' });
-    expect(horarioSugerido('2026-12-31', '2026-12-31', 23 * 60 + 31)).toEqual({ data: '2027-01-01', hora: '00:00' });
+  it('às 22:57, ou sem caber até o fim do expediente, vai para o dia seguinte', () => {
+    expect(livre(HOJE, '22:57')).toEqual({ data: '2026-11-24', hora: '08:00' });
+    expect(livre(HOJE, '17:00')).toEqual({ data: HOJE, hora: '17:00' });
+    expect(livre(HOJE, '17:01')).toEqual({ data: '2026-11-24', hora: '08:00' });
+    expect(livre(HOJE, '17:01', [], 30)).toEqual({ data: HOJE, hora: '17:30' });
   });
-  it('noutro dia a data fica e só a hora volta ao relógio', () => {
-    expect(horarioSugerido('2026-11-30', HOJE, 23 * 60 + 50)).toEqual({ data: '2026-11-30', hora: '00:00' });
-    expect(horarioSugerido('2026-11-30', HOJE, 9 * 60 + 1)).toEqual({ data: '2026-11-30', hora: '09:30' });
+  it('pula o que já está marcado, com a duração inteira livre; encostar não é sobrepor', () => {
+    expect(livre(HOJE, '09:10', [ocupado(HOJE, '09:30', '10:15'), ocupado(HOJE, '11:00', '12:00')])).toEqual({ data: HOJE, hora: '12:00' });
+    expect(livre(HOJE, '09:00', [ocupado(HOJE, '10:00', '11:00')])).toEqual({ data: HOJE, hora: '09:00' });
+    // O que vem da véspera ocupa a manhã.
+    expect(livre(HOJE, '06:00', [{ inicio: instanteDeBrasilia('2026-11-22', '23:00'), fim: instanteDeBrasilia(HOJE, '09:20') }])).toEqual({ data: HOJE, hora: '09:30' });
+  });
+  it('outro dia escolhido não muda, nem cheio', () => {
+    expect(livre('2026-11-30', '22:57', [ocupado('2026-11-30', '08:00', '09:00')])).toEqual({ data: '2026-11-30', hora: '09:00' });
+    expect(livre('2026-11-30', '10:00', [ocupado('2026-11-30', '07:00', '19:00')])).toEqual({ data: '2026-11-30', hora: '08:00' });
+  });
+  it('quinze dias cheios: amanhã no começo do expediente (o aviso de conflito fala)', () => {
+    const cheio = [{ inicio: instanteDeBrasilia('2026-11-01', '00:00'), fim: instanteDeBrasilia('2027-01-31', '00:00') }];
+    expect(livre(HOJE, '10:00', cheio)).toEqual({ data: '2026-11-24', hora: '08:00' });
+  });
+});
+
+describe('faltaParaSalvar', () => {
+  const c = () => ({ ...formularioNovo('r1', HOJE, '09:00'), alunoIds: ['a1'] });
+  const e = () => ({ ...formularioDeEventoNovo('ag1', HOJE, '09:00'), titulo: 'Reunião' });
+  it('compromisso: aluno, data, início, fim e responsável, nessa ordem', () => {
+    expect(faltaParaSalvar('compromisso', c(), e())).toBeNull();
+    expect(faltaParaSalvar('compromisso', { ...c(), alunoIds: [], hora: '' }, e())).toBe('Falta escolher o aluno');
+    expect(faltaParaSalvar('compromisso', { ...c(), data: '' }, e())).toBe('Falta a data');
+    expect(faltaParaSalvar('compromisso', { ...c(), hora: '' }, e())).toBe('Falta o início');
+    expect(faltaParaSalvar('compromisso', { ...c(), duracao: '' }, e())).toBe('Falta um fim válido');
+    expect(faltaParaSalvar('compromisso', { ...c(), responsavelId: '' }, e())).toBe('Falta escolher o responsável');
+  });
+  it('evento: título; no dia inteiro a hora não faz falta; digitado errado não é falta (o campo diz)', () => {
+    expect(faltaParaSalvar('evento', c(), { ...e(), titulo: '  ' })).toBe('Falta o título');
+    expect(faltaParaSalvar('evento', c(), { ...e(), diaInteiro: true, hora: '', duracao: '' })).toBeNull();
+    expect(faltaParaSalvar('evento', c(), { ...e(), hora: '9' })).toBeNull();
   });
 });
 
@@ -28,7 +64,8 @@ describe('fim acompanha o início (duração mantida)', () => {
     const depois = inicioMudou(f, '23:30');
     expect(depois.duracao).toBe('60');
     expect(fimDaHora(depois.hora, depois.duracao)).toBe('00:30');
-    expect(textoDaDuracaoDoHorario(depois.hora, depois.duracao)).toBe('1 h, dia seguinte');
+    expect(textoDaDuracaoDoHorario(depois.hora, depois.duracao)).toBe('1 h, termina no dia seguinte');
+    expect(textoDaDuracaoDoHorario('23:00', '60')).toBe('1 h, termina à meia-noite');
   });
   it('fim digitado antes do início é o dia seguinte; fim igual ao início é recusado no compromisso', () => {
     const opcao = opcaoDigitadaDoFim('22:00', '01:00', LIMITES_COMPROMISSO);
@@ -126,5 +163,20 @@ describe('a troca de tipo leva as notificações', () => {
     const r = trocarTipoDaCriacao('evento', c, formularioDeEventoNovo('', HOJE), true);
     expect(r.evento.lembretes).toEqual(c.lembretes);
     expect(trocarTipoDaCriacao('compromisso', c, { ...r.evento, lembretes: [] }, true).compromisso.lembretes).toEqual([]);
+  });
+});
+
+describe('duplicar (22/12)', () => {
+  it('compromisso: avulso, sem quem cancelou, com os nomes; cancelado inteiro leva todos', () => {
+    const c = { tipo: 'RETORNO', data: HOJE, hora: '09:00', duracaoMinutos: 45, responsavelId: 'r1', local: null, observacao: null, lembretesMinutos: [30], serieId: 's1',
+      participantes: [{ id: 'a1', nome: 'Ana', situacao: 'AGENDADO' }, { id: 'a2', nome: 'Bia', situacao: 'CANCELADO' }] } as unknown as Compromisso;
+    const copia = copiaDoCompromisso(c);
+    expect(copia).toMatchObject({ tipo: 'compromisso', alterado: false, nomes: { a1: 'Ana' }, compromisso: { tipo: 'RETORNO', alunoIds: ['a1'], hora: '09:00', duracao: '45', repeticao: { tipo: 'NENHUMA' } } });
+    expect(copiaDoCompromisso({ ...c, participantes: [c.participantes[1]] }).compromisso?.alunoIds).toEqual(['a2']);
+  });
+  it('evento de série: só a ocorrência, sem a repetição', () => {
+    const e = { id: 'e1', agendaId: 'g1', titulo: 'Corrida', local: null, descricao: null, data: HOJE, diaInteiro: false, hora: '07:00', duracaoMinutos: 30,
+      repeticao: { tipo: 'SEMANAL', diasDaSemana: ['MONDAY'], vezes: 10 }, versao: 1, ocorrencia: null, lembretesMinutos: [] } as unknown as EventoDetalhe;
+    expect(copiaDoEvento(e).evento).toMatchObject({ titulo: 'Corrida', agendaId: 'g1', hora: '07:00', repeticao: { tipo: 'NENHUMA' } });
   });
 });

@@ -218,7 +218,7 @@ class LembretesDoEventoIntegrationTest extends AbstractIntegrationTest {
         JsonNode recusado = alterar(id, corpo("Só esta", dia10, null, List.of(15)), "ESTA", dia10, 400);
         assertThat(recusado.path("codigo").asString()).isEqualTo("LEMBRETES_SO_NA_SERIE");
         assertThat(recusado.path("message").asString())
-                .isEqualTo("Os lembretes valem para a série inteira: escolha 'Este e os seguintes' ou 'Todos'.");
+                .isEqualTo("Os lembretes valem para a série inteira: escolha 'Este e os próximos' ou 'Todos'.");
         assertThat(lista(detalhe(id))).containsExactly(15, 60);
         assertThat(excecoes(id)).isZero();
 

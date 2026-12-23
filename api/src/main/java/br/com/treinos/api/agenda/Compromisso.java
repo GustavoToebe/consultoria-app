@@ -2,6 +2,8 @@ package br.com.treinos.api.agenda;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -55,6 +57,10 @@ public class Compromisso {
     @Column(nullable = false)
     private boolean cancelado;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private TipoDeCompromisso tipo = TipoDeCompromisso.OUTRO;
+
     @Column(name = "serie_id")
     private UUID serieId;
 
@@ -92,6 +98,7 @@ public class Compromisso {
     public String getLocal() { return local; }
     public String getObservacao() { return observacao; }
     public boolean isCancelado() { return cancelado; }
+    public TipoDeCompromisso getTipo() { return tipo; }
     public UUID getSerieId() { return serieId; }
     public List<Integer> getLembretesMinutos() { return lembretesMinutos; }
     public UUID getCriadoPor() { return criadoPor; }
@@ -107,6 +114,10 @@ public class Compromisso {
     /** Troca a lista já validada ({@link LembretesDoCompromisso#validar}). */
     void definirLembretes(List<Integer> lembretesMinutos) {
         this.lembretesMinutos = lembretesMinutos;
+    }
+
+    void definirTipo(TipoDeCompromisso tipo) {
+        this.tipo = tipo;
     }
 
     /** Fim calculado sempre aqui, para nunca divergir do início e da duração. */

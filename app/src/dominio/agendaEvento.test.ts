@@ -203,7 +203,7 @@ describe('escopos de série', () => {
 
   it('textos de explicação e de confirmar a exclusão', () => {
     expect(explicacaoDoEscopoDoEvento('ESTA', '2026-11-02', HOJE)).toContain('02/11');
-    expect(explicacaoDoEscopoDoEvento('SEGUINTES', '2026-11-02', HOJE)).toMatch(/seguintes/);
+    expect(explicacaoDoEscopoDoEvento('SEGUINTES', '2026-11-02', HOJE)).toMatch(/próximos/);
     expect(explicacaoDoEscopoDoEvento('TODAS', '2026-11-02', HOJE)).toMatch(/Todos os eventos/);
     expect(textoDeExcluirEvento('ESTA', false)).toBe('Excluir este evento? Não dá para desfazer.');
     expect(textoDeExcluirEvento('ESTA', true)).toMatch(/Os outros da série continuam/);
@@ -398,7 +398,7 @@ describe('agendas pessoais', () => {
     expect(pedidoDaAgenda('Rosa', 'ROSA', existentes).pedido).toBeNull();
   });
 
-  it('renomear mantém o próprio nome e leva a versão', () => {
+  it('renomear aceita o próprio nome ou o de outra e leva a versão', () => {
     expect(pedidoDaAgenda('trabalho', 'TERRA', existentes, { id: 'a1', versao: 4 })).toEqual({ erros: {}, pedido: { nome: 'trabalho', cor: 'TERRA', versao: 4 } });
   });
 
@@ -446,7 +446,7 @@ describe('agendas pessoais', () => {
 describe('erros do calendário', () => {
   it('um texto em português por código da API', () => {
     const codigos = [
-      'LIMITE_DE_AGENDAS', 'AGENDA_NOME_EM_USO', 'AGENDA_INVALIDA', 'COR_INVALIDA', 'LIMITE_DE_EVENTOS', 'REPETICAO_INVALIDA', 'EVENTO_INVALIDO',
+      'LIMITE_DE_AGENDAS', 'AGENDA_INVALIDA', 'COR_INVALIDA', 'LIMITE_DE_EVENTOS', 'REPETICAO_INVALIDA', 'EVENTO_INVALIDO',
       'EVENTO_SEM_SERIE', 'OCORRENCIA_OBRIGATORIA', 'DATA_SO_NESTA_OCORRENCIA', 'AGENDA_SO_NA_SERIE_TODA', 'CONFLITO_EDICAO', 'PERIODO_INVALIDO', 'FILTRO_INVALIDO',
     ];
     for (const codigo of codigos) expect(textoDoErroDoCalendario({ codigo })).toEqual(expect.any(String));

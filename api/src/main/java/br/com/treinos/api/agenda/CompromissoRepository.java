@@ -1,5 +1,6 @@
 package br.com.treinos.api.agenda;
 
+import br.com.treinos.api.web.Buscas;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -16,16 +17,27 @@ import java.util.UUID;
  */
 public interface CompromissoRepository extends JpaRepository<Compromisso, UUID> {
 
+    String DO_PERIODO = "select c from Compromisso c where c.inicio < :ate and c.fim > :de "
+            + "and (:responsavelId is null or c.responsavelId = :responsavelId) "
+            + "and exists (select 1 from CompromissoAluno ca where ca.consultoriaId = c.consultoriaId "
+            + "and ca.compromissoId = c.id and ca.situacao in :situacoes) ";
+
     /**
      * Compromissos que tocam o período [{@code de}, {@code ate}) (sobreposição, não só o início: o das 23:30 de 60 minutos
      * aparece também no dia seguinte), com o responsável pedido e algum participante numa das situações pedidas.
      */
-    @Query("select c from Compromisso c where c.inicio < :ate and c.fim > :de "
-            + "and (:responsavelId is null or c.responsavelId = :responsavelId) "
-            + "and exists (select 1 from CompromissoAluno ca where ca.consultoriaId = c.consultoriaId "
-            + "and ca.compromissoId = c.id and ca.situacao in :situacoes) "
-            + "order by c.inicio, c.id")
+    @Query(DO_PERIODO + "order by c.inicio, c.id")
     List<Compromisso> doPeriodo(Instant de, Instant ate, UUID responsavelId, Collection<SituacaoCompromisso> situacoes);
+
+    /** {@link #doPeriodo} com o texto no nome de algum aluno ou no local; {@code padrao} de {@link Buscas#padraoSemAcento}. */
+    @Query(DO_PERIODO
+            + "and (" + Buscas.SQL_SEM_ACENTO_ANTES + "coalesce(c.local, '')" + Buscas.SQL_SEM_ACENTO_DEPOIS + " like :padrao escape '\\' "
+            + "or exists (select 1 from CompromissoAluno cb join Aluno a on a.id = cb.alunoId and a.consultoriaId = cb.consultoriaId "
+            + "where cb.consultoriaId = c.consultoriaId and cb.compromissoId = c.id "
+            + "and " + Buscas.SQL_SEM_ACENTO_ANTES + "a.nome" + Buscas.SQL_SEM_ACENTO_DEPOIS + " like :padrao escape '\\')) "
+            + "order by c.inicio, c.id")
+    List<Compromisso> doPeriodoComTexto(Instant de, Instant ate, UUID responsavelId, Collection<SituacaoCompromisso> situacoes,
+                                        String padrao);
 
     /**
      * Só o horário ({@code [inicio, fim]}) dos compromissos que tocam [{@code de}, {@code ate}), com o mesmo filtro de

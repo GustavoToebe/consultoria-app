@@ -32,7 +32,7 @@ function compromisso(id: string, alunos: AlunoResumo[], data: string, hora: stri
   return {
     id, responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome,
     participantes: alunos.map((a) => participante(a)), cancelado: false,
-    serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+    serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
     inicio: inicio.toISOString(), fim: fim.toISOString(), data, hora, horaFim, duracaoMinutos: 60, local: 'Sala 2',
     observacao: 'Observação fictícia', versao: 0, lembretesMinutos: [30], ...extra,
   };
@@ -177,7 +177,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       if (naLista) await expect(page.getByText('Hoje, 19/10')).toBeVisible();
       if (naLista) await expect(page.getByText('09:00 – 10:00 · Ana Fictícia', { exact: true })).toBeVisible();
       if (naLista) await expect(page.getByText('Compromisso · Sala 2 · com Treinadora Teste', { exact: true }).first()).toBeVisible();
-      await expect(page.getByRole('link', { name: /Abrir atualização de Bruno Exemplo/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Abrir atualização de Bruno Exemplo/ })).toBeVisible();
       if (naLista) await expect(page.getByText('1 compromisso · 1 atualização')).toBeVisible();
       // Vários alunos: dois nomes e "+2"; o selo resume a situação; a série aparece nos metadados; o cancelado se diz.
       if (naLista) await expect(page.getByText('Ana Fictícia, Bruno Exemplo +2')).toBeVisible();
@@ -232,18 +232,18 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
       // 409 com a data que conflita: a mensagem fica junto dos botões e o formulário continua preenchido.
       await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
-      await expect(folha.getByText('O responsável já tem compromisso nesse horário em 19/10. Escolha outro horário.')).toBeVisible();
+      await expect(folha.getByText('O responsável já tem compromisso nesse horário em 19/10. Dá para salvar mesmo assim.')).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Remover Carla Teste', exact: true })).toBeVisible();
       await escolherInicio(page, folha, '10:00');
-      await expect(folha.getByText(/Escolha outro horário/)).toHaveCount(0);
+      await expect(folha.getByText(/já tem compromisso nesse horário em/)).toHaveCount(0);
       await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toBeHidden();
       if (naLista) await expect(page.getByText('Bruno Exemplo e Carla Teste')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Abrir compromisso de Bruno Exemplo e Carla Teste, das 10h às 11h', exact: true })).toBeVisible();
 
       expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([
-        { alunoIds: [BRUNO.id, CARLA.id], responsavelId: TREINADOR.id, data: '2026-10-19', hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30] },
-        { alunoIds: [BRUNO.id, CARLA.id], responsavelId: TREINADOR.id, data: '2026-10-19', hora: '10:00', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30] },
+        { tipo: 'CONSULTA', alunoIds: [BRUNO.id, CARLA.id], responsavelId: TREINADOR.id, data: '2026-10-19', hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30], aceitarConflito: true },
+        { tipo: 'CONSULTA', alunoIds: [BRUNO.id, CARLA.id], responsavelId: TREINADOR.id, data: '2026-10-19', hora: '10:00', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30] },
       ]);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
@@ -287,7 +287,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await marcar.click();
       await expect(folha).toBeHidden();
       expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([
-        { alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: '2026-10-20', hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30] },
+        { tipo: 'CONSULTA', alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: '2026-10-20', hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30] },
       ]);
       expect(errosDaPagina).toEqual([]);
     });
@@ -348,7 +348,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(folha.getByText('6 compromissos, de 19/10 a 04/11')).toBeVisible();
 
       await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
-      await expect(folha.getByText('O responsável já tem compromisso nesse horário nestas datas: 21/10 e 28/10. Escolha outro horário.')).toBeVisible();
+      await expect(folha.getByText('O responsável já tem compromisso nesse horário nestas datas: 21/10 e 28/10. Dá para salvar mesmo assim.')).toBeVisible();
       // O formulário fica: troca só a hora e marca a série.
       await expect(folha.getByText('6 compromissos, de 19/10 a 04/11')).toBeVisible();
       await escolherInicio(page, folha, '07:00');
@@ -361,8 +361,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 
       const repeticao = { tipo: 'SEMANAL', diasDaSemana: ['MONDAY', 'WEDNESDAY'], vezes: 6 };
       expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([
-        { alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: '2026-10-19', hora: '08:00', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30], repeticao },
-        { alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: '2026-10-19', hora: '07:00', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30], repeticao },
+        { tipo: 'CONSULTA', alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: '2026-10-19', hora: '08:00', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30], repeticao },
+        { tipo: 'CONSULTA', alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: '2026-10-19', hora: '07:00', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30], repeticao },
       ]);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
@@ -406,7 +406,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(folha).toBeHidden();
 
       expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([{
-        alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: '2026-10-19', hora: '09:10', duracaoMinutos: 20, local: null, observacao: null, lembretesMinutos: [30],
+        tipo: 'CONSULTA', alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: '2026-10-19', hora: '09:10', duracaoMinutos: 20, local: null, observacao: null, lembretesMinutos: [30],
         repeticao: { tipo: 'SEMANAL', diasDaSemana: ['MONDAY'], vezes: 4 },
       }]);
       expect(naoTratadas).toEqual([]);
@@ -449,8 +449,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect.poll(() => pedidos.some((p) => p.caminho === '/agenda/compromissos/alunos-ocupados'
         && p.busca.get('ignorar') === 'k4' && p.busca.get('hora') === '16:00')).toBe(true);
       await expect(folha.getByText('Só o compromisso de 20/10.')).toBeVisible();
-      await opcao(folha, 'Salvar em', 'Este e os seguintes').click();
-      await expect(folha.getByText('O de 20/10 e os seguintes da série que ainda não terminaram.')).toBeVisible();
+      await opcao(folha, 'Salvar em', 'Este e os próximos').click();
+      await expect(folha.getByText('O de 20/10 e os próximos da série que ainda não terminaram.')).toBeVisible();
       // Fora de "Só este" a data não muda (a API recusa): travada, com o motivo.
       await expect(folha.getByLabel('Data', { exact: true })).not.toBeEditable();
       await expect(folha.getByText('A data só muda em "Só este".', { exact: true })).toBeVisible();
@@ -486,7 +486,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const puts = pedidos.filter((p) => p.metodo === 'PUT');
       expect(puts.map((p) => [p.caminho, p.busca.get('escopo')])).toEqual([['/agenda/compromissos/k4', 'SEGUINTES'], ['/agenda/compromissos/k4', null]]);
       expect(puts[0].corpo).toEqual({
-        alunoIds: [ANA.id, BRUNO.id, CARLA.id], responsavelId: TREINADOR.id, data: '2026-10-20', hora: '16:00', duracaoMinutos: 60,
+        tipo: 'OUTRO', alunoIds: [ANA.id, BRUNO.id, CARLA.id], responsavelId: TREINADOR.id, data: '2026-10-20', hora: '16:00', duracaoMinutos: 60,
         local: 'Sala 2', observacao: 'Observação fictícia', lembretesMinutos: [30], versao: 0,
       });
       expect(puts[1].corpo).toMatchObject({ data: '2026-10-21', versao: 1 });
@@ -584,7 +584,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
     test('sem AGENDA_LER a tela segue só com as atualizações, sem "Criar"', async ({ page }) => {
       const { naoTratadas, errosDaPagina, pedidos } = await abrirComoTreinador(page, [], { permissoes: ['ATUALIZACAO_LER'] });
       await page.goto('/treinador/agenda');
-      await expect(page.getByRole('link', { name: /Abrir atualização de Bruno Exemplo/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Abrir atualização de Bruno Exemplo/ })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Criar', exact: true })).toHaveCount(0);
       expect(pedidos.some((p) => p.caminho.startsWith('/agenda'))).toBe(false);
       expect(naoTratadas).toEqual([]);

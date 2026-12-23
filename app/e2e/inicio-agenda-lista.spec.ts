@@ -33,7 +33,7 @@ function compromisso(n: number, data: string, hora: string, horaFim: string, nom
     id: `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, responsavelId: TREINADOR.id, responsavelNome: null,
     inicio: instante(data, hora), fim: instante(data, horaFim), data, hora, horaFim, duracaoMinutos: 60, local: null, observacao: null, cancelado: false,
     participantes: nomes.map((nome, i) => ({ id: idDe(n * 10 + i), nome, situacao: 'AGENDADO' as const })), versao: 0, serieId: null,
-    ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [],
+    tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [],
   };
 }
 
