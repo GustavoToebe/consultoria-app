@@ -4,6 +4,7 @@ import {
   erroDoPdfEscolhido, htmlDoTextoFormatado, inserirCampo, instanteDeBrasilia, linhasDeEvidencia, modalidadeDaContratacao, notaDasFaltas,
   PADRAO_DA_TAG, podeCompletarOCadastro, rotuloDaContratacao, seloDoContrato, seloDoContratoDoAluno, TEXTO_DA_NOTA_DAS_FALTAS,
   CLAUSULA_DE_ACEITE_ELETRONICO, faixaDoMenor, podeCompletarOResponsavel, rotuloDoSignatario, TEXTO_DE_EXEMPLO_DO_MODELO,
+  impedimentosDasFaltas, modeloPadraoDeContrato, quemAssinaNaFicha, textoDoPrazoParaAssinar,
   motivoDaTagDesconhecida, temTagDesconhecida, textoDoUso, TEXTO_DO_MENOR_SEM_FINANCEIRO,
 } from './contratos';
 
@@ -284,5 +285,49 @@ describe('modelo com tag desconhecida, uso e o menor sem o Financeiro (15/12)', 
 
   it('o texto do menor sem o Financeiro é o do Gustavo', () => {
     expect(TEXTO_DO_MENOR_SEM_FINANCEIRO).toBe('Para aluno menor, o contrato usa dados do responsável no Financeiro. Peça a alguém com esse acesso.');
+  });
+});
+
+describe('estado vazio da ficha (22/12)', () => {
+  const HOJE = '2026-12-22';
+  const quem = (dataNascimento: string | null, comResponsavel = true) => quemAssinaNaFicha({ nome: 'Ananda Exemplo', dataNascimento, comResponsavel }, HOJE);
+
+  it('só o que vale para este aluno, com a virada no dia do aniversário', () => {
+    expect(quem('2008-12-22')).toEqual({ quem: 'ALUNO', texto: 'Ananda assina pelo app, na aba Contratos.' });
+    expect(quem('2008-12-23')).toEqual({ quem: 'PAR', texto: 'O aluno e o responsável assinam, cada um o seu.' });
+    expect(quem('2010-12-22').quem).toBe('PAR');
+    expect(quem('2010-12-23')).toEqual({ quem: 'RESPONSAVEL', texto: 'O responsável assina por um link, sem conta no app.' });
+    expect(quem(null)).toEqual({ quem: 'SEM_DATA', texto: 'Falta a data de nascimento para saber quem assina' });
+  });
+  it('sem o Financeiro só o aluno assina: a data não importa e não é cobrada', () => {
+    expect(quem(null, false).quem).toBe('ALUNO');
+    expect(quem('2015-01-01', false).quem).toBe('ALUNO');
+  });
+  it('prazo: o valor da consultoria, no singular e sem prazo', () => {
+    expect(textoDoPrazoParaAssinar(7)).toBe('Prazo para assinar: 7 dias');
+    expect(textoDoPrazoParaAssinar(1)).toBe('Prazo para assinar: 1 dia');
+    expect(textoDoPrazoParaAssinar(null)).toBe('Sem prazo: fica só como pendência.');
+  });
+  it('modelo padrão: a modalidade da contratação, depois o mais usado, depois o nome; nunca o que não gera', () => {
+    const m = (nome: string, p: object = {}) => ({ nome, arquivadoEm: null, ...p });
+    expect(modeloPadraoDeContrato([], null)).toBeNull();
+    expect(modeloPadraoDeContrato([m('B'), m('A')], null)?.nome).toBe('A');
+    expect(modeloPadraoDeContrato([m('A', { usadoEm: 1 }), m('B', { usadoEm: 3 })], null)?.nome).toBe('B');
+    expect(modeloPadraoDeContrato([m('A', { usadoEm: 9 }), m('B', { modalidadeSugerida: 'AVISTA' })], 'AVISTA')?.nome).toBe('B');
+    expect(modeloPadraoDeContrato([m('A', { usadoEm: 9 })], 'AVISTA')?.nome).toBe('A');
+    expect(modeloPadraoDeContrato([m('A', { arquivadoEm: '2026-12-01T00:00:00Z' }), m('B', { tagsDesconhecidas: ['#X.Y#'] })], null)).toBeNull();
+  });
+  it('impedimentos: uma linha por lugar de resolver', () => {
+    const f = (campo: string, mensagem: string) => ({ campo, mensagem });
+    expect(impedimentosDasFaltas([], true)).toEqual([]);
+    expect(impedimentosDasFaltas([f('#ALUNO.CPF#', 'Falta o CPF do aluno.'), f('#ALUNO.ENDERECO#', 'Falta o endereço do aluno.'), f('responsavel_cpf', 'Falta o CPF do responsável.')], true)).toEqual([
+      { onde: 'CADASTRO', texto: 'Falta o CPF do aluno. Falta o endereço do aluno' },
+      { onde: 'RESPONSAVEL', texto: 'Falta o CPF do responsável' },
+    ]);
+    const daContratacao = [f('plano', 'Falta o plano: escolha uma contratação.'), f('parcelas', 'Faltam as parcelas.'), f('valor_total', 'Falta o valor total.')];
+    expect(impedimentosDasFaltas(daContratacao.slice(0, 1), true)).toEqual([{ onde: 'CONTRATACAO', texto: 'Falta o plano: escolha uma contratação' }]);
+    expect(impedimentosDasFaltas(daContratacao, true)).toEqual([{ onde: 'CONTRATACAO', texto: 'Faltam os dados da contratação do aluno' }]);
+    // Sem FINANCEIRO_LER a prévia acusa a falta mesmo com o dado: a frase é a do perfil.
+    expect(impedimentosDasFaltas(daContratacao, false).map((i) => i.onde)).toEqual(['PERFIL']);
   });
 });

@@ -24,7 +24,7 @@ const ABAS_SEM_DADOS: [string, string, RotaDoPainel['pronta']][] = [
   // O último cartão posto nas pilhas com o vazio (as Trocas sem troca vêm depois e não desenham nada).
   ['Acompanhamento', 'acompanhamento', 'Nenhum recorde nos últimos 7 dias.'],
   ['Evolução', 'evolucao', 'Nenhum registro de peso.'],
-  ['Contratos', 'contratos', 'Nenhum contrato gerado para este aluno.'],
+  ['Contratos', 'contratos', 'Nenhum contrato ainda'],
   ['Ficha do aluno', 'ficha', /^Acesso ao app$/],
 ];
 

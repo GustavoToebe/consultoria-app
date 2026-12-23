@@ -242,11 +242,8 @@ export function CartaoTagsDosAlunos() {
         {lista.erro && !lista.dados ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} /> : null}
         {!lista.dados && lista.carregando ? <Esqueleto texto="Carregando as tags" cartoes={3} /> : null}
         {lista.dados && todas.length === 0 ? (
-          <View style={estilos.vazio}>
-            <Vazio titulo="Nenhuma tag ainda" nivel={3}
-              texto={podeGerir ? 'Crie a primeira no painel “Nova tag”. Tags são rótulos da equipe para achar e filtrar alunos.' : 'A equipe ainda não criou tags para os alunos.'} />
-            <ListaComIcones titulo="Para que servem" itens={COMO_USAR} />
-          </View>
+          <Vazio titulo="Nenhuma tag ainda" nivel={3} itens={COMO_USAR} rotuloDosItens="Para que servem"
+            texto={podeGerir ? 'Crie a primeira no painel “Nova tag”. Tags são rótulos da equipe para achar e filtrar alunos.' : 'A equipe ainda não criou tags para os alunos.'} />
         ) : null}
         {todas.length > 0 && tags.length === 0 ? <Vazio titulo="Nenhuma tag encontrada" nivel={3} texto="Confira a busca ou apague o texto para ver todas." /> : null}
         {linhas}
@@ -328,5 +325,4 @@ const estilos = StyleSheet.create({
   busca: { maxWidth: 360 },
   dentroDaRolagem: { paddingBottom: 2 },
   linhas: { gap: espaco(1) },
-  vazio: { gap: espaco(2) },
 });

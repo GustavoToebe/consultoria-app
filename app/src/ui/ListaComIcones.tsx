@@ -42,15 +42,19 @@ export function colunasAutomaticas(larguraDisponivel: number | undefined, total:
   return Math.min(MAXIMO_DE_COLUNAS, colunasDaGradeDeIndicadores(larguraDisponivel, total, { minimo: MINIMO_DA_CELULA_AUTO, vao: VAO }));
 }
 
+/** Largura máxima de um item em colunas (22/12): em tela larga os itens ficam juntos à esquerda, sem ir de ponta a ponta. */
+export const LARGURA_DO_ITEM = 420;
+
 /** O vão entre as colunas e entre as linhas (o `VAO_DAS_COLUNAS` dos Lembretes, onde a peça nasceu). */
 const VAO = espaco(3);
 
 /**
  * Lista de regras curtas, cada uma com um ícone `textoSuave` à esquerda (nasceu no "Quem recebe e por onde" dos Lembretes,
  * 28/11; peça compartilhada desde 11/12, também no "Como funciona" da InfinitePay). `colunas` vem de quem usa, já no primeiro
- * desenho (pela largura da área, nunca medida aqui: a lista não salta de uma coluna para várias). Em 2 ou 4 colunas cada linha
- * divide a largura toda (`linhasDaGrade`: 5 em 4 colunas = 3 + 2) e os itens da linha ficam com a mesma altura; em 1, um
- * embaixo do outro. `role="list"`: o leitor de tela anuncia quantos itens são.
+ * desenho (pela largura da área, nunca medida aqui: a lista não salta de uma coluna para várias). Em 2 a 4 colunas os itens
+ * ficam juntos à esquerda, com vão fixo e até `LARGURA_DO_ITEM` cada (22/12); a linha incompleta (`linhasDaGrade`: 5 em 4
+ * colunas = 3 + 2) segue as colunas da de cima e os itens da linha ficam com a mesma altura; em 1, um embaixo do outro.
+ * `role="list"`: o leitor de tela anuncia quantos itens são.
  */
 export function ListaComIcones({ itens, colunas = 1, titulo, tom = 'neutro', larguraDisponivel, compacta = false }: {
   itens: readonly ItemComIcone[];
@@ -85,6 +89,7 @@ function EmColunas({ celulas, colunas, vao }: { celulas: ReactNode[]; colunas: n
       {tamanhos.map((n, i) => (
         <View key={i} style={[estilos.linha, vao]}>
           {celulas.slice(inicios[i], inicios[i] + n).map((celula, j) => <View key={j} style={estilos.celula}>{celula}</View>)}
+          {Array.from({ length: tamanhos[0] - n }, (_, j) => <View key={`sobra-${j}`} style={estilos.celula} />)}
         </View>
       ))}
     </View>
@@ -126,7 +131,7 @@ const estilos = StyleSheet.create({
   pilha: { gap: VAO },
   comTitulo: { gap: espaco(2) },
   linha: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
-  celula: { flex: 1, minWidth: 0 },
+  celula: { flex: 1, minWidth: 0, maxWidth: LARGURA_DO_ITEM },
   item: { flexDirection: 'row', gap: espaco(1.5), alignItems: 'flex-start' },
   texto: { flex: 1, minWidth: 0 },
   nome: { fontFamily: fontes.semi },

@@ -65,7 +65,8 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas, aoA
   const situacao = aluno ? seloDaSituacao(aluno) : null;
   const lateral = situacao || aoAbrirMenu ? (
     <View style={[estilos.lateral, !emLinha && estilos.lateralEmbaixo]}>
-      {situacao ? <Selo texto={situacao.texto} tipo={situacao.tipo} ponto={situacao.ponto} /> : null}
+      {/* Na caixa, o `alignSelf` do selo não o tira do centro da linha do ⋯. */}
+      {situacao ? <View><Selo texto={situacao.texto} tipo={situacao.tipo} ponto={situacao.ponto} /></View> : null}
       {aoAbrirMenu ? <IconeBotao Icone={Ellipsis} moldura rotulo="Mais ações do aluno" aoTocar={aoAbrirMenu} /> : null}
     </View>
   ) : null;
@@ -121,7 +122,7 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas, aoA
 const ICONES: Record<IconeDoChip, LucideIcon> = { entrada: LogIn, documento: FileText, lapis: Pencil };
 
 /**
- * Um chip de data: o `Selo` com ícone (neutro em pílula, âmbar no "Nunca entrou no app", apagado sem pílula no cadastro) e a
+ * Um chip de data: o `Selo` com ícone (neutro em pílula, âmbar no "Nunca entrou no app") e a
  * data completa numa dica que abre com o mouse em cima ou com o foco do teclado (fecha ao sair; o leitor de tela ouve a data
  * no nome). Só o do plano é botão (abre a aba Planos).
  */
