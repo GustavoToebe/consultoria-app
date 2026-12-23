@@ -317,6 +317,30 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
   });
 }
 
+for (const largura of [390, 1280]) {
+  test(`"Mostrar balão" em Aparência e preferências esconde, mostra e volta com Restaurar padrão em ${largura} px`, async ({ page }) => {
+    await abrir(page, { largura, caminho: '/treinador/ajustes' });
+    const opcao = page.getByTestId('preferencias-layout').getByRole('switch', { name: 'Mostrar balão' });
+    await expect(opcao).toBeChecked();
+    await opcao.click();
+    await expect(page.getByTestId('balao-do-assistente')).toHaveCount(0);
+    await opcao.scrollIntoViewIfNeeded();
+    await capturar(page, `ajustes-mostrar-balao-${largura}`);
+    await page.reload();
+    await expect(opcao).not.toBeChecked();
+    await page.getByRole('button', { name: 'Restaurar padrão' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Restaurar' }).click();
+    await expect(opcao).toBeChecked();
+    await expect(page.getByTestId('balao-do-assistente')).toBeVisible();
+  });
+}
+
+test('sem o assistente, "Mostrar balão" não existe em Aparência e preferências', async ({ page }) => {
+  await abrir(page, { largura: 1280, chave: false, caminho: '/treinador/ajustes' });
+  await expect(page.getByTestId('preferencias-layout')).toBeVisible();
+  await expect(page.getByText('Mostrar balão')).toHaveCount(0);
+});
+
 test('o aluno nunca vê o balão nem consulta o assistente', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const api = await simularApi(page, await sessao(page, ALUNO, { agenteHabilitado: true, permissoes: ['AGENTE_USAR'] }));

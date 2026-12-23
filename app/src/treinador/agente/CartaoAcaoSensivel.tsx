@@ -46,7 +46,7 @@ function useSituacao(a: AcaoNaTela) {
  * servidor o que houve e, sem resposta, diz que não sabe.
  */
 export function CartaoAcaoSensivel({ acao: a }: { acao: AcaoNaTela }) {
-  const { mudarAcao } = useAgente()!;
+  const { mudarAcao, marcarExcluido } = useAgente()!;
   const { offline } = useSessao();
   const { avisar } = useAviso();
   const irPara = useIrPara();
@@ -133,7 +133,9 @@ export function CartaoAcaoSensivel({ acao: a }: { acao: AcaoNaTela }) {
     avisar(textos.feito, 'sucesso');
     // O plano excluído está aberto atrás da conversa: salvar ali já não acharia nada.
     const rota = contextoDaRota(caminho);
-    if (a.area === 'EXCLUSAO' && rota && 'planoId' in rota && rota.planoId === alvoDoCaminho(requisicao.caminho)) irPara(`/treinador/alunos/${a.alunoId}` as Href);
+    const excluido = a.area === 'EXCLUSAO' ? alvoDoCaminho(requisicao.caminho) : null;
+    if (excluido) marcarExcluido(excluido);
+    if (excluido && rota && 'planoId' in rota && rota.planoId === excluido) irPara(`/treinador/alunos/${a.alunoId}` as Href);
   });
 
   const recusar = () => rodar('recusar', async () => mudarAcao(a.id, await recusarPropostaDoAgente(a.id)));

@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 import { Platform } from 'react-native';
 
 import { identidadeDoAgente, preferenciasDoAgente } from '../../api/rotas';
-import type { AlteracaoDoAgente, IdentidadeDoAgente, SaldoDoAgente } from '../../api/tipos';
+import type { AlteracaoDoAgente, ConversaDoAgente, IdentidadeDoAgente, SaldoDoAgente } from '../../api/tipos';
 import { comArtigo, IDENTIDADE_PADRAO, type AcaoNaTela, type AlunoDoContexto, type MensagemNaTela, type ModoDaConversa } from '../../dominio/agente';
 import { useAviso } from '../../ui/Aviso';
 import { buscarNaRede, lerDaSessao, useCarregarDaSessao } from '../../ui/cacheDaSessao';
@@ -48,6 +48,12 @@ export interface Agente {
   tirarContexto: () => void;
   tirarApagaConversa: boolean;
   novaConversa: () => void;
+  /** Nula até o primeiro envio. */
+  conversaId: string | null;
+  /** Põe na tela uma conversa guardada; o próximo pedido continua nela. */
+  reabrirConversa: (c: ConversaDoAgente, aluno: AlunoDoContexto | null) => void;
+  /** A chave foi desligada no meio do uso: fecha, avisa e some. */
+  desligado: () => void;
   saldo: SaldoDoAgente | undefined;
   erroDoSaldo: unknown;
   relerSaldo: () => void;
@@ -58,9 +64,10 @@ export interface Agente {
   mudarAcao: (id: string, mudanca: Partial<AcaoNaTela>) => void;
   /** Planos que o assistente mudou e o editor aberto não mostra, porque tem alteração não salva. */
   foraDoEditor: ReadonlySet<string>;
-  /** Alterações que já foram publicadas por aqui. */
-  publicadas: ReadonlySet<string>;
+  /** A pessoa publicou o plano por um cartão. */
   marcarPublicado: (planoId: string) => void;
+  /** Uma ação sensível excluiu o plano: os outros cartões dele se encerram. */
+  marcarExcluido: (planoId: string) => void;
 }
 
 export const ContextoDoAgente = createContext<Agente | null>(null);

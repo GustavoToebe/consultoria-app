@@ -1,7 +1,7 @@
 import type { EventoAuditoria } from '../api/equipeTipos';
 import { categoriaDaAcao, ROTULO_DA_CATEGORIA } from './categoriasDeAuditoria';
 import { rotaDoObjeto, rotuloDoTipo, textoDoObjeto } from './objetoDaAuditoria';
-import { quandoCompleto } from './resumoDeAuditoria';
+import { autorDoEvento, quandoCompleto } from './resumoDeAuditoria';
 
 /**
  * O detalhe de um evento da Auditoria em blocos (21/12, A6 de `docs/planos/ajustes-e-acabamento-21-12.md`): o quê (a ação e
@@ -27,9 +27,10 @@ export function detalheDoEvento(e: EventoAuditoria, catalogo: Readonly<Record<st
   const tipo = rotuloDoTipo(e.entidade);
   return {
     oQue: { acao: catalogo[e.acao] ?? 'Ação registrada', categoria: categoria ? ROTULO_DA_CATEGORIA[categoria] : null },
-    quem: e.usuarioPerfil ? `${e.nomeUsuario} · ${e.usuarioPerfil}` : e.nomeUsuario,
+    quem: e.usuarioPerfil ? `${e.nomeUsuario} · ${e.usuarioPerfil}` : autorDoEvento(e),
     quando: quandoCompleto(e.criadoEm),
-    origem: e.origem?.trim() || null,
+    // A do assistente ("Over, a pedido de Bia") já é o texto de `quem`.
+    origem: e.aPedidoDe ? null : e.origem?.trim() || null,
     objeto: texto ? {
       texto, rota,
       rotuloDoLink: rota ? (tipo === 'Aluno' ? 'Abrir ficha do aluno' : `Abrir ${(tipo ?? 'objeto').toLocaleLowerCase('pt-BR')}`) : null,

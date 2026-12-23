@@ -4,8 +4,7 @@ import { useAgente, useIdentidadeDoAgente } from './agente';
 import { usePreferenciasDoBalao } from './preferenciasDoBalao';
 
 /**
- * "Mostrar balão" para uma `SecaoDeConfiguracao` de Aparência e preferências: `useAgente() ? <OpcaoMostrarBalao key="balao" /> : null`
- * na lista de linhas da seção Layout. Sem o assistente (aluno, chave desligada, sem a permissão) não desenha nada.
+ * "Mostrar balão", na seção Layout de Aparência e preferências do treinador (`TelaAjustes`). Sem o assistente (aluno, chave desligada, sem a permissão) não desenha nada.
  */
 export function OpcaoMostrarBalao() {
   const agente = useAgente();

@@ -4,9 +4,9 @@ import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } fr
 
 import { ErroApi } from '../../api/cliente';
 import { aluno as buscarAluno, apagarPreferenciaDoAgente, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, saldoDoAgente } from '../../api/rotas';
-import type { AlteracaoDoAgente } from '../../api/tipos';
+import type { AlteracaoDoAgente, ConversaDoAgente } from '../../api/tipos';
 import {
-  assistenteVisivel, contextoDaRota, contextoDoPedido, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, saldoDepoisDaResposta,
+  assistenteVisivel, comPlanoPublicado, contextoDaRota, contextoDoPedido, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, PRAZO_DO_SERVIDOR, respostaPendente, saldoDepoisDaResposta, semOPlano,
   tipoDoPlano, tirarPedeConversaNova, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela,
 } from '../../dominio/agente';
 import { FOLGA_DO_BALAO } from '../../dominio/balaoDoAgente';
@@ -27,14 +27,12 @@ import { relerRascunho } from './rascunhoNaTela';
 const SEM_CONFIRMACAO = 'A conexão caiu antes da resposta. O pedido pode ter sido atendido: atualize a conversa antes de enviar de novo.';
 const PAROU = 'Você parou de esperar. O pedido pode ter sido atendido: atualize a conversa antes de enviar de novo.';
 const AINDA_RESPONDENDO = 'O pedido ainda está sendo atendido. Espere um pouco e atualize de novo.';
-/** O servidor responde ou desiste em até 90 s; antes disso, resposta em branco é resposta em andamento. */
-const PRAZO_DO_SERVIDOR = 100_000;
 const comecarEspera = () => ({ controle: new AbortController(), saiuEm: Date.now() });
 const podeEstarRespondendo = (espera: ReturnType<typeof comecarEspera> | null) => !!espera && Date.now() - espera.saiuEm < PRAZO_DO_SERVIDOR;
 
 /**
  * O assistente nas telas do treinador, só com `agenteHabilitado` e `AGENTE_USAR`: sem isso, nem o contexto nem as consultas
- * existem. A conversa mora só aqui, em memória (nada no aparelho), e a `key` do usuário a apaga ao trocar de conta; sair
+ * existem. A conversa aberta mora só aqui, em memória (nada no aparelho; as anteriores vêm do servidor, em Conversas), e a `key` do usuário a apaga ao trocar de conta; sair
  * desmonta o layout inteiro.
  */
 export function ProvedorDoAgente({ children }: { children: ReactNode }) {
@@ -75,7 +73,6 @@ function Provedor({ children }: { children: ReactNode }) {
   const [relendo, setRelendo] = useState(false);
   const [dispensado, setDispensado] = useState<string | null>(null);
   const [desfazendo, setDesfazendo] = useState<string | null>(null);
-  const [publicadas, setPublicadas] = useState<ReadonlySet<string>>(new Set());
   const [foraDoEditor, setForaDoEditor] = useState<ReadonlySet<string>>(new Set());
   const saldo = useCarregar(aberto ? 'agente-creditos' : null, () => saldoDoAgente());
   const daTela = useAlunoDaTela(aberto);
@@ -85,6 +82,8 @@ function Provedor({ children }: { children: ReactNode }) {
   const espera = useRef<ReturnType<typeof comecarEspera> | null>(null);
   const abertoAgora = useRef(aberto);
   useEffect(() => { abertoAgora.current = aberto; }, [aberto]);
+  const conversaAgora = useRef<string | null>(null);
+  useEffect(() => { conversaAgora.current = conversa?.id ?? null; }, [conversa?.id]);
 
   const abrir = () => {
     setNovidade(null);
@@ -167,6 +166,8 @@ function Provedor({ children }: { children: ReactNode }) {
     setRelendo(true);
     try {
       const c = await conversaDoAgente(conversa.id);
+      // Enquanto relia, a pessoa abriu outra conversa: esta resposta não cobre a que está na tela.
+      if (conversaAgora.current !== conversa.id) return;
       const pedido = falha?.pedido ?? '';
       const chegou = pedidoChegou(c, pedido);
       if (chegou && c.mensagens.at(-1)?.papel === 'ASSISTENTE' && !c.mensagens.at(-1)?.texto.trim() && podeEstarRespondendo(espera.current)) {
@@ -180,6 +181,7 @@ function Provedor({ children }: { children: ReactNode }) {
       const ultima = c.mensagens.at(-1);
       if (ultima) void mostrarNoEditor(ultima.alteracoes);
     } catch (e) {
+      if (conversaAgora.current !== conversa.id) return;
       setFalha({ incerto: true, pedido: falha?.pedido ?? '', mensagem: `Não deu para atualizar a conversa. ${textoDoErro(e)}` });
     } finally {
       setRelendo(false);
@@ -191,6 +193,18 @@ function Provedor({ children }: { children: ReactNode }) {
     setConversa(null);
     setMensagens([]);
     setFalha(null);
+    setForaDoEditor(new Set());
+    setDispensado(null);
+  };
+
+  const reabrirConversa = (c: ConversaDoAgente, aluno: AlunoDoContexto | null) => {
+    if (ocupado.current) return;
+    const pendente = respostaPendente(c);
+    const lidas = pendente ? c.mensagens.slice(0, -1) : c.mensagens;
+    espera.current = pendente ? { controle: new AbortController(), saiuEm: Date.parse(c.mensagens.at(-1)!.criadoEm) } : null;
+    setConversa({ id: c.id, aluno });
+    setMensagens(conversaRelida({ ...c, mensagens: lidas }, [], aluno));
+    setFalha(pendente ? { incerto: true, pedido: lidas.at(-1)?.texto ?? '', mensagem: AINDA_RESPONDENDO } : null);
     setForaDoEditor(new Set());
     setDispensado(null);
   };
@@ -239,10 +253,12 @@ function Provedor({ children }: { children: ReactNode }) {
     aberto, abrir, fechar, modo, novidade,
     mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t) => void enviar(t), parar: () => espera.current?.controle.abort(), falha, relerConversa: () => void relerConversa(), relendo,
     contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0 && tirarPedeConversaNova(contexto.id, conversa?.aluno ?? null), novaConversa,
+    conversaId: conversa?.id ?? null, reabrirConversa, desligado,
     saldo: saldo.dados, erroDoSaldo: saldo.erro, relerSaldo: saldo.recarregar,
     desfazendo, desfazer: (a) => void desfazer(a), esquecerPreferencia: (m, p) => void esquecerPreferencia(m, p),
-    mudarAcao: (id, mudanca) => setMensagens((ms) => ms.map((m) => ({ ...m, acoes: m.acoes.map((a) => (a.id === id ? { ...a, ...mudanca } : a)) }))), foraDoEditor, publicadas,
-    marcarPublicado: (planoId) => setPublicadas(new Set([...publicadas, ...mensagens.flatMap((m) => m.alteracoes).filter((a) => a.planoId === planoId).map((a) => a.id)])),
+    mudarAcao: (id, mudanca) => setMensagens((ms) => ms.map((m) => ({ ...m, acoes: m.acoes.map((a) => (a.id === id ? { ...a, ...mudanca } : a)) }))), foraDoEditor,
+    marcarPublicado: (planoId) => setMensagens((ms) => comPlanoPublicado(ms, planoId)),
+    marcarExcluido: (planoId) => setMensagens((ms) => semOPlano(ms, planoId)),
   };
   return (
     <ContextoDoAgente.Provider value={valor}>

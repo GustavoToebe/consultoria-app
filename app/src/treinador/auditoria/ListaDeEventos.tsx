@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { EventoAuditoria } from '../../api/equipeTipos';
 import { categoriaDaAcao, COR_DA_CATEGORIA } from '../../dominio/categoriasDeAuditoria';
-import { horaEmBrasilia, resumoDaLinha, type GrupoDoDia } from '../../dominio/resumoDeAuditoria';
+import { autorDoEvento, horaEmBrasilia, resumoDaLinha, type GrupoDoDia } from '../../dominio/resumoDeAuditoria';
 import { useTema } from '../../tema/TemaProvider';
 import { BORDA_BLOCO, espaco, fontes, RAIO } from '../../tema/tokens';
 import { IniciaisDePerfil } from '../../ui/FotoDePerfil';
@@ -84,7 +84,7 @@ export function ListaDeEventos({ grupos, selecionadoId, aoEscolher }: Props) {
                       <View role="cell" style={COLUNAS[0].estilo}><Texto variante="suave" numerico>{horaEmBrasilia(e.criadoEm)}</Texto></View>
                       <View role="cell" style={[COLUNAS[1].estilo, estilos.comMarca]}>
                         <IniciaisDePerfil nome={e.nomeUsuario} tamanho={TAMANHO_DAS_INICIAIS} />
-                        <Texto numberOfLines={1} style={[estilos.encolhe, { fontFamily: fontes.medio }]}>{e.nomeUsuario}</Texto>
+                        <Texto numberOfLines={e.aPedidoDe ? 2 : 1} style={[estilos.encolhe, { fontFamily: fontes.medio }]}>{autorDoEvento(e)}</Texto>
                       </View>
                       <View role="cell" style={[COLUNAS[2].estilo, estilos.comMarca]}>
                         <BolinhaDaCategoria cor={corDe(e.acao)} />
@@ -115,7 +115,7 @@ export function ListaDeEventos({ grupos, selecionadoId, aoEscolher }: Props) {
             const hora = horaEmBrasilia(e.criadoEm);
             return (
               <Pressable key={e.id} accessibilityRole="button" accessibilityState={{ selected: escolhida }}
-                accessibilityLabel={`${hora}, ${nomeDaAcao(e.acao)}, por ${e.nomeUsuario}${resumo ? `, ${resumo}` : ''}`}
+                accessibilityLabel={`${hora}, ${nomeDaAcao(e.acao)}, por ${autorDoEvento(e)}${resumo ? `, ${resumo}` : ''}`}
                 onPress={() => aoEscolher(e)}
                 style={(estado) => [estilos.cartao, { backgroundColor: escolhida || sobre(estado) ? cores.sobre : cores.superficie2, borderColor: escolhida ? cores.bordaCampo : cores.divisor }]}>
                 {escolhida ? indicador : null}
@@ -129,7 +129,7 @@ export function ListaDeEventos({ grupos, selecionadoId, aoEscolher }: Props) {
                 <View style={estilos.comMarca}>
                   <IniciaisDePerfil nome={e.nomeUsuario} tamanho={24} />
                   <Texto variante="suave" numberOfLines={2} style={estilos.encolhe}>{/* "R$" colado ao número: no cartão de 390 px ele ficava sozinho no fim da linha (o mesmo das Cobranças). */}
-                    {resumo ? `${e.nomeUsuario} · ${resumo.replace(/R\$ /g, 'R$ ')}` : e.nomeUsuario}</Texto>
+                    {resumo ? `${autorDoEvento(e)} · ${resumo.replace(/R\$ /g, 'R$ ')}` : autorDoEvento(e)}</Texto>
                 </View>
               </Pressable>
             );

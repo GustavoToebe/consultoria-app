@@ -426,3 +426,25 @@ test('busca vale também no "Carregar mais"', async ({ page }) => {
   expect(ultimo.get('busca')).toBe('web');
   expect(errosDaPagina).toEqual([]);
 });
+
+for (const [largura, altura] of [[390, 844], [1280, 900], [1920, 1080]] as const) {
+  test(`${largura} px: o que o assistente fez mostra quem pediu`, async ({ page }) => {
+    const over: EventoAuditoria = {
+      ...TODOS[1], id: 'over-1', acao: 'AGENTE_MODELO_APLICADO', entidade: 'PASTA', objetoNome: 'Ciclo de base', nomeUsuario: 'Over', usuarioPerfil: null,
+      origem: 'Over, a pedido de Bia Fictícia', aPedidoDe: 'Bia Fictícia',
+    };
+    const { errosDaPagina } = await preparar(page, largura, altura, { eventos: [over, TODOS[2]] });
+    await page.goto('/treinador/auditoria', { waitUntil: 'domcontentloaded' });
+    const evento = largura < 760 ? page.getByRole('list', { name: 'Eventos da auditoria' }).getByRole('button').first() : linhas(page).first();
+    await expect(evento).toContainText('Over, a pedido de Bia Fictícia');
+    await expect(evento).toContainText('Assistente aplicou um modelo');
+    await capturar(page, `assistente-${largura}`);
+    await evento.click();
+    const detalhe = largura >= 1920 ? painel(page) : page.getByRole('dialog', { name: 'Detalhe do evento' });
+    // Uma vez só: a origem repetiria o mesmo texto.
+    await expect(detalhe.getByText('Over, a pedido de Bia Fictícia')).toHaveCount(1);
+    await expect(detalhe.getByText('Planos', { exact: true })).toBeVisible();
+    await capturar(page, `assistente-detalhe-${largura}`);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

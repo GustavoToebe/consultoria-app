@@ -1,7 +1,8 @@
-import type { AcaoDoAgente, AcaoSensivel, AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, IdentidadeDoAgente, PreferenciaDoAgente, RespostaDoAgente, SaldoDoAgente, SituacaoDaAcao, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { AcaoDoAgente, AcaoSensivel, AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, IdentidadeDoAgente, PreferenciaDoAgente, PublicacaoDoAgente, RespostaDoAgente, SaldoDoAgente, SituacaoDaAcao, TipoPlano, TomDoAgente } from '../api/tipos';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { inteiroComMilhar } from './formatos';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
+import { diaEmBrasilia, horaEmBrasilia, tituloDoDia } from './resumoDeAuditoria';
 import { semAcento } from './telas';
 
 /**
@@ -86,6 +87,9 @@ export interface MensagemNaTela {
   texto: string;
   etapas: string[];
   alteracoes: AlteracaoDoAgente[];
+  publicacoes: PublicacaoDoAgente[];
+  /** Planos desta mensagem que a pessoa publicou pelo clique num cartão. */
+  publicados?: readonly string[];
   acoes: AcaoNaTela[];
   preferencia: { id: string; texto: string; desfeita: boolean } | null;
   /** O aluno que ia com o pedido: o nome dele na resposta vira o caminho da ficha. */
@@ -99,23 +103,41 @@ export const SEM_RESPOSTA = 'O assistente não chegou a responder este pedido.';
 /** O par pedido e resposta que entra na conversa depois de um envio. */
 export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return [
-    { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, etapas: [], alteracoes: [], acoes: [], preferencia: null },
-    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, etapas: r.etapas, alteracoes: r.alteracoes, acoes: r.acoes, preferencia: r.preferenciaSalva ? { ...r.preferenciaSalva, desfeita: false } : null, aluno },
+    { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, etapas: [], alteracoes: [], publicacoes: [], acoes: [], preferencia: null },
+    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, etapas: r.etapas, alteracoes: r.alteracoes, publicacoes: r.publicacoes, acoes: r.acoes, preferencia: r.preferenciaSalva ? { ...r.preferenciaSalva, desfeita: false } : null, aluno },
   ];
 }
 
-/** A conversa relida do servidor (a rede caiu no meio do envio): ela não traz as etapas nem a preferência, então mantém as que já estavam. */
-export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTela[]): MensagemNaTela[] {
+/**
+ * A conversa lida do servidor (a rede caiu no meio do envio, ou ela foi reaberta em Conversas): ela não traz as etapas nem a
+ * preferência, então mantém as que já estavam. `aluno`: o da conversa reaberta.
+ */
+export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTela[], aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return c.mensagens.map((m) => {
     const tinha = antes.find((a) => a.id === m.id);
-    return { id: m.id, papel: m.papel, texto: m.papel === 'ASSISTENTE' && !m.texto.trim() ? SEM_RESPOSTA : m.texto, etapas: tinha?.etapas ?? [], alteracoes: m.alteracoes,
-      acoes: m.acoes.map((a) => ({ ...a, cobrancaId: tinha?.acoes.find((x) => x.id === a.id)?.cobrancaId })), preferencia: tinha?.preferencia ?? null, aluno: tinha?.aluno ?? null };
+    return { id: m.id, papel: m.papel, texto: m.papel === 'ASSISTENTE' && !m.texto.trim() ? SEM_RESPOSTA : m.texto, etapas: tinha?.etapas ?? [],
+      alteracoes: m.alteracoes, publicacoes: m.publicacoes, publicados: tinha?.publicados,
+      acoes: m.acoes.map((a) => ({ ...a, cobrancaId: tinha?.acoes.find((x) => x.id === a.id)?.cobrancaId })), preferencia: tinha?.preferencia ?? null, aluno: tinha?.aluno ?? aluno };
   });
 }
 
 /** O pedido que ficou sem confirmação chegou ao servidor? (o último pedido da conversa é ele) */
 export const pedidoChegou = (c: ConversaDoAgente, texto: string): boolean =>
   c.mensagens.filter((m) => m.papel === 'USUARIO').at(-1)?.texto.trim() === texto.trim();
+
+/** O servidor responde ou desiste em até 90 s; antes disso, resposta em branco é resposta em andamento. */
+export const PRAZO_DO_SERVIDOR = 100_000;
+/** A última resposta ainda está em branco e o prazo não passou: recarregar a página e reabrir a conversa cai aqui. */
+export function respostaPendente(c: ConversaDoAgente, agora = Date.now()): boolean {
+  const ultima = c.mensagens.at(-1);
+  return ultima?.papel === 'ASSISTENTE' && !ultima.texto.trim() && agora - Date.parse(ultima.criadoEm) < PRAZO_DO_SERVIDOR;
+}
+
+/** "Hoje, 14:05" ou "21/12/2026, 09:10", de Brasília. */
+export function quandoDaConversa(instante: string, hoje: string): string {
+  const dia = diaEmBrasilia(instante);
+  return dia ? `${tituloDoDia(dia, hoje)}, ${horaEmBrasilia(instante)}` : '—';
+}
 
 const ETAPA_DA_PREFERENCIA = 'Guardou uma preferência da consultoria';
 
@@ -133,9 +155,31 @@ export function lerMudanca(frase: string): LinhaDaMudanca {
  * qual plano é cada etapa: só com uma alteração na mensagem e a mesma contagem elas são dela com certeza.
  */
 export function linhasDaAlteracao(m: Pick<MensagemNaTela, 'etapas' | 'alteracoes'>, a: AlteracaoDoAgente): LinhaDaMudanca[] {
-  const etapas = m.etapas.filter((e) => e !== ETAPA_DA_PREFERENCIA);
-  return (m.alteracoes.length === 1 && etapas.length === a.descricoes.length ? etapas : a.descricoes).map(lerMudanca);
+  return (etapasSaoDoCartao(m) ? etapasSemPreferencia(m) : a.descricoes).map(lerMudanca);
 }
+const etapasSemPreferencia = (m: Pick<MensagemNaTela, 'etapas'>) => m.etapas.filter((e) => e !== ETAPA_DA_PREFERENCIA);
+const etapasSaoDoCartao = (m: Pick<MensagemNaTela, 'etapas' | 'alteracoes'>) =>
+  m.alteracoes.length === 1 && etapasSemPreferencia(m).length === m.alteracoes[0].descricoes.length;
+
+/** O que ele fez e nenhum cartão mostra (pasta criada, tags, observação, ou mudanças em mais de um plano): vira lista na resposta. */
+export const passosForaDosCartoes = (m: Pick<MensagemNaTela, 'etapas' | 'alteracoes'>): string[] => (etapasSaoDoCartao(m) ? [] : m.etapas);
+
+// ---- Publicar ----
+
+/** `nada`: o plano não tem mais rascunho para publicar (já publicado noutro lugar, arquivado ou removido). */
+export type SituacaoDaPublicacao = 'publicado' | 'aPublicar' | 'nada';
+export const situacaoDaPublicacao = (m: Pick<MensagemNaTela, 'publicados'>, p: { planoId: string; aPublicar: boolean }): SituacaoDaPublicacao =>
+  m.publicados?.includes(p.planoId) ? 'publicado' : p.aPublicar ? 'aPublicar' : 'nada';
+
+/** A pessoa publicou o plano por um cartão: todos os cartões dele até aqui mostram "Publicado"; os que vierem depois, não. */
+export const comPlanoPublicado = (mensagens: readonly MensagemNaTela[], planoId: string): MensagemNaTela[] =>
+  mensagens.map((m) => ([...m.alteracoes, ...m.publicacoes].some((x) => x.planoId === planoId) ? { ...m, publicados: [...(m.publicados ?? []), planoId] } : m));
+
+/** O plano foi excluído por uma ação confirmada: os cartões dele ficam como na conversa reaberta, sem nada a publicar. */
+export const semOPlano = (mensagens: readonly MensagemNaTela[], planoId: string): MensagemNaTela[] => {
+  const encerrar = <T extends { planoId: string; aPublicar: boolean }>(x: T): T => (x.planoId === planoId ? { ...x, aPublicar: false } : x);
+  return mensagens.map((m) => ({ ...m, alteracoes: m.alteracoes.map(encerrar), publicacoes: m.publicacoes.map(encerrar) }));
+};
 
 export const MOTIVO_NAO_DESFAZ = 'O plano mudou depois desta alteração.';
 
@@ -145,7 +189,7 @@ export function podeDesfazer(mensagens: readonly Pick<MensagemNaTela, 'alteracoe
   return mensagens.flatMap((m) => m.alteracoes).filter((x) => x.planoId === a.planoId && x.tipo === a.tipo).at(-1)?.id === a.id;
 }
 
-export const tipoDoPlano = (a: AlteracaoDoAgente): TipoPlano => (a.tipo === 'TREINO' ? 'treino' : 'dieta');
+export const tipoDoPlano = (a: Pick<AlteracaoDoAgente, 'tipo'>): 'treino' | 'dieta' => (a.tipo === 'TREINO' ? 'treino' : 'dieta');
 
 export interface Sugestao {
   rotulo: string;

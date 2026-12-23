@@ -1,6 +1,6 @@
 # Assistente de IA com mais autonomia
 
-Situação: Em andamento (API dos passos 1 a 3 local; falta o app) · Onde: assistente-over-22-12 · Atualizado: 22/12/2026
+Situação: Em andamento (passos 1 a 3 feitos na API e no app; falta revisão independente, CI e subida) · Onde: assistente-over-22-12 · Atualizado: 22/12/2026
 
 ## Objetivo
 O assistente (Over) passa a fazer o que a equipe pede, inclusive publicar, sempre pedindo confirmação no que chega ao aluno. A auditoria mostra que foi o Over.
@@ -12,7 +12,8 @@ Origem: na primeira conversa real (22/12), "publique as coisas do Gustavo Cesar"
 | --- | --- |
 | Mexe só em rascunho (dá para desfazer) | Faz na hora, como hoje, com **Desfazer** |
 | Chega ao aluno (publicar, enviar) | Prepara, mostra o resumo e um botão **Confirmar**. Só o clique executa |
-| Dinheiro, apagar ou anonimizar, permissões, disparo em massa | Não faz; diz onde fazer na tela |
+| Cobrança, excluir plano nunca publicado, acesso do aluno ao app | Só propõe, com duas confirmações no cartão ([assistente-acoes-sensiveis.md](assistente-acoes-sensiveis.md)) |
+| Outras ações de dinheiro ou exclusão, anonimizar, permissões da equipe, disparo em massa | Não faz; diz onde fazer na tela |
 
 A confirmação é um botão, não um "sim" escrito na conversa: o modelo pode entender errado, e um texto dentro da ficha do aluno poderia tentar mandá-lo confirmar. Quem executa é o servidor, pela rota que já existe, com a permissão de quem clicou.
 
@@ -22,13 +23,13 @@ A confirmação é um botão, não um "sim" escrito na conversa: o modelo pode e
 | A1 | Mais autonomia, com confirmação | Sim | Gustavo, 22/12 |
 | A2 | Auditoria mostra que foi o Over | Sim | Gustavo, 22/12 |
 | A3 | Publicar pelo chat só com botão | Proposto | aberta |
-| A4 | Dinheiro, exclusão, permissões e massa ficam fora | Proposto | aberta |
+| A4 | Dinheiro, exclusão e acesso do aluno: só com dupla confirmação e nos logs ([plano próprio](assistente-acoes-sensiveis.md)); massa e permissões da equipe ficam fora | Sim | Gustavo, 22/12 (dinheiro, exclusão e acesso); massa e permissões fora é proposta a confirmar |
 
 ## Passos
-- [ ] 1. **Auditoria com o nome do Over.** Hoje grava "O assistente alterou o rascunho…" no nome da pessoa (`RascunhosDoAgente`). Passa a gravar com o nome do agente e a marcar a origem "Over, a pedido de <pessoa>", inclusive na publicação feita pelo botão do chat (`Auditoria`, `OrigemDoAcesso`, tela de auditoria). A pessoa continua registrada: é ela quem responde. Aceite: publicar pelo chat e pelo editor aparecem diferentes. — commit/run: — (API feita, sem commit; `AgenteAutonomiaIntegrationTest`; falta o app)
-- [ ] 2. **Publicar a pedido.** Ferramenta nova `preparar_publicacao` (nunca publica): devolve o cartão com **Publicar** mesmo sem alteração na conversa, reusando `CartaoAlteracaoRascunho` e `publicarRascunho` (avisos e erros continuam valendo). Vários planos: um cartão por plano. Ajustar `PromptDoAgente` para ele parar de dizer que não consegue. Só quem tem a permissão de publicar vê o botão. Aceite: a frase da origem gera os cartões; sem clique nada muda. — commit/run: — (API feita, sem commit; `AgenteAutonomiaIntegrationTest`; falta o app)
-- [ ] 2b. **Histórico de conversas.** O servidor já guarda por 90 dias, mas não há lista: ao começar outra conversa, a anterior some da tela. Rota para listar as conversas de quem está logado (cada pessoa só as suas) e um botão **Conversas** no painel para reabrir. Aceite: recarregar a página e reabrir a conversa anterior. — commit/run: — (API feita, sem commit; `AgenteAutonomiaIntegrationTest`; falta o app)
-- [ ] 3. **Mais ferramentas de rascunho** que o passo 2 do plano original deixou de fora: repetir a pasta no próximo ciclo, aplicar modelo ao aluno, observação e tags, água e orientações da dieta. — commit/run: — (API feita, sem commit; `AgenteAutonomiaIntegrationTest`; falta o app)
+- [ ] 1. **Auditoria com o nome do Over.** Hoje grava "O assistente alterou o rascunho…" no nome da pessoa (`RascunhosDoAgente`). Passa a gravar com o nome do agente e a marcar a origem "Over, a pedido de <pessoa>", inclusive na publicação feita pelo botão do chat (`Auditoria`, `OrigemDoAcesso`, tela de auditoria). A pessoa continua registrada: é ela quem responde. Aceite: publicar pelo chat e pelo editor aparecem diferentes. — commit/run: — (API e app feitos na branch, sem CI; `AgenteAutonomiaIntegrationTest`, `e2e/assistente-autonomia.spec.ts`)
+- [ ] 2. **Publicar a pedido.** Ferramenta nova `preparar_publicacao` (nunca publica): devolve o cartão com **Publicar** mesmo sem alteração na conversa, reusando `CartaoAlteracaoRascunho` e `publicarRascunho` (avisos e erros continuam valendo). Vários planos: um cartão por plano. Ajustar `PromptDoAgente` para ele parar de dizer que não consegue. Só quem tem a permissão de publicar vê o botão. Aceite: a frase da origem gera os cartões; sem clique nada muda. — commit/run: — (API e app feitos na branch, sem CI; `AgenteAutonomiaIntegrationTest`, `e2e/assistente-autonomia.spec.ts`)
+- [ ] 2b. **Histórico de conversas.** O servidor já guarda por 90 dias, mas não há lista: ao começar outra conversa, a anterior some da tela. Rota para listar as conversas de quem está logado (cada pessoa só as suas) e um botão **Conversas** no painel para reabrir. Aceite: recarregar a página e reabrir a conversa anterior. — commit/run: — (API e app feitos na branch, sem CI; `AgenteAutonomiaIntegrationTest`, `e2e/assistente-autonomia.spec.ts`)
+- [ ] 3. **Mais ferramentas de rascunho** que o passo 2 do plano original deixou de fora: repetir a pasta no próximo ciclo, aplicar modelo ao aluno, observação e tags, água e orientações da dieta. — commit/run: — (API e app feitos na branch, sem CI; `AgenteAutonomiaIntegrationTest`, `e2e/assistente-autonomia.spec.ts`)
 - [ ] 4. **Outras ações com Confirmar** (pedir atualização ao aluno, marcar na agenda, cadastrar aluno): escolher quais depois de usar os passos 1 a 3. — commit/run: —
 
 Ordem: 1 e 2 juntos (a publicação pelo chat já nasce auditada). Passo 1 e 2 mexem em auditoria e permissão: revisão independente antes de subir.

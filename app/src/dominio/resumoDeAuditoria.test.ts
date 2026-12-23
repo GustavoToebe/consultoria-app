@@ -1,7 +1,7 @@
 import type { EventoAuditoria } from '../api/equipeTipos';
 import { rotaDoObjeto, rotuloDoTipo, textoDoObjeto } from './objetoDaAuditoria';
 import {
-  agruparPorDia, detalheDoDia, diaEmBrasilia, horaEmBrasilia, juntarPaginas, quandoCompleto, resumoDaLinha, textoDaContagem, tituloDoDia,
+  agruparPorDia, autorDoEvento, detalheDoDia, diaEmBrasilia, horaEmBrasilia, juntarPaginas, quandoCompleto, resumoDaLinha, textoDaContagem, tituloDoDia,
 } from './resumoDeAuditoria';
 
 const ev = (extra: Partial<EventoAuditoria>): EventoAuditoria => ({
@@ -58,6 +58,13 @@ describe('resumo da linha', () => {
     expect(resumoDaLinha(ev({ entidade: 'USUARIO', objetoNome: null, origem: 'App Android' }))).toBe('App Android');
     expect(resumoDaLinha(ev({ objetoNome: '  ', origem: null }))).toBe('');
     expect(resumoDaLinha(ev({ objetoNome: undefined, origem: undefined }))).toBe('');
+  });
+
+  it('o que o assistente fez leva quem pediu, uma vez só', () => {
+    const over = ev({ nomeUsuario: 'Over', aPedidoDe: 'Ana Fictícia', origem: 'Over, a pedido de Ana Fictícia' });
+    expect(autorDoEvento(over)).toBe('Over, a pedido de Ana Fictícia');
+    expect(resumoDaLinha(over)).toBe('');
+    expect(autorDoEvento(ev({ aPedidoDe: null }))).toBe('Ana Fictícia');
   });
 });
 

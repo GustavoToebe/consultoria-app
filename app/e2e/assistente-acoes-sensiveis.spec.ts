@@ -1,8 +1,8 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { CobrancaResponse } from '../src/api/financeiroTipos';
-import type { AcaoDoAgente, RequisicaoDaAcao } from '../src/api/tipos';
-import { abrir, botao, campo, capturar, enviar, painel, PERMISSOES, RESPOSTA } from './agente-treinador.dados';
+import type { AcaoDoAgente, PublicacaoDoAgente, RequisicaoDaAcao } from '../src/api/tipos';
+import { abrir, botao, campo, capturar, enviar, mensagem, painel, PERMISSOES, RESPOSTA } from './agente-treinador.dados';
 import { erroApi, json, type RespostasApi } from './api-falsa';
 import { ALUNO_ID, PLANO_ID } from './editor-inspetor.dados';
 
@@ -254,3 +254,64 @@ test('feito, mas sem conseguir ler o que ficou gravado: avisa e lê de novo', as
   await expect(cartao.getByText(/R\$ 250,00 · paga em 20\/12(\/2026)? · Pix direto/)).toBeVisible();
   expect(feitas()).toHaveLength(1);
 });
+
+for (const largura of [390, 1280]) {
+  test(`${largura} px: publicar e excluir na mesma resposta: cada um só com o próprio toque, e o plano excluído não oferece mais publicar`, async ({ page }) => {
+    const PUBLICACAO: PublicacaoDoAgente = { tipo: 'TREINO', planoId: PLANO_ID, alunoId: ALUNO_ID, titulo: 'Treino de novembro', versao: 3, aPublicar: true };
+    const { api, cabecalhos, cartao, feitas } = await comProposta(page, {
+      largura, acao: EXCLUSAO, requisicao: REQUISICAO.exclusao,
+      rotas: {
+        'POST /agente/conversas/{id}/mensagens': (_p, r) => json(r, {
+          ...RESPOSTA, resposta: 'Confira os cartões. Nada foi feito ainda.', etapas: [], alteracoes: [], publicacoes: [PUBLICACAO], acoes: [{ ...EXCLUSAO, expiraEm: daqui(15) }],
+        }),
+      },
+    });
+    const publicar = painel(page, largura).getByRole('button', { name: 'Publicar treino: Treino de novembro' });
+    await expect(publicar).toBeVisible();
+    await capturar(page, `publicar-e-excluir-${largura}`);
+    expect(feitas()).toEqual([]);
+    await cartao.getByRole('button', { name: /^Continuar/ }).click();
+    const janela = page.getByRole('alertdialog', { name: 'Excluir o treino?' });
+    await janela.getByRole('textbox').fill('Aluna Fictícia');
+    await janela.getByRole('button', { name: /^Excluir treino/ }).click();
+    await expect(page.getByText('Treino excluído.')).toBeVisible();
+    if (largura < 768) await botao(page).click();
+    await expect(painel(page, largura).getByText('Nada a publicar')).toBeVisible();
+    await expect(publicar).toHaveCount(0);
+    await capturar(page, `publicar-e-excluir-feito-${largura}`);
+    expect(cabecalhos).toEqual([PROPOSTA_ID]);
+    expect(api.pedidos.filter((p) => p.caminho.endsWith('/publicar'))).toEqual([]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`${largura} px: reabrir a conversa traz a ação como está no servidor e não faz nada sozinha`, async ({ page }) => {
+    const CONVERSA = 'b0000000-0000-4000-8000-0000000000aa';
+    const { api, feitas } = await comProposta(page, {
+      largura, acao: VENCIMENTO, requisicao: REQUISICAO.vencimento,
+      rotas: {
+        'GET /agente/conversas': { corpo: [{ id: CONVERSA, titulo: 'Mude o vencimento', alunoContextoId: ALUNO_ID, criadoEm: '2026-12-21T12:00:00Z', atualizadoEm: '2026-12-21T12:01:00Z' }] },
+        [`GET /agente/conversas/${CONVERSA}`]: (_p, r) => json(r, { id: CONVERSA, alunoContextoId: ALUNO_ID, mensagens: [
+          mensagem('m1', 'USUARIO', 'Mude o vencimento'),
+          mensagem('m2', 'ASSISTENTE', 'Cartão antigo.', { acoes: [{ ...VENCIMENTO, id: `${PROPOSTA_ID.slice(0, -1)}2`, situacao: 'EXECUTADA', expiraEm: daqui(-60) }] }),
+          mensagem('m3', 'USUARIO', 'Mude de novo'),
+          mensagem('m4', 'ASSISTENTE', 'Cartão em aberto.', { acoes: [{ ...VENCIMENTO, situacao: 'CONFIRMADA', expiraEm: daqui(10) }] }),
+        ] }),
+      },
+    });
+    await page.getByRole('button', { name: 'Mais opções do assistente' }).click();
+    await page.getByRole('button', { name: /^Conversas/ }).click();
+    await page.getByRole('dialog', { name: 'Conversas' }).getByRole('button', { name: /^Mude o vencimento/ }).click();
+    const [feito, aberto] = [0, 1].map((i) => painel(page, largura).getByTestId('acao-sensivel').nth(i));
+    await expect(feito.getByText('Feito', { exact: true })).toBeVisible();
+    await expect(feito.getByRole('button')).toHaveCount(0);
+    await capturar(page, `acao-na-conversa-reaberta-${largura}`);
+    expect(api.pedidos.filter((p) => p.caminho.startsWith('/agente/propostas'))).toEqual([]);
+    expect(feitas()).toEqual([]);
+    // As duas confirmações valem inteiras: recomeça pela primeira.
+    await aberto.getByRole('button', { name: /^Continuar/ }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Mudar vencimento' }).click();
+    await expect(aberto.getByText('Feito', { exact: true })).toBeVisible();
+    expect(etapas(api.pedidos)).toEqual([{ etapa: 1 }, { etapa: 2 }]);
+    expect(feitas()).toHaveLength(1);
+  });
+}

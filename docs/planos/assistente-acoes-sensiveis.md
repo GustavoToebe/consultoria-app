@@ -43,7 +43,7 @@ Nenhum dado novo do sistema: valor, vencimento, situação de cobrança e de ace
 | Passo | O quê | Estado |
 | --- | --- | --- |
 | 1 | Auditar exclusão de plano (`PLANO_EXCLUIDO`, `versao` opcional nos 3 controllers) | pronto; `AgenteAcoesSensiveisIntegrationTest` e `ArquiteturaTest` verdes (22/12) |
-| 2 | Migration `agente_proposta` (V281, número provisório; sem FK para alvo; cascata da mensagem) e total no teste (179) | pronto; `AgenteAcoesSensiveisIntegrationTest` e `ArquiteturaTest` verdes (22/12); testes de migration não repetidos nesta rodada |
+| 2 | Migration `agente_proposta` (V217; sem FK para alvo; cascata da mensagem) e total no teste (179) | pronto; `AgenteAcoesSensiveisIntegrationTest` e `ArquiteturaTest` verdes (22/12); testes de migration não repetidos nesta rodada |
 | 3 | Propostas, ferramentas e rotas na API | pronto; `AgenteAcoesSensiveisIntegrationTest` e `ArquiteturaTest` verdes (22/12) |
 | 4 | Interceptor de execução e cabeçalho no CORS | pronto; `AgenteAcoesSensiveisIntegrationTest` e `ArquiteturaTest` verdes (22/12) |
 | 5 | App: regra em `dominio/agente.ts`, `CartaoAcaoSensivel`, espelhos de auditoria, ajuda | feito na branch (22/12) |

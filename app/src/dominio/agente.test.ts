@@ -1,17 +1,17 @@
 import type { AcaoDoAgente, AlteracaoDoAgente, RespostaDoAgente, SaldoDoAgente } from '../api/tipos';
 import {
-  acaoFoiRecusada, alvoDoCaminho, assistenteVisivel, buscarPreferencias, contextoDaRota, contextoDoPedido, conversaRelida, creditosParaTela, erroDaPreferencia, erroDoNomeDoAgente, falhaDoEnvio, comArtigo,
-  lerMudanca, linhasDaAlteracao, modoDaConversa, nomeDigitadoConfere, nomeNoAlvo, pedidoChegou, podeDesfazer, saldoDepoisDaResposta, SEM_RESPOSTA, situacaoNaTela, sugestoes, tirarPedeConversaNova, trocaDaResposta,
+  acaoFoiRecusada, alvoDoCaminho, assistenteVisivel, buscarPreferencias, comPlanoPublicado, contextoDaRota, contextoDoPedido, conversaRelida, creditosParaTela, erroDaPreferencia, erroDoNomeDoAgente, falhaDoEnvio, comArtigo,
+  lerMudanca, linhasDaAlteracao, modoDaConversa, nomeDigitadoConfere, nomeNoAlvo, pedidoChegou, passosForaDosCartoes, podeDesfazer, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, semOPlano, situacaoDaPublicacao, situacaoNaTela, SEM_RESPOSTA, sugestoes, tirarPedeConversaNova, trocaDaResposta,
 } from './agente';
 
 const saldo = (p: Partial<SaldoDoAgente> = {}): SaldoDoAgente => ({
   franquiaMensal: 200, usadosNoCiclo: 70, disponivelMensal: 130, saldoAvulso: 50, disponivelTotal: 180, percentualDisponivel: 72, renovaEm: '2027-01-01', ...p,
 });
 const alteracao = (id: string, p: Partial<AlteracaoDoAgente> = {}): AlteracaoDoAgente => ({
-  id, tipo: 'TREINO', planoId: 'p1', alunoId: 'a1', descricoes: ['Trocou um exercício'], desfeita: false, ...p,
+  id, tipo: 'TREINO', planoId: 'p1', alunoId: 'a1', descricoes: ['Trocou um exercício'], desfeita: false, aPublicar: true, ...p,
 });
 const resposta = (p: Partial<RespostaDoAgente> = {}): RespostaDoAgente => ({
-  mensagemId: 'm1', resposta: 'Pronto.', etapas: [], alteracoes: [], acoes: [], preferenciaSalva: null,
+  mensagemId: 'm1', resposta: 'Pronto.', etapas: [], alteracoes: [], publicacoes: [], acoes: [], preferenciaSalva: null,
   creditos: { consumidos: 3, disponivelTotal: 177, disponivelMensal: 127, saldoAvulso: 50, percentualDisponivel: 71 }, ...p,
 });
 
@@ -79,6 +79,28 @@ describe('cartão da alteração', () => {
     expect(linhasDaAlteracao({ etapas: ['Trocou A por B', 'Removeu C'], alteracoes: [a, alteracao('y', { tipo: 'DIETA' })] }, a)).toEqual([{ texto: 'Trocou um exercício' }]);
     expect(linhasDaAlteracao({ etapas: [], alteracoes: [a] }, a)).toEqual([{ texto: 'Trocou um exercício' }]);
   });
+  it('o que nenhum cartão mostra continua listado na resposta', () => {
+    const a = alteracao('x');
+    expect(passosForaDosCartoes({ etapas: ['Trocou A por B', 'Guardou uma preferência da consultoria'], alteracoes: [a] })).toEqual([]);
+    expect(passosForaDosCartoes({ etapas: ['Trocou A por B', 'Alterou as tags da ficha'], alteracoes: [a] })).toEqual(['Trocou A por B', 'Alterou as tags da ficha']);
+    expect(passosForaDosCartoes({ etapas: ['Aplicou o modelo Base (em rascunho)'], alteracoes: [] })).toEqual(['Aplicou o modelo Base (em rascunho)']);
+  });
+  it('publicado por aqui, a publicar, ou nada a publicar; o que vem depois do clique volta a oferecer', () => {
+    const publicacao = { tipo: 'TREINO' as const, planoId: 'p1', alunoId: 'a1', titulo: 'Treino A', versao: 3, aPublicar: true };
+    const antes = trocaDaResposta('Publique', resposta({ alteracoes: [alteracao('x'), alteracao('y', { planoId: 'p2' })], publicacoes: [publicacao] }));
+    const depois = [...comPlanoPublicado(antes, 'p1'), ...trocaDaResposta('Troque', resposta({ mensagemId: 'm2', alteracoes: [alteracao('z')] }))];
+    expect(situacaoDaPublicacao(antes[1], publicacao)).toBe('aPublicar');
+    expect(situacaoDaPublicacao(depois[1], publicacao)).toBe('publicado');
+    expect(depois[1].alteracoes.map((a) => situacaoDaPublicacao(depois[1], a))).toEqual(['publicado', 'aPublicar']);
+    expect(situacaoDaPublicacao(depois[3], depois[3].alteracoes[0])).toBe('aPublicar');
+    expect(situacaoDaPublicacao(antes[1], { ...publicacao, aPublicar: false })).toBe('nada');
+  });
+  it('plano excluído por uma ação confirmada: os cartões dele não oferecem mais publicar; os dos outros planos, sim', () => {
+    const publicacao = { tipo: 'TREINO' as const, planoId: 'p1', alunoId: 'a1', titulo: 'Treino A', versao: 3, aPublicar: true };
+    const antes = trocaDaResposta('Ajuste', resposta({ alteracoes: [alteracao('x'), alteracao('y', { planoId: 'p2' })], publicacoes: [publicacao] }));
+    const m = semOPlano(antes, 'p1')[1];
+    expect([...m.alteracoes, ...m.publicacoes].map((x) => situacaoDaPublicacao(m, x))).toEqual(['nada', 'aPublicar', 'nada']);
+  });
   it('desfaz só a última de cada plano', () => {
     const m = (alteracoes: AlteracaoDoAgente[]) => ({ alteracoes });
     const [x, y, z] = [alteracao('x'), alteracao('y'), alteracao('z', { tipo: 'DIETA', planoId: 'p2' })];
@@ -93,17 +115,26 @@ it('a conversa relida mantém as etapas já vistas e diz quando não houve respo
   const antes = trocaDaResposta('Troque', resposta({ etapas: ['Trocou A por B'] }));
   const c = {
     id: 'c1', alunoContextoId: null, mensagens: [
-      { id: 'u1', papel: 'USUARIO' as const, texto: 'Troque', criadoEm: '', alteracoes: [], acoes: [] },
-      { id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Pronto.', criadoEm: '', alteracoes: [], acoes: [] },
-      { id: 'u2', papel: 'USUARIO' as const, texto: 'E agora?', criadoEm: '', alteracoes: [], acoes: [] },
-      { id: 'm2', papel: 'ASSISTENTE' as const, texto: '', criadoEm: '', alteracoes: [], acoes: [] },
+      { id: 'u1', papel: 'USUARIO' as const, texto: 'Troque', criadoEm: '', alteracoes: [], publicacoes: [], acoes: [] },
+      { id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Pronto.', criadoEm: '', alteracoes: [], publicacoes: [], acoes: [] },
+      { id: 'u2', papel: 'USUARIO' as const, texto: 'E agora?', criadoEm: '', alteracoes: [], publicacoes: [], acoes: [] },
+      { id: 'm2', papel: 'ASSISTENTE' as const, texto: '', criadoEm: '', alteracoes: [], publicacoes: [], acoes: [] },
     ],
   };
   const relida = conversaRelida(c, antes);
   expect(relida[1].etapas).toEqual(['Trocou A por B']);
+  expect(conversaRelida(c, [], { id: 'a1', nome: 'Ana' })[1].aluno).toEqual({ id: 'a1', nome: 'Ana' });
   expect(relida[3].texto).toBe(SEM_RESPOSTA);
   expect(pedidoChegou(c, ' E agora? ')).toBe(true);
   expect(pedidoChegou(c, 'Troque')).toBe(false);
+});
+
+it('conversa reaberta: a resposta em branco de agora há pouco ainda está a caminho', () => {
+  const c = (texto: string, papel: 'USUARIO' | 'ASSISTENTE' = 'ASSISTENTE') => ({ id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm', papel, texto, criadoEm: '2026-12-22T12:00:00Z', alteracoes: [], publicacoes: [], acoes: [] }] });
+  const depois = (s: number) => Date.parse('2026-12-22T12:00:00Z') + s * 1000;
+  expect([respostaPendente(c(''), depois(30)), respostaPendente(c(''), depois(101)), respostaPendente(c('Pronto.'), depois(30)), respostaPendente(c('Oi', 'USUARIO'), depois(30))]).toEqual([true, false, false, false]);
+  expect([quandoDaConversa('2026-12-22T17:05:00Z', '2026-12-22'), quandoDaConversa('2026-12-22T01:00:00Z', '2026-12-22'), quandoDaConversa('2026-11-02T12:00:00Z', '2026-12-22')])
+    .toEqual(['Hoje, 14:05', 'Ontem, 22:00', '02/11/2026, 09:00']);
 });
 
 it('sugestões só do que o perfil pode ver', () => {
@@ -185,7 +216,7 @@ describe('ações sensíveis', () => {
   });
 
   it('reler a conversa traz a situação do servidor e não perde a cobrança mudada por aqui', () => {
-    const m = (acoes: AcaoDoAgente[]) => ({ id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Veja o cartão.', criadoEm: '', alteracoes: [], acoes }] });
+    const m = (acoes: AcaoDoAgente[]) => ({ id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Veja o cartão.', criadoEm: '', alteracoes: [], publicacoes: [], acoes }] });
     const [, daResposta] = trocaDaResposta('Mude', resposta({ acoes: [acao()] }));
     expect(daResposta.acoes).toEqual([acao()]);
     const relida = conversaRelida(m([acao({ situacao: 'EXECUTADA' })]), [{ ...daResposta, acoes: [{ ...acao(), cobrancaId: 'c1' }] }]);
