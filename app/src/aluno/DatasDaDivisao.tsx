@@ -118,7 +118,8 @@ export function DatasDaDivisao({
   );
 }
 
-function ChipData({
+/** Uma data da fileira; também a data escolhida na prévia da cor de ação (`conta/PreviaDaAcaoDoAluno`). */
+export function ChipData({
   rotulo,
   descricao,
   hoje,

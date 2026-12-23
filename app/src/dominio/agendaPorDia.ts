@@ -1,4 +1,4 @@
-import type { CorDaAgenda } from '../api/agendaTipos';
+import type { ChaveDaCorDaAgenda } from '../api/agendaTipos';
 import { misturar } from '../tema/tokens';
 import { situacaoDoCompromisso } from './agendaPresencial';
 import { itensDaCelula, type ItemDoCalendario, minutosOcupados } from './agendaCalendario';
@@ -72,7 +72,7 @@ export function horasDaGrade(itens: readonly ItemDoCalendario[], dias: readonly 
 }
 
 /** A cor da intensidade do Ano (uma agenda nunca muda de cor por isso; é só a escala). */
-export const COR_DA_INTENSIDADE: CorDaAgenda = 'INDIGO';
+export const COR_DA_INTENSIDADE: ChaveDaCorDaAgenda = 'INDIGO';
 /** Quanto da cor entra no fundo em cada degrau (0 = dia vazio); contraste em `contrasteDoBloco.test.ts`. */
 export const FORCA_DA_INTENSIDADE = [0, 0.14, 0.26, 0.38, 0.5] as const;
 

@@ -10,7 +10,7 @@ import { dataParaTela } from '../../dominio/formatos';
 import { textoDaContagem } from '../../dominio/recordesPessoais';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, coresDoBotaoDeAcao, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Cartao } from '../../ui/Cartao';
 import { useDestaques } from '../../ui/NumeroDeDestaque';
@@ -86,11 +86,11 @@ export function CartaoDoDia({ data, hoje, feitas, total, exerciciosFeitos, exerc
 
 /**
  * O principal da tela do dia ("Começar treino", "Continuar: …", "Ver resumo"): mais alto que o `Botao` e com o mesmo par
- * neutro do primário (D7, 17/11).
+ * do `acaoCheia` (a cor de ação da pessoa, 22/12).
  */
 export function BotaoDoTreinoDoDia({ rotulo, rotuloAcessivel, Icone, aoTocar }: { rotulo: string; rotuloAcessivel?: string; Icone: LucideIcon; aoTocar: () => void }) {
   const { cores } = useTema();
-  const principal = coresDoBotaoPrincipal(cores);
+  const principal = coresDoBotaoDeAcao(cores);
   return (
     <Pressable
       accessibilityRole="button"

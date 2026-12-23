@@ -19,7 +19,7 @@ import { somarDias } from '../../dominio/formatos';
 import { intervaloPorExtenso } from '../../dominio/horarioDaAgenda';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, corDaAgenda, espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { ALVO_TOQUE, contraste, corDaAgenda, espaco, fontes, LARGURA_MENU_LATERAL, marcaParaPeca } from '../../tema/tokens';
 import { propsDeLink } from '../../ui/propsDeLink';
 import { Selo, type TipoSelo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
@@ -172,10 +172,20 @@ export function toqueDoItem(item: ItemDoCalendario, meus: boolean, aoAbrir: AoAb
   return { accessibilityRole: 'button' as const, onPress: (e?: GestureResponderEvent) => aoAbrir(item, elementoDoToque(e)) };
 }
 
-/** A cor da agenda no tema em uso (o marcador; o texto do item fica na cor do texto). */
+/**
+ * A cor da agenda no tema em uso para ponto, caixa e ícone (o texto do item fica na cor do texto). A personalizada anda o
+ * mínimo para chegar a 3:1 nas superfícies e no próprio bloco (WCAG 1.4.11): um ícone preto sumiria no tema escuro.
+ */
 export function useCorDaAgenda() {
-  const { variante } = useTema();
-  return (cor: CorDaAgenda | string) => corDaAgenda(cor, variante);
+  const { cores, variante } = useTema();
+  return (cor: CorDaAgenda | string) => {
+    const doTema = corDaAgenda(cor, variante);
+    if (doTema !== cor) return doTema;
+    return marcaParaPeca(doTema, [
+      cores.superficie, cores.fundo, cores.superficie2, cores.superficie3,
+      fundoDoBloco(doTema, cores.superficie, false, cores.textoSuave), fundoDoBloco(doTema, cores.superficie, true, cores.textoSuave),
+    ]);
+  };
 }
 
 /** O status só em ícone (bloco curto ou coluna estreita): decorativo, porque o nome acessível do item já o diz. */
@@ -205,17 +215,21 @@ export function MarcaDoTipo({ cor, estado, children }: { cor: CorDaAgenda | stri
  * Fundo e contorno do bloco (30/11): fundo tonal na cor da agenda (`fundoDoBloco`; mais forte no hover ou aberto), contorno
  * neutro e, no item aberto, o contorno inteiro na cor da agenda (≥ 3:1 sobre o fundo aceso; a `bordaCampo` não chegava lá).
  * Texto, faixa e ícones ≥ AA em `contrasteDoBloco.test.ts`. O estado muda o tom (22/12), sempre junto do ícone ou do selo: a
- * atualização atrasada fica em vermelho e a concluída perde o tom da agenda (só a faixa continua).
+ * atualização atrasada fica em vermelho e a concluída perde o tom da agenda (só a faixa continua). A cor personalizada fica
+ * como foi escolhida na faixa; a que quase some no fundo (preto no escuro, branco no claro) ganha um fio em volta do bloco.
  */
 export function useCoresDoBloco() {
   const { cores, variante } = useTema();
+  const corVisivel = useCorDaAgenda();
   return (cor: CorDaAgenda | string, aceso: boolean, escolhido: boolean, estado: EstadoDoItem | null = null) => {
     const faixa = estado === 'atrasada' ? cores.perigo : corDaAgenda(cor, variante);
     const forte = aceso || escolhido;
+    const fundo = estado === 'concluida' && !forte ? cores.superficie : fundoDoBloco(faixa, cores.superficie, forte && estado !== 'concluida', cores.textoSuave);
     return {
-      backgroundColor: estado === 'concluida' && !forte ? cores.superficie : fundoDoBloco(faixa, cores.superficie, forte && estado !== 'concluida'),
-      borderColor: escolhido ? faixa : cores.borda,
+      backgroundColor: fundo,
+      borderColor: escolhido ? (estado === 'atrasada' ? faixa : corVisivel(cor)) : cores.borda,
       borderLeftColor: faixa,
+      ...(contraste(faixa, fundo) < 3 ? { boxShadow: `0px 0px 0px 1px ${cores.bordaCampo}` } : null),
     };
   };
 }
@@ -284,8 +298,9 @@ interface PropsDoBloco<T extends ItemDaAgenda> {
  * atualização é link para a ficha; os outros abrem o balão (`aoAbrir`, com o elemento tocado para a âncora).
  */
 export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false, aoAbrir, escolhido = false, altura, aoMudarAberto, estiloAberto, compacto = false, statusEmbaixo = false, aoNavegar }: PropsDoBloco<T>) {
-  const { cores, fatorTexto, variante } = useTema();
+  const { cores, fatorTexto } = useTema();
   const coresDe = useCoresDoBloco();
+  const corDe = useCorDaAgenda();
   const [aberto, setAberto] = useState(false);
   const [largura, setLargura] = useState(0);
   const mudar = (v: boolean) => { setAberto(v); aoMudarAberto?.(v); };
@@ -308,7 +323,7 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
     ? toqueDoItem(calendario, meus, () => undefined, aoNavegar)
     : { accessibilityRole: 'button' as const, onPress: (e?: GestureResponderEvent) => aoAbrir(item, elementoDoToque(e)) };
   const iconeDoTipoVisto = <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.icone}>
-    <IconeDoTipo item={item} cor={corDaAgenda(item.cor, variante)} tamanho={14} />
+    <IconeDoTipo item={item} cor={corDe(item.cor)} tamanho={14} />
   </View>;
   const tituloVisto = (linhas: number | undefined, comHora: boolean) => (
     <Texto variante="pequeno" cor={corDoTexto} numberOfLines={aberto ? undefined : linhas}
@@ -365,6 +380,23 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, meus = false
       style={(e) => [altura !== undefined ? estilos.bloco : estilos.blocoEmLinha, compacto && estilos.compacto, coresDe(item.cor, sobre(e), escolhido, estado), aberto && estiloAberto]}>
       {corpo}
     </Pressable>
+  );
+}
+
+/** Evento de exemplo, "Estudos · 14:00", no desenho do bloco: a prévia ao escolher a cor da agenda (22/12). Só para olhar. */
+export function EventoDeExemplo({ cor, nome }: { cor: CorDaAgenda; nome: string }) {
+  const { cores } = useTema();
+  const coresDe = useCoresDoBloco();
+  const corDe = useCorDaAgenda();
+  const titulo = nome.trim() || 'Evento';
+  return (
+    <View accessible accessibilityLabel={`Prévia do evento: ${titulo}, 14:00`} testID="evento-de-exemplo" style={[estilos.blocoEmLinha, coresDe(cor, false, false)]}>
+      <View style={estilos.linha}>
+        <View aria-hidden style={estilos.icone}><CalendarDays size={14} color={corDe(cor)} strokeWidth={2.25} /></View>
+        <Texto variante="pequeno" cor={cores.texto} numberOfLines={1} style={estilos.titulo}>{titulo}</Texto>
+        <Texto variante="pequeno" cor={cores.texto} style={[estilos.tabular, estilos.icone]}>· 14:00</Texto>
+      </View>
+    </View>
   );
 }
 

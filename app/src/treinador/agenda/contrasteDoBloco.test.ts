@@ -1,9 +1,9 @@
-import type { CorDaAgenda } from '../../api/agendaTipos';
+import type { ChaveDaCorDaAgenda } from '../../api/agendaTipos';
 import { fundoDoBloco } from '../../dominio/agendaItem';
 import { COR_DA_INTENSIDADE, fundoDaIntensidade } from '../../dominio/agendaPorDia';
 import { CONTRASTE_DO_GRAFICO, CONTRASTE_DO_TEXTO } from '../../dominio/agendaLegivel';
 import { coresComBordasReforcadas, coresComContraste } from '../../dominio/preferencias';
-import { CHAVES_DA_AGENDA, contraste, PALETA_DA_AGENDA, PALETAS, type Cores, type VarianteDoTema } from '../../tema/tokens';
+import { CHAVES_DA_AGENDA, contraste, marcaParaPeca, PALETA_DA_AGENDA, PALETAS, type Cores, type VarianteDoTema } from '../../tema/tokens';
 
 /**
  * Bloco da agenda com o fundo tonal na cor da agenda (30/11, pedido do Gustavo: o evento e o compromisso com o mesmo bloco,
@@ -20,7 +20,7 @@ const VARIANTES: [string, Cores, VarianteDoTema][] = Object.entries(PALETAS).fla
   ])));
 
 describe.each(VARIANTES)('bloco tonal no tema %s', (_nome, cores, variante) => {
-  it.each(CHAVES_DA_AGENDA as CorDaAgenda[])('%s: texto, faixa e status legíveis sobre o fundo tonal', (chave) => {
+  it.each(CHAVES_DA_AGENDA as ChaveDaCorDaAgenda[])('%s: texto, faixa e status legíveis sobre o fundo tonal', (chave) => {
     const cor = PALETA_DA_AGENDA[variante][chave];
     for (const aceso of [false, true]) {
       const fundo = fundoDoBloco(cor, cores.superficie, aceso);
@@ -29,6 +29,17 @@ describe.each(VARIANTES)('bloco tonal no tema %s', (_nome, cores, variante) => {
       expect(contraste(cores.textoSuave, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
       expect(contraste(cor, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_GRAFICO);
       for (const tom of [cores.sucesso, cores.atencao, cores.perigo, cores.neutro]) expect(contraste(tom, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_GRAFICO);
+    }
+  });
+
+  // Cor personalizada (22/12): qualquer hex. O bloco segura o tom até o texto passar; o ícone anda o mínimo até 3:1.
+  it.each(['#FFF59D', '#FFFFFF', '#000000', '#0000FF', '#101014', '#FF0000', '#7F7F7F'])('personalizada %s: texto do evento legível e ícone visível', (cor) => {
+    const fundos = [false, true].map((aceso) => fundoDoBloco(cor, cores.superficie, aceso, cores.textoSuave));
+    for (const fundo of fundos) {
+      expect(contraste(cores.texto, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
+      expect(contraste(cores.textoSuave, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_TEXTO);
+      for (const tom of [cores.sucesso, cores.atencao, cores.perigo]) expect(contraste(tom, fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_GRAFICO);
+      expect(contraste(marcaParaPeca(cor, [cores.superficie, ...fundos]), fundo)).toBeGreaterThanOrEqual(CONTRASTE_DO_GRAFICO);
     }
   });
 

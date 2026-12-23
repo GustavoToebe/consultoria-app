@@ -118,6 +118,8 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
           centralizado ? { textAlign: 'center' as const } : null,
           resto.editable === false ? { color: cinza.texto, backgroundColor: cinza.fundo, borderColor: cinza.borda } : null,
           preencher ? estilos.preencher : null,
+          // A borda de 2 px já é o foco: sem o contorno do navegador por fora (22/12, eram dois). Com erro ela fica vermelha, e o contorno volta.
+          Platform.OS === 'web' && !erro ? SEM_CONTORNO : null,
         ]}
       />
       {acao ? <View style={estilos.acao} onLayout={(e) => setLarguraDaAcao(Math.ceil(e.nativeEvent.layout.width))}><DentroDoCampo value>{acao}</DentroDoCampo></View> : null}
@@ -156,6 +158,8 @@ export function useAnunciarErro(erro: string | null | undefined, rotulo: string)
     if (Platform.OS === 'ios' && erro) AccessibilityInfo.announceForAccessibility(`${rotulo}: ${erro}`);
   }, [erro, rotulo]);
 }
+
+const SEM_CONTORNO = { outlineWidth: 0 };
 
 const estilos = StyleSheet.create({
   campo: { gap: espaco(0.5) },

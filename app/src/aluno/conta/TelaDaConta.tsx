@@ -51,6 +51,7 @@ import { InterruptorDeMarcarAlimentos } from './InterruptorDeMarcarAlimentos';
 import { LinhaDaSincronizacao } from './LinhaDaSincronizacao';
 import { LinhaExcluirConta } from './LinhaExcluirConta';
 import { PreferenciasDaAgua } from './PreferenciasDaAgua';
+import { BotaoDaPreviaDoAluno, PreviaDaAcaoDoAluno } from './PreviaDaAcaoDoAluno';
 import { BlocoDaConta, LinhaDaConta, SecaoDaConta } from './SecaoDaConta';
 
 type Detalhe = 'perfil' | 'dados' | 'senha' | 'aparencia' | 'academia';
@@ -213,7 +214,9 @@ export function TelaDaConta() {
       {detalhe === 'academia' ? <FolhaMinhaAcademia aoFechar={fechar} /> : null}
       <Folha visivel={detalhe === 'aparencia'}
  lateral detalhe titulo="Aparência e preferências" aoFechar={fechar} acaoNoTopo={<RestaurarPreferencias />}>
-        <PreferenciasDoApp comTitulo={false} extras={<><PreferenciasDaAgua /><InterruptorDeMarcarAlimentos /><InterruptorDeLembretesDeCompromisso /><InterruptorDeAvisoNoCelular /><InterruptorDeWhatsApp /></>} />
+        <PreferenciasDoApp comTitulo={false}
+          previaDaAcao={{ descricao: 'Botões principais, avisos e a data escolhida.', pecas: <PreviaDaAcaoDoAluno />, botao: <BotaoDaPreviaDoAluno /> }}
+          extras={<><PreferenciasDaAgua /><InterruptorDeMarcarAlimentos /><InterruptorDeLembretesDeCompromisso /><InterruptorDeAvisoNoCelular /><InterruptorDeWhatsApp /></>} />
       </Folha>
     </View>
   );

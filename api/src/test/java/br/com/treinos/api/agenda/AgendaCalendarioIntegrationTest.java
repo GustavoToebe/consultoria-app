@@ -139,6 +139,10 @@ class AgendaCalendarioIntegrationTest extends AbstractIntegrationTest {
         assertThat(codigo(agenda(admin, "PESSOAL", 409))).isEqualTo("AGENDA_NOME_EM_USO");
         assertThat(codigo(api.post("/agenda/agendas", admin, Map.of("nome", "Outra", "cor", "VERDE"), 400)))
                 .isEqualTo("COR_INVALIDA");
+        for (String invalida : List.of("#12AB3", "#12AB3G", "12AB34", "#12AB3456", "red")) {
+            assertThat(codigo(api.post("/agenda/agendas", admin, Map.of("nome", "Outra", "cor", invalida), 400)))
+                    .isEqualTo("COR_INVALIDA");
+        }
         agenda(admin, "   ", 400);
         agenda(admin, "x".repeat(41), 400);
 
@@ -153,6 +157,16 @@ class AgendaCalendarioIntegrationTest extends AbstractIntegrationTest {
         assertThat(renomeada.path("nome").asString()).isEqualTo("PESSOAL");
         assertThat(renomeada.path("cor").asString()).isEqualTo("OLIVA");
         assertThat(renomeada.path("versao").asLong()).isEqualTo(versao + 1);
+
+        // cor livre (V203): normalizada para maiúsculas, trocada por outra e de volta para a paleta
+        JsonNode livre = api.post("/agenda/agendas", admin, Map.of("nome", "Livre", "cor", "#12ab34"), 200);
+        assertThat(livre.path("cor").asString()).isEqualTo("#12AB34");
+        String daLivre = "/agenda/agendas/" + livre.path("id").asString();
+        assertThat(api.put(daLivre, admin, Map.of("nome", "Livre", "cor", "#000000", "versao", 0), 200).path("cor").asString())
+                .isEqualTo("#000000");
+        assertThat(api.get("/agenda/agendas", admin, 200)).extracting(a -> a.path("cor").asString()).contains("#000000");
+        assertThat(api.put(daLivre, admin, Map.of("nome", "Livre", "cor", "AZUL", "versao", 1), 200).path("cor").asString())
+                .isEqualTo("AZUL");
         assertThat(aulas.path("id").asString()).isNotEqualTo(renomeada.path("id").asString());
     }
 

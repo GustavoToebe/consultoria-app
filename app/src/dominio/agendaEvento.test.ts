@@ -1,4 +1,4 @@
-import type { AgendaPessoal, EventoDetalhe, OcorrenciaDeEvento } from '../api/agendaTipos';
+import type { AgendaPessoal, CorDaAgenda, EventoDetalhe, OcorrenciaDeEvento } from '../api/agendaTipos';
 import { instanteDeBrasilia, LIMITES_COMPROMISSO } from './agendaPresencial';
 import {
   AJUDA_DIAS_UTEIS,
@@ -9,7 +9,10 @@ import {
   PRIVACIDADE_DO_EVENTO,
   agendaDoFormulario,
   alvoDoEvento,
+  avisoDeNomeRepetido,
   avisoDoPrimeiroDia,
+  contadorDoNomeDaAgenda,
+  corInicialDaAgenda,
   ehSerieDeEventos,
   escoposDoEvento,
   escoposParaExcluirEvento,
@@ -18,6 +21,7 @@ import {
   formularioDoEvento,
   garantirAgendaPadrao,
   mudouAAgendaDoEvento,
+  nomeDaCorDaAgenda,
   mudouADataDoEvento,
   pedidoDaAgenda,
   pedidoDeCruzamento,
@@ -360,45 +364,68 @@ describe('agenda padrão', () => {
     expect(agendaDoFormulario([])).toBeNull();
   });
 
-  it('cria a "Pessoal" azul quando ainda não existe', async () => {
+  it('sem agenda nenhuma, cria a "Pessoal" azul', async () => {
     const criar = jest.fn(async (corpo) => ({ id: 'nova', nome: corpo.nome, cor: corpo.cor, versao: 0 }));
     const listar = jest.fn(async () => []);
     const a = await garantirAgendaPadrao({ criar, listar });
     expect(criar).toHaveBeenCalledWith({ nome: NOME_DA_AGENDA_PADRAO, cor: 'AZUL' });
-    expect(listar).not.toHaveBeenCalled();
     expect(a.id).toBe('nova');
   });
 
-  it('409 AGENDA_NOME_EM_USO (outra aba criou): relê a lista e usa a que existe', async () => {
-    const criar = jest.fn(async () => { throw Object.assign(new Error('x'), { codigo: 'AGENDA_NOME_EM_USO' }); });
+  it('outra aba já criou: usa a que existe, sem criar outra', async () => {
+    const criar = jest.fn();
     const listar = jest.fn(async () => [agenda('a9', 'Trabalho'), agenda('a8', 'PESSOAL')]);
     expect((await garantirAgendaPadrao({ criar, listar })).id).toBe('a8');
+    expect(criar).not.toHaveBeenCalled();
   });
 
-  it('outro erro, ou 409 sem a agenda na lista, sobe', async () => {
+  it('erro ao criar sobe', async () => {
     const lista = jest.fn(async () => []);
     await expect(garantirAgendaPadrao({ criar: async () => { throw Object.assign(new Error('x'), { codigo: 'LIMITE_DE_AGENDAS' }); }, listar: lista })).rejects.toMatchObject({ codigo: 'LIMITE_DE_AGENDAS' });
-    expect(lista).not.toHaveBeenCalled();
-    await expect(garantirAgendaPadrao({ criar: async () => { throw Object.assign(new Error('x'), { codigo: 'AGENDA_NOME_EM_USO' }); }, listar: lista })).rejects.toMatchObject({ codigo: 'AGENDA_NOME_EM_USO' });
   });
 });
 
 describe('agendas pessoais', () => {
   const existentes = [agenda('a1', 'Trabalho'), agenda('a2', 'Casa')];
 
-  it('nome de 1 a 40, único sem diferenciar maiúsculas, cor da paleta', () => {
+  it('nome de 1 a 40; cor da paleta ou #RRGGBB, que vai em maiúsculas', () => {
     expect(pedidoDaAgenda('  Estudos ', 'VIOLETA', existentes)).toEqual({ erros: {}, pedido: { nome: 'Estudos', cor: 'VIOLETA' } });
     expect(pedidoDaAgenda('', 'AZUL', existentes).erros.nome).toBe('Informe o nome da agenda.');
     expect(pedidoDaAgenda('x'.repeat(41), 'AZUL', existentes).erros.nome).toMatch(/40/);
     expect(pedidoDaAgenda('x'.repeat(40), 'AZUL', existentes).erros).toEqual({});
-    expect(pedidoDaAgenda('TRABALHO', 'AZUL', existentes).erros.nome).toBe('Você já tem uma agenda com esse nome.');
-    expect(pedidoDaAgenda('Rosa', 'ROSA', existentes).erros.cor).toBe('Escolha uma das cores da lista.');
+    expect(pedidoDaAgenda('Casa', '#12ab34', []).pedido).toEqual({ nome: 'Casa', cor: '#12AB34' });
+    for (const cor of ['ROSA', '#12AB3', '#12AB3G', '12AB34', '']) expect(pedidoDaAgenda('Rosa', cor, existentes).erros.cor).toBe('Escolha uma cor da lista ou use um código como #2B6CD0.');
     expect(pedidoDaAgenda('Rosa', 'ROSA', existentes).pedido).toBeNull();
   });
 
   it('renomear mantém o próprio nome e leva a versão', () => {
     expect(pedidoDaAgenda('trabalho', 'TERRA', existentes, { id: 'a1', versao: 4 })).toEqual({ erros: {}, pedido: { nome: 'trabalho', cor: 'TERRA', versao: 4 } });
-    expect(pedidoDaAgenda('Casa', 'TERRA', existentes, { id: 'a1', versao: 4 }).erros.nome).toBeDefined();
+  });
+
+  it('nome de outra agenda (sem diferenciar maiúsculas) avisa e não bloqueia; o próprio nome não avisa', () => {
+    expect(pedidoDaAgenda('TRABALHO', 'AZUL', existentes).pedido).not.toBeNull();
+    expect(avisoDeNomeRepetido(' TRABALHO ', existentes)).toBe('Você já tem uma agenda com esse nome.');
+    expect(avisoDeNomeRepetido('trabalho', existentes, 'a1')).toBeNull();
+    expect(avisoDeNomeRepetido('Casa', existentes, 'a1')).not.toBeNull();
+    expect(avisoDeNomeRepetido('  ', existentes)).toBeNull();
+  });
+
+  it('cor inicial: a primeira pronta que nenhuma outra usa; todas em uso, a menos usada', () => {
+    const com = (...cores: CorDaAgenda[]) => cores.map((cor) => ({ cor }));
+    expect(corInicialDaAgenda([])).toBe('AZUL');
+    // As fixas do painel (Índigo e Ardósia) contam; a segunda agenda não nasce com a cor da primeira.
+    expect(corInicialDaAgenda(com('INDIGO', 'ARDOSIA', 'AZUL'))).toBe('VIOLETA');
+    // Personalizada não ocupa pronta.
+    expect(corInicialDaAgenda(com('#1B6FD6'))).toBe('AZUL');
+    const todas = com('AZUL', 'INDIGO', 'VIOLETA', 'MAGENTA', 'TURQUESA', 'ARDOSIA', 'TERRA', 'OLIVA');
+    expect(corInicialDaAgenda([...todas, ...com('AZUL', 'INDIGO')])).toBe('VIOLETA');
+  });
+
+  it('nome da cor e contador perto do limite', () => {
+    expect(nomeDaCorDaAgenda('TURQUESA')).toBe('Turquesa');
+    expect(nomeDaCorDaAgenda('#12AB34')).toBe('Personalizada #12AB34');
+    expect(contadorDoNomeDaAgenda('x'.repeat(31))).toBeUndefined();
+    expect(contadorDoNomeDaAgenda('x'.repeat(32))).toBe('32/40');
   });
 
   it('no máximo 20 agendas: criar a 21ª é recusado, renomear não', () => {

@@ -17,12 +17,12 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Agendas pessoais de cada membro da equipe (D2): até {@value #AGENDAS_MAXIMO} por membro, nome único (sem diferença de
- * caixa) e cor de uma paleta fixa. O dono é sempre quem está na sessão: agenda de outro membro ou de outra consultoria =
+ * Agendas pessoais de cada membro da equipe (D2): até {@value #AGENDAS_MAXIMO} por membro, cor da paleta fixa ou
+ * livre ({@code #RRGGBB}). O dono é sempre quem está na sessão: agenda de outro membro ou de outra consultoria =
  * 404, nunca 403. Apagar a agenda apaga os eventos dela (P4), com a contagem à parte para a confirmação.
  *
  * <p><b>Auditoria.</b> Resumo literal fixo, sem nome da agenda: o nome é texto livre do membro. Não trava a consultoria
- * (o plano dispensa); a unicidade do nome e o limite são conferidos antes e o banco decide uma corrida.
+ * (o plano dispensa); o limite é conferido antes, e quem recusa nome repetido (409 {@code AGENDA_NOME_EM_USO}) é só o índice único da V043.
  */
 @Service
 public class AgendaPessoalService {
@@ -56,9 +56,6 @@ public class AgendaPessoalService {
             throw new ConflictException("Você já tem " + AGENDAS_MAXIMO + " agendas. Apague uma para criar outra.",
                     "LIMITE_DE_AGENDAS");
         }
-        if (agendas.existsByDonoIdAndNomeIgnoreCase(dono, nome)) {
-            throw nomeEmUso();
-        }
         AgendaPessoal criada;
         try {
             criada = agendas.saveAndFlush(new AgendaPessoal(dono, nome, cor));
@@ -75,9 +72,6 @@ public class AgendaPessoalService {
         exigirVersao(agenda, r.versao());
         String nome = nomeValido(r.nome());
         String cor = corValida(r.cor());
-        if (agendas.existsByDonoIdAndNomeIgnoreCaseAndIdNot(dono, nome, id)) {
-            throw nomeEmUso();
-        }
         agenda.alterar(nome, cor);
         AgendaPessoal salva;
         try {
@@ -138,8 +132,8 @@ public class AgendaPessoalService {
 
     private static String corValida(String cor) {
         String chave = cor == null ? "" : cor.trim().toUpperCase(Locale.ROOT);
-        if (!AgendaCalendarioDtos.CORES.contains(chave)) {
-            throw new BadRequestException("Escolha uma das cores da lista.", "COR_INVALIDA");
+        if (!AgendaCalendarioDtos.CORES.contains(chave) && !AgendaCalendarioDtos.COR_PERSONALIZADA.matcher(chave).matches()) {
+            throw new BadRequestException("Escolha uma cor da lista ou use um código como #2B6CD0.", "COR_INVALIDA");
         }
         return chave;
     }

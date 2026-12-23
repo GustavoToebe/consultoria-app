@@ -1,18 +1,18 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { CELULA_DO_TAMANHO, colunasDasSecoes, pecasPorColuna } from '../dominio/arranjoDasPreferencias';
-import { mesmaCor } from '../dominio/corDaTag';
+import { ehHex, hexDaTag, mesmaCor } from '../dominio/corDaTag';
 import { colunasSemBuraco } from '../dominio/colunasSemBuraco';
 import { avisoDeMarcaPertoDeStatus } from '../dominio/paletas';
 import type { ModoDoEditor, Preferencias, TamanhoTexto } from '../dominio/preferencias';
 import { fatorDoTexto } from '../dominio/preferencias';
 import { SecaoInstalarApp, useTemSecaoInstalarApp } from '../pwa/CartaoInstalarPwa';
 import { useSessao } from '../sessao/SessaoProvider';
-import { useTema } from '../tema/TemaProvider';
-import { CLARO, CODIGOS_DA_COR_DE_ACAO, CODIGOS_PALETAS_VISIVEIS, coresDaAcao, ESCURO, espaco, fontes, misturar, NOMES_DA_COR_DE_ACAO, PALETAS, paletaDe, RAIO, RAIO_CONTROLE, type Cores, type FaixaDeLargura } from '../tema/tokens';
-import { BotaoCorPersonalizada } from './BotaoCorPersonalizada';
+import { ComCorDeAcao, useTema } from '../tema/TemaProvider';
+import { ALVO_TOQUE, CLARO, CODIGOS_DA_COR_DE_ACAO, CODIGOS_PALETAS_VISIVEIS, coresDaAcao, ESCURO, espaco, fontes, misturar, NOMES_DA_COR_DE_ACAO, PALETAS, paletaDe, RAIO, RAIO_CONTROLE, type Cores, type FaixaDeLargura } from '../tema/tokens';
 import { useAviso } from './Aviso';
+import { elementoDaWeb } from './Balao';
 import { Botao } from './Botao';
 import { Switch } from '../components/ui/switch';
 import { Escolha } from './Escolha';
@@ -21,6 +21,7 @@ import { LinhaDeConfiguracao, SecaoDeConfiguracao } from './LinhaDeConfiguracao'
 import { OpcaoCartao } from './OpcaoCartao';
 import { PainelConfirmacao } from './PainelConfirmacao';
 import { PreferenciasDoTreino } from './PreferenciasDoTreino';
+import { SeletorDeCor } from './SeletorDeCor';
 import { SeloEditando } from './SeloEditando';
 import { useFaixaDaTela } from './Tela';
 import { useFaixaDeLargura } from './useFaixaDeLargura';
@@ -44,9 +45,8 @@ const VARIACOES_DE_TOM = (['ESCURO', 'CLARO'] as const).map((modo) => ({
   grupo: modo === 'ESCURO' ? 'Escuras' : 'Claras',
   codigos: CODIGOS_PALETAS_VISIVEIS.filter((c) => c !== modo && PALETAS[c].modo === modo),
 }));
-/** Cor de ação: as duas com subtítulo na linha de cima; as outras quatro e a "Personalizada" na de baixo. */
-const ACAO_COM_SUBTITULO = CODIGOS_DA_COR_DE_ACAO.filter((c) => c === 'INDIGO' || c === 'MARCA');
-const ACAO_SEM_SUBTITULO = CODIGOS_DA_COR_DE_ACAO.filter((c) => c !== 'INDIGO' && c !== 'MARCA');
+/** As cores de ação prontas no seletor; o padrão do app diz que é o padrão. */
+const CORES_DE_ACAO = CODIGOS_DA_COR_DE_ACAO.map((valor) => ({ valor, rotulo: valor === 'INDIGO' ? `${NOMES_DA_COR_DE_ACAO[valor]} (padrão)` : NOMES_DA_COR_DE_ACAO[valor] }));
 /**
  * Opção mínima em coluna (a amostra ou o ✓ em cima, o nome embaixo, quebrando em duas linhas se precisar), no texto padrão.
  * As cinco cores e o Tamanho do texto ficam 5 na linha a partir de 5 × 76 + 4 × 8 (412: a grade de 434 em 1280 já cabe); as
@@ -84,19 +84,21 @@ interface Secao {
  * `extras` (a folha do aluno): cartões depois das colunas, que podem sumir sozinhos (os do aparelho somem na web).
  * Cada peça leva o testID `preferencias-<chave>` (o e2e mede as colunas e os vãos, `e2e/layoutEstavel`).
  */
-export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duasColunas = false }: {
+export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duasColunas = false, previaDaAcao }: {
   comTitulo?: boolean;
   extras?: ReactNode;
   cartoes?: readonly { chave: string; conteudo: ReactNode }[];
   duasColunas?: boolean;
+  /** A prévia da cor de ação com as peças da área de quem vê (o aluno); sem ela, os exemplos do painel do treinador. */
+  previaDaAcao?: { descricao: string; pecas: ReactNode; botao: ReactNode };
 }) {
   const sessao = useSessao();
   const { preferencias, escolherPreferencia, fatorTexto, marca, cores, variante } = useTema();
   const { largura, aoMedir } = useFaixaDeLargura();
-  const gradeDaAcao = useRef<View>(null);
-  // A cor em edição no seletor da "Personalizada" (a prévia de baixo acompanha); `null` com ele fechado.
+  // A cor em edição no seletor da "Personalizada" (a prévia acompanha); `null` com ele fechado.
   const [acaoEmPrevia, setAcaoEmPrevia] = useState<string | null>(null);
   const personalizada = preferencias.corDeAcaoPersonalizada;
+  const acaoEscolhida = personalizada ? hexDaTag(personalizada) : preferencias.corDeAcao;
   const faixa = useFaixaDaTela();
   const mudar = (parcial: Partial<Preferencias>) => escolherPreferencia(parcial);
   const temaDaConsultoria = paletaDe(sessao.marca?.temaPadrao).cores;
@@ -112,6 +114,25 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
   // Escuras e Claras com a mesma cara (11/12): em coluna só quando todos os grupos ficam com mais de uma opção na linha.
   const variacoesEmColuna = VARIACOES_DE_TOM.every(({ codigos }) => colunasSemBuraco(codigos.length, larguraDasVariacoes, celulaDaVariacao, espaco(1)) > 1);
   const temInstalar = useTemSecaoInstalarApp();
+
+  // Em 3 colunas a cor de ação ganha um cartão próprio (22/12): junto do tema, o cartão empurrava o fim das colunas.
+  const tresColunas = duasColunas && largura > 0 && colunasDasSecoes(largura, VAO, TETO_DE_COLUNAS[faixa], 3) === 3;
+  const linhaDaCor = (
+    <LinhaDeConfiguracao key="corDeAcao" nome="Cor de ação" forma="grade"
+      descricao={previaDaAcao ? previaDaAcao.descricao : 'Botões de adicionar e trocar, a aba ativa e o item em edição.'}>
+      {/* A prévia em cima (22/12): ela e as cores cabem juntas na tela do celular. */}
+      <PreviaDaAcao cor={acaoEmPrevia}>{previaDaAcao?.pecas}</PreviaDaAcao>
+      <SeletorDeCor rotulo="Cor de ação" prontas={CORES_DE_ACAO} valor={acaoEscolhida} hex={personalizada ?? cores.acao} alvo={ALVO_TOQUE}
+        nomeDaEscolhida={CORES_DE_ACAO.find((c) => c.valor === acaoEscolhida)?.rotulo ?? `Personalizada ${acaoEscolhida}`}
+        // Como a cor aparece neste tema, já com o ajuste de contraste de todas as cores de ação.
+        pintar={(c) => {
+          const { acao, sobreAcao } = ehHex(c) ? coresDaAcao('INDIGO', cores, variante, marca, c) : coresDaAcao(c, cores, variante, marca);
+          return { fundo: acao, texto: sobreAcao, borda: null };
+        }}
+        aoPrever={setAcaoEmPrevia} previa={(hex) => <PreviaDaPersonalizada hex={hex}>{previaDaAcao?.botao}</PreviaDaPersonalizada>}
+        aoEscolher={(c) => mudar(ehHex(c) ? { corDeAcaoPersonalizada: c } : { corDeAcao: c, corDeAcaoPersonalizada: null })} />
+    </LinhaDeConfiguracao>
+  );
 
   const secoes: Secao[] = [
     {
@@ -160,47 +181,10 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
             </View>
           </View>
         </LinhaDeConfiguracao>,
-        <LinhaDeConfiguracao key="corDeAcao" nome="Cor de ação" descricao="Botões de adicionar e trocar, a aba ativa e o item em edição." forma="grade">
-          {/* Um radiogroup só, em duas linhas cheias (11/12): as duas com subtítulo e, embaixo, as cinco cores. A área inteira é a que o seletor da "Personalizada" não cobre. */}
-          <View ref={gradeDaAcao} role="radiogroup" aria-label="Cor de ação" style={estilos.corDeAcao}>
-            {/* 212: "Cor da marca / A cor da consultoria" em duas linhas e as duas lado a lado já em 1280 (grade de 434). */}
-            <GradeDeOpcoes rotulo="Cor de ação" rotuloVisivel={false} papel={null} minimo={212} maximo={2}>
-              {ACAO_COM_SUBTITULO.map((codigo) => (
-                <OpcaoCartao
-                  key={codigo}
-                  titulo={NOMES_DA_COR_DE_ACAO[codigo]}
-                  descricao={codigo === 'INDIGO' ? 'Padrão' : 'A cor da consultoria'}
-                  selecionada={!personalizada && preferencias.corDeAcao === codigo}
-                  aoEscolher={() => mudar({ corDeAcao: codigo, corDeAcaoPersonalizada: null })}
-                  amostra={<AmostraDaAcao cor={coresDaAcao(codigo, cores, variante, marca).acao} />}
-                />
-              ))}
-            </GradeDeOpcoes>
-            {/* Cinco: todas numa linha (a amostra em cima do nome) ou uma por linha, deitadas. */}
-            <GradeDeOpcoes rotulo="Cor de ação" rotuloVisivel={false} papel={null} minimo={Math.ceil(CELULA_EM_COLUNA * fatorTexto)} maximo={5}>
-              {(colunas) => [
-                ...ACAO_SEM_SUBTITULO.map((codigo) => (
-                  <OpcaoCartao
-                    key={codigo}
-                    titulo={NOMES_DA_COR_DE_ACAO[codigo]}
-                    disposicao={colunas > 1 ? 'coluna' : 'linha'}
-                    selecionada={!personalizada && preferencias.corDeAcao === codigo}
-                    aoEscolher={() => mudar({ corDeAcao: codigo, corDeAcaoPersonalizada: null })}
-                    amostra={<AmostraDaAcao cor={coresDaAcao(codigo, cores, variante, marca).acao} />}
-                  />
-                )),
-                // O mesmo "Personalizada" da tag e da Marca (09/12); o tom passa pelo ajuste de contraste de todas as cores de ação.
-                <BotaoCorPersonalizada key="personalizada" forma="cartao" disposicao={colunas > 1 ? 'coluna' : 'linha'} cor={personalizada ?? cores.acao}
-                  escolhida={!!personalizada} area={gradeDaAcao} amostraDaCor={<AmostraDaAcao cor={cores.acao} />} aoPrever={setAcaoEmPrevia}
-                  aoEscolher={(hex) => mudar({ corDeAcaoPersonalizada: hex })} previa={(hex) => <PreviaDaPersonalizada hex={hex} />} />,
-              ]}
-            </GradeDeOpcoes>
-          </View>
-          <PreviaDaAcao cor={acaoEmPrevia} />
-        </LinhaDeConfiguracao>,
-        // A "Cor das séries" entra aqui, numa linha.
+        tresColunas ? null : linhaDaCor,
       ],
     },
+    { chave: 'cor', titulo: 'Botões e destaques', linhas: [tresColunas ? linhaDaCor : null] },
     {
       chave: 'leitura', titulo: 'Leitura', linhas: [
         <LinhaDeConfiguracao key="tamanho" nome="Tamanho do texto" descricao="Vale para todos os textos do app." forma="grade">
@@ -381,49 +365,70 @@ export function RestaurarPreferencias() {
 }
 
 /**
- * Prévia da cor de ação numa caixa neutra (o mesmo fundo da prévia do texto), numa linha só (15/12): o rótulo "Prévia", o
- * botão de ação desabilitado nas cores da escolha e o selo "Editando". Só para olhar: nada aqui recebe foco nem toque.
- * `cor`: a personalizada em edição no seletor (já ajustada para o tema, como a escolhida seria).
+ * Prévia da cor de ação numa caixa neutra (o mesmo fundo da prévia do texto), logo abaixo do nome da linha (22/12). `children`:
+ * as peças da área de quem vê (o aluno), que ficam inertes; sem elas, os exemplos do painel do treinador numa linha só (15/12):
+ * o botão de ação desabilitado e o selo "Editando". Só para olhar: nada aqui recebe foco nem toque. `cor`: a personalizada
+ * em edição no seletor (já ajustada para o tema, como a escolhida seria).
  */
-function PreviaDaAcao({ cor }: { cor?: string | null }) {
-  const { cores, variante, marca } = useTema();
+function PreviaDaAcao({ cor, children }: { cor: string | null; children?: ReactNode }) {
+  const { cores } = useTema();
   const id = useId();
-  const { acao, acaoSuave } = cor ? coresDaAcao('INDIGO', cores, variante, marca, cor) : cores;
   return (
     <View role="group" aria-labelledby={id} testID="previa-da-acao"
-      style={[estilos.previa, estilos.previaEmLinha, estilos.inerte, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
+      style={[estilos.previa, children ? estilos.previaDasPecas : estilos.previaEmLinha, estilos.inerte, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
       <Texto variante="secao" nativeID={id}>Prévia</Texto>
-      <BotaoDeAcaoDaPrevia acao={acao} acaoSuave={acaoSuave} />
-      {/* O selo se alinha ao topo sozinho: a linha o centra na altura do botão. */}
-      <View><SeloEditando /></View>
+      <ComCorDeAcao hex={cor}>
+        {children ? <Inerte>{children}</Inerte> : (
+          <>
+            <BotaoDeAcaoDaPrevia />
+            {/* O selo se alinha ao topo sozinho: a linha o centra na altura do botão. */}
+            <View><SeloEditando /></View>
+          </>
+        )}
+      </ComCorDeAcao>
     </View>
   );
 }
 
-/** O botão "+ Adicionar refeição" desabilitado nas cores de ação dadas (só para olhar). */
-function BotaoDeAcaoDaPrevia({ acao, acaoSuave }: { acao: string; acaoSuave: string }) {
+/** Peças de verdade só para olhar: sem toque, sem Tab (`inert` na web) e fora da leitura de tela. */
+function Inerte({ children }: { children: ReactNode }) {
+  const caixa = useRef<View>(null);
+  useEffect(() => { elementoDaWeb(caixa.current)?.setAttribute('inert', ''); }, []);
+  return (
+    <View ref={caixa} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={estilos.inerte}>{children}</View>
+  );
+}
+
+/** O botão "+ Adicionar refeição" desabilitado na cor de ação (só para olhar). */
+function BotaoDeAcaoDaPrevia() {
+  const { cores } = useTema();
   return (
     <View role="button" aria-disabled accessibilityState={{ disabled: true }} aria-label="Adicionar refeição"
-      style={[estilos.botaoDaPrevia, { backgroundColor: acaoSuave, borderColor: misturar(acaoSuave, acao, 0.35) }]}>
-      <Texto aria-hidden style={[estilos.textoDaPrevia, { color: acao }]}>+ Adicionar refeição</Texto>
+      style={[estilos.botaoDaPrevia, { backgroundColor: cores.acaoSuave, borderColor: misturar(cores.acaoSuave, cores.acao, 0.35) }]}>
+      <Texto aria-hidden style={[estilos.textoDaPrevia, { color: cores.acao }]}>+ Adicionar refeição</Texto>
     </View>
   );
 }
 
 /**
- * Prévia dentro do seletor da cor de ação personalizada: o botão no tom que vai valer neste tema (o ajuste de 4,5:1 de todas
- * as cores de ação), avisando quando o tom mudou, e o aviso de cor parecida com a de erro (só avisa, como na Marca).
+ * Prévia dentro do seletor da cor de ação personalizada: o botão (`children`, o do aluno; sem ele, o do painel) no tom que vai
+ * valer neste tema (o ajuste de 4,5:1 de todas as cores de ação), avisando quando o tom mudou, e o aviso de cor parecida com a
+ * de erro (só avisa, como na Marca).
  */
-function PreviaDaPersonalizada({ hex }: { hex: string }) {
+function PreviaDaPersonalizada({ hex, children }: { hex: string; children?: ReactNode }) {
   const { cores, variante, marca } = useTema();
-  const { acao, acaoSuave } = coresDaAcao('INDIGO', cores, variante, marca, hex);
+  const { acao } = coresDaAcao('INDIGO', cores, variante, marca, hex);
   const perto = avisoDeMarcaPertoDeStatus(hex);
   return (
     <View style={estilos.previaNoSeletor}>
-      <View style={estilos.linhaDaPrevia}>
-        <Texto variante="pequeno">Prévia</Texto>
-        <BotaoDeAcaoDaPrevia acao={acao} acaoSuave={acaoSuave} />
-      </View>
+      <ComCorDeAcao hex={hex}>
+        {children ? <Inerte>{children}</Inerte> : (
+          <View style={estilos.linhaDaPrevia}>
+            <Texto variante="pequeno">Prévia</Texto>
+            <BotaoDeAcaoDaPrevia />
+          </View>
+        )}
+      </ComCorDeAcao>
       {mesmaCor(acao, hex) ? null : <Texto variante="pequeno">Neste tema o tom fica um pouco mais {variante === 'escuro' ? 'claro' : 'escuro'} para os textos e botões continuarem legíveis.</Texto>}
       {perto ? <Texto variante="pequeno">{perto}</Texto> : null}
     </View>
@@ -450,7 +455,7 @@ function AmostraDoTema({ esquerda, direita, cor }: { esquerda: Cores; direita?: 
 
 /** Cartão de exemplo no tamanho escolhido. É só para olhar: não faz nada e some para o leitor de tela. */
 function PreviaDoTexto({ nome, fator }: { nome: string; fator: number }) {
-  const { cores, marca, sobreMarca } = useTema();
+  const { cores } = useTema();
   return (
     <View
       accessibilityElementsHidden
@@ -462,16 +467,11 @@ function PreviaDoTexto({ nome, fator }: { nome: string; fator: number }) {
       <Texto variante="bloco">{nome}</Texto>
       <Texto>Segunda - Costas</Texto>
       <Texto variante="suave">5 exercícios · 2 dias no período</Texto>
-      <View style={[estilos.botaoDeMentira, { backgroundColor: marca }]}>
-        <Texto style={{ color: sobreMarca, fontFamily: fontes.semi, fontSize: 15 }}>Começar treino</Texto>
+      <View style={[estilos.botaoDeMentira, { backgroundColor: cores.acao }]}>
+        <Texto style={{ color: cores.sobreAcao, fontFamily: fontes.semi, fontSize: 15 }}>Começar treino</Texto>
       </View>
     </View>
   );
-}
-
-/** Bolinha da cor de ação na opção (decorativa: o nome da opção diz a cor). */
-function AmostraDaAcao({ cor }: { cor: string }) {
-  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[estilos.amostraDaAcao, { backgroundColor: cor }]} />;
 }
 
 const estilos = StyleSheet.create({
@@ -484,13 +484,12 @@ const estilos = StyleSheet.create({
   tema: { gap: espaco(2) },
   // Entre os grupos o dobro do vão entre as opções (8): Escuras e Claras se leem como dois blocos.
   variacoes: { gap: espaco(2) },
-  corDeAcao: { gap: espaco(1) },
-  amostraDaAcao: { width: 26, height: 26, borderRadius: 13 },
   inerte: { pointerEvents: 'none' },
   // Na largura toda do bloco, logo abaixo da grade (09/12; antes, na largura de um celular, à esquerda).
   previa: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(0.5) },
   // A da cor de ação numa linha (15/12): o rótulo ao lado do botão, quebrando só se a coluna não couber.
   previaEmLinha: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1.5), rowGap: espaco(1), paddingVertical: espaco(1.5) },
+  previaDasPecas: { gap: espaco(1.5) },
   linhaDaPrevia: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), flexWrap: 'wrap', marginTop: espaco(0.5) },
   botaoDaPrevia: { minHeight: 40, paddingHorizontal: espaco(2), borderRadius: RAIO_CONTROLE, borderWidth: 1, justifyContent: 'center' },
   textoDaPrevia: { fontFamily: fontes.semi, fontSize: 14 },

@@ -9,7 +9,7 @@ import { coresDoInterruptor } from './interruptor';
 import { coresDoMarcar } from './marcar';
 import { CORES_DO_PERFIL } from '../dominio/perfilDaComunidade';
 import { CORES_DO_BALAO } from './editor/coresDoBalao';
-import { CAMADA_DA_FOTO, MARCA_NEUTRA, PALETAS, contraste, coresDeDestaque, coresDoBotaoPrincipal, corDoTomDoPerfil, marcaParaTexto, tingido, tingidoDaPilula, type Cores, type VarianteDoTema } from '../tema/tokens';
+import { CAMADA_DA_FOTO, MARCA_NEUTRA, CODIGOS_DA_COR_DE_ACAO, PALETAS, contraste, coresDaAcao, coresDeDestaque, coresDoBotaoDeAcao, coresDoBotaoPrincipal, corDoTomDoPerfil, marcaParaTexto, tingido, tingidoDaPilula, type Cores, type VarianteDoTema } from '../tema/tokens';
 
 /**
  * Pares de cor que as peças comuns de `ui/` usam depois do passo 1 da atualização visual (30/10), conferidos em todos os
@@ -21,6 +21,27 @@ const VARIANTES: [string, Cores][] = BASES.flatMap(([nome, base, escuro]) => [fa
   `${nome}${alto ? ', contraste alto' : ''}${reforcadas ? ', bordas reforçadas' : ''}`,
   coresComBordasReforcadas(coresComContraste(base, alto ? 'ALTO' : 'PADRAO', escuro), reforcadas),
 ])));
+
+describe.each(BASES)('cor de ação cheia no tema %s', (_nome, base, escuro, variante) => {
+  // 22/12: o principal do treino do aluno na cor de ação cheia, com qualquer escolha (inclusive marca e personalizada extremas).
+  it('Botao acaoCheia: rótulo ≥ 4,5:1 em repouso e com o mouse em cima, em toda cor de ação', () => {
+    for (const cores of [base, coresComContraste(base, 'ALTO', escuro)]) {
+      const escolhas = [
+        ...CODIGOS_DA_COR_DE_ACAO.flatMap((c) => ['#C2185B', '#FFEB3B', '#0A0A0A'].map((marca) => coresDaAcao(c, cores, variante, marca))),
+        ...['#FFF59D', '#0A0A0A', '#FFFFFF', '#777777'].map((hex) => coresDaAcao('INDIGO', cores, variante, '#C2185B', hex)),
+      ];
+      for (const acao of escolhas) {
+        const p = coresDoBotaoDeAcao(acao);
+        expect(contraste(p.texto, p.fundo)).toBeGreaterThanOrEqual(4.5);
+        expect(contraste(p.texto, p.fundoAoPassar)).toBeGreaterThanOrEqual(4.5);
+        // O cartão da atualização: texto e ícone sobre o fundo suave, e o "Enviar" sobre o cartão.
+        expect(contraste(cores.texto, acao.acaoSuave)).toBeGreaterThanOrEqual(4.5);
+        expect(contraste(acao.acao, acao.acaoSuave)).toBeGreaterThanOrEqual(4.5);
+        expect(contraste(acao.acao, cores.superficie)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
 
 describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
   const superficies = [cores.fundo, cores.superficie, cores.superficie2, cores.superficie3];

@@ -122,7 +122,8 @@ test('Resumo: o próximo passo vem antes de tudo; Planejamento e Última mediç�
   expect(Math.abs(m.y - pl.y)).toBeLessThan(8);
 
   await page.setViewportSize({ width: 390, height: 900 });
-  await expect.poll(async () => (await medicao.boundingBox())!.y).toBeGreaterThan((await planejamento.boundingBox())!.y);
+  // Os dois lidos a cada tentativa: a altura do Planejamento logo depois de estreitar a janela ainda é a do layout largo.
+  await expect.poll(async () => (await medicao.boundingBox())!.y - (await planejamento.boundingBox())!.y).toBeGreaterThan(0);
   await expect.poll(async () => Math.abs((await medicao.boundingBox())!.x - (await planejamento.boundingBox())!.x)).toBeLessThan(40);
   expect((await planejamento.boundingBox())!.y).toBeGreaterThan((await passo.boundingBox())!.y);
 });
