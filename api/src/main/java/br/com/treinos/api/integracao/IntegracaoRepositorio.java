@@ -173,6 +173,60 @@ public class IntegracaoRepositorio {
                 UUID.randomUUID(), consultoriaId, tipo, corpo, slugBase);
     }
 
+    /** O {@code criado_em} do pedido {@code FALHOU}, travado até o fim da transação (dois reenvios ao mesmo tempo: o segundo não acha). */
+    public Optional<Instant> travarSaidaFalhada(UUID consultoriaId, String tipo) {
+        return jdbc.query("select criado_em from central_saida where consultoria_id = ? and tipo = ? and situacao = 'FALHOU' for update",
+                (rs, n) -> rs.getTimestamp(1).toInstant(), consultoriaId, tipo).stream().findFirst();
+    }
+
+    /** De volta à fila, como novo: corpo remontado, sem tentativas e a partir do slug sem sufixo. */
+    public void reabrirSaida(UUID consultoriaId, String tipo, String corpo, String slugBase) {
+        jdbc.update("update central_saida set situacao = 'PENDENTE', corpo = ?, slug_base = ?, slug_n = 1, tentativas = 0, "
+                + "proxima_em = now(), ultimo_codigo = null, atualizado_em = now() "
+                + "where consultoria_id = ? and tipo = ? and situacao = 'FALHOU'", corpo, slugBase, consultoriaId, tipo);
+    }
+
+    /** Dado pessoal: {@code toString} sem nada. */
+    public record Fundador(String nome, String email) {
+        @Override
+        public String toString() {
+            return "Fundador[***]";
+        }
+    }
+
+    /** O treinador mais antigo da consultoria (o mesmo critério de {@link #treinadorPorEmail}). */
+    public Optional<Fundador> fundador(UUID consultoriaId) {
+        return jdbc.query("select nome, email from usuario where consultoria_id = ? and papel = 'TREINADOR' and not tecnico "
+                + "order by criado_em, id limit 1", (rs, n) -> new Fundador(rs.getString(1), rs.getString(2)), consultoriaId)
+                .stream().findFirst();
+    }
+
+    /**
+     * Falha terminal ainda por resolver: quem ganhou contratação por outro caminho (PUT de direitos, contratação à mão) sai da conta,
+     * menos a divergente. De todas as consultorias, para a métrica do alerta e para o relatório de erros.
+     */
+    private static final String POR_RESOLVER = " from central_saida s left join direitos_locais d "
+            + "on d.consultoria_id = s.consultoria_id where s.situacao = 'FALHOU' "
+            + "and (d.contratacao_id is null or s.ultimo_codigo = 'CONTRATACAO_DIVERGENTE')";
+
+    public record SaidaFalhada(UUID id, UUID consultoriaId, String tipo, String codigo, Instant em) { }
+
+    public long saidasFalhadasPorResolver() {
+        return jdbc.queryForObject("select count(*)" + POR_RESOLVER, Long.class);
+    }
+
+    public List<SaidaFalhada> saidasFalhadas() {
+        return jdbc.query("select s.id, s.consultoria_id, s.tipo, s.ultimo_codigo, s.atualizado_em" + POR_RESOLVER,
+                (rs, n) -> new SaidaFalhada(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
+                        rs.getString(4), rs.getTimestamp(5).toInstant()));
+    }
+
+    /** Retenção: só os encerrados ({@code ENTREGUE} e {@code FALHOU}), nunca um {@code PENDENTE}. */
+    public int apagarSaidasEncerradas(Instant antes) {
+        return jdbc.update("delete from central_saida where situacao in ('ENTREGUE', 'FALHOU') and atualizado_em < ?",
+                Timestamp.from(antes));
+    }
+
     /**
      * Reserva por 5 minutos (mais que uma rodada de 10 itens com o timeout da Central) até {@code limite} itens pendentes e
      * vencidos, de uma vez e sem disputa entre instâncias ({@code skip locked}: no blue-green duas APIs rodam o entregador).

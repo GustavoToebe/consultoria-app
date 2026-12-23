@@ -232,6 +232,13 @@ fechado por `TREINOS_CADASTRO_ABERTO=false`: nada disto foi ligado.
   cria a contratação à mão. **Conflito em aberto com o 6.8 no caso `SLUG_EM_USO` esgotado:** o contrato manda não criar nada pela metade e mostrar "Tente com outro
   nome da consultoria", mas o registro é assíncrono (a pessoa já está dentro): hoje fica só o alerta; a decisão é da Coordenação
   (`docs/planos/assinatura-e-teste-encerrado-app.md`, T5b).
+- **Alerta, reenvio e retenção (23/12/2026):** a métrica `treinos_saida_central_falhas` (`MetricasDaSaidaDaCentral`, em
+  `/monitoramento/metrics`) conta os `FALHOU` ainda por resolver (sem contratação, ou `CONTRATACAO_DIVERGENTE`) e dispara o alerta
+  `TesteGratisNaoRegistrado` da Central. O contador `treinos_alerta_operacao_total` segue só no processo (não é exportado). O operador
+  As falhas por resolver voltam ao relatório de erros uma vez por dia (e 5 min depois de subir), com o id do item: a linha em "Logs"
+  existe mesmo se o primeiro aviso se perdeu. O operador reenvia pela tela "Logs" da Central: `POST /integracao/v1/instancias/{idExterno}/teste/reenviar` (contrato 5.7; `202`; `404
+  TESTE_SEM_FALHA`, `409 TESTE_JA_VINCULADO`), com o corpo remontado **sem os dados de cobrança** (apagados na falha), auditado como
+  `TESTE_GRATIS_REENVIADO`. `LimpezaDaSaidaDaCentral` apaga por dia os `ENTREGUE` e `FALHOU` com 90 dias; `PENDENTE` nunca.
 - **Termos**: o cadastro de hoje não tem passo de aceite (o aceite dos termos é depois do login). `termosVersao` é `Termos.VERSAO` e
   `termosAceitosEm` é o instante do cadastro (um só ponto para trocar: `TesteGratisNoCadastro.termosAceitosEm`). **Decisão aberta antes de
   abrir o cadastro em produção**: pôr o aceite no cadastro ou informar a Central de que o campo é o do cadastro.

@@ -134,6 +134,8 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
     @Autowired private EntregadorDeTesteGratis entregador;
     @Autowired private AcessoPorDireitos acesso;
     @Autowired private MeterRegistry medidor;
+    @Autowired private LimpezaDaSaidaDaCentral limpeza;
+    @Autowired private RelatorioDeErros relatorio;
     @MockitoSpyBean private TesteGratisNoCadastro registro;
 
     private ApiDeTeste api;
@@ -679,6 +681,107 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(recusa.path("codigo").asString()).isEqualTo("LIMITE_DO_PLANO");
         assertThat(recusa.path("message").asString()).isEqualTo("Seu plano permite até 10 alunos ativos.");
+    }
+
+    /** A rota da Central (contrato 5.7), assinada como ela assina. */
+    private org.springframework.test.web.servlet.MvcResult reenviar(UUID consultoria) throws Exception {
+        String caminho = "/integracao/v1/instancias/" + consultoria + "/teste/reenviar";
+        String ts = Long.toString(Instant.now().getEpochSecond());
+        String nonce = UUID.randomUUID().toString();
+        return mvc.perform(MockMvcRequestBuilders.post(caminho).header(IntegracaoFiltro.CHAVE, "entrada-t")
+                .header(IntegracaoFiltro.TIMESTAMP, ts).header(IntegracaoFiltro.NONCE, nonce)
+                .header(IntegracaoFiltro.ASSINATURA, HmacAssinatura.assinar(Base64.getDecoder().decode(SEGREDO_ENTRADA),
+                        "POST", caminho, ts, nonce, new byte[0]))).andReturn();
+    }
+
+    private void falharDeVez(Conta conta) {
+        CENTRAL.regra.set(p -> new CentralFalsa.Resposta(422, "{\"codigo\":\"PRODUTO_SEM_TESTE\"}"));
+        entregador.entregar();
+        assertThat(saida(conta.consultoria()).get("situacao")).isEqualTo("FALHOU");
+        CENTRAL.regra.set(CENTRAL::concede);
+    }
+
+    @Test
+    void operadorDaCentralReenviaOPedidoQueFalhouSemOsOpcionaisEOAlertaSai() throws Exception {
+        Conta conta = cadastrar();
+        long antes = saidas.saidasFalhadasPorResolver();
+        falharDeVez(conta);
+        assertThat(saidas.saidasFalhadasPorResolver()).isEqualTo(antes + 1);
+
+        assertThat(reenviar(conta.consultoria()).getResponse().getStatus()).isEqualTo(202);
+
+        assertThat(saidas.saidasFalhadasPorResolver()).isEqualTo(antes);
+        var saida = saida(conta.consultoria());
+        assertThat(saida.get("situacao")).isEqualTo("PENDENTE");
+        assertThat(saida.get("tentativas")).isEqualTo(0);
+        JsonNode pedido = json.readTree((String) saida.get("corpo"));
+        assertThat(pedido.propertyNames()).containsExactlyInAnyOrder("idExterno", "adminNome", "adminEmail", "nomeInstancia",
+                "slugInstancia", "cadastradoEm", "termosVersao", "termosAceitosEm");
+        assertThat(pedido.path("adminEmail").asString()).isEqualTo(conta.email());
+        assertThat(pedido.path("adminNome").asString()).isEqualTo("Treinador Teste");
+        assertThat(jdbc.queryForObject("select count(*) from auditoria where consultoria_id = ? and usuario_id is null "
+                + "and acao = 'TESTE_GRATIS_REENVIADO'", Integer.class, conta.consultoria())).isOne();
+        // De novo, já na fila: não há falha para reenviar.
+        assertThat(reenviar(conta.consultoria()).getResponse().getStatus()).isEqualTo(404);
+
+        entregador.entregar();
+        assertThat(saida(conta.consultoria()).get("situacao")).isEqualTo("ENTREGUE");
+        assertThat(direitos(conta.consultoria()).contratacaoId()).isNotNull();
+    }
+
+    @Test
+    void reenvioSemAssinaturaEDeConsultoriaJaVinculadaSaoRecusados() throws Exception {
+        Conta conta = cadastrar();
+        long antes = saidas.saidasFalhadasPorResolver();
+        falharDeVez(conta);
+        mvc.perform(MockMvcRequestBuilders.post("/integracao/v1/instancias/" + conta.consultoria() + "/teste/reenviar"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
+        // A contratação chegou por outro caminho: sai do alerta e o reenvio é recusado.
+        jdbc.update("update direitos_locais set contratacao_id = ? where consultoria_id = ?", UUID.randomUUID(), conta.consultoria());
+        assertThat(saidas.saidasFalhadasPorResolver()).isEqualTo(antes);
+
+        var recusa = reenviar(conta.consultoria()).getResponse();
+
+        assertThat(recusa.getStatus()).isEqualTo(409);
+        assertThat(recusa.getContentAsString()).contains("TESTE_JA_VINCULADO");
+        assertThat(saida(conta.consultoria()).get("situacao")).isEqualTo("FALHOU");
+    }
+
+    @Test
+    void falhaPorResolverVoltaAoRelatorioDeErrosComOIdDoItem() throws Exception {
+        Conta conta = cadastrar();
+        falharDeVez(conta);
+        relatorio.enviar();
+        CENTRAL.regra.set(p -> new CentralFalsa.Resposta(202, "{}"));
+        String item = jdbc.queryForObject("select id::text from central_saida where consultoria_id = ?", String.class, conta.consultoria());
+
+        entregador.reanunciarFalhas();
+        relatorio.enviar();
+
+        assertThat(CENTRAL.pedidos).anyMatch(p -> p.caminho().endsWith("/erros") && p.corpo().contains(item)
+                && p.corpo().contains(conta.consultoria().toString()) && p.corpo().contains("TESTE_REGISTRAR"));
+    }
+
+    @Test
+    void limpezaApagaSoOsEncerradosHaMaisDeNoventaDias() throws Exception {
+        Conta entregue = cadastrar();
+        entregador.entregar();
+        Conta falhou = cadastrar();
+        falharDeVez(falhou);
+        Conta recente = cadastrar();
+        falharDeVez(recente);
+        Conta pendente = cadastrar();
+        for (var conta : List.of(entregue, falhou, pendente)) {
+            jdbc.update("update central_saida set atualizado_em = now() - interval '91 days' where consultoria_id = ?",
+                    conta.consultoria());
+        }
+        jdbc.update("update central_saida set atualizado_em = now() - interval '89 days' where consultoria_id = ?", recente.consultoria());
+
+        limpeza.limpar(Instant.now());
+
+        var restantes = jdbc.queryForList("select consultoria_id from central_saida where consultoria_id in (?, ?, ?, ?)", UUID.class,
+                entregue.consultoria(), falhou.consultoria(), recente.consultoria(), pendente.consultoria());
+        assertThat(restantes).containsExactlyInAnyOrder(recente.consultoria(), pendente.consultoria());
     }
 
     @Test

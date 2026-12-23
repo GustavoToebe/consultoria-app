@@ -313,6 +313,7 @@ class PapeisBancoIntegrationTest extends AbstractIntegrationTest {
                 // V157: a saída durável para a Central chega ao app pelos privilégios padrão (insere, reserva e atualiza).
                 st.execute("SELECT count(*) FROM central_saida");
                 st.execute("UPDATE central_saida SET situacao = situacao WHERE false");
+                st.execute("DELETE FROM central_saida WHERE false");
                 // V122: as tabelas novas da execução do treino chegam ao app do mesmo jeito.
                 st.execute("SELECT count(*) FROM nota_de_exercicio");
                 st.execute("SELECT count(*) FROM sessao_midia");
