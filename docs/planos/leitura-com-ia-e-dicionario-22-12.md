@@ -8,7 +8,7 @@ Continua `trazer-pronto-22-12.md` (a janela de três passos fica) e `exames-de-s
 ## Objetivo
 Treino, dieta, mobilidade e exame passam pela mesma leitura: **o código lê o que reconhece, o Dicionário traduz os nomes, a IA completa o que faltou, a pessoa confere, e a correção volta para o Dicionário.** Nada é gravado antes da conferência.
 
-"Ter um código e aí a IA leria" foi entendido assim: primeiro um leitor em código, sem IA; depois a IA. É como a importação já funciona (`LeitorDeFormatoConhecido` e, depois, o provedor). Não existe hoje um "código" para copiar em outra IA e colar a resposta; se a ideia era essa, muda o passo L6.
+"Ter um código e aí a IA leria" quer dizer (confirmado pelo Gustavo em 22/12): primeiro um leitor em código, sem IA; depois a IA. É como a importação já funciona (`LeitorDeFormatoConhecido` e, depois, o provedor).
 
 ## Como está hoje (conferido no código)
 | | Treino | Dieta | Mobilidade | Exame |
@@ -93,6 +93,7 @@ O app continua lendo na hora, sem internet. Se sobrar linha não reconhecida ou 
 | D3 | Quem ensina o Dicionário no exame | Só a equipe; a correção do aluno vale só no exame dele | Proposta |
 | D4 | Rotas novas em vez de emendar a sessão de importação | Resolve B4, B5 e os dois caminhos da dieta de uma vez | Proposta (Gustavo, 22/12: refazer se ficar melhor) |
 | D5 | Mobilidade sem biblioteca própria | Nome padrão no Dicionário e sugestões dos modelos | Proposta |
+| D6 | O que é o "código" dos exames | O próprio sistema lê o laudo primeiro; a IA entra depois, no que sobrar. L6 segue como está escrito | Gustavo (22/12) |
 
 ## Passos
 | ID | Entrega | Depende | Executor | Arquivos de escrita (exclusivos) |
