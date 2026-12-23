@@ -64,23 +64,30 @@ describe('célula do Mês', () => {
 
 describe('horasDaGrade', () => {
   const h = { inicio: 6, fim: 22 };
-  const fechadas = { antes: false, depois: false };
+  const semEscolha = { antes: null, depois: null };
+  const fechada = { aberta: false, itens: [] };
   it('mostra o horário de trabalho e recolhe o resto; a pessoa abre e recolhe', () => {
-    expect(horasDaGrade([evento('a', '09:00', '10:00')], [HOJE], h, fechadas)).toEqual({ de: 6, ate: 22, antes: 'recolhida', depois: 'recolhida' });
-    expect(horasDaGrade([], [HOJE], h, { antes: true, depois: false })).toEqual({ de: 0, ate: 22, antes: 'aberta', depois: 'recolhida' });
+    expect(horasDaGrade([evento('a', '09:00', '10:00')], [HOJE], h, semEscolha)).toEqual({ de: 6, ate: 22, antes: fechada, depois: fechada });
+    expect(horasDaGrade([], [HOJE], h, { antes: true, depois: false })).toEqual({ de: 0, ate: 22, antes: { aberta: true, itens: [] }, depois: fechada });
   });
 
-  it('abre sozinha com algo marcado fora, e aí não há o que recolher', () => {
-    expect(horasDaGrade([evento('a', '04:30', '05:00')], [HOJE], h, fechadas)).toEqual({ de: 0, ate: 22, antes: null, depois: 'recolhida' });
-    expect(horasDaGrade([evento('a', '21:30', '22:30')], [HOJE], h, fechadas)).toEqual({ de: 6, ate: 24, antes: 'recolhida', depois: null });
+  it('abre sozinha com algo marcado fora; recolhida pela pessoa, continua dizendo o que há ali', () => {
+    const cedo = evento('a', '04:30', '05:00');
+    const tarde = evento('b', '21:30', '22:30');
+    expect(horasDaGrade([cedo], [HOJE], h, semEscolha)).toEqual({ de: 0, ate: 22, antes: { aberta: true, itens: [cedo] }, depois: fechada });
+    expect(horasDaGrade([tarde], [HOJE], h, semEscolha)).toEqual({ de: 6, ate: 24, antes: fechada, depois: { aberta: true, itens: [tarde] } });
+    expect(horasDaGrade([cedo, tarde], [HOJE], h, { antes: false, depois: false }))
+      .toEqual({ de: 6, ate: 22, antes: { aberta: false, itens: [cedo] }, depois: { aberta: false, itens: [tarde] } });
+    // De outro dia não conta.
+    expect(horasDaGrade([cedo], ['2026-10-20'], h, semEscolha).antes).toEqual(fechada);
     // Encostar na borda não abre.
-    expect(horasDaGrade([evento('a', '06:00', '22:00')], [HOJE], h, fechadas)).toMatchObject({ de: 6, ate: 22 });
+    expect(horasDaGrade([evento('a', '06:00', '22:00')], [HOJE], h, semEscolha)).toMatchObject({ de: 6, ate: 22 });
     // O que atravessa a meia-noite abre o fim de um dia e o começo do outro.
-    expect(horasDaGrade([evento('a', '23:30', '00:30', HOJE, '2026-10-20')], [HOJE, '2026-10-20'], h, fechadas)).toMatchObject({ de: 0, ate: 24 });
+    expect(horasDaGrade([evento('a', '23:30', '00:30', HOJE, '2026-10-20')], [HOJE, '2026-10-20'], h, semEscolha)).toMatchObject({ de: 0, ate: 24 });
   });
 
   it('dia inteiro no horário de trabalho: sem faixas', () => {
-    expect(horasDaGrade([], [HOJE], { inicio: 0, fim: 24 }, fechadas)).toEqual({ de: 0, ate: 24, antes: null, depois: null });
+    expect(horasDaGrade([], [HOJE], { inicio: 0, fim: 24 }, semEscolha)).toEqual({ de: 0, ate: 24, antes: null, depois: null });
   });
 
   it('o bloco conta a partir da primeira hora desenhada e não passa do fim dela', () => {
@@ -88,6 +95,10 @@ describe('horasDaGrade', () => {
     expect(colunaDoDia([evento('a', '09:00', '10:00')], HOJE, opcoes).segmentos[0].topo).toBe(3 * 48);
     const noFim = colunaDoDia([evento('a', '21:50', '22:00')], HOJE, opcoes).segmentos[0];
     expect(noFim.topo + noFim.altura).toBe(16 * 48);
+    // Horas recolhidas com algo marcado: o que está todo nelas não aparece e o que passa da borda mostra só o pedaço à vista.
+    expect(colunaDoDia([evento('a', '04:30', '05:30'), evento('b', '22:00', '23:00')], HOJE, opcoes).segmentos).toHaveLength(0);
+    const cortado = colunaDoDia([evento('a', '05:00', '08:00')], HOJE, opcoes).segmentos[0];
+    expect([cortado.topo, cortado.altura]).toEqual([0, 2 * 48]);
   });
 });
 

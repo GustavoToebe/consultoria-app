@@ -18,6 +18,7 @@ Ler o dia, a semana, o mês e o ano de relance: cada item com hora, tipo e estad
 
 ## Passos
 - [x] 1. Itens, Dia, Semana, Mês, Ano, hoje, horário de trabalho, lateral e números — commit/run: —
+- [x] 2. Canto "Dia todo" da Semana, seta no lugar de "Expandir", faixa com rolagem até 40% da janela e faixas das horas recolhidas (pedido `agenda-dia-todo`; branch `agenda-dia-todo-22-12`; `e2e/agenda-dia-todo.spec.ts`) — commit/run: —
 
 ## Fora do escopo
 - Consulta, retorno e avaliação como tipo: o compromisso não tem tipo na API (etapa 3). Hoje os ícones são os dos tipos que existem.

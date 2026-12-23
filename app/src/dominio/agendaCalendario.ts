@@ -750,10 +750,13 @@ export function colunaDoDia(itens: readonly ItemDoCalendario[], data: string, op
     if (ini >= fimDoDia || fim <= inicioDoDia) continue;
     const minutoInicio = Math.max(0, (ini - inicioDoDia) / MS_DO_MINUTO);
     const minutoFim = Math.min(MINUTOS_DO_DIA, (fim - inicioDoDia) / MS_DO_MINUTO);
-    const altura = Math.max(posicaoDoMinuto(minutoFim - minutoInicio, opcoes.alturaPorHora), minima);
+    // Todo nas horas recolhidas: não desenha (a faixa delas avisa). Em parte: só o pedaço à vista.
+    if ((minutoInicio < de * 60 && minutoFim <= de * 60) || minutoInicio >= ate * 60) continue;
+    const visivelDe = Math.max(minutoInicio, de * 60);
+    const altura = Math.max(posicaoDoMinuto(Math.min(minutoFim, ate * 60) - visivelDe, opcoes.alturaPorHora), minima);
     brutos.push({
       chave: `${item.chave}@${data}`, item, data, minutoInicio, minutoFim, altura,
-      topo: Math.min(posicaoDoMinuto(minutoInicio - de * 60, opcoes.alturaPorHora), Math.max(0, totalPx - altura)),
+      topo: Math.min(posicaoDoMinuto(visivelDe - de * 60, opcoes.alturaPorHora), Math.max(0, totalPx - altura)),
       continuaDeOntem: ini < inicioDoDia, continuaAmanha: fim > fimDoDia,
     });
   }

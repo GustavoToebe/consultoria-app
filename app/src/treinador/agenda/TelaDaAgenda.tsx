@@ -157,6 +157,8 @@ export function TelaDaAgenda() {
   const [diaTocado, setDiaTocado] = useState<DiaAberto | null>(null);
   if (diaTocado && diaTocado.visao !== visao) setDiaTocado(null);
   const diaAberto = diaTocado?.visao === visao ? diaTocado : null;
+  // A faixa "Dia todo" aberta: mora aqui para valer nas outras semanas (a grade sai da tela enquanto uma semana carrega).
+  const [diaTodoAberto, setDiaTodoAberto] = useState(false);
   const [mesDoMini, setMesDoMini] = useState<string | null>(null);
   const cal = useCalendario(permissoes, {
     diaDoAno: visao === 'ano' ? diaAberto?.data : null, mesDoMini,
@@ -324,6 +326,7 @@ export function TelaDaAgenda() {
     {vazio && (modo === 'mes' || modo === 'mesCompacto' || modo === 'ano') ? <Texto variante="suave" accessibilityLiveRegion="polite">Nada neste período.</Texto> : null}
     {modo === 'grade' ? <GradeDeHorarios dias={diasDoPeriodo(de, ate)} itens={itens} hoje={hoje} chaveDoPeriodo={`${visao}:${de}`}
       aoAbrir={abrirItem} aoAbrirDia={visao === 'semana' ? abrirDia : undefined} aoVerDia={verDia} vazio={dicaDoVazio}
+      diaTodoAberto={diaTodoAberto} aoAbrirDiaTodo={setDiaTodoAberto}
       aoCriarNaFaixa={podeAlterar ? (faixa, ancora) => { setNaPagina(null); setMarcada(faixa); setRapida({ faixa, ancora }); } : undefined}
       aoMudarHorario={podeAlterar ? mudanca.mudar : undefined} marcada={marcada} escolhido={escolhido} /> : null}
     {modo === 'lista' ? <ListaDoCalendario itens={itens} de={de} ate={ate} hoje={hoje} meus={meus} nomesDasAgendas={nomesDasAgendas}
