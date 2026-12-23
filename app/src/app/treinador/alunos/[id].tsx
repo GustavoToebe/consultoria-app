@@ -164,12 +164,12 @@ export default function FichaAluno() {
   }, [editar, alunoChegou, podeEditar]);
   // `setParams` e não `push`: o push remonta a ficha (busca tudo de novo). Com o cadastro aberto e alterado, a troca pergunta
   // antes. Sair de Planos esquece a pasta pedida, senão a Folha reabriria ao voltar. Saindo da edição, o endereço só muda
-  // depois de a entrada dela sair do histórico (senão a volta desfaria a troca de aba).
+  // depois de a entrada dela sair do histórico (senão a volta desfaria a troca de aba); vale também logo depois do Salvar,
+  // que fecha a edição com essa volta ainda a caminho. Sem volta pendente, `depoisDeFecharAsFolhas` troca na hora.
   const setAba = (valor: AbaDaFicha) => {
     if (valor === aba) return;
     confirmar(() => {
       if (aba === 'planos') setPedidoDePasta((p) => ({ id: undefined, vez: p.vez }));
-      if (!editando) { router.setParams({ aba: valor }); return; }
       setEditando(false);
       depoisDeFecharAsFolhas(() => router.setParams({ aba: valor }));
     });
