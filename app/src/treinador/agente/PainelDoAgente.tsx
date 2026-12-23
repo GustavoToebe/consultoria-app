@@ -1,11 +1,11 @@
 import { usePathname } from 'expo-router';
-import { ArrowUp, CircleCheck, Ellipsis, Maximize2, MessageSquarePlus, Minimize2, Minus, Pencil, UserRound, X } from 'lucide-react-native';
+import { ArrowUp, CircleCheck, Ellipsis, History, Maximize2, MessageSquarePlus, Minimize2, Minus, Pencil, UserRound, X } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
-import { comArtigo, contextoDaRota, creditosParaTela, modoDaConversa, sugestoes, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
+import { comArtigo, contextoDaRota, creditosParaTela, modoDaConversa, passosForaDosCartoes, sugestoes, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -31,6 +31,8 @@ import { chaveDoItem, useItensDaSessao } from '../plano/sessaoDaPasta';
 import { salvarItemDaPasta } from '../plano/usePlanoEditor';
 import { useAcoesDoBalao, useAgente, useIdentidadeDoAgente } from './agente';
 import { CartaoAlteracaoRascunho } from './CartaoAlteracaoRascunho';
+import { CartaoPublicacao } from './CartaoPublicacao';
+import { FolhaDeConversas } from './FolhaDeConversas';
 import { usePreferenciasDoBalao } from './preferenciasDoBalao';
 import { SimboloDoOver } from './SimboloDoOver';
 import { TextoDaResposta } from './TextoDaResposta';
@@ -40,7 +42,7 @@ const LARGURA_DA_COLUNA = 400;
 const ULTIMO_PEDIDO = 'ultimo-pedido';
 const ID_DO_CAMPO = 'pedido-ao-assistente';
 const ESPERE = 'Espere a resposta chegar.';
-const PROMESSAS = [{ icone: Pencil, texto: 'Altera só rascunhos' }, { icone: CircleCheck, texto: 'Quem publica é você' }];
+const PROMESSAS = [{ icone: Pencil, texto: 'Treino e dieta mudam só no rascunho' }, { icone: CircleCheck, texto: 'Quem publica é você' }];
 const web = Platform.OS === 'web';
 
 /** Web: o `CampoQueCresce` usa a própria `ref`; no celular o foco fica com quem tocou no campo. */
@@ -119,7 +121,7 @@ function Creditos() {
   );
 }
 
-/** Conversa nova, o menu do balão e o tamanho. O histórico de conversas entra como mais uma ação do menu. */
+/** Conversa nova, o menu (conversas anteriores e o balão) e o tamanho. */
 function AcoesDoTopo() {
   const agente = useAgente()!;
   const { nome } = useIdentidadeDoAgente();
@@ -128,6 +130,8 @@ function AcoesDoTopo() {
   const acoes = useAcoesDoBalao();
   const [perguntar, setPerguntar] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [conversas, setConversas] = useState(false);
+  const respondendo = agente.enviando !== null;
   const expandida = !!preferencias?.expandida;
   // Só onde muda alguma coisa: no celular a conversa já ocupa a tela.
   const temTamanho = modoDaConversa({ largura: width, altura: height }, !expandida) !== agente.modo;
@@ -142,16 +146,22 @@ function AcoesDoTopo() {
           aoTocar={() => mudar({ expandida: !expandida })} />
       ) : null}
       <PerguntaDaConversaNova visivel={perguntar} aoCancelar={() => setPerguntar(false)} aoConfirmar={() => { setPerguntar(false); agente.novaConversa(); }} />
-      {menu ? <FolhaDeAcoes titulo={nome} acoes={acoes.menu} aoFechar={() => setMenu(false)} /> : null}
+      {menu ? (
+        <FolhaDeAcoes titulo={nome} aoFechar={() => setMenu(false)} acoes={[
+          { rotulo: 'Conversas', detalhe: respondendo ? ESPERE : 'Reabra uma conversa anterior e continue nela.', Icone: History, desabilitado: respondendo, aoTocar: () => setConversas(true) },
+          ...acoes.menu,
+        ]} />
+      ) : null}
+      {conversas ? <FolhaDeConversas aoFechar={() => setConversas(false)} /> : null}
     </>
   );
 }
 
-/** Recomeçar tira a conversa da tela para sempre: pergunta antes. */
+/** Recomeçar tira a conversa da tela: pergunta antes, e diz onde ela fica. */
 function PerguntaDaConversaNova({ visivel, semAluno, aoCancelar, aoConfirmar }: { visivel: boolean; semAluno?: string; aoCancelar: () => void; aoConfirmar: () => void }) {
   return (
     <PainelConfirmacao visivel={visivel} titulo="Começar outra conversa?" rotuloConfirmar="Começar outra"
-      mensagem={`${semAluno ? `Para tirar ${semAluno} do contexto, a conversa recomeça. ` : ''}As mensagens e os botões Desfazer daqui somem. O que já mudou nos rascunhos continua valendo.`}
+      mensagem={`${semAluno ? `Para tirar ${semAluno} do contexto, a conversa recomeça. ` : ''}Esta fica guardada em Conversas, no menu “…”. O que já mudou nos rascunhos continua valendo.`}
       aoCancelar={aoCancelar} aoConfirmar={aoConfirmar} />
   );
 }
@@ -159,10 +169,11 @@ function PerguntaDaConversaNova({ visivel, semAluno, aoCancelar, aoConfirmar }: 
 function Conversa() {
   const { mensagens, enviando } = useAgente()!;
   const { rolarAte } = useRolagem();
+  const ultimaId = mensagens.at(-1)?.id;
   // Cada pedido novo, e a resposta dele, aparece a partir do pedido: a resposta longa se lê do começo.
   useEffect(() => {
-    if (mensagens.length || enviando) rolarAte([ULTIMO_PEDIDO]);
-  }, [mensagens.length, enviando, rolarAte]);
+    if (ultimaId || enviando) rolarAte([ULTIMO_PEDIDO]);
+  }, [ultimaId, enviando, rolarAte]);
   if (!mensagens.length && !enviando) return <Comeco />;
   const ultimo = enviando ? null : mensagens.filter((m) => m.papel === 'USUARIO').at(-1)?.id;
   return (
@@ -231,8 +242,9 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
   const agente = useAgente()!;
   const { cores } = useTema();
   const naoSalvos = useItensDaSessao().filter((i) => i.pendente).map((i) => i.id);
+  const bloqueio = (planoId: string) => (agente.enviando !== null ? ESPERE : naoSalvos.includes(planoId) ? 'Salve ou descarte o que você mudou no editor.' : null);
   // Com mais de uma alteração não dá para saber de qual plano é cada passo: os nomes ficam numa lista só.
-  const passos = m.alteracoes.length === 1 ? [] : m.etapas;
+  const passos = passosForaDosCartoes(m);
   const preferencia = m.preferencia;
   return (
     <View role="group" aria-label="Resposta do assistente" style={estilos.resposta}>
@@ -241,9 +253,9 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
         {passos.length ? <View role="list" style={estilos.passos}>{passos.map((e, i) => <Texto key={i} role="listitem" variante="suave">• {e}</Texto>)}</View> : null}
       </Fala>
       {m.alteracoes.map((a) => (
-        <CartaoAlteracaoRascunho key={a.id} mensagem={m} alteracao={a}
-          bloqueio={agente.enviando !== null ? ESPERE : naoSalvos.includes(a.planoId) ? 'Salve ou descarte o que você mudou no editor.' : null} />
+        <CartaoAlteracaoRascunho key={a.id} mensagem={m} alteracao={a} bloqueio={bloqueio(a.planoId)} />
       ))}
+      {m.publicacoes.map((p) => <CartaoPublicacao key={p.planoId} mensagem={m} publicacao={p} bloqueio={bloqueio(p.planoId)} />)}
       {preferencia ? (
         <View style={[estilos.preferencia, { borderColor: cores.divisor }]}>
           <View style={estilos.flexivel}>

@@ -72,12 +72,15 @@ export function agruparPorDia(eventos: readonly EventoAuditoria[], hoje: string)
   return grupos;
 }
 
+/** Quem fez; a ação do assistente leva também quem pediu, que é quem responde por ela. */
+export const autorDoEvento = (e: EventoAuditoria): string => (e.aPedidoDe ? `${e.nomeUsuario}, a pedido de ${e.aPedidoDe}` : e.nomeUsuario);
+
 /**
  * O que a linha diz além da ação: o objeto afetado ("Aluno Vitor Luiz Santos") ou, sem objeto, de onde veio ("Web",
- * "App Android"); sem os dois, vazio. Nunca o `resumo` da API, que repete a ação.
+ * "App Android"); sem os dois, vazio. A origem do assistente repete quem fez, então não entra. Nunca o `resumo` da API, que repete a ação.
  */
 export function resumoDaLinha(e: EventoAuditoria): string {
-  return textoDoObjeto(e) ?? e.origem?.trim() ?? '';
+  return textoDoObjeto(e) ?? (e.aPedidoDe ? '' : e.origem?.trim() ?? '');
 }
 
 /**

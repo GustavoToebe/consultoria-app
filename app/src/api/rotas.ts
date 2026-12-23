@@ -2411,16 +2411,21 @@ export const validarPlano = (tipo: TipoPlano, id: string) =>
     metodo: "POST",
   });
 
-/** `liberacao` (bloco E): `{}` = libera na hora e avisa o aluno (o padrão da API); ver `api/liberacaoDePlano.ts`. */
+/**
+ * `liberacao` (bloco E): `{}` = libera na hora e avisa o aluno (o padrão da API); ver `api/liberacaoDePlano.ts`.
+ * `mensagemDoAgente`: o clique veio de um cartão do assistente; só muda o rótulo da auditoria.
+ */
 export const publicarPlano = <C>(
   tipo: TipoPlano,
   id: string,
   versao: number,
   confirmarAvisos: boolean,
   liberacao: CorpoDaLiberacao = {},
+  mensagemDoAgente?: string,
 ) =>
   requisicao<PlanoDetalhe<C>>(`/${seg(prefixo(tipo))}/${seg(id)}/publicar`, {
     metodo: "POST",
+    cabecalhos: mensagemDoAgente ? { "X-Treinos-Agente-Mensagem": mensagemDoAgente } : undefined,
     corpo: { versao, confirmarAvisos, ...liberacao },
   });
 
@@ -3419,6 +3424,9 @@ export const marcarTodasNotificacoesLidas = () =>
 /** Sem repetição na troca de versão: cada envio cria conversa ou edita rascunho, e repetir faria duas vezes. */
 export const criarConversaDoAgente = (alunoContextoId: string | null, sinal?: AbortSignal) =>
   requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoContextoId }, semRepetir: true, sinal });
+/** As da própria pessoa, as mais recentes primeiro (até 50). */
+export const conversasDoAgente = () =>
+  requisicao<import("./tipos").ResumoDaConversa[]>("/agente/conversas");
 export const conversaDoAgente = (id: string) =>
   requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
 /** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */

@@ -81,13 +81,15 @@ interface Secao {
  * `cartoes` (Ajustes do treinador, 28/11): cartões de quem usa a tela que entram nas colunas depois das seções, no lugar da
  * ordem fixa (nenhum cartão na largura toda); os que carregam depois (o
  * "Avisos no celular") ficam no fim da coluna e chegam sem mover nada.
+ * `noLayout`: linha a mais da seção Layout, de quem usa a tela ("Mostrar balão" do assistente, só do treinador).
  * `extras` (a folha do aluno): cartões depois das colunas, que podem sumir sozinhos (os do aparelho somem na web).
  * Cada peça leva o testID `preferencias-<chave>` (o e2e mede as colunas e os vãos, `e2e/layoutEstavel`).
  */
-export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duasColunas = false }: {
+export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], noLayout, duasColunas = false }: {
   comTitulo?: boolean;
   extras?: ReactNode;
   cartoes?: readonly { chave: string; conteudo: ReactNode }[];
+  noLayout?: ReactNode;
   duasColunas?: boolean;
 }) {
   const sessao = useSessao();
@@ -261,6 +263,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
           <Escolha descricao="Detalhes abrem" opcoes={[{ valor: 'LATERAL', rotulo: 'Na lateral' }, { valor: 'CENTRO', rotulo: 'No centro' }]}
             valor={preferencias.detalhesAbrem} aoMudar={(detalhesAbrem) => mudar({ detalhesAbrem })} />
         </LinhaDeConfiguracao>,
+        noLayout,
       ],
     },
     {
@@ -347,9 +350,9 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
 
 /**
  * "Restaurar padrão" (secundário) com a confirmação na tela. Cada tela o põe no cabeçalho: `acoes` do `Cabecalho` nas
- * Ajustes do treinador, `acaoNoTopo` da folha de Aparência do aluno.
+ * Ajustes do treinador, `acaoNoTopo` da folha de Aparência do aluno. `aoRestaurar`: o que a tela pôs em `noLayout` volta junto.
  */
-export function RestaurarPreferencias() {
+export function RestaurarPreferencias({ aoRestaurar }: { aoRestaurar?: () => void }) {
   const sessao = useSessao();
   const { restaurarPadrao } = useTema();
   const { avisar } = useAviso();
@@ -371,6 +374,7 @@ export function RestaurarPreferencias() {
         rotuloConfirmar="Restaurar"
         aoConfirmar={() => {
           restaurarPadrao();
+          aoRestaurar?.();
           setConfirmando(false);
           avisar('Preferências restauradas.', 'sucesso');
         }}

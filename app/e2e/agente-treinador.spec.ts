@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import type { PreferenciaDoAgente } from '../src/api/tipos';
-import { abrir, ALTERACAO, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, OVER, painel, PERMISSOES, SALDO } from './agente-treinador.dados';
+import { abrir, ALTERACAO, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, mensagem, OVER, painel, PERMISSOES, SALDO } from './agente-treinador.dados';
 import { erroApi, json, PERMISSOES_TREINADOR } from './api-falsa';
 import { ALUNO_ID, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 
@@ -120,8 +120,7 @@ for (const largura of [390, 1280]) {
         rotas: {
           'POST /agente/conversas/{id}/mensagens': (_p, route) => route.abort(),
           'GET /agente/conversas/{id}': { corpo: { id: 'b0000000-0000-4000-8000-000000000001', alunoContextoId: ALUNO_ID, mensagens: [
-            { id: 'm1', papel: 'USUARIO', texto: 'Troque o supino', criadoEm: '2026-12-21T12:00:00Z', alteracoes: [] },
-            { id: 'm2', papel: 'ASSISTENTE', texto: 'Feito.', criadoEm: '2026-12-21T12:00:09Z', alteracoes: [ALTERACAO] },
+            mensagem('m1', 'USUARIO', 'Troque o supino'), mensagem('m2', 'ASSISTENTE', 'Feito.', { alteracoes: [ALTERACAO] }),
           ] } },
         },
       });

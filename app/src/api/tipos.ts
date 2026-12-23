@@ -2739,6 +2739,18 @@ export interface AlteracaoDoAgente {
   alunoId: string;
   descricoes: string[];
   desfeita: boolean;
+  /** O plano ainda tem rascunho não publicado. */
+  aPublicar: boolean;
+}
+
+/** O que o assistente preparou para publicar; nada foi publicado. `versao`: a do rascunho que ele conferiu. */
+export interface PublicacaoDoAgente {
+  tipo: 'TREINO' | 'DIETA';
+  planoId: string;
+  alunoId: string;
+  titulo: string;
+  versao: number;
+  aPublicar: boolean;
 }
 
 export interface SaldoDoAgente {
@@ -2758,6 +2770,7 @@ export interface RespostaDoAgente {
   /** O que ele fez, em ordem ("Trocou Supino reto por Supino inclinado"). Só vem aqui, nunca no `GET` da conversa. */
   etapas: string[];
   alteracoes: AlteracaoDoAgente[];
+  publicacoes: PublicacaoDoAgente[];
   preferenciaSalva: { id: string; texto: string } | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
@@ -2765,5 +2778,14 @@ export interface RespostaDoAgente {
 export interface ConversaDoAgente {
   id: string;
   alunoContextoId: string | null;
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[] }[];
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[]; publicacoes: PublicacaoDoAgente[] }[];
+}
+
+/** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */
+export interface ResumoDaConversa {
+  id: string;
+  titulo: string;
+  alunoContextoId: string | null;
+  criadoEm: string;
+  atualizadoEm: string;
 }

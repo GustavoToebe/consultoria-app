@@ -47,7 +47,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   COBRANCAS_RENEGOCIADAS:'Cobranças renegociadas',ACORDO_DESFEITO:'Acordo de renegociação desfeito',KIWIFY_CONFIGURADA:'Kiwify configurada',KIWIFY_REMOVIDA:'Kiwify removida',RESPONSAVEL_FINANCEIRO_DEFINIDO:'Responsável financeiro definido',RESPONSAVEL_FINANCEIRO_REMOVIDO:'Responsável financeiro removido',
   ALUNO_PAUSA_AUTOMATICA_ALTERADA:'Alterou a pausa automática do aluno',ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE:'Acesso pausado automaticamente por atraso',COBRANCA_VENCIMENTO_ALTERADO:'Mudou o vencimento de uma cobrança',COBRANCA_DESCONTO_DADO:'Deu desconto em uma cobrança',
   PESO_DA_PLACA_ALTERADO:'Peso da placa alterado',
-  AGENTE_RASCUNHO_ALTERADO:'Assistente alterou um rascunho',AGENTE_RASCUNHO_DESFEITO:'Alteração do assistente desfeita',AGENTE_CONFIGURADO:'Assistente configurado',AGENTE_PREFERENCIA_ALTERADA:'Preferência do assistente alterada',
+  AGENTE_RASCUNHO_ALTERADO:'Assistente alterou um rascunho',AGENTE_RASCUNHO_DESFEITO:'Alteração do assistente desfeita',AGENTE_MODELO_APLICADO:'Assistente aplicou um modelo',AGENTE_CONFIGURADO:'Assistente configurado',AGENTE_PREFERENCIA_ALTERADA:'Preferência do assistente alterada',
   EXAME_ENVIADO:'Exame de sangue enviado',
   EXAME_ALTERADO:'Exame de sangue alterado',
   EXAME_CONFERIDO:'Exame de sangue conferido',
