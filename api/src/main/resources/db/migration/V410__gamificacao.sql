@@ -1,5 +1,6 @@
 -- Gamificação (docs/planos/gamificacao-ranks-e-emblemas-22-12.md). NÚMERO PROVISÓRIO: a coordenadora renumera no merge.
--- Só aditiva (blue-green): tabelas novas, índices nelas, FK em ALTER no fim e duas colunas com DEFAULT literal.
+-- Esta é só aditiva (tabelas novas, índices nelas, FK em ALTER no fim e duas colunas com DEFAULT literal), mas o lote NÃO é:
+-- a V411 quebra a versão anterior, então o deploy é com parada curta, não blue-green.
 -- xp_lancamento é o extrato de XP; gamificacao_aluno guarda o total e as escolhas do aluno. Sem GRANT (ALTER DEFAULT PRIVILEGES).
 CREATE TABLE xp_lancamento (
     id             uuid         PRIMARY KEY,

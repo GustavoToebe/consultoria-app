@@ -5,13 +5,18 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.TenantId;
 
 import java.time.Instant;
 import java.util.UUID;
 
-/** O total e as escolhas do aluno na gamificação: uma linha por aluno, gravada com a linha do aluno travada. */
+/**
+ * O total e as escolhas do aluno na gamificação: uma linha por aluno. O motor grava com a linha do aluno travada; as escolhas
+ * (ranking, aviso, visto) não travam, por isso o {@code @DynamicUpdate}: cada UPDATE leva só as colunas que mudaram.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "gamificacao_aluno")
 public class GamificacaoAluno {
 

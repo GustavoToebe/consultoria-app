@@ -269,10 +269,15 @@ public class GamificacaoService {
             return YearMonth.now(Fuso.BRASILIA);
         }
         try {
-            return YearMonth.parse(mes);
+            YearMonth periodo = YearMonth.parse(mes);
+            // O parse aceita anos com sinal que o banco não representa.
+            if (periodo.getYear() >= 1 && periodo.getYear() <= 9999) {
+                return periodo;
+            }
         } catch (DateTimeParseException e) {
-            throw new ValidacaoException("Mês inválido.", "MES_INVALIDO",
-                    List.of(new ApiError.FieldError("mes", "Use o formato ano-mês.")));
+            // cai na recusa abaixo
         }
+        throw new ValidacaoException("Mês inválido.", "MES_INVALIDO",
+                List.of(new ApiError.FieldError("mes", "Use o formato ano-mês.")));
     }
 }

@@ -69,8 +69,12 @@ public class RotinaDaGamificacao {
     /** Uma rodada em todos os alunos ativos; os testes a chamam à mão. */
     public void conferirTodos() {
         for (Consultoria c : consultorias.findAll()) {
-            List<UUID> ids = TenantContext.executarComo(c.getId(), () -> transacao.execute(s -> estados.alunosAtivos()));
-            ids.forEach(alunoId -> reconciliar(c.getId(), alunoId, MotorDeGamificacao.Modo.REPARO));
+            try {
+                List<UUID> ids = TenantContext.executarComo(c.getId(), () -> transacao.execute(s -> estados.alunosAtivos()));
+                ids.forEach(alunoId -> reconciliar(c.getId(), alunoId, MotorDeGamificacao.Modo.REPARO));
+            } catch (RuntimeException e) {
+                LOG.warn("Gamificação não conferida numa consultoria ({}).", e.getClass().getSimpleName());
+            }
         }
     }
 

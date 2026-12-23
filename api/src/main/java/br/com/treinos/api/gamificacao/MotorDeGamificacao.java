@@ -73,8 +73,8 @@ public class MotorDeGamificacao {
         Resultado resultado = Calculo.calcular(leitor.ler(aluno), hoje);
 
         Map<Emblema, LocalDate> tidos = new HashMap<>();
-        conquistas.findByAlunoIdOrderByConquistadaEmDesc(alunoId).forEach(c -> Emblema.de(c.getTipo())
-                .ifPresent(e -> tidos.put(e, LeitorDeFatos.dia(c.getConquistadaEm()))));
+        List<ConquistaAluno> gravadas = conquistas.findByAlunoIdOrderByConquistadaEmDesc(alunoId);
+        gravadas.forEach(c -> Emblema.de(c.getTipo()).ifPresent(e -> tidos.put(e, LeitorDeFatos.dia(c.getConquistadaEm()))));
         // Carga inicial: o retroativo entra já visto, sem aviso nem animação; só o que o registro de hoje rendeu comemora.
         LocalDate desde = cargaInicial ? hoje : hoje.minusDays(DIAS_AINDA_NOVOS);
         List<Emblema> novos = new ArrayList<>();
@@ -101,7 +101,9 @@ public class MotorDeGamificacao {
         estado.atualizar(gravarExtrato(alunoId, resultado, tidos), resultado.sequencia());
 
         if (modo == Modo.EVENTO && !novos.isEmpty() && estado.isAvisarEmblemas()) {
-            push.enfileirarEmblemas(consultoriaId, alunoId, novos.size(), "emblemas:" + novos.getFirst().name());
+            long anteriores = gravadas.stream().filter(c -> c.getVistoEm() == null && Emblema.de(c.getTipo()).isPresent()).count();
+            push.enfileirarEmblemas(consultoriaId, alunoId, novos.size(), (int) anteriores + novos.size(),
+                    "emblemas:" + novos.getFirst().name());
         }
     }
 

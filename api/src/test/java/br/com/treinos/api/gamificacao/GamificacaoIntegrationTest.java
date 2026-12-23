@@ -2,6 +2,7 @@ package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,6 +34,9 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private MotorDeGamificacao motor;
+    @Autowired private GamificacaoAlunoRepository estados;
+    @Autowired private PlatformTransactionManager transacoes;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -105,6 +111,40 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void motorNaoDesfazAEscolhaGravadaDepoisDaLeitura() throws Exception {
+        api.marcarSerie(loginAna, versao, treino, hoje);
+        concluir(true, Instant.now());
+        jdbc.update("update gamificacao_aluno set xp_total = 0 where aluno_id = ?", ana);
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, ana);
+
+        TenantContext.executarComo(consultoria, () -> new TransactionTemplate(transacoes).execute(s -> {
+            assertThat(estados.findById(ana)).isPresent();
+            jdbc.update("update gamificacao_aluno set participa_do_ranking = true where aluno_id = ?", ana);
+            motor.reconciliar(ana, MotorDeGamificacao.Modo.REPARO);
+            return null;
+        }));
+
+        Map<String, Object> linha = jdbc.queryForMap(
+                "select participa_do_ranking, xp_total from gamificacao_aluno where aluno_id = ?", ana);
+        assertThat(linha).containsEntry("participa_do_ranking", true).containsEntry("xp_total", 60L);
+    }
+
+    @Test
+    void pushContaTodosOsEmblemasAindaNaoVistos() throws Exception {
+        api.put("/aluno/push-token", loginAna,
+                Map.of("token", "ExponentPushToken[" + UUID.randomUUID() + "]", "plataforma", "ANDROID"), 204);
+        // Um emblema de antes, ainda não visto, que o treino de hoje não rende.
+        jdbc.update("insert into conquista_aluno (id, consultoria_id, aluno_id, tipo, conquistada_em) "
+                + "select ?, consultoria_id, id, 'SECRETO_ANO_INTEIRO', now() from aluno where id = ?", UUID.randomUUID(), ana);
+        api.marcarSerie(loginAna, versao, treino, hoje);
+        concluir(true, Instant.now());
+
+        assertThat(contar("select count(*) from conquista_aluno where aluno_id = ? and visto_em is null", ana)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select p.corpo from push_envio p join aluno a on a.usuario_id = p.usuario_id "
+                + "where a.id = ? and p.tipo = 'EMBLEMAS'", String.class, ana)).isEqualTo("Você ganhou 3 emblemas.");
+    }
+
+    @Test
     void cargaInicialESilenciosa() throws Exception {
         api.marcarSerie(loginAna, versao, treino, hoje);
         concluir(true, Instant.now());
@@ -133,6 +173,10 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(ranking.get("voce").get("posicao").asInt()).isEqualTo(1);
         assertThat(ranking.get("voce").get("xp").asLong()).isEqualTo(60);
         assertThat(api.get("/aluno/gamificacao/ranking", loginBeto, 200).get("primeiros")).isEmpty();
+
+        for (String mes : List.of("+999999999-01", "-999999999-01", "2026-13")) {
+            assertThat(api.get("/aluno/gamificacao/ranking?mes=" + mes, loginAna, 422).toString()).contains("MES_INVALIDO");
+        }
     }
 
     @Test

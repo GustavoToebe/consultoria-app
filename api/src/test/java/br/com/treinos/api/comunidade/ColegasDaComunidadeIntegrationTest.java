@@ -250,6 +250,22 @@ class ColegasDaComunidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(campos(doDono.get(0))).containsExactlyInAnyOrder("id", "tipo", "titulo", "descricao", "familia", "grau", "raridade", "conquistadaEm");
     }
 
+    @Test
+    void emblemaSecretoSoApareceAoColegaQuandoODonoODestaca() throws Exception {
+        reservar(alunoB, false);
+        jdbc.update("insert into conquista_aluno (id, consultoria_id, aluno_id, tipo, conquistada_em) "
+                + "select ?, consultoria_id, id, 'SECRETO_VIRADA', now() from aluno where id = ?", UUID.randomUUID(), alunoB);
+        String caminho = "/aluno/comunidade/perfis/" + usuarioB;
+
+        assertThat(api.get(caminho, loginA, 200).toString()).doesNotContain("SECRETO").doesNotContain("Virada");
+        assertThat(api.get(caminho, loginB, 200).get("conquistas").toString()).contains("SECRETO_VIRADA");
+
+        api.put("/aluno/comunidade/perfil", loginB, Map.of("perfilReservado", false, "destaques", List.of("SECRETO_VIRADA")), 200);
+        JsonNode doColega = api.get(caminho, loginA, 200);
+        assertThat(doColega.get("destaques").get(0).get("tipo").asString()).isEqualTo("SECRETO_VIRADA");
+        assertThat(doColega.get("conquistas").toString()).contains("SECRETO_VIRADA");
+    }
+
     // ---- balde de leitura do perfil e da lista ----
 
     @Test

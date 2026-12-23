@@ -96,7 +96,7 @@ public class ColegasDaComunidadeService {
         }
         int treinos = (int) sessoes.countByAlunoIdAndSituacaoAndConcluidaTrue(aluno.getId(), "ACEITO");
         boolean gamificada = gamificacao.configuracao().gamificacaoAtiva();
-        List<ConquistaAluno> ganhas = gamificada ? visiveis(aluno.getId(), ehVoce) : List.of();
+        List<ConquistaAluno> ganhas = gamificada ? visiveis(aluno, ehVoce) : List.of();
         // Só o próprio aluno recebe o id e o instante; o colega vê só o que a conquista é (o horário revelaria o uso do app).
         List<ConquistaDoPerfil> todas = ganhas.stream()
                 .<ConquistaDoPerfil>map(c -> ehVoce
@@ -186,10 +186,13 @@ public class ColegasDaComunidadeService {
                 .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
     }
 
-    /** Os emblemas do catálogo; a família Diário só para o próprio aluno. */
-    private List<ConquistaAluno> visiveis(UUID alunoId, boolean ehVoce) {
-        return conquistas.findByAlunoIdOrderByConquistadaEmDesc(alunoId).stream()
-                .filter(c -> Emblema.de(c.getTipo()).filter(e -> ehVoce || e.familia() != Familia.DIARIO).isPresent())
+    /**
+     * Os emblemas do catálogo. Para o colega, nunca a família Diário, e secreto só o que o dono pôs nos destaques.
+     */
+    private List<ConquistaAluno> visiveis(Aluno aluno, boolean ehVoce) {
+        return conquistas.findByAlunoIdOrderByConquistadaEmDesc(aluno.getId()).stream()
+                .filter(c -> Emblema.de(c.getTipo()).filter(e -> ehVoce || (e.familia() != Familia.DIARIO
+                        && (e.familia() != Familia.SECRETO || aluno.getPerfilDestaques().contains(e.name())))).isPresent())
                 .toList();
     }
 
