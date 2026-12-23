@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode, Ref, RefObject } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
-import { fundoDoVidro, TOKENS_STNDRD_ESCURO } from '../tema/tokens';
+import { fundoDoVidro, VIDRO_ESCURO } from '../tema/tokens';
 import { useReduzirTransparencia } from './useReduzirTransparencia';
 
 export type PropsDoVidro = Omit<ViewProps, 'style' | 'children'> & {
@@ -41,8 +41,8 @@ export function vidroComBlur({ os, versao, temAlvo, reduzir }: {
  * leitura não usam vidro.
  */
 export function Vidro({ estilo, children, intensidade = 50, alvo, ref, ...resto }: PropsDoVidro) {
-  const { stndrd, modo, preferencias } = useTema();
-  const vidro = (stndrd ?? TOKENS_STNDRD_ESCURO).glass;
+  const { vidro: doTema, modo, preferencias } = useTema();
+  const vidro = doTema ?? VIDRO_ESCURO;
   const reduzir = useReduzirTransparencia() || preferencias?.contraste === 'ALTO';
   if (!vidroComBlur({ os: Platform.OS, versao: Platform.Version, temAlvo: !!alvo, reduzir })) {
     return <View ref={ref} {...resto} style={[estilo, { backgroundColor: vidro.cor }]}>{children}</View>;

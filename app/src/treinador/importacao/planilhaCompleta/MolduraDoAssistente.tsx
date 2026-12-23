@@ -40,7 +40,7 @@ export function MolduraDoAssistente({ cabecalho, etapas, rodape, children }: {
   rodape: ReactNode;
   children: ReactNode;
 }) {
-  const { cores, stndrd } = useTema();
+  const { cores, vidro } = useTema();
   const fundo = useFundoDaArea();
   const janela = useWindowDimensions().width;
   const web = Platform.OS === 'web';
@@ -50,7 +50,7 @@ export function MolduraDoAssistente({ cabecalho, etapas, rodape, children }: {
   const calha = web && larguraDaRaiz > 0 && larguraDaArea > 0 ? Math.max(0, Math.round(larguraDaRaiz - larguraDaArea)) : 0;
   const cabecalhoNaFaixa = cabecalhoUnico(janela, web);
   const etapasGrudadas = web && !cabecalhoNaFaixa;
-  const faixaOpaca = { backgroundColor: stndrd.glass.cor, borderColor: cores.borda };
+  const faixaOpaca = { backgroundColor: vidro.cor, borderColor: cores.borda };
   const recuoDaFaixa = { paddingLeft: recuo, paddingRight: recuo + calha };
   const coluna = estilos.coluna;
   return (

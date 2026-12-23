@@ -29,7 +29,7 @@ import { NOME_DO_PRODUTO } from '../dominio/produto';
 import { useSessao } from '../sessao/SessaoProvider';
 import { inteiroComMilhar } from '../dominio/formatos';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE, TOKENS_STNDRD_ESCURO } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE, VIDRO_ESCURO } from '../tema/tokens';
 import { BlocoDeBaixo } from './BarraAoRolar';
 import { ProvedorDoFundoDaArea } from './fundoDaArea';
 import { useSaidaGuardada } from './GuardaDeSaida';
@@ -113,8 +113,8 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, roda
   conta?: ReactNode;
 }) {
   const { width } = useWindowDimensions();
-  const { cores, bordas, stndrd: stndrdTema, preferencias, escolherPreferencia } = useTema();
-  const stndrd = stndrdTema ?? TOKENS_STNDRD_ESCURO;
+  const { cores, bordas, vidro: vidroDoTema, preferencias, escolherPreferencia } = useTema();
+  const vidro = vidroDoTema ?? VIDRO_ESCURO;
   const reduzido = useMovimentoReduzido();
   const { marca } = useSessao();
   const caminho = usePathname();
@@ -282,7 +282,7 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, roda
           {semInferior ? null : (
             <Animated.View entering={reduzido ? undefined : SlideInDown.duration(200).reduceMotion(ReduceMotion.System)}
               exiting={reduzido ? undefined : SlideOutDown.duration(200).reduceMotion(ReduceMotion.System)}>
-              <Vidro estilo={[estilos.inferior, { borderColor: stndrd.glass.border }]}>
+              <Vidro estilo={[estilos.inferior, { borderColor: vidro.borda }]}>
                 <SafeAreaView edges={['bottom']} style={estilos.areaInferior}>
                   <View accessibilityRole="menubar" style={[estilos.itensInferiores, larguraInferior ? { maxWidth: larguraInferior } : null]}>
                     {itens.filter((item) => !item.soLateral).map((item) => (

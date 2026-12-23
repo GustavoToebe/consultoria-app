@@ -688,6 +688,8 @@ export interface Alimento {
   gordura: number | null;
   /** Fibra (g por base), opcional (V089): nulo ou ausente = "—", nunca zero; não entra na kcal. */
   fibra?: number | null;
+  /** Nutrientes da fonte em traço (`Tr`), vindos do catálogo na cópia: o valor é 0 e a tela mostra "Tr". Ausente ou vazia = nenhum. */
+  tracos?: string[];
   gramasPorUnidade: number | null;
   fonte: string | null;
   origem: string;

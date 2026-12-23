@@ -1,5 +1,5 @@
 import { coresComContraste } from '../dominio/preferencias';
-import { contraste, misturar, PALETAS, tokensStndrdDe } from '../tema/tokens';
+import { contraste, misturar, PALETAS, vidroDe } from '../tema/tokens';
 
 /**
  * Vidro (D11): o texto sobre ele passa de 4,5:1 e borda e ícone de 3:1 MESMO SEM BLUR (Android sem alvo, navegador sem
@@ -9,7 +9,7 @@ import { contraste, misturar, PALETAS, tokensStndrdDe } from '../tema/tokens';
 const TEXTOS = ['texto', 'textoSuave', 'perigo'] as const; // `perigo`: o erro da barra do editor.
 const GRAFICOS = ['textoSuave', 'bordaCampo', 'sucesso'] as const; // ícone inativo, contorno do botão, anel do descanso.
 
-const casos = Object.entries(PALETAS).map(([codigo, p]) => ({ codigo, cores: p.cores, escuro: p.modo === 'ESCURO', vidro: tokensStndrdDe(p.modo).glass }));
+const casos = Object.entries(PALETAS).map(([codigo, p]) => ({ codigo, cores: p.cores, escuro: p.modo === 'ESCURO', vidro: vidroDe(p.modo) }));
 
 describe.each(casos)('vidro na paleta $codigo', ({ cores, escuro, vidro }) => {
   const atras = { branco: '#FFFFFF', preto: '#000000', pagina: cores.fundo, painel: cores.painel, cartao: cores.superficie };
@@ -31,7 +31,7 @@ describe.each(casos)('vidro na paleta $codigo', ({ cores, escuro, vidro }) => {
 
 it('opacidade perto de 0,8 a 0,9 (D11): nem vidro de enfeite nem chapa opaca', () => {
   for (const modo of ['ESCURO', 'CLARO'] as const) {
-    const { opacidade } = tokensStndrdDe(modo).glass;
+    const { opacidade } = vidroDe(modo);
     expect(opacidade).toBeGreaterThanOrEqual(0.8);
     expect(opacidade).toBeLessThan(1);
   }

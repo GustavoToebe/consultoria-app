@@ -455,146 +455,42 @@ export const CODIGOS_PALETAS_VISIVEIS: readonly Tema[] = [
 export const paletaDe = (codigo: string | null | undefined): (typeof PALETAS)[Tema] =>
   (codigo && Object.hasOwn(PALETAS, codigo) ? PALETAS[codigo as Tema] : undefined) ?? PALETAS.ESCURO;
 
-// shortcut: legado do Financeiro (outra sessão), trocar pelos papéis de situação quando ela liberar
-// (`treinador/financeiro/VisaoGeral.tsx` e `ResultadoDoMes.tsx` leem `TokenNeon`, `TokensStndrd` e as cinco chaves de
-// `neon`; fora do Financeiro ninguém mais usa: as telas usam `sucesso`, `atencao`, `perigo`, `informacao` e `conquista`).
-export interface TokenNeon {
-  accent: string;
-  tintBg: string;
-  tintBorder: string;
-  textOnTint: string;
-  capsuleBg?: string;
-  capsuleText?: string;
-  solidBg?: string;
-}
-
-export interface TokensStndrd {
-  /** Legado do Financeiro (ver o `shortcut:` acima). */
-  neon: {
-    emerald: TokenNeon;
-    acidLime: TokenNeon;
-    electricBlue: TokenNeon;
-    electricPurple: TokenNeon;
-    crimson: TokenNeon;
-  };
-  /**
-   * Vidro da barra inferior, da barra de descanso, do aviso de recorde e da barra grudada do editor (D11; só pela peça
-   * `ui/Vidro`). `cor` com `opacidade` por cima do blur; sem blur (Android sem alvo ou < 12, "reduzir transparência",
-   * contraste alto) a `cor` vira fundo sólido. A opacidade é a mínima que deixa texto e `textoSuave` a 4,5:1 e borda e
-   * ícone a 3:1 mesmo sem blur, sobre branco ou preto puros atrás, em todas as paletas (`ui/contrasteDoVidro.test.ts`).
-   */
-  glass: {
-    cor: string;
-    opacidade: number;
-    border: string;
-    blur: number;
-  };
+/**
+ * Vidro da barra inferior, da barra de descanso, do aviso de recorde e da barra grudada do editor (D11; só pela peça
+ * `ui/Vidro`). `cor` com `opacidade` por cima do blur; sem blur (Android sem alvo ou < 12, "reduzir transparência",
+ * contraste alto) a `cor` vira fundo sólido. A opacidade é a mínima que deixa texto e `textoSuave` a 4,5:1 e borda e
+ * ícone a 3:1 mesmo sem blur, sobre branco ou preto puros atrás, em todas as paletas (`ui/contrasteDoVidro.test.ts`).
+ */
+export interface TokensDoVidro {
+  cor: string;
+  opacidade: number;
+  borda: string;
+  blur: number;
 }
 
 /** Fundo translúcido do vidro (`cor` a `opacidade`), em `rgba`. */
-export function fundoDoVidro(glass: TokensStndrd['glass']): string {
-  const n = parseInt(glass.cor.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${glass.opacidade})`;
+export function fundoDoVidro(vidro: TokensDoVidro): string {
+  const n = parseInt(vidro.cor.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${vidro.opacidade})`;
 }
 
-export const TOKENS_STNDRD_ESCURO: TokensStndrd = {
-  neon: {
-    emerald: {
-      accent: '#00E699',
-      tintBg: 'rgba(0, 230, 153, 0.12)',
-      tintBorder: 'rgba(0, 230, 153, 0.28)',
-      textOnTint: '#00E699',
-    },
-    acidLime: {
-      accent: '#CDFF00',
-      tintBg: 'rgba(205, 255, 0, 0.12)',
-      tintBorder: 'rgba(205, 255, 0, 0.28)',
-      textOnTint: '#CDFF00',
-    },
-    electricBlue: {
-      accent: '#3B82F6',
-      solidBg: '#2563EB',
-      tintBg: 'rgba(59, 130, 246, 0.14)',
-      tintBorder: 'rgba(59, 130, 246, 0.28)',
-      textOnTint: '#60A5FA',
-    },
-    electricPurple: {
-      accent: '#A855F7',
-      tintBg: 'rgba(168, 85, 247, 0.12)',
-      tintBorder: 'rgba(168, 85, 247, 0.28)',
-      textOnTint: '#C084FC',
-    },
-    crimson: {
-      accent: '#FF3B5C',
-      tintBg: 'rgba(255, 59, 92, 0.12)',
-      tintBorder: 'rgba(255, 59, 92, 0.28)',
-      textOnTint: '#FF4D6D',
-    },
-  },
-  // 0,93 (visual-ponytail, 17/11): o `perigo` e a `bordaCampo` das escuras novas sobre o vidro com branco puro atrás.
-  glass: {
-    cor: '#141416',
-    opacidade: 0.93,
-    border: 'rgba(255, 255, 255, 0.08)',
-    blur: 20,
-  },
+// 0,93 (visual-ponytail, 17/11): o `perigo` e a `bordaCampo` das escuras novas sobre o vidro com branco puro atrás.
+export const VIDRO_ESCURO: TokensDoVidro = {
+  cor: '#141416',
+  opacidade: 0.93,
+  borda: 'rgba(255, 255, 255, 0.08)',
+  blur: 20,
 };
 
-export const TOKENS_STNDRD_CLARO: TokensStndrd = {
-  neon: {
-    emerald: {
-      accent: '#00D68F',
-      tintBg: 'rgba(0, 214, 143, 0.12)',
-      tintBorder: 'rgba(5, 150, 105, 0.28)',
-      textOnTint: '#047857',
-      capsuleBg: '#09090B',
-      capsuleText: '#00E699',
-    },
-    acidLime: {
-      accent: '#A3E635',
-      tintBg: 'rgba(163, 230, 53, 0.16)',
-      tintBorder: 'rgba(101, 163, 13, 0.28)',
-      textOnTint: '#3F6212',
-      capsuleBg: '#09090B',
-      capsuleText: '#CDFF00',
-    },
-    electricBlue: {
-      accent: '#2563EB',
-      solidBg: '#2563EB',
-      tintBg: 'rgba(37, 99, 235, 0.10)',
-      tintBorder: 'rgba(37, 99, 235, 0.25)',
-      textOnTint: '#1D4ED8',
-      capsuleBg: '#2563EB',
-      capsuleText: '#FFFFFF',
-    },
-    electricPurple: {
-      accent: '#9333EA',
-      tintBg: 'rgba(147, 51, 234, 0.10)',
-      tintBorder: 'rgba(147, 51, 234, 0.25)',
-      textOnTint: '#7E22CE',
-      capsuleBg: '#09090B',
-      capsuleText: '#C084FC',
-    },
-    crimson: {
-      accent: '#F43F5E',
-      tintBg: 'rgba(244, 63, 94, 0.10)',
-      tintBorder: 'rgba(225, 29, 72, 0.25)',
-      textOnTint: '#BE123C',
-      capsuleBg: '#09090B',
-      capsuleText: '#FF4D6D',
-    },
-  },
-  // 0,89 (visual-ponytail, 17/11): o `textoSuave` e a `bordaCampo` das claras novas sobre o vidro com preto puro atrás.
-  glass: {
-    cor: '#FFFFFF',
-    opacidade: 0.89,
-    border: 'rgba(9, 9, 11, 0.08)',
-    blur: 20,
-  },
+// 0,89 (visual-ponytail, 17/11): o `textoSuave` e a `bordaCampo` das claras novas sobre o vidro com preto puro atrás.
+export const VIDRO_CLARO: TokensDoVidro = {
+  cor: '#FFFFFF',
+  opacidade: 0.89,
+  borda: 'rgba(9, 9, 11, 0.08)',
+  blur: 20,
 };
 
-export const tokensStndrdDe = (modo: ModoDoTema): TokensStndrd =>
-  modo === 'CLARO' ? TOKENS_STNDRD_CLARO : TOKENS_STNDRD_ESCURO;
+export const vidroDe = (modo: ModoDoTema): TokensDoVidro => (modo === 'CLARO' ? VIDRO_CLARO : VIDRO_ESCURO);
 
 export const modoDaPaleta = (codigo: string | null | undefined): ModoDoTema => paletaDe(codigo).modo;
 

@@ -24,7 +24,7 @@ Tirar o nome "STNDRD" do código e do texto da tela e acabar com o alias silenci
 - [ ] 1. Plano e entrada no README — commit: este
 - [x] 2. App: tirar "STNDRD" do texto e dos comentários; tirar o Café (tipo, tokens, preferências, testes, docs de design) — commit: ver `git log` ("Limpeza do estudo STNDRD no app"); sobra o comentário "Liquid Glass (STNDRD)" em `aluno/BarraDescanso.tsx:26`, que vai com o rename (passo 4)
 - [x] 3. API: V083 (`CAFE` → `ESCURO`, CHECK refeito), enum sem `CAFE`, totais de migrations — commit: `66acd38f` · evidência: `V083__tira_o_tema_cafe.sql`, `Consultoria.Tema` sem `CAFE`, `TemaCafeELembretesMigrationTest`, `CAFE` = 400 em `MarcaELogoIntegrationTest`
-- [ ] 4. Rename dos identificadores `stndrd` (depende da liberação do `financeiro/`) — commit: —
+- [x] 4. Rename dos identificadores `stndrd` — commit: — · **feito (sem commit), 23/12.** O `financeiro/` já não lia o `neon`, então o bloco e o `TokenNeon` saíram; sobrou só o vidro, com nome próprio: `useTema().vidro`, `TokensDoVidro`, `VIDRO_ESCURO`/`VIDRO_CLARO`, `vidroDe(modo)` e `borda` (no lugar de `realce` da D1). Valores iguais; nenhuma preferência no aparelho usava o nome.
 - [ ] 5. e2e inteiro filtrado e capturas claro, Areia e escuro a 390 e 1280 — commit: —
 
 ## Fora do escopo

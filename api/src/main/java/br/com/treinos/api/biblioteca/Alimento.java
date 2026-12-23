@@ -15,7 +15,11 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Alimento da biblioteca, ou suplemento na mesma tabela ({@link Tipo#SUPLEMENTO}). O suplemento reaproveita {@code grupo}
@@ -97,6 +101,10 @@ public class Alimento {
     /** Fibra (g por base). Nula = sem dado ("—"), nunca zero por ausência; não entra na conta da kcal. */
     @Column(nullable = true)
     private BigDecimal fibra;
+
+    /** Nutrientes da fonte em traço ({@code Tr}), gravados como 0, como em {@code catalogo_alimento.tracos}. Nulo = nenhum. */
+    @Column(length = 60)
+    private String tracos;
 
     @Column(name = "gramas_por_unidade")
     private BigDecimal gramasPorUnidade;
@@ -201,6 +209,31 @@ public class Alimento {
         this.porcoesPorEmbalagem = v.porcoesPorEmbalagem();
         this.sabores = v.saboresJson();
         this.nomeBusca = v.nomeBusca();
+        // Quem escreveu outro valor no lugar do 0 tira a marca daquele nutriente.
+        definirTracos(this.tracos);
+    }
+
+    /**
+     * Marcas de traço copiadas do catálogo. Só ficam as dos nutrientes que o alimento guarda e que continuam 0
+     * (o sódio do catálogo não tem coluna aqui).
+     */
+    public void definirTracos(String marcas) {
+        if (marcas == null) {
+            return;
+        }
+        Map<String, BigDecimal> valores = new HashMap<>();
+        valores.put("proteina", proteina);
+        valores.put("carboidrato", carboidrato);
+        valores.put("gordura", gordura);
+        valores.put("fibra", fibra);
+        String vigentes = Arrays.stream(marcas.split(","))
+                .filter(m -> valores.get(m) != null && valores.get(m).signum() == 0)
+                .collect(Collectors.joining(","));
+        this.tracos = vigentes.isEmpty() ? null : vigentes;
+    }
+
+    public String getTracos() {
+        return tracos;
     }
 
     public void definirMedidasCaseiras(String json) {
