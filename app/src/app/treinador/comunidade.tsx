@@ -27,6 +27,7 @@ import { DestaquesDoMural, temDestaques } from '../../treinador/comunidade/Desta
 import { type MuralDaEquipe, MuraisDaEquipe, type PecaDoMural } from '../../treinador/comunidade/MuraisDaEquipe';
 import { FolhaConfiguracoesDoMural, type SecaoDasConfiguracoes } from '../../treinador/comunidade/FolhaConfiguracoesDoMural';
 import { SeletorDoMural } from '../../treinador/comunidade/SeletorDoMural';
+import { AbaDesafios } from '../../treinador/comunidade/AbaDesafios';
 import { BarraDaSelecao, FolhasDosVideos, ListaDosVideos } from '../../treinador/comunidade/ListaDosVideos';
 import { useVideosDaEquipe } from '../../treinador/comunidade/useVideosDaEquipe';
 import { FolhaDeAcoes } from '../../treinador/FolhaDeAcoes';
@@ -49,7 +50,7 @@ import { Tela } from '../../ui/Tela';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 
-type AbaComunidade = 'auloes' | 'mural';
+type AbaComunidade = 'auloes' | 'mural' | 'desafios';
 
 /** Estado de uma fonte da tela: carregando, erro (com tentar de novo) ou vazio; `null` = mostrar os dados. */
 function EstadoDaFonte({ carregando, erro, vazio, textoVazio, recarregar, acaoVazio }: {
@@ -103,7 +104,7 @@ export default function ComunidadeTreinador() {
   const podeVotar = pode('TREINO_LER');
   // A aba mora no endereço (`?aba=`). `setParams` e não `push`: o push remonta a tela e perderia o rascunho do mural.
   const { aba: abaPedida, mural: abaDoMuralPedida } = useLocalSearchParams<{ aba?: string; mural?: string }>();
-  const aba: AbaComunidade = abaPedida === 'mural' ? 'mural' : 'auloes';
+  const aba: AbaComunidade = abaPedida === 'mural' || abaPedida === 'desafios' ? abaPedida : 'auloes';
   const setAba = (valor: AbaComunidade) => { if (valor !== aba) router.setParams({ aba: valor }); };
   // Avisos ou Alunos (C39) também no endereço (`?mural=`); valor desconhecido = Avisos.
   const abaDoMural = abaDoParametro(abaDoMuralPedida);
@@ -128,7 +129,7 @@ export default function ComunidadeTreinador() {
   const buscaAtrasada = useAtrasado(busca);
   // Grupos (pods): só com COMUNIDADE_MODERAR (a API recusa o resto). O mural mostra um de cada vez, Geral (`null`) ou um
   // grupo; "Só denunciadas" vem de todos os grupos e a API ignora o `podId`, então o seletor trava com o motivo.
-  const pods = useCarregar(podePublicar && aba === 'mural' ? 'treinador-comunidade-pods' : null, () => listarPods());
+  const pods = useCarregar(podePublicar && aba !== 'auloes' ? 'treinador-comunidade-pods' : null, () => listarPods());
   const [grupoDoMural, setGrupoDoMural] = useState<string | null>(null);
   const podDoMural = filtro.denunciados ? null : pods.dados?.find((p) => p.id === grupoDoMural) ?? null;
   // A chave leva os tipos que a aba pede: trocar de aba ou de chip busca de novo, e a resposta de outra aba não entra.
@@ -169,6 +170,7 @@ export default function ComunidadeTreinador() {
   const noFeed = !!irPara && postsNaTela.some((p) => p.id === irPara);
   const [rascunho, setRascunho] = useState<RascunhoDoPost>(RASCUNHO_VAZIO);
   const [compondo, setCompondo] = useState(false);
+  const [criandoDesafio, setCriandoDesafio] = useState(false);
   // A folha "Configurações do mural" aberta e por onde (o botão do cabeçalho ou o "Gerenciar grupos" do seletor).
   const [configurando, setConfigurando] = useState<SecaoDasConfiguracoes | null>(null);
   const [menuDe, setMenuDe] = useState<PostDoMural | null>(null);
@@ -266,6 +268,8 @@ export default function ComunidadeTreinador() {
   // Nos vídeos o "Coleções" saiu (D3, 19/11): criar, renomear, ordenar e excluir coleção é na própria aba.
   const acoes = !podePublicar ? undefined : aba === 'auloes' ? (
     <Botao rotulo="Novo vídeo" tipo="primario" Icone={Plus} aoTocar={() => videos.abrirNovoVideo()} />
+  ) : aba === 'desafios' ? (
+    <Botao rotulo="Novo desafio" tipo="primario" Icone={Plus} aoTocar={() => setCriandoDesafio(true)} />
   ) : (
     <>
       <Botao rotulo="Configurações do mural" tipo="secundario" Icone={Settings} aoTocar={() => setConfigurando('quemPublica')} />
@@ -330,12 +334,13 @@ export default function ComunidadeTreinador() {
   return (
     <View style={estilos.raiz} onLayout={areaDosVideos.aoMedir}>
     <Tela bordas={['top']} folga={largo ? FOLGA_NO_PC : undefined}>
-      <Cabecalho titulo="Comunidade" descricao="Vídeos e mural do time." acoes={acoes} />
+      <Cabecalho titulo="Comunidade" descricao="Vídeos, mural e desafios do time." acoes={acoes} />
 
       <Abas<AbaComunidade>
         abas={[
           { valor: 'auloes', rotulo: 'Vídeos' },
           { valor: 'mural', rotulo: 'Mural' },
+          { valor: 'desafios', rotulo: 'Desafios' },
         ]}
         ativa={aba}
         aoMudar={setAba}
@@ -369,6 +374,11 @@ export default function ComunidadeTreinador() {
             // Perdida só no mural que os destaques usaram (Avisos sem filtro nem busca), já carregado e sem ela.
             perdido={!!irPara && !!muralDosDestaques && !!postsDosDestaques && !muralDosDestaques.carregando && !noFeed} />
         </View>
+      ) : null}
+
+      {aba === 'desafios' ? (
+        <AbaDesafios podeGerir={podePublicar} grupos={pods.dados ?? []} criando={criandoDesafio}
+          aoFecharCriacao={() => setCriandoDesafio(false)} aoCriar={() => setCriandoDesafio(true)} />
       ) : null}
 
       {menuDe ? (

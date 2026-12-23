@@ -37,12 +37,14 @@ public class AlunoComunidadeController {
     private final EnquetesDoMuralService enquetes;
     private final CapasDaComunidadeService capas;
     private final PlaylistsService playlists;
+    private final DesafiosService desafios;
 
     public AlunoComunidadeController(ComunidadeService comunidade, ApelidoDoAlunoService apelidos, PerfilDoAlunoService perfil,
                                      ColegasDaComunidadeService colegas, LimiteTentativas limite, FotosDoMuralService fotos,
                                      DenunciasDoMuralService denuncias, ConfiguracaoDaComunidadeService configuracao,
                                      ReacoesDoMuralService reacoes, EnquetesDoMuralService enquetes, CapasDaComunidadeService capas,
-                                     PlaylistsService playlists) {
+                                     PlaylistsService playlists, DesafiosService desafios) {
+        this.desafios = desafios;
         this.playlists = playlists;
         this.reacoes = reacoes;
         this.enquetes = enquetes;
@@ -280,6 +282,31 @@ public class AlunoComunidadeController {
     public List<ConquistaResponse> minhasConquistas(@AuthenticationPrincipal UsuarioAutenticado eu) {
         UUID alunoId = AlunoAppService.alunoDaSessao(eu);
         return comunidade.minhasConquistas(alunoId);
+    }
+
+    // ---- Desafios ----
+
+    /** Os publicados da turma do aluno da sessão; o placar só vem para quem aderiu. */
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/desafios")
+    public List<DesafioResponse> desafios(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return desafios.listarDoAluno(eu);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PutMapping("/desafios/{id}/participacao")
+    public ResponseEntity<Void> participarDoDesafio(@PathVariable UUID id, @AuthenticationPrincipal UsuarioAutenticado eu) {
+        limite.comunidade(eu.usuarioId());
+        desafios.participar(id, eu);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @DeleteMapping("/desafios/{id}/participacao")
+    public ResponseEntity<Void> sairDoDesafio(@PathVariable UUID id, @AuthenticationPrincipal UsuarioAutenticado eu) {
+        limite.comunidade(eu.usuarioId());
+        desafios.sair(id, eu);
+        return ResponseEntity.noContent().build();
     }
 
     // ---- Ranking ----

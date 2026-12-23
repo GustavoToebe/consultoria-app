@@ -62,6 +62,7 @@ public class ComunidadeService {
     private final PostsVisiveisDoMural visiveis;
     private final ComunidadePodRepository pods;
     private final PlaylistsService playlists;
+    private final DesafiosService desafios;
 
     public ComunidadeService(ComunidadeAulaRepository aulas,
                              ComunidadeAulaComentarioRepository aulaComentarios,
@@ -82,7 +83,9 @@ public class ComunidadeService {
                              XpService xp,
                              PostsVisiveisDoMural visiveis,
                              ComunidadePodRepository pods,
-                             PlaylistsService playlists) {
+                             PlaylistsService playlists,
+                             DesafiosService desafios) {
+        this.desafios = desafios;
         this.playlists = playlists;
         this.visiveis = visiveis;
         this.pods = pods;
@@ -617,7 +620,7 @@ public class ComunidadeService {
         UUID usuarioId = aluno.getUsuarioId();
         if (usuarioId == null) {
             return new ComunidadeExportada(aluno.getApelido(), perfil, pod, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(), minhasConquistas, false);
+                    List.of(), minhasConquistas, false, desafios.exportarDoAluno(alunoId));
         }
         var posts = muralPosts.findTop5000ByAutorIdOrderByCriadoEmDesc(usuarioId).stream()
                 .map(p -> new PostExportado(p.getId(), p.getTipo(), p.getTexto(), p.getVideoUrl(), p.isFixado(), p.isOculto(), p.getCriadoEm(),
@@ -645,6 +648,6 @@ public class ComunidadeService {
                 || doMural.size() == LIMITE_DA_EXPORTACAO || reacoesDadas.size() == LIMITE_DA_EXPORTACAO
                 || votos.size() == LIMITE_DA_EXPORTACAO;
         return new ComunidadeExportada(aluno.getApelido(), perfil, pod, posts, deAulas, doMural, reacoesDadas, votos, fotosEnviadas,
-                denunciasFeitas, minhasConquistas, truncado);
+                denunciasFeitas, minhasConquistas, truncado, desafios.exportarDoAluno(alunoId));
     }
 }

@@ -376,7 +376,31 @@ public final class ComunidadeDtos {
             List<FotoExportada> fotos,
             List<DenunciaExportada> denuncias,
             List<ConquistaResponse> conquistas,
-            boolean truncado) {}
+            boolean truncado,
+            List<DesafioExportado> desafios) {}
+
+    /** Desafio a que o aluno aderiu; {@code treinos} e {@code posicao} nulos até o resultado ser fechado. */
+    public record DesafioExportado(String titulo, Instant aderiuEm, Integer treinos, Integer posicao) {}
+
+    // ---- Desafios (V218) ----
+
+    /** Validado no serviço (422 {@code DESAFIO_INVALIDO} por campo); {@code podId} nulo = todos os alunos. */
+    public record DesafioRequest(String titulo, String descricao, String premio, String empate, java.time.LocalDate inicio,
+                                 java.time.LocalDate fim, UUID podId) {}
+
+    public record RevisaoDoDesafioRequest(String texto) {}
+
+    /** {@code voce}: a linha é do aluno que pediu (sempre falso para a equipe). */
+    public record Colocado(int posicao, String nome, int treinos, boolean voce) {}
+
+    /**
+     * {@code situacao}: {@code RASCUNHO, AGENDADO, EM_ANDAMENTO, PROVISORIO, ENCERRADO, CANCELADO}. Datas no horário de Brasília;
+     * treino sincronizado depois de {@code sincronizaAte} não conta. {@code placar} vazio para o aluno que não aderiu.
+     */
+    public record DesafioResponse(UUID id, String titulo, String descricao, String premio, String empate, java.time.LocalDate inicio,
+                                  java.time.LocalDate fim, Instant sincronizaAte, UUID podId, String podNome, String situacao,
+                                  int participantes, boolean participando, List<Colocado> placar, Instant premioEntregueEm,
+                                  String revisao) {}
 
     /** {@code podId} nulo = mural geral. */
     public record PostExportado(UUID id, String tipo, String texto, String videoUrl, boolean fixado, boolean oculto, Instant criadoEm,
