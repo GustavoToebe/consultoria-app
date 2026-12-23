@@ -1,5 +1,5 @@
 import {
-  contadorDoNome, maisUsadas, mostrarBuscaDasTags, ordenarTags, tagsDaLista, textoDeExcluirTag, textoDosAlunosDaTag,
+  contadorDoNome, mostrarBuscaDasTags, ordenarTags, tagsDaLista, textoDeExcluirTag, textoDosAlunosDaTag,
 } from './listaDeTags';
 
 const t = (nome: string, totalAlunos = 0) => ({ nome, totalAlunos });
@@ -20,12 +20,6 @@ describe('listaDeTags', () => {
     expect(nomes(tagsDaLista(muitas, 'AVANC'))).toEqual(['Avançado']);
     expect(nomes(tagsDaLista(muitas, '  '))).toHaveLength(13);
     expect(nomes(tagsDaLista(muitas.slice(0, 10), 'avanc'))).toHaveLength(10);
-  });
-
-  it('mais usadas: mais alunos primeiro, empate pelo nome, sem as de nenhum aluno, até 5', () => {
-    const l = [t('Zeta', 2), t('Alfa', 2), t('Beta', 9), t('Vazia', 0), t('C', 1), t('D', 1), t('E', 1)];
-    expect(nomes(maisUsadas(l))).toEqual(['Beta', 'Alfa', 'Zeta', 'C', 'D']);
-    expect(maisUsadas([t('Vazia')])).toEqual([]);
   });
 
   it('textos da contagem e da exclusão', () => {

@@ -292,7 +292,7 @@ ultralarga, nos temas claro e escuro.
   — commit/run: —
 - [x] 6. Backend: `ModoSomenteLeituraIntegrationTest` por papel (seção 5). Pode ir junto com o passo 1, porque não muda
   a API — commit/run: PR #246 (merge na main, 11/12), `ModoSomenteLeituraIntegrationTest` 4 ✅ e vizinhos planos/equipe/arquitetura 178 ✅; CI `testar-api` verde
-- [ ] 7. Fechamento: Ajuda (`ajuda/conteudo.ts`) e guias em PDF, `AGENTS.md` (rotas e regra do `…/editar`),
+- [ ] 7. Fechamento: Ajuda (`ajuda/conteudo.ts`) e guias em PDF, `AGENTS.md` (rotas e regra do `…/editar`), **22/12: texto da Ajuda aplicado ([miudos-22-12.md](miudos-22-12.md)); o resto continua.**
   `docs/design-e-front.md` (seção da visualização) e a suíte e2e inteira — commit/run: —
 
 ## Fora do escopo
