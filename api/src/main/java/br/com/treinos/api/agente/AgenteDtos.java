@@ -1,10 +1,14 @@
 package br.com.treinos.api.agente;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Contrato HTTP do assistente. Nenhum campo fala em "token": o treinador vê só créditos. */
@@ -31,6 +35,37 @@ public final class AgenteDtos {
     public record Publicacao(String tipo, UUID planoId, UUID alunoId, String titulo, long versao, boolean aPublicar) {
     }
 
+    /**
+     * Ação sensível à espera da pessoa (cartão). {@code alvo} e {@code efeito} saem do banco com a permissão de agora: sem ela, nulo e
+     * vazio. {@code situacao}: as de {@link AgenteProposta.Situacao}.
+     */
+    public record AcaoProposta(UUID id, String acao, String area, UUID alunoId, String titulo, String alvo, List<String> efeito,
+                               boolean exigeNome, String situacao, Instant expiraEm) {
+        @Override
+        public String toString() {
+            return "AcaoProposta[...]";
+        }
+    }
+
+    /** {@code etapa} 1 ou 2; {@code nomeDigitado} só na 2 e quando {@code exigeNome}. */
+    public record ConfirmarProposta(@NotNull @Min(1) @Max(2) Integer etapa, @Size(max = 200) String nomeDigitado) {
+        @Override
+        public String toString() {
+            return "ConfirmarProposta[...]";
+        }
+    }
+
+    /** O que o app chama uma vez, com o cabeçalho {@link ExecucaoDaProposta#CABECALHO}. {@code corpo} nulo = sem corpo. */
+    public record Requisicao(String metodo, String caminho, Map<String, Object> corpo) {
+        @Override
+        public String toString() {
+            return "Requisicao[...]";
+        }
+    }
+
+    public record PropostaLiberada(Requisicao requisicao) {
+    }
+
     /** Uma conversa da própria pessoa, para reabrir. */
     public record ConversaResumo(UUID id, String titulo, UUID alunoContextoId, Instant criadoEm, Instant atualizadoEm) {
     }
@@ -43,11 +78,11 @@ public final class AgenteDtos {
 
     /** Resposta do assistente a uma mensagem. {@code etapas}: o que ele fez (consultas e edições), em ordem. */
     public record RespostaDoAgente(UUID mensagemId, String resposta, List<String> etapas, List<Alteracao> alteracoes,
-                                   List<Publicacao> publicacoes, PreferenciaGuardada preferenciaSalva, Creditos creditos) {
+                                   List<Publicacao> publicacoes, List<AcaoProposta> acoes, PreferenciaGuardada preferenciaSalva, Creditos creditos) {
     }
 
     public record MensagemDaConversa(UUID id, String papel, String texto, Instant criadoEm, List<Alteracao> alteracoes,
-                                     List<Publicacao> publicacoes) {
+                                     List<Publicacao> publicacoes, List<AcaoProposta> acoes) {
     }
 
     public record ConversaDetalhe(UUID id, UUID alunoContextoId, List<MensagemDaConversa> mensagens) {

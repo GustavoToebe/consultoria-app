@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
  */
 public final class Termos {
 
-    public static final String VERSAO = "2026-10-26";
+    public static final String VERSAO = "2026-12-22";
     public static final boolean RASCUNHO = true;
 
     public record Documento(String id, String titulo, String texto) { }
