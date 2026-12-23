@@ -234,15 +234,17 @@ for (const [largura, altura] of LARGURAS) {
 test('puxar a borda muda a duração; o clique sem arrastar abre o balão e o Esc desiste do arraste', async ({ page }) => {
   const { enviados } = await abrir(page, '/treinador/agenda', 1366, 768);
   const de = await ponto(page, '2026-10-20', '14:00');
-  await arrastar(page, { x: de.x, y: de.y + 43 }, { x: de.x, y: de.y + 68 });
+  await arrastar(page, { x: de.x, y: de.y + 45 }, { x: de.x, y: de.y + 70 });
   await expect(page.getByTestId('horario-marcado')).toHaveText(/^14:00 – 15:30/);
+  // Arrastar não seleciona texto: a seleção viraria arraste nativo no próximo toque e o `pointercancel` o perderia.
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe('');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('horario-marcado')).toHaveCount(0);
   await page.mouse.up();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await arrastar(page, { x: de.x, y: de.y + 43 }, { x: de.x, y: de.y + 68 });
+  await arrastar(page, { x: de.x, y: de.y + 45 }, { x: de.x, y: de.y + 70 });
   await page.mouse.up();
   await page.getByRole('alertdialog', DE_AVISAR).getByRole('button', { name: 'Não avisar' }).click();
   await expect.poll(() => enviados('PUT').length).toBe(1);

@@ -440,7 +440,12 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     const api = await abrir(page, { tema, comFoto: true, listrada: true, compartilha: true });
     await expect(page.getByRole('tab')).toHaveCount(4);
-    await page.getByRole('tab', { name: /: Com foto$/ }).click();
+    // As abas aparecem com a tela ainda se medindo (prévia e "Layout"): um toque no meio do rearranjo se perde.
+    const comFoto = page.getByRole('tab', { name: /: Com foto$/ });
+    await expect(async () => {
+      await comFoto.click();
+      await expect(comFoto).toHaveAttribute('aria-selected', 'true', { timeout: 1000 });
+    }).toPass();
     await page.waitForTimeout(1000); // o 🎉 termina de entrar
     await capturar(page, `celular-topo-${t}`);
     for (const [formato, sufixo] of [['Stories 9:16', '9x16'], ['Feed 4:5', '4x5']] as const) {
@@ -506,6 +511,9 @@ test.describe('celular: grades de botões (21/12)', () => {
       expect(Math.abs(usar.width - camera.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(usar.height - camera.height)).toBeLessThanOrEqual(1);
       expect(Math.abs(usar.y - camera.y)).toBeLessThanOrEqual(1);
+      // Rótulo numa linha só (22/12): o botão fica com a altura mínima; duas linhas passariam de 50.
+      await expect(page.getByText('Galeria', { exact: true })).toBeVisible();
+      expect(usar.height).toBeLessThan(50);
 
       // Grade 2 × 2: quatro células da mesma largura e altura, duas colunas alinhadas.
       const celulas = await Promise.all(['Baixar imagem', 'Copiar texto', 'Publicar na comunidade', 'Mais opções de compartilhar'].map((n) => caixaDe(page, n)));
@@ -545,6 +553,8 @@ test.describe('celular: grades de botões (21/12)', () => {
     const remover = await caixaDe(page, 'Remover foto');
     expect(Math.abs(trocar.width - remover.width)).toBeLessThanOrEqual(1);
     expect(Math.abs(trocar.y - remover.y)).toBeLessThanOrEqual(1);
+    expect(trocar.height).toBeLessThan(50);
+    expect(remover.height).toBeLessThan(50);
     await expect(page.getByRole('button', { name: 'Usar minha foto', exact: true })).toHaveCount(0);
     // A foto que o cartão desenha foi reencodada: o JPEG dentro do SVG não traz o bloco EXIF.
     const href = await cartao(page).locator('image').evaluateAll((els) =>

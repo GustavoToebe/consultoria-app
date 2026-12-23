@@ -231,7 +231,7 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
     resumo: 'Seus dados, a segurança da conta, as preferências deste aparelho e onde achar ajuda.',
     pontos: [
       { icone: CircleUserRound, texto: 'O botão com o seu nome, no pé do menu (no celular, Perfil), abre a sua conta.' },
-      { icone: CircleHelp, texto: 'No computador, no alto ficam Configurações, Ajuda e Novidades; o número no botão avisa das novidades que você ainda não viu.' },
+      { icone: CircleHelp, texto: 'No computador, no alto ficam Configurações, Ajuda e Novidades; um ponto no sino avisa das novidades que você não viu.' },
       { icone: UserRound, texto: 'Depois, Meus dados, Segurança, Assinatura e faturas, Aparência e preferências e Sair, conforme o seu perfil.' },
       { icone: Settings, texto: 'Configurações junta os ajustes: no computador, a lista à esquerda e o item aberto à direita.' },
     ],

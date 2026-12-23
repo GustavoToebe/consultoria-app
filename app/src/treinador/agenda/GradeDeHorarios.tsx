@@ -121,7 +121,7 @@ export function GradeDeHorarios({ dias, itens, hoje, chaveDoPeriodo, aoAbrir, ao
       {umDia ? null : <FaixaDeDiaInteiro colunas={colunas} larguraDaCalha={calha.width} aoVerDia={aoVerDia} {...doBloco} />}
 
       {/* A janela da rolagem é o que sobra da área da Agenda (a altura da janela), no máximo o dia inteiro. */}
-      <View ref={area} style={estilos.cresce}>
+      <View ref={area} style={[estilos.cresce, SEM_SELECAO]}>
       <ScrollView ref={rolagem} {...barraFina} style={[estilos.rolagem, { maxHeight: altura + emCima + embaixo }]} contentContainerStyle={[estilos.corpo, { paddingTop: emCima, paddingBottom: embaixo }]}>
         <View style={[estilos.calha, calha, { height: altura }]} aria-hidden>
           {ROTULOS_DAS_HORAS.map((h, i) => i === 0 || i < horas.de || i > horas.ate ? null : (
@@ -251,6 +251,9 @@ function Fantasma({ faixa, titulo, de, alturaDaHora }: { faixa: FaixaDaGrade; ti
     </View>
   );
 }
+
+/** Na grade se arrasta: texto selecionado viraria arraste nativo no próximo toque, e o `pointercancel` o perderia. */
+const SEM_SELECAO = (Platform.OS === 'web' ? { userSelect: 'none' } : {}) as ViewStyle;
 
 /** O cursor não está nos estilos do React Native. */
 const CURSOR_DE_ESTICAR = (Platform.OS === 'web' ? { cursor: 'ns-resize' } : {}) as ViewStyle;

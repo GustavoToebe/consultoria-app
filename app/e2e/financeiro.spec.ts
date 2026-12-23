@@ -15,6 +15,7 @@ import {
   escolherPeriodicidade, LEMBRETES_PADRAO, LINK_DE_PAGAMENTO, PAINEL_COM_DADOS, PAINEL_VAZIO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
 } from './financeiro-falso';
 import { esperarValorInteiro } from './valor-inteiro';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * Pagamentos do aluno ao treinador: painel (com dados e vazio), filtro "Meus", lançamento de saída, baixa pela lista de
@@ -229,18 +230,21 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     await page.goto('/treinador/financeiro');
     await expect(page.getByText('Renovações próximas')).toBeVisible();
 
-    const ordem = ['linha-mensal-0', 'linha-mensal-1', 'linha-previsoes-0', 'linha-previsoes-1', 'linha-previsoes-2', 'linha-quebras-0', 'linha-quebras-1'];
-    const caixas = [];
-    for (const id of ordem) caixas.push(await caixa(page, id));
-    for (let i = 1; i < caixas.length; i++) {
-      expect(caixas[i].y).toBeGreaterThan(caixas[i - 1].y);
-      expect(Math.abs(caixas[i].x - caixas[0].x)).toBeLessThan(1);
-      expect(caixas[i].x + caixas[i].width).toBeLessThanOrEqual(390);
-    }
-    // O resultado do mês fica entre os resumos e as quebras.
-    const resultado = await page.getByText('Resultado do mês (entradas − saídas registradas)').boundingBox();
-    expect(resultado!.y).toBeGreaterThan(caixas[4].y);
-    expect(resultado!.y).toBeLessThan(caixas[5].y);
+    // O gráfico se desenha depois de medir a própria largura: os blocos são lidos um a um, então esperam a tela assentar.
+    await expect(async () => {
+      const ordem = ['linha-mensal-0', 'linha-mensal-1', 'linha-previsoes-0', 'linha-previsoes-1', 'linha-previsoes-2', 'linha-quebras-0', 'linha-quebras-1'];
+      const caixas = [];
+      for (const id of ordem) caixas.push(await caixa(page, id));
+      for (let i = 1; i < caixas.length; i++) {
+        expect(caixas[i].y).toBeGreaterThan(caixas[i - 1].y);
+        expect(Math.abs(caixas[i].x - caixas[0].x)).toBeLessThan(1);
+        expect(caixas[i].x + caixas[i].width).toBeLessThanOrEqual(390);
+      }
+      // O resultado do mês fica entre os resumos e as quebras.
+      const resultado = await page.getByText('Resultado do mês (entradas − saídas registradas)').boundingBox();
+      expect(resultado!.y).toBeGreaterThan(caixas[4].y);
+      expect(resultado!.y).toBeLessThan(caixas[5].y);
+    }).toPass({ timeout: 10_000 });
     expect(await semRolagemHorizontal(page)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`visao-geral-390-${tema.toLowerCase()}-topo.png`) });
 
@@ -2063,6 +2067,8 @@ for (const largura of [390, 1280]) {
 
     const interruptor = page.getByRole('switch', { name: INTERRUPTOR_DE_LEMBRETES });
     await expect(interruptor).toBeChecked();
+    // Os cartões da Conta chegam em mais de um quadro e empurram o interruptor: toca só com ele parado.
+    await esperarAssentar(page, 'css:[role="switch"]');
     await interruptor.click();
     await expect(interruptor).not.toBeChecked();
     await expect.poll(() => estado.pedidosDeLembretesDoAluno).toEqual([{ receber: false }]);

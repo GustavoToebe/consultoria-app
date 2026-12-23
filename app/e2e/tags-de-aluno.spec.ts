@@ -320,6 +320,8 @@ for (const [largura, aoLado] of [[1600, true], [390, false]] as const) {
       await page.getByRole('button', { name: /^Editar, / }).click();
       const p = painel(page, 'Editar tag');
       await expect(p.getByRole('textbox', { name: `Nome da tag ${nome}` })).toHaveValue(nome);
+      // A tela leva o foco ao nome 250 ms depois (a folha do ⋯ devolve o dela antes): agir antes disso perde o foco no meio do passo.
+      await expect(p.getByRole('textbox', { name: `Nome da tag ${nome}` })).toBeFocused();
       return p;
     }
 

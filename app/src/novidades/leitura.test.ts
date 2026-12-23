@@ -1,4 +1,4 @@
-import { AREAS_DAS_NOVIDADES, dataValida, lerFrontmatter, lerNovidade, lerTodas, segundosDoTempo } from './leitura';
+import { AREAS_DAS_NOVIDADES, dataValida, lerFrontmatter, lerNovidade, lerTodas, moduloGerado, segundosDoTempo } from './leitura';
 
 const arquivo = (frontmatter: string, corpo = '') => `---\n${frontmatter}\n---\n${corpo}`;
 const BASE = [
@@ -80,6 +80,23 @@ describe('lerNovidade', () => {
     const { novidade, problemas } = lerNovidade('2026-12-08-agenda.md', conteudo);
     expect(problemas).toEqual([]);
     expect(novidade).toMatchObject({ id: 'nov-teste-base', destaque: false, para: [], prs: [], link: null, video: null, capitulos: [], corpo: 'Corpo **forte**.' });
+  });
+
+  it('`publico` vale treinador sem a chave, aceita os três e recusa outro valor', () => {
+    const ler = (linha: string) => lerNovidade('2026-12-08-agenda.md', arquivo(`${BASE}${linha}`));
+    expect(ler('').novidade?.publico).toBe('treinador');
+    for (const publico of ['treinador', 'aluno', 'interno']) expect(ler(`\npublico: ${publico}`).novidade?.publico).toBe(publico);
+    expect(ler('\npublico: todos').problemas.some((p) => p.includes('publico:'))).toBe(true);
+  });
+
+  it('a interna não vai para o módulo do app', () => {
+    const { novidade } = lerNovidade('2026-12-08-agenda.md', arquivo(`${BASE}\npublico: interno`));
+    expect(moduloGerado([novidade!])).not.toContain('nov-teste-base');
+  });
+
+  it('a seta, que a fonte não tem, vira ">" no título, no resumo e no corpo', () => {
+    const { novidade } = lerNovidade('2026-12-08-agenda.md', arquivo(BASE.replace('Resumo fictício.', 'Ajustes → Agenda.').replace('Agenda nova', 'Ajustes → Agenda'), 'Abra **Ajustes → Agenda**.'));
+    expect([novidade?.titulo, novidade?.resumo, novidade?.corpo]).toEqual(['Ajustes > Agenda', 'Ajustes > Agenda.', 'Abra **Ajustes > Agenda**.']);
   });
 
   it('aponta cada problema sem lançar erro', () => {

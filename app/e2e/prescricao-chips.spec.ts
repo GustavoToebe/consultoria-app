@@ -61,10 +61,11 @@ const versao = <C,>(planoId: string, conteudo: C, titulo: string): VersaoDetalhe
   id: `v-${planoId}`, planoId, numero: 2, titulo, inicio: '2026-10-24', fim: '2026-11-20', publicadoEm: '2026-10-24T10:00:00Z', conteudo,
 });
 
-async function abrir(page: Page, largura: number) {
-  await page.setViewportSize({ width: largura, height: 800 });
+/** Janela baixa por padrão: desde 22/12 os atalhos só aparecem quando os cartões (em colunas) passam da altura dela. */
+async function abrir(page: Page, largura: number, altura = 480) {
+  await page.setViewportSize({ width: largura, height: altura });
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'ATUALIZACAO_RESPONDER', 'TREINO_LER', 'DIETA_LER'] })),
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'ATUALIZACAO_RESPONDER', 'TREINO_LER', 'DIETA_LER'], funcionalidadesDoPlano: ['PDF', 'EQUIPE'] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /atualizacoes/${ID}`]: { corpo: ATUALIZACAO },
@@ -165,7 +166,7 @@ const nomesDosDias = ['Upper: A1', 'Lower: B1', 'Upper: A2', 'Lower: B2'];
 test('treino: completo em 2560 (ícone, dia, nome e a contagem); estreitar compacta todos e alargar volta', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 2560);
   const dias = chips(page, 'Ir para o dia');
-  await expect(dias).toHaveCount(5);
+  await expect(dias).toHaveCount(4);
   // Dia curto, nome e quantos exercícios, cada um no seu lugar (o dia em texto de apoio, o número na caixinha).
   const segunda = dias.nth(0);
   for (const t of ['Seg', 'Upper: A1', '6']) await expect(segunda.getByText(t, { exact: true })).toBeVisible();
@@ -175,20 +176,15 @@ test('treino: completo em 2560 (ícone, dia, nome e a contagem); estreitar compa
   await expect(segunda).toHaveAccessibleName('Seg, ir para Segunda · Upper: A1');
   // Cabem: sem seta na faixa.
   await expect(page.locator('[data-testid="faixa-rolavel"]', { has: grupo(page, 'Ir para o dia') }).getByTestId('seta-direita')).toHaveCount(0);
-  // O descanso: o dia, o nome do tipo, sem contagem e em texto apagado.
-  const domingo = dias.nth(4);
-  await expect(domingo.getByText('Dom', { exact: true })).toBeVisible();
-  await expect(domingo).not.toContainText(/\d/);
-  const corDoNome = (chip: Locator, nome: string) => chip.getByText(nome, { exact: true }).evaluate((e) => getComputedStyle(e).color);
-  expect(await corDoNome(domingo, 'Dom')).not.toBe(await corDoNome(dias.nth(1), 'Lower: B1'));
+  // O descanso não tem atalho (22/12): fica no cartão das folgas, no fim.
+  await expect(page.getByTestId('dias-de-folga')).toHaveText('Descanso: domingo');
   await expect(segunda.locator('svg')).toHaveCount(1);
-  await expect(domingo.locator('svg')).toHaveCount(1);
 
   // A troca é pela medida, nas duas direções: estreitar compacta todos de uma vez, alargar volta ao completo.
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1280, height: 480 });
   for (const [i, nome] of nomesDosDias.entries()) await expect(dias.nth(i)).not.toContainText(nome);
   await expect(dias.nth(3).getByText('Qui', { exact: true })).toBeVisible();
-  await page.setViewportSize({ width: 2560, height: 800 });
+  await page.setViewportSize({ width: 2560, height: 480 });
   for (const [i, nome] of nomesDosDias.entries()) await expect(dias.nth(i).getByText(nome, { exact: true })).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -198,7 +194,7 @@ for (const largura of [390, 1280]) {
   test(`treino: compacto quando os completos não cabem: ícone, dia e a contagem; o nome na dica e no nome acessível (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura);
     const dias = chips(page, 'Ir para o dia');
-    await expect(dias).toHaveCount(5);
+    await expect(dias).toHaveCount(4);
     // Todos compactos juntos: nenhum chip mostra o nome da sessão.
     for (const [i, nome] of nomesDosDias.entries()) await expect(dias.nth(i)).not.toContainText(nome);
     // "Qua · 6" e "Qui · 5": o dia e o número na caixinha, o nome inteiro na dica e no nome acessível.
@@ -210,10 +206,6 @@ for (const largura of [390, 1280]) {
     await expect(quinta).toHaveAttribute('title', 'Quinta · Lower: B2');
     await expect(quinta).toHaveAccessibleName('Qui, ir para Quinta · Lower: B2');
     await expect(quinta.locator('svg')).toHaveCount(1);
-    // O descanso continua sem número, só o dia e o ícone.
-    const domingo = dias.nth(4);
-    await expect(domingo).toHaveText('Dom');
-    await expect(domingo.locator('svg')).toHaveCount(1);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -229,29 +221,20 @@ for (const largura of [390, 1280]) {
     const fundo = (l: Locator) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(await fundo(dias.nth(0))).not.toBe(await fundo(dias.nth(1)));
 
-    // Rolando a página (não pelo atalho): a terceira (Upper: A2) passa a ser a destacada, e voltando, a segunda.
+    // Rolando a página (não pelo atalho). Em 390, uma coluna: o cartão que chega à linha dos atalhos. Em 1280, duas colunas
+    // (Segunda e Terça em cima, Quarta e Quinta embaixo): entre dois na mesma altura, o da esquerda.
+    const [ate, nomeDoAte] = largura === 390 ? [/^Terça · Lower: B1, /, /^Ter,/] : [/^Segunda · Upper: A1, /, /^Seg,/];
     await rolarAteLogoAbaixoDosAtalhos(page.getByRole('button', { name: /^Quarta · Upper: A2, / }), 'Ir para o dia');
-    await expect(atual).toHaveAccessibleName(/^Qua,/);
-    await rolarAteLogoAbaixoDosAtalhos(page.getByRole('button', { name: /^Terça · Lower: B1, / }), 'Ir para o dia');
-    await expect(atual).toHaveAccessibleName(/^Ter,/);
-    // Rolando à mão até o fim da página: o último dia (que não chega à linha dos atalhos) fica destacado.
-    await page.getByTestId('dia-de-folga').evaluate((el) => {
-      let caixa = el.parentElement;
-      while (caixa && !(/(auto|scroll)/.test(getComputedStyle(caixa).overflowY) && caixa.scrollHeight > caixa.clientHeight)) caixa = caixa.parentElement;
-      const alvo = caixa ?? document.scrollingElement!;
-      alvo.scrollTop = alvo.scrollHeight;
-    });
-    await expect(atual).toHaveAccessibleName(/^Dom,/);
-    await rolarAteLogoAbaixoDosAtalhos(page.getByRole('button', { name: /^Terça · Lower: B1, / }), 'Ir para o dia');
-    await expect(atual).toHaveAccessibleName(/^Ter,/);
+    await expect(atual).toHaveAccessibleName(largura === 390 ? /^Qua,/ : /^(Qua|Qui),/);
+    await rolarAteLogoAbaixoDosAtalhos(page.getByRole('button', { name: ate }), 'Ir para o dia');
+    await expect(atual).toHaveAccessibleName(nomeDoAte);
 
     // O clique rola até o bloco e o destaca, também o último, que não chega ao topo.
-    const ultimoBloco = page.getByTestId('dia-de-folga');
-    await dias.nth(4).click();
-    await expect(ultimoBloco).toBeInViewport();
-    await expect(atual).toHaveAccessibleName(/^Dom,/);
-    // O chip destacado entra na vista da faixa (no celular os cinco não cabem; a faixa rola na horizontal até ele).
-    await expect.poll(() => chipNaFaixa(dias.nth(4))).toBe(true);
+    await dias.nth(3).click();
+    await expect(page.getByText('Exercício fictício s4 1', { exact: true })).toBeInViewport();
+    await expect(atual).toHaveAccessibleName(/^Qui,/);
+    // O chip destacado entra na vista da faixa.
+    await expect.poll(() => chipNaFaixa(dias.nth(3))).toBe(true);
     await dias.nth(2).click();
     await expect(page.getByText('Exercício fictício s3 1', { exact: true })).toBeInViewport();
     await expect(atual).toHaveAccessibleName(/^Qua,/);
@@ -287,6 +270,8 @@ for (const largura of [390, 1280]) {
     await expect(destacado(page, 'Ir para a refeição')).toHaveAccessibleName('R5, ir para Ceia');
 
     // Suplementos: um chip por momento, com quantos itens; sem o ícone de recolher (os momentos não recolhem).
+    // Os dois cartões são baixos: a janela encolhe para a lista não caber (só assim os chips aparecem, 22/12).
+    await page.setViewportSize({ width: largura, height: 200 });
     await page.getByRole('tab', { name: /^Suplementos/ }).click();
     const momentos = chips(page, 'Ir para o momento');
     await expect(momentos).toHaveCount(2);

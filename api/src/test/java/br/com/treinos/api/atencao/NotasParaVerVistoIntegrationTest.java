@@ -33,6 +33,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
 
     private static final String SEGREDO = "Segredo-da-nota-Nv1 meu ombro estava doendo";
+    /** Sem palavra de dor: a que o "marcar todas" marca. */
+    private static final String SEM_DOR = "Segredo-da-nota-Nv1 subi a carga";
+    /** A palavra de dor só aparece depois dos 80 caracteres do trecho. */
+    private static final String DOR_NO_FIM = "Treino bom hoje, subi a carga em todas as séries e descansei o tempo certo entre elas; no fim senti dor no ombro";
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
@@ -71,6 +75,10 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
 
     /** Aluno do administrador, com treino publicado, uma nota com texto e o aviso dela. */
     private Alvo notaComAviso(JsonNode dono, UUID consultoriaDoDono, String nome) throws Exception {
+        return notaComAviso(dono, consultoriaDoDono, nome, SEGREDO);
+    }
+
+    private Alvo notaComAviso(JsonNode dono, UUID consultoriaDoDono, String nome, String texto) throws Exception {
         UUID aluno = api.criarAluno(dono, nome);
         LocalDate fim = LocalDate.now(Fuso.BRASILIA);
         String pasta = api.post("/alunos/" + aluno + "/pastas", dono,
@@ -87,7 +95,7 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
         UUID nota = UUID.randomUUID();
         jdbc.update("insert into nota_de_exercicio (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, exercicio_uid, data, "
                 + "texto, alterado_no_aparelho_em) values (?, ?, ?, ?, ?, ?, ?, ?, now())", nota, consultoriaDoDono, aluno, versao,
-                treino.sessaoUid(), treino.exercicioUid(), LocalDate.now(Fuso.BRASILIA), SEGREDO);
+                treino.sessaoUid(), treino.exercicioUid(), LocalDate.now(Fuso.BRASILIA), texto);
         Boolean registrou = TenantContext.executarComo(consultoriaDoDono, () -> new TransactionTemplate(transacoes).execute(
                 s -> regraDaNota.registrar(consultoriaDoDono, aluno, nota)));
         assertThat(registrou).isTrue();
@@ -164,6 +172,39 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
         JsonNode semTexto = aviso(soLeitura, a.avisoId());
         assertThat(semTexto.has("texto")).isFalse();
         assertThat(semTexto.path("trecho").isNull()).isTrue();
+        // Dizer que a nota fala em dor também é dado de saúde: só com a permissão.
+        assertThat(comTexto.path("dor").asBoolean()).isTrue();
+        assertThat(semTexto.path("dor").isNull()).isTrue();
+    }
+
+    @Test
+    void marcarTodasNuncaMarcaNotaQueFalaEmDorNemDepoisDoTrechoESoOIndividualMarca() throws Exception {
+        Alvo semDor = notaComAviso(admin, consultoria, "Ugo Fictício Nv1", SEM_DOR);
+        Alvo dorNoFim = notaComAviso(admin, consultoria, "Vera Fictícia Nv1", DOR_NO_FIM);
+
+        // A lista avisa a dor lida no texto inteiro, mas só leva o trecho, que não a mostra.
+        JsonNode lido = aviso(admin, dorNoFim.avisoId());
+        assertThat(lido.path("dor").asBoolean()).isTrue();
+        assertThat(lido.path("trecho").asString()).doesNotContain("dor").endsWith("…");
+        assertThat(aviso(admin, semDor.avisoId()).path("dor").asBoolean()).isFalse();
+
+        JsonNode resposta = api.post("/notas-de-exercicio/avisos/vistas", admin,
+                Map.of("ids", List.of(semDor.avisoId(), dorNoFim.avisoId())), 200);
+        assertThat(resposta.path("marcadas").asInt()).isEqualTo(1);
+        assertThat(resposta.path("mantidasPorDor")).hasSize(1);
+        assertThat(resposta.path("mantidasPorDor").get(0).asString()).isEqualTo(dorNoFim.avisoId().toString());
+        assertThat(resposta.toString()).doesNotContain("ombro");
+        assertThat(aviso(admin, semDor.avisoId()).path("vistoEm").isNull()).isFalse();
+        assertThat(aviso(admin, dorNoFim.avisoId()).path("vistoEm").isNull()).isTrue();
+
+        // Só de dor: nada é marcado e nada vai à auditoria.
+        long antes = auditoria("NOTAS_MARCADAS_VISTAS");
+        assertThat(api.post("/notas-de-exercicio/avisos/vistas", admin, Map.of("ids", List.of(dorNoFim.avisoId())), 200)
+                .path("marcadas").asInt()).isZero();
+        assertThat(auditoria("NOTAS_MARCADAS_VISTAS")).isEqualTo(antes);
+
+        api.put("/notas-de-exercicio/avisos/" + dorNoFim.avisoId() + "/visto", admin, null, 204);
+        assertThat(aviso(admin, dorNoFim.avisoId()).path("vistoEm").isNull()).isFalse();
     }
 
     @Test
@@ -184,8 +225,8 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void marcarTodasMarcaOsDaListaConfereAConsultoriaAuditaSoAContagemERecusaListaVazia() throws Exception {
-        Alvo um = notaComAviso(admin, consultoria, "Paula Fictícia Nv1");
-        Alvo dois = notaComAviso(admin, consultoria, "Quênia Fictícia Nv1");
+        Alvo um = notaComAviso(admin, consultoria, "Paula Fictícia Nv1", SEM_DOR);
+        Alvo dois = notaComAviso(admin, consultoria, "Quênia Fictícia Nv1", SEM_DOR);
         JsonNode b = api.novoTreinador();
         ligarARegra(b);
         UUID consultoriaB = consultoriaDe(b);
@@ -213,10 +254,18 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void marcarTodasExigeAlunoSensivelLerPorqueARespostaDizQuaisFalamEmDor() throws Exception {
+        Alvo a = notaComAviso(admin, consultoria, "Vera Fictícia Nv1");
+        JsonNode semSensivel = membro(Set.of("REGISTRO_LER", "REGISTRO_REAGIR", "ALUNO_LER"));
+        api.post("/notas-de-exercicio/avisos/vistas", semSensivel, Map.of("ids", List.of(a.avisoId())), 403);
+        assertThat(aviso(admin, a.avisoId()).path("vistoEm").isNull()).isTrue();
+    }
+
+    @Test
     void perfilTravadoNosAlunosPropriosNaoMarcaNemDesfazAvisoDeAlunoDeOutroResponsavel() throws Exception {
-        Alvo meu = notaComAviso(admin, consultoria, "Sara Fictícia Nv1");
+        Alvo meu = notaComAviso(admin, consultoria, "Sara Fictícia Nv1", SEM_DOR);
         Alvo alheio = notaComAviso(admin, consultoria, "Tânia Fictícia Nv1");
-        JsonNode travado = membro(Set.of("REGISTRO_LER", "REGISTRO_REAGIR", "ALUNO_LER"), true);
+        JsonNode travado = membro(Set.of("REGISTRO_LER", "REGISTRO_REAGIR", "ALUNO_LER", "ALUNO_SENSIVEL_LER"), true);
         jdbc.update("update aluno set responsavel_id = ? where id = ?", idDe(travado), meu.alunoId());
         jdbc.update("update aluno set responsavel_id = ? where id = ?", idDe(admin), alheio.alunoId());
 

@@ -1,5 +1,5 @@
 import {
-  chaveDosLancamentos, chipsDasCobrancas, chipsDosLancamentos, cobrancasParaApi, cobrancasParaEndereco, comOVencimento, descricaoDasCobrancas,
+  chaveDosLancamentos, comOPeriodoDosLancamentos, escolhaDosLancamentos, limpoDosLancamentos, chipsDasCobrancas, chipsDosLancamentos, cobrancasParaApi, cobrancasParaEndereco, comOVencimento, descricaoDasCobrancas,
   lancamentosParaEndereco, lerCobrancasDoEndereco, lerLancamentosDoEndereco, limpoDasCobrancas, SEM_FILTROS_DE_COBRANCAS, SEM_FILTROS_DE_LANCAMENTOS,
   semOFiltroDeCobrancas, semOFiltroDeLancamentos, temFiltroDeLancamentos, vencimentoDaApi,
 } from './filtrosDoFinanceiro';
@@ -98,11 +98,19 @@ describe('filtros das cobranças', () => {
 });
 
 describe('filtros dos lançamentos', () => {
-  test('período, tipo e categorias no endereço e nos chips; categoria com vírgula volta inteira', () => {
+  test('período, tipo e categorias no endereço, tipo e categorias nos chips; categoria com vírgula volta inteira', () => {
     const f = lerLancamentosDoEndereco({ de: '2026-10-01', ate: '2026-10-31' });
     expect(lancamentosParaEndereco(f)).toEqual({ de: '2026-10-01', ate: '2026-10-31' });
-    expect(chipsDosLancamentos(f)).toEqual([{ chave: 'periodo', texto: 'Data: 01/10/2026 a 31/10/2026' }]);
-    expect(chipsDosLancamentos(lerLancamentosDoEndereco({ de: 'x' }))).toEqual([]);
+    // O período é do seletor de mês do topo (22/12): não vira chip nem sai no "Limpar filtros".
+    expect(chipsDosLancamentos(f)).toEqual([]);
+    expect(temFiltroDeLancamentos(f)).toBe(false);
+    expect(limpoDosLancamentos({ ...f, tipo: 'SAIDA' })).toEqual(f);
+    expect(escolhaDosLancamentos(f)).toEqual({ mes: '2026-10' });
+    expect(escolhaDosLancamentos(lerLancamentosDoEndereco({ de: '2026-10-02', ate: '2026-10-31' }))).toEqual({ periodo: { de: '2026-10-02', ate: '2026-10-31' } });
+    expect(escolhaDosLancamentos(lerLancamentosDoEndereco({ de: 'x' }))).toBeNull();
+    expect(comOPeriodoDosLancamentos(f, { mes: '2028-02' }).periodo).toEqual({ de: '2028-02-01', ate: '2028-02-29' });
+    expect(comOPeriodoDosLancamentos(f, { periodo: { de: '2026-10-05', ate: '2026-10-06' } }).periodo).toEqual({ de: '2026-10-05', ate: '2026-10-06' });
+    expect(comOPeriodoDosLancamentos(f, null)).toEqual(SEM_FILTROS_DE_LANCAMENTOS);
     const g = { periodo: { de: null, ate: null }, tipo: 'SAIDA' as const, categorias: ['Aluguel, luz e água', '100% Aulas ~1'] };
     const endereco = lancamentosParaEndereco(g);
     expect(endereco).toEqual({ tipo: 'SAIDA', categoria: 'Aluguel~1 luz e água,100% Aulas ~01' });

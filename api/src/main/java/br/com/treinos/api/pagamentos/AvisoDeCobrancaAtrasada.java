@@ -168,7 +168,7 @@ public class AvisoDeCobrancaAtrasada {
      */
     private boolean avisar(UUID consultoriaId, CobrancaAluno cobranca, UUID alunoId, String marco, Integer dias) {
         if (avisos.existsByCobrancaIdAndMarco(cobranca.getId(), marco)
-                || push.enfileirarCobrancaAtrasada(consultoriaId, alunoId, referencia(cobranca.getId(), marco), dias) == 0) {
+                || push.enfileirarCobrancaAtrasada(consultoriaId, alunoId, cobranca.getId(), referencia(cobranca.getId(), marco), dias) == 0) {
             return false;
         }
         avisos.saveAndFlush(new AvisoDeAtraso(cobranca.getId(), alunoId, marco, Instant.now()));

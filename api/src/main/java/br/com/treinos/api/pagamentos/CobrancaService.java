@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -106,7 +107,27 @@ public class CobrancaService {
     /** {@code totais} e {@code contagens} nulos quando não pedidos (exportação). */
     private record Filtradas(Page<LinhaDeCobranca> linhas, PagamentosDtos.Totais totais, PagamentosDtos.Contagens contagens) { }
 
-    private Filtradas filtrar(FiltroDeCobrancas f, UUID responsavelId, PageRequest pageable, boolean comTotais) {
+    /**
+     * Quantas cobranças há em cada mês de vencimento, do mais antigo para o mais novo, só os meses com alguma: os mesmos filtros
+     * (e erros) da lista, sem o período de vencimento, numa consulta só.
+     */
+    @Transactional(readOnly = true)
+    public List<PagamentosDtos.MesComCobrancas> meses(FiltroDeCobrancas f, UUID responsavelId) {
+        var c = criterios(f);
+        return cobrancas.contarPorMes(c.filtraSituacoes(), c.situacoes(), c.vencidas(), c.aVencer(), CobrancaAluno.Situacao.ABERTA,
+                        c.hoje(), c.inicio(), c.fim(), c.alunoId(), responsavelId, c.planoId(), c.forma(), c.busca(), c.nome(),
+                        c.emissaoDe(), c.emissaoAte(), c.filtraPagamento(), c.pagoDe(), c.pagoAte())
+                .stream().map(m -> new PagamentosDtos.MesComCobrancas(YearMonth.of(m.getAno(), m.getMes()).toString(),
+                        m.getQuantidade())).toList();
+    }
+
+    /** Os filtros crus já conferidos e nos parâmetros da consulta ({@link CobrancaAlunoRepository#FILTRO_DA_LISTA}). */
+    private record Criterios(boolean filtraSituacoes, java.util.Set<CobrancaAluno.Situacao> situacoes, boolean vencidas,
+                             boolean aVencer, LocalDate hoje, LocalDate inicio, LocalDate fim, UUID alunoId, UUID planoId,
+                             String forma, boolean busca, String nome, Instant emissaoDe, Instant emissaoAte,
+                             boolean filtraPagamento, LocalDate pagoDe, LocalDate pagoAte) { }
+
+    private Criterios criterios(FiltroDeCobrancas f) {
         java.util.Set<CobrancaAluno.Situacao> gravadas = java.util.EnumSet.noneOf(CobrancaAluno.Situacao.class);
         boolean todas = false;
         boolean vencidas = false;
@@ -140,8 +161,6 @@ public class CobrancaService {
         LocalDate inicio = f.de() == null ? PRIMEIRO_DIA : f.de();
         LocalDate fim = f.ate() == null ? ULTIMO_DIA : f.ate();
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        boolean crescente = (vencidas || aVencer || !gravadas.isEmpty())
-                && java.util.Set.of(CobrancaAluno.Situacao.ABERTA).containsAll(gravadas);
         boolean filtraSituacoes = !gravadas.isEmpty();
         // Coleção nunca vazia na consulta: sem situação gravada a flag desliga o trecho e a lista não importa.
         var situacoes = filtraSituacoes ? gravadas : java.util.Set.of(CobrancaAluno.Situacao.ABERTA);
@@ -154,18 +173,28 @@ public class CobrancaService {
         boolean filtraPagamento = f.pagoDe() != null || f.pagoAte() != null;
         LocalDate pagoDe = naFaixa(f.pagoDe(), PRIMEIRO_DIA);
         LocalDate pagoAte = naFaixa(f.pagoAte(), ULTIMO_DIA);
+        return new Criterios(filtraSituacoes, situacoes, vencidas, aVencer, hoje, inicio, fim, alunoId, planoId, textoForma,
+                busca, nome, emissaoDe, emissaoAte, filtraPagamento, pagoDe, pagoAte);
+    }
+
+    private Filtradas filtrar(FiltroDeCobrancas f, UUID responsavelId, PageRequest pageable, boolean comTotais) {
+        var c = criterios(f);
+        // Só abertas, a vencer e/ou vencidas (sem situação gravada, o conjunto é o marcador ABERTA).
+        boolean crescente = (c.vencidas() || c.aVencer() || c.filtraSituacoes())
+                && java.util.Set.of(CobrancaAluno.Situacao.ABERTA).containsAll(c.situacoes());
         Page<LinhaDeCobranca> page = crescente
-                ? cobrancas.filtrarCrescente(filtraSituacoes, situacoes, vencidas, aVencer, CobrancaAluno.Situacao.ABERTA,
-                        hoje, inicio, fim, alunoId, responsavelId, planoId, textoForma, busca, nome, emissaoDe, emissaoAte,
-                        filtraPagamento, pagoDe, pagoAte, pageable)
-                : cobrancas.filtrarDecrescente(filtraSituacoes, situacoes, vencidas, aVencer, CobrancaAluno.Situacao.ABERTA,
-                        hoje, inicio, fim, alunoId, responsavelId, planoId, textoForma, busca, nome, emissaoDe, emissaoAte,
-                        filtraPagamento, pagoDe, pagoAte, pageable);
+                ? cobrancas.filtrarCrescente(c.filtraSituacoes(), c.situacoes(), c.vencidas(), c.aVencer(), CobrancaAluno.Situacao.ABERTA,
+                        c.hoje(), c.inicio(), c.fim(), c.alunoId(), responsavelId, c.planoId(), c.forma(), c.busca(), c.nome(),
+                        c.emissaoDe(), c.emissaoAte(), c.filtraPagamento(), c.pagoDe(), c.pagoAte(), pageable)
+                : cobrancas.filtrarDecrescente(c.filtraSituacoes(), c.situacoes(), c.vencidas(), c.aVencer(), CobrancaAluno.Situacao.ABERTA,
+                        c.hoje(), c.inicio(), c.fim(), c.alunoId(), responsavelId, c.planoId(), c.forma(), c.busca(), c.nome(),
+                        c.emissaoDe(), c.emissaoAte(), c.filtraPagamento(), c.pagoDe(), c.pagoAte(), pageable);
         if (!comTotais) return new Filtradas(page, null, null);
-        var totaisDoFiltro = totais.calcular(filtraSituacoes, situacoes, vencidas, aVencer, hoje, inicio, fim, alunoId,
-                responsavelId, planoId, textoForma, busca, nome, emissaoDe, emissaoAte, filtraPagamento, pagoDe, pagoAte);
-        var contagens = totais.contar(hoje, inicio, fim, alunoId, responsavelId, planoId, textoForma, busca, nome, emissaoDe,
-                emissaoAte, filtraPagamento, pagoDe, pagoAte);
+        var totaisDoFiltro = totais.calcular(c.filtraSituacoes(), c.situacoes(), c.vencidas(), c.aVencer(), c.hoje(), c.inicio(),
+                c.fim(), c.alunoId(), responsavelId, c.planoId(), c.forma(), c.busca(), c.nome(), c.emissaoDe(), c.emissaoAte(),
+                c.filtraPagamento(), c.pagoDe(), c.pagoAte());
+        var contagens = totais.contar(c.hoje(), c.inicio(), c.fim(), c.alunoId(), responsavelId, c.planoId(), c.forma(), c.busca(),
+                c.nome(), c.emissaoDe(), c.emissaoAte(), c.filtraPagamento(), c.pagoDe(), c.pagoAte());
         return new Filtradas(page, totaisDoFiltro, contagens);
     }
 

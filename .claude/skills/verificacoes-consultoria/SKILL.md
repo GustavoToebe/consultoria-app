@@ -29,7 +29,7 @@ Saída grande vai ao `executor-rapido` para filtrar: falha, arquivo:linha e mens
 - Só dados fictícios. Serviço externo é sempre de mentira (servidor do JDK, MinIO do Testcontainers).
 
 ## E2E (Playwright, `app/e2e/`)
-- Fora da CI. Rode o da tela antes e depois de mexer nela; tela nova ganha caso, em 390 e 1280 px.
+- Na CI, a suíte inteira roda em todo pull request que mexe em `app/` (`e2e.yml`). No PC, rode o da tela antes e depois de mexer nela; tela nova ganha caso, em 390 e 1280 px.
 - A API é simulada em `e2e/api-falsa.ts`: rota não simulada vira 404 em `naoTratadas`, exceção da página vai para
   `errosDaPagina`. Só dados fictícios.
 - `app/node_modules` em link de outro worktree: monte com

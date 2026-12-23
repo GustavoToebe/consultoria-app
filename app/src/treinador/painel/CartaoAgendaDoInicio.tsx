@@ -51,7 +51,8 @@ interface Props {
  * Corpo do bloco "Agenda" do Início (21/12): o calendário do mês (a mesma `MesEmGrade` dos "Dias de treino" do aluno), com
  * até três pontos por dia na cor de cada agenda, a lista "Próximos" (30 dias, até 5 itens, por dia) e o resumo de prazos, só
  * com contagens. Tocar num dia troca a lista pelos itens dele, com "Marcar neste dia". No cartão largo o calendário fica à
- * esquerda; no estreito e no celular, em cima. A altura é a do conteúdo: nada rola por dentro nem estica.
+ * esquerda; no estreito e no celular, em cima. A altura é a do conteúdo, sem rolagem por dentro; lado a lado, as duas colunas
+ * terminam juntas.
  * Falha total: alerta com "Tentar de novo"; falha de uma fonte: o que veio e um aviso discreto.
  */
 export function CartaoAgendaDoInicio(p: Props) {
@@ -133,10 +134,11 @@ function Proximos({ itens, hoje, enderecoCompleto, aoAbrirItem }: {
   const { dias, total } = proximosDaAgenda(itens, hoje);
   return (
     <View style={estilos.secao}>
-      <Topo titulo="Próximos" acao="Ver agenda completa" aoTocar={() => router.push(enderecoCompleto as Href)}
-        falado={total ? `Ver agenda completa: ${total} ${total === 1 ? 'item' : 'itens'} nos próximos 30 dias` : undefined} />
+      <Topo titulo="Próximos" />
       {dias.length ? dias.map((d) => <LinhaDoDia key={d.data} dia={d} hoje={hoje} comTitulo aoAbrirItem={aoAbrirItem} />)
         : <Texto variante="suave">{FRASE_NADA_MARCADO}</Texto>}
+      <Botao rotulo="Ver agenda completa" rotuloAcessivel={total ? `Ver agenda completa: ${total} ${total === 1 ? 'item' : 'itens'} nos próximos 30 dias` : undefined}
+        tipo="fantasma" tamanho="pequeno" style={estilos.verAgenda} aoTocar={() => router.push(enderecoCompleto as Href)} />
     </View>
   );
 }
@@ -166,12 +168,12 @@ function DiaTocado({ data, hoje, itens, carregando, podeCriar, meus, aoCriar, ao
   );
 }
 
-/** Título da parte da direita com a ação dela na mesma linha. */
-function Topo({ titulo, acao, falado, aoTocar }: { titulo: string; acao: string; falado?: string; aoTocar: () => void }) {
+/** Título da parte da direita; com o dia tocado, a volta na mesma linha. */
+function Topo({ titulo, acao, aoTocar }: { titulo: string; acao?: string; aoTocar?: () => void }) {
   return (
     <View style={estilos.topo}>
       <Texto variante="subtitulo" nivel={3} accessibilityLiveRegion="polite" style={estilos.encolhe}>{titulo}</Texto>
-      <Botao rotulo={acao} rotuloAcessivel={falado} tipo="fantasma" tamanho="pequeno" aoTocar={aoTocar} />
+      {acao && aoTocar ? <Botao rotulo={acao} tipo="fantasma" tamanho="pequeno" aoTocar={aoTocar} /> : null}
     </View>
   );
 }
@@ -303,14 +305,16 @@ const ITENS_PARA_O_RESUMO_DESCER = 4;
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(2) },
   // Lado a lado quando cabem os 7 dias de 44 px, o vão e a lista (~564 px de miolo); senão a lista desce. Sem medir, sem salto.
-  partes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'center', columnGap: espaco(3), rowGap: espaco(2) },
+  // Esticadas: a mais curta leva o rodapé dela (legenda ou "Ver agenda completa") até a base da outra (regra "sem faixa vazia").
+  partes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', justifyContent: 'center', columnGap: espaco(3), rowGap: espaco(2) },
   calendario: { flexGrow: 1, flexShrink: 1, flexBasis: 7 * ALVO_TOQUE, minWidth: 0, maxWidth: 448, gap: espaco(1) },
   apoio: { flexGrow: 3, flexShrink: 1, flexBasis: 232, minWidth: 0, gap: espaco(2) },
-  legenda: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2), rowGap: espaco(0.5) },
+  legenda: { marginTop: 'auto', flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2), rowGap: espaco(0.5) },
   itemDaLegenda: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   pontos: { height: espaco(1.25), flexDirection: 'row', alignItems: 'center', gap: 2 },
   ponto: { width: 6, height: 6, borderRadius: 3 },
-  secao: { gap: espaco(1) },
+  secao: { flexGrow: 1, gap: espaco(1) },
+  verAgenda: { marginTop: 'auto', alignSelf: 'flex-start', marginLeft: -espaco(1.5) },
   // A ação fantasma encosta o texto dela na borda direita da coluna.
   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: ALVO_TOQUE, marginRight: -espaco(1) },
   encolhe: { flexShrink: 1 },

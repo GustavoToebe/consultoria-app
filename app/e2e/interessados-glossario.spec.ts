@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { IndicadoresInscricoes } from '../src/api/inscricoesTipos';
 import { sessao, simularApi, TREINADOR } from './api-falsa';
-import { resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { SEM_COMERCIAIS, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
  * Interessados › Indicadores (14/12, `docs/planos/glossario-de-metricas-15-12.md`): os doze números em três grupos (Funil,
@@ -12,6 +12,7 @@ import { resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 const INDICADORES: IndicadoresInscricoes = {
   de: '2026-09-30', ate: '2026-10-29', entradas: 12, pessoas: 11, aceites: 3, recusadas: 2, desistencias: 1, reaberturas: 1,
+  ...SEM_COMERCIAIS,
   aceitesDasEntradas: 2, conversao: 2 / 12, diasAteAceite: { mediana: 4, media: 5.5 },
   porMotivo: [], porOrigem: [{ origem: 'INSTAGRAM', entradas: 8, aceites: 2 }],
   aguardandoPagamento: 4, pagaram: 7, cortesias: 2,

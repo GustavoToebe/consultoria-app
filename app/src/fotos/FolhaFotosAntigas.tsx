@@ -9,7 +9,7 @@ import { escolherFotos, FotoRecusada, type FotoPronta } from '../aluno/atualizac
 import { enviarFotoAntiga } from '../api/rotas';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import {
-  COMO_FUNCIONAM_AS_FOTOS_ANTIGAS, dataSugeridaDaFoto, errosDaFotoAntiga, fotoAntigaPronta, MAXIMO_DE_FOTOS_ANTIGAS_POR_VEZ,
+  COMO_FUNCIONAM_AS_FOTOS_ANTIGAS, dataSugeridaDaFoto, errosDaFotoAntiga, perguntaDeSairSemEnviar, fotoAntigaPronta, MAXIMO_DE_FOTOS_ANTIGAS_POR_VEZ,
   POSICOES_DA_FOTO_ANTIGA, resumoDoEnvioDasFotosAntigas, type PosicaoDaFotoAntiga,
 } from '../dominio/fotosAntigas';
 import { dataDaTela } from '../dominio/formatos';
@@ -53,7 +53,7 @@ export function FolhaFotosAntigas({ alunoId, aoFechar, aoEnviar }: { alunoId: st
   const [mostrarErros, setMostrarErros] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const aguardando = itens.filter((i) => i.situacao !== 'enviada');
-  const { fechar, aviso } = useFecharComAviso(true, aguardando.length > 0, aoFechar);
+  const { fechar, aviso } = useFecharComAviso(true, aguardando.length > 0, aoFechar, perguntaDeSairSemEnviar(aguardando.length));
 
   const mudar = (id: string, parcial: Partial<Item>) => setItens((atual) => atual.map((i) => (i.id === id ? { ...i, ...parcial } : i)));
   const tirar = (id: string) => {

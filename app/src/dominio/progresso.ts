@@ -54,6 +54,21 @@ export function linhasDaTabela(pontos: ProgressoPonto[], limite: number | null):
   return limite === null ? recentes : recentes.slice(0, limite);
 }
 
+/**
+ * Cargas de posições diferentes do seletor de resistência não se comparam: com mais de uma nos registros, resumo, gráfico
+ * e tabela mostram uma por vez (começa na do registro mais recente). `opcoes` vazio = nada a escolher, tudo como está.
+ */
+export function progressoDaPosicao(pontos: ProgressoPonto[], escolhida: string | null) {
+  const chave = (p: ProgressoPonto) => p.perfilId ?? '';
+  const opcoes: { valor: string; rotulo: string }[] = [];
+  for (const p of [...pontos].sort(porData).reverse()) {
+    if (opcoes.some((o) => o.valor === chave(p))) continue;
+    opcoes.push({ valor: chave(p), rotulo: p.perfilId == null ? 'Sem posição informada' : p.perfil ?? `Posição ${opcoes.length + 1}` });
+  }
+  const valor = opcoes.find((o) => o.valor === escolhida)?.valor ?? opcoes[0]?.valor ?? '';
+  return { opcoes: opcoes.length > 1 ? opcoes : [], valor, pontos: pontos.filter((p) => chave(p) === valor) };
+}
+
 /** Grupos na ordem de `opcoesDeProgresso` (alfabética em pt-BR, "Sem grupo" por último); dentro deles, a ordem recebida. */
 export function agruparPorGrupo<T extends { grupo: string }>(opcoes: T[]): { grupo: string; opcoes: T[] }[] {
   const mapa = new Map<string, T[]>();

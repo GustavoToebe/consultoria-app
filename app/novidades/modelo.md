@@ -5,12 +5,13 @@ id: nov-aaaa-mm-slug-curto          # único, minúsculas, números e hífen (3 
 data: 2026-12-31
 titulo: "Frase curta do que mudou, do ponto de vista de quem usa"   # até 120
 tipo: novidade                      # novidade, melhoria ou correcao
-destaque: false                     # true = entra na janela ao entrar no painel
+destaque: false                     # true = janela ao entrar no painel e linha própria no sino; as outras vão na linha da semana
+publico: treinador                  # treinador (padrão), aluno ou interno (só aqui: não chega ao app)
 area: Alunos                        # uma das áreas de AREAS_DAS_NOVIDADES (src/novidades/leitura.ts): Treino, nunca Treinos
 para: []                            # códigos de permissão (ex.: [FINANCEIRO_LER]); vazio = todos os treinadores
 status: rascunho                    # rascunho (só em dev e prévia) ou publicado (produção)
 resumo: "Uma ou duas frases que bastam sozinhas: o que mudou e onde."   # obrigatório, até 400
-link: /treinador/alunos             # opcional: rota interna do "Abrir no app"
+link: /treinador/alunos             # opcional: rota interna do "Ver no app"
 video: https://www.youtube.com/watch?v=XXXXXXXXXXX   # opcional: https; só o YouTube toca dentro do app
 capitulos:                          # opcional, só com `video`
   - { tempo: "0:00", titulo: "Onde fica" }

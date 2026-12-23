@@ -61,10 +61,13 @@ for (const { largura, altura, recolhido, colunas } of LARGURAS) {
     await expect(page.getByRole('heading', { name: 'Próximos envios' })).toHaveCount(0);
     // Leitura direta, sem esperar: as colunas saem da área já medida, então a aba nunca nasce empilhada e salta (30/11).
     {
-      const lembretes = await caixa(cartaoDe(page, 'Lembretes por e-mail'));
-      const aviso = await caixa(cartaoDe(page, 'Avisar-me quando um aluno atrasar'));
-      const pausa = await caixa(cartaoDe(page, 'Pausar o acesso automaticamente'));
-      const quem = await caixa(cartaoDe(page, 'Quem recebe e por onde'));
+      // As quatro caixas no mesmo quadro: lidas uma a uma, a tela ainda assentando dava larguras de quadros diferentes.
+      const cartoes = await Promise.all(['Lembretes por e-mail', 'Avisar-me quando um aluno atrasar', 'Pausar o acesso automaticamente', 'Quem recebe e por onde']
+        .map((t) => cartaoDe(page, t).elementHandle()));
+      const [lembretes, aviso, pausa, quem] = await page.evaluate((els) => els.map((e) => {
+        const { x, y, width, height } = e!.getBoundingClientRect();
+        return { x, y, width, height };
+      }), cartoes);
       // As três linhas na mesma largura, nessa ordem.
       expect(Math.abs(quem.width - lembretes.width)).toBeLessThan(2);
       expect(Math.abs(quem.x - lembretes.x)).toBeLessThan(2);
@@ -329,9 +332,12 @@ for (const { largura, altura, onde } of ALINHADAS) {
     await expect(campos[1]).toHaveAccessibleName('Quando mandar: No dia do vencimento. Escolher.');
     await expect(campos[1]).toBeDisabled();
     await expect(campos[1].getByText('No dia do vencimento', { exact: true })).toBeVisible();
+    // As linhas se igualam pela medida (`onLayout`), alguns quadros depois do primeiro desenho: a conta espera a tela assentar.
     const alinhados = async (alvos: Locator[], lado: (c: { y: number; height: number }) => number) => {
-      const [p, ...resto] = await Promise.all(alvos.map(caixa));
-      for (const c of resto) expect(Math.abs(lado(c) - lado(p))).toBeLessThanOrEqual(2);
+      await expect.poll(async () => {
+        const [p, ...resto] = await Promise.all(alvos.map(caixa));
+        return Math.max(...resto.map((c) => Math.abs(lado(c) - lado(p))));
+      }).toBeLessThanOrEqual(2);
     };
     // Linha 2: os três campos na mesma altura; linha 3 e 4: o topo das prévias e a base dos e-mails juntos.
     await alinhados(campos, (c) => c.y);

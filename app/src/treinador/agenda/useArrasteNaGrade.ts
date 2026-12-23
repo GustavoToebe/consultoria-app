@@ -105,7 +105,6 @@ export function useArrasteNaGrade(opcoes: Opcoes) {
         ponto = { x: m.clientX, y: m.clientY };
         if (!faixa) {
           if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < LIMIAR) return;
-          document.body.style.userSelect = 'none';
           quadro = requestAnimationFrame(rolar);
         }
         atualizar();
@@ -116,7 +115,6 @@ export function useArrasteNaGrade(opcoes: Opcoes) {
         window.removeEventListener('pointercancel', terminar);
         window.removeEventListener('keydown', aoTeclar, true);
         cancelAnimationFrame(quadro);
-        document.body.style.userSelect = '';
         desistir = null;
         setArraste(null);
       };

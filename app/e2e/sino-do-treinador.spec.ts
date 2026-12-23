@@ -7,10 +7,11 @@ import { vazaParaOLado } from './sem-faixa-vazia/medida';
 import { aviso, comunicado, haMinutos, painel, servidorDoSino } from './sino-apoio';
 
 /**
- * Sino do treinador (N4 de `docs/planos/central-de-notificacoes-21-12.md`): no canto de cima à direita de toda tela do
- * treinador (o `ui/Cabecalho` e a ficha), em toda largura; o menu não repete o número (`menu-do-treinador.spec.ts`). Painel (folha lateral no PC, folha de baixo no celular) com Todas e Não lidas, "Marcar
- * todas como lidas", grupos por dia, folha do comunicado (Fechar e Marcar como lido) e "Ver todas as novidades". Erro da API e
- * lista vazia. Novidades fictícias todas vistas (o padrão da API falsa), salvo no teste que as conta.
+ * Sino do treinador (`docs/planos/central-de-notificacoes-21-12.md`): no canto de cima à direita de toda tela do treinador (o
+ * `ui/Cabecalho` e a ficha), em toda largura; o menu não repete o número (`menu-do-treinador.spec.ts`). Painel (folha lateral no PC,
+ * folha de baixo no celular) com "Para você" e "Novidades", "Só não lidas", "Marcar todas como lidas" da aba aberta, períodos, avisos iguais
+ * numa linha, "…" com "Marcar como não lida" e o texto aberto por cima da lista (← volta ao mesmo ponto, ✕ fecha tudo). Erro da API
+ * e lista vazia. Novidades fictícias todas vistas (o padrão da API falsa), salvo nos testes delas.
  */
 const PERMISSOES = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER'];
 
@@ -30,55 +31,138 @@ const sino = (page: Page, nome: string | RegExp) => page.getByRole('button', { n
 
 for (const largura of [390, 1280]) {
   test.describe(`${largura} px`, () => {
-    test('caminho feliz: número no sino, Não lidas, comunicado na folha, aviso abre a tela e "Marcar todas" zera', async ({ page }) => {
+    test('caminho feliz: número, avisos iguais numa linha, comunicado, "…", aviso abre o lugar e "Marcar todas" zera', async ({ page }) => {
       const servidor = servidorDoSino([
-        aviso('a1', { tipo: 'ATUALIZACAO_ATENCAO', titulo: 'Atualização pede atenção', texto: 'Um aluno enviou uma atualização com um ponto para ver.', destino: '/treinador/atualizacoes', criadaEm: haMinutos(10) }),
-        aviso('a2', { tipo: 'NOTA_NO_TREINO', titulo: 'Nota no treino', texto: 'Um aluno deixou uma nota no treino.', criadaEm: haMinutos(90), lida: true }),
+        aviso('a1', { tipo: 'NOTA_NO_TREINO', titulo: 'Nota no treino', texto: 'Um aluno deixou uma nota no treino e ela é longa o bastante para não caber em uma linha só.', destino: '/treinador/alunos', criadaEm: haMinutos(5) }),
+        aviso('p1', { tipo: 'ATUALIZACAO_ATENCAO', titulo: 'Atualização pede atenção', texto: 'Um aluno enviou uma atualização com um ponto para ver.', destino: '/treinador/atualizacoes/11111111-1111-4111-8111-111111111111', criadaEm: haMinutos(8) }),
+        aviso('p2', { tipo: 'ATUALIZACAO_ATENCAO', titulo: 'Atualização pede atenção', texto: 'Um aluno enviou uma atualização com um ponto para ver.', destino: '/treinador/atualizacoes/22222222-2222-4222-8222-222222222222', criadaEm: haMinutos(9) }),
+        aviso('e1', { tipo: 'EXAME_ENVIADO', titulo: 'Exame enviado', texto: 'Um aluno enviou um exame.', criadaEm: haMinutos(10), lida: true }),
         comunicado('c1'),
+        aviso('v1', { tipo: 'COBRANCA_ATRASADA', titulo: 'Pagamento atrasado', texto: 'Um pagamento passou do vencimento.', criadaEm: haMinutos(60 * 24 * 20), lida: true }),
       ]);
       const { errosDaPagina } = await abrir(page, largura, servidor.api);
-      await expect(sino(page, '2 notificações não lidas')).toBeVisible();
-      await sino(page, '2 notificações não lidas').click();
+      await sino(page, '4 notificações não lidas').click();
       const p = painel(page);
-      await expect(p).toBeVisible();
+      await expect(p.getByRole('tab', { name: 'Para você (4)' })).toHaveAttribute('aria-selected', 'true');
       await expect(p.getByRole('heading', { name: 'Hoje' })).toBeVisible();
-      await expect(p.getByRole('heading', { name: 'Ontem' })).toBeVisible();
-      await expect(p.getByRole('button', { name: /^Atualização pede atenção\..*não lida$/ })).toBeVisible();
+      await expect(p.getByRole('heading', { name: 'Mais antigas' })).toBeVisible();
+      const atualizacoes = p.getByRole('button', { name: /^2 atualizações com pontos de atenção\..*não lida$/ });
+      await expect(atualizacoes).toBeVisible();
+      expect(await vazaParaOLado(page)).toBeNull();
       await page.screenshot({ path: test.info().outputPath(`sino-treinador-painel-${largura}.png`) });
 
-      // Não lidas: sai o que já foi lido.
-      await p.getByRole('tab', { name: /Não lidas/ }).click();
-      await expect(p.getByRole('button', { name: /^Nota no treino\./ })).toHaveCount(0);
-      await p.getByRole('tab', { name: 'Todas' }).click();
+      // "Só não lidas": sai o que já foi lido.
+      await p.getByRole('button', { name: 'Só não lidas' }).click();
+      await expect(p.getByRole('button', { name: /^Exame enviado\./ })).toHaveCount(0);
+      await expect(atualizacoes).toBeVisible();
+      await p.getByRole('button', { name: 'Só não lidas' }).click();
 
-      // Comunicado: a folha com o corpo (título, lista, link; a imagem fica de fora) e "Marcar como lido".
+      // Comunicado: abrir já conta como lido; o ← volta à lista.
       await p.getByRole('button', { name: /^Manutenção programada fictícia\./ }).click();
       const folha = page.getByRole('dialog', { name: 'Manutenção programada fictícia' });
       await expect(folha.getByRole('heading', { name: 'O que muda' })).toBeVisible();
       await expect(folha.getByRole('link', { name: 'nosso site' })).toBeVisible();
       await expect(folha.getByText('Imagem fictícia')).toHaveCount(0);
-      // O X do cabeçalho e o "Fechar" do rodapé (o pedido da captura de 21/12) têm o mesmo nome.
-      await expect(folha.getByRole('button', { name: 'Fechar', exact: true }).last()).toBeVisible();
-      await page.screenshot({ path: test.info().outputPath(`sino-treinador-comunicado-${largura}.png`) });
-      await folha.getByRole('button', { name: 'Marcar como lido' }).click();
+      await expect(folha.getByRole('button', { name: 'Fechar', exact: true })).toHaveCount(1);
       await expect.poll(() => servidor.marcadas).toEqual(['c1']);
+      await page.screenshot({ path: test.info().outputPath(`sino-treinador-comunicado-${largura}.png`) });
+      await folha.getByRole('button', { name: 'Voltar à lista' }).click();
       await expect(folha).toHaveCount(0);
-      await expect(sino(page, '1 notificação não lida')).toBeAttached();
+      await expect(p.getByRole('tab', { name: 'Para você (3)' })).toBeVisible();
 
-      // Aviso com destino: marca e abre a tela, com o painel fechado.
-      await p.getByRole('button', { name: /^Atualização pede atenção\./ }).click();
-      await expect(page).toHaveURL(/\/treinador\/atualizacoes/);
+      // "…": a lida volta a não lida, e o número acompanha.
+      await p.getByRole('button', { name: 'Mais ações: Manutenção programada fictícia' }).click();
+      await page.getByRole('dialog', { name: 'Manutenção programada fictícia' }).getByRole('button', { name: 'Marcar como não lida' }).click();
+      await expect.poll(() => servidor.desmarcadas).toEqual(['c1']);
+      await expect(p.getByRole('button', { name: /^Manutenção programada fictícia\..*não lida$/ })).toBeVisible();
+      await expect(p.getByRole('tab', { name: 'Para você (4)' })).toBeVisible();
+
+      // Na não lida, o mesmo menu marca sem abrir (aqui só confere e fecha).
+      await p.getByRole('button', { name: 'Mais ações: Nota no treino' }).click();
+      const menuDaNota = page.getByRole('dialog', { name: 'Nota no treino' });
+      await expect(menuDaNota.getByRole('button', { name: 'Marcar como lida' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(menuDaNota).toHaveCount(0);
+
+      // Vários iguais: marca todos e abre a lista já filtrada, com o painel fechado.
+      await atualizacoes.click();
+      await expect(page).toHaveURL(/\/treinador\/atualizacoes\?comAtencao=true/);
       await expect(painel(page)).toHaveCount(0);
-      await expect.poll(() => servidor.marcadas).toEqual(['c1', 'a1']);
+      await expect.poll(() => servidor.marcadas).toEqual(['c1', 'p1', 'p2']);
 
-      // "Marcar todas como lidas" (nada mais por ler: o botão sai).
-      servidor.itens.push(aviso('a3', { titulo: 'Compromisso atualizado', tipo: 'COMPROMISSO', criadaEm: haMinutos(1) }));
       await page.goto('/treinador');
-      await sino(page, '1 notificação não lida').click();
+      await sino(page, '2 notificações não lidas').click();
       await painel(page).getByRole('button', { name: 'Marcar todas como lidas' }).click();
       await expect.poll(() => servidor.todas()).toBe(1);
       await expect(sino(page, 'Notificações')).toBeAttached();
       await expect(painel(page).getByRole('button', { name: 'Marcar todas como lidas' })).toHaveCount(0);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('Novidades: fora do número, por semana, destaque com Anterior e Próxima, e "Marcar todas" só da aba', async ({ page }) => {
+      const servidor = servidorDoSino([aviso('a1', { titulo: 'Atualização pede atenção', tipo: 'ATUALIZACAO_ATENCAO' })]);
+      const novidades = servidorDasNovidades({ adiadoHoje: true });
+      const { errosDaPagina } = await abrir(page, largura, { ...servidor.api, ...novidades.api }, COM_FINANCEIRO);
+      // Só o aviso conta, mesmo com quatro novidades por ver.
+      await sino(page, '1 notificação não lida').click();
+      const p = painel(page);
+      await p.getByRole('tab', { name: 'Novidades (4)' }).click();
+      await expect(p.getByRole('button', { name: /^Novidades da semana\. 30\/11 a 06\/12 · 1 melhoria\..*não lida$/ })).toBeVisible();
+      await expect(p.getByText('Novidade interna fictícia')).toHaveCount(0);
+      await expect(p.getByText('Novidade fictícia só do aluno')).toHaveCount(0);
+      expect(await vazaParaOLado(page)).toBeNull();
+      await page.screenshot({ path: test.info().outputPath(`sino-treinador-novidades-${largura}.png`) });
+
+      await p.getByRole('button', { name: /^Agenda fictícia com lembretes\./ }).click();
+      const agenda = page.getByRole('dialog', { name: 'Agenda fictícia com lembretes' });
+      await expect(agenda.getByRole('button', { name: 'Anterior' })).toBeDisabled();
+      await expect(agenda.getByRole('button', { name: 'Ver no app: Agenda fictícia com lembretes' })).toBeVisible();
+      expect(await vazaParaOLado(page)).toBeNull();
+      await page.screenshot({ path: test.info().outputPath(`sino-treinador-novidade-${largura}.png`) });
+      await agenda.getByRole('button', { name: 'Próxima' }).click();
+      const pix = page.getByRole('dialog', { name: 'Cobrança fictícia por Pix' });
+      await expect(pix).toBeVisible();
+      await expect.poll(() => novidades.enviadas.flat().sort()).toEqual(['nov-teste-agenda-nova', 'nov-teste-financeiro-pix']);
+      await pix.getByRole('button', { name: 'Voltar à lista' }).click();
+      await expect(p.getByRole('tab', { name: 'Novidades (2)' })).toHaveAttribute('aria-selected', 'true');
+
+      await p.getByRole('button', { name: 'Marcar todas como lidas' }).click();
+      await expect(p.getByRole('tab', { name: 'Novidades', exact: true })).toBeVisible();
+      await expect.poll(() => new Set(novidades.enviadas.flat()).size).toBe(4);
+      expect(servidor.todas()).toBe(0);
+      await expect(p.getByRole('tab', { name: 'Para você (1)' })).toBeVisible();
+
+      // A semana abre a página já no período.
+      await p.getByRole('button', { name: /^Novidades da semana\. 16 a 22\/11/ }).click();
+      await expect(page).toHaveURL(/\/treinador\/novidades\?semana=2026-11-16$/);
+      await expect(page.getByTestId('novidade-nov-teste-correcao-dieta')).toBeVisible();
+      await expect(page.getByTestId('novidade-nov-teste-agenda-nova')).toHaveCount(0);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('voltar do texto cai no mesmo ponto da lista, e o ✕ dele fecha o painel também', async ({ page }) => {
+      const muitos = Array.from({ length: 24 }, (_, i) => comunicado(`c${String(i).padStart(2, '0')}`, { titulo: `Comunicado fictício ${i + 1}`, criadaEm: haMinutos(60 * 24 * 3 + i), lida: true }));
+      const servidor = servidorDoSino(muitos);
+      const { errosDaPagina } = await abrir(page, largura, servidor.api);
+      await sino(page, 'Notificações').click();
+      const linha = painel(page).getByRole('button', { name: /^Comunicado fictício 20\./ });
+      await linha.scrollIntoViewIfNeeded();
+      const rolagem = () => linha.evaluate((el) => {
+        let pai = el.parentElement;
+        while (pai && pai.scrollTop === 0) pai = pai.parentElement;
+        return pai?.scrollTop ?? 0;
+      });
+      const antes = await rolagem();
+      expect(antes).toBeGreaterThan(0);
+      await linha.click();
+      const texto = page.getByRole('dialog', { name: 'Comunicado fictício 20' });
+      await texto.getByRole('button', { name: 'Voltar à lista' }).click();
+      await expect(texto).toHaveCount(0);
+      expect(await rolagem()).toBe(antes);
+      await linha.click();
+      await texto.getByRole('button', { name: 'Fechar', exact: true }).click();
+      await expect(texto).toHaveCount(0);
+      await expect(painel(page)).toHaveCount(0);
       expect(errosDaPagina).toEqual([]);
     });
 
@@ -92,34 +176,24 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    // Sem aviso, Todas ainda lista as novidades (já vistas, o padrão da API falsa): o vazio de verdade é o de Não lidas.
-    test('nada por ler: sem "Marcar todas", novidades sem ponto e, em Não lidas, "Tudo lido"', async ({ page }) => {
+    test('nada por ler: sem "Marcar todas" e "Tudo em dia por aqui."; só com novidade, o sino mostra o ponto sem número', async ({ page }) => {
       const servidor = servidorDoSino([]);
-      const { errosDaPagina } = await abrir(page, largura, servidor.api);
-      await sino(page, 'Notificações').click();
-      await expect(painel(page).getByRole('heading', { level: 3 }).first()).toBeVisible();
-      await expect(painel(page).getByRole('button', { name: /não lida$/ })).toHaveCount(0);
+      const novidades = servidorDasNovidades({ adiadoHoje: true });
+      const { errosDaPagina } = await abrir(page, largura, { ...servidor.api, ...novidades.api });
+      await expect(page.getByTestId('contador-do-sino')).toHaveCount(0);
+      await sino(page, 'Notificações, novidade do app não lida').click();
+      await expect(painel(page).getByText('Tudo em dia por aqui.')).toBeVisible();
       await expect(painel(page).getByRole('button', { name: 'Marcar todas como lidas' })).toHaveCount(0);
-      await painel(page).getByRole('tab', { name: /Não lidas/ }).click();
-      await expect(painel(page).getByText('Tudo lido')).toBeVisible();
       await page.screenshot({ path: test.info().outputPath(`sino-treinador-vazio-${largura}.png`) });
       expect(errosDaPagina).toEqual([]);
     });
   });
 }
 
-test('1280 px: as novidades não vistas contam no sino, entram no painel e "Ver todas as novidades" abre a página', async ({ page }) => {
-  const servidor = servidorDoSino([]);
-  const novidades = servidorDasNovidades({ adiadoHoje: true });
-  const { errosDaPagina } = await abrir(page, 1280, { ...servidor.api, ...novidades.api }, COM_FINANCEIRO);
-  await sino(page, '4 notificações não lidas').click();
-  const p = painel(page);
-  await expect(p.getByRole('button', { name: /^Agenda fictícia com lembretes\./ })).toBeVisible();
-  await p.getByRole('button', { name: /^Agenda fictícia com lembretes\./ }).click();
-  await page.getByRole('dialog', { name: 'Agenda fictícia com lembretes' }).getByRole('button', { name: 'Marcar como lido' }).click();
-  await expect(sino(page, '3 notificações não lidas')).toBeAttached();
-  await expect.poll(() => novidades.enviadas.flat()).toEqual(['nov-teste-agenda-nova']);
-  await p.getByRole('button', { name: 'Ver todas as novidades' }).click();
+test('1280 px: "Ver todas as novidades" abre a página', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 1280, servidorDoSino([]).api, COM_FINANCEIRO);
+  await sino(page, 'Notificações').click();
+  await painel(page).getByRole('button', { name: 'Ver todas as novidades' }).click();
   await expect(page).toHaveURL(/\/treinador\/novidades$/);
   expect(errosDaPagina).toEqual([]);
 });
@@ -127,7 +201,8 @@ test('1280 px: as novidades não vistas contam no sino, entram no painel e "Ver 
 for (const largura of [390, 1280]) {
   test(`${largura} px, tema escuro: o número no sino e o ponto do não lido continuam legíveis (captura)`, async ({ page }) => {
     await page.addInitScript(([id]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), [TREINADOR.id] as const);
-    const servidor = servidorDoSino([aviso('a1', { titulo: 'Atualização pede atenção', criadaEm: haMinutos(10) }), comunicado('c1')]);
+    const servidor = servidorDoSino([aviso('a1', { tipo: 'ATUALIZACAO_ATENCAO', titulo: 'Atualização pede atenção', criadaEm: haMinutos(10) }), comunicado('c1'),
+      aviso('b1', { tipo: 'COBRANCA_ATRASADA', titulo: 'Pagamento atrasado', texto: 'Um pagamento passou do vencimento.', criadaEm: haMinutos(12), lida: true })]);
     const { errosDaPagina } = await abrir(page, largura, servidor.api);
     await expect(page.getByTestId('contador-do-sino')).toHaveText('2');
     await page.screenshot({ path: test.info().outputPath(`sino-treinador-escuro-inicio-${largura}.png`) });

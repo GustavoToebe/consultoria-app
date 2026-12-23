@@ -1,11 +1,7 @@
-import { estadoDasFormas } from './formasDeRecebimento';
 import {
   AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES, arranjoDoRecebimento, avisoDoCelular, colunasDaInfinitePay, descricaoDasIntegracoes, cobrancaDeExemplo, FALTA_A_CHAVE_PIX, FALTA_A_INFINITETAG, faltaNaInfinitePay, faltaNoPix,
-  previaNaPlataforma, salvarEmSequencia, secoesLadoALado, textoDoResultado, type SecaoDoSalvar,
+  salvarEmSequencia, secoesLadoALado, textoDoResultado, type SecaoDoSalvar,
 } from './recebimento';
-
-const comInfinitePay = { naInstalacao: true, configurada: true };
-const semOt = { naInstalacao: false, ativa: false };
 
 describe('arranjoDoRecebimento', () => {
   it('três colunas da faixa larga em diante; abaixo, uma coluna', () => {
@@ -99,26 +95,6 @@ describe('descricaoDasIntegracoes', () => {
 });
 
 describe('recebimento', () => {
-  it('na web a prévia é a de sempre; no iPhone e no Android com as chaves desligadas, nenhum botão nem frase', () => {
-    const estado = { ...estadoDasFormas(null), infinitePay: true };
-    const web = previaNaPlataforma(estado, comInfinitePay, semOt, 'web', {});
-    expect(web.modo).toBe('botao');
-    expect(web.botoes).toEqual(['Pagar']);
-    for (const p of ['ios', 'android'] as const) {
-      const celular = previaNaPlataforma(estado, comInfinitePay, semOt, p, {});
-      expect(celular).toEqual(expect.objectContaining({ modo: 'informar', botoes: [], combinar: null }));
-    }
-  });
-
-  it('no iPhone com a chave da loja ligada a prévia volta a ter os botões; só o Manual combina', () => {
-    const estado = { ...estadoDasFormas(null), infinitePay: true };
-    expect(previaNaPlataforma(estado, comInfinitePay, semOt, 'ios', { pagarNoIos: true }).botoes).toEqual(['Pagar']);
-    const soManual = { ...estado, infinitePay: false };
-    const r = previaNaPlataforma(soManual, comInfinitePay, semOt, 'web', {});
-    expect(r.modo).toBe('combinar');
-    expect(r.combinar).toMatch(/combinar a forma de pagamento/);
-  });
-
   it('o aviso do celular cita só a loja desligada', () => {
     expect(avisoDoCelular({})).toBe('No app do iPhone e do Android: só valor e vencimento, sem botão (regra das lojas).');
     expect(avisoDoCelular({ pagarNoIos: true })).toBe('No app do Android: só valor e vencimento, sem botão (regra das lojas).');
