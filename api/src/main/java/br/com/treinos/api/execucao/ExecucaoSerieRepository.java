@@ -70,14 +70,14 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
     /** Última carga de trabalho: a data mais recente de cada exercício (índice {@code ix_exec_aluno_exercicio}). */
     @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimaVez(e.exercicioId, max(e.data)) "
             + "from ExecucaoSerie e where e.alunoId = :alunoId and e.exercicioId in :exercicioIds "
-            + "and e.serieTrabalho = true and e.carga is not null group by e.exercicioId")
-    List<UltimaVez> ultimaDataDeTrabalho(UUID alunoId, Collection<UUID> exercicioIds);
+            + "and e.serieTrabalho = true and e.carga is not null and e.data < :antes group by e.exercicioId")
+    List<UltimaVez> ultimaDataDeTrabalho(UUID alunoId, Collection<UUID> exercicioIds, LocalDate antes);
 
     /** Mesma regra, para exercício livre (fora da biblioteca): a chave é o {@code exercicioUid} do plano (vai em {@code UltimaVez.exercicioId}). */
     @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimaVez(e.exercicioUid, max(e.data)) "
             + "from ExecucaoSerie e where e.alunoId = :alunoId and e.exercicioUid in :exercicioUids "
-            + "and e.serieTrabalho = true and e.carga is not null group by e.exercicioUid")
-    List<UltimaVez> ultimaDataDeTrabalhoPorUid(UUID alunoId, Collection<UUID> exercicioUids);
+            + "and e.serieTrabalho = true and e.carga is not null and e.data < :antes group by e.exercicioUid")
+    List<UltimaVez> ultimaDataDeTrabalhoPorUid(UUID alunoId, Collection<UUID> exercicioUids, LocalDate antes);
 
     List<ExecucaoSerie> findByAlunoIdAndExercicioUidInAndSerieTrabalhoTrueAndCargaNotNullAndDataIn(
             UUID alunoId, Collection<UUID> exercicioUids, Collection<LocalDate> datas);

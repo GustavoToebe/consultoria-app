@@ -233,6 +233,8 @@ import type {
   RegistroPeso,
   ResultadoValidacao,
   SessoesConcluidasResponse,
+  TreinosMarcadosVistos,
+  ComparacaoDoTreino,
   PaginaDeTreinosConcluidos,
   RecordesDaSemana,
   ChaveDaTroca,
@@ -1843,6 +1845,19 @@ export const desmarcarTreinoVisto = (
   requisicao<void>(
     `/alunos/${seg(alunoId)}/sessoes-concluidas/${seg(sessaoConcluidaId)}/visto`,
     { metodo: "DELETE" },
+  );
+
+/** "Marcar todos como vistos" (até 100 ids, `REGISTRO_REAGIR` + `ALUNO_SENSIVEL_LER`); o servidor nunca marca por aqui treino em que o aluno fala de dor. */
+export const marcarTreinosVistos = (alunoId: string, ids: readonly string[]) =>
+  requisicao<TreinosMarcadosVistos>(
+    `/alunos/${seg(alunoId)}/sessoes-concluidas/vistos`,
+    { metodo: "POST", corpo: { ids } },
+  );
+
+/** O plano inteiro da sessão, a última carga de cada exercício e os recordes do treino (`REGISTRO_LER`), para o "Ver treino". */
+export const comparacaoDoTreino = (alunoId: string, sessaoConcluidaId: string) =>
+  requisicao<ComparacaoDoTreino>(
+    `/alunos/${seg(alunoId)}/sessoes-concluidas/${seg(sessaoConcluidaId)}/comparacao`,
   );
 
 /** "Recordes da semana" no Início (`meus` = só os alunos do usuário) e na ficha. */

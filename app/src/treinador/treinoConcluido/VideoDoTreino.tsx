@@ -24,9 +24,13 @@ const PROPORCAO = 16 / 9;
  * bucket (`link`), que o player toca direto, sem o token nem o cookie da API. Cada abertura pede um endereço novo (o
  * anterior vence). "Abrir em outra aba" (só na web, onde o player do navegador pode recusar) e o erro com "Tentar de novo".
  */
-export function VideoDoTreino({ midia, buscarLink }: { midia: MidiaDaSessao; buscarLink: () => Promise<{ url: string }> }) {
+export function VideoDoTreino({ midia, buscarLink, jaAberto }: {
+  midia: MidiaDaSessao; buscarLink: () => Promise<{ url: string }>;
+  /** Quem abriu já tocou no vídeo (a miniatura da lista): sem o segundo "Assistir vídeo". */
+  jaAberto?: boolean;
+}) {
   const { cores } = useTema();
-  const [vez, setVez] = useState(0);
+  const [vez, setVez] = useState(jaAberto ? 1 : 0);
   const duracao = duracaoDoVideo(midia.duracaoSegundos);
   const titulo = duracao ? `Vídeo · ${duracao}` : 'Vídeo';
   if (vez === 0) {

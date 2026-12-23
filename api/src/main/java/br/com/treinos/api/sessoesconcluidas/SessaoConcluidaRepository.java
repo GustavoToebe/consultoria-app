@@ -59,4 +59,9 @@ public interface SessaoConcluidaRepository extends JpaRepository<SessaoConcluida
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from SessaoConcluida s where s.id = :id")
     Optional<SessaoConcluida> travar(UUID id);
+
+    /** {@link #travar} de várias, na ordem do id (dois lotes ao mesmo tempo não se cruzam). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from SessaoConcluida s where s.id in :ids order by s.id")
+    List<SessaoConcluida> travarTodas(Collection<UUID> ids);
 }

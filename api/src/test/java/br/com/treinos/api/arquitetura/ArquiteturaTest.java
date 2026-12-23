@@ -56,7 +56,7 @@ class ArquiteturaTest {
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como no {@code ExecucaoUpsert});
      * {@code SessaoConcluidaUpsert} (sessão do treino concluída pelo aluno, "Concluir treino": idempotente pelo id do aparelho e pela
      * chave natural, {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na mobilidade; guarda o
-     * comentário e o nome do treino do aluno, dado sensível, que a anonimização apaga; também conta, só leitura, as linhas OK de
+     * comentário e o nome do treino do aluno, dado sensível, que a anonimização apaga; também conta e escolhe a miniatura, só leitura, nas linhas OK de
      * {@code sessao_midia} (V122) com consultoria e aluno explícitos);
      * {@code NotaDeExercicioUpsert} (V122, nota do aluno num exercício do treino: idempotente pelo id do aparelho e pela chave natural
      * (aluno, versão, exercício, dia), {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na sessão

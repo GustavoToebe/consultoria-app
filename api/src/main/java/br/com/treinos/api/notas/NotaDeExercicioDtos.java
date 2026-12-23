@@ -67,10 +67,11 @@ public final class NotaDeExercicioDtos {
     /**
      * O que o treinador lê: só notas com texto no banco; {@code texto} sai nulo sem {@code ALUNO_SENSIVEL_LER}.
      * {@code exercicioNome} é o do plano que o aluno executou (o da alternativa, se ele trocou); nulo se não achar. {@code atencao} =
-     * a nota gerou aviso da regra "Nota no treino" (vale mesmo sem {@code ALUNO_SENSIVEL_LER}).
+     * a nota gerou aviso da regra "Nota no treino" (vale mesmo sem {@code ALUNO_SENSIVEL_LER}). {@code dor} = o texto fala de dor
+     * ({@code DorNaNota}); nulo sem {@code ALUNO_SENSIVEL_LER}.
      */
     public record NotaParaTreinador(UUID id, UUID sessaoUid, UUID exercicioUid, UUID exercicioId, String exercicioNome,
-                                    LocalDate data, String texto, boolean atencao) {
+                                    LocalDate data, String texto, boolean atencao, Boolean dor) {
         @Override
         public String toString() {
             return "NotaParaTreinador[id=" + id + "]";

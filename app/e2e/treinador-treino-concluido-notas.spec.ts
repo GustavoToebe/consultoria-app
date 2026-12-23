@@ -135,16 +135,17 @@ for (const largura of [390, 1280]) {
       const api = await abrirFicha(page, { largura, tema, aba: 'acompanhamento' });
       await expect(page.getByRole('heading', { name: 'Treinos concluídos' })).toBeVisible();
       await expect(page.getByText('Peito pesado · ontem')).toBeVisible();
-      await expect(page.getByText('Fiz tudo · 52 min · Esforço 7/10 · 3 fotos e vídeos')).toBeVisible();
+      const linha = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Ver treino: Peito pesado · ontem' }) });
+      for (const chip of ['Fiz tudo', '52 min', 'Esforço 7/10', '3 fotos e vídeos']) await expect(linha.getByText(chip, { exact: true })).toBeVisible();
       await expect(page.getByText('Com nota', { exact: true })).toHaveCount(1);
       await capturar(page, `treino-concluido-lista-${sufixo}`);
 
       await page.getByRole('button', { name: 'Ver treino: Peito pesado · ontem' }).click();
       const folha = page.getByRole('dialog', { name: 'Peito pesado' });
       await expect(folha).toBeVisible();
-      await expect(folha.getByText('07:32', { exact: true })).toBeVisible();
-      await expect(folha.getByText('7/10', { exact: true })).toBeVisible();
-      await expect(folha.getByText('Treino A', { exact: true })).toBeVisible();
+      await expect(folha.getByText('ontem, 18/10 · 07:32', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Esforço 7/10', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Treino do plano: Treino A', { exact: true })).toBeVisible();
       await expect(folha.getByText('Como foi o seu treino?')).toBeVisible();
       await expect(folha.getByText(COMENTARIO)).toBeVisible();
       await expect(folha.getByText('Supino reto', { exact: true })).toBeVisible();
@@ -202,14 +203,14 @@ for (const largura of [390, 1280]) {
 
   test(`sem dado sensível: nome, data, duração e séries; nota, comentário, esforço, fotos e vídeo restritos (${largura})`, async ({ page }) => {
     const api = await abrirFicha(page, { largura, tema: 'CLARO', aba: 'acompanhamento', sensivel: false });
-    await expect(page.getByText('Fiz tudo · 52 min', { exact: true })).toBeVisible();
+    await expect(page.getByText('52 min', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Ver treino: Peito pesado · ontem' }).click();
     const folha = page.getByRole('dialog', { name: 'Peito pesado' });
     await expect(folha.getByText('Conteúdo restrito à sua permissão')).toBeVisible();
     await expect(folha.getByText('Supino reto', { exact: true })).toBeVisible();
     await expect(folha.getByText('Nota do aluno', { exact: true })).toHaveCount(0);
     await expect(folha.getByText('Como foi o seu treino?')).toHaveCount(0);
-    await expect(folha.getByText('Esforço', { exact: true })).toHaveCount(0);
+    await expect(folha.getByText(/^Esforço/)).toHaveCount(0);
     await expect(folha.getByRole('heading', { name: 'Fotos e vídeo' })).toHaveCount(0);
     await capturar(page, `treino-concluido-sem-sensivel-${largura}`);
     // Modo restrito: as mídias (que dariam 403) não são pedidas e o "Visto" não é marcado.

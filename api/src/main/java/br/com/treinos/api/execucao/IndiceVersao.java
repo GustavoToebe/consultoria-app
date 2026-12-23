@@ -6,8 +6,10 @@ import br.com.treinos.api.treino.ConteudoTreino.ExercicioPlano;
 import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -39,6 +41,10 @@ public final class IndiceVersao {
                              String codigo, int ordemNoTipo) {
     }
 
+    /** Um exercício do plano na sessão; {@code pedeRegistro} falso = só guia (nenhuma série dele tem o que marcar). */
+    public record ExercicioDaSessao(UUID exercicioUid, UUID exercicioId, String nome, boolean pedeRegistro) {
+    }
+
     private final UUID alunoId;
     /** Pasta do plano desta versão; nula = plano sem pasta (a trava da pasta concluída não vale). */
     private final UUID pastaId;
@@ -49,6 +55,7 @@ public final class IndiceVersao {
     /** Dia fixo da sessão (1 = segunda ... 7 = domingo); ausente = sem dia fixo. */
     private final Map<UUID, Integer> diasDaSessao = new HashMap<>();
     private final Map<UUID, String> nomesExercicio = new HashMap<>();
+    private final Map<UUID, List<ExercicioDaSessao>> exerciciosDasSessoes = new HashMap<>();
     /** Alternativas de cada exercício do plano (por uid), pelo id da biblioteca: a troca "só hoje" do aluno. */
     private final Map<UUID, Map<UUID, ConteudoTreino.Alternativa>> alternativas = new HashMap<>();
     /** Id da biblioteca de cada exercício do plano (por uid; nulo = exercício livre) e os de cardio: a troca livre. */
@@ -76,6 +83,7 @@ public final class IndiceVersao {
             }
             boolean temSerieMarcavel = false;
             for (ExercicioPlano e : s.exerciciosOuVazio()) {
+                boolean pedeRegistro = false;
                 if (e.uid() != null) {
                     nomesExercicio.put(e.uid(), e.nome());
                     idsDoPlano.put(e.uid(), e.exercicioId());
@@ -97,7 +105,7 @@ public final class IndiceVersao {
                     ConfiguracaoConsultoria.TipoDeSerie tipoDaSerie = x.tipo() == null ? null : metodologia.tipoPorCodigo(x.tipo());
                     // Só guia: aquecimento/preparação sem técnica nem cardio, a que o app mostra sem botão de registrar.
                     if (cardio || x.tecnica() != null || tipoDaSerie == null || !tipoDaSerie.somenteGuiaEfetivo()) {
-                        temSerieMarcavel = true;
+                        pedeRegistro = true;
                     }
                     String codigo = cardio ? null : x.tipo();
                     int ordemNoTipo = codigo == null ? 0 : porCodigo.merge(codigo, 1, Integer::sum);
@@ -114,6 +122,11 @@ public final class IndiceVersao {
                             papeis.put(x.uid(), doCodigo.papel());
                         }
                     }
+                }
+                temSerieMarcavel |= pedeRegistro;
+                if (s.uid() != null && e.uid() != null) {
+                    exerciciosDasSessoes.computeIfAbsent(s.uid(), k -> new ArrayList<>())
+                            .add(new ExercicioDaSessao(e.uid(), e.exercicioId(), e.nome(), pedeRegistro));
                 }
             }
             if (!temSerieMarcavel && s.uid() != null) {
@@ -185,6 +198,11 @@ public final class IndiceVersao {
     /** Dia fixo da sessão (1 = segunda ... 7 = domingo); nulo sem dia fixo ou sessão fora da versão. */
     public Integer diaDaSessao(UUID sessaoUid) {
         return diasDaSessao.get(sessaoUid);
+    }
+
+    /** Os exercícios da sessão, na ordem do plano. */
+    public List<ExercicioDaSessao> exerciciosDaSessao(UUID sessaoUid) {
+        return exerciciosDasSessoes.getOrDefault(sessaoUid, List.of());
     }
 
     /** Quantas séries a sessão tem nesta versão (todas, aquecimento e cardio inclusive): o "de quantas" do treino concluído. */

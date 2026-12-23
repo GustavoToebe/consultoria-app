@@ -99,6 +99,14 @@ public class RecordesDaSemanaService {
         return mapa;
     }
 
+    /** Os {@code exercicioUid} com recorde num treino (versão, sessão e dia), pela mesma conta, contra tudo o que veio antes do dia. */
+    @Transactional(readOnly = true)
+    public Set<UUID> doTreino(Aluno aluno, UUID planoVersaoId, UUID sessaoUid, LocalDate data, Map<UUID, IndiceVersao> versoes) {
+        return todas(List.of(aluno), data, data, versoes).stream().map(ComOrigem::origem)
+                .filter(e -> planoVersaoId.equals(e.getPlanoVersaoId()) && sessaoUid.equals(e.getSessaoUid()))
+                .map(ExecucaoSerie::getExercicioUid).collect(Collectors.toSet());
+    }
+
     private record ComOrigem(SerieComRecorde serie, ExecucaoSerie origem) {
     }
 

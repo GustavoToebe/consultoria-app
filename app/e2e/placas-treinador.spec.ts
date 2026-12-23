@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type {
-  AlunoDetalhe, ConsultoriaResponse, DiaDeTreino, Exercicio, Modalidade, PainelAluno, PlacasDoExercicio, ProgressoPonto, Receita, RegistroEnvio, SerieFeita, SessoesConcluidasResponse,
+  AlunoDetalhe, ComparacaoDoTreino, ConsultoriaResponse, DiaDeTreino, Exercicio, Modalidade, PainelAluno, PlacasDoExercicio, ProgressoPonto, Receita, RegistroEnvio, SerieFeita, SessoesConcluidasResponse,
   TreinoAtual,
 } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
@@ -83,6 +83,12 @@ const SESSOES: SessoesConcluidasResponse = {
     duracaoSegundos: 3000, comentario: null, nome: 'Pernas fictício', inicioEm: null, esforco: null, comNota: false, midias: 0, vistoEm: null }],
 };
 
+/** O plano daquele dia: no lugar do Leg press o aluno fez o Hack. */
+const COMPARACAO: ComparacaoDoTreino = {
+  plano: TREINO.conteudo.sessoes[0].exercicios.map((e) => ({ exercicioUid: e.uid, exercicioId: e.exercicioId, nome: e.nome, pedeRegistro: true })),
+  anteriores: {}, recordes: [],
+};
+
 const placasDoAluno = (): PlacasDoExercicio[] => [
   { exercicioId: LEG, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-12T12:00:00Z' },
   { exercicioId: CADEIRA, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-18T12:00:00Z' },
@@ -138,6 +144,7 @@ async function abrirFicha(page: Page, o: { largura: number; tema: Tema; aba: str
     [`GET /alunos/${ID}/marcacoes-da-dieta`]: { corpo: { ativa: true, dias: [] } },
     [`GET /alunos/${ID}/recordes/semana`]: { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] } },
     [`GET /alunos/${ID}/sessoes-concluidas`]: { corpo: SESSOES },
+    [`GET /alunos/${ID}/sessoes-concluidas/${SESSAO}/comparacao`]: { corpo: COMPARACAO },
     [`GET /alunos/${ID}/notas-de-exercicio`]: { corpo: { notas: [], regraNotaNoTreino: false } },
     [`GET /alunos/${ID}/progresso`]: (p, route) => json(route, PROGRESSO[p.busca.get('exercicioId') ?? ''] ?? []),
     [`GET /alunos/${ID}/avaliacoes-fisicas`]: { corpo: [] },
@@ -280,7 +287,7 @@ for (const largura of [390, 1366]) {
       expect(api.errosDaPagina).toEqual([]);
     });
 
-    test(`troca livre: "Trocou Leg press por Hack (só hoje)" no cartão e no "Ver treino" (${sufixo})`, async ({ page }) => {
+    test(`troca livre: "Trocou Leg press por Hack (só hoje)" no cartão e "Trocou por Hack" no "Ver treino" (${sufixo})`, async ({ page }) => {
       const api = await abrirFicha(page, { largura, tema, aba: 'acompanhamento' });
       await expect(page.getByRole('heading', { name: 'Trocas de exercício' })).toBeVisible();
       const troca = page.getByText('Trocou Leg press por Hack (só hoje)', { exact: true });
@@ -290,9 +297,10 @@ for (const largura of [390, 1366]) {
 
       await page.getByRole('button', { name: 'Ver treino: Pernas fictício · ontem' }).click();
       const folha = page.getByRole('dialog', { name: 'Pernas fictício' });
-      await expect(folha.getByText('Trocou Leg press por Hack (só hoje)', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Leg press', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Trocou por Hack', { exact: true })).toBeVisible();
       await expect(folha.getByText('Cadeira extensora', { exact: true })).toBeVisible();
-      await expect(folha.getByText('WS 4 placas (≈ 20 kg, estimado) × 12', { exact: true })).toBeVisible();
+      await expect(folha.getByText('WS · 4 placas (≈ 20 kg, estimado) × 12', { exact: true })).toBeVisible();
       await expect(folha.getByText('Em placas: placa de 5 kg', { exact: true })).toBeVisible();
       await semRolagemHorizontal(page);
       await capturar(page, `placas-ver-treino-${sufixo}`);

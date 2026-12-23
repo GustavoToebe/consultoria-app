@@ -1,7 +1,7 @@
 import type { DiaDeTreino, NotaDoExercicioParaTreinador, SessaoConcluidaDoServidor, TrocaDeExercicio } from '../api/tipos';
 import { esforcoEDuracao } from './treinoConcluidoEvolucao';
 import {
-  comRecorde, deveMarcarNotasVistas, duracaoDoVideo, exerciciosDoTreino, metadadosDaLinha, nomeRegistrado, rotuloDaFoto, separarMidias,
+  comRecorde, deveMarcarNotasVistas, duracaoDoVideo, exerciciosDoTreino, nomeRegistrado, rotuloDaFoto, separarMidias,
   selosDasSeriesFeitas, SEM_PERMISSAO_PARA_O_TEXTO, temObservacaoDoAluno, textoDasMidias, textoDaRegraNotaNoTreino, textoDaSerieFeita, textoDoEsforco, textoDoInicio, tituloDoTreino,
 } from './treinoConcluidoNaFicha';
 
@@ -35,10 +35,9 @@ describe('linha da lista', () => {
     expect(textoDoEsforco(6.5)).toBeNull();
   });
 
-  it('metadados juntam resultado, duração, esforço e mídias; o que falta some', () => {
-    expect(metadadosDaLinha(sessao({ esforco: 7, midias: 2 }))).toBe('Fiz tudo · 52 min · Esforço 7/10 · 2 fotos e vídeos');
-    expect(metadadosDaLinha(sessao({ midias: 1 }))).toBe('Fiz tudo · 52 min · 1 foto ou vídeo');
-    expect(metadadosDaLinha(sessao({ resultado: null, duracaoSegundos: null }))).toBe('');
+  it('mídias no singular e no plural; sem mídia, nada', () => {
+    expect(textoDasMidias(2)).toBe('2 fotos e vídeos');
+    expect(textoDasMidias(1)).toBe('1 foto ou vídeo');
     expect(textoDasMidias(0)).toBeNull();
   });
 
@@ -142,7 +141,8 @@ describe('modo restrito e "Visto" da nota (decisão de 30/11)', () => {
   });
 
   it('a linha restrita (sem esforço nem mídias da API) não inventa esforço nem fotos', () => {
-    expect(metadadosDaLinha(sessao({ restrito: true, esforco: null, midias: 0 }))).toBe(metadadosDaLinha(sessao()));
+    const restrita = sessao({ restrito: true, esforco: null, midias: 0 });
+    expect([textoDoEsforco(restrita.esforco), textoDasMidias(restrita.midias)]).toEqual([null, null]);
   });
 
   it('marca o "Visto" só fora do modo restrito, com nota e com a sessão no servidor', () => {

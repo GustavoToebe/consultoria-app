@@ -81,7 +81,8 @@ interface Props {
   largura?: number;
   /**
    * Painel lateral (filtros): no PC entra pela direita com a altura da janela (`LARGURA_PAINEL_LATERAL`), sem arrastar,
-   * com o rodapé no pé; no celular é a folha de baixo de sempre, que já ocupa a largura. Ignora `largura`.
+   * com o rodapé no pé; no celular é a folha de baixo de sempre, que já ocupa a largura. `largura` vale no lugar da padrão
+   * (o "Ver treino" usa 560).
    */
   lateral?: boolean;
   /**
@@ -264,7 +265,7 @@ function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusD
   // anterior e deixava o último quadro da animação no elemento (o painel parava a 0,7 px da borda).
   const web = Platform.OS === 'web';
   const movimento = useAnimatedStyle(() => {
-    const x = deslocamentoX.get() + (1 - entrada.get()) * LARGURA_PAINEL_LATERAL;
+    const x = deslocamentoX.get() + (1 - entrada.get()) * (largura ?? LARGURA_PAINEL_LATERAL);
     const y = deslocamento.get();
     if (web && x === 0 && y === 0) return { transform: [] };
     return { transform: [{ translateX: x }, { translateY: y }] };
@@ -326,7 +327,7 @@ function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusD
           style={[
             estilos.painel, movimento,
             aDireita
-              ? [estilos.painelLateral, { borderLeftWidth: bordas.bloco }]
+              ? [estilos.painelLateral, largura ? { width: largura } : null, { borderLeftWidth: bordas.bloco }]
               : centralizado
                 ? [estilos.painelCentral, largura ? { width: largura } : null, ajuste ? { top: ajuste } : null]
                 : [estilos.painelInferior, { paddingBottom: margem.bottom }, telaCheia ? [estilos.painelTelaCheia, { paddingTop: margem.top }] : null],

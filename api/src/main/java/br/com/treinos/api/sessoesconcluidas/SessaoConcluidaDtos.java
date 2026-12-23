@@ -1,11 +1,17 @@
 package br.com.treinos.api.sessoesconcluidas;
 
+import br.com.treinos.api.execucao.IndiceVersao;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.UltimaCarga;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -49,15 +55,54 @@ public final class SessaoConcluidaDtos {
      * comentário, o esforço e as mídias (contagem zero) não vêm, e a nota fica só no {@code comNota}; nome, data, duração e o
      * resultado continuam. Sempre falso para o aluno. {@code soGuia} = conclusão só de guia sem série: aparece concluída, mas
      * não conta como treino com carga (o app a tira da frequência).
+     *
+     * <p>Só na lista do treinador na ficha (nas outras leituras não saem): {@code vistoPorNome} (nulo se não foi visto ou se quem
+     * viu saiu da equipe), {@code comentarioComDor} e {@code notaComDor} (nulos sem {@code ALUNO_SENSIVEL_LER}),
+     * {@code seriesFeitas} e {@code seriesPrevistas} (como na lista do Início) e {@code capa}, a mídia da miniatura (nula sem
+     * mídia ou restrito).</p>
      */
     public record SessaoConcluidaLinha(UUID id, UUID planoVersaoId, UUID sessaoUid, String sessaoNome, LocalDate data,
                                        boolean concluida, String resultado, Integer duracaoSegundos, String nome,
                                        Instant inicioEm, Integer esforco, String comentario, boolean comNota, int midias,
-                                       Instant vistoEm, boolean restrito, boolean soGuia) {
+                                       Instant vistoEm, boolean restrito, boolean soGuia,
+                                       @JsonInclude(JsonInclude.Include.NON_NULL) String vistoPorNome,
+                                       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean comentarioComDor,
+                                       @JsonInclude(JsonInclude.Include.NON_NULL) Boolean notaComDor,
+                                       @JsonInclude(JsonInclude.Include.NON_NULL) Long seriesFeitas,
+                                       @JsonInclude(JsonInclude.Include.NON_NULL) Integer seriesPrevistas,
+                                       @JsonInclude(JsonInclude.Include.NON_NULL) Capa capa) {
+
+        SessaoConcluidaLinha comAcompanhamento(String vistoPor, Boolean dorNoComentario, Boolean dorNaNota, long feitas,
+                                               Integer previstas, Capa miniatura) {
+            return new SessaoConcluidaLinha(id, planoVersaoId, sessaoUid, sessaoNome, data, concluida, resultado, duracaoSegundos,
+                    nome, inicioEm, esforco, comentario, comNota, midias, vistoEm, restrito, soGuia, vistoPor, dorNoComentario,
+                    dorNaNota, feitas, previstas, miniatura);
+        }
+
         @Override
         public String toString() {
             return "SessaoConcluidaLinha[planoVersaoId=" + planoVersaoId + ", sessaoUid=" + sessaoUid + ", data=" + data + "]";
         }
+    }
+
+    /** A primeira foto {@code OK} da sessão ou, sem foto, o vídeo. */
+    public record Capa(UUID id, String tipo) {
+    }
+
+    /** "Marcar todos como vistos": os ids das sessões concluídas do aluno. */
+    public record MarcarVistosRequest(@NotEmpty @Size(max = 100) List<@NotNull UUID> ids) {
+    }
+
+    /** O que o lote marcou agora (os já vistos ficam de fora) e o que ficou para ver por falar de dor. */
+    public record VistosEmLote(Instant vistoEm, List<UUID> marcadas, List<UUID> mantidasPorDor) {
+    }
+
+    /**
+     * O que o "Ver treino" junta às séries feitas: os exercícios do plano na ordem dele (nulo sem a versão), a última carga de
+     * trabalho de antes deste dia e os {@code exercicioUid} com recorde no treino.
+     */
+    public record ComparacaoDoTreino(List<IndiceVersao.ExercicioDaSessao> plano, Map<UUID, UltimaCarga> anteriores,
+                                     Set<UUID> recordes) {
     }
 
     /** Resposta do "Visto": quando ficou marcado. */

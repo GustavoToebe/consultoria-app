@@ -451,7 +451,7 @@ class NotaDeExercicioIntegrationTest extends AbstractIntegrationTest {
         Instant agora = Instant.now();
         var registro = new RegistroNota(id, id, id, id, id, hoje, TEXTO, agora);
         var doAluno = new NotaDoAluno(id, id, id, id, id, hoje, TEXTO, agora, agora);
-        var doTreinador = new NotaParaTreinador(id, id, id, id, "Remada", hoje, TEXTO, true);
+        var doTreinador = new NotaParaTreinador(id, id, id, id, "Remada", hoje, TEXTO, true, true);
         var lote = new NotaDeExercicioDtos.LoteNotasRequest(List.of(registro));
         var ultimas = new NotaDeExercicioDtos.UltimasNotasResponse(List.of(new NotaDeExercicioDtos.UltimaNota(id, hoje, TEXTO)));
         for (Object o : List.of(registro, doAluno, doTreinador, lote, ultimas.ultimas().get(0))) {
