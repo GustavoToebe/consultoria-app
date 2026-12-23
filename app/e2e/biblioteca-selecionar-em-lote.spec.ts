@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Alimento, ErgogenicoDaBiblioteca, Exercicio } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, paginaDeExerciciosFalsa, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca › Selecionar (tirar da biblioteca em lote) nas abas Exercícios, Alimentos e Outros: "Selecionar" ao lado do
@@ -101,8 +102,8 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
       await expect(barra(page, '3 itens marcados')).toBeVisible();
       // A barra fica fora da rolagem: a última linha termina acima dela.
       await caixa(page, 'Elevação 005').scrollIntoViewIfNeeded();
-      const ultima = (await caixa(page, 'Elevação 005').boundingBox())!;
-      const topoDaBarra = (await barra(page, '3 itens marcados').boundingBox())!;
+      const ultima = (await caixaParada(caixa(page, 'Elevação 005')))!;
+      const topoDaBarra = (await caixaParada(barra(page, '3 itens marcados')))!;
       expect(ultima.y + ultima.height).toBeLessThanOrEqual(topoDaBarra.y);
 
       await page.getByRole('button', { name: 'Tirar da biblioteca (3)' }).click();
@@ -157,7 +158,7 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
       await expect(page.getByText('Elevação 001', { exact: true })).toBeVisible();
       // O aviso de erro (fica até fechar) não cobre a ação da barra.
       const tirar = page.getByRole('button', { name: 'Tirar da biblioteca (3)' });
-      const caixaDoBotao = (await tirar.boundingBox())!;
+      const caixaDoBotao = (await caixaParada(tirar))!;
       const alcancavel = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[role="button"]')?.textContent ?? '',
         [caixaDoBotao.x + caixaDoBotao.width / 2, caixaDoBotao.y + caixaDoBotao.height / 2]);
       expect(alcancavel).toContain('Tirar da biblioteca (3)');

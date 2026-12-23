@@ -8,7 +8,7 @@ import type {
 } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
-import { esperarAssentar } from './layoutEstavel';
+import { caixaParada, esperarAssentar } from './layoutEstavel';
 
 /**
  * Ficha › Acompanhamento › "Treinos concluídos" e o painel "Ver treino" (22/12): o cartão clicável com o comentário em destaque, o selo
@@ -118,7 +118,7 @@ async function capturar(page: Page, nome: string) {
 }
 const ver = (page: Page, treino: string) => page.getByRole('button', { name: `Ver treino: ${treino}`, exact: true });
 const linha = (page: Page, treino: string) => page.getByRole('listitem').filter({ has: ver(page, treino) });
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 /** A folha abre e só então mede o que tem dentro. */
 const painelAssentado = (page: Page) => esperarAssentar(page, 'css:[role="dialog"], [role="dialog"] [role="button"]');
 const semRolagemHorizontal = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

@@ -4,6 +4,7 @@ import { ROTULOS_TIPO_AVISO } from '../src/dominio/whatsapp';
 import type { AvisosWhatsAppDoAluno, ConexaoWhatsApp, ModeloWhatsApp, TipoDeAvisoWhatsApp } from '../src/servicos/whatsapp';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * WhatsApp oficial da Meta (passo B9 de `docs/planos/contato-da-consultoria.md`): a tela `/treinador/whatsapp` (conexão,
@@ -81,10 +82,10 @@ async function rolarAteOFim(alvo: Locator) {
 
 /** Nenhuma das caixas cruza a do aviso; a falha diz quantos px de altura se cruzam. */
 async function semSobreposicao(aviso: Locator, alvos: Locator[], quando: string) {
-  const a = await aviso.boundingBox();
+  const a = await caixaParada(aviso);
   expect(a, 'caixa do aviso').not.toBeNull();
   for (const alvo of alvos) {
-    const b = await alvo.boundingBox();
+    const b = await caixaParada(alvo);
     expect(b, `caixa de ${alvo}`).not.toBeNull();
     const largura = Math.min(a!.x + a!.width, b!.x + b!.width) - Math.max(a!.x, b!.x);
     const altura = Math.min(a!.y + a!.height, b!.y + b!.height) - Math.max(a!.y, b!.y);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 
 import { lerDimensoesPng, validarTextoMarketing, type ExcecaoTextoProduto } from '../verificador-marketing';
+import { caixaParada } from '../../layoutEstavel';
 
 /** Pixels CSS da janela. */
 export interface Caixa {
@@ -92,7 +93,7 @@ async function caixaDe(alvo: AlvoDeCaixa | Locator | Caixa): Promise<Caixa> {
   const lista = Array.isArray(alvo) ? alvo : [alvo as Locator];
   const caixas: Caixa[] = [];
   for (const loc of lista) {
-    const b = await loc.first().boundingBox();
+    const b = await caixaParada(loc.first());
     if (!b) throw new Error(`Alvo sem caixa visível: ${String(loc)}`);
     caixas.push({ x: b.x, y: b.y, largura: b.width, altura: b.height });
   }

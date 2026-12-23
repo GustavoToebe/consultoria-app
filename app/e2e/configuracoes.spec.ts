@@ -5,6 +5,7 @@ import { colunasDaMarca as colunasEsperadasDaMarca, LARGURA_DO_FORMULARIO_DA_MAR
 import { abreDentro, buscarCartoes, cartoesVisiveis, descricaoDoCartao, destinoNaColuna, gruposDeCartoes } from '../src/dominio/configuracoes';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { botaoDaConta, escolherNoMenuDaConta, menuDaConta } from './menuDaConta';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Configurações do treinador (`docs/planos/configuracoes-centralizadas.md`). A partir de 1024 px de janela: duas colunas,
@@ -222,9 +223,9 @@ test('1280: a coluna fica parada quando o item rola, e o item novo abre no topo'
   await abrir(page, 1280, ADMIN, '/treinador/configuracoes/ajustes');
   await expect(h1(page)).toHaveText('Aparência e preferências');
   await expect(page).toHaveURL(/\/configuracoes\/ajustes$/);
-  const topoDaColuna = async () => (await nav(page).boundingBox())!.y;
+  const topoDaColuna = async () => (await caixaParada(nav(page)))!.y;
   const antes = await topoDaColuna();
-  const titulo0 = (await h1(page).boundingBox())!.y;
+  const titulo0 = (await caixaParada(h1(page)))!.y;
   await page.mouse.move(900, 500);
   await page.mouse.wheel(0, 1500);
   await expect.poll(async () => (await h1(page).boundingBox())!.y).toBeLessThan(titulo0 - 200);
@@ -232,7 +233,7 @@ test('1280: a coluna fica parada quando o item rola, e o item novo abre no topo'
   await item(page, 'Meus dados').click();
   await expect(h1(page)).toHaveText('Meus dados');
   // No topo da coluna (o Ajustes tem folga maior que as outras telas, 28 contra 16 px).
-  expect((await h1(page).boundingBox())!.y).toBeLessThanOrEqual(titulo0);
+  expect((await caixaParada(h1(page)))!.y).toBeLessThanOrEqual(titulo0);
 });
 
 test('1280: item de tela do menu principal abre ao lado, dentro das duas colunas, e o voltar volta ao item anterior', async ({ page }) => {
@@ -567,7 +568,7 @@ for (const larguraConteudo of ['AUTOMATICA', 'LIMITADA'] as const) {
 
 /** Bordas do formulário, da prévia e do bloco do item (o mesmo de `blocoDoItem`), em coordenadas da página. */
 async function colunasDaMarca(page: Page) {
-  const caixa = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+  const caixa = async (id: string) => (await caixaParada(page.getByTestId(id)))!;
   const bloco = await h1(page).evaluate((titulo) => {
     // Desde 21/12 o sino ocupa uma coluna do cabeçalho: parte do nó que tem o título e o sino (a borda direita do bloco é a
     // dele), e não da coluna do título.
@@ -577,9 +578,9 @@ async function colunasDaMarca(page: Page) {
     const r = b.getBoundingClientRect();
     return { x: r.left, direita: r.right };
   });
-  const nome = (await page.getByRole('textbox', { name: 'Nome da consultoria' }).boundingBox())!;
+  const nome = (await caixaParada(page.getByRole('textbox', { name: 'Nome da consultoria' })))!;
   // A largura que o `ComPrevia` mede (o pai das duas colunas) e a altura da janela: a entrada de `dominio/arranjoDaMarca`.
-  const area = (await page.getByTestId('coluna-do-formulario').locator('..').boundingBox())!;
+  const area = (await caixaParada(page.getByTestId('coluna-do-formulario').locator('..')))!;
   const esperado = colunasEsperadasDaMarca(area.width, page.viewportSize()!.height);
   return { form: await caixa('coluna-do-formulario'), previa: await caixa('coluna-da-previa'), inicio: await caixa('previa-da-paleta'), entrar: await caixa('previa-de-entrar'), nome, bloco, esperado };
 }
@@ -608,12 +609,12 @@ for (const [largura, larguraConteudo] of [[3440, 'AUTOMATICA'], [3440, 'LIMITADA
       expect(entrar.x + entrar.width).toBeLessThanOrEqual(previa.x + previa.width);
       if (limitada) expect(Math.abs(bloco.direita - bloco.x - 1800)).toBeLessThanOrEqual(1);
     }).toPass({ timeout: 10_000 });
-    const entrar = (await page.getByTestId('previa-de-entrar').boundingBox())!;
+    const entrar = (await caixaParada(page.getByTestId('previa-de-entrar')))!;
     if (limitada) {
       await expect(page.getByTestId('miniaturas-ao-lado')).toHaveCount(0);
     } else {
       // Deitada: as miniaturas numa coluna à direita dos celulares; o formulário com cartões em duas colunas (dois x distintos).
-      const miniaturas = (await page.getByTestId('miniaturas-ao-lado').boundingBox())!;
+      const miniaturas = (await caixaParada(page.getByTestId('miniaturas-ao-lado')))!;
       expect(miniaturas.x).toBeGreaterThanOrEqual(entrar.x + entrar.width);
       await expect(async () => {
         const xs = await page.getByTestId('cartoes-do-formulario').evaluate((c) => [...c.children].map((f) => Math.round(f.getBoundingClientRect().left)));
@@ -621,7 +622,7 @@ for (const [largura, larguraConteudo] of [[3440, 'AUTOMATICA'], [3440, 'LIMITADA
       }).toPass({ timeout: 10_000 });
     }
     // As bolinhas da cor ficam dentro da coluna do formulário.
-    const cores = (await page.getByRole('radiogroup', { name: 'Cor da marca' }).boundingBox())!;
+    const cores = (await caixaParada(page.getByRole('radiogroup', { name: 'Cor da marca' })))!;
     const { form } = await colunasDaMarca(page);
     expect(cores.x + cores.width).toBeLessThanOrEqual(form.x + form.width + 1);
     // 09/12 (Marca, `ComPrevia` com `esticar`; antes, 08/12, fixa ao rolar quando cabia na janela): o formulário e a prévia
@@ -641,8 +642,8 @@ test('1280, marca: abaixo da faixa larga a prévia dupla (Início e entrar) fica
   await expect(page.getByTestId('previa-da-paleta')).toHaveCount(1);
   await expect(page.getByTestId('previa-de-entrar')).toHaveCount(1);
   await expect(page.getByTestId('coluna-da-previa')).toHaveCount(0);
-  const tema = (await page.getByRole('radiogroup', { name: 'Tema padrão da consultoria' }).boundingBox())!;
-  const inicio = (await page.getByTestId('previa-da-paleta').boundingBox())!;
+  const tema = (await caixaParada(page.getByRole('radiogroup', { name: 'Tema padrão da consultoria' })))!;
+  const inicio = (await caixaParada(page.getByTestId('previa-da-paleta')))!;
   expect(inicio.y).toBeGreaterThan(tema.y + tema.height);
   await semRolagemLateral(page);
   expect(errosDaPagina).toEqual([]);

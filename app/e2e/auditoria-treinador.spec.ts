@@ -5,6 +5,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import type { EventoAuditoria } from '../src/api/equipeTipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Auditoria mais útil (27/11): agrupada por dia (Hoje, Ontem, a data, em Brasília), hora na coluna Quando, bolinha da
@@ -128,8 +129,8 @@ for (const [largura, altura] of [[1920, 1080], [3440, 1440]] as const) {
       // Sem evento escolhido, o painel diz o que fazer; fica à direita da tabela, com ~420 px, começa no topo do cartão
       // (a tabela está dentro dele, logo abaixo do recuo) e desce até perto do fim da área visível.
       await expect(painel(page)).toContainText(VAZIO_DO_PAINEL);
-      const t = (await tabela(page).boundingBox())!;
-      const p = (await painel(page).boundingBox())!;
+      const t = (await caixaParada(tabela(page)))!;
+      const p = (await caixaParada(painel(page)))!;
       expect(p.x).toBeGreaterThan(t.x + t.width);
       expect(Math.abs(p.width - 420)).toBeLessThanOrEqual(1);
       expect(p.y).toBeLessThanOrEqual(t.y);
@@ -175,7 +176,7 @@ for (const [largura, altura] of [[1920, 1080], [3440, 1440]] as const) {
       await page.mouse.move(t.x + t.width / 2, t.y + 200);
       await page.mouse.wheel(0, 1500);
       await expect.poll(async () => (await tabela(page).boundingBox())!.y).toBeLessThan(t.y - 500);
-      const grudado = (await painel(page).boundingBox())!;
+      const grudado = (await caixaParada(painel(page)))!;
       expect(grudado.y).toBeGreaterThanOrEqual(0);
       expect(grudado.y + grudado.height).toBeLessThanOrEqual(altura + 1);
       await page.mouse.wheel(0, -5000);
@@ -264,7 +265,7 @@ test('1920 px: barra de filtros numa linha só, alinhada à esquerda, com a cont
   const n = contagem(page, 26);
   await expect(n).toBeVisible();
   const busca = page.getByRole('searchbox', { name: 'Buscar evento' });
-  const [s, b0, f, l, c] = await Promise.all([segmento, busca, filtros, limpar, n].map(async (x) => (await x.boundingBox())!));
+  const [s, b0, f, l, c] = await Promise.all([segmento, busca, filtros, limpar, n].map(async (x) => (await caixaParada(x))!));
   // Uma linha só, na ordem atalhos → busca → Filtros → Limpar → contagem, e nada encostado na borda direita.
   for (const b of [f, l, c]) expect(Math.abs((b.y + b.height / 2) - (s.y + s.height / 2))).toBeLessThanOrEqual(4);
   // O campo tem o rótulo em cima: a caixa dele fica na mesma linha, com a base alinhada aos chips.

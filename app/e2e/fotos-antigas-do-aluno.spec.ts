@@ -7,6 +7,7 @@ import { fixarHoje } from './aluno';
 import { ALUNO, json, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { blocoExif } from './exif-ficticio';
 import { pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Fotos antigas do aluno (docs/planos/fotos-antigas-do-aluno-21-12.md, V171): na ficha, aba Evolução, "Adicionar fotos
@@ -351,7 +352,7 @@ for (const [largura, tema] of [[360, 'CLARO'], [390, 'ESCURO'], [430, 'CLARO'], 
     const blocos = page.getByTestId('bloco-de-fotos');
     await expect(blocos).toHaveCount(3);
     await blocos.first().scrollIntoViewIfNeeded();
-    const [a, b] = [await blocos.nth(0).boundingBox(), await blocos.nth(1).boundingBox()];
+    const [a, b] = [await caixaParada(blocos.nth(0)), await caixaParada(blocos.nth(1))];
     if (!a || !b) throw new Error('sem os blocos');
     if (Math.abs(a.y - b.y) <= 1) expect(Math.min(a.width, b.width)).toBeGreaterThanOrEqual(3 * 180);
     else expect(b.y).toBeGreaterThanOrEqual(a.y + a.height + 32);

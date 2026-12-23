@@ -7,6 +7,7 @@ import { MODELOS_DE_CONTRATO_PRONTOS } from '../src/dominio/modelosDeContratoPro
 import { AREIA, CLARO, ESCURO } from '../src/tema/tokens';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { ALUNO_FINANCEIRO_ID, estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Contratos organizados (14/12, `docs/planos/contratos-telas-14-12.md`, pedido A): ficha › Contratos (cabeçalho do detalhe,
@@ -75,7 +76,7 @@ test.describe('ficha › Contratos em 1440', () => {
     // Lista: "Contratos · 2" e o "Gerar contrato" na mesma linha.
     const titulo = page.getByRole('heading', { name: 'Contratos · 2' });
     const gerar = page.getByRole('button', { name: 'Gerar contrato' });
-    const [t, g] = [await titulo.boundingBox(), await gerar.boundingBox()];
+    const [t, g] = [await caixaParada(titulo), await caixaParada(gerar)];
     expect(Math.abs((t!.y + t!.height / 2) - (g!.y + g!.height / 2))).toBeLessThan(12);
 
     const tempo = detalhe.getByTestId('linha-do-tempo-do-contrato');
@@ -86,7 +87,7 @@ test.describe('ficha › Contratos em 1440', () => {
     const visualizador = detalhe.getByTestId('visualizador-do-contrato');
     await expect(visualizador.getByRole('heading', { name: 'Documento' })).toBeVisible();
     await expect(visualizador.getByText('Contratante:', { exact: false })).toBeVisible();
-    const [v, d] = [await visualizador.boundingBox(), await detalhe.boundingBox()];
+    const [v, d] = [await caixaParada(visualizador), await caixaParada(detalhe)];
     expect(Math.abs(v!.width - d!.width)).toBeLessThanOrEqual(2);
     // Um "Baixar PDF" só (o comprovante do assinado), na barra do visualizador; o ⋯ não o repete.
     await expect(page.getByRole('button', { name: 'Baixar PDF' })).toHaveCount(1);
@@ -169,7 +170,7 @@ test.describe('Contratos enviados em 1440', () => {
     await expect(page.getByRole('radio', { name: 'Assinados, 1' })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Cancelados, 1' })).toBeVisible();
     // A busca na mesma linha do filtro.
-    const [b, f] = [await page.getByLabel('Buscar por aluno ou título').boundingBox(), await page.getByRole('radiogroup', { name: 'Situação' }).boundingBox()];
+    const [b, f] = [await caixaParada(page.getByLabel('Buscar por aluno ou título')), await caixaParada(page.getByRole('radiogroup', { name: 'Situação' }))];
     expect(Math.abs((b!.y + b!.height) - (f!.y + f!.height))).toBeLessThan(16);
 
     // 15/12: "Prazo: dd/mm", vermelho (e com o ícone) se vencido; o leitor de tela ouve "Prazo vencido".
@@ -228,7 +229,7 @@ test.describe('Modelos e regras', () => {
     }
     // Lado a lado e com a mesma altura.
     // A grade nasce em 1 coluna e passa a 3 quando mede a largura: espera assentar antes de comparar.
-    const medir = () => Promise.all(['Recorrente (mensalidade)', 'Em branco', 'Importar'].map((n) => page.getByRole('group', { name: n }).boundingBox()));
+    const medir = () => Promise.all(['Recorrente (mensalidade)', 'Em branco', 'Importar'].map((n) => caixaParada(page.getByRole('group', { name: n }))));
     await expect.poll(async () => new Set((await medir()).map((c) => Math.round(c!.y))).size).toBe(1);
     expect(new Set((await medir()).map((c) => Math.round(c!.height))).size).toBe(1);
 
@@ -254,14 +255,14 @@ test.describe('Modelos e regras', () => {
     await expect(page.getByText('Usado em 3 contratos · Atualizado em 20/11/2026')).toBeVisible();
     await expect(page.getByText('Ainda não usado · Atualizado em 20/11/2026')).toBeVisible();
     await expect(page.getByText('Com tag desconhecida')).toBeVisible();
-    const [m, p] = [await page.getByTestId('coluna-dos-modelos').boundingBox(), await page.getByTestId('coluna-do-prazo').boundingBox()];
+    const [m, p] = [await caixaParada(page.getByTestId('coluna-dos-modelos')), await caixaParada(page.getByTestId('coluna-do-prazo'))];
     expect(Math.abs(m!.height - p!.height)).toBeLessThanOrEqual(4);
 
     await page.getByRole('radio', { name: 'Travar depois de um prazo' }).click();
-    const opcao = await page.getByRole('radio', { name: 'Travar depois de um prazo' }).boundingBox();
+    const opcao = await caixaParada(page.getByRole('radio', { name: 'Travar depois de um prazo' }));
     const campo = page.getByLabel('Dias para assinar');
     await expect(campo).toBeVisible();
-    const c = await campo.boundingBox();
+    const c = await caixaParada(campo);
     expect(c!.y).toBeGreaterThan(opcao!.y);
     expect(c!.y - (opcao!.y + opcao!.height)).toBeLessThan(80);
 

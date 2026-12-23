@@ -61,6 +61,8 @@ async function semRolagemHorizontal(page: Page) {
 
 test('lançamento: o valor ganha a máscara enquanto digita e a lista diz Entrada ou Saída em texto, com o sinal', async ({ page }) => {
   const { pedidos, errosDaPagina } = await abrir(page, estadoFinanceiro(), 'lancamentos');
+  // O "Resultado do mês" chega depois e entra acima do botão: um toque dado antes se perde.
+  await expect(page.getByText('Recebido das cobranças', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Novo lançamento' }).click();
   const folha = page.getByRole('dialog');
   await folha.getByLabel('Descrição').fill('Aluguel da sala');

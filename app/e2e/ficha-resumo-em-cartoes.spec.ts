@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { AlunoDetalhe, Atualizacao, PastaResumo } from '../src/api/tipos';
 import { CLARO, coresDeDestaque } from '../src/tema/tokens';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR as BASE, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * ficha: resumo em cartões (24/11, `docs/planos/ficha-resumo-em-cartoes.md`): no "Próximo passo" da aba Resumo, Atualização,
@@ -86,7 +87,7 @@ for (const largura of [390, 1280]) {
 
     // Mesma grade (pais da célula com o mesmo avô), mesma largura e altura; em 1280, na mesma linha.
     if (largura === 1280) await ladoALado(atualizacao, ultimo);
-    const caixas = await Promise.all([atualizacao, treinos, ultimo].map(async (c) => (await c.boundingBox())!));
+    const caixas = await Promise.all([atualizacao, treinos, ultimo].map(async (c) => (await caixaParada(c))!));
     for (const c of caixas) expect(Math.abs(c.width - caixas[0].width)).toBeLessThanOrEqual(1);
     const mesmaGrade = await page.evaluate(() => {
       const cartoes = ['Atualização', 'Treinos registrados', 'Último registro'].map((r) => document.querySelector(`[aria-label^="${r}: "]`));
@@ -161,7 +162,7 @@ test('atualização que não carregou: o cartão fica neutro, com o motivo, e os
   await expect(ponto(atualizacao)).toHaveCount(0);
   expect(await borda(atualizacao)).toBe(rgb(CLARO.divisor));
   await ladoALado(atualizacao, cartao(page, 'Último registro'));
-  const caixas = await Promise.all([atualizacao, cartao(page, 'Treinos registrados'), cartao(page, 'Último registro')].map(async (c) => (await c.boundingBox())!));
+  const caixas = await Promise.all([atualizacao, cartao(page, 'Treinos registrados'), cartao(page, 'Último registro')].map(async (c) => (await caixaParada(c))!));
   for (const c of caixas) expect(Math.abs(c.height - caixas[0].height)).toBeLessThanOrEqual(1);
 });
 

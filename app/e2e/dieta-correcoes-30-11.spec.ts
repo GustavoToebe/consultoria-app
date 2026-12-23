@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { tocarNaBarra } from './barra-do-editor-apoio';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Correções da tela de Dieta (30/11, à tarde) e a observação por alimento:
@@ -82,7 +83,7 @@ async function abrir(page: Page, escuro: boolean, detalhe: PlanoDetalhe<Conteudo
 }
 
 const caixa = async (l: Locator) => {
-  const c = await l.boundingBox();
+  const c = await caixaParada(l);
   if (!c) throw new Error('sem caixa');
   return { ...c, direita: c.x + c.width, base: c.y + c.height };
 };

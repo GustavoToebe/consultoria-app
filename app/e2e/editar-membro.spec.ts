@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { MembroEquipe, PerfilEquipe } from '../src/api/equipeTipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Modal "Editar membro" (14/12, `docs/planos/editar-membro-14-12.md`): perfis em cartões gerados da lista real (com um
@@ -244,7 +245,7 @@ for (const tema of ['CLARO', 'ESCURO', 'AREIA'] as const) {
     const rolagens = () => folha.evaluate((d) => [...d.querySelectorAll('*')]
       .filter((e) => getComputedStyle(e).overflowY !== 'visible' && e.scrollHeight > e.clientHeight + 1).length);
     const rodapeAVista = async () => {
-      const salvar = (await folha.getByRole('button', { name: 'Salvar membro' }).boundingBox())!;
+      const salvar = (await caixaParada(folha.getByRole('button', { name: 'Salvar membro' })))!;
       expect(salvar.y + salvar.height).toBeLessThanOrEqual(768);
     };
     expect(await rolagens()).toBe(0);
@@ -254,13 +255,13 @@ for (const tema of ['CLARO', 'ESCURO', 'AREIA'] as const) {
     await folha.getByRole('textbox', { name: 'Limite de alunos (opcional)' }).fill('10');
     await expect(folha.getByText('Ele já tem 12 alunos; com o limite 10, não recebe novos até baixar para menos de 10.')).toBeVisible();
     await rodapeAVista();
-    const alturas = await Promise.all((await folha.getByTestId('cartao-do-perfil').all()).map(async (c) => (await c.boundingBox())!.height));
+    const alturas = await Promise.all((await folha.getByTestId('cartao-do-perfil').all()).map(async (c) => (await caixaParada(c))!.height));
     expect(alturas).toHaveLength(5);
     for (const h of alturas) expect(Math.abs(h - alturas[0])).toBeLessThan(1);
     // Administrador: o nome e "Acesso total" no meio do cartão, sem sobra só embaixo.
     const admin = folha.getByTestId('cartao-do-perfil').filter({ hasText: 'Administrador' });
-    const [cartao, texto] = [(await admin.boundingBox())!, (await admin.getByText('Acesso total').boundingBox())!];
-    const nome = (await admin.getByText('Administrador', { exact: true }).boundingBox())!;
+    const [cartao, texto] = [(await caixaParada(admin))!, (await caixaParada(admin.getByText('Acesso total')))!];
+    const nome = (await caixaParada(admin.getByText('Administrador', { exact: true })))!;
     const [cima, baixo] = [nome.y - cartao.y, cartao.y + cartao.height - (texto.y + texto.height)];
     expect(Math.abs(cima - baixo)).toBeLessThan(3);
     expect(errosDaPagina).toEqual([]);

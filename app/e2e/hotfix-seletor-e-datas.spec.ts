@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { AVISO_PRIMEIRA_VEZ_EM_PLACAS } from '../src/dominio/cargaEmPlacas';
 import { capturar, diaComExercicio, EXERCICIO_LEG, LEG, LISTA_DO_DIA, prepararAluno, semRolagemHorizontal, serieFeita } from './placasDoAluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Hotfix de 02/12 (visto no celular), refeito na sanfona de 15/12: o seletor "kg | Placas" é um segmento compacto na faixa do
@@ -20,7 +21,7 @@ const modo = (page: Page) => page.getByRole('radiogroup', { name: 'Registrar a c
 const tituloDasSeries = (page: Page) => page.getByRole('heading', { name: /^Séries \d+ de \d+ feitas/ });
 const primeiraSerie = (page: Page) => page.locator('[data-testid^="serie-"]:not([data-testid$="-faixa"])').first();
 const caixa = async (l: Locator) => {
-  const c = await l.boundingBox();
+  const c = await caixaParada(l);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 };

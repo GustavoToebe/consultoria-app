@@ -4,6 +4,7 @@ import type { RegistroEnvio, RegistroSessaoConcluidaEnvio, SessoesConcluidasResp
 import { ALVO_TOQUE } from '../src/tema/tokens';
 import { dietaFalsa, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Treino em andamento no Início do aluno (item 4 do `docs/planos/treino-do-aluno-lacunas-cbum.md`): série marcada hoje e
@@ -90,7 +91,7 @@ for (const largura of [390, 1280]) {
       // Plano de um treino só, começado: "1 de 1 treino" sem comemorar ao lado de "1 de 6 séries feitas".
       await expect(page.getByText('1 de 1 treino', { exact: true })).toBeVisible();
       await expect(semanaCompleta(page)).toHaveCount(0);
-      const botao = await continuar(page).boundingBox();
+      const botao = await caixaParada(continuar(page));
       expect(botao!.width).toBeGreaterThanOrEqual(ALVO_TOQUE);
       expect(botao!.height).toBeGreaterThanOrEqual(ALVO_TOQUE);
       // Em 390 × 844 o botão do Hoje continua na primeira tela.
@@ -148,11 +149,11 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('1 de 6 séries feitas', { exact: true })).toBeVisible();
     await expect(verTreino(page)).toBeVisible();
     await expect(algumContinuar(page)).toHaveCount(1);
-    const botao = await continuar(page, 'Costas e bíceps').boundingBox();
+    const botao = await caixaParada(continuar(page, 'Costas e bíceps'));
     expect(botao!.width).toBeGreaterThanOrEqual(ALVO_TOQUE);
     expect(botao!.height).toBeGreaterThanOrEqual(ALVO_TOQUE);
     // Em 390 × 844 o botão do Hoje continua na primeira tela, mesmo com a faixa acima dele.
-    const hoje = await verTreino(page).boundingBox();
+    const hoje = await caixaParada(verTreino(page));
     expect(hoje!.y + hoje!.height).toBeLessThanOrEqual(844);
     await page.screenshot({ path: captura(`treino-em-andamento-outra-divisao-${largura}.png`) });
     await continuar(page, 'Costas e bíceps').click();
