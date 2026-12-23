@@ -112,7 +112,8 @@ class PlacasDoExercicioIntegrationTest extends AbstractIntegrationTest {
         for (Object peso : List.<Object>of(0.4, 50.5, 5.255)) {
             JsonNode erro = api.put(caminho(), aluno, corpo(true, peso, Instant.now()), 422);
             assertThat(erro.get("fieldErrors").get(0).get("field").asString()).isEqualTo("pesoDaPlacaKg");
-            assertThat(erro.toString()).doesNotContain(peso.toString());
+            // Só o texto do erro: o carimbo de hora da resposta pode conter os mesmos algarismos.
+            assertThat(erro.get("message").asString() + erro.get("fieldErrors")).doesNotContain(peso.toString());
         }
         JsonNode futuro = api.put(caminho(), aluno, corpo(true, null, Instant.now().plus(3, ChronoUnit.DAYS)), 422);
         assertThat(futuro.get("fieldErrors").get(0).get("field").asString()).isEqualTo("alteradoNoAparelhoEm");
