@@ -41,7 +41,7 @@ public class LinkDePagamentoService {
 
     private static final DateTimeFormatter MES = DateTimeFormatter.ofPattern("MM/yyyy");
     private static final int MAXIMO_DO_NOME_DO_PLANO = 100;
-    private static final String CAMINHO_DO_AVISO = "/publico/pagamentos/infinitepay/";
+    static final String CAMINHO_DO_AVISO = "/publico/pagamentos/infinitepay/";
 
     /** O que o passo 1 leu: o link a reaproveitar ou tudo o que o passo 2 precisa, mais o estado para conferir no passo 3. */
     private record Leitura(String urlExistente, long valorCentavos, Instant linkGeradoEm, CredencialDoProvedor credencial,

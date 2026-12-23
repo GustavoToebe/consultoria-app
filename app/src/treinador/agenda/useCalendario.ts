@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { AgendaPessoal, DiaDoResumo, SituacaoCompromisso } from '../../api/agendaTipos';
+import type { AgendaPessoal, Compromisso, DiaDoResumo, OcorrenciaDeEvento, SituacaoCompromisso } from '../../api/agendaTipos';
 import type { AtualizacaoDaLista } from '../../api/tipos';
 import {
   listarAgendasPessoais, listarAtualizacoes, listarCompromissos, listarEventos, painelTreinador, responsaveisEquipe, resumoDaAgenda,
@@ -8,10 +8,10 @@ import {
 import { resumoDeAtrasadas } from '../../dominio/agenda';
 import {
   AGENDA_ATUALIZACOES, AGENDA_COMPROMISSOS, type AgendaDoPainel, agendasDoPainel, agendasOcultasValidas, agendasParaBuscar,
-  atualizacoesSemData, contagemDoAno, contagemPorDia, type ContagemDoDia, itensDoPeriodo, type ItemDoCalendario, janelaDaBusca, janelasVizinhas, mesclarItens,
+  atualizacoesDaBusca, atualizacoesSemData, contagemDoAno, contagemPorDia, type ContagemDoDia, itensDoPeriodo, type ItemDoCalendario, janelaDaBusca, janelasVizinhas, mesclarItens,
   periodoDoCalendario, type PeriodoDoCalendario, type VisaoDoCalendario,
 } from '../../dominio/agendaCalendario';
-import { envelhecerDaSessao, esquecerDaSessao, lerNaVersao, preCarregar, useCarregarDaSessao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
+import { buscarDaSessao, envelhecerDaSessao, esquecerDaSessao, lerNaVersao, preCarregar, useCarregarDaSessao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
 import { useCarregar } from '../../ui/useCarregar';
 
 /** As chaves da Agenda no cache da sessão (só em memória, limpo ao sair da conta). */
@@ -24,6 +24,25 @@ type Consulta = readonly [chave: string, buscar: () => Promise<unknown>];
 /** Os dados da chave pedida agora; os de outra chave (o recorte anterior) não contam. */
 function doRecorte<T>(chave: string | null, carga: { dados: T | undefined; dadosDeOutraChave: boolean }): T | undefined {
   return chave !== null && !carga.dadosDeOutraChave ? carga.dados : undefined;
+}
+
+type FontesDoPeriodo = { compromissos: Compromisso[]; eventos: OcorrenciaDeEvento[]; atualizacoes: AtualizacaoDaLista[] };
+
+/** Um período qualquer das três fontes, com os filtros e as agendas da tela (as páginas da Lista e a busca). */
+export interface ConsultaDeItens {
+  /** O recorte pedido; a resposta de outro nunca aparece como se fosse dele. */
+  recorte: string;
+  /** Sobe a cada mudança gravada: a consulta aberta é refeita sem sumir da tela. */
+  mudancas: number;
+  buscar: () => Promise<FontesDoPeriodo>;
+  juntar: (fontes: FontesDoPeriodo) => ItemDoCalendario[];
+}
+
+export function useItensDaConsulta(consulta: ConsultaDeItens | null) {
+  const { recorte = null, mudancas = 0 } = consulta ?? {};
+  const carga = useCarregar(recorte === null ? null : `${recorte}#${mudancas}`, async () => ({ recorte, fontes: await consulta?.buscar() }));
+  const fontes = carga.dados?.recorte === recorte ? carga.dados?.fontes : undefined;
+  return { itens: fontes && consulta ? consulta.juntar(fontes) : undefined, erro: carga.erro, recarregar: carga.recarregar };
 }
 
 /** Lista vazia estável (a fonte que a pessoa não pode ver ou escondeu), para o `useMemo` não refazer a conta à toa. */
@@ -203,6 +222,26 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const calmo = pronto && !comFalha;
   useEffect(() => { if (calmo) carregarVizinhas(); }, [calmo, chavesVizinhas, carregarVizinhas]);
 
+  // As páginas da Lista vêm das mesmas janelas do mês (já carregadas por trás); a busca vai à API com o texto, sem guardar.
+  const [mudancas, setMudancas] = useState(0);
+  const consultaDeItens = (periodo: PeriodoDoCalendario, busca = ''): ConsultaDeItens | null => {
+    if (!lidas || (permissoes.agenda && !agendasLidas && !agendas.erro)) return null;
+    const j = busca ? periodo : janelaDaBusca('mes', periodo.de);
+    const [c, e, a] = [compromissosDe(j), eventosDe(j), atualizacoesDe(j)];
+    return {
+      recorte: [buscaCompromissos && c[0], buscaEventos && e[0], buscaAtualizacoes && a[0], periodo.de, periodo.ate, busca].join('|'), mudancas,
+      buscar: async () => {
+        const [compromissosDoPeriodo, eventosDoPeriodo, atualizacoesDoPeriodo] = await Promise.all([
+          !buscaCompromissos ? [] : busca ? listarCompromissos({ ...j, responsavel, situacoes: f.situacoes, busca }) : buscarDaSessao(...c),
+          !buscaEventos ? [] : busca ? listarEventos({ ...j, agendas: escolha.ids, busca }) : buscarDaSessao(...e),
+          buscaAtualizacoes ? buscarDaSessao(...a) : [],
+        ]);
+        return { compromissos: compromissosDoPeriodo, eventos: eventosDoPeriodo, atualizacoes: busca ? atualizacoesDaBusca(atualizacoesDoPeriodo, busca) : atualizacoesDoPeriodo };
+      },
+      juntar: (fontes) => itensDoPeriodo(mesclarItens({ ...fontes, agendas: pessoais ?? [], ocultas }), periodo.de, periodo.ate),
+    };
+  };
+
   const { recarregar: recAgendas } = agendas;
   const { recarregar: recCompromissos } = compromissos;
   const { recarregar: recEventos } = eventos;
@@ -214,6 +253,7 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   const recarregarFontes = useCallback((fontes: readonly string[], recarregar: readonly (() => void)[]) => {
     fontes.forEach((fonte) => esquecerDaSessao(`${CACHE}${fonte}:`));
     recarregar.forEach((r) => r());
+    setMudancas((n) => n + 1);
     carregarVizinhas();
   }, [carregarVizinhas]);
   const recarregarCompromissos = useCallback(() => recarregarFontes(['c', 'r'], [recCompromissos, recResumo]), [recarregarFontes, recCompromissos, recResumo]);
@@ -225,6 +265,9 @@ export function useCalendario(permissoes: PermissoesDoCalendario, f: FiltrosDoCa
   return {
     de, ate, responsavel, pronto,
     itens: itensMostrados,
+    /** Os itens da janela inteira (a grade do mês), para achar o próximo horário livre. */
+    daJanela: daJanela ?? NADA,
+    consultaDeItens,
     /** Os dias com algo marcado, para os pontinhos do mini calendário. */
     diasComItem,
     /** Ano: as falhas dos itens do dia tocado (`diaDoAno`). */

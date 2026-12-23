@@ -77,10 +77,10 @@ describe('mapeamento para a API', () => {
   });
 });
 
-describe('escopo da edição: Só este / Este e os seguintes / Todos', () => {
+describe('escopo da edição: Só este / Este e os próximos / Todos', () => {
   it('só numa série; rótulos curtos', () => {
     expect(escoposDaEdicao(false)).toEqual([]);
-    expect(escoposDaEdicao(true).map((e) => ROTULOS_DO_ESCOPO[e])).toEqual(['Só este', 'Este e os seguintes', 'Todos']);
+    expect(escoposDaEdicao(true).map((e) => ROTULOS_DO_ESCOPO[e])).toEqual(['Só este', 'Este e os próximos', 'Todos']);
   });
   it('a data só muda em "Só este"; a agenda só em "Todos"; repetição e notificações não mudam em "Só este"', () => {
     expect(travasDoEscopo(null)).toEqual({ data: null, agenda: null, repeticao: null, notificacoes: null });

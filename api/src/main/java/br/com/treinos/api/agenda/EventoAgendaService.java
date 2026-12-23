@@ -99,16 +99,19 @@ public class EventoAgendaService {
     /**
      * As ocorrências dos eventos do dono que tocam os dias [{@code de}, {@code ate}] de Brasília (padrão: hoje e os 6
      * seguintes), já expandidas e com as exceções aplicadas, filtradas por {@code agendas} (ids de outro dono são
-     * ignorados em silêncio). Mais de {@value #JANELA_MAXIMA_DIAS} dias, ou {@code ate} antes de {@code de}: 400
+     * ignorados em silêncio) e por {@code busca} no título ou no local. Mais de {@value #JANELA_MAXIMA_DIAS} dias (366 com busca), ou {@code ate} antes de {@code de}: 400
      * {@code PERIODO_INVALIDO}.
      */
     @Transactional(readOnly = true)
-    public List<OcorrenciaDeEvento> listar(UUID dono, LocalDate de, LocalDate ate, Collection<UUID> agendasPedidas) {
+    public List<OcorrenciaDeEvento> listar(UUID dono, LocalDate de, LocalDate ate, Collection<UUID> agendasPedidas, String busca) {
         LocalDate inicio = de == null ? LocalDate.now(Fuso.BRASILIA) : de;
         LocalDate fim = ate == null ? inicio.plusDays(6) : ate;
-        exigirPeriodo(inicio, fim, JANELA_MAXIMA_DIAS);
+        String texto = Buscas.semAcento(busca);
+        exigirPeriodo(inicio, fim, texto.isEmpty() ? JANELA_MAXIMA_DIAS : AgendaService.JANELA_DA_BUSCA_DIAS);
         List<Efetiva> lista = efetivas(dono, inicio, fim, agendasPedidas);
-        return lista.stream().sorted(PELO_HORARIO).map(EventoAgendaService::ocorrencia).toList();
+        return lista.stream().filter(f -> texto.isEmpty() || Buscas.semAcento(f.titulo()).contains(texto)
+                        || Buscas.semAcento(f.local()).contains(texto))
+                .sorted(PELO_HORARIO).map(EventoAgendaService::ocorrencia).toList();
     }
 
     /**
@@ -250,7 +253,7 @@ public class EventoAgendaService {
                     // O lembrete é do evento, não da exceção: só a lista que já está gravada (a ordem não importa) passa.
                     if (c.lembretes() != null && !Set.copyOf(c.lembretes()).equals(Set.copyOf(e.getLembretesMinutos()))) {
                         throw new BadRequestException(
-                                "Os lembretes valem para a série inteira: escolha 'Este e os seguintes' ou 'Todos'.",
+                                "Os lembretes valem para a série inteira: escolha 'Este e os próximos' ou 'Todos'.",
                                 "LEMBRETES_SO_NA_SERIE");
                     }
                     RecorrenciaDeEvento.validar(c.data(), Regra.NENHUMA);

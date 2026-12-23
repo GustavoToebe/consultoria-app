@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ConferenciaDePagamento;
 import br.com.treinos.api.pagamentos.PagamentosDtos.Conferencias;
+import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.stereotype.Service;
@@ -31,11 +32,16 @@ public class ConferenciaService {
         this.auditoria = auditoria;
     }
 
-    /** Só os avisos CONFERIR da consultoria atual. O nome do aluno é de quem tem {@code ALUNO_LER} (a rota exige). */
+    /**
+     * Só os avisos CONFERIR da consultoria atual. O nome do aluno é de quem tem {@code ALUNO_LER} (a rota exige); o do interessado
+     * que pagou o link antes do aceite, de quem tem {@code INSCRICAO_LER}.
+     */
     @Transactional(readOnly = true)
     public Conferencias listar() {
+        boolean verInteressado = AcessoAtual.pode("INSCRICAO_LER");
         return new Conferencias(avisos.conferencias(consultoria(), MAXIMO_DA_LISTA).stream()
-                .map(c -> new ConferenciaDePagamento(c.id(), c.alunoId(), c.alunoNome(), c.cobrancaId(), c.competencia(),
+                .map(c -> new ConferenciaDePagamento(c.id(), c.alunoId(),
+                        c.alunoNome() == null && verInteressado ? c.interessadoNome() : c.alunoNome(), c.cobrancaId(), c.competencia(),
                         c.valorCobrancaCentavos(), c.valorPagoCentavos(), c.motivo(), c.recebidoEm(), c.provedor(), c.idExterno()))
                 .toList());
     }

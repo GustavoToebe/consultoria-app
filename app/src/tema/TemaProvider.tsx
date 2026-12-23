@@ -227,6 +227,14 @@ export function PapelClaro({ children }: { children: ReactNode }) {
   return <Contexto.Provider value={papel}>{children}</Contexto.Provider>;
 }
 
+/** Pinta o que está dentro com outra cor de ação (`null` = a da pessoa): a prévia enquanto se escolhe a "Personalizada". */
+export function ComCorDeAcao({ hex, children }: { hex: string | null; children: ReactNode }) {
+  const valor = useTema();
+  const { cores, variante, marca } = valor;
+  const comACor = hex ? { ...valor, cores: { ...cores, ...coresDaAcao('INDIGO', cores, variante, marca, hex) } } : valor;
+  return <Contexto.Provider value={comACor}>{children}</Contexto.Provider>;
+}
+
 export function useTema(): ValorTema {
   const valor = useContext(Contexto);
   if (!valor) {

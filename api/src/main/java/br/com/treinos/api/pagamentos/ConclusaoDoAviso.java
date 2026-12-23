@@ -76,9 +76,11 @@ class ConclusaoDoAviso {
     private final Travas travas;
     private final BaixaDeCobranca baixa;
     private final Auditoria auditoria;
+    private final ConclusaoDoPreAceite preAceite;
 
     ConclusaoDoAviso(AvisoDePagamentoRepositorio avisos, CredencialPagamentoRepository credenciais, CifraDePagamento cifra,
-                     CobrancaAlunoRepository cobrancas, Travas travas, BaixaDeCobranca baixa, Auditoria auditoria) {
+                     CobrancaAlunoRepository cobrancas, Travas travas, BaixaDeCobranca baixa, Auditoria auditoria,
+                     ConclusaoDoPreAceite preAceite) {
         this.avisos = avisos;
         this.credenciais = credenciais;
         this.cifra = cifra;
@@ -86,12 +88,14 @@ class ConclusaoDoAviso {
         this.travas = travas;
         this.baixa = baixa;
         this.auditoria = auditoria;
+        this.preAceite = preAceite;
     }
 
     /** Passo 1 (transação curta, só leitura). A chave é decifrada só em memória, para a chamada. */
     @Transactional(readOnly = true)
     Preparo preparar(Reservado aviso) {
-        String slug = cobrancaId(aviso).flatMap(cobrancas::findById).map(CobrancaAluno::getLinkSlug).orElse(null);
+        String slug = referencia(aviso).flatMap(id -> cobrancas.findById(id).map(CobrancaAluno::getLinkSlug)
+                .or(() -> preAceite.slugDe(id))).orElse(null);
         CredencialPagamento credencial = credenciais.findByProvedor(PROVEDOR).orElse(null);
         if (credencial == null) {
             return new Preparo(null, slug);
@@ -147,7 +151,7 @@ class ConclusaoDoAviso {
         boolean veioPaga = consulta != null && consulta.situacao() == SituacaoNormalizada.PAGA;
         avisos.encerrar(aviso.consultoriaId(), aviso.id(), "CONFERIR", AvisoDePagamentoRepositorio.ESTORNO_INFORMADO,
                 veioPaga ? positivoOuNulo(consulta.valorCentavos()) : null,
-                cobrancaId(aviso).filter(this::existe).orElse(null),
+                cobrancaId(aviso).orElse(null),
                 veioPaga ? DadosDoPagamento.de(consulta) : DadosDoPagamento.NENHUM);
         auditoria.registrarDoSistema(aviso.consultoriaId(), "PAGAMENTO_PARA_CONFERIR", "AVISO_DE_PAGAMENTO", aviso.id(),
                 RESUMO_ESTORNO_INFORMADO);
@@ -158,7 +162,7 @@ class ConclusaoDoAviso {
     /** Espera 60 s × 2^tentativas (no máximo 1 h); na 12ª falha, ou sem credencial, vai para a conferência. */
     private void falhou(Reservado aviso, Travado atual, boolean semCredencial) {
         if (semCredencial || atual.tentativas() + 1 >= MAXIMO_DE_FALHAS) {
-            paraConferir(aviso, "CONSULTA_FALHOU", cobrancaId(aviso).filter(this::existe).orElse(null), null,
+            paraConferir(aviso, "CONSULTA_FALHOU", cobrancaId(aviso).orElse(null), null,
                     DadosDoPagamento.NENHUM);
             return;
         }
@@ -171,9 +175,9 @@ class ConclusaoDoAviso {
     private void paga(Reservado aviso, ConsultaDeCobranca consulta) {
         Long amount = positivoOuNulo(consulta.valorCentavos());
         DadosDoPagamento dados = DadosDoPagamento.de(consulta);
-        UUID cobrancaId = cobrancaId(aviso).filter(this::existe).orElse(null);
+        UUID cobrancaId = cobrancaId(aviso).orElse(null);
         if (cobrancaId == null) {
-            paraConferir(aviso, "COBRANCA_NAO_ENCONTRADA", null, amount, dados);
+            pagaAntesDoAceite(aviso, consulta, amount, dados);
             return;
         }
         CobrancaAluno cobranca = travas.daCobrancaDoProvedor(cobrancaId).cobranca();
@@ -190,6 +194,18 @@ class ConclusaoDoAviso {
             case CANCELADA, RENEGOCIADA -> paraConferir(aviso, "COBRANCA_CANCELADA", cobrancaId, amount, dados);
             case ESTORNADA, CONTESTADA -> paraConferir(aviso, "COBRANCA_JA_PAGA", cobrancaId, amount, dados);
             case ABERTA -> aplicar(aviso, consulta, cobranca, amount, dados);
+        }
+    }
+
+    /** Sem cobrança de aluno: o link pré-aceite de um interessado (mesmas conferências) ou uma referência que não é nossa. */
+    private void pagaAntesDoAceite(Reservado aviso, ConsultaDeCobranca consulta, Long amount, DadosDoPagamento dados) {
+        var desfecho = referencia(aviso).flatMap(id -> preAceite.pagar(id, new ConclusaoDoPreAceite.Pagamento(PROVEDOR,
+                aviso.transacao(), aviso.slug(), amount, consulta.forma(), LocalDate.now(Fuso.BRASILIA), null)))
+                .orElse(ConclusaoDoPreAceite.Desfecho.conferir("COBRANCA_NAO_ENCONTRADA"));
+        if (desfecho.motivo() == null) {
+            avisos.encerrar(aviso.consultoriaId(), aviso.id(), "APLICADO", null, amount, desfecho.cobrancaId(), dados);
+        } else {
+            paraConferir(aviso, desfecho.motivo(), desfecho.cobrancaId(), amount, dados);
         }
     }
 
@@ -231,7 +247,7 @@ class ConclusaoDoAviso {
      * avisa de novo e o aviso é rearmado).
      */
     private void naoPaga(Reservado aviso, Travado atual) {
-        Optional<UUID> cobrancaId = cobrancaId(aviso).filter(this::existe);
+        Optional<UUID> cobrancaId = cobrancaId(aviso);
         if (cobrancaId.isPresent()) {
             CobrancaAluno cobranca = travas.daCobrancaDoProvedor(cobrancaId.get()).cobranca();
             if (foiPelaMesmaTransacao(cobranca, aviso) && cobranca.getSituacao() == CobrancaAluno.Situacao.PAGA) {
@@ -240,6 +256,15 @@ class ConclusaoDoAviso {
                         RESUMO_ESTORNO_INFORMADO);
                 return;
             }
+        }
+        var antesDoAceite = cobrancaId.isPresent() ? Optional.<CobrancaPreAceite>empty()
+                : referencia(aviso).flatMap(id -> preAceite.pagaPor(id, aviso.transacao()));
+        if (antesDoAceite.isPresent()) {
+            avisos.conferirEstorno(aviso.consultoriaId(), aviso.id(), antesDoAceite.get().getCobrancaAlunoId(),
+                    antesDoAceite.get().getValorCentavos());
+            auditoria.registrarDoSistema(aviso.consultoriaId(), "PAGAMENTO_PARA_CONFERIR", "AVISO_DE_PAGAMENTO", aviso.id(),
+                    RESUMO_ESTORNO_INFORMADO);
+            return;
         }
         if (atual.tentativas() >= ESPERA_SE_NAO_PAGO.length) {
             avisos.encerrar(aviso.consultoriaId(), aviso.id(), "IGNORADO", null, null, null, DadosDoPagamento.NENHUM);
@@ -266,8 +291,13 @@ class ConclusaoDoAviso {
         return cobrancas.referenciasDe(cobrancaId).isPresent();
     }
 
-    /** O {@code order_nsu} do aviso é o id da cobrança; o que não é UUID não é cobrança nossa. */
-    private static Optional<UUID> cobrancaId(Reservado aviso) {
+    /** A cobrança do aluno a que o aviso se refere: a da referência ou, no link pré-aceite já aceito, a que nasceu dele. */
+    private Optional<UUID> cobrancaId(Reservado aviso) {
+        return referencia(aviso).flatMap(id -> existe(id) ? Optional.of(id) : preAceite.cobrancaDoAluno(id));
+    }
+
+    /** O {@code order_nsu} do aviso é o id da cobrança (do aluno ou pré-aceite); o que não é UUID não é cobrança nossa. */
+    private static Optional<UUID> referencia(Reservado aviso) {
         try {
             return Optional.of(UUID.fromString(aviso.referencia()));
         } catch (IllegalArgumentException e) {

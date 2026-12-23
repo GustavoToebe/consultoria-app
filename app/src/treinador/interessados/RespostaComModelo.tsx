@@ -33,7 +33,7 @@ import { useCarregar } from '../../ui/useCarregar';
 /**
  * "Responder com modelo": escolhe um layout ativo de `INTERESSADO` (`WHATSAPP`), troca as tags
  * (`#PESSOA.PRIMEIRO_NOME#`, `#PESSOA.NOME#`, `#CONSULTORIA.NOME#`, `#PROPOSTA.PLANO#`, `#PROPOSTA.VALOR#`)
- * e as variáveis `{primeiro_nome}`, `{consultoria}`, `{plano}` e `{valor}` (`valoresDaMensagem`).
+ * e as variáveis `{primeiro_nome}`, `{consultoria}`, `{plano}`, `{valor}` e `{link_pagamento}` (`valoresDaMensagem`).
  */
 export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoRegistrar }: {
   visivel: boolean;
@@ -144,7 +144,7 @@ export function RespostaComModelo({ visivel, dados, consultoria, aoFechar, aoReg
           erro={faltando.length ? `Preencha: ${faltando.join(', ')}` : null} />
         <Texto variante="pequeno">
           Tags usadas automaticamente: #PESSOA.PRIMEIRO_NOME#, #PESSOA.NOME#, #CONSULTORIA.NOME#, #PROPOSTA.PLANO# e #PROPOSTA.VALOR#.
-          Também valem {VARIAVEIS_DA_MENSAGEM.map((v) => v.chave).join(', ')}.
+          Também valem {VARIAVEIS_DA_MENSAGEM.map((v) => v.chave).join(', ')}. O {'{link_pagamento}'} só é preenchido com um link em aberto.
           O app não envia nada: você copia ou abre o WhatsApp e manda.
         </Texto>
         {pode('LAYOUT_LER') ? (

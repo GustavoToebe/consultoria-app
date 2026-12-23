@@ -138,6 +138,12 @@ describe('frase do ciclo no guia', () => {
     expect(sem.endsWith('Aplicar pede a permissão de alterar o aluno.')).toBe(true);
   });
 
+  it('o guia do aluno fala do lembrete diário, e a tela tira a frase com o ciclo desligado', () => {
+    const avisos = GUIAS.aluno.secoes.flatMap((s) => s.itens).find((i) => i.titulo === 'Avisos no celular');
+    expect(avisos?.texto).toContain('Lembrete diário de registro');
+    expect(textoDoItem(avisos?.texto ?? '', false)).not.toMatch(/ciclo|registr/i);
+  });
+
   it('texto sem a frase não muda', () => {
     expect(textoDoItem('Outro texto.', false)).toBe('Outro texto.');
   });

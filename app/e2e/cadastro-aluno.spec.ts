@@ -334,6 +334,37 @@ test('folha da anamnese: endereço diferente do cadastro fica para revisar e apl
   expect(errosDaPagina).toEqual([]);
 });
 
+test('aplicar o peso da anamnese num dia que o aluno já informou: mostra a mensagem e a alteração continua pendente', async ({ page }) => {
+  const alteracao = {
+    id: 'l0000000-0000-4000-8000-000000000002', destino: 'PESO' as const, perguntaId: 'peso', valor: { pesoKg: 81, data: '2026-10-19' },
+    valorAtual: { pesoKg: 82.4, data: '2026-10-19' }, situacao: 'PENDENTE' as const, automatica: false, criadaEm: '2026-10-19T12:00:00Z', resolvidaEm: null, resolvidaPorNome: null,
+  };
+  const enviada: AnamneseDetalhe = {
+    ...PENDENTE, nomeAluno: ALUNO.nome, situacao: 'ENVIADA', questionarioNome: 'Anamnese inicial', atribuidaPorNome: TREINADOR.nome,
+    respostas: {}, enviadaEm: '2026-10-19T12:00:00Z', versao: 2, alteracoes: [alteracao],
+  };
+  const resumo: AnamneseResumo = {
+    id: ANAMNESE_ID, situacao: 'ENVIADA', questionarioNome: 'Anamnese inicial', questionarioVersaoNumero: 1, atribuidaEm: enviada.atribuidaEm,
+    enviadaEm: enviada.enviadaEm, revisadaEm: null, dispensadaEm: null, dispensaMotivo: null, alteracoesParaRevisar: 1, versao: 2,
+  };
+  const { errosDaPagina } = await simularApi(page, {
+    ...(await sessao(page, TREINADOR)),
+    ...ROTAS_DA_FICHA,
+    [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
+    [`GET /alunos/${ALUNO_ID}/anamneses`]: { corpo: [resumo] },
+    [`GET /anamneses/${ANAMNESE_ID}`]: { corpo: enviada },
+    [`POST /anamneses/${ANAMNESE_ID}/alteracoes/${alteracao.id}/aplicar`]: erroApi(409, 'O aluno informou o peso deste dia.', 'PESO_DO_ALUNO'),
+  });
+  await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
+  await page.getByText('Anamnese inicial').first().click();
+  const aplicar = page.getByRole('dialog').getByRole('button', { name: 'Aplicar ao cadastro' });
+  await aplicar.click();
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+  await expect(page.getByText('O aluno informou o peso deste dia.')).toBeVisible();
+  await expect(aplicar).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
 // Dados no cartão de cima (com o resumo), antes das pastas; "Editar dados" abre o formulário ali mesmo.
 const SECOES_DO_ALUNO = ['Identificação', 'Contato e endereço', 'Configuração do acompanhamento', 'Objetivo e observações'];
 for (const { largura, altura } of [{ largura: 1280, altura: 900 }, { largura: 390, altura: 844 }]) {

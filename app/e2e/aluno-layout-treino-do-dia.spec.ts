@@ -174,8 +174,11 @@ test('1920 × 720 sem internet, com o selo "aguardando envio" na tela: o resumo 
   await page.goto(HOJE);
   await expect(daLista(page)).toHaveCount(5);
   // Quando a fila carrega, o selo troca de estado: por um instante o que sai (esmaecendo) e o que entra coexistem.
-  await expect(page.getByText(/aguardando envio|salvos? no aparelho/)).toHaveCount(1);
-  await expect(page.getByText(/aguardando envio|salvos? no aparelho/)).toBeVisible();
+  // As duas juntas e repetidas: a troca pode começar entre uma e outra.
+  await expect(async () => {
+    await expect(page.getByText(/aguardando envio|salvos? no aparelho/)).toHaveCount(1, { timeout: 0 });
+    await expect(page.getByText(/aguardando envio|salvos? no aparelho/)).toBeVisible({ timeout: 0 });
+  }).toPass({ timeout: 10_000 });
   await page.mouse.move(1000, 400);
   await page.mouse.wheel(0, 3000);
   await expect(page.getByRole('button', { name: 'Concluir treino' }).last()).toBeInViewport();

@@ -142,6 +142,42 @@ for (const tema of TEMAS) {
   }
 }
 
+// Assinatura em atraso: a mesma tela, com o texto do pagamento; só as rotas de pagar (sem planos nem CEP).
+for (const largura of LARGURAS) {
+  test(`atraso ${largura}px: o Administrador chega às faturas para pagar`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const base = await sessao(page, TREINADOR, { ...ADMINISTRADOR, bloqueio: { motivo: 'ATRASO_PAGAMENTO', testeJaUsado: false } });
+    const conta = contaEmTeste([{ id: COBRANCA_ID, competenciaInicio: '2026-12-01', competenciaFim: '2026-12-31', vencimento: '2026-12-10', valor: 149.9,
+      situacao: 'ABERTA', vencida: true, pagoEm: null }]);
+    conta.contratacao = { ...conta.contratacao, planoNome: 'Profissional', valor: 149.9, diaVencimento: 10, vigenteAte: null, situacaoComercial: 'BLOQUEADA' };
+    const api = await simularApi(page, {
+      ...base,
+      'GET /minha-conta': { corpo: conta },
+      'GET /minha-conta/consumo': erroApi(404, 'Sem consumo.', 'CONTA_NAO_ENCONTRADA'),
+    });
+    await page.goto('/treinador/alunos');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Pagamento em atraso' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Alunos' })).toHaveCount(0);
+    await semRolagemHorizontal(page);
+    await page.screenshot({ path: `${PASTA}/atraso-bloqueio-${largura}.png`, fullPage: true });
+
+    await page.getByRole('button', { name: 'Ver faturas' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Assinatura e faturas' })).toBeVisible();
+    await expect(page.getByRole('button', { name: ONLINE ? 'Pagar' : 'Pagar pelo WhatsApp' })).toBeVisible();
+    await expect(page.getByText('Teste encerrado')).toHaveCount(0);
+    await semRolagemHorizontal(page);
+    await page.screenshot({ path: `${PASTA}/atraso-faturas-${largura}.png`, fullPage: true });
+
+    await page.getByRole('button', { name: 'Voltar' }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Pagamento em atraso' })).toBeVisible();
+    expect(api.pedidos.map((p) => p.caminho).filter((c) => !LIBERADAS.test(c) || c === '/minha-conta/planos')).toEqual([]);
+    expect(api.naoTratadas).toEqual([]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
 for (const largura of LARGURAS) {
   test(`(c) ${largura}px: assinar, pagar pelo Pix no app e o acesso volta`, async ({ page }) => {
     test.skip(!ONLINE);

@@ -34,14 +34,17 @@ public final class AgendaDtos {
      * {@code observacao} só é gravada por quem tem {@code ALUNO_SENSIVEL_ALTERAR}; sem ela é ignorada (a gravada fica).
      * {@code lembretesMinutos}: antecedências dos lembretes em minutos (0 a 5, de 1 a 40320, sem repetir; vazia = sem
      * lembrete; validada no serviço, 422 {@code COMPROMISSO_INVALIDO}); ausente (nula) vale 30 ao marcar e mantém a lista
-     * gravada ao remarcar.
+     * gravada ao remarcar. {@code tipo} ausente: {@code OUTRO} ao marcar e o gravado ao remarcar. {@code avisarAluno} falso
+     * (só no PUT) remarca sem avisar quem continua no compromisso; entrar e sair sempre avisam. {@code aceitarConflito}
+     * verdadeiro grava mesmo com o responsável ocupado: a tela já avisou (sem ele, 409 {@code HORARIO_OCUPADO}).
      */
     public record CompromissoRequest(@NotNull @Size(min = 1, max = ALUNOS_MAXIMO) List<@NotNull UUID> alunoIds,
                                      @NotNull UUID responsavelId, @NotNull LocalDate data, @NotNull LocalTime hora,
                                      @NotNull @Min(DURACAO_MINIMA) @Max(DURACAO_MAXIMA) Integer duracaoMinutos,
                                      @Size(max = LOCAL_MAXIMO) String local,
                                      @Size(max = OBSERVACAO_MAXIMA) String observacao, Long versao,
-                                     @Valid Repeticao repeticao, List<Integer> lembretesMinutos) { }
+                                     @Valid Repeticao repeticao, List<Integer> lembretesMinutos, TipoDeCompromisso tipo,
+                                     Boolean avisarAluno, Boolean aceitarConflito) { }
 
     /** Máximo de ocorrências de uma série (D17); a primeira conta. */
     public static final int OCORRENCIAS_MAXIMO = 52;
@@ -78,7 +81,7 @@ public final class AgendaDtos {
                                       LocalDate data, String hora, String horaFim, int duracaoMinutos, String local,
                                       String observacao, boolean cancelado, List<Participante> participantes,
                                       long versao, UUID serieId, Integer ocorrenciaDaSerie, Integer totalDaSerie,
-                                      List<Integer> lembretesMinutos) { }
+                                      List<Integer> lembretesMinutos, TipoDeCompromisso tipo) { }
 
     /**
      * Um fato do histórico do compromisso (V200), só para a equipe que já o vê: {@code porNome} é o membro que fez (nulo se
@@ -109,7 +112,7 @@ public final class AgendaDtos {
      */
     public record CompromissoExportado(UUID id, Instant inicio, LocalDate data, String hora, int duracaoMinutos,
                                        String local, String observacao, SituacaoCompromisso situacao,
-                                       String responsavelNome, Instant criadoEm) { }
+                                       String responsavelNome, Instant criadoEm, TipoDeCompromisso tipo) { }
 
     /**
      * Um aviso de compromisso para o aluno (D12): só o que o app precisa para montar o texto (tipo, quando e com quem). O

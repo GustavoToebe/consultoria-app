@@ -8,6 +8,7 @@ import type {
   DuplicidadeInscricao,
   Encerramento,
   EtapaAberta,
+  CobrancaOnline,
   EventoInscricao,
   FiltroInscricoes,
   IndicadoresInscricoes,
@@ -66,6 +67,7 @@ const PAGAMENTOS: Record<PagamentoInscricao, { texto: string; tipo: TipoDeSelo }
   NAO_CONTROLADO: { texto: 'Não controlado', tipo: 'neutro' },
   AGUARDANDO: { texto: 'Aguardando', tipo: 'atencao' },
   CONFIRMADO_MANUAL: { texto: 'Confirmado (manual)', tipo: 'sucesso' },
+  PAGO_ONLINE: { texto: 'Pago online', tipo: 'sucesso' },
 };
 
 /**
@@ -92,6 +94,7 @@ export const FILTROS_INSCRICOES: { valor: FiltroInscricoes; rotulo: string }[] =
   { valor: 'TODAS', rotulo: 'Todas' },
 ];
 
+/** O registro manual da equipe: `PAGO_ONLINE` não é opção (só o provedor confirma). */
 export const OPCOES_PAGAMENTO: { valor: PagamentoInscricao; rotulo: string }[] = [
   { valor: 'NAO_CONTROLADO', rotulo: 'Não controlado' },
   { valor: 'AGUARDANDO', rotulo: 'Aguardando' },
@@ -115,6 +118,9 @@ export function situacoesDoAndamento(atual: SituacaoInscricao): { valor: Situaca
   return ETAPAS_ABERTAS.map((valor) => ({ valor, rotulo: SITUACOES[valor].texto }));
 }
 
+/** O dinheiro já entrou, confirmado à mão ou pelo link. */
+export const foiPago = (p: PagamentoInscricao) => p === 'CONFIRMADO_MANUAL' || p === 'PAGO_ONLINE';
+
 /** Aceitar e encerrar só de uma etapa aberta; de encerrada, primeiro "Reabrir". */
 const HORA_MS = 3_600_000;
 
@@ -131,12 +137,12 @@ export function seloEsfriando(i: { situacao: SituacaoInscricao; ultimaAtividadeE
 }
 
 export const podeAceitar = (s: SituacaoInscricao) => estaAberta(s);
-/** Aceite pago exige etapa aberta e pagamento confirmado manualmente. */
+/** Aceite pago exige etapa aberta e pagamento confirmado, à mão ou online. */
 export const podeAceitarPago = (s: SituacaoInscricao, p: PagamentoInscricao) =>
-  estaAberta(s) && p === 'CONFIRMADO_MANUAL';
+  estaAberta(s) && foiPago(p);
 /** Aceite sem cobrança (cortesia): etapa aberta sem pagamento confirmado. */
 export const podeAceitarSemCobranca = (s: SituacaoInscricao, p: PagamentoInscricao) =>
-  estaAberta(s) && p !== 'CONFIRMADO_MANUAL';
+  estaAberta(s) && !foiPago(p);
 export const podeEncerrar = (s: SituacaoInscricao) => estaAberta(s);
 export const podeReabrir = (s: SituacaoInscricao) => estaEncerradaSemAluno(s);
 
@@ -551,19 +557,21 @@ export const VARIAVEIS_DA_MENSAGEM: { chave: string; descricao: string }[] = [
   { chave: '{consultoria}', descricao: 'nome da consultoria' },
   { chave: '{plano}', descricao: 'plano da proposta' },
   { chave: '{valor}', descricao: 'valor da proposta' },
+  { chave: '{link_pagamento}', descricao: 'link de pagamento em aberto' },
 ];
 
 /**
  * O que cada variável vira nesta inscrição. Plano: o da proposta ou, sem ele, o que a pessoa escolheu (ou escreveu em
- * "Outro") na página. Valor: o proposto ou, sem ele, o de referência. Sem dado, `null`: a variável fica no texto como pendente.
+ * "Outro") na página. Valor: o proposto ou, sem ele, o de referência. Link: só enquanto está aberto. Sem dado, `null`: a variável fica no texto como pendente.
  */
-export function valoresDaMensagem(d: { nome: string; proposta: PropostaInscricao; planoComercialNome: string | null; planoOutroTexto?: string | null }, consultoria: string | null) {
+export function valoresDaMensagem(d: { nome: string; proposta: PropostaInscricao; planoComercialNome: string | null; planoOutroTexto?: string | null; cobrancaOnline?: CobrancaOnline | null }, consultoria: string | null) {
   const centavos = d.proposta.valorCentavos ?? d.proposta.valorReferenciaCentavos;
   return {
     primeiroNome: primeiroNome(d.nome),
     consultoria,
     plano: d.proposta.planoNome ?? d.planoComercialNome ?? d.planoOutroTexto ?? null,
     valor: centavos === null ? null : centavosParaTela(centavos),
+    linkPagamento: d.cobrancaOnline?.situacao === 'ABERTA' ? d.cobrancaOnline.urlPagamento : null,
   };
 }
 
@@ -571,12 +579,13 @@ export function valoresDaMensagem(d: { nome: string; proposta: PropostaInscricao
  * Troca as variáveis do modelo. Variável sem valor fica no texto e entra em `faltando` (assim como qualquer `{...}`
  * desconhecido): a mensagem só pode ser copiada ou aberta no WhatsApp sem nada faltando.
  */
-export function mensagemComVariaveis(texto: string, valores: { primeiroNome?: string | null; consultoria?: string | null; plano?: string | null; valor?: string | null }): { texto: string; faltando: string[] } {
+export function mensagemComVariaveis(texto: string, valores: { primeiroNome?: string | null; consultoria?: string | null; plano?: string | null; valor?: string | null; linkPagamento?: string | null }): { texto: string; faltando: string[] } {
   const mapa: Record<string, string | null | undefined> = {
     primeiro_nome: valores.primeiroNome?.trim(),
     consultoria: valores.consultoria?.trim(),
     plano: valores.plano?.trim(),
     valor: valores.valor?.trim(),
+    link_pagamento: valores.linkPagamento?.trim(),
   };
   const trocado = texto.replace(/\{([^{}]*)\}/g, (inteiro, nome: string) => {
     const valor = mapa[nome.trim()];
@@ -642,6 +651,9 @@ export function textoDoEvento(e: Pick<EventoInscricao, 'tipo' | 'de' | 'para' | 
     case 'RELACIONADA': return 'Relacionada a outra inscrição';
     case 'RELACAO_DESFEITA': return 'Relação com outra inscrição desfeita';
     case 'ORIGEM': return `Origem: ${e.de ? rotuloDeCodigo(e.de) : 'Não informada'} → ${e.para ? rotuloDeCodigo(e.para) : 'Não informada'}`;
+    case 'COBRANCA_ONLINE_GERADA': return comDetalhe('Link de pagamento gerado');
+    case 'COBRANCA_ONLINE_CANCELADA': return 'Link de pagamento cancelado';
+    case 'PAGAMENTO_ONLINE_CONFIRMADO': return comDetalhe('Pagamento online confirmado');
     default: return e.detalhe ?? 'Atualização';
   }
 }
@@ -664,11 +676,12 @@ export function historicoDaInscricao(
 }
 
 /**
- * Quem fez, na linha do tempo. A inscrição recebida é o único evento gravado sem autor (veio da página pública); outro
+ * Quem fez, na linha do tempo. Só a inscrição recebida (página pública) e o pagamento online (provedor) nascem sem autor; outro
  * evento sem autor é de um membro que saiu da equipe, e fica "—" (não se inventa a origem).
  */
 export function autorDoHistorico(item: ItemDoHistorico): string {
   if (item.autor) return item.autor;
+  if (item.tipo === 'evento' && item.evento === 'PAGAMENTO_ONLINE_CONFIRMADO') return 'Confirmação automática';
   return item.tipo === 'evento' && item.evento === 'CRIADA' ? 'Página de inscrição' : SEM_DADO;
 }
 
@@ -685,7 +698,7 @@ export function categoriaDoHistorico(item: ItemDoHistorico): CategoriaDoHistoric
   switch (item.evento) {
     case 'CRIADA': return 'inscricao';
     case 'ETAPA': case 'REABERTA': return 'etapa';
-    case 'PAGAMENTO': return 'pagamento';
+    case 'PAGAMENTO': case 'COBRANCA_ONLINE_GERADA': case 'COBRANCA_ONLINE_CANCELADA': case 'PAGAMENTO_ONLINE_CONFIRMADO': return 'pagamento';
     case 'RESPONSAVEL': return 'responsavel';
     case 'ACEITA': return 'aceite';
     case 'ENCERRADA': return 'encerramento';
@@ -693,10 +706,11 @@ export function categoriaDoHistorico(item: ItemDoHistorico): CategoriaDoHistoric
   }
 }
 
-/** Selo de pagamento do cabeçalho do detalhe; "Não controlado" (o padrão) não tem selo. O mapa da lista não muda. */
-export function seloDoPagamentoNoCabecalho(p: PagamentoInscricao): { texto: string; tipo: TipoDeSelo } | null {
+/** Selo de pagamento do cabeçalho do detalhe (com link aberto, diz que a espera é online); "Não controlado" (o padrão) não tem selo. O mapa da lista não muda. */
+export function seloDoPagamentoNoCabecalho(p: PagamentoInscricao, linkAberto = false): { texto: string; tipo: TipoDeSelo } | null {
+  if (p === 'PAGO_ONLINE') return { texto: 'Pago online', tipo: 'sucesso' };
   if (p === 'CONFIRMADO_MANUAL') return { texto: 'Pagamento confirmado · manual', tipo: 'sucesso' };
-  if (p === 'AGUARDANDO') return { texto: 'Pagamento aguardando', tipo: 'atencao' };
+  if (p === 'AGUARDANDO') return { texto: linkAberto ? 'Aguardando pagamento online' : 'Pagamento aguardando', tipo: 'atencao' };
   return null;
 }
 

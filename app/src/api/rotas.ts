@@ -74,6 +74,7 @@ import type {
   EtapaAberta,
   FiltroDaFila,
   IndicadoresInscricoes,
+  GerarCobrancaOnlineRequest,
   InscricaoDetalhe,
   InscricaoPublica,
   InscricaoPublicaRequest,
@@ -250,6 +251,7 @@ import type {
   TipoPlano,
   TipoReceita,
   VersaoDetalhe,
+  PreferenciaDoLembrete,
   PreferenciasDePush,
   ReengajamentoConfiguracao,
   RegrasDeAtencaoResposta,
@@ -1105,6 +1107,13 @@ export const removerPushToken = (token?: string) =>
       ? { metodo: "DELETE", corpo: { token }, semRepetir: true }
       : { metodo: "DELETE", semRepetir: true },
   );
+export const obterPreferenciaDoLembrete = () =>
+  requisicao<PreferenciaDoLembrete>("/aluno/preferencias-de-push");
+export const salvarPreferenciaDoLembrete = (lembreteDiario: boolean) =>
+  requisicao<PreferenciaDoLembrete>("/aluno/preferencias-de-push", {
+    metodo: "PUT",
+    corpo: { lembreteDiario },
+  });
 
 /**
  * "Excluir minha conta" do aluno: 204 e a sessão deixa de valer no servidor (a do aparelho sai pelo `encerrarLocal`).
@@ -1371,6 +1380,22 @@ export const desfazerRelacaoDaInscricao = (id: string, versao: number) =>
     { metodo: "DELETE" },
   );
 
+/** Gera o link de pagamento do interessado, no valor da proposta ou do plano (`INSCRICAO_ALTERAR` + `FINANCEIRO_ALTERAR`). */
+export const gerarLinkDaInscricao = (
+  id: string,
+  corpo: GerarCobrancaOnlineRequest,
+) =>
+  requisicao<InscricaoDetalhe>(`/inscricoes/${seg(id)}/cobranca-online`, {
+    metodo: "POST",
+    corpo,
+  });
+
+export const cancelarLinkDaInscricao = (id: string, cobrancaId: string) =>
+  requisicao<InscricaoDetalhe>(
+    `/inscricoes/${seg(id)}/cobranca-online/${seg(cobrancaId)}`,
+    { metodo: "DELETE" },
+  );
+
 /** Registra que a mensagem foi preparada (copiada ou WhatsApp aberto); nunca "enviada". O texto não vai à API. */
 export const mensagemPreparada = (
   id: string,
@@ -1417,11 +1442,12 @@ export const aprovarInscricao = (id: string, corpo: AprovarInscricaoRequest) =>
 
 // ---- Treinador: agenda presencial (AGENDA_LER / AGENDA_ALTERAR) ----
 
-/** Compromissos que tocam os dias `de`..`ate` (Brasília, até 62 dias). */
+/** Compromissos que tocam os dias `de`..`ate` (Brasília, até 62 dias; com `busca`, 366). */
 export const listarCompromissos = (filtro: FiltroCompromissos) => {
   const q = new URLSearchParams({ de: filtro.de, ate: filtro.ate });
   if (filtro.responsavel) q.set("responsavel", filtro.responsavel);
   for (const s of filtro.situacoes ?? []) q.append("situacao", s);
+  if (filtro.busca) q.set("busca", filtro.busca);
   return requisicao<Compromisso[]>(`/agenda/compromissos?${q.toString()}`);
 };
 /** `?escopo=` só quando não é `ESTA` (o padrão da API); compromisso avulso aceita só `ESTA`. */
@@ -1450,6 +1476,16 @@ export const alterarCancelamentoCompromisso = (
   requisicao<Compromisso>(
     comEscopo(`/agenda/compromissos/${seg(id)}/situacao`, escopo),
     { metodo: "POST", corpo },
+  );
+/** Exclui de vez o que já está cancelado (na série, os cancelados do escopo); 409 `COMPROMISSO_NAO_CANCELADO` nos outros. */
+export const excluirCompromisso = (
+  id: string,
+  versao: number,
+  escopo: EscopoDaSerie = "ESTA",
+) =>
+  requisicao<void>(
+    `/agenda/compromissos/${seg(id)}?versao=${versao}&escopo=${escopo}`,
+    { metodo: "DELETE" },
   );
 /** A situação de um aluno no compromisso (realizado e falta só em `ESTA`, depois do início). */
 export const alterarSituacaoDoAluno = (
@@ -1506,10 +1542,11 @@ export const apagarAgendaPessoal = (id: string, versao: number) =>
     metodo: "DELETE",
   });
 
-/** Ocorrências já expandidas dos meus eventos que tocam `de`..`ate` (até 62 dias). Sem `agendas`, todas as minhas. */
+/** Ocorrências já expandidas dos meus eventos que tocam `de`..`ate` (até 62 dias; com `busca`, 366). Sem `agendas`, todas as minhas. */
 export const listarEventos = (filtro: FiltroEventos) => {
   const q = new URLSearchParams({ de: filtro.de, ate: filtro.ate });
   for (const id of filtro.agendas ?? []) q.append("agendas", id);
+  if (filtro.busca) q.set("busca", filtro.busca);
   return requisicao<OcorrenciaDeEvento[]>(`/agenda/eventos?${q.toString()}`);
 };
 /** O evento (a regra) e a ocorrência `ocorrencia` (`dataOriginal`, AAAA-MM-DD); sem ela, a primeira. */
@@ -1902,11 +1939,6 @@ export const desmarcarTrocaVista = (alunoId: string, chave: ChaveDaTroca) =>
     metodo: "DELETE",
     corpo: chave,
   });
-
-export const progressoDoAluno = (id: string, exercicioId: string) =>
-  requisicao<ProgressoPonto[]>(
-    `/alunos/${seg(id)}/progresso?exercicioId=${encodeURIComponent(exercicioId)}`,
-  );
 
 export const pesosDoAluno = (id: string) =>
   requisicao<RegistroPeso[]>(`/alunos/${seg(id)}/pesos`);

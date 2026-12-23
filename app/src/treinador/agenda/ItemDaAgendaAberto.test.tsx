@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 import type { ReactTestRenderer } from 'react-test-renderer';
 
 import type { Compromisso } from '../../api/agendaTipos';
-import { itemDeCompromisso, itemDeEvento } from '../../dominio/agendaCalendario';
+import { itemDeAtualizacao, itemDeCompromisso, itemDeEvento } from '../../dominio/agendaCalendario';
 import { fundoDoBloco } from '../../dominio/agendaItem';
 import { ESCURO, PALETA_DA_AGENDA } from '../../tema/tokens';
 import { BlocoDaAgenda, itemDeAniversario } from './itemDaAgenda';
@@ -44,6 +44,7 @@ jest.mock('../../ui/LinhaDeAcoes', () => ({
   LinhaDeAcoes: ({ children }: { children?: ReactNode }) => elemento('View', {}, children),
 }));
 jest.mock('../../ui/LinhaDaLista', () => ({ LinhaDaLista: () => null, ListaDeLinhas: () => null }));
+jest.mock('@rn-primitives/portal', () => ({ PortalHost: () => null }));
 jest.mock('../../ui/historicoDasFolhas', () => ({ depoisDeFecharAsFolhas: (f: () => void) => f() }));
 jest.mock('../../ui/FotoDePerfil', () => ({ IniciaisDePerfil: () => null }));
 jest.mock('../../ui/LinkTexto', () => ({ LinkTexto: ({ texto }: { texto: string }) => elemento('Text', { testID: 'link' }, texto) }));
@@ -54,7 +55,7 @@ const HOJE = '2026-10-19';
 const COMPROMISSO: Compromisso = {
   id: 'k1', responsavelId: 'r1', responsavelNome: 'Treinadora Fictícia', inicio: '2026-10-19T12:00:00.000Z', fim: '2026-10-19T13:00:00.000Z',
   data: HOJE, hora: '09:00', horaFim: '10:00', duracaoMinutos: 60, local: null, observacao: null, cancelado: false,
-  participantes: [{ id: 'a1', nome: 'Ana Fictícia', situacao: 'AGENDADO' }], versao: 0, serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+  participantes: [{ id: 'a1', nome: 'Ana Fictícia', situacao: 'AGENDADO' }], versao: 0, serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
   lembretesMinutos: [30],
 };
 
@@ -111,6 +112,22 @@ describe('ItemDaAgendaAberto (balão)', () => {
     jest.setSystemTime(new Date('2026-10-19T11:00:00Z'));
     const r = abrir(itemDeCompromisso(COMPROMISSO));
     expect(presenca(r)).toHaveLength(0);
+  });
+
+  it('cancelado: só ele se exclui, e o avulso sem outro aluno também duplica', () => {
+    ['AGENDA_LER', 'AGENDA_ALTERAR'].forEach((p) => mockPermissoes.add(p));
+    const cancelado: Compromisso = { ...COMPROMISSO, cancelado: true, participantes: [{ id: 'a1', nome: 'Ana Fictícia', situacao: 'CANCELADO' }] };
+    const com = (c: Compromisso) => rotulos(montar(<ItemDaAgendaAberto item={itemDeCompromisso(c)} hoje={HOJE} aoFechar={jest.fn()} aoEditar={jest.fn()} aoDuplicar={jest.fn()} aoAlterado={jest.fn()} />));
+    expect(com(cancelado)).toEqual(expect.arrayContaining(['Excluir compromisso', 'Duplicar']));
+    expect(com(COMPROMISSO)).not.toContain('Excluir compromisso');
+  });
+
+  it('atualização: abre o balão com a ficha e a atualização, sem editar, cancelar nem duplicar', () => {
+    ['ATUALIZACAO_LER', 'ALUNO_LER', 'AGENDA_LER', 'AGENDA_ALTERAR'].forEach((p) => mockPermissoes.add(p));
+    const item = itemDeAtualizacao({ id: 'x1', pastaId: 'p1', alunoId: 'a1', nomeAluno: 'Ana Fictícia', dataAtualizacao: HOJE, fase: 'ABERTA', diasParaData: 0, diasDeAtraso: 0, atrasoAte: null });
+    const r = montar(<ItemDaAgendaAberto item={item} hoje={HOJE} aoFechar={jest.fn()} aoEditar={jest.fn()} aoDuplicar={jest.fn()} aoAlterado={jest.fn()} />);
+    expect(r.root.findByProps({ testID: 'folha' }).props.accessibilityLabel).toBe('Resumo da atualização');
+    expect(rotulos(r)).toEqual(['Abrir atualização', 'Abrir ficha']);
   });
 
   it('evento: o mesmo balão, com "Excluir evento" (habilita quando o detalhe chega)', () => {

@@ -16,6 +16,10 @@ export const AJUDA_SEM_PERMISSAO_DO_PUSH = 'As notificações estão desligadas 
 export const AVISO_PUSH_NEGADO = 'Você pode liberar as notificações nas configurações do aparelho.';
 export const AVISO_PUSH_FALHOU = 'Não foi possível ativar o aviso neste aparelho agora. Tente de novo mais tarde.';
 export const AVISO_PUSH_NAO_DESLIGOU = 'Não foi possível desligar o aviso agora. Tente de novo mais tarde.';
+/** Lembrete diário (V214): o rótulo e a ajuda não dizem do que é o registro (a tela pode estar à vista de outra pessoa). */
+export const ROTULO_DO_LEMBRETE_DIARIO = 'Lembrete diário de registro';
+export const AJUDA_DO_LEMBRETE_DIARIO = 'Às 20h de Brasília, se você ainda não registrou o dia. O aviso não diz o que você registra.';
+export const AVISO_LEMBRETE_NAO_SALVOU = 'Não foi possível salvar o lembrete agora. Tente de novo mais tarde.';
 
 /** `ios`/`android` viram o nome que a API usa; web e qualquer outra coisa ficam sem push (`null`). */
 export function plataformaDoPush(os: string): PlataformaDoPush | null {

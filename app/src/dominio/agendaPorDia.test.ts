@@ -9,7 +9,7 @@ const atualizacao = (n: number, extra: Partial<AtualizacaoDaLista> = {}): ItemDo
   id: `at${n}`, pastaId: `p${n}`, alunoId: `al${n}`, nomeAluno: `Aluno ${n}`, dataAtualizacao: HOJE, fase: 'ABERTA', diasParaData: 0, diasDeAtraso: 0, atrasoAte: null, ...extra,
 })!;
 const compromisso = (situacao: 'AGENDADO' | 'REALIZADO' | 'CANCELADO' | 'FALTOU', cancelado = false): ItemDoCalendario => itemDeCompromisso({
-  id: 'k1', responsavelId: 'u1', responsavelNome: 'T', participantes: [{ id: 'a1', nome: 'Ana', situacao }], cancelado, serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+  id: 'k1', responsavelId: 'u1', responsavelNome: 'T', participantes: [{ id: 'a1', nome: 'Ana', situacao }], cancelado, serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
   inicio: instanteDeBrasilia(HOJE, '09:00'), fim: instanteDeBrasilia(HOJE, '10:00'), data: HOJE, hora: '09:00', horaFim: '10:00', duracaoMinutos: 60, local: null, observacao: null,
   versao: 0, lembretesMinutos: [],
 } as Compromisso);

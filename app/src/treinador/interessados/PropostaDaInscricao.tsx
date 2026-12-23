@@ -14,6 +14,8 @@ import {
   temProposta,
   valorDaProposta,
 } from '../../dominio/inscricoes';
+import { avisoDaPropostaComLink } from '../../dominio/linkDoInteressado';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -26,8 +28,9 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import type { Executar } from './executar';
+import { LinkDePagamento } from './LinkDePagamento';
 
-const AVISO = 'A proposta não gera cobrança nem confirma pagamento.';
+const AVISO = 'Salvar a proposta não gera cobrança nem confirma pagamento.';
 const PLANO_LIVRE = '';
 
 /**
@@ -74,6 +77,7 @@ export function PropostaDaInscricao({ dados, podeEditar, executar, ocupado, pree
               <Botao rotulo={temProposta(p) ? 'Editar proposta' : 'Registrar proposta'} tipo={temProposta(p) ? 'secundario' : 'acao'} aoTocar={() => setEditando(true)} />
             </LinhaDeAcoes>
           ) : null}
+          <LinkDePagamento dados={dados} executar={executar} ocupado={ocupado} />
         </>
       )}
     </Cartao>
@@ -87,6 +91,8 @@ function FormularioDaProposta({ dados, executar, ocupado, aoFechar }: {
   aoFechar: () => void;
 }) {
   const p = dados.proposta;
+  const { cores } = useTema();
+  const avisoDoLink = avisoDaPropostaComLink(dados.cobrancaOnline);
   const planos = useCarregar('inscricoes:planos-de-referencia', () => planosDeReferencia());
   // Sem plano na proposta, abre no plano que a pessoa escolheu na página (27/11); só o estado inicial, nada grava sozinho.
   const [planoId, setPlanoId] = useState<string>(p.planoId ?? dados.planoComercialId ?? PLANO_LIVRE);
@@ -159,6 +165,7 @@ function FormularioDaProposta({ dados, executar, ocupado, aoFechar }: {
       <Campo rotulo="Valor proposto (R$)" valor={valor} aoMudar={setValor} inputMode="decimal" erro={tentou ? proposto.erro : null} />
       <Campo rotulo="Condições combinadas" valor={condicoes} aoMudar={setCondicoes} linhas={3} maxLength={LIMITES_INSCRICAO.condicoes} />
       <Texto variante="pequeno">{AVISO}</Texto>
+      {avisoDoLink ? <Texto variante="pequeno" cor={cores.atencao}>{avisoDoLink}</Texto> : null}
       <LinhaDeAcoes>
         <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
         {temProposta(p) ? <Botao rotulo="Limpar proposta" tipo="perigoTexto" aoTocar={limpar} desabilitado={ocupado === 'proposta'} /> : null}

@@ -90,7 +90,8 @@ public class AgendaCalendarioController {
 
     /**
      * Ocorrências já expandidas dos meus eventos que tocam os dias [{@code de}, {@code ate}] (até 62 dias; padrão hoje e os
-     * 6 seguintes), de todas as minhas agendas ou só das {@code agendas} pedidas.
+     * 6 seguintes), de todas as minhas agendas ou só das {@code agendas} pedidas; {@code busca}: título ou local (com ela, até
+     * 366 dias).
      */
     @PreAuthorize("hasAuthority('PERM_AGENDA_LER')")
     @GetMapping("/eventos")
@@ -98,8 +99,9 @@ public class AgendaCalendarioController {
             @AuthenticationPrincipal UsuarioAutenticado eu,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
-            @RequestParam(required = false) List<UUID> agendas) {
-        return eventos.listar(eu.usuarioId(), de, ate, agendas);
+            @RequestParam(required = false) List<UUID> agendas,
+            @RequestParam(required = false) String busca) {
+        return eventos.listar(eu.usuarioId(), de, ate, agendas, busca);
     }
 
     /**

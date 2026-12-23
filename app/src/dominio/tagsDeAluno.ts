@@ -1,7 +1,7 @@
 import { codigoApi, erroDeConexao, errosPorCampo, mensagemApi } from '@plataforma/web';
 
 import type { CorDaTag, TagDeAluno } from '../api/tipos';
-import { hexDaTag, mesmaCor } from './corDaTag';
+import { hexDaTag, mesmaCor, primeiraCorLivreDe } from './corDaTag';
 import { ehId, lista, type Parametro } from './filtrosComuns';
 
 /**
@@ -38,12 +38,8 @@ export const nomeDaCor = (cor: string): string =>
  * Cor de uma tag nova: o primeiro atalho que nenhuma tag usa. Com os 10 em uso, o menos usado (empate: o primeiro na
  * ordem), para a lista continuar variada. Cor personalizada não ocupa atalho.
  */
-export function primeiraCorLivre(tags: readonly { cor: string }[]): CorDaTag {
-  const usos = (cor: CorDaTag) => tags.filter((t) => mesmaCor(t.cor, cor)).length;
-  const livre = COR_DAS_TAGS.find((c) => usos(c.valor) === 0);
-  if (livre) return livre.valor;
-  return COR_DAS_TAGS.reduce((menor, c) => (usos(c.valor) < usos(menor.valor) ? c : menor)).valor;
-}
+export const primeiraCorLivre = (tags: readonly { cor: string }[]): CorDaTag =>
+  primeiraCorLivreDe(COR_DAS_TAGS.map((c) => c.valor), tags.map((t) => t.cor));
 
 /** O nome como a API grava: sem espaços nas pontas e em NFC. */
 export const nomeDaTagParaEnviar = (texto: string): string => texto.trim().normalize('NFC');

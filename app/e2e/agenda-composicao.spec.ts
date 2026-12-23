@@ -38,7 +38,7 @@ function compromisso(id: string, alunos: AlunoResumo[], data: string, hora: stri
   return {
     id, responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome,
     participantes: alunos.map((a) => ({ id: a.id, nome: a.nome, situacao: 'AGENDADO' })), cancelado: false,
-    serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+    serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
     inicio: inicio.toISOString(), fim: fim.toISOString(), data, hora, horaFim: horaDe(fim), duracaoMinutos: 60, local: 'Sala 2',
     observacao: 'Observação fictícia', versao: 0, lembretesMinutos: [30], ...extra,
   };
@@ -193,10 +193,9 @@ test.describe('F12: formulário do compromisso novo', () => {
       const fim = (await folha.getByRole('textbox', { name: 'Fim', exact: true }).boundingBox())!;
       expect(Math.abs(inicio.y + inicio.height - (fim.y + fim.height))).toBeLessThanOrEqual(2);
 
-      // Erros por campo, sem chamar a API.
-      await marcar.click();
-      await expect(folha.getByText('Confira os campos destacados.')).toBeVisible();
-      await expect(folha.getByText('Escolha ao menos um aluno.')).toBeVisible();
+      // Sem aluno (22/12): o "Salvar" fica desabilitado, diz o que falta, e a API não é chamada.
+      await expect(marcar).toBeDisabled();
+      await expect(folha.getByText('Falta escolher o aluno')).toBeVisible();
       // agenda: criar unificado (23/11): o início já vem preenchido (a próxima meia hora), então não há erro nele.
       await expect(folha.getByText('Início: Informe a hora.')).toHaveCount(0);
       expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([]);
@@ -218,7 +217,7 @@ test.describe('F12: formulário do compromisso novo', () => {
       await marcar.click();
       await expect(folha).toBeHidden();
       expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([
-        { alunoIds: [NOME_LONGO.id], responsavelId: TREINADOR.id, data: HOJE, hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30] },
+        { tipo: 'CONSULTA', alunoIds: [NOME_LONGO.id], responsavelId: TREINADOR.id, data: HOJE, hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30] },
       ]);
       expect(errosDaPagina).toEqual([]);
     });
@@ -317,7 +316,7 @@ test.describe('Notificações do compromisso', () => {
       await expect(notificacao(folha, 2).getByText('Use de 1 minuto a 28 dias.', { exact: true })).toBeVisible();
       await expect(folha.getByText('Use de 1 minuto a 28 dias.')).toHaveCount(1);
       expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([
-        { alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: HOJE, hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30, 40320] },
+        { tipo: 'CONSULTA', alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: HOJE, hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [30, 40320] },
       ]);
 
       // Até 5: com cinco, "Adicionar notificação" fica desabilitado com o motivo.
@@ -354,7 +353,7 @@ test.describe('Notificações do compromisso', () => {
     await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(folha).toBeHidden();
     expect(corposDe(pedidos, 'POST', '/agenda/compromissos')).toEqual([
-      { alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: HOJE, hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [] },
+      { tipo: 'CONSULTA', alunoIds: [ANA.id], responsavelId: TREINADOR.id, data: HOJE, hora: '09:30', duracaoMinutos: 60, local: null, observacao: null, lembretesMinutos: [] },
     ]);
   });
 
@@ -498,8 +497,9 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     await page.getByRole('button', { name: 'Criar', exact: true }).click();
     await page.getByRole('menuitem', { name: /^Compromisso com aluno/ }).click();
     const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
-    await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
-    await expect(folha.getByText('Escolha ao menos um aluno.')).toBeVisible();
+    // Sem aluno o "Salvar" fica desabilitado e diz o que falta (22/12).
+    await expect(folha.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+    await expect(folha.getByText('Falta escolher o aluno')).toBeVisible();
     await page.screenshot({ path: captura('f12-erros-1280-escuro.png') });
     await folha.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await expect(folha).toBeHidden();
@@ -536,15 +536,14 @@ test.describe('F13: resumo ao tocar no compromisso', () => {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test('PC: clicar num horário vazio abre o compromisso novo com o dia e a hora', async ({ page }) => {
+  test('PC: clicar num horário vazio abre a criação rápida com o dia e a hora', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await abrir(page);
     const dia = (await page.getByRole('button', { name: /^Abrir o dia quarta-feira, 21 de outubro de 2026/ }).boundingBox())!;
     const hora = (await page.getByText('14:00', { exact: true }).first().boundingBox())!;
     await page.mouse.click(dia.x + dia.width / 2, hora.y + hora.height / 2 + 12);
-    const folha = page.getByRole('dialog', { name: 'Criar', exact: true });
+    const folha = page.getByRole('dialog', { name: 'Criar · Quarta-feira, 21/10', exact: true });
     await expect(folha).toBeVisible();
-    await expect(folha.getByLabel('Data', { exact: true })).toHaveValue('21/10/2026');
     await expect(folha.getByRole('textbox', { name: 'Início', exact: true })).toHaveValue('14:00');
     await expect(folha.getByRole('textbox', { name: 'Fim', exact: true })).toHaveValue('15:00');
     await page.screenshot({ path: captura('f13-horario-vazio-1280.png') });

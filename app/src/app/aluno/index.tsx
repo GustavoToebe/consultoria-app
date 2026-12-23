@@ -24,7 +24,7 @@ import { CartaoSatisfacao } from '../../aluno/satisfacao/CartaoSatisfacao';
 import { CartaoVitrineDoInicio } from '../../aluno/vitrine/CartaoVitrineDoInicio';
 import { useVitrineDoAluno } from '../../aluno/vitrine/useVitrineDoAluno';
 import { SecaoDoInicio } from '../../aluno/SecaoDoInicio';
-import { useDiaDeHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
+import { useDiaDeHojeEmBrasilia, useHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { useDietaDoAluno } from '../../aluno/useDietaDoAluno';
 import { caminhoDaConclusao, caminhoDaSessao } from '../../aluno/useSessaoDoDia';
 import { normalizarTreino } from '../../dominio/editorTreino';
@@ -67,8 +67,9 @@ export default function InicioAluno() {
   const dieta = useDietaDoAluno();
   const vitrine = useVitrineDoAluno().dados;
   const hoje = hojeIso();
-  // Data da próxima atualização (lida da cópia do aparelho): no celular, acima do corpo; no computador, na largura de uma coluna.
-  const proxima = proximaAtualizacao(atualizacao, hoje);
+  const hojeDeBrasilia = useHojeEmBrasilia();
+  // Cartão da atualização (lida da cópia do aparelho): no celular, acima do corpo; no computador, na largura de uma coluna.
+  const proxima = proximaAtualizacao(atualizacao, hojeDeBrasilia);
   const treino = pacote?.pacote.treino ?? null;
   const completo = treino ? normalizarTreino(treino.conteudo) : null;
   // Treino por semanas: o Início mostra a semana sugerida pela data do início do plano (o da pasta); trocar é na aba Treino.

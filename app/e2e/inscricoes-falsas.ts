@@ -77,6 +77,8 @@ export function detalheFalso(r: InscricaoResumo, extra: Partial<InscricaoDetalhe
     retornos: [],
     eventos: [],
     respostas: null,
+    cobrancaOnline: null,
+    provedoresDoLink: [],
     ...extra,
   };
 }

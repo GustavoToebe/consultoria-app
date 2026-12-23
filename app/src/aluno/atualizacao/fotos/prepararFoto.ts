@@ -2,11 +2,12 @@ import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipula
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
+import { dataOriginalDaFoto } from '../../../dominio/dataDaFoto';
 import {
   LIMITES_FOTO, MENSAGEM_FORMATO_NAO_ACEITO, MENSAGEM_FOTO_NAO_LIDA, mensagemFotoGrande, redimensionamento, reducoesDeFoto, selecaoDeFotos,
 } from '../../../dominio/fotosAtualizacao';
 import { abrirNoNavegador } from './abrirNoNavegador';
-import { apagarTemporaria } from './fotosLocais';
+import { apagarTemporaria, lerArquivo } from './fotosLocais';
 import { blobDeBase64 } from './jpegDaWeb';
 
 export type OrigemDaFoto = 'galeria' | 'camera';
@@ -19,6 +20,8 @@ export interface FotoPronta {
   arquivo: Blob | null;
   /** Data do arquivo em ms, quando o seletor a informa (só na web: `lastModified`); as fotos antigas do aluno a usam como data sugerida. */
   ultimaModificacao?: number | null;
+  /** O dia em que foi tirada (`AAAA-MM-DD`), lido do original no aparelho; só com `lerDataOriginal`. */
+  tiradaEm?: string | null;
 }
 
 /** Por que a foto não entrou, para a tela pôr a mensagem no lugar certo. */
@@ -34,7 +37,12 @@ export class FotoRecusada extends Error {
 }
 
 /** Lados (do maior para o menor) e teto de bytes; o padrão é o da foto de atualização. */
-export interface LimitesDaReducao { lados?: readonly number[]; bytesMaximo?: number }
+export interface LimitesDaReducao {
+  lados?: readonly number[];
+  bytesMaximo?: number;
+  /** Fotos antigas: lê do original, no aparelho, o dia em que a foto foi tirada (nada mais do Exif, e ele não sobe). */
+  lerDataOriginal?: boolean;
+}
 
 /** Tamanho do arquivo no celular (`file://`, fora da CSP). Na web o tamanho vem do próprio `Blob`. */
 async function tamanhoDe(uri: string): Promise<number> {
@@ -100,7 +108,28 @@ export async function escolherFotos(origem: OrigemDaFoto, quantidade: number, li
     mediaTypes: ['images'], quality: 1, allowsMultipleSelection: varias, selectionLimit: limite, exif: false,
   };
   const r = await abrirSeletor(origem, opcoes);
-  const assets = r.canceled ? [] : r.assets.slice(0, limite);
+  return prepararAssets(r.canceled ? [] : r.assets.slice(0, limite), limites);
+}
+
+/** Web: arquivos soltos na área (`ui/useSoltarArquivos`). O que o navegador não abre fica sem medida, como no seletor. */
+export async function prepararArquivosSoltos(arquivos: readonly File[], limites: LimitesDaReducao = {}): Promise<FotosEscolhidas> {
+  const assets = await Promise.all(arquivos.map(async (file) => {
+    const uri = URL.createObjectURL(file);
+    const medida = await createImageBitmap(file).catch(() => null);
+    const asset = { uri, width: medida?.width ?? 0, height: medida?.height ?? 0, mimeType: file.type, file };
+    medida?.close();
+    return asset;
+  }));
+  try {
+    return await prepararAssets(assets, limites);
+  } finally {
+    assets.forEach((a) => URL.revokeObjectURL(a.uri));
+  }
+}
+
+type FotoDoSeletor = Pick<ImagePicker.ImagePickerAsset, 'uri' | 'width' | 'height' | 'mimeType' | 'file'>;
+
+async function prepararAssets(assets: readonly FotoDoSeletor[], limites: LimitesDaReducao): Promise<FotosEscolhidas> {
   const fotos: FotoPronta[] = [];
   const recusas: FotoRecusada[] = [];
   for (const asset of assets) {
@@ -109,7 +138,10 @@ export async function escolherFotos(origem: OrigemDaFoto, quantidade: number, li
       return null;
     });
     try {
-      if (aberta) fotos.push({ ...(await prepararFoto(aberta.uri, aberta.width, aberta.height, limites)), ultimaModificacao: asset.file?.lastModified ?? null });
+      if (aberta) {
+        const tiradaEm = limites.lerDataOriginal ? await dataDoOriginal(asset) : null;
+        fotos.push({ ...(await prepararFoto(aberta.uri, aberta.width, aberta.height, limites)), ultimaModificacao: asset.file?.lastModified ?? null, tiradaEm });
+      }
     } catch (erro) {
       recusas.push(erro instanceof FotoRecusada ? erro : new FotoRecusada(recusaDoManipulador(asset.mimeType), 'leitura'));
     } finally {
@@ -121,6 +153,15 @@ export async function escolherFotos(origem: OrigemDaFoto, quantidade: number, li
   const primeira = recusas[0];
   const recusa = !primeira ? null : recusas.length === 1 ? primeira.message : `${recusas.length} fotos não entraram. ${primeira.message}`;
   return { fotos, recusa, motivo: primeira?.motivo };
+}
+
+/** Só um palpite para o campo de data: original que não dá para ler fica sem data. */
+async function dataDoOriginal(asset: FotoDoSeletor): Promise<string | null> {
+  try {
+    return dataOriginalDaFoto(asset.file ? new Uint8Array(await asset.file.arrayBuffer()) : await lerArquivo(asset.uri));
+  } catch {
+    return null;
+  }
 }
 
 /** O manipulador não abriu: HEIC que o aparelho não decodifica (Android antigo) é formato; o resto, leitura. */

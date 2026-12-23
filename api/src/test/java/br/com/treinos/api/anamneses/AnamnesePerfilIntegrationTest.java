@@ -661,6 +661,22 @@ class AnamnesePerfilIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aplicarNaoTrocaOPesoQueOAlunoInformouNoDia() throws Exception {
+        JsonNode[] x = alunoComAnamnese(OBJETIVO, questionario);
+        JsonNode a = x[0];
+        api.post("/alunos/" + alunoId(a) + "/pesos", treinador, Map.of("data", pesagem.toString(), "pesoKg", 70), 200);
+        enviar(x[1], a, respostas(72, pesagem.toString(), OBJETIVO), 200);
+        banco.update("update registro_peso set registrado_por = (select usuario_id from aluno where id = ?::uuid) "
+                + "where aluno_id = ?::uuid", alunoId(a), alunoId(a));
+
+        String id = alteracao(detalhe(a, treinador), "PESO").path("id").asString();
+        assertThat(api.post(acao(a, id, "aplicar"), treinador, null, 409).path("codigo").asString()).isEqualTo("PESO_DO_ALUNO");
+
+        assertThat(pesos(a).get(0).path("pesoKg").decimalValue()).isEqualByComparingTo("70");
+        assertThat(alteracao(detalhe(a, treinador), "PESO").path("situacao").asString()).isEqualTo("PENDENTE");
+    }
+
+    @Test
     void objetivoDiferenteSeDescartaSemMexerNoCadastro() throws Exception {
         JsonNode[] x = alunoComAnamnese(OBJETIVO, questionario);
         JsonNode a = x[0];

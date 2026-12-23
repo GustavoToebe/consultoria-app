@@ -1,7 +1,10 @@
 import { Platform } from 'react-native';
 
-import { registrarPushToken } from '../../api/rotas';
-import { AVISO_PUSH_FALHOU, AVISO_PUSH_NAO_DESLIGOU, AVISO_PUSH_NEGADO, ROTULO_DO_AVISO_NO_CELULAR } from '../../dominio/pushDoAluno';
+import { obterPreferenciaDoLembrete, registrarPushToken, salvarPreferenciaDoLembrete } from '../../api/rotas';
+import {
+  AVISO_LEMBRETE_NAO_SALVOU, AVISO_PUSH_FALHOU, AVISO_PUSH_NAO_DESLIGOU, AVISO_PUSH_NEGADO, ROTULO_DO_AVISO_NO_CELULAR,
+  ROTULO_DO_LEMBRETE_DIARIO,
+} from '../../dominio/pushDoAluno';
 import { InterruptorDeAvisoNoCelular } from './InterruptorDeAvisoNoCelular';
 import { desligarPushDoAparelho, obterPushDoAparelho, pushPermitido } from './pushNativo';
 
@@ -20,7 +23,11 @@ jest.mock('../../tema/TemaProvider', () => ({
   useTema: () => ({ preferencias: { avisoNoCelular: mockLigado }, escolherPreferencia: mockEscolher }),
 }));
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
-jest.mock('../../api/rotas', () => ({ registrarPushToken: jest.fn(async () => undefined) }));
+jest.mock('../../api/rotas', () => ({
+  registrarPushToken: jest.fn(async () => undefined),
+  obterPreferenciaDoLembrete: jest.fn(async () => ({ lembreteDiario: false, lembreteDisponivel: false })),
+  salvarPreferenciaDoLembrete: jest.fn(async (lembreteDiario: boolean) => ({ lembreteDiario, lembreteDisponivel: true })),
+}));
 jest.mock('./pushNativo', () => ({
   pushPermitido: jest.fn(async () => true),
   obterPushDoAparelho: jest.fn(async () => ({ estado: 'ok', token: 'ExponentPushToken[abcdefgh12345678]', plataforma: 'ANDROID' })),
@@ -103,6 +110,37 @@ it('falha da API deixa o interruptor como estava e avisa', async () => {
   await mudar(ligado, false);
   expect(mockEscolher).not.toHaveBeenCalled();
   expect(mockAvisar).toHaveBeenCalledWith(AVISO_PUSH_NAO_DESLIGOU, 'perigo');
+});
+
+const lembretes = (raiz: import('react-test-renderer').ReactTestRenderer) =>
+  raiz.root.findAllByProps({ rotulo: ROTULO_DO_LEMBRETE_DIARIO, testID: 'interruptor' }).map((i) => i.props as Props);
+
+it('o lembrete diário só aparece com o aviso ligado e disponível para a aluna, e nasce desligado', async () => {
+  const disponivel = { lembreteDiario: false, lembreteDisponivel: true };
+  jest.mocked(obterPreferenciaDoLembrete).mockResolvedValue(disponivel);
+  expect(lembretes(await montar())).toHaveLength(0);
+  expect(obterPreferenciaDoLembrete).not.toHaveBeenCalled();
+
+  mockLigado = true;
+  const raiz = await montar();
+  expect(lembretes(raiz)[0].valor).toBe(false);
+
+  jest.mocked(obterPreferenciaDoLembrete).mockResolvedValue({ lembreteDiario: false, lembreteDisponivel: false });
+  expect(lembretes(await montar())).toHaveLength(0);
+});
+
+it('o lembrete diário liga e desliga na conta; falha volta ao valor anterior e avisa', async () => {
+  mockLigado = true;
+  jest.mocked(obterPreferenciaDoLembrete).mockResolvedValue({ lembreteDiario: false, lembreteDisponivel: true });
+  const raiz = await montar();
+  await Renderer.act(async () => lembretes(raiz)[0].aoMudar(true));
+  expect(salvarPreferenciaDoLembrete).toHaveBeenLastCalledWith(true);
+  expect(lembretes(raiz)[0].valor).toBe(true);
+
+  jest.mocked(salvarPreferenciaDoLembrete).mockRejectedValueOnce(new Error('sem internet'));
+  await Renderer.act(async () => lembretes(raiz)[0].aoMudar(false));
+  expect(lembretes(raiz)[0].valor).toBe(true);
+  expect(mockAvisar).toHaveBeenCalledWith(AVISO_LEMBRETE_NAO_SALVOU, 'perigo');
 });
 
 it('não aparece na web, com a chave desligada nem sem suporte no aparelho', async () => {

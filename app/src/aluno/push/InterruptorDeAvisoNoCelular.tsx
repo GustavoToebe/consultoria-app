@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { registrarPushToken } from '../../api/rotas';
+import { obterPreferenciaDoLembrete, registrarPushToken, salvarPreferenciaDoLembrete } from '../../api/rotas';
 import {
-  AJUDA_DO_AVISO_NO_CELULAR, AJUDA_SEM_PERMISSAO_DO_PUSH, AVISO_PUSH_FALHOU, AVISO_PUSH_NAO_DESLIGOU, AVISO_PUSH_NEGADO,
-  oferecerAvisoNoCelular, ROTULO_DO_AVISO_NO_CELULAR,
+  AJUDA_DO_AVISO_NO_CELULAR, AJUDA_DO_LEMBRETE_DIARIO, AJUDA_SEM_PERMISSAO_DO_PUSH, AVISO_LEMBRETE_NAO_SALVOU, AVISO_PUSH_FALHOU,
+  AVISO_PUSH_NAO_DESLIGOU, AVISO_PUSH_NEGADO, oferecerAvisoNoCelular, ROTULO_DO_AVISO_NO_CELULAR, ROTULO_DO_LEMBRETE_DIARIO,
 } from '../../dominio/pushDoAluno';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { useAviso } from '../../ui/Aviso';
 import { Interruptor } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
+import { useCarregar } from '../../ui/useCarregar';
 import { desligarPushDoAparelho, obterPushDoAparelho, pushPermitido } from './pushNativo';
 
 /**
@@ -18,6 +19,7 @@ import { desligarPushDoAparelho, obterPushDoAparelho, pushPermitido } from './pu
  * celular e só com a chave da plataforma ligada (`pushHabilitado` do `/eu`). A permissão do aparelho é pedida aqui, no
  * momento em que a pessoa liga (nunca ao abrir o app). Ligar registra o token deste aparelho na API; desligar o apaga, mesmo
  * sem a permissão do aparelho (e, sem token, apaga todos os do usuário). Falha da API deixa o interruptor como estava e avisa.
+ * Com o aviso ligado, o mesmo cartão oferece o lembrete diário ({@link InterruptorDoLembrete}).
  */
 export function InterruptorDeAvisoNoCelular() {
   const { pushHabilitado } = useSessao();
@@ -74,6 +76,31 @@ export function InterruptorDeAvisoNoCelular() {
         valor={preferencias.avisoNoCelular}
         aoMudar={(ligar) => void mudar(ligar)}
       />
+      {preferencias.avisoNoCelular ? <InterruptorDoLembrete /> : null}
     </Cartao>
   );
+}
+
+/**
+ * Lembrete diário da aluna (V214; desligado até ela ligar). A preferência é da conta e o servidor diz se o lembrete existe para
+ * ela (`lembreteDisponivel`): sem resposta ou sem o acompanhamento, nada aparece. Só em memória, nada no aparelho.
+ */
+function InterruptorDoLembrete() {
+  const { avisar } = useAviso();
+  const carga = useCarregar('lembrete-diario', () => obterPreferenciaDoLembrete());
+  const ocupado = useRef(false);
+  const atual = carga.dados;
+  if (!atual?.lembreteDisponivel) return null;
+
+  const mudar = (lembreteDiario: boolean) => {
+    if (ocupado.current) return;
+    ocupado.current = true;
+    carga.definir({ ...atual, lembreteDiario });
+    salvarPreferenciaDoLembrete(lembreteDiario).then(
+      (novo) => { ocupado.current = false; carga.definir(novo); },
+      () => { ocupado.current = false; carga.definir(atual); avisar(AVISO_LEMBRETE_NAO_SALVOU, 'perigo'); },
+    );
+  };
+
+  return <Interruptor rotulo={ROTULO_DO_LEMBRETE_DIARIO} ajuda={AJUDA_DO_LEMBRETE_DIARIO} valor={atual.lembreteDiario} aoMudar={mudar} />;
 }

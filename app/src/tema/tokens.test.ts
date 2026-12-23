@@ -231,6 +231,8 @@ describe('corDaAgenda', () => {
     expect(corDaAgenda('AZUL', 'escuro')).toBe(PALETA_DA_AGENDA.escuro.AZUL);
     expect(corDaAgenda('ROSA', 'escuro')).toBe(PALETA_DA_AGENDA.escuro.ARDOSIA);
     expect(corDaAgenda(null, 'claro')).toBe(PALETA_DA_AGENDA.claro.ARDOSIA);
+    // Personalizada: o próprio hex, em qualquer tema.
+    expect(corDaAgenda('#12AB34', 'escuro')).toBe('#12AB34');
   });
 });
 

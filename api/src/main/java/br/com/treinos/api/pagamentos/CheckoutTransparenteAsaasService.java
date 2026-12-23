@@ -321,16 +321,23 @@ public class CheckoutTransparenteAsaasService {
             return apenasDigitos(aluno.getCpf());
         }
         if (textoOuNull(cpfInformado) != null) {
+            return cpfDoPagador(cpfInformado);
+        }
+        if (clienteJaExiste) {
+            return null;
+        }
+        return cpfDoPagador(null);
+    }
+
+    /** Só os dígitos do CPF informado; 422 no campo {@code cpfPagador} (sem repetir o valor) se falta ou não confere. */
+    static String cpfDoPagador(String informado) {
+        if (textoOuNull(informado) != null) {
             try {
-                String validado = Formatos.cpf(cpfInformado);
-                return apenasDigitos(validado);
+                return apenasDigitos(Formatos.cpf(informado));
             } catch (BadRequestException e) {
                 throw new ValidacaoException("CPF do pagador inválido.", "CPF_INVALIDO",
                         List.of(new ApiError.FieldError("cpfPagador", "Informe um CPF válido.")));
             }
-        }
-        if (clienteJaExiste) {
-            return null;
         }
         throw new ValidacaoException("Informe o CPF do pagador para continuar.", "CPF_OBRIGATORIO",
                 List.of(new ApiError.FieldError("cpfPagador", "Informe o CPF do pagador.")));

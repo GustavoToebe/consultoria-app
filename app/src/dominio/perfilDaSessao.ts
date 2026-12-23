@@ -1,5 +1,5 @@
 import type { EuResponse, Marca, PerfilDaEquipe, UsuarioResumo } from '../api/tipos';
-import { soParaAssinar } from './testeEncerrado';
+import { MOTIVO_ATRASO_PAGAMENTO, soParaAssinar } from './testeEncerrado';
 
 /**
  * Perfil guardado na sessão (e no aparelho, para abrir sem internet): o que o `GET /eu` diz de quem entrou e das chaves
@@ -53,6 +53,8 @@ export interface PerfilDaSessao {
   testeEncerrado?: boolean;
   /** Só com o teste encerrado: a Central disse que o e-mail já tinha usado o teste grátis (`bloqueio.testeJaUsado`). */
   testeJaUsado?: boolean;
+  /** Só do treinador: a assinatura está em atraso e a pessoa entra só para pagar (`bloqueio`, ou o 403 do atraso). */
+  pagamentoAtrasado?: boolean;
   usuario: UsuarioResumo;
   marca: Marca;
   termosPendentes?: boolean;
@@ -99,6 +101,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     contratoPendenteVencido: eu.aluno?.contratoPendenteVencido === true,
     testeEncerrado: soParaAssinar(eu),
     testeJaUsado: soParaAssinar(eu) && eu.bloqueio?.testeJaUsado === true,
+    pagamentoAtrasado: eu.bloqueio?.motivo === MOTIVO_ATRASO_PAGAMENTO,
     termosPendentes: eu.termosPendentes,
     suporte: eu.suporte,
   };

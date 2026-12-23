@@ -5,11 +5,12 @@ import { dataEmBrasilia, horaEmBrasilia, instanteDeBrasilia, situacaoDoCompromis
 import { diaDaSemanaIso, domingoDaSemana, segundaDaSemana, somarDias } from './formatos';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
 import { AGENDAS_OCULTAS_MAXIMO } from './preferencias';
+import { semAcento } from './telas';
 
 export { domingoDaSemana, segundaDaSemana };
 
 /**
- * Regra pura do calendário da Agenda (visões Dia, Semana, Mês e Ano, mini calendário, grade de horários e mescla das três
+ * Regra pura do calendário da Agenda (visões Dia, Semana, Mês, Ano e Lista, mini calendário, grade de horários e mescla das três
  * fontes: compromissos com aluno, eventos pessoais e atualizações). Sem React e sem `new Date()` com o fuso do aparelho:
  * tudo é data civil de Brasília em texto `AAAA-MM-DD` e instante ISO; o "hoje" e o "agora" chegam por parâmetro. A semana é
  * de segunda a domingo (P1/P2). Quem expande a repetição dos eventos é a API; o app nunca expande.
@@ -62,11 +63,22 @@ export function diasDoPeriodo(de: string, ate: string): string[] {
 
 // ---- Visões, endereço e navegação ----
 
-export type VisaoDoCalendario = 'dia' | 'semana' | 'mes' | 'ano';
-export const VISOES_DO_CALENDARIO: readonly VisaoDoCalendario[] = ['dia', 'semana', 'mes', 'ano'];
-export const ROTULOS_DAS_VISOES: Record<VisaoDoCalendario, string> = { dia: 'Dia', semana: 'Semana', mes: 'Mês', ano: 'Ano' };
-/** Atalhos de teclado da web (D1); a tela os ignora com foco em campo, `Folha` aberta ou Ctrl/Alt/Meta. */
-export const ATALHOS_DAS_VISOES: Record<string, VisaoDoCalendario> = { d: 'dia', w: 'semana', m: 'mes', y: 'ano' };
+/** `lista` = os próximos itens a partir da data, agrupados por dia, sem fim (uso rápido, 22/12). */
+export type VisaoDoCalendario = 'dia' | 'semana' | 'mes' | 'ano' | 'lista';
+export const VISOES_DO_CALENDARIO: readonly VisaoDoCalendario[] = ['dia', 'semana', 'mes', 'ano', 'lista'];
+export const ROTULOS_DAS_VISOES: Record<VisaoDoCalendario, string> = { dia: 'Dia', semana: 'Semana', mes: 'Mês', ano: 'Ano', lista: 'Lista' };
+const VISAO_DA_TECLA: Record<string, VisaoDoCalendario> = { d: 'dia', s: 'semana', m: 'mes', a: 'ano', l: 'lista' };
+
+/** Os atalhos de teclado da web, na ordem da janela que o "?" abre. */
+export const ATALHOS_DA_AGENDA: readonly { teclas: readonly string[]; acao: string }[] = [
+  ...Object.entries(VISAO_DA_TECLA).map(([tecla, visao]) => ({ teclas: [tecla.toUpperCase()], acao: `Ver ${ROTULOS_DAS_VISOES[visao].toLowerCase()}` })),
+  { teclas: ['T'], acao: 'Ir para hoje' },
+  { teclas: ['←', '→'], acao: 'Período anterior e próximo' },
+  { teclas: ['C'], acao: 'Criar' },
+  { teclas: ['?'], acao: 'Mostrar os atalhos' },
+];
+
+export type AcaoDoAtalho = { tipo: 'visao'; visao: VisaoDoCalendario } | { tipo: 'andar'; sentido: 1 | -1 } | { tipo: 'hoje' | 'criar' | 'ajuda' };
 
 export interface ContextoDoAtalho {
   ctrl?: boolean;
@@ -76,16 +88,20 @@ export interface ContextoDoAtalho {
   emCampo?: boolean;
   /** Há uma `Folha` ou um menu aberto por cima da agenda. */
   sobreposto?: boolean;
+  /** O foco está em algo que já usa as setas (segmento, abas, menu): ← e → são dele. */
+  setasOcupadas?: boolean;
 }
 
 /**
- * A visão de uma tecla de atalho (D1), ou `null` quando a tecla não é atalho ou não vale agora: com Ctrl, Alt ou Meta (o atalho
- * do navegador vence), com o foco num campo ou com algo aberto por cima. Maiúscula vale igual (Caps Lock ligado).
+ * O que uma tecla faz na Agenda ({@link ATALHOS_DA_AGENDA}), ou `null` quando ela não é atalho ou não vale agora: com Ctrl, Alt
+ * ou Meta (o atalho do navegador vence), com o foco num campo ou com algo aberto por cima. Maiúscula vale igual (Caps Lock).
  */
-export function visaoDoAtalho(tecla: string, contexto: ContextoDoAtalho = {}): VisaoDoCalendario | null {
+export function acaoDoAtalho(tecla: string, contexto: ContextoDoAtalho = {}): AcaoDoAtalho | null {
   if (contexto.ctrl || contexto.alt || contexto.meta || contexto.emCampo || contexto.sobreposto) return null;
-  if (tecla.length !== 1) return null;
-  return ATALHOS_DAS_VISOES[tecla.toLowerCase()] ?? null;
+  if (tecla === 'ArrowLeft' || tecla === 'ArrowRight') return contexto.setasOcupadas ? null : { tipo: 'andar', sentido: tecla === 'ArrowLeft' ? -1 : 1 };
+  const t = tecla.toLowerCase();
+  if (Object.hasOwn(VISAO_DA_TECLA, t)) return { tipo: 'visao', visao: VISAO_DA_TECLA[t] };
+  return t === 't' ? { tipo: 'hoje' } : t === 'c' ? { tipo: 'criar' } : t === '?' ? { tipo: 'ajuda' } : null;
 }
 
 /** Janelas da API: a listagem de compromissos e de eventos aceita até 62 dias; o resumo e as atualizações, até 366. */
@@ -114,13 +130,9 @@ export function lerEnderecoDoCalendario(params: { visao?: string | readonly stri
   return { visao: lerVisaoDoCalendario(params.visao, visaoPadrao(larguraDaJanela)), data: lerDataDoCalendario(params.data, hoje) };
 }
 
-/**
- * Visão de quem abre a tela sem `visao` no endereço. No celular (janela abaixo de 768 px, ver {@link agendaNoCelular}) Dia e
- * Semana são a lista por dia de hoje; no PC são a grade de horários. A visão é a mesma (Semana) nos dois: o que muda é o
- * modo ({@link modoDaVisao}).
- */
-export function visaoPadrao(_larguraDaJanela: number): VisaoDoCalendario {
-  return 'semana';
+/** Visão de quem abre a tela sem `visao` no endereço: a Lista no celular ({@link agendaNoCelular}), a Semana no PC. */
+export function visaoPadrao(larguraDaJanela: number): VisaoDoCalendario {
+  return agendaNoCelular(larguraDaJanela) ? 'lista' : 'semana';
 }
 
 /**
@@ -132,12 +144,13 @@ export function agendaNoCelular(larguraDaJanela: number): boolean {
   return larguraDaJanela < LARGURA_MENU_LATERAL;
 }
 
-export type ModoDaVisao = 'grade' | 'lista' | 'mes' | 'mesCompacto' | 'ano';
+export type ModoDaVisao = 'grade' | 'lista' | 'mes' | 'mesCompacto' | 'ano' | 'proximos';
 
 /** Como a visão se desenha na janela dada: Dia e Semana em grade de horários no PC e em lista por dia no celular. */
 export function modoDaVisao(visao: VisaoDoCalendario, larguraDaJanela: number): ModoDaVisao {
   const celular = agendaNoCelular(larguraDaJanela);
   if (visao === 'ano') return 'ano';
+  if (visao === 'lista') return 'proximos';
   if (visao === 'mes') return celular ? 'mesCompacto' : 'mes';
   return celular ? 'lista' : 'grade';
 }
@@ -145,6 +158,7 @@ export function modoDaVisao(visao: VisaoDoCalendario, larguraDaJanela: number): 
 /**
  * O período a buscar de cada visão. Dia: o dia. Semana: segunda a domingo. Mês: 6 semanas (42 dias) a partir da segunda da
  * semana do dia 1, que é exatamente a grade desenhada ({@link celulasDoMes}). Ano: 1/jan a 31/dez, só para o resumo.
+ * Lista: da data ao fim da mesma grade do Mês; o que vem depois são as páginas ({@link proximaPaginaDaLista}).
  */
 export function periodoDoCalendario(visao: VisaoDoCalendario, data: string): { de: string; ate: string } {
   if (visao === 'dia') return { de: data, ate: data };
@@ -153,6 +167,7 @@ export function periodoDoCalendario(visao: VisaoDoCalendario, data: string): { d
     const de = segundaDaSemana(primeiroDiaDoMes(data));
     return { de, ate: somarDias(de, DIAS_DO_MES_NA_GRADE - 1) };
   }
+  if (visao === 'lista') return { de: data, ate: periodoDoCalendario('mes', data).ate };
   const ano = data.slice(0, 4);
   return { de: `${ano}-01-01`, ate: `${ano}-12-31` };
 }
@@ -160,10 +175,16 @@ export function periodoDoCalendario(visao: VisaoDoCalendario, data: string): { d
 export type PeriodoDoCalendario = ReturnType<typeof periodoDoCalendario>;
 
 /**
- * O que se busca na API para a visão (agenda sem piscar, 21/12): Dia, Semana e Mês usam a mesma janela, a grade de 42 dias do
- * mês da data (a semana e o dia dela sempre cabem), e o Ano, o ano. Trocar entre as três não busca nada.
+ * O que se busca na API para a visão (agenda sem piscar, 21/12): Dia, Semana, Mês e Lista usam a mesma janela, a grade de 42 dias do
+ * mês da data (a semana e o dia dela sempre cabem), e o Ano, o ano. Trocar entre elas não busca nada.
  */
 export const janelaDaBusca = (visao: VisaoDoCalendario, data: string): PeriodoDoCalendario => periodoDoCalendario(visao === 'ano' ? 'ano' : 'mes', data);
+
+/** A página da Lista depois de `ate`: até o fim da grade do mês seguinte (a janela que já fica carregada). `null` no fim do calendário. */
+export function proximaPaginaDaLista(ate: string): PeriodoDoCalendario | null {
+  const de = somarDias(ate, 1);
+  return ehDataDoCalendario(de) ? { de, ate: periodoDoCalendario('mes', de).ate } : null;
+}
 
 /** A janela anterior e a próxima, que ficam carregadas para as setas; no limite do calendário (2000 a 2100) a de fora não vem. */
 export function janelasVizinhas(visao: VisaoDoCalendario, data: string): PeriodoDoCalendario[] {
@@ -172,11 +193,11 @@ export function janelasVizinhas(visao: VisaoDoCalendario, data: string): Periodo
 }
 
 /**
- * Anterior (-1) ou próximo (1) da visão: um dia, uma semana, um mês (o dia limitado ao fim do mês) ou um ano. Quem passaria
+ * Anterior (-1) ou próximo (1) da visão: um dia, uma semana (também na Lista), um mês (o dia limitado ao fim do mês) ou um ano. Quem passaria
  * de 2000 a 2100 fica onde está.
  */
 export function deslocarCalendario(visao: VisaoDoCalendario, data: string, sentido: 1 | -1): string {
-  const destino = visao === 'dia' ? somarDias(data, sentido) : visao === 'semana' ? somarDias(data, 7 * sentido)
+  const destino = visao === 'dia' ? somarDias(data, sentido) : visao === 'semana' || visao === 'lista' ? somarDias(data, 7 * sentido)
     : visao === 'mes' ? somarMeses(data, sentido) : somarAnos(data, sentido);
   return ehDataDoCalendario(destino) ? destino : data;
 }
@@ -195,12 +216,13 @@ export const nomeDoMes = (mes: number): string => MESES[mes - 1] ?? '';
 /**
  * Título do período em pt-BR, sem `Intl` (a saída muda entre o Jest e o Hermes): Dia "29 de outubro de 2026"; Semana curta,
  * para caber numa linha da barra (agenda: retoques, 23/11): "19–25 out. 2026", entre meses "26 out.–1 nov. 2026", entre anos
- * "28 dez. 2026–3 jan. 2027"; Mês "outubro de 2026"; Ano "2026".
+ * "28 dez. 2026–3 jan. 2027"; Mês "outubro de 2026"; Ano "2026"; Lista "a partir de 22 dez. 2026".
  */
 export function tituloDoCalendario(visao: VisaoDoCalendario, data: string): string {
   if (visao === 'dia') return dataPorExtenso(data);
   if (visao === 'mes') return `${MESES[partes(data)[1] - 1]} de ${partes(data)[0]}`;
   if (visao === 'ano') return String(partes(data)[0]);
+  if (visao === 'lista') return `a partir de ${partes(data)[2]} ${MESES_CURTOS[partes(data)[1] - 1]} ${partes(data)[0]}`;
   const { de, ate } = periodoDoCalendario('semana', data);
   const [a1, m1, d1] = partes(de);
   const [a2, m2, d2] = partes(ate);
@@ -295,7 +317,7 @@ export interface MiniCalendario {
 
 /**
  * O mini calendário do painel: o mês de `mesVisivel` (qualquer data dele; as setas do mini mudam só isso) com a data aberta
- * marcada e o período da visão (Dia, Semana ou o mês inteiro) em destaque. No Ano, só o dia marcado.
+ * marcada e o período da visão (Dia, Semana ou o mês inteiro) em destaque. No Ano e na Lista, só o dia marcado.
  */
 export function miniCalendario(mesVisivel: string, visao: VisaoDoCalendario, data: string, hoje: string): MiniCalendario {
   const destaque = visao === 'dia' || visao === 'semana' ? periodoDoCalendario(visao, data)
@@ -510,6 +532,33 @@ export const diasDoItem = (i: Pick<ItemDoCalendario, 'data' | 'dataFim'>): strin
 /** Só os itens que tocam algum dia de `de` a `ate`. */
 export const itensDoPeriodo = (itens: readonly ItemDoCalendario[], de: string, ate: string): ItemDoCalendario[] =>
   itens.filter((i) => i.data <= ate && i.dataFim >= de);
+
+/** Quanto a busca alcança para cada lado de hoje: seis meses (a API aceita até 366 dias com `busca`). */
+const DIAS_DA_BUSCA = 182;
+/** Com menos letras que isto a busca não sai (uma letra acha quase tudo). */
+export const LETRAS_DA_BUSCA = 2;
+export const periodoDaPesquisa = (hoje: string): PeriodoDoCalendario => ({ de: somarDias(hoje, -DIAS_DA_BUSCA), ate: somarDias(hoje, DIAS_DA_BUSCA) });
+
+/** A atualização não tem busca na API: o nome do aluno é conferido aqui, sem acento. */
+export const atualizacoesDaBusca = (lista: readonly AtualizacaoDaLista[], busca: string): AtualizacaoDaLista[] =>
+  lista.filter((a) => semAcento(a.nomeAluno ?? '').includes(semAcento(busca)));
+
+/** O achado da busca por dia: o que vem (o mais perto primeiro) e o que passou (o mais recente primeiro). Cada item uma vez, no dia em que começa. */
+export function resultadoDaBusca(itens: readonly ItemDoCalendario[], hoje: string): { proximos: ItemDoCalendario[]; anteriores: ItemDoCalendario[] } {
+  const emOrdem = [...itens].sort((a, b) => a.data.localeCompare(b.data) || compararItensDoCalendario(a, b));
+  return { proximos: emOrdem.filter((i) => i.dataFim >= hoje), anteriores: emOrdem.filter((i) => i.dataFim < hoje).reverse() };
+}
+
+/** Agrupa pelo dia do começo, na ordem em que os itens vêm. */
+export function agruparPeloComeco(itens: readonly ItemDoCalendario[]): DiaDoCalendario[] {
+  const dias = new Map<string, ItemDoCalendario[]>();
+  for (const i of itens) dias.set(i.data, [...(dias.get(i.data) ?? []), i]);
+  return [...dias].map(([data, doDia]) => ({ data, itens: [...doDia].sort(compararItensDoCalendario) }));
+}
+
+/** Os horários em que a pessoa já está ocupada: os compromissos dela de pé e os eventos com hora. */
+export const horariosOcupados = (itens: readonly ItemDoCalendario[], usuarioId: string | null): { inicio: string; fim: string }[] =>
+  itens.filter((i) => !i.diaInteiro && !i.cancelado && (i.fonte.origem === 'EVENTO' || (i.fonte.origem === 'COMPROMISSO' && i.fonte.compromisso.responsavelId === usuarioId)));
 
 export interface DiaDoCalendario {
   data: string;

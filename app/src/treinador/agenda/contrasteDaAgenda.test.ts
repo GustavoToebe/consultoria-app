@@ -1,4 +1,4 @@
-import type { CorDaAgenda } from '../../api/agendaTipos';
+import type { ChaveDaCorDaAgenda } from '../../api/agendaTipos';
 import { CONTRASTE_DO_GRAFICO, CONTRASTE_DO_TEXTO } from '../../dominio/agendaLegivel';
 import { coresComBordasReforcadas, coresComContraste } from '../../dominio/preferencias';
 import { PALETAS as CORES_DA_MARCA } from '../../dominio/paletas';
@@ -21,7 +21,7 @@ describe.each(VARIANTES)('itens da agenda no tema %s', (_nome, cores, variante) 
   const paleta = PALETA_DA_AGENDA[variante];
   const bases = [cores.superficie2, cores.superficie3, cores.sobre];
 
-  it.each(CHAVES_DA_AGENDA as CorDaAgenda[])('%s: a faixa ≥ 3:1 sobre o fundo neutro', (chave) => {
+  it.each(CHAVES_DA_AGENDA as ChaveDaCorDaAgenda[])('%s: a faixa ≥ 3:1 sobre o fundo neutro', (chave) => {
     for (const base of bases) expect(contraste(paleta[chave], base)).toBeGreaterThanOrEqual(CONTRASTE_DO_GRAFICO);
   });
 
