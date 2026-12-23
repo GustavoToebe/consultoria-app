@@ -330,11 +330,16 @@ do aluno. O `Botao primario` já saiu (neutro, D7); os demais itens abaixo ainda
 - PDFs: faixa, título das seções, cabeçalho das tabelas e valores em destaque (carga e quantidade);
 - prévias da Marca e das Preferências;
 - barra da sessão no editor de treino (`CartaoSessao`);
-- cartão para compartilhar (`cartaoDoTreino`, 30/11): o modelo "Cor da marca" (o calendário com os dias treinados saiu com a D10).
+- cartão para compartilhar (`cartaoDoTreino`, 30/11): o modelo "Cor da marca" (o calendário com os dias treinados saiu com a D10);
+- formulário público "Quero ser aluno" e as prévias dele (23/12, pedido do Gustavo; `ui/corDoFormulario`): opção escolhida, foco dos campos, barra de etapas e botão principal.
 
-**Exceção à seleção neutra nas páginas públicas de inscrição (27/11, pedido do Gustavo):** o cartão do plano escolhido
-(`EscolhaDoPlano`) e o passo atual (`PassosDaInscricao`) usam a cor da marca na peça (`marcaParaPeca`, 3:1) sobre fundo
-neutro, com ✓ ou círculo dizendo a escolha sem depender da cor. Os passos anteriores ficam com ✓.
+**Exceção à seleção neutra no formulário público de inscrição (27/11; ampliada em 23/12, pedidos do Gustavo):** dentro de
+`ComCorDoFormulario` (a página pública e as prévias da Inscrição e da Marca), a opção escolhida de qualquer pergunta (uma, várias, sim/não,
+escala, cartão do plano) tem fundo cheio na cor da marca (`pecaDoFormulario`: a própria cor ou o tom mais próximo com 3:1 sobre o cartão),
+texto e ✓ claros ou escuros a 4,5:1 (`textoSobre`). A não escolhida tem borda e texto normal. Como a marca pode ser vermelha, o escolhido
+sempre leva ✓ e o erro sempre leva ícone e texto. Sem cor definida, vale a seleção neutra. Fora desse contexto nada muda: as opções do resto
+do app seguem neutras. Disposição (`ui/OpcoesDoFormulario`): grade de 2 colunas iguais no celular e 3 na tela larga; a que não cabe ocupa a
+linha; com alguma opção acima de 34 letras, a pergunta inteira vira lista de quadros de 48 px.
 
 **Seleção nas Cobranças (14/12, D18.3, decidido pelo Gustavo):** a linha marcada para o lote na tabela de Financeiro › Cobranças usa a seleção neutra do app, a mesma da lista de alunos (fundo `sobre`, sem borda nem cor de ação; `ui/Tabela`, prop `selecionada`). A caixa marcada diz o estado sem depender da cor e a `BarraDeSelecaoDeCobrancas` conta e age sobre as marcadas.
 

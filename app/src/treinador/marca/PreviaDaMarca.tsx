@@ -1,4 +1,4 @@
-import { Dumbbell, FlaskConical, House, RefreshCw, Salad, Smartphone, UserRound, type LucideIcon } from 'lucide-react-native';
+import { Check, Dumbbell, FlaskConical, House, RefreshCw, Salad, Smartphone, UserRound, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import type { Marca, Tema } from '../../api/tipos';
 import { modoDoTema, temaDaPrevia, type ModoDaPrevia } from '../../dominio/previaDaMarca';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, fontes, marcaParaPeca, marcaParaTexto, paletaDe, RAIO, RAIO_CONTROLE, textoSobre, type Cores } from '../../tema/tokens';
+import { coresDaOpcao, pecaDoFormulario } from '../../ui/corDoFormulario';
 import { Escolha } from '../../ui/Escolha';
 import { Grade } from '../../ui/Grade';
 import { ListaComIcones } from '../../ui/ListaComIcones';
@@ -18,6 +19,8 @@ import { Escala, Inerte } from './Escala';
 import { MiniaturaDoEmail, MiniaturaDoPdf } from './MiniaturasDaMarca';
 
 const MODOS: { valor: ModoDaPrevia; rotulo: string }[] = [{ valor: 'ESCURO', rotulo: 'Escuro' }, { valor: 'CLARO', rotulo: 'Claro' }];
+type TelaPublicaDaPrevia = 'entrar' | 'inscricao';
+const TELAS: { valor: TelaPublicaDaPrevia; rotulo: string }[] = [{ valor: 'entrar', rotulo: 'Tela de entrar' }, { valor: 'inscricao', rotulo: 'Quero ser aluno' }];
 
 interface Props {
   marca: Marca;
@@ -41,6 +44,8 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
   const { temFuncionalidade } = useSessao();
   // O modo escolhido vale para o tema em que foi escolhido: trocar o tema padrão volta a prévia ao modo dele.
   const [vista, setVista] = useState<{ de: Tema; modo: ModoDaPrevia } | null>(null);
+  // O segundo celular mostra a tela de entrar ou o formulário de inscrição (23/12).
+  const [tela, setTela] = useState<TelaPublicaDaPrevia>('entrar');
   const modo = vista && vista.de === tema ? vista.modo : modoDoTema(tema);
   const mostrado = temaDaPrevia(tema, modo);
   const { nome, cores } = paletaDe(mostrado);
@@ -57,9 +62,15 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
           <Celular legenda="Início do aluno" descricao={`Prévia do Início do aluno na paleta ${nome}`} testID="previa-da-paleta" cores={cores}>
             <InicioDoAluno marca={marca} cores={cores} />
           </Celular>
-          <Celular legenda="Tela de entrar" descricao={`Prévia da tela de entrar na paleta ${nome}`} testID="previa-de-entrar" cores={cores}>
-            <TelaDeEntrar marca={marca} cores={cores} />
-          </Celular>
+          {tela === 'entrar' ? (
+            <Celular legenda="Tela de entrar" descricao={`Prévia da tela de entrar na paleta ${nome}`} testID="previa-de-entrar" cores={cores}>
+              <TelaDeEntrar marca={marca} cores={cores} />
+            </Celular>
+          ) : (
+            <Celular legenda="Quero ser aluno" descricao={`Prévia do formulário de inscrição na paleta ${nome}`} testID="previa-da-inscricao" cores={cores}>
+              <QueroSerAluno marca={marca} cores={cores} />
+            </Celular>
+          )}
         </View>
       </Escala>
     </Inerte>
@@ -81,7 +92,7 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
           {/* O desenho dos celulares é inerte e fora do leitor de tela: este texto diz o que ele mostra. Deitada (tela muito
               larga), as três frases lado a lado ocupam a largura do título: numa pilha de frases curtas sobrava uma faixa vazia. */}
           <ListaComIcones colunas={deitada ? 3 : 1} itens={[
-            { icone: Smartphone, texto: 'O Início do aluno e a tela de entrar, o cabeçalho do PDF e o e-mail de convite.' },
+            { icone: Smartphone, texto: 'O Início do aluno, a tela de entrar ou o formulário de inscrição, o cabeçalho do PDF e o e-mail de convite.' },
             { icone: RefreshCw, texto: `Muda junto com o que você escolhe ${larga ? 'ao lado' : 'acima'}.` },
             { icone: FlaskConical, texto: 'Dados de exemplo, nada é enviado.' },
           ]} />
@@ -90,6 +101,7 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
           <Texto variante="rotulo" aria-hidden>Ver em</Texto>
           <Escolha opcoes={MODOS} valor={modo} aoMudar={(m) => setVista({ de: tema, modo: m })} descricao="Ver a prévia em" />
           <Texto variante="suave">{`Paleta ${nome}`}</Texto>
+          <Escolha opcoes={TELAS} valor={tela} aoMudar={setTela} descricao="Segunda tela da prévia" />
         </View>
       </View>
       {deitada ? (
@@ -194,6 +206,47 @@ function TelaDeEntrar({ marca, cores }: { marca: Marca; cores: Cores }) {
   );
 }
 
+const INTERESSES_DA_PREVIA = ['Treino', 'Dieta', 'Treino e dieta', 'Ainda não sei'];
+const ACADEMIAS_DA_PREVIA = ['Academia completa, com máquinas e pesos livres', 'Em casa, com halteres e elásticos'];
+
+/** O formulário "Quero ser aluno" na parte 2: etapas, uma pergunta curta em grade, uma em lista e o botão, nas cores que a página usa. */
+function QueroSerAluno({ marca, cores }: { marca: Marca; cores: Cores }) {
+  const peca = pecaDoFormulario(marca.corPrimaria, cores);
+  const botao = peca ?? cores.texto;
+  const opcao = (rotulo: string, marcada: boolean, naLista: boolean) => {
+    const c = coresDaOpcao(cores, peca, { marcada });
+    return (
+      <View key={rotulo} style={[estilos.opcao, naLista ? estilos.opcaoDaLista : estilos.opcaoDaGrade, { backgroundColor: c.fundo, borderColor: c.borda }]}>
+        {naLista ? <View style={[estilos.circulo, { borderColor: c.borda === c.fundo ? c.texto : c.borda }]}>{marcada ? <Check size={11} color={c.texto} strokeWidth={3} /> : null}</View>
+          : marcada ? <Check size={14} color={c.texto} strokeWidth={3} /> : null}
+        <Texto style={[estilos.textoDaOpcao, { color: c.texto, fontFamily: marcada ? fontes.semi : fontes.normal }]}>{rotulo}</Texto>
+      </View>
+    );
+  };
+  return (
+    <View style={estilos.entrar}>
+      <MarcaTitulo marca={marca} tamanho="pequeno" fundo={cores.fundo} />
+      <Texto style={[estilos.tituloDeEntrar, { color: cores.texto }]}>Quero ser aluno</Texto>
+      <View style={estilos.etapas}>
+        <View style={[estilos.etapa, { backgroundColor: botao }]}><Check size={14} color={textoSobre(botao)} strokeWidth={3} /></View>
+        <Texto style={[estilos.miudo, { color: cores.textoSuave }]}>Seu contato</Texto>
+        <View style={[estilos.ligacao, { backgroundColor: botao }]} />
+        <View style={[estilos.etapa, { backgroundColor: botao }]}><Texto style={[estilos.iniciais, { color: textoSobre(botao) }]}>2</Texto></View>
+        <Texto style={[estilos.rotuloDoCampo, { color: cores.texto }]}>Sobre você</Texto>
+      </View>
+      <View style={[estilos.cartao, estilos.campos, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
+        <Texto style={[estilos.rotuloDoCampo, { color: cores.texto }]}>O que você procura? (opcional)</Texto>
+        <View style={estilos.gradeDeOpcoes}>{INTERESSES_DA_PREVIA.map((r, i) => opcao(r, i === 2, false))}</View>
+        <Texto style={[estilos.rotuloDoCampo, { color: cores.texto }]}>Em que tipo de academia você treina?</Texto>
+        <View style={estilos.listaDeOpcoes}>{ACADEMIAS_DA_PREVIA.map((r, i) => opcao(r, i === 0, true))}</View>
+        <View style={[estilos.botao, estilos.botaoCheio, { backgroundColor: botao }]}>
+          <Texto style={[estilos.textoDoBotao, { color: textoSobre(botao) }]}>Enviar inscrição</Texto>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
   // `cresce`: na coluna ao lado do formulário o cartão da prévia vai até a base da linha (`ComPrevia` com `esticar`) e a sobra
   // vai para os celulares (mais compridos) e, deitada, para o papel do PDF e do e-mail; sem sobra, não muda nada.
@@ -204,7 +257,7 @@ const estilos = StyleSheet.create({
   miniaturasEmColuna: { flexGrow: 1, gap: espaco(2) },
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
   titulos: { flexGrow: 1, flexShrink: 1, flexBasis: 240, gap: 2 },
-  verEm: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  verEm: { flexShrink: 1, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   celulares: { flexDirection: 'row', gap: VAO_DOS_CELULARES },
   corpo: { padding: espaco(2), gap: espaco(1.5) },
   topoDoInicio: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
@@ -234,5 +287,15 @@ const estilos = StyleSheet.create({
   campos: { gap: espaco(1.5) },
   campo: { gap: 4 },
   rotuloDoCampo: { fontFamily: fontes.semi, fontSize: 13, lineHeight: 18 },
+  etapas: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
+  etapa: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  ligacao: { flex: 1, height: 2 },
+  gradeDeOpcoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  listaDeOpcoes: { gap: espaco(1) },
+  opcao: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), paddingHorizontal: espaco(1), paddingVertical: 4, borderWidth: 1, borderRadius: RAIO_CONTROLE },
+  opcaoDaGrade: { flexBasis: '40%', flexGrow: 1, justifyContent: 'center' },
+  opcaoDaLista: { alignSelf: 'stretch' },
+  circulo: { width: 18, height: 18, borderWidth: 2, borderRadius: 9, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  textoDaOpcao: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
   caixa: { height: 40, borderWidth: 1, borderRadius: RAIO_CONTROLE },
 });

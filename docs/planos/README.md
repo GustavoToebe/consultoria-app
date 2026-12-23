@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Inscrição pública: cor do time e layout das perguntas](inscricao-cor-e-layout-23-12.md) · Em andamento (branch `inscricao-cor-layout-23-12`; falta a CI). Escolhido na cor da marca, lista e grade de opções, "(opcional)" que desmarca, Editar e Voltar, rolagem até a obrigatória que falta e as duas prévias.
 - [Área de enviar arquivo](area-de-envio.md) · Em andamento (branch `area-de-envio-23-12`; feito no código, falta PR e CI). `ui/AreaDeEnvio` no "Trazer pronto", fotos antigas, exame, planilha, PDF do contrato e logo.
 - [Acabamento visual que ficou para trás](acabamento-visual-23-12.md) · Em andamento (branch `acabamento-23-12`; falta a CI). Lembretes sem pular ao salvar, "Salvar como receita" inteiro no celular, contorno das escolhas sem resposta e coluna fixa sem o topo cortado.
 - [Evolução da ficha](evolucao-da-ficha-22-12.md) · Em andamento (branch `evolucao-22-12`; aguardando PR e CI). Período único da aba, progresso por exercício em lista, esforço e duração em barras e fotos por data com peso e filtros.

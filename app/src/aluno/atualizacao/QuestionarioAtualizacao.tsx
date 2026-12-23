@@ -12,6 +12,7 @@ import {
 } from '../../dominio/atualizacaoQuestionario';
 import { erroDaData, regraDaPerguntaData } from '../../dominio/datasValidas';
 import { dataDaTela, dataParaTela, mascaraDeNumero } from '../../dominio/formatos';
+import { rotuloOpcionalDaPergunta } from '../../dominio/opcoesDoFormulario';
 import { textoDaParte } from '../../dominio/paginasDoQuestionario';
 import { escalaDaNota, LIMITES_QUESTIONARIO as L, TIPOS_DE_PERGUNTA } from '../../dominio/questionario';
 import { notaDoCadastro } from '../../dominio/anamnese';
@@ -22,15 +23,17 @@ import { espaco, fontes, RAIO } from '../../tema/tokens';
 import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Botao } from '../../ui/Botao';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
-import { Campo } from '../../ui/Campo';
+import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
 import { CamposDeEndereco } from '../../ui/CamposDeEndereco';
 import { CampoData, CampoNumerico } from '../../ui/Campos';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
 import { Cartao } from '../../ui/Cartao';
+import { useCorDoFormulario } from '../../ui/corDoFormulario';
 import { Escolha } from '../../ui/Escolha';
 import { EscolhaEmFolha, OPCOES_PARA_BUSCAR } from '../../ui/EscolhaEmFolha';
 import { EscalaDeNota } from '../../ui/EscalaDeNota';
+import { OpcoesDoFormulario } from '../../ui/OpcoesDoFormulario';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { SeletorDeNota } from '../../ui/SeletorDeNota';
 import { Texto } from '../../ui/Texto';
@@ -185,14 +188,16 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
   erro?: string; nota?: string | null; lista: readonly ItemDaLista[]; carregarFotoDaEquipe?: (fotoId: string) => Promise<Blob>; aoMudar?: (valor: RespostaAtualizacao) => void;
 }) {
   const { cores } = useTema();
-  const rotulo = `${p.rotulo}${p.obrigatoria ? ' *' : ''}`;
+  // Formulário público de inscrição e a prévia dele: opções na cor da marca e "(opcional)" no título (23/12).
+  const daInscricao = useCorDoFormulario() !== null;
+  const rotulo = p.obrigatoria ? `${p.rotulo} *` : daInscricao ? rotuloOpcionalDaPergunta(p.rotulo) : p.rotulo;
   // A média de dias só vale onde a API a aceita (TEXTO e NUMERO): numa escolha que veio com o campo, fica a ajuda escrita.
   const ajuda = p.ajudaAutomatica === 'MEDIA_DIAS_TREINO' && aceitaAjudaAutomatica(p.tipo) && resumo?.mediaDiasPorSemana != null
     ? fraseDaMediaDeTreino(resumo.mediaDiasPorSemana, false)
     : p.ajuda;
   const ajudaTexto = ajuda ? <Texto variante="pequeno">{ajuda}</Texto> : null;
-  // Mesmo tom e região viva do erro do `Campo`, para todos os controles avisarem igual.
-  const mensagemErro = erro ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{erro}</Texto> : null;
+  // A mesma mensagem do `Campo` (ícone e texto), para todos os controles avisarem igual.
+  const mensagemErro = erro ? <MensagemDeErro erro={erro} /> : null;
   if (p.tipo === 'DATA_AUTOMATICA') return <View style={estilos.pergunta}><Texto variante="rotulo" cor={cores.texto}>{p.rotulo}</Texto><Texto numerico>{dataParaTela(dataAtualizacao ?? null) || '—'}</Texto></View>;
   if (p.tipo === 'FOTOS') return <View style={estilos.pergunta}>
     <CampoFotos pergunta={p} valor={valor} carregarDaEquipe={carregarFotoDaEquipe} rotulo={aoMudar ? rotulo : p.rotulo} respondendo={!!aoMudar} />{mensagemErro}
@@ -217,6 +222,9 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
         rotuloMinimo={p.rotuloMin} rotuloMaximo={p.rotuloMax} limpavel={!p.obrigatoria} aoMudar={aoMudar} />
       {ajudaTexto}{mensagemErro}
     </View>;
+  }
+  if (daInscricao && !temImagemNasOpcoes(p) && (p.tipo === 'SIM_NAO' || p.tipo === 'ESCOLHA_UNICA' || p.tipo === 'MULTIPLA_ESCOLHA')) {
+    return <OpcoesDaInscricao p={p} valor={valor} rotulo={rotulo} ajuda={ajuda} erro={erro} aoMudar={aoMudar} />;
   }
   if (p.tipo === 'SIM_NAO') return <View style={estilos.pergunta}>
     <Escolha rotulo={rotulo} opcoes={SIM_NAO} valor={simNaoParaEscolha(valor)} limpavel={!p.obrigatoria}
@@ -284,7 +292,10 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
     {p.texto?.trim() ? <View style={[estilos.documento, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
       <TextoFormatado texto={p.texto} />
     </View> : null}
-    <CaixaSelecao rotulo={p.declaracao ?? 'Li e concordo.'} marcado={valor === true} aoMudar={(marcado) => aoMudar(marcado ? true : null)} />
+    {daInscricao
+      ? <OpcoesDoFormulario multipla descricao={rotulo} opcoes={[{ valor: 'sim', rotulo: p.declaracao ?? 'Li e concordo.' }]} marcadas={valor === true ? ['sim'] : []}
+        aoTocar={() => aoMudar(valor === true ? null : true)} />
+      : <CaixaSelecao rotulo={p.declaracao ?? 'Li e concordo.'} marcado={valor === true} aoMudar={(marcado) => aoMudar(marcado ? true : null)} />}
     {ajudaTexto}{mensagemErro}
   </View>;
   if (p.tipo === 'DATA') return <CampoDeData rotulo={rotulo} valor={valor} ajuda={ajuda ?? (p.somentePassado ? 'Hoje ou antes.' : undefined)} erro={erro} somentePassado={p.somentePassado === true} aoMudar={aoMudar} />;
@@ -298,6 +309,25 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
     keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" maxLength={L.emailTamanho} erro={erro} ajuda={ajuda} />;
   return <Campo rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}
     linhas={p.tipo === 'TEXTO_LONGO' ? 5 : undefined} maxLength={tamanhoDoTexto(p)} erro={erro} ajuda={[ajuda, nota].filter(Boolean).join(' ') || undefined} />;
+}
+
+/** Sim ou não, uma escolha e várias escolhas no formulário público de inscrição: as opções na cor da marca; a opcional desmarca ao tocar de novo. */
+function OpcoesDaInscricao({ p, valor, rotulo, ajuda, erro, aoMudar }: {
+  p: PerguntaAtualizacao; valor: RespostaAtualizacao; rotulo: string; ajuda?: string | null; erro?: string; aoMudar: (valor: RespostaAtualizacao) => void;
+}) {
+  const comum = { rotulo, ajuda: ajuda ?? undefined, erro };
+  if (p.tipo === 'MULTIPLA_ESCOLHA') {
+    const marcadas = Array.isArray(valor) ? valor : [];
+    return <OpcoesDoFormulario {...comum} multipla opcoes={(p.opcoes ?? []).map((o) => ({ valor: o.id, rotulo: o.rotulo }))} marcadas={marcadas}
+      aoTocar={(id) => aoMudar(alternarMarcado(marcadas, p.opcoes ?? [], id))} />;
+  }
+  if (p.tipo === 'SIM_NAO') {
+    const escolha = simNaoParaEscolha(valor);
+    return <OpcoesDoFormulario {...comum} opcoes={SIM_NAO} marcadas={escolha ? [escolha] : []}
+      aoTocar={(v) => { if (v !== escolha) aoMudar(escolhaParaSimNao(v)); else if (!p.obrigatoria) aoMudar(null); }} />;
+  }
+  return <OpcoesDoFormulario {...comum} opcoes={(p.opcoes ?? []).map((o) => ({ valor: o.id, rotulo: o.rotulo }))} marcadas={typeof valor === 'string' ? [valor] : []}
+    aoTocar={(id) => { if (id !== valor) aoMudar(id); else if (!p.obrigatoria) aoMudar(null); }} />;
 }
 
 /** O formulário travado durante o envio: rótulo sem asterisco e o valor em texto (a leitura do enviado é `LeituraDasRespostas`). */
@@ -331,18 +361,22 @@ function GradeParaResponder({ p, valor, aoMudar, faltando }: {
   p: PerguntaAtualizacao; valor: RespostaAtualizacao; aoMudar: (valor: RespostaAtualizacao) => void; faltando: boolean;
 }) {
   const { cores } = useTema();
+  const daInscricao = useCorDoFormulario() !== null;
   const marcadas = typeof valor === 'object' && valor !== null && !Array.isArray(valor) ? valor as Record<string, string> : {};
+  const responder = (linha: string, coluna: string | null) => {
+    const nova = { ...marcadas };
+    if (coluna == null) delete nova[linha]; else nova[linha] = coluna;
+    aoMudar(Object.keys(nova).length ? nova : null);
+  };
   const colunas = (p.colunas ?? []).map((c) => ({ valor: c.id, rotulo: c.rotulo }));
   return <View style={[estilos.listaDaGrade, { borderColor: cores.divisor }]}>
     {(p.linhas ?? []).map((l, i) => <View key={l.id} style={[estilos.linhaDaGrade, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
       <Texto style={estilos.rotuloDaLinha}>{l.rotulo}</Texto>
       {faltando && marcadas[l.id] == null ? <Texto variante="pequeno" cor={cores.perigo}>Falta responder esta linha.</Texto> : null}
-      <Escolha compacta descricao={l.rotulo} opcoes={colunas} valor={marcadas[l.id] ?? null} limpavel
-        aoMudar={(coluna) => {
-          const nova = { ...marcadas };
-          if (coluna == null) delete nova[l.id]; else nova[l.id] = coluna;
-          aoMudar(Object.keys(nova).length ? nova : null);
-        }} />
+      {daInscricao
+        ? <OpcoesDoFormulario descricao={l.rotulo} opcoes={colunas} marcadas={marcadas[l.id] ? [marcadas[l.id]] : []}
+          aoTocar={(coluna) => responder(l.id, coluna === marcadas[l.id] ? null : coluna)} />
+        : <Escolha compacta descricao={l.rotulo} opcoes={colunas} valor={marcadas[l.id] ?? null} limpavel aoMudar={(coluna) => responder(l.id, coluna)} />}
     </View>)}
   </View>;
 }
@@ -357,7 +391,7 @@ function CampoDeData({ rotulo, valor, ajuda, erro, somentePassado, aoMudar }: {
   const [texto, setTexto] = useState(() => (typeof valor === 'string' ? dataParaTela(valor) || valor : ''));
   return <View style={estilos.pergunta}>
     {/* Data fora da faixa (nascimento antes de 1900, ano 0260): a mensagem do campo, no lugar do aviso genérico do envio. */}
-    <CampoData rotulo={rotulo} valor={texto} erro={erroDaData(texto, rotulo.replace(/\s*\*$/, ''), regraDaPerguntaData(somentePassado)) ?? erro} aoMudar={(t) => {
+    <CampoData rotulo={rotulo} valor={texto} erro={erroDaData(texto, rotulo.replace(/\s*(\*|\(opcional\))$/, ''), regraDaPerguntaData(somentePassado)) ?? erro} aoMudar={(t) => {
       setTexto(t);
       const iso = dataDaTela(t);
       aoMudar(t.trim() === '' ? null : typeof iso === 'string' ? iso : t);
