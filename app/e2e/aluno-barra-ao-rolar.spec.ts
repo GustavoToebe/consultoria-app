@@ -2,10 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { PaginaDoMural, PostDoMural } from '../src/api/comunidadeTipos';
+import type { PostDoMural } from '../src/api/comunidadeTipos';
 import type { ConteudoDieta, ItemDieta, PastaDoAluno, Refeicao, RegistroPeso } from '../src/api/tipos';
 import { ALUNO, erroApi, json, simularApi } from './api-falsa';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { muralDaEquipeFalso } from './mural-falso';
 
 /**
  * Barra de baixo do aluno no celular (R4 de `docs/planos/rodada-apk-29-11.md`; `ui/BarraAoRolar`, regra em
@@ -47,7 +48,6 @@ const POSTS: PostDoMural[] = Array.from({ length: 8 }, (_, i) => ({
   ...POST, id: `a${i}`, autorId: 'u1', autorNome: 'Treinadora Teste', autorEhAluno: false, tipo: 'AVISO', totalComentarios: i,
   texto: `Aviso fictício ${i + 1}: a academia muda o horário na sexta e o treino de teste segue a semana com constância.`,
 }));
-const pagina = (content: PostDoMural[]): PaginaDoMural => ({ content, totalElements: content.length });
 
 async function abrir(page: Page, caminho = '/aluno', tema: 'ESCURO' | 'CLARO' = 'ESCURO', sessoes = SESSOES) {
   await page.setViewportSize({ width: LARGURA, height: ALTURA });
@@ -67,7 +67,7 @@ async function abrir(page: Page, caminho = '/aluno', tema: 'ESCURO' | 'CLARO' = 
     'GET /aluno/fotos/linha-do-tempo': { corpo: [] },
     'GET /aluno/avaliacoes-fisicas': { corpo: [] },
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false, pod: null } },
-    'GET /aluno/comunidade/mural': (_p, route) => json(route, pagina(POSTS)),
+    'GET /aluno/comunidade/mural': (p, route) => json(route, muralDaEquipeFalso(POSTS, p)),
     'GET /aluno/comunidade/aulas': { corpo: [] },
     'GET /aluno/comunidade/conquistas': { corpo: [] },
     'GET /aluno/comunidade/perfis': { corpo: { itens: [], total: 0 } },

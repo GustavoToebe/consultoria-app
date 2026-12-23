@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, type RefObject } from 'react';
 import { Platform, type LayoutChangeEvent, type View } from 'react-native';
 
+import type { Retangulo } from '../dominio/lugarDoBalao';
 import { espaco } from '../tema/tokens';
 
 /**
@@ -20,7 +21,11 @@ export function baseDoAviso(margemInferior: number, rodape: number | null, naFol
 // Celular nativo (sem DOM para sondar): o rodapé fixo da página publica onde fica o topo dele na janela
 // (`measureInWindow`), e o `AvisoProvider` publica o pé da camada do aviso, medido do mesmo jeito. As duas pontas na mesma
 // régua: `useWindowDimensions` engana no Android de ponta a ponta (barra de navegação e de status).
-const topos = new Map<string, number>();
+const rodapes = new Map<string, Retangulo>();
+/** Peças soltas embaixo da tela (o "↑" e o próprio aviso, `ui/Flutuante`): só o balão do assistente desvia delas. */
+const soltas = new Map<string, Retangulo>();
+const ouvintes = new Set<() => void>();
+const mudou = () => ouvintes.forEach((o) => o());
 let peDaCamada: number | null = null;
 
 /** Nativo: o `AvisoProvider` informa o pé da camada dele na janela (y + altura, por `measureInWindow`). */
@@ -30,8 +35,8 @@ export function registrarPeDaCamada(pe: number | null): void {
 
 /** Nativo: px do topo do rodapé fixo mais alto ao pé da camada do aviso, ou `null` sem rodapé (ou antes das medidas). */
 export function distanciaDoRodapeRegistrado(): number | null {
-  if (peDaCamada === null || topos.size === 0) return null;
-  const distancia = Math.round(peDaCamada - Math.min(...topos.values()));
+  if (peDaCamada === null || rodapes.size === 0) return null;
+  const distancia = Math.round(peDaCamada - Math.min(...[...rodapes.values()].map((r) => r.y)));
   return distancia > 0 ? distancia : null;
 }
 
@@ -42,16 +47,18 @@ export function distanciaDoRodapeRegistrado(): number | null {
  * shortcut: vale enquanto a tela está montada; as rotas do treinador vêm por `Slot` (a tela de trás desmonta). Uma tela
  * com rodapé que fique montada sob outra num `Stack` subiria o aviso da de cima: registrar só com a tela em foco.
  */
-export function useRegistroDoRodapeFixo(): { ref: RefObject<View | null>; onLayout: (e: LayoutChangeEvent) => void } {
+export function useRegistroDoRodapeFixo(solta = false): { ref: RefObject<View | null>; onLayout: (e: LayoutChangeEvent) => void } {
   const id = useId();
   const ref = useRef<View>(null);
+  const registro = solta ? soltas : rodapes;
   useEffect(() => () => {
-    topos.delete(id);
-  }, [id]);
+    if (registro.delete(id)) mudou();
+  }, [id, registro]);
   const onLayout = () => {
-    ref.current?.measureInWindow((_x, y, _largura, altura) => {
-      if (altura > 0) topos.set(id, y);
-      else topos.delete(id);
+    ref.current?.measureInWindow((x, y, w, h) => {
+      if (h > 0) registro.set(id, { x, y, w, h });
+      else registro.delete(id);
+      mudou();
     });
   };
   return { ref, onLayout };
@@ -109,7 +116,8 @@ export function useRegistroDoRodapeDaFolha(nome: string, temRodape: boolean, rod
 
 /** Só para os testes: esquece os rodapés e o pé da camada. */
 export function limparRegistroDoRodape(): void {
-  topos.clear();
+  rodapes.clear();
+  soltas.clear();
   rodapesDeFolha.clear();
   peDaCamada = null;
 }
@@ -154,4 +162,50 @@ export function topoDoRodapeFixo(linha: number): number | null {
     atual = topo;
   }
   return achou ? Math.round(atual) : null;
+}
+
+/**
+ * O que está embaixo da tela agora, para o balão do assistente desviar (`dominio/balaoDoAgente`): as barras fixas e as peças
+ * soltas (`ui/Flutuante`: o "↑" e o aviso). No celular vale o registro; na web, o DOM, sondando as barras nas colunas `xs`.
+ */
+export function pecasDeBaixo(xs: readonly number[]): { rodapes: Retangulo[]; soltas: Retangulo[] } {
+  if (Platform.OS !== 'web') return { rodapes: [...rodapes.values()], soltas: [...soltas.values()] };
+  if (typeof document === 'undefined' || typeof document.elementsFromPoint !== 'function') return { rodapes: [], soltas: [] };
+  const janela = window.innerHeight;
+  const barras = new Set<Element>();
+  for (const x of xs) {
+    for (let y = janela - 1; y > janela / 2; y -= PASSO) {
+      for (const el of document.elementsFromPoint(x, y)) if (eRodape(el, janela)) barras.add(el);
+    }
+  }
+  const caixa = (el: Element): Retangulo => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  };
+  return {
+    rodapes: [...barras].map(caixa),
+    soltas: [...document.querySelectorAll('[data-flutuante]')].filter((el) => !el.closest('[role="dialog"]')).map(caixa),
+  };
+}
+
+/** Avisa quando `pecasDeBaixo` pode ter mudado: no celular, a cada registro; na web, ao rolar, mudar a janela ou a página. */
+export function observarPecasDeBaixo(aoMudar: () => void): () => void {
+  if (Platform.OS !== 'web') {
+    ouvintes.add(aoMudar);
+    return () => { ouvintes.delete(aoMudar); };
+  }
+  if (typeof MutationObserver === 'undefined') return () => undefined;
+  let espera: ReturnType<typeof setTimeout> | null = null;
+  // Uma medida a cada 100 ms no máximo, sempre com a última mudança.
+  const depois = () => { espera ??= setTimeout(() => { espera = null; aoMudar(); }, 100); };
+  const observador = new MutationObserver(depois);
+  observador.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+  window.addEventListener('scroll', depois, true);
+  window.addEventListener('resize', depois);
+  return () => {
+    if (espera) clearTimeout(espera);
+    observador.disconnect();
+    window.removeEventListener('scroll', depois, true);
+    window.removeEventListener('resize', depois);
+  };
 }

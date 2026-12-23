@@ -1,0 +1,347 @@
+package br.com.treinos.api.comunidade;
+
+import br.com.treinos.api.AbstractIntegrationTest;
+import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.web.Fuso;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * V218/V219: desafios da comunidade. Sete alunos fictícios com acesso; as sessões concluídas são gravadas direto (o que vale é a
+ * linha em {@code sessao_concluida}), sobre a versão publicada de um treino de teste.
+ */
+@AutoConfigureMockMvc
+class DesafiosIntegrationTest extends AbstractIntegrationTest {
+
+    private static final String EQUIPE = "/comunidade/desafios";
+    private static final String ALUNO = "/aluno/comunidade/desafios";
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private JsonMapper json;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private ApuracaoDosDesafios apuracao;
+
+    private ApiDeTeste api;
+    private JsonNode admin;
+    private final List<UUID> alunos = new ArrayList<>();
+    private final List<JsonNode> logins = new ArrayList<>();
+    private String versao;
+    private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+
+    @BeforeEach
+    void preparar() throws Exception {
+        api = new ApiDeTeste(mvc, json);
+        admin = api.novoTreinador();
+        for (String nome : List.of("Ana Alfa", "Bia Beta", "Caio Gama", "Davi Delta", "Eva Epsilon", "Fabio Zeta", "Gil Eta")) {
+            UUID aluno = api.criarAluno(admin, nome + " Fictício");
+            alunos.add(aluno);
+            logins.add(api.convidarEEntrar(admin, aluno));
+        }
+        api.publicarTreino(admin, alunos.getFirst(), ApiDeTeste.treino().conteudo());
+        versao = api.get("/aluno/painel", logins.getFirst(), 200).get("treino").get("versaoId").asString();
+    }
+
+    // ---- ajudantes ----
+
+    private Map<String, Object> corpo(String podId) {
+        Map<String, Object> c = new LinkedHashMap<>();
+        c.put("titulo", "Desafio de constância");
+        c.put("premio", "Uma camiseta");
+        c.put("empate", "Sorteio entre os empatados");
+        c.put("inicio", hoje.minusDays(10).toString());
+        c.put("fim", hoje.plusDays(5).toString());
+        c.put("podId", podId);
+        return c;
+    }
+
+    private String publicado(String podId) throws Exception {
+        String id = api.post(EQUIPE, admin, corpo(podId), 200).get("id").asString();
+        api.post(EQUIPE + "/" + id + "/publicar", admin, Map.of(), 200);
+        return id;
+    }
+
+    private void aderir(int i, String desafio, LocalDate em) throws Exception {
+        api.put(ALUNO + "/" + desafio + "/participacao", logins.get(i), Map.of(), 204);
+        jdbc.update("update comunidade_desafio_participante set aderiu_em = ? where desafio_id = ?::uuid and aluno_id = ?",
+                Timestamp.from(em.atTime(12, 0).atZone(Fuso.BRASILIA).toInstant()), desafio, alunos.get(i));
+    }
+
+    private UUID sessao(int i, LocalDate data, boolean concluida, boolean soGuia, Instant recebidaEm) {
+        UUID uid = UUID.randomUUID();
+        jdbc.update("insert into sessao_concluida(id,consultoria_id,aluno_id,plano_versao_id,sessao_uid,data,concluida,resultado,"
+                + "so_guia,alterado_no_aparelho_em,criado_em,atualizado_em) select ?, consultoria_id, id, ?::uuid, ?, ?, ?, ?::varchar, ?, "
+                + "now(), ?, ? from aluno where id = ?", UUID.randomUUID(), versao, uid, data, concluida, concluida ? "COMPLETA" : null,
+                soGuia, Timestamp.from(recebidaEm), Timestamp.from(recebidaEm), alunos.get(i));
+        return uid;
+    }
+
+    private void treinos(int i, int quantos) {
+        for (int d = 1; d <= quantos; d++) {
+            sessao(i, hoje.minusDays(d), true, false, Instant.now());
+        }
+    }
+
+    private JsonNode doDesafio(JsonNode lista, String id) {
+        for (JsonNode d : lista) {
+            if (d.get("id").asString().equals(id)) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    private JsonNode equipe(String id) throws Exception {
+        return doDesafio(api.get(EQUIPE, admin, 200), id);
+    }
+
+    private JsonNode aluno(int i, String id) throws Exception {
+        return doDesafio(api.get(ALUNO, logins.get(i), 200), id);
+    }
+
+    private static List<String> placar(JsonNode desafio) {
+        List<String> r = new ArrayList<>();
+        desafio.get("placar").forEach(l -> r.add(l.get("posicao").asInt() + " " + l.get("nome").asString() + " " + l.get("treinos").asInt()));
+        return r;
+    }
+
+    private int contar(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Integer.class, args);
+    }
+
+    // ---- testes ----
+
+    @Test
+    void seteParticipantesDezenoveTreinosEmpateViradaDeDiaEAdesaoTardia() throws Exception {
+        String id = publicado(null);
+        for (int i = 0; i < 7; i++) {
+            aderir(i, id, hoje.minusDays(10));
+        }
+        // Davi aderiu há 2 dias: conta o do dia da adesão e o de ontem, não o da véspera.
+        jdbc.update("update comunidade_desafio_participante set aderiu_em = ? where aluno_id = ?",
+                Timestamp.from(hoje.minusDays(2).atStartOfDay(Fuso.BRASILIA).toInstant()), alunos.get(3));
+        JsonNode xpAntes = api.get("/aluno/comunidade/ranking", logins.get(6), 200);
+        treinos(0, 5);
+        treinos(1, 5);
+        treinos(2, 4);
+        treinos(3, 3);
+        treinos(4, 2);
+        treinos(5, 1);
+        // O primeiro dia conta, a véspera não; descartado, só guia e a mesma sessão em outra versão não somam.
+        sessao(6, hoje.minusDays(11), true, false, Instant.now());
+        sessao(6, hoje.minusDays(1), false, false, Instant.now());
+        sessao(6, hoje.minusDays(1), true, true, Instant.now());
+
+        JsonNode d = equipe(id);
+        assertThat(d.get("situacao").asString()).isEqualTo("EM_ANDAMENTO");
+        assertThat(d.get("participantes").asInt()).isEqualTo(7);
+        assertThat(placar(d)).containsExactly("1 Ana Alfa Fictício 5", "1 Bia Beta Fictício 5", "3 Caio Gama Fictício 4",
+                "4 Davi Delta Fictício 2", "4 Eva Epsilon Fictício 2", "6 Fabio Zeta Fictício 1", "7 Gil Eta Fictício 0");
+
+        sessao(6, hoje.minusDays(10), true, false, Instant.now());
+        // Colega só pelo nome que a Comunidade mostra (o primeiro) e nada além de colocação, nome e treinos.
+        JsonNode meu = aluno(6, id);
+        assertThat(meu.get("participando").asBoolean()).isTrue();
+        assertThat(placar(meu)).contains("1 Ana 5", "6 Fabio 1", "6 Gil 1");
+        assertThat(meu.get("placar").get(0).propertyNames()).containsExactlyInAnyOrder("posicao", "nome", "treinos", "voce");
+        assertThat(api.get("/aluno/comunidade/ranking", logins.get(6), 200).get("xp").asInt())
+                .as("XP só muda pelos treinos, não por participar").isGreaterThanOrEqualTo(xpAntes.get("xp").asInt());
+    }
+
+    @Test
+    void naoAderidoNaoVeNomesEQuemSaiSomeDoPlacar() throws Exception {
+        String id = publicado(null);
+        aderir(0, id, hoje);
+        JsonNode xp = api.get("/aluno/comunidade/ranking", logins.get(1), 200);
+        JsonNode fora = aluno(1, id);
+        assertThat(fora.get("participantes").asInt()).isEqualTo(1);
+        assertThat(fora.get("participando").asBoolean()).isFalse();
+        assertThat(fora.get("placar")).isEmpty();
+
+        api.put(ALUNO + "/" + id + "/participacao", logins.get(1), Map.of(), 204);
+        api.put(ALUNO + "/" + id + "/participacao", logins.get(1), Map.of(), 204);
+        assertThat(aluno(1, id).get("placar")).hasSize(2);
+        assertThat(api.get("/aluno/comunidade/ranking", logins.get(1), 200)).as("aderir não muda XP").isEqualTo(xp);
+        api.delete(ALUNO + "/" + id + "/participacao", logins.get(1), 204);
+        api.delete(ALUNO + "/" + id + "/participacao", logins.get(1), 204);
+        assertThat(placar(equipe(id))).containsExactly("1 Ana Alfa Fictício 0");
+    }
+
+    @Test
+    void sincronizacaoDentroEForaDaToleranciaCongelaUmaVezSo() throws Exception {
+        String id = publicado(null);
+        aderir(0, id, hoje.minusDays(10));
+        aderir(1, id, hoje.minusDays(10));
+        api.post(EQUIPE + "/" + id + "/premio-entregue", admin, Map.of(), 409);
+        // Último dia = ontem: a tolerância de 48 h ainda corre.
+        jdbc.update("update comunidade_desafio set fim = ? where id = ?::uuid", hoje.minusDays(1), id);
+        Instant prazo = hoje.atStartOfDay(Fuso.BRASILIA).toInstant().plus(48, ChronoUnit.HOURS);
+        sessao(0, hoje.minusDays(1), true, false, Instant.now());
+        sessao(1, hoje.minusDays(1), true, false, prazo.plusSeconds(3600));
+        // Enviado a tempo como não concluído e concluído depois do prazo: também não conta.
+        UUID tardia = sessao(1, hoje.minusDays(3), false, false, Instant.now());
+        jdbc.update("update sessao_concluida set concluida = true, resultado = 'COMPLETA', atualizado_em = ? where sessao_uid = ?",
+                Timestamp.from(prazo.plusSeconds(3600)), tardia);
+        JsonNode provisorio = equipe(id);
+        assertThat(provisorio.get("situacao").asString()).isEqualTo("PROVISORIO");
+        assertThat(Instant.parse(provisorio.get("sincronizaAte").asString())).isEqualTo(prazo);
+        assertThat(placar(provisorio)).containsExactly("1 Ana Alfa Fictício 1", "2 Bia Beta Fictício 0");
+        assertThat(api.put(ALUNO + "/" + id + "/participacao", logins.get(2), Map.of(), 409).get("codigo").asString())
+                .isEqualTo("DESAFIO_ENCERRADO");
+
+        apuracao.apurar(prazo.minusSeconds(1));
+        assertThat(equipe(id).get("situacao").asString()).isEqualTo("PROVISORIO");
+        apuracao.apurar(prazo.plusSeconds(1));
+        apuracao.apurar(prazo.plusSeconds(2));
+        // Depois de congelado, treino novo não muda o resultado.
+        sessao(1, hoje.minusDays(2), true, false, Instant.now());
+        JsonNode fechado = equipe(id);
+        assertThat(fechado.get("situacao").asString()).isEqualTo("ENCERRADO");
+        assertThat(placar(fechado)).containsExactly("1 Ana Alfa Fictício 1", "2 Bia Beta Fictício 0");
+        assertThat(contar("select count(*) from comunidade_mural_post where texto like 'O desafio %' and consultoria_id = "
+                + "(select consultoria_id from aluno where id = ?)", alunos.getFirst())).isEqualTo(1);
+        assertThat(contar("select count(*) from notificacao where tipo = 'DESAFIO_RESULTADO' and chave = ?", id)).isEqualTo(2);
+        api.delete(ALUNO + "/" + id + "/participacao", logins.get(0), 409);
+        api.post(EQUIPE + "/" + id + "/cancelar", admin, Map.of(), 409);
+
+        api.put(EQUIPE + "/" + id + "/revisao", admin, Map.of("texto", " "), 422);
+        assertThat(api.put(EQUIPE + "/" + id + "/revisao", admin, Map.of("texto", "Prêmio dividido."), 200).get("revisao").asString())
+                .isEqualTo("Prêmio dividido.");
+        assertThat(api.post(EQUIPE + "/" + id + "/premio-entregue", admin, Map.of(), 200).get("premioEntregueEm").isNull()).isFalse();
+        assertThat(api.get("/alunos/" + alunos.getFirst() + "/exportacao", admin, 200).get("comunidade").get("desafios").get(0)
+                .get("treinos").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void rascunhoPublicacaoCancelamentoEPermissoes() throws Exception {
+        JsonNode erro = api.post(EQUIPE, admin, Map.of("titulo", " ", "fim", hoje.toString()), 422);
+        assertThat(erro.get("codigo").asString()).isEqualTo("DESAFIO_INVALIDO");
+        List<String> campos = new ArrayList<>();
+        erro.get("fieldErrors").forEach(f -> campos.add(f.get("field").asString()));
+        assertThat(campos).containsExactlyInAnyOrder("titulo", "premio", "empate", "inicio");
+
+        String id = api.post(EQUIPE, admin, corpo(null), 200).get("id").asString();
+        assertThat(aluno(0, id)).as("rascunho não aparece ao aluno").isNull();
+        api.put(ALUNO + "/" + id + "/participacao", logins.get(0), Map.of(), 404);
+        api.put(EQUIPE + "/" + id, admin, corpo(null), 200);
+        api.post(EQUIPE + "/" + id + "/publicar", admin, Map.of(), 200);
+        assertThat(api.put(EQUIPE + "/" + id, admin, corpo(null), 409).get("codigo").asString()).isEqualTo("DESAFIO_PUBLICADO");
+        api.delete(EQUIPE + "/" + id, admin, 409);
+        assertThat(contar("select count(*) from notificacao where tipo = 'DESAFIO' and chave = ?", id)).isEqualTo(7);
+        assertThat(contar("select count(*) from comunidade_mural_post where texto like 'Novo desafio:%' and not fixado and "
+                + "consultoria_id = (select consultoria_id from aluno where id = ?)", alunos.getFirst())).isEqualTo(1);
+        assertThat(contar("select count(*) from auditoria where entidade_id = ?::uuid and resumo like '%constância%'", id)).isZero();
+
+        aderir(0, id, hoje);
+        api.post(EQUIPE + "/" + id + "/cancelar", admin, Map.of(), 200);
+        assertThat(aluno(0, id).get("situacao").asString()).isEqualTo("CANCELADO");
+        assertThat(aluno(1, id)).as("cancelado só a quem tinha aderido").isNull();
+
+        String outroRascunho = api.post(EQUIPE, admin, corpo(null), 200).get("id").asString();
+        api.delete(EQUIPE + "/" + outroRascunho, admin, 204);
+
+        String perfil = api.post("/perfis", admin,
+                Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes", Set.of("TREINO_LER")), 200).get("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin,
+                Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        JsonNode leitor = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        api.get(EQUIPE, leitor, 200);
+        api.post(EQUIPE, leitor, corpo(null), 403);
+        api.get(EQUIPE, logins.get(0), 403);
+
+        JsonNode outra = api.novoTreinador();
+        assertThat(api.get(EQUIPE, outra, 200)).isEmpty();
+        api.put(EQUIPE + "/" + id, outra, corpo(null), 404);
+        api.post(EQUIPE + "/" + id + "/cancelar", outra, Map.of(), 404);
+        UUID deFora = api.criarAluno(outra, "Outro Fictício");
+        api.put(ALUNO + "/" + id + "/participacao", api.convidarEEntrar(outra, deFora), Map.of(), 404);
+    }
+
+    @Test
+    void membroTravadoVeOsAlunosDeOutroPeloNomeQueOsColegasVeem() throws Exception {
+        String id = publicado(null);
+        aderir(0, id, hoje);
+        aderir(1, id, hoje);
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Travado " + UUID.randomUUID(),
+                "permissoes", Set.of("TREINO_LER", "COMUNIDADE_MODERAR"), "soAlunosProprios", true), 200).get("id").asString();
+        String email = ApiDeTeste.emailUnico("travado");
+        JsonNode convite = api.post("/usuarios/convites", admin,
+                Map.of("nome", "Membro fictício", "email", email, "perfilId", perfil), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        jdbc.update("update aluno set responsavel_id = (select id from usuario where email = ?) where id = ?", email, alunos.getFirst());
+
+        assertThat(placar(doDesafio(api.get(EQUIPE, travado, 200), id))).containsExactly("1 Ana Alfa Fictício 0", "1 Bia 0");
+        assertThat(placar(equipe(id))).containsExactly("1 Ana Alfa Fictício 0", "1 Bia Beta Fictício 0");
+        assertThat(placar(api.post(EQUIPE + "/" + id + "/cancelar", travado, Map.of(), 200))).isEmpty();
+        String outro = publicado(null);
+        aderir(1, outro, hoje);
+        jdbc.update("update comunidade_desafio set fim = ?, inicio = ? where id = ?::uuid", hoje.minusDays(5), hoje.minusDays(10), outro);
+        apuracao.apurar(Instant.now());
+        // Detalhe devolvido por uma ação, já congelado: o mesmo recorte.
+        assertThat(placar(api.post(EQUIPE + "/" + outro + "/premio-entregue", travado, Map.of(), 200))).containsExactly("1 Bia 0");
+    }
+
+    @Test
+    void falhaAoFecharUmDesafioNaoDesfazOsOutros() throws Exception {
+        String quebrado = publicado(null);
+        String bom = publicado(null);
+        jdbc.update("update comunidade_desafio set fim = ?, inicio = ? where id in (?::uuid, ?::uuid)", hoje.minusDays(5),
+                hoje.minusDays(10), quebrado, bom);
+        jdbc.execute("create function falhar_no_teste() returns trigger language plpgsql as $$ begin raise exception 'teste'; end $$");
+        try {
+            jdbc.execute("create trigger falhar_no_teste before update on comunidade_desafio for each row when (old.id = '" + quebrado
+                    + "') execute function falhar_no_teste()");
+            apuracao.apurar(Instant.now());
+            assertThat(equipe(bom).get("situacao").asString()).isEqualTo("ENCERRADO");
+            assertThat(equipe(quebrado).get("situacao").asString()).isEqualTo("PROVISORIO");
+        } finally {
+            jdbc.execute("drop function falhar_no_teste() cascade");
+        }
+    }
+
+    @Test
+    void desafioDeGrupoSoParaOGrupoESairDoGrupoTiraDoPlacar() throws Exception {
+        String pod = api.post("/comunidade/pods", admin, Map.of("nome", "Turma " + UUID.randomUUID().toString().substring(0, 8)), 200)
+                .get("id").asString();
+        api.put("/alunos/" + alunos.get(0) + "/pod", admin, Map.of("podId", pod), 204);
+        api.put("/alunos/" + alunos.get(1) + "/pod", admin, Map.of("podId", pod), 204);
+        api.post(EQUIPE, admin, corpo(UUID.randomUUID().toString()), 404);
+        String id = publicado(pod);
+        assertThat(contar("select count(*) from notificacao where tipo = 'DESAFIO' and chave = ?", id)).isEqualTo(2);
+        assertThat(aluno(2, id)).isNull();
+        api.put(ALUNO + "/" + id + "/participacao", logins.get(2), Map.of(), 404);
+        aderir(0, id, hoje);
+        aderir(1, id, hoje);
+        Map<String, Object> semGrupo = new LinkedHashMap<>();
+        semGrupo.put("podId", null);
+        api.put("/alunos/" + alunos.get(1) + "/pod", admin, semGrupo, 204);
+        assertThat(aluno(1, id)).isNull();
+        assertThat(placar(aluno(0, id))).containsExactly("1 Ana 0");
+        api.delete("/comunidade/pods/" + pod, admin, 204);
+        assertThat(equipe(id)).as("o desafio do grupo sai com o grupo, nunca vira geral").isNull();
+    }
+}

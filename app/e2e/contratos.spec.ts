@@ -469,6 +469,7 @@ async function abrirFicha(page: Page, o: OpcoesDaFicha) {
     [`GET /alunos/${ID}/lesoes`]: { corpo: [] },
     [`GET /alunos/${ID}/contratos`]: (_p, r) => json(r, contratos),
     'GET /contratos/modelos': { corpo: o.modelos ?? [MODELO] },
+    'GET /consultoria/contratos': { corpo: { prazoDias: 7 } },
     [`POST /alunos/${ID}/contratos/previa`]: (_p, r) => json(r, (o.previa ?? (() => PREVIA_OK))()),
     [`POST /alunos/${ID}/contratos`]: (p, r) => {
       const resposta = o.gerar?.(p) ?? { status: 201, corpo: detalheDe(PENDENTE) };
@@ -490,7 +491,7 @@ for (const largura of [390, 1280]) {
   test.describe(`ficha › Contratos em ${largura} px`, () => {
     test('gerar com falta: botão desabilitado com o motivo e o atalho para completar o cadastro', async ({ page }) => {
       const api = await abrirFicha(page, { largura, previa: () => ({ ...PREVIA_OK, podeGerar: false, faltas: [{ campo: 'aluno_cpf', mensagem: 'Falta o CPF do aluno.' }] }) });
-      await expect(page.getByText('Nenhum contrato gerado para este aluno.')).toBeVisible();
+      await expect(page.getByText('Nenhum contrato ainda')).toBeVisible();
       await page.getByRole('button', { name: 'Gerar contrato' }).click();
       const folha = folhaGerar(page);
       await expect(folha.getByText('Falta preencher antes de gerar')).toBeVisible();
@@ -948,8 +949,8 @@ for (const largura of [390, 1280]) {
       expect(envios[1]).toContain('%PDF-');
       expect(envios[1]).toContain('"titulo":"Contrato em PDF"');
       expect(envios[1]).toContain(`"contratacaoId":"${CONTRATACAO.id}"`);
-      // Só a prévia do modelo, de antes de escolher "PDF próprio"; o PDF não tem prévia.
-      expect(api.pedidos.filter((p) => p.caminho.endsWith('/contratos/previa')).length).toBeLessThanOrEqual(1);
+      // Só as do modelo: a do aviso da ficha sem contrato (22/12) e a da folha, de antes de escolher "PDF próprio"; o PDF não tem prévia.
+      expect(api.pedidos.filter((p) => p.caminho.endsWith('/contratos/previa')).length).toBeLessThanOrEqual(2);
       expect(api.errosDaPagina).toEqual([]);
     });
 

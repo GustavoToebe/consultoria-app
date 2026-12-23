@@ -17,8 +17,4 @@ public interface AgendaPessoalRepository extends JpaRepository<AgendaPessoal, UU
     Optional<AgendaPessoal> findByIdAndDonoId(UUID id, UUID donoId);
 
     long countByDonoId(UUID donoId);
-
-    boolean existsByDonoIdAndNomeIgnoreCase(UUID donoId, String nome);
-
-    boolean existsByDonoIdAndNomeIgnoreCaseAndIdNot(UUID donoId, String nome, UUID id);
 }

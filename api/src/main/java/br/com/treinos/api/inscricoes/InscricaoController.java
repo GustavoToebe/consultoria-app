@@ -12,6 +12,7 @@ import br.com.treinos.api.inscricoes.InscricaoDtos.CriarFichaRapidaRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.CriarInscricaoManualRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.EncerrarRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.EtapaRequest;
+import br.com.treinos.api.inscricoes.InscricaoDtos.GerarCobrancaOnlineRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Indicadores;
 import br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoDetalhe;
 import br.com.treinos.api.inscricoes.InscricaoDtos.LinkDeInscricaoResponse;
@@ -29,6 +30,8 @@ import br.com.treinos.api.inscricoes.InscricaoDtos.ReabrirRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.RelacaoRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Semelhantes;
 import br.com.treinos.api.inscricoes.FilaDeInscricoesService.Filtro;
+import br.com.treinos.api.pagamentos.ExigePagamentos;
+import br.com.treinos.api.pagamentos.ExigeRecebimentoOnline;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -57,7 +60,7 @@ import java.util.UUID;
  * semelhantes, indicadores) com {@code INSCRICAO_LER}; cadastrar à mão, atender (andamento, etapa, encerrar, reabrir, notas, proposta,
  * origem, mesma pessoa, mensagem preparada) e configurar o link com {@code INSCRICAO_ALTERAR}; aceitar
  * e aprovar (aceitar em 1 passo) criam um aluno e pedem também {@code ALUNO_ALTERAR} (e o convite, {@code ALUNO_CONVITE}, conferido
- * no serviço antes de qualquer efeito).
+ * no serviço antes de qualquer efeito). O link de pagamento (gerar e cancelar) pede também {@code FINANCEIRO_ALTERAR}.
  * Retornos e respostas prontas têm controller próprio.
  */
 @RestController
@@ -70,16 +73,18 @@ public class InscricaoController {
     private final IndicadoresDeInscricoes indicadores;
     private final ConfiguracaoInscricaoService configuracao;
     private final AprovacaoDaInscricao aprovacao;
+    private final CobrancaOnlineDaInscricao cobrancaOnline;
 
     public InscricaoController(InscricaoService inscricoes, FilaDeInscricoesService fila, AtendimentoService atendimento,
                                IndicadoresDeInscricoes indicadores, ConfiguracaoInscricaoService configuracao,
-                               AprovacaoDaInscricao aprovacao) {
+                               AprovacaoDaInscricao aprovacao, CobrancaOnlineDaInscricao cobrancaOnline) {
         this.inscricoes = inscricoes;
         this.fila = fila;
         this.atendimento = atendimento;
         this.indicadores = indicadores;
         this.configuracao = configuracao;
         this.aprovacao = aprovacao;
+        this.cobrancaOnline = cobrancaOnline;
     }
 
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_LER')")
@@ -290,6 +295,24 @@ public class InscricaoController {
     public void mensagem(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
                          @RequestBody @Valid MensagemRequest request) {
         atendimento.mensagemPreparada(id, request, eu.usuarioId());
+    }
+
+    /** Link de pagamento antes do aceite, no valor da proposta ou do plano. A baixa vem do provedor, nunca daqui. */
+    @ExigePagamentos
+    @ExigeRecebimentoOnline
+    @PreAuthorize("hasAuthority('PERM_INSCRICAO_ALTERAR') and hasAuthority('PERM_FINANCEIRO_ALTERAR')")
+    @PostMapping("/{id}/cobranca-online")
+    public InscricaoDetalhe gerarCobrancaOnline(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                                                @RequestBody @Valid GerarCobrancaOnlineRequest request) {
+        return cobrancaOnline.gerar(id, request, eu.usuarioId());
+    }
+
+    @ExigePagamentos
+    @PreAuthorize("hasAuthority('PERM_INSCRICAO_ALTERAR') and hasAuthority('PERM_FINANCEIRO_ALTERAR')")
+    @DeleteMapping("/{id}/cobranca-online/{cobrancaId}")
+    public InscricaoDetalhe cancelarCobrancaOnline(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                                                   @PathVariable UUID cobrancaId) {
+        return cobrancaOnline.cancelar(id, cobrancaId, eu.usuarioId());
     }
 
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_ALTERAR') and hasAuthority('PERM_ALUNO_ALTERAR')")

@@ -109,6 +109,33 @@ test('nada reconhecido: a origem oferece; sem créditos o motivo fica na tela e 
   await page.screenshot({ path: testInfo.outputPath('sem-creditos.png') });
 });
 
+for (const largura of [390, 1280]) {
+  test(`${largura}px: a oferta não mexe na janela; enquanto lê, o texto trava e o rodapé diz o motivo`, async ({ page }, testInfo) => {
+    let responder = () => {};
+    const presa = new Promise<void>((r) => { responder = r; });
+    await abrir(page, { largura, rotas: { 'POST /agente/interpretar-texto': async (_p, route) => { await presa; await json(route, INTERPRETADO); } } });
+    const folha = await colar(page, NADA_RECONHECIDO);
+    const botao = folha.getByRole('button', interpretar);
+    await expect(botao).toBeVisible();
+    const rodape = page.locator('[data-rodape-da-folha]');
+    const medidas = async () => [await folha.boundingBox(), await rodape.boundingBox()];
+    const antes = await medidas();
+    await botao.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`origem-oferta-${largura}.png`) });
+
+    await botao.click();
+    await expect(rodape.getByText('Espere o assistente terminar de ler.', { exact: true })).toBeVisible();
+    await expect(folha.getByRole('textbox', { name: /^Texto d/ })).not.toBeEditable();
+    await expect(folha.getByRole('button', { name: 'Conferir', exact: true })).toBeDisabled();
+    expect(await medidas()).toEqual(antes);
+    await page.screenshot({ path: testInfo.outputPath(`origem-lendo-${largura}.png`) });
+
+    responder();
+    await expect(folha.getByText(/^O assistente leu o texto e usou 2 créditos/)).toBeVisible();
+    expect(await medidas()).toEqual(antes);
+  });
+}
+
 test('com linhas não entendidas a conferência oferece; a dieta lida pelo assistente substitui a conferência', async ({ page }, testInfo) => {
   const dieta: ConteudoDieta = {
     objetivo: null, dataInicio: null, profissional: null, orientacoes: [], observacoes: null, aguaLitros: null, variacoes: [], suplementacao: [], ergogenicos: null,

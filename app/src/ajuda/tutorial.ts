@@ -126,7 +126,7 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
   Agenda: {
     resumo: 'O calendário da equipe: compromissos com os alunos, eventos pessoais e as atualizações que vencem.',
     pontos: [
-      { icone: CalendarRange, texto: 'Hoje, as setas e Dia, Semana, Mês e Ano mudam o que se vê; no computador, também as teclas D, W, M e Y.' },
+      { icone: CalendarRange, texto: 'Hoje, as setas e Dia, Semana, Mês, Ano e Lista mudam o que se vê; no computador, a tecla ? mostra os atalhos.' },
       { icone: Plus, texto: '"Criar" abre Compromisso com aluno ou Evento pessoal.' },
       { icone: MousePointerClick, texto: 'Clicar num compromisso mostra o resumo, com Abrir detalhes, Editar e Cancelar compromisso.' },
       { icone: SlidersHorizontal, texto: 'Filtros escolhe o responsável e a situação dos compromissos.' },
@@ -155,6 +155,16 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
       { icone: ChartColumn, texto: 'Veja a nota, a taxa de resposta e o que cada aluno escreveu.' },
     ],
     alvos: ['menu:/treinador/satisfacao'],
+    nomes: [],
+  },
+  'Automações': {
+    resumo: 'Mensagens a partir do registro do aluno.',
+    pontos: [
+      { icone: ToggleRight, texto: 'Cada automação nasce desligada: você escolhe o evento, o público e o texto.' },
+      { icone: ClipboardCheck, texto: 'Ela envia sozinha pelo app ou espera você revisar.' },
+      { icone: Send, texto: 'As respostas do aluno aparecem em Para revisar, só para a equipe.' },
+    ],
+    alvos: ['menu:/treinador/automacoes'],
     nomes: [],
   },
   'Números': {

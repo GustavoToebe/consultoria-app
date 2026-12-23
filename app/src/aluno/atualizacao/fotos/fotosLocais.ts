@@ -33,6 +33,9 @@ export async function apagarFotoLocal(usuarioId: string, nome: string): Promise<
   if (arquivo.exists) arquivo.delete();
 }
 
+/** Os bytes de um arquivo do aparelho (a cópia do seletor), só para ler a data da foto. */
+export const lerArquivo = (uri: string): Promise<Uint8Array> => new File(uri).bytes();
+
 /** Apaga o arquivo de uma origem temporária (cache do seletor ou da câmera). Falha não importa. */
 export async function apagarTemporaria(uri: string): Promise<void> {
   try {

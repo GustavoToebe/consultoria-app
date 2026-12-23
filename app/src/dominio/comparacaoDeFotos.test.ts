@@ -9,6 +9,7 @@ import {
   paresNaOrdem,
   posicoesDe,
   primeiraEUltima,
+  rotuloDaData,
   textoDaDiferenca,
 } from './comparacaoDeFotos';
 
@@ -79,6 +80,10 @@ describe('comparação de fotos', () => {
     // Mesmas casas do Peso: "−1,0 kg", nunca "−1 kg".
     expect(textoDaDiferenca(de, { ...ate, pesoKg: (de.pesoKg ?? 0) - 1 })).toBe('01/01 → 22/01: −1,0 kg em 21 dias');
     expect(textoDaDiferenca(de, { ...ate, pesoKg: null })).toBeNull();
+    // Foto antiga: datas de anos diferentes levam o ano.
+    const antiga = { ...de, data: `2023${de.data.slice(4)}` };
+    expect(textoDaDiferenca(antiga, ate)).toMatch(/^01\/01\/2023 → 22\/01\/\d{4}: /);
+    expect(rotuloDaData([antiga, ate], antiga.data)).toMatch(/01\/01\/2023$/);
   });
 
   it('layout espelha o servidor: fileira no Stories e no Feed', () => {

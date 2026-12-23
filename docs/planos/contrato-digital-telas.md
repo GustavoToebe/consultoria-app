@@ -108,7 +108,9 @@ API devolveu. Nome do arquivo "Comprovante do contrato". Não depende da funcion
 ### B. Ficha › aba Ficha, cartão "Contratos" (`treinador/contratos/CartaoContratos`)
 - Faixa com "Gerar contrato" (`acao`, ALTERAR e não anonimizado; inativo: desabilitado, motivo "Aluno inativo. Reative
   para gerar um contrato."). `ListaDeLinhas`: título, "Gerado em dd/mm/aaaa" e "Assinado em"/"Cancelado em", selo, "Ver"
-  (`secundario`) e ⋯ com `acoesDoContrato` (sem ação, sem ⋯). Vazio "Nenhum contrato gerado."; 503 só o vazio.
+  (`secundario`) e ⋯ com `acoesDoContrato` (sem ação, sem ⋯). Vazio "Nenhum contrato ainda" (22/12, `SemContratos`: quem assina
+  este aluno, prazo e o que falta para gerar); 503 só o título do vazio. Sem faixa vazia em tela baixa sem exceção no
+  guarda: respiro vertical do `Vazio` 16 px e os Planos comerciais sem plano com 3 itens (o resto no ⓘ).
 - `FolhaDoContrato` ("Ver", `GET /contratos/{id}`): `ListaDeDados` com Situação, Gerado em (dd/mm/aaaa às HH:MM) e "por
   <geradoPorNome>", Prazo para assinar, Cancelado em e Motivo; assinado: bloco "Evidências da assinatura" (Nome digitado,
   Data e hora (Brasília), IP, Aparelho, Código de verificação em mono selecionável) + "Baixar comprovante"; depois o texto

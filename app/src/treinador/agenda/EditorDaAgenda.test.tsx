@@ -19,15 +19,15 @@ jest.mock('../../sessao/SessaoProvider', () => ({
   useSessao: () => ({ pode: () => mockPode, usuario: { id: 'u1', papel: 'TREINADOR' }, offline: true }),
 }));
 jest.mock('../../tema/TemaProvider', () => ({
-  useTema: () => ({ cores: new Proxy({}, { get: () => '#000000' }), fatorTexto: 1, bordas: { bloco: 1 } }),
+  useTema: () => ({ cores: new Proxy({}, { get: () => '#000000' }), fatorTexto: 1, bordas: { bloco: 1 }, preferencias: { horarioDeTrabalho: { inicio: 6, fim: 22 } } }),
 }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../comunidade/useFecharComAviso', () => ({ useFecharComAviso: (_v: boolean, _a: boolean, fechar: () => void) => ({ fechar, aviso: null }) }));
 
 const h = (...a: unknown[]) => (require('react').createElement as (...x: unknown[]) => unknown)(...a);
 const RN = () => require('react-native') as typeof import('react-native');
-const Toque = ({ rotulo, aoTocar, desabilitado }: { rotulo: string; aoTocar?: () => void; desabilitado?: boolean }) =>
-  h(RN().Pressable, { accessibilityLabel: rotulo, onPress: desabilitado ? undefined : aoTocar }, h(RN().Text, null, rotulo));
+const Toque = ({ rotulo, aoTocar, desabilitado, motivo }: { rotulo: string; aoTocar?: () => void; desabilitado?: boolean; motivo?: string }) =>
+  h(RN().Pressable, { accessibilityLabel: rotulo, onPress: desabilitado ? undefined : aoTocar }, h(RN().Text, null, desabilitado && motivo ? `${rotulo} (${motivo})` : rotulo));
 const passa = ({ children }: { children?: unknown }) => h(RN().View, null, children);
 const Rotulado = (tipo: string) => (p: { rotulo?: string; descricao?: string; erro?: string | null; children?: unknown }) =>
   h(RN().View, { testID: `${tipo}:${p.rotulo ?? p.descricao ?? ''}`, ...p }, p.erro ? h(RN().Text, null, `erro: ${p.erro}`) : null, p.children as never);
@@ -57,7 +57,7 @@ const rotas = require('../../api/rotas') as Record<string, jest.Mock>;
 const compromisso = (extra: Partial<Compromisso> = {}): Compromisso => ({
   id: 'c1', responsavelId: 'u1', responsavelNome: 'Treinador Fictício', inicio: '2030-11-05T12:00:00Z', fim: '2030-11-05T13:00:00Z', data: '2030-11-05',
   hora: '09:00', horaFim: '10:00', duracaoMinutos: 60, local: null, observacao: null, cancelado: false, versao: 3, serieId: null,
-  ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [30], participantes: [{ id: 'a1', nome: 'Aluno Fictício', situacao: 'AGENDADO' }],
+  tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [30], participantes: [{ id: 'a1', nome: 'Aluno Fictício', situacao: 'AGENDADO' }],
   ...extra,
 });
 
@@ -130,16 +130,16 @@ describe('EditorDaAgenda', () => {
     expect(aoFechar).toHaveBeenCalled();
   });
 
-  it('sem aluno a conferência local barra; 422 da API vai ao campo e o rascunho continua; 409 vai ao rodapé', async () => {
+  it('sem aluno o "Salvar" fica desabilitado e diz o que falta; 422 da API vai ao campo e o rascunho continua; 409 vai ao rodapé', async () => {
     const { ErroApi } = require('@plataforma/web') as typeof import('@plataforma/web');
     rotas.listarAlunos.mockResolvedValue({ itens: [{ id: 'a1', nome: 'Aluno Fictício' }], total: 1 });
     rotas.criarCompromisso
       .mockRejectedValueOnce(new ErroApi(422, 'COMPROMISSO_INVALIDO', 'Inválido.', [{ field: 'local', message: 'Local recusado.' }]))
       .mockRejectedValueOnce(new ErroApi(409, 'CONFLITO_EDICAO', 'Conflito.'));
     const t = await montar(<EditorDaAgenda visivel aoFechar={jest.fn()} aoSalvar={jest.fn()} inicial={{ data: '2030-11-05', hora: '09:00' }} />);
-    await t.tocar('Salvar');
+    expect(t.textos()).toContain('Salvar (Falta escolher o aluno)');
+    await expect(t.tocar('Salvar')).rejects.toThrow();
     expect(rotas.criarCompromisso).not.toHaveBeenCalled();
-    expect(t.textos()).toContain('rodapé: Confira os campos destacados.');
     await Renderer.act(async () => { await new Promise((r) => setTimeout(r, 450)); });
     await Renderer.act(async () => { (t.achar('lista:Aluno').props.aoMudar as (id: string) => void)('a1'); });
     await t.tocar('Salvar');

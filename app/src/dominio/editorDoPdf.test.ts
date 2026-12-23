@@ -153,6 +153,13 @@ describe('resumoDoGrupo', () => {
     expect(resumoDoGrupo('cabecalho', config, valores)).toBe('Faixa cheia · logo à esquerda · média');
     expect(resumoDoGrupo('tabelas', config, valores)).toBe('Linhas · normal');
   });
+  it('rodapé: o que está ligado; documento: as seções dele', () => {
+    const config = trocarModelo('CLASSICO');
+    const resumo = (c: typeof config, g: 'rodape' | 'treino') => resumoDoGrupo(g, c, resolver(c.modelo, c.sobrescritas));
+    expect(resumo(config, 'rodape')).toBe('Sem rodapé próprio');
+    expect(resumo(definir(definir(config, 'rodape', 'whatsapp', true), 'rodape', 'emissao', true), 'rodape')).toBe('Data · WhatsApp');
+    expect(resumo(config, 'treino')).toBe('Todas as seções');
+  });
   it('avisa quando o nome da consultoria sai do cabeçalho', () => {
     const config = definir(trocarModelo('ESPORTIVO'), 'cabecalho', 'mostrarNome', false);
     expect(resumoDoGrupo('cabecalho', config, resolver(config.modelo, config.sobrescritas))).toBe('Cartão · logo à esquerda · grande · sem o nome');
@@ -162,6 +169,7 @@ describe('resumoDoGrupo', () => {
 describe('mensagemDoErroDeCampo', () => {
   it('põe o grupo na frente da mensagem do primeiro campo', () => {
     expect(mensagemDoErroDeCampo([{ field: 'opcoes.cabecalho.estilo', message: 'Valor não aceito.' }], 'Geral.')).toBe('Cabeçalho: Valor não aceito.');
+    expect(mensagemDoErroDeCampo([{ field: 'opcoes.avaliacaoFisica.textoLivre', message: 'Use até 1000 caracteres, só texto.' }], 'Geral.')).toBe('Avaliação física: Use até 1000 caracteres, só texto.');
     expect(mensagemDoErroDeCampo([{ field: 'modelo', message: 'Modelo desconhecido.' }], 'Geral.')).toBe('Modelo desconhecido.');
     expect(mensagemDoErroDeCampo([], 'Geral.')).toBe('Geral.');
   });

@@ -69,6 +69,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDoAluno importacoesAssistidas;
     private final br.com.treinos.api.whatsapp.FilaDeAvisos avisosPeloWhatsApp;
     private final br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano;
+    private final br.com.treinos.api.automacoes.AutomacoesRepositorio automacoes;
     private final br.com.treinos.api.contratos.ContratoService contratos;
     private final br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes;
@@ -93,6 +94,7 @@ public class AnonimizacaoService {
                                br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDoAluno importacoesAssistidas,
                                br.com.treinos.api.whatsapp.FilaDeAvisos avisosPeloWhatsApp,
                                br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano,
+                               br.com.treinos.api.automacoes.AutomacoesRepositorio automacoes,
                                br.com.treinos.api.contratos.ContratoService contratos,
                                br.com.treinos.api.atencao.AtencaoDaAtualizacao atencao,
                                br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes,
@@ -109,6 +111,7 @@ public class AnonimizacaoService {
         this.midiasDasSessoes = midiasDasSessoes;
         this.atencao = atencao;
         this.avisosDePlano = avisosDePlano;
+        this.automacoes = automacoes;
         this.contratos = contratos;
         this.avisosPeloWhatsApp = avisosPeloWhatsApp;
         this.importacoesAssistidas = importacoesAssistidas;
@@ -213,8 +216,6 @@ public class AnonimizacaoService {
         // Exames de sangue (V169): as linhas saem e os arquivos originais vão para a mesma fila de remoção do bucket.
         exames.apagarDoAluno(consultoriaId, alunoId);
         fotoPerfil.removerDoAluno(alunoId);
-        // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira.
-        inscricao.apagarDoAluno(alunoId);
         ciclo.apagarNaAnonimizacao(alunoId);
         // Agenda presencial: o aluno sai de todos os compromissos (o de aluno único é apagado) e os avisos dele também.
         agenda.apagarDoAluno(consultoriaId, alunoId);
@@ -223,6 +224,9 @@ public class AnonimizacaoService {
         // Contratação encerrada, abertas canceladas e o texto livre do treinador sobre a cobrança apagado; valores ficam.
         pagamentos.encerrarPorAnonimizacao(alunoId);
         pagamentos.apagarDoAluno(alunoId);
+        // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira. Depois dos pagamentos: é por ela
+        // que o aviso de um link pré-aceite sem cobrança é achado, e apagá-la leva os links em cascata.
+        inscricao.apagarDoAluno(alunoId);
         // Contratos digitais (V105, D16): pendente e cancelado saem (o texto leva CPF e endereço); o assinado fica como prova.
         contratos.apagarDoAluno(alunoId);
         // Avisos pelo WhatsApp: o que ainda não saiu não sai mais (a autorização é zerada em Aluno.anonimizar; o histórico não tem dado pessoal).
@@ -230,6 +234,8 @@ public class AnonimizacaoService {
         // As tags do aluno (V093): o nome é texto livre do treinador e pode identificar a pessoa; a ligação sai e a tag da consultoria fica.
         nativo.apagarTagsDoAluno(consultoriaId, alunoId);
         nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
+        // Automações (V222): as mensagens e respostas dele saem, e ele deixa o público das regras.
+        automacoes.apagarDoAluno(consultoriaId, alunoId);
         // Placas por exercício (V131): preferência de quem não usa mais o app; as séries guardam as placas de cada registro e ficam.
         placas.apagarDoAluno(consultoriaId, alunoId);
         // Pesquisa de satisfação (V142): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.

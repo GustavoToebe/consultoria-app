@@ -125,4 +125,21 @@ class SessaoConcluidaUpsert {
                 });
         return mapa;
     }
+
+    /** A miniatura de cada sessão: a primeira foto {@code OK} ou, sem foto, o vídeo. Consultoria e aluno explícitos. */
+    Map<UUID, SessaoConcluidaDtos.Capa> capas(UUID consultoriaId, UUID alunoId, Collection<UUID> sessaoIds) {
+        Map<UUID, SessaoConcluidaDtos.Capa> mapa = new HashMap<>();
+        jdbc.query("select distinct on (sessao_concluida_id) sessao_concluida_id, id, tipo from sessao_midia "
+                        + "where consultoria_id = ? and aluno_id = ? and situacao = 'OK' and sessao_concluida_id = any(?) "
+                        + "order by sessao_concluida_id, tipo <> 'FOTO', ordem, criado_em",
+                ps -> {
+                    ps.setObject(1, consultoriaId);
+                    ps.setObject(2, alunoId);
+                    ps.setArray(3, ps.getConnection().createArrayOf("uuid", sessaoIds.toArray()));
+                },
+                rs -> {
+                    mapa.put(rs.getObject(1, UUID.class), new SessaoConcluidaDtos.Capa(rs.getObject(2, UUID.class), rs.getString(3)));
+                });
+        return mapa;
+    }
 }

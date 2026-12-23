@@ -1,6 +1,6 @@
 import type { FotoDaLinha } from '../api/tipos';
 import type { AjusteDaFoto } from './enquadramento';
-import { dataCurta } from './formatos';
+import { dataCurta, dataParaTela } from './formatos';
 import { pesoComCasas } from './variacaoDoPeso';
 
 export const MINIMO_DATAS = 2;
@@ -124,9 +124,14 @@ export function proximaFoto(fotos: readonly FotoDaLinha[], data: string, atualId
   return seguinte?.fotoId ?? atualId;
 }
 
+/** "05/05"; com o ano quando as datas são de anos diferentes (as fotos antigas), senão "05/05" e "10/10" pareceriam do mesmo. */
+function dataNaComparacao(datas: readonly string[], data: string): string {
+  return new Set(datas.map((d) => d.slice(0, 4))).size > 1 ? dataParaTela(data) : dataCurta(data);
+}
+
 /** Anamnese aparece como início. */
 export function rotuloDaData(fotos: readonly FotoDaLinha[], data: string): string {
-  const curta = dataCurta(data);
+  const curta = dataNaComparacao(fotos.map((f) => f.data), data);
   return fotos.some((f) => f.data === data && f.origem === 'ANAMNESE') ? `Início · ${curta}` : curta;
 }
 
@@ -140,7 +145,8 @@ export function textoDaDiferenca(de: FotoDaLinha, ate: FotoDaLinha): string | nu
   const sinal = delta > 0 ? '+' : delta < 0 ? '−' : '';
   const dias = diasEntre(de.data, ate.data);
   const unidade = Math.abs(dias) === 1 ? 'dia' : 'dias';
-  return `${dataCurta(de.data)} → ${dataCurta(ate.data)}: ${sinal}${pesoComCasas(Math.abs(delta))} kg em ${Math.abs(dias)} ${unidade}`;
+  const datas = [de.data, ate.data];
+  return `${dataNaComparacao(datas, de.data)} → ${dataNaComparacao(datas, ate.data)}: ${sinal}${pesoComCasas(Math.abs(delta))} kg em ${Math.abs(dias)} ${unidade}`;
 }
 
 export function diasEntre(de: string, ate: string): number {

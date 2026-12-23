@@ -31,7 +31,7 @@ const COMPROMISSO: Compromisso = {
   id: 'c0000000-0000-4000-8000-000000000001', responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome, inicio: INICIO, fim: FIM,
   data: AMANHA, hora: '05:00', horaFim: '06:00', duracaoMinutos: 60, local: 'Sala 2', observacao: null, cancelado: false,
   participantes: [{ id: 'a0000000-0000-4000-8000-000000000001', nome: 'Ana Fictícia', situacao: 'AGENDADO' }], versao: 0,
-  serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [30],
+  serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [30],
 };
 const DO_ALUNO: CompromissoDoAluno = {
   id: COMPROMISSO.id, inicio: INICIO, fim: FIM, data: AMANHA, hora: '05:00', horaFim: '06:00', duracaoMinutos: 60, local: 'Sala 2',

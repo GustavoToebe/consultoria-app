@@ -7,7 +7,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView, ScrollView } from 're
 
 import {
   CORES_DO_MARCADOR, corDaMatiz, DEGRADE_DA_MATIZ, DEGRADE_DA_SATURACAO, DEGRADE_DO_BRILHO, hexDaTag, hexParaHsv, hsvDoHex, hsvParaHex, lerHex,
-  MENSAGEM_HEX_INVALIDO, passoDoHsv, textoDaMatiz, textoDoQuadrado, type Hsv,
+  MENSAGEM_HEX_INVALIDO, passoDoHsv, textoDaMatiz, textoDoQuadrado, type Hex, type Hsv,
 } from '../dominio/corDaTag';
 import { lugarDoSeletorDeCor } from '../dominio/corDaTagLugar';
 import type { Retangulo } from '../dominio/selosDaLinhaDeAluno';
@@ -15,6 +15,7 @@ import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { Botao } from './Botao';
 import { Campo } from './Campo';
+import { usePassoNoHistorico } from './historicoDasFolhas';
 import { IconeBotao } from './IconeBotao';
 import { Texto } from './Texto';
 
@@ -137,16 +138,18 @@ export function SeletorDeCorPersonalizada({ ancora, area, cor, previa, aoMudar, 
   /** O botão que abriu e a linha de cores inteira (a caixa nunca os cobre), medidos na janela. */
   ancora: Retangulo; area: Retangulo; cor: string;
   /** O bloco "Prévia" na cor em edição; `largura` é a útil da caixa. */
-  previa: (hex: string, largura: number) => ReactNode;
-  aoMudar: (hex: string) => void; aoAplicar: (hex: string) => void; aoCancelar: () => void;
+  previa: (hex: Hex, largura: number) => ReactNode;
+  aoMudar: (hex: Hex) => void; aoAplicar: (hex: Hex) => void; aoCancelar: () => void;
 }) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
+  // Na web (o PWA no Android), o voltar fecha só esta caixa, não a `Folha` de baixo; no aparelho, quem fecha é o `onRequestClose`.
+  usePassoNoHistorico(true, aoCancelar);
   const caixa = useRef<View>(null);
   const campo = useRef<TextInput>(null);
   const [hsv, setHsv] = useState(() => hexParaHsv(cor));
-  const [hex, setHex] = useState(() => hexDaTag(cor));
-  const [texto, setTexto] = useState(() => hexDaTag(cor));
+  const [hex, setHex] = useState<Hex>(() => hexDaTag(cor));
+  const [texto, setTexto] = useState<string>(() => hexDaTag(cor));
   const [erro, setErro] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const largura = Math.min(LARGURA, width - 2 * FOLGA);
@@ -186,7 +189,7 @@ export function SeletorDeCorPersonalizada({ ancora, area, cor, previa, aoMudar, 
     return () => clearTimeout(relogio);
   }, [copiado]);
 
-  const usar = (novo: string) => {
+  const usar = (novo: Hex) => {
     setHex(novo);
     setErro(null);
     aoMudar(novo);
@@ -208,7 +211,7 @@ export function SeletorDeCorPersonalizada({ ancora, area, cor, previa, aoMudar, 
     }
   };
   /** Confere o campo (sair dele, Enter, "Usar esta cor"); devolve o hex válido ou `null` com o erro no campo. */
-  const conferir = (): string | null => {
+  const conferir = (): Hex | null => {
     const lido = lerHex(texto);
     if (!lido) {
       setErro(MENSAGEM_HEX_INVALIDO);

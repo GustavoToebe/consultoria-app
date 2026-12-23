@@ -14,7 +14,7 @@ public record MarcaComRedes(UUID id, String nome, String corPrimaria, String fon
                             String temaPdf, JsonNode opcoesPdf, RedesSociaisDto redes) {
 
     static MarcaComRedes de(Consultoria c) {
-        MarcaPublica m = MarcaPublica.de(c);
+        MarcaPublica m = MarcaPublica.de(c).semLogin();
         return new MarcaComRedes(m.id(), m.nome(), m.corPrimaria(), m.fonteTitulo(), m.temaPadrao(), m.logoUrl(), m.temaPdf(),
                 m.opcoesPdf(), RedesSociaisDto.de(c.redesSociais()));
     }

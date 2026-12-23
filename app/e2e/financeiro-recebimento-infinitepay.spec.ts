@@ -258,3 +258,22 @@ test('2560 px com a chave gravada: sem o chip; o passo 3 só com a explicação 
   const raias = await raiasDosPassos(page);
   for (const r of raias) expect(r.vazio, `vazio das raias: ${raias.map((x) => x.vazio).join(', ')}`).toBeLessThanOrEqual(24);
 });
+
+for (const largura of [390, 1366]) {
+  test(`${largura} px: com links de interessados em aberto, trocar a Tag e remover avisam que eles seguem pagáveis`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await abrir(page, estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO, linksDeInteressadosAbertos: 2 } }));
+    const cartao = cartaoDaInfinitePay(page);
+    if (largura === 390) await page.getByRole('button', { name: /^Integrações externas/ }).click();
+    const aviso = 'Há 2 links de pagamento de interessados em aberto.';
+    await expect(cartao.getByText(aviso, { exact: false })).toHaveCount(0);
+    await cartao.getByLabel('InfiniteTag', { exact: true }).fill('outra.tag');
+    await expect(cartao.getByText(aviso, { exact: false })).toContainText('o app não fica sabendo');
+    await cartao.getByText(aviso, { exact: false }).scrollIntoViewIfNeeded();
+    await capturar(page, `infinitepay-links-abertos-tag-${largura}`);
+    await cartao.getByRole('button', { name: 'Remover recebimento online' }).click();
+    const painel = page.getByRole('alertdialog', { name: 'Remover o recebimento online?' });
+    await expect(painel.getByText(aviso, { exact: false })).toBeVisible();
+    await capturar(page, `infinitepay-links-abertos-remover-${largura}`);
+  });
+}

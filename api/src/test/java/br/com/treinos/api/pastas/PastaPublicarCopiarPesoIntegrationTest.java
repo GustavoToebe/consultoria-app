@@ -842,6 +842,53 @@ class PastaPublicarCopiarPesoIntegrationTest extends AbstractIntegrationTest {
                 treinador.path("usuario").path("id").asString())).isZero();
     }
 
+    // ---- o peso que o aluno informou ----
+
+    private static Map<String, Object> respostasComPeso(double kg) {
+        return new LinkedHashMap<>(Map.of("peso", kg, "sono", 7, "alim_desempenho", 8, "treino_desempenho", 6));
+    }
+
+    private static void conferirPeso(JsonNode item, String kg, boolean peloAluno) {
+        assertThat(item.path("pesoKg").decimalValue()).isEqualByComparingTo(kg);
+        assertThat(item.path("registradoPeloAluno").asBoolean()).isEqualTo(peloAluno);
+    }
+
+    @Test
+    void equipeNaoTrocaOPesoDoAlunoMasEditaODelaEOAlunoEditaOProprio() throws Exception {
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        String pesos = "/alunos/" + aluno + "/pesos";
+        Map<String, Object> ontem = Map.of("data", hoje.minusDays(1).toString(), "pesoKg", 70.0);
+        conferirPeso(api.post(pesos, treinador, ontem, 200).get(0), "70", false);
+
+        JsonNode loginAluno = api.convidarEEntrar(treinador, aluno);
+        String pasta = pastaVigenteDe(aluno);
+        enviarAtualizacao(loginAluno, respostasComPeso(80.5));
+        conferirPeso(api.get(pesos, treinador, 200).get(0), "80.5", true);
+        conferirPeso(api.get("/aluno/pesos", loginAluno, 200).get(0), "80.5", true);
+
+        Map<String, Object> noDiaDoAluno = Map.of("data", hoje.toString(), "pesoKg", 75.0);
+        JsonNode recusa = api.post(pesos, treinador, noDiaDoAluno, 409);
+        assertThat(recusa.path("codigo").asString()).isEqualTo("PESO_DO_ALUNO");
+        assertThat(recusa.path("message").asString()).isEqualTo("O aluno informou o peso deste dia.");
+        api.post(pesos, api.novoTreinador(), noDiaDoAluno, 404);
+        conferirPeso(api.get(pesos, treinador, 200).get(0), "80.5", true);
+
+        // O que é da equipe ela continua editando.
+        conferirPeso(api.post(pesos, treinador, Map.of("data", hoje.minusDays(1).toString(), "pesoKg", 71.0), 200).get(1), "71", false);
+
+        // "Finalizar pasta" no dia do aluno: fecha, o peso dele fica e só a anotação entra.
+        api.post("/pastas/" + pasta + "/finalizar", treinador,
+                Map.of("data", hoje.toString(), "pesoKg", 75.0, "observacao", "Anotação fictícia"), 200);
+        JsonNode depois = api.get(pesos, treinador, 200).get(0);
+        conferirPeso(depois, "80.5", true);
+        assertThat(depois.path("observacao").asString()).isEqualTo("Anotação fictícia");
+
+        // O aluno troca o próprio peso do dia (atualização de outra pasta na mesma data).
+        pastaVigenteDe(aluno);
+        enviarAtualizacao(loginAluno, respostasComPeso(81.0));
+        conferirPeso(api.get(pesos, treinador, 200).get(0), "81", true);
+    }
+
     @Test
     void atualizacaoSemRespostaDePesoNaoSugerePeso() throws Exception {
         JsonNode loginAluno = api.convidarEEntrar(treinador, aluno);

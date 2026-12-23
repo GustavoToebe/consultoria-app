@@ -26,6 +26,8 @@ const PESOS: RegistroPeso[] = [
 const semEstourar = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
 async function abrirFicha(page: Page, inicial: RegistroPeso[]) {
+  // A Evolução abre nos últimos 12 meses: sem fixar o dia, os pesos do teste sairiam da lista com o tempo.
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00-03:00'));
   let pesos = [...inicial];
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR)),

@@ -51,6 +51,7 @@ interface Props {
   /**
    * Peça pequena colada à direita do título, na mesma linha e fora do h2 (selo de contexto como "Perfil: Administrador", botão
    * de ícone do próprio título); quebra para a linha de baixo quando não cabe. Ações do cartão vão em `acoes`. Mesmo nome do `Cabecalho`.
+   * Peça que só aparece com o dado: `null` enquanto ausente reserva o lugar (`undefined` troca a árvore e remonta o título).
    */
   aoLadoDoTitulo?: ReactNode;
   /**
@@ -110,7 +111,7 @@ export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, 
         <View {...naFaixa} style={[estilos.topo, naFaixa ? estilos.clicavel : null, comFaixa ? [estilos.faixa, { backgroundColor: cores.superficie, borderBottomColor: cores.divisor, borderBottomWidth: bordas.bloco, paddingHorizontal: recuo }, soAFaixa ? estilos.faixaFechada : null] : null]}>
           <View style={estilos.tituloEDescricao}>
             {/* Fora do botão do recolhível e do h2: a peça não entra no nome do título nem vira botão dentro de botão. */}
-            {titulo && aoLadoDoTitulo ? (
+            {titulo && aoLadoDoTitulo !== undefined ? (
               <View testID="linha-do-titulo" style={estilos.linhaDoTitulo}>{tituloDoCartao}{aoLadoDoTitulo}</View>
             ) : tituloDoCartao}
             {periodo ? (

@@ -3,7 +3,7 @@
  * ficam o que a tela mostra e escolhe: as opções da lista ("Não se repete", "Todo dia", "Toda semana", "Todo mês",
  * "Personalizar…"), as opções de término (o compromisso não tem "Nunca"), o resumo "Repete toda segunda, 10 vezes", a prévia
  * das datas (só para o resumo, sem pretender substituir a API) e o que cada escopo de edição ("Só este", "Este e os
- * seguintes", "Todos") deixa mudar. A conferência e o pedido continuam em `repeticaoDoFormulario` (compromisso) e
+ * próximos", "Todos") deixa mudar. A conferência e o pedido continuam em `repeticaoDoFormulario` (compromisso) e
  * `repeticaoDoEvento` (evento).
  */
 import type { DiaDaSemana, EscopoDaSerie, TipoDeRepeticaoDeEvento } from '../api/agendaTipos';
@@ -132,7 +132,7 @@ export const escoposDaEdicao = (serie: boolean): EscopoDaSerie[] => (serie ? ['E
 export const MOTIVO_DATA_SO_NESTE = 'A data só muda em "Só este".';
 export const MOTIVO_AGENDA_SO_EM_TODOS = 'A agenda só muda em "Todos".';
 export const MOTIVO_REPETICAO_NESTE = 'Em "Só este" a repetição da série não muda.';
-export const MOTIVO_NOTIFICACOES_NA_SERIE = 'As notificações valem para a série inteira: escolha "Este e os seguintes" ou "Todos".';
+export const MOTIVO_NOTIFICACOES_NA_SERIE = 'As notificações valem para a série inteira: escolha "Este e os próximos" ou "Todos".';
 
 export interface TravasDoEscopo { data: string | null; agenda: string | null; repeticao: string | null; notificacoes: string | null }
 

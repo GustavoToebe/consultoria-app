@@ -1,10 +1,11 @@
 import type { ContratacaoResponse } from '../api/financeiroTipos';
-import { LIMITES_DO_CONTRATO, type FaltaDoContrato, type SignatarioDoContrato, type SituacaoDoContrato } from '../api/contratos';
+import { LIMITES_DO_CONTRATO, type FaltaDoContrato, type ModeloDeContrato, type SignatarioDoContrato, type SituacaoDoContrato } from '../api/contratos';
 import { esc } from '../pdf/html';
 import type { TipoSelo } from '../ui/Selo';
 import { dataEmBrasilia } from './agendaPresencial';
 import { centavosParaTela, dataCurta, dataParaTela } from './formatos';
 import { rotuloDaPeriodicidade } from './financeiro';
+import { primeiroNome } from './inscricoes';
 import type { ModalidadeSugeridaContrato } from './modelosDeContratoProntos';
 import { textoFormatado } from './textoFormatado';
 
@@ -179,6 +180,29 @@ export const NOTA_DO_MENOR: Record<FaixaDoMenor, string> = {
 /** Sem a data de nascimento à mão, a tela só explica a regra. */
 export const NOTA_DOS_MENORES = 'Para menores de idade o app pede também a assinatura do responsável.';
 
+/** A regra completa de quem assina (S2), no ⓘ do título "Contratos" da ficha vazia; só com o Financeiro ligado (D12). */
+export const REGRA_DE_QUEM_ASSINA = [
+  '18 anos ou mais: o aluno assina pelo app, na aba Contratos. Ao gerar, dá para escolher o responsável.',
+  'De 16 a 17 anos: o aluno e o responsável assinam, cada um o seu.',
+  'Menor de 16 anos: só o responsável assina, por um link, sem conta no app.',
+] as const;
+
+export const FALTA_A_DATA_DE_NASCIMENTO = 'Falta a data de nascimento para saber quem assina';
+
+/** Quem assina o contrato DESTE aluno, no estado vazio da ficha. Sem o Financeiro só o aluno assina (D12), com ou sem a data. */
+export function quemAssinaNaFicha(a: { nome: string; dataNascimento?: string | null; comResponsavel: boolean }, hoje: string):
+{ quem: 'ALUNO' | 'PAR' | 'RESPONSAVEL' | 'SEM_DATA'; texto: string } {
+  if (a.comResponsavel && !a.dataNascimento) return { quem: 'SEM_DATA', texto: FALTA_A_DATA_DE_NASCIMENTO };
+  const faixa = a.comResponsavel ? faixaDoMenor(a.dataNascimento, hoje) : null;
+  if (faixa === 'MENOR_DE_16') return { quem: 'RESPONSAVEL', texto: 'O responsável assina por um link, sem conta no app.' };
+  if (faixa === 'DE_16_A_17') return { quem: 'PAR', texto: 'O aluno e o responsável assinam, cada um o seu.' };
+  return { quem: 'ALUNO', texto: `${primeiroNome(a.nome)} assina pelo app, na aba Contratos.` };
+}
+
+/** O prazo da consultoria (S6), no estado vazio da ficha. */
+export const textoDoPrazoParaAssinar = (prazoDias: number | null): string =>
+  prazoDias === null ? 'Sem prazo: fica só como pendência.' : `Prazo para assinar: ${prazoDias} ${prazoDias === 1 ? 'dia' : 'dias'}`;
+
 // ---- faltas da prévia ----
 
 /** Os campos que dependem do Financeiro: sem `FINANCEIRO_LER` a prévia os acusa mesmo quando o dado existe. */
@@ -210,6 +234,29 @@ export function podeCompletarOResponsavel(faltas: readonly FaltaDoContrato[], po
   return faltas.some((f) =>
     f.campo === 'responsavel_nome' || f.campo === '#RESPONSAVEL.NOME#'
     || ((f.campo === 'responsavel_cpf' || f.campo === '#RESPONSAVEL.CPF#') && pode('ALUNO_SENSIVEL_LER')));
+}
+
+/** Onde se resolve cada falta: no cadastro do aluno, no do responsável ou na contratação (o Financeiro). */
+export interface ImpedimentoDeGerar {
+  onde: 'CADASTRO' | 'RESPONSAVEL' | 'CONTRATACAO' | 'MODELOS' | 'PERFIL';
+  texto: string;
+}
+
+/** As faltas da prévia em até três linhas curtas, uma por lugar de resolver, para o aviso de antes do "Gerar contrato". */
+export function impedimentosDasFaltas(faltas: readonly FaltaDoContrato[], podeFinanceiro: boolean): ImpedimentoDeGerar[] {
+  const semPonto = (t: string) => t.trim().replace(/\.$/, '');
+  const juntar = (fs: readonly FaltaDoContrato[]) => fs.map((f) => semPonto(f.mensagem)).join('. ');
+  const doFinanceiro = faltas.filter((f) => CAMPOS_DO_FINANCEIRO.has(f.campo));
+  const doResponsavel = doFinanceiro.filter((f) => /^#?responsavel/i.test(f.campo));
+  const daContratacao = doFinanceiro.filter((f) => !doResponsavel.includes(f));
+  const doCadastro = faltas.filter((f) => !doFinanceiro.includes(f));
+  const lista: ImpedimentoDeGerar[] = [];
+  if (doCadastro.length) lista.push({ onde: 'CADASTRO', texto: juntar(doCadastro) });
+  if (doFinanceiro.length && !podeFinanceiro) return [...lista, { onde: 'PERFIL', texto: TEXTO_DA_NOTA_DAS_FALTAS }];
+  if (doResponsavel.length) lista.push({ onde: 'RESPONSAVEL', texto: juntar(doResponsavel) });
+  // O modelo pode usar até onze campos da contratação: sem ela, uma frase no lugar da lista inteira.
+  if (daContratacao.length) lista.push({ onde: 'CONTRATACAO', texto: daContratacao.length > 2 ? 'Faltam os dados da contratação do aluno' : juntar(daContratacao) });
+  return lista;
 }
 
 /** Modalidade sugerida de contrato correspondente a uma contratação financeira. */
@@ -421,6 +468,18 @@ export function erroDoPdfEscolhido(a: { nome: string; tipo?: string | null; tama
 /** Modelo que salvou com tag fora da lista: não gera contrato até corrigir (o servidor recusa com 422). */
 export function temTagDesconhecida(m: { tagsDesconhecidas?: readonly string[] }): boolean {
   return (m.tagsDesconhecidas?.length ?? 0) > 0;
+}
+
+/**
+ * O modelo com que o "Gerar contrato" abre: o sugerido para a modalidade da contratação ou, sem ele, o mais usado (empate na
+ * ordem alfabética). Só entre os que geram: arquivado e com tag desconhecida nunca são escolhidos sozinhos.
+ */
+export function modeloPadraoDeContrato<M extends Pick<ModeloDeContrato, 'nome' | 'arquivadoEm' | 'modalidadeSugerida' | 'tagsDesconhecidas' | 'usadoEm'>>(
+  modelos: readonly M[], modalidade: ModalidadeSugeridaContrato | null,
+): M | null {
+  const usaveis = modelos.filter((m) => !m.arquivadoEm && !temTagDesconhecida(m))
+    .sort((a, b) => (b.usadoEm ?? 0) - (a.usadoEm ?? 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  return (modalidade && usaveis.find((m) => m.modalidadeSugerida === modalidade)) || usaveis[0] || null;
 }
 
 /** Por que o modelo não gera contrato, com a lista das tags. */

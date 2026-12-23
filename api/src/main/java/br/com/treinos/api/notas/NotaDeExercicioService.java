@@ -2,6 +2,7 @@ package br.com.treinos.api.notas;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.atencao.DorNaNota;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.execucao.SincronizacaoService;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
@@ -182,7 +183,8 @@ public class NotaDeExercicioService {
                 lista.stream().map(NotaDeExercicio::getId).toList()).stream().map(br.com.treinos.api.atencao.AvisoNotaNoTreino::getNotaId).collect(Collectors.toSet());
         return new NotasDoTreinadorResponse(lista.stream().map(n -> new NotaParaTreinador(n.getId(), n.getSessaoUid(),
                 n.getExercicioUid(), n.getExercicioId(), nomeDoExercicio(versao, n), n.getData(),
-                sensivel ? n.getTexto() : null, comAviso.contains(n.getId()))).toList(),
+                sensivel ? n.getTexto() : null, comAviso.contains(n.getId()),
+                sensivel ? DorNaNota.menciona(n.getTexto()) : null)).toList(),
                 notaNoTreino.ligadaParaOAluno(alunoId));
     }
 
@@ -226,6 +228,18 @@ public class NotaDeExercicioService {
     @Transactional(readOnly = true)
     public Set<NotaDeExercicioRepository.ChaveDaSessao> sessoesComNota(UUID alunoId, LocalDate de, LocalDate ate) {
         return notas.sessoesComNota(alunoId, de, ate).stream().collect(Collectors.toSet());
+    }
+
+    /**
+     * As sessões (versão, sessão e dia) do período com nota que fala de dor. Lê o texto: quem chama confere
+     * {@code ALUNO_SENSIVEL_LER}; daqui só saem as chaves.
+     */
+    @Transactional(readOnly = true)
+    public Set<NotaDeExercicioRepository.ChaveDaSessao> sessoesComDor(UUID alunoId, LocalDate de, LocalDate ate) {
+        return notas.findByAlunoIdAndSituacaoAndTextoIsNotNullAndDataBetweenOrderByDataDescIdAsc(alunoId, ACEITO, de, ate).stream()
+                .filter(n -> DorNaNota.menciona(n.getTexto()))
+                .map(n -> new NotaDeExercicioRepository.ChaveDaSessao(n.getPlanoVersaoId(), n.getSessaoUid(), n.getData()))
+                .collect(Collectors.toSet());
     }
 
     private static List<NotaDoAluno> paraOAluno(List<NotaDeExercicio> lista) {

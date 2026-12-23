@@ -1,17 +1,21 @@
+import { useLocalSearchParams } from 'expo-router';
 import { BellRing, Lock } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { obterRegrasDeAtencao } from '../../api/rotas';
-import { TEXTOS_DAS_REGRAS } from '../../dominio/regrasDeAtencao';
+import { ehTipoDeRegra, TEXTOS_DAS_REGRAS } from '../../dominio/regrasDeAtencao';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
+import { useRolagem } from '../../ui/RolagemComTopo';
 import { Tela } from '../../ui/Tela';
 import { useCarregar } from '../../ui/useCarregar';
 import { FormularioDasRegras } from './FormularioDasRegras';
+import { chaveDaRegra } from './ModeloDaRegra';
 
 export const REGRAS_ATENCAO_INDISPONIVEIS = 'REGRAS_ATENCAO_INDISPONIVEIS';
 const TEXTO_SEM_INTERNET = 'Confira a internet e tente de novo.';
@@ -56,8 +60,25 @@ export function TelaRegrasDeAtencao({ embutida = false }: { embutida?: boolean }
       <Cabecalho titulo={TEXTOS_DAS_REGRAS.titulo} descricao={TEXTOS_DAS_REGRAS.descricao}
         {...(embutida ? null : { voltar: '/treinador/configuracoes' as const, trilha: [{ rotulo: 'Configurações', href: '/treinador/configuracoes' as const }, { rotulo: TEXTOS_DAS_REGRAS.titulo }] })} />
       <View style={estilos.corpo}>{corpo()}</View>
+      {!desligado && carga.dados ? <AbrirNaRegra /> : null}
     </Tela>
   );
+}
+
+/**
+ * `?regra=<tipo>` ("Ajustar regra" de um ponto de atenção): com os cartões na tela, rola até o da regra e põe o foco nele
+ * (na web). Fica dentro da `Tela` (o `useRolagem`) e fora do formulário, que remonta a cada salvar: não rola de novo.
+ */
+function AbrirNaRegra() {
+  const { regra } = useLocalSearchParams<{ regra?: string }>();
+  const { rolarAte } = useRolagem();
+  useEffect(() => {
+    if (!ehTipoDeRegra(regra)) return;
+    rolarAte([chaveDaRegra(regra)]);
+    // Depois da rolagem do `rolarAte`. shortcut: só na web; no nativo o foco do leitor de tela não vai ao cartão.
+    if (Platform.OS === 'web') setTimeout(() => document.getElementById(chaveDaRegra(regra))?.focus({ preventScroll: true }), 120);
+  }, [regra, rolarAte]);
+  return null;
 }
 
 const estilos = StyleSheet.create({

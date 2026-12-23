@@ -9,6 +9,7 @@ import type { ContagensInscricoes } from '../../api/inscricoesTipos';
 import type { AvisosDeNotaNoTreino } from '../../api/avisosDeNota';
 import type { PainelTreinador, RecordesDaSemana, TrocasPendentes } from '../../api/tipos';
 import { alternarAgendaOculta, type RetanguloNaJanela } from '../../dominio/agendaCalendario';
+import type { RascunhoDaCriacao } from '../../dominio/agendaCriacao';
 import { aniversariantesDosProximosDias } from '../../dominio/aniversariosDosAlunos';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
 import { estadoDaFonte, resumoDoInicio, type DestinoDoInicio } from '../../dominio/inicioTreinador';
@@ -216,7 +217,7 @@ export default function InicioTreinador() {
   const fonteDaAgenda: Fonte<unknown> = agendaDoInicio.situacao === 'carregando' ? FONTE_CARREGANDO : { situacao: 'pronta', dados: null };
   const [filtroDaAgenda, setFiltroDaAgenda] = useState(false);
   const [itemAberto, setItemAberto] = useState<{ item: ItemDaAgenda; ancora: RetanguloNaJanela | null } | null>(null);
-  const [editor, setEditor] = useState<{ editar?: ItemDaAgenda; data?: string } | null>(null);
+  const [editor, setEditor] = useState<{ editar?: ItemDaAgenda; data?: string; copia?: RascunhoDaCriacao } | null>(null);
   const podeCriarNaAgenda = pode('AGENDA_ALTERAR');
   const abrirItemDaAgenda = (item: ItemDaAgenda, origem: HTMLElement | null) => setItemAberto({ item, ancora: ancoraDoToque(origem, larguraDaJanela) });
   // ---- Pendências de cobrança (Próximo passo): consulta própria, só com o Financeiro ligado e as duas permissões da rota.
@@ -581,9 +582,9 @@ export default function InicioTreinador() {
           aoAlternar={(chave) => escolherPreferencia({ agendasOcultas: alternarAgendaOculta(agendaDoInicio.ocultas, chave) })} />
         <ItemDaAgendaAberto item={itemAberto?.item ?? null} ancora={itemAberto?.ancora ?? null} hoje={hoje} agendas={agendaDoInicio.pessoais}
           aoFechar={() => setItemAberto(null)}
-          aoEditar={(item) => { setItemAberto(null); setEditor({ editar: item }); }} aoAlterado={recarregarAgenda} />
+          aoEditar={(item) => { setItemAberto(null); setEditor({ editar: item }); }} aoDuplicar={(copia) => { setItemAberto(null); setEditor({ copia }); }} aoAlterado={recarregarAgenda} />
         {editor ? (
-          <EditorDaAgenda visivel aoFechar={() => setEditor(null)} editar={editor.editar} inicial={{ data: editor.data }}
+          <EditorDaAgenda visivel aoFechar={() => setEditor(null)} editar={editor.editar} inicial={editor.copia ? { rascunho: editor.copia } : { data: editor.data }}
             aoSalvar={() => { setEditor(null); recarregarAgenda(); }} />
         ) : null}
         <PainelConfirmacao visivel={confirmarDispensa} titulo={CONFIRMACAO_DE_DISPENSAR.titulo} mensagem={CONFIRMACAO_DE_DISPENSAR.texto}

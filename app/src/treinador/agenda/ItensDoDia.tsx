@@ -29,14 +29,11 @@ interface Props {
   /** Falhas da busca destes itens (o Ano os pede só no toque); o que chegou das outras fontes continua na lista. */
   erros: readonly ErroDaFonte[];
   hoje: string;
-  meus: boolean;
   /** O que foi tocado (PC); sem âncora (celular), a lista abre numa folha. */
   ancora: RetanguloNaJanela | null;
   aoFechar: () => void;
   aoAbrir: AoAbrirItem;
   aoAbrirDia: () => void;
-  /** A atualização é link para a ficha: a lista fecha antes de ir. */
-  aoNavegar: (ir: () => void) => void;
 }
 
 /**
@@ -44,7 +41,7 @@ interface Props {
  * Ano. A data, a contagem por tipo e "Abrir o dia" ficam parados em cima; a lista rola. Cada item é o bloco da agenda, com a
  * hora antes do nome e o status escrito, e abre o que abriria no calendário.
  */
-export function ItensDoDia({ data, itens, erros, hoje, meus, ancora, aoFechar, aoAbrir, aoAbrirDia, aoNavegar }: Props) {
+export function ItensDoDia({ data, itens, erros, hoje, ancora, aoFechar, aoAbrir, aoAbrirDia }: Props) {
   const { cores } = useTema();
   const porExtenso = dataComDiaDaSemana(data);
   const titulo = `${porExtenso.charAt(0).toUpperCase()}${porExtenso.slice(1)}`;
@@ -55,7 +52,7 @@ export function ItensDoDia({ data, itens, erros, hoje, meus, ancora, aoFechar, a
     {itens === undefined ? <Esqueleto texto="Carregando o dia" cartoes={1} />
       : itens.length ? (
         <View style={estilos.lista}>
-          {itens.map((item) => <BlocoDaAgenda key={item.chave} item={item} hoje={hoje} meus={meus} aoAbrir={aoAbrir} aoNavegar={aoNavegar} statusEmbaixo />)}
+          {itens.map((item) => <BlocoDaAgenda key={item.chave} item={item} hoje={hoje} aoAbrir={aoAbrir} statusEmbaixo />)}
         </View>
       ) : erros.length ? null : <Texto variante="suave">Nada marcado neste dia.</Texto>}
   </>;

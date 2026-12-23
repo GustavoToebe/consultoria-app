@@ -22,7 +22,7 @@ import { ehLojaDesligada } from '../dominio/lojaDesligada';
 import { ehMarketplaceDesligado } from '../dominio/marketplaceDesligado';
 import { ehVitrineDesligada } from '../dominio/vitrineDesligada';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
-import { CODIGO_ACESSO_BLOQUEADO, ehTesteEncerrado } from '../dominio/testeEncerrado';
+import { CODIGO_ACESSO_BLOQUEADO, ehAtrasoDePagamento, ehTesteEncerrado } from '../dominio/testeEncerrado';
 import { apagarRefresh, lerRefresh, salvarRefresh } from '../sessao/armazenamentoSeguro';
 import {
   devoRepetir,
@@ -85,7 +85,7 @@ let aoLojaDesligadaSessao: (() => void) | null = null;
 let aoMarketplaceDesligadoSessao: (() => void) | null = null;
 let aoAcessoPausadoSessao: (() => void) | null = null;
 let aoContratoPendenteSessao: (() => void) | null = null;
-let aoTesteEncerradoSessao: (() => void) | null = null;
+let aoTesteEncerradoSessao: ((atraso: boolean) => void) | null = null;
 /** O 403 `ACESSO_BLOQUEADO` da última renovação recusada (consultoria bloqueada), para a entrada dizer o porquê; some ao abrir sessão. */
 let bloqueioDaRenovacao: ErroApi | null = null;
 /** Quem está com a sessão aberta nesta aba; a renovação que devolve outra pessoa não é aceita. */
@@ -166,9 +166,10 @@ export function aoContratoPendente(callback: (() => void) | null) {
 
 /**
  * O SessaoProvider é avisado quando uma rota responde 403 `ACESSO_BLOQUEADO` com o motivo `TESTE_ENCERRADO` (o teste acabou com
- * a sessão do Administrador aberta): o perfil passa a mostrar só a tela de bloqueio e a Minha conta, sem deslogar.
+ * a sessão do Administrador aberta): o perfil passa a mostrar só a tela de bloqueio e a Minha conta, sem deslogar. Vale
+ * também para o motivo `ATRASO_PAGAMENTO` (`atraso` verdadeiro).
  */
-export function aoTesteEncerrado(callback: (() => void) | null) {
+export function aoTesteEncerrado(callback: ((atraso: boolean) => void) | null) {
   aoTesteEncerradoSessao = callback;
 }
 
@@ -251,6 +252,8 @@ export interface Opcoes {
   binario?: boolean;
   /** Prazo da chamada; o padrão é de 15 s (envio de foto em rede lenta pede mais). */
   limiteMs?: number;
+  /** Quem chamou desistiu de esperar (o "Parar" do assistente): vira "sem conexão" sem repetir; o servidor pode ter atendido. */
+  sinal?: AbortSignal;
   /** Ignora o cache HTTP do navegador (a configuração pública vem com `max-age`; a conferência depois de um 400 precisa da atual). */
   semCache?: boolean;
   /** Tipo aceito na resposta, quando não é JSON (CSV de exportação; com `binario`, troca o padrão de imagem e ZIP). Erros continuam vindo em JSON. */
@@ -296,8 +299,9 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
     if (ehContratoPendente(erro)) {
       aoContratoPendenteSessao?.();
     }
-    if (ehTesteEncerrado(erro)) {
-      aoTesteEncerradoSessao?.();
+    const atraso = ehAtrasoDePagamento(erro);
+    if (atraso || ehTesteEncerrado(erro)) {
+      aoTesteEncerradoSessao?.(atraso);
     }
     throw erro;
   }
@@ -464,7 +468,10 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
     Object.assign(headers, cabecalhosDeCredencial({ token: accessToken, xsrf: cookieXsrf(), metodo: opcoes.metodo ?? 'GET' }));
   }
   const controle = new AbortController();
-  const limite = setTimeout(() => controle.abort(), opcoes.limiteMs ?? TIMEOUT_MS);
+  const desistir = () => controle.abort();
+  const limite = setTimeout(desistir, opcoes.limiteMs ?? TIMEOUT_MS);
+  if (opcoes.sinal?.aborted) desistir();
+  opcoes.sinal?.addEventListener('abort', desistir);
   try {
     return await fetch(url, {
       method: opcoes.metodo ?? 'GET',
@@ -480,6 +487,7 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
     throw erro;
   } finally {
     clearTimeout(limite);
+    opcoes.sinal?.removeEventListener('abort', desistir);
   }
 }
 

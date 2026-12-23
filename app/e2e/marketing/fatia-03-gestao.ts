@@ -282,6 +282,7 @@ const RECEBIMENTO_AURORA: RecebimentoOnline = {
   apiKeyConfigurada: false,
   jurosDoParcelamento: 'ALUNO',
   versao: 1,
+  linksDeInteressadosAbertos: 0,
 };
 
 // ---- 18: Alunos e Convites em lote ----

@@ -6,8 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Seção 5 do aviso de privacidade (28/11): a importação assistida envia o texto lido e, no arquivo escaneado ou imagem,
- * o arquivo inteiro ao provedor de IA, sem o nome do arquivo. Decisão do Gustavo (D11 de liberacao-01-12.md): o texto
- * foi corrigido SEM subir {@link Termos#VERSAO}; a versão sobe com a revisão do advogado (e este teste muda junto).
+ * o arquivo inteiro ao provedor de IA, sem o nome do arquivo. Em 22/12 o assistente passou a propor ações sensíveis e, por
+ * decisão do Gustavo, {@link Termos#VERSAO} subiu (todos aceitam de novo).
  */
 class AvisoDePrivacidadeDaIaTest {
 
@@ -36,12 +36,20 @@ class AvisoDePrivacidadeDaIaTest {
     }
 
     @Test
+    void secaoCincoDizQueAcaoSensivelSoSaiComConfirmacao() {
+        assertThat(aviso())
+                .contains("Ações do assistente sobre cobrança, exclusão e acesso")
+                .contains("duas confirmações")
+                .contains("pode citar valores");
+    }
+
+    @Test
     void notaDoAdvogadoNaoVazaParaOTextoDoAluno() {
         assertThat(aviso()).doesNotContain("REVISAR COM ADVOGADO");
     }
 
     @Test
-    void aVersaoDosTermosNaoSubiuComACorrecaoDaSecaoCinco() {
-        assertThat(Termos.VERSAO).isEqualTo("2026-10-26");
+    void aVersaoDosTermosSubiuComAsAcoesDoAssistente() {
+        assertThat(Termos.VERSAO).isEqualTo("2026-12-22");
     }
 }

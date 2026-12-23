@@ -293,3 +293,108 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     });
   }
 }
+
+// Altura fixa da janela (22/12): trocar de aba, abrir o exemplo, colar muito texto, escolher um arquivo ou errar não a mexem.
+const JANELAS = [[360, 800], [390, 844], [430, 932], [1280, 720], [1366, 768], [1920, 1080], [2560, 1080], [3440, 1440]] as const;
+const caixaDe = async (l: Locator) => { const c = (await l.boundingBox())!; return [c.x, c.y, c.width, c.height].map(Math.round); };
+async function medidas(page: Page, folha: Locator) {
+  return {
+    janela: await caixaDe(folha), abas: await caixaDe(folha.getByRole('radiogroup')), entrada: await caixaDe(folha.getByTestId('entrada-do-trazer')),
+    lista: await caixaDe(folha.getByRole('list').filter({ hasText: 'Dá para desfazer.' })), rodape: await caixaDe(page.locator('[data-rodape-da-folha]')),
+  };
+}
+for (const [largura, altura] of JANELAS) {
+  for (const tipo of TIPOS) {
+    test(`altura fixa ${largura}x${altura}, ${tipo}: nada se mexe ao trocar de aba, no exemplo, no texto longo e no arquivo`, async ({ page }, testInfo) => {
+      const foto = (nome: string) => page.screenshot({ path: testInfo.outputPath(`${tipo}-${largura}-${nome}.png`) });
+      const { api } = await abrir(page, tipo, { largura, altura, tema: tipo === 'dieta' ? 'ESCURO' : 'CLARO', erroNaLeitura: true });
+      await trazerPronto(page).first().click();
+      const folha = janela(page, tipo);
+      const abaDo = (nome: string) => folha.getByRole('radio', { name: nome, exact: true });
+      await expect(abaDo('Arquivo')).toBeChecked();
+      const antes = await medidas(page, folha);
+      const fora = ({ janela: j, rodape }: typeof antes) => ({ j, rodape });
+      await foto('arquivo');
+      // A área de soltar ocupa o mesmo espaço do campo de texto, sem sobra embaixo.
+      const area = await caixaDe(folha.getByTestId('area-de-soltar'));
+      expect(area).toEqual(antes.entrada);
+      for (let i = 0; i < 5; i++) {
+        await abaDo('Colar texto').click();
+        expect(await medidas(page, folha)).toEqual(antes);
+        if (i === 0) await foto('texto');
+        await abaDo('Arquivo').click();
+        expect(await medidas(page, folha)).toEqual(antes);
+      }
+      // O motivo do desabilitado fica à esquerda, na linha dos botões (no celular, acima deles).
+      await abaDo('Colar texto').click();
+      const motivo = (await folha.getByText('Cole o texto primeiro.', { exact: true }).boundingBox())!;
+      const cancelar = (await folha.getByRole('button', { name: 'Cancelar', exact: true }).boundingBox())!;
+      const conferir = (await folha.getByRole('button', { name: 'Conferir', exact: true }).boundingBox())!;
+      if (largura >= 768) {
+        expect(motivo.x + motivo.width).toBeLessThanOrEqual(cancelar.x);
+        expect(Math.abs(motivo.y + motivo.height / 2 - conferir.y - conferir.height / 2)).toBeLessThanOrEqual(1);
+      } else expect(motivo.y + motivo.height).toBeLessThanOrEqual(conferir.y);
+
+      const campo = folha.getByRole('textbox', { name: /^Texto d/ });
+      expect(await campo.evaluate((no) => getComputedStyle(no).resize)).toBe('none');
+      await folha.getByRole('button', { name: 'Ver exemplo', exact: true }).click();
+      expect(fora(await medidas(page, folha))).toEqual(fora(antes));
+      await foto('exemplo');
+      await folha.getByRole('button', { name: 'Esconder exemplo', exact: true }).click();
+      await campo.fill(`${TEXTOS[tipo]}\n`.repeat(60));
+      expect(await medidas(page, folha)).toEqual(antes);
+      await campo.fill('');
+
+      await abaDo('Arquivo').click();
+      const enviar = async (nome: string, tamanho: number) => {
+        const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher arquivo', exact: true }).click()]);
+        await seletor.setFiles({ name: nome, mimeType: 'application/octet-stream', buffer: Buffer.alloc(tamanho, 'x') });
+      };
+      await enviar('planilha.xlsx', 10);
+      await expect(folha.getByRole('alert')).toBeVisible();
+      expect(await medidas(page, folha)).toEqual(antes);
+      await foto('erro');
+
+      // Escolhido: nome, tamanho, "Trocar" e "Remover" no mesmo espaço (a leitura fica presa para a foto).
+      await page.route('**/api/importacoes/assistidas/**', () => undefined);
+      await enviar('Ficha fictícia do aluno.docx', 20 * 1024);
+      await expect(folha.getByText('Ficha fictícia do aluno.docx', { exact: true })).toBeVisible();
+      await expect(folha.getByText('20 KB', { exact: true })).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Trocar o arquivo', exact: true })).toBeVisible();
+      expect(await medidas(page, folha)).toEqual(antes);
+      await foto('escolhido');
+      await folha.getByRole('button', { name: 'Remover o arquivo', exact: true }).click();
+      await expect(folha.getByRole('button', { name: 'Escolher arquivo', exact: true })).toBeEnabled();
+      expect(await medidas(page, folha)).toEqual(antes);
+
+      // Conferir com lista longa: a mesma janela e o mesmo rodapé; a lista rola por dentro.
+      await abaDo('Colar texto').click();
+      await campo.fill(tipo === 'treino' ? Array.from({ length: 12 }, (_, i) => `Treino ${i + 1}\nExercício fictício ${i + 1}\n3x10`).join('\n') : `${TEXTOS[tipo]}\n`.repeat(12));
+      await folha.getByRole('button', { name: 'Conferir', exact: true }).click();
+      await expect(folha.getByRole('heading', { name: /^Achamos / })).toBeVisible();
+      expect(await caixaDe(folha)).toEqual(antes.janela);
+      expect(await caixaDe(page.locator('[data-rodape-da-folha]'))).toEqual(antes.rodape);
+      await foto('conferir');
+      expect(await semRolagemLateral(page)).toBe(true);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+test('celular com o teclado aberto: a folha encolhe, o rodapé fica acima do teclado e o campo rola', async ({ page }) => {
+  await abrir(page, 'treino', { largura: 390, altura: 844 });
+  await trazerPronto(page).first().click();
+  const folha = janela(page, 'treino');
+  await folha.getByRole('radio', { name: 'Colar texto', exact: true }).click();
+  await folha.getByRole('textbox', { name: /^Texto d/ }).fill(TREINO);
+  // O teclado da web só encolhe a área visível (`ui/tecladoDaWeb`): 300 px dele.
+  await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => window.innerHeight - 300 });
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  });
+  const conferir = folha.getByRole('button', { name: 'Conferir', exact: true });
+  await expect.poll(async () => { const c = (await conferir.boundingBox())!; return c.y + c.height; }).toBeLessThanOrEqual(544);
+  await expect(conferir).toBeEnabled();
+  await folha.getByText('Dá para desfazer.', { exact: true }).scrollIntoViewIfNeeded();
+  await expect(folha.getByText('Dá para desfazer.', { exact: true })).toBeInViewport();
+});

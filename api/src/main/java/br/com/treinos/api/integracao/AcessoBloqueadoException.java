@@ -6,7 +6,7 @@ import br.com.plataforma.comum.web.ForbiddenException;
 import java.util.List;
 
 /**
- * 403 {@code ACESSO_BLOQUEADO} pela regra de {@link AcessoPorDireitos}. Com bloqueio estruturado (hoje só {@code TESTE_ENCERRADO}),
+ * 403 {@code ACESSO_BLOQUEADO} pela regra de {@link AcessoPorDireitos}. Com bloqueio estruturado ({@code TESTE_ENCERRADO} ou {@code ATRASO_PAGAMENTO}),
  * o código vai em {@code fieldErrors[0].field}, como o recurso do {@code PlanoException} (o corpo de erro da biblioteca não tem
  * campo extra); sem ele, {@code fieldErrors} fica nulo.
  */

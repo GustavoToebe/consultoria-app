@@ -7,7 +7,7 @@ import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
 
 /**
  * Pods da comunidade (`docs/planos/pods-da-comunidade.md`, passo 3): "Geral" e "Meu grupo" no mural do aluno, a seção
- * "Grupos" das "Configurações do mural" (aberta pelo "Gerenciar grupos" do seletor) e o filtro do mural da equipe, o "Publicar em" da equipe com o aviso de menor e o "Mudar grupo" da ficha, com o
+ * "Grupos" das "Configurações do mural" e o filtro do mural da equipe, o "Publicar em" da equipe com o aviso de menor e o "Mudar grupo" da ficha, com o
  * 409 `POD_CHEIO`. A API simulada segue os formatos reais (`/comunidade/pods`, `/alunos/{id}/pod`, `?podId=`). Só dados
  * fictícios; o grupo do aluno vem do servidor (`pod` da configuração), nunca de uma escolha do app.
  */
@@ -23,12 +23,12 @@ const POST_GERAL: PostDoMural = {
 const POST_DO_GRUPO: PostDoMural = { ...POST_GERAL, id: 'p2', texto: 'Recado só da turma das 6h.', podId: POD_A.id, podNome: POD_A.nome };
 const pagina = (...content: PostDoMural[]): PaginaDoMural => ({ content, totalElements: content.length });
 
-/** Só os posts do `?tipo=` pedido, como a API (cada aba do mural pede um tipo por vez, C39). */
+/** Só os posts dos `?tipo=` pedidos, como a API. */
 const doTipo = (p: PedidoFalso, pg: PaginaDoMural): PaginaDoMural => {
-  const tipo = p.busca.get('tipo');
-  return tipo ? pagina(...pg.content.filter((x) => x.tipo === tipo)) : pg;
+  const tipos = p.busca.getAll('tipo');
+  return tipos.length ? pagina(...pg.content.filter((x) => tipos.includes(x.tipo))) : pg;
 };
-/** O mural responde pelo `?podId=` como a API: nulo = geral; a fila de denunciadas traz todos os grupos. Os posts são conversas (aba Alunos). */
+/** O mural responde pelo `?podId=` como a API: nulo = geral; a fila de denunciadas traz todos os grupos. Os posts são conversas. */
 const muralPorGrupo = (p: PedidoFalso) => doTipo(p,
   p.busca.get('denunciados') === 'true' ? pagina({ ...POST_DO_GRUPO, denuncias: 1 })
     : p.busca.get('podId') === POD_A.id ? pagina(POST_DO_GRUPO) : pagina(POST_GERAL));
@@ -98,7 +98,7 @@ async function abrirMuralDaEquipe(page: Page, rotas: RespostasApi, permissoes = 
     'POST /comunidade/mural': { status: 201, corpo: POST_GERAL },
     ...rotas,
   });
-  await page.goto('/treinador/comunidade?aba=mural&mural=alunos');
+  await page.goto('/treinador/comunidade?aba=mural');
   await expect(page.getByText('Recado para o time todo.')).toBeVisible();
   return api;
 }
@@ -211,7 +211,7 @@ for (const largura of [390, 1280]) {
     test('treinador: cria e renomeia grupos, com N de 12 e o aviso de menor', async ({ page }) => {
       const pods = comPods([POD_A]);
       const api = await abrirMuralDaEquipe(page, pods.rotas);
-      await page.getByRole('button', { name: 'Gerenciar grupos' }).click();
+      await page.getByRole('button', { name: 'Configurações do mural' }).click();
       const folha = page.getByRole('dialog', { name: 'Configurações do mural' });
       await expect(folha.getByText('5 de 12 alunos')).toBeVisible();
       await expect(folha.getByText(AVISO_DE_MENOR)).toBeVisible();
@@ -247,7 +247,7 @@ for (const largura of [390, 1280]) {
     test('treinador: exclui grupo sem publicações com confirmação simples e diz quantos alunos saem', async ({ page }) => {
       const pods = comPods([POD_A, POD_B]);
       const api = await abrirMuralDaEquipe(page, pods.rotas);
-      await page.getByRole('button', { name: 'Gerenciar grupos' }).click();
+      await page.getByRole('button', { name: 'Configurações do mural' }).click();
       const folha = page.getByRole('dialog', { name: 'Configurações do mural' });
       await folha.getByRole('button', { name: `Excluir o grupo ${POD_B.nome}` }).click();
 
@@ -281,7 +281,7 @@ for (const largura of [390, 1280]) {
       await mural.getByRole('radio', { name: POD_A.nome }).click();
       await expect(page.getByText('Recado só da turma das 6h.')).toBeVisible();
 
-      await page.getByRole('button', { name: 'Gerenciar grupos' }).click();
+      await page.getByRole('button', { name: 'Configurações do mural' }).click();
       const folha = page.getByRole('dialog', { name: 'Configurações do mural' });
       await folha.getByRole('button', { name: `Excluir o grupo ${POD_A.nome}` }).click();
       const painel = page.getByRole('alertdialog', { name: 'Excluir o grupo?' });
@@ -322,7 +322,7 @@ for (const largura of [390, 1280]) {
     test('treinador: excluir grupo que já saiu (404) vale como sucesso e a lista recarrega', async ({ page }) => {
       const pods = comPods([POD_A, POD_B]);
       const api = await abrirMuralDaEquipe(page, pods.rotas);
-      await page.getByRole('button', { name: 'Gerenciar grupos' }).click();
+      await page.getByRole('button', { name: 'Configurações do mural' }).click();
       const folha = page.getByRole('dialog', { name: 'Configurações do mural' });
       await folha.getByRole('button', { name: `Excluir o grupo ${POD_B.nome}` }).click();
       // Outra pessoa exclui antes: o DELETE responde 404.
@@ -378,7 +378,7 @@ for (const largura of [390, 1280]) {
         'GET /comunidade/pods': (_p, route) => (falhar ? json(route, erroApi(500, 'Falha no servidor.').corpo, 500) : json(route, [])),
       });
       await expect(page.getByRole('radiogroup', { name: 'Mural' })).toHaveCount(0);
-      await page.getByRole('button', { name: 'Gerenciar grupos' }).click();
+      await page.getByRole('button', { name: 'Configurações do mural' }).click();
       const folha = page.getByRole('dialog', { name: 'Configurações do mural' });
       await expect(folha.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
       await capturar(page, `treinador-grupos-erro-${largura}`);
@@ -390,7 +390,7 @@ for (const largura of [390, 1280]) {
 
     test('sem COMUNIDADE_MODERAR: nem grupos no mural nem na ficha', async ({ page }) => {
       const api = await abrirMuralDaEquipe(page, {}, [...PERMISSOES_TREINADOR, 'TREINO_LER']);
-      await expect(page.getByRole('button', { name: 'Gerenciar grupos' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Configurações do mural' })).toHaveCount(0);
       await expect(page.getByRole('radiogroup', { name: 'Mural' })).toHaveCount(0);
       expect(api.pedidos.some((p) => p.caminho === '/comunidade/pods')).toBe(false);
 
@@ -400,7 +400,7 @@ for (const largura of [390, 1280]) {
       await expect(ficha.getByRole('button', { name: /Mudar grupo/ })).toHaveCount(0);
     });
 
-    test('extremos: nove grupos (escolha em folha) e nome de 40 caracteres', async ({ page }) => {
+    test('extremos: nove grupos (faixa rolável no mural, escolha em folha na ficha) e nome de 40 caracteres', async ({ page }) => {
       const LONGO = { id: POD_A.id, nome: 'Turma das seis da manhã do time de corrida'.slice(0, 40) }; // o teto do nome
       const nove: PodResumo[] = [{ ...POD_A, nome: LONGO.nome }, POD_B,
         ...Array.from({ length: 7 }, (_, i) => ({ ...POD_B, id: `d0000000-0000-4000-8000-00000000010${i}`, nome: `Grupo ${i + 3}`, membros: i, temMenor: false }))];
@@ -414,9 +414,9 @@ for (const largura of [390, 1280]) {
       const equipe = await page.context().newPage();
       await equipe.setViewportSize({ width: largura, height: 900 });
       const api = await abrirMuralDaEquipe(equipe, comPods(nove).rotas);
-      // Acima de quatro grupos o seletor do mural vira lista suspensa (D5, 19/11).
-      await expect(equipe.getByRole('radiogroup', { name: 'Mural' })).toHaveCount(0);
-      await expect(equipe.getByRole('button', { name: 'Mural: Geral. Escolher.' })).toBeVisible();
+      // Muitos grupos: a faixa rola para o lado (22/12), com todos eles, e a página não.
+      await expect(equipe.getByRole('radiogroup', { name: 'Mural' }).getByRole('radio')).toHaveCount(10);
+      expect(await equipe.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       await capturar(equipe, `extremo-mural-nove-grupos-${largura}`);
       await equipe.getByRole('button', { name: /^Filtros, / }).click();
       const painel = equipe.getByRole('dialog', { name: 'Filtros do mural' });
@@ -425,7 +425,7 @@ for (const largura of [390, 1280]) {
       await expect(equipe.getByText('As denunciadas vêm de todos os grupos.')).toBeVisible();
       await capturar(equipe, `extremo-mural-denunciadas-${largura}`);
 
-      await equipe.getByRole('button', { name: 'Gerenciar grupos' }).click();
+      await equipe.getByRole('button', { name: 'Configurações do mural' }).click();
       await expect(equipe.getByRole('dialog', { name: 'Configurações do mural' }).getByText(LONGO.nome, { exact: true })).toBeVisible();
       await capturar(equipe, `extremo-folha-grupos-${largura}`);
       expect(api.errosDaPagina).toEqual([]);
@@ -557,7 +557,7 @@ for (const largura of [390, 1280]) {
       await tema(outra, TREINADOR.id, id);
       await abrirMuralDaEquipe(outra, comPods([POD_A, POD_B]).rotas);
       await capturar(outra, `treinador-mural-grupos-${nome}-${largura}`);
-      await outra.getByRole('button', { name: 'Gerenciar grupos' }).click();
+      await outra.getByRole('button', { name: 'Configurações do mural' }).click();
       await expect(outra.getByRole('dialog', { name: 'Configurações do mural' }).getByText(AVISO_DE_MENOR)).toBeVisible();
       await capturar(outra, `treinador-folha-grupos-${nome}-${largura}`);
       await outra.getByRole('dialog', { name: 'Configurações do mural' }).getByRole('button', { name: 'Fechar' }).click();

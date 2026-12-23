@@ -29,14 +29,14 @@ export type IconeDoChip = 'entrada' | 'documento' | 'lapis';
 
 /**
  * Um chip do cabeçalho da ficha (14/12, texto C): o tempo relativo à vista e a data completa na dica. `tom`: `neutro`
- * (pílula), `atencao` (âmbar, só "Nunca entrou no app") ou `apagado` (sem pílula, por último). `abre`: a aba que o toque abre.
+ * (os três com a mesma pílula) ou `atencao` (âmbar, só "Nunca entrou no app"). `abre`: a aba que o toque abre.
  */
 export interface ChipDoCabecalho {
   id: 'acesso' | 'plano' | 'cadastro';
   texto: string;
   /** `DD/MM/AAAA às HH:MM` de Brasília; nulo quando não há data (nunca entrou, nenhum plano). */
   dica: string | null;
-  tom: 'neutro' | 'atencao' | 'apagado';
+  tom: 'neutro' | 'atencao';
   icone: IconeDoChip;
   abre?: 'planos';
 }
@@ -61,7 +61,7 @@ function completa(instante: string | null | undefined): string | null {
 
 /**
  * Os chips abaixo do nome, em ordem de importância: login (ou "Nunca entrou no app", âmbar), plano publicado (ou "Nenhum
- * plano publicado"; só para quem lê treino ou dieta, `vePlanos`) e, apagado, cadastro alterado. Aluno anonimizado não tem
+ * plano publicado"; só para quem lê treino ou dieta, `vePlanos`) e cadastro alterado. Aluno anonimizado não tem
  * o chip do login. Tipo de acesso desconhecido ou instante malformado tira o chip, nunca vira data inventada.
  */
 export function chipsDoCabecalho(a: DatasDoAluno & { anonimizado?: boolean }, hoje: string, vePlanos: boolean): ChipDoCabecalho[] {
@@ -82,7 +82,7 @@ export function chipsDoCabecalho(a: DatasDoAluno & { anonimizado?: boolean }, ho
     else if (!p) chips.push({ id: 'plano', texto: 'Nenhum plano publicado', dica: null, tom: 'neutro', icone: 'documento', abre: 'planos' });
   }
   const rel = tempoRelativo(diaDe(a.cadastroAlteradoEm), hoje);
-  if (rel) chips.push({ id: 'cadastro', texto: `Cadastro alterado ${rel}`, dica: completa(a.cadastroAlteradoEm), tom: 'apagado', icone: 'lapis' });
+  if (rel) chips.push({ id: 'cadastro', texto: `Cadastro alterado ${rel}`, dica: completa(a.cadastroAlteradoEm), tom: 'neutro', icone: 'lapis' });
   return chips;
 }
 

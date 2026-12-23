@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { AgendaPessoal } from '../../api/agendaTipos';
-import { NOME_DA_AGENDA_PADRAO, ROTULOS_DAS_CORES_DA_AGENDA } from '../../dominio/agendaEvento';
+import { NOME_DA_AGENDA_PADRAO, nomeDaCorDaAgenda } from '../../dominio/agendaEvento';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { MensagemDeErro } from '../../ui/Campo';
@@ -27,7 +27,7 @@ export function EscolhaDaAgenda({ agendas, valor, aoMudar, erro, travada }: {
   const { cores } = useTema();
   const [aberta, setAberta] = useState(false);
   const escolhida = agendas.find((a) => a.id === valor);
-  const nomeComCor = (a: AgendaPessoal) => `${a.nome}, ${ROTULOS_DAS_CORES_DA_AGENDA[a.cor].toLowerCase()}`;
+  const nomeComCor = (a: AgendaPessoal) => `${a.nome}, ${nomeDaCorDaAgenda(a.cor).toLowerCase()}`;
   if (!agendas.length) {
     return (
       <View style={estilos.leitura} accessible accessibilityLabel={`Agenda: ${NOME_DA_AGENDA_PADRAO}, criada ao salvar`}>

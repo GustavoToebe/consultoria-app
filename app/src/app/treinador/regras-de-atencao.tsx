@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 
 import { useCartoesDoPerfil, useDuasColunas } from '../../treinador/configuracoes/comum';
 import { TelaRegrasDeAtencao } from '../../treinador/regras/TelaRegrasDeAtencao';
@@ -11,6 +11,8 @@ import { TelaRegrasDeAtencao } from '../../treinador/regras/TelaRegrasDeAtencao'
 export default function RegrasDeAtencaoTreinador() {
   const duas = useDuasColunas();
   const noMenu = useCartoesDoPerfil().some((c) => c.id === 'regras-de-atencao');
-  if (duas && noMenu) return <Redirect href="/treinador/configuracoes/regras-de-atencao" />;
+  // A regra pedida ("Ajustar regra" de um ponto de atenção) vai junto.
+  const { regra } = useLocalSearchParams<{ regra?: string }>();
+  if (duas && noMenu) return <Redirect href={`/treinador/configuracoes/regras-de-atencao${regra ? `?regra=${encodeURIComponent(regra)}` : ''}`} />;
   return <TelaRegrasDeAtencao />;
 }

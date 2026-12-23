@@ -9,14 +9,18 @@ import { avaliacoesFisicasDoAluno, consultoria, excluirAvaliacaoFisica, minhasAv
 import { COMPARAR_MINIMO, medidaEscolhida, opcoesDeMedida, podeBaixarComparativo } from '../dominio/avaliacaoFisica';
 import { dataParaTela } from '../dominio/formatos';
 import { periodoDesdeOPrimeiro } from '../dominio/historicoDoAluno';
+import { noPeriodo, type Periodo } from '../dominio/periodoDaEvolucao';
 import { imprimir } from '../pdf/imprimir';
 import { logoComoDataUri } from '../pdf/logo';
 import { documentoAvaliacaoFisica } from '../pdf/pdfAvaliacaoFisica';
+import { contatoDaEquipe, type ContatoDoPdf } from '../pdf/secoes';
+import { useContatoDoPdf } from '../aluno/useContatoDoPdf';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
+import { DicaDeTexto } from '../ui/DicaDeTexto';
 import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
@@ -29,6 +33,7 @@ import { EvolucaoDaMedida } from './avaliacao/EvolucaoDaMedida';
 import { FolhaAvaliacao } from './avaliacao/FolhaAvaliacao';
 import { HistoricoDeAvaliacoes } from './avaliacao/HistoricoDeAvaliacoes';
 import { useCarregarDaFicha } from './cacheDaFicha';
+import { VazioNoPeriodo } from './evolucao/VazioNoPeriodo';
 
 type Props =
   /**
@@ -39,12 +44,14 @@ type Props =
    */
   | { alunoId: string; alunoNome: string; anonimizado?: boolean; aoRegistrarPeso?: () => void; geracaoPeso?: number; metaDoPeso?: string | null;
     /** O último de uma pilha da Evolução da ficha cresce até a base da mais alta (09/12). */
-    esticar?: boolean }
+    esticar?: boolean;
+    /** O período único da aba Evolução (22/12): só as avaliações dele; o "Comparar" continua com todas as datas. */
+    periodo?: Periodo; aoVerTudo?: () => void }
   /**
    * Histórico do próprio aluno: só leitura, a mesma comparação e o PDF dela (com a marca da sessão). `online` vem do
    * `AlunoProvider` (que a ficha do treinador não tem): sem internet o botão do PDF não aparece.
    */
-  | { alunoId?: undefined; alunoNome?: undefined; anonimizado?: undefined; aoRegistrarPeso?: undefined; geracaoPeso?: undefined; metaDoPeso?: undefined; esticar?: undefined; online?: boolean };
+  | { alunoId?: undefined; alunoNome?: undefined; anonimizado?: undefined; aoRegistrarPeso?: undefined; geracaoPeso?: undefined; metaDoPeso?: undefined; esticar?: undefined; periodo?: undefined; aoVerTudo?: undefined; online?: boolean };
 
 /**
  * Avaliação física (circunferências em cm por data; dado sensível, só na tela). A equipe registra; o aluno só lê. Em cima
@@ -57,6 +64,7 @@ type Props =
  */
 export function CartaoAvaliacaoFisica(p: Props) {
   const { pode, marca: marcaDaSessao, usuario } = useSessao();
+  const contatoDaSessao = useContatoDoPdf();
   const { avisar } = useAviso();
   const daEquipe = p.alunoId !== undefined;
   const { dados, erro, carregando, recarregar } = useCarregarDaFicha(daEquipe ? `avaliacoes:${p.alunoId}` : 'avaliacoes-aluno',
@@ -77,7 +85,9 @@ export function CartaoAvaliacaoFisica(p: Props) {
   const podeGravar = daEquipe && pode('ALUNO_SENSIVEL_ALTERAR') && !p.anonimizado;
   const poucas = (dados?.length ?? 0) < COMPARAR_MINIMO;
 
-  const lista = dados ?? [];
+  const todas = dados ?? [];
+  const { periodo } = p;
+  const lista = periodo ? todas.filter((a) => noPeriodo(a.data, periodo)) : todas;
   const opcoes = opcoesDeMedida(lista);
   const campo = medidaEscolhida(opcoes, medida);
   const series = campo ? seriesDaEvolucao(lista, campo, verPar) : null;
@@ -123,20 +133,22 @@ export function CartaoAvaliacaoFisica(p: Props) {
     if (!daEquipe && !marcaDaSessao) return;
     setGerando(true);
     const nome = daEquipe ? p.alunoNome : (usuario?.nome ?? '');
-    const marcaDoPdf: Promise<Marca> = daEquipe ? consultoria().then((c) => c.marca) : Promise.resolve(marcaDaSessao as Marca);
-    marcaDoPdf
-      .then(async (marca) =>
+    const doPdf: Promise<{ marca: Marca; contato: ContatoDoPdf }> = daEquipe ? consultoria().then((c) => ({ marca: c.marca, contato: contatoDaEquipe(c) }))
+      : Promise.resolve({ marca: marcaDaSessao as Marca, contato: contatoDaSessao });
+    doPdf
+      .then(async ({ marca, contato }) =>
         imprimir(
           documentoAvaliacaoFisica({
             marca,
             logoDataUri: await logoComoDataUri(marca),
             aluno: nome,
-            avaliacoes: lista,
+            avaliacoes: todas,
             escolhidas: marcadas,
             meta,
             // Só as datas marcadas (as da tabela do PDF), na medida escolhida.
-            grafico: incluirGrafico && campo ? graficoDoPdfDasMarcadas(lista, marcadas, campo, verPar) : undefined,
+            grafico: incluirGrafico && campo ? graficoDoPdfDasMarcadas(todas, marcadas, campo, verPar) : undefined,
             emitidoEm: new Date(),
+            contato,
           }),
         ),
       )
@@ -148,15 +160,17 @@ export function CartaoAvaliacaoFisica(p: Props) {
     <Cartao
       style={p.esticar ? estilos.esticar : undefined}
       titulo="Avaliação física"
-      periodo={dados && !vazioDaEquipe ? periodoDesdeOPrimeiro(dados.map((a) => a.data)) : undefined}
+      periodo={dados && !vazioDaEquipe && !periodo ? periodoDesdeOPrimeiro(dados.map((a) => a.data)) : undefined}
       descricao={vazioDaEquipe ? 'Nenhuma avaliação registrada. Circunferências em centímetros, por data.'
-        : daEquipe ? 'Circunferências em centímetros, por data.' : undefined}
+        : daEquipe && !periodo ? 'Circunferências em centímetros, por data.' : undefined}
+      aoLadoDoTitulo={!periodo ? undefined : vazioDaEquipe ? null : <DicaDeTexto rotulo="Sobre a avaliação física" texto="Circunferências em centímetros, por data. O Comparar usa qualquer data, também de fora do período." />}
       acoes={podeGravar ? <Botao rotulo="Nova avaliação" tipo="acao" Icone={Plus} aoTocar={() => abrirFolha('nova')} /> : null}>
       {erro && !semConexao ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={tentarDeNovo} /> : null}
       {semConexao ? <Texto variante="suave">Sem conexão.</Texto> : null}
       {erroAcao ? <MensagemErro texto={textoDoErro(erroAcao)} /> : null}
       {!dados && carregando ? <Esqueleto cartoes={1} texto="Carregando avaliações" /> : null}
       {!daEquipe && dados && dados.length === 0 ? <Texto variante="suave">Nenhuma avaliação registrada.</Texto> : null}
+      {todas.length && !lista.length ? <VazioNoPeriodo texto="Nenhuma avaliação neste período." aoVerTudo={p.aoVerTudo} /> : null}
       {lista.length ? (
         <View style={estilos.corpo}>
           {daEquipe ? <Texto variante="bloco" nivel={3}>Evolução por medida</Texto> : null}
@@ -166,13 +180,13 @@ export function CartaoAvaliacaoFisica(p: Props) {
               comparar={daEquipe ? { aoTocar: () => setComparando(true), motivo: poucas ? 'Com duas avaliações dá para comparar.' : undefined } : undefined} />
           ) : comparar}
           {daEquipe ? (
-            <HistoricoDeAvaliacoes avaliacoes={lista} meta={meta} podeGravar={podeGravar} aoEditar={abrirFolha} aoExcluir={setExcluir} />
+            <HistoricoDeAvaliacoes avaliacoes={lista} todasAsDatas={todas} meta={meta} podeGravar={podeGravar} aoEditar={abrirFolha} aoExcluir={setExcluir} />
           ) : null}
         </View>
       ) : null}
-      {comparando && lista.length ? (
+      {comparando && todas.length ? (
         <FolhaComparar
-          avaliacoes={lista}
+          avaliacoes={todas}
           meta={meta}
           aoFechar={() => setComparando(false)}
           pdf={mostrarBaixar ? {
@@ -188,7 +202,7 @@ export function CartaoAvaliacaoFisica(p: Props) {
         <FolhaAvaliacao
           alunoId={p.alunoId}
           avaliacao={editando === 'nova' ? null : editando}
-          avaliacoes={lista}
+          avaliacoes={todas}
           // Enquanto a conferência da abertura não volta, nada (o `PesoDaData` não afirma "sem registro" com a lista velha).
           // Na troca de chave (o peso que a própria folha gravou sobe a geração) a lista já é a nova, do `definir`: fica.
           pesos={pesos.erro || (pesos.carregando && !pesos.dadosDeOutraChave) ? null : (pesos.dados ?? null)}

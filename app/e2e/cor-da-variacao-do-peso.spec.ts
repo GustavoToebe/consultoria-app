@@ -89,6 +89,8 @@ const ROTAS_DA_FICHA: RespostasApi = {
 };
 
 async function abrirFicha(page: Page, meta: MetaDoPeso | undefined) {
+  // A Evolução abre nos últimos 12 meses: sem fixar o dia, os pesos do teste sairiam da lista com o tempo.
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00-03:00'));
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR)),
     ...ROTAS_DA_FICHA,
@@ -201,6 +203,7 @@ for (const largura of [390, 1280]) {
 
   test(`ficha: meta própria troca as cores ao salvar e "Padrão" vai como PADRAO_DA_CONSULTORIA em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
+    await page.clock.setFixedTime(new Date('2026-12-20T12:00:00-03:00'));
     // Estado do servidor falso: meta do aluno (nula = padrão da consultoria, REDUZIR) e a efetiva nos pesos.
     let doAluno: MetaDoPeso | null = null;
     const { pedidos, errosDaPagina } = await simularApi(page, {

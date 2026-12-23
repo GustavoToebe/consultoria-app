@@ -1,25 +1,36 @@
 import { usePathname } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
 import { aluno as buscarAluno, apagarPreferenciaDoAgente, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, saldoDoAgente } from '../../api/rotas';
 import type { AlteracaoDoAgente } from '../../api/tipos';
 import {
-  assistenteVisivel, contextoDaRota, contextoDoPedido, conversaRelida, falhaDoEnvio, JANELA_DO_PAINEL_AO_LADO, pedidoChegou, saldoDepoisDaResposta,
+  assistenteVisivel, contextoDaRota, contextoDoPedido, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, saldoDepoisDaResposta,
   tipoDoPlano, tirarPedeConversaNova, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela,
 } from '../../dominio/agente';
+import { FOLGA_DO_BALAO } from '../../dominio/balaoDoAgente';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { anunciar } from '../../ui/arrasteNaWeb';
 import { useAviso } from '../../ui/Aviso';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { codigoApi, textoDoErro } from '../../ui/erros';
+import { FolgaDoBalao } from '../../ui/Flutuante';
 import { useCarregar } from '../../ui/useCarregar';
 import { buscarPlanoNaSessao, chaveDoAluno, chaveDoPlano } from '../plano/cacheDosPlanos';
-import { ContextoDoAgente, relerPreferencias, useAgente, type Agente } from './agente';
+import { ContextoDoAgente, focarGatilho, relerPreferencias, useAgente, type Agente } from './agente';
+import { CamadaDoAgente } from './CamadaDoAgente';
 import { ColunaDoAgente, FolhaDoAgente } from './PainelDoAgente';
+import { usePreferenciasDoBalao } from './preferenciasDoBalao';
 import { relerRascunho } from './rascunhoNaTela';
 
 const SEM_CONFIRMACAO = 'A conexão caiu antes da resposta. O pedido pode ter sido atendido: atualize a conversa antes de enviar de novo.';
+const PAROU = 'Você parou de esperar. O pedido pode ter sido atendido: atualize a conversa antes de enviar de novo.';
+const AINDA_RESPONDENDO = 'O pedido ainda está sendo atendido. Espere um pouco e atualize de novo.';
+/** O servidor responde ou desiste em até 90 s; antes disso, resposta em branco é resposta em andamento. */
+const PRAZO_DO_SERVIDOR = 100_000;
+const comecarEspera = () => ({ controle: new AbortController(), saiuEm: Date.now() });
+const podeEstarRespondendo = (espera: ReturnType<typeof comecarEspera> | null) => !!espera && Date.now() - espera.saiuEm < PRAZO_DO_SERVIDOR;
 
 /**
  * O assistente nas telas do treinador, só com `agenteHabilitado` e `AGENTE_USAR`: sem isso, nem o contexto nem as consultas
@@ -51,8 +62,11 @@ function useAlunoDaTela(aberto: boolean): AlunoDoContexto | null {
 function Provedor({ children }: { children: ReactNode }) {
   const { recarregarPerfil } = useSessao();
   const { avisar } = useAviso();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const { preferencias } = usePreferenciasDoBalao();
+  const modo = modoDaConversa({ largura: width, altura: height }, preferencias?.expandida ?? false);
   const [aberto, setAberto] = useState(false);
+  const [novidade, setNovidade] = useState<string | null>(null);
   const [conversa, setConversa] = useState<{ id: string; aluno: AlunoDoContexto | null } | null>(null);
   const [mensagens, setMensagens] = useState<MensagemNaTela[]>([]);
   const [rascunho, setRascunho] = useState('');
@@ -68,8 +82,25 @@ function Provedor({ children }: { children: ReactNode }) {
   const contexto = contextoDoPedido(daTela, conversa?.aluno ?? null, dispensado);
   // Um pedido por vez: dois envios no mesmo instante editariam o rascunho duas vezes.
   const ocupado = useRef(false);
+  const espera = useRef<ReturnType<typeof comecarEspera> | null>(null);
   const abertoAgora = useRef(aberto);
   useEffect(() => { abertoAgora.current = aberto; }, [aberto]);
+
+  const abrir = () => {
+    setNovidade(null);
+    setAberto(true);
+  };
+  const fechar = () => {
+    setAberto(false);
+    focarGatilho();
+  };
+  /** Com a conversa fechada, o balão (ou o ícone) ganha o ponto e o leitor de tela ouve. */
+  const avisarNoBalao = (texto: string) => {
+    if (abertoAgora.current) return;
+    setNovidade(texto);
+    if (Platform.OS === 'web') anunciar(`Assistente: ${texto}`);
+    else AccessibilityInfo.announceForAccessibility(`Assistente: ${texto}`);
+  };
 
   const mostrarNoEditor = async (alteracoes: readonly AlteracaoDoAgente[]) => {
     for (const a of alteracoes) {
@@ -94,28 +125,36 @@ function Provedor({ children }: { children: ReactNode }) {
     if (!pedido || ocupado.current) return;
     ocupado.current = true;
     setEnviando(pedido);
-    setRascunho('');
+    setRascunho((r) => (r.trim() === pedido ? '' : r));
     setFalha(null);
+    espera.current = comecarEspera();
+    const { controle } = espera.current;
     let id = conversa?.id ?? null;
     const alunoId = contexto?.id ?? null;
     try {
-      id ??= (await criarConversaDoAgente(alunoId)).id;
+      id ??= (await criarConversaDoAgente(alunoId, controle.signal)).id;
       const atual = { id, aluno: contexto ?? conversa?.aluno ?? null };
       setConversa(atual);
-      const r = await enviarAoAgente(id, { texto: pedido, alunoContextoId: alunoId });
-      setMensagens((m) => [...m, ...trocaDaResposta(pedido, r)]);
+      const r = await enviarAoAgente(id, { texto: pedido, alunoContextoId: alunoId }, controle.signal);
+      setMensagens((m) => [...m, ...trocaDaResposta(pedido, r, atual.aluno)]);
       if (saldo.dados) saldo.definir(saldoDepoisDaResposta(saldo.dados, r.creditos));
       else saldo.recarregar();
       if (r.preferenciaSalva) relerPreferencias();
-      if (!abertoAgora.current) avisar('O assistente respondeu.', 'neutro', { rotulo: 'Ver resposta', aoTocar: () => setAberto(true) });
+      avisarNoBalao('Resposta nova');
       void mostrarNoEditor(r.alteracoes);
     } catch (e) {
       // O pedido volta ao campo: nada do que se escreveu se perde.
       setRascunho((r) => r || pedido);
       const f = falhaDoEnvio({ status: e instanceof ErroApi ? e.status : 0, codigo: codigoApi(e) }, textoDoErro(e));
       if (f.tipo === 'desligado') desligado();
-      // Sem conversa criada o pedido nem saiu: dá para enviar de novo sem conferir nada.
-      else setFalha(f.tipo === 'incerto' && id ? { incerto: true, mensagem: SEM_CONFIRMACAO } : { incerto: false, mensagem: f.tipo === 'erro' ? f.mensagem : textoDoErro(e) });
+      // Parou antes de existir a conversa: nada saiu, o texto voltou ao campo e pronto.
+      else if (controle.signal.aborted && !id) setFalha(null);
+      else {
+        // Sem conversa criada o pedido nem saiu: dá para enviar de novo sem conferir nada.
+        if (f.tipo === 'incerto' && id) setFalha({ incerto: true, pedido, mensagem: controle.signal.aborted ? PAROU : SEM_CONFIRMACAO });
+        else setFalha({ incerto: false, pedido, mensagem: f.tipo === 'erro' ? f.mensagem : textoDoErro(e), repetir: f.tipo === 'incerto' || f.repetir });
+        avisarNoBalao('Não consegui responder');
+      }
       if (codigoApi(e) === 'CREDITOS_IA_ESGOTADOS') saldo.recarregar();
     } finally {
       ocupado.current = false;
@@ -128,14 +167,20 @@ function Provedor({ children }: { children: ReactNode }) {
     setRelendo(true);
     try {
       const c = await conversaDoAgente(conversa.id);
+      const pedido = falha?.pedido ?? '';
+      const chegou = pedidoChegou(c, pedido);
+      if (chegou && c.mensagens.at(-1)?.papel === 'ASSISTENTE' && !c.mensagens.at(-1)?.texto.trim() && podeEstarRespondendo(espera.current)) {
+        setFalha({ incerto: true, pedido, mensagem: AINDA_RESPONDENDO });
+        return;
+      }
       setMensagens((m) => conversaRelida(c, m));
-      if (pedidoChegou(c, rascunho)) setRascunho('');
+      if (chegou) setRascunho((r) => (r.trim() === pedido ? '' : r));
       setFalha(null);
       saldo.recarregar();
       const ultima = c.mensagens.at(-1);
       if (ultima) void mostrarNoEditor(ultima.alteracoes);
     } catch (e) {
-      setFalha({ incerto: true, mensagem: `Não deu para atualizar a conversa. ${textoDoErro(e)}` });
+      setFalha({ incerto: true, pedido: falha?.pedido ?? '', mensagem: `Não deu para atualizar a conversa. ${textoDoErro(e)}` });
     } finally {
       setRelendo(false);
     }
@@ -191,33 +236,38 @@ function Provedor({ children }: { children: ReactNode }) {
   };
 
   const valor: Agente = {
-    aberto, abrir: () => setAberto(true), fechar: () => setAberto(false),
-    mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t) => void enviar(t), falha, relerConversa: () => void relerConversa(), relendo,
+    aberto, abrir, fechar, modo, novidade,
+    mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t) => void enviar(t), parar: () => espera.current?.controle.abort(), falha, relerConversa: () => void relerConversa(), relendo,
     contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0 && tirarPedeConversaNova(contexto.id, conversa?.aluno ?? null), novaConversa,
     saldo: saldo.dados, erroDoSaldo: saldo.erro, relerSaldo: saldo.recarregar,
-    desfazendo, desfazer: (a) => void desfazer(a), esquecerPreferencia: (m, p) => void esquecerPreferencia(m, p), foraDoEditor, publicadas,
+    desfazendo, desfazer: (a) => void desfazer(a), esquecerPreferencia: (m, p) => void esquecerPreferencia(m, p),
+    mudarAcao: (id, mudanca) => setMensagens((ms) => ms.map((m) => ({ ...m, acoes: m.acoes.map((a) => (a.id === id ? { ...a, ...mudanca } : a)) }))), foraDoEditor, publicadas,
     marcarPublicado: (planoId) => setPublicadas(new Set([...publicadas, ...mensagens.flatMap((m) => m.alteracoes).filter((a) => a.planoId === planoId).map((a) => a.id)])),
   };
   return (
     <ContextoDoAgente.Provider value={valor}>
       {children}
-      {aberto && width < JANELA_DO_PAINEL_AO_LADO ? <FolhaDoAgente /> : null}
+      {aberto && modo === 'folha' ? <FolhaDoAgente /> : null}
     </ContextoDoAgente.Provider>
   );
 }
 
 /**
- * Em volta do conteúdo, ao lado do menu: com janela a partir de 1280 px a conversa fica numa coluna à direita e a ficha ou o
- * editor continuam inteiros ao lado. O conteúdo é sempre o primeiro filho: abrir e fechar a coluna não o remonta.
+ * Em volta do conteúdo, ao lado do menu: por cima dele ficam o balão e a conversa flutuante (`CamadaDoAgente`); expandida, a
+ * conversa vira uma coluna à direita e a ficha ou o editor continuam inteiros ao lado. O conteúdo é sempre o primeiro filho:
+ * abrir, fechar e esconder o balão não o remontam.
  */
 export function AoLadoDoAgente({ children }: { children: ReactNode }) {
   const agente = useAgente();
-  const { width } = useWindowDimensions();
+  const { preferencias } = usePreferenciasDoBalao();
   if (!agente) return <>{children}</>;
   return (
     <View style={estilos.linha}>
-      <View style={estilos.conteudo}>{children}</View>
-      {agente.aberto && width >= JANELA_DO_PAINEL_AO_LADO ? <ColunaDoAgente /> : null}
+      <View style={estilos.conteudo}>
+        <FolgaDoBalao.Provider value={preferencias?.visivel ? FOLGA_DO_BALAO : 0}>{children}</FolgaDoBalao.Provider>
+        <CamadaDoAgente />
+      </View>
+      {agente.aberto && agente.modo === 'coluna' ? <ColunaDoAgente /> : null}
     </View>
   );
 }

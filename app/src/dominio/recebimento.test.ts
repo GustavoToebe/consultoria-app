@@ -1,5 +1,5 @@
 import {
-  AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES, arranjoDoRecebimento, avisoDoCelular, colunasDaInfinitePay, descricaoDasIntegracoes, cobrancaDeExemplo, FALTA_A_CHAVE_PIX, FALTA_A_INFINITETAG, faltaNaInfinitePay, faltaNoPix,
+  AREA_DAS_TRES_COLUNAS_NAS_CONFIGURACOES, arranjoDoRecebimento, avisoDoCelular, avisoDosLinksDeInteressados, colunasDaInfinitePay, descricaoDasIntegracoes, cobrancaDeExemplo, FALTA_A_CHAVE_PIX, FALTA_A_INFINITETAG, faltaNaInfinitePay, faltaNoPix,
   salvarEmSequencia, secoesLadoALado, textoDoResultado, type SecaoDoSalvar,
 } from './recebimento';
 
@@ -150,5 +150,13 @@ describe('salvarEmSequencia', () => {
     const quebrada: SecaoDoSalvar = { id: 'X', rotulo: 'X', validar: () => true, salvar: () => Promise.reject(new Error('x')) };
     expect(await salvarEmSequencia([quebrada])).toEqual([{ id: 'X', rotulo: 'X', resultado: 'erro' }]);
     expect(textoDoResultado([{ id: 'A', rotulo: 'A', resultado: 'salvo' }])).toBeNull();
+  });
+});
+
+describe('avisoDosLinksDeInteressados', () => {
+  it('sem link em aberto não avisa; com eles, diz quantos e o que acontece com o pagamento', () => {
+    expect(avisoDosLinksDeInteressados(0, true)).toBeNull();
+    expect(avisoDosLinksDeInteressados(1, true)).toBe('Há 1 link de pagamento de interessado em aberto. Ele é cancelado no app, mas continua pagável na InfinitePay. Se alguém pagar, o app não fica sabendo: avise as pessoas e confira na InfinitePay.');
+    expect(avisoDosLinksDeInteressados(3, false)).toBe('Há 3 links de pagamento de interessados em aberto. Eles são cancelados no app, mas continuam pagáveis na InfinitePay. Se alguém pagar, o valor vai para Pagamentos para conferir: avise as pessoas.');
   });
 });

@@ -34,7 +34,7 @@ let secaoAoChegar: SecaoDaConta | null = null;
  * com o vão fixo e cada cartão na altura do conteúdo; a sobra fica no fim da coluna mais curta. Na área estreita, uma coluna
  * na ordem Sua assinatura, Consumo, Faturas e Cadastro. A escrita é só o "Pagar" das faturas e, enquanto há teste (ou sem contratação, 404), "Assinar e pagar"
  * em Sua assinatura; as outras seções dizem por que estão vazias. Enquanto a Central não está ligada, `previa` vem verdadeiro
- * e a tela avisa. Com o teste encerrado (sem menu), o voltar leva à tela de bloqueio.
+ * e a tela avisa. Com o teste encerrado ou o pagamento em atraso (sem menu), o voltar leva à tela de bloqueio.
  * As abas antigas (`?aba=cadastro|assinatura|faturas`) saem do endereço e a página rola até a seção de mesmo nome.
  */
 export function TelaMinhaConta() {
@@ -49,7 +49,7 @@ export function TelaMinhaConta() {
   });
   // `replace` para o caminho atual (dentro de Configurações continua lá); o `setParams` não tirava o `?aba=` ali.
   useEffect(() => { if (aba !== undefined) router.replace(caminho as Href); }, [aba, caminho]);
-  const { testeEncerrado } = useSessao();
+  const { testeEncerrado, pagamentoAtrasado } = useSessao();
   const conta = useCarregar('minha-conta', () => minhaConta());
   const consumo = useCarregar('consumo-do-plano', () => consumoDoPlano());
   // 404: a consultoria ainda não tem dados comerciais (em teste, antes de assinar). Não é erro: Sua assinatura oferece os planos.
@@ -63,9 +63,9 @@ export function TelaMinhaConta() {
   const larga = largura >= LARGURA_DAS_DUAS_COLUNAS;
   return (
     <Tela bordas={['top']}>
-      {/* Com o teste encerrado (sem menu), o voltar leva à tela de bloqueio. */}
+      {/* Bloqueada (teste encerrado ou atraso, sem menu), o voltar leva à tela de bloqueio. */}
       <Cabecalho titulo="Assinatura e faturas" descricao="Plano contratado, consumo, faturas e cadastro da consultoria."
-        voltar={testeEncerrado ? '/treinador' : undefined} />
+        voltar={testeEncerrado || pagamentoAtrasado ? '/treinador' : undefined} />
       {conta.dados?.previa ? (
         <Alerta tom="atencao" titulo="Prévia" texto="Dados de demonstração. Os dados reais da sua assinatura aparecem aqui quando estiverem disponíveis." />
       ) : null}

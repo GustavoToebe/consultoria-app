@@ -18,7 +18,7 @@ interface Props {
   aoEscolher: (modelo: ModeloPdf) => void;
 }
 
-const DESCRICAO = 'Trocar de modelo volta as opções aos valores dele. Dá para desfazer.';
+const DESCRICAO = 'Trocar de modelo volta o estilo aos valores dele; o rodapé e as seções continuam. Dá para desfazer.';
 /**
  * Duas colunas no painel de 420; com o painel mais largo (a sobra da prévia, 08/12) ou em cima da prévia (janela abaixo de
  * 1280), 3 ou 6 (divisores de 6, nenhum cartão sozinho), para o cartão ficar com ~160 px como no painel: o desenho é de

@@ -14,12 +14,14 @@ import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, 
 import type { Atualizacao, PastaResumo, PlanoResumo, Receita, TipoPlano } from '../api/tipos';
 import { atualizacaoDaPasta, caminhoAtualizacaoTreinador, statusAtualizacaoTreinador } from '../dominio/atualizacao';
 import { NOTAS_DA_RENOVACAO, PASSOS_DA_RENOVACAO, TEXTO_DA_ORDEM_DA_RENOVACAO, TITULO_DO_FECHAR_O_PERIODO, TITULO_ORDEM_DA_RENOVACAO } from '../dominio/ordemDaRenovacao';
+import { pesoDoDia } from '../dominio/blocosDeFotos';
 import { corpoDaFinalizacao, dataDoPesoDaAtualizacao, dataInicialDoPeso, notaDoPesoJaRegistrado, pesoDaAtualizacao, pesoSugeridoSemEdicao, substituiPesoDaAtualizacao, sugestaoParaPreencher, textoDoPesoDaAtualizacao } from '../dominio/pesoNaFinalizacao';
 import { mensagemPastaCopiada, motivoParaNaoCopiar, notaDoPesoSugerido, planosDaPasta, podeSugerirPeso } from '../dominio/publicarPasta';
 import { pastaSoComRascunho } from '../dominio/pastaEmRascunho';
 import { rotuloAbrirFicha } from '../dominio/planoDoAluno';
 import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
 import { dataParaTela, hojeIso, numeroParaTela } from '../dominio/formatos';
+import { pesoComCasas } from '../dominio/variacaoDoPeso';
 import { periodoCurto } from '../dominio/datasRelativas';
 import { periodoDaFolhaDaPasta, rotuloDoNovoPlano, situacaoDaPasta, tituloDaFolhaDaPasta } from '../dominio/folhaDaPasta';
 import { prazoDaPasta, precisaRenovar, type PrazoDaPasta } from '../dominio/resumoDoAluno';
@@ -620,15 +622,18 @@ function FolhaFinalizar({ pasta, alunoId, atualizacao, aoFechar, aoFinalizar }: 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const dataIso = dataDaTelaNaFaixa(data, 'REGISTRO');
-  const valido = dataIso !== undefined && (peso !== null || observacao.trim() === '');
   // Peso que a atualização enviada já gravou na data dela: só com as duas permissões (peso e atualização são sensíveis).
   const dataDoPeso = pode('ALUNO_SENSIVEL_LER') && pode('ATUALIZACAO_LER') ? dataDoPesoDaAtualizacao(atualizacao) : null;
-  const pesos = useCarregar(dataDoPeso ? `pesos-finalizar:${alunoId}:${dataDoPeso}` : null, () => pesosDoAluno(alunoId));
+  const pesos = useCarregar(pode('ALUNO_SENSIVEL_LER') ? `pesos-finalizar:${alunoId}:${dataDoPeso ?? ''}` : null, () => pesosDoAluno(alunoId));
+  // O que o aluno informou na data escolhida fica como está (22/12): o campo vira leitura e só a observação é gravada.
+  const doDia = pesoDoDia(pesos.dados ?? [], dataIso ?? null);
+  const doAluno = doDia.soLeitura ? doDia.registro : null;
+  const valido = dataIso !== undefined && (doAluno !== null || peso !== null || observacao.trim() === '');
   const registrado = pesoDaAtualizacao(pesos.dados, dataDoPeso);
-  const formulario = { podeGravarPeso: pode('ALUNO_SENSIVEL_ALTERAR'), sugerido, peso, dataIso, dataInicial, observacao };
+  const formulario = { podeGravarPeso: pode('ALUNO_SENSIVEL_ALTERAR'), sugerido, peso, dataIso, dataInicial, observacao, doAluno };
   // Sugerido e intacto: já está no registro, nada a substituir nem a conferir.
-  const jaRegistrado = pesoSugeridoSemEdicao(formulario);
-  const substitui = !jaRegistrado && substituiPesoDaAtualizacao(dataIso, registrado, peso);
+  const jaRegistrado = !doAluno && pesoSugeridoSemEdicao(formulario);
+  const substitui = !jaRegistrado && !doAluno && substituiPesoDaAtualizacao(dataIso, registrado, peso);
 
   const salvar = () => {
     if (!valido) return;
@@ -638,7 +643,7 @@ function FolhaFinalizar({ pasta, alunoId, atualizacao, aoFechar, aoFinalizar }: 
     const comPeso = corpo.pesoKg !== null;
     finalizarPasta(pasta.id, corpo).then(
       () => {
-        avisar(comPeso ? 'Pasta finalizada e peso registrado.' : 'Pasta finalizada.', 'sucesso');
+        avisar(doAluno && comPeso ? 'Pasta finalizada e observação registrada.' : comPeso ? 'Pasta finalizada e peso registrado.' : 'Pasta finalizada.', 'sucesso');
         aoFinalizar(comPeso);
       },
       (e: unknown) => {
@@ -667,11 +672,12 @@ function FolhaFinalizar({ pasta, alunoId, atualizacao, aoFechar, aoFinalizar }: 
         mobilidade dela.
       </Texto>
       {/* Intacto, a nota junto do campo já diz o mesmo: a linha sairia repetida. */}
-      {registrado && !jaRegistrado ? <Texto numerico>{textoDoPesoDaAtualizacao(registrado)}</Texto> : null}
+      {registrado && !jaRegistrado && !doAluno ? <Texto numerico>{textoDoPesoDaAtualizacao(registrado)}</Texto> : null}
       {dataDoPeso && pesos.erro ? <Texto variante="suave">Não foi possível conferir o peso da atualização.</Texto> : null}
       <Permitido codigo="ALUNO_SENSIVEL_ALTERAR">
       <Texto variante="suave">
-        {jaRegistrado
+        {doAluno ? 'O aluno informou o peso deste dia, e ele continua como está. A observação abaixo é gravada nesse registro.'
+          : jaRegistrado
           ? 'Este peso já está no registro do aluno: finalizar assim não grava de novo. Mude o valor ou a data só se houver uma pesagem nova.'
           : comSugestao
             ? 'O peso entra no registro do aluno com a data e a observação abaixo. Para finalizar sem registrar peso, apague o campo.'
@@ -680,15 +686,16 @@ function FolhaFinalizar({ pasta, alunoId, atualizacao, aoFechar, aoFinalizar }: 
               : 'O peso opcional entra no registro do aluno com a data e a observação abaixo.'}
       </Texto>
       <CampoData rotulo="Data do peso" regra="REGISTRO" valor={data} aoMudar={setData} />
-      <CampoNumerico rotulo="Peso (opcional)" sufixo="kg" valor={peso} aoMudar={setPeso} aoDigitar={marcarMexida} />
-      {jaRegistrado && sugerido !== null ? (
+      {doAluno ? <CampoLeitura rotulo="Peso informado pelo aluno (kg)" valor={pesoComCasas(doAluno.pesoKg)} numerico />
+        : <CampoNumerico rotulo="Peso (opcional)" sufixo="kg" valor={peso} aoMudar={setPeso} aoDigitar={marcarMexida} />}
+      {doAluno ? null : jaRegistrado && sugerido !== null ? (
         <Texto variante="suave" numerico>{notaDoPesoJaRegistrado(sugerido, sugestaoDaPasta?.data ?? null, hoje)}</Texto>
       ) : comSugestao ? <Alerta tom="atencao" texto={notaDoPesoSugerido(sugestaoDaPasta?.data ?? null)} /> : null}
       {substitui && registrado ? (
         <Alerta tom="atencao" titulo="Vai substituir o peso da atualização"
           texto={`Já há ${numeroParaTela(registrado.pesoKg, 1)} kg registrado em ${dataParaTela(registrado.data)}. Um peso por dia: finalizar com esta data troca esse peso pelo novo. Para manter os dois, use outra data.`} />
       ) : null}
-      <Campo rotulo="Observação (opcional)" valor={observacao} aoMudar={setObservacao} maxLength={300} ajuda="Só é gravada junto com o peso. Só a equipe vê esta observação." />
+      <Campo rotulo="Observação (opcional)" valor={observacao} aoMudar={setObservacao} maxLength={300} ajuda={doAluno ? 'Só a equipe vê esta observação.' : 'Só é gravada junto com o peso. Só a equipe vê esta observação.'} />
       </Permitido>
       {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
     </Folha>

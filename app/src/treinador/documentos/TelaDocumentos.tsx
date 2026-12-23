@@ -5,11 +5,12 @@ import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
 import { alterarDocumentosPdf, consultoria } from '../../api/rotas';
-import { MODELOS_PDF, modeloValido, normalizar, personalizado, resumoDasAlteracoes, type ModeloPdf } from '../../dominio/configuracaoPdf';
+import { eDoModelo, MODELOS_PDF, modeloValido, normalizar, personalizado, resumoDasAlteracoes, soEstilo, trocarModelo, type ModeloPdf } from '../../dominio/configuracaoPdf';
 import { MOTIVO_FORA_DO_PLANO } from '../../dominio/funcionalidadesDoPlano';
 import { documentoDeExemploDeTreino } from '../../pdf/exemplos';
 import { imprimir } from '../../pdf/imprimir';
 import { logoComoDataUri } from '../../pdf/logo';
+import { contatoDaEquipe } from '../../pdf/secoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, fontes, LARGURA_LISTA } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -95,7 +96,7 @@ function Documentos() {
   const gravar = () => {
     if (!escolhido || !dados || salvando) return;
     setSalvando(true);
-    alterarDocumentosPdf({ modelo: escolhido, opcoes: {}, versao: dados.versao })
+    alterarDocumentosPdf({ modelo: escolhido, opcoes: trocarModelo(escolhido, config.sobrescritas).sobrescritas, versao: dados.versao })
       .then((c) => {
         atualizarMarca(c.marca);
         recarregar();
@@ -114,17 +115,16 @@ function Documentos() {
   };
 
   const baixar = () => {
-    if (!marca) return;
+    if (!marca || !dados) return;
     setBaixando(true);
     // O exemplo completo no modelo gravado, com as personalizações: é o PDF que o aluno recebe.
-    imprimir(documentoDeExemploDeTreino(marca, new Date(), logo))
+    imprimir(documentoDeExemploDeTreino(marca, new Date(), logo, contatoDaEquipe(dados)))
       .catch((e: unknown) => avisar(textoDoErro(e), 'perigo'))
       .finally(() => setBaixando(false));
   };
 
-  const avisoDaTroca = comPersonalizacao
-    ? ` As personalizações do ${nomeDo(emUso)} (${resumoDasAlteracoes(config).toLowerCase()}) deixam de valer.`
-    : '';
+  // Só o estilo é do modelo: o rodapé e as seções continuam na troca.
+  const avisoDaTroca = eDoModelo(config) ? '' : ` As mudanças de estilo do ${nomeDo(emUso)} (${resumoDasAlteracoes(soEstilo(config)).toLowerCase()}) deixam de valer; o rodapé e as seções continuam.`;
 
   return (
     <>
@@ -139,7 +139,7 @@ function Documentos() {
                 Em uso: <Texto style={estilos.nomeEmUso}>{nomeDo(emUso)}</Texto>
                 {comPersonalizacao ? <Texto variante="suave">{` · personalizado (${resumoDasAlteracoes(config).toLowerCase()})`}</Texto> : null}
               </Texto>
-              {modo === 'confirmar' ? <Texto variante="pequeno">Para personalizar cores, texto, cabeçalho e tabelas, abra esta tela no computador, numa janela larga.</Texto> : null}
+              {modo === 'confirmar' ? <Texto variante="pequeno">Para personalizar o estilo, o rodapé e as seções, abra esta tela no computador, numa janela larga.</Texto> : null}
             </View>
             <View style={estilos.acoes}>
               {modo === 'editor' ? <LinkTexto href={enderecoDoEditor()} texto="Personalizar este modelo" /> : null}

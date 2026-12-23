@@ -145,7 +145,7 @@ export function useFormularioDoEvento({ evento: e, inicial, agendas, ativo, hoje
   );
 
   return {
-    form: formComAgenda, salvando, mensagem, campos, mudar,
+    form: formComAgenda, erros, avisoDeCruzamento: textoDoAviso, salvando, mensagem, campos, mudar,
     substituir, limparMensagens, mostrarErro: setErro, conferirPedido, enviar,
   };
 }

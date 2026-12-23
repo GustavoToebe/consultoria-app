@@ -76,6 +76,16 @@ public class RegistroPeso {
         this.registradoPor = registradoPor;
     }
 
+    /** Informado pelo próprio aluno; recebe o usuário dele (nulo = sem acesso). A equipe não troca este peso. */
+    public boolean registradoPeloAluno(UUID usuarioDoAluno) {
+        return registradoPor.equals(usuarioDoAluno);
+    }
+
+    /** Anotação da equipe: peso e autor ficam. */
+    public void anotar(String observacao) {
+        this.observacao = observacao;
+    }
+
     public UUID getId() {
         return id;
     }

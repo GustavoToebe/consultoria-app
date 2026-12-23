@@ -17,11 +17,22 @@ export const POSICOES_DA_FOTO_ANTIGA: readonly { valor: PosicaoDaFotoAntiga; rot
   { valor: 'LIVRE', rotulo: 'Livre' },
 ];
 
+/** As que a tela oferece (22/12), na ordem dos blocos; "Lado", sem dizer qual, só vale para as fotos já enviadas. */
+const AO_ADICIONAR: readonly PosicaoDaFotoAntiga[] = ['FRENTE', 'COSTAS', 'LADO_DIREITO', 'LADO_ESQUERDO', 'LIVRE'];
+export const POSICOES_AO_ADICIONAR = AO_ADICIONAR.map((valor) => ({ valor, rotulo: rotuloDaPosicaoAntiga(valor) }));
+
 /** Quantas fotos cabem numa seleção da galeria (a API aceita 100 por aluno por dia). */
 export const MAXIMO_DE_FOTOS_ANTIGAS_POR_VEZ = 20;
 
 export function rotuloDaPosicaoAntiga(valor: PosicaoDaFotoAntiga | null | undefined): string {
   return POSICOES_DA_FOTO_ANTIGA.find((p) => p.valor === valor)?.rotulo ?? '';
+}
+
+/** O dia lido da própria foto (`dominio/dataDaFoto`, AAAA-MM-DD) como DD/MM/AAAA, ou vazio fora do que a API aceita. */
+export function dataDaFotoParaCampo(iso: string | null | undefined, hoje: string = hojeIso()): string {
+  const { minimo, maximo } = faixaDaRegra('REGISTRO', hoje);
+  const texto = iso && iso >= minimo && iso <= maximo ? iso.split('-').reverse().join('/') : '';
+  return texto && dataDaTela(texto) ? texto : '';
 }
 
 /**
@@ -31,11 +42,7 @@ export function rotuloDaPosicaoAntiga(valor: PosicaoDaFotoAntiga | null | undefi
  */
 export function dataSugeridaDaFoto(ultimaModificacaoMs: number | null | undefined, hoje: string = hojeIso()): string {
   if (ultimaModificacaoMs == null || !Number.isFinite(ultimaModificacaoMs) || ultimaModificacaoMs <= 0) return '';
-  const iso = hojeIso(new Date(ultimaModificacaoMs));
-  const { minimo, maximo } = faixaDaRegra('REGISTRO', hoje);
-  if (iso < minimo || iso > maximo) return '';
-  const [a, m, d] = iso.split('-');
-  return `${d}/${m}/${a}`;
+  return dataDaFotoParaCampo(hojeIso(new Date(ultimaModificacaoMs)), hoje);
 }
 
 export interface FotoAntigaEmEdicao {
@@ -53,11 +60,11 @@ export function errosDaFotoAntiga(foto: FotoAntigaEmEdicao, hoje: string = hojeI
   const erros: ErrosDaFotoAntiga = {};
   const iso = dataDaTela(foto.data);
   const { minimo, maximo } = faixaDaRegra('REGISTRO', hoje);
-  if (!foto.data) erros.data = 'Informe a data da foto.';
+  if (!foto.data) erros.data = 'Falta a data';
   else if (!iso) erros.data = 'Data inválida.';
   else if (iso > maximo) erros.data = 'A data não pode ser futura.';
   else if (iso < minimo) erros.data = 'Data muito antiga.';
-  if (!foto.posicao) erros.posicao = 'Escolha a posição.';
+  if (!foto.posicao) erros.posicao = 'Falta a posição';
   return erros;
 }
 
@@ -80,7 +87,7 @@ export const perguntaDeSairSemEnviar = (fotos: number) => ({
 
 /** Como funciona (uma ideia por item, para a `ListaComIcones`). */
 export const COMO_FUNCIONAM_AS_FOTOS_ANTIGAS = [
-  'Escolha as fotos na galeria e diga a data original e a posição de cada uma.',
+  'Escolha as fotos e confira a data e a posição de cada uma. A data sugerida é lida da foto aqui no aparelho; o local nunca é enviado.',
   'Elas entram na linha do tempo e na comparação do aluno, na data informada, com o peso do dia quando houver.',
   'O aluno também vê essas fotos. Comparar ou divulgar continua exigindo a autorização dele.',
 ] as const;

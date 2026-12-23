@@ -1597,8 +1597,10 @@ export interface SerieFeita {
   pesoDaPlacaKg?: number | null;
   /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
   cargaExtra?: CargaExtra | null;
-  /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho. */
+  /** Aparelho, ajustes e anilhas daquele dia (`dominio/aparelho`); nulo/ausente = sem aparelho ou sem `ALUNO_SENSIVEL_LER`. */
   montagem?: MontagemDoAparelho | null;
+  /** Posição do seletor de resistência, sem o nome (vem mesmo sem a permissão); nulo/ausente = sem informação. */
+  perfilId?: string | null;
 }
 
 export interface DiaDeTreino {
@@ -1642,6 +1644,8 @@ export interface RegistroPeso {
   pesoKg: number;
   variacao: number | null;
   observacao: string | null;
+  /** O próprio aluno informou (na atualização ou na anamnese): a equipe vê e não muda. */
+  registradoPeloAluno?: boolean;
   /** Meta efetiva do aluno (a dele ou a da consultoria), igual em todos os itens; ausente = sem cor. */
   metaDoPeso?: MetaDoPeso;
 }
@@ -2033,6 +2037,19 @@ export interface SessaoConcluidaDoServidor {
   midias?: number;
   /** Quando o treinador marcou "Visto" (Engajamento 0.5); nulo = não marcou. */
   vistoEm?: string | null;
+  /** Quem marcou o "Visto" (só na leitura do treinador); nulo se não foi visto ou se quem viu saiu da equipe. */
+  vistoPorNome?: string | null;
+  /**
+   * O comentário geral ou alguma nota de exercício do treino menciona dor (a mesma lista das "Notas para ver", lida no servidor);
+   * nulos sem `ALUNO_SENSIVEL_LER`. Só na leitura do treinador.
+   */
+  comentarioComDor?: boolean | null;
+  notaComDor?: boolean | null;
+  /** Séries marcadas e previstas na versão executada (nulo sem a versão): "3 de 21 séries". Só na leitura do treinador. */
+  seriesFeitas?: number;
+  seriesPrevistas?: number | null;
+  /** A mídia da miniatura: a primeira foto ou, sem foto, o vídeo; nula sem mídia ou restrito. Só na leitura do treinador. */
+  capa?: { id: string; tipo: MidiaDaSessao['tipo'] } | null;
   /**
    * Equipe sem `ALUNO_SENSIVEL_LER` (decisão de 30/11): comentário, esforço e mídias não vêm (`midias` 0) e as notas ficam só no
    * `comNota`; nome, data, duração e resultado continuam. Sempre falso para o aluno.
@@ -2079,6 +2096,31 @@ export interface NotaDoExercicioParaTreinador {
   exercicioNome: string | null;
   data: string;
   texto: string | null;
+  /** O texto menciona dor (a lista das "Notas para ver"); nulo sem `ALUNO_SENSIVEL_LER`. */
+  dor?: boolean | null;
+}
+
+/** `GET /alunos/{id}/sessoes-concluidas/{sessaoId}/comparacao` (`REGISTRO_LER`): o que o "Ver treino" junta às séries feitas. */
+export interface ComparacaoDoTreino {
+  /**
+   * Todos os exercícios da sessão na versão executada, na ordem do plano, com o exercício do plano (o `principal`, não o da troca);
+   * nulo sem a versão. `pedeRegistro` falso = só guia (aquecimento sem marcação): ficar sem série não é "não fez".
+   */
+  plano: { exercicioUid: string; exercicioId: string | null; nome: string; pedeRegistro: boolean }[] | null;
+  /**
+   * Por `exercicioUid` feito neste treino: a última carga de trabalho do MESMO exercício (o da biblioteca que o aluno fez; livre, o
+   * `exercicioUid`) num dia anterior ao deste treino, pela regra das cargas do aluno (a maior do dia; no empate, mais repetições).
+   */
+  anteriores: Record<string, UltimaCarga>;
+  /** `exercicioUid` com recorde neste treino, pela regra dos recordes pessoais contra tudo o que veio antes. */
+  recordes: string[];
+}
+
+/** `POST /alunos/{id}/sessoes-concluidas/vistos` (`REGISTRO_REAGIR` + `ALUNO_SENSIVEL_LER`): treino com dor não é marcado e volta em `mantidasPorDor`. */
+export interface TreinosMarcadosVistos {
+  vistoEm: string;
+  marcadas: string[];
+  mantidasPorDor: string[];
 }
 
 export interface NotasDoExercicioParaTreinadorResponse {
@@ -2524,6 +2566,8 @@ export interface FatoDeAtencao {
 }
 /** `GET|PUT /eu/preferencias-de-push`: preferência da conta (C7). */
 export interface PreferenciasDePush { atencao: boolean }
+/** `GET|PUT /aluno/preferencias-de-push`: o lembrete diário da aluna (V214). `lembreteDisponivel` falso = não oferecer. */
+export interface PreferenciaDoLembrete { lembreteDiario: boolean; lembreteDisponivel: boolean }
 /** Etapa 2 (C8): a exceção do aluno numa regra; nula = vale a regra geral. */
 export interface ExcecaoDaRegra { ativa: boolean; limite: number | null; versao?: number | null }
 /** Etapa 2: `GET /alunos/{id}/regras-de-atencao` (`ATUALIZACAO_LER` + `ALUNO_SENSIVEL_LER`): as regras ligadas e a exceção do aluno. */
@@ -2756,6 +2800,30 @@ export interface AlteracaoDoAgente {
   desfeita: boolean;
 }
 
+export type AcaoSensivel = 'COBRANCA_VENCIMENTO' | 'COBRANCA_PAGAMENTO' | 'TREINO_EXCLUIR' | 'DIETA_EXCLUIR' | 'ACESSO_DESATIVAR' | 'ACESSO_REATIVAR';
+export type SituacaoDaAcao = 'PROPOSTA' | 'CONFIRMADA' | 'LIBERADA' | 'EXECUTANDO' | 'EXECUTADA' | 'FALHOU' | 'RECUSADA' | 'EXPIRADA';
+/** Ação sensível que o assistente propôs (`docs/planos/assistente-acoes-sensiveis.md`); nada muda antes das duas confirmações. */
+export interface AcaoDoAgente {
+  id: string;
+  acao: AcaoSensivel;
+  area: 'DINHEIRO' | 'EXCLUSAO' | 'PERMISSOES';
+  alunoId: string;
+  titulo: string;
+  /** "Ana Souza · treino "Ciclo 1"", do banco com a permissão de agora; sem ela, nulo e `efeito` vazio. */
+  alvo: string | null;
+  efeito: string[];
+  /** A pessoa digita o nome do aluno para confirmar. */
+  exigeNome: boolean;
+  situacao: SituacaoDaAcao;
+  expiraEm: string;
+}
+/** O que o app faz UMA vez depois da segunda confirmação, na rota comum. `corpo` nulo = sem corpo. */
+export interface RequisicaoDaAcao {
+  metodo: 'POST' | 'DELETE';
+  caminho: string;
+  corpo: Record<string, unknown> | null;
+}
+
 export interface SaldoDoAgente {
   franquiaMensal: number;
   usadosNoCiclo: number;
@@ -2773,6 +2841,7 @@ export interface RespostaDoAgente {
   /** O que ele fez, em ordem ("Trocou Supino reto por Supino inclinado"). Só vem aqui, nunca no `GET` da conversa. */
   etapas: string[];
   alteracoes: AlteracaoDoAgente[];
+  acoes: AcaoDoAgente[];
   preferenciaSalva: { id: string; texto: string } | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
@@ -2780,5 +2849,5 @@ export interface RespostaDoAgente {
 export interface ConversaDoAgente {
   id: string;
   alunoContextoId: string | null;
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[] }[];
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[]; acoes: AcaoDoAgente[] }[];
 }

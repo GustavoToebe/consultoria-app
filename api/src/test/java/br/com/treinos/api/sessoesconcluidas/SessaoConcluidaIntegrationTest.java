@@ -396,7 +396,8 @@ class SessaoConcluidaIntegrationTest extends AbstractIntegrationTest {
     void toStringDosDtosNaoRepeteOComentarioNemADuracao() {
         UUID id = UUID.randomUUID();
         var registro = new RegistroSessaoConcluida(id, id, id, hoje, true, "COMPLETA", 4321L, NOME, Instant.now(), 7L, COMENTARIO, Instant.now());
-        var linha = new SessaoConcluidaLinha(id, id, id, "Treino A", hoje, true, "COMPLETA", 4321, NOME, Instant.now(), 7, COMENTARIO, true, 2, null, false, false);
+        var linha = new SessaoConcluidaLinha(id, id, id, "Treino A", hoje, true, "COMPLETA", 4321, NOME, Instant.now(), 7, COMENTARIO, true, 2, null, false, false,
+                "Fulano Fictício", true, true, 1L, 3, null);
         var lote = new SessaoConcluidaDtos.LoteSessoesConcluidasRequest(List.of(registro));
         var resposta = new SessaoConcluidaDtos.SessoesConcluidasResponse(1, List.of(linha));
         for (Object o : List.of(registro, linha, lote, resposta)) {

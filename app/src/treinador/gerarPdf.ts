@@ -12,6 +12,7 @@ import { documentoCargas } from '../pdf/pdfCargas';
 import { documentoDieta, type DadosPdfDieta } from '../pdf/pdfDieta';
 import { documentoMobilidade } from '../pdf/pdfMobilidade';
 import { documentoTreino } from '../pdf/pdfTreino';
+import { contatoDaEquipe } from '../pdf/secoes';
 import { todasAsSessoes } from '../dominio/semanasDoTreino';
 
 /**
@@ -37,6 +38,7 @@ export async function gerarPdfDoPlano(tipo: TipoPlano, plano: PlanoResumo, rascu
     versao: versao?.numero ?? null,
     rodapePdf: null,
     emitidoEm: new Date(),
+    contato: contatoDaEquipe(c),
   };
   if (tipo === 'treino') {
     await imprimir(
@@ -84,6 +86,7 @@ export async function gerarPdfDeCargas(aluno: { id: string; nome: string }, de: 
       unidade,
       rodapePdf: null,
       emitidoEm: new Date(),
+      contato: contatoDaEquipe(c),
     }),
   );
 }

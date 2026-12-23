@@ -13,12 +13,14 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Agenda pessoal de um membro da equipe (D2): nome até 40 e cor de uma paleta fixa. Só o dono a vê e altera; o dono vem
+ * Agenda pessoal de um membro da equipe (D2): nome até 40 e cor da paleta fixa ou livre ({@code #RRGGBB}, V260). Só o dono a vê e altera; o dono vem
  * sempre da sessão, nunca do corpo. O nome é texto livre do membro: nunca em log nem na auditoria.
  */
 @Entity
 @Table(name = "agenda_pessoal")
 public class AgendaPessoal {
+
+    private static final String COR_NEUTRA = "ARDOSIA";
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -34,8 +36,13 @@ public class AgendaPessoal {
     @Column(nullable = false)
     private String nome;
 
+    /** Chave da paleta; com {@link #corPersonalizada}, fica a neutra ({@link #COR_NEUTRA}). */
     @Column(nullable = false)
     private String cor;
+
+    /** {@code #RRGGBB} em maiúsculas; nula = a da paleta. */
+    @Column(name = "cor_personalizada")
+    private String corPersonalizada;
 
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm = Instant.now();
@@ -49,19 +56,26 @@ public class AgendaPessoal {
     AgendaPessoal(UUID donoId, String nome, String cor) {
         this.donoId = donoId;
         this.nome = nome;
-        this.cor = cor;
+        pintar(cor);
     }
 
     public UUID getId() { return id; }
     public UUID getConsultoriaId() { return consultoriaId; }
     public UUID getDonoId() { return donoId; }
     public String getNome() { return nome; }
-    public String getCor() { return cor; }
+    /** A chave da paleta ou o {@code #RRGGBB} da personalizada. */
+    public String getCor() { return corPersonalizada == null ? cor : corPersonalizada; }
     public Instant getCriadoEm() { return criadoEm; }
     public Long getVersao() { return versao; }
 
+    private void pintar(String cor) {
+        boolean livre = cor.startsWith("#");
+        this.corPersonalizada = livre ? cor : null;
+        this.cor = livre ? COR_NEUTRA : cor;
+    }
+
     void alterar(String nome, String cor) {
         this.nome = nome;
-        this.cor = cor;
+        pintar(cor);
     }
 }

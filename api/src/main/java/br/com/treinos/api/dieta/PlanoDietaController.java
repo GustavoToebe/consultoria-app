@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -66,7 +67,10 @@ public class PlanoDietaController {
 
     @PreAuthorize("hasAuthority('PERM_DIETA_ALTERAR')")
     @DeleteMapping("/planos-dieta/{id}")
-    public ResponseEntity<Void> excluir(@PathVariable UUID id) { planos.excluir(id); return ResponseEntity.noContent().build(); }
+    public ResponseEntity<Void> excluir(@PathVariable UUID id, @RequestParam(required = false) Long versao) {
+        planos.excluir(id, versao);
+        return ResponseEntity.noContent().build();
+    }
 
     @PreAuthorize("hasAuthority('PERM_DIETA_LER')")
     @GetMapping("/planos-dieta/{id}")

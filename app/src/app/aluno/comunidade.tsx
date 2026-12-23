@@ -8,12 +8,14 @@ import {
   obterConfiguracaoDoAluno, obterMeuRanking, reagirComoAluno, votarComoAluno,
 } from '../../api/comunidade';
 import { ErroApi } from '../../api/cliente';
-import type { AlvoDosComentarios, ConquistaDoAluno, FiltrosDoMural, PostDoMural, TipoDePost } from '../../api/comunidadeTipos';
+import type { AlvoDosComentarios, ConquistaDoAluno, PostDoMural } from '../../api/comunidadeTipos';
 import { AvisoDoPerfilNaComunidade } from '../../aluno/AvisoDoPerfil';
 import { ColecoesDeAuloes } from '../../aluno/ColecoesDeAuloes';
+import { DesafiosDoAluno } from '../../aluno/DesafiosDoAluno';
 import { type AnexosDoTreino, retirarAnexosDoTreino } from '../../comunidade/anexosDoTreino';
 import { BarraDoMural } from '../../comunidade/BarraDoMural';
 import { CartaoDoPost } from '../../comunidade/CartaoDoPost';
+import { FimDaLista } from '../../comunidade/FimDaLista';
 import { FolhaComentarios } from '../../comunidade/FolhaComentarios';
 import { type AlvoDosVotos, FolhaDosVotos } from '../../comunidade/FolhaDosVotos';
 import { FolhaNovaPublicacao } from '../../comunidade/FolhaNovaPublicacao';
@@ -24,12 +26,13 @@ import { CartaoDaConquista, FaixaDosNumeros, LinhaDaPosicao, NumerosDoMural } fr
 import { estadoDosNumeros, LARGURA_DO_BLOCO_DO_MURAL, LARGURA_DO_FEED } from '../../dominio/arranjoDoMural';
 import { PainelDeDenuncia } from '../../comunidade/PainelDeDenuncia';
 import { useAcoesDoPost } from '../../comunidade/useAcoesDoPost';
+import { chaveDoMural as chaveDasFontes, usePaginasDoMural } from '../../comunidade/usePaginasDoMural';
 import {
   type FiltroDoMural, filtrosParaApi, MURAL_SEM_FILTRO, podeAnexarFoto, ROTULO_DO_MURAL_GERAL, podePublicar, type RascunhoDoPost,
   TIPO_PADRAO_DO_POST, tipoPedido,
 } from '../../dominio/comunidade';
 import {
-  type AbaDoMural, ABAS_DO_MURAL, abaDoParametro, abaDoTipo, carregarMuralDaAba, filtroNaAba, PARAMETRO_DO_MEU_GRUPO, textoDoVazioDaAba, tiposParaBuscar, visaoDoParametro,
+  type AbaDoMural, ABAS_DO_MURAL, abaDoParametro, abaDoTipo, filtroNaAba, opcoesDoTipoNaAba, PARAMETRO_DO_MEU_GRUPO, textoDoVazioDaAba, tiposParaBuscar, visaoDoParametro,
 } from '../../dominio/muralEmAbas';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -55,7 +58,7 @@ import { vagasDosVideos } from '../../dominio/gradeDosVideos';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 
-type AbaComunidade = 'mural' | 'auloes' | 'ranking' | 'colegas';
+type AbaComunidade = 'mural' | 'auloes' | 'desafios' | 'ranking' | 'colegas';
 type VisaoDoMural = 'geral' | 'grupo';
 
 /** Estado de uma fonte da tela: carregando, erro (com tentar de novo) ou vazio; `null` = mostrar os dados. */
@@ -70,9 +73,6 @@ function EstadoDaFonte({ carregando, erro, vazio, textoVazio, recarregar, acaoVa
 }
 
 const RASCUNHO_VAZIO: RascunhoDoPost = { tipo: TIPO_PADRAO_DO_POST, texto: '' };
-const PREFIXO_DO_MURAL = 'mural-posts:';
-// Fixados primeiro (a ordem da API se mantém dentro de cada grupo).
-const fixadosPrimeiro = (posts: PostDoMural[]) => [...posts].sort((a, b) => Number(b.fixado) - Number(a.fixado));
 
 /**
  * Comunidade do aluno: mural do time, aulões, conquistas, a própria posição no ranking e os colegas com perfil visível. Tudo vem da API e nada fica no aparelho:
@@ -80,12 +80,13 @@ const fixadosPrimeiro = (posts: PostDoMural[]) => [...posts].sort((a, b) => Numb
  */
 export default function ComunidadeAluno() {
   const { online } = useAluno();
-  const noCelular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
+  const { width: larguraDaJanela } = useWindowDimensions();
+  const noCelular = larguraDaJanela < LARGURA_MENU_LATERAL;
   const { avisar } = useAviso();
   const { usuario } = useSessao();
   const params = useLocalSearchParams<{ aba?: string; mural?: string; grupo?: string; publicar?: string; texto?: string; treino?: string }>();
   // A aba mora no endereço (`?aba=`). `setParams` mantém a tela montada e preserva os outros parâmetros.
-  const aba: AbaComunidade = params.aba === 'auloes' || params.aba === 'ranking' || params.aba === 'colegas' ? params.aba : 'mural';
+  const aba: AbaComunidade = params.aba === 'auloes' || params.aba === 'desafios' || params.aba === 'ranking' || params.aba === 'colegas' ? params.aba : 'mural';
   // Coleção aberta pelo toque ocupa uma entrada do histórico (o voltar a fecha): trocar de aba a fecha primeiro e só grava a
   // aba quando a entrada voltou, como o mural ao publicar (senão a volta chega depois e traz a aba Vídeos de novo).
   const fecharColecao = useRef<(() => void) | null>(null);
@@ -116,22 +117,17 @@ export default function ComunidadeAluno() {
   const podDoMural = visao === 'grupo' ? pod : null;
   // A chave leva os tipos que a aba pede: trocar de aba ou de chip busca de novo, e a resposta de outra aba não entra.
   const chaveDoMural = online && !esperandoOGrupo
-    ? `${PREFIXO_DO_MURAL}${JSON.stringify({ tipos: tiposParaBuscar(filtro, abaDoMural), filtros: filtrosParaApi(filtro, buscaAtrasada, podDoMural?.id) })}` : null;
-  const mural = useCarregar(chaveDoMural, async (c) => {
-    const pedido: { tipos: TipoDePost[]; filtros: FiltrosDoMural } = JSON.parse(c.slice(PREFIXO_DO_MURAL.length));
-    try {
-      return await carregarMuralDaAba(listarMuralDoAluno, pedido.filtros, pedido.tipos);
-    } catch (e) {
-      // 404 no grupo: a equipe tirou o aluno do pod depois de a tela abrir. Volta ao Geral e pergunta de novo qual é o grupo.
-      if (pedido.filtros.podId && e instanceof ErroApi && e.status === 404) {
-        router.setParams({ grupo: undefined });
-        config.recarregar();
-        avisar('Você não está mais nesse grupo. Mostrando o mural Geral.', 'neutro');
-      }
-      throw e;
-    }
+    ? chaveDasFontes(...tiposParaBuscar(filtro, abaDoMural).map((tipo) => ({
+      ...filtrosParaApi({ ...filtro, tipo: null }, buscaAtrasada, podDoMural?.id), tipos: [tipo],
+    }))) : null;
+  const mural = usePaginasDoMural(chaveDoMural, listarMuralDoAluno, (e) => {
+    // 404 no grupo: a equipe tirou o aluno do pod depois de a tela abrir. Volta ao Geral e pergunta de novo qual é o grupo.
+    if (!podDoMural || !(e instanceof ErroApi) || e.status !== 404) return;
+    router.setParams({ grupo: undefined });
+    config.recarregar();
+    avisar('Você não está mais nesse grupo. Mostrando o mural Geral.', 'neutro');
   });
-  const posts = mural.dadosDeOutraChave ? undefined : mural.dados?.content;
+  const { posts } = mural;
   const [rascunho, setRascunho] = useState<RascunhoDoPost>(RASCUNHO_VAZIO);
   // O rascunho com que a folha abriu (vazio, ou o texto pronto do "Bom trabalho!"): é o que conta como "sem alteração".
   const [inicial, setInicial] = useState<RascunhoDoPost>(RASCUNHO_VAZIO);
@@ -184,20 +180,22 @@ export default function ComunidadeAluno() {
     else mural.recarregar();
   };
 
-  const acoes = useAcoesDoPost({ mural, chave: chaveDoMural, reagir: reagirComoAluno, votar: votarComoAluno });
+  const acoes = useAcoesDoPost({ mural: mural.mural, reagir: reagirComoAluno, votar: votarComoAluno });
   const [votosDe, setVotosDe] = useState<AlvoDosVotos>(null);
 
   const abrir = async (url: string | null | undefined) => {
     if (!(await abrirLinkExterno(url))) avisar('Não foi possível abrir o link.', 'perigo');
   };
 
-  const cartoesDoMural = (lista: PostDoMural[]) => fixadosPrimeiro(lista).map((p) => (
+  const cartoesDoMural = (lista: PostDoMural[]) => lista.map((p) => (
     <CartaoDoPost
       key={p.id}
       post={p}
+      larguraDaColuna={Math.min(larguraDaJanela, LARGURA_DO_FEED)}
       baixarFoto={baixarFotoDoMuralDoAluno}
       aoAbrirPerfil={p.autorEhAluno ? () => setPerfilAberto(p.autorId) : undefined}
       baixarCapa={baixarCapaDoAluno}
+      podeComentar
       aoReagir={(codigo, ligar) => acoes.aoReagir?.(p.id, codigo, ligar)}
       aoVotar={(ids) => acoes.aoVotar?.(p.id, ids)}
       ocupado={acoes.ocupados.has(p.id)}
@@ -235,6 +233,7 @@ export default function ComunidadeAluno() {
           // Avisos vazio (a aba padrão) não é beco: o próximo passo é a outra aba.
           : abaDoMural === 'avisos' ? { rotulo: 'Ver publicações dos alunos', aoTocar: () => setAbaDoMural('alunos') } : undefined} />
       {posts ? cartoesDoMural(posts) : null}
+      <FimDaLista lista={mural} />
     </MuralComLateral>
   );
 
@@ -248,7 +247,7 @@ export default function ComunidadeAluno() {
 
       {!online ? (
         <Cartao>
-          <Vazio Icone={WifiOff} texto="Sem conexão. O mural, os vídeos, as conquistas e os colegas aparecem quando o aparelho voltar a ter internet." />
+          <Vazio Icone={WifiOff} texto="Sem conexão. O mural, os vídeos, os desafios, as conquistas e os colegas aparecem quando o aparelho voltar a ter internet." />
         </Cartao>
       ) : (
         <>
@@ -258,6 +257,7 @@ export default function ComunidadeAluno() {
             abas={[
               { valor: 'mural', rotulo: 'Mural' },
               { valor: 'auloes', rotulo: 'Vídeos' },
+              { valor: 'desafios', rotulo: 'Desafios' },
               { valor: 'ranking', rotulo: 'Conquistas' },
               { valor: 'colegas', rotulo: 'Colegas' },
             ]}
@@ -276,7 +276,7 @@ export default function ComunidadeAluno() {
                 {/* Rótulo visível, como o da busca: os dois controles ficam na mesma altura (o mesmo da barra do treinador). */}
                 <Escolha<AbaDoMural> rotulo="Publicações" valor={abaDoMural} aoMudar={setAbaDoMural} opcoes={[...ABAS_DO_MURAL]} />
                 <View style={estilos.buscaDaLinha}>
-                  <BarraDoMural aba={abaDoMural} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={false}
+                  <BarraDoMural opcoesDoTipo={opcoesDoTipoNaAba(abaDoMural)} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={false}
                     depois={config.dados && publica ? (
                       <View style={estilos.acaoDaLinha}>
                         <Botao rotulo="Nova publicação" tipo="primario" Icone={Plus} aoTocar={() => setCompondo(true)} />
@@ -308,7 +308,7 @@ export default function ComunidadeAluno() {
               {/* Avisos | Alunos (C39) numa linha própria, depois do grupo (o escopo): o segmento na largura toda lê como a
                   divisão do conteúdo e não espreme a linha do grupo com o botão em 390 px. */}
               <Escolha<AbaDoMural> descricao="Publicações" distribuida={!largo} valor={abaDoMural} aoMudar={setAbaDoMural} opcoes={[...ABAS_DO_MURAL]} />
-              <BarraDoMural aba={abaDoMural} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={false} />
+              <BarraDoMural opcoesDoTipo={opcoesDoTipoNaAba(abaDoMural)} filtro={filtro} aoFiltrar={setFiltro} busca={busca} aoBuscar={setBusca} comDenunciados={false} />
               {feed}
             </View>
           ) : null}
@@ -323,6 +323,8 @@ export default function ComunidadeAluno() {
               ) : null}
             </View>
           ) : null}
+
+          {aba === 'desafios' ? <DesafiosDoAluno /> : null}
 
           {aba === 'ranking' ? (
             // Conquistas na principal e a posição no apoio (380/420/440 pela faixa, fixo ao rolar), como as outras telas do

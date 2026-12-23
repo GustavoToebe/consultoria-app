@@ -3,8 +3,8 @@ import { ErroApi } from '@plataforma/web';
 import type { ItemDoMarketplace, LojaDoMarketplace, PaginaDaVitrine } from '../api/vitrineTipos';
 import { NAO_ENCONTRADA } from './loja';
 import {
-  AVISO_DE_DEMORA_NA_LISTA, caminhoDaLoja, estadoDaLista, interruptorDaListaDaConsultoria, interruptorDoItemNaLista, itemDoMarketplaceParaMostrar,
-  lojaDoMarketplaceParaMostrar, proximaPaginaDaLista, ROTULO_DA_LISTA,
+  AVISO_DE_DEMORA_NA_LISTA, avisoDaListaDaConsultoria, caminhoDaLoja, consultoriaNaLista, contagemDaLista, estadoDaLista, interruptorDaListaDaConsultoria, interruptorDoItemNaLista, itemDoMarketplaceParaMostrar,
+  itensDoCartao, juntarLojas, lojaDoMarketplaceParaMostrar, proximaPaginaDaLista, ROTULO_DA_LISTA, TEXTO_DO_TOPO_DA_LISTA,
 } from './marketplace';
 import { MOTIVO_SO_DIGITAL_NA_LISTA, rascunhoVazio } from './vitrine';
 
@@ -34,6 +34,31 @@ describe('caminho e paginação', () => {
     expect(proximaPaginaDaLista({ total: 70, pagina: 2, tamanho: 30, carregadas: 60 })).toBeNull();
     expect(proximaPaginaDaLista({ total: 70, pagina: 0, tamanho: 0, carregadas: 0 })).toBeNull();
     expect(proximaPaginaDaLista({ total: 70, pagina: 0, tamanho: Number.NaN, carregadas: 0 })).toBeNull();
+  });
+});
+
+describe('juntar páginas e contagem', () => {
+  const de = (codigo: string): LojaDoMarketplace => ({ ...loja(), codigo });
+
+  it('põe a página nova no fim, sem repetir quem já está na tela', () => {
+    expect(juntarLojas([de('a'), de('b')], [de('b'), de('c')]).map((l) => l.codigo)).toEqual(['a', 'b', 'c']);
+    expect(juntarLojas([de('a')], []).map((l) => l.codigo)).toEqual(['a']);
+  });
+
+  it('diz "X de Y" só enquanto há mais', () => {
+    expect(contagemDaLista(30, 70, true)).toBe('30 de 70 consultorias');
+    expect(contagemDaLista(69, 70, false)).toBe('69 consultorias');
+    expect(contagemDaLista(1, 1, false)).toBe('1 consultoria');
+  });
+
+  it('o cartão mostra 3 itens e diz quantos ficaram na página', () => {
+    expect(itensDoCartao([1, 2, 3])).toEqual({ visiveis: [1, 2, 3], restantes: null });
+    expect(itensDoCartao([1, 2, 3, 4])).toEqual({ visiveis: [1, 2, 3], restantes: 'Mais 1 item na página' });
+    expect(itensDoCartao([1, 2, 3, 4, 5]).restantes).toBe('Mais 2 itens na página');
+  });
+
+  it('o texto do topo não fala em compra nem preço (vale no celular, D6)', () => {
+    expect(TEXTO_DO_TOPO_DA_LISTA).not.toMatch(/compr|preço|pag(ar|amento)|marketplace/i);
   });
 });
 
@@ -100,6 +125,7 @@ describe('estados da tela pública', () => {
   it('erro ao carregar mais não derruba a lista que já veio; lista que virou "não encontrada" sim', () => {
     expect(estadoDaLista({ lojas: [loja()], erro: rede })).toMatchObject({ tipo: 'pronta', falhaAoCarregarMais: { tipo: 'erro_de_rede', podeTentarDeNovo: true } });
     expect(estadoDaLista({ lojas: [loja()], erro: new ErroApi(429, 'x', 'x'), esperaSegundos: 5 })).toMatchObject({ falhaAoCarregarMais: { tipo: 'muitas_tentativas', esperaSegundos: 5 } });
+    expect(estadoDaLista({ lojas: [loja()], erro: new ErroApi(500, 'x', 'x') })).toMatchObject({ falhaAoCarregarMais: { titulo: 'Não foi possível carregar mais consultorias' } });
     expect(estadoDaLista({ lojas: [loja()], erro: new ErroApi(503, 'MARKETPLACE_INDISPONIVEL', 'x') }).tipo).toBe('indisponivel');
   });
 });
@@ -132,6 +158,14 @@ describe('textos do treinador', () => {
     expect(interruptorDaListaDaConsultoria(pagina({ noMarketplace: true, codigo: null }), true).semEfeito).not.toBeNull();
     expect(interruptorDaListaDaConsultoria(pagina({ paginaLigada: false }), true).semEfeito).toBeNull();
     expect(interruptorDaListaDaConsultoria(null, true)).toMatchObject({ visivel: true, semEfeito: null });
+  });
+
+  it('consultoria na lista = participa e com a página no ar; o aviso de gravar diz o que ficou', () => {
+    expect(consultoriaNaLista(pagina({ noMarketplace: true }))).toBe(true);
+    expect(consultoriaNaLista(pagina({ noMarketplace: true, paginaLigada: false }))).toBe(false);
+    expect(consultoriaNaLista(pagina())).toBe(false);
+    expect(avisoDaListaDaConsultoria({ noMarketplace: true })).toBe('Participação na vitrine de consultorias ligada.');
+    expect(avisoDaListaDaConsultoria({ noMarketplace: false })).toBe('Participação na vitrine de consultorias desligada.');
   });
 
   it('item: habilitado só se digital, com o motivo; visível só com a chave', () => {

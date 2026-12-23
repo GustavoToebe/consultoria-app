@@ -43,7 +43,17 @@ public enum TipoDePush {
      * Ao aluno convidado a avaliar a consultoria (pesquisa de satisfação). Também não passa pela fila: sai direto por
      * {@link PushDeSatisfacao}, uma vez por convite, com este texto fixo.
      */
-    SATISFACAO("Como está sendo sua experiência?", "Leva menos de 1 minuto. Abra o app para avaliar.", "satisfacao");
+    SATISFACAO("Como está sendo sua experiência?", "Leva menos de 1 minuto. Abra o app para avaliar.", "satisfacao"),
+    /**
+     * À aluna que ligou o lembrete e ainda não registrou o dia (V214, {@link LembreteDiario}). Texto fixo e genérico: aparece na
+     * tela bloqueada, então nada aqui (nem o nome do tipo nem o código) diz do que é o registro. Não entra no sino.
+     */
+    LEMBRETE_DIARIO("Lembrete diário", "Lembrete: registre seu dia no app", "registro"),
+    /**
+     * Ao aluno que recebeu mensagem ou resposta pelas Automações (V222). Sai direto ({@link PushDeReengajamento#avisarMensagem}), fora
+     * da fila; texto fixo: o conteúdo só se lê dentro do app, autenticado.
+     */
+    MENSAGEM("Nova mensagem", "Abra o app para ler.", "mensagem");
 
     private final String titulo;
     private final String corpo;
@@ -77,7 +87,8 @@ public enum TipoDePush {
             case COMPROMISSO -> "/aluno";
             case PLANO_LIBERADO -> "/aluno/treino";
             case SATISFACAO -> "/aluno/satisfacao";
-            case REENGAJAMENTO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO -> null;
+            case MENSAGEM -> "/aluno/mensagens";
+            case REENGAJAMENTO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, LEMBRETE_DIARIO -> null;
         };
     }
 

@@ -27,5 +27,6 @@ antes de entrar no editor. Antes havia dois botões no treino, um botão e um it
 - Print e PDF escaneado de mobilidade: pedem mobilidade no contrato e na instrução da IA.
 
 ## O que ficou para trás
-- Decidir (Gustavo): com a IA ligada, o texto de PDF selecionável e de Word também vai ao provedor quando o formato não é conhecido (só
+- Continuação (IA e Dicionário nos três editores, texto colado incluído): [leitura-com-ia-e-dicionario-22-12.md](leitura-com-ia-e-dicionario-22-12.md).
+- Decidido (22/12, D1 do plano acima: a IA completa o que o código não reconhecer). Era: com a IA ligada, o texto de PDF selecionável e de Word também vai ao provedor quando o formato não é conhecido (só
   print e PDF escaneado vão inteiros). Ler sem IA o que tem texto selecionável exige mudança na API.

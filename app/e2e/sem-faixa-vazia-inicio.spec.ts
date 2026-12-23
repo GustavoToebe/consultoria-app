@@ -43,7 +43,7 @@ const COMPROMISSOS: Compromisso[] = Array.from({ length: 6 }, (_, i) => ({
   inicio: `2026-10-19T${String(12 + i).padStart(2, '0')}:00:00Z`, fim: `2026-10-19T${String(13 + i).padStart(2, '0')}:00:00Z`,
   data: '2026-10-19', hora: `${String(9 + i).padStart(2, '0')}:00`, horaFim: `${String(10 + i).padStart(2, '0')}:00`, duracaoMinutos: 60,
   local: null, observacao: null, cancelado: false, participantes: [{ id: idDe(900 + i), nome: `Aluna Fictícia ${i + 1}`, situacao: 'AGENDADO' }],
-  versao: 0, serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [],
+  versao: 0, serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [],
 }));
 
 const CENARIOS = {

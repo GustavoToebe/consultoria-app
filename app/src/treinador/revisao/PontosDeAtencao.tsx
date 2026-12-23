@@ -19,7 +19,7 @@ export const CAMINHO_DAS_REGRAS = '/treinador/regras-de-atencao';
  * "Pontos de atenção" da revisão (`docs/planos/atualizacoes-pontos-de-atencao.md`): o grupo no topo do "O que mudou", um
  * fato por linha. A linha é o texto canônico do ponto (`textoDoPonto`, o mesmo do chip da lista): o rótulo e, na mesma linha,
  * o valor em negrito na cor de atenção (a cor só se passa 4,5:1 sobre o fundo, `superficiePintada`); embaixo, em tom suave,
- * a regra gravada no envio e o link "Ajustar regra". Superfície pintada de `atencao`, borda neutra, barrinha à esquerda e a
+ * a regra gravada no envio e o link "Ajustar regra" (abre a tela já no cartão daquela regra, `?regra=`). Superfície pintada de `atencao`, borda neutra, barrinha à esquerda e a
  * bandeira em cada linha; sem pontos, nada aparece.
  */
 export function PontosDeAtencao({ pontos }: { pontos: readonly PontoDeAtencao[] }) {
@@ -43,7 +43,7 @@ export function PontosDeAtencao({ pontos }: { pontos: readonly PontoDeAtencao[] 
               {p.itens ? <Texto variante="pequeno" cor={cores.texto}>{p.itens}</Texto> : null}
               <View style={estilos.regra}>
                 <Texto variante="pequeno">{`${p.regra} ·`}</Texto>
-                <LinkTexto href={CAMINHO_DAS_REGRAS} texto="Ajustar regra" />
+                <LinkTexto href={`${CAMINHO_DAS_REGRAS}?regra=${p.tipo}`} texto="Ajustar regra" />
               </View>
             </View>
           </View>

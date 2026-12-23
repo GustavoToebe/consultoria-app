@@ -135,24 +135,36 @@ class AgendaCalendarioIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/agenda/agendas", admin, 200)).extracting(a -> a.path("nome").asString())
                 .containsExactly("aulas", "Pessoal");
 
-        // nome repetido (sem diferença de caixa), cor fora da paleta e nome em branco
-        assertThat(codigo(agenda(admin, "PESSOAL", 409))).isEqualTo("AGENDA_NOME_EM_USO");
+        // nome repetido aceito (vale a agenda nova, com outro id); cor fora da paleta e nome em branco, não
+        assertThat(agenda(admin, "PESSOAL", 200).path("id").asString()).isNotEqualTo(pessoal.path("id").asString());
         assertThat(codigo(api.post("/agenda/agendas", admin, Map.of("nome", "Outra", "cor", "VERDE"), 400)))
                 .isEqualTo("COR_INVALIDA");
+        for (String invalida : List.of("#12AB3", "#12AB3G", "12AB34", "#12AB3456", "red")) {
+            assertThat(codigo(api.post("/agenda/agendas", admin, Map.of("nome", "Outra", "cor", invalida), 400)))
+                    .isEqualTo("COR_INVALIDA");
+        }
         agenda(admin, "   ", 400);
         agenda(admin, "x".repeat(41), 400);
 
-        // renomear: versão obrigatória, nome de outra agenda recusado, o próprio nome em outra caixa aceito
+        // renomear: versão obrigatória, o nome de outra agenda é aceito
         long versao = pessoal.path("versao").asLong();
         String caminho = "/agenda/agendas/" + pessoal.path("id").asString();
         assertThat(codigo(api.put(caminho, admin, Map.of("nome", "Pessoal", "cor", "OLIVA", "versao", versao + 5), 409)))
                 .isEqualTo("CONFLITO_EDICAO");
-        assertThat(codigo(api.put(caminho, admin, Map.of("nome", "Aulas", "cor", "OLIVA", "versao", versao), 409)))
-                .isEqualTo("AGENDA_NOME_EM_USO");
-        JsonNode renomeada = api.put(caminho, admin, Map.of("nome", "PESSOAL", "cor", "OLIVA", "versao", versao), 200);
-        assertThat(renomeada.path("nome").asString()).isEqualTo("PESSOAL");
+        JsonNode renomeada = api.put(caminho, admin, Map.of("nome", "aulas", "cor", "OLIVA", "versao", versao), 200);
+        assertThat(renomeada.path("nome").asString()).isEqualTo("aulas");
         assertThat(renomeada.path("cor").asString()).isEqualTo("OLIVA");
         assertThat(renomeada.path("versao").asLong()).isEqualTo(versao + 1);
+
+        // cor livre (V203): normalizada para maiúsculas, trocada por outra e de volta para a paleta
+        JsonNode livre = api.post("/agenda/agendas", admin, Map.of("nome", "Livre", "cor", "#12ab34"), 200);
+        assertThat(livre.path("cor").asString()).isEqualTo("#12AB34");
+        String daLivre = "/agenda/agendas/" + livre.path("id").asString();
+        assertThat(api.put(daLivre, admin, Map.of("nome", "Livre", "cor", "#000000", "versao", 0), 200).path("cor").asString())
+                .isEqualTo("#000000");
+        assertThat(api.get("/agenda/agendas", admin, 200)).extracting(a -> a.path("cor").asString()).contains("#000000");
+        assertThat(api.put(daLivre, admin, Map.of("nome", "Livre", "cor", "AZUL", "versao", 1), 200).path("cor").asString())
+                .isEqualTo("AZUL");
         assertThat(aulas.path("id").asString()).isNotEqualTo(renomeada.path("id").asString());
     }
 
@@ -329,6 +341,19 @@ class AgendaCalendarioIntegrationTest extends AbstractIntegrationTest {
         assertThat(codigo(api.get("/agenda/eventos?de=" + DIA + "&ate=" + DIA.minusDays(1), admin, 400)))
                 .isEqualTo("PERIODO_INVALIDO");
         api.get("/agenda/eventos", admin, 200);
+    }
+
+    @Test
+    void buscaDeEventosPorTituloOuLocalSemAcentoEmAteUmAno() throws Exception {
+        String agendaId = agenda("Pessoal").path("id").asString();
+        evento(agendaId, "Reunião fictícia", DIA, "09:00", 30);
+        evento(agendaId, "Outro", DIA, "11:00", 30);
+        String periodo = "/agenda/eventos?de=" + DIA.minusDays(180) + "&ate=" + DIA.plusDays(185) + "&busca=";
+        JsonNode achados = api.get(periodo + "reuniao", admin, 200);
+        assertThat(achados).hasSize(1);
+        assertThat(achados.get(0).path("titulo").asString()).isEqualTo("Reunião fictícia");
+        assertThat(api.get(periodo + "reuniao", api.novoTreinador(), 200)).isEmpty();
+        assertThat(codigo(api.get(periodo, admin, 400))).isEqualTo("PERIODO_INVALIDO");
     }
 
     @Test

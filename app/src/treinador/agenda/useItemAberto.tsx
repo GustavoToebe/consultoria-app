@@ -1,15 +1,16 @@
 import { useState } from 'react';
 
 import type { AgendaPessoal, Compromisso, EscopoDaSerie, EventoDetalhe, Participante } from '../../api/agendaTipos';
-import { alterarCancelamentoCompromisso, alterarSituacaoDoAluno, detalheDoEvento, excluirEvento, listarAgendasPessoais, listarCompromissos } from '../../api/rotas';
+import { alterarCancelamentoCompromisso, alterarSituacaoDoAluno, detalheDoEvento, excluirCompromisso, excluirEvento, listarAgendasPessoais, listarCompromissos } from '../../api/rotas';
 import { NOME_DA_AGENDA_PADRAO, alvoDoEvento, ehSerieDeEventos, escoposParaExcluirEvento, explicacaoDoEscopoDoEvento, textoDeExcluirEvento, textoDoErroDoCalendario } from '../../dominio/agendaEvento';
 import {
   type CamposDoItem, quandoPorExtenso, type QuandoDoItem, textoDaRepeticaoNoBalao, textoDoQuando, textoDosLembretes,
 } from '../../dominio/agendaItem';
 import {
-  type AcaoDeSituacao, acaoDeCancelamento, escoposPermitidos, explicacaoDoEscopo, ROTULOS_DO_ESCOPO, textoDaOcorrencia, textoDoCancelamentoDoAluno,
-  textoDoCancelamentoInteiro, textoDoErroDaAgenda,
+  type AcaoDeSituacao, acaoDeCancelamento, escoposPermitidos, explicacaoDeExcluir, explicacaoDoEscopo, ROTULOS_DO_ESCOPO, textoDaOcorrencia, textoDoCancelamentoDoAluno,
+  textoDaConfirmacao, textoDoCancelamentoInteiro, textoDoErroDaAgenda,
 } from '../../dominio/agendaPresencial';
+import { copiaDoCompromisso, copiaDoEvento, type RascunhoDaCriacao } from '../../dominio/agendaCriacao';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 import { useCarregar } from '../../ui/useCarregar';
@@ -69,18 +70,19 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
   const [agora] = useState(() => new Date());
   const comecou = !!c && Date.parse(c.inicio) <= agora.getTime();
 
-  const quando: QuandoDoItem | null = c ? { data: c.data, diaInteiro: false, hora: c.hora, horaFim: c.horaFim }
+  const quando: QuandoDoItem = c ? { data: c.data, diaInteiro: false, hora: c.hora, horaFim: c.horaFim }
     : o ? { data: o.data, diaInteiro: o.diaInteiro, hora: o.hora, horaFim: o.horaFim }
-      : item.origem === 'ANIVERSARIO' ? { data: item.data, diaInteiro: false } : null;
+      : { data: item.data, diaInteiro: false };
   // O "quando" falado substitui o escrito no leitor de tela ("Hoje, 19/10, das 9h às 10h").
-  const quandoFalado = quando ? quandoPorExtenso(quando, hoje) : null;
-  const quandoEscrito = quando ? textoDoQuando(quando, hoje) : null;
+  const quandoFalado = quandoPorExtenso(quando, hoje);
+  const quandoEscrito = textoDoQuando(quando, hoje);
   const campos: CamposDoItem = c ? {
     quando: quandoEscrito,
     repeticao: textoDaOcorrencia(c),
     agenda: 'Compromissos com alunos',
     responsavel: c.responsavelNome ?? (c.responsavelId ? 'Membro inativo' : null),
     local: c.local,
+    confirmacao: c.cancelado ? null : textoDaConfirmacao(c),
     notificacoes: textoDosLembretes(c.lembretesMinutos),
     // A API já devolve nula sem `ALUNO_SENSIVEL_LER`; a tela confere de novo.
     observacao: pode('ALUNO_SENSIVEL_LER') ? c.observacao : null,
@@ -91,10 +93,10 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
     local: o.local,
     notificacoes: textoDosLembretes(e?.lembretesMinutos),
     descricao: o.descricao,
-  } : item.origem === 'ANIVERSARIO' ? {
-    // Sem a linha da agenda: o chip "Aniversário" do cabeçalho já tem o bolo e a cor da categoria.
+  } : {
+    // Atualização, aniversário e agenda extra: só o dia (o chip do cabeçalho já diz o que é).
     quando: quandoEscrito,
-  } : {};
+  };
 
   const tratarErro = async (x: unknown) => {
     if (codigoApi(x) !== 'CONFLITO_EDICAO') { setErro(x); return; }
@@ -166,6 +168,22 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
     },
   } : null;
 
+  /** Só o compromisso já cancelado se exclui (o "Cancelar" é que avisa o aluno e libera o horário). */
+  const excluir = podeAlterar && c?.cancelado ? {
+    pedir: () => perguntar({
+      titulo: 'Excluir o compromisso?', mensagem: () => 'Ele some da agenda e do app do aluno, e não dá para desfazer.',
+      rotuloConfirmar: 'Excluir', perigo: true, escopos: escoposPermitidos(c), rotulosDoEscopo: ROTULOS_DO_ESCOPO,
+      explicar: (x) => explicacaoDeExcluir(x, c.data, hoje),
+      executar: (x) => rodar('excluir', async () => {
+        await excluirCompromisso(c.id, c.versao, x);
+        aoAlterado();
+        aoFechar();
+      }),
+    }),
+  } : null;
+  /** A cópia para o "Duplicar"; `undefined` = o evento ainda carrega. */
+  const copia: RascunhoDaCriacao | null | undefined = !podeAlterar ? null : c ? copiaDoCompromisso(c) : !o ? null : e ? copiaDoEvento(e) : undefined;
+
   /** Muda a situação de um aluno (realizado, falta, cancelar ou reabrir a participação). */
   const marcar = (aluno: Participante, acao: AcaoDeSituacao) => {
     if (!c || !podeAlterar) return;
@@ -187,7 +205,7 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
 
   const mensagemDoErro = erro ? (o ? textoDoErroDoCalendario(erro, 'evento') : textoDoErroDaAgenda(erro, hoje)) ?? textoDoErro(erro) : null;
   return {
-    item, hoje, agora, comecou, compromisso: c, ocorrencia: o, evento: e, detalhe, agenda, campos, quandoFalado, podeAlterar, remover, marcar, enviando,
+    item, hoje, agora, comecou, compromisso: c, ocorrencia: o, evento: e, detalhe, agenda, campos, quandoFalado, podeAlterar, remover, excluir, copia, marcar, enviando,
     erro, mensagemDoErro, aviso,
     pergunta, escopo, setEscopo, confirmar: () => { if (pergunta) void pergunta.executar(escopo); }, voltar: () => setPergunta(null),
   };

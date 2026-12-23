@@ -20,7 +20,7 @@ const FIM = '2026-12-10T09:00:00Z';
 const COMPROMISSO: Compromisso = {
   id: 'c1', responsavelId: 'r1', responsavelNome: 'Ana Fictícia', inicio: INICIO, fim: FIM, data: DIA, hora: '05:00', horaFim: '06:00',
   duracaoMinutos: 60, local: 'Sala 2', observacao: null, cancelado: false, participantes: [{ id: 'a1', nome: 'Bruno Exemplo', situacao: 'AGENDADO' }],
-  versao: 0, serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [30],
+  versao: 0, serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [30],
 };
 const DO_ALUNO: CompromissoDoAluno = {
   id: 'c1', inicio: INICIO, fim: FIM, data: DIA, hora: '05:00', horaFim: '06:00', duracaoMinutos: 60, local: 'Sala 2', situacao: 'AGENDADO',

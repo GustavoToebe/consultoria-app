@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, UserX, Wallet } from 'lucide-react-native';
+import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, UserX, Wallet, Zap } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
@@ -57,6 +57,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Agenda', href: '/treinador/agenda', caminho: '/treinador/agenda', Icone: CalendarDays, soLateral: true },
   { rotulo: 'Comunidade', href: '/treinador/comunidade', caminho: '/treinador/comunidade', Icone: UsersRound, soLateral: true },
   { rotulo: 'Satisfação', href: '/treinador/satisfacao', caminho: '/treinador/satisfacao', Icone: Smile, soLateral: true },
+  { rotulo: 'Automações', href: '/treinador/automacoes', caminho: '/treinador/automacoes', Icone: Zap, soLateral: true },
   { rotulo: 'Planejamento', rotuloCurto: 'Planos', href: '/treinador/planejamento', caminho: '/treinador/planejamento', Icone: NotebookTabs },
   { rotulo: 'Biblioteca', href: '/treinador/biblioteca', caminho: '/treinador/biblioteca', Icone: BookOpen },
   { rotulo: 'Interessados', href: '/treinador/interessados', caminho: '/treinador/interessados', Icone: Inbox, soLateral: true },
@@ -90,23 +91,24 @@ function SemInicio() {
 }
 
 /**
- * Teste encerrado (Administrador; `GET /eu` com `bloqueio`): a API só abre o `/eu` e a Minha conta, então nada do menu monta
+ * Teste encerrado ou assinatura em atraso (Administrador; `GET /eu` com `bloqueio`): a API só abre o `/eu` e a Minha conta, então nada do menu monta
  * (painel, interessados, novidades, lembretes, push, busca). Toda tela do treinador vira a de bloqueio, menos a Minha conta,
- * que abre sem menu para assinar. Quando o `/eu` volta sem o bloqueio, o app inteiro volta e avisa.
+ * que abre sem menu para assinar ou pagar. Quando o `/eu` volta sem o bloqueio, o app inteiro volta e avisa.
  */
 export default function LayoutTreinador() {
-  const {relerAoTrocarDeTela,testeEncerrado,usuario}=useSessao();const caminho=usePathname();
+  const {relerAoTrocarDeTela,testeEncerrado,pagamentoAtrasado,usuario}=useSessao();const caminho=usePathname();
+  const bloqueado=testeEncerrado||pagamentoAtrasado;
   const {avisar}=useAviso();
   // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
   // 10 s e nunca offline. No teste encerrado o menu não monta, então esta é a releitura que tira o bloqueio depois de pagar,
   // sem recarregar; com o menu montado, a do `LayoutComMenu` basta.
-  useEffect(()=>{if(testeEncerrado&&caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho,testeEncerrado]);
-  const estavaBloqueado=useRef(testeEncerrado);
+  useEffect(()=>{if(bloqueado&&caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho,bloqueado]);
+  const estavaBloqueado=useRef(bloqueado);
   useEffect(()=>{
-    if(estavaBloqueado.current&&!testeEncerrado&&usuario) avisar('O acesso da consultoria está liberado.','sucesso');
-    estavaBloqueado.current=testeEncerrado;
-  },[testeEncerrado,usuario,avisar]);
-  if(testeEncerrado) return <Navigator><GuardaDePapel papel="TREINADOR"><View style={{ flex: 1 }}><View style={{ flex: 1 }}><AreaDoTesteEncerrado /></View><TarjaDoTeste lateral={web} /></View></GuardaDePapel></Navigator>;
+    if(estavaBloqueado.current&&!bloqueado&&usuario) avisar('O acesso da consultoria está liberado.','sucesso');
+    estavaBloqueado.current=bloqueado;
+  },[bloqueado,usuario,avisar]);
+  if(bloqueado) return <Navigator><GuardaDePapel papel="TREINADOR"><View style={{ flex: 1 }}><View style={{ flex: 1 }}><AreaDoTesteEncerrado /></View><TarjaDoTeste lateral={web} /></View></GuardaDePapel></Navigator>;
   return <LayoutComMenu />;
 }
 

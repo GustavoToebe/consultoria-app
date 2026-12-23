@@ -75,6 +75,10 @@ public class Usuario {
     @Column(name = "push_atencao", nullable = false)
     private boolean pushAtencao = true;
 
+    /** Lembrete diário de registro (V214): opt-in da própria aluna, nasce desligado. */
+    @Column(name = "push_lembrete_diario", nullable = false)
+    private boolean pushLembreteDiario;
+
     /** Modo do editor de treino escolhido pelo treinador (V137); nulo = nunca escolheu (segue o padrão da consultoria). Aluno fica nulo. */
     @Enumerated(EnumType.STRING)
     @Column(name = "modo_do_editor")
@@ -206,6 +210,14 @@ public class Usuario {
         this.pushAtencao = ligado;
     }
 
+    public boolean isPushLembreteDiario() {
+        return pushLembreteDiario;
+    }
+
+    public void alterarPushLembreteDiario(boolean ligado) {
+        this.pushLembreteDiario = ligado;
+    }
+
     public br.com.treinos.api.consultoria.Consultoria.ModoDoEditor getModoDoEditor() {
         return modoDoEditor;
     }
@@ -262,6 +274,7 @@ public class Usuario {
         this.telefone = null;
         this.senhaHash = senhaHashInutil;
         this.trocarSenha = false;
+        this.pushLembreteDiario = false;
         this.ativo = false;
         this.credenciaisVersao++;
     }

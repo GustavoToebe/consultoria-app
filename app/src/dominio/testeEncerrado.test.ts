@@ -1,7 +1,7 @@
 import { ErroApi } from '@plataforma/web';
 
 import { perfilDoEu } from './perfilDaSessao';
-import { bloqueioDaEntrada, ehTesteEncerrado, soParaAssinar } from './testeEncerrado';
+import { bloqueioDaEntrada, ehAtrasoDePagamento, ehTesteEncerrado, soParaAssinar } from './testeEncerrado';
 import type { EuResponse } from '../api/tipos';
 
 const EQUIPE = 'O período de teste desta consultoria terminou. Fale com o administrador da consultoria.';
@@ -27,6 +27,16 @@ describe('teste encerrado', () => {
     expect(ehTesteEncerrado(bloqueado('Suspensa.', null))).toBe(false);
     expect(ehTesteEncerrado(new ErroApi(401, 'NAO_AUTENTICADO', 'x'))).toBe(false);
     expect(ehTesteEncerrado(new Error('x'))).toBe(false);
+  });
+
+  it('o atraso do pagamento entra só para pagar, sem virar teste encerrado', () => {
+    const eu = { usuario: { id: 'u', nome: 'Fulana', papel: 'TREINADOR' }, marca: {}, bloqueio: { motivo: 'ATRASO_PAGAMENTO' } } as unknown as EuResponse;
+    expect(perfilDoEu(eu).pagamentoAtrasado).toBe(true);
+    expect(perfilDoEu(eu).testeEncerrado).toBe(false);
+    expect(perfilDoEu({ ...eu, bloqueio: undefined }).pagamentoAtrasado).toBe(false);
+    expect(ehAtrasoDePagamento(bloqueado('Em atraso.', 'ATRASO_PAGAMENTO'))).toBe(true);
+    expect(ehAtrasoDePagamento(bloqueado(EQUIPE))).toBe(false);
+    expect(ehTesteEncerrado(bloqueado('Em atraso.', 'ATRASO_PAGAMENTO'))).toBe(false);
   });
 
   it('a entrada mostra a mensagem do servidor de qualquer bloqueio da consultoria', () => {

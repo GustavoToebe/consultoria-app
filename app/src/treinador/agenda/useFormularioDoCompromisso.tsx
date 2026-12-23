@@ -7,7 +7,7 @@ import { alterarCompromisso, criarCompromisso, listarAlunosOcupados } from '../.
 import {
   adicionarParticipante, conflitoNaLista, type ErrosDaRepeticao, type ErrosDoCompromisso, type ErrosDosLembretes, filtroDeAlunosOcupados,
   type FormularioDaRepeticao, type FormularioDoCompromisso, intervaloDoPedido, pedidoDoFormulario,
-  removerParticipante, textoDeAlunosOcupados, textoDoErroDaAgenda,
+  removerParticipante, SALVAR_MESMO_ASSIM, textoDeAlunosOcupados, textoDoErroDaAgenda,
 } from '../../dominio/agendaPresencial';
 import { errosDaApiNoFormulario } from '../../dominio/agendaCriacao';
 import type { TravasDoEscopo } from '../../dominio/agendaRepeticao';
@@ -16,7 +16,7 @@ import { errosDosLembretesDaApi, type LinhaDeLembrete } from '../../dominio/ante
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { Alerta, MensagemErro } from '../../ui/Estados';
-import { errosPorCampo, textoDoErro } from '../../ui/erros';
+import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { CamposDoCompromisso } from './CamposDoCompromisso';
 
@@ -25,6 +25,8 @@ interface Opcoes {
   compromisso: Compromisso | null;
   /** O formulário ao abrir (e ao recomeçar a edição). */
   inicial: () => FormularioDoCompromisso;
+  /** Nome de cada aluno que já vem no formulário (a cópia, a criação rápida). */
+  nomesDosAlunos?: Readonly<Record<string, string>>;
   /** O formulário está à vista: só então o aviso de aluno ocupado pergunta à API. */
   ativo: boolean;
   hoje: string;
@@ -35,7 +37,7 @@ interface Opcoes {
 
 /** Campo do pedido (`fieldErrors` do 422) → campo do formulário. */
 const CAMPOS_DA_API: Readonly<Record<string, keyof FormularioDoCompromisso>> = {
-  alunoIds: 'alunoIds', responsavelId: 'responsavelId', data: 'data', hora: 'hora', duracaoMinutos: 'duracao', local: 'local', observacao: 'observacao',
+  alunoIds: 'alunoIds', responsavelId: 'responsavelId', data: 'data', hora: 'hora', duracaoMinutos: 'duracao', local: 'local', observacao: 'observacao', linkChamada: 'linkChamada',
 };
 
 /**
@@ -43,10 +45,10 @@ const CAMPOS_DA_API: Readonly<Record<string, keyof FormularioDoCompromisso>> = {
  * ocupado e de horário do responsável (só avisos, D11/P5), o envio (o 422 no campo certo) e os campos prontos. Usado pelo
  * `EditorDaAgenda`. A observação é dado sensível: só se edita com `ALUNO_SENSIVEL_ALTERAR`.
  */
-export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoje, responsaveis, carregados }: Opcoes) {
+export function useFormularioDoCompromisso({ compromisso: c, inicial, nomesDosAlunos, ativo, hoje, responsaveis, carregados }: Opcoes) {
   const { pode } = useSessao();
   const comObservacao = pode('ALUNO_SENSIVEL_ALTERAR');
-  const nomesIniciais = () => Object.fromEntries((c?.participantes ?? []).map((p) => [p.id, p.nome ?? 'Aluno']));
+  const nomesIniciais = () => ({ ...nomesDosAlunos, ...Object.fromEntries((c?.participantes ?? []).map((p) => [p.id, p.nome ?? 'Aluno'])) });
   const [form, setForm] = useState<FormularioDoCompromisso>(inicial);
   const [nomes, setNomes] = useState<Record<string, string>>(nomesIniciais);
   const [erros, setErros] = useState<ErrosDoCompromisso>({});
@@ -69,6 +71,8 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoj
     setErros((e) => ({ ...e, repeticao: undefined }));
     limparMensagens();
   };
+  const adicionarAluno = (id: string, nome: string) => { setNomes((n) => ({ ...n, [id]: nome })); mudar('alunoIds', adicionarParticipante(form.alunoIds, id)); };
+  const removerAluno = (id: string) => mudar('alunoIds', removerParticipante(form.alunoIds, id));
   const mudarLembretes = (lembretes: LinhaDeLembrete[]) => {
     mudar('lembretes', lembretes);
     setErrosDosLembretes({});
@@ -91,14 +95,14 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoj
   const previa = ativo ? pedidoDoFormulario(form, comObservacao).pedido : null;
   const conflito = previa ? conflitoNaLista(carregados, { id: c?.id, responsavelId: previa.responsavelId, ...intervaloDoPedido(previa) }) : null;
   const avisos = textoOcupados || conflito || falhouOcupados ? <View style={estilos.avisos} accessibilityLiveRegion="polite" aria-live="polite">
-    {conflito ? <Alerta tom="atencao" texto={`Atenção: este responsável já tem um compromisso nesse período (${textoDoIntervalo(conflito.hora, conflito.horaFim)}).`} /> : null}
+    {conflito ? <Alerta tom="atencao" texto={`Atenção: este responsável já tem um compromisso nesse período (${textoDoIntervalo(conflito.hora, conflito.horaFim)}). ${SALVAR_MESMO_ASSIM}`} /> : null}
     {textoOcupados ? <Alerta tom="atencao" texto={`Atenção: ${textoOcupados}`} /> : null}
     {falhouOcupados ? <Alerta tom="atencao" texto="Não deu para conferir se os alunos estão livres nesse horário." /> : null}
   </View> : null;
 
   /** Confere o formulário e devolve o pedido, ou `null` com os erros à vista (o completo abre se o erro está nas notificações). */
   const conferirPedido = (): CompromissoRequest | null => {
-    const r = pedidoDoFormulario(form, comObservacao, c ? c.versao : undefined);
+    const r = pedidoDoFormulario(form, comObservacao, c ? c.versao : undefined, c?.linkChamada ?? '');
     setErros(r.erros);
     setErrosDaRepeticao(r.errosDaRepeticao);
     setErrosDosLembretes(r.errosDosLembretes);
@@ -107,12 +111,18 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoj
     return r.pedido;
   };
 
+  // O conflito avisa e não bloqueia (22/12): com o aviso à vista, salvar já é a escolha. O que a tela não tinha como saber (outro
+  // dia, outra data da série) volta como 409 com as datas, e o próximo "Salvar mesmo assim" aceita.
+  const recusadoPorHorario = codigoApi(erro) === 'HORARIO_OCUPADO';
+
   /** Cria ou altera; devolve o salvo ou `null` (o formulário fica como está, com a mensagem). */
   const enviar = async (pedido: CompromissoRequest, escopo: EscopoDaSerie): Promise<Compromisso | null> => {
+    const aceitarConflito = recusadoPorHorario || (!!conflito && escopo === 'ESTA' && !pedido.repeticao);
     setSalvando(true);
     setErro(null);
     try {
-      return c ? await alterarCompromisso(c.id, pedido, escopo) : await criarCompromisso(pedido);
+      const corpo = aceitarConflito ? { ...pedido, aceitarConflito } : pedido;
+      return c ? await alterarCompromisso(c.id, corpo, escopo) : await criarCompromisso(corpo);
     } catch (e) {
       // 422 nos lembretes (`lembretesMinutos[i]` = a linha i enviada, a ordem da tela): a mensagem vai ao campo, uma vez (D2),
       // e o formulário completo abre para ela estar à vista. Outro motivo (ou outro campo junto) fica no rodapé.
@@ -133,19 +143,19 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, ativo, hoj
     }
   };
 
-  const texto = erro ? textoDoErroDaAgenda(erro, hoje) ?? textoDoErro(erro) : conferir ? 'Confira os campos destacados.' : null;
+  const texto = erro ? textoDoErroDaAgenda(erro, hoje, true) ?? textoDoErro(erro) : conferir ? 'Confira os campos destacados.' : null;
   const mensagem = texto ? <MensagemErro texto={texto} erro={erro ?? undefined} /> : null;
   const campos = (extra: { comRepeticao: boolean; travas: TravasDoEscopo; aoEnviar: () => void }) => (
     <CamposDoCompromisso form={form} erros={erros} errosDaRepeticao={errosDaRepeticao} mudar={mudar} mudarRepeticao={mudarRepeticao}
       errosDosLembretes={errosDosLembretes} mudarLembretes={mudarLembretes}
       nomes={nomes} responsaveis={responsaveis} nomeDoResponsavel={c?.responsavelNome ?? null} comObservacao={comObservacao}
       comRepeticao={extra.comRepeticao} hoje={hoje} avisos={avisos} travas={extra.travas} aoEnviar={extra.aoEnviar}
-      aoAdicionarAluno={(id, nome) => { setNomes((n) => ({ ...n, [id]: nome })); mudar('alunoIds', adicionarParticipante(form.alunoIds, id)); }}
-      aoRemoverAluno={(id) => mudar('alunoIds', removerParticipante(form.alunoIds, id))} />
+      aoAdicionarAluno={adicionarAluno} aoRemoverAluno={removerAluno} />
   );
 
   return {
-    form, comObservacao, salvando, mensagem, campos, mudar,
+    form, nomes, erros, avisos, comObservacao, salvando, mensagem, campos, mudar, adicionarAluno, removerAluno,
+    rotuloDoSalvar: recusadoPorHorario ? 'Salvar mesmo assim' : 'Salvar',
     recomecar, substituir, limparMensagens, conferirPedido, enviar, mostrarErro: setErro,
   };
 }

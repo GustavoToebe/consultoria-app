@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { CartaoAguaDoDia } from '../../aluno/CartaoAguaDoDia';
 import { DietaDoAluno } from '../../aluno/DietaDoAluno';
 import { SeletorPlano } from '../../aluno/SeletorPlano';
+import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { useDietaDoAluno } from '../../aluno/useDietaDoAluno';
 import { ErroApi } from '../../api/cliente';
 import { pesosAluno } from '../../api/rotas';
@@ -69,6 +70,7 @@ export default function DietaAluno() {
 /** A dieta do aluno com o PDF montado pelo pacote (marca e nome do aluno) e o peso dele, que só o servidor tem. */
 function Dieta({ versao, salva, aguaNoCartao, lado }: { versao: VersaoDetalhe<ConteudoDieta>; salva: boolean; aguaNoCartao: boolean; lado: (noApoio: boolean) => ReactNode }) {
   const { pacote } = useAluno();
+  const contato = useContatoDoPdf();
   const pdf = async (lista?: DadosPdfDieta['lista'], variacaoUid: string | null = null) => {
     if (!pacote) return;
     const marca = pacote.pacote.marca;
@@ -87,6 +89,7 @@ function Dieta({ versao, salva, aguaNoCartao, lado }: { versao: VersaoDetalhe<Co
         pesos,
         rodapePdf: null,
         emitidoEm: new Date(),
+        contato,
         lista,
       }),
     );

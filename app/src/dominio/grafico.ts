@@ -26,6 +26,53 @@ export function marcasDoEixo(min: number, max: number): number[] {
   return marcas;
 }
 
+/**
+ * Escala com pontas redondas e um passo de folga em cada lado (35 kg em todos os dias vira 30 a 40, não 34,5 a 35,5). O passo
+ * é o menor 1, 2 ou 5 × 10ⁿ que cobre metade da variação e 10% do maior valor, nunca menor que 1; o eixo não passa de zero
+ * para baixo.
+ */
+export function escalaRedonda(valores: readonly number[]): { min: number; max: number; passo: number } {
+  const menor = Math.min(...valores);
+  const maior = Math.max(...valores);
+  const bruto = Math.max((maior - menor) / 2, maior * 0.1, 1);
+  const potencia = 10 ** Math.floor(Math.log10(bruto));
+  const passo = [1, 2, 5, 10].map((m) => m * potencia).find((p) => p >= bruto - 1e-9) ?? bruto;
+  const piso = Math.floor(menor / passo) * passo;
+  const teto = Math.ceil(maior / passo) * passo;
+  return { min: Math.max(0, piso === menor ? piso - passo : piso), max: teto === maior ? teto + passo : teto, passo };
+}
+
+/** Uma marca a cada passo, do mínimo ao máximo (a `escalaRedonda`). */
+export const marcasDoPasso = (min: number, max: number, passo: number): number[] =>
+  Array.from({ length: Math.floor((max - min) / passo + 1e-9) + 1 }, (_, i) => Math.round((min + i * passo) * 100) / 100);
+
+/** Marcas de barras que começam no zero: pelo menos três, em passo de relógio (0, 30, 60, 90 min) ou redondo. */
+export function marcasDeMinutos(maior: number): number[] {
+  const passo = [5, 10, 15, 30, 60, 120].find((p) => Math.ceil(maior / p) <= 4) ?? Math.ceil(maior / 4 / 60) * 60;
+  const quantas = Math.max(2, Math.ceil(maior / passo));
+  return Array.from({ length: quantas + 1 }, (_, i) => i * passo);
+}
+
+/**
+ * Quais rótulos escritos em cima dos pontos cabem sem se tocar: o último e o primeiro têm preferência, depois da esquerda para a
+ * direita. `largura` é a do texto; o rótulo não sai de [`min`, `max`]. Com `y` (a base do texto) e `marcas` (a base de cada 🏆), o
+ * texto que encostaria numa marca também sai. Devolve o centro de cada um que cabe e `null` no resto.
+ */
+export function rotulosQueCabem(
+  pontos: readonly { x: number; largura: number; y?: number }[], min: number, max: number, vao = 6, marcas: readonly { x: number; y: number }[] = [], fonte = 11,
+): (number | null)[] {
+  const n = pontos.length;
+  const centros = pontos.map((p) => Math.max(min + p.largura / 2, Math.min(p.x, max - p.largura / 2)));
+  const cabe: (number | null)[] = pontos.map(() => null);
+  for (const i of [...new Set([n - 1, 0, ...pontos.keys()])]) {
+    if (i < 0) continue;
+    const livre = pontos.every((p, j) => cabe[j] === null || Math.abs(centros[i] - centros[j]) >= (p.largura + pontos[i].largura) / 2 + vao);
+    const tocaMarca = marcas.some((m) => Math.abs(m.x - centros[i]) < (pontos[i].largura + fonte * 1.4) / 2 + 2 && Math.abs(m.y - (pontos[i].y ?? -Infinity)) < fonte + 2);
+    if (livre && !tocaMarca) cabe[i] = centros[i];
+  }
+  return cabe;
+}
+
 /** Marcas do eixo de uma escala fixa: as duas pontas e as marcas redondas que não ficam coladas nelas. */
 export function marcasDaEscala(min: number, max: number): number[] {
   const folga = (max - min) * 0.2;

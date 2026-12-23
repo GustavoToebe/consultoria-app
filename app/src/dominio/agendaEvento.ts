@@ -1,10 +1,11 @@
 import type {
-  AgendaPessoal, AgendaPessoalRequest, AlvoDoEvento, CorDaAgenda, CruzamentoDeEvento, CruzamentoRequest, DiaDaSemana, EscopoDaSerie,
+  AgendaPessoal, AgendaPessoalRequest, AlvoDoEvento, ChaveDaCorDaAgenda, CorDaAgenda, CruzamentoDeEvento, CruzamentoRequest, DiaDaSemana, EscopoDaSerie,
   EventoDetalhe, EventoRequest, OcorrenciaDeEvento, RepeticaoDeEvento, TipoDeRepeticaoDeEvento,
 } from '../api/agendaTipos';
 import { CHAVES_DA_AGENDA } from '../tema/tokens';
 import { conferirLembretes, LEMBRETES_PADRAO, type LinhaDeLembrete, linhasDosMinutos } from './antecedenciaDoLembrete';
 import { DIAS_DA_SEMANA, DIAS_NO_TEXTO, diaDaSemanaDaData, horaValida, juntarComE } from './agendaPresencial';
+import { ehHex, hexDaTag, primeiraCorLivreDe } from './corDaTag';
 import { dataSemAnoCorrente } from './datasRelativas';
 import { dataNaFaixa, mensagemDaFaixa } from './datasValidas';
 import { dataDaTela, dataParaTela, diaDaSemanaIso, somarDias } from './formatos';
@@ -39,12 +40,22 @@ export const PRIVACIDADE_DO_EVENTO = 'Só você vê. Evite nome de aluno e dado 
 
 /** A agenda que o app cria quando a pessoa ainda não tem nenhuma. */
 export const NOME_DA_AGENDA_PADRAO = 'Pessoal';
-export const COR_DA_AGENDA_PADRAO: CorDaAgenda = 'AZUL';
+export const COR_DA_AGENDA_PADRAO: ChaveDaCorDaAgenda = 'AZUL';
 
 /** O nome de cada cor da paleta, para a cor nunca ser só cor (o leitor de tela e quem não distingue o tom leem o nome). */
-export const ROTULOS_DAS_CORES_DA_AGENDA: Record<CorDaAgenda, string> = {
+export const ROTULOS_DAS_CORES_DA_AGENDA: Record<ChaveDaCorDaAgenda, string> = {
   AZUL: 'Azul', INDIGO: 'Índigo', VIOLETA: 'Violeta', MAGENTA: 'Magenta', TURQUESA: 'Turquesa', ARDOSIA: 'Ardósia', TERRA: 'Terra', OLIVA: 'Oliva',
 };
+
+/** As prontas do seletor de cor, na ordem da paleta. */
+export const CORES_PRONTAS_DA_AGENDA = CHAVES_DA_AGENDA.map((valor) => ({ valor, rotulo: ROTULOS_DAS_CORES_DA_AGENDA[valor] }));
+
+/** "Azul" ou "Personalizada #12AB34". */
+export const nomeDaCorDaAgenda = (cor: CorDaAgenda): string => (ehHex(cor) ? `Personalizada ${hexDaTag(cor)}` : ROTULOS_DAS_CORES_DA_AGENDA[cor]);
+
+/** Cor de uma agenda nova: a primeira pronta que nenhuma outra agenda usa (nem as fixas do painel); todas em uso, a menos usada. */
+export const corInicialDaAgenda = (agendas: readonly { cor: CorDaAgenda }[]): ChaveDaCorDaAgenda =>
+  primeiraCorLivreDe(CHAVES_DA_AGENDA, agendas.map((a) => a.cor));
 
 // ---- Repetição ----
 
@@ -171,10 +182,10 @@ export function escoposDoEvento(serie: boolean, restricoes: RestricoesDoEscopoDo
 /** Os escopos de excluir: todos numa série; só `ESTA` no avulso. */
 export const escoposParaExcluirEvento = (serie: boolean): EscopoDaSerie[] => (serie ? ['ESTA', 'SEGUINTES', 'TODAS'] : ['ESTA']);
 
-/** O que cada escopo alcança, para a pergunta "só este, os seguintes ou todos". `data` é a da ocorrência aberta. */
+/** O que cada escopo alcança, para a pergunta "só este, este e os próximos ou todos". `data` é a da ocorrência aberta. */
 export function explicacaoDoEscopoDoEvento(escopo: EscopoDaSerie, data: string, hoje: string): string {
   if (escopo === 'ESTA') return `Só o evento de ${dataSemAnoCorrente(data, hoje)}. A repetição da série não muda por aqui.`;
-  if (escopo === 'SEGUINTES') return `O de ${dataSemAnoCorrente(data, hoje)} e todos os seguintes. Os anteriores não mudam.`;
+  if (escopo === 'SEGUINTES') return `O de ${dataSemAnoCorrente(data, hoje)} e todos os próximos. Os anteriores não mudam.`;
   return 'Todos os eventos da série, inclusive os que já passaram.';
 }
 
@@ -182,7 +193,7 @@ export function explicacaoDoEscopoDoEvento(escopo: EscopoDaSerie, data: string, 
 export function textoDeExcluirEvento(escopo: EscopoDaSerie, serie: boolean): string {
   if (!serie) return 'Excluir este evento? Não dá para desfazer.';
   if (escopo === 'ESTA') return 'Excluir só este evento? Os outros da série continuam.';
-  if (escopo === 'SEGUINTES') return 'Excluir este evento e os seguintes? Os anteriores continuam.';
+  if (escopo === 'SEGUINTES') return 'Excluir este evento e os próximos? Os anteriores continuam.';
   return 'Excluir a série inteira? Não dá para desfazer.';
 }
 
@@ -303,7 +314,7 @@ export function pedidoDoEvento(f: FormularioDoEvento, opcoes: OpcoesDoPedidoDoEv
   let data = dataDoFormulario || null;
   if (serie?.escopo === 'SEGUINTES') {
     data = serie.ocorrencia;
-    if (!data) erros.data = 'Abra o evento pela agenda para alterar este e os seguintes.';
+    if (!data) erros.data = 'Abra o evento pela agenda para alterar este e os próximos.';
   } else if (serie?.escopo === 'TODAS') data = serie.primeiroDia;
   const semRepeticao = serie?.escopo === 'ESTA';
   const rep = semRepeticao ? { erros: {} as ErrosDaRepeticaoDoEvento, repeticao: null } : repeticaoDoEvento(f.repeticao, data);
@@ -377,25 +388,32 @@ interface ApiDeAgendas {
 }
 
 /**
- * Quem ainda não tem agenda ganha a "Pessoal" (azul) ao salvar o primeiro evento: a API não cria sozinha. Se a criação
- * responde 409 `AGENDA_NOME_EM_USO` (outra aba criou), usa a que já existe; qualquer outro erro sobe.
+ * Quem ainda não tem agenda ganha a "Pessoal" (azul) ao salvar o primeiro evento: a API não cria sozinha. Relê a lista antes
+ * (nome repetido só avisa, 22/12): se outra aba já criou uma agenda, usa essa; qualquer erro sobe.
  */
 export async function garantirAgendaPadrao(api: ApiDeAgendas): Promise<AgendaPessoal> {
-  try {
-    return await api.criar({ nome: NOME_DA_AGENDA_PADRAO, cor: COR_DA_AGENDA_PADRAO });
-  } catch (erro) {
-    if ((erro as { codigo?: unknown } | null)?.codigo !== 'AGENDA_NOME_EM_USO') throw erro;
-    const existente = (await api.listar()).find((a) => chaveDoNome(a.nome) === chaveDoNome(NOME_DA_AGENDA_PADRAO));
-    if (!existente) throw erro;
-    return existente;
-  }
+  return agendaDoFormulario(await api.listar()) ?? api.criar({ nome: NOME_DA_AGENDA_PADRAO, cor: COR_DA_AGENDA_PADRAO });
 }
+
+/** Outra agenda com o mesmo nome (sem diferenciar maiúsculas): o formulário só avisa, não bloqueia (22/12). */
+export function avisoDeNomeRepetido(nome: string, existentes: readonly AgendaPessoal[], idEditada?: string): string | null {
+  const chave = chaveDoNome(nome);
+  return chave && existentes.some((a) => a.id !== idEditada && chaveDoNome(a.nome) === chave)
+    ? NOME_REPETIDO : null;
+}
+
+/** O contador do nome só aparece quando faltam poucos caracteres (32 de 40). */
+export const contadorDoNomeDaAgenda = (nome: string): string | undefined =>
+  (nome.length >= LIMITES_DA_AGENDA.nome * 0.8 ? `${nome.length}/${LIMITES_DA_AGENDA.nome}` : undefined);
+
+const NOME_REPETIDO = 'Você já tem uma agenda com esse nome.';
+const COR_INVALIDA = 'Escolha uma cor da lista ou use um código como #2B6CD0.';
 
 export interface ErrosDaAgenda { nome?: string; cor?: string; geral?: string }
 
 /**
- * Confere nome e cor da agenda pessoal (nome de 1 a 40 caracteres, único ignorando maiúsculas, uma das 8 cores, no máximo
- * 20 agendas) e monta o pedido. `id` e `versao` presentes = renomear ou recolorir; ausentes = criar.
+ * Confere nome e cor da agenda pessoal (nome de 1 a 40 caracteres, uma das 8 cores ou `#RRGGBB`, no máximo 20 agendas; nome
+ * repetido só avisa, `avisoDeNomeRepetido`) e monta o pedido. `id` e `versao` presentes = renomear ou recolorir; ausentes = criar.
  */
 export function pedidoDaAgenda(nome: string, cor: string, existentes: readonly AgendaPessoal[], editando?: { id: string; versao: number }):
   { erros: ErrosDaAgenda; pedido: AgendaPessoalRequest | null } {
@@ -403,13 +421,14 @@ export function pedidoDaAgenda(nome: string, cor: string, existentes: readonly A
   const limpo = nome.trim();
   if (!limpo) erros.nome = 'Informe o nome da agenda.';
   else if (limpo.length > LIMITES_DA_AGENDA.nome) erros.nome = `Use até ${LIMITES_DA_AGENDA.nome} caracteres.`;
-  else if (existentes.some((a) => a.id !== editando?.id && chaveDoNome(a.nome) === chaveDoNome(limpo))) erros.nome = 'Você já tem uma agenda com esse nome.';
-  if (!(CHAVES_DA_AGENDA as readonly string[]).includes(cor)) erros.cor = 'Escolha uma das cores da lista.';
+  const daPaleta = CHAVES_DA_AGENDA.find((c) => c === cor);
+  const corValida = daPaleta ?? (ehHex(cor) ? hexDaTag(cor) : null);
+  if (!corValida) erros.cor = COR_INVALIDA;
   if (!editando && existentes.length >= LIMITES_DA_AGENDA.agendas) {
     erros.geral = `Você já tem ${LIMITES_DA_AGENDA.agendas} agendas. Apague uma para criar outra.`;
   }
-  if (Object.keys(erros).length) return { erros, pedido: null };
-  return { erros, pedido: { nome: limpo, cor: cor as CorDaAgenda, ...(editando ? { versao: editando.versao } : {}) } };
+  if (Object.keys(erros).length || !corValida) return { erros, pedido: null };
+  return { erros, pedido: { nome: limpo, cor: corValida, ...(editando ? { versao: editando.versao } : {}) } };
 }
 
 /** Dá para criar mais uma agenda? */
@@ -432,16 +451,15 @@ export function textoDoErroDoCalendario(erro: unknown, contexto: 'agenda' | 'eve
   const codigo = (erro as { codigo?: unknown } | null)?.codigo;
   switch (codigo) {
     case 'LIMITE_DE_AGENDAS': return `Você já tem ${LIMITES_DA_AGENDA.agendas} agendas. Apague uma para criar outra.`;
-    case 'AGENDA_NOME_EM_USO': return 'Você já tem uma agenda com esse nome.';
     case 'AGENDA_INVALIDA': return `O nome da agenda precisa ter de 1 a ${LIMITES_DA_AGENDA.nome} caracteres.`;
-    case 'COR_INVALIDA': return 'Escolha uma das cores da lista.';
+    case 'COR_INVALIDA': return COR_INVALIDA;
     case 'LIMITE_DE_EVENTOS': return `Você já tem ${LIMITES_DO_EVENTO.eventos} eventos. Exclua algum para criar outro.`;
     case 'REPETICAO_INVALIDA': return 'Confira a repetição do evento.';
     case 'EVENTO_INVALIDO': return 'Confira o título, a hora e a duração do evento.';
     case 'EVENTO_SEM_SERIE': return 'Este evento não se repete mais. Feche e abra de novo para ver a versão atual.';
-    case 'OCORRENCIA_OBRIGATORIA': return 'Abra o evento pela agenda para alterar só este ou os seguintes.';
+    case 'OCORRENCIA_OBRIGATORIA': return 'Abra o evento pela agenda para alterar só este ou os próximos.';
     case 'DATA_SO_NESTA_OCORRENCIA': return 'A data só muda em "Só este".';
-    case 'LEMBRETES_SO_NA_SERIE': return 'As notificações valem para a série inteira: escolha "Este e os seguintes" ou "Todos".';
+    case 'LEMBRETES_SO_NA_SERIE': return 'As notificações valem para a série inteira: escolha "Este e os próximos" ou "Todos".';
     case 'AGENDA_SO_NA_SERIE_TODA': return 'A agenda só muda para a série toda.';
     case 'PERIODO_INVALIDO': return 'O período escolhido é inválido. Volte e tente de novo.';
     case 'FILTRO_INVALIDO': return 'O filtro escolhido é inválido. Tente de novo.';

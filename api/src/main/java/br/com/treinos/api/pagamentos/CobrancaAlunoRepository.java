@@ -264,6 +264,11 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
 
     List<CobrancaAluno> findByAlunoId(UUID alunoId);
 
+    /** As da situação com vencimento no período; com responsável, só as dos alunos dele. */
+    @Query("select c from CobrancaAluno c join Aluno a on a.id = c.alunoId where c.situacao = :situacao "
+            + "and c.vencimento between :de and :ate and (:responsavelId is null or a.responsavelId = :responsavelId)")
+    List<CobrancaAluno> doPeriodo(CobrancaAluno.Situacao situacao, LocalDate de, LocalDate ate, UUID responsavelId);
+
     List<CobrancaAluno> findByAlunoIdAndSituacaoOrderByVencimentoAscIdAsc(UUID alunoId, CobrancaAluno.Situacao situacao);
 
     /** As 24 mais recentes (a avulsa, sem competência, entra pelo vencimento). */

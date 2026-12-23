@@ -230,18 +230,21 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     await page.goto('/treinador/financeiro');
     await expect(page.getByText('Renovações próximas')).toBeVisible();
 
-    const ordem = ['linha-mensal-0', 'linha-mensal-1', 'linha-previsoes-0', 'linha-previsoes-1', 'linha-previsoes-2', 'linha-quebras-0', 'linha-quebras-1'];
-    const caixas = [];
-    for (const id of ordem) caixas.push(await caixa(page, id));
-    for (let i = 1; i < caixas.length; i++) {
-      expect(caixas[i].y).toBeGreaterThan(caixas[i - 1].y);
-      expect(Math.abs(caixas[i].x - caixas[0].x)).toBeLessThan(1);
-      expect(caixas[i].x + caixas[i].width).toBeLessThanOrEqual(390);
-    }
-    // O resultado do mês fica entre os resumos e as quebras.
-    const resultado = await page.getByText('Resultado do mês (entradas − saídas registradas)').boundingBox();
-    expect(resultado!.y).toBeGreaterThan(caixas[4].y);
-    expect(resultado!.y).toBeLessThan(caixas[5].y);
+    // O gráfico se desenha depois de medir a própria largura: os blocos são lidos um a um, então esperam a tela assentar.
+    await expect(async () => {
+      const ordem = ['linha-mensal-0', 'linha-mensal-1', 'linha-previsoes-0', 'linha-previsoes-1', 'linha-previsoes-2', 'linha-quebras-0', 'linha-quebras-1'];
+      const caixas = [];
+      for (const id of ordem) caixas.push(await caixa(page, id));
+      for (let i = 1; i < caixas.length; i++) {
+        expect(caixas[i].y).toBeGreaterThan(caixas[i - 1].y);
+        expect(Math.abs(caixas[i].x - caixas[0].x)).toBeLessThan(1);
+        expect(caixas[i].x + caixas[i].width).toBeLessThanOrEqual(390);
+      }
+      // O resultado do mês fica entre os resumos e as quebras.
+      const resultado = await page.getByText('Resultado do mês (entradas − saídas registradas)').boundingBox();
+      expect(resultado!.y).toBeGreaterThan(caixas[4].y);
+      expect(resultado!.y).toBeLessThan(caixas[5].y);
+    }).toPass({ timeout: 10_000 });
     expect(await semRolagemHorizontal(page)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`visao-geral-390-${tema.toLowerCase()}-topo.png`) });
 
@@ -289,17 +292,20 @@ test('visão geral em 1280: largura medida decide; três resumos que não cabem 
   const linha = await caixa(page, 'linha-previsoes');
   testInfo.annotations.push({ type: 'largura do conteúdo em 1280', description: String(Math.round(linha.width)) });
   // Seja qual for o arranjo, cada bloco ou ocupa a linha inteira ou divide com os outros por igual: nenhum buraco.
-  for (const nome of ['mensal', 'previsoes', 'quebras']) {
-    const l = await caixa(page, `linha-${nome}`);
-    const n = await page.locator(`[data-testid^="linha-${nome}-"]`).count();
-    const cs = [];
-    for (let i = 0; i < n; i++) cs.push(await caixa(page, `linha-${nome}-${i}`));
-    const mesmaLinha = new Set(cs.map((c) => Math.round(c.y))).size === 1;
-    for (const c of cs) {
-      if (mesmaLinha) expect(Math.abs(c.width - cs[0].width)).toBeLessThan(1);
-      else expect(Math.abs(c.width - l.width)).toBeLessThan(1);
+  // Repetido até assentar: os cartões entram em movimento e a linha se rearranja depois de medir a largura.
+  await expect(async () => {
+    for (const nome of ['mensal', 'previsoes', 'quebras']) {
+      const l = await caixa(page, `linha-${nome}`);
+      const n = await page.locator(`[data-testid^="linha-${nome}-"]`).count();
+      const cs = [];
+      for (let i = 0; i < n; i++) cs.push(await caixa(page, `linha-${nome}-${i}`));
+      const mesmaLinha = new Set(cs.map((c) => Math.round(c.y))).size === 1;
+      for (const c of cs) {
+        if (mesmaLinha) expect(Math.abs(c.width - cs[0].width)).toBeLessThan(1);
+        else expect(Math.abs(c.width - l.width)).toBeLessThan(1);
+      }
     }
-  }
+  }).toPass({ timeout: 10_000 });
   await page.screenshot({ path: testInfo.outputPath('visao-geral-1280-topo.png') });
   await page.getByTestId('linha-previsoes').scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('visao-geral-1280-meio.png') });

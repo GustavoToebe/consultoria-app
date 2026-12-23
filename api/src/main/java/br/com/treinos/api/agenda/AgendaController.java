@@ -10,8 +10,10 @@ import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
@@ -44,7 +47,7 @@ public class AgendaController {
 
     /**
      * {@code de}/{@code ate}: dias de Brasília (até 62); {@code situacao} pode repetir (compromissos em que algum aluno está
-     * nela); {@code responsavel}: um membro.
+     * nela); {@code responsavel}: um membro; {@code busca}: nome de aluno ou local (com ela, até 366 dias).
      */
     @PreAuthorize("hasAuthority('PERM_AGENDA_LER')")
     @GetMapping
@@ -52,9 +55,10 @@ public class AgendaController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
             @RequestParam(required = false) UUID responsavel,
-            @RequestParam(required = false) List<String> situacao) {
+            @RequestParam(required = false) List<String> situacao,
+            @RequestParam(required = false) String busca) {
         // Trava "só os próprios alunos": só a agenda de quem pede (o compromisso aberto pelo id é conferido em TravaDosAlunosProprios).
-        return agenda.listar(de, ate, AlunosDoEscopo.responsavelDoFiltro(responsavel), situacao);
+        return agenda.listar(de, ate, AlunosDoEscopo.responsavelDoFiltro(responsavel), situacao, busca);
     }
 
     /**
@@ -103,6 +107,18 @@ public class AgendaController {
                                        @RequestParam(defaultValue = "ESTA") EscopoDaSerie escopo) {
         alunosDoEscopo.exigirTodos(request.alunoIds());
         return agenda.alterar(id, request, escopo);
+    }
+
+    /**
+     * Exclui o compromisso já cancelado, com o {@code escopo} da série. 409 {@code COMPROMISSO_NAO_CANCELADO},
+     * {@code COMPROMISSO_COM_PRESENCA}, {@code AVISO_DE_CANCELAMENTO_NAO_VISTO} ou {@code NADA_A_EXCLUIR}.
+     */
+    @PreAuthorize("hasAuthority('PERM_AGENDA_ALTERAR')")
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable UUID id, @RequestParam Long versao,
+                        @RequestParam(defaultValue = "ESTA") EscopoDaSerie escopo) {
+        agenda.excluir(id, versao, escopo);
     }
 
     /** Cancelar o compromisso inteiro ou reabri-lo ({@code {cancelado, versao}}), com o {@code escopo} da série. */

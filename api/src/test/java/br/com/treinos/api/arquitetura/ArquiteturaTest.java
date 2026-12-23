@@ -56,7 +56,7 @@ class ArquiteturaTest {
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como no {@code ExecucaoUpsert});
      * {@code SessaoConcluidaUpsert} (sessão do treino concluída pelo aluno, "Concluir treino": idempotente pelo id do aparelho e pela
      * chave natural, {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na mobilidade; guarda o
-     * comentário e o nome do treino do aluno, dado sensível, que a anonimização apaga; também conta, só leitura, as linhas OK de
+     * comentário e o nome do treino do aluno, dado sensível, que a anonimização apaga; também conta e escolhe a miniatura, só leitura, nas linhas OK de
      * {@code sessao_midia} (V122) com consultoria e aluno explícitos);
      * {@code NotaDeExercicioUpsert} (V122, nota do aluno num exercício do treino: idempotente pelo id do aparelho e pela chave natural
      * (aluno, versão, exercício, dia), {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na sessão
@@ -171,6 +171,8 @@ class ArquiteturaTest {
             // V140: avisos do reengajamento automático (reserva com "on conflict do nothing" na chave do sumiço, liberação e a
             // leitura em lote do painel); consultoria_id explícito em tudo, a linha só guarda ids e datas
             "br.com.treinos.api.reengajamento.AvisosDeReengajamento",
+            // V222: inserções idempotentes das Automações ("on conflict do nothing") e a limpeza da anonimização; consultoria_id explícito
+            "br.com.treinos.api.automacoes.AutomacoesRepositorio",
             "br.com.treinos.api.whatsapp.WhatsAppRepositorio",
             "br.com.treinos.api.whatsapp.VerificacaoDasConexoes");
 
@@ -286,7 +288,7 @@ class ArquiteturaTest {
                                 // "Meus dados" (cadastro, telefone, endereço, sexo e CPF vazio) e ciclo da própria aluna (hasRole ALUNO, sempre a da sessão).
                                 // A leitura do treinador declara PERM_ALUNO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "MeusDadosDoAlunoController", "CicloAlunoController",
-                                // Próximos compromissos da agenda presencial do próprio aluno (hasRole ALUNO, sempre o da sessão, só leitura).
+                                // Próximos compromissos da agenda presencial do próprio aluno e o "Vou"/"Não posso" dele (hasRole ALUNO, sempre o da sessão).
                                 "AlunoCompromissosController",
                                 // Avisos de compromisso do próprio aluno (hasRole ALUNO, sempre o da sessão): os não vistos e marcar como visto.
                                 "AlunoAvisosDeCompromissoController",
@@ -304,6 +306,8 @@ class ArquiteturaTest {
                                 "ContratoAlunoController",
                                 // Pesquisa de satisfação do próprio aluno: convite pendente, "Agora não" e resposta (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_SATISFACAO_LER/ALTERAR.
                                 "SatisfacaoAlunoController",
+                                // Mensagens das Automações do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe está no AutomacoesController.
+                                "AlunoAutomacoesController",
                                 // Novidades do painel: estado da própria conta da equipe (hasRole TREINADOR, sempre o usuário da sessão);
                                 // sem permissão granular, o app filtra as novidades por permissão.
                                 "NovidadesController",

@@ -55,6 +55,9 @@ class PushDesligadoIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo("PUSH_INDISPONIVEL");
         assertThat(api.get("/eu", login, 200).get("pushHabilitado").asBoolean()).isFalse();
         assertThat(api.get("/eu", treinador, 200).get("pushHabilitado").asBoolean()).isFalse();
+        // Lembrete diário: ler vale sempre; gravar pede o push ligado.
+        api.get("/aluno/preferencias-de-push", login, 200);
+        api.put("/aluno/preferencias-de-push", login, Map.of("lembreteDiario", true), 503);
 
         // Mesmo com um token já gravado (de quando a chave esteve ligada), mudar compromisso não enfileira.
         jdbc.update("insert into push_token (id, consultoria_id, usuario_id, token, plataforma) "

@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
 /**
@@ -34,7 +35,10 @@ public final class AgendaCalendarioDtos {
     public static final Set<String> CORES = Set.of("AZUL", "INDIGO", "VIOLETA", "MAGENTA", "TURQUESA", "ARDOSIA", "TERRA",
             "OLIVA");
 
-    /** Criar ({@code versao} ignorada) ou renomear/recolorir ({@code versao} obrigatória). {@code cor} é uma de {@link #CORES}. */
+    /** Cor livre (22/12), depois de passar para maiúsculas. */
+    static final Pattern COR_PERSONALIZADA = Pattern.compile("#[0-9A-F]{6}");
+
+    /** Criar ({@code versao} ignorada) ou renomear/recolorir ({@code versao} obrigatória). {@code cor} é uma de {@link #CORES} ou {@code #RRGGBB}. */
     public record AgendaRequest(@NotBlank @Size(max = NOME_DA_AGENDA_MAXIMO) String nome, @NotBlank String cor,
                                 Long versao) {
         @Override

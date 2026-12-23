@@ -138,6 +138,12 @@ describe('frase do ciclo no guia', () => {
     expect(sem.endsWith('Aplicar pede a permissão de alterar o aluno.')).toBe(true);
   });
 
+  it('o guia do aluno fala do lembrete diário, e a tela tira a frase com o ciclo desligado', () => {
+    const avisos = GUIAS.aluno.secoes.flatMap((s) => s.itens).find((i) => i.titulo === 'Avisos no celular');
+    expect(avisos?.texto).toContain('Lembrete diário de registro');
+    expect(textoDoItem(avisos?.texto ?? '', false)).not.toMatch(/ciclo|registr/i);
+  });
+
   it('texto sem a frase não muda', () => {
     expect(textoDoItem('Outro texto.', false)).toBe('Outro texto.');
   });
@@ -146,8 +152,8 @@ describe('frase do ciclo no guia', () => {
 describe('seções do retorno imediato', () => {
   it('só aparecem com a chave ligada, nos dois guias', () => {
     for (const guia of [GUIAS.treinador, GUIAS.aluno]) {
-      const ligada = secoesDoGuia(guia, true, true, true, true, true).map((s) => s.titulo);
-      const desligada = secoesDoGuia(guia, false, true, true, true, true).map((s) => s.titulo);
+      const ligada = secoesDoGuia(guia, true, true, true, true, true, true).map((s) => s.titulo);
+      const desligada = secoesDoGuia(guia, false, true, true, true, true, true).map((s) => s.titulo);
       const doRetorno = guia.secoes.filter((s) => s.soComRetorno).map((s) => s.titulo);
       expect(doRetorno).toHaveLength(1);
       expect(ligada).toEqual(guia.secoes.map((s) => s.titulo));
@@ -167,11 +173,20 @@ describe('seção da página pública da vitrine', () => {
   });
 });
 
+describe('seção da vitrine de consultorias', () => {
+  it('só aparece com a chave ligada, e só no guia do treinador', () => {
+    const titulos = (ligada?: boolean) => secoesDoGuia(GUIAS.treinador, true, true, true, true, true, ligada).map((s) => s.titulo);
+    expect(titulos(true)).toContain('Vitrine de consultorias');
+    expect(titulos()).not.toContain('Vitrine de consultorias');
+    expect(GUIAS.aluno.secoes.some((s) => s.soComMarketplace)).toBe(false);
+  });
+});
+
 describe('seções da vitrine', () => {
   it('só aparecem com a chave ligada, nos dois guias', () => {
     for (const guia of [GUIAS.treinador, GUIAS.aluno]) {
-      const ligada = secoesDoGuia(guia, true, true, true, true, true).map((s) => s.titulo);
-      const desligada = secoesDoGuia(guia, true, false, true, true, true).map((s) => s.titulo);
+      const ligada = secoesDoGuia(guia, true, true, true, true, true, true).map((s) => s.titulo);
+      const desligada = secoesDoGuia(guia, true, false, true, true, true, true).map((s) => s.titulo);
       const daVitrine = guia.secoes.filter((s) => s.soComVitrine).map((s) => s.titulo);
       expect(daVitrine).toHaveLength(1);
       expect(ligada).toEqual(guia.secoes.map((s) => s.titulo));
@@ -193,8 +208,8 @@ describe('seção do assistente de IA', () => {
 describe('seções dos contratos', () => {
   it('só aparecem com a chave ligada, uma em cada guia', () => {
     for (const guia of [GUIAS.treinador, GUIAS.aluno]) {
-      const ligada = secoesDoGuia(guia, true, true, true, true, true).map((s) => s.titulo);
-      const desligada = secoesDoGuia(guia, true, true, true, false, true).map((s) => s.titulo);
+      const ligada = secoesDoGuia(guia, true, true, true, true, true, true).map((s) => s.titulo);
+      const desligada = secoesDoGuia(guia, true, true, true, false, true, true).map((s) => s.titulo);
       const dosContratos = guia.secoes.filter((s) => s.soComContratos).map((s) => s.titulo);
       expect(dosContratos).toHaveLength(1);
       expect(ligada).toEqual(guia.secoes.map((s) => s.titulo));

@@ -2,7 +2,7 @@ import { Pipette } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { hexDaTag, mesmaCor } from '../dominio/corDaTag';
+import { type Hex, hexDaTag, mesmaCor } from '../dominio/corDaTag';
 import type { Retangulo } from '../dominio/selosDaLinhaDeAluno';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
@@ -21,13 +21,13 @@ export const comTitulo = (dica: string) => (el: View | null) => {
 
 interface Props {
   /**
-   * `pilula`: o botão "Personalizada" ao lado das bolinhas da tag (fora do grupo de rádio dela). `cartao` (09/12): uma
-   * `OpcaoCartao` (um `radio` do grupo de quem usa), com o hex embaixo do nome quando escolhida: a última das cores de ação de
-   * Aparência e preferências e, na Marca (11/12), a opção na largura toda embaixo das doze cores prontas.
+   * `pilula`: o botão "Personalizada" embaixo das bolinhas do `ui/SeletorDeCor` (fora do grupo de rádio dele). `cartao` (09/12): uma
+   * `OpcaoCartao` (um `radio` do grupo de quem usa), com o hex embaixo do nome quando escolhida: na Marca (11/12), a opção na
+   * largura toda embaixo das doze cores prontas.
    */
   forma: 'pilula' | 'cartao';
-  /** Só no `cartao`: a disposição do `OpcaoCartao` (a amostra em cima do nome na linha das cinco cores de ação). */
-  disposicao?: 'linha' | 'coluna';
+  /** Só na `pilula`: a altura do alvo de toque (o desenho continua com 32). */
+  alvo?: number;
   /** A cor atual: o seletor abre nela. */
   cor: string;
   /** A cor atual é personalizada (nenhuma das prontas): o botão mostra a cor e o ✓. */
@@ -41,11 +41,11 @@ interface Props {
   /** Na pílula e no cartão com a cor escolhida: o desenho dela (a bolinha como o chip da tag ou a opção a pintam). */
   amostraDaCor?: ReactNode;
   /** Cada mudança no seletor aberto (a prévia ao vivo de quem usa); `null` ao fechar. */
-  aoPrever?: (hex: string | null) => void;
+  aoPrever?: (hex: Hex | null) => void;
   /** "Usar esta cor" com uma cor diferente da atual. */
-  aoEscolher: (hex: string) => void;
+  aoEscolher: (hex: Hex) => void;
   /** O bloco "Prévia" dentro do seletor, na cor em edição (`largura`: a útil da caixa). */
-  previa: (hex: string, largura: number) => ReactNode;
+  previa: (hex: Hex, largura: number) => ReactNode;
 }
 
 /**
@@ -54,7 +54,7 @@ interface Props {
  * cor personalizada, mostra a cor com o ✓; tocar de novo reabre o seletor nela. Enquanto o seletor está aberto, `aoPrever`
  * recebe a cor em edição (e `null` ao fechar); só "Usar esta cor" chama `aoEscolher` (uma vez). Ao fechar, o foco volta ao botão.
  */
-export function BotaoCorPersonalizada({ forma, disposicao, cor, escolhida, area, parado = false, desabilitado, amostraDaCor, aoPrever, aoEscolher, previa }: Props) {
+export function BotaoCorPersonalizada({ forma, alvo = PILULA, cor, escolhida, area, parado = false, desabilitado, amostraDaCor, aoPrever, aoEscolher, previa }: Props) {
   const { cores } = useTema();
   const botao = useRef<View>(null);
   // O botão e a linha inteira, medidos na janela: o seletor abre fora dos dois.
@@ -98,22 +98,25 @@ export function BotaoCorPersonalizada({ forma, disposicao, cor, escolhida, area,
     <>
       {forma === 'cartao' ? (
         <OpcaoCartao ref={guardar} abreDialogo={{ aberto: !!aberto }}
-          // Em coluna a célula pode ter ~60 px úteis: o hífen opcional deixa "Persona-lizada" quebrar em duas linhas sem cortar.
-          titulo={disposicao === 'coluna' ? 'Persona\u00ADlizada' : 'Personalizada'} descricao={escolhida ? hex : 'Qualquer cor'}
-          selecionada={escolhida} aoEscolher={abrir} disposicao={disposicao}
+          titulo="Personalizada" descricao={escolhida ? hex : 'Qualquer cor'}
+          selecionada={escolhida} aoEscolher={abrir}
           amostra={escolhida && amostraDaCor ? amostraDaCor : <View aria-hidden><Pipette size={20} color={cores.texto} strokeWidth={2} /></View>} />
       ) : (
         <Pressable ref={guardar} {...comum} accessibilityRole="button" accessibilityState={{ expanded: !!aberto, disabled: parado }}
-          style={(estado) => [estilos.pilula, {
-            borderColor: escolhida ? cores.texto : cores.bordaCampo,
-            borderWidth: escolhida ? 2 : 1,
-            backgroundColor: sobre(estado) && !parado ? cores.sobre : 'transparent',
-            opacity: parado ? 0.5 : 1,
-          }]}>
-          {escolhida && amostraDaCor ? amostraDaCor : (
-            <View aria-hidden style={estilos.icone}><Pipette size={16} color={cores.texto} strokeWidth={2} /></View>
+          style={[estilos.alvo, { height: alvo }]}>
+          {(estado) => (
+            <View style={[estilos.pilula, {
+              borderColor: escolhida ? cores.texto : cores.bordaCampo,
+              borderWidth: escolhida ? 2 : 1,
+              backgroundColor: sobre(estado) && !parado ? cores.sobre : 'transparent',
+              opacity: parado ? 0.5 : 1,
+            }]}>
+              {escolhida && amostraDaCor ? amostraDaCor : (
+                <View aria-hidden style={estilos.icone}><Pipette size={16} color={cores.texto} strokeWidth={2} /></View>
+              )}
+              <Texto style={[estilos.textoDaPilula, { color: cores.texto }]}>Personalizada</Texto>
+            </View>
           )}
-          <Texto style={[estilos.textoDaPilula, { color: cores.texto }]}>Personalizada</Texto>
         </Pressable>
       )}
       {aberto ? (
@@ -126,6 +129,7 @@ export function BotaoCorPersonalizada({ forma, disposicao, cor, escolhida, area,
 }
 
 const estilos = StyleSheet.create({
+  alvo: { justifyContent: 'center', borderRadius: PILULA / 2 },
   pilula: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), height: PILULA, borderRadius: PILULA / 2, paddingLeft: 3, paddingRight: espaco(1.5) },
   icone: { width: ICONE, height: ICONE, alignItems: 'center', justifyContent: 'center' },
   textoDaPilula: { fontFamily: fontes.medio, fontSize: 13, lineHeight: 18 },

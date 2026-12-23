@@ -12,6 +12,7 @@ import { TelaDoAluno } from '../../aluno/TelaDoAluno';
 import { linhaDaSemana } from '../../aluno/treino/arranjoDoTreino';
 import { DivisaoDaSemana } from '../../aluno/treino/DivisaoDaSemana';
 import { OrientacoesAbertas } from '../../aluno/treino/OrientacoesAbertas';
+import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { caminhoDaConclusao, caminhoDaSessao, useSessaoDoDia } from '../../aluno/useSessaoDoDia';
 import { useComecarTreino } from '../../aluno/barra/useComecarTreino';
 import { useTreinoEmAndamentoAtual } from '../../aluno/barra/TreinoEmAndamento';
@@ -73,6 +74,7 @@ export default function TreinoAluno() {
 function ConteudoDoTreino() {
   const { pacote, escolhida, mobilidade, pacoteRecusado, carregando, erroPacote, tentarDeNovo, sessaoConcluidaDe } = useAluno();
   const { temFuncionalidade } = useSessao();
+  const contato = useContatoDoPdf();
   const faixa = useFaixaDaTela();
   const colunas = colunasDoTreino(faixa);
   const { divisao: pedida, semana: semanaPedida } = useLocalSearchParams<{ divisao?: string; semana?: string }>();
@@ -112,6 +114,7 @@ function ConteudoDoTreino() {
           instrucoesTreino: pacote.pacote.configuracao.instrucoesTreino ?? null,
           rodapePdf: null,
           emitidoEm: new Date(),
+          contato,
           unidade,
         }),
       );
@@ -270,9 +273,9 @@ function TreinoDaDivisao({ sessao, letra, animar }: { sessao: Sessao; letra: str
       {base.observacao ? <Texto variante="suave">{base.observacao}</Texto> : null}
       <View style={estilos.acoes}>
         {acao.principal === 'VER_RESUMO' ? (
-          <Botao rotulo="Ver resumo" rotuloAcessivel="Ver o resumo do treino" Icone={Trophy} aoTocar={() => router.push(caminhoDaConclusao(sessao.uid, data))} />
+          <Botao rotulo="Ver resumo" rotuloAcessivel="Ver o resumo do treino" tipo="acaoCheia" Icone={Trophy} aoTocar={() => router.push(caminhoDaConclusao(sessao.uid, data))} />
         ) : pendente ? (
-          <Botao rotulo={continuar ? `Continuar: ${pendente.nome}` : 'Começar treino'} Icone={Play} aoTocar={comecarOuContinuar} />
+          <Botao rotulo={continuar ? `Continuar: ${pendente.nome}` : 'Começar treino'} tipo="acaoCheia" Icone={Play} aoTocar={comecarOuContinuar} />
         ) : null}
         {acao.treinarDeNovo ? <Botao rotulo="Treinar de novo" tipo="secundario" Icone={Play} aoTocar={comecarOuContinuar} /> : null}
         {/* Sem nada por fazer: a tela do dia (onde ficam o "Reabrir" e as outras datas). */}

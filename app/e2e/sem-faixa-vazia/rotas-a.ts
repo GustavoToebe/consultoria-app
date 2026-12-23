@@ -94,14 +94,13 @@ export const ROTAS_A: RotaDoPainel[] = [
     preparar: async (page) => { await fixarHoje(page); await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: ['revisao:prescricao-ao-lado'] })), TREINADOR.id); },
     pronta: /Semana corrida no trabalho/ },
 
-  ...(['dia', 'semana', 'mes', 'ano'] as const).map((visao, i): RotaDoPainel => ({
-    arquivo: 'treinador/agenda/index', nome: `Agenda · ${['Dia', 'Semana', 'Mês', 'Ano'][i]}`, caminho: `/treinador/agenda?visao=${visao}`, api: API_DA_AGENDA, ...comRelogio, faixaAceitaEm: LATERAL_EM_3440,
+  ...(['dia', 'semana', 'mes', 'ano', 'lista'] as const).map((visao, i): RotaDoPainel => ({
+    arquivo: 'treinador/agenda/index', nome: `Agenda · ${['Dia', 'Semana', 'Mês', 'Ano', 'Lista'][i]}`, caminho: `/treinador/agenda?visao=${visao}`, api: API_DA_AGENDA, ...comRelogio, faixaAceitaEm: LATERAL_EM_3440,
     pronta: visao === 'ano' ? 'Estudos' : NOMES_DA_AGENDA[1],
   })),
 
   { arquivo: 'treinador/comunidade', nome: 'Comunidade · Vídeos', caminho: '/treinador/comunidade', api: API_DA_COMUNIDADE, ...comRelogio, pronta: 'Técnica fictícia 1' },
-  { arquivo: 'treinador/comunidade', nome: 'Comunidade · Mural avisos', caminho: '/treinador/comunidade?aba=mural', api: API_DA_COMUNIDADE, ...comRelogio, pronta: /Aviso fictício: a academia/ },
-  { arquivo: 'treinador/comunidade', nome: 'Comunidade · Mural alunos', caminho: '/treinador/comunidade?aba=mural&mural=alunos', api: API_DA_COMUNIDADE, ...comRelogio, pronta: /Publicação fictícia 1:/ },
+  { arquivo: 'treinador/comunidade', nome: 'Comunidade · Mural', caminho: '/treinador/comunidade?aba=mural', api: API_DA_COMUNIDADE, ...comRelogio, pronta: /Publicação fictícia 1:/ },
 
   ...ABAS_DA_BIBLIOTECA.map(([aba, rotulo, pronta]): RotaDoPainel => ({
     arquivo: 'treinador/biblioteca', nome: `Biblioteca · ${rotulo}`, eu, caminho: `/treinador/biblioteca?aba=${aba}`, api: API_DA_BIBLIOTECA, preparar: prepararBiblioteca, pronta,

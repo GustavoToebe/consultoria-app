@@ -4,7 +4,7 @@ import { ActivityIndicator, Platform, StyleSheet, View, type PressableStateCallb
 
 import { Button } from '../components/ui/button';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, fontes, misturar, RAIO_CONTROLE } from '../tema/tokens';
+import { ALVO_TOQUE, coresDoBotaoDeAcao, coresDoBotaoPrincipal, espaco, fontes, misturar, RAIO_CONTROLE } from '../tema/tokens';
 import { coresDoBotaoDePerigo } from './botaoDePerigo';
 import { coresDoDesabilitado, visualDoInativo } from './desabilitado';
 import { useArranjoDasAcoes } from './LinhaDeAcoes';
@@ -12,7 +12,7 @@ import { sobre } from './sobre';
 import { Texto } from './Texto';
 import { useMovimentoReduzido } from './useMovimentoReduzido';
 
-type Tipo = 'primario' | 'acao' | 'secundario' | 'destaque' | 'perigo' | 'fantasma' | 'perigoTexto';
+type Tipo = 'primario' | 'acaoCheia' | 'acao' | 'secundario' | 'destaque' | 'perigo' | 'fantasma' | 'perigoTexto';
 
 interface Props {
   rotulo: string;
@@ -56,14 +56,17 @@ interface Props {
  * fica cheio. O rótulo quebra em até duas linhas e nunca estoura o cartão; vários botões lado a lado vão numa
  * `LinhaDeAcoes`. Regra (24/11): `acao` é o que CRIA ou MANDA algo novo (adicionar, registrar, enviar, gerar); `secundario` o que só
  * ALTERA ou MANTÉM (editar, trocar uma configuração, copiar); botão repetido por linha de tabela ou cartão de lista fica
- * `secundario`: a cor de ação aparece uma vez por área (`docs/design-e-front.md`, tabela de botões).
+ * `secundario`: a cor de ação aparece uma vez por área (`docs/design-e-front.md`, tabela de botões). `acaoCheia` (22/12) é o principal do
+ * treino do aluno com o fundo cheio na cor de ação (Começar, Continuar, Próximo, Concluir, Ver resumo): um por tela, e só lá;
+ * no resto do app o principal continua o `primario` neutro.
  */
 export const Botao = forwardRef<View, Props>(function Botao(
   { rotulo, rotuloAcessivel, aoTocar, tipo = 'primario', Icone, desabilitado, motivo, carregando, cheio, autoFocus, tamanho, style, testID }: Props,
   ref
 ) {
   const { cores } = useTema();
-  const principal = coresDoBotaoPrincipal(cores);
+  // Os dois principais (neutro e na cor de ação) têm o mesmo desenho; só o par de cores muda.
+  const principal = tipo === 'primario' ? coresDoBotaoPrincipal(cores) : tipo === 'acaoCheia' ? coresDoBotaoDeAcao(cores) : null;
   const reduzido = useMovimentoReduzido();
   // Na fila de ações do rodapé no celular todo botão é cheio; um `cheio` explícito vale mais.
   const arranjo = useArranjoDasAcoes();
@@ -74,14 +77,14 @@ export const Botao = forwardRef<View, Props>(function Botao(
   const perigo = tipo === 'perigo' || tipo === 'perigoTexto' ? coresDoBotaoDePerigo(cores) : null;
   const cinza = coresDoDesabilitado(cores);
   const visual = visualDoInativo(desabilitado, carregando);
-  const fundo = visual.cinza && !semFundo ? cinza.fundo : tipo === 'primario' ? principal.fundo : tonal ? cores.acaoSuave : perigo ? perigo.fundo : tipo === 'secundario' ? cores.superficie2 : 'transparent';
-  const texto = visual.cinza ? cinza.texto : tipo === 'primario' ? principal.texto : tonal ? cores.acao : perigo ? perigo.texto : cores.texto;
+  const fundo = visual.cinza && !semFundo ? cinza.fundo : principal ? principal.fundo : tonal ? cores.acaoSuave : perigo ? perigo.fundo : tipo === 'secundario' ? cores.superficie2 : 'transparent';
+  const texto = visual.cinza ? cinza.texto : principal ? principal.texto : tonal ? cores.acao : perigo ? perigo.texto : cores.texto;
   const borda = visual.cinza && !semFundo ? cinza.borda : tipo === 'secundario' ? cores.borda : tonal ? misturar(cores.acaoSuave, cores.acao, 0.35) : perigo ? perigo.borda : fundo;
   const explicacao = desabilitado && !carregando && motivo ? motivo : undefined;
   /** Mouse em cima ou apertado: o principal anda na direção da página, o perigo e a ação ganham o contorno cheio, os outros a superfície elevada. */
   const corAoPassar = (ativo: boolean) => {
     if (!ativo) return { backgroundColor: fundo, borderColor: borda };
-    if (tipo === 'primario') return { backgroundColor: principal.fundoAoPassar, borderColor: principal.fundoAoPassar };
+    if (principal) return { backgroundColor: principal.fundoAoPassar, borderColor: principal.fundoAoPassar };
     if (perigo) return { backgroundColor: fundo, borderColor: perigo.bordaAoPassar };
     // O fundo não escurece: mais tinta tiraria o rótulo de 4,5:1 nos temas claros (`contrasteDasPecas.test.ts`).
     if (tonal) return { backgroundColor: fundo, borderColor: cores.acao };
@@ -110,7 +113,7 @@ export const Botao = forwardRef<View, Props>(function Botao(
     <Button
       ref={ref}
       autoFocus={autoFocus}
-      variant={tipo === 'primario' ? 'default' : perigo || tipo === 'secundario' || tonal ? 'outline' : 'ghost'}
+      variant={principal ? 'default' : perigo || tipo === 'secundario' || tonal ? 'outline' : 'ghost'}
       accessibilityRole="button"
       testID={testID}
       accessibilityLabel={rotuloAcessivel ?? rotulo}

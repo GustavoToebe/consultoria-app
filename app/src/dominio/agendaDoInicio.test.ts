@@ -15,7 +15,7 @@ function compromisso(id: string, data: string, hora: string, horaFim: string, ex
   const fim = instanteDeBrasilia(horaFim > hora ? data : addDia(data), horaFim);
   return {
     id, responsavelId: null, responsavelNome: null, inicio, fim, data, hora, horaFim, duracaoMinutos: 60, local: null, observacao: null,
-    cancelado: false, versao: 0, serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [],
+    cancelado: false, versao: 0, serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null, lembretesMinutos: [],
     participantes: [{ id: 'al1', nome: 'Maria', situacao: 'AGENDADO' }], ...extra,
   };
 }

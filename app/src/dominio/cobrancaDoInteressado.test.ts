@@ -18,6 +18,7 @@ describe('cobrancaDoInteressado', () => {
     expect(podeConfirmarPagamento('NOVA', 'NAO_CONTROLADO')).toBe(true);
     expect(podeConfirmarPagamento('EM_NEGOCIACAO', 'AGUARDANDO')).toBe(true);
     expect(podeConfirmarPagamento('EM_CONTATO', 'CONFIRMADO_MANUAL')).toBe(false);
+    expect(podeConfirmarPagamento('EM_CONTATO', 'PAGO_ONLINE')).toBe(false);
     expect(podeConfirmarPagamento('ACEITA', 'AGUARDANDO')).toBe(false);
     expect(podeConfirmarPagamento('RECUSADA', 'AGUARDANDO')).toBe(false);
   });
@@ -38,10 +39,13 @@ describe('cobrancaDoInteressado', () => {
   });
 
   it('gerar cobrança só na aceita com aluno e fora da cortesia', () => {
-    expect(podeGerarCobranca({ situacao: 'ACEITA', alunoId: 'a1' })).toBe(true);
-    expect(podeGerarCobranca({ situacao: 'ACEITA', alunoId: 'a1', aceitaSemCobranca: true })).toBe(false);
-    expect(podeGerarCobranca({ situacao: 'ACEITA', alunoId: null })).toBe(false);
-    expect(podeGerarCobranca({ situacao: 'EM_CONTATO', alunoId: 'a1' })).toBe(false);
+    const pagamento = 'CONFIRMADO_MANUAL' as const;
+    expect(podeGerarCobranca({ situacao: 'ACEITA', alunoId: 'a1', pagamento })).toBe(true);
+    expect(podeGerarCobranca({ situacao: 'ACEITA', alunoId: 'a1', aceitaSemCobranca: true, pagamento })).toBe(false);
+    expect(podeGerarCobranca({ situacao: 'ACEITA', alunoId: null, pagamento })).toBe(false);
+    expect(podeGerarCobranca({ situacao: 'EM_CONTATO', alunoId: 'a1', pagamento })).toBe(false);
+    // Paga pelo link: a aprovação já contratou e baixou a primeira cobrança.
+    expect(podeGerarCobranca({ situacao: 'ACEITA', alunoId: 'a1', pagamento: 'PAGO_ONLINE' })).toBe(false);
   });
 
   it('contratação ativa ou pausada ainda vale', () => {
