@@ -271,7 +271,7 @@ interface PropsDoBloco<T extends ItemDaAgenda> {
   estiloAberto?: ViewStyle;
   /** Uma linha baixa, com o status só em ícone (a faixa de dia inteiro da Semana, só no PC). */
   compacto?: boolean;
-  /** Em linha: o status sempre escrito, embaixo do nome (as listas do dia). */
+  /** Em linha: o nome inteiro (quebra a linha) e o status sempre escrito embaixo dele (as listas do dia). */
   statusEmbaixo?: boolean;
 }
 
@@ -303,15 +303,16 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
   const horas = calendario ? horasDoItemDoCalendario(calendario) : null;
   // Compromisso em grupo: "3 alunos" no bloco (A2 do plano); ao passar o mouse ou focar, todos os nomes.
   const alunos = calendario?.fonte.origem === 'COMPROMISSO' ? calendario.fonte.compromisso.participantes.length : 0;
-  const titulo = aberto && calendario ? tituloCompleto(calendario) : alunos > 1 ? `${alunos} alunos` : item.titulo;
+  const nomeInteiro = aberto || statusEmbaixo;
+  const titulo = nomeInteiro && calendario ? tituloCompleto(calendario) : alunos > 1 ? `${alunos} alunos` : item.titulo;
   const href = atualizacaoEhLink && calendario?.fonte.origem === 'ATUALIZACAO' ? caminhoAtualizacaoTreinador(calendario.fonte.atualizacao, { situacao: 'PROXIMAS', meus: false }) : null;
   const toque = href ? { accessibilityRole: 'link' as const, ...propsDeLink(href, () => router.push(href)) }
     : { accessibilityRole: 'button' as const, onPress: (e?: GestureResponderEvent) => aoAbrir(item, elementoDoToque(e)) };
   const iconeDoTipoVisto = <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.icone}>
-    <IconeDoTipo item={item} cor={corDe(item.cor)} tamanho={14} />
+    <IconeDoTipo item={item} cor={corDe(item.cor)} tamanho={TAMANHO_DO_ICONE} />
   </View>;
   const tituloVisto = (linhas: number | undefined, comHora: boolean) => (
-    <Texto variante="pequeno" cor={corDoTexto} numberOfLines={aberto ? undefined : linhas}
+    <Texto variante="pequeno" cor={corDoTexto} numberOfLines={nomeInteiro ? undefined : linhas}
       style={[estilos.titulo, item.cancelado && estilos.riscado]}>
       {comHora && horas ? <Texto variante="pequeno" cor={corDoTexto} style={estilos.tabular}>{`${horas.hora} `}</Texto> : null}
       {titulo}
@@ -387,6 +388,10 @@ export function EventoDeExemplo({ cor, nome }: { cor: CorDaAgenda; nome: string 
 
 /** Altura do item na faixa de dia inteiro da Semana (só com o mouse à mão, no PC): como os dias do mini calendário. */
 export const ALTURA_COMPACTA = 32;
+const TAMANHO_DO_ICONE = 14;
+const VAO_DA_LINHA = 4;
+/** Onde começa o texto do item compacto (faixa, respiro, ícone do tipo e vão): o "+7" se alinha nele. */
+export const INICIO_DO_TEXTO = LARGURA_DA_FAIXA + espaco(0.5) + TAMANHO_DO_ICONE + VAO_DA_LINHA;
 
 const estilos = StyleSheet.create({
   // A faixa da cor é a borda esquerda (8 px); o que entra já foi medido para caber (`arranjoDoBloco`), com reticências.
@@ -399,7 +404,7 @@ const estilos = StyleSheet.create({
   },
   compacto: { minHeight: ALTURA_COMPACTA, paddingHorizontal: espaco(0.5), paddingVertical: 2 },
   depoisDaHora: { flexShrink: 0, marginLeft: espaco(1) },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: VAO_DA_LINHA, minWidth: 0 },
   // `minWidth: 0` deixa o texto encolher e cortar com reticências (sem ele a palavra empurra a largura).
   titulo: { fontFamily: fontes.semi, flexShrink: 1, minWidth: 0 },
   // O horário na fonte da linha, com algarismos tabulares (formato da hora, 01/12: sem Geist Mono).

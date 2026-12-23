@@ -1013,12 +1013,13 @@ test.describe('filtros da agenda no painel (1280 px)', () => {
     await expect(page.getByRole('heading', { name: 'Filtros', level: 2, exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Nova agenda', exact: true })).toBeVisible();
     const lateral = (await page.getByTestId('lateral-da-agenda').boundingBox())!;
-    const ultimoDia = (await dias.last().boundingBox())!;
+    // A linha dos dias, não o último dia: ela tem à direita o lugar da barra de rolagem das horas (22/12), para as colunas baterem.
+    const linhaDosDias = (await dias.last().locator('xpath=../..').boundingBox())!;
     const visao = (await page.getByRole('radiogroup', { name: 'Visão do calendário' }).boundingBox())!;
     const hojeBotao = (await page.getByRole('button', { name: 'Hoje', exact: true }).boundingBox())!;
     const filtros = (await botaoDeFiltros(page).boundingBox())!;
     // A grade vai até a borda direita da barra, e a área da agenda começa logo depois da lateral (24 px de vão).
-    expect(Math.abs(ultimoDia.x + ultimoDia.width - (visao.x + visao.width))).toBeLessThanOrEqual(4);
+    expect(Math.abs(linhaDosDias.x + linhaDosDias.width - (visao.x + visao.width))).toBeLessThanOrEqual(4);
     expect(hojeBotao.x - (lateral.x + lateral.width)).toBeLessThanOrEqual(32);
     // agenda: criar unificado (23/11): barra única; "Filtros" na mesma linha do "Hoje", à direita, antes da visão e acima da grade.
     const centro = (b: { y: number; height: number }) => b.y + b.height / 2;
