@@ -137,6 +137,8 @@ interface ValorSessao {
   testeEncerrado: boolean;
   /** Com o teste encerrado: o e-mail já tinha usado o teste grátis (a tela de bloqueio diz isso e oferece o WhatsApp da equipe). */
   testeJaUsado: boolean;
+  /** Só do treinador: assinatura em atraso; verdadeiro = só a tela de bloqueio e a Minha conta (para pagar). */
+  pagamentoAtrasado: boolean;
   recarregarPerfil: () => Promise<void>;
   /**
    * A pessoa abriu outra tela (layout do treinador): relê o `/eu` com piso de 10 s, para a permissão dada ao perfil valer
@@ -185,8 +187,9 @@ interface ValorSessao {
   /**
    * Limpezas extras ao sair (ex.: dados offline do aluno). Recebem o motivo: `sair` apaga tudo; `recusada` (servidor
    * derrubou a sessão) apaga o que é dado sensível e preserva a fila de envio. Devolve a função que remove o registro.
+   * `dadosDoAluno`: a limpeza do `AlunoProvider`; sem nenhuma registrada, o próprio SessaoProvider limpa o aluno.
    */
-  aoSair: (limpeza: (usuarioId: string, motivo: MotivoDoEncerramento) => Promise<void>) => () => void;
+  aoSair: (limpeza: (usuarioId: string, motivo: MotivoDoEncerramento) => Promise<void>, dadosDoAluno?: boolean) => () => void;
 }
 
 const CHAVE_PERFIL = 'treinos:perfil';
@@ -255,6 +258,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const [prazoTeste, setPrazoTeste] = useState<ValorSessao['prazoTeste']>(null);
   const [offline, setOffline] = useState(false);
   const limpezas = useRef(new Set<(usuarioId: string, motivo: MotivoDoEncerramento) => Promise<void>>());
+  const limpezasDoAluno = useRef(new Set<(usuarioId: string, motivo: MotivoDoEncerramento) => Promise<void>>());
   const perfilAtual = useRef<Perfil | null>(null);
 
   useEffect(() => {
@@ -311,6 +315,9 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const encerrando = useRef<{ motivo: MotivoDoEncerramento; usuarioId: string | undefined; execucao: Promise<void> } | null>(null);
   const iniciarEncerramento = useCallback((motivo: MotivoDoEncerramento, usuarioId: string | undefined): Promise<void> => {
     const execucao = (async () => {
+      // `AlunoProvider` fora da árvore (acesso pausado, termos por aceitar): ninguém registrou a limpeza nem avisou da fila não
+      // enviada, então sai tudo menos ela, como na sessão recusada.
+      const alunoSemProvedor = perfilAtual.current?.usuario.papel === 'ALUNO' && limpezasDoAluno.current.size === 0;
       try {
         await apagarDadosDaSessaoLocal({
           usuarioId,
@@ -319,6 +326,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           removerPerfilSalvo: () => AsyncStorage.removeItem(CHAVE_PERFIL),
           limpezas: limpezas.current,
         });
+        if (alunoSemProvedor && usuarioId) await limparDadosDoAluno(usuarioId, 'recusada').catch(() => undefined);
         // PDFs e exportação LGPD gravados para o compartilhar: nada de dado de aluno sobrando no cache.
         try { apagarArquivosTemporarios(); } catch { /* sem a pasta, nada a apagar */ }
       } finally {
@@ -577,13 +585,14 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     });
     return () => aoContratoPendente(null);
   }, []);
-  // 403 `ACESSO_BLOQUEADO` do teste encerrado numa rota fora da lista: o teste acabou com a sessão aberta. Marca o perfil e a
-  // tela de bloqueio entra na hora; o `GET /eu` sem `bloqueio` (depois de pagar) tira a marca.
+  // 403 `ACESSO_BLOQUEADO` do teste encerrado (ou do atraso) numa rota fora da lista: o bloqueio chegou com a sessão aberta.
+  // Marca o perfil e a tela de bloqueio entra na hora; o `GET /eu` sem `bloqueio` (depois de pagar) tira a marca.
   useEffect(() => {
-    aoTesteEncerrado(() => {
+    aoTesteEncerrado((atraso) => {
       setPerfil((atual) => {
-        if (!atual || atual.testeEncerrado === true) return atual;
-        const novo = { ...atual, testeEncerrado: true };
+        const marca = atraso ? 'pagamentoAtrasado' : 'testeEncerrado';
+        if (!atual || atual[marca] === true) return atual;
+        const novo = { ...atual, [marca]: true };
         perfilAtual.current = novo;
         salvarPerfil(novo);
         return novo;
@@ -635,6 +644,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,
       testeEncerrado:perfil?.testeEncerrado===true,
       testeJaUsado:perfil?.testeEncerrado===true&&perfil?.testeJaUsado===true,
+      pagamentoAtrasado:perfil?.pagamentoAtrasado===true,
       recarregarPerfil,
       relerAoTrocarDeTela,
       situacao,
@@ -691,10 +701,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         }
         await encerrarLocal('sair');
       },
-      aoSair: (limpeza) => {
+      aoSair: (limpeza, dadosDoAluno) => {
         limpezas.current.add(limpeza);
+        if (dadosDoAluno) limpezasDoAluno.current.add(limpeza);
         return () => {
           limpezas.current.delete(limpeza);
+          limpezasDoAluno.current.delete(limpeza);
         };
       },
     }),

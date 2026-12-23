@@ -24,9 +24,10 @@ import { Texto } from '../../ui/Texto';
  * da plataforma (regra das lojas), fica só o suporte. Quando a Central disse que o e-mail já tinha usado o teste grátis
  * (`bloqueio.testeJaUsado`, decisão 8 de `docs/planos/cadastro-em-teste.md`), a tela diz isso e o suporte vira o WhatsApp da
  * equipe com a mensagem pronta.
+ * A mesma tela vale para a assinatura em atraso (`ATRASO_PAGAMENTO`), com o texto e o botão do pagamento.
  */
 export function TelaTesteEncerrado() {
-  const { marca, sair, testeJaUsado } = useSessao();
+  const { marca, sair, testeJaUsado, pagamentoAtrasado } = useSessao();
   const { avisar } = useAviso();
   const [saindo, setSaindo] = useState(false);
 
@@ -44,12 +45,13 @@ export function TelaTesteEncerrado() {
   };
 
   return (
-    <TelaPublica marca={marca} titulo={testeJaUsado ? TITULO_TESTE_JA_USADO : 'Seu teste acabou'}
-      subtitulo={testeJaUsado ? TEXTO_TESTE_JA_USADO : 'Assine um plano para continuar usando o Overtraining. Seus alunos e dados continuam guardados.'}>
+    <TelaPublica marca={marca} titulo={pagamentoAtrasado ? 'Pagamento em atraso' : testeJaUsado ? TITULO_TESTE_JA_USADO : 'Seu teste acabou'}
+      subtitulo={pagamentoAtrasado ? 'Regularize a fatura vencida para liberar o acesso. Seus alunos e dados continuam guardados.'
+        : testeJaUsado ? TEXTO_TESTE_JA_USADO : 'Assine um plano para continuar usando o Overtraining. Seus alunos e dados continuam guardados.'}>
       <Cartao>
         <View style={estilos.acoes}>
           {!testeJaUsado ? (
-            <Botao rotulo="Escolher um plano" Icone={CreditCard} tipo="secundario" cheio
+            <Botao rotulo={pagamentoAtrasado ? 'Ver faturas' : 'Escolher um plano'} Icone={CreditCard} tipo="secundario" cheio
               aoTocar={() => router.push('/treinador/minha-conta')} />
           ) : null}
           {testeJaUsado ? (

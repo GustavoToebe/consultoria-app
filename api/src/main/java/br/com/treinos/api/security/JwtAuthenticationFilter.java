@@ -100,7 +100,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
         // Consultoria suspensa pela Central, sem confirmação além da tolerância ou com o teste encerrado: a sessão deixa de valer na
-        // hora (401), menos a do Administrador no teste encerrado, que segue só nas rotas da assinatura (AcessoSoAssinaturaInterceptor).
+        // hora (401), menos a do Administrador no teste encerrado ou no atraso, que segue só nas rotas de assinar ou pagar
+        // (AcessoSoAssinaturaInterceptor).
         var decisao = direitos.decidir(usuario.consultoriaId(), usuario.usuarioId(), Papel.valueOf(usuario.papel()), usuario.tecnico());
         if (!decisao.entra()) {
             return;
@@ -109,7 +110,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         var autenticado = new UsuarioAutenticado(usuario.usuarioId(), usuario.consultoriaId(), usuario.papel(), usuario.alunoId());
         List<GrantedAuthority> autoridades = new ArrayList<>(usuario.autoridades());
         if (decisao.soAssinatura()) {
-            autoridades.add(new SimpleGrantedAuthority(AcessoSoAssinaturaInterceptor.AUTORIDADE));
+            autoridades.add(new SimpleGrantedAuthority(AcessoSoAssinaturaInterceptor.autoridade(decisao.bloqueio())));
         }
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(autenticado, null, autoridades));
     }

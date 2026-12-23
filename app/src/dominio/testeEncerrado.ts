@@ -6,6 +6,8 @@ import type { Papel } from '../api/tipos';
 export const CODIGO_ACESSO_BLOQUEADO = 'ACESSO_BLOQUEADO';
 /** Motivo estruturado do bloqueio, em `fieldErrors[0].field` e no `bloqueio.motivo` do `GET /eu` (docs/integracao-central.md 4.1). */
 export const MOTIVO_TESTE_ENCERRADO = 'TESTE_ENCERRADO';
+/** Idem para a assinatura em atraso (contrato 6.7.1): o Administrador entra só para pagar. */
+export const MOTIVO_ATRASO_PAGAMENTO = 'ATRASO_PAGAMENTO';
 
 /** O `GET /eu` diz que a pessoa só entra para assinar (o Administrador com o teste encerrado). */
 export function soParaAssinar(eu: { bloqueio?: { motivo: string } | null }): boolean {
@@ -17,8 +19,17 @@ export function soParaAssinar(eu: { bloqueio?: { motivo: string } | null }): boo
  * mostrar a tela de bloqueio); para equipe e aluno, do login ou da renovação.
  */
 export function ehTesteEncerrado(erro: unknown): boolean {
+  return ehBloqueioCom(erro, MOTIVO_TESTE_ENCERRADO);
+}
+
+/** O mesmo 403 quando o motivo é a assinatura em atraso. */
+export function ehAtrasoDePagamento(erro: unknown): boolean {
+  return ehBloqueioCom(erro, MOTIVO_ATRASO_PAGAMENTO);
+}
+
+function ehBloqueioCom(erro: unknown, motivo: string): boolean {
   return erro instanceof ErroApi && erro.status === 403 && erro.codigo === CODIGO_ACESSO_BLOQUEADO
-    && erro.campos[0]?.field === MOTIVO_TESTE_ENCERRADO;
+    && erro.campos[0]?.field === motivo;
 }
 
 /** Texto de reserva quando o servidor não manda mensagem (o servidor sempre manda; isto só evita tela vazia). */

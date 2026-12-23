@@ -787,6 +787,72 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
         api.post("/auth/login", null, Map.of("email", email, "senha", ApiDeTeste.SENHA), 200);
     }
 
+    /** Contrato 6.7.1: no atraso o Administrador entra e só alcança o que paga; a equipe fica fora e ninguém lê o código. */
+    @Test
+    void assinaturaEmAtrasoOAdministradorSoAlcancaOQuePaga() throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        String email = ApiDeTeste.emailUnico("admin");
+        JsonNode resposta = provisionar(contratacao, email);
+        UUID tenant = UUID.fromString(resposta.path("tenantId").asString());
+        JsonNode admin = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", codigoDoConvite(resposta), "senha", ApiDeTeste.SENHA), 200);
+        String emailMembro = ApiDeTeste.emailUnico("membro");
+        JsonNode membro = entrarPorConviteDeEquipe(admin, emailMembro, perfilDe(admin, "Assistente"));
+
+        central("PUT", "/integracao/v1/instancias/" + tenant + "/direitos", emAtraso(contratacao, tenant, 2), null, 200);
+
+        assertThat(api.get("/eu", admin, 200).path("bloqueio").path("motivo").asString()).isEqualTo("ATRASO_PAGAMENTO");
+        api.post("/auth/login", null, Map.of("email", email, "senha", ApiDeTeste.SENHA), 200);
+        CENTRAL.minhaConta.set("{}");
+        CENTRAL.link.set("não é json");
+        CENTRAL.statusTransparente.set(409);
+        String cobranca = "/minha-conta/cobrancas/" + UUID.randomUUID();
+        api.get("/minha-conta", admin, 200);
+        api.get("/minha-conta/consumo", admin, 200);
+        // Passam da trava (quem responde é a rota, com o erro armado na Central de mentira).
+        api.post(cobranca + "/pagar", admin, Map.of(), 502);
+        api.post(cobranca + "/asaas/pix", admin, Map.of(), 409);
+        api.get(cobranca + "/situacao", admin, 502);
+        api.get("/termos", admin, 200);
+        for (JsonNode recusada : List.of(api.get("/alunos", admin, 403), api.get("/minha-conta/planos", admin, 403),
+                api.post("/enderecos/cep/consultar", admin, Map.of("cep", "85810-000"), 403),
+                api.post("/minha-conta/assinatura", admin, Map.of("planoCodigo", "PRO", "periodicidade", "MENSAL"), 403))) {
+            assertThat(recusada.path("codigo").asString()).isEqualTo("ACESSO_BLOQUEADO");
+            assertThat(recusada.path("fieldErrors").path(0).path("field").asString()).isEqualTo("ATRASO_PAGAMENTO");
+            assertThat(recusada.path("message").asString()).contains("atraso").doesNotContain("ATRASO_");
+        }
+        api.get("/eu", membro, 401);
+        assertThat(api.post("/auth/login", null, Map.of("email", emailMembro, "senha", ApiDeTeste.SENHA), 403)
+                .path("message").asString()).contains("administrador").doesNotContain("ATRASO_");
+        CENTRAL.statusTransparente.set(200);
+    }
+
+    /** Pagou e o webhook falhou: a Minha conta vem ATIVA da Central, e a API sincroniza na hora em vez de esperar 8 h. */
+    @Test
+    void minhaContaAtivaComAApiBloqueadaSincroniza() throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        String email = ApiDeTeste.emailUnico("admin");
+        JsonNode resposta = provisionar(contratacao, email);
+        UUID tenant = UUID.fromString(resposta.path("tenantId").asString());
+        JsonNode admin = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", codigoDoConvite(resposta), "senha", ApiDeTeste.SENHA), 200);
+        central("PUT", "/integracao/v1/instancias/" + tenant + "/direitos", emAtraso(contratacao, tenant, 2), null, 200);
+        CENTRAL.direitos.set(json.writeValueAsString(Map.of("total", 1, "itens",
+                List.of(direitos(contratacao, tenant, 3, "ATIVA", true)))));
+        CENTRAL.minhaConta.set("{\"contratacao\":{\"diaVencimento\":10,\"situacaoComercial\":\"ATIVA\"}}");
+
+        api.get("/minha-conta", admin, 200);
+
+        assertThat(api.get("/eu", admin, 200).has("bloqueio")).isFalse();
+        api.get("/alunos", admin, 200);
+    }
+
+    private static Map<String, Object> emAtraso(UUID contratacao, UUID tenant, long versao) {
+        Map<String, Object> d = direitos(contratacao, tenant, versao, "BLOQUEADA", false);
+        d.put("motivoBloqueio", "ATRASO_PAGAMENTO");
+        return d;
+    }
+
     @Test
     void semConfirmacaoAlemDaToleranciaBloqueiaESincronizacaoReabre() throws Exception {
         UUID contratacao = UUID.randomUUID();

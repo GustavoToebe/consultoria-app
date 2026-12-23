@@ -932,7 +932,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   // e fica só a fila de registros ainda não enviados, para o mesmo aluno enviar ao entrar de novo (`DIAS_FILA_RETIDA`).
   useEffect(
     () =>
-      sessao.aoSair((id, motivo) => limparDadosDoAluno(id, motivo, id === repositorio.usuarioId ? repositorio : undefined)),
+      sessao.aoSair((id, motivo) => limparDadosDoAluno(id, motivo, id === repositorio.usuarioId ? repositorio : undefined), true),
     [sessao, repositorio],
   );
 

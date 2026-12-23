@@ -90,23 +90,24 @@ function SemInicio() {
 }
 
 /**
- * Teste encerrado (Administrador; `GET /eu` com `bloqueio`): a API só abre o `/eu` e a Minha conta, então nada do menu monta
+ * Teste encerrado ou assinatura em atraso (Administrador; `GET /eu` com `bloqueio`): a API só abre o `/eu` e a Minha conta, então nada do menu monta
  * (painel, interessados, novidades, lembretes, push, busca). Toda tela do treinador vira a de bloqueio, menos a Minha conta,
- * que abre sem menu para assinar. Quando o `/eu` volta sem o bloqueio, o app inteiro volta e avisa.
+ * que abre sem menu para assinar ou pagar. Quando o `/eu` volta sem o bloqueio, o app inteiro volta e avisa.
  */
 export default function LayoutTreinador() {
-  const {relerAoTrocarDeTela,testeEncerrado,usuario}=useSessao();const caminho=usePathname();
+  const {relerAoTrocarDeTela,testeEncerrado,pagamentoAtrasado,usuario}=useSessao();const caminho=usePathname();
+  const bloqueado=testeEncerrado||pagamentoAtrasado;
   const {avisar}=useAviso();
   // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
   // 10 s e nunca offline. No teste encerrado o menu não monta, então esta é a releitura que tira o bloqueio depois de pagar,
   // sem recarregar; com o menu montado, a do `LayoutComMenu` basta.
-  useEffect(()=>{if(testeEncerrado&&caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho,testeEncerrado]);
-  const estavaBloqueado=useRef(testeEncerrado);
+  useEffect(()=>{if(bloqueado&&caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho,bloqueado]);
+  const estavaBloqueado=useRef(bloqueado);
   useEffect(()=>{
-    if(estavaBloqueado.current&&!testeEncerrado&&usuario) avisar('O acesso da consultoria está liberado.','sucesso');
-    estavaBloqueado.current=testeEncerrado;
-  },[testeEncerrado,usuario,avisar]);
-  if(testeEncerrado) return <Navigator><GuardaDePapel papel="TREINADOR"><View style={{ flex: 1 }}><View style={{ flex: 1 }}><AreaDoTesteEncerrado /></View><TarjaDoTeste lateral={web} /></View></GuardaDePapel></Navigator>;
+    if(estavaBloqueado.current&&!bloqueado&&usuario) avisar('O acesso da consultoria está liberado.','sucesso');
+    estavaBloqueado.current=bloqueado;
+  },[bloqueado,usuario,avisar]);
+  if(bloqueado) return <Navigator><GuardaDePapel papel="TREINADOR"><View style={{ flex: 1 }}><View style={{ flex: 1 }}><AreaDoTesteEncerrado /></View><TarjaDoTeste lateral={web} /></View></GuardaDePapel></Navigator>;
   return <LayoutComMenu />;
 }
 

@@ -13,6 +13,7 @@ import br.com.treinos.api.conta.PagamentoIndisponivelException;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
+import br.com.treinos.api.conta.SituacaoComercial;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,11 +46,16 @@ public class FonteDaContaCentral implements FonteDaConta {
     private final CentralClient central;
     private final IntegracaoProperties propriedades;
     private final JsonMapper json;
+    private final AcessoPorDireitos acesso;
+    private final SincronizacaoDireitosService sincronizacao;
 
-    public FonteDaContaCentral(CentralClient central, IntegracaoProperties propriedades, JsonMapper json) {
+    public FonteDaContaCentral(CentralClient central, IntegracaoProperties propriedades, JsonMapper json,
+                               AcessoPorDireitos acesso, SincronizacaoDireitosService sincronizacao) {
         this.central = central;
         this.propriedades = propriedades;
         this.json = json;
+        this.acesso = acesso;
+        this.sincronizacao = sincronizacao;
     }
 
     @Override
@@ -72,11 +78,25 @@ public class FonteDaContaCentral implements FonteDaConta {
             LOG.warn("Minha conta: a central respondeu {}.", resposta.status());
             throw IntegracaoException.centralIndisponivel();
         }
+        MinhaContaDto conta;
         try {
-            return Optional.of(json.readValue(resposta.corpo(), MinhaContaDto.class));
+            conta = json.readValue(resposta.corpo(), MinhaContaDto.class);
         } catch (JacksonException e) {
             LOG.warn("Minha conta: resposta da central ilegível.");
             throw IntegracaoException.centralIndisponivel();
+        }
+        liberarSeJaPagou(consultoriaId, conta);
+        return Optional.of(conta);
+    }
+
+    /**
+     * A Central já a tem como ativa e aqui segue bloqueada (pagou e o webhook falhou): sincroniza agora, sem esperar a rodada de
+     * 8 h. O app recarrega a Minha conta depois do pagamento. A sincronização nunca lança.
+     */
+    private void liberarSeJaPagou(UUID consultoriaId, MinhaContaDto conta) {
+        if (conta.contratacao() != null && conta.contratacao().situacaoComercial() == SituacaoComercial.ATIVA
+                && !acesso.decidir(consultoriaId).liberado()) {
+            sincronizacao.executar();
         }
     }
 

@@ -22,7 +22,7 @@ import { ehLojaDesligada } from '../dominio/lojaDesligada';
 import { ehMarketplaceDesligado } from '../dominio/marketplaceDesligado';
 import { ehVitrineDesligada } from '../dominio/vitrineDesligada';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
-import { CODIGO_ACESSO_BLOQUEADO, ehTesteEncerrado } from '../dominio/testeEncerrado';
+import { CODIGO_ACESSO_BLOQUEADO, ehAtrasoDePagamento, ehTesteEncerrado } from '../dominio/testeEncerrado';
 import { apagarRefresh, lerRefresh, salvarRefresh } from '../sessao/armazenamentoSeguro';
 import {
   devoRepetir,
@@ -85,7 +85,7 @@ let aoLojaDesligadaSessao: (() => void) | null = null;
 let aoMarketplaceDesligadoSessao: (() => void) | null = null;
 let aoAcessoPausadoSessao: (() => void) | null = null;
 let aoContratoPendenteSessao: (() => void) | null = null;
-let aoTesteEncerradoSessao: (() => void) | null = null;
+let aoTesteEncerradoSessao: ((atraso: boolean) => void) | null = null;
 /** O 403 `ACESSO_BLOQUEADO` da última renovação recusada (consultoria bloqueada), para a entrada dizer o porquê; some ao abrir sessão. */
 let bloqueioDaRenovacao: ErroApi | null = null;
 /** Quem está com a sessão aberta nesta aba; a renovação que devolve outra pessoa não é aceita. */
@@ -166,9 +166,10 @@ export function aoContratoPendente(callback: (() => void) | null) {
 
 /**
  * O SessaoProvider é avisado quando uma rota responde 403 `ACESSO_BLOQUEADO` com o motivo `TESTE_ENCERRADO` (o teste acabou com
- * a sessão do Administrador aberta): o perfil passa a mostrar só a tela de bloqueio e a Minha conta, sem deslogar.
+ * a sessão do Administrador aberta): o perfil passa a mostrar só a tela de bloqueio e a Minha conta, sem deslogar. Vale
+ * também para o motivo `ATRASO_PAGAMENTO` (`atraso` verdadeiro).
  */
-export function aoTesteEncerrado(callback: (() => void) | null) {
+export function aoTesteEncerrado(callback: ((atraso: boolean) => void) | null) {
   aoTesteEncerradoSessao = callback;
 }
 
@@ -296,8 +297,9 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
     if (ehContratoPendente(erro)) {
       aoContratoPendenteSessao?.();
     }
-    if (ehTesteEncerrado(erro)) {
-      aoTesteEncerradoSessao?.();
+    const atraso = ehAtrasoDePagamento(erro);
+    if (atraso || ehTesteEncerrado(erro)) {
+      aoTesteEncerradoSessao?.(atraso);
     }
     throw erro;
   }
