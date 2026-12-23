@@ -231,6 +231,9 @@ test('390: com descanso correndo a barra fica; depois de pular, volta a sumir ao
   await page.getByRole('button', { name: '5 min', exact: true }).click();
   // A execução não tem a navegação de baixo (30/11): sai pela seta (vai à divisão, sem recarregar, 01/12) e abre a Dieta.
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+  // A barra da divisão ainda entrando: o toque pegava o menu trocando de lugar na CI (23/12).
+  await expect(page).not.toHaveURL(/sae1/);
+  await barraVisivel(page);
   await menu(page).getByRole('link', { name: /^Dieta/ }).click();
   await expect(page).toHaveURL(/\/aluno\/dieta$/);
   const cronometro = page.getByRole('timer', { name: 'Descanso' });
