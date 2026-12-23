@@ -110,6 +110,8 @@ export interface EuResponse {
   migracaoAssistidaHabilitada?: boolean;
   /** Avisos pelo WhatsApp oficial da Meta ligados na plataforma; falso ou ausente = o app esconde tudo. */
   whatsappHabilitado?: boolean;
+  /** Sincronização com o Google Agenda ligada na plataforma (só equipe); falso ou ausente = o app esconde tudo. */
+  googleAgendaHabilitado?: boolean;
   /** Domínio de e-mail próprio da consultoria ligado na plataforma; falso ou ausente = o app esconde tudo. */
   emailDominioProprioHabilitado?: boolean;
   /** Contrato digital ligado na plataforma; falso ou ausente = o app esconde tudo e não consulta. */
@@ -2907,3 +2909,6 @@ export interface DominioDeEmail {
   registros: RegistroDns[];
   versao?: number | null;
 }
+
+/** `REVOGADO` e `AGENDA_APAGADA`: parou de sincronizar, é preciso conectar de novo. */
+export type SituacaoGoogleAgenda = 'DESCONECTADA' | 'CONECTADA' | 'REVOGADO' | 'AGENDA_APAGADA';

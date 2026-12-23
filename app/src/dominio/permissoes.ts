@@ -133,6 +133,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   // O editor dos PDFs (fora da busca: só se chega pela galeria) segue a mesma regra; caminho exato, outra subrota falha fechado.
   if(caminho==='/treinador/documentos/personalizar') return administrador&&tem('MARCA_ALTERAR');
   if(caminho==='/treinador/whatsapp') return tem('WHATSAPP_ALTERAR');
+  // Google Agenda do próprio membro: quem vê a Agenda; a chave da plataforma esconde o cartão e a tela.
+  if(caminho==='/treinador/google-agenda') return tem('AGENDA_LER');
   // Contratos (modelos): a chave da plataforma esconde o item no hub; a guarda da rota é a permissão de ler.
   if(caminho==='/treinador/contratos') return tem('CONTRATO_LER');
   if(caminho==='/treinador/layouts') return tem('LAYOUT_LER');

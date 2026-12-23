@@ -15,9 +15,9 @@ export function useDuasColunas(): boolean {
 
 /** Cartões que o perfil vê (a mesma regra do menu e da guarda; tudo vem da sessão, sem carregar nada). */
 export function useCartoesDoPerfil() {
-  const { pode, perfilEquipe, soAlunosProprios, pagamentosHabilitados, funcionalidadesDoPlano, recebimentoOnlineHabilitado, overtrainingPayHabilitado, whatsappHabilitado, emailDominioProprioHabilitado, contratosHabilitados, regrasAtencaoHabilitada, agenteHabilitado } = useSessao();
+  const { pode, perfilEquipe, soAlunosProprios, pagamentosHabilitados, funcionalidadesDoPlano, recebimentoOnlineHabilitado, overtrainingPayHabilitado, whatsappHabilitado, googleAgendaHabilitado, emailDominioProprioHabilitado, contratosHabilitados, regrasAtencaoHabilitada, agenteHabilitado } = useSessao();
   const administrador = !!perfilEquipe?.acessoTotal;
-  return cartoesVisiveis({ pode, administrador, pagamentosHabilitados, liberadas: funcionalidadesDoPlano, soAlunosProprios, chaves: { recebimentoOnlineHabilitado, overtrainingPayHabilitado, whatsappHabilitado, emailDominioProprioHabilitado, contratosHabilitados, regrasAtencaoHabilitada, agenteHabilitado } });
+  return cartoesVisiveis({ pode, administrador, pagamentosHabilitados, liberadas: funcionalidadesDoPlano, soAlunosProprios, chaves: { recebimentoOnlineHabilitado, overtrainingPayHabilitado, whatsappHabilitado, googleAgendaHabilitado, emailDominioProprioHabilitado, contratosHabilitados, regrasAtencaoHabilitada, agenteHabilitado } });
 }
 
 export const textoDoResultado = (n: number) => (n === 1 ? '1 configuração encontrada' : `${n} configurações encontradas`);

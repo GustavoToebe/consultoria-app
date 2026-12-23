@@ -48,6 +48,13 @@ pagamentos. Para estas ações, o sistema não envia ao provedor o valor, o venc
 apenas se o cartão de confirmação foi mostrado ou responde com uma recusa de texto fixo. Ficam registrados quem pediu e
 confirmou, qual foi a ação e quando. [REVISAR COM ADVOGADO: valores e pagamentos de alunos citados pela equipe na conversa e enviados ao provedor de IA]
 
+**Google Agenda (opcional, só a equipe).** Cada pessoa da equipe pode ligar a própria conta do Google para ver nela os
+compromissos em que é a responsável. Vão para o Google, para uma agenda separada: o tipo do compromisso (por exemplo,
+"Consulta"), a data, o horário, o local escrito pela equipe e o link da chamada. Não vão o nome do aluno, o e-mail, o
+telefone, observações, dados de saúde nem cobranças. A sincronização é só de ida: a plataforma não lê as agendas da
+pessoa. Desligar apaga a agenda criada e revoga o acesso. O uso das informações recebidas das APIs do Google segue a
+Política de Dados do Usuário dos Serviços de API do Google, inclusive os requisitos de uso limitado. [REVISAR COM ADVOGADO: envio de dados de compromisso ao Google e transferência internacional]
+
 ## 6. Onde os dados ficam
 Os dados ficam em servidor localizado no **Canadá**. Isso é uma transferência internacional de dados, feita com as
 medidas de segurança descritas abaixo. [REVISAR COM ADVOGADO: base legal da transferência internacional]

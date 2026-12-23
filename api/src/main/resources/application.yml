@@ -155,6 +155,17 @@ treinos:
   # padrão: as rotas respondem 503 WHATSAPP_INDISPONIVEL, nada é enfileirado ou enviado e a API sobe sem nenhuma variável abaixo
   # (GET /eu traz whatsappHabilitado). Ligado, a subida exige as chaves de cifra do token de acesso de cada consultoria, o app
   # secret (assina o webhook) e o verify token, todos sem valor padrão. A URL da Graph API só muda em teste (servidor de mentira).
+  # Sincronização só de ida com o Google Agenda (docs/planos/google-agenda.md). Desligada por padrão: as rotas respondem 503
+  # GOOGLE_AGENDA_INDISPONIVEL, o job não faz nada e a API sobe sem nenhuma variável abaixo (GET /eu traz googleAgendaHabilitado).
+  # Ligada, a subida exige o client id, o client secret e as chaves de cifra, sem valor padrão. O Google devolve a pessoa para
+  # {APP_URL}/treinador/google-agenda (cadastre esse endereço no projeto do Google).
+  google-agenda:
+    habilitado: ${TREINOS_GOOGLE_AGENDA_HABILITADO:false}
+    client-id: ${TREINOS_GOOGLE_AGENDA_CLIENT_ID:}
+    client-secret: ${TREINOS_GOOGLE_AGENDA_CLIENT_SECRET:}
+    chaves: ${TREINOS_GOOGLE_AGENDA_CHAVES:}
+    chave-ativa: ${TREINOS_GOOGLE_AGENDA_CHAVE_ATIVA:}
+    envio-agendado: ${TREINOS_GOOGLE_AGENDA_ENVIO_AGENDADO:true}
   whatsapp:
     habilitado: ${TREINOS_WHATSAPP_HABILITADO:false}
     chaves: ${TREINOS_WHATSAPP_CHAVES:}

@@ -1,0 +1,181 @@
+package br.com.treinos.api.googleagenda;
+
+import br.com.treinos.api.web.Fuso;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/** {@link GoogleCliente} com o HTTP do JDK: tempo máximo curto e sem redirecionamento (o token iria junto). */
+@Component
+class GoogleClienteHttp implements GoogleCliente {
+
+    private final GoogleAgendaProperties propriedades;
+    private final HttpClient http;
+    private final JsonMapper json = new JsonMapper();
+
+    GoogleClienteHttp(GoogleAgendaProperties propriedades) {
+        this.propriedades = propriedades;
+        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(propriedades.timeoutSegundos()))
+                .followRedirects(HttpClient.Redirect.NEVER).build();
+    }
+
+    @Override
+    public Concessao trocarCodigo(String codigo, String enderecoDeRetorno) {
+        JsonNode r = token(Map.of("grant_type", "authorization_code", "code", codigo, "redirect_uri", enderecoDeRetorno));
+        return new Concessao(r.path("refresh_token").asString(""), r.path("access_token").asString(""),
+                r.path("scope").asString(""));
+    }
+
+    @Override
+    public String renovar(String tokenDeRenovacao) {
+        String acesso = token(Map.of("grant_type", "refresh_token", "refresh_token", tokenDeRenovacao))
+                .path("access_token").asString("");
+        if (acesso.isEmpty()) {
+            throw new Falha("RESPOSTA_INVALIDA");
+        }
+        return acesso;
+    }
+
+    @Override
+    public String criarAgenda(String tokenDeAcesso, String nome) {
+        ObjectNode corpo = json.createObjectNode().put("summary", nome).put("timeZone", Fuso.BRASILIA.getId());
+        HttpResponse<String> r = enviar(api("/calendars", tokenDeAcesso).POST(corpoJson(corpo)));
+        exigir2xx(r);
+        String id = ler(r.body()).path("id").asString("");
+        if (id.isEmpty()) {
+            throw new Falha("RESPOSTA_INVALIDA");
+        }
+        return id;
+    }
+
+    @Override
+    public void gravarEvento(String tokenDeAcesso, String agendaId, Evento e) {
+        ObjectNode corpo = json.createObjectNode().put("id", e.id()).put("status", "confirmed").put("summary", e.titulo());
+        if (e.local() != null) {
+            corpo.put("location", e.local());
+        }
+        if (e.descricao() != null) {
+            corpo.put("description", e.descricao());
+        }
+        corpo.putObject("start").put("dateTime", quando(e.inicio())).put("timeZone", Fuso.BRASILIA.getId());
+        corpo.putObject("end").put("dateTime", quando(e.fim())).put("timeZone", Fuso.BRASILIA.getId());
+        // PUT substitui o evento inteiro (e traz de volta o apagado); o que ainda não existe é inserido com o nosso id.
+        HttpResponse<String> r = enviar(api(eventos(agendaId) + "/" + e.id(), tokenDeAcesso).PUT(corpoJson(corpo)));
+        if (r.statusCode() == 404) {
+            r = enviar(api(eventos(agendaId), tokenDeAcesso).POST(corpoJson(corpo)));
+            if (r.statusCode() == 404) {
+                throw new AgendaNaoEncontrada();
+            }
+        }
+        exigir2xx(r);
+    }
+
+    @Override
+    public void apagarEvento(String tokenDeAcesso, String agendaId, String eventoId) {
+        exigir2xxOuSumido(enviar(api(eventos(agendaId) + "/" + eventoId, tokenDeAcesso).DELETE()));
+    }
+
+    @Override
+    public void apagarAgenda(String tokenDeAcesso, String agendaId) {
+        exigir2xxOuSumido(enviar(api("/calendars/" + codificar(agendaId), tokenDeAcesso).DELETE()));
+    }
+
+    @Override
+    public void revogar(String token) {
+        HttpResponse<String> r = enviar(formulario(propriedades.revogacaoUrl(), Map.of("token", token)));
+        // 400 = o Google já não conhece o token: é o que se queria.
+        if (r.statusCode() != 400) {
+            exigir2xx(r);
+        }
+    }
+
+    private JsonNode token(Map<String, String> pedido) {
+        Map<String, String> campos = new java.util.HashMap<>(pedido);
+        campos.put("client_id", propriedades.clientId());
+        campos.put("client_secret", propriedades.clientSecret());
+        HttpResponse<String> r = enviar(formulario(propriedades.tokenUrl(), campos));
+        if (r.statusCode() == 400 && "invalid_grant".equals(ler(r.body()).path("error").asString(""))) {
+            throw new Revogado();
+        }
+        exigir2xx(r);
+        return ler(r.body());
+    }
+
+    private HttpRequest.Builder formulario(String url, Map<String, String> campos) {
+        String corpo = campos.entrySet().stream().map(c -> c.getKey() + "=" + codificar(c.getValue()))
+                .collect(Collectors.joining("&"));
+        return pedido(url).header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(corpo));
+    }
+
+    private HttpRequest.Builder api(String caminho, String tokenDeAcesso) {
+        return pedido(propriedades.apiUrl() + caminho).header("Authorization", "Bearer " + tokenDeAcesso)
+                .header("Content-Type", "application/json");
+    }
+
+    private HttpRequest.Builder pedido(String url) {
+        return HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(propriedades.timeoutSegundos()))
+                .header("Accept", "application/json");
+    }
+
+    private HttpRequest.BodyPublisher corpoJson(ObjectNode corpo) {
+        return HttpRequest.BodyPublishers.ofString(json.writeValueAsString(corpo));
+    }
+
+    private HttpResponse<String> enviar(HttpRequest.Builder pedido) {
+        try {
+            return http.send(pedido.build(), HttpResponse.BodyHandlers.ofString());
+        } catch (IOException e) {
+            throw new Falha(e.getClass().getSimpleName());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Falha("InterruptedException");
+        }
+    }
+
+    private JsonNode ler(String corpo) {
+        try {
+            return json.readTree(corpo);
+        } catch (RuntimeException e) {
+            throw new Falha("RESPOSTA_INVALIDA");
+        }
+    }
+
+    private static void exigir2xx(HttpResponse<String> r) {
+        if (r.statusCode() / 100 != 2) {
+            throw new Falha("HTTP_" + r.statusCode());
+        }
+    }
+
+    private static void exigir2xxOuSumido(HttpResponse<String> r) {
+        if (r.statusCode() != 404 && r.statusCode() != 410) {
+            exigir2xx(r);
+        }
+    }
+
+    private static String eventos(String agendaId) {
+        return "/calendars/" + codificar(agendaId) + "/events";
+    }
+
+    private static String codificar(String valor) {
+        return URLEncoder.encode(valor, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private static String quando(Instant instante) {
+        return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(instante.atZone(Fuso.BRASILIA));
+    }
+}
