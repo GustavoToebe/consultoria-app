@@ -12,6 +12,13 @@ Trecho do `AGENTS.md` movido em 21/12/2026. Três trechos foram atualizados na m
   `../central-unificada/central-api-back/deploy/`; não executar scripts de produção como teste.
   Acesso ao outro repo não autoriza mudanças fora do escopo solicitado.
 - VPS: as regras de acesso do Claude estão no `AGENTS.md` da Central, item "Acesso do Claude à VPS" (`../central-unificada/AGENTS.md`).
+- **Fila de lotes e níveis de teste (Gustavo, 23/12; vale sobre o item "Verificações locais" onde conflitar).** Quem desenvolve roda só
+  o que se liga à mudança: unitário, e2e da tela, classe Java. Suítes completas são do lote, uma vez, na CI. Equipe: 1 coordenador, 4 a 6
+  desenvolvedores, 1 ou 2 revisores. Entrega pronta: `sh ~/.claude/scripts/fila.sh por <branch>` (`urgente` passa na frente); o integrador
+  roda `fila.sh rodar`, que fecha o lote com 5 entregas ou 20 min sobre a `main`, abre um PR e mescla com tudo verde. Um lote pesado de
+  front na CI por vez, um só de back pode ir junto; nada entra num lote em teste; lote vermelho tem a entrega culpada retirada. Migration,
+  auth, pagamento, LGPD e integração sensível só entram depois de revisão separada. CI pelo `ci-mesclar.sh` (saída 8 do `gh pr checks` é
+  pendente, não falha); teste pesado no PC pelo `pesado.sh` (memória livre decide). Passos e tempos em `docs/planos/produtividade-23-12.md`.
 - Verificações locais: `mvn verify` em `api/` (JDK 25, Docker/Testcontainers);
   `npm run typecheck`, `npm run lint` e `npm test` em `app/`. Dependências Expo
   seguem `npx expo install`; preservar a exceção documentada de `@plataforma/web`.
