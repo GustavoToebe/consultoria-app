@@ -59,7 +59,7 @@ class RoteadorInterpretadorIaTest {
     @Test
     void semAPropriedadeOProvedorConfiguradoNuncaEChamadoEOValorSentinelaNaoSai() {
         for (String provedor : List.of("gemini", "claude")) {
-            RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config(provedor, false), gemini, claude, regras);
+            RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config(provedor, false), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
 
             RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
 
@@ -76,7 +76,7 @@ class RoteadorInterpretadorIaTest {
     @Test
     void comAPropriedadeLigadaOConectorRecebeOContextoMasFalhaVoltaParaRegras() {
         when(gemini.interpretar(any())).thenThrow(new IllegalStateException("falha fixa"));
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regras);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
 
         RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
 
@@ -93,7 +93,7 @@ class RoteadorInterpretadorIaTest {
     void http4xxDoClaudeEDefinitivoUmaChamadaSoEMotivoProprio() {
         when(claude.interpretar(any())).thenThrow(new FalhaDefinitivaDoProvedor("Falha na chamada Claude (HTTP 400).",
                 FalhaDoProvedor.Detalhe.doTipo("invalid_request_error")));
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
         roteador.espera = java.time.Duration.ZERO;
 
         RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
@@ -110,7 +110,7 @@ class RoteadorInterpretadorIaTest {
         String repetido = "mensagem-do-provedor-9f3a " + SENTINELA;
         when(claude.interpretar(any())).thenThrow(new FalhaDefinitivaDoProvedor("Falha na chamada Claude (HTTP 400).",
                 new FalhaDoProvedor.Detalhe("invalid_request_error", "req_fake123", repetido)));
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
 
         roteador.interpretarComModo(contexto(), UUID.randomUUID());
 
@@ -122,7 +122,7 @@ class RoteadorInterpretadorIaTest {
     @Test
     void respostaQueNaoDecodificaTambemEDefinitivaESemNovaTentativa() {
         when(claude.interpretar(any())).thenThrow(new IllegalStateException("Falha ao decodificar a resposta do Claude."));
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
 
         RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
 
@@ -133,7 +133,7 @@ class RoteadorInterpretadorIaTest {
     @Test
     void comAPropriedadeLigadaEProvedorComSucessoRetornaModoIa() {
         when(gemini.interpretar(any())).thenReturn(new ResultadoInterpretacao(List.of(), List.of()));
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regras);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
 
         RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
 
@@ -227,7 +227,7 @@ class RoteadorInterpretadorIaTest {
                         null, null, null, true, "kg", List.of())))));
         when(gemini.interpretar(any())).thenReturn(new ResultadoInterpretacao(List.of(new ResultadoInterpretacao.PropostaGrupo(
                 "a.pdf", "Fulano", null, null, null, null, List.of(), treino, null)), List.of()));
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regras);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
 
         RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
 
@@ -310,7 +310,7 @@ class RoteadorInterpretadorIaTest {
         doReturn(List.of("Arroz")).when(regrasComBiblioteca).nomesDeAlimentos();
         when(gemini.interpretar(any())).thenReturn(new ResultadoInterpretacao(List.of(), List.of()));
 
-        new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regrasComBiblioteca)
+        new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regrasComBiblioteca, org.mockito.Mockito.mock(CreditosDaLeitura.class))
                 .interpretarComModo(contexto());
 
         ArgumentCaptor<ContextoIa> enviado = ArgumentCaptor.forClass(ContextoIa.class);
@@ -320,7 +320,7 @@ class RoteadorInterpretadorIaTest {
 
         // Envio desligado: nem a biblioteca é buscada.
         InterpretadorPorRegras regrasDesligado = spy(new InterpretadorPorRegras());
-        new RoteadorInterpretadorIa(config("claude", false), gemini, claude, regrasDesligado).interpretarComModo(contexto());
+        new RoteadorInterpretadorIa(config("claude", false), gemini, claude, regrasDesligado, org.mockito.Mockito.mock(CreditosDaLeitura.class)).interpretarComModo(contexto());
         verify(regrasDesligado, never()).nomesDeExercicios();
         verify(regrasDesligado, never()).nomesDeAlimentos();
     }
@@ -342,7 +342,7 @@ class RoteadorInterpretadorIaTest {
     @Test
     void respostaCortadaDoProvedorViraMotivoProprioEcaiNasRegras() {
         when(claude.interpretar(any())).thenThrow(new DecodificadorDaProposta.RespostaCortada("Claude"));
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
 
         RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
 
@@ -365,7 +365,7 @@ class RoteadorInterpretadorIaTest {
     void falhaPassageiraDoProvedorTentaDeNovoUmaVezEVoltaAIa() {
         when(gemini.interpretar(any())).thenThrow(new FalhaPassageiraDoProvedor("429"))
                 .thenReturn(new ResultadoInterpretacao(List.of(), List.of()));
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regras);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
         roteador.espera = java.time.Duration.ZERO;
 
         RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
@@ -378,7 +378,7 @@ class RoteadorInterpretadorIaTest {
     @Test
     void duasFalhasPassageirasVoltamParaRegrasSemTerceiraTentativa() {
         when(gemini.interpretar(any())).thenThrow(new FalhaPassageiraDoProvedor("503"));
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regras);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("gemini", true), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
         roteador.espera = java.time.Duration.ZERO;
 
         RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());
@@ -390,7 +390,7 @@ class RoteadorInterpretadorIaTest {
     @Test
     void respostaCortadaNuncaTentaDeNovo() {
         when(claude.interpretar(any())).thenThrow(new DecodificadorDaProposta.RespostaCortada("Claude"));
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config("claude", true), gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
         roteador.espera = java.time.Duration.ZERO;
 
         RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto());

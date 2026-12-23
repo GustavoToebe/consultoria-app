@@ -1,6 +1,6 @@
 # Explicação da WS e o RIR da série
 
-Situação: Planejando (aguarda a conversa do Gustavo com o Saraiva) · Onde: main · Atualizado: 02/12/2026
+Situação: Entregue em 23/12 na branch `decisoes-editor-23-12` (Opção 1, D2 mantida) · Onde: main · Atualizado: 02/12/2026
 
 ## Objetivo
 A explicação do tipo WS que o aluno lê ao tocar em "WS" diz "Vá até a falha." mesmo quando o treinador deixou o RIR da série em "Não prescrito". A explicação do tipo não deve contradizer o esforço que a série mostra.
@@ -18,7 +18,7 @@ A explicação do tipo WS que o aluno lê ao tocar em "WS" diz "Vá até a falha
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| D1 | Como a explicação segue o RIR | **Opção 1 (recomendada):** tirar "Vá até a falha." da explicação padrão da WS. A explicação fala só do tipo, e o esforço fica na meta da série. **Opção 2:** montar a frase a partir do esforço (RIR 0 vira "Vá até a falha.", RIR n vira "Pare com n repetições sobrando.", sem RIR não há frase) num lugar só, com o espelho igual. | a decidir (Gustavo, com o Saraiva) |
+| D1 | Como a explicação segue o RIR | **Opção 1 (recomendada):** tirar "Vá até a falha." da explicação padrão da WS. A explicação fala só do tipo, e o esforço fica na meta da série. **Opção 2:** montar a frase a partir do esforço (RIR 0 vira "Vá até a falha.", RIR n vira "Pare com n repetições sobrando.", sem RIR não há frase) num lugar só, com o espelho igual. | Opção 1, Gustavo em 23/12 |
 | D2 | Cópias já gravadas | Sem migração de dados. Muda só o padrão novo, ou seja, consultorias novas e o espelho do app. As existentes mantêm o texto até o treinador editar a metodologia. As versões publicadas são imutáveis. | proposta |
 
 **Por que a Opção 1:**
@@ -27,8 +27,8 @@ A explicação do tipo WS que o aluno lê ao tocar em "WS" diz "Vá até a falha
 - A Opção 1 troca duas strings e os testes, e a meta da série já diz o esforço certo.
 
 ## Passos
-- [ ] 1. API: tirar "Vá até a falha." da explicação da WS em `ConfiguracaoConsultoria.padrao()` (197). Em `MetodologiaTest.java` (95-121), afirmar que a explicação da WS não menciona "falha". O `ReceitasPadraoGarantidasIntegrationTest:109` compara com `padrao()` e continua verde. Executor: `executor` (Sonnet). Aceitação: `mvn verify` verde — commit/run: —
-- [ ] 2. App: conferir que o texto da WS em `metodologiaPadrao.ts:66-67` fica igual ao da API (hoje já está sem a frase) e acrescentar a mesma afirmação sobre a WS em `metodologiaPadrao.test.ts` (hoje o teste olha só o TOP_SET, linha 38). Executor: `executor-rapido`. Aceitação: `npm run typecheck`, `npm run lint` e `npm test` verdes — commit/run: —
+- [x] 1. API: tirar "Vá até a falha." da explicação da WS em `ConfiguracaoConsultoria.padrao()` (197). Em `MetodologiaTest.java` (95-121), afirmar que a explicação da WS não menciona "falha". O `ReceitasPadraoGarantidasIntegrationTest:109` compara com `padrao()` e continua verde. Executor: `executor` (Sonnet). Aceitação: `mvn verify` verde — commit/run: —
+- [x] 2. App: conferir que o texto da WS em `metodologiaPadrao.ts:66-67` fica igual ao da API (hoje já está sem a frase) e acrescentar a mesma afirmação sobre a WS em `metodologiaPadrao.test.ts` (hoje o teste olha só o TOP_SET, linha 38). Executor: `executor-rapido`. Aceitação: `npm run typecheck`, `npm run lint` e `npm test` verdes — commit/run: —
 - [ ] 3. Conferir o e2e `e2e/exercicio-aluno.spec.ts:28-30`: o `/Working set:/` e o `/até a falha/` da meta continuam valendo. Rodar só essa spec, sem mudança. Executor: `executor-rapido` — commit/run: —
 - [ ] 4. Se o Gustavo escolher a Opção 2: replanejar antes de qualquer código (regra pura em `dominio/` e em Java, assinatura de `selosDaSerie`, comportamento com o texto editado) — commit/run: —
 

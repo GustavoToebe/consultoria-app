@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, CircleCheck } from 'lucide-react-native';
+import { ChevronLeft, CircleCheck, Pencil } from 'lucide-react-native';
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, BackHandler, findNodeHandle, Platform, StyleSheet, View, type TextInput } from 'react-native';
 
@@ -7,16 +7,13 @@ import { ErroApi } from '../../api/cliente';
 import { enviarInscricao, inscricaoPublica } from '../../api/rotas';
 import type { RespostaAtualizacao, RespostasAtualizacao } from '../../api/tipos';
 import type { CampoDaInscricao } from '../../api/inscricoesTipos';
-import { QuestionarioAtualizacao } from '../../aluno/atualizacao/QuestionarioAtualizacao';
+import { alvoDaPergunta, QuestionarioAtualizacao } from '../../aluno/atualizacao/QuestionarioAtualizacao';
 import { apagarIndicacao, guardarIndicacao, indicacaoGuardada, lerIndicacaoDoFragmento } from '../../dominio/indicacaoNoLink';
 import { errosRespostasAtualizacao, tamanhoDoTexto } from '../../dominio/respostasAtualizacao';
 import {
-  contatoGuardado,
-  contatoParaGuardar,
   corpoDaInscricao,
   errosDaInscricao,
   errosDoContato,
-  INSCRICAO_VAZIA,
   INTERESSES,
   LIMITES_INSCRICAO,
   mascaraWhatsapp,
@@ -26,6 +23,8 @@ import {
   parteComErro,
   ORIGENS_INFORMADAS,
   PREVISOES,
+  rascunhoGuardado,
+  rascunhoParaGuardar,
   respostasDaPagina,
   TEXTO_LIMITE_DA_INSCRICAO,
   temSegundaParte,
@@ -54,18 +53,19 @@ import { EscolhaDoPlano } from '../../publico/inscricao/EscolhaDoPlano';
 import { LayoutDaInscricao, SecaoDoFormulario } from '../../publico/inscricao/LayoutDaInscricao';
 import { PassosDaInscricao } from '../../publico/inscricao/PassosDaInscricao';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, RAIO } from '../../tema/tokens';
+import { espaco, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { Botao } from '../../ui/Botao';
-import { CaixaSelecao } from '../../ui/CaixaSelecao';
+import { ComCorDoFormulario, pecaDoFormulario } from '../../ui/corDoFormulario';
 import { OPCOES_DE_SEXO } from '../../dominio/sexo';
 import { Campo } from '../../ui/Campo';
 import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
-import { Escolha } from '../../ui/Escolha';
 import { Carregando, MensagemErro } from '../../ui/Estados';
 import { codigoApi, errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { LinksDosTermos } from '../../ui/LinksDosTermos';
 import { LinkTexto } from '../../ui/LinkTexto';
+import { elementoDaWeb } from '../../ui/FaixaRolavel';
+import { OpcoesDoFormulario } from '../../ui/OpcoesDoFormulario';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { RedesSociais } from '../../ui/RedesSociais';
 import { Tela } from '../../ui/Tela';
@@ -86,14 +86,14 @@ import { VerificacaoHumana } from '../../ui/VerificacaoHumana';
  * Fora das áreas logadas: segue o tema do aparelho e mostra a marca da consultoria (`LayoutDaInscricao`). Depois do envio só
  * a mensagem neutra; nada da fila nem de outras pessoas aparece.
  */
-// Contato guardado na guia (só nome, WhatsApp, e-mail e Instagram; `contatoParaGuardar`). Chave por link.
-const chaveDoContato = (codigo: string) => `inscricao_${codigo}`;
+// O que a pessoa já respondeu, guardado só nesta guia (`rascunhoParaGuardar`). Chave por link.
+const chaveDoRascunho = (codigo: string) => `inscricao_${codigo}`;
 // O próprio acesso ao `sessionStorage` lança em navegador com armazenamento bloqueado: sem guarda, a página funciona igual.
 const guardaDaGuia = () => {
   try { return Platform.OS === 'web' && typeof window !== 'undefined' ? window.sessionStorage ?? null : null; } catch { return null; }
 };
-function contatoSalvo(codigo: string) {
-  try { return codigo ? contatoGuardado(guardaDaGuia()?.getItem(chaveDoContato(codigo)) ?? null) : {}; } catch { return {}; }
+function rascunhoSalvo(codigo: string) {
+  try { return rascunhoGuardado(codigo ? guardaDaGuia()?.getItem(chaveDoRascunho(codigo)) ?? null : null); } catch { return rascunhoGuardado(null); }
 }
 
 const PARTES = ['Seu contato', 'Sobre você'] as const;
@@ -105,13 +105,15 @@ export default function Inscricao() {
   const origemLink = origemDoLink(origem);
   const pagina = useCarregar(codigo ? `inscricao-publica:${codigo}` : null, () => inscricaoPublica(codigo));
   const verificacao = useVerificacaoHumana();
-  const [dados, setDados] = useState<DadosDaInscricao>(() => ({ ...INSCRICAO_VAZIA, ...contatoSalvo(codigo) }));
+  const { cores } = useTema();
+  const [rascunho] = useState(() => rascunhoSalvo(codigo));
+  const [dados, setDados] = useState<DadosDaInscricao>(rascunho.dados);
   const [ciencia, setCiencia] = useState(false);
-  const [respostas, setRespostas] = useState<RespostasAtualizacao>({});
+  const [respostas, setRespostas] = useState<RespostasAtualizacao>(rascunho.respostas);
   // Só a escolha que a pessoa fez nos cartões; a que vale (com um plano só, ele já vem marcado) é calculada.
-  const [escolhaDoPlano, setEscolhaDoPlano] = useState<string | null>(null);
+  const [escolhaDoPlano, setEscolhaDoPlano] = useState<string | null>(rascunho.escolhaDoPlano);
   // Texto de "Outro" da página completa (`planoOutroTexto`); na Ficha rápida ele é a resposta da pergunta do plano.
-  const [textoDoOutroPlano, setTextoDoOutroPlano] = useState('');
+  const [textoDoOutroPlano, setTextoDoOutroPlano] = useState(rascunho.textoDoOutroPlano);
   const [campos, setCampos] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -130,22 +132,40 @@ export default function Inscricao() {
   const refIndicadoPor = useRef<TextInput>(null);
   const refPlano = useRef<{ focus: () => void } | null>(null);
   const refOutroPlano = useRef<TextInput>(null);
-  // Duas partes antes de um envio só (D6): o que foi digitado fica neste estado ao ir e voltar. Na web, só o contato
-  // (nome, WhatsApp, e-mail e Instagram) também fica no `sessionStorage` desta guia, para recarregar sem redigitar: some ao fechar a
-  // guia e é apagado ao enviar com sucesso. As respostas, a ciência e os outros campos ficam só na memória da página.
+  const refCiencia = useRef<{ focus: () => void } | null>(null);
+  // As perguntas do treinador na tela, por id: levam o foco à primeira que falta responder.
+  const refPerguntas = useRef(new Map<string, View>());
+  // Duas partes antes de um envio só (D6): o que foi digitado fica neste estado ao ir e voltar. Na web também fica no
+  // `sessionStorage` desta guia (23/12), porque o navegador de dentro do Instagram recria a página ao trocar de app: some ao fechar a
+  // guia e é apagado ao enviar com sucesso. A ciência do texto fica só na memória.
   const [parte, setParte] = useState<ParteDaInscricao>(1);
   // Conta as trocas de parte feitas pela pessoa: o topo da parte rola e recebe o foco a cada uma.
   const [trocas, setTrocas] = useState(0);
   // Erros a focar depois de a parte deles aparecer (o campo da outra parte não está montado na hora do erro).
   const [paraFocar, setParaFocar] = useState<Record<string, string> | null>(null);
-  const focarErros = useCallback((locais: Record<string, string>) => focarPrimeiroComErro(locais, [
-    ['nome', refNome], ['whatsapp', refWhatsapp], ['email', refEmail], ['instagram', refInstagram], ['sexo', refSexo], ['objetivo', refObjetivo],
-    ['interesse', refInteresse], ['modalidade', refModalidade], ['previsaoInicio', refPrevisao], ['origem', refOrigem], ['indicadoPor', refIndicadoPor],
-    ['planoComercialId', refPlano], [ID_DA_PERGUNTA_DO_PLANO, refOutroPlano], ['planoOutroTexto', refOutroPlano],
-  ]), []);
-  useEffect(() => {
-    if (paraFocar) focarErros(paraFocar);
-  }, [paraFocar, focarErros]);
+  /** Leva o foco ao primeiro erro na ordem da tela e devolve a chave dele, para a rolagem. */
+  const focarErros = useCallback((locais: Record<string, string>): string | null => {
+    const fixos: Parameters<typeof focarPrimeiroComErro>[1] = [
+      ['nome', refNome], ['whatsapp', refWhatsapp], ['email', refEmail], ['instagram', refInstagram], ['sexo', refSexo], ['objetivo', refObjetivo],
+      ['interesse', refInteresse], ['modalidade', refModalidade], ['previsaoInicio', refPrevisao], ['origem', refOrigem], ['indicadoPor', refIndicadoPor],
+      ['planoComercialId', refPlano], [ID_DA_PERGUNTA_DO_PLANO, refOutroPlano], ['planoOutroTexto', refOutroPlano],
+    ];
+    const fixo = fixos.find(([chave]) => locais[chave]);
+    if (fixo) {
+      focarPrimeiroComErro(locais, fixos);
+      return fixo[0];
+    }
+    // `Map` na ordem em que as perguntas entraram na tela; a que apareceu por condição entra depois, então vale a posição.
+    const pergunta = [...refPerguntas.current].filter(([id]) => locais[id]).map(([id, vista]) => ({ id, no: elementoDaWeb(vista) }))
+      .sort((a, b) => (a.no && b.no && a.no.compareDocumentPosition(b.no) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1))[0];
+    if (pergunta) {
+      const controle = pergunta.no?.querySelector<HTMLElement>('input, textarea, [tabindex="0"], button');
+      setTimeout(() => controle?.focus({ preventScroll: true }), 0);
+      return alvoDaPergunta(pergunta.id);
+    }
+    if (locais.cienciaPrivacidade) setTimeout(() => refCiencia.current?.focus(), 0);
+    return locais.cienciaPrivacidade ? 'cienciaPrivacidade' : null;
+  }, []);
   const irPara = (p: ParteDaInscricao) => {
     setParte(p);
     setTrocas((t) => t + 1);
@@ -163,8 +183,15 @@ export default function Inscricao() {
 
   const mudar = (campo: keyof DadosDaInscricao) => (valor: string) =>
     setDados((d) => ({ ...d, [campo]: campo === 'whatsapp' ? mascaraWhatsapp(valor) : valor }));
-  const escolher = <K extends 'interesse' | 'modalidade' | 'previsaoInicio' | 'origem'>(campo: K) => (valor: DadosDaInscricao[K]) =>
-    setDados((d) => ({ ...d, [campo]: valor }));
+  /** Opções de um campo fixo, todas opcionais: tocar de novo na escolhida desmarca (vazio = não informou). */
+  const escolha = <K extends 'sexo' | 'interesse' | 'modalidade' | 'previsaoInicio' | 'origem'>(campo: K) => ({
+    marcadas: dados[campo] ? [dados[campo]] : [],
+    aoTocar: (valor: string) => {
+      setDados((d) => ({ ...d, [campo]: d[campo] === valor ? '' : valor }));
+      limparErro(campo);
+    },
+    erro: campos[campo],
+  });
 
   const texto = pagina.dados?.texto ?? null;
   const visiveis = pagina.dados?.campos ?? [];
@@ -214,15 +241,16 @@ export default function Inscricao() {
   }, []);
   useSemFragmentoNoEndereco();
 
-  const { nome, whatsapp, email, instagram } = dados;
+  // Só as respostas visíveis, como no envio: a que uma condição escondeu não fica guardada.
+  const paraGuardar = rascunhoParaGuardar({ dados, respostas: modelo ? respostasDaPagina(modelo, respostas) : respostas, escolhaDoPlano, textoDoOutroPlano });
   useEffect(() => {
     const guarda = guardaDaGuia();
     if (!guarda || !codigo) return;
     try {
-      if (recebida) guarda.removeItem(chaveDoContato(codigo));
-      else guarda.setItem(chaveDoContato(codigo), JSON.stringify(contatoParaGuardar({ ...INSCRICAO_VAZIA, nome, whatsapp, email, instagram })));
+      if (recebida) guarda.removeItem(chaveDoRascunho(codigo));
+      else guarda.setItem(chaveDoRascunho(codigo), paraGuardar);
     } catch { /* guia sem armazenamento (modo privado): só não guarda */ }
-  }, [nome, whatsapp, email, instagram, codigo, recebida]);
+  }, [paraGuardar, codigo, recebida]);
 
   // Se fechar a aba/janela na parte 2 sem enviar, avisa antes para não perder o digitado.
   useEffect(() => {
@@ -241,7 +269,7 @@ export default function Inscricao() {
     setRespostas((r) => ({ ...r, [id]: valor }));
     limparErro(id);
   };
-  const escolherPlano = (valor: string) => {
+  const escolherPlano = (valor: string | null) => {
     setEscolhaDoPlano(valor);
     limparErro('planoComercialId');
   };
@@ -349,6 +377,8 @@ export default function Inscricao() {
     return <Tela largura={LARGURA_PUBLICA}><Carregando /></Tela>;
   }
   const consultoria = pagina.dados.consultoria;
+  // A mesma cor no número da etapa, no escolhido, no foco e no botão principal; `null` (sem cor definida) fica no neutro.
+  const corDaMarca = pecaDoFormulario(consultoria.corPrimaria, cores);
   const frase = `Deixe seus dados para a equipe de ${consultoria.nome} conversar com você pelo WhatsApp. Não precisa criar conta.`;
   // Redes da consultoria (só https; sem nenhuma, a fileira não aparece).
   const links = redesPreenchidas(consultoria.redes);
@@ -394,7 +424,7 @@ export default function Inscricao() {
         {duasPartes ? (
           <>
             {erro ? <MensagemErro texto={erro} /> : null}
-            <BotaoPublico rotulo="Continuar" aoTocar={continuar} cor={consultoria.corPrimaria} />
+            <BotaoPublico rotulo="Continuar" aoTocar={continuar} cor={corDaMarca} />
           </>
         ) : null}
       </>,
@@ -403,8 +433,7 @@ export default function Inscricao() {
   if (naParte2 && (mostra('SEXO') || mostra('OBJETIVO'))) {
     secoes.push({
       chave: 'sobre', conteudo: <>
-        {mostra('SEXO') ? <Escolha ref={refSexo} rotulo="Sexo (opcional)" valor={dados.sexo} aoMudar={mudar('sexo')} erro={campos.sexo} distribuida
-          opcoes={[{ valor: '', rotulo: 'Não informar' }, ...OPCOES_DE_SEXO]} /> : null}
+        {mostra('SEXO') ? <OpcoesDoFormulario ref={refSexo} rotulo="Sexo (opcional)" opcoes={OPCOES_DE_SEXO} {...escolha('sexo')} /> : null}
         {mostra('OBJETIVO') ? <Campo ref={refObjetivo} rotulo="Objetivo (opcional)" valor={dados.objetivo} aoMudar={mudar('objetivo')} erro={campos.objetivo}
           linhas={3} maxLength={LIMITES_INSCRICAO.objetivo}
           ajuda="Em poucas palavras. Informações de saúde ficam para depois, se a inscrição for aceita." /> : null}
@@ -414,15 +443,15 @@ export default function Inscricao() {
   // Perguntas rápidas, todas opcionais: ajudam a equipe a direcionar o primeiro contato. Some se o treinador esconder as quatro.
   if (naParte2 && (mostra('INTERESSE') || mostra('MODALIDADE') || mostra('PREVISAO_INICIO') || mostra('ORIGEM'))) {
     secoes.push({
-      chave: 'rapidas', titulo: 'Perguntas rápidas', descricao: 'Opcionais. Ajudam a equipe a falar com você sobre o que importa.', conteudo: <>
-        {mostra('INTERESSE') ? <Escolha ref={refInteresse} rotulo="O que você procura?" valor={dados.interesse} aoMudar={escolher('interesse')} erro={campos.interesse} distribuida
-          opcoes={opcoesOpcionais(INTERESSES)} /> : null}
-        {mostra('MODALIDADE') ? <Escolha ref={refModalidade} rotulo="Como prefere o acompanhamento?" valor={dados.modalidade} aoMudar={escolher('modalidade')} erro={campos.modalidade} distribuida
-          opcoes={opcoesOpcionais(MODALIDADES_DESEJADAS)} /> : null}
-        {mostra('PREVISAO_INICIO') ? <Escolha ref={refPrevisao} rotulo="Quando quer começar?" valor={dados.previsaoInicio} aoMudar={escolher('previsaoInicio')} erro={campos.previsaoInicio} distribuida
-          opcoes={opcoesOpcionais(PREVISOES)} /> : null}
-        {mostra('ORIGEM') ? <Escolha ref={refOrigem} rotulo="Como conheceu a consultoria?" valor={dados.origem} aoMudar={escolher('origem')} erro={campos.origem} distribuida
-          opcoes={opcoesOpcionais(ORIGENS_INFORMADAS)} /> : null}
+      chave: 'rapidas', titulo: 'Perguntas rápidas', descricao: 'Ajudam a equipe a falar com você sobre o que importa.', conteudo: <>
+        {mostra('INTERESSE') ? <OpcoesDoFormulario ref={refInteresse} rotulo="O que você procura? (opcional)" opcoes={opcoesOpcionais(INTERESSES)}
+          {...escolha('interesse')} /> : null}
+        {mostra('MODALIDADE') ? <OpcoesDoFormulario ref={refModalidade} rotulo="Como prefere o acompanhamento? (opcional)"
+          opcoes={opcoesOpcionais(MODALIDADES_DESEJADAS)} {...escolha('modalidade')} /> : null}
+        {mostra('PREVISAO_INICIO') ? <OpcoesDoFormulario ref={refPrevisao} rotulo="Quando quer começar? (opcional)" opcoes={opcoesOpcionais(PREVISOES)}
+          {...escolha('previsaoInicio')} /> : null}
+        {mostra('ORIGEM') ? <OpcoesDoFormulario ref={refOrigem} rotulo="Como conheceu a consultoria? (opcional)" opcoes={opcoesOpcionais(ORIGENS_INFORMADAS)}
+          {...escolha('origem')} /> : null}
         {mostra('ORIGEM') && (dados.origem === 'ALUNO_DO_TIME' || dados.origem === 'INFLUENCIADOR') ? (
           <Campo ref={refIndicadoPor} rotulo="Quem indicou? (opcional)" ajuda="Nome do aluno ou do influenciador." valor={dados.indicadoPor}
             aoMudar={mudar('indicadoPor')} erro={campos.indicadoPor} maxLength={120} />
@@ -456,7 +485,7 @@ export default function Inscricao() {
   if (naParte2 && outrasPerguntas) {
     const noTopo = secoes.length === 0;
     secoes.push({
-      chave: 'perguntas', solta: true, conteudo: <QuestionarioAtualizacao modelo={outrasPerguntas} respostas={respostas} aoMudar={responder} erros={campos}
+      chave: 'perguntas', solta: true, conteudo: <QuestionarioAtualizacao modelo={outrasPerguntas} respostas={respostas} aoMudar={responder} erros={campos} campos={refPerguntas}
         cascaDaSecao={({ titulo, posicao, conteudo }) => (
           <SecaoDoFormulario titulo={titulo} primeira={noTopo && posicao === 0}>{conteudo}</SecaoDoFormulario>
         )} />,
@@ -467,8 +496,11 @@ export default function Inscricao() {
       chave: 'texto', titulo: 'Antes de enviar', descricao: `Texto de ${consultoria.nome}.`, conteudo: <>
         {/* Mesmo formato do questionário (`**negrito**`, `__sublinhado__`, quebras): o texto do link é escrito pelo treinador. */}
         <TextoFormatado texto={texto} selecionavel />
-        <CaixaSelecao rotulo="Li e estou ciente" marcado={ciencia} aoMudar={setCiencia} />
-        {campos.cienciaPrivacidade ? <MensagemErro texto={campos.cienciaPrivacidade} /> : null}
+        <AlvoDeRolagem chave="cienciaPrivacidade">
+          <OpcoesDoFormulario ref={refCiencia} multipla descricao="Ciência do texto" opcoes={[{ valor: 'ciente', rotulo: 'Li e estou ciente' }]}
+            marcadas={ciencia ? ['ciente'] : []} erro={campos.cienciaPrivacidade}
+            aoTocar={() => { setCiencia(!ciencia); limparErro('cienciaPrivacidade'); }} />
+        </AlvoDeRolagem>
       </>,
     });
   }
@@ -481,37 +513,59 @@ export default function Inscricao() {
           <VerificacaoHumana siteKey={verificacao.siteKey} onToken={verificacao.aoReceberToken} chave={verificacao.chave}
             aoReconferir={verificacao.reconferir} aoFalhar={verificacao.aoFalhar} />
         ) : null}
-        <BotaoPublico rotulo="Enviar inscrição" aoTocar={() => void enviar()}
-          carregando={enviando || verificacao.esperandoToken} desabilitado={verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU}
-          cor={consultoria.corPrimaria} />
+        <View style={estilos.rodape}>
+          {duasPartes ? <Botao rotulo="Voltar" rotuloAcessivel="Voltar ao contato" tipo="secundario" Icone={ChevronLeft} aoTocar={voltar} /> : null}
+          <View style={estilos.enviar}>
+            <BotaoPublico rotulo="Enviar inscrição" aoTocar={() => void enviar()}
+              carregando={enviando || verificacao.esperandoToken} desabilitado={verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU}
+              cor={corDaMarca} />
+          </View>
+        </View>
       </>,
     });
   }
 
   return (
+    <ComCorDoFormulario marca={consultoria.corPrimaria}>
     <LayoutDaInscricao titulo="Quero ser aluno" marca={consultoria} frase={frase} redes={redes}>
+      <LevarAoErro erros={paraFocar} focar={focarErros} />
       {duasPartes ? (
-        <CabecalhoDaParte numero={parte} aviso={trocas} cor={consultoria.corPrimaria}
-          voltar={parte === 2 ? <Botao rotulo="Voltar" rotuloAcessivel="Voltar ao contato" tipo="secundario" tamanho="pequeno" Icone={ChevronLeft} aoTocar={voltar} /> : null}>
-          {parte === 2 ? <Texto variante="suave" style={estilos.resumoTexto}>{contato}</Texto> : null}
+        <CabecalhoDaParte numero={parte} aviso={trocas} cor={corDaMarca ?? cores.texto}>
+          {parte === 2 ? (
+            <View style={[estilos.resumo, { borderColor: cores.divisor }]}>
+              <Texto style={estilos.resumoTexto}>{contato}</Texto>
+              <Botao rotulo="Editar" rotuloAcessivel="Editar contato" tipo="secundario" tamanho="pequeno" Icone={Pencil} aoTocar={voltar} />
+            </View>
+          ) : null}
         </CabecalhoDaParte>
       ) : null}
       {secoes.map((s, i) => (s.solta ? <Fragment key={s.chave}>{s.conteudo}</Fragment> : (
         <SecaoDoFormulario key={s.chave} titulo={s.titulo} descricao={s.descricao} primeira={i === 0}>{s.conteudo}</SecaoDoFormulario>
       )))}
     </LayoutDaInscricao>
+    </ComCorDoFormulario>
   );
+}
+
+/** Dentro da rolagem da página: a cada tentativa com erro, foca o primeiro campo que falta e rola até ele. */
+function LevarAoErro({ erros, focar }: { erros: Record<string, string> | null; focar: (erros: Record<string, string>) => string | null }) {
+  const { rolarAte } = useRolagem();
+  useEffect(() => {
+    const alvo = erros ? focar(erros) : null;
+    if (alvo) rolarAte([alvo]);
+  }, [erros, focar, rolarAte]);
+  return null;
 }
 
 const ALVO_DA_PARTE = 'parte-da-inscricao';
 
 /**
- * Topo de cada parte: a barrinha de passos, o título (h2) com o "Voltar" ao lado na parte 2 e o resumo do contato. Ao
+ * Topo de cada parte: a barrinha de passos, o título (h2) e, na parte 2, a linha do contato com "Editar". Ao
  * trocar de parte (`aviso` muda) a tela rola até ele e o foco vai para ele, como no resultado da importação: quem usa
  * teclado ou leitor de tela não fica num botão que sumiu.
  */
-function CabecalhoDaParte({ numero, aviso, cor, voltar, children }: {
-  numero: ParteDaInscricao; aviso: number; cor: string; voltar?: ReactNode; children?: ReactNode;
+function CabecalhoDaParte({ numero, aviso, cor, children }: {
+  numero: ParteDaInscricao; aviso: number; cor: string; children?: ReactNode;
 }) {
   const { rolarAte } = useRolagem();
   const inicio = useRef<View>(null);
@@ -529,10 +583,7 @@ function CabecalhoDaParte({ numero, aviso, cor, voltar, children }: {
       <View ref={inicio} accessible tabIndex={-1} aria-label={`Parte ${numero} de 2: ${PARTES[numero - 1]}`} style={estilos.tituloDaParte}>
         <PassosDaInscricao partes={PARTES} atual={numero} cor={cor} />
       </View>
-      <View style={estilos.linhaDoTitulo}>
-        <Texto variante="subtitulo" nivel={2} style={estilos.titulo}>{PARTES[numero - 1]}</Texto>
-        {voltar}
-      </View>
+      <Texto variante="subtitulo" nivel={2} style={estilos.titulo}>{PARTES[numero - 1]}</Texto>
       {children}
     </AlvoDeRolagem>
   );
@@ -552,8 +603,11 @@ const estilos = StyleSheet.create({
   links: { alignItems: 'center' },
   parte: { gap: espaco(1.5) },
   tituloDaParte: { borderRadius: RAIO },
-  linhaDoTitulo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: espaco(1) },
-  titulo: { flexShrink: 1, fontSize: 20, lineHeight: 26 },
-  resumoTexto: { flexShrink: 1 },
+  titulo: { fontSize: 20, lineHeight: 26 },
+  resumo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingLeft: espaco(1.5), paddingRight: espaco(1), borderWidth: 1, borderRadius: RAIO_CONTROLE },
+  resumoTexto: { flex: 1, minWidth: 0 },
+  // "Voltar" e "Enviar" lado a lado; com letra grande o Enviar desce inteiro para a linha de baixo.
+  rodape: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1.5) },
+  enviar: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
   recebida: { gap: espaco(1.5), alignItems: 'flex-start' },
 });

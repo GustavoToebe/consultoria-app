@@ -8,11 +8,10 @@ import { SEM_DADO } from '../../dominio/formatos';
 import { descricaoDaPorcao, linhaDeSuplementacao } from '../../dominio/suplementos';
 import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { useAviso } from '../../ui/Aviso';
 import { Folha } from '../../ui/Folha';
 import { FolhaReceitas } from '../FolhaReceitas';
 import { FolhaSalvarReceita } from '../FolhaSalvarReceita';
-import { avisoModeloSalvo, rotuloSalvarComo } from '../planejamento/modelos';
+import { rotuloSalvarComo } from '../planejamento/modelos';
 import { OpcaoDeModelo } from '../plano/OpcaoDeModelo';
 import { FolhaTrazerDieta } from './FolhaTrazerDieta';
 import { FolhaAlimentos } from './FolhaAlimentos';
@@ -78,7 +77,6 @@ interface Props {
  * as escolhas da biblioteca (alimento, suplemento, ergogênico), a lista de compras e os "salvar como modelo".
  */
 export function FolhasDaDieta(p: Props) {
-  const { avisar } = useAviso();
   const { migracaoAssistidaHabilitada, pode } = useSessao();
   const { folha, abrir, fechar, conteudo: c } = p;
   switch (folha?.tipo) {
@@ -97,10 +95,8 @@ export function FolhasDaDieta(p: Props) {
         fechar(); p.comDesfazer('Refeição adicionada.', (a) => p.naSecao(a, (lista) => [...lista, ...aplicarReceitaDeDieta(normalizarDieta(null), r.conteudo).refeicoes]));
       }} />;
     case 'salvarRefeicao':
-      return <FolhaSalvarReceita titulo={rotuloSalvarComo('REFEICAO')} aoFechar={fechar} aoSalvar={async (nome, descricao) => {
-        await criarReceita({ tipo: 'REFEICAO', nome, descricao, conteudo: { ...normalizarDieta(null), refeicoes: [p.refeicoes[folha.indice]] } });
-        fechar(); avisar(avisoModeloSalvo('REFEICAO'), 'sucesso');
-      }} />;
+      return <FolhaSalvarReceita tipo="REFEICAO" titulo={rotuloSalvarComo('REFEICAO')} aoFechar={fechar} aoSalvar={(nome, descricao, pastaId) =>
+        criarReceita({ tipo: 'REFEICAO', nome, descricao, pastaId, conteudo: { ...normalizarDieta(null), refeicoes: [p.refeicoes[folha.indice]] } })} />;
     case 'alimento':
       return (
         <FolhaAlimentos criarNaMontagem
@@ -196,14 +192,13 @@ export function FolhasDaDieta(p: Props) {
       const planoId = p.planoId;
       return planoId ? (
         <FolhaSalvarReceita
+          tipo="PLANO_DIETA"
           titulo={rotuloSalvarComo('PLANO_DIETA')}
           explicacao="Guarda as refeições, opções e itens do rascunho como modelo de dieta no Planejamento. O plano continua igual."
           aoFechar={fechar}
           aoSalvar={async (nome, descricao) => {
             if (!(await p.salvar())) throw new Error('Não deu para salvar o rascunho antes.');
-            await salvarPlanoComoReceita('dieta', planoId, nome, descricao);
-            fechar();
-            avisar(avisoModeloSalvo('PLANO_DIETA'), 'sucesso');
+            return salvarPlanoComoReceita('dieta', planoId, nome, descricao);
           }}
         />
       ) : null;

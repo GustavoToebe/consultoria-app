@@ -45,6 +45,17 @@ async function abrir(page: Page, largura: number, altura: number, opcoes: { nume
   await page.goto('/treinador/numeros');
   await expect(page.getByRole('heading', { name: 'Números', level: 1 })).toBeVisible();
   await expect(page.getByText('Mês a mês', { exact: true })).toBeVisible();
+  // A tela e as tabelas medem a própria largura e só então se arrumam (lado a lado, linhas ou cartões): espera os cartões
+  // pararem no lugar por 300 ms antes de o teste medir.
+  await page.waitForFunction(() => {
+    const w = window as unknown as { __cartoes?: { medida: string; desde: number } };
+    const medida = JSON.stringify([...document.querySelectorAll('[data-testid="cartao"]')].map((e) => {
+      const r = e.getBoundingClientRect();
+      return [r.x, r.y, r.width, r.height].map(Math.round);
+    }));
+    if (w.__cartoes?.medida !== medida) w.__cartoes = { medida, desde: performance.now() };
+    return performance.now() - w.__cartoes.desde > 300;
+  });
   return { naoTratadas, errosDaPagina };
 }
 
@@ -335,11 +346,14 @@ for (const largura of [1920, 2560, 3440]) {
     await expect(regras).toHaveAttribute('aria-expanded', 'false');
     for (const aberto of [false, true]) {
       if (aberto) await regras.click();
-      const { cartaoMeses, cartaoEquipe } = await alturas();
-      expect(Math.abs(cartaoMeses.height - cartaoEquipe.height), aberto ? 'aberto' : 'fechado').toBeLessThan(2);
-      expect(Math.abs(cartaoMeses.y - cartaoEquipe.y)).toBeLessThan(2);
-      const g = (await regras.boundingBox())!;
-      expect(g.y).toBeGreaterThan(cartaoMeses.y + cartaoMeses.height);
+      // As tabelas medem a própria largura e mudam de altura ao montar: mede de novo até o layout assentar.
+      await expect(async () => {
+        const { cartaoMeses, cartaoEquipe } = await alturas();
+        expect(Math.abs(cartaoMeses.height - cartaoEquipe.height), aberto ? 'aberto' : 'fechado').toBeLessThan(2);
+        expect(Math.abs(cartaoMeses.y - cartaoEquipe.y)).toBeLessThan(2);
+        const g = (await regras.boundingBox())!;
+        expect(g.y).toBeGreaterThan(cartaoMeses.y + cartaoMeses.height);
+      }).toPass({ timeout: 10_000 });
     }
     await expect(page.getByTestId('glossario-numeros')).toBeVisible();
     expect(naoTratadas).toEqual([]);

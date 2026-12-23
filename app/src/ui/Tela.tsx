@@ -24,6 +24,8 @@ interface Props {
   folga?: number;
   /** Camada decorativa atrás do conteúdo, na tela toda (o fundo das telas de entrada). Fica por baixo da rolagem. */
   decoracao?: ReactNode;
+  /** O "Voltar ao início" só na margem ao lado do conteúdo, nunca por cima dele (`RolagemComTopo.topoSoAoLadoDe`). */
+  topoSoAoLado?: boolean;
 }
 
 /**
@@ -48,7 +50,7 @@ export const useAlinhamentoDoBloco = () => useContext(AlinhamentoDoBlocoContexto
  * largura configurada (sem teto em Automática, 1800 px em Limitada). Com rolagem própria, mostra o botão
  * "voltar ao início da página" (`RolagemComTopo`).
  */
-export function Tela({ children, rolar = true, largura = LARGURA_MAXIMA, bordas = ['top', 'bottom'], centrado, folga, decoracao }: Props) {
+export function Tela({ children, rolar = true, largura = LARGURA_MAXIMA, bordas = ['top', 'bottom'], centrado, folga, decoracao, topoSoAoLado }: Props) {
   const fundo = useFundoDaArea();
   const { preferencias } = useTema();
   const { faixa, aoMedir } = useFaixaDeLargura();
@@ -71,7 +73,7 @@ export function Tela({ children, rolar = true, largura = LARGURA_MAXIMA, bordas 
           encolher sozinha o KAV não soma nada (mede a sobreposição com o teclado). */}
       <KeyboardAvoidingView style={estilos.raiz} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         {rolar ? (
-          <RolagemComTopo preencher contentContainerStyle={[estilos.rolagem, preenchimento, centrado && estilos.centrado]}>{conteudo}</RolagemComTopo>
+          <RolagemComTopo preencher topoSoAoLadoDe={topoSoAoLado ? largura : undefined} contentContainerStyle={[estilos.rolagem, preenchimento, centrado && estilos.centrado]}>{conteudo}</RolagemComTopo>
         ) : (
           <View style={[estilos.raiz, estilos.rolagem, preenchimento]}>{conteudo}</View>
         )}

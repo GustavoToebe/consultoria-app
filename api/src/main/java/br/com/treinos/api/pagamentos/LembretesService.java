@@ -3,6 +3,7 @@ package br.com.treinos.api.pagamentos;
 import br.com.plataforma.comum.auth.EnviadorDeEmail;
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.atencao.PagamentoAtrasadoAtencao;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
@@ -54,12 +55,13 @@ public class LembretesService {
     private final ResponsavelFinanceiroRepository responsaveis;
     private final ObjectProvider<EnviadorDeEmail> emails;
     private final Auditoria auditoria;
+    private final PagamentoAtrasadoAtencao atraso;
     private final String appUrl;
 
     public LembretesService(ConfiguracaoDeLembretesRepository configuracoes, LembreteDeCobrancaRepository lembretes,
                             CobrancaAlunoRepository cobrancas, AlunoRepository alunos, UsuarioRepository usuarios,
                             ConsultoriaRepository consultorias, ResponsavelFinanceiroRepository responsaveis,
-                            ObjectProvider<EnviadorDeEmail> emails, Auditoria auditoria,
+                            ObjectProvider<EnviadorDeEmail> emails, Auditoria auditoria, PagamentoAtrasadoAtencao atraso,
                             @Value("${treinos.app-url:}") String appUrl) {
         this.configuracoes = configuracoes;
         this.lembretes = lembretes;
@@ -70,6 +72,7 @@ public class LembretesService {
         this.responsaveis = responsaveis;
         this.emails = emails;
         this.auditoria = auditoria;
+        this.atraso = atraso;
         this.appUrl = appUrl;
     }
 
@@ -82,7 +85,8 @@ public class LembretesService {
      * Cria ou altera, como o recebimento online: sem configuração, {@code versao} preenchida é 409 (alguém a apagou); com ela,
      * a versão é obrigatória e conferida. Igual ao que está gravado = 200 sem auditoria. Os lembretes já planejados não são
      * mexidos aqui: o job confere a regra de novo antes de cada envio e cancela o que deixou de ser devido. Cada campo de atraso
-     * ausente (o app já instalado não os conhece) mantém o gravado, ou o padrão sem configuração; nunca 400 por ausência.
+     * ausente (o app já instalado não os conhece) mantém o gravado, ou o padrão sem configuração; nunca 400 por ausência. O aviso de
+     * atraso é a própria regra "Pagamento atrasado" ({@link PagamentoAtrasadoAtencao}), não uma coluna desta configuração.
      */
     @Transactional
     public LembretesResponse salvar(LembretesRequest r) {
@@ -91,9 +95,8 @@ public class LembretesService {
         Optional<ConfiguracaoDeLembretes> existente = configuracoes.daConsultoria();
         RegraDaPausaAutomatica.Opcoes atuais = existente.map(ConfiguracaoDeLembretes::opcoes)
                 .orElse(RegraDaPausaAutomatica.Opcoes.PADRAO);
+        boolean atrasoMudou = atraso.definir(r.atrasoAvisoLigado(), r.atrasoAvisoDias());
         RegraDaPausaAutomatica.Opcoes opcoes = new RegraDaPausaAutomatica.Opcoes(
-                r.atrasoAvisoLigado() != null ? r.atrasoAvisoLigado() : atuais.atrasoAvisoLigado(),
-                r.atrasoAvisoDias() != null ? r.atrasoAvisoDias() : atuais.atrasoAvisoDias(),
                 r.pausaAutomaticaLigada() != null ? r.pausaAutomaticaLigada() : atuais.pausaAutomaticaLigada(),
                 r.pausaAutomaticaDias() != null ? r.pausaAutomaticaDias() : atuais.pausaAutomaticaDias());
         Instant agora = Instant.now();
@@ -120,7 +123,7 @@ public class LembretesService {
             }
             throw e;
         }
-        if (mudou) {
+        if (mudou || atrasoMudou) {
             auditoria.registrarEvento("LEMBRETES_DE_COBRANCA_CONFIGURADOS", "LEMBRETES_DE_COBRANCA", gravada.getId(),
                     "Configurou os lembretes de cobrança.");
         }
@@ -220,9 +223,10 @@ public class LembretesService {
         RegraDosLembretes.Configuracao c = gravada.map(ConfiguracaoDeLembretes::configuracao)
                 .orElse(RegraDosLembretes.Configuracao.PADRAO);
         RegraDaPausaAutomatica.Opcoes o = gravada.map(ConfiguracaoDeLembretes::opcoes).orElse(RegraDaPausaAutomatica.Opcoes.PADRAO);
+        PagamentoAtrasadoAtencao.Aviso aviso = atraso.aviso();
         return new LembretesResponse(c.ligado(), c.diasAntes(), c.noDia(), c.diasDepois(),
                 gravada.map(ConfiguracaoDeLembretes::getVersao).orElse(null), emails.getIfAvailable() != null,
-                o.atrasoAvisoLigado(), o.atrasoAvisoDias(), o.pausaAutomaticaLigada(), o.pausaAutomaticaDias());
+                aviso.ligado(), aviso.dias(), o.pausaAutomaticaLigada(), o.pausaAutomaticaDias());
     }
 
     private static void validar(LembretesRequest r) {

@@ -1,16 +1,16 @@
 import { criarReceita, salvarPlanoComoReceita } from '../../api/rotas';
 import type { Configuracao, ConteudoTreino } from '../../api/tipos';
 import { agrupar } from '../../dominio/agrupamento';
+import { limparAquecimento, limparAquecimentoDasSessoes } from '../../dominio/camposDoAquecimento';
 import { avancadosDoPlano, sessaoPreenchidaCom } from '../../dominio/modoSimples';
 import { destinosDoMover } from '../../dominio/moverParaOutraSessao';
 import { aplicarReceitaDePlano, comUidsNovos, normalizarTreino, seriesComReceita, seriesDaReceita, seriesParaReceita, substituir } from '../../dominio/editorTreino';
 import { FolhaReceitas } from '../FolhaReceitas';
 import { FolhaSalvarReceita } from '../FolhaSalvarReceita';
-import { avisoModeloSalvo, rotuloSalvarComo } from '../planejamento/modelos';
+import { rotuloSalvarComo } from '../planejamento/modelos';
 import { OpcaoDeModelo } from '../plano/OpcaoDeModelo';
 import { FolhaUsarReceita } from './FolhaUsarReceita';
 import { FolhaUsarSemana } from './FolhaUsarSemana';
-import { useAviso } from '../../ui/Aviso';
 import { Folha } from '../../ui/Folha';
 import { ItemDeLista } from '../../ui/ItemDeLista';
 
@@ -51,7 +51,6 @@ interface Props {
 }
 
 export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, config, modelo, unica, planoId, salvar, comDesfazer, comDesfazerNoAviso, abrirGrupo }: Props) {
-  const { avisar } = useAviso();
   const folha = aberta as FolhaDoTreino | null;
   switch (folha?.tipo) {
     case 'modelos':
@@ -85,7 +84,7 @@ export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, conf
       }} />;
     case 'sessao':
       return <FolhaReceitas tipo="SESSAO_TREINO" titulo="Adicionar dia de treino" aoFechar={fechar} aoUsar={(r) => {
-        fechar(); comDesfazer('Dia de treino adicionado.', (a) => ({ ...a, sessoes: [...a.sessoes, ...comUidsNovos(normalizarTreino(r.conteudo)).sessoes] }));
+        fechar(); comDesfazer('Dia de treino adicionado.', (a) => ({ ...a, sessoes: [...a.sessoes, ...limparAquecimentoDasSessoes(comUidsNovos(normalizarTreino(r.conteudo)).sessoes, config)] }));
       }} />;
     case 'diaNaSessao': {
       const destino = c.sessoes[folha.indice];
@@ -93,7 +92,7 @@ export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, conf
         selo={(r) => (avancadosDoPlano(normalizarTreino(r.conteudo), config).length === 0 ? 'Simples' : null)}
         aoUsar={(r) => {
           fechar();
-          const origem = normalizarTreino(r.conteudo).sessoes[0];
+          const [origem] = limparAquecimentoDasSessoes(normalizarTreino(r.conteudo).sessoes, config);
           if (!origem || !destino) return;
           // Pelo uid na hora de aplicar (o índice pode ter mudado com a folha aberta).
           comDesfazerNoAviso(`Dia “${r.nome}” usado nesta sessão.`, (a) => ({
@@ -120,10 +119,8 @@ export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, conf
       );
     }
     case 'salvarSessao':
-      return <FolhaSalvarReceita titulo={rotuloSalvarComo('SESSAO_TREINO')} aoFechar={fechar} aoSalvar={async (nome, descricao) => {
-        await criarReceita({ tipo: 'SESSAO_TREINO', nome, descricao, conteudo: { ...c, sessoes: [c.sessoes[folha.indice]] } });
-        fechar(); avisar(avisoModeloSalvo('SESSAO_TREINO'), 'sucesso');
-      }} />;
+      return <FolhaSalvarReceita tipo="SESSAO_TREINO" titulo={rotuloSalvarComo('SESSAO_TREINO')} aoFechar={fechar} aoSalvar={(nome, descricao, pastaId) =>
+        criarReceita({ tipo: 'SESSAO_TREINO', nome, descricao, pastaId, conteudo: { ...c, sessoes: [c.sessoes[folha.indice]] } })} />;
     case 'receitaSeries': {
       const atuais = c.sessoes[folha.alvo.sessao]?.exercicios[folha.alvo.exercicio]?.series.length ?? 0;
       return (
@@ -135,7 +132,7 @@ export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, conf
             const { sessao: si, exercicio: ei } = folha.alvo;
             fechar();
             // Gerada uma vez, fora do `comDesfazer`, para a aba aberta (a do último grupo, D12) apontar para estas séries.
-            const daReceita = seriesDaReceita(r.conteudo);
+            const daReceita = limparAquecimento(seriesDaReceita(r.conteudo), config);
             const alvo = c.sessoes[si]?.exercicios[ei];
             if (alvo) abrirGrupo(alvo.uid, agrupar(seriesComReceita(alvo.series, daReceita, modo)).at(-1)?.series[0].uid ?? null);
             comDesfazerNoAviso(modo === 'acrescentar' ? `Receita “${r.nome}” acrescentada ao fim.` : `Receita “${r.nome}” aplicada.`, (a) => {
@@ -162,29 +159,27 @@ export function FolhasDoTreino({ folha: aberta, abrir, fechar, conteudo: c, conf
     case 'salvarSeries':
       return (
         <FolhaSalvarReceita
+          tipo="SERIES"
           titulo={rotuloSalvarComo('SERIES')}
           explicacao="Guarda a estrutura das séries deste exercício (tipos, repetições, carga, esforço e técnica) para usar em outros exercícios e planos."
           aoFechar={fechar}
-          aoSalvar={async (nome, descricao) => {
+          aoSalvar={async (nome, descricao, pastaId) => {
             const exercicio = c.sessoes[folha.alvo.sessao]?.exercicios[folha.alvo.exercicio];
-            if (!exercicio) return;
-            await criarReceita({ tipo: 'SERIES', nome, descricao, conteudo: seriesParaReceita(exercicio.series) });
-            fechar();
-            avisar(avisoModeloSalvo('SERIES'), 'sucesso');
+            if (!exercicio) throw new Error('Este exercício não está mais na sessão.');
+            return criarReceita({ tipo: 'SERIES', nome, descricao, pastaId, conteudo: seriesParaReceita(exercicio.series) });
           }}
         />
       );
     case 'salvarPlano':
       return planoId ? (
         <FolhaSalvarReceita
+          tipo="PLANO_TREINO"
           titulo={rotuloSalvarComo('PLANO_TREINO')}
           explicacao="Guarda as sessões, os exercícios e as séries do rascunho como semana de treino no Planejamento. O plano continua igual."
           aoFechar={fechar}
           aoSalvar={async (nome, descricao) => {
             if (!(await salvar())) throw new Error('Não deu para salvar o rascunho antes.');
-            await salvarPlanoComoReceita('treino', planoId, nome, descricao);
-            fechar();
-            avisar(avisoModeloSalvo('PLANO_TREINO'), 'sucesso');
+            return salvarPlanoComoReceita('treino', planoId, nome, descricao);
           }}
         />
       ) : null;

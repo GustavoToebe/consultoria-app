@@ -886,3 +886,11 @@ describe('alterar um bloco de cardio (alterarBlocoDeCardio)', () => {
     expect(i[0].cardio).toMatchObject({ modo: 'INTERVALADO', protocolo: 'RST', esforcoMaximo: true });
   });
 });
+
+describe('aquecimento sem esforço, técnica nem descanso (23/12)', () => {
+  it('trocar o tipo para aquecimento limpa o que veio do tipo de antes', () => {
+    const series = [serieDeTeste('a', { descansoSegundos: 120, esforco: rir(1), tecnica: tecnicaVazia('CLUSTER') })];
+    const [nova] = alterarGrupo(series, agrupar(series)[0], { tipo: 'WARM_UP' }, CONFIGURACAO_PADRAO);
+    expect(nova).toMatchObject({ tipo: 'WARM_UP', descansoSegundos: null, esforco: null, tecnica: null });
+  });
+});

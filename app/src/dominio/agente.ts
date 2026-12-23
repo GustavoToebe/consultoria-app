@@ -16,12 +16,15 @@ export const assistenteVisivel = (agenteHabilitado: boolean, pode: (codigo: stri
 
 // ---- Créditos ----
 
-/** Abaixo disto (fração do total) o número vira atenção. */
-const FRACAO_DE_ATENCAO = 0.1;
+/** Do que resta (fração do total): verde da metade para cima, vermelho abaixo de um quinto, amarelo no meio. */
+const FRACAO_DE_SUCESSO = 0.5;
+const FRACAO_DE_ATENCAO = 0.2;
 
 export interface TextosDosCreditos {
-  tom: 'neutro' | 'atencao' | 'perigo';
-  /** Só o que resta, no chip: "999". */
+  tom: 'sucesso' | 'atencao' | 'perigo';
+  /** Quanto resta do total, de 0 a 1: o arco do anel e a barra do detalhe. */
+  fracao: number;
+  /** Só o que resta, no nome do anel: "999". */
   numero: string;
   /** Quanto isso é do total: "99% disponível". */
   resumo: string;
@@ -32,10 +35,12 @@ export function creditosParaTela(s: SaldoDoAgente, hoje: string): TextosDosCredi
   const base = s.franquiaMensal + s.saldoAvulso;
   const resta = Math.max(0, s.disponivelTotal);
   // A conta é daqui, para baixo: o percentual da API arredonda, e 999 de 1.000 virava "100% disponível".
-  const percentual = base > 0 ? Math.min(100, Math.floor((resta / base) * 100)) : 0;
+  const fracao = base > 0 ? Math.min(1, resta / base) : 0;
+  const percentual = base > 0 ? Math.min(100, Math.floor((resta * 100) / base)) : 0;
   const renova = `Renova em ${dataSemAnoCorrente(s.renovaEm, hoje)}`;
   return {
-    tom: resta === 0 ? 'perigo' : resta < base * FRACAO_DE_ATENCAO ? 'atencao' : 'neutro',
+    tom: fracao >= FRACAO_DE_SUCESSO ? 'sucesso' : fracao >= FRACAO_DE_ATENCAO ? 'atencao' : 'perigo',
+    fracao,
     numero: inteiroComMilhar(resta),
     resumo: resta === 0 ? 'Sem créditos' : percentual === 0 ? 'Menos de 1% disponível' : `${percentual}% disponível`,
     detalhe: base <= 0

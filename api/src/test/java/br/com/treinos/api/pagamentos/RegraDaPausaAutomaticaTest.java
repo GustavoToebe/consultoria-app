@@ -51,7 +51,7 @@ class RegraDaPausaAutomaticaTest {
 
     @Test
     void avisoDoMeuPlanoIgnoraOAvisoVencidoESomeQuandoACobrancaJaPausou() {
-        var opcoes = new RegraDaPausaAutomatica.Opcoes(false, 3, true, 10);
+        var opcoes = new RegraDaPausaAutomatica.Opcoes(true, 10);
         CobrancaAluno vencida = CobrancaAluno.avulsa(null, UUID.randomUUID(), 1, "Fictícia", 10_000, VENCIMENTO);
         LocalDate hoje = LocalDate.parse("2027-04-10"); // pausaEm 20/03, aviso de 17/03 vencido há dias
         var aviso = RegraDaPausaAutomatica.avisoDePausa(opcoes, false, true, vencida, LocalDate.parse("2027-03-17"), false, hoje);

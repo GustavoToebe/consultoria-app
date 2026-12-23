@@ -202,21 +202,47 @@ class ValidadorTreinoTest {
     }
 
     @Test
-    void rirZeroEmAquecimentoOuPreparacaoEAvisoPelaMetodologiaDoPlano() {
-        Serie aquecimento = serie("WARM_UP", 10, 15, null, null).comEsforco(Esforco.deRir(0));
-        ResultadoValidacao r = validador.validar(conteudoComMetodologia(List.of(exercicio(aquecimento, ws()))), null, null);
-        assertThat(r.erros()).isEmpty();
-        assertThat(r.avisos()).anyMatch(a -> a.caminho().equals(SERIE0 + ".esforco.rir"));
+    void aquecimentoComEsforcoTecnicaOuDescansoNaoPublica() {
+        Serie aquecimento = serie("WARM_UP", 10, 15, null, null);
+        Serie completa = aquecimento.comEsforco(Esforco.deRir(1)).comDescanso(60).comTecnica(Tecnica.restPause(20, null, 1));
+        ConteudoTreino antigo = conteudoComMetodologia(List.of(exercicio(completa, ws().comDescanso(90))));
+        ResultadoValidacao r = validador.validar(antigo, null, null);
+        assertThat(r.erros()).extracting(ResultadoValidacao.Problema::caminho).containsExactlyInAnyOrder(
+                SERIE0 + ".descansoSegundos", SERIE0 + ".tecnica", SERIE0 + ".esforco.rir");
+        assertThat(r.erros()).allSatisfy(e -> assertThat(e.mensagem()).startsWith("Aquecimento não leva "));
+        r = validador.validar(conteudoComMetodologia(List.of(exercicio(aquecimento.comEsforco(Esforco.deRpe("6")), ws()))), null, null);
+        assertThat(r.erros()).extracting(ResultadoValidacao.Problema::caminho).containsExactly(SERIE0 + ".esforco.rpe");
+        // Sem metodologia o papel é desconhecido; descanso 0 e esforço vazio são o mesmo que nenhum.
+        assertThat(caminhosDeErro(conteudo(List.of(exercicio(completa, ws()))))).isEmpty();
+        assertThat(caminhosDeErro(conteudoComMetodologia(List.of(exercicio(
+                aquecimento.comDescanso(0).comEsforco(new Esforco(null, null)), ws()))))).isEmpty();
+
+        // A cópia (modelo aplicado, plano copiado) tira só do aquecimento e passa a publicar.
+        ConteudoTreino copia = antigo.semCamposDoAquecimento(null);
+        assertThat(validador.validar(copia, null, null).erros()).isEmpty();
+        assertThat(copia.sessoes().getFirst().exercicios().getFirst().series().getFirst()).isEqualTo(completa
+                .comEsforco(null).comDescanso(null).comTecnica(null));
+        assertThat(copia.sessoes().getFirst().exercicios().getFirst().series().get(1).descansoSegundos()).isEqualTo(90);
+        // Sem metodologia no conteúdo vale a de reserva; sem nenhuma, nada muda.
+        ConteudoTreino solto = conteudo(List.of(exercicio(completa, ws())));
+        assertThat(solto.semCamposDoAquecimento(null)).isEqualTo(solto);
+        assertThat(solto.semCamposDoAquecimento(ConfiguracaoConsultoria.padrao()).sessoes().getFirst().exercicios().getFirst()
+                .series().getFirst().descansoSegundos()).isNull();
+    }
+
+    @Test
+    void rirZeroNaPreparacaoEAvisoPelaMetodologiaDoPlano() {
+        ResultadoValidacao r;
         Serie fs = serie("FEEDER", 3, 3, Carga.percentual("PERCENTUAL_WS", 85, null), null).comEsforco(Esforco.deRir(0));
         r = validador.validar(conteudoComMetodologia(List.of(exercicio(fs, ws()))), null, null);
         assertThat(r.avisos()).anyMatch(a -> a.caminho().equals(SERIE0 + ".esforco.rir"));
-        // RIR 0 na série de trabalho é o normal; RIR 1 no aquecimento não incomoda; sem metodologia o papel é desconhecido.
+        // RIR 0 na série de trabalho é o normal; RIR 1 na preparação não incomoda; sem metodologia o papel é desconhecido.
         r = validador.validar(conteudoComMetodologia(List.of(exercicio(ws().comEsforco(Esforco.deRir(0))))), null, null);
         assertThat(r.avisos()).noneMatch(a -> a.caminho().endsWith("esforco.rir"));
         r = validador.validar(conteudoComMetodologia(List.of(exercicio(
-                serie("WARM_UP", 10, 15, null, null).comEsforco(Esforco.deRir(1)), ws()))), null, null);
+                fs.comEsforco(Esforco.deRir(1)), ws()))), null, null);
         assertThat(r.avisos()).noneMatch(a -> a.caminho().endsWith("esforco.rir"));
-        r = validador.validar(conteudo(List.of(exercicio(aquecimento, ws()))), null, null);
+        r = validador.validar(conteudo(List.of(exercicio(fs, ws()))), null, null);
         assertThat(r.avisos()).noneMatch(a -> a.caminho().endsWith("esforco.rir"));
     }
 

@@ -690,6 +690,50 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(1)).contains("Aluno não encontrado").doesNotContain("Aluna Alheia");
     }
 
+    // ---- plano maior que o teto do resultado ----
+
+    @Test
+    void treinoDeSeisDiasSeRevisaInteiroLendoUmDiaPorRodada() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Seis Dias");
+        List<UUID> dias = new ArrayList<>();
+        List<Map<String, Object>> sessoes = new ArrayList<>();
+        String ultimaSerie = null;
+        for (int d = 1; d <= 6; d++) {
+            List<Map<String, Object>> exercicios = new ArrayList<>();
+            for (int e = 1; e <= 10; e++) {
+                List<Map<String, Object>> series = new ArrayList<>();
+                for (int s = 1; s <= 4; s++) {
+                    ultimaSerie = UUID.randomUUID().toString();
+                    series.add(Map.of("uid", ultimaSerie, "tipo", "BACK_OFF", "repsMin", 10, "repsMax", 12, "descansoSegundos", 90));
+                }
+                exercicios.add(Map.of("uid", UUID.randomUUID(), "exercicioId", UUID.randomUUID(), "nome",
+                        "Supino inclinado com halteres fictício " + e, "modalidade", "MAQUINA", "series", series));
+            }
+            dias.add(UUID.randomUUID());
+            sessoes.add(Map.of("uid", dias.getLast(), "nome", "Treino fictício " + d, "diaSemana", d, "tipo", "TREINO",
+                    "exercicios", exercicios));
+        }
+        JsonNode plano = api.post("/alunos/" + aluno + "/planos-treino", admin, Map.of("titulo", "Plano grande fictício"), 200);
+        String planoId = plano.path("plano").path("id").asString();
+        api.put("/planos-treino/" + planoId + "/rascunho", admin, ApiDeTeste.rascunho("Plano grande fictício",
+                Map.of("sessoes", sessoes), plano.path("plano").path("versao").asLong()), 200);
+
+        // o pior caso: sem aluno em foco e uma ferramenta por rodada (achar o aluno, o plano, o resumo e os 6 dias)
+        ProvedorDoAgenteDeTeste.enfileirar(
+                ProvedorDoAgenteDeTeste.ferramenta("a", "buscar_alunos", entrada("busca", "Seis Dias")),
+                ProvedorDoAgenteDeTeste.ferramenta("b", "ler_contexto_aluno", entrada("alunoId", aluno)),
+                ProvedorDoAgenteDeTeste.ferramenta("c", "ler_plano_treino", entrada("alunoId", aluno, "planoId", planoId)));
+        for (UUID dia : dias) {
+            ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("d" + dia, "ler_plano_treino",
+                    entrada("alunoId", aluno, "planoId", planoId, "sessaoUid", dia)));
+        }
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto("Revisei os seis dias."));
+        JsonNode r = enviar(admin, novaConversa(admin, null), "Revise o treino do aluno Seis Dias", 200);
+
+        assertThat(r.path("resposta").asString()).isEqualTo("Revisei os seis dias.");
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).contains(ultimaSerie).doesNotContain("\"is_error\":true");
+    }
+
     // ---- inclusão de exercício e quantidade da dieta ----
 
     @Test

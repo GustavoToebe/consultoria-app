@@ -307,7 +307,7 @@ describe('histórico em tabela', () => {
   it('comparar duas datas: mais nova − mais antiga em qualquer ordem, com a unidade, sem as colunas vazias nas duas', () => {
     const a = { ...av('a', '2026-07-01', { cintura: 90, bracoDireito: 34 }), pesoKg: 82 };
     const b = av('b', '2026-09-01', { cintura: 88.5, peitoral: 100 });
-    const linhas = diferencaEntre([b, a], 'b', 'a', 'AUMENTAR');
+    const linhas = diferencaEntre([b, a], ['b', 'a'], 'AUMENTAR');
     expect(linhas.map((l) => l.chave)).toEqual(['peso', 'bracoDireito', 'peitoral', 'cintura']);
     expect(linhas.find((l) => l.chave === 'cintura')).toEqual({
       chave: 'cintura', nome: 'Cintura', valores: '90,0 → 88,5', variacao: { tipo: 'mudou', texto: '▼ 1,5 cm', tom: 'problema', falado: 'desceu 1,5 cm, contra a meta' },
@@ -316,8 +316,23 @@ describe('histórico em tabela', () => {
     // A data mais antiga sem a medida: "—" (não "Primeira", que seria falso entre duas datas escolhidas).
     expect(linhas.find((l) => l.chave === 'peitoral')).toMatchObject({ valores: '— → 100,0', variacao: { tipo: 'semValor', texto: '—' } });
     const c = av('c', '2026-10-01', { cintura: 88.5 });
-    expect(diferencaEntre([b, c], 'b', 'c', null).find((l) => l.chave === 'cintura')?.variacao).toMatchObject({ tipo: 'igual', texto: '0,0 cm' });
-    expect(diferencaEntre([a, b], 'a', 'a', null)).toEqual([]);
-    expect(diferencaEntre([a], 'a', 'x', null)).toEqual([]);
+    expect(diferencaEntre([b, c], ['b', 'c'], null).find((l) => l.chave === 'cintura')?.variacao).toMatchObject({ tipo: 'igual', texto: '0,0 cm' });
+    expect(diferencaEntre([a, b], ['a', 'a'], null)).toEqual([]);
+    expect(diferencaEntre([a], ['a', 'x'], null)).toEqual([]);
+  });
+
+  it('comparar 3 e 4 datas: um valor por data em ordem cronológica e a diferença da última menos a primeira', () => {
+    const todas = [
+      av('c', '2026-09-01', { cintura: 88 }),
+      av('a', '2026-07-01', { cintura: 90, peitoral: 99 }),
+      av('d', '2026-10-01', { cintura: 87 }),
+      av('b', '2026-08-01', { cintura: 93, bracoDireito: 34 }),
+    ];
+    const tres = diferencaEntre(todas, ['c', 'a', 'b'], null);
+    expect(tres.find((l) => l.chave === 'cintura')).toMatchObject({ valores: '90,0 → 93,0 → 88,0', variacao: { texto: '▼ 2,0 cm' } });
+    // Só a do meio mediu: a linha aparece, sem diferença inventada.
+    expect(tres.find((l) => l.chave === 'bracoDireito')).toMatchObject({ valores: '— → 34,0 → —', variacao: { texto: '—' } });
+    expect(diferencaEntre(todas, ['d', 'c', 'b', 'a'], null).find((l) => l.chave === 'cintura'))
+      .toMatchObject({ valores: '90,0 → 93,0 → 88,0 → 87,0', variacao: { texto: '▼ 3,0 cm' } });
   });
 });

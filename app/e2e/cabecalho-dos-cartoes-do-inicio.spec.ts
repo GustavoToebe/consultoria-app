@@ -52,7 +52,7 @@ async function abrir(page: Page, largura: number, o: { escondidos?: BlocoDoPaine
     'GET /inscricoes/configuracao': { corpo: { aberta: false, codigo: null, link: null, responsavelId: null, texto: null, versao: null } },
     'GET /recordes/semana': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] } },
     'GET /trocas-de-exercicio/pendentes': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, trocas: [] } },
-    'GET /notas-de-exercicio/avisos': { corpo: { avisos: [AVISO] } },
+    'GET /notas-de-exercicio/avisos': { corpo: { avisos: [AVISO], totalParaVer: 1 } },
     'GET /agenda/agendas': { corpo: [] },
     'GET /agenda/compromissos': { corpo: [] },
     'GET /financeiro/painel': { corpo: PAINEL_COM_DADOS },

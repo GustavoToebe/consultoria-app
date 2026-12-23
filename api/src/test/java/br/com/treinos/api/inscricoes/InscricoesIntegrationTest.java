@@ -145,6 +145,27 @@ class InscricoesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void consultoriaSuspensaNaoRecebeInscricaoERespondeComoLinkEncerrado() throws Exception {
+        String codigo = abrirLink(admin, null, null).path("codigo").asString();
+        Map<String, Object> corpo = inscricao("Pessoa Fictícia Suspensa", null);
+        String encerrado = api.get("/publico/inscricoes/" + "A".repeat(24), null, 404).path("message").asString();
+        assertThat(encerrado).contains("Link de inscrição inválido");
+        UUID consultoria = consultoriaDe(admin);
+        banco.update("""
+                insert into direitos_locais (consultoria_id, contratacao_id, versao, situacao, acesso_liberado, plano_codigo,
+                    plano_nome, confirmado_em) values (?, ?, 1, 'BLOQUEADA', false, 'PLANO_FICTICIO', 'Plano Fictício', now())""",
+                consultoria, UUID.randomUUID());
+
+        assertThat(api.get("/publico/inscricoes/" + codigo, null, 404).path("message").asString()).isEqualTo(encerrado);
+        assertThat(inscrever(codigo, corpo, 404).path("message").asString()).isEqualTo(encerrado);
+        assertThat(banco.queryForObject("select count(*) from inscricao where consultoria_id = ?", Long.class, consultoria)).isZero();
+
+        // Reativada, o mesmo link volta a receber.
+        banco.update("update direitos_locais set situacao = 'ATIVA', acesso_liberado = true where consultoria_id = ?", consultoria);
+        api.get("/publico/inscricoes/" + codigo, null, 200);
+    }
+
+    @Test
     void paginaPublicaMostraAMarcaEOTextoEFechadoOuDesconhecidoDa404() throws Exception {
         String texto = "Texto fictício de privacidade da consultoria.";
         JsonNode config = abrirLink(admin, null, texto);

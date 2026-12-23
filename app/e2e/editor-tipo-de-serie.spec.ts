@@ -72,21 +72,22 @@ for (const largura of [390, 1280]) {
     await page.getByRole('textbox', { name: 'Máximo (%)', exact: true }).fill('60');
     await expect(resumo(page)).toHaveText(/Séries novas:\s*10–15 reps · 50–60% da WS/);
     await page.getByRole('textbox', { name: 'Reps mín.', exact: true }).fill('12');
-    await page.getByRole('button', { name: 'RIR padrão: —. Escolher.', exact: true }).click();
-    await page.getByRole('option', { name: '3', exact: true }).click();
-    await expect(resumo(page)).toHaveText(/Séries novas:\s*12–15 reps · 50–60% da WS · 3 RIR/);
+    // Aquecimento não leva esforço (decisão de 23/12): o tipo não oferece RIR.
+    await expect(page.getByRole('button', { name: /^RIR padrão/ })).toHaveCount(0);
+    await expect(resumo(page)).toHaveText(/Séries novas:\s*12–15 reps · 50–60% da WS/);
+    await expect(resumo(page)).not.toHaveText(/RIR/);
     expect(await semRolagemLateral(page)).toBe(true);
     if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/aquecimento-${largura}.png`, fullPage: true });
     await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
     await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
     expect(api.salvo().tipos[0]).toMatchObject({
       codigo: 'WARM_UP', nome: 'Aquecimento leve', papel: 'AQUECIMENTO', explicacao: 'Série leve fictícia para preparar.', repeticoes: { min: 12, max: 15 },
-      cargaPadrao: { modo: 'PERCENTUAL_WS', percentualMin: 50, percentualMax: 60 }, esforcoPadrao: { rir: 3, rpe: null },
+      cargaPadrao: { modo: 'PERCENTUAL_WS', percentualMin: 50, percentualMax: 60 }, esforcoPadrao: null,
     });
     // Recarregar mostra os mesmos valores.
     await expect(page.getByText('Modelo salvo.')).toBeVisible();
     await page.reload();
-    await expect(page.getByText('12–15 reps · 50–60% da WS · 3 RIR', { exact: true })).toBeVisible();
+    await expect(page.getByText('12–15 reps · 50–60% da WS', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Aquecimento leve, recolhido', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Reps mín.', exact: true })).toHaveValue('12');
     await expect(page.getByRole('textbox', { name: 'Máximo (%)', exact: true })).toHaveValue('60');

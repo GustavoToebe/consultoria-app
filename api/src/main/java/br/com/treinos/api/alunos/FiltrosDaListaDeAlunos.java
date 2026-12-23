@@ -2,6 +2,8 @@ package br.com.treinos.api.alunos;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.auth.Usuario;
+import br.com.treinos.api.gamificacao.GamificacaoAluno;
+import br.com.treinos.api.gamificacao.regras.Patente;
 import br.com.treinos.api.pagamentos.AlunosDoPlanoComercial;
 import br.com.treinos.api.pagamentos.AtrasoDosAlunos;
 import br.com.treinos.api.tags.AlunoTag;
@@ -15,6 +17,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,11 +37,12 @@ import java.util.UUID;
  * <p>{@code emAtraso} (só quem tem cobrança vencida) e {@code ordem=ATRASO} (mais dias de atraso primeiro, depois nome) também
  * vão para a {@link Specification}, pela subconsulta de {@link AtrasoDosAlunos} (a cobrança só se lê em {@code pagamentos/}).
  * {@code planoComercial} (repetível, OU entre os planos) também: contratação ATIVA no plano, por {@link AlunosDoPlanoComercial}. É o
- * plano comercial do Financeiro, separado do {@code plano} (o plano de treino em uso).
+ * plano comercial do Financeiro, separado do {@code plano} (o plano de treino em uso). {@code patente}: a da gamificação,
+ * pela faixa de XP, em subconsulta.
  */
 public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsavel, Set<Acesso> acesso,
                                      Set<String> atualizacao, Plano plano, boolean pastaARenovar, Registro registro,
-                                     Set<UUID> tags, boolean emAtraso, Ordem ordem, Set<UUID> planosComerciais) {
+                                     Set<UUID> tags, boolean emAtraso, Ordem ordem, Set<UUID> planosComerciais, Patente patente) {
 
     public static final String CODIGO = "FILTRO_INVALIDO";
     public static final String SEM_RESPONSAVEL = "nenhum";
@@ -72,10 +76,11 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
 
     /** O que veio na URL, cru. */
     public record Pedido(List<String> responsavel, List<String> acesso, List<String> atualizacao, String plano, String pasta,
-                         String registro, List<String> tag, boolean emAtraso, String ordem, List<String> planoComercial) {
+                         String registro, List<String> tag, boolean emAtraso, String ordem, List<String> planoComercial,
+                         String patente) {
 
         public static Pedido vazio() {
-            return new Pedido(null, null, null, null, null, null, null, false, null, null);
+            return new Pedido(null, null, null, null, null, null, null, false, null, null, null);
         }
     }
 
@@ -114,8 +119,9 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
         }
         Registro registro = vazio(p.registro()) ? null : valor(Registro.class, p.registro().trim(), "registro");
         Ordem ordem = vazio(p.ordem()) ? null : valor(Ordem.class, p.ordem().trim(), "ordem");
+        Patente patente = vazio(p.patente()) ? null : valor(Patente.class, p.patente().trim(), "patente");
         return new FiltrosDaListaDeAlunos(Set.copyOf(ids), nenhum, acesso, Set.copyOf(fases), plano, aRenovar, registro,
-                Set.copyOf(tags), p.emAtraso(), ordem, Set.copyOf(planosComerciais));
+                Set.copyOf(tags), p.emAtraso(), ordem, Set.copyOf(planosComerciais), patente);
     }
 
     /** Algum filtro que precisa de conta fora do banco: a lista inteira do escopo é lida e paginada em memória. */
@@ -126,7 +132,7 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
     /** O mesmo pedido só com os alunos deste responsável (a trava "só os próprios alunos", {@link AlunosDoEscopo}). */
     FiltrosDaListaDeAlunos soDoResponsavel(UUID responsavelId) {
         return new FiltrosDaListaDeAlunos(Set.of(responsavelId), false, acesso, atualizacao, plano, pastaARenovar, registro, tags,
-                emAtraso, ordem, planosComerciais);
+                emAtraso, ordem, planosComerciais, patente);
     }
 
     public boolean filtraResponsavel() {
@@ -140,7 +146,7 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
 
     /**
      * Busca, situação ({@code ATIVO}, {@code INATIVO} ou {@code TODOS}), responsável, acesso, plano em uso, tags e atraso
-     * ({@code hoje} = dia de Brasília). Ordena por nome (e id no empate), ou pelo atraso e depois nome, só na consulta da
+     * ({@code hoje} = dia de Brasília), e patente. Ordena por nome (e id no empate), ou pelo atraso e depois nome, só na consulta da
      * lista; a de contagem fica sem ordem.
      */
     public Specification<Aluno> especificacao(String padrao, String situacao, Set<UUID> responsaveisDoFiltro, LocalDate hoje) {
@@ -183,6 +189,12 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
                 comTag.select(l.get("alunoId")).where(cb.equal(l.get("alunoId"), root.get("id")), l.get("tagId").in(tags));
                 e.add(cb.exists(comTag));
             }
+            if (patente != null) {
+                // Quem ainda não tem linha na gamificação está no XP zero (Ferro): a faixa é "chegou nesta e não na seguinte".
+                if (patente != Patente.FERRO) e.add(cb.exists(comXpDe(patente, root, query, cb)));
+                Arrays.stream(Patente.values()).filter(seguinte -> seguinte.compareTo(patente) > 0).findFirst()
+                        .ifPresent(seguinte -> e.add(cb.not(cb.exists(comXpDe(seguinte, root, query, cb)))));
+            }
             if (emAtraso) e.add(AtrasoDosAlunos.temVencida(root, query, cb, hoje));
             if (!planosComerciais.isEmpty()) e.add(AlunosDoPlanoComercial.temContratacaoAtiva(root, query, cb, planosComerciais));
             if (Aluno.class.equals(query.getResultType())) {
@@ -196,6 +208,15 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
             }
             return cb.and(e.toArray(Predicate[]::new));
         };
+    }
+
+    /** O XP do aluno já alcança o começo desta patente; o {@code @TenantId} de {@link GamificacaoAluno} vale na subconsulta. */
+    private static Subquery<UUID> comXpDe(Patente patente, Root<Aluno> root, jakarta.persistence.criteria.CriteriaQuery<?> query,
+                                          CriteriaBuilder cb) {
+        Subquery<UUID> sub = query.subquery(UUID.class);
+        Root<GamificacaoAluno> g = sub.from(GamificacaoAluno.class);
+        return sub.select(g.get("alunoId")).where(cb.equal(g.get("alunoId"), root.get("id")),
+                cb.greaterThanOrEqualTo(g.<Long>get("xpTotal"), patente.degraus().getFirst().xp()));
     }
 
     private static Subquery<UUID> planoAtivo(Root<Aluno> root, jakarta.persistence.criteria.CriteriaQuery<?> query, CriteriaBuilder cb) {

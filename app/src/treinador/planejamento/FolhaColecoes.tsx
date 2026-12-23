@@ -3,7 +3,7 @@ import { Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 
 
 import { alterarPastaModelo, criarPastaModelo, excluirPastaModelo } from '../../api/rotas';
 import type { PastaModelo, Receita } from '../../api/tipos';
-import { contagemDaColecao, erroDoNomeDaColecao, mensagemDeExcluirColecao, modelosPorColecao } from '../../dominio/colecoes';
+import { colecoesDaArea, contagemDaColecao, erroDoNomeDaColecao, mensagemDeExcluirColecao, modelosPorColecao } from '../../dominio/colecoes';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -16,6 +16,7 @@ import { Folha } from '../../ui/Folha';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
+import type { GrupoDeModelos } from './modelos';
 
 const MAXIMO_DO_NOME = 120;
 const web = Platform.OS === 'web';
@@ -31,12 +32,14 @@ function focarDepois(alvo: RefObject<{ focus: () => void } | null>): () => void 
 interface Edicao { id: string; nome: string; erro: string | null; salvando: boolean }
 
 /**
- * "Organizar coleções" (coleção = pasta de modelos da API): criar no topo fixo, uma linha por coleção com a contagem
- * de modelos (de todos os tipos), renomear na própria linha e excluir com confirmação. `inicialId` abre já renomeando
+ * "Organizar coleções" (coleção = pasta de modelos da API), só com as da `area` aberta (`colecoesDaArea`; título "Coleções
+ * de treino"): criar no topo fixo, uma linha por coleção com a contagem de modelos (e quantos são de outras áreas), renomear
+ * na própria linha e excluir com confirmação. O nome repetido se confere contra todas. `inicialId` abre já renomeando
  * aquela coleção (lápis da faixa do grupo). Só a lista rola; título, texto e "Nova coleção" ficam fixos (`faixa`).
  */
-export function FolhaColecoes({ colecoes: pastas, erroDasColecoes, modelos, inicialId = null, aoFechar, atualizar }: {
-  /** `undefined` enquanto carrega. */
+export function FolhaColecoes({ area, colecoes: pastas, erroDasColecoes, modelos, inicialId = null, aoFechar, atualizar }: {
+  area: GrupoDeModelos;
+  /** Todas; `undefined` enquanto carrega. */
   colecoes: readonly PastaModelo[] | undefined;
   erroDasColecoes: unknown;
   /** `undefined` se os modelos não carregaram: a contagem some e a confirmação não arrisca número. */
@@ -46,7 +49,9 @@ export function FolhaColecoes({ colecoes: pastas, erroDasColecoes, modelos, inic
   atualizar: () => void;
 }) {
   const contagem = modelos ? modelosPorColecao(modelos) : undefined;
-  const ordenadas = pastas ? [...pastas].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) : undefined;
+  const deOutras = modelos ? modelosPorColecao(modelos.filter((m) => !area.tipos.includes(m.tipo))) : undefined;
+  const visiveis = colecoesDaArea(pastas ?? NENHUMA, modelos, area.tipos, inicialId);
+  const ordenadas = pastas ? [...visiveis].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) : undefined;
   const lista = pastas ?? NENHUMA;
 
   const [edicao, setEdicao] = useState<Edicao | null>(() => {
@@ -99,7 +104,7 @@ export function FolhaColecoes({ colecoes: pastas, erroDasColecoes, modelos, inic
   const salvarEdicao = async () => {
     if (!edicao || edicao.salvando) return;
     const atual = lista.find((c) => c.id === edicao.id);
-    const erro = erroDoNomeDaColecao(edicao.nome, lista, edicao.id);
+    const erro = erroDoNomeDaColecao(edicao.nome, lista, edicao.id, visiveis);
     if (erro || !atual) { setEdicao({ ...edicao, erro: erro ?? 'Esta coleção não existe mais.' }); return; }
     setEdicao({ ...edicao, erro: null, salvando: true });
     try {
@@ -124,31 +129,31 @@ export function FolhaColecoes({ colecoes: pastas, erroDasColecoes, modelos, inic
     } catch (e) { setErroGeral(e); } finally { setExcluindo(false); setExcluir(null); }
   };
 
-  const faixa = <NovaColecao ref={campoNovo} colecoes={lista} focarAoAbrir={!inicialId} atualizar={atualizar} />;
+  const faixa = <NovaColecao ref={campoNovo} colecoes={lista} visiveis={visiveis} area={area.rotulo} focarAoAbrir={!inicialId} atualizar={atualizar} />;
 
-  return <Folha visivel titulo="Organizar coleções" aoFechar={aoFechar} faixa={faixa}>
+  return <Folha visivel titulo={`Coleções de ${area.rotulo.toLocaleLowerCase()}`} aoFechar={aoFechar} faixa={faixa}>
     {!ordenadas && erroDasColecoes ? <MensagemErro texto={textoDoErro(erroDasColecoes)} erro={erroDasColecoes} tentarDeNovo={atualizar} />
       : !ordenadas ? <Esqueleto texto="Carregando coleções" cartoes={2} />
       : ordenadas.length === 0 ? <Texto variante="suave">Nenhuma coleção ainda.</Texto>
       : <ListaDeLinhas divisorias>{ordenadas.map((p) => edicao?.id === p.id
         ? <LinhaRenomeando key={p.id} ref={linhaEmEdicao} nomeAtual={p.nome} edicao={edicao}
           aoMudar={(nome) => setEdicao({ ...edicao, nome, erro: null })} aoSalvar={() => void salvarEdicao()} aoCancelar={cancelarEdicao} />
-        : <LinhaDaLista key={p.id} titulo={p.nome} metadados={contagem ? contagemDaColecao(contagem.get(p.id) ?? 0) : undefined} acoes={<>
+        : <LinhaDaLista key={p.id} titulo={p.nome} metadados={contagem ? contagemDaColecao(contagem.get(p.id) ?? 0, deOutras?.get(p.id)) : undefined} acoes={<>
           <Botao ref={(no) => { if (no) botoes.current.set(p.id, no); else botoes.current.delete(p.id); }}
             rotulo="Renomear" rotuloAcessivel={`Renomear coleção ${p.nome}`} tipo="secundario" aoTocar={() => renomear(p)} />
           <Botao rotulo="Excluir" rotuloAcessivel={`Excluir coleção ${p.nome}`} tipo="perigoTexto" aoTocar={() => setExcluir(p)} />
         </>} />)}</ListaDeLinhas>}
     {erroGeral ? <MensagemErro texto={textoDoErro(erroGeral)} erro={erroGeral} /> : null}
     <PainelConfirmacao visivel={!!excluir} titulo={`Excluir coleção “${excluir?.nome ?? ''}”?`}
-      mensagem={mensagemDeExcluirColecao(excluir && contagem ? contagem.get(excluir.id) ?? 0 : undefined)}
+      mensagem={mensagemDeExcluirColecao(excluir && contagem ? contagem.get(excluir.id) ?? 0 : undefined, excluir ? deOutras?.get(excluir.id) : undefined)}
       rotuloConfirmar="Excluir coleção" perigo carregando={excluindo}
       aoCancelar={() => { if (!excluindo) setExcluir(null); }} aoConfirmar={() => void confirmarExclusao()} />
   </Folha>;
 }
 
 /** "Nova coleção": campo e "Criar coleção" na mesma linha, fixos acima da lista. O botão nunca apaga: o erro vai no campo. */
-function NovaColecao({ ref, colecoes, focarAoAbrir, atualizar }: {
-  ref: RefObject<TextInput | null>; colecoes: readonly PastaModelo[]; focarAoAbrir: boolean; atualizar: () => void;
+function NovaColecao({ ref, colecoes, visiveis, area, focarAoAbrir, atualizar }: {
+  ref: RefObject<TextInput | null>; colecoes: readonly PastaModelo[]; visiveis: readonly PastaModelo[]; area: string; focarAoAbrir: boolean; atualizar: () => void;
 }) {
   const { cores } = useTema();
   const [nome, setNome] = useState('');
@@ -161,7 +166,7 @@ function NovaColecao({ ref, colecoes, focarAoAbrir, atualizar }: {
   useEffect(() => (focar ? focarDepois(ref) : undefined), [focar, ref]);
   const criar = async () => {
     if (enviando.current) return;
-    const problema = erroDoNomeDaColecao(nome, colecoes);
+    const problema = erroDoNomeDaColecao(nome, colecoes, undefined, visiveis);
     if (problema) { setErro(problema); ref.current?.focus(); return; }
     enviando.current = true; setCriando(true); setErro(null);
     try { await criarPastaModelo(nome.trim()); setNome(''); atualizar(); } catch (e) { setErro(textoDoErro(e)); }
@@ -169,6 +174,7 @@ function NovaColecao({ ref, colecoes, focarAoAbrir, atualizar }: {
   };
   return <View style={estilos.faixa}>
     <Texto variante="suave">Coleções só organizam seus modelos. Para aplicar treinos e dietas juntos a um aluno, use um pacote.</Texto>
+    <Texto variante="suave">Aqui aparecem as que têm modelos de {area.toLocaleLowerCase()} e as vazias.</Texto>
     <View style={estilos.grupo}>
       {/* Rótulo fora do `Campo` para o botão alinhar com a caixa, também quando o erro aparece embaixo dela. */}
       <Texto variante="rotulo" cor={cores.texto} aria-hidden>Nova coleção</Texto>

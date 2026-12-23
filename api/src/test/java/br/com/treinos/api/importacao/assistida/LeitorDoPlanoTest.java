@@ -3,6 +3,7 @@ package br.com.treinos.api.importacao.assistida;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.importacao.assistida.LeitorDoPlano.PropostaDoPlano;
+import br.com.treinos.api.importacao.assistida.ia.CreditosDaLeitura;
 import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
 import br.com.treinos.api.importacao.assistida.ia.InterpretadorClaude;
 import br.com.treinos.api.importacao.assistida.ia.InterpretadorGemini;
@@ -50,7 +51,7 @@ class LeitorDoPlanoTest {
         ConfiguracaoIaImportacao config = new ConfiguracaoIaImportacao();
         config.setProvedor("regras");
         leitor = new LeitorDoPlano(mock(ImportacaoAssistidaService.class), new RoteadorInterpretadorIa(config,
-                new InterpretadorGemini(config, json), new InterpretadorClaude(config, json), new InterpretadorPorRegras()),
+                new InterpretadorGemini(config, json), new InterpretadorClaude(config, json), new InterpretadorPorRegras(), org.mockito.Mockito.mock(CreditosDaLeitura.class)),
                 mock(ReceitaService.class));
     }
 

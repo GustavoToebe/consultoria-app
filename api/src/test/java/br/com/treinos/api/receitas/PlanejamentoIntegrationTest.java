@@ -107,6 +107,41 @@ class PlanejamentoIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(padrao.get("id").asString());
     }
 
+    /** O aquecimento de antes da regra (23/12): abre, aplica e se organiza; o que é novo é recusado com a frase do campo. */
+    @Test void aquecimentoComDescansoAntigoAplicaEPublicaEOModeloDeSeriesNovoERecusado() throws Exception {
+        var aquecimento = ConteudoTreino.Serie.de(UUID.randomUUID(), "WARM_UP", 10, 15, null).comDescanso(60);
+        var antigo = ApiDeTeste.treino().conteudo().comExercicios(e -> e.comSeries(e.uid(),
+                java.util.stream.Stream.concat(java.util.stream.Stream.of(aquecimento.comUid(UUID.randomUUID())), e.series().stream()).toList()));
+        // O modelo de semana guarda como veio (é o rascunho); a cópia do aluno nasce certa, avulsa ou no pacote.
+        var semana = modelo("PLANO_TREINO", antigo);
+        assertThat(semana.at("/conteudo/sessoes/0/exercicios/0/series/0/descansoSegundos").asInt()).isEqualTo(60);
+        var copia = plano(aplicar(semana, aluno));
+        assertThat(copia.at("/rascunho/sessoes/0/exercicios/0/series/0/tipo").asString()).isEqualTo("WARM_UP");
+        assertThat(copia.at("/rascunho/sessoes/0/exercicios/0/series/0/descansoSegundos").isNull()).isTrue();
+        var pacote = aplicar(modelo("PASTA_PLANO", Map.of("planos", List.of(Map.of("titulo", "Semana fictícia", "treino", antigo)))), aluno);
+        for (JsonNode p : api.get("/alunos/" + aluno + "/planos-treino", treinador, 200)) {
+            if (!p.get("pastaId").asString().equals(pacote.get("pastaId").asString())) continue;
+            assertThat(api.get("/planos-treino/" + p.get("id").asString(), treinador, 200)
+                    .at("/rascunho/sessoes/0/exercicios/0/series/0/descansoSegundos").isNull()).isTrue();
+        }
+
+        // O rascunho aceita, a publicação recusa no campo.
+        String id = copia.at("/plano/id").asString();
+        var salvo = api.put("/planos-treino/" + id + "/rascunho", treinador, Map.of("titulo", "Plano fictício",
+                "conteudo", antigo.comMetodologia(new ConteudoTreino.Metodologia(null, "M", ConfiguracaoConsultoria.padrao())),
+                "versao", copia.at("/plano/versao").asLong()), 200);
+        var recusa = api.post("/planos-treino/" + id + "/publicar", treinador,
+                Map.of("versao", salvo.at("/plano/versao").asLong(), "confirmarAvisos", true), 422);
+        assertThat(recusa.toString()).contains("Aquecimento não leva descanso").contains("series[0].descansoSegundos");
+
+        var series = Map.of("series", List.of(aquecimento));
+        var r = api.post("/receitas", treinador, Map.of("tipo", "SERIES", "nome", "Séries fictícias", "conteudo", series), 400);
+        assertThat(r.toString()).contains("Aquecimento não leva descanso");
+        var certa = api.post("/receitas", treinador, Map.of("tipo", "SERIES", "nome", "Séries fictícias",
+                "conteudo", Map.of("series", List.of(aquecimento.comDescanso(null)))), 200);
+        api.put("/receitas/" + certa.get("id").asString(), treinador, Map.of("tipo", "SERIES", "nome", "Séries fictícias", "conteudo", series), 400);
+    }
+
     @Test void consultoriaSemMetodologiaDeixaOPlanoSemEOPainelUsaOPadrao() throws Exception {
         for (JsonNode m : api.get("/receitas?tipo=METODOLOGIA", treinador, 200)) {
             api.delete("/receitas/" + m.get("id").asString(), treinador, 204);

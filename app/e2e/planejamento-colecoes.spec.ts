@@ -44,7 +44,7 @@ async function abrir(page: Page, aba = '', extra: RespostasApi = {}) {
 const faixa = (page: Page, nome: string, estado: 'aberto' | 'recolhido' = 'aberto') =>
   page.getByRole('button', { name: `${nome}, ${estado}`, exact: true });
 const modeloNaTela = (page: Page, nome: string) => page.getByText(nome, { exact: true });
-const dialogo = (page: Page) => page.getByRole('dialog', { name: 'Organizar coleções' });
+const dialogo = (page: Page) => page.getByRole('dialog', { name: 'Coleções de treino' });
 
 /**
  * "Organizar coleções" com uma API que guarda o que muda (criar, renomear, excluir): Força com 12 modelos (de dois
@@ -260,7 +260,7 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
       await expect(campo).toBeFocused();
       await expect(folha.getByRole('button', { name: 'Salvar nome da coleção Hipertrofia', exact: true })).toBeVisible();
       // A folha conta os modelos de todos os tipos (a página mostra só os do chip): Avançados tem 2 (semana e pacote).
-      await expect(folha.getByText('2 modelos', { exact: true })).toBeVisible();
+      await expect(folha.getByText('2 modelos, 1 de outra área', { exact: true })).toBeVisible();
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });
@@ -268,7 +268,7 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
     test('Organizar coleções: uma linha por coleção com a contagem no plural certo e as ações com nome', async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrirOrganizar(page);
       const folha = dialogo(page);
-      for (const texto of ['12 modelos', '1 modelo', 'Nenhum modelo']) await expect(folha.getByText(texto, { exact: true })).toBeVisible();
+      for (const texto of ['12 modelos, 6 de outras áreas', '1 modelo', 'Nenhum modelo']) await expect(folha.getByText(texto, { exact: true })).toBeVisible();
       for (const nome of ['Força', 'Hipertrofia', 'Vazia']) {
         await expect(folha.getByRole('button', { name: `Renomear coleção ${nome}`, exact: true })).toBeVisible();
         await expect(folha.getByRole('button', { name: `Excluir coleção ${nome}`, exact: true })).toBeVisible();
@@ -356,7 +356,7 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
       const folha = dialogo(page);
       const painel = page.getByRole('alertdialog');
       await folha.getByRole('button', { name: 'Excluir coleção Força', exact: true }).click();
-      await expect(painel.getByText('Os 12 modelos continuam no Planejamento, em Sem coleção.', { exact: true })).toBeVisible();
+      await expect(painel.getByText('Os 12 modelos continuam no Planejamento, em Sem coleção. 6 são de outras áreas.', { exact: true })).toBeVisible();
       await painel.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await folha.getByRole('button', { name: 'Excluir coleção Hipertrofia', exact: true }).click();
       await expect(painel.getByText('O modelo continua no Planejamento, em Sem coleção.', { exact: true })).toBeVisible();

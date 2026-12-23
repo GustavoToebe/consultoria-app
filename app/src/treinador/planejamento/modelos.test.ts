@@ -1,5 +1,5 @@
 import type { TipoReceita } from '../../api/tipos';
-import { ABA_ANAMNESE, ABA_ATUALIZACAO, ABA_INSCRICAO, abaDoPlanejamento, avisoModeloSalvo, CATEGORIAS, GRUPOS_DE_MODELOS, gruposLiberados, metadadosDoModelo, nomeDoModelo, rotuloNovoModelo, rotuloSalvarComo, slugDaAba, tipoDoPlanejamento, usoDoModelo } from './modelos';
+import { ABA_ANAMNESE, ABA_ATUALIZACAO, ABA_INSCRICAO, abaDoPlanejamento, areaDoTipo, avisoModeloSalvo, CATEGORIAS, GRUPOS_DE_MODELOS, gruposLiberados, metadadosDoModelo, nomeDoModelo, rotuloNovoModelo, rotuloSalvarComo, slugDaAba, tipoDoPlanejamento, usoDoModelo } from './modelos';
 
 describe('organização da tela Planejamento', () => {
   it('cada tipo aparece uma vez, no grupo certo e na ordem pedida', () => {
@@ -82,6 +82,8 @@ describe('Planejamento e as funcionalidades do plano', () => {
     expect(rotuloNovoModelo('SESSAO_TREINO')).toBe('Novo dia de treino');
     expect(rotuloNovoModelo('PASTA_PLANO')).toBe('Novo pacote');
     expect(rotuloSalvarComo('SERIES')).toBe('Salvar como receita de séries');
+    expect(avisoModeloSalvo('PLANO_TREINO', true)).toBe('Semana de treino salva no Planejamento, mas sem a coleção. Escolha-a lá, em “Renomear ou mudar de coleção”.');
+    expect(areaDoTipo('SERIES').rotulo).toBe('Treino');
     expect(avisoModeloSalvo('SESSAO_TREINO')).toBe('Dia de treino salvo no Planejamento.');
     expect(avisoModeloSalvo('REFEICAO')).toBe('Modelo de refeição salvo no Planejamento.');
     expect(rotuloNovoModelo('PLANO_DIETA')).toBe('Novo modelo de dieta');

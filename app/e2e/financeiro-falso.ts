@@ -27,8 +27,8 @@ export const LINK_DE_PAGAMENTO = 'https://pagamento.exemplo.invalid/abc';
 
 export const ALUNO_FINANCEIRO_ID = 'a0000000-0000-4000-8000-000000000002';
 
-/** Permissões do financeiro; o módulo ligado vai em `pagamentosHabilitados` do `/eu`. */
-export const PERMISSOES_FINANCEIRO = ['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR'];
+/** Permissões do financeiro (e a das Regras de atenção, que o aviso de atraso pede); o módulo ligado vai em `pagamentosHabilitados` do `/eu`. */
+export const PERMISSOES_FINANCEIRO = ['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'REGRA_ATENCAO_ALTERAR'];
 
 /**
  * Sessão do treinador com o módulo de pagamentos ligado e as permissões do financeiro. `recebimentoOnline` liga também a
@@ -1289,7 +1289,9 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       estado.lembretes = {
         ligado: c.ligado, diasAntes: c.diasAntes, noDia: c.noDia, diasDepois: c.diasDepois,
         versao: estado.lembretes.versao === null ? 0 : estado.lembretes.versao + 1, emailDisponivel: estado.lembretes.emailDisponivel,
-        atrasoAvisoLigado: c.atrasoAvisoLigado, atrasoAvisoDias: c.atrasoAvisoDias, pausaAutomaticaLigada: c.pausaAutomaticaLigada, pausaAutomaticaDias: c.pausaAutomaticaDias,
+        // Ausente mantém o gravado, como na API.
+        atrasoAvisoLigado: c.atrasoAvisoLigado ?? estado.lembretes.atrasoAvisoLigado, atrasoAvisoDias: c.atrasoAvisoDias ?? estado.lembretes.atrasoAvisoDias,
+        pausaAutomaticaLigada: c.pausaAutomaticaLigada, pausaAutomaticaDias: c.pausaAutomaticaDias,
       };
       return json(route, estado.lembretes);
     },

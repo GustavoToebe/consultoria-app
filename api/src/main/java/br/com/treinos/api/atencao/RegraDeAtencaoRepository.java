@@ -15,4 +15,7 @@ public interface RegraDeAtencaoRepository extends JpaRepository<RegraDeAtencao, 
 
     /** A regra ligada do modelo sem pergunta (no máximo uma por consultoria, pelo índice único). */
     Optional<RegraDeAtencao> findByTipoAndAtivaTrue(TipoDeRegra tipo);
+
+    /** A do modelo sem pergunta, ligada ou não. */
+    Optional<RegraDeAtencao> findFirstByTipo(TipoDeRegra tipo);
 }

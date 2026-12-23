@@ -42,7 +42,9 @@ final class TiposDaMetodologia {
             return treino;
         }
         List<Sessao> sessoes = treino.sessoesOuVazio().stream().map(s -> sessao(s, config)).toList();
-        return new ConteudoTreino(treino.objetivo(), treino.orientacoes(), sessoes, treino.metodologia());
+        // A regra do aquecimento é a da mesma metodologia em que os tipos acabaram de ser postos.
+        return new ConteudoTreino(treino.objetivo(), treino.orientacoes(), sessoes).semCamposDoAquecimento(config)
+                .comMetodologia(treino.metodologia());
     }
 
     private static Sessao sessao(Sessao s, ConfiguracaoConsultoria config) {

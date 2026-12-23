@@ -110,6 +110,22 @@ class AvisoDePagamentoRepositorio {
     }
 
     /**
+     * A conta (InfiniteTag) que gerou um link desta referência (o {@code order_nsu}: cobrança do aluno ou link pré-aceite). Fica
+     * mesmo depois de a consultoria trocar a conta ou o link ser esquecido: é com ela que o pagamento de um link antigo é
+     * conferido. Só vem daqui, nunca do aviso.
+     */
+    void registrarContaDoLink(UUID consultoriaId, UUID referencia, String conta) {
+        jdbc.update("insert into link_infinitepay (consultoria_id, referencia, conta) values (?, ?, ?) "
+                + "on conflict (consultoria_id, referencia, conta) do update set criado_em = now()", consultoriaId, referencia, conta);
+    }
+
+    /** As contas que geraram links desta referência, da mais nova para a mais antiga. */
+    List<String> contasDoLink(UUID consultoriaId, UUID referencia) {
+        return jdbc.queryForList("select conta from link_infinitepay where consultoria_id = ? and referencia = ? "
+                + "order by criado_em desc, conta", String.class, consultoriaId, referencia);
+    }
+
+    /**
      * Grava o aviso ou rearma a consulta de um que já existe (mesma transação do provedor): {@code revisao + 1}, PENDENTE,
      * já. APLICADO e IGNORADO também rearmam (é assim que se descobre um estorno); CONFERIR e CONFERIDO não mudam, para
      * não reabrir o que o treinador já resolveu nem multiplicar a fila de conferência. A reserva de quem consulta não é

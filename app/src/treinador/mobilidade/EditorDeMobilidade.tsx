@@ -10,12 +10,11 @@ import { resumoDasPendencias } from '../../dominio/pontosParaRevisar';
 import { juntarValidacoes, problemasDaMobilidade, validarMobilidade } from '../../dominio/resumoDaMobilidade';
 import { situacaoDoRascunho } from '../../dominio/resumoDoQuestionario';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { useAviso } from '../../ui/Aviso';
 import { Folha } from '../../ui/Folha';
 import { FolhaReceitas } from '../FolhaReceitas';
 import { resumoDaMobilidade } from '../../dominio/resumoDaConfiguracao';
 import { FolhaSalvarReceita } from '../FolhaSalvarReceita';
-import { avisoModeloSalvo, rotuloSalvarComo } from '../planejamento/modelos';
+import { rotuloSalvarComo } from '../planejamento/modelos';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { ConfiguracaoDoPlano } from '../plano/ConfiguracaoDoPlano';
 import { OpcaoDeModelo } from '../plano/OpcaoDeModelo';
@@ -63,7 +62,6 @@ export default function EditorDeMobilidade({ leitura }: {
   const resumoGuardado = useResumoNaSessao('mobilidade', id);
   const planoNaTela = editor.estado?.plano ?? resumoGuardado;
   const nomeDoAluno = useNomeDoAluno(planoNaTela?.alunoId);
-  const { avisar } = useAviso();
   const { temFuncionalidade } = useSessao();
   // Resultado do servidor (Validar, Publicar) com o conteúdo a que se refere: editou, a lista volta à validação local (como no treino).
   const [servidor, setServidor] = useState<{ resultado: ResultadoValidacao; para: ConteudoMobilidade } | null>(null);
@@ -222,14 +220,13 @@ export default function EditorDeMobilidade({ leitura }: {
       ) : null}
       {folha === 'salvar' && id ? (
         <FolhaSalvarReceita
+          tipo="MOBILIDADE"
           titulo={rotuloSalvarComo('MOBILIDADE')}
           explicacao="Guarda as seções e os itens do rascunho como modelo de mobilidade no Planejamento. O plano continua igual."
           aoFechar={() => setFolha(null)}
           aoSalvar={async (nome, descricao) => {
             if (!(await editor.salvar())) throw new Error('Não deu para salvar o rascunho antes.');
-            await salvarPlanoComoReceita('mobilidade', id, nome, descricao);
-            setFolha(null);
-            avisar(avisoModeloSalvo('MOBILIDADE'), 'sucesso');
+            return salvarPlanoComoReceita('mobilidade', id, nome, descricao);
           }}
         />
       ) : null}

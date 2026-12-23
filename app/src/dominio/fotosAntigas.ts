@@ -1,6 +1,5 @@
 import { faixaDaRegra } from './datasValidas';
 import { dataDaTela, hojeIso } from './formatos';
-import { LIMITES_FOTO } from './fotosAtualizacao';
 
 /**
  * Fotos antigas do aluno (migração de outra plataforma): regras puras, sem arquivo, câmera nem rede. A API confere tudo de
@@ -89,9 +88,9 @@ export const perguntaDeSairSemEnviar = (fotos: number) => ({
 /** O botão do rodapé, com a conta certa. */
 export const rotuloDoEnvio = (fotos: number): string => (fotos === 0 ? 'Enviar fotos' : fotos === 1 ? 'Enviar 1 foto' : `Enviar ${fotos} fotos`);
 
-/** Os formatos e o limite da área de envio: 1 MB é o teto do que sobe, depois de reduzida no aparelho (`LIMITES_FOTO`). */
+/** Os formatos e o que a área de envio diz do tamanho: o aparelho reduz a foto grande até o teto do que sobe. */
 export const FORMATOS_DAS_FOTOS_ANTIGAS = 'JPG, PNG ou HEIC';
-export const LIMITE_DAS_FOTOS_ANTIGAS = `até ${LIMITES_FOTO.bytesMaximo / 1_000_000} MB cada (o app reduz)`;
+export const LIMITE_DAS_FOTOS_ANTIGAS = 'fotos grandes são reduzidas automaticamente';
 
 /** Como funciona (uma ideia por item, para a `ListaComIcones`). */
 export const COMO_FUNCIONAM_AS_FOTOS_ANTIGAS = [

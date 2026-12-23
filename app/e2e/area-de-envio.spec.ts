@@ -216,7 +216,7 @@ for (const [largura, tema] of [[360, 'CLARO'], [390, 'ESCURO'], [430, 'CLARO'], 
     };
     const fotos = await abrirFotos(page);
     const dasFotos = await medir(fotos, celular ? 'Escolha as fotos' : 'Arraste as fotos aqui', 'Escolher fotos', 'fotos');
-    await expect(fotos.area.getByText('JPG, PNG ou HEIC · até 1 MB cada (o app reduz)', { exact: true })).toBeVisible();
+    await expect(fotos.area.getByText('JPG, PNG ou HEIC · fotos grandes são reduzidas automaticamente', { exact: true })).toBeVisible();
     // A área primeiro, as quatro frases embaixo.
     const frases = fotos.folha.getByRole('listitem');
     await expect(frases).toHaveCount(4);
@@ -232,7 +232,8 @@ for (const [largura, tema] of [[360, 'CLARO'], [390, 'ESCURO'], [430, 'CLARO'], 
       expect(Math.abs(cancelar.y - enviar.y)).toBeLessThanOrEqual(1);
     }
     const doTreino = await medir(await abrirTreino(page), celular ? 'Escolha o arquivo' : 'Arraste o arquivo aqui', 'Escolher arquivo', 'treino');
-    expect(dasFotos).toEqual(doTreino);
+    // No celular a frase das fotos (23/12) tem duas linhas e a área delas cresce uma linha (18 px); o resto é igual.
+    expect(dasFotos).toEqual({ ...doTreino, altura: doTreino.altura + (celular ? 18 : 0) });
     expect(dasFotos.altura).toBeGreaterThanOrEqual(200);
     expect(dasFotos.altura).toBeLessThanOrEqual(240);
     expect(errosDaPagina).toEqual([]);

@@ -3,7 +3,7 @@ import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 
 
 import { iniciarLeituraDoPlano, leiturasDoPlano, type AlvoDoPlano, type EtapaDaLeitura, type LeituraDto, type PropostaDoPlano } from '../../../api/leituras';
 import { RecusaDaLeitura } from '../../../dominio/arquivoNoEditor';
-import { BYTES_POR_ARQUIVO } from '../../../dominio/importacaoAssistida';
+import { BYTES_POR_ARQUIVO, SEM_CREDITOS_IA } from '../../../dominio/importacaoAssistida';
 import { motivoDoArquivo, type AbaDaOrigem } from '../../../dominio/trazerPronto';
 import { acompanharLeitura, esquecerLeitura, leituraPendente } from '../../../servicos/leitura';
 import { useSessao } from '../../../sessao/SessaoProvider';
@@ -22,6 +22,7 @@ import { EsperaDaLeitura } from './EsperaDaLeitura';
 import { PassoOrigem, type EstadoDoArquivo } from './PassoOrigem';
 
 type Passo = 'origem' | 'conferir' | 'pronto';
+const SEM_CREDITOS_NA_CONFERENCIA = 'Os créditos de IA acabaram: fica o que o sistema reconheceu.';
 const PASSOS = [{ etapa: 'origem', rotulo: 'Origem' }, { etapa: 'conferir', rotulo: 'Conferir' }, { etapa: 'pronto', rotulo: 'Pronto' }] as const;
 
 /**
@@ -98,7 +99,8 @@ export function FolhaTrazerPronto<L>({
   const [guardada, setGuardada] = useState<LeituraDto<PropostaDoPlano> | null>(null);
   // O que o aparelho tinha lido do texto antes de a IA completar.
   const [anterior, setAnterior] = useState<{ lido: L } | null>(null);
-  const [iaFalhou, setIaFalhou] = useState(false);
+  // Por que a IA não completou (nulo = completou ou nem foi chamada).
+  const [avisoDaIa, setAvisoDaIa] = useState<string | null>(null);
   // Cada leitura nova remonta a conferência (ela fixa as dúvidas ao abrir).
   const [versao, setVersao] = useState(0);
   const receberLido = (lido: L) => { aoLer(lido); setVersao((v) => v + 1); };
@@ -126,7 +128,7 @@ export function FolhaTrazerPronto<L>({
     vez.current += 1;
     const esta = vez.current;
     setGuardada(null);
-    setIaFalhou(false);
+    setAvisoDaIa(null);
     setCorrendo({ etapa: null, desde: Date.now() });
     try {
       const inicial = await iniciar();
@@ -168,6 +170,7 @@ export function FolhaTrazerPronto<L>({
     const completar = podeCompletar && (lido === null || sobrou(lido));
     if (lido === null && !completar) { setErroDoTexto(nadaNoTexto); return; }
     setAnterior(null);
+    setAvisoDaIa(null);
     setArquivo({ estado: 'parado' });
     if (lido !== null) {
       receberLido(lido);
@@ -185,7 +188,13 @@ export function FolhaTrazerPronto<L>({
       dados.append('texto', texto);
       return iniciarLeituraDoPlano(dados);
     }, (proposta) => {
-      if (!proposta.lidoComIa) { semIa(); return; }
+      if (!proposta.lidoComIa) {
+        semIa();
+        if (proposta.aviso !== SEM_CREDITOS_IA) return;
+        if (lido === null) setErroDoTexto(`Os créditos de IA acabaram. ${nadaNoTexto}`);
+        else setAvisoDaIa(SEM_CREDITOS_NA_CONFERENCIA);
+        return;
+      }
       try {
         receberLido(daProposta(proposta));
       } catch {
@@ -196,7 +205,7 @@ export function FolhaTrazerPronto<L>({
       else { setTextoLido(texto); setPasso('conferir'); }
     }, () => {
       if (lido === null) setErroDoTexto(nadaNoTexto);
-      else setIaFalhou(true);
+      else setAvisoDaIa('A IA não completou: fica o que o sistema reconheceu.');
     });
   };
   const conferirProposta = (nome: string, tamanho?: number | null) => (proposta: PropostaDoPlano) => {
@@ -204,9 +213,11 @@ export function FolhaTrazerPronto<L>({
       receberLido(daProposta(proposta));
     } catch (erro) {
       descartar();
-      setArquivo({ estado: 'erro', nome, erro });
+      setArquivo({ estado: 'erro', nome, erro: proposta.aviso === SEM_CREDITOS_IA
+        ? new RecusaDaLeitura('Os créditos de IA acabaram e o sistema não reconheceu o arquivo sem ela. Cole o texto.') : erro });
       return;
     }
+    if (proposta.aviso === SEM_CREDITOS_IA) setAvisoDaIa(SEM_CREDITOS_NA_CONFERENCIA);
     setAnterior(null);
     setTextoLido(null);
     setArquivo({ estado: 'lido', nome, tamanho });
@@ -290,7 +301,7 @@ export function FolhaTrazerPronto<L>({
     </>
   ) : passo === 'conferir' ? (
     <>
-      {iaFalhou ? <Alerta tom="atencao" texto="A IA não completou: fica o que o sistema reconheceu." /> : null}
+      {avisoDaIa ? <Alerta tom="atencao" texto={avisoDaIa} /> : null}
       {anterior ? (
         <View style={estilos.acoes}>
           <Botao rotulo="Voltar à leitura sem IA" tipo="fantasma" tamanho="pequeno" aoTocar={() => { receberLido(anterior.lido); setAnterior(null); }} />

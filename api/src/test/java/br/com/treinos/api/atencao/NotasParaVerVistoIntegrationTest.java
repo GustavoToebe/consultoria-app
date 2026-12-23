@@ -208,6 +208,54 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void notaDeDorAntigaSobeAlemDoCorteETotalParaVerEExatoNaConsultoriaENoResponsavel() throws Exception {
+        Alvo dor = notaComAviso(admin, consultoria, "Wanda Fictícia Nv1");
+        jdbc.update("update aviso_nota_no_treino set criado_em = now() - interval '10 days' where id = ?", dor.avisoId());
+        Alvo semDor = notaComAviso(admin, consultoria, "Xênia Fictícia Nv1", SEM_DOR);
+        // Mais 54 avisos recentes sem dor no mesmo aluno: 56 para ver, e o de dor é o mais antigo de todos.
+        for (int i = 0; i < 54; i++) {
+            UUID nota = UUID.randomUUID();
+            jdbc.update("insert into nota_de_exercicio (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, exercicio_uid, data, "
+                    + "texto, alterado_no_aparelho_em) select ?, consultoria_id, aluno_id, plano_versao_id, sessao_uid, ?, data, texto, "
+                    + "now() from nota_de_exercicio where aluno_id = ? order by criado_em limit 1", nota, UUID.randomUUID(), semDor.alunoId());
+            jdbc.update("insert into aviso_nota_no_treino (id, consultoria_id, aluno_id, nota_id) values (?, ?, ?, ?)",
+                    UUID.randomUUID(), consultoria, semDor.alunoId(), nota);
+        }
+        JsonNode b = api.novoTreinador();
+        ligarARegra(b);
+        notaComAviso(b, consultoriaDe(b), "Yara Fictícia Nv1");
+
+        JsonNode lista = api.get("/notas-de-exercicio/avisos?meus=false", admin, 200);
+        assertThat(lista.path("totalParaVer").asInt()).isEqualTo(56);
+        assertThat(lista.path("avisos")).hasSize(50);
+        assertThat(lista.path("avisos").get(0).path("id").asString()).isEqualTo(dor.avisoId().toString());
+        assertThat(lista.path("avisos").get(1).path("dor").asBoolean()).isFalse();
+
+        // Sem ALUNO_SENSIVEL_LER não há dor nem ordem por dor: o antigo fica fora dos 50; o total é o mesmo.
+        JsonNode semSensivel = api.get("/notas-de-exercicio/avisos?meus=false", membro(Set.of("REGISTRO_LER", "ALUNO_LER")), 200);
+        assertThat(semSensivel.path("totalParaVer").asInt()).isEqualTo(56);
+        assertThat(semSensivel.path("avisos").toString()).doesNotContain(dor.avisoId().toString());
+
+        // Só os do responsável contam.
+        JsonNode travado = membro(Set.of("REGISTRO_LER", "ALUNO_LER", "ALUNO_SENSIVEL_LER"), true);
+        jdbc.update("update aluno set responsavel_id = ? where id = ?", idDe(travado), dor.alunoId());
+        JsonNode dele = api.get("/notas-de-exercicio/avisos?meus=false", travado, 200);
+        assertThat(dele.path("totalParaVer").asInt()).isEqualTo(1);
+        assertThat(dele.path("avisos")).hasSize(1);
+
+        // Visto sai do total e perde a prioridade: volta à ordem por data, fora do corte.
+        api.put("/notas-de-exercicio/avisos/" + dor.avisoId() + "/visto", admin, null, 204);
+        JsonNode depois = api.get("/notas-de-exercicio/avisos?meus=false", admin, 200);
+        assertThat(depois.path("totalParaVer").asInt()).isEqualTo(55);
+        assertThat(depois.path("avisos").toString()).doesNotContain(dor.avisoId().toString());
+
+        // Visto recente não toma o lugar de quem ainda está para ver.
+        String recente = depois.path("avisos").get(0).path("id").asString();
+        api.put("/notas-de-exercicio/avisos/" + recente + "/visto", admin, null, 204);
+        assertThat(api.get("/notas-de-exercicio/avisos?meus=false", admin, 200).path("avisos").toString()).doesNotContain(recente);
+    }
+
+    @Test
     void outraConsultoriaNaoEnxergaNemMarcaNemDesfazAvisoDaPrimeira() throws Exception {
         Alvo a = notaComAviso(admin, consultoria, "Olga Fictícia Nv1");
         api.put("/notas-de-exercicio/avisos/" + a.avisoId() + "/visto", admin, null, 204);

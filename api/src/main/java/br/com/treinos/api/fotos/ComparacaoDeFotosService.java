@@ -124,6 +124,8 @@ public class ComparacaoDeFotosService {
     private static final String RESUMO_AUTORIZADO = "Autorizou o uso das fotos.";
     private static final String RESUMO_REVOGADO = "Revogou o uso das fotos.";
     static final String RESUMO_GERADA = "Gerou uma imagem de comparação de fotos.";
+    private static final String RESUMO_BAIXADA = "Baixou uma foto de evolução do aluno.";
+    private static final String RESUMO_EXCLUIDA = "Excluiu uma foto de evolução do aluno.";
 
     private final AtualizacaoFotoRepository fotos;
     private final FotoHistoricaRepository historicas;
@@ -134,6 +136,7 @@ public class ComparacaoDeFotosService {
     private final LogoRepositorio logos;
     private final Auditoria auditoria;
     private final LimiteTentativas limite;
+    private final FotoRemocaoRepositorio remocoes;
     private final JsonMapper json;
     private final TransactionTemplate leitura;
     private final TransactionTemplate gravacao;
@@ -141,7 +144,8 @@ public class ComparacaoDeFotosService {
     public ComparacaoDeFotosService(AtualizacaoFotoRepository fotos, FotoHistoricaRepository historicas, AlunoRepository alunos,
                                     RegistroPesoRepository pesos, ObjectProvider<ArmazenamentoDeFotos> armazenamento,
                                     FotosProperties propriedades, LogoRepositorio logos, Auditoria auditoria,
-                                    LimiteTentativas limite, JsonMapper json, PlatformTransactionManager transacoes) {
+                                    LimiteTentativas limite, FotoRemocaoRepositorio remocoes, JsonMapper json,
+                                    PlatformTransactionManager transacoes) {
         this.leitura = new TransactionTemplate(transacoes);
         this.leitura.setReadOnly(true);
         this.gravacao = new TransactionTemplate(transacoes);
@@ -154,6 +158,7 @@ public class ComparacaoDeFotosService {
         this.logos = logos;
         this.auditoria = auditoria;
         this.limite = limite;
+        this.remocoes = remocoes;
         this.json = json;
     }
 
@@ -403,13 +408,51 @@ public class ComparacaoDeFotosService {
     }
 
     /**
+     * Bytes de uma foto de evolução (de atualização, de anamnese ou antiga) para a equipe guardar no aparelho dela, com a
+     * auditoria de quem baixou. Fora do alcance: 404. O bucket é lido sem transação aberta.
+     */
+    public byte[] baixar(UUID alunoId, UUID fotoId) {
+        ArmazenamentoDeFotos bucket = propriedades.habilitado() ? armazenamento.getIfAvailable() : null;
+        if (bucket == null) {
+            throw FotoException.indisponivel();
+        }
+        boolean comAnamnese = AcessoAtual.pode("ANAMNESE_LER");
+        ObjetoDeFoto objeto = leitura.execute(s -> objetoDe(alunoId, fotoId, comAnamnese));
+        byte[] bytes = bucket.ler(objeto.chave());
+        gravacao.executeWithoutResult(s -> auditoria.registrarEvento("FOTO_BAIXADA", "ALUNO", alunoId, RESUMO_BAIXADA));
+        return bytes;
+    }
+
+    /**
+     * A equipe exclui uma foto enviada pelo aluno (atualização ou anamnese): sai da linha do tempo na hora e o arquivo vai para a
+     * fila de remoção. Além da permissão da rota, pede alterar o módulo de origem (403). A antiga sai pela rota dela ({@link FotoHistoricaService#remover}). A resposta enviada não muda: a tela
+     * mostra "Foto excluída" no lugar.
+     */
+    @Transactional
+    public void excluir(UUID alunoId, UUID fotoId) {
+        boolean comAnamnese = AcessoAtual.pode("ANAMNESE_LER");
+        AtualizacaoFoto foto = fotos.findById(fotoId).filter(f -> aoAlcance(f, alunoId, comAnamnese))
+                .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada."));
+        AcessoAtual.exigir(foto.getAnamneseId() == null ? "ATUALIZACAO_RESPONDER" : "ANAMNESE_ALTERAR");
+        // Condição dentro do UPDATE: de duas exclusões ao mesmo tempo, só uma enfileira e audita.
+        if (fotos.removerDaEquipe(fotoId, alunoId, Instant.now()) == 0) {
+            throw new NaoEncontradoException("Foto não encontrada.");
+        }
+        remocoes.enfileirar(List.of(ObjetoDeFoto.de(foto)));
+        auditoria.registrarEvento("FOTO_EXCLUIDA", "ALUNO", alunoId, RESUMO_EXCLUIDA);
+    }
+
+    private static boolean aoAlcance(AtualizacaoFoto f, UUID alunoId, boolean comAnamnese) {
+        return alunoId.equals(f.getAlunoId()) && f.getPerguntaId() != null && f.getRemovidaEm() == null
+                && (comAnamnese || f.getAnamneseId() == null);
+    }
+
+    /**
      * Foto de anamnese sem {@code ANAMNESE_LER} é "não encontrada", como a de outro aluno: não revela que existe. A foto antiga
      * (histórica) é do aluno e vale na comparação como as outras.
      */
     private ObjetoDeFoto objetoDe(UUID alunoId, UUID id, boolean comAnamnese) {
-        return fotos.findById(id).filter(f -> alunoId.equals(f.getAlunoId())
-                        && f.getPerguntaId() != null && f.getRemovidaEm() == null
-                        && (comAnamnese || f.getAnamneseId() == null))
+        return fotos.findById(id).filter(f -> aoAlcance(f, alunoId, comAnamnese))
                 .map(ObjetoDeFoto::de)
                 .or(() -> historicas.findById(id).filter(f -> alunoId.equals(f.getAlunoId())).map(ObjetoDeFoto::de))
                 .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada."));

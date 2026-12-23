@@ -4,7 +4,6 @@ import br.com.treinos.api.agente.RascunhosDoAgente;
 import br.com.treinos.api.equipe.AcessoAtual;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
@@ -49,8 +48,7 @@ class FerramentasDePublicacao implements GrupoDeFerramentas {
         ctx.preparar(new ContextoDoAgente.Publicacao(tipo, planoId, alunoId, preparo.titulo(), preparo.versao()));
         ObjectNode r = Dados.objeto();
         r.put("ok", true).put("observacao", "Nada foi publicado. O botão Publicar está na conversa e só o clique do treinador publica.");
-        ArrayNode avisos = r.putArray("avisosDeValidacao");
-        preparo.avisos().forEach(a -> avisos.add(Dados.neutro(a)));
+        Dados.problemas(r, "avisosDeValidacao", preparo.avisos());
         return r;
     }
 }

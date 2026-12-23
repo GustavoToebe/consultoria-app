@@ -16,6 +16,7 @@ import { LIMITE_DESCRICAO_DO_MODELO } from '../../dominio/modelos';
 import { todasAsSessoes } from '../../dominio/semanasDoTreino';
 import { SUBTITULO_DO_MODELO, tituloDoModelo } from '../../dominio/planoDoAluno';
 import { secoesDaDieta } from '../../dominio/variacoesDaDieta';
+import { limparAquecimento } from '../../dominio/camposDoAquecimento';
 import { mover, normalizarTreino, novoExercicio, seriesDaReceita, seriesParaReceita } from '../../dominio/editorTreino';
 import { validarExercicio } from '../../dominio/validacaoDoTreino';
 import { planoDaReceitaDeSeries } from '../../dominio/previaDoAluno';
@@ -41,6 +42,7 @@ import { metodologiaParaSalvar, problemasDaMetodologia, type MetodologiaEmEdicao
 import { CartaoMetodologia } from '../marca/CartaoMetodologia';
 import { listaDeProblemas, motivoDoSalvar } from '../marca/problemasDaTela';
 import { SobreOModelo } from '../mobilidade/SobreAMobilidade';
+import { AvisoDoAquecimento } from '../treino/AvisoDoAquecimento';
 import { EditorSeries } from '../treino/EditorSeries';
 
 /** Editor dos modelos do Planejamento que não têm editor próprio (séries, metodologia, pacote); a mobilidade tem o seu. */
@@ -125,6 +127,8 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
     {cartaoDoNome}
     {erro ? <Botao rotulo="Recarregar modelo (descartar alterações)" tipo="secundario" aoTocar={aoRecarregar} /> : null}
     {metodologia ? <CartaoMetodologia configuracao={metodologia} aoMudar={mudarConteudo} codigosSalvos={codigosDaVersaoSalva(r.conteudo)} /> : null}
+    {r.tipo === 'SERIES' ? <AvisoDoAquecimento series={(conteudo as { series: Serie[] }).series} config={configDaConsultoria}
+      aoLimpar={() => mudarConteudo({ series: limparAquecimento((conteudo as { series: Serie[] }).series, configDaConsultoria) })} /> : null}
     {r.tipo === 'SERIES' ? <Cartao titulo="Séries"><EditorSeries series={(conteudo as { series: ReturnType<typeof seriesDaReceita> }).series} config={configDaConsultoria} cardio={false} aoMudar={(series) => mudarConteudo({ series })} /></Cartao> : null}
     {r.tipo === 'PASTA_PLANO' ? <Cartao titulo="Planos do pacote" descricao="Cópias dos modelos de semana, dieta e mobilidade. Mudar o modelo original depois não muda o pacote: para atualizar um item, remova e adicione de novo.">
       {pasta.planos.length === 0 ? <Texto variante="suave">Pacote vazio. Adicione uma semana de treino, uma dieta ou uma mobilidade.</Texto> : null}
