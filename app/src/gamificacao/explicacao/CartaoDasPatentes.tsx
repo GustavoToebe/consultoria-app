@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { PatenteDasRegras, RegrasDaGamificacao, ResumoDaGamificacao } from '../../api/gamificacaoTipos';
 import { degraus, regrasDasPatentes, RITMO_DA_ESTIMATIVA, tempoEstimado, textoDosAlunos } from '../../dominio/explicacaoDaGamificacao';
+import { listaDaPatente } from '../../dominio/filtrosDeAlunos';
 import { nomeDaPatente, progressoDaPatente, textoDoXp } from '../../dominio/gamificacao';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -25,10 +26,12 @@ interface Props {
   largura: number;
   /** O aluno que está lendo: a patente dele nasce marcada e aberta. */
   meu?: ResumoDaGamificacao;
+  /** Equipe com a gamificação ligada: a patente aberta leva à lista de alunos filtrada por ela. */
+  comLinkDaLista?: boolean;
 }
 
 /** "As patentes": as oito da menor para a maior; tocar numa abre as divisões, o tempo estimado e (só para a equipe) os alunos. */
-export function CartaoDasPatentes({ regras, largura, meu }: Props) {
+export function CartaoDasPatentes({ regras, largura, meu, comLinkDaLista }: Props) {
   const { patentes } = regras;
   const { fatorTexto } = useTema();
   const [aberta, setAberta] = useState<string | null>(meu?.patente.codigo ?? null);
@@ -46,14 +49,14 @@ export function CartaoDasPatentes({ regras, largura, meu }: Props) {
           <View role="list" aria-label="Da menor para a maior" style={estilos.fila}>
             {patentes.map((p) => <View key={p.codigo} role="listitem" style={estilos.celula}>{botao(p)}</View>)}
           </View>
-          {detalhe ? <Detalhe patente={detalhe} meu={meu} /> : null}
+          {detalhe ? <Detalhe patente={detalhe} meu={meu} comLinkDaLista={comLinkDaLista} /> : null}
         </>
       ) : (
         <View style={estilos.lista}>
           {patentes.map((p) => (
             <Fragment key={p.codigo}>
               {botao(p)}
-              {p.codigo === aberta ? <Detalhe patente={p} meu={meu} /> : null}
+              {p.codigo === aberta ? <Detalhe patente={p} meu={meu} comLinkDaLista={comLinkDaLista} /> : null}
             </Fragment>
           ))}
         </View>
@@ -90,7 +93,7 @@ function BotaoDaPatente({ patente: p, emLinha, aberta, minha, aoTocar }: {
   );
 }
 
-function Detalhe({ patente: p, meu }: { patente: PatenteDasRegras; meu?: ResumoDaGamificacao }) {
+function Detalhe({ patente: p, meu, comLinkDaLista }: { patente: PatenteDasRegras; meu?: ResumoDaGamificacao; comLinkDaLista?: boolean }) {
   const { cores } = useTema();
   const tempo = tempoEstimado(p.semanasEstimadas);
   const minhaDivisao = meu?.patente.codigo === p.codigo ? meu.patente.inicio : null;
@@ -109,12 +112,12 @@ function Detalhe({ patente: p, meu }: { patente: PatenteDasRegras; meu?: ResumoD
       <Texto variante="suave">
         {tempo ? `Leva cerca de ${tempo} para chegar, ${RITMO_DA_ESTIMATIVA}.` : 'É onde todo mundo começa.'}
       </Texto>
-      {p.alunos ? <AlunosDaPatente key={p.codigo} alunos={p.alunos} /> : null}
+      {p.alunos ? <AlunosDaPatente key={p.codigo} alunos={p.alunos} lista={comLinkDaLista ? listaDaPatente(p.codigo) : undefined} /> : null}
     </View>
   );
 }
 
-function AlunosDaPatente({ alunos }: { alunos: readonly { id: string; nome: string }[] }) {
+function AlunosDaPatente({ alunos, lista }: { alunos: readonly { id: string; nome: string }[]; lista?: Href }) {
   const { cores } = useTema();
   const { limite, mostrarMais } = useMostrarMais('alunos-da-patente');
   if (!alunos.length) return <Texto variante="suave">Nenhum aluno nesta patente agora.</Texto>;
@@ -135,6 +138,12 @@ function AlunosDaPatente({ alunos }: { alunos: readonly { id: string; nome: stri
         })}
       </View>
       <MostrarMais limite={limite} total={alunos.length} aoMostrarMais={mostrarMais} />
+      {lista ? (
+        <Pressable accessibilityRole="link" {...propsDeLink(lista, () => router.push(lista))}
+          style={(estado) => [estilos.link, estilos.verNaLista, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
+          <Texto style={estilos.sublinhado}>Ver na lista de alunos</Texto>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -160,4 +169,5 @@ const estilos = StyleSheet.create({
   itemDoNome: { maxWidth: '100%' },
   link: { minHeight: ALVO_TOQUE, justifyContent: 'center', paddingHorizontal: espaco(1), borderRadius: RAIO_CONTROLE },
   sublinhado: { textDecorationLine: 'underline' },
+  verNaLista: { alignSelf: 'flex-start', marginHorizontal: -espaco(1) },
 });

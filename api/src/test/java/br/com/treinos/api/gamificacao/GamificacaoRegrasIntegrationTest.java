@@ -201,6 +201,42 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
         assertThat(por(semAna.get("emblemas"), "PRIMEIRO_TREINO").get("ganharam").asInt()).isEqualTo(1);
     }
 
+    @Test
+    void listaDeAlunosFiltraPorPatenteComPermissaoETravaSoDaConsultoria() throws Exception {
+        UUID ana = api.criarAluno(admin, "Ana Fictícia Regras");
+        UUID beto = api.criarAluno(admin, "Beto Fictício Regras");
+        UUID caio = api.criarAluno(admin, "Caio Fictício Regras");
+        JsonNode outro = api.novoTreinador();
+        UUID alheio = api.criarAluno(outro, "Dora Fictícia Regras");
+        for (UUID id : List.of(ana, caio)) {
+            api.get("/alunos/" + id + "/gamificacao", admin, 200);
+        }
+        api.get("/alunos/" + alheio + "/gamificacao", outro, 200);
+        jdbc.update("update gamificacao_aluno set xp_total = 250 where aluno_id in (?, ?)", ana, alheio);
+        jdbc.update("update gamificacao_aluno set xp_total = 749 where aluno_id = ?", caio);
+
+        // As duas pontas da faixa; quem não tem linha na gamificação (Beto) é Ferro.
+        assertThat(naPatente("BRONZE", admin)).containsExactly(ana, caio);
+        assertThat(naPatente("ferro", admin)).containsExactly(beto);
+        assertThat(naPatente("PRATA", admin)).isEmpty();
+        assertThat(naPatente("BRONZE", outro)).containsExactly(alheio);
+        jdbc.update("update gamificacao_aluno set xp_total = 12000 where aluno_id = ?", caio);
+        assertThat(naPatente("LENDA", admin)).containsExactly(caio);
+        api.get("/alunos?patente=MADEIRA", admin, 400);
+
+        api.get("/alunos?patente=BRONZE", membro(Set.of("ALUNO_LER", "TREINO_LER"), false, null), 403);
+        JsonNode travado = membro(Set.of("COMUNIDADE_MODERAR", "ALUNO_LER", "TREINO_LER"), true, beto);
+        assertThat(naPatente("FERRO", travado)).containsExactly(beto);
+        assertThat(naPatente("BRONZE", travado)).isEmpty();
+    }
+
+    private List<UUID> naPatente(String patente, JsonNode quem) throws Exception {
+        JsonNode pagina = api.get("/alunos?patente=" + patente, quem, 200);
+        List<UUID> ids = itens(pagina.get("itens")).stream().map(a -> UUID.fromString(a.get("id").asString())).toList();
+        assertThat(pagina.get("total").asInt()).isEqualTo(ids.size());
+        return ids;
+    }
+
     /** Um membro novo da equipe; {@code dele} passa a ter o membro como responsável. */
     private JsonNode membro(Set<String> permissoes, boolean soProprios, UUID dele) throws Exception {
         String nome = "Membro " + UUID.randomUUID();

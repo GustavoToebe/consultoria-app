@@ -21,6 +21,7 @@ quantos alunos estão em cada parte; o aluno lê a mesma explicação em Conquis
 - [x] 2. App: `dominio/explicacaoDaGamificacao`, cartões em `gamificacao/explicacao/`, tela do treinador e folha do aluno — commit/run: —
 - [x] 3. Ajuda aponta para "Como funciona" e guias em PDF gerados — commit/run: —
 - [x] 4. Testes: valores iguais aos do Java (8 patentes, 4 tipos de XP, 54 emblemas), desligada, sem aluno, aluno sem secretos nem contagens, larguras de 360 a 3440 — commit/run: —
+- [x] 5. Filtro Patente na lista de Alunos (`GET /alunos?patente=`, `COMUNIDADE_MODERAR`) e "Ver na lista de alunos" na patente aberta — commit/run: —
 
 ## Fora do escopo
 - Mudar pontos, patentes, emblemas ou quem entra no ranking.

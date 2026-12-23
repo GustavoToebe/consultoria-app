@@ -194,6 +194,58 @@ test('treinador: o nome no detalhe abre a ficha; sem permissão de ver aluno fic
   await expect(page.getByTestId('detalhe-FERRO')).not.toContainText('nesta patente');
 });
 
+for (const largura of [390, 1280]) {
+  test(`treinador, ${largura} px: "Ver na lista de alunos" abre Alunos pela patente, e o painel troca e tira o filtro`, async ({ page }) => {
+    const api = await abrirDoTreinador(page, largura, { 'GET /alunos': { corpo: { itens: [], total: 0 } } });
+    const pedido = () => api.pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/alunos').at(-1)?.busca;
+    await assentar(page);
+    await page.getByTestId('patente-BRONZE').click();
+    const link = page.getByTestId('detalhe-BRONZE').getByRole('link', { name: 'Ver na lista de alunos' });
+    await expect(link).toHaveAttribute('href', '/treinador/alunos?meus=false&patente=BRONZE');
+    await link.click();
+
+    await expect(page.getByRole('button', { name: 'Tirar filtro: Patente: Bronze' })).toBeVisible();
+    await expect.poll(() => pedido()?.get('patente')).toBe('BRONZE');
+    expect(pedido()?.get('meus')).toBe('false');
+    await semRolagemLateral(page);
+
+    await page.getByRole('button', { name: /^Filtros, / }).click();
+    const painel = page.getByRole('dialog', { name: 'Filtros de alunos' });
+    const patentes = painel.getByRole('radiogroup', { name: 'Patente' });
+    await expect(patentes.getByRole('radio', { name: 'Bronze', exact: true })).toBeChecked();
+    await patentes.getByRole('radio', { name: 'Ouro', exact: true }).click();
+    await painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar)/ }).click();
+    await expect.poll(() => pedido()?.get('patente')).toBe('OURO');
+    await expect(page).toHaveURL(/patente=OURO/);
+    await capturar(page, `lista-por-patente-${largura}`);
+
+    await page.getByRole('button', { name: 'Tirar filtro: Patente: Ouro' }).click();
+    await expect.poll(() => pedido()?.get('patente')).toBeNull();
+    await expect(page).not.toHaveURL(/patente=/);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`treinador, ${largura} px: com a gamificação desligada não há link nem filtro de patente`, async ({ page }) => {
+    const api = await abrirDoTreinador(page, largura, {
+      'GET /consultoria/gamificacao': { corpo: { gamificacaoAtiva: false, rankingAtivo: false } },
+      'GET /alunos': { corpo: { itens: [], total: 0 } },
+    });
+    await assentar(page);
+    await page.getByTestId('patente-BRONZE').click();
+    await expect(page.getByTestId('detalhe-BRONZE')).toContainText('nesta patente');
+    await expect(page.getByRole('link', { name: 'Ver na lista de alunos' })).toHaveCount(0);
+
+    await page.goto('/treinador/alunos?patente=BRONZE');
+    await expect(page.getByRole('heading', { name: 'Alunos', exact: true })).toBeVisible();
+    await expect.poll(() => api.pedidos.filter((p) => p.caminho === '/alunos').at(-1)?.busca.has('patente')).toBe(false);
+    await expect(page.getByRole('button', { name: /^Tirar filtro: Patente/ })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Filtros/ }).click();
+    const painel = page.getByRole('dialog', { name: 'Filtros de alunos' });
+    await expect(painel).toBeVisible();
+    await expect(painel.getByText('Patente')).toHaveCount(0);
+  });
+}
+
 for (const [largura, tema] of [[390, 'ESCURO'], [1920, 'ESCURO']] as const) {
   test(`treinador: desligar tira o cartão da prévia e a explicação continua (${largura} px, ${tema})`, async ({ page }) => {
     await abrirDoTreinador(page, largura, { 'PUT /consultoria/gamificacao': (p, route) => json(route, p.corpo) }, tema);

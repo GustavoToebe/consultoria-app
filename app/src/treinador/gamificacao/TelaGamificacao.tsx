@@ -77,7 +77,7 @@ function Conteudo() {
     const duas = area >= DUAS_COLUNAS;
     const largura = (duas ? (area - VAO) / 2 : area) - recuo;
     const semRanking = !!chaves.dados && !(chaves.dados.gamificacaoAtiva && chaves.dados.rankingAtivo);
-    const patentes = <CartaoDasPatentes regras={r} largura={largura} />;
+    const patentes = <CartaoDasPatentes regras={r} largura={largura} comLinkDaLista={!!chaves.dados?.gamificacaoAtiva} />;
     const xp = <CartaoDoXp regras={r} />;
     const sequencia = <CartaoDaSequencia regras={r} leitor="equipe" largura={largura} />;
     const emblemas = <CartaoDosEmblemas emblemas={r.emblemas} />;
