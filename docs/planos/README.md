@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Over sabe o sistema](over-sabe-o-sistema-23-12.md) · Em andamento (branch `over-sabe-o-sistema-23-12`; falta PR e CI). O assistente consulta a Ajuda e tira dúvidas sobre o app.
 - [Área de enviar arquivo](area-de-envio.md) · Em andamento (branch `area-de-envio-23-12`; feito no código, falta PR e CI). `ui/AreaDeEnvio` no "Trazer pronto", fotos antigas, exame, planilha, PDF do contrato e logo.
 - [Acabamento visual que ficou para trás](acabamento-visual-23-12.md) · Em andamento (branch `acabamento-23-12`; falta a CI). Lembretes sem pular ao salvar, "Salvar como receita" inteiro no celular, contorno das escolhas sem resposta e coluna fixa sem o topo cortado.
 - [Evolução da ficha](evolucao-da-ficha-22-12.md) · Em andamento (branch `evolucao-22-12`; aguardando PR e CI). Período único da aba, progresso por exercício em lista, esforço e duração em barras e fotos por data com peso e filtros.
