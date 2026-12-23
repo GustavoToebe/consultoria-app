@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Exercicio, Modalidade } from '../src/api/tipos';
 import { paginaDeExerciciosFalsa, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca › Exercícios, painel "Filtros de exercícios" (pedido de 27/11): folha média de 800 px no PC (a `BarraDeFiltros`
@@ -42,7 +43,7 @@ async function abrirBiblioteca(page: Page, largura: number, tema: Tema = 'ESCURO
 }
 
 const painelDe = (page: Page) => page.getByRole('dialog', { name: 'Filtros de exercícios' });
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const captura = async (page: Page, nome: string) => { if (BASE) await page.screenshot({ path: `${BASE}/${nome}.png` }); };
 
 for (const largura of [1280, 390]) {

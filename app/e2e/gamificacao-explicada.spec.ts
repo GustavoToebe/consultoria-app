@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { RegrasDaGamificacao, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
 import { sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PATENTE_BRONZE, PERMISSOES_TREINADOR, RESUMO_SEM_TREINO, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
-import { conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
+import { caixaParada, conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
 import { EMBLEMAS_DAS_REGRAS, PATENTES, REGRAS_DO_ALUNO, regrasDaEquipe } from './regrasDaGamificacao';
 
 /**
@@ -91,19 +91,19 @@ for (const largura of LARGURAS) {
     } else {
       const titulos = ['O que o aluno vê', 'As patentes', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking do mês'];
       const topos = [];
-      for (const t of titulos) topos.push((await page.getByRole('heading', { name: t, exact: true }).boundingBox())!.y);
+      for (const t of titulos) topos.push((await caixaParada(page.getByRole('heading', { name: t, exact: true })))!.y);
       expect(topos).toEqual([...topos].sort((a, b) => a - b));
     }
     // As oito em linha no computador, em lista no celular.
-    const ferro = (await page.getByTestId('patente-FERRO').boundingBox())!;
-    const lenda = (await page.getByTestId('patente-LENDA').boundingBox())!;
+    const ferro = (await caixaParada(page.getByTestId('patente-FERRO')))!;
+    const lenda = (await caixaParada(page.getByTestId('patente-LENDA')))!;
     if (largura >= 1280) expect(Math.abs(lenda.y - ferro.y)).toBeLessThan(1);
     else expect(lenda.y).toBeGreaterThan(ferro.y + ferro.height * 6);
     expect(lenda.height).toBeGreaterThanOrEqual(44);
     // A prévia ao lado das chaves no computador; as chaves lado a lado na tela larga.
-    const chave = (await page.getByRole('checkbox', { name: 'Patentes e emblemas' }).boundingBox())!;
-    const ranking = (await page.getByRole('checkbox', { name: 'Ranking do mês' }).boundingBox())!;
-    const previa = (await page.getByTestId('previa-do-inicio').boundingBox())!;
+    const chave = (await caixaParada(page.getByRole('checkbox', { name: 'Patentes e emblemas' })))!;
+    const ranking = (await caixaParada(page.getByRole('checkbox', { name: 'Ranking do mês' })))!;
+    const previa = (await caixaParada(page.getByTestId('previa-do-inicio')))!;
     if (largura >= 1280) expect(previa.x).toBeGreaterThan(chave.x + chave.width);
     else expect(previa.y).toBeGreaterThan(ranking.y + ranking.height);
     if (duas) expect(Math.abs(ranking.y - chave.y)).toBeLessThan(1);

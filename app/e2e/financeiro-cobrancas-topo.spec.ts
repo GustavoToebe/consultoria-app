@@ -7,6 +7,7 @@ import { fixarHoje } from './aluno';
 import { json, simularApi, TREINADOR, erroApi, type RespostasApi } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, filtrarCobrancasFalsas, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { abrirSeletorDeMes, escolherMes, nomeDoMes, painelDoMes } from './seletor-de-mes';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * O topo das Cobranças (21/12, `docs/planos/cobrancas-topo-21-12.md`): busca, mês, segmentado com contagem, Filtros, Exportar
@@ -241,7 +242,7 @@ test('erro da API: a mensagem com "Tentar de novo", sem número inventado nos se
 });
 
 // Teste-guarda do topo: tudo com 44 px, mesmo centro vertical na linha, nada passa da largura da tela.
-const caixaDe = async (l: Locator) => (await l.boundingBox())!;
+const caixaDe = async (l: Locator) => (await caixaParada(l))!;
 for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 1440], [3440, 1440]] as const) {
   test(`guarda do topo em ${largura}px: mesma altura e mesmo centro, em qualquer mês`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: altura });

@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { json, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { contagensFalsas, detalheFalso, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Composição dos Interessados (`docs/planos/composicao-visual.md`, passo 4c; P2 e P3 de `docs/design-e-front.md` 4.6),
@@ -56,7 +57,7 @@ async function caixa(alvo: Locator): Promise<Caixa> {
 
 /** Caixa do próprio elemento (grupo de chips, sem borda). */
 async function grupo(alvo: Locator): Promise<Caixa> {
-  const r = await alvo.boundingBox();
+  const r = await caixaParada(alvo);
   expect(r).not.toBeNull();
   return r!;
 }
@@ -143,7 +144,7 @@ for (const { largura, temas } of CASOS) {
           // O grupo de opções não tem borda própria: mede ele mesmo, não o painel em volta.
           // Medidos juntos: preencher as datas rolou o corpo do painel no celular.
           const [origemAgora, situacao, entradaAgora] = await Promise.all([
-            grupo(page.getByRole('group', { name: 'Origem', exact: true })), page.getByRole('radiogroup', { name: 'Situação' }).boundingBox(),
+            grupo(page.getByRole('group', { name: 'Origem', exact: true })), caixaParada(page.getByRole('radiogroup', { name: 'Situação' })),
             caixa(page.getByRole('textbox', { name: DATAS[0], exact: true })),
           ]);
           expect(situacao!.y).toBeGreaterThanOrEqual(origemAgora.y + origemAgora.height - 1);
@@ -183,8 +184,8 @@ for (const largura of [390, 1280]) {
       const linhas = await Promise.all((await folha.locator('[role="group"] [role="button"]').all()).map(caixa));
       expect(linhas).toHaveLength(7);
       for (const l of linhas) expect(perto(l.x, linhas[0].x) && perto(l.width, linhas[0].width) && l.height >= 44).toBe(true);
-      const painel = await folha.boundingBox();
-      const fechar = await folha.getByRole('button', { name: 'Fechar' }).boundingBox();
+      const painel = await caixaParada(folha);
+      const fechar = await caixaParada(folha.getByRole('button', { name: 'Fechar' }));
       expect(painel!.x + painel!.width).toBeLessThanOrEqual(largura);
       expect(fechar!.x + fechar!.width).toBeLessThanOrEqual(painel!.x + painel!.width);
       expect(linhas[0].width).toBeGreaterThan(painel!.width - 64);

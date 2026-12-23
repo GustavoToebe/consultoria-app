@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Exercicio } from '../src/api/tipos';
 import { PROTOCOLOS } from '../src/dominio/cardio';
 import { erroApi, json, paginaDeExerciciosFalsa, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca › Novo/Editar exercício com Modalidade = Cardio (docs/planos/cardio-e-hiit.md, P4a, D12 e D13): somem Grupo
@@ -81,8 +82,8 @@ for (const largura of [390, 1280]) {
       if (largura === 1280) {
         // Modalidade e Tipo lado a lado, mesma altura (46, a dos três seletores fora do Cardio); as duas medidas também lado a lado.
         const [m, t] = await Promise.all([
-          folha(page).getByRole('button', { name: /^Modalidade:/ }).boundingBox(),
-          folha(page).getByRole('button', { name: /^Tipo de cardio/ }).boundingBox(),
+          caixaParada(folha(page).getByRole('button', { name: /^Modalidade:/ })),
+          caixaParada(folha(page).getByRole('button', { name: /^Tipo de cardio/ })),
         ]);
         expect(Math.abs(m!.y - t!.y)).toBeLessThanOrEqual(1);
         expect(Math.abs(m!.height - t!.height)).toBeLessThanOrEqual(1);

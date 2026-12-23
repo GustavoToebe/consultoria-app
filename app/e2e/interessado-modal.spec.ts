@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { InscricaoDetalhe } from '../src/api/inscricoesTipos';
 import { json, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { detalheCheio, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Detalhe do interessado em modal largo (pedido de 14/12, `docs/planos/interessado-modal-largo-14-12.md`): três abas
@@ -48,14 +49,14 @@ test('largo: três abas, colunas lado a lado, cabeçalho com data, selos e decis
   await expect(modal.getByRole('tab')).toHaveText(['Atendimento', 'Inscrição', 'Proposta e históricoCom proposta']);
   await expect(modal.getByRole('tab', { name: 'Atendimento' })).toHaveAttribute('aria-selected', 'true');
   const titulo = (nome: string) => modal.getByRole('heading', { name: nome, exact: true });
-  const topo = async (nome: string) => (await titulo(nome).boundingBox())!;
+  const topo = async (nome: string) => (await caixaParada(titulo(nome)))!;
   const [contato, retornos] = [await topo('Contato'), await topo('Retornos')];
   // Lado a lado: o ⓘ deixa a faixa do título uns 11 px mais alta, por isso a folga.
   expect(Math.abs(contato.y - retornos.y)).toBeLessThan(16);
   expect(retornos.x).toBeGreaterThan(contato.x + 300);
   // PC: as decisões ficam no cabeçalho, acima das abas.
-  const abas = (await modal.getByRole('tablist').boundingBox())!;
-  for (const nome of ['Aprovar aluno', 'Encerrar']) expect((await modal.getByRole('button', { name: nome, exact: true }).boundingBox())!.y).toBeLessThan(abas.y);
+  const abas = (await caixaParada(modal.getByRole('tablist')))!;
+  for (const nome of ['Aprovar aluno', 'Encerrar']) expect((await caixaParada(modal.getByRole('button', { name: nome, exact: true })))!.y).toBeLessThan(abas.y);
   // Proposta ao lado do histórico, e as decisões continuam à vista.
   await irPara(modal, 'Proposta');
   expect(Math.abs((await topo('Proposta')).y - (await topo('Histórico e notas')).y)).toBeLessThan(16);
@@ -72,15 +73,15 @@ test('largo: três abas, colunas lado a lado, cabeçalho com data, selos e decis
 test('celular: tela cheia, selos na primeira linha do corpo e decisões fixas no rodapé, com o corpo rolado e em qualquer aba', async ({ page }) => {
   await abrir(page, { largura: 390 });
   const modal = await abrirDetalhe(page);
-  expect((await modal.boundingBox())!.width).toBeGreaterThan(385);
+  expect((await caixaParada(modal))!.width).toBeGreaterThan(385);
   const aprovar = modal.getByRole('button', { name: 'Aprovar aluno' });
-  const antes = (await aprovar.boundingBox())!;
+  const antes = (await caixaParada(aprovar))!;
   // As ações da faixa de duplicidade quebram de linha em vez de sair pela direita.
-  const semelhantes = (await modal.getByRole('button', { name: 'Ver inscrições semelhantes' }).boundingBox())!;
+  const semelhantes = (await caixaParada(modal.getByRole('button', { name: 'Ver inscrições semelhantes' })))!;
   expect(semelhantes.x + semelhantes.width).toBeLessThan(390);
-  expect((await modal.getByText('Pagamento confirmado · manual', { exact: true }).boundingBox())!.y).toBeLessThan((await modal.getByRole('tablist').boundingBox())!.y);
+  expect((await caixaParada(modal.getByText('Pagamento confirmado · manual', { exact: true })))!.y).toBeLessThan((await caixaParada(modal.getByRole('tablist')))!.y);
   await modal.getByLabel('Nova nota').scrollIntoViewIfNeeded();
-  expect((await aprovar.boundingBox())!.y).toBe(antes.y);
+  expect((await caixaParada(aprovar))!.y).toBe(antes.y);
   expect(antes.y).toBeGreaterThan(700);
   await expect(modal.getByRole('button', { name: 'Encerrar', exact: true })).toBeInViewport();
   await modal.getByRole('tab', { name: 'Inscrição' }).click();
@@ -154,7 +155,7 @@ test('duplicidade numa faixa: aviso, "Abrir ficha do aluno" e "Ver inscrições 
   const texto = modal.getByText(/^Possível duplicidade: Já existe um aluno com este e-mail\.$/);
   const ficha = modal.getByRole('button', { name: 'Abrir ficha do aluno' });
   const semelhantes = modal.getByRole('button', { name: 'Ver inscrições semelhantes' });
-  const [t, f, s] = await Promise.all([texto.boundingBox(), ficha.boundingBox(), semelhantes.boundingBox()]);
+  const [t, f, s] = await Promise.all([caixaParada(texto), caixaParada(ficha), caixaParada(semelhantes)]);
   const meio = (c: { y: number; height: number }) => c.y + c.height / 2;
   expect(Math.abs(meio(t!) - meio(f!))).toBeLessThan(12);
   expect(Math.abs(meio(f!) - meio(s!))).toBeLessThan(2);
@@ -204,8 +205,8 @@ test('contato: uma linha por contato com as ações à direita, sem os botões g
   await expect(linha('Instagram').getByRole('button', { name: 'Abrir Instagram' })).toBeVisible();
   await expect(linha('Instagram').getByRole('button', { name: 'Copiar Instagram' })).toBeVisible();
   // As ações ficam à direita do valor, na mesma linha.
-  const valor = await linha('WhatsApp').getByText('(11) 98765-4321', { exact: true }).boundingBox();
-  const abrirW = await linha('WhatsApp').getByRole('button', { name: 'Abrir WhatsApp' }).boundingBox();
+  const valor = await caixaParada(linha('WhatsApp').getByText('(11) 98765-4321', { exact: true }));
+  const abrirW = await caixaParada(linha('WhatsApp').getByRole('button', { name: 'Abrir WhatsApp' }));
   expect(abrirW!.x).toBeGreaterThan(valor!.x + valor!.width);
   expect(Math.abs((abrirW!.y + abrirW!.height / 2) - (valor!.y + valor!.height / 2))).toBeLessThan(12);
   // Um "Abrir" de cada, só nas linhas: os botões grandes de baixo saíram, e o ⓘ do WhatsApp também.
@@ -220,8 +221,8 @@ test('contato: uma linha por contato com as ações à direita, sem os botões g
   expect(fonte.familia.toLowerCase()).not.toContain('mono');
   expect(fonte.variante).toContain('tabular-nums');
   // "Responder com modelo" sozinho embaixo das linhas, com a largura do conteúdo.
-  const responder = await modal.getByRole('button', { name: 'Responder com modelo' }).boundingBox();
-  const lista = await contato.boundingBox();
+  const responder = await caixaParada(modal.getByRole('button', { name: 'Responder com modelo' }));
+  const lista = await caixaParada(contato);
   expect(responder!.y).toBeGreaterThanOrEqual(lista!.y + lista!.height - 1);
   expect(responder!.width).toBeLessThan(lista!.width / 2);
 });
@@ -257,8 +258,8 @@ test('nova nota: caixa na largura toda (3 linhas no mínimo), botão embaixo à 
   const cartao = painel(modal, 'Atendimento');
   const campo = modal.getByLabel('Nova nota');
   const linhaDoTempo = modal.getByRole('list', { name: 'Últimas atividades' });
-  const caixa = await campo.boundingBox();
-  const lista = await linhaDoTempo.boundingBox();
+  const caixa = await caixaParada(campo);
+  const lista = await caixaParada(linhaDoTempo);
   // Na largura toda do cartão: o mesmo começo e fim da linha do tempo, logo abaixo.
   expect(Math.abs(caixa!.x - lista!.x)).toBeLessThan(2);
   expect(Math.abs((caixa!.x + caixa!.width) - (lista!.x + lista!.width))).toBeLessThan(2);
@@ -266,11 +267,11 @@ test('nova nota: caixa na largura toda (3 linhas no mínimo), botão embaixo à 
   expect(caixa!.height).toBeGreaterThanOrEqual(linhaDoCampo * 3);
   // Cresce com o texto.
   await campo.fill('Linha 1\nLinha 2\nLinha 3\nLinha 4\nLinha 5');
-  expect((await campo.boundingBox())!.height).toBeGreaterThan(caixa!.height);
+  expect((await caixaParada(campo))!.height).toBeGreaterThan(caixa!.height);
   await campo.fill('');
   const acrescentar = cartao.getByRole('button', { name: 'Acrescentar nota' }).last();
   // Medidos juntos: o "fill" pode ter rolado o modal desde a primeira medida.
-  const [botao, caixaVazia] = [await acrescentar.boundingBox(), await campo.boundingBox()];
+  const [botao, caixaVazia] = [await caixaParada(acrescentar), await caixaParada(campo)];
   expect(botao!.y).toBeGreaterThanOrEqual(caixaVazia!.y + caixaVazia!.height - 1);
   expect(Math.abs((botao!.x + botao!.width) - (caixaVazia!.x + caixaVazia!.width))).toBeLessThan(2);
   // Vazia, o Ctrl+Enter não acrescenta nada.
@@ -298,8 +299,8 @@ test('respostas em linhas por grupo, com "Não respondeu"', async ({ page }) => 
   await irPara(modal, 'Inscrição');
   const respostas = painel(modal, 'Inscrição');
   await expect(respostas.getByText('Plano combinado', { exact: true })).toBeVisible();
-  const pergunta = await respostas.getByText('Qual plano combinou?', { exact: true }).boundingBox();
-  const resposta = await respostas.getByText('Plano mensal', { exact: true }).boundingBox();
+  const pergunta = await caixaParada(respostas.getByText('Qual plano combinou?', { exact: true }));
+  const resposta = await caixaParada(respostas.getByText('Plano mensal', { exact: true }));
   expect(Math.abs(pergunta!.y - resposta!.y)).toBeLessThan(4);
   expect(resposta!.x).toBeGreaterThan(pergunta!.x);
   await expect(respostas.getByText('Alguma condição especial?', { exact: true })).toBeVisible();

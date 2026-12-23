@@ -7,6 +7,7 @@ import type { AlunoDetalhe } from '../src/api/tipos';
 import type { ArquivoGravado, Exame, ExameEntrada, ExamesDoAluno, SerieDoMarcador, SugestoesDoExame } from '../src/api/exames';
 import { fixarHoje } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * A folha "Novo exame" (22/12, redesenho): data vazia e obrigatória, laudo em vários arquivos (soltar, HEIC, erro que diz qual
@@ -420,7 +421,7 @@ test('1280: soltar arquivos na área anexa; o ⓘ explica quem vê', async ({ pa
   await area.dispatchEvent('drop', { dataTransfer: solto });
   await expect(folha.getByText('solto.pdf')).toBeVisible();
   // O selo e o ⓘ na linha do título, no mesmo centro vertical.
-  const meio = async (l: Locator) => { const c = (await l.boundingBox())!; return c.y + c.height / 2; };
+  const meio = async (l: Locator) => { const c = (await caixaParada(l))!; return c.y + c.height / 2; };
   const noTitulo = await meio(folha.getByRole('heading', { name: 'Novo exame' }));
   expect(Math.abs(await meio(folha.getByText('Dado de saúde', { exact: true })) - noTitulo)).toBeLessThanOrEqual(2);
   expect(Math.abs(await meio(folha.getByRole('button', { name: 'Dado de saúde' })) - noTitulo)).toBeLessThanOrEqual(2);
@@ -457,15 +458,15 @@ for (const [largura, altura] of [[360, 740], [390, 844], [768, 1024], [1280, 720
       await folha.getByRole('button', { name: 'Repetir marcadores do último exame' }).click();
       await valor(folha, 1).fill('95');
       await unidade(folha, 1).fill('mmol/L');
-      const caixa = (await folha.boundingBox())!;
+      const caixa = (await caixaParada(folha))!;
       expect(caixa.x).toBeGreaterThanOrEqual(0);
       expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
-      const rodape = (await salvar(folha).boundingBox())!;
+      const rodape = (await caixaParada(salvar(folha)))!;
       expect(rodape.y + rodape.height).toBeLessThanOrEqual(altura);
       const comRolagemLateral = await folha.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((n) =>
         n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowX)).length);
       expect(comRolagemLateral).toBe(0);
-      const meio = async (alvo: Locator) => { const b = (await alvo.boundingBox())!; return b.y + b.height / 2; };
+      const meio = async (alvo: Locator) => { const b = (await caixaParada(alvo))!; return b.y + b.height / 2; };
       const titulo = await meio(folha.getByRole('heading', { name: 'Novo exame' }));
       expect(Math.abs((await meio(folha.getByText('Dado de saúde', { exact: true }).first())) - titulo)).toBeLessThanOrEqual(1);
       expect(Math.abs((await meio(folha.getByRole('button', { name: 'Dado de saúde' }))) - titulo)).toBeLessThanOrEqual(1);
