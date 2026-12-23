@@ -19,7 +19,7 @@ import type { ErroDaFonte } from './useCalendario';
 /** "2 compromissos · 7 atualizações" (a contagem por tipo; o número não se separa do nome na quebra). */
 export function resumoDosItens(itens: readonly ItemDoCalendario[]): string {
   const conta = (origem: ItemDoCalendario['origem']) => itens.filter((i) => i.origem === origem).length;
-  return resumoDoDia(conta('COMPROMISSO'), conta('ATUALIZACAO'), conta('EVENTO')).replace(/(\d) /g, '$1\u00a0');
+  return resumoDoDia(conta('COMPROMISSO'), conta('ATUALIZACAO'), conta('EVENTO'), conta('RETORNO_INTERESSADO')).replace(/(\d) /g, '$1\u00a0');
 }
 
 interface Props {

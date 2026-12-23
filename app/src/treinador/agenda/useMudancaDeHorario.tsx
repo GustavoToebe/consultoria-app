@@ -94,7 +94,7 @@ export function useMudancaDeHorario({ itens, hoje, carregados, aoAlterado }: Opc
   /** Chamado pela grade ao soltar. */
   const mudar = (item: ItemDoCalendario, faixa: FaixaDaGrade) => {
     const f = item.fonte;
-    if (f.origem === 'ATUALIZACAO' || f.origem === 'EXTRA') return;
+    if (f.origem !== 'COMPROMISSO' && f.origem !== 'EVENTO') return;
     const mudouData = faixa.data !== item.data;
     setSolto({ item, faixa });
     const escopos = f.origem === 'COMPROMISSO' ? escoposPermitidos(f.compromisso, { mudouData }) : mudouData ? [] : escoposDaEdicao(f.ocorrencia.recorrente);

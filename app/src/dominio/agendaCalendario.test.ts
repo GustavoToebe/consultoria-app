@@ -1,4 +1,5 @@
 import type { AgendaPessoal, Compromisso, OcorrenciaDeEvento } from '../api/agendaTipos';
+import type { RetornoPendente } from '../api/inscricoesTipos';
 import type { AtualizacaoDaLista } from '../api/tipos';
 import { instanteDeBrasilia } from './agendaPresencial';
 import {
@@ -22,7 +23,10 @@ import {
   itemDeAtualizacao,
   itemDeCompromisso,
   itemDeEvento,
+  itemDeRetorno,
+  retornosDaBusca,
   tituloCompleto,
+  tituloCurto,
   lerDataDoCalendario,
   agendaNoCelular,
   lerEnderecoDoCalendario,
@@ -48,6 +52,7 @@ import {
   visaoPadrao,
   AGENDA_ATUALIZACOES,
   AGENDA_COMPROMISSOS,
+  AGENDA_RETORNOS,
 } from './agendaCalendario';
 import { somarDias } from './formatos';
 
@@ -74,6 +79,8 @@ function ocorrencia(eventoId: string, agendaId: string, inicio: string, fim: str
 function atualizacao(id: string | null, dataAtualizacao: string | null, extra: Partial<AtualizacaoDaLista> = {}): AtualizacaoDaLista {
   return { id, pastaId: 'pasta1', alunoId: 'aluno1', nomeAluno: 'Bia', dataAtualizacao, fase: 'ABERTA', diasParaData: 0, diasDeAtraso: 0, atrasoAte: null, ...extra } as AtualizacaoDaLista;
 }
+
+const retorno = (id: string, extra: Partial<RetornoPendente> = {}): RetornoPendente => ({ id, descricao: 'Ligar para fechar', data: HOJE, responsavelId: null, responsavelNome: null, concluidoEm: null, concluidoPorNome: null, criadoEm: '2026-10-10T13:00:00Z', versao: 2, inscricaoId: 'i1', inscricaoNome: 'Célia Fictícia', situacao: 'EM_CONTATO', atrasado: false, ...extra });
 
 const evento = (eventoId: string, de: string, ate: string, extra: Partial<OcorrenciaDeEvento> = {}) =>
   itemDeEvento(ocorrencia(eventoId, 'a1', em(HOJE, de), em(HOJE, ate), extra), [pessoal('a1')]);
@@ -269,6 +276,15 @@ describe('agendas do painel', () => {
     expect(agendasDoPainel([pessoal('a1')], [], { compromissos: false, atualizacoes: true }).map((a) => a.chave)).toEqual([AGENDA_ATUALIZACOES, 'a1']);
   });
 
+  it('retornos de interessados: ligados de saída, depois das atualizações, e só com a permissão', () => {
+    const fixas = { compromissos: true, atualizacoes: true, retornos: true };
+    expect(agendasDoPainel([pessoal('a1')], [], fixas).map((a) => [a.chave, a.nome, a.visivel])).toEqual([
+      [AGENDA_COMPROMISSOS, 'Compromissos com alunos', true], [AGENDA_ATUALIZACOES, 'Atualizações', true], [AGENDA_RETORNOS, 'Retornos de interessados', true], ['a1', 'Agenda a1', true],
+    ]);
+    expect(agendasDoPainel([], [AGENDA_RETORNOS], fixas)[2].visivel).toBe(false);
+    expect(agendasOcultasValidas([AGENDA_RETORNOS, 'sumiu'], [])).toEqual([AGENDA_RETORNOS]);
+  });
+
   it('tira da preferência só as agendas pessoais que sumiram', () => {
     expect(agendasOcultasValidas(['a1', 'a2', AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES], ['a1'])).toEqual(['a1', AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES]);
     // Os aniversários escondidos no Início sobrevivem a alternar outra agenda na tela Agenda.
@@ -336,6 +352,19 @@ describe('itens do calendário', () => {
     expect(itemDeAtualizacao(atualizacao('u3', HOJE, { nomeAluno: null }))?.titulo).toBe('Aluno');
   });
 
+  it('retorno de interessado: dia inteiro, com título próprio, e some com a agenda escondida', () => {
+    const item = itemDeRetorno(retorno('t1'));
+    expect(item).toMatchObject({ chave: 'retorno:t1', origem: 'RETORNO_INTERESSADO', refId: 't1', titulo: 'Retorno: Célia Fictícia', diaInteiro: true, data: HOJE, dataFim: HOJE, agendaId: AGENDA_RETORNOS, cancelado: false });
+    expect(tituloCurto(item)).toBe('Célia Fictícia');
+    expect(tituloCurto(itemDeAtualizacao(atualizacao('u1', HOJE))!)).toBe('Bia');
+    expect(item.fonte).toEqual({ origem: 'RETORNO_INTERESSADO', retorno: retorno('t1') });
+    expect(itensDoPeriodo([item], HOJE, HOJE)).toHaveLength(1);
+    expect(itensDoPeriodo([item], somarDias(HOJE, 1), somarDias(HOJE, 1))).toEqual([]);
+    const fontes = { atualizacoes: [atualizacao('u1', HOJE)], retornos: [retorno('t1')] };
+    expect(mesclarItens(fontes).map((i) => i.chave).sort()).toEqual(['atualizacao:u1', 'retorno:t1']);
+    expect(mesclarItens({ ...fontes, ocultas: [AGENDA_RETORNOS] }).map((i) => i.chave)).toEqual(['atualizacao:u1']);
+  });
+
   it('mescla as três fontes: dia inteiro primeiro, depois por horário, e sem as agendas escondidas', () => {
     const itens = mesclarItens({
       compromissos: [compromisso('c1', em(HOJE, '10:00'), em(HOJE, '11:00'))],
@@ -372,16 +401,22 @@ describe('contagem do Ano', () => {
 
   it('soma compromissos, eventos e atualizações do dia; dia sem nada fica de fora', () => {
     const mapa = contagemDoAno(resumo, [atualizacao('u1', HOJE), atualizacao('u2', '2026-11-02'), atualizacao('u3', null)], { ocultas: [], semEventos: false });
-    expect(mapa.get(HOJE)).toEqual({ compromissos: 2, eventos: 1, atualizacoes: 1, extras: 0, total: 4 });
-    expect(mapa.get('2026-11-02')).toEqual({ compromissos: 0, eventos: 0, atualizacoes: 1, extras: 0, total: 1 });
+    expect(mapa.get(HOJE)).toEqual({ compromissos: 2, eventos: 1, atualizacoes: 1, retornos: 0, extras: 0, total: 4 });
+    expect(mapa.get('2026-11-02')).toEqual({ compromissos: 0, eventos: 0, atualizacoes: 1, retornos: 0, extras: 0, total: 1 });
     expect(mapa.has('2026-10-30')).toBe(false);
   });
 
   it('zera o que está escondido ou sem eventos', () => {
     const mapa = contagemDoAno(resumo, [atualizacao('u1', HOJE)], { ocultas: [AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES], semEventos: false });
-    expect(mapa.get(HOJE)).toEqual({ compromissos: 0, eventos: 1, atualizacoes: 0, extras: 0, total: 1 });
+    expect(mapa.get(HOJE)).toEqual({ compromissos: 0, eventos: 1, atualizacoes: 0, retornos: 0, extras: 0, total: 1 });
     const sem = contagemDoAno(resumo, [], { ocultas: [AGENDA_COMPROMISSOS], semEventos: true });
     expect(sem.size).toBe(0);
+  });
+
+  it('soma os retornos de interessados do dia, mesmo num dia que o resumo não traz', () => {
+    const mapa = contagemDoAno(resumo, [], { ocultas: [], semEventos: false }, [], [retorno('t1'), retorno('t2', { data: '2026-11-03' })]);
+    expect(mapa.get(HOJE)).toMatchObject({ retornos: 1, total: 4 });
+    expect(mapa.get('2026-11-03')).toMatchObject({ retornos: 1, total: 1 });
   });
 });
 
@@ -522,5 +557,10 @@ describe('busca da agenda (22/12)', () => {
   it('a atualização é achada pelo nome do aluno, sem acento', () => {
     const a = (nomeAluno: string | null) => ({ nomeAluno }) as AtualizacaoDaLista;
     expect(atualizacoesDaBusca([a('Ângela Fictícia'), a('Bruno'), a(null)], 'angela').map((x) => x.nomeAluno)).toEqual(['Ângela Fictícia']);
+  });
+  it('o retorno é achado pelo interessado ou pela descrição, sem acento', () => {
+    const lista = [retorno('t1'), retorno('t2', { inscricaoNome: 'Davi Fictício', descricao: 'Mandar a proposta' })];
+    expect(retornosDaBusca(lista, 'celia').map((r) => r.id)).toEqual(['t1']);
+    expect(retornosDaBusca(lista, 'PROPOSTA').map((r) => r.id)).toEqual(['t2']);
   });
 });

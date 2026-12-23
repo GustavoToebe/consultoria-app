@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { AgendaPessoal, Compromisso, EscopoDaSerie, EventoDetalhe, Participante } from '../../api/agendaTipos';
-import { alterarCancelamentoCompromisso, alterarSituacaoDoAluno, detalheDoEvento, excluirCompromisso, excluirEvento, listarAgendasPessoais, listarCompromissos } from '../../api/rotas';
+import { alterarCancelamentoCompromisso, alterarSituacaoDoAluno, concluirRetorno, detalheDoEvento, excluirCompromisso, excluirEvento, listarAgendasPessoais, listarCompromissos } from '../../api/rotas';
 import { NOME_DA_AGENDA_PADRAO, alvoDoEvento, ehSerieDeEventos, escoposParaExcluirEvento, explicacaoDoEscopoDoEvento, textoDeExcluirEvento, textoDoErroDoCalendario } from '../../dominio/agendaEvento';
 import {
   type CamposDoItem, quandoPorExtenso, type QuandoDoItem, textoDaRepeticaoNoBalao, textoDoQuando, textoDosLembretes,
@@ -55,6 +55,7 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
   const daLista = f?.origem === 'COMPROMISSO' ? f.compromisso : null;
   const c = daLista && local && local.id === daLista.id && local.versao >= daLista.versao ? local : daLista;
 
+  const retorno = item.origem === 'RETORNO_INTERESSADO' && item.fonte.origem === 'RETORNO_INTERESSADO' ? item.fonte.retorno : null;
   const o = f?.origem === 'EVENTO' ? f.ocorrencia : null;
   const detalhe = useCarregar<EventoDetalhe>(o ?`evento:${o.eventoId}:${o.dataOriginal}` : null, () => detalheDoEvento(o?.eventoId ?? '', o?.dataOriginal));
   const listaDeAgendas = useCarregar(o && !agendas ? 'agendas-do-item' : null, () => listarAgendasPessoais());
@@ -93,6 +94,10 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
     local: o.local,
     notificacoes: textoDosLembretes(e?.lembretesMinutos),
     descricao: o.descricao,
+  } : retorno ? {
+    quando: quandoEscrito,
+    responsavel: retorno.responsavelNome ?? (retorno.responsavelId ? 'Membro inativo' : 'Sem responsável'),
+    descricao: retorno.descricao,
   } : {
     // Atualização, aniversário e agenda extra: só o dia (o chip do cabeçalho já diz o que é).
     quando: quandoEscrito,
@@ -101,7 +106,8 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
   const tratarErro = async (x: unknown) => {
     if (codigoApi(x) !== 'CONFLITO_EDICAO') { setErro(x); return; }
     setErro(null);
-    setAviso(MSG_409);
+    // O balão guarda o retorno que abriu: a lista relê, e reabrir traz a versão atual.
+    setAviso(retorno ? 'Este retorno mudou em outro lugar. Feche e abra de novo para ver a versão atual.' : MSG_409);
     aoAlterado();
     if (o) { detalhe.recarregar(); return; }
     if (!c) return;
@@ -203,9 +209,17 @@ export function useItemAberto(item: ItemDaAgenda, { hoje, agendas, aoAlterado, a
     });
   };
 
+  /** Concluir o retorno do interessado num clique, como em Interessados (`INSCRICAO_ALTERAR`); `depois` confirma na tela. */
+  const concluir = retorno && pode('INSCRICAO_ALTERAR') ? (depois: () => void) => rodar('concluir', async () => {
+    await concluirRetorno(retorno.id, retorno.versao);
+    depois();
+    aoAlterado();
+    aoFechar();
+  }) : null;
+
   const mensagemDoErro = erro ? (o ? textoDoErroDoCalendario(erro, 'evento') : textoDoErroDaAgenda(erro, hoje)) ?? textoDoErro(erro) : null;
   return {
-    item, hoje, agora, comecou, compromisso: c, ocorrencia: o, evento: e, detalhe, agenda, campos, quandoFalado, podeAlterar, remover, excluir, copia, marcar, enviando,
+    item, hoje, agora, comecou, compromisso: c, ocorrencia: o, evento: e, retorno, concluir, detalhe, agenda, campos, quandoFalado, podeAlterar, remover, excluir, copia, marcar, enviando,
     erro, mensagemDoErro, aviso,
     pergunta, escopo, setEscopo, confirmar: () => { if (pergunta) void pergunta.executar(escopo); }, voltar: () => setPergunta(null),
   };

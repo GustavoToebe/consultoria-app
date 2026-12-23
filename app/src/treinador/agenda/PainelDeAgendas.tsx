@@ -43,7 +43,7 @@ const REGRAS_DA_AGENDA = [{ icone: Lock, texto: 'Só você vê esta agenda e os 
 type Edicao = { tipo: 'nova' } | { tipo: 'editar'; agenda: AgendaPessoal };
 
 /**
- * "Minhas agendas" (seção leve da lateral): as duas fixas (compromissos com alunos e atualizações) e as pessoais, cada uma com a
+ * "Minhas agendas" (seção leve da lateral): as fixas (compromissos com alunos, atualizações e retornos de interessados) e as pessoais, cada uma com a
  * caixa de mostrar ou esconder na cor dela (a escolha fica no aparelho, `agendasOcultas`). Com `AGENDA_ALTERAR`, o "+" da
  * faixa ("Nova agenda") e o lápis de cada pessoal abrem a folha de nome e cor, onde também se apaga (com a contagem de
  * eventos na confirmação). No limite de agendas o "+" fica desabilitado e o motivo aparece embaixo da lista.
@@ -81,7 +81,7 @@ export function PainelDeAgendas({ agendas, pessoais, carregando, podeAlterar, ao
 export function SecaoDaLateral({ titulo, acoes, divisoria, children }: { titulo: string; acoes?: ReactNode; divisoria?: boolean; children: ReactNode }) {
   const { cores } = useTema();
   return (
-    <View style={[estilos.secao, divisoria && [estilos.divisoria, { borderTopColor: cores.divisor }]]}>
+    <View style={divisoria ? [estilos.divisoria, { borderTopColor: cores.divisor }] : undefined}>
       <View style={estilos.topoDaSecao}>
         <Texto variante="rotulo" nivel={2} style={estilos.tituloDaSecao}>{titulo}</Texto>
         {acoes}
@@ -236,11 +236,11 @@ function FolhaDaAgenda({ edicao, agendas, pessoais, aoFechar, aoMudar }: {
 }
 
 const estilos = StyleSheet.create({
-  secao: { gap: espaco(1) },
   divisoria: { borderTopWidth: 1, paddingTop: espaco(2) },
   topoDaSecao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: ALVO_TOQUE },
   tituloDaSecao: { flexShrink: 1 },
-  lista: { gap: 2, marginHorizontal: -espaco(1) },
+  // Título e linhas encostados: cada um já tem 44 de alvo, e as agendas cabem em 720 px de altura (F20).
+  lista: { marginHorizontal: -espaco(1) },
   linha: { flexDirection: 'row', alignItems: 'center' },
   caixaELinha: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1), borderRadius: RAIO },
   caixa: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

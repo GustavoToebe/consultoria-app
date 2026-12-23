@@ -1,6 +1,6 @@
 import type { Compromisso, OcorrenciaDeEvento } from '../api/agendaTipos';
 import type { AtualizacaoDaLista } from '../api/tipos';
-import { colunaDoDia, itemDeAtualizacao, itemDeCompromisso, itemDeEvento, type ItemDoCalendario } from './agendaCalendario';
+import { colunaDoDia, itemDeAtualizacao, itemDeCompromisso, itemDeEvento, itemDeRetorno, type ItemDoCalendario } from './agendaCalendario';
 import { estadoDoItem, horasDaGrade, intensidadeDoDia, linhasDaCelula, linhasQueCabem } from './agendaPorDia';
 import { instanteDeBrasilia } from './agendaPresencial';
 
@@ -31,6 +31,9 @@ describe('estadoDoItem', () => {
     expect(estadoDoItem(atualizacao(1, { atrasoAte: '2026-10-20' }))).toBe('adiada');
     expect(estadoDoItem(atualizacao(1))).toBeNull();
     expect(estadoDoItem(evento('e', '09:00', '10:00'))).toBeNull();
+    const retorno = { id: 't1', descricao: 'Ligar para fechar', data: HOJE, responsavelId: null, responsavelNome: null, concluidoEm: null, concluidoPorNome: null, criadoEm: '2026-10-10T13:00:00Z', versao: 2, inscricaoId: 'i1', inscricaoNome: 'Célia Fictícia', situacao: 'EM_CONTATO', atrasado: false } as const;
+    expect(estadoDoItem(itemDeRetorno(retorno))).toBeNull();
+    expect(estadoDoItem(itemDeRetorno({ ...retorno, atrasado: true }))).toBe('atrasada');
   });
 });
 
