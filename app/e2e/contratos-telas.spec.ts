@@ -116,11 +116,10 @@ test.describe('ficha › Contratos em 1440', () => {
     expect(api.pedidos.find((p) => p.caminho.endsWith('/cancelar'))?.corpo).toEqual({ motivo: 'Aluno pediu outro plano.', versao: 0 });
   });
 
-  test('sem contratos: o vazio no centro com "Gerar contrato" e o que acontece ao gerar', async ({ page }) => {
+  // 22/12: o vazio diz só o que vale para este aluno; os casos por idade e os impedimentos ficam em `contratos-vazio.spec.ts`.
+  test('sem contratos: o vazio no centro com "Gerar contrato"', async ({ page }) => {
     await abrirFicha(page, 1440, []);
-    await expect(page.getByText('Nenhum contrato gerado para este aluno.')).toBeVisible();
-    await expect(page.getByText('O aluno assina no app, na aba Contratos da conta dele.')).toBeVisible();
-    await expect(page.getByText('O responsável assina por um link, sem conta no app.')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Nenhum contrato ainda' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Gerar contrato' })).toBeVisible();
   });
 });

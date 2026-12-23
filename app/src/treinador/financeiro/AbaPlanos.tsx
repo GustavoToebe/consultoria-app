@@ -21,17 +21,16 @@ import { Interruptor } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro } from '../../ui/Estados';
+import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
+import { comIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import type { ColunaDaTabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
-import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { avisoDeConflito, ehConflito } from './comum';
 import { ListaOuTabela } from './ListaOuTabela';
@@ -144,16 +143,11 @@ export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titul
 
 /** Nenhum plano: o que são os planos, em ícones, e o "Novo plano". */
 function SemPlanos({ podeAlterar, aoCriar }: { podeAlterar: boolean; aoCriar: () => void }) {
-  const { largura, aoMedir } = useFaixaDeLargura();
   return (
-    <Cartao titulo="Nenhum plano comercial ainda">
-      <View style={estilos.vazio} onLayout={aoMedir}>
-        {/* Só depois da medida: a lista nasce no número de colunas certo e não salta (4.20). */}
-        {largura ? <ListaComIcones itens={ITENS_SOBRE_OS_PLANOS} colunas="auto" larguraDisponivel={largura} /> : null}
-        {podeAlterar
-          ? <View style={estilos.inicio}><Botao rotulo="Novo plano" Icone={Plus} aoTocar={aoCriar} /></View>
-          : <Texto variante="suave">Peça a quem gerencia o financeiro para criar os planos.</Texto>}
-      </View>
+    <Cartao>
+      <Vazio Icone={WalletCards} titulo="Nenhum plano comercial ainda" nivel={2} itens={ITENS_SOBRE_OS_PLANOS}
+        texto={podeAlterar ? undefined : 'Peça a quem gerencia o financeiro para criar os planos.'}
+        acao={podeAlterar ? { rotulo: 'Novo plano', tipo: 'primario', Icone: Plus, aoTocar: aoCriar } : undefined} />
     </Cartao>
   );
 }
@@ -221,6 +215,5 @@ const estilos = StyleSheet.create({
   selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.5) },
   tabular: { fontVariant: ['tabular-nums'] },
   inicio: { alignItems: 'flex-start' },
-  vazio: { gap: espaco(2) },
   porCima: { zIndex: 10 },
 });

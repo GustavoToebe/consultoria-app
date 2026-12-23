@@ -29,7 +29,7 @@ describe('chipsDoCabecalho', () => {
     }, hoje, true)).toEqual([
       { id: 'acesso', texto: 'Login há 11 dias', dica: '03/12/2026 às 15:55', tom: 'neutro', icone: 'entrada' },
       { id: 'plano', texto: 'Plano publicado há 5 dias · por Saraiva', dica: '09/12/2026 às 10:00', tom: 'neutro', icone: 'documento', abre: 'planos' },
-      { id: 'cadastro', texto: 'Cadastro alterado há 12 dias', dica: '02/12/2026 às 20:52', tom: 'apagado', icone: 'lapis' },
+      { id: 'cadastro', texto: 'Cadastro alterado há 12 dias', dica: '02/12/2026 às 20:52', tom: 'neutro', icone: 'lapis' },
     ]);
   });
   it('nunca entrou (âmbar) e nenhum plano publicado', () => {
