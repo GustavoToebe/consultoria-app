@@ -13,7 +13,7 @@ import { ALUNO, erroApi, json, simularApi, type PedidoFalso, type RespostasApi }
  */
 const AVISO = 'Seus colegas podem ver seu perfil; você pode reservá-lo.';
 const conquista = (tipo: string, titulo: string): ConquistaDoAluno => ({
-  id: `c-${tipo}`, tipo, titulo, descricao: `Conquista fictícia: ${titulo.toLowerCase()}.`, icone: 'award', conquistadaEm: '2026-11-01T12:00:00-03:00',
+  id: `c-${tipo}`, tipo, titulo, descricao: `Conquista fictícia: ${titulo.toLowerCase()}.`, familia: 'PRESENCA', grau: 1, raridade: 'COMUM', conquistadaEm: '2026-11-01T12:00:00-03:00',
 });
 const CONQUISTAS = [
   conquista('PRIMEIRO_TREINO', 'Primeiro treino'), conquista('DEZ_TREINOS', 'Dez treinos'), conquista('SEMANA_COMPLETA', 'Semana completa'),
@@ -183,8 +183,6 @@ for (const largura of [390, 1280]) {
         'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
         'GET /aluno/comunidade/mural': { corpo: { content: [], totalElements: 0 } },
         'GET /aluno/comunidade/aulas': { corpo: [] },
-        'GET /aluno/comunidade/conquistas': { corpo: [] },
-        'GET /aluno/comunidade/ranking': { corpo: { posicao: 1, treinosConcluidos: 0, pontuacao: 0, participantes: 1, nivel: 1, xp: 0, xpNoNivel: 0, faltam: 100 } },
       });
       await page.goto('/aluno/comunidade');
       await expect(page.getByText(AVISO)).toBeVisible();

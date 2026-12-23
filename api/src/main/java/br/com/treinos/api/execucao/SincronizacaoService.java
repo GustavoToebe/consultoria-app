@@ -1,5 +1,7 @@
 package br.com.treinos.api.execucao;
 
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import org.springframework.context.ApplicationEventPublisher;
 import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.consultoria.Consultoria;
@@ -60,9 +62,12 @@ public class SincronizacaoService {
     private final ExercicioRepository biblioteca;
     private final TravaDaPastaConcluida trava;
 
+    private final ApplicationEventPublisher eventos;
+
     public SincronizacaoService(ExecucaoUpsert upsert, IndicesDeVersao indices, JsonMapper json,
                                 ConsultoriaRepository consultorias, ExercicioRepository biblioteca,
-                                TravaDaPastaConcluida trava) {
+                                TravaDaPastaConcluida trava, ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.trava = trava;
         this.upsert = upsert;
         this.indices = indices;
@@ -113,6 +118,7 @@ public class SincronizacaoService {
             }
             resultados.add(new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null));
         }
+        eventos.publishEvent(new AtividadeDoAluno(consultoriaId, alunoId));
         return new LoteResponse(resultados);
     }
 

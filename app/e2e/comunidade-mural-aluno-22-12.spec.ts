@@ -33,8 +33,6 @@ async function abrir(page: Page, posts: readonly PostDoMural[] = POSTS, rotas: R
     },
     'GET /aluno/comunidade/mural/fotos/{id}': (_p, route) => route.fulfill({ status: 200, contentType: 'image/png', body: FOTO }),
     'GET /aluno/comunidade/aulas': { corpo: [] },
-    'GET /aluno/comunidade/conquistas': { corpo: [] },
-    'GET /aluno/comunidade/ranking': { corpo: { posicao: 2, treinosConcluidos: 8, pontuacao: 80, participantes: 12, nivel: 2, xp: 130, xpNoNivel: 30, faltam: 70 } },
     ...rotas,
   });
   await page.goto('/aluno/comunidade?mural=alunos');

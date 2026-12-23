@@ -146,6 +146,21 @@ public class PushService {
     }
 
     /**
+     * Gancho da gamificação: na MESMA transação que concede os emblemas, um item no sino e um envio {@code EMBLEMAS} (se o aluno
+     * tem token). O sino conta os {@code novos} do evento; o push conta os {@code naoVistos}, porque vários eventos antes do envio
+     * viram um push só. Só a contagem vai no texto.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void enfileirarEmblemas(UUID consultoriaId, UUID alunoId, int novos, int naoVistos, String chave) {
+        TipoDePush tipo = TipoDePush.EMBLEMAS;
+        notificacoes.registrarParaAluno(consultoriaId, alunoId, tipo.name(), tipo.titulo(), TipoDePush.corpoDosEmblemas(novos),
+                tipo.destinoNoApp(), chave);
+        if (propriedades.habilitado()) {
+            repositorio.enfileirarEmblemas(consultoriaId, alunoId, TipoDePush.corpoDosEmblemas(naoVistos));
+        }
+    }
+
+    /**
      * Item do sino do aluno para os avisos que saem direto, fora da fila ({@code REENGAJAMENTO} e {@code SATISFACAO}): texto fixo do
      * tipo (nunca o texto da consultoria, que leva o nome). Quem chama é dono do evento e dá a {@code chave} dele.
      */

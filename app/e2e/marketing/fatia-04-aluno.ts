@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import type { PosicaoNoRanking } from '../../src/api/comunidadeTipos';
+import type { ResumoDaGamificacao } from '../../src/api/gamificacaoTipos';
 import type {
   AguaRegistrada,
   Atualizacao,
@@ -394,15 +394,12 @@ const AGUA_LUCAS: AguaRegistrada[] = [
   { data: HOJE_DATA, aguaMl: 2500 },
 ];
 
-const RANKING_LUCAS: PosicaoNoRanking = {
-  posicao: 2,
-  treinosConcluidos: 12,
-  pontuacao: 1280,
-  participantes: 24,
-  nivel: 6,
-  xp: 1280,
-  xpNoNivel: 75,
-  faltam: 25,
+const GAMIFICACAO_LUCAS: ResumoDaGamificacao = {
+  ativa: true, rankingAtivo: true, xp: 1280,
+  patente: { codigo: 'PRATA', nome: 'Prata', divisao: 2, inicio: 1030, proximo: 1310 },
+  seguinte: { codigo: 'PRATA', nome: 'Prata', divisao: 1, inicio: 1310, proximo: 1600 },
+  sequencia: { atual: 6, maior: 9, folgas: 1 },
+  participaDoRanking: true, podeParticipar: true, avisarEmblemas: true,
 };
 
 const SESSOES_ANTERIORES_LUCAS: SessoesConcluidasResponse['sessoes'] = [
@@ -624,7 +621,7 @@ function rotasBaseLucas(sobrescrever: RespostasApi = {}): RespostasApi {
       const lote = (p.corpo as { registros: { id: string }[] }).registros;
       return json(route, { resultados: lote.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) });
     },
-    'GET /aluno/comunidade/ranking': { corpo: RANKING_LUCAS },
+    'GET /aluno/gamificacao': { corpo: GAMIFICACAO_LUCAS },
     'GET /aluno/execucoes': { corpo: [] as DiaDeTreino[] },
     'POST /aluno/execucoes/lote': (p, route) => {
       const lote = (p.corpo as { registros: RegistroEnvio[] }).registros;
@@ -698,7 +695,7 @@ export function registrarCapturasAlunoMobile(test: typeof import('@playwright/te
     await expect(page.getByText('Dieta', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/3,2 L/)).toBeVisible();
     await expect(page.getByText('Sua semana')).toBeVisible();
-    await expect(page.getByText('Seu nível')).toBeVisible();
+    await expect(page.getByText('Sua patente')).toBeVisible();
 
     await salvarCapturaMarketing(page, {
       arquivo: 'm01-aluno-inicio-390-escuro.png',

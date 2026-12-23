@@ -7,14 +7,15 @@ import { obterPerfilDaComunidade } from '../api/comunidade';
 import type { PerfilDaComunidade } from '../api/comunidadeTipos';
 import { CHAVE_DO_MEU_PERFIL } from '../aluno/AvisoDoPerfil';
 import { MapaDeTreinos } from '../aluno/MapaDeTreinos';
-import { NivelDoAluno } from '../aluno/NivelDoAluno';
+import { CartaoDaPatente } from '../aluno/conquistas/CartaoDaPatente';
 import { hojeEmBrasilia } from '../dominio/financeiro';
+import { nomeDaPatente } from '../dominio/gamificacao';
 import { corDoPerfil, molduraDoPerfil } from '../dominio/perfilDaComunidade';
 import { redesDoAluno } from '../dominio/redesSociais';
 import { VisualizadorDeImagens } from '../fotos/VisualizadorDeImagens';
 import {
   buscarFotoDoColega, erroDaLeitura, soONome, TEXTO_LIMITE_DE_LEITURA, TEXTO_PERFIL_NAO_ENCONTRADO, TEXTO_PERFIL_RESERVADO,
-  TEXTO_PERFIL_SEM_CONEXAO, textoDoNivel, textoDosTreinos,
+  TEXTO_PERFIL_SEM_CONEXAO, textoDosTreinos,
 } from '../dominio/perfilDoColega';
 import { useTema } from '../tema/TemaProvider';
 import { corDoTomDoPerfil, espaco, RAIO } from '../tema/tokens';
@@ -23,6 +24,7 @@ import { Esqueleto } from '../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../ui/Estados';
 import { Folha } from '../ui/Folha';
 import { IniciaisDePerfil } from '../ui/FotoDePerfil';
+import { Patente } from '../ui/Patente';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { RedesSociais } from '../ui/RedesSociais';
 import { Selo } from '../ui/Selo';
@@ -36,7 +38,7 @@ const FOTO = 88;
 
 /**
  * Perfil de um colega na Comunidade, no estilo do Steam (plano `perfil-estilo-steam`): capa com a foto na moldura e na cor
- * que ele escolheu, nome (já montado pelo servidor pela escolha do colega), nível e treinos; depois destaques, atividade dos últimos 30 dias, insígnias e recordes de
+ * que ele escolheu, nome (já montado pelo servidor pela escolha do colega), patente e treinos; depois destaques, atividade dos últimos 30 dias, insígnias e recordes de
  * carga. Aberto pelo autor de um post ou comentário e pela lista de colegas. Só com internet e nada fica no aparelho: sem
  * conexão a folha diz isso e não mostra o que tinha lido. Reservado e visto por outro aluno: só nome e iniciais. O
  * próprio aluno vê tudo e ganha o atalho "Editar meu perfil". Nunca peso corporal, medidas, dieta, saúde nem horário.
@@ -93,9 +95,9 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
 
   return (
     <View style={estilos.blocos}>
-      {/* M1: o próprio aluno vê o mapa dos treinos e o nível com a barra no topo (somem com o retorno desligado); colegas, só o nível. */}
+      {/* M1: o próprio aluno vê o mapa dos treinos e a patente com a barra no topo (somem com o retorno desligado); colegas, só a patente. */}
       {perfil.ehVoce ? <MapaDeTreinos /> : null}
-      {perfil.ehVoce ? <NivelDoAluno /> : null}
+      {perfil.ehVoce ? <CartaoDaPatente /> : null}
       <View style={[estilos.capa, { backgroundColor: cores.superficie2, borderColor: cores.borda, borderTopColor: tom }]}>
         <View style={estilos.foto}>
           {reservadoParaMim
@@ -115,9 +117,10 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
             </View>
           ) : (
             <View style={[estilos.linha, estilos.numeros]}>
-              {perfil.nivel !== undefined ? (
+              {perfil.patente ? (
                 <View style={[estilos.nivel, { borderColor: tom, backgroundColor: cores.superficie }]}>
-                  <Texto variante="rotulo" cor={cores.texto} numerico>{textoDoNivel(perfil.nivel)}</Texto>
+                  <Patente patente={perfil.patente} tamanho={20} />
+                  <Texto variante="rotulo" cor={cores.texto}>{nomeDaPatente(perfil.patente)}</Texto>
                 </View>
               ) : null}
               {perfil.treinosConcluidos !== undefined ? <Texto variante="suave" numerico>{textoDosTreinos(perfil.treinosConcluidos)}</Texto> : null}
@@ -144,7 +147,7 @@ function PerfilAberto({ perfil, aoEditar }: { perfil: PerfilDaComunidade; aoEdit
           {atividade ? (
             <AtividadeRecente dias={atividade.diasTreinadosUltimos30} conquistas={atividade.ultimasConquistas} hoje={hojeEmBrasilia()} tom={tom} />
           ) : null}
-          <Insignias conquistas={perfil.conquistas ?? []} tom={tom} />
+          <Insignias conquistas={perfil.conquistas ?? []} />
           <RecordesDeCarga recordes={perfil.recordes ?? []} />
         </>
       )}

@@ -276,15 +276,6 @@ public class AlunoComunidadeController {
         return RespostaDeFoto.de(colegas.foto(autorId, eu));
     }
 
-    // ---- Conquistas ----
-
-    @PreAuthorize("hasRole('ALUNO')")
-    @GetMapping("/conquistas")
-    public List<ConquistaResponse> minhasConquistas(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        UUID alunoId = AlunoAppService.alunoDaSessao(eu);
-        return comunidade.minhasConquistas(alunoId);
-    }
-
     // ---- Desafios ----
 
     /** Os publicados da turma do aluno da sessão; o placar só vem para quem aderiu. */
@@ -308,14 +299,5 @@ public class AlunoComunidadeController {
         limite.comunidade(eu.usuarioId());
         desafios.sair(id, eu);
         return ResponseEntity.noContent().build();
-    }
-
-    // ---- Ranking ----
-
-    @PreAuthorize("hasRole('ALUNO')")
-    @GetMapping("/ranking")
-    public RankingResponse ranking(@AuthenticationPrincipal UsuarioAutenticado eu) {
-        UUID alunoId = AlunoAppService.alunoDaSessao(eu);
-        return comunidade.obterRanking(alunoId);
     }
 }

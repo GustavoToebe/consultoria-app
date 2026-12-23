@@ -245,6 +245,7 @@ public class AnonimizacaoService {
         // Pesquisa de satisfação (V142): o motivo e o relato são texto livre sensível e o aceite de contato some; as notas ficam nos agregados.
         satisfacao.apagarDoAluno(alunoId);
         nativo.apagarObservacoesDasExecucoes(consultoriaId, alunoId);
+        nativo.apagarGamificacao(consultoriaId, alunoId);
         nativo.apagarComentariosDasSessoesConcluidas(consultoriaId, alunoId);
         // Indicações que ele fez (inscrições de outras pessoas perdem o vínculo) e o link antigo dele morre (código novo).
         nativo.desfazerIndicacoes(consultoriaId, alunoId);

@@ -1,6 +1,10 @@
 package br.com.treinos.api.comunidade;
 
 import br.com.plataforma.comum.web.ApiError;
+import br.com.treinos.api.gamificacao.ConquistaAluno;
+import br.com.treinos.api.gamificacao.ConquistaAlunoRepository;
+import br.com.treinos.api.gamificacao.regras.Emblema;
+import br.com.treinos.api.gamificacao.regras.Familia;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
@@ -38,18 +42,16 @@ public class PerfilDoAlunoService {
 
     private final AlunoRepository alunos;
     private final ConquistaAlunoRepository conquistas;
-    private final ComunidadeService comunidade;
     private final Auditoria auditoria;
 
-    public PerfilDoAlunoService(AlunoRepository alunos, ConquistaAlunoRepository conquistas, ComunidadeService comunidade,
+    public PerfilDoAlunoService(AlunoRepository alunos, ConquistaAlunoRepository conquistas,
                                 Auditoria auditoria) {
         this.alunos = alunos;
         this.conquistas = conquistas;
-        this.comunidade = comunidade;
         this.auditoria = auditoria;
     }
 
-    /** Leitura pura: as opções de destaque são as conquistas já gravadas (quem as grava é {@code GET /aluno/comunidade/conquistas}). */
+    /** Leitura pura: as opções de destaque são os emblemas já ganhos (quem grava é a gamificação), sem a família Diário. */
     @Transactional(readOnly = true)
     public PerfilPreferenciasResponse obter(UsuarioAutenticado eu) {
         Aluno aluno = alunos.findById(AlunoAppService.alunoDaSessao(eu))
@@ -59,8 +61,7 @@ public class PerfilDoAlunoService {
     }
 
     /**
-     * Substitui as quatro preferências. Antes de conferir os destaques, reavalia as conquistas do aluno (idempotente), para
-     * não recusar um tipo que ele já merece mas ainda não abriu a tela de conquistas. Erros: 422 {@code PERFIL_INVALIDO} com o
+     * Substitui as quatro preferências. Erros: 422 {@code PERFIL_INVALIDO} com o
      * campo ({@code destaques}, {@code cor}, {@code moldura}) e mensagem fixa; anonimizado = 409 {@code ALUNO_ANONIMIZADO}.
      */
     @Transactional
@@ -68,7 +69,6 @@ public class PerfilDoAlunoService {
         Aluno aluno = alunos.buscarParaAlterar(AlunoAppService.alunoDaSessao(eu))
                 .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         AlunoService.exigirNaoAnonimizado(aluno);
-        comunidade.avaliarConquistas(aluno.getId());
         var erros = new ArrayList<ApiError.FieldError>();
         Boolean reservado = reservado(erros, pedido.perfilReservado());
         List<String> destaques = destaques(erros, pedido.destaques(), tiposGanhos(aluno));
@@ -123,7 +123,7 @@ public class PerfilDoAlunoService {
     }
 
     private PerfilPreferenciasResponse resposta(Aluno aluno) {
-        List<ConquistaAluno> ganhas = conquistas.findByAlunoIdOrderByConquistadaEmDesc(aluno.getId());
+        List<ConquistaAluno> ganhas = destacaveis(aluno);
         Set<String> tipos = ganhas.stream().map(ConquistaAluno::getTipo).collect(Collectors.toSet());
         // Conquista não se perde, mas o filtro protege de um destaque gravado com tipo que deixou de existir.
         List<String> destaques = aluno.getPerfilDestaques().stream().filter(tipos::contains).toList();
@@ -132,17 +132,21 @@ public class PerfilDoAlunoService {
                 RegrasDoPerfil.reservadoEfetivo(aluno.getPerfilReservado(), aluno.getDataNascimento(), hoje), destaques,
                 (aluno.getPerfilCor() == null ? CorDoPerfil.PADRAO : aluno.getPerfilCor()).name(),
                 (aluno.getPerfilMoldura() == null ? MolduraDoPerfil.PADRAO : aluno.getPerfilMoldura()).name(),
-                ganhas.stream().map(c -> new ConquistaResponse(c.getId(), c.getTipo(), c.getTitulo(), c.getDescricao(),
-                        c.getIcone(), c.getConquistadaEm())).toList(),
+                ganhas.stream().map(c -> ConquistaResponse.de(c.getId(), Emblema.valueOf(c.getTipo()), c.getConquistadaEm())).toList(),
                 efetiva(aluno.getExibicaoDoNome()).name());
     }
 
     private Set<String> tiposGanhos(Aluno aluno) {
-        return conquistas.findByAlunoIdOrderByConquistadaEmDesc(aluno.getId()).stream()
-                .map(ConquistaAluno::getTipo).collect(Collectors.toSet());
+        return destacaveis(aluno).stream().map(ConquistaAluno::getTipo).collect(Collectors.toSet());
     }
 
-    /** Até 4, sem repetir, cada um um {@code TipoConquista} que o aluno já ganhou; a ordem do pedido é a gravada. */
+    private List<ConquistaAluno> destacaveis(Aluno aluno) {
+        return conquistas.findByAlunoIdOrderByConquistadaEmDesc(aluno.getId()).stream()
+                .filter(c -> Emblema.de(c.getTipo()).filter(e -> e.familia() != Familia.DIARIO).isPresent())
+                .toList();
+    }
+
+    /** Até 4, sem repetir, cada um um emblema que o aluno já ganhou; a ordem do pedido é a gravada. */
     private static List<String> destaques(List<ApiError.FieldError> erros, List<String> pedidos, Set<String> ganhos) {
         List<String> lista = pedidos == null ? List.of() : pedidos;
         if (lista.size() > MAXIMO_DE_DESTAQUES) {

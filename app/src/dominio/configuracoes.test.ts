@@ -240,7 +240,7 @@ describe('gruposDeCartoes', () => {
     expect(porGrupo['Sua conta']).toEqual(['meus-dados', 'seguranca', 'ajustes']);
     expect(porGrupo.Consultoria).toEqual(['marca', 'contato', 'whatsapp-oficial', 'layouts', 'documentos-pdf', 'editor-de-treino', 'minha-conta']);
     expect(porGrupo.Equipe).toEqual(['equipe-membros', 'equipe-perfis', 'auditoria']);
-    expect(porGrupo.Acompanhamento).toEqual(['reengajamento', 'padroes-do-acompanhamento', 'tags-dos-alunos']);
+    expect(porGrupo.Acompanhamento).toEqual(['reengajamento', 'gamificacao', 'padroes-do-acompanhamento', 'tags-dos-alunos']);
     expect(porGrupo['Inscrição']).toEqual(['interessados']);
     expect(porGrupo.Dados).toEqual(['importacao']);
     expect(porGrupo.Privacidade).toEqual(['termos']);
@@ -325,7 +325,7 @@ describe('itens que abrem dentro de Configurações (coluna da direita)', () => 
       // A planilha completa e o dicionário viraram abas da Importação (10/12): o endereço antigo só redireciona (`TelaDoItem`).
       if (id === 'planilha-completa' || id === 'dicionario-da-importacao') continue;
       const href = CARTOES_DE_CONFIGURACAO.find((c) => c.id === id)?.href;
-      const propria = ['contato', 'padroes-do-acompanhamento', 'editor-de-treino', 'reengajamento', 'assistente-de-ia'].includes(id);
+      const propria = ['contato', 'padroes-do-acompanhamento', 'editor-de-treino', 'reengajamento', 'gamificacao', 'assistente-de-ia'].includes(id);
       expect([id, href?.split('?')[0]]).toEqual([id, propria ? `/treinador/configuracoes/${id}` : rota]);
     }
   });

@@ -92,6 +92,21 @@ public class Consultoria {
     @Column(name = "contrato_prazo_dias")
     private Short contratoPrazoDias;
 
+    /** Chaves da gamificação e do ranking do mês. */
+    @Column(name = "gamificacao_ativa", nullable = false)
+    private boolean gamificacaoAtiva = true;
+
+    @Column(name = "ranking_ativo", nullable = false)
+    private boolean rankingAtivo = true;
+
+    public boolean isGamificacaoAtiva() { return gamificacaoAtiva; }
+    public boolean isRankingAtivo() { return rankingAtivo; }
+
+    public void alterarGamificacao(boolean ativa, boolean ranking) {
+        this.gamificacaoAtiva = ativa;
+        this.rankingAtivo = ranking;
+    }
+
     /** Meta do peso padrão dos alunos (V052); o aluno pode ter a sua. */
     @Enumerated(EnumType.STRING)
     @Column(name = "meta_do_peso", nullable = false)

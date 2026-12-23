@@ -54,7 +54,7 @@ class AcessoPausadoInterceptorTest {
             "GET /aluno/fotos/linha-do-tempo", "GET /aluno/foto-perfil", "PUT /aluno/foto-perfil", "DELETE /aluno/foto-perfil", "POST /aluno/fotos",
             "GET /aluno/indicacao", "GET /aluno/vitrine", "GET /aluno/uso-de-imagem", "PUT /aluno/uso-de-imagem",
             "GET /aluno/lembretes-de-cobranca", "PUT /aluno/lembretes-de-cobranca", "PUT /aluno/push-token", "PUT /aluno/meus-dados",
-            "GET /aluno/comunidade/mural", "POST /aluno/comunidade/mural", "GET /aluno/comunidade/perfil", "GET /aluno/comunidade/ranking",
+            "GET /aluno/comunidade/mural", "POST /aluno/comunidade/mural", "GET /aluno/comunidade/perfil", "GET /aluno/gamificacao/ranking",
             "GET /aluno/financeiro/cobrancas", "POST /aluno/financeiro/cobrancas/" + UUID.randomUUID() + "/baixa",
             "GET /alunos", "GET /alunos/" + UUID.randomUUID() + "/contratos", "POST /alunos/" + UUID.randomUUID() + "/contratos",
             "POST /contratos/" + UUID.randomUUID() + "/cancelar", "GET /consultoria", "GET /consultoria/contratos",

@@ -30,8 +30,6 @@ const AULAS: AulaDaComunidade[] = [
 const comunidade = (extra: RespostasApi = {}): RespostasApi => ({
   'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
   'GET /aluno/comunidade/mural': { corpo: { content: [], totalElements: 0 } },
-  'GET /aluno/comunidade/conquistas': { corpo: [] },
-  'GET /aluno/comunidade/ranking': { corpo: { posicao: 1, treinosConcluidos: 0, pontuacao: 0, participantes: 1, nivel: 1, xp: 0, xpNoNivel: 0, faltam: 100 } },
   'GET /aluno/comunidade/aulas': { corpo: AULAS },
   'GET /aluno/comunidade/playlists': { corpo: COLECOES },
   'GET /aluno/comunidade/aulas/{id}/comentarios': { corpo: { itens: [], total: 0 } },

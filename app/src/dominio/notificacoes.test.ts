@@ -65,6 +65,7 @@ describe('ícone por tipo', () => {
     expect(iconeDoTipo('ACESSO_PAUSADO')).toBe('pausa');
     expect(iconeDoTipo('REENGAJAMENTO')).toBe('retorno');
     expect(iconeDoTipo('SATISFACAO')).toBe('satisfacao');
+    expect(iconeDoTipo('EMBLEMAS')).toBe('conquista');
     expect(iconeDoTipo('EXAME_ENVIADO')).toBe('exame');
     expect(iconeDoTipo('DESAFIO_RESULTADO')).toBe('desafio');
     expect(iconeDoTipo('COMUNICADO')).toBe('comunicado');

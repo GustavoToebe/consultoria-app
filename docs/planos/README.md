@@ -34,7 +34,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Ajustes e acabamento da lista de 21/12](ajustes-e-acabamento-21-12.md) · Planejando. Busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil, auditoria.
 - [Trazer conteúdo pronto nos editores](trazer-pronto-22-12.md) · Em andamento (treino e dieta prontos; falta a mobilidade e duas decisões sobre a guarda e a IA do arquivo).
 - [Uma leitura só: Trazer pronto, Dicionário e exames com a IA](leitura-com-ia-e-dicionario-22-12.md) · Em execução (L0 a L8 prontos, no merge com `lote5-23-12`; falta a D2 e a revisão). Código, Dicionário e IA na mesma ordem para treino, dieta, mobilidade e exame.
-- [Gamificação refeita: patentes, emblemas, sequência e ranking](gamificacao-ranks-e-emblemas-22-12.md) · Plano pronto, decisões fechadas em 22/12; nenhum código. Substitui `xp-e-niveis.md`.
+- [Gamificação refeita: patentes, emblemas, sequência e ranking](gamificacao-ranks-e-emblemas-22-12.md) · G1 a G10 implementados em 22 e 23/12 na branch `gamificacao-22-12` (feba5f185 e 4a352aa67), no merge com `lote5-23-12` como V229 e V230. Substitui `xp-e-niveis.md`.
 - [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
 - [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Em andamento. No código (#426); seletor de cor do tipo desligado até a OTA tolerante (22/12).
 - [Água: meta definida pelo treinador, sem dieta](agua-meta-do-treinador-21-12.md) · Planejando.

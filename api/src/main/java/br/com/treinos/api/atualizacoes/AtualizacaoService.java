@@ -1,5 +1,7 @@
 package br.com.treinos.api.atualizacoes;
 
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import org.springframework.context.ApplicationEventPublisher;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.atencao.AtencaoDaAtualizacao;
 import br.com.treinos.api.atencao.AvaliadorDeAtencao;
@@ -93,13 +95,16 @@ public class AtualizacaoService {
     private final br.com.treinos.api.push.PushService push;
     private final br.com.treinos.api.auditoria.Auditoria auditoria;
     private final jakarta.persistence.EntityManager entityManager;
+    private final ApplicationEventPublisher eventos;
+
     public AtualizacaoService(AtualizacaoRepository atualizacoes, AtualizacaoItemRepository itens, QuestionarioResolver questionarios,
             PastaRepository pastas, PastaVigente vigente, AlunoRepository alunos,
             RegistroPesoRepository pesos, ResumoPeriodoService resumos, ValidadorAtualizacao validador, JsonMapper json,
             br.com.treinos.api.auth.UsuarioRepository usuarios, FotoService fotos,
             br.com.treinos.api.equipe.MembrosDoFiltro membros, ItensDoPlanoService itensDoPlano, AtencaoDaAtualizacao atencao,
             br.com.treinos.api.push.PushService push, br.com.treinos.api.auditoria.Auditoria auditoria,
-            jakarta.persistence.EntityManager entityManager) {
+            jakarta.persistence.EntityManager entityManager, ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.entityManager = entityManager;
         this.atencao = atencao; this.push = push; this.auditoria = auditoria;
         this.usuarios=usuarios; this.fotos=fotos; this.membros=membros; this.itensDoPlano=itensDoPlano;
@@ -191,6 +196,7 @@ public class AtualizacaoService {
                 () -> resumos.calcular(alunoId, inicioDaJanela(pasta, item, data), data).diasComTreino());
         // R7: com algum ponto, o push ao responsável entra na fila nesta mesma transação (outbox; o rollback leva os dois).
         if (fatos != null && !fatos.isEmpty()) push.enfileirarAtencaoAoResponsavel(br.com.treinos.api.tenant.TenantContext.get(), alunoId, atual.getId());
+        eventos.publishEvent(new AtividadeDoAluno(br.com.treinos.api.tenant.TenantContext.get(), alunoId));
         return detalhe(pasta,atual,fatos);
     }
     /** As fotos da resposta FOTOS deixam de ser pendentes e passam a fazer parte desta atualização, na mesma transação. */

@@ -940,6 +940,19 @@ export function luminancia(hex: string): number {
   return 0.2126 * canais[0] + 0.7152 * canais[1] + 0.0722 * canais[2];
 }
 
+/**
+ * Cores dos desenhos de patente e emblema (gamificação, 22/12), iguais em todas as paletas: o desenho é preenchido na
+ * cor com o símbolo branco por cima (≥ 4,5:1) e se destaca do cartão de qualquer tema (≥ 3:1), travado em
+ * `tokens.test.ts`. A cor nunca fala sozinha: a forma muda e o nome vem escrito.
+ */
+export const COR_DA_RARIDADE: Record<'COMUM' | 'RARO' | 'EPICO' | 'LENDARIO', string> = {
+  COMUM: '#646D7A', RARO: '#2467DA', EPICO: '#8B4AD5', LENDARIO: '#A8560E',
+};
+export const COR_DA_PATENTE: Record<'FERRO' | 'BRONZE' | 'PRATA' | 'OURO' | 'PLATINA' | 'DIAMANTE' | 'MESTRE' | 'LENDA', string> = {
+  FERRO: '#676D74', BRONZE: '#A2592F', PRATA: '#4D718A', OURO: '#8C6607', PLATINA: '#237875', DIAMANTE: '#4562D9',
+  MESTRE: '#AB37BD', LENDA: '#D02833',
+};
+
 export function contraste(a: string, b: string): number {
   const [claro, escuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
   return (claro + 0.05) / (escuro + 0.05);

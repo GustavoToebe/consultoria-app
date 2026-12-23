@@ -142,7 +142,7 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         // Davi aderiu há 2 dias: conta o do dia da adesão e o de ontem, não o da véspera.
         jdbc.update("update comunidade_desafio_participante set aderiu_em = ? where aluno_id = ?",
                 Timestamp.from(hoje.minusDays(2).atStartOfDay(Fuso.BRASILIA).toInstant()), alunos.get(3));
-        JsonNode xpAntes = api.get("/aluno/comunidade/ranking", logins.get(6), 200);
+        JsonNode xpAntes = api.get("/aluno/gamificacao", logins.get(6), 200);
         treinos(0, 5);
         treinos(1, 5);
         treinos(2, 4);
@@ -166,7 +166,7 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         assertThat(meu.get("participando").asBoolean()).isTrue();
         assertThat(placar(meu)).contains("1 Ana 5", "6 Fabio 1", "6 Gil 1");
         assertThat(meu.get("placar").get(0).propertyNames()).containsExactlyInAnyOrder("posicao", "nome", "treinos", "voce");
-        assertThat(api.get("/aluno/comunidade/ranking", logins.get(6), 200).get("xp").asInt())
+        assertThat(api.get("/aluno/gamificacao", logins.get(6), 200).get("xp").asInt())
                 .as("XP só muda pelos treinos, não por participar").isGreaterThanOrEqualTo(xpAntes.get("xp").asInt());
     }
 
@@ -174,7 +174,7 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
     void naoAderidoNaoVeNomesEQuemSaiSomeDoPlacar() throws Exception {
         String id = publicado(null);
         aderir(0, id, hoje);
-        JsonNode xp = api.get("/aluno/comunidade/ranking", logins.get(1), 200);
+        JsonNode xp = api.get("/aluno/gamificacao", logins.get(1), 200);
         JsonNode fora = aluno(1, id);
         assertThat(fora.get("participantes").asInt()).isEqualTo(1);
         assertThat(fora.get("participando").asBoolean()).isFalse();
@@ -183,7 +183,7 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         api.put(ALUNO + "/" + id + "/participacao", logins.get(1), Map.of(), 204);
         api.put(ALUNO + "/" + id + "/participacao", logins.get(1), Map.of(), 204);
         assertThat(aluno(1, id).get("placar")).hasSize(2);
-        assertThat(api.get("/aluno/comunidade/ranking", logins.get(1), 200)).as("aderir não muda XP").isEqualTo(xp);
+        assertThat(api.get("/aluno/gamificacao", logins.get(1), 200)).as("aderir não muda XP").isEqualTo(xp);
         api.delete(ALUNO + "/" + id + "/participacao", logins.get(1), 204);
         api.delete(ALUNO + "/" + id + "/participacao", logins.get(1), 204);
         assertThat(placar(equipe(id))).containsExactly("1 Ana Alfa Fictício 0");

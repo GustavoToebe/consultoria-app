@@ -78,6 +78,8 @@ public class ExportacaoService {
     private final br.com.treinos.api.exames.ExameService exames;
     private final br.com.treinos.api.automacoes.AutomacoesService automacoes;
 
+    private final br.com.treinos.api.gamificacao.GamificacaoService gamificacao;
+
     public ExportacaoService(AlunoService alunos, PastaRepository pastas, PlanoTreinoService treinos,
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
                              br.com.treinos.api.mobilidade.MobilidadeRegistroService mobilidadeRegistros,
@@ -103,8 +105,10 @@ public class ExportacaoService {
                              br.com.treinos.api.placas.PlacasDoExercicioService placas,
                              br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
                              br.com.treinos.api.exames.ExameService exames,
-                             br.com.treinos.api.automacoes.AutomacoesService automacoes) {
+                             br.com.treinos.api.automacoes.AutomacoesService automacoes,
+                             br.com.treinos.api.gamificacao.GamificacaoService gamificacao) {
         this.automacoes = automacoes;
+        this.gamificacao = gamificacao;
         this.exames = exames;
         this.satisfacao = satisfacao;
         this.placas = placas;
@@ -248,11 +252,15 @@ public class ExportacaoService {
         // Automações (V222): mensagens geradas sobre ele e respostas (texto livre, pode ter dado de saúde).
         var mensagens = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "mensagensDasAutomacoes",
                 omitidas, () -> automacoes.exportar(alunoId));
+        var gamificacaoDoAluno = AcessoAtual.pode("TREINO_LER") ? gamificacao.exportar(alunoId) : null;
+        if (gamificacaoDoAluno == null) {
+            omitidas.add("gamificacao");
+        }
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens);
+                mensagens, gamificacaoDoAluno);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

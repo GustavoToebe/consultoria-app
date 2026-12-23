@@ -105,6 +105,7 @@ describe('toque no push do convite', () => {
   it('só o corpo de um push `satisfacao` abre a pesquisa', () => {
     expect(destinoDoToqueNaPesquisa({ tipo: 'satisfacao' }, PADRAO, PADRAO)).toBe(DESTINO_DA_PESQUISA);
     expect(DESTINO_DA_PESQUISA).toBe('/aluno/satisfacao');
+    expect(destinoDoToqueNaPesquisa({ tipo: 'conquistas' }, PADRAO, PADRAO)).toBe('/aluno/conquistas');
     expect(destinoDoToqueNaPesquisa({ tipo: 'satisfacao' }, 'outra', PADRAO)).toBeNull();
     expect(destinoDoToqueNaPesquisa({ tipo: 'compromisso' }, PADRAO, PADRAO)).toBeNull();
     expect(destinoDoToqueNaPesquisa({ tipo: 'mensagem' }, PADRAO, PADRAO)).toBe('/aluno/mensagens');

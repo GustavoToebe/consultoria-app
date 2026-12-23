@@ -69,7 +69,6 @@ async function abrir(page: Page, caminho = '/aluno', tema: 'ESCURO' | 'CLARO' = 
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false, pod: null } },
     'GET /aluno/comunidade/mural': (p, route) => json(route, muralDaEquipeFalso(POSTS, p)),
     'GET /aluno/comunidade/aulas': { corpo: [] },
-    'GET /aluno/comunidade/conquistas': { corpo: [] },
     'GET /aluno/comunidade/perfis': { corpo: { itens: [], total: 0 } },
   });
   await page.goto(caminho);

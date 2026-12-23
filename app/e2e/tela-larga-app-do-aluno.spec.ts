@@ -56,7 +56,6 @@ async function abrir(page: Page, largura: number, caminho: string, extra: Respos
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
     'GET /aluno/comunidade/mural': (p, route) => json(route, muralDaEquipeFalso(POSTS, p)),
     'GET /aluno/comunidade/aulas': { corpo: [AULA] },
-    'GET /aluno/comunidade/conquistas': { corpo: [] },
     'GET /aluno/pastas': { corpo: PASTAS },
     'GET /aluno/execucoes': { corpo: DIAS },
     'GET /aluno/pesos': { corpo: PESOS },

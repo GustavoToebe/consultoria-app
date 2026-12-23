@@ -88,14 +88,6 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
 
     long countByAtivoTrue();
 
-    /**
-     * Alunos ativos com mais treinos concluídos (aceitos, não reabertos) do que {@code treinos}: a posição de um aluno no
-     * ranking de constância da comunidade é este número + 1. Uma consulta só, sem nome nem id de ninguém.
-     */
-    @Query("select count(a) from Aluno a where a.ativo = true and (select count(s) from SessaoConcluida s "
-            + "where s.alunoId = a.id and s.situacao = 'ACEITO' and s.concluida = true and s.soGuia = false) > :treinos")
-    long contarAtivosComMaisTreinosConcluidos(long treinos);
-
     List<Aluno> findByAtivoTrueOrderByNomeAsc();
 
     /** Alunos ativos; com {@code responsavelId} só os dele ("Meus alunos"). Painel e listas usam esta mesma consulta. */

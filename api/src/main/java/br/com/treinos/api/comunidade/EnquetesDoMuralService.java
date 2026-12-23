@@ -2,6 +2,8 @@ package br.com.treinos.api.comunidade;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import org.springframework.context.ApplicationEventPublisher;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.VotanteDaComunidade;
 import br.com.treinos.api.auth.Usuario;
@@ -62,9 +64,12 @@ public class EnquetesDoMuralService {
     private final ColegasDaComunidadeService colegas;
     private final PostsVisiveisDoMural visiveis;
 
+    private final ApplicationEventPublisher eventos;
+
     public EnquetesDoMuralService(ComunidadeMuralPostRepository posts, ComunidadeEnqueteOpcaoRepository opcoes,
                                   ComunidadeEnqueteVotoRepository votos, AlunoRepository alunos, UsuarioRepository usuarios,
-                                  ColegasDaComunidadeService colegas, PostsVisiveisDoMural visiveis) {
+                                  ColegasDaComunidadeService colegas, PostsVisiveisDoMural visiveis, ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.visiveis = visiveis;
         this.posts = posts;
         this.opcoes = opcoes;
@@ -138,6 +143,9 @@ public class EnquetesDoMuralService {
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
         if (encerrada(post, agora)) {
             throw new ConflictException("A enquete foi encerrada.", "ENQUETE_ENCERRADA");
+        }
+        if (eu.alunoId() != null) {
+            eventos.publishEvent(new AtividadeDoAluno(eu.consultoriaId(), eu.alunoId()));
         }
         List<UUID> escolhidas = pedidas == null ? List.of() : pedidas;
         Set<UUID> doPost = opcoes.findByPostIdOrderByOrdemAsc(postId).stream().map(ComunidadeEnqueteOpcao::getId)
