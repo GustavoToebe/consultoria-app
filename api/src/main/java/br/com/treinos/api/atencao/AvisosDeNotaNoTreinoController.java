@@ -34,7 +34,7 @@ public class AvisosDeNotaNoTreinoController {
         this.avisos = avisos;
     }
 
-    /** Dos últimos 14 dias, de alunos ativos, até 50; {@code meus=true} só os alunos do responsável autenticado. */
+    /** Dos últimos 14 dias, de alunos ativos, até 50 (os não vistos com dor primeiro), com o total para ver; {@code meus=true} só os alunos do responsável autenticado. */
     @PreAuthorize("hasAuthority('PERM_REGISTRO_LER')")
     @GetMapping("/notas-de-exercicio/avisos")
     public Avisos avisos(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam(defaultValue = "false") boolean meus) {

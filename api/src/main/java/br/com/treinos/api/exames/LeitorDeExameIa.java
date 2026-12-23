@@ -3,6 +3,9 @@ package br.com.treinos.api.exames;
 import br.com.treinos.api.exames.ArquivoDeExameService.Original;
 import br.com.treinos.api.exames.ExameDtos.Coleta;
 import br.com.treinos.api.exames.ExameDtos.MarcadorProposto;
+import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
+import br.com.treinos.api.agente.UsoDoProvedor;
+import br.com.treinos.api.importacao.assistida.ia.CreditosDaLeitura;
 import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
 import br.com.treinos.api.importacao.assistida.ia.InterpretadorIa;
 import org.slf4j.Logger;
@@ -62,16 +65,18 @@ public class LeitorDeExameIa {
     private final ConfiguracaoIaImportacao config;
     private final boolean ligada;
     private final JsonMapper json;
+    private final CreditosDaLeitura creditos;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
     // Só o teste troca: servidor de mentira e sem espera.
     URI endereco = URI.create("https://api.anthropic.com/v1/messages");
     Duration espera = Duration.ofSeconds(2);
 
-    public LeitorDeExameIa(ConfiguracaoIaImportacao config, JsonMapper json,
+    public LeitorDeExameIa(ConfiguracaoIaImportacao config, JsonMapper json, CreditosDaLeitura creditos,
                            @Value("${treinos.exames.leitura-ia:false}") boolean ligada) {
         this.ligada = ligada;
         this.config = config;
         this.json = json;
+        this.creditos = creditos;
     }
 
     /** O laudo pode ir ao provedor (a chave dos exames, as duas de envio, provedor Claude e a chave da API). */
@@ -83,12 +88,17 @@ public class LeitorDeExameIa {
      * {@code textos} já sem identificação; {@code inteiros} são os arquivos sem texto. Uma falha passageira (429, 5xx, rede)
      * ganha uma nova tentativa.
      *
+     * Gasta créditos de IA ({@link CreditosDaLeitura}): só a resposta lida é cobrada.
+     *
+     * @throws br.com.plataforma.comum.web.ConflictException {@code CREDITOS_IA_ESGOTADOS}, antes de qualquer envio
      * @throws ExameException 503 {@code EXAME_LEITURA_INDISPONIVEL} sem as chaves; {@code EXAME_LEITURA_FALHOU} se o provedor falhar
      */
     public List<Coleta> ler(List<String> textos, List<Original> inteiros) {
         if (!disponivel()) {
             throw ExameException.leituraIndisponivel();
         }
+        Reserva reserva = creditos.reservar();
+        UsoDoProvedor uso = UsoDoProvedor.ZERO;
         try {
             HttpRequest pedido = HttpRequest.newBuilder().uri(endereco)
                     .header("x-api-key", config.getClaudeApiKey())
@@ -100,7 +110,10 @@ public class LeitorDeExameIa {
                 try {
                     HttpResponse<String> resposta = http.send(pedido, HttpResponse.BodyHandlers.ofString());
                     if (resposta.statusCode() == 200) {
-                        return coletas(textoDaResposta(json.readTree(resposta.body())));
+                        JsonNode raiz = json.readTree(resposta.body());
+                        List<Coleta> lidas = coletas(textoDaResposta(raiz));
+                        uso = usoDe(raiz.path("usage"));
+                        return lidas;
                     }
                     LOG.warn("Leitura de exame: o provedor respondeu {}.", resposta.statusCode());
                     if (tentativa > 1 || (resposta.statusCode() != 429 && resposta.statusCode() < 500)) {
@@ -122,7 +135,14 @@ public class LeitorDeExameIa {
         } catch (RuntimeException e) {
             LOG.warn("Leitura de exame falhou ({}).", e.getClass().getSimpleName());
             throw ExameException.leituraFalhou();
+        } finally {
+            creditos.acertar(reserva, uso);
         }
+    }
+
+    private static UsoDoProvedor usoDe(JsonNode u) {
+        return new UsoDoProvedor(u.path("input_tokens").asLong(0), u.path("output_tokens").asLong(0),
+                u.path("cache_read_input_tokens").asLong(0), u.path("cache_creation_input_tokens").asLong(0));
     }
 
     /** Os textos, um bloco por arquivo sem texto (na ordem em que foram anexados) e a instrução no fim. */

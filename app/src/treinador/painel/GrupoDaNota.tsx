@@ -111,7 +111,8 @@ const estilos = StyleSheet.create({
   linhaDaNota: { flexDirection: 'row', alignItems: 'center' },
   nota: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, paddingVertical: espaco(0.5), paddingHorizontal: espaco(0.5), borderRadius: 8 },
   textos: { flex: 1, minWidth: 0, gap: 2 },
-  exercicio: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  // A altura do selo (22) em toda linha, com ou sem "Dor": o cartão com dor não fica 2 px mais alto que os vizinhos.
+  exercicio: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: 22 },
   nomeDoExercicio: { flexShrink: 1, minWidth: 0 },
   rodape: { flexDirection: 'row', flexWrap: 'wrap', marginLeft: RECUO_DO_BOTAO },
   respiro: { height: espaco(0.75) },

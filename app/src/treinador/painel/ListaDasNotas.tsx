@@ -44,10 +44,12 @@ const VAZIO: Record<FiltroDasNotas, string> = {
  * de atenção" e "Outras notas", com os cartões em duas colunas independentes; em "Já vistas", quem viu e quando, com "Voltar
  * para a lista". O "marcar todas" vale só para o que está na tela e nunca leva nota de dor (o servidor também recusa).
  */
-export function ListaDasNotas({ buscaInicial = '', avisos, hoje, abrindo, aoAbrir, aoMarcar, aoMarcarTodas, aoDevolver, podeMarcar, aoFechar }: {
+export function ListaDasNotas({ buscaInicial = '', avisos, total, hoje, abrindo, aoAbrir, aoMarcar, aoMarcarTodas, aoDevolver, podeMarcar, aoFechar }: {
   /** O "+1 nota" do cartão abre já no aluno. */
   buscaInicial?: string;
   avisos: readonly AvisoDeNotaNoTreino[];
+  /** Quantas há para ver, também as que ficaram fora dos 50 `avisos`. */
+  total: number;
   hoje: string;
   abrindo: string | null;
   aoAbrir: (chave: string) => void;
@@ -81,7 +83,7 @@ export function ListaDasNotas({ buscaInicial = '', avisos, hoje, abrindo, aoAbri
 
   const resumo = (
     <View role="status" accessibilityLiveRegion="polite" style={estilos.resumo}>
-      <Texto variante="suave" style={estilos.tabular}>{resumoDoModal(avisos, filtro, busca)}</Texto>
+      <Texto variante="suave" style={estilos.tabular}>{resumoDoModal(avisos, filtro, busca, total)}</Texto>
     </View>
   );
   const marcarTodas = podeMarcarTodas && !celular ? (
@@ -89,7 +91,7 @@ export function ListaDasNotas({ buscaInicial = '', avisos, hoje, abrindo, aoAbri
       {(m) => <Botao tipo="fantasma" Icone={CheckCheck} rotulo={MARCAR_TODAS} desabilitado={!marcaveis.length} motivo={m} aoTocar={() => setPorCima('confirmar')} />}
     </DicaDoBotao>
   ) : null;
-  const filtros = <Escolha<FiltroDasNotas> descricao="Quais notas" opcoes={opcoesDoFiltro(avisos)} valor={filtro} aoMudar={setFiltro} segmentosIguais={celular} />;
+  const filtros = <Escolha<FiltroDasNotas> descricao="Quais notas" opcoes={opcoesDoFiltro(avisos, total)} valor={filtro} aoMudar={setFiltro} segmentosIguais={celular} />;
   const campo = (
     <View style={celular ? null : estilos.busca}>
       <Campo rotulo="Buscar pelo nome do aluno" rotuloOculto rotuloAcessivel="Buscar pelo nome do aluno" placeholder="Buscar aluno" valor={busca} aoMudar={setBusca}

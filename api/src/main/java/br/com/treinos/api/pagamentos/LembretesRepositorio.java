@@ -1,5 +1,6 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -54,6 +55,7 @@ class LembretesRepositorio {
      * senão ela gastaria a vaga sem gravar nada (o insert é {@code on conflict do nothing}) e o lembrete das outras se perderia.
      * D18: com a Kiwify ligada, a mensalidade de plano com assinatura pela Kiwify, de consultoria com a credencial configurada
      * (a mesma regra de {@link CobrancaAutomatica}), nunca é candidata: nem antes nem depois de vencer.
+     * Consultoria com o teste grátis encerrado não tem candidata (e-mail nem WhatsApp).
      */
     List<Candidata> candidatas(LocalDate de, LocalDate ate, LocalDate hoje) {
         return jdbc.query("select c.consultoria_id, c.aluno_id, c.id, c.vencimento, l.dias_antes, l.no_dia, l.dias_depois, "
@@ -65,6 +67,7 @@ class LembretesRepositorio {
                 + "where a.lembretes_cobranca_desligados_em is null and a.ativo and a.anonimizado_em is null and l.ligado "
                 + "and c.situacao = 'ABERTA' and c.tipo <> 'SAIDA' and (c.contratacao_id is null or k.situacao = 'ATIVA') "
                 + "and c.vencimento between ? and ? "
+                + "and not " + ContaLocalRepositorio.testeEncerradoSql("c.consultoria_id") + " "
                 + "and not exists (select 1 from lembrete_cobranca o join cobranca_aluno x "
                 + "on x.consultoria_id = o.consultoria_id and x.id = o.cobranca_id "
                 + "where o.consultoria_id = c.consultoria_id and x.aluno_id = c.aluno_id and o.cobranca_id <> c.id "

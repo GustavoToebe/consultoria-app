@@ -117,7 +117,7 @@ function Identificacao({ tipo: t, problemas: p, aoMudar }: { tipo: TipoEmEdicao;
         <Campo rotulo="Nome do tipo" valor={t.nome} aoMudar={(n) => aoMudar({ nome: n })} maxLength={30} erro={p.nome} ajuda="O que o treinador e o aluno leem." />
       </View>
       <View style={estilos.papel}>
-        <Escolha rotulo="Papel" valor={t.papel} opcoes={PAPEIS} erro={p.papel} aoMudar={(papel) => aoMudar({ papel, regraPercentuais: papel === 'PREPARACAO' ? t.regraPercentuais : null })} />
+        <Escolha rotulo="Papel" valor={t.papel} opcoes={PAPEIS} erro={p.papel} aoMudar={(papel) => aoMudar({ papel, regraPercentuais: papel === 'PREPARACAO' ? t.regraPercentuais : null, ...(papel === 'AQUECIMENTO' ? { esforcoPadrao: null } : {}) })} />
         <ErroDoCampo mensagem={p.papel} />
         {p.papel ? null : <Texto variante="pequeno">Para que a série serve.</Texto>}
       </View>

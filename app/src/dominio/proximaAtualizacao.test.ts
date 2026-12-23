@@ -15,14 +15,14 @@ describe('data da próxima atualização no Início do aluno', () => {
 
   it('antes do dia: a data e quanto falta', () => {
     expect(proximaAtualizacao(atualizacao('2026-10-26'), HOJE)).toEqual({
-      situacao: 'FUTURA', texto: 'Próxima atualização:\u00A026/10 · em 7 dias', destino: '/aluno/atualizacao',
+      situacao: 'FUTURA', titulo: 'Próxima atualização', detalhe: '26/10, em 7 dias', destino: '/aluno/atualizacao',
     });
-    expect(proximaAtualizacao(atualizacao('2026-10-22', 'AVISO'), HOJE)?.texto).toBe('Próxima atualização:\u00A022/10 · em 3 dias');
-    expect(proximaAtualizacao(atualizacao('2026-10-20', 'ABERTA'), HOJE)?.texto).toBe('Próxima atualização:\u00A020/10 · amanhã');
+    expect(proximaAtualizacao(atualizacao('2026-10-22', 'AVISO'), HOJE)?.detalhe).toBe('22/10, em 3 dias');
+    expect(proximaAtualizacao(atualizacao('2026-10-20', 'ABERTA'), HOJE)?.detalhe).toBe('20/10, amanhã');
   });
 
-  it('no dia: "Sua atualização é hoje"', () => {
-    expect(proximaAtualizacao(atualizacao('2026-10-19', 'ABERTA'), HOJE)).toMatchObject({ situacao: 'HOJE', texto: 'Sua atualização é hoje' });
+  it('no dia: "Enviar atualização", sem detalhe', () => {
+    expect(proximaAtualizacao(atualizacao('2026-10-19', 'ABERTA'), HOJE)).toEqual({ situacao: 'HOJE', titulo: 'Enviar atualização', destino: '/aluno/atualizacao' });
   });
 
   it('enviada ou revisada: a próxima ainda não existe, nada', () => {
@@ -31,14 +31,14 @@ describe('data da próxima atualização no Início do aluno', () => {
   });
 
   it('com atraso avisado vale o novo prazo', () => {
-    expect(proximaAtualizacao(atualizacao('2026-10-17', 'ABERTA', '2026-10-24'), HOJE)?.texto).toBe('Próxima atualização:\u00A024/10 · em 5 dias');
+    expect(proximaAtualizacao(atualizacao('2026-10-17', 'ABERTA', '2026-10-24'), HOJE)?.detalhe).toBe('24/10, em 5 dias');
     expect(proximaAtualizacao(atualizacao('2026-10-17', 'ABERTA', '2026-10-19'), HOJE)?.situacao).toBe('HOJE');
   });
 
-  it('passou sem envio: "Sua atualização era para dd/mm", com a data presa à palavra de antes', () => {
-    expect(proximaAtualizacao(atualizacao('2026-10-17', 'ATRASADA'), HOJE)).toMatchObject({ situacao: 'ATRASADA', texto: 'Sua atualização era para\u00A017/10' });
+  it('passou sem envio: "Enviar atualização" e "Era para dd/mm"', () => {
+    expect(proximaAtualizacao(atualizacao('2026-10-17', 'ATRASADA'), HOJE)).toMatchObject({ situacao: 'ATRASADA', titulo: 'Enviar atualização', detalhe: 'Era para 17/10' });
     // O caso do Gustavo: mais de um mês atrás (a não enviada mais antiga continua na frente).
-    expect(proximaAtualizacao(atualizacao('2026-11-14', 'ATRASADA'), '2026-12-22')?.texto).toBe('Sua atualização era para\u00A014/11');
+    expect(proximaAtualizacao(atualizacao('2026-11-14', 'ATRASADA'), '2026-12-22')?.detalhe).toBe('Era para 14/11');
   });
 
   it('a fase salva no aparelho pode estar velha (sem internet): vale a recalculada para hoje', () => {
@@ -54,6 +54,6 @@ describe('data da próxima atualização no Início do aluno', () => {
   });
 
   it('data de outro ano leva o ano', () => {
-    expect(proximaAtualizacao(atualizacao('2027-01-05'), '2026-12-20')?.texto).toBe('Próxima atualização:\u00A005/01/2027 · em 16 dias');
+    expect(proximaAtualizacao(atualizacao('2027-01-05'), '2026-12-20')?.detalhe).toBe('05/01/2027, em 16 dias');
   });
 });

@@ -36,7 +36,7 @@ function ehRecursoPublicoDoShell(pathname) {
   return (
     pathname === '/manifest.json' ||
     pathname === '/apple-touch-icon.png' ||
-    pathname.startsWith('/favicon.') ||
+    /^\/favicon[-.]/.test(pathname) ||
     /^\/icon-[^/]+\.png$/.test(pathname)
   );
 }

@@ -8,6 +8,7 @@ import type {
 import type { RankingDoMes, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
 import { NOVIDADES_FICTICIAS } from '../src/novidades/ficticias';
 import { vigiarConfirmacoes } from './confirmacaoPorCima';
+import { REGRAS_DO_ALUNO, regrasDaEquipe } from './regrasDaGamificacao';
 
 /**
  * API falsa dos testes de tela (`page.route` em `/api/**`, a mesma origem da web servida). As respostas vão por
@@ -116,9 +117,11 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /aluno/gamificacao/novidades': { corpo: { emblemas: [], xpDeHoje: [], conquistasAtualizadas: false } },
     'GET /aluno/gamificacao/ranking': { corpo: RANKING_FORA },
     'GET /aluno/gamificacao/emblemas': { corpo: [] },
+    'GET /aluno/gamificacao/regras': { corpo: REGRAS_DO_ALUNO },
     // Ficha e Configurações do treinador: desligada nos testes que não conferem isso (o cartão da ficha some).
     'GET /alunos/{id}/gamificacao': { corpo: { resumo: { ...RESUMO_SEM_TREINO, ativa: false }, emblemas: [] } },
     'GET /consultoria/gamificacao': { corpo: { gamificacaoAtiva: true, rankingAtivo: true } },
+    'GET /consultoria/gamificacao/regras': { corpo: regrasDaEquipe() },
     // Coleções dos vídeos (V088): nenhuma nos testes que não conferem isso (sem elas, a tela não mostra o filtro por coleção).
     'GET /comunidade/playlists': { corpo: [] },
     'GET /aluno/comunidade/playlists': { corpo: [] },

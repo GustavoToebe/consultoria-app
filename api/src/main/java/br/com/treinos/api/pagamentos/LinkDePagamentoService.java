@@ -64,6 +64,7 @@ public class LinkDePagamentoService {
     private final Travas travas;
     private final Auditoria auditoria;
     private final FormasDeRecebimentoService formas;
+    private final AvisoDePagamentoRepositorio avisos;
     private final CobrancaAutomatica automatica;
     private final String appUrl;
     private final TransactionTemplate leitura;
@@ -75,8 +76,10 @@ public class LinkDePagamentoService {
                                   CifraDePagamento cifra, InfinitePayProperties infinitePay,
                                   ProvedoresDePagamento provedores, Travas travas, Auditoria auditoria,
                                   FormasDeRecebimentoService formas, CobrancaAutomatica automatica,
+                                  AvisoDePagamentoRepositorio avisos,
                                   PlatformTransactionManager transacoes, @Value("${treinos.app-url}") String appUrl) {
         this.formas = formas;
+        this.avisos = avisos;
         this.automatica = automatica;
         this.alunos = alunos;
         this.cobrancas = cobrancas;
@@ -225,6 +228,7 @@ public class LinkDePagamentoService {
             return cobranca.getLinkUrl();
         }
         cobranca.registrarLink(gerada.link(), gerada.slug(), lida.valorCentavos(), agora, validade);
+        avisos.registrarContaDoLink(lida.credencial().consultoriaId(), cobrancaId, lida.credencial().conta());
         auditoria.registrarEvento("LINK_DE_PAGAMENTO_GERADO", "COBRANCA", cobrancaId,
                 "Gerou o link de pagamento de uma cobrança.");
         return gerada.link();

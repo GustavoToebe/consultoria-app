@@ -93,6 +93,7 @@ O app continua lendo na hora, sem internet. Se sobrar linha não reconhecida ou 
 | D3 | Quem ensina o Dicionário no exame | Só a equipe; a correção do aluno vale só no exame dele | Proposta |
 | D4 | Rotas novas em vez de emendar a sessão de importação | Resolve B4, B5 e os dois caminhos da dieta de uma vez | Proposta (Gustavo, 22/12: refazer se ficar melhor) |
 | D5 | Mobilidade sem biblioteca própria | Nome padrão no Dicionário e sugestões dos modelos | Proposta |
+| D7 | Créditos na leitura | A leitura com IA gasta os mesmos créditos do assistente; o saldo/franquia do mês é o teto; sem saldo, segue sem IA (23/12; regra em `docs/regras/app-pdf-e-migracao.md`) | Gustavo (23/12) |
 | D6 | O que é o "código" dos exames | O próprio sistema lê o laudo primeiro; a IA entra depois, no que sobrar. L6 segue como está escrito | Gustavo (22/12) |
 
 ## Passos

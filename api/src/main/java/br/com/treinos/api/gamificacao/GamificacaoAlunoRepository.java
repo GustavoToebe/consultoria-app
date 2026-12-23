@@ -17,6 +17,20 @@ public interface GamificacaoAlunoRepository extends JpaRepository<GamificacaoAlu
     @Query("select a.id from Aluno a where a.ativo = true and a.anonimizadoEm is null")
     List<UUID> alunosAtivos();
 
+    /** Um aluno ativo com o que a explicação das regras conta; sem linha ainda, vale o começo (XP zero). */
+    record NaExplicacao(UUID alunoId, String nome, LocalDate dataNascimento, Boolean perfilReservado, Long xp,
+                        Boolean participaDoRanking) {
+    }
+
+    @Query("""
+            select new br.com.treinos.api.gamificacao.GamificacaoAlunoRepository$NaExplicacao(a.id, a.nome, a.dataNascimento,
+                a.perfilReservado, coalesce(g.xpTotal, 0L), coalesce(g.participaDoRanking, false))
+            from Aluno a left join GamificacaoAluno g on g.alunoId = a.id
+            where a.ativo = true and a.anonimizadoEm is null
+            order by a.nome, a.id
+            """)
+    List<NaExplicacao> alunosNaExplicacao();
+
     /** Quem escolheu o ranking e somou XP no período, com o que decide o nome e a elegibilidade. */
     record NoPeriodo(UUID alunoId, String nome, String apelido, ExibicaoDoNome exibicaoDoNome, LocalDate dataNascimento,
                      Boolean perfilReservado, Long pontos) {

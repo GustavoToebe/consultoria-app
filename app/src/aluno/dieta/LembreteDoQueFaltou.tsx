@@ -20,8 +20,8 @@ export const rotuloDoCheckDaRefeicao = (nome: string) => `Refeição feita: ${no
 
 /**
  * Lembrete das refeições que já passaram sem marcar (18/12), logo abaixo do "Marcado hoje" na Dieta e abaixo da dieta no
- * Início: um cartão só, com a casca dos avisos do Início (`inicio/CartaoDeAviso`: superfície, contorno, sombra, ícone num
- * círculo) e o ícone neutro, sem âmbar e sem bronca. Uma linha por refeição, até 3 (+ "e mais N"): "Faltou: Pré-treino",
+ * Início: um cartão só, com superfície, contorno e sombra do `Cartao`, o ícone num
+ * círculo e o ícone neutro, sem âmbar e sem bronca. Uma linha por refeição, até 3 (+ "e mais N"): "Faltou: Pré-treino",
  * "10:00 · 466 kcal" (a kcal só quando a dieta mostra kcal ao aluno) e, à direita, o mesmo check do cabeçalho da refeição.
  * Tocar no nome leva à refeição (`aoIrPara`); marcar pelo cartão marca a refeição, e a linha (ou o cartão) sai com um
  * esmaecimento curto (nenhum com movimento reduzido). Sem falta, nada aparece. Só por props: a Dieta e o Início usam a mesma peça.
@@ -66,7 +66,7 @@ export function LembreteDoQueFaltou({ faltas, comKcal, aoMarcar, aoIrPara }: {
 }
 
 const estilos = StyleSheet.create({
-  // A casca do `CartaoDeAviso` (mesmo raio, recuo e vão).
+  // Superfície, contorno, sombra e raio do `Cartao`.
   cartao: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5), borderRadius: RAIO, paddingVertical: espaco(1.5), paddingHorizontal: espaco(2) },
   // Centrado na primeira linha (o check tem 52 de altura).
   circulo: { width: CIRCULO, height: CIRCULO, borderRadius: CIRCULO / 2, alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 6 },

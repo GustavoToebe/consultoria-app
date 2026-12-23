@@ -2,6 +2,8 @@
 import { DesenhoDoFundoDaEntrada, FundoDaEntrada } from './FundoDaEntrada';
 import { VERMELHO_MARCA } from './MarcaDoProduto';
 
+// Fora das festas (o relógio da máquina não decide o teste); os enfeites têm os deles no `AberturaDoApp.test.tsx` e no e2e.
+jest.mock('./EnfeitesDaFesta', () => ({ useFestaDeHoje: () => null, EnfeitesDaFesta: () => null }));
 jest.mock('../tema/TemaProvider', () => ({
   useTema: () => ({ cores: require('../tema/tokens').ESCURO, modo: 'ESCURO', fatorTexto: 1 }),
 }));

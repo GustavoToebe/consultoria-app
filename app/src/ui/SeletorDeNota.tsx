@@ -1,9 +1,11 @@
+import { Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { disposicaoDaEscala } from '../dominio/escalaNota';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
+import { coresDaOpcao, useCorDoFormulario } from './corDoFormulario';
 import { Texto } from './Texto';
 import { vibrar } from './vibrar';
 
@@ -30,6 +32,8 @@ const VAO = espaco(1);
  */
 export function SeletorDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10, rotuloMinimo, rotuloMaximo, limpavel }: Props) {
   const { cores } = useTema();
+  // Só no formulário público de inscrição: a nota escolhida cheia na cor da marca, com o ✓ no canto.
+  const doFormulario = useCorDoFormulario();
   const [largura, setLargura] = useState(0);
   const numeros = Array.from({ length: Math.max(0, maximo - minimo + 1) }, (_, i) => minimo + i);
   const { porLinha, lado } = disposicaoDaEscala(numeros.length, largura, VAO);
@@ -48,6 +52,7 @@ export function SeletorDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10,
         <View accessibilityRole="radiogroup" accessibilityLabel={rotulo} style={[estilos.grade, largura > 0 && { width: larguraDaGrade }]}>
           {numeros.map((n) => {
             const ativo = n === valor;
+            const daMarca = ativo && doFormulario ? coresDaOpcao(cores, doFormulario.peca, { marcada: true }) : null;
             const ponta = n === minimo ? rotuloMinimo?.trim() : n === maximo ? rotuloMaximo?.trim() : undefined;
             return (
               <Pressable key={n} onPress={() => escolher(n)}
@@ -56,10 +61,11 @@ export function SeletorDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10,
                 style={({ pressed }) => [estilos.botao, {
                   width: lado, height: lado,
                   // Seleção neutra: a nota escolhida em `sobre` com o contorno forte (≥ 3:1 contra as vizinhas).
-                  backgroundColor: ativo ? cores.sobre : pressed ? cores.sobre : cores.superficie2,
-                  borderColor: ativo || semNota ? cores.bordaCampo : cores.divisor,
+                  backgroundColor: daMarca ? daMarca.fundo : ativo ? cores.sobre : pressed ? cores.sobre : cores.superficie2,
+                  borderColor: daMarca ? daMarca.borda : ativo || semNota ? cores.bordaCampo : cores.divisor,
                 }]}>
-                <Texto numerico style={[estilos.numero, { color: cores.texto }, ativo ? { fontFamily: fontes.negrito } : null]}>{String(n)}</Texto>
+                {daMarca ? <View aria-hidden style={estilos.marcada}><Check size={12} color={daMarca.texto} strokeWidth={3} /></View> : null}
+                <Texto numerico style={[estilos.numero, { color: daMarca?.texto ?? cores.texto }, ativo ? { fontFamily: fontes.negrito } : null]}>{String(n)}</Texto>
               </Pressable>
             );
           })}
@@ -80,6 +86,7 @@ const estilos = StyleSheet.create({
   medida: { alignSelf: 'stretch', gap: espaco(0.75) },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO, maxWidth: '100%' },
   botao: { borderWidth: 1, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' },
+  marcada: { position: 'absolute', top: 2, right: 2 },
   numero: { fontFamily: fontes.semi, fontSize: 16, lineHeight: 22 },
   pontas: { flexDirection: 'row', justifyContent: 'space-between', gap: espaco(2), maxWidth: '100%' },
   pontaInicio: { flex: 1 },

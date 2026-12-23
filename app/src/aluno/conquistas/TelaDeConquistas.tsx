@@ -1,11 +1,15 @@
 import { useLocalSearchParams } from 'expo-router';
+import { CircleHelp } from 'lucide-react-native';
 import { useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 
 import { obterResumoDaGamificacao } from '../../api/gamificacao';
 import { PainelDaPatente } from '../../gamificacao/PainelDaPatente';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
+import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Cartao } from '../../ui/Cartao';
 import { textoDoErro } from '../../ui/erros';
@@ -13,6 +17,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { useCarregar } from '../../ui/useCarregar';
 import { TelaDoAluno } from '../TelaDoAluno';
+import { ComoFunciona } from './ComoFunciona';
 import { EmblemasDoAluno } from './EmblemasDoAluno';
 import { ExtratoDeXp } from './ExtratoDeXp';
 import { RankingDoMes } from './RankingDoMes';
@@ -26,6 +31,8 @@ export function TelaDeConquistas() {
   const params = useLocalSearchParams<{ aba?: string }>();
   const resumo = useCarregar(online && retornoHabilitado ? 'conquistas' : null, () => obterResumoDaGamificacao());
   const [escolhida, setAba] = useState<Aba>(params.aba === 'ranking' ? 'ranking' : 'emblemas');
+  const [explicando, setExplicando] = useState(false);
+  const largo = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
   const dados = resumo.dados;
 
   const corpo = () => {
@@ -40,11 +47,15 @@ export function TelaDeConquistas() {
     const aba: Aba = escolhida === 'ranking' && !dados.rankingAtivo ? 'emblemas' : escolhida;
     const abas: { valor: Aba; rotulo: string }[] = [{ valor: 'emblemas', rotulo: 'Emblemas' }, { valor: 'extrato', rotulo: 'Extrato' }];
     if (dados.rankingAtivo) abas.push({ valor: 'ranking', rotulo: 'Ranking' });
+    const comoFunciona = <Botao tipo="fantasma" Icone={CircleHelp} rotulo="Como funciona" aoTocar={() => setExplicando(true)} />;
+    // Como no cartão do Início: o botão vai na faixa do título e, no celular, embaixo (ali ele quebraria a linha).
     return (
       <>
-        <Cartao titulo="Sua patente">
+        <Cartao titulo="Sua patente" acoes={largo ? comoFunciona : undefined}>
           <PainelDaPatente resumo={dados} />
+          {largo ? null : comoFunciona}
         </Cartao>
+        <ComoFunciona aberta={explicando} aoFechar={() => setExplicando(false)} resumo={dados} />
         <Abas abas={abas} ativa={aba} aoMudar={setAba}>
           {aba === 'emblemas' ? <EmblemasDoAluno avisar={dados.avisarEmblemas} /> : aba === 'extrato' ? <ExtratoDeXp /> : <RankingDoMes />}
         </Abas>

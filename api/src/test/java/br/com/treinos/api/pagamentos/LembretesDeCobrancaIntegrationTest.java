@@ -5,6 +5,8 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.EmailDeTeste;
 import br.com.treinos.api.web.Fuso;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
+import br.com.treinos.api.conta.DireitosLocais;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,6 +40,7 @@ class LembretesDeCobrancaIntegrationTest extends AbstractIntegrationTest {
     private static final String ROTA = "/financeiro/lembretes";
 
     @Autowired private MockMvc mvc;
+    @Autowired private ContaLocalRepositorio contas;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private LembretesDeCobranca job;
@@ -150,6 +154,27 @@ class LembretesDeCobrancaIntegrationTest extends AbstractIntegrationTest {
 
     private static Map<String, Object> receber(boolean valor) {
         return Map.of("receber", valor);
+    }
+
+    // ---- teste grátis encerrado ----
+
+    @Test
+    void testeGratisEncerradoNaoPlanejaNemMandaOPendente() throws Exception {
+        ligar(admin);
+        JsonNode cobranca = cobrancaDe(admin, "Aluno Fictício Teste", ApiDeTeste.emailUnico("teste-encerrado"), 10_000);
+        contas.gravarDireitos(new DireitosLocais(consultoriaDe(admin), null, 1, "TRIAL", true, null, hoje.minusDays(1),
+                "TESTE", "Teste", Map.of(), List.of(), Instant.now()));
+        LocalDate dia = vencimento(cobranca);
+
+        job.rodar(dia, enviador);
+        assertThat(linhas(cobranca)).isEmpty();
+
+        pendenteNaMao(admin, cobranca, "NO_DIA");
+        job.rodar(dia, enviador);
+        assertThat(linhas(cobranca)).singleElement().satisfies(l -> {
+            assertThat(l.get("situacao")).isEqualTo("CANCELADO");
+            assertThat(l.get("motivo")).isEqualTo("TESTE_ENCERRADO");
+        });
     }
 
     // ---- configuração ----

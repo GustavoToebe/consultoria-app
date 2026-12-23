@@ -177,15 +177,15 @@ export interface SeloFinanceiro {
 }
 
 /**
- * Verde paga; âmbar em aberto e contestada; vermelho vencida (vem da API); cinza cancelada e estornada. Os tons são os da
- * exceção da cobrança (seção 4.5 do `docs/design-e-front.md`); no aluno, a em aberto a vencer é neutra (`seloDaCobrancaDoAluno`).
+ * Verde paga; âmbar a vencer e contestada; vermelho vencida (vem da API); cinza cancelada e estornada. Os tons são os da
+ * exceção da cobrança (seção 4.5 do `docs/design-e-front.md`); no aluno, a que vai vencer é neutra (`seloDaCobrancaDoAluno`).
  */
 export function seloDaCobranca(c: { situacao: SituacaoDaCobranca; vencida?: boolean }): SeloFinanceiro {
   switch (c.situacao) {
     case 'PAGA':
       return { tom: 'sucesso', rotulo: 'Paga' };
     case 'ABERTA':
-      return c.vencida ? { tom: 'perigo', rotulo: 'Vencida' } : { tom: 'atencao', rotulo: 'Em aberto' };
+      return c.vencida ? { tom: 'perigo', rotulo: 'Vencida' } : { tom: 'atencao', rotulo: 'A vencer' };
     case 'CANCELADA':
       return { tom: 'neutro', rotulo: 'Cancelada' };
     case 'ESTORNADA':
@@ -201,7 +201,7 @@ export function seloDaCobranca(c: { situacao: SituacaoDaCobranca; vencida?: bool
   }
 }
 
-/** O selo na tela do aluno (22/12): em aberto a vencer é neutro (ainda não há o que resolver); vermelho só na vencida. O treinador segue no `seloDaCobranca`. */
+/** O selo na tela do aluno (22/12): a que vai vencer é neutra (ainda não há o que resolver); vermelho só na vencida. O treinador segue no `seloDaCobranca`. */
 export function seloDaCobrancaDoAluno(c: { situacao: SituacaoDaCobranca; vencida?: boolean }): SeloFinanceiro {
   const selo = seloDaCobranca(c);
   return c.situacao === 'ABERTA' && !c.vencida ? { ...selo, tom: 'neutro' } : selo;

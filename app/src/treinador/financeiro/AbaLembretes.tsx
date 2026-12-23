@@ -10,6 +10,7 @@ import {
   type AtrasoNaTela, type FaixaDeDias,
 } from '../../dominio/lembretesDeCobranca';
 import { alternarMomento, diasLembrados, type DiasDosLembretes } from '../../dominio/telaDosLembretes';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -32,6 +33,7 @@ const TITULO = 'Lembretes por e-mail';
 const ROTULO_PRINCIPAL = 'Mandar lembretes por e-mail';
 const MOTIVO_DESLIGADOS = 'Ligue os lembretes para escolher quando mandar.';
 const MOTIVO_SEM_PERMISSAO = 'Para mudar os lembretes, peça a quem administra o financeiro.';
+const MOTIVO_SEM_PERMISSAO_DO_AVISO = 'Para mudar este aviso, peça também a permissão Regras de atenção.';
 const MOTIVO_DIAS_DO_ATRASO = 'Confira os dias de atraso.';
 
 /**
@@ -43,7 +45,8 @@ const MOTIVO_DIAS_DO_ATRASO = 'Confira os dias de atraso.';
  * 2. "Atraso": o aviso ao treinador e a pausa automática, dois cartões lado a lado (`lembretes/CartaoDoAtraso`);
  * 3. "Quem recebe e por onde".
  * Salvar pelo rodapé fixo das telas da consultoria (`RodapeDeSalvar`), só com alteração; Cancelar volta ao salvo. Tudo num
- * `PUT` (a API exige os quatro campos do atraso sempre). Ler com `FINANCEIRO_LER`, mudar com `FINANCEIRO_ALTERAR`. Nada é
+ * `PUT`; o aviso de atraso só vai quando mudou aqui, porque é a mesma regra das Regras de atenção.
+ * Ler com `FINANCEIRO_LER`, mudar com `FINANCEIRO_ALTERAR`; o aviso de atraso pede também `REGRA_ATENCAO_ALTERAR`. Nada é
  * enviado por esta tela. A mesma peça na tela Financeiro e em Configurações.
  */
 export function AbaLembretes({ podeAlterar }: { podeAlterar: boolean }) {
@@ -52,8 +55,8 @@ export function AbaLembretes({ podeAlterar }: { podeAlterar: boolean }) {
     <View style={estilos.coluna}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto /> : null}
-      {/* A chave é a versão: salvar traz outra e o formulário nasce de novo, sem resto de alteração. */}
-      {dados ? <Formulario key={dados.versao ?? 'novo'} dados={dados} podeAlterar={podeAlterar} aoMudar={definir} aoRecarregar={recarregar} /> : null}
+      {/* A chave é a versão e o aviso de atraso (a regra muda sem mexer na versão): o formulário nasce de novo, sem resto de alteração. */}
+      {dados ? <Formulario key={`${dados.versao ?? 'novo'}|${dados.atrasoAvisoLigado}|${dados.atrasoAvisoDias}`} dados={dados} podeAlterar={podeAlterar} aoMudar={definir} aoRecarregar={recarregar} /> : null}
     </View>
   );
 }
@@ -65,6 +68,7 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
   aoRecarregar: () => void;
 }) {
   const { avisar } = useAviso();
+  const podeRegra = useSessao().pode('REGRA_ATENCAO_ALTERAR');
   const { cores } = useTema();
   const remetente = useRemetenteDoEmail();
   const area = useAreaDaTela();
@@ -108,7 +112,10 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
     if (enviando || atrasoComErro) return;
     setEnviando(true);
     setErro(null);
-    salvarLembretes({ ligado, ...dias, ...doAtraso.corpo, versao: dados.versao }).then(
+    const { atrasoAvisoLigado, atrasoAvisoDias, ...pausa } = doAtraso.corpo;
+    const aviso = atrasoAvisoLigado !== dados.atrasoAvisoLigado || atrasoAvisoDias !== dados.atrasoAvisoDias
+      ? { atrasoAvisoLigado, atrasoAvisoDias } : {};
+    salvarLembretes({ ligado, ...dias, ...pausa, ...aviso, versao: dados.versao }).then(
       (novo) => {
         setEnviando(false);
         avisar('Lembretes salvos.', 'sucesso');
@@ -164,6 +171,7 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar }: {
         {erroGeral}
       </Cartao>
       <CartoesDoAtraso tela={podeAlterar ? atraso : atrasoParaTela(dados)} aoMudar={mudarAtraso} podeAlterar={podeAlterar} motivo={podeAlterar ? undefined : MOTIVO_SEM_PERMISSAO}
+        semPermissaoDoAviso={podeAlterar && !podeRegra ? MOTIVO_SEM_PERMISSAO_DO_AVISO : undefined}
         erros={{
           atrasoAvisoDias: doAtraso.erros.atrasoAvisoDias ?? doServidor.atrasoAvisoDias ?? null,
           pausaAutomaticaDias: doAtraso.erros.pausaAutomaticaDias ?? doServidor.pausaAutomaticaDias ?? null,

@@ -4,9 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import type { ResponsavelEquipe } from '../api/equipeTipos';
 import type { TagDaConsultoria } from '../api/tipos';
 import {
-  ACESSOS, ativosDaSecao, chipsDoRascunho, FASES_DE_ESTADO, FASES_DE_PRAZO, juntarFases, opcoesDeResponsavel, PLANOS_CURTOS, rascunhoLimpo,
+  ACESSOS, ativosDaSecao, chipsDoRascunho, FASES_DE_ESTADO, FASES_DE_PRAZO, juntarFases, opcoesDeResponsavel, PATENTES, PLANOS_CURTOS, rascunhoLimpo,
   REGISTROS, ROTULO_DA_PASTA, secoesAbertasAoAbrir, secoesVisiveis, semOChipDoRascunho, SITUACOES,
-  type AcessoDoFiltro, type ChaveDoFiltro, type FaseDoFiltro, type FiltrosDeAlunos, type PlanoDoFiltro, type RegistroDoFiltro,
+  type AcessoDoFiltro, type ChaveDoFiltro, type FaseDoFiltro, type FiltrosDeAlunos, type PatenteDoFiltro, type PlanoDoFiltro, type RegistroDoFiltro,
 } from '../dominio/filtrosDeAlunos';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
@@ -42,7 +42,7 @@ type Unico<T extends string> = T | typeof TODOS;
 /**
  * Seletores do painel "Filtros de alunos" (`docs/planos/filtros-de-alunos-painel.md`): no topo, o que está marcado no
  * rascunho (chips com ✕ e "Limpar tudo"); embaixo, seções recolhíveis com a contagem de filtros ligados no título: Aluno
- * (situação, responsável, tags, acesso), Acompanhamento (atualização em duas linhas, estado e prazo, e último registro),
+ * (situação, responsável, tags, acesso), Acompanhamento (atualização em duas linhas, estado e prazo, último registro e patente),
  * Plano e pasta, Financeiro. Ao abrir, a primeira seção abre e as outras só com filtro ligado (nada disso vai ao endereço).
  * Controle por tipo de escolha: segmento para uma escolha curta, chips para várias (ou o "Último registro", uma escolha de
  * rótulos longos), lista suspensa com busca para responsável e tags. Seção ou filtro sem permissão some. Cada mudança
@@ -89,6 +89,10 @@ export function SeletoresDosFiltrosDeAlunos({ visiveis, filtros, aoMudar, respon
       // Uma escolha, mas quatro rótulos longos: chips de uma escolha (o mesmo desenho), sem "Qualquer" (nada marcado = qualquer).
       <ChipsDeUmaOpcao<Unico<RegistroDoFiltro>> rotulo="Último registro" opcoes={REGISTROS} valor={filtros.registro ?? TODOS} todos={TODOS}
         aoMudar={(v) => mudar({ registro: v === TODOS ? null : v })} />
+    ),
+    patente: (
+      <ChipsDeUmaOpcao<Unico<PatenteDoFiltro>> rotulo="Patente" opcoes={PATENTES} valor={filtros.patente ?? TODOS} todos={TODOS}
+        aoMudar={(v) => mudar({ patente: v === TODOS ? null : v })} />
     ),
     plano: (
       <SegmentoDoFiltro<Unico<PlanoDoFiltro>> rotulo="Plano em uso" opcoes={[{ valor: TODOS, rotulo: 'Todos' }, ...PLANOS_CURTOS]} valor={filtros.plano ?? TODOS}

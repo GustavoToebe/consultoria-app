@@ -1,69 +1,98 @@
-import type { LucideIcon } from 'lucide-react-native';
-import { X } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import type { Href } from 'expo-router';
+import { ChevronRight, X, type LucideIcon } from 'lucide-react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { contornoDoCartao } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, misturar, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL, misturar, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { propsDeLink } from '../../ui/propsDeLink';
 import { Selo, type TipoSelo } from '../../ui/Selo';
+import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 
-const CIRCULO = 40;
-
-interface Props {
+interface Base {
   testID: string;
   titulo: string;
-  /** Uma linha só (corta com reticências). */
-  subtitulo: string;
+  /** Ao lado do selo quando cabe; senão desce para a linha de baixo, em até duas linhas. */
+  detalhe?: string;
   Icone: LucideIcon;
-  /** Cor do aviso: o ícone e o círculo (a cor a 16% sobre o cartão). */
-  cor: string;
-  /** Só no que pede ação do aluno (âmbar). Vai na linha do subtítulo, para o cabeçalho ter a mesma altura em todos. */
+  /** Cor do ícone pela situação: `atencao` (decisão do aluno), `perigo` (atrasado), `acao` (no prazo, novidade) ou `textoSuave` (do app). */
+  cor: 'atencao' | 'perigo' | 'acao' | 'textoSuave';
   selo?: { texto: string; tipo: TipoSelo };
-  acao: { rotulo: string; rotuloAcessivel?: string; aoTocar: () => void; carregando?: boolean };
   /** "×" para dispensar; ausente = o aviso não se dispensa (contrato para assinar). */
   dispensar?: { rotulo: string; aoTocar: () => void };
 }
 
+/** Um aviso do Início: ou pede uma ação (botão embaixo) ou é o cartão inteiro como link, com a seta. */
+export type Aviso =
+  | (Base & { acao: { rotulo: string; rotuloAcessivel?: string; aoTocar: () => void; carregando?: boolean }; link?: undefined })
+  | (Base & { link: { href: Href; rotuloAcessivel: string; aoTocar: () => void }; acao?: undefined });
+
+type Props = Aviso & {
+  /** Altura mínima do cabeçalho, para avisos empilhados ficarem iguais (`AvisosDoInicio`). */
+  alturaDoCabecalho?: number;
+  /** A altura natural do cabeçalho, sem o mínimo. */
+  aoMedirCabecalho?: (altura: number) => void;
+};
+
 /**
- * Cartão de aviso do topo do Início do aluno (15/12): ícone num círculo da cor do aviso, título, subtítulo de uma linha,
- * selo opcional e a ação tonal (`acao`) sempre na ponta direita. O "×", quando existe, fica antes da ação, para a ação
- * ficar no mesmo lugar nos avisos que se dispensam e nos que não. Cartão neutro (superfície e contorno de sempre).
+ * O cartão de aviso do Início do aluno ("tem algo para você fazer"), um desenho só para todos (23/12): casca do `Cartao`,
+ * ícone num círculo de 44 no alto, título, selo e detalhe e, embaixo, o botão tonal na largura do cartão. O cabeçalho
+ * cresce, então o botão fica na base quando a linha estica os cartões. Quem monta e posiciona é o `AvisosDoInicio`.
  */
-export function CartaoDeAviso({ testID, titulo, subtitulo, Icone, cor, selo, acao, dispensar }: Props) {
+export function CartaoDeAviso({ testID, titulo, detalhe, Icone, cor, selo, dispensar, acao, link, alturaDoCabecalho, aoMedirCabecalho }: Props) {
   const { cores, bordas, preferencias } = useTema();
-  return (
-    <View testID={testID} role="region" aria-label={titulo}
-      style={[estilos.cartao, { backgroundColor: cores.superficie, borderWidth: bordas.bloco, borderColor: contornoDoCartao(cores, preferencias.contraste), boxShadow: cores.sombra }]}>
-      <View testID={`${testID}-cabecalho`} style={estilos.cabecalho}>
-        <View testID={`${testID}-icone`} aria-hidden style={[estilos.circulo, { backgroundColor: misturar(cores.superficie, cor, 0.16) }]}>
-          <Icone size={20} color={cor} strokeWidth={2} />
+  const { width } = useWindowDimensions();
+  const casca = [estilos.cartao, {
+    padding: espaco(width >= LARGURA_MENU_LATERAL ? 2.5 : 2), backgroundColor: cores.superficie,
+    borderWidth: bordas.bloco, borderColor: contornoDoCartao(cores, preferencias.contraste), boxShadow: cores.sombra,
+  }];
+  const cabecalho = (
+    <View testID={`${testID}-cabecalho`} style={[estilos.cresce, { minHeight: alturaDoCabecalho }]}>
+      <View style={estilos.cabecalho} onLayout={aoMedirCabecalho ? (e) => aoMedirCabecalho(e.nativeEvent.layout.height) : undefined}>
+        <View testID={`${testID}-icone`} aria-hidden style={[estilos.circulo, { backgroundColor: misturar(cores.superficie, cores[cor], 0.16) }]}>
+          <Icone size={22} color={cores[cor]} strokeWidth={2} />
         </View>
         <View style={estilos.textos}>
           <Texto variante="bloco" nivel={2}>{titulo}</Texto>
           <View style={estilos.linha}>
-            {selo ? <Selo texto={selo.texto} tipo={selo.tipo} /> : null}
-            <Texto variante="suave" numberOfLines={1} style={estilos.subtitulo}>{subtitulo}</Texto>
+            {selo ? <Selo texto={selo.texto} tipo={selo.tipo} pilula /> : null}
+            {detalhe ? <Texto testID={`${testID}-detalhe`} variante="suave" numberOfLines={2} style={estilos.detalhe}>{detalhe}</Texto> : null}
           </View>
         </View>
+        {dispensar ? <View style={estilos.dispensar}><IconeBotao Icone={X} rotulo={dispensar.rotulo} aoTocar={dispensar.aoTocar} /></View> : null}
+        {link ? <View style={estilos.seta}><ChevronRight size={20} color={cores.textoSuave} /></View> : null}
       </View>
-      <View style={estilos.acoes}>
-        {dispensar ? <IconeBotao Icone={X} rotulo={dispensar.rotulo} aoTocar={dispensar.aoTocar} /> : null}
-        <Botao testID={`${testID}-acao`} rotulo={acao.rotulo} rotuloAcessivel={acao.rotuloAcessivel} tipo="acao" carregando={acao.carregando} aoTocar={acao.aoTocar} />
-      </View>
+    </View>
+  );
+  if (link) {
+    return (
+      <Pressable testID={testID} accessibilityRole="link" accessibilityLabel={link.rotuloAcessivel} {...propsDeLink(link.href, link.aoTocar)}
+        style={(estado) => [casca, sobre(estado) && { borderColor: cores.bordaCampo }]}>
+        {cabecalho}
+      </Pressable>
+    );
+  }
+  return (
+    <View testID={testID} role="region" aria-label={titulo} style={casca}>
+      {cabecalho}
+      <Botao testID={`${testID}-acao`} rotulo={acao.rotulo} rotuloAcessivel={acao.rotuloAcessivel} tipo="acao" cheio carregando={acao.carregando} aoTocar={acao.aoTocar} />
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  cartao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5), borderRadius: RAIO, paddingVertical: espaco(1.5), paddingHorizontal: espaco(2) },
-  cabecalho: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5), flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 },
-  circulo: { width: CIRCULO, height: CIRCULO, borderRadius: CIRCULO / 2, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  textos: { flex: 1, minWidth: 0, gap: 2 },
-  // Ícone preso ao topo: com o título em duas linhas ele não desce. Mesma altura da linha com e sem o selo (o selo tem 22).
-  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: 22 },
-  subtitulo: { flexShrink: 1, minWidth: 0 },
-  acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), marginLeft: 'auto' },
+  cartao: { flexGrow: 1, gap: espaco(1.5), borderRadius: RAIO },
+  cresce: { flexGrow: 1 },
+  cabecalho: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
+  circulo: { width: ALVO_TOQUE, height: ALVO_TOQUE, borderRadius: ALVO_TOQUE / 2, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  textos: { flex: 1, minWidth: 0, gap: espaco(0.5) },
+  // 22 = a altura do selo: a linha tem a mesma altura com e sem ele.
+  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5), minHeight: 22 },
+  detalhe: { flexShrink: 1, maxWidth: '100%' },
+  // O "×" (alvo de 44) avança no recuo do cartão: o desenho fica na linha do título.
+  dispensar: { marginTop: -espaco(1), marginRight: -espaco(1) },
+  seta: { alignSelf: 'center' },
 });

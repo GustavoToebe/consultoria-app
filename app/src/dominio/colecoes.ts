@@ -47,33 +47,55 @@ export function modelosPorColecao(modelos: readonly Receita[]): ReadonlyMap<stri
   return contagem;
 }
 
-/** Contagem na linha da coleção, em "Organizar coleções": "Nenhum modelo", "1 modelo", "12 modelos". */
-export function contagemDaColecao(quantidade: number): string {
-  return quantidade === 0 ? 'Nenhum modelo' : plural(quantidade, 'modelo', 'modelos');
+/**
+ * As coleções que uma área do Planejamento mostra: as que têm modelo de algum tipo dela, as que ainda não têm nenhum modelo
+ * (aparecem em todas) e a `manter` (a coleção atual do modelo). A coleção continua uma só: com treino e dieta, aparece nas
+ * duas. Sem os modelos (não carregaram), nenhuma some.
+ */
+export function colecoesDaArea(
+  colecoes: readonly PastaModelo[], modelos: readonly Receita[] | undefined, tipos: readonly TipoReceita[], manter?: string | null,
+): PastaModelo[] {
+  if (!modelos) return [...colecoes];
+  const total = modelosPorColecao(modelos);
+  const daArea = modelosPorColecao(modelos.filter((m) => tipos.includes(m.tipo)));
+  return colecoes.filter((c) => daArea.has(c.id) || !total.has(c.id) || c.id === manter);
+}
+
+/** Contagem na linha da coleção: "Nenhum modelo", "12 modelos", "3 modelos, 2 de outras áreas". */
+export function contagemDaColecao(quantidade: number, deOutras = 0): string {
+  if (quantidade === 0) return 'Nenhum modelo';
+  const total = plural(quantidade, 'modelo', 'modelos');
+  return deOutras ? `${total}, ${deOutras} de ${deOutras === 1 ? 'outra área' : 'outras áreas'}` : total;
 }
 
 /**
  * O que a exclusão faz com os modelos (`PastaModeloService.excluir`: tira a coleção de cada um e apaga só a coleção).
- * `undefined` = os modelos não carregaram: a frase não arrisca número.
+ * `undefined` = os modelos não carregaram: a frase não arrisca número. `deOutras` = os que são de outras áreas do
+ * Planejamento, que a lista aberta não mostra.
  */
-export function mensagemDeExcluirColecao(quantidade: number | undefined): string {
+export function mensagemDeExcluirColecao(quantidade: number | undefined, deOutras = 0): string {
   if (quantidade === undefined) return `Os modelos dela continuam no Planejamento, em ${SEM_COLECAO}.`;
   if (quantidade === 0) return 'Nenhum modelo será afetado.';
   if (quantidade === 1) return `O modelo continua no Planejamento, em ${SEM_COLECAO}.`;
-  return `Os ${quantidade} modelos continuam no Planejamento, em ${SEM_COLECAO}.`;
+  const frase = `Os ${quantidade} modelos continuam no Planejamento, em ${SEM_COLECAO}.`;
+  return deOutras ? `${frase} ${deOutras === 1 ? '1 é de outra área' : `${deOutras} são de outras áreas`}.` : frase;
 }
 
 export const ERRO_NOME_VAZIO = 'Informe o nome da coleção.';
 export const ERRO_NOME_REPETIDO = 'Já existe uma coleção com esse nome. Escolha outro.';
+export const ERRO_NOME_EM_OUTRA_AREA = 'Já existe em outra área. Para usá-la aqui, escolha essa coleção ao salvar um modelo.';
 
 /**
  * Nome vazio ou repetido (sem acento, caixa nem espaços sobrando) entre as coleções; `idIgnorado` é a que está sendo
- * renomeada. A regra é só do app: a API (`pasta_modelo`) aceita nome repetido.
+ * renomeada. A regra é só do app: a API (`pasta_modelo`) aceita nome repetido. `colecoes` são todas; `visiveis`, as da área
+ * aberta: a repetida que não está à vista ganha a frase que diz onde ela está.
  */
-export function erroDoNomeDaColecao(nome: string, colecoes: readonly PastaModelo[], idIgnorado?: string): string | null {
+export function erroDoNomeDaColecao(nome: string, colecoes: readonly PastaModelo[], idIgnorado?: string, visiveis = colecoes): string | null {
   const termo = semAcentoMinusculo(nome);
   if (!termo) return ERRO_NOME_VAZIO;
-  return colecoes.some((c) => c.id !== idIgnorado && semAcentoMinusculo(c.nome) === termo) ? ERRO_NOME_REPETIDO : null;
+  const repetidas = colecoes.filter((c) => c.id !== idIgnorado && semAcentoMinusculo(c.nome) === termo);
+  if (repetidas.length === 0) return null;
+  return repetidas.some((r) => visiveis.some((c) => c.id === r.id)) ? ERRO_NOME_REPETIDO : ERRO_NOME_EM_OUTRA_AREA;
 }
 
 /**

@@ -282,7 +282,7 @@ export function CartaoFaturas({ conta, aoAtualizar }: { conta: MinhaConta | null
       acoes={!free && conta ? (
         <View style={estilos.selos}>
           {resumo.vencidas > 0 ? <Selo texto={`${resumo.vencidas} ${resumo.vencidas === 1 ? 'vencida' : 'vencidas'}`} tipo="perigo" /> : null}
-          <Selo texto={`${resumo.emAberto} em aberto`} tipo={resumo.emAberto > 0 ? 'atencao' : 'neutro'} />
+          <Selo texto={`${resumo.emAberto} a vencer`} tipo={resumo.emAberto > 0 ? 'atencao' : 'neutro'} />
         </View>
       ) : null}>
       {resumoSplit ? <BlocoDoSplit resumo={resumoSplit} /> : null}

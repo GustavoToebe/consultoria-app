@@ -13,7 +13,6 @@ import {
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
-import { Botao } from '../../ui/Botao';
 import { ChipsDeUmaOpcao } from '../../ui/ChipsDeFiltro';
 import { MensagemErro } from '../../ui/Estados';
 import { IniciaisDePerfil } from '../../ui/FotoDePerfil';
@@ -25,13 +24,14 @@ import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useCoresDasFaixas } from '../semRegistro/coresDasFaixas';
+import { RodapeVerTodos } from './RodapeVerTodos';
 
 export const ICONES_DA_AJUDA = [CalendarClock, Smartphone, BellRing] as const;
 
 /**
  * Corpo do bloco "Sem registro" do Início (14/12; o número grande e a regra vêm no cartão do bloco): o ⓘ com a regra, as faixas
  * em chips que filtram a lista, as linhas (mais dias primeiro, como a API manda; "há N dias" na cor da faixa), o WhatsApp com o
- * texto do "Aviso para quem sumiu" e o "Ver todos (N)", que abre a tela própria. Sem ninguém, o vazio positivo. Os dados são os
+ * texto do "Aviso para quem sumiu" e o rodapé "Ver todos sem registro (N)", que abre a tela própria. Sem ninguém, o vazio positivo. Os dados são os
  * de `GET /painel/sem-registro` (a mesma regra do número).
  */
 export function CartaoSemRegistro({ fonte, tamanho, dias, hoje, linhas = 0, aoVerTodos, aoTentarDeNovo }: {
@@ -88,8 +88,7 @@ export function CartaoSemRegistro({ fonte, tamanho, dias, hoje, linhas = 0, aoVe
         </View>
       )}
       {t.total > Math.min(limite, visiveis.length) ? (
-        <Botao tipo="fantasma" rotulo={`Ver todos (${t.total})`} rotuloAcessivel={`Ver todos os ${t.total} alunos sem registro`}
-          aoTocar={aoVerTodos} style={estilos.verTodos} />
+        <RodapeVerTodos rotulo={`Ver todos sem registro (${t.total})`} aoTocar={aoVerTodos} />
       ) : null}
     </View>
   );
@@ -126,7 +125,7 @@ export function LinhaSemRegistro({ linha, primeira, link }: { linha: LinhaDoSemR
 }
 
 const estilos = StyleSheet.create({
-  corpo: { gap: espaco(1) },
+  corpo: { flexGrow: 1, gap: espaco(1) },
   topo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   vazio: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(0.5) },
   flex: { flex: 1, minWidth: 0 },
@@ -135,6 +134,4 @@ const estilos = StyleSheet.create({
   linha: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: espaco(1.25), minHeight: ALVO_TOQUE, paddingVertical: espaco(1), paddingHorizontal: espaco(0.5), borderRadius: 8 },
   textos: { flex: 1, minWidth: 0, gap: 2 },
   linhaDoNome: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  // O texto do botão fantasma alinhado às iniciais, como o "Ver todas" das Notas para ver.
-  verTodos: { alignSelf: 'flex-start', marginLeft: espaco(0.5) - espaco(2) },
 });

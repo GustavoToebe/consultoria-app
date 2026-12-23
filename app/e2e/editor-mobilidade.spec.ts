@@ -69,12 +69,12 @@ const MODELO: Receita = {
   ordem: 0, pastaId: null, versao: 1,
 };
 
-async function abrir(page: Page, largura: number, { escuro = false, conteudo = MOBILIDADE, publicado = false, extra = {} }:
-  { escuro?: boolean; conteudo?: ConteudoMobilidadeApi; publicado?: boolean; extra?: RespostasApi } = {}) {
+async function abrir(page: Page, largura: number, { escuro = false, conteudo = MOBILIDADE, publicado = false, extra = {}, permissoes = [] }:
+  { escuro?: boolean; conteudo?: ConteudoMobilidadeApi; publicado?: boolean; extra?: RespostasApi; permissoes?: string[] } = {}) {
   await page.setViewportSize({ width: largura, height: 1000 });
   await gravarPreferencias(page, escuro ? 'ESCURO' : null);
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR'] })),
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'TREINO_PUBLICAR', ...permissoes] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
@@ -592,6 +592,40 @@ for (const [largura, altura] of [[390, 844], [1280, 720]] as const) {
     await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)4 seç/ })).toBeVisible();
     await expect(aba(page, 'Seção 4')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('textbox', { name: 'Título da seção 4' })).toBeInViewport();
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+/** A rota de salvar o plano como modelo não leva a coleção (D10): ela entra em seguida, e a falha só dela não perde o modelo. */
+for (const falha of [false, true]) {
+  test(`mobilidade: salvar como modelo com coleção (${falha ? 'a coleção falha' : 'as duas chamadas'})`, async ({ page }) => {
+    const colecao = { id: 'c0000000-0000-4000-8000-00000000c001', nome: 'Aquecimentos', versao: 1 };
+    const colecoesGravadas: unknown[] = [];
+    const { naoTratadas, errosDaPagina } = await abrir(page, 390, {
+      permissoes: ['MODELO_LER', 'MODELO_ALTERAR'],
+      extra: {
+        'GET /pastas-modelos': { corpo: [colecao] },
+        'GET /receitas': { corpo: [] },
+        [`POST /planos-mobilidade/${MOB_ID}/salvar-como-receita`]: { corpo: { ...MODELO, nome: 'Rotina da manhã', pastaId: null } },
+        [`PUT /receitas/${MODELO.id}`]: (p, route) => {
+          colecoesGravadas.push((p.corpo as { pastaId: string | null }).pastaId);
+          return falha ? json(route, { status: 503, message: 'Fora do ar.', codigo: null, fieldErrors: [] }, 503) : json(route, { ...MODELO, pastaId: colecao.id });
+        },
+      },
+    });
+    await page.getByRole('button', { name: 'Modelos' }).click();
+    await page.getByRole('dialog', { name: 'Modelos' }).getByRole('button', { name: 'Salvar como modelo de mobilidade' }).click();
+    const folha = page.getByRole('dialog', { name: 'Salvar como modelo de mobilidade' });
+    await folha.getByRole('textbox', { name: 'Nome do modelo' }).fill('Rotina da manhã');
+    await folha.getByRole('button', { name: 'Coleção: Sem coleção. Escolher.', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Coleção do modelo' }).getByRole('option', { name: colecao.nome, exact: true }).click();
+    await folha.getByRole('button', { name: 'Salvar modelo' }).click();
+    await expect(page.getByText(falha
+      ? 'Modelo de mobilidade salvo no Planejamento, mas sem a coleção. Escolha-a lá, em “Renomear ou mudar de coleção”.'
+      : 'Modelo de mobilidade salvo no Planejamento.', { exact: true })).toBeVisible();
+    await expect(folha).toHaveCount(0);
+    expect(colecoesGravadas).toEqual([colecao.id]);
+    expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 }

@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Defs, G, Line, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import type { Festa } from '../abertura/festas';
 import { desenhoDoFundoDaEntrada } from '../dominio/fundoDaEntrada';
 import { useTema } from '../tema/TemaProvider';
+import { EnfeitesDaFesta, useFestaDeHoje } from './EnfeitesDaFesta';
 import { useFundoDaArea } from './fundoDaArea';
 import { VERMELHO_MARCA } from './MarcaDoProduto';
+import { useMovimentoReduzido } from './useMovimentoReduzido';
 
 const MEIO_DO_MARCADOR = 5;
 
@@ -80,12 +83,24 @@ export function DesenhoDoFundoDaEntrada({ largura, altura, corDeDestaque }: {
   );
 }
 
+/** Os enfeites da festa por cima da grade; a almofada do formulário apaga a neve e o confete atrás dele. */
+function FestaNaEntrada({ festa, largura, altura }: { festa: Festa; largura: number; altura: number }) {
+  const { modo } = useTema();
+  const fundo = useFundoDaArea();
+  const reduzido = useMovimentoReduzido();
+  const d = desenhoDoFundoDaEntrada(largura, altura, modo);
+  if (!d) return null;
+  return <EnfeitesDaFesta festa={festa} modo={modo} largura={d.largura} altura={d.altura} animar={!reduzido} miolo={{ ...d.almofada, cor: fundo }} />;
+}
+
 /**
  * Papel de parede das telas de entrada (Entrar, convites, esqueci/redefinir senha), na tela toda, atrás do formulário.
- * Mede a própria área e redesenha quando a janela muda. Parado (sem animação).
+ * Mede a própria área e redesenha quando a janela muda. Parado (sem animação), menos no Natal e no Ano Novo, quando ganha os
+ * enfeites da tela de carregamento (`EnfeitesDaFesta`), parados com o movimento reduzido.
  */
 export function FundoDaEntrada({ corDeDestaque }: { corDeDestaque?: string | null }) {
   const [medida, setMedida] = useState({ largura: 0, altura: 0 });
+  const festa = useFestaDeHoje();
   const aoMedir = (e: LayoutChangeEvent) => {
     const largura = Math.floor(e.nativeEvent.layout.width);
     const altura = Math.floor(e.nativeEvent.layout.height);
@@ -97,6 +112,7 @@ export function FundoDaEntrada({ corDeDestaque }: { corDeDestaque?: string | nul
       {medida.largura > 0 && medida.altura > 0
         ? <DesenhoDoFundoDaEntrada largura={medida.largura} altura={medida.altura} corDeDestaque={corDeDestaque} />
         : null}
+      {festa && medida.largura > 0 && medida.altura > 0 ? <FestaNaEntrada festa={festa} {...medida} /> : null}
     </View>
   );
 }

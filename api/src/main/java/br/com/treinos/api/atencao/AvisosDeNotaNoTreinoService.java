@@ -11,13 +11,13 @@ import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.PlanoTreinoVersao;
 import br.com.treinos.api.treino.PlanoTreinoVersaoRepository;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -25,10 +25,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
- * Os avisos de nota no treino para o treinador (D7): dos últimos {@value #DIAS} dias, de alunos ativos, até {@value #LIMITE}, do
- * mais novo ao mais antigo: o aluno, o exercício, a sessão, as datas e, só com {@code ALUNO_SENSIVEL_LER}, um trecho curto da nota
+ * Os avisos de nota no treino para o treinador (D7): dos últimos {@value #DIAS} dias, de alunos ativos, até {@value #LIMITE}, os
+ * não vistos com dor primeiro, depois os outros não vistos e por fim os vistos, cada grupo do mais novo ao mais antigo: o aluno, o exercício, a sessão, as datas e, só com {@code ALUNO_SENSIVEL_LER}, um trecho curto da nota
  * (D7, 07/12). O nome do exercício sai da versão do plano em que a nota foi escrita (o da alternativa, se o aluno trocou), como no
  * resto das notas.
  */
@@ -111,13 +112,20 @@ public class AvisosDeNotaNoTreinoService {
     public Avisos listar(UUID responsavelId) {
         Instant desde = Instant.now().minus(DIAS, ChronoUnit.DAYS);
         boolean comTexto = AcessoAtual.pode("ALUNO_SENSIVEL_LER");
-        List<AvisoNotaNoTreinoRepository.Linha> linhas = avisos.recentes(desde, responsavelId, comTexto, PageRequest.of(0, LIMITE));
+        // shortcut: lê a janela inteira (com o texto) e classifica aqui; se o volume pesar, gravar "dor" na nota e ordenar no banco.
+        List<AvisoNotaNoTreinoRepository.Linha> daJanela = avisos.daJanela(desde, responsavelId, comTexto);
+        Set<UUID> comDor = daJanela.stream().filter(l -> DorNaNota.menciona(l.texto()))
+                .map(AvisoNotaNoTreinoRepository.Linha::id).collect(Collectors.toSet());
+        int totalParaVer = (int) daJanela.stream().filter(l -> l.vistoEm() == null).count();
+        // Ordem estável: a consulta já vem do mais novo ao mais antigo; antes do corte, não visto com dor, não visto, visto.
+        List<AvisoNotaNoTreinoRepository.Linha> linhas = daJanela.stream()
+                .sorted(Comparator.comparingInt(l -> l.vistoEm() != null ? 2 : comDor.contains(l.id()) ? 0 : 1)).limit(LIMITE).toList();
         Map<UUID, Map<UUID, ConteudoTreino.ExercicioPlano>> porVersao = exerciciosDasVersoes(
                 new HashSet<>(linhas.stream().map(AvisoNotaNoTreinoRepository.Linha::planoVersaoId).toList()));
         return new Avisos(linhas.stream().map(l -> new Aviso(l.id(), l.alunoId(), l.alunoNome(),
                 nomeDoExercicio(porVersao.get(l.planoVersaoId()), l.exercicioUid(), l.exercicioId()), l.exercicioUid(), l.sessaoUid(),
                 l.data(), l.criadoEm(), l.vistoEm(), l.vistoPorNome(), comTexto ? trecho(l.texto()) : null,
-                comTexto ? DorNaNota.menciona(l.texto()) : null)).toList());
+                comTexto ? comDor.contains(l.id()) : null)).toList(), totalParaVer);
     }
 
     /** Uma linha só, até {@value #TRECHO} caracteres, cortada no último espaço (ou no limite, sem partir emoji), com "…" se cortou. */

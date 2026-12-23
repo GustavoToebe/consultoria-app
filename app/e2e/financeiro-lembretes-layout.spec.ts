@@ -186,8 +186,9 @@ test('momentos: cada interruptor liga e desliga o envio, a prévia acompanha os 
   await expect(page.getByText('Lembretes salvos.')).toBeVisible();
   const put = pedidos.find((p) => p.metodo === 'PUT');
   expect(put?.corpo).toMatchObject({ ligado: true, diasAntes: 5, noDia: true, diasDepois: 10, versao: 0 });
-  // A API exige os quatro campos do atraso em todo PUT: vão os salvos (padrão).
-  expect(put?.corpo).toMatchObject({ atrasoAvisoLigado: false, atrasoAvisoDias: 3, pausaAutomaticaLigada: false, pausaAutomaticaDias: 10 });
+  // A pausa vai com o salvo (padrão); o aviso de atraso, sem mudança, não vai (é a regra das Regras de atenção).
+  expect(put?.corpo).toMatchObject({ pausaAutomaticaLigada: false, pausaAutomaticaDias: 10 });
+  expect(put?.corpo).not.toHaveProperty('atrasoAvisoLigado');
   await expect(rodape(page)).toHaveCount(0);
 
   // Recarregar mostra o que foi gravado.
@@ -305,7 +306,7 @@ test('ligar pela tela: o interruptor parte do desligado, escolher os dias e Salv
   const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/financeiro/lembretes');
   expect(put?.corpo).toEqual({
     ligado: true, diasAntes: 5, noDia: true, diasDepois: 10, versao: null,
-    atrasoAvisoLigado: false, atrasoAvisoDias: 3, pausaAutomaticaLigada: false, pausaAutomaticaDias: 10,
+    pausaAutomaticaLigada: false, pausaAutomaticaDias: 10,
   });
   await expect(rodape(page)).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);

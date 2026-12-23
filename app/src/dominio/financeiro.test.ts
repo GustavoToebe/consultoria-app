@@ -120,10 +120,10 @@ describe('selos', () => {
     expect(seloDaCobranca({ situacao: 'PAGA', vencida: false })).toEqual({ tom: 'sucesso', rotulo: 'Paga' });
   });
   it('em aberto é âmbar e vencida (da API) é vermelha', () => {
-    expect(seloDaCobranca({ situacao: 'ABERTA', vencida: false })).toEqual({ tom: 'atencao', rotulo: 'Em aberto' });
+    expect(seloDaCobranca({ situacao: 'ABERTA', vencida: false })).toEqual({ tom: 'atencao', rotulo: 'A vencer' });
     expect(seloDaCobranca({ situacao: 'ABERTA', vencida: true })).toEqual({ tom: 'perigo', rotulo: 'Vencida' });
     // No aluno (22/12), a vencer é neutra; vencida e paga não mudam.
-    expect(seloDaCobrancaDoAluno({ situacao: 'ABERTA', vencida: false })).toEqual({ tom: 'neutro', rotulo: 'Em aberto' });
+    expect(seloDaCobrancaDoAluno({ situacao: 'ABERTA', vencida: false })).toEqual({ tom: 'neutro', rotulo: 'A vencer' });
     expect(seloDaCobrancaDoAluno({ situacao: 'ABERTA', vencida: true })).toEqual({ tom: 'perigo', rotulo: 'Vencida' });
     expect(seloDaCobrancaDoAluno({ situacao: 'PAGA', vencida: false })).toEqual({ tom: 'sucesso', rotulo: 'Paga' });
   });
@@ -1034,7 +1034,7 @@ describe('cobrança avulsa: rótulo, selo e linha da lista', () => {
     expect(seloDaCobrancaNaTabela({ ...aberta, diasDeAtraso: 197 }).rotulo).toBe('Vencida há 197 dias');
     expect(seloDaCobrancaNaTabela({ ...aberta, diasDeAtraso: 0 }).rotulo).toBe('Vencida');
     expect(seloDaCobrancaNaTabela({ ...aberta, diasDeAtraso: null }).rotulo).toBe('Vencida');
-    expect(seloDaCobrancaNaTabela({ situacao: 'ABERTA', vencida: false, diasDeAtraso: null })).toEqual({ tom: 'atencao', rotulo: 'Em aberto' });
+    expect(seloDaCobrancaNaTabela({ situacao: 'ABERTA', vencida: false, diasDeAtraso: null })).toEqual({ tom: 'atencao', rotulo: 'A vencer' });
     expect(seloDaCobrancaNaTabela({ situacao: 'PAGA', vencida: false, diasDeAtraso: 9 }).rotulo).toBe('Paga');
   });
   it('a competência da tabela: só MM/AAAA; avulsa e parcela de acordo, "—" (nunca a descrição)', () => {

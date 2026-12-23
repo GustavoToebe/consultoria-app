@@ -31,6 +31,7 @@ import {
 } from './metodologia';
 import type { UnidadeDeCarga } from './unidadeDeCarga';
 import { novoUid } from './uid';
+import { limparAquecimento, limparAquecimentoDasSessoes } from './camposDoAquecimento';
 
 /**
  * Operações do editor de treino. Todas puras (devolvem cópia), para o "Desfazer" e os testes. Nenhuma inventa carga
@@ -227,7 +228,7 @@ export function novaSerie(
     carga,
     esforco,
     descansoSegundos: null,
-    tecnica: tecnica ? tecnicaVazia(tecnica, padraoDaTecnica(metodologia, tecnica)) : null,
+    tecnica: tecnica && daMetodologia?.papel !== 'AQUECIMENTO' ? tecnicaVazia(tecnica, padraoDaTecnica(metodologia, tecnica)) : null,
     cardio: null,
     alvoExtra: null,
   };
@@ -404,6 +405,8 @@ export function alterarGrupo(
   const virouPercentual = novas[0].carga?.modo === 'PERCENTUAL_WS' && (modoAntes !== 'PERCENTUAL_WS' || trocouTipo);
   const regra = virouPercentual && mudanca.carga === undefined ? regraDoGrupo(config, novas[0], novas.length) : null;
   if (regra) novas = comPercentuais(novas, regra);
+  // Virou aquecimento: o descanso e a técnica que vieram do tipo de antes saem (o esforço já é o do tipo).
+  if (trocouTipo) novas = limparAquecimento(novas, config);
   return trocarGrupo(series, grupo, novas);
 }
 
@@ -611,7 +614,8 @@ export function comUidsNovos(conteudo: ConteudoTreino): ConteudoTreino {
  */
 export function aplicarReceitaDePlano(atual: ConteudoTreino, receita: unknown): ConteudoTreino {
   const daReceita = comUidsNovos(normalizarTreino(receita));
-  const sessoes = daReceita.semanas?.length ? daReceita.semanas[0].sessoes : daReceita.sessoes;
+  const config = (daReceita.metodologia ?? atual.metodologia)?.configuracao ?? CONFIGURACAO_PADRAO;
+  const sessoes = limparAquecimentoDasSessoes(daReceita.semanas?.length ? daReceita.semanas[0].sessoes : daReceita.sessoes, config);
   return { ...atual, sessoes, ...(daReceita.metodologia ? { metodologia: daReceita.metodologia } : {}) };
 }
 

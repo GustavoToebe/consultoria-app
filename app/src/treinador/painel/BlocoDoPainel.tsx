@@ -43,7 +43,7 @@ export function BlocoDoPainel({ bloco, aoAtualizar, aoAlternarFiltro, aoAbrirFol
     </>
   );
   return (
-    <Cartao cabecalho={<FaixaDoPainel titulo={bloco.titulo} descricao={descricao} acoes={acoes} />} style={[estilos.bloco, style]}>
+    <Cartao cabecalho={<FaixaDoPainel titulo={bloco.titulo} descricao={descricao} acoes={acoes} />} preencher style={[estilos.bloco, style]}>
       <CorpoDoBloco bloco={bloco} aoAtualizar={aoAtualizar} aoAbrirFolha={aoAbrirFolha}>{children}</CorpoDoBloco>
     </Cartao>
   );
@@ -96,8 +96,8 @@ export function CorpoDoBloco({ bloco, aoAtualizar, aoAbrirFolha, children }: {
 
 const estilos = StyleSheet.create({
   bloco: { minWidth: 0, borderRadius: 16 },
-  // O mesmo vão do corpo do `Cartao`.
-  corpo: { gap: espaco(2) },
+  // O mesmo vão do corpo do `Cartao`; cresce com o cartão esticado pela linha, para o `RodapeVerTodos` ficar na base.
+  corpo: { flexGrow: 1, gap: espaco(2) },
   cartoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   esqueleto: { height: 140, borderRadius: RAIO },
 });

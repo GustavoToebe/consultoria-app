@@ -84,8 +84,12 @@ public class ReceitaService {
 
     @Transactional
     public ReceitaResponse criar(ReceitaRequest r) {
+        return criar(r, true);
+    }
+
+    private ReceitaResponse criar(ReceitaRequest r, boolean conteudoNovo) {
         exigirPlano(r.tipo());
-        String conteudo = conteudoValidado(r.tipo(), r.conteudo());
+        String conteudo = conteudoValidado(r.tipo(), r.conteudo(), conteudoNovo);
         Receita receita = new Receita(Receita.Origem.CONSULTORIA, r.tipo(), r.nome().trim(), Buscas.opcional(r.descricao()), conteudo,
                 receitas.maiorOrdem(r.tipo()) + 1);
         receita.definirPasta(exigirPasta(r.pastaId()));
@@ -100,7 +104,8 @@ public class ReceitaService {
         if (receita.getTipo() != r.tipo()) {
             throw new BadRequestException("O tipo da receita não pode mudar.");
         }
-        receita.alterar(r.nome().trim(), Buscas.opcional(r.descricao()), conteudoValidado(r.tipo(), r.conteudo()));
+        boolean conteudoNovo = !json.readTree(receita.getConteudo()).equals(r.conteudo());
+        receita.alterar(r.nome().trim(), Buscas.opcional(r.descricao()), conteudoValidado(r.tipo(), r.conteudo(), conteudoNovo));
         receita.definirPasta(exigirPasta(r.pastaId()));
         return resposta(receitas.saveAndFlush(receita));
     }
@@ -162,7 +167,21 @@ public class ReceitaService {
         Receita receita = buscar(id);
         if (receita.getTipo() != Receita.Tipo.PLANO_TREINO && receita.getTipo() != Receita.Tipo.SESSAO_TREINO)
             throw new BadRequestException("Escolha um modelo de semana ou treino.");
-        return json.readValue(receita.getConteudo(), ConteudoTreino.class).comUidsNovos();
+        return paraCopiar(json.readValue(receita.getConteudo(), ConteudoTreino.class));
+    }
+
+    /**
+     * Cópia de um treino (modelo aplicado, plano copiado ou replicado): uids novos e aquecimento sem descanso, técnica nem
+     * esforço, para o que foi gravado antes dessa regra não nascer sem poder publicar.
+     */
+    @Transactional(readOnly = true)
+    public ConteudoTreino paraCopiar(ConteudoTreino conteudo) {
+        return conteudo.comUidsNovos().semCamposDoAquecimento(conteudo.metodologia() == null ? configuracaoPadrao() : null);
+    }
+
+    /** As regras da consultoria para o conteúdo que não traz metodologia: a primeira dela ou, sem nenhuma, a de fábrica. */
+    private ConfiguracaoConsultoria configuracaoPadrao() {
+        return metodologiaPadrao().map(ConteudoTreino.Metodologia::configuracao).orElseGet(ConfiguracaoConsultoria::padrao);
     }
 
     @Transactional(readOnly = true)
@@ -187,7 +206,11 @@ public class ReceitaService {
         return criar(new ReceitaRequest(tipo, nome, descricao, json.valueToTree(conteudo)));
     }
 
-    private String conteudoValidado(Receita.Tipo tipo, JsonNode conteudo) {
+    /**
+     * @param conteudoNovo {@code false} ao renomear, trocar de coleção ou duplicar (o conteúdo já estava gravado): modelo de
+     *                     séries de antes da regra do aquecimento continua podendo ser organizado
+     */
+    private String conteudoValidado(Receita.Tipo tipo, JsonNode conteudo, boolean conteudoNovo) {
         Class<?> classe = switch (tipo) {
             case SERIES -> ReceitaSeries.class;
             case PLANO_TREINO -> ConteudoTreino.class;
@@ -214,6 +237,7 @@ public class ReceitaService {
         if (valor instanceof ConfiguracaoConsultoria c) ConfiguracaoConsultoria.validarComoMetodologia(c);
         if (valor instanceof ReceitaSeries s) {
             validarSeries(s);
+            if (conteudoNovo) exigirAquecimentoCerto(s);
         }
         if (valor instanceof ConteudoTreino t) {
             validarMetodologia(t);
@@ -267,6 +291,14 @@ public class ReceitaService {
         }
     }
 
+    /** O modelo de séries não leva metodologia: o papel do tipo é o da metodologia da consultoria. */
+    private void exigirAquecimentoCerto(ReceitaSeries s) {
+        ConfiguracaoConsultoria config = configuracaoPadrao();
+        s.series().stream().flatMap(x -> x.problemasDoAquecimento(config).values().stream()).findFirst().ifPresent(m -> {
+            throw new BadRequestException("Série do modelo inválida: " + m);
+        });
+    }
+
     public static void validarMetodologia(ConteudoTreino t) {
         if (t.metodologia() != null) ConfiguracaoConsultoria.validar(t.metodologia().configuracao());
     }
@@ -288,7 +320,7 @@ public class ReceitaService {
     public ReceitaResponse duplicar(UUID id) {
         Receita r = buscar(id);
         String nome = r.getNome().substring(0, Math.min(110, r.getNome().length())) + " (cópia)";
-        return criar(new ReceitaRequest(r.getTipo(), nome, r.getDescricao(), json.readTree(r.getConteudo()), r.getPastaId(), null));
+        return criar(new ReceitaRequest(r.getTipo(), nome, r.getDescricao(), json.readTree(r.getConteudo()), r.getPastaId(), null), false);
     }
 
     private UUID exigirPasta(UUID id) {
