@@ -1,5 +1,6 @@
 package br.com.treinos.api.dominioemail;
 
+import br.com.treinos.api.conta.IndisponivelNoTeste;
 import br.com.treinos.api.dominioemail.DominioDeEmailService.DominioRequest;
 import br.com.treinos.api.dominioemail.DominioDeEmailService.DominioResponse;
 import jakarta.validation.Valid;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Domínio de e-mail da própria consultoria: nenhuma rota recebe id de consultoria nem do domínio. */
 @RestController
 @ExigeDominioDeEmail
+@IndisponivelNoTeste
 @RequestMapping("/consultoria/dominio-de-email")
 public class DominioDeEmailController {
 

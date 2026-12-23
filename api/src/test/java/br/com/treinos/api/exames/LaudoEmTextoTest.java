@@ -52,6 +52,43 @@ class LaudoEmTextoTest {
     }
 
     @Test
+    void identificacaoSemDoisPontosOuComOValorNaLinhaSeguinteNaoSai() {
+        String laudo = """
+                Data Nasc. 01/02/1990
+                Dt. Nasc. 02/02/1990
+                Nascimento 03/02/1990
+                Solicitado por: Ciclano Exemplo
+                Paciente
+                Beltrana Ficticia
+                Médico solicitante:
+
+                Sicrano Inventado
+                Data de nascimento
+                04/02/1990
+                Nome do paciente:
+                Data da coleta: 10/03/2026
+                Convênio:
+                Glicose 92 mg/dL
+                """;
+
+        String enviado = LaudoEmTexto.semIdentificacao(laudo, "Aluno Qualquer", CONHECIDOS);
+
+        assertThat(enviado.strip()).isEqualTo("Data da coleta: 10/03/2026\nGlicose 92 mg/dL");
+    }
+
+    @Test
+    void textoComNumeroNaoReconhecidoContaComoSobra() {
+        for (String linha : new String[] {"Glicose 92", "Exame inventado ........ 4,5", "Relação inventada 30 *",
+                "25 OH Vitamina D 32", "Contagem inventada 12 por campo"}) {
+            assertThat(LaudoEmTexto.ler(linha, CONHECIDOS).sobrou()).as(linha).isTrue();
+        }
+        for (String linha : new String[] {"Página 1 de 2", "70 a 99", "Ref. até 40", "Idade: 30 anos", "Coleta em 10/03/2026 08:30",
+                "Emitido em 10/03/2026 às 14:30", "Unidade 2", "Rua Fictícia 100", "LABORATORIO FICTICIO 24 HORAS"}) {
+            assertThat(LaudoEmTexto.ler(linha, CONHECIDOS).sobrou()).as(linha).isFalse();
+        }
+    }
+
+    @Test
     void confereSeOValorEstaNoLaudo() {
         assertThat(LaudoEmTexto.estaNoLaudo("92", LAUDO)).isTrue();
         assertThat(LaudoEmTexto.estaNoLaudo("1.234,5", LAUDO)).isTrue();

@@ -142,6 +142,20 @@ class DominioDeEmailIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void cadastrarERemoverTemLimitePorHoraSemChamarOProvedorDepoisDele() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            api.put(ROTA, admin, pedido(dominio, "contato", null), 200);
+            api.delete(ROTA, admin, 204);
+        }
+        int chamadas = RESEND.chamadas.size();
+
+        assertThat(api.put(ROTA, admin, pedido(dominio, "contato", null), 429).path("codigo").asString())
+                .isEqualTo("DOMINIO_DE_EMAIL_LIMITE");
+        assertThat(RESEND.chamadas).hasSize(chamadas);
+        api.put(ROTA, api.novoTreinador(), pedido(dominioNovo(), "contato", null), 200);
+    }
+
+    @Test
     void umaConsultoriaNuncaVeUsaNemApagaODominioDaOutra() throws Exception {
         UUID consultoria = consultoriaDe(admin);
         JsonNode outra = api.novoTreinador();

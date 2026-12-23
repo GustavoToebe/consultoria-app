@@ -130,6 +130,17 @@ class RecursosForaDoTesteIntegrationTest extends AbstractIntegrationTest {
         api.post(SESSOES + "/" + sessao + "/cancelar", admin, null, 200);
     }
 
+    @Test
+    void trialBarraODominioDeEmailProprioAntesDoProvedorEDeixaLer() throws Exception {
+        direitos("TRIAL");
+        String rota = "/consultoria/dominio-de-email";
+
+        assertForaDoTeste(api.put(rota, admin, Map.of("dominio", "marca-ficticia.com.br", "endereco", "contato"), 403));
+        assertForaDoTeste(api.post(rota + "/verificar", admin, Map.of(), 403));
+        assertThat(api.get(rota, admin, 200).path("configurado").asBoolean()).isFalse();
+        api.delete(rota, admin, 204);
+    }
+
     /** A leitura de exame por IA manda o laudo ao provedor: fechada no teste grátis, pela equipe e pelo aluno, antes de qualquer efeito. */
     @Test
     void trialBarraALeituraDeExamePorIaPelaEquipeEPeloAluno() throws Exception {

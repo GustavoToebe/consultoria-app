@@ -3,6 +3,7 @@ package br.com.treinos.api.dominioemail;
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.dominioemail.DominioDeEmail.Situacao;
 import br.com.treinos.api.dominioemail.ProvedorDeDominios.DominioNoProvedor;
 import br.com.treinos.api.dominioemail.ProvedorDeDominios.Falha;
@@ -54,18 +55,20 @@ public class DominioDeEmailService {
     private final DominioDeEmailRepositorio consultas;
     private final ProvedorDeDominios provedor;
     private final Auditoria auditoria;
+    private final LimiteTentativas limite;
     private final TransactionTemplate transacao;
     private final Set<String> daPlataforma;
     private final JsonMapper json = new JsonMapper();
 
     DominioDeEmailService(DominioDeEmailRepository dominios, DominioDeEmailRepositorio consultas, ProvedorDeDominios provedor,
-                          Auditoria auditoria, PlatformTransactionManager transacoes,
+                          Auditoria auditoria, LimiteTentativas limite, PlatformTransactionManager transacoes,
                           @Value("${plataforma.auth.email.remetente:}") String remetente,
                           @Value("${treinos.app-url:}") String urlDoApp) {
         this.dominios = dominios;
         this.consultas = consultas;
         this.provedor = provedor;
         this.auditoria = auditoria;
+        this.limite = limite;
         this.transacao = new TransactionTemplate(transacoes);
         this.daPlataforma = NomeDeDominio.daPlataforma(remetente, urlDoApp);
     }
@@ -116,6 +119,7 @@ public class DominioDeEmailService {
         if (consultas.deOutraConsultoria(consultoriaAtual(), dominio)) {
             throw emUso();
         }
+        limite.dominioDeEmail(consultoriaAtual());
         DominioNoProvedor criado = noProvedor(() -> provedor.criar(dominio));
         try {
             return resposta(transacao.execute(s -> {
@@ -161,6 +165,7 @@ public class DominioDeEmailService {
             if (versao != null && !versao.equals(d.getVersao())) {
                 throw conflito();
             }
+            limite.dominioDeEmail(consultoriaAtual());
             noProvedor(() -> {
                 provedor.apagar(d.getResendId());
                 return null;

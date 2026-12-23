@@ -81,6 +81,21 @@ class LeituraIntegrationTest extends AbstractIntegrationTest {
         api.get("/leituras/" + id, treinador, 404);
     }
 
+    @Test
+    void caractereNuloNoTextoNaoDerrubaAGravacao() throws Exception {
+        String id = ler(treinador, "TREINO", "Treino A\u0000\nRemada fictícia \\u0000 3x10", 202).path("id").asString();
+
+        JsonNode leitura = api.get("/leituras/" + id, treinador, 200);
+        for (int i = 0; i < 300 && !List.of("PRONTA", "FALHOU").contains(leitura.path("estado").asString()); i++) {
+            Thread.sleep(100);
+            leitura = api.get("/leituras/" + id, treinador, 200);
+        }
+
+        assertThat(leitura.path("estado").asString()).isEqualTo("PRONTA");
+        // Só o caractere nulo sai; a sequência digitada fica.
+        assertThat(leitura.path("resultado").path("texto").asString()).isEqualTo("Treino A\nRemada fictícia \\u0000 3x10");
+    }
+
     private List<JsonNode> doDicionario(JsonNode login) throws Exception {
         return api.get(APELIDOS, login, 200).valueStream().toList();
     }

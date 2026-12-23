@@ -113,6 +113,10 @@ public class LeituraDeExameService {
             }
             return doCodigo(codigo, "IA_FALHOU");
         }
+        // A IA sem nada não apaga o que o código já tinha lido.
+        if (coletas.isEmpty() && codigo != null && !codigo.marcadores().isEmpty()) {
+            return doCodigo(codigo, "IA_FALHOU");
+        }
         // Sem texto de todos os arquivos não há como conferir o que veio da foto.
         return new PropostaDoExame(inteiros.isEmpty() ? conferidas(coletas, junto) : coletas, true, null);
     }

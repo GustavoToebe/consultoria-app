@@ -145,7 +145,11 @@ Verificações locais (23/12, sem commit): API — classes de exames, leitura, i
 
 Merge com `lote5-23-12` (23/12, sem commit): saiu o segundo caminho do texto colado (`POST /agente/interpretar-texto`); ficaram dele os conjugados, e a leitura única passou a mandar o texto sem CPF, e-mail, telefone e CEP. Corrigido no caminho: a mobilidade lida pela IA se perdia em `comTiposDaMetodologia` (`LeituraUnicaComIaTest`). Verificado: API 796 testes das áreas tocadas (4 pulados), typecheck, lint e jest relacionado (5826), e2e das áreas tocadas 451 na porta 8973.
 
+Revisão do lote 5 (23/12, sem commit): teto e memória no `ExtratorPdf`, `DicionarioPorTipoMigrationTest`, identificação do laudo sem ":" ou em duas linhas, "texto + número" como sobra, IA vazia mantém a leitura do código, caractere nulo fora do jsonb, limite e trava do teste grátis no domínio de e-mail.
+
 ## O que ficou para trás
+- Aviso de IA vazia usa o `IA_FALHOU` (texto do app: "não respondeu"); a tela do domínio de e-mail ainda não avisa antes que o teste grátis a fecha.
+- `ExtratorPdf`: o teto de memória não cobre bomba de Flate (mesma frente do `ImportadorPdfContrato`).
 - **D2 (ligar a leitura de exames por padrão):** não foi ligada (pedido da execução: nenhuma chave). São duas linhas: o padrão de `TREINOS_EXAMES_LEITURA_IA` no `application.yml` e no `docker-compose.yml`.
 - Revisão independente do L1, L2 e L6; `mvn verify` e e2e inteiros (GitHub); avaliação com a IA real.
 - Limite de exame continua 10 por hora por usuário (o feito antes), não 5 por hora por aluno.

@@ -93,7 +93,7 @@ public class Leituras {
                         return null;
                     }
                     Object proposta = trabalho.apply(etapa -> mudar(id, l -> l.etapa(etapa)));
-                    String gravada = json.writeValueAsString(proposta);
+                    String gravada = semNulo(json.writeValueAsString(proposta));
                     mudar(id, l -> l.pronta(gravada));
                 } catch (ApiException e) {
                     mudar(id, l -> l.falhou(e.getCodigo(), e.getMessage()));
@@ -107,6 +107,12 @@ public class Leituras {
             emCurso.remove(id);
             TenantContext.clear();
         }
+    }
+
+    /** O jsonb do PostgreSQL recusa o caractere nulo, que o texto extraído de um arquivo pode trazer. */
+    private static String semNulo(String json) {
+        // Só o escape de verdade: "\\u0000" digitado no texto chega com a barra dobrada e fica.
+        return json.replaceAll("(?<!\\\\)((?:\\\\\\\\)*)\\\\u0000", "$1");
     }
 
     /** Só a linha que ainda existe e está em andamento muda: a cancelada some e o resultado é descartado. */

@@ -34,10 +34,21 @@ final class LaudoEmTexto {
             "(?i)^\\s*(?:v\\.?r\\b|ref|valor(?:es)? de ref|desej|normal|inferior|superior|até|ate|maior|menor|acima|abaixo|de \\d|homens|mulheres|adultos).*");
     private static final Pattern DATA = Pattern.compile("\\b(\\d{2})/(\\d{2})/(\\d{4})\\b");
 
-    private static final Pattern IDENTIFICACAO = Pattern.compile("(?:^|\\s)(?:nome|paciente|cliente|cpf|rg|data de nascimento|nascimento"
-            + "|d\\.?n\\.?|idade|sexo|medico|solicitante|convenio|endereco|telefone|celular|e-?mail|mae|pai|responsavel|documento"
-            + "|prontuario|protocolo|requisicao|pedido|atendimento|matricula|carteirinha)\\s*[.:]|^\\s*(?:nome|paciente|cliente|medico|solicitante|convenio)\\b"
+    /** Quem assina ou pede o exame: o nome vem logo depois. */
+    private static final String FEITO_POR = "(?:solicitad|requisitad|assinad|liberad|conferid)[oa] (?:por|pel[oa])";
+    /** Rótulos de dado da pessoa, no texto já sem acento e em minúsculas. */
+    private static final String ROTULOS = "nome|paciente|cliente|cpf|rg|(?:(?:data|dt)\\.? ?(?:de )?)?nasc(?:imento)?|d\\.?n\\.?|idade|sexo"
+            + "|medico|solicitante|" + FEITO_POR + "|convenio|endereco|telefone|celular|e-?mail|mae|pai|responsavel|documento"
+            + "|prontuario|protocolo|requisicao|pedido|atendimento|matricula|carteirinha";
+    private static final Pattern IDENTIFICACAO = Pattern.compile("(?:^|\\s)(?:" + ROTULOS + ")\\s*[.:]"
+            + "|^\\s*(?:nome|paciente|cliente|medico|solicitante|convenio)\\b|\\bnasc(?:imento)?\\b|\\b" + FEITO_POR + "\\b"
             + "|\\bdra?\\.\\s|\\bcr[mfbn]\\b");
+    /** A linha é só o rótulo ("Paciente", "Nome do paciente:"): o valor está na seguinte. */
+    private static final Pattern ROTULO_SOZINHO = Pattern.compile("(?:(?:" + ROTULOS + "|completo|do|da|de)(?![a-z])[\\s./]*)+[\\s.:]*");
+    /** Nome e um número solto, sem unidade que o código conheça: pode ser um resultado. */
+    private static final Pattern TEXTO_E_NUMERO = Pattern.compile("\\p{L}{2}.*\\s[<>]?\\s?\\d+(?:[.,]\\d+)*\\s?\\*?(?=\\s|$)");
+    private static final Pattern CABECALHO = Pattern.compile("colet|pagina|\\bpag\\b|emiss|emitid|impress|recebid|cadastr|entrada|\\bdata\\b"
+            + "|laboratorio|unidade|\\brua\\b|avenida|\\bav\\b|\\bcep\\b|\\bfone\\b|whatsapp|cnpj|cnes");
     private static final Set<String> PARTICULAS = Set.of("das", "dos", "del", "von");
 
     private LaudoEmTexto() {
@@ -71,13 +82,19 @@ final class LaudoEmTexto {
             ExameDtos.MarcadorProposto m = resultado(linha, nomes);
             if (m != null) {
                 marcadores.add(m);
-            } else if (RESULTADO.matcher(linha).matches() || simples.contains("reagente")
+            } else if (RESULTADO.matcher(linha).matches() || simples.contains("reagente") || pareceResultado(linha, simples)
                     || nomes.contains(ChaveDoTermo.de(ChaveDoTermo.MARCADOR, linha.split(":")[0]))) {
                 sobrou = true;
             }
         }
         return new Leitura(coletas.size() == 1 ? coletas.iterator().next() : null, marcadores,
                 sobrou || coletas.size() > 1 || marcadores.size() > RegrasDoExame.MARCADORES_POR_EXAME);
+    }
+
+    /** Fora do cabeçalho e da faixa de referência, "texto + número" que o código não entendeu vai para a IA. */
+    private static boolean pareceResultado(String linha, String simples) {
+        return TEXTO_E_NUMERO.matcher(linha).find() && !FAIXA.matcher(linha).matches()
+                && !IDENTIFICACAO.matcher(simples).find() && !CABECALHO.matcher(simples).find();
     }
 
     private static ExameDtos.MarcadorProposto resultado(String linha, Set<String> nomes) {
@@ -123,10 +140,20 @@ final class LaudoEmTexto {
                 .filter(p -> p.length() >= 3 && !PARTICULAS.contains(p)).toList();
         Set<String> nomes = conhecidos.nomes();
         List<String> linhas = new ArrayList<>();
+        boolean valorNaSeguinte = false;
         for (String linha : RedatorLgpdImportacao.redigir(texto).textoRedigido().split("\\R")) {
-            String simples = Buscas.semAcento(linha);
-            if (IDENTIFICACAO.matcher(simples).find()) {
+            String simples = Buscas.semAcento(linha.replace('\u00a0', ' '));
+            boolean sozinho = ROTULO_SOZINHO.matcher(simples).matches();
+            if (sozinho || IDENTIFICACAO.matcher(simples).find()) {
+                valorNaSeguinte = sozinho || simples.endsWith(":");
                 continue;
+            }
+            if (valorNaSeguinte && !simples.isEmpty()) {
+                valorNaSeguinte = false;
+                // Outro campo ("Data da coleta: ...") ou um resultado com unidade não são o valor do rótulo.
+                if (!simples.contains(":") && !RESULTADO.matcher(linha.strip()).matches()) {
+                    continue;
+                }
             }
             boolean temNome = Arrays.stream(simples.split("[^a-z]+")).anyMatch(partes::contains);
             // A linha de um marcador conhecido fica mesmo que o nome dele coincida com um sobrenome ("Ferro").

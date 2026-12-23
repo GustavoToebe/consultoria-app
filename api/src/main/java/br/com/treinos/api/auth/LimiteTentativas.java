@@ -416,6 +416,19 @@ public class LimiteTentativas {
     }
 
     /**
+     * Cadastro e remoção do domínio de e-mail próprio: 10 por consultoria por hora, somados. Cada um é chamada ao provedor,
+     * que tem um limite de conta dividido com o envio de e-mail.
+     */
+    public void dominioDeEmail(java.util.UUID consultoriaId) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("dominio-de-email", consultoriaId.toString()), agora, 3_600_000L);
+        if (estado.tentativas() > 10) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora),
+                    "Muitos cadastros e remoções de domínio em pouco tempo. Tente de novo mais tarde.", "DOMINIO_DE_EMAIL_LIMITE");
+        }
+    }
+
+    /**
      * Leitura de laudo por IA (aluno e equipe): 10 por usuário da consultoria por hora. Cada chamada custa dinheiro e prende a
      * thread por até 3 min; chamado antes de qualquer checagem, então toda tentativa conta.
      */
