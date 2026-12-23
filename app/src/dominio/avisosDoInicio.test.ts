@@ -12,11 +12,11 @@ describe('avisos do Início do aluno', () => {
   });
 
   it('contrato: nome próprio fica; genérico ou vazio cai no "Enviado por"', () => {
-    expect(subtituloDoContrato('Plano trimestral', 'Equipe Teste', '2026-10-17T15:00:00Z', HOJE)).toBe('Plano trimestral');
+    expect(subtituloDoContrato('Plano trimestral', 'Equipe Teste')).toBe('Plano trimestral');
     for (const generico of ['contrato', ' Contrato ', 'CONTRATO', '', null, 'Sem título']) {
       expect(nomeDoContratoEhGenerico(generico)).toBe(true);
-      expect(subtituloDoContrato(generico, 'Equipe Teste', '2026-10-17T15:00:00Z', HOJE)).toBe('Enviado por Equipe Teste · há 2 dias');
+      expect(subtituloDoContrato(generico, 'Equipe Teste')).toBe('Enviado por Equipe Teste');
     }
-    expect(subtituloDoContrato('contrato', null, null, HOJE)).toBe('Enviado pelo seu treinador');
+    expect(subtituloDoContrato('contrato', null)).toBe('Enviado pelo seu treinador');
   });
 });

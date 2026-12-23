@@ -2,26 +2,38 @@ package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.comunidade.NomeExibido;
 import br.com.treinos.api.comunidade.RegrasDoPerfil;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.gamificacao.ConquistaAlunoRepository.Ganharam;
+import br.com.treinos.api.gamificacao.GamificacaoAlunoRepository.NaExplicacao;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.AlunoNaPatente;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Configuracao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.DoAluno;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.EmblemaDasRegras;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.EmblemaDto;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Exportacao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Lancamento;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Novidades;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PaginaDoExtrato;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteDasRegras;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteDto;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Posicao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Ranking;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.RankingDasRegras;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Regras;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Resumo;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.SequenciaDasRegras;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.SequenciaDto;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.XpDasRegras;
 import br.com.treinos.api.gamificacao.regras.Calculo;
 import br.com.treinos.api.gamificacao.regras.Emblema;
 import br.com.treinos.api.gamificacao.regras.Familia;
+import br.com.treinos.api.gamificacao.regras.Patente;
+import br.com.treinos.api.gamificacao.regras.Raridade;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -36,11 +48,14 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** O que o aluno e o treinador leem e escolhem na gamificação. Quem chama já decidiu de qual aluno é (sessão ou permissão). */
 @Service
@@ -49,6 +64,8 @@ public class GamificacaoService {
 
     private static final int POR_PAGINA = 30;
     private static final int PRIMEIROS = 10;
+    /** O ranking do mês soma todo o extrato ({@code rankingDoPeriodo}), inclusive o XP dos emblemas. */
+    private static final boolean XP_DE_EMBLEMA_CONTA_NO_RANKING = true;
 
     private final AlunoRepository alunos;
     private final ConsultoriaRepository consultorias;
@@ -58,10 +75,11 @@ public class GamificacaoService {
     private final ConquistaAlunoRepository conquistas;
     private final XpLancamentoRepository extrato;
     private final Auditoria auditoria;
+    private final AlunosDoEscopo escopo;
 
     public GamificacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, MotorDeGamificacao motor,
                               LeitorDeFatos leitor, GamificacaoAlunoRepository estados, ConquistaAlunoRepository conquistas,
-                              XpLancamentoRepository extrato, Auditoria auditoria) {
+                              XpLancamentoRepository extrato, Auditoria auditoria, AlunosDoEscopo escopo) {
         this.alunos = alunos;
         this.consultorias = consultorias;
         this.motor = motor;
@@ -70,6 +88,7 @@ public class GamificacaoService {
         this.conquistas = conquistas;
         this.extrato = extrato;
         this.auditoria = auditoria;
+        this.escopo = escopo;
     }
 
     public Resumo resumo(UUID alunoId) {
@@ -207,6 +226,67 @@ public class GamificacaoService {
                     "Chaves da gamificação alteradas");
         }
         return new Configuracao(c.isGamificacaoAtiva(), c.isRankingAtivo());
+    }
+
+    /**
+     * As regras para a equipe, com as contagens dos alunos ativos da consultoria (com a trava "só os próprios alunos", dos
+     * próprios). Vale com a gamificação desligada. Sem a permissão de ver aluno, os nomes não vão.
+     */
+    @Transactional(readOnly = true)
+    public Regras regrasDaEquipe(boolean veAlunos) {
+        List<NaExplicacao> todos = estados.alunosNaExplicacao();
+        Set<UUID> alcance = escopo.alcancaveis(todos.stream().map(NaExplicacao::alunoId).toList());
+        List<NaExplicacao> meus = todos.stream().filter(a -> alcance.contains(a.alunoId())).toList();
+        Map<String, Long> ganharam = conquistas.quantosGanharam(alcance).stream()
+                .collect(Collectors.toMap(Ganharam::tipo, Ganharam::alunos));
+        Map<Patente, List<AlunoNaPatente>> porPatente = meus.stream().collect(Collectors.groupingBy(a -> Patente.de(a.xp()).patente(),
+                Collectors.mapping(a -> new AlunoNaPatente(a.alunoId(), a.nome()), Collectors.toList())));
+        int participantes = (int) meus.stream()
+                .filter(a -> a.participaDoRanking() && podeParticipar(a.dataNascimento(), a.perfilReservado())).count();
+        List<PatenteDasRegras> patentes = Arrays.stream(Patente.values()).map(p -> {
+            List<AlunoNaPatente> nela = porPatente.getOrDefault(p, List.of());
+            return patente(p, nela.size(), veAlunos ? nela : null);
+        }).toList();
+        List<EmblemaDasRegras> emblemas = Arrays.stream(Emblema.values())
+                .map(e -> emblema(e, e.familia() == Familia.DIARIO ? null : ganharam.getOrDefault(e.name(), 0L).intValue()))
+                .toList();
+        return regras(patentes, emblemas, participantes);
+    }
+
+    /** As regras para o aluno: sem secretos e sem contagem da consultoria; desligada, sem patentes nem emblemas. */
+    @Transactional(readOnly = true)
+    public Regras regrasDoAluno(UUID alunoId) {
+        aluno(alunoId);
+        if (!consultoria().isGamificacaoAtiva()) {
+            return regras(List.of(), List.of(), null);
+        }
+        return regras(Arrays.stream(Patente.values()).map(p -> patente(p, null, null)).toList(),
+                Arrays.stream(Emblema.values()).filter(e -> e.familia() != Familia.SECRETO).map(e -> emblema(e, null)).toList(),
+                null);
+    }
+
+    private static Regras regras(List<PatenteDasRegras> patentes, List<EmblemaDasRegras> emblemas, Integer participantes) {
+        Map<Raridade, Integer> porRaridade = new EnumMap<>(Raridade.class);
+        for (Raridade r : Raridade.values()) {
+            porRaridade.put(r, r.xp());
+        }
+        return new Regras(patentes,
+                new XpDasRegras(Calculo.XP_TREINO_COMPLETO, Calculo.XP_TREINO_PARCIAL, Calculo.XP_SEMANA_CUMPRIDA, Calculo.XP_RECORDE,
+                        Calculo.RECORDES_COM_XP_POR_DIA, porRaridade),
+                new SequenciaDasRegras(Calculo.TETO_DE_DIAS_SEM_DIA_FIXO, Calculo.SEMANAS_POR_FOLGA, Calculo.MAXIMO_DE_FOLGAS),
+                emblemas, new RankingDasRegras(PRIMEIROS, XP_DE_EMBLEMA_CONTA_NO_RANKING, participantes));
+    }
+
+    private static PatenteDasRegras patente(Patente p, Integer total, List<AlunoNaPatente> nela) {
+        List<Patente.Degrau> degraus = p.degraus();
+        int semanas = (int) Math.ceilDiv(degraus.getFirst().xp(), Calculo.XP_DA_SEMANA_DE_EXEMPLO);
+        return new PatenteDasRegras(p.name(), p.nome(), degraus, semanas, total, nela);
+    }
+
+    private static EmblemaDasRegras emblema(Emblema e, Integer ganharam) {
+        return new EmblemaDasRegras(e.name(), e.titulo(), e.descricao(), e.familia().name(), e.familia().nome(), e.grau(),
+                e.raridade().name(), e.raridade().nome(), e.xp(), e.familia() == Familia.SECRETO, e.familia() == Familia.DIARIO,
+                ganharam);
     }
 
     /** Patente de cada aluno numa consulta só (lista de colegas); quem ainda não tem linha está no começo. */

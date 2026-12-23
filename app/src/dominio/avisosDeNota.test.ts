@@ -1,6 +1,6 @@
 import type { AvisoDeNotaNoTreino } from '../api/avisosDeNota';
 import {
-  colunasDoCartao, colunasDoModal, contagemDasNotas, EXERCICIO_SEM_NOME, filtrarNotas, gruposParaVer, temMaisNotas, textoDaContagem, LIMITE_DOS_AVISOS,
+  colunasDoCartao, colunasDoModal, EXERCICIO_SEM_NOME, filtrarNotas, gruposParaVer, LIMITE_DOS_AVISOS, rotuloDeVerTodas, totalNaTela,
   alunosNoCartao, linhaDaNota, notaDoAviso, notasNoCartao, rotuloDeMaisNotas, notasParaVer, notasVistas, opcoesDoFiltro, ordenarAvisos, quandoDaNota, resumoDoModal,
   rotuloDaVista, rotuloDeMarcar, secoesDasNotas, sessaoDaNota, TAMANHO_DO_TRECHO, textoDasNotasDeCima, textoDoMarcarTodas, trechoCurto, VAZIO_DAS_NOTAS,
 } from './avisosDeNota';
@@ -32,22 +32,22 @@ describe('notas para ver', () => {
     expect(VAZIO_DAS_NOTAS).toBe('Nenhuma nota para ver nos últimos 14 dias.');
   });
 
-  test('contagem conta só as não vistas; no teto da API ganha "+"', () => {
-    expect(contagemDasNotas([ANA, ANA_VISTA, BRUNO])).toBe('2');
-    expect(contagemDasNotas([])).toBe('0');
-    const cheio = Array.from({ length: LIMITE_DOS_AVISOS }, (_, i) => ({ vistoEm: i < 20 ? null : '2026-11-30T10:00:00Z' }));
-    expect(contagemDasNotas(cheio)).toBe('20+');
-    expect(contagemDasNotas(cheio.map(() => ({ vistoEm: null })))).toBe('50+');
-    expect(contagemDasNotas(cheio.map(() => ({ vistoEm: '2026-11-30T10:00:00Z' })))).toBe('0');
-    expect(contagemDasNotas(cheio.slice(1).map(() => ({ vistoEm: null })))).toBe('49');
+  test('dor primeiro, da mais nova à mais antiga; as outras depois, na mesma ordem', () => {
+    const dorVelha = aviso('d1', 'Caio', '2026-11-20', '2026-11-20T12:00:00Z', { dor: true });
+    const dorNova = aviso('d2', 'Davi', '2026-11-25', '2026-11-25T12:00:00Z', { dor: true });
+    expect(notasParaVer([dorVelha, ANA, BRUNO, dorNova]).map((a) => a.id)).toEqual(['d2', 'd1', 'a1', 'b1']);
   });
 
-  test('texto da contagem e quando aparece o "Ver todas"', () => {
-    expect([textoDaContagem('1'), textoDaContagem('3'), textoDaContagem('50+')]).toEqual(['1 nota para ver', '3 notas para ver', '50+ notas para ver']);
-    expect(temMaisNotas(5, 5, '5')).toBe(false);
-    expect(temMaisNotas(6, 5, '6')).toBe(true);
-    // No teto da API pode haver mais fora da resposta, mesmo cabendo todas no bloco.
-    expect(temMaisNotas(3, 5, '3+')).toBe(true);
+  test('total: o exato da API com o que a tela já marcou ou devolveu', () => {
+    const vista = { ...ANA, vistoEm: '2026-11-30T13:00:00Z' };
+    expect(totalNaTela(63, [ANA, BRUNO], [ANA, BRUNO])).toBe(63);
+    expect(totalNaTela(63, [ANA, BRUNO], [vista, BRUNO])).toBe(62);
+    expect(totalNaTela(62, [vista, BRUNO], [ANA, BRUNO])).toBe(63);
+  });
+
+  test('o rodapé diz o total e só aparece com mais notas do que as mostradas', () => {
+    expect([rotuloDeVerTodas(0, 0), rotuloDeVerTodas(1, 1), rotuloDeVerTodas(6, 6)]).toEqual([null, null, null]);
+    expect([rotuloDeVerTodas(7, 6), rotuloDeVerTodas(45, 6), rotuloDeVerTodas(63, 6)]).toEqual(['Ver todas as notas (7)', 'Ver todas as notas (45)', 'Ver todas as notas (63)']);
   });
 
   test('trecho curto: junta espaços e quebras, corta na palavra com reticências, vazio vira nulo', () => {
@@ -120,8 +120,8 @@ describe('notas para ver', () => {
       ['atencao', 'Precisa de atenção', [['Ana', ['a2', 'a1']]]],
       ['outras', 'Outras notas', [['Bia', ['b1']], ['Ana', ['a3']]]],
     ]);
-    expect(secoes[0].grupos[0]).toMatchObject({ dor: true, quando: 'Hoje · 12:00' });
-    // A nota de dor vem primeiro no cartão, mesmo sendo a mais antiga.
+    expect(secoes[0].grupos[0]).toMatchObject({ dor: true, quando: 'Hoje · 11:00' });
+    // A nota de dor vem primeiro no cartão, mesmo sendo a mais antiga, e é dela o horário.
     expect(secoes[0].grupos[0].notas.map((n) => n.dor)).toEqual([true, false]);
     // "Precisa de atenção" conta só a de dor; a outra nota da Ana conta em "Outras notas" e a soma é o total.
     expect(secoes.map((s) => [s.total, s.noCartaoDeCima])).toEqual([[1, 0], [3, 1]]);
@@ -130,6 +130,9 @@ describe('notas para ver', () => {
     expect(secoesDasNotas([ana2, ana1], HOJE).map((s) => [s.chave, s.total, s.grupos.length])).toEqual([['atencao', 1, 1], ['outras', 1, 0]]);
     expect([textoDasNotasDeCima(0), textoDasNotasDeCima(1), textoDasNotasDeCima(2)]).toEqual([null, '1 delas está acima, no cartão de quem também tem nota de dor.',
       '2 delas estão acima, no cartão de quem também tem nota de dor.']);
+    // O grupo com dor entra pela nota de dor mais nova dele, não pela outra nota que chegou depois.
+    const caioDor = aviso('c1', 'Caio', '2026-11-30', '2026-11-30T14:30:00Z', { dor: true });
+    expect(gruposParaVer([ana1, ana2, caioDor], HOJE).map((g) => [g.alunoNome, g.quando])).toEqual([['Caio', 'Hoje · 11:30'], ['Ana', 'Hoje · 11:00']]);
     expect(secoesDasNotas([bia], HOJE).map((s) => s.chave)).toEqual(['outras']);
     expect(secoesDasNotas([], HOJE)).toEqual([]);
     expect(gruposParaVer([bia, anaOntem, ana2, ana1], HOJE).map((g) => g.chave)).toEqual(['al-Ana|2026-11-30', 'al-Bia|2026-11-30', 'al-Ana|2026-11-29']);
@@ -152,12 +155,15 @@ describe('notas para ver', () => {
     expect([ids('ver'), ids('dor'), ids('vistas')]).toEqual([['a1', 'd', 'j'], ['d'], ['a2']]);
     // Sem acento e sem maiúsculas; a busca combina com o filtro.
     expect([ids('ver', ' JOSE '), ids('dor', 'jose'), ids('vistas', 'an')]).toEqual([['j'], [], ['a2']]);
-    expect(opcoesDoFiltro(todas).map((o) => o.rotulo)).toEqual(['Para ver 3', 'Só dor 1', 'Já vistas']);
-    expect([resumoDoModal(todas, 'ver', ''), resumoDoModal(todas, 'dor', ''), resumoDoModal(todas, 'ver', 'jose'), resumoDoModal(todas, 'vistas', '')]).toEqual([
+    expect(opcoesDoFiltro(todas, 3).map((o) => o.rotulo)).toEqual(['Para ver 3', 'Só dor 1', 'Já vistas']);
+    expect([resumoDoModal(todas, 'ver', '', 3), resumoDoModal(todas, 'dor', '', 3), resumoDoModal(todas, 'ver', 'jose', 3), resumoDoModal(todas, 'vistas', '', 3)]).toEqual([
       '3 notas · últimos 14 dias', '1 de 3 notas · últimos 14 dias', '1 de 3 notas · últimos 14 dias', '1 nota vista · últimos 14 dias']);
     const cheio = Array.from({ length: LIMITE_DOS_AVISOS }, (_, i) => aviso(`t${i}`, 'Ana', '2026-11-30', '2026-11-30T12:00:00Z', { dor: i < 2 }));
-    expect(opcoesDoFiltro(cheio).map((o) => o.rotulo)).toEqual(['Para ver 50+', 'Só dor 2+', 'Já vistas']);
-    expect(resumoDoModal(cheio, 'ver', '')).toBe('50+ notas · últimos 14 dias');
+    // Lista cortada em 50: o total é o da API; "+" só no que se conta na própria lista e pode ter ficado de fora.
+    expect(opcoesDoFiltro(cheio, 63).map((o) => o.rotulo)).toEqual(['Para ver 63', 'Só dor 2', 'Já vistas']);
+    expect(opcoesDoFiltro(cheio.map((a) => ({ ...a, dor: true })), 63)[1].rotulo).toBe('Só dor 50+');
+    expect(resumoDoModal(cheio, 'ver', '', 63)).toBe('50 de 63 notas · últimos 14 dias');
+    expect(resumoDoModal(cheio.map((a, i) => (i < 5 ? { ...a, vistoEm: a.criadoEm } : a)), 'vistas', '', 58)).toBe('5+ notas vistas · últimos 14 dias');
     expect([textoDoMarcarTodas(40, 2), textoDoMarcarTodas(1, 1), textoDoMarcarTodas(3, 0)]).toEqual([
       'Marcar 40 como vistas (as 2 de dor continuam na lista)', 'Marcar 1 como vista (a de dor continua na lista)', 'Marcar 3 como vistas']);
     expect([rotuloDeMarcar(1), rotuloDeMarcar(3)]).toEqual(['Marcar como vista', 'Marcar as 3 como vistas']);

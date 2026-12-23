@@ -294,6 +294,8 @@ test('inscrição pública: tema escuro nas duas partes (390 e 1440 px)', async 
     await page.setViewportSize({ width: largura, height: 900 });
     await page.goto(`/inscricao/${CODIGO}`);
     // A tela guarda o que foi digitado no sessionStorage e repõe ao recarregar: sem limpar, a 2ª largura abriria na parte 2.
+    // Só com a tela montada: limpar antes disso deixava a página gravar de novo o contato que já tinha lido.
+    await expect(page.getByRole('button', { name: 'Continuar' })).toBeVisible();
     await page.evaluate(() => window.sessionStorage.clear());
     await page.reload();
     await page.getByRole('button', { name: 'Continuar' }).click();

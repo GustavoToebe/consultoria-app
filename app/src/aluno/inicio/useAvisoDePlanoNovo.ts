@@ -8,20 +8,18 @@ import {
   versoesParaGravar, type TipoDoPlanoNovo, type VersoesAtuais,
 } from '../../dominio/avisoDePlanoNovo';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { useTema } from '../../tema/TemaProvider';
 import { useCarregar } from '../../ui/useCarregar';
 import { subtituloDoPlanoNovo } from '../../dominio/avisosDoInicio';
-import { CartaoDeAviso } from './CartaoDeAviso';
+import type { Aviso } from './CartaoDeAviso';
 
 /**
- * "Seu novo plano está disponível" no topo do Início (27/11; desenho único dos avisos em 15/12, `CartaoDeAviso`): ícone de
+ * "Seu novo plano está disponível" no topo do Início (27/11; no `CartaoDeAviso`): ícone de
  * treino na cor de ação, "Publicado pelo seu treinador · hoje", "Ver o plano" e o "×". Aparece quando a versão publicada em
  * uso (treino do pacote, dieta) não é a última vista neste aparelho (`dominio/avisoDePlanoNovo`); ver ou fechar grava as
  * atuais e o aviso some. Leitura do aparelho que falhou: não avisa.
  */
-export function AvisoDePlanoNovo({ atuais, publicadoEm }: { atuais: VersoesAtuais; publicadoEm: Partial<Record<TipoDoPlanoNovo, string | null>> }) {
+export function useAvisoDePlanoNovo({ atuais, publicadoEm }: { atuais: VersoesAtuais; publicadoEm: Partial<Record<TipoDoPlanoNovo, string | null>> }): Aviso | null {
   const { usuario } = useSessao();
-  const { cores } = useTema();
   const chave = usuario ? chaveDoPlanoVisto(usuario.id) : null;
   const leitura = useCarregar(chave, (c) => AsyncStorage.getItem(c));
   const { definir } = leitura;
@@ -48,15 +46,13 @@ export function AvisoDePlanoNovo({ atuais, publicadoEm }: { atuais: VersoesAtuai
   };
   // O mais recente dos planos novos.
   const quando = novos.map((t) => publicadoEm[t]).filter((d): d is string => !!d).sort().at(-1);
-  return (
-    <CartaoDeAviso
-      testID="aviso-plano-novo"
-      titulo={TITULO_DO_PLANO_NOVO}
-      subtitulo={subtituloDoPlanoNovo(quando)}
-      Icone={Dumbbell}
-      cor={cores.acao}
-      acao={{ rotulo: 'Ver o plano', aoTocar: () => { marcarVisto(); router.push(destinoDoPlanoNovo(novos)); } }}
-      dispensar={{ rotulo: 'Fechar o aviso do plano novo', aoTocar: marcarVisto }}
-    />
-  );
+  return {
+    testID: 'aviso-plano-novo',
+    titulo: TITULO_DO_PLANO_NOVO,
+    detalhe: subtituloDoPlanoNovo(quando),
+    Icone: Dumbbell,
+    cor: 'acao',
+    acao: { rotulo: 'Ver o plano', aoTocar: () => { marcarVisto(); router.push(destinoDoPlanoNovo(novos)); } },
+    dispensar: { rotulo: 'Fechar o aviso do plano novo', aoTocar: marcarVisto },
+  };
 }
