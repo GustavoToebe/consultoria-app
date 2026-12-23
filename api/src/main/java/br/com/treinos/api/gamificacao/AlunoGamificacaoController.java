@@ -7,6 +7,7 @@ import br.com.treinos.api.gamificacao.GamificacaoDtos.Novidades;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PaginaDoExtrato;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Participacao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Ranking;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Regras;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Resumo;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
@@ -37,6 +38,12 @@ public class AlunoGamificacaoController {
     @GetMapping("/aluno/gamificacao")
     public ResponseEntity<Resumo> resumo(@AuthenticationPrincipal UsuarioAutenticado eu) {
         return semCache(gamificacao.resumo(AlunoAppService.alunoDaSessao(eu)));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/aluno/gamificacao/regras")
+    public ResponseEntity<Regras> regras(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return semCache(gamificacao.regrasDoAluno(AlunoAppService.alunoDaSessao(eu)));
     }
 
     @PreAuthorize("hasRole('ALUNO')")

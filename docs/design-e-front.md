@@ -1334,6 +1334,15 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
 - Tela nova já nasce assim; onde a conversão foi duvidosa, a lista está marcada `[duvidoso]` em `docs/planos/textos-explicativos-lista-com-icones-14-12.md`.
 - **Glossário de métricas** (14/12, `docs/planos/glossario-de-metricas-15-12.md`): o bloco que define os números de uma tela ("Como contamos", "Como calculamos") é a `ui/GlossarioDeMetricas`, sobre a mesma `ListaComIcones` (item com `nome` em negrito e `mais` atrás de "ver mais"). Recolhido por padrão, lembrado por bloco neste aparelho (`paineisRecolhidos` com `glossario-aberto:<bloco>`), no fim da tela e na largura toda; parte opcional "Períodos e limites dos dados". Cada cartão de número (`CartaoDeIndicador` `ajuda`) e cada tabela (`Cartao` `aoLadoDoTitulo` + `DicaDeTexto`) leva o ⓘ com a mesma definição, da mesma fonte no domínio.
 
+### 4.21 Gamificação explicada (Gustavo, 23/12/2026; plano `docs/planos/gamificacao-explicada.md`)
+- **Mesmos cartões para treinador e aluno** (`gamificacao/explicacao/`: `CartaoDasPatentes`, `CartoesDasRegras`); os textos e as contas
+  moram em `dominio/explicacaoDaGamificacao`. Número nenhum é escrito na tela: tudo vem da rota de regras.
+- **Treinador (Configurações › Gamificação):** as chaves e a prévia do Início ficam no topo; os outros cinco cartões vão em 2 colunas
+  a partir de 1240 px de área (patentes e emblemas à esquerda; XP, sequência e ranking à direita) e em 1 abaixo disso.
+- **Patentes:** 8 em linha a partir de 600 px de cartão, lista abaixo; o detalhe abre embaixo. Os emblemas seguem a 4.8, com os
+  desenhos à vista na família fechada.
+- **Aluno (Conquistas › Como funciona):** folha com os mesmos cartões, a patente dele marcada, sem número de colega nem secreto.
+
 ## 5. Os problemas de design que estamos resolvendo
 
 Origem principal: a reunião gravada de 29/10, com o treinador usando o sistema por 40 minutos. Ele elogiou a

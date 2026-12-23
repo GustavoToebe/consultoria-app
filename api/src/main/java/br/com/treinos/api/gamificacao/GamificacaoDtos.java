@@ -2,11 +2,13 @@ package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.gamificacao.regras.Emblema;
 import br.com.treinos.api.gamificacao.regras.Patente;
+import br.com.treinos.api.gamificacao.regras.Raridade;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public final class GamificacaoDtos {
@@ -71,6 +73,34 @@ public final class GamificacaoDtos {
     }
 
     public record Configuracao(@NotNull Boolean gamificacaoAtiva, @NotNull Boolean rankingAtivo) {
+    }
+
+    /** As regras em vigor, para explicar na tela. O aluno não recebe secretos, total, alunos, ganharam nem participantes. */
+    public record Regras(List<PatenteDasRegras> patentes, XpDasRegras xp, SequenciaDasRegras sequencia,
+                         List<EmblemaDasRegras> emblemas, RankingDasRegras ranking) {
+    }
+
+    public record PatenteDasRegras(String codigo, String nome, List<Patente.Degrau> divisoes, int semanasEstimadas, Integer total,
+                                   List<AlunoNaPatente> alunos) {
+    }
+
+    public record AlunoNaPatente(UUID id, String nome) {
+    }
+
+    public record XpDasRegras(int treinoCompleto, int treinoParcial, int semanaCumprida, int recorde, int recordesPorDia,
+                              Map<Raridade, Integer> emblema) {
+    }
+
+    public record SequenciaDasRegras(int tetoDiasSemDiaFixo, int semanasPorFolga, int maximoDeFolgas) {
+    }
+
+    /** {@code privado}: a família Diário, sem contagem da consultoria. */
+    public record EmblemaDasRegras(String codigo, String nome, String comoGanha, String familia, String familiaNome, int nivel,
+                                   String raridade, String raridadeNome, int xp, boolean secreto, boolean privado,
+                                   Integer ganharam) {
+    }
+
+    public record RankingDasRegras(int tamanho, boolean xpDeEmblemaConta, Integer participantes) {
     }
 
     /** Exportação LGPD. */
