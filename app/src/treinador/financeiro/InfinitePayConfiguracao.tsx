@@ -63,7 +63,7 @@ type Pergunta = 'chave' | 'tudo' | null;
  * Key é só de escrita (a API nunca a devolve): o `CampoDeChave` nasce vazio e só aceita o que a pessoa digitou ou colou
  * (defeito de 28/11: o navegador gravava ali a senha do login); salvar sem digitar não manda `apiKey` e a gravada fica.
  */
-export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, definir, podeAlterar, refDaTag, aoSalvarChaveNova, aviso, style, abreColunas }: {
+export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, definir, podeAlterar, refDaTag, aoMudarTag, aoSalvarChaveNova, aviso, style, abreColunas }: {
   dados: RecebimentoOnline | null | undefined;
   erro: unknown;
   carregando: boolean;
@@ -72,6 +72,8 @@ export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, d
   podeAlterar: boolean;
   /** Para a forma "InfinitePay" levar o foco à InfiniteTag ao ser ligada sem ela. */
   refDaTag?: Ref<TextInput>;
+  /** A InfiniteTag que está no campo (digitada ou descartada), para a prévia do aluno acompanhar antes de salvar. */
+  aoMudarTag?: (tag: string) => void;
   /** Uma chave nova foi salva: o aviso de conferir a chave gravada (fora deste cartão) some. */
   aoSalvarChaveNova?: () => void;
   /** O aviso de conferir a chave gravada, logo acima da API Key (quando as integrações não recolhem; no celular ele fica fora). */
@@ -89,7 +91,7 @@ export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, d
   let corpo;
   if (dados) {
     corpo = podeAlterar
-      ? <Formulario key={dados.versao ?? 'novo'} dados={dados} aoMudar={definir} aoRecarregar={recarregar} refDaTag={refDaTag} aoSalvarChaveNova={aoSalvarChaveNova} aviso={colunas > 1 ? aviso : null} colunas={colunas} />
+      ? <Formulario key={dados.versao ?? 'novo'} dados={dados} aoMudar={definir} aoRecarregar={recarregar} refDaTag={refDaTag} aoMudarTag={aoMudarTag} aoSalvarChaveNova={aoSalvarChaveNova} aviso={colunas > 1 ? aviso : null} colunas={colunas} />
       : <Leitura dados={dados} />;
   } else if (erro) {
     corpo = (
@@ -138,11 +140,12 @@ function Leitura({ dados }: { dados: RecebimentoOnline }) {
   );
 }
 
-function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova, aviso, colunas }: {
+function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoMudarTag, aoSalvarChaveNova, aviso, colunas }: {
   dados: RecebimentoOnline;
   aoMudar: (novo: RecebimentoOnline) => void;
   aoRecarregar: () => void;
   refDaTag?: Ref<TextInput>;
+  aoMudarTag?: (tag: string) => void;
   aoSalvarChaveNova?: () => void;
   aviso?: ReactNode;
   colunas: 1 | 2 | 3;
@@ -177,6 +180,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
 
   const descartar = () => {
     setTag(dados.infiniteTag ?? '');
+    aoMudarTag?.(dados.infiniteTag ?? '');
     setChave('');
     setTrocando(false);
     setJuros(dados.jurosDoParcelamento ?? 'ALUNO');
@@ -273,7 +277,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
   const campoDaTag = (
     // Id e atributos neutros: o navegador punha aqui o e-mail do login (defeito de 28/11). O rótulo é o título do passo.
     <Campo ref={(no) => { refTag.current = no; entregarRef(refDaTag, no); }} rotulo="InfiniteTag" rotuloOculto valor={tag}
-      aoMudar={(t) => { setTag(normalizarInfiniteTag(t)); setErro(null); }} erro={erroDaTag}
+      aoMudar={(t) => { setTag(normalizarInfiniteTag(t)); aoMudarTag?.(normalizarInfiniteTag(t)); setErro(null); }} erro={erroDaTag}
       ajuda="É o seu identificador na InfinitePay. Pode digitar com ou sem o $; aqui ele aparece sem."
       maxLength={60} {...semPreencher('infinitetag')} />
   );

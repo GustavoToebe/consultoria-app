@@ -472,11 +472,11 @@ for (const [largura, onde] of [[1024, 'menu aberto'], [911, 'trilho']] as const)
   });
 }
 
-test('PC (1280) e trilho (900): as não lidas do sino (aqui as 4 novidades não vistas) contam só no sino do cabeçalho, em qualquer tela; o item Início, o cartão da conta e o item Novidades não contam', async ({ page }) => {
+test('PC (1280) e trilho (900): as novidades não vistas viram só o ponto do sino do cabeçalho, sem número, em qualquer tela; o item Início, o cartão da conta e o item Novidades não contam', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, 900, TODAS, {}, { revisar: 0, novas: 0 }, '/treinador/numeros', NOVIDADES_NAO_VISTAS);
   const conta = botaoDaConta(page);
-  // N4 (21/12): o sino fica no canto de cima à direita de toda tela do treinador; o menu não repete o número dele.
-  const sino = page.getByRole('button', { name: '4 notificações não lidas', exact: true });
+  // N4 (21/12): o sino fica no canto de cima à direita de toda tela do treinador; o menu não repete o ponto nem o número dele.
+  const sino = page.getByRole('button', { name: 'Notificações, novidade do app não lida', exact: true });
   const inicio = menu(page).getByRole('link', { name: 'Início', exact: true });
   const item = menuDaConta(page).getByRole('menuitem', { name: 'Novidades', exact: true });
   await expect(sino).toHaveCount(1);

@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight, Plus } from 'lucide-react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import type { LancamentoResponse, Painel, TipoDeLancamento } from '../../api/financeiroTipos';
 import { alterarLancamento, categoriasDeLancamentos, criarLancamento, excluirLancamento, listarLancamentos } from '../../api/rotas';
@@ -9,13 +9,13 @@ import { hojeEmBrasilia, LIMITES, validarLancamento } from '../../dominio/financ
 import { dataSemAnoCorrente } from '../../dominio/datasRelativas';
 import { paraSetParams } from '../../dominio/filtrosComuns';
 import {
-  CHAVES_DE_LANCAMENTOS, chaveDosLancamentos, chipsDosLancamentos, lancamentosParaEndereco, lerLancamentosDoEndereco,
-  SEM_FILTROS_DE_LANCAMENTOS, semOFiltroDeLancamentos, temFiltroDeLancamentos, TIPOS_DO_FILTRO,
+  CHAVES_DE_LANCAMENTOS, chaveDosLancamentos, chipsDosLancamentos, comOPeriodoDosLancamentos, escolhaDosLancamentos, lancamentosParaEndereco,
+  lerLancamentosDoEndereco, limpoDosLancamentos, semOFiltroDeLancamentos, temFiltroDeLancamentos, TIPOS_DO_FILTRO,
   type ChaveDoFiltroDeLancamentos, type FiltrosDeLancamentos,
 } from '../../dominio/filtrosDoFinanceiro';
 import { centavosDaTela, centavosParaCampo, centavosParaTela, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { useTema } from '../../tema/TemaProvider';
-import { corDaEntradaAvulsa, espaco } from '../../tema/tokens';
+import { corDaEntradaAvulsa, espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { Botao } from '../../ui/Botao';
@@ -33,10 +33,11 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { useAparenciaDoNumero } from '../../ui/NumeroDeDestaque';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
+import { SeletorDeMes } from '../../ui/SeletorDeMes';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { AcaoDaBusca, avisoDeConflito, CampoMoeda, ehConflito } from './comum';
-import { CamposDePeriodo, UmaOpcao } from '../SeletoresDeFiltro';
+import { UmaOpcao } from '../SeletoresDeFiltro';
 import { ListaOuTabela } from './ListaOuTabela';
 import { ResultadoDoMes } from './ResultadoDoMes';
 
@@ -89,8 +90,8 @@ function TipoDoLancamento({ tipo }: { tipo: TipoDeLancamento }) {
  * Lançamentos avulsos da consultoria (aluguel, equipamento, entrada que não vem de plano). Entram no "Resultado do mês
  * (entradas − saídas registradas)". Categoria é texto livre. Criar, editar e excluir exigem `FINANCEIRO_ALTERAR`; a
  * edição e a exclusão levam a versão vista, e um 409 recarrega a lista. Na barra de filtros (lote 2), a busca na descrição
- * (na API, 300 ms depois de digitar) e, no painel, o período (data do lançamento), o tipo e as categorias já usadas, no
- * endereço junto do `?aba=lancamentos` (`?de=&ate=&tipo=&categoria=`). "Novo lançamento" fica na linha da busca (`AcaoDaBusca`).
+ * (na API, 300 ms depois de digitar), o seletor de mês do topo (22/12: o mês, um período ou todos, pela data do
+ * lançamento; nunca vira chip) e, no painel, o tipo e as categorias já usadas; tudo no endereço junto do `?aba=lancamentos` (`?de=&ate=&tipo=&categoria=`). "Novo lançamento" fica na linha da busca (`AcaoDaBusca`).
  */
 export function AbaLancamentos({ podeAlterar, resultado }: {
   podeAlterar: boolean;
@@ -115,25 +116,32 @@ export function AbaLancamentos({ podeAlterar, resultado }: {
     router.setParams(paraSetParams(CHAVES_DE_LANCAMENTOS, lancamentosParaEndereco(novos)));
   };
   const filtrado = temFiltroDeLancamentos(filtros) || !!busca;
+  const hoje = hojeEmBrasilia();
+  const escolha = escolhaDosLancamentos(filtros);
+  const verTodosOsMeses = { rotulo: 'Ver todos os meses', aoTocar: () => aplicar(comOPeriodoDosLancamentos(filtros, null)) };
   const dados = lista.dados;
   const paginas = dados ? Math.max(1, Math.ceil(dados.total / TAMANHO_PAGINA)) : 1;
   const { recarregar: recarregarLista } = lista;
   const { recarregar: recarregarResultado } = resultado;
   const aoMudar = () => { recarregarLista(); recarregarResultado(); };
   useFocusEffect(useCallback(() => { recarregarLista(); recarregarResultado(); }, [recarregarLista, recarregarResultado]));
+  const celular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
+  const mes = <SeletorDeMes rotulo="Mês do lançamento" escolha={escolha} hoje={hoje} aoEscolher={(e) => aplicar(comOPeriodoDosLancamentos(filtros, e))} cheio={celular} />;
+  const novo = podeAlterar ? <AcaoDaBusca rotulo="Novo lançamento" Icone={Plus} aoTocar={() => setAberto('novo')} /> : null;
 
   return (
     <View style={estilos.coluna}>
       {resultado.erro ? <MensagemErro texto={textoDoErro(resultado.erro)} erro={resultado.erro} tentarDeNovo={recarregarResultado} /> : null}
-      {resultado.dados ? <ResultadoDoMes resultado={resultado.dados.resultadoDoMes} /> : null}
-      <BarraDeFiltros busca={{ valor: buscaDigitada, aoMudar: (t) => { setBuscaDigitada(t); setPagina(0); }, placeholder: 'Descrição' }}
-        valor={filtros} aoAplicar={aplicar} limpo={SEM_FILTROS_DE_LANCAMENTOS} chips={chipsDosLancamentos(filtros)}
+      {resultado.dados ? <ResultadoDoMes resultado={resultado.dados.resultadoDoMes} periodo="Mês atual" /> : null}
+      <BarraDeFiltros busca={{ valor: buscaDigitada, aoMudar: (t) => { setBuscaDigitada(t); setPagina(0); }, placeholder: 'Buscar descrição', campo: { rotuloOculto: true } }}
+        valor={filtros} aoAplicar={aplicar} limpo={limpoDosLancamentos(filtros)} chips={chipsDosLancamentos(filtros)}
         aoTirar={(chave) => aplicar(semOFiltroDeLancamentos(filtros, chave as ChaveDoFiltroDeLancamentos))}
         painelLateral={{ titulo: 'Filtros de lançamentos' }}
         resultado={{ itens: { um: 'lançamento', varios: 'lançamentos' }, total: lista.dadosDeOutraChave ? undefined : lista.dados?.total, buscar: (r) => listarLancamentos({
           pagina: 0, de: r.periodo.de ?? undefined, ate: r.periodo.ate ?? undefined, tipo: r.tipo ?? undefined, categorias: r.categorias, busca: busca || undefined,
         }).then((p) => p.total) }}
-        depois={podeAlterar ? <AcaoDaBusca rotulo="Novo lançamento" Icone={Plus} aoTocar={() => setAberto('novo')} /> : undefined}
+        entre={celular ? <></> : mes}
+        depois={celular ? <><View style={estilos.linhaDoMes}>{mes}</View>{novo}</> : novo}
         seletores={(atuais, mudar) => (
           <>
             <GrupoDoPainel titulo="Identificação" primeiro>
@@ -143,17 +151,14 @@ export function AbaLancamentos({ podeAlterar, resultado }: {
               <SelecaoMultiplaSuspensa rotulo="Categoria" opcoes={opcoesDeCategoria} marcados={new Set(atuais.categorias)} rotuloDeTodos="Todas"
                 aoMudar={(m) => mudar({ ...atuais, categorias: opcoesDeCategoria.map((o) => o.valor).filter((v) => m.has(v)) })} style={estilos.cheio} />
             </GrupoDoPainel>
-            <GrupoDoPainel titulo="Datas">
-              {/* O mesmo par De/Até das Cobranças (intervalo aberto vale, como antes). */}
-              <CamposDePeriodo rotulo="Data do lançamento" valor={atuais.periodo} aoMudar={(periodo) => mudar({ ...atuais, periodo })} />
-            </GrupoDoPainel>
           </>
         )} />
       {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregarLista} /> : null}
       {!dados && lista.carregando ? <Esqueleto /> : null}
       {dados && dados.itens.length === 0 ? (
-        filtrado ? <Vazio titulo="Nenhum lançamento com esses filtros" texto="Tente outras datas, outro filtro ou limpe a busca."
-          acao={temFiltroDeLancamentos(filtros) ? { rotulo: 'Limpar filtros', aoTocar: () => aplicar(SEM_FILTROS_DE_LANCAMENTOS) } : undefined} />
+        filtrado ? <Vazio titulo="Nenhum lançamento com esses filtros" texto="Tente outro mês, outro filtro ou limpe a busca."
+          acao={temFiltroDeLancamentos(filtros) ? { rotulo: 'Limpar filtros', aoTocar: () => aplicar(limpoDosLancamentos(filtros)) } : escolha ? verTodosOsMeses : undefined} />
+          : escolha ? <Vazio titulo="Nenhum lançamento neste período" texto="Não há entrada nem saída registrada nestas datas." acao={verTodosOsMeses} />
           : <Vazio titulo="Nenhum lançamento" texto={podeAlterar ? 'Toque em Novo lançamento para registrar a primeira entrada ou saída.' : 'Os lançamentos registrados pela equipe aparecem aqui.'} />
       ) : null}
       {dados && dados.itens.length > 0 ? (
@@ -164,7 +169,7 @@ export function AbaLancamentos({ podeAlterar, resultado }: {
               // Entrada e saída não são status: texto do tipo com a cor só de sinal, sem selo.
               item={(l) => ({
                 titulo: l.descricao,
-                detalhe: `${valorComSinal(l)} · ${dataSemAnoCorrente(l.data, hojeEmBrasilia())}${l.categoria ? ` · ${l.categoria}` : ''}`,
+                detalhe: `${valorComSinal(l)} · ${dataSemAnoCorrente(l.data, hoje)}${l.categoria ? ` · ${l.categoria}` : ''}`,
                 extra: <TipoDoLancamento tipo={l.tipo} />,
               })}
               colunas={[
@@ -326,6 +331,7 @@ const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
   esmaecido: { opacity: 0.6 },
   cheio: { alignSelf: 'stretch' },
+  linhaDoMes: { flexBasis: '100%', flexDirection: 'row' },
   tipo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   paginacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
 });

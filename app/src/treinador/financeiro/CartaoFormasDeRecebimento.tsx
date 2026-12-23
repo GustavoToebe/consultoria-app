@@ -87,18 +87,21 @@ export function CartaoFormasDeRecebimento({
   podeAlterar,
   comInfinitePay,
   infinitePayConfigurada,
+  tagNaoSalva,
   comOvertrainingPay = false,
   overtrainingPayAtivo = false,
   overtrainingPaySituacao,
   homologacao,
   integracoes,
   tresColunas,
-  aoLigarInfinitePaySemTag,
+  aoIrParaATag,
 }: {
   podeAlterar: boolean;
   comInfinitePay: boolean;
   /** A InfiniteTag está salva (o "Pagar" da InfinitePay só aparece ao aluno com ela); `undefined` enquanto carrega. */
   infinitePayConfigurada: boolean | undefined;
+  /** A InfiniteTag do campo difere da salva (e se ela vale): a prévia segue o que está na tela. */
+  tagNaoSalva: { valida: boolean } | null;
   /** Overtraining Pay habilitado na plataforma. */
   comOvertrainingPay?: boolean;
   /** Subconta homologada (`ATIVA`): só então o interruptor do Overtraining Pay fica liberado. */
@@ -109,8 +112,8 @@ export function CartaoFormasDeRecebimento({
   /** A coluna "Integrações externas" (InfinitePay e Kiwify); nula quando nenhuma está na instalação. */
   integracoes?: ReactNode;
   tresColunas: boolean;
-  /** Ligou a InfinitePay sem a InfiniteTag salva: a aba leva o foco ao campo (nunca ao carregar a tela). */
-  aoLigarInfinitePaySemTag?: () => void;
+  /** Ligou a InfinitePay sem a InfiniteTag salva, ou tocou no link da prévia: a aba leva o foco ao campo (nunca ao carregar a tela). */
+  aoIrParaATag: () => void;
 }) {
   const { pode } = useSessao();
   const podeLer = pode('ALUNO_LER');
@@ -118,7 +121,8 @@ export function CartaoFormasDeRecebimento({
   const { dados, erro, recarregar, definir } = carga;
   // O que o formulário tem na tela, para a prévia. Vale só para a versão em que foi digitado: salvar ou recarregar traz outra.
   const [naTela, setNaTela] = useState<{ versao: number | null; estado: EstadoDasFormas } | null>(null);
-  const estadoDaPrevia = dados ? (naTela && naTela.versao === dados.versao ? naTela.estado : estadoDasFormas(dados)) : null;
+  const gravado = dados ? estadoDasFormas(dados) : null;
+  const estadoDaPrevia = naTela && dados && naTela.versao === dados.versao ? naTela.estado : gravado;
   // As formas são o único cartão da coluna delas (a homologação abre a coluna do meio): esticam até o fim da linha nas três colunas.
   const comHomologacao = comOvertrainingPay && !!homologacao;
   const doCartao = PREENCHER_A_COLUNA;
@@ -151,7 +155,7 @@ export function CartaoFormasDeRecebimento({
         comOvertrainingPay={comOvertrainingPay}
         overtrainingPayAtivo={overtrainingPayAtivo}
         overtrainingPaySituacao={overtrainingPaySituacao}
-        aoLigarInfinitePaySemTag={aoLigarInfinitePaySemTag}
+        aoLigarInfinitePaySemTag={aoIrParaATag}
         // Salvar ou recarregar esquece o que estava na tela (a chave digitada inclusive): a prévia volta ao gravado.
         aoSalvar={(novo) => { setNaTela(null); definir(novo); }}
         aoRecarregar={() => { setNaTela(null); recarregar(); }}
@@ -167,11 +171,13 @@ export function CartaoFormasDeRecebimento({
       integracoes={integracoes}
       previa={podeLer ? (
         <PreviaDoRecebimento
-          estado={estadoDaPrevia}
-          comInfinitePay={comInfinitePay}
-          infinitePayConfigurada={infinitePayConfigurada === true}
-          comOvertrainingPay={comOvertrainingPay}
-          overtrainingPayAtivo={overtrainingPayAtivo}
+          formas={estadoDaPrevia ? {
+            estado: estadoDaPrevia,
+            infinitePay: { naInstalacao: comInfinitePay, configurada: tagNaoSalva ? tagNaoSalva.valida : infinitePayConfigurada },
+            overtrainingPay: { naInstalacao: comOvertrainingPay, ativa: overtrainingPayAtivo },
+          } : null}
+          naoSalvo={!!tagNaoSalva || (!!estadoDaPrevia && !!gravado && formasAlteradas(estadoDaPrevia, gravado))}
+          aoIrParaATag={podeAlterar ? aoIrParaATag : undefined}
         />
       ) : null}
     />

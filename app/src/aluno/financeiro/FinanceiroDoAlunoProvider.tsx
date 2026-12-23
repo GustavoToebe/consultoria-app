@@ -2,16 +2,17 @@ import { useFocusEffect } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import type { CobrancaDoAluno, FinanceiroDoAluno } from '../../api/financeiroTipos';
+import type { FinanceiroDoAluno } from '../../api/financeiroTipos';
 import { lerOpcoesOvertrainingPay } from '../../api/alunoOvertrainingPay';
 import { financeiroDoAluno } from '../../api/rotas';
-import { acoesDePagamentoDoAluno, comoPagar, plataformaDoApp, type AcaoDePagamento, type ComoPagar } from '../../dominio/financeiro';
+import { plataformaDoApp } from '../../dominio/financeiro';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { codigoApi } from '../../ui/erros';
 import { useCarregar } from '../../ui/useCarregar';
+import { pagamentoDoAluno, type PagamentoDoAluno } from './pagamentoDoAluno';
 
-interface Valor {
+interface Valor extends PagamentoDoAluno {
   /** O módulo de pagamentos está ligado para a consultoria (vem de `GET /eu`). Desligado, o aluno não vê nada disso. */
   habilitado: boolean;
   /** Sem conexão o financeiro não é mostrado: nada dele fica guardado no aparelho. */
@@ -19,29 +20,12 @@ interface Valor {
   dados: FinanceiroDoAluno | undefined;
   erro: unknown;
   carregando: boolean;
-  /**
-   * Como o aluno vê as cobranças em aberto nesta plataforma (`comoPagar`): botão "Pagar", só informação (celular sem a
-   * chave da plataforma) ou "o treinador combina". Uma conta só para a Conta e para as pendências do Início.
-   */
-  modoDePagamento: ComoPagar;
-  /**
-   * O mesmo, por cobrança: a de saída nunca tem "Pagar" (só informação), em nenhuma plataforma; a cobrada pela Kiwify é
-   * `automatica` (D18).
-   */
-  modoDaCobranca: (c: DaCobranca) => ComoPagar;
-  /**
-   * As ações de pagamento de uma cobrança em aberto (`acoesDePagamentoDoAluno`): InfinitePay, link do treinador e Pix, conforme
-   * as formas que o servidor diz que se aplicam e o link do plano. Celular sem a chave da plataforma, saída e Kiwify: nenhuma.
-   */
-  acoesDaCobranca: (c: DaCobranca) => AcaoDePagamento[];
   /** Overtraining Pay (Asaas) ativo e homologado na consultoria. */
   overtrainingPayDisponivel: boolean;
   /** Indica se o aluno/responsável já tem CPF cadastrado para emissão transparente. */
   cpfPagadorCadastrado: boolean;
   recarregar: () => void;
 }
-
-type DaCobranca = Pick<CobrancaDoAluno, 'tipo' | 'cobrancaAutomatica'>;
 
 const Contexto = createContext<Valor | null>(null);
 
@@ -77,50 +61,17 @@ export function FinanceiroDoAlunoProvider({ children }: { children: ReactNode })
     document.addEventListener('visibilitychange', aoVoltar);
     return () => document.removeEventListener('visibilitychange', aoVoltar);
   }, [buscando, recarregar]);
-  const pagamentoOnline = chave !== null && carga.dados?.pagamentoOnline === true;
-  // As formas que o servidor diz que se aplicam e se o plano tem link próprio (o link só vale para mensalidade: a regra pura decide).
-  const formas = chave !== null ? carga.dados?.formasDePagamento : undefined;
-  const temLinkProprio = chave !== null && !!carga.dados?.plano?.linkDePagamento;
-  const opcoesPay = lerOpcoesOvertrainingPay(chave !== null ? carga.dados : undefined);
-  const { overtrainingPayDisponivel, cpfPagadorCadastrado } = opcoesPay;
-  const modoDePagamento = comoPagar(plataformaDoApp(Platform.OS), pagamentoOnline, { pagarNoIos, pagarNoAndroid }, 'MENSALIDADE', {
-    formas,
-    temLinkProprio,
-    overtrainingPayDisponivel,
-    cpfPagadorCadastrado,
-  });
-  const modoDaCobranca = useCallback(
-    (c: DaCobranca) =>
-      comoPagar(plataformaDoApp(Platform.OS), pagamentoOnline, { pagarNoIos, pagarNoAndroid }, c.tipo, {
-        formas,
-        temLinkProprio,
-        cobrancaAutomatica: c.cobrancaAutomatica,
-        overtrainingPayDisponivel,
-        cpfPagadorCadastrado,
-      }),
-    [pagamentoOnline, pagarNoIos, pagarNoAndroid, formas, temLinkProprio, overtrainingPayDisponivel, cpfPagadorCadastrado],
-  );
-  const acoesDaCobranca = useCallback(
-    (c: DaCobranca) =>
-      acoesDePagamentoDoAluno(plataformaDoApp(Platform.OS), pagamentoOnline, { pagarNoIos, pagarNoAndroid }, c.tipo, {
-        formas,
-        temLinkProprio,
-        cobrancaAutomatica: c.cobrancaAutomatica,
-        overtrainingPayDisponivel,
-        cpfPagadorCadastrado,
-      }),
-    [pagamentoOnline, pagarNoIos, pagarNoAndroid, formas, temLinkProprio, overtrainingPayDisponivel, cpfPagadorCadastrado],
-  );
+  const dados = chave === null ? undefined : carga.dados;
+  const { overtrainingPayDisponivel, cpfPagadorCadastrado } = lerOpcoesOvertrainingPay(dados);
+  const pagamento = useMemo(() => pagamentoDoAluno(dados, plataformaDoApp(Platform.OS), { pagarNoIos, pagarNoAndroid }), [dados, pagarNoIos, pagarNoAndroid]);
   const valor = useMemo<Valor>(
     () => ({
       habilitado: pagamentosHabilitados && !indisponivel,
       online,
-      dados: chave === null ? undefined : carga.dados,
+      dados,
       erro: carga.erro,
       carregando: carga.carregando,
-      modoDePagamento,
-      modoDaCobranca,
-      acoesDaCobranca,
+      ...pagamento,
       overtrainingPayDisponivel,
       cpfPagadorCadastrado,
       recarregar: carga.recarregar,
@@ -129,13 +80,10 @@ export function FinanceiroDoAlunoProvider({ children }: { children: ReactNode })
       pagamentosHabilitados,
       indisponivel,
       online,
-      chave,
-      carga.dados,
+      dados,
       carga.erro,
       carga.carregando,
-      modoDePagamento,
-      modoDaCobranca,
-      acoesDaCobranca,
+      pagamento,
       overtrainingPayDisponivel,
       cpfPagadorCadastrado,
       carga.recarregar,

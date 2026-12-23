@@ -389,6 +389,9 @@ public final class PagamentosDtos {
 
     public record PaginaCobrancas(List<CobrancaResponse> itens, long total, int pagina, Totais totais, Contagens contagens) { }
 
+    /** Um mês de vencimento ({@code AAAA-MM}) com cobrança no filtro e quantas são. */
+    public record MesComCobrancas(String mes, long quantidade) { }
+
     // ---- Cobrança avulsa ----
 
     /**

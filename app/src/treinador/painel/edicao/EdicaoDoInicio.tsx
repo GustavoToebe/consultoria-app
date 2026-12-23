@@ -6,7 +6,6 @@ import { useTema } from '../../../tema/TemaProvider';
 import { espaco, RAIO } from '../../../tema/tokens';
 import { comItensComoAlvos, ItemArrastavel, useArraste } from '../../../ui/ArrasteDaLista';
 import { Texto } from '../../../ui/Texto';
-import { LinhaDeBlocos } from '../FaixaDoPainel';
 import { linhasDaGrade } from '../grade';
 import { BarraDoBloco } from './BarraDoBloco';
 import { FaixaAdicionarBlocos } from './FaixaAdicionarBlocos';
@@ -89,7 +88,7 @@ export function EdicaoDoInicio({ itens, colunas, renderConteudo, aoMover, aoMuda
       {visiveis.length === 0 ? <Texto variante="suave">{FRASE_SEM_BLOCOS}</Texto> : (
         <View style={estilos.grade}>
           {linhas.map((linha) => (
-            <LinhaDeBlocos key={linha.map((c) => c.id).join(':')}
+            <View key={linha.map((c) => c.id).join(':')}
               style={[estilos.linha, linha.some((c) => c.id === arraste.de) ? estilos.linhaPorCima : null]}>
               <AlturaDasBarras>{(barras) => linha.map((c) => {
                 const b = porId.get(c.id);
@@ -121,7 +120,7 @@ export function EdicaoDoInicio({ itens, colunas, renderConteudo, aoMover, aoMuda
                   </ItemArrastavel>
                 );
               })}</AlturaDasBarras>
-            </LinhaDeBlocos>
+            </View>
           ))}
         </View>
       )}
@@ -138,7 +137,7 @@ export function EdicaoDoInicio({ itens, colunas, renderConteudo, aoMover, aoMuda
 }
 
 /**
- * A maior altura natural das barras de uma linha (o padrão da `LinhaDeBlocos` para as faixas): num bloco P a barra quebra
+ * A maior altura natural das barras de uma linha (a linha tem a chave dos blocos dela, então nenhuma medida sobra de outro arranjo): num bloco P a barra quebra
  * em duas linhas e no M vizinho não; sem isto o conteúdo dos dois começaria em alturas diferentes.
  */
 function AlturaDasBarras({ children }: { children: (barras: { maior: number; informar: (id: BlocoDoPainelId, altura: number) => void }) => ReactNode }) {

@@ -1812,10 +1812,12 @@ export interface VersaoDetalhe<C> {
   conteudo: C;
 }
 
-/** `GET /atualizacoes/{id}/prescricao/{treino|dieta}`: a versão que o aluno via em `referencia` (o envio; sem envio, agora). `versao` nula = nada publicado na pasta até lá. */
+/** `GET /atualizacoes/{id}/prescricao/{treino|dieta|mobilidade}`: a versão que o aluno via em `referencia` (o envio; sem envio, agora). `versao` nula = nada publicado na pasta até lá. */
 export interface PrescricaoDaAtualizacao<C> {
   referencia: string;
   versao: VersaoDetalhe<C> | null;
+  /** A versão publicada na mesma pasta agora (só para avisar que o plano mudou depois do envio); nula = nada publicado. */
+  atual?: { planoId: string; numero: number } | null;
 }
 
 /**
@@ -2691,8 +2693,7 @@ export interface EstadoDasNovidades {
  */
 export interface ItemDoSino {
   id: string;
-  /** `NOVIDADE` nunca vem da API: é a novidade do app montada por `dominio/notificacoes.itemDaNovidade`. */
-  origem: 'NOTIFICACAO' | 'COMUNICADO' | 'NOVIDADE';
+  origem: 'NOTIFICACAO' | 'COMUNICADO';
   tipo: string;
   titulo: string;
   texto: string;
@@ -2711,7 +2712,7 @@ export interface ListaDoSino {
   novidades: EstadoDasNovidades | null;
 }
 
-/** `GET /notificacoes/contagem`: avisos e comunicados ainda não lidos (as novidades não vistas o app soma do que já tem). */
+/** `GET /notificacoes/contagem`: avisos e comunicados ainda não lidos (o número do sino; as novidades não entram). */
 export interface ContagemDoSino {
   naoLidas: number;
 }

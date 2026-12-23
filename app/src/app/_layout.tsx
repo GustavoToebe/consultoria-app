@@ -115,7 +115,9 @@ function Conteudo() {
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     document.documentElement.style.colorScheme = barrasEscuras ? 'dark' : 'light';
-  }, [barrasEscuras]);
+    // A barra fina do `global.css`: clara só no escuro com a preferência desligada.
+    document.documentElement.dataset.barras = modo === 'ESCURO' && !barrasEscuras ? 'claras' : 'tema';
+  }, [barrasEscuras, modo]);
   useEffect(() => iniciarPwaWeb(), []);
   useEffect(() => {
     sincronizarThemeColorWeb(cores.fundo);

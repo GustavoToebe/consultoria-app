@@ -107,7 +107,7 @@ function MenuAluno() {
   const caminho = usePathname();
   const {atualizacao,online}=useAluno();
   // O sino do Início (N5): sem novidades (são só do treinador); a contagem só online.
-  const sino=useSinoDoPainel(0,online);
+  const sino=useSinoDoPainel(false,online);
   // O ponto no Início conta as pendências: a atualização a enviar, a anamnese a responder, o pagamento em aberto e o
   // aviso de compromisso ainda não visto (D12) e o contrato para assinar (T2).
   const anamnese=useAnamnese();

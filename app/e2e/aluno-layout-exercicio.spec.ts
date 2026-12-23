@@ -245,7 +245,7 @@ test('3440 × 1440: rolando até o fim das séries, o exercício e a 3ª coluna 
 
 test('1280 × 720: o exercício fica fixo ao rolar pelas séries', async ({ page }) => {
   await abrir(page, 1280, { altura: 720 });
-  // O primeiro desenho é o empilhado: as séries são remontadas em colunas na primeira medida (falha de 30/11: "Element is not attached").
+  // O primeiro desenho das colunas é o empilhado: espera o apoio assentar ao lado antes de medir.
   await expect.poll(async () => Math.round((await caixa(apoio(page))).width)).toBe(380);
   const quinta = cartoes(page).nth(4);
   await quinta.scrollIntoViewIfNeeded();
@@ -259,6 +259,8 @@ for (const [largura, altura] of [[1280, 720], [1366, 640]]) {
     await abrir(page, largura, { altura });
     // Rola até o fim de verdade (a roda sobre as séries), não só até o botão aparecer.
     const lista = page.getByRole('button', { name: 'Lista do dia' });
+    // Antes da primeira medida as séries ocupam o lugar da coluna de apoio: a roda cairia nela e rolaria o nome para fora.
+    await expect.poll(async () => Math.round((await caixa(apoio(page))).width)).toBe(380);
     const serie = await caixa(cartoes(page).first());
     await page.mouse.move(serie.x, serie.y);
     // A página ainda cresce enquanto os dados chegam: gira a roda de novo até o fim de verdade.

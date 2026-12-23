@@ -8,6 +8,7 @@ import { fixarHoje } from './aluno';
 import { acaoDoLote } from './barra-de-selecao';
 import { TEXTO_SEM_INADIMPLENTES } from '../src/dominio/inadimplentesPorAluno';
 import { COBRANCA_ATRASADA, estadoFinanceiro, filtrarCobrancasFalsas, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { escolherMes } from './seletor-de-mes';
 
 /**
  * Cobranças: segmentos e situações (30/11; topo numa linha, 21/12, `docs/planos/cobrancas-topo-21-12.md`). Os segmentos
@@ -105,12 +106,6 @@ async function painelParado(page: Page) {
   const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
   const largura = page.viewportSize()?.width ?? 0;
   await expect.poll(async () => { const b = await painel.boundingBox(); return b ? Math.round(b.x + b.width) : Infinity; }).toBeLessThanOrEqual(largura);
-}
-/** Escolhe um item da lista do mês de vencimento. */
-async function escolherMes(page: Page, rotulo: string) {
-  await page.getByRole('button', { name: /^Mês de vencimento: .*Escolher\.$/ }).click();
-  await page.getByRole('listbox', { name: 'Mês de vencimento' }).getByRole('option', { name: rotulo, exact: true }).click();
-  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
 }
 const ultimoPedido = (pedidos: PedidoFalso[]) => pedidos.filter((p) => p.caminho === '/financeiro/cobrancas').at(-1);
 const nomesDaLista = (page: Page) => page.getByRole('button', { name: /^Abrir (cobrança|cobrança avulsa) de/ })

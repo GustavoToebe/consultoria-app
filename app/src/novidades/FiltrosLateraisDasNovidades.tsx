@@ -11,25 +11,27 @@ import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 import { TIPOS, type TipoDaNovidade } from './leitura';
 import { categoriaDoTipo } from './coresDoTipo';
-import { filtroAtivo, ROTULO_DO_TIPO, SEM_FILTRO, type contagensDoFiltro, type FiltroDasNovidades } from './regras';
+import { filtroAtivo, ROTULO_DO_TIPO, SEM_FILTRO, textoDaSemana, type contagensDoFiltro, type FiltroDasNovidades } from './regras';
 
 /** Os textos do campo de busca, os mesmos da barra do celular (o rótulo é o nome que os testes procuram). */
 export const BUSCA_DAS_NOVIDADES = { rotulo: 'Buscar nas novidades', placeholder: 'Palavra do título ou do texto' } as const;
 
 /**
  * Coluna de filtros da página (arranjos `filtros` e `completo`), no lugar do botão "Filtros": a busca no topo e, num
- * cartão, as listas Tipo, Área e "Só não vistas" (esta só com o estado do servidor conhecido), cada opção com quantas
+ * cartão, a semana escolhida (só quando se chega pela linha "Novidades da semana" do sino) e as listas Tipo, Área e "Só não vistas" (esta só com o estado do servidor conhecido), cada opção com quantas
  * novidades traria (`contagensDoFiltro`: a busca e os outros filtros valem, a própria faceta não). Tocar liga; tocar de
  * novo desliga (`aria-pressed`, seleção neutra com ✓, como a "Equipe por perfil"). "Limpar filtros" só com filtro ligado.
  * Área: `areas` já vem de `areasDoFiltro` (só as com novidade, maior contagem primeiro); com área escondida, `alternarAreas`
  * põe "Mostrar todas as áreas" embaixo da lista. Quem chama a deixa parada ao rolar (`useFixoAoRolar`, pelo `style`).
  */
-export function FiltrosLateraisDasNovidades({ busca, aoBuscar, filtro, aoMudar, contagens, areas, alternarAreas, comNaoVistas, style }: {
+export function FiltrosLateraisDasNovidades({ busca, aoBuscar, filtro, aoMudar, contagens, naSemana, areas, alternarAreas, comNaoVistas, style }: {
   busca: string;
   aoBuscar: (texto: string) => void;
   filtro: FiltroDasNovidades;
   aoMudar: (filtro: FiltroDasNovidades) => void;
   contagens: ReturnType<typeof contagensDoFiltro>;
+  /** Quantas a semana escolhida (`filtro.semana`, vinda do sino) mostra agora. */
+  naSemana: number;
   areas: readonly string[];
   /** Só com área escondida (zero nos filtros de agora): o botão que mostra todas ou só as com novidade. */
   alternarAreas?: AlternarAreas;
@@ -45,6 +47,11 @@ export function FiltrosLateraisDasNovidades({ busca, aoBuscar, filtro, aoMudar, 
         autoCapitalize="none" autoCorrect={false} spellCheck={false} autoComplete="off" enterKeyHint="search" />
       <Cartao>
         <View style={estilos.grupos}>
+          {filtro.semana ? (
+            <Grupo titulo="Semana">
+              <ItemDoFiltro rotulo={textoDaSemana(filtro.semana)} total={naSemana} marcado aoTocar={() => aoMudar({ ...filtro, semana: null })} />
+            </Grupo>
+          ) : null}
           <Grupo titulo="Tipo">
             {TIPOS.map((t) => (
               <ItemDoFiltro key={t} rotulo={ROTULO_DO_TIPO[t]} total={contagens.tipos[t]} marcado={filtro.tipo === t} aoTocar={() => alternarTipo(t)}
