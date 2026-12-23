@@ -34,6 +34,7 @@ export function alimentoDaTaco(c: CatalogoAlimento): Alimento {
     carboidrato: c.carboidrato,
     gordura: c.gordura,
     fibra: c.fibra ?? null,
+    tracos: c.tracos,
     gramasPorUnidade: null,
     fonte: CITACAO_DA_TACO,
     origem: ORIGEM_DA_TACO,

@@ -3,7 +3,7 @@ import { createRef } from 'react';
 import { Platform, View } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { fundoDoVidro, TOKENS_STNDRD_ESCURO } from '../tema/tokens';
+import { fundoDoVidro, VIDRO_ESCURO } from '../tema/tokens';
 import { useReduzirTransparencia } from './useReduzirTransparencia';
 import { AlvoDoVidro, Vidro, vidroComBlur } from './Vidro';
 
@@ -18,11 +18,11 @@ jest.mock('expo-blur', () => {
 });
 const mockContraste = { valor: 'PADRAO' };
 jest.mock('../tema/TemaProvider', () => ({
-  useTema: () => ({ stndrd: require('../tema/tokens').TOKENS_STNDRD_ESCURO, modo: 'ESCURO', preferencias: { contraste: mockContraste.valor } }),
+  useTema: () => ({ vidro: require('../tema/tokens').VIDRO_ESCURO, modo: 'ESCURO', preferencias: { contraste: mockContraste.valor } }),
 }));
 jest.mock('./useReduzirTransparencia', () => ({ useReduzirTransparencia: jest.fn(() => false) }));
 
-const vidro = TOKENS_STNDRD_ESCURO.glass;
+const vidro = VIDRO_ESCURO;
 
 function montar(alvo?: React.RefObject<View | null>): ReactTestRenderer {
   let raiz!: ReactTestRenderer;

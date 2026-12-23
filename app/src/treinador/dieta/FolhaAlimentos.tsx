@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { buscarNaTaco } from '../../api/rotas';
 import type { Alimento, CatalogoAlimento, ItemDieta } from '../../api/tipos';
-import { LEGENDA_DO_TRACO, textoMostrando } from '../../dominio/catalogo';
+import { LEGENDA_DO_TRACO, temTracoNaLinha, textoMostrando } from '../../dominio/catalogo';
 import {
   type ImpedimentoDoCandidato, impedimentoDoCandidato, macroPredominante, rotuloDoAdicionarSubstitutos, semOAlimentoAtual, TEXTO_DO_IMPEDIMENTO, textoDaSelecaoDeSubstitutos, vagasDeSubstituto,
 } from '../../dominio/substitutos';
@@ -240,7 +240,7 @@ export function FolhaAlimentos({
           <View style={estilos.cabecalho}>
             <View style={estilos.titulo}>
               <Texto variante="pequeno" cor={cores.textoSuave}>{total === 1 ? '1 alimento' : `${inteiroComMilhar(total)} alimentos`}</Texto>
-              <DicaDeTexto rotulo="Como ler a lista" texto={LEGENDA} />
+              <DicaDeTexto rotulo="Como ler a lista" texto={visiveis.some(temTracoNaLinha) ? `${LEGENDA} ${LEGENDA_DO_TRACO}.` : LEGENDA} />
             </View>
           </View>
         ) : null;
@@ -358,7 +358,8 @@ function ComCaixa({ marcado, desabilitado, children }: { marcado: boolean; desab
 
 /** "Por 100 g · 128 kcal" e P, C, G e Fibra com as marcas, numa linha; sem kcal, a porção (ou "—"), como na Biblioteca. */
 function ValoresNaEscolha({ alimento: a }: { alimento: Alimento }) {
-  if (a.kcal == null) return <ValoresDoAlimento alimento={a} />;
+  // Com traço, a linha é a da Biblioteca: a `ValoresDaDieta` só aceita número.
+  if (a.kcal == null || temTracoNaLinha(a)) return <ValoresDoAlimento alimento={a} tracos={a.tracos} />;
   return (
     <View style={estilos.valores}>
       <Texto variante="pequeno" numerico>{`Por ${numeroParaTela(a.baseQuantidade)} ${a.baseUnidade} · ${kcalNaTela(a.kcal)} kcal`}</Texto>

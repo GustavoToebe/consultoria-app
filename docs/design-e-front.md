@@ -363,7 +363,7 @@ Qualquer outro lugar precisa de decisão nova.
   mínimo para os pisos que já existiam (o texto da caixa `Alerta` direto na página e a série feita do aluno a 4,5:1):
   Claro `sucesso` `#0C6638`, `atencao` `#804D00`, `perigo` `#AB152E`; Areia `#0A5931`, `#704300`, `#961329`; `perigo` da
   Meia-noite `#FF4F6B` e do Oceano `#FF526E` (a faixa e a pílula deles). Informação e conquista ficaram como decididas.
-  Os tokens neon do estudo (`stndrd.neon`) só sobram no Financeiro, marcados `shortcut:` em `tema/tokens.ts`.
+  Os tokens neon do estudo saíram do código em 23/12; o tema só leva o vidro (`useTema().vidro`, `tema/tokens.ts`).
 - **Casos que não estão na tabela** (04/11; teste `dominio/corPorSituacao.test.ts`):
   - **Atualização revisada** (11/11, segundo guia): para o treinador `neutro` (`statusAtualizacaoTreinador`: é
     informativa; "Para revisar" segue `atencao`); para o aluno continua `sucesso`.

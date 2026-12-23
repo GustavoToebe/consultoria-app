@@ -19,7 +19,7 @@ import {
   previaDeConversao,
 } from '../../dominio/fatoresDoAlimento';
 import { erroDaFibra, type Totais } from '../../dominio/dieta';
-import { LEGENDA_DO_TRACO } from '../../dominio/catalogo';
+import { LEGENDA_DO_TRACO, temTracoNaLinha } from '../../dominio/catalogo';
 import { mascaraDeNumero, numeroParaTela, SEM_DADO } from '../../dominio/formatos';
 import { baseadoNaTaco, SELO_BASEADO_NA_TACO } from '../../dominio/taco';
 import { kcalDoAlimento, kcalDosMacros } from '../../dominio/kcalDosMacros';
@@ -106,7 +106,7 @@ interface ValoresDaLinha {
  * "Por 100 g" e os valores dessa quantidade pela peça do aluno (`ValoresDaDieta`: kcal e P, C e G com a marca da cor, guia
  * de 13/11 pág. 10). Sem kcal (suplemento sem tabela), a porção ou "—", como antes: nunca "— kcal" inventado. A fibra vem
  * depois dos macros, "Fibra —" quando o alimento não a tem (V089). A mesma linha na aba Alimentos, na folha de alimentos
- * da dieta e no catálogo; `tracos` (só o catálogo, da TACO) troca o número desses nutrientes por "Tr", nunca 0. Item da
+ * da dieta e no catálogo; `tracos` (marca da fonte, no catálogo e na cópia dele) troca o número desses nutrientes por "Tr", nunca 0. Item da
  * TACO (17/12) passa `sodio` (já com a marca, `sodioNaTela`): a linha mostra o sódio e, sem kcal, "— kcal" com os macros (a
  * TACO tem item sem caloria e com os outros valores).
  */
@@ -317,13 +317,13 @@ export function AbaAlimentos() {
         {dados.length === 0 ? <ImportarDePlanilha destino="alimentos" /> : null}
         </>
       ) : null}
-      {lista.length ? <LegendaDosAlimentos /> : null}
+      {lista.length ? <LegendaDosAlimentos comTraco={lista.some(temTracoNaLinha)} /> : null}
       {lista.length ? <ListaEmColunas divisorias>{lista.map((a) => (s.selecionando ? (
-        <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} />} descricao={descricaoDoAlimento(a) ?? undefined}
+        <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} tracos={a.tracos} />} descricao={descricaoDoAlimento(a) ?? undefined}
           selos={selosDoAlimento(a)}
           inicio={<CaixaDoItem s={s} id={a.id} nome={a.nome} />} marcado={s.marcados.has(a.id)} aoTocarTextos={() => s.alternar(a.id)} />
       ) : (
-        <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} />} descricao={descricaoDoAlimento(a) ?? undefined}
+        <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} tracos={a.tracos} />} descricao={descricaoDoAlimento(a) ?? undefined}
           selos={selosDoAlimento(a)}
           acoesAoLado
           acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><IconeBotao Icone={Pencil} moldura rotulo={`Editar ${a.nome}`} aoTocar={() => setEditando(a)} /></Permitido>} />

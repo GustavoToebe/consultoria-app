@@ -30,12 +30,12 @@ import {
   marcaParaTexto,
   paletaDe,
   textoSobre,
-  tokensStndrdDe,
+  vidroDe,
   type ChaveDeIdentificacao,
   type CorDeIdentificacao,
   type Cores,
   type ModoDoTema,
-  type TokensStndrd,
+  type TokensDoVidro,
   type VarianteDoTema,
 } from './tokens';
 
@@ -51,8 +51,8 @@ interface ValorTema {
   /** Variante das cores fixas (agenda, perfil, identificação, destaque): a da paleta em uso. */
   variante: VarianteDoTema;
   cores: Cores;
-  /** Vidro (Onda 2) e o `neon` legado do Financeiro (ver `tokens.ts`) para o modo em uso. */
-  stndrd: TokensStndrd;
+  /** Vidro (Onda 2) para o modo em uso (ver `tokens.ts`). */
+  vidro: TokensDoVidro;
   /** Espessura do contorno do bloco e do item (1 px; 2 px com "Bordas reforçadas"). */
   bordas: { bloco: number; item: number };
   marca: string;
@@ -181,7 +181,7 @@ export function TemaProvider({ children }: { children: ReactNode }) {
       modo,
       variante,
       cores,
-      stndrd: tokensStndrdDe(modo),
+      vidro: vidroDe(modo),
       bordas: espessurasDasBordas(preferencias.bordasReforcadas),
       marca,
       sobreMarca: textoSobre(marca),
@@ -220,7 +220,7 @@ export function PapelClaro({ children }: { children: ReactNode }) {
   const valor = useTema();
   const claro = paletaDe('CLARO');
   const papel = useMemo<ValorTema>(() => ({
-    ...valor, modo: claro.modo, variante: claro.variante, cores: claro.cores, stndrd: tokensStndrdDe(claro.modo),
+    ...valor, modo: claro.modo, variante: claro.variante, cores: claro.cores, vidro: vidroDe(claro.modo),
     marcaTexto: marcaParaTexto(valor.marca, claro.cores.superficie3),
     identificacao: { ...coresDeIdentificacao(claro.cores, claro.variante), AGUA: corDaAgua(claro.cores, claro.variante) },
   }), [valor, claro]);
