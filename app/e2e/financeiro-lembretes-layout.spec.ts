@@ -84,22 +84,25 @@ for (const { largura, altura, recolhido, colunas } of LARGURAS) {
     }
 
     {
-      const [a, d, p] = await Promise.all((['ANTES', 'NO_DIA', 'DEPOIS'] as const).map((t) => caixa(coluna(page, t))));
-      const [ea, ed, ep] = await Promise.all((['ANTES', 'NO_DIA', 'DEPOIS'] as const).map((t) => caixa(page.getByTestId(`previa-do-email-${t}`))));
-      if (colunas) {
-        for (const c of [d, p]) {
-          expect(Math.abs(c.y - a.y)).toBeLessThan(2);
-          expect(Math.abs(c.width - a.width)).toBeLessThan(2);
+      // Folha/grade ainda assentando: as caixas lidas em quadros diferentes não batiam na CI (22/12). Repete até valer no mesmo estado.
+      await expect(async () => {
+        const [a, d, p] = await Promise.all((['ANTES', 'NO_DIA', 'DEPOIS'] as const).map((t) => caixa(coluna(page, t))));
+        const [ea, ed, ep] = await Promise.all((['ANTES', 'NO_DIA', 'DEPOIS'] as const).map((t) => caixa(page.getByTestId(`previa-do-email-${t}`))));
+        if (colunas) {
+          for (const c of [d, p]) {
+            expect(Math.abs(c.y - a.y)).toBeLessThan(2);
+            expect(Math.abs(c.width - a.width)).toBeLessThan(2);
+          }
+          expect(d.x).toBeGreaterThan(a.x + a.width);
+          expect(p.x).toBeGreaterThan(d.x + d.width);
+          // Os três e-mails terminam na mesma base (o papel cresce até a do mais longo).
+          for (const e of [ed, ep]) expect(Math.abs(e.y + e.height - (ea.y + ea.height))).toBeLessThan(2);
+        } else {
+          expect(d.y).toBeGreaterThan(a.y + a.height - 1);
+          expect(p.y).toBeGreaterThan(d.y + d.height - 1);
+          expect(Math.abs(d.x - a.x)).toBeLessThan(2);
         }
-        expect(d.x).toBeGreaterThan(a.x + a.width);
-        expect(p.x).toBeGreaterThan(d.x + d.width);
-        // Os três e-mails terminam na mesma base (o papel cresce até a do mais longo).
-        for (const e of [ed, ep]) expect(Math.abs(e.y + e.height - (ea.y + ea.height))).toBeLessThan(2);
-      } else {
-        expect(d.y).toBeGreaterThan(a.y + a.height - 1);
-        expect(p.y).toBeGreaterThan(d.y + d.height - 1);
-        expect(Math.abs(d.x - a.x)).toBeLessThan(2);
-      }
+      }).toPass({ timeout: 5_000 });
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errosDaPagina).toEqual([]);
