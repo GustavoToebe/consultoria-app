@@ -1,5 +1,6 @@
 package br.com.treinos.api.exames;
 
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.conta.IndisponivelNoTeste;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
@@ -39,10 +40,12 @@ public class AlunoExamesController {
 
     private final ExameService exames;
     private final ArquivoDeExameService arquivos;
+    private final LimiteTentativas limite;
 
-    public AlunoExamesController(ExameService exames, ArquivoDeExameService arquivos) {
+    public AlunoExamesController(ExameService exames, ArquivoDeExameService arquivos, LimiteTentativas limite) {
         this.exames = exames;
         this.arquivos = arquivos;
+        this.limite = limite;
     }
 
     @PreAuthorize("hasRole('ALUNO')")
@@ -104,6 +107,7 @@ public class AlunoExamesController {
     @IndisponivelNoTeste
     @PostMapping("/{exameId}/ler")
     public LeituraProposta ler(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID exameId) {
+        limite.leituraDeExame(eu.consultoriaId(), eu.usuarioId());
         return arquivos.lerComIa(AlunoAppService.alunoDaSessao(eu), exameId, true);
     }
 }

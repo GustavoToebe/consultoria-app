@@ -402,6 +402,19 @@ public class LimiteTentativas {
         porUsuario("importacao-assistida", usuarioId, 120);
     }
 
+    /**
+     * Leitura de laudo por IA (aluno e equipe): 10 por usuário da consultoria por hora. Cada chamada custa dinheiro e prende a
+     * thread por até 3 min; chamado antes de qualquer checagem, então toda tentativa conta.
+     */
+    public void leituraDeExame(java.util.UUID consultoriaId, java.util.UUID usuarioId) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("leitura-exame", consultoriaId + "|" + usuarioId), agora, 3_600_000L);
+        if (estado.tentativas() > 10) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora),
+                    "Muitas leituras com IA em pouco tempo. Tente de novo mais tarde ou digite os valores.", "EXAME_LEITURA_LIMITE");
+        }
+    }
+
     /** Importar o texto do modelo de contrato (Word ou PDF): balde próprio, 30 por usuário por hora. */
     public void importacaoDeContrato(java.util.UUID usuarioId) {
         porUsuario("importacao-contrato", usuarioId, 30);
