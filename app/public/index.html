@@ -256,6 +256,9 @@
       #abertura .queda{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:radial-gradient(ellipse 190px 130px at 50% 50%,rgba(0,0,0,0.06) 72%,#000 100%);mask-image:radial-gradient(ellipse 190px 130px at 50% 50%,rgba(0,0,0,0.06) 72%,#000 100%)}
       #abertura .queda i{position:absolute;left:0;right:0;top:-844px;bottom:0;background-position:50% 0;animation:queda 26s linear infinite}
       #abertura .q1{background-image:var(--fe-q1);background-size:610px 844px}#abertura .queda .q2{background-image:var(--fe-q2);background-size:730px 844px;animation-duration:18s}#abertura .queda .q3{background-image:var(--fe-q3);background-size:890px 844px;animation-duration:12s}
+      /* Durante a abertura (≈ 1 s) a neve e o confete esperam: são o que mais pesa num aparelho fraco. */
+      html[data-abertura="animando"] #abertura .queda{display:none}
+      html[data-abertura="animando"] #abertura .festa *{animation-play-state:paused}
       @keyframes queda{from{transform:none}to{transform:translateY(844px)}}
       #abertura .fogo{transform-origin:center;animation:fogo 2.8s ease-out infinite}#abertura .g2{animation-delay:-.9s}#abertura .g3{animation-delay:-1.8s}#abertura .g4{animation-delay:-1.3s}#abertura .g5{animation-delay:-.4s}
       #abertura .oa{--c1:var(--fe-ouro);--c2:#E11D2A}#abertura .vo{--c1:#E11D2A;--c2:var(--fe-ouro)}#abertura .bo{--c1:var(--fe-branco);--c2:var(--fe-ouro)}#abertura .ob{--c1:var(--fe-ouro);--c2:var(--fe-branco)}
