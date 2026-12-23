@@ -787,7 +787,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
 
 /** Título, selo de período e descrição do cartão (o selo "Desde o primeiro registro" também existe no cartão Fotos). */
 const faixaDoCartao = (page: Page) =>
-  page.locator('div').filter({ has: page.getByRole('heading', { name: 'Avaliação física', exact: true }) }).filter({ hasNotText: 'Fotos' }).last();
+  page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Avaliação física', exact: true }) });
 
 for (const largura of LARGURAS) {
   test(`vazio: a equipe vê uma frase só e "Nova avaliação"; o aluno vê o vazio de sempre em ${largura}px`, async ({ page }) => {

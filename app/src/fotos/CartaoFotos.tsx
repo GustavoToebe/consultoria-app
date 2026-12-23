@@ -133,7 +133,7 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
   return (
     <Cartao style={style} titulo="Fotos" periodo={temFoto && filtro.data === 'TUDO' ? periodoDesdeOPrimeiro(dados.map((f) => f.data)) : undefined}
       descricao={doAluno ? SOBRE_AS_FOTOS : undefined}
-      aoLadoDoTitulo={temFoto && !doAluno ? <DicaDeTexto rotulo="Sobre as fotos" texto={SOBRE_AS_FOTOS} /> : undefined}
+      aoLadoDoTitulo={doAluno ? undefined : temFoto ? <DicaDeTexto rotulo="Sobre as fotos" texto={SOBRE_AS_FOTOS} /> : null}
       acoes={permiteAntigas ? <Botao rotulo="Adicionar fotos antigas" tipo="acao" Icone={Plus} aoTocar={() => setAdicionando(true)} /> : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto /> : null}

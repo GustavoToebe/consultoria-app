@@ -158,7 +158,7 @@ export function CartaoAvaliacaoFisica(p: Props) {
       periodo={dados && !vazioDaEquipe && !periodo ? periodoDesdeOPrimeiro(dados.map((a) => a.data)) : undefined}
       descricao={vazioDaEquipe ? 'Nenhuma avaliação registrada. Circunferências em centímetros, por data.'
         : daEquipe && !periodo ? 'Circunferências em centímetros, por data.' : undefined}
-      aoLadoDoTitulo={periodo && !vazioDaEquipe ? <DicaDeTexto rotulo="Sobre a avaliação física" texto="Circunferências em centímetros, por data. O Comparar usa qualquer data, também de fora do período." /> : undefined}
+      aoLadoDoTitulo={!periodo ? undefined : vazioDaEquipe ? null : <DicaDeTexto rotulo="Sobre a avaliação física" texto="Circunferências em centímetros, por data. O Comparar usa qualquer data, também de fora do período." />}
       acoes={podeGravar ? <Botao rotulo="Nova avaliação" tipo="acao" Icone={Plus} aoTocar={() => abrirFolha('nova')} /> : null}>
       {erro && !semConexao ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={tentarDeNovo} /> : null}
       {semConexao ? <Texto variante="suave">Sem conexão.</Texto> : null}
