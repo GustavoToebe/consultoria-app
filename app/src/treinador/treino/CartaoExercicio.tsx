@@ -360,7 +360,8 @@ const estilos = StyleSheet.create({
   infoDaExecucao: { paddingTop: 18 + espaco(0.5) },
   tituloDasSeries: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   tituloETotal: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(0.75) },
-  acoesDasSeries: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), marginLeft: 'auto' },
+  // Encolhe até a largura do cartão para os botões quebrarem linha (sem isto o "Salvar como receita" saía cortado em 390).
+  acoesDasSeries: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), marginLeft: 'auto', flexShrink: 1, maxWidth: '100%' },
   corpo: { gap: espaco(1.5), padding: espaco(1.5), paddingTop: espaco(2) },
   linhaExecucao: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5), alignItems: 'flex-start' },
   cadencia: { width: 200 },

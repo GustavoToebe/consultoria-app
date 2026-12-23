@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { arranjoDoMural, LARGURA_DA_LATERAL, LARGURA_DO_FEED, VAO_DA_LATERAL } from '../dominio/arranjoDoMural';
 import { espaco } from '../tema/tokens';
+import { useAlturaDaColunaGrudada } from '../ui/useAlturaDaColunaGrudada';
 
 /** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo de `FormMarca`). */
 const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), overflowY: 'auto' } : {}) as unknown as ViewStyle;
@@ -26,7 +27,7 @@ export function MuralComLateral({ lateral, temLateral, rotulo, idDaLateral, area
   children: ReactNode;
 }) {
   const [area, setArea] = useState<number | null>(null);
-  const janela = useWindowDimensions();
+  const alturaMaxima = useAlturaDaColunaGrudada();
   const arranjo = arranjoDoMural(area, temLateral, areaParaALateral);
   return (
     <View onLayout={(e) => setArea(e.nativeEvent.layout.width)} style={arranjo === 'lado' ? estilos.ladoALado : undefined}>
@@ -36,7 +37,7 @@ export function MuralComLateral({ lateral, temLateral, rotulo, idDaLateral, area
       </View>
       {arranjo === 'lado' ? (
         <View testID={idDaLateral} role="complementary" aria-label={rotulo}
-          style={[estilos.lateral, GRUDADA, Platform.OS === 'web' && { maxHeight: janela.height - espaco(4) }]}>
+          style={[estilos.lateral, GRUDADA, Platform.OS === 'web' && { maxHeight: alturaMaxima }]}>
           {lateral(false, LARGURA_DA_LATERAL)}
         </View>
       ) : null}

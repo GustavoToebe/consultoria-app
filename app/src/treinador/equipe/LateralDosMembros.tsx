@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { MembroEquipe, PerfilEquipe } from '../../api/equipeTipos';
 import { useTema } from '../../tema/TemaProvider';
@@ -8,6 +8,7 @@ import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { useAlturaDaColunaGrudada } from '../../ui/useAlturaDaColunaGrudada';
 import { textoDoEnvio } from './convitesEPerfis';
 
 /** ~360 px ao lado da tabela, com o vão do Mural (32, o dobro do de dentro dos cartões). */
@@ -30,10 +31,10 @@ export function LateralDosMembros({ convites, acoesDoConvite, contagens, perfilF
   perfilFiltrado: string | null;
   aoTocarPerfil: (id: string) => void;
 }) {
-  const janela = useWindowDimensions();
+  const alturaMaxima = useAlturaDaColunaGrudada();
   return (
     <View testID="lateral-dos-membros" role="complementary" aria-label="Convites e perfis da equipe"
-      style={[estilos.lateral, GRUDADA, Platform.OS === 'web' && { maxHeight: janela.height - espaco(4) }]}>
+      style={[estilos.lateral, GRUDADA, Platform.OS === 'web' && { maxHeight: alturaMaxima }]}>
       <Cartao titulo="Convites pendentes">
         {convites.length ? (
           <View style={estilos.lista}>

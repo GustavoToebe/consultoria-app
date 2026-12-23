@@ -236,7 +236,10 @@ test('1280 e 1920 dentro das Configurações: modelos e prazo no layout novo de 
     if (largura === 1920) await mesmaAltura(page);
     else expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
     await opcaoDoPrazo(page, 'Travar depois de um prazo').click();
-    await page.getByRole('button', { name: 'Salvar prazo' }).scrollIntoViewIfNeeded();
+    // Fim da rolagem: antes dele o rodapé está grudado na base da janela, por cima do cartão.
+    await page.getByRole('button', { name: 'Salvar prazo' }).evaluate((el) => {
+      for (let e = el.parentElement; e; e = e.parentElement) if (/(auto|scroll)/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight;
+    });
     const salvar = (await page.getByRole('button', { name: 'Salvar prazo' }).boundingBox())!;
     const prazoComRodape = (await cartaoDe(page, 'Prazo para assinar').boundingBox())!;
     expect(salvar.x).toBeGreaterThanOrEqual(prazoComRodape.x - 1);
