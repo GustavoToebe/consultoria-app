@@ -8,6 +8,7 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.Atualizar
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.GrupoImportavel;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RespostaDuvidaRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoDetalhe;
+import br.com.treinos.api.importacao.assistida.ia.CreditosDaLeitura;
 import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
 import br.com.treinos.api.importacao.assistida.ia.InterpretadorClaude;
 import br.com.treinos.api.importacao.assistida.ia.InterpretadorGemini;
@@ -78,7 +79,7 @@ class ImportacaoAssistidaServiceTest {
         ConfiguracaoIaImportacao config = new ConfiguracaoIaImportacao();
         config.setProvedor("regras");
         RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(config, new InterpretadorGemini(config, json),
-                new InterpretadorClaude(config, json), new InterpretadorPorRegras());
+                new InterpretadorClaude(config, json), new InterpretadorPorRegras(), org.mockito.Mockito.mock(CreditosDaLeitura.class));
         service = new ImportacaoAssistidaService(sessoes, arquivos, apelidos, alunos, json, roteador,
                 mock(br.com.treinos.api.receitas.ReceitaService.class));
     }
@@ -793,7 +794,7 @@ class ImportacaoAssistidaServiceTest {
         ConfiguracaoIaImportacao config = new ConfiguracaoIaImportacao();
         config.setProvedor("regras");
         RoteadorInterpretadorIa vigiado = new RoteadorInterpretadorIa(config, new InterpretadorGemini(config, json),
-                new InterpretadorClaude(config, json), new InterpretadorPorRegras()) {
+                new InterpretadorClaude(config, json), new InterpretadorPorRegras(), org.mockito.Mockito.mock(CreditosDaLeitura.class)) {
             @Override
             public ExecucaoInterpretacao interpretarComModo(br.com.treinos.api.importacao.assistida.ia.ContextoIa contexto,
                                                             UUID sessaoId,
@@ -844,7 +845,7 @@ class ImportacaoAssistidaServiceTest {
         ConfiguracaoIaImportacao config = new ConfiguracaoIaImportacao();
         config.setProvedor("claude");
         RoteadorInterpretadorIa ia = new RoteadorInterpretadorIa(config, new InterpretadorGemini(config, json),
-                new InterpretadorClaude(config, json), new InterpretadorPorRegras()) {
+                new InterpretadorClaude(config, json), new InterpretadorPorRegras(), org.mockito.Mockito.mock(CreditosDaLeitura.class)) {
             @Override
             public ExecucaoInterpretacao interpretarComModo(br.com.treinos.api.importacao.assistida.ia.ContextoIa c,
                                                             UUID sessaoId,

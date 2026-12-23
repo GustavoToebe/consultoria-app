@@ -3,9 +3,12 @@ package br.com.treinos.api.pagamentos;
 import br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio.Reservado;
 import br.com.treinos.api.pagamentos.ConclusaoDoAviso.Preparo;
 import br.com.treinos.api.pagamentos.ConclusaoDoAviso.Resultado;
+import br.com.treinos.api.pagamentos.provedor.ConsultaDeCobranca;
+import br.com.treinos.api.pagamentos.provedor.CredencialDoProvedor;
 import br.com.treinos.api.pagamentos.provedor.PedidoDeConsulta;
 import br.com.treinos.api.pagamentos.provedor.ProvedorDePagamento;
 import br.com.treinos.api.pagamentos.provedor.ProvedoresDePagamento;
+import br.com.treinos.api.pagamentos.provedor.SituacaoNormalizada;
 import br.com.treinos.api.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,7 +21,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Transforma os avisos da InfinitePay (caixa de entrada {@code aviso_de_pagamento}) em baixa, estorno ou conferência. O
@@ -112,10 +117,32 @@ public class ConciliadorInfinitePay {
         }
         ProvedorDePagamento provedor = provedores.buscar(RecebimentoOnlineService.PROVEDOR)
                 .orElseThrow(() -> new IllegalStateException("Provedor de pagamento não registrado."));
-        String slug = aviso.slug() != null ? aviso.slug() : preparo.slugDoLink();
-        var consulta = provedor.consultar(preparo.credencial(),
-                new PedidoDeConsulta(UUID.fromString(aviso.referencia()), aviso.transacao(), slug));
-        return Resultado.consultado(consulta);
+        // Sem slug no aviso, o guardado do link só vale na conta que gerou o link atual.
+        Function<CredencialDoProvedor, PedidoDeConsulta> pedido = credencial -> new PedidoDeConsulta(
+                UUID.fromString(aviso.referencia()), aviso.transacao(), aviso.slug() != null ? aviso.slug()
+                        : credencial.conta().equals(preparo.contaDoLink()) ? preparo.slugDoLink() : null);
+        if (preparo.outras().isEmpty()) {
+            return Resultado.consultado(provedor.consultar(preparo.credencial(), pedido.apply(preparo.credencial())));
+        }
+        // Mais de uma conta gerou link: a primeira que vê o pagamento decide. Nenhuma viu e alguma falhou: é falha (tenta de
+        // novo), nunca "não pago", senão o pagamento da outra conta seria ignorado ou virava estorno.
+        ConsultaDeCobranca naoPaga = null;
+        RuntimeException falha = null;
+        for (var credencial : Stream.concat(Stream.of(preparo.credencial()), preparo.outras().stream()).toList()) {
+            try {
+                var consulta = provedor.consultar(credencial, pedido.apply(credencial));
+                if (consulta.situacao() == SituacaoNormalizada.PAGA) {
+                    return Resultado.consultado(consulta);
+                }
+                naoPaga = consulta;
+            } catch (RuntimeException e) {
+                falha = e;
+            }
+        }
+        if (falha != null) {
+            throw falha;
+        }
+        return Resultado.consultado(naoPaga);
     }
 
     private void concluir(Reservado aviso, UUID dono, Resultado resultado) {

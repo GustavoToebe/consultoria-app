@@ -1,32 +1,55 @@
 import { useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { alterarConfiguracaoDaGamificacao, obterConfiguracaoDaGamificacao } from '../../api/gamificacao';
+import { alterarConfiguracaoDaGamificacao, obterConfiguracaoDaGamificacao, obterRegrasDaGamificacao } from '../../api/gamificacao';
 import type { ConfiguracaoDaGamificacao } from '../../api/gamificacaoTipos';
-import { LARGURA_FORMULARIO } from '../../tema/tokens';
+import { CartaoDasPatentes } from '../../gamificacao/explicacao/CartaoDasPatentes';
+import { CartaoDaSequencia, CartaoDoRanking, CartaoDoXp } from '../../gamificacao/explicacao/CartoesDasRegras';
+import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Cabecalho } from '../../ui/Cabecalho';
-import { CaixaSelecao } from '../../ui/CaixaSelecao';
-import { Cartao } from '../../ui/Cartao';
 import { textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { Tela } from '../../ui/Tela';
-import { Texto } from '../../ui/Texto';
+import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
+import { CartaoDosEmblemas } from './CartaoDosEmblemas';
+import { OQueOAlunoVe } from './OQueOAlunoVe';
 
-/** Configurações › Gamificação: as duas chaves da consultoria, gravadas ao marcar. Exige `COMUNIDADE_MODERAR`. */
+/** Área útil em que a explicação abre em duas colunas (as oito patentes ainda cabem em linha na metade). */
+const DUAS_COLUNAS = 1240;
+const VAO = espaco(3);
+
+/**
+ * Configurações › Gamificação: as duas chaves da consultoria (gravadas ao marcar) com a prévia do aluno e a explicação das
+ * regras, que continua com a gamificação desligada. Exige `COMUNIDADE_MODERAR`. Todo número vem da API.
+ */
 export function TelaGamificacao() {
-  const carga = useCarregar('gamificacao-da-consultoria', () => obterConfiguracaoDaGamificacao());
+  return (
+    <Tela largura={LARGURA_LISTA} bordas={['top']}>
+      <Cabecalho titulo="Gamificação" descricao="Patentes, emblemas e o ranking do mês que os seus alunos veem no app." />
+      <Conteudo />
+    </Tela>
+  );
+}
+
+/** Dentro da `Tela`, que é quem mede a área: o arranjo sai dela já no primeiro desenho, sem saltar de coluna. */
+function Conteudo() {
+  const chaves = useCarregar('gamificacao-da-consultoria', () => obterConfiguracaoDaGamificacao());
+  const regras = useCarregar('regras-da-gamificacao', () => obterRegrasDaGamificacao());
   const { avisar } = useAviso();
   const [salvando, setSalvando] = useState(false);
   const [falha, setFalha] = useState<unknown>(null);
-  const dados = carga.dados;
+  const area = useAreaDaTela().largura;
+  // O recuo e o contorno do `Cartao`.
+  const recuo = 2 * espaco(useWindowDimensions().width >= LARGURA_MENU_LATERAL ? 2.5 : 2) + 2;
 
   const salvar = async (nova: ConfiguracaoDaGamificacao) => {
     setSalvando(true);
     setFalha(null);
     try {
-      carga.definir(await alterarConfiguracaoDaGamificacao(nova));
+      chaves.definir(await alterarConfiguracaoDaGamificacao(nova));
       avisar('Gamificação salva', 'sucesso');
     } catch (erro) {
       setFalha(erro);
@@ -35,24 +58,45 @@ export function TelaGamificacao() {
     }
   };
 
-  return (
-    <Tela largura={LARGURA_FORMULARIO} bordas={['top']}>
-      <Cabecalho titulo="Gamificação" descricao="Patentes, emblemas e o ranking do mês que os seus alunos veem no app." />
-      {!dados ? (
-        carga.erro
-          ? <MensagemErro texto={textoDoErro(carga.erro)} erro={carga.erro} tentarDeNovo={carga.recarregar} />
-          : <Esqueleto texto="Carregando a gamificação" cartoes={1} />
-      ) : (
-        <Cartao titulo="O que o aluno vê">
-          <CaixaSelecao rotulo="Patentes e emblemas" ajuda="Desligado, o app do aluno não mostra patente, emblema nem aviso. O histórico fica guardado."
-            marcado={dados.gamificacaoAtiva} desabilitado={salvando} aoMudar={(v) => void salvar({ ...dados, gamificacaoAtiva: v })} />
-          <CaixaSelecao rotulo="Ranking do mês" ajuda="Só entre os alunos que escolherem participar. Menor de idade e perfil reservado não entram."
-            marcado={dados.gamificacaoAtiva && dados.rankingAtivo} desabilitado={salvando || !dados.gamificacaoAtiva}
-            aoMudar={(v) => void salvar({ ...dados, rankingAtivo: v })} />
-          <Texto variante="pequeno">Desligado, ninguém é avisado; ao religar, o que os alunos fizeram no período aparece.</Texto>
-          {falha ? <MensagemErro texto={textoDoErro(falha)} erro={falha} /> : null}
-        </Cartao>
-      )}
-    </Tela>
-  );
+  const topo = () => {
+    if (chaves.dados && area) {
+      return <OQueOAlunoVe dados={chaves.dados} regras={regras.dados} salvando={salvando} falha={falha} aoSalvar={(v) => void salvar(v)} largura={area - recuo} />;
+    }
+    return chaves.erro
+      ? <MensagemErro texto={textoDoErro(chaves.erro)} erro={chaves.erro} tentarDeNovo={chaves.recarregar} />
+      : <Esqueleto texto="Carregando a gamificação" cartoes={1} />;
+  };
+
+  const explicacao = () => {
+    const r = regras.dados;
+    if (!r || !area) {
+      return regras.erro
+        ? <MensagemErro texto={textoDoErro(regras.erro)} erro={regras.erro} tentarDeNovo={regras.recarregar} />
+        : <Esqueleto texto="Carregando as regras" cartoes={3} />;
+    }
+    const duas = area >= DUAS_COLUNAS;
+    const largura = (duas ? (area - VAO) / 2 : area) - recuo;
+    const semRanking = !!chaves.dados && !(chaves.dados.gamificacaoAtiva && chaves.dados.rankingAtivo);
+    const patentes = <CartaoDasPatentes regras={r} largura={largura} comLinkDaLista={!!chaves.dados?.gamificacaoAtiva} />;
+    const xp = <CartaoDoXp regras={r} />;
+    const sequencia = <CartaoDaSequencia regras={r} leitor="equipe" largura={largura} />;
+    const emblemas = <CartaoDosEmblemas emblemas={r.emblemas} />;
+    const ranking = <CartaoDoRanking regras={r} leitor="equipe" largura={largura} desligado={semRanking} />;
+    if (!duas) return <View style={estilos.coluna}>{patentes}{xp}{sequencia}{emblemas}{ranking}</View>;
+    // Coluna fixa por cartão: abrir uma patente ou uma família nunca troca ninguém de lado.
+    return (
+      <View style={estilos.colunas} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
+        <View testID="gamificacao-coluna-1" style={[estilos.coluna, estilos.metade]}>{patentes}{emblemas}</View>
+        <View testID="gamificacao-coluna-2" style={[estilos.coluna, estilos.metade]}>{xp}{sequencia}{ranking}</View>
+      </View>
+    );
+  };
+
+  return <>{topo()}{explicacao()}</>;
 }
+
+const estilos = StyleSheet.create({
+  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO },
+  coluna: { gap: VAO },
+  metade: { flex: 1, minWidth: 0 },
+});

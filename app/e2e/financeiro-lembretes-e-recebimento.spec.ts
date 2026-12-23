@@ -151,7 +151,7 @@ for (const largura of [390, 1280]) {
     await expect(diasDaPausa(page)).toHaveValue('10');
     await expect(diasDaPausa(page)).not.toBeEditable();
     await expect(diasDaPausa(page)).toBeDisabled();
-    await expect(cartaoDoAviso(page).getByText('Aparece no Início, em Próximo passo, quando uma cobrança passa desses dias vencida.')).toBeVisible();
+    await expect(cartaoDoAviso(page).getByText('Quando uma cobrança passa desses dias vencida, aparece no Início e avisa no celular de quem vê o financeiro. É a regra Pagamento atrasado.')).toBeVisible();
     await expect(cartaoDaPausa(page).getByText('Depois desses dias de atraso, o aluno só vê as cobranças em aberto até pagar.', { exact: true })).toBeVisible();
     // "Como funciona" guarda o texto completo de antes (aviso 3 dias antes, volta ao pagar, Kiwify fora, "Nunca pausar"), uma regra por item da lista com ícones (14/12), na ordem.
     for (const item of COMO_FUNCIONA_A_PAUSA) await expect(cartaoDaPausa(page).getByText(item, { exact: true })).toHaveCount(0);
@@ -199,6 +199,19 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+test('atraso: sem a permissão das Regras de atenção o aviso fica desabilitado com a explicação; a pausa segue editável', async ({ page }) => {
+  await fixarHoje(page);
+  await simularApi(page, {
+    ...(await sessaoComFinanceiro(page, ['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR'])),
+    ...rotasDoFinanceiro(estadoFinanceiro()),
+  });
+  await page.goto('/treinador/financeiro?aba=lembretes');
+  await expect(aviso(page)).toBeDisabled();
+  await expect(diasDoAviso(page)).toBeDisabled();
+  await expect(cartaoDoAviso(page).getByText('Para mudar este aviso, peça também a permissão Regras de atenção.')).toBeVisible();
+  await expect(pausa(page)).toBeEnabled();
+});
 
 test('atraso: desligar com um número inválido volta ao salvo; o 422 da API aparece no campo', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

@@ -14,7 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * Lembretes de cobrança por e-mail: ler a configuração com {@code FINANCEIRO_LER}, mudar com {@code FINANCEIRO_ALTERAR}. Os
+ * Lembretes de cobrança por e-mail: ler a configuração com {@code FINANCEIRO_LER}, mudar com {@code FINANCEIRO_ALTERAR}; mudar o
+ * aviso de atraso ({@code atrasoAviso*}, a regra "Pagamento atrasado") exige também {@code REGRA_ATENCAO_ALTERAR}. Os
  * lembretes de uma cobrança e a mensagem do WhatsApp mostram o aluno (o telefone), então pedem também {@code ALUNO_LER}, como
  * as listas de cobrança.
  */

@@ -516,7 +516,7 @@ test('preferência gravada antes do bloco Notas para ver: o bloco entra por últ
     retorno: true, regras: true,
     extra: {
       'GET /trocas-de-exercicio/pendentes': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, trocas: [] } },
-      'GET /notas-de-exercicio/avisos': { corpo: { avisos: [] } },
+      'GET /notas-de-exercicio/avisos': { corpo: { avisos: [], totalParaVer: 0 } },
       'GET /alunos/aniversariantes': { corpo: [] },
     },
   });

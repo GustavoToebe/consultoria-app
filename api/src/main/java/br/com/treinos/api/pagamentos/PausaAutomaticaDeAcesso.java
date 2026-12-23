@@ -79,6 +79,7 @@ public class PausaAutomaticaDeAcesso {
     private final Auditoria auditoria;
     private final PushService push;
     private final PagamentosProperties pagamentos;
+    private final br.com.treinos.api.conta.ContaLocalRepositorio contas;
     private final PausaAutomaticaProperties propriedades;
     private final TransactionTemplate transacao;
 
@@ -86,8 +87,9 @@ public class PausaAutomaticaDeAcesso {
                             ConfiguracaoDeLembretesRepository configuracoes, CobrancaAlunoRepository cobrancas,
                             AvisoDeAtrasoRepository avisos, AlunoRepository alunos, AvisoPrevioDaPausa avisoPrevio,
                             CobrancaAutomatica automatica, ObjectProvider<EnviadorDeEmail> emails, Auditoria auditoria, PushService push,
-                            PagamentosProperties pagamentos,
+                            PagamentosProperties pagamentos, br.com.treinos.api.conta.ContaLocalRepositorio contas,
                             PausaAutomaticaProperties propriedades, PlatformTransactionManager transacoes) {
+        this.contas = contas;
         this.consultorias = consultorias;
         this.candidatos = candidatos;
         this.configuracoes = configuracoes;
@@ -133,11 +135,14 @@ public class PausaAutomaticaDeAcesso {
         return total;
     }
 
-    /** Uma rodada só numa consultoria, com {@code hoje} (Brasília); opção desligada = nada. */
+    /**
+     * Uma rodada só numa consultoria, com {@code hoje} (Brasília); opção desligada ou teste grátis encerrado = nada: sem o aviso
+     * prévio (que é cobrança ao aluno) também não há pausa.
+     */
     public Resultado rodarNa(UUID consultoriaId, LocalDate hoje) {
         RegraDaPausaAutomatica.Opcoes opcoes = TenantContext.executarComo(consultoriaId, () -> transacao.execute(s ->
                 configuracoes.daConsultoria().map(ConfiguracaoDeLembretes::opcoes).orElse(RegraDaPausaAutomatica.Opcoes.PADRAO)));
-        if (opcoes == null || !opcoes.pausaAutomaticaLigada()) {
+        if (opcoes == null || !opcoes.pausaAutomaticaLigada() || contas.testeEncerrado(consultoriaId)) {
             return new Resultado(true, 0, 0, 0, 0);
         }
         // A mais antiga vencida decide: só interessa quem tem alguma vencida que já entrou na janela do aviso prévio (aviso tardio e

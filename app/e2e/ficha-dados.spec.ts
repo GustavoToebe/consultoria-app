@@ -267,7 +267,7 @@ for (const largura of [390, 1280]) {
     // As 3 mais recentes por vencimento; a de julho fica no Financeiro.
     const linhas = page.getByRole('button', { name: /^Abrir cobrança de/ });
     await expect(linhas).toHaveCount(3);
-    await expect(linhas.first()).toHaveAccessibleName('Abrir cobrança de 10/2026, Em aberto');
+    await expect(linhas.first()).toHaveAccessibleName('Abrir cobrança de 10/2026, A vencer');
     await expect(page.getByRole('button', { name: /^Abrir cobrança de 07\/2026/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Ver todas no Financeiro' })).toHaveAttribute('href', `/treinador/financeiro?aba=cobrancas&alunoId=${ID}`);
     await linhas.first().click();

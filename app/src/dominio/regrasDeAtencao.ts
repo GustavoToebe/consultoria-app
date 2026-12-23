@@ -80,7 +80,7 @@ export const MODELOS_DE_REGRA: Readonly<Record<TipoDeRegraDeAtencao, ModeloDeReg
     tipo: 'PAGAMENTO_ATRASADO', titulo: 'Pagamento atrasado',
     descricao: 'Uma cobrança do aluno está vencida há alguns dias.',
     pergunta: null, campo: 'Dias de atraso', semPergunta: null,
-    ajuda: 'Avisa no celular quem vê o financeiro do aluno (o responsável, se tem o Financeiro; senão os administradores), uma vez por cobrança, e outra vez se ela segue aberta depois do último lembrete. O valor não vai no aviso. A mensalidade cobrada pela Kiwify e a cobrança de saída não contam.',
+    ajuda: 'Avisa no celular quem vê o financeiro do aluno (o responsável, se tem o Financeiro; senão os administradores), uma vez por cobrança, e outra vez se ela segue aberta depois do último lembrete. É a mesma opção do cartão Atraso dos Lembretes de cobrança e também mostra o aluno no Início. O valor não vai no aviso. A mensalidade cobrada pela Kiwify e a cobrança de saída não contam.',
   },
   // Pesquisa de satisfação: fora da atualização; o disparo é a resposta com nota 0 a 6 ou "teve problema". Nasce ligada com a pesquisa.
   NOTA_BAIXA: {

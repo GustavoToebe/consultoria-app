@@ -47,7 +47,7 @@ export function LayoutDaInscricao({ marca, titulo, frase, redes, children }: {
   const formulario = <Cartao>{children}</Cartao>;
   if (larga) {
     return (
-      <Tela largura={LARGURA_DA_INSCRICAO_LARGA}>
+      <Tela largura={LARGURA_DA_INSCRICAO_LARGA} topoSoAoLado>
         <View style={estilos.colunas}>
           <View style={[estilos.colunaDoPainel, GRUDADA]}>
             <PainelDaConsultoria marca={marca} frase={frase} redes={redes} />
@@ -62,7 +62,7 @@ export function LayoutDaInscricao({ marca, titulo, frase, redes, children }: {
     );
   }
   return (
-    <Tela largura={LARGURA_FORMULARIO}>
+    <Tela largura={LARGURA_FORMULARIO} topoSoAoLado>
       <View style={estilos.topoCompacto}>
         <MarcaTitulo marca={marca} />
         {marca.logoUrl ? <Texto variante="bloco" numberOfLines={2} style={estilos.nomeAoLado}>{marca.nome}</Texto> : null}

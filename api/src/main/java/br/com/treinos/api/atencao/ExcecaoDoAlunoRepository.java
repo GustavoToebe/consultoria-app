@@ -13,6 +13,8 @@ public interface ExcecaoDoAlunoRepository extends JpaRepository<ExcecaoDoAluno, 
 
     List<ExcecaoDoAluno> findByAlunoId(UUID alunoId);
 
+    List<ExcecaoDoAluno> findByRegraId(UUID regraId);
+
     Optional<ExcecaoDoAluno> findByAlunoIdAndRegraId(UUID alunoId, UUID regraId);
 
     /** "N alunos com exceção" por regra (só a contagem); regra sem exceção não aparece. */

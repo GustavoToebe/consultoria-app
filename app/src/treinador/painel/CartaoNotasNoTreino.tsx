@@ -5,8 +5,8 @@ import type { AvisoDeNotaNoTreino, AvisosDeNotaNoTreino } from '../../api/avisos
 import { sessoesConcluidasDoAlunoParaTreinador } from '../../api/rotas';
 import type { SessaoConcluidaDoServidor } from '../../api/tipos';
 import {
-  alunosNoCartao, colunasDoCartao, contagemDasNotas, gruposParaVer, NOTAS_NAO_CARREGARAM, notasNoCartao, notasParaVer, sessaoDaNota, temMaisNotas,
-  textoDaContagem, TREINO_NAO_ENCONTRADO, VAZIO_DAS_NOTAS,
+  alunosNoCartao, colunasDoCartao, gruposParaVer, NOTAS_NAO_CARREGARAM, notasNoCartao, rotuloDeVerTodas, sessaoDaNota, totalNaTela,
+  TREINO_NAO_ENCONTRADO, VAZIO_DAS_NOTAS,
 } from '../../dominio/avisosDeNota';
 import type { TamanhoDoBloco } from '../../dominio/painelBlocos';
 import type { Fonte } from '../../dominio/painelDoInicio';
@@ -14,7 +14,6 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { Alvenaria } from '../../ui/Alvenaria';
 import { useAviso } from '../../ui/Aviso';
-import { Botao } from '../../ui/Botao';
 import { textoDoErro } from '../../ui/erros';
 import { MensagemErro } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
@@ -22,6 +21,7 @@ import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { FolhaTreinoConcluido } from '../treinoConcluido/FolhaTreinoConcluido';
 import { GrupoDaNota } from './GrupoDaNota';
 import { ListaDasNotas } from './ListaDasNotas';
+import { RodapeVerTodos } from './RodapeVerTodos';
 import { useVistoDasNotas } from './useVistoDasNotas';
 
 /**
@@ -29,7 +29,7 @@ import { useVistoDasNotas } from './useVistoDasNotas';
  * faixa do `BlocoDoPainel`): as notas que a equipe ainda não viu, o aluno e o dia agrupados num cartão compacto (`GrupoDaNota`),
  * em colunas independentes (`ui/Alvenaria`: 1 no celular, 2 em telas médias, 3 nas largas; vão sempre igual e coluna pela ordem),
  * com as que falam de dor na frente. A largura decide quantos alunos cabem (`alunosNoCartao`: 3, 4 ou 6) e cada cartão mostra até 2
- * notas; "+1 nota" abre o modal já buscando aquele aluno, e "Ver todas (N)" abre a lista inteira (até as 50 da API) no modal `ListaDasNotas`, com filtro, busca, "Marcar todas como vistas" e as já vistas. "Marcar como vista" vale para a equipe toda
+ * notas; "+1 nota" abre o modal já buscando aquele aluno, e o rodapé "Ver todas as notas (N)" (`RodapeVerTodos`) abre a lista inteira (até as 50 da API) no modal `ListaDasNotas`, com filtro, busca, "Marcar todas como vistas" e as já vistas. "Marcar como vista" vale para a equipe toda
  * (`useVistoDasNotas`). Tocar numa nota busca o treino concluído daquele dia (`GET /alunos/{id}/sessoes-concluidas`) e abre o
  * "Ver treino" (`FolhaTreinoConcluido`), que marca o "Visto"; ao fechar, o bloco recarrega e a nota sai. Treino ainda não
  * salvo: aviso na tela, a nota fica. A resposta de um toque antigo é descartada.
@@ -53,9 +53,10 @@ export function CartaoNotasNoTreino({ fonte, hoje, aoAtualizar }: {
   // Só o último toque vale: a resposta que chega depois de outro toque é descartada.
   const ultimoToque = useRef(0);
 
-  const recebidos = fonte.situacao === 'pronta' && Array.isArray(fonte.dados?.avisos) ? fonte.dados.avisos : null;
+  const dados = fonte.situacao === 'pronta' && Array.isArray(fonte.dados?.avisos) ? fonte.dados : null;
+  const recebidos = dados?.avisos ?? null;
   const { avisos, marcar, marcarTodas, devolver } = useVistoDasNotas(recebidos, aoAtualizar);
-  if (!avisos) return <MensagemErro texto={NOTAS_NAO_CARREGARAM} tentarDeNovo={aoAtualizar} />;
+  if (!dados || !avisos) return <MensagemErro texto={NOTAS_NAO_CARREGARAM} tentarDeNovo={aoAtualizar} />;
 
   const abrir = async (nota: AvisoDeNotaNoTreino) => {
     const toque = ++ultimoToque.current;
@@ -80,7 +81,8 @@ export function CartaoNotasNoTreino({ fonte, hoje, aoAtualizar }: {
 
   const noBloco = gruposParaVer(avisos, hoje).slice(0, alunosNoCartao(largura));
   const mostradas = noBloco.reduce((s, g) => s + notasNoCartao(g.notas).length, 0);
-  const contagem = contagemDasNotas(avisos);
+  const total = totalNaTela(dados.totalParaVer, dados.avisos, avisos);
+  const verTodas = rotuloDeVerTodas(total, mostradas);
   return (
     <View style={estilos.corpo}>
       {noBloco.length ? (
@@ -93,13 +95,10 @@ export function CartaoNotasNoTreino({ fonte, hoje, aoAtualizar }: {
               aoVerMais={() => setLista({ busca: g.alunoNome })} />,
           }))} />
         </View>
-      ) : <Texto variante="suave">{VAZIO_DAS_NOTAS}</Texto>}
-      {temMaisNotas(notasParaVer(avisos).length, mostradas, contagem) ? (
-        <Botao tipo="fantasma" rotulo={`Ver todas (${contagem})`} rotuloAcessivel={`Ver todas as ${textoDaContagem(contagem)}`}
-          aoTocar={() => setLista({ busca: '' })} style={estilos.verTodas} />
-      ) : null}
+      ) : verTodas ? null : <Texto variante="suave">{VAZIO_DAS_NOTAS}</Texto>}
+      {verTodas ? <RodapeVerTodos rotulo={verTodas} aoTocar={() => setLista({ busca: '' })} /> : null}
       {lista ? (
-        <ListaDasNotas buscaInicial={lista.busca} avisos={avisos} hoje={hoje} abrindo={abrindo} aoAbrir={abrirPorChave} aoFechar={() => setLista(null)}
+        <ListaDasNotas buscaInicial={lista.busca} avisos={avisos} total={total} hoje={hoje} abrindo={abrindo} aoAbrir={abrirPorChave} aoFechar={() => setLista(null)}
           aoMarcar={(ids) => void marcar(ids)} aoMarcarTodas={(ids) => void marcarTodas(ids)} aoDevolver={(id) => void devolver([id])} podeMarcar={podeMarcar} />
       ) : null}
       <FolhaTreinoConcluido alunoId={aberto?.alunoId ?? ''} sessao={aberto?.sessao ?? null}
@@ -112,7 +111,5 @@ export function CartaoNotasNoTreino({ fonte, hoje, aoAtualizar }: {
 }
 
 const estilos = StyleSheet.create({
-  corpo: { gap: espaco(1) },
-  // O texto do botão fantasma (recuo de 16 e borda de 1) na mesma linha vertical da borda dos cartões.
-  verTodas: { alignSelf: 'flex-start', marginLeft: -espaco(2) - 1 },
+  corpo: { flexGrow: 1, gap: espaco(1) },
 });

@@ -13,10 +13,7 @@ import { MapaDeTreinos } from '../../aluno/MapaDeTreinos';
 import { CartaoDaPatente } from '../../aluno/conquistas/CartaoDaPatente';
 import { ParaFazer } from '../../aluno/ParaFazer';
 import { ProgressoSemana } from '../../aluno/ProgressoSemana';
-import { ProximaAtualizacao } from '../../aluno/ProximaAtualizacao';
-import { AvisoDeAtualizacaoDoAluno } from '../../aluno/inicio/AvisoDeAtualizacaoDoAluno';
-import { AvisoDePlanoNovo } from '../../aluno/inicio/AvisoDePlanoNovo';
-import { CartaoContratoPendenteInicio } from '../../aluno/contratos/CartaoContratoPendenteInicio';
+import { AvisosDoInicio } from '../../aluno/inicio/AvisosDoInicio';
 import { CartaoDietaDeHoje } from '../../aluno/inicio/CartaoDietaDeHoje';
 import { CartaoVitrineLarga } from '../../aluno/inicio/CartaoVitrineLarga';
 import { LembreteDaDietaNoInicio } from '../../aluno/inicio/LembreteDaDietaNoInicio';
@@ -41,7 +38,7 @@ import { TelaDoAluno } from '../../aluno/TelaDoAluno';
 import { duasColunasCom } from '../../dominio/grade';
 import { linhasDoInicio, MINIMO_DA_COLUNA_DO_INICIO, type PecaDoInicio } from '../../dominio/arranjoDoInicio';
 import {
-  arranjoDoInicioLargo, COLUNAS_DO_INICIO_LARGO, larguraDaFaixaDaAtualizacao, LARGURA_DO_MAPA_CHEIO, mapaAoLadoDaVitrine, PECAS_DAS_COLUNAS, PECAS_DE_DUAS, REGRAS_DAS_COLUNAS,
+  COLUNAS_DO_INICIO_LARGO, LARGURA_DO_MAPA_CHEIO, mapaAoLadoDaVitrine, PECAS_DAS_COLUNAS, PECAS_DE_DUAS, REGRAS_DAS_COLUNAS,
   type ArranjoDoInicioLargo, type BlocoDoInicioLargo,
 } from '../../dominio/arranjoDoInicioLargo';
 import { VAO_DA_PRINCIPAL } from '../../dominio/arranjoPrincipalComApoio';
@@ -49,10 +46,9 @@ import { horaEmBrasilia } from '../../dominio/agendaPresencial';
 import { dietaDeHoje } from '../../dominio/resumoDoInicio';
 import { proximaAtualizacao } from '../../dominio/proximaAtualizacao';
 import { ColunasMedidas } from '../../aluno/inicio/ColunasMedidas';
-import { espaco, LARGURA_FAIXA_NORMAL } from '../../tema/tokens';
+import { useArranjoDoInicio } from '../../aluno/inicio/useArranjoDoInicio';
+import { espaco } from '../../tema/tokens';
 import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
-import { useFaixaDaTela } from '../../ui/Tela';
-import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 
 /**
  * Início do aluno: o resumo do dia. Marca (só no celular; com o menu lateral ela fica no menu) e "Olá", a faixa "Treino em andamento" (só com o retorno ligado e só quando o
@@ -68,7 +64,7 @@ export default function InicioAluno() {
   const vitrine = useVitrineDoAluno().dados;
   const hoje = hojeIso();
   const hojeDeBrasilia = useHojeEmBrasilia();
-  // Cartão da atualização (lida da cópia do aparelho): no celular, acima do corpo; no computador, na largura de uma coluna.
+  // Aviso da atualização, lida da cópia do aparelho.
   const proxima = proximaAtualizacao(atualizacao, hojeDeBrasilia);
   const treino = pacote?.pacote.treino ?? null;
   const completo = treino ? normalizarTreino(treino.conteudo) : null;
@@ -155,10 +151,11 @@ export default function InicioAluno() {
   return (
     <TelaDoAluno bordas={['top']}>
       <CabecalhoDoInicio nome={nome} hoje={hoje} />
-      {/* Avisos (`CartaoDeAviso`): primeiro o que pede ação do aluno, depois as novidades. */}
-      <CartaoContratoPendenteInicio />
-      <AvisoDePlanoNovo atuais={versoes} publicadoEm={{ treino: treino?.publicadoEm, dieta: dieta.dados?.dieta?.publicadoEm }} />
-      <AvisoDeAtualizacaoDoAluno emTreino={!!andamento} />
+      <AvisosDoInicio
+        proxima={proxima}
+        planoNovo={{ atuais: versoes, publicadoEm: { treino: treino?.publicadoEm, dieta: dieta.dados?.dieta?.publicadoEm } }}
+        emTreino={!!andamento}
+      />
       {/* Convite da pesquisa de satisfação: só online e com convite aberto; some sozinho no resto. */}
       <CartaoSatisfacao />
       {/* Treino começado e não concluído que não é o do Hoje: antes de tudo, para voltar a ele num toque. */}
@@ -177,7 +174,6 @@ export default function InicioAluno() {
           });
           return (
             <View style={estilos.blocos}>
-              {proxima ? <ProximaAtualizacao proxima={proxima} larguraMaxima={larguraDaFaixaDaAtualizacao(arranjo, largura)} /> : null}
               {arranjo === 'duas' ? (
                 <PrincipalComApoio
                   testID="inicio-principal"
@@ -202,7 +198,6 @@ export default function InicioAluno() {
         // Celular e tablet (24/11): o Hoje também primeiro, em uma ou duas colunas (`linhasDoInicio`).
         comum={(duasColunas) => (
           <View style={estilos.pilha}>
-            {proxima ? <ProximaAtualizacao proxima={proxima} /> : null}
             {linhasDoInicio({ retorno: retornoHabilitado, duasColunas }).map((linha, i) => (linha.length === 1 ? (
               <View key={i} style={estilos.pilha}>{pecas(linha[0])}</View>
             ) : (
@@ -219,22 +214,14 @@ export default function InicioAluno() {
   );
 }
 
-/**
- * Escolhe o arranjo pela largura do próprio corpo e pela faixa da `Tela` (`arranjoDoInicioLargo`). Antes de a `Tela` medir,
- * a faixa é `compacta`; montar um arranjo e trocar por outro um instante depois remontava o nível e o mapa, que liam a API de
- * novo. Por isso nada é montado enquanto a faixa não bate com a largura do próprio corpo (que nunca passa da área): corpo
- * de `LARGURA_FAIXA_NORMAL` ou mais com a faixa ainda `compacta` = a `Tela` não mediu.
- */
+/** O corpo no arranjo da largura (`useArranjoDoInicio`); nada é montado antes da medida. */
 function CorpoDoInicio({ largo, comum }: {
   largo: (arranjo: Exclude<ArranjoDoInicioLargo, 'comum'>, largura: number) => ReactNode;
   comum: (duasColunas: boolean) => ReactNode;
 }) {
-  const faixa = useFaixaDaTela();
-  const { largura, aoMedir } = useFaixaDeLargura();
-  const medido = largura > 0 && !(faixa === 'compacta' && largura >= LARGURA_FAIXA_NORMAL);
+  const { arranjo, largura, aoMedir } = useArranjoDoInicio();
   const duasColunas = duasColunasCom(MINIMO_DA_COLUNA_DO_INICIO, espaco(2))(largura) === 2;
-  const arranjo = arranjoDoInicioLargo(largura, faixa);
-  return <View onLayout={aoMedir}>{medido ? (arranjo === 'comum' ? comum(duasColunas) : largo(arranjo, largura)) : null}</View>;
+  return <View onLayout={aoMedir}>{arranjo ? (arranjo === 'comum' ? comum(duasColunas) : largo(arranjo, largura)) : null}</View>;
 }
 
 const estilos = StyleSheet.create({

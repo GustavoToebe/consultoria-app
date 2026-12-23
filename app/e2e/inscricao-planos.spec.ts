@@ -174,7 +174,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('heading', { name: 'Sobre você', level: 2 })).toBeVisible();
       await expect(page.getByRole('listitem', { name: 'Parte 1 de 2: Seu contato, concluída' })).toBeVisible();
       await expect(page.locator('[aria-current="step"]')).toHaveAttribute('aria-label', 'Parte 2 de 2: Sobre você, atual');
-      // "Voltar" é o botão pequeno ao lado do título da parte.
+      // "Voltar" fica no rodapé, ao lado de "Enviar inscrição" (23/12).
       await expect(page.getByRole('button', { name: 'Voltar ao contato' })).toBeVisible();
       const grupo = page.getByRole('radiogroup', { name: 'Qual plano combinou? (opcional)' });
       await grupo.getByRole('radio', { name: 'Outro / ainda não sei' }).click();

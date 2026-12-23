@@ -9,6 +9,7 @@ import { Campo } from '../../../ui/Campo';
 import { Cartao } from '../../../ui/Cartao';
 import { ListaComIcones, type ItemComIcone } from '../../../ui/ListaComIcones';
 import { SecaoRecolhivel } from '../../../ui/SecaoRecolhivel';
+import { Texto } from '../../../ui/Texto';
 import { useAreaDaTela } from '../../../ui/useAreaDaTela';
 import { ColunasIguais } from './ColunasIguais';
 
@@ -16,7 +17,7 @@ import { ColunasIguais } from './ColunasIguais';
 export const ROTULO_AVISO_DE_ATRASO = 'Avisar-me quando um aluno atrasar';
 export const ROTULO_PAUSA_AUTOMATICA = 'Pausar o acesso automaticamente por atraso';
 const TITULO_DA_PAUSA = 'Pausar o acesso automaticamente';
-const AJUDA_DO_AVISO = 'Aparece no Início, em Próximo passo, quando uma cobrança passa desses dias vencida.';
+const AJUDA_DO_AVISO = 'Quando uma cobrança passa desses dias vencida, aparece no Início e avisa no celular de quem vê o financeiro. É a regra Pagamento atrasado.';
 const RESUMO_DA_PAUSA = 'Depois desses dias de atraso, o aluno só vê as cobranças em aberto até pagar.';
 /** O texto completo de antes de 11/12, sem cortar nada, uma regra por item (14/12, `ui/ListaComIcones`): fica em "Como funciona". */
 const COMO_FUNCIONA_A_PAUSA: readonly ItemComIcone[] = [
@@ -34,24 +35,28 @@ const COMO_FUNCIONA_A_PAUSA: readonly ItemComIcone[] = [
  * quando cabem (`colunasDoAtraso`), senão empilhados. Desligado (ou sem permissão), o campo fica no cinza do desabilitado com
  * o número guardado; o erro da faixa (do app ou o 422 da API) aparece no campo. Salva no mesmo rodapé da aba.
  */
-export function CartoesDoAtraso({ tela, aoMudar, podeAlterar, motivo, erros }: {
+export function CartoesDoAtraso({ tela, aoMudar, podeAlterar, motivo, semPermissaoDoAviso, erros }: {
   tela: AtrasoNaTela;
   aoMudar: (novo: AtrasoNaTela) => void;
   podeAlterar: boolean;
   /** Sem permissão: o porquê dos interruptores apagados (o texto visível fica no topo da aba, uma vez só). */
   motivo?: string;
+  /** Pode mudar o financeiro, mas não as Regras de atenção: o aviso fica apagado, com esta frase no cartão. */
+  semPermissaoDoAviso?: string;
   erros: { atrasoAvisoDias?: string | null; pausaAutomaticaDias?: string | null };
 }) {
   const area = useAreaDaTela();
+  const avisoEditavel = podeAlterar && !semPermissaoDoAviso;
   const colunas = colunasDoAtraso(area.largura);
   // O corpo de cada cartão (a área dividida pelas colunas, sem o recuo): dá as colunas do "Como funciona" já no 1º desenho.
   const corpoDoCartao = (area.largura - VAO_DAS_COLUNAS * (colunas - 1)) / colunas - FOLGA_DO_CARTAO;
   return (
     <ColunasIguais colunas={colunas} gap={VAO_DAS_COLUNAS}>
       <Cartao key="aviso" style={estilos.esticar} titulo={ROTULO_AVISO_DE_ATRASO} descricao={AJUDA_DO_AVISO}
-        acoes={<Switch checked={tela.avisoLigado} onCheckedChange={(v) => aoMudar({ ...tela, avisoLigado: v })} disabled={!podeAlterar} accessibilityLabel={ROTULO_AVISO_DE_ATRASO} accessibilityHint={motivo} />}>
+        acoes={<Switch checked={tela.avisoLigado} onCheckedChange={(v) => aoMudar({ ...tela, avisoLigado: v })} disabled={!avisoEditavel} accessibilityLabel={ROTULO_AVISO_DE_ATRASO} accessibilityHint={semPermissaoDoAviso ?? motivo} />}>
+        {semPermissaoDoAviso ? <Texto variante="pequeno">{semPermissaoDoAviso}</Texto> : null}
         <CampoDosDias rotulo="Dias de atraso para avisar" valor={tela.avisoDias} faixa={FAIXA_DO_AVISO_DE_ATRASO}
-          editavel={podeAlterar && tela.avisoLigado} erro={erros.atrasoAvisoDias} aoMudar={(t) => aoMudar({ ...tela, avisoDias: t })} />
+          editavel={avisoEditavel && tela.avisoLigado} erro={erros.atrasoAvisoDias} aoMudar={(t) => aoMudar({ ...tela, avisoDias: t })} />
       </Cartao>
       <Cartao key="pausa" style={estilos.esticar} titulo={TITULO_DA_PAUSA} descricao={RESUMO_DA_PAUSA}
         acoes={<Switch checked={tela.pausaLigada} onCheckedChange={(v) => aoMudar({ ...tela, pausaLigada: v })} disabled={!podeAlterar} accessibilityLabel={ROTULO_PAUSA_AUTOMATICA} accessibilityHint={motivo} />}>

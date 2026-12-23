@@ -8,6 +8,7 @@ import { AccessibilityInfo, Platform, StyleSheet, View, type TextInput, type Tex
 import { escalar } from '../dominio/preferencias';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
+import { useCorDoFormulario } from './corDoFormulario';
 import { coresDoDesabilitado } from './desabilitado';
 import { DentroDoCampo } from './IconeBotao';
 import { Texto } from './Texto';
@@ -72,7 +73,9 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
   const { cores, fatorTexto } = useTema();
   const [foco, setFoco] = useState(false);
   const cinza = coresDoDesabilitado(cores);
-  const corBorda = erro ? cores.perigo : foco ? cores.anelFoco : corDaBorda ?? cores.bordaCampo;
+  // No formulário público de inscrição o foco vai na cor da marca (`ui/corDoFormulario`); no resto do app, no anel de sempre.
+  const corDoFoco = useCorDoFormulario()?.peca ?? cores.anelFoco;
+  const corBorda = erro ? cores.perigo : foco ? corDoFoco : corDaBorda ?? cores.bordaCampo;
   // Foco e erro têm borda de 2 px; o padding cede 1 px para a altura e o texto não mexerem.
   const destaque = foco || !!erro ? 1 : 0;
   useAnunciarErro(erro, rotulo);

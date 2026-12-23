@@ -81,7 +81,7 @@ Onda final (07/12/2026, worktree `inadimplencia-final`):
 
 ## Fora do escopo
 - Relatório de inadimplência por faixas de atraso e taxa por aluno; lembrete de WhatsApp automático (D5).
-- Ligar a regra "Pagamento atrasado" ao cartão Atraso de Financeiro › Lembretes (D8): os dois seguem separados até o Gustavo decidir.
+- [x] 23/12: a regra "Pagamento atrasado" e o cartão Atraso de Financeiro › Lembretes são a mesma opção (D8; decisão do Gustavo): a fonte é a `regra_de_atencao`, o Início usa a exceção do aluno e ligar o cartão também manda o push. Quem só tinha o cartão ligado precisa ligar de novo (sem migração de dado).
 
 ## O que ficou para trás
 - ~~Push, push na pausa e regra de atenção (D7).~~ Feitos na onda final (F3 a F5). Fica: o marco do push só é gravado quando alguém o recebe (sem token ou com a preferência desligada, a próxima rodada tenta de novo; quem passa a receber depois recebe também os atrasos antigos ainda abertos); a Kiwify e a saída ficam fora pela regra do código (`CobrancaAutomatica`, `Tipo.SAIDA`), testadas só pela renegociada no teste de integração.

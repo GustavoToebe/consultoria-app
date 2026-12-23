@@ -310,13 +310,13 @@ Duas regras. Plano e passos em `docs/planos/auditoria-cores.md`.
    treinador, em âmbar.
 
    **Exceção: status de cobrança** (Gustavo, 03/11). Segue os três tons que aluno e treinador já conhecem de outros
-   apps, mesmo para quem só espera: Em aberto `atencao`, Vencida `perigo`, Paga `sucesso`, Cancelada e Isenta `neutro`
+   apps, mesmo para quem só espera: A vencer `atencao`, Vencida `perigo`, Paga `sucesso`, Cancelada e Isenta `neutro`
    (`dominio/minhaConta.situacaoDaCobrancaParaTela`; o mesmo vale para as cobranças do Financeiro). **Na tela do aluno**
-   (Gustavo, 22/12), a em aberto que ainda vai vencer é `neutro` e o vermelho fica só na vencida (`dominio/financeiro.seloDaCobrancaDoAluno`).
+   (Gustavo, 22/12), a que ainda vai vencer é `neutro` e o vermelho fica só na vencida (`dominio/financeiro.seloDaCobrancaDoAluno`).
 
 A cor nunca fala sozinha: todo status leva texto, e todo erro ou alerta leva ícone. A regra vale para qualquer marca:
 a cor da marca muda por consultoria, mas `sucesso`, `atencao` e `perigo` são fixos no tema (`tema/tokens.ts`) e nunca
-vêm da marca; por isso o status de cobrança também leva sempre o texto ("Em aberto", "Vencida", "Paga"). O selo de cobrança fica só
+vêm da marca; por isso o status de cobrança também leva sempre o texto ("A vencer", "Vencida", "Paga"; "Em aberto" era o nome até 23/12). O selo de cobrança fica só
 com o texto, sem ícone e sem mudar o desenho do `Selo` (Gustavo, 04/11).
 
 **Onde a marca pode aparecer (lista fechada).** D8 (17/11) reduz o alvo a três lugares: menu ativo, título e cartão "Hoje"
@@ -330,11 +330,16 @@ do aluno. O `Botao primario` já saiu (neutro, D7); os demais itens abaixo ainda
 - PDFs: faixa, título das seções, cabeçalho das tabelas e valores em destaque (carga e quantidade);
 - prévias da Marca e das Preferências;
 - barra da sessão no editor de treino (`CartaoSessao`);
-- cartão para compartilhar (`cartaoDoTreino`, 30/11): o modelo "Cor da marca" (o calendário com os dias treinados saiu com a D10).
+- cartão para compartilhar (`cartaoDoTreino`, 30/11): o modelo "Cor da marca" (o calendário com os dias treinados saiu com a D10);
+- formulário público "Quero ser aluno" e as prévias dele (23/12, pedido do Gustavo; `ui/corDoFormulario`): opção escolhida, foco dos campos, barra de etapas e botão principal.
 
-**Exceção à seleção neutra nas páginas públicas de inscrição (27/11, pedido do Gustavo):** o cartão do plano escolhido
-(`EscolhaDoPlano`) e o passo atual (`PassosDaInscricao`) usam a cor da marca na peça (`marcaParaPeca`, 3:1) sobre fundo
-neutro, com ✓ ou círculo dizendo a escolha sem depender da cor. Os passos anteriores ficam com ✓.
+**Exceção à seleção neutra no formulário público de inscrição (27/11; ampliada em 23/12, pedidos do Gustavo):** dentro de
+`ComCorDoFormulario` (a página pública e as prévias da Inscrição e da Marca), a opção escolhida de qualquer pergunta (uma, várias, sim/não,
+escala, cartão do plano) tem fundo cheio na cor da marca (`pecaDoFormulario`: a própria cor ou o tom mais próximo com 3:1 sobre o cartão),
+texto e ✓ claros ou escuros a 4,5:1 (`textoSobre`). A não escolhida tem borda e texto normal. Como a marca pode ser vermelha, o escolhido
+sempre leva ✓ e o erro sempre leva ícone e texto. Sem cor definida, vale a seleção neutra. Fora desse contexto nada muda: as opções do resto
+do app seguem neutras. Disposição (`ui/OpcoesDoFormulario`): grade de 2 colunas iguais no celular e 3 na tela larga; a que não cabe ocupa a
+linha; com alguma opção acima de 34 letras, a pergunta inteira vira lista de quadros de 48 px.
 
 **Seleção nas Cobranças (14/12, D18.3, decidido pelo Gustavo):** a linha marcada para o lote na tabela de Financeiro › Cobranças usa a seleção neutra do app, a mesma da lista de alunos (fundo `sobre`, sem borda nem cor de ação; `ui/Tabela`, prop `selecionada`). A caixa marcada diz o estado sem depender da cor e a `BarraDeSelecaoDeCobrancas` conta e age sobre as marcadas.
 
@@ -348,7 +353,7 @@ Qualquer outro lugar precisa de decisão nova.
 | Ação de apoio em destaque | `acao` do `Botao` (17/11; `destaque` é o mesmo, nome antigo): fundo `acaoSuave`, rótulo e ícone `acao` (índigo por padrão, configurável em Aparência e preferências), contorno a 35% e cheio com o mouse em cima. **Regra da cor de ação (24/11):** `acao` = ação que **cria ou manda algo novo** (adicionar, registrar, enviar, gerar, novo/nova, trocar-por-outro); `secundario` (neutro) = ação que só **altera ou mantém** (editar, mudar, definir senha, copiar, configurar, alterar). Rótulo condicional leva o tipo condicional ("Enviar logo" `acao`, "Trocar logo" `secundario`). Ambíguo (sem verbo, envio de formulário ao lado do `primario`) fica `secundario`; "Trocar" de uma configuração que já existe (foto, chave, credenciais, capa, metodologia) e "Renegociar" são `secundario`; "Cobrar renovação pelo WhatsApp", "Contratar plano", "Usar modelo" e "Usar pacote" são `acao`; "Publicar" é a ação principal da tela e não entra na regra. **Regra complementar (24/11, fechamento do lote):** botão que se repete em cada linha de tabela ou em cada cartão de uma lista fica `secundario`, mesmo que crie ou mande algo ("Registrar pagamento" por linha da inadimplência; "Nova série" tracejado neutro e "Trocar exercício" em cada cartão empilhado do treino; exceção (27/11, Gustavo): no painel do exercício (inspetor das duas colunas), onde aparece uma vez na área, "Trocar exercício" é `acao`; "Adicionar pergunta" por seção; "Adicionar item" por seção da mobilidade): a cor de ação aparece uma vez por área. **Exceção (25/11, Gustavo):** o "+ Opção" da refeição voltou a `acao` na tarde de 25/11 (era `acao` desde 20/11 e foi a `secundario` em 24/11 por esta regra); **na noite de 25/11 o destaque da refeição passou ao "Adicionar alimento"** (um por opção aberta) e o "+ Nova opção" virou a aba tracejada, discreta; "Item manual" e "Trocar alimento" seguem neutros. No treino, com o mesmo critério (um destaque por área), só o "Adicionar exercício" é `acao`; "Adicionar cardio", "Modelos prontos", "Usar modelo", "Criar grupo" e "Colar treino" ficaram `secundario`; na dieta, em 26/11, "Modelos prontos" também passou a `secundario` (o `acao` do bloco é o "Adicionar refeição") | Ação de construção que o treinador precisa achar e não é a principal da área; não substitui o `primario` (continua um por área) | "Adicionar exercício", "Trocar exercício (painel do exercício)", "Usar receita de séries", "Adicionar alimento", "Adicionar refeição", "Adicionar seção" (mobilidade) e "Lista de compras" da dieta | Treinador | 4,5:1 (texto); 3:1 (contorno do hover) | `coresDaAcao` garante ≥ 4,5:1 para rótulo/ícone no cartão e em `acaoSuave` em todas as paletas (`tokens.test.ts` e `contrasteDasPecas.test.ts`) |
 | Destaque da marca | `marcaPeca` (indicador), `marcaTexto` (texto e ícone) | Só nos lugares da lista acima | Menu ativo, nome da marca, cartão Hoje | Sim | 4,5:1 (texto); 3:1 (peça) | `marcaTexto` ≥ 4,5 e `marcaPeca` ≥ 3 por construção (`marcaParaTexto`, `marcaParaPeca`) |
 | Positivo, concluído | `sucesso` | Terminou bem e não falta nada | Paga, Ativa, Revisada, Sincronizado, Treino concluído, Realizado, Com acesso, Publicado | Sim | 4,5:1 | cartão 7,06 · 8,45 · 10,34; pílula 5,89 · 6,94 · 8,12 |
-| Pendente, alguém precisa agir | `atencao` | Falta uma ação de alguém, mas nada impede de seguir | Em aberto, Para revisar, Responder até, Adiada, Pausada, Contestada, Alterações não salvas, "Falta a carga" e "Sem quantidade" (campo vazio que ainda vai ser preenchido; valor inválido é `perigo`) | Só quem age (a cobrança Em aberto, para os dois: exceção acima) | 4,5:1 | cartão 7,05 · 8,43 · 9,29; pílula 5,89 · 6,92 · 7,29 |
+| Pendente, alguém precisa agir | `atencao` | Falta uma ação de alguém, mas nada impede de seguir | A vencer, Para revisar, Responder até, Adiada, Pausada, Contestada, Alterações não salvas, "Falta a carga" e "Sem quantidade" (campo vazio que ainda vai ser preenchido; valor inválido é `perigo`) | Só quem age (a cobrança A vencer, para os dois: exceção acima) | 4,5:1 | cartão 7,05 · 8,43 · 9,29; pílula 5,89 · 6,92 · 7,29 |
 | Problema, erro ou atraso | `perigo` em texto, ícone e borda; o `Botao perigo` é tonal (fundo `perigoSuave`, contorno e rótulo `perigo`; 26/11, antes só contorno, D7) | Algo deu errado, impede de seguir ou passou do prazo; ação destrutiva | Atrasada, "Vencida há N dias", Falhou, Faltou, Corrigir, Falha ao salvar, erro de campo | Sim | 4,5:1 | cartão 7,30 · 8,67 · 5,28; pílula 5,91 · 6,98 · 4,58 (pior das nove paletas: Ameixa, 4,51) |
 | Informação | `informacao` (17/11, D9) | Medida ou estado sem juízo: o que está acontecendo agora | Série em andamento do aluno, número de indicador sem juízo no painel (não no Financeiro: lá não há `informacao` nem `conquista`, 25/11) | Sim | 4,5:1 | cartão 5,82 · 5,82 · 6,02; pílula 4,89 · 4,89 · 5,04 (pior: Oceano, 4,80) |
 | Conquista | `conquista` (17/11, D9) | Recorde, nível, marca pessoal | Aviso de recorde, "Recordes da semana" no painel, a barra da patente (`gamificacao/PainelDaPatente`) | Sim | 4,5:1 | cartão 6,68 · 6,68 · 5,86; pílula 5,52 · 5,52 · 4,93 (pior: Oceano, 4,74) |
@@ -575,7 +580,7 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
       (nada marcado = todos). O escolhido tem fundo tonal da cor de ação (`acaoSuave`, contorno a 35% da ação, cheio com o
       mouse em cima), rótulo e ✓ em `acao`, em semibold; é a exceção tonal da 4.1 estendida aos chips de filtro (o ✓ e o peso
       dizem a escolha sem depender da cor). Valor com cor de situação ou de categoria leva a bolinha (`tom`/`cor`; Concluída
-      verde, Concluída com erros âmbar, Falhou vermelho; Paga verde, Em aberto e Contestada âmbar, Vencida vermelha).
+      verde, Concluída com erros âmbar, Falhou vermelho; Paga verde, A vencer e Contestada âmbar, Vencida vermelha).
     - **Um valor entre 2 e 3 opções curtas (até 16 caracteres) = segmento** na largura toda (`Escolha segmentosIguais`, que
       nunca quebra a linha), com a opção "Todos" à vista. Mais opções, texto longo ou bolinha = **chips de uma escolha**
       (`ChipsDeUmaOpcao`, grupo de rádio da APG, o mesmo desenho dos múltiplos), sem chip "Todos": tocar no escolhido o
@@ -1219,6 +1224,7 @@ Uma peça só (`ui/ArrasteDaLista`, núcleo `useArraste`; web em `ui/arrasteNaWe
 - **Adicionar blocos:** no fim da grade, um cartão por bloco oculto (nome, descrição curta e "+ Adicionar"); o bloco volta no fim da grade, já buscando o dado; sem ocultos a faixa some.
 - **Barra de baixo fixa:** estado ("Nenhuma alteração ainda" / "N alterações", região viva `polite`) à esquerda; "Restaurar padrão" (fantasma, pede confirmação), "Cancelar" (com alteração pergunta "Sair sem salvar?") e "Salvar" à direita. Abaixo de 768 px, duas linhas: estado com Restaurar em cima e Cancelar | Salvar lado a lado embaixo. Mover anuncia a nova posição ("Agenda, posição 3 de 8") e o foco volta ao controle.
 - **Aniversários** é um bloco como os outros (por último e visível na primeira vez; Médio): nome e "Hoje" (pílula neutra, não âmbar: aniversário não é situação), "Amanhã" ou dd/mm em ordem de data, linha com link para a ficha; P 3, M 6, G 10, "+N · Ver todos" abre a `Folha`; sem ninguém, a linha "Nenhum aniversário nos próximos N dias" e o bloco fica; nunca idade nem ano. A janela (Só hoje · 3 · 7 · 15 dias) é opção do bloco no ⋯.
+- **Rodapé "Ver todos" (Gustavo, 23/12/2026; plano `docs/planos/notas-para-ver.md`; `treinador/painel/RodapeVerTodos`):** todo cartão do Início que leva à lista inteira termina com a mesma peça: linha `divisor` de 1 px, 16 px em cima e embaixo dela, texto e `›` na borda esquerda do conteúdo, sem margem negativa. Sem borda parado, fundo `sobre` no hover, anel de foco só pelo teclado (8 px para fora do texto, dentro do recuo do cartão). O rótulo diz o quê e quantos ("Ver todas as notas (45)") e só aparece quando há mais do que o mostrado.
 - **Status:** verificado na web (Chromium, 390, 1280 e 1920); **não conferido** no aparelho nativo, nas variações Areia e contraste alto por medição, nem a guarda de saída pelo menu lateral. **Em aberto (Gustavo):** com o menu aberto em 1920 px (4 colunas) o Aniversários nasce Médio e fica sozinho na última linha, esticado na largura toda.
 
 ### 4.15 Aparência e preferências (Gustavo, 25/11/2026; T-011)
@@ -1333,6 +1339,15 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
 - **Dentro do estado vazio a lista é sempre de 1 coluna** e entra pela prop `itens` do `Vazio` (`ui/Estados`, 22/12): um bloco só de até 640 px, centralizado, com ícone, título, uma frase, a lista e o botão no mesmo eixo, um embaixo do outro, e a altura do conteúdo. Nenhuma tela monta o vazio à mão. **No painel, no máximo três itens curtos** (o resto fica no ⓘ, como nos Planos do Financeiro): o cartão com o vazio precisa ficar abaixo de metade da altura em 1280×720, senão os lados viram faixa vazia (4.19). Não se resolve com `faixaAceita`.
 - Tela nova já nasce assim; onde a conversão foi duvidosa, a lista está marcada `[duvidoso]` em `docs/planos/textos-explicativos-lista-com-icones-14-12.md`.
 - **Glossário de métricas** (14/12, `docs/planos/glossario-de-metricas-15-12.md`): o bloco que define os números de uma tela ("Como contamos", "Como calculamos") é a `ui/GlossarioDeMetricas`, sobre a mesma `ListaComIcones` (item com `nome` em negrito e `mais` atrás de "ver mais"). Recolhido por padrão, lembrado por bloco neste aparelho (`paineisRecolhidos` com `glossario-aberto:<bloco>`), no fim da tela e na largura toda; parte opcional "Períodos e limites dos dados". Cada cartão de número (`CartaoDeIndicador` `ajuda`) e cada tabela (`Cartao` `aoLadoDoTitulo` + `DicaDeTexto`) leva o ⓘ com a mesma definição, da mesma fonte no domínio.
+
+### 4.21 Gamificação explicada (Gustavo, 23/12/2026; plano `docs/planos/gamificacao-explicada.md`)
+- **Mesmos cartões para treinador e aluno** (`gamificacao/explicacao/`: `CartaoDasPatentes`, `CartoesDasRegras`); os textos e as contas
+  moram em `dominio/explicacaoDaGamificacao`. Número nenhum é escrito na tela: tudo vem da rota de regras.
+- **Treinador (Configurações › Gamificação):** as chaves e a prévia do Início ficam no topo; os outros cinco cartões vão em 2 colunas
+  a partir de 1240 px de área (patentes e emblemas à esquerda; XP, sequência e ranking à direita) e em 1 abaixo disso.
+- **Patentes:** 8 em linha a partir de 600 px de cartão, lista abaixo; o detalhe abre embaixo. Os emblemas seguem a 4.8, com os
+  desenhos à vista na família fechada.
+- **Aluno (Conquistas › Como funciona):** folha com os mesmos cartões, a patente dele marcada, sem número de colega nem secreto.
 
 ## 5. Os problemas de design que estamos resolvendo
 
