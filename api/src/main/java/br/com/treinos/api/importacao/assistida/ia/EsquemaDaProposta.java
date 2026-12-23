@@ -1,5 +1,7 @@
 package br.com.treinos.api.importacao.assistida.ia;
 
+import br.com.treinos.api.treino.ConteudoTreino;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,9 +31,12 @@ final class EsquemaDaProposta {
                 "pausas", anulavel("integer"), "blocos", Map.of("type", List.of("array", "null"), "items", inteiro()),
                 "quedas", anulavel("integer"), "reducaoPercentual", anulavel("integer"),
                 "pausaSegundos", anulavel("integer")), "quantidade");
+        Map<String, Object> grupoDeExercicios = Map.of("type", List.of("object", "null"), "properties", campos(
+                "tipo", enumAnulavel(ConteudoTreino.TECNICAS_DE_GRUPO.toArray(String[]::new)), "id", inteiro(),
+                "voltas", anulavel("integer")), "required", List.of("tipo", "id"));
         Map<String, Object> exercicio = objeto(campos(
                 "nome", texto(), "observacao", anulavel("string"), "cadencia", anulavel("string"),
-                "isometriaSegundos", anulavel("integer"), "series", lista(serie)), "nome", "series");
+                "isometriaSegundos", anulavel("integer"), "grupo", grupoDeExercicios, "series", lista(serie)), "nome", "series");
         Map<String, Object> sessao = objeto(campos(
                 "nome", texto(), "diaSemana", Map.of("enum", java.util.Arrays.asList(1, 2, 3, 4, 5, 6, 7, null)),
                 "exercicios", lista(exercicio)), "nome", "exercicios");

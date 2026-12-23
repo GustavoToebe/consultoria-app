@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, Eye, ListPlus, Undo2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ehRecusaDaLeitura } from '../../../dominio/arquivoNoEditor';
@@ -32,7 +32,7 @@ const COMO_FUNCIONA: ItemComIcone[] = [
 ];
 
 /** Passo 1 do "Trazer pronto": o arquivo ou o texto colado. Só mostra e chama de volta; ler é da `FolhaTrazerPronto`. */
-export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudarTexto, rotuloDoTexto, exemplo, erroDoTexto, avisoDaBiblioteca, arquivo, espera, comImagem, aoEscolher, aoSoltar }: {
+export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudarTexto, rotuloDoTexto, exemplo, erroDoTexto, avisoDaBiblioteca, arquivo, espera, comImagem, textoTravado, oferta, aoEscolher, aoSoltar }: {
   comArquivo: boolean;
   semIA: boolean;
   aba: AbaDaOrigem;
@@ -46,6 +46,10 @@ export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudar
   arquivo: EstadoDoArquivo;
   espera: string | null;
   comImagem: boolean;
+  /** A IA está lendo o texto: mudar agora jogaria fora uma leitura já cobrada. */
+  textoTravado: boolean;
+  /** "Interpretar com o assistente", quando o leitor do app não entendeu o texto. */
+  oferta: ReactNode;
   aoEscolher: () => void;
   aoSoltar: (arquivos: File[]) => void;
 }) {
@@ -72,7 +76,8 @@ export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudar
       ) : (
         <View style={estilos.texto}>
           <Campo rotulo={rotuloDoTexto} valor={texto} aoMudar={aoMudarTexto} linhas={10} maxLength={LIMITE_DO_TEXTO_COLADO} erro={erroDoTexto}
-            ajuda="Copie do PDF, Google Docs, Word ou WhatsApp. Um item por linha." autoCapitalize="none" autoCorrect={false} />
+            ajuda="Copie do PDF, Google Docs, Word ou WhatsApp. Um item por linha." autoCapitalize="none" autoCorrect={false} editable={!textoTravado} />
+          {oferta}
           <View style={estilos.exemplo}>
             <Botao rotulo={comExemplo ? 'Esconder exemplo' : 'Ver exemplo'} tipo="fantasma" tamanho="pequeno" Icone={comExemplo ? ChevronUp : ChevronDown}
               aoTocar={() => setComExemplo(!comExemplo)} />

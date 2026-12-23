@@ -2,6 +2,7 @@ import { CircleAlert, Droplet, ListPlus, ListX, NotebookPen, Undo2 } from 'lucid
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { interpretarTextoComAssistente } from '../../api/rotas';
 import type { Alimento, ConteudoDieta } from '../../api/tipos';
 import { dietaDoArquivo, RecusaDaLeitura } from '../../dominio/arquivoNoEditor';
 import {
@@ -125,6 +126,15 @@ export function FolhaTrazerDieta({ conteudo, refeicoesDaSecao, variacaoAberta, a
         { icone: Undo2, texto: 'Dá para desfazer. Nada é publicado: confira e salve o rascunho.' },
       ]}
       impedimento={entrada.impedimento}
+      assistente={{
+        // O leitor toma uma frase solta por nome de alimento: sem quantidade também é "não entendi".
+        naoEntendidas: naoReconhecidas + grupos.flatMap((g) => g.itens).filter((i) => lida && !ignorados.includes(i.uid) && itemLido(lida, i.uid)?.quantidade === null).length,
+        ler: async (texto) => {
+          const { dieta, avisos, creditosUsados } = await interpretarTextoComAssistente('DIETA', texto);
+          const lido = dietaDoArquivoLido(dieta as ConteudoDieta, avisos, daBiblioteca, procuradorDeAlimento(daBiblioteca, dicionario.dicionario));
+          return { lido, creditos: creditosUsados };
+        },
+      }}
       conferencia={(
         <PassoConferir resumo={resumo} grupos={grupos} ignorados={ignorados} avisos={lida?.avisos ?? []} naoReconhecidas={lida?.ignoradas ?? []}
           sugestaoDe={(item) => {

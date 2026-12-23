@@ -184,4 +184,38 @@ class DecodificadorDaPropostaTest {
         assertThat(trecho).contains("<biblioteca>\nSupino  reto\nRemada\n</biblioteca>");
         assertThat(trecho.split("</biblioteca>", -1)).hasSize(2); // um bloco só, fechado só pelo servidor
     }
+
+    @Test
+    void conjugadosViramGrupoSoComMembrosJuntosENoTamanhoDaTecnica() {
+        tools.jackson.databind.json.JsonMapper json = tools.jackson.databind.json.JsonMapper.builder().build();
+        tools.jackson.databind.JsonNode raiz = json.readTree("""
+                {"grupos": [{"nomeAluno": "Fulano Teste", "treino": {"sessoes": [{"nome": "A", "exercicios": [
+                  {"nome": "Supino", "grupo": {"tipo": "BI_SET", "id": 1}, "series": []},
+                  {"nome": "Crucifixo", "grupo": {"tipo": "SUPERSET", "id": 1}, "series": []},
+                  {"nome": "Remada", "grupo": {"tipo": "TRI_SET", "id": 2}, "series": []},
+                  {"nome": "Puxada", "grupo": {"tipo": "TRI_SET", "id": 2}, "series": []},
+                  {"nome": "Rosca", "grupo": {"tipo": "SUPERSET", "id": 3}, "series": []},
+                  {"nome": "Prancha", "series": []},
+                  {"nome": "Triceps", "grupo": {"tipo": "SUPERSET", "id": 3}, "series": []},
+                  {"nome": "Agachamento", "grupo": {"tipo": "CIRCUITO", "id": 4, "voltas": 3}, "series": []},
+                  {"nome": "Afundo", "grupo": {"tipo": "CIRCUITO", "id": 4}, "series": []},
+                  {"nome": "Ponte", "grupo": {"tipo": "CIRCUITO", "id": 4}, "series": []}]}]}}]}""");
+        ContextoIa ctx = new ContextoIa("a.pdf", "PDF", java.util.List.of(), "texto", java.util.List.of(),
+                java.util.Map.of());
+
+        var sessao = DecodificadorDaProposta.decodificar(json, raiz, ctx).grupos().getFirst().treino().sessoes().getFirst();
+        var ex = sessao.exercicios();
+
+        assertThat(sessao.grupos()).extracting(br.com.treinos.api.treino.ConteudoTreino.Grupo::tecnica)
+                .containsExactly("SUPERSET", "CIRCUITO");
+        assertThat(sessao.grupos().get(1).voltas()).isEqualTo(3);
+        assertThat(ex.get(0).grupoUid()).isEqualTo(ex.get(1).grupoUid()).isEqualTo(sessao.grupos().getFirst().uid());
+        assertThat(ex.get(0).observacao()).isNull();
+        // Tri-set com dois e superset separado por outro exercício: soltos, com o conjugado anotado.
+        assertThat(ex.get(2).grupoUid()).isNull();
+        assertThat(ex.get(2).observacao()).isEqualTo("Conjugado no documento: Tri-set.");
+        assertThat(ex.get(6).grupoUid()).isNull();
+        assertThat(ex.get(6).observacao()).isEqualTo("Conjugado no documento: Superset.");
+        assertThat(ex.get(5).observacao()).isNull();
+    }
 }

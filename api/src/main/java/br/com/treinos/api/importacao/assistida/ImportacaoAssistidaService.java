@@ -452,7 +452,7 @@ public class ImportacaoAssistidaService {
     }
 
     /** Uma linha por tipo, {@code CODIGO = Nome (PAPEL)}: é o que a IA e as regras podem usar em {@code serie.tipo}. */
-    private static List<String> tiposParaOContexto(ConfiguracaoConsultoria config) {
+    static List<String> tiposParaOContexto(ConfiguracaoConsultoria config) {
         return config.tipos().stream().filter(t -> t != null && t.codigo() != null)
                 .map(t -> t.codigo().strip() + " = " + (t.nome() == null ? t.codigo().strip() : t.nome().strip())
                         + (t.papel() == null ? "" : " (" + t.papel().name() + ")"))

@@ -3466,6 +3466,18 @@ export const saldoDoAgente = () =>
 export const desfazerAlteracaoDoAgente = (id: string) =>
   requisicao<import("./tipos").AlteracaoDoAgente>(`/agente/alteracoes/${seg(id)}/desfazer`, { metodo: "POST", semRepetir: true });
 
+/**
+ * Lê pelo assistente o texto colado que o leitor do app não entendeu; gasta créditos e nada é gravado. Sem repetição (cobraria
+ * duas vezes) e com o prazo do envio ao assistente.
+ */
+export const interpretarTextoComAssistente = (tipo: "TREINO" | "DIETA", texto: string) =>
+  requisicao<import("./tipos").TextoInterpretado>("/agente/interpretar-texto", {
+    metodo: "POST",
+    corpo: { tipo, texto },
+    semRepetir: true,
+    limiteMs: 110_000,
+  });
+
 export const identidadeDoAgente = () =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao");
 /** MARCA_ALTERAR. */

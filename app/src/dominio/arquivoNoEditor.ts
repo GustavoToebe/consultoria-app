@@ -1,4 +1,4 @@
-import type { ConteudoDieta, Sessao } from '../api/tipos';
+import type { ConteudoDieta, ConteudoTreino, Sessao } from '../api/tipos';
 import type { SessaoDetalhe } from '../servicos/importacaoAssistida';
 import { motivoDoErroDoArquivo } from './importacaoAssistida';
 import { normalizarDieta } from './dieta';
@@ -52,10 +52,12 @@ export function dietaDoArquivo(sessao: SessaoDetalhe): LeituraDoArquivo<Conteudo
   return { ok: true, conteudo: grupos[0].dieta as ConteudoDieta, avisos: grupos[0].avisos ?? [] };
 }
 
-/** As divisões lidas do arquivo (todas as semanas viram divisões em sequência), com uids novos para o rascunho. */
+/** As divisões de um treino lido (todas as semanas viram divisões em sequência), com uids novos para o rascunho. */
+export const sessoesDoTreinoLido = (treino: ConteudoTreino): Sessao[] => todasAsSessoes(treinoComUidsNovos(normalizarTreino(treino)));
+
+/** As divisões lidas do arquivo, prontas para o rascunho. */
 export function treinoDoArquivo(sessao: SessaoDetalhe): LeituraDoArquivo<Sessao[]> {
   const grupos = sessao.grupos.filter((g) => g.estado !== 'IGNORADO' && g.treino && todasAsSessoes(normalizarTreino(g.treino)).some((s) => s.exercicios.length > 0));
   if (grupos.length !== 1) return falha(sessao, 'treino', grupos.length);
-  const lido = treinoComUidsNovos(normalizarTreino(grupos[0].treino));
-  return { ok: true, conteudo: todasAsSessoes(lido), avisos: grupos[0].avisos ?? [] };
+  return { ok: true, conteudo: sessoesDoTreinoLido(grupos[0].treino as ConteudoTreino), avisos: grupos[0].avisos ?? [] };
 }

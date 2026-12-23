@@ -2,8 +2,9 @@ import { CircleAlert, ListPlus, ListX, Undo2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { interpretarTextoComAssistente } from '../../api/rotas';
 import type { Configuracao, ConteudoTreino, Serie, Sessao } from '../../api/tipos';
-import { RecusaDaLeitura, treinoDoArquivo } from '../../dominio/arquivoNoEditor';
+import { RecusaDaLeitura, sessoesDoTreinoLido, treinoDoArquivo } from '../../dominio/arquivoNoEditor';
 import {
   conferirTreino, ligarExercicio, seriesDoTexto, sessoesConferidas, treinoDoArquivoLido, treinoDoTexto, trocarSeries, usarSoAqui, type TreinoLido,
 } from '../../dominio/conferirTreino';
@@ -95,6 +96,15 @@ export function FolhaTrazerTreino({ conteudo, config, biblioteca, bibliotecaCarr
         { icone: Undo2, texto: 'Dá para desfazer. Nada é publicado: confira e salve o rascunho.' },
       ]}
       impedimento={null}
+      assistente={{
+        // O leitor toma uma frase solta por nome de exercício: sem séries também é "não entendi".
+        naoEntendidas: naoReconhecidas + (lido?.sessoes.flatMap((s) => s.exercicios).filter((e) => !e.series.length && !ignorados.includes(e.uid)).length ?? 0),
+        ler: async (texto) => {
+          const { treino, avisos, creditosUsados } = await interpretarTextoComAssistente('TREINO', texto);
+          const sessoes = sessoesDoTreinoLido(treino as ConteudoTreino);
+          return { lido: treinoDoArquivoLido(sessoes, avisos, unica, procuradorDeExercicio(biblioteca, dicionario.dicionario)), creditos: creditosUsados };
+        },
+      }}
       conferencia={(
         <PassoConferir resumo={resumo} grupos={grupos} ignorados={ignorados} avisos={lido?.avisos ?? []} naoReconhecidas={lido?.ignoradas ?? []}
           sugestaoDe={(item) => {

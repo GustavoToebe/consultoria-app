@@ -2717,6 +2717,14 @@ export interface ContagemDoSino {
   naoLidas: number;
 }
 
+/** `POST /agente/interpretar-texto`: só o conteúdo do tipo pedido vem preenchido. */
+export interface TextoInterpretado {
+  treino: ConteudoTreino | null;
+  dieta: ConteudoDieta | null;
+  avisos: string[];
+  creditosUsados: number;
+}
+
 // ---- Assistente de IA do treinador (`agenteHabilitado` + AGENTE_USAR; `docs/planos/assistente-operacional-ia.md`) ----
 
 export type EstiloDoAgente = 'ORBE' | 'PRISMA' | 'PULSO' | 'ESCUDO' | 'LOGO_CONSULTORIA' | 'AVATAR_PROPRIO';
