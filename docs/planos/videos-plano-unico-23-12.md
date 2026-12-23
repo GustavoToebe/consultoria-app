@@ -2,7 +2,7 @@
 
 Situação: Em andamento · Onde: main · Atualizado: 23/12/2026
 
-Publicação: **sem push, deploy ou publicação desta frente sem autorização expressa do Gustavo.** Commits ficam locais.
+Publicação: **push, merge e publicação autorizados pelo Gustavo em 23/12**, por entrega pronta, só com a CI verde e, em migration, permissão ou dado sensível, depois de revisão independente.
 
 ## Objetivo
 
