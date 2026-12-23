@@ -57,6 +57,7 @@ jobs:
           bash .github/scripts/arvore-ja-testada.test.sh
           bash .github/scripts/migrations-em-ordem.test.sh
           bash .github/scripts/classificar-migrations.test.sh
+          bash .github/scripts/vigia-dos-testes.test.sh
       - name: Migrations novas com número acima da maior da main (só no pull request)
         if: github.event_name == 'pull_request'
         env:
@@ -124,7 +125,11 @@ jobs:
         env:
           # Maven privado herda permissões do repo produtor; leitura entre repos pode exigir PAT classic.
           GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
-        run: mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q verify -DforkCount=2 -DreuseForks=true # 2 processos, cada um com o seu Postgres; com 3 o runner cancelava aos ~18 min (22/12)
+        # 2 processos, cada um com o seu Postgres; com 3 o runner cancelava aos ~18 min (22/12). Teto de heap: o Spring guarda os contextos já
+        # fechados em cache "soft", que só esvazia quando o heap aperta; no padrão (4 GB por JVM) as duas enchem a máquina de 16 GB e o runner
+        # para de responder (PR #505, 23/12); o SoftRefLRUPolicyMSPerMB solta esse cache cedo. Falta de heap derruba a JVM na hora, com erro no log. O vigia mostra a memória a cada minuto e, aos
+        # 35 min, as pilhas e as travas; o timeout derruba o Maven antes do limite do job, para o log e os passos finais saírem.
+        run: bash ../.github/scripts/vigia-dos-testes.sh timeout -k 1m 50m mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q verify -DforkCount=2 -DreuseForks=true "-DargumentosLocais=-Xmx2500m -XX:SoftRefLRUPolicyMSPerMB=50 -XX:+ExitOnOutOfMemoryError"
       - name: Registrar a árvore aprovada (pull request)
         id: arvore
         if: github.event_name == 'pull_request'
