@@ -225,6 +225,25 @@ class LembreteDiarioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void envioDeOutroDiaECanceladoSemAvisar() throws Exception {
+        Aluna a = aluna();
+        ligar(a, true);
+        rotina.rodar(hoje);
+        UUID envio = jdbc.queryForObject("select id from push_envio where consultoria_id = ? and usuario_id = ?", UUID.class,
+                a.consultoriaId(), a.usuarioId());
+        assertThat(fila.lembreteAindaVale(a.consultoriaId(), a.usuarioId(), envio, hoje)).isTrue();
+        // A fila atrasou e o dia virou: ela não registrou o dia novo, mas o envio era do anterior.
+        assertThat(fila.lembreteAindaVale(a.consultoriaId(), a.usuarioId(), envio, hoje.plusDays(1))).isFalse();
+
+        // No job: a data do envio difere da de agora. Para a frente, porque para trás a limpeza de 6 h o expiraria antes.
+        jdbc.update("update push_envio set criado_em = criado_em + interval '1 day' where id = ?", envio);
+        job.rodar();
+
+        assertThat(envios(a, "CANCELADO")).isEqualTo(1);
+        assertThat(chamadasPara(a)).isEmpty();
+    }
+
+    @Test
     void cadaConsultoriaComOSeuESoAAlunaMexeNaPreferencia() throws Exception {
         Aluna a = aluna();
         Aluna b = aluna();

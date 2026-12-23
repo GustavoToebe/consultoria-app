@@ -213,8 +213,6 @@ public class AnonimizacaoService {
         // Exames de sangue (V169): as linhas saem e os arquivos originais vão para a mesma fila de remoção do bucket.
         exames.apagarDoAluno(consultoriaId, alunoId);
         fotoPerfil.removerDoAluno(alunoId);
-        // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira.
-        inscricao.apagarDoAluno(alunoId);
         ciclo.apagarNaAnonimizacao(alunoId);
         // Agenda presencial: o aluno sai de todos os compromissos (o de aluno único é apagado) e os avisos dele também.
         agenda.apagarDoAluno(consultoriaId, alunoId);
@@ -223,6 +221,9 @@ public class AnonimizacaoService {
         // Contratação encerrada, abertas canceladas e o texto livre do treinador sobre a cobrança apagado; valores ficam.
         pagamentos.encerrarPorAnonimizacao(alunoId);
         pagamentos.apagarDoAluno(alunoId);
+        // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira. Depois dos pagamentos: é por ela
+        // que o aviso de um link pré-aceite sem cobrança é achado, e apagá-la leva os links em cascata.
+        inscricao.apagarDoAluno(alunoId);
         // Contratos digitais (V105, D16): pendente e cancelado saem (o texto leva CPF e endereço); o assinado fica como prova.
         contratos.apagarDoAluno(alunoId);
         // Avisos pelo WhatsApp: o que ainda não saiu não sai mais (a autorização é zerada em Aluno.anonimizar; o histórico não tem dado pessoal).
