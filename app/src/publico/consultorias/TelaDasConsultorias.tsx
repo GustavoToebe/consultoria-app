@@ -1,5 +1,5 @@
 import { Store } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { lojasPublicas } from '../../api/rotas';
@@ -38,6 +38,17 @@ export default function TelaDasConsultorias() {
   const lojas = primeira.dados ? juntarLojas(primeira.dados.lojas, mais.lojas) : null;
   // 429: o cliente ainda não repassa o `Retry-After` ("…em instantes").
   const estado = estadoDaLista({ lojas, erro: primeira.erro ?? mais.erro, esperaSegundos: null });
+  // Fora dos buscadores enquanto não há ninguém (23/12): o Google roda o JS e lê a meta. Sem `Disallow` no robots.txt, que o
+  // impediria de ler. Nenhuma tela do app nem o site levam para cá.
+  const semNinguem = estado.tipo === 'vazia' || estado.tipo === 'indisponivel';
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !semNinguem) return;
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex';
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, [semNinguem]);
 
   if (estado.tipo === 'carregando') return <Tela largura={LARGURA_PUBLICA}><Carregando texto={estado.texto} /></Tela>;
   if (estado.tipo === 'vazia') {

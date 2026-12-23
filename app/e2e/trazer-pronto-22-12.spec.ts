@@ -404,7 +404,9 @@ for (const [largura, altura] of JANELAS) {
       };
       await enviar('planilha.xlsx', 10);
       await expect(folha.getByRole('alert')).toBeVisible();
-      expect(await medidas(page, folha)).toEqual(antes);
+      // No PC a área cresce com o erro dentro e a lista desce junto (23/12, sem vão sobrando); janela e rodapé não se mexem.
+      if (largura >= 768) expect(fora(await medidas(page, folha))).toEqual(fora(antes));
+      else expect(await medidas(page, folha)).toEqual(antes);
       await foto('erro');
 
       // Escolhido: nome, tamanho, "Trocar" e "Remover" no mesmo espaço (a leitura fica presa para a foto).

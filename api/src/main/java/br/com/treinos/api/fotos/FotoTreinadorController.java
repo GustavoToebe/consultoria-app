@@ -12,6 +12,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,7 +22,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/** Fotos da atualização e da anamnese, lado do treinador: mesma permissão do detalhe, e a foto precisa ser dele. */
+/**
+ * Fotos da atualização e da anamnese, lado do treinador: mesma permissão do detalhe, e a foto precisa ser dele. Baixar e excluir
+ * ficam na auditoria; excluir pede a mesma permissão de remover foto antiga ({@code FOTO_HISTORICA_ALTERAR}).
+ */
 @RestController
 public class FotoTreinadorController {
 
@@ -60,6 +64,20 @@ public class FotoTreinadorController {
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Disposition", "attachment; filename=\"" + arquivo.nome() + "\"")
                 .body(arquivo.bytes());
+    }
+
+    /** POST porque registra quem baixou. Vale também para a foto antiga. */
+    @PreAuthorize("hasAuthority('PERM_ATUALIZACAO_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')")
+    @PostMapping("/alunos/{alunoId}/fotos/{fotoId}/download")
+    public ResponseEntity<byte[]> baixar(@PathVariable UUID alunoId, @PathVariable UUID fotoId) {
+        return RespostaDeFoto.de(comparacao.baixar(alunoId, fotoId));
+    }
+
+    @PreAuthorize("hasAuthority('PERM_FOTO_HISTORICA_ALTERAR') and hasAuthority('PERM_ATUALIZACAO_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')")
+    @DeleteMapping("/alunos/{alunoId}/fotos/{fotoId}")
+    public ResponseEntity<Void> excluir(@PathVariable UUID alunoId, @PathVariable UUID fotoId) {
+        comparacao.excluir(alunoId, fotoId);
+        return ResponseEntity.noContent().build();
     }
 
     @PreAuthorize("hasAuthority('PERM_ATUALIZACAO_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')")

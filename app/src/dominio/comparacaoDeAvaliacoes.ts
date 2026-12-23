@@ -301,26 +301,31 @@ export function linhaDoHistorico(avaliacoes: readonly AvaliacaoFisica[], a: Aval
 export interface LinhaDaDiferenca {
   chave: ColunaDoHistorico;
   nome: string;
-  /** "87,0 → 85,5" ("—" no lado que não mediu). */
+  /** "87,0 → 85,5" (uma por data, da mais antiga à mais nova; "—" na que não mediu). */
   valores: string;
   /** "▼ 1,5 cm"/"▲ 0,4 kg" ou "—"; com a cor da meta só nas colunas que a têm. */
   variacao: VariacaoCurta;
 }
 
+/** As avaliações dos `ids`, da mais antiga à mais nova (id repetido ou que não existe é ignorado). */
+export function escolhidasEmOrdem(avaliacoes: readonly AvaliacaoFisica[], ids: readonly string[]): AvaliacaoFisica[] {
+  return avaliacoes.filter((a) => ids.includes(a.id)).sort((x, y) => x.data.localeCompare(y.data));
+}
+
 /**
- * Comparar duas datas (o botão do histórico): a diferença da mais nova menos a mais antiga, qualquer que seja a ordem
- * escolhida. Fica de fora a coluna sem valor nas duas datas. Vazio com menos de duas avaliações distintas.
+ * Comparar de 2 a 4 datas (o botão do histórico): a diferença da mais nova menos a mais antiga, qualquer que seja a ordem
+ * escolhida, com o valor de cada data. Fica de fora a coluna sem valor em nenhuma. Vazio com menos de duas avaliações distintas.
  */
-export function diferencaEntre(avaliacoes: readonly AvaliacaoFisica[], idA: string, idB: string, meta: MetaDoPeso | null | undefined): LinhaDaDiferenca[] {
-  const [antiga, nova] = avaliacoes.filter((a) => a.id === idA || a.id === idB).sort((x, y) => x.data.localeCompare(y.data));
-  if (!antiga || !nova || idA === idB) return [];
+export function diferencaEntre(avaliacoes: readonly AvaliacaoFisica[], ids: readonly string[], meta: MetaDoPeso | null | undefined): LinhaDaDiferenca[] {
+  const datas = escolhidasEmOrdem(avaliacoes, ids);
+  if (datas.length < COMPARAR_MINIMO) return [];
   return GRUPOS_DO_HISTORICO.flatMap((g) => g.colunas).flatMap(({ chave, nome }): LinhaDaDiferenca[] => {
-    const de = valorDaColuna(antiga, chave);
-    const ate = valorDaColuna(nova, chave);
-    if (de === null && ate === null) return [];
+    const valores = datas.map((a) => valorDaColuna(a, chave));
+    if (valores.every((x) => x === null)) return [];
+    const de = valores[0];
     // Aqui um lado vazio é a medida não preenchida numa das datas escolhidas (não a "Primeira"): "—".
-    const v = de === null ? VARIACAO_SEM_VALOR : variacaoCurta(chave, de, ate, meta);
+    const v = de === null ? VARIACAO_SEM_VALOR : variacaoCurta(chave, de, valores[valores.length - 1], meta);
     const unidade = chave === 'peso' ? 'kg' : 'cm';
-    return [{ chave, nome, valores: `${valorParaTabela(chave, de)} → ${valorParaTabela(chave, ate)}`, variacao: v.tipo === 'mudou' || v.tipo === 'igual' ? { ...v, texto: `${v.texto} ${unidade}` } : v }];
+    return [{ chave, nome, valores: valores.map((x) => valorParaTabela(chave, x)).join(' → '), variacao: v.tipo === 'mudou' || v.tipo === 'igual' ? { ...v, texto: `${v.texto} ${unidade}` } : v }];
   });
 }

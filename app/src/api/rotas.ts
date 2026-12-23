@@ -876,6 +876,12 @@ export const removerFotoAntiga = (alunoId: string, fotoId: string) =>
   requisicao<void>(`/alunos/${seg(alunoId)}/fotos/historicas/${seg(fotoId)}`, { metodo: "DELETE" });
 export const baixarFotoAntiga = (alunoId: string, fotoId: string) =>
   requisicao<Blob>(`/alunos/${seg(alunoId)}/fotos/historicas/${seg(fotoId)}`, { binario: true, limiteMs: 60000 });
+/** Guardar no aparelho: qualquer foto de evolução, e a auditoria registra quem baixou. */
+export const baixarArquivoDaFoto = (alunoId: string, fotoId: string) =>
+  requisicao<Blob>(`/alunos/${seg(alunoId)}/fotos/${seg(fotoId)}/download`, { metodo: "POST", binario: true, limiteMs: 60000 });
+/** Foto enviada pelo aluno (atualização ou anamnese); a antiga sai por `removerFotoAntiga`. */
+export const excluirFotoDoAluno = (alunoId: string, fotoId: string) =>
+  requisicao<void>(`/alunos/${seg(alunoId)}/fotos/${seg(fotoId)}`, { metodo: "DELETE" });
 
 export const fotosDoAluno = (id: string) =>
   requisicao<FotoDaLinha[]>(`/alunos/${seg(id)}/fotos`);

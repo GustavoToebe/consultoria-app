@@ -1,3 +1,4 @@
+import { PortalHost } from "@rn-primitives/portal";
 import {
   ArrowLeft,
   ChevronDown,
@@ -5,10 +6,12 @@ import {
   ChevronRight,
   ChevronUp,
   Columns2,
+  Download,
+  Trash2,
   X,
   type LucideIcon,
 } from "lucide-react-native";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Modal,
   Platform,
@@ -51,13 +54,16 @@ import {
   RAIO_CONTROLE,
 } from "../tema/tokens";
 import { Botao } from "../ui/Botao";
+import { escDeOutraCamada } from "../ui/Folha";
 import {
+  cancelarConfirmacaoDoTopo,
   useFolhaNoHistorico,
   usePassoNoHistorico,
 } from "../ui/historicoDasFolhas";
 import { IconeBotao } from "../ui/IconeBotao";
 import { ImagemProtegida } from "../ui/ImagemProtegida";
 import { LinhaDeDado, ListaDeDados } from "../ui/ListaDeDados";
+import { PainelConfirmacao } from "../ui/PainelConfirmacao";
 import { sobre } from "../ui/sobre";
 import { Texto } from "../ui/Texto";
 import { useMovimentoReduzido } from "../ui/useMovimentoReduzido";
@@ -79,6 +85,10 @@ interface Props {
   fotoInicialId: string;
   baixar: (foto: FotoDaLinha) => Promise<Blob>;
   aoFechar: () => void;
+  /** Só a equipe: guardar o arquivo no aparelho. */
+  aoBaixar?: (foto: FotoDaLinha) => Promise<void>;
+  /** Só com permissão: apaga a foto, depois da confirmação. */
+  aoExcluir?: (foto: FotoDaLinha) => Promise<void>;
 }
 
 /**
@@ -95,6 +105,8 @@ export function VisualizadorDeFotos({
   fotoInicialId,
   baixar,
   aoFechar,
+  aoBaixar,
+  aoExcluir,
 }: Props) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -113,16 +125,27 @@ export function VisualizadorDeFotos({
     const seguinte = vizinho(indice, total, passo);
     if (seguinte !== null) setAtualId(ordenadas[seguinte].fotoId);
   };
-  const voltarOuFechar = () => (par ? setPar(null) : aoFechar());
+  const [baixando, setBaixando] = useState(false);
+  const [excluindo, setExcluindo] = useState<FotoDaLinha | null>(null);
+  const [apagando, setApagando] = useState(false);
+  const voltarOuFechar = () =>
+    excluindo ? setExcluindo(null) : par ? setPar(null) : aoFechar();
 
+  // A confirmação se desenha num nó de dentro do visualizador (como na `Folha`): na raiz ficaria atrás do Modal.
   const portal = useId();
-  useFolhaNoHistorico(aoFechar, { nome: portal, elemento: null });
+  const [elemento, setElemento] = useState<HTMLElement | null>(null);
+  const valorPortal = useMemo(
+    () => ({ nome: portal, elemento }),
+    [portal, elemento],
+  );
+  // O voltar do navegador com a confirmação aberta fecha só ela, como na `Folha`.
+  useFolhaNoHistorico(() => { if (!cancelarConfirmacaoDoTopo()) aoFechar(); }, valorPortal);
   // Registrado depois do visualizador, fica por cima: o voltar do navegador com o Comparar aberto volta só à foto.
   usePassoNoHistorico(par !== null, () => setPar(null));
   useFocoDoDialogo();
   // ← → trocam de foto (só na web: no celular é o deslize). Campo e lista aberta ficam com as próprias setas.
   useEffect(() => {
-    if (Platform.OS !== "web" || par) return;
+    if (Platform.OS !== "web" || par || excluindo) return;
     const tecla = (evento: KeyboardEvent) => {
       if (
         evento.defaultPrevented ||
@@ -152,7 +175,7 @@ export function VisualizadorDeFotos({
     };
     document.addEventListener("keydown", tecla);
     return () => document.removeEventListener("keydown", tecla);
-  }, [par, ordenadas]);
+  }, [par, excluindo, ordenadas]);
 
   if (!atual) return null;
   const descricao = `${atual.posicao || "Foto"}, ${dataParaTela(atual.data)}`;
@@ -165,7 +188,8 @@ export function VisualizadorDeFotos({
       transparent
       visible
       animationType="none"
-      onRequestClose={voltarOuFechar}
+      // O Esc que já cancelou a confirmação (no `keydown`) não pode fechar o visualizador no `keyup`.
+      onRequestClose={() => { if (!escDeOutraCamada()) voltarOuFechar(); }}
     >
       <GestureHandlerRootView style={estilos.raiz}>
         <View
@@ -198,6 +222,26 @@ export function VisualizadorDeFotos({
               {titulo}
             </Texto>
             <View style={estilos.acoesDoTopo}>
+              {!par && aoBaixar ? (
+                <IconeBotao
+                  Icone={Download}
+                  rotulo="Baixar foto"
+                  moldura
+                  desabilitado={baixando}
+                  aoTocar={() => {
+                    setBaixando(true);
+                    void aoBaixar(atual).finally(() => setBaixando(false));
+                  }}
+                />
+              ) : null}
+              {!par && aoExcluir ? (
+                <IconeBotao
+                  Icone={Trash2}
+                  rotulo="Excluir foto"
+                  moldura
+                  aoTocar={() => setExcluindo(atual)}
+                />
+              ) : null}
               {par ? (
                 <Botao
                   rotulo="Voltar à foto"
@@ -275,6 +319,31 @@ export function VisualizadorDeFotos({
               {largo ? null : <PainelDeBaixo foto={atual} />}
             </>
           )}
+          <View
+            ref={setElemento as unknown as (no: View | null) => void}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="box-none"
+          >
+            <PortalHost name={portal} />
+          </View>
+          <PainelConfirmacao
+            visivel={!!excluindo}
+            portal={valorPortal}
+            perigo
+            titulo="Excluir esta foto?"
+            mensagem="A foto sai da linha do tempo e da comparação, inclusive para o aluno, e não dá para desfazer."
+            rotuloConfirmar="Excluir foto"
+            carregando={apagando}
+            aoConfirmar={() => {
+              if (!excluindo || !aoExcluir || apagando) return;
+              setApagando(true);
+              void aoExcluir(excluindo).finally(() => {
+                setApagando(false);
+                setExcluindo(null);
+              });
+            }}
+            aoCancelar={() => setExcluindo(null)}
+          />
         </View>
       </GestureHandlerRootView>
     </Modal>
@@ -596,6 +665,8 @@ const estilos = StyleSheet.create({
   raiz: { flex: 1 },
   topo: {
     flexDirection: "row",
+    // Com texto grande no celular, as ações descem para a linha de baixo em vez de espremer o "3 de 12".
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     gap: espaco(1.5),
@@ -605,7 +676,7 @@ const estilos = StyleSheet.create({
     borderBottomWidth: LINHA_DA_FAIXA,
   },
   titulo: { flexShrink: 1 },
-  acoesDoTopo: { flexDirection: "row", alignItems: "center", gap: espaco(1) },
+  acoesDoTopo: { flexDirection: "row", alignItems: "center", gap: espaco(1), marginLeft: "auto" },
   meio: { flex: 1, minHeight: 0, flexDirection: "row" },
   meioEmColuna: { flexDirection: "column" },
   palco: {

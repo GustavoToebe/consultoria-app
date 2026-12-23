@@ -433,6 +433,63 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
     }
 
     /** Sobe as fotos (uma cor para cada), envia a atualização com elas e liga a autorização de uso do aluno. */
+    @Test
+    void equipeBaixaEExcluiFotoDoAlunoComPermissaoIsolamentoEAuditoria() throws Exception {
+        AnamneseEnviada anamnese = anamneseComFoto();
+        UUID foto = subir(FotosDeTeste.jpeg(Color.BLUE));
+        enviar(Map.of("peso", 80.5, "sono", 7, "alim_desempenho", 8, "treino_desempenho", 6, "fotos", List.of(foto.toString())), 200);
+        String rota = "/alunos/" + aluno + "/fotos/" + foto;
+        String rotaDaAnamnese = "/alunos/" + aluno + "/fotos/" + anamnese.foto();
+
+        MvcResult baixada = baixar(treinador, rota, 200);
+        assertThat(baixada.getResponse().getContentType()).isEqualTo("image/jpeg");
+        assertThat(baixada.getResponse().getHeader("Cache-Control")).contains("no-store");
+
+        // Outra consultoria e foto pela rota de outro aluno: 404.
+        JsonNode outra = api.novoTreinador();
+        baixar(outra, rota, 404);
+        api.delete(rota, outra, 404);
+        UUID outroAluno = api.criarAluno(treinador, "Outro Aluno Fictício");
+        baixar(treinador, "/alunos/" + outroAluno + "/fotos/" + foto, 404);
+        api.delete("/alunos/" + outroAluno + "/fotos/" + foto, treinador, 404);
+
+        // Ler basta para baixar; excluir pede a permissão de fotos; sem ANAMNESE_LER a foto da anamnese não existe.
+        JsonNode soLeitura = membro(CatalogoPermissoes.comDependencias(Set.of("ATUALIZACAO_LER")));
+        baixar(soLeitura, rota, 200);
+        api.delete(rota, soLeitura, 403);
+        baixar(soLeitura, rotaDaAnamnese, 404);
+        JsonNode exclui = membro(CatalogoPermissoes.comDependencias(Set.of("FOTO_HISTORICA_ALTERAR")));
+        api.delete(rotaDaAnamnese, exclui, 404);
+
+        // "Só os próprios alunos": o aluno não é responsabilidade deste membro.
+        JsonNode travado = membro(CatalogoPermissoes.comDependencias(Set.of("FOTO_HISTORICA_ALTERAR")), true);
+        baixar(travado, rota, 404);
+        api.delete(rota, travado, 404);
+
+        api.delete(rota, exclui, 204);
+        assertThat(api.get("/alunos/" + aluno + "/fotos", treinador, 200).valueStream().map(n -> n.path("fotoId").asString()))
+                .doesNotContain(foto.toString());
+        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, foto)).isEqualTo(1);
+        api.delete(rota, exclui, 404);
+        baixar(treinador, rota, 404);
+        api.delete(rotaDaAnamnese, treinador, 204);
+
+        assertThat(contagem("FOTO_BAIXADA")).isEqualTo(2);
+        assertThat(contagem("FOTO_EXCLUIDA")).isEqualTo(2);
+        // Quem fez fica registrado; o texto é fixo, sem nome de aluno nem de arquivo.
+        assertThat(banco.queryForList("select distinct resumo from auditoria where acao in ('FOTO_BAIXADA', 'FOTO_EXCLUIDA') "
+                + "and entidade_id = ?::uuid order by resumo", String.class, aluno))
+                .containsExactly("Baixou uma foto de evolução do aluno.", "Excluiu uma foto de evolução do aluno.");
+        assertThat(banco.queryForObject("select count(distinct usuario_id) from auditoria where acao = 'FOTO_BAIXADA' and entidade_id = ?::uuid",
+                Integer.class, aluno)).isEqualTo(2);
+    }
+
+    private MvcResult baixar(JsonNode login, String rota, int esperado) throws Exception {
+        return mvc.perform(post(rota + "/download").header("X-Treinos-Cliente", "nativo")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
+                .andExpect(status().is(esperado)).andReturn();
+    }
+
     private UUID[] autorizarEEnviarFotos(int quantidade) throws Exception {
         Color[] cores = {Color.BLUE, Color.GREEN, Color.YELLOW, Color.MAGENTA, Color.PINK, Color.GRAY};
         UUID[] ids = new UUID[quantidade];
@@ -446,8 +503,12 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode membro(Set<String> permissoes) throws Exception {
-        String perfil = api.post("/perfis", treinador,
-                Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes", permissoes), 200).get("id").asString();
+        return membro(permissoes, false);
+    }
+
+    private JsonNode membro(Set<String> permissoes, boolean soAlunosProprios) throws Exception {
+        String perfil = api.post("/perfis", treinador, Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes", permissoes,
+                "soAlunosProprios", soAlunosProprios), 200).get("id").asString();
         JsonNode convite = api.post("/usuarios/convites", treinador,
                 Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
         return api.post("/publico/convites-equipe/aceitar", null,
