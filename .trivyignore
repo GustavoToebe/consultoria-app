@@ -48,3 +48,10 @@ CVE-2026-118664 exp:2027-01-11
 # porque o aviso do GitHub (alerta 6 do Dependabot, zod < 4.6.6) segue aberto. O eslint-plugin-react-hooks aceita zod ^4, então
 # um override para 4.6.6 fecharia o aviso. Próxima conferência em 08/01/2027; se o lock não tiver mais zod < 4.6.6, tirar.
 CVE-2023-54404 exp:2027-01-11
+# CVE-2026-145164 e CVE-2026-145165 (domutils 3.2.2, corrigidas na 4.1.0; HIGH): consumo excessivo de memória e de tempo ao
+# percorrer árvores de marcação. O pacote só vem por react-native-svg 15.15.4 › css-select 5.2.2, que só o módulo
+# `react-native-svg/css` carrega; o app importa apenas a entrada principal (`SvgXml` com bandeiras embutidas no código), que não
+# chega a ele, e não há XML de terceiros nesse caminho. A 4.x é só ESM e não serve ao css-select 5, por isso não há override.
+# Próxima conferência em 08/01/2027: se o react-native-svg do SDK passar a usar css-select 6 ou mais, atualizar e tirar as linhas.
+CVE-2026-145164 exp:2027-01-11
+CVE-2026-145165 exp:2027-01-11
