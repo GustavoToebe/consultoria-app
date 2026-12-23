@@ -3390,6 +3390,18 @@ export const adiarNovidades = () =>
     metodo: "POST",
   });
 
+// ---- Primeiros passos do Início do treinador (os passos moram em `dominio/primeirosPassos`) ----
+export const primeirosPassos = () =>
+  requisicao<import("./tipos").PrimeirosPassosDaApi>("/primeiros-passos");
+/** "Já conferi" (vale para a consultoria toda) ou `DISPENSADO` (só para a pessoa). Repetir é inofensivo. */
+export const marcarPrimeiroPasso = (
+  marca: import("./tipos").MarcaDosPrimeirosPassos | "DISPENSADO",
+) =>
+  requisicao<void>(`/primeiros-passos/marcas/${seg(marca)}`, { metodo: "PUT" });
+/** Ajuda: "Mostrar no Início de novo". */
+export const mostrarPrimeirosPassosDeNovo = () =>
+  requisicao<void>("/primeiros-passos/marcas/DISPENSADO", { metodo: "DELETE" });
+
 // ---- Sino (central de notificações): avisos do sistema e comunicados da Central, só os do usuário da sessão ----
 /**
  * Mais novos primeiro (`criadaEm` e depois `id`, decrescentes); `limite` de 1 a 100 (padrão 30). A página seguinte manda o

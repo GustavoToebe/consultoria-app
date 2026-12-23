@@ -3,7 +3,7 @@ import { Lock, Pencil, Plus } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { aniversariantesDosAlunos, configuracaoInscricao, lembretesDaCobranca, pendenciasDeCobranca } from '../../api/rotas';
+import { aniversariantesDosAlunos, lembretesDaCobranca, pendenciasDeCobranca } from '../../api/rotas';
 import type { PendenciaDeCobranca } from '../../api/financeiroTipos';
 import type { ContagensInscricoes } from '../../api/inscricoesTipos';
 import type { AvisosDeNotaNoTreino } from '../../api/avisosDeNota';
@@ -54,19 +54,7 @@ import {
   type TamanhoDoBloco,
 } from '../../dominio/painelDoInicio';
 import { tamanhoDoBloco } from '../../dominio/painelBlocos';
-import {
-  AVISO_DISPENSADO,
-  CONFIRMACAO_DE_DISPENSAR,
-  conferir,
-  deixarLinkParaDepois,
-  desfazerLinkParaDepois,
-  dispensar,
-  fecharConcluidos,
-  montarPrimeirosPassos,
-  oQueMostrarNoInicio,
-  type IdConferivel,
-  type ItemDosPrimeirosPassos,
-} from '../../dominio/primeirosPassos';
+import { AVISO_DISPENSADO, CONFIRMACAO_DE_DISPENSAR } from '../../dominio/primeirosPassos';
 import { CartaoInstalarPwa } from '../../pwa/CartaoInstalarPwa';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -83,7 +71,7 @@ import { enderecoDoSemRegistro } from '../../dominio/semRegistro';
 import { BlocoDoPainel, CorpoDoBloco } from '../../treinador/painel/BlocoDoPainel';
 import { AcoesDaAgenda, CartaoAgendaDoInicio, FolhaFiltroDaAgenda } from '../../treinador/painel/CartaoAgendaDoInicio';
 import { LinhaDeBlocos } from '../../treinador/painel/FaixaDoPainel';
-import { PrimeirosPassosAberto, PrimeirosPassosConcluidos, type AcaoGuardada } from '../../treinador/painel/BlocoPrimeirosPassos';
+import { BlocoPrimeirosPassos } from '../../treinador/painel/BlocoPrimeirosPassos';
 import { BarraDaEdicao } from '../../treinador/painel/edicao/BarraDaEdicao';
 import { EdicaoDoInicio } from '../../treinador/painel/edicao/EdicaoDoInicio';
 import { focarDepois, ID_DO_EDITAR, idDaEdicao } from '../../treinador/painel/edicao/tipos';
@@ -92,7 +80,7 @@ import { colunasDaGrade, linhasDaGrade } from '../../treinador/painel/grade';
 import { ProximoPasso, type ProximoPassoDaTela } from '../../treinador/painel/ProximoPasso';
 import { useAgendaDoInicio } from '../../treinador/painel/useAgendaDoInicio';
 import { useFontesDoPainel } from '../../treinador/painel/useFontesDoPainel';
-import { usePrimeirosPassosGuardados } from '../../treinador/painel/usePrimeirosPassosGuardados';
+import { usePrimeirosPassos } from '../../treinador/painel/usePrimeirosPassos';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -127,7 +115,7 @@ const SEM_ALUNOS_DA_ULTIMA_VEZ = new Set<string>();
  * abrem numa `Folha` e, na tela alta e larga, os primeiros nomes aparecem dentro de quatro blocos (`dominio/listasDoInicio`). As regras moram em `dominio/painelDoInicio.ts` e `dominio/primeirosPassos.ts`.
  */
 export default function InicioTreinador() {
-  const { usuario, perfilEquipe, pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada, contratosHabilitados, marca, offline } = useSessao();
+  const { usuario, perfilEquipe, pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada, contratosHabilitados, offline } = useSessao();
   const { preferencias, preferenciasLidas, escolherPreferencia, fatorTexto } = useTema();
   const unidade = useUnidadeDeCarga();
   const ctx: ContextoDoPainel = useMemo(() => ({ pode, pagamentosHabilitados, retornoHabilitado, regrasAtencaoHabilitada: !!regrasAtencaoHabilitada }),
@@ -159,13 +147,10 @@ export default function InicioTreinador() {
   const visiveis = blocosVisiveis(ctx, painel);
   const verPainel = pode('PAINEL_VER');
 
-  // ---- Primeiros passos: o que ficou guardado no aparelho e a configuração do link ----
-  const guardados = usePrimeirosPassosGuardados(usuarioId);
-  const comPrimeirosPassos = guardados.estado !== null && !guardados.estado.dispensado;
-  const verLink = pode('INSCRICAO_ALTERAR');
-  const config = useCarregar(comPrimeirosPassos && verLink ? 'inicio:link-de-inscricao' : null, () => configuracaoInscricao());
+  // ---- Primeiros passos: a própria consulta e o que ficou guardado no aparelho ----
+  const primeirosPassos = usePrimeirosPassos();
 
-  // ---- Consultas: as dos blocos visíveis, o painel de Todos (Início sem alunos e Primeiros passos) e as do Próximo passo ----
+  // ---- Consultas: as dos blocos visíveis, o painel de Todos (Início sem alunos) e as do Próximo passo ----
   const painelTodos: ConsultaDoPainel = useMemo(() => ({ fonte: 'painel', meus: false, dias }), [dias]);
   const painelPadrao: ConsultaDoPainel = useMemo(() => ({ fonte: 'painel', meus: padraoMeus, dias }), [padraoMeus, dias]);
   const interessadosPadrao: ConsultaDoPainel = useMemo(() => ({ fonte: 'interessados', meus: padraoMeus }), [padraoMeus]);
@@ -256,17 +241,15 @@ export default function InicioTreinador() {
     consultasAtuais.current = consultas;
   });
   const primeiroFoco = useRef(true);
-  const recarregarConfig = config.recarregar;
-  const releer = guardados.releer;
+  const recarregarPassos = primeirosPassos.recarregar;
   const recarregarTudo = useCallback(() => {
     recarregar(consultasAtuais.current);
-    recarregarConfig();
     recarregarAniversarios();
     recarregarAgenda();
     recarregarCobrancas();
     recarregarSemRegistro();
-    releer();
-  }, [recarregar, recarregarConfig, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, recarregarSemRegistro, releer]);
+    recarregarPassos();
+  }, [recarregar, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, recarregarSemRegistro, recarregarPassos]);
   useFocusEffect(useCallback(() => {
     if (primeiroFoco.current) {
       primeiroFoco.current = false;
@@ -361,28 +344,10 @@ export default function InicioTreinador() {
     }
   }
 
-  // ---- Primeiros passos montados (espera o aparelho e as consultas, para não piscar) ----
-  const fonteConfig = fonteDaConsulta(config);
-  const prontoPainel = !verPainel || fonteTodos.situacao !== 'carregando';
-  const prontoConfig = !verLink || fonteConfig.situacao !== 'carregando';
-  const estado = guardados.estado;
-  const passos = estado && (estado.dispensado || (prontoPainel && prontoConfig)) ? montarPrimeirosPassos({
-    pode, administrador, estado,
-    temLogo: marca ? !!marca.logoUrl : null,
-    alunosAtivos: numero(dadosTodos?.alunosAtivos),
-    alunosSemAcesso: numero(dadosTodos?.alunosSemAcesso),
-    alunosInativos: numero(dadosTodos?.alunosInativos),
-    linkAberto: fonteConfig.situacao === 'pronta' && typeof fonteConfig.dados?.aberta === 'boolean' ? fonteConfig.dados.aberta : null,
-  }) : null;
-  const topo = oQueMostrarNoInicio(passos, proximo);
-
-  const gravar = guardados.gravar;
-  const aoAcao = (item: ItemDosPrimeirosPassos, acao: AcaoGuardada) => {
-    setAviso(null);
-    if (acao === 'conferido') gravar((e) => conferir(e, item.id as IdConferivel));
-    else if (acao === 'agora_nao') gravar(deixarLinkParaDepois);
-    else gravar(desfazerLinkParaDepois);
-  };
+  // Os Primeiros passos com um passo que já dá para fazer ocupam o lugar do Próximo passo (um botão principal só); enquanto
+  // carregam, nenhum dos dois aparece.
+  const { passos } = primeirosPassos;
+  const semProximoPasso = primeirosPassos.situacao === 'carregando' || !!passos?.proximo;
 
   // ---- Grade ----
   const blocos = visiveis
@@ -513,13 +478,11 @@ export default function InicioTreinador() {
         ) : null}
         {aviso ? <Alerta tom="sucesso" texto={aviso} /> : null}
 
-        {!editando && topo.bloco === 'aberto' && passos ? (
-          <PrimeirosPassosAberto passos={passos} aoAcao={aoAcao} aoDispensar={() => setConfirmarDispensa(true)} />
+        {!editando && passos ? (
+          <BlocoPrimeirosPassos passos={passos} aoAbrir={primeirosPassos.aoAbrir} aoConferir={primeirosPassos.conferir} conferindo={primeirosPassos.conferindo}
+            aoDispensar={passos.concluido ? primeirosPassos.dispensar : () => setConfirmarDispensa(true)} />
         ) : null}
-        {!editando && topo.bloco === 'concluido' && passos ? (
-          <PrimeirosPassosConcluidos passos={passos} aoAcao={aoAcao} aoFechar={() => gravar(fecharConcluidos)} />
-        ) : null}
-        {!editando && topo.proximoPasso ? <ProximoPasso passo={topo.proximoPasso} /> : null}
+        {!editando && proximo && !semProximoPasso ? <ProximoPasso passo={proximo} /> : null}
         {/* Só na web, enquanto houver como instalar e sem o "Agora não" dos últimos 30 dias. */}
         {!editando ? <CartaoInstalarPwa onde="inicio" /> : null}
 
@@ -592,7 +555,7 @@ export default function InicioTreinador() {
           aoCancelar={() => setConfirmarDispensa(false)}
           aoConfirmar={() => {
             setConfirmarDispensa(false);
-            gravar(dispensar);
+            primeirosPassos.dispensar();
             setAviso(AVISO_DISPENSADO);
           }} />
       </Tela>

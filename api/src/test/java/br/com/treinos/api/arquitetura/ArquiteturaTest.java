@@ -307,6 +307,9 @@ class ArquiteturaTest {
                                 // Novidades do painel: estado da própria conta da equipe (hasRole TREINADOR, sempre o usuário da sessão);
                                 // sem permissão granular, o app filtra as novidades por permissão.
                                 "NovidadesController",
+                                // Primeiros passos do Início: estado da própria conta da equipe (hasRole TREINADOR, sempre o usuário da sessão); a
+                                // resposta só diz "feito ou não" e omite o que o perfil não pode saber (Financeiro, Contratos, alunos fora da trava).
+                                "PrimeirosPassosController",
                                 // Assistente de IA: conversa, créditos e Desfazer pedem PERM_AGENTE_USAR (conversa de outra pessoa = 404); identidade e avatar
                                 // só o papel TREINADOR (leitura); cada ferramenta confere a permissão da rota equivalente. Configuração e preferências declaram PERM_.
                                 "AgenteController",

@@ -7,6 +7,7 @@ import {
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { mostrarPrimeirosPassosDeNovo, primeirosPassos } from '../api/rotas';
 import { colunasDasAcoes, colunasDosAssuntos } from '../dominio/colunasDaAjuda';
 import { AVISO_DE_VOLTA, mostrarDeNovo } from '../dominio/primeirosPassos';
 import { useSessao } from '../sessao/SessaoProvider';
@@ -16,11 +17,13 @@ import { usePrimeirosPassosGuardados } from '../treinador/painel/usePrimeirosPas
 import { AlvoDeRolagem } from '../ui/AlvoDeRolagem';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
-import { Alerta } from '../ui/Estados';
+import { textoDoErro } from '../ui/erros';
+import { Alerta, MensagemErro } from '../ui/Estados';
 import { Grade } from '../ui/Grade';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
+import { useCarregar } from '../ui/useCarregar';
 import { ALVO_DO_ARTIGO } from './ArtigoDaAjuda';
 import type { Artigo } from './busca';
 import type { Guia, Publico } from './conteudo';
@@ -120,26 +123,37 @@ function PrimeirosPassosDoAluno({ guia }: { guia: Guia }) {
 
 /**
  * Treinador: os Primeiros passos moram no Início (bloco no topo). Aqui fica o texto curto e o "Mostrar no Início de novo"
- * para quem dispensou ou fechou; a lista dos passos (o `guia.primeirosPassos`) segue no guia em PDF.
+ * para quem dispensou ou terminou; a lista dos passos (o `guia.primeirosPassos`) segue no guia em PDF.
  */
 function CartaoPrimeirosPassosDoTreinador() {
   const { usuario } = useSessao();
   const { estado, gravar } = usePrimeirosPassosGuardados(usuario?.id ?? null);
+  const { dados, carregando } = useCarregar('ajuda:primeiros-passos', primeirosPassos);
   const [voltou, setVoltou] = useState(false);
-  const noInicio = !!estado && !estado.dispensado && !estado.fechado;
-  const motivo = !estado ? 'Conferindo o que ficou salvo neste aparelho.' : noInicio && !voltou ? 'Eles já estão no Início.' : undefined;
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const conferindo = !estado || (carregando && !dados);
+  // Dispensado neste aparelho ou em outro (a API guarda por pessoa).
+  const fora = !!estado && (estado.dispensado || !!dados?.dispensado);
+  const noInicio = voltou || (!conferindo && !fora);
+  const mostrar = () => {
+    setErro(null);
+    setEnviando(true);
+    mostrarPrimeirosPassosDeNovo().then(() => {
+      gravar(mostrarDeNovo);
+      setVoltou(true);
+    }, (e: unknown) => setErro(textoDoErro(e))).finally(() => setEnviando(false));
+  };
   return (
     <Cartao titulo="Primeiros passos" nivel={3} style={estilos.esticado}>
       <Texto variante="suave">
-        No topo do Início, enquanto você monta a consultoria: marca e logo, metodologia, modelos de treino, o primeiro aluno, o acesso dele ao app e o link de inscrição. Cada item abre a tela certa. Se dispensou ou fechou, traga de volta por aqui.
+        Ficam no topo do Início enquanto você monta a consultoria: a marca, os alunos, o primeiro plano, o acompanhamento e o acesso do aluno. Ao lado, o que dá para aproveitar depois, como receber pelo app, contratos e agenda. Se dispensou ou terminou, traga de volta por aqui.
       </Texto>
       {voltou ? <Alerta tom="sucesso" texto={AVISO_DE_VOLTA} /> : null}
+      {erro ? <MensagemErro texto={erro} /> : null}
       <LinhaDeAcoes>
-        <Botao rotulo="Mostrar no Início de novo" tipo="secundario" Icone={RotateCcw} desabilitado={!!motivo || voltou} motivo={voltou ? undefined : motivo}
-          aoTocar={() => {
-            gravar(mostrarDeNovo);
-            setVoltou(true);
-          }} />
+        <Botao rotulo="Mostrar no Início de novo" tipo="secundario" Icone={RotateCcw} carregando={enviando} desabilitado={conferindo || noInicio}
+          motivo={conferindo ? 'Conferindo se eles estão no Início.' : voltou ? undefined : 'Eles já estão no Início.'} aoTocar={mostrar} />
         {noInicio ? <Botao rotulo="Abrir o Início" tipo="fantasma" aoTocar={() => router.navigate('/treinador')} /> : null}
       </LinhaDeAcoes>
     </Cartao>

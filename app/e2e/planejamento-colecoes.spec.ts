@@ -101,7 +101,7 @@ for (const [nome, largura, altura] of [['PC 1280', 1280, 900], ['celular 390', 3
   test.describe(nome, () => {
     test.use({ viewport: { width: largura, height: altura } });
 
-    test('?tipo=metodologia abre o Planejamento já no chip Metodologias (Primeiros passos › Abrir Metodologias)', async ({ page }) => {
+    test('?tipo=metodologia abre o Planejamento já no chip Metodologias (busca › Metodologias)', async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrir(page, 'treino&tipo=metodologia', {
         'GET /receitas': { corpo: [...MODELOS, modelo(8, 'METODOLOGIA', 'Metodologia fictícia', null)] },
       });

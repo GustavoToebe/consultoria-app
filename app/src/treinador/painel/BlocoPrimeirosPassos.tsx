@@ -1,94 +1,104 @@
 import { router, type Href } from 'expo-router';
-import { Check, ChevronDown, ChevronUp, Circle, CircleAlert, FileSearch, Lock, Minus, X, type LucideIcon } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-
 import {
-  DESCRICAO_DO_BLOCO,
-  TITULO_DO_BLOCO,
-  type AcaoDoBotao,
-  type BotaoDoItem,
-  type IconeDoSelo,
-  type ItemDosPrimeirosPassos,
-  type PrimeirosPassos,
-} from '../../dominio/primeirosPassos';
+  Apple, Bell, CalendarDays, Check, ChevronDown, ChevronUp, ClipboardList, Dumbbell, Eye, FileSignature, Link2, Lock, MessagesSquare, Palette, Send,
+  Users, UsersRound, Wallet, X, LibraryBig, type LucideIcon,
+} from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import type { MarcaDosPrimeirosPassos } from '../../api/tipos';
 import { ALVO_PRIMEIROS_PASSOS } from '../../dominio/passeio';
+import {
+  FRASE_CONCLUIDO, FRASE_CONCLUIDO_SEM_OPCIONAIS, resumoDosFeitos, TITULO_CONCLUIDO, TITULO_DO_BLOCO, type BotaoDoPasso, type IconeDoPasso, type PassoMontado, type PrimeirosPassos,
+} from '../../dominio/primeirosPassos';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
+import { Grade } from '../../ui/Grade';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { useAlvoDoPasseio } from '../../ui/Passeio';
-import { Selo } from '../../ui/Selo';
-import { LARGURA_TABELA } from '../../ui/Tabela';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { FaixaDoPainel } from './FaixaDoPainel';
 
-const ICONES: Record<IconeDoSelo, LucideIcon> = { check: Check, menos: Minus, alerta: CircleAlert, cadeado: Lock, circulo: Circle };
+const ICONES: Record<IconeDoPasso, LucideIcon> = {
+  marca: Palette, alunos: Users, plano: Dumbbell, acompanhamento: ClipboardList, ver: Eye, acesso: Send,
+  receber: Wallet, contratos: FileSignature, lembretes: Bell, agenda: CalendarDays, equipe: UsersRound, modelos: LibraryBig, alimentos: Apple,
+  comunidade: MessagesSquare, link: Link2,
+};
 
-/** Ação de um botão de item que não é "abrir" (essa só navega). */
-export type AcaoGuardada = Exclude<AcaoDoBotao, 'abrir'>;
+/** Largura do bloco (já sem o menu) a partir da qual "Para começar" e "Aproveite mais" ficam lado a lado. */
+const LADO_A_LADO = 1240;
+/** Largura de "Aproveite mais" a partir da qual ele tem duas colunas. */
+const DUAS_COLUNAS = 640;
+/** Abaixo disto (celular) a linha do passo mostra "Abrir" em vez da ação inteira, e o opcional põe o botão embaixo do texto. */
+const ESTREITO = 480;
+
+interface Acoes {
+  aoAbrir: (marca: MarcaDosPrimeirosPassos | undefined) => void;
+  aoConferir: (marca: MarcaDosPrimeirosPassos) => void;
+  conferindo: boolean;
+}
 
 /**
- * Primeiros passos aberto, no topo do Início (fora do "Editar"): faixa com o título, o andamento ("3 de 6"), Dispensar e
- * a seta de recolher; à vista só os itens que faltam, e os resolvidos numa linha ("3 feitos e 1 deixado para depois")
- * que abre ao tocar. O item que recebe o primário tem borda forte, a descrição e o único botão vermelho do Início.
+ * Primeiros passos no topo do Início (fora do "Editar"). "Para começar": o próximo passo aberto, com o único botão principal do
+ * Início, os outros em uma linha e os feitos recolhidos; só ele conta no andamento. "Aproveite mais": os recursos opcionais, com o
+ * ganho de cada um. Terminado, o título vira "Tudo pronto para atender" (`usePrimeirosPassos` o tira na visita seguinte).
  */
-export function PrimeirosPassosAberto({ passos, aoAcao, aoDispensar }: {
-  passos: PrimeirosPassos;
-  aoAcao: (item: ItemDosPrimeirosPassos, acao: AcaoGuardada) => void;
-  aoDispensar: () => void;
-}) {
+export function BlocoPrimeirosPassos({ passos, aoDispensar, ...acoes }: { passos: PrimeirosPassos; aoDispensar: () => void } & Acoes) {
   const { cores } = useTema();
+  const { largura, aoMedir } = useFaixaDeLargura();
   const alvo = useAlvoDoPasseio(ALVO_PRIMEIROS_PASSOS);
   const [recolhido, setRecolhido] = useState(false);
-  const [feitosAbertos, setFeitosAbertos] = useState(false);
+  const { comecar, aproveite, concluido } = passos;
+  const estreito = largura > 0 && largura < ESTREITO;
+  const temAproveite = aproveite.faltam.length + aproveite.feitos.length > 0;
   const Seta = recolhido ? ChevronDown : ChevronUp;
-  const { progresso } = passos;
-  const acoes = (
+  const noAlto = concluido ? (
+    <IconeBotao Icone={X} moldura rotulo="Tirar os primeiros passos do Início" aoTocar={aoDispensar} />
+  ) : (
     <>
-      <View accessible accessibilityLabel={progresso.rotuloAcessivel} style={estilos.progresso}>
-        <Texto variante="rotulo" numerico cor={cores.texto}>{progresso.texto}</Texto>
-        <View style={estilos.barra}><BarraProgresso feitas={progresso.resolvidos} total={progresso.total} cor={cores.texto} trilho={cores.superficie} /></View>
+      <View style={estilos.progresso}>
+        <Texto variante="rotulo" numerico cor={cores.texto}>{passos.progresso}</Texto>
+        <View style={estilos.barra}>
+          <BarraProgresso feitas={passos.feitos} total={passos.total} cor={cores.texto} trilho={cores.borda} rotulo="Para começar" valorEmTexto={`${passos.progresso} feitos`} />
+        </View>
       </View>
       <Botao rotulo="Dispensar" rotuloAcessivel="Dispensar os primeiros passos" tipo="fantasma" aoTocar={aoDispensar} />
       <IconeBotao Icone={Seta} moldura rotulo={recolhido ? 'Mostrar os primeiros passos' : 'Recolher os primeiros passos'} aoTocar={() => setRecolhido((v) => !v)} />
     </>
   );
+  const grupoComecar = (
+    <Grupo titulo="Para começar">
+      {concluido ? null : (
+        <View role="list" style={estilos.linhas}>
+          {comecar.faltam.map((p) => (p.id === passos.proximo
+            ? <PassoAberto key={p.id} passo={p} {...acoes} />
+            : <LinhaDoPasso key={p.id} passo={p} estreito={estreito} aoAbrir={acoes.aoAbrir} />))}
+        </View>
+      )}
+      <Feitos passos={comecar.feitos} />
+    </Grupo>
+  );
   return (
-    <Cartao cabecalho={<FaixaDoPainel ref={alvo} titulo={TITULO_DO_BLOCO} descricao={DESCRICAO_DO_BLOCO} acoes={acoes} />}>
-      {recolhido ? null : (
-        <View style={estilos.lista}>
-          {passos.recolhidos.length && passos.resumoDosRecolhidos ? (
-            <View style={[estilos.feitos, { borderColor: cores.borda }]}>
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: feitosAbertos }}
-                accessibilityLabel={`${passos.resumoDosRecolhidos}. ${feitosAbertos ? 'Esconder' : 'Mostrar'}`}
-                onPress={() => setFeitosAbertos((v) => !v)}
-                style={(e) => [estilos.linhaFeitos, { backgroundColor: sobre(e) ? cores.sobre : 'transparent' }]}>
-                <View style={[estilos.numero, { borderColor: cores.sucesso }]}><Check size={14} color={cores.sucesso} strokeWidth={2.5} /></View>
-                <Texto variante="bloco" style={estilos.flex}>{passos.resumoDosRecolhidos}</Texto>
-                {feitosAbertos ? <ChevronUp size={18} color={cores.textoSuave} /> : <ChevronDown size={18} color={cores.textoSuave} />}
-              </Pressable>
-              {feitosAbertos ? (
-                <View accessibilityRole="list" style={estilos.listaFeitos}>
-                  {passos.recolhidos.map((i) => <ItemDoPasso key={i.id} item={i} aoAcao={aoAcao} />)}
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-          <View accessibilityRole="list" style={estilos.lista}>
-            {passos.aVista.map((i) => <ItemDoPasso key={i.id} item={i} aoAcao={aoAcao} />)}
-          </View>
-          {passos.atalhoMigracao ? (
-            <View style={estilos.botoes}>
-              <Botao
-                rotulo={passos.atalhoMigracao.titulo}
-                tipo="secundario"
-                Icone={FileSearch}
-                aoTocar={() => router.push(passos.atalhoMigracao!.destino as Href)}
-              />
+    <Cartao cabecalho={concluido
+      ? <FaixaDoPainel titulo={TITULO_CONCLUIDO} descricao={temAproveite ? FRASE_CONCLUIDO : FRASE_CONCLUIDO_SEM_OPCIONAIS} acoes={noAlto} />
+      : <FaixaDoPainel ref={alvo} titulo={TITULO_DO_BLOCO} acoes={noAlto} />}>
+      {recolhido && !concluido ? null : (
+        <View onLayout={aoMedir} testID="primeiros-passos" style={[estilos.grupos, largura >= LADO_A_LADO && temAproveite ? estilos.ladoALado : null]}>
+          <View style={largura >= LADO_A_LADO && temAproveite ? estilos.comecar : null}>{grupoComecar}</View>
+          {temAproveite ? (
+            <View style={largura >= LADO_A_LADO ? estilos.aproveite : null}>
+              <Grupo titulo="Aproveite mais" detalhe="Opcional">
+                <Grade gap={espaco(1.5)} colunas={(l) => (l >= DUAS_COLUNAS ? 2 : 1)}>
+                  {aproveite.faltam.map((p) => <PassoOpcional key={p.id} passo={p} estreito={estreito} aoAbrir={acoes.aoAbrir} />)}
+                </Grade>
+                <Feitos passos={aproveite.feitos} />
+              </Grupo>
             </View>
           ) : null}
         </View>
@@ -97,92 +107,155 @@ export function PrimeirosPassosAberto({ passos, aoAcao, aoDispensar }: {
   );
 }
 
-/**
- * Tudo resolvido: uma linha "Primeiros passos · Concluídos · 6 de 6 · também na Ajuda", com "Ver" (abre a lista) e o X
- * que tira do Início sem confirmação (continua na Ajuda).
- */
-export function PrimeirosPassosConcluidos({ passos, aoAcao, aoFechar }: {
-  passos: PrimeirosPassos;
-  aoAcao: (item: ItemDosPrimeirosPassos, acao: AcaoGuardada) => void;
-  aoFechar: () => void;
-}) {
-  const { cores } = useTema();
-  const [aberto, setAberto] = useState(false);
-  const l = passos.linhaConcluidos;
+function Grupo({ titulo, detalhe, children }: { titulo: string; detalhe?: string; children: ReactNode }) {
   return (
-    <Cartao cabecalho={(
-      <FaixaDoPainel titulo={l.titulo} descricao={l.resumo}
-        meio={<Selo texto={l.selo} tipo="sucesso" Icone={Check} />}
-        acoes={(
-          <>
-            <Botao rotulo={aberto ? 'Esconder' : 'Ver'} rotuloAcessivel={aberto ? 'Esconder os primeiros passos' : 'Ver os primeiros passos'} tipo="fantasma" aoTocar={() => setAberto((v) => !v)} />
-            <IconeBotao Icone={X} moldura rotulo={l.rotuloFechar} aoTocar={aoFechar} />
-          </>
-        )} />
-    )}>
-      {aberto ? (
-        <View accessibilityRole="list" style={[estilos.lista, { borderColor: cores.borda }]}>
-          {passos.itens.map((i) => <ItemDoPasso key={i.id} item={i} aoAcao={aoAcao} />)}
-        </View>
-      ) : null}
-    </Cartao>
+    <View style={estilos.grupo}>
+      <View style={estilos.tituloDoGrupo}>
+        <Texto variante="bloco" nivel={3}>{titulo}</Texto>
+        {detalhe ? <Texto variante="suave">{detalhe}</Texto> : null}
+      </View>
+      {children}
+    </View>
   );
 }
 
-function ItemDoPasso({ item, aoAcao }: { item: ItemDosPrimeirosPassos; aoAcao: (item: ItemDosPrimeirosPassos, acao: AcaoGuardada) => void }) {
-  const { cores, bordas } = useTema();
-  const { width } = useWindowDimensions();
-  const destaque = item.recebePrimario;
-  // No celular os botões ficam embaixo do texto, alinhados com ele (ao lado, desceriam sozinhos para a direita).
-  const embaixo = destaque || width < LARGURA_TABELA;
-  const tocar = (b: BotaoDoItem) => {
-    if (b.acao === 'abrir') {
-      if (b.destino) router.push(b.destino as Href);
-      return;
-    }
-    aoAcao(item, b.acao);
-  };
-  const IconeDoSelo = ICONES[item.selo.icone];
-  const botoes = item.botoes.map((b) => (
-    <Botao key={b.acao} rotulo={b.rotulo} rotuloAcessivel={b.rotuloAcessivel} tipo={b.primario ? 'primario' : 'secundario'}
-      Icone={b.acao === 'conferido' ? Check : undefined}
-      desabilitado={b.desabilitado} motivo={b.desabilitado ? item.bloqueio ?? undefined : undefined} aoTocar={() => tocar(b)} />
-  ));
+function abrir(b: BotaoDoPasso, aoAbrir: Acoes['aoAbrir']) {
+  aoAbrir(b.marca);
+  router.push(b.destino as Href);
+}
+
+function Numero({ n }: { n: number | null }) {
+  const { cores } = useTema();
   return (
-    <View role="listitem"
-      style={[estilos.item, { borderColor: destaque ? cores.texto : cores.borda, borderWidth: destaque ? bordas.bloco : 1, backgroundColor: destaque ? cores.superficie : cores.superficie2 }]}>
-      <View style={[estilos.numero, { borderColor: item.resolvido ? cores.sucesso : cores.texto }]} accessible={false}>
-        {item.resolvido ? <Check size={14} color={cores.sucesso} strokeWidth={2.5} /> : <Texto variante="rotulo" numerico cor={cores.texto}>{String(item.numero)}</Texto>}
-      </View>
-      <View style={estilos.corpoDoItem}>
-        <View style={estilos.tituloDoItem}>
-          <Texto variante="bloco" nivel={3}>{item.titulo}</Texto>
-          {item.opcional ? (
-            <View style={[estilos.opcional, { borderColor: cores.bordaCampo }]}><Texto variante="secao" cor={cores.texto}>Opcional</Texto></View>
-          ) : null}
-          <Selo texto={item.selo.rotulo} tipo={item.selo.tom} Icone={IconeDoSelo} />
+    <View style={[estilos.numero, { borderColor: cores.bordaCampo }]}>
+      <Texto variante="rotulo" numerico cor={cores.texto}>{String(n)}</Texto>
+    </View>
+  );
+}
+
+/** O próximo passo: aberto, com a frase e o botão principal; o segundo jeito de fazer (ou "Já conferi") ao lado dele. */
+function PassoAberto({ passo, aoAbrir, aoConferir, conferindo }: { passo: PassoMontado } & Acoes) {
+  const { cores } = useTema();
+  const Icone = ICONES[passo.icone];
+  const marca = passo.botoes.find((b) => b.marca)?.marca;
+  return (
+    <View role="listitem" style={[estilos.aberto, { borderColor: cores.bordaCampo, backgroundColor: cores.superficie2 }]}>
+      <Numero n={passo.numero} />
+      <View style={estilos.textoDoAberto}>
+        <View style={estilos.tituloDoAberto}>
+          <Icone size={18} color={cores.texto} />
+          <Texto variante="bloco" style={estilos.encolhe}>{passo.titulo}</Texto>
         </View>
-        {item.textoExibido ? <Texto variante="suave">{item.textoExibido}</Texto> : null}
-        {embaixo && botoes.length ? <View style={estilos.botoes}>{botoes}</View> : null}
+        <Texto variante="suave">{passo.frase}</Texto>
+        <LinhaDeAcoes>
+          {passo.botoes.map((b, i) => (
+            <Botao key={b.rotulo} rotulo={b.rotulo} tipo={i === 0 ? 'primario' : 'secundario'} aoTocar={() => abrir(b, aoAbrir)} />
+          ))}
+          {marca ? <Botao rotulo="Já conferi" rotuloAcessivel={`Já conferi: ${passo.titulo}`} tipo="secundario" Icone={Check} carregando={conferindo} aoTocar={() => aoConferir(marca)} /> : null}
+        </LinhaDeAcoes>
       </View>
-      {!embaixo && botoes.length ? <View style={estilos.botoesAoLado}>{botoes}</View> : null}
+    </View>
+  );
+}
+
+/** Passo que falta, em uma linha: o botão fica colado ao texto (nunca na outra ponta) ou, se ainda não dá, o motivo. */
+function LinhaDoPasso({ passo, estreito, aoAbrir }: { passo: PassoMontado; estreito: boolean; aoAbrir: Acoes['aoAbrir'] }) {
+  const { cores } = useTema();
+  const Icone = ICONES[passo.icone];
+  const botao = passo.botoes[0];
+  return (
+    <View role="listitem" style={estilos.linha}>
+      <Numero n={passo.numero} />
+      {estreito ? null : <Icone size={18} color={cores.textoSuave} />}
+      <Texto style={estreito ? estilos.flex : estilos.tituloDaLinha}>{passo.titulo}</Texto>
+      {botao ? (
+        <Botao tamanho="pequeno" tipo="secundario" rotulo={estreito ? 'Abrir' : botao.rotulo} rotuloAcessivel={estreito ? `Abrir: ${passo.titulo}` : `${botao.rotulo}: ${passo.titulo}`}
+          aoTocar={() => abrir(botao, aoAbrir)} />
+      ) : (
+        <View style={[estilos.bloqueio, estreito ? estilos.bloqueioEmbaixo : null]}>
+          <Lock size={14} color={cores.textoSuave} />
+          <Texto variante="pequeno" style={estilos.encolhe}>{passo.bloqueio}</Texto>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Recurso opcional: ícone, nome, o ganho e o botão ao lado (embaixo no celular). Sem número. */
+function PassoOpcional({ passo, estreito, aoAbrir }: { passo: PassoMontado; estreito: boolean; aoAbrir: Acoes['aoAbrir'] }) {
+  const { cores } = useTema();
+  const Icone = ICONES[passo.icone];
+  const botao = passo.botoes[0];
+  const acao = botao ? (
+    <Botao tamanho="pequeno" tipo="secundario" rotulo={botao.rotulo} rotuloAcessivel={`${botao.rotulo}: ${passo.titulo}`} aoTocar={() => abrir(botao, aoAbrir)} />
+  ) : null;
+  return (
+    <View style={estilos.opcional}>
+      <View style={[estilos.icone, { backgroundColor: cores.superficie2 }]}><Icone size={18} color={cores.texto} /></View>
+      <View style={estilos.textoDoOpcional}>
+        <Texto style={estilos.forte}>{passo.titulo}</Texto>
+        <Texto variante="suave">{passo.frase}</Texto>
+        {estreito ? acao : null}
+      </View>
+      {estreito ? null : acao}
+    </View>
+  );
+}
+
+/** "4 feitos", recolhido; aberto, só os nomes. */
+function Feitos({ passos }: { passos: readonly PassoMontado[] }) {
+  const { cores } = useTema();
+  const [aberto, setAberto] = useState(false);
+  if (!passos.length) return null;
+  const Seta = aberto ? ChevronUp : ChevronDown;
+  return (
+    <View>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberto }} aria-expanded={aberto} onPress={() => setAberto((v) => !v)}
+        style={(e) => [estilos.feitos, { backgroundColor: sobre(e) ? cores.sobre : 'transparent' }]}>
+        <Check size={16} color={cores.sucesso} strokeWidth={2.5} />
+        <Texto numerico cor={cores.textoSuave}>{resumoDosFeitos(passos.length)}</Texto>
+        <Seta size={16} color={cores.textoSuave} />
+      </Pressable>
+      {aberto ? (
+        <View role="list" style={estilos.listaDosFeitos}>
+          {passos.map((p) => (
+            <View key={p.id} role="listitem" style={estilos.itemFeito}>
+              <Check size={16} color={cores.sucesso} strokeWidth={2.5} />
+              <Texto variante="suave" style={estilos.encolhe}>{p.titulo}</Texto>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  progresso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  barra: { width: 72 },
-  lista: { gap: espaco(1) },
-  feitos: { borderWidth: 1, borderRadius: RAIO, overflow: 'hidden' },
-  linhaFeitos: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.25), minHeight: ALVO_TOQUE + 4, paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75) },
-  listaFeitos: { gap: espaco(1), padding: espaco(1) },
-  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1.25), borderRadius: RAIO, padding: espaco(1.5) },
-  numero: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  corpoDoItem: { flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0, gap: espaco(0.75) },
-  tituloDoItem: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), minHeight: 28 },
-  opcional: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1 },
-  botoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), alignItems: 'flex-start' },
-  botoesAoLado: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), alignItems: 'center', marginLeft: 'auto' },
+  encolhe: { flexShrink: 1 },
+  progresso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE },
+  barra: { width: 96 },
+  grupos: { gap: espaco(4) },
+  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(5) },
+  comecar: { flex: 2, minWidth: 0 },
+  aproveite: { flex: 3, minWidth: 0 },
+  grupo: { gap: espaco(1.5) },
+  tituloDoGrupo: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(1) },
+  linhas: { gap: espaco(0.5) },
+  aberto: { flexDirection: 'row', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO_CONTROLE, padding: espaco(2), marginBottom: espaco(1) },
+  textoDoAberto: { flex: 1, minWidth: 0, gap: espaco(1), maxWidth: 560 },
+  tituloDoAberto: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: 28 },
+  // O recuo do passo aberto: os números de todos ficam na mesma coluna.
+  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), minHeight: ALVO_TOQUE, paddingLeft: espaco(2) + 1 },
+  tituloDaLinha: { flexShrink: 1, width: 280 },
+  numero: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  bloqueio: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), flexShrink: 1 },
+  bloqueioEmbaixo: { flexBasis: '100%', paddingLeft: 28 + espaco(1.5) },
+  opcional: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
+  icone: { width: 36, height: 36, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  textoDoOpcional: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, maxWidth: 380 },
+  forte: { fontFamily: fontes.semi },
+  feitos: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: espaco(1), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1), marginLeft: -espaco(1), borderRadius: RAIO_CONTROLE },
+  listaDosFeitos: { gap: espaco(1), paddingBottom: espaco(1) },
+  itemFeito: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: 24 },
 });
