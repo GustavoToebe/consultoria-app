@@ -32,7 +32,10 @@ public class DireitosService {
     private final ContaLocalRepositorio contas;
     private final IntegracaoProperties propriedades;
 
-    public DireitosService(ContaLocalRepositorio contas, IntegracaoProperties propriedades) {
+    private final BoasVindasClienteEmail boasVindas;
+
+    public DireitosService(ContaLocalRepositorio contas, IntegracaoProperties propriedades, BoasVindasClienteEmail boasVindas) {
+        this.boasVindas = boasVindas;
         this.contas = contas;
         this.propriedades = propriedades;
     }
@@ -93,6 +96,7 @@ public class DireitosService {
                 && contas.direitos(consultoriaId).filter(l -> d.contratacaoId().equals(l.contratacaoId())).isPresent()) {
             contas.confirmar(consultoriaId, agora);
         }
+        boasVindas.aposGravarDireitos(consultoriaId, existente);
         return aplicado;
     }
 }

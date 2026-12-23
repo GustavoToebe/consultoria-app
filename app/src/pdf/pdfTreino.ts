@@ -18,12 +18,14 @@ import {
   tiposETecnicasUsados,
 } from '../dominio/metodologia';
 import { CONFIGURACAO_PADRAO } from '../dominio/metodologiaPadrao';
+import type { ValoresPdf } from '../dominio/configuracaoPdf';
 import { rotuloDoDia, rotuloDoTipo, sessoesDaSemana } from '../dominio/semana';
 import { daSemana, quantasSemanas, rotuloDaSemana, todasAsSessoes } from '../dominio/semanasDoTreino';
 import { tituloDoPlano } from '../dominio/tituloDoPlano';
 import { descansoSoDoGrupo, detalheDoBloco } from '../dominio/textoDoGrupo';
 import { ajustesDoGerador } from './cssDosAjustes';
 import { cabecalhoDoPdf, cssBase, esc, escLinhas, link, valoresDoPdf, type Documento } from './html';
+import { cssDasSecoes, rodapeDaConsultoria, secoesMontadas, type ContatoDoPdf } from './secoes';
 
 export interface DadosPdfTreino {
   marca: Marca;
@@ -38,6 +40,8 @@ export interface DadosPdfTreino {
   instrucoesTreino: string | null;
   rodapePdf: string | null;
   emitidoEm: Date;
+  /** WhatsApp e redes da consultoria para o rodapé (`pdf/secoes`); só saem se ela ligou. */
+  contato?: ContatoDoPdf;
   /** Unidade de quem baixa o PDF (padrão kg): cada um na dele, o aluno ou o treinador. */
   unidade?: UnidadeDeCarga;
 }
@@ -158,16 +162,19 @@ function linhasDosExercicios(s: Sessao, config: Configuracao, unidade: UnidadeDe
     .join('');
 }
 
-function blocoSessao(s: Sessao, config: Configuracao, unidade: UnidadeDeCarga): string {
+const NOVA_PAGINA = 'nova-pagina';
+const classes = (...nomes: (string | false)[]) => nomes.filter(Boolean).join(' ');
+
+function blocoSessao(s: Sessao, config: Configuracao, unidade: UnidadeDeCarga, novaPagina: boolean): string {
   // Sem dia fixo: acrescenta "2x na semana" só se o nome ainda não diz.
   const dia = rotuloDoDia(s);
   const titulo = s.diaSemana || s.nome.toLowerCase().includes(dia.toLowerCase()) ? s.nome : `${s.nome} (${dia})`;
   const extras = [s.cardio ? `<div><strong>Cardio:</strong> ${esc(s.cardio)}</div>` : '', s.observacao ? `<div class="suave">${escLinhas(s.observacao)}</div>` : ''].join('');
   if (!s.exercicios.length) {
-    return `<div class="bloco"><h2>${esc(titulo)}</h2><div class="suave">${esc(rotuloDoTipo(s))}</div>${extras}</div>`;
+    return `<div class="${classes('bloco', novaPagina && NOVA_PAGINA)}"><h2>${esc(titulo)}</h2><div class="suave">${esc(rotuloDoTipo(s))}</div>${extras}</div>`;
   }
   // Título preso à tabela: sessão curta vai inteira para a página seguinte em vez de deixar o título sozinho.
-  return `<section class="${s.exercicios.length <= 8 ? 'bloco' : ''}">
+  return `<section class="${classes(s.exercicios.length <= 8 && 'bloco', novaPagina && NOVA_PAGINA)}">
 <h2>${esc(titulo)}</h2>${extras}
 <table><thead><tr><th style="width:34%">Exercício</th><th style="width:26%">Séries</th><th>Obs</th><th style="width:9%">Vídeo</th></tr></thead>
 <tbody>${linhasDosExercicios(s, config, unidade)}</tbody></table>
@@ -209,18 +216,23 @@ export function blocoInstrucoes(texto: string): string {
   return `<section><h2>Instruções</h2><table class="instrucoes"><tbody>${linhas}</tbody></table></section>`;
 }
 
-/** A tabela dos dias da semana e, depois, as sessões dela na ordem da semana. */
-function blocoDaSemana(c: ConteudoTreino, titulo: string, config: Configuracao, unidade: UnidadeDeCarga): string {
+/**
+ * A tabela dos dias da semana e, depois, as sessões dela na ordem da semana. Sem a tabela (opção da consultoria), o treino por
+ * semanas ainda diz qual é cada uma. Com "nova página por sessão", a primeira sessão fica com o começo da semana dela.
+ */
+function blocoDaSemana(c: ConteudoTreino, semana: number | null, config: Configuracao, unidade: UnidadeDeCarga, { tabelaDaSemana, paginaPorSessao }: ValoresPdf['treino']): string {
+  const quebraAntes = paginaPorSessao && !!semana;
+  const titulo = semana === null ? 'Semana' : rotuloDaSemana(semana);
   const dias = DIAS_SEMANA.map((dia, i) => {
     const nomes = c.sessoes.filter((s) => s.diaSemana === i + 1).map((s) => esc(s.nome));
     return `<tr><td><strong>${dia}</strong></td><td>${nomes.join('<br>') || '—'}</td></tr>`;
   }).join('');
   const semDia = c.sessoes.filter((s) => !s.diaSemana)
     .map((s) => `<tr><td><strong>${esc(rotuloDoDia(s))}</strong></td><td>${esc(s.nome)}</td></tr>`).join('');
-  return [
-    `<div class="bloco"><h2>${esc(titulo)}</h2><table><thead><tr><th style="width:25%">Dia</th><th>Treino</th></tr></thead><tbody>${dias}${semDia}</tbody></table></div>`,
-    ...sessoesDaSemana(c).map((s) => blocoSessao(s, config, unidade)),
-  ].join('\n');
+  const comeco = tabelaDaSemana
+    ? [`<div class="${classes('bloco', quebraAntes && NOVA_PAGINA)}"><h2>${esc(titulo)}</h2><table><thead><tr><th style="width:25%">Dia</th><th>Treino</th></tr></thead><tbody>${dias}${semDia}</tbody></table></div>`]
+    : semana === null ? [] : [`<h2${quebraAntes ? ` class="${NOVA_PAGINA}"` : ''}>${esc(titulo)}</h2>`];
+  return [...comeco, ...sessoesDaSemana(c).map((s, i) => blocoSessao(s, config, unidade, paginaPorSessao && i > 0))].join('\n');
 }
 
 /** PDF do treino no formato do Saraiva: semana, sessões com tabela e, no fim, o glossário e as instruções. */
@@ -232,7 +244,8 @@ export function documentoTreino(d: DadosPdfTreino): Documento {
   const periodo = d.inicio || d.fim ? `${dataParaTela(d.inicio) || '—'} a ${dataParaTela(d.fim) || '—'}` : null;
   // Treino por semanas (14/12): um bloco por semana ("Semana N", a tabela dos dias e as sessões dela); sem separação, "Semana".
   const quantas = quantasSemanas(c);
-  const semanas = Array.from({ length: quantas }, (_, w) => blocoDaSemana(daSemana(c, w), quantas > 1 ? rotuloDaSemana(w) : 'Semana', metodologia ?? CONFIGURACAO_PADRAO, d.unidade ?? 'kg'));
+  const valores = valoresDoPdf(d.marca);
+  const semanas = Array.from({ length: quantas }, (_, w) => blocoDaSemana(daSemana(c, w), quantas > 1 ? w : null, metodologia ?? CONFIGURACAO_PADRAO, d.unidade ?? 'kg', valores.treino));
   const corpo = [
     cabecalhoDoPdf({
       marca: d.marca,
@@ -244,12 +257,13 @@ export function documentoTreino(d: DadosPdfTreino): Documento {
       periodo,
       emitidoEm: d.emitidoEm,
     }),
-    c.objetivo ? `<div><strong>Objetivo:</strong> ${esc(c.objetivo)}</div>` : '',
-    c.orientacoes ? `<div class="suave">${escLinhas(c.orientacoes)}</div>` : '',
-    ...semanas,
-    blocoGlossario(c, metodologia ?? CONFIGURACAO_PADRAO),
-    d.instrucoesTreino?.trim() ? blocoInstrucoes(d.instrucoesTreino) : '',
-    d.rodapePdf?.trim() ? `<div class="rodape">${esc(d.rodapePdf)}</div>` : '',
+    ...secoesMontadas('treino', valores, {
+      APRESENTACAO: [c.objetivo ? `<div><strong>Objetivo:</strong> ${esc(c.objetivo)}</div>` : '', c.orientacoes ? `<div class="suave">${escLinhas(c.orientacoes)}</div>` : ''].join('\n'),
+      SESSOES: semanas.join('\n'),
+      GLOSSARIO: blocoGlossario(c, metodologia ?? CONFIGURACAO_PADRAO),
+      INSTRUCOES: d.instrucoesTreino?.trim() ? blocoInstrucoes(d.instrucoesTreino) : '',
+    }).map((s) => s.html),
+    (d.rodapePdf?.trim() ? `<div class="rodape">${esc(d.rodapePdf)}</div>` : '') + rodapeDaConsultoria(valores, d.emitidoEm, d.contato),
   ].join('\n');
-  return { titulo: `Treino - ${d.aluno} - ${titulo}`, css: cssBase(d.marca.corPrimaria, d.marca.temaPdf, d.marca.opcoesPdf) + CSS_INSTRUCOES + ajustesDoGerador('TREINO', valoresDoPdf(d.marca)), corpo };
+  return { titulo: `Treino - ${d.aluno} - ${titulo}`, css: cssBase(d.marca.corPrimaria, d.marca.temaPdf, d.marca.opcoesPdf) + CSS_INSTRUCOES + ajustesDoGerador('TREINO', valores) + cssDasSecoes('treino', valores), corpo };
 }

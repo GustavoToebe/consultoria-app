@@ -125,11 +125,11 @@ public class InterpretadorClaude implements InterpretadorIa {
         }
 
         String systemPrompt = "Você é o assistente de importação da plataforma Overtraining.\n"
-                + "Extraia cadastros de alunos, evolução de peso, treinos, dietas, suplementos e medicações.\n"
+                + DecodificadorDaProposta.oQueExtrair(contexto.alvo())
                 + SOBRE_O_DOCUMENTO
                 + DecodificadorDaProposta.trechoDeMetodologiaEBiblioteca(contexto)
-                + "Apelidos da consultoria: " + DecodificadorDaProposta.formatarApelidos(contexto.apelidosConhecidos()) + ".\n"
-                + DecodificadorDaProposta.FORMATO_DA_RESPOSTA
+                + DecodificadorDaProposta.trechoDosApelidos(contexto)
+                + DecodificadorDaProposta.formato(contexto.alvo())
                 + "Responda só com o JSON do formato.";
         // Tudo que vai antes do texto do arquivo é igual em todos os arquivos (e partes) da sessão: o cache_control no
         // fim do system guarda esse prefixo (ephemeral, 5 min; mínimo de 512 tokens no Haiku 5.5).

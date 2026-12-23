@@ -286,6 +286,50 @@ for (const largura of LARGURAS) {
   });
 }
 
+// B3: a API grava a subconta e responde 503 (webhook ou status falhou); sem recarregar, o próximo salvar daria 409.
+test('503 no primeiro salvar: o app recarrega e o próximo salvar vai com a versão gravada', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  let config = criarConfigInicial();
+  const versoes: (number | null | undefined)[] = [];
+  const { api } = await montarSessaoTreinador(page, {
+    'GET /financeiro/overtraining-pay': (_p, route) => json(route, config),
+    'PUT /financeiro/overtraining-pay': (pedido, route) => {
+      versoes.push((pedido.corpo as OvertrainingPayConfigRequest).versao);
+      if (versoes.length > 1) return json(route, config);
+      config = { ...config, situacao: 'DOCUMENTOS_PENDENTES', versao: 1 };
+      return json(route, { status: 503, message: 'O Overtraining Pay ainda não está disponível.', codigo: 'OVERTRAINING_PAY_INDISPONIVEL' }, 503);
+    },
+  });
+  await page.goto('/treinador/financeiro?aba=recebimento');
+  const preencher = async () => {
+    await page.getByLabel('CPF do titular').fill('52998224725');
+    await page.getByLabel('Nome completo do titular').fill('Treinadora Teste Silva');
+    await page.getByLabel('E-mail financeiro').fill('financeiro@exemplo.test');
+    await page.getByLabel('Telefone').fill('45999998888');
+    await page.getByLabel('CEP').fill('85801000');
+    await page.getByLabel('Renda mensal aproximada').fill('');
+    await page.getByLabel('Renda mensal aproximada').pressSequentially('800000');
+    await page.getByLabel('Endereço completo').fill('Rua das Palmeiras, 120, Centro, Cascavel - PR');
+    await page.getByLabel('Agência (sem dígito)').fill('0001');
+    await page.getByLabel('Conta com dígito').fill('123456-7');
+  };
+
+  await preencher();
+  const salvar = page.getByRole('button', { name: 'Salvar homologação' });
+  await salvar.click();
+
+  await expect(page.getByText('O Overtraining Pay ainda não está disponível.')).toBeVisible();
+  await expect(page.getByText('Falta concluir o envio de documentos do titular para liberar a cobrança de teste.')).toBeVisible();
+  // O cartão foi remontado com o que o servidor gravou (o mock não guarda os campos): preencher de novo e salvar.
+  await preencher();
+  await salvar.click();
+
+  await expect(page.getByText('Dados de homologação salvos com sucesso.')).toBeVisible();
+  expect(versoes).toEqual([null, 1]);
+  expect(api.naoTratadas).toEqual([]);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
 for (const tema of TEMAS) {
   for (const largura of LARGURAS) {
     test(`tema ${tema} em ${largura}px: Recebimento com Overtraining Pay ativo e as integrações externas, sem rolagem horizontal`, async ({ page }) => {

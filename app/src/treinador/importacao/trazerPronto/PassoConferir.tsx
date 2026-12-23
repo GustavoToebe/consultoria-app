@@ -118,7 +118,7 @@ function LinhaDoItem({ item, grupo, ignorado, primeira, sugestaoDe, campos, edit
           <Texto cor={ignorado ? cores.textoSuave : cores.texto} style={[estilos.forte, ignorado ? estilos.riscado : null]}>{item.nome}</Texto>
           {ignorado ? <Selo texto="Ignorado" /> : item.duvidas.map((d) => <Selo key={d} texto={d} tipo="atencao" />)}
         </View>
-        {grupo || item.detalhe ? <Texto variante="pequeno">{[grupo, item.detalhe].filter(Boolean).join(' · ')}</Texto> : null}
+        {grupo || item.detalhe || item.origem ? <Texto variante="pequeno">{[grupo, item.detalhe, item.origem].filter(Boolean).join(' · ')}</Texto> : null}
         {item.termo && item.termo.toLowerCase() !== item.nome.toLowerCase() ? <Texto variante="pequeno">{`No texto: “${item.termo}”`}</Texto> : null}
         {foraDaBiblioteca && aoEscolher ? (
           <View style={estilos.nome}>

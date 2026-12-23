@@ -25,6 +25,7 @@ export interface PerfilDaSessao {
   unidadeDeCargaHabilitada?: boolean;
   migracaoAssistidaHabilitada?: boolean;
   whatsappHabilitado?: boolean;
+  emailDominioProprioHabilitado?: boolean;
   contratosHabilitados?: boolean;
   regrasAtencaoHabilitada?: boolean;
   agenteHabilitado?: boolean;
@@ -84,6 +85,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     unidadeDeCargaHabilitada: eu.unidadeDeCargaHabilitada,
     migracaoAssistidaHabilitada: eu.migracaoAssistidaHabilitada,
     whatsappHabilitado: eu.whatsappHabilitado,
+    emailDominioProprioHabilitado: eu.emailDominioProprioHabilitado,
     contratosHabilitados: eu.contratosHabilitados,
     regrasAtencaoHabilitada: eu.regrasAtencaoHabilitada,
     agenteHabilitado: eu.agenteHabilitado,

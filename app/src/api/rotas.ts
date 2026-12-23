@@ -94,6 +94,9 @@ import type {
   AvisoDeCompromisso,
   CancelamentoRequest,
   Compromisso,
+  ConfirmacaoDePresenca,
+  ItemExtra,
+  TipoExtra,
   CompromissoDoAluno,
   CompromissoRequest,
   ContagemDaAgenda,
@@ -113,6 +116,7 @@ import type {
   SituacaoDoAlunoRequest,
 } from "./agendaTipos";
 import type {
+  DominioDeEmail,
   Atualizacao,
   AtualizacaoDaLista,
   OrdemDasAtualizacoes,
@@ -235,6 +239,8 @@ import type {
   RegistroPeso,
   ResultadoValidacao,
   SessoesConcluidasResponse,
+  TreinosMarcadosVistos,
+  ComparacaoDoTreino,
   PaginaDeTreinosConcluidos,
   RecordesDaSemana,
   ChaveDaTroca,
@@ -1265,9 +1271,11 @@ export const encerrarInscricoes = (ids: string[], corpo: Omit<EncerrarRequest, "
     corpo: { ids, ...corpo },
   });
 
-/** Retornos pendentes das inscrições em atendimento, do mais antigo ao mais novo. */
-export const retornosPendentes = (meus: boolean) =>
-  requisicao<RetornoPendente[]>(`/inscricoes/retornos?meus=${meus}`);
+/** Retornos pendentes das inscrições em atendimento, do mais antigo ao mais novo; com `periodo`, só os dele (até 366 dias). */
+export const retornosPendentes = (meus: boolean, periodo?: { de: string; ate: string }) =>
+  requisicao<RetornoPendente[]>(
+    `/inscricoes/retornos?meus=${meus}${periodo ? `&de=${seg(periodo.de)}&ate=${seg(periodo.ate)}` : ""}`,
+  );
 
 /** Indicadores do período (`AAAA-MM-DD`, Brasília, até 366 dias). */
 export const indicadoresInscricoes = (de: string, ate: string) =>
@@ -1596,6 +1604,13 @@ export const excluirEvento = (
     { metodo: "DELETE" },
   );
 
+/** Cobranças a vencer, fim de contrato e aniversários do período (até 366 dias); cada tipo pede a permissão dele. */
+export const extrasDaAgenda = (filtro: { de: string; ate: string; tipos: readonly TipoExtra[]; responsavel?: string | null }) => {
+  const q = new URLSearchParams({ de: filtro.de, ate: filtro.ate });
+  for (const t of filtro.tipos) q.append("tipo", t);
+  if (filtro.responsavel) q.set("responsavel", filtro.responsavel);
+  return requisicao<ItemExtra[]>(`/agenda/extras?${q}`);
+};
 /** Contagem por dia de compromissos e eventos (sem texto), até 366 dias: o Ano. */
 export const resumoDaAgenda = (filtro: FiltroResumo) => {
   const q = new URLSearchParams({ de: filtro.de, ate: filtro.ate });
@@ -1609,6 +1624,23 @@ export const resumoDaAgenda = (filtro: FiltroResumo) => {
 
 export const consultoria = () =>
   requisicao<ConsultoriaResponse>("/consultoria");
+
+/** Domínio de e-mail próprio (`MARCA_ALTERAR`); 503 `DOMINIO_DE_EMAIL_INDISPONIVEL` com a chave desligada. */
+export const dominioDeEmail = () =>
+  requisicao<DominioDeEmail>("/consultoria/dominio-de-email", { semCache: true });
+
+/** Cadastra (sem `versao`) ou troca só o endereço antes do @ (com a `versao` lida). */
+export const salvarDominioDeEmail = (corpo: { dominio: string; endereco: string; versao?: number | null }) =>
+  requisicao<DominioDeEmail>("/consultoria/dominio-de-email", { metodo: "PUT", corpo });
+
+export const verificarDominioDeEmail = () =>
+  requisicao<DominioDeEmail>("/consultoria/dominio-de-email/verificar", { metodo: "POST" });
+
+export const removerDominioDeEmail = (versao?: number | null) =>
+  requisicao<void>(
+    `/consultoria/dominio-de-email${versao === null || versao === undefined ? "" : `?versao=${seg(versao)}`}`,
+    { metodo: "DELETE" },
+  );
 
 export const alterarMarca = (dados: {
   nome: string;
@@ -1898,6 +1930,19 @@ export const desmarcarTreinoVisto = (
   requisicao<void>(
     `/alunos/${seg(alunoId)}/sessoes-concluidas/${seg(sessaoConcluidaId)}/visto`,
     { metodo: "DELETE" },
+  );
+
+/** "Marcar todos como vistos" (até 100 ids, `REGISTRO_REAGIR` + `ALUNO_SENSIVEL_LER`); o servidor nunca marca por aqui treino em que o aluno fala de dor. */
+export const marcarTreinosVistos = (alunoId: string, ids: readonly string[]) =>
+  requisicao<TreinosMarcadosVistos>(
+    `/alunos/${seg(alunoId)}/sessoes-concluidas/vistos`,
+    { metodo: "POST", corpo: { ids } },
+  );
+
+/** O plano inteiro da sessão, a última carga de cada exercício e os recordes do treino (`REGISTRO_LER`), para o "Ver treino". */
+export const comparacaoDoTreino = (alunoId: string, sessaoConcluidaId: string) =>
+  requisicao<ComparacaoDoTreino>(
+    `/alunos/${seg(alunoId)}/sessoes-concluidas/${seg(sessaoConcluidaId)}/comparacao`,
   );
 
 /** "Recordes da semana" no Início (`meus` = só os alunos do usuário) e na ficha. */
@@ -2461,16 +2506,21 @@ export const validarPlano = (tipo: TipoPlano, id: string) =>
     metodo: "POST",
   });
 
-/** `liberacao` (bloco E): `{}` = libera na hora e avisa o aluno (o padrão da API); ver `api/liberacaoDePlano.ts`. */
+/**
+ * `liberacao` (bloco E): `{}` = libera na hora e avisa o aluno (o padrão da API); ver `api/liberacaoDePlano.ts`.
+ * `mensagemDoAgente`: o clique veio de um cartão do assistente; só muda o rótulo da auditoria.
+ */
 export const publicarPlano = <C>(
   tipo: TipoPlano,
   id: string,
   versao: number,
   confirmarAvisos: boolean,
   liberacao: CorpoDaLiberacao = {},
+  mensagemDoAgente?: string,
 ) =>
   requisicao<PlanoDetalhe<C>>(`/${seg(prefixo(tipo))}/${seg(id)}/publicar`, {
     metodo: "POST",
+    cabecalhos: mensagemDoAgente ? { "X-Treinos-Agente-Mensagem": mensagemDoAgente } : undefined,
     corpo: { versao, confirmarAvisos, ...liberacao },
   });
 
@@ -2517,6 +2567,12 @@ export const salvarPlanoComoReceita = (
 /** Próximos compromissos presenciais do aluno (só leitura; sem observação). */
 export const compromissosDoAluno = () =>
   requisicao<CompromissoDoAluno[]>("/aluno/compromissos");
+/**
+ * "Vou" / "Não posso" do próprio aluno, com o `inicio` que ele viu; 409 `CONFIRMACAO_ENCERRADA` depois do início ou
+ * cancelado e `COMPROMISSO_REMARCADO` quando o horário mudou.
+ */
+export const confirmarPresencaNoCompromisso = (id: string, resposta: ConfirmacaoDePresenca, inicio: string) =>
+  requisicao<void>(`/aluno/compromissos/${seg(id)}/confirmacao`, { metodo: "POST", corpo: { resposta, inicio } });
 
 /** Avisos de compromisso não vistos do aluno (até 20, mais novos primeiro). */
 export const avisosDeCompromisso = () =>
@@ -3451,6 +3507,18 @@ export const adiarNovidades = () =>
     metodo: "POST",
   });
 
+// ---- Primeiros passos do Início do treinador (os passos moram em `dominio/primeirosPassos`) ----
+export const primeirosPassos = () =>
+  requisicao<import("./tipos").PrimeirosPassosDaApi>("/primeiros-passos");
+/** "Já conferi" (vale para a consultoria toda) ou `DISPENSADO` (só para a pessoa). Repetir é inofensivo. */
+export const marcarPrimeiroPasso = (
+  marca: import("./tipos").MarcaDosPrimeirosPassos | "DISPENSADO",
+) =>
+  requisicao<void>(`/primeiros-passos/marcas/${seg(marca)}`, { metodo: "PUT" });
+/** Ajuda: "Mostrar no Início de novo". */
+export const mostrarPrimeirosPassosDeNovo = () =>
+  requisicao<void>("/primeiros-passos/marcas/DISPENSADO", { metodo: "DELETE" });
+
 // ---- Sino (central de notificações): avisos do sistema e comunicados da Central, só os do usuário da sessão ----
 /**
  * Mais novos primeiro (`criadaEm` e depois `id`, decrescentes); `limite` de 1 a 100 (padrão 30). A página seguinte manda o
@@ -3481,39 +3549,56 @@ export const marcarTodasNotificacoesLidas = () =>
 // ---- Assistente de IA do treinador (só com `agenteHabilitado` e AGENTE_USAR; desligado, 503 `AGENTE_INDISPONIVEL`) ----
 
 /** Sem repetição na troca de versão: cada envio cria conversa ou edita rascunho, e repetir faria duas vezes. */
-export const criarConversaDoAgente = (alunoContextoId: string | null) =>
-  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoContextoId }, semRepetir: true });
+export const criarConversaDoAgente = (alunoContextoId: string | null, sinal?: AbortSignal) =>
+  requisicao<{ id: string }>("/agente/conversas", { metodo: "POST", corpo: { alunoContextoId }, semRepetir: true, sinal });
+/** As da própria pessoa, as mais recentes primeiro (até 50). */
+export const conversasDoAgente = () =>
+  requisicao<import("./tipos").ResumoDaConversa[]>("/agente/conversas");
 export const conversaDoAgente = (id: string) =>
   requisicao<import("./tipos").ConversaDoAgente>(`/agente/conversas/${seg(id)}`);
 /** A resposta chega inteira (sem fluxo): o servidor trabalha até 90 s, então o prazo aqui é maior que o dele. */
-export const enviarAoAgente = (conversaId: string, corpo: { texto: string; alunoContextoId: string | null }) =>
+export const enviarAoAgente = (conversaId: string, corpo: { texto: string; alunoContextoId: string | null }, sinal?: AbortSignal) =>
   requisicao<import("./tipos").RespostaDoAgente>(`/agente/conversas/${seg(conversaId)}/mensagens`, {
     metodo: "POST",
     corpo,
     semRepetir: true,
     limiteMs: 110_000,
+    sinal,
   });
 export const saldoDoAgente = () =>
   requisicao<import("./tipos").SaldoDoAgente>("/agente/creditos");
 export const desfazerAlteracaoDoAgente = (id: string) =>
   requisicao<import("./tipos").AlteracaoDoAgente>(`/agente/alteracoes/${seg(id)}/desfazer`, { metodo: "POST", semRepetir: true });
 
+// Ações sensíveis: 404 para quem não é dono da proposta.
+export const propostaDoAgente = (id: string) =>
+  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}`);
+export const recusarPropostaDoAgente = (id: string) =>
+  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}/recusar`, { metodo: "POST", semRepetir: true });
+/** Primeira confirmação: a proposta relida. Pode repetir até a segunda. */
+export const confirmarPropostaDoAgente = (id: string) =>
+  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", corpo: { etapa: 1 }, semRepetir: true });
+/** Segunda confirmação: devolve a requisição que `executarAcaoDoAgente` faz. `nomeDigitado` só com `exigeNome`. */
+export const reconfirmarPropostaDoAgente = (id: string, nomeDigitado?: string) =>
+  requisicao<{ requisicao: import("./tipos").RequisicaoDaAcao }>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", corpo: { etapa: 2, nomeDigitado }, semRepetir: true });
+/**
+ * A ação confirmada duas vezes, na rota comum e com a permissão da pessoa. Sai UMA vez: não repete na troca de versão nem
+ * depois de renovar a sessão (a segunda confirmação acabou de passar com o mesmo token).
+ */
+export const executarAcaoDoAgente = (propostaId: string, r: import("./tipos").RequisicaoDaAcao) =>
+  requisicao<unknown>(r.caminho, {
+    metodo: r.metodo,
+    corpo: r.corpo ?? undefined,
+    cabecalhos: { "X-Treinos-Agente-Proposta": propostaId },
+    semRepetir: true,
+    semRenovar: true,
+  });
+
 export const identidadeDoAgente = () =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao");
 /** MARCA_ALTERAR. */
 export const salvarIdentidadeDoAgente = (corpo: Pick<import("./tipos").IdentidadeDoAgente, "nome" | "estiloAvatar" | "tom">) =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao", { metodo: "PUT", corpo });
-export const baixarAvatarDoAgente = () =>
-  requisicao<Blob>("/agente/configuracao/avatar", { binario: true, limiteMs: 30000 });
-/** MARCA_ALTERAR. `arquivo`: FormData com `arquivo` (PNG ou JPEG, até 256 KB e 512 px de lado); já passa a usar a imagem. */
-export const enviarAvatarDoAgente = (arquivo: FormData) =>
-  requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao/avatar", {
-    metodo: "PUT",
-    corpoBruto: arquivo,
-    limiteMs: 30000,
-  });
-export const removerAvatarDoAgente = () =>
-  requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao/avatar", { metodo: "DELETE" });
 
 /** TREINO_ALTERAR, DIETA_ALTERAR ou MARCA_ALTERAR. */
 export const preferenciasDoAgente = () =>

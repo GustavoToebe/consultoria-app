@@ -98,6 +98,39 @@ class DocumentosPdfIntegrationTest extends AbstractIntegrationTest {
         assertThat(painel.get("opcoesPdf")).isEqualTo(marcaDoTreinador.get("opcoesPdf"));
     }
 
+    /** Rodapé e seções (22/12) vão e voltam como vieram; quem abre um convite sem login recebe só o estilo. */
+    @Test
+    void rodapeESecoesGravamEChegamAoAlunoMasNaoAoConvitePublico() throws Exception {
+        String recado = "Dúvidas? **Fale com a equipe**\n<b>Fictícia</b> \uD83D\uDCAA";
+        Map<String, Object> opcoes = Map.of(
+                "cores", Map.of("destaque", "AZUL"),
+                "rodape", Map.of("texto", recado, "emissao", true, "whatsapp", true),
+                "treino", Map.of("ordem", List.of("TEXTO", "SESSOES"), "ocultas", List.of("GLOSSARIO"), "textoLivre", recado),
+                "dieta", Map.of("formaPadrao", "DETALHADO"));
+        JsonNode salva = gravar(treinador, "CLASSICO", opcoes, versao(treinador), 200).get("marca");
+        assertThat(salva.get("opcoesPdf")).isEqualTo(json.valueToTree(opcoes));
+
+        UUID alunoId = api.criarAluno(treinador, "Aluno Rodapé Fictício");
+        String codigo = api.post("/alunos/" + alunoId + "/convite", treinador, null, 200).get("codigo").asString();
+        JsonNode convite = api.post("/publico/convites/consultar", null, Map.of("codigo", codigo), 200);
+        assertThat(convite.get("consultoria").get("opcoesPdf")).isEqualTo(json.valueToTree(Map.of("cores", Map.of("destaque", "AZUL"))));
+        assertThat(convite.toString()).doesNotContain("Fale com a equipe");
+
+        JsonNode aluno = api.convidarEEntrar(treinador, alunoId);
+        assertThat(api.get("/aluno/painel", aluno, 200).get("marca").get("opcoesPdf")).isEqualTo(json.valueToTree(opcoes));
+    }
+
+    @Test
+    void textoGrandeOuComCaractereQueOBancoNaoGuardaE422SemRepetir() throws Exception {
+        String segredo = "recado-" + UUID.randomUUID();
+        for (String texto : List.of(segredo + "a".repeat(300), segredo + "\u0000")) {
+            JsonNode erro = gravar(treinador, "CLASSICO", Map.of("rodape", Map.of("texto", texto)), versao(treinador), 422);
+            assertThat(erro.path("fieldErrors").get(0).path("field").asString()).isEqualTo("opcoes.rodape.texto");
+            assertThat(erro.path("fieldErrors").get(0).path("message").asString()).isEqualTo("Use até 300 caracteres, só texto.");
+            assertThat(erro.toString()).doesNotContain(segredo);
+        }
+    }
+
     @Test
     void versaoDiferenteDa409ESemVersaoDa400() throws Exception {
         long velha = versao(treinador);

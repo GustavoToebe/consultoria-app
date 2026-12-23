@@ -63,6 +63,10 @@ describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
     expect(contraste(cores.textoSuave, cores.superficie3)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('Escolha e SeletorDeNota sem resposta: o contorno `bordaCampo` ≥ 3:1 contra o cartão e contra o próprio fundo (`superficie2`, que quase some no escuro)', () => {
+    for (const s of [cores.superficie, cores.superficie2]) expect(contraste(cores.bordaCampo, s)).toBeGreaterThanOrEqual(3);
+  });
+
   it('faixas (Tabela, Folha, PainelConfirmacao): título e cabeçalho de coluna sobre `superficie3`', () => {
     expect(contraste(cores.texto, cores.superficie3)).toBeGreaterThanOrEqual(4.5);
     expect(contraste(cores.textoSuave, cores.superficie3)).toBeGreaterThanOrEqual(4.5);
@@ -162,7 +166,7 @@ describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
     for (const s of [cores.superficie2, cores.superficie3]) expect(contraste(cor, s)).toBeGreaterThanOrEqual(3);
   });
 
-  it('pílulas de situação: o número e o texto que ficam por cima seguem em `texto`/`textoSuave` ≥ 4,5:1 (Próximo passo, série em andamento, BadgeNivel)', () => {
+  it('pílulas de situação: o número e o texto que ficam por cima seguem em `texto`/`textoSuave` ≥ 4,5:1 (Próximo passo, série em andamento)', () => {
     for (const fundo of [cores.sucessoSuave, cores.atencaoSuave, cores.perigoSuave, cores.informacaoSuave, cores.conquistaSuave]) {
       expect(contraste(cores.texto, fundo)).toBeGreaterThanOrEqual(4.5);
       expect(contraste(cores.textoSuave, fundo)).toBeGreaterThanOrEqual(4.5);

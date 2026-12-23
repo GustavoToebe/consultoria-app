@@ -2,7 +2,7 @@ import { ErroApi } from '@plataforma/web';
 
 import type { ItemDoMarketplace, LojaDoMarketplace, MarcaDaLoja, PaginaDaVitrine } from '../api/vitrineTipos';
 import type { PlataformaDoApp } from './financeiro';
-import { centavosParaTela } from './formatos';
+import { centavosParaTela, plural } from './formatos';
 import { linkDaLoja, NAO_ENCONTRADA, textoDaEspera, type TextosDoEstado } from './loja';
 import { ehMarketplaceDesligado } from './marketplaceDesligado';
 import { NOME_DA_VITRINE_DE_CONSULTORIAS } from './produto';
@@ -35,7 +35,29 @@ export function proximaPaginaDaLista(entrada: { total: number; pagina: number; t
   return (pagina + 1) * tamanho < total ? pagina + 1 : null;
 }
 
+/**
+ * A lista com a página seguinte no fim. A paginação é por posição: se uma consultoria entra ou sai entre dois pedidos, a mesma pode
+ * vir de novo; a que já está na tela fica onde estava.
+ */
+export function juntarLojas(atuais: LojaDoMarketplace[], novas: LojaDoMarketplace[]): LojaDoMarketplace[] {
+  const jaTem = new Set(atuais.map((l) => l.codigo));
+  return [...atuais, ...novas.filter((l) => !jaTem.has(l.codigo))];
+}
+
+/** "30 de 70 consultorias" enquanto há página seguinte; no fim, só quantas estão na tela (o `total` pode ter mudado no meio). */
+export const contagemDaLista = (carregadas: number, total: number, temMais: boolean): string =>
+  temMais ? `${carregadas} de ${plural(total, 'consultoria', 'consultorias')}` : plural(carregadas, 'consultoria', 'consultorias');
+
 // ---- O que a lista mostra de cada consultoria e item ----
+
+/** Itens de cada consultoria no cartão da lista; os outros (até 30) ficam na página dela. */
+export const ITENS_POR_CONSULTORIA = 3;
+
+/** Os primeiros itens (na ordem do treinador) e a frase do que ficou de fora, ou `null` se couberam todos. */
+export function itensDoCartao<T>(itens: readonly T[]): { visiveis: T[]; restantes: string | null } {
+  const fora = itens.length - ITENS_POR_CONSULTORIA;
+  return { visiveis: itens.slice(0, ITENS_POR_CONSULTORIA), restantes: fora > 0 ? `Mais ${plural(fora, 'item', 'itens')} na página` : null };
+}
 
 export interface ItemDoMarketplaceParaMostrar {
   id: string;
@@ -81,6 +103,9 @@ export const lojaDoMarketplaceParaMostrar = (loja: LojaDoMarketplace, plataforma
 
 // ---- Estados da tela pública ----
 
+/** Sem falar em compra nem preço: a mesma frase vale na web e no celular (D6). */
+export const TEXTO_DO_TOPO_DA_LISTA = 'Itens digitais de consultorias de treino e dieta. Abra a página de cada uma para ver todos.';
+
 export type FalhaDaLista =
   | ({ tipo: 'indisponivel' } & TextosDoEstado)
   | ({ tipo: 'muitas_tentativas'; esperaSegundos: number | null; podeTentarDeNovo: true } & TextosDoEstado)
@@ -123,7 +148,8 @@ export function estadoDaLista(entrada: {
   if (erro !== undefined && erro !== null) {
     const falha = falhaDaLista(erro, entrada.esperaSegundos ?? null);
     if (falha.tipo === 'indisponivel' || !lojas || lojas.length === 0) return falha;
-    return { tipo: 'pronta', lojas, falhaAoCarregarMais: falha };
+    // A lista já está aberta: o erro sem causa conhecida fala do que faltou.
+    return { tipo: 'pronta', lojas, falhaAoCarregarMais: falha.tipo === 'erro' ? { ...falha, titulo: 'Não foi possível carregar mais consultorias' } : falha };
   }
   if (!lojas) return { tipo: 'carregando', texto: TEXTO_CARREGANDO_A_LISTA };
   if (lojas.length === 0) return { tipo: 'vazia', titulo: 'Nenhuma consultoria por aqui ainda', texto: 'Volte mais tarde para ver as consultorias.' };
@@ -168,22 +194,29 @@ export function interruptorDaListaDaConsultoria(pagina: PaginaDaVitrine | null |
   };
 }
 
+/** O aviso depois de gravar a participação da consultoria. */
+export const avisoDaListaDaConsultoria = (pagina: Pick<PaginaDaVitrine, 'noMarketplace'>): string =>
+  `Participação na ${lista} ${pagina.noMarketplace ? 'ligada' : 'desligada'}.`;
+
+/** A consultoria está na lista: participa e a página dela está no ar (o que a API exige, fora a suspensão e ter um item marcado). */
+export const consultoriaNaLista = (pagina: PaginaDaVitrine): boolean => pagina.noMarketplace && pagina.paginaLigada;
+
 /**
  * Interruptor do item (Folha do item). Só o item digital pode ser marcado (`motivo`); para aparecer ele também precisa estar ativo,
- * estar na página pública e a consultoria participar da lista (`consultoriaNaLista` = `noMarketplace` da configuração). O
+ * estar na página pública e a consultoria participar da lista (`naLista` = `consultoriaNaLista` da configuração). O
  * rascunho vem da tela, então o aviso acompanha o que a pessoa acabou de mexer.
  */
 export function interruptorDoItemNaLista(
   r: Pick<RascunhoDoItem, 'tipo' | 'ativo' | 'naPaginaPublica' | 'noMarketplace'>,
   marketplaceHabilitado: boolean,
-  consultoriaNaLista: boolean,
+  naLista: boolean,
 ): InterruptorDaLista {
   const digital = r.tipo === 'DIGITAL';
   let semEfeito: string | null = null;
   if (r.noMarketplace && digital) {
     if (!r.ativo) semEfeito = 'Sem efeito enquanto o item estiver inativo.';
     else if (!r.naPaginaPublica) semEfeito = 'Sem efeito enquanto o item não aparecer na página pública.';
-    else if (!consultoriaNaLista) semEfeito = `Sem efeito enquanto a consultoria não aparecer na ${lista}.`;
+    else if (!naLista) semEfeito = `Sem efeito enquanto a consultoria não aparecer na ${lista}.`;
   }
   return {
     visivel: marketplaceHabilitado,

@@ -101,13 +101,6 @@ export const AVISO_DO_LINK_INVALIDO = 'Link do YouTube inválido';
 /** Excluir seção pede confirmação só quando leva itens junto (a vazia sai direto, com Desfazer). */
 export const excluirSecaoPedeConfirmacao = (s: SecaoMobilidade): boolean => s.itens.length > 0;
 
-/** Orientações recolhidas: "(vazio)" ou o começo do texto numa linha (até `limite` caracteres, com reticências). */
-export function resumoDasOrientacoes(texto: string, limite = 80): string {
-  const linha = texto.replace(/\s+/g, ' ').trim();
-  if (!linha) return '(vazio)';
-  return linha.length > limite ? `${linha.slice(0, limite - 1).trimEnd()}…` : linha;
-}
-
 /** Leva a seção de `de` para `para` (arrastar pela alça e "Mover para cima/baixo" do ⋯). */
 export const moverSecao = (c: ConteudoMobilidade, de: number, para: number): ConteudoMobilidade => ({ ...c, secoes: moverPara(c.secoes, de, para) });
 

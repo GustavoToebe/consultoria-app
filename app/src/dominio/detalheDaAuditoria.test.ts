@@ -36,6 +36,11 @@ describe('detalhe do evento da auditoria', () => {
     expect(detalheDoEvento({ ...BASE, entidade: 'QUESTIONARIO', objetoNome: 'Padrão' }, CATALOGO).objeto?.rotuloDoLink).toBe('Abrir questionário');
   });
 
+  test('feito pelo assistente: quem fez e quem pediu no mesmo bloco, sem repetir na origem', () => {
+    const d = detalheDoEvento({ ...BASE, nomeUsuario: 'Over', usuarioPerfil: null, origem: 'Over, a pedido de Bia Fictícia', aPedidoDe: 'Bia Fictícia' }, CATALOGO);
+    expect([d.quem, d.origem]).toEqual(['Over, a pedido de Bia Fictícia', null]);
+  });
+
   test('nomes dos campos: na ordem, sem branco nem repetidos; ausente ou nulo = nenhum', () => {
     expect(nomesDosCampos([' Telefone ', '', 'telefone', 'E-mail', '   '])).toEqual(['Telefone', 'E-mail']);
     expect(nomesDosCampos(undefined)).toEqual([]);

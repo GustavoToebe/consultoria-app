@@ -6,8 +6,9 @@ import java.io.ByteArrayOutputStream;
  * Reescreve um JPEG só com o que a imagem precisa para aparecer (tabelas, quadro e dados de varredura), sem nenhum
  * metadado: EXIF (APP1, onde ficam GPS, data e modelo do aparelho), XMP, IPTC (APP13), comentários, miniatura e perfis de
  * cor ficam de fora. O app já manda a foto reexportada sem EXIF; isto é a conferência do servidor, que nunca guarda os
- * bytes recebidos, só os reescritos. Os dados de varredura são copiados como vieram: não há decodificação nem
- * recompressão (a imagem não perde qualidade e nenhum decodificador de imagem roda sobre dado de fora).
+ * bytes recebidos, só os reescritos. Os dados de varredura são copiados como vieram: aqui não há decodificação nem
+ * recompressão (o guardado não perde qualidade). Quem decodifica depois (comparação de fotos, redução da foto do mural)
+ * trata a imagem como dado de fora e limita o trabalho.
  *
  * <p>Só JPEG de base ou progressivo (SOF0, SOF1, SOF2). Tudo o que não for reconhecido é recusado, não repassado.
  */

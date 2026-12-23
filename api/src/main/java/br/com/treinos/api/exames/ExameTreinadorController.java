@@ -5,9 +5,9 @@ import br.com.treinos.api.conta.IndisponivelNoTeste;
 import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
 import br.com.treinos.api.exames.ExameDtos.ExameResponse;
 import br.com.treinos.api.exames.ExameDtos.ExamesResponse;
-import br.com.treinos.api.exames.ExameDtos.LeituraProposta;
 import br.com.treinos.api.exames.ExameDtos.SerieDoMarcador;
 import br.com.treinos.api.exames.ExameDtos.SugestoesResponse;
+import br.com.treinos.api.leitura.LeituraDto;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -44,8 +44,11 @@ public class ExameTreinadorController {
     private final ExameService exames;
     private final ArquivoDeExameService arquivos;
     private final LimiteTentativas limite;
+    private final LeituraDeExameService leituras;
 
-    public ExameTreinadorController(ExameService exames, ArquivoDeExameService arquivos, LimiteTentativas limite) {
+    public ExameTreinadorController(ExameService exames, ArquivoDeExameService arquivos, LimiteTentativas limite,
+                                  LeituraDeExameService leituras) {
+        this.leituras = leituras;
         this.exames = exames;
         this.arquivos = arquivos;
         this.limite = limite;
@@ -115,12 +118,39 @@ public class ExameTreinadorController {
         return exames.removerArquivo(alunoId, exameId, arquivoId, false);
     }
 
-    /** Pede à IA uma proposta de valores; nada é gravado até quem confere salvar pelo {@code PUT}. */
+    /** Lê o laudo antes de o exame existir: os arquivos não são guardados; nada é gravado até salvar. */
+    @PreAuthorize(ALTERAR)
+    @IndisponivelNoTeste
+    @PostMapping(value = "/leituras", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public LeituraDto lerArquivos(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID alunoId,
+                                  @RequestPart("arquivo") List<MultipartFile> laudo) {
+        limite.leituraDeExame(eu.consultoriaId(), eu.usuarioId());
+        return leituras.dosArquivos(eu, alunoId, laudo.stream().map(ExameHttp::bytes).toList(), false);
+    }
+
+    /** Lê os arquivos de um exame salvo; quem confere grava pelo {@code PUT}. */
     @PreAuthorize(ALTERAR)
     @IndisponivelNoTeste
     @PostMapping("/{exameId}/ler")
-    public LeituraProposta ler(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID alunoId, @PathVariable UUID exameId) {
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public LeituraDto ler(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID alunoId, @PathVariable UUID exameId) {
         limite.leituraDeExame(eu.consultoriaId(), eu.usuarioId());
-        return arquivos.lerComIa(alunoId, exameId, false);
+        return leituras.doExame(eu, alunoId, exameId, false);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @GetMapping("/leituras/{leituraId}")
+    public LeituraDto leitura(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID alunoId,
+                              @PathVariable UUID leituraId) {
+        return leituras.buscar(eu, alunoId, leituraId);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @DeleteMapping("/leituras/{leituraId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelarLeitura(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID alunoId,
+                                @PathVariable UUID leituraId) {
+        leituras.cancelar(eu, alunoId, leituraId);
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { conferir, ESTADO_INICIAL, serializarEstado } from '../../dominio/primeirosPassos';
+import { dispensar, ESTADO_INICIAL, serializarEstado } from '../../dominio/primeirosPassos';
 import { usePrimeirosPassosGuardados } from './usePrimeirosPassosGuardados';
 
 const mockGetItem = jest.fn<Promise<string | null>, [string]>();
@@ -34,18 +34,18 @@ test('a releitura que começou antes de um toque e responde depois não desfaz o
   await Renderer.act(async () => {
     montado = Renderer.create(<Sonda />);
   });
-  expect(guardado.valor?.estado?.conferidos).toEqual([]);
+  expect(guardado.valor?.estado?.dispensado).toBe(false);
 
   // Volta à tela: a releitura fica pendente, com o valor de antes do toque.
   let responder: (valor: string | null) => void = () => undefined;
   mockGetItem.mockImplementationOnce(() => new Promise((r) => { responder = r; }));
   await Renderer.act(async () => guardado.valor?.releer());
   // O toque acontece enquanto a leitura está em voo.
-  await Renderer.act(async () => guardado.valor?.gravar((e) => conferir(e, 'metodologia')));
-  expect(guardado.valor?.estado?.conferidos).toEqual(['metodologia']);
+  await Renderer.act(async () => guardado.valor?.gravar(dispensar));
+  expect(guardado.valor?.estado?.dispensado).toBe(true);
   // A leitura velha chega depois e é descartada.
   await Renderer.act(async () => responder(serializarEstado(ESTADO_INICIAL)));
-  expect(guardado.valor?.estado?.conferidos).toEqual(['metodologia']);
+  expect(guardado.valor?.estado?.dispensado).toBe(true);
 
   await Renderer.act(async () => montado?.unmount());
 });

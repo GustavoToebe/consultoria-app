@@ -9,6 +9,7 @@ import { espaco, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { FOLGA_DO_BOTAO } from '../../ui/folgaDoBotao';
 import { Folha } from '../../ui/Folha';
+import { Vazio } from '../../ui/Estados';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { Texto } from '../../ui/Texto';
@@ -86,7 +87,7 @@ export function PainelDoEvento({ evento, aoFechar }: { evento: EventoAuditoria |
     <View role="region" aria-label={TITULO}
       style={[estilos.painel, grudado(height), { backgroundColor: cores.superficie, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
       {evento ? <CorpoDoPainel key={evento.id} evento={evento} aoFechar={aoFechar} /> : (
-        <View style={estilos.vazio}><Texto variante="suave" style={estilos.centro}>Escolha um evento para ver o detalhe.</Texto></View>
+        <View style={estilos.vazio}><Vazio texto="Escolha um evento para ver o detalhe." /></View>
       )}
     </View>
   );
@@ -143,8 +144,7 @@ const estilos = StyleSheet.create({
   conteudo: { padding: espaco(2), gap: espaco(3) },
   conteudoDaFolha: { gap: espaco(3) },
   bloco: { gap: espaco(1.5) },
-  vazio: { flexGrow: 1, padding: espaco(3), minHeight: 160, alignItems: 'center', justifyContent: 'center' },
-  centro: { textAlign: 'center' },
+  vazio: { flexGrow: 1, justifyContent: 'center' },
   acao: { gap: espaco(0.5) },
   categoria: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
 });

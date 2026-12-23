@@ -208,6 +208,7 @@ export default function EditorDeMobilidade({ leitura }: {
       {folha === 'pronto' ? (
         <FolhaTrazerMobilidade
           conteudo={estado.conteudo}
+          chaveDaLeitura={`mobilidade:${id}`}
           aoFechar={() => setFolha(null)}
           aoTrazer={(lidas) => {
             if (lidas.length === 0) return;

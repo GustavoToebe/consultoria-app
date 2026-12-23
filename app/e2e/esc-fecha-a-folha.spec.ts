@@ -96,6 +96,8 @@ for (const largura of [1280, 390]) {
     await page.keyboard.press('ArrowRight');
     await expect(modalDaCobranca(page, 'Caio Teste')).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`cobranca=${BRUNA.id}`));
+    // A entrada da Folha no histórico nasce num `setTimeout`, que o relógio fixo atrasa: voltar antes dela sairia do app.
+    await page.waitForFunction(() => (window.history.state as { folhaNivel?: number } | null)?.folhaNivel === 1);
     await page.goBack();
     await esperarFechadoDeVez(page);
     await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' })).toBeFocused();

@@ -22,6 +22,7 @@ import { ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SeletorDeCor } from '../../ui/SeletorDeCor';
 import { sobre } from '../../ui/sobre';
+import { Interruptor } from '../../ui/Campos';
 import { Texto } from '../../ui/Texto';
 import { ErroDoCampo } from './CamposDoCompromisso';
 import { EventoDeExemplo, useCorDaAgenda } from './itemDaAgenda';
@@ -42,7 +43,7 @@ const REGRAS_DA_AGENDA = [{ icone: Lock, texto: 'Só você vê esta agenda e os 
 type Edicao = { tipo: 'nova' } | { tipo: 'editar'; agenda: AgendaPessoal };
 
 /**
- * "Minhas agendas" (seção leve da lateral): as duas fixas (compromissos com alunos e atualizações) e as pessoais, cada uma com a
+ * "Minhas agendas" (seção leve da lateral): as fixas (compromissos com alunos, atualizações e retornos de interessados) e as pessoais, cada uma com a
  * caixa de mostrar ou esconder na cor dela (a escolha fica no aparelho, `agendasOcultas`). Com `AGENDA_ALTERAR`, o "+" da
  * faixa ("Nova agenda") e o lápis de cada pessoal abrem a folha de nome e cor, onde também se apaga (com a contagem de
  * eventos na confirmação). No limite de agendas o "+" fica desabilitado e o motivo aparece embaixo da lista.
@@ -80,7 +81,7 @@ export function PainelDeAgendas({ agendas, pessoais, carregando, podeAlterar, ao
 export function SecaoDaLateral({ titulo, acoes, divisoria, children }: { titulo: string; acoes?: ReactNode; divisoria?: boolean; children: ReactNode }) {
   const { cores } = useTema();
   return (
-    <View style={[estilos.secao, divisoria && [estilos.divisoria, { borderTopColor: cores.divisor }]]}>
+    <View style={divisoria ? [estilos.divisoria, { borderTopColor: cores.divisor }] : undefined}>
       <View style={estilos.topoDaSecao}>
         <Texto variante="rotulo" nivel={2} style={estilos.tituloDaSecao}>{titulo}</Texto>
         {acoes}
@@ -107,6 +108,23 @@ function LinhaDaAgenda({ agenda: a, aoAlternar, aoEditar }: { agenda: AgendaDoPa
       </Pressable>
       {aoEditar ? <IconeBotao Icone={Pencil} rotulo={`Editar a agenda ${a.nome}`} aoTocar={aoEditar} /> : null}
     </View>
+  );
+}
+
+/**
+ * Agenda da equipe (só com `EQUIPE_LER`): "Cor por responsável" pinta cada compromisso com a cor da pessoa e lista a equipe
+ * como legenda, cada uma com a caixa de mostrar ou esconder. A escolha fica no aparelho.
+ */
+export function AgendaDaEquipe({ pessoas, porCor, aoLigar, aoAlternar }: {
+  pessoas: readonly AgendaDoPainel[]; porCor: boolean; aoLigar: (v: boolean) => void; aoAlternar: (chave: string) => void;
+}) {
+  return (
+    <SecaoDaLateral titulo="Agenda da equipe" divisoria>
+      <Interruptor rotulo="Cor por responsável" valor={porCor} aoMudar={aoLigar} />
+      {porCor ? <View style={estilos.lista} role="group" aria-label="Responsáveis visíveis">
+        {pessoas.map((p) => <LinhaDaAgenda key={p.chave} agenda={p} aoAlternar={() => aoAlternar(p.chave)} />)}
+      </View> : null}
+    </SecaoDaLateral>
   );
 }
 
@@ -218,11 +236,11 @@ function FolhaDaAgenda({ edicao, agendas, pessoais, aoFechar, aoMudar }: {
 }
 
 const estilos = StyleSheet.create({
-  secao: { gap: espaco(1) },
   divisoria: { borderTopWidth: 1, paddingTop: espaco(2) },
   topoDaSecao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: ALVO_TOQUE },
   tituloDaSecao: { flexShrink: 1 },
-  lista: { gap: 2, marginHorizontal: -espaco(1) },
+  // Título e linhas encostados: cada um já tem 44 de alvo, e as agendas cabem em 720 px de altura (F20).
+  lista: { marginHorizontal: -espaco(1) },
   linha: { flexDirection: 'row', alignItems: 'center' },
   caixaELinha: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1), borderRadius: RAIO },
   caixa: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

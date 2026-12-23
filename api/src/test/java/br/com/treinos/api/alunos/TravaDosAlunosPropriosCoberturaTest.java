@@ -31,17 +31,27 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
     /**
      * Sem aluno no id do caminho, padrão exato (rota nova por id sob estes prefixos falha aqui e pede decisão): agenda pessoal do
      * próprio membro, medidas de alimentos da TACO, modelos de mensagem dos interessados e a comunidade (mural, aulões, grupos e perfis são da consultoria inteira,
-     * como para os próprios alunos; a decisão de travar ou não fica com o Gustavo, registrada no plano).
+     * como para os próprios alunos; a decisão de travar ou não fica com o Gustavo, registrada no plano). Desafios: o cadastro é da
+     * consultoria inteira, como o mural; o placar mostra ao membro travado o nome completo só dos próprios ({@code DesafiosService}).
      */
     private static final List<String> SEM_ALUNO_EXATAS = List.of("/agenda/agendas/{id}", "/agenda/agendas/{id}/contagem",
             "/agenda/eventos/{id}",
+            // Regras das Automações: só o Administrador (acesso total), a quem a trava nunca se aplica.
+            "/automacoes/regras/{id}", "/automacoes/regras/{id}/ativar", "/automacoes/regras/{id}/pausar",
+            // Leitura única dos editores: sem aluno e só de quem pediu (outra pessoa = 404); a do exame vive sob /alunos/{alunoId}.
+            "/leituras/{id}",
             "/catalogo/alimentos/{id}/medidas",
             "/comunidade/aulas/{id}", "/comunidade/aulas/{id}/comentarios", "/comunidade/aulas/comentarios/{id}",
-            "/comunidade/capas/{id}", "/comunidade/mural/{id}", "/comunidade/mural/{id}/comentarios",
+            "/comunidade/capas/{id}",
+            "/comunidade/desafios/{id}", "/comunidade/desafios/{id}/cancelar", "/comunidade/desafios/{id}/premio-entregue",
+            "/comunidade/desafios/{id}/publicar", "/comunidade/desafios/{id}/revisao",
+            "/comunidade/mural/{id}", "/comunidade/mural/{id}/comentarios",
             "/comunidade/mural/comentarios/{id}", "/comunidade/mural/fotos/{id}", "/comunidade/mural/{id}/denuncias/dispensar",
             "/comunidade/mural/{id}/fixar", "/comunidade/mural/{id}/reacoes/{codigo}", "/comunidade/mural/{id}/votos",
             "/comunidade/perfis/{autorId}/apelido", "/comunidade/perfis/{autorId}/foto", "/comunidade/playlists/{id}",
-            "/comunidade/playlists/{id}/aulas/ordem", "/comunidade/pods/{id}");
+            "/comunidade/playlists/{id}/aulas/ordem", "/comunidade/pods/{id}",
+            // {marca} é um nome fixo (enum), sempre da conta de quem pede.
+            "/primeiros-passos/marcas/{marca}");
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")

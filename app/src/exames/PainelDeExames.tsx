@@ -1,12 +1,13 @@
 import { CircleAlert, FileText, Plus, ShieldCheck } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { Exame, FonteDeExames } from '../api/exames';
+import type { Exame, FonteDeExames, PropostaDoExame } from '../api/exames';
 import {
-  AVISOS_DA_LEITURA_POR_IA, COMO_FUNCIONA_DOS_EXAMES, DICA_DA_PRIVACIDADE_DOS_EXAMES, podeAlterarOExame, rascunhoDaProposta, rascunhoDoExame, SELO_DE_PRIVACIDADE,
-  tituloDoExame, type RascunhoDoExame,
+  AVISOS_DA_LEITURA_POR_IA, COMO_FUNCIONA_DOS_EXAMES, DICA_DA_PRIVACIDADE_DOS_EXAMES, podeAlterarOExame, SELO_DE_PRIVACIDADE, tituloDoExame,
 } from '../dominio/exames';
+import { acompanharLeitura, esquecerLeitura, leituraPendente } from '../servicos/leitura';
+import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
@@ -28,14 +29,14 @@ const ICONES_DO_COMO_FUNCIONA = [FileText, ShieldCheck, CircleAlert, CircleAlert
 const ICONES_DA_LEITURA = [FileText, ShieldCheck, CircleAlert] as const;
 
 type Aberto =
-  | { tipo: 'folha'; exame: Exame | null; somenteLeitura?: boolean; inicial?: RascunhoDoExame; deLeitura?: boolean }
+  | { tipo: 'folha'; exame: Exame | null; somenteLeitura?: boolean; proposta?: PropostaDoExame }
   | { tipo: 'ler'; exame: Exame }
   | { tipo: 'conferir'; exame: Exame }
   | { tipo: 'apagar'; exame: Exame };
 
 /**
  * O miolo dos exames de sangue, igual para a equipe (aba Exames da ficha, `treinador/CartaoExames`) e para o aluno (Conta ›
- * Meus exames): a lista, "Novo exame", baixar o original, conferir (só a equipe), apagar, "Ler com IA" com a conferência dos
+ * Meus exames): a lista, "Novo exame", baixar o original, conferir (só a equipe), apagar, "Ler laudo" com a conferência dos
  * valores e o histórico por marcador. A fonte (`api/exames`) é o que muda entre os dois. O app só organiza o que o laudo traz.
  */
 export function PainelDeExames({ fonte, podeAlterar }: { fonte: FonteDeExames; podeAlterar: boolean }) {
@@ -47,6 +48,15 @@ export function PainelDeExames({ fonte, podeAlterar }: { fonte: FonteDeExames; p
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<unknown>(null);
+  const { emTeste } = useSessao();
+  const naTela = useRef(true);
+  useEffect(() => {
+    naTela.current = true;
+    return () => { naTela.current = false; };
+  }, []);
+  const leituraPorIa = dados?.leituraPorIa === true && !emTeste;
+  const podeLer = (e: Exame) => !emTeste && dados?.arquivoHabilitado === true && (leituraPorIa || e.arquivos.some((a) => a.tipo === 'PDF'));
+  const chaveDaLeitura = (e: Exame) => `exame:${fonte.chave}:${e.id}`;
 
   const recarregar = () => { lista.recarregar(); series.recarregar(); };
   const falha = (e: unknown) => { setOcupado(null); setErro(e); };
@@ -62,11 +72,22 @@ export function PainelDeExames({ fonte, podeAlterar }: { fonte: FonteDeExames; p
     setAberto(null);
     setErro(null);
     setOcupado(`ler:${e.id}`);
-    fonte.lerComIa(e.id).then((proposta) => {
-      setOcupado(null);
-      setAberto({ tipo: 'folha', exame: e, inicial: rascunhoDaProposta(rascunhoDoExame(e), proposta), deLeitura: true });
-    }, falha);
+    const chave = chaveDaLeitura(e);
+    const pendente = leituraPendente(chave);
+    // A leitura que ficou rodando quando a tela fechou é retomada, sem pedir (e contar) outra.
+    (pendente ? fonte.leituras.buscar(pendente).catch(() => fonte.lerExame(e.id)) : fonte.lerExame(e.id))
+      .then(async (inicial) => {
+        const proposta = await acompanharLeitura(chave, inicial, fonte.leituras, { parou: () => !naTela.current });
+        if (!proposta) return;
+        esquecerLeitura(chave);
+        // Já está na tela de conferência: o servidor não precisa guardar.
+        void fonte.leituras.cancelar(inicial.id).catch(() => undefined);
+        setOcupado(null);
+        setAberto({ tipo: 'folha', exame: e, proposta });
+      })
+      .catch(falha);
   };
+  const pedirLeitura = (e: Exame) => (leituraPorIa && !leituraPendente(chaveDaLeitura(e)) ? setAberto({ tipo: 'ler', exame: e }) : ler(e));
   const conferir = (e: Exame) => {
     setAberto(null);
     setErro(null);
@@ -95,10 +116,10 @@ export function PainelDeExames({ fonte, podeAlterar }: { fonte: FonteDeExames; p
       {exames.map((e, i) => (
         <View key={e.id} style={estilos.pilha}>
           {i > 0 ? <Divisor /> : null}
-          <ItemDoExame exame={e} daEquipe={fonte.daEquipe} podeAlterar={podeAlterar} leituraPorIa={dados?.leituraPorIa === true && dados.arquivoHabilitado} ocupado={ocupado}
+          <ItemDoExame exame={e} daEquipe={fonte.daEquipe} podeAlterar={podeAlterar} podeLer={podeLer(e)} ocupado={ocupado}
             aoEditar={(x) => setAberto({ tipo: 'folha', exame: x })} aoVer={(x) => setAberto({ tipo: 'folha', exame: x, somenteLeitura: true })}
             aoBaixar={baixar} aoConferir={(x) => setAberto({ tipo: 'conferir', exame: x })}
-            aoApagar={(x) => setAberto({ tipo: 'apagar', exame: x })} aoLerComIa={(x) => setAberto({ tipo: 'ler', exame: x })} />
+            aoApagar={(x) => setAberto({ tipo: 'apagar', exame: x })} aoLerLaudo={pedirLeitura} />
         </View>
       ))}
       {temValores && series.dados && series.dados.length > 0 ? (
@@ -111,12 +132,12 @@ export function PainelDeExames({ fonte, podeAlterar }: { fonte: FonteDeExames; p
 
       {aberto?.tipo === 'folha' ? (
         // A chave remonta a folha quando "Abrir aquele?" troca o exame novo pelo que já existe.
-        <FolhaDoExame key={aberto.exame?.id ?? 'novo'} fonte={fonte} exame={aberto.exame} somenteLeitura={aberto.somenteLeitura} inicial={aberto.inicial} deLeitura={aberto.deLeitura}
+        <FolhaDoExame key={aberto.exame?.id ?? 'novo'} fonte={fonte} exame={aberto.exame} somenteLeitura={aberto.somenteLeitura} proposta={aberto.proposta} leituraPorIa={leituraPorIa}
           exames={exames} series={series.dados ?? []} arquivoHabilitado={dados?.arquivoHabilitado === true}
           aoAbrir={(e) => setAberto({ tipo: 'folha', exame: e, somenteLeitura: !podeAlterarOExame(e, fonte.daEquipe) })}
           aoFechar={(mudou) => { setAberto(null); if (mudou) recarregar(); }} aoSalvar={(mensagem) => { setAberto(null); avisar(mensagem); recarregar(); }} />
       ) : null}
-      <PainelConfirmacao visivel={aberto?.tipo === 'ler'} titulo="Ler o laudo com IA?" rotuloConfirmar="Ler com IA" rotuloCancelar="Cancelar"
+      <PainelConfirmacao visivel={aberto?.tipo === 'ler'} titulo="Ler o laudo?" rotuloConfirmar="Ler laudo" rotuloCancelar="Cancelar"
         aoConfirmar={() => { if (aberto?.tipo === 'ler') ler(aberto.exame); }} aoCancelar={() => setAberto(null)}>
         <ListaComIcones itens={comIcones(AVISOS_DA_LEITURA_POR_IA, ICONES_DA_LEITURA)} colunas={1} compacta />
       </PainelConfirmacao>

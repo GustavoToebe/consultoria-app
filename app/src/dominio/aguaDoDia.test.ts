@@ -5,9 +5,7 @@ import {
   fundirAgua,
   litrosParaTela,
   metaEmMl,
-  graficoDaAgua,
   resumoDaAgua,
-  textoDaAguaDoDia,
   lerVolume,
   motivoParaNaoSomar,
   removerAgua,
@@ -105,13 +103,6 @@ describe('água do dia', () => {
     expect(litrosParaTela(3000)).toBe('3,0 L');
   });
 
-  it('"1,5 L de 3,0 L"; sem meta só o que tomou; sem registro "—" (nunca zero)', () => {
-    expect(textoDaAguaDoDia(1500, 3)).toBe('1,5 L de 3,0 L');
-    expect(textoDaAguaDoDia(0, 2.5)).toBe('0,0 L de 2,5 L');
-    expect(textoDaAguaDoDia(750, null)).toBe('0,75 L');
-    expect(textoDaAguaDoDia(null, 3)).toBe('—');
-  });
-
   it('a meta da dieta em mililitros; sem meta (ou inválida) nada aparece', () => {
     expect(metaEmMl(3)).toBe(3000);
     expect(metaEmMl(2.5)).toBe(2500);
@@ -165,24 +156,5 @@ describe('água do dia', () => {
     expect(resumoDaAgua(ultimosDiasDeAgua([{ data: '2026-10-30', aguaMl: 0 }], '2026-10-30'), 5)).toBe('Registrou 1 de 7 dias · média 0,0 L por dia · meta 5,0 L');
     expect(resumoDaAgua(ultimosDiasDeAgua([], '2026-10-30'), 2.5)).toBe('Nenhum registro nos últimos 7 dias · meta 2,5 L');
     expect(resumoDaAgua(ultimosDiasDeAgua([], '2026-10-30'), null)).toBe('Nenhum registro nos últimos 7 dias');
-  });
-
-  it('gráfico: escala do maior entre meta e registro, rótulo "Hoje" no fim e o texto de cada dia', () => {
-    const dias = ultimosDiasDeAgua([{ data: '2026-11-24', aguaMl: 2500 }, { data: '2026-11-18', aguaMl: 0 }], '2026-11-24');
-    const g = graficoDaAgua(dias, '2026-11-24', 5);
-    expect(g.metaFracao).toBe(1);
-    expect(g.colunas.map((c) => c.rotulo)).toEqual(['18/11', '19/11', '20/11', '21/11', '22/11', '23/11', 'Hoje']);
-    expect(g.colunas.map((c) => c.fracao)).toEqual([0, null, null, null, null, null, 0.5]);
-    expect(g.colunas[0].texto).toBe('18/11: 0,0 L de 5,0 L');
-    expect(g.colunas[1].texto).toBe('19/11: sem registro');
-    expect(g.colunas[6].texto).toBe('24/11: 2,5 L de 5,0 L');
-    // Registro acima da meta: a escala é o registro e a meta fica abaixo do topo.
-    expect(graficoDaAgua(ultimosDiasDeAgua([{ data: '2026-11-24', aguaMl: 4000 }], '2026-11-24'), '2026-11-24', 2).metaFracao).toBe(0.5);
-    // Sem meta: sem linha e o texto só com os litros.
-    const sem = graficoDaAgua(dias, '2026-11-24', null);
-    expect(sem.metaFracao).toBeNull();
-    expect(sem.colunas[6]).toMatchObject({ fracao: 1, texto: '24/11: 2,5 L' });
-    // Tudo zero: sem divisão por zero.
-    expect(graficoDaAgua(ultimosDiasDeAgua([{ data: '2026-11-24', aguaMl: 0 }], '2026-11-24'), '2026-11-24', null).colunas[6].fracao).toBe(0);
   });
 });

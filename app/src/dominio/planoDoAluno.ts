@@ -23,9 +23,7 @@ export function avisoDoPlanoDoAluno(tipo: TipoPlano): string {
   return `${ESTE[tipo]} é só deste aluno. Mudar aqui não altera o modelo do Planejamento.`;
 }
 
-export const AVISO_DO_MODELO = 'Este é um modelo do Planejamento. Mudar aqui não altera os alunos que já receberam uma cópia.';
-
-/** Subtítulo do cabeçalho dos editores de modelo (treino, dieta e `EditorModelo`, 28/11). O `AVISO_DO_MODELO` ficou só na `FaixaDoModelo`, que nenhuma tela usa mais. */
+/** Subtítulo do cabeçalho dos editores de modelo (treino, dieta e `EditorModelo`, 28/11). */
 export const SUBTITULO_DO_MODELO = 'Modelo do Planejamento · mudar aqui não altera os alunos que já receberam uma cópia';
 
 const TIPO_DO_MODELO: Record<TipoReceita, string> = {

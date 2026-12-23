@@ -2,7 +2,7 @@ import { ErroApi } from '@plataforma/web';
 
 import { ORIGEM_PUBLICA_DO_APP } from './loja';
 import {
-  avisoDoCodigoEnviado, codigoCompleto, codigoEmMetades, erroDoCodigo, erroDoEmail, erroDoPedidoDoCodigo, LINK_DE_ENTRADA_DO_ALUNO, motivoParaEntrar,
+  avisoDoCodigoEnviado, codigoCompleto, codigoEmMetades, corpoComEspera, erroDoCodigo, erroDoEmail, erroDoPedidoDoCodigo, LINK_DE_ENTRADA_DO_ALUNO, motivoParaEntrar,
   motivoParaPedirCodigo, normalizarCodigoOtp, normalizarEmailDeAcesso, oferecerCodigo, rotuloDoPedirOutro, segundosDoRetryAfter, segundosParaPedirOutro,
   TEXTO_CODIGO_INDISPONIVEL, TEXTO_CODIGO_INVALIDO, TEXTO_MUITAS_TENTATIVAS_DO_CODIGO, TEXTO_SEM_ACESSO_PELO_EMAIL, textoDeTentarDeNovo, textoDoErroDoOtp,
 } from './otpAluno';
@@ -90,6 +90,14 @@ describe('erro do pedido do código', () => {
   it('sem conexão e o resto seguem o texto do OTP', () => {
     expect(erroDoPedidoDoCodigo(new ErroApi(0, 'SEM_CONEXAO', 'x'))).toEqual({ tipo: 'generico', texto: 'Sem conexão com o servidor. Confira a internet e tente de novo.' });
     expect(erroDoPedidoDoCodigo(new ErroApi(400, 'VALIDACAO', 'E-mail inválido.')).texto).toBe('E-mail inválido.');
+  });
+  it('limite com o texto padrão da API: os minutos entram no lugar do "aguarde"; o resto fica como veio', () => {
+    const corpo = { codigo: 'LOGIN_LIMITADO', message: 'Muitas tentativas de acesso. Aguarde e tente novamente.' };
+    expect(corpoComEspera(corpo, '61')).toEqual({ ...corpo, message: 'Muitas tentativas de acesso. Tente de novo em 2 minutos.' });
+    expect(corpoComEspera(corpo, null)).toBe(corpo);
+    const proprio = { message: 'Muitas leituras com IA. Tente de novo mais tarde.' };
+    expect(corpoComEspera(proprio, '61')).toBe(proprio);
+    expect(corpoComEspera(undefined, '61')).toBeUndefined();
   });
   it('Retry-After: só segundos inteiros positivos', () => {
     expect(segundosDoRetryAfter('120')).toBe(120);

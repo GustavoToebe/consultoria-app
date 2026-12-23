@@ -104,11 +104,30 @@ public final class ExameDtos {
     public record SugestoesResponse(List<String> laboratorios, List<MarcadorSugerido> marcadores) {
     }
 
-    /** O que a leitura por IA propõe: nada é gravado até a pessoa conferir e salvar. */
-    public record LeituraProposta(LocalDate dataColeta, String laboratorio, List<MarcadorEntrada> marcadores) {
+    /** Uma linha proposta pela leitura. {@code conferirNoLaudo}: a IA trouxe um valor que o texto do laudo não mostra. */
+    public record MarcadorProposto(String nome, String valor, String unidade, String faixaDoLaudo, boolean foraDaFaixaNoLaudo,
+                                   boolean conferirNoLaudo) {
         @Override
         public String toString() {
-            return "LeituraProposta[***]";
+            return "MarcadorProposto[***]";
+        }
+    }
+
+    public record Coleta(LocalDate dataColeta, String laboratorio, List<MarcadorProposto> marcadores) {
+        @Override
+        public String toString() {
+            return "Coleta[***]";
+        }
+    }
+
+    /**
+     * O que a leitura propõe, uma entrada por data de coleta: nada é gravado até a pessoa conferir e salvar. {@code aviso}:
+     * {@code IA_DESLIGADA} ou {@code IA_FALHOU} quando só o código leu e pode ter faltado valor.
+     */
+    public record PropostaDoExame(List<Coleta> coletas, boolean lidoComIa, String aviso) {
+        @Override
+        public String toString() {
+            return "PropostaDoExame[***]";
         }
     }
 }

@@ -36,7 +36,7 @@ O Gustavo quer, no treino **e** na dieta, colar texto e também mandar um arquiv
 - [x] A2. Item manual da dieta (e os "sem vínculo" do colar): busca na biblioteca ao digitar, sugestão "Usar este alimento", "Adicionar à biblioteca" e "Informar valores" — feito no commit 48e9ceb44 (local; "Salvar na biblioteca" e "Informar valores" já existiam e ficaram); run da CI: pendente
 - [ ] A3. Enviar arquivo (PDF fora do formato conhecido, foto, Word) dentro do editor de treino e de dieta, abrindo a conferência da importação assistida e gravando no rascunho do plano aberto — feito no commit 92f9c32cc (local; sem a conferência completa da importação: folha própria com resumo, sem rota nova); run da CI: pendente
 - [x] A4. Rodapé do modal de colar (ver A3 de `ajustes-e-acabamento-21-12.md`) — conferido em 22/12 sem mudança de código: defeito não reproduzido em 390 e 1280 px; spec `rodape-da-folha-21-12`, commit pendente
-- [ ] B1. Pedir ao assistente para interpretar texto fora do padrão, com aviso de Créditos de IA — depende do passo 2 de `assistente-operacional-ia.md` — commit/run: —
+- [x] B1. Interpretar com IA o texto fora do padrão (treino, dieta e mobilidade): entregue pela leitura única (`POST /leituras`, `leitura-com-ia-e-dicionario-22-12.md`, D1), sem toque e sem créditos do assistente. O primeiro feitio (`POST /agente/interpretar-texto`, commit d6cab2f5b) foi retirado no merge de 23/12; dele ficaram os conjugados e a retirada de contatos do texto
 
 A1 e A2 têm regra pura em `dominio/` com teste antes da tela; o `executor` faz a regra e a API, o `executor-front` as folhas. A3 mexe na API de importação assistida (contrato): `executor`, com revisão.
 

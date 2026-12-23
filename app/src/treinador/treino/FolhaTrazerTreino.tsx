@@ -3,18 +3,16 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Configuracao, ConteudoTreino, Serie, Sessao } from '../../api/tipos';
-import { RecusaDaLeitura, treinoDoArquivo } from '../../dominio/arquivoNoEditor';
+import { RecusaDaLeitura } from '../../dominio/arquivoNoEditor';
 import {
-  conferirTreino, ligarExercicio, seriesDoTexto, sessoesConferidas, treinoDoArquivoLido, treinoDoTexto, trocarSeries, usarSoAqui, type TreinoLido,
+  conferirTreino, ligarExercicio, seriesDoTexto, sessoesConferidas, treinoDaProposta, treinoDoTexto, trocarSeries, usarSoAqui, type TreinoLido,
 } from '../../dominio/conferirTreino';
 import {
   chaveDeNome, EXERCICIOS_POR_SESSAO, lerTreinoDeTexto, modoDeTrazer, procuradorDeExercicio, textoDoResumo, type ExercicioDaBibliotecaParaTexto,
 } from '../../dominio/importarTreinoDeTexto';
 import { sugerir } from '../../dominio/sugestaoDoPronto';
-import { contarConferencia, ehSegura, type ItemDaConferencia } from '../../dominio/trazerPronto';
-import { lerArquivoParaOEditor } from '../../servicos/arquivoNoEditor';
+import { comOrigem, contarConferencia, ehSegura, type ItemDaConferencia } from '../../dominio/trazerPronto';
 import { Campo } from '../../ui/Campo';
-import { formulario } from '../importacao/formularioDaImportacao';
 import { FolhaTrazerPronto } from '../importacao/trazerPronto/FolhaTrazerPronto';
 import { PassoConferir } from '../importacao/trazerPronto/PassoConferir';
 import { useDicionarioDoColar } from '../importacao/useDicionarioDoColar';
@@ -30,7 +28,8 @@ const EXEMPLO = 'TREINO A - PEITO E OMBRO\n\nSupino inclinado máquina\n2x3 a 5 
 const NADA_NO_TEXTO = 'Nenhum exercício reconhecido. Ponha o nome numa linha e as séries nas seguintes, ou tudo junto: “Supino - 3x8 a 10 - WS”.';
 
 /** "Trazer pronto" do editor de treino: a janela é a `FolhaTrazerPronto`; aqui, o treino lido e o que se corrige nele. */
-export function FolhaTrazerTreino({ conteudo, config, biblioteca, bibliotecaCarregando, bibliotecaIndisponivel, unica, comArquivo, comecarPeloTexto, aoTrazer, aoFechar }: {
+export function FolhaTrazerTreino({ conteudo, config, biblioteca, bibliotecaCarregando, bibliotecaIndisponivel, unica, comArquivo, comecarPeloTexto, chaveDaLeitura, aoTrazer, aoFechar }: {
+  chaveDaLeitura: string;
   conteudo: ConteudoTreino;
   config: Configuracao;
   biblioteca: readonly ExercicioDaBibliotecaParaTexto[];
@@ -54,7 +53,7 @@ export function FolhaTrazerTreino({ conteudo, config, biblioteca, bibliotecaCarr
     mudar((l) => ligarExercicio(l, item.uid, ex));
   };
 
-  const grupos = lido ? conferirTreino(lido, config) : [];
+  const grupos = lido ? comOrigem(conferirTreino(lido, config), { doDicionario: (termo) => dicionario.dicionario.has(chaveDeNome(termo)), comIa: lido.comIa }) : [];
   const ignorados = lido?.ignorados ?? [];
   const contagem = contarConferencia(grupos, ignorados);
   const prontas = lido ? sessoesConferidas(lido) : [];
@@ -79,11 +78,14 @@ export function FolhaTrazerTreino({ conteudo, config, biblioteca, bibliotecaCarr
         return leitura.resumo.exercicios > 0 ? treinoDoTexto(leitura, unica) : null;
       }}
       nadaNoTexto={NADA_NO_TEXTO}
-      lerArquivo={async (arquivo) => {
-        const leitura = treinoDoArquivo(await lerArquivoParaOEditor(await formulario(arquivo)));
-        if (!leitura.ok) throw new RecusaDaLeitura(leitura.mensagem);
-        return treinoDoArquivoLido(leitura.conteudo, leitura.avisos, unica, procuradorDeExercicio(biblioteca, dicionario.dicionario));
+      alvo="TREINO"
+      chaveDaLeitura={chaveDaLeitura}
+      daProposta={(proposta) => {
+        const l = treinoDaProposta(proposta, { config, biblioteca, unica, dicionario: dicionario.dicionario, achar: procuradorDeExercicio(biblioteca, dicionario.dicionario) });
+        if (!l.sessoes.some((s) => s.exercicios.length > 0)) throw new RecusaDaLeitura('Não encontramos um treino nesta leitura. Tente colar o texto do treino.');
+        return l;
       }}
+      sobrou={(l) => l.ignoradas.length > 0 || l.sessoes.some((s) => s.exercicios.some((e) => !e.exercicioId))}
       aoLer={(l) => { setLido(l); setComSeriesAbertas(l.sessoes.flatMap((s) => s.exercicios).filter((e) => e.series.length === 0).map((e) => e.uid)); }}
       contagem={contagem}
       resumo={resumo}

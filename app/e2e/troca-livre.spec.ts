@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { AlunoDetalhe, SessoesConcluidasResponse } from '../src/api/tipos';
+import type { AlunoDetalhe, ComparacaoDoTreino, SessoesConcluidasResponse } from '../src/api/tipos';
 import { TEXTO_BUSCA_SEM_CONEXAO, TEXTO_TROCA_LIVRE_DESLIGADA } from '../src/dominio/trocaLivre';
 import { fixarHoje } from './aluno';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, rotasDePlacasETrocaLivre, sessao, simularApi, TREINADOR, type PlacasETrocaFalsas } from './api-falsa';
@@ -140,7 +140,7 @@ test('com alternativas cadastradas, a busca aparece junto delas', async ({ page 
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('o treinador vê "Trocou Leg press por Hack (só hoje)" na ficha e no "Ver treino"', async ({ page, browser }) => {
+test('o treinador vê "Trocou Leg press por Hack (só hoje)" na ficha e "Trocou por Hack" no "Ver treino"', async ({ page, browser }) => {
   const api = await prepararAluno(page);
   await page.goto(EXERCICIO_LEG);
   await trocarPeloNome(page, 'hack', 'Hack, Pernas');
@@ -155,8 +155,8 @@ test('o treinador vê "Trocou Leg press por Hack (só hoje)" na ficha e no "Ver 
   await expect(treinador.getByText('Trocou Leg press por Hack (só hoje)', { exact: true })).toBeVisible();
   await treinador.getByRole('button', { name: 'Ver treino: Pernas fictício · hoje' }).click();
   const verTreino = treinador.getByRole('dialog', { name: 'Pernas fictício' });
-  await expect(verTreino.getByText('Trocou Leg press por Hack (só hoje)', { exact: true })).toBeVisible();
-  await expect(verTreino.getByText('WS 80 kg × 10 · WS 80 kg × 10', { exact: true })).toBeVisible();
+  await expect(verTreino.getByText('Trocou por Hack', { exact: true })).toBeVisible();
+  await expect(verTreino.getByText('WS 2× · 80 kg × 10', { exact: true })).toBeVisible();
   await capturar(treinador, 'depois-treinador-troca-livre-ver-treino-1366');
   expect(tApi.naoTratadas).toEqual([]);
   expect(tApi.errosDaPagina).toEqual([]);
@@ -250,6 +250,10 @@ async function abrirFichaDoTreinador(page: Page, f: PlacasETrocaFalsas) {
     sessoes: [{ id: 'c0000000-0000-4000-8000-0000000000d1', planoVersaoId: f.treino!.versaoId, sessaoUid: 'sa', sessaoNome: 'Pernas', data: '2026-10-19', concluida: true,
       resultado: 'COMPLETA', duracaoSegundos: 2400, comentario: null, nome: 'Pernas fictício', inicioEm: null, esforco: null, comNota: false, midias: 0, vistoEm: null }],
   };
+  const comparacao: ComparacaoDoTreino = {
+    plano: f.treino!.conteudo.sessoes.find((s) => s.uid === 'sa')!.exercicios.map((e) => ({ exercicioUid: e.uid, exercicioId: e.exercicioId, nome: e.nome, pedeRegistro: true })),
+    anteriores: {}, recordes: [],
+  };
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'REGISTRO_LER', 'REGISTRO_REAGIR'], retornoHabilitado: true })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
@@ -262,6 +266,7 @@ async function abrirFichaDoTreinador(page: Page, f: PlacasETrocaFalsas) {
     [`GET /alunos/${ALUNO_ID}/marcacoes-da-dieta`]: { corpo: { ativa: true, dias: [] } },
     [`GET /alunos/${ALUNO_ID}/recordes/semana`]: { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, series: [] } },
     [`GET /alunos/${ALUNO_ID}/sessoes-concluidas`]: { corpo: concluidas },
+    [`GET /alunos/${ALUNO_ID}/sessoes-concluidas/${concluidas.sessoes[0].id}/comparacao`]: { corpo: comparacao },
     [`GET /alunos/${ALUNO_ID}/notas-de-exercicio`]: { corpo: { notas: [], regraNotaNoTreino: false } },
     ...rotasDePlacasETrocaLivre(f),
   });

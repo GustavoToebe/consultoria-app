@@ -33,13 +33,15 @@ interface Props {
    * dica; o botão continua no Tab e sem `aria-disabled`. No celular vai no `accessibilityHint`.
    */
   dica?: string;
+  /** Botão que mostra e esconde uma parte da tela: aberto ou fechado para o leitor de tela (`aria-expanded`). */
+  expandido?: boolean;
 }
 
 /**
  * Ícone linear (lucide, 20 px) com alvo de toque de 44 px. O alvo é a caixa de fora, sempre 44×44 (C2 da auditoria de
  * 03/11: o `hitSlop` não vale no react-native-web); o desenho (moldura de 40 ou compacto de 32) fica centrado dentro dela.
  */
-export function IconeBotao({ Icone, rotulo, aoTocar, cor, desabilitado, motivo, compacto, moldura, dica }: Props) {
+export function IconeBotao({ Icone, rotulo, aoTocar, cor, desabilitado, motivo, compacto, moldura, dica, expandido }: Props) {
   const { cores } = useTema();
   const noCampo = useContext(DentroDoCampo);
   const web = Platform.OS === 'web';
@@ -60,6 +62,7 @@ export function IconeBotao({ Icone, rotulo, aoTocar, cor, desabilitado, motivo, 
       onFocus={comDica ? passar.focar : undefined}
       onBlur={comDica ? passar.desfocar : undefined}
       accessibilityState={{ disabled: !!desabilitado }}
+      aria-expanded={expandido}
       disabled={desabilitado}
       onPress={aoTocar}
       style={estilos.alvo}>

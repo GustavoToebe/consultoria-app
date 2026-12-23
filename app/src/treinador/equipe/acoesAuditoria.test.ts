@@ -49,7 +49,7 @@ test('importar e desfazer a importação têm rótulo no filtro da auditoria', (
 });
 
 test('o apelido da Comunidade (do aluno e da moderação) tem rótulo no filtro da auditoria', () => {
-  for (const acao of ['ALUNO_APELIDO_ALTERADO', 'COMUNIDADE_APELIDO_REMOVIDO', 'ALUNO_PERFIL_COMUNIDADE_ALTERADO', 'COMUNIDADE_CONFIGURACAO_ALTERADA', 'COMUNIDADE_DENUNCIAS_DISPENSADAS']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
+  for (const acao of ['ALUNO_APELIDO_ALTERADO', 'COMUNIDADE_APELIDO_REMOVIDO', 'ALUNO_PERFIL_COMUNIDADE_ALTERADO', 'COMUNIDADE_CONFIGURACAO_ALTERADA', 'GAMIFICACAO_CONFIGURACAO_ALTERADA', 'COMUNIDADE_DENUNCIAS_DISPENSADAS']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
 });
 
 test('ações dos pods da Comunidade têm rótulo no filtro da auditoria', () => {
@@ -118,4 +118,8 @@ test('a meta de água definida ou removida pelo treinador tem rótulo no filtro 
 
 test('ações da inadimplência (pausa automática, exceção por aluno, vencimento e desconto) têm rótulo no filtro da auditoria', () => {
   for (const acao of ['ALUNO_PAUSA_AUTOMATICA_ALTERADA', 'ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE', 'COBRANCA_VENCIMENTO_ALTERADO', 'COBRANCA_DESCONTO_DADO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
+});
+
+test('as ações sensíveis do assistente e a exclusão de plano têm rótulo no filtro da auditoria', () => {
+  for (const acao of ['AGENTE_ACAO_PROPOSTA', 'AGENTE_ACAO_CONFIRMADA', 'AGENTE_ACAO_RECONFIRMADA', 'AGENTE_ACAO_RECUSADA', 'AGENTE_ACAO_NAO_EXECUTADA', 'PLANO_EXCLUIDO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
 });

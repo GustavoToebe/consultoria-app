@@ -105,6 +105,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho==='/treinador/interessados'||caminho.startsWith('/treinador/interessados/')) return tem('INSCRICAO_LER');
   // Satisfação (NPS): a tela abre com SATISFACAO_LER; ligar, áreas e pedir avaliação pedem SATISFACAO_ALTERAR (a tela e a API conferem).
   if(caminho==='/treinador/satisfacao') return tem('SATISFACAO_LER');
+  // Automações: a caixa da equipe (avisos e respostas) pede o mesmo que a API; as regras, a tela confere.
+  if(caminho==='/treinador/automacoes') return tem('ALUNO_LER')&&tem('ALUNO_SENSIVEL_LER')&&tem('REGISTRO_LER');
   if(caminho.startsWith('/treinador/alunos')) return tem('ALUNO_LER');
   // Treinos concluídos do Início (Frente 5): a guarda do bloco Treinos e da API (`REGISTRO_LER` + `ALUNO_LER`); antes do prefixo dos planos.
   if(caminho==='/treinador/treinos-concluidos') return tem('REGISTRO_LER')&&tem('ALUNO_LER');
@@ -124,6 +126,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho.startsWith('/treinador/planejamento')) return tem('MODELO_LER');
   // A tela da marca fica no menu da conta e só o perfil Administrador (acesso total) abre.
   if(caminho==='/treinador/marca') return administrador;
+  // Domínio de e-mail próprio: a mesma regra de quem grava a marca (administrador com MARCA_ALTERAR).
+  if(caminho==='/treinador/marca/dominio-de-email') return administrador&&tem('MARCA_ALTERAR');
   // Documentos (PDF): a mesma regra de quem grava a marca (administrador com MARCA_ALTERAR); o plano sem PDF a tela confere.
   if(caminho==='/treinador/documentos') return administrador&&tem('MARCA_ALTERAR');
   // O editor dos PDFs (fora da busca: só se chega pela galeria) segue a mesma regra; caminho exato, outra subrota falha fechado.

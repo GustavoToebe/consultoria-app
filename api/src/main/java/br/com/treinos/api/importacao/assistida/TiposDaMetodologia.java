@@ -10,10 +10,13 @@ import br.com.treinos.api.treino.ConteudoTreino.Serie;
 import br.com.treinos.api.treino.ConteudoTreino.Sessao;
 
 import java.text.Normalizer;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Também completa a técnica da série (rest pause, cluster, drop-set) com o padrão da metodologia, como a planilha
@@ -47,8 +50,32 @@ final class TiposDaMetodologia {
                 .map(e -> e.deCardio() ? e : comTecnicas(e.comSeries(e.uid(), e.seriesOuVazio().stream()
                         .map(serie -> comCodigo(serie, config)).toList()), config))
                 .toList();
-        return new Sessao(s.uid(), s.nome(), s.diaSemana(), s.tipo(), s.frequenciaSemanal(), s.observacao(), s.cardio(),
-                exercicios, s.grupos());
+        return semCombinacaoDeFora(new Sessao(s.uid(), s.nome(), s.diaSemana(), s.tipo(), s.frequenciaSemanal(), s.observacao(),
+                s.cardio(), exercicios, s.grupos()), config);
+    }
+
+    /** Grupo de combinação que a consultoria não usa sai; os exercícios ficam soltos, com o nome dela na observação. */
+    private static Sessao semCombinacaoDeFora(Sessao s, ConfiguracaoConsultoria config) {
+        Map<UUID, String> fora = new LinkedHashMap<>();
+        s.gruposOuVazio().stream().filter(g -> config.combinacao(g.tecnica()) == null).forEach(g -> {
+            var padrao = ConfiguracaoConsultoria.padrao().combinacao(g.tecnica());
+            fora.put(g.uid(), padrao == null ? g.tecnica() : padrao.nome());
+        });
+        if (fora.isEmpty()) {
+            return s;
+        }
+        List<ExercicioPlano> soltos = s.exerciciosOuVazio().stream().map(e -> {
+            String nome = e.grupoUid() == null ? null : fora.get(e.grupoUid());
+            if (nome == null) {
+                return e;
+            }
+            String nota = "Conjugado no documento: " + nome + ".";
+            String observacao = e.observacao() == null || e.observacao().isBlank() ? nota : e.observacao().strip() + " " + nota;
+            return e.comObservacao(observacao.length() > 1000 ? observacao.substring(0, 1000).strip() : observacao)
+                    .comGrupoUid(null);
+        }).toList();
+        return new Sessao(s.uid(), s.nome(), s.diaSemana(), s.tipo(), s.frequenciaSemanal(), s.observacao(), s.cardio(), soltos,
+                s.gruposOuVazio().stream().filter(g -> !fora.containsKey(g.uid())).toList());
     }
 
     private static ExercicioPlano comTecnicas(ExercicioPlano e, ConfiguracaoConsultoria config) {

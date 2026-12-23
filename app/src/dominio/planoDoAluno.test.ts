@@ -1,6 +1,5 @@
 import {
   avisoDoPlanoDoAluno,
-  AVISO_DO_MODELO,
   mensagemCopiaCriada,
   mensagemPlanoCopiado,
   rotuloAbrirFicha,
@@ -28,9 +27,6 @@ describe('avisos de plano do aluno e de modelo', () => {
     expect(avisoDoPlanoDoAluno('treino')).toBe('Este treino é só deste aluno. Mudar aqui não altera o modelo do Planejamento.');
     expect(avisoDoPlanoDoAluno('dieta')).toBe('Esta dieta é só deste aluno. Mudar aqui não altera o modelo do Planejamento.');
     expect(avisoDoPlanoDoAluno('mobilidade')).toBe('Esta mobilidade é só deste aluno. Mudar aqui não altera o modelo do Planejamento.');
-  });
-  it('o aviso do modelo fala das cópias já entregues', () => {
-    expect(AVISO_DO_MODELO).toContain('não altera os alunos que já receberam uma cópia');
   });
   it('o subtítulo do modelo diz o mesmo numa linha', () => {
     expect(SUBTITULO_DO_MODELO).toBe('Modelo do Planejamento · mudar aqui não altera os alunos que já receberam uma cópia');

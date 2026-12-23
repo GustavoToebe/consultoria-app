@@ -106,7 +106,7 @@ function CartaoDaConta({ conta, carregando, esperando, aoTocar, ref }: {
  * A logo da consultoria ou a inicial do nome, como o menu faz sem logo; aqui em neutro, porque a cor do tema na entrada é a do
  * produto, não a de cada consultoria. Decorativa: o nome está no cartão. Imagem que não abre cai na inicial.
  */
-function LogoDaConsultoria({ nome, logoUrl }: { nome: string; logoUrl: string | null }) {
+export function LogoDaConsultoria({ nome, logoUrl }: { nome: string; logoUrl: string | null }) {
   const { cores } = useTema();
   const [falhou, setFalhou] = useState(false);
   return (

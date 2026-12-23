@@ -189,11 +189,6 @@ export function navegacaoDoPlayerPermitida(url: unknown, origem: string): boolea
   return /^https:\/\/www\.youtube-nocookie\.com(?:[/?#]|$)/.test(url);
 }
 
-/** "3º de 12 participantes" (empate divide a posição, como na API). */
-export function textoDaPosicao(posicao: number, participantes: number): string {
-  return `${posicao}º de ${participantes} ${participantes === 1 ? 'participante' : 'participantes'}`;
-}
-
 /**
  * Apelido da Comunidade: espelho de `ApelidoDoAlunoService.normalizar` da API (o servidor decide de novo). Vazio apaga
  * (`null`); senão 2 a 24 caracteres depois do strip (contados por code point), letras com acento, números, espaço e

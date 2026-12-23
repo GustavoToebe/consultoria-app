@@ -15,7 +15,7 @@ const VAZIO_MAXIMO = 48;
 /**
  * Início do aluno no computador (27/11, no padrão do treinador; `dominio/arranjoDoInicioLargo`): o contêiner é o da `Tela`
  * (começa ao lado do menu e preenche a área). Da área lado a lado (972) até a faixa `normal`, duas colunas: principal com
- * Hoje (com os exercícios de hoje), Dieta de hoje (as refeições), compromissos, Sua semana e Seu nível; apoio fixo com
+ * Hoje (com os exercícios de hoje), Dieta de hoje (as refeições), compromissos, Sua semana e Sua patente; apoio fixo com
  * pendências e Água. Nas faixas `larga` e `ultralarga` (27/11, auditoria dos buracos), três colunas medidas: Hoje, Dieta de
  * hoje e pendências abrem as colunas e o resto vai para onde elas terminam juntas (`e2e/alturasDeColunas`). Embaixo, o ano
  * de treinos e a vitrine em fileira. No topo, o aviso "Seu novo plano está disponível" quando a versão em uso não é a
@@ -121,7 +121,7 @@ const cartaoCom = (page: Page, dentro: Locator) => page.getByTestId('cartao').fi
 const grade = (page: Page) => page.getByLabel(/^Calendário de treinos:/);
 const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: nome, exact: true });
 const semRolagemDeLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-const ranking = (pedidos: { metodo: string; caminho: string }[]) => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/aluno/comunidade/ranking');
+const pedidosDaPatente = (pedidos: { metodo: string; caminho: string }[]) => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/aluno/gamificacao');
 const dentro = (a: Caixa, b: Caixa) => a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.width <= b.x + b.width + 1 && a.y + a.height <= b.y + b.height + 1;
 const fim = (c: Caixa) => c.y + c.height;
 const apoio = (page: Page) => page.getByRole('complementary', { name: /^Pendências/ });
@@ -131,7 +131,7 @@ async function assentar(page: Page, o: { pendencias?: boolean; retorno?: boolean
   const { pendencias = true, retorno = true, vitrine = true } = o;
   await expect(titulo(page, 'Hoje')).toBeVisible();
   if (pendencias) await expect(titulo(page, 'Suas pendências')).toBeVisible();
-  if (retorno) { await expect(page.getByText(/^Nível \d/)).toBeVisible(); await expect(grade(page)).toBeVisible(); }
+  if (retorno) { await expect(page.getByText(/^Ferro I/).first()).toBeVisible(); await expect(grade(page)).toBeVisible(); }
   if (vitrine) await expect(page.getByText('Item fictício 1')).toBeVisible();
 }
 
@@ -165,7 +165,7 @@ for (const [largura, altura] of [[1280, 720], [1536, 864]] as const) {
     await conferirCartoes(page);
     const [h, d, ap, pend, ag, sem, niv, princ, m, v] = await Promise.all([
       titulo(page, 'Hoje'), titulo(page, 'Dieta de hoje'), apoio(page), titulo(page, 'Suas pendências'), cartaoCom(page, titulo(page, 'Água de hoje')),
-      cartaoCom(page, titulo(page, 'Sua semana')), cartaoCom(page, titulo(page, 'Seu nível')), page.getByTestId('inicio-principal'),
+      cartaoCom(page, titulo(page, 'Sua semana')), cartaoCom(page, titulo(page, 'Sua patente')), page.getByTestId('inicio-principal'),
       cartaoCom(page, grade(page)), cartaoCom(page, titulo(page, 'Vitrine')),
     ].map(caixa));
     // Abaixo de 1600 de área: principal + apoio de 380, fixo ao rolar.
@@ -188,7 +188,7 @@ for (const [largura, altura] of [[1280, 720], [1536, 864]] as const) {
     expect(m.y).toBeGreaterThan(Math.max(fim(princ), fim(ap)) - 1);
     expect(Math.abs(m.x - h.x)).toBeLessThan(2);
     expect(Math.abs(v.y - m.y) < 2 || v.y > fim(m)).toBe(true);
-    expect(ranking(pedidos)).toHaveLength(1);
+    expect(pedidosDaPatente(pedidos)).toHaveLength(1);
     expect(await semRolagemDeLado(page)).toBe(true);
     expect(errosDaPagina).toEqual([]);
   });
@@ -229,7 +229,7 @@ for (const [largura, altura, colunas] of [[1920, 1080, 3], [2560, 1440, 3], [344
     const direita = Math.max(m.x + m.width, v.x + v.width);
     const ultima = await caixa(page.getByTestId('inicio-coluna-pendencias'));
     expect(Math.abs(ultima.x + ultima.width - direita)).toBeLessThan(3);
-    expect(ranking(pedidos)).toHaveLength(1);
+    expect(pedidosDaPatente(pedidos)).toHaveLength(1);
     expect(await semRolagemDeLado(page)).toBe(true);
     expect(errosDaPagina).toEqual([]);
   });
@@ -268,7 +268,7 @@ test('1920 com erro ao carregar a dieta: o aviso e o "Tentar de novo" ficam na c
 test('1920 sem o retorno: sem mapa nem nível; a vitrine na largura toda', async ({ page }) => {
   await abrir(page, { largura: 1920, retorno: false });
   await assentar(page, { retorno: false });
-  await expect(titulo(page, 'Seu nível')).toHaveCount(0);
+  await expect(titulo(page, 'Sua patente')).toHaveCount(0);
   await expect(grade(page)).toHaveCount(0);
   // A peça da última coluna depende das alturas medidas (com a Água menor, em 19/12, as Pendências ficam na coluna da esquerda): vale a borda direita mais à direita.
   const v = await caixa(cartaoCom(page, titulo(page, 'Vitrine')));
@@ -316,12 +316,12 @@ test('390: o celular não muda (uma coluna: Hoje → Dieta → Água → pendên
   await expect(page.getByRole('list', { name: 'Refeições de hoje' })).toHaveCount(0);
   const caixas = await Promise.all([
     titulo(page, 'Hoje'), page.getByRole('link', { name: /^Dieta,/ }), titulo(page, 'Água de hoje'), titulo(page, 'Suas pendências'),
-    titulo(page, 'Seus compromissos'), titulo(page, 'Sua semana'), titulo(page, 'Seu nível'), grade(page), titulo(page, 'Vitrine'),
+    titulo(page, 'Seus compromissos'), titulo(page, 'Sua semana'), titulo(page, 'Sua patente'), grade(page), titulo(page, 'Vitrine'),
   ].map(caixa));
   const ys = caixas.map((c) => c.y);
   expect(ys).toEqual([...ys].sort((x, y) => x - y));
   expect(fim(await caixa(page.getByRole('button', { name: /^Ver meu treino/ })))).toBeLessThan(844);
-  expect(ranking(pedidos)).toHaveLength(1);
+  expect(pedidosDaPatente(pedidos)).toHaveLength(1);
   expect(await semRolagemDeLado(page)).toBe(true);
   expect(errosDaPagina).toEqual([]);
 });

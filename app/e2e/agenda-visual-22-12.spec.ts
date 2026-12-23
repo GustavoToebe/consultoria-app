@@ -10,7 +10,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, type PedidoFalso, type RespostasAp
 
 /**
  * Etapa visual da Agenda (`docs/planos/agenda-visual-22-12.md`): o Dia em duas áreas, a faixa de dia inteiro da Semana com
- * "+N" e "Expandir", o Mês com quantos itens couberem e as atualizações agrupadas, a intensidade e a lista do dia no Ano, hoje
+ * "+N" e a seta que mostra todos, o Mês com quantos itens couberem e as atualizações agrupadas, a intensidade e a lista do dia no Ano, hoje
  * no círculo em todas, o horário de trabalho e a lateral. Com `CAPTURAS_PASTA`, cada passo também grava a PNG.
  * Relógio em segunda, 19/10/2026, 12:00. Só dados fictícios.
  */
@@ -136,7 +136,7 @@ for (const [largura, altura] of LARGURAS) {
       await foto(page, `${largura}-dia`);
     });
 
-    test('Semana: até 4 de dia inteiro e o "+N"; "Expandir" mostra todos', async ({ page }) => {
+    test('Semana: até 4 de dia inteiro e o "+N"; a seta mostra todos', async ({ page }) => {
       await abrir(page, '/treinador/agenda', largura, altura);
       const faixa = page.getByTestId('faixa-de-dia-inteiro');
       const mais = faixa.getByRole('button', { name: `Mais 8 de dia inteiro em ${SEGUNDA}. Ver todos` });
@@ -156,12 +156,11 @@ for (const [largura, altura] of LARGURAS) {
       await expect(doDia).toBeHidden();
       await expect(mais).toBeFocused();
 
-      const expandir = faixa.getByRole('button', { name: 'Expandir dia inteiro' });
-      await expandir.click();
+      await faixa.getByRole('button', { name: 'Mostrar todos (mais 11)' }).click();
       await expect(faixa.getByRole('button', { name: /^Abrir atualização/ })).toHaveCount(11 + 7);
       await expect(page.getByTestId('pista-dos-blocos').first()).toBeVisible();
       await foto(page, `${largura}-semana-expandida`);
-      await faixa.getByRole('button', { name: 'Recolher dia inteiro' }).click();
+      await faixa.getByRole('button', { name: 'Mostrar menos' }).click();
       await expect(mais).toBeVisible();
     });
 
@@ -251,11 +250,11 @@ test('horário de trabalho: 6h às 22h, o resto recolhido, aberto sozinho com it
   await page.getByRole('button', { name: 'Recolher 00:00 – 06:00' }).click();
   await expect(page.getByText('05:00', { exact: true })).toHaveCount(0);
 
-  // A semana com um compromisso às 04:30 mostra a madrugada inteira, sem botão para escondê-la.
+  // A semana com um compromisso às 04:30 mostra a madrugada inteira, e a faixa diz o que há nela.
   await page.getByRole('radio', { name: 'Semana', exact: true }).click();
   await page.getByRole('button', { name: 'Próxima semana' }).click();
   await expect(page.getByRole('button', { name: /Abrir compromisso de Elisa Amostra/ })).toBeInViewport();
-  await expect(page.getByRole('button', { name: /00:00 – 06:00/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Recolher 00:00 – 06:00 · 1\scompromisso$/ })).toHaveAttribute('aria-expanded', 'true');
 
   // Das 08:00 às 18:00, pelo painel; não é filtro: nenhuma etiqueta e o endereço igual.
   await page.getByRole('button', { name: 'Hoje', exact: true }).click();

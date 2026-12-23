@@ -34,6 +34,12 @@ public interface InscricaoRetornoRepository extends JpaRepository<InscricaoRetor
             + "order by r.data, r.criadoEm, r.id")
     List<InscricaoRetorno> pendentes(Collection<SituacaoInscricao> abertas, UUID responsavelId, Pageable limite);
 
+    /** Os mesmos {@link #pendentes}, com a data de {@code de} a {@code ate} (as duas pontas incluídas). */
+    @Query("select r from InscricaoRetorno r, Inscricao i where i.id = r.inscricaoId and r.concluidoEm is null "
+            + "and i.situacao in :abertas and (:responsavelId is null or r.responsavelId = :responsavelId) "
+            + "and r.data >= :de and r.data <= :ate order by r.data, r.criadoEm, r.id")
+    List<InscricaoRetorno> pendentesNoPeriodo(Collection<SituacaoInscricao> abertas, UUID responsavelId, LocalDate de, LocalDate ate);
+
     @Query("select count(r) from InscricaoRetorno r, Inscricao i where i.id = r.inscricaoId and r.concluidoEm is null "
             + "and i.situacao in :abertas and (:responsavelId is null or r.responsavelId = :responsavelId) "
             + "and r.data >= :de and r.data <= :ate")

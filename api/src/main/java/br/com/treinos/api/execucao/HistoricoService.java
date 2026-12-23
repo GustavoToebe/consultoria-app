@@ -144,16 +144,25 @@ public class HistoricoService {
         return reps != null && (atual.repeticoes() == null || reps > atual.repeticoes());
     }
 
+    /** Sem corte de data (o Postgres não aceita {@code LocalDate.MAX}). */
+    private static final LocalDate SEM_CORTE = LocalDate.of(9999, 12, 31);
+
     /** Última carga de trabalho de cada exercício: maior carga do dia mais recente; no empate, mais repetições. Sem histórico, o exercício fica de fora. */
     @Transactional(readOnly = true)
     public Map<UUID, UltimaCarga> ultimasCargas(UUID alunoId, Collection<UUID> exercicioIds) {
+        return ultimasCargas(alunoId, exercicioIds, SEM_CORTE);
+    }
+
+    /** Como {@link #ultimasCargas(UUID, Collection)}, só com o que veio antes de {@code antes}: o "antes" de um treino já feito. */
+    @Transactional(readOnly = true)
+    public Map<UUID, UltimaCarga> ultimasCargas(UUID alunoId, Collection<UUID> exercicioIds, LocalDate antes) {
         Map<UUID, UltimaCarga> mapa = new HashMap<>();
         if (exercicioIds.isEmpty()) {
             return mapa;
         }
         // Primeiro a data mais recente de cada exercício, depois só as séries dessas datas (não o histórico inteiro).
         Map<UUID, LocalDate> ultimaData = new HashMap<>();
-        execucoes.ultimaDataDeTrabalho(alunoId, exercicioIds).forEach(u -> ultimaData.put(u.exercicioId(), u.data()));
+        execucoes.ultimaDataDeTrabalho(alunoId, exercicioIds, antes).forEach(u -> ultimaData.put(u.exercicioId(), u.data()));
         if (ultimaData.isEmpty()) {
             return mapa;
         }
@@ -174,12 +183,17 @@ public class HistoricoService {
     /** Como {@link #ultimasCargas}, para exercício livre: a chave do mapa é o {@code exercicioUid} do plano. */
     @Transactional(readOnly = true)
     public Map<UUID, UltimaCarga> ultimasCargasPorUid(UUID alunoId, Collection<UUID> exercicioUids) {
+        return ultimasCargasPorUid(alunoId, exercicioUids, SEM_CORTE);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, UltimaCarga> ultimasCargasPorUid(UUID alunoId, Collection<UUID> exercicioUids, LocalDate antes) {
         Map<UUID, UltimaCarga> mapa = new HashMap<>();
         if (exercicioUids.isEmpty()) {
             return mapa;
         }
         Map<UUID, LocalDate> ultimaData = new HashMap<>();
-        execucoes.ultimaDataDeTrabalhoPorUid(alunoId, exercicioUids).forEach(u -> ultimaData.put(u.exercicioId(), u.data()));
+        execucoes.ultimaDataDeTrabalhoPorUid(alunoId, exercicioUids, antes).forEach(u -> ultimaData.put(u.exercicioId(), u.data()));
         if (ultimaData.isEmpty()) {
             return mapa;
         }

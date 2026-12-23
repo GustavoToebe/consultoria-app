@@ -269,6 +269,11 @@ public record ConteudoTreino(
                     series, cadencia, isometriaSegundos, grupoUid, equipamento, novas);
         }
 
+        public ExercicioPlano comObservacao(String novo) {
+            return new ExercicioPlano(uid, exercicioId, nome, modalidade, videoUrl, novo, progressao, unidade,
+                    series, cadencia, isometriaSegundos, grupoUid, equipamento, alternativas);
+        }
+
         public ExercicioPlano comNome(String novo) {
             return new ExercicioPlano(uid, exercicioId, novo, modalidade, videoUrl, observacao, progressao, unidade,
                     series, cadencia, isometriaSegundos, grupoUid, equipamento, alternativas);

@@ -5,15 +5,13 @@ import type { Compromisso } from '../src/api/agendaTipos';
 import type { PainelTreinador, RecordesDaSemana } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type AparelhoFalso, type Resposta, type RespostasApi } from './api-falsa';
-import { escolherNoMenuDaConta } from './menuDaConta';
 import { PAINEL_COM_DADOS } from './financeiro-falso';
 import { esperarValorInteiro } from './valor-inteiro';
 
 /**
  * Painel novo do Início do treinador (passos 8 e 9, D7 a D9): blocos por permissão, "não carregou" no lugar de zero,
- * financeiro desligado, as três Folhas com "Mostrando N de M", o Editar que persiste, os Primeiros passos (andamento,
- * feitos recolhidos, Já conferi, Agora não, Desfazer, dispensar com confirmação, concluído), o Início sem alunos e o
- * passo novo do passeio. Só dados fictícios; relógio em 19/10/2026.
+ * financeiro desligado, as três Folhas com "Mostrando N de M", o Editar que persiste, o Início sem alunos e o
+ * passo dos Primeiros passos no passeio (o bloco em si: `primeiros-passos.spec.ts`). Só dados fictícios; relógio em 19/10/2026.
  */
 
 const id = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -686,83 +684,6 @@ for (const [largura, tema, texto] of CAPTURAS_DA_EDICAO) {
 const SEM_PASSOS: AparelhoFalso = { primeirosPassos: null };
 const PAINEL_COM_ACESSO: PainelTreinador = { ...PAINEL, alunosAtivos: 2, alunosSemAcesso: 0, alunosInativos: 0 };
 
-for (const largura of [390, 1280]) {
-  test(`primeiros passos: andamento, feitos recolhidos, Já conferi, Agora não, Desfazer e concluído (${largura}px)`, async ({ page }) => {
-    await page.setViewportSize({ width: largura, height: 900 });
-    const { errosDaPagina } = await abrir(page, { aparelho: SEM_PASSOS, painel: PAINEL_COM_ACESSO });
-    const bloco = page.getByRole('heading', { name: 'Primeiros passos', level: 2 });
-    await expect(bloco).toBeVisible();
-    await expect(page.getByLabel('Primeiros passos: 2 de 5 feitos ou deixados para depois')).toBeVisible();
-    // Aberto, os Primeiros passos tomam o lugar do Próximo passo.
-    await expect(page.getByText('Próximo passo', { exact: true })).toHaveCount(0);
-    const feitos = page.getByRole('button', { name: '2 feitos. Mostrar' });
-    await expect(feitos).toBeVisible();
-    await feitos.click();
-    await expect(page.getByRole('heading', { name: 'Cadastrar o primeiro aluno', level: 3 })).toBeVisible();
-    await page.getByRole('button', { name: '2 feitos. Esconder' }).click();
-
-    await page.getByRole('button', { name: 'Já conferi: Conferir a metodologia' }).click();
-    await expect(page.getByLabel('Primeiros passos: 3 de 5 feitos ou deixados para depois')).toBeVisible();
-    await page.reload();
-    await expect(page.getByLabel('Primeiros passos: 3 de 5 feitos ou deixados para depois')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Já conferi: Conferir os modelos de treino' }).click();
-    await page.getByRole('button', { name: 'Agora não: Ligar o link de inscrição' }).click();
-    // Tudo resolvido: a linha "Concluídos".
-    await expect(page.getByText('5 de 5 · também na Ajuda')).toBeVisible();
-    await expect(page.getByText('Concluídos', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Ver os primeiros passos' }).click();
-    await page.getByRole('button', { name: 'Desfazer: Ligar o link de inscrição' }).click();
-    await expect(page.getByLabel('Primeiros passos: 4 de 5 feitos ou deixados para depois')).toBeVisible();
-    await page.getByRole('button', { name: 'Agora não: Ligar o link de inscrição' }).click();
-
-    // O X tira do Início sem confirmação e o Próximo passo volta.
-    await page.getByRole('button', { name: 'Tirar os primeiros passos do Início' }).click();
-    await expect(page.getByText('5 de 5 · também na Ajuda')).toHaveCount(0);
-    await expect(page.getByText('Próximo passo', { exact: true })).toBeVisible();
-    expect(errosDaPagina).toEqual([]);
-  });
-}
-
-test('primeiros passos: "Abrir Metodologias" abre o Planejamento já no chip Metodologias', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  const { errosDaPagina } = await abrir(page, {
-    aparelho: SEM_PASSOS, painel: PAINEL_COM_ACESSO, permissoes: [...TODAS, 'MODELO_LER'],
-    extra: { 'GET /receitas': { corpo: [] }, 'GET /receitas/pastas': { corpo: [] } },
-  });
-  await page.getByRole('button', { name: /^Abrir Metodologias/ }).click();
-  await expect(page).toHaveURL(/\/treinador\/planejamento\?aba=treino&tipo=metodologia$/);
-  await expect(page.getByRole('heading', { name: 'Metodologias', exact: true })).toBeVisible();
-  // O chip do tipo também fica marcado (não só o título do cartão). A `Escolha` sai como `radio` com `aria-checked` na web (WCAG 4.1.2).
-  const chips = page.getByLabel('Modelos de treino', { exact: true });
-  await expect(chips.getByRole('radio', { name: 'Metodologias', exact: true })).toHaveAttribute('aria-checked', 'true');
-  await expect(chips.getByRole('radio', { name: 'Semanas de treino', exact: true })).toHaveAttribute('aria-checked', 'false');
-  expect(errosDaPagina).toEqual([]);
-});
-
-test('dispensar pede confirmação, e a Ajuda traz os primeiros passos de volta', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await abrir(page, { aparelho: SEM_PASSOS, painel: PAINEL_COM_ACESSO });
-  await expect(page.getByRole('heading', { name: 'Primeiros passos', level: 2 })).toBeVisible();
-  await page.getByRole('button', { name: 'Dispensar os primeiros passos' }).click();
-  await expect(page.getByText('Dispensar os primeiros passos?')).toBeVisible();
-  await page.getByRole('button', { name: 'Continuar com eles' }).click();
-  await expect(page.getByRole('heading', { name: 'Primeiros passos', level: 2 })).toBeVisible();
-
-  await page.getByRole('button', { name: 'Dispensar os primeiros passos' }).click();
-  await page.getByRole('button', { name: 'Dispensar', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Primeiros passos', level: 2 })).toHaveCount(0);
-  await expect(page.getByText('Primeiros passos dispensados. Eles continuam na Ajuda.')).toBeVisible();
-  await expect(page.getByText('Próximo passo', { exact: true })).toBeVisible();
-
-  // Pelo menu (sem recarregar): o Início continua montado e tem de ver a escolha feita na Ajuda.
-  await escolherNoMenuDaConta(page, 'Ajuda');
-  await page.getByRole('button', { name: 'Mostrar no Início de novo' }).click();
-  await expect(page.getByText('Os primeiros passos voltaram ao Início.')).toBeVisible();
-  await page.getByRole('link', { name: 'Início' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Primeiros passos', level: 2 })).toBeVisible();
-});
-
 test('Início sem alunos: só a frase, sem contadores, com os Primeiros passos e o Editar desligado com o motivo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const vazio: PainelTreinador = { ...PAINEL, alunosAtivos: 0, alunosInativos: 0, alunosSemAcesso: 0, alunosSemRegistro: [], alunosSemRegistroTotal: 0, pastasARenovar: 0, pastasParaRenovar: [] };
@@ -770,7 +691,8 @@ test('Início sem alunos: só a frase, sem contadores, com os Primeiros passos e
   await expect(page.getByText('Os números da consultoria (atualizações, treinos, pastas e o resto) aparecem aqui quando houver alunos.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Atualizações', level: 2 })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Primeiros passos', level: 2 })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Abrir Alunos' })).toBeDisabled();
+  // O membro começa por trazer os alunos; mandar o acesso espera o primeiro (os passos: `primeiros-passos.spec.ts`).
+  await expect(page.getByRole('button', { name: 'Cadastrar o primeiro' })).toBeVisible();
   await expect(page.getByText('Cadastre um aluno primeiro.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Editar os blocos do Início' })).toBeDisabled();
   await expect(page.getByText('O painel aparece quando houver alunos.')).toBeVisible();

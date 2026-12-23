@@ -123,8 +123,11 @@ for (const largura of [390, 1280]) {
         await pasta.getByRole('button', { name: 'Registros e cargas, recolhido' }).click();
         await expect(pasta.getByText('Registros e cargas', { exact: true })).toBeVisible();
         const botao = filtros(pasta);
-        await botao.scrollIntoViewIfNeeded();
         await expect(botao).toHaveAccessibleName('Filtros, nenhum ligado');
+        await expect(pasta.getByText('Treino I', { exact: true })).toBeVisible(); // os planos, acima do botão, já chegaram
+        // Botão encostado no fim da folha: o filtro encurta o que vem abaixo dele, e uma rolagem maior que essa (o botão
+        // centrado de `scrollIntoViewIfNeeded`, conforme o que já tinha carregado) não existiria mais na volta do "Aplicar".
+        await botao.evaluate((no) => no.scrollIntoView({ block: 'end' }));
         const antes = await rolagemDaFolha(botao);
         expect(antes).toBeGreaterThan(0);
         const voltouIgual = async () => {

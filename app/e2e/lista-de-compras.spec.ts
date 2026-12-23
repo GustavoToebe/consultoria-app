@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Receita, VersaoDetalhe } from '../src/api/tipos';
-import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import type { ConteudoDieta, ItemDieta, PainelAluno, PlanoDetalhe, Receita, VersaoDetalhe } from '../src/api/tipos';
+import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { tocarNaBarra } from './barra-do-editor-apoio';
 
@@ -347,6 +347,31 @@ for (const largura of [390, 1280]) {
     await baixarDietaDetalhada(page);
   });
 }
+
+test('pdf da dieta: sem escolha neste aparelho, abre na forma padrão da consultoria; a escolha da pessoa vale depois', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const marca = { ...MARCA, opcoesPdf: { dieta: { formaPadrao: 'DETALHADO' as const } } };
+  const base = await sessaoDeAluno(page);
+  // A marca vem no /eu e em cada painel baixado, que atualiza a sessão: os dois precisam trazer as opções.
+  const painel = (base['GET /aluno/painel'] as { corpo: PainelAluno }).corpo;
+  const { naoTratadas, errosDaPagina } = await simularApi(page, {
+    ...base,
+    ...(await sessao(page, ALUNO, { marca })),
+    'GET /aluno/painel': { corpo: { ...painel, marca } },
+    'GET /aluno/dieta': { corpo: { dieta: DIETA } },
+    'GET /aluno/pesos': { corpo: [] },
+  });
+  await page.goto('/aluno/dieta');
+  await page.getByRole('button', { name: 'Baixar PDF da dieta' }).click();
+  const folha = page.getByRole('dialog', { name: 'PDF da dieta' });
+  await expect(folha.getByRole('radio', { name: 'Detalhado' })).toHaveAttribute('aria-checked', 'true');
+  await folha.getByRole('radio', { name: 'Simples' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Baixar PDF da dieta' }).click();
+  await expect(folha.getByRole('radio', { name: 'Simples' })).toHaveAttribute('aria-checked', 'true');
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
 
 const PLANO_ID = 'p0000000-0000-4000-8000-000000000001';
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';

@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao, VariacaoDaDieta } from '../src/api/tipos';
 import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * "Configuração do plano" em blocos e as variações num lugar só (22/12): as larguras do guarda (1280 a 3440 e celular), os campos
@@ -62,6 +63,8 @@ async function abrir(page: Page, rascunho: ConteudoDieta, { largura = 1280, tema
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByRole('heading', { name: /^Total do dia/ }).first()).toBeVisible();
+  // As medidas da tela larga chegam depois do primeiro desenho e sobem os cartões (~60 px em 3440): o clique dado antes cai no vazio.
+  await esperarAssentar(page, 'css:[data-testid="cartao"]');
   return api;
 }
 

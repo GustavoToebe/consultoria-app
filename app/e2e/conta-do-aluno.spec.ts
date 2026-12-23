@@ -17,7 +17,7 @@ const LINK = 'https://exemplo.test/inscricao/codigo-ficticio#indicacao=00000000-
 // Títulos dos cartões na ordem de leitura (04/12); o Perfil não tem título (a foto e o nome são o topo dele) e a zona de
 // perigo ("Excluir minha conta") também não.
 const ORDEM = ['Meu plano', 'Convidar um amigo', 'App', 'Privacidade', 'Conta'];
-const conquista = (tipo: string, titulo: string) => ({ id: `c-${tipo}`, tipo, titulo, descricao: `Conquista fictícia: ${titulo}.`, icone: 'award', conquistadaEm: '2026-11-01T12:00:00-03:00' });
+const conquista = (tipo: string, titulo: string) => ({ id: `c-${tipo}`, tipo, titulo, descricao: `Conquista fictícia: ${titulo}.`, familia: 'PRESENCA' as const, grau: 1, raridade: 'COMUM' as const, conquistadaEm: '2026-11-01T12:00:00-03:00' });
 const PERFIL: PreferenciasDoPerfil = {
   perfilReservado: false, reservadoEfetivo: false, destaques: ['PRIMEIRO_TREINO', 'DEZ_TREINOS'], cor: 'ROXO', moldura: 'DUPLA', exibicaoDoNome: 'NOME_E_APELIDO',
   opcoesDeDestaque: [conquista('PRIMEIRO_TREINO', 'Primeiro treino'), conquista('DEZ_TREINOS', 'Dez treinos'), conquista('SEMANA_COMPLETA', 'Semana completa')],

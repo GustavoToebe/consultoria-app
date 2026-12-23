@@ -6,6 +6,7 @@ import { fixarHoje } from './aluno';
 import { barraDeSelecao } from './barra-de-selecao';
 import { modalDaCobranca } from './modal-da-cobranca';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * Lançamentos (máscara do valor, Entrada/Saída em texto), filtros combinados das cobranças, a lista com ID, emissão e
@@ -35,7 +36,22 @@ async function abrir(page: Page, estado: EstadoFinanceiro, aba = 'cobrancas') {
   const api = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   // filtro padrão das cobranças (19/11): `filtro=nenhum` abre a lista sem o padrão (Ativas, mês de vencimento atual); o padrão tem o spec próprio.
   await page.goto(`/treinador/financeiro?aba=${aba}${aba === 'cobrancas' ? '&filtro=nenhum' : ''}`);
+  if (aba === 'cobrancas') await cobrancasAssentadas(page);
   return api;
+}
+
+/**
+ * Os Totais desenham uma coluna antes de medir a largura: o cartão alto encolhe depois e tudo abaixo dele sobe. Um toque dado
+ * nesse meio se perde (aperta num lugar e solta em outro): só segue com a tela assentada.
+ */
+async function cobrancasAssentadas(page: Page) {
+  const [total, pago] = [page.getByLabel(/^Total: R\$/), page.getByLabel(/^Pago: R\$/)];
+  await expect.poll(async () => {
+    const [a, b] = [await total.boundingBox(), await pago.boundingBox()];
+    // No celular a grade é de uma coluna mesmo.
+    return !!a && !!b && (page.viewportSize()!.width < 760 || b.x > a.x);
+  }).toBe(true);
+  await esperarAssentar(page, 'css:[aria-label^="Total: "], [role="checkbox"]');
 }
 
 async function semRolagemHorizontal(page: Page) {

@@ -1,5 +1,6 @@
 import { HistoricoAtualizacoes } from '../../aluno/atualizacao/HistoricoAtualizacoes';
 import { nomeDaSerieNoHistorico } from '../../aluno/serieDoAluno';
+import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { caminhoDaSessao } from '../../aluno/useSessaoDoDia';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FileDown } from 'lucide-react-native';
@@ -95,6 +96,7 @@ export default function HistoricoAluno() {
   const unidadeDeCarga = useUnidadeDeCarga();
   const [visao, setVisao] = useState<VisaoRegistros>('divisao');
   const [gerando, setGerando] = useState(false);
+  const contato = useContatoDoPdf();
   // `null` = o padrão: a pasta em uso, se tem período; senão os últimos 30 dias.
   const [escolhido, setEscolhido] = useState<PeriodoDoHistorico | null>(null);
   const hoje = hojeEmBrasilia(); // D4: o dia de Brasília, não o do fuso do aparelho
@@ -146,6 +148,7 @@ export default function HistoricoAluno() {
             divisoes,
             rodapePdf: null,
             emitidoEm: new Date(),
+            contato,
             unidade: unidadeDeCarga,
           }),
         ),

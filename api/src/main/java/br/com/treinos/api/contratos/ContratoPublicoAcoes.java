@@ -71,7 +71,7 @@ public class ContratoPublicoAcoes {
     @Transactional(readOnly = true)
     public ContratoPublicoConsulta consultar(String hash) {
         ContratoAluno c = vigente(contratos.findByLinkHash(hash));
-        return new ContratoPublicoConsulta(marcas.marca(TenantContext.get()), c.getTitulo());
+        return new ContratoPublicoConsulta(marcas.marcaSemLogin(TenantContext.get()), c.getTitulo());
     }
 
     /** O contrato inteiro, só com o CPF conferido: texto no modelo, {@code temArquivo} e {@code paginasPdf} no PDF. */

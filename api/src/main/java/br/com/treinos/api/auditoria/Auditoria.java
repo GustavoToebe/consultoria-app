@@ -138,7 +138,8 @@ public class Auditoria {
      * {@code usuarioPerfil}: nome do perfil de acesso atual do autor (membro desativado mantém o perfil; a equipe não apaga
      * usuários); nulo para o Sistema, autor sem perfil (aluno) ou não encontrado nesta consultoria.
      */
-    public record Evento(UUID id,UUID usuarioId,String nomeUsuario,String usuarioPerfil,String acao,String entidade,UUID entidadeId,String resumo,Instant criadoEm,String objetoNome,String origem,List<String> camposAlterados) { }
+    /** {@code aPedidoDe}: quando foi o assistente, a pessoa que pediu; {@code nomeUsuario} é então o nome dele. */
+    public record Evento(UUID id,UUID usuarioId,String nomeUsuario,String usuarioPerfil,String acao,String entidade,UUID entidadeId,String resumo,Instant criadoEm,String objetoNome,String origem,List<String> camposAlterados,String aPedidoDe) { }
     public record Pagina(List<Evento> itens,long total,int pagina) { }
     public record Pessoa(UUID id,String nome) { }
     @Transactional(readOnly=true)
@@ -210,8 +211,11 @@ public class Auditoria {
             Autor autor=suporte!=null?new Autor("Suporte — "+suporte.operadorNome()+" ("+suporte.operadorEmail()+")",null)
                     :a.getUsuarioId()==null?Autor.SISTEMA:autores.computeIfAbsent(a.getUsuarioId(),this::autor);
             String resumo=suporte!=null && SUPORTE_INICIADO.equals(a.getAcao())?a.getResumo()+" Motivo: "+suporte.motivo():a.getResumo();
-            itens.add(new Evento(a.getId(),a.getUsuarioId(),autor.nome(),autor.perfil(),a.getAcao(),a.getEntidade(),a.getEntidadeId(),
-                    resumo,a.getCriadoEm(),nomes.get(i),OrigemDoAcesso.de(a.getUserAgent()),campos(a.getCamposAlterados())));
+            String agente=a.getAgenteNome();
+            itens.add(new Evento(a.getId(),a.getUsuarioId(),agente==null?autor.nome():agente,agente==null?autor.perfil():null,a.getAcao(),
+                    a.getEntidade(),a.getEntidadeId(),resumo,a.getCriadoEm(),nomes.get(i),
+                    agente==null?OrigemDoAcesso.de(a.getUserAgent()):agente+", a pedido de "+autor.nome(),campos(a.getCamposAlterados()),
+                    agente==null?null:autor.nome()));
         }
         return new Pagina(itens,lista.getTotalElements(),Math.max(0,pagina));
     }

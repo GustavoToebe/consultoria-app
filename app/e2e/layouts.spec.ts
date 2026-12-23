@@ -124,6 +124,16 @@ for (const largura of [390, 1280]) {
       expect(api.errosDaPagina).toEqual([]);
     });
 
+    test('"Respostas prontas" em Interessados abre os Layouts já filtrados em Interessado', async ({ page }) => {
+      const api = await abrirLayouts(page, largura);
+      await page.goto('/treinador/interessados');
+      await page.getByRole('button', { name: 'Respostas prontas' }).click();
+      await expect(page).toHaveURL(/\/treinador\/layouts\?tipo=INTERESSADO$/);
+      await expect(page.getByRole('button', { name: /Remover filtro Tipo: Interessado/ })).toBeVisible();
+      await expect.poll(() => api.pedidos.filter((p) => p.caminho === '/layouts').at(-1)?.busca.get('tipoLayout')).toBe('INTERESSADO');
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
     test('modo WhatsApp Oficial: escolhe template aprovado da Meta e mapeia Variável 1 e Variável 2', async ({ page }) => {
       const api = await abrirLayouts(page, largura);
       await page.getByRole('button', { name: 'Novo layout', exact: true }).click();

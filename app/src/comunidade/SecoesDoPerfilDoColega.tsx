@@ -1,4 +1,3 @@
-import { Award, CalendarCheck, CircleCheck, Crown, Dumbbell, Flame, Medal, Shield, Trophy, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,20 +7,13 @@ import { gradeDaAtividade } from '../dominio/perfilDoColega';
 import { textoDaCarga } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, RAIO } from '../tema/tokens';
+import { Emblema } from '../ui/Emblema';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 
-// Blocos do perfil do colega abaixo da capa. A cor do colega (`tom`) só pinta ícone, borda e o quadradinho do dia treinado
+// Blocos do perfil do colega abaixo da capa. A cor do colega (`tom`) só pinta borda e o quadradinho do dia treinado
 // (marcador ≥ 3:1, `ui/contrasteDasPecas.test.ts`); todo texto fica em `texto`/`textoSuave`, porque o laranja do claro não
-// passa 4,5:1 como texto.
-
-/** Ícone da conquista pelo nome que a API manda (`trophy-first`, `flame-10`…): o começo diz a forma; desconhecido, a medalha. */
-const ICONES: [string, LucideIcon][] = [
-  ['trophy', Trophy], ['flame', Flame], ['fire', Flame], ['medal', Medal], ['shield', Shield], ['crown', Crown],
-  ['calendar', CalendarCheck], ['weight', Dumbbell], ['dumbbell', Dumbbell], ['check', CircleCheck],
-];
-export const iconeDaConquista = (icone: string | null | undefined): LucideIcon =>
-  ICONES.find(([prefixo]) => (icone ?? '').startsWith(prefixo))?.[1] ?? Award;
+// passa 4,5:1 como texto. Os emblemas têm a cor da raridade (`ui/Emblema`), a mesma para todos.
 
 function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -39,15 +31,12 @@ export function Destaques({ destaques, tom }: { destaques: readonly DestaqueDoCo
   return (
     <Secao titulo="Destaques">
       <View style={estilos.grade}>
-        {destaques.map((d) => {
-          const Icone = iconeDaConquista(d.icone);
-          return (
-            <View key={d.tipo} style={[estilos.destaque, { backgroundColor: cores.superficie2, borderColor: tom }]}>
-              <Icone size={28} color={tom} strokeWidth={2} aria-hidden />
-              <Texto variante="bloco" style={estilos.centro}>{d.titulo}</Texto>
-            </View>
-          );
-        })}
+        {destaques.map((d) => (
+          <View key={d.tipo} style={[estilos.destaque, { backgroundColor: cores.superficie2, borderColor: tom }]}>
+            <Emblema face={d} tamanho={64} />
+            <Texto variante="bloco" style={estilos.centro}>{d.titulo}</Texto>
+          </View>
+        ))}
       </View>
     </Secao>
   );
@@ -93,16 +82,13 @@ export function AtividadeRecente({ dias, conquistas, hoje, tom }: {
       <Texto variante="rotulo" style={estilos.subtitulo}>Últimas conquistas</Texto>
       {conquistas.length ? (
         <View style={estilos.linhas}>
-          {conquistas.map((c, i) => {
-            const Icone = iconeDaConquista(c.icone);
-            return (
-              <View key={`${c.tipo}:${c.data}`} style={[estilos.linhaDaLista, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
-                <Icone size={20} color={tom} strokeWidth={2} aria-hidden />
-                <Texto style={estilos.encolher}>{c.titulo}</Texto>
-                <Texto variante="suave" numerico>{dataParaTela(c.data)}</Texto>
-              </View>
-            );
-          })}
+          {conquistas.map((c, i) => (
+            <View key={`${c.tipo}:${c.data}`} style={[estilos.linhaDaLista, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
+              <Emblema face={c} tamanho={32} />
+              <Texto style={estilos.encolher}>{c.titulo}</Texto>
+              <Texto variante="suave" numerico>{dataParaTela(c.data)}</Texto>
+            </View>
+          ))}
         </View>
       ) : <Texto variante="suave">Nenhuma conquista nos últimos dias.</Texto>}
     </Secao>
@@ -110,22 +96,19 @@ export function AtividadeRecente({ dias, conquistas, hoje, tom }: {
 }
 
 /** Todas as conquistas (insígnias), chaveadas por `tipo`: o colega recebe sem id e sem data, e a tela nunca mostra a hora. */
-export function Insignias({ conquistas, tom }: { conquistas: readonly ConquistaDoColega[]; tom: string }) {
+export function Insignias({ conquistas }: { conquistas: readonly ConquistaDoColega[] }) {
   const { cores } = useTema();
   return (
     <Secao titulo="Insígnias">
       {conquistas.length ? (
         <View style={estilos.grade}>
-          {conquistas.map((c) => {
-            const Icone = iconeDaConquista(c.icone);
-            return (
-              <View key={c.tipo} style={[estilos.insignia, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
-                <Icone size={24} color={tom} strokeWidth={2} aria-hidden />
-                <Texto variante="bloco" style={estilos.centro}>{c.titulo}</Texto>
-                <Texto variante="suave" style={estilos.centro}>{c.descricao}</Texto>
-              </View>
-            );
-          })}
+          {conquistas.map((c) => (
+            <View key={c.tipo} style={[estilos.insignia, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
+              <Emblema face={c} tamanho={56} />
+              <Texto variante="bloco" style={estilos.centro}>{c.titulo}</Texto>
+              <Texto variante="suave" style={estilos.centro}>{c.descricao}</Texto>
+            </View>
+          ))}
         </View>
       ) : <Texto variante="suave">Nenhuma conquista por enquanto.</Texto>}
     </Secao>

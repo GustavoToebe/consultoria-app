@@ -19,6 +19,7 @@ import { useFotoNoCartao } from '../../../../aluno/cartao/useFotoNoCartao';
 import { FolhaAjustarFoto } from '../../../../aluno/atualizacao/fotos/FolhaAjustarFoto';
 import { MENSAGEM_SEM_CAMERA, type OrigemDaFoto } from '../../../../aluno/atualizacao/fotos/prepararFoto';
 import { EmojiDaComemoracao } from '../../../../aluno/comemoracao/EmojiDaComemoracao';
+import { Celebracao } from '../../../../aluno/conquistas/Celebracao';
 import { TelaDoAluno } from '../../../../aluno/TelaDoAluno';
 import { guardarAnexosDoTreino } from '../../../../comunidade/anexosDoTreino';
 import { enviarImagemAoMural } from '../../../../comunidade/fotosDoMural';
@@ -306,6 +307,8 @@ export default function TreinoConcluido() {
       </View>
     </Cartao>
   );
+  // Só depois de a fila esvaziar (treino feito sem internet aparece quando sincronizar): o servidor calcula no envio.
+  const conquistas = <Celebracao chave={aluno.online && aluno.pendentes === 0 && sessaoId ? `novidades:${sessaoId}` : null} />;
   const blocoDosRecordes = textoDosRecordes ? (
     <Cartao>
       <View style={estilos.linhaDoRecorde}>
@@ -415,6 +418,7 @@ export default function TreinoConcluido() {
           <>
             <View style={estilos.colunaPrincipal}>
               {comemoracao}
+              {conquistas}
               {blocoDosRecordes}
             </View>
             <View style={estilos.colunaDoCartao}>{compartilhar}</View>
@@ -422,6 +426,7 @@ export default function TreinoConcluido() {
         ) : (
           <>
             {comemoracao}
+            {conquistas}
             {blocoDosRecordes}
             {compartilhar}
           </>

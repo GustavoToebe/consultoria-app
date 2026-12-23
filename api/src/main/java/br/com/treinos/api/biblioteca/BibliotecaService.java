@@ -674,6 +674,7 @@ public class BibliotecaService {
                 c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
                 c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), fatores.grupo()),
                 Exercicio.Origem.CATALOGO);
+        a.definirTracos(c.getTracos());
         a.definirMedidasCaseiras(ajuste == null ? c.getMedidasCaseiras() : ajuste.getMedidasCaseiras());
         return a;
     }

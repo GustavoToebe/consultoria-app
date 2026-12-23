@@ -2,9 +2,11 @@ package br.com.treinos.api.agente;
 
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
+import br.com.treinos.api.agente.ferramentas.Dados;
 import br.com.treinos.api.agente.ferramentas.ErroDaFerramenta;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.dieta.ConteudoDieta;
+import br.com.treinos.api.dieta.PlanoDietaRepository;
 import br.com.treinos.api.dieta.PlanoDietaService;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.planos.PlanoServiceBase;
@@ -12,6 +14,7 @@ import br.com.treinos.api.planos.ResultadoValidacao;
 import br.com.treinos.api.planos.dto.PlanoDtos.PlanoDetalhe;
 import br.com.treinos.api.planos.dto.PlanoDtos.SalvarRascunhoRequest;
 import br.com.treinos.api.treino.ConteudoTreino;
+import br.com.treinos.api.treino.PlanoTreinoRepository;
 import br.com.treinos.api.treino.PlanoTreinoService;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.stereotype.Component;
@@ -28,7 +31,7 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 /**
- * Único caminho pelo qual o assistente grava em plano: sempre o RASCUNHO, pelo mesmo serviço da rota do treinador (que dá o lock
+ * Único caminho pelo qual o assistente altera o conteúdo de um plano: sempre o RASCUNHO, pelo mesmo serviço da rota do treinador (que dá o lock
  * otimista, a pasta e a preservação dos ergogênicos). Nunca publica nem toca versão publicada. Cada edição guarda, na primeira vez
  * por mensagem e plano, o rascunho de antes (Desfazer) e registra um evento de auditoria só com os NOMES dos campos mudados.
  */
@@ -39,16 +42,25 @@ public class RascunhosDoAgente {
     public record Resultado(long versao, List<String> erros, List<String> avisos) {
     }
 
+    /** O cartão de publicação: título do plano e os avisos do validador ("caminho: mensagem"). */
+    public record Preparo(String titulo, long versao, List<String> avisos) {
+    }
+
     private final PlanoTreinoService treinos;
     private final PlanoDietaService dietas;
+    private final PlanoTreinoRepository planosDeTreino;
+    private final PlanoDietaRepository planosDeDieta;
     private final AgenteAlteracaoRepository alteracoes;
     private final Auditoria auditoria;
     private final JsonMapper json;
 
-    public RascunhosDoAgente(PlanoTreinoService treinos, PlanoDietaService dietas, AgenteAlteracaoRepository alteracoes,
-                             Auditoria auditoria, JsonMapper json) {
+    public RascunhosDoAgente(PlanoTreinoService treinos, PlanoDietaService dietas, PlanoTreinoRepository planosDeTreino,
+                             PlanoDietaRepository planosDeDieta, AgenteAlteracaoRepository alteracoes, Auditoria auditoria,
+                             JsonMapper json) {
         this.treinos = treinos;
         this.dietas = dietas;
+        this.planosDeTreino = planosDeTreino;
+        this.planosDeDieta = planosDeDieta;
         this.alteracoes = alteracoes;
         this.auditoria = auditoria;
         this.json = json;
@@ -67,6 +79,32 @@ public class RascunhosDoAgente {
         AcessoAtual.exigir("DIETA_LER");
         exigirDoAluno(dietas, alunoId, planoId);
         return dietas.detalhe(planoId);
+    }
+
+    /** Confere se o plano do aluno pode ser publicado por quem pede. Só leitura: NUNCA publica nem grava. */
+    @Transactional(readOnly = true)
+    public Preparo prepararPublicacao(String tipo, UUID alunoId, UUID planoId) {
+        boolean treino = AgenteAlteracao.TREINO.equals(tipo);
+        AcessoAtual.exigir(treino ? "TREINO_LER" : "DIETA_LER");
+        AcessoAtual.exigir(treino ? "TREINO_PUBLICAR" : "DIETA_PUBLICAR");
+        PlanoServiceBase<?, ?, ?> servico = treino ? treinos : dietas;
+        exigirDoAluno(servico, alunoId, planoId);
+        if (!aPublicar(tipo, planoId)) throw new ErroDaFerramenta("Este plano já está publicado e não tem alteração para publicar.");
+        ResultadoValidacao v = servico.validar(planoId);
+        if (v.temErros()) throw new ErroDaFerramenta("O plano tem erros que impedem a publicação.", textos(v.erros()));
+        var plano = servico.detalhe(planoId).plano();
+        return new Preparo(plano.titulo(), plano.versao(), textos(v.avisos()));
+    }
+
+    /** Nunca publicado, ou com o rascunho mudado depois da última publicação (plano removido = não). */
+    @Transactional(readOnly = true)
+    public boolean aPublicar(String tipo, UUID planoId) {
+        var plano = AgenteAlteracao.TREINO.equals(tipo) ? planosDeTreino.findById(planoId) : planosDeDieta.findById(planoId);
+        return plano.filter(p -> !p.isArquivado() && (p.getVersaoPublicada() == 0 || p.rascunhoAlteradoDepoisDePublicar())).isPresent();
+    }
+
+    private static List<String> textos(List<ResultadoValidacao.Problema> problemas) {
+        return problemas.stream().map(p -> Dados.problema(p.caminho(), p.mensagem())).distinct().toList();
     }
 
     @Transactional
@@ -93,6 +131,7 @@ public class RascunhosDoAgente {
         ObjectNode alterada = mutacao.apply(arvore); // lança ErroDaFerramenta: nada foi gravado
         C novo = json.treeToValue(alterada, classe);
         var plano = antes.plano();
+        ctx.reservarEscrita(alunoId);
         PlanoDetalhe<C> depois = servico.salvarRascunho(planoId,
                 new SalvarRascunhoRequest<>(plano.titulo(), plano.inicio(), plano.fim(), novo, plano.versao()));
 
@@ -108,11 +147,10 @@ public class RascunhosDoAgente {
         alteracoes.save(a);
 
         auditoria.registrarEvento("AGENTE_RASCUNHO_ALTERADO", AgenteAlteracao.TREINO.equals(tipo) ? "PLANO_TREINO" : "PLANO_DIETA",
-                planoId, "O assistente alterou o rascunho de um plano (campos: " + String.join(", ", cs) + ").");
+                planoId, "Alterou o rascunho de um plano (campos: " + String.join(", ", cs) + ").");
 
         ResultadoValidacao v = servico.validar(planoId);
-        return new Resultado(depois.plano().versao(), v.erros().stream().map(p -> p.caminho() + ": " + p.mensagem()).toList(),
-                v.avisos().stream().map(p -> p.caminho() + ": " + p.mensagem()).toList());
+        return new Resultado(depois.plano().versao(), textos(v.erros()), textos(v.avisos()));
     }
 
     /**

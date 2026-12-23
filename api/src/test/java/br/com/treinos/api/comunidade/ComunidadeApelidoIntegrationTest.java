@@ -272,8 +272,6 @@ class ComunidadeApelidoIntegrationTest extends AbstractIntegrationTest {
         var treino = ApiDeTeste.treino();
         api.publicarTreino(admin, alunoB, treino.conteudo());
         concluirTreino(loginB, treino);
-        // As conquistas já desbloqueadas aparecem (a tela do próprio aluno é quem as avalia).
-        assertThat(api.get("/aluno/comunidade/conquistas", loginB, 200)).isNotEmpty();
 
         UUID usuarioB = usuarioDoAluno(alunoB);
         // Aluno novo sem data de nascimento nasce reservado (V070); aqui B escolhe aparecer.
@@ -281,7 +279,7 @@ class ComunidadeApelidoIntegrationTest extends AbstractIntegrationTest {
         JsonNode perfil = api.get("/aluno/comunidade/perfis/" + usuarioB, loginA, 200);
         List<String> campos = new ArrayList<>();
         perfil.propertyNames().forEach(campos::add);
-        assertThat(campos).containsExactlyInAnyOrder("autorId", "nome", "apelido", "ehVoce", "reservado", "treinosConcluidos", "nivel",
+        assertThat(campos).containsExactlyInAnyOrder("autorId", "nome", "apelido", "ehVoce", "reservado", "treinosConcluidos", "patente",
                 "conquistas", "destaques", "cor", "moldura", "temFoto", "atividade", "recordes");
         assertThat(perfil.get("autorId").asString()).isEqualTo(usuarioB.toString());
         assertThat(perfil.get("nome").asString()).isEqualTo("Beto");

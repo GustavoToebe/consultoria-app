@@ -9,6 +9,7 @@ import { PLANO_ID, ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, ROTAS_DA_DIETA_COM_SUBSTI
 import { MUITOS_PLANOS, rotasDoFinanceiroB } from './dados-b/financeiro';
 import { INTERESSADO_ABERTO, ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
+import { ROTAS_AUTOMACOES } from './dados-b/automacoes';
 import { ROTAS_SATISFACAO, ROTAS_SATISFACAO_NAO_CONFIGURADA, ROTAS_SATISFACAO_SEM_RESPOSTAS } from './dados-b/satisfacao';
 import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
 import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionarios';
@@ -219,8 +220,14 @@ export const ROTAS_B: RotaDoPainel[] = [
     },
   },
 
-  { arquivo: 'treinador/vitrine', nome: 'Vitrine', caminho: '/treinador/vitrine', api: ROTAS_VITRINE, eu: { lojaHabilitada: true }, pronta: 'Item fictício 01' },
+  { arquivo: 'treinador/vitrine', nome: 'Vitrine', caminho: '/treinador/vitrine', api: ROTAS_VITRINE, eu: { lojaHabilitada: true, marketplaceHabilitado: true }, pronta: 'Item fictício 01' },
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
+  { arquivo: 'treinador/marca/dominio-de-email', nome: 'Domínio de e-mail · sem domínio', caminho: '/treinador/marca/dominio-de-email', eu: { emailDominioProprioHabilitado: true },
+    api: { 'GET /consultoria/dominio-de-email': { corpo: { configurado: false, registros: [] } } }, pronta: 'Seu domínio' },
+  { arquivo: 'treinador/marca/dominio-de-email', nome: 'Domínio de e-mail · registros', caminho: '/treinador/marca/dominio-de-email', eu: { emailDominioProprioHabilitado: true },
+    api: { 'GET /consultoria/dominio-de-email': { corpo: { configurado: true, dominio: 'envio.marcaficticia.com.br', endereco: 'contato', situacao: 'PENDENTE', verificacaoPedidaEm: null, versao: 0,
+      registros: [{ finalidade: 'SPF', tipo: 'MX', nome: 'send.envio', valor: 'feedback-smtp.exemplo.invalid', prioridade: 10, verificado: false },
+        { finalidade: 'DKIM', tipo: 'TXT', nome: 'resend._domainkey.envio', valor: 'p=CHAVEPUBLICAFICTICIA', prioridade: null, verificado: false }] } } }, pronta: 'Registros DNS' },
   { arquivo: 'treinador/equipe', nome: 'Equipe · Membros', caminho: '/treinador/equipe?aba=membros', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Pessoa fictícia 02' },
   { arquivo: 'treinador/equipe', nome: 'Equipe · Perfis', caminho: '/treinador/equipe?aba=perfis', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Estagiário' },
   // Página do perfil de acesso (11/12): editar, criar e editar com seções abertas (a matriz alinhada na largura toda).
@@ -234,6 +241,9 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Configurar aberto', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01',
     depoisDeAbrir: (page) => page.getByRole('button', { name: 'Configurar pesquisa' }).click() },
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Sem respostas', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO_SEM_RESPOSTAS, preparar: fixarHoje, pronta: 'Sem respostas no período' },
+  { arquivo: 'treinador/automacoes', nome: 'Automações · Para revisar', caminho: '/treinador/automacoes', api: ROTAS_AUTOMACOES, pronta: 'Aluno Fictício 01' },
+  { arquivo: 'treinador/automacoes', nome: 'Automações · Regras', caminho: '/treinador/automacoes?aba=regras', api: ROTAS_AUTOMACOES, pronta: 'Pergunta da semana' },
+  { arquivo: 'treinador/automacoes', nome: 'Automações · Histórico', caminho: '/treinador/automacoes?aba=historico', api: ROTAS_AUTOMACOES, pronta: 'Aluno Fictício 04' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01' },
   // Modelos e regras (14/12): com modelos (lista e prazo lado a lado, mesma altura) e sem nenhum (os pontos de partida em cartões).
   { arquivo: 'treinador/contratos', nome: 'Contratos · Modelos e regras', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01', eu: COM_CONTRATO_ALTERAR,

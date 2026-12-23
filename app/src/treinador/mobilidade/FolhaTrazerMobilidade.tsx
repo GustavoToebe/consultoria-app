@@ -2,28 +2,37 @@ import { CircleAlert, ListPlus, ListX, Undo2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { listarReceitas } from '../../api/rotas';
 import { RecusaDaLeitura } from '../../dominio/arquivoNoEditor';
-import { conferirMobilidade, mobilidadeLida, mudarItemLido, secoesConferidas, type MobilidadeLida } from '../../dominio/conferirMobilidade';
+import { chaveDoTermo } from '../../dominio/chaveDoTermo';
+import {
+  comNomesDoDicionario, conferirMobilidade, mobilidadeDaProposta, mobilidadeLida, mudarItemLido, nomesDosModelos, secoesConferidas, type MobilidadeLida,
+} from '../../dominio/conferirMobilidade';
 import { lerMobilidadeDeTexto, modoDeTrazer, SECOES_MAXIMAS, secoesQueCabem, textoDoResumo } from '../../dominio/importarMobilidadeDeTexto';
 import type { ConteudoMobilidade, SecaoMobilidade } from '../../dominio/mobilidade';
-import { contarConferencia } from '../../dominio/trazerPronto';
-import { lerTextoDoArquivo } from '../../servicos/importacaoAssistida';
+import { comOrigem, contarConferencia } from '../../dominio/trazerPronto';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
+import { CampoComSugestoes } from '../../exames/CampoComSugestoes';
 import { Campo } from '../../ui/Campo';
-import { formulario } from '../importacao/formularioDaImportacao';
+import { useCarregar } from '../../ui/useCarregar';
 import { FolhaTrazerPronto } from '../importacao/trazerPronto/FolhaTrazerPronto';
 import { PassoConferir } from '../importacao/trazerPronto/PassoConferir';
+import { useDicionarioDoColar } from '../importacao/useDicionarioDoColar';
 
 const EXEMPLO = 'Aquecimento\n1. Gato-camelo – 2x10\n2. Rotação torácica: 10 repetições cada lado\n\nMobilidade de quadril\n- 90/90 de quadril 2x8\nhttps://youtu.be/…';
 const NADA_NO_TEXTO = 'Nenhum item reconhecido. Ponha o nome da seção numa linha e os itens nas seguintes (ex.: “Alongamento de posterior 3x30s”).';
-const PARTE_NAO_LIDA = 'Parte do arquivo não foi lida (página sem texto ou arquivo longo demais). Confira.';
+/** A mobilidade não tem biblioteca: o Dicionário guarda o nome padrão. */
+const SEM_BIBLIOTECA: readonly { id: string; nome: string }[] = [];
+const nomePadrao = (nome: string) => ({ id: '', nome });
+const chaveDaMobilidade = (termo: string) => chaveDoTermo('MOBILIDADE', termo);
 
 /**
  * "Trazer pronto" do editor de mobilidade: a janela é a `FolhaTrazerPronto`; aqui, a mobilidade lida e o que se corrige nela.
- * O arquivo passa só pela extração de texto no servidor (sem IA e sem guardar); quem reconhece é o mesmo leitor do texto colado.
+ * O arquivo vai à leitura única (IA quando ligada); sem ela, o texto extraído passa pelo mesmo leitor do texto colado.
  */
-export function FolhaTrazerMobilidade({ conteudo, aoTrazer, aoFechar }: {
+export function FolhaTrazerMobilidade({ conteudo, chaveDaLeitura, aoTrazer, aoFechar }: {
+  chaveDaLeitura: string;
   conteudo: ConteudoMobilidade;
   aoTrazer: (secoes: SecaoMobilidade[]) => void;
   aoFechar: () => void;
@@ -33,8 +42,19 @@ export function FolhaTrazerMobilidade({ conteudo, aoTrazer, aoFechar }: {
   // Os campos abertos: os itens sem prescrição já nascem abertos; o resto, pelo "Editar".
   const [abertos, setAbertos] = useState<string[]>([]);
   const mudar = (fn: (l: MobilidadeLida) => MobilidadeLida) => setLida((l) => l && fn(l));
+  const dicionario = useDicionarioDoColar('MOBILIDADE', chaveDaMobilidade, SEM_BIBLIOTECA, nomePadrao);
+  const nomes = new Map([...dicionario.dicionario].map(([k, v]) => [k, v.nome] as const));
+  // Sem a permissão de ver modelos (ou se a lista falhar) o nome segue texto livre.
+  const modelos = useCarregar(`mobilidade-nomes:${pode('MODELO_LER')}`, () => (pode('MODELO_LER') ? listarReceitas('MOBILIDADE') : Promise.resolve([])));
+  const usados = nomesDosModelos(modelos.dados ?? []);
+  /** O nome que a pessoa corrigiu vira o padrão para o termo escrito. */
+  const corrigirNome = (uid: string, nome: string) => {
+    const termo = lida?.termos[uid];
+    if (termo && nome.trim()) dicionario.corrigir(termo, nomePadrao(nome.trim()));
+    mudar((l) => mudarItemLido(l, uid, { nome }));
+  };
 
-  const grupos = lida ? conferirMobilidade(lida) : [];
+  const grupos = lida ? comOrigem(conferirMobilidade(lida), { doDicionario: (termo) => nomes.has(chaveDaMobilidade(termo)), comIa: lida.comIa }) : [];
   const ignorados = lida?.ignorados ?? [];
   const contagem = contarConferencia(grupos, ignorados);
   const prontas = lida ? secoesConferidas(lida) : [];
@@ -48,22 +68,23 @@ export function FolhaTrazerMobilidade({ conteudo, aoTrazer, aoFechar }: {
       titulo="Trazer mobilidade pronta"
       rotuloDoTexto="Texto da mobilidade"
       exemplo={EXEMPLO}
-      semIA
-      // A mesma regra da rota `ler-texto`.
+      // A mesma regra de `/leituras`.
       comArquivo={migracaoAssistidaHabilitada && (pode('TREINO_ALTERAR') || pode('MODELO_ALTERAR'))}
-      espera={null}
+      espera={dicionario.carregando ? 'Carregando o dicionário…' : null}
       avisoDaBiblioteca={null}
       lerTexto={(texto) => {
         const leitura = lerMobilidadeDeTexto(texto);
-        return leitura.resumo.itens > 0 ? mobilidadeLida(leitura) : null;
+        return leitura.resumo.itens > 0 ? comNomesDoDicionario(mobilidadeLida(leitura), nomes) : null;
       }}
       nadaNoTexto={NADA_NO_TEXTO}
-      lerArquivo={async (arquivo) => {
-        const { texto, incompleto } = await lerTextoDoArquivo(await formulario(arquivo));
-        const leitura = lerMobilidadeDeTexto(texto);
-        if (!leitura.resumo.itens) throw new RecusaDaLeitura('Não encontramos itens de mobilidade neste arquivo. Tente colar o texto.');
-        return mobilidadeLida(leitura, incompleto ? [PARTE_NAO_LIDA] : []);
+      alvo="MOBILIDADE"
+      chaveDaLeitura={chaveDaLeitura}
+      daProposta={(proposta) => {
+        const l = mobilidadeDaProposta(proposta, nomes);
+        if (!l.secoes.some((s) => s.itens.length > 0)) throw new RecusaDaLeitura('Não encontramos itens de mobilidade nesta leitura. Tente colar o texto.');
+        return l;
       }}
+      sobrou={(l) => l.ignoradas.length > 0}
       aoLer={(l) => { setLida(l); setAbertos(l.secoes.flatMap((s) => s.itens).filter((i) => !i.prescricao).map((i) => i.uid)); }}
       contagem={contagem}
       resumo={resumo}
@@ -82,8 +103,14 @@ export function FolhaTrazerMobilidade({ conteudo, aoTrazer, aoFechar }: {
             const i = abertos.includes(item.uid) ? lida?.secoes.flatMap((s) => s.itens).find((x) => x.uid === item.uid) : null;
             return i ? (
               <View style={estilos.campos}>
-                <Campo rotulo="Nome" rotuloAcessivel={`Nome: ${item.termo}`} valor={i.nome} maxLength={120}
-                  aoMudar={(nome) => mudar((l) => mudarItemLido(l, i.uid, { nome }))} />
+                <CampoComSugestoes rotulo="Nome" rotuloAcessivel={`Nome: ${item.termo}`} valor={i.nome} maxLength={120} nomes={[...usados.keys()]}
+                  aoMudar={(nome) => corrigirNome(i.uid, nome)}
+                  aoConfirmar={(nome) => {
+                    corrigirNome(i.uid, nome);
+                    // O vídeo do modelo vem junto, sem trocar o que o item já tem.
+                    const video = usados.get(nome);
+                    if (video && !i.videoUrl) mudar((l) => mudarItemLido(l, i.uid, { videoUrl: video }));
+                  }} />
                 <Campo rotulo="Prescrição" rotuloAcessivel={`Prescrição: ${item.termo}`} valor={i.prescricao} maxLength={120} ajuda="Ex.: 2x10 cada lado"
                   autoCapitalize="none" autoCorrect={false} aoMudar={(prescricao) => mudar((l) => mudarItemLido(l, i.uid, { prescricao }))} />
               </View>
@@ -92,9 +119,9 @@ export function FolhaTrazerMobilidade({ conteudo, aoTrazer, aoFechar }: {
           editar={(item) => (abertos.includes(item.uid) ? null : { rotulo: 'Editar', aoTocar: () => setAbertos((a) => [...a, item.uid]) })}
           aoEscolher={null}
           aoIgnorar={(uid) => mudar((l) => ({ ...l, ignorados: l.ignorados.includes(uid) ? l.ignorados.filter((u) => u !== uid) : [...l.ignorados, uid] }))}
-          lembrar={null} />
+          lembrar={dicionario.corrigiu && dicionario.podeEnsinar ? { valor: dicionario.lembrar, aoMudar: dicionario.setLembrar } : null} />
       )}
-      aoTrazer={() => aoTrazer(prontas.slice(0, cabem))}
+      aoTrazer={() => { aoTrazer(prontas.slice(0, cabem)); dicionario.ensinarCorrecoes(); }}
       aoFechar={aoFechar} />
   );
 }

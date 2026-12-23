@@ -845,8 +845,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           bibliotecaCarregando={biblioteca.carregando && !biblioteca.dados}
           bibliotecaIndisponivel={!!biblioteca.erro && !biblioteca.dados}
           unica={unica}
-          // A leitura de arquivo usa as rotas da importação assistida (`ALUNO_ALTERAR` no servidor).
-          comArquivo={migracaoAssistidaHabilitada && pode('ALUNO_ALTERAR')}
+          // A mesma permissão de `/leituras`: quem edita treino ou modelo.
+          comArquivo={migracaoAssistidaHabilitada && (pode('TREINO_ALTERAR') || pode('MODELO_ALTERAR'))}
+          chaveDaLeitura={`treino:${id}`}
           comecarPeloTexto={trazendo === 'texto'}
           aoFechar={() => setTrazendo(null)}
           aoTrazer={trazerSessoes}

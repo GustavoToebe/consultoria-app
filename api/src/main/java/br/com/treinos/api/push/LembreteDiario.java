@@ -8,7 +8,6 @@ import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.ciclo.CicloProperties;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.conta.DireitosLocais;
-import br.com.treinos.api.integracao.AcessoPorDireitos;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.push.PushDtos.PreferenciaDoLembrete;
@@ -85,7 +84,7 @@ public class LembreteDiario {
         int naFila = 0;
         for (Consultoria c : consultorias.findAll()) {
             try {
-                if (contas.direitos(c.getId()).filter(d -> d.suspensa() || AcessoPorDireitos.testeEncerrado(d, hoje)).isEmpty()) {
+                if (!contas.suspensa(c.getId())) { // a regra única de suspensa (bloqueada, cancelada ou teste encerrado)
                     Integer n = transacao.execute(s -> fila.enfileirarLembretes(c.getId(), hoje));
                     naFila += n == null ? 0 : n;
                 }

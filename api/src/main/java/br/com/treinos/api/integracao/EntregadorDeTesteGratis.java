@@ -56,19 +56,22 @@ public class EntregadorDeTesteGratis {
     private final IntegracaoRepositorio repositorio;
     private final ContaLocalRepositorio contas;
     private final AlertaDeOperacao alertas;
+    private final RelatorioDeErros relatorio;
     private final JsonMapper json;
     private final TransactionTemplate transacao;
     private final String caminho;
     private final boolean agendado;
 
     public EntregadorDeTesteGratis(CentralClient central, IntegracaoRepositorio repositorio, ContaLocalRepositorio contas,
-                                   AlertaDeOperacao alertas, JsonMapper json, IntegracaoProperties propriedades,
+                                   AlertaDeOperacao alertas, RelatorioDeErros relatorio, JsonMapper json,
+                                   IntegracaoProperties propriedades,
                                    PlatformTransactionManager transacoes,
                                    @Value("${treinos.integracao.saida-agendada:true}") boolean agendado) {
         this.central = central;
         this.repositorio = repositorio;
         this.contas = contas;
         this.alertas = alertas;
+        this.relatorio = relatorio;
         this.json = json;
         this.transacao = new TransactionTemplate(transacoes);
         this.caminho = "/integracao/v1/produtos/" + propriedades.produto() + "/testes";
@@ -80,6 +83,24 @@ public class EntregadorDeTesteGratis {
     public void rotina() {
         if (agendado) {
             entregar();
+        }
+    }
+
+    @Scheduled(fixedDelay = 86_400_000L, initialDelay = 300_000L)
+    public void rotinaDasFalhas() {
+        if (agendado) {
+            reanunciarFalhas();
+        }
+    }
+
+    /**
+     * É pela linha da tela "Logs" da Central que o operador reenvia, e o relatório de erros descarta o lote que não chegou (Central
+     * fora ou chave errada: justo o que esgota as tentativas). Repete as falhas por resolver com o id do item: a Central grava uma só vez.
+     */
+    public void reanunciarFalhas() {
+        for (var falha : repositorio.saidasFalhadas()) {
+            relatorio.registrar(new RelatorioDeErros.Erro(falha.id(), falha.em(), falha.consultoriaId(), null, "JOB", falha.tipo(),
+                    500, falha.codigo(), null, null));
         }
     }
 

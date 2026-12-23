@@ -55,6 +55,17 @@ public class CompromissoAluno {
         this.situacao = situacao;
     }
 
+    /** O "Vou" / "Não posso" do próprio aluno (V220); nulo = não respondeu. */
+    @Enumerated(EnumType.STRING)
+    private ConfirmacaoDePresenca confirmacao;
+
+    public ConfirmacaoDePresenca getConfirmacao() { return confirmacao; }
+
+    void confirmar(ConfirmacaoDePresenca resposta) {
+        this.confirmacao = resposta;
+        this.atualizadoEm = Instant.now();
+    }
+
     public UUID getId() { return id; }
     public UUID getConsultoriaId() { return consultoriaId; }
     public UUID getCompromissoId() { return compromissoId; }
@@ -65,6 +76,8 @@ public class CompromissoAluno {
 
     void alterarSituacao(SituacaoCompromisso nova) {
         this.situacao = nova;
+        // Voltar a agendado (reabrir, reativar o aluno) pede resposta nova.
+        if (nova == SituacaoCompromisso.AGENDADO) this.confirmacao = null;
         this.atualizadoEm = Instant.now();
     }
 }

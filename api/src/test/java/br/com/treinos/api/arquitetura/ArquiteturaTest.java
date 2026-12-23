@@ -56,13 +56,11 @@ class ArquiteturaTest {
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como no {@code ExecucaoUpsert});
      * {@code SessaoConcluidaUpsert} (sessão do treino concluída pelo aluno, "Concluir treino": idempotente pelo id do aparelho e pela
      * chave natural, {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na mobilidade; guarda o
-     * comentário e o nome do treino do aluno, dado sensível, que a anonimização apaga; também conta, só leitura, as linhas OK de
+     * comentário e o nome do treino do aluno, dado sensível, que a anonimização apaga; também conta e escolhe a miniatura, só leitura, nas linhas OK de
      * {@code sessao_midia} (V122) com consultoria e aluno explícitos);
      * {@code NotaDeExercicioUpsert} (V122, nota do aluno num exercício do treino: idempotente pelo id do aparelho e pela chave natural
      * (aluno, versão, exercício, dia), {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na sessão
      * concluída; guarda o texto do aluno, dado sensível, que a anonimização apaga);
-     * {@code ConquistaGravacao} (conquista do aluno, idempotente pela chave (aluno, tipo) com {@code ON CONFLICT DO NOTHING}: duas
-     * requisições simultâneas não dão 500; consultoria e aluno vêm da sessão, a consultoria pelo {@code TenantContext} da requisição);
      * {@code AguaDoDiaUpsert} (água que o aluno marcou no dia e a preferência de recipientes e meta, idempotentes pelo id do aparelho e pela chave (aluno, dia),
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na mobilidade; apaga as linhas do
      * aluno na anonimização, filtrando consultoria e aluno);
@@ -140,7 +138,6 @@ class ArquiteturaTest {
             "br.com.treinos.api.notas.NotaDeExercicioUpsert",
             "br.com.treinos.api.agua.AguaDoDiaUpsert",
             "br.com.treinos.api.marcacaodieta.MarcacaoDaDietaUpsert",
-            "br.com.treinos.api.comunidade.ConquistaGravacao",
             "br.com.treinos.api.consultoria.LogoRepositorio",
             "br.com.treinos.api.alunos.ConviteBusca",
             "br.com.treinos.api.contratos.ContratoPublicoBusca",
@@ -171,8 +168,13 @@ class ArquiteturaTest {
             // V140: avisos do reengajamento automático (reserva com "on conflict do nothing" na chave do sumiço, liberação e a
             // leitura em lote do painel); consultoria_id explícito em tudo, a linha só guarda ids e datas
             "br.com.treinos.api.reengajamento.AvisosDeReengajamento",
+            // V222: inserções idempotentes das Automações ("on conflict do nothing") e a limpeza da anonimização; consultoria_id explícito
+            "br.com.treinos.api.automacoes.AutomacoesRepositorio",
             "br.com.treinos.api.whatsapp.WhatsAppRepositorio",
-            "br.com.treinos.api.whatsapp.VerificacaoDasConexoes");
+            "br.com.treinos.api.whatsapp.VerificacaoDasConexoes",
+            // Domínio de e-mail: o endereço verificado (lido também pelo job, com a consultoria explícita) e o "já é de outra
+            // consultoria", que só devolve sim ou não.
+            "br.com.treinos.api.dominioemail.DominioDeEmailRepositorio");
 
     /**
      * Entidades sem {@code @TenantId}: {@code Consultoria} é a raiz do isolamento; {@code Usuario}
@@ -286,7 +288,7 @@ class ArquiteturaTest {
                                 // "Meus dados" (cadastro, telefone, endereço, sexo e CPF vazio) e ciclo da própria aluna (hasRole ALUNO, sempre a da sessão).
                                 // A leitura do treinador declara PERM_ALUNO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "MeusDadosDoAlunoController", "CicloAlunoController",
-                                // Próximos compromissos da agenda presencial do próprio aluno (hasRole ALUNO, sempre o da sessão, só leitura).
+                                // Próximos compromissos da agenda presencial do próprio aluno e o "Vou"/"Não posso" dele (hasRole ALUNO, sempre o da sessão).
                                 "AlunoCompromissosController",
                                 // Avisos de compromisso do próprio aluno (hasRole ALUNO, sempre o da sessão): os não vistos e marcar como visto.
                                 "AlunoAvisosDeCompromissoController",
@@ -304,15 +306,22 @@ class ArquiteturaTest {
                                 "ContratoAlunoController",
                                 // Pesquisa de satisfação do próprio aluno: convite pendente, "Agora não" e resposta (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_SATISFACAO_LER/ALTERAR.
                                 "SatisfacaoAlunoController",
+                                // Mensagens das Automações do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe está no AutomacoesController.
+                                "AlunoAutomacoesController",
                                 // Novidades do painel: estado da própria conta da equipe (hasRole TREINADOR, sempre o usuário da sessão);
                                 // sem permissão granular, o app filtra as novidades por permissão.
                                 "NovidadesController",
+                                // Primeiros passos do Início: estado da própria conta da equipe (hasRole TREINADOR, sempre o usuário da sessão); a
+                                // resposta só diz "feito ou não" e omite o que o perfil não pode saber (Financeiro, Contratos, alunos fora da trava).
+                                "PrimeirosPassosController",
                                 // Assistente de IA: conversa, créditos e Desfazer pedem PERM_AGENTE_USAR (conversa de outra pessoa = 404); identidade e avatar
                                 // só o papel TREINADOR (leitura); cada ferramenta confere a permissão da rota equivalente. Configuração e preferências declaram PERM_.
                                 "AgenteController",
                                 // Sino do treinador e do aluno (V190): a caixa de entrada da própria conta (hasAnyRole TREINADOR/ALUNO, sempre o
                                 // usuário da sessão; item de outro usuário é 404); sem permissão granular.
-                                "NotificacoesController").contains(c.getSimpleName())))
+                                "NotificacoesController",
+                                // Patente, emblemas, extrato e ranking do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe lê no GamificacaoController.
+                                "AlunoGamificacaoController").contains(c.getSimpleName())))
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {
@@ -461,13 +470,6 @@ class ArquiteturaTest {
     void gravacaoDeNotaDeExercicioNaoEPublica() {
         classes().that().haveSimpleName("NotaDeExercicioUpsert").should().notBePublic()
                 .because("grava nota_de_exercicio com consultoria e aluno explícitos; só o pacote notas usa")
-                .check(codigo);
-    }
-
-    @Test
-    void gravacaoDeConquistaNaoEPublica() {
-        classes().that().haveSimpleName("ConquistaGravacao").should().notBePublic()
-                .because("grava conquista_aluno com consultoria e aluno explícitos; só o pacote comunidade usa")
                 .check(codigo);
     }
 

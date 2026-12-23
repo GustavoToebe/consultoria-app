@@ -1,6 +1,7 @@
 package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.auth.EnviadorDeEmail;
+import br.com.treinos.api.dominioemail.RemetenteProprio;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
@@ -229,7 +230,7 @@ public class PausaAutomaticaDeAcesso {
      */
     private static boolean enviar(EnviadorDeEmail enviador, EnviadorDeEmail.Mensagem email) {
         try {
-            enviador.enviar(email);
+            RemetenteProprio.enviar(enviador, email);
             return true;
         } catch (RuntimeException e) {
             LOG.warn("Aviso prévio da pausa não enviado ({}).", e.getClass().getSimpleName());

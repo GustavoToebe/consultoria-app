@@ -1,7 +1,7 @@
 import {
   adicionarItem, aplicarModeloDeMobilidade, AVISO_DO_LINK_INVALIDO, estadoDoVideo, excluirSecaoPedeConfirmacao, itemParaTela,
   mobilidadeParaApi, mobilidadeParaExibir, mobilidadeSemItens, mobilidadeValida, moverItem, moverSecao, normalizarMobilidade, novaSecaoMobilidade, OBSERVACAO_DO_ITEM_MAXIMO,
-  removerItem, resumoDaSecao, resumoDasOrientacoes, secaoValida, temAbaMobilidade, TEXTO_DO_VIDEO_ADICIONADO,
+  removerItem, resumoDaSecao, secaoValida, temAbaMobilidade, TEXTO_DO_VIDEO_ADICIONADO,
 } from './mobilidade';
 
 it('normaliza o conteúdo da API com campos nulos e cria uma seção quando vem vazio', () => {
@@ -109,15 +109,10 @@ describe('editor de mobilidade', () => {
     expect(depois.secoes[0]).toBe(c.secoes[0]);
   });
 
-  it('resumos: da seção na lista e das orientações recolhidas', () => {
+  it('resumo da seção na lista', () => {
     expect(resumoDaSecao(conteudo().secoes[0])).toBe('3 itens: Um, Dois, Três');
     expect(resumoDaSecao({ uid: 'x', titulo: '', itens: [item('a', ' ')] })).toBe('1 item');
     expect(resumoDaSecao(conteudo().secoes[1])).toBe('Nenhum item');
-    expect(resumoDasOrientacoes('')).toBe('(vazio)');
-    expect(resumoDasOrientacoes('  Faça\n antes   do treino. ')).toBe('Faça antes do treino.');
-    const longo = resumoDasOrientacoes('a'.repeat(100), 10);
-    expect(longo).toHaveLength(10);
-    expect(longo.endsWith('…')).toBe(true);
   });
 });
 

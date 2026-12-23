@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Eye, FileDown, Loader, Pencil } from 'lucide-react-native';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -11,6 +11,7 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { textoDoErro } from '../../ui/erros';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { NoPlano } from '../../ui/NoPlano';
 import { Selo } from '../../ui/Selo';
@@ -54,7 +55,14 @@ interface Props {
 export function TelaDaVisualizacao({ cabecalho, visibilidade, previa, pdf, editar, colunas, children }: Props) {
   const unico = useCabecalhoUnico();
   const { avisar } = useAviso();
-  const [aberta, setAberta] = useState<PreviaDoPlano | null>(null);
+  // `?ver=aluno` (Primeiros passos do Início): já abre em "Ver como o aluno"; fechar tira do endereço.
+  const { ver } = useLocalSearchParams<{ ver?: string }>();
+  const [aberta, setAberta] = useState<PreviaDoPlano | null>(() => (ver === 'aluno' && previa ? previa() : null));
+  const fechar = () => {
+    setAberta(null);
+    // A folha da prévia ocupa uma entrada do histórico com o mesmo endereço: tirar o `?ver` antes de ela voltar seria desfeito.
+    if (ver) depoisDeFecharAsFolhas(() => router.setParams({ ver: undefined }));
+  };
   const [gerando, setGerando] = useState(false);
   const gerarPdf = () => {
     if (!pdf || gerando) return;
@@ -91,7 +99,7 @@ export function TelaDaVisualizacao({ cabecalho, visibilidade, previa, pdf, edita
       cabecalho={unico ? <Cabecalho {...cabecalho} setaNaTrilha acoesNaLinha acoes={acoes} depoisDaAjuda={selos} /> : <Cabecalho {...cabecalho} />}
       barra={unico ? null : <View style={estilos.barra}>{selos}{acoes}</View>}>
       {children}
-      {aberta ? <FolhaVerComoAluno previa={aberta} aoFechar={() => setAberta(null)} /> : null}
+      {aberta ? <FolhaVerComoAluno previa={aberta} aoFechar={fechar} /> : null}
     </TelaDoEditor>
   );
 }

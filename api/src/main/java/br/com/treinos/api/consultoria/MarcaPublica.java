@@ -20,6 +20,14 @@ public record MarcaPublica(UUID id, String nome, String corPrimaria, String font
                 c.getModeloPdf().name(), OpcoesPdf.ler(c.getOpcoesPdf()), c.isMostrarViaOvertraining());
     }
 
+    /**
+     * Para a resposta sem login (convite, anamnese e contrato por link): dos PDFs, só o estilo. O rodapé e o texto livre dos
+     * documentos são para quem já é aluno.
+     */
+    MarcaPublica semLogin() {
+        return new MarcaPublica(id, nome, corPrimaria, fonteTitulo, temaPadrao, logoUrl, temaPdf, OpcoesPdf.publicas(opcoesPdf), mostrarViaOvertraining);
+    }
+
     /** O caminho da logo pública; nulo sem logo ({@code logoTipo} nulo). Quem não carrega a entidade (marketplace) usa este. */
     public static String logoUrl(UUID consultoriaId, String logoTipo, int logoVersao) {
         return logoTipo == null ? null : "/publico/marcas/" + consultoriaId + "/logo?v=" + logoVersao;

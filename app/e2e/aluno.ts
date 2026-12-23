@@ -1,7 +1,6 @@
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import type { PosicaoNoRanking } from '../src/api/comunidadeTipos';
 import type { Carga, ConteudoDieta, ExercicioPlano, MeusDadosResponse, PainelAluno, Serie, Sessao, Tecnica, TipoSessao } from '../src/api/tipos';
 import { ALUNO, erroApi, MARCA, sessao, type RespostasApi } from './api-falsa';
 
@@ -93,13 +92,8 @@ export async function sessaoDeAlunoComTreino(page: Page, sessoes: Sessao[] | nul
     'GET /aluno/agua': { corpo: [] },
     'GET /aluno/agua/preferencia': { corpo: { recipientes: [{ id: 'padrao-copo', nome: 'Copo', ml: 250 }, { id: 'padrao-garrafa', nome: 'Garrafa', ml: 500 }], metaMl: null } },
     'GET /aluno/marcacoes-da-dieta': { corpo: { ativa: true, dias: [] } },
-    // "Seu nível" no Início (só com o retorno ligado): nível 1 sem nada ainda, salvo no teste do nível.
-    'GET /aluno/comunidade/ranking': { corpo: RANKING_SEM_TREINO },
   };
 }
-
-/** Ranking do próprio aluno de quem ainda não concluiu treino: nível 1, barra vazia. Só dados fictícios. */
-export const RANKING_SEM_TREINO: PosicaoNoRanking = { posicao: 1, treinosConcluidos: 0, pontuacao: 0, participantes: 1, nivel: 1, xp: 0, xpNoNivel: 0, faltam: 100 };
 
 /** Cadastro do aluno em "Meus dados" sem telefone, CPF, endereço nem sexo. Só dados fictícios. */
 export const MEUS_DADOS_VAZIOS: MeusDadosResponse = {

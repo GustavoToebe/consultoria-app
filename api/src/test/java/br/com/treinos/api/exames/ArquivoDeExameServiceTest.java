@@ -27,8 +27,7 @@ class ArquivoDeExameServiceTest {
 
     private final ExameService exames = mock(ExameService.class);
     private final ArquivosDeExame arquivos = mock(ArquivosDeExame.class);
-    private final LeitorDeExameIa leitor = mock(LeitorDeExameIa.class);
-    private final ArquivoDeExameService servico = new ArquivoDeExameService(exames, arquivos, leitor);
+    private final ArquivoDeExameService servico = new ArquivoDeExameService(exames, arquivos);
     private final UUID aluno = UUID.randomUUID();
     private final UUID exame = UUID.randomUUID();
     private final UUID consultoria = UUID.randomUUID();
@@ -53,7 +52,8 @@ class ArquivoDeExameServiceTest {
     @Test
     void leituraPorIaSoApareceComALeituraDosExamesLigada() {
         when(arquivos.disponivel()).thenReturn(true);
-        var servicoDoExame = new ExameService(null, null, null, null, null, arquivos, leitor, null, null, null);
+        LeitorDeExameIa leitor = mock(LeitorDeExameIa.class);
+        var servicoDoExame = new ExameService(null, null, null, null, null, arquivos, leitor, null, null, null, null);
 
         assertThat(servicoDoExame.leituraPorIa()).isFalse();
         when(leitor.disponivel()).thenReturn(true);

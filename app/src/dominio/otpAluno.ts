@@ -112,6 +112,20 @@ export function textoDeTentarDeNovo(segundos: number): string {
   return `Tente de novo em ${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}.`;
 }
 
+/** O fim da mensagem padrão do limite na API (login, convite e outros), que não diz quanto esperar. */
+const SEM_PRAZO = 'Aguarde e tente novamente.';
+
+/**
+ * Corpo do erro 429 com os minutos do `Retry-After` no lugar do "Aguarde e tente novamente." da API. Sem o cabeçalho, ou com
+ * outra mensagem (limite com texto próprio), o corpo fica como veio.
+ */
+export function corpoComEspera(corpo: unknown, retryAfter: string | null): unknown {
+  const segundos = segundosDoRetryAfter(retryAfter);
+  const { message } = (corpo ?? {}) as { message?: unknown };
+  if (segundos === null || typeof message !== 'string' || !message.includes(SEM_PRAZO)) return corpo;
+  return { ...(corpo as object), message: message.replace(SEM_PRAZO, textoDeTentarDeNovo(segundos)) };
+}
+
 /** Por que o pedido do código (`POST /auth/otp/solicitar`) não foi aceito, com o texto da tela. */
 export type ErroDoPedidoDoCodigo =
   /** 404 `OTP_EMAIL_SEM_ACESSO`: o mesmo para e-mail inexistente, inativo ou de treinador (a API não diz qual). */

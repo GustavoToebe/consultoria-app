@@ -28,5 +28,7 @@ export interface ResponsavelEquipe { id:string; nome:string }
 export interface EventoAuditoria {
   id:string; usuarioId:string|null; nomeUsuario:string; acao:string; entidade:string; entidadeId:string|null; resumo:string; criadoEm:string;
   objetoNome?:string|null; origem?:string|null; usuarioPerfil?:string|null; camposAlterados?:string[]|null;
+  /** Quem pediu, quando foi o assistente que fez; aí `nomeUsuario` é o nome dele. */
+  aPedidoDe?:string|null;
 }
 export interface PaginaAuditoria { itens:EventoAuditoria[]; total:number; pagina:number }

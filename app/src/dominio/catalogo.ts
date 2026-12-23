@@ -51,7 +51,7 @@ export function equipamentoDoCatalogo(modalidade: Modalidade, equipamento: strin
 const NUTRIENTES_DA_LINHA = ['proteina', 'carboidrato', 'gordura', 'fibra'];
 
 /** O item tem algum "Tr" à vista: a legenda só explica o "Tr" quando a página mostra algum. */
-export const temTracoNaLinha = (a: { tracos: readonly string[] }): boolean => a.tracos.some((t) => NUTRIENTES_DA_LINHA.includes(t));
+export const temTracoNaLinha = (a: { tracos?: readonly string[] }): boolean => !!a.tracos?.some((t) => NUTRIENTES_DA_LINHA.includes(t));
 
 export const LEGENDA_DO_TRACO = 'Tr = traço (quantidade mínima)';
 

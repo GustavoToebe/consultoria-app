@@ -1,4 +1,4 @@
-import { Download, Eye, FileCheck, Pencil, Sparkles, Trash2 } from 'lucide-react-native';
+import { Download, Eye, FileCheck, Pencil, ScanText, Trash2 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { Exame } from '../api/exames';
@@ -18,15 +18,17 @@ export interface AcoesDoExame {
   aoBaixar: (e: Exame) => void;
   aoConferir: (e: Exame) => void;
   aoApagar: (e: Exame) => void;
-  aoLerComIa: (e: Exame) => void;
+  aoLerLaudo: (e: Exame) => void;
 }
 
 /**
  * Um exame na lista: data, laboratório, situação, os valores como o laudo traz (a faixa e o "Fora da faixa no laudo" só quando
  * o laudo os trouxe) e as ações que a pessoa pode fazer. O app nunca diz se um valor está alto, baixo ou normal.
  */
-export function ItemDoExame({ exame, daEquipe, podeAlterar, leituraPorIa, ocupado, ...acoes }: {
-  exame: Exame; daEquipe: boolean; leituraPorIa: boolean;
+export function ItemDoExame({ exame, daEquipe, podeAlterar, podeLer, ocupado, ...acoes }: {
+  exame: Exame; daEquipe: boolean;
+  /** A leitura do laudo alcança os arquivos deste exame. */
+  podeLer: boolean;
   /** A permissão de alterar (`EXAME_ALTERAR` na equipe); sem ela, a pessoa só vê e baixa. */
   podeAlterar: boolean;
   /** Uma ação em andamento (baixar, ler, conferir): os botões esperam. */
@@ -55,9 +57,9 @@ export function ItemDoExame({ exame, daEquipe, podeAlterar, leituraPorIa, ocupad
           <Botao rotulo="Baixar o original" rotuloAcessivel={`Baixar o original do exame de ${tituloDoExame(exame)}`} tipo="secundario" Icone={Download}
             aoTocar={() => acoes.aoBaixar(exame)} carregando={ocupado === `baixar:${exame.id}`} desabilitado={ocupado !== null} />
         ) : null}
-        {exame.arquivos.length > 0 && leituraPorIa && alteravel ? (
-          <Botao rotulo="Ler com IA" rotuloAcessivel={`Ler o laudo do exame de ${tituloDoExame(exame)} com IA`} tipo="secundario" Icone={Sparkles}
-            aoTocar={() => acoes.aoLerComIa(exame)} carregando={lendo} desabilitado={ocupado !== null} />
+        {exame.arquivos.length > 0 && podeLer && alteravel ? (
+          <Botao rotulo="Ler laudo" rotuloAcessivel={`Ler o laudo do exame de ${tituloDoExame(exame)}`} tipo="secundario" Icone={ScanText}
+            aoTocar={() => acoes.aoLerLaudo(exame)} carregando={lendo} desabilitado={ocupado !== null} />
         ) : null}
         {alteravel ? <Botao rotulo="Editar" rotuloAcessivel={`Editar o exame de ${tituloDoExame(exame)}`} tipo="secundario" Icone={Pencil} aoTocar={() => acoes.aoEditar(exame)} desabilitado={ocupado !== null} /> : null}
         {podeAlterar && podeConferirOExame(exame, daEquipe) ? (

@@ -37,7 +37,7 @@ interface Opcoes {
 
 /** Campo do pedido (`fieldErrors` do 422) → campo do formulário. */
 const CAMPOS_DA_API: Readonly<Record<string, keyof FormularioDoCompromisso>> = {
-  alunoIds: 'alunoIds', responsavelId: 'responsavelId', data: 'data', hora: 'hora', duracaoMinutos: 'duracao', local: 'local', observacao: 'observacao',
+  alunoIds: 'alunoIds', responsavelId: 'responsavelId', data: 'data', hora: 'hora', duracaoMinutos: 'duracao', local: 'local', observacao: 'observacao', linkChamada: 'linkChamada',
 };
 
 /**
@@ -102,7 +102,7 @@ export function useFormularioDoCompromisso({ compromisso: c, inicial, nomesDosAl
 
   /** Confere o formulário e devolve o pedido, ou `null` com os erros à vista (o completo abre se o erro está nas notificações). */
   const conferirPedido = (): CompromissoRequest | null => {
-    const r = pedidoDoFormulario(form, comObservacao, c ? c.versao : undefined);
+    const r = pedidoDoFormulario(form, comObservacao, c ? c.versao : undefined, c?.linkChamada ?? '');
     setErros(r.erros);
     setErrosDaRepeticao(r.errosDaRepeticao);
     setErrosDosLembretes(r.errosDosLembretes);

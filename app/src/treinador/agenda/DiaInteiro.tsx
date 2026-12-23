@@ -1,18 +1,21 @@
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { type ColunaDoDia, dataComDiaDaSemana, type ItemDoCalendario, itensDaCelula } from '../../dominio/agendaCalendario';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
+import { elementoDaWeb } from '../../ui/Balao';
 import { Grade } from '../../ui/Grade';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { type AoAbrirItem, ALTURA_COMPACTA, BlocoDaAgenda, elementoDoToque } from './itemDaAgenda';
+import { useTeclado } from '../../ui/usoWeb';
+import { type AoAbrirItem, ALTURA_COMPACTA, BlocoDaAgenda, elementoDoToque, INICIO_DO_TEXTO } from './itemDaAgenda';
 import { resumoDosItens } from './ItensDoDia';
 import { TABULAR } from './NumeroDoDia';
 
-/** Linhas de cada dia na Semana: 4 itens e o "+N" (o quinto aparece no lugar do "+1"). */
+/** Linhas de cada dia na Semana: 5 itens, ou 4 e o "+N". */
 const LINHAS_NA_SEMANA = 5;
 /** Expandida, a faixa para nesta parte da janela e rola: a grade de horas continua à vista. */
 const PARTE_DA_JANELA = 0.4;
@@ -22,23 +25,34 @@ const COLUNA_DO_ITEM = 280;
 interface DosItens { hoje: string; aoAbrir: AoAbrirItem; escolhido: string | null; barraFina: object }
 
 /**
- * "Dia inteiro" da Semana (22/12): até 4 itens por dia, o "+3" que abre a lista do dia e, com algo escondido, "Expandir", que
- * mostra todos na própria faixa (com rolagem). Some quando a semana não tem item de dia inteiro.
+ * "Dia todo" da Semana (22/12): até 5 itens por dia ou 4 e o "+7", que abre a lista só daquele dia. Com algo escondido, a seta
+ * na coluna das horas mostra tudo na própria faixa (até 40% da janela, com rolagem por dentro; Esc recolhe). O rótulo tem o
+ * desenho das horas e fica na altura do primeiro item; a seta, na da última linha. Some quando a semana não tem item de dia inteiro.
  */
-export function FaixaDeDiaInteiro({ colunas, larguraDaCalha, aoVerDia, barraFina, ...dosItens }: DosItens & {
+export function FaixaDeDiaInteiro({ colunas, larguraDaCalha, aoVerDia, barraFina, aberta: escolhaAberta, aoAbrirTudo, ...dosItens }: DosItens & {
   colunas: readonly ColunaDoDia[]; larguraDaCalha: number; aoVerDia: (data: string, origem: HTMLElement | null) => void;
+  /** A escolha da pessoa, que vale entre as semanas (mora na `TelaDaAgenda`). */
+  aberta: boolean; aoAbrirTudo: (aberta: boolean) => void;
 }) {
   const { cores } = useTema();
   const { height } = useWindowDimensions();
-  const [expandida, setExpandida] = useState(false);
   // O item aberto (nome inteiro ao passar o mouse ou focar) cai por cima da grade: a faixa inteira sobe.
   const [itemAberto, setItemAberto] = useState(false);
+  const faixa = useRef<View>(null);
+  const recolhidos = colunas.map((c) => itensDaCelula(c.diaInteiro, LINHAS_NA_SEMANA));
+  const escondidos = recolhidos.reduce((soma, r) => soma + r.mais, 0);
+  const aberta = escolhaAberta && escondidos > 0;
+  useTeclado(aberta, ({ key, alvo }) => {
+    const no = elementoDaWeb(faixa.current);
+    if (key !== 'Escape' || !alvo || !no?.contains(alvo)) return false;
+    aoAbrirTudo(false);
+    // O item focado pode sair da tela: o foco fica na seta.
+    no.querySelector<HTMLElement>('[aria-expanded]')?.focus();
+    return true;
+  });
   if (!colunas.some((c) => c.diaInteiro.length)) return null;
-  const temMais = colunas.some((c) => c.diaInteiro.length > LINHAS_NA_SEMANA);
-  const aberta = expandida && temMais;
-  const Seta = aberta ? ChevronUp : ChevronDown;
-  const dias = colunas.map((c) => {
-    const { visiveis, mais } = itensDaCelula(c.diaInteiro, aberta ? c.diaInteiro.length : LINHAS_NA_SEMANA);
+  const dias = colunas.map((c, i) => {
+    const { visiveis, mais } = aberta ? { visiveis: c.diaInteiro, mais: 0 } : recolhidos[i];
     return (
       <View key={c.data} style={[estilos.dia, { borderLeftColor: cores.divisor }]}>
         {visiveis.map((item) => <ItemDaFaixa key={item.chave} item={item} {...dosItens} aoRotulo={setItemAberto} />)}
@@ -46,22 +60,29 @@ export function FaixaDeDiaInteiro({ colunas, larguraDaCalha, aoVerDia, barraFina
       </View>
     );
   });
+  const rotuloDaSeta = aberta ? 'Mostrar menos' : `Mostrar todos (mais ${escondidos})`;
   return (
-    <View testID="faixa-de-dia-inteiro" style={[estilos.linha, { borderBottomColor: cores.divisor }, itemAberto && estilos.porCima]}>
+    <View ref={faixa} testID="faixa-de-dia-inteiro" style={[estilos.linha, { borderBottomColor: cores.divisor }, itemAberto && estilos.porCima]}>
       <View style={[estilos.calha, { width: larguraDaCalha }]}>
-        <Texto variante="pequeno" cor={cores.textoSuave}>Dia inteiro</Texto>
-        {temMais ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={aberta ? 'Recolher dia inteiro' : 'Expandir dia inteiro'} aria-expanded={aberta}
-            onPress={() => setExpandida(!aberta)} style={(e) => [estilos.expandir, sobre(e) && { backgroundColor: cores.sobre }]}>
-            <Seta size={16} color={cores.texto} aria-hidden />
-            <Texto variante="pequeno" numberOfLines={1} style={estilos.forte}>{aberta ? 'Recolher' : 'Expandir'}</Texto>
-          </Pressable>
+        <View style={estilos.rotulo}><Texto variante="pequeno" cor={cores.textoSuave} numberOfLines={1} style={[estilos.normal, TABULAR]}>Dia todo</Texto></View>
+        {escondidos > 0 ? (
+          <View style={estilos.seta}>
+            <IconeBotao Icone={aberta ? ChevronUp : ChevronDown} rotulo={rotuloDaSeta} dica={rotuloDaSeta} expandido={aberta} compacto aoTocar={() => aoAbrirTudo(!aberta)} />
+          </View>
         ) : null}
       </View>
-      {aberta ? <ScrollView {...barraFina} style={{ maxHeight: Math.round(height * PARTE_DA_JANELA) }} contentContainerStyle={estilos.emLinha}>{dias}</ScrollView> : dias}
+      {aberta
+        ? <ScrollView {...barraFina} style={[LUGAR_DA_BARRA, { maxHeight: Math.round(height * PARTE_DA_JANELA) }]} contentContainerStyle={estilos.emLinha}>{dias}</ScrollView>
+        : <>{dias}<FolgaDaBarra barraFina={barraFina} /></>}
     </View>
   );
 }
+
+/** Web: o lugar da barra de rolagem fica sempre reservado, para os dias terem a mesma largura com e sem ela. */
+export const LUGAR_DA_BARRA = (Platform.OS === 'web' ? { scrollbarGutter: 'stable' } : {}) as ViewStyle;
+
+/** O mesmo lugar à direita das linhas que não rolam (o cabeçalho dos dias e a faixa recolhida): as colunas ficam no prumo das horas. */
+export const FolgaDaBarra = ({ barraFina }: { barraFina: object }) => <View {...barraFina} aria-hidden style={[estilos.folga, LUGAR_DA_BARRA]} />;
 
 function BotaoMais({ data, mais, aoTocar }: { data: string; mais: number; aoTocar: (data: string, origem: HTMLElement | null) => void }) {
   const { cores } = useTema();
@@ -106,16 +127,26 @@ export function ListaDeDiaInteiro({ itens, hoje, aoAbrir, escolhido, barraFina, 
   );
 }
 
+/** Em volta dos itens de cada dia. */
+const RESPIRO_DA_FAIXA = 2;
+/** O que o alvo do `IconeBotao` tem a mais que o desenho compacto, de cada lado. */
+const SOBRA_DO_ALVO = (ALVO_TOQUE - ALTURA_COMPACTA) / 2;
+
 const estilos = StyleSheet.create({
-  linha: { flexDirection: 'row', borderBottomWidth: 1, flexShrink: 0 },
+  // Acima da grade: o alvo de 44 da seta passa um pouco da borda de baixo.
+  linha: { flexDirection: 'row', borderBottomWidth: 1, flexShrink: 0, zIndex: 1 },
+  folga: { overflow: 'hidden', flexShrink: 0 },
   emLinha: { flexDirection: 'row' },
-  calha: { flexShrink: 0, paddingHorizontal: espaco(0.5), paddingTop: espaco(0.75) },
-  expandir: { minHeight: ALVO_TOQUE, marginHorizontal: -espaco(0.5), alignItems: 'center', justifyContent: 'center', borderRadius: 4 },
-  dia: { flex: 1, minWidth: 0, borderLeftWidth: 1, padding: 2, gap: 2 },
+  calha: { flexShrink: 0 },
+  rotulo: { height: ALTURA_COMPACTA, marginTop: RESPIRO_DA_FAIXA, paddingRight: espaco(1), alignItems: 'flex-end', justifyContent: 'center' },
+  normal: { fontFamily: fontes.normal },
+  // O desenho de 32 no prumo das horas (8 px da grade) e da última linha; o alvo de 44 sobra em volta.
+  seta: { position: 'absolute', right: espaco(1) - SOBRA_DO_ALVO, bottom: RESPIRO_DA_FAIXA - SOBRA_DO_ALVO },
+  dia: { flex: 1, minWidth: 0, borderLeftWidth: 1, padding: RESPIRO_DA_FAIXA, gap: 2 },
   reserva: { minHeight: ALTURA_COMPACTA },
   porCima: { zIndex: 30 },
   soltoDoFluxo: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 30 },
-  mais: { minHeight: ALTURA_COMPACTA, justifyContent: 'center', paddingHorizontal: espaco(0.75), borderRadius: 4 },
+  mais: { minHeight: ALTURA_COMPACTA, justifyContent: 'center', paddingLeft: INICIO_DO_TEXTO, borderRadius: 4 },
   forte: { fontFamily: fontes.semi },
   // Grade de horas e dia inteiro na proporção 3:2 (`GradeDeHorarios`).
   bloco: { flex: 2, minWidth: 0, borderRadius: RAIO, overflow: 'hidden' },

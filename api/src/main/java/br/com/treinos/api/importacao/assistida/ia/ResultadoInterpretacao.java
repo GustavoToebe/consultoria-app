@@ -15,14 +15,19 @@ import java.util.UUID;
  * e as dúvidas identificadas a serem resolvidas pelo treinador. {@code uso} é o que o provedor gastou (nulo nas regras):
  * só serve ao registro de uso do roteador.
  */
-public record ResultadoInterpretacao(List<PropostaGrupo> grupos, List<PropostaDuvida> duvidas, Uso uso) {
+public record ResultadoInterpretacao(List<PropostaGrupo> grupos, List<PropostaDuvida> duvidas, Uso uso,
+                                     br.com.treinos.api.receitas.ConteudoMobilidade mobilidade) {
+
+    public ResultadoInterpretacao(List<PropostaGrupo> grupos, List<PropostaDuvida> duvidas, Uso uso) {
+        this(grupos, duvidas, uso, null);
+    }
 
     public ResultadoInterpretacao(List<PropostaGrupo> grupos, List<PropostaDuvida> duvidas) {
         this(grupos, duvidas, null);
     }
 
     public ResultadoInterpretacao comUso(Uso outro) {
-        return new ResultadoInterpretacao(grupos, duvidas, outro);
+        return new ResultadoInterpretacao(grupos, duvidas, outro, mobilidade);
     }
 
     /** Uma chamada ao provedor: modelo, motivo da parada e tokens. Nada do conteúdo. */

@@ -32,7 +32,9 @@ function resumoDoDia(c: ContagemDoDia | undefined): string {
   const partes: string[] = [];
   if (c.compromissos) partes.push(`${c.compromissos} ${c.compromissos === 1 ? 'compromisso' : 'compromissos'}`);
   if (c.eventos) partes.push(`${c.eventos} ${c.eventos === 1 ? 'evento' : 'eventos'}`);
+  if (c.extras) partes.push(`${c.extras} ${c.extras === 1 ? 'outro' : 'outros'}`);
   if (c.atualizacoes) partes.push(`${c.atualizacoes} ${c.atualizacoes === 1 ? 'atualização' : 'atualizações'}`);
+  if (c.retornos) partes.push(`${c.retornos} ${c.retornos === 1 ? 'retorno' : 'retornos'}`);
   return partes.join(', ');
 }
 

@@ -407,6 +407,26 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void anonimizarApagaOSlugDoAvisoDoLinkCanceladoEPagoMesmoAssim() throws Exception {
+        ligarInfinitePay();
+        String id = comProposta(VALOR_COMBINADO);
+        String cobranca = gerarInfinite(id).path("id").asString();
+        api.delete("/inscricoes/" + id + "/cobranca-online/" + cobranca, admin, 200);
+        String transacao = transacao();
+        pagarNaInfinite(cobranca, transacao, VALOR_COMBINADO);
+        assertThat(aviso(transacao)).isEqualTo("CONFERIR:COBRANCA_CANCELADA");
+        banco.update("update aviso_de_pagamento set slug = 'slug-ficticio' where consultoria_id = ? and transacao = ?",
+                consultoria, transacao);
+        String aluno = aprovar(id, "COBRAR_DEPOIS", Map.of("planoComercialId", plano), 200).path("alunoId").asString();
+
+        api.patch("/alunos/" + aluno + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + aluno + "/anonimizar", admin, Map.of("nomeConfirmado", NOME), 200);
+
+        assertThat(banco.queryForObject("select slug from aviso_de_pagamento where consultoria_id = ? and transacao = ?",
+                String.class, consultoria, transacao)).isNull();
+    }
+
+    @Test
     void confirmarAMaoEncerrarAprovarOuTrocarAContaDerrubaOLinkAberto() throws Exception {
         ligarInfinitePay();
         String manual = comProposta(VALOR_COMBINADO);

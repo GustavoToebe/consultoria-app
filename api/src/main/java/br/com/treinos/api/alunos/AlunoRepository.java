@@ -50,6 +50,10 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
     /** O aluno do usuário (único por consultoria da sessão); de outra consultoria ou sem aluno, vazio. */
     Optional<Aluno> findByUsuarioId(UUID usuarioId);
 
+    /** Nomes dos outros alunos da consultoria: o assistente confere se o nome dito no pedido serve a um só. */
+    @Query("select a.nome from Aluno a where a.id <> :id and a.anonimizadoEm is null")
+    List<String> nomesDosOutros(UUID id);
+
     /** Como {@link #findByUsuarioId}, travando a linha (moderação do apelido). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Aluno a where a.usuarioId = :usuarioId")
@@ -83,14 +87,6 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
     boolean existsByIdAndAcessoDesativadoMotivo(UUID id, MotivoDoAcessoDesativado motivo);
 
     long countByAtivoTrue();
-
-    /**
-     * Alunos ativos com mais treinos concluídos (aceitos, não reabertos) do que {@code treinos}: a posição de um aluno no
-     * ranking de constância da comunidade é este número + 1. Uma consulta só, sem nome nem id de ninguém.
-     */
-    @Query("select count(a) from Aluno a where a.ativo = true and (select count(s) from SessaoConcluida s "
-            + "where s.alunoId = a.id and s.situacao = 'ACEITO' and s.concluida = true and s.soGuia = false) > :treinos")
-    long contarAtivosComMaisTreinosConcluidos(long treinos);
 
     List<Aluno> findByAtivoTrueOrderByNomeAsc();
 

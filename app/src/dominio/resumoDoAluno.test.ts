@@ -58,6 +58,10 @@ describe('proximoPassoDoAluno', () => {
     expect(proximoPassoDoAluno({ aluno: ativo, atualizacao: { fase: 'REVISADA', diasDeAtraso: 0 }, pasta: p, pastas: [p], hoje: HOJE, fontes: OK }))
       .toEqual({ texto: 'A pasta Ciclo 5 termina hoje. Renove para o próximo ciclo.', acao: 'renovar', tipo: 'atencao' });
   });
+  it('sem permissão de pasta, o aviso de renovar manda pedir ao responsável', () => {
+    expect(proximoPassoDoAluno({ aluno: ativo, atualizacao: null, pasta: p, pastas: [p], hoje: HOJE, fontes: OK, podeRenovar: false }).texto)
+      .toBe('A pasta Ciclo 5 termina hoje. Peça ao responsável para renovar.');
+  });
   it('atraso é perigo e não tem botão', () => {
     expect(proximoPassoDoAluno({ aluno: ativo, atualizacao: { fase: 'ATRASADA', diasDeAtraso: 2 }, pasta: p, pastas: [p], hoje: HOJE, fontes: OK }))
       .toMatchObject({ acao: null, tipo: 'perigo', texto: 'A atualização está atrasada há 2 dias. Vale falar com o aluno.' });

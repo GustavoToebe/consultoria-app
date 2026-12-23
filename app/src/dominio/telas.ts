@@ -42,6 +42,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'agenda', rotulo: 'Agenda', href: '/treinador/agenda', palavras: ['semana', 'calendario', 'proximas', 'vencem', 'dias', 'prazos', 'compromissos', 'consultas', 'retornos', 'horarios', 'presencial', 'mes', 'ano', 'eventos', 'agendas'], permissao: null },
   { id: 'comunidade', rotulo: 'Comunidade', href: '/treinador/comunidade', palavras: ['mural', 'auloes', 'aulas', 'videos', 'comunidade'], permissao: null },
   { id: 'satisfacao', rotulo: 'Satisfação', href: '/treinador/satisfacao', palavras: ['nps', 'pesquisa', 'avaliacao', 'nota', 'opiniao', 'feedback', 'promotores', 'detratores', 'satisfeito', 'reclamacao'], permissao: null },
+  { id: 'automacoes', rotulo: 'Automações', href: '/treinador/automacoes', palavras: ['automatico', 'mensagem', 'aviso', 'boas-vindas', 'aniversario', 'sem treino', 'elogio', 'pergunta semanal', 'revisar', 'caixa'], permissao: null },
   { id: 'planejamento', rotulo: 'Planejamento', href: '/treinador/planejamento', palavras: ['modelos', 'treinos', 'dietas', 'mobilidade', 'pacotes', 'receitas', 'formularios'], permissao: null },
   { id: 'biblioteca', rotulo: 'Biblioteca', href: '/treinador/biblioteca', palavras: ['exercicios', 'alimentos', 'suplementos', 'videos', 'catalogo', 'conteudo'], permissao: null },
   { id: 'interessados', rotulo: 'Interessados', href: '/treinador/interessados', palavras: ['inscricoes', 'inscricao', 'link de inscricao', 'fila', 'candidatos', 'novos alunos', 'whatsapp', 'captacao'], permissao: null },
@@ -200,6 +201,7 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   ['/treinador/configuracoes/padroes-do-acompanhamento', 'Padrões do acompanhamento'],
   ['/treinador/configuracoes/editor-de-treino', 'Editor de treino'],
   ['/treinador/configuracoes/reengajamento', 'Aviso para quem sumiu'],
+  ['/treinador/configuracoes/gamificacao', 'Gamificação'],
   ['/treinador/configuracoes/assistente-de-ia', 'Assistente de IA'],
   // Itens que abrem só uma parte de uma tela do menu principal (28/11): o nome é o do item, que é o h1 à direita.
   ['/treinador/configuracoes/equipe-membros', 'Membros e convites'],
@@ -265,6 +267,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/interessados', '/treinador/perfil'],
   ['/treinador/contratos', '/treinador/perfil'],
   ['/treinador/satisfacao', '/treinador/perfil'],
+  ['/treinador/automacoes', '/treinador/perfil'],
   ['/treinador/marca', '/treinador/perfil'],
   ['/treinador/documentos', '/treinador/perfil'],
   ['/treinador/ajuda', '/treinador/perfil'],
@@ -281,6 +284,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/configuracoes/padroes-do-acompanhamento', '/treinador/configuracoes'],
   ['/treinador/configuracoes/editor-de-treino', '/treinador/configuracoes'],
   ['/treinador/configuracoes/reengajamento', '/treinador/configuracoes'],
+  ['/treinador/configuracoes/gamificacao', '/treinador/configuracoes'],
   ['/treinador/configuracoes/assistente-de-ia', '/treinador/configuracoes'],
   ['/treinador/meus-dados', '/treinador/perfil'],
   ['/treinador/seguranca', '/treinador/perfil'],
@@ -289,7 +293,10 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/aluno/ciclo', '/aluno/conta'],
   // O histórico do sino abre pelo Início (N5, 21/12).
   ['/aluno/notificacoes', '/aluno'],
+  // As conquistas abrem pelo cartão da patente do Início.
+  ['/aluno/conquistas', '/aluno'],
   ['/aluno/exames', '/aluno/conta'],
+  ['/aluno/mensagens', '/aluno/conta'],
   ['/aluno/ajuda', '/aluno/conta'],
   ['/aluno/termos', '/aluno/conta'],
 ];
@@ -325,8 +332,10 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/anamnese', 'Anamnese'],
   ['/aluno/ciclo', 'Ciclo menstrual'],
   ['/aluno/exames', 'Meus exames'],
+  ['/aluno/mensagens', 'Mensagens'],
   ['/aluno/conta', 'Conta'],
   ['/aluno/notificacoes', 'Notificações'],
+  ['/aluno/conquistas', 'Conquistas'],
   ['/aluno/ajuda', 'Ajuda'],
   ['/aluno/termos', 'Termos e privacidade'],
   ['/entrar', 'Entrar'],

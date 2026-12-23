@@ -50,18 +50,20 @@ public class ProvisionamentoService {
     private final ConsultoriaRepository consultorias;
     private final CriacaoDeConta criacao;
     private final IntegracaoProperties propriedades;
+    private final BoasVindasClienteEmail boasVindas;
     private final JsonMapper json;
     private final String appUrl;
 
     public ProvisionamentoService(IntegracaoRepositorio repositorio, ContaLocalRepositorio contas,
                                   ConsultoriaRepository consultorias, CriacaoDeConta criacao,
-                                  IntegracaoProperties propriedades, JsonMapper json,
+                                  IntegracaoProperties propriedades, BoasVindasClienteEmail boasVindas, JsonMapper json,
                                   @Value("${treinos.app-url}") String appUrl) {
         this.repositorio = repositorio;
         this.contas = contas;
         this.consultorias = consultorias;
         this.criacao = criacao;
         this.propriedades = propriedades;
+        this.boasVindas = boasVindas;
         this.json = json;
         this.appUrl = appUrl.replaceAll("/+$", "");
     }
@@ -116,6 +118,7 @@ public class ProvisionamentoService {
         }
 
         Instant agora = Instant.now();
+        DireitosLocais antesDaGravacao = contas.direitos(consultoriaId).orElse(null);
         contas.aplicarSeMaisNova(r.direitos().paraLocal(consultoriaId, agora));
         // Reler depois do upsert: outra contratação pode ter adotado a linha entre a conferência acima e a gravação (a adoção é atômica).
         DireitosLocais gravada = contas.direitos(consultoriaId).orElse(null);
@@ -123,6 +126,7 @@ public class ProvisionamentoService {
             throw new ConflictException("Esta consultoria já está vinculada a outra contratação.", "CONSULTORIA_JA_VINCULADA");
         }
         contas.confirmar(consultoriaId, agora);
+        boasVindas.aposGravarDireitos(consultoriaId, antesDaGravacao);
         long versaoAplicada = gravada == null ? r.direitos().versao() : gravada.versao();
 
         Map<String, Object> administrador = new LinkedHashMap<>();

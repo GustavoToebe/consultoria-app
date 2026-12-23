@@ -1,6 +1,8 @@
 package br.com.treinos.api.mobilidade;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import org.springframework.context.ApplicationEventPublisher;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
@@ -58,9 +60,12 @@ public class MobilidadeRegistroService {
     private final JsonMapper json;
     private final TravaDaPastaConcluida trava;
 
+    private final ApplicationEventPublisher eventos;
+
     public MobilidadeRegistroService(MobilidadeRegistroUpsert upsert, MobilidadeRegistroRepository registros,
                                      PlanoMobilidadeVersaoRepository versoes, PlanoMobilidadeRepository planos,
-                                     AlunoRepository alunos, JsonMapper json, TravaDaPastaConcluida trava) {
+                                     AlunoRepository alunos, JsonMapper json, TravaDaPastaConcluida trava, ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.trava = trava;
         this.upsert = upsert;
         this.registros = registros;
@@ -104,6 +109,7 @@ public class MobilidadeRegistroService {
             existentes.putIfAbsent(r.id(), chaveDe(alunoId, r));
             resultados.add(new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null));
         }
+        eventos.publishEvent(new AtividadeDoAluno(consultoriaId, alunoId));
         return new LoteResponse(resultados);
     }
 

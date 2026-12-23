@@ -42,7 +42,8 @@ class MetricasHttpIntegrationTest extends AbstractIntegrationTest {
 
         HttpResponse<String> metricas = consultar("/monitoramento/metrics", CREDENCIAL);
         assertThat(metricas.statusCode()).isEqualTo(200);
-        assertThat(metricas.body()).contains("ecossistema_http_servidor_duracao_seconds_count", "ecossistema_jvm_memoria_bytes")
+        assertThat(metricas.body()).contains("ecossistema_http_servidor_duracao_seconds_count", "ecossistema_jvm_memoria_bytes",
+                "treinos_saida_central_falhas ")
                 .doesNotContain("uri=", "tenant=", "/actuator/health", "credencial_local");
         assertThat(metricas.headers().firstValue("Cache-Control")).contains("no-store");
     }

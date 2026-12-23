@@ -1,5 +1,7 @@
 # XP e níveis
 
+> **Encerrado em 22/12:** o nível "1 + XP / 100" foi trocado por patente, extrato de XP e emblemas (`gamificacao-ranks-e-emblemas-22-12.md`). Fica como registro.
+
 Situação: Passos 1 a 3 na main; a continuação é [gamificacao-ranks-e-emblemas-22-12.md](gamificacao-ranks-e-emblemas-22-12.md), que substitui valores, curva e telas · Onde: main · Atualizado: 22/12/2026
 
 Fonte: leitura do código em 16/11/2026 (mapa do explorador), base 1f33299d. Validade: vale enquanto `comunidade/RegrasDoPerfil`, `TipoConquista` e `ConquistaAluno` não mudarem; se mudarem, reconferir a seção "O que já existe".

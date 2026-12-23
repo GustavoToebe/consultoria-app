@@ -4,10 +4,11 @@ import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { listarColegasDaComunidade } from '../api/comunidade';
 import { colunasPorCelula } from '../dominio/colunasPorCelula';
+import { nomeDaPatente } from '../dominio/gamificacao';
 import { dividirEmColunas } from '../dominio/listaEmColunas';
 import { molduraDoPerfil } from '../dominio/perfilDaComunidade';
 import {
-  colegasDaPrimeiraPagina, erroDaLeitura, haMaisColegas, juntarPaginaDeColegas, proximaPaginaDeColegas, rotuloDoColega, TEXTO_LIMITE_DE_LEITURA, textoDoNivel,
+  colegasDaPrimeiraPagina, erroDaLeitura, haMaisColegas, juntarPaginaDeColegas, proximaPaginaDeColegas, rotuloDoColega, TEXTO_LIMITE_DE_LEITURA,
   type ColegasLidos,
 } from '../dominio/perfilDoColega';
 import { useTema } from '../tema/TemaProvider';
@@ -103,7 +104,7 @@ export function ListaDeColegas({ aoAbrir }: { aoAbrir: (autorId: string) => void
                     <LinhaDaLista
                       key={c.autorId}
                       titulo={c.nome}
-                      metadados={textoDoNivel(c.nivel)}
+                      metadados={c.patente ? nomeDaPatente(c.patente) : undefined}
                       rotulo={rotuloDoColega(c)}
                       inicio={<FotoDoColega autorId={c.autorId} nome={c.nome} temFoto={c.temFoto} tamanho={FOTO} cor={cores.bordaCampo} moldura={moldura} />}
                       aoTocarTextos={() => aoAbrir(c.autorId)}

@@ -47,7 +47,14 @@ public class ValidadorTreino {
             ConteudoTreino.CIRCUITO, 3,
             ConteudoTreino.PRE_EXAUSTAO, 2,
             ConteudoTreino.POS_EXAUSTAO, 2);
-    private static final int MAXIMO_DE_VOLTAS = 20;
+    public static final int MAXIMO_DE_VOLTAS = 20;
+
+    /** Quantidade de exercícios que a técnica de grupo aceita (pré e pós-exaustão: exatamente 2). Quem importa usa a mesma regra. */
+    public static boolean tamanhoDoGrupoServe(String tecnica, int exercicios) {
+        Integer minimo = tecnica == null ? null : MINIMO_POR_GRUPO.get(tecnica);
+        boolean par = ConteudoTreino.PRE_EXAUSTAO.equals(tecnica) || ConteudoTreino.POS_EXAUSTAO.equals(tecnica);
+        return minimo != null && exercicios >= minimo && exercicios <= (par ? 2 : MAXIMO_POR_GRUPO);
+    }
 
     private final VideoUrls videoUrls;
 

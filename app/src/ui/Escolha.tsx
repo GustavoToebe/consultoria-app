@@ -54,7 +54,8 @@ interface Props<T> {
 /**
  * Escolha entre poucas opções (dia da semana, tipo de série, tema), com seleção neutra (`ui/selecao.ts`): até cinco
  * opções viram um grupo segmentado (trilha `superficie2`, a escolhida sobe com contorno forte); mais que isso, chips
- * soltos que quebram linha, com ✓ na escolhida.
+ * soltos que quebram linha, com ✓ na escolhida. Sem escolha, o contorno forte fica na trilha: nos temas escuros o fundo dela
+ * quase some no cartão (~1,07:1) e "Sim  Não" parecia texto solto.
  */
 export function Escolha<T extends string | number | null>({ opcoes, valor, aoMudar, rotulo, descricao, limpavel, compacta, distribuida, largura, segmentosIguais, chips, erro, ref }: Props<T>) {
   const { cores } = useTema();
@@ -71,10 +72,11 @@ export function Escolha<T extends string | number | null>({ opcoes, valor, aoMud
   // Segmento só para uma escolha curta de rótulos (até cinco); com contagem são filtros, que ficam em chips.
   const segmento = !chips && opcoes.length <= 5 && opcoes.every((o) => o.contagem === undefined);
   const iguais = segmento && !!segmentosIguais;
+  const semEscolha = !opcoes.some((o) => o.valor === valor);
   return (
     <View ref={grupo} style={[estilos.campo, erro ? { borderWidth: 1, borderColor: cores.perigo, borderRadius: RAIO, padding: espaco(1) } : null]} aria-invalid={!!erro}>
       {rotulo ? <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto> : null}
-      <ToggleGroup type="single" role="radiogroup" accessibilityRole="radiogroup" value={String(opcoes.findIndex((o) => o.valor === valor))} onValueChange={(v) => { if (v === undefined || v === '') { if (limpavel) aoMudar(null as T); return; } const opcao = opcoes[Number(v)]; if (opcao) aoMudar(opcao.valor); }} style={[estilos.linha, compacta && estilos.linhaCompacta, segmento && [estilos.trilha, distribuida && { alignSelf: 'stretch' }, distribuida === 'larguraToda' && { width: '100%' }, largura === undefined ? null : { width: largura }, iguais && estilos.trilhaIgual, { backgroundColor: cores.superficie2 }], erro ? { borderColor: cores.perigo } : null]} accessibilityLabel={rotulo ?? descricao} accessibilityHint={erro ?? undefined}>
+      <ToggleGroup type="single" role="radiogroup" accessibilityRole="radiogroup" value={String(opcoes.findIndex((o) => o.valor === valor))} onValueChange={(v) => { if (v === undefined || v === '') { if (limpavel) aoMudar(null as T); return; } const opcao = opcoes[Number(v)]; if (opcao) aoMudar(opcao.valor); }} style={[estilos.linha, compacta && estilos.linhaCompacta, segmento && [estilos.trilha, distribuida && { alignSelf: 'stretch' }, distribuida === 'larguraToda' && { width: '100%' }, largura === undefined ? null : { width: largura }, iguais && estilos.trilhaIgual, { backgroundColor: cores.superficie2, borderColor: semEscolha ? cores.bordaCampo : cores.divisor }]]} accessibilityLabel={rotulo ?? descricao} accessibilityHint={erro ?? undefined}>
         {opcoes.map((o, indice) => {
           const ativo = o.valor === valor;
           // Desabilitada e selecionada ao mesmo tempo fica igual à desabilitada não selecionada (hoje nenhuma tela faz isso).
@@ -111,7 +113,7 @@ export function Escolha<T extends string | number | null>({ opcoes, valor, aoMud
 const estilos = StyleSheet.create({
   campo: { gap: espaco(0.5) },
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.75) },
-  trilha: { gap: 2, padding: 3, borderRadius: RAIO_CONTROLE + 3, alignSelf: 'flex-start', maxWidth: '100%' },
+  trilha: { gap: 2, padding: 2, borderWidth: 1, borderRadius: RAIO_CONTROLE + 3, alignSelf: 'flex-start', maxWidth: '100%' },
   opcao: {
     maxWidth: '100%',
     height: 'auto',

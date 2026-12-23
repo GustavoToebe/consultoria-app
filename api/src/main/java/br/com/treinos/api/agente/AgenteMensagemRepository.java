@@ -12,6 +12,8 @@ public interface AgenteMensagemRepository extends JpaRepository<AgenteMensagem, 
 
     List<AgenteMensagem> findByConversaIdOrderByCriadoEmAsc(UUID conversaId);
 
+    List<AgenteMensagem> findByConversaIdInAndPapelOrderByCriadoEmAsc(java.util.Collection<UUID> conversaIds, String papel);
+
     /** Retenção: mensagens (e, em cascata, alterações) escritas antes do limite. Do tenant atual. */
     @Modifying
     @Query("delete from AgenteMensagem m where m.criadoEm < :limite")

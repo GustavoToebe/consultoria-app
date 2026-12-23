@@ -18,14 +18,14 @@ Permitir que o treinador e sua equipe consultem dados da consultoria e editem ra
 | 6 | Expansão comercial | Adicionais mensais na assinatura (+500 por R$ 29,90 · +1.500 por R$ 69,90 · +4.000 por R$ 149,90) e recarga avulsa não-expirável (+300 por R$ 24,90, consumida só após zerar a franquia mensal) | Proposta alinhada em 15/12 |
 | 7 | Segurança de mutação | Agente **só grava em rascunho** (com lock otimista e validadores existentes); nunca publica plano sozinho, nunca executa ação financeira/cobrança, nunca apaga/anonimiza aluno e nunca dispara WhatsApp externo | Gustavo (15/12/2026) |
 | 8 | Blindagem de escopo | Recusa imediata de 1 linha para qualquer assunto fora da consultoria (programação, veículos, textos gerais, opinião médica/hormonal); dados de alunos e memórias entram isolados contra *prompt injection* | Gustavo (15/12/2026) |
-| 9 | Customização do agente | Nome de fábrica **Over** (rebatizável por consultoria), avatar/forma animada nas cores da marca (`corPrimaria`/`temaPadrao`, logo ou PNG próprio), tom de resposta e lista editável de memórias/preferências aprendidas | Gustavo (21/12/2026) |
+| 9 | Customização do agente | Nome de fábrica **Over** (rebatizável por consultoria), avatar/forma animada nas cores da marca (`corPrimaria`/`temaPadrao`, logo ou PNG próprio; **aparência retirada em 22/12: o rosto é sempre o símbolo do Overtraining**), tom de resposta e lista editável de memórias/preferências aprendidas | Gustavo (21/12/2026) |
 
 ## Passos
 
 - [ ] 1. Motor do agente, cliente Claude com `tool_use`, travas de escopo e contabilidade local de Créditos — commit/run: —
 - [ ] 2. Ferramentas (*tools*) cirúrgicas de consulta e edição em rascunho (Treino, Dieta, equivalência nutricional, Pastas e Ficha) — commit/run: —
 - [ ] 3. Identidade customizável ("Seu agente, moldado por você") e memória de preferências da consultoria — commit/run: —
-- [x] 4. Interface do Assistente no app (painel lateral / `Folha`, anel de créditos, cartões *Antes → Depois* e tela em Configurações) — commit: pendente
+- [x] 4. Interface do Assistente no app (painel lateral / `Folha`, anel de créditos, cartões *Antes → Depois* e tela em Configurações) — commit: pendente. **22/12:** o gatilho virou um balão flutuante com a conversa numa janela junto dele, e o anel virou o número no topo (`docs/regras/app-navegacao-e-configuracoes.md`); falta encaixar `OpcaoMostrarBalao` em Aparência e preferências. As rotas e colunas de avatar da API ficaram sem tela.
 - [ ] 5. Integração comercial com a Central (`creditos_ia` em *Assinatura e faturas*, pacotes adicionais mensais e recarga avulsa) — commit/run: —
 - [ ] 6. (Opcional futuro) Conector MCP remoto (`/mcp`) reaproveitando as mesmas *tools* Java para planos Pro / pacotes de IA — commit/run: —
 

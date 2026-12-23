@@ -40,6 +40,14 @@ dieta e as preferências de trabalho da consultoria. O assistente não consulta 
 do cadastro. Os dados servem para responder e preparar o que a equipe pediu, e não para propaganda. As conversas são
 apagadas depois de 90 dias.
 
+**Ações do assistente sobre cobrança, exclusão e acesso.** Quando a equipe pede, o assistente pode propor: mudar o
+vencimento de uma cobrança, registrar um pagamento já recebido, excluir um treino ou uma dieta que nunca foi publicado
+e desativar ou reativar o acesso do aluno ao aplicativo. A ação só é feita depois de duas confirmações de uma pessoa da
+equipe que tenha permissão para isso. Vai ao provedor o que a equipe escreveu na conversa, que pode citar valores ou
+pagamentos. Para estas ações, o sistema não envia ao provedor o valor, o vencimento nem a situação das cobranças: diz
+apenas se o cartão de confirmação foi mostrado ou responde com uma recusa de texto fixo. Ficam registrados quem pediu e
+confirmou, qual foi a ação e quando. [REVISAR COM ADVOGADO: valores e pagamentos de alunos citados pela equipe na conversa e enviados ao provedor de IA]
+
 ## 6. Onde os dados ficam
 Os dados ficam em servidor localizado no **Canadá**. Isso é uma transferência internacional de dados, feita com as
 medidas de segurança descritas abaixo. [REVISAR COM ADVOGADO: base legal da transferência internacional]

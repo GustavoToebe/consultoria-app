@@ -1,7 +1,7 @@
 import { chaveDaTag } from './tagsDeAluno';
 
 /**
- * A lista de gestão das tags (Configurações › Tags dos alunos, 28/11): ordem, busca, "Mais usadas" e os textos da
+ * A lista de gestão das tags (Configurações › Tags dos alunos, 28/11): ordem, busca e os textos da
  * contagem. Puras; a tela só desenha. O nome da tag é do treinador e nunca opina sobre nada.
  */
 
@@ -21,14 +21,6 @@ export function ordenarTags<T extends { nome: string }>(tags: readonly T[]): T[]
 export function tagsDaLista<T extends { nome: string }>(tags: readonly T[], busca: string): T[] {
   const chave = mostrarBuscaDasTags(tags.length) ? chaveDaTag(busca) : '';
   return ordenarTags(chave ? tags.filter((t) => chaveDaTag(t.nome).includes(chave)) : tags);
-}
-
-/** Mínimo para a coluna "Mais usadas" valer a pena (com uma ou duas ela só repete a lista). */
-export const MINIMO_DE_MAIS_USADAS = 3;
-
-/** As mais usadas: mais alunos primeiro, empate pelo nome; tag sem aluno não entra; no máximo `max`. */
-export function maisUsadas<T extends { nome: string; totalAlunos: number }>(tags: readonly T[], max = 5): T[] {
-  return ordenarTags(tags.filter((t) => t.totalAlunos > 0)).sort((a, b) => b.totalAlunos - a.totalAlunos).slice(0, max);
 }
 
 /** "Nenhum aluno", "1 aluno", "12 alunos". */

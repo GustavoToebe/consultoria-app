@@ -11,15 +11,23 @@ import { marcaParaTexto, textoSobre } from '../tema/tokens';
  * seguem o `cabecalho.estilo` (FAIXA = preenchido com o destaque; LINHA e CARTAO = leve), porque `tabelas.estilo` só
  * escolhe linhas, listras ou cartões.
  *
- * Acrescentar `rodape` e `secoes` (N2): um grupo novo em `ESQUEMA`, o valor dele em cada modelo de `MODELOS` e o rótulo
- * em `ROTULOS`; `normalizar`, `resolver` e a contagem leem o `ESQUEMA`. Campo de texto livre (rodapé) pede um tipo novo de
- * regra em `ESQUEMA` (hoje só lista fechada e booleano).
+ * Dois tipos de grupo (22/12, N2 e N3): os de ESTILO (`GRUPOS_DE_ESTILO`), que o modelo define e trocar de modelo zera; e os
+ * de CONTEÚDO (rodapé e um grupo por documento), que têm o mesmo padrão em todo modelo e continuam quando o modelo muda.
+ * O espelho é `OpcoesPdf.java`; o par é conferido pelos casos de `api/src/test/resources/paridade-opcoes-pdf`.
  */
 
 const BOOLEANO = 'booleano' as const;
 
-/** Fonte única das opções: grupo → opção → valores aceitos (lista fechada) ou `BOOLEANO`. */
-const ESQUEMA = {
+/** Limites dos textos livres (em unidades UTF-16, como o `String.length` dos dois lados). */
+export const RODAPE_MAXIMO = 300;
+export const TEXTO_LIVRE_MAXIMO = 1000;
+
+/** Ordem e seções escondidas são listas sem repetição do que cada documento tem; os nomes ficam em `secoesDoPdf`. */
+const secoes = <const O extends readonly string[], const E extends readonly string[]>(ordem: O, ocultas: E) =>
+  ({ ordem: { varias: ordem }, ocultas: { varias: ocultas }, textoLivre: { texto: TEXTO_LIVRE_MAXIMO } });
+
+/** Fonte única das opções: grupo → opção → lista fechada, `BOOLEANO`, `{ varias }` (lista sem repetição) ou `{ texto }` (limite). */
+export const ESQUEMA = {
   cores: { destaque: ['MARCA', 'GRAFITE', 'AZUL', 'INDIGO', 'VERDE', 'TURQUESA', 'MAGENTA', 'BRONZE'] },
   texto: { fonte: ['SEM_SERIFA', 'SERIFADA', 'CONDENSADA'], tamanho: ['P', 'M', 'G'] },
   cabecalho: {
@@ -29,10 +37,28 @@ const ESQUEMA = {
     mostrarNome: BOOLEANO,
   },
   tabelas: { estilo: ['LINHAS', 'LISTRADA', 'CARTOES'], densidade: ['COMPACTA', 'NORMAL', 'ESPACOSA'] },
+  rodape: { texto: { texto: RODAPE_MAXIMO }, emissao: BOOLEANO, whatsapp: BOOLEANO, redes: BOOLEANO },
+  treino: {
+    ...secoes(['APRESENTACAO', 'SESSOES', 'GLOSSARIO', 'INSTRUCOES', 'TEXTO'], ['APRESENTACAO', 'GLOSSARIO', 'INSTRUCOES']),
+    tabelaDaSemana: BOOLEANO,
+    paginaPorSessao: BOOLEANO,
+  },
+  dieta: {
+    ...secoes(
+      ['IDENTIFICACAO', 'REFEICOES', 'ORIENTACOES', 'SUPLEMENTOS', 'ERGOGENICOS', 'PESO', 'LISTA', 'TEXTO'],
+      ['IDENTIFICACAO', 'ORIENTACOES', 'SUPLEMENTOS', 'ERGOGENICOS', 'PESO'],
+    ),
+    formaPadrao: ['SIMPLES', 'DETALHADO'],
+  },
+  mobilidade: secoes(['ORIENTACOES', 'SECOES', 'TEXTO'], ['ORIENTACOES']),
+  listaDeCompras: secoes(['LISTA', 'TEXTO'], []),
+  cargas: secoes(['RESUMO', 'CARGAS', 'TEXTO'], ['RESUMO']),
+  avaliacaoFisica: secoes(['MEDIDAS', 'PESO', 'GRAFICO', 'OBSERVACOES', 'TEXTO'], ['PESO', 'GRAFICO', 'OBSERVACOES']),
 } as const;
 
 type Esquema = typeof ESQUEMA;
-type ValorDe<E> = E extends readonly (infer V)[] ? V : boolean;
+type ValorDe<E> = E extends readonly (infer V)[] ? V : E extends { varias: readonly (infer V)[] } ? V[] : E extends { texto: number } ? string : boolean;
+type Regra = readonly string[] | typeof BOOLEANO | { varias: readonly string[] } | { texto: number };
 
 /** Valores completos de todas as opções (o que o gerador de CSS lê). */
 export type ValoresPdf = { -readonly [G in keyof Esquema]: { -readonly [K in keyof Esquema[G]]: ValorDe<Esquema[G][K]> } };
@@ -40,6 +66,10 @@ export type ValoresPdf = { -readonly [G in keyof Esquema]: { -readonly [K in key
 export type OpcoesPdf = { [G in keyof ValoresPdf]?: Partial<ValoresPdf[G]> };
 
 export type DestaquePdf = ValoresPdf['cores']['destaque'];
+
+/** O que o modelo define; o resto (rodapé e seções) é conteúdo da consultoria e não muda com o modelo. */
+const GRUPOS_DE_ESTILO = ['cores', 'texto', 'cabecalho', 'tabelas'] as const;
+type EstiloPdf = Pick<ValoresPdf, (typeof GRUPOS_DE_ESTILO)[number]>;
 
 export const MODELOS_PDF = [
   { id: 'CLASSICO', nome: 'Clássico', descricao: 'Faixa da marca no alto e cabeçalhos de tabela preenchidos com a cor de destaque.' },
@@ -53,7 +83,7 @@ export const MODELOS_PDF = [
 export type ModeloPdf = (typeof MODELOS_PDF)[number]['id'];
 
 /** Valores de cada modelo. `CLASSICO`, `MINIMALISTA` e `MARCANTE` descrevem o visual de `pdf/cssDosTemas.ts` e `pdf/html.ts`. */
-const MODELOS: Record<ModeloPdf, ValoresPdf> = {
+const ESTILOS: Record<ModeloPdf, EstiloPdf> = {
   CLASSICO: {
     cores: { destaque: 'MARCA' },
     texto: { fonte: 'SEM_SERIFA', tamanho: 'M' },
@@ -92,6 +122,18 @@ const MODELOS: Record<ModeloPdf, ValoresPdf> = {
   },
 };
 
+const SECOES_DO_PADRAO = { ocultas: [], textoLivre: '' };
+/** Rodapé e seções de fábrica: sem rodapé próprio, todas as seções à vista na ordem de sempre (o PDF de antes das opções). */
+const CONTEUDO_PADRAO: Omit<ValoresPdf, keyof EstiloPdf> = {
+  rodape: { texto: '', emissao: false, whatsapp: false, redes: false },
+  treino: { ordem: [...ESQUEMA.treino.ordem.varias], ...SECOES_DO_PADRAO, tabelaDaSemana: true, paginaPorSessao: false },
+  dieta: { ordem: [...ESQUEMA.dieta.ordem.varias], ...SECOES_DO_PADRAO, formaPadrao: 'SIMPLES' },
+  mobilidade: { ordem: [...ESQUEMA.mobilidade.ordem.varias], ...SECOES_DO_PADRAO },
+  listaDeCompras: { ordem: [...ESQUEMA.listaDeCompras.ordem.varias], ...SECOES_DO_PADRAO },
+  cargas: { ordem: [...ESQUEMA.cargas.ordem.varias], ...SECOES_DO_PADRAO },
+  avaliacaoFisica: { ordem: [...ESQUEMA.avaliacaoFisica.ordem.varias], ...SECOES_DO_PADRAO },
+};
+
 /** Valor desconhecido, nulo ou ausente cai em `CLASSICO` (o que a API manda é conferido contra a lista, nunca confiado). */
 export function modeloValido(valor: unknown): ModeloPdf {
   return MODELOS_PDF.find((m) => m.id === valor)?.id ?? 'CLASSICO';
@@ -99,15 +141,24 @@ export function modeloValido(valor: unknown): ModeloPdf {
 
 /** Os valores completos do modelo (cópia: quem recebe pode mexer sem alterar o modelo). */
 export function valoresDoModelo(modelo: unknown): ValoresPdf {
-  return structuredClone(MODELOS[modeloValido(modelo)]);
+  return structuredClone({ ...ESTILOS[modeloValido(modelo)], ...CONTEUDO_PADRAO });
 }
 
 // Acesso genérico por grupo e chave (o `ESQUEMA` dirige tudo); os tipos públicos acima garantem a forma de fora.
 type Registro = Record<string, Record<string, unknown>>;
 
-function aceita(regra: readonly unknown[] | typeof BOOLEANO, valor: unknown): boolean {
-  return regra === BOOLEANO ? typeof valor === 'boolean' : regra.includes(valor);
+/** Controle (menos quebra de linha e tab) e metade de par substituto: o jsonb do Postgres não guarda, e no papel não dizem nada. */
+const PROIBIDO_NO_TEXTO = /[^\P{Cc}\n\r\t]|\p{Cs}/gu;
+
+function aceita(regra: Regra, valor: unknown): boolean {
+  if (regra === BOOLEANO) return typeof valor === 'boolean';
+  if ('texto' in regra) return typeof valor === 'string' && valor.length <= regra.texto && valor.search(PROIBIDO_NO_TEXTO) < 0;
+  if ('varias' in regra) return Array.isArray(valor) && valor.every((v) => regra.varias.includes(v)) && new Set(valor).size === valor.length;
+  return typeof valor === 'string' && regra.includes(valor);
 }
+
+/** Listas pelo conteúdo e na ordem; o resto pelo valor. */
+const igual = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 function objeto(valor: unknown): Record<string, unknown> | null {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor) ? (valor as Record<string, unknown>) : null;
@@ -132,18 +183,26 @@ export function normalizar(json: unknown): OpcoesPdf {
   for (const [grupo, opcoes] of Object.entries(ESQUEMA)) {
     const dados = Object.hasOwn(entrada, grupo) ? objeto(entrada[grupo]) : null;
     if (!dados) continue;
-    for (const [chave, regra] of Object.entries(opcoes)) {
+    for (const [chave, regra] of Object.entries<Regra>(opcoes)) {
       if (Object.hasOwn(dados, chave) && aceita(regra, dados[chave])) (saida[grupo] ??= {})[chave] = dados[chave];
     }
   }
   return saida as OpcoesPdf;
 }
 
-/** Modelo ⊕ sobrescritas: os valores completos. Modelo desconhecido = `CLASSICO`; sobrescrita inválida = o do modelo. */
+/**
+ * Modelo ⊕ sobrescritas: os valores completos. Modelo desconhecido = `CLASSICO`; sobrescrita inválida = o do modelo. A ordem
+ * sai sempre com todas as seções: a que a gravação não conhecia (documento que ganhou seção depois) entra no fim.
+ */
 export function resolver(modelo: unknown, sobrescritas: unknown): ValoresPdf {
   const valores = valoresDoModelo(modelo) as unknown as Registro;
   const extras = normalizar(sobrescritas) as Registro;
-  for (const grupo of Object.keys(extras)) Object.assign(valores[grupo], extras[grupo]);
+  for (const grupo of Object.keys(extras)) {
+    const { ordem } = extras[grupo];
+    const todas = valores[grupo].ordem;
+    Object.assign(valores[grupo], extras[grupo]);
+    if (Array.isArray(ordem) && Array.isArray(todas)) valores[grupo].ordem = [...new Set([...ordem, ...todas])];
+  }
   return valores as unknown as ValoresPdf;
 }
 
@@ -153,54 +212,78 @@ export interface ConfigPdf {
   sobrescritas: OpcoesPdf;
 }
 
-/** Trocar de modelo zera as sobrescritas (D-F3: o editor mostra o Desfazer). */
-export function trocarModelo(novo: unknown): ConfigPdf {
-  return { modelo: modeloValido(novo), sobrescritas: {} };
+const eDeEstilo = (grupo: string) => (GRUPOS_DE_ESTILO as readonly string[]).includes(grupo);
+const soOs = (sobrescritas: unknown, manter: (grupo: string) => boolean): OpcoesPdf =>
+  normalizar(Object.fromEntries(Object.entries(normalizar(sobrescritas)).filter(([grupo]) => manter(grupo))));
+
+/** Trocar de modelo zera o estilo mudado (D-F3: o editor mostra o Desfazer); rodapé e seções da consultoria continuam. */
+export function trocarModelo(novo: unknown, atuais: OpcoesPdf = {}): ConfigPdf {
+  return { modelo: modeloValido(novo), sobrescritas: soOs(atuais, (g) => !eDeEstilo(g)) };
 }
 
-/** "Restaurar o modelo": volta aos valores dele. */
+/** "Restaurar o modelo": o estilo volta ao dele; rodapé e seções ficam. */
 export function restaurar(atual: ConfigPdf): ConfigPdf {
-  return { modelo: atual.modelo, sobrescritas: {} };
+  return trocarModelo(atual.modelo, atual.sobrescritas);
 }
 
-/** Muda uma opção; valor igual ao do modelo tira a sobrescrita (a configuração volta a ser a do modelo). */
-export function definir<G extends keyof ValoresPdf, K extends keyof ValoresPdf[G]>(
-  atual: ConfigPdf,
-  grupo: G,
-  chave: K,
-  valor: ValoresPdf[G][K],
-): ConfigPdf {
-  const sobrescritas = structuredClone(normalizar(atual.sobrescritas)) as Registro;
-  const grupoDoModelo = MODELOS[modeloValido(atual.modelo)][grupo] as Record<string, unknown>;
-  const g = (sobrescritas[grupo as string] ??= {});
-  if (grupoDoModelo[chave as string] === valor) delete g[chave as string];
-  else g[chave as string] = valor;
-  if (Object.keys(g).length === 0) delete sobrescritas[grupo as string];
-  return { modelo: modeloValido(atual.modelo), sobrescritas: normalizar(sobrescritas) };
+/** Um grupo só de volta ao padrão (o rodapé ou as seções de um documento). */
+export function restaurarGrupo(atual: ConfigPdf, grupo: keyof ValoresPdf): ConfigPdf {
+  return { modelo: atual.modelo, sobrescritas: soOs(atual.sobrescritas, (g) => g !== grupo) };
 }
 
-/** Opções (grupo e chave) cujo valor resolvido difere do modelo. */
-function alteradas(config: ConfigPdf): { grupo: string; chave: string }[] {
-  const modelo = MODELOS[modeloValido(config.modelo)] as unknown as Registro;
-  const valores = resolver(config.modelo, config.sobrescritas) as unknown as Registro;
+/** A mesma configuração só com o estilo: o que se perde ao trocar de modelo. */
+export function soEstilo(config: ConfigPdf): ConfigPdf {
+  return { modelo: config.modelo, sobrescritas: soOs(config.sobrescritas, eDeEstilo) };
+}
+
+/** O texto livre como ele pode ser gravado: sem controle, no limite e sem partir um emoji ao meio. */
+export function textoAceito(texto: string, maximo: number): string {
+  return texto.replace(PROIBIDO_NO_TEXTO, '').slice(0, maximo).replace(PROIBIDO_NO_TEXTO, '');
+}
+
+/**
+ * Muda uma opção pelo nome dela (as seções, em que o documento é variável); valor igual ao do modelo tira a sobrescrita (a
+ * configuração volta a ser a do modelo) e valor que a opção não aceita não entra (`normalizar`).
+ */
+export function mudarOpcao(atual: ConfigPdf, grupo: string, chave: string, valor: unknown): ConfigPdf {
+  const sobrescritas: Registro = structuredClone(normalizar(atual.sobrescritas));
+  const doModelo = (valoresDoModelo(atual.modelo) as unknown as Registro)[grupo];
+  const g = { ...sobrescritas[grupo] };
+  if (igual(doModelo[chave], valor)) delete g[chave];
+  else g[chave] = valor;
+  return { modelo: modeloValido(atual.modelo), sobrescritas: normalizar({ ...sobrescritas, [grupo]: g }) };
+}
+
+/** `mudarOpcao` com o valor conferido pelo tipo. */
+export function definir<G extends keyof ValoresPdf, K extends keyof ValoresPdf[G] & string>(atual: ConfigPdf, grupo: G, chave: K, valor: ValoresPdf[G][K]): ConfigPdf {
+  return mudarOpcao(atual, grupo, chave, valor);
+}
+
+/** Opções (grupo e chave) em que dois conjuntos de valores completos diferem. */
+export function diferencas(a: ValoresPdf, b: ValoresPdf): { grupo: string; chave: string }[] {
+  const [x, y] = [a, b] as unknown as [Registro, Registro];
   return Object.entries(ESQUEMA).flatMap(([grupo, opcoes]) =>
     Object.keys(opcoes)
-      .filter((chave) => valores[grupo][chave] !== modelo[grupo][chave])
+      .filter((chave) => !igual(x[grupo][chave], y[grupo][chave]))
       .map((chave) => ({ grupo, chave })),
   );
 }
+
+/** Opções cujo valor resolvido difere do modelo. */
+const alteradas = (config: ConfigPdf) => diferencas(resolver(config.modelo, config.sobrescritas), valoresDoModelo(config.modelo));
 
 export function contarAlteracoes(config: ConfigPdf): number {
   return alteradas(config).length;
 }
 
-/** Sem nenhuma opção diferente do modelo (sobrescrita igual ao valor do modelo não conta). */
+/** O estilo é o do modelo (sobrescrita igual ao valor dele não conta; rodapé e seções não são do modelo). */
 export function eDoModelo(config: ConfigPdf): boolean {
-  return contarAlteracoes(config) === 0;
+  return contarAlteracoes(soEstilo(config)) === 0;
 }
 
+/** Alguma opção mudada, de estilo ou de conteúdo. */
 export function personalizado(config: ConfigPdf): boolean {
-  return !eDoModelo(config);
+  return contarAlteracoes(config) > 0;
 }
 
 /** Nome de cada opção na tela, no resumo das alterações. */
@@ -209,7 +292,18 @@ const ROTULOS: Record<string, Record<string, string>> = {
   texto: { fonte: 'Fonte', tamanho: 'Tamanho do texto' },
   cabecalho: { estilo: 'Estilo do cabeçalho', logo: 'Posição da logo', tamanhoLogo: 'Tamanho da logo', mostrarNome: 'Nome da consultoria' },
   tabelas: { estilo: 'Estilo das tabelas', densidade: 'Densidade das tabelas' },
+  rodape: { texto: 'Texto do rodapé', emissao: 'Data no rodapé', whatsapp: 'WhatsApp no rodapé', redes: 'Redes sociais no rodapé' },
+  treino: { ...rotulosDasSecoes('do treino'), tabelaDaSemana: 'Tabela da semana', paginaPorSessao: 'Nova página por sessão' },
+  dieta: { ...rotulosDasSecoes('da dieta'), formaPadrao: 'Forma padrão da dieta' },
+  mobilidade: rotulosDasSecoes('da mobilidade'),
+  listaDeCompras: rotulosDasSecoes('da lista de compras'),
+  cargas: rotulosDasSecoes('do relatório de cargas'),
+  avaliacaoFisica: rotulosDasSecoes('da avaliação física'),
 };
+
+function rotulosDasSecoes(de: string) {
+  return { ordem: `Ordem das seções ${de}`, ocultas: `Seções escondidas ${de}`, textoLivre: `Texto livre ${de}` };
+}
 
 /** Texto curto para o cartão do modelo: "Sem alterações", "1 alteração: Fonte", "3 alterações: A, B e C", "5 alterações: A, B e mais 3". */
 export function resumoDasAlteracoes(config: ConfigPdf): string {

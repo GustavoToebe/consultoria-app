@@ -1,5 +1,7 @@
 package br.com.treinos.api.importacao.assistida.ia;
 
+import br.com.treinos.api.treino.ConteudoTreino;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +18,16 @@ final class EsquemaDaProposta {
     }
 
     static Map<String, Object> esquema() {
+        return esquema(null);
+    }
+
+    static Map<String, Object> esquema(br.com.treinos.api.leitura.Alvo alvo) {
+        if (alvo == br.com.treinos.api.leitura.Alvo.MOBILIDADE) {
+            Map<String, Object> item = objeto(campos("nome", texto(), "prescricao", anulavel("string"),
+                    "observacao", anulavel("string"), "videoUrl", anulavel("string")), "nome");
+            Map<String, Object> secao = objeto(campos("titulo", anulavel("string"), "itens", lista(item)), "itens");
+            return objeto(campos("mobilidade", objeto(campos("secoes", lista(secao)), "secoes")), "mobilidade");
+        }
         Map<String, Object> peso = objeto(campos(
                 "data", texto(), "kg", numero(), "observacao", anulavel("string")), "data", "kg");
 
@@ -29,9 +41,12 @@ final class EsquemaDaProposta {
                 "pausas", anulavel("integer"), "blocos", Map.of("type", List.of("array", "null"), "items", inteiro()),
                 "quedas", anulavel("integer"), "reducaoPercentual", anulavel("integer"),
                 "pausaSegundos", anulavel("integer")), "quantidade");
+        Map<String, Object> grupoDeExercicios = Map.of("type", List.of("object", "null"), "properties", campos(
+                "tipo", enumAnulavel(ConteudoTreino.TECNICAS_DE_GRUPO.toArray(String[]::new)), "id", inteiro(),
+                "voltas", anulavel("integer")), "required", List.of("tipo", "id"));
         Map<String, Object> exercicio = objeto(campos(
                 "nome", texto(), "observacao", anulavel("string"), "cadencia", anulavel("string"),
-                "isometriaSegundos", anulavel("integer"), "series", lista(serie)), "nome", "series");
+                "isometriaSegundos", anulavel("integer"), "grupo", grupoDeExercicios, "series", lista(serie)), "nome", "series");
         Map<String, Object> sessao = objeto(campos(
                 "nome", texto(), "diaSemana", Map.of("enum", java.util.Arrays.asList(1, 2, 3, 4, 5, 6, 7, null)),
                 "exercicios", lista(exercicio)), "nome", "exercicios");
@@ -54,9 +69,15 @@ final class EsquemaDaProposta {
                 "properties", campos("aguaLitros", anulavel("number"), "refeicoes", lista(refeicao),
                         "suplementos", lista(suplemento), "medicacoes", lista(medicacao)));
 
-        Map<String, Object> grupo = objeto(campos(
+        Map<String, Object> doGrupo = campos(
                 "nomeAluno", anulavel("string"), "objetivo", anulavel("string"), "observacoes", anulavel("string"),
-                "situacao", anulavel("string"), "pesos", lista(peso), "treino", treino, "dieta", dieta), "nomeAluno");
+                "situacao", anulavel("string"), "pesos", lista(peso), "treino", treino, "dieta", dieta);
+        if (alvo == br.com.treinos.api.leitura.Alvo.TREINO) {
+            doGrupo.keySet().removeAll(List.of("pesos", "dieta"));
+        } else if (alvo == br.com.treinos.api.leitura.Alvo.DIETA) {
+            doGrupo.keySet().removeAll(List.of("pesos", "treino"));
+        }
+        Map<String, Object> grupo = objeto(doGrupo, "nomeAluno");
         return objeto(campos("grupos", lista(grupo)), "grupos");
     }
 

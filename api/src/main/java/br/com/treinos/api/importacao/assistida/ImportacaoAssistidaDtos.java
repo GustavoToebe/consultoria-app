@@ -412,24 +412,11 @@ public final class ImportacaoAssistidaDtos {
                              UUID referenciaId, Instant criadoEm) {
     }
 
-    /** `tipo`: {@code EXERCICIO} ou {@code ALIMENTO_NAO_RECONHECIDO}; `valorMapeado` é o nome na biblioteca. */
-    public record CriarApelidoRequisicao(String tipo, String termoOriginal, String valorMapeado) {
+    /** `tipo`: um de {@link ChaveDoTermo}; `valorMapeado` é o nome na biblioteca (ou o nome padrão); `referenciaId`, o item. */
+    public record CriarApelidoRequisicao(String tipo, String termoOriginal, String valorMapeado, UUID referenciaId) {
         @Override
         public String toString() {
             return "CriarApelidoRequisicao[tipo=" + tipo + "]";
-        }
-    }
-
-    /** A dieta lida de um PDF de formato conhecido, para o editor do aluno; sem nome nem dado do aluno. */
-    public record DietaLidaDoPdf(ConteudoDieta dieta, List<String> avisos) {
-    }
-
-    /** O texto selecionável de um PDF ou DOCX; {@code incompleto} = houve página sem texto ou o teto de leitura cortou. */
-    public record TextoDoArquivo(String texto, boolean incompleto) {
-        /** Pode ter dado de saúde: nunca em log. */
-        @Override
-        public String toString() {
-            return "TextoDoArquivo[incompleto=" + incompleto + "]";
         }
     }
 }

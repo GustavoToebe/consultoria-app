@@ -2,6 +2,12 @@ package br.com.treinos.api.comunidade;
 
 import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import br.com.treinos.api.gamificacao.ConquistaAlunoRepository;
+import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.gamificacao.regras.Emblema;
+import br.com.treinos.api.gamificacao.regras.Familia;
+import org.springframework.context.ApplicationEventPublisher;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.VotanteDaComunidade;
@@ -10,8 +16,6 @@ import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.*;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.security.UsuarioAutenticado;
-import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
-import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.LinksExternos;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -22,6 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -43,14 +48,13 @@ public class ComunidadeService {
     private static final int MAXIMO_DE_FOTOS = 4;
 
     private final ComunidadeAulaRepository aulas;
+    private final ApplicationEventPublisher eventos;
     private final ComunidadeAulaComentarioRepository aulaComentarios;
     private final ComunidadeMuralPostRepository muralPosts;
     private final ComunidadeMuralReacaoRepository muralReacoes;
     private final ComunidadeMuralComentarioRepository muralComentarios;
     private final ConquistaAlunoRepository conquistas;
-    private final ConquistaGravacao gravacao;
     private final AlunoRepository alunos;
-    private final SessaoConcluidaRepository sessoes;
     private final UsuarioRepository usuarios;
     private final ComunidadeMuralFotoRepository fotos;
     private final ComunidadeMuralDenunciaRepository denuncias;
@@ -58,10 +62,10 @@ public class ComunidadeService {
     private final ReacoesDoMuralService reacoes;
     private final EnquetesDoMuralService enquetes;
     private final CapasDaComunidadeService capas;
-    private final XpService xp;
     private final PostsVisiveisDoMural visiveis;
     private final ComunidadePodRepository pods;
     private final PlaylistsService playlists;
+    private final DesafiosService desafios;
 
     public ComunidadeService(ComunidadeAulaRepository aulas,
                              ComunidadeAulaComentarioRepository aulaComentarios,
@@ -69,9 +73,7 @@ public class ComunidadeService {
                              ComunidadeMuralReacaoRepository muralReacoes,
                              ComunidadeMuralComentarioRepository muralComentarios,
                              ConquistaAlunoRepository conquistas,
-                             ConquistaGravacao gravacao,
                              AlunoRepository alunos,
-                             SessaoConcluidaRepository sessoes,
                              UsuarioRepository usuarios,
                              ComunidadeMuralFotoRepository fotos,
                              ComunidadeMuralDenunciaRepository denuncias,
@@ -79,10 +81,13 @@ public class ComunidadeService {
                              ReacoesDoMuralService reacoes,
                              EnquetesDoMuralService enquetes,
                              CapasDaComunidadeService capas,
-                             XpService xp,
                              PostsVisiveisDoMural visiveis,
                              ComunidadePodRepository pods,
-                             PlaylistsService playlists) {
+                             PlaylistsService playlists,
+                             DesafiosService desafios,
+                             ApplicationEventPublisher eventos) {
+        this.desafios = desafios;
+        this.eventos = eventos;
         this.playlists = playlists;
         this.visiveis = visiveis;
         this.pods = pods;
@@ -92,9 +97,7 @@ public class ComunidadeService {
         this.muralReacoes = muralReacoes;
         this.muralComentarios = muralComentarios;
         this.conquistas = conquistas;
-        this.gravacao = gravacao;
         this.alunos = alunos;
-        this.sessoes = sessoes;
         this.usuarios = usuarios;
         this.fotos = fotos;
         this.denuncias = denuncias;
@@ -102,7 +105,6 @@ public class ComunidadeService {
         this.reacoes = reacoes;
         this.enquetes = enquetes;
         this.capas = capas;
-        this.xp = xp;
     }
 
     // ---- Aulões ----
@@ -180,6 +182,7 @@ public class ComunidadeService {
     }
 
     public ComentarioResponse adicionarComentarioAula(UUID aulaId, String texto, UsuarioAutenticado eu) {
+        avisarAtividade(eu);
         exigirAula(aulaId, eu);
         exigirTextoPermitido(texto, eu);
         String nome = usuarios.findById(eu.usuarioId()).map(Usuario::getNome).orElse("Membro");
@@ -247,28 +250,36 @@ public class ComunidadeService {
     // ---- Mural ----
 
     /**
-     * O mural visível (fixados primeiro, depois os mais novos), filtrado por {@code tipo} (400 {@code FILTRO_INVALIDO} se
-     * desconhecido) e {@code busca} (sem acento, sobre {@code texto_busca}). {@code soDenunciados} e a contagem de denúncias só
-     * valem para a equipe. Fotos, capas, reações, comentários, enquetes, respostas da equipe e denúncias saem em consultas
+     * O mural visível, filtrado por {@code tipos} (vazio = todos; 400 {@code FILTRO_INVALIDO} se algum for desconhecido),
+     * {@code busca} (sem acento, sobre {@code texto_busca}) e {@code criadoEm} ({@code desde} exclusivo, {@code ate} inclusivo;
+     * nulos = sem recorte). {@code ordem}: {@code RECENTES} (padrão: fixados, depois os mais novos) ou {@code REACOES} (mais
+     * reações). {@code soDenunciados} e a contagem de denúncias só valem para a equipe. Fotos, capas, reações, comentários, enquetes, respostas da equipe e denúncias saem em consultas
      * agrupadas por página, sem N+1.
      * <p>Dois modos (V082): {@code podId} nulo = mural geral ({@code pod_id is null}); com ele, só o mural daquele pod. O aluno só
      * pode pedir o próprio pod (lido do banco; outro id = 404 igual ao de pod inexistente) e a equipe, qualquer pod da consultoria.
      * A fila {@code soDenunciados} da equipe atravessa todos os pods.
      */
     @Transactional(readOnly = true)
-    public Page<MuralPostResponse> listarMural(Pageable pageable, UsuarioAutenticado eu, String tipo, String busca,
-                                               boolean soDenunciados, UUID podId) {
+    public Page<MuralPostResponse> listarMural(Pageable pageable, UsuarioAutenticado eu, List<String> tipos, String busca,
+                                               boolean soDenunciados, UUID podId, String ordem, Instant desde, Instant ate) {
         boolean equipe = !souAluno(eu);
         boolean todosOsPods = equipe && soDenunciados;
         UUID pod = todosOsPods ? null : exigirPodDoMural(eu, podId);
         // soDenunciados só vale para a equipe, e então é também "todos os pods".
-        Page<ComunidadeMuralPost> page = muralPosts.mural(filtroDeTipo(tipo), Buscas.padraoSemAcento(busca), todosOsPods,
-                todosOsPods, pod == null, pod == null ? SEM_POD : pod, pageable);
+        List<String> dosTipos = filtroDeTipos(tipos);
+        boolean porReacoes = porReacoes(ordem);
+        String padrao = Buscas.padraoSemAcento(busca);
+        UUID doPod = pod == null ? SEM_POD : pod;
+        Instant de = noIntervalo(desde, Instant.EPOCH);
+        Instant ateQuando = noIntervalo(ate, FIM_DOS_TEMPOS);
+        Page<ComunidadeMuralPost> page = porReacoes
+                ? muralPosts.muralPorReacoes(dosTipos, padrao, todosOsPods, todosOsPods, pod == null, doPod, de, ateQuando, pageable)
+                : muralPosts.mural(dosTipos, padrao, todosOsPods, todosOsPods, pod == null, doPod, de, ateQuando, pageable);
         List<UUID> ids = page.getContent().stream().map(ComunidadeMuralPost::getId).toList();
         Map<UUID, String> nomesDosPods = nomesDosPods(page.getContent().stream().map(ComunidadeMuralPost::getPodId));
         // Uma consulta de cada coisa por página, não por post.
         Map<UUID, VotanteDaComunidade> autores = alunosAutores(page.getContent().stream().map(ComunidadeMuralPost::getAutorId));
-        Map<UUID, List<UUID>> fotosDosPosts = new HashMap<>();
+        Map<UUID, List<ComunidadeMuralFotoRepository.IdDaFoto>> fotosDosPosts = new HashMap<>();
         Map<UUID, Long> denunciasDosPosts = new HashMap<>();
         Set<UUID> respondidos = new HashSet<>();
         Map<UUID, Long> comentariosDosPosts = new HashMap<>();
@@ -277,7 +288,7 @@ public class ComunidadeService {
             capasDosPosts = capas.idsDosPosts(page.getContent().stream()
                     .filter(p -> TipoDePost.VIDEO.name().equals(p.getTipo())).map(ComunidadeMuralPost::getId).toList());
             muralComentarios.totaisVisiveis(ids).forEach(c -> comentariosDosPosts.put(c.getPostId(), c.getTotal()));
-            fotos.idsDosPosts(ids).forEach(f -> fotosDosPosts.computeIfAbsent(f.getPostId(), k -> new ArrayList<>()).add(f.getId()));
+            fotos.idsDosPosts(ids).forEach(f -> fotosDosPosts.computeIfAbsent(f.getPostId(), k -> new ArrayList<>()).add(f));
             List<UUID> duvidas = page.getContent().stream().filter(p -> TipoDePost.DUVIDA.name().equals(p.getTipo()))
                     .map(ComunidadeMuralPost::getId).toList();
             if (!duvidas.isEmpty()) {
@@ -295,7 +306,8 @@ public class ComunidadeService {
             AutorNoMural autor = autorDe(autores, p.getAutorId(), p.getAutorNome(), !equipe);
             return new MuralPostResponse(p.getId(), p.getAutorId(), autor.nome(), autor.apelido(),
                     autor.ehAluno(), p.getAutorFotoUrl(), p.getTexto(), p.getTipo(), linkSeguro(p.getVideoUrl()),
-                    capasDaPagina.get(p.getId()), fotosDosPosts.getOrDefault(p.getId(), List.of()), enquetesDosPosts.get(p.getId()),
+                    capasDaPagina.get(p.getId()), ids(fotosDosPosts.getOrDefault(p.getId(), List.of())),
+                    medidas(fotosDosPosts.getOrDefault(p.getId(), List.of())), enquetesDosPosts.get(p.getId()),
                     respondidos.contains(p.getId()), p.isFixado(), p.getCriadoEm(), p.getPodId(), nomesDosPods.get(p.getPodId()),
                     contagens.getOrDefault(p.getId(), Map.of()),
                     minhas.getOrDefault(p.getId(), List.of()), comentariosDosPosts.getOrDefault(p.getId(), 0L),
@@ -331,13 +343,41 @@ public class ComunidadeService {
         return nomes;
     }
 
-    /** Vazio = todos os tipos; desconhecido = 400 sem repetir o valor. */
-    private static String filtroDeTipo(String tipo) {
-        if (tipo == null || tipo.isBlank()) {
-            return "";
+    /** Teto do recorte por data: instante fora do que o banco guarda vira a borda, não erro. */
+    private static final Instant FIM_DOS_TEMPOS = Instant.parse("9999-12-31T23:59:59Z");
+
+    private static Instant noIntervalo(Instant pedido, Instant seNulo) {
+        if (pedido == null) {
+            return seNulo;
         }
-        return TipoDePost.de(tipo.trim()).orElseThrow(
-                () -> new BadRequestException("Filtro tipo com valor desconhecido.", "FILTRO_INVALIDO")).name();
+        return pedido.isBefore(Instant.EPOCH) ? Instant.EPOCH : pedido.isAfter(FIM_DOS_TEMPOS) ? FIM_DOS_TEMPOS : pedido;
+    }
+
+    /** Vazio = todos os tipos; desconhecido = 400 sem repetir o valor. */
+    private static List<String> filtroDeTipos(List<String> tipos) {
+        List<String> pedidos = tipos.stream().filter(t -> !t.isBlank())
+                .map(t -> TipoDePost.de(t.trim()).orElseThrow(
+                        () -> new BadRequestException("Filtro tipo com valor desconhecido.", "FILTRO_INVALIDO")).name())
+                .toList();
+        return pedidos.isEmpty() ? Stream.of(TipoDePost.values()).map(Enum::name).toList() : pedidos;
+    }
+
+    private static boolean porReacoes(String ordem) {
+        if (ordem == null || ordem.isBlank() || "RECENTES".equals(ordem)) {
+            return false;
+        }
+        if ("REACOES".equals(ordem)) {
+            return true;
+        }
+        throw new BadRequestException("Ordem com valor desconhecido.", "FILTRO_INVALIDO");
+    }
+
+    private static List<UUID> ids(List<ComunidadeMuralFotoRepository.IdDaFoto> doPost) {
+        return doPost.stream().map(ComunidadeMuralFotoRepository.IdDaFoto::getId).toList();
+    }
+
+    private static List<MedidaDaFoto> medidas(List<ComunidadeMuralFotoRepository.IdDaFoto> doPost) {
+        return doPost.stream().map(f -> new MedidaDaFoto(f.getId(), f.getLargura(), f.getAltura())).toList();
     }
 
     /**
@@ -351,6 +391,7 @@ public class ComunidadeService {
      * UPDATE só e, se alguma falhar (ou a capa não estiver disponível), nada é publicado.
      */
     public MuralPostResponse criarPostMural(CriarPostRequest r, UsuarioAutenticado eu) {
+        avisarAtividade(eu);
         boolean aluno = souAluno(eu);
         if (aluno) {
             configuracao.exigirQueAlunosPublicam(eu);
@@ -436,17 +477,14 @@ public class ComunidadeService {
                     List.of(new ApiError.FieldError("fotoIds", "Alguma foto não está disponível. Envie de novo.")));
         }
         AutorNoMural autor = autorDe(alunosAutores(Stream.of(post.getAutorId())), post.getAutorId(), post.getAutorNome(), aluno);
+        // Mesma ordem da lista do mural: a do envio das fotos (não a ordem do pedido).
+        List<ComunidadeMuralFotoRepository.IdDaFoto> ligadas = fotoIds.isEmpty() ? List.of() : fotos.idsDosPosts(List.of(post.getId()));
         EnqueteResponse enquete = tipo == TipoDePost.ENQUETE ? enquetes.resumos(List.of(post), eu).get(post.getId()) : null;
         return new MuralPostResponse(post.getId(), post.getAutorId(), autor.nome(), autor.apelido(),
                 autor.ehAluno(), post.getAutorFotoUrl(), post.getTexto(), post.getTipo(),
-                post.getVideoUrl(), r.capaId(), fotosDoPost(post.getId(), fotoIds), enquete, false, post.isFixado(), post.getCriadoEm(),
+                post.getVideoUrl(), r.capaId(), ids(ligadas), medidas(ligadas), enquete, false, post.isFixado(), post.getCriadoEm(),
                 post.getPodId(), nomesDosPods(Stream.of(post.getPodId())).get(post.getPodId()), Map.of(), List.of(), 0,
                 aluno ? null : 0L);
-    }
-
-    /** Mesma ordem da lista do mural: a do envio das fotos (não a ordem do pedido). */
-    private List<UUID> fotosDoPost(UUID postId, List<UUID> ligadas) {
-        return ligadas.isEmpty() ? List.of() : fotos.idsDosPosts(List.of(postId)).stream().map(ComunidadeMuralFotoRepository.IdDaFoto::getId).toList();
     }
 
     /** Comentário de aluno com termo do filtro: 422 no campo {@code texto}, sem repetir o texto nem o termo. A equipe não é filtrada. */
@@ -478,6 +516,7 @@ public class ComunidadeService {
     }
 
     public ComentarioResponse adicionarComentarioMural(UUID postId, String texto, UsuarioAutenticado eu) {
+        avisarAtividade(eu);
         visiveis.exigirPostVisivel(postId, eu);
         exigirTextoPermitido(texto, eu);
         String nome = usuarios.findById(eu.usuarioId()).map(Usuario::getNome).orElse("Membro");
@@ -554,48 +593,11 @@ public class ComunidadeService {
         return new ComentarioResponse(id, autorId, a.nome(), a.apelido(), a.ehAluno(), fotoUrl, texto, criadoEm, daEquipe);
     }
 
-    // ---- Conquistas ----
-
-    public List<ConquistaResponse> minhasConquistas(UUID alunoId) {
-        avaliarConquistas(alunoId);
-        return conquistas.findByAlunoIdOrderByConquistadaEmDesc(alunoId).stream()
-                .map(c -> new ConquistaResponse(c.getId(), c.getTipo(), c.getTitulo(), c.getDescricao(), c.getIcone(), c.getConquistadaEm()))
-                .toList();
-    }
-
-    public void avaliarConquistas(UUID alunoId) {
-        long concluidos = sessoes.countByAlunoIdAndSituacaoAndConcluidaTrue(alunoId, "ACEITO");
-        if (concluidos >= 1) desbloquear(alunoId, TipoConquista.PRIMEIRO_TREINO);
-        if (concluidos >= 10) desbloquear(alunoId, TipoConquista.TREINOS_10);
-        if (concluidos >= 25) desbloquear(alunoId, TipoConquista.TREINOS_25);
-        if (concluidos >= 50) desbloquear(alunoId, TipoConquista.TREINOS_50);
-        if (concluidos >= 100) desbloquear(alunoId, TipoConquista.TREINOS_100);
-    }
-
-    private void desbloquear(UUID alunoId, TipoConquista t) {
-        // O exists poupa a escrita no caminho comum (já ganha); o insert idempotente cobre a corrida entre requisições do mesmo aluno.
-        if (!conquistas.existsByAlunoIdAndTipo(alunoId, t.name())) {
-            gravacao.desbloquear(TenantContext.get(), alunoId, t);
+    /** Publicação e comentário do aluno contam para a gamificação, que recalcula depois do commit. A equipe não entra. */
+    private void avisarAtividade(UsuarioAutenticado eu) {
+        if (eu.alunoId() != null) {
+            eventos.publishEvent(new AtividadeDoAluno(eu.consultoriaId(), eu.alunoId()));
         }
-    }
-
-    // ---- Ranking ----
-
-    /**
-     * A posição do próprio aluno entre os ativos da consultoria (empate divide a posição) e quantos são, mais o XP e o nível dele.
-     * Não há apelido público nem opt-in, então nada de outro aluno (nome, id, contagem) sai daqui. O ranking de força saiu: carga
-     * nunca se inventa. Grava as conquistas devidas antes (como {@code GET /conquistas}), porque o XP conta as já gravadas.
-     */
-    public RankingResponse obterRanking(UUID alunoId) {
-        if (alunos.findById(alunoId).isEmpty()) {
-            throw new NaoEncontradoException("Aluno não encontrado.");
-        }
-        avaliarConquistas(alunoId);
-        long treinos = sessoes.countByAlunoIdAndSituacaoAndConcluidaTrue(alunoId, "ACEITO");
-        long adiante = alunos.contarAtivosComMaisTreinosConcluidos(treinos);
-        RegrasXp.Xp pontos = xp.doAluno(alunoId);
-        return new RankingResponse((int) (adiante + 1), (int) treinos, (int) treinos * 10, alunos.countByAtivoTrue(),
-                pontos.nivel(), pontos.xp(), pontos.xpNoNivel(), pontos.faltam());
     }
 
     // ---- Exportação LGPD ----
@@ -605,7 +607,9 @@ public class ComunidadeService {
     public ComunidadeExportada exportarDoAluno(UUID alunoId) {
         Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
         var minhasConquistas = conquistas.findByAlunoIdOrderByConquistadaEmDesc(alunoId).stream()
-                .map(c -> new ConquistaResponse(c.getId(), c.getTipo(), c.getTitulo(), c.getDescricao(), c.getIcone(), c.getConquistadaEm()))
+                .flatMap(c -> Emblema.de(c.getTipo())
+                        // A família Diário diz o que o aluno registrava: só sai para quem lê dado sensível.
+                        .filter(e -> e.familia() != Familia.DIARIO || AcessoAtual.pode("ALUNO_SENSIVEL_LER")).map(e -> ConquistaResponse.de(c.getId(), e, c.getConquistadaEm())).stream())
                 .toList();
         var perfil = new PerfilExportado(aluno.getPerfilReservado(), aluno.getPerfilDestaques(),
                 aluno.getPerfilCor() == null ? null : aluno.getPerfilCor().name(),
@@ -617,7 +621,7 @@ public class ComunidadeService {
         UUID usuarioId = aluno.getUsuarioId();
         if (usuarioId == null) {
             return new ComunidadeExportada(aluno.getApelido(), perfil, pod, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(), minhasConquistas, false);
+                    List.of(), minhasConquistas, false, desafios.exportarDoAluno(alunoId));
         }
         var posts = muralPosts.findTop5000ByAutorIdOrderByCriadoEmDesc(usuarioId).stream()
                 .map(p -> new PostExportado(p.getId(), p.getTipo(), p.getTexto(), p.getVideoUrl(), p.isFixado(), p.isOculto(), p.getCriadoEm(),
@@ -645,6 +649,6 @@ public class ComunidadeService {
                 || doMural.size() == LIMITE_DA_EXPORTACAO || reacoesDadas.size() == LIMITE_DA_EXPORTACAO
                 || votos.size() == LIMITE_DA_EXPORTACAO;
         return new ComunidadeExportada(aluno.getApelido(), perfil, pod, posts, deAulas, doMural, reacoesDadas, votos, fotosEnviadas,
-                denunciasFeitas, minhasConquistas, truncado);
+                denunciasFeitas, minhasConquistas, truncado, desafios.exportarDoAluno(alunoId));
     }
 }

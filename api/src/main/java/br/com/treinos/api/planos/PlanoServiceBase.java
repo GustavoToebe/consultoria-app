@@ -3,6 +3,7 @@ package br.com.treinos.api.planos;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.pastas.PastaPlano;
 import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.planos.liberacao.LiberacaoDePlano;
@@ -78,6 +79,14 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
     @Autowired
     void setLiberacao(LiberacaoDePlano liberacao) {
         this.liberacao = liberacao;
+    }
+
+    private Auditoria auditoria;
+
+    /** Por setter, como a liberação. */
+    @Autowired
+    void setAuditoria(Auditoria auditoria) {
+        this.auditoria = auditoria;
     }
 
     protected abstract P novoPlano(UUID alunoId, String titulo, LocalDate inicio, LocalDate fim, String rascunho);
@@ -166,8 +175,16 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
                 FaixaDeData.PLANEJAMENTO.campo("fim", "Fim do plano", fim));
     }
 
+    /** Arquiva (some da lista). {@code versao}, se vier, é conferida: publicar sobe a versão, então o que foi publicado depois não sai. */
     @Transactional
-    public void excluir(UUID id) { P plano = buscar(id); plano.arquivar(); planos.saveAndFlush(plano); }
+    public void excluir(UUID id, Long versao) {
+        P plano = buscar(id);
+        if (versao != null) exigirMesmaVersao(plano, versao);
+        if (plano.isArquivado()) return;
+        plano.arquivar();
+        planos.saveAndFlush(plano);
+        auditoria.registrarEvento("PLANO_EXCLUIDO", "PLANO", id, "Excluiu um plano.");
+    }
 
     @Transactional(readOnly = true)
     public PlanoDetalhe<C> detalhe(UUID id) {

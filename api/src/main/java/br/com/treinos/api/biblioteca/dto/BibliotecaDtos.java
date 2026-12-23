@@ -129,14 +129,21 @@ public final class BibliotecaDtos {
                                    BigDecimal fibra, BigDecimal gramasPorUnidade, String fonte, String origem,
                                    BigDecimal fatorCorrecao, BigDecimal fatorCoccao, String grupo,
                                    String tipo, String marca, String link, String cupom, List<String> sabores,
-                                   String porcoesPorEmbalagem, String porcao, List<MedidaCaseira> medidasCaseiras, boolean criadoNaMontagem, Alimento.EstadoPreparo estadoPreparo) {
+                                   String porcoesPorEmbalagem, String porcao, List<MedidaCaseira> medidasCaseiras, boolean criadoNaMontagem, Alimento.EstadoPreparo estadoPreparo,
+                                   List<String> tracos) {
         public static AlimentoResponse de(Alimento a, List<String> sabores, List<MedidaCaseira> medidasCaseiras) {
             return new AlimentoResponse(a.getId(), a.getNome(), a.getBaseQuantidade(), a.getBaseUnidade(),
                     a.getKcal(), a.getProteina(), a.getCarboidrato(), a.getGordura(), a.getFibra(), a.getGramasPorUnidade(),
                     a.getFonte(), a.getOrigem().name(), a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo(),
                     a.getTipo().name(), a.getMarca(), a.getLink(), a.getCupom(), sabores,
-                    a.getPorcoesPorEmbalagem(), a.getPorcao(), medidasCaseiras, a.isCriadoNaMontagem(), a.getEstadoPreparo());
+                    a.getPorcoesPorEmbalagem(), a.getPorcao(), medidasCaseiras, a.isCriadoNaMontagem(), a.getEstadoPreparo(),
+                    lista(a.getTracos()));
         }
+    }
+
+    /** A coluna {@code tracos} ({@code gordura,fibra}) como lista; nula = vazia. */
+    private static List<String> lista(String tracos) {
+        return tracos == null || tracos.isBlank() ? List.of() : List.of(tracos.split(","));
     }
 
     /**
@@ -185,8 +192,7 @@ public final class BibliotecaDtos {
         public static CatalogoAlimentoResponse de(CatalogoAlimento c, boolean naBiblioteca,
                                                   List<MedidaCaseira> medidasDaBase, List<MedidaCaseira> medidasAjustadas,
                                                   UUID versaoDasMedidas) {
-            List<String> tracos = c.getTracos() == null || c.getTracos().isBlank()
-                    ? List.of() : List.of(c.getTracos().split(","));
+            List<String> tracos = lista(c.getTracos());
             return new CatalogoAlimentoResponse(c.getId(), c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                     c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getFonte(), c.getGrupo(),
                     c.getCodigoFonte(), tracos, c.getFatorCorrecao(), c.getFatorCoccao(), naBiblioteca,

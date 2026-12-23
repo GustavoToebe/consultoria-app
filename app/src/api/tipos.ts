@@ -110,6 +110,8 @@ export interface EuResponse {
   migracaoAssistidaHabilitada?: boolean;
   /** Avisos pelo WhatsApp oficial da Meta ligados na plataforma; falso ou ausente = o app esconde tudo. */
   whatsappHabilitado?: boolean;
+  /** Domínio de e-mail próprio da consultoria ligado na plataforma; falso ou ausente = o app esconde tudo. */
+  emailDominioProprioHabilitado?: boolean;
   /** Contrato digital ligado na plataforma; falso ou ausente = o app esconde tudo e não consulta. */
   contratosHabilitados?: boolean;
   /** Regras de atenção do treinador ligadas na plataforma (`TREINOS_REGRAS_ATENCAO_HABILITADO`); falso ou ausente = o app esconde tudo e não consulta. */
@@ -688,6 +690,8 @@ export interface Alimento {
   gordura: number | null;
   /** Fibra (g por base), opcional (V089): nulo ou ausente = "—", nunca zero; não entra na kcal. */
   fibra?: number | null;
+  /** Nutrientes da fonte em traço (`Tr`), vindos do catálogo na cópia: o valor é 0 e a tela mostra "Tr". Ausente ou vazia = nenhum. */
+  tracos?: string[];
   gramasPorUnidade: number | null;
   fonte: string | null;
   origem: string;
@@ -2037,6 +2041,19 @@ export interface SessaoConcluidaDoServidor {
   midias?: number;
   /** Quando o treinador marcou "Visto" (Engajamento 0.5); nulo = não marcou. */
   vistoEm?: string | null;
+  /** Quem marcou o "Visto" (só na leitura do treinador); nulo se não foi visto ou se quem viu saiu da equipe. */
+  vistoPorNome?: string | null;
+  /**
+   * O comentário geral ou alguma nota de exercício do treino menciona dor (a mesma lista das "Notas para ver", lida no servidor);
+   * nulos sem `ALUNO_SENSIVEL_LER`. Só na leitura do treinador.
+   */
+  comentarioComDor?: boolean | null;
+  notaComDor?: boolean | null;
+  /** Séries marcadas e previstas na versão executada (nulo sem a versão): "3 de 21 séries". Só na leitura do treinador. */
+  seriesFeitas?: number;
+  seriesPrevistas?: number | null;
+  /** A mídia da miniatura: a primeira foto ou, sem foto, o vídeo; nula sem mídia ou restrito. Só na leitura do treinador. */
+  capa?: { id: string; tipo: MidiaDaSessao['tipo'] } | null;
   /**
    * Equipe sem `ALUNO_SENSIVEL_LER` (decisão de 30/11): comentário, esforço e mídias não vêm (`midias` 0) e as notas ficam só no
    * `comNota`; nome, data, duração e resultado continuam. Sempre falso para o aluno.
@@ -2083,6 +2100,31 @@ export interface NotaDoExercicioParaTreinador {
   exercicioNome: string | null;
   data: string;
   texto: string | null;
+  /** O texto menciona dor (a lista das "Notas para ver"); nulo sem `ALUNO_SENSIVEL_LER`. */
+  dor?: boolean | null;
+}
+
+/** `GET /alunos/{id}/sessoes-concluidas/{sessaoId}/comparacao` (`REGISTRO_LER`): o que o "Ver treino" junta às séries feitas. */
+export interface ComparacaoDoTreino {
+  /**
+   * Todos os exercícios da sessão na versão executada, na ordem do plano, com o exercício do plano (o `principal`, não o da troca);
+   * nulo sem a versão. `pedeRegistro` falso = só guia (aquecimento sem marcação): ficar sem série não é "não fez".
+   */
+  plano: { exercicioUid: string; exercicioId: string | null; nome: string; pedeRegistro: boolean }[] | null;
+  /**
+   * Por `exercicioUid` feito neste treino: a última carga de trabalho do MESMO exercício (o da biblioteca que o aluno fez; livre, o
+   * `exercicioUid`) num dia anterior ao deste treino, pela regra das cargas do aluno (a maior do dia; no empate, mais repetições).
+   */
+  anteriores: Record<string, UltimaCarga>;
+  /** `exercicioUid` com recorde neste treino, pela regra dos recordes pessoais contra tudo o que veio antes. */
+  recordes: string[];
+}
+
+/** `POST /alunos/{id}/sessoes-concluidas/vistos` (`REGISTRO_REAGIR` + `ALUNO_SENSIVEL_LER`): treino com dor não é marcado e volta em `mantidasPorDor`. */
+export interface TreinosMarcadosVistos {
+  vistoEm: string;
+  marcadas: string[];
+  mantidasPorDor: string[];
 }
 
 export interface NotasDoExercicioParaTreinadorResponse {
@@ -2683,6 +2725,22 @@ export interface ErgogenicoDaBiblioteca {
 }
 export type ErgogenicoDaBibliotecaRequest = Omit<ErgogenicoDaBiblioteca, 'id'>;
 
+/** Fato dos Primeiros passos que a API diz ter acontecido na consultoria (`dominio/primeirosPassos.PASSOS`). */
+export type FatoDosPrimeirosPassos =
+  | 'MARCA' | 'ALUNO' | 'PLANO' | 'ANAMNESE' | 'FREQUENCIA' | 'VER_COMO_ALUNO' | 'ACESSO' | 'RECEBER' | 'PLANO_COMERCIAL' | 'CONTRATO'
+  | 'LEMBRETES' | 'REENGAJAMENTO' | 'AGENDA' | 'EQUIPE' | 'METODOLOGIA' | 'ALIMENTOS' | 'COMUNIDADE' | 'LINK';
+/** Os que não têm dado que os prove: a pessoa abriu ou disse que já conferiu, e vale para a consultoria toda. */
+export type MarcaDosPrimeirosPassos = 'VER_COMO_ALUNO' | 'FREQUENCIA' | 'ACESSO' | 'METODOLOGIA' | 'ALIMENTOS';
+/** `GET /primeiros-passos`: o que a consultoria já fez (só o que o perfil pode saber) e se esta pessoa dispensou. */
+export interface PrimeirosPassosDaApi {
+  feitos: FatoDosPrimeirosPassos[];
+  dispensado: boolean;
+  /** Aluno ativo ao alcance da pessoa, para montar o plano e mandar o acesso; `null` sem nenhum. */
+  alunoId: string | null;
+  /** O último plano publicado ao alcance da pessoa, para o "Ver como o aluno". */
+  plano: { tipo: TipoPlano; id: string } | null;
+}
+
 /** Estado "já vi" das novidades do painel, por usuário (`GET /novidades/estado`; os dois POST devolvem o estado novo). */
 export interface EstadoDasNovidades {
   /** Ids (`id` do frontmatter) já vistos por este usuário. */
@@ -2752,6 +2810,42 @@ export interface AlteracaoDoAgente {
   alunoId: string;
   descricoes: string[];
   desfeita: boolean;
+  /** O plano ainda tem rascunho não publicado. */
+  aPublicar: boolean;
+}
+
+/** O que o assistente preparou para publicar; nada foi publicado. `versao`: a do rascunho que ele conferiu. */
+export interface PublicacaoDoAgente {
+  tipo: 'TREINO' | 'DIETA';
+  planoId: string;
+  alunoId: string;
+  titulo: string;
+  versao: number;
+  aPublicar: boolean;
+}
+
+export type AcaoSensivel = 'COBRANCA_VENCIMENTO' | 'COBRANCA_PAGAMENTO' | 'TREINO_EXCLUIR' | 'DIETA_EXCLUIR' | 'ACESSO_DESATIVAR' | 'ACESSO_REATIVAR';
+export type SituacaoDaAcao = 'PROPOSTA' | 'CONFIRMADA' | 'LIBERADA' | 'EXECUTANDO' | 'EXECUTADA' | 'FALHOU' | 'RECUSADA' | 'EXPIRADA';
+/** Ação sensível que o assistente propôs (`docs/planos/assistente-acoes-sensiveis.md`); nada muda antes das duas confirmações. */
+export interface AcaoDoAgente {
+  id: string;
+  acao: AcaoSensivel;
+  area: 'DINHEIRO' | 'EXCLUSAO' | 'PERMISSOES';
+  alunoId: string;
+  titulo: string;
+  /** "Ana Souza · treino "Ciclo 1"", do banco com a permissão de agora; sem ela, nulo e `efeito` vazio. */
+  alvo: string | null;
+  efeito: string[];
+  /** A pessoa digita o nome do aluno para confirmar. */
+  exigeNome: boolean;
+  situacao: SituacaoDaAcao;
+  expiraEm: string;
+}
+/** O que o app faz UMA vez depois da segunda confirmação, na rota comum. `corpo` nulo = sem corpo. */
+export interface RequisicaoDaAcao {
+  metodo: 'POST' | 'DELETE';
+  caminho: string;
+  corpo: Record<string, unknown> | null;
 }
 
 export interface SaldoDoAgente {
@@ -2771,6 +2865,8 @@ export interface RespostaDoAgente {
   /** O que ele fez, em ordem ("Trocou Supino reto por Supino inclinado"). Só vem aqui, nunca no `GET` da conversa. */
   etapas: string[];
   alteracoes: AlteracaoDoAgente[];
+  publicacoes: PublicacaoDoAgente[];
+  acoes: AcaoDoAgente[];
   preferenciaSalva: { id: string; texto: string } | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
@@ -2778,5 +2874,36 @@ export interface RespostaDoAgente {
 export interface ConversaDoAgente {
   id: string;
   alunoContextoId: string | null;
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[] }[];
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[]; publicacoes: PublicacaoDoAgente[]; acoes: AcaoDoAgente[] }[];
+}
+
+/** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */
+export interface ResumoDaConversa {
+  id: string;
+  titulo: string;
+  alunoContextoId: string | null;
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+/** Um registro que a dona do domínio cria no DNS; `prioridade` só no MX. */
+export interface RegistroDns {
+  finalidade: string;
+  tipo: string;
+  nome: string;
+  valor: string;
+  prioridade?: number | null;
+  verificado: boolean;
+}
+
+/** `GET /consultoria/dominio-de-email`; sem domínio, só `configurado: false`. */
+export interface DominioDeEmail {
+  configurado: boolean;
+  dominio?: string | null;
+  /** A parte antes do `@`. */
+  endereco?: string | null;
+  situacao?: 'PENDENTE' | 'VERIFICADO' | 'FALHOU' | null;
+  verificacaoPedidaEm?: string | null;
+  registros: RegistroDns[];
+  versao?: number | null;
 }

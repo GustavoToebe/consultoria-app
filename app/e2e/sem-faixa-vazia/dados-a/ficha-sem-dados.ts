@@ -52,6 +52,8 @@ export function apiDaFichaSemDados(): RespostasApi {
     [`GET /alunos/${ID}/avaliacoes-fisicas`]: { corpo: [] },
     [`GET /alunos/${ID}/atividade-recente`]: { corpo: { itens: [] } },
     [`GET /alunos/${ID}/contratos`]: { corpo: [] },
+    'GET /consultoria/contratos': { corpo: { prazoDias: 7 } },
+    'GET /contratos/modelos': { corpo: [] },
   };
 }
 

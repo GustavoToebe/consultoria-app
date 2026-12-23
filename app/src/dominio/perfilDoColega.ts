@@ -2,6 +2,7 @@ import { ErroApi } from '@plataforma/web';
 
 import type { ColegaDaLista, PerfilDaComunidade } from '../api/comunidadeTipos';
 import { dataParaTela } from './formatos';
+import { nomeDaPatente } from './gamificacao';
 
 // Perfil de um colega e lista de colegas na Comunidade (plano `perfil-estilo-steam`, passo 7). Quem decide o que é visível é
 // a API (reserva, idade, quem é colega); aqui só a paginação da lista, os textos dos erros e a grade dos últimos 30 dias.
@@ -33,8 +34,9 @@ export function juntarPaginaDeColegas(c: ColegasLidos, p: ColegasLidos): Colegas
   return { itens, total: novos.length === 0 ? Math.min(p.total, itens.length) : p.total };
 }
 
-/** Nome acessível da linha: nome (já montado pelo servidor) e nível, na ordem em que aparecem. */
-export const rotuloDoColega = (c: Pick<ColegaDaLista, 'nome' | 'nivel'>): string => `${c.nome}, ${textoDoNivel(c.nivel)}`;
+/** Nome acessível da linha: nome (já montado pelo servidor) e patente (ausente com a gamificação desligada). */
+export const rotuloDoColega = (c: Pick<ColegaDaLista, 'nome' | 'patente'>): string =>
+  c.patente ? `${c.nome}, ${nomeDaPatente(c.patente)}` : c.nome;
 
 // ---- Perfil ----
 
@@ -59,12 +61,6 @@ export const soONome = (p: Pick<PerfilDaComunidade, 'reservado' | 'ehVoce'>): bo
 
 /** Busca a foto só quando a API disse que há e o perfil está aberto a quem vê (o 404 da foto não distingue os casos). */
 export const buscarFotoDoColega = (p: Pick<PerfilDaComunidade, 'reservado' | 'ehVoce' | 'temFoto'>): boolean => !soONome(p) && p.temFoto === true;
-
-export const textoDoNivel = (nivel: number): string => `Nível ${nivel}`;
-
-/** O que falta até o próximo nível, sem a sigla XP (decisão 6 do plano `xp-e-niveis`): "Faltam 40 para o nível 4". */
-export const textoDoQueFalta = (nivel: number, faltam: number): string =>
-  `${faltam === 1 ? 'Falta 1' : `Faltam ${faltam}`} para o nível ${nivel + 1}`;
 
 export const textoDosTreinos = (n: number): string => (n === 1 ? '1 treino concluído' : `${n} treinos concluídos`);
 

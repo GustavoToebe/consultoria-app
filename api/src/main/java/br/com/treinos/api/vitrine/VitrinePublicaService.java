@@ -20,8 +20,8 @@ import java.util.UUID;
 
 /**
  * Página pública da loja (F2a, sem login, só leitura). O código do caminho descobre a consultoria
- * ({@link VitrinePublicaRepositorio}); o resto roda dentro dela. Código fora do formato, inexistente e página desligada dão o mesmo
- * 404 (nada revela qual); a loja desligada na plataforma é o 503 do {@link ExigeLoja}. Sem transação aqui: cada leitura abre a sua dentro da consultoria.
+ * ({@link VitrinePublicaRepositorio}); o resto roda dentro dela. Código fora do formato, inexistente, página desligada e consultoria
+ * suspensa dão o mesmo 404 (nada revela qual); a loja desligada na plataforma é o 503 do {@link ExigeLoja}. Sem transação aqui: cada leitura abre a sua dentro da consultoria.
  */
 @Service
 public class VitrinePublicaService {

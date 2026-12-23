@@ -1,6 +1,8 @@
+import type { PropostaDoPlano } from '../api/leituras';
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao, UnidadeAlimento } from '../api/tipos';
 import { normalizarDieta, recalcularItem, semConversao } from './dieta';
-import { chaveDoAlimento, comSubstitutosDaObservacao, ligarAlimento, type LeituraDaDieta } from './importarDietaDeTexto';
+import type { Dicionario } from './dicionarioDoColar';
+import { chaveDoAlimento, comSubstitutosDaObservacao, lerDietaDeTexto, ligarAlimento, type LeituraDaDieta } from './importarDietaDeTexto';
 import { textoDaQuantidade } from './medidaCaseira';
 import { numeroParaTela } from './formatos';
 import type { GrupoDaConferencia } from './trazerPronto';
@@ -12,6 +14,8 @@ export interface DietaLida extends LeituraDaDieta {
   ignorados: string[];
   /** Alimentos (pelo uid do item) que a pessoa escreveu para usar só nesta dieta, fora da biblioteca de propósito. */
   soAqui: Record<string, Alimento>;
+  /** A IA leu (a origem mostrada em cada item). */
+  comIa?: boolean;
 }
 
 export const dietaDoTexto = (l: LeituraDaDieta): DietaLida => ({ ...l, ignorados: [], soAqui: {} });
@@ -124,4 +128,15 @@ export function dietaConferida(l: DietaLida): LeituraDaDieta {
     ...semFora, refeicoes, variacoes,
     resumo: { ...l.resumo, refeicoes: refeicoes.length + variacoes.reduce((n, v) => n + v.refeicoes.length, 0), alimentos: itensDe({ refeicoes, variacoes }).length },
   };
+}
+
+/** A proposta da leitura única: o que o servidor leu (IA ou formato conhecido) ou, sem isso, o texto dela pelo leitor do app. */
+export function dietaDaProposta(p: PropostaDoPlano, { alimentos, dicionario, achar }: {
+  alimentos: readonly Alimento[];
+  dicionario: Dicionario<Alimento>;
+  achar: (nome: string) => Alimento | null;
+}): DietaLida {
+  if (p.dieta) return { ...dietaDoArquivoLido(p.dieta, p.avisos, alimentos, achar), comIa: p.lidoComIa };
+  const lida = dietaDoTexto(lerDietaDeTexto(p.texto ?? '', alimentos, dicionario));
+  return { ...lida, avisos: [...p.avisos, ...lida.avisos], comIa: p.lidoComIa };
 }

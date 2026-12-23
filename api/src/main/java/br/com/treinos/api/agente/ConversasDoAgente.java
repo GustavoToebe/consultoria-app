@@ -1,11 +1,20 @@
 package br.com.treinos.api.agente;
 
+import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
+import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
+import br.com.treinos.api.agente.ferramentas.ContextoDoAgente.Publicacao;
 import br.com.treinos.api.web.NaoEncontradoException;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -25,11 +34,52 @@ public class ConversasDoAgente {
     private final AgenteConversaRepository conversas;
     private final AgenteMensagemRepository mensagens;
     private final AgenteAlteracaoRepository alteracoes;
+    private final JsonMapper json;
 
-    public ConversasDoAgente(AgenteConversaRepository conversas, AgenteMensagemRepository mensagens, AgenteAlteracaoRepository alteracoes) {
+    /** Quantas conversas a lista devolve. shortcut: sem paginação (retenção de 90 dias); paginar se alguém passar disso. */
+    static final int LISTA_MAXIMA = 50;
+    private static final int TITULO_MAXIMO = 80;
+
+    public ConversasDoAgente(AgenteConversaRepository conversas, AgenteMensagemRepository mensagens, AgenteAlteracaoRepository alteracoes,
+                             JsonMapper json) {
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.alteracoes = alteracoes;
+        this.json = json;
+    }
+
+    /** As conversas da pessoa (nunca as de outra), com o começo do primeiro pedido como título. */
+    @Transactional(readOnly = true)
+    public List<ConversaResumo> doUsuario(UUID usuarioId) {
+        List<AgenteConversa> lista = conversas.doUsuario(usuarioId, Limit.of(LISTA_MAXIMA));
+        if (lista.isEmpty()) return List.of();
+        Map<UUID, String> titulos = new HashMap<>();
+        mensagens.findByConversaIdInAndPapelOrderByCriadoEmAsc(lista.stream().map(AgenteConversa::getId).toList(), AgenteMensagem.USUARIO)
+                .forEach(m -> titulos.putIfAbsent(m.getConversaId(), titulo(m.getTexto())));
+        return lista.stream().map(c -> new ConversaResumo(c.getId(), titulos.getOrDefault(c.getId(), ""), c.getAlunoContextoId(),
+                c.getCriadoEm(), c.getAtualizadoEm())).toList();
+    }
+
+    private static String titulo(String texto) {
+        String t = texto.strip().replaceAll("\\s+", " ");
+        return t.length() <= TITULO_MAXIMO ? t : t.substring(0, TITULO_MAXIMO - 1).stripTrailing() + "…";
+    }
+
+    public List<Publicacao> publicacoes(AgenteMensagem m) {
+        return m.getPublicacoes() == null ? List.of() : List.of(json.readValue(m.getPublicacoes(), Publicacao[].class));
+    }
+
+    /** Planos que a mensagem propôs publicar ou alterou; vazio se ela não é de uma conversa da pessoa. */
+    @Transactional(readOnly = true)
+    public Set<UUID> planosDaMensagem(UUID mensagemId, UUID usuarioId) {
+        AgenteMensagem m = mensagens.findById(mensagemId)
+                .filter(x -> conversas.findById(x.getConversaId()).filter(c -> c.getUsuarioId().equals(usuarioId)).isPresent())
+                .orElse(null);
+        if (m == null) return Set.of();
+        Set<UUID> planos = new HashSet<>();
+        publicacoes(m).forEach(p -> planos.add(p.planoId()));
+        alteracoes.findByMensagemId(mensagemId).forEach(a -> planos.add(a.getPlanoId()));
+        return planos;
     }
 
     @Transactional
@@ -78,8 +128,10 @@ public class ConversasDoAgente {
     }
 
     @Transactional
-    public void concluirTurno(UUID mensagemDoAssistenteId, String texto, int creditos) {
-        mensagens.findById(mensagemDoAssistenteId).ifPresent(m -> m.concluir(texto, creditos));
+    public void concluirTurno(UUID mensagemDoAssistenteId, String texto, int creditos, ContextoDoAgente ctx) {
+        mensagens.findById(mensagemDoAssistenteId).ifPresent(m -> m.concluir(texto, creditos,
+                ctx.publicacoes().isEmpty() ? null : json.writeValueAsString(ctx.publicacoes()),
+                ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados())));
     }
 
     @Transactional(readOnly = true)
