@@ -4,7 +4,6 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
-import br.com.treinos.api.conta.DireitosLocais;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
 import br.com.treinos.api.pastas.PastaVigente;
@@ -160,10 +159,10 @@ public class RotinaDeReengajamento {
         return new Resultado(true, enviados, naoEntregues, falhas);
     }
 
-    /** Consultoria suspensa pela Central (BLOQUEADA/CANCELADA ou acesso não liberado) não manda push; sem linha de direitos, não é suspensa. */
+    /** Consultoria suspensa ({@link ContaLocalRepositorio#suspensaSql}, inclusive com o teste encerrado) não manda push. */
     private boolean suspensa(Consultoria c) {
         try {
-            return contas.direitos(c.getId()).filter(DireitosLocais::suspensa).isPresent();
+            return contas.suspensa(c.getId());
         } catch (RuntimeException e) {
             LOG.warn("Reengajamento: direitos de uma consultoria não lidos ({}).", e.getClass().getSimpleName());
             return true; // na dúvida, não envia

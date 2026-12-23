@@ -49,6 +49,8 @@ export interface SecaoGuia {
   soComVitrine?: boolean;
   /** Só com `lojaHabilitada` (página pública da vitrine): a tela tira a seção com a chave desligada e o PDF nunca a leva. */
   soComLoja?: boolean;
+  /** Só com `marketplaceHabilitado` (vitrine de consultorias): a tela tira a seção com a chave desligada e o PDF nunca a leva. */
+  soComMarketplace?: boolean;
   /** Só com `contratosHabilitados` (contrato digital): a tela tira a seção com a chave desligada e o PDF nunca a leva. */
   soComContratos?: boolean;
   /** Só com `agenteHabilitado` (assistente de IA): a tela tira a seção com a chave desligada e o PDF nunca a leva. */
@@ -56,9 +58,9 @@ export interface SecaoGuia {
 }
 
 /** Seções do guia que valem agora: sem as do retorno imediato, da vitrine, da página pública e dos contratos quando as chaves estão desligadas. */
-export function secoesDoGuia(guia: Guia, retornoHabilitado: boolean, vitrineHabilitada: boolean, lojaHabilitada = false, contratosHabilitados = false, agenteHabilitado = false): SecaoGuia[] {
+export function secoesDoGuia(guia: Guia, retornoHabilitado: boolean, vitrineHabilitada: boolean, lojaHabilitada = false, contratosHabilitados = false, agenteHabilitado = false, marketplaceHabilitado = false): SecaoGuia[] {
   return guia.secoes.filter((s) => (retornoHabilitado || !s.soComRetorno) && (vitrineHabilitada || !s.soComVitrine) && (lojaHabilitada || !s.soComLoja)
-    && (contratosHabilitados || !s.soComContratos) && (agenteHabilitado || !s.soComAgente));
+    && (contratosHabilitados || !s.soComContratos) && (agenteHabilitado || !s.soComAgente) && (marketplaceHabilitado || !s.soComMarketplace));
 }
 
 export interface Guia {
@@ -556,6 +558,14 @@ const TREINADOR: Guia = {
       soComLoja: true,
       itens: [
         { titulo: 'Página pública', texto: 'Na Vitrine, o bloco Página pública gera um link para divulgar fora do app. Quem abre o link, mesmo sem conta, vê só os itens digitais ativos que você marcou com "Aparece na página pública", com a marca da consultoria. "Comprar" abre o link do item em outra aba: o app não vende nem cobra. "Página ligada" liga e desliga; desligada, o link mostra "Página não encontrada.". "Gerar novo link" troca o endereço e o anterior para de funcionar. No app de celular a página mostra só foto, nome e descrição. Quem liga a página e gera o link: perfil com "Vitrine: alterar".' },
+      ],
+    },
+    {
+      id: 'vitrine-de-consultorias',
+      titulo: 'Vitrine de consultorias',
+      soComMarketplace: true,
+      itens: [
+        { titulo: 'Aparecer na vitrine de consultorias', texto: 'É uma página pública (overtraining.app/consultorias) que reúne itens digitais de várias consultorias. Ninguém entra sozinho: na Vitrine, no bloco Página pública, ligue "Aparece na vitrine de consultorias"; depois, em cada item, ligue a mesma opção em Visibilidade. O item só aparece se for digital, estiver ativo e estiver na página pública, e a página pública precisa estar ligada. Cada consultoria mostra até 3 itens ali, na ordem da sua vitrine; "Ver página" leva à sua página pública, onde ficam cupom e link. Mudanças levam até 1 minuto para aparecer. Desligar a opção tira a consultoria da lista sem mudar a página pública.' },
       ],
     },
   ],

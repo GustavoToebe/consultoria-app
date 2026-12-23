@@ -177,7 +177,7 @@ class MarketplaceIntegrationTest extends AbstractIntegrationTest {
         item(admin, corpoItem(fisico, "FISICO", true, false, false));
         String codigo = api.put(CONFIG, admin, Map.of("paginaLigada", true, "noMarketplace", true), 200).get("codigo").asString();
 
-        // Consultorias que nunca aparecem: sem opt-in, página desligada, suspensas de três jeitos e sem item com opt-in.
+        // Consultorias que nunca aparecem: sem opt-in, página desligada, suspensas de quatro jeitos e sem item com opt-in.
         Loja semOptInDaConsultoria = loja("SemOptIn", true, false);
         Loja paginaDesligada = loja("PaginaOff", false, true);
         Loja bloqueada = loja("Bloqueada", true, true);
@@ -186,6 +186,10 @@ class MarketplaceIntegrationTest extends AbstractIntegrationTest {
         direitos(cancelada.consultoria(), "CANCELADA", true);
         Loja semAcesso = loja("SemAcesso", true, true);
         direitos(semAcesso.consultoria(), "ATIVA", false);
+        Loja testeEncerrado = loja("TesteEncerrado", true, true);
+        direitos(testeEncerrado.consultoria(), "TRIAL", true);
+        jdbc.update("update direitos_locais set plano_codigo = 'TESTE', vigente_ate = ? where consultoria_id = ?", hoje.minusDays(1),
+                testeEncerrado.consultoria());
         JsonNode semItem = api.novoTreinador();
         consultoriaDe(semItem, "Aluno Fictício SemItem " + id);
         item(semItem, corpoItem("Planilha Sem Opt-in De Outra " + id, "DIGITAL", true, true, false));
@@ -204,7 +208,7 @@ class MarketplaceIntegrationTest extends AbstractIntegrationTest {
         Set<String> codigos = codigos(paginas);
         assertThat(codigos).contains(codigo, ativa.codigo(), inadimplenteComAcesso.codigo())
                 .doesNotContain(semOptInDaConsultoria.codigo(), paginaDesligada.codigo(), bloqueada.codigo(), cancelada.codigo(),
-                        semAcesso.codigo(), codigoSemItem);
+                        semAcesso.codigo(), testeEncerrado.codigo(), codigoSemItem);
 
         // A loja que aparece mostra só o item que cumpre tudo, com o preço vigente decidido no servidor.
         JsonNode minha = lojaDe(paginas, codigo);
@@ -229,7 +233,7 @@ class MarketplaceIntegrationTest extends AbstractIntegrationTest {
         assertThat(corpo).doesNotContain(sentinelaAluno, sentinelaMembro, sentinelaEmail, sentinelaCupom, sentinelaLink, "sentinela-",
                 semOptIn, inativo, foraDaPagina, fisico, "Planilha Sem Opt-in De Outra " + id,
                 consultoria.toString(), usuarioDoMembro);
-        for (Loja fora : List.of(semOptInDaConsultoria, paginaDesligada, bloqueada, cancelada, semAcesso)) {
+        for (Loja fora : List.of(semOptInDaConsultoria, paginaDesligada, bloqueada, cancelada, semAcesso, testeEncerrado)) {
             assertThat(corpo).doesNotContain(fora.nomeDoItem());
         }
     }
