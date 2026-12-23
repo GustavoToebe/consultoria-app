@@ -22,6 +22,7 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
   usePathname: () => '/treinador/layouts',
+  useLocalSearchParams: () => ({}),
 }));
 jest.mock('../../ui/Folha', () => ({
   Folha: ({ visivel, children }: { visivel: boolean; children?: ReactNode }) =>

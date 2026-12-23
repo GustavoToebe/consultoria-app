@@ -1,3 +1,4 @@
+import { ErroApi } from '@plataforma/web';
 import { AlertCircle, CheckCircle2, Clock, ExternalLink, QrCode, RefreshCw } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -140,6 +141,12 @@ export function HomologacaoOvertrainingPay({ dados, podeAlterar, aoMudar, aoReca
         setSalvando(false);
         if (ehConflito(e)) {
           avisar(avisoDeConflito('A homologação do Overtraining Pay foi alterada'), 'neutro');
+          aoRecarregar();
+          return;
+        }
+        // 503 do provedor pode vir com a subconta já gravada (versão nova): sem recarregar, o próximo salvar daria 409.
+        if (e instanceof ErroApi && e.status === 503) {
+          avisar(textoDoErro(e), 'perigo');
           aoRecarregar();
           return;
         }

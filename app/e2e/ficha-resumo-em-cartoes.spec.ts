@@ -40,19 +40,20 @@ const TREINO = {
     series: [{ id: 'x1', serieUid: 'su1', tipo: 'WS', trabalho: true, carga: null, unidade: null, repeticoes: null, concluida: true, observacao: null }] }] }],
 };
 
-async function abrir(page: Page, o: { largura: number; atualizacao: Atualizacao | 'erro'; preferencias?: object; execucoes?: unknown[] }) {
+async function abrir(page: Page, o: { largura: number; atualizacao: Atualizacao | 'erro'; preferencias?: object; execucoes?: unknown[]; permissoes?: string[]; pasta?: PastaResumo }) {
+  const pasta = o.pasta ?? VIGENTE;
   await page.clock.setFixedTime(new Date(AGORA));
   await page.addInitScript(([id, pref]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(pref)), [TREINADOR.id, { tema: 'CLARO', ...o.preferencias }] as const);
   await page.setViewportSize({ width: o.largura, height: 900 });
   const respostas: RespostasApi = {
-    ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES })),
+    ...(await sessao(page, TREINADOR, { permissoes: o.permissoes ?? PERMISSOES })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
-    [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [VIGENTE] },
-    [`GET /alunos/${ALUNO_ID}/pastas/vigente`]: { corpo: { pasta: VIGENTE } },
+    [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [pasta] },
+    [`GET /alunos/${ALUNO_ID}/pastas/vigente`]: { corpo: { pasta } },
     [`GET /alunos/${ALUNO_ID}/atividade-recente`]: { corpo: { itens: [] } },
     [`GET /alunos/${ALUNO_ID}/execucoes`]: { corpo: o.execucoes ?? [TREINO] },
     [`GET /alunos/${ALUNO_ID}/atualizacao`]: o.atualizacao === 'erro' ? erroApi(500, 'Falha fictícia.') : { corpo: o.atualizacao },
@@ -115,6 +116,13 @@ for (const largura of [390, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
+
+test('sem PASTA_ALTERAR, o aviso de renovar manda pedir ao responsável e não oferece o botão', async ({ page }) => {
+  // `PERMISSOES` não traz `PASTA_ALTERAR`.
+  await abrir(page, { largura: 390, atualizacao: NENHUMA, pasta: { ...VIGENTE, inicio: diaLocal(-28), fim: diaLocal(2) } });
+  await expect(page.getByText(/Peça ao responsável para renovar\.$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Renovar para o próximo ciclo' })).toHaveCount(0);
+});
 
 test('atualização atrasada leva o vermelho da situação; sem situação (data próxima) leva o ciano da categoria', async ({ page }) => {
   await abrir(page, { largura: 1280, atualizacao: ATRASADA });

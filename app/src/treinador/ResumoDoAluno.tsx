@@ -84,6 +84,7 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
   const passo = proximoPassoDoAluno({
     aluno, atualizacao: a, pasta: dados?.pasta ?? null, pastas: dados?.pastas ?? [], hoje,
     fontes: { atualizacao: fonteAtualizacao, pastas: fontePastas },
+    podeRenovar: pode('PASTA_ALTERAR'),
   });
   const pasta = dados?.pasta ?? null;
   const selo = a ? statusAtualizacaoTreinador(a, hoje) : null;

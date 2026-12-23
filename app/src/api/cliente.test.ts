@@ -201,6 +201,17 @@ describe('cliente HTTP: refresh compartilhado', () => {
     await expect(requisicao('/planos/treino/1', { metodo: 'PUT', corpo: {} })).rejects.toMatchObject({ status: 409, codigo: 'CONFLITO_EDICAO' });
     expect(fetchSimulado).toHaveBeenCalledTimes(1);
   });
+
+  it('429 do login com Retry-After diz os minutos no lugar do "aguarde"', async () => {
+    fetchSimulado.mockResolvedValue(new Response(
+      JSON.stringify({ status: 429, message: 'Muitas tentativas de acesso. Aguarde e tente novamente.', codigo: 'LOGIN_LIMITADO' }),
+      { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '300' } },
+    ));
+    const { requisicao } = carregarCliente();
+
+    await expect(requisicao('/auth/login', { metodo: 'POST', corpo: {}, semRenovar: true }))
+      .rejects.toMatchObject({ status: 429, codigo: 'LOGIN_LIMITADO', message: 'Muitas tentativas de acesso. Tente de novo em 5 minutos.' });
+  });
 });
 
 describe('cliente HTTP: ciclo desligado na plataforma', () => {
