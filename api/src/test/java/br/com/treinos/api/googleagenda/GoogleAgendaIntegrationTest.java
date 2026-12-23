@@ -208,6 +208,10 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         return linhas;
     }
 
+    private String agendaPessoal() throws Exception {
+        return api.post("/agenda/agendas", admin, Map.of("nome", "Pessoal", "cor", "AZUL"), 200).path("id").asString();
+    }
+
     private Map<String, Object> pedidoDeEvento(String agendaPessoal, LocalDate data, String hora, String titulo) {
         Map<String, Object> corpo = new HashMap<>();
         corpo.put("agendaId", agendaPessoal);
@@ -246,8 +250,7 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
     @Test
     void eventoPessoalVaiComoCompromissoComARegraDaSerieENuncaOTitulo() throws Exception {
         LocalDate dia = LocalDate.now(Fuso.BRASILIA).plusDays(10);
-        String pessoal = api.post("/agenda/agendas", admin, Map.of("nome", "Pessoal", "cor", "AZUL"), 200).path("id")
-                .asString();
+        String pessoal = agendaPessoal();
         Map<String, Object> semanal = pedidoDeEvento(pessoal, dia, "09:00", "Dentista fictício");
         semanal.put("repeticao", Map.of("tipo", "SEMANAL", "diasDaSemana", List.of(dia.getDayOfWeek().name()), "vezes", 4));
         JsonNode serie = api.post("/agenda/eventos", admin, semanal, 200);
@@ -300,6 +303,44 @@ class GoogleAgendaIntegrationTest extends AbstractIntegrationTest {
         assertThat(naFila(admin)).isZero();
         assertThat(GOOGLE.chamadas).allSatisfy(chamada -> assertThat(chamada.corpo())
                 .doesNotContain("fictíci", "Dentista", "Folga", "Observa", "attendees"));
+    }
+
+    @Test
+    void serieComOPrimeiroDiaExcluidoEORestoCortadoSaiDoGoogle() throws Exception {
+        LocalDate dia = LocalDate.now(Fuso.BRASILIA).plusDays(10);
+        String agenda = conectar(admin);
+        Map<String, Object> diaria = pedidoDeEvento(agendaPessoal(), dia, "09:00", "Série fictícia");
+        diaria.put("repeticao", Map.of("tipo", "DIARIA"));
+        JsonNode serie = api.post("/agenda/eventos", admin, diaria, 200);
+        job.rodar();
+        assertThat(GOOGLE.eventos).containsExactly(agenda + "/" + hex(serie.path("id").asString()));
+
+        excluirEvento(serie, "ESTA", dia);
+        excluirEvento(serie, "SEGUINTES", dia.plusDays(1));
+        job.rodar();
+
+        assertThat(GOOGLE.eventos).isEmpty();
+        assertThat(naFila(admin)).isZero();
+    }
+
+    @Test
+    void serieComTodasAsOcorrenciasRemarcadasSaiDoGoogleEAsRemarcadasFicam() throws Exception {
+        LocalDate dia = LocalDate.now(Fuso.BRASILIA).plusDays(10);
+        String agenda = conectar(admin);
+        String pessoal = agendaPessoal();
+        Map<String, Object> duas = pedidoDeEvento(pessoal, dia, "09:00", "Série fictícia");
+        duas.put("repeticao", Map.of("tipo", "DIARIA", "vezes", 2));
+        JsonNode serie = api.post("/agenda/eventos", admin, duas, 200);
+        job.rodar();
+
+        for (LocalDate d : List.of(dia, dia.plusDays(1))) {
+            alterarOcorrencia(serie, pedidoDeEvento(pessoal, d, "14:00", "Série fictícia"), d);
+        }
+        job.rodar();
+
+        assertThat(GOOGLE.eventos).containsExactlyInAnyOrder(agenda + "/" + hex(excecao(serie, dia)),
+                agenda + "/" + hex(excecao(serie, dia.plusDays(1))));
+        assertThat(naFila(admin)).isZero();
     }
 
     @Test

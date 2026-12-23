@@ -44,6 +44,20 @@ class EventosDoGoogleTest {
                 .containsExactly("RRULE:FREQ=DAILY;UNTIL=20261231", "EXDATE;VALUE=DATE:20261208");
     }
 
+    /** Série com fim e sem nada a mostrar sai do Google: recorrência toda em EXDATE não vai. */
+    @Test
+    void serieComTodasAsOcorrenciasForaNaoVai() {
+        LocalTime nove = LocalTime.of(9, 0);
+        Excecao excluida = new Excecao(DIA, true, null, null, null, null, null);
+        Excecao primeira = new Excecao(DIA, false, null, null, LocalTime.of(14, 0), null, null);
+        Excecao segunda = new Excecao(DIA.plusDays(1), false, DIA.plusDays(3), null, null, null, null);
+
+        assertThat(EventosDoGoogle.temOcorrencia(serie(nove, "DIARIA", DIA, null), List.of(excluida))).isFalse();
+        assertThat(EventosDoGoogle.temOcorrencia(serie(nove, "DIARIA", null, 2), List.of(primeira, segunda))).isFalse();
+        assertThat(EventosDoGoogle.temOcorrencia(serie(nove, "DIARIA", null, 2), List.of(primeira))).isTrue();
+        assertThat(EventosDoGoogle.temOcorrencia(serie(nove, "DIARIA", null, null), List.of(excluida))).isTrue();
+    }
+
     @Test
     void aOcorrenciaRemarcadaHerdaOQueNaoMudouEApagaOLocalVazio() {
         Serie s = serie(LocalTime.of(9, 0), "DIARIA", null, null);

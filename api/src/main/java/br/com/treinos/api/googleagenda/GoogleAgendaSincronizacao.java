@@ -142,8 +142,11 @@ public class GoogleAgendaSincronizacao {
         UUID consultoria = c.consultoriaId();
         UUID id = item.compromissoId();
         return switch (item.origem()) {
-            case "EVENTO" -> repositorio.serie(consultoria, c.usuarioId(), id)
-                    .map(s -> EventosDoGoogle.serie(eventoId, s, repositorio.excecoes(consultoria, id)));
+            case "EVENTO" -> repositorio.serie(consultoria, c.usuarioId(), id).flatMap(s -> {
+                var excecoes = repositorio.excecoes(consultoria, id);
+                return EventosDoGoogle.temOcorrencia(s, excecoes)
+                        ? Optional.of(EventosDoGoogle.serie(eventoId, s, excecoes)) : Optional.empty();
+            });
             case "OCORRENCIA" -> repositorio.ocorrencia(consultoria, c.usuarioId(), id)
                     .filter(o -> EventosDoGoogle.muda(o.excecao()))
                     .map(o -> EventosDoGoogle.ocorrencia(eventoId, o.serie(), o.excecao()));

@@ -1,5 +1,7 @@
 package br.com.treinos.api.googleagenda;
 
+import br.com.treinos.api.agenda.RecorrenciaDeEvento;
+import br.com.treinos.api.agenda.TipoDeRecorrencia;
 import br.com.treinos.api.googleagenda.GoogleAgendaRepositorio.Compromisso;
 import br.com.treinos.api.googleagenda.GoogleAgendaRepositorio.Excecao;
 import br.com.treinos.api.googleagenda.GoogleAgendaRepositorio.Serie;
@@ -12,6 +14,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * O único ponto que monta o que sai do app: o título é só o tipo; nunca o título escrito, nome, observação ou contato.
@@ -42,6 +46,20 @@ final class EventosDoGoogle {
         return pessoal(id, s.data(), s.hora(), s.duracao(), s.local(), regra(s, excecoes));
     }
 
+    /**
+     * A série ainda tem ocorrência a mostrar? Com todas excluídas ou remarcadas, o evento da série sai do Google (as
+     * remarcadas vão por conta própria).
+     */
+    static boolean temOcorrencia(Serie s, List<Excecao> excecoes) {
+        if ("NENHUMA".equals(s.recorrencia())) {
+            return true;
+        }
+        Set<LocalDate> fora = excecoes.stream().filter(EventosDoGoogle::foraDaSerie).map(Excecao::dataOriginal)
+                .collect(Collectors.toSet());
+        return RecorrenciaDeEvento.sobra(s.data(), TipoDeRecorrencia.valueOf(s.recorrencia()), s.dias(), s.ate(), s.vezes(),
+                fora);
+    }
+
     /** Uma ocorrência remarcada: campo nulo herda da série e local vazio apaga (como {@code EventoAgendaService}). */
     static GoogleCliente.Evento ocorrencia(String id, Serie s, Excecao x) {
         boolean diaInteiro = x.diaInteiro() != null ? x.diaInteiro() : s.hora() == null;
@@ -60,6 +78,11 @@ final class EventosDoGoogle {
     static boolean muda(Excecao x) {
         return !x.cancelada() && (x.dataNova() != null || x.diaInteiro() != null || x.hora() != null || x.duracao() != null
                 || x.local() != null);
+    }
+
+    /** Excluída ou remarcada: a data sai da série. */
+    private static boolean foraDaSerie(Excecao x) {
+        return x.cancelada() || muda(x);
     }
 
     private static GoogleCliente.Evento pessoal(String id, LocalDate data, LocalTime hora, Integer duracao, String local,
@@ -93,7 +116,7 @@ final class EventosDoGoogle {
         }
         List<String> linhas = new ArrayList<>(List.of(regra.toString()));
         for (Excecao x : excecoes) {
-            if (x.cancelada() || muda(x)) {
+            if (foraDaSerie(x)) {
                 linhas.add(s.hora() == null ? "EXDATE;VALUE=DATE:" + DATA.format(x.dataOriginal())
                         : "EXDATE;TZID=" + Fuso.BRASILIA.getId() + ":" + DATA_E_HORA.format(x.dataOriginal().atTime(s.hora())));
             }

@@ -23,7 +23,7 @@ separada ("Overtraining") do Google Agenda, sem nome de aluno. É a opção B de
 | 12 | Migration | V233 e V235 (origem na fila e os gatilhos novos) | convenção |
 | 13 | Termos | Sem mudança enquanto o recurso está desligado; o parágrafo e a versão nova entram antes de ligar (seção abaixo) | revisão de 23/12 |
 | 14 | Suporte da Central | A sessão de suporte não conecta nem desconecta conta do Google | Claude |
-| 15 | Retorno | Não tem hora, local nem link: vai como evento de **dia inteiro**. Fica no Google só enquanto a Agenda o mostra (pendente e inscrição em atendimento) | Claude, a confirmar |
+| 15 | Retorno | Não tem hora, local nem link: vai como evento de **dia inteiro**. Fica no Google só enquanto a Agenda o mostra (pendente e inscrição em atendimento). Exceção à permissão: o responsável por um retorno sem `INSCRICAO_LER` recebe "Retorno" e a data | Claude, a confirmar |
 | 16 | Série pessoal | Vai como uma série do Google (RRULE); ocorrência excluída vira data de exceção e a remarcada vai como evento à parte | Claude |
 
 ## Passos
@@ -64,7 +64,6 @@ tokens ficariam guardados e a agenda "Overtraining" parada na conta de cada pess
   Central repassa as cinco variáveis.
 - Texto de privacidade: ver "Antes de ligar a chave".
 - Confirmar a decisão 15.
-- `app/src/ajuda/conteudo.ts` (e o `ajuda-do-assistente.json` gerado dele) ainda diz que só vai o compromisso.
 - A V235 tem função e gatilho: o classificador a marca `quebra` (deploy com parada curta).
 - Nenhuma chamada real ao Google foi feita: falta um teste com conta real depois do passo 3.
 - O local do compromisso e do evento pessoal é texto livre: se a equipe escrever um nome ali, ele vai ao Google.
