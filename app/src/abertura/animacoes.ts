@@ -202,6 +202,12 @@ export const ABERTURAS = {
   },
 } as const satisfies Record<string, ReceitaDaAbertura>;
 
+/** Gorro ou chapéu da festa no Empilhar: some com as barras e cai por cima delas quando as três já pousaram. */
+export const CHAPEU_CAI = {
+  y: trilha(CURVA.quica, [0, -157], [0.28, -157], [0.4, 0], [1, 0]),
+  opacidade: trilha(CURVA.easeOut, [0, 0], [0.28, 0], [0.34, 1], [1, 1]),
+} as const;
+
 /** Progresso do app (0..1 em `TEMPO.aberturaMs`) → fração da prévia de uma peça com `atrasoS` de atraso. */
 export function fracaoNaPrevia(receita: ReceitaDaAbertura, progresso: number, atrasoS = 0): number {
   'worklet';

@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { ABERTURAS, amostrar, fracaoNaPrevia, type ReceitaDaAbertura } from './animacoes';
+import { ABERTURAS, amostrar, CHAPEU_CAI, fracaoNaPrevia, type ReceitaDaAbertura } from './animacoes';
 import { ConjuntoDaMarca, ESPACAMENTO_DO_NOME, NomeDoProduto, Simbolo } from './Marca';
 import { ALTURA_DO_SIMBOLO, BARRAS, CARREGAMENTO, COR, NOME, type VariacaoDeAbertura } from './medidas';
 
@@ -51,6 +51,10 @@ export function CenaDaAbertura({ variacao, progresso, cx, cy }: Props) {
       ],
     };
   });
+  const chapeu = useAnimatedStyle(() => {
+    const f = fracaoNaPrevia(r, progresso.get());
+    return { opacity: amostrar(CHAPEU_CAI.opacidade, f), transform: [{ translateY: amostrar(CHAPEU_CAI.y, f) }] };
+  });
   const letras = useAnimatedStyle(() => {
     const espacamento = r.nome.espacamentoEm;
     return {
@@ -71,6 +75,8 @@ export function CenaDaAbertura({ variacao, progresso, cx, cy }: Props) {
           estilo={[{ position: 'absolute', left: cx - BARRAS.largura / 2, top: cy - ALTURA_DO_SIMBOLO / 2 }, simbolo]}
           estilosDasBarras={[barra1, barra2, barra3]}
           origemDasBarras={r.barras?.origem}
+          comChapeu
+          estiloDoChapeu={chapeu}
           dentroDaBarra={
             r.luz ? (
               <Animated.View style={[estilos.luz, luz]}>

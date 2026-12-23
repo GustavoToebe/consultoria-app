@@ -305,12 +305,12 @@ describe('notas para ver como bloco do painel', () => {
 
   it('o bloco é só a faixa (14 dias e Todos/Meus, sem ícone de abrir) com a situação da consulta; a lista é o corpo da tela', () => {
     const b = (f: FontesDoPainel, o: Partial<OpcoesDoBloco> = {}) => montarBloco('notas', ctxNotas(), { ...opcoes(o), fontes: f });
-    expect(b({ notas: fontePronta({ avisos: [] }) })).toMatchObject({
+    expect(b({ notas: fontePronta({ avisos: [], totalParaVer: 0 }) })).toMatchObject({
       id: 'notas', titulo: 'Notas para ver', periodo: 'Últimos 14 dias', escopo: null, temFiltro: true, abrir: null,
       cartoes: [], grafico: null, carregando: false, falhou: false, desativado: false,
     });
-    expect(b({ notas: fontePronta({ avisos: [] }) }, { meus: true })).toMatchObject({ escopo: 'Só os meus alunos', meus: true });
-    expect(b({ notas: fontePronta({ avisos: [] }) })!.rotuloDoFiltro).toBe('Filtro de Notas para ver: mostrando todos os alunos. Mostrar só os meus');
+    expect(b({ notas: fontePronta({ avisos: [], totalParaVer: 0 }) }, { meus: true })).toMatchObject({ escopo: 'Só os meus alunos', meus: true });
+    expect(b({ notas: fontePronta({ avisos: [], totalParaVer: 0 }) })!.rotuloDoFiltro).toBe('Filtro de Notas para ver: mostrando todos os alunos. Mostrar só os meus');
     expect(b({})).toMatchObject({ carregando: true, falhou: false });
     expect(b({ notas: FONTE_FALHOU })).toMatchObject({ carregando: false, falhou: true });
     expect(b({ notas: FONTE_DESLIGADA })).toMatchObject({ carregando: false, falhou: false, desativado: true });
