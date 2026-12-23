@@ -10,7 +10,7 @@ import { ALUNO, CONSULTORIA, erroApi, json, PERMISSOES_TREINADOR, sessao, simula
  * Dados e aberturas dos e2e e das capturas do modo simples do editor de treino (`docs/planos/modo-simples-do-editor.md` e
  * `modo-simples-lista-unica.md`):
  * um modelo de semana com o `?modo=` e a preferência escolhidos pelo teste, a biblioteca, e a pasta do aluno para o
- * "Novo treino". Toda série tem descanso (sem ele o selo "Falta o descanso" ganha do "Avançado"). Só dados fictícios.
+ * "Novo treino". Toda série tem descanso, menos o aquecimento, que não leva (sem ele o selo "Falta o descanso" ganha do "Avançado"). Só dados fictícios.
  */
 export const ID_MODELO = 'm0000000-0000-4000-8000-0000000005a1';
 export const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
@@ -50,8 +50,8 @@ export const crucifixoRirDiferente = (): ExercicioPlano => exercicio('crucifixo-
 /** 2 séries de aquecimento, FS em %, WS e Back off em %: avançado ("2 séries de aquecimento, FS, Back off"). */
 export const inclinadoAvancado = (): ExercicioPlano => exercicio('inclinado', {
   ...ligado(3), series: [
-    serie('inclinado-1', { tipo: 'WARM_UP', repsMin: 15, repsMax: 15, carga: null, descansoSegundos: 60 }),
-    serie('inclinado-2', { tipo: 'WARM_UP', repsMin: 12, repsMax: 12, carga: null, descansoSegundos: 60 }),
+    serie('inclinado-1', { tipo: 'WARM_UP', repsMin: 15, repsMax: 15, carga: null }),
+    serie('inclinado-2', { tipo: 'WARM_UP', repsMin: 12, repsMax: 12, carga: null }),
     serie('inclinado-3', { tipo: 'FEEDER', repsMin: 3, repsMax: 3, carga: carga('PERCENTUAL_WS', 70), descansoSegundos: 90 }),
     ws('inclinado-4', 8, 10, 120),
     serie('inclinado-5', { tipo: 'BACK_OFF', repsMin: 10, repsMax: 12, carga: carga('PERCENTUAL_WS', 85), descansoSegundos: 90 }),

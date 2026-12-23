@@ -331,16 +331,23 @@ for (const largura of [390, 1280]) {
   test(`metodologia: RPE já gravado no padrão aparece como aviso, e escolher um RIR o troca (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const metodologia = structuredClone(CONFIGURACAO_PADRAO);
-    metodologia.tipos[0].esforcoPadrao = { rir: null, rpe: 6 };
+    const backOff = metodologia.tipos.findIndex((t) => t.codigo === 'BACK_OFF');
+    metodologia.tipos[backOff].esforcoPadrao = { rir: null, rpe: 6 };
     const api = await modelo(page, 'METODOLOGIA', metodologia);
-    await page.getByRole('button', { name: 'Aquecimento, recolhido', exact: true }).click();
+    // O aquecimento não leva RIR (23/12): o tipo dele diz isso no lugar do campo.
+    const aquecimento = page.getByRole('button', { name: /^Aquecimento, (recolhido|aberto|expandido)$/ });
+    await aquecimento.click();
+    await expect(page.getByText('Aquecimento não leva RIR, técnica nem descanso.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^RIR padrão/ })).toHaveCount(0);
+    await aquecimento.click();
+    await page.getByRole('button', { name: 'Back off, recolhido', exact: true }).click();
     await expect(page.getByText('Este tipo tem RPE 6 como padrão. Escolher um RIR troca o RPE.', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'RIR padrão: —. Escolher.', exact: true }).click();
     await page.getByRole('option', { name: '2', exact: true }).click();
     await expect(page.getByText(/Este tipo tem RPE 6/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
     await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
-    expect((api.salvo().conteudo as Configuracao).tipos[0].esforcoPadrao).toMatchObject({ rir: 2, rpe: null });
+    expect((api.salvo().conteudo as Configuracao).tipos[backOff].esforcoPadrao).toMatchObject({ rir: 2, rpe: null });
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
   });

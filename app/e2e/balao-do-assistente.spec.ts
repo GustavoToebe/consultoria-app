@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import { abrir, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, painel, PERMISSOES, RESPOSTA, SALDO } from './agente-treinador.dados';
 import { ALUNO, json, MARCA, sessao, simularApi } from './api-falsa';
 import { ALUNO_ID, PLANO_ID } from './editor-inspetor.dados';
+import { CLARO, ESCURO } from '../src/tema/tokens';
 
 /**
  * O balão do assistente e a janela que abre dele: mover, esconder, desfazer, trazer de volta, recarregar, não cobrir as ações
@@ -11,6 +12,7 @@ import { ALUNO_ID, PLANO_ID } from './editor-inspetor.dados';
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const FICHA = `/treinador/alunos/${ALUNO_ID}`;
+const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 const caixa = async (l: Locator) => (await l.boundingBox())!;
 const encosta = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -231,22 +233,65 @@ for (const largura of [390, 1280]) {
     await expect(campo(page)).toHaveCount(largura >= 768 ? 1 : 0);
   });
 
-  test(`créditos: 1.000, 999, 90 e 0 em ${largura} px`, async ({ page }) => {
-    let resta = 1000;
-    await abrir(page, { largura, caminho: FICHA, rotas: { 'GET /agente/creditos': (_p, route) => json(route, { ...SALDO, franquiaMensal: 1000, usadosNoCiclo: 1000 - resta, disponivelMensal: resta, saldoAvulso: 0, disponivelTotal: resta, percentualDisponivel: Math.round(resta / 10) }) } });
-    for (const [valor, numero, detalhe] of [[1000, '1.000', '100% disponível. 1.000 de 1.000'], [999, '999', '99% disponível. 999 de 1.000'], [90, '90', '9% disponível. 90 de 1.000'], [0, '0', 'Sem créditos. 0 de 1.000']] as const) {
-      resta = valor;
+  for (const [tema, cores] of [['CLARO', CLARO], ['ESCURO', ESCURO]] as const) {
+    test(`créditos: o anel mostra o que resta, na cor certa, em ${largura} px (${tema.toLowerCase()})`, async ({ page }) => {
+      let resta = 1000;
+      await abrir(page, { largura, tema, caminho: FICHA, rotas: { 'GET /agente/creditos': (_p, route) => json(route, { ...SALDO, franquiaMensal: 1000, usadosNoCiclo: 1000 - resta, disponivelMensal: resta, saldoAvulso: 0, disponivelTotal: resta, percentualDisponivel: Math.round(resta / 10) }) } });
+      for (const [valor, numero, tom, detalhe] of [
+        [1000, '1.000', 'sucesso', '100% disponível. 1.000 de 1.000'], [989, '989', 'sucesso', '98% disponível. 989 de 1.000'], [500, '500', 'sucesso', '50% disponível. 500 de 1.000'],
+        [499, '499', 'atencao', '49% disponível. 499 de 1.000'], [200, '200', 'atencao', '20% disponível. 200 de 1.000'],
+        [199, '199', 'perigo', '19% disponível. 199 de 1.000'], [1, '1', 'perigo', 'Menos de 1% disponível. 1 de 1.000'], [0, '0', 'perigo', 'Sem créditos. 0 de 1.000'],
+      ] as const) {
+        resta = valor;
+        await botao(page).click();
+        const creditos = painel(page, largura).getByRole('button', { name: `Créditos: ${numero}`, exact: true });
+        await expect(creditos).toBeVisible();
+        expect(await creditos.innerText()).toBe('');
+        const alvo = await caixa(creditos);
+        expect([alvo.width, alvo.height]).toEqual([44, 44]);
+        const [trilho, arco] = [creditos.locator('circle').nth(0), creditos.locator('circle').nth(1)];
+        await expect(arco).toHaveAttribute('stroke', cores[tom]);
+        await expect(trilho).toHaveAttribute('stroke', valor === 0 ? cores.perigo : cores.borda);
+        // O arco desenhado, e não só o valor anunciado: o que falta é o deslocamento do tracejado.
+        await expect.poll(() => arco.evaluate((c) => {
+          const e = getComputedStyle(c);
+          return 1 - parseFloat(e.strokeDashoffset) / parseFloat(e.strokeDasharray);
+        // Entre 0 e 100% sobram sempre 2,5 px de folga e de arco (4,7% do anel): 989 não parece cheio, 1 não parece vazio.
+        })).toBeCloseTo(({ 989: 0.953, 1: 0.047 } as Record<number, number>)[valor] ?? valor / 1000, 2);
+        await capturar(page, `anel-${valor}-${largura}-${tema}`);
+        await creditos.click();
+        const balao = page.getByTestId('detalhe-dos-creditos');
+        await expect(balao.getByRole('heading', { name: 'Créditos' })).toBeVisible();
+        await expect(balao).toContainText(`${detalhe} · Renova em 01/01/2027`);
+        await expect(balao.getByRole('progressbar', { name: 'Créditos' }).locator('> *')).toHaveCSS('background-color', rgb(cores[tom]));
+        await capturar(page, `creditos-${valor}-${largura}-${tema}`);
+        if (valor === 1000) await campo(page).click();
+        else await page.keyboard.press('Escape');
+        await expect(balao).toHaveCount(0);
+        if (largura >= 768) await page.getByRole('button', { name: 'Minimizar conversa' }).click();
+        else await page.keyboard.press('Escape');
+        await expect(campo(page)).toHaveCount(0);
+      }
+    });
+
+    test(`créditos carregando e com erro: só o trilho neutro em ${largura} px (${tema.toLowerCase()})`, async ({ page }) => {
+      let soltar = () => {};
+      const espera = new Promise<void>((r) => { soltar = r; });
+      await abrir(page, { largura, tema, caminho: FICHA, rotas: { 'GET /agente/creditos': async (_p, route) => { await espera; await json(route, { codigo: 'ERRO_INTERNO', mensagem: 'Falhou.' }, 500); } } });
       await botao(page).click();
-      await painel(page, largura).getByRole('button', { name: `Créditos: ${numero}`, exact: true }).click();
-      await expect(page.getByTestId('detalhe-dos-creditos')).toContainText(`${detalhe} · Renova em 01/01/2027`);
-      if (valor === 90) await capturar(page, `creditos-baixos-${largura}`);
-      await page.keyboard.press('Escape');
-      await expect(page.getByTestId('detalhe-dos-creditos')).toHaveCount(0);
-      if (largura >= 768) await page.getByRole('button', { name: 'Minimizar conversa' }).click();
-      else await page.keyboard.press('Escape');
-      await expect(campo(page)).toHaveCount(0);
-    }
-  });
+      const creditos = painel(page, largura).getByRole('button', { name: 'Créditos', exact: true });
+      const neutro = async () => { for (const i of [0, 1]) await expect(creditos.locator('circle').nth(i)).toHaveAttribute('stroke', cores.bordaCampo); };
+      await neutro();
+      await creditos.click();
+      const balao = page.getByTestId('detalhe-dos-creditos');
+      await expect(balao).toContainText('Conferindo os créditos…');
+      soltar();
+      await expect(balao).toContainText('Não deu para ver os créditos.');
+      await expect(balao.getByRole('progressbar')).toHaveCount(0);
+      await neutro();
+      await capturar(page, `creditos-erro-${largura}-${tema}`);
+    });
+  }
 }
 
 test('expande para a coluna, recolhe, e a escolha fica no aparelho', async ({ page }) => {
@@ -257,6 +302,7 @@ test('expande para a coluna, recolhe, e a escolha fica no aparelho', async ({ pa
   await page.getByRole('button', { name: 'Expandir conversa' }).click();
   const coluna = page.getByRole('complementary', { name: 'Assistente Over' });
   await expect(coluna).toBeVisible();
+  await expect(coluna.getByRole('button', { name: 'Créditos: 180' }).locator('[role="progressbar"]')).toHaveAttribute('aria-valuenow', '72');
   const c = await caixa(coluna);
   expect([Math.round(c.x + c.width), Math.round(c.height)]).toEqual([1280, 900]);
   await expect(campo(page)).toHaveValue('Rascunho do pedido');

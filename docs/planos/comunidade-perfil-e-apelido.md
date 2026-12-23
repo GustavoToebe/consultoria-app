@@ -11,7 +11,7 @@ O aluno pode ter um apelido (vulgo, como no Discord) e os colegas podem abrir o 
 | 1 | Nome no mural | Continua nome e sobrenome; o apelido é opcional e aparece ao lado, nunca no lugar | Gustavo (09/11) |
 | 2 | Perfil do colega | Abre pelo mural; mostra só nome, apelido, treinos concluídos e conquistas (sem foto, peso, medidas, dieta nem dado de saúde) | Claude, a confirmar. **Substituída em 10/11 por `perfil-estilo-steam.md`** (Gustavo decidiu: estilo Steam, com foto) |
 | 3 | Permissão de moderar | `COMUNIDADE_MODERAR`, própria; quem tinha `TREINO_ALTERAR` a recebe na migration, para ninguém perder o que já faz | Gustavo (09/11, recomendação aceita) |
-| 4 | `sessionStorage` da inscrição | Só nome, WhatsApp e e-mail; respostas das perguntas nunca; limpo ao enviar; comentário corrigido | Gustavo (09/11, recomendação aceita) |
+| 4 | `sessionStorage` da inscrição | Só nome, WhatsApp e e-mail; respostas das perguntas nunca; limpo ao enviar; comentário corrigido. **Substituída em 23/12** por `inscricao-cor-e-layout-23-12.md` (decisão 4) | Gustavo (09/11, recomendação aceita) |
 | 5 | Lote C | Barra de 6 px, "Pausa (s)" e sugestão no campo de peso ficam como estão | Gustavo (09/11, recomendação aceita) |
 | 6 | Apelido: regras | 2 a 24 caracteres, letras, números, espaço e `_ . -`; sem link; vazio apaga; repetido pode; não sai em log nem auditoria | Claude |
 | 7 | Moderar apelido | Quem tem `COMUNIDADE_MODERAR` pode limpar o apelido de um aluno; o aluno pode pôr outro depois | Claude |

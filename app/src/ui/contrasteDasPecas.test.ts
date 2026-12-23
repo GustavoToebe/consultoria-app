@@ -174,6 +174,13 @@ describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
     for (const s of [cores.superficie2, cores.superficie3]) expect(contraste(cor, s)).toBeGreaterThanOrEqual(3);
   });
 
+  it('anel dos créditos do Over (23/12): arco e trilho sem saldo ≥ 3:1 na janela, no topo da folha e com o mouse em cima; barra no balão', () => {
+    for (const s of [cores.superficie, cores.superficie2, cores.superficie3, cores.sobreNaFaixa]) {
+      for (const cor of [cores.sucesso, cores.atencao, cores.perigo]) expect(contraste(cor, s)).toBeGreaterThanOrEqual(3);
+    }
+    for (const s of [cores.superficie, cores.superficie3]) expect(contraste(cores.bordaCampo, s)).toBeGreaterThanOrEqual(3);
+  });
+
   it('pílulas de situação: o número e o texto que ficam por cima seguem em `texto`/`textoSuave` ≥ 4,5:1 (Próximo passo, série em andamento)', () => {
     for (const fundo of [cores.sucessoSuave, cores.atencaoSuave, cores.perigoSuave, cores.informacaoSuave, cores.conquistaSuave]) {
       expect(contraste(cores.texto, fundo)).toBeGreaterThanOrEqual(4.5);

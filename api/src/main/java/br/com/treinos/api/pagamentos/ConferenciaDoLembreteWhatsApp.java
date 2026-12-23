@@ -1,5 +1,7 @@
 package br.com.treinos.api.pagamentos;
 
+import br.com.treinos.api.conta.ContaLocalRepositorio;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.whatsapp.ConferenciaDoAviso;
 import br.com.treinos.api.whatsapp.TipoDeAviso;
 import org.springframework.stereotype.Service;
@@ -29,9 +31,12 @@ class ConferenciaDoLembreteWhatsApp implements ConferenciaDoAviso {
     private final ContratacaoAlunoRepository contratacoes;
     private final ConfiguracaoDeLembretesRepository configuracoes;
     private final PagamentosProperties pagamentos;
+    private final ContaLocalRepositorio contas;
 
     ConferenciaDoLembreteWhatsApp(CobrancaAlunoRepository cobrancas, ContratacaoAlunoRepository contratacoes,
-                                  ConfiguracaoDeLembretesRepository configuracoes, PagamentosProperties pagamentos) {
+                                  ConfiguracaoDeLembretesRepository configuracoes, PagamentosProperties pagamentos,
+                                  ContaLocalRepositorio contas) {
+        this.contas = contas;
         this.cobrancas = cobrancas;
         this.contratacoes = contratacoes;
         this.configuracoes = configuracoes;
@@ -43,6 +48,9 @@ class ConferenciaDoLembreteWhatsApp implements ConferenciaDoAviso {
     public Conferido conferirLembrete(UUID cobrancaId, TipoDeAviso tipo, LocalDate hoje) {
         if (!pagamentos.habilitado()) {
             return Conferido.cancelar(FINANCEIRO_DESLIGADO);
+        }
+        if (contas.testeEncerrado(TenantContext.get())) {
+            return Conferido.cancelar(PreparoDoLembrete.TESTE_ENCERRADO);
         }
         Optional<CobrancaAluno> achada = cobrancas.findById(cobrancaId);
         if (achada.isEmpty() || achada.get().getSituacao() != CobrancaAluno.Situacao.ABERTA) {

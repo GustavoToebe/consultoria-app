@@ -3,10 +3,12 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import {
+  baixarArquivoDaFoto,
   baixarFotoDaAnamnese,
   baixarFotoDoAluno,
   baixarFotoAntiga,
   baixarFotoDoTreinador,
+  excluirFotoDoAluno,
   fotosDoAluno,
   gerarComparacao,
   linhaDoTempoDeFotos,
@@ -36,6 +38,8 @@ import { dataParaTela, numeroParaTela, SEM_DADO } from '../dominio/formatos';
 import { periodoDesdeOPrimeiro } from '../dominio/historicoDoAluno';
 import { chaveDoPeriodo, type Periodo } from '../dominio/periodoDaEvolucao';
 import { alternarComLimite } from '../dominio/selecaoMultipla';
+import { podeExcluirFoto } from '../dominio/visualizadorDeFotos';
+import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, RAIO } from '../tema/tokens';
 import { Abas } from '../ui/Abas';
@@ -50,6 +54,7 @@ import { ImagemProtegida } from '../ui/ImagemProtegida';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Texto } from '../ui/Texto';
 import { textoDoErro } from '../ui/erros';
+import { baixarComparacao } from './baixarComparacao';
 import { FolhaFotosAntigas } from './FolhaFotosAntigas';
 import { filtroDoPeriodo, FiltrosDasFotos, regraDaEscolha, SEM_FILTRO } from './FiltrosDasFotos';
 import { ListaDeFotos, type PesoNasFotos } from './ListaDeFotos';
@@ -78,7 +83,7 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
   autorizadoEm?: string | null;
   aoRecarregar?: () => void;
   style?: StyleProp<ViewStyle>;
-  /** Equipe com `FOTO_HISTORICA_ALTERAR`: "Adicionar fotos antigas" e "Remover" nas que a equipe adicionou. Só na ficha do aluno. */
+  /** Equipe com `FOTO_HISTORICA_ALTERAR`: "Adicionar fotos antigas", "Remover" nas antigas e "Excluir foto" na aberta (a enviada pelo aluno pede mais: `podeExcluirFoto`). Só na ficha do aluno. */
   podeAdicionarAntigas?: boolean;
   /** Só na ficha de quem pode registrar peso (`ALUNO_SENSIVEL_ALTERAR`): liga o "+ Peso" de cada data e roda depois de gravar. */
   aoMudarPeso?: () => void;
@@ -87,6 +92,7 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
 }) {
   const doAluno = !alunoId;
   const { avisar } = useAviso();
+  const { pode } = useSessao();
   const [adicionando, setAdicionando] = useState(false);
   const [menu, setMenu] = useState<FotoDaLinha | null>(null);
   const [removendo, setRemovendo] = useState<FotoDaLinha | null>(null);
@@ -124,6 +130,18 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
       (e: unknown) => { setApagando(false); setRemovendo(null); avisar(textoDoErro(e), 'perigo'); },
     );
   };
+  // Guardar e excluir a foto aberta: só a equipe. A API registra quem fez.
+  const guardar = alunoId
+    ? (foto: FotoDaLinha) => baixarArquivoDaFoto(alunoId, foto.fotoId)
+      .then((blob) => baixarComparacao(blob, `foto-de-evolucao-${foto.data}.jpg`))
+      .catch((e: unknown) => avisar(textoDoErro(e), 'perigo'))
+    : undefined;
+  const excluir = permiteAntigas
+    ? (foto: FotoDaLinha) => (foto.origem === 'HISTORICO' ? removerFotoAntiga : excluirFotoDoAluno)(alunoId, foto.fotoId).then(
+      () => { avisar('Foto excluída.', 'sucesso'); recarregar(); aoRecarregar?.(); return true; },
+      (e: unknown) => { avisar(textoDoErro(e), 'perigo'); return false; },
+    )
+    : undefined;
   const filtradas = filtrarFotos(dados ?? [], regraDaEscolha(filtro));
   const semPeso = avisoDasSemPeso(filtradas.datasSemPeso);
   const temFoto = !!dados && dados.length > 0;
@@ -155,6 +173,9 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
           aoRecarregar={aoRecarregar}
           aoAbrirMenu={permiteAntigas ? setMenu : undefined}
           peso={peso}
+          guardar={guardar}
+          excluir={excluir}
+          podeExcluir={(f) => podeExcluirFoto(f.origem, pode)}
         />
       ) : null}
       {adicionando && alunoId ? (
@@ -176,7 +197,7 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
   );
 }
 
-function Corpo({ fotos, todas, filtros, aoLimpar, baixar, gerar, autorizadoEm, aoRecarregar, aoAbrirMenu, peso }: {
+function Corpo({ fotos, todas, filtros, aoLimpar, baixar, gerar, autorizadoEm, aoRecarregar, aoAbrirMenu, peso, guardar, excluir, podeExcluir }: {
   /** As que passam no filtro, na Lista e no Comparar. */
   fotos: FotoDaLinha[];
   todas: FotoDaLinha[];
@@ -188,6 +209,10 @@ function Corpo({ fotos, todas, filtros, aoLimpar, baixar, gerar, autorizadoEm, a
   gerar?: (pedido: PedidoDeComparacao) => Promise<Blob>;
   autorizadoEm: string | null;
   aoRecarregar?: () => void;
+  guardar?: (foto: FotoDaLinha) => Promise<void>;
+  /** `true` = saiu; com erro a foto continua aberta. */
+  excluir?: (foto: FotoDaLinha) => Promise<boolean>;
+  podeExcluir: (foto: FotoDaLinha) => boolean;
 }) {
   const { cores } = useTema();
   const [larguraDaFileira, setLarguraDaFileira] = useState(0);
@@ -311,7 +336,8 @@ function Corpo({ fotos, todas, filtros, aoLimpar, baixar, gerar, autorizadoEm, a
           ) : null}
         </View>
       ) : null}
-      {ampliada ? <VisualizadorDeFotos fotos={fotos} fotoInicialId={ampliada.fotoId} baixar={baixar} aoFechar={() => setAmpliada(null)} /> : null}
+      {ampliada ? <VisualizadorDeFotos fotos={fotos} fotoInicialId={ampliada.fotoId} baixar={baixar} aoFechar={() => setAmpliada(null)}
+        aoBaixar={guardar} podeExcluir={podeExcluir} aoExcluir={excluir ? (f) => excluir(f).then((saiu) => { if (saiu) setAmpliada(null); }) : undefined} /> : null}
       {gerar && folha ? (
         <FolhaGerar
           titulo={folha === 'carrossel' ? 'Gerar carrossel' : 'Gerar imagem'}

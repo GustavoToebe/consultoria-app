@@ -31,11 +31,6 @@ public class ConfiguracaoDeLembretes {
     private boolean noDia;
     @Column(name = "dias_depois", nullable = false)
     private int diasDepois;
-    /** V124: avisa o treinador (pendência no Início) quando uma cobrança passa de {@code atrasoAvisoDias} dias vencida. Padrão desligado. */
-    @Column(name = "atraso_aviso_ligado", nullable = false)
-    private boolean atrasoAvisoLigado;
-    @Column(name = "atraso_aviso_dias", nullable = false)
-    private int atrasoAvisoDias = 3;
     /** V124: pausa o acesso do aluno depois de {@code pausaAutomaticaDias} dias de atraso. Padrão desligada. */
     @Column(name = "pausa_automatica_ligada", nullable = false)
     private boolean pausaAutomaticaLigada;
@@ -72,8 +67,6 @@ public class ConfiguracaoDeLembretes {
         this.diasAntes = c.diasAntes();
         this.noDia = c.noDia();
         this.diasDepois = c.diasDepois();
-        this.atrasoAvisoLigado = o.atrasoAvisoLigado();
-        this.atrasoAvisoDias = o.atrasoAvisoDias();
         this.pausaAutomaticaLigada = o.pausaAutomaticaLigada();
         this.pausaAutomaticaDias = o.pausaAutomaticaDias();
     }
@@ -83,14 +76,12 @@ public class ConfiguracaoDeLembretes {
     }
 
     RegraDaPausaAutomatica.Opcoes opcoes() {
-        return new RegraDaPausaAutomatica.Opcoes(atrasoAvisoLigado, atrasoAvisoDias, pausaAutomaticaLigada, pausaAutomaticaDias);
+        return new RegraDaPausaAutomatica.Opcoes(pausaAutomaticaLigada, pausaAutomaticaDias);
     }
 
     public UUID getId() { return id; }
     public UUID getConsultoriaId() { return consultoriaId; }
     public Long getVersao() { return versao; }
-    public boolean isAtrasoAvisoLigado() { return atrasoAvisoLigado; }
-    public int getAtrasoAvisoDias() { return atrasoAvisoDias; }
     public boolean isPausaAutomaticaLigada() { return pausaAutomaticaLigada; }
     public int getPausaAutomaticaDias() { return pausaAutomaticaDias; }
 

@@ -21,6 +21,8 @@ interface Props {
   texto: string;
   /** Título do popover. */
   titulo?: string;
+  /** Popover: um desenho entre o título e o texto (a barra dos créditos). O texto diz a mesma coisa em palavras. */
+  desenhoDoMeio?: ReactNode;
   /** Duas ou mais ideias: a `ListaComIcones` no popover. */
   itens?: readonly ItemComIcone[];
   /** Rótulo curto acima da lista. */
@@ -51,7 +53,7 @@ interface Props {
  * `aoMudar` continua avisando quem desenha a linha. Sem animação, então o "Reduzir movimento" já vale.
  */
 export function DicaDeTexto(props: Props) {
-  const { rotulo, texto, titulo, itens, rotuloDosItens, aoMudar, lado, desenho, estiloDoAlvo, semBalao, testID } = props;
+  const { rotulo, texto, titulo, desenhoDoMeio, itens, rotuloDosItens, aoMudar, lado, desenho, estiloDoAlvo, semBalao, testID } = props;
   const { cores, bordas } = useTema();
   const web = Platform.OS === 'web';
   const popover = titulo !== undefined || !!itens || textoPedePopover(texto);
@@ -158,6 +160,7 @@ export function DicaDeTexto(props: Props) {
             : { 'aria-hidden': web, importantForAccessibility: web ? 'no-hide-descendants' : 'auto', ...noBalao }}
           estilo={[estilos.balao, { backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
           {popover ? <Texto variante="bloco" nivel={3}>{titulo ?? rotulo}</Texto> : null}
+          {popover ? desenhoDoMeio : null}
           {itens ? <ListaComIcones titulo={rotuloDosItens} itens={itens} /> : <Texto>{texto}</Texto>}
         </BalaoAncorado>
       ) : null}

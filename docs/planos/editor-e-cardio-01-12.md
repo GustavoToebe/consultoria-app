@@ -69,7 +69,7 @@ Cumprir três pedidos da reunião de 28/11 (repetidos em 30/11) no editor de tre
 - Limpar cadência/isometria ao trocar um exercício para cardio (`comModalidade` em `dominio/editorTreino.ts`, tocado pela F3): o dado fica oculto (D3).
 
 ## O que ficou para trás
-- Onda 2, decidir com o Gustavo (D8): recusar/limpar no servidor RIR, técnica e descanso do aquecimento; descanso no aquecimento novo.
+- Onda 2 (D8): decidido em 23/12, o servidor recusa; ver [decisoes-editor-23-12.md](decisoes-editor-23-12.md).
 - Onda 2: o selo com a frase vale só para problema único de até 40 caracteres; os outros erros de campo (fora o nome) continuam aparecendo no campo só depois do "Validar".
 - Texto da ajuda e PDFs dos guias (passo 6), na integração.
 - Caminhada aparece como "Cardio · Outro" na folha (não há tipo Caminhada): o Gustavo pode querer o tipo novo.

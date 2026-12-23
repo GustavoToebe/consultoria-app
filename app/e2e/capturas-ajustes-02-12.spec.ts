@@ -21,7 +21,7 @@ const ws = (uid: string, min: number, max: number, descanso: number) => serie(ui
 /** Os quatro jeitos de ser avançado dos dados do modo simples, com uids próprios para repetir sem colidir. */
 const comAquecimentoEBackOff = (k: string): ExercicioPlano => exercicio(`aq${k}`, {
   ...ligado(3), series: [
-    serie(`aq${k}-1`, { tipo: 'WARM_UP', repsMin: 15, repsMax: 15, carga: null, descansoSegundos: 60 }),
+    serie(`aq${k}-1`, { tipo: 'WARM_UP', repsMin: 15, repsMax: 15, carga: null }),
     serie(`aq${k}-2`, { tipo: 'FEEDER', repsMin: 3, repsMax: 3, carga: carga('PERCENTUAL_WS', 70), descansoSegundos: 90 }),
     ws(`aq${k}-3`, 8, 10, 120),
     serie(`aq${k}-4`, { tipo: 'BACK_OFF', repsMin: 10, repsMax: 12, carga: carga('PERCENTUAL_WS', 85), descansoSegundos: 90 }),

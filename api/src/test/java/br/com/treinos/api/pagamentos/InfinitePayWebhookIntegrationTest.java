@@ -497,6 +497,64 @@ class InfinitePayWebhookIntegrationTest extends AbstractIntegrationTest {
         assertThat(preparo.credencial().toString()).doesNotContain(CHAVE).doesNotContain(TAG);
     }
 
+    // ---- link antigo depois de trocar a conta ----
+
+    @Test
+    void linkPagoDepoisDeTrocarAContaEConferidoNaContaQueOGerou() throws Exception {
+        Conta conta = novaConta("conta-antiga", CHAVE);
+        CobrancaDeTeste c = novaCobranca(conta);
+        api.post("/cobrancas/" + c.id() + "/link", conta.login(), Map.of(), 200);
+        long versao = api.get("/financeiro/recebimento-online", conta.login(), 200).get("versao").asLong();
+        api.put("/financeiro/recebimento-online", conta.login(), Map.of("infiniteTag", "conta-nova", "versao", versao), 200);
+        FALSA.pagoSoNoHandle("conta-antiga");
+
+        String transacao = transacao();
+        avisar(c, transacao);
+        rodar();
+
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("APLICADO");
+        assertThat(cobrancaNoBanco(c).get("situacao")).isEqualTo("PAGA");
+        // Só a conta que gerou o link foi perguntada, sem a chave (a guardada é a da conta atual).
+        assertThat(consultas(c)).hasSize(1);
+        assertThat(consultas(c).get(0).corpo().path("handle").asString()).isEqualTo("conta-antiga");
+        assertThat(consultas(c).get(0).chave()).isNull();
+    }
+
+    @Test
+    void renomearATagNaoPerdeABaixaDoLinkAntigoEAContaAtualEAUltima() throws Exception {
+        Conta conta = novaConta("nome-antigo", CHAVE);
+        CobrancaDeTeste c = novaCobranca(conta);
+        api.post("/cobrancas/" + c.id() + "/link", conta.login(), Map.of(), 200);
+        long versao = api.get("/financeiro/recebimento-online", conta.login(), 200).get("versao").asLong();
+        api.put("/financeiro/recebimento-online", conta.login(), Map.of("infiniteTag", "nome-novo", "versao", versao), 200);
+        FALSA.pagoSoNoHandle("nome-novo");
+
+        String transacao = transacao();
+        avisar(c, transacao);
+        rodar();
+
+        assertThat(avisoNoBanco(conta, transacao).get("situacao")).isEqualTo("APLICADO");
+        assertThat(consultas(c)).extracting(r -> r.corpo().path("handle").asString()).containsExactly("nome-antigo", "nome-novo");
+    }
+
+    @Test
+    void semSlugNoAvisoOGuardadoSoVaiNaContaQueGerouOLinkAtual() throws Exception {
+        Conta conta = novaConta("conta-um", CHAVE);
+        CobrancaDeTeste c = novaCobranca(conta);
+        api.post("/cobrancas/" + c.id() + "/link", conta.login(), Map.of(), 200);
+        long versao = api.get("/financeiro/recebimento-online", conta.login(), 200).get("versao").asLong();
+        api.put("/financeiro/recebimento-online", conta.login(), Map.of("infiniteTag", "conta-dois", "versao", versao), 200);
+        api.post("/cobrancas/" + c.id() + "/link", conta.login(), Map.of(), 200);
+        jdbc.update("update cobranca_aluno set link_slug = 'slug-guardado' where id = ?::uuid", c.id());
+        FALSA.pagoSoNoHandle("ninguem");
+
+        assertThat(avisar(conta.token(), aviso(c.id(), transacao(), null)).getStatus()).isEqualTo(200);
+        rodar();
+
+        assertThat(consultas(c)).extracting(r -> r.corpo().path("handle").asString()).containsExactly("conta-dois", "conta-um");
+        assertThat(consultas(c)).extracting(r -> r.corpo().path("slug").asString("")).containsExactly("slug-guardado", "");
+    }
+
     // ---- a baixa ----
 
     @Test

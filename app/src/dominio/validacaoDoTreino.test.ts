@@ -1,5 +1,5 @@
 import type { Configuracao, ExercicioPlano, Serie } from '../api/tipos';
-import { carga, exercicio, grupo, rir, serie, sessao } from './exemplosDeTreino.apoioTeste';
+import { carga, exercicio, grupo, rir, rpe, serie, sessao, tecnica } from './exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { problemasDaSerieNoExercicio, serieDeTrabalho, validarExercicio, validarSessao, validarTreino } from './validacaoDoTreino';
 
@@ -287,5 +287,22 @@ describe('treino por semanas (espelho do ValidadorTreino)', () => {
     expect(caminhos(validarTreino({ sessoes: [], semanas: [{ sessoes: [dia('a')] }] }).erros)).toEqual(['semanas']);
     expect(caminhos(validarTreino({ sessoes: [dia('r')], semanas: [{ sessoes: [dia('a')] }, { sessoes: [dia('b')] }] }).erros)).toEqual(['sessoes']);
     expect(caminhos(validarTreino({ sessoes: [], semanas: [{ sessoes: [dia('a')] }, { sessoes: [] }] }).erros)).toEqual(['semanas[1].sessoes']);
+  });
+});
+
+describe('aquecimento sem esforço, técnica nem descanso (espelho do ValidadorTreino)', () => {
+  it('cada campo é erro no caminho dele; limpo, passa', () => {
+    const aquecimento = (extra: Partial<Serie>) => validarExercicio(comSeries([ws('a', { tipo: 'WARM_UP', carga: carga('NENHUMA'), ...extra }), ws('b')]), CONFIGURACAO_PADRAO);
+    expect(aquecimento({}).erros).toEqual([]);
+    expect(aquecimento({ descansoSegundos: 60 }).erros).toEqual([{ caminho: 'series[0].descansoSegundos', mensagem: 'Aquecimento não leva descanso. Limpe o campo.' }]);
+    expect(aquecimento({ esforco: rir(0) })).toEqual({ erros: [{ caminho: 'series[0].esforco.rir', mensagem: 'Aquecimento não leva esforço (RIR ou RPE). Limpe o campo.' }], avisos: [] });
+    expect(caminhos(aquecimento({ esforco: rpe(6) }).erros)).toEqual(['series[0].esforco.rpe']);
+    expect(caminhos(aquecimento({ tecnica: tecnica('CLUSTER') }).erros)).toContain('series[0].tecnica');
+  });
+
+  it('RIR 0 na preparação continua só aviso', () => {
+    const r = validarExercicio(comSeries([ws('a', { tipo: 'FEEDER', carga: carga('PERCENTUAL_WS', 50, null), esforco: rir(0) }), ws('b')]), CONFIGURACAO_PADRAO);
+    expect(r.erros).toEqual([]);
+    expect(r.avisos.map((p) => p.mensagem)).toContain('RIR 0 (até a falha) em série de preparação: confira se é isso mesmo.');
   });
 });

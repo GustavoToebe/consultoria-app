@@ -41,7 +41,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -489,7 +489,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -882,7 +882,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -1330,7 +1330,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -1778,7 +1778,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -2259,7 +2259,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -2707,7 +2707,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -3100,7 +3100,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -3548,7 +3548,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -3996,7 +3996,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -4477,7 +4477,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -4925,7 +4925,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -5318,7 +5318,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -5766,7 +5766,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -6214,7 +6214,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -6640,7 +6640,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -7116,7 +7116,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -7527,7 +7527,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -8003,7 +8003,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null
@@ -8483,7 +8483,7 @@
                       "percentualMax": null
                     },
                     "esforco": null,
-                    "descansoSegundos": 60,
+                    "descansoSegundos": null,
                     "tecnica": null,
                     "cardio": null,
                     "alvoExtra": null

@@ -4,6 +4,7 @@ import type { PreferenciaDoAgente } from '../src/api/tipos';
 import { abrir, ALTERACAO, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, mensagem, OVER, painel, PERMISSOES, SALDO } from './agente-treinador.dados';
 import { erroApi, json, PERMISSOES_TREINADOR } from './api-falsa';
 import { ALUNO_ID, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { CLARO, ESCURO } from '../src/tema/tokens';
 
 /**
  * Assistente de IA do treinador (passo 4 de `docs/planos/assistente-operacional-ia.md`): a conversa numa janela junto do balão
@@ -35,6 +36,8 @@ for (const largura of [390, 1280]) {
         await capturar(page, `editor-fechado-${largura}-${tema}`);
         await botao(page).click();
         const p = painel(page, largura);
+        const anel = p.getByRole('button', { name: /^Créditos/ }).locator('[role="progressbar"]');
+        await expect(anel).toHaveAttribute('aria-valuenow', '72');
         await p.getByRole('button', { name: 'Créditos: 180' }).click();
         await expect(page.getByTestId('detalhe-dos-creditos').getByText('72% disponível. 180 de 250 · Renova em 01/01/2027')).toBeVisible();
         await capturar(page, `creditos-${largura}-${tema}`);
@@ -54,6 +57,9 @@ for (const largura of [390, 1280]) {
         await expect(p.getByText('Supino com halteres', { exact: true })).toBeVisible();
         // Os créditos acompanham a resposta, sem outra consulta.
         await expect(p.getByRole('button', { name: 'Créditos: 60' })).toBeVisible();
+        await expect(anel).toHaveAttribute('aria-valuenow', '24');
+        await expect(anel.locator('circle').nth(1)).toHaveAttribute('stroke', (tema === 'CLARO' ? CLARO : ESCURO).atencao);
+        expect(api.pedidos.filter((x) => x.caminho === '/agente/creditos')).toHaveLength(1);
         expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Troque o supino por outro parecido', alunoContextoId: ALUNO_ID });
         // No PC o editor ao lado já mostra o rascunho novo.
         if (largura >= 1280) await expect(page.getByText('Supino com halteres', { exact: true }).and(page.locator(':not([data-testid="conversa-do-assistente"] *)')).first()).toBeVisible();
@@ -210,7 +216,16 @@ for (const largura of [390, 1280]) {
         await expect(page.getByText('Uso 3 séries nos exercícios isolados')).toBeVisible();
         await capturar(page, `config-cheia-${largura}-${tema}`, true);
 
-        await page.getByRole('button', { name: /^Mais ações da preferência/ }).click();
+        // Com o aviso na tela o balão sobe; quando ele some, o balão desce e podia engolir o clique no meio (mouse apertado no
+        // "⋯", solto no balão). Espera o aviso sair, rola até o "⋯" e só clica quando ele está livre.
+        await expect(page.getByRole('button', { name: 'Fechar aviso' })).toHaveCount(0);
+        const mais = page.getByRole('button', { name: /^Mais ações da preferência/ });
+        await expect.poll(() => mais.evaluate((e) => {
+          e.scrollIntoView({ block: 'center' });
+          const r = e.getBoundingClientRect();
+          return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        })).toBe(true);
+        await mais.click();
         await page.getByRole('button', { name: /^Excluir/ }).click();
         await page.getByRole('alertdialog').getByRole('button', { name: 'Excluir preferência' }).click();
         await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();

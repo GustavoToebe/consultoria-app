@@ -7,7 +7,7 @@ import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, semInternet, sessao,
 import { sessaoDeAluno } from './aluno';
 
 /**
- * Avaliação física (Evolução por medida, histórico em tabela com a variação desde a anterior, "Comparar" de duas datas e a
+ * Avaliação física (Evolução por medida, histórico em tabela com a variação desde a anterior, "Comparar" de 2 a 4 datas e a
  * folha com o anterior e a variação ao vivo): o treinador registra e compara na ficha; o aluno só consulta no Histórico.
  * Dados fictícios.
  */
@@ -280,6 +280,25 @@ for (const largura of LARGURAS) {
     await page.keyboard.press('Escape');
     await fecharComparar(page).click();
     await expect(page.getByText('Comparar avaliações', { exact: true })).toHaveCount(0);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`Comparar: 3 e 4 datas em ordem, o valor de cada uma e a diferença da mais nova menos a mais antiga em ${largura}px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { errosDaPagina } = await fichaDoTreinador(page, [...TRES, comMedidas('t0', '2026-05-01', { cintura: 92 }, 84)]);
+    await abrirComparar(page);
+    await page.getByRole('button', { name: 'Adicionar data' }).click();
+    await page.getByRole('button', { name: 'Adicionar data' }).click();
+    await expect(page.getByRole('button', { name: 'Adicionar data' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Primeira data: 01\/05\/2026/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Quarta data: 01\/11\/2026/ })).toBeVisible();
+    await expect(page.getByText('Diferença = 01/11/2026 menos 01/05/2026. Valores de 01/05/2026 → 01/07/2026 → 01/09/2026 → 01/11/2026.')).toBeVisible();
+    await expect(diferencas(page).getByLabel('Cintura: desceu 5,0 cm, a favor da meta. 92,0 para 90,0 para 87,0 para 87,0.')).toBeVisible();
+    expect(await semRolagemLateral(page)).toBe(true);
+    await page.getByRole('button', { name: 'Tirar a quarta data' }).click();
+    await expect(page.getByText('Diferença = 01/09/2026 menos 01/05/2026.', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Tirar a terceira data' }).click();
+    await expect(page.getByText('Diferença = 01/07/2026 menos 01/05/2026.', { exact: true })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 

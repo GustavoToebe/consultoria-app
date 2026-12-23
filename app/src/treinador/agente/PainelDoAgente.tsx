@@ -10,7 +10,9 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
+import { AnelProgresso } from '../../ui/AnelProgresso';
 import { elementoDaWeb } from '../../ui/Balao';
+import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Botao } from '../../ui/Botao';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
 import { coresDoDesabilitado } from '../../ui/desabilitado';
@@ -22,7 +24,6 @@ import { IconeBotao } from '../../ui/IconeBotao';
 import { ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { RolagemComTopo, useRolagem } from '../../ui/RolagemComTopo';
-import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
@@ -111,15 +112,23 @@ export function FolhaDoAgente() {
   );
 }
 
-/** Quanto resta, sempre à vista; o clique abre de quanto e quando renova. */
+/** O anel do que resta, sempre à vista e sem número (o nome do botão diz); o clique abre de quanto e quando renova. */
 function Creditos() {
+  const { cores } = useTema();
   const { saldo, erroDoSaldo, relerSaldo } = useAgente()!;
   const t = saldo ? creditosParaTela(saldo, hojeEmBrasilia()) : null;
   const texto = t ? `${t.resumo}. ${t.detalhe}` : erroDoSaldo ? `Não deu para ver os créditos. ${textoDoErro(erroDoSaldo)}` : 'Conferindo os créditos…';
+  const zerado = t?.fracao === 0;
+  const trilho = zerado ? cores.perigo : t ? cores.borda : cores.bordaCampo;
   return (
     <DicaDeTexto rotulo={t ? `Créditos: ${t.numero}` : 'Créditos'} titulo="Créditos" texto={texto} testID="detalhe-dos-creditos" estiloDoAlvo={estilos.creditos}
       aoMudar={(abriu) => { if (abriu && !saldo && erroDoSaldo) relerSaldo(); }}
-      desenho={() => <Selo pilula texto={t?.numero ?? '—'} tipo={t?.tom ?? 'neutro'} />} />
+      desenhoDoMeio={t ? <BarraProgresso feitas={t.fracao} total={1} cor={cores[t.tom]} trilho={cores.borda} rotulo="Créditos" valorEmTexto={t.resumo} /> : undefined}
+      desenho={(estado) => (
+        <View aria-hidden style={[estilos.creditos, { backgroundColor: estado.sobre || estado.aberto ? cores.sobreNaFaixa : 'transparent' }]}>
+          <AnelProgresso proporcao={t?.fracao ?? 0} rotulo="Créditos" tamanho={22} espessura={zerado ? 1.5 : 3} cor={t ? cores[t.tom] : trilho} trilho={trilho} />
+        </View>
+      )} />
   );
 }
 
@@ -404,7 +413,7 @@ const estilos = StyleSheet.create({
   nome: { flexShrink: 1, minWidth: 0 },
   flexivel: { flex: 1, minWidth: 0 },
   acoes: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
-  creditos: { minWidth: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
+  creditos: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   conteudo: { padding: espaco(2) },
   rodape: { borderTopWidth: 1, padding: espaco(2), gap: espaco(1.5) },
   rodapeDaFolha: { flexGrow: 1, flexShrink: 1, flexBasis: '100%', gap: espaco(1.5) },

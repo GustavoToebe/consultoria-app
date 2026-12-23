@@ -1,3 +1,4 @@
+import type { PatenteDoAluno } from '../api/gamificacaoTipos';
 import type { FaseAtualizacao, SituacaoFiltro } from '../api/tipos';
 import { lerTagsDoEndereco, tagsParaEndereco } from './tagsDeAluno';
 
@@ -14,6 +15,7 @@ export type AcessoDoFiltro = 'COM' | 'SEM' | 'AGUARDANDO';
 export type FaseDoFiltro = FaseAtualizacao | 'SEM_PASTA';
 export type PlanoDoFiltro = 'COM' | 'SEM';
 export type RegistroDoFiltro = 'NUNCA' | 'HA_MAIS_DE_7' | 'HA_MAIS_DE_14' | 'HA_MAIS_DE_30';
+export type PatenteDoFiltro = PatenteDoAluno['codigo'];
 /** Ordem da lista: por nome (padrão da API) ou mais dias de atraso primeiro, depois nome (`ordem=ATRASO`). */
 export type OrdemDosAlunos = 'NOME' | 'ATRASO';
 
@@ -31,6 +33,8 @@ export interface FiltrosDeAlunos {
   plano: PlanoDoFiltro | null;
   pastaARenovar: boolean;
   registro: RegistroDoFiltro | null;
+  /** Patente da gamificação (`patente=`, `COMUNIDADE_MODERAR` e gamificação ligada). */
+  patente: PatenteDoFiltro | null;
   /** Ids de tags (`docs/planos/tags-de-aluno.md`); OU entre elas, E com os outros filtros. Vazio = qualquer. */
   tags: string[];
   /** Só quem tem cobrança vencida (`emAtraso=true`, `FINANCEIRO_LER`). */
@@ -38,7 +42,7 @@ export interface FiltrosDeAlunos {
   ordem: OrdemDosAlunos;
 }
 
-export type ChaveDoFiltro = 'situacao' | 'responsavel' | 'acesso' | 'tag' | 'atualizacao' | 'plano' | 'pasta' | 'emAtraso' | 'registro' | 'ordem';
+export type ChaveDoFiltro = 'situacao' | 'responsavel' | 'acesso' | 'tag' | 'atualizacao' | 'plano' | 'pasta' | 'emAtraso' | 'registro' | 'patente' | 'ordem';
 
 export const SITUACOES: readonly { valor: SituacaoFiltro; rotulo: string }[] = [
   { valor: 'ATIVO', rotulo: 'Ativos' },
@@ -90,6 +94,13 @@ export const REGISTROS: readonly { valor: RegistroDoFiltro; rotulo: string }[] =
   { valor: 'HA_MAIS_DE_14', rotulo: 'Há mais de 14 dias' },
   { valor: 'HA_MAIS_DE_30', rotulo: 'Há mais de 30 dias' },
 ];
+/** Da menor para a maior; os nomes são os de `gamificacao/regras/Patente.java`. */
+export const PATENTES: readonly { valor: PatenteDoFiltro; rotulo: string }[] = [
+  { valor: 'FERRO', rotulo: 'Ferro' }, { valor: 'BRONZE', rotulo: 'Bronze' }, { valor: 'PRATA', rotulo: 'Prata' }, { valor: 'OURO', rotulo: 'Ouro' },
+  { valor: 'PLATINA', rotulo: 'Platina' }, { valor: 'DIAMANTE', rotulo: 'Diamante' }, { valor: 'MESTRE', rotulo: 'Mestre' }, { valor: 'LENDA', rotulo: 'Lenda' },
+];
+/** A lista já filtrada por uma patente, de todos os responsáveis: a mesma gente que o cartão das patentes conta. */
+export const listaDaPatente = (patente: PatenteDoFiltro) => `/treinador/alunos?meus=false&patente=${patente}` as const;
 export const ORDENS: readonly { valor: OrdemDosAlunos; rotulo: string }[] = [
   { valor: 'NOME', rotulo: 'Nome' },
   { valor: 'ATRASO', rotulo: 'Mais dias de atraso' },
@@ -97,7 +108,7 @@ export const ORDENS: readonly { valor: OrdemDosAlunos; rotulo: string }[] = [
 
 /** Nada filtrado: ativos de todos os responsáveis. É o que o "Limpar filtros" deixa. */
 export const SEM_FILTROS: FiltrosDeAlunos = {
-  situacao: 'ATIVO', responsaveis: [], acesso: [], atualizacao: [], plano: null, pastaARenovar: false, registro: null, tags: [], emAtraso: false, ordem: 'NOME',
+  situacao: 'ATIVO', responsaveis: [], acesso: [], atualizacao: [], plano: null, pastaARenovar: false, registro: null, patente: null, tags: [], emAtraso: false, ordem: 'NOME',
 };
 
 /** O que cada permissão libera; sem ela o filtro some (a API daria 403). Situação, responsável, acesso e tag (`ALUNO_LER`, que a lista já exige) valem para todos. */
@@ -110,14 +121,17 @@ export interface PermissoesDosFiltros {
   registro: boolean;
   /** `FINANCEIRO_LER` com o financeiro ligado: "Em atraso" e a ordem por atraso (sem a permissão a API dá 403). */
   financeiro: boolean;
+  /** `COMUNIDADE_MODERAR` (quem vê os alunos por patente em Configurações › Gamificação) com a gamificação ligada. */
+  patente: boolean;
 }
 
-export function permissoesDosFiltros(pode: (codigo: string) => boolean, financeiroLigado = false): PermissoesDosFiltros {
+export function permissoesDosFiltros(pode: (codigo: string) => boolean, financeiroLigado = false, gamificacaoLigada = false): PermissoesDosFiltros {
   return {
     atualizacao: pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER'),
     treino: pode('TREINO_LER'),
     registro: pode('REGISTRO_LER'),
     financeiro: financeiroLigado && pode('FINANCEIRO_LER'),
+    patente: gamificacaoLigada && pode('COMUNIDADE_MODERAR'),
   };
 }
 
@@ -129,6 +143,7 @@ export function filtrosVisiveis(p: PermissoesDosFiltros): ChaveDoFiltro[] {
     ...(p.treino ? ['plano' as const, 'pasta' as const] : []),
     ...(p.financeiro ? ['emAtraso' as const] : []),
     ...(p.registro ? ['registro' as const] : []),
+    ...(p.patente ? ['patente' as const] : []),
     ...(p.financeiro ? ['ordem' as const] : []),
   ];
 }
@@ -141,6 +156,7 @@ export function semOQueNaoPode(f: FiltrosDeAlunos, p: PermissoesDosFiltros): Fil
     plano: p.treino ? f.plano : null,
     pastaARenovar: p.treino ? f.pastaARenovar : false,
     registro: p.registro ? f.registro : null,
+    patente: p.patente ? f.patente : null,
     emAtraso: p.financeiro && f.emAtraso,
     ordem: p.financeiro ? f.ordem : 'NOME',
   };
@@ -165,7 +181,7 @@ function um<T extends string>(valor: Parametro, opcoes: readonly { valor: T }[])
 const ehId = (v: string) => /^[0-9a-z-]{8,64}$/i.test(v);
 
 /** Todas as chaves que os filtros usam no endereço (para tirar as que saíram). */
-export const CHAVES_DO_ENDERECO = ['situacao', 'meus', 'responsavel', 'acesso', 'tag', 'atualizacao', 'plano', 'pasta', 'registro', 'emAtraso', 'ordem'] as const;
+export const CHAVES_DO_ENDERECO = ['situacao', 'meus', 'responsavel', 'acesso', 'tag', 'atualizacao', 'plano', 'pasta', 'registro', 'patente', 'emAtraso', 'ordem'] as const;
 
 export interface ParametrosDoEndereco {
   situacao?: Parametro;
@@ -177,6 +193,7 @@ export interface ParametrosDoEndereco {
   plano?: Parametro;
   pasta?: Parametro;
   registro?: Parametro;
+  patente?: Parametro;
   emAtraso?: Parametro;
   ordem?: Parametro;
 }
@@ -200,6 +217,7 @@ export function lerDoEndereco(q: ParametrosDoEndereco, comecaEmMeus: boolean): F
     plano: um(q.plano, PLANOS),
     pastaARenovar: lista(q.pasta).some((v) => v.toUpperCase() === 'A_RENOVAR'),
     registro: um(q.registro, REGISTROS),
+    patente: um(q.patente, PATENTES),
     emAtraso: lista(q.emAtraso)[0]?.toLowerCase() === 'true',
     ordem: um(q.ordem, ORDENS) ?? 'NOME',
   };
@@ -227,6 +245,7 @@ export function paraEndereco(f: FiltrosDeAlunos, comecaEmMeus: boolean): Record<
   if (f.plano) q.plano = f.plano;
   if (f.pastaARenovar) q.pasta = 'A_RENOVAR';
   if (f.registro) q.registro = f.registro;
+  if (f.patente) q.patente = f.patente;
   if (f.emAtraso) q.emAtraso = 'true';
   if (f.ordem !== 'NOME') q.ordem = f.ordem;
   return q;
@@ -257,6 +276,7 @@ export function pedidoDaApi(f: FiltrosDeAlunos, usuarioId: string | null | undef
   if (f.plano) q.push(['plano', f.plano]);
   if (f.pastaARenovar) q.push(['pasta', 'A_RENOVAR']);
   if (f.registro) q.push(['registro', f.registro]);
+  if (f.patente) q.push(['patente', f.patente]);
   // Só o que difere do padrão: `ordem=NOME` nunca vai (é o padrão da API).
   if (f.emAtraso) q.push(['emAtraso', 'true']);
   if (f.ordem !== 'NOME') q.push(['ordem', f.ordem]);
@@ -265,7 +285,7 @@ export function pedidoDaApi(f: FiltrosDeAlunos, usuarioId: string | null | undef
 
 /** Chave estável dos filtros (para recarregar a lista quando mudam). */
 export function chaveDosFiltros(f: FiltrosDeAlunos): string {
-  return JSON.stringify([f.situacao, [...f.responsaveis].sort(), [...f.acesso].sort(), [...f.tags].sort(), [...f.atualizacao].sort(), f.plano, f.pastaARenovar, f.registro, f.emAtraso, f.ordem]);
+  return JSON.stringify([f.situacao, [...f.responsaveis].sort(), [...f.acesso].sort(), [...f.tags].sort(), [...f.atualizacao].sort(), f.plano, f.pastaARenovar, f.registro, f.patente, f.emAtraso, f.ordem]);
 }
 
 export interface ChipDeFiltro {
@@ -303,6 +323,7 @@ export function chipsDosFiltros(
   if (f.pastaARenovar) chips.push({ chave: 'pasta', texto: 'Pasta a renovar' });
   if (f.emAtraso) chips.push({ chave: 'emAtraso', texto: 'Cobrança: Em atraso' });
   if (f.registro) chips.push({ chave: 'registro', texto: `Último registro: ${rotulos([f.registro], REGISTROS)}` });
+  if (f.patente) chips.push({ chave: 'patente', texto: `Patente: ${rotulos([f.patente], PATENTES)}` });
   // A ordem também vira chip: diz por que a lista não está por nome e o ✕ volta ao padrão.
   if (f.ordem !== 'NOME') chips.push({ chave: 'ordem', texto: `Ordem: ${rotulos([f.ordem], ORDENS)}` });
   return chips;
@@ -324,6 +345,7 @@ export function semOFiltro(f: FiltrosDeAlunos, chave: ChaveDoFiltro): FiltrosDeA
     case 'plano': return { ...f, plano: null };
     case 'pasta': return { ...f, pastaARenovar: false };
     case 'registro': return { ...f, registro: null };
+    case 'patente': return { ...f, patente: null };
     case 'emAtraso': return { ...f, emAtraso: false };
     case 'ordem': return { ...f, ordem: 'NOME' };
   }
@@ -355,7 +377,7 @@ export interface SecaoDoPainel { chave: ChaveDaSecao; titulo: string; filtros: r
 /** As seções do painel, na ordem; a ordem da lista não é filtro do painel (fica no "Ordenar por" da lista). */
 export const SECOES_DO_PAINEL: readonly SecaoDoPainel[] = [
   { chave: 'aluno', titulo: 'Aluno', filtros: ['situacao', 'responsavel', 'tag', 'acesso'] },
-  { chave: 'acompanhamento', titulo: 'Acompanhamento', filtros: ['atualizacao', 'registro'] },
+  { chave: 'acompanhamento', titulo: 'Acompanhamento', filtros: ['atualizacao', 'registro', 'patente'] },
   { chave: 'planoEPasta', titulo: 'Plano e pasta', filtros: ['plano', 'pasta'] },
   { chave: 'financeiro', titulo: 'Financeiro', filtros: ['emAtraso'] },
 ];
@@ -410,6 +432,7 @@ export function chipsDoRascunho(
   if (ve('acesso')) for (const a of f.acesso) chips.push({ chave: `acesso:${a}`, texto: rotuloDe(a, ACESSOS) });
   if (ve('atualizacao')) for (const a of f.atualizacao) chips.push({ chave: `atualizacao:${a}`, texto: PRAZO_NO_CHIP[a] ?? rotuloDe(a, FASES) });
   if (ve('registro') && f.registro) chips.push({ chave: 'registro', texto: REGISTRO_NO_CHIP[f.registro] });
+  if (ve('patente') && f.patente) chips.push({ chave: 'patente', texto: `Patente ${rotuloDe(f.patente, PATENTES)}` });
   if (ve('plano') && f.plano) chips.push({ chave: 'plano', texto: rotuloDe(f.plano, PLANOS) });
   if (ve('pasta') && f.pastaARenovar) chips.push({ chave: 'pasta', texto: 'Pasta a renovar' });
   if (ve('emAtraso') && f.emAtraso) chips.push({ chave: 'emAtraso', texto: 'Em atraso' });
@@ -426,7 +449,7 @@ export function semOChipDoRascunho(f: FiltrosDeAlunos, chave: string): FiltrosDe
     case 'tag': return { ...f, tags: f.tags.filter((t) => t !== valor) };
     case 'acesso': return { ...f, acesso: f.acesso.filter((a) => a !== valor) };
     case 'atualizacao': return { ...f, atualizacao: f.atualizacao.filter((a) => a !== valor) };
-    case 'situacao': case 'registro': case 'plano': case 'pasta': case 'emAtraso': return semOFiltro(f, filtro);
+    case 'situacao': case 'registro': case 'patente': case 'plano': case 'pasta': case 'emAtraso': return semOFiltro(f, filtro);
     default: return f;
   }
 }

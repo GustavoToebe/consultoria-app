@@ -118,6 +118,7 @@ export const rotuloDaColeta = (c: ColetaLida): string =>
 export const AVISOS_DA_PROPOSTA = {
   IA_DESLIGADA: 'Só o que o sistema reconheceu foi preenchido. Confira se falta algum valor.',
   IA_FALHOU: 'A inteligência artificial não respondeu: só o que o sistema reconheceu foi preenchido. Confira se falta algum valor.',
+  CREDITOS_IA_ESGOTADOS: 'Os créditos de IA acabaram: só o que o sistema reconheceu foi preenchido. Confira se falta algum valor.',
 } as const;
 export const NADA_LIDO_NO_LAUDO = 'Nenhum valor foi reconhecido no laudo. Digite os valores.';
 export const TEXTO_CONFIRA_NO_LAUDO = 'Confira no laudo';

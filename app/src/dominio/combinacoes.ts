@@ -145,6 +145,28 @@ export function textoDaFaixa(p: PosicaoNoGrupo, haSeriesPendentes: boolean): str
 
 // ---- Operações (puras) ----
 
+/**
+ * Põe `novos` (soltos) logo depois da âncora: o uid de um exercício ou de um grupo. Âncora dentro de um grupo vale o grupo
+ * inteiro (os membros ficam seguidos). Sem âncora, ou com uma que saiu da sessão, no fim. `depoisDe` é o exercício logo
+ * acima do lugar, para o aviso; `null` quando foi para o fim.
+ */
+export function inserirExerciciosApos(
+  s: ExerciciosEGrupos, ancora: string | null | undefined, novos: readonly ExercicioPlano[],
+): ExerciciosEGrupos & { depoisDe: ExercicioPlano | null } {
+  const trechos = trechosDa(s);
+  // O último trecho do grupo: com membros separados, o novo não entra no meio deles.
+  const doExercicio = trechos.find((x) => x.exercicios.some((e) => e.uid === ancora));
+  const grupoUid = doExercicio ? doExercicio.grupoUid : ancora;
+  const t = grupoUid ? trechos.findLastIndex((x) => x.grupoUid === grupoUid) : doExercicio ? trechos.indexOf(doExercicio) : -1;
+  if (t < 0 || t === trechos.length - 1) return { exercicios: [...s.exercicios, ...novos], grupos: gruposDe(s), depoisDe: null };
+  const lugar = trechos.slice(0, t + 1).reduce((n, x) => n + x.exercicios.length, 0);
+  return {
+    exercicios: [...s.exercicios.slice(0, lugar), ...novos, ...s.exercicios.slice(lugar)],
+    grupos: gruposDe(s),
+    depoisDe: s.exercicios[lugar - 1],
+  };
+}
+
 const montar = (trechos: Trecho[], grupos: Grupo[]): ExerciciosEGrupos => ({ exercicios: trechos.flatMap((t) => t.exercicios), grupos });
 
 function trocar<T>(lista: T[], a: number, b: number): void {

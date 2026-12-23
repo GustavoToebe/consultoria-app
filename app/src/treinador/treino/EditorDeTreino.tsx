@@ -14,6 +14,7 @@ import {
   alterarGrupoDaSessao,
   desfazerGrupo,
   gruposDaSessao,
+  inserirExerciciosApos,
   juntarAoGrupo,
   moverExercicio,
   moverGrupoDeExercicios,
@@ -22,6 +23,7 @@ import {
   type ExerciciosEGrupos,
   type MudancaDoGrupo,
 } from '../../dominio/combinacoes';
+import { limparAquecimentoDasSessoes, limparAquecimentoDoTreino } from '../../dominio/camposDoAquecimento';
 import {
   comModalidade,
   mover,
@@ -75,6 +77,7 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { cargaPendente } from './cargaDaSerie';
 import { ConfiguracaoDoTreino } from './ConfiguracaoDoTreino';
+import { AvisoDoAquecimento } from './AvisoDoAquecimento';
 import { BotaoDaValidacao, ContadoresDoTreino, ESPERA_DA_SELECAO, ID_DA_CONFIGURACAO, idDaSessao } from './ContadoresDoTreino';
 import { estadoDaSessao, type PrimeiraPendencia } from '../../dominio/editorDeTreino';
 import { NomeDoModeloDeTreino } from './NomeDoModeloDeTreino';
@@ -115,7 +118,7 @@ import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
 import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { trilhaDoPlano } from '../plano/trilha';
 
-/** Exercício alvo da folha; `exercicio` nulo = um novo no fim da sessão, criado só quando se escolhe algo. `cardio` = o item é de cardio. */
+/** Exercício alvo da folha; `exercicio` nulo = um novo, depois do escolhido (`inserirNovos`), criado só quando se escolhe algo. `cardio` = o item é de cardio. */
 type Alvo = { sessao: number; exercicio: number | null; cardio?: boolean };
 /**
  * `alternativa`: a folha da biblioteca para uma alternativa de troca do exercício `exercicioUid` da sessão `sessao`.
@@ -205,6 +208,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   // Grupo de exercícios escolhido (superset, circuito...): a edição dele vai ao inspetor (duas colunas) ou abre embaixo da
   // linha do grupo (empilhado). Escolher um exercício limpa; uid que saiu da sessão vale como nenhum.
   const [grupoEscolhidoUid, setGrupoEscolhidoUid] = useEstadoDaAba<string | null>('grupo', null);
+  // Depois de qual exercício o próximo entra: o que a pessoa escolheu ou o último dos que acabou de adicionar. O que a tela
+  // escolhe sozinha (o primeiro no inspetor, o vizinho do excluído) não conta. Vale enquanto há exercício escolhido.
+  const [ancoraUid, setAncoraUid] = useEstadoDaAba<string | null>('ancora', null);
   // Resultado do servidor (Validar, Publicar) com o conteúdo a que se refere: ao editar, as marcas dele saem e ficam só as da validação local.
   const [servidor, setServidor] = useState<{ resultado: ResultadoValidacao; para: ConteudoTreino } | null>(null);
   // Depois da primeira tentativa de salvar, validar ou publicar, `validarTreino` roda a cada edição: erros por campo e avisos, sem bloquear.
@@ -305,8 +311,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   const escolhidoEm = (duas: boolean) =>
     duas || exercicioSelecionadoUid !== null ? proximaSelecao(uidsDaSessao, uidsDaSessao, exercicioSelecionadoUid) : null;
   /** Uma coluna: tocar no aberto fecha; tocar em outro abre só ele (e fecha o grupo aberto). */
-  const alternar = (uid: string) => { setGrupoEscolhidoUid(null); fecharSeries(); setExercicioSelecionadoUid(escolhidoEm(false) === uid ? null : uid); };
-  const escolherExercicio = (uid: string) => { setGrupoEscolhidoUid(null); if (uid !== escolhidoEm(true)) fecharSeries(); setExercicioSelecionadoUid(uid); };
+  const alternar = (uid: string) => { setGrupoEscolhidoUid(null); fecharSeries(); setAncoraUid(uid); setExercicioSelecionadoUid(escolhidoEm(false) === uid ? null : uid); };
+  const escolherExercicio = (uid: string) => { setGrupoEscolhidoUid(null); if (uid !== escolhidoEm(true)) fecharSeries(); setAncoraUid(uid); setExercicioSelecionadoUid(uid); };
   const grupoEscolhido = sessaoAtual?.grupos.find((g) => g.uid === grupoEscolhidoUid && sessaoAtual.exercicios.some((e) => e.grupoUid === g.uid)) ?? null;
   /** Duas colunas: o grupo vai ao inspetor. Empilhado: tocar no aberto fecha; abrir o grupo fecha o exercício aberto. */
   const escolherGrupo = (uid: string, duas: boolean) => {
@@ -440,6 +446,32 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
     mudarSessoes((sessoes) => substituir(sessoes, indiceSelecionado, { ...sessoes[indiceSelecionado], ...fn(sessoes[indiceSelecionado]) }));
 
   /**
+   * Exercícios novos logo depois do escolhido (`ancoraUid`) ou do grupo escolhido; sem escolha, no fim. O primeiro novo fica
+   * escolhido (aberto) e, fora do fim, a página vai até ele: o "Adicionar" fica embaixo da lista. No Simples cada novo herda
+   * do de cima (D9), a partir do lugar em que entrou. Uids mantidos.
+   */
+  const inserirNovos = (si: number, novos: ExercicioPlano[]) => {
+    const ancora = grupoEscolhido?.uid ?? (exercicioSelecionadoUid === null ? null : ancoraUid);
+    const inserir = (s: Sessao) => inserirExerciciosApos(s, ancora, novos);
+    mudarSessoes((sessoes) => {
+      const { exercicios, grupos } = inserir(sessoes[si]);
+      if (simples) {
+        const lugar = exercicios.indexOf(novos[0]);
+        novos.forEach((n, i) => { exercicios[lugar + i] = herdarDoDeCima(deOndeHerdar(exercicios.slice(0, lugar + i), n, config), n, config); });
+      }
+      return substituir(sessoes, si, { ...sessoes[si], exercicios, grupos });
+    });
+    const { depoisDe } = inserir(c.sessoes[si]);
+    if (depoisDe) {
+      avisar(`Adicionado depois de “${depoisDe.nome || 'sem nome'}”.`);
+      if (Platform.OS === 'web') setTimeout(() => mostrarAbaixoDaBarra(document.getElementById(ID_DO_INSPETOR) ? ID_DO_INSPETOR : idDoExercicio(novos[0].uid)), ESPERA_DA_SELECAO);
+    }
+    // Com um grupo escolhido, o inspetor ficaria no grupo: escolher o exercício tira o grupo da seleção.
+    escolherExercicio(novos[0].uid);
+    setAncoraUid(novos[novos.length - 1].uid);
+  };
+
+  /**
    * Soltar o chip de uma sessão arrastado (21/12). A aberta continua aberta (sem escolha guardada, a aberta é a primeira).
    * O Desfazer do aviso leva a sessão de volta, na semana em que foi movida.
    */
@@ -519,6 +551,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
     aoMover: (d) => mudarGrupos((s) => moverExercicio(s, ei, d)),
     aoRemover: () => {
       // Apagar o escolhido passa ao vizinho (o que fica no mesmo lugar, ou o novo último).
+      setAncoraUid((atual) => (atual === e.uid ? null : atual));
       setExercicioSelecionadoUid((atual) => (atual === e.uid ? proximaSelecao(uidsDaSessao, uidsDaSessao.filter((u) => u !== e.uid), atual) : atual));
       comDesfazer(`Exercício “${e.nome || ei + 1}” removido.`, (a) => ({
         ...a,
@@ -549,8 +582,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   });
 
   // Traz as sessões conferidas para o rascunho (`trazerParaOEditor`: vira o conteúdo do vazio ou entra no fim); o aviso traz o Desfazer.
-  const trazerSessoes = (lidas: Sessao[]) => {
+  const trazerSessoes = (trazidas: Sessao[]) => {
     setTrazendo(null);
+    const lidas = limparAquecimentoDasSessoes(trazidas, config);
     if (lidas.length === 0) return;
     comDesfazerNoAviso(`Treino trazido: ${textoDoResumo({ sessoes: lidas.length, exercicios: lidas.reduce((n, s) => n + s.exercicios.length, 0) })}.`, (a) => trazerParaOEditor(a, lidas, unica));
     setGrupoEscolhidoUid(null);
@@ -599,6 +633,12 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       {leitura ? null : <ProblemasDoPlano editor={editorDoPlano} problemas={problemas ?? validacaoLocal} aoProblemas={fecharVerificacao}
         // Campo da raiz (título, objetivo, orientações): mora na Configuração do plano, que abre e foca o campo.
         aoIrAoPrimeiro={(uids, caminho) => (caminho && !/^(sessoes|semanas)/.test(caminho) ? abrirConfiguracao(caminho) : irAoPrimeiro(uids, caminho))} />}
+      {leitura ? null : <AvisoDoAquecimento series={todasAsSessoes(cheio).flatMap((s) => s.exercicios.flatMap((e) => e.series))} config={config}
+        aoLimpar={() => {
+          const rotulo = 'Aquecimentos ajustados.';
+          editorDoPlano.alterarConteudo((a) => limparAquecimentoDoTreino(a, config), { rotulo });
+          avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editorDoPlano.desfazer(rotulo) });
+        }} />}
       {/* Contexto (de quem é o plano, o ciclo da aluna) junto; depois o plano; depois as sessões. */}
       {/* O aviso do modelo mora no subtítulo do cabeçalho (SERIE-ABERTA 0.1). */}
       {/* Sem invólucro: o aviso do plano comercial e o ciclo somem sem deixar caixa vazia (nem o vão de 24 dela). */}
@@ -872,21 +912,11 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           const observacaoDaMontagem = (escolhido: (typeof escolhidos)[number]) =>
             ('id' in escolhido && !escolhido.criadoNaMontagem ? null : escolhido.observacoes) ?? null;
           if (ei === null) {
-            // Exercícios novos no fim da sessão, na ordem marcada; o primeiro fica escolhido (aberto) para continuar dali.
-            const novos = escolhidos.map((e) => {
+            inserirNovos(si, escolhidos.map((e) => {
               const d = daBiblioteca(e);
               const observacao = observacaoDaMontagem(e);
               return comModalidade({ ...novoExercicio(), ...d.campos, observacao }, d.modalidade);
-            });
-            // Com um grupo escolhido, o inspetor ficaria no grupo: escolher o exercício tira o grupo da seleção.
-            escolherExercicio(novos[0].uid);
-            // Simples (D9): cada novo herda do de cima (o último da sessão; ao escolher vários, o novo anterior). Uids mantidos.
-            mudarExercicios(si, (lista) => {
-              if (!simples) return [...lista, ...novos];
-              const herdados: ExercicioPlano[] = [];
-              for (const n of novos) herdados.push(herdarDoDeCima(deOndeHerdar([...lista, ...herdados], n, config), n, config));
-              return [...lista, ...herdados];
-            });
+            }));
             return;
           }
           const sessao = c.sessoes[si];

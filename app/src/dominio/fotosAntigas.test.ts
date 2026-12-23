@@ -69,7 +69,7 @@ describe('a área de envio e o botão', () => {
     expect([0, 1, 4].map(rotuloDoEnvio)).toEqual(['Enviar fotos', 'Enviar 1 foto', 'Enviar 4 fotos']);
   });
   it('formatos e limite reais; as frases são as quatro pedidas em 23/12', () => {
-    expect(`${FORMATOS_DAS_FOTOS_ANTIGAS} · ${LIMITE_DAS_FOTOS_ANTIGAS}`).toBe('JPG, PNG ou HEIC · até 1 MB cada (o app reduz)');
+    expect(`${FORMATOS_DAS_FOTOS_ANTIGAS} · ${LIMITE_DAS_FOTOS_ANTIGAS}`).toBe('JPG, PNG ou HEIC · fotos grandes são reduzidas automaticamente');
     expect(COMO_FUNCIONAM_AS_FOTOS_ANTIGAS).toHaveLength(4);
   });
 });

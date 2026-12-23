@@ -390,7 +390,7 @@ public class ValidadorTreino {
                 + "). A série continua válida.");
     }
 
-    /** Avisos que dependem da metodologia do plano: tipo fora dela (um por tipo, no exercício) e RIR 0 em aquecimento. */
+    /** Avisos que dependem da metodologia do plano: tipo fora dela (um por tipo, no exercício) e RIR 0 na preparação. O aquecimento com descanso, técnica ou esforço é erro. */
     private static void tipoDaSerie(ResultadoValidacao.Coletor c, Serie x, String cx, ConfiguracaoConsultoria metodologia,
                                     Set<String> tiposAvisados) {
         if (metodologia == null || x.semTipo()) {
@@ -406,9 +406,9 @@ public class ValidadorTreino {
             }
             return;
         }
-        if (x.esforco() != null && Integer.valueOf(0).equals(x.esforco().rir())
-                && (definicao.papel() == Papel.AQUECIMENTO || definicao.papel() == Papel.PREPARACAO)) {
-            c.aviso(cx + ".esforco.rir", "RIR 0 (até a falha) em série de aquecimento ou preparação: confira se é isso mesmo.");
+        x.problemasDoAquecimento(metodologia).forEach((campo, mensagem) -> c.erro(cx + "." + campo, mensagem));
+        if (x.esforco() != null && Integer.valueOf(0).equals(x.esforco().rir()) && definicao.papel() == Papel.PREPARACAO) {
+            c.aviso(cx + ".esforco.rir", "RIR 0 (até a falha) em série de preparação: confira se é isso mesmo.");
         }
     }
 

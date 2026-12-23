@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, RAIO } from '../tema/tokens';
+import { ErroApi } from '../api/cliente';
 import { Texto } from './Texto';
 import { useCarregar } from './useCarregar';
 
@@ -74,10 +75,12 @@ interface Props {
    * Tentar de novo fica com o que o botão de fora abre (o visualizador baixa a foto de novo).
    */
   dentroDeBotao?: boolean;
+  /** O que dizer quando o arquivo não existe mais (404): sem "Tentar de novo", que não traria nada. */
+  textoSemArquivo?: string;
 }
 
 /** Miniatura de foto que só existe atrás da API: baixa com o token, mostra e solta o endereço ao sair da tela. */
-export function ImagemProtegida({ chave, carregar, descricao, tamanho = 96, aoTocar, altura, ajuste = 'cover', proporcional, alturaMaxima, dentroDeBotao }: Props) {
+export function ImagemProtegida({ chave, carregar, descricao, tamanho = 96, aoTocar, altura, ajuste = 'cover', proporcional, alturaMaxima, dentroDeBotao, textoSemArquivo }: Props) {
   const { cores } = useTema();
   const [razao, setRazao] = useState<number | null>(null);
   const baixada = useCarregar(chave, carregar);
@@ -88,10 +91,11 @@ export function ImagemProtegida({ chave, carregar, descricao, tamanho = 96, aoTo
   const recarregar = baixada.recarregar;
   const alturaDaCaixa = proporcional && razao ? Math.min(alturaMaxima ?? Number.POSITIVE_INFINITY, Math.round(tamanho / razao)) : altura ?? tamanho;
   const caixa = [estilos.caixa, { width: tamanho, height: alturaDaCaixa, maxWidth: '100%' as const, borderColor: cores.divisor, backgroundColor: cores.superficie2 }];
-  if (erro && dentroDeBotao) {
+  const sumiu = !!textoSemArquivo && erro instanceof ErroApi && erro.status === 404;
+  if (erro && (dentroDeBotao || sumiu)) {
     return (
       <View style={[caixa, estilos.centro]}>
-        <Texto variante="pequeno" style={{ textAlign: 'center' }}>Não carregou</Texto>
+        <Texto variante="pequeno" style={{ textAlign: 'center' }}>{sumiu ? textoSemArquivo : 'Não carregou'}</Texto>
       </View>
     );
   }

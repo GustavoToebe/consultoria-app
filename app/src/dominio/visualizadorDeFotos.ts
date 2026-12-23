@@ -36,6 +36,13 @@ export function passoDoDeslize(deslocamentoX: number): -1 | 1 | 0 {
 
 export const pesoDaFoto = (foto: FotoDaLinha) => (foto.pesoKg == null ? SEM_DADO : `${numeroParaTela(foto.pesoKg)} kg`);
 
+/**
+ * A foto enviada pelo aluno só sai com a permissão de alterar o módulo de onde veio, além da de fotos (que liga a exclusão na
+ * ficha). Só apresentação: a API confere.
+ */
+export const podeExcluirFoto = (origem: FotoDaLinha['origem'], pode: (codigo: string) => boolean) =>
+  origem === 'HISTORICO' || pode(origem === 'ANAMNESE' ? 'ANAMNESE_ALTERAR' : 'ATUALIZACAO_RESPONDER');
+
 /** Quem pôs a foto: o aluno (anamnese ou atualização) ou o treinador, que adiciona fotos antigas (V171). */
 export const quemEnviou = (foto: FotoDaLinha) => (foto.origem === 'ANAMNESE' ? 'Aluno, na anamnese' : foto.origem === 'HISTORICO' ? 'Treinador, foto antiga' : 'Aluno, na atualização');
 

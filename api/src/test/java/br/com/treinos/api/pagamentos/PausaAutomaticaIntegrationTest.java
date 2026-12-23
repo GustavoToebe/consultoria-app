@@ -1,11 +1,14 @@
 package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.auth.EnviadorDeEmail;
+import br.com.treinos.api.atencao.RegrasDeAtencaoService;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.EmailDeTeste;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.web.Fuso;
+import br.com.treinos.api.conta.ContaLocalRepositorio;
+import br.com.treinos.api.conta.DireitosLocais;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -43,6 +47,7 @@ class PausaAutomaticaIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PausaAutomaticaDeAcesso rotina;
+    @Autowired private ContaLocalRepositorio contas;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -91,6 +96,31 @@ class PausaAutomaticaIntegrationTest extends AbstractIntegrationTest {
         assertThat(desligada.get("pausaAutomaticaLigada").asBoolean()).isFalse();
         assertThat(resumos("LEMBRETES_DE_COBRANCA_CONFIGURADOS")).containsOnly("Configurou os lembretes de cobrança.");
         assertThat(api.get(ROTA, admin, 200).get("pausaAutomaticaLigada").asBoolean()).isFalse();
+    }
+
+    @Test
+    void mudarOAvisoDeAtrasoExigeAPermissaoDasRegrasDeAtencao() throws Exception {
+        JsonNode financeiro = membro(Set.of("FINANCEIRO_ALTERAR"));
+        api.put(ROTA, financeiro, config(true, 5, false, 10, null), 403);
+        // O resto do cartão segue só com o financeiro (o aviso vai igual ao gravado).
+        long versao = api.put(ROTA, financeiro, config(false, 3, true, 12, null), 200).get("versao").asLong();
+
+        JsonNode comRegras = membro(Set.of("FINANCEIRO_ALTERAR", "REGRA_ATENCAO_ALTERAR"));
+        assertThat(api.put(ROTA, comRegras, config(true, 5, true, 12, versao), 200).get("atrasoAvisoLigado").asBoolean()).isTrue();
+    }
+
+    @Test
+    void oAvisoDeAtrasoNaoPassaDoTetoDeRegras() throws Exception {
+        for (int i = 0; i < RegrasDeAtencaoService.TETO; i++) {
+            jdbc.update("insert into regra_de_atencao (id, consultoria_id, tipo, pergunta_id) values (gen_random_uuid(), ?, 'SIM', ?)",
+                    consultoriaId, "pergunta-" + i);
+        }
+
+        JsonNode erro = api.put(ROTA, admin, config(true, 3, false, 10, null), 422);
+        assertThat(erro.get("codigo").asString()).isEqualTo("REGRA_INVALIDA");
+        assertThat(erro.get("message").asString()).contains("50 regras");
+        assertThat(campos(erro)).containsExactly("atrasoAvisoDias");
+        assertThat(api.get(ROTA, admin, 200).get("atrasoAvisoLigado").asBoolean()).isFalse();
     }
 
     // ---- exceção por aluno ----
@@ -341,6 +371,22 @@ class PausaAutomaticaIntegrationTest extends AbstractIntegrationTest {
         assertThat(motivo(daqui)).isEqualTo("ATRASO");
         assertThat(motivo(dali)).isNull();
         assertThat(marcos(cobrancaDali)).containsExactly("PAUSA_AVISO_PREVIO");
+    }
+
+    @Test
+    void testeGratisEncerradoNaoAvisaNemPausa() throws Exception {
+        ligar(5);
+        String email = ApiDeTeste.emailUnico("aluno-teste-encerrado");
+        UUID alunoId = alunoComAcesso("Aluno Teste Encerrado Fictício", email);
+        UUID cobranca = cobranca(alunoId, hoje.minusDays(3), 10_000);
+        contas.gravarDireitos(new DireitosLocais(consultoriaId, null, 1, "TRIAL", true, null, hoje.minusDays(1),
+                "TESTE", "Teste", Map.of(), List.of(), Instant.now()));
+
+        rotina.rodarNa(consultoriaId, hoje);
+
+        assertThat(marcos(cobranca)).isEmpty();
+        assertThat(EmailDeTeste.para(email)).isEmpty();
+        assertThat(motivo(alunoId)).isNull();
     }
 
     // ---- aviso vencido e vencimento empurrado ----

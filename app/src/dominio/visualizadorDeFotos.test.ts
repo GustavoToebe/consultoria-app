@@ -8,6 +8,7 @@ import {
   parPadrao,
   passoDoDeslize,
   pesoDaFoto,
+  podeExcluirFoto,
   quemEnviou,
   textoDaDiferencaDoPar,
   textoDaPosicao,
@@ -82,6 +83,17 @@ describe('textoDaDiferencaDoPar', () => {
     expect(textoDaDiferencaDoPar(foto('a', '2026-01-01', { pesoKg: 79.3 }), foto('b', '2026-01-11', { pesoKg: 79.3 }))).toBe('10 dias · peso 0,0 kg');
     expect(textoDaDiferencaDoPar(foto('a', '2026-01-01', { pesoKg: null }), foto('b', '2026-01-11'))).toBe('10 dias · peso —');
     expect(textoDaDiferencaDoPar(foto('a', '2026-01-01'), foto('b', '2026-01-01'))).toBe('Mesma data · peso 0,0 kg');
+  });
+});
+
+describe('quem pode excluir', () => {
+  it('a foto do aluno pede alterar o módulo de origem; a antiga, não', () => {
+    const so = (codigo: string) => (pedido: string) => pedido === codigo;
+    expect(podeExcluirFoto('ANAMNESE', so('ANAMNESE_ALTERAR'))).toBe(true);
+    expect(podeExcluirFoto('ANAMNESE', so('ATUALIZACAO_RESPONDER'))).toBe(false);
+    expect(podeExcluirFoto('ATUALIZACAO', so('ATUALIZACAO_RESPONDER'))).toBe(true);
+    expect(podeExcluirFoto('ATUALIZACAO', so('ANAMNESE_ALTERAR'))).toBe(false);
+    expect(podeExcluirFoto('HISTORICO', () => false)).toBe(true);
   });
 });
 

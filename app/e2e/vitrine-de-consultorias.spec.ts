@@ -55,6 +55,8 @@ async function abrir(page: Page, { largura = 1280, escuro = false, lista = { cor
 }
 
 const titulo = (page: Page) => page.getByRole('heading', { level: 1, name: 'Vitrine de consultorias' });
+/** Fora dos buscadores enquanto não há ninguém na vitrine. */
+const semIndexacao = (page: Page) => page.locator('meta[name="robots"][content="noindex"]');
 const semRolagemLateral = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 // ---- Tela pública ----
@@ -66,6 +68,7 @@ for (const largura of [390, 1280]) {
       const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, { largura, escuro });
       await expect(titulo(page)).toBeVisible();
       await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Equipe Aurora', BRISA.marca.nome, 'Cedro']);
+      await expect(semIndexacao(page)).toHaveCount(0);
       const aurora = page.getByTestId(`consultoria-${AURORA.codigo}`);
       await expect(aurora.getByRole('heading', { level: 3 })).toHaveText(AURORA.itens.slice(0, 3).map((i) => i.nome));
       await expect(aurora.getByText('Mais 2 itens na página')).toBeVisible();
@@ -152,6 +155,7 @@ for (const largura of [390, 1280]) {
     const { errosDaPagina } = await abrir(page, { largura, lista: { corpo: resposta([]) } });
     await expect(titulo(page)).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Nenhuma consultoria por aqui ainda' })).toBeVisible();
+    await expect(semIndexacao(page)).toHaveCount(1);
     await capturar(page, `vazia-${largura}`);
     expect(errosDaPagina).toEqual([]);
   });
@@ -160,6 +164,7 @@ for (const largura of [390, 1280]) {
 test('chave desligada (503): "Página não encontrada.", sem citar a vitrine nem oferecer nova tentativa', async ({ page }) => {
   await abrir(page, { lista: erroApi(503, 'Indisponível.', 'MARKETPLACE_INDISPONIVEL') });
   await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada.' })).toBeVisible();
+  await expect(semIndexacao(page)).toHaveCount(1);
   await expect(page.getByText(/consultorias/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
   await capturar(page, 'desligada-1280');

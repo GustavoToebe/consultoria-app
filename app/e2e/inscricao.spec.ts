@@ -76,8 +76,11 @@ for (const largura of [390, 1440]) {
 
     await page.getByLabel('Objetivo (opcional)').fill('Ganhar condicionamento.');
     await page.getByRole('checkbox', { name: 'Li e estou ciente' }).click();
-    // A guia guarda só o contato (decisão 4): nem o objetivo nem a ciência.
-    expect(JSON.parse((await guardado(page))!)).toEqual({ nome: 'Pessoa Fictícia', whatsapp: '(11) 98765-4321', email: '', instagram: '' });
+    // 23/12: a guia guarda tudo o que foi respondido (antes, só o contato), para o navegador do Instagram não perder nada. A ciência, não.
+    await expect.poll(async () => JSON.parse((await guardado(page))!)).toEqual({
+      nome: 'Pessoa Fictícia', whatsapp: '(11) 98765-4321', email: '', instagram: '', objetivo: 'Ganhar condicionamento.', sexo: '',
+      interesse: '', modalidade: '', previsaoInicio: '', origem: '', indicadoPor: '', respostas: {}, escolhaDoPlano: null, textoDoOutroPlano: '',
+    });
     await page.getByRole('button', { name: 'Enviar inscrição' }).click();
 
     await expect(page.getByRole('heading', { name: 'Inscrição enviada' })).toBeVisible();
@@ -351,7 +354,7 @@ test('inscrição pública: a escolha mostra o erro que a API apontou', async ({
   await page.getByRole('button', { name: 'Enviar inscrição' }).click();
   // O campo é da parte 2: a página fica nela.
   await expect(page.getByText('Escolha o que você procura.')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'O que você procura?' }).getByRole('radio', { name: 'Não informar' })).toBeFocused();
+  await expect(page.getByRole('radiogroup', { name: 'O que você procura? (opcional)' }).getByRole('radio').first()).toBeFocused();
 });
 
 test('inscrição pública: limite de envios (429) mostra o texto do formulário, não o do login', async ({ page }) => {

@@ -3,8 +3,8 @@ import { ErroApi } from '@plataforma/web';
 import {
   alunoDoConflito,
   linhasDoQueEscreveu,
-  contatoGuardado,
-  contatoParaGuardar,
+  rascunhoGuardado,
+  rascunhoParaGuardar,
   anamneseInicialDoAceite,
   opcoesDeAnamneseDoAceite,
   alternarCampoOculto,
@@ -422,11 +422,11 @@ describe('CRM: rótulos e duplicidade', () => {
     expect(OPCOES_ORIGEM.map((o) => o.valor)).toEqual([
       'INDICACAO', 'INSTAGRAM', 'GOOGLE', 'YOUTUBE', 'TIKTOK', 'INFLUENCIADOR', 'ALUNO_DO_TIME', 'CAMPANHA', 'OUTRA',
     ]);
-    // O formulário público oferece as opções do mapa (mais "Não informar") e leva o código ao enviar.
+    // O formulário público oferece só as opções do mapa (23/12: "Não informar" saiu, nada marcado já é não informar) e leva o código ao enviar.
     expect(opcoesOpcionais(ORIGENS_INFORMADAS).map((o) => o.valor)).toEqual([
-      '', 'INDICACAO', 'INSTAGRAM', 'GOOGLE', 'YOUTUBE', 'TIKTOK', 'INFLUENCIADOR', 'ALUNO_DO_TIME', 'OUTRA',
+      'INDICACAO', 'INSTAGRAM', 'GOOGLE', 'YOUTUBE', 'TIKTOK', 'INFLUENCIADOR', 'ALUNO_DO_TIME', 'OUTRA',
     ]);
-    expect(opcoesOpcionais(PREVISOES).map((o) => o.valor)).toEqual(['', 'AGORA', 'ESTE_MES', 'PROXIMO_MES', 'SO_DE_PASSAGEM', 'NAO_SEI']);
+    expect(opcoesOpcionais(PREVISOES).map((o) => o.valor)).toEqual(['AGORA', 'ESTE_MES', 'PROXIMO_MES', 'SO_DE_PASSAGEM', 'NAO_SEI']);
     const corpo = corpoDaInscricao({ ...INSCRICAO_VAZIA, nome: 'Pessoa Fictícia', whatsapp: '(11) 98765-4321', previsaoInicio: 'SO_DE_PASSAGEM', origem: 'TIKTOK' },
       false, 'token');
     expect(corpo).toMatchObject({ previsaoInicio: 'SO_DE_PASSAGEM', origem: 'TIKTOK' });
@@ -646,17 +646,21 @@ describe('CRM: estados vazios, retornos, proposta e indicadores', () => {
   });
 });
 
-describe('contato guardado na guia (sessionStorage)', () => {
-  it('guarda só o contato (nome, WhatsApp, e-mail e Instagram), nunca o resto do formulário', () => {
-    const dados = { ...INSCRICAO_VAZIA, nome: 'Ana Fictícia', whatsapp: '(45) 99999-0000', email: 'ana@exemplo.test', instagram: '@ana.ficticia', objetivo: 'segredo', sexo: 'FEMININO', indicadoPor: 'x' };
-    expect(contatoParaGuardar(dados)).toEqual({ nome: 'Ana Fictícia', whatsapp: '(45) 99999-0000', email: 'ana@exemplo.test', instagram: '@ana.ficticia' });
+// 23/12: a guia guarda tudo o que a pessoa respondeu (antes, só o contato), menos a ciência; o navegador do Instagram recria a página.
+describe('rascunho guardado na guia (sessionStorage)', () => {
+  const dados = { ...INSCRICAO_VAZIA, nome: 'Ana Fictícia', whatsapp: '(45) 99999-0000', objetivo: 'Correr', sexo: 'FEMININO', interesse: 'TREINO' as const };
+  it('volta igual ao que foi guardado, e a ciência não entra', () => {
+    const rascunho = { dados, respostas: { p1: true, p2: ['a', 'b'] }, escolhaDoPlano: 'plano-1', textoDoOutroPlano: 'Anual' };
+    expect(rascunhoGuardado(rascunhoParaGuardar(rascunho))).toEqual(rascunho);
+    expect(rascunhoParaGuardar(rascunho)).not.toContain('ciencia');
   });
-  it('lê só as chaves do contato em texto e ignora o formato antigo (respostas, ciência, dados)', () => {
-    expect(contatoGuardado(JSON.stringify({ nome: 'Ana', email: 'a@b.test', instagram: '@ana', respostas: { p1: 'sim' }, ciencia: true, objetivo: 'x', whatsapp: 3 })))
-      .toEqual({ nome: 'Ana', email: 'a@b.test', instagram: '@ana' });
-    expect(contatoGuardado(JSON.stringify({ dados: { nome: 'Ana' }, respostas: { p1: 'x' } }))).toEqual({});
-    expect(contatoGuardado('não é json')).toEqual({});
-    expect(contatoGuardado(null)).toEqual({});
+  it('tipo errado, opção que não existe mais e chave desconhecida ficam de fora', () => {
+    const vazio = { dados: INSCRICAO_VAZIA, respostas: {}, escolhaDoPlano: null, textoDoOutroPlano: '' };
+    expect(rascunhoGuardado(JSON.stringify({ nome: 'Ana', whatsapp: 3, interesse: 'SAIU', origem: 'toString', ciencia: true, respostas: ['x'], escolhaDoPlano: 1 })))
+      .toEqual({ ...vazio, dados: { ...INSCRICAO_VAZIA, nome: 'Ana' } });
+    expect(rascunhoGuardado('não é json')).toEqual(vazio);
+    expect(rascunhoGuardado('null')).toEqual(vazio);
+    expect(rascunhoGuardado(null)).toEqual(vazio);
   });
 });
 

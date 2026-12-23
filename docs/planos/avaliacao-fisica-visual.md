@@ -45,7 +45,7 @@ Fonte: briefing da leva 3 (B-007 do [serie-aberta-e-tela-completa-27-11.md](seri
 
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| L1 | Comparar | Duas datas só (`treinador/avaliacao/CompararAvaliacoes`, `FolhaComparar`, folha média): a mais nova menos a mais antiga, medida por medida, com os dois valores embaixo; abre nas duas últimas; o PDF leva essas duas. Perdeu a comparação de 3 a 4 datas (D3) | briefing da leva 3; **decisão aberta** (Gustavo: manter duas ou voltar a 3 a 4) |
+| L1 | Comparar | Duas datas só (`treinador/avaliacao/CompararAvaliacoes`, `FolhaComparar`, folha média): a mais nova menos a mais antiga, medida por medida, com os dois valores embaixo; abre nas duas últimas; o PDF leva essas duas. Perdeu a comparação de 3 a 4 datas (D3) | briefing da leva 3; **Gustavo, 23/12: voltam 3 e 4 datas** (duas de início, "Adicionar data") |
 | L2 | Cor da variação | Uma regra só (`dominio/avaliacaoFisica.variacaoCurta`, `tipo` `mudou`/`igual`/`primeira`/`semValor`) para histórico, Comparar, folha Nova/Editar e PDF: só a diferença com ▲/▼, colorida só em Peso, Cintura, Abdômen e Quadril (`COLUNAS_COM_META`) pela meta do peso do aluno (`tomDaVariacaoDoPeso`); sem meta ou nas outras medidas, neutra; zero = "0,0" neutro sem seta; sem anterior = "Primeira" (pequeno, secundário); "—" só para medida não preenchida. Troca o azul do D4 fora da "Evolução por medida", que segue azul | briefing da leva 3; **decisão aberta** (Gustavo: confirmar a troca do D4, que veio do guia dele) |
 
 Passos (situação real da árvore; nenhum teste rodado por este registro; commit/run: —):

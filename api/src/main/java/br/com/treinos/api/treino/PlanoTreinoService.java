@@ -102,7 +102,7 @@ public class PlanoTreinoService extends PlanoServiceBase<PlanoTreino, PlanoTrein
 
     @Override
     protected ConteudoTreino comUidsNovos(ConteudoTreino conteudo) {
-        return conteudo.comUidsNovos();
+        return receitas.paraCopiar(conteudo);
     }
 
     @Override

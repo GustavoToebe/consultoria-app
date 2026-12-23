@@ -23,19 +23,23 @@ it('aparece só com a chave e a permissão', () => {
 
 describe('créditos', () => {
   it('texto e tom pelo que resta', () => {
-    expect(creditosParaTela(saldo(), '2026-12-21')).toEqual({ tom: 'neutro', numero: '180', resumo: '72% disponível', detalhe: '180 de 250 · Renova em 01/01/2027' });
+    expect(creditosParaTela(saldo(), '2026-12-21')).toEqual({ tom: 'sucesso', fracao: 0.72, numero: '180', resumo: '72% disponível', detalhe: '180 de 250 · Renova em 01/01/2027' });
   });
-  it('âmbar abaixo de 10%, e nunca 100% depois de usar', () => {
+  it('verde da metade para cima, amarelo até 20%, vermelho abaixo; o arco é o que resta, e nunca 100% depois de usar', () => {
     const mil = (disponivelTotal: number) => creditosParaTela(saldo({ franquiaMensal: 1000, saldoAvulso: 0, disponivelTotal, percentualDisponivel: 100 }), '2026-12-21');
-    expect(mil(1000)).toMatchObject({ tom: 'neutro', numero: '1.000', resumo: '100% disponível', detalhe: '1.000 de 1.000 · Renova em 01/01/2027' });
-    expect(mil(999)).toMatchObject({ tom: 'neutro', numero: '999', resumo: '99% disponível' });
-    expect(mil(100).tom).toBe('neutro');
-    expect(mil(90)).toMatchObject({ tom: 'atencao', numero: '90', resumo: '9% disponível' });
-    expect(mil(0)).toMatchObject({ tom: 'perigo', numero: '0', resumo: 'Sem créditos' });
+    expect(mil(1000)).toMatchObject({ tom: 'sucesso', fracao: 1, numero: '1.000', resumo: '100% disponível', detalhe: '1.000 de 1.000 · Renova em 01/01/2027' });
+    expect(mil(999)).toMatchObject({ tom: 'sucesso', fracao: 0.999, numero: '999', resumo: '99% disponível' });
+    expect(mil(500)).toMatchObject({ tom: 'sucesso', fracao: 0.5, resumo: '50% disponível' });
+    expect(mil(499)).toMatchObject({ tom: 'atencao', fracao: 0.499, resumo: '49% disponível' });
+    expect(mil(290).resumo).toBe('29% disponível');
+    expect(mil(200)).toMatchObject({ tom: 'atencao', fracao: 0.2, resumo: '20% disponível' });
+    expect(mil(199)).toMatchObject({ tom: 'perigo', fracao: 0.199, resumo: '19% disponível' });
+    expect(mil(1)).toMatchObject({ tom: 'perigo', fracao: 0.001, numero: '1', resumo: 'Menos de 1% disponível' });
+    expect(mil(0)).toMatchObject({ tom: 'perigo', fracao: 0, numero: '0', resumo: 'Sem créditos' });
   });
   it('esgotado, quase esgotado, sem franquia e só avulso', () => {
     expect(creditosParaTela(saldo({ disponivelTotal: 0, percentualDisponivel: 0 }), '2026-12-21')).toMatchObject({ tom: 'perigo', resumo: 'Sem créditos' });
-    expect(creditosParaTela(saldo({ disponivelTotal: 1, percentualDisponivel: 0 }), '2026-12-21')).toMatchObject({ tom: 'atencao', resumo: 'Menos de 1% disponível' });
+    expect(creditosParaTela(saldo({ disponivelTotal: 1, percentualDisponivel: 0 }), '2026-12-21')).toMatchObject({ tom: 'perigo', resumo: 'Menos de 1% disponível' });
     expect(creditosParaTela(saldo({ franquiaMensal: 0, saldoAvulso: 0, disponivelTotal: 0 }), '2026-12-21').detalhe).toBe('A consultoria ainda não tem créditos do assistente');
     expect(creditosParaTela(saldo({ franquiaMensal: 0, saldoAvulso: 1200, disponivelTotal: 1200, percentualDisponivel: 100 }), '2026-12-21').detalhe).toBe('1.200 de 1.200');
   });

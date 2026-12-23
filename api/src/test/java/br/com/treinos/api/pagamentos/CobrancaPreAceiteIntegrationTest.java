@@ -407,6 +407,21 @@ class CobrancaPreAceiteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void linkDeInteressadoPagoDepoisDeTrocarAContaVaiParaConferirEmVezDeIgnorado() throws Exception {
+        ligarInfinitePay();
+        String id = comProposta(VALOR_COMBINADO);
+        String cobranca = gerarInfinite(id).path("id").asString();
+        long versao = api.get("/financeiro/recebimento-online", admin, 200).path("versao").asLong();
+        api.put("/financeiro/recebimento-online", admin, Map.of("infiniteTag", "conta-nova", "versao", versao), 200);
+        INFINITE.pagoSoNoHandle("treinador-fake");
+
+        String transacao = transacao();
+        pagarNaInfinite(cobranca, transacao, VALOR_COMBINADO);
+
+        assertThat(aviso(transacao)).isEqualTo("CONFERIR:COBRANCA_CANCELADA");
+    }
+
+    @Test
     void anonimizarApagaOSlugDoAvisoDoLinkCanceladoEPagoMesmoAssim() throws Exception {
         ligarInfinitePay();
         String id = comProposta(VALOR_COMBINADO);

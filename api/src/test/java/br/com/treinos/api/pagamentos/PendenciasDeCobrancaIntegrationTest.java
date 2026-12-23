@@ -88,11 +88,15 @@ class PendenciasDeCobrancaIntegrationTest extends AbstractIntegrationTest {
         return vencidas(admin, List.of(aluno), dias).get(aluno);
     }
 
-    private void avisoDeAtraso(JsonNode quem, boolean ligado, int dias) {
-        jdbc.update("insert into lembrete_configuracao (id, consultoria_id, atraso_aviso_ligado, atraso_aviso_dias) "
-                + "values (gen_random_uuid(), ?, ?, ?) on conflict (consultoria_id) do update "
-                + "set atraso_aviso_ligado = excluded.atraso_aviso_ligado, atraso_aviso_dias = excluded.atraso_aviso_dias",
-                consultoriaDe(quem), ligado, dias);
+    /** Pelo cartão "Atraso" dos Lembretes, que grava a regra "Pagamento atrasado". */
+    private void avisoDeAtraso(JsonNode quem, boolean ligado, int dias) throws Exception {
+        JsonNode atual = api.get("/financeiro/lembretes", quem, 200);
+        Map<String, Object> corpo = new LinkedHashMap<>(Map.of("ligado", false, "diasAntes", 3, "noDia", true, "diasDepois", 3,
+                "atrasoAvisoLigado", ligado, "atrasoAvisoDias", dias));
+        if (!atual.path("versao").isNull()) {
+            corpo.put("versao", atual.path("versao").asLong());
+        }
+        api.put("/financeiro/lembretes", quem, corpo, 200);
     }
 
     private Instant lembreteDepois(JsonNode quem, UUID cobranca, String situacao) {
@@ -149,6 +153,32 @@ class PendenciasDeCobrancaIntegrationTest extends AbstractIntegrationTest {
         assertThat(r.get("total").asLong()).isEqualTo(2);
         assertThat(r.toString()).as("nunca valor, e-mail nem telefone").doesNotContain("valor").doesNotContain("email")
                 .doesNotContain("telefone").doesNotContain("Centavos");
+    }
+
+    @Test
+    void cartaoEARegraPagamentoAtrasadoSaoAMesmaOpcaoEAExcecaoDoAlunoVale() throws Exception {
+        avisoDeAtraso(admin, true, 5);
+        JsonNode regras = api.get("/regras-de-atencao", admin, 200);
+        JsonNode regra = regras.path("regras").get(0);
+        assertThat(regra.path("tipo").asString()).isEqualTo("PAGAMENTO_ATRASADO");
+        assertThat(regra.path("ativa").asBoolean()).isTrue();
+        assertThat(regra.path("limite").asInt()).isEqualTo(5);
+
+        UUID antes = aluno(admin, admin, "Aluno Fictício");
+        vencida(antes, 2);
+        UUID fora = aluno(admin, admin, "Aluno Fictício");
+        vencida(fora, 20);
+        String id = regra.path("id").asString();
+        api.put("/alunos/" + antes + "/regras-de-atencao/" + id, admin, Map.of("ativa", true, "limite", 2), 200);
+        api.put("/alunos/" + fora + "/regras-de-atencao/" + id, admin, Map.of("ativa", false), 200);
+        assertThat(alunos(pendencias(admin, ""))).containsExactly(antes.toString());
+
+        api.put("/regras-de-atencao", admin, Map.of("versao", api.get("/regras-de-atencao", admin, 200).path("versao").asLong(),
+                "regras", List.of(Map.of("id", id, "tipo", "PAGAMENTO_ATRASADO", "ativa", false, "limite", 7))), 200);
+        JsonNode cartao = api.get("/financeiro/lembretes", admin, 200);
+        assertThat(cartao.path("atrasoAvisoLigado").asBoolean()).isFalse();
+        assertThat(cartao.path("atrasoAvisoDias").asInt()).isEqualTo(7);
+        assertThat(pendencias(admin, "").path("itens")).isEmpty();
     }
 
     // ---- SEM_PAGAMENTO_APOS_LEMBRETE ----

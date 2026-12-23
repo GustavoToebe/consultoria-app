@@ -277,10 +277,8 @@ class FerramentasDeDieta implements GrupoDeFerramentas {
             o.put("quantidade", e.quantidade()).put("unidade", e.unidade());
             valoresEm(o.putObject("valores"), e.valores());
         }
-        ArrayNode erros = o.putArray("errosDeValidacao");
-        r.erros().forEach(x -> erros.add(Dados.neutro(x)));
-        ArrayNode avisos = o.putArray("avisosDeValidacao");
-        r.avisos().forEach(x -> avisos.add(Dados.neutro(x)));
+        Dados.problemas(o, "errosDeValidacao", r.erros());
+        Dados.problemas(o, "avisosDeValidacao", r.avisos());
         return o;
     }
 }

@@ -24,7 +24,7 @@ function dia(): ConteudoTreino {
     objetivo: null, orientacoes: null,
     sessoes: [sessaoDeTreino('dia', [exercicio('ex-supino', {
       nome: 'Supino de teste', modalidade: 'LIVRE', series: [
-        serie('s-aq', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: carga('PERCENTUAL_WS', 40), descansoSegundos: 60 }),
+        serie('s-aq', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: carga('PERCENTUAL_WS', 40) }),
         serie('s-fs', { tipo: 'FEEDER', repsMin: 3, repsMax: 3, carga: carga('PERCENTUAL_WS', 70), descansoSegundos: 90 }),
         serie('s-ws1', { repsMin: 3, repsMax: 6, esforco: rir(0), descansoSegundos: 120 }),
         serie('s-ws2', { repsMin: 3, repsMax: 6, esforco: rir(0), descansoSegundos: 120 }),

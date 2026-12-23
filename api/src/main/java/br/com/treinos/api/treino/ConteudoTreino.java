@@ -341,6 +341,33 @@ public record ConteudoTreino(
             return Boolean.TRUE.equals(amrap);
         }
 
+        /**
+         * O que a série de aquecimento não leva (decisão de 23/12): descanso, técnica e esforço, por campo, com a frase do
+         * erro. Vazio = não é aquecimento nessa metodologia, ou está certa. Espelho em {@code dominio/camposDoAquecimento.ts}.
+         */
+        public Map<String, String> problemasDoAquecimento(ConfiguracaoConsultoria config) {
+            Map<String, String> p = new LinkedHashMap<>();
+            var definicao = config == null || semTipo() ? null : config.tipoPorCodigo(tipo.trim());
+            if (definicao == null || definicao.papel() != ConfiguracaoConsultoria.Papel.AQUECIMENTO) {
+                return p;
+            }
+            if (descansoSegundos != null && descansoSegundos > 0) {
+                p.put("descansoSegundos", "Aquecimento não leva descanso. Limpe o campo.");
+            }
+            if (tecnica != null) {
+                p.put("tecnica", "Aquecimento não leva técnica. Escolha “Nenhuma”.");
+            }
+            if (esforco != null && !esforco.vazio()) {
+                p.put(esforco.rir() != null ? "esforco.rir" : "esforco.rpe", "Aquecimento não leva esforço (RIR ou RPE). Limpe o campo.");
+            }
+            return p;
+        }
+
+        /** A série sem o que o aquecimento não leva; a que não é aquecimento nessa metodologia volta igual. */
+        public Serie semCamposDoAquecimento(ConfiguracaoConsultoria config) {
+            return problemasDoAquecimento(config).isEmpty() ? this : comDescanso(null).comTecnica(null).comEsforco(null);
+        }
+
         public Serie comUid(UUID novo) {
             return new Serie(novo, tipo, repsMin, repsMax, amrap, carga, esforco, descansoSegundos, tecnica, cardio,
                     alvoExtra);
@@ -1054,6 +1081,17 @@ public record ConteudoTreino(
     /** Mesmo treino com outra metodologia (a cópia das regras que acompanha o plano). */
     public ConteudoTreino comMetodologia(Metodologia nova) {
         return new ConteudoTreino(objetivo, orientacoes, sessoes, nova, semanas);
+    }
+
+    /**
+     * Mesmo treino com o aquecimento só com repetições e carga (ver {@link Serie#semCamposDoAquecimento}), pela metodologia
+     * do próprio treino ou, sem ela, por {@code reserva}. Para as cópias: modelo ou plano gravado antes da regra não pode
+     * nascer sem poder publicar.
+     */
+    public ConteudoTreino semCamposDoAquecimento(ConfiguracaoConsultoria reserva) {
+        ConfiguracaoConsultoria config = metodologia == null ? reserva : metodologia.configuracao();
+        return comExercicios(e -> e.deCardio() || e.series() == null ? e : e.comSeries(e.uid(),
+                e.series().stream().map(x -> x.semCamposDoAquecimento(config)).toList()));
     }
 
     private ConteudoTreino comUids(Supplier<UUID> novo) {

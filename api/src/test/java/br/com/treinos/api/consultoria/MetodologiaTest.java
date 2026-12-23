@@ -97,6 +97,7 @@ class MetodologiaTest {
         TipoDeSerie ws = PADRAO.tipoPorCodigo("WORKING");
         assertThat(ws.cargaPadrao().modo()).isEqualTo("CARGA_TRABALHO");
         assertThat(ws.esforcoPadrao()).isEqualTo(Esforco.deRir(0));
+        assertThat(ws.explicacao()).doesNotContainIgnoringCase("falha").contains("aumente a carga na semana seguinte");
         TipoDeSerie backOff = PADRAO.tipoPorCodigo("BACK_OFF");
         assertThat(backOff.cargaPadrao().modo()).isEqualTo("PERCENTUAL_WS");
         assertThat(backOff.cargaPadrao().percentualMin()).isEqualByComparingTo("85");
@@ -118,6 +119,8 @@ class MetodologiaTest {
         // Aquecimento e FS não levam esforço de falha por padrão.
         assertThat(PADRAO.tipoPorCodigo("WARM_UP").esforcoPadrao()).isNull();
         assertThat(PADRAO.tipoPorCodigo("FEEDER").esforcoPadrao()).isNull();
+        // Metodologia gravada antes da regra: o esforço padrão do aquecimento some na leitura.
+        assertThat(new TipoDeSerie("LEVE", "Leve", Papel.AQUECIMENTO, null, null, Esforco.deRir(5), null, null).esforcoPadrao()).isNull();
     }
 
     @Test

@@ -67,7 +67,8 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
       : controle || !carregarDaEquipe ? () => baixarFotoDoAluno(item.id) : () => carregarDaEquipe(item.id);
   const miniatura = (item: ItemDeFoto, tamanho: number, aoTocar?: () => void, lugar?: string) =>
     item.tipo === 'enviada' ? (
-      <ImagemProtegida chave={item.id} carregar={carregar(item)} descricao={lugar ? `Foto: ${lugar}` : 'Foto enviada'} tamanho={tamanho} aoTocar={aoTocar} />
+      <ImagemProtegida chave={item.id} carregar={carregar(item)} descricao={lugar ? `Foto: ${lugar}` : 'Foto enviada'} tamanho={tamanho} aoTocar={aoTocar}
+        textoSemArquivo="Foto excluída" />
     ) : (
       <Pressable accessibilityRole="imagebutton" accessibilityLabel={lugar ? `${lugar}: foto ainda neste aparelho` : 'Foto ainda neste aparelho'} onPress={aoTocar}
         style={[estilos.local, { width: tamanho, height: tamanho, borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
