@@ -112,9 +112,26 @@
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/jest.setup.ts"
+    ],
+    "moduleNameMapper": {
+      "^decode-uri-component$": "<rootDir>/src/lib/decodeUriComponent.js"
+    },
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|decode-uri-component))",
+      "/node_modules/react-native-reanimated/plugin/",
+      "/node_modules/@react-native/babel-preset/"
     ]
   },
   "overrides": {
-    "plist": "5.0.1"
+    "plist": "5.0.1",
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.8"
+    },
+    "react-native-svg": {
+      "css-select": "^7.0.0"
+    },
+    "query-string": {
+      "decode-uri-component": "^0.5.1"
+    }
   }
 }
