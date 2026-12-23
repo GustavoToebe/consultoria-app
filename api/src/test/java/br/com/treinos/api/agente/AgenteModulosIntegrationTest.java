@@ -1,0 +1,326 @@
+package br.com.treinos.api.agente;
+
+import br.com.treinos.api.AbstractIntegrationTest;
+import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.automacoes.RotinaDeAutomacoes;
+import br.com.treinos.api.web.Fuso;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Ferramentas de leitura dos módulos (docs/planos/over-sabe-o-sistema-23-12.md): para cada uma, o caminho feliz, sem permissão,
+ * outra consultoria ou fora de "só os próprios alunos" e nada de contato ou texto livre no resultado. Provedor simulado.
+ */
+@AutoConfigureMockMvc
+class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
+
+    private static final String TELEFONE = "11987654321";
+    private static final String SEGREDO = "Texto reservado fictício";
+
+    @Autowired private MockMvc mvc;
+    @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private RotinaDeAutomacoes rotina;
+
+    private ApiDeTeste api;
+    private JsonNode admin;
+    private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+
+    @BeforeEach
+    void preparar() throws Exception {
+        ProvedorDoAgenteDeTeste.limpar();
+        api = new ApiDeTeste(mvc, json);
+        admin = api.novoTreinador();
+    }
+
+    // ---- apoio ----
+
+    /** O que o provedor recebeu: se a ferramenta foi oferecida e o resultado dela. */
+    private record Uso(boolean ofertada, boolean erro, String texto, JsonNode dados) {
+    }
+
+    private Uso usar(JsonNode login, String ferramenta, Object... entrada) throws Exception {
+        Map<String, Object> pedido = new LinkedHashMap<>();
+        for (int i = 0; i < entrada.length; i += 2) pedido.put((String) entrada[i], entrada[i + 1]);
+        AtomicReference<String> ofertadas = new AtomicReference<>();
+        AtomicReference<JsonNode> resultado = new AtomicReference<>();
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            ofertadas.set(p.ferramentas().toString());
+            return ProvedorDoAgenteDeTeste.ferramenta("t1", ferramenta, json.writeValueAsString(pedido));
+        });
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            resultado.set(p.mensagens().get(p.mensagens().size() - 1).path("content").get(0));
+            return ProvedorDoAgenteDeTeste.texto("Feito.");
+        });
+        String conversa = api.post("/agente/conversas", login, Map.of(), 200).path("id").asString();
+        api.post("/agente/conversas/" + conversa + "/mensagens", login, Map.of("texto", "Consulta fictícia"), 200);
+        String texto = resultado.get().path("content").asString();
+        return new Uso(ofertadas.get().contains("\"" + ferramenta + "\""), resultado.get().path("is_error").asBoolean(), texto,
+                json.readTree(texto.replace("<dados_do_sistema>", "").replace("</dados_do_sistema>", "")));
+    }
+
+    private Uso feliz(JsonNode login, String ferramenta, Object... entrada) throws Exception {
+        Uso uso = usar(login, ferramenta, entrada);
+        assertThat(uso.ofertada()).isTrue();
+        assertThat(uso.erro()).as(uso.texto()).isFalse();
+        assertThat(uso.texto()).doesNotContain(TELEFONE).doesNotContain("@").doesNotContain(SEGREDO);
+        return uso;
+    }
+
+    private void semPermissao(String ferramenta, Object... entrada) throws Exception {
+        Uso uso = usar(membro(false, "BIBLIOTECA_LER"), ferramenta, entrada);
+        assertThat(uso.ofertada()).isFalse();
+        assertThat(uso.erro()).isTrue();
+        assertThat(uso.texto()).contains("não está disponível");
+    }
+
+    private JsonNode membro(boolean soProprios, String... permissoes) throws Exception {
+        List<String> lista = new ArrayList<>(List.of(permissoes));
+        lista.add("AGENTE_USAR");
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil fictício " + UUID.randomUUID(), "permissoes", Set.copyOf(lista),
+                "soAlunosProprios", soProprios), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    private record Aluno(UUID id, JsonNode login) {
+    }
+
+    /** Aluno do administrador, com telefone e acesso ao app. */
+    private Aluno aluno(String nome) throws Exception {
+        UUID id = UUID.fromString(api.post("/alunos", admin, Map.of("nome", nome, "telefone", TELEFONE,
+                "responsavelId", usuarioId(admin)), 200).path("id").asString());
+        return new Aluno(id, api.convidarEEntrar(admin, id));
+    }
+
+    private static String usuarioId(JsonNode login) {
+        return login.path("usuario").path("id").asString();
+    }
+
+    private String versaoPublicada(Aluno a, ApiDeTeste.TreinoDeTeste treino) throws Exception {
+        api.publicarTreino(admin, a.id(), treino.conteudo());
+        return api.get("/aluno/painel", a.login(), 200).path("treino").path("versaoId").asString();
+    }
+
+    private boolean citado(UUID alunoId) {
+        return jdbc.queryForObject("select count(*) from agente_mensagem where jsonb_exists(alunos_citados, ?)", Integer.class,
+                alunoId.toString()) > 0;
+    }
+
+    // ---- ferramentas ----
+
+    @Test
+    void gamificacaoDoAluno() throws Exception {
+        Aluno ana = aluno("Ana Fictícia Gama");
+
+        Uso r = feliz(admin, "ver_gamificacao_aluno", "alunoId", ana.id().toString());
+        assertThat(r.dados().path("patente").asString()).startsWith("Ferro");
+        assertThat(r.dados().path("xp").asInt()).isZero();
+
+        semPermissao("ver_gamificacao_aluno", "alunoId", ana.id().toString());
+        Uso alheio = usar(membro(true, "ALUNO_LER"), "ver_gamificacao_aluno", "alunoId", ana.id().toString());
+        assertThat(alheio.erro()).isTrue();
+        assertThat(alheio.texto()).contains("não encontrado");
+        assertThat(usar(api.novoTreinador(), "ver_gamificacao_aluno", "alunoId", ana.id().toString()).erro()).isTrue();
+
+        api.put("/consultoria/gamificacao", admin, Map.of("gamificacaoAtiva", false, "rankingAtivo", false), 200);
+        assertThat(feliz(admin, "ver_gamificacao_aluno", "alunoId", ana.id().toString()).dados().has("patente")).isFalse();
+    }
+
+    @Test
+    void desafiosEPlacar() throws Exception {
+        Aluno ana = aluno("Ana Alfa Fictícia");
+        String id = api.post("/comunidade/desafios", admin, Map.of("titulo", "Desafio fictício", "premio", "Uma camiseta",
+                "empate", "Sorteio", "inicio", hoje.minusDays(2).toString(), "fim", hoje.plusDays(5).toString()), 200).path("id").asString();
+        api.post("/comunidade/desafios/" + id + "/publicar", admin, Map.of(), 200);
+        api.put("/aluno/comunidade/desafios/" + id + "/participacao", ana.login(), Map.of(), 204);
+
+        Uso r = feliz(admin, "ver_desafios");
+        JsonNode desafio = r.dados().path("desafios").get(0);
+        assertThat(desafio.path("titulo").asString()).isEqualTo("Desafio fictício");
+        assertThat(desafio.path("placar").get(0).path("nome").asString()).isEqualTo("Ana Alfa Fictícia");
+        assertThat(citado(ana.id())).isTrue();
+
+        semPermissao("ver_desafios");
+        assertThat(feliz(membro(true, "TREINO_LER"), "ver_desafios").texto()).doesNotContain("Alfa");
+        assertThat(feliz(api.novoTreinador(), "ver_desafios").dados().path("total").asInt()).isZero();
+    }
+
+    @Test
+    void retornosDeInteressadosSemContato() throws Exception {
+        JsonNode config = api.get("/inscricoes/configuracao", admin, 200);
+        Map<String, Object> abrir = new HashMap<>();
+        abrir.put("aberta", true);
+        abrir.put("responsavelId", null);
+        abrir.put("texto", null);
+        abrir.put("versao", config.path("versao").isNull() ? null : config.path("versao").asLong());
+        String codigo = api.put("/inscricoes/configuracao", admin, abrir, 200).path("codigo").asString();
+        api.post("/publico/inscricoes/" + codigo, null, Map.of("nome", "Interessada Fictícia", "whatsapp", TELEFONE,
+                "email", "interessada@exemplo.invalid"), 202);
+        String inscricao = api.get("/inscricoes?situacao=TODAS", admin, 200).path("itens").get(0).path("id").asString();
+        api.post("/inscricoes/" + inscricao + "/retornos", admin, Map.of("descricao", SEGREDO, "data", hoje.minusDays(1).toString(),
+                "responsavelId", usuarioId(admin)), 200);
+
+        Uso r = feliz(admin, "ver_retornos_de_interessados");
+        assertThat(r.dados().path("atrasados").asInt()).isEqualTo(1);
+        assertThat(r.dados().path("retornos").get(0).path("interessado").asString()).isEqualTo("Interessada Fictícia");
+
+        semPermissao("ver_retornos_de_interessados");
+        assertThat(feliz(api.novoTreinador(), "ver_retornos_de_interessados").dados().path("pendentes").asInt()).isZero();
+    }
+
+    private String regra(String nome) throws Exception {
+        return api.post("/automacoes/regras", admin, Map.of("nome", nome, "evento", "SEM_TREINO", "dias", 7, "hora", 9,
+                "modo", "REVISAR", "publico", "TODOS", "texto", SEGREDO), 200).path("id").asString();
+    }
+
+    @Test
+    void automacoesLigadas() throws Exception {
+        api.post("/automacoes/regras/" + regra("Regra fictícia ligada") + "/ativar", admin, null, 200);
+        regra("Regra fictícia parada");
+
+        Uso r = feliz(admin, "ver_automacoes_ligadas");
+        assertThat(r.dados().path("ligadas").asInt()).isEqualTo(1);
+        assertThat(r.dados().path("pausadas").asInt()).isEqualTo(1);
+        assertThat(r.dados().path("regras").get(0).path("nome").asString()).isEqualTo("Regra fictícia ligada");
+
+        semPermissao("ver_automacoes_ligadas");
+        // a permissão sem o perfil Administrador não basta, como na rota
+        assertThat(usar(membro(false, "MARCA_ALTERAR"), "ver_automacoes_ligadas").ofertada()).isFalse();
+        assertThat(feliz(api.novoTreinador(), "ver_automacoes_ligadas").dados().path("ligadas").asInt()).isZero();
+    }
+
+    @Test
+    void avisosParaRevisar() throws Exception {
+        Aluno mel = aluno("Mel Fictícia Aviso");
+        ApiDeTeste.TreinoDeTeste treino = ApiDeTeste.treino();
+        api.marcarSerie(mel.login(), versaoPublicada(mel, treino), treino, hoje.minusDays(20));
+        api.post("/automacoes/regras/" + regra("Sumidos") + "/ativar", admin, null, 200);
+        rotina.rodar(hoje.atTime(10, 0));
+
+        Uso r = feliz(admin, "ver_avisos_para_revisar");
+        assertThat(r.dados().path("avisos").get(0).path("aluno").asString()).isEqualTo("Mel Fictícia Aviso");
+        assertThat(citado(mel.id())).isTrue();
+
+        semPermissao("ver_avisos_para_revisar");
+        assertThat(feliz(membro(true, "ALUNO_LER", "ALUNO_SENSIVEL_LER", "REGISTRO_LER"), "ver_avisos_para_revisar").dados()
+                .path("total").asInt()).isZero();
+        assertThat(feliz(api.novoTreinador(), "ver_avisos_para_revisar").dados().path("total").asInt()).isZero();
+    }
+
+    @Test
+    void satisfacaoSemOsRelatos() throws Exception {
+        Aluno ana = aluno("Ana Fictícia Nota");
+        JsonNode config = api.get("/satisfacao/configuracao", admin, 200);
+        List<Map<String, Object>> areas = new ArrayList<>();
+        config.path("areas").forEach(a -> areas.add(Map.of("codigo", a.path("codigo").asString(), "ativa", true)));
+        Map<String, Object> ligar = new HashMap<>();
+        ligar.put("ligada", true);
+        ligar.put("areas", areas);
+        ligar.put("versao", config.path("versao").isNull() ? null : config.path("versao").asLong());
+        api.put("/satisfacao/configuracao", admin, ligar, 200);
+        api.post("/satisfacao/pedir", admin, null, 200);
+        List<Map<String, Object>> notas = new ArrayList<>();
+        api.get("/aluno/satisfacao/pendente", ana.login(), 200).path("areas")
+                .forEach(a -> notas.add(Map.of("codigo", a.path("codigo").asString(), "nota", 9)));
+        api.post("/aluno/satisfacao/responder", ana.login(), Map.of("notaGeral", 10, "motivo", SEGREDO, "autorizaContato", true,
+                "teveProblema", true, "relatoProblema", SEGREDO, "areas", notas), 201);
+
+        Uso r = feliz(admin, "ver_satisfacao", "dias", 30);
+        assertThat(r.dados().path("nps").asInt()).isEqualTo(100);
+        assertThat(r.dados().path("areas")).isNotEmpty();
+        assertThat(r.texto()).doesNotContain("Ana Fictícia");
+
+        semPermissao("ver_satisfacao");
+        assertThat(feliz(membro(true, "SATISFACAO_LER", "ALUNO_LER"), "ver_satisfacao").dados().path("respostas").asInt()).isZero();
+        assertThat(feliz(api.novoTreinador(), "ver_satisfacao").dados().path("respostas").asInt()).isZero();
+    }
+
+    @Test
+    void agendaDaSemana() throws Exception {
+        Aluno ana = aluno("Ana Fictícia Agenda");
+        api.post("/agenda/compromissos", admin, Map.of("alunoIds", List.of(ana.id()), "responsavelId", usuarioId(admin),
+                "data", hoje.plusDays(1).toString(), "hora", "10:00", "duracaoMinutos", 60, "local", SEGREDO, "observacao", SEGREDO), 200);
+
+        Uso r = feliz(admin, "ver_agenda", "dias", 7);
+        JsonNode compromisso = r.dados().path("compromissos").get(0);
+        assertThat(compromisso.path("hora").asString()).isEqualTo("10:00");
+        assertThat(compromisso.path("alunos").get(0).path("nome").asString()).isEqualTo("Ana Fictícia Agenda");
+        assertThat(citado(ana.id())).isTrue();
+
+        semPermissao("ver_agenda");
+        assertThat(feliz(membro(true, "AGENDA_LER", "ALUNO_LER"), "ver_agenda", "dias", 7).dados().path("total").asInt()).isZero();
+        assertThat(feliz(api.novoTreinador(), "ver_agenda", "dias", 7).dados().path("total").asInt()).isZero();
+    }
+
+    @Test
+    void atualizacoesAtrasadas() throws Exception {
+        Aluno ana = aluno("Ana Fictícia Atrasada");
+        LocalDate fim = hoje.minusDays(2);
+        String pasta = api.post("/alunos/" + ana.id() + "/pastas", admin,
+                Map.of("titulo", "Período fictício", "inicio", fim.minusDays(27), "fim", fim), 200).path("id").asString();
+        JsonNode plano = api.post("/alunos/" + ana.id() + "/planos-treino", admin,
+                Map.of("titulo", "Treino fictício", "pastaId", pasta), 200);
+        String id = plano.path("plano").path("id").asString();
+        JsonNode salvo = api.put("/planos-treino/" + id + "/rascunho", admin, ApiDeTeste.rascunho("Treino fictício",
+                ApiDeTeste.treino().conteudo(), plano.path("plano").path("versao").asLong()), 200);
+        api.post("/planos-treino/" + id + "/publicar", admin,
+                Map.of("versao", salvo.path("plano").path("versao").asLong(), "confirmarAvisos", true), 200);
+
+        Uso r = feliz(admin, "ver_atualizacoes_pendentes");
+        assertThat(r.dados().path("contagens").path("ATRASADAS").asInt()).isEqualTo(1);
+        assertThat(r.dados().path("atualizacoes").get(0).path("aluno").asString()).isEqualTo("Ana Fictícia Atrasada");
+        assertThat(citado(ana.id())).isTrue();
+
+        semPermissao("ver_atualizacoes_pendentes");
+        assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_atualizacoes_pendentes").ofertada()).isFalse();
+        assertThat(feliz(membro(true, "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_LER"), "ver_atualizacoes_pendentes").texto())
+                .doesNotContain("Ana Fictícia");
+        assertThat(feliz(api.novoTreinador(), "ver_atualizacoes_pendentes").texto()).doesNotContain("Ana Fictícia");
+    }
+
+    @Test
+    void treinosConcluidosEFrequencia() throws Exception {
+        Aluno ana = aluno("Ana Fictícia Treino");
+        String versao = versaoPublicada(ana, ApiDeTeste.treino());
+        jdbc.update("insert into sessao_concluida(id,consultoria_id,aluno_id,plano_versao_id,sessao_uid,data,concluida,resultado,"
+                + "comentario,alterado_no_aparelho_em,criado_em,atualizado_em) select ?, consultoria_id, id, ?::uuid, ?, ?, true, "
+                + "'COMPLETA', ?, now(), now(), now() from aluno where id = ?", UUID.randomUUID(), versao, UUID.randomUUID(), hoje,
+                SEGREDO, ana.id());
+
+        Uso geral = feliz(admin, "ver_treinos_concluidos");
+        assertThat(geral.dados().path("treinos").asInt()).isEqualTo(1);
+        assertThat(geral.dados().path("alunos").get(0).path("aluno").asString()).isEqualTo("Ana Fictícia Treino");
+        assertThat(citado(ana.id())).isTrue();
+        Uso dela = feliz(admin, "ver_treinos_concluidos", "alunoId", ana.id().toString());
+        assertThat(dela.dados().path("sessoes").get(0).path("resultado").asString()).isEqualTo("COMPLETA");
+
+        semPermissao("ver_treinos_concluidos");
+        JsonNode travado = membro(true, "REGISTRO_LER", "ALUNO_LER");
+        assertThat(feliz(travado, "ver_treinos_concluidos").dados().path("treinos").asInt()).isZero();
+        assertThat(usar(travado, "ver_treinos_concluidos", "alunoId", ana.id().toString()).erro()).isTrue();
+        JsonNode outro = api.novoTreinador();
+        assertThat(feliz(outro, "ver_treinos_concluidos").dados().path("treinos").asInt()).isZero();
+        assertThat(usar(outro, "ver_treinos_concluidos", "alunoId", ana.id().toString()).erro()).isTrue();
+    }
+}
