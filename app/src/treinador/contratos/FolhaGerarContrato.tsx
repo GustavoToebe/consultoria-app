@@ -12,7 +12,7 @@ import { tamanhoParaTela } from '../../dominio/assistenteDaImportacao';
 import { listarContratacoesDoAluno } from '../../api/rotas';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import {
-  contratacoesParaEscolher, faixaDoMenor, modalidadeDaContratacao, motivoDaTagDesconhecida, NOTA_DO_MENOR, NOTA_DOS_MENORES, notaDasFaltas,
+  contratacoesParaEscolher, faixaDoMenor, modalidadeDaContratacao, modeloPadraoDeContrato, motivoDaTagDesconhecida, NOTA_DO_MENOR, NOTA_DOS_MENORES, notaDasFaltas,
   podeCompletarOCadastro, podeCompletarOResponsavel, rotuloDaContratacao, temTagDesconhecida, TEXTO_DO_MENOR_SEM_FINANCEIRO, type FaixaDoMenor,
 } from '../../dominio/contratos';
 import { novoUid } from '../../dominio/uid';
@@ -87,18 +87,9 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
   const contratacaoId = !comContratacao || contratacoes.erro ? null : contratacaoEscolhida === undefined ? (inicialValida ?? padraoId) : contratacaoEscolhida;
   const contratacaoSelecionada = opcoesDeContratacao.find((c) => c.id === contratacaoId) ?? null;
   const modalidadeAlvo = contratacaoSelecionada ? modalidadeDaContratacao(contratacaoSelecionada) : null;
-  // Modelo com tag desconhecida não gera (o servidor recusa com 422): nunca é escolhido sozinho.
-  const usaveis = ativos.filter((m) => !temTagDesconhecida(m));
-  const modeloSugerido = modalidadeAlvo ? usaveis.find((m) => m.modalidadeSugerida === modalidadeAlvo) ?? null : null;
   const [modeloEscolhido, setModeloEscolhido] = useState<string | null>(null);
-  // Modelo escolhido manualmente > modelo sugerido pela modalidade da contratação > único modelo ativo.
-  const modeloId = ativos.some((m) => m.id === modeloEscolhido)
-    ? modeloEscolhido
-    : modeloSugerido
-      ? modeloSugerido.id
-      : usaveis.length === 1 && ativos.length === 1
-        ? usaveis[0].id
-        : null;
+  // O escolhido à mão ou o padrão (22/12): a folha já abre com um modelo que gera.
+  const modeloId = ativos.some((m) => m.id === modeloEscolhido) ? modeloEscolhido : modeloPadraoDeContrato(ativos, modalidadeAlvo)?.id ?? null;
   // O modelo da vez com tag desconhecida (escolhido na folha de busca, ou o único ativo): aviso com a lista e nada de gerar.
   const comTag = ativos.find((m) => m.id === modeloId && temTagDesconhecida(m))
     ?? (ativos.length === 1 && temTagDesconhecida(ativos[0]) ? ativos[0] : null);

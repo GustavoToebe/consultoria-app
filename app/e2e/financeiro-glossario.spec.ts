@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { conferirItensJuntos } from './alturasDeColunas';
 import { estadoFinanceiro, INADIMPLENTE, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 
 /**
@@ -57,13 +58,7 @@ for (const largura of [1920, 1280, 390]) {
     for (const t of TERMOS) await expect(glossario.getByText(t, { exact: true })).toBeVisible();
     for (const [, d] of DEFINICOES) await expect(glossario.getByText(d, { exact: true })).toBeVisible();
     await expect(glossario.getByRole('heading', { name: 'Períodos e limites dos dados', level: 3 })).toBeVisible();
-    // Sem buraco: os itens de cada linha cobrem a largura da lista.
-    const lista = glossario.getByRole('list').first();
-    const largo = (await lista.boundingBox())!.width;
-    const itens = await lista.getByRole('listitem').evaluateAll((els) => els.map((e) => e.parentElement!.getBoundingClientRect().toJSON()));
-    const porLinha = new Map<number, number[]>();
-    for (const c of itens) porLinha.set(Math.round(c.y), [...(porLinha.get(Math.round(c.y)) ?? []), c.width]);
-    for (const w of porLinha.values()) expect(w.reduce((a, b) => a + b, 0) + 24 * (w.length - 1)).toBeGreaterThan(largo - 4);
+    await conferirItensJuntos(glossario.getByRole('list').first(), 24);
     await page.reload();
     await expect(page.getByRole('button', { name: /^Como calculamos estes números, / })).toHaveAttribute('aria-expanded', 'true');
     expect(await page.evaluate((id) => localStorage.getItem(`treinos:${id}:preferencias`), TREINADOR.id)).toContain('glossario-aberto:financeiro');

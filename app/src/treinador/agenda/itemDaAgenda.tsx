@@ -1,22 +1,24 @@
 import { router } from 'expo-router';
 import {
-  Ban, Cake, CalendarClock, CalendarDays, CircleAlert, CircleCheck, ClipboardCheck, type LucideIcon, TriangleAlert, UserRound, UsersRound, UserX,
+  Ban, Cake, CalendarClock, CalendarDays, CircleAlert, CircleCheck, ClipboardCheck, FileText, Flag, Inbox, type LucideIcon, TriangleAlert, UserCheck, UserRound, UsersRound, UserX, Wallet,
 } from 'lucide-react-native';
-import { type ReactNode, useState } from 'react';
+import { createElement, type ReactNode, useState } from 'react';
 import { type GestureResponderEvent, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { AniversarianteDoAluno } from '../../api/aniversariosTipos';
 import type { CorDaAgenda, SituacaoCompromisso } from '../../api/agendaTipos';
-import { type ItemDoCalendario, type RetanguloNaJanela, tituloCompleto } from '../../dominio/agendaCalendario';
+import { type ItemDoCalendario, type RetanguloNaJanela, tituloCompleto, tituloCurto } from '../../dominio/agendaCalendario';
 import { COR_DOS_ANIVERSARIOS, fundoDoBloco } from '../../dominio/agendaItem';
 import { type EstadoDoItem, estadoDoItem } from '../../dominio/agendaPorDia';
 import { horarioDoItemDoCalendario, horasDoItemDoCalendario } from '../../dominio/agendaDoInicio';
 import { arranjoDoBloco, horarioNoBloco, LARGURA_DA_FAIXA, statusNoDiaInteiro, statusNoRotuloDoCompromisso } from '../../dominio/agendaLegivel';
-import { nomesPorExtenso, seloDaSituacao, seloDoCompromisso, situacaoDoCompromisso } from '../../dominio/agendaPresencial';
+import type { TipoDaAgendaExtra } from '../../dominio/agendaExtras';
+import { nomesPorExtenso, resumoDaConfirmacao, seloDaSituacao, seloDoCompromisso, situacaoDoCompromisso } from '../../dominio/agendaPresencial';
 import { caminhoAtualizacaoTreinador, statusAtualizacaoTreinador } from '../../dominio/atualizacao';
 import { dataSemAnoCorrente } from '../../dominio/datasRelativas';
 import { somarDias } from '../../dominio/formatos';
 import { intervaloPorExtenso } from '../../dominio/horarioDaAgenda';
+import { seloDoRetorno } from '../../dominio/inscricoes';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, contraste, corDaAgenda, espaco, fontes, LARGURA_MENU_LATERAL, marcaParaPeca } from '../../tema/tokens';
@@ -98,8 +100,13 @@ export function rotuloDoItem(item: ItemDoCalendario, hoje: string): string {
   const f = item.fonte;
   if (f.origem === 'COMPROMISSO') {
     const c = f.compromisso;
-    return `Abrir compromisso de ${nomesPorExtenso(c)}, ${intervaloPorExtenso(c.hora, c.horaFim)}${statusNoRotuloDoCompromisso(c)}`;
+    const confirmacao = seloDaConfirmacao(c);
+    const resposta = confirmacao ? `, ${confirmacao.texto.toLowerCase()}` : '';
+    const responsavel = item.doResponsavel ? `, responsável ${item.doResponsavel}` : '';
+    return `Abrir compromisso de ${nomesPorExtenso(c)}, ${intervaloPorExtenso(c.hora, c.horaFim)}${statusNoRotuloDoCompromisso(c)}${resposta}${responsavel}`;
   }
+  if (f.origem === 'EXTRA') return `Abrir ${TIPO_EXTRA[f.extra.tipo].nome.toLowerCase()} ${f.extra.alunoId ? 'de ' : ''}${f.extra.nome}, ${dataSemAnoCorrente(item.data, hoje)}`;
+  if (f.origem === 'RETORNO_INTERESSADO') return `Abrir retorno de ${f.retorno.inscricaoNome}, ${dataSemAnoCorrente(item.data, hoje)}${f.retorno.atrasado ? ', atrasado' : ''}`;
   if (f.origem === 'EVENTO') return `Abrir evento ${item.titulo}, ${item.diaInteiro ? 'dia inteiro' : f.ocorrencia.hora ?? ''}${item.cancelado ? ', cancelado' : ''}`;
   const selo = seloDaAtualizacaoNaAgenda(f.atualizacao, hoje);
   return `Abrir atualização de ${item.titulo}, ${dataSemAnoCorrente(item.data, hoje)}${selo ? `, ${selo.curto}` : ''}`;
@@ -131,18 +138,30 @@ export function seloDoParticipante(situacao: SituacaoCompromisso): SeloDaAgenda 
   return { ...seloDaSituacao(situacao), Icone: ICONE_DA_SITUACAO[situacao] ?? CalendarClock };
 }
 
-/** Selo do compromisso inteiro ("2 agendados · 1 de 3 realizados"), com o ícone da situação que manda no tom. */
-export function seloDoCompromissoComIcone(c: Parameters<typeof seloDoCompromisso>[0]): SeloDaAgenda {
-  return { ...seloDoCompromisso(c), Icone: ICONE_DA_SITUACAO[situacaoDoCompromisso(c)] ?? CalendarClock };
+/** O "Vou" / "Não posso" do aluno no compromisso ainda agendado, ou `null`. */
+function seloDaConfirmacao(c: Parameters<typeof seloDoCompromisso>[0]): SeloDaAgenda | null {
+  const resumo = situacaoDoCompromisso(c) === 'AGENDADO' ? resumoDaConfirmacao(c) : null;
+  if (!resumo) return null;
+  return resumo === 'VOU' ? { texto: 'Confirmado', tipo: 'sucesso', Icone: UserCheck } : { texto: 'Não pode ir', tipo: 'atencao', Icone: UserX };
 }
 
-/** O selo de status do item: a situação do compromisso, ou o da atualização quando diz algo além do dia. Evento não tem. */
+/** Selo do compromisso inteiro ("2 agendados · 1 de 3 realizados"), com o ícone da situação que manda no tom. */
+export function seloDoCompromissoComIcone(c: Parameters<typeof seloDoCompromisso>[0]): SeloDaAgenda {
+  return seloDaConfirmacao(c) ?? { ...seloDoCompromisso(c), Icone: ICONE_DA_SITUACAO[situacaoDoCompromisso(c)] ?? CalendarClock };
+}
+
+/** O selo de status do item: a situação do compromisso, ou o da atualização e o do retorno quando dizem algo além do dia. Evento não tem. */
 export function seloDoItem(item: ItemDoCalendario, hoje: string): SeloDaAgenda | null {
   const f = item.fonte;
   if (f.origem === 'COMPROMISSO') return seloDoCompromissoComIcone(f.compromisso);
   if (f.origem === 'ATUALIZACAO') {
     const s = seloDaAtualizacaoNaAgenda(f.atualizacao, hoje);
     return s ? { texto: s.curto, tipo: s.tipo, Icone: s.Icone } : null;
+  }
+  // Só o atrasado: "Hoje" o dia do item já diz.
+  if (f.origem === 'RETORNO_INTERESSADO') {
+    const s = f.retorno.atrasado ? seloDoRetorno(f.retorno.data, hoje) : null;
+    return s ? { ...s, Icone: ICONE_DO_TOM[s.tipo] } : null;
   }
   return null;
 }
@@ -154,7 +173,7 @@ export function seloDoItem(item: ItemDoCalendario, hoje: string): SeloDaAgenda |
  */
 export function seloCurtoDoItem(item: ItemDoCalendario, hoje: string): SeloDaAgenda | null {
   const f = item.fonte;
-  if (f.origem === 'COMPROMISSO') return seloDoParticipante(situacaoDoCompromisso(f.compromisso));
+  if (f.origem === 'COMPROMISSO') return seloDaConfirmacao(f.compromisso) ?? seloDoParticipante(situacaoDoCompromisso(f.compromisso));
   if (item.cancelado) return seloDoParticipante('CANCELADO');
   return seloDoItem(item, hoje);
 }
@@ -221,28 +240,38 @@ export function useCoresDoBloco() {
   };
 }
 
-/** O ícone do tipo do item: um aluno, vários, evento, atualização ou aniversário (o bolo). */
+/** Nome e ícone de cada agenda extra (etapa 4). */
+const TIPO_EXTRA: Record<TipoDaAgendaExtra, { nome: string; Icone: LucideIcon }> = {
+  COBRANCA: { nome: 'Cobrança a vencer', Icone: Wallet },
+  CONTRATO: { nome: 'Fim de contrato', Icone: FileText },
+  ANIVERSARIO: { nome: 'Aniversário', Icone: Cake },
+  FERIADO: { nome: 'Feriado', Icone: Flag },
+};
+
+/** O ícone do tipo do item: um aluno, vários, evento, atualização, aniversário (o bolo) ou a agenda extra. */
 export function iconeDoTipo(item: ItemDaAgenda): LucideIcon {
   if (item.origem === 'ANIVERSARIO') return Cake;
+  if (item.fonte.origem === 'EXTRA') return TIPO_EXTRA[item.fonte.extra.tipo].Icone;
   if (item.origem === 'EVENTO') return CalendarDays;
   if (item.origem === 'ATUALIZACAO') return ClipboardCheck;
+  // O mesmo ícone de Interessados no menu.
+  if (item.origem === 'RETORNO_INTERESSADO') return Inbox;
   return item.fonte.origem === 'COMPROMISSO' && item.fonte.compromisso.participantes.length > 1 ? UsersRound : UserRound;
 }
 
 /** O ícone do tipo desenhado (decorativo: o nome acessível do item diz o tipo). */
 export function IconeDoTipo({ item, cor, tamanho = 16 }: { item: ItemDaAgenda; cor: string; tamanho?: number }) {
-  const props = { size: tamanho, color: cor, strokeWidth: 2.25 };
-  if (item.origem === 'ANIVERSARIO') return <Cake {...props} />;
-  if (item.origem === 'EVENTO') return <CalendarDays {...props} />;
-  if (item.origem === 'ATUALIZACAO') return <ClipboardCheck {...props} />;
-  return item.fonte.origem === 'COMPROMISSO' && item.fonte.compromisso.participantes.length > 1 ? <UsersRound {...props} /> : <UserRound {...props} />;
+  // `createElement`: o ícone vem de uma tabela, não é um componente criado no render.
+  return createElement(iconeDoTipo(item), { size: tamanho, color: cor, strokeWidth: 2.25 });
 }
 
 /** O nome do tipo, para o chip do balão e o leitor de tela. */
 export function nomeDoTipo(item: ItemDaAgenda): string {
   if (item.origem === 'ANIVERSARIO') return 'Aniversário';
+  if (item.fonte.origem === 'EXTRA') return TIPO_EXTRA[item.fonte.extra.tipo].nome;
   if (item.origem === 'EVENTO') return 'Evento';
   if (item.origem === 'ATUALIZACAO') return 'Atualização';
+  if (item.origem === 'RETORNO_INTERESSADO') return 'Retorno de interessado';
   return 'Compromisso';
 }
 
@@ -271,7 +300,7 @@ interface PropsDoBloco<T extends ItemDaAgenda> {
   estiloAberto?: ViewStyle;
   /** Uma linha baixa, com o status só em ícone (a faixa de dia inteiro da Semana, só no PC). */
   compacto?: boolean;
-  /** Em linha: o status sempre escrito, embaixo do nome (as listas do dia). */
+  /** Em linha: o nome inteiro (quebra a linha) e o status sempre escrito embaixo dele (as listas do dia). */
   statusEmbaixo?: boolean;
 }
 
@@ -303,15 +332,16 @@ export function BlocoDaAgenda<T extends ItemDaAgenda>({ item, hoje, atualizacaoE
   const horas = calendario ? horasDoItemDoCalendario(calendario) : null;
   // Compromisso em grupo: "3 alunos" no bloco (A2 do plano); ao passar o mouse ou focar, todos os nomes.
   const alunos = calendario?.fonte.origem === 'COMPROMISSO' ? calendario.fonte.compromisso.participantes.length : 0;
-  const titulo = aberto && calendario ? tituloCompleto(calendario) : alunos > 1 ? `${alunos} alunos` : item.titulo;
+  const nomeInteiro = aberto || statusEmbaixo;
+  const titulo = nomeInteiro && calendario ? tituloCompleto(calendario) : alunos > 1 ? `${alunos} alunos` : calendario ? tituloCurto(calendario) : item.titulo;
   const href = atualizacaoEhLink && calendario?.fonte.origem === 'ATUALIZACAO' ? caminhoAtualizacaoTreinador(calendario.fonte.atualizacao, { situacao: 'PROXIMAS', meus: false }) : null;
   const toque = href ? { accessibilityRole: 'link' as const, ...propsDeLink(href, () => router.push(href)) }
     : { accessibilityRole: 'button' as const, onPress: (e?: GestureResponderEvent) => aoAbrir(item, elementoDoToque(e)) };
   const iconeDoTipoVisto = <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.icone}>
-    <IconeDoTipo item={item} cor={corDe(item.cor)} tamanho={14} />
+    <IconeDoTipo item={item} cor={corDe(item.cor)} tamanho={TAMANHO_DO_ICONE} />
   </View>;
   const tituloVisto = (linhas: number | undefined, comHora: boolean) => (
-    <Texto variante="pequeno" cor={corDoTexto} numberOfLines={aberto ? undefined : linhas}
+    <Texto variante="pequeno" cor={corDoTexto} numberOfLines={nomeInteiro ? undefined : linhas}
       style={[estilos.titulo, item.cancelado && estilos.riscado]}>
       {comHora && horas ? <Texto variante="pequeno" cor={corDoTexto} style={estilos.tabular}>{`${horas.hora} `}</Texto> : null}
       {titulo}
@@ -387,6 +417,10 @@ export function EventoDeExemplo({ cor, nome }: { cor: CorDaAgenda; nome: string 
 
 /** Altura do item na faixa de dia inteiro da Semana (só com o mouse à mão, no PC): como os dias do mini calendário. */
 export const ALTURA_COMPACTA = 32;
+const TAMANHO_DO_ICONE = 14;
+const VAO_DA_LINHA = 4;
+/** Onde começa o texto do item compacto (faixa, respiro, ícone do tipo e vão): o "+7" se alinha nele. */
+export const INICIO_DO_TEXTO = LARGURA_DA_FAIXA + espaco(0.5) + TAMANHO_DO_ICONE + VAO_DA_LINHA;
 
 const estilos = StyleSheet.create({
   // A faixa da cor é a borda esquerda (8 px); o que entra já foi medido para caber (`arranjoDoBloco`), com reticências.
@@ -399,7 +433,7 @@ const estilos = StyleSheet.create({
   },
   compacto: { minHeight: ALTURA_COMPACTA, paddingHorizontal: espaco(0.5), paddingVertical: 2 },
   depoisDaHora: { flexShrink: 0, marginLeft: espaco(1) },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: VAO_DA_LINHA, minWidth: 0 },
   // `minWidth: 0` deixa o texto encolher e cortar com reticências (sem ele a palavra empurra a largura).
   titulo: { fontFamily: fontes.semi, flexShrink: 1, minWidth: 0 },
   // O horário na fonte da linha, com algarismos tabulares (formato da hora, 01/12: sem Geist Mono).

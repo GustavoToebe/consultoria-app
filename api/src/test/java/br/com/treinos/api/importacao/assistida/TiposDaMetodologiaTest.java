@@ -138,4 +138,22 @@ class TiposDaMetodologiaTest {
         assertThat(ex.series().getFirst().tecnica()).isNull();
         assertThat(ex.observacao()).isEqualTo("obs Técnica: Rest pause.");
     }
+
+    @Test
+    void combinacaoQueAConsultoriaNaoUsaSaiEVaiParaAObservacao() {
+        ConfiguracaoConsultoria semCombinacoes = new ConfiguracaoConsultoria(PADRAO.tipos(), PADRAO.tecnicas(), List.of(),
+                PADRAO.arredondamentoKg(), "", "");
+        UUID grupo = UUID.randomUUID();
+        ExercicioPlano e = new ExercicioPlano(UUID.randomUUID(), null, "Supino", null, null, null, true, "kg", List.of())
+                .comGrupoUid(grupo);
+        ConteudoTreino treino = new ConteudoTreino(null, null, List.of(new Sessao(UUID.randomUUID(), "A", null, null, null,
+                null, null, List.of(e), List.of(new ConteudoTreino.Grupo(grupo, ConteudoTreino.SUPERSET, null, null)))));
+
+        Sessao s = TiposDaMetodologia.normalizar(treino, semCombinacoes).sessoes().getFirst();
+
+        assertThat(s.grupos()).isEmpty();
+        assertThat(s.exercicios().getFirst().grupoUid()).isNull();
+        assertThat(s.exercicios().getFirst().observacao()).isEqualTo("Conjugado no documento: Superset.");
+        assertThat(TiposDaMetodologia.normalizar(treino, PADRAO).sessoes().getFirst().grupos()).hasSize(1);
+    }
 }

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { IndicadoresInscricoes } from '../src/api/inscricoesTipos';
+import { conferirItensJuntos } from './alturasDeColunas';
 import { sessao, simularApi, TREINADOR } from './api-falsa';
 import { SEM_COMERCIAIS, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
@@ -141,12 +142,7 @@ test('"Como contamos" no fim, recolhido; abrir lembra neste aparelho; todas as d
   for (const t of termos) await expect(glossario.getByText(t, { exact: true })).toBeVisible();
   const definicoes = new Set(DEFINICAO_DO_CARTAO.map(([, d]) => d));
   for (const d of definicoes) await expect(glossario.getByText(d, { exact: true })).toBeVisible();
-  // Itens da mesma linha com a mesma altura; nenhuma coluna vazia na última (os itens dividem a largura).
-  const itens = await glossario.getByRole('listitem').evaluateAll((els) => els.map((e) => e.parentElement!.getBoundingClientRect().toJSON()));
-  const largura = (await glossario.boundingBox())!.width;
-  const porLinha = new Map<number, { x: number; width: number }[]>();
-  for (const c of itens) porLinha.set(Math.round(c.y), [...(porLinha.get(Math.round(c.y)) ?? []), c]);
-  for (const linha of porLinha.values()) expect(linha.reduce((s, c) => s + c.width, 0) + 24 * (linha.length - 1)).toBeGreaterThan(largura - 4);
+  await conferirItensJuntos(glossario.getByRole('list').first(), 24);
 
   // Lembrado: recarregar abre aberto.
   await page.reload();

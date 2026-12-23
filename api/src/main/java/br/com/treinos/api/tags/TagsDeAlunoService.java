@@ -177,6 +177,17 @@ public class TagsDeAlunoService {
         return porAluno;
     }
 
+    /** Põe e tira por cima do que o aluno tem agora, com o aluno travado (quem altera ao mesmo tempo não é desfeito). */
+    @Transactional
+    public List<TagResumo> alterarDoAluno(UUID alunoId, Set<UUID> entram, Set<UUID> saem) {
+        AlunoService.exigirNaoAnonimizado(
+                alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado.")));
+        Set<UUID> novas = new LinkedHashSet<>(ligacoes.tagIdsDoAluno(alunoId));
+        novas.addAll(entram);
+        novas.removeAll(saem);
+        return definirDoAluno(alunoId, new TagsDoAlunoRequest(List.copyOf(novas)));
+    }
+
     @Transactional(readOnly = true)
     public List<TagResumo> doAluno(UUID alunoId) {
         return dosAlunos(List.of(alunoId)).getOrDefault(alunoId, List.of());

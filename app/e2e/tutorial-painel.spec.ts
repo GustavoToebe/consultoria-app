@@ -24,18 +24,18 @@ test('PC 1280: abre, avança e volta abrindo a tela certa, destaca o Filtros, Ve
   const { errosDaPagina } = await abrirAjuda(page, { largura: 1280, altura: 800 });
   // O botão do cartão no estilo dos outros dois (secundário), sem progresso guardado.
   await page.getByRole('button', { name: 'Começar o tutorial' }).click();
-  await noPasso(page, 1, 17, 'Boas-vindas');
+  await noPasso(page, 1, 18, 'Boas-vindas');
   // Painel à direita, na largura pedida, e a tela ao lado dele (não por baixo).
   const p = await caixa(painel(page));
   expect(p.width).toBeGreaterThanOrEqual(380);
   expect(p.width).toBeLessThanOrEqual(420);
   expect(Math.round(p.x + p.width)).toBe(1280);
-  await expect(painel(page).getByRole('button', { name: /^Ir ao passo \d+:/ })).toHaveCount(17);
+  await expect(painel(page).getByRole('button', { name: /^Ir ao passo \d+:/ })).toHaveCount(18);
   await expect(painel(page).getByRole('button', { name: 'Anterior' })).toHaveCount(0);
 
   // Próximo: o Início (Menu e busca), com a lista de grupos do menu de agora.
   await painel(page).getByRole('button', { name: 'Próximo' }).click();
-  await noPasso(page, 2, 17, 'Menu e busca');
+  await noPasso(page, 2, 18, 'Menu e busca');
   await expect(page).toHaveURL(/\/treinador$/);
   await expect(painel(page).getByText('No computador, o menu fica à esquerda, em grupos: Acompanhamento, Conteúdo, Vendas e Gestão.')).toBeVisible();
   // O destaque do passo: a busca do menu.
@@ -43,7 +43,7 @@ test('PC 1280: abre, avança e volta abrindo a tela certa, destaca o Filtros, Ve
 
   // Alunos: a lista abre e o anel fica em volta do botão Filtros.
   await painel(page).getByRole('button', { name: 'Próximo' }).click();
-  await noPasso(page, 3, 17, 'Alunos');
+  await noPasso(page, 3, 18, 'Alunos');
   await expect(page).toHaveURL(/\/treinador\/alunos$/);
   const filtros = page.getByRole('button', { name: /^Filtros/ }).first();
   await expect(filtros).toBeVisible();
@@ -72,16 +72,16 @@ test('PC 1280: abre, avança e volta abrindo a tela certa, destaca o Filtros, Ve
 
   // Anterior volta ao passo e à tela dele.
   await painel(page).getByRole('button', { name: 'Anterior' }).click();
-  await noPasso(page, 2, 17, 'Menu e busca');
+  await noPasso(page, 2, 18, 'Menu e busca');
   await expect(page).toHaveURL(/\/treinador$/);
   // Teclado com o foco no painel: → avança, Esc fecha.
   await painel(page).getByRole('button', { name: 'Anterior' }).focus();
   await page.keyboard.press('ArrowRight');
-  await noPasso(page, 3, 17, 'Alunos');
+  await noPasso(page, 3, 18, 'Alunos');
   await expect(page).toHaveURL(/\/treinador\/alunos$/);
   // Segmento da barra de progresso leva ao passo.
   await painel(page).getByRole('button', { name: 'Ir ao passo 7: Atualizações' }).click();
-  await noPasso(page, 7, 17, 'Atualizações');
+  await noPasso(page, 7, 18, 'Atualizações');
   await expect(page).toHaveURL(/\/treinador\/atualizacoes/);
   await expect(painel(page).getByRole('button', { name: 'Ir ao passo 7: Atualizações' })).toHaveAttribute('aria-current', 'step');
   await painel(page).getByRole('button', { name: 'Próximo' }).focus();
@@ -91,19 +91,19 @@ test('PC 1280: abre, avança e volta abrindo a tela certa, destaca o Filtros, Ve
 
   // De volta à Ajuda: o cartão oferece continuar e o painel pergunta "Continuar do passo N" ou "Recomeçar".
   await escolherNoMenuDaConta(page, 'Ajuda');
-  await page.getByRole('button', { name: 'Continuar (passo 7 de 17)' }).click();
+  await page.getByRole('button', { name: 'Continuar (passo 7 de 18)' }).click();
   await expect(painel(page).getByRole('button', { name: 'Recomeçar' })).toBeVisible();
   await painel(page).getByRole('button', { name: 'Continuar do passo 7' }).click();
-  await noPasso(page, 7, 17, 'Atualizações');
+  await noPasso(page, 7, 18, 'Atualizações');
   await expect(page).toHaveURL(/\/treinador\/atualizacoes/);
   // ✕ fecha e guarda; o foco vai ao título da tela aberta (o botão sumiu com o painel); recomeçar volta ao primeiro.
   await painel(page).getByRole('button', { name: 'Fechar o tutorial' }).click();
   await expect(painel(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Atualizações' })).toBeFocused();
   await escolherNoMenuDaConta(page, 'Ajuda');
-  await page.getByRole('button', { name: 'Continuar (passo 7 de 17)' }).click();
+  await page.getByRole('button', { name: 'Continuar (passo 7 de 18)' }).click();
   await painel(page).getByRole('button', { name: 'Recomeçar' }).click();
-  await noPasso(page, 1, 17, 'Boas-vindas');
+  await noPasso(page, 1, 18, 'Boas-vindas');
   // Pular tutorial esquece o progresso: o cartão volta a "Começar o tutorial".
   await painel(page).getByRole('button', { name: 'Pular tutorial' }).click();
   await expect(painel(page)).toHaveCount(0);
@@ -112,7 +112,7 @@ test('PC 1280: abre, avança e volta abrindo a tela certa, destaca o Filtros, Ve
 });
 
 test('perfil limitado: os passos das telas que ele não abre ficam de fora e a contagem acompanha', async ({ page }) => {
-  // Sem Atualizações, Agenda, Comunidade (treino), Satisfação, Biblioteca e Equipe.
+  // Sem Atualizações, Agenda, Comunidade (treino), Satisfação, Automações, Biblioteca e Equipe.
   const { errosDaPagina } = await abrirAjuda(page, { largura: 1280, altura: 800, permissoes: PERMISSOES_TREINADOR, acessoTotal: false });
   await page.getByRole('button', { name: 'Começar o tutorial' }).click();
   await noPasso(page, 1, 11, 'Boas-vindas');
@@ -121,7 +121,7 @@ test('perfil limitado: os passos das telas que ele não abre ficam de fora e a c
     'Boas-vindas', 'Menu e busca', 'Alunos', 'Interessados', 'Ficha do aluno', 'Pastas de plano', 'Números', 'Editores de plano', 'Importar planilhas',
     'Planejamento', 'Sua conta e Ajuda',
   ]);
-  // Das Pastas de plano o Próximo pula Atualizações, Agenda, Comunidade e Satisfação.
+  // Das Pastas de plano o Próximo pula Atualizações, Agenda, Comunidade, Satisfação e Automações.
   await segmentos.nth(5).click();
   await noPasso(page, 6, 11, 'Pastas de plano');
   await painel(page).getByRole('button', { name: 'Próximo' }).click();
@@ -136,10 +136,10 @@ test('perfil limitado: os passos das telas que ele não abre ficam de fora e a c
 test('celular 390: folha de baixo até metade da altura, com a tela em cima clicável', async ({ page }) => {
   const { errosDaPagina } = await abrirAjuda(page, { largura: 390, altura: 844 });
   await page.getByRole('button', { name: 'Começar o tutorial' }).click();
-  await noPasso(page, 1, 17, 'Boas-vindas');
+  await noPasso(page, 1, 18, 'Boas-vindas');
   await painel(page).getByRole('button', { name: 'Próximo' }).click();
   await painel(page).getByRole('button', { name: 'Próximo' }).click();
-  await noPasso(page, 3, 17, 'Alunos');
+  await noPasso(page, 3, 18, 'Alunos');
   await expect(page).toHaveURL(/\/treinador\/alunos$/);
   const f = await caixa(painel(page));
   expect(Math.round(f.width)).toBe(390);

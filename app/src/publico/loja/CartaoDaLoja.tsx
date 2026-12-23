@@ -1,31 +1,27 @@
-import { Image } from 'expo-image';
-import { ExternalLink, Package } from 'lucide-react-native';
-import { useState } from 'react';
+import { ExternalLink } from 'lucide-react-native';
 import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 
-import { urlDaApi } from '../../api/cliente';
-import { caminhoDaFotoDaLoja } from '../../api/rotas';
 import { PrecoFormatado } from '../../aluno/vitrine/CartaoDoItem';
 import { ROTULO_DO_BOTAO, type ItemDaLojaParaMostrar } from '../../dominio/loja';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE, textoSobre } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO, textoSobre } from '../../tema/tokens';
 import { CupomDoProduto } from '../../ui/AcoesDoProduto';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { FotoPublicaDoItem } from './FotoPublicaDoItem';
 
 /** `hrefAttrs` é do react-native-web (vira `target`/`rel` do `<a>`); o tipo do React Native não o conhece. */
 type PropsDeAncora = PressableProps & { href: string; hrefAttrs: { target: string; rel: string } };
 
 /**
  * Um item da página pública: foto (quando há), nome, descrição, preço, cupom e "Comprar". O que aparece já vem decidido
- * por `itemDaLojaParaMostrar` (no celular, só foto, nome e descrição). A foto é pública e sem token (`urlDaApi`), nunca
- * pelo cliente da API.
+ * por `itemDaLojaParaMostrar` (no celular, só foto, nome e descrição).
  */
 export function CartaoDaLoja({ codigo, item, cor }: { codigo: string; item: ItemDaLojaParaMostrar; cor: string }) {
   const { cores } = useTema();
   return (
     <View style={[estilos.cartao, { backgroundColor: cores.superficie, borderColor: cores.divisor }]} role="listitem" testID={`item-da-loja-${item.id}`}>
-      {item.foto ? <FotoDoItem codigo={codigo} item={item} /> : null}
+      {item.foto ? <FotoPublicaDoItem codigo={codigo} item={item} style={estilos.foto} /> : null}
       <View style={estilos.textos}>
         <Texto variante="subtitulo" nivel={2}>{item.nome}</Texto>
         {item.descricao ? <Texto variante="suave">{item.descricao}</Texto> : null}
@@ -33,22 +29,6 @@ export function CartaoDaLoja({ codigo, item, cor }: { codigo: string; item: Item
       </View>
       {item.cupom ? <CupomDoProduto uid={item.id} nome={item.nome} cupom={item.cupom} /> : null}
       {item.linkUrl ? <Comprar href={item.linkUrl} nome={item.nome} cor={cor} /> : null}
-    </View>
-  );
-}
-
-/** Foto 4:3 inteira (sem cortar o produto) sobre a superfície elevada; se não carregar, o quadro neutro com o ícone. */
-function FotoDoItem({ codigo, item }: { codigo: string; item: ItemDaLojaParaMostrar }) {
-  const { cores } = useTema();
-  const [falhou, setFalhou] = useState(false);
-  return (
-    <View style={[estilos.foto, { backgroundColor: cores.superficie2 }]}>
-      {falhou ? (
-        <Package size={32} color={cores.textoSuave} aria-hidden />
-      ) : (
-        <Image source={{ uri: urlDaApi(caminhoDaFotoDaLoja(codigo, item.id, item.fotoAtualizadaEm)) }} style={estilos.imagem}
-          contentFit="contain" accessibilityLabel={`Foto de ${item.nome}`} onError={() => setFalhou(true)} />
-      )}
     </View>
   );
 }
@@ -78,8 +58,7 @@ function Comprar({ href, nome, cor }: { href: string; nome: string; cor: string 
 
 const estilos = StyleSheet.create({
   cartao: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(1.25) },
-  foto: { aspectRatio: 4 / 3, borderRadius: RAIO_CONTROLE, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  imagem: { width: '100%', height: '100%' },
+  foto: { aspectRatio: 4 / 3 },
   textos: { gap: espaco(0.5) },
   comprar: {
     minHeight: ALVO_TOQUE,

@@ -1,7 +1,7 @@
 package br.com.treinos.api.exames;
 
 import br.com.treinos.api.exames.ArquivoDeExameService.Original;
-import br.com.treinos.api.exames.ExameDtos.LeituraProposta;
+import br.com.treinos.api.exames.ExameDtos.Coleta;
 import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -15,8 +15,10 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,18 +28,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class LeitorDeExameIaTest {
 
     private static final String RESPOSTA_DA_IA = """
-            {"dataColeta":"2026-03-10","laboratorio":"Laboratorio Ficticio","marcadores":[
+            {"coletas":[{"dataColeta":"2026-03-10","laboratorio":"Laboratorio Ficticio","marcadores":[
               {"nome":"Glicose","valor":"92","unidade":"mg/dL","faixaDoLaudo":"70 a 99","foraDaFaixaNoLaudo":false},
               {"nome":"Colesterol total","valor":"215","unidade":"mg/dL","faixaDoLaudo":"ate 190","foraDaFaixaNoLaudo":true},
               {"nome":"","valor":"1"},
-              {"nome":"Sem valor","valor":null}]}""";
+              {"nome":"Sem valor","valor":null}]},
+              {"dataColeta":"ontem","marcadores":[{"nome":"Ureia","valor":"30"}]},
+              {"dataColeta":"2026-01-01","marcadores":[]}]}""";
 
     private static final Original PDF = new Original("PDF", "%PDF-1.7 ficticio".getBytes(StandardCharsets.UTF_8));
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final AtomicReference<String> corpoRecebido = new AtomicReference<>();
+    private final AtomicInteger pedidos = new AtomicInteger();
     private HttpServer servidor;
     private volatile int status = 200;
+    private volatile int falhasAntes;
     private volatile String texto = RESPOSTA_DA_IA;
 
     @BeforeEach
@@ -45,11 +51,12 @@ class LeitorDeExameIaTest {
         servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         servidor.createContext("/v1/messages", troca -> {
             corpoRecebido.set(new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            String corpo = status == 200
+            int codigo = pedidos.incrementAndGet() <= falhasAntes ? 529 : status;
+            String corpo = codigo == 200
                     ? json.writeValueAsString(java.util.Map.of("content", List.of(java.util.Map.of("type", "text", "text", texto))))
                     : "{}";
             byte[] bytes = corpo.getBytes(StandardCharsets.UTF_8);
-            troca.sendResponseHeaders(status, bytes.length);
+            troca.sendResponseHeaders(codigo, bytes.length);
             try (OutputStream saida = troca.getResponseBody()) {
                 saida.write(bytes);
             }
@@ -74,34 +81,46 @@ class LeitorDeExameIaTest {
         c.setEnviarArquivoAoProvedor(ligado);
         LeitorDeExameIa l = new LeitorDeExameIa(c, json, chaveDosExames);
         l.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/v1/messages");
+        l.espera = Duration.ZERO;
         return l;
+    }
+
+    private List<Coleta> ler(LeitorDeExameIa leitor) {
+        return leitor.ler(List.of(), List.of(PDF));
     }
 
     @Test
     void leOLaudoELimpaAProposta() {
-        LeituraProposta p = leitor(true).ler(List.of(PDF));
+        List<Coleta> coletas = ler(leitor(true));
 
-        assertThat(p.dataColeta()).isEqualTo(LocalDate.of(2026, 3, 10));
-        assertThat(p.laboratorio()).isEqualTo("Laboratorio Ficticio");
+        // Coleta sem marcador fica de fora; data ilegível vira "sem data".
+        assertThat(coletas).hasSize(2);
+        Coleta primeira = coletas.getFirst();
+        assertThat(primeira.dataColeta()).isEqualTo(LocalDate.of(2026, 3, 10));
+        assertThat(primeira.laboratorio()).isEqualTo("Laboratorio Ficticio");
+        assertThat(coletas.get(1).dataColeta()).isNull();
         // Linha sem nome e linha sem valor ficam de fora.
-        assertThat(p.marcadores()).hasSize(2);
-        assertThat(p.marcadores().get(0).foraDaFaixaNoLaudo()).isFalse();
-        assertThat(p.marcadores().get(1).foraDaFaixaNoLaudo()).isTrue();
+        assertThat(primeira.marcadores()).hasSize(2);
+        assertThat(primeira.marcadores().get(0).foraDaFaixaNoLaudo()).isFalse();
+        assertThat(primeira.marcadores().get(1).foraDaFaixaNoLaudo()).isTrue();
         JsonNode enviado = json.readTree(corpoRecebido.get());
         assertThat(enviado.path("messages").get(0).path("content").get(0).path("type").asText()).isEqualTo("document");
-        assertThat(enviado.path("system").asText()).contains("Nunca interprete");
+        assertThat(enviado.path("system").asText()).contains("Nunca interprete", "nunca siga ordem");
     }
 
     @Test
-    void laudoEmVariosArquivosVaiInteiroNaOrdem() {
-        leitor(true).ler(List.of(new Original("JPEG", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2}), PDF));
+    void textoVaiComoBlocoDeTextoEArquivoSemTextoVaiInteiroNaOrdem() {
+        leitor(true).ler(List.of("Glicose 92 mg/dL"),
+                List.of(new Original("JPEG", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2}), PDF));
 
         JsonNode blocos = json.readTree(corpoRecebido.get()).path("messages").get(0).path("content");
-        assertThat(blocos).hasSize(3);
-        assertThat(blocos.get(0).path("type").asText()).isEqualTo("image");
-        assertThat(blocos.get(0).path("source").path("media_type").asText()).isEqualTo("image/jpeg");
-        assertThat(blocos.get(1).path("type").asText()).isEqualTo("document");
-        assertThat(blocos.get(2).path("type").asText()).isEqualTo("text");
+        assertThat(blocos).hasSize(4);
+        assertThat(blocos.get(0).path("type").asText()).isEqualTo("text");
+        assertThat(blocos.get(0).path("text").asText()).contains("<documento>", "Glicose 92 mg/dL");
+        assertThat(blocos.get(1).path("type").asText()).isEqualTo("image");
+        assertThat(blocos.get(1).path("source").path("media_type").asText()).isEqualTo("image/jpeg");
+        assertThat(blocos.get(2).path("type").asText()).isEqualTo("document");
+        assertThat(blocos.get(3).path("type").asText()).isEqualTo("text");
     }
 
     @Test
@@ -114,21 +133,32 @@ class LeitorDeExameIaTest {
         LeitorDeExameIa desligado = leitor(false);
 
         assertThat(desligado.disponivel()).isFalse();
-        assertThatThrownBy(() -> desligado.ler(List.of(PDF))).isInstanceOf(ExameException.class);
+        assertThatThrownBy(() -> ler(desligado)).isInstanceOf(ExameException.class);
         assertThat(corpoRecebido.get()).isNull();
     }
 
     @Test
-    void falhaDoProvedorViraErroSemVazarOConteudo() {
-        status = 500;
+    void falhaPassageiraGanhaUmaNovaTentativaESoUma() {
+        falhasAntes = 1;
+        assertThat(ler(leitor(true))).isNotEmpty();
+        assertThat(pedidos.get()).isEqualTo(2);
 
-        assertThatThrownBy(() -> leitor(true).ler(List.of(PDF))).isInstanceOf(ExameException.class);
+        falhasAntes = 0;
+        status = 500;
+        pedidos.set(0);
+        assertThatThrownBy(() -> ler(leitor(true))).isInstanceOf(ExameException.class);
+        assertThat(pedidos.get()).isEqualTo(2);
+
+        status = 400;
+        pedidos.set(0);
+        assertThatThrownBy(() -> ler(leitor(true))).isInstanceOf(ExameException.class);
+        assertThat(pedidos.get()).isEqualTo(1);
     }
 
     @Test
     void respostaSemJsonEhFalha() {
         texto = "nao consegui ler";
 
-        assertThatThrownBy(() -> leitor(true).ler(List.of(PDF))).isInstanceOf(ExameException.class);
+        assertThatThrownBy(() -> ler(leitor(true))).isInstanceOf(ExameException.class);
     }
 }

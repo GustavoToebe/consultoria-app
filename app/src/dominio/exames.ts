@@ -1,4 +1,4 @@
-import type { ArquivoGravado, Exame, ExameEntrada, LeituraProposta, MarcadorDoExame, PontoDoMarcador, SerieDoMarcador, SugestoesDoExame } from '../api/exames';
+import type { ArquivoGravado, ColetaLida, Exame, ExameEntrada, MarcadorDoExame, PontoDoMarcador, SerieDoMarcador, SugestoesDoExame } from '../api/exames';
 import { dataCurta, dataDaTela, dataParaTela } from './formatos';
 import { formatoPelaAssinatura } from './fotosAtualizacao';
 import { semAcento } from './telas';
@@ -64,6 +64,8 @@ export interface LinhaDoRascunho {
   unidade: string;
   faixa: string;
   foraDaFaixa: boolean;
+  /** A IA trouxe este valor e o texto do laudo não o mostra; some quando a pessoa mexe no valor. */
+  conferirNoLaudo?: boolean;
 }
 
 /** O formulário do exame: a data como a pessoa digita (DD/MM/AAAA). */
@@ -88,18 +90,37 @@ export const rascunhoDoExame = (e: Exame): RascunhoDoExame => ({
 });
 
 /**
- * A conferência da leitura por IA: a proposta substitui as linhas (a IA leu o laudo inteiro) e só preenche data e laboratório
- * que a pessoa ainda não digitou (nunca apaga o que já está escrito). Nada foi gravado até a pessoa salvar.
+ * A conferência da leitura: as linhas da coleta escolhida entram no formulário (o que a pessoa já tinha e a leitura não trouxe
+ * continua, depois delas); data e laboratório só preenchem o que ainda não foi digitado. Nada foi gravado até a pessoa salvar.
  */
-export function rascunhoDaProposta(atual: RascunhoDoExame, proposta: LeituraProposta): RascunhoDoExame {
+export function rascunhoDaProposta(atual: RascunhoDoExame, coleta: ColetaLida): RascunhoDoExame {
+  const lidos = new Set(coleta.marcadores.map((m) => chaveDoNome(m.nome)));
   return {
-    data: proposta.dataColeta ? dataParaTela(proposta.dataColeta) : atual.data,
-    laboratorio: atual.laboratorio.trim() ? atual.laboratorio : proposta.laboratorio ?? '',
-    linhas: proposta.marcadores.map((m) => ({
+    data: atual.data.trim() || !coleta.dataColeta ? atual.data : dataParaTela(coleta.dataColeta),
+    laboratorio: atual.laboratorio.trim() ? atual.laboratorio : coleta.laboratorio ?? '',
+    linhas: coleta.marcadores.map((m) => ({
       chave: novoUid(), nome: m.nome, valor: m.valor, unidade: m.unidade ?? '', faixa: m.faixaDoLaudo ?? '', foraDaFaixa: m.foraDaFaixaNoLaudo,
-    })),
+      ...(m.conferirNoLaudo ? { conferirNoLaudo: true } : null),
+    })).concat(atual.linhas.filter((l) => l.valor.trim() && !lidos.has(chaveDoNome(l.nome)))),
   };
 }
+
+/** A data do laudo quando a pessoa já tinha digitado outra: a tela mostra as duas e ela escolhe. */
+export function outraDataNoLaudo(atual: RascunhoDoExame, coleta: ColetaLida): string | null {
+  const digitada = dataDaTela(atual.data);
+  return digitada && coleta.dataColeta && coleta.dataColeta !== digitada ? dataParaTela(coleta.dataColeta) : null;
+}
+
+/** A coleta na lista de escolha: "12/03/2026 · 14 valores". */
+export const rotuloDaColeta = (c: ColetaLida): string =>
+  `${c.dataColeta ? dataParaTela(c.dataColeta) : 'Sem data'} · ${c.marcadores.length === 1 ? '1 valor' : `${c.marcadores.length} valores`}`;
+
+export const AVISOS_DA_PROPOSTA = {
+  IA_DESLIGADA: 'Só o que o sistema reconheceu foi preenchido. Confira se falta algum valor.',
+  IA_FALHOU: 'A inteligência artificial não respondeu: só o que o sistema reconheceu foi preenchido. Confira se falta algum valor.',
+} as const;
+export const NADA_LIDO_NO_LAUDO = 'Nenhum valor foi reconhecido no laudo. Digite os valores.';
+export const TEXTO_CONFIRA_NO_LAUDO = 'Confira no laudo';
 
 /** Linha sem nada digitado: some ao salvar (a que a pessoa adicionou e deixou em branco). */
 const emBranco = (l: LinhaDoRascunho): boolean => !l.nome.trim() && !l.valor.trim() && !l.unidade.trim() && !l.faixa.trim();
@@ -210,7 +231,8 @@ export function ultimoComMarcadores(exames: readonly Exame[], abertoId: string |
 /** O resultado anterior do mesmo marcador: o mais novo antes da data da coleta (sem data ainda, o mais novo), sem o exame aberto. */
 export function anteriorDoMarcador(series: readonly SerieDoMarcador[], nome: string, dataDaColeta: string | null, abertoId: string | null): PontoDoMarcador | null {
   if (!nome.trim()) return null;
-  const pontos = series.find((s) => chaveDoNome(s.nome) === chaveDoNome(nome))?.pontos ?? [];
+  // O mesmo nome com outra unidade vem em outra série.
+  const pontos = series.filter((s) => chaveDoNome(s.nome) === chaveDoNome(nome)).flatMap((s) => s.pontos);
   return pontos.filter((p) => p.exameId !== abertoId && (!dataDaColeta || p.dataColeta < dataDaColeta))
     .reduce<PontoDoMarcador | null>((a, p) => (!a || p.dataColeta >= a.dataColeta ? p : a), null);
 }
@@ -322,9 +344,9 @@ export const COMO_FUNCIONA_DOS_EXAMES = [
  * a ciência do envio, que a API também registra na auditoria sem valor).
  */
 export const AVISOS_DA_LEITURA_POR_IA = [
-  'O arquivo do laudo é enviado ao provedor de inteligência artificial da plataforma para ler os valores.',
+  'O sistema lê o laudo primeiro. O que faltar vai ao provedor de inteligência artificial da plataforma: do PDF com texto, só o texto, sem as linhas de identificação; foto e PDF escaneado vão inteiros.',
   'A leitura é só uma proposta: nada é salvo até você conferir cada linha com o laudo.',
-  'Valores que o provedor não conseguir ler ficam em branco: o app nunca inventa um número.',
+  'O app não inventa número: valor que o texto do laudo não mostra vem marcado para conferir.',
 ] as const;
 
 /**

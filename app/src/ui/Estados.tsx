@@ -1,12 +1,13 @@
 import { CircleAlert, CircleCheck, Inbox, Info, Lock, PowerOff, TriangleAlert, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import type { ComponentProps, ReactNode } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
 import { ehFinanceiroDesligado, TEXTO_RECURSO_DESATIVADO } from '../dominio/financeiroDesligado';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, RAIO, tingido } from '../tema/tokens';
 import { Botao } from './Botao';
+import { type ItemComIcone, LARGURA_DO_ITEM, ListaComIcones } from './ListaComIcones';
 import { Texto } from './Texto';
 
 export function Carregando({ texto }: { texto?: string }) {
@@ -19,21 +20,30 @@ export function Carregando({ texto }: { texto?: string }) {
   );
 }
 
-export function Vazio({ titulo, texto, Icone = Inbox, acao, nivel }: {
+/**
+ * Estado vazio, a peça única (22/12, `docs/design-e-front.md` 4.20): um bloco centralizado de até 640 px, na altura do
+ * conteúdo, com ícone, título, frase, lista com ícones (sempre em 1 coluna) e botão, um embaixo do outro no mesmo eixo.
+ */
+export function Vazio({ titulo, texto, Icone = Inbox, itens, rotuloDosItens, acao, nivel }: {
   titulo?: string;
-  texto: string;
+  texto?: string;
   Icone?: LucideIcon;
-  acao?: { rotulo: string; aoTocar: () => void };
+  /** Até umas quatro ideias curtas; o ícone âmbar (`tom: 'aviso'`) é o que falta antes de agir. */
+  itens?: readonly ItemComIcone[];
+  rotuloDosItens?: string;
+  /** Neutro por padrão; `tipo: 'acao'` no que cria algo. `motivo` só aparece com `desabilitado`. */
+  acao?: Pick<ComponentProps<typeof Botao>, 'rotulo' | 'aoTocar' | 'tipo' | 'Icone' | 'desabilitado' | 'motivo'>;
   /** Nível do título quando o estado é a tela inteira (`1` = o h1 da tela). */
   nivel?: 1 | 2 | 3;
 }) {
   const { cores } = useTema();
   return (
-    <View style={estilos.centro}>
+    <View testID="estado-vazio" style={[estilos.centro, estilos.bloco]}>
       <Icone size={32} color={cores.textoSuave} aria-hidden />
       {titulo ? <Texto variante="subtitulo" nivel={nivel} style={estilos.textoCentro}>{titulo}</Texto> : null}
-      <Texto variante="suave" style={estilos.textoCentro}>{texto}</Texto>
-      {acao ? <Botao rotulo={acao.rotulo} tipo="secundario" aoTocar={acao.aoTocar} style={estilos.acaoNoCentro} /> : null}
+      {texto ? <Texto variante="suave" style={estilos.textoCentro}>{texto}</Texto> : null}
+      {itens?.length ? <View style={estilos.itensDoVazio}><ListaComIcones titulo={rotuloDosItens} itens={itens} compacta /></View> : null}
+      {acao ? <Botao tipo="secundario" {...acao} style={estilos.acaoNoCentro} /> : null}
     </View>
   );
 }
@@ -172,9 +182,16 @@ export function MensagemErro({ texto, tentarDeNovo, erro, acao }: {
   );
 }
 
+/** Largura máxima do bloco do estado vazio (com o respiro de dentro). */
+const LARGURA_DO_VAZIO = 640;
+
 const estilos = StyleSheet.create({
   centro: { alignItems: 'center', justifyContent: 'center', gap: espaco(1.5), padding: espaco(4) },
+  // Respiro em pé menor que o dos lados: o cartão em volta já tem o dele, e o bloco alto deixava os lados vazios em tela baixa.
+  bloco: { width: '100%', maxWidth: LARGURA_DO_VAZIO, alignSelf: 'center', paddingHorizontal: espaco(3), paddingVertical: espaco(2) },
   textoCentro: { textAlign: 'center' },
+  // Na web a lista tem a largura do texto e fica no eixo do bloco; no celular nativo o `flex` do item pede largura definida.
+  itensDoVazio: { alignSelf: 'center', maxWidth: LARGURA_DO_ITEM, marginTop: espaco(0.5), ...(Platform.OS === 'web' ? null : { width: '100%' }) },
   // O Botao se alinha à esquerda por padrão; no estado centrado ele acompanha o título e o texto.
   acaoNoCentro: { alignSelf: 'center', marginTop: espaco(1) },
   erro: { flexDirection: 'row', alignItems: 'flex-start', borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(1.25) },

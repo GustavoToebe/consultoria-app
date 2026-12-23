@@ -232,6 +232,38 @@ class VitrinePaginaPublicaIntegrationTest extends AbstractIntegrationTest {
         foto(codigo, UUID.randomUUID(), 404);
     }
 
+    @Test
+    void consultoriaSuspensaSomeDaPaginaEDaFotoEReativadaVoltaComOMesmoLink() throws Exception {
+        UUID item = item(admin, corpo("Planilha Fictícia", "DIGITAL", true, true));
+        foto(admin, item);
+        String codigo = ligar(admin).get("codigo").asString();
+        JsonNode inexistente = publica("A".repeat(24), 404);
+        jdbc.update("""
+                insert into direitos_locais (consultoria_id, contratacao_id, versao, situacao, acesso_liberado, plano_codigo,
+                    plano_nome, confirmado_em) values (?, ?, 1, 'ATIVA', true, 'TESTE', 'Plano Fictício', now())""",
+                consultoria, UUID.randomUUID());
+        record Caso(String situacao, boolean acesso, LocalDate vigenteAte, boolean noAr) { }
+        for (Caso c : List.of(
+                new Caso("ATIVA", true, null, true), new Caso("INADIMPLENTE", true, null, true), new Caso("TRIAL", true, hoje, true),
+                new Caso("BLOQUEADA", false, null, false), new Caso("CANCELADA", true, null, false), new Caso("ATIVA", false, null, false),
+                // Teste encerrado: a Central ainda não respondeu, mas o login já está barrado (AcessoPorDireitos).
+                new Caso("TRIAL", true, hoje.minusDays(1), false),
+                new Caso("ATIVA", true, null, true))) {
+            jdbc.update("update direitos_locais set situacao = ?, acesso_liberado = ?, vigente_ate = ? where consultoria_id = ?",
+                    c.situacao(), c.acesso(), c.vigenteAte(), consultoria);
+            JsonNode pagina = publica(codigo, c.noAr() ? 200 : 404);
+            foto(codigo, item, c.noAr() ? 200 : 404);
+            if (!c.noAr()) {
+                // O mesmo corpo do código inexistente: nada diz que a consultoria existe nem por que saiu do ar.
+                assertThat(pagina.get("codigo").asString()).isEqualTo(inexistente.get("codigo").asString());
+                assertThat(pagina.get("message").asString()).isEqualTo(inexistente.get("message").asString());
+            }
+        }
+        // Confirmação da Central vencida (tolerância de 72 h) não tira a página do ar.
+        jdbc.update("update direitos_locais set confirmado_em = now() - interval '30 days' where consultoria_id = ?", consultoria);
+        publica(codigo, 200);
+    }
+
     // ---- equipe: configuração, versão e novo link ----
 
     @Test

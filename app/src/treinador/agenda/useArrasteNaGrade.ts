@@ -80,7 +80,8 @@ export function useArrasteNaGrade(opcoes: Opcoes) {
         if (!item) return faixaMarcada(coluna.dataset.coluna ?? '', m0, m);
         const f = faixaDoItem(item);
         if (naBorda) return faixaEsticada(f, m + f.fim - m0, item.origem);
-        return faixaMovida(f, dataEm(x), prender(m - m0, atuais.current.de - f.inicio, atuais.current.ate - f.fim));
+        // O item que passa das horas à vista (o resto está recolhido) muda de dia sem mudar de hora.
+        return faixaMovida(f, dataEm(x), prender(m - m0, Math.min(0, atuais.current.de - f.inicio), Math.max(0, atuais.current.ate - f.fim)));
       };
 
       let ponto = { x: e.clientX, y: e.clientY };

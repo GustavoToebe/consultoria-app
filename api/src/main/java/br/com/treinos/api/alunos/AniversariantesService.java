@@ -11,6 +11,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 /**
  * Aniversariantes dos próximos dias para o Início do treinador (plano {@code docs/planos/aniversarios.md}). Mostra nome,
@@ -48,6 +49,29 @@ public class AniversariantesService {
         return proximos(alunos.nascimentosSemAnoDoEscopo(responsavelId), dias, LocalDate.now(Fuso.BRASILIA));
     }
 
+    /** Um aniversário num dia do período (sem ano nem idade). Dado pessoal: nunca em log. */
+    public record NoDia(UUID alunoId, String nome, LocalDate data) {
+        @Override
+        public String toString() {
+            return "NoDia[...]";
+        }
+    }
+
+    /** Os aniversários que caem em [{@code de}, {@code ate}] (agenda), dos mesmos alunos de {@link #proximos}. */
+    @Transactional(readOnly = true)
+    public List<NoDia> noPeriodo(LocalDate de, LocalDate ate, UUID responsavelId) {
+        return noPeriodo(alunos.nascimentosSemAnoDoEscopo(responsavelId), de, ate);
+    }
+
+    /** Regra pura: 29/02 cai em 28/02 fora do bissexto, como em {@link #diasAte}. */
+    static List<NoDia> noPeriodo(List<NascimentoSemAno> nascimentos, LocalDate de, LocalDate ate) {
+        return IntStream.rangeClosed(de.getYear(), ate.getYear()).boxed()
+                .flatMap(ano -> nascimentos.stream()
+                        .map(n -> new NoDia(n.alunoId(), n.nome(), MonthDay.of(n.mes(), n.dia()).atYear(ano))))
+                .filter(a -> !a.data().isBefore(de) && !a.data().isAfter(ate))
+                .toList();
+    }
+
     /** Regra pura (sem banco nem relógio), com virada de ano; mais próximo primeiro, empate por nome. */
     static List<Aniversariante> proximos(List<NascimentoSemAno> nascimentos, int dias, LocalDate hoje) {
         return nascimentos.stream()
@@ -57,7 +81,7 @@ public class AniversariantesService {
                 .toList();
     }
 
-    static int diasAte(MonthDay aniversario, LocalDate hoje) {
+    public static int diasAte(MonthDay aniversario, LocalDate hoje) {
         LocalDate proximo = aniversario.atYear(hoje.getYear());
         if (proximo.isBefore(hoje)) {
             proximo = aniversario.atYear(hoje.getYear() + 1);

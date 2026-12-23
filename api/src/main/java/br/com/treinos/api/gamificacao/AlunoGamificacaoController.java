@@ -1,0 +1,92 @@
+package br.com.treinos.api.gamificacao;
+
+import br.com.treinos.api.execucao.AlunoAppService;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Avisos;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.EmblemaDto;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Novidades;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.PaginaDoExtrato;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Participacao;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Ranking;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Resumo;
+import br.com.treinos.api.security.UsuarioAutenticado;
+import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/** As rotas do próprio aluno (sempre o da sessão); a equipe usa o {@link GamificacaoController}. */
+@RestController
+public class AlunoGamificacaoController {
+
+    private final GamificacaoService gamificacao;
+
+    public AlunoGamificacaoController(GamificacaoService gamificacao) {
+        this.gamificacao = gamificacao;
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/aluno/gamificacao")
+    public ResponseEntity<Resumo> resumo(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return semCache(gamificacao.resumo(AlunoAppService.alunoDaSessao(eu)));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/aluno/gamificacao/emblemas")
+    public ResponseEntity<List<EmblemaDto>> emblemas(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return semCache(gamificacao.emblemas(AlunoAppService.alunoDaSessao(eu)));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/aluno/gamificacao/extrato")
+    public ResponseEntity<PaginaDoExtrato> extrato(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                   @RequestParam(defaultValue = "0") int pagina) {
+        return semCache(gamificacao.extrato(AlunoAppService.alunoDaSessao(eu), pagina));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/aluno/gamificacao/novidades")
+    public ResponseEntity<Novidades> novidades(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return semCache(gamificacao.novidades(AlunoAppService.alunoDaSessao(eu)));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/aluno/gamificacao/novidades/vistas")
+    public ResponseEntity<Void> vistas(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        gamificacao.marcarVistas(AlunoAppService.alunoDaSessao(eu));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/aluno/gamificacao/ranking")
+    public ResponseEntity<Ranking> ranking(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                           @RequestParam(required = false) String mes) {
+        return semCache(gamificacao.ranking(AlunoAppService.alunoDaSessao(eu), mes));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PutMapping("/aluno/gamificacao/ranking/participacao")
+    public ResponseEntity<Void> participar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid Participacao corpo) {
+        gamificacao.participar(AlunoAppService.alunoDaSessao(eu), corpo.participa());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PutMapping("/aluno/gamificacao/avisos")
+    public ResponseEntity<Void> avisos(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid Avisos corpo) {
+        gamificacao.avisar(AlunoAppService.alunoDaSessao(eu), corpo.avisar());
+        return ResponseEntity.noContent().build();
+    }
+
+    private static <T> ResponseEntity<T> semCache(T corpo) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(corpo);
+    }
+}

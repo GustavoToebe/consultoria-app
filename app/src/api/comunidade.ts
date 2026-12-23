@@ -1,19 +1,17 @@
 import { COMENTARIOS_POR_PAGINA, VOTANTES_POR_PAGINA } from '../dominio/comunidade';
 import type { CorpoDoPerfil } from '../dominio/perfilDaComunidade';
 import { COLEGAS_POR_PAGINA } from '../dominio/perfilDoColega';
+import { type LarguraDaFoto, PUBLICACOES_POR_PAGINA } from '../dominio/publicacoesDoMural';
 import { requisicao } from './cliente';
 import type {
   AlvoDosComentarios, AulaDaComunidade, CodigoDeReacao, ComentarioDoMural, ConfiguracaoDaComunidade, ConfiguracaoDoAluno,
-  ConquistaDoAluno, CriarPostRequest, EnqueteDoMural, FiltrosDoMural, MotivoDeDenuncia, NovaAula, PaginaDeColegas,
-  PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade, PodResumo, PosicaoNoRanking, PostDoMural, PreferenciasDoPerfil,
+  CriarPostRequest, Desafio, DesafioPedido, EnqueteDoMural, FiltrosDoMural, FiltrosDoMuralEmPaginas, MotivoDeDenuncia, NovaAula, PaginaDeColegas,
+  PaginaDeComentarios, PaginaDoMural, PerfilDaComunidade, PlaylistDaComunidade, PodResumo, PostDoMural, PreferenciasDoPerfil,
   VotosDaEnquete,
 } from './comunidadeTipos';
 
 // Rotas reais da API (`AlunoComunidadeController` e `ComunidadeController`). Erro é erro: a tela mostra o aviso com
 // "Tentar de novo"; nenhum dado de exemplo entra no lugar de uma resposta.
-
-// shortcut: só a página mais recente do mural (50, o teto da API), sem "ver mais"; trocar por paginação quando o mural passar disso.
-const PAGINA_DO_MURAL = '?pagina=0&tamanho=50';
 
 // Comentários: post do mural (`/mural/{id}`) ou aula (`/aulas/{id}`); a lista vem por página (`{itens, total}`, página 0 primeiro).
 const DO_ALVO = { post: 'mural', aula: 'aulas' } as const;
@@ -31,6 +29,21 @@ const filtrosDoMural = (f: FiltrosDoMural | undefined, comDenunciados: boolean):
   ].join('');
 };
 
+const lerMural = (rota: string, comDenunciados: boolean) =>
+  ({ tipos = [], ordem, ate, desde, pagina: n = 0, tamanho = PUBLICACOES_POR_PAGINA, ...filtros }: FiltrosDoMuralEmPaginas = {}) =>
+    requisicao<PaginaDoMural>([
+      `${rota}?pagina=${n}&tamanho=${tamanho}`,
+      ...tipos.map((t) => `&tipo=${t}`),
+      filtrosDoMural(filtros, comDenunciados),
+      ordem ? `&ordem=${ordem}` : '',
+      ate ? `&ate=${encodeURIComponent(ate)}` : '',
+      desde ? `&desde=${encodeURIComponent(desde)}` : '',
+    ].join(''));
+
+/** Bytes de uma foto do mural, com o token. Com `largura`, a versão reduzida (a da lista); sem ela, a original. */
+const baixarFotoDoMural = (rota: string) => (id: string, largura?: LarguraDaFoto) =>
+  requisicao<Blob>(`${rota}/${encodeURIComponent(id)}${largura ? `?largura=${largura}` : ''}`, { binario: true, limiteMs: 30000 });
+
 const paginaDeVotos = (opcaoId: string | null, n: number) =>
   `?pagina=${n}&tamanho=${VOTANTES_POR_PAGINA}${opcaoId ? `&opcaoId=${encodeURIComponent(opcaoId)}` : ''}`;
 
@@ -46,8 +59,8 @@ export const listarAulasDoAluno = (busca?: string) => requisicao<AulaDaComunidad
 /** Só as coleções com vídeo publicado; `totalAulas` conta só os publicados. Ordene por `playlistsEmOrdem`. */
 export const listarPlaylistsDoAluno = () => requisicao<PlaylistDaComunidade[]>('/aluno/comunidade/playlists');
 
-export const listarMuralDoAluno = (filtros?: FiltrosDoMural) =>
-  requisicao<PaginaDoMural>(`/aluno/comunidade/mural${PAGINA_DO_MURAL}${filtrosDoMural(filtros, false)}`);
+/** Um `tipo` por chamada (a rota não aceita repetido): a aba com três tipos lê três listas (`dominio/publicacoesDoMural.juntarFontes`). */
+export const listarMuralDoAluno = lerMural('/aluno/comunidade/mural', false);
 
 /**
  * Aluno: só `CONVERSA`, `DUVIDA` e `RESULTADO` (0 a 4 `fotoIds` enviados antes). 403 `PUBLICACAO_DESLIGADA`, 403 `FOTO_NAO_PERMITIDA`,
@@ -70,9 +83,8 @@ export const enviarFotoDoMural = (arquivo: FormData) =>
 export const apagarFotoPendenteDoMural = (id: string) =>
   requisicao<void>(`/aluno/comunidade/mural/fotos/${encodeURIComponent(id)}`, { metodo: 'DELETE' });
 
-/** Bytes da foto de um post visível ou da própria pendente, com o token. */
-export const baixarFotoDoMuralDoAluno = (id: string) =>
-  requisicao<Blob>(`/aluno/comunidade/mural/fotos/${encodeURIComponent(id)}`, { binario: true, limiteMs: 30000 });
+/** A foto de um post visível ou a própria pendente. */
+export const baixarFotoDoMuralDoAluno = baixarFotoDoMural('/aluno/comunidade/mural/fotos');
 
 /** 204, idempotente; o aluno nunca vê quem denunciou nem quantas há. 422 `DENUNCIA_INVALIDA` (motivo ou o próprio post). */
 export const denunciarPost = (postId: string, motivo: MotivoDeDenuncia) =>
@@ -104,10 +116,6 @@ export const listarComentariosDoAluno = (alvo: AlvoDosComentarios, n: number) =>
 /** A API faz o trim e confere 1 a 280 caracteres (UTF-16); passa pelo limite de 120 por hora (429 `LOGIN_LIMITADO`). */
 export const comentarComoAluno = (alvo: AlvoDosComentarios, texto: string) =>
   requisicao<ComentarioDoMural>(`/aluno/comunidade/${comentariosDoAlvo(alvo)}`, { metodo: 'POST', corpo: { texto } });
-
-export const listarMinhasConquistas = () => requisicao<ConquistaDoAluno[]>('/aluno/comunidade/conquistas');
-
-export const obterMeuRanking = () => requisicao<PosicaoNoRanking>('/aluno/comunidade/ranking');
 
 /** 404 de mensagem fixa para qualquer autor fora do alcance (equipe, outra consultoria, anonimizado); 429 no balde de 300/h. */
 export const obterPerfilDaComunidade = (autorId: string) =>
@@ -180,8 +188,7 @@ export const reordenarAulasDaPlaylist = (playlistId: string, ids: string[]) =>
 export const moverAulasParaPlaylist = (aulaIds: string[], playlistId: string | null) =>
   requisicao<void>('/comunidade/aulas/playlist', { metodo: 'PUT', corpo: { aulaIds, playlistId } });
 
-export const listarMuralDaEquipe = (filtros?: FiltrosDoMural) =>
-  requisicao<PaginaDoMural>(`/comunidade/mural${PAGINA_DO_MURAL}${filtrosDoMural(filtros, true)}`);
+export const listarMuralDaEquipe = lerMural('/comunidade/mural', true);
 
 /** Equipe (`COMUNIDADE_MODERAR`): todos os tipos, com 0 a 4 `fotoIds`; `VIDEO` exige `videoUrl` https; `AVISO` nasce fixado. 422 `POST_INVALIDO`. */
 export const publicarNoMuralDaEquipe = (post: CriarPostRequest) =>
@@ -207,9 +214,8 @@ export const removerPostDoMural = (postId: string) =>
 export const comentarComoEquipe = (postId: string, texto: string) =>
   requisicao<ComentarioDoMural>(`/comunidade/mural/${encodeURIComponent(postId)}/comentarios`, { metodo: 'POST', corpo: { texto } });
 
-/** Bytes da foto de um post (`TREINO_LER`), com o token. */
-export const baixarFotoDoMuralDaEquipe = (id: string) =>
-  requisicao<Blob>(`/comunidade/mural/fotos/${encodeURIComponent(id)}`, { binario: true, limiteMs: 30000 });
+/** A foto de um post (`TREINO_LER`). */
+export const baixarFotoDoMuralDaEquipe = baixarFotoDoMural('/comunidade/mural/fotos');
 
 /** Apaga todas as denúncias do post (204, idempotente); o post continua (`COMUNIDADE_MODERAR`). */
 export const dispensarDenuncias = (postId: string) =>
@@ -281,3 +287,21 @@ export const criarCapaDoYoutube = (videoUrl: string) =>
 
 export const baixarCapaDaEquipe =(id: string) =>
   requisicao<Blob>(`/comunidade/capas/${encodeURIComponent(id)}`, { binario: true, limiteMs: 30000 });
+
+// ---- Desafios (`DesafiosController`). 422 `DESAFIO_INVALIDO` por campo; 409 `DESAFIO_PUBLICADO`, `DESAFIO_ENCERRADO`, `DESAFIO_SITUACAO`. ----
+
+const desafio = (id: string) => `/comunidade/desafios/${encodeURIComponent(id)}`;
+const participacao = (id: string) => `/aluno/comunidade/desafios/${encodeURIComponent(id)}/participacao`;
+
+export const listarDesafiosDaEquipe = () => requisicao<Desafio[]>('/comunidade/desafios');
+export const criarDesafio = (corpo: DesafioPedido) => requisicao<Desafio>('/comunidade/desafios', { metodo: 'POST', corpo });
+export const alterarDesafio = (id: string, corpo: DesafioPedido) => requisicao<Desafio>(desafio(id), { metodo: 'PUT', corpo });
+export const excluirDesafio = (id: string) => requisicao<void>(desafio(id), { metodo: 'DELETE' });
+export const publicarDesafio = (id: string) => requisicao<Desafio>(`${desafio(id)}/publicar`, { metodo: 'POST' });
+export const cancelarDesafio = (id: string) => requisicao<Desafio>(`${desafio(id)}/cancelar`, { metodo: 'POST' });
+export const registrarPremioEntregue = (id: string) => requisicao<Desafio>(`${desafio(id)}/premio-entregue`, { metodo: 'POST' });
+export const revisarDesafio = (id: string, texto: string) => requisicao<Desafio>(`${desafio(id)}/revisao`, { metodo: 'PUT', corpo: { texto } });
+
+export const listarDesafiosDoAluno = () => requisicao<Desafio[]>('/aluno/comunidade/desafios');
+export const participarDoDesafio = (id: string) => requisicao<void>(participacao(id), { metodo: 'PUT' });
+export const sairDoDesafio = (id: string) => requisicao<void>(participacao(id), { metodo: 'DELETE' });

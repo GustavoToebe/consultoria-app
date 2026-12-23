@@ -1,19 +1,25 @@
 import { FileText, FileUp, Images } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { DICA_DO_LOTE, FORMATOS_DA_IMPORTACAO, FORMATOS_DA_IMPORTACAO_COM_IMAGEM, LIMITES_DA_IMPORTACAO } from '../../dominio/importacaoAssistida';
 import { MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
+import { useTema } from '../../tema/TemaProvider';
+import { espaco, RAIO } from '../../tema/tokens';
 import { AreaDeEnvio, type ErroDoEnvio } from '../../ui/AreaDeEnvio';
 import { Botao } from '../../ui/Botao';
+import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
+import { useSoltarArquivos } from '../../ui/useSoltarArquivos';
+
+interface Escolhido { nome: string; tamanho: string | null; situacao: string; aoRemover: () => void }
 
 /**
  * A `ui/AreaDeEnvio` das leituras (importação assistida e "Trazer pronto" dos editores): os formatos e limites delas, "Colar
  * texto", a galeria do celular e o teste grátis. `umSo` (22/12, "Trazer pronto"): um arquivo por vez, sem "Colar texto" (lá é a
- * outra aba).
+ * outra aba); com o `escolhido`, o nome, o tamanho, "Trocar" e "Remover" no lugar da área. Não lê arquivo nem fala com a API.
  */
-export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = false, enviando, ocupado, espera, comImagem = false, aviso, bloqueada = false, umSo, erros, aoGaleria }: {
+export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = false, enviando, ocupado, espera, comImagem = false, aviso, bloqueada = false, umSo, escolhido, erros, aoGaleria }: {
   aoEscolher: () => void;
   /** Só no celular e com a leitura por imagem: abre a galeria, com várias de uma vez. */
   aoGaleria?: () => void;
@@ -36,8 +42,11 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = 
   bloqueada?: boolean;
   /** Um arquivo por vez: os formatos e o limite dele. */
   umSo?: { formatos: string; limite: string };
+  /** Com `umSo`: o arquivo da vez; `situacao` diz se está sendo lido ou se já foi. */
+  escolhido?: Escolhido;
   erros?: readonly ErroDoEnvio[];
 }) {
+  if (escolhido) return <ArquivoDaVez {...escolhido} aoEscolher={aoEscolher} aoSoltar={aoSoltar} enviando={enviando} travada={ocupado || bloqueada} />;
   const motivo = bloqueada ? MENSAGEM_FORA_DO_TESTE : espera ?? 'Aguarde a ação em andamento terminar.';
   return (
     <AreaDeEnvio testID="area-de-soltar" Icone={FileUp} varios={!umSo} oQue={umSo ? 'o arquivo' : 'os arquivos'} botao={umSo ? 'Escolher arquivo' : 'Escolher arquivos'}
@@ -54,4 +63,37 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = 
   );
 }
 
-const estilos = StyleSheet.create({ centro: { textAlign: 'center' } });
+/** O arquivo escolhido, no lugar e na altura da área; soltar outro por cima troca. Componente à parte: o soltar liga no que acabou de montar. */
+function ArquivoDaVez({ nome, tamanho, situacao, aoRemover, aoEscolher, aoSoltar, enviando, travada }: Escolhido & {
+  aoEscolher: () => void; aoSoltar: (arquivos: File[]) => void; enviando: boolean; travada: boolean;
+}) {
+  const { cores } = useTema();
+  const area = useRef<View>(null);
+  const destacada = useSoltarArquivos(area, aoSoltar, travada);
+  return (
+    <View ref={area} collapsable={false} testID="area-de-soltar"
+      style={[estilos.escolhido, { borderColor: destacada ? cores.acao : cores.bordaCampo, backgroundColor: destacada ? cores.acaoSuave : cores.superficie2 }]}>
+      <FileText size={28} color={cores.textoSuave} strokeWidth={1.75} aria-hidden />
+      <View style={estilos.dados}>
+        <Texto variante="bloco" numberOfLines={2} style={estilos.centro}>{nome}</Texto>
+        {tamanho ? <Texto variante="pequeno" numerico style={estilos.centro}>{tamanho}</Texto> : null}
+      </View>
+      <Texto variante="suave" style={estilos.centro} aria-live="polite" accessibilityLiveRegion="polite">{situacao}</Texto>
+      <LinhaDeAcoes style={estilos.botoes}>
+        <Botao rotulo="Trocar" rotuloAcessivel="Trocar o arquivo" tipo="secundario" carregando={enviando} aoTocar={aoEscolher} />
+        <Botao rotulo="Remover" rotuloAcessivel="Remover o arquivo" tipo="fantasma" aoTocar={aoRemover} />
+      </LinhaDeAcoes>
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  escolhido: {
+    minHeight: 200, borderWidth: 2, borderStyle: 'dashed', borderRadius: RAIO,
+    alignItems: 'center', justifyContent: 'center', gap: espaco(1), padding: espaco(1.5),
+  },
+  dados: { gap: espaco(0.25), maxWidth: '100%' },
+  centro: { textAlign: 'center' },
+  // Empilhados no celular, os dois botões ficam no eixo da área, como o texto.
+  botoes: { justifyContent: 'center' },
+});

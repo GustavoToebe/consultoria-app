@@ -59,4 +59,15 @@ public interface SessaoConcluidaRepository extends JpaRepository<SessaoConcluida
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from SessaoConcluida s where s.id = :id")
     Optional<SessaoConcluida> travar(UUID id);
+
+    /** {@link #travar} de várias, na ordem do id (dois lotes ao mesmo tempo não se cruzam). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from SessaoConcluida s where s.id in :ids order by s.id")
+    List<SessaoConcluida> travarTodas(Collection<UUID> ids);
+
+    /** Automações: o que foi concluído (aceito) destes alunos, do dia {@code desde} em diante e gravado depois de {@code depois}. */
+    @org.springframework.data.jpa.repository.Query("select s from SessaoConcluida s where s.alunoId in :alunoIds and s.concluida = true "
+            + "and s.situacao = 'ACEITO' and s.data >= :desde and s.atualizadoEm >= :depois order by s.atualizadoEm, s.id")
+    java.util.List<SessaoConcluida> concluidasDesde(java.util.Collection<java.util.UUID> alunoIds, java.time.LocalDate desde,
+                                                    java.time.Instant depois);
 }

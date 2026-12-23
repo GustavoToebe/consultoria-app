@@ -1,6 +1,6 @@
 import type { AguaRegistrada, MarcacaoDeAgua } from '../api/tipos';
 import { horaEmBrasilia, instanteDeBrasilia } from './agendaPresencial';
-import { dataCurta, somarDias } from './formatos';
+import { somarDias } from './formatos';
 
 /**
  * Água do dia (docs/planos/agua-do-aluno.md): o aluno marca copos de 250 ml e vê quanto tomou contra a "Água por dia"
@@ -139,13 +139,6 @@ export function litrosParaTela(ml: number): string {
   return `${litros.toFixed(casas).replace('.', ',')} L`;
 }
 
-/** "1,5 L de 3,0 L"; sem meta, só o que tomou; sem registro, "—". */
-export function textoDaAguaDoDia(ml: number | null, metaLitros: number | null | undefined): string {
-  if (ml === null) return '—';
-  const tomou = litrosParaTela(ml);
-  return metaLitros == null ? tomou : `${tomou} de ${litrosParaTela(Math.round(metaLitros * 1000))}`;
-}
-
 /** Mililitros da meta da dieta (a barra compara com ela); sem meta, `null` e a água nem aparece. */
 export function metaEmMl(metaLitros: number | null | undefined): number | null {
   return metaLitros == null || Number.isNaN(metaLitros) || metaLitros <= 0 ? null : Math.round(metaLitros * 1000);
@@ -197,33 +190,4 @@ export function resumoDaAgua(dias: readonly DiaDeAgua[], metaLitros: number | nu
   const meta = metaEmMl(metaLitros);
   if (meta !== null) partes.push(`meta ${litrosParaTela(meta)}`);
   return partes.join(' · ');
-}
-
-/** Uma coluna do gráfico: `fracao` da altura (0 a 1; nula sem registro), o rótulo curto e o texto do dia. */
-export interface ColunaDaAgua {
-  data: string;
-  /** "19/11" ou "Hoje". */
-  rotulo: string;
-  fracao: number | null;
-  /** "18/11: 0,0 L de 5,0 L", "18/11: sem registro" (dica e leitor de tela). */
-  texto: string;
-}
-
-/**
- * Mini gráfico dos 7 dias, na ordem dos dias: a altura é proporcional aos litros, na escala do maior entre a meta e o
- * maior registro; a meta é uma linha na `metaFracao` (nula sem meta). Zero tem fração 0 (a tela dá a altura mínima).
- */
-export function graficoDaAgua(dias: readonly DiaDeAgua[], hoje: string, metaLitros: number | null): { colunas: ColunaDaAgua[]; metaFracao: number | null } {
-  const meta = metaEmMl(metaLitros);
-  const escala = Math.max(meta ?? 0, ...dias.map((d) => d.aguaMl ?? 0));
-  const fracao = (ml: number) => (escala > 0 ? ml / escala : 0);
-  return {
-    metaFracao: meta === null ? null : fracao(meta),
-    colunas: dias.map((d) => ({
-      data: d.data,
-      rotulo: d.data === hoje ? 'Hoje' : dataCurta(d.data),
-      fracao: d.aguaMl === null ? null : fracao(d.aguaMl),
-      texto: `${dataCurta(d.data)}: ${d.aguaMl === null ? 'sem registro' : textoDaAguaDoDia(d.aguaMl, meta === null ? null : metaLitros)}`,
-    })),
-  };
 }

@@ -57,7 +57,7 @@ export function useMudancaDeHorario({ itens, hoje, carregados, aoAlterado }: Opc
   const gravarCompromisso = (c: Compromisso, faixa: FaixaDaGrade, o: { escopo: EscopoDaSerie; avisarAluno: boolean; aceitarConflito: boolean }) => {
     const { pedido } = pedidoDoFormulario({
       ...formularioDoCompromisso(c), data: dataParaTela(faixa.data), hora: horaDosMinutos(faixa.inicio), duracao: String(faixa.fim - faixa.inicio),
-    }, comObservacao, c.versao);
+    }, comObservacao, c.versao, c.linkChamada ?? '');
     if (!pedido) return Promise.reject<Compromisso>(new Error(SO_PELO_EDITOR));
     return alterarCompromisso(c.id, { ...pedido, avisarAluno: o.avisarAluno, aceitarConflito: o.aceitarConflito }, o.escopo);
   };
@@ -94,7 +94,7 @@ export function useMudancaDeHorario({ itens, hoje, carregados, aoAlterado }: Opc
   /** Chamado pela grade ao soltar. */
   const mudar = (item: ItemDoCalendario, faixa: FaixaDaGrade) => {
     const f = item.fonte;
-    if (f.origem === 'ATUALIZACAO') return;
+    if (f.origem !== 'COMPROMISSO' && f.origem !== 'EVENTO') return;
     const mudouData = faixa.data !== item.data;
     setSolto({ item, faixa });
     const escopos = f.origem === 'COMPROMISSO' ? escoposPermitidos(f.compromisso, { mudouData }) : mudouData ? [] : escoposDaEdicao(f.ocorrencia.recorrente);

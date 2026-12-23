@@ -172,7 +172,7 @@ for (const largura of [390, 1280]) {
     await expect(treino.area.getByRole('alert').getByText(/O arquivo passa de 900 KB/)).toBeVisible();
     await page.screenshot({ path: info.outputPath(`treino-erro-${largura}.png`) });
     // Nada subiu.
-    expect(pedidos.filter((p) => p.metodo === 'POST' && /importacoes|fotos/.test(p.caminho))).toEqual([]);
+    expect(pedidos.filter((p) => p.metodo === 'POST' && /importacoes|leituras|fotos/.test(p.caminho))).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 }

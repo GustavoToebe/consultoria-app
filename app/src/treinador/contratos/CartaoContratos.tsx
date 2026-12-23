@@ -1,4 +1,4 @@
-import { Check, Clock, Ellipsis, FilePlus, FileSignature, Link2, Smartphone } from 'lucide-react-native';
+import { Check, Ellipsis, FilePlus, FileSignature } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
@@ -14,7 +14,6 @@ import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
-import { ListaComIcones } from '../../ui/ListaComIcones';
 import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
@@ -29,6 +28,7 @@ import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ConteudoDoContrato, FolhaDoContrato, useComprovanteDaEquipe } from './FolhaDoContrato';
 import { FolhaGerarContrato } from './FolhaGerarContrato';
 import { FolhaLinkDoResponsavel, PainelCancelarContrato, PainelProrrogarContrato } from './PaineisDoContrato';
+import { RegraDeQuemAssina, SemContratos } from './SemContratos';
 
 const SEM_INTERNET = 'Confira a internet e tente de novo.';
 const LARGURA_DA_LISTA = 360;
@@ -59,13 +59,6 @@ const linhaDoCartao = (c: ContratoResumo) => [
   dataPrincipal(c),
   ...(c.situacao === 'PENDENTE' && c.linkExpiraEm ? [`Link válido até ${dia(c.linkExpiraEm)}`] : []),
 ].join(' · ');
-/** O que acontece ao gerar, no vazio da aba (sem prometer o prazo: ele é o da consultoria, em Gestão › Contratos). */
-const AO_GERAR = [
-  { icone: FileSignature, texto: 'Quem assina: o aluno. Menor de 16 anos, o responsável; de 16 a 17, os dois, cada um com o seu contrato.' },
-  { icone: Smartphone, texto: 'O aluno assina no app, na aba Contratos da conta dele.' },
-  { icone: Link2, texto: 'O responsável assina por um link, sem conta no app.' },
-  { icone: Clock, texto: 'O prazo para assinar é o de Gestão › Contratos › Modelos e regras; sem prazo, o contrato fica só como pendência.' },
-];
 
 /**
  * Contratos do aluno na aba Contratos da ficha (`CONTRATO_LER` e a chave ligada).
@@ -256,18 +249,9 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
 
   if (contratos.length === 0) {
     return medido(
-      <Cartao titulo="Contratos">
-        <View style={estilos.vazio}>
-          <FileSignature size={32} color={cores.textoSuave} aria-hidden />
-          <Texto variante="subtitulo" nivel={3} style={estilos.textoCentro}>Nenhum contrato gerado para este aluno.</Texto>
-          {podeGerar ? (
-            <>
-              {/* Em colunas quando há largura: o vazio fica largo e baixo, sem faixa dos lados. */}
-              <View style={estilos.listaDoVazio}><ListaComIcones itens={AO_GERAR} colunas="auto" larguraDisponivel={Math.max(0, largura - espaco(8))} /></View>
-              {botaoGerar}
-            </>
-          ) : null}
-        </View>
+      <Cartao titulo="Contratos" aoLadoDoTitulo={<RegraDeQuemAssina />}>
+        <SemContratos alunoId={alunoId} alunoNome={alunoNome} dataNascimento={dataNascimento} ativo={ativo} podeGerar={podeGerar} anonimizado={anonimizado}
+          aoGerar={abrirGeracao} />
         {paineis}
       </Cartao>
     );
@@ -381,9 +365,6 @@ const estilos = StyleSheet.create({
   listaMestre: { gap: espaco(1) },
   faixaDaLista: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), paddingHorizontal: espaco(2), paddingVertical: espaco(1.5) },
   tituloDaLista: { flexShrink: 1 },
-  vazio: { alignItems: 'center', gap: espaco(2), paddingVertical: espaco(4), paddingHorizontal: espaco(2) },
-  listaDoVazio: { alignSelf: 'stretch' },
-  textoCentro: { textAlign: 'center' },
   itemMestre: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.75) },
   topoItem: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(1) },
   tituloItem: { flex: 1, minWidth: 0 },

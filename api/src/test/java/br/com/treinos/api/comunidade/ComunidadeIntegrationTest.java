@@ -46,7 +46,6 @@ class ComunidadeIntegrationTest extends AbstractIntegrationTest {
     private UUID alunoB;
     private JsonNode loginA;
     private JsonNode loginB;
-    private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
 
     /** Dois alunos da mesma consultoria: A (Ana) e B (o colega com nome sentinela). */
     @BeforeEach
@@ -224,45 +223,6 @@ class ComunidadeIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ---- ranking (A4) ----
-
-    @Test
-    void rankingMostraSoAPosicaoDoProprioAluno() throws Exception {
-        var treinoB = ApiDeTeste.treino();
-        api.publicarTreino(admin, alunoB, treinoB.conteudo());
-        String versaoB = api.get("/aluno/painel", loginB, 200).get("treino").get("versaoId").asString();
-        Map<String, Object> sessao = new LinkedHashMap<>();
-        sessao.put("id", UUID.randomUUID().toString());
-        sessao.put("planoVersaoId", versaoB);
-        sessao.put("sessaoUid", treinoB.sessaoUid().toString());
-        sessao.put("data", hoje.toString());
-        sessao.put("concluida", true);
-        sessao.put("resultado", "COMPLETA");
-        sessao.put("duracaoSegundos", 3000);
-        sessao.put("alteradoNoAparelhoEm", Instant.now().toString());
-        api.marcarSerie(loginB, versaoB, treinoB, hoje);
-        api.post("/aluno/sessoes-concluidas", loginB, Map.of("registros", List.of(sessao)), 200);
-
-        JsonNode daAna = api.get("/aluno/comunidade/ranking", loginA, 200);
-        List<String> campos = new ArrayList<>();
-        daAna.propertyNames().forEach(campos::add);
-        assertThat(campos).containsExactlyInAnyOrder("posicao", "treinosConcluidos", "pontuacao", "participantes", "nivel", "xp",
-                "xpNoNivel", "faltam");
-        assertThat(daAna.get("posicao").asInt()).isEqualTo(2);
-        assertThat(daAna.get("treinosConcluidos").asInt()).isZero();
-        assertThat(daAna.get("participantes").asInt()).isEqualTo(2);
-        assertThat(daAna.toString()).doesNotContain(NOME_DO_COLEGA).doesNotContain(alunoB.toString())
-                .doesNotContain(usuarioDoAluno(alunoB).toString());
-
-        JsonNode doColega = api.get("/aluno/comunidade/ranking", loginB, 200);
-        assertThat(doColega.get("posicao").asInt()).isEqualTo(1);
-        assertThat(doColega.get("treinosConcluidos").asInt()).isEqualTo(1);
-        assertThat(doColega.get("pontuacao").asInt()).isEqualTo(10);
-    }
-
-    @Test
-    void rankingDeForcaSaiu() throws Exception {
-        assertThat(api.get("/aluno/comunidade/ranking", loginA, 200).has("forca")).isFalse();
-    }
 
     // ---- exportação e anonimização (M6) ----
 

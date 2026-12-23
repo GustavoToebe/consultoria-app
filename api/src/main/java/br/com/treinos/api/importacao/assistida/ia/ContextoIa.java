@@ -1,6 +1,7 @@
 package br.com.treinos.api.importacao.assistida.ia;
 
 import br.com.treinos.api.importacao.assistida.BlocoTexto;
+import br.com.treinos.api.leitura.Alvo;
 
 import java.util.List;
 import java.util.Map;
@@ -17,7 +18,9 @@ public record ContextoIa(String nomeArquivo, String formato, List<BlocoTexto> bl
                          List<String> metodosConsultoria,
                          Map<String, String> apelidosConhecidos,
                          List<String> exerciciosDaBiblioteca, List<String> alimentosDaBiblioteca,
-                         ArquivoOriginal arquivo) {
+                         ArquivoOriginal arquivo,
+                         Map<String, String> apelidosDeAlimentos,
+                         Alvo alvo) {
 
     /**
      * O arquivo como ele vai ao provedor: o tipo vem da lista fixa do formato (nunca do envio) e os bytes em base64 sem
@@ -43,24 +46,36 @@ public record ContextoIa(String nomeArquivo, String formato, List<BlocoTexto> bl
                       List<String> metodosConsultoria, Map<String, String> apelidosConhecidos,
                       List<String> exerciciosDaBiblioteca, List<String> alimentosDaBiblioteca) {
         this(nomeArquivo, formato, blocos, textoParaProvedor, metodosConsultoria, apelidosConhecidos,
-                exerciciosDaBiblioteca, alimentosDaBiblioteca, null);
+                exerciciosDaBiblioteca, alimentosDaBiblioteca, null, apelidosConhecidos, null);
     }
 
     /** Sem os nomes da biblioteca: quem não os conhece (ou só usa as regras locais) segue assim. */
     public ContextoIa(String nomeArquivo, String formato, List<BlocoTexto> blocos, String textoParaProvedor,
                       List<String> metodosConsultoria, Map<String, String> apelidosConhecidos) {
         this(nomeArquivo, formato, blocos, textoParaProvedor, metodosConsultoria, apelidosConhecidos,
-                List.of(), List.of(), null);
+                List.of(), List.of());
     }
 
     public ContextoIa comBiblioteca(List<String> exercicios, List<String> alimentos) {
         return new ContextoIa(nomeArquivo, formato, blocos, textoParaProvedor, metodosConsultoria,
-                apelidosConhecidos, exercicios, alimentos, arquivo);
+                apelidosConhecidos, exercicios, alimentos, arquivo, apelidosDeAlimentos, alvo);
+    }
+
+    /** O Dicionário é por tipo: {@code apelidosConhecidos} é o de exercício (na mobilidade, o dela); este, o de alimento. */
+    public ContextoIa comAlimentos(Map<String, String> dicionario) {
+        return new ContextoIa(nomeArquivo, formato, blocos, textoParaProvedor, metodosConsultoria, apelidosConhecidos,
+                exerciciosDaBiblioteca, alimentosDaBiblioteca, arquivo, dicionario, alvo);
+    }
+
+    /** Leitura de um editor: só o alvo vai na instrução e no formato. Nulo = a importação inteira. */
+    public ContextoIa comAlvo(Alvo novo) {
+        return new ContextoIa(nomeArquivo, formato, blocos, textoParaProvedor, metodosConsultoria, apelidosConhecidos,
+                exerciciosDaBiblioteca, alimentosDaBiblioteca, arquivo, apelidosDeAlimentos, novo);
     }
 
     ContextoIa comArquivo(ArquivoOriginal novo) {
         return new ContextoIa(nomeArquivo, formato, blocos, textoParaProvedor, metodosConsultoria,
-                apelidosConhecidos, exerciciosDaBiblioteca, alimentosDaBiblioteca, novo);
+                apelidosConhecidos, exerciciosDaBiblioteca, alimentosDaBiblioteca, novo, apelidosDeAlimentos, alvo);
     }
 
     public ContextoIa semArquivo() {

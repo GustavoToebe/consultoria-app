@@ -4,13 +4,16 @@ import { StyleSheet } from 'react-native';
 import type { ReactTestRenderer } from 'react-test-renderer';
 
 import type { Compromisso } from '../../api/agendaTipos';
-import { itemDeAtualizacao, itemDeCompromisso, itemDeEvento } from '../../dominio/agendaCalendario';
+import type { RetornoPendente } from '../../api/inscricoesTipos';
+import { itemDeAtualizacao, itemDeCompromisso, itemDeEvento, itemDeRetorno } from '../../dominio/agendaCalendario';
 import { fundoDoBloco } from '../../dominio/agendaItem';
 import { ESCURO, PALETA_DA_AGENDA } from '../../tema/tokens';
 import { BlocoDaAgenda, itemDeAniversario } from './itemDaAgenda';
 import { ItemDaAgendaAberto } from './ItemDaAgendaAberto';
 
 const mockPermissoes = new Set<string>();
+const mockConcluir = jest.fn();
+const mockAvisar = jest.fn();
 const elemento = (tipo: 'View' | 'Text' | 'Pressable', props: object, filhos?: ReactNode) =>
   require('react').createElement(require('react-native')[tipo], props, filhos);
 
@@ -23,7 +26,9 @@ jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ pode: (p: 
 jest.mock('../../api/rotas', () => ({
   detalheDoEvento: jest.fn(() => new Promise(() => undefined)),
   listarAgendasPessoais: jest.fn(() => new Promise(() => undefined)),
+  concluirRetorno: (...a: unknown[]) => mockConcluir(...a),
 }));
+jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
 jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: ReactNode }) => elemento('Text', {}, children) }));
 jest.mock('../../ui/Selo', () => ({ Selo: ({ texto }: { texto: string }) => elemento('Text', { testID: 'selo' }, texto) }));
 jest.mock('../../ui/Botao', () => ({
@@ -141,6 +146,32 @@ describe('ItemDaAgendaAberto (balão)', () => {
     expect(r.root.findByProps({ testID: 'folha' }).props.accessibilityLabel).toBe('Resumo do evento');
     expect(rotulos(r)).toEqual(expect.arrayContaining(['Editar', 'Abrir detalhes', 'Excluir evento']));
     expect(textos(r)).toEqual(expect.arrayContaining(['Pessoal', 'Hoje, 19/10 · 14:00 – 15:00']));
+  });
+
+  const RETORNO: RetornoPendente = { id: 't1', descricao: 'Ligar para fechar o plano', data: '2026-10-17', responsavelId: null, responsavelNome: null,
+    concluidoEm: null, concluidoPorNome: null, criadoEm: '2026-10-10T13:00:00Z', versao: 3, inscricaoId: 'i1', inscricaoNome: 'Célia Fictícia', situacao: 'EM_CONTATO', atrasado: true };
+
+  it('retorno de interessado: nome, descrição, data e os dois botões; concluir recarrega e fecha', async () => {
+    ['INSCRICAO_LER', 'INSCRICAO_ALTERAR'].forEach((p) => mockPermissoes.add(p));
+    mockConcluir.mockResolvedValueOnce({});
+    const [aoFechar, aoAlterado] = [jest.fn(), jest.fn()];
+    const r = montar(<ItemDaAgendaAberto item={itemDeRetorno(RETORNO)} hoje={HOJE} aoFechar={aoFechar} aoEditar={jest.fn()} aoDuplicar={jest.fn()} aoAlterado={aoAlterado} />);
+    expect(r.root.findByProps({ testID: 'folha' }).props.accessibilityLabel).toBe('Retorno de interessado');
+    expect(textos(r)).toEqual(expect.arrayContaining(['Célia Fictícia', 'Ligar para fechar o plano', 'Atrasado', 'Sem responsável']));
+    expect(rotulos(r)).toEqual(['Concluir retorno', 'Abrir em Interessados']);
+    const tocar = (nome: string) => r.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityLabel === nome && !!n.props.onPress)[0].props.onPress();
+    await Renderer.act(async () => { tocar('Concluir retorno'); });
+    expect(mockConcluir).toHaveBeenCalledWith('t1', 3);
+    expect(mockAvisar).toHaveBeenCalledWith('Retorno de Célia Fictícia concluído.', 'sucesso');
+    expect(aoAlterado).toHaveBeenCalledTimes(1);
+    expect(aoFechar).toHaveBeenCalledTimes(1);
+    Renderer.act(() => tocar('Abrir em Interessados'));
+    expect(require('expo-router').router.push).toHaveBeenCalledWith('/treinador/interessados?abrir=i1');
+  });
+
+  it('retorno sem INSCRICAO_ALTERAR: só abre em Interessados', () => {
+    mockPermissoes.add('INSCRICAO_LER');
+    expect(rotulos(abrir(itemDeRetorno(RETORNO)))).toEqual(['Abrir em Interessados']);
   });
 
   it('aniversário só informa: sem editar, sem detalhes, sem excluir', () => {

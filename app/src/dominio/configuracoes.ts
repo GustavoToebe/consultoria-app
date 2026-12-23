@@ -12,13 +12,12 @@ export const GRUPOS_DE_CONFIGURACAO = ['Sua conta', 'Consultoria', 'Equipe', 'Ac
 export type GrupoDeConfiguracao = (typeof GRUPOS_DE_CONFIGURACAO)[number];
 
 /**
- * Booleanos do `GET /eu` (já na sessão) que ligam ou desligam um cartão. Ausente ou `false` = o cartão some. A frente
- * Contato (passo 3 do plano) acrescenta aqui `emailDominioProprioHabilitado` e `whatsappHabilitado`. A aba Recebimento do
+ * Booleanos do `GET /eu` (já na sessão) que ligam ou desligam um cartão. Ausente ou `false` = o cartão some. A aba Recebimento do
  * Financeiro vale sempre (Pix, link próprio e Manual não dependem da InfinitePay): só o cartão da InfinitePay dentro dela
  * usa `recebimentoOnlineHabilitado`, e isso é da tela, não do cartão do hub. Usam chave: "Regras de atenção" (`regrasAtencaoHabilitada`) e "Assistente de IA" (`agenteHabilitado`).
  * `pagamentosHabilitados` não entra: já vive dentro de `podeAcessarTela`.
  */
-export type ChaveDeConfiguracao = 'recebimentoOnlineHabilitado' | 'overtrainingPayHabilitado' | 'whatsappHabilitado' | 'contratosHabilitados' | 'regrasAtencaoHabilitada' | 'agenteHabilitado';
+export type ChaveDeConfiguracao = 'recebimentoOnlineHabilitado' | 'overtrainingPayHabilitado' | 'whatsappHabilitado' | 'emailDominioProprioHabilitado' | 'contratosHabilitados' | 'regrasAtencaoHabilitada' | 'agenteHabilitado';
 
 export interface CartaoDeConfiguracao {
   id: string;
@@ -63,6 +62,8 @@ export const CARTOES_DE_CONFIGURACAO: readonly CartaoDeConfiguracao[] = [
   { id: 'marca', grupo: 'Consultoria', titulo: 'Marca', descricao: 'Nome, logo, cor, fonte e tema que o aluno vê.', href: '/treinador/marca', palavras: ['logo', 'cor', 'cores', 'paleta', 'tema', 'tema padrao', 'fonte', 'identidade', 'visual', 'nome', 'previa'], permissao: 'MARCA_ALTERAR' },
   // Tela própria só de Configurações (27/11, saiu da Marca): a guarda da Marca (`rotasDasConfiguracoes`) e MARCA_ALTERAR.
   { id: 'contato', grupo: 'Consultoria', titulo: 'Contato', descricao: 'WhatsApp e redes sociais que o aluno vê, e o remetente dos e-mails.', href: '/treinador/configuracoes/contato', palavras: ['whatsapp', 'telefone', 'remetente', 'nome nos emails', 'responder para', 'email', 'e-mail', 'falar com o treinador', 'redes sociais', 'instagram', 'tiktok', 'youtube', 'x', 'twitter', 'site', 'facebook', 'linkedin', 'telegram'], permissao: 'MARCA_ALTERAR' },
+  // Domínio próprio (C8): a guarda da Marca e MARCA_ALTERAR; a chave nasce desligada.
+  { id: 'dominio-de-email', grupo: 'Consultoria', titulo: 'Domínio de e-mail', descricao: 'E-mails de cobrança saindo do seu próprio domínio.', href: '/treinador/marca/dominio-de-email', palavras: ['dominio', 'email', 'e-mail', 'dns', 'dkim', 'spf', 'cobranca'], permissao: 'MARCA_ALTERAR', chave: 'emailDominioProprioHabilitado' },
   { id: 'whatsapp-oficial', grupo: 'Consultoria', titulo: 'WhatsApp oficial', descricao: 'Conexão com a Meta e modelos de avisos automáticos.', href: '/treinador/whatsapp', palavras: ['whatsapp', 'meta', 'cloud api', 'modelos', 'avisos', 'lembretes', 'waba'], permissao: 'WHATSAPP_ALTERAR', chave: 'whatsappHabilitado' },
   // Layouts (10/12) = modelos de mensagem de todos os assuntos (não só contrato): mora aqui, ao lado do Contato e do WhatsApp.
   { id: 'layouts', grupo: 'Consultoria', titulo: 'Layouts', descricao: 'Modelos de e-mail, WhatsApp e impressão com tags automáticas.', href: '/treinador/layouts', palavras: ['layout', 'layouts', 'modelos', 'mensagens', 'email', 'e-mail', 'whatsapp', 'impressao', 'tags', 'comunicacao', 'respostas prontas'] },
@@ -72,7 +73,7 @@ export const CARTOES_DE_CONFIGURACAO: readonly CartaoDeConfiguracao[] = [
   // guarda da Marca e MARCA_ALTERAR (o PUT da marca também exige administrador); os demais têm a preferência pessoal em Aparência.
   { id: 'editor-de-treino', grupo: 'Consultoria', titulo: 'Editor de treino', descricao: 'Como o editor de treino abre para quem ainda não escolheu o próprio modo.', href: '/treinador/configuracoes/editor-de-treino', palavras: ['simples', 'avancado', 'modo', 'editor', 'treino', 'padrao'], permissao: 'MARCA_ALTERAR' },
   // Assistente de IA (21/12): tela própria só de Configurações; a chave nasce desligada e a guarda (AGENTE_USAR) vem de `podeAcessarTela`.
-  { id: 'assistente-de-ia', grupo: 'Consultoria', titulo: 'Assistente de IA', descricao: 'Nome, aparência e preferências do assistente da equipe.', href: '/treinador/configuracoes/assistente-de-ia', palavras: ['assistente', 'ia', 'inteligencia artificial', 'agente', 'avatar', 'tom', 'preferencias', 'creditos'], chave: 'agenteHabilitado' },
+  { id: 'assistente-de-ia', grupo: 'Consultoria', titulo: 'Assistente de IA', descricao: 'Nome, jeito de responder e preferências do assistente da equipe.', href: '/treinador/configuracoes/assistente-de-ia', palavras: ['assistente', 'ia', 'inteligencia artificial', 'agente', 'over', 'tom', 'preferencias', 'creditos'], chave: 'agenteHabilitado' },
   // A assinatura é da consultoria (10/12): a guarda continua CONTA_LER, como no menu da conta.
   { id: 'minha-conta', grupo: 'Consultoria', titulo: 'Assinatura e faturas', descricao: 'Plano da consultoria, consumo e faturas.', href: '/treinador/minha-conta', palavras: ['minha conta', 'plano', 'assinatura', 'faturas', 'boleto', 'contrato', 'consumo', 'limites'] },
   { id: 'equipe-membros', grupo: 'Equipe', titulo: 'Membros e convites', descricao: 'Quem trabalha com você e os convites pendentes.', href: '/treinador/equipe?aba=membros', palavras: ['equipe', 'usuarios', 'convidar', 'novo membro', 'desativar'] },
@@ -82,6 +83,8 @@ export const CARTOES_DE_CONFIGURACAO: readonly CartaoDeConfiguracao[] = [
   { id: 'regras-de-atencao', grupo: 'Acompanhamento', titulo: 'Regras de atenção', descricao: 'Quando a atualização, o treino ou o pagamento de um aluno deve chamar a sua atenção.', href: '/treinador/regras-de-atencao', palavras: ['atencao', 'alerta', 'avisar', 'me avise', 'nota baixa', 'peso', 'treinos por semana', 'check-in', 'regra', 'pagamento atrasado', 'atraso'], permissao: 'ALUNO_SENSIVEL_LER', chave: 'regrasAtencaoHabilitada' },
   // Reengajamento automático (05/12): tela só de Configurações, com a guarda da Marca (`rotasDasConfiguracoes`) e MARCA_ALTERAR, como a API.
   { id: 'reengajamento', grupo: 'Acompanhamento', titulo: 'Aviso para quem sumiu', descricao: 'Notificação automática para o aluno que parou de registrar treinos.', href: '/treinador/configuracoes/reengajamento', palavras: ['reengajamento', 'sumiu', 'sumico', 'sem registro', 'parou de treinar', 'voltar a treinar', 'notificacao', 'push', 'lembrete', 'aviso automatico'], permissao: 'MARCA_ALTERAR' },
+  // Gamificação (22/12): tela só de Configurações; liga e desliga com COMUNIDADE_MODERAR, como a API.
+  { id: 'gamificacao', grupo: 'Acompanhamento', titulo: 'Gamificação', descricao: 'Patentes, emblemas e o ranking do mês dos alunos.', href: '/treinador/configuracoes/gamificacao', palavras: ['gamificacao', 'patente', 'emblema', 'conquista', 'ranking', 'xp', 'nivel', 'sequencia'], permissao: 'COMUNIDADE_MODERAR' },
   // Tela própria só de Configurações (27/11, saiu da Marca): grava o mesmo PUT da Marca, com a mesma guarda.
   { id: 'padroes-do-acompanhamento', grupo: 'Acompanhamento', titulo: 'Padrões do acompanhamento', descricao: 'Prazo da nova atualização, meta do peso e textos do ciclo.', href: '/treinador/configuracoes/padroes-do-acompanhamento', palavras: ['acompanhamento', 'nova atualizacao', 'dias de atualizacao', 'prazo da atualizacao', 'ciclo de atualizacao', 'pasta nova', 'meta do peso', 'peso', 'variacao do peso', 'fases do ciclo', 'ciclo menstrual'], permissao: 'MARCA_ALTERAR' },
   // Tela própria em /treinador/alunos/tags: a guarda da lista de alunos (ALUNO_LER); gerir pede ALUNO_ALTERAR, conferido na tela.

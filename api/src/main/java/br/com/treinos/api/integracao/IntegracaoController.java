@@ -34,11 +34,14 @@ public class IntegracaoController {
     private final InstanciaService instancias;
     private final IntegracaoProperties propriedades;
     private final SuporteService suporte;
+    private final TesteGratisNoCadastro testeGratis;
 
-    public IntegracaoController(InstanciaService instancias, IntegracaoProperties propriedades, SuporteService suporte) {
+    public IntegracaoController(InstanciaService instancias, IntegracaoProperties propriedades, SuporteService suporte,
+                                TesteGratisNoCadastro testeGratis) {
         this.instancias = instancias;
         this.propriedades = propriedades;
         this.suporte = suporte;
+        this.testeGratis = testeGratis;
     }
 
     /** Operador da Central que pede o suporte (contrato 5.4); {@code id} é dela e só fica guardado. */
@@ -108,6 +111,17 @@ public class IntegracaoController {
     @PreAuthorize("hasAuthority('PERM_INTEGRACAO')")
     public ResponseEntity<ProvisionamentoService.ConviteEmitido> reemitirConvite(@PathVariable UUID tenantId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(instancias.reemitirConvite(tenantId));
+    }
+
+    /**
+     * Contrato v1, seção 5.7: o operador da Central devolve à fila o registro do teste grátis que falhou de vez. {@code 202}: quem
+     * envia é o {@link EntregadorDeTesteGratis}. Auditado na consultoria.
+     */
+    @PostMapping("/instancias/{tenantId}/teste/reenviar")
+    @PreAuthorize("hasAuthority('PERM_INTEGRACAO')")
+    public ResponseEntity<Void> reenviarTeste(@PathVariable UUID tenantId) {
+        testeGratis.reenviar(tenantId);
+        return ResponseEntity.accepted().build();
     }
 
     /**

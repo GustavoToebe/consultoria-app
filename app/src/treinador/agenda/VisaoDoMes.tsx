@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
-  agruparPorDia, type CelulaDoDia, DIAS_DA_SEMANA_CURTOS, dataComDiaDaSemana, type ItemDoCalendario, semanasDoMes,
+  agruparPorDia, type CelulaDoDia, DIAS_DA_SEMANA_CURTOS, dataComDiaDaSemana, type ItemDoCalendario, semanasDoMes, tituloCurto,
 } from '../../dominio/agendaCalendario';
 import { horasDoItemDoCalendario } from '../../dominio/agendaDoInicio';
 import { textoDoItemNoMes } from '../../dominio/agendaLegivel';
@@ -161,7 +161,7 @@ function ItemNaCelula({ item, hoje, altura, comTipo }: { item: ItemDoCalendario;
       <Texto variante="pequeno" cor={estado === 'concluida' ? cores.textoSuave : cores.texto} numberOfLines={1}
         style={[estilos.textoDoItem, TABULAR, item.cancelado && estilos.riscado]}>
         {textoDoItemNoMes({
-          titulo: item.titulo, diaInteiro: item.diaInteiro, origem: item.origem, cancelado: item.cancelado,
+          titulo: tituloCurto(item), diaInteiro: item.diaInteiro, origem: item.origem, cancelado: item.cancelado,
           inicioCurto: horasDoItemDoCalendario(item)?.hora ?? '',
         })}
       </Texto>

@@ -12,14 +12,14 @@ class DorNaNotaTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"Meu joelho dói no agachamento", "Senti DOR no ombro", "o joelho está doendo", "Lesão antiga voltou", "me machuquei... machuquei o pulso",
-            "incômodo na lombar", "formigamento na mão", "a barra travou", "ouvi um estalo", "Dores fortes", "treino bom\ndor no fim"})
+            "lombar travou", "dor na lombar", "incômodo na lombar", "formigamento na mão", "a barra travou", "ouvi um estalo", "Dores fortes", "treino bom\ndor no fim"})
     void menciona(String texto) {
         assertThat(DorNaNota.menciona(texto)).isTrue();
     }
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {"Treino melhor que o de ontem", "Corredor de 10 km", "Subi a carga"})
+    @ValueSource(strings = {"Treino melhor que o de ontem", "Corredor de 10 km", "Subi a carga", "substitui pela máquina"})
     void naoMenciona(String texto) {
         assertThat(DorNaNota.menciona(texto)).isFalse();
     }

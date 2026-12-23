@@ -13,6 +13,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,6 +63,24 @@ class ExtratorPdfTest {
             doc.save(out);
             return out.toByteArray();
         }
+    }
+
+    @Test
+    void leituraEsperaUmaVagaEADevolveTambemNoErro() throws Exception {
+        byte[] pdf = pdfComPaginas(List.of("Treino A"));
+        ExtratorPdf.LENDO.acquire(ExtratorPdf.VAGAS);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var lendo = pool.submit(() -> ExtratorPdf.extrair("treino.pdf", pdf));
+            try {
+                assertThatThrownBy(() -> lendo.get(300, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            } finally {
+                ExtratorPdf.LENDO.release(ExtratorPdf.VAGAS);
+            }
+            assertThat(lendo.get(30, TimeUnit.SECONDS).textoCompleto()).contains("Treino A");
+        }
+        assertThatThrownBy(() -> ExtratorPdf.extrair("x.pdf", "nada".getBytes(StandardCharsets.US_ASCII)))
+                .isInstanceOf(ExtracaoRecusadaException.class);
+        assertThat(ExtratorPdf.LENDO.availablePermits()).isEqualTo(ExtratorPdf.VAGAS);
     }
 
     @Test

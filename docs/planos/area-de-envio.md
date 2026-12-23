@@ -45,8 +45,8 @@ Toda tela que envia arquivo ou foto usa a mesma área do "Trazer treino pronto" 
 | Importar texto do contrato (modelo) | Mantida | Lista de origens (Word, PDF, colar), não é área nem botão solto |
 
 ## Encontro com o PR #506 (lote 5)
-Ele mexe em `AreaDeSoltarArquivos`, `PassoOrigem` e `FolhaTrazerPronto`. No conflito: ficar com o fluxo do lote 5 e nele usar `umSo={{ formatos, limite }}` e
-`erros`, sem fazer a área crescer (`flexGrow`), senão ela deixa de ter a altura da das fotos antigas (o teste-guarda acusa).
+Resolvido no merge (23/12): fica o fluxo do lote 5 (leitura única, "Trocar" e "Remover") com a `ui/AreaDeEnvio`, sem `flexGrow`: a área tem a altura
+da das fotos antigas e não preenche mais a entrada do "Trazer pronto"; o cartão do arquivo escolhido tem a mesma altura mínima.
 
 ## Evidências (23/12, estado local sem commit, base 732de6334)
 - `typecheck` e `lint` sem erro; jest inteiro verde (20.416). E2E das áreas tocadas: 667 passaram, 41 pulados; "sem faixa vazia" de Importação e Marca: 50 passaram.

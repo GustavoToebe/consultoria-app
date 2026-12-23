@@ -1,9 +1,14 @@
 package br.com.treinos.api.comunidade.dto;
 
+import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteDto;
+import br.com.treinos.api.gamificacao.regras.Emblema;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.data.domain.Page;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -193,7 +198,7 @@ public final class ComunidadeDtos {
 
     /**
      * {@code autorEhAluno} como em {@link ComentarioResponse}: só aluno ativo abre o perfil. {@code fotos} são ids, na ordem
-     * (os bytes vêm de {@code .../mural/fotos/{id}}). {@code capaId} (só no {@code VIDEO}; nulo sem capa) abre em
+     * (os bytes vêm de {@code .../mural/fotos/{id}}) e {@code medidasDasFotos} traz a medida de cada uma. {@code capaId} (só no {@code VIDEO}; nulo sem capa) abre em
      * {@code .../comunidade/capas/{id}}. {@code enquete} só vem no tipo {@code ENQUETE} (nulo nos outros). {@code reacoes} conta
      * por código ({@code CURTIR}, {@code FORCA}, {@code FOGO}, {@code PALMAS}, {@code RISO}) e {@code minhasReacoes} lista os
      * códigos que o próprio usuário deu. {@code respondida} só vale em {@code DUVIDA}: existe comentário visível
@@ -211,6 +216,7 @@ public final class ComunidadeDtos {
             String videoUrl,
             UUID capaId,
             List<UUID> fotos,
+            List<MedidaDaFoto> medidasDasFotos,
             EnqueteResponse enquete,
             boolean respondida,
             boolean fixado,
@@ -222,6 +228,12 @@ public final class ComunidadeDtos {
             long totalComentarios,
             @JsonInclude(JsonInclude.Include.NON_NULL) Long denuncias) {}
 
+    /** A página do mural da equipe: os campos da página do Spring ({@code content}, {@code totalElements}…) e {@code lidoEm}. */
+    public record PaginaDoMural(@JsonUnwrapped Page<MuralPostResponse> pagina, Instant lidoEm) {}
+
+    /** Medida em px de uma foto do post (mesma ordem de {@code fotos}); nulas em foto antiga. */
+    public record MedidaDaFoto(UUID id, Integer largura, Integer altura) {}
+
     /** Conquista no perfil: a do próprio aluno ({@link ConquistaResponse}) ou a que um colega vê ({@link ConquistaDoColega}). */
     public sealed interface ConquistaDoPerfil permits ConquistaResponse, ConquistaDoColega {}
 
@@ -230,32 +242,30 @@ public final class ComunidadeDtos {
             String tipo,
             String titulo,
             String descricao,
-            String icone,
-            Instant conquistadaEm) implements ConquistaDoPerfil {}
+            String familia,
+            int grau,
+            String raridade,
+            Instant conquistadaEm) implements ConquistaDoPerfil {
+
+        public static ConquistaResponse de(UUID id, Emblema e, Instant conquistadaEm) {
+            return new ConquistaResponse(id, e.name(), e.titulo(), e.descricao(), e.familia().name(), e.grau(), e.raridade().name(),
+                    conquistadaEm);
+        }
+    }
 
     /** A conquista vista por outro aluno: sem id e sem horário (o instante exato mostraria quando o colega abriu o app). */
-    public record ConquistaDoColega(String tipo, String titulo, String descricao, String icone) implements ConquistaDoPerfil {}
+    public record ConquistaDoColega(String tipo, String titulo, String descricao, String familia, int grau, String raridade)
+            implements ConquistaDoPerfil {
 
-    /**
-     * O ranking de constância mostra ao aluno só a posição dele: nunca nome, id ou contagem de outro aluno (sem opt-in e sem lista
-     * de colegas; o perfil de um colega só abre pelo mural, em {@code PerfilResponse}). Empate divide a posição. Os quatro últimos
-     * são o XP do próprio aluno ({@code RegrasXp}): {@code xp} total, {@code nivel} (1 + xp / 100) e a barra até o próximo
-     * ({@code xpNoNivel} de 0 a 99 e {@code faltam} de 1 a 100). O colega nunca vê o XP, só o nível.
-     */
-    public record RankingResponse(
-            int posicao,
-            int treinosConcluidos,
-            int pontuacao,
-            long participantes,
-            int nivel,
-            long xp,
-            int xpNoNivel,
-            int faltam) {}
+        public static ConquistaDoColega de(Emblema e) {
+            return new ConquistaDoColega(e.name(), e.titulo(), e.descricao(), e.familia().name(), e.grau(), e.raridade().name());
+        }
+    }
 
     /**
      * Perfil de um colega (só aluno ativo da mesma consultoria). Reservado ({@code reservado = true}) e visto por outro aluno, só
      * saem {@code autorId}, {@code nome}, {@code apelido}, {@code ehVoce} e {@code reservado}: o resto fica nulo e sai do JSON
-     * (nível, conquistas, destaques, cor, moldura, foto, atividade e recordes; decisão 3). {@code nome} já vem montado pela escolha do
+     * (patente, conquistas, destaques, cor, moldura, foto, atividade e recordes; decisão 3). {@code nome} já vem montado pela escolha do
      * aluno ({@code exibicaoDoNome}, V085) e {@code apelido} é sempre nulo (entrou no nome). Visível, ou o próprio aluno, traz tudo.
      * {@code redes} (V129) só sai a outro aluno quando o dono ligou "Mostrar minhas redes no meu perfil da Comunidade" e o perfil
      * não está reservado (o próprio aluno sempre as vê); sem rede preenchida, ou sem a opção, o campo fica AUSENTE (nunca {@code {}}).
@@ -269,7 +279,7 @@ public final class ComunidadeDtos {
             boolean ehVoce,
             boolean reservado,
             Integer treinosConcluidos,
-            Integer nivel,
+            PatenteDto patente,
             List<ConquistaDoPerfil> conquistas,
             List<DestaqueDoPerfil> destaques,
             String cor,
@@ -304,11 +314,11 @@ public final class ComunidadeDtos {
         }
     }
 
-    /** Insígnia fixada no topo do perfil: o tipo e o título e o ícone do {@code TipoConquista}. */
-    public record DestaqueDoPerfil(String tipo, String titulo, String icone) {}
+    /** Emblema fixado no topo do perfil: o que a tela precisa para desenhar. */
+    public record DestaqueDoPerfil(String tipo, String titulo, String familia, int grau, String raridade) {}
 
-    /** Última conquista: só tipo, título, ícone e o dia (Brasília), nunca a hora. */
-    public record ConquistaRecente(String tipo, String titulo, String icone, java.time.LocalDate data) {}
+    /** Última conquista: o emblema e o dia (Brasília), nunca a hora. */
+    public record ConquistaRecente(String tipo, String titulo, String familia, int grau, String raridade, java.time.LocalDate data) {}
 
     /** Atividade recente (decisão 8): só datas. Nada de nome do treino, exercício, carga, duração, horário ou plano. */
     public record AtividadeRecente(List<java.time.LocalDate> diasTreinadosUltimos30, List<ConquistaRecente> ultimasConquistas) {}
@@ -320,7 +330,7 @@ public final class ComunidadeDtos {
      * Item da lista de colegas visíveis (decisão 12). {@code autorId} é o id de usuário que o mural expõe; {@code nome} já montado
      * pela escolha do colega ({@code exibicaoDoNome}) e {@code apelido} sempre nulo.
      */
-    public record ColegaDaLista(UUID autorId, String nome, String apelido, int nivel, boolean temFoto) {}
+    public record ColegaDaLista(UUID autorId, String nome, String apelido, PatenteDto patente, boolean temFoto) {}
 
     public record PaginaDeColegas(List<ColegaDaLista> itens, long total) {}
 
@@ -376,7 +386,31 @@ public final class ComunidadeDtos {
             List<FotoExportada> fotos,
             List<DenunciaExportada> denuncias,
             List<ConquistaResponse> conquistas,
-            boolean truncado) {}
+            boolean truncado,
+            List<DesafioExportado> desafios) {}
+
+    /** Desafio a que o aluno aderiu; {@code treinos} e {@code posicao} nulos até o resultado ser fechado. */
+    public record DesafioExportado(String titulo, Instant aderiuEm, Integer treinos, Integer posicao) {}
+
+    // ---- Desafios (V218) ----
+
+    /** Validado no serviço (422 {@code DESAFIO_INVALIDO} por campo); {@code podId} nulo = todos os alunos. */
+    public record DesafioRequest(String titulo, String descricao, String premio, String empate, java.time.LocalDate inicio,
+                                 java.time.LocalDate fim, UUID podId) {}
+
+    public record RevisaoDoDesafioRequest(String texto) {}
+
+    /** {@code voce}: a linha é do aluno que pediu (sempre falso para a equipe). */
+    public record Colocado(int posicao, String nome, int treinos, boolean voce) {}
+
+    /**
+     * {@code situacao}: {@code RASCUNHO, AGENDADO, EM_ANDAMENTO, PROVISORIO, ENCERRADO, CANCELADO}. Datas no horário de Brasília;
+     * treino sincronizado depois de {@code sincronizaAte} não conta. {@code placar} vazio para o aluno que não aderiu.
+     */
+    public record DesafioResponse(UUID id, String titulo, String descricao, String premio, String empate, java.time.LocalDate inicio,
+                                  java.time.LocalDate fim, Instant sincronizaAte, UUID podId, String podNome, String situacao,
+                                  int participantes, boolean participando, List<Colocado> placar, Instant premioEntregueEm,
+                                  String revisao) {}
 
     /** {@code podId} nulo = mural geral. */
     public record PostExportado(UUID id, String tipo, String texto, String videoUrl, boolean fixado, boolean oculto, Instant criadoEm,

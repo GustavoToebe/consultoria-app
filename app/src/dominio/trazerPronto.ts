@@ -22,6 +22,8 @@ export interface ItemDaConferencia {
   vinculado: boolean;
   /** O que falta ou não ficou claro, em frases curtas; vazia = reconhecido. */
   duvidas: string[];
+  /** De onde veio o nome e o que ele traz ({@link comOrigem}). */
+  origem?: string;
 }
 
 /** Uma sessão ou refeição lida. */
@@ -47,6 +49,10 @@ export function contarConferencia(grupos: readonly GrupoDaConferencia[], ignorad
   const valendo = grupos.flatMap((g) => g.itens).filter((i) => !ignorados.includes(i.uid));
   return { entram: valendo.length, pendentes: valendo.filter((i) => i.duvidas.length > 0).length };
 }
+
+/** Cada item diz de onde veio: do Dicionário da consultoria, da IA ou do leitor do sistema. */
+export const comOrigem = (grupos: readonly GrupoDaConferencia[], { doDicionario, comIa }: { doDicionario: (termo: string) => boolean; comIa?: boolean }): GrupoDaConferencia[] =>
+  grupos.map((g) => ({ ...g, itens: g.itens.map((i) => ({ ...i, origem: doDicionario(i.termo) ? 'Do Dicionário' : comIa ? 'Lido pela IA' : 'Lido pelo sistema' })) }));
 
 export const ehSegura = (nota: number) => nota >= NOTA_SUGESTAO_SEGURA;
 /** "confiança 92%". */

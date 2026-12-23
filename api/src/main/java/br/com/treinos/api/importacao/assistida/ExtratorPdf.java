@@ -1,6 +1,7 @@
 package br.com.treinos.api.importacao.assistida;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
 
 /**
  * Extrator textual de PDFs usando Apache PDFBox ({@link Loader#loadPDF(byte[])} + {@link PDFTextStripper} página a
@@ -20,6 +22,11 @@ public final class ExtratorPdf {
 
     static final int PAGINAS_MAXIMAS = 200;
     static final int CARACTERES_MAXIMOS = 500_000;
+    /** Leituras ao mesmo tempo na API toda (laudo, leitura única e importação); quem chega depois espera a vez. */
+    static final int VAGAS = 2;
+    static final Semaphore LENDO = new Semaphore(VAGAS, true);
+    // shortcut: como no ImportadorPdfContrato, o teto não segura bomba de Flate num content stream; fica para a mesma frente.
+    private static final long MEMORIA_MAXIMA = 64L * 1024 * 1024;
 
     private ExtratorPdf() {
     }
@@ -61,7 +68,9 @@ public final class ExtratorPdf {
             throw new ExtracaoRecusadaException("PDF_CORROMPIDO");
         }
 
-        try (PDDocument documento = Loader.loadPDF(bytes)) {
+        LENDO.acquireUninterruptibly();
+        try (PDDocument documento = Loader.loadPDF(bytes, "", null, null,
+                MemoryUsageSetting.setupMainMemoryOnly(MEMORIA_MAXIMA).streamCache)) {
             int paginasTotal = documento.getNumberOfPages();
             if (paginasTotal <= 0) {
                 throw new ExtracaoRecusadaException("PDF_SEM_PAGINAS");
@@ -141,6 +150,8 @@ public final class ExtratorPdf {
             throw new ExtracaoRecusadaException("PDF_PROTEGIDO_POR_SENHA");
         } catch (IOException | RuntimeException e) {
             throw new ExtracaoRecusadaException("PDF_CORROMPIDO");
+        } finally {
+            LENDO.release();
         }
     }
 

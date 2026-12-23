@@ -29,6 +29,7 @@ import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { AtividadeRecente } from './AtividadeRecente';
 import type { useAcompanhamentoDoAluno } from './CartaoFrequencia';
+import { CartaoGamificacaoDoAluno } from './gamificacao/CartaoGamificacaoDoAluno';
 import { ICONE_DO_SELO } from './iconesDosSelos';
 import { AvisoDeLesoesNoResumo, UltimaMedicao } from './PesoELesoesNoResumo';
 import { usePlanosDaPasta, type CargaDosPlanos } from './usePlanosDaPasta';
@@ -84,6 +85,7 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
   const passo = proximoPassoDoAluno({
     aluno, atualizacao: a, pasta: dados?.pasta ?? null, pastas: dados?.pastas ?? [], hoje,
     fontes: { atualizacao: fonteAtualizacao, pastas: fontePastas },
+    podeRenovar: pode('PASTA_ALTERAR'),
   });
   const pasta = dados?.pasta ?? null;
   const selo = a ? statusAtualizacaoTreinador(a, hoje) : null;
@@ -194,6 +196,8 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
 
       {!tresColunas && sensivel ? <AvisoDeLesoesNoResumo alunoId={aluno.id} aoVerLesoes={() => aoAbrirAba('ficha')} /> : null}
       {!tresColunas ? <AtividadeRecente alunoId={aluno.id} aoAbrirPasta={(p) => confirmar(() => aoAbrirPasta(p))} /> : null}
+
+      <CartaoGamificacaoDoAluno alunoId={aluno.id} />
     </View>
   );
 }

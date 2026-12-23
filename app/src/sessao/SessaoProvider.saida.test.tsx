@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { renovarSessao } from '../api/cliente';
 import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
 import { SessaoProvider, useSessao } from './SessaoProvider';
@@ -116,5 +117,18 @@ describe('treinador na tela de bloqueio, sem o `LembretesDoTreinador` montado', 
   it('"Sair" encerra os lembretes de compromisso agendados', async () => {
     await Renderer.act(async () => sessao().sair());
     expect(encerrarLembretesDeCompromisso).toHaveBeenCalledWith('treinador-1');
+  });
+
+  it('abrir o app com a sessão já recusada também encerra os lembretes agendados', async () => {
+    // O perfil salvo pela sessão anterior (o do `beforeEach`) continua no aparelho; agora o servidor recusa o refresh.
+    jest.mocked(encerrarLembretesDeCompromisso).mockClear();
+    jest.mocked(renovarSessao).mockResolvedValueOnce(null);
+    let outra!: import('react-test-renderer').ReactTestRenderer;
+    await Renderer.act(async () => {
+      outra = Renderer.create(<SessaoProvider>{null}</SessaoProvider>);
+    });
+    expect(encerrarLembretesDeCompromisso).toHaveBeenCalledWith('treinador-1');
+    expect(await AsyncStorage.getItem('treinos:perfil')).toBeNull();
+    await Renderer.act(async () => outra.unmount());
   });
 });

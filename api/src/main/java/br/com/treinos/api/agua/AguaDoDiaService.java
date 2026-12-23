@@ -1,6 +1,8 @@
 package br.com.treinos.api.agua;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import org.springframework.context.ApplicationEventPublisher;
 import br.com.treinos.api.agua.AguaDoDiaDtos.AguaRegistrada;
 import br.com.treinos.api.agua.AguaDoDiaDtos.ItemDeAgua;
 import br.com.treinos.api.agua.AguaDoDiaDtos.PreferenciaRequest;
@@ -69,8 +71,11 @@ public class AguaDoDiaService {
     private final AlunoRepository alunos;
     private final JsonMapper json;
 
+    private final ApplicationEventPublisher eventos;
+
     public AguaDoDiaService(AguaDoDiaUpsert upsert, AguaDoDiaRepository registros, PreferenciaDeAguaRepository preferencias,
-                            MetaDeAguaDoAlunoRepository metasDoTreinador, AlunoRepository alunos, JsonMapper json) {
+                            MetaDeAguaDoAlunoRepository metasDoTreinador, AlunoRepository alunos, JsonMapper json, ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.upsert = upsert;
         this.registros = registros;
         this.preferencias = preferencias;
@@ -99,6 +104,7 @@ public class AguaDoDiaService {
             existentes.putIfAbsent(r.id(), new AguaDoDiaUpsert.Chave(alunoId, r.data()));
             resultados.add(new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null));
         }
+        eventos.publishEvent(new AtividadeDoAluno(consultoriaId, alunoId));
         return new LoteResponse(resultados);
     }
 

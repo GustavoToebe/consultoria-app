@@ -1,6 +1,8 @@
 package br.com.treinos.api.marcacaodieta;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.treinos.api.gamificacao.AtividadeDoAluno;
+import org.springframework.context.ApplicationEventPublisher;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
@@ -58,8 +60,11 @@ public class MarcacaoDaDietaService {
     private final AlunoRepository alunos;
     private final JsonMapper json;
 
+    private final ApplicationEventPublisher eventos;
+
     public MarcacaoDaDietaService(MarcacaoDaDietaUpsert upsert, MarcacaoDaDietaRepository registros,
-                                  PreferenciaDeMarcacaoRepository preferencias, AlunoRepository alunos, JsonMapper json) {
+                                  PreferenciaDeMarcacaoRepository preferencias, AlunoRepository alunos, JsonMapper json, ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.upsert = upsert;
         this.registros = registros;
         this.preferencias = preferencias;
@@ -85,6 +90,7 @@ public class MarcacaoDaDietaService {
             existentes.putIfAbsent(r.id(), new MarcacaoDaDietaUpsert.Chave(alunoId, r.data()));
             resultados.add(new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null));
         }
+        eventos.publishEvent(new AtividadeDoAluno(consultoriaId, alunoId));
         return new LoteResponse(resultados);
     }
 

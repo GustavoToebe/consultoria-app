@@ -22,7 +22,7 @@ import {
  * (âmbar) com as mesmas palavras na lista, no cabeçalho e no cartão Acesso ao app, "Reativar acesso" na Situação e o ⋯
  * "Ações do acesso" com "Pausar acesso até quitar" (desabilitado sem cobrança vencida nas cobranças do aluno) e "Desativar
  * acesso"; desde 30/11, "Nunca pausar automaticamente este aluno" e o desfazer no mesmo ⋯ (`docs/planos/inadimplencia.md`); e
- * pausar/reativar na DetalheDaCobranca vencida. Só dados fictícios.
+ * pausar/reativar na DetalheDaCobranca vencida (que fecha a cada ação; 23/12). Só dados fictícios.
  */
 
 const ALUNO_ID = ALUNO_FINANCEIRO_ID;
@@ -410,12 +410,16 @@ for (const largura of [390, 1280]) {
       });
 
       const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
+        ...(await rotasDoTreinador(page, () => aluno)),
         ...(await sessaoComFinanceiro(page)),
         ...rotasDoFinanceiro(estado),
         'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+        [`GET /alunos/${ALUNO_ID}/cobrancas`]: (_p, route) => json(route, estado.cobrancas),
         [`POST /cobrancas/${vencida.id}/link`]: { corpo: { url: LINK_DE_PAGAMENTO } },
         [`POST /alunos/${ALUNO_ID}/pausar-acesso`]: (_p, route) => {
           aluno = { ...aluno, acessoDesativadoEm: '2026-10-19T13:00:00Z', acessoDesativadoMotivo: 'ATRASO' };
+          // A cobrança sai da página recarregada: com o detalhe aberto, ele viraria "Cobrança não encontrada".
+          estado.cobrancas = [];
           return json(route, aluno);
         },
         [`POST /alunos/${ALUNO_ID}/reativar-acesso`]: (_p, route) => {
@@ -436,7 +440,7 @@ for (const largura of [390, 1280]) {
         await expect(mais).toBeVisible();
       };
 
-      // Pausar acesso pelo ⋯ da cobrança vencida.
+      // Pausar acesso pelo ⋯ da cobrança vencida: o detalhe fecha.
       await abrirMais();
       await expect(mais.getByRole('button', { name: /^Reativar acesso/ })).toHaveCount(0);
       await mais.getByRole('button', { name: /^Pausar acesso até quitar/ }).click();
@@ -444,9 +448,15 @@ for (const largura of [390, 1280]) {
       await expect(painelPausar).toBeVisible();
       await painelPausar.getByRole('button', { name: 'Pausar acesso' }).click();
       await expect(page.getByText('Acesso do aluno pausado até a quitação.')).toBeVisible();
-      await expect(acessoAoApp).toContainText('pausado até a quitação');
+      await expect(modal).toHaveCount(0);
+      await expect(page.getByText('Cobrança não encontrada')).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
 
-      // Reativar acesso pelo ⋯ da cobrança vencida: o item troca.
+      // Reativar pelo ⋯ da mesma cobrança, aberta pela ficha (que informa o motivo do acesso): o item troca e o detalhe fecha.
+      estado.cobrancas = [vencida];
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=ficha`);
+      await page.getByRole('button', { name: /^Abrir cobrança de / }).click();
+      await expect(acessoAoApp).toContainText('pausado até a quitação');
       await abrirMais();
       await expect(mais.getByRole('button', { name: /^Pausar acesso até quitar/ })).toHaveCount(0);
       await mais.getByRole('button', { name: /^Reativar acesso/ }).click();
@@ -454,10 +464,7 @@ for (const largura of [390, 1280]) {
       await expect(painelReativar).toBeVisible();
       await painelReativar.getByRole('button', { name: 'Reativar acesso' }).click();
       await expect(page.getByText('Acesso do aluno reativado.')).toBeVisible();
-      await expect(acessoAoApp).toContainText('Pausar acesso até quitar');
-      await abrirMais();
-      await expect(mais.getByRole('button', { name: /^Pausar acesso até quitar/ })).toBeVisible();
-      await expect(mais.getByRole('button', { name: /^Reativar acesso/ })).toHaveCount(0);
+      await expect(modal).toHaveCount(0);
 
       expect(pedidos.some((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ALUNO_ID}/pausar-acesso`)).toBe(true);
       expect(pedidos.some((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ALUNO_ID}/reativar-acesso`)).toBe(true);

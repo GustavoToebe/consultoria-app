@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { BackHandler, Platform } from 'react-native';
 
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
+import { depoisDeFecharAsFolhas } from '../ui/historicoDasFolhas';
 
 /**
  * Sair do exercício volta UMA tela, para a divisão (pedido do Gustavo, 01/12; antes ia à lista Treino): a seta do topo e o
@@ -13,7 +14,8 @@ import { useSaidaGuardada } from '../ui/GuardaDeSaida';
  */
 export function useSairDaExecucao(destino: Href): () => void {
   const { confirmar } = useSaidaGuardada();
-  const sair = () => confirmar(() => router.dismissTo(destino));
+  // Logo depois de uma Folha (o descanso), ela ainda não devolveu a entrada do histórico: navegar agora era desfeito.
+  const sair = () => confirmar(() => depoisDeFecharAsFolhas(() => router.dismissTo(destino)));
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
     const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {

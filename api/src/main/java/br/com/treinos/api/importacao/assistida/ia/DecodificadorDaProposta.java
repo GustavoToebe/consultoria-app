@@ -1,7 +1,9 @@
 package br.com.treinos.api.importacao.assistida.ia;
 
+import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.treino.ConteudoTreino;
+import br.com.treinos.api.treino.ValidadorTreino;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -10,6 +12,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -26,18 +29,27 @@ final class DecodificadorDaProposta {
      * Formato pedido aos dois provedores. É um formato simples, convertido aqui para o do plano: sem ele a IA
      * inventava a estrutura e nada decodificava (25/11/2026: 16 alunos vazios num PDF de um aluno só).
      */
-    static final String FORMATO_DA_RESPOSTA = """
+    private static final String CABECALHO = """
             Formato da resposta (JSON):
             {"grupos": [{"nomeAluno": texto ou null, "objetivo": texto ou null, "observacoes": texto ou null,
               "situacao": a situação do aluno escrita no documento, como está ("Ativo", "Inativo", "Pausado"), ou null
                 se o documento não diz,
+            """;
+
+    private static final String CAMPO_PESOS = """
               "pesos": [{"data": "AAAA-MM-DD", "kg": número, "observacao": texto ou null}],
+            """;
+
+    private static final String CAMPO_TREINO = """
               "treino": {"sessoes": [{"nome": texto, "diaSemana": 1 (segunda) a 7 (domingo) ou null,
                 "exercicios": [{"nome": texto como está no documento,
                   "observacao": carga em kg ("Carga no documento: 60 kg"), técnica que não coube nos campos
                     ou outra nota, ou null,
                   "cadencia": "3-1-1-0" (4 partes separadas por hífen, cada uma de 0 a 9 ou X) ou null,
                   "isometriaSegundos": 1 a 120 ou null,
+                  "grupo": {"tipo": "SUPERSET" (bi-set ou superset), "AGONISTA_ANTAGONISTA", "TRI_SET", "GIANT_SET",
+                    "CIRCUITO", "PRE_EXAUSTAO" ou "POS_EXAUSTAO", "id": número, "voltas": voltas do circuito ou null}
+                    ou null,
                   "series": [{"quantidade": quantas séries iguais, "tipo": o CODIGO da metodologia ou null,
                     "repsMin": número ou null, "repsMax": número ou null, "amrap": true ou null,
                     "rir": 0 a 10 ou null, "rpe": 1 a 10, de meio em meio, ou null,
@@ -46,14 +58,23 @@ final class DecodificadorDaProposta {
                     "tecnica": "REST_PAUSE", "CLUSTER", "DROP_SET" ou null, "pausas": número ou null,
                     "blocos": [repetições de cada bloco do cluster, ex. 4, 2] ou null, "quedas": número ou null,
                     "reducaoPercentual": número ou null, "pausaSegundos": número ou null}]}]}]} ou null,
+            """;
+
+    private static final String CAMPO_DIETA = """
               "dieta": {"aguaLitros": número ou null, "refeicoes": [{"nome": texto, "horario": "HH:MM" ou null,
                 "modoDePreparo": texto ou null,
                 "opcoes": [{"itens": [{"nome": texto, "quantidade": número ou null, "unidade": "g", "ml", "un" ou outra curta}]}]}],
                 "suplementos": [{"nome": texto, "dose": texto ou null, "horario": texto ou null, "observacao": texto ou null}],
                 "medicacoes": [{"nome": texto, "principioAtivo": texto ou null, "concentracao": texto ou null,
                   "dose": texto ou null, "horario": texto ou null, "observacao": texto ou null}]} ou null}]}
+            """;
+
+    private static final String UM_POR_ALUNO = """
             Um item de "grupos" por ALUNO, nunca por sessão, refeição ou página: um documento de um aluno só gera um item.
             Todas as sessões e refeições do mesmo aluno ficam dentro do mesmo item.
+            """;
+
+    private static final String REGRAS_DO_TREINO = """
             "tecnica" só quando o documento escreve a técnica da série (rest pause, cluster, drop set); qualquer outra
             técnica vai em "observacao". Cluster: "blocos" e "repsMin" = "repsMax" = soma dos blocos.
             "amrap": true só quando o documento escreve AMRAP ou "máximo de repetições"; aí "repsMin" e "repsMax" ficam null.
@@ -62,16 +83,90 @@ final class DecodificadorDaProposta {
             "percentualMin"/"percentualMax": percentual da carga de trabalho (a WS), ex. "70 a 85% da WS"; um valor só
             vai em "percentualMin". Percentual do 1RM não é da WS: vai em "observacao".
             Carga em kg não tem campo de série: vai em "observacao" do exercício, como "Carga no documento: 60 kg".
+            "grupo": só quando o texto diz que exercícios são feitos em sequência (bi-set, superset, tri-set, giant set,
+            circuito, pré ou pós-exaustão, marcas como "A1" e "A2", ou "+" ligando dois nomes). Cada exercício é um item
+            próprio, um ao lado do outro, com o mesmo "tipo" e o mesmo "id"; cada conjunto tem um "id" diferente.
+            "voltas" só quando o documento escreve.
+            """;
+
+    private static final String REGRAS_GERAIS = """
             "aguaLitros": só a meta de água por dia, se estiver escrita. "modoDePreparo": só se houver receita escrita.
             "1 aquec, 2 prep, 3 válidas": três grupos de séries do mesmo exercício (aquecimento, preparação e válidas,
             as de trabalho); a faixa de repetições escrita vale só para as válidas. A borda laranja em volta de exercícios
             (superset) ou de alimentos (opções de substituição) não aparece no texto: não invente esse agrupamento.
             Em planilhas, a linha "Colunas:" dá o nome de cada coluna; as linhas seguintes são os dados.
+            """;
+
+    private static final String REGRAS_DOS_COMPLEMENTOS = """
             "suplementos": whey, creatina, vitaminas e similares. "medicacoes": remédios, hormônios, anabolizantes,
             ergogênicos e qualquer outra substância com dose (ex.: "Testosterona enantato 250 mg/sem").
+            """;
+
+    private static final String SEM_INVENTAR = """
             Copie como está escrito, sem opinar nem calcular nada sobre saúde. Nada de kcal nem macros: vêm da biblioteca.
             Não invente: o que não estiver escrito fica null.
             """;
+
+    static final String FORMATO_DA_RESPOSTA = CABECALHO + CAMPO_PESOS + CAMPO_TREINO + CAMPO_DIETA + UM_POR_ALUNO
+            + REGRAS_DO_TREINO + REGRAS_GERAIS + REGRAS_DOS_COMPLEMENTOS + SEM_INVENTAR;
+
+    private static final String FORMATO_DA_MOBILIDADE = """
+            Formato da resposta (JSON):
+            {"mobilidade": {"secoes": [{"titulo": texto ou null,
+              "itens": [{"nome": texto como está no documento, "prescricao": séries, repetições ou tempo como está escrito,
+                ou null, "observacao": texto ou null, "videoUrl": o link escrito no documento ou null}]}]}}
+            Copie como está escrito, sem opinar sobre saúde. Não invente: o que não estiver escrito fica null.
+            """;
+
+    /** O formato só do alvo da leitura (menor e mais certeiro); sem alvo, o da importação inteira. */
+    static String formato(br.com.treinos.api.leitura.Alvo alvo) {
+        if (alvo == null) {
+            return FORMATO_DA_RESPOSTA;
+        }
+        return switch (alvo) {
+            case TREINO -> CABECALHO + CAMPO_TREINO.stripTrailing().replaceAll(",$", "}]}\n") + UM_POR_ALUNO
+                    + REGRAS_DO_TREINO + REGRAS_GERAIS + SEM_INVENTAR;
+            case DIETA -> CABECALHO + CAMPO_DIETA + UM_POR_ALUNO + REGRAS_GERAIS + REGRAS_DOS_COMPLEMENTOS
+                    + SEM_INVENTAR;
+            case MOBILIDADE -> FORMATO_DA_MOBILIDADE;
+            case EXAME -> throw new IllegalArgumentException("O exame tem leitor próprio.");
+        };
+    }
+
+    /** A abertura da instrução de sistema, conforme o alvo. */
+    static String oQueExtrair(br.com.treinos.api.leitura.Alvo alvo) {
+        if (alvo == null) {
+            return "Extraia cadastros de alunos, evolução de peso, treinos, dietas, suplementos e medicações.\n";
+        }
+        return switch (alvo) {
+            case TREINO -> "Extraia só o treino do documento.\n";
+            case DIETA -> "Extraia só a dieta do documento, com suplementos e medicações.\n";
+            case MOBILIDADE -> "Extraia só a mobilidade e os alongamentos do documento.\n";
+            case EXAME -> throw new IllegalArgumentException("O exame tem leitor próprio.");
+        };
+    }
+
+    private static br.com.treinos.api.receitas.ConteudoMobilidade mobilidade(JsonNode no, Avisos avisos) {
+        List<br.com.treinos.api.receitas.ConteudoMobilidade.Secao> secoes = new ArrayList<>();
+        for (JsonNode s : lista(no.path("secoes"), 10, avisos, "Mobilidade: só as 10 primeiras seções entraram.")) {
+            List<br.com.treinos.api.receitas.ConteudoMobilidade.Item> itens = new ArrayList<>();
+            for (JsonNode i : lista(s.path("itens"), 40, avisos, "Mobilidade: só os 40 primeiros itens de cada seção entraram.")) {
+                String nome = texto(i, "nome", 120, avisos, "um nome de item");
+                if (nome != null) {
+                    String video = texto(i, "videoUrl", 500);
+                    itens.add(new br.com.treinos.api.receitas.ConteudoMobilidade.Item(UUID.randomUUID(), nome,
+                            texto(i, "prescricao", 120, avisos, "uma prescrição"),
+                            video != null && video.startsWith("https://") ? video : null,
+                            texto(i, "observacao", 300, avisos, "uma observação")));
+                }
+            }
+            if (!itens.isEmpty()) {
+                secoes.add(new br.com.treinos.api.receitas.ConteudoMobilidade.Secao(UUID.randomUUID(),
+                        texto(s, "titulo", 80, avisos, "um título de seção"), List.copyOf(itens)));
+            }
+        }
+        return secoes.isEmpty() ? null : new br.com.treinos.api.receitas.ConteudoMobilidade(null, List.copyOf(secoes));
+    }
 
     // shortcut: corta em 1500 nomes por lista, trocar por busca dos nomes mais próximos do texto se a biblioteca passar disso.
     private static final int MAXIMO_DE_NOMES_DA_BIBLIOTECA = 1500;
@@ -157,6 +252,14 @@ final class DecodificadorDaProposta {
         throw new IllegalStateException("Resposta da IA com objeto JSON incompleto.");
     }
 
+    /** O Dicionário por tipo: o de exercício (ou o da mobilidade) e, quando outro, o de alimento. */
+    static String trechoDosApelidos(ContextoIa contexto) {
+        String texto = "Apelidos da consultoria: " + formatarApelidos(contexto.apelidosConhecidos()) + ".\n";
+        Map<String, String> alimentos = contexto.apelidosDeAlimentos();
+        return alimentos == null || alimentos.isEmpty() || alimentos.equals(contexto.apelidosConhecidos()) ? texto
+                : texto + "Apelidos de alimentos da consultoria: " + formatarApelidos(alimentos) + ".\n";
+    }
+
     static String formatarApelidos(Map<String, String> apelidos) {
         if (apelidos == null || apelidos.isEmpty()) {
             return "Nenhum";
@@ -195,6 +298,13 @@ final class DecodificadorDaProposta {
 
     static ResultadoInterpretacao decodificar(JsonMapper json, JsonNode root, ContextoIa contexto) {
         List<ResultadoInterpretacao.PropostaGrupo> grupos = new ArrayList<>();
+        if (contexto.alvo() == br.com.treinos.api.leitura.Alvo.MOBILIDADE) {
+            br.com.treinos.api.receitas.ConteudoMobilidade lida = mobilidade(root.path("mobilidade"), new Avisos());
+            if (lida == null) {
+                throw new IllegalStateException("Resposta da IA sem nenhum item de mobilidade.");
+            }
+            return new ResultadoInterpretacao(List.of(), List.of(), null, lida);
+        }
 
         JsonNode gruposNode = root.path("grupos");
         if (gruposNode.isArray()) {
@@ -271,6 +381,7 @@ final class DecodificadorDaProposta {
                 "Treino: só as " + MAX_SESSOES + " primeiras divisões entraram.")) {
             String nomeSessao = texto(s, "nome", 80, avisos, "um nome de divisão");
             List<ConteudoTreino.ExercicioPlano> exercicios = new ArrayList<>();
+            List<JsonNode> conjuntos = new ArrayList<>(); // o "grupo" de cada exercício que entrou, na mesma posição
             for (JsonNode e : lista(s.path("exercicios"), MAX_EXERCICIOS, avisos,
                     (nomeSessao == null ? "Treino" : nomeSessao) + ": só os " + MAX_EXERCICIOS + " primeiros exercícios entraram.")) {
                 String nome = texto(e, "nome", 120, avisos, "um nome de exercício");
@@ -312,13 +423,52 @@ final class DecodificadorDaProposta {
                         comNotas(texto(e, "observacao", 1000, avisos, "uma observação de exercício"), notas), true, "kg",
                         List.copyOf(series), cadencia != null && CADENCIA.matcher(cadencia).matches() ? cadencia : null,
                         inteiro(e, "isometriaSegundos", 1, 120), null));
+                conjuntos.add(e.path("grupo"));
             }
             if (!exercicios.isEmpty()) {
+                List<ConteudoTreino.Grupo> gruposDaSessao = conjugar(exercicios, conjuntos);
                 sessoes.add(new ConteudoTreino.Sessao(UUID.randomUUID(), nomeSessao,
-                        inteiro(s, "diaSemana", 1, 7), null, null, null, null, List.copyOf(exercicios)));
+                        inteiro(s, "diaSemana", 1, 7), null, null, null, null, List.copyOf(exercicios), gruposDaSessao));
             }
         }
         return sessoes.isEmpty() ? null : new ConteudoTreino(null, null, List.copyOf(sessoes));
+    }
+
+    /**
+     * Exercícios conjugados: os de mesmo "tipo" e "id" viram um grupo da sessão (e apontam para ele) quando estão um ao
+     * lado do outro e no tamanho que a técnica aceita; senão ficam soltos, com o conjugado anotado na observação (nada se
+     * perde e nada é inventado). A metodologia da consultoria é conferida depois, pelo {@code TiposDaMetodologia}.
+     */
+    private static List<ConteudoTreino.Grupo> conjugar(List<ConteudoTreino.ExercicioPlano> exercicios, List<JsonNode> conjuntos) {
+        Map<String, List<Integer>> porConjunto = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < conjuntos.size(); i++) {
+            String tipo = texto(conjuntos.get(i), "tipo");
+            if (tipo != null) {
+                String id = texto(conjuntos.get(i), "id");
+                tipo = tipo.toUpperCase(java.util.Locale.ROOT);
+                porConjunto.computeIfAbsent(("BI_SET".equals(tipo) ? ConteudoTreino.SUPERSET : tipo) + "|" + id,
+                        k -> new ArrayList<>()).add(i);
+            }
+        }
+        List<ConteudoTreino.Grupo> grupos = new ArrayList<>();
+        porConjunto.forEach((chave, membros) -> {
+            String tipo = chave.substring(0, chave.indexOf('|'));
+            boolean juntos = membros.getLast() - membros.getFirst() + 1 == membros.size();
+            if (!chave.endsWith("|null") && juntos && grupos.size() < 20
+                    && ValidadorTreino.tamanhoDoGrupoServe(tipo, membros.size())) {
+                Integer voltas = ConteudoTreino.CIRCUITO.equals(tipo)
+                        ? inteiro(conjuntos.get(membros.getFirst()), "voltas", 1, ValidadorTreino.MAXIMO_DE_VOLTAS) : null;
+                ConteudoTreino.Grupo grupo = new ConteudoTreino.Grupo(UUID.randomUUID(), tipo, null, voltas);
+                grupos.add(grupo);
+                membros.forEach(i -> exercicios.set(i, exercicios.get(i).comGrupoUid(grupo.uid())));
+            } else {
+                var combinacao = ConfiguracaoConsultoria.padrao().combinacao(tipo);
+                Set<String> nota = Set.of("Conjugado no documento: " + (combinacao == null ? "sim" : combinacao.nome()) + ".");
+                membros.forEach(i -> exercicios.set(i,
+                        exercicios.get(i).comObservacao(comNotas(exercicios.get(i).observacao(), nota))));
+            }
+        });
+        return List.copyOf(grupos);
     }
 
     /**

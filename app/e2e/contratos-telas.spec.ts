@@ -116,11 +116,10 @@ test.describe('ficha › Contratos em 1440', () => {
     expect(api.pedidos.find((p) => p.caminho.endsWith('/cancelar'))?.corpo).toEqual({ motivo: 'Aluno pediu outro plano.', versao: 0 });
   });
 
-  test('sem contratos: o vazio no centro com "Gerar contrato" e o que acontece ao gerar', async ({ page }) => {
+  // 22/12: o vazio diz só o que vale para este aluno; os casos por idade e os impedimentos ficam em `contratos-vazio.spec.ts`.
+  test('sem contratos: o vazio no centro com "Gerar contrato"', async ({ page }) => {
     await abrirFicha(page, 1440, []);
-    await expect(page.getByText('Nenhum contrato gerado para este aluno.')).toBeVisible();
-    await expect(page.getByText('O aluno assina no app, na aba Contratos da conta dele.')).toBeVisible();
-    await expect(page.getByText('O responsável assina por um link, sem conta no app.')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Nenhum contrato ainda' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Gerar contrato' })).toBeVisible();
   });
 });
@@ -228,9 +227,10 @@ test.describe('Modelos e regras', () => {
       await expect(page.getByRole('group', { name: titulo })).toBeVisible();
     }
     // Lado a lado e com a mesma altura.
-    const caixas = await Promise.all(['Recorrente (mensalidade)', 'Em branco', 'Importar'].map((n) => page.getByRole('group', { name: n }).boundingBox()));
-    expect(new Set(caixas.map((c) => Math.round(c!.y))).size).toBe(1);
-    expect(new Set(caixas.map((c) => Math.round(c!.height))).size).toBe(1);
+    // A grade nasce em 1 coluna e passa a 3 quando mede a largura: espera assentar antes de comparar.
+    const medir = () => Promise.all(['Recorrente (mensalidade)', 'Em branco', 'Importar'].map((n) => page.getByRole('group', { name: n }).boundingBox()));
+    await expect.poll(async () => new Set((await medir()).map((c) => Math.round(c!.y))).size).toBe(1);
+    expect(new Set((await medir()).map((c) => Math.round(c!.height))).size).toBe(1);
 
     const recorrente = MODELOS_DE_CONTRATO_PRONTOS.find((m) => m.chave === 'RECORRENTE')!;
     await page.getByRole('button', { name: `Começar do modelo pronto ${recorrente.nome}` }).click();

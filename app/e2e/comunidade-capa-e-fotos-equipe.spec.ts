@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ComentarioDoMural, PaginaDoMural, PostDoMural } from '../src/api/comunidadeTipos';
 import { sessaoDeAluno } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { muralDaEquipeFalso } from './mural-falso';
 
 /**
  * Comunidade, C25 (capa do vídeo pelo link do YouTube), C36 (a equipe anexa fotos no mural) e a mensagem do filtro de
@@ -224,15 +225,13 @@ for (const largura of [390, 1280]) {
       await simularApi(page, {
         ...(await sessaoDeAluno(page)),
         'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
-        'GET /aluno/comunidade/mural': { corpo: pagina(POST) },
+        'GET /aluno/comunidade/mural': (p, route) => json(route, muralDaEquipeFalso([POST], p)),
         'GET /aluno/comunidade/aulas': { corpo: [] },
-        'GET /aluno/comunidade/conquistas': { corpo: [] },
-        'GET /aluno/comunidade/ranking': { corpo: { posicao: 1, treinosConcluidos: 1, pontuacao: 10, participantes: 2, nivel: 1, xp: 10, xpNoNivel: 10, faltam: 90 } },
         'GET /aluno/comunidade/mural/{id}/comentarios': { corpo: { itens: comentarios, total: 0 } },
         'POST /aluno/comunidade/mural/{id}/comentarios': (_p, route) => json(route, e.corpo, e.status),
       });
-      await page.goto('/aluno/comunidade');
-      await page.getByRole('button', { name: /comentário/ }).first().click();
+      await page.goto('/aluno/comunidade?mural=alunos');
+      await page.getByRole('button', { name: /^Comentar, publicação de / }).click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
       const campo = folha.getByRole('textbox', { name: 'Seu comentário' });
       await campo.fill('Comentário fictício');

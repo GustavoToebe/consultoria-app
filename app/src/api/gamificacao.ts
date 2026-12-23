@@ -1,0 +1,22 @@
+import { requisicao } from './cliente';
+import type {
+  ConfiguracaoDaGamificacao, Emblema, GamificacaoDoAluno, NovidadesDaGamificacao, PaginaDoExtrato, RankingDoMes, ResumoDaGamificacao,
+} from './gamificacaoTipos';
+
+export const obterResumoDaGamificacao = () => requisicao<ResumoDaGamificacao>('/aluno/gamificacao');
+export const listarEmblemas = () => requisicao<Emblema[]>('/aluno/gamificacao/emblemas');
+export const obterExtratoDeXp = (pagina: number) => requisicao<PaginaDoExtrato>(`/aluno/gamificacao/extrato?pagina=${pagina}`);
+export const obterNovidadesDaGamificacao = () => requisicao<NovidadesDaGamificacao>('/aluno/gamificacao/novidades');
+export const marcarNovidadesVistas = () => requisicao<void>('/aluno/gamificacao/novidades/vistas', { metodo: 'POST' });
+/** `mes` em `AAAA-MM`; sem ele, o mês atual (Brasília). */
+export const obterRankingDoMes = (mes?: string) =>
+  requisicao<RankingDoMes>(`/aluno/gamificacao/ranking${mes ? `?mes=${encodeURIComponent(mes)}` : ''}`);
+export const participarDoRanking = (participa: boolean) =>
+  requisicao<void>('/aluno/gamificacao/ranking/participacao', { metodo: 'PUT', corpo: { participa } });
+export const avisarEmblemas = (avisar: boolean) => requisicao<void>('/aluno/gamificacao/avisos', { metodo: 'PUT', corpo: { avisar } });
+
+export const obterGamificacaoDoAluno = (alunoId: string) =>
+  requisicao<GamificacaoDoAluno>(`/alunos/${encodeURIComponent(alunoId)}/gamificacao`);
+export const obterConfiguracaoDaGamificacao = () => requisicao<ConfiguracaoDaGamificacao>('/consultoria/gamificacao');
+export const alterarConfiguracaoDaGamificacao = (corpo: ConfiguracaoDaGamificacao) =>
+  requisicao<ConfiguracaoDaGamificacao>('/consultoria/gamificacao', { metodo: 'PUT', corpo });

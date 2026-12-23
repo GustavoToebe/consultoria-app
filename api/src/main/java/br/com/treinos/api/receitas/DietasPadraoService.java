@@ -94,6 +94,7 @@ public class DietasPadraoService {
                 c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
                 c.getFonte(), c.getFatorCorrecao(), c.getFatorCoccao(), GrupoDoAlimento.doCatalogo(c.getGrupo())),
                 Exercicio.Origem.CATALOGO);
+        a.definirTracos(c.getTracos());
         // Como `BibliotecaService.copia`: a curadoria da V199 vai como está.
         a.definirMedidasCaseiras(c.getMedidasCaseiras());
         return a;

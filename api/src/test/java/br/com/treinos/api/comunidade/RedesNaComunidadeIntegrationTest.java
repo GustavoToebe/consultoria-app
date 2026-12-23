@@ -93,7 +93,7 @@ class RedesNaComunidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/aluno/meus-dados", loginA, 200).get("mostrarRedesNaComunidade").asBoolean()).isFalse();
         JsonNode desligado = perfilDeA(loginB);
         assertThat(desligado.has("redes")).isFalse();
-        assertThat(desligado.has("nivel")).isTrue(); // o perfil é visível: só as redes ficam de fora
+        assertThat(desligado.has("patente")).isTrue(); // o perfil é visível: só as redes ficam de fora
         assertThat(desligado.toString()).doesNotContain("ana_redes_ficticia").doesNotContain("ana_tg_ficticia");
 
         opcao(true);
@@ -133,7 +133,7 @@ class RedesNaComunidadeIntegrationTest extends AbstractIntegrationTest {
         opcao(true);
         jdbc.update("update aluno set data_nascimento = ? where id = ?", LocalDate.now(Fuso.BRASILIA).minusYears(15), alunoA);
         JsonNode menor = perfilDeA(loginB);
-        assertThat(menor.has("nivel")).isTrue(); // perfil_reservado = false: o perfil aparece, só as redes não
+        assertThat(menor.has("patente")).isTrue(); // perfil_reservado = false: o perfil aparece, só as redes não
         assertThat(menor.has("redes")).isFalse();
         assertThat(menor.toString()).doesNotContain("ana_redes_ficticia").doesNotContain("ana_tg_ficticia");
         assertThat(perfilDeA(loginA).get("redes").get("instagram").asString()).isEqualTo("ana_redes_ficticia");

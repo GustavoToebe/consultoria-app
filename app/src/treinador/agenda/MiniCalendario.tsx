@@ -88,8 +88,8 @@ const estilos = StyleSheet.create({
   // As setas encostam: o desenho de 32 fica dentro do alvo de 44.
   setas: { flexDirection: 'row', marginRight: -espaco(0.75) },
   semana: { flexDirection: 'row' },
-  letra: { flex: 1, height: 24, alignItems: 'center', justifyContent: 'center' },
-  dia: { flex: 1, height: 34, alignItems: 'center', justifyContent: 'center' },
+  letra: { flex: 1, height: 20, alignItems: 'center', justifyContent: 'center' },
+  dia: { flex: 1, height: 32, alignItems: 'center', justifyContent: 'center' },
   // Dentro do círculo, embaixo do número.
-  ponto: { position: 'absolute', bottom: 5, width: 4, height: 4, borderRadius: 2 },
+  ponto: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2 },
 });

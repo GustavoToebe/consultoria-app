@@ -26,6 +26,14 @@ public class IntegracaoRepositorio {
 
     public record ConviteDoAdministrador(UUID id, String nome, String email) { }
 
+    /** Dado pessoal: {@code toString} sem nada. */
+    public record NovoCliente(String email, String nome, String consultoria, String plano) {
+        @Override
+        public String toString() {
+            return "NovoCliente[***]";
+        }
+    }
+
     private final JdbcTemplate jdbc;
 
     public IntegracaoRepositorio(JdbcTemplate jdbc) {
@@ -106,6 +114,29 @@ public class IntegracaoRepositorio {
         return total == null ? 0 : total;
     }
 
+    // --- boas-vindas ao virar cliente (V215) -------------------------------------------------------------------------
+
+    /**
+     * Marca e devolve a quem escrever (o administrador ativo mais antigo), só se a consultoria está ATIVA, tem um e ainda não foi
+     * marcada. A conferência está no {@code UPDATE}: de duas chamadas simultâneas, só uma recebe a linha.
+     */
+    public Optional<NovoCliente> marcarBoasVindasCliente(UUID consultoriaId) {
+        return jdbc.query("update direitos_locais d set boas_vindas_cliente_em = now(), atualizado_em = now() "
+                        + "from consultoria c, (select u.email, u.nome from usuario u join perfil p on p.consultoria_id = u.consultoria_id "
+                        + "and p.id = u.perfil_id where u.consultoria_id = ? and u.papel = 'TREINADOR' and u.ativo and not u.tecnico "
+                        + "and p.ativo and p.acesso_total order by u.criado_em, u.id limit 1) a "
+                        + "where d.consultoria_id = ? and c.id = d.consultoria_id and d.situacao = 'ATIVA' "
+                        + "and d.boas_vindas_cliente_em is null returning a.email, a.nome, c.nome, d.plano_nome",
+                (rs, n) -> new NovoCliente(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)),
+                consultoriaId, consultoriaId).stream().findFirst();
+    }
+
+    /** Marca sem enviar a consultoria que já era cliente antes desta gravação, qualquer que seja a situação nova. */
+    public void dispensarBoasVindasCliente(UUID consultoriaId) {
+        jdbc.update("update direitos_locais set boas_vindas_cliente_em = now(), atualizado_em = now() "
+                + "where consultoria_id = ? and boas_vindas_cliente_em is null", consultoriaId);
+    }
+
     // --- convite do primeiro administrador ---------------------------------------------------------------------------
 
     public void inserirConviteDoAdministrador(UUID consultoriaId, String nome, String email, String codigoHash, Instant expiraEm) {
@@ -140,6 +171,61 @@ public class IntegracaoRepositorio {
     public void inserirSaida(UUID consultoriaId, String tipo, String corpo, String slugBase) {
         jdbc.update("insert into central_saida(id, consultoria_id, tipo, corpo, slug_base) values (?, ?, ?, ?, ?)",
                 UUID.randomUUID(), consultoriaId, tipo, corpo, slugBase);
+    }
+
+    /** O {@code criado_em} do pedido {@code FALHOU}, travado até o fim da transação (dois reenvios ao mesmo tempo: o segundo não acha). */
+    public Optional<Instant> travarSaidaFalhada(UUID consultoriaId, String tipo) {
+        return jdbc.query("select criado_em from central_saida where consultoria_id = ? and tipo = ? and situacao = 'FALHOU' for update",
+                (rs, n) -> rs.getTimestamp(1).toInstant(), consultoriaId, tipo).stream().findFirst();
+    }
+
+    /** De volta à fila, como novo: corpo remontado, sem tentativas e a partir do slug sem sufixo. */
+    public void reabrirSaida(UUID consultoriaId, String tipo, String corpo, String slugBase) {
+        jdbc.update("update central_saida set situacao = 'PENDENTE', corpo = ?, slug_base = ?, slug_n = 1, tentativas = 0, "
+                + "proxima_em = now(), ultimo_codigo = null, atualizado_em = now() "
+                + "where consultoria_id = ? and tipo = ? and situacao = 'FALHOU'", corpo, slugBase, consultoriaId, tipo);
+    }
+
+    /** Dado pessoal: {@code toString} sem nada. */
+    public record Fundador(String nome, String email, String telefone) {
+        @Override
+        public String toString() {
+            return "Fundador[***]";
+        }
+    }
+
+    /** O treinador mais antigo da consultoria (o mesmo critério de {@link #treinadorPorEmail}). */
+    public Optional<Fundador> fundador(UUID consultoriaId) {
+        return jdbc.query("select nome, email, telefone from usuario where consultoria_id = ? and papel = 'TREINADOR' and not tecnico "
+                + "order by criado_em, id limit 1", (rs, n) -> new Fundador(rs.getString(1), rs.getString(2), rs.getString(3)), consultoriaId)
+                .stream().findFirst();
+    }
+
+    /** Falhas terminais de todas as consultorias, com a contratação (se houver) que cada uma ganhou por outro caminho. */
+    private static final String FALHADAS = " from central_saida s left join direitos_locais d "
+            + "on d.consultoria_id = s.consultoria_id where s.situacao = 'FALHOU' and ";
+
+    public record SaidaFalhada(UUID id, UUID consultoriaId, String tipo, String codigo, Instant em) { }
+
+    /**
+     * Métrica do alerta: só o que ainda não tem contratação (o reenvio resolve). A {@code CONTRATACAO_DIVERGENTE} fica de fora:
+     * o reenvio a recusa e o alerta não sairia; ela segue no log e no relatório de erros ({@link #saidasFalhadas}).
+     */
+    public long saidasFalhadasPorResolver() {
+        return jdbc.queryForObject("select count(*)" + FALHADAS + "d.contratacao_id is null", Long.class);
+    }
+
+    public List<SaidaFalhada> saidasFalhadas() {
+        return jdbc.query("select s.id, s.consultoria_id, s.tipo, s.ultimo_codigo, s.atualizado_em" + FALHADAS
+                        + "(d.contratacao_id is null or s.ultimo_codigo = 'CONTRATACAO_DIVERGENTE')",
+                (rs, n) -> new SaidaFalhada(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
+                        rs.getString(4), rs.getTimestamp(5).toInstant()));
+    }
+
+    /** Retenção: só os encerrados ({@code ENTREGUE} e {@code FALHOU}), nunca um {@code PENDENTE}. */
+    public int apagarSaidasEncerradas(Instant antes) {
+        return jdbc.update("delete from central_saida where situacao in ('ENTREGUE', 'FALHOU') and atualizado_em < ?",
+                Timestamp.from(antes));
     }
 
     /**

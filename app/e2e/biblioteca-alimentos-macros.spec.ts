@@ -61,3 +61,20 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     });
   }
 }
+
+for (const largura of [390, 1280]) {
+  test(`${largura}px: a cópia do catálogo com traço mostra "Tr" e a legenda; sem dado continua "—"`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    const { naoTratadas, errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'BIBLIOTECA_LER'] })),
+      'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+      'GET /alimentos': { corpo: [{ ...alimento('a5', 'Abobrinha fictícia', 19, 1.1, 4.3, 0), tracos: ['gordura'] }] },
+    });
+    await page.goto('/treinador/biblioteca?aba=alimentos');
+    await expect(page.getByText('G Tr', { exact: true })).toBeVisible();
+    await expect(page.getByText('Fibra —', { exact: true })).toBeVisible();
+    await expect(page.getByText('Tr = traço (quantidade mínima)', { exact: true })).toBeVisible();
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

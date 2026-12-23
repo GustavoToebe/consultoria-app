@@ -7,6 +7,7 @@ import type { ValoresPdf } from '../dominio/configuracaoPdf';
 import { BORDA_SUAVE } from './cssDosTemas';
 import { ajustesDoGerador } from './cssDosAjustes';
 import { cabecalhoDoPdf, coresDoPdf, cssBase, esc, type Documento } from './html';
+import { cssDasSecoes, rodapeDaConsultoria, secoesMontadas, type ContatoDoPdf } from './secoes';
 
 export interface DadosPdfCargas {
   marca: Marca;
@@ -17,6 +18,8 @@ export interface DadosPdfCargas {
   divisoes: DivisaoRelatorio[];
   rodapePdf: string | null;
   emitidoEm: Date;
+  /** WhatsApp e redes da consultoria para o rodapé (`pdf/secoes`); só saem se ela ligou. */
+  contato?: ContatoDoPdf;
   /** Unidade de quem vê o PDF (padrão kg): cada um na dele, o aluno ou o treinador. */
   unidade?: UnidadeDeCarga;
 }
@@ -101,10 +104,12 @@ export function documentoCargas(d: DadosPdfCargas): Documento {
       periodo: `${dataParaTela(d.de)} a ${dataParaTela(d.ate)}`,
       emitidoEm: d.emitidoEm,
     }),
-    `<div class="resumo"><span><strong>${esc(d.aluno)}</strong><br><span class="suave">Período: ${esc(dataParaTela(d.de))} a ${esc(dataParaTela(d.ate))}</span></span>` +
-      `<span style="text-align:right"><strong style="color:${marcaTexto}">${total} ${total === 1 ? 'registro' : 'registros'}</strong><br><span class="pequeno">Agrupado por divisão do plano</span></span></div>`,
-    divisoes || '<p class="suave">Nenhum registro no período.</p>',
-    `<div class="rodape">${d.rodapePdf ? `${esc(d.rodapePdf)} · ` : ''}Carga e repetições como o aluno registrou no app.</div>`,
+    ...secoesMontadas('cargas', valores, {
+      RESUMO: `<div class="resumo"><span><strong>${esc(d.aluno)}</strong><br><span class="suave">Período: ${esc(dataParaTela(d.de))} a ${esc(dataParaTela(d.ate))}</span></span>` +
+        `<span style="text-align:right"><strong style="color:${marcaTexto}">${total} ${total === 1 ? 'registro' : 'registros'}</strong><br><span class="pequeno">Agrupado por divisão do plano</span></span></div>`,
+      CARGAS: divisoes || '<p class="suave">Nenhum registro no período.</p>',
+    }).map((s) => s.html),
+    `<div class="rodape">${d.rodapePdf ? `${esc(d.rodapePdf)} · ` : ''}Carga e repetições como o aluno registrou no app.</div>${rodapeDaConsultoria(valores, d.emitidoEm, d.contato)}`,
   ].join('');
 
   const css = `${cssBase(d.marca.corPrimaria, d.marca.temaPdf, d.marca.opcoesPdf)}
@@ -118,6 +123,6 @@ export function documentoCargas(d: DadosPdfCargas): Documento {
 .doc table, .doc .resumo { font-variant-numeric: tabular-nums; }
 .doc .carga { color: ${textoNoCinza}; font-weight: 700; }
 .doc .obs { display: inline-block; border-left: 3px solid #d4a017; padding-left: 5pt; font-style: italic; }
-${cssDoTemaDeCargas(valores.cabecalho.estilo, marca)}${ajustesDoGerador('CARGAS', valores)}`;
+${cssDoTemaDeCargas(valores.cabecalho.estilo, marca)}${ajustesDoGerador('CARGAS', valores)}${cssDasSecoes('cargas', valores)}`;
   return { titulo: `Cargas - ${d.aluno}`, css, corpo };
 }

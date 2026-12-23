@@ -24,7 +24,7 @@ const VAO = espaco(1);
 
 /**
  * Nota por números tocáveis (até 11 valores): cada número é um botão quadrado de 44 a 56 px, em linhas equilibradas, com
- * a seleção invertida do resto do app; os textos das pontas ficam embaixo, alinhados ao primeiro e ao último botão.
+ * a seleção neutra do resto do app (sem nota, todos com o contorno forte; com nota, só a escolhida); os textos das pontas ficam embaixo, alinhados ao primeiro e ao último botão.
  * No lugar do deslizante porque a pessoa vê todas as opções e acerta o número no primeiro toque, sem arrastar, e o
  * leitor de tela lê "7 de 10" como um grupo de opções.
  */
@@ -38,6 +38,8 @@ export function SeletorDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10,
     vibrar.leve();
     aoMudar(n === valor ? (limpavel ? null : n) : n);
   };
+  // Sem nota, o contorno forte diz que são botões: nos temas escuros `superficie2` quase some no cartão (~1,07:1).
+  const semNota = valor === null;
   const pontas = rotuloMinimo?.trim() || rotuloMaximo?.trim();
   return (
     <View style={estilos.campo}>
@@ -55,7 +57,7 @@ export function SeletorDeNota({ rotulo, valor, aoMudar, minimo = 0, maximo = 10,
                   width: lado, height: lado,
                   // Seleção neutra: a nota escolhida em `sobre` com o contorno forte (≥ 3:1 contra as vizinhas).
                   backgroundColor: ativo ? cores.sobre : pressed ? cores.sobre : cores.superficie2,
-                  borderColor: ativo ? cores.bordaCampo : cores.divisor,
+                  borderColor: ativo || semNota ? cores.bordaCampo : cores.divisor,
                 }]}>
                 <Texto numerico style={[estilos.numero, { color: cores.texto }, ativo ? { fontFamily: fontes.negrito } : null]}>{String(n)}</Texto>
               </Pressable>

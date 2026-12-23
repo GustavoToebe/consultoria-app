@@ -5,8 +5,10 @@ import {
 } from '../dominio/avaliacaoFisica';
 import { compararAvaliacoes, formatadorDeDatas, linhaDoPeso, type ColunaComparada } from '../dominio/comparacaoDeAvaliacoes';
 import { dataParaTela } from '../dominio/formatos';
+import { secoesVisiveis } from '../dominio/secoesDoPdf';
 import { base64DeTexto } from './base64';
-import { cabecalhoDoPdf, cssBase, esc, escLinhas, type Documento } from './html';
+import { cabecalhoDoPdf, cssBase, esc, escLinhas, valoresDoPdf, type Documento } from './html';
+import { cssDasSecoes, rodapeDaConsultoria, secoesMontadas, type ContatoDoPdf } from './secoes';
 
 /** Um ponto real do gráfico: data ISO `AAAA-MM-DD` e valor em cm (sem interpolar data sem medida). */
 export interface PontoDoGrafico {
@@ -35,6 +37,8 @@ export interface DadosPdfAvaliacaoFisica {
   /** Meta efetiva do peso (a mesma da tela): pinta a variação de peso, cintura, abdômen e quadril. Sem ela, tudo neutro. */
   meta?: MetaDoPeso | null;
   emitidoEm: Date;
+  /** WhatsApp e redes da consultoria para o rodapé (`pdf/secoes`); só saem se ela ligou. */
+  contato?: ContatoDoPdf;
 }
 
 const COR_A = '#1D4ED8';
@@ -188,6 +192,7 @@ export function documentoAvaliacaoFisica(d: DadosPdfAvaliacaoFisica): Documento 
   const c = compararAvaliacoes(d.avaliacoes, d.escolhidas);
   if (c.estado !== 'ok') throw new Error(c.mensagem);
   const { colunas } = c;
+  const valores = valoresDoPdf(d.marca);
   const escolhidasEmOrdem = colunas.map((col) => d.avaliacoes.find((a) => a.id === col.id)).filter((a): a is AvaliacaoFisica => !!a);
   // Variação de cada célula: desde a anterior com a medida entre TODAS as avaliações (a do histórico da tela).
   const variacaoEm = (coluna: ColunaDoHistorico, i: number): VariacaoCurta => {
@@ -221,20 +226,26 @@ export function documentoAvaliacaoFisica(d: DadosPdfAvaliacaoFisica): Documento 
       periodo: `${dataParaTela(colunas[0].data)} a ${dataParaTela(colunas[colunas.length - 1].data)}`,
       emitidoEm: d.emitidoEm,
     }),
+    ...secoesMontadas('avaliacaoFisica', valores, {
+      MEDIDAS: [
     '<h2>Comparativo de circunferências</h2>',
     '<p class="pequeno">Medidas em centímetros (cm), como registradas pela equipe.</p>',
     `<p class="pequeno referencia">${esc(c.referencia)}</p>`,
     // Sem as palavras de juízo (o teste "sem interpretação"): a variação de baixo pode vir de uma data que não está na tabela.
     '<p class="pequeno">Embaixo de cada valor, a diferença desde a avaliação anterior com a medida (▲ subiu, ▼ desceu, 0,0 igual; "Primeira" quando não há anterior), mesmo que essa data não esteja na tabela.</p>',
     grupos || '<p class="suave">Nenhuma medida nas datas escolhidas.</p>',
-    peso,
-    d.grafico ? blocoDoGrafico(d.grafico) : '',
-    observacoes.length
+      ].join('\n'),
+      PESO: peso,
+      GRAFICO: d.grafico ? blocoDoGrafico(d.grafico) : '',
+      OBSERVACOES: observacoes.length
       ? `<section class="obs-bloco"><h2>Observações</h2>${observacoes
           .map((a) => `<div class="bloco obs"><strong>${esc(dataParaTela(a.data))}</strong>: ${escLinhas(a.observacao)}</div>`)
           .join('')}</section>`
       : '',
-    '<div class="rodape">O peso é o registro de peso da mesma data; "—" quando não há registro.</div>',
+    }).map((s) => s.html),
+    // A nota explica a tabela do peso: sem a seção, ela sai junto.
+    (secoesVisiveis('avaliacaoFisica', valores).includes('PESO') ? '<div class="rodape">O peso é o registro de peso da mesma data; "—" quando não há registro.</div>' : '')
+      + rodapeDaConsultoria(valores, d.emitidoEm, d.contato),
   ].join('\n');
 
   // Verde e vermelho fixos, os mesmos do Peso no PDF da dieta (`pdfDieta.ts`): o PDF não segue o tema do app.
@@ -254,6 +265,6 @@ export function documentoAvaliacaoFisica(d: DadosPdfAvaliacaoFisica): Documento 
 .doc .grupo-bloco h3, .doc .grafico h3 { margin: 6pt 0 3pt; break-after: avoid; page-break-after: avoid; }
 .doc .legenda { display: flex; flex-wrap: wrap; gap: 4pt 14pt; }
 .doc .obs { margin: 4pt 0; padding: 4pt 0; border-bottom: 1px solid #ddd; overflow-wrap: anywhere; }
-`;
+${cssDasSecoes('avaliacaoFisica', valores)}`;
   return { titulo: `Avaliação física - ${d.aluno}`, css, corpo };
 }

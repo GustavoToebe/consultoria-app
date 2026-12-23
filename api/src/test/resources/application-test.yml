@@ -30,6 +30,9 @@ plataforma:
       chaves: "teste:Y2hhdmUtYWVzLTI1Ni1zby1kYS1zdWl0ZS10ZXN0ZSE="
       chave-ativa: teste
 treinos:
+  # A rotina da gamificação só roda quando o teste chama.
+  gamificacao:
+    job-agendado: false
   # Cerca de 52 testes mudam usuario/perfil por SQL direto, o que não invalida o cache: fora do CacheDeAutenticacaoIntegrationTest ele fica desligado.
   autenticacao:
     cache-ttl: 0s
@@ -120,6 +123,9 @@ treinos:
   # A rotina diária do reengajamento fica desligada: o teste chama RotinaDeReengajamento.rodar à mão.
   reengajamento:
     agendado: false
+  # Automações: o teste chama RotinaDeAutomacoes.rodar à mão.
+  automacoes:
+    agendado: false
   # Push ligado na suíte; o envio agendado fica desligado (o teste chama PushDoExpo.rodar à mão) e a URL do Expo é a do servidor
   # de mentira de cada teste. O modo desligado tem a sua classe (PushDesligadoIntegrationTest).
   push:
@@ -135,6 +141,12 @@ treinos:
     meta-app-secret: segredo-do-app-so-de-teste
     meta-verify-token: verify-token-so-de-teste
     envio-agendado: false
+  # Domínio de e-mail próprio ligado na suíte, com chave fictícia; o teste das rotas aponta a URL para o Resend de mentira. O modo
+  # desligado tem a sua classe (DominioDeEmailDesligadoIntegrationTest).
+  email-dominio:
+    habilitado: true
+    resend-api-key: re_so-da-suite-de-testes
+    resend-url: http://127.0.0.1:1
   pagamentos:
     habilitado: true
     # Chaves só desta suíte (32 bytes cada; a segunda é a "antiga" que ainda decifra); não servem fora do teste.

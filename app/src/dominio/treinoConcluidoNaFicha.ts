@@ -6,7 +6,7 @@ import type { SeloDaSerie } from './prescritoDaAtualizacao';
 import { textoSerie } from './relatorio';
 import { textoDaTroca } from './trocasDeExercicio';
 import type { UnidadeDeCarga } from './unidadeDeCarga';
-import { resumoDaConclusao, textoDaDuracao } from './conclusaoNaTela';
+import { textoDaDuracao } from './conclusaoNaTela';
 import { dataCurta } from './formatos';
 
 /**
@@ -61,11 +61,6 @@ export function textoDasMidias(midias: number | null | undefined): string | null
   return midias === 1 ? '1 foto ou vídeo' : `${midias} fotos e vídeos`;
 }
 
-/** Metadados da linha da lista: "Fiz tudo · 52 min · Esforço 7/10 · 2 fotos e vídeos" (só o que o aluno informou). */
-export function metadadosDaLinha(s: Pick<SessaoConcluidaDoServidor, 'resultado' | 'duracaoSegundos' | 'esforco' | 'midias'>): string {
-  return [resumoDaConclusao(s), textoDoEsforco(s.esforco), textoDasMidias(s.midias)].filter(Boolean).join(' · ');
-}
-
 /** O nome que o aluno deu ao registrar, só quando difere do nome da sessão do plano; senão nulo. */
 export function nomeRegistrado(s: Pick<SessaoConcluidaDoServidor, 'nome' | 'sessaoNome'>): string | null {
   const nome = s.nome?.trim();
@@ -91,13 +86,15 @@ export const textoDaDuracaoDoTreino = (s: Pick<SessaoConcluidaDoServidor, 'durac
   s.duracaoSegundos != null ? textoDaDuracao(s.duracaoSegundos) : null;
 
 /** A nota de um exercício: `texto` nulo = há nota, mas quem vê não tem `ALUNO_SENSIVEL_LER` (a API só manda nota com texto). */
-export interface NotaNaLinha { texto: string | null }
+export interface NotaNaLinha { texto: string | null; /** A nota menciona dor (o servidor decide). */ dor?: boolean }
 
 export interface ExercicioDoTreino {
   chave: string;
   /** O exercício da biblioteca (liga o recorde do treino ao cartão do exercício); nulo sem a biblioteca. */
   exercicioId: string | null;
   nome: string;
+  /** O nome do exercício registrado, sem a frase da troca; ausente quando só há nota. */
+  feito?: string;
   series: SerieFeita[];
   nota: NotaNaLinha | null;
 }
@@ -126,10 +123,10 @@ export function exerciciosDoTreino(
     const doExercicio = daSessao.filter((n) => n.exercicioUid === uid);
     if (!doExercicio.length) return null;
     const textos = doExercicio.map((n) => n.texto?.trim()).filter((t): t is string => !!t);
-    return { texto: textos.length ? textos.join('\n') : null };
+    return { texto: textos.length ? textos.join('\n') : null, ...(doExercicio.some((n) => n.dor) ? { dor: true } : {}) };
   };
   const sessao = dias.find((d) => d.data === s.data)?.sessoes.find((x) => x.planoVersaoId === s.planoVersaoId && x.sessaoUid === s.sessaoUid);
-  const registrados = (sessao?.exercicios ?? []).map((e) => ({ chave: e.exercicioUid, exercicioId: e.exercicioId, nome: nomeDe(e), series: e.series, nota: notaDe(e.exercicioUid) }));
+  const registrados = (sessao?.exercicios ?? []).map((e) => ({ chave: e.exercicioUid, exercicioId: e.exercicioId, nome: nomeDe(e), feito: e.nome, series: e.series, nota: notaDe(e.exercicioUid) }));
   const vistos = new Set(registrados.map((e) => e.chave));
   const soComNota: ExercicioDoTreino[] = [];
   for (const n of daSessao) {

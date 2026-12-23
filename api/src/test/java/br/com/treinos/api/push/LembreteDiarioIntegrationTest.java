@@ -186,12 +186,13 @@ class LembreteDiarioIntegrationTest extends AbstractIntegrationTest {
         assertThat(envios(a, "PENDENTE")).as("chave desligada").isZero();
 
         // Teste vencido, ainda sem o bloqueio da Central: ela não consegue entrar, então não recebe.
-        ContaLocalRepositorio vencida = org.mockito.Mockito.mock(ContaLocalRepositorio.class);
-        org.mockito.Mockito.when(vencida.direitos(org.mockito.ArgumentMatchers.any())).thenReturn(java.util.Optional.of(
-                new br.com.treinos.api.conta.DireitosLocais(a.consultoriaId(), UUID.randomUUID(), 1, "TRIAL", true, null, hoje.minusDays(1),
-                        "TESTE", "Teste", Map.of(), java.util.List.of(), java.time.Instant.now())));
-        new LembreteDiario(consultorias, vencida, alunos, usuarios, fila, push, new CicloProperties(true), transacoes).rodar(hoje);
+        jdbc.update("""
+                insert into direitos_locais (consultoria_id, contratacao_id, versao, situacao, acesso_liberado, plano_codigo,
+                    plano_nome, vigente_ate, confirmado_em) values (?, ?, 1, 'TRIAL', true, 'TESTE', 'Teste', ?, now())""",
+                a.consultoriaId(), UUID.randomUUID(), hoje.minusDays(1));
+        rotina.rodar(hoje);
         assertThat(envios(a, "PENDENTE")).as("teste vencido").isZero();
+        jdbc.update("delete from direitos_locais where consultoria_id = ?", a.consultoriaId());
 
         // Controle: desfeito tudo, ela recebe.
         rotina.rodar(hoje);
@@ -222,6 +223,25 @@ class LembreteDiarioIntegrationTest extends AbstractIntegrationTest {
             assertThat(jdbc.queryForObject("select count(*) from push_token where consultoria_id = ?", Integer.class,
                     a.consultoriaId())).isEqualTo(1);
         }
+    }
+
+    @Test
+    void envioDeOutroDiaECanceladoSemAvisar() throws Exception {
+        Aluna a = aluna();
+        ligar(a, true);
+        rotina.rodar(hoje);
+        UUID envio = jdbc.queryForObject("select id from push_envio where consultoria_id = ? and usuario_id = ?", UUID.class,
+                a.consultoriaId(), a.usuarioId());
+        assertThat(fila.lembreteAindaVale(a.consultoriaId(), a.usuarioId(), envio, hoje)).isTrue();
+        // A fila atrasou e o dia virou: ela não registrou o dia novo, mas o envio era do anterior.
+        assertThat(fila.lembreteAindaVale(a.consultoriaId(), a.usuarioId(), envio, hoje.plusDays(1))).isFalse();
+
+        // No job: a data do envio difere da de agora. Para a frente, porque para trás a limpeza de 6 h o expiraria antes.
+        jdbc.update("update push_envio set criado_em = criado_em + interval '1 day' where id = ?", envio);
+        job.rodar();
+
+        assertThat(envios(a, "CANCELADO")).isEqualTo(1);
+        assertThat(chamadasPara(a)).isEmpty();
     }
 
     @Test

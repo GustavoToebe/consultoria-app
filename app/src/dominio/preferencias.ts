@@ -41,11 +41,12 @@ export type CorDasSeries = 'TIPO' | 'ACAO';
 export type PreviaNoEditor = 'AUTOMATICA' | 'SEMPRE_ABERTA' | 'SEMPRE_MINIMIZADA';
 /** Forma de ver o editor de treino: `SIMPLES` mostra uma linha por exercício, `AVANCADO` a tabela de séries. Nada disso é guardado no treino. */
 export type ModoDoEditor = 'SIMPLES' | 'AVANCADO';
-export type ModoPdfDieta = 'simples' | 'detalhado';
+export type ModoPdfDieta = 'SIMPLES' | 'DETALHADO';
 
 /** Última escolha da folha "PDF da dieta". Fica no aparelho, como as outras preferências. */
 export interface PdfDietaPreferida {
-  modo: ModoPdfDieta;
+  /** `null`: a pessoa ainda não escolheu, e a folha abre na forma padrão da consultoria (Documentos em PDF). */
+  modo: ModoPdfDieta | null;
   periodo: PeriodoDaLista;
   /** Só mostra as colunas. A conta da lista usa os fatores mesmo com isto desligado. */
   fatores: boolean;
@@ -123,10 +124,14 @@ export interface Preferencias {
   avisoNoCelular: boolean;
   /**
    * Só treinador: agendas da Agenda escondidas neste aparelho (D2). Cada item é a chave de uma agenda fixa
-   * (`compromissos`, `atualizacoes`) ou o id de uma agenda pessoal; nenhuma oculta é o padrão. O id de uma agenda que não
+   * (`compromissos`, `atualizacoes`, `retornos`) ou o id de uma agenda pessoal; nenhuma oculta é o padrão. O id de uma agenda que não
    * existe mais fica guardado (a leitura da lista pode ter falhado): quem usa filtra com `agendasOcultasValidas`.
    */
   agendasOcultas: string[];
+  /** Agendas extras ligadas na Agenda (`dominio/agendaExtras`); nenhuma por padrão. */
+  agendasExtras: string[];
+  /** Agenda da equipe: cor por responsável. */
+  corPorResponsavel: boolean;
   /**
    * Só treinador: as horas à vista na grade do Dia e da Semana (22/12). Fora delas a grade fica recolhida, e abre quando há
    * algo marcado (`dominio/agendaPorDia.horasDaGrade`).
@@ -172,7 +177,7 @@ export interface Preferencias {
   aparelhos: Aparelho[];
 }
 
-/** Teto de itens e de tamanho de cada um em `agendasOcultas` (20 agendas pessoais + 2 fixas cabem com folga). */
+/** Teto de itens e de tamanho de cada um em `agendasOcultas` (20 agendas pessoais + 3 fixas cabem com folga). */
 export const AGENDAS_OCULTAS_MAXIMO = 64;
 export const AGENDA_OCULTA_TAMANHO_MAXIMO = 64;
 
@@ -206,12 +211,14 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   bordasReforcadas: false,
   barrasEscuras: true,
   diasSemRegistro: 7,
-  pdfDieta: { modo: 'simples', periodo: 'semana', fatores: true },
+  pdfDieta: { modo: null, periodo: 'semana', fatores: true },
   logoNaComparacao: true,
   mostrarFasesDoCiclo: true,
   lembretesCompromisso: false,
   avisoNoCelular: false,
   agendasOcultas: [],
+  agendasExtras: [],
+  corPorResponsavel: false,
   horarioDeTrabalho: { inicio: 6, fim: 22 },
   agruparAtualizacoes: true,
   gruposRecolhidos: [],
@@ -309,6 +316,8 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     lembretesCompromisso: typeof o.lembretesCompromisso === 'boolean' ? o.lembretesCompromisso : PREFERENCIAS_PADRAO.lembretesCompromisso,
     avisoNoCelular: typeof o.avisoNoCelular === 'boolean' ? o.avisoNoCelular : PREFERENCIAS_PADRAO.avisoNoCelular,
     agendasOcultas: agendasOcultasDe(o.agendasOcultas),
+    agendasExtras: agendasOcultasDe(o.agendasExtras),
+    corPorResponsavel: o.corPorResponsavel === true,
     horarioDeTrabalho: horarioDeTrabalhoDe(o.horarioDeTrabalho),
     agruparAtualizacoes: typeof o.agruparAtualizacoes === 'boolean' ? o.agruparAtualizacoes : PREFERENCIAS_PADRAO.agruparAtualizacoes,
     gruposRecolhidos: gruposRecolhidosDe(o.gruposRecolhidos),
@@ -361,7 +370,7 @@ function painelDoInicioDe(valor: unknown, diasLegado?: unknown): PainelDoInicioP
   };
 }
 
-/** Lista de textos sem repetir, sem vazio nem texto enorme, até o teto; qualquer outra coisa vira "nenhuma oculta". */
+/** Lista de textos sem repetir, sem vazio nem texto enorme, até o teto; qualquer outra coisa vira lista vazia (chaves de agenda). */
 function agendasOcultasDe(valor: unknown): string[] {
   if (!Array.isArray(valor)) return [];
   const itens = valor.filter((v): v is string => typeof v === 'string' && v.length > 0 && v.length <= AGENDA_OCULTA_TAMANHO_MAXIMO);
@@ -390,12 +399,12 @@ function gruposRecolhidosDe(valor: unknown): GrupoDoMenu[] {
   return Array.isArray(valor) ? GRUPOS_DO_MENU.filter((g) => valor.includes(g)) : [];
 }
 
-const MODOS_PDF:readonly ModoPdfDieta[] = ['simples', 'detalhado'];
+const MODOS_PDF: readonly ModoPdfDieta[] = ['SIMPLES', 'DETALHADO'];
 
 function pdfDietaDe(valor: unknown): PdfDietaPreferida {
   const o = valor && typeof valor === 'object' ? (valor as Record<string, unknown>) : {};
   return {
-    modo: entre(o.modo, MODOS_PDF, PREFERENCIAS_PADRAO.pdfDieta.modo),
+    modo: MODOS_PDF.find((m) => m === o.modo) ?? null,
     periodo: entre(o.periodo, PERIODOS_DA_LISTA, PREFERENCIAS_PADRAO.pdfDieta.periodo),
     fatores: typeof o.fatores === 'boolean' ? o.fatores : PREFERENCIAS_PADRAO.pdfDieta.fatores,
   };

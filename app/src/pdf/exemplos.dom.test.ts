@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import type { Fonte, Marca } from '../api/tipos';
-import { documentoDeExemploDeDieta, documentoDeExemploDeMobilidade, documentoDeExemploDeTreino } from './exemplos';
+import { documentoDeExemploDeDieta, documentoDeExemploDeTreino, EXEMPLO_DO_DOCUMENTO as EXEMPLOS } from './exemplos';
 import { cssDaPrevia, documentoCompleto } from './html';
 import { montarCorpo } from './imprimir.web';
 import { TEMAS_PDF } from './temas';
@@ -9,11 +9,10 @@ jest.mock('../dominio/uid', () => ({ novoUid: () => 'uid' }));
 
 const emitidoEm = new Date('2026-10-11T19:30:00Z');
 const marcaDe = (temaPdf: string): Marca => ({ id: 'm', nome: 'Consultoria de Exemplo', corPrimaria: '#C62828', fonteTitulo: 'METAL', temaPadrao: 'ESCURO', logoUrl: null, temaPdf });
-const EXEMPLOS = { treino: documentoDeExemploDeTreino, dieta: documentoDeExemploDeDieta, mobilidade: documentoDeExemploDeMobilidade };
 
 describe.each(TEMAS_PDF.map((t) => t.id))('documentos de exemplo no tema %s', (tema) => {
   describe.each(Object.entries(EXEMPLOS))('%s', (_nome, gerar) => {
-    const doc = gerar(marcaDe(tema), emitidoEm);
+    const doc = gerar(marcaDe(tema), emitidoEm, null);
 
     it('passa por montarCorpo sem perder conteúdo, link nem nó ativo', () => {
       const raiz = document.createElement('div');
@@ -46,7 +45,7 @@ describe.each(TEMAS_PDF.map((t) => t.id))('documentos de exemplo no tema %s', (t
     });
 
     it('é determinístico e o documento completo carrega o CSS do tema', () => {
-      expect(gerar(marcaDe(tema), emitidoEm)).toEqual(doc);
+      expect(gerar(marcaDe(tema), emitidoEm, null)).toEqual(doc);
       expect(documentoCompleto(doc)).toContain(`<style>${doc.css}</style>`);
     });
   });
@@ -64,9 +63,9 @@ const FONTES: Record<Fonte, true> = {
 };
 it.each(Object.keys(FONTES) as Fonte[])('documentos de exemplo com a fonte do nome %s: sem erro e iguais aos da Metal', (fonte) => {
   for (const gerar of Object.values(EXEMPLOS)) {
-    const doc = gerar({ ...marcaDe('MARCANTE'), fonteTitulo: fonte }, emitidoEm);
+    const doc = gerar({ ...marcaDe('MARCANTE'), fonteTitulo: fonte }, emitidoEm, null);
     expect(doc.corpo.length).toBeGreaterThan(200);
-    expect(doc).toEqual(gerar(marcaDe('MARCANTE'), emitidoEm));
+    expect(doc).toEqual(gerar(marcaDe('MARCANTE'), emitidoEm, null));
   }
 });
 

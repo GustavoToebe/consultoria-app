@@ -9,13 +9,14 @@ import type { HorarioDeTrabalho } from './preferencias';
  * agrupadas, as horas à vista da grade e a intensidade do dia no Ano. Regra pura: quem mede a tela é o componente.
  */
 
-/** O estado que muda o desenho do item. Agendado, atualização aberta no prazo e evento não têm. */
+/** O estado que muda o desenho do item. Agendado, atualização ou retorno no prazo e evento não têm. */
 export type EstadoDoItem = 'concluida' | 'atrasada' | 'adiada' | 'cancelada';
 
 export function estadoDoItem(item: Pick<ItemDoCalendario, 'fonte' | 'cancelado'>): EstadoDoItem | null {
   if (item.cancelado) return 'cancelada';
   const f = item.fonte;
   if (f.origem === 'COMPROMISSO') return situacaoDoCompromisso(f.compromisso) === 'REALIZADO' ? 'concluida' : null;
+  if (f.origem === 'RETORNO_INTERESSADO') return f.retorno.atrasado ? 'atrasada' : null;
   if (f.origem !== 'ATUALIZACAO') return null;
   if (f.atualizacao.fase === 'REVISADA') return 'concluida';
   if (f.atualizacao.fase === 'ATRASADA') return 'atrasada';
@@ -48,27 +49,33 @@ export function linhasDaCelula(itens: readonly ItemDoCalendario[], linhas: numbe
 export interface HorasDaGrade {
   de: number;
   ate: number;
-  /** `recolhida` = dá para mostrar; `aberta` = a pessoa abriu e pode recolher; `null` = nada a fazer (não existe ou tem item). */
-  antes: 'recolhida' | 'aberta' | null;
-  depois: 'recolhida' | 'aberta' | null;
+  antes: HorasDeFora | null;
+  depois: HorasDeFora | null;
 }
+
+/** As horas fora do horário de trabalho de um lado da grade: à vista ou não, e o que há marcado nelas. */
+export interface HorasDeFora { aberta: boolean; itens: ItemDoCalendario[] }
+
+/** O que a pessoa escolheu em cada lado; `null` = ainda nada (abre sozinho quando há item). */
+export interface EscolhaDasHoras { antes: boolean | null; depois: boolean | null }
 
 /**
  * A grade mostra o horário de trabalho; o que fica antes e depois está recolhido e abre inteiro quando há algo marcado ali
- * (nunca se esconde um compromisso) ou quando a pessoa pede.
+ * ou quando a pessoa pede. Recolhido por ela com algo marcado, a faixa diz quantos são (`itens`).
  */
 export function horasDaGrade(itens: readonly ItemDoCalendario[], dias: readonly string[], h: HorarioDeTrabalho,
-  abertas: { antes: boolean; depois: boolean }): HorasDaGrade {
-  const ocupados = minutosOcupados(itens, dias);
-  const temAntes = !!ocupados && ocupados.de < h.inicio * 60;
-  const temDepois = !!ocupados && ocupados.ate > h.fim * 60;
-  const lado = (existe: boolean, tem: boolean, aberta: boolean) => (!existe || tem ? null : aberta ? 'aberta' : 'recolhida');
-  return {
-    de: temAntes || abertas.antes ? 0 : h.inicio,
-    ate: temDepois || abertas.depois ? 24 : h.fim,
-    antes: lado(h.inicio > 0, temAntes, abertas.antes),
-    depois: lado(h.fim < 24, temDepois, abertas.depois),
+  escolha: EscolhaDasHoras): HorasDaGrade {
+  const lado = (de: number, ate: number, escolhida: boolean | null): HorasDeFora | null => {
+    if (de >= ate) return null;
+    const marcados = itens.filter((i) => dias.some((d) => {
+      const o = minutosOcupados([i], [d]);
+      return !!o && o.de < ate * 60 && o.ate > de * 60;
+    }));
+    return { aberta: escolhida ?? marcados.length > 0, itens: marcados };
   };
+  const antes = lado(0, h.inicio, escolha.antes);
+  const depois = lado(h.fim, 24, escolha.depois);
+  return { de: antes?.aberta ? 0 : h.inicio, ate: depois?.aberta ? 24 : h.fim, antes, depois };
 }
 
 /** A cor da intensidade do Ano (uma agenda nunca muda de cor por isso; é só a escala). */

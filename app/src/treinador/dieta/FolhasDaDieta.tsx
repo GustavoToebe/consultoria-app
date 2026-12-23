@@ -182,8 +182,9 @@ export function FolhasDaDieta(p: Props) {
           alimentos={p.alimentos}
           bibliotecaCarregando={p.alimentosCarregando}
           bibliotecaIndisponivel={p.alimentosIndisponiveis}
-          // O arquivo é lido pelas rotas da importação assistida: sem a chave ligada ou sem alterar dieta, só o texto.
-          comArquivo={migracaoAssistidaHabilitada && pode('DIETA_ALTERAR')}
+          // A mesma permissão de `/leituras`: sem a chave ligada ou sem editar dieta ou modelo, só o texto no aparelho.
+          comArquivo={migracaoAssistidaHabilitada && (pode('DIETA_ALTERAR') || pode('MODELO_ALTERAR'))}
+          chaveDaLeitura={`dieta:${p.planoId ?? 'modelo'}`}
           aoFechar={fechar}
           aoTrazer={(lida) => {
             fechar();

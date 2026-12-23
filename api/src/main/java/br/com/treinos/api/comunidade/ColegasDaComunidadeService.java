@@ -7,6 +7,12 @@ import br.com.treinos.api.alunos.FotoPerfilService;
 import br.com.treinos.api.alunos.VotanteDaComunidade;
 import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
+import br.com.treinos.api.gamificacao.ConquistaAluno;
+import br.com.treinos.api.gamificacao.ConquistaAlunoRepository;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteDto;
+import br.com.treinos.api.gamificacao.GamificacaoService;
+import br.com.treinos.api.gamificacao.regras.Emblema;
+import br.com.treinos.api.gamificacao.regras.Familia;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.AtividadeRecente;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.ColegaDaLista;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.ConquistaRecente;
@@ -40,7 +46,8 @@ import java.util.stream.Collectors;
  * Os colegas na comunidade (V070; plano {@code perfil-estilo-steam}, passos 4 a 6): perfil, foto e lista de quem não reservou o
  * perfil. {@code autorId} é o id de usuário que o mural expõe. Equipe, inexistente, inativo, anonimizado e de outra consultoria dão
  * o mesmo 404 ({@link #NAO_ENCONTRADO}); na foto, o perfil reservado e a falta de foto também (a resposta não distingue). A
- * data de nascimento decide a reserva aqui dentro e nunca sai. Só leitura: nenhuma conquista é gravada num GET.
+ * data de nascimento decide a reserva aqui dentro e nunca sai. Só leitura. Patente e emblemas vêm prontos da gamificação (nunca
+ * o XP nem a família Diário para o colega); com ela desligada na consultoria, não saem.
  */
 @Service
 public class ColegasDaComunidadeService {
@@ -56,22 +63,23 @@ public class ColegasDaComunidadeService {
     private final FotoPerfilService fotos;
     private final RecordesService recordes;
     private final ExercicioRepository exercicios;
-    private final XpService xp;
+    private final GamificacaoService gamificacao;
 
     public ColegasDaComunidadeService(AlunoRepository alunos, SessaoConcluidaRepository sessoes, ConquistaAlunoRepository conquistas,
-                                      FotoPerfilService fotos, RecordesService recordes, ExercicioRepository exercicios, XpService xp) {
+                                      FotoPerfilService fotos, RecordesService recordes, ExercicioRepository exercicios,
+                                      GamificacaoService gamificacao) {
         this.alunos = alunos;
         this.sessoes = sessoes;
         this.conquistas = conquistas;
         this.fotos = fotos;
         this.recordes = recordes;
         this.exercicios = exercicios;
-        this.xp = xp;
+        this.gamificacao = gamificacao;
     }
 
     /**
      * Perfil de um aluno ativo da mesma consultoria. Reservado (e não é o próprio aluno): só o nome (já montado) e {@code reservado}.
-     * Senão traz nível (do XP; o XP em si nunca sai), insígnias, destaques, cor, moldura, foto (só se tem), atividade (só datas), recordes de
+     * Senão traz a patente (o XP em si nunca sai), emblemas, destaques, cor, moldura, foto (só se tem), atividade (só datas), recordes de
      * carga e, só se o dono ligou a opção em Meus dados e é maior de idade (ou é o próprio aluno), as redes preenchidas (V129). O filtro é
      * daqui, nunca da tela.
      */
@@ -87,14 +95,16 @@ public class ColegasDaComunidadeService {
             return PerfilResponse.soONome(autorId, nome, null);
         }
         int treinos = (int) sessoes.countByAlunoIdAndSituacaoAndConcluidaTrue(aluno.getId(), "ACEITO");
-        List<ConquistaAluno> ganhas = conquistas.findByAlunoIdOrderByConquistadaEmDesc(aluno.getId());
+        boolean gamificada = gamificacao.configuracao().gamificacaoAtiva();
+        List<ConquistaAluno> ganhas = gamificada ? visiveis(aluno, ehVoce) : List.of();
         // Só o próprio aluno recebe o id e o instante; o colega vê só o que a conquista é (o horário revelaria o uso do app).
         List<ConquistaDoPerfil> todas = ganhas.stream()
                 .<ConquistaDoPerfil>map(c -> ehVoce
-                        ? new ConquistaResponse(c.getId(), c.getTipo(), c.getTitulo(), c.getDescricao(), c.getIcone(), c.getConquistadaEm())
-                        : new ConquistaDoColega(c.getTipo(), c.getTitulo(), c.getDescricao(), c.getIcone()))
+                        ? ConquistaResponse.de(c.getId(), emblema(c), c.getConquistadaEm())
+                        : ConquistaDoColega.de(emblema(c)))
                 .toList();
-        return new PerfilResponse(autorId, nome, null, ehVoce, reservado, treinos, xp.doAluno(aluno.getId()).nivel(),
+        return new PerfilResponse(autorId, nome, null, ehVoce, reservado, treinos,
+                gamificada ? PatenteDto.de(gamificacao.xpDe(List.of(aluno.getId())).getOrDefault(aluno.getId(), 0L)) : null,
                 todas, destaques(aluno, ganhas),
                 (aluno.getPerfilCor() == null ? CorDoPerfil.PADRAO : aluno.getPerfilCor()).name(),
                 (aluno.getPerfilMoldura() == null ? MolduraDoPerfil.PADRAO : aluno.getPerfilMoldura()).name(),
@@ -143,8 +153,7 @@ public class ColegasDaComunidadeService {
      * Quem não reservou o perfil, sem o próprio aluno, por nome (sem acento) e id, paginado. Decisão: a reserva e a idade se
      * decidem em memória pela mesma regra pura do perfil ({@code RegrasDoPerfil}), sobre uma consulta só dos colegas ativos da
      * consultoria (a foto da página vem agrupada); assim {@code total} conta só os visíveis e a data de nascimento não passa de um
-     * record interno. O nível sai do XP, calculado um aluno por vez na página (30 por padrão, até 100). shortcut: várias consultas
-     * por colega, trocar por cálculo em lote se a lista pesar. shortcut: carrega todos os colegas ativos da consultoria a cada
+     * record interno. A patente sai do total gravado, numa consulta só para a página. shortcut: carrega todos os colegas ativos da consultoria a cada
      * página, trocar por filtro na consulta se uma consultoria passar de alguns milhares de alunos ativos.
      */
     @Transactional(readOnly = true)
@@ -163,9 +172,12 @@ public class ColegasDaComunidadeService {
                 : visiveis.subList((int) inicio, (int) Math.min(visiveis.size(), inicio + tam));
         List<UUID> ids = doIntervalo.stream().map(l -> l.colega().alunoId()).toList();
         Set<UUID> comFoto = fotos.comFoto(ids);
+        boolean gamificada = gamificacao.configuracao().gamificacaoAtiva();
+        Map<UUID, Long> xp = gamificada ? gamificacao.xpDe(ids) : Map.of();
         return new PaginaDeColegas(doIntervalo.stream()
                 .map(l -> new ColegaDaLista(l.colega().usuarioId(), l.nome(), null,
-                        xp.doAluno(l.colega().alunoId()).nivel(), comFoto.contains(l.colega().alunoId())))
+                        gamificada ? PatenteDto.de(xp.getOrDefault(l.colega().alunoId(), 0L)) : null,
+                        comFoto.contains(l.colega().alunoId())))
                 .toList(), visiveis.size());
     }
 
@@ -174,18 +186,35 @@ public class ColegasDaComunidadeService {
                 .orElseThrow(() -> new NaoEncontradoException(NAO_ENCONTRADO));
     }
 
+    /**
+     * Os emblemas do catálogo. Para o colega, nunca a família Diário, e secreto só o que o dono pôs nos destaques.
+     */
+    private List<ConquistaAluno> visiveis(Aluno aluno, boolean ehVoce) {
+        return conquistas.findByAlunoIdOrderByConquistadaEmDesc(aluno.getId()).stream()
+                .filter(c -> Emblema.de(c.getTipo()).filter(e -> ehVoce || (e.familia() != Familia.DIARIO
+                        && (e.familia() != Familia.SECRETO || aluno.getPerfilDestaques().contains(e.name())))).isPresent())
+                .toList();
+    }
+
+    private static Emblema emblema(ConquistaAluno c) {
+        return Emblema.valueOf(c.getTipo());
+    }
+
     private static List<DestaqueDoPerfil> destaques(Aluno aluno, List<ConquistaAluno> ganhas) {
         Set<String> tipos = ganhas.stream().map(ConquistaAluno::getTipo).collect(Collectors.toSet());
         return RegrasDoPerfil.destaquesVisiveis(aluno.getPerfilDestaques(), tipos).stream()
-                .map(ColegasDaComunidadeService::tipoDeConquista).filter(java.util.Objects::nonNull)
-                .map(t -> new DestaqueDoPerfil(t.name(), t.titulo(), t.icone())).toList();
+                .map(Emblema::valueOf)
+                .map(e -> new DestaqueDoPerfil(e.name(), e.titulo(), e.familia().name(), e.grau(), e.raridade().name())).toList();
     }
 
     private AtividadeRecente atividade(Aluno aluno, List<ConquistaAluno> ganhas, LocalDate hoje) {
         List<LocalDate> dias = sessoes.diasConcluidos(aluno.getId(), RegrasDoPerfil.inicioDaAtividade(hoje), hoje);
         List<ConquistaRecente> ultimas = ganhas.stream().limit(RegrasDoPerfil.MAXIMO_DE_CONQUISTAS_RECENTES)
-                .map(c -> new ConquistaRecente(c.getTipo(), c.getTitulo(), c.getIcone(),
-                        c.getConquistadaEm().atZone(Fuso.BRASILIA).toLocalDate()))
+                .map(c -> {
+                    Emblema e = emblema(c);
+                    return new ConquistaRecente(e.name(), e.titulo(), e.familia().name(), e.grau(), e.raridade().name(),
+                            c.getConquistadaEm().atZone(Fuso.BRASILIA).toLocalDate());
+                })
                 .toList();
         return new AtividadeRecente(dias, ultimas);
     }
@@ -197,13 +226,5 @@ public class ColegasDaComunidadeService {
                 .stream().collect(Collectors.toMap(Exercicio::getId, Exercicio::getNome));
         return maiores.stream().filter(m -> nomes.containsKey(m.exercicioId()))
                 .map(m -> new RecordeDoColega(nomes.get(m.exercicioId()), m.carga())).toList();
-    }
-
-    private static TipoConquista tipoDeConquista(String tipo) {
-        try {
-            return TipoConquista.valueOf(tipo);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
 }

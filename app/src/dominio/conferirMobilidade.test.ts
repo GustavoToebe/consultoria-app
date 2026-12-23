@@ -1,4 +1,4 @@
-import { conferirMobilidade, mobilidadeLida, mudarItemLido, secoesConferidas } from './conferirMobilidade';
+import { conferirMobilidade, mobilidadeLida, mudarItemLido, nomesDosModelos, secoesConferidas } from './conferirMobilidade';
 import { lerMobilidadeDeTexto } from './importarMobilidadeDeTexto';
 
 jest.mock('./uid', () => {
@@ -33,4 +33,13 @@ describe('conferirMobilidade', () => {
     const linhas = Array.from({ length: 12 }, (_, i) => `Página ${i + 1}`);
     expect(lerMobilidadeDeTexto(linhas.join('\n')).ignoradas).toHaveLength(12);
   });
+});
+
+it('sugere os nomes dos modelos, sem repetir, com o primeiro vídeo do YouTube', () => {
+  const modelo = (itens: object[]) => ({ conteudo: { secoes: [{ uid: 's', titulo: 'A', itens }] } });
+  const nomes = nomesDosModelos([
+    modelo([{ nome: 'Gato-camelo' }, { nome: 'Ponte', videoUrl: 'https://exemplo.invalid/video' }]),
+    modelo([{ nome: 'Gato-camelo', videoUrl: 'https://youtu.be/exemploFict' }, { nome: ' ' }]),
+  ]);
+  expect([...nomes]).toEqual([['Gato-camelo', 'https://youtu.be/exemploFict'], ['Ponte', '']]);
 });

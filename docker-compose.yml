@@ -95,9 +95,16 @@ services:
       TREINOS_PAGAMENTOS_CHAVES: ${TREINOS_PAGAMENTOS_CHAVES:-}
       TREINOS_PAGAMENTOS_CHAVE_ATIVA: ${TREINOS_PAGAMENTOS_CHAVE_ATIVA:-}
       TREINOS_PAGAMENTOS_URL_PUBLICA: ${TREINOS_PAGAMENTOS_URL_PUBLICA:-}
+      # Kiwify automática: sem valor aqui, só passa o que estiver no .env (ausente, vale o padrão da API).
+      TREINOS_PAGAMENTOS_KIWIFY_HABILITADO:
+      TREINOS_PAGAMENTOS_KIWIFY_URL_API:
+      TREINOS_PAGAMENTOS_KIWIFY_CONCILIACAO_ATIVA:
       # "Pagar" no celular: ligado por padrão, como na API (false esconde o botão no iOS ou no Android).
       TREINOS_PAGAMENTOS_PAGAR_NO_IOS: ${TREINOS_PAGAMENTOS_PAGAR_NO_IOS:-true}
       TREINOS_PAGAMENTOS_PAGAR_NO_ANDROID: ${TREINOS_PAGAMENTOS_PAGAR_NO_ANDROID:-true}
+      # Domínio de e-mail próprio: desligado por padrão; ligado, exige a chave seguinte (ver .env.example).
+      TREINOS_EMAIL_DOMINIO_PROPRIO_HABILITADO: ${TREINOS_EMAIL_DOMINIO_PROPRIO_HABILITADO:-false}
+      TREINOS_EMAIL_DOMINIOS_RESEND_API_KEY: ${TREINOS_EMAIL_DOMINIOS_RESEND_API_KEY:-}
       # Avisos pelo WhatsApp oficial da Meta: desligado por padrão; ligado, exige as quatro seguintes (ver .env.example).
       TREINOS_WHATSAPP_HABILITADO: ${TREINOS_WHATSAPP_HABILITADO:-false}
       TREINOS_WHATSAPP_CHAVES: ${TREINOS_WHATSAPP_CHAVES:-}
@@ -125,6 +132,8 @@ services:
       TREINOS_LISTA_ESPERA_AVISO_PARA: ${TREINOS_LISTA_ESPERA_AVISO_PARA:-}
       TREINOS_LISTA_ESPERA_COMUNIDADE_URL: ${TREINOS_LISTA_ESPERA_COMUNIDADE_URL:-}
       TREINOS_REENGAJAMENTO_AGENDADO: ${TREINOS_REENGAJAMENTO_AGENDADO:-true}
+      # Laudo de exame pela IA: desligado até o dono ligar (também exige as variáveis TREINOS_IA_* de envio e a chave).
+      TREINOS_EXAMES_LEITURA_IA: ${TREINOS_EXAMES_LEITURA_IA:-false}
     depends_on:
       db:
         condition: service_healthy

@@ -85,6 +85,7 @@ public class AuthService {
     private final br.com.treinos.api.migracao.MigracaoAssistidaProperties migracao;
     private final br.com.treinos.api.vitrine.VitrineProperties vitrine;
     private final br.com.treinos.api.whatsapp.WhatsAppProperties whatsapp;
+    private final br.com.treinos.api.dominioemail.DominioDeEmailProperties dominioDeEmail;
     private final br.com.treinos.api.contratos.ContratosProperties contratos;
     private final br.com.treinos.api.contratos.TravaPorContrato travaPorContrato;
     private final br.com.treinos.api.atencao.RegrasAtencaoProperties regrasAtencao;
@@ -112,6 +113,7 @@ public class AuthService {
                        br.com.treinos.api.pagamentos.KiwifyProperties kiwify,
                        br.com.treinos.api.pagamentos.AsaasProperties asaas,
                        br.com.treinos.api.whatsapp.WhatsAppProperties whatsapp,
+                       br.com.treinos.api.dominioemail.DominioDeEmailProperties dominioDeEmail,
                        br.com.treinos.api.contratos.ContratosProperties contratos,
                        br.com.treinos.api.contratos.TravaPorContrato travaPorContrato,
                        br.com.treinos.api.atencao.RegrasAtencaoProperties regrasAtencao,
@@ -120,6 +122,7 @@ public class AuthService {
                        br.com.treinos.api.integracao.SuporteService suporte,
                        br.com.treinos.api.agente.AgenteDisponibilidade agente) {
         this.agente = agente;
+        this.dominioDeEmail = dominioDeEmail;
         this.suporte = suporte;
         this.ia = ia;
         this.regrasAtencao = regrasAtencao;
@@ -421,6 +424,7 @@ public class AuthService {
                 pagamentos.pagarNoIos(), pagamentos.pagarNoAndroid(),
                 ciclo.habilitado(), retorno.habilitado(), push.habilitado(), unidadeDeCarga.habilitado(), migracao.habilitado(),
                 vitrine.habilitada(), vitrine.lojaEfetiva(), vitrine.marketplaceEfetivo(), whatsapp.habilitado(),
+                dominioDeEmail.habilitado(),
                 contratos.habilitado(), regrasAtencao.habilitado(), cardio.intervaladoHabilitado(), ia.arquivoVaiAoProvedor(),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::whatsappParaLink).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::getEmailResponderPara).orElse(null),

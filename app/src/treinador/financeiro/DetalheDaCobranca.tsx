@@ -187,11 +187,9 @@ export function DetalheDaCobranca({
   const [linkParaCopiarAMao, setLinkParaCopiarAMao] = useState<string | null>(null);
   /** O mesmo para o id da cobrança. */
   const [idParaCopiarAMao, setIdParaCopiarAMao] = useState(false);
-  const [motivoLocal, setMotivoLocal] = useState<AlunoDetalhe['acessoDesativadoMotivo'] | undefined>(undefined);
   const [confirmarAcesso, setConfirmarAcesso] = useState<'pausar' | 'reativar' | null>(null);
   const [alterandoAcesso, setAlterandoAcesso] = useState(false);
-  const motivoDoAcesso = motivoLocal !== undefined ? motivoLocal : alunoAcessoMotivo ?? null;
-  const acessoPausado = motivoDoAcesso === 'ATRASO';
+  const acessoPausado = alunoAcessoMotivo === 'ATRASO';
 
   const executarAcesso = (acao: 'pausar' | 'reativar') => {
     setAlterandoAcesso(true);
@@ -201,10 +199,11 @@ export function DetalheDaCobranca({
       (atualizado) => {
         setAlterandoAcesso(false);
         setConfirmarAcesso(null);
-        setMotivoLocal(atualizado.acessoDesativadoMotivo ?? null);
         aoAlterarAluno?.(atualizado);
         avisar(acao === 'pausar' ? 'Acesso do aluno pausado até a quitação.' : 'Acesso do aluno reativado.', 'sucesso');
         aoMudar();
+        // Como as outras ações: fecha, para a lista recarregada não virar "Cobrança não encontrada" no modal.
+        aoFechar();
       },
       (e: unknown) => {
         setAlterandoAcesso(false);
@@ -305,7 +304,7 @@ export function DetalheDaCobranca({
   const comLink = querLink && !!recebimento && podeCopiarLink(cobranca, recebimento.configurado);
   const semConfigurar = querLink && !!recebimento && !recebimento.configurado;
   const temHistorico = !!lembretes && (lembretes.itens.length > 0 || lembretes.alunoDesligou);
-  const acessoNoMenu = emAberto && cobranca.vencida && podeAlterar && motivoDoAcesso !== 'MANUAL';
+  const acessoNoMenu = emAberto && cobranca.vencida && podeAlterar && alunoAcessoMotivo !== 'MANUAL';
   const motivoDoRenegociar = motivoDeRenegociarDesabilitado(cobranca);
 
   // ⋯: as ações que não são do dia a dia, na ordem da folha de antes; as que destroem por último, em vermelho.

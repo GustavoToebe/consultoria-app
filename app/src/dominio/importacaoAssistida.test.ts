@@ -72,6 +72,7 @@ import {
   mudancasDoCadastro,
   resumoDaGravacao,
   rotuloDoLer,
+  filtrarDicionario,
   rotuloDoTipoDoApelido,
   sessaoAceitaArquivos,
   sessaoPodeLer,
@@ -849,4 +850,14 @@ test('termos (15/12): pendentes primeiro na ordem do documento; resumo da escolh
   // Sem o grupo na biblioteca, ou sem movimento conhecido: sem filtro.
   expect(grupoMuscularInferido('Agachamento livre', grupos)).toBeNull();
   expect(grupoMuscularInferido('Exercício X', grupos)).toBeNull();
+});
+
+it('o Dicionário filtra por tipo e busca sem acento no termo e no que ele vira', () => {
+  const termos = [
+    { tipo: 'EXERCICIO', termoOriginal: 'Supino máq.', valorMapeado: 'Supino na máquina' },
+    { tipo: 'MARCADOR', termoOriginal: 'TGO', valorMapeado: 'AST' },
+  ];
+  expect(filtrarDicionario(termos, 'maq', null)).toEqual([termos[0]]);
+  expect(filtrarDicionario(termos, 'ast', 'MARCADOR')).toEqual([termos[1]]);
+  expect(filtrarDicionario(termos, '', 'ALIMENTO')).toEqual([]);
 });

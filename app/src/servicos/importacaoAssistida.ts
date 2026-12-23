@@ -1,5 +1,4 @@
 import { requisicao } from '../api/cliente';
-import type { ConteudoDieta } from '../api/tipos';
 
 export type EstadoSessao =
   | 'RASCUNHO'
@@ -260,12 +259,6 @@ export async function listarSessoes(): Promise<SessaoListaItem[]> {
   });
 }
 
-/** O texto selecionável de um PDF ou DOCX (mobilidade): sem sessão, sem IA e sem guardar o arquivo. */
-export async function lerTextoDoArquivo(dados: FormData): Promise<{ texto: string; incompleto: boolean }> {
-  return requisicao('/importacoes/assistidas/ler-texto', { metodo: 'POST', corpoBruto: dados, limiteMs: LIMITE_DO_ENVIO_MS });
-}
-
-/** Cancela uma sessão de importação assistida em aberto */
 export async function cancelarSessao(sessaoId: string): Promise<SessaoDetalhe> {
   return requisicao<SessaoDetalhe>(`/importacoes/assistidas/sessoes/${sessaoId}/cancelar`, {
     metodo: 'POST',
@@ -368,11 +361,16 @@ export async function listarApelidos(): Promise<ApelidoDto[]> {
 }
 
 /**
- * "Lembrar para as próximas vezes" do "Trazer pronto": ensina um termo ao dicionário (`EXERCICIO` ou
- * `ALIMENTO_NAO_RECONHECIDO`, o nome na biblioteca em `valorMapeado`). Só termo e nome: o texto colado nunca vai junto.
+ * "Lembrar para as próximas vezes" do "Trazer pronto": ensina um termo ao dicionário (o tipo, o nome
+ * na biblioteca em `valorMapeado` e o id do item). Só termo e nome: o texto colado nunca vai junto.
  */
-export async function ensinarApelido(corpo: { tipo: string; termoOriginal: string; valorMapeado: string }): Promise<void> {
+export async function ensinarApelido(corpo: { tipo: string; termoOriginal: string; valorMapeado: string; referenciaId?: string | null }): Promise<void> {
   return requisicao<void>('/importacoes/assistidas/apelidos', { metodo: 'POST', corpo });
+}
+
+/** Editar na tela do Dicionário; o tipo não muda e um termo repetido é recusado (409). */
+export async function editarApelido(id: string, corpo: { tipo: string; termoOriginal: string; valorMapeado: string; referenciaId: string | null }): Promise<void> {
+  return requisicao<void>(`/importacoes/assistidas/apelidos/${encodeURIComponent(id)}`, { metodo: 'PUT', corpo });
 }
 
 /** Remove um apelido do dicionário da consultoria */
@@ -381,16 +379,3 @@ export async function removerApelido(id: string): Promise<void> {
     metodo: 'DELETE',
   });
 }
-
-/** A dieta lida de um PDF de formato conhecido (`avisos` em texto, sem dado do aluno). */
-export interface DietaLidaDoPdf {
-  dieta: ConteudoDieta;
-  avisos: string[];
-}
-
-/**
- * "Trazer dieta de PDF" no editor: manda o PDF (`formulario`, campo `arquivo`) e recebe a dieta lida pelas regras locais,
- * sem sessão e sem guardar o arquivo. 422 `FORMATO_NAO_RECONHECIDO` quando o PDF não é de um formato conhecido.
- */
-export const lerDietaDePdf = (dados: FormData) =>
-  requisicao<DietaLidaDoPdf>('/importacoes/assistidas/ler-dieta', { metodo: 'POST', corpoBruto: dados, limiteMs: LIMITE_DO_ENVIO_MS });

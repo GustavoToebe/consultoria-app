@@ -136,6 +136,23 @@ class FibraDoAlimentoIntegrationTest extends AbstractIntegrationTest {
         assertThat(porNome.get(nomeDoCatalogo(arroz)).path("fibra").decimalValue()).isEqualByComparingTo("2.75");
         assertThat(porNome.get(nomeDoCatalogo(traco)).path("fibra").decimalValue()).isEqualByComparingTo("0");
         assertThat(porNome.get(nomeDoCatalogo(semAnalise)).path("fibra").isNull()).isTrue();
+        // O traço vem com a cópia; quem não tem marca (ou nem tem o valor) sai com a lista vazia.
+        JsonNode copiado = porNome.get(nomeDoCatalogo(traco));
+        assertThat(copiado.path("tracos").valueStream().map(JsonNode::asString)).contains("fibra").doesNotContain("sodio");
+        assertThat(porNome.get(nomeDoCatalogo(semAnalise)).path("tracos").valueStream().map(JsonNode::asString))
+                .doesNotContain("fibra");
+
+        // Editar sem mexer no 0 mantém a marca; escrever outro valor tira.
+        String id = copiado.path("id").asString();
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        for (String campo : List.of("nome", "baseQuantidade", "baseUnidade", "proteina", "carboidrato", "gordura", "fibra")) {
+            corpo.put(campo, json.treeToValue(copiado.path(campo), Object.class));
+        }
+        assertThat(api.put("/alimentos/" + id, login, corpo, 200).path("tracos").valueStream().map(JsonNode::asString))
+                .contains("fibra");
+        corpo.put("fibra", 1);
+        assertThat(api.put("/alimentos/" + id, login, corpo, 200).path("tracos").valueStream().map(JsonNode::asString))
+                .doesNotContain("fibra");
     }
 
     @Test

@@ -101,9 +101,12 @@ for (const { largura, altura, tema } of CASOS) {
     const motivo = await caixaDoTexto(page, 'Cole o texto primeiro.');
     const trazer = (await dialogo.getByRole('button', { name: 'Conferir', exact: true }).boundingBox())!;
     const cancelar = (await dialogo.getByRole('button', { name: 'Cancelar', exact: true }).boundingBox())!;
-    // O motivo é do "Conferir": colado nele e com o dobro do vão até o vizinho (no celular, o Cancelar embaixo).
-    if (largura < 768) expect(motivo.y - (trazer.y + trazer.height)).toBeLessThanOrEqual((cancelar.y - (motivo.y + motivo.height)) / 2 + 0.5);
-    else expect(Math.abs(motivo.x + motivo.width - (trazer.x + trazer.width))).toBeLessThanOrEqual(1);
+    // 22/12: o motivo fica à esquerda, na linha dos botões (embaixo do botão ele aumentava o rodapé); no celular, acima deles.
+    if (largura < 768) expect(motivo.y + motivo.height).toBeLessThanOrEqual(Math.min(trazer.y, cancelar.y));
+    else {
+      expect(motivo.x + motivo.width).toBeLessThanOrEqual(cancelar.x);
+      expect(Math.abs((motivo.y + motivo.height / 2) - (trazer.y + trazer.height / 2))).toBeLessThanOrEqual(1);
+    }
     expect(await rodapeInteiro(page)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`colar-treino-${largura}x${altura}-${tema.toLowerCase()}.png`) });
     expect(api.naoTratadas).toEqual([]);

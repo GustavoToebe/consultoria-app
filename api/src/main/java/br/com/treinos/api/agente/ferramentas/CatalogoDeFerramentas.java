@@ -14,6 +14,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Reúne as ferramentas e as executa com as travas: só as permitidas a quem está logado vão ao modelo, e a execução confere a
@@ -65,6 +66,7 @@ public class CatalogoDeFerramentas {
         if (f == null || !f.permitida().getAsBoolean()) {
             return erro("Esta ação não está disponível para o seu perfil.", List.of());
         }
+        citarAluno(entrada, contexto);
         try {
             JsonNode resultado = f.executor().executar(entrada, contexto);
             String corpo = json.writeValueAsString(resultado);
@@ -77,7 +79,7 @@ public class CatalogoDeFerramentas {
             return erro(e.getMessage(), e.detalhes());
         } catch (ValidacaoException e) {
             List<String> detalhes = e.getProblemas().stream().limit(MAXIMO_DE_DETALHES)
-                    .map(p -> p.field() + ": " + p.message()).toList();
+                    .map(p -> Dados.problema(p.field(), p.message())).distinct().toList();
             return erro(e.getMessage(), detalhes);
         } catch (AccessDeniedException e) {
             return erro("Sem permissão para esta ação.", List.of());
@@ -87,6 +89,14 @@ public class CatalogoDeFerramentas {
             // só a classe: a mensagem pode trazer dado do aluno
             LOG.warn("Falha inesperada em ferramenta do assistente: {}", e.getClass().getSimpleName());
             return erro("Não consegui executar esta ação agora.", List.of());
+        }
+    }
+
+    private static void citarAluno(JsonNode entrada, ContextoDoAgente contexto) {
+        try {
+            contexto.citar(UUID.fromString(entrada.path("alunoId").asText("")));
+        } catch (IllegalArgumentException semAluno) {
+            // ferramenta sem aluno, ou id inválido (a própria ferramenta recusa)
         }
     }
 

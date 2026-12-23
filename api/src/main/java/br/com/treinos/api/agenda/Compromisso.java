@@ -89,6 +89,18 @@ public class Compromisso {
         alterar(responsavelId, inicio, duracaoMinutos, local, observacao);
     }
 
+    /** Link da chamada (compromisso online); nulo = presencial. Nunca em log nem na auditoria. */
+    @Column(name = "link_chamada", length = 500)
+    private String linkChamada;
+
+    public String getLinkChamada() {
+        return linkChamada;
+    }
+
+    void definirLinkDaChamada(String link) {
+        this.linkChamada = link;
+    }
+
     public UUID getId() { return id; }
     public UUID getConsultoriaId() { return consultoriaId; }
     public UUID getResponsavelId() { return responsavelId; }

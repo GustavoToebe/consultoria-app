@@ -28,7 +28,7 @@ estado, resposta ou foto (pedidos do Gustavo de 15/12, lotes 1, 2 e 3).
 - Abrir a tela das regras já na regra do ponto (precisa de um parâmetro novo na tela das regras).
 
 ## O que ficou para trás
-- "Ajustar regra" abre a tela das regras, não a regra do ponto (falta o parâmetro na tela das regras; ver Fora do escopo).
+- "Ajustar regra" abrindo a regra do ponto: resolvido em 22/12 ([miudos-22-12.md](miudos-22-12.md)).
 - O "Gerar imagem" não foi trazido para dentro do Resumo: ele compara 2 a 4 datas e precisa da autorização de uso de imagem do aluno, então fica no cartão Fotos da aba Evolução, e o Resumo só leva até lá.
 - O ícone verde no cabeçalho das seções pedido no lote 2 não existe no código (nem no `CabecalhoDeGrupo` nem no `Cartao`): não havia o que manter nem explicar.
 - Não conferido: a rolagem do "Ver nas fotos ↑" (o e2e só confere o link), celular de verdade e 1366 px fora da guarda `sem-faixa-vazia`.

@@ -95,16 +95,10 @@ public class AjusteDeCobrancaService {
     public CobrancaResponse mudarVencimento(UUID id, NovoVencimentoRequest r) {
         Travas.DaCobranca travada = travarAjustavel(id, r.versao(), false);
         CobrancaAluno c = travada.cobranca();
-        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         LocalDate novo = r.vencimento();
-        if (novo.isBefore(hoje)) {
-            throw invalido("vencimento", "O novo vencimento não pode ser anterior a hoje.");
-        }
+        exigirNaFaixa(novo, LocalDate.now(Fuso.BRASILIA));
         if (novo.equals(c.getVencimento())) {
             throw invalido("vencimento", "Escolha uma data diferente do vencimento atual.");
-        }
-        if (novo.isAfter(hoje.plusYears(1))) {
-            throw invalido("vencimento", "O novo vencimento pode ser no máximo daqui a um ano.");
         }
         c.mudarVencimento(novo, Buscas.opcional(r.motivo()));
         cobrancas.flush();
@@ -112,6 +106,15 @@ public class AjusteDeCobrancaService {
         auditoria.registrarEvento("COBRANCA_VENCIMENTO_ALTERADO", "COBRANCA", id, "Mudou o vencimento de uma cobrança.");
         pagamentos.reativarSeQuitou(travada.aluno(), false);
         return respostas.resposta(id);
+    }
+
+    static void exigirNaFaixa(LocalDate novo, LocalDate hoje) {
+        if (novo.isBefore(hoje)) {
+            throw invalido("vencimento", "O novo vencimento não pode ser anterior a hoje.");
+        }
+        if (novo.isAfter(hoje.plusYears(1))) {
+            throw invalido("vencimento", "O novo vencimento pode ser no máximo daqui a um ano.");
+        }
     }
 
     /** A conta do desconto, sem gravar nada. Sem permissão de ajuste = 409 {@code AJUSTE_INDISPONIVEL}. */

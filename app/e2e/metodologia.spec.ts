@@ -2,7 +2,17 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Configuracao, Receita, Serie } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { CONSULTORIA, json, PERMISSOES_TREINADOR, rotasDaConsultoria, sessao, simularApi, TREINADOR, type ConsultoriaFalsa, type RespostasApi } from './api-falsa';
+import { esperarAssentar } from './layoutEstavel';
 import { linhaDaSerie } from './linhaDaSerie';
+
+/**
+ * O editor mede a largura depois do primeiro quadro e o conteúdo muda de lugar: um toque dado nesse meio se perde (aperta num
+ * lugar e solta em outro). Só toca com os cartões e os botões parados.
+ */
+async function editorAssentado(page: Page) {
+  await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
+  await esperarAssentar(page, 'css:[data-testid="cartao"], [role="button"]');
+}
 
 // Criação completa pela tela, com dados fictícios e API simulada.
 for (const largura of [390, 1280]) {
@@ -24,7 +34,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Nova metodologia', exact: true }).click();
     await page.getByRole('textbox', { name: 'Nome do modelo', exact: true }).fill('Metodologia fictícia');
     await page.getByRole('button', { name: 'Criar e editar', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
+    await editorAssentado(page);
     // Um "Adicionar" por lista (08/12): o menu dele tem "Criar novo" e "Da lista".
     await page.getByRole('button', { name: 'Adicionar tipo de série', exact: true }).click();
     await page.getByRole('button', { name: /^Criar novo/ }).click();
@@ -102,7 +112,7 @@ async function abrirModelo(page: Page, atual: Receita, lista: (tipo: string | nu
     },
   });
   await page.goto(`/treinador/planejamento/modelo/${atual.id}/editar`);
-  await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
+  await editorAssentado(page);
   return api;
 }
 
@@ -144,7 +154,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Forced reps, recolhido', exact: true })).toHaveCount(0);
 
     await page.goto(`/treinador/planejamento/modelo/${ID_SERIES}/editar`);
-    await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
+    await editorAssentado(page);
     // A técnica da série é uma lista suspensa: com ela aberta, só as técnicas da metodologia aparecem. Nada nasce aberto
     // (11/12): abre a série 1.
     await linhaDaSerie(page, /^Série 1 · /).click();

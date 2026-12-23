@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { UserPlus } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { EtapaAberta, InscricaoResumo } from '../../api/inscricoesTipos';
@@ -113,7 +113,7 @@ export function TelaInteressados({ inscricaoInicial }: {
   // `?situacao=NOVA` vem do contador "Interessados novos" do Início; `?meus=true`, do filtro "Meus" de lá. Os mini-cartões
   // do painel trazem `?retornos=ATE_HOJE` (na Lista) e `?visao=kanban&etapas=EM_CONTATO,EM_NEGOCIACAO`; trocar de visão
   // pelas abas leva só a `visao`, então o filtro do endereço sai junto.
-  const parametros = useLocalSearchParams<{ situacao?: string; visao?: string; meus?: string; responsavel?: string; origem?: string; de?: string; ate?: string; atividadeDe?: string; atividadeAte?: string; semRetorno?: string; esfriando?: string; ordem?: string; retornos?: string; etapas?: string | string[] }>();
+  const parametros = useLocalSearchParams<{ situacao?: string; visao?: string; meus?: string; responsavel?: string; origem?: string; de?: string; ate?: string; atividadeDe?: string; atividadeAte?: string; semRetorno?: string; esfriando?: string; ordem?: string; retornos?: string; etapas?: string | string[]; abrir?: string }>();
   const { visao: visaoPedida, retornos: retornosPedidos, etapas: etapasPedidas } = parametros;
   const visao: Visao = VISOES.find((v) => v.valor === visaoPedida)?.valor ?? 'lista';
   const soRetornos = visao === 'lista' && retornosPedidos === RETORNOS_ATE_HOJE;
@@ -135,6 +135,18 @@ export function TelaInteressados({ inscricaoInicial }: {
     trocarEndereco({ visao: valor, ...paraEnderecoSemSituacao(filtrosDaTela) });
   };
   const [aberta, setAberta] = useState<{ id: string; pedido?: PedidoDaFolha } | null>(() => (inscricaoInicial ? { id: inscricaoInicial } : null));
+  // `?abrir=<id>` (o retorno tocado na Agenda) abre a inscrição e sai do endereço, sem passo no histórico.
+  const { abrir: pedidaNoEndereco } = parametros;
+  useEffect(() => {
+    if (!pedidaNoEndereco) return;
+    let vivo = true;
+    void Promise.resolve().then(() => {
+      if (!vivo) return;
+      setAberta({ id: pedidaNoEndereco });
+      router.setParams({ abrir: undefined });
+    });
+    return () => { vivo = false; };
+  }, [pedidaNoEndereco]);
   const [cadastrando, setCadastrando] = useState(false);
   // Toda alteração (folha, Kanban) muda a rodada: lista, contagens, retornos e colunas recarregam juntos.
   const [rodada, setRodada] = useState(0);

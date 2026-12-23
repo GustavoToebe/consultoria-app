@@ -3,11 +3,12 @@ import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AgendaPessoal, Compromisso, OcorrenciaDeEvento } from '../src/api/agendaTipos';
-import type { AulaDaComunidade, ConquistaDoAluno, PaginaDoMural, PlaylistDaComunidade, PodResumo, PosicaoNoRanking, PostDoMural } from '../src/api/comunidadeTipos';
+import type { AulaDaComunidade, PaginaDoMural, PlaylistDaComunidade, PodResumo, PostDoMural } from '../src/api/comunidadeTipos';
+import type { ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
 import type { AlunoResumo, AtualizacaoDaLista } from '../src/api/tipos';
 import type { ItemDaVitrine } from '../src/api/vitrineTipos';
-import { fixarHoje, RANKING_SEM_TREINO, sessaoDeAluno } from './aluno';
-import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, type PedidoFalso, sessao, simularApi, TREINADOR } from './api-falsa';
+import { fixarHoje, sessaoDeAluno } from './aluno';
+import { ALUNO, erroApi, json, PATENTE_BRONZE, PERMISSOES_TREINADOR, RESUMO_SEM_TREINO, type PedidoFalso, sessao, simularApi, TREINADOR } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
 
 /** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
@@ -16,8 +17,9 @@ const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|
 /**
  * tela larga: revisão (24/11). Agenda (Dia, Semana, Mês, Ano), Comunidade (Vídeos e Mural) e Vitrine em 1920, 2560 e
  * 3440 px com o menu aberto: o espaço extra vira colunas, nada estica além do limite e não sobra cartão sozinho na linha.
- * Mural (treinador e aluno, decisão 3 de 24/11): feed de ~720 px e coluna fixa à direita a partir de 1280 px de área, no topo
- * do feed abaixo disso, sem coluna quando vazia; também em 1280 e 390. Relógio em segunda, 19/10/2026, 12:00 de Brasília. API simulada, só dados fictícios. As capturas só saem com
+ * Mural do treinador (22/12): publicações em colunas e os avisos à direita, fixos ao rolar (o arranjo inteiro está em
+ * `comunidade-mural-22-12.spec.ts`). Mural do aluno (decisão 3 de 24/11): feed de ~720 px e coluna fixa à direita a partir de
+ * 1280 px de área, no topo do feed abaixo disso, sem coluna quando vazia; também em 1280 e 390. Relógio em segunda, 19/10/2026, 12:00 de Brasília. API simulada, só dados fictícios. As capturas só saem com
  * `CAPTURAS_TELA_LARGA` (pasta base, fora do git) e `CAPTURAS_FASE` (`antes` ou `depois`): `<base>/<tela>/<fase>/<largura>.png`.
  */
 
@@ -189,40 +191,36 @@ async function abrirComunidade(page: Page, aba: 'videos' | 'mural', aulas = AULA
     'GET /comunidade/configuracao': { corpo: { alunosPublicam: true, alunosAnexamFotos: false } },
     'GET /comunidade/playlists': (_p, route) => json(route, PLAYLISTS.map((p) => ({ ...p, totalAulas: aulas.filter((a) => a.playlistId === p.id).length }))),
     'GET /comunidade/aulas': { corpo: aulas },
-    'GET /comunidade/mural': (p, route) => json(route, pagina(p.busca.get('podId') ? [] : POSTS.filter((x) => x.tipo === p.busca.get('tipo')))),
+    'GET /comunidade/mural': (p, route) => json(route, pagina(p.busca.get('podId') ? [] : [...POSTS, ...POSTS_DO_ALUNO].filter((x) => p.busca.getAll('tipo').includes(x.tipo)))),
   });
   await page.goto(aba === 'mural' ? '/treinador/comunidade?aba=mural' : '/treinador/comunidade');
   await expect(page.getByRole('heading', { name: 'Comunidade', level: 1 })).toBeVisible();
   return api;
 }
 
-/** Mural do aluno: seis conversas (aba Alunos), quatro conquistas e a posição; `numeros`: `sem` = sem treino e sem conquista, `erro` = as duas leituras falham. */
-const CONQUISTAS: ConquistaDoAluno[] = ['Primeiro treino', 'Dez treinos', 'Semana completa', 'Novo recorde'].map((titulo, i) => ({
-  id: `c${i}`, tipo: `T${i}`, titulo, descricao: `Conquista fictícia ${i + 1}.`, icone: 'award', conquistadaEm: `2026-10-1${i}T12:00:00-03:00`,
-}));
-const RANKING: PosicaoNoRanking = { posicao: 2, treinosConcluidos: 8, pontuacao: 80, participantes: 12, nivel: 2, xp: 130, xpNoNivel: 30, faltam: 70 };
-const POSTS_DO_ALUNO: PostDoMural[] = Array.from({ length: 6 }, (_, i) => ({
+/** Mural do aluno: doze conversas (aba Alunos; com menos, a rolagem chega ao fim do feed e leva a coluna junto) e a patente; `patente: 'erro'` = a leitura dela falha. */
+const RESUMO: ResumoDaGamificacao = {
+  ...RESUMO_SEM_TREINO, xp: 420, patente: PATENTE_BRONZE,
+  seguinte: { codigo: 'BRONZE', nome: 'Bronze', divisao: 1, inicio: 580, proximo: 750 },
+};
+const POSTS_DO_ALUNO: PostDoMural[] = Array.from({ length: 12 }, (_, i) => ({
   ...POST, id: `a${i}`, tipo: 'CONVERSA', autorId: `u${i + 2}`, autorNome: 'Aluno Fictício', autorEhAluno: true, totalComentarios: i,
   texto: `Publicação fictícia ${i + 1}: treino de teste concluído, cargas registradas e a semana fechada com constância.`,
 }));
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** `atraso`: quanto a posição e as conquistas demoram a responder (ms), para conferir que o feed não anda quando chegam. */
-async function abrirMuralDoAluno(page: Page, { numeros = 'com' as 'com' | 'sem' | 'erro', atraso = {} as { ranking?: number; conquistas?: number } } = {}) {
-  const falha = (route: Parameters<typeof json>[0]) => json(route, erroApi(500, 'Falha no servidor.').corpo, 500);
+/** `atraso`: quanto a patente demora a responder (ms), para conferir que o feed não anda quando chega. */
+async function abrirMuralDoAluno(page: Page, { patente = 'com' as 'com' | 'erro', atraso = 0 } = {}) {
   const api = await simularApi(page, {
     ...(await sessaoDeAluno(page)),
+    ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
     'GET /aluno/comunidade/mural': (p, route) => json(route, pagina(POSTS_DO_ALUNO.filter((x) => x.tipo === p.busca.get('tipo')))),
     'GET /aluno/comunidade/aulas': { corpo: [] },
-    'GET /aluno/comunidade/conquistas': async (_p, route) => {
-      await esperar(atraso.conquistas ?? 0);
-      await (numeros === 'erro' ? falha(route) : json(route, numeros === 'sem' ? [] : CONQUISTAS));
-    },
-    'GET /aluno/comunidade/ranking': async (_p, route) => {
-      await esperar(atraso.ranking ?? 0);
-      await (numeros === 'erro' ? falha(route) : json(route, numeros === 'sem' ? RANKING_SEM_TREINO : RANKING));
+    'GET /aluno/gamificacao': async (_p, route) => {
+      await esperar(atraso);
+      await (patente === 'erro' ? json(route, erroApi(500, 'Falha no servidor.').corpo, 500) : json(route, RESUMO));
     },
   });
   await page.goto('/aluno/comunidade?mural=alunos');
@@ -306,7 +304,7 @@ test.describe('capturas do mural com a coluna (24/11)', () => {
   for (const [largura, altura] of [[390, 844], [1280, 900], ...LARGURAS] as const) {
     for (const tema of ['ESCURO', 'CLARO', 'AREIA'] as const) {
       const sufixo = tema === 'ESCURO' ? '' : `-${tema.toLowerCase()}`;
-      test(`mural do treinador e do aluno, com e sem a coluna, em ${largura} px${sufixo}`, async ({ page }) => {
+      test(`mural do treinador e do aluno, com e sem publicações, em ${largura} px${sufixo}`, async ({ page }) => {
         test.slow();
         await preparar(page, largura, altura, tema);
         await abrirComunidade(page, 'mural');
@@ -314,25 +312,20 @@ test.describe('capturas do mural com a coluna (24/11)', () => {
         await page.waitForTimeout(400);
         await capturar(page, `treinador-mural${sufixo}`, largura);
         await page.getByRole('radiogroup', { name: 'Mural' }).getByRole('radio', { name: PODS[0].nome }).click();
-        await expect(page.getByText(`Nenhum aviso, vídeo ou enquete no grupo ${PODS[0].nome} ainda.`)).toBeVisible();
+        await expect(page.getByText(`Nenhuma publicação no grupo ${PODS[0].nome} ainda.`)).toBeVisible();
         await page.waitForTimeout(300);
-        await capturar(page, `treinador-mural-sem-destaques${sufixo}`, largura);
+        await capturar(page, `treinador-mural-vazio${sufixo}`, largura);
         await preparar(page, largura, altura, tema, {}, ALUNO.id);
         await abrirMuralDoAluno(page);
         await expect(page.getByText(POSTS_DO_ALUNO[0].texto)).toBeVisible();
         const numeros = page.getByTestId(largura >= 1920 ? 'coluna-dos-numeros' : 'faixa-dos-numeros');
-        await expect(numeros).toContainText(largura >= 1920 ? '2º de 12 participantes' : '2º de 12 · 4 conquistas');
+        await expect(numeros).toContainText(largura >= 1920 ? 'Bronze II' : 'Bronze II · 420 XP');
         await page.waitForTimeout(400);
         await capturar(page, `aluno-mural${sufixo}`, largura);
-        await abrirMuralDoAluno(page, { numeros: 'sem' });
-        await expect(page.getByText(POSTS_DO_ALUNO[0].texto)).toBeVisible();
-        await expect(numeros).toContainText('Treine para entrar no ranking');
-        await page.waitForTimeout(400);
-        await capturar(page, `aluno-mural-sem-numeros${sufixo}`, largura);
         // Carregando: as publicações já na tela e o esqueleto só dentro da faixa ou do cartão da coluna (3 s de atraso).
-        await abrirMuralDoAluno(page, { atraso: { ranking: 3000, conquistas: 3000 } });
+        await abrirMuralDoAluno(page, { atraso: 3000 });
         await expect(page.getByText(POSTS_DO_ALUNO[0].texto)).toBeVisible();
-        await expect(page.getByTestId(largura >= 1920 ? 'coluna-dos-numeros-carregando' : 'faixa-dos-numeros-carregando')).toBeVisible();
+        await expect(largura >= 1920 ? page.getByLabel('Carregando sua patente') : page.getByTestId('faixa-dos-numeros-carregando')).toBeVisible();
         await capturar(page, `aluno-mural-carregando${sufixo}`, largura);
       });
     }
@@ -341,21 +334,20 @@ test.describe('capturas do mural com a coluna (24/11)', () => {
 
 test.describe('capturas do mural do aluno com o texto grande em 390 px (24/11)', () => {
   test.skip(!BASE_CAPTURAS, 'só com CAPTURAS_TELA_LARGA');
-  for (const tamanhoTexto of ['GRANDE', 'EXTRA'] as const) test(`com números, sem números e carregando, texto ${tamanhoTexto}`, async ({ page }) => {
+  for (const tamanhoTexto of ['GRANDE', 'EXTRA'] as const) test(`com a patente, com erro e carregando, texto ${tamanhoTexto}`, async ({ page }) => {
     const sufixo = `-${tamanhoTexto.toLowerCase()}`;
     await preparar(page, 390, 844, 'ESCURO', { tamanhoTexto }, ALUNO.id);
     const faixa = page.getByTestId('faixa-dos-numeros');
     for (const [nome, opcoes, espera] of [
-      [`aluno-mural${sufixo}`, {}, '2º de 12 · 4 conquistas'],
-      [`aluno-mural-sem-numeros${sufixo}`, { numeros: 'sem' }, 'Treine para entrar no ranking'],
-      [`aluno-mural-erro${sufixo}`, { numeros: 'erro' }, 'Números indisponíveis'],
+      [`aluno-mural${sufixo}`, {}, 'Bronze II · 420 XP'],
+      [`aluno-mural-erro${sufixo}`, { patente: 'erro' }, 'Patente indisponível'],
     ] as const) {
       await abrirMuralDoAluno(page, opcoes);
       await expect(faixa).toContainText(espera);
       await page.waitForTimeout(400);
       await capturar(page, nome, 390);
     }
-    await abrirMuralDoAluno(page, { atraso: { ranking: 3000, conquistas: 3000 } });
+    await abrirMuralDoAluno(page, { atraso: 3000 });
     await expect(page.getByText(POSTS_DO_ALUNO[0].texto)).toBeVisible();
     await expect(page.getByTestId('faixa-dos-numeros-carregando')).toBeVisible();
     await capturar(page, `aluno-mural-carregando${sufixo}`, 390);
@@ -461,69 +453,38 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test(`Mural do treinador: ${largura >= 1920 ? 'Avisos e Alunos lado a lado, na largura toda' : 'o mural da aba e a coluna de destaques à direita, fixa ao rolar'}`, async ({ page }) => {
+    test('Mural do treinador: publicações e, à direita, os avisos, na largura toda e fixos ao rolar', async ({ page }) => {
       await preparar(page, largura, altura);
       const { errosDaPagina } = await abrirComunidade(page, 'mural');
-      // No mural de Avisos o aviso fixado aparece nos destaques (em cima) e no cartão da publicação (o último).
-      const primeiro = page.getByTestId(largura >= 1920 ? 'mural-de-avisos' : 'coluna-das-publicacoes').getByText(POSTS[0].texto, { exact: true }).last();
-      await expect(primeiro).toBeVisible();
-      const fixados = page.getByRole('heading', { name: 'Fixados' });
-      await expect(fixados).toBeVisible();
-      const barra = page.getByRole('searchbox', { name: 'Buscar na comunidade' });
-      if (largura >= 1920) {
-        // Sem faixa vazia (08/12): os dois murais ao mesmo tempo, metade da área cada um; "Publicações" sai da barra.
-        const avisos = page.getByTestId('mural-de-avisos');
-        const alunos = page.getByTestId('mural-de-alunos');
-        await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toHaveCount(0);
-        await expect(avisos.getByRole('heading', { level: 2, name: 'Avisos', exact: true })).toBeVisible();
-        await expect(alunos.getByRole('heading', { level: 2, name: 'Alunos', exact: true })).toBeVisible();
-        await expect(page.getByTestId('coluna-dos-destaques')).toHaveCount(0);
-        await expect(alunos.getByText('Nenhuma conversa, dúvida ou resultado ainda.')).toBeVisible();
-        await assentado(async () => {
-          const a = await caixa(avisos);
-          const b = await caixa(alunos);
-          const cabecalho = await caixa(sino(page));
-          expect(Math.abs(a.y - b.y)).toBeLessThan(2);
-          expect(Math.abs(a.width - b.width)).toBeLessThan(2);
-          expect(b.x).toBeGreaterThanOrEqual(a.x + a.width + 16);
-          // De ponta a ponta: o segundo mural acaba na borda direita do cabeçalho (o sino).
-          expect(Math.abs(b.x + b.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
-          // Os destaques no topo do mural de Avisos, antes da primeira publicação; nenhuma publicação passa da largura de leitura.
-          const f = await caixa(fixados);
-          expect(f.x).toBeGreaterThanOrEqual(a.x);
-          expect(f.x + f.width).toBeLessThanOrEqual(a.x + a.width);
-          const p = await caixa(primeiro);
-          expect(p.width).toBeLessThanOrEqual(800);
-          expect(p.x).toBeGreaterThanOrEqual(a.x);
-          expect(p.x + p.width).toBeLessThanOrEqual(a.x + a.width);
-        });
-      } else {
-        // 1280 (área de ~970 px): o mural da aba e, à direita, "Fixados" e "Enquetes abertas", sem sobra.
-        const feed = page.getByTestId('coluna-das-publicacoes');
-        const coluna = page.getByTestId('coluna-dos-destaques');
-        await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toBeVisible();
-        await expect(coluna.getByRole('heading', { name: 'Fixados' })).toBeVisible();
-        await assentado(async () => {
-          const f = await caixa(feed);
-          const c = await caixa(coluna);
-          const cabecalho = await caixa(sino(page));
-          expect(f.width).toBeGreaterThanOrEqual(536);
-          expect(f.width).toBeLessThanOrEqual(801);
-          expect(c.x).toBeGreaterThanOrEqual(f.x + f.width + 16);
-          expect(Math.abs(c.y - f.y)).toBeLessThan(4);
-          expect(c.width).toBeGreaterThanOrEqual(340);
-          expect(c.width).toBeLessThanOrEqual(461);
-          expect(Math.abs(c.x + c.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
-        });
-        // Fixa ao rolar: numa janela baixa o feed passa da altura; a rolagem da `Tela` leva o feed e a coluna fica.
-        await page.setViewportSize({ width: largura, height: 560 });
-        await page.mouse.move(Math.round((await caixa(feed)).x + 200), 400);
-        await page.mouse.wheel(0, 1200);
-        await expect.poll(async () => (await primeiro.boundingBox())?.y ?? 0).toBeLessThan(0);
-        await expect(coluna).toBeInViewport();
-        await assentado(async () => expect((await caixa(coluna)).y).toBeGreaterThanOrEqual(0));
-      }
-      await expect(barra).toBeVisible();
+      const publicacoes = page.getByTestId('publicacoes-do-mural');
+      const avisos = page.getByTestId('coluna-dos-avisos');
+      const primeira = publicacoes.getByText(POSTS[1].texto, { exact: true });
+      await expect(primeira).toBeVisible();
+      await expect(avisos.getByRole('heading', { level: 2, name: 'Avisos', exact: true })).toBeVisible();
+      // O aviso fixado aparece uma vez só, na coluna; não há mais "Fixados" nem as abas Avisos | Alunos.
+      await expect(page.getByText(POSTS[0].texto)).toHaveCount(1);
+      await expect(avisos.getByText(POSTS[0].texto)).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Fixados' })).toHaveCount(0);
+      await expect(page.getByRole('radiogroup', { name: 'Publicações', exact: true })).toHaveCount(0);
+      await assentado(async () => {
+        const p = await caixa(publicacoes);
+        const a = await caixa(avisos);
+        const cabecalho = await caixa(sino(page));
+        expect(Math.abs(a.y - p.y)).toBeLessThan(4);
+        expect(Math.round(a.x - (p.x + p.width))).toBe(24);
+        expect(a.width).toBeGreaterThanOrEqual(240);
+        expect(a.width).toBeLessThanOrEqual(381);
+        // De ponta a ponta: os avisos acabam na borda direita do cabeçalho (o sino).
+        expect(Math.abs(a.x + a.width - (cabecalho.x + cabecalho.width))).toBeLessThan(4);
+        expect((await caixa(primeira)).width).toBeLessThanOrEqual(800);
+      });
+      // Fixos ao rolar: numa janela baixa as publicações passam da altura; a rolagem da `Tela` leva as publicações e eles ficam.
+      await page.setViewportSize({ width: largura, height: 560 });
+      await page.mouse.move(Math.round((await caixa(publicacoes)).x + 200), 400);
+      await page.mouse.wheel(0, 1200);
+      await expect.poll(async () => (await primeira.boundingBox())?.y ?? 0).toBeLessThan(0);
+      await expect(avisos).toBeInViewport();
+      await assentado(async () => expect((await caixa(avisos)).y).toBeGreaterThanOrEqual(0));
       await semRolagemHorizontal(page);
       expect(errosDaPagina).toEqual([]);
     });
@@ -538,7 +499,7 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
         const coluna = page.getByTestId(aluno ? 'coluna-dos-numeros' : 'coluna-dos-destaques');
         // No topo o aluno vê uma faixa de uma linha, para o feed começar na primeira dobra.
         const titulo = aluno && largura < 1920 ? page.getByTestId('faixa-dos-numeros')
-          : page.getByRole('heading', { name: aluno ? 'Sua posição' : 'Fixados' });
+          : page.getByRole('heading', { name: aluno ? 'Sua patente' : 'Fixados' });
         // A primeira publicação na tela (a ordem é a da API, a mais nova em cima).
         const primeiro = aluno ? feed.getByText(/^Publicação fictícia \d/).first() : feed.getByText(POSTS[0].texto, { exact: true }).last();
         await expect(primeiro).toBeVisible();
@@ -563,17 +524,14 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
           }
         });
         if (aluno && largura >= 1920) {
-          // Ao lado, as três mais recentes e o caminho para a aba Conquistas, que mostra todas.
-          await expect(coluna.getByText('Novo recorde', { exact: true })).toBeVisible();
-          await expect(coluna.getByText('Primeiro treino', { exact: true })).toHaveCount(0);
-          await expect(coluna.getByText('2º de 12 participantes')).toBeVisible();
-          await expect(coluna.getByRole('button', { name: 'Ver todas as 4 conquistas' })).toBeVisible();
+          // Ao lado, o cartão da patente com o caminho para a tela Conquistas.
+          await expect(coluna.getByText('Bronze II', { exact: true })).toBeVisible();
+          await expect(coluna.getByRole('button', { name: 'Ver conquistas' })).toBeVisible();
         } else if (aluno) {
-          // No topo, uma linha só: posição e número de conquistas, e a faixa inteira leva à aba Conquistas.
-          await expect(titulo).toHaveAccessibleName('Seus números: 2º de 12 · 4 conquistas. Ver conquistas');
-          await expect(titulo).toContainText('2º de 12 · 4 conquistas');
+          // No topo, uma linha só: patente e XP, e a faixa inteira leva à tela Conquistas.
+          await expect(titulo).toHaveAccessibleName('Sua patente: Bronze II · 420 XP. Ver conquistas');
+          await expect(titulo).toContainText('Bronze II · 420 XP');
           expect((await caixa(titulo)).height).toBeLessThanOrEqual(57);
-          await expect(feed.getByText('Novo recorde', { exact: true })).toHaveCount(0);
         }
         await semRolagemHorizontal(page);
         if (largura >= 1920) {
@@ -585,49 +543,19 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
           await expect(coluna).toBeInViewport();
           await assentado(async () => expect((await caixa(coluna)).y).toBeGreaterThanOrEqual(0));
           await expect(titulo).toBeInViewport();
+          // No fim da rolagem também: a coluna acaba acima do recuo da página, que antes a empurrava para fora do alto.
+          await page.mouse.wheel(0, 20_000);
+          await expect(feed.getByText(/^Publicação fictícia \d/).last()).toBeInViewport();
+          await assentado(async () => expect(Math.round((await caixa(coluna)).y)).toBe(16));
         }
         if (aluno) {
-          // O botão leva à aba Conquistas, com todas (a mais antiga, que não cabe na coluna, também).
-          await (largura >= 1920 ? page.getByRole('button', { name: 'Ver todas as 4 conquistas' }) : titulo).click();
-          await expect(page).toHaveURL(/[?&]aba=ranking/);
-          await expect(page.getByRole('heading', { name: 'Suas conquistas' })).toBeVisible();
-          await expect(page.getByText('Primeiro treino', { exact: true })).toBeVisible();
+          await (largura >= 1920 ? coluna.getByRole('button', { name: 'Ver conquistas' }) : titulo).click();
+          await expect(page).toHaveURL(/\/aluno\/conquistas/);
+          await expect(page.getByRole('heading', { name: 'Conquistas', level: 1 })).toBeVisible();
         }
         expect(errosDaPagina).toEqual([]);
       });
     }
-
-    test(`Mural do aluno sem treino e sem conquistas: ${largura >= 1920 ? 'a coluna' : 'a faixa'} com o convite neutro, nunca "1º de 1"`, async ({ page }) => {
-      await preparar(page, largura, altura, 'ESCURO', {}, ALUNO.id);
-      const { errosDaPagina } = await abrirMuralDoAluno(page, { numeros: 'sem' });
-      const feed = page.getByTestId('coluna-das-publicacoes');
-      const primeiro = feed.getByText(/^Publicação fictícia \d/).first();
-      await expect(primeiro).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Sua posição' })).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: 'Suas conquistas' })).toHaveCount(0);
-      await expect(page.getByText(/participante/)).toHaveCount(0);
-      if (largura >= 1920) {
-        // A coluna sempre existe ao lado, com o mesmo texto da faixa e o caminho para a aba Conquistas.
-        const coluna = page.getByTestId('coluna-dos-numeros');
-        await expect(coluna).toContainText('Treine para entrar no ranking');
-        await expect(page.getByTestId('faixa-dos-numeros')).toHaveCount(0);
-        // A primeira publicação abre o feed: acima do texto só o recuo, o autor e a data do próprio cartão (~115 px).
-        await assentado(async () => expect((await caixa(primeiro)).y - (await caixa(feed)).y).toBeLessThan(140));
-        await coluna.getByRole('button', { name: 'Ver conquistas' }).click();
-      } else {
-        const faixa = page.getByTestId('faixa-dos-numeros');
-        await expect(faixa).toHaveAccessibleName('Seus números: Treine para entrar no ranking. Ver conquistas');
-        await assentado(async () => {
-          const f = await caixa(faixa);
-          expect(f.y - (await caixa(feed)).y).toBeLessThan(2);
-          expect((await caixa(primeiro)).y - (f.y + f.height)).toBeLessThan(140);
-        });
-        await faixa.click();
-      }
-      await expect(page).toHaveURL(/[?&]aba=ranking/);
-      await semRolagemHorizontal(page);
-      expect(errosDaPagina).toEqual([]);
-    });
 
     test('Vitrine: em área larga, a Página pública numa linha no topo e a grade de Itens com a largura toda', async ({ page }) => {
       await preparar(page, largura, altura);
@@ -693,7 +621,7 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
 // com o esqueleto dentro, o feed desenha sem esperar os números e nada anda quando eles chegam (com número, sem ou com erro).
 for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
   test.describe(`mural do aluno sem salto em ${largura} px`, () => {
-    const ATRASO = { ranking: 3000, conquistas: 3000 };
+    const ATRASO = 3000;
     const faixa = (page: Page) => page.getByTestId('faixa-dos-numeros');
     const esqueleto = (page: Page) => page.getByTestId('faixa-dos-numeros-carregando');
     const primeiroPost = (page: Page) => page.getByTestId('coluna-das-publicacoes').getByText(/^Publicação fictícia \d/).first();
@@ -701,7 +629,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const f = await caixa(faixa(page));
       return { faixaY: f.y, faixaAltura: f.height, postY: (await caixa(primeiroPost(page))).y };
     };
-    /** A faixa e a primeira publicação continuam onde estavam (as medidas de antes de os números chegarem). */
+    /** A faixa e a primeira publicação continuam onde estavam (as medidas de antes de a patente chegar). */
     const noLugar = async (page: Page, antes: Awaited<ReturnType<typeof posicoes>>) => {
       await expect.poll(async () => {
         const agora = await posicoes(page);
@@ -723,37 +651,23 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await preparar(page, largura, altura, 'ESCURO', {}, ALUNO.id);
       const { errosDaPagina } = await abrirMuralDoAluno(page, { atraso: ATRASO });
       const antes = await publicacoesAntesDosNumeros(page);
-      await expect(faixa(page)).toHaveAccessibleName('Seus números: 2º de 12 · 4 conquistas. Ver conquistas');
+      await expect(faixa(page)).toHaveAccessibleName('Sua patente: Bronze II · 420 XP. Ver conquistas');
       await expect(esqueleto(page)).toHaveCount(0);
       await noLugar(page, antes);
       await semRolagemHorizontal(page);
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('a posição chega antes e as conquistas depois das publicações: a linha muda o texto e o feed fica parado', async ({ page }) => {
+    test('a leitura falha: a faixa fica no lugar com "Patente indisponível" e segue levando às conquistas', async ({ page }) => {
       await preparar(page, largura, altura, 'ESCURO', {}, ALUNO.id);
-      const { errosDaPagina } = await abrirMuralDoAluno(page, { atraso: { conquistas: 3000 } });
-      await expect(primeiroPost(page)).toBeVisible();
-      await expect(faixa(page)).toHaveText(/^2º de 12Ver conquistas$/);
-      const antes = await posicoes(page);
-      await expect(faixa(page)).toContainText('2º de 12 · 4 conquistas');
+      const { errosDaPagina } = await abrirMuralDoAluno(page, { patente: 'erro', atraso: ATRASO });
+      const antes = await publicacoesAntesDosNumeros(page);
+      await expect(faixa(page)).toHaveAccessibleName('Sua patente: Patente indisponível. Ver conquistas');
       await noLugar(page, antes);
+      await faixa(page).click();
+      await expect(page).toHaveURL(/\/aluno\/conquistas/);
       expect(errosDaPagina).toEqual([]);
     });
-
-    for (const [numeros, texto] of [['sem', 'Treine para entrar no ranking'], ['erro', 'Números indisponíveis']] as const) {
-      test(`${numeros === 'sem' ? 'sem treino e sem conquistas' : 'as leituras falham'}: a faixa fica no lugar com "${texto}"`, async ({ page }) => {
-        await preparar(page, largura, altura, 'ESCURO', {}, ALUNO.id);
-        const { errosDaPagina } = await abrirMuralDoAluno(page, { numeros, atraso: ATRASO });
-        const antes = await publicacoesAntesDosNumeros(page);
-        await expect(faixa(page)).toHaveAccessibleName(`Seus números: ${texto}. Ver conquistas`);
-        await noLugar(page, antes);
-        // Continua sendo o caminho para a aba Conquistas.
-        await faixa(page).click();
-        await expect(page).toHaveURL(/[?&]aba=ranking/);
-        expect(errosDaPagina).toEqual([]);
-      });
-    }
 
     if (largura === 390) {
       // Tamanho do texto: a faixa reserva 56 × escala desde o primeiro quadro (Grande 70, Extra 78); o texto (até duas
@@ -770,17 +684,17 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         expect(medida.rola).toBeLessThanOrEqual(medida.cabe);
       };
       for (const [tamanhoTexto, alturaDaFaixa] of [['PADRAO', 56], ['GRANDE', 70], ['EXTRA', 78]] as const) {
-        for (const [numeros, texto] of [['com', '2º de 12 · 4 conquistas'], ['sem', 'Treine para entrar no ranking'], ['erro', 'Números indisponíveis']] as const) {
-          test(`texto ${tamanhoTexto}, ${numeros} números: a faixa de ${alturaDaFaixa} px não cresce, nada corta e nada anda`, async ({ page }) => {
+        for (const [patente, texto] of [['com', 'Bronze II · 420 XP'], ['erro', 'Patente indisponível']] as const) {
+          test(`texto ${tamanhoTexto}, patente ${patente}: a faixa de ${alturaDaFaixa} px não cresce, nada corta e nada anda`, async ({ page }) => {
             await preparar(page, largura, altura, 'ESCURO', { tamanhoTexto }, ALUNO.id);
-            const { errosDaPagina } = await abrirMuralDoAluno(page, { numeros, atraso: ATRASO });
+            const { errosDaPagina } = await abrirMuralDoAluno(page, { patente, atraso: ATRASO });
             const rotulo = page.getByTestId('faixa-dos-numeros-rotulo');
             const antes = await publicacoesAntesDosNumeros(page, alturaDaFaixa);
             // Carregando: o rótulo já está inteiro na faixa.
             await expect(rotulo).toBeVisible();
             await dentroDaFaixa(page, rotulo);
             const rotuloAntes = await caixa(rotulo);
-            await expect(faixa(page)).toHaveAccessibleName(`Seus números: ${texto}. Ver conquistas`);
+            await expect(faixa(page)).toHaveAccessibleName(`Sua patente: ${texto}. Ver conquistas`);
             await noLugar(page, antes);
             const textoDaFaixa = page.getByTestId('faixa-dos-numeros-texto');
             await expect(textoDaFaixa).toHaveText(texto);
@@ -803,16 +717,16 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
 test.describe('mural do aluno sem salto em 1920 px (coluna ao lado)', () => {
   test('números lentos: o cartão da coluna com o esqueleto, as publicações antes e nada anda', async ({ page }) => {
     await preparar(page, 1920, 1080, 'ESCURO', {}, ALUNO.id);
-    const { errosDaPagina } = await abrirMuralDoAluno(page, { atraso: { ranking: 3000, conquistas: 3000 } });
+    const { errosDaPagina } = await abrirMuralDoAluno(page, { atraso: 3000 });
     const coluna = page.getByTestId('coluna-dos-numeros');
-    const esqueleto = page.getByTestId('coluna-dos-numeros-carregando');
+    const esqueleto = page.getByLabel('Carregando sua patente');
     const primeiro = page.getByTestId('coluna-das-publicacoes').getByText(/^Publicação fictícia \d/).first();
     await expect(esqueleto).toBeVisible();
     await expect(primeiro).toBeVisible();
     await expect(esqueleto).toBeVisible();
     const antes = await caixa(primeiro);
     expect((await caixa(coluna)).x).toBeGreaterThan(antes.x + 600);
-    await expect(coluna).toContainText('2º de 12 participantes');
+    await expect(coluna).toContainText('Bronze II');
     await expect(esqueleto).toHaveCount(0);
     await expect.poll(async () => {
       const agora = await caixa(primeiro);

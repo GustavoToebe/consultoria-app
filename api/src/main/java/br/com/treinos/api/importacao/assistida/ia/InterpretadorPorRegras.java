@@ -8,6 +8,7 @@ import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.importacao.assistida.BlocoTexto;
+import br.com.treinos.api.importacao.assistida.ChaveDoTermo;
 import br.com.treinos.api.importacao.assistida.PistaDeIdentidade;
 import br.com.treinos.api.importacao.completa.CasamentoDeNomes;
 import br.com.treinos.api.treino.ConteudoTreino;
@@ -163,7 +164,7 @@ public class InterpretadorPorRegras implements InterpretadorIa {
                     g.nomeAluno(), g.email(), g.telefone(), g.objetivo(), g.observacoes(), g.pesos(), g.treino(), dieta,
                     g.avisos(), g.origemDoNome(), g.situacao()));
         }
-        return new ResultadoInterpretacao(List.copyOf(grupos), List.copyOf(duvidas), resultado.uso());
+        return new ResultadoInterpretacao(List.copyOf(grupos), List.copyOf(duvidas), resultado.uso(), resultado.mobilidade());
     }
 
     private String extrairTextoCompleto(List<BlocoTexto> blocos) {
@@ -245,7 +246,7 @@ public class InterpretadorPorRegras implements InterpretadorIa {
                     if (qtdSeries == 0 || ehCabecalho(nomeExercicio) || ehFrase(nomeExercicio)) continue;
 
                     // Aplica abreviação se houver
-                    String normalizado = nomeExercicio.toLowerCase(Locale.ROOT);
+                    String normalizado = ChaveDoTermo.de(ChaveDoTermo.EXERCICIO, nomeExercicio);
                     if (contexto.apelidosConhecidos().containsKey(normalizado)) {
                         nomeExercicio = contexto.apelidosConhecidos().get(normalizado);
                     }
@@ -522,7 +523,7 @@ public class InterpretadorPorRegras implements InterpretadorIa {
     /** O alimento de nome igual depois de normalizar: o nome do documento ou o que o apelido da consultoria manda usar. */
     private static Alimento doAlimento(String nome, ContextoIa contexto, Map<String, Alimento> porChave) {
         Alimento a = porChave.get(chaveCompleta(nome));
-        String apelido = contexto.apelidosConhecidos().get(nome.strip().toLowerCase(Locale.ROOT));
+        String apelido = contexto.apelidosDeAlimentos().get(ChaveDoTermo.de(ChaveDoTermo.ALIMENTO, nome));
         return a != null || apelido == null ? a : porChave.get(chaveCompleta(apelido));
     }
 

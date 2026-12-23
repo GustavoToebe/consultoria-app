@@ -24,6 +24,7 @@ import { textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida, useSaidaGuardada, useSairSemPerguntar } from '../../ui/GuardaDeSaida';
 import { IndiceDeSecoes, type ItemDeSecao } from '../../ui/IndiceDeSecoes';
 import { useSecaoVisivel } from '../../ui/IndiceDosTermos';
+import { Vazio } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { useRolagem } from '../../ui/RolagemComTopo';
@@ -197,10 +198,7 @@ export function EditorDePerfil({ inicial, catalogo, secoesAbertas = [] }: {
                 </View>
               </AlvoDeRolagem>
             )) : (
-              <View style={estilos.vazio}>
-                <Texto>Nenhuma permissão com “{filtro.trim()}”.</Texto>
-                <Botao rotulo="Limpar filtro" tipo="secundario" aoTocar={() => filtrar('')} />
-              </View>
+              <Vazio texto={`Nenhuma permissão com “${filtro.trim()}”.`} acao={{ rotulo: 'Limpar filtro', aoTocar: () => filtrar('') }} />
             )}
             {/* "Salvar perfil" de novo no fim (11/12): quem marcou a última seção não precisa voltar ao topo. */}
             <LinhaDeAcoes alinhar="fim">
@@ -236,5 +234,4 @@ const estilos = StyleSheet.create({
   colunas: { flexDirection: 'row', gap: VAO_DAS_COLUNAS, alignItems: 'stretch' },
   colunaDoIndice: { width: LARGURA_DO_INDICE, gap: espaco(2) },
   colunaDasSecoes: { flex: 1, minWidth: 0, gap: espaco(2) },
-  vazio: { gap: espaco(1.5), alignItems: 'flex-start' },
 });

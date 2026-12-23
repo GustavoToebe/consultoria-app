@@ -2,7 +2,7 @@ import {
   apelidoParaEnviar, COMENTARIO_MAXIMO, comentarioParaEnviar, comentariosDaPrimeiraPagina, comentariosQueFaltam, comComentarioEnviado,
   contadorDoComentario, erroDoComentario, juntarPaginaDeComentarios, MENSAGEM_COMENTARIO_LONGO, MENSAGEM_COMENTARIO_VAZIO,
   proximaPaginaDeComentarios, semOComentario, tamanhoDoComentario,
-  comReacao, reagiu, REACOES, rotuloDaReacao, totalDaReacao, erroDoApelido, MENSAGEM_APELIDO_FORMATO, MENSAGEM_APELIDO_LINK, textoDaPosicao,
+  comReacao, reagiu, REACOES, rotuloDaReacao, totalDaReacao, erroDoApelido, MENSAGEM_APELIDO_FORMATO, MENSAGEM_APELIDO_LINK,
   AVISO_AO_CRIAR_ENQUETE, AVISO_ANTES_DO_VOTO, erroDasOpcoes, erroDoPrazo, MENSAGEM_PRAZO_DA_ENQUETE, nomeDoVotante, percentualDaOpcao,
   prazoDaEnquete, textoDeComentarios, textoDosParticipantes, textoDosVotos, votosAoTocar,
   ATRIBUTOS_DO_PLAYER, htmlDoPlayer, idDoYoutube, navegacaoDoPlayerPermitida, urlDoEmbed, urlNoYoutube,
@@ -441,13 +441,6 @@ describe('vídeo do YouTube', () => {
     expect(navegacaoDoPlayerPermitida('https://www.youtube-nocookie.com@evil.com/', origem)).toBe(false);
     expect(navegacaoDoPlayerPermitida('https://overtraining.app/aluno', origem)).toBe(false);
     expect(navegacaoDoPlayerPermitida(undefined, origem)).toBe(false);
-  });
-});
-
-describe('textoDaPosicao', () => {
-  it('concorda o plural', () => {
-    expect(textoDaPosicao(3, 12)).toBe('3º de 12 participantes');
-    expect(textoDaPosicao(1, 1)).toBe('1º de 1 participante');
   });
 });
 

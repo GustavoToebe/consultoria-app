@@ -5,6 +5,7 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.RemetenteDaConsultoria;
+import br.com.treinos.api.dominioemail.RemetenteProprio;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -23,9 +24,12 @@ class AvisoPrevioDaPausa {
 
     private final PreparoDoLembrete lembretes;
     private final ConsultoriaRepository consultorias;
+    private final RemetenteProprio proprio;
     private final String appUrl;
 
-    AvisoPrevioDaPausa(PreparoDoLembrete lembretes, ConsultoriaRepository consultorias, @Value("${treinos.app-url:}") String appUrl) {
+    AvisoPrevioDaPausa(PreparoDoLembrete lembretes, ConsultoriaRepository consultorias, RemetenteProprio proprio,
+                       @Value("${treinos.app-url:}") String appUrl) {
+        this.proprio = proprio;
         this.lembretes = lembretes;
         this.consultorias = consultorias;
         this.appUrl = appUrl;
@@ -40,7 +44,8 @@ class AvisoPrevioDaPausa {
         Consultoria consultoria = consultorias.findById(aluno.getConsultoriaId()).orElse(null);
         TextoDoLembrete.Mensagem m = texto(aluno.getNome(), consultoria == null ? null : consultoria.getNome(), diasRestantes,
                 cobranca.getValorCentavos(), cobranca.getTipo() == CobrancaAluno.Tipo.MENSALIDADE, appUrl);
-        var r = consultoria == null ? null : RemetenteDaConsultoria.de(consultoria);
+        var r = consultoria == null ? null
+                : RemetenteDaConsultoria.de(consultoria, proprio.enderecoDe(consultoria.getId()));
         try {
             return Optional.of(new EnviadorDeEmail.Mensagem(para, m.assunto(), m.texto(), m.html(),
                     r == null ? null : r.nomeRemetente(), r == null ? null : r.responderPara(), r == null ? null : r.remetente()));

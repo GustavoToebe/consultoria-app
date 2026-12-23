@@ -26,7 +26,7 @@ describe('atalho "Respostas prontas" em Interessados', () => {
     });
     const botao = r.root.findByProps({ accessibilityLabel: 'Respostas prontas' });
     act(() => botao.props.onPress());
-    expect(mockPush).toHaveBeenCalledWith('/treinador/layouts');
+    expect(mockPush).toHaveBeenCalledWith('/treinador/layouts?tipo=INTERESSADO');
   });
 
   it('sem LAYOUT_LER não aparece, mesmo com permissão de alterar inscrições', () => {

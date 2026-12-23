@@ -99,19 +99,18 @@ public class InterpretadorGemini implements InterpretadorIa {
 
         // Prompt de Sistema com regras da metodologia e privacidade
         String promptSistema = "Você é o assistente de importação da plataforma Overtraining.\n"
-                + "Extraia cadastros de alunos, pesos, planos de treino (divisões, exercícios, séries, repetições, descanso) "
-                + "e planos de dieta (refeições, horários, alimentos com quantidade e unidade), mais suplementos e medicações.\n"
+                + DecodificadorDaProposta.oQueExtrair(contexto.alvo())
                 + SOBRE_O_DOCUMENTO
                 + DecodificadorDaProposta.trechoDeMetodologiaEBiblioteca(contexto)
-                + "Dicionário de abreviações conhecidas da consultoria:\n" + DecodificadorDaProposta.formatarApelidos(contexto.apelidosConhecidos()) + "\n"
+                + DecodificadorDaProposta.trechoDosApelidos(contexto)
                 + "Nunca invente dados inexistentes: se não houver repetição ou peso, deixe nulo.\n"
-                + DecodificadorDaProposta.FORMATO_DA_RESPOSTA
+                + DecodificadorDaProposta.formato(contexto.alvo())
                 + "Responda só com o JSON do formato.";
 
         req.put("system_instruction", Map.of("parts", List.of(Map.of("text", promptSistema))));
         req.put("contents", List.of(Map.of("parts", List.of(Map.of("text", InterpretadorIa.emDocumento(trecho))))));
         req.put("generationConfig", Map.of("responseMimeType", "application/json",
-                "responseSchema", paraGemini(EsquemaDaProposta.esquema())));
+                "responseSchema", paraGemini(EsquemaDaProposta.esquema(contexto.alvo()))));
 
         return json.writeValueAsString(req);
     }

@@ -9,6 +9,7 @@ import {
   ALUNOS_MAXIMO, type ErrosDaRepeticao, type ErrosDoCompromisso, type ErrosDosLembretes, type FormularioDaRepeticao, type FormularioDoCompromisso,
   LIMITES_COMPROMISSO, OPCOES_DO_TIPO_DE_COMPROMISSO, repeticaoDoFormulario, textoDaPrevisao,
 } from '../../dominio/agendaPresencial';
+import { TAMANHO_MAXIMO_LINK } from '../../dominio/links';
 import type { TravasDoEscopo } from '../../dominio/agendaRepeticao';
 import type { LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
 import { dataDaTela } from '../../dominio/formatos';
@@ -102,6 +103,8 @@ export function CamposDoCompromisso(p: Props) {
         </View>
         <Campo rotulo="Local (opcional)" valor={form.local} aoMudar={(t) => mudar('local', t)} erro={erros.local}
           maxLength={LIMITES_COMPROMISSO.local} placeholder="Ex.: Sala 2, academia, online" onSubmitEditing={p.aoEnviar} />
+        <Campo rotulo="Link da chamada (opcional)" valor={form.linkChamada} aoMudar={(t) => mudar('linkChamada', t)} erro={erros.linkChamada}
+          maxLength={TAMANHO_MAXIMO_LINK} placeholder="https://" autoCapitalize="none" autoCorrect={false} keyboardType="url" onSubmitEditing={p.aoEnviar} />
         {p.comObservacao ? <CampoDeNotas rotulo="Observação (opcional)" valor={form.observacao} aoMudar={(t) => mudar('observacao', t)}
           erro={erros.observacao} maxLength={LIMITES_COMPROMISSO.observacao} nota="Só a equipe vê. Os alunos não veem a observação." /> : null}
         <ListaDeNotificacoes lembretes={form.lembretes} erros={p.errosDosLembretes} erroDaLista={erros.lembretes} aoMudar={p.mudarLembretes}

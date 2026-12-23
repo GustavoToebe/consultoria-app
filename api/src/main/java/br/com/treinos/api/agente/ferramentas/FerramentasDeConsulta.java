@@ -12,6 +12,7 @@ import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.dieta.PlanoDietaService;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.pastas.PastaService;
+import br.com.treinos.api.planos.dto.PlanoDtos.PlanoResumo;
 import br.com.treinos.api.treino.PlanoTreinoService;
 import br.com.treinos.api.web.Buscas;
 import org.springframework.stereotype.Component;
@@ -96,7 +97,10 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         PaginaAlunos pagina = alunos.listar(Dados.textoObrigatorio(entrada, "busca"), "ATIVO", 0, LIMITE_DE_ALUNOS);
         ObjectNode r = Dados.objeto();
         ArrayNode lista = r.putArray("alunos");
-        pagina.itens().forEach(a -> lista.addObject().put("id", a.id().toString()).put("nome", Dados.neutro(a.nome())));
+        pagina.itens().forEach(a -> {
+            ctx.citar(a.id()); // o nome vai à conversa: anonimizar o aluno a apaga
+            lista.addObject().put("id", a.id().toString()).put("nome", Dados.neutro(a.nome()));
+        });
         r.put("total", pagina.total());
         return r;
     }
@@ -119,15 +123,19 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         });
         if (AcessoAtual.pode("TREINO_LER")) {
             ArrayNode ts = r.putArray("planosDeTreino");
-            treinos.listar(alunoId).forEach(p -> ts.addObject().put("id", p.id().toString()).put("titulo", Dados.neutro(p.titulo()))
-                    .put("ativo", p.ativo()));
+            treinos.listar(alunoId).forEach(p -> plano(ts, p));
         }
         if (AcessoAtual.pode("DIETA_LER")) {
             ArrayNode ds = r.putArray("planosDeDieta");
-            dietas.listar(alunoId).forEach(p -> ds.addObject().put("id", p.id().toString()).put("titulo", Dados.neutro(p.titulo()))
-                    .put("ativo", p.ativo()));
+            dietas.listar(alunoId).forEach(p -> plano(ds, p));
         }
         return r;
+    }
+
+    private static void plano(ArrayNode lista, PlanoResumo p) {
+        ObjectNode o = lista.addObject().put("id", p.id().toString()).put("titulo", Dados.neutro(p.titulo())).put("ativo", p.ativo())
+                .put("aPublicar", p.versaoPublicada() == 0 || p.rascunhoAlteradoDepoisDePublicar());
+        if (p.pastaId() != null) o.put("pastaId", p.pastaId().toString());
     }
 
     private JsonNode lerTreino(JsonNode entrada, ContextoDoAgente ctx) {

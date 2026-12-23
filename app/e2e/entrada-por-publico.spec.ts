@@ -243,6 +243,20 @@ test('envio: Enter e clique não duplicam o login; erro de credencial genérico 
   expect(errosDaPagina).toEqual([]);
 });
 
+test('login limitado (429 com Retry-After) diz quantos minutos faltam', async ({ page }) => {
+  await simularApi(page, {
+    'POST /auth/login': (_p, route: Route) => route.fulfill({
+      status: 429, contentType: 'application/json', headers: { 'Retry-After': '300' },
+      body: JSON.stringify(erroApi(429, 'Muitas tentativas de acesso. Aguarde e tente novamente.', 'LOGIN_LIMITADO').corpo),
+    }),
+  });
+  await page.goto('/treinador/entrar');
+  await campoEmail(page).fill(EMAIL);
+  await campoSenha(page).fill(SENHA);
+  await botaoEntrar(page).click();
+  await expect(page.getByRole('alert')).toContainText('Muitas tentativas de acesso. Tente de novo em 5 minutos.');
+});
+
 test('verificação de segurança que não carrega: botão travado com o motivo, Enter não envia e "Tentar de novo" solta', async ({ page }) => {
   let ligada = true;
   let consultas = 0;

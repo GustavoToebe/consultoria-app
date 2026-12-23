@@ -795,16 +795,17 @@ export async function prepararAlunoAurora(
     'GET /aluno/compromissos': { corpo: [] },
     'GET /aluno/avisos-de-compromisso': { corpo: [] },
     'GET /aluno/agua': { corpo: [] },
-    'GET /aluno/comunidade/ranking': {
+    'GET /aluno/gamificacao': {
       corpo: {
-        posicao: 1,
-        treinosConcluidos: 14,
-        pontuacao: 1420,
-        participantes: 9,
-        nivel: 5,
-        xp: 1420,
-        xpNoNivel: 220,
-        faltam: 80,
+        ativa: true,
+        rankingAtivo: true,
+        xp: 1720,
+        patente: { codigo: 'OURO', nome: 'Ouro', divisao: 3, inicio: 1600, proximo: 2060 },
+        seguinte: { codigo: 'OURO', nome: 'Ouro', divisao: 2, inicio: 2060, proximo: 2530 },
+        sequencia: { atual: 7, maior: 7, folgas: 1 },
+        participaDoRanking: true,
+        podeParticipar: true,
+        avisarEmblemas: true,
       },
     },
     'GET /aluno/financeiro': {

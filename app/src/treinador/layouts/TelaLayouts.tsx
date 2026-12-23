@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { Pencil, Plus, Star, Trash2, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -65,7 +66,9 @@ export function TelaLayouts({ embutida = false }: { embutida?: boolean }) {
   const podeAlterar = pode('LAYOUT_ALTERAR');
 
   const [busca, setBusca] = useState('');
-  const [tipoLayout, setTipoLayout] = useState<TipoLayout | null>(null);
+  // Quem chega por atalho (`?tipo=INTERESSADO`) já abre filtrado; valor desconhecido é ignorado.
+  const { tipo } = useLocalSearchParams<{ tipo?: string }>();
+  const [tipoLayout, setTipoLayout] = useState<TipoLayout | null>(() => TIPOS_LAYOUT.find((t) => t === tipo) ?? null);
   const [tipoEnvio, setTipoEnvio] = useState<TipoEnvio | null>(null);
   const [status, setStatus] = useState<FiltroStatus>('ATIVOS');
   const [buscaTipoLayout, setBuscaTipoLayout] = useState('');

@@ -9,7 +9,7 @@ import { mesmaTela } from '../../dominio/mesmaTela';
 import { itemDoCaminho } from '../../dominio/rotasDasConfiguracoes';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
-import { Botao } from '../../ui/Botao';
+import { Vazio } from '../../ui/Estados';
 import { useSaidaGuardada } from '../../ui/GuardaDeSaida';
 import { propsDeLink } from '../../ui/propsDeLink';
 import { sobre } from '../../ui/sobre';
@@ -46,13 +46,8 @@ export function ColunaDasConfiguracoes() {
         </View>
         <ScrollView style={estilos.rolagem} contentContainerStyle={estilos.lista}>
           {grupos.length === 0 ? (
-            <View style={estilos.vazio}>
-              <Texto>{nadaEncontrado(busca)}</Texto>
-              <Texto variante="suave">Tente outra palavra, como “senha”, “logo” ou “cobrança”.</Texto>
-              <View style={estilos.acaoDoVazio}>
-                <Botao rotulo="Limpar busca" tipo="secundario" aoTocar={() => { setBusca(''); campo.current?.focus(); }} />
-              </View>
-            </View>
+            <Vazio titulo={nadaEncontrado(busca)} texto="Tente outra palavra, como “senha”, “logo” ou “cobrança”."
+              acao={{ rotulo: 'Limpar busca', aoTocar: () => { setBusca(''); campo.current?.focus(); } }} />
           ) : grupos.map(({ grupo, cartoes }) => (
             // Como os grupos do menu lateral: `group` com o nome; o subtítulo à vista não é título (o h1 vem depois, à direita).
             <View key={grupo} role="group" aria-label={grupo} style={estilos.grupo}>
@@ -130,6 +125,4 @@ const estilos = StyleSheet.create({
   indicador: { position: 'absolute', left: 0, top: '50%', marginTop: -8, width: 3, height: 16, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   rotulo: { flex: 1, fontSize: 15, lineHeight: 20 },
   fora: { marginLeft: 'auto' },
-  vazio: { gap: espaco(1), paddingHorizontal: espaco(1), paddingTop: espaco(1) },
-  acaoDoVazio: { flexDirection: 'row' },
 });

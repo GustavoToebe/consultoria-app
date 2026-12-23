@@ -3,6 +3,7 @@ import { hojeEmBrasilia } from './agendaPresencial';
 import { dataNaFaixa, mensagemDaFaixa } from './datasValidas';
 import { centavosDaTela, centavosParaCampo, centavosParaTela, dataParaTela, plural } from './formatos';
 import { VALOR_MAXIMO_CENTAVOS, type PlataformaDoApp } from './financeiro';
+import { LARGURA_DUAS_COLUNAS } from './grade';
 import { erroDoLink } from './links';
 import { NOME_DA_VITRINE_DE_CONSULTORIAS } from './produto';
 import { MAX_CUPOM } from './suplementos';
@@ -66,6 +67,17 @@ export function colunasDaVitrine(largura: number, vao = 16, minimo = 240): numbe
 export const LARGURA_DA_PAGINA_EM_LINHA = 1400;
 
 export const paginaPublicaEmLinha = (largura: number): boolean => largura >= LARGURA_DA_PAGINA_EM_LINHA;
+
+/**
+ * Como o cartão "Página pública" se arruma. `duasColunas`: só com a participação na vitrine de consultorias, que o deixa alto; sem
+ * dividir, no notebook sobrava uma faixa vazia ao lado dele.
+ */
+export type FormaDaPagina = 'empilhada' | 'duasColunas' | 'emLinha';
+
+export function formaDaPaginaPublica(largura: number, comParticipacao: boolean): FormaDaPagina {
+  if (paginaPublicaEmLinha(largura)) return 'emLinha';
+  return comParticipacao && largura >= LARGURA_DUAS_COLUNAS ? 'duasColunas' : 'empilhada';
+}
 
 // ---- Regra das lojas de aplicativo (D6) ----
 

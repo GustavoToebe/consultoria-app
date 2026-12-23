@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { ColegaDaLista, PaginaDeColegas, PerfilDaComunidade } from '../src/api/comunidadeTipos';
 import { sessaoDeAluno } from './aluno';
-import { ALUNO, erroApi, json, simularApi, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, simularApi, type PedidoFalso, type RespostasApi, PATENTE_BRONZE, PATENTE_FERRO } from './api-falsa';
 
 /**
  * Lista de colegas (aba "Colegas" da Comunidade) e o perfil do colega no estilo Steam, com a API simulada no formato real de
@@ -16,25 +16,25 @@ const TEMAS = [['claro', 'CLARO', 'PADRAO'], ['escuro', 'ESCURO', 'PADRAO'], ['a
 const diaAtras = (n: number) => new Date(Date.now() - 3 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
 
 const colega = (i: number, extra: Partial<ColegaDaLista> = {}): ColegaDaLista => ({
-  autorId: `c${i}`, nome: `Colega Fictício ${String(i).padStart(2, '0')}`, nivel: 1 + (i % 4), temFoto: false, ...extra,
+  autorId: `c${i}`, nome: `Colega Fictício ${String(i).padStart(2, '0')}`, patente: PATENTE_FERRO, temFoto: false, ...extra,
 });
-const COLEGAS = [colega(1, { nome: 'Ana (Aninha)', nivel: 3, temFoto: true }), ...Array.from({ length: 31 }, (_, i) => colega(i + 2))];
+const COLEGAS = [colega(1, { nome: 'Ana (Aninha)', patente: PATENTE_BRONZE, temFoto: true }), ...Array.from({ length: 31 }, (_, i) => colega(i + 2))];
 
 const VISIVEL: PerfilDaComunidade = {
-  autorId: 'c1', nome: 'Ana (Aninha)', ehVoce: false, reservado: false, treinosConcluidos: 42, nivel: 3,
+  autorId: 'c1', nome: 'Ana (Aninha)', ehVoce: false, reservado: false, treinosConcluidos: 42, patente: PATENTE_BRONZE,
   conquistas: [
-    { tipo: 'PRIMEIRO_TREINO', titulo: 'Primeiro treino', descricao: 'Concluiu o primeiro treino.', icone: 'trophy-first' },
-    { tipo: 'DEZ_TREINOS', titulo: 'Dez treinos', descricao: 'Concluiu dez treinos.', icone: 'medal-10' },
-    { tipo: 'SEMANA_COMPLETA', titulo: 'Semana completa', descricao: 'Fez todos os treinos da semana.', icone: 'calendar-week' },
+    { tipo: 'PRIMEIRO_TREINO', titulo: 'Primeiro treino', descricao: 'Concluiu o primeiro treino.', familia: 'PRESENCA', grau: 1, raridade: 'COMUM' },
+    { tipo: 'DEZ_TREINOS', titulo: 'Dez treinos', descricao: 'Concluiu dez treinos.', familia: 'PRESENCA', grau: 1, raridade: 'COMUM' },
+    { tipo: 'SEMANA_COMPLETA', titulo: 'Semana completa', descricao: 'Fez todos os treinos da semana.', familia: 'PRESENCA', grau: 1, raridade: 'COMUM' },
   ],
   destaques: [
-    { tipo: 'DEZ_TREINOS', titulo: 'Dez treinos', icone: 'medal-10' },
-    { tipo: 'SEMANA_COMPLETA', titulo: 'Semana completa', icone: 'calendar-week' },
+    { tipo: 'DEZ_TREINOS', titulo: 'Dez treinos', familia: 'PRESENCA', grau: 1, raridade: 'COMUM' },
+    { tipo: 'SEMANA_COMPLETA', titulo: 'Semana completa', familia: 'PRESENCA', grau: 1, raridade: 'COMUM' },
   ],
   cor: 'LARANJA', moldura: 'DUPLA', temFoto: true,
   atividade: {
     diasTreinadosUltimos30: [20, 18, 15, 13, 11, 8, 6, 4, 2, 1, 0].map(diaAtras),
-    ultimasConquistas: [{ tipo: 'SEMANA_COMPLETA', titulo: 'Semana completa', icone: 'calendar-week', data: diaAtras(3) }],
+    ultimasConquistas: [{ tipo: 'SEMANA_COMPLETA', titulo: 'Semana completa', familia: 'PRESENCA', grau: 1, raridade: 'COMUM', data: diaAtras(3) }],
   },
   recordes: [{ exercicio: 'Supino reto', carga: 60 }, { exercicio: 'Agachamento livre', carga: 100 }],
 };
@@ -65,8 +65,6 @@ async function abrirColegas(page: Page, o: { lista?: ColegaDaLista[]; perfil?: (
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
     'GET /aluno/comunidade/mural': { corpo: { content: [], totalElements: 0 } },
     'GET /aluno/comunidade/aulas': { corpo: [] },
-    'GET /aluno/comunidade/conquistas': { corpo: [] },
-    'GET /aluno/comunidade/ranking': { corpo: { posicao: 1, treinosConcluidos: 0, pontuacao: 0, participantes: 1, nivel: 1, xp: 0, xpNoNivel: 0, faltam: 100 } },
     'GET /aluno/comunidade/perfis': (p: PedidoFalso, route: Route) => {
       const n = Number(p.busca.get('pagina') ?? 0);
       const tamanho = Number(p.busca.get('tamanho') ?? 30);
@@ -79,7 +77,7 @@ async function abrirColegas(page: Page, o: { lista?: ColegaDaLista[]; perfil?: (
       if (id === 'c1') return json(route, VISIVEL);
       if (id === 'c2') return json(route, RESERVADO);
       // Os demais: visíveis, sem foto, novatos.
-      return json(route, { autorId: id, nome: `Colega ${id}`, ehVoce: false, reservado: false, treinosConcluidos: 1, nivel: 1, conquistas: [], destaques: [], temFoto: false, atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, recordes: [] });
+      return json(route, { autorId: id, nome: `Colega ${id}`, ehVoce: false, reservado: false, treinosConcluidos: 1, patente: PATENTE_FERRO, conquistas: [], destaques: [], temFoto: false, atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, recordes: [] });
     },
     'GET /aluno/comunidade/perfis/{id}/foto': (p: PedidoFalso, route: Route) => (p.caminho === '/aluno/comunidade/perfis/c1/foto'
       ? route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpeg })
@@ -136,7 +134,7 @@ for (const largura of [390, 1280]) {
         await verPerfil.focus();
         await page.keyboard.press('Enter');
         const folha = page.getByRole('dialog', { name: 'Perfil na Comunidade' });
-        await expect(folha.getByText('Nível 3', { exact: true })).toBeVisible();
+        await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
         await expect(folha.getByText('42 treinos concluídos')).toBeVisible();
         await expect(folha.locator('img')).toHaveCount(1);
         await expect(folha.getByRole('heading', { name: 'Destaques' })).toBeVisible();
@@ -162,7 +160,7 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Ver perfil de Colega Fictício 02' }).click();
       const folha = page.getByRole('dialog', { name: 'Perfil na Comunidade' });
       await expect(folha.getByText('Este aluno reservou o perfil.')).toBeVisible();
-      await expect(folha.getByText(/^Nível/)).toHaveCount(0);
+      await expect(folha.getByText(/^(Bronze|Ferro) /)).toHaveCount(0);
       await expect(folha.getByRole('heading', { name: 'Insígnias' })).toHaveCount(0);
       await expect(folha.getByRole('heading', { name: 'Recordes de carga' })).toHaveCount(0);
       await expect(folha.locator('img')).toHaveCount(0);
@@ -171,7 +169,7 @@ for (const largura of [390, 1280]) {
 
       // Visível e sem foto: perfil inteiro com as iniciais, nenhum pedido de foto.
       await page.getByRole('button', { name: 'Ver perfil de Colega Fictício 03' }).click();
-      await expect(folha.getByText('Nível 1', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Ferro III', { exact: true })).toBeVisible();
       await expect(folha.locator('img')).toHaveCount(0);
       await expect(folha.getByText('Nenhum recorde de carga ainda.')).toBeVisible();
       await capturarFolha(page, `colegas-sem-foto-${largura}`);
@@ -202,7 +200,7 @@ for (const largura of [390, 1280]) {
       await capturarFolha(page, `colegas-429-${largura}`);
       resposta = 'ok';
       await folha.getByRole('button', { name: 'Tentar de novo' }).click();
-      await expect(folha.getByText('Nível 3', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
       expect(api.errosDaPagina).toEqual([]);
     });
 
@@ -218,16 +216,16 @@ for (const largura of [390, 1280]) {
       const api = await abrirColegas(page);
       await page.getByRole('button', { name: 'Ver perfil de Ana (Aninha)' }).click();
       const folha = page.getByRole('dialog', { name: 'Perfil na Comunidade' });
-      await expect(folha.getByText('Nível 3', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
       await page.context().setOffline(true);
       await expect(folha.getByText('Sem conexão. O perfil aparece quando o aparelho voltar a ter internet.')).toBeVisible();
-      await expect(folha.getByText('Nível 3', { exact: true })).toHaveCount(0);
+      await expect(folha.getByText('Bronze II', { exact: true })).toHaveCount(0);
       await expect(folha.getByText('Ana (Aninha)', { exact: true })).toHaveCount(0);
       await capturarFolha(page, `colegas-offline-${largura}`);
       await page.context().setOffline(false);
       // O Chromium emulado não avisa o NetInfo quando a rede volta; o navegador de verdade avisa.
       await page.evaluate(() => (navigator as Navigator & { connection?: EventTarget }).connection?.dispatchEvent(new Event('change')));
-      await expect(folha.getByText('Nível 3', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
       expect(pedidosDe(api.pedidos, '/aluno/comunidade/perfis/c1').filter((c) => !c.endsWith('/foto'))).toHaveLength(2);
       expect(api.errosDaPagina).toEqual([]);
     });

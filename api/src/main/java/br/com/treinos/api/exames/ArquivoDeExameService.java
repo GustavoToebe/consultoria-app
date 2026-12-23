@@ -1,7 +1,6 @@
 package br.com.treinos.api.exames;
 
 import br.com.treinos.api.exames.ExameDtos.ExameResponse;
-import br.com.treinos.api.exames.ExameDtos.LeituraProposta;
 import br.com.treinos.api.exames.ExameService.Localizado;
 import br.com.treinos.api.fotos.ArquivosDeExame;
 import br.com.treinos.api.fotos.JpegSemMetadados;
@@ -20,31 +19,17 @@ public class ArquivoDeExameService {
 
     private final ExameService exames;
     private final ArquivosDeExame arquivos;
-    private final LeitorDeExameIa leitor;
 
-    public ArquivoDeExameService(ExameService exames, ArquivosDeExame arquivos, LeitorDeExameIa leitor) {
+    public ArquivoDeExameService(ExameService exames, ArquivosDeExame arquivos) {
         this.exames = exames;
         this.arquivos = arquivos;
-        this.leitor = leitor;
     }
 
     /** Guarda mais um arquivo do laudo. JPEG sai sem metadados; PDF segue como veio (shortcut: o PDF pode ter metadados, não os limpamos). */
     public ExameResponse anexar(UUID alunoId, UUID exameId, boolean doAluno, byte[] recebido) {
-        if (recebido != null && recebido.length > RegrasDoExame.ARQUIVO_BYTES_MAXIMO) {
-            throw ExameException.arquivoGrande();
-        }
-        String tipo = RegrasDoExame.tipoDoArquivo(recebido);
-        if (tipo == null) {
-            throw ExameException.arquivoInvalido();
-        }
-        byte[] bytes = recebido;
-        if ("JPEG".equals(tipo)) {
-            try {
-                bytes = JpegSemMetadados.limpar(recebido);
-            } catch (IllegalArgumentException e) {
-                throw ExameException.arquivoInvalido();
-            }
-        }
+        Original arquivo = validado(recebido);
+        String tipo = arquivo.tipo();
+        byte[] bytes = arquivo.bytes();
         UUID arquivoId = UUID.randomUUID();
         UUID consultoriaId = exames.reservarArquivo(alunoId, exameId, doAluno, arquivoId);
         arquivos.gravar(consultoriaId, arquivoId, RegrasDoExame.extensao(tipo), bytes);
@@ -57,19 +42,49 @@ public class ArquivoDeExameService {
         }
     }
 
+    private static Original validado(byte[] recebido) {
+        if (recebido != null && recebido.length > RegrasDoExame.ARQUIVO_BYTES_MAXIMO) {
+            throw ExameException.arquivoGrande();
+        }
+        String tipo = RegrasDoExame.tipoDoArquivo(recebido);
+        if (tipo == null) {
+            throw ExameException.arquivoInvalido();
+        }
+        if (!"JPEG".equals(tipo)) {
+            return new Original(tipo, recebido);
+        }
+        try {
+            return new Original(tipo, JpegSemMetadados.limpar(recebido));
+        } catch (IllegalArgumentException e) {
+            throw ExameException.arquivoInvalido();
+        }
+    }
+
+    /** Os arquivos de um laudo ainda não salvo, com os mesmos limites do anexo e da leitura. */
+    static List<Original> paraLeitura(List<byte[]> recebidos) {
+        if (recebidos.isEmpty()) {
+            throw ExameException.semArquivo();
+        }
+        if (recebidos.size() > RegrasDoExame.ARQUIVOS_POR_EXAME) {
+            throw ExameException.limiteDeArquivos();
+        }
+        if (recebidos.stream().mapToLong(b -> b.length).sum() > RegrasDoExame.LEITURA_BYTES_MAXIMO) {
+            throw ExameException.leituraGrande();
+        }
+        return recebidos.stream().map(ArquivoDeExameService::validado).toList();
+    }
+
+    /** Os arquivos guardados de um exame; o aluno só os lê enquanto não foi conferido. */
+    List<Original> doExame(UUID alunoId, UUID exameId, boolean doAluno) {
+        if (!arquivos.disponivel()) {
+            throw ExameException.leituraIndisponivel();
+        }
+        return exames.localizarParaLeitura(alunoId, exameId, doAluno).stream().map(this::doBucket).toList();
+    }
+
     /** Um arquivo do laudo para baixar. */
     public Original original(UUID alunoId, UUID exameId, UUID arquivoId) {
         return doBucket(exames.localizarArquivo(alunoId, exameId, arquivoId));
-    }
-
-    /** Pede à IA uma PROPOSTA de valores; nada é gravado. O laudo vai ao provedor, por isso a leitura fica na auditoria. */
-    public LeituraProposta lerComIa(UUID alunoId, UUID exameId, boolean doAluno) {
-        if (!leitor.disponivel() || !arquivos.disponivel()) {
-            throw ExameException.leituraIndisponivel();
-        }
-        List<Original> laudo = exames.localizarParaLeitura(alunoId, exameId, doAluno).stream().map(this::doBucket).toList();
-        exames.auditarLeitura(exameId);
-        return leitor.ler(laudo);
     }
 
     private Original doBucket(Localizado arquivo) {

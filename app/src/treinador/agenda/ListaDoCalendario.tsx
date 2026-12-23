@@ -17,7 +17,7 @@ import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Cartao } from '../../ui/Cartao';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { Texto } from '../../ui/Texto';
-import { type AoAbrirItem, IconeDoTipo, MarcaDoTipo, rotuloDoItem, seloDaAtualizacaoNaAgenda, seloDoCompromissoComIcone, useCorDaAgenda } from './itemDaAgenda';
+import { type AoAbrirItem, IconeDoTipo, MarcaDoTipo, nomeDoTipo, rotuloDoItem, seloDaAtualizacaoNaAgenda, seloDoCompromissoComIcone, seloDoItem, useCorDaAgenda } from './itemDaAgenda';
 
 interface Props {
   itens: readonly ItemDoCalendario[];
@@ -73,7 +73,7 @@ export function CartaoDoDia({ dia, hoje, nomesDasAgendas, aoAbrir, escolhido = n
   const conta = (origem: ItemDoCalendario['origem']) => dia.itens.filter((i) => i.origem === origem).length;
   return (
     <Cartao style={estilos.noMeio}
-      cabecalho={<CabecalhoDeGrupo titulo={tituloDoDia(dia.data, hoje)} resumo={resumoDoDia(conta('COMPROMISSO'), conta('ATUALIZACAO'), conta('EVENTO'))} />}>
+      cabecalho={<CabecalhoDeGrupo titulo={tituloDoDia(dia.data, hoje)} resumo={resumoDoDia(conta('COMPROMISSO'), conta('ATUALIZACAO'), conta('EVENTO'), conta('RETORNO_INTERESSADO'))} />}>
       <ListaDeLinhas>
         {dia.itens.map((item) => <Linha key={`${item.chave}@${dia.data}`} item={item} dia={dia.data} hoje={hoje}
           nomesDasAgendas={nomesDasAgendas} aoAbrir={aoAbrir} escolhido={item.chave === escolhido} />)}
@@ -126,6 +126,18 @@ function Linha({ item, dia, hoje, nomesDasAgendas, aoAbrir, escolhido }: {
     const meta = [nomeDoCompromisso(c), c.local, c.responsavelNome ? `com ${c.responsavelNome}` : null, textoDaOcorrencia(c)].filter((p): p is string => !!p);
     return naCaixa(<LinhaDaLista titulo={`${horarioDoItemDoCalendario(item)} · ${item.titulo}`} metadados={meta.join(' · ')} selos={[seloDoCompromissoComIcone(c)]}
       inicio={marcador} marcado={escolhido} riscado={item.cancelado}
+      aoTocarTextos={abrir}
+      acoes={<Botao rotulo="Abrir" tipo="secundario" rotuloAcessivel={rotuloDoItem(item, hoje)} aoTocar={abrir} />} />);
+  }
+  if (f.origem === 'RETORNO_INTERESSADO') {
+    const selo = seloDoItem(item, hoje);
+    const meta = ['Interessado', f.retorno.descricao, f.retorno.responsavelNome ? `com ${f.retorno.responsavelNome}` : null].filter((p): p is string => !!p);
+    return naCaixa(<LinhaDaLista titulo={item.titulo} metadados={meta.join(' · ')} inicio={marcador} selos={selo ? [selo] : undefined} marcado={escolhido}
+      aoTocarTextos={abrir}
+      acoes={<Botao rotulo="Abrir" tipo="secundario" rotuloAcessivel={rotuloDoItem(item, hoje)} aoTocar={abrir} />} />);
+  }
+  if (f.origem === 'EXTRA') {
+    return naCaixa(<LinhaDaLista titulo={item.titulo} metadados={nomeDoTipo(item)} inicio={marcador} marcado={escolhido}
       aoTocarTextos={abrir}
       acoes={<Botao rotulo="Abrir" tipo="secundario" rotuloAcessivel={rotuloDoItem(item, hoje)} aoTocar={abrir} />} />);
   }

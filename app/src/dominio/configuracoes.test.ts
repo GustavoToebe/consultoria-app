@@ -21,8 +21,8 @@ const com = (codigos: string[], resto: Partial<ContextoDeConfiguracoes> = {}): C
   pode: (c) => pode(codigos, c), administrador: false, pagamentosHabilitados: false, chaves: {}, ...resto,
 });
 const ids = (cartoes: readonly { id: string }[]) => cartoes.map((c) => c.id);
-/** O catálogo sem os cartões de chave própria que TUDO não liga (Regras de atenção, Assistente de IA): as listas completas não os trazem. */
-const SEM_REGRAS = CARTOES_DE_CONFIGURACAO.filter((c) => !['regras-de-atencao', 'assistente-de-ia'].includes(c.id));
+/** O catálogo sem os cartões de chave própria que TUDO não liga (Regras de atenção, Assistente de IA, Domínio de e-mail): as listas completas não os trazem. */
+const SEM_REGRAS = CARTOES_DE_CONFIGURACAO.filter((c) => !['regras-de-atencao', 'assistente-de-ia', 'dominio-de-email'].includes(c.id));
 const PESSOAIS = ['meus-dados', 'seguranca', 'ajustes', 'termos', 'ajuda'];
 
 describe('catálogo das configurações', () => {
@@ -240,7 +240,7 @@ describe('gruposDeCartoes', () => {
     expect(porGrupo['Sua conta']).toEqual(['meus-dados', 'seguranca', 'ajustes']);
     expect(porGrupo.Consultoria).toEqual(['marca', 'contato', 'whatsapp-oficial', 'layouts', 'documentos-pdf', 'editor-de-treino', 'minha-conta']);
     expect(porGrupo.Equipe).toEqual(['equipe-membros', 'equipe-perfis', 'auditoria']);
-    expect(porGrupo.Acompanhamento).toEqual(['reengajamento', 'padroes-do-acompanhamento', 'tags-dos-alunos']);
+    expect(porGrupo.Acompanhamento).toEqual(['reengajamento', 'gamificacao', 'padroes-do-acompanhamento', 'tags-dos-alunos']);
     expect(porGrupo['Inscrição']).toEqual(['interessados']);
     expect(porGrupo.Dados).toEqual(['importacao']);
     expect(porGrupo.Privacidade).toEqual(['termos']);
@@ -325,7 +325,7 @@ describe('itens que abrem dentro de Configurações (coluna da direita)', () => 
       // A planilha completa e o dicionário viraram abas da Importação (10/12): o endereço antigo só redireciona (`TelaDoItem`).
       if (id === 'planilha-completa' || id === 'dicionario-da-importacao') continue;
       const href = CARTOES_DE_CONFIGURACAO.find((c) => c.id === id)?.href;
-      const propria = ['contato', 'padroes-do-acompanhamento', 'editor-de-treino', 'reengajamento', 'assistente-de-ia'].includes(id);
+      const propria = ['contato', 'padroes-do-acompanhamento', 'editor-de-treino', 'reengajamento', 'gamificacao', 'assistente-de-ia'].includes(id);
       expect([id, href?.split('?')[0]]).toEqual([id, propria ? `/treinador/configuracoes/${id}` : rota]);
     }
   });

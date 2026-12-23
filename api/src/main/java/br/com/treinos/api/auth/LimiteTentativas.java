@@ -28,6 +28,7 @@ import java.util.HexFormat;
 public class LimiteTentativas {
 
     private final ContadorBanco contador;
+    private final int leiturasPorHora;
     private final Limites limites;
     private final long janelaMs;
     private final Clock clock;
@@ -71,7 +72,9 @@ public class LimiteTentativas {
                      @Value("${treinos.limites.lista-espera-confirmacao-dia:40}") int listaEsperaConfirmacaoDia,
                      @Value("${treinos.limites.suporte-ip:20}") int suporteIp,
                      @Value("${treinos.limites.janela-segundos:600}") long janelaSegundos,
-                     @Value("${plataforma.auth.login.sal:}") String sal) {
+                     @Value("${plataforma.auth.login.sal:}") String sal,
+                     @Value("${treinos.limites.leitura-hora:30}") int leiturasPorHora) {
+        this.leiturasPorHora = leiturasPorHora;
         this.limites = new Limites(cadastroIp, conviteIp, refreshIp, verificacaoIp, logoIp, inscricaoIp, inscricaoConsultaIp,
                 conviteEquipeConsultaIp, cepIp, lojaIp, lojaFotoIp, marketplaceIp, contratoPublicoIp, contratoPaginaIp, contratoCpfIp, contratoCpfCodigo,
                 cadastroEmailHora, cadastroDiaTotal, cadastroConfirmarIp, otpIp, otpEmailHora, otpEmailErrosDia, otpSemAcessoIpDia,
@@ -84,7 +87,7 @@ public class LimiteTentativas {
                 || otpIp < 1 || otpEmailHora < 1 || otpEmailErrosDia < 1 || otpSemAcessoIpDia < 1 || anamneseConsultaIp < 1 || anamneseEnvioIp < 1
                 || anamneseFotoIp < 1 || listaEsperaIp < 1 || listaEsperaEmailDia < 1 || listaEsperaAvisoDia < 1 || listaEsperaConfirmacaoDia < 1
                 || conviteEquipeCodigoEmailHora < 1 || conviteEquipeCodigoErrosDia < 1 || suporteIp < 1
-                || janelaSegundos < 1 || janelaSegundos > 86400) {
+                || leiturasPorHora < 1 || janelaSegundos < 1 || janelaSegundos > 86400) {
             throw new IllegalArgumentException("Limites de tentativas inválidos.");
         }
         this.contador = contador;
@@ -400,6 +403,29 @@ public class LimiteTentativas {
     /** Importação assistida (sessão, arquivos, texto, processar e confirmar): balde próprio, 120 por usuário por hora. */
     public void importacaoAssistida(java.util.UUID usuarioId) {
         porUsuario("importacao-assistida", usuarioId, 120);
+    }
+
+    /** Leitura única dos editores (treino, dieta, mobilidade), por pessoa da equipe. */
+    public void leituraUnica(java.util.UUID consultoriaId, java.util.UUID usuarioId) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("leitura-unica", consultoriaId + "|" + usuarioId), agora, 3_600_000L);
+        if (estado.tentativas() > leiturasPorHora) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora),
+                    "Muitas leituras em pouco tempo. Tente de novo mais tarde.", "LEITURA_LIMITE");
+        }
+    }
+
+    /**
+     * Cadastro e remoção do domínio de e-mail próprio: 10 por consultoria por hora, somados. Cada um é chamada ao provedor,
+     * que tem um limite de conta dividido com o envio de e-mail.
+     */
+    public void dominioDeEmail(java.util.UUID consultoriaId) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("dominio-de-email", consultoriaId.toString()), agora, 3_600_000L);
+        if (estado.tentativas() > 10) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora),
+                    "Muitos cadastros e remoções de domínio em pouco tempo. Tente de novo mais tarde.", "DOMINIO_DE_EMAIL_LIMITE");
+        }
     }
 
     /**

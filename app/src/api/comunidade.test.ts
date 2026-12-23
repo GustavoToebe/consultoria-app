@@ -1,5 +1,5 @@
 import {
-  comentarComoAluno, criarPlaylist, excluirPlaylist, listarComentariosDaEquipe, listarComentariosDoAluno, listarPlaylists,
+  baixarFotoDoMuralDaEquipe, baixarFotoDoMuralDoAluno, comentarComoAluno, criarPlaylist, excluirPlaylist, listarComentariosDaEquipe, listarComentariosDoAluno, listarMuralDaEquipe, listarMuralDoAluno, listarPlaylists,
   listarPlaylistsDoAluno, moverAulasParaPlaylist, removerComentario, renomearPlaylist, reordenarAulasDaPlaylist, reordenarPlaylists,
 } from './comunidade';
 import { requisicao } from './cliente';
@@ -21,6 +21,26 @@ describe('rotas dos comentários', () => {
     expect(requisicao).toHaveBeenLastCalledWith('/comunidade/aulas/comentarios/c%2F1', { metodo: 'DELETE' });
     await removerComentario('post', 'c1');
     expect(requisicao).toHaveBeenLastCalledWith('/comunidade/mural/comentarios/c1', { metodo: 'DELETE' });
+  });
+});
+
+describe('mural', () => {
+  it('página, tipos repetidos, ordem e os instantes na query; sem filtro, só a página', async () => {
+    await expect(listarMuralDaEquipe()).resolves.toBe('/comunidade/mural?pagina=0&tamanho=20');
+    await expect(listarMuralDaEquipe({ tipos: ['VIDEO', 'DUVIDA'], ordem: 'REACOES', ate: '2026-12-22T10:00:00+00:00', pagina: 2, busca: ' a b ', podId: 'g1' }))
+      .resolves.toBe('/comunidade/mural?pagina=2&tamanho=20&tipo=VIDEO&tipo=DUVIDA&busca=a%20b&podId=g1&ordem=REACOES&ate=2026-12-22T10%3A00%3A00%2B00%3A00');
+    await expect(listarMuralDaEquipe({ desde: '2026-12-22T10:00:00Z', tamanho: 1, denunciados: true }))
+      .resolves.toBe('/comunidade/mural?pagina=0&tamanho=1&denunciados=true&desde=2026-12-22T10%3A00%3A00Z');
+  });
+
+  it('a foto da lista pede a largura; a do visualizador, a original', async () => {
+    await expect(baixarFotoDoMuralDaEquipe('f/1', 800)).resolves.toBe('/comunidade/mural/fotos/f%2F1?largura=800');
+    await expect(baixarFotoDoMuralDaEquipe('f1')).resolves.toBe('/comunidade/mural/fotos/f1');
+    await expect(baixarFotoDoMuralDoAluno('f1', 480)).resolves.toBe('/aluno/comunidade/mural/fotos/f1?largura=480');
+  });
+
+  it('o do aluno pagina pela rota dele', async () => {
+    await expect(listarMuralDoAluno({ tipos: ['DUVIDA'], pagina: 1, podId: 'g1' })).resolves.toBe('/aluno/comunidade/mural?pagina=1&tamanho=20&tipo=DUVIDA&podId=g1');
   });
 });
 

@@ -1,10 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import type { AulaDaComunidade, PaginaDoMural, PostDoMural } from '../src/api/comunidadeTipos';
+import type { AulaDaComunidade, PostDoMural } from '../src/api/comunidadeTipos';
 import type { ItemDaVitrineDoAluno } from '../src/api/vitrineTipos';
 import type { ConteudoDieta, DiaDeTreino, ItemDieta, PastaDoAluno, RegistroPeso, VersaoDetalhe } from '../src/api/tipos';
 import { ALUNO, erroApi, json, sessao, simularApi, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, SESSOES_COM_DIAS } from './aluno';
+import { muralDaEquipeFalso } from './mural-falso';
 
 /**
  * Tela larga do app do aluno na web, o que vale para todas as abas (contêiner de 27/11, o mesmo do treinador: começa ao lado
@@ -53,9 +54,8 @@ async function abrir(page: Page, largura: number, caminho: string, extra: Respos
     'GET /aluno/atualizacoes': { corpo: [] },
     'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } },
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
-    'GET /aluno/comunidade/mural': (p, route) => json(route, { content: POSTS.filter((x) => !p.busca.get('tipo') || x.tipo === p.busca.get('tipo')), totalElements: POSTS.length } satisfies PaginaDoMural),
+    'GET /aluno/comunidade/mural': (p, route) => json(route, muralDaEquipeFalso(POSTS, p)),
     'GET /aluno/comunidade/aulas': { corpo: [AULA] },
-    'GET /aluno/comunidade/conquistas': { corpo: [] },
     'GET /aluno/pastas': { corpo: PASTAS },
     'GET /aluno/execucoes': { corpo: DIAS },
     'GET /aluno/pesos': { corpo: PESOS },

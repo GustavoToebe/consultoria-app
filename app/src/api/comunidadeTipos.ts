@@ -1,8 +1,9 @@
+import type { FaceDoEmblema, PatenteDoAluno } from './gamificacaoTipos';
 import type { RedeDaConsultoria } from './tipos';
 
 
 /**
- * Tipos da Comunidade (aulões, mural, conquistas e ranking): espelham `comunidade/dto/ComunidadeDtos.java` da API.
+ * Tipos da Comunidade (aulões, mural e conquistas; XP e ranking em `gamificacaoTipos`): espelham `comunidade/dto/ComunidadeDtos.java` da API.
  */
 
 export interface AulaDaComunidade {
@@ -95,6 +96,8 @@ export interface VotosDaEnquete {
 /** Motivo de uma denúncia (`MotivoDeDenuncia` da API, lista fechada). */
 export type MotivoDeDenuncia = 'OFENSIVO' | 'SPAM' | 'IMPROPRIO' | 'OUTRO';
 
+export interface MedidaDaFoto { id: string; largura: number | null; altura: number | null }
+
 export interface PostDoMural {
   id: string;
   autorId: string;
@@ -113,6 +116,8 @@ export interface PostDoMural {
   capaId: string | null;
   /** Ids das fotos, na ordem (bytes por `baixarFotoDoMural`, com o token). Só posts do aluno têm. */
   fotos: string[];
+  /** Medidas em px de cada foto, para a tela reservar o espaço antes de ela chegar; nulas em foto antiga. */
+  medidasDasFotos?: MedidaDaFoto[];
   /** Só no tipo `ENQUETE` (a pergunta é o `texto`); nula nos outros. */
   enquete: EnqueteDoMural | null;
   /** Só vale em `DUVIDA`: já há comentário da equipe. */
@@ -170,6 +175,21 @@ export interface ConfiguracaoDoAluno { alunosPublicam: boolean; podeAnexarFoto: 
  */
 export interface FiltrosDoMural { tipo?: TipoDePost; busca?: string; denunciados?: boolean; podId?: string }
 
+/**
+ * O mural página a página. `tipos` vai repetido na query (nenhum = todos); a rota do aluno aceita um só, e nela `ordem`, `ate`
+ * e `desde` não existem. `RECENTES`:
+ * fixado primeiro, depois o mais novo; `REACOES`: mais reações primeiro. `ate` congela a lista no instante da primeira
+ * leitura (`lidoEm`): a publicação que chega depois não empurra as páginas. `desde` traz só o que veio depois dele.
+ */
+export interface FiltrosDoMuralEmPaginas extends Omit<FiltrosDoMural, 'tipo'> {
+  tipos?: readonly TipoDePost[];
+  ordem?: 'RECENTES' | 'REACOES';
+  ate?: string;
+  desde?: string;
+  pagina?: number;
+  tamanho?: number;
+}
+
 /** Comentário de um post do mural ou de uma aula (`ComentarioResponse`): autor como no post, sem ocultos, mais antigo primeiro. */
 export interface ComentarioDoMural {
   id: string;
@@ -196,25 +216,24 @@ export interface PaginaDeComentarios { itens: ComentarioDoMural[]; total: number
 export interface PaginaDoMural {
   content: PostDoMural[];
   totalElements: number;
+  /** Só no mural da equipe: o instante do servidor em que a lista foi lida (o `ate` e o `desde` das próximas). */
+  lidoEm?: string;
 }
 
-export interface ConquistaDoAluno {
+export interface ConquistaDoAluno extends FaceDoEmblema {
   id: string;
-  tipo: string;
-  titulo: string;
   descricao: string;
-  icone: string;
   conquistadaEm: string;
 }
 
 /**
- * Conquista no perfil de um colega: para outro aluno a API manda só `{tipo,titulo,descricao,icone}` (o instante mostraria
- * quando o colega abriu o app); `id` e `conquistadaEm` só vêm no próprio perfil. A tela chaveia por `tipo` e nunca mostra hora.
+ * Conquista no perfil de um colega: para outro aluno a API não manda `id` nem o instante (ele mostraria
+ * quando o colega abriu o app); os dois só vêm no próprio perfil. A tela chaveia por `tipo` e nunca mostra hora.
  */
 export type ConquistaDoColega = Omit<ConquistaDoAluno, 'id' | 'conquistadaEm'> & { id?: string; conquistadaEm?: string };
 
 /** Destaque escolhido pelo colega (até 4, já na ordem dele). */
-export interface DestaqueDoColega { tipo: string; titulo: string; icone: string }
+export type DestaqueDoColega = FaceDoEmblema;
 
 /** Conquista recente da atividade: só o dia (`AAAA-MM-DD`), nunca a hora. */
 export interface ConquistaRecente extends DestaqueDoColega { data: string }
@@ -233,7 +252,8 @@ export interface PerfilDaComunidade {
   ehVoce: boolean;
   reservado: boolean;
   treinosConcluidos?: number;
-  nivel?: number;
+  /** Ausente com a gamificação desligada. Nunca vem XP nem extrato de outro aluno. */
+  patente?: PatenteDoAluno;
   conquistas?: ConquistaDoColega[];
   destaques?: DestaqueDoColega[];
   cor?: string;
@@ -247,25 +267,10 @@ export interface PerfilDaComunidade {
 }
 
 /** Colega na lista (`GET /aluno/comunidade/perfis`): só quem não reservou o perfil, `nome` já montado pela escolha dele. Sem cor nem moldura. */
-export interface ColegaDaLista { autorId: string; nome: string; nivel: number; temFoto: boolean }
+export interface ColegaDaLista { autorId: string; nome: string; patente?: PatenteDoAluno; temFoto: boolean }
 
 /** Uma página da lista de colegas; `total` conta só os visíveis. */
 export interface PaginaDeColegas { itens: ColegaDaLista[]; total: number }
-
-/**
- * Só a posição do próprio aluno: a API nunca manda nome, id ou contagem de outro aluno. Os quatro últimos são o XP dele
- * (`dominio/xp.ts`): `xpNoNivel` (0 a 99) e `faltam` (1 a 100) desenham a barra até o próximo nível. A tela nunca mostra `xp`.
- */
-export interface PosicaoNoRanking {
-  posicao: number;
-  treinosConcluidos: number;
-  pontuacao: number;
-  participantes: number;
-  nivel: number;
-  xp: number;
-  xpNoNivel: number;
-  faltam: number;
-}
 
 /**
  * Preferências do próprio perfil (`GET`/`PUT /aluno/comunidade/perfil`). `perfilReservado` nulo = o aluno não escolheu (vale o
@@ -289,3 +294,22 @@ export interface PreferenciasDoPerfil {
  * está reservado; senão o campo fica ausente. Dado pessoal: nunca em log.
  */
 export type RedesDoColega = Partial<Record<Exclude<RedeDaConsultoria, 'x' | 'site'>, string | null>>;
+
+// ---- Desafios (`DesafiosController`) ----
+
+export type SituacaoDoDesafio = 'RASCUNHO' | 'AGENDADO' | 'EM_ANDAMENTO' | 'PROVISORIO' | 'ENCERRADO' | 'CANCELADO';
+
+/** `voce`: a linha é de quem pediu (só no aluno). */
+export interface ColocadoNoDesafio { posicao: number; nome: string; treinos: number; voce: boolean }
+
+/** `placar` vazio para o aluno que não aderiu; `sincronizaAte` é o prazo para o treino feito sem internet contar. */
+export interface Desafio {
+  id: string; titulo: string; descricao: string | null; premio: string; empate: string; inicio: string; fim: string; sincronizaAte: string;
+  podId: string | null; podNome: string | null; situacao: SituacaoDoDesafio; participantes: number; participando: boolean;
+  placar: ColocadoNoDesafio[]; premioEntregueEm: string | null; revisao: string | null;
+}
+
+/** `podId` nulo = todos os alunos. */
+export interface DesafioPedido {
+  titulo: string; descricao: string; premio: string; empate: string; inicio: string | null; fim: string | null; podId: string | null;
+}

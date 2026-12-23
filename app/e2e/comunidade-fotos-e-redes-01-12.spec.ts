@@ -1,9 +1,10 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
-import type { PaginaDoMural, PerfilDaComunidade, PostDoMural } from '../src/api/comunidadeTipos';
+import type { PerfilDaComunidade, PostDoMural } from '../src/api/comunidadeTipos';
 import type { MeusDadosRequest, MeusDadosResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
-import { erroApi, json, simularApi, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { erroApi, json, simularApi, type PedidoFalso, type RespostasApi, PATENTE_BRONZE, PATENTE_FERRO } from './api-falsa';
+import { muralDaEquipeFalso } from './mural-falso';
 
 /**
  * Itens 8 e 9 do lote aluno-telas-01-12, com a API simulada no formato da V129: as fotos da publicação em 4:5 abrem o
@@ -12,7 +13,7 @@ import { erroApi, json, simularApi, type PedidoFalso, type RespostasApi } from '
  * dados fictícios; as fotos são desenhos gerados no navegador.
  */
 const PERFIL: PerfilDaComunidade = {
-  autorId: 'c1', nome: 'Ana (Aninha)', ehVoce: false, reservado: false, treinosConcluidos: 42, nivel: 3,
+  autorId: 'c1', nome: 'Ana (Aninha)', ehVoce: false, reservado: false, treinosConcluidos: 42, patente: PATENTE_BRONZE,
   conquistas: [], destaques: [], cor: 'AZUL', moldura: 'SIMPLES', temFoto: true,
   atividade: { diasTreinadosUltimos30: [], ultimasConquistas: [] }, recordes: [],
   redes: { instagram: 'ana.ficticia', youtube: 'https://www.youtube.com/@canalficticio' },
@@ -42,18 +43,17 @@ async function jpeg(page: Page): Promise<Buffer> {
 async function abrir(page: Page, extra: RespostasApi = {}) {
   await page.goto('/aluno');
   const foto = await jpeg(page);
-  const mural: PaginaDoMural = { content: [post('p1', 'Treino de hoje concluído.', ['f1']), post('p3', 'Três ângulos da semana.', ['f2', 'f3', 'f4'])], totalElements: 2 };
+  const mural = [post('p1', 'Treino de hoje concluído.', ['f1']), post('p3', 'Três ângulos da semana.', ['f2', 'f3', 'f4'])];
   const perfis: Record<string, PerfilDaComunidade> = { c1: PERFIL, c2: SEM_REDES, c3: RESERVADO };
   return simularApi(page, {
     ...(await sessaoDeAluno(page)),
     'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
-    'GET /aluno/comunidade/mural': { corpo: mural },
+    'GET /aluno/comunidade/mural': (p: PedidoFalso, route: Route) => json(route, muralDaEquipeFalso(mural, p)),
     'GET /aluno/comunidade/aulas': { corpo: [] },
-    'GET /aluno/comunidade/conquistas': { corpo: [] },
     'GET /aluno/comunidade/perfis': { corpo: { itens: [
-      { autorId: 'c1', nome: PERFIL.nome, nivel: 3, temFoto: true },
-      { autorId: 'c2', nome: SEM_REDES.nome, nivel: 3, temFoto: false },
-      { autorId: 'c3', nome: RESERVADO.nome, nivel: 1, temFoto: false },
+      { autorId: 'c1', nome: PERFIL.nome, patente: PATENTE_BRONZE, temFoto: true },
+      { autorId: 'c2', nome: SEM_REDES.nome, patente: PATENTE_BRONZE, temFoto: false },
+      { autorId: 'c3', nome: RESERVADO.nome, patente: PATENTE_FERRO, temFoto: false },
     ], total: 3 } },
     'GET /aluno/comunidade/perfis/{id}': (p: PedidoFalso, route: Route) => json(route, perfis[p.caminho.split('/').at(-1)!]),
     'GET /aluno/comunidade/perfis/{id}/foto': (_p, route: Route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: foto }),
@@ -69,12 +69,13 @@ for (const largura of [390, 1280]) {
   test(`fotos da publicação em 4:5 abrem o visualizador; Esc fecha (${largura})`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { naoTratadas } = await abrir(page);
-    await page.goto('/aluno/comunidade');
+    await page.goto('/aluno/comunidade?mural=alunos');
     const uma = page.getByRole('button', { name: 'Ver foto da publicação de Ana (Aninha)', exact: true });
     await expect(uma).toBeVisible();
+    // Sem medida guardada: 4:5 até 480 px de altura (22/12, a mesma foto do mural da equipe); no PC, cortada pelo centro.
     const caixa = (await uma.boundingBox())!;
-    expect(Math.abs(caixa.width / caixa.height - 0.8)).toBeLessThan(0.02);
-    expect(caixa.height).toBeLessThanOrEqual(900 * 0.7 + 1);
+    expect(caixa.width / caixa.height).toBeCloseTo(Math.max(0.8, caixa.width / 480), 1);
+    expect(caixa.height).toBeLessThanOrEqual(481);
 
     const segunda = page.getByRole('button', { name: 'Ver foto 2 de 3 da publicação de Ana (Aninha)', exact: true });
     await segunda.scrollIntoViewIfNeeded();
@@ -118,7 +119,7 @@ test('perfil do colega: a foto abre sem novo pedido, Esc fecha só o visualizado
 
   await folha.getByRole('button', { name: 'Fechar' }).click();
   await page.getByRole('button', { name: 'Ver perfil de Bia Fictícia' }).click();
-  await expect(folha.getByText('Nível 3', { exact: true })).toBeVisible();
+  await expect(folha.getByText('Bronze II', { exact: true })).toBeVisible();
   await expect(folha.getByRole('button', { name: /^Abrir / })).toHaveCount(0);
   await expect(folha.getByRole('button', { name: /^Ver foto/ })).toHaveCount(0);
 

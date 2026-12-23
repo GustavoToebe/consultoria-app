@@ -74,8 +74,8 @@ Pedido do Gustavo, a partir da tela "Layouts de cobrança" da Icondev (editor li
 
 ### Ordem sugerida (passos a detalhar depois do `plano-front`)
 - [x] N1 Modelos prontos com as opções de **cores, cabeçalho, tabelas e texto** (o que mais muda a cara do PDF; quase tudo CSS sobre o que já existe), gravação e chegada ao aluno — commit: lote de 26/11 (V107, na `main`; registro em [lote-26-11-retomada.md](lote-26-11-retomada.md)); acertos da galeria em `727957c0` (local, abaixo)
-- [ ] N2 **Seções e rodapé** do treino e da dieta (inclui o texto livre) — commit: —
-- [ ] N3 Os outros quatro documentos (mobilidade, lista de compras, cargas, avaliação física) — commit: —
+- [x] N2 **Seções e rodapé** do treino e da dieta (inclui o texto livre) — commit: a preencher na integração (22/12, branch `pdfs-n2n3-22-12`; ver "Rodada de 22/12")
+- [x] N3 Os outros quatro documentos (mobilidade, lista de compras, cargas, avaliação física) — commit: o mesmo do N2
 - [ ] N4 Fechamento: prova no celular (passo 0.1), Ajuda e guias, `AGENTS.md`, `docs/design-e-front.md`, revisão independente (validação do JSON, injeção, permissão) — commit: —
 
 ### Rodada de 28/11 (commit local `727957c0`, branch `rodada-28-11`, sem push)
@@ -88,6 +88,18 @@ Pedido do Gustavo, a partir da tela "Layouts de cobrança" da Icondev (editor li
 - Verificação relatada da onda 1: `typecheck` limpo, `lint` 0 erros, jest 486 suítes, e2e 1225 passaram e 1 falhou
   (`filtros-laterais` B3, de outra área), 238 pulados.
 - Fica para o Gustavo: a cor da miniatura da galeria. Fora da rodada: N2 a N4.
+
+### Rodada de 22/12 (N2, N3 e o teste de paridade; branch `pdfs-n2n3-22-12`)
+- **Sem migration:** rodapé e seções entram no `opcoes_pdf` (V107), com `OpcoesPdf.java` e o `ESQUEMA` do app conferidos pela mesma
+  fixture (`paridade-opcoes-pdf/casos.json`).
+- **Decisões de quem fez, a confirmar pelo Gustavo:** (a) rodapé e seções **continuam** ao trocar ou restaurar o modelo (só o estilo
+  é do modelo); (b) WhatsApp, redes e data no rodapé nascem desligados; (c) o conteúdo principal de cada documento não se esconde
+  e "Medicação e ergogênicos" pode ser escondido, como os suplementos; (d) o PDF da dieta abre na forma padrão da consultoria até a
+  pessoa escolher outra naquele aparelho, e daí vale a escolha dela; (e) convite, inscrição, anamnese e contrato por link recebem só o estilo, sem rodapé nem texto livre.
+- **Fora, de propósito:** interruptor da distribuição de macros e de macros por item (a D17 não pede); contrato segue neutro.
+- **Tela:** o painel ganhou "Rodapé" e a parte "Seções de cada documento"; cada prévia escolhe entre os seis documentos (lista no
+  lugar do segmento, também com três prévias), e abrir as seções de um documento traz a prévia dele.
+- Falta o N4 (prova no celular, Ajuda e guias, revisão independente).
 
 ### Em aberto
 - ~~Gravar pela rota própria ou junto com a Marca~~ · decidido na D25: rota própria, com versão.

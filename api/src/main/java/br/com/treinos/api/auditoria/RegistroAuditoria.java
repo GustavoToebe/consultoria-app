@@ -20,6 +20,8 @@ public class RegistroAuditoria {
     @Column(name="suporte_id") private UUID suporteId;
     /** Nomes de exibição dos campos alterados, separados por vírgula (V166); nunca valores. */
     @Column(name="campos_alterados") private String camposAlterados;
+    /** Nome do assistente quando foi ele que fez, a pedido de {@code usuarioId} (V280); nulo fora disso. */
+    @Column(name="agente_nome") private String agenteNome;
     protected RegistroAuditoria() { }
     public UUID getId() { return id; }
     public UUID getUsuarioId() { return usuarioId; }
@@ -32,4 +34,5 @@ public class RegistroAuditoria {
     public String getUserAgent() { return userAgent; }
     public UUID getSuporteId() { return suporteId; }
     public String getCamposAlterados() { return camposAlterados; }
+    public String getAgenteNome() { return agenteNome; }
 }

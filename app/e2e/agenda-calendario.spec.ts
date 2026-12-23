@@ -407,11 +407,14 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         // Sem a lista do celular (os metadados por extenso ficam só nela).
         await expect(page.getByText('Hoje, 19/10')).toHaveCount(0);
 
-        // Painel: as duas agendas fixas e a pessoal, cada uma com a caixa marcada.
+        // Painel: as três agendas fixas e a pessoal, cada uma com a caixa marcada.
         await expect(page.getByRole('heading', { name: 'Minhas agendas', exact: true })).toBeVisible();
         // Cada agenda é uma caixa de marcar (não um chip de filtro): o "Editar a agenda Pessoal" é botão e não conta.
         const agendas = page.getByRole('group', { name: 'Agendas visíveis' }).getByRole('checkbox');
-        await expect(agendas).toHaveCount(3);
+        // Etapa 4: às 4 somam-se as extras que o perfil pode ver (aniversários e feriados), desligadas.
+        await expect(agendas).toHaveCount(6);
+        await expect(page.getByRole('checkbox', { name: 'Retornos de interessados, cor Violeta. Mostrar na agenda', exact: true })).toBeChecked();
+        for (const nome of [/^Aniversários/, /^Feriados nacionais/]) await expect(page.getByRole('checkbox', { name: nome })).not.toBeChecked();
         await expect(page.getByRole('checkbox', { name: 'Compromissos com alunos, cor Índigo. Mostrar na agenda', exact: true })).toBeChecked();
         await expect(page.getByRole('checkbox', { name: 'Atualizações, cor Ardósia. Mostrar na agenda', exact: true })).toBeChecked();
         await expect(page.getByRole('checkbox', { name: 'Pessoal, cor Azul. Mostrar na agenda', exact: true })).toBeChecked();
@@ -747,20 +750,21 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('sem AGENDA_LER nada vai a /agenda nem aparece "Criar", também no Ano; o painel só tem as atualizações', async ({ page }) => {
+    test('sem AGENDA_LER nada vai a /agenda nem aparece "Criar", também no Ano; o painel só tem as atualizações e os retornos', async ({ page }) => {
       const estado: Estado = {
         agendas: [agenda('g1', 'Pessoal', 'AZUL')],
         eventos: [{ id: 'ev1', agendaId: 'g1', titulo: 'Consulta pessoal', hora: '10:00', datas: ['2026-10-20'], repeticao: null, versao: 0 }],
         compromissos: [compromisso('k1', [ANA], HOJE, '09:00')],
       };
-      // Sem AGENDA_LER: só as atualizações, também no Ano; o painel só tem a agenda delas.
+      // Sem AGENDA_LER: só as atualizações, também no Ano; o painel só tem a agenda delas e a dos retornos (`INSCRICAO_LER`).
       const sem = await abrirAgenda(page, estado, { permissoes: ['ATUALIZACAO_LER'] });
       await page.goto(naSemana());
       await expect(page.getByRole('button', { name: /^Abrir atualização de Bruno Exemplo/ })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Criar', exact: true })).toHaveCount(0);
       const onde = await painel(page);
-      await expect(onde.getByRole('group', { name: 'Agendas visíveis' }).getByRole('checkbox')).toHaveCount(1);
+      await expect(onde.getByRole('group', { name: 'Agendas visíveis' }).getByRole('checkbox')).toHaveCount(2);
       await expect(onde.getByRole('checkbox', { name: 'Atualizações, cor Ardósia. Mostrar na agenda', exact: true })).toBeChecked();
+      await expect(onde.getByRole('checkbox', { name: 'Retornos de interessados, cor Violeta. Mostrar na agenda', exact: true })).toBeChecked();
       await expect(onde.getByRole('button', { name: 'Nova agenda', exact: true })).toHaveCount(0);
       await fecharPainel(page);
       await page.goto('/treinador/agenda?visao=ano');
@@ -1013,12 +1017,13 @@ test.describe('filtros da agenda no painel (1280 px)', () => {
     await expect(page.getByRole('heading', { name: 'Filtros', level: 2, exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Nova agenda', exact: true })).toBeVisible();
     const lateral = (await page.getByTestId('lateral-da-agenda').boundingBox())!;
-    const ultimoDia = (await dias.last().boundingBox())!;
+    // A linha dos dias, não o último dia: ela tem à direita o lugar da barra de rolagem das horas (22/12), para as colunas baterem.
+    const linhaDosDias = (await dias.last().locator('xpath=../..').boundingBox())!;
     const visao = (await page.getByRole('radiogroup', { name: 'Visão do calendário' }).boundingBox())!;
     const hojeBotao = (await page.getByRole('button', { name: 'Hoje', exact: true }).boundingBox())!;
     const filtros = (await botaoDeFiltros(page).boundingBox())!;
     // A grade vai até a borda direita da barra, e a área da agenda começa logo depois da lateral (24 px de vão).
-    expect(Math.abs(ultimoDia.x + ultimoDia.width - (visao.x + visao.width))).toBeLessThanOrEqual(4);
+    expect(Math.abs(linhaDosDias.x + linhaDosDias.width - (visao.x + visao.width))).toBeLessThanOrEqual(4);
     expect(hojeBotao.x - (lateral.x + lateral.width)).toBeLessThanOrEqual(32);
     // agenda: criar unificado (23/11): barra única; "Filtros" na mesma linha do "Hoje", à direita, antes da visão e acima da grade.
     const centro = (b: { y: number; height: number }) => b.y + b.height / 2;

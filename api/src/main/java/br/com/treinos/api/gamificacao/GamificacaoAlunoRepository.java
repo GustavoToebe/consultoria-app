@@ -1,0 +1,35 @@
+package br.com.treinos.api.gamificacao;
+
+import br.com.treinos.api.comunidade.ExibicaoDoNome;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+
+public interface GamificacaoAlunoRepository extends JpaRepository<GamificacaoAluno, UUID> {
+
+    List<GamificacaoAluno> findByAlunoIdIn(Collection<UUID> alunoIds);
+
+    /** Os que a rotina diária confere (a consultoria sai do {@code @TenantId}). */
+    @Query("select a.id from Aluno a where a.ativo = true and a.anonimizadoEm is null")
+    List<UUID> alunosAtivos();
+
+    /** Quem escolheu o ranking e somou XP no período, com o que decide o nome e a elegibilidade. */
+    record NoPeriodo(UUID alunoId, String nome, String apelido, ExibicaoDoNome exibicaoDoNome, LocalDate dataNascimento,
+                     Boolean perfilReservado, Long pontos) {
+    }
+
+    @Query("""
+            select new br.com.treinos.api.gamificacao.GamificacaoAlunoRepository$NoPeriodo(a.id, a.nome, a.apelido,
+                a.exibicaoDoNome, a.dataNascimento, a.perfilReservado, sum(x.pontos))
+            from XpLancamento x, Aluno a, GamificacaoAluno g
+            where a.id = x.alunoId and g.alunoId = x.alunoId and x.data between :de and :ate
+                and g.participaDoRanking = true and a.ativo = true and a.anonimizadoEm is null
+            group by a.id, a.nome, a.apelido, a.exibicaoDoNome, a.dataNascimento, a.perfilReservado
+            having sum(x.pontos) > 0
+            """)
+    List<NoPeriodo> rankingDoPeriodo(LocalDate de, LocalDate ate);
+}

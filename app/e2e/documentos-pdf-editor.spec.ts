@@ -7,8 +7,8 @@ import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
  * Editor dos PDFs (`/treinador/documentos/personalizar`; D-F1 a D-F8 de `docs/planos/documentos-pdf-motor.md` e 3.2 de
  * `docs/planos/orientacoes-de-design-26-11.md`): arranjo pela área de conteúdo (o menu do app continua à vista; 27/11:
  * empilhado de 1024 a 1279, painel de 420 com a prévia no resto a partir de 1280; 28/11: quantas prévias vem da largura da
- * área de prévia, `previasDaLargura`: uma com o segmento abaixo de 1500, duas com o segmento até 2400 e as três com título
- * a partir dela), "Modelo" aberto na chegada, prévia ao vivo sem gravar, um estado só na barra, trocar e restaurar com "Desfazer" no aviso, "Salvar" com a
+ * área de prévia, `previasDaLargura`: uma abaixo de 1500, duas até 2400 e três a partir dela, cada uma com a escolha entre os
+ * seis documentos desde 22/12), rodapé e seções de cada documento (22/12), "Modelo" aberto na chegada, prévia ao vivo sem gravar, um estado só na barra, trocar e restaurar com "Desfazer" no aviso, "Salvar" com a
  * versão, 409 com "Recarregar" e a guarda "Sair sem salvar?". API falsa própria, só dados fictícios. Com `E2E_CAPTURAS`,
  * grava as capturas da matriz.
  */
@@ -51,17 +51,21 @@ async function abrir(page: Page, largura: number, opcoes: { tema?: Tema; minimiz
 }
 
 // `.first()`: com várias prévias lado a lado há várias folhas; a primeira é a da esquerda (Treino, até alguém trocar).
-const folha = (page: Page) => page.getByRole('img', { name: /^Prévia do PDF de/ }).first();
+const folha = (page: Page) => page.getByRole('img', { name: /^Prévia do PDF d/ }).first();
 const previa = (page: Page) => page.getByTestId('previa-pdf').first();
 const aviso = (page: Page) => page.getByRole('alert');
 const painel = (page: Page) => page.getByTestId('painel-de-opcoes');
 const grupo = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}, (aberto|recolhido)$`) });
 const fundoDoTh = (page: Page) => previa(page).locator('th').first().evaluate((th) => getComputedStyle(th).backgroundColor);
-const escritas = (pedidos: { metodo: string; caminho: string }[]) => pedidos.filter((p) => p.metodo !== 'GET' && p.caminho !== '/auth/refresh');
+const escritas = <P extends { metodo: string; caminho: string }>(pedidos: P[]) => pedidos.filter((p) => p.metodo !== 'GET' && p.caminho !== '/auth/refresh');
 const largura = async (page: Page, alvo: ReturnType<typeof folha>) => Math.round((await alvo.boundingBox())?.width ?? 0);
-/** O segmento "Treino · Dieta · Mobilidade" de uma coluna (uma prévia: "Documento da prévia"; duas: "… da esquerda"/"… da direita"). */
-const segmento = (page: Page, nome = /^Documento da prévia/) => page.getByRole('radiogroup', { name: nome });
-const documento = (page: Page, nome: string, grupoDoSegmento = segmento(page).first()) => grupoDoSegmento.getByRole('radio', { name: nome, exact: true });
+/** A escolha do documento de uma coluna (uma prévia: "Documento da prévia: Treino…"; várias: "Documento da prévia 1 de 2: …"). */
+const seletor = (page: Page, nome = /^Documento da prévia/) => page.getByRole('button', { name: nome });
+const mostra = (nome: string) => new RegExp(`: ${nome}\\. Escolher\\.$`);
+async function escolherDocumento(page: Page, nome: string, qual = seletor(page).first()) {
+  await qual.click();
+  await page.getByRole('option', { name: nome, exact: true }).click();
+}
 /** A folha ajustada ocupa a coluna menos o respiro da mesa (16 de cada lado, 09/12), até o teto de 993; entre duas colunas, o vão de 32. */
 const RESPIRO = 16;
 /**
@@ -118,9 +122,9 @@ test('(1200, menu minimizado) janela abaixo de 1280 com área de 1024 ou mais: o
   expect(caixaDaFolha?.y ?? 0).toBeGreaterThan((caixaDoPainel?.y ?? 0) + (caixaDoPainel?.height ?? 0));
   expect(await largura(page, folha(page))).toBe(Math.min(conteudo - 2 * RESPIRO, 993));
   await expect(page.getByRole('radio', { name: 'Ajustar' })).toHaveCount(0);
-  // Uma prévia (a área fica abaixo de 1500), com o segmento e Treino escolhido.
-  await expect(page.getByRole('img', { name: /^Prévia do PDF de/ })).toHaveCount(1);
-  await expect(documento(page, 'Treino')).toHaveAttribute('aria-checked', 'true');
+  // Uma prévia (a área fica abaixo de 1500), com Treino escolhido.
+  await expect(page.getByRole('img', { name: /^Prévia do PDF d/ })).toHaveCount(1);
+  await expect(seletor(page)).toHaveAccessibleName(mostra('Treino'));
   // Painel acima da prévia (~1080 px): "Modelo" chega aberto, com os seis modelos numa linha só.
   await expect(grupo(page, 'Modelo')).toHaveAccessibleName('Modelo, aberto');
   const modelos = painel(page).getByRole('radiogroup', { name: 'Modelo' }).getByRole('radio');
@@ -150,8 +154,8 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     // "Modelo" chega aberto com as miniaturas; os outros grupos, recolhidos com o resumo.
     await expect(grupo(page, 'Modelo')).toHaveAccessibleName('Modelo, aberto');
     await expect(painel(page).getByRole('radiogroup', { name: 'Modelo' }).getByRole('radio')).toHaveCount(6);
-    for (const g of ['Cores', 'Texto', 'Cabeçalho', 'Tabelas']) await expect(grupo(page, g)).toHaveAccessibleName(`${g}, recolhido`);
-    // A frase dos dados de exemplo aparece uma vez só, no topo das prévias; sem abas (o segmento as substituiu).
+    for (const g of ['Cores', 'Texto', 'Cabeçalho', 'Tabelas', 'Rodapé', 'Treino', 'Dieta', 'Mobilidade', 'Lista de compras', 'Relatório de cargas', 'Avaliação física']) await expect(grupo(page, g)).toHaveAccessibleName(`${g}, recolhido`);
+    // A frase dos dados de exemplo aparece uma vez só, no topo das prévias; sem abas.
     await expect(page.getByText('Dados de exemplo, nenhum é real.', { exact: false })).toHaveCount(1);
     await expect(page.getByRole('tab')).toHaveCount(0);
     await capturar(page, `1280-${tema.toLowerCase()}`);
@@ -182,7 +186,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
 /**
  * Janela → quantas prévias (pela área delas, com o menu aberto): 1440, 1536 e 1920 ficam abaixo de 1500 (uma; em 1440 a
  * folha fica menor que a A4 e o zoom aparece; em 1536 também, desde a mesa de 09/12: a coluna tem 812 e a folha, 780) e 2560 passa de 1500 (duas,
- * cada uma com o segmento). A folha é a coluna menos a mesa, até o teto de 125% (993); com a folha no teto (1920), o painel fica
+ * cada uma com a sua escolha de documento). A folha é a coluna menos a mesa, até o teto de 125% (993); com a folha no teto (1920), o painel fica
  * com a sobra.
  */
 const MATRIZ: { janela: number; previas: 1 | 2; zoom: boolean; tema: Tema; nome: string }[] = [
@@ -195,18 +199,18 @@ const MATRIZ: { janela: number; previas: 1 | 2; zoom: boolean; tema: Tema; nome:
 ];
 
 for (const m of MATRIZ) {
-  test(`(${m.nome}) painel à esquerda e ${m.previas === 1 ? 'uma prévia' : 'duas prévias'} com o segmento no resto, sem sobra`, async ({ page }) => {
+  test(`(${m.nome}) painel à esquerda e ${m.previas === 1 ? 'uma prévia' : 'duas prévias'} no resto, sem sobra`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, m.janela, { tema: m.tema });
     await expect(previa(page)).toContainText('Aluno de Exemplo');
     const conteudo = await largura(page, page.getByRole('toolbar', { name: 'Ações do editor' }));
     expect(Math.abs(await largura(page, painel(page)) - painelEsperado(conteudo, m.previas))).toBeLessThanOrEqual(1);
     const regioes = page.getByRole('region', { name: /^Prévia (do|da) / });
     await expect(regioes).toHaveCount(m.previas);
-    await expect(segmento(page)).toHaveCount(m.previas);
+    await expect(seletor(page)).toHaveCount(m.previas);
     // Cada folha ocupa a sua coluna menos o respiro, até o teto.
     for (let i = 0; i < m.previas; i++) {
       const coluna = await largura(page, regioes.nth(i));
-      expect(await largura(page, regioes.nth(i).getByRole('img', { name: /^Prévia do PDF de/ }))).toBe(Math.min(coluna - 2 * RESPIRO, 993));
+      expect(await largura(page, regioes.nth(i).getByRole('img', { name: /^Prévia do PDF d/ }))).toBe(Math.min(coluna - 2 * RESPIRO, 993));
     }
     await expect(page.getByRole('radio', { name: 'Ajustar' })).toHaveCount(m.zoom ? m.previas : 0);
     // As colunas (com a mesa) vão do vão do painel até a borda do conteúdo (a da barra): sem faixa vazia à direita.
@@ -218,30 +222,34 @@ for (const m of MATRIZ) {
     await grupo(page, 'Cabeçalho').click();
     await expect(page.getByText('Faixa cheia · logo à esquerda · média')).toBeVisible();
     if (m.previas === 1) {
-      await documento(page, 'Dieta').click();
+      await escolherDocumento(page, 'Dieta');
       await expect(previa(page)).toContainText('Sugestão de plano alimentar');
       await expect(page.getByRole('region', { name: 'Prévia da dieta' })).toBeVisible();
     } else {
       // Padrão: Treino à esquerda e Dieta à direita; as folhas começam na mesma linha.
-      const esquerda = segmento(page, /da esquerda$/);
-      const direita = segmento(page, /da direita$/);
-      await expect(documento(page, 'Treino', esquerda)).toHaveAttribute('aria-checked', 'true');
-      await expect(documento(page, 'Dieta', direita)).toHaveAttribute('aria-checked', 'true');
-      const folhas = page.getByRole('img', { name: /^Prévia do PDF de/ });
+      const esquerda = seletor(page, /^Documento da prévia 1 de 2/);
+      const direita = seletor(page, /^Documento da prévia 2 de 2/);
+      await expect(esquerda).toHaveAccessibleName(mostra('Treino'));
+      await expect(direita).toHaveAccessibleName(mostra('Dieta'));
+      const folhas = page.getByRole('img', { name: /^Prévia do PDF d/ });
       const [y0, y1] = await Promise.all([folhas.nth(0).boundingBox(), folhas.nth(1).boundingBox()]);
       expect(Math.abs((y0?.y ?? 0) - (y1?.y ?? 99))).toBeLessThanOrEqual(1);
       // Escolher à esquerda o que a direita mostra troca os dois: nunca o mesmo documento nos dois lados.
-      await documento(page, 'Dieta', esquerda).click();
-      await expect(documento(page, 'Dieta', esquerda)).toHaveAttribute('aria-checked', 'true');
-      await expect(documento(page, 'Treino', direita)).toHaveAttribute('aria-checked', 'true');
+      await escolherDocumento(page, 'Dieta', esquerda);
+      await expect(esquerda).toHaveAccessibleName(mostra('Dieta'));
+      await expect(direita).toHaveAccessibleName(mostra('Treino'));
       await expect(regioes.nth(0)).toHaveAccessibleName('Prévia da dieta');
       await expect(regioes.nth(1)).toHaveAccessibleName('Prévia do treino');
-      // Pelo teclado: foco na opção e Espaço escolhe (Mobilidade à direita, sem conflito: só ela muda).
-      await documento(page, 'Mobilidade', direita).focus();
-      await page.keyboard.press('Space');
-      await expect(documento(page, 'Mobilidade', direita)).toHaveAttribute('aria-checked', 'true');
+      // Pelo teclado: Enter abre, as setas andam e Enter escolhe (Mobilidade à direita, sem conflito: só ela muda).
+      await direita.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('option', { name: 'Treino', exact: true })).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      await expect(direita).toHaveAccessibleName(mostra('Mobilidade'));
       await expect(page.getByRole('region', { name: 'Prévia da mobilidade' }).getByTestId('previa-pdf')).toContainText('Gato-camelo');
-      await expect(documento(page, 'Dieta', esquerda)).toHaveAttribute('aria-checked', 'true');
+      await expect(esquerda).toHaveAccessibleName(mostra('Dieta'));
     }
     await semRolagemLateral(page);
     await capturar(page, m.nome);
@@ -290,10 +298,10 @@ for (const c of CAPTURAS) {
     // 3440: as três folhas ainda crescem e o painel tem 420; 1920: a folha para em 993 e o painel fica com a sobra (~575).
     expect(Math.abs(await largura(page, painel(page)) - painelEsperado(conteudo, tres ? 3 : 1))).toBeLessThanOrEqual(1);
     if (tres) {
-      // 3440 com o menu aberto (área de prévia acima de 2400): as três, cada uma com o título simples, sem segmento.
-      await expect(segmento(page)).toHaveCount(0);
-      for (const nome of ['Treino', 'Dieta', 'Mobilidade']) await expect(page.getByRole('heading', { level: 2, name: nome, exact: true })).toBeVisible();
-      const folhas = page.getByRole('img', { name: /^Prévia do PDF de/ });
+      // 3440 com o menu aberto (área de prévia acima de 2400): as três, cada uma com a sua escolha.
+      await expect(seletor(page)).toHaveCount(3);
+      for (const [i, nome] of ['Treino', 'Dieta', 'Mobilidade'].entries()) await expect(seletor(page).nth(i)).toHaveAccessibleName(mostra(nome));
+      const folhas = page.getByRole('img', { name: /^Prévia do PDF d/ });
       await expect(folhas).toHaveCount(3);
       const larguras = await Promise.all([0, 1, 2].map((i) => largura(page, folhas.nth(i))));
       expect(new Set(larguras).size).toBe(1);
@@ -303,7 +311,7 @@ for (const c of CAPTURAS) {
       await expect(page.getByRole('region', { name: 'Prévia da dieta' }).getByTestId('previa-pdf')).toContainText('Sugestão de plano alimentar');
       await expect(page.getByRole('region', { name: 'Prévia da mobilidade' }).getByTestId('previa-pdf')).toContainText('Gato-camelo');
     } else {
-      await expect(segmento(page)).toHaveCount(1);
+      await expect(seletor(page)).toHaveCount(1);
       expect(await largura(page, folha(page))).toBe(993);
     }
     // "Modelo" chega aberto: seis cartões em duas colunas no painel de 420 (3440) e em três no painel com a sobra (1920),
@@ -367,13 +375,13 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
 
 for (const tema of ['CLARO', 'ESCURO'] as const) {
   for (const modelo of ['CLASSICO', 'ESPORTIVO'] as const) {
-    test(`(1280) aba Mobilidade da prévia: ${modelo}, ${tema}`, async ({ page }) => {
+    test(`(1280) prévia da mobilidade: ${modelo}, ${tema}`, async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, 1280, { tema, busca: modelo === 'CLASSICO' ? '' : `?modelo=${modelo}` });
-      await documento(page, 'Mobilidade').click();
+      await escolherDocumento(page, 'Mobilidade');
       await expect(previa(page)).toContainText('Aluno de Exemplo');
       await expect(previa(page)).toContainText('Gato-camelo');
       await expect(previa(page)).toContainText('Quadril e pernas');
-      await expect(folha(page)).toHaveAccessibleName(/Prévia do PDF de mobilidade/);
+      await expect(folha(page)).toHaveAccessibleName(/^Prévia do PDF da mobilidade/);
       await semRolagemLateral(page);
       await capturar(page, `mobilidade-1280-${tema.toLowerCase()}-${modelo.toLowerCase()}`);
       expect(escritas(pedidos)).toEqual([]);
@@ -408,7 +416,7 @@ test('(1280) ?modelo da galeria abre o modelo como rascunho; trocar e restaurar 
   await painel(page).getByRole('radio', { name: 'Cartões' }).click();
   await expect(page.getByText('Cartões · normal')).toBeVisible();
   await page.getByRole('button', { name: 'Restaurar o modelo' }).click();
-  await expect(aviso(page)).toContainText('Opções do modelo Esportivo restauradas.');
+  await expect(aviso(page)).toContainText('Estilo do modelo Esportivo restaurado.');
   await expect(page.getByRole('button', { name: 'Salvar' })).toBeFocused();
   await expect(page.getByText('Listrada · normal')).toBeVisible();
   await aviso(page).getByRole('button', { name: 'Desfazer' }).click();
@@ -416,6 +424,138 @@ test('(1280) ?modelo da galeria abre o modelo como rascunho; trocar e restaurar 
   expect(escritas(pedidos)).toEqual([]);
   await capturar(page, '1280-desfazer');
   expect(errosDaPagina).toEqual([]);
+});
+
+/** Contato cadastrado na Marca: o que o rodapé pode mostrar. Fictício. */
+const COM_CONTATO: ConsultoriaResponse = { ...CONSULTORIA, whatsapp: '(45) 99999-8888', redesSociais: { instagram: 'https://www.instagram.com/consultoria.exemplo', tiktok: null, youtube: null, x: null, site: null } };
+const linhaDaSecao = (page: Page, nome: string) => painel(page).getByRole('listitem').filter({ hasText: nome });
+const nomesDasSecoes = async (page: Page) => (await painel(page).getByRole('listitem').getByRole('button', { name: /^Mover / }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')?.replace('Mover ', ''))));
+
+for (const tema of ['CLARO', 'ESCURO', 'AREIA'] as const) {
+  test(`(1280, ${tema.toLowerCase()}) seções do treino: esconder, mover e texto livre aparecem na prévia, e o Salvar grava só o que mudou`, async ({ page }) => {
+    const { pedidos, errosDaPagina } = await abrir(page, 1280, { tema, altura: 1000 });
+    await escolherDocumento(page, 'Dieta');
+    // Abrir as seções de um documento traz a prévia dele.
+    await grupo(page, 'Treino').click();
+    await expect(previa(page)).toContainText('Como ler este treino');
+    await expect(seletor(page)).toHaveAccessibleName(mostra('Treino'));
+    // O conteúdo principal não se esconde: diz por quê, sem interruptor.
+    await expect(linhaDaSecao(page, 'Sessões de treino')).toContainText('Sempre no documento');
+    await expect(linhaDaSecao(page, 'Sessões de treino').getByRole('switch')).toHaveCount(0);
+    await capturar(page, `1280-${tema.toLowerCase()}-secoes`);
+
+    await painel(page).getByRole('switch', { name: 'Mostrar Como ler este treino' }).click();
+    await expect(previa(page)).not.toContainText('Como ler este treino');
+    await expect(linhaDaSecao(page, 'Como ler este treino')).toContainText('Não sai no PDF.');
+
+    // Pelo ⋯ (sem arrastar) e pelo teclado na alça.
+    await painel(page).getByRole('button', { name: 'Mover Instruções' }).click();
+    await page.getByRole('button', { name: /^Mover para cima/ }).click();
+    expect(await nomesDasSecoes(page)).toEqual(['Objetivo e orientações', 'Sessões de treino', 'Instruções', 'Como ler este treino', 'Texto livre']);
+    await painel(page).getByRole('button', { name: /^Reordenar Texto livre/ }).focus();
+    await page.keyboard.press('Space');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Space');
+    await expect.poll(() => nomesDasSecoes(page)).toEqual(['Texto livre', 'Objetivo e orientações', 'Sessões de treino', 'Instruções', 'Como ler este treino']);
+
+    const campo = painel(page).getByRole('textbox', { name: 'Texto livre' });
+    await campo.fill('Recado **importante** <b>x</b>');
+    await expect(previa(page).locator('.texto-livre')).toHaveText('Recado importante <b>x</b>');
+    await expect(previa(page).locator('.texto-livre strong')).toHaveText('importante');
+    await expect(painel(page).getByText('30 de 1000 caracteres.', { exact: false })).toBeVisible();
+    await painel(page).getByRole('switch', { name: 'Nova página por sessão' }).click();
+    await capturar(page, `1280-${tema.toLowerCase()}-secoes-mudadas`);
+    expect(escritas(pedidos)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByText('Em uso nos PDFs')).toBeVisible();
+    expect(escritas(pedidos).map((p) => p.corpo)).toEqual([{
+      modelo: 'CLASSICO', versao: 3,
+      opcoes: { treino: { ordem: ['TEXTO', 'APRESENTACAO', 'SESSOES', 'INSTRUCOES', 'GLOSSARIO'], ocultas: ['GLOSSARIO'], textoLivre: 'Recado **importante** <b>x</b>', paginaPorSessao: true } },
+    }]);
+    // "Restaurar o modelo" é do estilo: as seções não o ligam. "Voltar ao padrão" do cartão desfaz as deste documento, com Desfazer.
+    await expect(page.getByRole('button', { name: 'Restaurar o modelo' })).toBeDisabled();
+    await painel(page).getByRole('button', { name: 'Voltar ao padrão' }).click();
+    await expect(aviso(page)).toContainText('Seções do treino no padrão.');
+    await expect(previa(page)).toContainText('Como ler este treino');
+    await aviso(page).getByRole('button', { name: 'Desfazer' }).click();
+    await expect(previa(page)).not.toContainText('Como ler este treino');
+    await semRolagemLateral(page);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('(1280) rodapé: sem contato cadastrado diz que não sai e leva à Marca; com ele, sai em todos os documentos', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 1280, { altura: 900 });
+  await grupo(page, 'Rodapé').click();
+  await expect(painel(page).getByText('Ainda sem número cadastrado: não sai no PDF.')).toBeVisible();
+  await expect(painel(page).getByRole('link', { name: 'Cadastrar WhatsApp e redes na Marca' })).toBeVisible();
+  await capturar(page, '1280-rodape-sem-contato');
+  await painel(page).getByRole('switch', { name: 'WhatsApp no rodapé' }).click();
+  await expect(previa(page).locator('.da-consultoria')).toHaveCount(0);
+
+  await page.unrouteAll();
+  await abrir(page, 1280, { altura: 900, extra: { 'GET /consultoria': { corpo: COM_CONTATO } } });
+  await grupo(page, 'Rodapé').click();
+  await expect(painel(page).getByRole('link', { name: /^Cadastrar/ })).toHaveCount(0);
+  await painel(page).getByRole('textbox', { name: 'Texto do rodapé' }).fill('Atendimento de segunda a sexta.');
+  for (const nome of ['WhatsApp', 'Redes sociais', 'Data de emissão']) await painel(page).getByRole('switch', { name: `${nome} no rodapé` }).click();
+  for (const nome of ['Treino', 'Dieta', 'Mobilidade', 'Lista de compras', 'Relatório de cargas', 'Avaliação física']) {
+    if (nome !== 'Treino') await escolherDocumento(page, nome);
+    const rodape = previa(page).locator('.da-consultoria');
+    await expect(rodape).toContainText('Atendimento de segunda a sexta.');
+    await expect(rodape).toContainText('(45) 99999-8888');
+    await expect(rodape).toContainText('Instagram');
+    await expect(rodape).toContainText('Emitido em');
+  }
+  await capturar(page, '1280-rodape-com-contato');
+  await semRolagemLateral(page);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('(1280) arrastar a seção pela alça muda a ordem no PDF e o aviso desfaz', async ({ page }) => {
+  await abrir(page, 1280, { altura: 1000 });
+  await grupo(page, 'Relatório de cargas').click();
+  await expect(seletor(page)).toHaveAccessibleName(mostra('Relatório de cargas'));
+  const antes = await nomesDasSecoes(page);
+  expect(antes).toEqual(['Resumo', 'Cargas por exercício', 'Texto livre']);
+  const alca = await painel(page).getByRole('button', { name: /^Reordenar Resumo/ }).boundingBox();
+  const destino = await linhaDaSecao(page, 'Cargas por exercício').boundingBox();
+  await page.mouse.move((alca?.x ?? 0) + 8, (alca?.y ?? 0) + 20);
+  await page.mouse.down();
+  await page.mouse.move((alca?.x ?? 0) + 8, (destino?.y ?? 0) + (destino?.height ?? 0) * 0.8, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(() => nomesDasSecoes(page)).toEqual(['Cargas por exercício', 'Resumo', 'Texto livre']);
+  await aviso(page).getByRole('button', { name: 'Desfazer' }).click();
+  await expect.poll(() => nomesDasSecoes(page)).toEqual(antes);
+});
+
+for (const tema of ['CLARO', 'ESCURO'] as const) {
+  test(`(1920, menu minimizado, ${tema.toLowerCase()}) painel em duas colunas: estilo aberto e os documentos três e três, um aberto por vez`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, 1920, { tema, minimizado: true, altura: 1080 });
+    await expect(painel(page).getByRole('textbox', { name: 'Texto do rodapé' })).toBeVisible();
+    await grupo(page, 'Treino').click();
+    await grupo(page, 'Avaliação física').click();
+    await expect(grupo(page, 'Treino')).toHaveAccessibleName('Treino, recolhido');
+    await expect(previa(page)).toContainText('Comparativo');
+    await semRolagemLateral(page);
+    await capturar(page, `1920-duas-colunas-${tema.toLowerCase()}`);
+    if (process.env.E2E_CAPTURAS) {
+      await painel(page).evaluate((el) => { const no = [...el.querySelectorAll('*'), el].find((n) => n.scrollHeight > n.clientHeight + 200 && /(auto|scroll)/.test(getComputedStyle(n).overflowY)); no?.scrollTo(0, 9999); });
+      await capturar(page, `1920-duas-colunas-${tema.toLowerCase()}-fim`);
+    }
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('(390) trocar de modelo no celular mantém o rodapé e as seções gravados', async ({ page }) => {
+  const opcoesPdf = { cores: { destaque: 'AZUL' as const }, rodape: { emissao: true }, dieta: { ocultas: ['PESO' as const] } };
+  const { pedidos } = await abrir(page, 390, { busca: '?modelo=ELEGANTE', extra: { 'GET /consultoria': { corpo: { ...CONSULTORIA, marca: { ...CONSULTORIA.marca, opcoesPdf } } } } });
+  const dialogo = page.getByRole('alertdialog', { name: 'Usar o modelo Elegante?' });
+  await expect(dialogo).toContainText('As mudanças de estilo do modelo atual deixam de valer; o rodapé e as seções continuam.');
+  await capturar(page, '390-confirmar-com-rodape');
+  await dialogo.getByRole('button', { name: 'Usar este modelo' }).click();
+  await expect.poll(() => escritas(pedidos).map((p) => p.corpo)).toEqual([{ modelo: 'ELEGANTE', versao: 3, opcoes: { rodape: opcoesPdf.rodape, dieta: opcoesPdf.dieta } }]);
 });
 
 test('(1280) 409 ao salvar: painel com "Recarregar", que relê a consultoria e descarta o rascunho', async ({ page }) => {

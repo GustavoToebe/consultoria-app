@@ -219,7 +219,9 @@ test('atalhos: viram a lista de ações, combinam com o filtro Ação e o confli
   // +2 de 22/12: interessado cadastrado à mão (`INSCRICAO_CRIADA_MANUAL`) e arquivo do laudo removido (`EXAME_ARQUIVO_REMOVIDO`).
   // +2 do lote 3 de interessados: responsável e encerramento em lote (`INSCRICAO_RESPONSAVEL_LOTE`, `INSCRICAO_ENCERRADA_LOTE`).
   // +1 de 22/12: compromisso cancelado excluído da agenda (`COMPROMISSO_EXCLUIDO`).
-  expect(ultimo().getAll('acao').length).toBe(86);
+  // +5 ações sensíveis do assistente (`AGENTE_ACAO_*`, 22/12).
+  // +1 das Automações: mensagem enviada (`AUTOMACAO_MENSAGEM_ENVIADA`).
+  expect(ultimo().getAll('acao').length).toBe(92);
 
   // Equipe com a Ação "Aluno cadastrado" e "Perfil editado": fica só o que está nos dois.
   await page.goto('/treinador/auditoria?atalho=equipe&acao=ALUNO_CRIADO,PERFIL_ALTERADO', { waitUntil: 'domcontentloaded' });
@@ -424,3 +426,25 @@ test('busca vale também no "Carregar mais"', async ({ page }) => {
   expect(ultimo.get('busca')).toBe('web');
   expect(errosDaPagina).toEqual([]);
 });
+
+for (const [largura, altura] of [[390, 844], [1280, 900], [1920, 1080]] as const) {
+  test(`${largura} px: o que o assistente fez mostra quem pediu`, async ({ page }) => {
+    const over: EventoAuditoria = {
+      ...TODOS[1], id: 'over-1', acao: 'AGENTE_MODELO_APLICADO', entidade: 'PASTA', objetoNome: 'Ciclo de base', nomeUsuario: 'Over', usuarioPerfil: null,
+      origem: 'Over, a pedido de Bia Fictícia', aPedidoDe: 'Bia Fictícia',
+    };
+    const { errosDaPagina } = await preparar(page, largura, altura, { eventos: [over, TODOS[2]] });
+    await page.goto('/treinador/auditoria', { waitUntil: 'domcontentloaded' });
+    const evento = largura < 760 ? page.getByRole('list', { name: 'Eventos da auditoria' }).getByRole('button').first() : linhas(page).first();
+    await expect(evento).toContainText('Over, a pedido de Bia Fictícia');
+    await expect(evento).toContainText('Assistente aplicou um modelo');
+    await capturar(page, `assistente-${largura}`);
+    await evento.click();
+    const detalhe = largura >= 1920 ? painel(page) : page.getByRole('dialog', { name: 'Detalhe do evento' });
+    // Uma vez só: a origem repetiria o mesmo texto.
+    await expect(detalhe.getByText('Over, a pedido de Bia Fictícia')).toHaveCount(1);
+    await expect(detalhe.getByText('Planos', { exact: true })).toBeVisible();
+    await capturar(page, `assistente-detalhe-${largura}`);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

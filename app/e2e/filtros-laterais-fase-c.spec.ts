@@ -8,8 +8,8 @@ import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type 
 /**
  * Frente C do painel lateral de filtros (`docs/planos/filtros-laterais.md`, passo 5): Agenda, Importação, Planejamento ›
  * questionários, Comunidade (mural do treinador e do aluno, aulões do treinador) e Biblioteca (Importar do catálogo, Outros,
- * Suplementos). Em cada tela, nas duas larguras: o rascunho não vai ao endereço nem à API; Cancelar descarta e devolve o
- * foco; Aplicar fecha, conta e mostra a etiqueta; Aplicar sem mudança não pede de novo; a lista vazia mantém as
+ * Suplementos). Em cada tela, nas duas larguras: o rascunho não vai ao endereço nem à lista (só sai o pedido da contagem
+ * do "Mostrar N", onde ela vem do servidor); Cancelar descarta e devolve o foco; Aplicar fecha, conta e mostra a etiqueta; Aplicar sem mudança não pede de novo; a lista vazia mantém as
  * etiquetas; data pela metade segura o Aplicar com o erro no campo. Com `CAPTURAS_FILTROS` (pasta), grava as capturas
  * `c-<tela>-…`. Só dados fictícios, API simulada.
  */
@@ -36,6 +36,11 @@ interface Caso {
   rotas: RespostasApi;
   ligar: (page: Page, painel: Locator) => Promise<void>;
   chip: string;
+  /**
+   * Botão principal com a contagem do rascunho vinda do servidor ("Mostrar N": um pedido da página 0, 300 ms depois de o
+   * rascunho parar). O teste espera a contagem chegar: cancelar antes ou depois dos 300 ms mudava o número de pedidos.
+   */
+  contagemDaApi?: string;
   /** Texto da lista vazia com o filtro aplicado; nulo = o filtro sozinho não esvazia a lista (as opções vêm dos dados). */
   vazio: RegExp | null;
   /** Busca que, somada ao filtro, esvazia a lista (só onde o filtro sozinho não esvazia). */
@@ -83,8 +88,6 @@ const COMUNIDADE: RespostasApi = {
   'GET /comunidade/pods': { corpo: [] },
   'GET /aluno/comunidade/configuracao': { corpo: { alunosPublicam: true, podeAnexarFoto: false } },
   'GET /aluno/comunidade/aulas': { corpo: [] },
-  'GET /aluno/comunidade/conquistas': { corpo: [] },
-  'GET /aluno/comunidade/ranking': { corpo: { posicao: 1, treinosConcluidos: 1, pontuacao: 10, participantes: 2, nivel: 1, xp: 10, xpNoNivel: 10, faltam: 90 } },
 };
 const exercicioDoCatalogo = (n: number, nome: string, grupo: string): CatalogoExercicio => ({
   id: `c000000${n}-0000-4000-8000-000000000000`, nome, grupoMuscular: grupo, equipamento: null, modalidade: 'LIVRE', instrucoes: null, fonte: null, imagens: [],
@@ -124,6 +127,7 @@ const CASOS: Caso[] = [
     rotas: { 'GET /importacoes': (p, route) => json(route, p.busca.has('situacao') ? { itens: [], total: 0, pagina: 0 } : { itens: [IMPORTACAO], total: 1, pagina: 0 }) },
     ligar: async (_page, painel) => { await painel.getByRole('group', { name: 'Situação' }).getByRole('button', { name: 'Falhou', exact: true }).click(); },
     chip: 'Tirar filtro: Situação: Falhou', vazio: /^Nenhuma importação com esses filtros/,
+    contagemDaApi: 'Mostrar 0 importações',
     periodo: async (painel) => {
       await painel.getByRole('textbox', { name: 'De', exact: true }).fill('01/1');
       return painel.getByRole('textbox', { name: 'De', exact: true });
@@ -141,15 +145,15 @@ const CASOS: Caso[] = [
     chip: 'Tirar filtro: Publicação: Nunca publicados', vazio: /^Nenhum questionário com essa busca e esses filtros\.$/,
   },
   {
-    tela: 'mural-treinador', caminho: '/treinador/comunidade?aba=mural&mural=alunos', painel: 'Filtros do mural', usuarioId: TREINADOR.id,
-    // A aba Alunos (C39) já pede `tipo` (um por tipo dela): a presença do parâmetro não mede o filtro; o vazio mede.
+    tela: 'mural-treinador', caminho: '/treinador/comunidade?aba=mural', painel: 'Filtros do mural', usuarioId: TREINADOR.id,
+    // Sem filtro as publicações já pedem `tipo` (todos menos o aviso): a presença do parâmetro não mede o filtro; o vazio mede.
     api: '/comunidade/mural', noPedido: null, noEndereco: null,
     pronto: (page) => page.getByText('Treino feito.'),
     sessao: treinador(['TREINO_LER', 'COMUNIDADE_MODERAR']),
     rotas: {
       ...COMUNIDADE,
       'GET /comunidade/aulas': { corpo: [] },
-      'GET /comunidade/mural': (p, route) => json(route, p.busca.get('tipo') === POST.tipo ? mural(POST) : mural()),
+      'GET /comunidade/mural': (p, route) => json(route, p.busca.getAll('tipo').includes(POST.tipo) ? mural(POST) : mural()),
     },
     ligar: async (_page, painel) => { await painel.getByRole('radio', { name: 'Dúvidas', exact: true }).click(); },
     chip: 'Tirar filtro: Tipo: Dúvidas', vazio: /^Nenhuma publicação encontrada com esse filtro\.$/,
@@ -248,17 +252,18 @@ for (const caso of CASOS) {
       await expect(botao).toHaveAccessibleName('Filtros, nenhum ligado');
       const enderecoAntes = page.url();
 
-      // Rascunho e Cancelar: nada vai ao endereço nem à API; o foco volta ao botão.
+      // Rascunho e Cancelar: nada vai ao endereço nem à lista (só o pedido da contagem, se houver); o foco volta ao botão.
       await botao.click();
       const painel = page.getByRole('dialog', { name: caso.painel });
       await expect(painel).toBeVisible();
       await capturar(page, caso, v, 'painel');
       await caso.ligar(page, painel);
       await expect(painel).toBeVisible();
+      if (caso.contagemDaApi) await expect(painel.getByRole('button', { name: caso.contagemDaApi })).toBeVisible();
       await painel.getByRole('button', { name: 'Cancelar' }).click();
       await expect(painel).toHaveCount(0);
       expect(page.url()).toBe(enderecoAntes);
-      expect(comFiltro()).toEqual([]);
+      expect(comFiltro().map((p) => p.busca.get('pagina'))).toEqual(caso.contagemDaApi ? ['0'] : []);
       await expect(page.getByRole('button', { name: caso.chip })).toHaveCount(0);
       await expect(botao).toBeFocused();
 

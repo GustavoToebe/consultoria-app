@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
-import { fundoDoVidro, TOKENS_STNDRD_ESCURO } from '../tema/tokens';
+import { fundoDoVidro, VIDRO_ESCURO } from '../tema/tokens';
 import { useReduzirTransparencia } from './useReduzirTransparencia';
 import type { PropsDoVidro } from './Vidro';
 
@@ -11,8 +11,8 @@ import type { PropsDoVidro } from './Vidro';
  * de 4,5:1 sem blur. O `alvo` só existe no Android e aqui é ignorado.
  */
 export function Vidro({ estilo, children, intensidade = 50, alvo: _alvo, ref, ...resto }: PropsDoVidro) {
-  const { stndrd, preferencias } = useTema();
-  const vidro = (stndrd ?? TOKENS_STNDRD_ESCURO).glass;
+  const { vidro: doTema, preferencias } = useTema();
+  const vidro = doTema ?? VIDRO_ESCURO;
   const solido = useReduzirTransparencia() || preferencias?.contraste === 'ALTO';
   // `backdropFilter` existe no react-native-web (CSS), mas não no tipo do React Native.
   const fundo = solido
