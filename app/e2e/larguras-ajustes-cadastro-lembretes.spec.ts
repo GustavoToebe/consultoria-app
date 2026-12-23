@@ -80,7 +80,9 @@ test.describe('Novo aluno', () => {
     if (c.x > nasc.x + 2) expect(Math.abs(nasc.y - c.y)).toBeLessThan(2);
     // O campo de dias tem largura própria (160). `toPass`: a grade mede o cartão antes.
     await expect(async () => {
-      for (const campo of [cpf(page), dias(page), page.getByLabel('Rua, avenida… *', { exact: true })]) expect((await caixa(campo)).width).toBeLessThanOrEqual(560);
+      for (const campo of [cpf(page), dias(page)]) expect((await caixa(campo)).width).toBeLessThanOrEqual(560);
+      // A Rua enche o cartão (`endereco-em-grade`): com a barra de rolagem de 8 px são 562 em 1920.
+      expect((await caixa(page.getByLabel('Rua, avenida… *', { exact: true }))).width).toBeLessThanOrEqual(565);
     }).toPass();
     // Ordem de foco: o Tab sai do CEP para a rua (dentro da coluna), sem pular para outra seção.
     await page.getByLabel('CEP *', { exact: true }).focus();

@@ -59,6 +59,7 @@ async function abrir(page: Page, extra: RespostasApi = {}) {
     'GET /aluno/comunidade/perfis/{id}/foto': (_p, route: Route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: foto }),
     'GET /aluno/comunidade/mural/fotos/{id}': (_p, route: Route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: foto }),
     'GET /aluno/foto-perfil': erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
+    'GET /aluno/dieta': { corpo: { dieta: null } },
     'GET /aluno/uso-de-imagem': { corpo: { autorizadoEm: null } },
     ...extra,
   });
