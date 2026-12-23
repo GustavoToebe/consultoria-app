@@ -187,7 +187,7 @@ public class IntegracaoRepositorio {
     }
 
     /** Dado pessoal: {@code toString} sem nada. */
-    public record Fundador(String nome, String email) {
+    public record Fundador(String nome, String email, String telefone) {
         @Override
         public String toString() {
             return "Fundador[***]";
@@ -196,27 +196,28 @@ public class IntegracaoRepositorio {
 
     /** O treinador mais antigo da consultoria (o mesmo critério de {@link #treinadorPorEmail}). */
     public Optional<Fundador> fundador(UUID consultoriaId) {
-        return jdbc.query("select nome, email from usuario where consultoria_id = ? and papel = 'TREINADOR' and not tecnico "
-                + "order by criado_em, id limit 1", (rs, n) -> new Fundador(rs.getString(1), rs.getString(2)), consultoriaId)
+        return jdbc.query("select nome, email, telefone from usuario where consultoria_id = ? and papel = 'TREINADOR' and not tecnico "
+                + "order by criado_em, id limit 1", (rs, n) -> new Fundador(rs.getString(1), rs.getString(2), rs.getString(3)), consultoriaId)
                 .stream().findFirst();
     }
 
-    /**
-     * Falha terminal ainda por resolver: quem ganhou contratação por outro caminho (PUT de direitos, contratação à mão) sai da conta,
-     * menos a divergente. De todas as consultorias, para a métrica do alerta e para o relatório de erros.
-     */
-    private static final String POR_RESOLVER = " from central_saida s left join direitos_locais d "
-            + "on d.consultoria_id = s.consultoria_id where s.situacao = 'FALHOU' "
-            + "and (d.contratacao_id is null or s.ultimo_codigo = 'CONTRATACAO_DIVERGENTE')";
+    /** Falhas terminais de todas as consultorias, com a contratação (se houver) que cada uma ganhou por outro caminho. */
+    private static final String FALHADAS = " from central_saida s left join direitos_locais d "
+            + "on d.consultoria_id = s.consultoria_id where s.situacao = 'FALHOU' and ";
 
     public record SaidaFalhada(UUID id, UUID consultoriaId, String tipo, String codigo, Instant em) { }
 
+    /**
+     * Métrica do alerta: só o que ainda não tem contratação (o reenvio resolve). A {@code CONTRATACAO_DIVERGENTE} fica de fora:
+     * o reenvio a recusa e o alerta não sairia; ela segue no log e no relatório de erros ({@link #saidasFalhadas}).
+     */
     public long saidasFalhadasPorResolver() {
-        return jdbc.queryForObject("select count(*)" + POR_RESOLVER, Long.class);
+        return jdbc.queryForObject("select count(*)" + FALHADAS + "d.contratacao_id is null", Long.class);
     }
 
     public List<SaidaFalhada> saidasFalhadas() {
-        return jdbc.query("select s.id, s.consultoria_id, s.tipo, s.ultimo_codigo, s.atualizado_em" + POR_RESOLVER,
+        return jdbc.query("select s.id, s.consultoria_id, s.tipo, s.ultimo_codigo, s.atualizado_em" + FALHADAS
+                        + "(d.contratacao_id is null or s.ultimo_codigo = 'CONTRATACAO_DIVERGENTE')",
                 (rs, n) -> new SaidaFalhada(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                         rs.getString(4), rs.getTimestamp(5).toInstant()));
     }

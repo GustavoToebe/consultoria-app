@@ -483,11 +483,15 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         contas.aplicarSeMaisNova(new DireitosLocais(outra.consultoria(), vinculada, 1, "TRIAL", true, null,
                 LocalDate.now(Fuso.BRASILIA).plusDays(6), "TESTE", "Teste de 7 dias", Map.of(), List.of(), Instant.now()));
         double antes = alertas("CONTRATACAO_DIVERGENTE");
+        long naMetrica = saidas.saidasFalhadasPorResolver();
         entregador.entregar();
         assertThat(direitos(outra.consultoria()).contratacaoId()).isEqualTo(vinculada);
         assertThat(saida(outra.consultoria()).get("situacao")).isEqualTo("FALHOU");
         assertThat(saida(outra.consultoria()).get("ultimo_codigo")).isEqualTo("CONTRATACAO_DIVERGENTE");
         assertThat(alertas("CONTRATACAO_DIVERGENTE")).isGreaterThan(antes);
+        // Fora da métrica do alerta (o reenvio não a resolve), mas segue no relatório de erros (tela Logs).
+        assertThat(saidas.saidasFalhadasPorResolver()).isEqualTo(naMetrica);
+        assertThat(saidas.saidasFalhadas()).anyMatch(f -> f.consultoriaId().equals(outra.consultoria()));
     }
 
     @Test
@@ -702,7 +706,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void operadorDaCentralReenviaOPedidoQueFalhouSemOsOpcionaisEOAlertaSai() throws Exception {
+    void operadorDaCentralReenviaOPedidoQueFalhouSoComOWhatsappEOAlertaSai() throws Exception {
         Conta conta = cadastrar();
         long antes = saidas.saidasFalhadasPorResolver();
         falharDeVez(conta);
@@ -716,7 +720,8 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         assertThat(saida.get("tentativas")).isEqualTo(0);
         JsonNode pedido = json.readTree((String) saida.get("corpo"));
         assertThat(pedido.propertyNames()).containsExactlyInAnyOrder("idExterno", "adminNome", "adminEmail", "nomeInstancia",
-                "slugInstancia", "cadastradoEm", "termosVersao", "termosAceitosEm");
+                "slugInstancia", "cadastradoEm", "termosVersao", "termosAceitosEm", "whatsapp");
+        assertThat(pedido.path("whatsapp").asString()).isEqualTo("(45) 99999-8888");
         assertThat(pedido.path("adminEmail").asString()).isEqualTo(conta.email());
         assertThat(pedido.path("adminNome").asString()).isEqualTo("Treinador Teste");
         assertThat(jdbc.queryForObject("select count(*) from auditoria where consultoria_id = ? and usuario_id is null "

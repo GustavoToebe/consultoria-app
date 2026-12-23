@@ -5,7 +5,7 @@ import br.com.plataforma.comum.monitoramento.SaidaPrometheus;
 import org.springframework.stereotype.Component;
 
 /**
- * {@code treinos_saida_central_falhas}: pedidos à Central que falharam de vez e ninguém resolveu (alerta
+ * {@code treinos_saida_central_falhas}: pedidos à Central que falharam de vez e seguem sem contratação (alerta
  * {@code TesteGratisNaoRegistrado} no {@code alertas.yml} da Central). Vem do banco, não do contador do {@link AlertaDeOperacao}:
  * o contador não é exportado, zera a cada deploy e não volta a zero quando o operador reenvia.
  */

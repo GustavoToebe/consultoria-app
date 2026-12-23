@@ -85,13 +85,14 @@ public class TesteGratisNoCadastro {
         contas.gravarDireitos(new DireitosLocais(consultoriaId, null, 0, "TRIAL", true, null, ultimoDia, PLANO_CODIGO, PLANO_NOME,
                 Map.of(RecursosDoApp.LIMITE_ALUNOS_ATIVOS, LIMITE_DE_ALUNOS, RecursosDoApp.LIMITE_MEMBROS_EQUIPE, LIMITE_DA_EQUIPE),
                 RecursosDoApp.FUNCIONALIDADES, cadastradoEm));
-        repositorio.inserirSaida(consultoriaId, TIPO, corpo(consultoriaId, consultoria, adminNome, adminEmail, cadastradoEm, cobranca),
-                consultoria.slug());
+        repositorio.inserirSaida(consultoriaId, TIPO, corpo(consultoriaId, consultoria, adminNome, adminEmail, cadastradoEm,
+                cobranca == null ? null : cobranca.whatsapp(), cobranca), consultoria.slug());
     }
 
     /**
      * Devolve à fila o pedido {@code FALHOU} (rota da Central, operador). O corpo foi apagado na falha, então é remontado com o que
-     * a consultoria ainda tem: sem os dados de cobrança opcionais (só existiam no corpo), que o app volta a mandar na assinatura.
+     * a consultoria ainda tem: dos opcionais só o WhatsApp (o telefone do fundador); documento e endereço só existiam no corpo e
+     * o app volta a mandar na assinatura.
      * Os direitos locais não mudam: o teste não recomeça. A mesma {@code Idempotency-Key}; se a Central já tinha gravado o primeiro
      * pedido, o corpo diferente vira {@code IDEMPOTENCY_KEY_CONFLITO} e o item volta a {@code FALHOU}.
      */
@@ -109,13 +110,13 @@ public class TesteGratisNoCadastro {
         var consultoria = repositorio.consultoria(consultoriaId).orElseThrow();
         var fundador = repositorio.fundador(consultoriaId).orElseThrow();
         repositorio.reabrirSaida(consultoriaId, TIPO, corpo(consultoriaId, consultoria, fundador.nome(), fundador.email(),
-                criadoEm.truncatedTo(ChronoUnit.SECONDS), null), consultoria.slug());
+                criadoEm.truncatedTo(ChronoUnit.SECONDS), fundador.telefone(), null), consultoria.slug());
         auditoria.registrarDoSistema(consultoriaId, "TESTE_GRATIS_REENVIADO", "CONSULTORIA", consultoriaId,
                 "Central pediu o reenvio do registro do teste grátis.");
     }
 
     private String corpo(UUID consultoriaId, IntegracaoRepositorio.ConsultoriaResumo consultoria, String adminNome, String adminEmail,
-                         Instant cadastradoEm, DadosDeCobranca cobranca) {
+                         Instant cadastradoEm, String whatsapp, DadosDeCobranca cobranca) {
         // O corpo do 6.8 e nada além dele. A ordem e os instantes ficam congelados aqui: a repetição sai idêntica.
         Map<String, Object> corpo = new LinkedHashMap<>();
         corpo.put("idExterno", consultoriaId.toString());
@@ -126,8 +127,10 @@ public class TesteGratisNoCadastro {
         corpo.put("cadastradoEm", cadastradoEm.toString());
         corpo.put("termosVersao", termosVersao());
         corpo.put("termosAceitosEm", termosAceitosEm(cadastradoEm).toString());
+        if (whatsapp != null) {
+            corpo.put("whatsapp", whatsapp);
+        }
         if (cobranca != null) {
-            corpo.put("whatsapp", cobranca.whatsapp());
             corpo.put("tipoPessoa", cobranca.tipoPessoa());
             corpo.put("documento", cobranca.documento());
             corpo.put("nomeCobranca", cobranca.nomeCobranca());
