@@ -7,6 +7,7 @@ import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoDetalhe;
 import br.com.treinos.api.importacao.assistida.ia.RoteadorInterpretadorIa;
+import br.com.treinos.api.leitura.FilaPorConsultoria;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.NaoEncontradoException;
 import jakarta.annotation.PreDestroy;
@@ -19,18 +20,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -69,8 +67,7 @@ public class ProcessamentoAssincronoImportacao {
     private final TransactionTemplate transacao;
     private final TransactionTemplate transacaoLeitura;
     private final ExecutorService executor;
-    // Um semáforo por consultoria que já leu algo desde a subida: cresce só com o número de consultorias.
-    private final Map<UUID, Semaphore> filaPorConsultoria = new ConcurrentHashMap<>();
+    private final FilaPorConsultoria fila = new FilaPorConsultoria(LEITURAS_POR_CONSULTORIA);
 
     public ProcessamentoAssincronoImportacao(ImportacaoSessaoRepository sessoes,
                                              ImportacaoArquivoRepository arquivos,
@@ -170,21 +167,7 @@ public class ProcessamentoAssincronoImportacao {
      * anda porque cada leitura da frente tem corte; se a API cair, a subida solta a sessão (está {@code PROCESSANDO}).
      */
     void agendar(UUID consultoriaId, UUID sessaoId, UUID usuarioId, int pendentes, UUID leituraId) {
-        Semaphore vez = filaPorConsultoria.computeIfAbsent(consultoriaId,
-                c -> new Semaphore(LEITURAS_POR_CONSULTORIA, true));
-        Thread.startVirtualThread(() -> {
-            try {
-                vez.acquire();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-            try {
-                rodarEVigiar(consultoriaId, sessaoId, usuarioId, pendentes, leituraId);
-            } finally {
-                vez.release();
-            }
-        });
+        fila.entrar(consultoriaId, () -> rodarEVigiar(consultoriaId, sessaoId, usuarioId, pendentes, leituraId));
     }
 
     /**

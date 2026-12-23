@@ -1,0 +1,11 @@
+[
+  { "tipo": "EXERCICIO", "termo": "Supino máq.", "chave": "supino maq" },
+  { "tipo": "EXERCICIO", "termo": "  SUPINO   MAQ ", "chave": "supino maq" },
+  { "tipo": "EXERCICIO", "termo": "Remada-baixa (pronada)", "chave": "remada baixa pronada" },
+  { "tipo": "EXERCICIO", "termo": "Flexões de braços", "chave": "flexoes de bracos" },
+  { "tipo": "ALIMENTO", "termo": "Ovos cozidos", "chave": "ovo cozido" },
+  { "tipo": "ALIMENTO", "termo": "Pão de queijo, 3 pães", "chave": "pao de queijo 3 pae" },
+  { "tipo": "ALIMENTO", "termo": "Mel", "chave": "mel" },
+  { "tipo": "MOBILIDADE", "termo": "90/90 de quadril", "chave": "90 90 de quadril" },
+  { "tipo": "MARCADOR", "termo": "AST (TGO)", "chave": "ast tgo" }
+]

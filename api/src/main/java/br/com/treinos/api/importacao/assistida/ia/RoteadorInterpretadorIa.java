@@ -101,6 +101,13 @@ public class RoteadorInterpretadorIa {
         return config.arquivoVaiAoProvedor();
     }
 
+    /** Há IA para chamar (envio ligado, provedor e chave): a leitura do editor mostra a etapa "IA". */
+    public boolean iaLigada() {
+        boolean claudePronto = "claude".equals(config.getProvedor()) && config.temChaveClaude();
+        boolean geminiPronto = "gemini".equals(config.getProvedor()) && config.temChaveGemini();
+        return config.isEnviarDadosAoProvedor() && (claudePronto || geminiPronto);
+    }
+
     /**
      * O único portão do arquivo (D1): os bytes só entram no contexto com {@link #arquivoVaiAoProvedor()}, cobertura do
      * texto {@code SEM_TEXTO} ou {@code PARCIAL}, formato PDF, JPG ou PNG e até {@link #BYTES_MAXIMOS_DO_ARQUIVO}. Em
@@ -184,7 +191,11 @@ public class RoteadorInterpretadorIa {
         try {
             // Só aqui (depois do fail-closed) a biblioteca vai junto: a IA devolve o nome que já existe nela. Dentro do
             // try: falha ao ler a biblioteca cai nas regras como qualquer outra.
-            ContextoIa paraIa = contexto.comBiblioteca(regras.nomesDeExercicios(), regras.nomesDeAlimentos());
+            // Na leitura de um editor vai só a biblioteca do alvo.
+            br.com.treinos.api.leitura.Alvo alvo = contexto.alvo();
+            ContextoIa paraIa = contexto.comBiblioteca(
+                    alvo == null || alvo == br.com.treinos.api.leitura.Alvo.TREINO ? regras.nomesDeExercicios() : List.of(),
+                    alvo == null || alvo == br.com.treinos.api.leitura.Alvo.DIETA ? regras.nomesDeAlimentos() : List.of());
             // Em partes o arquivo não vai: seria mandado inteiro a cada parte (custo e o mesmo aluno N vezes).
             if (texto != null && texto.length() > CARACTERES_PARA_DIVIDIR_NA_IDA) {
                 return emPartes(contexto, paraIa.semArquivo(), texto, provedor, conector, registro);

@@ -4,7 +4,7 @@ import { Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 
 
 import type { Exame, SerieDoMarcador } from '../api/exames';
 import {
-  anteriorDoMarcador, avisoDaUnidade, comMarcadores, GRUPOS_DE_MARCADORES, linhaVazia, LIMITES_DO_EXAME, marcadorPeloNome, textoDoAnterior,
+  anteriorDoMarcador, avisoDaUnidade, comMarcadores, GRUPOS_DE_MARCADORES, linhaVazia, LIMITES_DO_EXAME, marcadorPeloNome, TEXTO_CONFIRA_NO_LAUDO, textoDoAnterior,
   type LinhaDoRascunho, type MarcadorConhecido,
 } from '../dominio/exames';
 import { plural } from '../dominio/formatos';
@@ -125,7 +125,7 @@ export function TabelaDeMarcadores({ linhas, aoMudar, erros, conhecidos, series,
             );
             const valor = (
               <Campo ref={guardar(l.chave, 'valor')} rotulo="Valor" rotuloOculto={tabela} rotuloAcessivel={`Valor do marcador ${n}`} valor={l.valor} numerico
-                aoMudar={(v) => mudarLinha(l.chave, { valor: v })} maxLength={LIMITES_DO_EXAME.valor} autoCorrect={false} returnKeyType="next" submitBehavior="submit"
+                aoMudar={(v) => mudarLinha(l.chave, { valor: v, conferirNoLaudo: false })} maxLength={LIMITES_DO_EXAME.valor} autoCorrect={false} returnKeyType="next" submitBehavior="submit"
                 onSubmitEditing={() => focar(l.chave, 'unidade')} />
             );
             const unidade = (
@@ -142,12 +142,12 @@ export function TabelaDeMarcadores({ linhas, aoMudar, erros, conhecidos, series,
             const textoAnterior = anterior ? <Texto variante="pequeno" numerico>{textoDoAnterior(anterior, hoje)}</Texto> : null;
             const extras = (
               <>
-                {daUnidade ? (
-                  <View role="status" style={estilos.aviso}>
+                {[l.conferirNoLaudo ? TEXTO_CONFIRA_NO_LAUDO : null, daUnidade].map((texto) => (texto ? (
+                  <View key={texto} role="status" style={estilos.aviso}>
                     <TriangleAlert size={14} color={cores.atencao} strokeWidth={2.5} aria-hidden />
-                    <Texto variante="pequeno" cor={cores.atencao} style={estilos.textoDoAviso}>{daUnidade}</Texto>
+                    <Texto variante="pequeno" cor={cores.atencao} style={estilos.textoDoAviso}>{texto}</Texto>
                   </View>
-                ) : null}
+                ) : null))}
                 {marcadasNoLaudo.has(l.chave) ? (
                   <CaixaSelecao rotulo="O laudo marca este valor como fora da faixa" marcado={l.foraDaFaixa} aoMudar={(foraDaFaixa) => mudarLinha(l.chave, { foraDaFaixa })} />
                 ) : null}

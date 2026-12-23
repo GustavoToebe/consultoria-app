@@ -1,3 +1,4 @@
+import { semAcento } from './telas';
 import { codigoApi, emailValido, ErroApi, mensagemApi } from '@plataforma/web';
 
 import type {
@@ -712,6 +713,10 @@ export const AVISO_DA_LEITURA_POR_IMAGEM =
   'JPG e PNG também são aceitos, até 900 KB cada. Um PDF com alguma página sem texto (escaneada) e os prints (JPG/PNG) são enviados inteiros ao provedor de IA para leitura. PDFs de evolução podem conter foto de corpo, que é dado sensível: não envie fotos de corpo.';
 /** A linha curta do mesmo aviso (10/12), sempre à vista antes do envio; "Saiba mais" abre o texto inteiro, que não mudou. */
 export const AVISO_CURTO_DA_LEITURA_POR_IMAGEM = 'PDF escaneado e prints vão inteiros ao provedor de IA. Não envie fotos de corpo.';
+/** O texto colado nos editores (22/12): só vai à IA o que o aparelho não reconheceu por inteiro. */
+export const AVISO_CURTO_DO_TEXTO_COLADO = 'Se sobrar algo sem reconhecer, o texto vai ao provedor de IA.';
+export const AVISO_DO_TEXTO_COLADO =
+  'O texto é lido primeiro no seu aparelho. Só quando fica linha não reconhecida ou nome sem par ele é enviado ao provedor de IA, sem ser guardado. Não cole nome, documento nem informação de saúde de que o plano não precisa.';
 
 /** As cinco etapas da importação: o nome (o mesmo na trilha e no título da seção) e o que cada uma libera. */
 export const ETAPAS_DA_IMPORTACAO = [
@@ -1191,5 +1196,17 @@ export function atalhosDoAlunoGravado(a: AlunoGravado): { rotulo: string; href: 
 }
 
 /** Tipo do termo do dicionário da consultoria, em português. */
-export const rotuloDoTipoDoApelido = (tipo: string): string =>
-  tipo.startsWith('EXERCICIO') ? 'Exercício' : tipo.startsWith('ALIMENTO') ? 'Alimento' : 'Outro';
+export const TIPOS_DO_DICIONARIO = [
+  { valor: 'EXERCICIO', rotulo: 'Exercício', vira: 'Nome na biblioteca' },
+  { valor: 'ALIMENTO', rotulo: 'Alimento', vira: 'Nome na biblioteca' },
+  { valor: 'MOBILIDADE', rotulo: 'Mobilidade', vira: 'Nome padrão' },
+  { valor: 'MARCADOR', rotulo: 'Marcador de exame', vira: 'Mesmo marcador que' },
+] as const;
+export type TipoDoDicionario = (typeof TIPOS_DO_DICIONARIO)[number]['valor'];
+export const rotuloDoTipoDoApelido = (tipo: string): string => TIPOS_DO_DICIONARIO.find((t) => tipo.startsWith(t.valor))?.rotulo ?? 'Outro';
+
+/** A busca da tela do Dicionário: o termo ou o que ele vira, sem acento nem caixa, e o filtro por tipo. */
+export function filtrarDicionario<T extends { tipo: string; termoOriginal: string; valorMapeado: string }>(termos: readonly T[], busca: string, tipo: TipoDoDicionario | null): T[] {
+  const alvo = semAcento(busca);
+  return termos.filter((t) => (!tipo || t.tipo.startsWith(tipo)) && (!alvo || semAcento(`${t.termoOriginal} ${t.valorMapeado}`).includes(alvo)));
+}

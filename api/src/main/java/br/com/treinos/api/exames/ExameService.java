@@ -19,6 +19,10 @@ import br.com.treinos.api.exames.ExameDtos.PontoDoMarcador;
 import br.com.treinos.api.exames.ExameDtos.SerieDoMarcador;
 import br.com.treinos.api.exames.ExameDtos.SugestoesResponse;
 import br.com.treinos.api.fotos.ArquivosDeExame;
+import br.com.treinos.api.importacao.assistida.ChaveDoTermo;
+import br.com.treinos.api.importacao.assistida.ImportacaoApelidoConsultoria;
+import br.com.treinos.api.importacao.assistida.ImportacaoApelidoConsultoriaRepository;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.notificacoes.NotificacaoService;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -33,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -66,10 +71,13 @@ public class ExameService {
     private final NotificacaoService notificacoes;
     private final UsuarioRepository usuarios;
     private final PermissoesDoUsuario permissoes;
+    private final ImportacaoApelidoConsultoriaRepository apelidos;
 
     public ExameService(ExameRepository exames, ExameMarcadorRepository marcadores, ExameArquivoRepository arquivosDoLaudo,
                         AlunoRepository alunos, Auditoria auditoria, ArquivosDeExame arquivos, LeitorDeExameIa leitor,
-                        NotificacaoService notificacoes, UsuarioRepository usuarios, PermissoesDoUsuario permissoes) {
+                        NotificacaoService notificacoes, UsuarioRepository usuarios, PermissoesDoUsuario permissoes,
+                        ImportacaoApelidoConsultoriaRepository apelidos) {
+        this.apelidos = apelidos;
         this.exames = exames;
         this.marcadores = marcadores;
         this.arquivosDoLaudo = arquivosDoLaudo;
@@ -103,17 +111,18 @@ public class ExameService {
         exigirAluno(alunoId);
         Map<UUID, Exame> doAluno = exames.findByAlunoIdOrderByDataColetaDescCriadoEmDesc(alunoId).stream()
                 .collect(Collectors.toMap(Exame::getId, e -> e));
+        MarcadoresConhecidos conhecidos = conhecidos();
         Map<String, List<ExameMarcador>> porChave = new LinkedHashMap<>();
         for (ExameMarcador m : marcadores.findByAlunoIdOrderByOrdemAsc(alunoId)) {
             if (doAluno.containsKey(m.getExameId())) {
-                porChave.computeIfAbsent(m.getNomeChave(), k -> new ArrayList<>()).add(m);
+                porChave.computeIfAbsent(conhecidos.canonica(m.getNome()), k -> new ArrayList<>()).add(m);
             }
         }
         Comparator<ExameMarcador> maisAntigoPrimeiro = Comparator
                 .comparing((ExameMarcador m) -> doAluno.get(m.getExameId()).getDataColeta())
                 .thenComparing(m -> doAluno.get(m.getExameId()).getCriadoEm());
         List<SerieDoMarcador> series = new ArrayList<>();
-        porChave.forEach((chave, lista) -> {
+        separadasPorUnidade(porChave).forEach((chave, lista) -> {
             lista.sort(maisAntigoPrimeiro);
             ExameMarcador maisNovo = lista.get(lista.size() - 1);
             series.add(new SerieDoMarcador(chave, maisNovo.getNome(), lista.stream().map(m -> new PontoDoMarcador(m.getExameId(),
@@ -122,6 +131,45 @@ public class ExameService {
         });
         series.sort(Comparator.comparing(SerieDoMarcador::nome, String.CASE_INSENSITIVE_ORDER));
         return series;
+    }
+
+    /** Unidades diferentes nunca entram na mesma série (nada é convertido); o ponto sem unidade só acompanha quando há uma só. */
+    private static Map<String, List<ExameMarcador>> separadasPorUnidade(Map<String, List<ExameMarcador>> porNome) {
+        Map<String, List<ExameMarcador>> series = new LinkedHashMap<>();
+        porNome.forEach((nome, lista) -> {
+            long unidades = lista.stream().map(m -> chaveDaUnidade(m.getUnidade())).filter(u -> !u.isEmpty()).distinct().count();
+            lista.forEach(m -> series.computeIfAbsent(unidades > 1 ? nome + "|" + chaveDaUnidade(m.getUnidade()) : nome,
+                    k -> new ArrayList<>()).add(m));
+        });
+        return series;
+    }
+
+    private static String chaveDaUnidade(String unidade) {
+        return unidade == null ? "" : unidade.replaceAll("\\s", "").replace('µ', 'u').replace('μ', 'u').toLowerCase(Locale.ROOT);
+    }
+
+    private MarcadoresConhecidos conhecidos() {
+        return new MarcadoresConhecidos(apelidos.findByConsultoriaIdAndTipo(TenantContext.get(), ChaveDoTermo.MARCADOR).stream()
+                .collect(Collectors.toMap(ImportacaoApelidoConsultoria::getTermoNormalizado, ImportacaoApelidoConsultoria::getValorMapeado)));
+    }
+
+    /** O que a leitura do laudo leva da consultoria para a fila: o nome (para tirá-lo do texto) e os sinônimos. */
+    record ContextoDaLeitura(String nomeDoAluno, MarcadoresConhecidos conhecidos) {
+        @Override
+        public String toString() {
+            return "ContextoDaLeitura[***]";
+        }
+    }
+
+    /** {@code comIa}: o laudo pode ir ao provedor, então o pedido fica na auditoria. */
+    @Transactional
+    ContextoDaLeitura prepararLeitura(UUID alunoId, UUID exameId, boolean comIa) {
+        Aluno aluno = alunoParaAlterar(alunoId);
+        if (comIa) {
+            auditoria.registrarEvento("EXAME_LIDO_POR_IA", "EXAME", exameId != null ? exameId : alunoId,
+                    "Pediu a leitura de um laudo por inteligência artificial.");
+        }
+        return new ContextoDaLeitura(aluno.getNome(), conhecidos());
     }
 
     /**
@@ -287,11 +335,6 @@ public class ExameService {
             throw ExameException.leituraGrande();
         }
         return doLaudo.stream().map(a -> new Localizado(aluno.getConsultoriaId(), a.getId(), a.getTipo())).toList();
-    }
-
-    @Transactional
-    public void auditarLeitura(UUID exameId) {
-        auditoria.registrarEvento("EXAME_LIDO_POR_IA", "EXAME", exameId, "Pediu a leitura de um laudo por inteligência artificial.");
     }
 
     /** Um arquivo do laudo no bucket: a consultoria (sempre do banco), o id e o tipo. */

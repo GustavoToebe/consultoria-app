@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { iniciarLeituraDoPlano, leiturasDoPlano, type AlvoDoPlano, type EtapaDaLeitura, type LeituraDto, type PropostaDoPlano } from '../../../api/leituras';
 import { RecusaDaLeitura } from '../../../dominio/arquivoNoEditor';
 import { BYTES_POR_ARQUIVO } from '../../../dominio/importacaoAssistida';
 import { motivoDoArquivo, type AbaDaOrigem } from '../../../dominio/trazerPronto';
+import { acompanharLeitura, esquecerLeitura, leituraPendente } from '../../../servicos/leitura';
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../../tema/tokens';
 import { Botao } from '../../../ui/Botao';
+import { Alerta } from '../../../ui/Estados';
 import { Folha } from '../../../ui/Folha';
 import { type ItemComIcone, ListaComIcones } from '../../../ui/ListaComIcones';
 import { Texto } from '../../../ui/Texto';
 import { useFecharComAviso } from '../../../comunidade/useFecharComAviso';
 import { arquivoSolto, escolherArquivoDoEditor, type ArquivoDoEditor } from '../escolherArquivoDoEditor';
+import { formulario } from '../formularioDaImportacao';
 import { IndicadorDeEtapas } from '../planilhaCompleta/IndicadorDeEtapas';
+import { EsperaDaLeitura } from './EsperaDaLeitura';
 import { PassoOrigem, type EstadoDoArquivo } from './PassoOrigem';
 
 type Passo = 'origem' | 'conferir' | 'pronto';
@@ -23,9 +28,12 @@ const PASSOS = [{ etapa: 'origem', rotulo: 'Origem' }, { etapa: 'conferir', rotu
  * Conferir → Pronto). Aqui moram os passos, o texto e o arquivo; o que foi lido (`L`), a conferência e o que "trazer" faz são do
  * editor (`FolhaTrazerTreino`, `FolhaTrazerDieta`, `FolhaTrazerMobilidade`). Nada muda no rascunho antes do "Trazer para o editor". O texto e o arquivo
  * ficam só na memória desta janela: nem em log nem no aparelho.
+ *
+ * Arquivo e texto com sobra vão à leitura única (`/leituras`). O texto é lido na hora no aparelho; a IA só completa o que
+ * faltou e dá para voltar à leitura anterior. Fechar não cancela: ao reabrir, a leitura guardada aparece.
  */
 export function FolhaTrazerPronto<L>({
-  titulo, rotuloDoTexto, exemplo, comArquivo, semIA = false, comecarPeloTexto, espera, avisoDaBiblioteca, lerTexto, nadaNoTexto, lerArquivo, aoLer,
+  titulo, rotuloDoTexto, exemplo, comArquivo, comecarPeloTexto, espera, avisoDaBiblioteca, alvo, chaveDaLeitura, lerTexto, nadaNoTexto, daProposta, sobrou, aoLer,
   conferencia, contagem, resumo, comoEntra, impedimento, aoTrazer, aoFechar, children,
 }: {
   titulo: string;
@@ -33,17 +41,21 @@ export function FolhaTrazerPronto<L>({
   exemplo: string;
   /** Pode ler arquivo (chave ligada e permissão); sem isso a janela é só de colar. */
   comArquivo: boolean;
-  /** O arquivo é lido só pelo texto, sem provedor de IA (mobilidade): só PDF e DOCX e sem o aviso de privacidade. */
-  semIA?: boolean;
   /** Abre em "Colar texto" (o atalho `?colar=1` da Importação). */
   comecarPeloTexto?: boolean;
   /** Por que ainda não dá para ler (a biblioteca carregando). */
   espera: string | null;
   avisoDaBiblioteca: string | null;
+  alvo: AlvoDoPlano;
+  /** Uma por editor: a leitura que ficou pendente ao fechar só aparece na mesma janela. */
+  chaveDaLeitura: string;
   /** O que o texto diz, ou `null` quando nada foi reconhecido (aí vale o `nadaNoTexto`). */
   lerTexto: (texto: string) => L | null;
   nadaNoTexto: string;
-  lerArquivo: (arquivo: ArquivoDoEditor) => Promise<L>;
+  /** A proposta do servidor pronta para conferir; lança {@link RecusaDaLeitura} quando não há o que trazer. */
+  daProposta: (proposta: PropostaDoPlano) => L;
+  /** Ficou linha não reconhecida ou nome sem par: vale pedir à IA. */
+  sobrou: (lido: L) => boolean;
   aoLer: (lido: L) => void;
   /** O passo Conferir, montado pelo editor com o `PassoConferir`. */
   conferencia: ReactNode;
@@ -60,7 +72,8 @@ export function FolhaTrazerPronto<L>({
   children?: ReactNode;
 }) {
   const { emTeste, importacaoPorImagemHabilitada } = useSessao();
-  const comImagem = importacaoPorImagemHabilitada && !semIA;
+  const comImagem = importacaoPorImagemHabilitada;
+  const podeCompletar = comArquivo && !emTeste;
   const [passo, setPasso] = useState<Passo>('origem');
   const [aba, setAba] = useState<AbaDaOrigem>(!comArquivo || comecarPeloTexto || emTeste ? 'texto' : 'arquivo');
   const [texto, setTexto] = useState('');
@@ -69,9 +82,67 @@ export function FolhaTrazerPronto<L>({
   // O texto que está na conferência (`null` = veio do arquivo ou nada lido): voltar sem mexer nele não desfaz o que foi conferido.
   const [textoLido, setTextoLido] = useState<string | null>(null);
   const [largura, setLargura] = useState(0);
-  // A leitura em curso: trocar de aba, escolher outro arquivo ou fechar descarta a resposta que chegar depois.
+  // A leitura em curso: começar outra, desistir ou fechar descarta a resposta que chegar depois.
   const vez = useRef(0);
+  const desistidas = useRef(new Set<number>());
   useEffect(() => () => { vez.current += 1; }, []);
+  const [correndo, setCorrendo] = useState<{ etapa: EtapaDaLeitura | null; desde: number } | null>(null);
+  // A leitura que ficou de antes de a janela fechar.
+  const [guardada, setGuardada] = useState<LeituraDto<PropostaDoPlano> | null>(null);
+  // O que o aparelho tinha lido do texto antes de a IA completar.
+  const [anterior, setAnterior] = useState<{ lido: L } | null>(null);
+  const [iaFalhou, setIaFalhou] = useState(false);
+  // Cada leitura nova remonta a conferência (ela fixa as dúvidas ao abrir).
+  const [versao, setVersao] = useState(0);
+  const receberLido = (lido: L) => { aoLer(lido); setVersao((v) => v + 1); };
+
+  useEffect(() => {
+    const id = leituraPendente(chaveDaLeitura);
+    if (!id) return undefined;
+    let vivo = true;
+    leiturasDoPlano.buscar(id).then((l) => {
+      if (!vivo) return;
+      if (l.estado === 'FALHOU') esquecerLeitura(chaveDaLeitura);
+      else setGuardada(l);
+    }, () => esquecerLeitura(chaveDaLeitura));
+    return () => { vivo = false; };
+  }, [chaveDaLeitura]);
+
+  /** A proposta foi usada ou recusada: some daqui e do servidor. */
+  const descartar = () => {
+    const id = leituraPendente(chaveDaLeitura);
+    if (!id) return;
+    esquecerLeitura(chaveDaLeitura);
+    void leiturasDoPlano.cancelar(id).catch(() => undefined);
+  };
+  const acompanhar = async (iniciar: () => Promise<LeituraDto<PropostaDoPlano>>, aoPronta: (p: PropostaDoPlano) => void, aoFalhar: (erro: unknown) => void) => {
+    vez.current += 1;
+    const esta = vez.current;
+    setGuardada(null);
+    setIaFalhou(false);
+    setCorrendo({ etapa: null, desde: Date.now() });
+    try {
+      const inicial = await iniciar();
+      if (desistidas.current.has(esta)) { void leiturasDoPlano.cancelar(inicial.id).catch(() => undefined); return; }
+      const proposta = await acompanharLeitura(chaveDaLeitura, inicial, leiturasDoPlano, {
+        aoAndar: (etapa) => { if (esta === vez.current) setCorrendo((c) => c && { ...c, etapa }); },
+        parou: () => esta !== vez.current,
+      });
+      if (!proposta || esta !== vez.current) return;
+      setCorrendo(null);
+      aoPronta(proposta);
+    } catch (erro) {
+      if (esta !== vez.current) return;
+      setCorrendo(null);
+      aoFalhar(erro);
+    }
+  };
+  const desistir = () => {
+    desistidas.current.add(vez.current);
+    vez.current += 1;
+    setCorrendo(null);
+    descartar();
+  };
 
   // O passo novo recebe o foco (o botão que o abriu sumiu do rodapé) e o leitor de tela diz onde a pessoa está.
   const corpo = useRef<View>(null);
@@ -82,37 +153,67 @@ export function FolhaTrazerPronto<L>({
     if (Platform.OS === 'web') (corpo.current as unknown as HTMLElement | null)?.focus?.();
   }, [passo]);
 
-  const lendo = arquivo.estado === 'lendo';
-  const { fechar, aviso } = useFecharComAviso(true, texto.trim() !== '' || lendo || arquivo.estado === 'lido' || passo !== 'origem', aoFechar);
+  const { fechar, aviso } = useFecharComAviso(true, texto.trim() !== '' || arquivo.estado === 'lido' || passo !== 'origem', aoFechar);
 
-  const mudarAba = (nova: AbaDaOrigem) => {
-    vez.current += 1;
-    if (lendo) setArquivo({ estado: 'parado' });
-    setAba(nova);
-  };
   const conferirTexto = () => {
-    if (texto !== textoLido) {
-      const lido = lerTexto(texto);
-      if (lido === null) { setErroDoTexto(nadaNoTexto); return; }
-      aoLer(lido);
+    if (texto === textoLido) { setPasso('conferir'); return; }
+    const lido = lerTexto(texto);
+    const completar = podeCompletar && (lido === null || sobrou(lido));
+    if (lido === null && !completar) { setErroDoTexto(nadaNoTexto); return; }
+    setAnterior(null);
+    setArquivo({ estado: 'parado' });
+    if (lido !== null) {
+      receberLido(lido);
       setTextoLido(texto);
-      setArquivo({ estado: 'parado' });
+      setPasso('conferir');
     }
+    if (!completar) return;
+    const semIa = () => {
+      descartar();
+      if (lido === null) setErroDoTexto(nadaNoTexto);
+    };
+    void acompanhar(() => {
+      const dados = new FormData();
+      dados.append('alvo', alvo);
+      dados.append('texto', texto);
+      return iniciarLeituraDoPlano(dados);
+    }, (proposta) => {
+      if (!proposta.lidoComIa) { semIa(); return; }
+      try {
+        receberLido(daProposta(proposta));
+      } catch {
+        semIa();
+        return;
+      }
+      if (lido !== null) setAnterior({ lido });
+      else { setTextoLido(texto); setPasso('conferir'); }
+    }, () => {
+      if (lido === null) setErroDoTexto(nadaNoTexto);
+      else setIaFalhou(true);
+    });
+  };
+  const conferirProposta = (nome: string) => (proposta: PropostaDoPlano) => {
+    try {
+      receberLido(daProposta(proposta));
+    } catch (erro) {
+      descartar();
+      setArquivo({ estado: 'erro', erro });
+      return;
+    }
+    setAnterior(null);
+    setTextoLido(null);
+    setArquivo({ estado: 'lido', nome });
     setPasso('conferir');
   };
   const ler = (escolhido: ArquivoDoEditor) => {
     const motivo = motivoDoArquivo(escolhido, comImagem, BYTES_POR_ARQUIVO);
     if (motivo) { setArquivo({ estado: 'erro', erro: new RecusaDaLeitura(motivo) }); return; }
-    vez.current += 1;
-    const esta = vez.current;
     setArquivo({ estado: 'lendo', nome: escolhido.nome });
-    lerArquivo(escolhido).then((lido) => {
-      if (esta !== vez.current) return;
-      aoLer(lido);
-      setTextoLido(null);
-      setArquivo({ estado: 'lido', nome: escolhido.nome });
-      setPasso('conferir');
-    }, (erro: unknown) => { if (esta === vez.current) setArquivo({ estado: 'erro', erro }); });
+    void acompanhar(async () => {
+      const dados = await formulario(escolhido);
+      dados.append('alvo', alvo);
+      return iniciarLeituraDoPlano(dados);
+    }, conferirProposta(escolhido.nome), (erro) => setArquivo({ estado: 'erro', erro }));
   };
   const escolher = () => {
     const esta = vez.current;
@@ -127,19 +228,20 @@ export function FolhaTrazerPronto<L>({
     <>
       <Botao key="cancelar" rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />
       {aba === 'texto' ? (
-        <Botao key="conferir" rotulo="Conferir" aoTocar={conferirTexto} desabilitado={!texto.trim() || espera !== null}
+        <Botao key="conferir" rotulo="Conferir" aoTocar={conferirTexto} carregando={correndo !== null} desabilitado={!texto.trim() || espera !== null}
           motivo={texto.trim() ? espera ?? undefined : 'Cole o texto primeiro.'} />
       ) : arquivo.estado === 'lido' ? <Botao key="conferir" rotulo="Conferir" aoTocar={() => setPasso('conferir')} /> : null}
     </>
   ) : passo === 'conferir' ? (
     <>
       <Botao key="voltar" rotulo="Voltar" tipo="secundario" aoTocar={() => setPasso('origem')} />
-      <Botao key="continuar" rotulo="Continuar" aoTocar={() => setPasso('pronto')} desabilitado={contagem.entram === 0} motivo="Tudo foi ignorado: não há o que trazer." />
+      <Botao key="continuar" rotulo="Continuar" aoTocar={() => setPasso('pronto')} desabilitado={contagem.entram === 0 || correndo !== null}
+        motivo={correndo ? 'Aguarde a IA ou siga sem ela.' : 'Tudo foi ignorado: não há o que trazer.'} />
     </>
   ) : (
     <>
       <Botao key="revisar" rotulo="Voltar" tipo="secundario" aoTocar={() => setPasso('conferir')} />
-      <Botao key="trazer" rotulo="Trazer para o editor" aoTocar={aoTrazer} desabilitado={impedimento !== null} motivo={impedimento ?? undefined} />
+      <Botao key="trazer" rotulo="Trazer para o editor" aoTocar={() => { descartar(); aoTrazer(); }} desabilitado={impedimento !== null} motivo={impedimento ?? undefined} />
     </>
   );
 
@@ -153,11 +255,39 @@ export function FolhaTrazerPronto<L>({
         </View>
       )}>
       <View ref={corpo} role="group" aria-label={`Etapa ${PASSOS.find((p) => p.etapa === passo)?.rotulo}`} tabIndex={-1} style={[estilos.corpo, SEM_ANEL]}>
+        {passo === 'origem' && guardada ? (
+          <Alerta tom={guardada.estado === 'PRONTA' ? 'sucesso' : 'atencao'} texto={guardada.estado === 'PRONTA' ? 'Sua leitura ficou pronta.' : 'Sua leitura ainda está em andamento.'}>
+            <View style={estilos.acoes}>
+              <Botao rotulo="Ver a leitura" tipo="secundario" tamanho="pequeno" desabilitado={espera !== null} motivo={espera ?? undefined}
+                aoTocar={() => void acompanhar(() => Promise.resolve(guardada), conferirProposta('sua leitura'), (erro) => setArquivo({ estado: 'erro', erro }))} />
+              <Botao rotulo="Descartar" tipo="fantasma" tamanho="pequeno" aoTocar={() => { setGuardada(null); descartar(); }} />
+            </View>
+          </Alerta>
+        ) : null}
         {passo === 'origem' ? (
-          <PassoOrigem comArquivo={comArquivo} semIA={semIA} aba={aba} aoMudarAba={mudarAba} texto={texto} aoMudarTexto={(t) => { setTexto(t); setErroDoTexto(null); }}
-            rotuloDoTexto={rotuloDoTexto} exemplo={exemplo} erroDoTexto={erroDoTexto} avisoDaBiblioteca={avisoDaBiblioteca}
-            arquivo={arquivo} espera={espera} comImagem={comImagem} aoEscolher={escolher} aoSoltar={soltar} />
-        ) : passo === 'conferir' ? conferencia : (
+          <>
+            <PassoOrigem comArquivo={comArquivo} aba={aba} aoMudarAba={setAba} texto={texto} aoMudarTexto={(t) => { setTexto(t); setErroDoTexto(null); }}
+              rotuloDoTexto={rotuloDoTexto} exemplo={exemplo} erroDoTexto={erroDoTexto} avisoDaBiblioteca={avisoDaBiblioteca}
+              arquivo={arquivo} espera={espera} comImagem={comImagem} comIa={podeCompletar} aoEscolher={escolher} aoSoltar={soltar} />
+            {correndo ? <EsperaDaLeitura etapa={correndo.etapa} desde={correndo.desde} /> : null}
+          </>
+        ) : passo === 'conferir' && correndo ? (
+          <View style={estilos.corpo}>
+            <Texto variante="subtitulo" nivel={3} aria-live="polite">Completando com a IA…</Texto>
+            <EsperaDaLeitura etapa={correndo.etapa} desde={correndo.desde} />
+            <Botao rotulo="Seguir sem a IA" tipo="secundario" aoTocar={desistir} />
+          </View>
+        ) : passo === 'conferir' ? (
+          <>
+            {iaFalhou ? <Alerta tom="atencao" texto="A IA não completou: fica o que o sistema reconheceu." /> : null}
+            {anterior ? (
+              <View style={estilos.acoes}>
+                <Botao rotulo="Voltar à leitura sem IA" tipo="fantasma" tamanho="pequeno" aoTocar={() => { receberLido(anterior.lido); setAnterior(null); }} />
+              </View>
+            ) : null}
+            <View key={versao} style={estilos.corpo}>{conferencia}</View>
+          </>
+        ) : (
           <>
             <Texto variante="titulo" nivel={3}>{resumo}</Texto>
             <ListaComIcones itens={comoEntra} compacta />
@@ -175,4 +305,5 @@ const SEM_ANEL = Platform.OS === 'web' ? ({ outlineWidth: 0, scrollMarginTop: es
 
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(2) },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
 });

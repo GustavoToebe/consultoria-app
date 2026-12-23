@@ -1,16 +1,18 @@
-import { CircleAlert, Eye, ServerCog, UserRound } from 'lucide-react-native';
+import { CircleAlert, Eye, FileText, ScanText, ServerCog, ShieldCheck, UserRound } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { Exame, FonteDeExames, SerieDoMarcador } from '../api/exames';
+import type { ColetaLida, Exame, FonteDeExames, PropostaDoExame, SerieDoMarcador } from '../api/exames';
 import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import {
-  analisarRascunho, avisoDeArquivosDemais, avisoDeExameRepetido, AVISO_DOS_VALORES, DICA_DA_DATA_DA_COLETA, exameRepetido, laboratoriosConhecidos,
-  LIMITES_DO_EXAME, marcadoresConhecidos, PRIVACIDADE_DO_EXAME, rascunhoAlterado, rascunhoDoExame, rascunhoVazio, SELO_DE_PRIVACIDADE, ultimoComMarcadores,
-  type RascunhoDoExame,
+  analisarRascunho, avisoDeArquivosDemais, avisoDeExameRepetido, AVISO_DOS_VALORES, AVISOS_DA_LEITURA_POR_IA, AVISOS_DA_PROPOSTA, DICA_DA_DATA_DA_COLETA,
+  exameRepetido, laboratoriosConhecidos, LIMITES_DO_EXAME, marcadoresConhecidos, NADA_LIDO_NO_LAUDO, outraDataNoLaudo, PRIVACIDADE_DO_EXAME, rascunhoAlterado,
+  rascunhoDaProposta, rascunhoDoExame, rascunhoVazio, rotuloDaColeta, SELO_DE_PRIVACIDADE, ultimoComMarcadores, type RascunhoDoExame,
 } from '../dominio/exames';
 import { dataDaTela, dataParaTela, plural, somarDias } from '../dominio/formatos';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
+import { acompanharLeitura, esquecerLeitura } from '../servicos/leitura';
+import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, LARGURA_EDITOR, RAIO_CONTROLE } from '../tema/tokens';
 import { AtalhoDeData } from '../ui/AtalhoDeData';
@@ -21,7 +23,8 @@ import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Folha } from '../ui/Folha';
 import { AvisoSairSemSalvar } from '../ui/GuardaDeSaida';
-import { comIcones } from '../ui/ListaComIcones';
+import { comIcones, ListaComIcones } from '../ui/ListaComIcones';
+import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { SeloDePrivacidade } from '../ui/RotuloDoCampo';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
@@ -37,10 +40,10 @@ interface Props {
   exame: Exame | null;
   /** Quem não altera (só leitura da equipe, ou o aluno depois de conferido) e quem só abriu para ver o laudo. */
   somenteLeitura?: boolean;
-  /** O que a folha abre mostrando (a proposta da IA); sem ele, o gravado do exame ou um formulário vazio. */
-  inicial?: RascunhoDoExame;
-  /** Veio da leitura por IA: mostra o aviso de conferência. */
-  deLeitura?: boolean;
+  /** A leitura de um exame salvo, para conferir já ao abrir. */
+  proposta?: PropostaDoExame;
+  /** A leitura do laudo pode ir ao provedor de IA (sem isso, só o PDF com texto é lido). */
+  leituraPorIa: boolean;
   /** Os exames e o histórico do aluno: o repetido, o "último exame" e o resultado anterior saem daqui. */
   exames: readonly Exame[];
   series: readonly SerieDoMarcador[];
@@ -87,11 +90,16 @@ function LeituraDoExame({ fonte, exame, aoFechar }: Props & { exame: Exame }) {
   );
 }
 
-function EdicaoDoExame({ fonte, exame, inicial, deLeitura, exames, series, arquivoHabilitado, aoAbrir, aoFechar, aoSalvar }: Props) {
+function EdicaoDoExame({ fonte, exame, proposta, leituraPorIa, exames, series, arquivoHabilitado, aoAbrir, aoFechar, aoSalvar }: Props) {
   const { cores } = useTema();
   const hoje = hojeEmBrasilia();
   const [aberto] = useState(() => (exame ? rascunhoDoExame(exame) : rascunhoVazio()));
-  const [form, setForm] = useState<RascunhoDoExame>(inicial ?? aberto);
+  // A leitura em conferência: a proposta, o formulário de antes dela (trocar de coleta refaz as linhas) e a coleta escolhida.
+  const [leitura, setLeitura] = useState(() => (proposta ? { proposta, base: aberto, escolhida: proposta.coletas.length === 1 ? proposta.coletas[0] : null } : null));
+  const [form, setForm] = useState<RascunhoDoExame>(() => (leitura?.escolhida ? rascunhoDaProposta(aberto, leitura.escolhida) : aberto));
+  const [perguntandoLer, setPerguntandoLer] = useState(false);
+  const [aguardando, setAguardando] = useState(false);
+  const { emTeste } = useSessao();
   const [marcadasNoLaudo] = useState<ReadonlySet<string>>(() => new Set(form.linhas.filter((l) => l.foraDaFaixa).map((l) => l.chave)));
   // O exame como está na API agora: muda a cada resposta, então tentar de novo só refaz o que faltou (nunca cria um segundo exame).
   const [gravado, setGravado] = useState(exame);
@@ -119,8 +127,39 @@ function EdicaoDoExame({ fonte, exame, inicial, deLeitura, exames, series, arqui
   // Só no exame novo: na edição, abrir o outro perderia o que está aberto sem motivo.
   const repetido = gravado ? undefined : exameRepetido(exames, form.data, form.laboratorio, null);
   const mudou = gravado !== exame;
-  const alterado = rascunhoAlterado(aberto, form) || novos.length > 0 || removidos.length > 0 || deLeitura === true;
+  const alterado = rascunhoAlterado(aberto, form) || novos.length > 0 || removidos.length > 0 || leitura !== null;
+  const podeLer = !emTeste && novos.length > 0 && (leituraPorIa || novos.some((n) => n.tipo === 'PDF'));
+  const outraData = leitura?.escolhida ? outraDataNoLaudo(form, leitura.escolhida) : null;
   const mudar = (parte: Partial<RascunhoDoExame>) => setForm((f) => ({ ...f, ...parte }));
+
+  const escolherColeta = (coleta: ColetaLida) => {
+    if (!leitura) return;
+    setLeitura({ ...leitura, escolhida: coleta });
+    setForm((f) => rascunhoDaProposta({ ...leitura.base, data: f.data, laboratorio: f.laboratorio }, coleta));
+  };
+  const ler = async () => {
+    setPerguntandoLer(false);
+    setErro(null);
+    setAguardando(true);
+    const chave = `exame:${fonte.chave}:novo`;
+    let id: string | null = null;
+    try {
+      const inicial = await fonte.lerArquivos(novos.map((n) => n.arquivo));
+      id = inicial.id;
+      const lida = await acompanharLeitura(chave, inicial, fonte.leituras, { parou: () => !naTela.current });
+      if (lida) {
+        const escolhida = lida.coletas.length === 1 ? lida.coletas[0] : null;
+        setLeitura({ proposta: lida, base: form, escolhida });
+        if (escolhida) setForm((f) => rascunhoDaProposta(f, escolhida));
+      }
+    } catch (e) {
+      setErro(e);
+    }
+    // Aplicada, recusada ou sem como retomar (os anexos saem com a folha): o servidor não precisa guardar.
+    if (id) void fonte.leituras.cancelar(id).catch(() => undefined);
+    esquecerLeitura(chave);
+    setAguardando(false);
+  };
 
   const sair = async () => {
     for (const n of novos) void n.descartar();
@@ -214,10 +253,31 @@ function EdicaoDoExame({ fonte, exame, inicial, deLeitura, exames, series, arqui
           <Botao rotulo="Salvar" aoTocar={() => void salvar()} carregando={salvando} desabilitado={!analise.corpo || lendo} motivo={motivo ?? undefined} />
         </>
       )}>
-      {deLeitura ? (
-        <Texto variante="pequeno" accessibilityRole="alert">
-          Leitura por IA: confira cada linha com o laudo, corrija o que estiver errado e adicione o que faltar antes de salvar. Nada foi salvo ainda.
-        </Texto>
+      {leitura ? (
+        <View role="status" aria-live="polite" style={estilos.titulo}>
+          <Texto variante="pequeno">
+            {leitura.proposta.coletas.length === 0 ? NADA_LIDO_NO_LAUDO
+              : `${leitura.proposta.lidoComIa ? 'Leitura com IA' : 'Leitura do laudo'}: confira cada linha, corrija o que estiver errado e adicione o que faltar antes de salvar. Nada foi salvo ainda.`}
+          </Texto>
+          {leitura.proposta.aviso ? <Texto variante="pequeno">{AVISOS_DA_PROPOSTA[leitura.proposta.aviso]}</Texto> : null}
+        </View>
+      ) : null}
+      {leitura && leitura.proposta.coletas.length > 1 ? (
+        <View style={estilos.titulo}>
+          <Texto variante="rotulo">O laudo tem mais de uma coleta. Qual entra neste exame?</Texto>
+          <View style={estilos.coletas}>
+            {leitura.proposta.coletas.map((c, i) => (
+              <Botao key={i} rotulo={rotuloDaColeta(c)} tipo={c === leitura.escolhida ? 'acao' : 'secundario'} tamanho="pequeno" aoTocar={() => escolherColeta(c)} desabilitado={salvando} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {outraData ? (
+        <View role="status" aria-live="polite" style={[estilos.repetido, { borderColor: cores.bordaCampo, backgroundColor: cores.superficie2 }]}>
+          <CircleAlert size={18} color={cores.atencao} strokeWidth={2} aria-hidden />
+          <Texto style={estilos.textoDoRepetido}>{`O laudo traz a data ${outraData}. A sua continua valendo.`}</Texto>
+          <Botao rotulo="Usar a do laudo" tipo="secundario" tamanho="pequeno" aoTocar={() => mudar({ data: outraData })} />
+        </View>
       ) : null}
       <View style={estilos.duas}>
         <View style={estilos.metade}>
@@ -250,6 +310,15 @@ function EdicaoDoExame({ fonte, exame, inicial, deLeitura, exames, series, arqui
         {arquivoHabilitado ? <AnexarLaudo vagas={vagas} lendo={lendo} desabilitado={salvando} aoReceber={(obter) => void receber(obter)} />
           : <Texto variante="pequeno">O envio de arquivos não está disponível agora. Você ainda pode digitar os valores do laudo.</Texto>}
         {errosDoArquivo.map((e) => <MensagemErro key={e} texto={e} />)}
+        {podeLer ? (
+          <Botao rotulo="Ler laudo" tipo="secundario" Icone={ScanText} carregando={aguardando} desabilitado={salvando || lendo}
+            aoTocar={() => (leituraPorIa ? setPerguntandoLer(true) : void ler())} />
+        ) : null}
+        {aguardando ? <Texto variante="pequeno" aria-live="polite">Lendo o laudo. Pode levar alguns minutos.</Texto> : null}
+        <PainelConfirmacao visivel={perguntandoLer} titulo="Ler o laudo?" rotuloConfirmar="Ler laudo" rotuloCancelar="Cancelar"
+          aoConfirmar={() => void ler()} aoCancelar={() => setPerguntandoLer(false)}>
+          <ListaComIcones itens={comIcones(AVISOS_DA_LEITURA_POR_IA, [FileText, ShieldCheck, CircleAlert])} colunas={1} compacta />
+        </PainelConfirmacao>
       </View>
 
       <View style={estilos.secao}>
@@ -274,6 +343,7 @@ function EdicaoDoExame({ fonte, exame, inicial, deLeitura, exames, series, arqui
 const estilos = StyleSheet.create({
   duas: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },
   metade: { flexGrow: 1, flexBasis: 260, minWidth: 0, gap: espaco(0.5) },
+  coletas: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   atalhos: { flexDirection: 'row', alignSelf: 'stretch' },
   secao: { gap: espaco(1.5), marginTop: espaco(1.5) },
   titulo: { gap: espaco(0.25) },

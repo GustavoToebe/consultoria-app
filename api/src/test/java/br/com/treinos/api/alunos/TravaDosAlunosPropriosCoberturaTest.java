@@ -35,6 +35,8 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      */
     private static final List<String> SEM_ALUNO_EXATAS = List.of("/agenda/agendas/{id}", "/agenda/agendas/{id}/contagem",
             "/agenda/eventos/{id}",
+            // Leitura única dos editores: sem aluno e só de quem pediu (outra pessoa = 404); a do exame vive sob /alunos/{alunoId}.
+            "/leituras/{id}",
             "/catalogo/alimentos/{id}/medidas",
             "/comunidade/aulas/{id}", "/comunidade/aulas/{id}/comentarios", "/comunidade/aulas/comentarios/{id}",
             "/comunidade/capas/{id}", "/comunidade/mural/{id}", "/comunidade/mural/{id}/comentarios",
