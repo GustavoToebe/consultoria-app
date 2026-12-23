@@ -93,6 +93,8 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
         JsonNode novidades = api.get("/aluno/gamificacao/novidades", loginAna, 200);
         assertThat(novidades.get("emblemas").valueStream().map(e -> e.get("tipo").asString()))
                 .contains("PRIMEIRO_TREINO", "SEMANAS_1");
+        // Ganhos no mesmo cálculo: mesmo instante, para a ordem na tela não depender do relógio.
+        assertThat(contar("select count(distinct conquistada_em) from conquista_aluno where aluno_id = ?", ana)).isEqualTo(1);
         String avisos = "select count(*) from notificacao n join aluno a on a.usuario_id = n.usuario_id "
                 + "where a.id = ? and n.tipo = 'EMBLEMAS'";
         int aposOPrimeiro = contar(avisos, ana);

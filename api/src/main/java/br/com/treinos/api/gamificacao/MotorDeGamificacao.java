@@ -79,14 +79,16 @@ public class MotorDeGamificacao {
         LocalDate desde = cargaInicial ? hoje : hoje.minusDays(DIAS_AINDA_NOVOS);
         List<Emblema> novos = new ArrayList<>();
         boolean silenciados = false;
+        // O que se ganha no mesmo cálculo tem o mesmo instante: a ordem entre eles não sai do relógio.
+        Instant agora = Instant.now();
         for (Emblema e : Emblema.values()) {
             LocalDate dia = tidos.containsKey(e) ? null : resultado.ganhoEm(e);
             if (dia == null) {
                 continue;
             }
             boolean comemora = ativa && !dia.isBefore(desde) && (!cargaInicial || modo == Modo.EVENTO);
-            Instant quando = dia.isBefore(hoje) ? dia.atTime(LocalTime.NOON).atZone(Fuso.BRASILIA).toInstant() : Instant.now();
-            conquistas.save(new ConquistaAluno(alunoId, e, quando, comemora ? null : Instant.now()));
+            Instant quando = dia.isBefore(hoje) ? dia.atTime(LocalTime.NOON).atZone(Fuso.BRASILIA).toInstant() : agora;
+            conquistas.save(new ConquistaAluno(alunoId, e, quando, comemora ? null : agora));
             tidos.put(e, dia);
             if (comemora) {
                 novos.add(e);
