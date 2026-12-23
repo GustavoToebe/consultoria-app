@@ -3,11 +3,11 @@ import { Copy, CreditCard, ExternalLink, QrCode } from 'lucide-react-native';
 import { type ReactNode, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { CobrancaDoAluno } from '../../api/financeiroTipos';
+import type { CobrancaDoAluno, FinanceiroDoAluno } from '../../api/financeiroTipos';
 import { codigoPixDoAluno, linkDePagamentoDoAluno } from '../../api/rotas';
 import { textoDoAvisoDePausa } from '../../dominio/acessoPausado';
 import {
-  camposDoMeuPlano, informacaoDaCobranca, referenciaDaCobranca, rotuloDaAcaoDePagamento, rotuloDaForma, rotuloDoTipoDaCobranca, seloDaCobranca,
+  camposDoMeuPlano, informacaoDaCobranca, referenciaDaCobranca, rotuloDaAcaoDePagamento, rotuloDaForma, rotuloDoTipoDaCobranca, seloDaCobrancaDoAluno,
   seloDoTipoNoMeuPlano, textoDasAbertasDoAluno, type AcaoDePagamento, type ComoPagar,
 } from '../../dominio/financeiro';
 import { repeteAPeriodicidade } from '../../dominio/fichaDados';
@@ -24,6 +24,7 @@ import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { useEmPrevia } from '../../ui/emPrevia';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
@@ -31,6 +32,8 @@ import { BlocoDaConta } from '../conta/SecaoDaConta';
 import { FolhaCheckoutTransparente } from './FolhaCheckoutTransparente';
 import { InterruptorDeLembretes } from './InterruptorDeLembretes';
 import { useFinanceiroDoAluno, useRecarregarFinanceiroAoFocar } from './FinanceiroDoAlunoProvider';
+import type { PagamentoDoAluno } from './pagamentoDoAluno';
+import { TABULAR } from './PecasDoAcessoPausado';
 
 const HISTORICO_VISIVEL = 6;
 
@@ -60,19 +63,8 @@ function textoDaVigencia(situacao: string, restantes: number | null | undefined)
  * da seção "Meu plano" da Conta (o título é da seção; o bloco fica visível, sem abrir).
  */
 export function CartaoMeuPlano() {
-  const {
-    habilitado,
-    online,
-    dados,
-    erro,
-    carregando,
-    modoDePagamento: modo,
-    modoDaCobranca,
-    acoesDaCobranca,
-    cpfPagadorCadastrado,
-    recarregar,
-  } = useFinanceiroDoAluno();
-  const [todas, setTodas] = useState(false);
+  const financeiro = useFinanceiroDoAluno();
+  const { habilitado, online, dados, erro, carregando, cpfPagadorCadastrado, recarregar } = financeiro;
   const [cobrancaCheckout, setCobrancaCheckout] = useState<CobrancaDoAluno | null>(null);
   useRecarregarFinanceiroAoFocar();
   if (!habilitado) return null;
@@ -83,83 +75,11 @@ export function CartaoMeuPlano() {
       </BlocoDaConta>
     );
   }
-  const historico = dados?.historico ?? [];
-  const vigencia = dados?.plano ? textoDaVigencia(dados.plano.situacao, dados.plano.diasRestantesVigencia) : null;
-  const campos = dados?.plano ? camposDoMeuPlano(dados.plano) : null;
-  const semCobrancas = !!dados && dados.abertas.length === 0 && historico.length === 0;
-  const textoDoModo = textoDasAbertasDoAluno(modo, (dados?.abertas ?? []).map((c) => modoDaCobranca(c)));
-  const visiveis = todas ? historico : historico.slice(0, HISTORICO_VISIVEL);
-  // O nome da ação vem de todas as cobranças do cartão: a avulsa (sem o link do plano) não vira "Pagar" ao lado de uma
-  // mensalidade com "Pagar pela InfinitePay"; a mesma ação tem o mesmo nome no cartão inteiro.
-  const acoesDoCartao = [...new Set((dados?.abertas ?? []).flatMap((c) => acoesDaCobranca(c)))];
   return (
     <BlocoDaConta>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto /> : null}
-      {dados ? (
-        <>
-          {/* Aviso prévio da pausa automática: atenção (ainda não bloqueou), só informa, igual em qualquer plataforma. */}
-          {dados.avisoDePausa ? <Alerta tom="atencao" texto={textoDoAvisoDePausa(dados.avisoDePausa)} /> : null}
-          {dados.plano ? (
-            <View style={estilos.bloco}>
-              {/* A situação ("Ativo") fica no selo do topo da Conta; aqui, o nome do plano uma vez (04/12). */}
-              <View style={estilos.linha}>
-                <Texto variante="bloco" style={estilos.nome}>{dados.plano.planoNome ?? 'Plano'}</Texto>
-                {vigencia ? <Selo texto={vigencia} tipo="neutro" Icone={ICONE_DO_SELO.neutro} /> : null}
-              </View>
-              <CamposEmLinha minimo={110}>
-                <CampoLeitura rotulo={campos?.rotuloDoValor ?? 'Valor'} valor={centavosParaTela(dados.plano.valorCentavos)} numerico />
-                {campos?.periodicidade && !repeteAPeriodicidade(dados.plano.planoNome, campos.periodicidade) ? (
-                  <CampoLeitura rotulo="Periodicidade" valor={campos.periodicidade} />
-                ) : null}
-                {/* Sem vencimento e sem cobrança, uma linha só: "Ainda não há cobranças." (abaixo), sem o "—". */}
-                {semCobrancas && !dados.plano.proximoVencimento ? null : (
-                  <CampoLeitura rotulo="Próximo vencimento" valor={dados.plano.proximoVencimento ? dataParaTela(dados.plano.proximoVencimento) : null} numerico />
-                )}
-                {dados.plano.terminoVigencia ? (
-                  <CampoLeitura rotulo="Término da vigência" valor={dataParaTela(dados.plano.terminoVigencia)} numerico />
-                ) : null}
-              </CamposEmLinha>
-            </View>
-          ) : (
-            <Texto variante="suave">Você ainda não tem um plano comercial contratado com o seu treinador.</Texto>
-          )}
-          {dados.abertas.length > 0 ? (
-            <View style={estilos.bloco}>
-              <Texto variante="secao">Em aberto</Texto>
-              {/* As ações moram dentro da própria cobrança: soltas embaixo, pareciam de outra. */}
-              {dados.abertas.map((c) => {
-                const acoes = acoesDaCobranca(c);
-                return (
-                  <LinhaDaCobranca key={c.id} cobranca={c} modo={modoDaCobranca(c)} empilhar={acoes.length > 1 || acoes.includes('COPIAR_PIX')}>
-                    {acoes.length > 0 ? (
-                      <AcoesDaCobranca
-                        cobranca={c}
-                        acoes={acoes}
-                        doCartao={acoesDoCartao}
-                        linkProprio={dados.plano?.linkDePagamento ?? null}
-                        aoMudar={recarregar}
-                        aoAbrirCheckout={setCobrancaCheckout}
-                      />
-                    ) : null}
-                  </LinhaDaCobranca>
-                );
-              })}
-              {textoDoModo ? <Texto variante="suave">{textoDoModo}</Texto> : null}
-            </View>
-          ) : null}
-          {historico.length > 0 ? (
-            <View style={estilos.bloco}>
-              <Texto variante="secao">Histórico</Texto>
-              {visiveis.map((c) => <LinhaDaCobranca key={c.id} cobranca={c} modo={modoDaCobranca(c)} />)}
-              {historico.length > HISTORICO_VISIVEL && !todas ? (
-                <LinhaDeAcoes><Botao rotulo={`Ver todas (${historico.length})`} tipo="fantasma" aoTocar={() => setTodas(true)} /></LinhaDeAcoes>
-              ) : null}
-            </View>
-          ) : null}
-          {dados.plano && semCobrancas ? <Texto variante="suave">Ainda não há cobranças.</Texto> : null}
-        </>
-      ) : null}
+      {dados ? <ConteudoDoMeuPlano dados={dados} pagamento={financeiro} aoMudar={recarregar} aoAbrirCheckout={setCobrancaCheckout} /> : null}
       <InterruptorDeLembretes />
       <FolhaCheckoutTransparente
         cobranca={cobrancaCheckout}
@@ -168,6 +88,93 @@ export function CartaoMeuPlano() {
         aoConfirmarPagamento={recarregar}
       />
     </BlocoDaConta>
+  );
+}
+
+/**
+ * O que o "Meu plano" mostra: o plano, as cobranças em aberto com as ações e o histórico. Sem busca, para a prévia da aba
+ * Recebimento do treinador desenhar esta mesma peça com dados de exemplo (22/12).
+ */
+export function ConteudoDoMeuPlano({ dados, pagamento, aoMudar, aoAbrirCheckout }: {
+  dados: FinanceiroDoAluno;
+  pagamento: PagamentoDoAluno;
+  aoMudar: () => void;
+  aoAbrirCheckout: (c: CobrancaDoAluno) => void;
+}) {
+  const { modoDePagamento, modoDaCobranca, acoesDaCobranca } = pagamento;
+  const [todas, setTodas] = useState(false);
+  const { historico } = dados;
+  const vigencia = dados.plano ? textoDaVigencia(dados.plano.situacao, dados.plano.diasRestantesVigencia) : null;
+  const campos = dados.plano ? camposDoMeuPlano(dados.plano) : null;
+  const semCobrancas = dados.abertas.length === 0 && historico.length === 0;
+  const textoDoModo = textoDasAbertasDoAluno(modoDePagamento, dados.abertas.map((c) => modoDaCobranca(c)));
+  const visiveis = todas ? historico : historico.slice(0, HISTORICO_VISIVEL);
+  // O nome da ação vem de todas as cobranças do cartão: a avulsa (sem o link do plano) não vira "Pagar" ao lado de uma
+  // mensalidade com "Pagar pela InfinitePay"; a mesma ação tem o mesmo nome no cartão inteiro.
+  const acoesDoCartao = [...new Set(dados.abertas.flatMap((c) => acoesDaCobranca(c)))];
+  return (
+    <>
+      {/* Aviso prévio da pausa automática: atenção (ainda não bloqueou), só informa, igual em qualquer plataforma. */}
+      {dados.avisoDePausa ? <Alerta tom="atencao" texto={textoDoAvisoDePausa(dados.avisoDePausa)} /> : null}
+      {dados.plano ? (
+        <View style={estilos.bloco}>
+          {/* A situação ("Ativo") fica no selo do topo da Conta; aqui, o nome do plano uma vez (04/12). */}
+          <View style={estilos.linha}>
+            <Texto variante="bloco" style={estilos.nome}>{dados.plano.planoNome ?? 'Plano'}</Texto>
+            {vigencia ? <Selo texto={vigencia} tipo="neutro" Icone={ICONE_DO_SELO.neutro} /> : null}
+          </View>
+          <CamposEmLinha minimo={110}>
+            <CampoLeitura rotulo={campos?.rotuloDoValor ?? 'Valor'} valor={centavosParaTela(dados.plano.valorCentavos)} numerico="tabular" />
+            {campos?.periodicidade && !repeteAPeriodicidade(dados.plano.planoNome, campos.periodicidade) ? (
+              <CampoLeitura rotulo="Periodicidade" valor={campos.periodicidade} />
+            ) : null}
+            {/* Sem vencimento e sem cobrança, uma linha só: "Ainda não há cobranças." (abaixo), sem o "—". */}
+            {semCobrancas && !dados.plano.proximoVencimento ? null : (
+              <CampoLeitura rotulo="Próximo vencimento" valor={dados.plano.proximoVencimento ? dataParaTela(dados.plano.proximoVencimento) : null} numerico="tabular" />
+            )}
+            {dados.plano.terminoVigencia ? (
+              <CampoLeitura rotulo="Término da vigência" valor={dataParaTela(dados.plano.terminoVigencia)} numerico="tabular" />
+            ) : null}
+          </CamposEmLinha>
+        </View>
+      ) : (
+        <Texto variante="suave">Você ainda não tem um plano comercial contratado com o seu treinador.</Texto>
+      )}
+      {dados.abertas.length > 0 ? (
+        <View style={estilos.bloco}>
+          <Texto variante="secao">Em aberto</Texto>
+          {/* As ações moram dentro da própria cobrança: soltas embaixo, pareciam de outra. */}
+          {dados.abertas.map((c) => {
+            const acoes = acoesDaCobranca(c);
+            return (
+              <LinhaDaCobranca key={c.id} cobranca={c} modo={modoDaCobranca(c)} empilhar={acoes.length > 1 || acoes.includes('COPIAR_PIX')}>
+                {acoes.length > 0 ? (
+                  <AcoesDaCobranca
+                    cobranca={c}
+                    acoes={acoes}
+                    doCartao={acoesDoCartao}
+                    linkProprio={dados.plano?.linkDePagamento ?? null}
+                    aoMudar={aoMudar}
+                    aoAbrirCheckout={aoAbrirCheckout}
+                  />
+                ) : null}
+              </LinhaDaCobranca>
+            );
+          })}
+          {textoDoModo ? <Texto variante="suave">{textoDoModo}</Texto> : null}
+        </View>
+      ) : null}
+      {historico.length > 0 ? (
+        <View style={estilos.bloco}>
+          <Texto variante="secao">Histórico</Texto>
+          {visiveis.map((c) => <LinhaDaCobranca key={c.id} cobranca={c} modo={modoDaCobranca(c)} />)}
+          {historico.length > HISTORICO_VISIVEL && !todas ? (
+            <LinhaDeAcoes><Botao rotulo={`Ver todas (${historico.length})`} tipo="fantasma" aoTocar={() => setTodas(true)} /></LinhaDeAcoes>
+          ) : null}
+        </View>
+      ) : null}
+      {dados.plano && semCobrancas ? <Texto variante="suave">Ainda não há cobranças.</Texto> : null}
+    </>
   );
 }
 
@@ -270,12 +277,13 @@ export function BotaoPagar({ cobranca, acao, rotulo, cheio, linkProprio, aoMudar
   tipo?: 'primario' | 'secundario';
 }) {
   const { avisar } = useAviso();
+  const emPrevia = useEmPrevia();
   const [abrindo, setAbrindo] = useState(false);
   // O segundo clique chega antes de a tela redesenhar: sem a trava abriria duas abas e pediria dois links.
   const ocupado = useRef(false);
   const mes = referenciaDaCobranca(cobranca);
   const pagar = () => {
-    if (ocupado.current) return;
+    if (emPrevia || ocupado.current) return;
     ocupado.current = true;
     setAbrindo(true);
     const buscar = acao === 'PAGAR_LINK_PROPRIO'
@@ -312,11 +320,12 @@ function BotaoCopiarPix({ cobranca, rotulo, cheio, aoMudar, aoRecusarCopia }: {
   aoRecusarCopia: (codigo: string | null) => void;
 }) {
   const { avisar } = useAviso();
+  const emPrevia = useEmPrevia();
   const [copiando, setCopiando] = useState(false);
   const ocupado = useRef(false);
   const mes = referenciaDaCobranca(cobranca);
   const copiar = () => {
-    if (ocupado.current) return;
+    if (emPrevia || ocupado.current) return;
     ocupado.current = true;
     setCopiando(true);
     aoRecusarCopia(null);
@@ -360,7 +369,7 @@ export function LinhaDaCobranca({ cobranca, modo, empilhar, children }: {
   children?: ReactNode;
 }) {
   const { cores } = useTema();
-  const selo = seloDaCobranca(cobranca);
+  const selo = seloDaCobrancaDoAluno(cobranca);
   // Celular sem o "Pagar" (`informar`): só a linha de informação; sem ela (cancelada...), o texto de sempre. A cobrada pela
   // Kiwify em aberto diz só quem cobra e a data, em qualquer plataforma (D18): nada de forma, link nem frase de pagamento.
   const detalhe = modo === 'automatica' && cobranca.situacao === 'ABERTA'
@@ -380,7 +389,7 @@ export function LinhaDaCobranca({ cobranca, modo, empilhar, children }: {
             <Selo texto={selo.rotulo} tipo={selo.tom} Icone={ICONE_DO_SELO[selo.tom]} />
           </View>
         </View>
-        <Texto numerico>{valor}</Texto>
+        <Texto style={TABULAR}>{valor}</Texto>
         <Texto variante="suave">{detalhe}</Texto>
       </View>
       {children}

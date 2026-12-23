@@ -24,6 +24,8 @@ export interface AvisoDeNotaNoTreino {
   vistoEm: string | null;
   /** Começo da nota, cortado no servidor; nulo sem `ALUNO_SENSIVEL_LER`. */
   trecho: string | null;
+  /** A nota inteira menciona dor ou lesão (o servidor lê o texto todo, também depois do trecho); nulo sem `ALUNO_SENSIVEL_LER`. */
+  dor: boolean | null;
   /** Quem marcou como vista (a equipe toda vê o mesmo estado); nulo se ainda não foi vista ou se quem viu já saiu da equipe. */
   vistoPorNome: string | null;
 }
@@ -38,9 +40,12 @@ export const marcarNotaVista = (id: string) => requisicao<void>(`/notas-de-exerc
 /** Desfaz o "visto" (o "Desfazer" do aviso rápido). */
 export const desfazerNotaVista = (id: string) => requisicao<void>(`/notas-de-exercicio/avisos/${id}/visto`, { metodo: 'DELETE' });
 
-/** "Marcar todas como vistas": as notas da lista na tela (até 100 ids); devolve quantas passaram a vistas agora. */
+/**
+ * "Marcar todas como vistas": as notas da lista na tela (até 100 ids); devolve quantas passaram a vistas agora. O servidor nunca marca nota
+ * de dor por aqui: a que vier na lista fica por ver e volta em `mantidasPorDor`.
+ */
 export const marcarNotasVistas = (ids: readonly string[]) =>
-  requisicao<{ marcadas: number }>('/notas-de-exercicio/avisos/vistas', { metodo: 'POST', corpo: { ids } });
+  requisicao<{ marcadas: number; mantidasPorDor: string[] }>('/notas-de-exercicio/avisos/vistas', { metodo: 'POST', corpo: { ids } });
 
 /** `meus=true`: só os alunos de quem está logado (o critério de "Meus alunos"). */
 export const avisosDeNotaNoTreino = (meus: boolean) =>

@@ -3,29 +3,30 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { contagemDeNotificacoes } from '../api/rotas';
-import { totalDoSino } from '../dominio/notificacoes';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useCarregar } from '../ui/useCarregar';
 
 /**
- * O sino (central de notificações, N4/N5): o número (avisos e comunicados não lidos da API mais as novidades não vistas do
- * treinador) e o painel. Um dono só, no layout de cada área: o botão do menu, o do Início e a página do histórico leem daqui.
+ * O sino (central de notificações): o número (avisos e comunicados não lidos, a aba "Para você"), o ponto das novidades não
+ * vistas do treinador e o painel. Um dono só, no layout de cada área: o botão do menu, o do Início e a página do histórico leem daqui.
  */
 export interface Sino {
   /** O número do sino; 0 com a contagem desconhecida (falha ou sem internet): ausente nunca vira número. */
   total: number;
+  /** Há novidade do app não vista: sem número, o sino mostra só um ponto. */
+  temNovidade: boolean;
   /** Sem internet o painel diz isso e não marca nada (marcar é só online). */
   online: boolean;
   aberto: boolean;
   abrir: () => void;
   fechar: () => void;
-  /** Tira do número na hora, antes da resposta (marcar uma ou todas). */
+  /** Muda o número na hora, antes da resposta: tira ao marcar (uma ou todas); negativo devolve ("Marcar como não lida"). */
   descontar: (quantas: number | 'todas') => void;
   /** Pergunta o número de novo, sem o piso (depois de marcar). */
   recontar: () => void;
 }
 
-const FORA: Sino = { total: 0, online: false, aberto: false, abrir: () => undefined, fechar: () => undefined, descontar: () => undefined, recontar: () => undefined };
+const FORA: Sino = { total: 0, temNovidade: false, online: false, aberto: false, abrir: () => undefined, fechar: () => undefined, descontar: () => undefined, recontar: () => undefined };
 /** Fora do provedor (o público, a trava do contrato): sem número e sem painel. */
 export const ContextoDoSino = createContext<Sino>(FORA);
 export const useSino = () => useContext(ContextoDoSino);
@@ -34,10 +35,10 @@ export const useSino = () => useContext(ContextoDoSino);
 const PISO = 60_000;
 
 /**
- * O estado do sino (chame no layout e passe ao `ProvedorDoSino`). `novidadesNaoVistas` só do treinador (o aluno passa 0).
+ * O estado do sino (chame no layout e passe ao `ProvedorDoSino`). `temNovidade` só do treinador (o aluno passa falso).
  * A falha da contagem fica calada: o sino segue sem número, sem alerta, e tenta de novo na próxima troca de tela.
  */
-export function useSinoDoPainel(novidadesNaoVistas: number, online: boolean): Sino {
+export function useSinoDoPainel(temNovidade: boolean, online: boolean): Sino {
   const { usuario } = useSessao();
   const dono = usuario?.papel === 'TREINADOR' || usuario?.papel === 'ALUNO' ? usuario.id : null;
   const caminho = usePathname();
@@ -72,7 +73,8 @@ export function useSinoDoPainel(novidadesNaoVistas: number, online: boolean): Si
   const descontadas = dados && desconto.chave === dados.chave ? (desconto.quantas === 'todas' ? dados.naoLidas : desconto.quantas) : 0;
   const daApi = dados ? Math.max(0, dados.naoLidas - descontadas) : 0;
   return {
-    total: dono ? totalDoSino(daApi, novidadesNaoVistas) : 0,
+    total: dono ? daApi : 0,
+    temNovidade: !!dono && temNovidade,
     online,
     aberto: aberto && !!dono,
     abrir: () => setAberto(true),

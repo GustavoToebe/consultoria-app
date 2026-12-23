@@ -186,6 +186,8 @@ for (const { largura, menuRecolhido, lado, registros, corpo, atualizacoes } of M
     await expect(titulo(page, 'Registros e cargas')).toHaveCount(0);
     const cartoes = ['Peso', 'Avaliação física', 'Fotos'].map((n) => titulo(page, n));
     await expect.poll(() => colunasDe(cartoes)).toBe(corpo);
+    // Os pesos antes das medidas: com o cartão ainda carregando, um é medido antes e o outro depois de a linha esticar.
+    await expect(page.getByLabel('Registros de peso').getByText('70,8 kg', { exact: true })).toBeVisible();
     expect((await caixa(cartoes[0])).x - h1.x).toBeLessThan(40);
     if (corpo > 1) await conferirCorpoEmDuas(page);
     else {
@@ -193,7 +195,6 @@ for (const { largura, menuRecolhido, lado, registros, corpo, atualizacoes } of M
       expect(a.y).toBeGreaterThan(p.y);
       expect(f.y).toBeGreaterThan(a.y);
     }
-    await expect(page.getByLabel('Registros de peso').getByText('70,8 kg', { exact: true })).toBeVisible();
     expect(await semRolagemDeLado(page)).toBe(true);
 
     // Atualizações: na largura do contêiner, começando na borda do título; as linhas em 1, 2 ou 3 colunas.

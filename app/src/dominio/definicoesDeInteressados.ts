@@ -26,6 +26,12 @@ export const COMO_CONTAMOS_INTERESSADOS = [
   { termo: 'Aguardando pagamento', explicacao: 'Inscrições em atendimento cujo pagamento está marcado como aguardando confirmação.' },
   { termo: 'Pagaram', explicacao: 'Inscrições do período com pagamento confirmado manualmente pela equipe.' },
   { termo: 'Cortesias', explicacao: 'Inscrições aceitas sem cobrança (cortesia) no período, sem pagamento confirmado.' },
+  { termo: '1º contato', explicacao: 'Da entrada ao primeiro contato registrado no app, nas entradas do período: mensagem preparada (copiada ou aberta no WhatsApp) ou a saída de "Nova" para "Em contato" ou "Em negociação". Conta só o primeiro ciclo.' },
+  { termo: 'Em negociação (propostas)', explicacao: 'Soma do valor proposto das inscrições abertas hoje (Nova, Em contato e Em negociação), de qualquer entrada: não muda com o período.' },
+  { termo: 'Aceitas com proposta', explicacao: 'Soma do valor proposto das inscrições aceitas no período. É o valor da proposta, não o que foi cobrado ou recebido.' },
+  { termo: 'Funil das entradas', explicacao: 'Onde estão hoje as entradas do período, pela situação atual. A porcentagem é sobre o total de entradas.' },
+  { termo: 'Por responsável', explicacao: 'As entradas do período pelo responsável atual. Os aceites são os dessas entradas, e a conversão é aceites sobre entradas.' },
+  { termo: 'Link público e cadastro manual', explicacao: 'As entradas do período por como chegaram: pelo link de inscrição ou cadastradas pela equipe. Os aceites são os dessas entradas.' },
 ] as const satisfies readonly Definicao[];
 
 export type TermoDeInteressados = (typeof COMO_CONTAMOS_INTERESSADOS)[number]['termo'];

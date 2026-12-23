@@ -2,9 +2,11 @@ import type { AgendaPessoal, Compromisso, CorDaAgenda, DiaDoResumo, OcorrenciaDe
 import type { AtualizacaoDaLista } from '../api/tipos';
 import { COR_DA_AGENDA_PADRAO } from './agendaEvento';
 import { dataEmBrasilia, horaEmBrasilia, instanteDeBrasilia, situacaoDoCompromisso, nomesCompletos, nomesDosParticipantes } from './agendaPresencial';
-import { diaDaSemanaIso, somarDias } from './formatos';
+import { diaDaSemanaIso, domingoDaSemana, segundaDaSemana, somarDias } from './formatos';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
 import { AGENDAS_OCULTAS_MAXIMO } from './preferencias';
+
+export { domingoDaSemana, segundaDaSemana };
 
 /**
  * Regra pura do calendário da Agenda (visões Dia, Semana, Mês e Ano, mini calendário, grade de horários e mescla das três
@@ -37,9 +39,6 @@ export function ehDataDoCalendario(valor: unknown): valor is string {
   return a >= ANO_MINIMO && a <= ANO_MAXIMO && m >= 1 && m <= 12 && d >= 1 && d <= diasNoMes(a, m);
 }
 
-/** Segunda-feira da semana da data (a semana vai de segunda a domingo). */
-export const segundaDaSemana = (iso: string): string => somarDias(iso, -(diaDaSemanaIso(iso) - 1));
-export const domingoDaSemana = (iso: string): string => somarDias(iso, 6 - (diaDaSemanaIso(iso) - 1));
 export const primeiroDiaDoMes = (iso: string): string => `${iso.slice(0, 7)}-01`;
 
 /** Soma meses e leva o dia junto, limitado ao último do mês de chegada (31/03 → 28/02). */

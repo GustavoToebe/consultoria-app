@@ -192,6 +192,7 @@ export { default as LockOpen } from 'lucide-react-native/icons/lock-open';
 export { default as LogIn } from 'lucide-react-native/icons/log-in';
 export { default as LogOut } from 'lucide-react-native/icons/log-out';
 export { default as Mail } from 'lucide-react-native/icons/mail';
+export { default as MailOpen } from 'lucide-react-native/icons/mail-open';
 export { default as MapPin } from 'lucide-react-native/icons/map-pin';
 export { default as Maximize2 } from 'lucide-react-native/icons/maximize-2';
 export { default as Medal } from 'lucide-react-native/icons/medal';
@@ -202,6 +203,7 @@ export { default as MessageSquare } from 'lucide-react-native/icons/message-squa
 export { default as MessageSquareOff } from 'lucide-react-native/icons/message-square-off';
 export { default as MessageSquarePlus } from 'lucide-react-native/icons/message-square-plus';
 export { default as MessageSquareText } from 'lucide-react-native/icons/message-square-text';
+export { default as MessagesSquare } from 'lucide-react-native/icons/messages-square';
 export { default as Milk } from 'lucide-react-native/icons/milk';
 export { default as Minimize2 } from 'lucide-react-native/icons/minimize-2';
 export { default as Minus } from 'lucide-react-native/icons/minus';

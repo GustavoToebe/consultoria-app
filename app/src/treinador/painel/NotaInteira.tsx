@@ -51,8 +51,11 @@ function RodapeDaNotaInteira({ pedida, carregando, erro, razao, aoPedir, tentarD
   return razao ? <Texto variante="pequeno" style={estilos.razao}>{razao}</Texto> : null;
 }
 
+/** Põe o ícone ou o rótulo do `Botao` pequeno (recuo de 10 e borda de 1) na mesma linha vertical do texto da nota (recuo de 4). */
+export const RECUO_DO_BOTAO = espaco(0.5) - espaco(1.25) - 1;
+
 const estilos = StyleSheet.create({
-  botao: { alignSelf: 'flex-start' },
+  botao: { alignSelf: 'flex-start', marginLeft: RECUO_DO_BOTAO },
   carregando: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(0.5), minHeight: 32 },
   razao: { paddingHorizontal: espaco(0.5) },
 });

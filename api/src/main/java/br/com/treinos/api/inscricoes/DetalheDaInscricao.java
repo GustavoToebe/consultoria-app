@@ -141,7 +141,8 @@ class DetalheDaInscricao {
     List<InscricaoResumo> resumos(List<Inscricao> lista) {
         Map<UUID, Duplicidade> duplicidades = duplicidades(lista);
         Map<UUID, String> nomes = responsaveis.nomes(lista.stream().map(Inscricao::getResponsavelId).toList());
-        Map<UUID, ProximoRetorno> proximos = proximosRetornos(lista);
+        Set<UUID> comRetornoEmDia = new java.util.HashSet<>();
+        Map<UUID, ProximoRetorno> proximos = proximosRetornos(lista, comRetornoEmDia);
         Map<UUID, String> planos = planosComerciais.nomes(lista.stream().map(Inscricao::getPlanoComercialId).toList());
         return lista.stream().map(i -> new InscricaoResumo(i.getId(), i.getNome(), textoLivre(i, i.getObjetivo()),
                 i.getWhatsapp(), i.getEmail(), i.getSituacao(), i.getPagamento(), i.getResponsavelId(),
@@ -150,7 +151,7 @@ class DetalheDaInscricao {
                 duplicidades.getOrDefault(i.getId(), Duplicidade.NENHUMA),
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), i.isAceitaSemCobranca(),
                 i.getPlanoComercialId(), planos.get(i.getPlanoComercialId()), i.getPlanoOutroTexto(),
-                i.getOrigemCadastro())).toList();
+                i.getOrigemCadastro(), comRetornoEmDia.contains(i.getId()))).toList();
     }
 
     static Retorno retorno(InscricaoRetorno r, Map<UUID, String> nomes) {
@@ -158,13 +159,14 @@ class DetalheDaInscricao {
                 r.getConcluidoEm(), nomes.get(r.getConcluidoPor()), r.getCriadoEm(), r.getVersao());
     }
 
-    /** Próximo retorno pendente das inscrições em atendimento da página. */
-    private Map<UUID, ProximoRetorno> proximosRetornos(List<Inscricao> lista) {
+    /** Próximo retorno pendente das inscrições em atendimento da página; anota em {@code emDia} as com um de hoje em diante. */
+    private Map<UUID, ProximoRetorno> proximosRetornos(List<Inscricao> lista, Set<UUID> emDia) {
         List<UUID> abertas = lista.stream().filter(i -> i.getSituacao().aberta()).map(Inscricao::getId).toList();
         if (abertas.isEmpty()) return Map.of();
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Map<UUID, ProximoRetorno> resultado = new LinkedHashMap<>();
         for (InscricaoRetorno r : retornos.pendentesDe(abertas)) {
+            if (!r.getData().isBefore(hoje)) emDia.add(r.getInscricaoId());
             resultado.putIfAbsent(r.getInscricaoId(), new ProximoRetorno(r.getId(), r.getData(), r.getDescricao(),
                     r.getData().isBefore(hoje)));
         }

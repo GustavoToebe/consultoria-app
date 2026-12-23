@@ -6,6 +6,7 @@ import { fixarHoje, MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { modalDaCobranca } from './modal-da-cobranca';
+import { esperarAssentar } from './layoutEstavel';
 
 /**
  * Preferência "Detalhes abrem" (Ajustes › Aparência): Na lateral (padrão, como antes) ou No centro, só no PC. No centro a
@@ -176,6 +177,8 @@ for (const modo of [null, 'CENTRO'] as const) {
     await page.goto('/treinador/financeiro?aba=cobrancas');
     const tabela = page.getByRole('table', { name: 'Cobranças' });
     await expect(tabela).toBeVisible();
+    // A largura da tabela ainda assenta quando os cartões chegam: mede só com ela parada.
+    await esperarAssentar(page, 'css:[role="table"]');
     const antes = Math.round((await tabela.boundingBox())!.width);
     await page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' }).click();
     // D18: o painel fixo de 480 px saiu; nas duas escolhas é o modal, por cima da tabela, que não encolhe.

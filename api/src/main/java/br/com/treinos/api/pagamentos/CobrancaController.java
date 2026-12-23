@@ -10,6 +10,7 @@ import br.com.treinos.api.pagamentos.PagamentosDtos.CancelarEmLoteRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.CobrancaAvulsaRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.CobrancasAvulsasGeradas;
 import br.com.treinos.api.pagamentos.PagamentosDtos.CobrancaResponse;
+import br.com.treinos.api.pagamentos.PagamentosDtos.MesComCobrancas;
 import br.com.treinos.api.pagamentos.PagamentosDtos.MotivoRequest;
 import br.com.treinos.api.pagamentos.PagamentosDtos.PaginaCobrancas;
 import br.com.treinos.api.pagamentos.PagamentosDtos.ResultadoDoLote;
@@ -95,6 +96,27 @@ public class CobrancaController {
                                   @AuthenticationPrincipal UsuarioAutenticado eu) {
         return cobrancas.listar(new CobrancaService.FiltroDeCobrancas(situacao, de, ate, busca, alunoId, planoId, forma,
                 emissaoDe, emissaoAte, pagoDe, pagoAte), br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()), pagina);
+    }
+
+    /**
+     * Os meses de vencimento com cobrança e a quantidade de cada um, para o seletor de mês: os filtros de {@link #listar} menos
+     * {@code de}/{@code ate} e a página, com o mesmo recorte de {@code meus}.
+     */
+    @PreAuthorize(LER)
+    @GetMapping("/financeiro/cobrancas/meses")
+    public List<MesComCobrancas> meses(@RequestParam(required = false) List<String> situacao,
+                                       @RequestParam(required = false) String busca,
+                                       @RequestParam(required = false) String alunoId,
+                                       @RequestParam(required = false) String planoId,
+                                       @RequestParam(required = false) String forma,
+                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate emissaoDe,
+                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate emissaoAte,
+                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate pagoDe,
+                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate pagoAte,
+                                       @RequestParam(defaultValue = "false") boolean meus,
+                                       @AuthenticationPrincipal UsuarioAutenticado eu) {
+        return cobrancas.meses(new CobrancaService.FiltroDeCobrancas(situacao, null, null, busca, alunoId, planoId, forma,
+                emissaoDe, emissaoAte, pagoDe, pagoAte), br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, eu.usuarioId()));
     }
 
     @PreAuthorize(LER)

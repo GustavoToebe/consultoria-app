@@ -11,7 +11,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 
 /** Algarismos tabulares na fonte do app (não mono, pedido de 21/12): os valores alinham e não dançam ao recarregar. */
-const TABULAR: TextStyle = { fontFamily: fontes.semi, fontVariant: ['tabular-nums'] };
+export const TABULAR: TextStyle = { fontFamily: fontes.semi, fontVariant: ['tabular-nums'] };
 
 /**
  * Topo do cartão "Para liberar o acesso": o total das vencidas que seguram a pausa, grande, e a quantidade. Lido como um só

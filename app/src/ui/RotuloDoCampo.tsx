@@ -8,6 +8,7 @@ import { DicaDeTexto } from './DicaDeTexto';
 import type { ItemComIcone } from './ListaComIcones';
 import { Selo } from './Selo';
 import { Texto } from './Texto';
+import { useRotuloSemCorte } from './useRotuloSemCorte';
 
 /** O selo de privacidade de um rótulo: o texto curto e a explicação dele (na dica; com `itens`, a lista com ícones). */
 export interface PrivacidadeDoRotulo { texto: string; dica: string; itens?: readonly ItemComIcone[] }
@@ -15,10 +16,11 @@ export interface PrivacidadeDoRotulo { texto: string; dica: string; itens?: read
 const largura = (e: LayoutChangeEvent) => Math.ceil(e.nativeEvent.layout.width);
 
 /**
- * Rótulo de campo numa linha só (21/12): `[Rótulo (opcional)] [ⓘ]` à esquerda e o `selo` à direita, no mesmo centro. A altura
- * é sempre a do texto, a do rótulo do `Campo` e da `Escolha`: o ⓘ e o selo passam dela sem empurrar nada, então campos lado a
- * lado começam juntos com ou sem eles. Faltou espaço, o selo vira só o cadeado (a dica continua); faltou mais, o texto corta
- * com "…" e o ⓘ nunca desce. O campo vai com `rotuloOculto` e o leitor de tela lê o rótulo dele; este é só o desenho.
+ * Rótulo de campo (21/12): `[Rótulo (opcional)] [ⓘ]` à esquerda e o `selo` à direita, no mesmo centro. A altura é sempre a do
+ * texto, a do rótulo do `Campo` e da `Escolha`: o ⓘ e o selo passam dela sem empurrar nada, então campos lado a lado começam
+ * juntos com ou sem eles. Faltou espaço, nesta ordem (22/12): o selo vira só o cadeado (a dica continua), o "(opcional)" sai e o
+ * texto quebra em duas linhas; nunca corta com "…" (`useRotuloSemCorte`) e o ⓘ nunca desce. O campo vai com `rotuloOculto` e o
+ * leitor de tela lê o rótulo dele; este é só o desenho.
  */
 export function RotuloDoCampo({ rotulo, dica, itensDaDica, selo }: {
   rotulo: string;
@@ -28,15 +30,16 @@ export function RotuloDoCampo({ rotulo, dica, itensDaDica, selo }: {
   selo?: PrivacidadeDoRotulo;
 }) {
   const { cores } = useTema();
+  const semCorte = useRotuloSemCorte(rotulo);
   const [linha, setLinha] = useState(0);
   // As larguras naturais, medidas só com o selo inteiro: com ele encolhido, valem as últimas (para saber quando volta a caber).
   const [texto, setTexto] = useState(0);
   const [pilula, setPilula] = useState(0);
   const compacto = !!selo && linha > 0 && texto + pilula + espaco(1) > linha;
   return (
-    <View testID="rotulo-do-campo" style={estilos.linha} onLayout={(e) => setLinha(largura(e))}>
+    <View testID="rotulo-do-campo" style={estilos.linha} onLayout={(e) => { setLinha(largura(e)); semCorte.aoMedir(e); }}>
       <View style={[estilos.esquerda, selo && !compacto ? null : estilos.encolhe]} onLayout={(e) => { if (!compacto) setTexto(largura(e)); }}>
-        <Texto variante="rotulo" cor={cores.texto} aria-hidden numberOfLines={1} style={estilos.encolhe}>{rotulo}</Texto>
+        <Texto variante="rotulo" cor={cores.texto} aria-hidden style={estilos.encolhe}>{semCorte.texto}</Texto>
         {dica ? (
           <View style={[estilos.semAltura, estilos.dica]}>
             <DicaDeTexto rotulo={`Sobre ${rotulo.replace(/ \(opcional\)$/, '')}`} texto={dica} itens={itensDaDica} />

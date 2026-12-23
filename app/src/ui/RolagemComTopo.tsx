@@ -133,9 +133,10 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
   const rolarAte = useCallback((chaves: readonly string[]) => {
     setTimeout(() => {
       const alvo = chaves.map((c) => alvos.current.get(c)).find((v) => v !== undefined);
-      alvo?.measureInWindow((_x, y) => area.current?.measureInWindow((_sx, sy) => {
-        rolagem.current?.scrollTo({ y: Math.max(0, deslocamento.current + y - sy - espaco(2)), animated: !reduzido });
-      }));
+      // Medida dentro do conteúdo, que não depende de onde a tela está rolada: o deslocamento guardado no último evento fica velho
+      // quando o conteúdo novo é mais curto e o navegador encolhe a posição sozinho (a lista parava além do começo).
+      const conteudo = conteudoDaRolagem(rolagem.current);
+      if (alvo && conteudo) alvo.measureLayout(conteudo, (_x, topo) => rolagem.current?.scrollTo({ y: Math.max(0, topo - espaco(2)), animated: !reduzido }), () => undefined);
     }, 80);
   }, [reduzido]);
   const rolarAoInicio = useCallback(() => rolagem.current?.scrollTo({ y: 0, animated: false }), []);

@@ -14,7 +14,7 @@ let mockPodeReagir = true;
 const mockMarcar = jest.fn<Promise<void>, [string]>();
 const mockDesfazer = jest.fn<Promise<void>, [string]>();
 const mockNotas = jest.fn<Promise<{ notas: { sessaoUid: string; exercicioUid: string; data: string; texto: string | null }[] }>, [string, string, string]>();
-const mockMarcarTodas = jest.fn<Promise<{ marcadas: number }>, [string[]]>();
+const mockMarcarTodas = jest.fn<Promise<{ marcadas: number; mantidasPorDor: string[] }>, [string[]]>();
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../tema/TemaProvider', () => ({
@@ -32,12 +32,34 @@ jest.mock('../../ui/Botao', () => ({
   },
 }));
 jest.mock('../../ui/Selo', () => ({ Selo: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, texto) }));
-jest.mock('../../ui/Grade', () => ({ Grade: ({ children }: { children?: ReactNode }) => require('react').createElement(require('react-native').View, null, children) }));
-jest.mock('../../ui/ChipsDeFiltro', () => ({ ChipsMultiplos: () => null }));
+jest.mock('../../ui/Alvenaria', () => ({
+  Alvenaria: ({ pecas }: { pecas: { chave: string; conteudo: ReactNode }[] }) => {
+    const { createElement: h, Fragment } = require('react');
+    return h(require('react-native').View, null, pecas.map((p) => h(Fragment, { key: p.chave }, p.conteudo)));
+  },
+}));
+jest.mock('../../ui/Escolha', () => ({
+  Escolha: ({ opcoes, aoMudar }: { opcoes: { valor: string; rotulo: string }[]; aoMudar: (v: string) => void }) => {
+    const { createElement: h } = require('react');
+    const { Pressable, Text } = require('react-native');
+    return opcoes.map((o) => h(Pressable, { key: o.valor, testID: `filtro-${o.valor}`, onPress: () => aoMudar(o.valor) }, h(Text, null, o.rotulo)));
+  },
+}));
+jest.mock('../../ui/Campo', () => ({
+  Campo: ({ aoMudar }: { aoMudar: (t: string) => void }) => require('react').createElement(require('react-native').TextInput, { testID: 'busca', onChangeText: aoMudar }),
+}));
+jest.mock('../../ui/DicaDoBotao', () => ({ DicaDoBotao: ({ children }: { children: (m: undefined) => ReactNode }) => children(undefined) }));
+jest.mock('../../ui/IconeBotao', () => ({
+  IconeBotao: ({ rotulo, aoTocar }: { rotulo: string; aoTocar: () => void }) =>
+    require('react').createElement(require('react-native').Pressable, { testID: `icone-${rotulo}`, onPress: aoTocar }),
+}));
+jest.mock('../FolhaDeAcoes', () => ({ FolhaDeAcoes: () => null }));
+// Largura do computador: o topo do modal numa linha, com o "Marcar todas" à vista.
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 1440, height: 900, scale: 1, fontScale: 1 }) }));
 jest.mock('../../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
 jest.mock('../../ui/PainelConfirmacao', () => ({
-  PainelConfirmacao: ({ visivel, aoConfirmar }: { visivel: boolean; aoConfirmar: () => void }) =>
-    visivel ? require('react').createElement(require('react-native').Pressable, { testID: 'confirmar-todas', onPress: aoConfirmar }) : null,
+  PainelConfirmacao: ({ visivel, mensagem, aoConfirmar }: { visivel: boolean; mensagem: string; aoConfirmar: () => void }) =>
+    visivel ? require('react').createElement(require('react-native').Pressable, { testID: 'confirmar-todas', accessibilityLabel: mensagem, onPress: aoConfirmar }) : null,
 }));
 jest.mock('../../api/avisosDeNota', () => ({
   marcarNotaVista: (id: string) => mockMarcar(id),
@@ -45,14 +67,15 @@ jest.mock('../../api/avisosDeNota', () => ({
   marcarNotasVistas: (ids: string[]) => mockMarcarTodas(ids),
 }));
 jest.mock('../../ui/Estados', () => ({
+  Vazio: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, texto),
   MensagemErro: ({ texto, tentarDeNovo }: { texto: string; tentarDeNovo?: () => void }) =>
     require('react').createElement(require('react-native').Pressable, { testID: 'erro', accessibilityLabel: texto, onPress: tentarDeNovo }),
 }));
 jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ pode: (p: string) => p !== 'REGISTRO_REAGIR' || mockPodeReagir }) }));
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
 jest.mock('../../ui/Folha', () => ({
-  Folha: ({ visivel, titulo, children }: { visivel: boolean; titulo: string; children?: ReactNode }) =>
-    visivel ? require('react').createElement(require('react-native').View, { testID: 'folha', accessibilityLabel: titulo }, children) : null,
+  Folha: ({ visivel, titulo, faixa, children }: { visivel: boolean; titulo: string; faixa?: ReactNode; children?: ReactNode }) =>
+    visivel ? require('react').createElement(require('react-native').View, { testID: 'folha', accessibilityLabel: titulo }, faixa, children) : null,
 }));
 jest.mock('../treinoConcluido/FolhaTreinoConcluido', () => ({
   FolhaTreinoConcluido: ({ alunoId, sessao, aoFechar }: { alunoId: string; sessao: { id: string } | null; aoFechar: () => void }) =>
@@ -70,7 +93,7 @@ const HOJE = '2026-11-30';
 function aviso(id: string, alunoNome: string, criadoEm: string, extra: Partial<AvisoDeNotaNoTreino> = {}): AvisoDeNotaNoTreino {
   return {
     id, alunoId: `al-${alunoNome}`, alunoNome, exercicioNome: 'Agachamento livre', exercicioUid: `ex-${id}`, sessaoUid: 'sessao-a',
-    data: criadoEm.slice(0, 10), criadoEm, vistoEm: null, trecho: 'Senti o joelho.', vistoPorNome: null, ...extra,
+    data: criadoEm.slice(0, 10), criadoEm, vistoEm: null, trecho: 'Senti o joelho.', dor: false, vistoPorNome: null, ...extra,
   };
 }
 const pronta = (avisos: AvisoDeNotaNoTreino[]): Fonte<AvisosDeNotaNoTreino> => ({ situacao: 'pronta', dados: { avisos } });
@@ -85,7 +108,7 @@ function montar(fonte: Fonte<AvisosDeNotaNoTreino>, extra: { tamanho?: TamanhoDo
 
 const textos = (r: ReactTestRenderer) => r.root.findAllByType(require('react-native').Text).map((t) => [t.props.children].flat().join(''));
 /** As linhas (o renderer acha o Pressable e o nó nativo com as mesmas props: uma por rótulo). */
-function linhas(r: ReactTestRenderer) {
+function linhas(r: { root: ReactTestInstance }) {
   const vistos = new Set<string>();
   return r.root.findAll((n) => n.props.accessibilityHint === 'Abre o treino com a nota' && typeof n.props.onPress === 'function')
     .filter((n) => !vistos.has(n.props.accessibilityLabel) && !!vistos.add(n.props.accessibilityLabel));
@@ -135,7 +158,29 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     expect(tentar).toHaveBeenCalled();
   });
 
-  test('Pequeno mostra 3; "Ver todas (N)" abre a folha com todas; no teto da API o N ganha "+"', () => {
+  test('até 2 notas por aluno; "+1 nota" abre o modal já no aluno, com todas; "Marcar as 3" leva também a escondida', async () => {
+    const tres = ['12', '11', '10'].map((h, i) => aviso(`a${i + 1}`, 'Ana', `2026-11-30T${h}:00:00Z`, { exercicioNome: ['Agachamento', 'Supino', 'Remada'][i] }));
+    const r = montar(pronta([...tres, aviso('b1', 'Bruno', '2026-11-29T12:00:00Z')]));
+    expect(linhas(r).map((l) => l.props.accessibilityLabel.split(',')[1].trim())).toEqual(['Agachamento', 'Supino', 'Agachamento livre']);
+    // Há nota atrás do "+1": o "Ver todas" aparece mesmo com todos os alunos à vista.
+    expect(textos(r)).toEqual(expect.arrayContaining(['3 notas', '+1 nota', 'Ver todas (4)']));
+    const mais = porId(r, 'botao-+1 nota')[0];
+    expect(mais.props.accessibilityLabel).toBe('+1 nota: ver todas de Ana');
+    await tocar(mais);
+    expect(linhas(noModal(r))).toHaveLength(3);
+    expect(textos(r)).toContain('3 de 4 notas · últimos 14 dias');
+    await tocar(porId(r, 'botao-Marcar as 3 como vistas')[0]);
+    expect(mockMarcar.mock.calls.map((c) => c[0])).toEqual(['a1', 'a2', 'a3']);
+  });
+
+  test('com 3 notas de dor, as 3 aparecem no cartão e só a outra vai para o "+1 nota"', () => {
+    const r = montar(pronta([aviso('a0', 'Ana', '2026-11-30T15:00:00Z', { exercicioNome: 'Prancha' }),
+      ...['Agachamento', 'Supino', 'Remada'].map((exercicioNome, i) => aviso(`d${i}`, 'Ana', `2026-11-30T1${i}:00:00Z`, { exercicioNome, dor: true }))]));
+    expect(linhas(r).map((l) => l.props.accessibilityLabel.split(',')[1].trim())).toEqual(['Remada', 'Supino', 'Agachamento']);
+    expect(textos(r)).toContain('+1 nota');
+  });
+
+  test('uma coluna mostra 3 alunos; "Ver todas (N)" abre a folha com todas; no teto da API o N ganha "+"', () => {
     const muitas = Array.from({ length: 4 }, (_, i) => aviso(`x${i}`, `Aluno${i}`, `2026-11-30T0${i}:00:00Z`));
     const r = montar(pronta(muitas), { tamanho: 1 });
     expect(linhas(r)).toHaveLength(3);
@@ -143,7 +188,7 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     expect(ver.props.accessibilityLabel).toBe('Ver todas as 4 notas para ver');
     Renderer.act(() => ver.props.onPress());
     expect(r.root.findByProps({ testID: 'folha' }).props.accessibilityLabel).toBe('Notas para ver');
-    expect(textos(r)).toContain('4 notas para ver · Últimos 14 dias');
+    expect(textos(r)).toContain('4 notas · últimos 14 dias');
     expect(linhas(r)).toHaveLength(4);
 
     const teto = Array.from({ length: 50 }, (_, i) => aviso(`t${i}`, `Al${i}`, `2026-11-${String(10 + (i % 20)).padStart(2, '0')}T10:00:${String(i).padStart(2, '0')}Z`, { vistoEm: i < 48 ? '2026-11-30T10:00:00Z' : null }));
@@ -195,12 +240,12 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     const r = montar(pronta([
       aviso('c1', 'Caio', '2026-11-30T15:00:00Z', { trecho: 'Treino tranquilo' }),
       aviso('a1', 'Ana', '2026-11-30T12:00:00Z', { exercicioNome: 'Supino', trecho: 'Subi a carga' }),
-      aviso('a2', 'Ana', '2026-11-30T11:00:00Z', { exercicioNome: 'Remada', trecho: 'Senti DOR no ombro' }),
+      aviso('a2', 'Ana', '2026-11-30T11:00:00Z', { exercicioNome: 'Remada', trecho: 'Senti DOR no ombro', dor: true }),
     ]));
     // Ana (com dor) antes de Caio, mesmo sendo mais antiga; as duas notas dela no mesmo cartão.
     expect(linhas(r).map((l) => l.props.accessibilityLabel)).toEqual([
-      'Ana, Supino, hoje: Subi a carga. Ver treino',
       'Ana, Remada, hoje: Senti DOR no ombro. Ver treino',
+      'Ana, Supino, hoje: Subi a carga. Ver treino',
       'Caio, Agachamento livre, hoje: Treino tranquilo. Ver treino',
     ]);
     expect(textos(r)).toEqual(expect.arrayContaining(['Dor', '2 notas']));
@@ -251,8 +296,11 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     const r = montar(pronta([
       aviso('a1', 'Ana', '2026-11-30T12:00:00Z'), aviso('a2', 'Ana', '2026-11-30T11:00:00Z', { exercicioNome: 'Supino' }), aviso('b1', 'Bruno', '2026-11-29T12:00:00Z'),
     ]), { aoAtualizar: atualizar });
-    const marcar = r.root.findAllByProps({ testID: 'botao-Marcar como vista' }).filter((n) => typeof n.props.onPress === 'function');
-    expect(marcar[0].props.accessibilityLabel).toBe('Marcar como vista: Ana, 2 notas');
+    const marcar = r.root.findAllByProps({ testID: 'botao-Marcar as 2 como vistas' }).filter((n) => typeof n.props.onPress === 'function');
+    expect(marcar[0].props.accessibilityLabel).toBe('Marcar as 2 como vistas: Ana');
+    // Com uma nota só, o rótulo de sempre e nenhum ✓ repetido.
+    expect(r.root.findAllByProps({ testID: 'botao-Marcar como vista' }).length).toBeGreaterThan(0);
+    expect(r.root.findAllByProps({ testID: 'icone-Marcar como vista: Bruno, Agachamento livre' })).toHaveLength(0);
     await Renderer.act(async () => {
       marcar[0].props.onPress();
       await Promise.resolve();
@@ -284,7 +332,7 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
   });
 
   test('"Marcar todas como vistas" pede confirmação e manda os ids da lista numa chamada só', async () => {
-    mockMarcarTodas.mockResolvedValue({ marcadas: 4 });
+    mockMarcarTodas.mockResolvedValue({ marcadas: 4, mantidasPorDor: [] });
     const r = montar(pronta([
       aviso('a1', 'Ana', '2026-11-30T12:00:00Z'), aviso('b1', 'Bruno', '2026-11-29T12:00:00Z'), aviso('c1', 'Caio', '2026-11-28T12:00:00Z'),
       aviso('d1', 'Davi', '2026-11-27T12:00:00Z'),
@@ -298,6 +346,62 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     });
     expect(mockMarcarTodas).toHaveBeenCalledWith(['a1', 'b1', 'c1', 'd1']);
     expect(mockAvisar).toHaveBeenCalledWith('4 notas marcadas como vistas.', 'neutro', expect.objectContaining({ rotulo: 'Desfazer' }));
+  });
+
+  const abrirModal = (r: ReactTestRenderer) => Renderer.act(() => r.root.findByProps({ testID: 'ver-todas' }).props.onPress());
+  /** Só o que está dentro do modal (o cartão do Início continua montado atrás). */
+  const noModal = (r: ReactTestRenderer) => ({ root: r.root.findAllByProps({ testID: 'folha' })[0] });
+  const porId = (r: ReactTestRenderer, testID: string) => r.root.findAllByProps({ testID }).filter((n) => typeof n.props.onPress === 'function');
+
+  test('o ✓ de uma nota marca só ela', async () => {
+    const r = montar(pronta([aviso('a1', 'Ana', '2026-11-30T12:00:00Z'), aviso('a2', 'Ana', '2026-11-30T11:00:00Z', { exercicioNome: 'Supino' })]));
+    await tocar(porId(r, 'icone-Marcar como vista: Ana, Supino')[0]);
+    expect(mockMarcar.mock.calls.map((c) => c[0])).toEqual(['a2']);
+    expect(linhas(r)).toHaveLength(1);
+  });
+
+  test('"Marcar todas" deixa as de dor na lista, com filtro e busca vale só para o que está na tela', async () => {
+    mockMarcarTodas.mockImplementation((ids) => Promise.resolve({ marcadas: ids.length, mantidasPorDor: [] }));
+    const r = montar(pronta([
+      aviso('a1', 'Ana', '2026-11-30T12:00:00Z'), aviso('a2', 'Ana', '2026-11-30T11:00:00Z', { exercicioNome: 'Supino', dor: true }),
+      aviso('b1', 'Bruno', '2026-11-29T12:00:00Z'), aviso('c1', 'Caio', '2026-11-28T12:00:00Z'), aviso('d1', 'Davi', '2026-11-27T12:00:00Z'),
+    ]), { tamanho: 1 });
+    abrirModal(r);
+    // Só dor: nada para marcar.
+    Renderer.act(() => porId(r, 'filtro-dor')[0].props.onPress());
+    expect(linhas(noModal(r)).map((l) => l.props.accessibilityLabel)).toEqual(['Ana, Supino, hoje: Senti o joelho.. Ver treino']);
+    Renderer.act(() => porId(r, 'filtro-ver')[0].props.onPress());
+    Renderer.act(() => r.root.findAllByProps({ testID: 'busca' })[0].props.onChangeText('ana'));
+    await tocar(porId(r, 'botao-Marcar todas como vistas')[0]);
+    expect(porId(r, 'confirmar-todas')[0].props.accessibilityLabel).toBe('Marcar 1 como vista (a de dor continua na lista). Só as desta busca. Vale para a equipe toda.');
+    await tocar(porId(r, 'confirmar-todas')[0]);
+    expect(mockMarcarTodas).toHaveBeenCalledWith(['a1']);
+    expect(textos(r)).toContain('Para ver 4');
+  });
+
+  test('a que o servidor manteve por falar em dor volta para a lista e fica fora do "Desfazer"', async () => {
+    mockMarcarTodas.mockResolvedValue({ marcadas: 3, mantidasPorDor: ['b1'] });
+    const r = montar(pronta(['Ana', 'Bruno', 'Caio', 'Davi'].map((n, i) => aviso(`${n[0].toLowerCase()}1`, n, `2026-11-30T1${i}:00:00Z`))), { tamanho: 1 });
+    abrirModal(r);
+    await tocar(porId(r, 'botao-Marcar todas como vistas')[0]);
+    await tocar(porId(r, 'confirmar-todas')[0]);
+    expect(linhas(r).map((l) => l.props.accessibilityLabel)).toEqual(['Bruno, Agachamento livre, hoje: Senti o joelho.. Ver treino']);
+    expect(mockAvisar).toHaveBeenLastCalledWith('3 notas marcadas como vistas. 1 de dor continua na lista.', 'neutro', expect.objectContaining({ rotulo: 'Desfazer' }));
+    await Renderer.act(async () => { mockAvisar.mock.lastCall![2].aoTocar(); await Promise.resolve(); });
+    expect(mockDesfazer.mock.calls.map((c) => c[0])).toEqual(['a1', 'c1', 'd1']);
+  });
+
+  test('já vistas: quem viu e quando, e "Voltar para a lista" devolve a nota e a contagem na hora', async () => {
+    const vista = aviso('v1', 'Vera', '2026-11-30T12:00:00Z', { vistoEm: '2026-11-30T18:02:00Z', vistoPorNome: 'Saraiva' });
+    const paraVer = ['Ana', 'Bruno', 'Caio', 'Davi'].map((n) => aviso(n, n, '2026-11-30T10:00:00Z'));
+    const r = montar(pronta([vista, ...paraVer]), { tamanho: 1 });
+    expect(textos(r)).toContain('Ver todas (4)');
+    abrirModal(r);
+    Renderer.act(() => porId(r, 'filtro-vistas')[0].props.onPress());
+    expect(textos(r)).toEqual(expect.arrayContaining(['Vera', 'Vista por Saraiva · hoje 15:02', '1 nota vista · últimos 14 dias']));
+    await tocar(porId(r, 'botao-Voltar para a lista')[0]);
+    expect(mockDesfazer).toHaveBeenCalledWith('v1');
+    expect(textos(r)).toEqual(expect.arrayContaining(['Ver todas (5)', 'Nenhuma nota vista nos últimos 14 dias.']));
   });
 
   test('sem REGISTRO_REAGIR não há "Marcar como vista" nem "Marcar todas" (a nota continua abrindo o treino)', () => {

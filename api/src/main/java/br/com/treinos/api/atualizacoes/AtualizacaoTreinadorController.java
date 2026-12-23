@@ -1,6 +1,7 @@
 package br.com.treinos.api.atualizacoes;
 
 import br.com.treinos.api.dieta.ConteudoDieta;
+import br.com.treinos.api.receitas.ConteudoMobilidade;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.treino.ConteudoTreino;
 import jakarta.validation.Valid;
@@ -83,6 +84,10 @@ public class AtualizacaoTreinadorController {
     /** A dieta da pasta que o aluno via quando enviou esta atualização; ergogênicos só com {@code ERGOGENICO_LER}, como na versão do plano. */
     @PreAuthorize("hasAuthority('PERM_ATUALIZACAO_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER') and hasAuthority('PERM_DIETA_LER')") @GetMapping("/atualizacoes/{id}/prescricao/dieta")
     public PrescricaoDaEpocaService.Prescricao<ConteudoDieta> prescricaoDaDieta(@PathVariable UUID id) { return prescricoes.dieta(id); }
+
+    /** A mobilidade da pasta que o aluno via quando enviou esta atualização; mesma permissão de leitura do treino. */
+    @PreAuthorize("hasAuthority('PERM_ATUALIZACAO_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER') and hasAuthority('PERM_TREINO_LER')") @GetMapping("/atualizacoes/{id}/prescricao/mobilidade")
+    public PrescricaoDaEpocaService.Prescricao<ConteudoMobilidade> prescricaoDaMobilidade(@PathVariable UUID id) { return prescricoes.mobilidade(id); }
 
     @PreAuthorize("hasAuthority('PERM_ATUALIZACAO_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER') and hasAuthority('PERM_ATUALIZACAO_RESPONDER')") @PutMapping("/atualizacoes/{id}/feedback")
     public AtualizacaoService.Detalhe responder(@PathVariable UUID id,

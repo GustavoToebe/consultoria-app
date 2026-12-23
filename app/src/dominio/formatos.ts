@@ -115,6 +115,10 @@ export function diaDaSemanaIso(iso: string): number {
   return ((new Date(Date.UTC(a, m - 1, d)).getUTCDay() + 6) % 7) + 1;
 }
 
+/** Segunda-feira da semana da data (a semana vai de segunda a domingo). */
+export const segundaDaSemana = (iso: string): string => somarDias(iso, -(diaDaSemanaIso(iso) - 1));
+export const domingoDaSemana = (iso: string): string => somarDias(iso, 6 - (diaDaSemanaIso(iso) - 1));
+
 /** `2026-10-07` → `07/10` (chips de data). */
 export function dataCurta(iso: string): string {
   const [, m, d] = iso.slice(0, 10).split('-');

@@ -93,6 +93,9 @@ class PagamentoAtrasadoPushIntegrationTest extends AbstractIntegrationTest {
         assertThat(rotina.rodarNa(consultoria, hoje.plusDays(1)).avisos()).isZero();
         assertThat(marcos(cobranca)).containsExactly("ATRASO_N");
         assertThat(total("COBRANCA_ATRASADA")).isEqualTo(1);
+        // O item do sino abre a própria cobrança, entre as do aluno.
+        assertThat(jdbc.queryForList("select destino from notificacao where consultoria_id = ? and tipo = 'COBRANCA_ATRASADA'", String.class,
+                consultoria)).containsExactly("/treinador/financeiro?aba=cobrancas&alunoId=" + aluno + "&cobranca=" + cobranca);
         job.rodar();
         JsonNode mensagem = mensagemPara(token);
         assertThat(mensagem.path("title").asString()).isEqualTo("Pagamento atrasado");

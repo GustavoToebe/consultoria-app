@@ -125,10 +125,6 @@ const CASOS: Caso[] = [
       chip: 'Tirar filtro: Tipo: Entradas', mostra: (page) => page.getByText('Aluguel da sala', { exact: true }).first(),
       some: (page) => page.getByText('Halteres', { exact: true }),
     },
-    periodo: async (painel) => {
-      await painel.getByRole('textbox', { name: 'De', exact: true }).fill('01/1');
-      return painel.getByRole('textbox', { name: 'De', exact: true });
-    },
     largas: true,
   },
   {

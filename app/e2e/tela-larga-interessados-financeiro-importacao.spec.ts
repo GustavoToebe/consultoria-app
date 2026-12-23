@@ -7,7 +7,7 @@ import type { IndicadoresInscricoes } from '../src/api/inscricoesTipos';
 import { fixarHoje } from './aluno';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { estadoFinanceiro, INADIMPLENTE, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
-import { resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { SEM_COMERCIAIS, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
  * Tela larga: revisão (24/11) de Interessados, Financeiro e Importação (`docs/planos/tela-larga-revisao-interessados-financeiro-importacao.md`,
@@ -45,6 +45,7 @@ async function preparar(page: Page, largura: number, larguraConteudo: 'AUTOMATIC
 // ---------- Interessados › Indicadores ----------
 const INDICADORES: IndicadoresInscricoes = {
   de: '2026-09-20', ate: '2026-10-19', entradas: 42, pessoas: 39, aceites: 9, recusadas: 5, desistencias: 3, reaberturas: 2,
+  ...SEM_COMERCIAIS,
   aceitesDasEntradas: 7, conversao: 7 / 42, diasAteAceite: { mediana: 4, media: 5.5 },
   porMotivo: [{ motivo: 'PRECO', quantidade: 4 }, { motivo: 'SEM_RETORNO', quantidade: 3 }],
   porOrigem: [{ origem: 'INSTAGRAM', entradas: 25, aceites: 5 }, { origem: 'INDICACAO', entradas: 17, aceites: 4 }],
@@ -68,11 +69,16 @@ async function abrirIndicadores(page: Page, largura: number) {
 const cartoesDosIndicadores = (page: Page) =>
   Promise.all(ROTULOS.map((r) => caixa(page.getByLabel(new RegExp(`^${r.replace(/[()]/g, '\\$&')}: `)).first())));
 
-test('Interessados › Indicadores em 3440 px: os números numa linha, as tabelas e os limites lado a lado e o glossário embaixo, sem texto corrido longo', async ({ page }) => {
+test('Interessados › Indicadores em 3440 px: os números em duas linhas, as tabelas e os limites lado a lado e o glossário embaixo, sem texto corrido longo', async ({ page }) => {
   const { errosDaPagina } = await abrirIndicadores(page, 3440);
   await expect(async () => {
+    // Lote 4 do CRM: 15 números não cabem numa linha; Funil + Comercial em cima, Saídas + Pagamento embaixo.
     const cartoes = await cartoesDosIndicadores(page);
-    for (const c of cartoes) expect(Math.abs(c.y - cartoes[0].y)).toBeLessThan(2);
+    for (const c of cartoes.slice(0, 5)) expect(Math.abs(c.y - cartoes[0].y)).toBeLessThan(2);
+    for (const c of cartoes.slice(5)) expect(Math.abs(c.y - cartoes[5].y)).toBeLessThan(2);
+    expect(cartoes[5].y).toBeGreaterThan(cartoes[0].y);
+    const contato = await caixa(page.getByLabel(/^1º contato \(mediana\): /));
+    expect(Math.abs(contato.y - cartoes[0].y)).toBeLessThan(2);
     const [perdas, origem, glossario, limites] = await Promise.all(['Perdas por motivo', 'Entradas por origem', 'Como contamos', 'Limites dos dados'].map((n) => caixa(titulo(page, n))));
     for (const t of [origem, limites]) expect(Math.abs(t.y - perdas.y)).toBeLessThan(2);
     expect(origem.x).toBeGreaterThan(perdas.x);
@@ -92,7 +98,7 @@ test('Interessados › Indicadores em 3440 px: os números numa linha, as tabela
 });
 
 // 14/12 (`docs/planos/glossario-de-metricas-15-12.md`): os números em grupos; em 1920 e 2560 o Funil (5) numa linha e
-// Saídas + Pagamento na de baixo; em 3440 os doze numa linha.
+// Saídas + Pagamento na de baixo (o Comercial do lote 4 do CRM sobe para a do Funil quando cabe).
 test('Interessados › Indicadores em 1920 px: o Funil numa linha, Saídas embaixo, e o glossário em faixa inteira', async ({ page }) => {
   const { errosDaPagina } = await abrirIndicadores(page, 1920);
   await expect(async () => {

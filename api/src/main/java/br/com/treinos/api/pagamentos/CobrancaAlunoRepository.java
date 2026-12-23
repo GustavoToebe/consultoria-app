@@ -148,6 +148,11 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "from CobrancaAluno c join Aluno a on a.id = c.alunoId "
             + "left join ContratacaoAluno k on k.id = c.contratacaoId ";
 
+    /** Quantas cobranças em cada mês de vencimento: quem chama usa o filtro da lista com o período de vencimento aberto. */
+    String CONTAGEM_POR_MES = "select extract(year from c.vencimento) as ano, extract(month from c.vencimento) as mes, "
+            + "count(c.id) as quantidade from CobrancaAluno c join Aluno a on a.id = c.alunoId "
+            + "left join ContratacaoAluno k on k.id = c.contratacaoId ";
+
     @Query("select c.contratacaoId as contratacaoId, c.alunoId as alunoId from CobrancaAluno c where c.id = :id")
     Optional<Referencias> referenciasDe(UUID id);
 
@@ -459,6 +464,22 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
     @Query(CONTAGENS_POR_SEGMENTO + FILTRO_DA_LISTA)
     ContagensPorSegmento contarPorSegmento(boolean filtraSituacoes, Collection<CobrancaAluno.Situacao> situacoes, boolean soVencidas,
             boolean soAVencer, CobrancaAluno.Situacao aberta, CobrancaAluno.Situacao paga, LocalDate hoje, LocalDate de, LocalDate ate,
+            UUID alunoId, UUID responsavelId, UUID planoId, String forma, boolean busca, String nome, Instant emissaoDe,
+            Instant emissaoAte, boolean filtraPagamento, LocalDate pagoDe, LocalDate pagoAte);
+
+    interface QuantidadeNoMes {
+        int getAno();
+
+        int getMes();
+
+        long getQuantidade();
+    }
+
+    /** Os meses com cobrança no mesmo filtro da lista ({@link #FILTRO_DA_LISTA}), do mais antigo para o mais novo. */
+    @Query(CONTAGEM_POR_MES + FILTRO_DA_LISTA + "group by extract(year from c.vencimento), extract(month from c.vencimento) "
+            + "order by extract(year from c.vencimento), extract(month from c.vencimento)")
+    List<QuantidadeNoMes> contarPorMes(boolean filtraSituacoes, Collection<CobrancaAluno.Situacao> situacoes,
+            boolean soVencidas, boolean soAVencer, CobrancaAluno.Situacao aberta, LocalDate hoje, LocalDate de, LocalDate ate,
             UUID alunoId, UUID responsavelId, UUID planoId, String forma, boolean busca, String nome, Instant emissaoDe,
             Instant emissaoAte, boolean filtraPagamento, LocalDate pagoDe, LocalDate pagoAte);
 

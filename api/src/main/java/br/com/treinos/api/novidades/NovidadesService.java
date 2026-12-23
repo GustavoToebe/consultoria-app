@@ -54,6 +54,16 @@ public class NovidadesService {
         return estadoDe(usuario);
     }
 
+    /** O inverso de {@link #marcarVistas}, com a mesma trava; o que não estava visto é ignorado. */
+    @Transactional
+    public Estado desmarcarVistas(UUID usuarioId, Collection<String> ids) {
+        Usuario usuario = doPainel(usuarios.buscarParaAlterar(usuarioId));
+        if (!ids.isEmpty()) {
+            vistas.apagar(usuarioId, ids);
+        }
+        return estadoDe(usuario);
+    }
+
     /** "Ver amanhã": adiado até o dia seguinte ao de hoje em Brasília; volta sozinho na virada, sem rotina. */
     @Transactional
     public Estado adiar(UUID usuarioId) {

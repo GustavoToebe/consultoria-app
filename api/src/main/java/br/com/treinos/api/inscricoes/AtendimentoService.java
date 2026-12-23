@@ -3,6 +3,7 @@ package br.com.treinos.api.inscricoes;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.auditoria.Auditar;
+import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.comunicacao.layouts.LayoutEnvio;
 import br.com.treinos.api.comunicacao.layouts.LayoutEnvioRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
@@ -11,6 +12,9 @@ import br.com.treinos.api.inscricoes.Crm.Periodicidade;
 import br.com.treinos.api.inscricoes.Crm.TipoEvento;
 import br.com.treinos.api.inscricoes.InscricaoDtos.AlunoSemelhante;
 import br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoDetalhe;
+import br.com.treinos.api.inscricoes.InscricaoDtos.LoteEncerrarRequest;
+import br.com.treinos.api.inscricoes.InscricaoDtos.LoteResponsavelRequest;
+import br.com.treinos.api.inscricoes.InscricaoDtos.LoteResultado;
 import br.com.treinos.api.inscricoes.InscricaoDtos.MensagemRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.OrigemRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.PlanoDeReferencia;
@@ -28,6 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -51,11 +56,16 @@ public class AtendimentoService {
     private final PlanoComercialRepository planos;
     private final PagamentosProperties pagamentos;
     private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
+    private final ResponsaveisDaInscricao responsaveis;
+    private final Auditoria auditoria;
 
     public AtendimentoService(InscricaoRepository inscricoes, LayoutEnvioRepository layouts,
                               HistoricoDaInscricao historico, DetalheDaInscricao detalhes,
                               PlanoComercialRepository planos, PagamentosProperties pagamentos,
-                              br.com.treinos.api.alunos.AlunosDoEscopo escopo) {
+                              br.com.treinos.api.alunos.AlunosDoEscopo escopo, ResponsaveisDaInscricao responsaveis,
+                              Auditoria auditoria) {
+        this.responsaveis = responsaveis;
+        this.auditoria = auditoria;
         this.escopo = escopo;
         this.inscricoes = inscricoes;
         this.layouts = layouts;
@@ -227,6 +237,64 @@ public class AtendimentoService {
                 : layouts.findById(r.modeloId()).map(LayoutEnvio::getNome).orElse("Mensagem livre");
         AcaoDaMensagem acao = r.acao();
         historico.registrar(i, TipoEvento.MENSAGEM_PREPARADA, null, acao.name(), modelo, quem);
+    }
+
+    // ---- Em lote ----
+
+    /** Quem já é do responsável pedido não muda nem vira evento. A auditoria é uma só, com a contagem. */
+    @Transactional
+    public LoteResultado trocarResponsavelEmLote(LoteResponsavelRequest r, UUID quem) {
+        List<Inscricao> lista = travarLote(r.ids());
+        UUID novo = responsaveis.exigirValido(r.responsavelId());
+        String nome = novo == null ? "Sem responsável" : responsaveis.nomes(List.of(novo)).getOrDefault(novo, "Membro");
+        int alteradas = 0;
+        for (Inscricao i : lista) {
+            if (Objects.equals(novo, i.getResponsavelId())) continue;
+            i.alterarResponsavel(novo);
+            historico.registrar(i, TipoEvento.RESPONSAVEL, null, null, nome, quem);
+            alteradas++;
+        }
+        if (alteradas > 0) {
+            auditoria.registrarEvento("INSCRICAO_RESPONSAVEL_LOTE", "INSCRICAO", null,
+                    "Trocou o responsável de inscrições em lote: " + alteradas + ".");
+        }
+        return new LoteResultado(alteradas);
+    }
+
+    /** Uma aceita ou já encerrada recusa o lote inteiro (409), antes de mexer em qualquer uma. */
+    @Transactional
+    public LoteResultado encerrarEmLote(LoteEncerrarRequest r, UUID quem) {
+        if (!SituacaoInscricao.ENCERRADAS_SEM_ALUNO.contains(r.situacao())) {
+            throw new BadRequestException("Encerrar é recusar ou marcar a desistência.");
+        }
+        List<Inscricao> lista = travarLote(r.ids());
+        lista.forEach(InscricaoService::exigirNaoAceita);
+        if (lista.stream().anyMatch(i -> !i.getSituacao().aberta())) {
+            throw new ConflictException("Há inscrição já encerrada na seleção. Para mudar, reabra o atendimento.",
+                    "INSCRICAO_ENCERRADA");
+        }
+        String detalhe = Buscas.opcional(r.detalhe());
+        for (Inscricao i : lista) {
+            String de = i.getSituacao().name();
+            i.encerrar(r.situacao(), r.motivo(), detalhe, quem);
+            historico.encerramento(i, de, r.motivo(), detalhe, quem);
+        }
+        auditoria.registrarEvento("INSCRICAO_ENCERRADA_LOTE", "INSCRICAO", null,
+                "Encerrou inscrições em lote: " + lista.size() + ".");
+        return new LoteResultado(lista.size());
+    }
+
+    /**
+     * Todas ou nenhuma: id de fora da consultoria, apagado ou (com a trava "só os próprios alunos") aceito de aluno de outro
+     * responsável responde o mesmo 404. Repetido = 400.
+     */
+    private List<Inscricao> travarLote(List<UUID> ids) {
+        if (new HashSet<>(ids).size() != ids.size()) throw new BadRequestException("Há inscrição repetida na seleção.");
+        List<Inscricao> lista = inscricoes.travarVarias(ids);
+        if (lista.size() != ids.size() || !escopo.alcancaTodos(lista.stream().map(Inscricao::getAlunoId).toList())) {
+            throw InscricaoService.naoEncontrada();
+        }
+        return lista;
     }
 
     private Inscricao travar(UUID id) {
