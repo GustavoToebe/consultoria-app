@@ -66,7 +66,7 @@ async function abrirFotosAntigas(page: Page, largura: number) {
 }
 
 async function escolherFotos(page: Page, folha: Locator, quantas: number) {
-  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher fotos da galeria' }).click()]);
+  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher fotos' }).click()]);
   await seletor.setFiles(Array.from({ length: quantas }, (_, i) => ({ name: `foto-${i}.png`, mimeType: 'image/png', buffer: pngDeTeste() })));
   await expect(folha.getByText('Aguardando envio')).toHaveCount(quantas);
 }

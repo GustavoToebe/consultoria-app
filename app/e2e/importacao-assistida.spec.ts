@@ -671,7 +671,7 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     await expect(area.getByText('PDF, DOCX, XLSX ou CSV · até 20 arquivos, 900 KB cada e 8 MB no total')).toBeVisible();
     const repouso = await area.evaluate((e) => getComputedStyle(e).borderTopColor);
     await arrastar(page, ['treino.pdf', 'dieta.pdf'], false);
-    await expect(area.getByText('Solte para enviar')).toBeVisible();
+    await expect(area.getByText('Solte aqui')).toBeVisible();
     expect(await area.evaluate((e) => getComputedStyle(e).borderTopColor)).not.toBe(repouso);
     await capturar(page, 'importacao-arrastando-1280');
     await area.dispatchEvent('drop', { dataTransfer: await arquivosArrastados(page, ['treino.pdf', 'dieta.pdf']) });

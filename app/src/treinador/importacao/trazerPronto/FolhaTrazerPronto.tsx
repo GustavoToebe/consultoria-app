@@ -102,7 +102,7 @@ export function FolhaTrazerPronto<L>({
   };
   const ler = (escolhido: ArquivoDoEditor) => {
     const motivo = motivoDoArquivo(escolhido, comImagem, BYTES_POR_ARQUIVO);
-    if (motivo) { setArquivo({ estado: 'erro', erro: new RecusaDaLeitura(motivo) }); return; }
+    if (motivo) { setArquivo({ estado: 'erro', nome: escolhido.nome, erro: new RecusaDaLeitura(motivo) }); return; }
     vez.current += 1;
     const esta = vez.current;
     setArquivo({ estado: 'lendo', nome: escolhido.nome });
@@ -112,16 +112,13 @@ export function FolhaTrazerPronto<L>({
       setTextoLido(null);
       setArquivo({ estado: 'lido', nome: escolhido.nome });
       setPasso('conferir');
-    }, (erro: unknown) => { if (esta === vez.current) setArquivo({ estado: 'erro', erro }); });
+    }, (erro: unknown) => { if (esta === vez.current) setArquivo({ estado: 'erro', nome: escolhido.nome, erro }); });
   };
   const escolher = () => {
     const esta = vez.current;
     escolherArquivoDoEditor(comImagem).then((e) => { if (e && esta === vez.current) ler(e); }, (erro: unknown) => setArquivo({ estado: 'erro', erro }));
   };
-  const soltar = (arquivos: File[]) => {
-    if (arquivos.length > 1) setArquivo({ estado: 'erro', erro: new RecusaDaLeitura('Solte um arquivo por vez.') });
-    else ler(arquivoSolto(arquivos[0]));
-  };
+  const soltar = ([solto]: File[]) => ler(arquivoSolto(solto));
 
   const acoes = passo === 'origem' ? (
     <>

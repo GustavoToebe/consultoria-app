@@ -150,7 +150,7 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByText(/Arquivo e destino/).first()).toBeVisible();
 
     // Etapa 1 (entrada única): primeiro o arquivo; o destino só aparece depois dele; o .xls antigo não passa nem vai à API.
-    await expect(folha.getByText('Clique ou arraste o arquivo até aqui.')).toBeVisible();
+    await expect(folha.getByText(largura < 768 ? 'Escolha o arquivo' : 'Arraste o arquivo aqui', { exact: true })).toBeVisible();
     await expect(folha.getByText('XLSX ou CSV · até 900 KB')).toBeVisible();
     await expect(folha.getByText('Escolha o arquivo da planilha.')).toBeVisible();
     const destinos = folha.getByRole('radiogroup', { name: 'O que vai importar' });

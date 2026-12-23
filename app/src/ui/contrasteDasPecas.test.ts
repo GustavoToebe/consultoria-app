@@ -54,6 +54,14 @@ describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
     expect(contraste(cores.textoSuave, cores.campo)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('AreaDeEnvio (23/12): título, formatos e erro legíveis em repouso, com o mouse em cima e com o arquivo por cima; contorno ≥ 3:1', () => {
+    for (const s of [cores.superficie2, cores.sobre]) {
+      for (const cor of [cores.texto, cores.textoSuave, cores.perigo]) expect(contraste(cor, s)).toBeGreaterThanOrEqual(4.5);
+      expect(contraste(cores.bordaCampo, s)).toBeGreaterThanOrEqual(3);
+    }
+    for (const cor of [cores.acao, cores.textoSuave, cores.perigo]) expect(contraste(cor, cores.acaoSuave)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('EscolhaEmFolha: o botão é um campo (fundo `campo`, borda `bordaCampo`, rótulo suave e valor em `texto`)', () => {
     expect(contraste(cores.bordaCampo, cores.campo)).toBeGreaterThanOrEqual(3);
     expect(contraste(cores.texto, cores.campo)).toBeGreaterThanOrEqual(4.5);

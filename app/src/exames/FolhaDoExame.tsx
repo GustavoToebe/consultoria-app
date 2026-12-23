@@ -247,9 +247,8 @@ function EdicaoDoExame({ fonte, exame, inicial, deLeitura, exames, series, arqui
         <Texto variante="subtitulo" nivel={3}>Laudo</Texto>
         <ArquivosDoLaudo gravados={guardados} novos={novos} baixar={(id) => fonte.baixar(abertoId ?? '', id)} desabilitado={salvando}
           aoRemoverGravado={(id) => setRemovidos((r) => [...r, id])} aoRemoverNovo={tirarNovo} />
-        {arquivoHabilitado ? <AnexarLaudo vagas={vagas} lendo={lendo} desabilitado={salvando} aoReceber={(obter) => void receber(obter)} />
+        {arquivoHabilitado ? <AnexarLaudo vagas={vagas} lendo={lendo} desabilitado={salvando} erros={errosDoArquivo.map((motivo) => ({ motivo }))} aoReceber={(obter) => void receber(obter)} />
           : <Texto variante="pequeno">O envio de arquivos não está disponível agora. Você ainda pode digitar os valores do laudo.</Texto>}
-        {errosDoArquivo.map((e) => <MensagemErro key={e} texto={e} />)}
       </View>
 
       <View style={estilos.secao}>

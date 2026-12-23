@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Camera, Eye, FileText, FileUp, ImageIcon, Trash2 } from 'lucide-react-native';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { ArquivoGravado } from '../api/exames';
 import { FotoRecusada } from '../aluno/atualizacao/fotos/prepararFoto';
@@ -9,22 +9,19 @@ import { tamanhoParaTela } from '../dominio/assistenteDaImportacao';
 import { LIMITES_DO_EXAME, nomeDoArquivoGravado } from '../dominio/exames';
 import { VisualizadorDeImagens } from '../fotos/VisualizadorDeImagens';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../tema/tokens';
+import { espaco, RAIO_CONTROLE } from '../tema/tokens';
+import { AreaDeEnvio, ErrosDoEnvio, type ErroDoEnvio } from '../ui/AreaDeEnvio';
 import { Botao } from '../ui/Botao';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { IconeBotao } from '../ui/IconeBotao';
 import { ImagemProtegida } from '../ui/ImagemProtegida';
-import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
-import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
-import { useSoltarArquivos } from '../ui/useSoltarArquivos';
 import { candidatoDoFile, escolherArquivos, escolherFotosDoAparelho, type ArquivoEscolhido, type Candidato } from './escolherArquivoDoExame';
 import { verPdf } from './verPdf';
 
 const WEB = Platform.OS === 'web';
 const LADO_DA_MINIATURA = 48;
-const LIMITES = 'PDF ou foto, até 10 MB';
 
 /** O erro de um arquivo na tela: o texto pronto de quem recusou, ou o da API. */
 export const mensagemDoArquivo = (e: unknown): string => (e instanceof FotoRecusada ? e.message : textoDoErro(e));
@@ -90,50 +87,29 @@ export function ArquivosDoLaudo({ gravados, novos = [], baixar, aoRemoverGravado
 }
 
 /**
- * Onde se anexa o laudo. Web: uma área só, que é o botão e, no PC, aceita soltar (no celular o próprio navegador oferece câmera,
- * galeria e arquivos). App do celular: os três botões. Vários arquivos de uma vez, até o limite do exame.
+ * Onde se anexa o laudo (`ui/AreaDeEnvio`), vários de uma vez até o limite do exame. No app do celular a galeria e a câmera vão ao
+ * lado do seletor de arquivos; no navegador do celular o próprio seletor as oferece.
  */
-export function AnexarLaudo({ vagas, lendo, desabilitado, aoReceber }: {
-  vagas: number; lendo: boolean; desabilitado: boolean; aoReceber: (obter: () => Promise<Candidato[]>) => void;
+export function AnexarLaudo({ vagas, lendo, desabilitado, erros, aoReceber }: {
+  vagas: number; lendo: boolean; desabilitado: boolean; erros: readonly ErroDoEnvio[]; aoReceber: (obter: () => Promise<Candidato[]>) => void;
 }) {
-  const { cores } = useTema();
-  const { width } = useWindowDimensions();
-  const area = useRef<View>(null);
-  const travada = desabilitado || lendo || vagas === 0;
-  const soltando = useSoltarArquivos(area, (arquivos) => aoReceber(async () => arquivos.map(candidatoDoFile)), travada);
-  if (vagas === 0) return <Texto variante="pequeno">{`O exame já tem ${LIMITES_DO_EXAME.arquivos} arquivos, o máximo. Remova um para anexar outro.`}</Texto>;
-  if (lendo) {
+  if (vagas === 0) {
     return (
-      <View role="status" aria-live="polite" style={[estilos.area, { borderColor: cores.bordaCampo, backgroundColor: cores.superficie2 }]}>
-        <ActivityIndicator size="small" color={cores.textoSuave} />
-        <Texto variante="suave">Preparando os arquivos…</Texto>
-      </View>
+      <>
+        <Texto variante="pequeno">{`O exame já tem ${LIMITES_DO_EXAME.arquivos} arquivos, o máximo. Remova um para anexar outro.`}</Texto>
+        <ErrosDoEnvio erros={erros} />
+      </>
     );
   }
-  if (!WEB) {
-    return (
-      <View style={estilos.pilha}>
-        <Texto variante="pequeno">{`Anexar laudo · ${LIMITES}`}</Texto>
-        <LinhaDeAcoes>
-          <Botao rotulo="Câmera" rotuloAcessivel="Câmera: fotografar o laudo" tipo="secundario" Icone={Camera} desabilitado={travada} aoTocar={() => aoReceber(() => escolherFotosDoAparelho('camera', 1))} />
-          <Botao rotulo="Galeria" rotuloAcessivel="Galeria: escolher fotos do laudo" tipo="secundario" Icone={ImageIcon} desabilitado={travada} aoTocar={() => aoReceber(() => escolherFotosDoAparelho('galeria', vagas))} />
-          <Botao rotulo="Arquivos" rotuloAcessivel="Arquivos: escolher PDF ou foto do laudo" tipo="secundario" Icone={FileUp} desabilitado={travada} aoTocar={() => aoReceber(escolherArquivos)} />
-        </LinhaDeAcoes>
-      </View>
-    );
-  }
+  const motivo = desabilitado ? 'Aguarde o exame terminar de salvar.' : undefined;
   return (
-    <Pressable ref={area} collapsable={false} testID="area-do-laudo" accessibilityRole="button" disabled={travada} accessibilityState={{ disabled: travada }}
-      onPress={() => aoReceber(escolherArquivos)}
-      style={(estado) => [estilos.area, {
-        borderColor: soltando ? cores.acao : cores.bordaCampo, backgroundColor: soltando ? cores.acaoSuave : sobre(estado) ? cores.sobre : cores.superficie2,
-      }]}>
-      <FileUp size={22} color={soltando ? cores.acao : cores.textoSuave} strokeWidth={1.75} aria-hidden />
-      <View style={estilos.textosDaArea}>
-        <Texto variante="corpo" cor={soltando ? cores.acao : undefined}>{soltando ? 'Solte para anexar' : `Anexar laudo · ${LIMITES}`}</Texto>
-        {width >= LARGURA_MENU_LATERAL ? <Texto variante="pequeno">Arraste os arquivos para cá ou clique para escolher.</Texto> : null}
-      </View>
-    </Pressable>
+    <AreaDeEnvio testID="area-do-laudo" Icone={FileUp} oQue="os arquivos" botao="Escolher arquivos" formatos="PDF ou foto"
+      limite={`até ${LIMITES_DO_EXAME.arquivoBytes / (1024 * 1024)} MB cada`} varios carregando={lendo} desabilitada={desabilitado} motivo={motivo} erros={erros}
+      aoEscolher={() => aoReceber(escolherArquivos)} aoSoltar={(arquivos) => aoReceber(async () => arquivos.map(candidatoDoFile))}
+      acoes={WEB ? null : <>
+        <Botao rotulo="Galeria" rotuloAcessivel="Galeria: escolher fotos do laudo" tipo="secundario" Icone={ImageIcon} desabilitado={desabilitado || lendo} motivo={motivo} aoTocar={() => aoReceber(() => escolherFotosDoAparelho('galeria', vagas))} />
+        <Botao rotulo="Câmera" rotuloAcessivel="Câmera: fotografar o laudo" tipo="secundario" Icone={Camera} desabilitado={desabilitado || lendo} motivo={motivo} aoTocar={() => aoReceber(() => escolherFotosDoAparelho('camera', 1))} />
+      </>} />
   );
 }
 
@@ -142,9 +118,4 @@ const estilos = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), padding: espaco(1), borderWidth: 1, borderRadius: RAIO_CONTROLE },
   miniatura: { width: LADO_DA_MINIATURA, height: LADO_DA_MINIATURA, borderWidth: 1, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' },
   textos: { flex: 1, minWidth: 0, gap: espaco(0.25) },
-  area: {
-    minHeight: ALVO_TOQUE + espaco(3), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(1.5),
-    paddingHorizontal: espaco(2), paddingVertical: espaco(1.5), borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO_CONTROLE,
-  },
-  textosDaArea: { flexShrink: 1, gap: espaco(0.25) },
 });

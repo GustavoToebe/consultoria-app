@@ -699,9 +699,10 @@ export const duvidasVisiveis = (duvidas: readonly DuvidaImportacao[] | null | un
 export const trechoDaDuvida = (d: Pick<DuvidaImportacao, 'trechoOriginal'>): string => d.trechoOriginal?.trim() || '—';
 
 /** Limites reais da API (`ImportacaoAssistidaService`: 20 arquivos, 900 KB por arquivo, 8 MB por importação). */
-export const FORMATOS_E_LIMITES = 'PDF, DOCX, XLSX ou CSV · até 20 arquivos, 900 KB cada e 8 MB no total';
+export const LIMITES_DA_IMPORTACAO = 'até 20 arquivos, 900 KB cada e 8 MB no total';
+export const FORMATOS_DA_IMPORTACAO = 'PDF, DOCX, XLSX ou CSV';
 /** Com a leitura por imagem ligada (4.2) JPG e PNG entram, no mesmo limite. */
-export const FORMATOS_E_LIMITES_COM_IMAGEM = 'PDF, DOCX, XLSX, CSV, JPG ou PNG · até 20 arquivos, 900 KB cada e 8 MB no total';
+export const FORMATOS_DA_IMPORTACAO_COM_IMAGEM = 'PDF, DOCX, XLSX, CSV, JPG ou PNG';
 
 /**
  * Aviso do envio só com a leitura por imagem ligada (`importacaoPorImagemHabilitada` do `GET /eu`, 4.2): os formatos a
@@ -955,7 +956,7 @@ export const AVISO_LEITURA_NAO_TERMINOU = 'A leitura não terminou. Seus arquivo
 /** Dá para acrescentar arquivo ou texto (2.1): sessão aberta que não está lendo (a API recusa só a encerrada e a que lê). */
 export const sessaoAceitaArquivos = (estado: EstadoSessao): boolean => sessaoPodeCancelar(estado) && estado !== 'PROCESSANDO';
 
-/** Os limites de `FORMATOS_E_LIMITES`, os mesmos de `ImportacaoAssistidaService` (20 arquivos, 900 KB cada, 8 MB no total). */
+/** Os limites de `LIMITES_DA_IMPORTACAO`, os mesmos de `ImportacaoAssistidaService` (20 arquivos, 900 KB cada, 8 MB no total). */
 export const ARQUIVOS_POR_SESSAO = 20;
 export const BYTES_POR_ARQUIVO = 900 * 1024;
 export const BYTES_POR_SESSAO = 8 * 1024 * 1024;

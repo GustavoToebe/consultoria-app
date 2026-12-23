@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Área de enviar arquivo](area-de-envio.md) · Em andamento (branch `area-de-envio-23-12`; feito no código, falta PR e CI). `ui/AreaDeEnvio` no "Trazer pronto", fotos antigas, exame, planilha, PDF do contrato e logo.
 - [Evolução da ficha](evolucao-da-ficha-22-12.md) · Em andamento (branch `evolucao-22-12`; aguardando PR e CI). Período único da aba, progresso por exercício em lista, esforço e duração em barras e fotos por data com peso e filtros.
 - [Editar aluno](editar-aluno-21-12.md) · Em andamento (feito no código; falta CI e publicação). Rótulos alinhados, tags e questionário no Salvar, redes numa faixa embaixo das duas colunas.
 - [Agenda: etapa visual](agenda-visual-22-12.md) · Em andamento (branch `agenda-etapa2-22-12`). Dia em duas áreas, "+N" e agrupamento de atualizações, intensidade no Ano, hoje no círculo, horário de trabalho na grade e lateral com um mini calendário.

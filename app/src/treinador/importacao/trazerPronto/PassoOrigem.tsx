@@ -14,13 +14,13 @@ import { Botao } from '../../../ui/Botao';
 import { Campo } from '../../../ui/Campo';
 import { textoDoErro } from '../../../ui/erros';
 import { Escolha } from '../../../ui/Escolha';
-import { Alerta, MensagemErro } from '../../../ui/Estados';
+import { Alerta } from '../../../ui/Estados';
 import { type ItemComIcone, ListaComIcones } from '../../../ui/ListaComIcones';
 import { Texto } from '../../../ui/Texto';
 import { AreaDeSoltarArquivos } from '../AreaDeSoltarArquivos';
 import { AvisoDePrivacidade } from '../AvisoDePrivacidade';
 
-export type EstadoDoArquivo = { estado: 'parado' } | { estado: 'lendo'; nome: string } | { estado: 'lido'; nome: string } | { estado: 'erro'; erro: unknown };
+export type EstadoDoArquivo = { estado: 'parado' } | { estado: 'lendo'; nome: string } | { estado: 'lido'; nome: string } | { estado: 'erro'; erro: unknown; nome?: string };
 
 const ABAS: { valor: AbaDaOrigem; rotulo: string }[] = [{ valor: 'arquivo', rotulo: 'Arquivo' }, { valor: 'texto', rotulo: 'Colar texto' }];
 
@@ -54,6 +54,7 @@ export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudar
   const [comExemplo, setComExemplo] = useState(false);
   const erro = arquivo.estado === 'erro' ? arquivo.erro : null;
   const foraDoTeste = emTeste || erroForaDoTeste(erro);
+  const erros = arquivo.estado === 'erro' && !foraDoTeste ? [{ nome: arquivo.nome, motivo: ehRecusaDaLeitura(erro) ? erro.message : textoDoErro(erro) }] : [];
   const noArquivo = aba === 'arquivo';
   return (
     <>
@@ -62,12 +63,12 @@ export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudar
         <>
           {foraDoTeste ? <AvisoForaDoTeste /> : null}
           <AreaDeSoltarArquivos aoEscolher={aoEscolher} aoSoltar={aoSoltar} enviando={arquivo.estado === 'lendo'} ocupado={arquivo.estado === 'lendo' || espera !== null}
-            espera={espera} bloqueada={foraDoTeste} umSo={`${formatosDoArquivo(comImagem)}${semIA ? ' com texto selecionável' : ''} · até ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB`} />
+            espera={espera} bloqueada={foraDoTeste} erros={erros}
+            umSo={{ formatos: `${formatosDoArquivo(comImagem)}${semIA ? ' com texto selecionável' : ''}`, limite: `até ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB` }} />
           <View aria-live="polite" accessibilityLiveRegion="polite">
             {arquivo.estado === 'lendo' ? <Texto variante="suave">{`Lendo “${arquivo.nome}”…${semIA ? '' : ' Pode levar até um minuto e meio.'}`}</Texto>
               : arquivo.estado === 'lido' ? <Texto variante="suave">{`“${arquivo.nome}” já foi lido. Confira ou escolha outro.`}</Texto> : null}
           </View>
-          {erro && !foraDoTeste ? <MensagemErro texto={ehRecusaDaLeitura(erro) ? erro.message : textoDoErro(erro)} /> : null}
         </>
       ) : (
         <View style={estilos.texto}>

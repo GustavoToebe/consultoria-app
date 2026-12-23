@@ -13,6 +13,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useFamiliaCarregada } from '../../tema/fontesDaMarca';
 import { useTema } from '../../tema/TemaProvider';
 import { CODIGOS_PALETAS_VISIVEIS, espaco, fontes, PALETAS as PALETAS_DO_TEMA, RAIO, RAIO_CONTROLE, textoSobre, type Cores } from '../../tema/tokens';
+import { AreaDeEnvio, ErrosDoEnvio } from '../../ui/AreaDeEnvio';
 import { useAviso } from '../../ui/Aviso';
 import { AvisoForaDoTeste } from '../../ui/AvisoForaDoTeste';
 import { Botao } from '../../ui/Botao';
@@ -97,7 +98,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   const [enviando, setEnviando] = useState(false);
   const [confirmarRemocao, setConfirmarRemocao] = useState(false);
   // Erro da logo fica no próprio campo (guia de 11/11, pág. 16): a prévia segue com a logo que valia.
-  const [erroLogo, setErroLogo] = useState<string | null>(null);
+  const [erroLogo, setErroLogo] = useState<{ nome?: string | null; motivo: string } | null>(null);
   // Teste grátis: enviar ou trocar a logo fica para depois da assinatura (o `/eu` avisa antes; o 403 da API também). Remover segue.
   const [recusadaNoTeste, setRecusadaNoTeste] = useState(false);
   const logoForaDoTeste = emTeste || recusadaNoTeste;
@@ -122,11 +123,11 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   const enviarLogoEscolhida = async (logo: LogoEscolhida, tipo: string, tamanho: number | null | undefined) => {
     setErroLogo(null);
     if (tipo !== 'image/png' && tipo !== 'image/jpeg') {
-      setErroLogo('A logo precisa ser PNG ou JPEG.');
+      setErroLogo({ nome: logo.fileName, motivo: 'A logo precisa ser PNG ou JPEG.' });
       return;
     }
     if (tamanho && tamanho > LOGO_MAXIMO) {
-      setErroLogo('A logo pode ter no máximo 512 KB.');
+      setErroLogo({ nome: logo.fileName, motivo: 'A logo pode ter no máximo 512 KB.' });
       return;
     }
     const dados = new FormData();
@@ -141,7 +142,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
       buscarConsultoria().then(aoSalvar, () => undefined);
     } catch (e) {
       if (erroForaDoTeste(e)) setRecusadaNoTeste(true);
-      else setErroLogo(textoDoErro(e));
+      else setErroLogo({ nome: logo.fileName, motivo: textoDoErro(e) });
     } finally {
       setEnviando(false);
     }
@@ -168,13 +169,14 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
         atualizarMarca(marca);
         avisar('Logo removida. O nome da consultoria aparece no lugar.', 'sucesso');
       },
-      (e: unknown) => setErroLogo(textoDoErro(e)),
+      (e: unknown) => setErroLogo({ motivo: textoDoErro(e) }),
     );
   };
 
+  const errosDaLogo = erroLogo ? [erroLogo] : [];
   // `peso`: a altura aproximada de cada cartão (em dezenas de px), que decide a coluna dele nas duas colunas da tela larga.
   const cartoes: CartaoDoFormulario[] = [
-    { chave: 'identidade', peso: 29, conteudo: (
+    { chave: 'identidade', peso: logoUrl ? 29 : 42, conteudo: (
       <Cartao style={estilos.estica} titulo="Identidade" descricao="Nome e logo que os alunos veem no topo do app.">
         <Campo rotulo="Nome da consultoria" valor={nome} aoMudar={setNome} erro={campos.nome} maxLength={120} />
         {/* 15/12: a prévia da logo nos dois fundos (sem logo, o nome na fonte escolhida), os botões e a dica embaixo deles. */}
@@ -183,12 +185,19 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
           <View style={estilos.corpoDaLogo}>
           <LogoNosFundos marca={previa} aoSoltarArquivo={logoForaDoTeste ? undefined : soltarLogo} />
           {logoForaDoTeste ? <AvisoForaDoTeste /> : null}
-          <View style={estilos.botoes}>
-            <Botao rotulo={logoUrl ? 'Trocar logo' : 'Enviar logo'} tipo={logoUrl ? 'secundario' : 'acao'} Icone={ImagePlus} carregando={enviando} desabilitado={logoForaDoTeste} motivo={logoForaDoTeste ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={() => void escolherLogo()} />
-            {logoUrl ? <Botao rotulo="Remover logo" tipo="perigo" Icone={Trash2} aoTocar={() => setConfirmarRemocao(true)} /> : null}
-          </View>
-          <Texto variante="suave">PNG ou JPEG de até 512 KB{Platform.OS === 'web' ? '; dá para soltar o arquivo na prévia' : ''}. Com logo, ela aparece no lugar do nome.</Texto>
-          {erroLogo ? <MensagemDeErro erro={erroLogo} /> : null}
+          {logoUrl ? <>
+            <View style={estilos.botoes}>
+              <Botao rotulo="Trocar logo" tipo="secundario" Icone={ImagePlus} carregando={enviando} desabilitado={logoForaDoTeste} motivo={logoForaDoTeste ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={() => void escolherLogo()} />
+              <Botao rotulo="Remover logo" tipo="perigo" Icone={Trash2} aoTocar={() => setConfirmarRemocao(true)} />
+            </View>
+            <Texto variante="suave">PNG ou JPEG de até 512 KB{Platform.OS === 'web' ? '; dá para soltar o arquivo na prévia' : ''}. Com logo, ela aparece no lugar do nome.</Texto>
+            <ErrosDoEnvio erros={errosDaLogo} />
+          </> : (
+            <AreaDeEnvio testID="area-da-logo" Icone={ImagePlus} oQue="a logo" botao="Enviar logo" formatos="PNG ou JPEG" limite={`até ${LOGO_MAXIMO / 1024} KB`}
+              aoEscolher={() => void escolherLogo()} aoSoltar={([solto]) => soltarLogo(solto)} carregando={enviando} desabilitada={logoForaDoTeste} motivo={MENSAGEM_FORA_DO_TESTE} erros={errosDaLogo}>
+              <Texto variante="pequeno">Com logo, ela aparece no lugar do nome.</Texto>
+            </AreaDeEnvio>
+          )}
           </View>
         </View>
       </Cartao>
