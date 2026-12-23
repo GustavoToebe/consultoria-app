@@ -89,6 +89,8 @@ interface Props {
   aoBaixar?: (foto: FotoDaLinha) => Promise<void>;
   /** Só com permissão: apaga a foto, depois da confirmação. */
   aoExcluir?: (foto: FotoDaLinha) => Promise<void>;
+  /** Esconde "Excluir foto" na foto aberta que a pessoa não pode apagar; sem ela, vale para todas. */
+  podeExcluir?: (foto: FotoDaLinha) => boolean;
 }
 
 /**
@@ -107,6 +109,7 @@ export function VisualizadorDeFotos({
   aoFechar,
   aoBaixar,
   aoExcluir,
+  podeExcluir,
 }: Props) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -234,7 +237,7 @@ export function VisualizadorDeFotos({
                   }}
                 />
               ) : null}
-              {!par && aoExcluir ? (
+              {!par && aoExcluir && (podeExcluir?.(atual) ?? true) ? (
                 <IconeBotao
                   Icone={Trash2}
                   rotulo="Excluir foto"

@@ -425,7 +425,7 @@ public class ComparacaoDeFotosService {
 
     /**
      * A equipe exclui uma foto enviada pelo aluno (atualização ou anamnese): sai da linha do tempo na hora e o arquivo vai para a
-     * fila de remoção. A antiga sai pela rota dela ({@link FotoHistoricaService#remover}). A resposta enviada não muda: a tela
+     * fila de remoção. Além da permissão da rota, pede alterar o módulo de origem (403). A antiga sai pela rota dela ({@link FotoHistoricaService#remover}). A resposta enviada não muda: a tela
      * mostra "Foto excluída" no lugar.
      */
     @Transactional
@@ -433,7 +433,11 @@ public class ComparacaoDeFotosService {
         boolean comAnamnese = AcessoAtual.pode("ANAMNESE_LER");
         AtualizacaoFoto foto = fotos.findById(fotoId).filter(f -> aoAlcance(f, alunoId, comAnamnese))
                 .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada."));
-        foto.remover(Instant.now());
+        AcessoAtual.exigir(foto.getAnamneseId() == null ? "ATUALIZACAO_RESPONDER" : "ANAMNESE_ALTERAR");
+        // Condição dentro do UPDATE: de duas exclusões ao mesmo tempo, só uma enfileira e audita.
+        if (fotos.removerDaEquipe(fotoId, alunoId, Instant.now()) == 0) {
+            throw new NaoEncontradoException("Foto não encontrada.");
+        }
         remocoes.enfileirar(List.of(ObjetoDeFoto.de(foto)));
         auditoria.registrarEvento("FOTO_EXCLUIDA", "ALUNO", alunoId, RESUMO_EXCLUIDA);
     }

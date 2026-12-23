@@ -186,7 +186,7 @@ for (const largura of [360, 1280]) {
     let fotos = FOTOS;
     const { pedidos, errosDaPagina } = await abrirFicha(page, {
       largura,
-      permissoes: [...PERMISSOES, 'FOTO_HISTORICA_ALTERAR'],
+      permissoes: [...PERMISSOES, 'FOTO_HISTORICA_ALTERAR', 'ATUALIZACAO_RESPONDER'],
       extras: {
         [`GET /alunos/${ALUNO_ID}/fotos`]: (_p, route) => json(route, fotos),
         'POST /alunos/{id}/fotos/{fotoId}/download': jpeg,
@@ -227,6 +227,18 @@ for (const largura of [360, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+test('"Excluir foto" some na foto do módulo que a pessoa não altera', async ({ page }) => {
+  // Altera a anamnese (vem nas permissões do treinador) mas não responde o check-in.
+  await abrirFicha(page, { largura: 390, permissoes: [...PERMISSOES, 'FOTO_HISTORICA_ALTERAR'] });
+  await page.getByRole('button', { name: 'Abrir foto: Frente, 04/03/2026' }).click();
+  const foto = dialogo(page, 'Foto');
+  await expect(foto.getByRole('button', { name: 'Baixar foto' })).toBeVisible();
+  await expect(foto.getByRole('button', { name: 'Excluir foto', exact: true })).toHaveCount(0);
+  await foto.getByRole('button', { name: 'Fechar' }).click();
+  await page.getByRole('button', { name: 'Abrir foto: Frente, 01/01/2026' }).click();
+  await expect(foto.getByRole('button', { name: 'Excluir foto', exact: true })).toBeVisible();
+});
 
 test('o aluno abre a própria foto no Histórico, sem pedir rota de equipe', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

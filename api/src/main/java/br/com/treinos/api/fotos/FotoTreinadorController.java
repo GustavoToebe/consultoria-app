@@ -24,7 +24,8 @@ import java.util.UUID;
 
 /**
  * Fotos da atualização e da anamnese, lado do treinador: mesma permissão do detalhe, e a foto precisa ser dele. Baixar e excluir
- * ficam na auditoria; excluir pede a mesma permissão de remover foto antiga ({@code FOTO_HISTORICA_ALTERAR}).
+ * ficam na auditoria; excluir pede a mesma permissão de remover foto antiga ({@code FOTO_HISTORICA_ALTERAR}) e, no serviço, a de alterar o módulo de
+ * onde a foto veio ({@code ANAMNESE_ALTERAR} ou {@code ATUALIZACAO_RESPONDER}).
  */
 @RestController
 public class FotoTreinadorController {

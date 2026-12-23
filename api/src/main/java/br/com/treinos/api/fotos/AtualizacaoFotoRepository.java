@@ -62,4 +62,9 @@ interface AtualizacaoFotoRepository extends JpaRepository<AtualizacaoFoto, UUID>
     @Query("update AtualizacaoFoto f set f.removidaEm = :quando where f.id = :id and f.alunoId = :alunoId "
             + "and f.perguntaId is null and f.removidaEm is null")
     int removerPendente(UUID id, UUID alunoId, Instant quando);
+
+    /** Exclusão pela equipe (foto já ligada): zero linhas = outra pessoa excluiu antes. */
+    @Modifying
+    @Query("update AtualizacaoFoto f set f.removidaEm = :quando where f.id = :id and f.alunoId = :alunoId and f.removidaEm is null")
+    int removerDaEquipe(UUID id, UUID alunoId, Instant quando);
 }
