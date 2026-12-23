@@ -4,11 +4,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import {
-  type AcaoDoAtalho, acaoDoAtalho, agruparPorDia, alternarAgendaOculta, ATALHOS_DA_AGENDA, deslocarCalendario, diasDoPeriodo, horariosOcupados, type ItemDoCalendario,
+  type AcaoDoAtalho, acaoDoAtalho, agruparPorDia, alternarAgendaOculta, ATALHOS_DA_AGENDA, deslocarCalendario, diasDoPeriodo, horariosOcupados, itemDeCompromisso, type ItemDoCalendario,
   lerEnderecoDoCalendario, modoDaVisao, periodoDaPesquisa, periodoDoCalendario, type RetanguloNaJanela, type VisaoDoCalendario, visaoPadrao,
 } from '../../dominio/agendaCalendario';
 import type { FaixaDaGrade } from '../../dominio/agendaArraste';
 import { dicaDaGradeVazia, type RascunhoDaCriacao, type TipoDaCriacao } from '../../dominio/agendaCriacao';
+import { chaveDoMembro, coresDaEquipe, extrasPermitidas } from '../../dominio/agendaExtras';
 import { hojeEmBrasilia, OPCOES_SITUACAO } from '../../dominio/agendaPresencial';
 import { caminhoListaAtualizacoes } from '../../dominio/atualizacao';
 import {
@@ -33,7 +34,7 @@ import { ItensDoDia } from './ItensDoDia';
 import { MenuCriar } from './MenuCriar';
 import { LARGURA_DA_LATERAL, MiniCalendario } from './MiniCalendario';
 import { TABULAR } from './NumeroDoDia';
-import { PainelDeAgendas, SecaoDaLateral } from './PainelDeAgendas';
+import { AgendaDaEquipe, PainelDeAgendas, SecaoDaLateral } from './PainelDeAgendas';
 import { useCalendario } from './useCalendario';
 import { useMudancaDeHorario } from './useMudancaDeHorario';
 import { UmaOpcao } from '../SeletoresDeFiltro';
@@ -75,7 +76,7 @@ type DiaAberto = { visao: VisaoDoCalendario; data: string; soAtualizacoes: boole
 type Parametros = { meus?: string; membro?: string; visao?: string; data?: string; situacao?: string | string[]; novo?: string };
 
 const NOMES_DAS_FONTES: Record<string, string> = {
-  agendas: 'Agendas', compromissos: 'Compromissos', eventos: 'Eventos', atualizacoes: 'Atualizações', resumo: 'Resumo do ano',
+  agendas: 'Agendas', compromissos: 'Compromissos', eventos: 'Eventos', atualizacoes: 'Atualizações', resumo: 'Resumo do ano', extras: 'Agendas extras',
 };
 
 /** O foco está num campo de digitar (os atalhos de teclado não valem ali). */
@@ -115,15 +116,18 @@ function algoPorCima(menuAberto: boolean): boolean {
 export function TelaDaAgenda() {
   // Os parâmetros são os da rota de dentro (o layout não os recebe em `useLocalSearchParams`).
   const p = useGlobalSearchParams<Parametros>();
-  const { pode, usuario, offline } = useSessao();
+  const { pode, usuario, offline, pagamentosHabilitados, soAlunosProprios } = useSessao();
   const { preferencias, preferenciasLidas, escolherPreferencia, modo: modoDoTema } = useTema();
   const permissoes = useMemo(() => ({
     agenda: pode('AGENDA_LER'),
     atualizacoes: pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER'),
     painel: pode('PAINEL_VER'),
     equipe: pode('ALUNO_LER') || pode('INSCRICAO_LER'),
-  }), [pode]);
+    extras: pode('AGENDA_LER') ? extrasPermitidas((x) => pode(x) && (x !== 'FINANCEIRO_LER' || pagamentosHabilitados)) : [],
+  }), [pode, pagamentosHabilitados]);
   const podeAlterar = permissoes.agenda && pode('AGENDA_ALTERAR');
+  // Agenda da equipe: quem consulta a equipe (`EQUIPE_LER`) e não está preso aos próprios alunos.
+  const verEquipe = permissoes.agenda && permissoes.equipe && pode('EQUIPE_LER') && !soAlunosProprios;
 
   const hoje = hojeEmBrasilia();
   // Celular × PC é pela janela (abaixo de 768 px há a barra de baixo, como no resto do app); o painel lateral é pelo conteúdo
@@ -160,7 +164,9 @@ export function TelaDaAgenda() {
   // A faixa "Dia todo" aberta: mora aqui para valer nas outras semanas (a grade sai da tela enquanto uma semana carrega).
   const [diaTodoAberto, setDiaTodoAberto] = useState(false);
   const [mesDoMini, setMesDoMini] = useState<string | null>(null);
+  const corPorResponsavel = verEquipe && preferencias.corPorResponsavel;
   const cal = useCalendario(permissoes, {
+    extrasLigadas: preferencias.agendasExtras, corPorResponsavel,
     diaDoAno: visao === 'ano' ? diaAberto?.data : null, mesDoMini,
     visao, data, meus, membro, situacoes, usuarioId: usuario?.id ?? null, ocultasGravadas: preferencias.agendasOcultas, preferenciasLidas,
   });
@@ -296,9 +302,18 @@ export function TelaDaAgenda() {
     setNaPagina(null);
     setEditor({ vez: vezes.current, editar: item });
   };
-  const alternar = (chave: string) => escolherPreferencia({ agendasOcultas: alternarAgendaOculta(cal.ocultas, chave) });
+  // As extras guardam as ligadas; as outras, as escondidas.
+  const alternar = (chave: string) => (permissoes.extras.some((e) => e.chave === chave)
+    ? escolherPreferencia({ agendasExtras: alternarAgendaOculta(preferencias.agendasExtras, chave) })
+    : escolherPreferencia({ agendasOcultas: alternarAgendaOculta(cal.ocultas, chave) }));
+  const coresDasPessoas = coresDaEquipe(cal.equipe.map((r) => r.id));
+  const daEquipe = verEquipe && cal.equipe.length ? <AgendaDaEquipe porCor={preferencias.corPorResponsavel} aoLigar={(v) => escolherPreferencia({ corPorResponsavel: v })}
+    pessoas={cal.equipe.map((r) => ({ chave: chaveDoMembro(r.id), nome: r.nome, cor: coresDasPessoas.get(r.id)!, fixa: true, visivel: !cal.ocultas.includes(chaveDoMembro(r.id)) }))}
+    aoAlternar={alternar} /> : null;
 
   const { de, ate } = periodoDoCalendario(visao, data);
+  // O horário livre do "Criar" não depende do que está à vista: os compromissos vêm sem o filtro por pessoa.
+  const ocupadosParaSugerir = horariosOcupados([...(cal.daJanela ?? []).filter((i) => i.origem !== 'COMPROMISSO'), ...cal.compromissosCarregados.map(itemDeCompromisso)], usuario?.id ?? null);
   const nomesDasAgendas = useMemo(() => new Map((cal.agendas ?? []).map((a) => [a.id, a.nome])), [cal.agendas]);
   const mudanca = useMudancaDeHorario({ itens: cal.itens ?? [], hoje, carregados: cal.compromissosCarregados, aoAlterado: recarregarItens });
   const itens = mudanca.itens;
@@ -340,6 +355,8 @@ export function TelaDaAgenda() {
     </> : null}
     {modo === 'ano' && cal.contagem ? <VisaoDoAno ano={Number(data.slice(0, 4))} hoje={hoje} contagem={cal.contagem} aoVerDia={verDia}
       aoAbrirMes={(primeiro) => ir({ visao: 'mes', data: primeiro.slice(0, 7) === hoje.slice(0, 7) ? undefined : primeiro }, 'push')} /> : null}
+    {modo === 'ano' && corPorResponsavel && cal.ocultas.some((c) => c.startsWith(chaveDoMembro('')))
+      ? <Texto variante="suave" accessibilityLiveRegion="polite">O filtro por pessoa não se aplica ao Ano: as contagens são de toda a equipe.</Texto> : null}
     {comSemData && modo !== 'lista' && modo !== 'proximos' && modo !== 'ano' ? <CartaoSemData semData={cal.semData} meus={meus} /> : null}
   </>;
 
@@ -387,6 +404,7 @@ export function TelaDaAgenda() {
               {menuCriar(true)}
               <MiniCalendario visao={visao} data={data} hoje={hoje} diasComItem={cal.diasComItem} aoEscolher={escolherData} aoFolhear={setMesDoMini} />
               {painel}
+              {daEquipe}
               {atrasadas}
               {Platform.OS === 'web' ? <Botao rotulo="Atalhos do teclado" tipo="fantasma" tamanho="pequeno" Icone={Keyboard} aoTocar={() => setAtalhosAbertos(true)} /> : null}
             </ScrollView>
@@ -409,6 +427,7 @@ export function TelaDaAgenda() {
     {lateral ? null : <Folha visivel={agendasAbertas} titulo="Agendas" aoFechar={() => setAgendasAbertas(false)}>
       <View style={estilos.painelDaFolha}>
         {painel}
+        {daEquipe}
         {atrasadas}
       </View>
     </Folha>}
@@ -418,7 +437,7 @@ export function TelaDaAgenda() {
       aoFechar={() => setAberto(null)} aoEditar={editarItem} aoDuplicar={podeAlterar ? abrirRascunho : undefined} meus={meus} aoAlterado={recarregarItens}
       aoAbrirDetalhesNaPagina={detalhesNaPagina ? setNaPagina : undefined} /> : null}
     {podeAlterar ? <EditorDaAgenda key={editor?.vez ?? 0} visivel={editor !== null} inicial={editor?.inicial} editar={editor?.editar}
-      responsaveis={cal.equipe} agendas={cal.agendas} carregados={cal.compromissosCarregados} ocupados={horariosOcupados(cal.daJanela, usuario?.id ?? null)}
+      responsaveis={cal.equipe} agendas={cal.agendas} carregados={cal.compromissosCarregados} ocupados={ocupadosParaSugerir}
       aoFechar={() => setEditor(null)} aoSalvar={() => { recarregarItens(); cal.recarregarAgendas(); }} /> : null}
     {rapida ? <CriacaoRapida faixa={rapida.faixa} ancora={rapida.ancora} hoje={hoje} responsaveis={cal.equipe} agendas={cal.agendas} carregados={cal.compromissosCarregados}
       aoFechar={fecharRapida} aoMudarFaixa={setMarcada} aoMaisOpcoes={(rascunho) => { fecharRapida(); abrirRascunho(rascunho); }}

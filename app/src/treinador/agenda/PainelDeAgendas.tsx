@@ -22,6 +22,7 @@ import { ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SeletorDeCor } from '../../ui/SeletorDeCor';
 import { sobre } from '../../ui/sobre';
+import { Interruptor } from '../../ui/Campos';
 import { Texto } from '../../ui/Texto';
 import { ErroDoCampo } from './CamposDoCompromisso';
 import { EventoDeExemplo, useCorDaAgenda } from './itemDaAgenda';
@@ -107,6 +108,23 @@ function LinhaDaAgenda({ agenda: a, aoAlternar, aoEditar }: { agenda: AgendaDoPa
       </Pressable>
       {aoEditar ? <IconeBotao Icone={Pencil} rotulo={`Editar a agenda ${a.nome}`} aoTocar={aoEditar} /> : null}
     </View>
+  );
+}
+
+/**
+ * Agenda da equipe (só com `EQUIPE_LER`): "Cor por responsável" pinta cada compromisso com a cor da pessoa e lista a equipe
+ * como legenda, cada uma com a caixa de mostrar ou esconder. A escolha fica no aparelho.
+ */
+export function AgendaDaEquipe({ pessoas, porCor, aoLigar, aoAlternar }: {
+  pessoas: readonly AgendaDoPainel[]; porCor: boolean; aoLigar: (v: boolean) => void; aoAlternar: (chave: string) => void;
+}) {
+  return (
+    <SecaoDaLateral titulo="Agenda da equipe" divisoria>
+      <Interruptor rotulo="Cor por responsável" valor={porCor} aoMudar={aoLigar} />
+      {porCor ? <View style={estilos.lista} role="group" aria-label="Responsáveis visíveis">
+        {pessoas.map((p) => <LinhaDaAgenda key={p.chave} agenda={p} aoAlternar={() => aoAlternar(p.chave)} />)}
+      </View> : null}
+    </SecaoDaLateral>
   );
 }
 

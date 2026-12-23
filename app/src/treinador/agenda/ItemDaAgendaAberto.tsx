@@ -64,7 +64,7 @@ function Aberto({ item, ancora = null, aoFechar, aoEditar, aoDuplicar, meus = fa
   const editar = editavel ? () => { aoFechar(); seguir(() => aoEditar(item)); } : undefined;
   const { copia } = aberto;
   const duplicar = !aoDuplicar || copia === null ? undefined : () => { if (copia) { aoFechar(); seguir(() => aoDuplicar(copia)); } };
-  const abrirDetalhes = item.origem === 'ANIVERSARIO' || item.origem === 'ATUALIZACAO' ? undefined
+  const abrirDetalhes = item.origem === 'ANIVERSARIO' || item.origem === 'ATUALIZACAO' || item.origem === 'EXTRA' ? undefined
     : aoAbrirDetalhesNaPagina ? () => { aoFechar(); seguir(() => aoAbrirDetalhesNaPagina(item)); }
       // O balão sai antes (no PC, o foco volta ao bloco, a quem a folha dos detalhes o devolve depois).
       : () => { setFase('trocando'); seguir(() => setFase('detalhes')); };

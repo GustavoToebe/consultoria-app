@@ -224,6 +224,48 @@ public class PagamentosDoAluno {
                         .filter(ContratacaoAluno::fechado).isPresent();
     }
 
+    /** Um dia do financeiro para as agendas extras ({@code valorCentavos} só na cobrança): dado financeiro, nunca em log. */
+    public record DataFinanceira(UUID alunoId, LocalDate data, Long valorCentavos) {
+        @Override
+        public String toString() {
+            return "DataFinanceira[...]";
+        }
+    }
+
+    /** Cobranças ABERTAS que ainda vão vencer (de hoje em diante) com vencimento em [{@code de}, {@code ate}]. Desligado: nada. */
+    @Transactional(readOnly = true)
+    public List<DataFinanceira> cobrancasAVencer(LocalDate de, LocalDate ate, UUID responsavelId) {
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        LocalDate desde = de.isBefore(hoje) ? hoje : de;
+        if (!propriedades.habilitado() || desde.isAfter(ate)) {
+            return List.of();
+        }
+        return cobrancas.doPeriodo(CobrancaAluno.Situacao.ABERTA, desde, ate, responsavelId).stream()
+                .map(c -> new DataFinanceira(c.getAlunoId(), c.getVencimento(), c.getValorCentavos())).toList();
+    }
+
+    /**
+     * Último dia da vigência das contratações ATIVAS que caem em [{@code de}, {@code ate}], pela mesma regra da Visão geral
+     * ({@link VigenciaDoPlano}): o mensal recorrente não tem fim e fica de fora. Desligado: nada.
+     * shortcut: no recorrente só o ciclo em curso; projetar os próximos quando alguém pedir.
+     */
+    @Transactional(readOnly = true)
+    public List<DataFinanceira> fimDeContratos(LocalDate de, LocalDate ate, UUID responsavelId) {
+        if (!propriedades.habilitado()) {
+            return List.of();
+        }
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        return contratacoes.ativasDoEscopo(ContratacaoAluno.Situacao.ATIVA, responsavelId).stream()
+                .filter(c -> c.fechado() || c.getPeriodicidade() != PeriodoDoPlano.MENSAL)
+                .map(c -> {
+                    // O término é exclusivo (o primeiro dia depois do ciclo).
+                    LocalDate termino = VigenciaDoPlano.de(c, hoje).termino();
+                    return termino == null ? null : new DataFinanceira(c.getAlunoId(), termino.minusDays(1), null);
+                })
+                .filter(d -> d != null && !d.data().isBefore(de) && !d.data().isAfter(ate))
+                .toList();
+    }
+
     /** Se o aluno tem ao menos uma cobrança ABERTA vencida (antes de hoje em Brasília). */
     @Transactional(readOnly = true)
     public boolean temCobrancaVencida(UUID alunoId) {

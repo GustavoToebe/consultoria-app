@@ -411,7 +411,9 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
         await expect(page.getByRole('heading', { name: 'Minhas agendas', exact: true })).toBeVisible();
         // Cada agenda é uma caixa de marcar (não um chip de filtro): o "Editar a agenda Pessoal" é botão e não conta.
         const agendas = page.getByRole('group', { name: 'Agendas visíveis' }).getByRole('checkbox');
-        await expect(agendas).toHaveCount(3);
+        // Etapa 4: às 3 somam-se as extras que o perfil pode ver (aniversários e feriados), desligadas.
+        await expect(agendas).toHaveCount(5);
+        for (const nome of [/^Aniversários/, /^Feriados nacionais/]) await expect(page.getByRole('checkbox', { name: nome })).not.toBeChecked();
         await expect(page.getByRole('checkbox', { name: 'Compromissos com alunos, cor Índigo. Mostrar na agenda', exact: true })).toBeChecked();
         await expect(page.getByRole('checkbox', { name: 'Atualizações, cor Ardósia. Mostrar na agenda', exact: true })).toBeChecked();
         await expect(page.getByRole('checkbox', { name: 'Pessoal, cor Azul. Mostrar na agenda', exact: true })).toBeChecked();

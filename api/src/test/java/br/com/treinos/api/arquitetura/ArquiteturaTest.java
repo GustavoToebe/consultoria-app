@@ -286,7 +286,7 @@ class ArquiteturaTest {
                                 // "Meus dados" (cadastro, telefone, endereço, sexo e CPF vazio) e ciclo da própria aluna (hasRole ALUNO, sempre a da sessão).
                                 // A leitura do treinador declara PERM_ALUNO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "MeusDadosDoAlunoController", "CicloAlunoController",
-                                // Próximos compromissos da agenda presencial do próprio aluno (hasRole ALUNO, sempre o da sessão, só leitura).
+                                // Próximos compromissos da agenda presencial do próprio aluno e o "Vou"/"Não posso" dele (hasRole ALUNO, sempre o da sessão).
                                 "AlunoCompromissosController",
                                 // Avisos de compromisso do próprio aluno (hasRole ALUNO, sempre o da sessão): os não vistos e marcar como visto.
                                 "AlunoAvisosDeCompromissoController",

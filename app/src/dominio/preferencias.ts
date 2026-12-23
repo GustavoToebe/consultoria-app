@@ -128,6 +128,10 @@ export interface Preferencias {
    * existe mais fica guardado (a leitura da lista pode ter falhado): quem usa filtra com `agendasOcultasValidas`.
    */
   agendasOcultas: string[];
+  /** Agendas extras ligadas na Agenda (`dominio/agendaExtras`); nenhuma por padrão. */
+  agendasExtras: string[];
+  /** Agenda da equipe: cor por responsável. */
+  corPorResponsavel: boolean;
   /**
    * Só treinador: as horas à vista na grade do Dia e da Semana (22/12). Fora delas a grade fica recolhida, e abre quando há
    * algo marcado (`dominio/agendaPorDia.horasDaGrade`).
@@ -213,6 +217,8 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   lembretesCompromisso: false,
   avisoNoCelular: false,
   agendasOcultas: [],
+  agendasExtras: [],
+  corPorResponsavel: false,
   horarioDeTrabalho: { inicio: 6, fim: 22 },
   agruparAtualizacoes: true,
   gruposRecolhidos: [],
@@ -310,6 +316,8 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     lembretesCompromisso: typeof o.lembretesCompromisso === 'boolean' ? o.lembretesCompromisso : PREFERENCIAS_PADRAO.lembretesCompromisso,
     avisoNoCelular: typeof o.avisoNoCelular === 'boolean' ? o.avisoNoCelular : PREFERENCIAS_PADRAO.avisoNoCelular,
     agendasOcultas: agendasOcultasDe(o.agendasOcultas),
+    agendasExtras: agendasOcultasDe(o.agendasExtras),
+    corPorResponsavel: o.corPorResponsavel === true,
     horarioDeTrabalho: horarioDeTrabalhoDe(o.horarioDeTrabalho),
     agruparAtualizacoes: typeof o.agruparAtualizacoes === 'boolean' ? o.agruparAtualizacoes : PREFERENCIAS_PADRAO.agruparAtualizacoes,
     gruposRecolhidos: gruposRecolhidosDe(o.gruposRecolhidos),
@@ -362,7 +370,7 @@ function painelDoInicioDe(valor: unknown, diasLegado?: unknown): PainelDoInicioP
   };
 }
 
-/** Lista de textos sem repetir, sem vazio nem texto enorme, até o teto; qualquer outra coisa vira "nenhuma oculta". */
+/** Lista de textos sem repetir, sem vazio nem texto enorme, até o teto; qualquer outra coisa vira lista vazia (chaves de agenda). */
 function agendasOcultasDe(valor: unknown): string[] {
   if (!Array.isArray(valor)) return [];
   const itens = valor.filter((v): v is string => typeof v === 'string' && v.length > 0 && v.length <= AGENDA_OCULTA_TAMANHO_MAXIMO);

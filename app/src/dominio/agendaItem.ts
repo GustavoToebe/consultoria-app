@@ -98,13 +98,13 @@ export function alunosAVista<T>(lista: readonly T[], limite = 3): { visiveis: T[
 }
 
 /** O que cada linha do balão e dos detalhes diz; o ícone é de quem desenha. */
-export type TipoDaLinha = 'quando' | 'repeticao' | 'agenda' | 'responsavel' | 'local' | 'notificacoes' | 'descricao' | 'observacao';
+export type TipoDaLinha = 'quando' | 'repeticao' | 'agenda' | 'responsavel' | 'confirmacao' | 'local' | 'notificacoes' | 'descricao' | 'observacao';
 export interface LinhaDoItem { tipo: TipoDaLinha; texto: string }
 
 /** Campos possíveis do item; vazio, nulo ou só espaços não vira linha (nada de "Local —"). */
 export type CamposDoItem = Partial<Record<TipoDaLinha, string | null | undefined>>;
 
-const ORDEM_DAS_LINHAS: readonly TipoDaLinha[] = ['quando', 'repeticao', 'agenda', 'responsavel', 'local', 'notificacoes', 'descricao', 'observacao'];
+const ORDEM_DAS_LINHAS: readonly TipoDaLinha[] = ['quando', 'repeticao', 'agenda', 'responsavel', 'confirmacao', 'local', 'notificacoes', 'descricao', 'observacao'];
 
 /** As linhas na ordem fixa, só as que têm texto. */
 export function linhasDoItem(campos: CamposDoItem): LinhaDoItem[] {
