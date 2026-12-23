@@ -88,6 +88,11 @@ class ComunicadoRepositorio {
                 + "on conflict (usuario_id, comunicado_id) do nothing", usuarioId, comunicadoId, consultoriaId);
     }
 
+    void desmarcarLido(UUID consultoriaId, UUID usuarioId, UUID comunicadoId) {
+        jdbc.update("delete from comunicado_leitura where usuario_id = ? and comunicado_id = ? and consultoria_id = ?",
+                usuarioId, comunicadoId, consultoriaId);
+    }
+
     void marcarTodosLidos(UUID consultoriaId, UUID usuarioId, String papel, Instant agora) {
         jdbc.update("insert into comunicado_leitura (usuario_id, comunicado_id, consultoria_id) select ?, c.id, ? from comunicado c "
                 + "where " + VISIVEL + " on conflict (usuario_id, comunicado_id) do nothing",

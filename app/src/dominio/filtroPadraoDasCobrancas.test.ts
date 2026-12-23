@@ -1,6 +1,6 @@
 import { atalhoDasSituacoes, comOAtalho } from './atalhosDeCobrancas';
 import {
-  enderecoDasCobrancas, filtroPadraoDasCobrancas, filtrosDaAbaDeCobrancas, mesesDoFiltro, mesVizinho, rotuloDoVencimento, temChaveDasCobrancas,
+  enderecoDasCobrancas, escolhaDoVencimento, filtroPadraoDasCobrancas, filtrosDaAbaDeCobrancas, temChaveDasCobrancas,
 } from './filtroPadraoDasCobrancas';
 import {
   chipsDasCobrancas, cobrancasParaApi, comOVencimento, descricaoDasCobrancas, lerCobrancasDoEndereco, limpoDasCobrancas, SEM_FILTROS_DE_COBRANCAS,
@@ -63,25 +63,10 @@ describe('filtro padrão das cobranças', () => {
     expect(lerCobrancasDoEndereco({ mesVencimento: '2026-10', de: '2026-10-05' }).mesVencimento).toBeNull();
   });
 
-  it('os meses da lista: o mês seguinte, o atual e 11 anteriores, por extenso; o escolhido de fora entra no lugar dele', () => {
-    const meses = mesesDoFiltro('2026-01-15');
-    expect(meses).toHaveLength(13);
-    expect(meses.slice(0, 3)).toEqual([
-      { valor: '2026-02', rotulo: 'Fevereiro 2026' }, { valor: '2026-01', rotulo: 'Janeiro 2026' }, { valor: '2025-12', rotulo: 'Dezembro 2025' },
-    ]);
-    expect(meses.at(-1)?.valor).toBe('2025-02');
-    expect(mesesDoFiltro('2026-01-15', '2024-05').at(-1)).toEqual({ valor: '2024-05', rotulo: 'Maio 2024' });
-    expect(mesesDoFiltro('2026-01-15', '2027-03')[0].valor).toBe('2027-03');
-    expect(mesesDoFiltro('2026-01-15', '2026-01')).toHaveLength(13);
-  });
-
-  it('as setas viram o ano e o seletor diz o vencimento em vigor', () => {
-    expect([mesVizinho('2026-12', 1), mesVizinho('2026-01', -1)]).toEqual(['2027-01', '2025-12']);
+  it('o vencimento em vigor vira a escolha do seletor de mês, e volta dela', () => {
     const f = filtroPadraoDasCobrancas(HOJE);
-    expect(rotuloDoVencimento(f)).toBe('Novembro 2026');
-    expect(rotuloDoVencimento(comOVencimento(f, null))).toBe('Todos os meses');
-    expect(rotuloDoVencimento(comOVencimento(f, { proximos7Dias: true }))).toBe('Próximos 7 dias');
-    expect(rotuloDoVencimento(comOVencimento(f, { periodo: { de: '2026-11-01', ate: '2026-11-15' } }))).toBe('01/11/2026 a 15/11/2026');
+    for (const escolha of [{ mes: '2027-01' }, { proximos7Dias: true as const }, { periodo: { de: '2026-11-01', ate: '2026-11-15' } }, null])
+      expect(escolhaDoVencimento(comOVencimento(f, escolha))).toEqual(escolha);
   });
 });
 

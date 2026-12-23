@@ -152,7 +152,7 @@ async function medirOPainel(page: Page) {
       const titulo = h.textContent ?? '';
       const abrir = document.querySelector(`[role="button"][aria-label="Abrir ${titulo}"]`);
       const atualizar = document.querySelector(`[role="button"][aria-label="Atualizar ${titulo}"]`);
-      // A descrição da faixa é a irmã da linha do título.
+      // A descrição da faixa é a irmã do título, na mesma linha.
       const descricao = h.parentElement?.nextElementSibling?.textContent ? caixa(h.parentElement.nextElementSibling) : null;
       const linhas = Math.round(caixa(h).height / parseFloat(getComputedStyle(h).lineHeight));
       return abrir && atualizar ? [{ titulo, h: caixa(h), abrir: caixa(abrir), atualizar: caixa(atualizar), descricao, linhas }] : [];
@@ -165,8 +165,10 @@ async function medirOPainel(page: Page) {
       iconesSeparados: blocos.filter((b) => Math.abs(b.abrir.top - b.atualizar.top) > 1).map((b) => b.titulo),
       iconesAbaixoDoTitulo: blocos.filter((b) => b.abrir.top >= b.h.bottom).map((b) => b.titulo),
       tituloCobreIcone: blocos.filter((b) => b.abrir.top < b.h.bottom && b.h.right > b.abrir.left + 0.5).map((b) => b.titulo),
-      descricaoSobreOTitulo: blocos.filter((b) => b.descricao && b.descricao.top < b.h.bottom - 0.5).map((b) => b.titulo),
-      tituloEmDuasLinhasComDescricao: blocos.filter((b) => b.descricao && b.linhas > 1).length,
+      comDescricao: blocos.filter((b) => b.descricao).length,
+      descricaoForaDaLinhaDoTitulo: blocos.filter((b) => b.descricao && (b.descricao.top < b.h.top - 0.5 || b.descricao.bottom > b.h.bottom + 0.5)).map((b) => b.titulo),
+      descricaoSobreOTitulo: blocos.filter((b) => b.descricao && b.descricao.left < b.h.right - 0.5).map((b) => b.titulo),
+      tituloEmDuasLinhas: blocos.filter((b) => b.linhas > 1).map((b) => b.titulo),
       total: blocos.length,
     };
   });
@@ -189,11 +191,12 @@ for (const [largura, recolhido, colunas, blocos] of [[390, false, 1, 1], [1280, 
     expect(m.foraDaTela).toEqual([]);
     expect(m.iconesSeparados).toEqual([]);
     expect(m.tituloCobreIcone).toEqual([]);
-    // 15/11: título que quebra em duas linhas ("Recebido e lançamentos" em 390) empurra a descrição, não fica por baixo dela.
+    // 22/12: o cabeçalho tem uma linha só em qualquer largura (título, descrição ao lado dele e ícones); o que não cabe corta com "…".
+    expect(m.comDescricao).toBeGreaterThan(0);
+    expect(m.descricaoForaDaLinhaDoTitulo).toEqual([]);
     expect(m.descricaoSobreOTitulo).toEqual([]);
-    if (largura === 390) expect(m.tituloEmDuasLinhasComDescricao).toBeGreaterThan(0);
-    // No PC, cada bloco tem largura para o título e os três ícones numa linha; no celular os ícones podem descer juntos.
-    if (colunas > 1) expect(m.iconesAbaixoDoTitulo).toEqual([]);
+    expect(m.tituloEmDuasLinhas).toEqual([]);
+    expect(m.iconesAbaixoDoTitulo).toEqual([]);
     if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/inicio-${largura}${recolhido ? '-recolhido' : ''}.png` });
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
@@ -465,6 +468,8 @@ test('Editar: P·M·G muda a largura do bloco na hora (prévia) e fica gravado',
   await expect(page.getByRole('button', { name: 'Atualizar Alunos' })).toBeVisible();
   expect(await larguraDoBloco(page, 'Alunos')).toBeGreaterThan(umaColuna * 2.5);
   expect(await preferenciaGravada(page)).toMatchObject({ tamanhos: { alunos: 3 } });
+  // O `history.go(-1)` da guarda de saída assenta antes do reload (senão ele aborta ou trava, como no teste de restaurar o padrão).
+  await expect.poll(() => page.evaluate(() => (history.state as { folhaNivel?: number } | null)?.folhaNivel ?? 0)).toBe(0);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Atualizar Alunos' })).toBeVisible();
   expect(await larguraDoBloco(page, 'Alunos')).toBeGreaterThan(umaColuna * 2.5);
@@ -563,6 +568,8 @@ test('Editar só pelo teclado, sem arrastar: cada ação devolve o foco a um lug
   await page.keyboard.press('Enter');
   await expect(tamanho(page, 'Treinos', 'Médio')).toHaveAttribute('aria-checked', 'true');
   await expect(tamanho(page, 'Treinos', 'Médio')).toBeFocused();
+  // A grade se redesenha e o foco volta no quadro seguinte (`focarDepois`): sem esperar o quadro, ele tira o foco do Salvar.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
   await botaoSalvar(page).focus();
   await page.keyboard.press('Enter');

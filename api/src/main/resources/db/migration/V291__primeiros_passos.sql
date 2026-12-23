@@ -5,7 +5,7 @@
 --
 -- Para desfazer (antes de o app consumir as rotas):
 --   DROP TABLE primeiros_passos_marca;
---   DELETE FROM flyway_schema_history WHERE version = '210';
+--   DELETE FROM flyway_schema_history WHERE version = '291';
 CREATE TABLE primeiros_passos_marca (
     consultoria_id uuid        NOT NULL,
     usuario_id     uuid        NOT NULL,

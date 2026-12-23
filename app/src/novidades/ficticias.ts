@@ -4,9 +4,9 @@ import type { Novidade } from './leitura';
  * Novidades FICTÍCIAS dos testes de tela (e2e): o export do Playwright liga `EXPO_PUBLIC_NOVIDADES_FICTICIAS=1`
  * (`playwright.config.ts`) e o app usa esta lista no lugar da gerada. Nenhum build de verdade liga a chave. Cobrem os casos
  * do e2e: destaques e não destaques, os três tipos, `para` com permissão, rascunho (não aparece no build de produção),
- * link, vídeo do YouTube com capítulos e vídeo fora do YouTube.
+ * link, vídeo do YouTube com capítulos, vídeo fora do YouTube e as de público interno e aluno (não aparecem para o treinador).
  */
-const base = { destaque: false, para: [] as string[], status: 'publicado' as const, link: null, video: null, capitulos: [], prs: [] };
+const base = { destaque: false, publico: 'treinador' as const, para: [] as string[], status: 'publicado' as const, link: null, video: null, capitulos: [], prs: [] };
 
 /**
  * Volume da grade larga: 12 novidades de dezembro só para quem tem `CONTA_LER` (o acesso total do teste-guarda e os e2e da
@@ -48,5 +48,13 @@ export const NOVIDADES_FICTICIAS: readonly Novidade[] = [
   {
     ...base, id: 'nov-teste-rascunho-secreto', data: '2026-12-09', titulo: 'Rascunho fictício que não aparece', tipo: 'novidade', destaque: true, area: 'Geral',
     status: 'rascunho', resumo: 'Rascunho fictício: só no desenvolvimento.', corpo: 'Corpo do rascunho fictício.',
+  },
+  {
+    ...base, id: 'nov-teste-interna', data: '2026-12-08', titulo: 'Novidade interna fictícia', tipo: 'melhoria', destaque: true, area: 'Geral', publico: 'interno',
+    resumo: 'Só da equipe do Overtraining.', corpo: 'Corpo interno fictício.',
+  },
+  {
+    ...base, id: 'nov-teste-do-aluno', data: '2026-12-08', titulo: 'Novidade fictícia só do aluno', tipo: 'melhoria', area: 'Geral', publico: 'aluno',
+    resumo: 'Só para o aluno.', corpo: 'Corpo fictício do aluno.',
   },
 ];

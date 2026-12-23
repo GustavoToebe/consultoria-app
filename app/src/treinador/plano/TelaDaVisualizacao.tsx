@@ -11,6 +11,7 @@ import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { textoDoErro } from '../../ui/erros';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { NoPlano } from '../../ui/NoPlano';
 import { Selo } from '../../ui/Selo';
@@ -59,7 +60,8 @@ export function TelaDaVisualizacao({ cabecalho, visibilidade, previa, pdf, edita
   const [aberta, setAberta] = useState<PreviaDoPlano | null>(() => (ver === 'aluno' && previa ? previa() : null));
   const fechar = () => {
     setAberta(null);
-    if (ver) router.setParams({ ver: undefined });
+    // A folha da prévia ocupa uma entrada do histórico com o mesmo endereço: tirar o `?ver` antes de ela voltar seria desfeito.
+    if (ver) depoisDeFecharAsFolhas(() => router.setParams({ ver: undefined }));
   };
   const [gerando, setGerando] = useState(false);
   const gerarPdf = () => {

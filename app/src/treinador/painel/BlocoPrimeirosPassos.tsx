@@ -4,7 +4,7 @@ import {
   Users, UsersRound, Wallet, X, LibraryBig, type LucideIcon,
 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { MarcaDosPrimeirosPassos } from '../../api/tipos';
 import { ALVO_PRIMEIROS_PASSOS } from '../../dominio/passeio';
@@ -12,7 +12,7 @@ import {
   FRASE_CONCLUIDO, FRASE_CONCLUIDO_SEM_OPCIONAIS, resumoDosFeitos, TITULO_CONCLUIDO, TITULO_DO_BLOCO, type BotaoDoPasso, type IconeDoPasso, type PassoMontado, type PrimeirosPassos,
 } from '../../dominio/primeirosPassos';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../tema/tokens';
 import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
@@ -48,6 +48,7 @@ interface Acoes {
  * Primeiros passos no topo do Início (fora do "Editar"). "Para começar": o próximo passo aberto, com o único botão principal do
  * Início, os outros em uma linha e os feitos recolhidos; só ele conta no andamento. "Aproveite mais": os recursos opcionais, com o
  * ganho de cada um. Terminado, o título vira "Tudo pronto para atender" (`usePrimeirosPassos` o tira na visita seguinte).
+ * No celular a faixa (uma linha só) fica com o título e a seta (ou o X); o andamento e o Dispensar vão para o corpo.
  */
 export function BlocoPrimeirosPassos({ passos, aoDispensar, ...acoes }: { passos: PrimeirosPassos; aoDispensar: () => void } & Acoes) {
   const { cores } = useTema();
@@ -55,12 +56,14 @@ export function BlocoPrimeirosPassos({ passos, aoDispensar, ...acoes }: { passos
   const alvo = useAlvoDoPasseio(ALVO_PRIMEIROS_PASSOS);
   const [recolhido, setRecolhido] = useState(false);
   const { comecar, aproveite, concluido } = passos;
-  const estreito = largura > 0 && largura < ESTREITO;
+  const janela = useWindowDimensions().width;
+  // Antes da medida vale a janela: o celular já abre no desenho dele, sem um quadro no do computador.
+  const estreito = (largura || janela) < ESTREITO;
   const temAproveite = aproveite.faltam.length + aproveite.feitos.length > 0;
   const Seta = recolhido ? ChevronDown : ChevronUp;
-  const noAlto = concluido ? (
-    <IconeBotao Icone={X} moldura rotulo="Tirar os primeiros passos do Início" aoTocar={aoDispensar} />
-  ) : (
+  // A faixa tem uma linha só (`FaixaDoPainel`): no celular o andamento e o Dispensar não cabem ao lado do título.
+  const celular = janela < LARGURA_MENU_LATERAL;
+  const andamento = (
     <>
       <View style={estilos.progresso}>
         <Texto variante="rotulo" numerico cor={cores.texto}>{passos.progresso}</Texto>
@@ -69,6 +72,13 @@ export function BlocoPrimeirosPassos({ passos, aoDispensar, ...acoes }: { passos
         </View>
       </View>
       <Botao rotulo="Dispensar" rotuloAcessivel="Dispensar os primeiros passos" tipo="fantasma" aoTocar={aoDispensar} />
+    </>
+  );
+  const noAlto = concluido ? (
+    <IconeBotao Icone={X} moldura rotulo="Tirar os primeiros passos do Início" aoTocar={aoDispensar} />
+  ) : (
+    <>
+      {celular ? null : andamento}
       <IconeBotao Icone={Seta} moldura rotulo={recolhido ? 'Mostrar os primeiros passos' : 'Recolher os primeiros passos'} aoTocar={() => setRecolhido((v) => !v)} />
     </>
   );
@@ -85,16 +95,17 @@ export function BlocoPrimeirosPassos({ passos, aoDispensar, ...acoes }: { passos
     </Grupo>
   );
   return (
-    <Cartao cabecalho={concluido
-      ? <FaixaDoPainel titulo={TITULO_CONCLUIDO} descricao={temAproveite ? FRASE_CONCLUIDO : FRASE_CONCLUIDO_SEM_OPCIONAIS} acoes={noAlto} />
-      : <FaixaDoPainel ref={alvo} titulo={TITULO_DO_BLOCO} acoes={noAlto} />}>
+    <Cartao cabecalho={<FaixaDoPainel ref={concluido ? undefined : alvo} titulo={concluido ? TITULO_CONCLUIDO : TITULO_DO_BLOCO} acoes={noAlto} />}>
+      {/* No corpo e não na faixa: a frase tem mais de uma linha. */}
+      {concluido ? <Texto variante="suave">{temAproveite ? FRASE_CONCLUIDO : FRASE_CONCLUIDO_SEM_OPCIONAIS}</Texto> : null}
+      {celular && !concluido ? <View style={estilos.andamento}>{andamento}</View> : null}
       {recolhido && !concluido ? null : (
         <View onLayout={aoMedir} testID="primeiros-passos" style={[estilos.grupos, largura >= LADO_A_LADO && temAproveite ? estilos.ladoALado : null]}>
           <View style={largura >= LADO_A_LADO && temAproveite ? estilos.comecar : null}>{grupoComecar}</View>
           {temAproveite ? (
             <View style={largura >= LADO_A_LADO ? estilos.aproveite : null}>
               <Grupo titulo="Aproveite mais" detalhe="Opcional">
-                <Grade gap={espaco(1.5)} colunas={(l) => (l >= DUAS_COLUNAS ? 2 : 1)}>
+                <Grade gap={espaco(3)} colunas={(l) => (l >= DUAS_COLUNAS ? 2 : 1)}>
                   {aproveite.faltam.map((p) => <PassoOpcional key={p.id} passo={p} estreito={estreito} aoAbrir={acoes.aoAbrir} />)}
                 </Grade>
                 <Feitos passos={aproveite.feitos} />
@@ -246,7 +257,7 @@ const estilos = StyleSheet.create({
   textoDoAberto: { flex: 1, minWidth: 0, gap: espaco(1), maxWidth: 560 },
   tituloDoAberto: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: 28 },
   // O recuo do passo aberto: os números de todos ficam na mesma coluna.
-  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), minHeight: ALVO_TOQUE, paddingLeft: espaco(2) + 1 },
+  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: espaco(1.5), minHeight: ALVO_TOQUE, paddingLeft: espaco(2) + 1 },
   tituloDaLinha: { flexShrink: 1, width: 280 },
   numero: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   bloqueio: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), flexShrink: 1 },
@@ -258,4 +269,5 @@ const estilos = StyleSheet.create({
   feitos: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: espaco(1), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1), marginLeft: -espaco(1), borderRadius: RAIO_CONTROLE },
   listaDosFeitos: { gap: espaco(1), paddingBottom: espaco(1) },
   itemFeito: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: 24 },
+  andamento: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
 });

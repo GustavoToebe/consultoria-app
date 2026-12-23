@@ -116,6 +116,8 @@ for (const largura of [1920, 3440]) {
 
 test('1280: a sessão do dia tem o apoio de 380 à esquerda, com o começar antes de "Outras datas", e os exercícios ao lado', async ({ page }) => {
   await abrir(page, 1280, '/aluno/sessao/sa?data=2026-10-19');
+  // O primeiro desenho é uma pilha (a `Tela` e o arranjo ainda não se mediram): as caixas só valem com o apoio ao lado.
+  await expect.poll(async () => Math.round((await caixa(page.getByRole('complementary', { name: 'Resumo do treino' }))).width)).toBe(380);
   const comecar = await caixa(page.getByRole('button', { name: 'Começar treino', exact: true }));
   const outras = await caixa(page.getByRole('heading', { name: 'Outras datas' }));
   expect(comecar.y).toBeLessThan(outras.y);

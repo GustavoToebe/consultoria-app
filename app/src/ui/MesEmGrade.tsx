@@ -30,6 +30,8 @@ interface Props<T extends { data: string }> {
   motivoProximo?: string;
   /** Setas do teclado com a grade em foco (web): ← → um dia, ↑ ↓ uma semana. */
   aoAndar: (dias: number) => void;
+  /** Enter ou Espaço com a grade em foco (web): escolhe o dia em que as setas pararam. */
+  aoEscolher?: () => void;
   aoFocar?: () => void;
   /** Entre o mês e a grade (o resumo do mês). */
   children?: ReactNode;
@@ -40,7 +42,7 @@ interface Props<T extends { data: string }> {
  * (também deslizando), as letras de segunda a domingo e as semanas. A grade é uma parada só no Tab e as setas andam pelos
  * dias; quem usa decide o que é cada dia (`desenharDia`, com o {@link DiaDaGrade}) e o que andar faz.
  */
-export function MesEmGrade<T extends { data: string }>({ titulo, rotulo, semanas, desenharDia, aoAnterior, aoProximo, motivoAnterior, motivoProximo, aoAndar, aoFocar, children }: Props<T>) {
+export function MesEmGrade<T extends { data: string }>({ titulo, rotulo, semanas, desenharDia, aoAnterior, aoProximo, motivoAnterior, motivoProximo, aoAndar, aoEscolher, aoFocar, children }: Props<T>) {
   const { cores } = useTema();
   const [focada, setFocada] = useState(false);
   const deslize = Gesture.Pan().runOnJS(true).activeOffsetX([-24, 24]).failOffsetY([-12, 12]).onEnd((e) => {
@@ -51,6 +53,11 @@ export function MesEmGrade<T extends { data: string }>({ titulo, rotulo, semanas
     ? {
         tabIndex: 0 as const,
         onKeyDown: (evento: { key: string; preventDefault?: () => void }) => {
+          if (aoEscolher && focada && (evento.key === 'Enter' || evento.key === ' ')) {
+            evento.preventDefault?.();
+            aoEscolher();
+            return;
+          }
           const salto = SALTOS[evento.key];
           if (salto === undefined) return;
           evento.preventDefault?.();
@@ -75,7 +82,7 @@ export function MesEmGrade<T extends { data: string }>({ titulo, rotulo, semanas
         <View
           {...teclado}
           accessibilityLabel={rotulo}
-          accessibilityHint={Platform.OS === 'web' ? 'Use as setas para andar pelos dias.' : undefined}
+          accessibilityHint={Platform.OS === 'web' ? `Use as setas para andar pelos dias${aoEscolher ? ' e Enter para escolher' : ''}.` : undefined}
           style={[estilos.grade, { outlineColor: cores.anelFoco, outlineStyle: 'solid', outlineWidth: focada ? 2 : 0, outlineOffset: 2 }]}>
           <View style={estilos.semana} aria-hidden>
             {LETRAS_DA_SEMANA.map((letra, i) => (

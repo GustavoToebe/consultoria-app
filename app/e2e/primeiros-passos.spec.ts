@@ -23,7 +23,7 @@ const DO_MEMBRO = [
 ];
 const DO_DONO = [
   ...DO_MEMBRO, 'MARCA_LER', 'MARCA_ALTERAR', 'FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'CONTRATO_LER', 'CONTRATO_ALTERAR', 'USUARIO_LER', 'USUARIO_ALTERAR',
-  'COMUNIDADE_LER', 'COMUNIDADE_MODERAR',
+  'COMUNIDADE_LER', 'COMUNIDADE_MODERAR', 'EQUIPE_LER',
 ];
 
 const PAINEL: PainelTreinador = {
@@ -299,9 +299,12 @@ for (const [largura, altura, ladoALado, colunas] of [
         const cartao = el.getBoundingClientRect();
         return [...el.querySelectorAll<HTMLElement>('[role="button"]')].map((b) => {
           const r = b.getBoundingClientRect();
-          // O texto mais perto do botão na mesma linha, à esquerda (o fim do texto de verdade, não o da caixa).
+          // O texto mais perto do botão na mesma linha, à esquerda (o fim do texto de verdade, não o da caixa), dentro do grupo
+          // dele: lado a lado, o texto de "Para começar" na mesma altura não é o do botão de "Aproveite mais".
+          let grupo: HTMLElement = b;
+          while (grupo !== el && !grupo.querySelector('h3, [role="heading"][aria-level="3"]')) grupo = grupo.parentElement!;
           let fim = -Infinity;
-          const andar = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const andar = document.createTreeWalker(grupo, NodeFilter.SHOW_TEXT);
           while (andar.nextNode()) {
             if (b.contains(andar.currentNode)) continue;
             const faixa = document.createRange();

@@ -19,7 +19,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /**
- * Primeiros passos do Início (V210): o que a consultoria já fez (dado real ou "já conferi" de alguém da equipe) e se a pessoa
+ * Primeiros passos do Início (V291): o que a consultoria já fez (dado real ou "já conferi" de alguém da equipe) e se a pessoa
  * dispensou. Os passos (texto, ordem, destino e permissão) moram no app; aqui só os fatos, e só os que o perfil pode saber.
  */
 @Service

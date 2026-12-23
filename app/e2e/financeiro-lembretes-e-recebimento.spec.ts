@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { TEXTO_COMBINE_COM_O_TREINADOR } from '../src/dominio/financeiro';
-import { FALTA_PIX } from '../src/dominio/formasDeRecebimento';
+import { FALTA_PIX } from '../src/dominio/previaDoRecebimento';
 import { AVISO_DO_LINK_PROPRIO } from '../src/dominio/recebimento';
 import { erroApi, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
@@ -231,23 +231,22 @@ test('recebimento: "O que o aluno vê" segue a tela; Pix ligado sem dados diz o 
   await page.setViewportSize({ width: 1280, height: 900 });
   const { errosDaPagina } = await abrir(page, 'recebimento', estadoFinanceiro({ recebimento: { ...RECEBIMENTO_CONFIGURADO } }));
   // A prévia é desenho (o celular com a cobrança do aluno, 28/11): o leitor de tela lê o resumo da imagem, com os botões.
-  const previa = page.getByRole('img', { name: /^Prévia na web:/ });
+  const previa = page.getByRole('img', { name: /^Prévia, A vencer:/ });
 
   // Padrão: só a InfinitePay (configurada).
-  await expect(previa).toHaveAccessibleName(/Botões: Pagar\.$/);
+  await expect(previa).toHaveAccessibleName(/botões Pagar\.$/);
   await page.getByRole('switch', { name: 'Link de pagamento próprio' }).click();
-  await expect(previa).toHaveAccessibleName(/Botões: Pagar pela InfinitePay, Pagar pelo link do treinador\.$/);
+  await expect(previa).toHaveAccessibleName(/botões Pagar pela InfinitePay, Pagar pelo link do treinador\.$/);
   await expect(page.getByText(AVISO_DO_LINK_PROPRIO)).toBeVisible();
   await page.getByRole('switch', { name: 'Pix copia e cola' }).click();
   await expect(page.getByText(FALTA_PIX)).toBeVisible();
   // A forma ligada sem configuração ganha o selo do que falta; o Pix sem dados não entra nos botões.
   await expect(page.getByText(/Falta a chave Pix/)).toBeVisible();
-  await expect(previa).toHaveAccessibleName(/Botões: Pagar pela InfinitePay, Pagar pelo link do treinador\.$/);
+  await expect(previa).toHaveAccessibleName(/botões Pagar pela InfinitePay, Pagar pelo link do treinador\.$/);
 
-  // Ver como iPhone, com a chave da loja desligada (padrão do /eu): só valor e vencimento, sem botão.
-  await page.getByRole('radiogroup', { name: 'Ver como' }).getByRole('radio', { name: 'iPhone', exact: true }).click();
-  await expect(page.getByRole('img', { name: /^Prévia no iPhone: .*Só o valor e o vencimento, sem botão de pagamento\.$/ })).toBeVisible();
-  await page.getByRole('radiogroup', { name: 'Ver como' }).getByRole('radio', { name: 'Web', exact: true }).click();
+  // Sem seletor de aparelho (22/12): com as chaves das lojas desligadas (padrão deste /eu), a diferença é uma linha de texto.
+  await expect(page.getByRole('radiogroup', { name: 'Ver como' })).toHaveCount(0);
+  await expect(page.getByText('No app do iPhone e do Android: só valor e vencimento, sem botão (regra das lojas).')).toBeVisible();
 
   // Tudo desligado: nenhum botão, a frase de combinar com o treinador (o Manual).
   await page.getByRole('switch', { name: 'InfinitePay' }).click();
@@ -283,21 +282,26 @@ const LARGURAS_DA_REVISAO = [[1366, 768], [1920, 1080], [2560, 1440], [3440, 144
 const cartaoCom = (page: Page, titulo: string) =>
   page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) });
 
-/**
- * A moldura do aparelho termina no fim do conteúdo dela; as notas encostam na base do cartão (11/12, pedido do Gustavo: com as
- * três colunas terminando juntas, o rodapé da prévia vai para a base, como o das formas; até então ficavam logo embaixo da moldura).
- */
+/** A moldura do celular termina no fim do conteúdo dela e o cartão, no fim das notas (22/12: altura pelo conteúdo, sem vazio antes da última linha). */
 async function molduraSemVazio(page: Page) {
-  const moldura = await caixa(page.getByRole('img', { name: /^Prévia / }));
-  const tela = await caixa(page.getByTestId('tela-da-previa'));
-  // A borda (2) e nada mais entre o fim do conteúdo e o fim da moldura.
-  expect(moldura.y + moldura.height - (tela.y + tela.height)).toBeLessThanOrEqual(4);
-  // O "Como funciona" da InfinitePay repete a frase: a da prévia é a do cartão "O que o aluno vê".
-  const previa = cartaoCom(page, 'O que o aluno vê');
-  const nota = await caixa(previa.getByText('O app não recebe nem guarda dinheiro.', { exact: true }));
-  const cartao = await caixa(previa);
-  expect(nota.y).toBeGreaterThan(moldura.y + moldura.height);
-  expect(cartao.y + cartao.height - (nota.y + nota.height)).toBeLessThanOrEqual(32);
+  // A prévia e os cartões ainda assentam quando o resto chega: mede tudo de novo até parar.
+  await expect(async () => {
+    const desenho = page.getByRole('img', { name: /^Prévia, / });
+    const moldura = await caixa(desenho.locator('xpath=..'));
+    const tela = await caixa(page.getByTestId('tela-da-previa'));
+    // A borda e nada mais entre o fim do conteúdo e o fim da moldura.
+    expect(moldura.y + moldura.height - (tela.y + tela.height)).toBeLessThanOrEqual(4);
+    // O "Como funciona" da InfinitePay repete a frase: a da prévia é a do cartão "O que o aluno vê".
+    const previa = cartaoCom(page, 'O que o aluno vê');
+    const nota = await caixa(previa.getByText('O app não recebe nem guarda dinheiro.', { exact: true }));
+    const cartao = await caixa(previa);
+    // As notas são uma lista só, sem buraco entre elas nem antes da última.
+    const notas = await Promise.all((await previa.getByRole('listitem').all()).map(caixa));
+    expect(notas.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < notas.length; i++) expect(notas[i].y - (notas[i - 1].y + notas[i - 1].height)).toBeLessThanOrEqual(16);
+    expect(nota.y).toBeGreaterThan(moldura.y + moldura.height);
+    expect(cartao.y + cartao.height - (nota.y + nota.height)).toBeLessThanOrEqual(32);
+  }).toPass({ timeout: 10_000 });
 }
 
 for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as const) for (const [largura, altura] of LARGURAS_DA_REVISAO) {
@@ -335,7 +339,7 @@ for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as c
 
     await page.getByRole('tab', { name: 'Recebimento' }).click();
     await expect(page.getByRole('switch', { name: 'Pix copia e cola' })).toBeChecked();
-    await expect(page.getByRole('img', { name: /^Prévia na web:/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: /^Prévia, A vencer:/ })).toBeVisible();
     await molduraSemVazio(page);
 
     // Os campos e o aviso da InfinitePay não esticam (em 3440 chegavam a ~1600 px): o teto de 640 de 30/11 deixava o resto do
@@ -360,12 +364,12 @@ for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as c
     await semRolagemHorizontal(page);
     await capturar(page, `recebimento-${largura}-${nomeDoTema}`);
 
-    // O celular (iPhone, chave da loja desligada): a moldura também tem a altura do conteúdo.
+    // A tela de acesso pausado, mais alta: a moldura também tem a altura do conteúdo.
     if (largura === 1920) {
-      await page.getByRole('radiogroup', { name: 'Ver como' }).getByRole('radio', { name: 'iPhone', exact: true }).click();
-      await expect(page.getByRole('img', { name: /^Prévia no iPhone:/ })).toBeVisible();
+      await page.getByRole('radio', { name: 'Acesso pausado', exact: true }).click();
+      await expect(page.getByRole('img', { name: /^Prévia, Acesso pausado:/ })).toBeVisible();
       await molduraSemVazio(page);
-      await capturar(page, `recebimento-${largura}-${nomeDoTema}-iphone`);
+      await capturar(page, `recebimento-${largura}-${nomeDoTema}-pausado`);
     }
     expect(errosDaPagina).toEqual([]);
   });
@@ -425,7 +429,7 @@ for (const [nomeDoTema, tema] of TEMAS) for (const [largura, altura] of LARGURAS
 
     await page.getByRole('tab', { name: 'Recebimento' }).click();
     await expect(page.getByRole('switch', { name: 'Pix copia e cola' })).toBeChecked();
-    await expect(page.getByRole('img', { name: /^Prévia na web:/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: /^Prévia, A vencer:/ })).toBeVisible();
     await semRolagemHorizontal(page);
     await capturar(page, `recebimento-pix-ligado-${sufixo}`);
     await rolarECapturar(page.getByRole('heading', { name: 'O que o aluno vê' }), `recebimento-pix-ligado-${sufixo}-previa`);

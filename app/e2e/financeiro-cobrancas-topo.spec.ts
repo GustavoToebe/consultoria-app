@@ -6,6 +6,7 @@ import type { CobrancaResponse } from '../src/api/financeiroTipos';
 import { fixarHoje } from './aluno';
 import { json, simularApi, TREINADOR, erroApi, type RespostasApi } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, filtrarCobrancasFalsas, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { abrirSeletorDeMes, escolherMes, nomeDoMes, painelDoMes } from './seletor-de-mes';
 
 /**
  * O topo das Cobranças (21/12, `docs/planos/cobrancas-topo-21-12.md`): busca, mês, segmentado com contagem, Filtros, Exportar
@@ -44,14 +45,6 @@ const chips = (page: Page) => page.getByRole('button', { name: /^Tirar filtro: /
 const linhas = (page: Page) => page.getByRole('button', { name: /^Abrir (cobrança|avulsa) de / });
 const mes = (page: Page, texto: string) => page.getByRole('button', { name: `Mês de vencimento: ${texto}. Escolher.` });
 const semFolha = (page: Page) => page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
-async function abrirOMes(page: Page, rotulo: string) {
-  await page.getByRole('button', { name: /^Mês de vencimento: .*Escolher\.$/ }).click();
-  await page.getByRole('listbox', { name: 'Mês de vencimento' }).getByRole('option', { name: rotulo, exact: true }).click();
-}
-async function escolherMes(page: Page, rotulo: string) {
-  await abrirOMes(page, rotulo);
-  await semFolha(page);
-}
 async function noPainel(page: Page, mexer: (painel: Locator) => Promise<void>) {
   await page.getByRole('button', { name: /^Filtros, / }).click();
   const painel = page.getByRole('dialog', { name: 'Filtros de cobranças' });
@@ -88,21 +81,19 @@ for (const largura of [390, 1280]) {
     expect(naoTratadas).toEqual([]);
   });
 
-  test(`mês (${largura}px): setas, lista, todos os meses, período e voltar para este mês, sempre sem chip`, async ({ page }) => {
+  test(`mês (${largura}px): setas, grade, todos os meses, período e este mês, sempre sem chip`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { pedidos, errosDaPagina } = await abrir(page);
     const vencimentos = () => { const p = pedidos.filter((x) => x.caminho === '/financeiro/cobrancas').at(-1); return [p?.busca.get('de') ?? null, p?.busca.get('ate') ?? null]; };
-    const voltar = page.getByRole('button', { name: 'Voltar para este mês' });
     await expect(mes(page, 'Outubro 2026')).toBeVisible();
-    await expect(voltar).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Mês de vencimento seguinte' }).click();
     await expect(mes(page, 'Novembro 2026')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abrir cobrança de Gil Teste' })).toBeVisible();
     expect(vencimentos()).toEqual(['2026-11-01', '2026-11-30']);
-    await voltar.click();
+    // O atalho faz o que o "Voltar para este mês" fazia (22/12), sem um botão que empurre os vizinhos.
+    await escolherMes(page, 'Este mês');
     await expect(mes(page, 'Outubro 2026')).toBeVisible();
-    await expect(voltar).toHaveCount(0);
     await page.getByRole('button', { name: 'Mês de vencimento anterior' }).click();
     await expect(page.getByRole('button', { name: 'Abrir cobrança de Fabio Teste' })).toBeVisible();
 
@@ -113,20 +104,22 @@ for (const largura of [390, 1280]) {
     expect(vencimentos()).toEqual([null, null]);
     // Sem um mês em vigor as setas não têm de onde partir.
     await expect(page.getByRole('button', { name: /^Mês de vencimento seguinte/ })).toBeDisabled();
-    await expect(voltar).toBeVisible();
 
-    await abrirOMes(page, 'Escolher período');
-    const folha = page.getByRole('dialog', { name: 'Período de vencimento' });
-    await expect(folha.getByRole('button', { name: /^Ver o período/ })).toBeDisabled();
-    await folha.getByLabel('De', { exact: true }).fill('01/09/2026');
-    await folha.getByLabel('Até', { exact: true }).fill('10/10/2026');
-    await folha.getByRole('button', { name: /^Ver o período/ }).click();
-    await expect(folha).toHaveCount(0);
+    const painel = await abrirSeletorDeMes(page);
+    await painel.getByRole('button', { name: 'Escolher período' }).click();
+    await painel.getByRole('button', { name: 'Mês anterior' }).click();
+    await painel.getByRole('button', { name: '1 de setembro de 2026', exact: true }).click();
+    await painel.getByRole('button', { name: 'Próximo mês' }).click();
+    await painel.getByRole('button', { name: '10 de outubro de 2026', exact: true }).click();
+    await painel.getByRole('button', { name: 'Aplicar' }).click();
+    await expect(painel).toHaveCount(0);
+    await semFolha(page);
     await expect(linhas(page)).toHaveCount(2);
     expect(vencimentos()).toEqual(['2026-09-01', '2026-10-10']);
     await expect(chips(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Filtros, nenhum ligado' })).toBeVisible();
-    await voltar.click();
+    await expect(mes(page, '01/09 a 10/10')).toBeVisible();
+    await escolherMes(page, 'Este mês');
     await expect(page).toHaveURL(/mesVencimento=2026-10/);
     await expect(linhas(page)).toHaveCount(3);
     expect(errosDaPagina).toEqual([]);
@@ -250,7 +243,7 @@ test('erro da API: a mensagem com "Tentar de novo", sem número inventado nos se
 // Teste-guarda do topo: tudo com 44 px, mesmo centro vertical na linha, nada passa da largura da tela.
 const caixaDe = async (l: Locator) => (await l.boundingBox())!;
 for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 1440], [3440, 1440]] as const) {
-  test(`guarda do topo em ${largura}px: mesma altura e mesmo centro, com e sem "Voltar para este mês"`, async ({ page }) => {
+  test(`guarda do topo em ${largura}px: mesma altura e mesmo centro, em qualquer mês`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: altura });
     await abrir(page);
     await expect(linhas(page).first()).toBeVisible();
@@ -260,8 +253,7 @@ for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 
       const filtros = page.getByRole('button', { name: /^Filtros, / });
       const exportar = page.getByRole('button', { name: /^Exportar CSV das/ });
       const nova = page.getByRole('button', { name: 'Nova cobrança avulsa' });
-      const voltar = page.getByRole('button', { name: 'Voltar para este mês' });
-      const primeira = [buscaDoAluno, doMes, filtros, ...(await voltar.count() ? [voltar] : [])];
+      const primeira = [buscaDoAluno, doMes, filtros];
       const segunda = [segmento(page), exportar, nova];
       const centros = async (ls: Locator[]) => Promise.all(ls.map(async (l) => { const b = await caixaDe(l); return b.y + b.height / 2; }));
       const grupos = largura >= 1920 ? [[...primeira, ...segunda]] : [primeira, segunda];
@@ -320,8 +312,8 @@ for (const tema of ['CLARO', 'ESCURO'] as const) for (const largura of [390, 128
     await page.getByRole('button', { name: 'Mês de vencimento seguinte' }).click();
     await expect(page.getByText(/^Nenhuma cobrança.* em 11\/2026/).first()).toBeVisible();
     await foto('vazio');
-    await page.getByRole('button', { name: /^Mês de vencimento: .*Escolher\.$/ }).click();
-    await expect(page.getByRole('listbox', { name: 'Mês de vencimento' })).toBeVisible();
-    await foto('lista-do-mes');
+    await nomeDoMes(page).click();
+    await expect(painelDoMes(page)).toBeVisible();
+    await foto('grade-do-mes');
   });
 }

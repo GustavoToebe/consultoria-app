@@ -9,7 +9,7 @@ import { fixarHoje } from './aluno';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, PAINEL_COM_DADOS, PERMISSOES_FINANCEIRO, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { TELAS_NOVAS, type Tela } from './capturas-telas';
-import { resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { SEM_COMERCIAIS, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
  * Prancha das telas nos temas: Claro, Areia e Escuro (verificação final de `docs/planos/hierarquia-visual-tres-temas.md`)
@@ -59,6 +59,7 @@ const ATUALIZACOES = [
 
 const INDICADORES: IndicadoresInscricoes = {
   de: '2026-09-30', ate: '2026-10-29', entradas: 12, pessoas: 11, aceites: 3, recusadas: 2, desistencias: 0, reaberturas: 1,
+  ...SEM_COMERCIAIS,
   aceitesDasEntradas: 2, conversao: 2 / 12, diasAteAceite: { mediana: 4, media: 5.5 }, porMotivo: [],
   porOrigem: [{ origem: 'INSTAGRAM', entradas: 8, aceites: 2 }, { origem: 'INDICACAO', entradas: 4, aceites: 1 }],
 };

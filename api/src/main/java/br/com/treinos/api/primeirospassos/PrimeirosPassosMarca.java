@@ -13,7 +13,7 @@ import java.io.Serializable;
 import java.time.Instant;
 import java.util.UUID;
 
-/** O que os Primeiros passos não conseguem ler do dado real (V210): chave {@code (usuario_id, marca)}. */
+/** O que os Primeiros passos não conseguem ler do dado real (V291): chave {@code (usuario_id, marca)}. */
 @Entity
 @Table(name = "primeiros_passos_marca")
 @IdClass(PrimeirosPassosMarca.Chave.class)

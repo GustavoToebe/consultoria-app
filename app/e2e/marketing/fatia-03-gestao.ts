@@ -657,7 +657,7 @@ export function registrarCapturasGestao(test: typeof import('@playwright/test').
     await expect(page.getByRole('tab', { name: 'Recebimento', selected: true })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Pix copia e cola' })).toBeChecked();
     await expect(page.getByRole('heading', { name: 'O que o aluno vê' })).toBeVisible();
-    await expect(page.getByRole('img', { name: /^Prévia na web:/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: /^Prévia, A vencer:/ })).toBeVisible();
 
     await salvarCapturaMarketing(page, {
       arquivo: '17-recebimento-1920-escuro.png',
@@ -666,7 +666,7 @@ export function registrarCapturasGestao(test: typeof import('@playwright/test').
       rota: '/treinador/financeiro?aba=recebimento',
       estado: '3 colunas com Pix e InfinitePay configurados, sem banner âmbar e prévia O que o aluno vê à direita',
       excecoesProduto: ['previa-recebimento-ficticios'],
-      observacaoRelatorio: 'O subtítulo "Dados fictícios." vem fixo de app/src/treinador/financeiro/PreviaDoRecebimento.tsx:60.',
+      observacaoRelatorio: 'A nota "Dados de exemplo." vem fixa de app/src/dominio/recebimento.ts (AVISO_DADOS_DE_EXEMPLO).',
       api,
     });
   });

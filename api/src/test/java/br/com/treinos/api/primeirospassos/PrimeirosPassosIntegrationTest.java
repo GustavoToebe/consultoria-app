@@ -19,7 +19,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Primeiros passos (V210): o feito vem do dado real da consultoria, o conferido vale para todos e o dispensado só para a pessoa. */
+/** Primeiros passos (V291): o feito vem do dado real da consultoria, o conferido vale para todos e o dispensado só para a pessoa. */
 @AutoConfigureMockMvc
 class PrimeirosPassosIntegrationTest extends AbstractIntegrationTest {
 

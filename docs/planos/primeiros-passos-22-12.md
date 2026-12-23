@@ -29,11 +29,11 @@ No rodapé, o atalho "Trazer meus alunos e planos" (`ALUNO_ALTERAR`), hoje o pas
 | P6 | Acesso liberado só pelo e-mail do cadastro | Não conta como "mandado"; convite gerado ou aluno que entrou, sim | Execução, a confirmar |
 
 ## Passos
-- [x] 1. API: fatos, marcas e V210 (número provisório) — commit/run: —
+- [x] 1. API: fatos, marcas e V291 — commit/run: —
 - [x] 2. Passos num arquivo só, com teste de rota — commit/run: —
 - [x] 3. Bloco novo no Início, `?ver=aluno` e Ajuda — commit/run: —
 - [x] 4. `e2e/primeiros-passos.spec.ts` (360 a 3440) — commit/run: —
-- [ ] 5. Renumerar a V210 no merge e publicar — commit/run: —
+- [ ] 5. Publicar (migration renumerada para V291) — commit/run: —
 
 ## Fora do escopo
 - Avisar recurso novo: fica em Novidades.

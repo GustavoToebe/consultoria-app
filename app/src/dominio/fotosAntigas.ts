@@ -70,6 +70,14 @@ export function resumoDoEnvioDasFotosAntigas(enviadas: number, total: number): s
   return `${enviadas} de ${total} fotos enviadas.`;
 }
 
+/** A pergunta ao fechar a janela com fotos escolhidas que ainda não subiram. */
+export const perguntaDeSairSemEnviar = (fotos: number) => ({
+  titulo: 'Sair sem enviar?',
+  mensagem: fotos === 1 ? 'A foto escolhida ainda não foi enviada.' : `As ${fotos} fotos escolhidas ainda não foram enviadas.`,
+  continuar: 'Continuar',
+  sair: fotos === 1 ? 'Descartar foto' : 'Descartar fotos',
+});
+
 /** Como funciona (uma ideia por item, para a `ListaComIcones`). */
 export const COMO_FUNCIONAM_AS_FOTOS_ANTIGAS = [
   'Escolha as fotos na galeria e diga a data original e a posição de cada uma.',

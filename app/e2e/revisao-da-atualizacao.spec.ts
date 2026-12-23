@@ -120,6 +120,8 @@ const FICHA: AlunoDetalhe = {
 
 const EXPLICACAO = "O aluno recebe seu feedback e a atualização sai da fila 'Para revisar'. Marcar como revisada tira da fila sem enviar nada ao aluno.";
 
+/** Sem a aba Mobilidade da prescrição (22/12): ela tem o próprio spec, `prescricao-em-cartoes.spec.ts`. */
+const SEM_MOBILIDADE = ['PDF', 'EQUIPE'];
 const TODAS = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'ATUALIZACAO_RESPONDER', 'TREINO_LER', 'DIETA_LER', 'ERGOGENICO_LER'];
 
 function rotas(o: { atual?: Atualizacao; historico?: Atualizacao[]; extra?: RespostasApi } = {}): RespostasApi {
@@ -147,7 +149,7 @@ async function abrir(page: Page, largura: number, altura: number, o: { escuro?: 
   // Preferências deste aparelho: o tema e o "Ver ao lado" (lembrado na lista de painéis).
   const preferencias = { ...(o.escuro ? { tema: 'ESCURO' } : null), ...(o.aoLado ? { paineisRecolhidos: [AO_LADO] } : null) };
   if (o.escuro || o.aoLado) await page.addInitScript(([id, valor]) => localStorage.setItem(`treinos:${id}:preferencias`, valor), [TREINADOR.id, JSON.stringify(preferencias)]);
-  const api = await simularApi(page, { ...(await sessao(page, TREINADOR, { permissoes: o.permissoes ?? TODAS })), ...rotas(o) });
+  const api = await simularApi(page, { ...(await sessao(page, TREINADOR, { permissoes: o.permissoes ?? TODAS, funcionalidadesDoPlano: SEM_MOBILIDADE })), ...rotas(o) });
   await page.goto(o.caminho ?? `/treinador/atualizacoes/${(o.atual ?? ATUALIZACAO).id}`);
   await expect(page.getByRole('heading', { level: 1, name: new RegExp(`${ALUNO.nome} · Atualização`) })).toBeVisible();
   return api;
@@ -254,11 +256,11 @@ for (const largura of [390, 1280, 1920, 3440]) {
       // Prescrição (na aba dela desde 11/12): abas com a contagem, a primeira (Treino) aberta com os exercícios, as séries em
       // selos, a versão e o editor.
       const p = await naAbaDaPrescricao(page);
-      await expect(p.getByRole('tab', { name: 'Treino (7)', exact: true })).toHaveAttribute('aria-selected', 'true');
-      await expect(p.getByText('O que o aluno tinha quando enviou esta atualização · enviada em 20/11', { exact: true })).toBeVisible();
+      await expect(p.getByRole('tab', { name: 'Treino (5)', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(p.getByText(/^Prevista para 20\/11(\/2026)? · enviada em 20\/11(\/2026)?$/)).toBeVisible();
       await expect(p.getByText('Treino de novembro · versão 2', { exact: true })).toBeVisible();
       await expect(p.getByText('Supino reto', { exact: true })).toBeVisible();
-      await expect(p.getByTestId('selo-da-serie').filter({ hasText: '3× 6–8 · WS' }).first()).toBeVisible();
+      await expect(p.getByTestId('selo-da-serie').filter({ hasText: 'WS 3× 6–8' }).first()).toBeVisible();
       // Frente 4 (3.1): sem TREINO_ALTERAR o botão diz "Abrir" e leva à visualização; "Abrir no editor" é de quem edita.
       await expect(p.getByRole('button', { name: 'Abrir', exact: true })).toBeVisible();
       await expect(p.getByRole('button', { name: 'Abrir no editor', exact: true })).toHaveCount(0);
@@ -270,7 +272,10 @@ for (const largura of [390, 1280, 1920, 3440]) {
       // Dieta, Suplementos e Outros leem a mesma dieta (uma busca só).
       await p.getByRole('tab', { name: 'Dieta (2)', exact: true }).click();
       await expect(p.getByText('Frango grelhado', { exact: true })).toBeVisible();
-      await expect(p.getByText('Mais 1 opção para o aluno escolher.', { exact: true })).toBeVisible();
+      // As opções da refeição ali mesmo (22/12): a B troca os alimentos do cartão.
+      await p.getByRole('radiogroup', { name: 'Opção de Almoço' }).getByRole('radio', { name: 'B', exact: true }).click();
+      await expect(p.getByText('Batata-doce', { exact: true })).toBeVisible();
+      await expect(p.getByText('Frango grelhado', { exact: true })).toHaveCount(0);
       await expect(p.getByText(/^Água: 3 L por dia/)).toBeVisible();
       if (largura === 1920) await capturar(page, `revisao-${largura}-${tema}-dieta`);
       await p.getByRole('tab', { name: 'Suplementos (3)', exact: true }).click();
@@ -325,7 +330,7 @@ for (const largura of [390, 1280]) {
       extra: { [`GET /atualizacoes/${ID}/prescricao/treino`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: null } } },
     });
     await expect(page.getByText('Primeira atualização deste aluno.', { exact: true })).toBeVisible();
-    await expect((await naAbaDaPrescricao(page)).getByText('A pasta desta atualização não tinha treino publicado no envio.', { exact: true })).toBeVisible();
+    await expect((await naAbaDaPrescricao(page)).getByText('Nada prescrito no envio: a pasta desta atualização não tinha treino publicado.', { exact: true })).toBeVisible();
     await capturar(page, `revisao-${largura}-primeira-sem-prescrito`);
     expect(naoTratadas).toEqual([]);
   });
@@ -341,7 +346,7 @@ for (const largura of [390, 1280]) {
 
     const revisada: Atualizacao = { ...ATUALIZACAO, fase: 'REVISADA', feedback: { texto: 'Ótima semana, siga assim.', em: '2026-11-21T10:00:00Z', editadoEm: null, naoLido: true } };
     await page.unrouteAll({ behavior: 'ignoreErrors' });
-    await simularApi(page, { ...(await sessao(page, TREINADOR, { permissoes: TODAS })), ...rotas({ atual: revisada }) });
+    await simularApi(page, { ...(await sessao(page, TREINADOR, { permissoes: TODAS, funcionalidadesDoPlano: SEM_MOBILIDADE })), ...rotas({ atual: revisada }) });
     await page.reload();
     await expect(page.getByText('Ótima semana, siga assim.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Editar feedback' })).toBeVisible();
@@ -478,11 +483,14 @@ test('revisão: o feedback digitado sobrevive ao cruzar a largura do apoio', asy
   await expect(page.getByLabel('Seu feedback para o aluno', { exact: true })).toHaveValue('Texto fictício de feedback.');
 });
 
-/** As quantidades das linhas (dieta, suplementos) têm a mesma borda direita, também com o nome longo quebrando a linha. */
-async function quantidadesAlinhadas(p: Locator) {
-  const direitas = await p.getByTestId('quantidade').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
-  expect(direitas.length).toBeGreaterThan(1);
-  for (const d of direitas) expect(Math.abs(d - direitas[0])).toBeLessThanOrEqual(1);
+/** A quantidade vem logo depois do nome (22/12; antes, na outra ponta da linha): ao lado ou, sem espaço, embaixo dele. */
+async function quantidadesJuntoDoNome(p: Locator) {
+  const vaos = await p.getByTestId('quantidade').evaluateAll((els) => els.map((e) => {
+    const [nome, q] = [e.previousElementSibling!.getBoundingClientRect(), e.getBoundingClientRect()];
+    return q.top >= nome.bottom - 1 ? Math.abs(q.left - nome.left) : q.left - nome.right;
+  }));
+  expect(vaos.length).toBeGreaterThan(1);
+  for (const v of vaos) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(16); }
 }
 
 /** Cor do texto de dentro de um elemento (a folha com texto). */
@@ -493,20 +501,20 @@ const corDoTexto = (l: Locator) => l.evaluate((el) => {
 
 /** O painel "Prescrição no envio" reorganizado (10/12, `docs/planos/prescricao-no-envio-10-12.md`). */
 for (const largura of [390, 1280]) {
-  test(`prescrição: selos por tipo, folga numa linha, atalho de dia e recolher (${largura}px)`, async ({ page }) => {
-    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900);
+  test(`prescrição: selos por tipo, folgas juntas no fim, atalho de dia e recolher (${largura}px)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 640);
     const p = prescrito(page);
-    await expect(p.getByRole('tab', { name: 'Treino (7)', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(p.getByRole('tab', { name: 'Treino (5)', exact: true })).toHaveAttribute('aria-selected', 'true');
 
     // Selos do Agachamento: um por grupo, com o tipo (por extenso no PC, abreviado no celular), o texto inteiro para o leitor e a cor de cada tipo.
     const agachamento = p.getByRole('listitem').filter({ has: page.getByText('Agachamento livre', { exact: true }) });
     const selos = agachamento.getByTestId('selo-da-serie');
     await expect(selos).toHaveCount(4);
     const esperados: [string, string][] = [
-      [largura === 390 ? '1× 10–15 · Aquec.' : '1× 10–15 · Aquecimento', '1x10 a 15 - Aquecimento'],
-      ['3× 3–5 · FS 50% · 70% · 85–90% WS', '3x3 a 5 - FS 50% · 70% · 85% a 90% da WS'],
-      ['2× 6–8 · WS · 1 RIR', '2x6 a 8 - WS · 1 RIR'],
-      ['1× 6–8 · Back off 85% WS', '1x6 a 8 - Back off 85% da WS'],
+      [largura === 390 ? 'Aquec. 1× 10–15' : 'Aquecimento 1× 10–15', '1x10 a 15 - Aquecimento'],
+      ['FS 3× 3–5 · 50/70/85–90%', '3x3 a 5 - FS 50% · 70% · 85% a 90% da WS'],
+      ['WS 2× 6–8 · 1 RIR', '2x6 a 8 - WS · 1 RIR'],
+      ['Back off 1× 6–8 · 85%', '1x6 a 8 - Back off 85% da WS'],
     ];
     for (const [i, [curto, inteiro]] of esperados.entries()) {
       await expect(selos.nth(i)).toContainText(curto);
@@ -514,26 +522,28 @@ for (const largura of [390, 1280]) {
     }
     const cores = await Promise.all([0, 1, 2, 3].map((i) => corDoTexto(selos.nth(i).locator('[aria-hidden="true"]'))));
     expect(new Set(cores).size).toBe(4);
-    // Totais do dia à direita do título; a fonte dos números é a do texto (não a mono).
+    // Totais do dia junto do título; a fonte dos números é a do texto (não a mono).
     const segunda = p.getByRole('button', { name: 'Segunda · Inferiores, 3 exercícios · 13 séries', exact: true });
     await expect(segunda).toHaveAttribute('aria-expanded', 'true');
     expect(await segunda.getByText('3 exercícios · 13 séries').evaluate((e) => getComputedStyle(e).fontFamily)).not.toMatch(/Mono/);
 
-    // Dia de folga numa linha, sem bloco que abre e fecha.
-    const folgas = p.getByTestId('dia-de-folga');
-    await expect(folgas).toHaveText(['Sábado · Off · Cardio 1× 50 min', 'Domingo · Descanso']);
-    expect((await folgas.first().boundingBox())!.height).toBeLessThan(44);
-    await expect(p.getByRole('button', { name: /^Sábado/ })).toHaveCount(0);
+    // As folgas num cartão baixo só, sem abrir nem fechar e sem atalho (22/12).
+    const folgas = p.getByTestId('dias-de-folga');
+    await expect(folgas).toHaveCount(1);
+    await expect(folgas.getByText('Off: sábado · Cardio 1× 50 min', { exact: true })).toBeVisible();
+    await expect(folgas.getByText('Descanso: domingo', { exact: true })).toBeVisible();
+    expect((await folgas.boundingBox())!.height).toBeLessThan(64);
+    await expect(p.getByRole('button', { name: /^(Sábado|Sáb|Dom)/ })).toHaveCount(0);
 
-    // Atalho de dia: o Domingo está fora da vista e o atalho rola até ele (no PC, as abas e os atalhos grudam sob a barra do app).
-    const domingo = folgas.last();
-    await expect(domingo).not.toBeInViewport();
-    await p.getByRole('button', { name: 'Dom, ir para Domingo · Descanso', exact: true }).click();
-    await expect(domingo).toBeInViewport();
+    // Atalho de dia: a Sexta está fora da vista e o atalho rola até ela (no PC, as abas e os atalhos grudam no topo).
+    const sexta = p.getByRole('button', { name: /^Sexta · Peito e ombros, / });
+    await expect(sexta).not.toBeInViewport();
+    await p.getByRole('button', { name: 'Sex, ir para Sexta · Peito e ombros', exact: true }).click();
+    await expect(sexta).toBeInViewport();
     if (largura === 1280) {
       const abas = p.getByRole('tablist');
       await expect(abas).toBeInViewport();
-      const [a, d] = [await abas.boundingBox(), await domingo.boundingBox()];
+      const [a, d] = [await abas.boundingBox(), await sexta.boundingBox()];
       expect(d!.y).toBeGreaterThanOrEqual(a!.y + a!.height);
     }
 
@@ -545,7 +555,7 @@ for (const largura of [390, 1280]) {
     await expect(p.getByText('Leg press', { exact: true })).toBeVisible();
     await p.getByRole('button', { name: 'Recolher todos os dias', exact: true }).click();
     for (const nome of ['Leg press', 'Supino reto', 'Stiff', 'Puxada frontal', 'Supino inclinado']) await expect(p.getByText(nome, { exact: true })).toHaveCount(0);
-    await expect(folgas).toHaveCount(2);
+    await expect(folgas).toHaveCount(1);
     await p.getByRole('button', { name: /^Qui, ir para Quinta · Costas/ }).click();
     await expect(p.getByText('Puxada frontal', { exact: true })).toBeInViewport();
     await expect(p.getByText('Leg press', { exact: true })).toHaveCount(0);
@@ -556,7 +566,7 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`prescrição: "Feeder set" e "Working set" por extenso no PC e FS/WS no celular, nome inteiro na dica (${largura}px)`, async ({ page }) => {
+  test(`prescrição: "Feeder" e "Working" no PC e FS/WS no celular, nome inteiro na dica (${largura}px)`, async ({ page }) => {
     // A metodologia do plano com os nomes por extenso (como a do Gustavo); decisão de 11/12.
     const nomes: Record<string, string> = { FEEDER: 'Feeder set', WORKING: 'Working set' };
     const configuracao = { ...CONFIGURACAO_PADRAO, tipos: CONFIGURACAO_PADRAO.tipos.map((t) => ({ ...t, nome: nomes[t.codigo] ?? t.nome })) };
@@ -568,11 +578,11 @@ for (const largura of [390, 1280]) {
     await expect(selos).toHaveCount(4);
     const visivel = (i: number) => selos.nth(i).locator('[aria-hidden="true"]');
     if (largura === 390) {
-      await expect(visivel(1)).toHaveText('3× 3–5 · FS 50% · 70% · 85–90% WS');
-      await expect(visivel(2)).toHaveText('2× 6–8 · WS · 1 RIR');
+      await expect(visivel(1)).toHaveText('FS 3× 3–5 · 50/70/85–90%');
+      await expect(visivel(2)).toHaveText('WS 2× 6–8 · 1 RIR');
     } else {
-      await expect(visivel(1)).toHaveText('3× 3–5 · Feeder set 50% · 70% · 85–90% Working set');
-      await expect(visivel(2)).toHaveText('2× 6–8 · Working set · 1 RIR');
+      await expect(visivel(1)).toHaveText('Feeder 3× 3–5 · 50/70/85–90%');
+      await expect(visivel(2)).toHaveText('Working 2× 6–8 · 1 RIR');
     }
     // O nome inteiro nas duas larguras: no leitor de tela e na dica do mouse.
     await expect(selos.nth(2)).toContainText('2x6 a 8 - Working set · 1 RIR');
@@ -581,24 +591,20 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`prescrição: dieta e suplementos com a quantidade alinhada, agrupados pelo momento (${largura}px)`, async ({ page }) => {
+  test(`prescrição: dieta e suplementos com a quantidade junto do nome, agrupados pelo momento (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900);
     const p = prescrito(page);
     await p.getByRole('tab', { name: 'Dieta (2)', exact: true }).click();
     await expect(p.getByText('Arroz branco', { exact: true })).toBeVisible();
-    await quantidadesAlinhadas(p);
+    await quantidadesJuntoDoNome(p);
     // A kcal da opção A, já calculada no app, no cabeçalho de cada refeição.
-    // No cabeçalho da refeição (o chip do atalho também diz "Café da manhã", desde 14/12).
-    const cabecalho = p.getByRole('button', { name: /^Café da manhã, / });
-    const [cafe, kcal] = [await cabecalho.getByText(/^Café da manhã/).boundingBox(), await p.getByText(/^\d+ kcal$/).first().boundingBox()];
-    expect(Math.abs(kcal!.y - cafe!.y)).toBeLessThan(8);
-    expect(kcal!.x).toBeGreaterThan(cafe!.x + cafe!.width);
+    await expect(p.getByRole('button', { name: /^Café da manhã, 07:00, 270 kcal, proteína / }).getByText('270 kcal', { exact: true })).toBeVisible();
     await p.getByRole('tab', { name: 'Suplementos (3)', exact: true }).click();
     const momentos = p.getByRole('heading', { level: 3 });
     await expect(momentos).toHaveText(['Depois do treino', 'Primeira refeição']);
     const depois = p.locator('div').filter({ has: page.getByRole('heading', { name: 'Depois do treino' }) }).last();
     await expect(depois.getByTestId('linha-do-prescrito')).toHaveCount(2);
-    await quantidadesAlinhadas(p);
+    await quantidadesJuntoDoNome(p);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -612,7 +618,7 @@ for (const largura of [390, 1280]) {
     expect(await corDoTexto(vazia)).not.toBe(await corDoTexto(p.getByRole('tab', { name: 'Suplementos (3)', exact: true })));
     await vazia.click();
     await expect(vazia).toHaveAttribute('aria-selected', 'true');
-    await expect(p.getByText('Nenhuma medicação ou ergogênico na dieta publicada.', { exact: true })).toBeVisible();
+    await expect(p.getByText('Nada prescrito no envio.', { exact: true })).toBeVisible();
   });
 
   test(`prescrição: "Abrir no editor" abre o editor do plano da versão (${largura}px)`, async ({ page }) => {
@@ -631,7 +637,7 @@ for (const largura of [390, 1280]) {
 
 /**
  * Ajustes de 11/12 no "Prescrição no envio": as abas e os atalhos numa faixa rolável (arrastar, seta ‹ ›, roda, teclado),
- * contagem em selo, selo da versão e "Abrir no editor" na mesma linha e altura, refeições, dias e momentos em blocos.
+ * contagem em selo, versão ao lado do título e "Abrir no editor" à direita (22/12), refeições, dias e momentos em blocos.
  * Largura estreita: o celular (390, uma coluna) e, no PC, a prescrição ao lado das Respostas em 1600 (coluna de ~444; até
  * 11/12 era o apoio de 360 em 1280, que deixou de existir: na aba, em 1280, o painel tem a largura da área principal).
  */
@@ -673,13 +679,13 @@ const rolagensDeFora = (p: Locator) => p.evaluate((el) => {
   while (caixa && !(/(auto|scroll)/.test(getComputedStyle(caixa).overflowY) && caixa.scrollHeight > caixa.clientHeight)) caixa = caixa.parentElement;
   return [window.scrollY, caixa?.scrollTop ?? 0];
 });
-/** O bloco (poço com contorno e cantos) de quem tem o título de nível 3 dentro e o vão até o seguinte. */
+/** O bloco (poço com contorno e cantos) de quem tem o título de nível 3 dentro e o vão até o seguinte da mesma coluna. */
 async function saoBlocos(titulos: Locator, cartao: Locator) {
   const estilos = await titulos.evaluateAll((els) => els.map((h) => {
     const b = h.parentElement!;
     const s = getComputedStyle(b);
     const r = b.getBoundingClientRect();
-    return { fundo: s.backgroundColor, borda: s.borderTopWidth, raio: s.borderTopLeftRadius, topo: r.top, base: r.bottom };
+    return { fundo: s.backgroundColor, borda: s.borderTopWidth, raio: s.borderTopLeftRadius, x: r.left, topo: r.top, base: r.bottom };
   }));
   const fundoDoCartao = await cartao.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(estilos.length).toBeGreaterThan(1);
@@ -687,7 +693,7 @@ async function saoBlocos(titulos: Locator, cartao: Locator) {
     expect(e.fundo).not.toBe(fundoDoCartao);
     expect(parseFloat(e.borda)).toBeGreaterThanOrEqual(1);
     expect(parseFloat(e.raio)).toBeGreaterThan(0);
-    if (i > 0) expect(e.topo - estilos[i - 1].base).toBeGreaterThanOrEqual(8);
+    if (i > 0 && estilos[i - 1].x === e.x) expect(e.topo - estilos[i - 1].base).toBeGreaterThanOrEqual(8);
   }
 }
 
@@ -698,14 +704,17 @@ const DIETA_LONGA: ConteudoDieta = {
     opcoes: [{ uid: `ol${i}`, rotulo: 'A', itens: [item(`il${i}a`, `Alimento fictício ${i + 1}A`, 100, 150), item(`il${i}b`, `Alimento fictício ${i + 1}B`, 50, 80)] }] })),
 };
 /** Sessões sem dia fixo, com o dia no nome (como as do Gustavo): o atalho tira o dia curto do nome. */
-const TREINO_SEM_DIA: ConteudoTreino = { ...TREINO, sessoes: TREINO.sessoes.map((s) => ({ ...s, diaSemana: null })) };
+const TREINO_SETE: ConteudoTreino = { ...TREINO, sessoes: [...TREINO.sessoes.slice(0, 5),
+  dia('s6', 6, 'Sábado - Braços', 'TREINO', [exercicio('e17', 'Rosca alternada', tres('ra', 'WORKING', 10, 12))]),
+  dia('s7', 7, 'Domingo - Abdômen', 'TREINO', [exercicio('e18', 'Prancha', tres('pr', 'WORKING', 10, 12))]),
+].map((s) => ({ ...s, diaSemana: null })) };
 
 for (const largura of [390, 1600]) {
   test(`prescrição: as abas não cabem e todas se alcançam por arrastar, seta, roda e teclado (${largura}px${largura === 1600 ? ', ao lado' : ''})`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = largura === 390 ? await abrirNaPrescricao(page, largura, 900) : await abrir(page, largura, 900, { aoLado: true });
     const p = prescrito(page);
     const faixa = faixaDe(p, page.getByRole('tablist'));
-    const treino = p.getByRole('tab', { name: 'Treino (7)', exact: true });
+    const treino = p.getByRole('tab', { name: 'Treino (5)', exact: true });
     const dieta = p.getByRole('tab', { name: 'Dieta (2)', exact: true });
     const medicacao = p.getByRole('tab', { name: 'Medicação e ergogênicos (1)', exact: true });
     await expect(treino).toHaveAttribute('aria-selected', 'true');
@@ -713,7 +722,7 @@ for (const largura of [390, 1600]) {
     await faixa.scrollIntoViewIfNeeded();
     // A contagem é um selo ao lado do nome, não texto do rótulo.
     await expect(treino).toContainText('Treino');
-    await expect(treino).toContainText('7');
+    await expect(treino).toContainText('5');
     await transborda(faixa);
     await expect(medicacao).not.toBeInViewport({ ratio: 1 });
     await expect(faixa.getByTestId('seta-esquerda')).toHaveCount(0);
@@ -793,30 +802,28 @@ for (const largura of [390, 1600]) {
 }
 
 for (const largura of [390, 1280]) {
-  test(`prescrição: selo da versão e "Abrir no editor" na mesma linha, centrados e com a mesma altura (${largura}px)`, async ({ page }) => {
-    await abrirNaPrescricao(page, largura, 900);
+  test(`prescrição: a versão ao lado do título e "Abrir no editor" na mesma faixa (${largura}px)`, async ({ page }) => {
+    await abrirNaPrescricao(page, largura, 900, { permissoes: [...TODAS, 'TREINO_ALTERAR'] });
     const p = prescrito(page);
-    const medidas = await p.getByTestId('versao-do-prescrito').evaluate((linha) => {
-      const caixa = (el: Element) => el.getBoundingClientRect();
-      const selo = linha.firstElementChild!.firstElementChild!;
-      const botao = linha.querySelector('[role="button"]')!;
-      return { linha: caixa(linha), selo: caixa(selo), desenho: caixa(botao.firstElementChild!) };
-    });
-    // A caixa da faixa das abas tem a largura do conteúdo do painel (a lista das abas, mais larga, rola dentro dela).
-    const abas = (await faixaDe(p, page.getByRole('tablist')).boundingBox())!;
-    const centro = (r: { top: number; height: number }) => r.top + r.height / 2;
-    const texto = JSON.stringify({ ...medidas, abas });
-    expect(Math.abs(medidas.selo.height - medidas.desenho.height), texto).toBeLessThanOrEqual(1);
-    expect(Math.abs(centro(medidas.selo) - centro(medidas.desenho)), texto).toBeLessThanOrEqual(1);
-    // O selo encostado à esquerda e o botão à direita do conteúdo do painel (a borda das abas).
-    expect(Math.abs(medidas.selo.left - abas.x), texto).toBeLessThanOrEqual(1);
-    expect(Math.abs(medidas.desenho.right - (abas.x + abas.width)), texto).toBeLessThanOrEqual(1);
-    await expect(p.getByText('Treino de novembro · versão 2', { exact: true })).toBeVisible();
+    const titulo = p.getByRole('heading', { name: 'Prescrição no envio', exact: true });
+    const versaoNaFaixa = p.getByTestId('versao-do-prescrito');
+    await expect(versaoNaFaixa).toHaveText('Treino de novembro · versão 2');
+    const centro = (r: { y: number; height: number }) => r.y + r.height / 2;
+    const [t, v, e, abas] = [(await titulo.boundingBox())!, (await versaoNaFaixa.boundingBox())!, (await p.getByRole('button', { name: 'Abrir no editor', exact: true }).boundingBox())!, (await p.getByRole('tablist').boundingBox())!];
+    const medidas = JSON.stringify({ t, v, e, abas });
+    // Tudo acima das abas; no PC, numa linha só: título, versão e, à direita, o editor.
+    expect(e.y + e.height, medidas).toBeLessThanOrEqual(abas.y);
+    if (largura === 1280) {
+      expect(Math.abs(centro(t) - centro(v)), medidas).toBeLessThanOrEqual(3);
+      expect(v.x, medidas).toBeGreaterThan(t.x + t.width - 1);
+      expect(e.x, medidas).toBeGreaterThan(v.x + v.width);
+      expect(Math.abs(centro(e) - centro(v)), medidas).toBeLessThanOrEqual(16);
+    }
   });
 
-  test(`prescrição: atalhos de dia curtos com o nome na dica, folga apagada, ícone de recolher fora da faixa; arrastar não clica (${largura}px)`, async ({ page }) => {
-    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900, {
-      extra: { [`GET /atualizacoes/${ID}/prescricao/treino`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('t1', TREINO_SEM_DIA, 'Treino de novembro') } } },
+  test(`prescrição: atalhos de dia curtos com o nome na dica, ícone de recolher fora da faixa; arrastar não clica (${largura}px)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 640, {
+      extra: { [`GET /atualizacoes/${ID}/prescricao/treino`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('t1', TREINO_SETE, 'Treino de novembro') } } },
     });
     const p = prescrito(page);
     const grupo = p.getByRole('group', { name: 'Ir para o dia' });
@@ -824,7 +831,7 @@ for (const largura of [390, 1280]) {
     // Os atalhos são o chip das abas de sessão do editor (14/12, `prescricao-chips.spec.ts`): sem dia fixo, o nome da sessão.
     // Desde 15/12 os sete completos não cabem em 390 nem em 1280 e todos ficam compactos: o dia que o nome traz no começo
     // e o nome inteiro na dica.
-    const nomes = ['Segunda - Inferiores', 'Terça - Superiores', 'Quarta - Posteriores', 'Quinta - Costas', 'Sexta - Peito e ombros', 'Sábado - Off', 'Domingo'];
+    const nomes = ['Segunda - Inferiores', 'Terça - Superiores', 'Quarta - Posteriores', 'Quinta - Costas', 'Sexta - Peito e ombros', 'Sábado - Braços', 'Domingo - Abdômen'];
     const compactos = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     await expect(atalhos).toHaveCount(nomes.length);
     for (const [i, nome] of nomes.entries()) {
@@ -833,7 +840,6 @@ for (const largura of [390, 1280]) {
     }
     const quinta = p.getByRole('button', { name: 'Qui, ir para Quinta - Costas', exact: true });
     await expect(quinta).toHaveAttribute('title', 'Quinta - Costas');
-    expect(await corDoTexto(atalhos.nth(5))).not.toBe(await corDoTexto(atalhos.nth(0)));
     // O ícone de recolher na linha dos atalhos, com a altura deles, encostado à direita do painel e fora da faixa que rola.
     const recolher = p.getByRole('button', { name: 'Recolher todos os dias', exact: true });
     const [g, r, abas] = [await grupo.boundingBox(), await recolher.boundingBox(), await faixaDe(p, page.getByRole('tablist')).boundingBox()];
@@ -881,7 +887,7 @@ for (const largura of [390, 1280]) {
     await expect(atalhos.nth(5)).toBeFocused();
 
     // Clique de verdade (sem arrasto) no atalho rola até o dia; os dias são blocos.
-    const domingo = p.getByTestId('dia-de-folga').last();
+    const domingo = p.getByRole('button', { name: /^Domingo - Abdômen, / });
     await atalhos.last().click();
     await expect(domingo).toBeInViewport();
     await saoBlocos(p.getByRole('heading', { level: 3 }), p);
@@ -890,7 +896,7 @@ for (const largura of [390, 1280]) {
   });
 
   test(`prescrição: refeições em blocos que recolhem, com atalhos R1…R6 que rolam até o bloco (${largura}px)`, async ({ page }) => {
-    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900, {
+    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, largura === 390 ? 900 : 480, {
       extra: { [`GET /atualizacoes/${ID}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', DIETA_LONGA, 'Dieta de novembro') } } },
     });
     const p = prescrito(page);
@@ -901,13 +907,13 @@ for (const largura of [390, 1280]) {
     await expect(grupo.getByRole('button')).toHaveCount(rotulos.length);
     for (const [i, r] of rotulos.entries()) await expect(grupo.getByRole('button').nth(i)).toContainText(r);
     await expect(p.getByRole('button', { name: 'R6, ir para Ceia', exact: true })).toHaveAttribute('title', 'Ceia');
-    // Cabeçalho da refeição: nome · horário, a kcal à direita e os macros já somados embaixo dela.
-    const cafe = p.getByRole('button', { name: 'Café da manhã, 07:00, 230 kcal', exact: true });
+    // Cabeçalho da refeição: nome · horário, a kcal e os macros já somados, em gramas inteiras (22/12).
+    const cafe = p.getByRole('button', { name: /^Café da manhã, 07:00, 230 kcal, proteína / });
     await expect(cafe).toHaveAttribute('aria-expanded', 'true');
     await expect(cafe.getByText('230 kcal', { exact: true })).toBeVisible();
-    await expect(cafe.getByText('P 20,0 g', { exact: true })).toBeVisible();
+    await expect(cafe.getByText('P 20', { exact: true })).toBeVisible();
     await saoBlocos(p.getByRole('heading', { level: 3 }), p);
-    await quantidadesAlinhadas(p);
+    await quantidadesJuntoDoNome(p);
 
     // O atalho rola até o bloco escondido embaixo.
     const ceia = p.getByRole('button', { name: /^Ceia, / });
@@ -947,7 +953,8 @@ for (const largura of [390, 1280]) {
  */
 for (const largura of [1920, 2560, 3440]) {
   test(`prescrição: os atalhos cabem sem rolar (de 2560 em diante) ao lado do ícone, que alterna entre recolher e expandir (${largura}px)`, async ({ page }) => {
-    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900, {
+    // Janela baixa: os atalhos só aparecem quando os cartões passam da altura dela (22/12).
+    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 360, {
       extra: { [`GET /atualizacoes/${ID}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', DIETA_LONGA, 'Dieta de novembro') } } },
     });
     const p = prescrito(page);
@@ -975,8 +982,8 @@ for (const largura of [1920, 2560, 3440]) {
 
     const dias = p.getByRole('group', { name: 'Ir para o dia' });
     // O chip leva o dia curto antes do nome (14/12, `prescricao-chips.spec.ts`).
-    for (const [i, d] of ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].entries()) await expect(dias.getByRole('button').nth(i).getByText(d, { exact: true })).toBeVisible();
-    await conferirQueCabem('Ir para o dia', 7);
+    for (const [i, d] of ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'].entries()) await expect(dias.getByRole('button').nth(i).getByText(d, { exact: true })).toBeVisible();
+    await conferirQueCabem('Ir para o dia', 5);
     // Estado misto (um dia fechado, os outros abertos): "Expandir todos".
     const segunda = p.getByRole('button', { name: /^Segunda · Inferiores, / });
     await segunda.click();
@@ -985,7 +992,7 @@ for (const largura of [1920, 2560, 3440]) {
     await p.getByRole('button', { name: 'Expandir todos os dias', exact: true }).click();
     await expect(segunda).toHaveAttribute('aria-expanded', 'true');
     await alternar('todos', 'todos os dias');
-    await conferirQueCabem('Ir para o dia', 7);
+    await conferirQueCabem('Ir para o dia', 5);
 
     await p.getByRole('tab', { name: 'Dieta (6)', exact: true }).click();
     await conferirQueCabem('Ir para a refeição', 6);
@@ -1131,9 +1138,9 @@ test('1366×650: nenhum bloco rola por dentro e nada fica cortado (Respostas, Pr
   const p = await naAbaDaPrescricao(page);
   await expect(p.getByText('Supino reto', { exact: true })).toBeVisible();
   expect(await rolagensInternas(page)).toEqual([]);
-  // A aba da prescrição rola com a página até o fim (Domingo), com o feedback ainda à vista.
-  await p.getByTestId('dia-de-folga').last().scrollIntoViewIfNeeded();
-  await expect(p.getByTestId('dia-de-folga').last()).toBeInViewport();
+  // A aba da prescrição rola com a página até o fim (as folgas), com o feedback ainda à vista.
+  await p.getByTestId('dias-de-folga').scrollIntoViewIfNeeded();
+  await expect(p.getByTestId('dias-de-folga')).toBeInViewport();
   await conferirFeedback();
   // As abas do painel grudam no topo da janela: nada do conteúdo aparece por cima delas.
   const abasGrudadas = (await p.getByRole('tablist').boundingBox())!;

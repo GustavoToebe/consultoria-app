@@ -1,6 +1,7 @@
 package br.com.treinos.api.notificacoes;
 
 import br.com.treinos.api.auth.Papel;
+import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.notificacoes.ComunicadoRepositorio.Visivel;
 import br.com.treinos.api.novidades.NovidadesService;
 import br.com.treinos.api.novidades.NovidadesService.Estado;
@@ -51,6 +52,12 @@ public class NotificacaoService {
     public record Lista(List<Item> itens, long naoLidas, Estado novidades) { }
 
     public record Contagem(long naoLidas) { }
+
+    /** Avisos do financeiro do aluno: quem perdeu {@code ALUNO_LER} ou {@code FINANCEIRO_LER} depois do aviso deixa de vê-los e de contá-los. */
+    private static final List<String> TIPOS_DO_FINANCEIRO = List.of("COBRANCA_ATRASADA", "ACESSO_PAUSADO");
+    /** Nenhum tipo se chama assim: o {@code not in} da consulta nunca recebe lista vazia. */
+    private static final List<String> TIPOS_DA_ATENCAO = List.of("ATUALIZACAO_ATENCAO", "NOTA_NO_TREINO");
+    private static final List<String> NENHUM_OCULTO = List.of("-");
 
     private static final Set<String> PAPEIS = Set.of(Papel.TREINADOR.name(), Papel.ALUNO.name());
 
@@ -104,7 +111,7 @@ public class NotificacaoService {
         UUID corteId = antes == null || antesId == null ? ID_MINIMO : antesId;
         Instant agora = Instant.now();
         List<Item> itens = new ArrayList<>();
-        avisos.recentes(usuarioId, corte, corteId, PageRequest.of(0, quantos)).forEach(n -> itens.add(new Item(n.getId(), ORIGEM_AVISO, n.getTipo(),
+        avisos.recentes(usuarioId, tiposOcultos(), corte, corteId, PageRequest.of(0, quantos)).forEach(n -> itens.add(new Item(n.getId(), ORIGEM_AVISO, n.getTipo(),
                 n.getTitulo(), n.getTexto(), null, n.getDestino(), false, n.getCriadaEm(), n.getLidaEm() != null)));
         for (Visivel c : comunicados.visiveis(consultoriaId, usuarioId, publico, agora, corte, corteId, quantos)) {
             itens.add(new Item(c.id(), ORIGEM_COMUNICADO, TIPO_COMUNICADO, c.titulo(), c.resumo(), c.corpo(), c.destino(), c.urgente(),
@@ -132,14 +139,36 @@ public class NotificacaoService {
             throw new NaoEncontradoException("Notificação não encontrada.");
         }
         Instant agora = Instant.now();
-        if (avisos.findByIdAndUsuarioId(id, usuarioId).isPresent()) {
+        if (ehAviso(usuarioId, papel, id, agora)) {
             avisos.marcarLida(id, usuarioId, agora);
-            return;
+        } else {
+            comunicados.marcarLido(TenantContext.get(), usuarioId, id);
+        }
+    }
+
+    /** "Marcar como não lida": desfaz {@link #marcarLida}, com as mesmas regras (idempotente; o que não é do usuário é 404). */
+    @Transactional
+    public void desmarcarLida(UUID usuarioId, String papel, boolean suporte, UUID id) {
+        if (suporte) {
+            throw new NaoEncontradoException("Notificação não encontrada.");
+        }
+        if (ehAviso(usuarioId, papel, id, Instant.now())) {
+            avisos.desmarcarLida(id, usuarioId);
+        } else {
+            comunicados.desmarcarLido(TenantContext.get(), usuarioId, id);
+        }
+    }
+
+    /** Verdadeiro = aviso do usuário que a sessão vê; falso = comunicado visível; nenhum dos dois é 404. */
+    private boolean ehAviso(UUID usuarioId, String papel, UUID id, Instant agora) {
+        List<String> ocultos = tiposOcultos();
+        if (avisos.findByIdAndUsuarioId(id, usuarioId).filter(n -> !ocultos.contains(n.getTipo())).isPresent()) {
+            return true;
         }
         if (!comunicados.visivel(id, publicoDe(papel), agora)) {
             throw new NaoEncontradoException("Notificação não encontrada.");
         }
-        comunicados.marcarLido(TenantContext.get(), usuarioId, id);
+        return false;
     }
 
     /** "Marcar todas como lidas": os avisos e os comunicados visíveis do usuário. As novidades têm a rota delas ({@code /novidades/vistas}). */
@@ -149,12 +178,25 @@ public class NotificacaoService {
             return;
         }
         Instant agora = Instant.now();
-        avisos.marcarTodas(usuarioId, agora);
+        avisos.marcarTodas(usuarioId, tiposOcultos(), agora);
         comunicados.marcarTodosLidos(TenantContext.get(), usuarioId, publicoDe(papel), agora);
     }
 
     private long naoLidas(UUID consultoriaId, UUID usuarioId, String publico, Instant agora) {
-        return avisos.naoLidas(usuarioId) + comunicados.naoLidos(consultoriaId, usuarioId, publico, agora);
+        return avisos.naoLidas(usuarioId, tiposOcultos()) + comunicados.naoLidos(consultoriaId, usuarioId, publico, agora);
+    }
+
+    /** As permissões da sessão são relidas do banco a cada pedido. O aluno nunca recebe estes tipos, então para ele tanto faz. */
+    private static List<String> tiposOcultos() {
+        List<String> ocultos = new ArrayList<>(NENHUM_OCULTO);
+        if (!AcessoAtual.pode("ALUNO_LER") || !AcessoAtual.pode("FINANCEIRO_LER")) {
+            ocultos.addAll(TIPOS_DO_FINANCEIRO);
+        }
+        // Dizem qual aluno escreveu nota ou enviou atualização: só com as permissões de quem os recebe.
+        if (!AcessoAtual.pode("ATUALIZACAO_LER") || !AcessoAtual.pode("ALUNO_SENSIVEL_LER")) {
+            ocultos.addAll(TIPOS_DA_ATENCAO);
+        }
+        return ocultos;
     }
 
     /** O público do comunicado que o papel enxerga (além de TODOS). Papel desconhecido é erro de programação, não dado do cliente. */

@@ -1,13 +1,15 @@
 import {
-  Bell, CalendarDays, CirclePause, Dumbbell, FlaskConical, Megaphone, MessageSquareText, RotateCcw, Smile, Sparkles, TriangleAlert, Wallet,
-  type LucideIcon,
+  Bell, CalendarDays, CirclePause, Dumbbell, Ellipsis, FlaskConical, Mail, MailOpen, Megaphone, MessageSquareText, RotateCcw, Smile, Sparkles,
+  TriangleAlert, Wallet, type LucideIcon,
 } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { ItemDoSino } from '../api/tipos';
-import { acaoDoToque, agruparPorDia, haQuantoTempo, iconeDoTipo, type IconeDoSino } from '../dominio/notificacoes';
+import { iconeDoTipo, type IconeDoSino, type LinhaDoSino } from '../dominio/notificacoes';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
+import { FolhaDeAcoes } from '../treinador/FolhaDeAcoes';
+import { IconeBotao } from '../ui/IconeBotao';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 
@@ -26,53 +28,85 @@ const ICONES: Record<IconeDoSino, LucideIcon> = {
   sino: Bell,
 };
 
+/** Situação (âmbar pede ação, vermelho é atraso) ou categoria, como no resto do app; o tipo desconhecido fica neutro. */
+function corDoIcone(icone: IconeDoSino, { cores, identificacao }: ReturnType<typeof useTema>): { cor: string; fundo: string } {
+  switch (icone) {
+    case 'alerta': case 'pausa': return { cor: cores.atencao, fundo: cores.atencaoSuave };
+    case 'cobranca': return { cor: cores.perigo, fundo: cores.perigoSuave };
+    case 'nota': case 'retorno': return identificacao.VIOLETA;
+    case 'exame': case 'calendario': return identificacao.CIANO;
+    case 'treino': case 'novidade': return identificacao.AZUL;
+    case 'comunicado': return identificacao.INDIGO;
+    case 'satisfacao': return identificacao.MAGENTA;
+    default: return { cor: cores.textoSuave, fundo: cores.superficie3 };
+  }
+}
+
 /** O que o leitor de tela ouve depois do item: o que o toque faz. */
-const DICA_DO_TOQUE = { folha: 'Abre o texto completo', destino: 'Abre a tela do aviso e marca como lida', marcar: 'Marca como lida' } as const;
+const dicaDoToque = ({ abre }: LinhaDoSino) =>
+  (abre === 'destino' ? 'Abre a tela e marca como lida' : abre ? 'Abre o texto completo e marca como lida' : 'Marca como lida');
 
 /**
- * Os itens do sino agrupados por dia (Brasília): "Hoje", "Ontem", "05/10". Cada grupo tem o título do dia e a lista; o item
- * não lido tem o título em seminegrito e o ponto na cor de ação (o mesmo "Não vista" das Novidades), com "não lida" no nome.
+ * As linhas do sino por período ("Hoje", "Ontem", "Esta semana", "Mais antigas"). A não lida tem o ponto na cor de ação, o título em
+ * negrito, o fundo mais claro e "não lida" no nome. O "…" marca de volta (ou marca sem abrir).
  */
-export function ListaDoSino({ itens, aoTocar, agora }: { itens: readonly ItemDoSino[]; aoTocar: (item: ItemDoSino) => void; agora?: Date }) {
-  const grupos = agruparPorDia(itens, agora);
+export function ListaDoSino({ grupos, aoTocar, aoMarcar, aoDesmarcar, podeMarcar }: {
+  grupos: readonly { rotulo: string; linhas: LinhaDoSino[] }[];
+  aoTocar: (linha: LinhaDoSino) => void;
+  aoMarcar: (linha: LinhaDoSino) => void;
+  aoDesmarcar: (linha: LinhaDoSino) => void;
+  /** Falso sem internet ou sem saber o que já foi visto: o "…" some. */
+  podeMarcar: boolean;
+}) {
+  const [menu, setMenu] = useState<LinhaDoSino | null>(null);
   return (
     <View style={estilos.grupos}>
       {grupos.map((g) => (
-        <View key={g.dia} style={estilos.grupo}>
-          <Texto variante="secao" nivel={3} style={estilos.dia}>{g.rotulo}</Texto>
+        <View key={g.rotulo} style={estilos.grupo}>
+          <Texto variante="secao" nivel={3} style={estilos.periodo}>{g.rotulo}</Texto>
           <View role="list" style={estilos.itens}>
-            {g.itens.map((item) => <LinhaDoSino key={item.id} item={item} aoTocar={() => aoTocar(item)} agora={agora} />)}
+            {g.linhas.map((l) => <Linha key={l.id} linha={l} aoTocar={() => aoTocar(l)} aoAbrirMenu={podeMarcar ? () => setMenu(l) : undefined} />)}
           </View>
         </View>
       ))}
+      {menu ? (
+        <FolhaDeAcoes titulo={menu.titulo} aoFechar={() => setMenu(null)} acoes={[menu.lida
+          ? { rotulo: 'Marcar como não lida', Icone: Mail, aoTocar: () => aoDesmarcar(menu) }
+          : { rotulo: 'Marcar como lida', Icone: MailOpen, aoTocar: () => aoMarcar(menu) }]} />
+      ) : null}
     </View>
   );
 }
 
-function LinhaDoSino({ item, aoTocar, agora }: { item: ItemDoSino; aoTocar: () => void; agora?: Date }) {
-  const { cores } = useTema();
-  const Icone = ICONES[iconeDoTipo(item.tipo)];
-  const quando = haQuantoTempo(item.criadaEm, agora);
-  const nome = [item.titulo, item.texto, quando, item.lida ? null : 'não lida'].filter(Boolean).join('. ');
+function Linha({ linha, aoTocar, aoAbrirMenu }: { linha: LinhaDoSino; aoTocar: () => void; aoAbrirMenu?: () => void }) {
+  const tema = useTema();
+  const { cores } = tema;
+  const icone = iconeDoTipo(linha.tipo);
+  const Icone = ICONES[icone];
+  const { cor, fundo } = corDoIcone(icone, tema);
+  const nome = [linha.titulo, linha.texto, linha.quando, linha.lida ? null : 'não lida'].filter(Boolean).join('. ');
   return (
-    <View role="listitem">
-      <Pressable accessibilityRole="button" accessibilityLabel={nome} accessibilityHint={DICA_DO_TOQUE[acaoDoToque(item)]}
-        testID={`item-do-sino-${item.id}`} onPress={aoTocar}
-        style={(estado) => [estilos.linha, sobre(estado) && { backgroundColor: cores.sobre }]}>
-        <View aria-hidden style={[estilos.icone, { backgroundColor: cores.superficie2 }]}>
-          <Icone size={18} color={cores.textoSuave} strokeWidth={2} />
+    <View role="listitem" style={[estilos.linha, !linha.lida && { backgroundColor: cores.superficie2 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={nome} accessibilityHint={dicaDoToque(linha)}
+        testID={`item-do-sino-${linha.id}`} onPress={aoTocar}
+        style={(estado) => [estilos.toque, sobre(estado) && { backgroundColor: cores.sobre }]}>
+        <View aria-hidden style={[estilos.icone, { backgroundColor: fundo }]}>
+          <Icone size={18} color={cor} strokeWidth={2} />
+          {linha.lida ? null : (
+            <View testID={`nao-lida-${linha.id}`} style={[estilos.ponto, { backgroundColor: cores.acao, borderColor: cores.superficie2 }]} />
+          )}
         </View>
         <View style={estilos.textos}>
-          <View style={estilos.topo}>
-            <Texto numberOfLines={2} style={[estilos.titulo, { fontFamily: item.lida ? fontes.medio : fontes.semi }]}>{item.titulo}</Texto>
-            <Texto variante="pequeno" numerico style={estilos.quando}>{quando}</Texto>
-          </View>
-          {item.texto ? <Texto variante="suave" numberOfLines={2}>{item.texto}</Texto> : null}
-        </View>
-        <View style={estilos.colunaDoPonto}>
-          {item.lida ? null : <View aria-hidden testID={`nao-lida-${item.id}`} style={[estilos.ponto, { backgroundColor: cores.acao }]} />}
+          <Texto style={[estilos.titulo, { fontFamily: linha.lida ? fontes.normal : fontes.semi }]}>{linha.titulo}</Texto>
+          {linha.texto || linha.quando ? (
+            <View style={estilos.segunda}>
+              <Texto variante="suave" numberOfLines={1} style={estilos.descricao}>{linha.texto}</Texto>
+              <Texto variante="pequeno" numerico style={estilos.quando}>{linha.quando}</Texto>
+            </View>
+          ) : null}
         </View>
       </Pressable>
+      {aoAbrirMenu ? <IconeBotao compacto Icone={Ellipsis} rotulo={`Mais ações: ${linha.titulo}`} aoTocar={aoAbrirMenu} /> : null}
     </View>
   );
 }
@@ -80,15 +114,17 @@ function LinhaDoSino({ item, aoTocar, agora }: { item: ItemDoSino; aoTocar: () =
 const estilos = StyleSheet.create({
   grupos: { gap: espaco(3) },
   grupo: { gap: espaco(1) },
-  dia: { paddingHorizontal: espaco(1) },
+  periodo: { paddingHorizontal: espaco(1) },
   itens: { gap: espaco(0.5) },
-  linha: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5), minHeight: ALVO_TOQUE, paddingVertical: espaco(1.25), paddingHorizontal: espaco(1), borderRadius: RAIO_CONTROLE },
+  linha: { flexDirection: 'row', alignItems: 'center', borderRadius: RAIO_CONTROLE },
+  toque: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5), minHeight: ALVO_TOQUE, paddingVertical: espaco(1.25), paddingHorizontal: espaco(1), borderRadius: RAIO_CONTROLE },
   icone: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  // No canto do ícone, com o contorno do fundo da linha: lida ou não, o texto não muda de lugar.
+  ponto: { position: 'absolute', top: -2, left: -2, width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
   textos: { flex: 1, minWidth: 0, gap: espaco(0.25) },
-  topo: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
-  titulo: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 21 },
-  quando: { flexShrink: 0, lineHeight: 21 },
-  // O ponto fica na primeira linha do título (21 px), numa coluna fixa: lido ou não, o texto não muda de largura.
-  colunaDoPonto: { width: 8, paddingTop: 7, flexShrink: 0 },
-  ponto: { width: 8, height: 8, borderRadius: 4 },
+  // Sem corte: o título quebra e quem corta é só a descrição.
+  titulo: { fontSize: 15, lineHeight: 21 },
+  segunda: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(1) },
+  descricao: { flex: 1, minWidth: 0 },
+  quando: { flexShrink: 0 },
 });

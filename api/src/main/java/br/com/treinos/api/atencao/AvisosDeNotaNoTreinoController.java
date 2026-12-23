@@ -20,8 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * Avisos de nota no treino (D7): o que o aluno escreveu num treino; com {@code ALUNO_SENSIVEL_LER} vem um trecho curto e o texto inteiro da nota (também em
- * {@code GET /alunos/{id}/notas-de-exercicio}), sem ela os dois são nulos.
+ * Avisos de nota no treino (D7): o que o aluno escreveu num treino; com {@code ALUNO_SENSIVEL_LER} vem um trecho curto da nota e se ela
+ * menciona dor (sem ela os dois são nulos); o texto inteiro só em {@code GET /alunos/{id}/notas-de-exercicio}.
  * Desligado com a chave das regras de atenção, 503.
  */
 @RestController
@@ -57,8 +57,11 @@ public class AvisosDeNotaNoTreinoController {
         return ResponseEntity.noContent().build();
     }
 
-    /** "Marcar todas como vistas": os avisos da lista (até 100). */
-    @PreAuthorize("hasAuthority('PERM_REGISTRO_REAGIR')")
+    /**
+     * "Marcar todas como vistas": os avisos da lista (até 100), menos os de nota que menciona dor (voltam em {@code mantidasPorDor}).
+     * A resposta diz quais falam em dor, dado de saúde: exige também {@code ALUNO_SENSIVEL_LER}.
+     */
+    @PreAuthorize("hasAuthority('PERM_REGISTRO_REAGIR') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')")
     @PostMapping("/notas-de-exercicio/avisos/vistas")
     public Marcadas marcarVistas(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid MarcarVistas corpo) {
         return avisos.marcarVistas(corpo.ids(), eu.usuarioId());

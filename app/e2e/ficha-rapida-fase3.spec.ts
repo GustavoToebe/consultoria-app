@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { AprovacaoResponse, ConfiguracaoInscricao, IndicadoresInscricoes, LinkDeInscricao } from '../src/api/inscricoesTipos';
 import { json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
-import { CODIGO, contagensFalsas, detalheFalso, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { CODIGO, SEM_COMERCIAIS, contagensFalsas, detalheFalso, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 import { layoutPadraoDaFabrica } from '../src/dominio/layoutsPadrao.exemplo';
 
 /**
@@ -240,6 +240,7 @@ for (const largura of [390, 1280]) {
         aguardandoPagamento: 4,
         pagaram: 7,
         cortesias: 2,
+        ...SEM_COMERCIAIS,
         aceitesDasEntradas: 8,
         conversao: 8 / 18,
         diasAteAceite: { mediana: 3, media: 3.5 },
