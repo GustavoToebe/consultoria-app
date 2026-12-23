@@ -7,6 +7,8 @@ export const nomeDoMes = (page: Page, seletor = 'Mês de vencimento') => page.ge
 export async function abrirSeletorDeMes(page: Page, seletor?: string) {
   await nomeDoMes(page, seletor).click();
   await expect(painelDoMes(page, seletor)).toBeVisible();
+  // O popover se mede antes de se colocar (invisível por `opacity: 0`, que o `toBeVisible` aceita): medir nele daria o lugar errado.
+  await expect(painelDoMes(page, seletor)).toHaveCSS('opacity', '1');
   return painelDoMes(page, seletor);
 }
 

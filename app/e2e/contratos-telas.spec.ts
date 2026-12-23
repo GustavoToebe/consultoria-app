@@ -227,9 +227,10 @@ test.describe('Modelos e regras', () => {
       await expect(page.getByRole('group', { name: titulo })).toBeVisible();
     }
     // Lado a lado e com a mesma altura.
-    const caixas = await Promise.all(['Recorrente (mensalidade)', 'Em branco', 'Importar'].map((n) => page.getByRole('group', { name: n }).boundingBox()));
-    expect(new Set(caixas.map((c) => Math.round(c!.y))).size).toBe(1);
-    expect(new Set(caixas.map((c) => Math.round(c!.height))).size).toBe(1);
+    // A grade nasce em 1 coluna e passa a 3 quando mede a largura: espera assentar antes de comparar.
+    const medir = () => Promise.all(['Recorrente (mensalidade)', 'Em branco', 'Importar'].map((n) => page.getByRole('group', { name: n }).boundingBox()));
+    await expect.poll(async () => new Set((await medir()).map((c) => Math.round(c!.y))).size).toBe(1);
+    expect(new Set((await medir()).map((c) => Math.round(c!.height))).size).toBe(1);
 
     const recorrente = MODELOS_DE_CONTRATO_PRONTOS.find((m) => m.chave === 'RECORRENTE')!;
     await page.getByRole('button', { name: `Começar do modelo pronto ${recorrente.nome}` }).click();

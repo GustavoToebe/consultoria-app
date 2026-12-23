@@ -5,6 +5,12 @@ import { useSairDaExecucao } from './useSairDaExecucao';
 
 const mockDismissTo = jest.fn();
 jest.mock('expo-router', () => ({ router: { dismissTo: (href: string) => mockDismissTo(href) } }));
+// Folha fechando: o `depois` só corre quando ela devolve a entrada do histórico.
+let mockFolhaFechando = false;
+const mockDepoisDaFolha: (() => void)[] = [];
+jest.mock('../ui/historicoDasFolhas', () => ({
+  depoisDeFecharAsFolhas: (depois: () => void) => (mockFolhaFechando ? mockDepoisDaFolha.push(depois) : depois()),
+}));
 // A guarda deixa sair na hora (nada por salvar) ou segura a saída até a pessoa decidir.
 let mockSegura = false;
 const mockSeguradas: (() => void)[] = [];
@@ -29,6 +35,8 @@ describe('useSairDaExecucao', () => {
     mockDismissTo.mockClear();
     mockSegura = false;
     mockSeguradas.length = 0;
+    mockFolhaFechando = false;
+    mockDepoisDaFolha.length = 0;
     ouvinte = null;
     remover.mockClear();
     jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_evento, f) => {
@@ -45,6 +53,16 @@ describe('useSairDaExecucao', () => {
     let tela!: ReturnType<typeof create>;
     act(() => { tela = create(<Tela />); });
     tocarNaSeta(tela);
+    expect(mockDismissTo).toHaveBeenCalledWith(DIVISAO);
+  });
+
+  it('com uma Folha ainda fechando, só navega depois que ela devolve o histórico', () => {
+    mockFolhaFechando = true;
+    let tela!: ReturnType<typeof create>;
+    act(() => { tela = create(<Tela />); });
+    tocarNaSeta(tela);
+    expect(mockDismissTo).not.toHaveBeenCalled();
+    act(() => mockDepoisDaFolha.forEach((depois) => depois()));
     expect(mockDismissTo).toHaveBeenCalledWith(DIVISAO);
   });
 

@@ -121,8 +121,13 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(inscricao).toBeVisible();
       await expect(page).toHaveURL((u) => u.pathname === '/treinador/interessados' && !u.searchParams.has('abrir'));
       await capturar(page, `interessados-${largura}`);
+      // A folha empilha e devolve a entrada dela depois de montar e de desmontar: voltar no meio disso só fecharia a folha.
+      await page.waitForFunction(() => (window.history.state as { folhaNivel?: number } | null)?.folhaNivel === 1);
       await page.keyboard.press('Escape');
       await expect(inscricao).toHaveCount(0);
+      await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
+      // A entrada de baixo, a que sobra, também não tem mais o `?abrir=` (senão a folha reabriria).
+      await expect(page).toHaveURL((u) => u.pathname === '/treinador/interessados' && !u.searchParams.has('abrir'));
       await expect(page.getByRole('heading', { name: 'Interessados', level: 1 })).toBeVisible();
       await page.goBack();
       await expect(page).toHaveURL(/\/treinador\/agenda/);
