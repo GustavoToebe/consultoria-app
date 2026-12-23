@@ -12,6 +12,7 @@ import { TelaDoAluno } from '../../aluno/TelaDoAluno';
 import { linhaDaSemana } from '../../aluno/treino/arranjoDoTreino';
 import { DivisaoDaSemana } from '../../aluno/treino/DivisaoDaSemana';
 import { OrientacoesAbertas } from '../../aluno/treino/OrientacoesAbertas';
+import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { caminhoDaConclusao, caminhoDaSessao, useSessaoDoDia } from '../../aluno/useSessaoDoDia';
 import { useComecarTreino } from '../../aluno/barra/useComecarTreino';
 import { useTreinoEmAndamentoAtual } from '../../aluno/barra/TreinoEmAndamento';
@@ -73,6 +74,7 @@ export default function TreinoAluno() {
 function ConteudoDoTreino() {
   const { pacote, escolhida, mobilidade, pacoteRecusado, carregando, erroPacote, tentarDeNovo, sessaoConcluidaDe } = useAluno();
   const { temFuncionalidade } = useSessao();
+  const contato = useContatoDoPdf();
   const faixa = useFaixaDaTela();
   const colunas = colunasDoTreino(faixa);
   const { divisao: pedida, semana: semanaPedida } = useLocalSearchParams<{ divisao?: string; semana?: string }>();
@@ -112,6 +114,7 @@ function ConteudoDoTreino() {
           instrucoesTreino: pacote.pacote.configuracao.instrucoesTreino ?? null,
           rodapePdf: null,
           emitidoEm: new Date(),
+          contato,
           unidade,
         }),
       );

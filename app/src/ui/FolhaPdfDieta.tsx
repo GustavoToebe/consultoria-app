@@ -5,9 +5,12 @@ import { View } from 'react-native';
 import { fatoresDosAlimentos } from '../api/rotas';
 import type { ConteudoDieta, FatoresDoAlimento } from '../api/tipos';
 import { alimentosDaDieta, comFatoresDaBiblioteca, listaDeCompras, textosDasOpcoes, type EscolhasDeOpcao, type PeriodoDaLista } from '../dominio/listaDeCompras';
+import { resolver } from '../dominio/configuracaoPdf';
+import { OPCOES_DO_PDF } from '../dominio/editorDoPdf';
 import type { ModoPdfDieta } from '../dominio/preferencias';
 import { soAVariacao } from '../dominio/variacoesDaDieta';
 import type { DadosPdfDieta } from '../pdf/pdfDieta';
+import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
 import { useAviso } from './Aviso';
@@ -35,7 +38,8 @@ async function buscarFatores(ids: string[]): Promise<FatoresDoAlimento[]> {
 /**
  * Folha "PDF da dieta": Simples (a dieta de hoje) ou Detalhado (dieta e lista no fim). Com mais de uma variação por dia, antes
  * escolhe "Todas as variações" ou uma só (o PDF e a lista levam só ela).
- * A escolha fica nas preferências do aparelho. Os fatores nunca desligam a conta: o interruptor só mostra as colunas.
+ * Abre na última forma escolhida neste aparelho; sem escolha, na padrão da consultoria (Documentos em PDF). As escolhas ficam
+ * nas preferências do aparelho. Os fatores nunca desligam a conta: o interruptor só mostra as colunas.
  * `versao` nula é prévia (rascunho ou modelo): busca os fatores atuais da biblioteca.
  */
 export function FolhaPdfDieta({
@@ -73,7 +77,8 @@ function Corpo({
   const { preferencias, escolherPreferencia } = useTema();
   const { avisar } = useAviso();
   const salva = preferencias.pdfDieta;
-  const [modo, setModo] = useState<ModoPdfDieta>(salva.modo);
+  const { marca } = useSessao();
+  const modo = salva.modo ?? resolver(marca?.temaPdf, marca?.opcoesPdf).dieta.formaPadrao;
   const [periodo, setPeriodo] = useState<PeriodoDaLista>(salva.periodo);
   const [fatores, setFatores] = useState(salva.fatores);
   const [escolhas, setEscolhas] = useState<EscolhasDeOpcao>({});
@@ -86,8 +91,7 @@ function Corpo({
   );
 
   const gravar = (parcial: Partial<{ modo: ModoPdfDieta; periodo: PeriodoDaLista; fatores: boolean }>) => {
-    const proxima = { modo, periodo, fatores, ...parcial };
-    setModo(proxima.modo);
+    const proxima = { modo: salva.modo, periodo, fatores, ...parcial };
     setPeriodo(proxima.periodo);
     setFatores(proxima.fatores);
     escolherPreferencia({ pdfDieta: proxima });
@@ -101,7 +105,7 @@ function Corpo({
     if (!base) return;
     setGerando(true);
     try {
-      const lista = modo === 'detalhado'
+      const lista = modo === 'DETALHADO'
         ? { periodo, opcoes: textosDasOpcoes(base, escolhas), linhas: listaDeCompras(base, escolhas, periodo), mostrarFatores: fatores }
         : undefined;
       await aoBaixar(lista, uidDaVariacao);
@@ -112,26 +116,23 @@ function Corpo({
       setGerando(false);
     }
   };
-  const esperandoFatores = modo === 'detalhado' && previa && !pedido.dados && !pedido.erro;
+  const esperandoFatores = modo === 'DETALHADO' && previa && !pedido.dados && !pedido.erro;
 
   if (!conteudo) return <Esqueleto />;
   return (
     <View style={{ gap: espaco(2) }}>
       <Escolha
         descricao="Forma do PDF"
-        opcoes={[
-          { valor: 'simples', rotulo: 'Simples' },
-          { valor: 'detalhado', rotulo: 'Detalhado' },
-        ]}
+        opcoes={[...OPCOES_DO_PDF.formaDaDieta]}
         valor={modo}
         aoMudar={(m) => gravar({ modo: m })}
       />
-      <Texto variante="suave">{modo === 'simples' ? 'Só a dieta.' : 'Dieta e lista de compras.'}</Texto>
+      <Texto variante="suave">{modo === 'SIMPLES' ? 'Só a dieta.' : 'Dieta e lista de compras.'}</Texto>
       {conteudo.variacoes.length > 1 ? (
         <Escolha chips rotulo="Quais variações" valor={uidDaVariacao ?? TODAS} aoMudar={setVariacao}
           opcoes={[{ valor: TODAS, rotulo: 'Todas as variações' }, ...conteudo.variacoes.map((v) => ({ valor: v.uid, rotulo: v.rotulo.trim() || 'Variação sem nome' }))]} />
       ) : null}
-      {modo === 'detalhado' ? (
+      {modo === 'DETALHADO' ? (
         <>
           {pedido.erro ? <MensagemErro texto={textoDoErro(pedido.erro)} erro={pedido.erro} tentarDeNovo={pedido.recarregar} /> : null}
           {esperandoFatores ? <Esqueleto /> : null}

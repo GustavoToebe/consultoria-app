@@ -61,7 +61,9 @@ describe('o CSS do CLASSICO não mudou um caractere', () => {
       treino: 'b6ff5aaa1a59e5a670b75758c8adcf2f1351b6140ef396b0eb1d79cad815e5a0',
       // Dieta: refeito em 18/11 com a fibra (V089) por item e no total do dia; o CSS não mudou. Refeito em 30/11 com a
       // observação por alimento no exemplo (dois itens com a linha `.obs`); o CSS antigo segue igual (a regra nova sai em `comoAntesDaDieta`).
-      dieta: '5cef0d1c033fe35937b00668d9cca0b4870458864322c76048bef3914892ead3',
+      // Refeito em 22/12 (seções que se reordenam): só as quebras de linha entre um bloco e outro do HTML; conferido contra o gerador
+      // de antes: CSS igual e corpo igual tirando os `\n`.
+      dieta: '45ebc61e24d60a076159ee1cfce513cbaca7022ec0c94ecc78963b1a9d9e97db',
       cargas: '836b3c4e2132b5749596bf531fac767b8dab21d7ca0dcd6ebc932b545a156098',
     };
     // D7 (contraste 4,5:1 vale para o PDF; Gustavo, 26/11): o Clássico DEIXOU de ser byte a byte o de antes onde o antigo violava

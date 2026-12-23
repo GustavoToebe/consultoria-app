@@ -13,6 +13,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Selo } from '../../ui/Selo';
+import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { TelaDoAluno } from '../../aluno/TelaDoAluno';
 import { Texto } from '../../ui/Texto';
 
@@ -43,6 +44,7 @@ export default function ListaDeComprasAluno() {
 
 function Lista({ versao, salva }: { versao: VersaoDetalhe<ConteudoDieta>; salva: boolean }) {
   const { pacote } = useAluno();
+  const contato = useContatoDoPdf();
   const pdf = async ({ periodo, opcoes, linhas, itens }: ListaParaPdf) => {
     if (!pacote) return;
     const marca = pacote.pacote.marca;
@@ -58,6 +60,7 @@ function Lista({ versao, salva }: { versao: VersaoDetalhe<ConteudoDieta>; salva:
         linhas,
         itensDoAluno: itens,
         emitidoEm: new Date(),
+        contato,
       }),
     );
   };

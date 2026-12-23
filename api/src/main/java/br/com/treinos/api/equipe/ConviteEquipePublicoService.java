@@ -30,7 +30,7 @@ public class ConviteEquipePublicoService {
         String hash=hashDoConvite(codigo);var convite=busca.convite(hash).orElseThrow(EquipeService::conviteInvalido);
         return TenantContext.executarComo(convite.consultoriaId(),() -> {
             var dados=equipe.conviteParaATela(hash);
-            return new EquipeDtos.ConviteEquipePublico(marcas.marca(convite.consultoriaId()),dados.papel(),Emails.mascarar(dados.email()),dados.exigeCodigo());
+            return new EquipeDtos.ConviteEquipePublico(marcas.marcaSemLogin(convite.consultoriaId()),dados.papel(),Emails.mascarar(dados.email()),dados.exigeCodigo());
         });
     }
     /** O código a mandar, o e-mail (sempre o do convite) e a consultoria do remetente. {@code toString} não mostra nada. */

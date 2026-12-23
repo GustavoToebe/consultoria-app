@@ -4,7 +4,8 @@ import { detalheDaConversao, NOTA_DA_LISTA, NOTA_DA_PREVIA, quantidadeParaTela, 
 import { agruparLista, tituloDoGrupoNoPdf, type GrupoDaLista } from '../dominio/gruposDaLista';
 import { gruposDoAluno, textoDaOrigem, type ItemDaListaDoAluno } from '../dominio/listaDeComprasDoAluno';
 import { tituloDoPlano } from '../dominio/tituloDoPlano';
-import { cabecalhoDoPdf, cssBase, esc, type Documento } from './html';
+import { cabecalhoDoPdf, cssBase, esc, valoresDoPdf, type Documento } from './html';
+import { cssDasSecoes, rodapeDaConsultoria, secoesMontadas, type ContatoDoPdf } from './secoes';
 
 export interface DadosPdfListaDeCompras {
   marca: Marca;
@@ -26,6 +27,8 @@ export interface DadosPdfListaDeCompras {
    */
   itensDoAluno?: ItemDaListaDoAluno[];
   emitidoEm: Date;
+  /** WhatsApp e redes da consultoria para o rodapé (`pdf/secoes`); só saem se ela ligou. */
+  contato?: ContatoDoPdf;
 }
 
 const CSS_LISTA = `
@@ -107,6 +110,7 @@ export function cabecalhoDaTabela(mostrarFatores: boolean): string {
  */
 export function documentoListaDeCompras(d: DadosPdfListaDeCompras): Documento {
   const linhas = d.itensDoAluno ? corpoDoAluno(d.itensDoAluno) : corpoDaTabela(d.linhas, false);
+  const valores = valoresDoPdf(d.marca);
   // Modelo (sem aluno) não tem nome para o título padrão: fica o que o treinador escreveu.
   const titulo = d.aluno === null ? d.titulo : tituloDoPlano(d.titulo, 'dieta', d.aluno);
   const corpo = [
@@ -120,12 +124,14 @@ export function documentoListaDeCompras(d: DadosPdfListaDeCompras): Documento {
       aluno: d.aluno,
       emitidoEm: d.emitidoEm,
     }),
-    `<h2>Lista de compras — ${esc(textoDoPeriodo(d.periodo))}</h2>`,
-    d.opcoes.length ? `<div class="pequeno">${d.opcoes.map(esc).join(' · ')}</div>` : '',
-    linhas
-      ? `<table><thead>${cabecalhoDaTabela(false)}</thead><tbody>${linhas}</tbody></table>`
-      : '<div class="suave">—</div>',
-    `<div class="rodape">${esc(NOTA_DA_LISTA)}${d.versao ? '' : ` ${esc(NOTA_DA_PREVIA)}`}</div>`,
+    ...secoesMontadas('listaDeCompras', valores, {
+      LISTA: [
+        `<h2>Lista de compras — ${esc(textoDoPeriodo(d.periodo))}</h2>`,
+        d.opcoes.length ? `<div class="pequeno">${d.opcoes.map(esc).join(' · ')}</div>` : '',
+        linhas ? `<table><thead>${cabecalhoDaTabela(false)}</thead><tbody>${linhas}</tbody></table>` : '<div class="suave">—</div>',
+      ].join('\n'),
+    }).map((s) => s.html),
+    `<div class="rodape">${esc(NOTA_DA_LISTA)}${d.versao ? '' : ` ${esc(NOTA_DA_PREVIA)}`}</div>${rodapeDaConsultoria(valores, d.emitidoEm, d.contato)}`,
   ].join('\n');
-  return { titulo: `Lista de compras - ${d.aluno ?? 'Modelo'} - ${titulo}`, css: cssBase(d.marca.corPrimaria, d.marca.temaPdf, d.marca.opcoesPdf) + CSS_LISTA, corpo };
+  return { titulo: `Lista de compras - ${d.aluno ?? 'Modelo'} - ${titulo}`, css: cssBase(d.marca.corPrimaria, d.marca.temaPdf, d.marca.opcoesPdf) + CSS_LISTA + cssDasSecoes('listaDeCompras', valores), corpo };
 }

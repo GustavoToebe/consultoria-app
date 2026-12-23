@@ -13,7 +13,10 @@ import {
   personalizado,
   resolver,
   restaurar,
+  restaurarGrupo,
   resumoDasAlteracoes,
+  soEstilo,
+  textoAceito,
   trocarModelo,
   valoresDoModelo,
   type ConfigPdf,
@@ -121,6 +124,26 @@ describe('personalização', () => {
     expect(trocarModelo('XX')).toEqual(classico);
     expect(restaurar(c)).toEqual(classico);
     expect(resolver(restaurar(c).modelo, restaurar(c).sobrescritas)).toEqual(valoresDoModelo('CLASSICO'));
+  });
+
+  it('rodapé e seções são da consultoria: trocar ou restaurar o modelo muda só o estilo', () => {
+    const conteudo = definir(definir(classico, 'rodape', 'emissao', true), 'treino', 'ocultas', ['GLOSSARIO']);
+    const c = definir(conteudo, 'cores', 'destaque', 'BRONZE');
+    expect(restaurar(c)).toEqual(conteudo);
+    expect(trocarModelo('MARCANTE', c.sobrescritas)).toEqual({ modelo: 'MARCANTE', sobrescritas: conteudo.sobrescritas });
+    expect(soEstilo(c)).toEqual(definir(classico, 'cores', 'destaque', 'BRONZE'));
+    expect([eDoModelo(conteudo), personalizado(conteudo), eDoModelo(c)]).toEqual([true, true, false]);
+    expect(restaurarGrupo(c, 'treino').sobrescritas).toEqual({ cores: { destaque: 'BRONZE' }, rodape: { emissao: true } });
+  });
+
+  it('a ordem gravada sem uma seção (que entrou depois) ganha ela no fim', () => {
+    expect(resolver('CLASSICO', { cargas: { ordem: ['TEXTO', 'CARGAS'] } }).cargas.ordem).toEqual(['TEXTO', 'CARGAS', 'RESUMO']);
+  });
+
+  it('textoAceito tira o que o banco não guarda e corta no limite sem partir um emoji', () => {
+    expect(textoAceito('a\u0000b\nc\ud83d', 10)).toBe('ab\nc');
+    expect(textoAceito('ab\u{1F4AA}', 3)).toBe('ab');
+    expect(textoAceito('ab\u{1F4AA}', 4)).toBe('ab\u{1F4AA}');
   });
 
   it('resumo em português', () => {

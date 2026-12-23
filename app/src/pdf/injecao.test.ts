@@ -106,6 +106,7 @@ function conferirVariacao(nome: string, gerar: (entrada: never) => Documento, en
     expect([...atributos(html)].filter((a) => !atributos(limpo).has(a))).toEqual([]);
     expect(comEvento(html)).toEqual([]);
     expect(html).not.toContain('<script');
+    expect(html).not.toMatch(/<b>(texto-livre|negrito|rodape)<\/b>/);
   });
 
   // O que a web põe na página (montarCorpo) é igual ao HTML do gerador: a higienização não tira nada de documento real.
@@ -256,9 +257,22 @@ const NAO_PADRAO: OpcoesPdf = {
   cabecalho: { estilo: 'CARTAO', logo: 'CENTRO', tamanhoLogo: 'G', mostrarNome: false },
   tabelas: { estilo: 'LISTRADA', densidade: 'ESPACOSA' },
 };
+/** Rodapé e texto livre com o ataque dentro (é texto da consultoria, dado livre): em todo documento, com a ordem trocada. */
+const TEXTO_ATACADO = `${ataque('texto-livre')}**${ataque('negrito')}**\n${ataqueDeLink('link')}`;
+const CONTEUDO_ATACADO: OpcoesPdf = {
+  ...NAO_PADRAO,
+  rodape: { texto: ataque('rodape'), emissao: true, whatsapp: true, redes: true },
+  treino: { textoLivre: TEXTO_ATACADO, ordem: ['TEXTO', 'INSTRUCOES', 'SESSOES'], paginaPorSessao: true },
+  dieta: { textoLivre: TEXTO_ATACADO, ordem: ['TEXTO', 'LISTA', 'REFEICOES'], formaPadrao: 'DETALHADO' },
+  mobilidade: { textoLivre: TEXTO_ATACADO, ordem: ['TEXTO'] },
+  listaDeCompras: { textoLivre: TEXTO_ATACADO, ordem: ['TEXTO'] },
+  cargas: { textoLivre: TEXTO_ATACADO, ordem: ['TEXTO'] },
+  avaliacaoFisica: { textoLivre: TEXTO_ATACADO, ordem: ['TEXTO'] },
+};
 const CASOS: [string, string, OpcoesPdf | undefined][] = TEMAS_PDF.flatMap((x) => [
   [x.id, 'padrão', undefined] as [string, string, OpcoesPdf | undefined],
   [x.id, 'com sobrescritas', NAO_PADRAO] as [string, string, OpcoesPdf | undefined],
+  [x.id, 'com rodapé e texto livre atacados', CONTEUDO_ATACADO] as [string, string, OpcoesPdf | undefined],
 ]);
 
 // Os mesmos ataques e a mesma barreira (montarCorpo) valem em cada um dos seis modelos, com e sem sobrescritas: modelo e opções
@@ -273,6 +287,7 @@ const base = {
   inicio: '2026-10-05',
   rodapePdf: 'Rodapé',
   emitidoEm: new Date('2026-10-11T19:30:00Z'),
+  contato: { whatsapp: '(45) 99999-8888', redes: { instagram: 'https://www.instagram.com/exemplo', site: 'https://exemplo.example/a' } },
 };
 
 describe('PDF do treino não deixa texto virar HTML', () => {
@@ -452,10 +467,10 @@ describe('cor da marca nunca chega crua ao CSS nem ao HTML', () => {
       expect(JSON.stringify(d)).not.toContain('alert(1)');
     });
     it(`${nome}: temaPdf atacado cai em CLASSICO e nada dele chega ao CSS ou ao HTML`, () => {
-      const hostil = '"><script>alert(1)</script>;}body{display:none';
+      const hostil = '"><script>alert(2)</script>;}body{display:none'; // 2: o 1 é o do rodapé e do texto livre atacados, que saem escapados
       const d = gerar({ ...marca, temaPdf: hostil });
       expect(d).toEqual(gerar({ ...marca, temaPdf: 'CLASSICO' }));
-      expect(JSON.stringify(d)).not.toContain('alert(1)');
+      expect(JSON.stringify(d)).not.toContain('alert(2)');
     });
   }
 });

@@ -205,8 +205,13 @@ export function cssDaPrevia(css: string, chave: string): string {
   const papel = `.previa-pdf[data-previa="${chave}"]`;
   return `${papel} { background: #fff; color: #111; padding: 14mm; width: 210mm; box-sizing: border-box; }
 ${papel} * { box-sizing: border-box; }
-${css.replace(CSS_GLOBAL, '').replace(/\.doc(?![\w-])/g, `${papel} .doc`)}`;
+${css.replace(CSS_GLOBAL, '').replace(/\.doc(?![\w-])/g, `${papel} .doc`)}${css.includes('.nova-pagina') ? marcaDaNovaPagina(papel) : ''}`;
 }
+
+/** A folha da prévia é contínua: a "nova página por sessão" aparece só nela, como linha tracejada com o aviso (D10). */
+const marcaDaNovaPagina = (papel: string) => `${papel} .nova-pagina { position: relative; margin-top: 44pt; }
+${papel} .doc > .nova-pagina::before { content: "Nova página no PDF"; position: absolute; left: 0; right: 0; top: -28pt; padding-top: 3pt; border-top: 1px dashed #666; color: #666; font-size: 8pt; font-weight: 400; letter-spacing: 0; text-transform: none; text-align: center; }
+`;
 
 /** Documento completo (celular: vira arquivo PDF). */
 export function documentoCompleto(d: Documento): string {

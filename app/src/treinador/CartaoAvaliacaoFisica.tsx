@@ -12,6 +12,8 @@ import { periodoDesdeOPrimeiro } from '../dominio/historicoDoAluno';
 import { imprimir } from '../pdf/imprimir';
 import { logoComoDataUri } from '../pdf/logo';
 import { documentoAvaliacaoFisica } from '../pdf/pdfAvaliacaoFisica';
+import { contatoDaEquipe, type ContatoDoPdf } from '../pdf/secoes';
+import { useContatoDoPdf } from '../aluno/useContatoDoPdf';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
@@ -57,6 +59,7 @@ type Props =
  */
 export function CartaoAvaliacaoFisica(p: Props) {
   const { pode, marca: marcaDaSessao, usuario } = useSessao();
+  const contatoDaSessao = useContatoDoPdf();
   const { avisar } = useAviso();
   const daEquipe = p.alunoId !== undefined;
   const { dados, erro, carregando, recarregar } = useCarregarDaFicha(daEquipe ? `avaliacoes:${p.alunoId}` : 'avaliacoes-aluno',
@@ -123,9 +126,10 @@ export function CartaoAvaliacaoFisica(p: Props) {
     if (!daEquipe && !marcaDaSessao) return;
     setGerando(true);
     const nome = daEquipe ? p.alunoNome : (usuario?.nome ?? '');
-    const marcaDoPdf: Promise<Marca> = daEquipe ? consultoria().then((c) => c.marca) : Promise.resolve(marcaDaSessao as Marca);
-    marcaDoPdf
-      .then(async (marca) =>
+    const doPdf: Promise<{ marca: Marca; contato: ContatoDoPdf }> = daEquipe ? consultoria().then((c) => ({ marca: c.marca, contato: contatoDaEquipe(c) }))
+      : Promise.resolve({ marca: marcaDaSessao as Marca, contato: contatoDaSessao });
+    doPdf
+      .then(async ({ marca, contato }) =>
         imprimir(
           documentoAvaliacaoFisica({
             marca,
@@ -137,6 +141,7 @@ export function CartaoAvaliacaoFisica(p: Props) {
             // Só as datas marcadas (as da tabela do PDF), na medida escolhida.
             grafico: incluirGrafico && campo ? graficoDoPdfDasMarcadas(lista, marcadas, campo, verPar) : undefined,
             emitidoEm: new Date(),
+            contato,
           }),
         ),
       )
