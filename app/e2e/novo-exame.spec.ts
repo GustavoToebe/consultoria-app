@@ -90,7 +90,7 @@ const pdf = (name: string, bytes = 2000) => {
   return { name, mimeType: 'application/pdf', buffer };
 };
 async function anexar(page: Page, folha: Locator, arquivos: { name: string; mimeType: string; buffer: Buffer }[]) {
-  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: /^Anexar laudo/ }).click()]);
+  const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher arquivos' }).click()]);
   expect(seletor.isMultiple()).toBe(true);
   await seletor.setFiles(arquivos);
 }
@@ -416,7 +416,7 @@ test('1280: soltar arquivos na área anexa; o ⓘ explica quem vê', async ({ pa
   });
   const area = folha.getByTestId('area-do-laudo');
   await area.dispatchEvent('dragenter', { dataTransfer: solto });
-  await expect(folha.getByText('Solte para anexar')).toBeVisible();
+  await expect(folha.getByText('Solte aqui')).toBeVisible();
   await area.dispatchEvent('drop', { dataTransfer: solto });
   await expect(folha.getByText('solto.pdf')).toBeVisible();
   // O selo e o ⓘ na linha do título, no mesmo centro vertical.

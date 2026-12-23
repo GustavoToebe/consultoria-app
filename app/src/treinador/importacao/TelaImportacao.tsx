@@ -27,6 +27,7 @@ import { ALVO_TOQUE, LARGURA_FOLHA_LARGA, LARGURA_MAXIMA, RAIO, espaco, fontes }
 import { useAviso } from '../../ui/Aviso';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { ChipsMultiplos } from '../../ui/ChipsDeFiltro';
+import { AreaDeEnvio } from '../../ui/AreaDeEnvio';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Campo } from '../../ui/Campo';
@@ -52,6 +53,7 @@ import { Texto } from '../../ui/Texto';
 import { codigoApi, textoDoErro as textoDoErroDaApi } from '../../ui/erros';
 import { CamposDePeriodo, UmaOpcao } from '../SeletoresDeFiltro';
 import { useCarregar } from '../../ui/useCarregar';
+import { useSoltarArquivos } from '../../ui/useSoltarArquivos';
 import { baixarCsv } from '../financeiro/baixarCsv';
 import { TelaDoEditor } from '../plano/TelaDoEditor';
 import { deixarArquivoEmEspera, formulario, type ArquivoEscolhido } from './formularioDaImportacao';
@@ -954,18 +956,15 @@ function CelulaDaPlanilha({ largura, linha, coluna, valor, ajustada, cortada, er
 }
 
 /**
- * Área do arquivo. `erro` = recusa da API junto do arquivo (ex.: 422 `FORMATO_XLS_ANTIGO`). `tamanho` `grande` (planilha
- * completa, 30/11): a área de soltar é alta e, com o arquivo escolhido, perde a moldura tracejada (o cartão de fora vira o
- * cartão do arquivo; arrastar outro por cima ainda mostra o contorno). Sem ele, o desenho de sempre (importação de uma aba).
+ * Área do arquivo: vazia ou recusada, a `ui/AreaDeEnvio`; com o arquivo bom, o cartão dele, que também aceita soltar outro. `erro` =
+ * recusa da API (ex.: 422 `FORMATO_XLS_ANTIGO`). `tamanho` `grande` (planilha completa, 30/11): a área é alta e o cartão do
+ * arquivo não tem moldura (o cartão de fora já é ela).
  */
 export function ZonaDeArquivo({ arquivo, aoEscolher, erro, tamanho: porte }: {
   arquivo: ArquivoEscolhido | null; aoEscolher: (arquivo: ArquivoEscolhido) => void; erro?: string | null; tamanho?: 'grande';
 }) {
-  const { cores } = useTema();
   const grande = porte === 'grande';
-  const semMoldura = grande && !!arquivo;
   const idDaEntrada = `arquivo-da-planilha-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const [arrastando, setArrastando] = useState(false);
   const escolherNativo = () => {
     DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '*/*'], copyToCacheDirectory: true }).then((r) => {
       if (r.canceled || !r.assets[0]) return;
@@ -979,52 +978,40 @@ export function ZonaDeArquivo({ arquivo, aoEscolher, erro, tamanho: porte }: {
     if (Platform.OS !== 'web') { escolherNativo(); return; }
     (globalThis as { document?: { getElementById: (id: string) => { click: () => void } | null } }).document?.getElementById(idDaEntrada)?.click();
   };
-  const tipo = arquivo ? tipoDoArquivo(arquivo.nome) : null;
   const problema = arquivo ? motivoDoArquivo(arquivo.nome) ?? erro : null;
-  const tamanho = arquivo ? tamanhoParaTela(arquivo.tamanho) : null;
+  return (
+    <>
+      {arquivo && !problema ? <CartaoDoArquivo arquivo={arquivo} semMoldura={grande} aoTrocar={escolher} aoSoltar={receber} /> : (
+        <AreaDeEnvio testID="area-da-planilha" Icone={FileUp} oQue="o arquivo" botao="Escolher arquivo" formatos="XLSX ou CSV" limite="até 900 KB" style={grande ? estilos.areaGrande : null}
+          aoEscolher={escolher} aoSoltar={([solto]) => receber(solto)} erros={arquivo && problema ? [{ nome: arquivo.nome, motivo: problema }] : []} />
+      )}
+      {Platform.OS === 'web' ? createElement('input', {
+        id: idDaEntrada,
+        type: 'file',
+        accept: '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'aria-label': 'Arquivo da planilha',
+        style: { display: 'none' },
+        onChange: (e: Event) => { const alvo = e.target as HTMLInputElement; receber(alvo.files?.[0]); alvo.value = ''; },
+      }) : null}
+    </>
+  );
+}
 
-  const conteudo = arquivo ? (
-    <View style={estilos.arquivo}>
+function CartaoDoArquivo({ arquivo, semMoldura, aoTrocar, aoSoltar }: { arquivo: ArquivoEscolhido; semMoldura: boolean; aoTrocar: () => void; aoSoltar: (f: File) => void }) {
+  const { cores } = useTema();
+  const cartao = useRef<View>(null);
+  const porCima = useSoltarArquivos(cartao, ([solto]) => aoSoltar(solto), false);
+  return (
+    <View ref={cartao} collapsable={false} style={[estilos.arquivo, semMoldura ? estilos.semMoldura : [estilos.zona, { borderColor: porCima ? cores.acao : cores.bordaCampo }],
+      { backgroundColor: porCima ? cores.acaoSuave : semMoldura ? 'transparent' : cores.superficie2 }]}>
       <FileSpreadsheet size={28} color={cores.texto} />
       <View style={estilos.textosDoArquivo}>
         <Texto variante="bloco" numberOfLines={2}>{arquivo.nome}</Texto>
-        <Texto variante="suave">{[tipo ?? 'Formato não aceito', tamanho].filter(Boolean).join(' · ')}{' · selecionado, ainda não enviado'}</Texto>
-        {problema ? <Texto cor={cores.perigo} accessibilityLiveRegion="polite">{problema}</Texto> : null}
+        <Texto variante="suave" cor={porCima ? cores.acao : undefined}>{porCima ? 'Solte aqui para trocar' : [tipoDoArquivo(arquivo.nome), tamanhoParaTela(arquivo.tamanho), 'selecionado, ainda não enviado'].filter(Boolean).join(' · ')}</Texto>
       </View>
-      <Botao rotulo="Trocar arquivo" tipo="acao" aoTocar={escolher} />
+      <Botao rotulo="Trocar arquivo" tipo="acao" aoTocar={aoTrocar} />
     </View>
-  ) : (
-    <Pressable accessibilityRole="button" accessibilityLabel="Escolher arquivo" onPress={escolher}
-      style={(e) => [estilos.vazioDoArquivo, grande && estilos.vazioGrande, { backgroundColor: sobre(e) ? cores.sobre : 'transparent' }]}>
-      <FileUp size={grande ? 40 : 28} color={cores.textoSuave} />
-      <Texto variante={grande ? 'bloco' : 'suave'}>{Platform.OS === 'web' ? 'Clique ou arraste o arquivo até aqui.' : 'Toque para escolher o arquivo no aparelho.'}</Texto>
-      <Texto variante="pequeno">XLSX ou CSV · até 900 KB</Texto>
-    </Pressable>
   );
-
-  if (Platform.OS !== 'web') {
-    return <View style={semMoldura ? null : [estilos.zona, { borderColor: cores.bordaCampo, backgroundColor: cores.campo }]}>{conteudo}</View>;
-  }
-  // Sem moldura, o arrastar usa `outline` (fora da caixa): trocar a borda ou o recuo no meio do arrasto faria a linha pular.
-  const moldura = semMoldura
-    ? { border: 'none', background: arrastando ? cores.sobre : 'transparent', outline: arrastando ? `2px dashed ${cores.texto}` : 'none', outlineOffset: 4, padding: 0 }
-    : {
-      border: `${arrastando ? 2 : 1}px dashed ${arrastando ? cores.texto : cores.bordaCampo}`, background: arrastando ? cores.sobre : cores.campo,
-      padding: 16, minHeight: grande ? 240 : 120,
-    };
-  return createElement('div', {
-    onDragOver: (e: DragEvent) => { e.preventDefault(); if (!arrastando) setArrastando(true); },
-    onDragLeave: () => setArrastando(false),
-    onDrop: (e: DragEvent) => { e.preventDefault(); setArrastando(false); receber(e.dataTransfer?.files?.[0]); },
-    style: { display: 'flex', flexDirection: 'column', borderRadius: RAIO, justifyContent: 'center', ...moldura },
-  }, conteudo, createElement('input', {
-    id: idDaEntrada,
-    type: 'file',
-    accept: '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'aria-label': 'Arquivo da planilha',
-    style: { display: 'none' },
-    onChange: (e: Event) => { const alvo = e.target as HTMLInputElement; receber(alvo.files?.[0]); alvo.value = ''; },
-  }));
 }
 
 const estilos = StyleSheet.create({
@@ -1040,9 +1027,8 @@ const estilos = StyleSheet.create({
   numeros: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1.5) },
   numero: { flexGrow: 1, flexBasis: 140, borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: 2 },
   zona: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO, padding: espaco(2) },
-  vazioDoArquivo: { alignItems: 'center', gap: espaco(1), paddingVertical: espaco(1.5) },
-  // A área grande enche a moldura alta (o alvo do clique é a área inteira, não só o meio).
-  vazioGrande: { flexGrow: 1, justifyContent: 'center', minHeight: 200, borderRadius: RAIO },
+  areaGrande: { minHeight: 240 },
+  semMoldura: { borderRadius: RAIO },
   arquivo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), flexWrap: 'wrap' },
   textosDoArquivo: { flex: 1, minWidth: 180, gap: 2 },
   tabela: { borderWidth: 1, borderRadius: RAIO },

@@ -1,6 +1,6 @@
 import {
-  dataDaFotoParaCampo, dataSugeridaDaFoto, errosDaFotoAntiga, fotoAntigaPronta, perguntaDeSairSemEnviar, POSICOES_AO_ADICIONAR, POSICOES_DA_FOTO_ANTIGA,
-  resumoDoEnvioDasFotosAntigas, rotuloDaPosicaoAntiga,
+  COMO_FUNCIONAM_AS_FOTOS_ANTIGAS, dataDaFotoParaCampo, dataSugeridaDaFoto, errosDaFotoAntiga, fotoAntigaPronta, perguntaDeSairSemEnviar, POSICOES_AO_ADICIONAR, POSICOES_DA_FOTO_ANTIGA,
+  FORMATOS_DAS_FOTOS_ANTIGAS, LIMITE_DAS_FOTOS_ANTIGAS, resumoDoEnvioDasFotosAntigas, rotuloDaPosicaoAntiga, rotuloDoEnvio,
 } from './fotosAntigas';
 
 const HOJE = '2026-12-21';
@@ -61,6 +61,16 @@ describe('resumoDoEnvioDasFotosAntigas', () => {
     expect(resumoDoEnvioDasFotosAntigas(1, 1)).toBe('1 foto enviada.');
     expect(resumoDoEnvioDasFotosAntigas(3, 3)).toBe('3 fotos enviadas.');
     expect(resumoDoEnvioDasFotosAntigas(2, 5)).toBe('2 de 5 fotos enviadas.');
+  });
+});
+
+describe('a área de envio e o botão', () => {
+  it('o botão conta certo', () => {
+    expect([0, 1, 4].map(rotuloDoEnvio)).toEqual(['Enviar fotos', 'Enviar 1 foto', 'Enviar 4 fotos']);
+  });
+  it('formatos e limite reais; as frases são as quatro pedidas em 23/12', () => {
+    expect(`${FORMATOS_DAS_FOTOS_ANTIGAS} · ${LIMITE_DAS_FOTOS_ANTIGAS}`).toBe('JPG, PNG ou HEIC · até 1 MB cada (o app reduz)');
+    expect(COMO_FUNCIONAM_AS_FOTOS_ANTIGAS).toHaveLength(4);
   });
 });
 

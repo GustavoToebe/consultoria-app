@@ -270,8 +270,8 @@ test('Importação › nova importação em 3440 px ocupa a área toda (sem teto
   const { errosDaPagina } = await abrirImportacao(page, 3440);
   await page.goto('/treinador/importacao/nova');
   const h1 = await caixa(page.getByRole('heading', { level: 1 }));
-  // Entrada única (26/11): o cartão do arquivo é o primeiro da etapa 1; mede a área do arquivo (o botão dela ocupa a largura).
-  const planilha = await caixa(page.getByRole('button', { name: 'Escolher arquivo' }));
+  // Entrada única (26/11): o cartão do arquivo é o primeiro da etapa 1; mede a área do arquivo.
+  const planilha = await caixa(page.getByTestId('area-da-planilha'));
   expect(planilha.x).toBeLessThan(h1.x + 60);
   // Regra "sem faixa vazia" (07/12): a área do arquivo vai até o respiro da borda direita (48 px na ultralarga) mais o recuo do
   // cartão (~53 px), não para em 1400.

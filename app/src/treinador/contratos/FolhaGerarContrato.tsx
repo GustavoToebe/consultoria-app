@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { FileSignature, FileText } from 'lucide-react-native';
+import { FileSignature, FileText, FileUp } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
@@ -7,7 +7,7 @@ import {
   gerarContrato, gerarContratoPdf, LIMITES_DO_CONTRATO, listarModelosDeContrato, previaDoContratoDoAluno, type ContratoDetalhe,
   type OrigemDoContrato, type PdfEscolhido, type SignatarioDoContrato,
 } from '../../api/contratos';
-import { descartarPdf, escolherPdf } from '../../contratos/escolherPdf';
+import { conferirPdfDaWeb, descartarPdf, escolherPdf, type PdfConferido } from '../../contratos/escolherPdf';
 import { tamanhoParaTela } from '../../dominio/assistenteDaImportacao';
 import { listarContratacoesDoAluno } from '../../api/rotas';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
@@ -19,9 +19,10 @@ import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA, RAIO } from '../../tema/tokens';
+import { AreaDeEnvio } from '../../ui/AreaDeEnvio';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
-import { Campo, MensagemDeErro } from '../../ui/Campo';
+import { Campo } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Escolha } from '../../ui/Escolha';
 import { EscolhaEmFolha, OPCOES_PARA_BUSCAR } from '../../ui/EscolhaEmFolha';
@@ -123,8 +124,8 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
     return () => descartarPdf(guardado.current);
   }, []);
 
-  const escolher = () => {
-    escolherPdf().then(
+  const receberPdf = (conferido: Promise<PdfConferido | null>) => {
+    conferido.then(
       (r) => {
         if (!r) return;
         descartarPdf(pdfRef.current);
@@ -136,6 +137,7 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
       () => setErros((x) => ({ ...x, arquivo: 'Não foi possível ler o arquivo. Tente de novo.' })),
     );
   };
+  const escolher = () => receberPdf(escolherPdf());
 
   const gerar = () => {
     if (gerando || (comPdf ? !pdf : !modeloId)) return;
@@ -193,8 +195,8 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
           <>
             <View style={estilos.campo}>
               <Texto variante="rotulo">Arquivo</Texto>
-              {pdf ? (
-                <View style={[estilos.arquivo, { backgroundColor: cores.superficie2, borderColor: erros.arquivo ? cores.perigo : cores.bordaCampo }]}>
+              {pdf && !erros.arquivo ? (
+                <View style={[estilos.arquivo, { backgroundColor: cores.superficie2, borderColor: cores.bordaCampo }]}>
                   <FileText size={24} color={cores.texto} />
                   <View style={estilos.nomeDoArquivo}>
                     <Texto numberOfLines={2}>{pdf.nome}</Texto>
@@ -203,9 +205,11 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
                   <Botao rotulo="Trocar" rotuloAcessivel="Trocar o PDF" tipo="secundario" tamanho="pequeno" aoTocar={escolher} />
                 </View>
               ) : (
-                <Botao rotulo="Escolher PDF" tipo="secundario" style={estilos.inicio} aoTocar={escolher} />
+                <AreaDeEnvio testID="area-do-pdf" Icone={FileUp} oQue="o PDF" botao="Escolher PDF" formatos="Só PDF" limite={`até ${LIMITES_DO_CONTRATO.arquivoPdf / 1024} KB`}
+                  aoEscolher={escolher} aoSoltar={([solto]) => receberPdf(conferirPdfDaWeb(solto))} desabilitada={gerando} motivo="Aguarde o contrato terminar de gerar."
+                  erros={erros.arquivo ? [{ nome: pdf?.nome, motivo: erros.arquivo }] : []} />
               )}
-              {erros.arquivo ? <MensagemDeErro erro={erros.arquivo} /> : <Texto variante="pequeno">Só PDF, até 900 KB. O arquivo vai como está.</Texto>}
+              <Texto variante="pequeno">O arquivo vai como está.</Texto>
             </View>
             <Campo ref={tituloRef} rotulo="Título" valor={titulo} maxLength={LIMITES_DO_CONTRATO.titulo} erro={erros.titulo}
               ajuda="O aluno vê este título na lista e na assinatura." aoMudar={(t) => { setTitulo(t); setErros((x) => ({ ...x, titulo: undefined })); }} />
@@ -308,7 +312,6 @@ const estilos = StyleSheet.create({
   erroPequeno: { gap: espaco(1), alignItems: 'flex-start' },
   acaoDoAlerta: { marginTop: espaco(1), alignItems: 'flex-start' },
   campo: { gap: espaco(0.75) },
-  inicio: { alignSelf: 'flex-start' },
   arquivo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
   nomeDoArquivo: { flex: 1, minWidth: 0, gap: espaco(0.25) },
 });

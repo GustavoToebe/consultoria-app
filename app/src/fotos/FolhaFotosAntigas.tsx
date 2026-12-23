@@ -1,23 +1,25 @@
 import { Image } from 'expo-image';
-import { CalendarDays, Images, UserCheck, X } from 'lucide-react-native';
-import { useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { CalendarDays, Eye, Images, MapPin, Plus, TrendingUp, X } from 'lucide-react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { anexarFoto } from '../aluno/atualizacao/fotos/enviarFotoDoAparelho';
 import { apagarTemporaria } from '../aluno/atualizacao/fotos/fotosLocais';
-import { escolherFotos, FotoRecusada, prepararArquivosSoltos, type FotoPronta, type FotosEscolhidas } from '../aluno/atualizacao/fotos/prepararFoto';
+import { escolherArquivosDeFoto, escolherFotos, FotoRecusada, prepararArquivosDeFoto, type FotoPronta, type FotosEscolhidas } from '../aluno/atualizacao/fotos/prepararFoto';
 import { enviarFotoAntiga } from '../api/rotas';
 import type { RegistroPeso } from '../api/tipos';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import { erroDoPeso, pesoDoDia } from '../dominio/blocosDeFotos';
 import {
-  COMO_FUNCIONAM_AS_FOTOS_ANTIGAS, dataDaFotoParaCampo, dataSugeridaDaFoto, errosDaFotoAntiga, MAXIMO_DE_FOTOS_ANTIGAS_POR_VEZ,
-  perguntaDeSairSemEnviar, POSICOES_AO_ADICIONAR, resumoDoEnvioDasFotosAntigas, type PosicaoDaFotoAntiga,
+  COMO_FUNCIONAM_AS_FOTOS_ANTIGAS, dataDaFotoParaCampo, dataSugeridaDaFoto, errosDaFotoAntiga, FORMATOS_DAS_FOTOS_ANTIGAS,
+  LIMITE_DAS_FOTOS_ANTIGAS, MAXIMO_DE_FOTOS_ANTIGAS_POR_VEZ,
+  perguntaDeSairSemEnviar, POSICOES_AO_ADICIONAR, resumoDoEnvioDasFotosAntigas, rotuloDoEnvio, type PosicaoDaFotoAntiga,
 } from '../dominio/fotosAntigas';
 import { dataDaTela } from '../dominio/formatos';
 import { novoUid } from '../dominio/uid';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, LARGURA_FOLHA_LARGA, RAIO } from '../tema/tokens';
+import { espaco, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL, RAIO } from '../tema/tokens';
+import { AreaDeEnvio, ErrosDoEnvio, type ErroDoEnvio } from '../ui/AreaDeEnvio';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { CampoData } from '../ui/Campos';
@@ -26,6 +28,7 @@ import { comIcones, ListaComIcones } from '../ui/ListaComIcones';
 import { textoDoErro } from '../ui/erros';
 import { Folha } from '../ui/Folha';
 import { IconeBotao } from '../ui/IconeBotao';
+import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 import { useSoltarArquivos } from '../ui/useSoltarArquivos';
 import { CampoPesoDoDia, gravarPesoDoDia } from './PesoDoDia';
@@ -53,7 +56,9 @@ interface Grupo {
   erroDoPeso: string | null;
 }
 
-const ICONES = [Images, CalendarDays, UserCheck] as const;
+const ICONES = [CalendarDays, MapPin, TrendingUp, Eye] as const;
+const LIMITES = { lerDataOriginal: true };
+const MOTIVO_DO_MAXIMO = `No máximo ${MAXIMO_DE_FOTOS_ANTIGAS_POR_VEZ} fotos por vez.`;
 const DICA_DA_ORIGEM = { foto: 'Data lida da foto.', arquivo: 'Data do arquivo: confira.' } as const;
 const SITUACAO: Record<Situacao, string> = { aguardando: 'Aguardando envio', enviando: 'Enviando…', enviada: 'Enviada', erro: 'Não enviada' };
 
@@ -73,13 +78,14 @@ export function FolhaFotosAntigas({ alunoId, pesos, podeInformarPeso, aoFechar, 
 }) {
   const { avisar } = useAviso();
   const { cores } = useTema();
+  const { width } = useWindowDimensions();
+  const celula = [estilos.celula, width >= LARGURA_MENU_LATERAL && estilos.meia];
   const [itens, setItens] = useState<Item[]>([]);
   const [grupos, setGrupos] = useState<Grupo[]>([]);
-  const [recusa, setRecusa] = useState<string | null>(null);
+  const [erros, setErros] = useState<ErroDoEnvio[]>([]);
   const [mostrarErros, setMostrarErros] = useState(false);
   const [lendo, setLendo] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const area = useRef<View>(null);
   const campos = useRef(new Map<string, { focus: () => void }>());
   const aguardando = itens.filter((i) => i.situacao !== 'enviada');
   const { fechar, aviso } = useFecharComAviso(true, aguardando.length > 0, aoFechar, perguntaDeSairSemEnviar(aguardando.length));
@@ -97,11 +103,11 @@ export function FolhaFotosAntigas({ alunoId, pesos, podeInformarPeso, aoFechar, 
   };
 
   const receber = async (buscar: () => Promise<FotosEscolhidas>) => {
-    setRecusa(null);
+    setErros([]);
     setLendo(true);
     try {
-      const { fotos, recusa: motivo } = await buscar();
-      if (motivo) setRecusa(motivo);
+      const { fotos, recusadas } = await buscar();
+      setErros(recusadas ?? []);
       const novos: Grupo[] = [];
       const doGrupo = fotos.map((foto) => {
         const lida = dataDaFotoParaCampo(foto.tiradaEm);
@@ -115,16 +121,20 @@ export function FolhaFotosAntigas({ alunoId, pesos, podeInformarPeso, aoFechar, 
       setGrupos((atual) => [...atual, ...novos]);
       setItens((atual) => [...atual, ...fotos.map((foto, i): Item => ({ id: novoUid(), grupo: doGrupo[i], foto, posicao: null, situacao: 'aguardando', erro: null }))]);
     } catch (erro) {
-      setRecusa(erro instanceof FotoRecusada ? erro.message : textoDoErro(erro));
+      setErros([{ motivo: erro instanceof FotoRecusada ? erro.message : textoDoErro(erro) }]);
     } finally {
       setLendo(false);
     }
   };
-  const limites = { lerDataOriginal: true };
-  const sobreAArea = useSoltarArquivos(area, (arquivos) => void receber(async () => {
-    const r = await prepararArquivosSoltos(arquivos.slice(0, vagas), limites);
-    return arquivos.length > vagas ? { ...r, recusa: `Só ${vagas} couberam: no máximo ${MAXIMO_DE_FOTOS_ANTIGAS_POR_VEZ} fotos por vez.` } : r;
-  }), ocupado || vagas <= 0);
+  /** Web, clicando ou soltando: o mesmo caminho, com o nome de cada arquivo que não entrar. */
+  const receberArquivos = (arquivos: File[]) => void receber(async () => {
+    const r = await prepararArquivosDeFoto(arquivos.slice(0, vagas), LIMITES);
+    return arquivos.length > vagas ? { ...r, recusadas: [{ nome: null, motivo: `${vagas === 1 ? 'Só 1 coube' : `Só ${vagas} couberam`}: ${MOTIVO_DO_MAXIMO.toLowerCase()}` }, ...(r.recusadas ?? [])] } : r;
+  });
+  const escolher = () => {
+    if (Platform.OS === 'web') void escolherArquivosDeFoto().then((arquivos) => { if (arquivos.length) receberArquivos(arquivos); });
+    else void receber(() => escolherFotos('galeria', vagas, LIMITES));
+  };
 
   /** Só na tela: grupos vazios (as fotos saíram) somem. */
   const naTela = grupos.filter((g) => itens.some((i) => i.grupo === g.id));
@@ -206,91 +216,134 @@ export function FolhaFotosAntigas({ alunoId, pesos, podeInformarPeso, aoFechar, 
   const faltam = aguardando.some((i) => Object.keys(errosDoItem(i)).length > 0) || naTela.some((g) => pesoDoGrupo(g).problema);
   const soPeso = !aguardando.length && pesosParaGravar.length > 0;
   const nadaParaEnviar = !aguardando.length && !soPeso;
-  const motivo = nadaParaEnviar ? 'Escolha as fotos.' : faltam && mostrarErros ? 'Confira o que falta em cada foto.' : undefined;
+  const status = lendo ? 'Lendo as fotos.' : nadaParaEnviar ? 'Escolha as fotos.' : faltam && mostrarErros ? 'Confira o que falta em cada foto.' : undefined;
 
   return (
     <>
       <Folha visivel titulo="Adicionar fotos antigas" largura={LARGURA_FOLHA_LARGA} aoFechar={fechar}
+        statusDoRodape={status ? <Texto variante="pequeno" aria-live="polite">{status}</Texto> : undefined}
         rodape={<>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} desabilitado={enviando} />
-          <Botao rotulo={soPeso ? 'Salvar peso' : aguardando.length > 1 ? `Enviar ${aguardando.length} fotos` : 'Enviar foto'} aoTocar={() => void enviar()} carregando={enviando}
-            desabilitado={nadaParaEnviar || lendo} motivo={lendo ? 'Lendo as fotos.' : motivo} />
+          <Botao rotulo={soPeso ? 'Salvar peso' : rotuloDoEnvio(aguardando.length)} aoTocar={() => void enviar()} carregando={enviando}
+            desabilitado={nadaParaEnviar || lendo} />
         </>}>
-        <ListaComIcones itens={comIcones(COMO_FUNCIONAM_AS_FOTOS_ANTIGAS, ICONES)} compacta />
-        <View ref={area} collapsable={false} testID="soltar-fotos-antigas"
-          style={[estilos.area, { borderColor: sobreAArea ? cores.acao : cores.bordaCampo, backgroundColor: sobreAArea ? cores.acaoSuave : cores.superficie2 }]}>
-          <Botao rotulo={itens.length ? 'Escolher mais fotos' : 'Escolher fotos da galeria'} tipo="secundario" Icone={Images} carregando={lendo}
-            aoTocar={() => void receber(() => escolherFotos('galeria', Math.max(1, vagas), limites))} desabilitado={enviando || vagas <= 0}
-            motivo={vagas <= 0 ? `No máximo ${MAXIMO_DE_FOTOS_ANTIGAS_POR_VEZ} fotos por vez.` : undefined} />
-          {Platform.OS === 'web' ? <Texto variante="pequeno" aria-live="polite">{sobreAArea ? 'Solte para adicionar' : 'ou solte os arquivos aqui'}</Texto> : null}
-        </View>
-        {recusa ? <Texto cor={cores.perigo} role="alert">{recusa}</Texto> : null}
-        {naTela.map((g) => {
-          const doGrupo = itens.filter((i) => i.grupo === g.id);
-          const fechado = enviando || doGrupo.every((i) => i.situacao === 'enviada');
-          const travada = enviando || doGrupo.some((i) => i.situacao === 'enviada');
-          const peso = pesoDoGrupo(g);
-          return (
-            <View key={g.id} role="group" aria-label={g.data ? `Fotos de ${g.data}` : 'Fotos sem data'} style={[estilos.grupo, { borderColor: cores.borda, backgroundColor: cores.superficie }]}>
-              <View style={estilos.cabecalho}>
-                <View style={estilos.data}>
-                  <CampoData ref={registrarCampo(`data:${g.id}`)} rotulo="Data das fotos" valor={g.data} aoMudar={(data) => mudarGrupo(g.id, { data, origem: null })}
-                    erro={mostrarErros && !fechado ? errosDaFotoAntiga({ data: g.data, posicao: 'LIVRE' }).data : undefined} desabilitado={travada} regra="REGISTRO" />
-                  {g.origem ? <Texto variante="pequeno">{DICA_DA_ORIGEM[g.origem]}</Texto> : null}
-                </View>
-                {podeInformarPeso ? (
-                  <View style={estilos.peso}>
-                    {donoDoDia(g) ? (
-                      <CampoPesoDoDia ref={registrarCampo(`peso:${g.id}`)} registro={peso.registro} soLeitura={peso.soLeitura} valor={peso.valor}
-                        aoMudar={(kg) => mudarGrupo(g.id, { peso: kg, erroDoPeso: null })} aoValidade={(pesoValido) => mudarGrupo(g.id, { pesoValido })} />
-                    ) : <Texto variante="pequeno">Mesmo dia do grupo acima: o peso é um só.</Texto>}
-                  </View>
-                ) : null}
-                {naTela.length > 1 && !fechado && dataDaTela(g.data) ? (
-                  <View style={estilos.emTodas}><Botao rotulo="Usar esta data em todas" tipo="fantasma" tamanho="pequeno" aoTocar={() => usarEmTodas(g)} /></View>
-                ) : null}
-              </View>
-              {g.erroDoPeso ? <Texto cor={cores.perigo} role="alert">{g.erroDoPeso}</Texto> : null}
-              {doGrupo.map((item, i) => (
-                <View key={item.id} style={[estilos.foto, { borderTopColor: cores.divisor }]}>
-                  <Image source={{ uri: item.foto.uri }} cachePolicy="none" contentFit="cover" accessibilityLabel={`Prévia da foto ${i + 1}`} style={estilos.miniatura} />
-                  <View style={estilos.dados}>
-                    <View style={estilos.situacao}>
-                      <Texto variante="rotulo">{SITUACAO[item.situacao]}</Texto>
-                      {item.situacao === 'enviada' || enviando ? null : (
-                        <View style={estilos.acoesDaFoto}>
-                          {doGrupo.length > 1 ? <Botao rotulo="Outra data" rotuloAcessivel={`Outra data para a foto ${i + 1}`} tipo="fantasma" tamanho="pequeno" aoTocar={() => separar(item)} /> : null}
-                          <IconeBotao Icone={X} rotulo={`Tirar a foto ${i + 1} da lista`} cor={cores.textoSuave} aoTocar={() => tirar(item)} />
+        {naTela.length ? (
+          <GradeDeSoltar aoSoltar={receberArquivos} travada={ocupado || vagas <= 0}>
+            {(porCima) => <>
+              <ErrosDoEnvio erros={erros} />
+              {naTela.map((g) => {
+                const doGrupo = itens.filter((i) => i.grupo === g.id);
+                const fechado = enviando || doGrupo.every((i) => i.situacao === 'enviada');
+                const travada = enviando || doGrupo.some((i) => i.situacao === 'enviada');
+                const peso = pesoDoGrupo(g);
+                return (
+                  <View key={g.id} role="group" aria-label={g.data ? `Fotos de ${g.data}` : 'Fotos sem data'} style={[estilos.grupo, { borderColor: cores.borda, backgroundColor: cores.superficie }]}>
+                    <View style={estilos.cabecalho}>
+                      <View style={estilos.data}>
+                        <CampoData ref={registrarCampo(`data:${g.id}`)} rotulo="Data das fotos" valor={g.data} aoMudar={(data) => mudarGrupo(g.id, { data, origem: null })}
+                          erro={mostrarErros && !fechado ? errosDaFotoAntiga({ data: g.data, posicao: 'LIVRE' }).data : undefined} desabilitado={travada} regra="REGISTRO" />
+                        {g.origem ? <Texto variante="pequeno">{DICA_DA_ORIGEM[g.origem]}</Texto> : null}
+                      </View>
+                      {podeInformarPeso ? (
+                        <View style={estilos.peso}>
+                          {donoDoDia(g) ? (
+                            <CampoPesoDoDia ref={registrarCampo(`peso:${g.id}`)} registro={peso.registro} soLeitura={peso.soLeitura} valor={peso.valor}
+                              aoMudar={(kg) => mudarGrupo(g.id, { peso: kg, erroDoPeso: null })} aoValidade={(pesoValido) => mudarGrupo(g.id, { pesoValido })} />
+                          ) : <Texto variante="pequeno">Mesmo dia do grupo acima: o peso é um só.</Texto>}
                         </View>
-                      )}
+                      ) : null}
+                      {naTela.length > 1 && !fechado && dataDaTela(g.data) ? (
+                        <View style={estilos.emTodas}><Botao rotulo="Usar esta data em todas" tipo="fantasma" tamanho="pequeno" aoTocar={() => usarEmTodas(g)} /></View>
+                      ) : null}
                     </View>
-                    {item.erro ? <Texto cor={cores.perigo}>{item.erro}</Texto> : null}
-                    {item.situacao === 'enviada' ? null : (
-                      <Escolha ref={registrarCampo(`posicao:${item.id}`)} descricao={`Posição da foto ${i + 1}`} chips compacta opcoes={POSICOES_AO_ADICIONAR}
-                        valor={item.posicao} aoMudar={(posicao) => mudar(item.id, { posicao })} erro={mostrarErros ? errosDoItem(item).posicao : undefined} />
-                    )}
+                    {g.erroDoPeso ? <Texto cor={cores.perigo} role="alert">{g.erroDoPeso}</Texto> : null}
+                    <View style={estilos.grade}>
+                      {doGrupo.map((item, i) => (
+                        <View key={item.id} style={celula}>
+                          <View style={[estilos.quadro, { borderColor: cores.divisor }]}>
+                            <Image source={{ uri: item.foto.uri }} cachePolicy="none" contentFit="cover" accessibilityLabel={`Prévia da foto ${i + 1}`} style={estilos.miniatura} />
+                            <View style={estilos.dados}>
+                              <View style={estilos.situacao}>
+                                <Texto variante="rotulo" style={estilos.encolhe}>{SITUACAO[item.situacao]}</Texto>
+                                {item.situacao === 'enviada' || enviando ? null : (
+                                  <View style={estilos.acoesDaFoto}>
+                                    {doGrupo.length > 1 ? <Botao rotulo="Outra data" rotuloAcessivel={`Outra data para a foto ${i + 1}`} tipo="fantasma" tamanho="pequeno" aoTocar={() => separar(item)} /> : null}
+                                    <IconeBotao Icone={X} rotulo={`Tirar a foto ${i + 1} da lista`} cor={cores.textoSuave} aoTocar={() => tirar(item)} />
+                                  </View>
+                                )}
+                              </View>
+                              {item.erro ? <Texto cor={cores.perigo}>{item.erro}</Texto> : null}
+                              {item.situacao === 'enviada' ? null : (
+                                <Escolha ref={registrarCampo(`posicao:${item.id}`)} descricao={`Posição da foto ${i + 1}`} chips compacta opcoes={POSICOES_AO_ADICIONAR}
+                                  valor={item.posicao} aoMudar={(posicao) => mudar(item.id, { posicao })} erro={mostrarErros ? errosDoItem(item).posicao : undefined} />
+                              )}
+                            </View>
+                          </View>
+                        </View>
+                      ))}
+                      {g === naTela.at(-1) ? (
+                        <View style={celula}>
+                          <AdicionarMais aoTocar={escolher} lendo={lendo} porCima={porCima} motivo={enviando ? 'Aguarde o envio terminar.' : vagas <= 0 ? MOTIVO_DO_MAXIMO : undefined} />
+                        </View>
+                      ) : null}
+                    </View>
                   </View>
-                </View>
-              ))}
-            </View>
-          );
-        })}
+                );
+              })}
+            </>}
+          </GradeDeSoltar>
+        ) : (
+          <AreaDeEnvio Icone={Images} oQue="as fotos" botao="Escolher fotos" formatos={FORMATOS_DAS_FOTOS_ANTIGAS} limite={LIMITE_DAS_FOTOS_ANTIGAS} varios
+            aoEscolher={escolher} aoSoltar={receberArquivos} carregando={lendo} erros={erros} />
+        )}
+        <ListaComIcones itens={comIcones(COMO_FUNCIONAM_AS_FOTOS_ANTIGAS, ICONES)} compacta />
       </Folha>
       {aviso}
     </>
   );
 }
 
+/** Com fotos escolhidas a área grande sai: a grade inteira aceita soltar, e recebe o foco que estava no botão da área. */
+function GradeDeSoltar({ aoSoltar, travada, children }: { aoSoltar: (arquivos: File[]) => void; travada: boolean; children: (porCima: boolean) => ReactNode }) {
+  const grade = useRef<View>(null);
+  const porCima = useSoltarArquivos(grade, aoSoltar, travada);
+  useEffect(() => { if (Platform.OS === 'web') grade.current?.focus(); }, []);
+  return <View ref={grade} collapsable={false} tabIndex={-1} role="group" aria-label="Fotos escolhidas" testID="grade-das-fotos-antigas" style={estilos.pilha}>{children(porCima)}</View>;
+}
+
+/** O último quadro da grade. */
+function AdicionarMais({ aoTocar, lendo, porCima, motivo }: { aoTocar: () => void; lendo: boolean; porCima: boolean; motivo?: string }) {
+  const { cores } = useTema();
+  const travado = lendo || !!motivo;
+  const cor = porCima ? cores.acao : travado ? cores.textoSuave : cores.texto;
+  const detalhe = motivo ?? 'Cada foto entra no dia dela.';
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Adicionar mais fotos" accessibilityHint={detalhe} accessibilityState={{ disabled: travado, busy: lendo }} disabled={travado} onPress={aoTocar}
+      style={(estado) => [estilos.mais, { borderColor: porCima ? cores.acao : cores.bordaCampo, backgroundColor: porCima ? cores.acaoSuave : sobre(estado) && !travado ? cores.sobre : cores.superficie2 }]}>
+      {lendo ? <ActivityIndicator size="small" color={cor} /> : <Plus size={20} color={cor} strokeWidth={2} aria-hidden />}
+      <Texto variante="rotulo" cor={cor} style={estilos.centro}>{porCima ? 'Solte aqui' : 'Adicionar mais'}</Texto>
+      <Texto variante="pequeno" style={estilos.centro}>{detalhe}</Texto>
+    </Pressable>
+  );
+}
+
 const estilos = StyleSheet.create({
-  area: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO, padding: espaco(2), alignItems: 'center', gap: espaco(1) },
+  pilha: { gap: espaco(2) },
   grupo: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(2) },
   cabecalho: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2), rowGap: espaco(1) },
   data: { width: 190, gap: espaco(0.5) },
   peso: { width: 180, justifyContent: 'flex-start' },
   emTodas: { justifyContent: 'center' },
-  foto: { flexDirection: 'row', gap: espaco(2), borderTopWidth: 1, paddingTop: espaco(2) },
+  // O vão entre as colunas mora na célula: a foto sozinha na linha tem a mesma largura das outras.
+  grade: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -espaco(1), rowGap: espaco(2) },
+  celula: { width: '100%', paddingHorizontal: espaco(1) },
+  meia: { width: '50%' },
+  quadro: { flexGrow: 1, flexDirection: 'row', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
+  mais: { flexGrow: 1, minHeight: 120, borderWidth: 2, borderStyle: 'dashed', borderRadius: RAIO, padding: espaco(2), alignItems: 'center', justifyContent: 'center', gap: espaco(0.5) },
+  centro: { textAlign: 'center' },
+  encolhe: { flexShrink: 1 },
   miniatura: { width: 72, height: 96, borderRadius: espaco(1) },
   dados: { flex: 1, minWidth: 0, gap: espaco(1) },
-  situacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: 44 },
+  situacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(0.5), minHeight: 44 },
   acoesDaFoto: { flexDirection: 'row', alignItems: 'center' },
 });

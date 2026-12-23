@@ -86,7 +86,7 @@ for (const largura of [390, 1280]) {
     const folha = page.getByRole('dialog', { name: 'Adicionar fotos antigas' });
     await expect(folha).toBeVisible();
 
-    const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher fotos da galeria' }).click()]);
+    const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher fotos' }).click()]);
     // Arquivos no disco, com a data de modificação escolhida: é ela que a folha sugere como data da foto (F4 do plano).
     const arquivo = async (nome: string, cor: string, modificadoEm: string) => {
       const caminho = testInfo.outputPath(nome);
@@ -125,7 +125,7 @@ for (const largura of [390, 1280]) {
     expect(String(primeiro?.corpo)).toContain('FRENTE');
 
     // Tentar de novo sobe só a que falhou, sem repetir a que já entrou.
-    await folha.getByRole('button', { name: 'Enviar foto' }).click();
+    await folha.getByRole('button', { name: 'Enviar 1 foto' }).click();
     await expect(page.getByRole('dialog', { name: 'Adicionar fotos antigas' })).toHaveCount(0);
     expect(envios).toBe(3);
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/fotos/historicas'))).toHaveLength(3);
@@ -221,7 +221,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Nenhuma foto ainda', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Adicionar fotos antigas' }).click();
     const folha = page.getByRole('dialog', { name: 'Adicionar fotos antigas' });
-    const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher fotos da galeria' }).click()]);
+    const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher fotos' }).click()]);
     const foto = async (nome: string, data: string) => ({ name: nome, mimeType: 'image/jpeg', buffer: comExif(await jpegFicticio(page, '#5a7d9a'), data) });
     await seletor.setFiles([await foto('a.jpg', '2024:03:01 10:00:00'), await foto('b.jpg', '2024:03:01 10:01:00'), await foto('c.jpg', '2023:05:05 08:00:00')]);
 

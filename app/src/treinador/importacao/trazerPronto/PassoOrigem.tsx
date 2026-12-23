@@ -15,13 +15,13 @@ import { Botao } from '../../../ui/Botao';
 import { Campo } from '../../../ui/Campo';
 import { textoDoErro } from '../../../ui/erros';
 import { Escolha } from '../../../ui/Escolha';
-import { Alerta, MensagemErro } from '../../../ui/Estados';
+import { Alerta } from '../../../ui/Estados';
 import { type ItemComIcone, ListaComIcones } from '../../../ui/ListaComIcones';
 import { Texto } from '../../../ui/Texto';
 import { AreaDeSoltarArquivos } from '../AreaDeSoltarArquivos';
 import { AvisoDePrivacidade } from '../AvisoDePrivacidade';
 
-export type EstadoDoArquivo = { estado: 'parado' } | { estado: 'lendo' | 'lido'; nome: string; tamanho?: number | null } | { estado: 'erro'; erro: unknown };
+export type EstadoDoArquivo = { estado: 'parado' } | { estado: 'lendo' | 'lido'; nome: string; tamanho?: number | null } | { estado: 'erro'; erro: unknown; nome?: string };
 
 const ABAS: { valor: AbaDaOrigem; rotulo: string }[] = [{ valor: 'arquivo', rotulo: 'Arquivo' }, { valor: 'texto', rotulo: 'Colar texto' }];
 
@@ -37,7 +37,8 @@ const COMO_FUNCIONA: ItemComIcone[] = [
  * começa sempre no mesmo lugar. No PC baixo ela cede até o mínimo; o que não cabe rola no miolo.
  */
 const ALTURA_DA_ENTRADA = 336;
-const MINIMO_DA_ENTRADA = 224;
+/** A área de enviar com o erro dentro (23/12): menor que isto, o erro empurraria a lista. */
+const MINIMO_DA_ENTRADA = 248;
 
 /** A caixa já ocupa o espaço dela: sem a alça de redimensionar do navegador, que mudaria a altura da janela. */
 const semAlca = (no: TextInput | null) => {
@@ -71,6 +72,7 @@ export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, 
   const [comExemplo, setComExemplo] = useState(false);
   const erro = arquivo.estado === 'erro' ? arquivo.erro : null;
   const foraDoTeste = emTeste || erroForaDoTeste(erro);
+  const erros = arquivo.estado === 'erro' && !foraDoTeste ? [{ nome: arquivo.nome, motivo: ehRecusaDaLeitura(erro) ? erro.message : textoDoErro(erro) }] : [];
   const noArquivo = aba === 'arquivo';
   const lendo = arquivo.estado === 'lendo';
   const entrada = [estilos.entrada, preencher ? estilos.entradaQuePreenche : null];
@@ -85,8 +87,8 @@ export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, 
               nome: arquivo.nome, tamanho: tamanhoParaTela(arquivo.tamanho), aoRemover,
               situacao: lendo ? 'Lendo o arquivo… Pode levar alguns minutos; dá para fechar e voltar.' : 'Já foi lido. Confira ou escolha outro.',
             } : undefined}
-            aviso={erro && !foraDoTeste ? <MensagemErro texto={ehRecusaDaLeitura(erro) ? erro.message : textoDoErro(erro)} /> : undefined}
-            espera={espera} bloqueada={foraDoTeste} umSo={`${formatosDoArquivo(comImagem)} · até ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB`} />
+            espera={espera} bloqueada={foraDoTeste} erros={erros}
+            umSo={{ formatos: formatosDoArquivo(comImagem), limite: `até ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB` }} />
         </View>
       ) : (
         <>

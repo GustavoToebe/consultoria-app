@@ -365,9 +365,11 @@ for (const [largura, altura] of JANELAS) {
       const antes = await medidas(page, folha);
       const fora = ({ janela: j, rodape }: typeof antes) => ({ j, rodape });
       await foto('arquivo');
-      // A área de soltar ocupa o mesmo espaço do campo de texto, sem sobra embaixo.
+      // A área começa onde começa o campo de texto e tem a largura dele; a altura é a da `ui/AreaDeEnvio` (23/12), sem esticar.
       const area = await caixaDe(folha.getByTestId('area-de-soltar'));
-      expect(area).toEqual(antes.entrada);
+      expect(area.slice(0, 3)).toEqual(antes.entrada.slice(0, 3));
+      expect(area[3]).toBeGreaterThanOrEqual(200);
+      expect(area[3]).toBeLessThanOrEqual(240);
       for (let i = 0; i < 5; i++) {
         await abaDo('Colar texto').click();
         expect(await medidas(page, folha)).toEqual(antes);

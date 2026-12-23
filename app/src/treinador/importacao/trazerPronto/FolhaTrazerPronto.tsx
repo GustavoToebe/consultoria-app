@@ -204,7 +204,7 @@ export function FolhaTrazerPronto<L>({
       receberLido(daProposta(proposta));
     } catch (erro) {
       descartar();
-      setArquivo({ estado: 'erro', erro });
+      setArquivo({ estado: 'erro', nome, erro });
       return;
     }
     setAnterior(null);
@@ -214,13 +214,13 @@ export function FolhaTrazerPronto<L>({
   };
   const ler = (escolhido: ArquivoDoEditor) => {
     const motivo = motivoDoArquivo(escolhido, comImagem, BYTES_POR_ARQUIVO);
-    if (motivo) { setArquivo({ estado: 'erro', erro: new RecusaDaLeitura(motivo) }); return; }
+    if (motivo) { setArquivo({ estado: 'erro', nome: escolhido.nome, erro: new RecusaDaLeitura(motivo) }); return; }
     setArquivo({ estado: 'lendo', nome: escolhido.nome, tamanho: escolhido.tamanho });
     void acompanhar(async () => {
       const dados = await formulario(escolhido);
       dados.append('alvo', alvo);
       return iniciarLeituraDoPlano(dados);
-    }, conferirProposta(escolhido.nome, escolhido.tamanho), (erro) => setArquivo({ estado: 'erro', erro }));
+    }, conferirProposta(escolhido.nome, escolhido.tamanho), (erro) => setArquivo({ estado: 'erro', nome: escolhido.nome, erro }));
   };
   const escolher = () => {
     const esta = vez.current;

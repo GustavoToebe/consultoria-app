@@ -1,5 +1,6 @@
 import { faixaDaRegra } from './datasValidas';
 import { dataDaTela, hojeIso } from './formatos';
+import { LIMITES_FOTO } from './fotosAtualizacao';
 
 /**
  * Fotos antigas do aluno (migração de outra plataforma): regras puras, sem arquivo, câmera nem rede. A API confere tudo de
@@ -85,9 +86,17 @@ export const perguntaDeSairSemEnviar = (fotos: number) => ({
   sair: fotos === 1 ? 'Descartar foto' : 'Descartar fotos',
 });
 
+/** O botão do rodapé, com a conta certa. */
+export const rotuloDoEnvio = (fotos: number): string => (fotos === 0 ? 'Enviar fotos' : fotos === 1 ? 'Enviar 1 foto' : `Enviar ${fotos} fotos`);
+
+/** Os formatos e o limite da área de envio: 1 MB é o teto do que sobe, depois de reduzida no aparelho (`LIMITES_FOTO`). */
+export const FORMATOS_DAS_FOTOS_ANTIGAS = 'JPG, PNG ou HEIC';
+export const LIMITE_DAS_FOTOS_ANTIGAS = `até ${LIMITES_FOTO.bytesMaximo / 1_000_000} MB cada (o app reduz)`;
+
 /** Como funciona (uma ideia por item, para a `ListaComIcones`). */
 export const COMO_FUNCIONAM_AS_FOTOS_ANTIGAS = [
-  'Escolha as fotos e confira a data e a posição de cada uma. A data sugerida é lida da foto aqui no aparelho; o local nunca é enviado.',
-  'Elas entram na linha do tempo e na comparação do aluno, na data informada, com o peso do dia quando houver.',
-  'O aluno também vê essas fotos. Comparar ou divulgar continua exigindo a autorização dele.',
+  'A data é lida da foto no aparelho. Você confere antes de enviar.',
+  'O local da foto nunca é enviado.',
+  'Entram na linha do tempo e na comparação, com o peso do dia.',
+  'O aluno também vê. Comparar ou divulgar exige a autorização dele.',
 ] as const;

@@ -1,4 +1,5 @@
 import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipulator';
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
@@ -85,6 +86,8 @@ export interface FotosEscolhidas {
   recusa: string | null;
   /** O motivo da primeira recusa. */
   motivo?: MotivoDaRecusa;
+  /** Cada foto que não entrou, para a tela dizer qual. O nome só aparece na tela. */
+  recusadas?: { nome: string | null; motivo: string }[];
 }
 
 /** Abre a galeria (ou a câmera, no celular) e devolve a foto já reduzida; `null` se a pessoa desistiu. */
@@ -111,15 +114,21 @@ export async function escolherFotos(origem: OrigemDaFoto, quantidade: number, li
   return prepararAssets(r.canceled ? [] : r.assets.slice(0, limite), limites);
 }
 
-/** Web: arquivos soltos na área (`ui/useSoltarArquivos`). O que o navegador não abre fica sem medida, como no seletor. */
-export async function prepararArquivosSoltos(arquivos: readonly File[], limites: LimitesDaReducao = {}): Promise<FotosEscolhidas> {
-  const assets = await Promise.all(arquivos.map(async (file) => {
-    const uri = URL.createObjectURL(file);
+/** Web: o seletor de arquivos só de fotos. Ao contrário do da galeria, o arquivo de outro formato não derruba os outros e vem com o nome. */
+export async function escolherArquivosDeFoto(): Promise<File[]> {
+  const r = await DocumentPicker.getDocumentAsync({ type: ['image/*', '.heic', '.heif'], multiple: true });
+  return r.canceled ? [] : r.assets.flatMap((a) => a.file ?? []);
+}
+
+/** Web: arquivos escolhidos ou soltos na área (`ui/AreaDeEnvio`). O que o navegador não abre fica sem medida, como no seletor. */
+export async function prepararArquivosDeFoto(arquivos: readonly File[], limites: LimitesDaReducao = {}): Promise<FotosEscolhidas> {
+  const assets: FotoDoSeletor[] = [];
+  // Uma por vez: medir abre a foto inteira na memória.
+  for (const file of arquivos) {
     const medida = await createImageBitmap(file).catch(() => null);
-    const asset = { uri, width: medida?.width ?? 0, height: medida?.height ?? 0, mimeType: file.type, file };
+    assets.push({ uri: URL.createObjectURL(file), width: medida?.width ?? 0, height: medida?.height ?? 0, mimeType: file.type, file });
     medida?.close();
-    return asset;
-  }));
+  }
   try {
     return await prepararAssets(assets, limites);
   } finally {
@@ -127,14 +136,14 @@ export async function prepararArquivosSoltos(arquivos: readonly File[], limites:
   }
 }
 
-type FotoDoSeletor = Pick<ImagePicker.ImagePickerAsset, 'uri' | 'width' | 'height' | 'mimeType' | 'file'>;
+type FotoDoSeletor = Pick<ImagePicker.ImagePickerAsset, 'uri' | 'width' | 'height' | 'mimeType' | 'file' | 'fileName'>;
 
 async function prepararAssets(assets: readonly FotoDoSeletor[], limites: LimitesDaReducao): Promise<FotosEscolhidas> {
   const fotos: FotoPronta[] = [];
-  const recusas: FotoRecusada[] = [];
+  const recusas: { asset: FotoDoSeletor; erro: FotoRecusada }[] = [];
   for (const asset of assets) {
     const aberta = await abrirNoNavegador(asset, limites.lados?.[0] ?? LIMITES_FOTO.ladoMaximo).catch((erro: unknown) => {
-      recusas.push(erro instanceof FotoRecusada ? erro : new FotoRecusada(MENSAGEM_FOTO_NAO_LIDA, 'leitura'));
+      recusas.push({ asset, erro: erro instanceof FotoRecusada ? erro : new FotoRecusada(MENSAGEM_FOTO_NAO_LIDA, 'leitura') });
       return null;
     });
     try {
@@ -143,16 +152,17 @@ async function prepararAssets(assets: readonly FotoDoSeletor[], limites: Limites
         fotos.push({ ...(await prepararFoto(aberta.uri, aberta.width, aberta.height, limites)), ultimaModificacao: asset.file?.lastModified ?? null, tiradaEm });
       }
     } catch (erro) {
-      recusas.push(erro instanceof FotoRecusada ? erro : new FotoRecusada(recusaDoManipulador(asset.mimeType), 'leitura'));
+      recusas.push({ asset, erro: erro instanceof FotoRecusada ? erro : new FotoRecusada(recusaDoManipulador(asset.mimeType), 'leitura') });
     } finally {
       aberta?.liberar();
       // A cópia do seletor tem o EXIF original: não fica no cache.
       if (Platform.OS !== 'web') await apagarTemporaria(asset.uri);
     }
   }
-  const primeira = recusas[0];
+  const primeira = recusas[0]?.erro;
   const recusa = !primeira ? null : recusas.length === 1 ? primeira.message : `${recusas.length} fotos não entraram. ${primeira.message}`;
-  return { fotos, recusa, motivo: primeira?.motivo };
+  const recusadas = recusas.map(({ asset, erro }) => ({ nome: asset.file?.name ?? asset.fileName ?? null, motivo: erro.message }));
+  return { fotos, recusa, motivo: primeira?.motivo, recusadas };
 }
 
 /** Só um palpite para o campo de data: original que não dá para ler fica sem data. */

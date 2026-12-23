@@ -927,7 +927,7 @@ for (const largura of [390, 1280]) {
       await escolherArquivo(page, folha.getByRole('button', { name: 'Escolher PDF' }), 'falso.pdf', Buffer.from('<html>não é pdf</html>'));
       await expect(folha.getByText('Envie um arquivo PDF.')).toBeVisible();
       await expect(gerar).toBeDisabled();
-      await escolherArquivo(page, folha.getByRole('button', { name: 'Trocar o PDF' }), 'contrato-assinatura.pdf', PDF);
+      await escolherArquivo(page, folha.getByRole('button', { name: 'Escolher PDF' }), 'contrato-assinatura.pdf', PDF);
       await expect(folha.getByText('contrato-assinatura.pdf')).toBeVisible();
       await expect(folha.getByText('Escreva o título.')).toBeVisible();
       await folha.getByLabel('Título').fill('Contrato em PDF');
@@ -936,7 +936,7 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('O PDF passa de 900 KB.')).toBeVisible();
       await expect(gerar).toBeDisabled();
       await capturar(page, `pdf-gerar-422-${largura}`);
-      await escolherArquivo(page, folha.getByRole('button', { name: 'Trocar o PDF' }), 'contrato-assinatura.pdf', PDF);
+      await escolherArquivo(page, folha.getByRole('button', { name: 'Escolher PDF' }), 'contrato-assinatura.pdf', PDF);
       await gerar.click();
       await expect(page.getByText('Contrato gerado. O aluno já pode assinar no app.')).toBeVisible();
       const envios = api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ID}/contratos`).map((p) => String(p.corpo));

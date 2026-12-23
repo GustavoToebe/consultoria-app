@@ -52,7 +52,8 @@ import {
   AVISO_DA_LEITURA_POR_IMAGEM,
   AVISO_LEITURA_NAO_TERMINOU,
   cadastroDoGrupo,
-  FORMATOS_E_LIMITES,
+  FORMATOS_DA_IMPORTACAO,
+  LIMITES_DA_IMPORTACAO,
   errosDoCadastro,
   FALHAS_ATE_AVISAR,
   escolhaDoTermo,
@@ -742,7 +743,7 @@ describe('revisão de 28/11', () => {
     // Imagem conta na vaga e no volume como qualquer arquivo.
     expect(motivosAntesDeEnviar([{ nome: 'a.png', tamanho: 1 }, { nome: 'b.jpg', tamanho: 1 }], { quantos: 19, bytes: 0 }, true))
       .toEqual([null, ERROS.LIMITE_DE_ARQUIVOS]);
-    expect(FORMATOS_E_LIMITES).toBe('PDF, DOCX, XLSX ou CSV · até 20 arquivos, 900 KB cada e 8 MB no total');
+    expect(`${FORMATOS_DA_IMPORTACAO} · ${LIMITES_DA_IMPORTACAO}`).toBe('PDF, DOCX, XLSX ou CSV · até 20 arquivos, 900 KB cada e 8 MB no total');
     expect(AVISO_DA_LEITURA_POR_IMAGEM).toMatch(/enviados inteiros ao provedor de IA/);
     expect(AVISO_DA_LEITURA_POR_IMAGEM).toMatch(/não envie fotos de corpo/);
   });
