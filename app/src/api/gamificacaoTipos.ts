@@ -66,3 +66,49 @@ export interface RankingDoMes {
 export interface GamificacaoDoAluno { resumo: ResumoDaGamificacao; emblemas: Emblema[] }
 
 export interface ConfiguracaoDaGamificacao { gamificacaoAtiva: boolean; rankingAtivo: boolean }
+
+/** `GET .../gamificacao/regras`: as regras em vigor. Para o aluno, sem secretos e com `total`, `alunos`, `ganharam` e `participantes` nulos. */
+export interface RegrasDaGamificacao {
+  patentes: PatenteDasRegras[];
+  xp: XpDasRegras;
+  sequencia: { tetoDiasSemDiaFixo: number; semanasPorFolga: number; maximoDeFolgas: number };
+  emblemas: EmblemaDasRegras[];
+  ranking: { tamanho: number; xpDeEmblemaConta: boolean; participantes?: number | null };
+}
+
+export interface PatenteDasRegras {
+  codigo: PatenteDoAluno['codigo'];
+  nome: string;
+  /** Da III à I; a Lenda tem uma só, sem número. */
+  divisoes: { divisao?: number | null; xp: number }[];
+  /** Zero no Ferro, onde todo aluno começa. */
+  semanasEstimadas: number;
+  total?: number | null;
+  /** Nulo para a equipe = sem permissão de ver aluno. */
+  alunos?: { id: string; nome: string }[] | null;
+}
+
+export interface XpDasRegras {
+  treinoCompleto: number;
+  treinoParcial: number;
+  semanaCumprida: number;
+  recorde: number;
+  recordesPorDia: number;
+  emblema: Record<Raridade, number>;
+}
+
+export interface EmblemaDasRegras {
+  codigo: string;
+  nome: string;
+  comoGanha: string;
+  familia: FamiliaDoEmblema;
+  familiaNome: string;
+  nivel: number;
+  raridade: Raridade;
+  raridadeNome: string;
+  xp: number;
+  secreto: boolean;
+  /** Diário (dieta e água): sem XP e sem contagem. */
+  privado: boolean;
+  ganharam?: number | null;
+}

@@ -193,6 +193,8 @@ public class AlunoService {
                         && br.com.treinos.api.equipe.AcessoAtual.pode("ALUNO_SENSIVEL_LER")))
                 || ((f.plano() != null || f.pastaARenovar()) && !br.com.treinos.api.equipe.AcessoAtual.pode("TREINO_LER"))
                 || (f.registro() != null && !br.com.treinos.api.equipe.AcessoAtual.pode("REGISTRO_LER"))
+                // A mesma permissão da lista por patente em Configurações › Gamificação.
+                || (f.patente() != null && !br.com.treinos.api.equipe.AcessoAtual.pode("COMUNIDADE_MODERAR"))
                 || ((f.usaAtraso() || !f.planosComerciais().isEmpty())
                         && !br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER"));
         if (semPermissao) {

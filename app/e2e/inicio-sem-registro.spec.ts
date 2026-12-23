@@ -83,7 +83,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Lembrar Ana Fictícia no WhatsApp (sem telefone no cadastro)', exact: true })).toBeDisabled();
 
     // Cabe tudo: sem "Ver todos".
-    await expect(page.getByRole('button', { name: /^Ver todos os .* alunos sem registro$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Ver todos sem registro/ })).toHaveCount(0);
     // O ⓘ explica a regra.
     await page.getByRole('button', { name: 'Como funciona o Sem registro' }).click();
     await expect(page.getByText(/Quem nunca registrou conta os dias desde o primeiro treino publicado/)).toBeVisible();
@@ -118,7 +118,7 @@ test('"Ver todos" e o atalho do Treinos levam à tela "Sem registro"', async ({ 
   // O quadro do Treinos fica (com o número) e é atalho para a tela; a lista dele saiu.
   await expect(page.getByRole('link', { name: 'Alunos sem registro há 7 dias: 20' })).toHaveAttribute('href', '/treinador/sem-registro?meus=true');
   await expect(page.getByRole('list', { name: 'Sem registro há 7 dias' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Ver todos os 20 alunos sem registro' }).click();
+  await page.getByRole('button', { name: 'Ver todos sem registro (20)' }).click();
   await expect(page).toHaveURL(/\/treinador\/sem-registro\?meus=true$/);
   await expect(page.getByRole('heading', { name: 'Sem registro', level: 1 })).toBeVisible();
 });

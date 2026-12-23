@@ -1,6 +1,7 @@
 import { requisicao } from './cliente';
 import type {
-  ConfiguracaoDaGamificacao, Emblema, GamificacaoDoAluno, NovidadesDaGamificacao, PaginaDoExtrato, RankingDoMes, ResumoDaGamificacao,
+  ConfiguracaoDaGamificacao, Emblema, GamificacaoDoAluno, NovidadesDaGamificacao, PaginaDoExtrato, RankingDoMes, RegrasDaGamificacao,
+  ResumoDaGamificacao,
 } from './gamificacaoTipos';
 
 export const obterResumoDaGamificacao = () => requisicao<ResumoDaGamificacao>('/aluno/gamificacao');
@@ -20,3 +21,5 @@ export const obterGamificacaoDoAluno = (alunoId: string) =>
 export const obterConfiguracaoDaGamificacao = () => requisicao<ConfiguracaoDaGamificacao>('/consultoria/gamificacao');
 export const alterarConfiguracaoDaGamificacao = (corpo: ConfiguracaoDaGamificacao) =>
   requisicao<ConfiguracaoDaGamificacao>('/consultoria/gamificacao', { metodo: 'PUT', corpo });
+export const obterRegrasDaGamificacao = () => requisicao<RegrasDaGamificacao>('/consultoria/gamificacao/regras');
+export const obterRegrasParaOAluno = () => requisicao<RegrasDaGamificacao>('/aluno/gamificacao/regras');
