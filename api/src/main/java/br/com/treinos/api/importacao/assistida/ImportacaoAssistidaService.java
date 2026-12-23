@@ -7,7 +7,6 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
-import br.com.treinos.api.contratos.PdfOcupadoException;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.importacao.LeitorDePlanilha;
@@ -16,7 +15,6 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ArquivoRe
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.AtualizarGrupoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.CadastroImportavel;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.CandidatoAluno;
-import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DietaLidaDoPdf;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.CoberturaArquivo;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DecisaoImportacao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DuvidaImportacao;
@@ -30,7 +28,6 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.Responder
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RespostaDuvidaRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoDetalhe;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoListaItem;
-import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.TextoDoArquivo;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SugestaoDuvida;
 import br.com.treinos.api.importacao.assistida.ia.ConfiancaDaSugestao;
 import br.com.treinos.api.importacao.assistida.ia.ContextoIa;
@@ -73,7 +70,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * Importação assistida (lote de PDF, DOCX, planilha e texto): recebe, interpreta e deixa em rascunho de revisão. A
@@ -88,13 +84,10 @@ public class ImportacaoAssistidaService {
     static final int SESSOES_ABERTAS_POR_USUARIO = 20;
     /** Igual ao teto das planilhas da importação comum. */
     static final int BYTES_POR_ARQUIVO = LeitorDePlanilha.ARQUIVO_MAXIMO;
-    static final int VAGAS_DE_LEITURA = 2;
-    static final Semaphore LENDO_TEXTO = new Semaphore(VAGAS_DE_LEITURA);
     static final long BYTES_POR_SESSAO = 8L * 1024 * 1024;
     static final int NOME_DO_ARQUIVO = 255;
     static final int TITULO_DO_TEXTO = 120;
     static final int TERMO_DO_APELIDO = 160;
-    static final int TIPO_DO_APELIDO = 24;
     /** Arquivos de uma sessão lidos ao mesmo tempo: o provedor de IA é a espera, e mais que isso estoura o limite dele. */
     static final int ARQUIVOS_EM_PARALELO = 3;
     private static final int CANDIDATOS_POR_GRUPO = 5;
@@ -208,77 +201,6 @@ public class ImportacaoAssistidaService {
         return resumo(arq);
     }
 
-    /**
-     * "Trazer dieta de PDF" no editor do aluno: lê só o PDF de dieta de formato conhecido, pelas regras locais (nada vai a
-     * provedor de IA), sem sessão e sem guardar o arquivo. Os alimentos ligados à biblioteca saem com {@code alimentoId}
-     * e sem kcal nem macros (o app os calcula); o que não casa fica com o nome do PDF. Outro PDF é 422.
-     */
-    @Transactional(readOnly = true)
-    public DietaLidaDoPdf lerDietaDePdf(MultipartFile arquivo) throws IOException {
-        AcessoAtual.exigir("DIETA_ALTERAR");
-        if (arquivo.isEmpty()) {
-            throw new BadRequestException("O arquivo enviado está vazio.", "ARQUIVO_VAZIO");
-        }
-        if (arquivo.getSize() > BYTES_POR_ARQUIVO) {
-            throw new BadRequestException("O arquivo passa do tamanho máximo.", "ARQUIVO_GRANDE_DEMAIS");
-        }
-        byte[] bytes = arquivo.getBytes();
-        if (!detectarFormato("dieta.pdf", bytes, false).equals("PDF")) {
-            throw new BadRequestException("Envie um arquivo PDF.", "FORMATO_NAO_SUPORTADO");
-        }
-        ResultadoExtracao extracao;
-        try {
-            extracao = ExtratorPdf.extrair("dieta.pdf", bytes);
-        } catch (ExtracaoRecusadaException e) {
-            throw new BadRequestException("Não foi possível ler este PDF.", e.codigo());
-        }
-        ContextoIa contexto = new ContextoIa("dieta.pdf", "PDF", extracao.blocos(), extracao.textoCompleto(), List.of(),
-                Map.of());
-        ResultadoInterpretacao lido = roteador.lerFormatoConhecido(contexto, null);
-        ResultadoInterpretacao.PropostaGrupo grupo = lido == null || lido.grupos().isEmpty() ? null : lido.grupos().getFirst();
-        if (grupo == null || grupo.dieta() == null) {
-            throw new ValidacaoException("Este PDF não é uma ficha de dieta no formato conhecido. "
-                    + "Use a importação assistida para lê-lo.", "FORMATO_NAO_RECONHECIDO", List.of());
-        }
-        return new DietaLidaDoPdf(grupo.dieta(), grupo.avisos());
-    }
-
-    /**
-     * "Trazer pronto" da mobilidade: o texto selecionável de um PDF ou DOCX, que o app reconhece. Nada vai a provedor de IA,
-     * não há sessão e nada é guardado.
-     */
-    public TextoDoArquivo lerTextoDoArquivo(MultipartFile arquivo) throws IOException {
-        if (arquivo.isEmpty()) {
-            throw new BadRequestException("O arquivo enviado está vazio.", "ARQUIVO_VAZIO");
-        }
-        if (arquivo.getSize() > BYTES_POR_ARQUIVO) {
-            throw new BadRequestException("O arquivo passa do tamanho máximo.", "ARQUIVO_GRANDE_DEMAIS");
-        }
-        byte[] bytes = arquivo.getBytes();
-        String formato = detectarFormato(nomeLimpo(arquivo.getOriginalFilename(), "documento"), bytes, false);
-        if (!formato.equals("PDF") && !formato.equals("DOCX")) {
-            throw new BadRequestException("Envie um arquivo PDF ou DOCX.", "FORMATO_NAO_SUPORTADO");
-        }
-        if (!LENDO_TEXTO.tryAcquire()) {
-            throw new PdfOcupadoException("Outro arquivo está sendo lido agora. Tente de novo em instantes.", "PDF_IMPORTACAO_OCUPADA");
-        }
-        ResultadoExtracao extracao;
-        try {
-            extracao = extrairArquivo(formato, "documento", bytes);
-        } catch (ExtracaoRecusadaException e) {
-            throw new BadRequestException("Não foi possível ler este arquivo.", e.codigo());
-        } finally {
-            LENDO_TEXTO.release();
-        }
-        // Pelos blocos: o texto completo do PDF leva os marcadores de página.
-        String texto = extracao.blocos().stream().map(BlocoTexto::conteudo).collect(Collectors.joining("\n"));
-        if (texto.isBlank()) {
-            throw new ValidacaoException("Este arquivo não tem texto selecionável (pode ser escaneado). Cole o texto.",
-                    "ARQUIVO_SEM_TEXTO", List.of());
-        }
-        return new TextoDoArquivo(texto, "PARCIAL".equals(extracao.metadados().get("cobertura")));
-    }
-
     /** Processamento síncrono (usado em testes unitários de serviço). */
     @Transactional
     public SessaoDetalhe processar(UUID sessaoId) {
@@ -327,7 +249,13 @@ public class ImportacaoAssistidaService {
      */
     record PreparoProcessamento(UUID sessaoId, Map<String, String> dicionario,
                                 List<ArquivoPendente> pendentes, List<Aluno> existentes,
-                                ConteudoTreino.Metodologia metodologia, ConfiguracaoConsultoria configuracao) {
+                                ConteudoTreino.Metodologia metodologia, ConfiguracaoConsultoria configuracao,
+                                Map<String, String> dicionarioDeAlimentos) {
+        PreparoProcessamento(UUID sessaoId, Map<String, String> dicionario, List<ArquivoPendente> pendentes,
+                             List<Aluno> existentes, ConteudoTreino.Metodologia metodologia,
+                             ConfiguracaoConsultoria configuracao) {
+            this(sessaoId, dicionario, pendentes, existentes, metodologia, configuracao, dicionario);
+        }
     }
 
     record ResultadoArquivoProcessado(UUID arquivoId, boolean sucesso, String extracaoJson, String erroCodigo,
@@ -353,7 +281,6 @@ public class ImportacaoAssistidaService {
     }
 
     private PreparoProcessamento montarPreparo(ImportacaoSessao sessao, List<ImportacaoArquivo> pendentes) {
-        Map<String, String> dicionario = carregarDicionarioConsultoria();
         List<ArquivoPendente> itens = pendentes.stream()
                 .map(a -> new ArquivoPendente(a.getId(), a.getNomeOriginal(), a.getFormato(), a.getConteudoBytes()))
                 .toList();
@@ -361,7 +288,8 @@ public class ImportacaoAssistidaService {
         ConteudoTreino.Metodologia metodologia = receitas.metodologiaPadrao().orElse(null);
         ConfiguracaoConsultoria configuracao = metodologia != null && metodologia.configuracao() != null
                 ? metodologia.configuracao() : ConfiguracaoConsultoria.padrao();
-        return new PreparoProcessamento(sessao.getId(), dicionario, itens, existentes, metodologia, configuracao);
+        return new PreparoProcessamento(sessao.getId(), dicionarioDe(ChaveDoTermo.EXERCICIO), itens, existentes, metodologia,
+                configuracao, dicionarioDe(ChaveDoTermo.ALIMENTO));
     }
 
     ResultadoProcessamentoLote executarProcessamentoSemTransacao(PreparoProcessamento preparo) {
@@ -429,7 +357,7 @@ public class ImportacaoAssistidaService {
             RedatorLgpdImportacao.RedacaoResultado redacao = RedatorLgpdImportacao.redigir(extracao.textoCompleto());
             ContextoIa contexto = roteador.comArquivoSeCouber(new ContextoIa(arq.nomeOriginal(), arq.formato(),
                     extracao.blocos(), extracao.textoCompleto(), tiposParaOContexto(preparo.configuracao()),
-                    preparo.dicionario()), arq.conteudoBytes(),
+                    preparo.dicionario()).comAlimentos(preparo.dicionarioDeAlimentos()), arq.conteudoBytes(),
                     extracao.metadados() == null ? null : String.valueOf(extracao.metadados().get("cobertura")));
             RoteadorInterpretadorIa.ExecucaoInterpretacao execucao = comTiposDaMetodologia(
                     roteador.interpretarComModo(contexto, preparo.sessaoId(), preparo.configuracao()), preparo);
@@ -460,7 +388,7 @@ public class ImportacaoAssistidaService {
     }
 
     /** Leva o tipo de cada série ao código da metodologia e põe a metodologia padrão no treino proposto. */
-    private static RoteadorInterpretadorIa.ExecucaoInterpretacao comTiposDaMetodologia(
+    static RoteadorInterpretadorIa.ExecucaoInterpretacao comTiposDaMetodologia(
             RoteadorInterpretadorIa.ExecucaoInterpretacao exec, PreparoProcessamento preparo) {
         List<ResultadoInterpretacao.PropostaGrupo> grupos = exec.resultado().grupos().stream().map(pg -> {
             if (pg.treino() == null) {
@@ -475,7 +403,8 @@ public class ImportacaoAssistidaService {
                     pg.origemDoNome(), pg.situacao());
         }).toList();
         return new RoteadorInterpretadorIa.ExecucaoInterpretacao(
-                new ResultadoInterpretacao(grupos, exec.resultado().duvidas(), exec.resultado().uso()), exec.modoEfetivo(),
+                new ResultadoInterpretacao(grupos, exec.resultado().duvidas(), exec.resultado().uso(),
+                        exec.resultado().mobilidade()), exec.modoEfetivo(),
                 exec.provedorConfigurado(), exec.fallbackParaRegras(), exec.motivoFallback(), exec.enviadoComoArquivo());
     }
 
@@ -1047,8 +976,7 @@ public class ImportacaoAssistidaService {
     }
 
     private static boolean cabeNoDicionario(String tipo, String termoOriginal, String valorMapeado) {
-        return tipo != null && !tipo.isBlank() && tipoDoApelido(tipo).length() <= TIPO_DO_APELIDO
-                && termoOriginal != null && !termoOriginal.isBlank() && termoOriginal.strip().length() <= TERMO_DO_APELIDO
+        return ChaveDoTermo.tipo(tipo) != null && termoOriginal != null && !termoOriginal.isBlank() && termoOriginal.strip().length() <= TERMO_DO_APELIDO
                 && valorMapeado != null && !valorMapeado.isBlank() && valorMapeado.strip().length() <= TERMO_DO_APELIDO;
     }
 
@@ -1491,27 +1419,33 @@ public class ImportacaoAssistidaService {
         return aluno;
     }
 
+    /** Com o nome que o item tem hoje na biblioteca: renomear o exercício ou o alimento não perde a correção. */
     @Transactional(readOnly = true)
     public List<ApelidoDto> listarApelidos() {
-        UUID consultoriaId = TenantContext.get();
-        return apelidos.findByConsultoriaIdOrderByTermoOriginalAsc(consultoriaId).stream()
-                .map(a -> new ApelidoDto(a.getId(), a.getTipo(), a.getTermoOriginal(), a.getValorMapeado(),
-                        a.getReferenciaId(), a.getCriadoEm()))
+        return apelidos.comNomeAtual().stream()
+                .map(n -> new ApelidoDto(n.getApelido().getId(), n.getApelido().getTipo(), n.getApelido().getTermoOriginal(),
+                        n.getNomeAtual(), n.getApelido().getReferenciaId(), n.getApelido().getCriadoEm()))
                 .toList();
+    }
+
+    /** O Dicionário de um tipo: chave do termo ({@link ChaveDoTermo}) para o nome de hoje. */
+    public Map<String, String> dicionarioDe(String tipo) {
+        Map<String, String> mapa = new HashMap<>();
+        for (ImportacaoApelidoConsultoriaRepository.ComNomeAtual n : apelidos.comNomeAtual()) {
+            if (tipo.equals(n.getApelido().getTipo())) {
+                mapa.put(n.getApelido().getTermoNormalizado(), n.getNomeAtual());
+            }
+        }
+        return Map.copyOf(mapa);
     }
 
     @Transactional
     public void salvarApelido(String tipo, String termoOriginal, String valorMapeado, UUID referenciaId) {
-        if (tipo == null || tipo.isBlank() || tipoDoApelido(tipo).length() > TIPO_DO_APELIDO || termoOriginal == null
-                || termoOriginal.isBlank() || termoOriginal.strip().length() > TERMO_DO_APELIDO || valorMapeado == null
-                || valorMapeado.isBlank() || valorMapeado.strip().length() > TERMO_DO_APELIDO) {
-            throw new BadRequestException("Apelido inválido.", "APELIDO_INVALIDO");
-        }
-        UUID consultoriaId = TenantContext.get();
-        String normalizado = termoOriginal.strip().toLowerCase(Locale.ROOT);
-        String tipoGravado = tipoDoApelido(tipo);
+        String tipoGravado = ChaveDoTermo.tipo(tipo);
+        String normalizado = tipoGravado == null || termoOriginal == null ? "" : ChaveDoTermo.de(tipoGravado, termoOriginal);
+        exigirTermoValido(normalizado, termoOriginal, valorMapeado);
         Optional<ImportacaoApelidoConsultoria> opt = apelidos.findByConsultoriaIdAndTipoAndTermoNormalizado(
-                consultoriaId, tipoGravado, normalizado);
+                TenantContext.get(), tipoGravado, normalizado);
         if (opt.isPresent()) {
             opt.get().atualizarMapeamento(valorMapeado.strip(), referenciaId);
         } else {
@@ -1520,34 +1454,44 @@ public class ImportacaoAssistidaService {
         }
     }
 
-    /** Os dois tipos que o "Colar" do editor ensina; o resto do dicionário nasce nas dúvidas da importação. */
-    private static final Set<String> TIPOS_ENSINADOS_NO_COLAR = Set.of("EXERCICIO", "ALIMENTO_NAO_RECONHECIDO");
-
-    /** "Lembrar para as próximas vezes" do Colar treino/dieta: sem referência (o nome da biblioteca é o que vale). */
-    @Transactional
-    public void ensinarApelido(ImportacaoAssistidaDtos.CriarApelidoRequisicao req) {
-        if (req == null || req.tipo() == null || !TIPOS_ENSINADOS_NO_COLAR.contains(req.tipo().strip())) {
+    private static void exigirTermoValido(String chave, String termoOriginal, String valorMapeado) {
+        if (chave.isEmpty() || termoOriginal.strip().length() > TERMO_DO_APELIDO || valorMapeado == null
+                || valorMapeado.isBlank() || valorMapeado.strip().length() > TERMO_DO_APELIDO) {
             throw new BadRequestException("Apelido inválido.", "APELIDO_INVALIDO");
         }
-        salvarApelido(req.tipo(), req.termoOriginal(), req.valorMapeado(), null);
     }
 
-    /**
-     * O tipo gravado no apelido (coluna de 24). A dúvida de exercício chega como "EXERCICIO_NAO_RECONHECIDO" (25) e era
-     * recusada com APELIDO_INVALIDO: vira "EXERCICIO" (o dicionário só olha o prefixo). "ALIMENTO_NAO_RECONHECIDO" cabe e
-     * fica como está, para continuar achando os apelidos já gravados.
-     */
-    static String tipoDoApelido(String tipo) {
-        String t = tipo.strip();
-        return t.startsWith("EXERCICIO") ? "EXERCICIO" : t;
+    /** "Lembrar para as próximas vezes" das conferências e "Novo termo" da tela do Dicionário. */
+    @Transactional
+    public void ensinarApelido(ImportacaoAssistidaDtos.CriarApelidoRequisicao req) {
+        if (req == null) {
+            throw new BadRequestException("Apelido inválido.", "APELIDO_INVALIDO");
+        }
+        salvarApelido(req.tipo(), req.termoOriginal(), req.valorMapeado(), req.referenciaId());
+    }
+
+    /** Editar na tela do Dicionário. O tipo não muda; trocar o termo para um que já existe é recusado. */
+    @Transactional
+    public void editarApelido(UUID id, ImportacaoAssistidaDtos.CriarApelidoRequisicao req) {
+        ImportacaoApelidoConsultoria ap = apelidoDaConsultoria(id);
+        String normalizado = req == null || req.termoOriginal() == null ? "" : ChaveDoTermo.de(ap.getTipo(), req.termoOriginal());
+        exigirTermoValido(normalizado, req == null ? "" : req.termoOriginal(), req == null ? null : req.valorMapeado());
+        apelidos.findByConsultoriaIdAndTipoAndTermoNormalizado(TenantContext.get(), ap.getTipo(), normalizado)
+                .filter(outro -> !outro.getId().equals(id))
+                .ifPresent(outro -> {
+                    throw new ConflictException("Este termo já está no dicionário.", "APELIDO_REPETIDO");
+                });
+        ap.editar(req.termoOriginal().strip(), normalizado, req.valorMapeado().strip(), req.referenciaId());
     }
 
     @Transactional
     public void removerApelido(UUID id) {
-        UUID consultoriaId = TenantContext.get();
-        ImportacaoApelidoConsultoria ap = apelidos.findByIdAndConsultoriaId(id, consultoriaId)
+        apelidos.delete(apelidoDaConsultoria(id));
+    }
+
+    private ImportacaoApelidoConsultoria apelidoDaConsultoria(UUID id) {
+        return apelidos.findByIdAndConsultoriaId(id, TenantContext.get())
                 .orElseThrow(() -> new NaoEncontradoException("Apelido não encontrado."));
-        apelidos.delete(ap);
     }
 
     private ConteudoTreino substituirTermoNoTreino(ConteudoTreino treino, String termoDe, String termoPara) {
@@ -1627,7 +1571,7 @@ public class ImportacaoAssistidaService {
         }
     }
 
-    private static ResultadoExtracao extrairArquivo(String formato, String nomeOriginal, byte[] bytes) {
+    static ResultadoExtracao extrairArquivo(String formato, String nomeOriginal, byte[] bytes) {
         return switch (formato) {
             case "DOCX" -> ExtratorDocx.extrair(nomeOriginal, bytes);
             case "PDF" -> ExtratorPdf.extrair(nomeOriginal, bytes);
@@ -1752,14 +1696,6 @@ public class ImportacaoAssistidaService {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 indisponível.");
         }
-    }
-
-    private Map<String, String> carregarDicionarioConsultoria() {
-        Map<String, String> mapa = new HashMap<>();
-        for (ImportacaoApelidoConsultoria a : apelidos.findByConsultoriaIdOrderByTermoOriginalAsc(TenantContext.get())) {
-            mapa.put(a.getTermoNormalizado(), a.getValorMapeado());
-        }
-        return Map.copyOf(mapa);
     }
 
     private ArquivoResumo resumo(ImportacaoArquivo a) {

@@ -33,7 +33,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Academia do aluno e cargas possíveis](academia-e-cargas-possiveis-21-12.md) · Planejando. Anilhas, pilhas e halteres que o aluno tem; sugestão de carga só com o que dá para montar.
 - [Ajustes e acabamento da lista de 21/12](ajustes-e-acabamento-21-12.md) · Planejando. Busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil, auditoria.
 - [Trazer conteúdo pronto nos editores](trazer-pronto-22-12.md) · Em andamento (treino e dieta prontos; falta a mobilidade e duas decisões sobre a guarda e a IA do arquivo).
-- [Uma leitura só: Trazer pronto, Dicionário e exames com a IA](leitura-com-ia-e-dicionario-22-12.md) · Plano pronto, decisões fechadas em 22/12; nenhum código. Código, Dicionário e IA na mesma ordem para treino, dieta, mobilidade e exame.
+- [Uma leitura só: Trazer pronto, Dicionário e exames com a IA](leitura-com-ia-e-dicionario-22-12.md) · Em execução (L0 a L8 prontos, no merge com `lote5-23-12`; falta a D2 e a revisão). Código, Dicionário e IA na mesma ordem para treino, dieta, mobilidade e exame.
 - [Gamificação refeita: patentes, emblemas, sequência e ranking](gamificacao-ranks-e-emblemas-22-12.md) · Plano pronto, decisões fechadas em 22/12; nenhum código. Substitui `xp-e-niveis.md`.
 - [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
 - [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Em andamento. No código (#426); seletor de cor do tipo desligado até a OTA tolerante (22/12).

@@ -18,6 +18,16 @@ final class EsquemaDaProposta {
     }
 
     static Map<String, Object> esquema() {
+        return esquema(null);
+    }
+
+    static Map<String, Object> esquema(br.com.treinos.api.leitura.Alvo alvo) {
+        if (alvo == br.com.treinos.api.leitura.Alvo.MOBILIDADE) {
+            Map<String, Object> item = objeto(campos("nome", texto(), "prescricao", anulavel("string"),
+                    "observacao", anulavel("string"), "videoUrl", anulavel("string")), "nome");
+            Map<String, Object> secao = objeto(campos("titulo", anulavel("string"), "itens", lista(item)), "itens");
+            return objeto(campos("mobilidade", objeto(campos("secoes", lista(secao)), "secoes")), "mobilidade");
+        }
         Map<String, Object> peso = objeto(campos(
                 "data", texto(), "kg", numero(), "observacao", anulavel("string")), "data", "kg");
 
@@ -59,9 +69,15 @@ final class EsquemaDaProposta {
                 "properties", campos("aguaLitros", anulavel("number"), "refeicoes", lista(refeicao),
                         "suplementos", lista(suplemento), "medicacoes", lista(medicacao)));
 
-        Map<String, Object> grupo = objeto(campos(
+        Map<String, Object> doGrupo = campos(
                 "nomeAluno", anulavel("string"), "objetivo", anulavel("string"), "observacoes", anulavel("string"),
-                "situacao", anulavel("string"), "pesos", lista(peso), "treino", treino, "dieta", dieta), "nomeAluno");
+                "situacao", anulavel("string"), "pesos", lista(peso), "treino", treino, "dieta", dieta);
+        if (alvo == br.com.treinos.api.leitura.Alvo.TREINO) {
+            doGrupo.keySet().removeAll(List.of("pesos", "dieta"));
+        } else if (alvo == br.com.treinos.api.leitura.Alvo.DIETA) {
+            doGrupo.keySet().removeAll(List.of("pesos", "treino"));
+        }
+        Map<String, Object> grupo = objeto(doGrupo, "nomeAluno");
         return objeto(campos("grupos", lista(grupo)), "grupos");
     }
 

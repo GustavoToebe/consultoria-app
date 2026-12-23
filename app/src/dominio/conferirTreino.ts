@@ -1,6 +1,9 @@
+import type { PropostaDoPlano } from '../api/leituras';
 import type { Configuracao, Sessao } from '../api/tipos';
-import { comModalidade, LIMITE_SERIES } from './editorTreino';
+import { comModalidade, comUidsNovos, LIMITE_SERIES, normalizarTreino } from './editorTreino';
 import { chaveDeNome, descreverSeries, type ExercicioDaBibliotecaParaTexto, lerTreinoDeTexto, type LeituraDoTexto } from './importarTreinoDeTexto';
+import type { Dicionario } from './dicionarioDoColar';
+import { todasAsSessoes } from './semanasDoTreino';
 import type { GrupoDaConferencia } from './trazerPronto';
 
 /** Treino lido (texto ou arquivo) na conferência do "Trazer pronto": nada disto está no plano ainda. */
@@ -14,6 +17,8 @@ export interface TreinoLido {
   ignorados: string[];
   /** Exercícios que a pessoa escreveu para usar só neste treino, fora da biblioteca de propósito. */
   soAqui: string[];
+  /** A IA leu (a origem mostrada em cada item). */
+  comIa?: boolean;
 }
 
 export function treinoDoTexto(l: LeituraDoTexto, unica: boolean): TreinoLido {
@@ -96,4 +101,18 @@ export function sessoesConferidas(l: TreinoLido): Sessao[] {
     const inteiros = new Set(s.grupos.filter((g) => exercicios.filter((e) => e.grupoUid === g.uid).length > 1).map((g) => g.uid));
     return { ...s, grupos: s.grupos.filter((g) => inteiros.has(g.uid)), exercicios: exercicios.map((e) => (e.grupoUid && !inteiros.has(e.grupoUid) ? { ...e, grupoUid: null } : e)) };
   }).filter((s) => s.exercicios.length > 0);
+}
+
+/** A proposta da leitura única: o que o servidor leu (IA ou formato conhecido) ou, sem isso, o texto dela pelo leitor do app. */
+export function treinoDaProposta(p: PropostaDoPlano, { config, biblioteca, dicionario, unica, achar }: {
+  config: Configuracao;
+  biblioteca: readonly ExercicioDaBibliotecaParaTexto[];
+  dicionario: Dicionario<ExercicioDaBibliotecaParaTexto>;
+  unica: boolean;
+  achar: (nome: string, cardio: boolean) => ExercicioDaBibliotecaParaTexto | null;
+}): TreinoLido {
+  const lido = p.treino
+    ? treinoDoArquivoLido(todasAsSessoes(comUidsNovos(normalizarTreino(p.treino))), p.avisos, unica, achar)
+    : treinoDoTexto(lerTreinoDeTexto(p.texto ?? '', config, biblioteca, dicionario), unica);
+  return { ...lido, avisos: p.treino ? lido.avisos : [...p.avisos, ...lido.avisos], comIa: p.lidoComIa };
 }

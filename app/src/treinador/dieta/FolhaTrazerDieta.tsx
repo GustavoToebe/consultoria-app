@@ -2,11 +2,10 @@ import { CircleAlert, Droplet, ListPlus, ListX, NotebookPen, Undo2 } from 'lucid
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { interpretarTextoComAssistente } from '../../api/rotas';
 import type { Alimento, ConteudoDieta } from '../../api/tipos';
-import { dietaDoArquivo, RecusaDaLeitura } from '../../dominio/arquivoNoEditor';
+import { RecusaDaLeitura } from '../../dominio/arquivoNoEditor';
 import {
-  conferirDieta, dietaConferida, dietaDoArquivoLido, dietaDoTexto, itemLido, ligarItem, mudarQuantidade, usarSoAqui, type DietaLida,
+  conferirDieta, dietaConferida, dietaDaProposta, dietaDoTexto, itemLido, ligarItem, mudarQuantidade, usarSoAqui, type DietaLida,
 } from '../../dominio/conferirDieta';
 import {
   alimentoUnicoPeloNome, chaveDoAlimento, lerDietaDeTexto, modoDeTrazerDieta, procuradorDeAlimento, REFEICOES_POR_SECAO, refeicoesQueCabem, textoDoResumoDaDieta,
@@ -14,14 +13,10 @@ import {
 } from '../../dominio/importarDietaDeTexto';
 import { sugerir } from '../../dominio/sugestaoDoPronto';
 import { chaveDoItemDaTaco } from '../../dominio/taco';
-import { contarConferencia, ehSegura, type ItemDaConferencia } from '../../dominio/trazerPronto';
+import { comOrigem, contarConferencia, ehSegura, type ItemDaConferencia } from '../../dominio/trazerPronto';
 import { LIMITE_DE_VARIACOES } from '../../dominio/variacoesDaDieta';
-import { lerArquivoParaOEditor } from '../../servicos/arquivoNoEditor';
-import { lerDietaDePdf } from '../../servicos/importacaoAssistida';
 import { gravarNaSessao } from '../../ui/cacheDaSessao';
 import type { ItemComIcone } from '../../ui/ListaComIcones';
-import type { ArquivoDoEditor } from '../importacao/escolherArquivoDoEditor';
-import { formulario } from '../importacao/formularioDaImportacao';
 import { FolhaTrazerPronto } from '../importacao/trazerPronto/FolhaTrazerPronto';
 import { PassoConferir } from '../importacao/trazerPronto/PassoConferir';
 import { useDicionarioDoColar } from '../importacao/useDicionarioDoColar';
@@ -32,23 +27,9 @@ import { useSugestaoDaTaco } from './useSugestaoDaTaco';
 const EXEMPLO = 'Café da manhã (07:00)\n2 fatias de pão integral\n1 banana ou 1 maçã\n\nAlmoço 12:30\n150 g de arroz cozido\nFrango grelhado 120 g\nPode trocar por: Tilápia 150 g';
 const NADA_NO_TEXTO = 'Nenhum alimento reconhecido. Ponha a refeição numa linha e os alimentos nas seguintes, um por linha: “Almoço” e “Arroz 150 g”.';
 
-/** O PDF de formato conhecido a API lê sem IA e sem guardar o arquivo; só o que ela não reconhece passa pela leitura geral. */
-async function lerDietaDoArquivo(arquivo: ArquivoDoEditor): Promise<{ dieta: ConteudoDieta; avisos: string[] }> {
-  const dados = await formulario(arquivo);
-  if (arquivo.ehPdf) {
-    try {
-      return await lerDietaDePdf(dados);
-    } catch (e: unknown) {
-      if ((e as { codigo?: unknown } | null)?.codigo !== 'FORMATO_NAO_RECONHECIDO') throw e;
-    }
-  }
-  const leitura = dietaDoArquivo(await lerArquivoParaOEditor(dados));
-  if (!leitura.ok) throw new RecusaDaLeitura(leitura.mensagem);
-  return { dieta: leitura.conteudo, avisos: leitura.avisos };
-}
-
 /** "Trazer pronto" do editor de dieta: a janela é a `FolhaTrazerPronto`; aqui, a dieta lida e o que se corrige nela. */
-export function FolhaTrazerDieta({ conteudo, refeicoesDaSecao, variacaoAberta, alimentos: daBiblioteca, bibliotecaCarregando, bibliotecaIndisponivel, comArquivo, aoTrazer, aoFechar }: {
+export function FolhaTrazerDieta({ conteudo, refeicoesDaSecao, variacaoAberta, alimentos: daBiblioteca, bibliotecaCarregando, bibliotecaIndisponivel, comArquivo, chaveDaLeitura, aoTrazer, aoFechar }: {
+  chaveDaLeitura: string;
   conteudo: ConteudoDieta;
   /** Quantas refeições a seção aberta já tem (acrescentar respeita o limite de 12). */
   refeicoesDaSecao: number;
@@ -89,7 +70,7 @@ export function FolhaTrazerDieta({ conteudo, refeicoesDaSecao, variacaoAberta, a
     mudar((l) => ligarItem(l, item.uid, a));
   };
 
-  const grupos = lida ? conferirDieta(lida, alimentos) : [];
+  const grupos = lida ? comOrigem(conferirDieta(lida, alimentos), { doDicionario: (termo) => dicionario.dicionario.has(chaveDoAlimento(termo)), comIa: lida.comIa }) : [];
   const ignorados = lida?.ignorados ?? [];
   const contagem = contarConferencia(grupos, ignorados);
   const pronta = lida ? dietaConferida(lida) : null;
@@ -110,12 +91,14 @@ export function FolhaTrazerDieta({ conteudo, refeicoesDaSecao, variacaoAberta, a
         return leitura.resumo.alimentos > 0 ? dietaDoTexto(leitura) : null;
       }}
       nadaNoTexto={NADA_NO_TEXTO}
-      lerArquivo={async (arquivo) => {
-        const { dieta, avisos } = await lerDietaDoArquivo(arquivo);
-        const doArquivo = dietaDoArquivoLido(dieta, avisos, daBiblioteca, procuradorDeAlimento(daBiblioteca, dicionario.dicionario));
-        if (!doArquivo.resumo.alimentos) throw new RecusaDaLeitura('Não encontramos alimentos neste arquivo. Tente colar o texto da dieta.');
-        return doArquivo;
+      alvo="DIETA"
+      chaveDaLeitura={chaveDaLeitura}
+      daProposta={(proposta) => {
+        const l = dietaDaProposta(proposta, { alimentos: daBiblioteca, dicionario: dicionario.dicionario, achar: procuradorDeAlimento(daBiblioteca, dicionario.dicionario) });
+        if (!l.resumo.alimentos) throw new RecusaDaLeitura('Não encontramos alimentos nesta leitura. Tente colar o texto da dieta.');
+        return l;
       }}
+      sobrou={(l) => l.ignoradas.length > 0 || l.resumo.semVinculo > 0}
       aoLer={aoLer}
       contagem={contagem}
       resumo={resumo}
@@ -126,15 +109,6 @@ export function FolhaTrazerDieta({ conteudo, refeicoesDaSecao, variacaoAberta, a
         { icone: Undo2, texto: 'Dá para desfazer. Nada é publicado: confira e salve o rascunho.' },
       ]}
       impedimento={entrada.impedimento}
-      assistente={{
-        // O leitor toma uma frase solta por nome de alimento: sem quantidade também é "não entendi".
-        naoEntendidas: naoReconhecidas + grupos.flatMap((g) => g.itens).filter((i) => lida && !ignorados.includes(i.uid) && itemLido(lida, i.uid)?.quantidade === null).length,
-        ler: async (texto) => {
-          const { dieta, avisos, creditosUsados } = await interpretarTextoComAssistente('DIETA', texto);
-          const lido = dietaDoArquivoLido(dieta as ConteudoDieta, avisos, daBiblioteca, procuradorDeAlimento(daBiblioteca, dicionario.dicionario));
-          return { lido, creditos: creditosUsados };
-        },
-      }}
       conferencia={(
         <PassoConferir resumo={resumo} grupos={grupos} ignorados={ignorados} avisos={lida?.avisos ?? []} naoReconhecidas={lida?.ignoradas ?? []}
           sugestaoDe={(item) => {

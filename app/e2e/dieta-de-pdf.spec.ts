@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao } from '../src/api/tipos';
-import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /*
  * "Trazer pronto" da dieta com arquivo (PDF de formato conhecido, 10/12; janela única em 22/12): a API lê (aqui, de mentira), a
@@ -10,7 +10,7 @@ import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
  */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000003d1';
 const ALUNO_ID = 'a0000000-0000-4000-8000-0000000003d2';
-const SESSAO_ID = 's0000000-0000-4000-8000-0000000003d5';
+const LEITURA_ID = 's0000000-0000-4000-8000-0000000003d5';
 const ARROZ_ID = 'f0000000-0000-4000-8000-0000000003d3';
 
 const ARROZ: Alimento = {
@@ -45,10 +45,11 @@ const LIDA: ConteudoDieta = conteudo({
   ])],
 });
 
-async function abrir(page: Page, { largura, habilitada = true, resposta, pessoas = 1 }: { largura: number; habilitada?: boolean; resposta?: 'lida' | 'formato'; pessoas?: number }) {
+async function abrir(page: Page, { largura, habilitada = true, resposta, pessoas = 1 }: { largura: number; habilitada?: boolean; resposta?: 'lida' | 'ia'; pessoas?: number }) {
   await page.setViewportSize({ width: largura, height: largura >= 1280 ? 1080 : 844 });
   const enviados: number[] = [];
-  const sessoesCanceladas: string[] = [];
+  const apagadas: string[] = [];
+  const base = { id: LEITURA_ID, alvo: 'DIETA', etapa: null, criadaEm: '2026-12-21T12:00:00Z' };
   await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR'], migracaoAssistidaHabilitada: habilitada })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
@@ -57,33 +58,22 @@ async function abrir(page: Page, { largura, habilitada = true, resposta, pessoas
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
-    // Leitura geral (A3 do bloco 7): o PDF de outro formato, Word e foto passam por uma sessão descartável da importação assistida.
-    'POST /importacoes/assistidas/sessoes': { corpo: { id: SESSAO_ID, estado: 'RASCUNHO', revisao: 0, arquivos: [], grupos: [], duvidas: [], criadoEm: '2026-12-21T12:00:00Z', expiraEm: '2026-12-22T12:00:00Z' } },
-    [`POST /importacoes/assistidas/sessoes/${SESSAO_ID}/arquivos`]: { corpo: { id: 'ar1', nomeOriginal: 'dieta-ficticia.pdf', formato: 'PDF', tamanhoBytes: 10, estado: 'RECEBIDO', criadoEm: '2026-12-21T12:00:00Z' } },
-    [`POST /importacoes/assistidas/sessoes/${SESSAO_ID}/processar`]: {
-      corpo: {
-        id: SESSAO_ID, estado: 'REVISANDO', revisao: 1, duvidas: [], criadoEm: '2026-12-21T12:00:00Z', expiraEm: '2026-12-22T12:00:00Z',
-        arquivos: [{ id: 'ar1', nomeOriginal: 'dieta-ficticia.pdf', formato: 'PDF', tamanhoBytes: 10, estado: 'LIDO', criadoEm: '2026-12-21T12:00:00Z' }],
-        grupos: Array.from({ length: pessoas }, (_, i) => ({ id: `g${i}`, estado: 'PRONTO', destino: 'CRIAR_ALUNO', identificadorOrigem: `g${i}`, nomeDetectado: 'Pessoa Fictícia', arquivosOrigem: ['ar1'], pesos: [], pendenciasIds: [], dieta: LIDA, avisos: ['Texto cortado na leitura.'] })),
-      },
-    },
-    [`POST /importacoes/assistidas/sessoes/${SESSAO_ID}/cancelar`]: (_p, route) => {
-      sessoesCanceladas.push(SESSAO_ID);
-      return json(route, { id: SESSAO_ID, estado: 'CANCELADA', revisao: 2, arquivos: [], grupos: [], duvidas: [], criadoEm: '2026-12-21T12:00:00Z', expiraEm: '2026-12-22T12:00:00Z' });
-    },
-    'POST /importacoes/assistidas/ler-dieta': (_p, route) => {
+    // A leitura única: o formato conhecido sai sem IA; o resto, com IA.
+    'POST /leituras': (_p, route) => {
       enviados.push(1);
-      if (resposta === 'formato') {
-        const e = erroApi(422, 'Este PDF não é uma ficha de dieta no formato conhecido. Use a importação assistida para lê-lo.', 'FORMATO_NAO_RECONHECIDO');
-        return json(route, e.corpo, e.status);
-      }
-      return json(route, { dieta: LIDA, avisos: ['2 alimentos foram lidos como substituição (borda laranja).'] });
+      if (pessoas > 1) return json(route, { ...base, estado: 'FALHOU', erro: 'VARIAS_PESSOAS', mensagem: 'Este arquivo parece ter mais de uma pessoa. Use a importação assistida.', resultado: null }, 202);
+      const comIa = resposta === 'ia';
+      return json(route, {
+        ...base, estado: 'PRONTA', erro: null, mensagem: null,
+        resultado: { treino: null, dieta: LIDA, mobilidade: null, texto: '', lidoComIa: comIa, aviso: null, avisos: [comIa ? 'Texto cortado na leitura.' : '2 alimentos foram lidos como substituição (borda laranja).'] },
+      }, 202);
     },
+    [`DELETE /leituras/${LEITURA_ID}`]: (_p, route) => { apagadas.push(LEITURA_ID); return route.fulfill({ status: 204 }); },
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(refeicoes(page, 2)).toBeVisible();
   await page.getByRole('button', { name: 'Trazer pronto', exact: true }).click();
-  return Object.assign(enviados, { sessoesCanceladas });
+  return Object.assign(enviados, { apagadas });
 }
 
 // O título "Refeições (N)" virou selos de contagem com "N refeições" (#218, `EditorDeDieta`); o mesmo localizador de `dieta-kcal-item-manual`.
@@ -119,27 +109,26 @@ for (const largura of [1280, 390]) {
   });
 }
 
-test('PDF de outro formato: lê pela importação assistida, mostra o que achou, entra só ao trazer e apaga a sessão', async ({ page }) => {
-  const enviados = await abrir(page, { largura: 1280, resposta: 'formato' });
+test('PDF de outro formato: lê com IA, mostra o que achou, entra só ao trazer e apaga a leitura', async ({ page }) => {
+  const enviados = await abrir(page, { largura: 1280, resposta: 'ia' });
   const folha = await escolherPdf(page);
   await expect(folha.getByRole('heading', { name: 'Achamos 1 refeição · 2 alimentos', exact: true })).toBeVisible();
   expect(enviados).toHaveLength(1);
   await expect(folha.getByText('Texto cortado na leitura.')).toBeVisible();
-  // A sessão da leitura não fica em "Importações em aberto": é cancelada assim que a leitura termina.
-  expect(enviados.sessoesCanceladas).toEqual([SESSAO_ID]);
+  await expect(folha.getByText('Lido pela IA').first()).toBeVisible();
   await expect(refeicoes(page, 2)).toBeVisible();
   await folha.getByRole('button', { name: 'Continuar', exact: true }).click();
   await folha.getByRole('button', { name: 'Trazer para o editor' }).click();
   await expect(refeicoes(page, 3)).toBeVisible();
   await expect(page.getByText('Almoço do PDF').first()).toBeVisible();
+  await expect.poll(() => enviados.apagadas).toEqual([LEITURA_ID]);
 });
 
-test('arquivo com mais de uma pessoa: recusa, não traz a pessoa errada e também apaga a sessão', async ({ page }) => {
-  const enviados = await abrir(page, { largura: 390, resposta: 'formato', pessoas: 2 });
+test('arquivo com mais de uma pessoa: recusa e não traz a pessoa errada', async ({ page }) => {
+  await abrir(page, { largura: 390, pessoas: 2 });
   const folha = await escolherPdf(page);
   await expect(folha.getByText(/mais de uma pessoa\. Use a importação assistida/)).toBeVisible();
   await expect(folha.getByRole('button', { name: 'Conferir', exact: true })).toHaveCount(0);
-  expect(enviados.sessoesCanceladas).toEqual([SESSAO_ID]);
   await folha.getByRole('button', { name: 'Cancelar' }).click();
   await expect(refeicoes(page, 2)).toBeVisible();
 });

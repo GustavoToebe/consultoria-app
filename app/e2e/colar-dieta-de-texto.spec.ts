@@ -205,7 +205,7 @@ test('sem permissão de alterar: quem só vê o modelo de dieta não tem o botã
 
 // Dicionário da consultoria (A1 do bloco 7): o termo ensinado antes já vem ligado e o corrigido na hora é lembrado.
 test('termo que a consultoria já ensinou vem ligado à biblioteca, sem dúvida', async ({ page }) => {
-  const api = await abrirDieta(page, { apelidos: [{ tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Arroz da casa', valorMapeado: 'Arroz fictício' }] });
+  const api = await abrirDieta(page, { apelidos: [{ tipo: 'ALIMENTO', termoOriginal: 'Arroz da casa', valorMapeado: 'Arroz fictício' }] });
   const folha = await conferir(page, 'Almoço\nArroz da casa 150 g');
   await expect(itensLidos(page)).toHaveCount(1);
   await expect(itensLidos(page)).toContainText('Arroz fictício');
@@ -227,6 +227,6 @@ test('escolher na biblioteca um alimento em dúvida: liga na hora e, ao trazer, 
   await trazer(page);
   await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/importacoes/assistidas/apelidos')).length).toBe(1);
   const ensino = api.pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/importacoes/assistidas/apelidos'));
-  expect(ensino?.corpo).toEqual({ tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Arroz da casa', valorMapeado: 'Arroz fictício' });
+  expect(ensino?.corpo).toEqual({ tipo: 'ALIMENTO', termoOriginal: 'Arroz da casa', valorMapeado: 'Arroz fictício', referenciaId: ARROZ_ID });
   expect(api.errosDaPagina).toEqual([]);
 });

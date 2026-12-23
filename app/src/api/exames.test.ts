@@ -25,12 +25,16 @@ describe('rotas dos exames de sangue', () => {
     expect(requisicao).toHaveBeenLastCalledWith('/alunos/a%2Fb/exames/e1/conferir', { metodo: 'POST' });
   });
 
-  it('original: bytes com o token e leitura por IA sem repetir (o laudo vai ao provedor uma vez por toque)', async () => {
+  it('original: bytes com o token; a leitura responde na hora e sem repetir (o laudo vai ao provedor uma vez por toque)', async () => {
     const f = examesDaEquipe('a');
     await f.baixar('e1', 'q/1');
     expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/arquivos/q%2F1', { binario: true, aceita: 'application/pdf,image/jpeg', limiteMs: 180000 });
-    await f.lerComIa('e1');
-    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/ler', { metodo: 'POST', limiteMs: 200000, semRepetir: true });
+    await f.lerExame('e1');
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/ler', { metodo: 'POST', semRepetir: true });
+    await f.leituras.buscar('l/1');
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/leituras/l%2F1');
+    await f.lerArquivos([{ nome: 'exame.pdf', tipo: 'application/pdf', parte: new Blob(['%PDF-1.7']) }]);
+    expect((requisicao as jest.Mock).mock.calls.at(-1)?.[0]).toBe('/alunos/a/exames/leituras');
   });
 
   it('cada arquivo é um POST multipart com o campo arquivo e sai um a um', async () => {

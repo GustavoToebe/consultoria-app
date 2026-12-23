@@ -24,11 +24,11 @@ const EXAME: Exame = {
     { id: 'm2', nome: 'Colesterol total', valor: '215', valorNumerico: 215, unidade: 'mg/dL', faixaDoLaudo: null, foraDaFaixaNoLaudo: true },
   ],
 };
-const acoes = { aoEditar: jest.fn(), aoVer: jest.fn(), aoBaixar: jest.fn(), aoConferir: jest.fn(), aoApagar: jest.fn(), aoLerComIa: jest.fn() };
+const acoes = { aoEditar: jest.fn(), aoVer: jest.fn(), aoBaixar: jest.fn(), aoConferir: jest.fn(), aoApagar: jest.fn(), aoLerLaudo: jest.fn() };
 
-async function montar(exame: Exame, daEquipe: boolean, leituraPorIa = false, podeAlterar = true) {
+async function montar(exame: Exame, daEquipe: boolean, podeLer = false, podeAlterar = true) {
   let r!: ReactTestRenderer;
-  await act(async () => { r = create(<ItemDoExame exame={exame} daEquipe={daEquipe} podeAlterar={podeAlterar} leituraPorIa={leituraPorIa} ocupado={null} {...acoes} />); });
+  await act(async () => { r = create(<ItemDoExame exame={exame} daEquipe={daEquipe} podeAlterar={podeAlterar} podeLer={podeLer} ocupado={null} {...acoes} />); });
   const textos = r.root.findAll((n) => (n.type as unknown) === 'Text').map((n) => [n.props.children].flat().join(''));
   const botoes = r.root.findAll((n) => typeof n.props.accessibilityLabel === 'string' && n.props.onPress).map((n) => n.props.accessibilityLabel as string);
   return { r, textos, botoes };

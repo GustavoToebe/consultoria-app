@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ExamesIntegrationTest extends AbstractIntegrationTest {
 
     private static final byte[] PDF = "%PDF-1.7 laudo ficticio".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] FOTO = br.com.treinos.api.fotos.FotosDeTeste.jpeg(java.awt.Color.RED);
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
@@ -519,7 +520,7 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void semAsChavesDeIaALeituraRespondeIndisponivelENadaSaiDoServidor() throws Exception {
         UUID exame = exameDoAluno("92");
-        anexar("/aluno/exames/" + exame, aluno, PDF);
+        anexar("/aluno/exames/" + exame, aluno, FOTO);
 
         assertThat(api.get("/aluno/exames", aluno, 200).path("leituraPorIa").asBoolean()).isFalse();
         JsonNode erro = api.post("/aluno/exames/" + exame + "/ler", aluno, null, 503);
@@ -532,6 +533,7 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void leituraPorIaPara429NaDecimaPrimeiraDaHoraPorUsuarioDaConsultoria() throws Exception {
         UUID exame = exameDoAluno("92");
+        anexar("/aluno/exames/" + exame, aluno, FOTO);
         String doProprio = "/aluno/exames/" + exame + "/ler";
         String daEquipe = doAluno() + "/" + exame + "/ler";
 
@@ -552,7 +554,77 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         api.post(daEquipe, membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "EXAME_LER", "EXAME_ALTERAR")), null, 503);
         JsonNode outro = api.novoTreinador();
         UUID alunoDeLa = api.criarAluno(outro, "Aluno Fictício de Fora");
-        api.post("/alunos/" + alunoDeLa + "/exames/" + exame + "/ler", outro, null, 503);
+        api.post("/alunos/" + alunoDeLa + "/exames/" + exame + "/ler", outro, null, 404);
+    }
+
+    @Test
+    void laudoComTextoEMarcadoresConhecidosEhLidoSemIaESemGravarNadaESoPorQuemPediu() throws Exception {
+        MvcResult pedido = enviarArquivo("/aluno/exames/leituras", aluno,
+                pdfComTexto("Paciente: Fulano de Teste", "Data da coleta: 10/03/2026", "Glicose: 92 mg/dL 70 a 99"), 202);
+        String leitura = "/aluno/exames/leituras/" + api.ler(pedido).path("id").asString();
+
+        JsonNode lida = pronta(leitura, aluno);
+
+        assertThat(lida.path("estado").asString()).isEqualTo("PRONTA");
+        assertThat(lida.path("resultado").path("lidoComIa").asBoolean()).isFalse();
+        JsonNode coleta = lida.path("resultado").path("coletas").get(0);
+        assertThat(coleta.path("dataColeta").asString()).isEqualTo("2026-03-10");
+        assertThat(coleta.path("marcadores").get(0).path("valor").asString()).isEqualTo("92");
+        assertThat(api.get("/aluno/exames", aluno, 200).path("exames")).isEmpty();
+        // Outro usuário (mesmo da consultoria), pela rota da equipe, e outra consultoria não a veem.
+        String id = lida.path("id").asString();
+        api.get(doAluno() + "/leituras/" + id, treinador, 404);
+        UUID colega = api.criarAluno(treinador, "Aluno Fictício Colega");
+        api.get("/aluno/exames/leituras/" + id, api.convidarEEntrar(treinador, colega), 404);
+        JsonNode outro = api.novoTreinador();
+        api.get(doAluno() + "/leituras/" + id, outro, 404);
+        api.delete(leitura, aluno, 204);
+        api.get(leitura, aluno, 404);
+    }
+
+    @Test
+    void historicoUneSinonimosESeparaUnidadesDiferentes() throws Exception {
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        for (var caso : List.of(Map.entry("TGO", "U/L"), Map.entry("AST (TGO)", "U/L"), Map.entry("Glicose", "mg/dL"), Map.entry("Glicemia", "mmol/L"))) {
+            api.post(doAluno(), treinador, Map.of("dataColeta", hoje.minusDays(3).toString(),
+                    "marcadores", List.of(marcador(caso.getKey(), "30", caso.getValue(), "", false))), 201);
+        }
+
+        JsonNode series = api.get(doAluno() + "/marcadores", treinador, 200);
+
+        assertThat(series).hasSize(3);
+        List<Integer> pontos = new java.util.ArrayList<>();
+        series.forEach(s -> pontos.add(s.path("pontos").size()));
+        assertThat(pontos).containsExactlyInAnyOrder(2, 1, 1);
+    }
+
+    private JsonNode pronta(String caminho, JsonNode login) throws Exception {
+        long limite = System.currentTimeMillis() + 30_000;
+        JsonNode leitura = api.get(caminho, login, 200);
+        while (Set.of("NA_FILA", "LENDO").contains(leitura.path("estado").asString()) && System.currentTimeMillis() < limite) {
+            Thread.sleep(100);
+            leitura = api.get(caminho, login, 200);
+        }
+        return leitura;
+    }
+
+    private static byte[] pdfComTexto(String... linhas) throws java.io.IOException {
+        try (var documento = new org.apache.pdfbox.pdmodel.PDDocument(); var saida = new java.io.ByteArrayOutputStream()) {
+            var pagina = new org.apache.pdfbox.pdmodel.PDPage();
+            documento.addPage(pagina);
+            try (var texto = new org.apache.pdfbox.pdmodel.PDPageContentStream(documento, pagina)) {
+                texto.beginText();
+                texto.setFont(new org.apache.pdfbox.pdmodel.font.PDType1Font(org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA), 12);
+                texto.newLineAtOffset(50, 700);
+                for (String linha : linhas) {
+                    texto.showText(linha);
+                    texto.newLineAtOffset(0, -18);
+                }
+                texto.endText();
+            }
+            documento.save(saida);
+            return saida.toByteArray();
+        }
     }
 
     @Test
@@ -593,8 +665,13 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         assertThat(exportacao.path("exames").path("itens").get(0).path("marcadores")).hasSize(2);
 
         api.patch("/alunos/" + alunoId + "/situacao", treinador, Map.of("ativo", false), 200);
+        banco.update("insert into leitura (id, consultoria_id, usuario_id, aluno_id, alvo, estado, etapa, criada_em, expira_em) "
+                + "select gen_random_uuid(), a.consultoria_id, u.id, a.id, 'EXAME', 'PRONTA', 'TEXTO', now(), now() + interval '1 day' "
+                + "from aluno a join usuario u on u.consultoria_id = a.consultoria_id where a.id = ? limit 1", alunoId);
+
         api.post("/alunos/" + alunoId + "/anonimizar", treinador, Map.of("nomeConfirmado", "Aluno Fictício Exames"), 200);
 
+        assertThat(banco.queryForObject("select count(*) from leitura where aluno_id = ?", Integer.class, alunoId)).isZero();
         assertThat(banco.queryForObject("select count(*) from exame where aluno_id = ?", Integer.class, alunoId)).isZero();
         assertThat(banco.queryForObject("select count(*) from exame_marcador where aluno_id = ?", Integer.class, alunoId)).isZero();
         assertThat(banco.queryForObject("select count(*) from exame_arquivo where aluno_id = ?", Integer.class, alunoId)).isZero();

@@ -29,12 +29,18 @@ final class DecodificadorDaProposta {
      * Formato pedido aos dois provedores. É um formato simples, convertido aqui para o do plano: sem ele a IA
      * inventava a estrutura e nada decodificava (25/11/2026: 16 alunos vazios num PDF de um aluno só).
      */
-    static final String FORMATO_DA_RESPOSTA = """
+    private static final String CABECALHO = """
             Formato da resposta (JSON):
             {"grupos": [{"nomeAluno": texto ou null, "objetivo": texto ou null, "observacoes": texto ou null,
               "situacao": a situação do aluno escrita no documento, como está ("Ativo", "Inativo", "Pausado"), ou null
                 se o documento não diz,
+            """;
+
+    private static final String CAMPO_PESOS = """
               "pesos": [{"data": "AAAA-MM-DD", "kg": número, "observacao": texto ou null}],
+            """;
+
+    private static final String CAMPO_TREINO = """
               "treino": {"sessoes": [{"nome": texto, "diaSemana": 1 (segunda) a 7 (domingo) ou null,
                 "exercicios": [{"nome": texto como está no documento,
                   "observacao": carga em kg ("Carga no documento: 60 kg"), técnica que não coube nos campos
@@ -52,14 +58,23 @@ final class DecodificadorDaProposta {
                     "tecnica": "REST_PAUSE", "CLUSTER", "DROP_SET" ou null, "pausas": número ou null,
                     "blocos": [repetições de cada bloco do cluster, ex. 4, 2] ou null, "quedas": número ou null,
                     "reducaoPercentual": número ou null, "pausaSegundos": número ou null}]}]}]} ou null,
+            """;
+
+    private static final String CAMPO_DIETA = """
               "dieta": {"aguaLitros": número ou null, "refeicoes": [{"nome": texto, "horario": "HH:MM" ou null,
                 "modoDePreparo": texto ou null,
                 "opcoes": [{"itens": [{"nome": texto, "quantidade": número ou null, "unidade": "g", "ml", "un" ou outra curta}]}]}],
                 "suplementos": [{"nome": texto, "dose": texto ou null, "horario": texto ou null, "observacao": texto ou null}],
                 "medicacoes": [{"nome": texto, "principioAtivo": texto ou null, "concentracao": texto ou null,
                   "dose": texto ou null, "horario": texto ou null, "observacao": texto ou null}]} ou null}]}
+            """;
+
+    private static final String UM_POR_ALUNO = """
             Um item de "grupos" por ALUNO, nunca por sessão, refeição ou página: um documento de um aluno só gera um item.
             Todas as sessões e refeições do mesmo aluno ficam dentro do mesmo item.
+            """;
+
+    private static final String REGRAS_DO_TREINO = """
             "tecnica" só quando o documento escreve a técnica da série (rest pause, cluster, drop set); qualquer outra
             técnica vai em "observacao". Cluster: "blocos" e "repsMin" = "repsMax" = soma dos blocos.
             "amrap": true só quando o documento escreve AMRAP ou "máximo de repetições"; aí "repsMin" e "repsMax" ficam null.
@@ -68,20 +83,90 @@ final class DecodificadorDaProposta {
             "percentualMin"/"percentualMax": percentual da carga de trabalho (a WS), ex. "70 a 85% da WS"; um valor só
             vai em "percentualMin". Percentual do 1RM não é da WS: vai em "observacao".
             Carga em kg não tem campo de série: vai em "observacao" do exercício, como "Carga no documento: 60 kg".
-            "aguaLitros": só a meta de água por dia, se estiver escrita. "modoDePreparo": só se houver receita escrita.
-            "1 aquec, 2 prep, 3 válidas": três grupos de séries do mesmo exercício (aquecimento, preparação e válidas,
-            as de trabalho); a faixa de repetições escrita vale só para as válidas. A borda laranja em volta de exercícios
-            (superset) ou de alimentos (opções de substituição) não aparece no texto: não invente esse agrupamento.
             "grupo": só quando o texto diz que exercícios são feitos em sequência (bi-set, superset, tri-set, giant set,
             circuito, pré ou pós-exaustão, marcas como "A1" e "A2", ou "+" ligando dois nomes). Cada exercício é um item
             próprio, um ao lado do outro, com o mesmo "tipo" e o mesmo "id"; cada conjunto tem um "id" diferente.
             "voltas" só quando o documento escreve.
+            """;
+
+    private static final String REGRAS_GERAIS = """
+            "aguaLitros": só a meta de água por dia, se estiver escrita. "modoDePreparo": só se houver receita escrita.
+            "1 aquec, 2 prep, 3 válidas": três grupos de séries do mesmo exercício (aquecimento, preparação e válidas,
+            as de trabalho); a faixa de repetições escrita vale só para as válidas. A borda laranja em volta de exercícios
+            (superset) ou de alimentos (opções de substituição) não aparece no texto: não invente esse agrupamento.
             Em planilhas, a linha "Colunas:" dá o nome de cada coluna; as linhas seguintes são os dados.
+            """;
+
+    private static final String REGRAS_DOS_COMPLEMENTOS = """
             "suplementos": whey, creatina, vitaminas e similares. "medicacoes": remédios, hormônios, anabolizantes,
             ergogênicos e qualquer outra substância com dose (ex.: "Testosterona enantato 250 mg/sem").
+            """;
+
+    private static final String SEM_INVENTAR = """
             Copie como está escrito, sem opinar nem calcular nada sobre saúde. Nada de kcal nem macros: vêm da biblioteca.
             Não invente: o que não estiver escrito fica null.
             """;
+
+    static final String FORMATO_DA_RESPOSTA = CABECALHO + CAMPO_PESOS + CAMPO_TREINO + CAMPO_DIETA + UM_POR_ALUNO
+            + REGRAS_DO_TREINO + REGRAS_GERAIS + REGRAS_DOS_COMPLEMENTOS + SEM_INVENTAR;
+
+    private static final String FORMATO_DA_MOBILIDADE = """
+            Formato da resposta (JSON):
+            {"mobilidade": {"secoes": [{"titulo": texto ou null,
+              "itens": [{"nome": texto como está no documento, "prescricao": séries, repetições ou tempo como está escrito,
+                ou null, "observacao": texto ou null, "videoUrl": o link escrito no documento ou null}]}]}}
+            Copie como está escrito, sem opinar sobre saúde. Não invente: o que não estiver escrito fica null.
+            """;
+
+    /** O formato só do alvo da leitura (menor e mais certeiro); sem alvo, o da importação inteira. */
+    static String formato(br.com.treinos.api.leitura.Alvo alvo) {
+        if (alvo == null) {
+            return FORMATO_DA_RESPOSTA;
+        }
+        return switch (alvo) {
+            case TREINO -> CABECALHO + CAMPO_TREINO.stripTrailing().replaceAll(",$", "}]}\n") + UM_POR_ALUNO
+                    + REGRAS_DO_TREINO + REGRAS_GERAIS + SEM_INVENTAR;
+            case DIETA -> CABECALHO + CAMPO_DIETA + UM_POR_ALUNO + REGRAS_GERAIS + REGRAS_DOS_COMPLEMENTOS
+                    + SEM_INVENTAR;
+            case MOBILIDADE -> FORMATO_DA_MOBILIDADE;
+            case EXAME -> throw new IllegalArgumentException("O exame tem leitor próprio.");
+        };
+    }
+
+    /** A abertura da instrução de sistema, conforme o alvo. */
+    static String oQueExtrair(br.com.treinos.api.leitura.Alvo alvo) {
+        if (alvo == null) {
+            return "Extraia cadastros de alunos, evolução de peso, treinos, dietas, suplementos e medicações.\n";
+        }
+        return switch (alvo) {
+            case TREINO -> "Extraia só o treino do documento.\n";
+            case DIETA -> "Extraia só a dieta do documento, com suplementos e medicações.\n";
+            case MOBILIDADE -> "Extraia só a mobilidade e os alongamentos do documento.\n";
+            case EXAME -> throw new IllegalArgumentException("O exame tem leitor próprio.");
+        };
+    }
+
+    private static br.com.treinos.api.receitas.ConteudoMobilidade mobilidade(JsonNode no, Avisos avisos) {
+        List<br.com.treinos.api.receitas.ConteudoMobilidade.Secao> secoes = new ArrayList<>();
+        for (JsonNode s : lista(no.path("secoes"), 10, avisos, "Mobilidade: só as 10 primeiras seções entraram.")) {
+            List<br.com.treinos.api.receitas.ConteudoMobilidade.Item> itens = new ArrayList<>();
+            for (JsonNode i : lista(s.path("itens"), 40, avisos, "Mobilidade: só os 40 primeiros itens de cada seção entraram.")) {
+                String nome = texto(i, "nome", 120, avisos, "um nome de item");
+                if (nome != null) {
+                    String video = texto(i, "videoUrl", 500);
+                    itens.add(new br.com.treinos.api.receitas.ConteudoMobilidade.Item(UUID.randomUUID(), nome,
+                            texto(i, "prescricao", 120, avisos, "uma prescrição"),
+                            video != null && video.startsWith("https://") ? video : null,
+                            texto(i, "observacao", 300, avisos, "uma observação")));
+                }
+            }
+            if (!itens.isEmpty()) {
+                secoes.add(new br.com.treinos.api.receitas.ConteudoMobilidade.Secao(UUID.randomUUID(),
+                        texto(s, "titulo", 80, avisos, "um título de seção"), List.copyOf(itens)));
+            }
+        }
+        return secoes.isEmpty() ? null : new br.com.treinos.api.receitas.ConteudoMobilidade(null, List.copyOf(secoes));
+    }
 
     // shortcut: corta em 1500 nomes por lista, trocar por busca dos nomes mais próximos do texto se a biblioteca passar disso.
     private static final int MAXIMO_DE_NOMES_DA_BIBLIOTECA = 1500;
@@ -167,6 +252,14 @@ final class DecodificadorDaProposta {
         throw new IllegalStateException("Resposta da IA com objeto JSON incompleto.");
     }
 
+    /** O Dicionário por tipo: o de exercício (ou o da mobilidade) e, quando outro, o de alimento. */
+    static String trechoDosApelidos(ContextoIa contexto) {
+        String texto = "Apelidos da consultoria: " + formatarApelidos(contexto.apelidosConhecidos()) + ".\n";
+        Map<String, String> alimentos = contexto.apelidosDeAlimentos();
+        return alimentos == null || alimentos.isEmpty() || alimentos.equals(contexto.apelidosConhecidos()) ? texto
+                : texto + "Apelidos de alimentos da consultoria: " + formatarApelidos(alimentos) + ".\n";
+    }
+
     static String formatarApelidos(Map<String, String> apelidos) {
         if (apelidos == null || apelidos.isEmpty()) {
             return "Nenhum";
@@ -205,6 +298,13 @@ final class DecodificadorDaProposta {
 
     static ResultadoInterpretacao decodificar(JsonMapper json, JsonNode root, ContextoIa contexto) {
         List<ResultadoInterpretacao.PropostaGrupo> grupos = new ArrayList<>();
+        if (contexto.alvo() == br.com.treinos.api.leitura.Alvo.MOBILIDADE) {
+            br.com.treinos.api.receitas.ConteudoMobilidade lida = mobilidade(root.path("mobilidade"), new Avisos());
+            if (lida == null) {
+                throw new IllegalStateException("Resposta da IA sem nenhum item de mobilidade.");
+            }
+            return new ResultadoInterpretacao(List.of(), List.of(), null, lida);
+        }
 
         JsonNode gruposNode = root.path("grupos");
         if (gruposNode.isArray()) {

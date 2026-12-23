@@ -38,6 +38,8 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
             "/agenda/eventos/{id}",
             // Regras das Automações: só o Administrador (acesso total), a quem a trava nunca se aplica.
             "/automacoes/regras/{id}", "/automacoes/regras/{id}/ativar", "/automacoes/regras/{id}/pausar",
+            // Leitura única dos editores: sem aluno e só de quem pediu (outra pessoa = 404); a do exame vive sob /alunos/{alunoId}.
+            "/leituras/{id}",
             "/catalogo/alimentos/{id}/medidas",
             "/comunidade/aulas/{id}", "/comunidade/aulas/{id}/comentarios", "/comunidade/aulas/comentarios/{id}",
             "/comunidade/capas/{id}",

@@ -95,6 +95,12 @@ public class ImportacaoApelidoConsultoria {
         this.referenciaId = novaReferencia;
     }
 
+    public void editar(String termoOriginal, String termoNormalizado, String valor, UUID referencia) {
+        this.termoOriginal = termoOriginal;
+        this.termoNormalizado = termoNormalizado;
+        atualizarMapeamento(valor, referencia);
+    }
+
     @Override
     public String toString() {
         return "ImportacaoApelidoConsultoria[id=" + id + ", tipo=" + tipo + "]";

@@ -231,7 +231,7 @@ public final class LeitorDeFormatoConhecido {
             List<ConteudoTreino.ExercicioPlano> exercicios = new ArrayList<>();
             for (Rascunho r : d.exercicios) {
                 String nome = r.nome;
-                String apelido = contexto.apelidosConhecidos().get(nome.toLowerCase(Locale.ROOT));
+                String apelido = contexto.apelidosConhecidos().get(br.com.treinos.api.importacao.assistida.ChaveDoTermo.de("EXERCICIO", nome));
                 List<Serie> series = series(r, config, faltou, avisos);
                 exercicios.add(new ConteudoTreino.ExercicioPlano(UUID.randomUUID(), null, apelido != null ? apelido : nome,
                         "MAQUINA", null, r.observacao, null, null, series));

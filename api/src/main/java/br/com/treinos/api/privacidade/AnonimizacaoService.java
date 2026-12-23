@@ -78,6 +78,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin;
     private final br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao;
     private final br.com.treinos.api.exames.ExameService exames;
+    private final br.com.treinos.api.leitura.Leituras leituras;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Autenticador autenticador,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -102,8 +103,10 @@ public class AnonimizacaoService {
                                br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin,
                                br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
                                br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao,
-                               br.com.treinos.api.exames.ExameService exames) {
+                               br.com.treinos.api.exames.ExameService exames,
+                               br.com.treinos.api.leitura.Leituras leituras) {
         this.exames = exames;
+        this.leituras = leituras;
         this.indicesDeVersao = indicesDeVersao;
         this.satisfacao = satisfacao;
         this.codigosDeLogin = codigosDeLogin;
@@ -215,6 +218,7 @@ public class AnonimizacaoService {
         midiasDasSessoes.apagarTodasDoAluno(consultoriaId, alunoId);
         // Exames de sangue (V169): as linhas saem e os arquivos originais vão para a mesma fila de remoção do bucket.
         exames.apagarDoAluno(consultoriaId, alunoId);
+        leituras.apagarDoAluno(consultoriaId, alunoId);
         fotoPerfil.removerDoAluno(alunoId);
         ciclo.apagarNaAnonimizacao(alunoId);
         // Agenda presencial: o aluno sai de todos os compromissos (o de aluno único é apagado) e os avisos dele também.

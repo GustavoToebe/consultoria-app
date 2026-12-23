@@ -132,6 +132,8 @@ services:
       TREINOS_LISTA_ESPERA_AVISO_PARA: ${TREINOS_LISTA_ESPERA_AVISO_PARA:-}
       TREINOS_LISTA_ESPERA_COMUNIDADE_URL: ${TREINOS_LISTA_ESPERA_COMUNIDADE_URL:-}
       TREINOS_REENGAJAMENTO_AGENDADO: ${TREINOS_REENGAJAMENTO_AGENDADO:-true}
+      # Laudo de exame pela IA: desligado até o dono ligar (também exige as variáveis TREINOS_IA_* de envio e a chave).
+      TREINOS_EXAMES_LEITURA_IA: ${TREINOS_EXAMES_LEITURA_IA:-false}
     depends_on:
       db:
         condition: service_healthy

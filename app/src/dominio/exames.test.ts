@@ -1,8 +1,8 @@
-import type { Exame, LeituraProposta, SerieDoMarcador } from '../api/exames';
+import type { Exame, ColetaLida, SerieDoMarcador } from '../api/exames';
 import {
   analisarRascunho, anteriorDoMarcador, avisoDaFaixa, avisoDaUnidade, avisoDeExameRepetido, comMarcadores, contagemDeMarcadores, exameRepetido, GRUPOS_DE_MARCADORES,
   laboratoriosConhecidos, linhaVazia, marcadoresConhecidos, marcadorPeloNome, nomeDoArquivoBaixado, nomeDoArquivoGravado, podeAlterarOExame, podeConferirOExame, pontosDoGrafico,
-  rascunhoAlterado, rascunhoDaProposta, rascunhoDoExame, rascunhoVazio, serieTemGrafico, seriesNaOrdem, seloDoExame, sugestoesPara, textoDaFaixa, textoDoAnterior, textoDoResultado,
+  rascunhoAlterado, outraDataNoLaudo, rascunhoDaProposta, rascunhoDoExame, rotuloDaColeta, rascunhoVazio, serieTemGrafico, seriesNaOrdem, seloDoExame, sugestoesPara, textoDaFaixa, textoDoAnterior, textoDoResultado,
   textoDosArquivos, tipoDoArquivoEscolhido, tituloDoExame, ultimoComMarcadores, unidadeDaSerie, AVISO_DOS_VALORES, AVISOS_DA_LEITURA_POR_IA, COMO_FUNCIONA_DOS_EXAMES,
   PRIVACIDADE_DO_EXAME, TEXTO_FORA_DA_FAIXA,
 } from './exames';
@@ -140,21 +140,28 @@ describe('formulário do exame', () => {
   });
 });
 
-describe('proposta da leitura por IA', () => {
-  const proposta: LeituraProposta = {
-    dataColeta: '2026-03-10', laboratorio: 'Lab da IA',
-    marcadores: [{ nome: 'Glicose', valor: '92', unidade: 'mg/dL', faixaDoLaudo: '70 a 99', foraDaFaixaNoLaudo: true }],
+describe('coleta lida do laudo', () => {
+  const coleta: ColetaLida = {
+    dataColeta: '2026-03-10', laboratorio: 'Lab do laudo',
+    marcadores: [{ nome: 'Glicose', valor: '92', unidade: 'mg/dL', faixaDoLaudo: '70 a 99', foraDaFaixaNoLaudo: true, conferirNoLaudo: true }],
   };
+  const atual = { data: '01/12/2026', laboratorio: '', linhas: [{ ...linhaVazia(), nome: 'Velha', valor: '1' }, { ...linhaVazia(), nome: 'glicose', valor: '1' }] };
 
-  it('substitui as linhas e preenche só o que a pessoa não digitou', () => {
-    const atual = { data: '01/12/2026', laboratorio: '', linhas: [{ ...linhaVazia(), nome: 'Velha', valor: '1' }] };
-    const r = rascunhoDaProposta(atual, proposta);
-    expect(r.data).toBe('10/03/2026');
-    expect(r.laboratorio).toBe('Lab da IA');
-    expect(r.linhas).toHaveLength(1);
-    expect(r.linhas[0]).toMatchObject({ nome: 'Glicose', valor: '92', foraDaFaixa: true });
-    expect(rascunhoDaProposta({ ...atual, laboratorio: 'Meu lab' }, proposta).laboratorio).toBe('Meu lab');
-    expect(rascunhoDaProposta(atual, { ...proposta, dataColeta: null }).data).toBe('01/12/2026');
+  it('nunca troca a data nem o laboratório digitados e avisa da outra data', () => {
+    const r = rascunhoDaProposta(atual, coleta);
+    expect(r.data).toBe('01/12/2026');
+    expect(r.laboratorio).toBe('Lab do laudo');
+    expect(rascunhoDaProposta({ ...atual, laboratorio: 'Meu lab' }, coleta).laboratorio).toBe('Meu lab');
+    expect(outraDataNoLaudo(atual, coleta)).toBe('10/03/2026');
+    expect(rascunhoDaProposta({ ...atual, data: '' }, coleta).data).toBe('10/03/2026');
+    expect(outraDataNoLaudo({ ...atual, data: '' }, coleta)).toBeNull();
+  });
+
+  it('o lido substitui o mesmo marcador, o resto do digitado continua e o que não está no laudo vem marcado', () => {
+    const r = rascunhoDaProposta(atual, coleta);
+    expect(r.linhas.map((l) => [l.nome, l.valor])).toEqual([['Glicose', '92'], ['Velha', '1']]);
+    expect(r.linhas[0]).toMatchObject({ foraDaFaixa: true, conferirNoLaudo: true });
+    expect(rotuloDaColeta(coleta)).toBe('10/03/2026 · 1 valor');
   });
 });
 

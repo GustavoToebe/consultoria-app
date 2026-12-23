@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, Eye, ListPlus, Undo2 } from 'lucide-react-native';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import { ehRecusaDaLeitura } from '../../../dominio/arquivoNoEditor';
@@ -45,9 +45,8 @@ const semAlca = (no: TextInput | null) => {
 };
 
 /** Passo 1 do "Trazer pronto": o arquivo ou o texto colado. Só mostra e chama de volta; ler é da `FolhaTrazerPronto`. */
-export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudarTexto, rotuloDoTexto, exemplo, erroDoTexto, avisoDaBiblioteca, arquivo, espera, comImagem, preencher, textoTravado, oferta, aoEscolher, aoRemover, aoSoltar }: {
+export function PassoOrigem({ comArquivo, aba, aoMudarAba, texto, aoMudarTexto, rotuloDoTexto, exemplo, erroDoTexto, avisoDaBiblioteca, arquivo, espera, comImagem, comIa, preencher, aoEscolher, aoRemover, aoSoltar }: {
   comArquivo: boolean;
-  semIA: boolean;
   aba: AbaDaOrigem;
   aoMudarAba: (aba: AbaDaOrigem) => void;
   texto: string;
@@ -59,12 +58,10 @@ export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudar
   arquivo: EstadoDoArquivo;
   espera: string | null;
   comImagem: boolean;
+  /** O texto com sobra vai à IA: a aba de texto avisa. */
+  comIa: boolean;
   /** Na janela do PC a entrada ocupa a sobra da altura fixa; no celular a folha rola e ela tem a altura de sempre. */
   preencher: boolean;
-  /** A IA está lendo o texto: mudar agora jogaria fora uma leitura já cobrada. */
-  textoTravado: boolean;
-  /** "Interpretar com o assistente", quando o leitor do app não entendeu o texto. */
-  oferta: ReactNode;
   aoEscolher: () => void;
   aoRemover: () => void;
   aoSoltar: (arquivos: File[]) => void;
@@ -86,16 +83,16 @@ export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudar
           <AreaDeSoltarArquivos aoEscolher={aoEscolher} aoSoltar={aoSoltar} enviando={lendo} ocupado={lendo || espera !== null}
             escolhido={arquivo.estado === 'lendo' || arquivo.estado === 'lido' ? {
               nome: arquivo.nome, tamanho: tamanhoParaTela(arquivo.tamanho), aoRemover,
-              situacao: lendo ? `Lendo o arquivo…${semIA ? '' : ' Pode levar até um minuto e meio.'}` : 'Já foi lido. Confira ou escolha outro.',
+              situacao: lendo ? 'Lendo o arquivo… Pode levar alguns minutos; dá para fechar e voltar.' : 'Já foi lido. Confira ou escolha outro.',
             } : undefined}
             aviso={erro && !foraDoTeste ? <MensagemErro texto={ehRecusaDaLeitura(erro) ? erro.message : textoDoErro(erro)} /> : undefined}
-            espera={espera} bloqueada={foraDoTeste} umSo={`${formatosDoArquivo(comImagem)}${semIA ? ' com texto selecionável' : ''} · até ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB`} />
+            espera={espera} bloqueada={foraDoTeste} umSo={`${formatosDoArquivo(comImagem)} · até ${Math.round(BYTES_POR_ARQUIVO / 1024)} KB`} />
         </View>
       ) : (
         <>
         <View testID="entrada-do-trazer" style={[entrada, estilos.texto]}>
           <Campo ref={semAlca} rotulo={rotuloDoTexto} valor={texto} aoMudar={aoMudarTexto} linhas={4} preencher maxLength={LIMITE_DO_TEXTO_COLADO} erro={erroDoTexto}
-            ajuda="Copie do PDF, Google Docs, Word ou WhatsApp. Um item por linha." autoCapitalize="none" autoCorrect={false} editable={!textoTravado} />
+            ajuda="Copie do PDF, Google Docs, Word ou WhatsApp. Um item por linha." autoCapitalize="none" autoCorrect={false} />
           <Botao rotulo={comExemplo ? 'Esconder exemplo' : 'Ver exemplo'} tipo="fantasma" tamanho="pequeno" Icone={comExemplo ? ChevronUp : ChevronDown}
             style={estilos.verExemplo} aoTocar={() => setComExemplo(!comExemplo)} />
         </View>
@@ -104,14 +101,13 @@ export function PassoOrigem({ comArquivo, semIA, aba, aoMudarAba, texto, aoMudar
             <Texto variante="suave" cor={cores.texto} selectable>{exemplo}</Texto>
           </View>
         ) : null}
-        {oferta}
         </>
       )}
       {avisoDaBiblioteca ? <Alerta tom="atencao" texto={avisoDaBiblioteca} /> : null}
       <View style={estilos.regras}>
         <ListaComIcones itens={COMO_FUNCIONA} compacta />
-        {/* O lugar do aviso existe nas duas abas (só em Arquivo ele aparece): trocar de aba não muda a altura de nada. */}
-        {comArquivo && !semIA ? <View style={estilos.lugarDoAviso}>{noArquivo ? <AvisoDePrivacidade naLista /> : null}</View> : null}
+        {/* O lugar do aviso existe nas duas abas (cada uma com o seu): trocar de aba não muda a altura de nada. */}
+        {comArquivo ? <View style={estilos.lugarDoAviso}>{noArquivo || comIa ? <AvisoDePrivacidade key={aba} naLista doTexto={!noArquivo} /> : null}</View> : null}
       </View>
     </>
   );

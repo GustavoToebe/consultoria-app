@@ -1,6 +1,6 @@
 # Uma leitura só: Trazer pronto, Dicionário e exames com a IA da importação (22/12)
 
-Situação: Planejando (nenhum código; decisões fechadas pelo Gustavo em 22/12, pronto para executar) · Onde: main · Atualizado: 22/12/2026
+Situação: Em execução (L0 a L8 prontos, no merge com `lote5-23-12`; falta ligar a D2 e a revisão independente) · Onde: branch `lote5-23-12` · Atualizado: 23/12/2026
 
 Fonte: leitura do código da `origin/main` em e036f3427 (22/12/2026). Nada foi executado e o valor das variáveis em produção não foi visto. Reconferir se `importacao/assistida/`, `exames/` ou `treinador/importacao/` mudarem.
 Continua `trazer-pronto-22-12.md` (a janela de três passos fica) e `exames-de-sangue-21-12.md` (assume as pendências técnicas de lá). A janela e a tela de conferência são reaproveitadas; o que se refaz é o caminho por trás.
@@ -110,15 +110,15 @@ O app continua lendo na hora, sem internet. Se sobrar linha não reconhecida ou 
 
 **Ondas:** L0 e L1 → L2 → L3 e L6 → L4 e L7 → L5 → L8. L6 não escreve em `ia/`: o que precisar de lá sai pronto do L2. L0 mexe em `dominio/exames.ts` antes do L7.
 
-- [ ] L0 — commit/run: —
-- [ ] L1 — commit/run: —
-- [ ] L2 — commit/run: —
-- [ ] L3 — commit/run: —
-- [ ] L4 — commit/run: —
-- [ ] L5 — commit/run: —
-- [ ] L6 — commit/run: —
-- [ ] L7 — commit/run: —
-- [ ] L8 — commit/run: —
+- [x] L0 — feito na branch `leitura-ia-22-12`, sem commit (23/12)
+- [x] L1 — feito na branch `leitura-ia-22-12`, sem commit (23/12); migration `V227` (número definitivo no lote 5)
+- [x] L2 — feito na branch `leitura-ia-22-12`, sem commit (23/12); migration `V228` (número definitivo no lote 5)
+- [x] L3 — feito na branch `leitura-ia-22-12`, sem commit (23/12)
+- [x] L4 — feito na branch `leitura-ia-22-12`, sem commit (23/12)
+- [x] L5 — feito na branch `leitura-ia-22-12`, sem commit (23/12)
+- [x] L6 — feito na branch `leitura-ia-22-12`, sem commit (23/12); a chave `TREINOS_EXAMES_LEITURA_IA` **continua desligada** (D2 pendente)
+- [x] L7 — feito na branch `leitura-ia-22-12`, sem commit (23/12)
+- [x] L8 — feito na branch `leitura-ia-22-12`, sem commit (23/12); `ler-dieta` e `ler-texto` removidas
 
 ## Aceite
 - Corrigir "Supino máq." no treino colado e, em seguida, importar um PDF com o mesmo termo: a IA já traz o exercício certo, sem perguntar.
@@ -141,5 +141,16 @@ O app continua lendo na hora, sem internet. Se sobrar linha não reconhecida ou 
 ## Fora do escopo
 - Interpretar exame, sugerir conduta ou converter unidade; biblioteca de mobilidade com cadastro próprio; mobilidade na importação de alunos em lote; planilha (XLSX e CSV) no Trazer pronto; revisão jurídica de LGPD (passo 7 do plano de exames).
 
+Verificações locais (23/12, sem commit): API — classes de exames, leitura, importação, migration, arquitetura, web, privacidade, trava dos próprios alunos, recursos fora do teste e limite de tentativas, verdes (796 testes na primeira rodada, com 9 falhas corrigidas e repetidas só nas classes afetadas); app — typecheck, lint (0 erros) e jest dos arquivos relacionados (443 testes); e2e das áreas tocadas na porta 8971 (252 passaram na primeira rodada; as 4 falhas de mobilidade, mock ausente, corrigidas e o spec repetido, 9/9).
+
+Merge com `lote5-23-12` (23/12, sem commit): saiu o segundo caminho do texto colado (`POST /agente/interpretar-texto`); ficaram dele os conjugados, e a leitura única passou a mandar o texto sem CPF, e-mail, telefone e CEP. Corrigido no caminho: a mobilidade lida pela IA se perdia em `comTiposDaMetodologia` (`LeituraUnicaComIaTest`). Verificado: API 796 testes das áreas tocadas (4 pulados), typecheck, lint e jest relacionado (5826), e2e das áreas tocadas 451 na porta 8973.
+
 ## O que ficou para trás
-- Nada ainda.
+- **D2 (ligar a leitura de exames por padrão):** não foi ligada (pedido da execução: nenhuma chave). São duas linhas: o padrão de `TREINOS_EXAMES_LEITURA_IA` no `application.yml` e no `docker-compose.yml`.
+- Revisão independente do L1, L2 e L6; `mvn verify` e e2e inteiros (GitHub); avaliação com a IA real.
+- Limite de exame continua 10 por hora por usuário (o feito antes), não 5 por hora por aluno.
+- A migration `V227` apaga apelidos de tipo fora dos quatro (a contagem em produção não foi vista).
+- Termo de alimento da TACO é ensinado, mas o leitor do app só liga sozinho nome que está na biblioteca da consultoria.
+- Na tela do Dicionário, "Vira" é texto livre (sem escolher da biblioteca); o vínculo só se mantém se o nome não mudar.
+- A conferência do treino não mostra que dois exercícios vieram conjugados; o grupo só aparece no editor.
+- Leitura de exame em "Novo exame" não é retomada depois de fechar a folha (os anexos saem com ela).

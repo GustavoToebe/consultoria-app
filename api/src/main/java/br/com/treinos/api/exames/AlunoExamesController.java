@@ -6,8 +6,8 @@ import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
 import br.com.treinos.api.exames.ExameDtos.ExameResponse;
 import br.com.treinos.api.exames.ExameDtos.ExamesResponse;
-import br.com.treinos.api.exames.ExameDtos.LeituraProposta;
 import br.com.treinos.api.exames.ExameDtos.SerieDoMarcador;
+import br.com.treinos.api.leitura.LeituraDto;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -41,8 +41,11 @@ public class AlunoExamesController {
     private final ExameService exames;
     private final ArquivoDeExameService arquivos;
     private final LimiteTentativas limite;
+    private final LeituraDeExameService leituras;
 
-    public AlunoExamesController(ExameService exames, ArquivoDeExameService arquivos, LimiteTentativas limite) {
+    public AlunoExamesController(ExameService exames, ArquivoDeExameService arquivos, LimiteTentativas limite,
+                                  LeituraDeExameService leituras) {
+        this.leituras = leituras;
         this.exames = exames;
         this.arquivos = arquivos;
         this.limite = limite;
@@ -103,11 +106,36 @@ public class AlunoExamesController {
         return exames.removerArquivo(AlunoAppService.alunoDaSessao(eu), exameId, arquivoId, true);
     }
 
+    /** Lê o laudo antes de o exame existir: os arquivos não são guardados e nada é gravado. */
+    @PreAuthorize("hasRole('ALUNO')")
+    @IndisponivelNoTeste
+    @PostMapping(value = "/leituras", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public LeituraDto lerArquivos(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                  @RequestPart("arquivo") List<MultipartFile> laudo) {
+        limite.leituraDeExame(eu.consultoriaId(), eu.usuarioId());
+        return leituras.dosArquivos(eu, AlunoAppService.alunoDaSessao(eu), laudo.stream().map(ExameHttp::bytes).toList(), true);
+    }
+
     @PreAuthorize("hasRole('ALUNO')")
     @IndisponivelNoTeste
     @PostMapping("/{exameId}/ler")
-    public LeituraProposta ler(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID exameId) {
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public LeituraDto ler(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID exameId) {
         limite.leituraDeExame(eu.consultoriaId(), eu.usuarioId());
-        return arquivos.lerComIa(AlunoAppService.alunoDaSessao(eu), exameId, true);
+        return leituras.doExame(eu, AlunoAppService.alunoDaSessao(eu), exameId, true);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/leituras/{leituraId}")
+    public LeituraDto leitura(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID leituraId) {
+        return leituras.buscar(eu, AlunoAppService.alunoDaSessao(eu), leituraId);
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @DeleteMapping("/leituras/{leituraId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelarLeitura(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID leituraId) {
+        leituras.cancelar(eu, AlunoAppService.alunoDaSessao(eu), leituraId);
     }
 }

@@ -45,7 +45,13 @@ async function abrirPlano(page: Page, largura: number, conteudo: ConteudoMobilid
   await page.setViewportSize({ width: largura, height: 1000 });
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, ...permissoes], migracaoAssistidaHabilitada: true })),
-    'POST /importacoes/assistidas/ler-texto': { corpo: { texto: TEXTO, incompleto: true } },
+    'POST /leituras': (_p, route) => json(route, {
+      id: 'l-mob', alvo: 'MOBILIDADE', estado: 'PRONTA', etapa: null, erro: null, mensagem: null, criadaEm: '2026-12-22T12:00:00Z',
+      resultado: { treino: null, dieta: null, mobilidade: null, texto: TEXTO, lidoComIa: false, aviso: 'ENVIO_DESLIGADO', avisos: ['Parte do arquivo não foi lida (página sem texto ou arquivo longo demais). Confira.'] },
+    }, 202),
+    'DELETE /leituras/{id}': { status: 204 },
+    'GET /receitas': { corpo: [] },
+    'GET /importacoes/assistidas/apelidos': { corpo: [] },
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
@@ -65,6 +71,7 @@ async function abrirModelo(page: Page, largura: number, conteudo: ConteudoMobili
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /pastas-modelos': { corpo: [] },
     'GET /receitas': { corpo: [] },
+    'GET /importacoes/assistidas/apelidos': { corpo: [] },
     [`GET /receitas/${MODELO_ID}`]: (_p, route) => json(route, modelo),
     [`PUT /receitas/${MODELO_ID}`]: (p, route) => { modelo = { ...modelo, ...(p.corpo as Receita), versao: modelo.versao + 1 }; return json(route, modelo); },
   });
@@ -139,15 +146,15 @@ for (const largura of [390, 1280]) {
     expect(api.naoTratadas).toEqual([]);
   });
 
-  test(`plano do aluno com itens: o arquivo entra no fim, sem sessão de leitura, e o Desfazer volta (${largura}px)`, async ({ page }) => {
+  test(`plano do aluno com itens: o arquivo entra no fim, sem sessão de importação, e o Desfazer volta (${largura}px)`, async ({ page }) => {
     const api = await abrirPlano(page, largura, EXISTENTE);
     await secoesNoTitulo(page, 1);
     await expect(botaoDeTrazer(page)).toHaveCount(1);
     await botaoDeTrazer(page).click();
     const folha = janela(page);
     await expect(folha.getByRole('radio', { name: 'Arquivo', exact: true })).toBeChecked();
-    await expect(folha.getByText('PDF ou DOCX com texto selecionável · até 900 KB', { exact: true })).toBeVisible();
-    await expect(folha.getByText(/provedor de IA/)).toHaveCount(0);
+    await expect(folha.getByText('PDF ou DOCX · até 900 KB', { exact: true })).toBeVisible();
+    await expect(folha.getByText(/provedor de IA/)).toHaveCount(1);
     const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher arquivo', exact: true }).click()]);
     await seletor.setFiles({ name: 'mobilidade-ficticia.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
     await expect(folha.getByText(/Parte do arquivo não foi lida/)).toBeVisible();

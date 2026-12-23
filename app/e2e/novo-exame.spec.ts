@@ -100,6 +100,32 @@ const nome = (folha: Locator, n: number) => folha.getByRole('combobox', { name: 
 const valor = (folha: Locator, n: number) => folha.getByRole('textbox', { name: `Valor do marcador ${n}`, exact: true });
 const unidade = (folha: Locator, n: number) => folha.getByRole('textbox', { name: `Unidade do marcador ${n}`, exact: true });
 
+test('"Ler laudo" antes de salvar: a data digitada fica, a do laudo é oferecida e o valor não achado pede conferência', async ({ page }) => {
+  const leitura = {
+    id: 'l-1', alvo: 'EXAME', estado: 'PRONTA', etapa: null, erro: null, mensagem: null, criadaEm: '2026-10-19T12:00:00Z',
+    resultado: {
+      lidoComIa: false, aviso: null,
+      coletas: [{ dataColeta: '2026-09-01', laboratorio: null, marcadores: [{ nome: 'Ferritina', valor: '80', unidade: 'ng/mL', faixaDoLaudo: null, foraDaFaixaNoLaudo: false, conferirNoLaudo: true }] }],
+    },
+  };
+  const { pedidos, criados, errosDaPagina } = await abrir(page, 1280, {
+    extra: { [`POST ${BASE}/leituras`]: (_p, route) => json(route, leitura, 202), [`DELETE ${BASE}/leituras/l-1`]: { status: 204 } },
+  });
+  const folha = await abrirNovo(page);
+  await folha.getByRole('button', { name: 'Hoje na data da coleta' }).click();
+  await anexar(page, folha, [pdf('hemograma.pdf')]);
+  await folha.getByRole('button', { name: 'Ler laudo' }).click();
+  await expect(nome(folha, 1)).toHaveValue('Ferritina');
+  await expect(valor(folha, 1)).toHaveValue('80');
+  await expect(folha.getByText('Confira no laudo')).toBeVisible();
+  await expect(data(folha)).toHaveValue('19/10/2026');
+  await expect(folha.getByText('O laudo traz a data 01/09/2026. A sua continua valendo.')).toBeVisible();
+  await expect.poll(() => pedidos.filter((p) => p.metodo === 'DELETE' && p.caminho === `${BASE}/leituras/l-1`).length).toBe(1);
+  await page.screenshot({ path: test.info().outputPath('ler-laudo.png') });
+  expect(criados).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
 for (const largura of [390, 1280]) {
   test.describe(`largura ${largura}`, () => {
     test('a data nasce vazia, Hoje e Ontem preenchem, a futura é recusada e o Salvar diz o que falta', async ({ page }) => {

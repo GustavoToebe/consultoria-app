@@ -40,18 +40,18 @@ export function useDicionarioDoColar<T extends { id: string; nome: string }>(
   );
   const podeEnsinar = pode('ALUNO_ALTERAR') && lista.dados !== undefined;
 
-  /** Depois de trazer: ensina as correções (só as de itens da biblioteca da consultoria) sem segurar a tela. */
+  /** Depois de trazer: ensina as correções (item com id, ou o nome padrão na mobilidade) sem segurar a tela. */
   const ensinarCorrecoes = useCallback(() => {
     if (!lembrar || !podeEnsinar) return;
     const ensinos = [...corrigidos.values()]
-      .filter((c) => biblioteca.some((b) => b.id === c.item.id))
-      .map((c) => ensinoDe(tipo, c.termo, c.item.nome))
+      .filter((c) => tipo === 'MOBILIDADE' || c.item.id)
+      .map((c) => ensinoDe(tipo, c.termo, c.item.nome, c.item.id || null))
       .filter((e) => e !== null);
     if (!ensinos.length) return;
     void Promise.allSettled(ensinos.map((e) => ensinarApelido(e))).then((r) => {
       if (r.some((x) => x.status === 'rejected')) avisar('Não deu para lembrar a correção para as próximas vezes; o texto foi trazido normalmente.', 'atencao');
     });
-  }, [lembrar, podeEnsinar, corrigidos, biblioteca, tipo, avisar]);
+  }, [lembrar, podeEnsinar, corrigidos, tipo, avisar]);
 
   return { carregando: lista.carregando, dicionario, corrigir, corrigiu: corrigidos.size > 0, podeEnsinar, lembrar, setLembrar, ensinarCorrecoes };
 }

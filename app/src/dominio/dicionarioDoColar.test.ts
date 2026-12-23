@@ -21,10 +21,10 @@ const EXERCICIOS: ExercicioDaBibliotecaParaTexto[] = [
 ];
 
 const APELIDOS = [
-  { tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Frango grelh', valorMapeado: 'Peito de frango grelhado' },
+  { tipo: 'ALIMENTO', termoOriginal: 'Frango grelh', valorMapeado: 'Peito de frango grelhado' },
   { tipo: 'EXERCICIO', termoOriginal: 'Puxada frent', valorMapeado: 'Puxada frontal pronada' },
-  { tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Ovinho', valorMapeado: 'Ovo cozido' },
-  { tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Sumiu', valorMapeado: 'Alimento que já saiu da biblioteca' },
+  { tipo: 'ALIMENTO', termoOriginal: 'Ovinho', valorMapeado: 'Ovo cozido' },
+  { tipo: 'ALIMENTO', termoOriginal: 'Sumiu', valorMapeado: 'Alimento que já saiu da biblioteca' },
 ];
 
 const dicionarioDeAlimentos = (apelidos = APELIDOS) =>
@@ -45,7 +45,7 @@ describe('resolverDicionario', () => {
   });
 
   test('dois itens com o mesmo nome na biblioteca não viram vínculo (nada é adivinhado)', () => {
-    expect(dicionarioDeAlimentos([{ tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Ovo', valorMapeado: 'Ovo cozido' }]).size).toBe(0);
+    expect(dicionarioDeAlimentos([{ tipo: 'ALIMENTO', termoOriginal: 'Ovo', valorMapeado: 'Ovo cozido' }]).size).toBe(0);
   });
 
   test('sem apelidos (ou sem acesso a eles) o dicionário é vazio', () => {
@@ -100,7 +100,7 @@ describe('Colar treino com o dicionário', () => {
 
 describe('ensinoDe', () => {
   test('manda só termo e nome da biblioteca, com o tipo gravado na API', () => {
-    expect(ensinoDe('ALIMENTO', ' Frango grelh ', 'Peito de frango grelhado')).toEqual({ tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Frango grelh', valorMapeado: 'Peito de frango grelhado' });
+    expect(ensinoDe('ALIMENTO', ' Frango grelh ', 'Peito de frango grelhado')).toEqual({ tipo: 'ALIMENTO', termoOriginal: 'Frango grelh', valorMapeado: 'Peito de frango grelhado', referenciaId: null });
     expect(ensinoDe('EXERCICIO', 'Puxada frent', 'Puxada frontal pronada')?.tipo).toBe('EXERCICIO');
   });
 

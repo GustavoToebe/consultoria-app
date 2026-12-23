@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
 public class LimiteDeUploadFilter extends OncePerRequestFilter {
 
     static final long LIMITE_PADRAO_BYTES = 1024L * 1024L;
-    /** {@code POST /alunos/{id}/exames/{exameId}/arquivos} e {@code POST /aluno/exames/{exameId}/arquivos}. */
-    private static final Pattern ORIGINAL_DO_EXAME = Pattern.compile(".*/exames/[^/]+/arquivos");
+    /** O original do exame ({@code .../exames/{exameId}/arquivos}) e a leitura do laudo ainda não salvo ({@code .../exames/leituras}). */
+    private static final Pattern ORIGINAL_DO_EXAME = Pattern.compile(".*/exames/([^/]+/arquivos|leituras)");
 
     private final JsonMapper jsonMapper;
 

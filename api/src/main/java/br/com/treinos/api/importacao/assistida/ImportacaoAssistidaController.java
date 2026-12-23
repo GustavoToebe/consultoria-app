@@ -9,14 +9,12 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.Atualizar
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ConfirmacaoResultado;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ConfirmarSessaoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.CriarApelidoRequisicao;
-import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DietaLidaDoPdf;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.JuntarGruposRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ResponderDuvidaRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.AceitarSugestoesRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RevogarDecisaoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoDetalhe;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoListaItem;
-import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.TextoDoArquivo;
 import br.com.treinos.api.migracao.ExigeMigracaoAssistida;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import org.springframework.http.CacheControl;
@@ -44,9 +42,9 @@ import java.util.UUID;
  * Controller REST para a importação assistida por IA (lote misto PDF, DOCX, planilhas e texto). Atrás da chave da
  * migração assistida ({@link ExigeMigracaoAssistida}); toda rota que grava ou processa passa pelo limite de tentativas
  * (fora da transação, a recusa também conta). As permissões finas (sensível, treino, dieta, pasta, modelo) são do serviço.
- * No teste grátis ({@link IndisponivelNoTeste}) fecham as rotas que criam, enviam, leem (IA ou regras, inclusive o "Trazer dieta
- * de PDF" do editor, {@code /ler-dieta}, e o texto do arquivo da mobilidade, {@code /ler-texto}) e gravam; listar, abrir, baixar
- * o arquivo, cancelar e o dicionário seguem livres.
+ * No teste grátis ({@link IndisponivelNoTeste}) fecham as rotas que criam, enviam, leem (IA ou regras) e gravam; listar,
+ * abrir, baixar o arquivo, cancelar e o dicionário seguem livres. O "Trazer pronto" dos editores é a leitura única
+ * ({@code /leituras}).
  */
 @ExigeMigracaoAssistida
 @RestController
@@ -90,26 +88,6 @@ public class ImportacaoAssistidaController {
                                           @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
         limites.importacaoAssistida(eu.usuarioId());
         return service.adicionarArquivo(id, arquivo);
-    }
-
-    /** Dieta de um PDF de formato conhecido direto para o editor do aluno: sem sessão, sem guardar o arquivo, sem IA. */
-    @IndisponivelNoTeste
-    @PostMapping(value = "/ler-dieta", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAuthority('PERM_DIETA_ALTERAR')")
-    public ResponseEntity<DietaLidaDoPdf> lerDieta(@AuthenticationPrincipal UsuarioAutenticado eu,
-                                                   @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
-        limites.importacaoAssistida(eu.usuarioId());
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.lerDietaDePdf(arquivo));
-    }
-
-    /** Texto selecionável de um PDF ou DOCX (mobilidade): sem sessão, sem guardar o arquivo, sem IA. */
-    @IndisponivelNoTeste
-    @PostMapping(value = "/ler-texto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAuthority('PERM_TREINO_ALTERAR') or hasAuthority('PERM_MODELO_ALTERAR')")
-    public ResponseEntity<TextoDoArquivo> lerTexto(@AuthenticationPrincipal UsuarioAutenticado eu,
-                                                   @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
-        limites.importacaoAssistida(eu.usuarioId());
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.lerTextoDoArquivo(arquivo));
     }
 
     @IndisponivelNoTeste
@@ -235,6 +213,14 @@ public class ImportacaoAssistidaController {
     public void criarApelido(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody CriarApelidoRequisicao req) {
         limites.importacaoAssistida(eu.usuarioId());
         service.ensinarApelido(req);
+    }
+
+    @PutMapping("/apelidos/{id}")
+    @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
+    public void editarApelido(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
+                              @RequestBody CriarApelidoRequisicao req) {
+        limites.importacaoAssistida(eu.usuarioId());
+        service.editarApelido(id, req);
     }
 
     @DeleteMapping("/apelidos/{id}")

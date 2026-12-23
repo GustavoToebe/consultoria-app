@@ -535,7 +535,7 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
         // Mesmo termo (sem diferença de caixa) é uma linha só, com o valor mais novo.
         assertThat(doTermo).hasSize(1);
         assertThat(doTermo.get(0).path("valorMapeado").asString()).isEqualTo("Frango, filé, grelhado");
-        assertThat(doTermo.get(0).path("tipo").asString()).isEqualTo("ALIMENTO_NAO_RECONHECIDO");
+        assertThat(doTermo.get(0).path("tipo").asString()).isEqualTo("ALIMENTO");
 
         // Outra consultoria não vê o dicionário desta.
         JsonNode outra = api.novoTreinador();
@@ -560,23 +560,17 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> apelido = Map.of("tipo", "EXERCICIO", "termoOriginal", "Sup reto " + UUID.randomUUID(),
                 "valorMapeado", "Supino reto");
 
-        // Sem sessão (sem token): 401 em todas, inclusive a leitura de dieta de PDF e o dicionário.
+        // Sem sessão (sem token): 401 em todas, inclusive o dicionário.
         api.post(BASE, null, null, 401);
         api.post(apelidos, null, apelido, 401);
         api.get(apelidos, null, 401);
         api.delete(apelidos + "/" + UUID.randomUUID(), null, 401);
-        lerDieta(null, 401);
-        lerTexto(null, 401);
 
-        // Só ler aluno: 403 ao ensinar, remover, criar sessão de leitura e ler dieta; ALUNO_ALTERAR ensina.
+        // Só ler aluno: 403 ao ensinar, remover e criar sessão de leitura; ALUNO_ALTERAR ensina.
         var leitor = new LimiteDoTreinadorDeTeste(api, admin, banco).membro(java.util.Set.of("ALUNO_LER"));
         api.post(apelidos, leitor.login(), apelido, 403);
         api.delete(apelidos + "/" + UUID.randomUUID(), leitor.login(), 403);
         api.post(BASE, leitor.login(), null, 403);
-        lerDieta(leitor.login(), 403);
-        lerTexto(leitor.login(), 403);
-        // Quem altera treino (e não aluno nem dieta) passa da permissão: o PDF vazio dá 400.
-        lerTexto(new LimiteDoTreinadorDeTeste(api, admin, banco).membro(java.util.Set.of("TREINO_LER", "TREINO_ALTERAR")).login(), 400);
         api.get(apelidos, leitor.login(), 200);
         api.post(apelidos, new LimiteDoTreinadorDeTeste(api, admin, banco).membro().login(), apelido, 200);
 
@@ -588,26 +582,6 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
     private long comNomeOuHash(String sessao) {
         return banco.queryForObject("select count(*) from importacao_arquivo where sessao_id = ?::uuid "
                 + "and (nome_original <> 'arquivo' or hash_sha256 <> '')", Long.class, sessao);
-    }
-
-    private void lerDieta(JsonNode login, int esperado) throws Exception {
-        enviarPdfQuebrado("ler-dieta", login, esperado);
-    }
-
-    private void lerTexto(JsonNode login, int esperado) throws Exception {
-        enviarPdfQuebrado("ler-texto", login, esperado);
-    }
-
-    private void enviarPdfQuebrado(String rota, JsonNode login, int esperado) throws Exception {
-        var req = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .multipart("/importacoes/assistidas/" + rota)
-                .file(new org.springframework.mock.web.MockMultipartFile("arquivo", "dieta.pdf", "application/pdf",
-                        "%PDF-1.4\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII)))
-                .header("X-Treinos-Cliente", "nativo");
-        if (login != null) {
-            req.header(org.springframework.http.HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login));
-        }
-        mvc.perform(req).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(esperado));
     }
 
     @Test
