@@ -346,6 +346,8 @@ test('lançamento de saída: o app envia centavos e o resultado do mês acompanh
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=lancamentos');
 
+  // O "Resultado do mês" chega depois e entra acima do botão: um toque dado antes se perde.
+  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
   await expect(page.getByText('Nenhum lançamento')).toBeVisible();
   await page.getByRole('button', { name: 'Novo lançamento' }).click();
   const folha = page.getByRole('dialog');
@@ -370,6 +372,7 @@ test('lançamento: "Registrar e continuar incluindo" mantém a Folha aberta com 
   const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=lancamentos');
 
+  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
   await page.getByRole('button', { name: 'Novo lançamento' }).click();
   const folha = page.getByRole('dialog');
   // Fora do padrão (Saída, hoje): o que ficar para o segundo lançamento tem de ser o que a pessoa escolheu.

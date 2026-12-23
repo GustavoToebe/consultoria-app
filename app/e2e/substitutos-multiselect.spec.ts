@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe, SubstitutoDieta } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 import { arranjoDosSubstitutos, VAO_DA_GRADE } from '../src/dominio/gradeDosSubstitutos';
+import { esperarAssentar } from './layoutEstavel';
 import { RESOLUCOES } from './sem-faixa-vazia/base';
 
 /**
@@ -385,6 +386,9 @@ for (const { largura, altura } of LARGURAS) {
       if (quantos === 6) await expect(aberto.getByTestId('limite-de-substitutos')).toHaveText('Limite de 6 substitutos');
       let arranjo = 'umaLinha';
       if (quantos > 0) {
+        // A grade nasce em 1 coluna (mais alta) e o cartão só escolhe o arranjo depois de medir: lista, cartões e barra são lidos da tela pronta.
+        await expect.poll(async () => new Set(await cartoes.evaluateAll((ls) => ls.map((l) => Math.round(l.getBoundingClientRect().x)))).size).toBe(largura >= 1280 ? 2 : 1);
+        await esperarAssentar(page, 'css:[data-testid="linha-do-substituto"]', quantos);
         const lista = await caixa(aberto.getByTestId('linhas-dos-substitutos'));
         expect(bloco.x + bloco.width - (lista.x + lista.width), 'a grade vai até a borda direita do bloco').toBeLessThan(2);
         const medida = arranjoDosSubstitutos(lista.width);
