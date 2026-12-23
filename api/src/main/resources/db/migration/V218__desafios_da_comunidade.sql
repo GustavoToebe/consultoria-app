@@ -6,7 +6,7 @@
 --
 -- Para desfazer (antes de o app consumir as rotas):
 --   DROP TABLE comunidade_desafio_participante; DROP TABLE comunidade_desafio;
---   DELETE FROM flyway_schema_history WHERE version IN ('220', '221');
+--   DELETE FROM flyway_schema_history WHERE version IN ('218', '219');
 CREATE TABLE comunidade_desafio (
     id                 uuid          PRIMARY KEY,
     consultoria_id     uuid          NOT NULL,
