@@ -49,6 +49,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Feito no código (21/12), CI e commit pendentes. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
 - [Notas para ver (painel do treinador)](notas-para-ver-21-12.md) · Em execução (Bloco 14). Ordem real pela data da nota, trecho no modal e nota inteira buscada ao pedir, cartões em colunas independentes, selo "Dor" no topo (lido na nota inteira, no servidor), agrupar por aluno, "marcar como vista" para a equipe toda e o modal "Ver todas" com topo fixo, filtro, busca e já vistas.
 - [Metodologia da consultoria: leitura e editor](metodologia-leitura-21-12.md) · Feito, aguardando a CI (branch `metodologia-21-12`). Itens na largura toda, chips da prescrição, nome sem repetir na explicação, listas em colunas pelo conteúdo e "Geral" em grade.
+- [Natal, Ano Novo e modo claro](carregamento-natal-ano-novo-23-12.md) · Em andamento. Abertura, carregamento, telas de entrada e ícone da aba com o tema da festa (Natal até 27/12, Ano Novo de 28/12 a 04/01) e no claro ou escuro da pessoa; falta a OTA do Android.
 - [Carregamento e abertura](carregamento-e-abertura-21-12.md) · Em andamento. Abertura de ~1 s (5 variações) e tela de carregamento (5 variações) na web (HTML do `index.html`) e no celular (porte RN); splash nativa do Android fica com o Gustavo.
 
 ## Noite de 16/11

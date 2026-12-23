@@ -333,9 +333,9 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo,
           carregando={enviando || (!conta && verificacao.esperandoToken)} desabilitado={!conta && verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU} />
       </Cartao>
       <View style={estilos.links}>
-        {criarSenha || conta ? <Botao tipo="fantasma" rotulo="Voltar" aoTocar={voltar} /> : (
+        {criarSenha || conta ? <Botao tipo="fantasma" cheio rotulo="Voltar" aoTocar={voltar} /> : (
           <>
-            {aoUsarCodigo ? <Botao tipo="fantasma" rotulo={ROTULO_ENTRAR_COM_CODIGO} aoTocar={aoUsarCodigo} /> : null}
+            {aoUsarCodigo ? <Botao tipo="fantasma" cheio rotulo={ROTULO_ENTRAR_COM_CODIGO} aoTocar={aoUsarCodigo} /> : null}
             {/* Com o código ligado, o "Primeiro acesso" é a entrada por código: o convite fica para quem recebeu um. */}
             <LinkTexto href={textos.convite.href} texto={aoUsarCodigo ? TEXTO_ATIVAR_CONVITE_COM_CODIGO : textos.convite.texto} />
             {verificacao.cadastroAberto && publico === 'TREINADOR' ? <LinkTexto href="/cadastro" texto="Criar conta de treinador" /> : null}
