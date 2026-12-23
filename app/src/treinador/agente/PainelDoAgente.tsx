@@ -19,6 +19,7 @@ import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Alerta } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { useFestaAgora } from '../../ui/EnfeitesDaFesta';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { ListaComIcones } from '../../ui/ListaComIcones';
@@ -288,8 +289,9 @@ function Comeco() {
   const { contexto, escrever } = useAgente()!;
   const { pode } = useSessao();
   const rota = contextoDaRota(usePathname());
+  const festa = useFestaAgora();
   return (
-    <View style={estilos.comeco}>
+    <View style={[estilos.comeco, festa && estilos.lugarDoChapeu]}>
       <SimboloDoOver tamanho={56} />
       <Texto variante="bloco" nivel={3}>{contexto ? `O que fazer com ${contexto.nome}?` : 'Oi! O que você precisa?'}</Texto>
       <View style={estilos.sugestoes}>
@@ -431,6 +433,8 @@ const estilos = StyleSheet.create({
   passos: { gap: espaco(0.5) },
   preferencia: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), borderWidth: 1, borderRadius: RAIO, paddingVertical: espaco(1), paddingHorizontal: espaco(2) },
   comeco: { gap: espaco(2), alignItems: 'flex-start' },
+  // O gorro e o chapéu do símbolo sobem além dele: sem encostar na linha do topo.
+  lugarDoChapeu: { paddingTop: espaco(1) },
   sugestoes: { gap: espaco(1), alignItems: 'flex-start' },
   envio: { gap: espaco(1) },
   // Embaixo quando o campo cresce, junto da última linha.
