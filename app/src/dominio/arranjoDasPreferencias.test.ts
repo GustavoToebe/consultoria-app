@@ -29,8 +29,8 @@ describe('colunasDasSecoes (Aparência e preferências)', () => {
 describe('pecasPorColuna (ordem fixa por faixa, 15/12)', () => {
   const TODAS = ['tema', 'leitura', 'navegador', 'layout', 'treino', 'avisos'];
   it('três, duas e uma coluna na ordem fixa', () => {
-    expect(pecasPorColuna(TODAS, 3)).toEqual([['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'avisos']]);
-    expect(pecasPorColuna(TODAS, 3, true)).toEqual([['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'avisos']]);
+    expect(pecasPorColuna([...TODAS, 'cor'], 3)).toEqual([['tema', 'cor'], ['leitura', 'layout'], ['navegador', 'treino', 'avisos']]);
+    expect(pecasPorColuna([...TODAS, 'cor'], 3, true)).toEqual([['tema', 'cor'], ['leitura', 'layout'], ['navegador', 'treino', 'avisos']]);
     expect(pecasPorColuna(TODAS, 2)).toEqual([['tema', 'navegador', 'layout'], ['leitura', 'treino', 'avisos']]);
     expect(pecasPorColuna(TODAS, 1)).toEqual([TODAS]);
   });

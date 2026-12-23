@@ -125,13 +125,15 @@ const recuoDireito = (controle: Locator) => controle.evaluate((el) => {
 });
 
 for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['ESCURO', 'CLARO', 'AREIA'] as const) {
-  test(`treinador ${largura} px ${tema.toLowerCase()}: cinco seções, cada nome uma vez, ${COLUNAS[largura]} coluna(s), prévia inerte`, async ({ page }) => {
+  test(`treinador ${largura} px ${tema.toLowerCase()}: seções, cada nome uma vez, ${COLUNAS[largura]} coluna(s), prévia inerte`, async ({ page }) => {
     const errosDaPagina = await abrirAjustes(page, largura, { tema });
 
-    // As cinco seções e as colunas pela posição dos títulos, depois de a alvenaria medir e assentar as peças.
+    // Em 3 colunas a cor de ação tem um cartão próprio (22/12).
+    const titulos = COLUNAS[largura] === 3 ? [...SECOES, 'Botões e destaques'] : SECOES;
+    // As seções e as colunas pela posição dos títulos, depois de a alvenaria medir e assentar as peças.
     await expect(async () => {
       const xs: number[] = [];
-      for (const titulo of SECOES) xs.push(Math.round((await caixa(secao(page, titulo))).x));
+      for (const titulo of titulos) xs.push(Math.round((await caixa(secao(page, titulo))).x));
       expect(new Set(xs).size).toBe(COLUNAS[largura]);
       // Sem metade da tela vazia: a última coluna começa longe da primeira.
       if (COLUNAS[largura] > 1) expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(300);
@@ -260,7 +262,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     // Cada opção tem o nome escrito uma vez só (o "Variações de tom" também), e nenhum título repete o da seção.
     // "Cor de ação" também é opção da linha "Cor das séries" (a outra é "Cor do tipo"): 2 textos.
     for (const nome of [...NOMES, 'Variações de tom']) await expect(page.getByText(nome, { exact: true })).toHaveCount(nome === 'Cor de ação' ? 2 : 1);
-    for (const titulo of SECOES) await expect(page.getByText(titulo, { exact: true })).toHaveCount(1);
+    for (const titulo of titulos) await expect(page.getByText(titulo, { exact: true })).toHaveCount(1);
     // A janela dos aniversários saiu daqui (25/11): é a opção do bloco, no ⋯ da edição do Início.
     await expect(page.getByText('Aniversários', { exact: true })).toHaveCount(0);
 

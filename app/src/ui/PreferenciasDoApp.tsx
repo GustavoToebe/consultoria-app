@@ -115,6 +115,25 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
   const variacoesEmColuna = VARIACOES_DE_TOM.every(({ codigos }) => colunasSemBuraco(codigos.length, larguraDasVariacoes, celulaDaVariacao, espaco(1)) > 1);
   const temInstalar = useTemSecaoInstalarApp();
 
+  // Em 3 colunas a cor de ação ganha um cartão próprio (22/12): junto do tema, o cartão empurrava o fim das colunas.
+  const tresColunas = duasColunas && largura > 0 && colunasDasSecoes(largura, VAO, TETO_DE_COLUNAS[faixa], 3) === 3;
+  const linhaDaCor = (
+    <LinhaDeConfiguracao key="corDeAcao" nome="Cor de ação" forma="grade"
+      descricao={previaDaAcao ? previaDaAcao.descricao : 'Botões de adicionar e trocar, a aba ativa e o item em edição.'}>
+      {/* A prévia em cima (22/12): ela e as cores cabem juntas na tela do celular. */}
+      <PreviaDaAcao cor={acaoEmPrevia}>{previaDaAcao?.pecas}</PreviaDaAcao>
+      <SeletorDeCor rotulo="Cor de ação" prontas={CORES_DE_ACAO} valor={acaoEscolhida} hex={personalizada ?? cores.acao} alvo={ALVO_TOQUE}
+        nomeDaEscolhida={CORES_DE_ACAO.find((c) => c.valor === acaoEscolhida)?.rotulo ?? `Personalizada ${acaoEscolhida}`}
+        // Como a cor aparece neste tema, já com o ajuste de contraste de todas as cores de ação.
+        pintar={(c) => {
+          const { acao, sobreAcao } = ehHex(c) ? coresDaAcao('INDIGO', cores, variante, marca, c) : coresDaAcao(c, cores, variante, marca);
+          return { fundo: acao, texto: sobreAcao, borda: null };
+        }}
+        aoPrever={setAcaoEmPrevia} previa={(hex) => <PreviaDaPersonalizada hex={hex}>{previaDaAcao?.botao}</PreviaDaPersonalizada>}
+        aoEscolher={(c) => mudar(ehHex(c) ? { corDeAcaoPersonalizada: c } : { corDeAcao: c, corDeAcaoPersonalizada: null })} />
+    </LinhaDeConfiguracao>
+  );
+
   const secoes: Secao[] = [
     {
       chave: 'tema', titulo: 'Tema e cores', linhas: [
@@ -162,23 +181,10 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
             </View>
           </View>
         </LinhaDeConfiguracao>,
-        <LinhaDeConfiguracao key="corDeAcao" nome="Cor de ação" forma="grade"
-          descricao={previaDaAcao ? previaDaAcao.descricao : 'Botões de adicionar e trocar, a aba ativa e o item em edição.'}>
-          {/* A prévia em cima (22/12): ela e as cores cabem juntas na tela do celular. */}
-          <PreviaDaAcao cor={acaoEmPrevia}>{previaDaAcao?.pecas}</PreviaDaAcao>
-          <SeletorDeCor rotulo="Cor de ação" prontas={CORES_DE_ACAO} valor={acaoEscolhida} hex={personalizada ?? cores.acao} alvo={ALVO_TOQUE}
-            nomeDaEscolhida={CORES_DE_ACAO.find((c) => c.valor === acaoEscolhida)?.rotulo ?? `Personalizada ${acaoEscolhida}`}
-            // Como a cor aparece neste tema, já com o ajuste de contraste de todas as cores de ação.
-            pintar={(c) => {
-              const { acao, sobreAcao } = ehHex(c) ? coresDaAcao('INDIGO', cores, variante, marca, c) : coresDaAcao(c, cores, variante, marca);
-              return { fundo: acao, texto: sobreAcao, borda: null };
-            }}
-            aoPrever={setAcaoEmPrevia} previa={(hex) => <PreviaDaPersonalizada hex={hex}>{previaDaAcao?.botao}</PreviaDaPersonalizada>}
-            aoEscolher={(c) => mudar(ehHex(c) ? { corDeAcaoPersonalizada: c } : { corDeAcao: c, corDeAcaoPersonalizada: null })} />
-        </LinhaDeConfiguracao>,
-        // A "Cor das séries" entra aqui, numa linha.
+        tresColunas ? null : linhaDaCor,
       ],
     },
+    { chave: 'cor', titulo: 'Botões e destaques', linhas: [tresColunas ? linhaDaCor : null] },
     {
       chave: 'leitura', titulo: 'Leitura', linhas: [
         <LinhaDeConfiguracao key="tamanho" nome="Tamanho do texto" descricao="Vale para todos os textos do app." forma="grade">

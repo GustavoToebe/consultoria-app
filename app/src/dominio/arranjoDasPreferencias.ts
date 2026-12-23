@@ -40,9 +40,9 @@ export const ORDEM_POR_COLUNAS: Record<'2' | '3' | '3-ultralarga', readonly (rea
   '2': [['tema', 'navegador', 'layout'], ['leitura', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
   // 2560 (~740, faixa larga): desde o "Modo daltônico" (21/12, +88 na Leitura) a mesma ordem da ultralarga: Tema 860 | Leitura
   // 721 + Layout 222 | Navegador 310 + Treino 513 + Avisos 133 (diferença ~128; é a menor com estes cartões).
-  '3': [['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
+  '3': [['tema', 'cor'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
   // 3440 (~1020, ultralarga): Tema 860 | Leitura 710 + Layout 222 | Navegador 310 + Treino 459 + Avisos 133 (diferença ~88; idem).
-  '3-ultralarga': [['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
+  '3-ultralarga': [['tema', 'cor'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
 };
 
 /** As chaves de cada coluna (só as presentes, na ordem fixa); com 1 coluna, a ordem dada. `ultralarga`: a faixa da `Tela`. */
