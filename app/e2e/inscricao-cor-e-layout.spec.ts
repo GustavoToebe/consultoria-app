@@ -121,15 +121,18 @@ for (const largura of [360, 390, 430, 1280, 1440]) {
     const grupo = page.getByRole('radiogroup', { name: 'Em que tipo de academia' });
     const quadros = grupo.getByRole('radio');
     const larguraDoGrupo = (await caixa(grupo)).width;
-    let anterior: Awaited<ReturnType<typeof caixa>> | null = null;
-    for (const quadro of await quadros.all()) {
-      const c = await caixa(quadro);
+    // Todas na mesma leitura: a página ainda pode estar rolando para o topo da etapa, e medir uma a uma mistura as posições.
+    const lidos = await quadros.evaluateAll((es) => es.map((e) => {
+      const { y, width, height } = e.getBoundingClientRect();
+      return { y, width, height, borda: getComputedStyle(e).borderTopWidth };
+    }));
+    expect(lidos.length).toBeGreaterThan(1);
+    lidos.forEach((c, i) => {
       expect(Math.abs(c.width - larguraDoGrupo)).toBeLessThanOrEqual(1);
       expect(c.height).toBeGreaterThanOrEqual(48);
-      if (anterior) expect(Math.abs(c.y - anterior.y - anterior.height - 8)).toBeLessThanOrEqual(0.5);
-      expect(await quadro.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe('1px');
-      anterior = c;
-    }
+      if (i > 0) expect(Math.abs(c.y - lidos[i - 1].y - lidos[i - 1].height - 8)).toBeLessThanOrEqual(0.5);
+      expect(c.borda).toBe('1px');
+    });
     // Grade: 2 colunas no celular, 3 na tela larga, todas com a mesma altura; a que não cabe ocupa a linha toda.
     const origem = page.getByRole('radiogroup', { name: 'Como conheceu a consultoria?' });
     await expect(async () => {
@@ -146,9 +149,11 @@ for (const largura of [360, 390, 430, 1280, 1440]) {
       expect(Math.abs(influenciador.width - (await caixa(origem)).width)).toBeLessThanOrEqual(1);
     }
     // "Voltar" no rodapé, na mesma linha de "Enviar inscrição".
-    const [voltar, enviar] = [await caixa(page.getByRole('button', { name: 'Voltar ao contato' })), await caixa(page.getByRole('button', { name: 'Enviar inscrição' }))];
-    expect(voltar.x + voltar.width).toBeLessThan(enviar.x);
-    expect(Math.abs(voltar.y + voltar.height / 2 - enviar.y - enviar.height / 2)).toBeLessThanOrEqual(4);
+    await expect(async () => {
+      const [voltar, enviar] = [await caixa(page.getByRole('button', { name: 'Voltar ao contato' })), await caixa(page.getByRole('button', { name: 'Enviar inscrição' }))];
+      expect(voltar.x + voltar.width).toBeLessThan(enviar.x);
+      expect(Math.abs(voltar.y + voltar.height / 2 - enviar.y - enviar.height / 2)).toBeLessThanOrEqual(4);
+    }).toPass();
     await semRolagemHorizontal(page);
     // O "↑" (que surge ao rolar para cima) nunca fica por cima do formulário: some onde não há margem ao lado dele.
     await page.mouse.move(largura / 2, 400);
