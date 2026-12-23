@@ -10,6 +10,8 @@ import { dataDaTelaNaFaixa } from '../dominio/datasValidas';
 import { dataParaTela, hojeIso } from '../dominio/formatos';
 import { periodoDesdeOPrimeiro } from '../dominio/historicoDoAluno';
 import { linhaDaMeta } from '../dominio/metaDoPesoNaFicha';
+import { noPeriodo, type Periodo } from '../dominio/periodoDaEvolucao';
+import { escalar } from '../dominio/preferencias';
 import { avisoDoGrafico } from '../dominio/progresso';
 import { corDoTom } from '../dominio/corDaVariacaoDoPeso';
 import {
@@ -23,6 +25,7 @@ import { ResumoDoPeso } from './peso/ResumoDoPeso';
 import { SETA_DO_PESO, VariacaoDoPeso } from './VariacaoDoPeso';
 import { Abas } from '../ui/Abas';
 import { Botao } from '../ui/Botao';
+import { DicaDeTexto } from '../ui/DicaDeTexto';
 import { Campo } from '../ui/Campo';
 import { CampoData, CampoNumerico, Interruptor } from '../ui/Campos';
 import { Cartao } from '../ui/Cartao';
@@ -38,6 +41,7 @@ import { Tabela, type ColunaDaTabela } from '../ui/Tabela';
 import { Texto } from '../ui/Texto';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { useCarregarDaFicha } from './cacheDaFicha';
+import { VazioNoPeriodo } from './evolucao/VazioNoPeriodo';
 
 const LINHAS_INICIAIS = 12;
 /** Data | Peso | vs. anterior cabem a partir daqui (celular de 360 px com texto ampliado); abaixo, cartões. */
@@ -54,10 +58,11 @@ const LARGURA_TABELA_DO_ALUNO = 280;
  * acompanha a mesma cor. Ordem (peso-visual D3 a D6): resumo (último registro e desde o anterior, com a meta escrita),
  * Lista ou Gráfico (linha reta, sem área, escala com as pontas escritas) e, na Lista, o histórico com a observação da
  * equipe como detalhe do registro. Textos e contas vêm de `dominio/resumoDoPeso`. `style` vai ao `Cartao` (o Corpo do
- * Histórico estica o cartão até a altura das Fotos, ao lado).
+ * Histórico estica o cartão até a altura das Fotos, ao lado). Com `periodo` (a aba Evolução da ficha, 22/12) só aparecem os
+ * registros dele; a diferença de cada um continua contra o registro anterior de verdade, mesmo o de antes do período.
  */
-export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: StyleProp<ViewStyle> }) {
-  const { cores, preferencias, escolherPreferencia } = useTema();
+export function CartaoPeso({ alunoId, style, periodo, aoVerTudo }: { alunoId?: string; style?: StyleProp<ViewStyle>; periodo?: Periodo; aoVerTudo?: () => void }) {
+  const { cores, fatorTexto, preferencias, escolherPreferencia } = useTema();
   const azul = useDestaques().azul.cor;
   const daEquipe = alunoId !== undefined;
   const ciclo = useCicloNoPeso(alunoId);
@@ -125,9 +130,12 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
   // Não depende da ordem da API (hoje, do mais novo para o mais antigo): `cronologico` é do mais antigo ao mais novo
   // (eixo do gráfico, pela data); a tabela mostra o mais recente primeiro. Sem numeração: "Atual. N" parecia o número
   // da atualização e não é.
-  const registros = dados ?? [];
+  const todosOsRegistros = dados ?? [];
+  const registros = periodo ? todosOsRegistros.filter((p) => noPeriodo(p.data, periodo)) : todosOsRegistros;
   const cronologico = [...registros].sort((a, b) => a.data.localeCompare(b.data));
   const lista = [...cronologico].reverse();
+  // O resumo é o último do período contra o anterior a ele, que pode ser de antes do período.
+  const ateOFim = periodo ? todosOsRegistros.filter((p) => p.data <= periodo.ate) : todosOsRegistros;
   const [todos, setTodos] = useState(false);
   // Um registro já tem gráfico: só o ponto, sem linha nem variação inventada (D5, como a Evolução por medida).
   const comAbas = preferencias.graficos && registros.length > 0;
@@ -135,7 +143,7 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
   const comTabela = !comGrafico;
   const visiveis = todos ? lista : lista.slice(0, LINHAS_INICIAIS);
   // A11: a variação diz contra quando ("desde 12/10"), a partir da lista inteira recebida, não só das linhas visíveis.
-  const historico = (p: RegistroPeso) => linhaDoHistorico(p, registros);
+  const historico = (p: RegistroPeso) => linhaDoHistorico(p, todosOsRegistros);
   // A meta efetiva é a mesma em todos os itens; serve só para a frase que explica as cores, com 2 registros ou mais
   // (quando há alguma variação para pintar).
   const meta = registros.find((p) => p.metaDoPeso)?.metaDoPeso;
@@ -192,6 +200,8 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
   // A observação é só da equipe (a rota do aluno a devolve nula) e vira detalhe do registro que a tem, sem coluna de "—".
   const comObservacao = daEquipe && visiveis.some((p) => p.observacao);
   const escala = escalaDoPeso(registros);
+  // Sem a coluna Ações, mais estreita. No celular (menos que ela com folga) segue em cartões.
+  const larguraNaFicha = escalar(podeGravar ? 500 : 428, fatorTexto);
   // Balão: a mesma linha da coluna Variação (seta e número na cor da meta, "desde dd/mm" neutro) e o ponto em foco na
   // mesma cor; o primeiro registro e o 0,0 ficam neutros. A linha do gráfico continua no azul do peso.
   const registroDoPonto = (ponto: { data?: string; valor: number }) => cronologico.find((p) => p.data === ponto.data && p.pesoKg === ponto.valor);
@@ -221,14 +231,16 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
       : 'Gráfico de peso';
 
   return (
-    <Cartao style={style} titulo="Peso" periodo={dados ? periodoDesdeOPrimeiro(dados.map((p) => p.data)) : undefined} descricao={daEquipe ? 'Evolução do peso ao longo do tempo.' : undefined}
+    <Cartao style={style} titulo="Peso" periodo={dados && !periodo ? periodoDesdeOPrimeiro(dados.map((p) => p.data)) : undefined} descricao={daEquipe && !periodo ? 'Evolução do peso ao longo do tempo.' : undefined}
+      aoLadoDoTitulo={periodo ? <DicaDeTexto rotulo="Sobre o peso" texto="Os registros de peso do período. A diferença é sempre contra o registro anterior." /> : undefined}
       acoes={podeGravar ? <Botao ref={botaoRegistrar} rotulo="Registrar peso" tipo="acao" Icone={Plus} aoTocar={abrirRegistro} /> : null}>
       {erro && !semConexao ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {semConexao ? <Texto variante="suave">Sem conexão.</Texto> : null}
       {!dados && carregando ? <Esqueleto texto="Carregando pesos" cartoes={1} /> : null}
       {dados && dados.length === 0 ? <Texto variante="suave">Nenhum registro de peso.</Texto> : null}
+      {todosOsRegistros.length > 0 && registros.length === 0 ? <VazioNoPeriodo texto="Nenhum registro de peso neste período." aoVerTudo={aoVerTudo} /> : null}
       {registros.length > 0 ? (daEquipe
-        ? <ResumoDoPeso registros={registros} meta={meta} linhaDaMeta={fraseDaMeta} />
+        ? <ResumoDoPeso registros={ateOFim} meta={meta} linhaDaMeta={fraseDaMeta} />
         : <ResumoCurto registros={registros} meta={meta} legenda={fraseDaMeta} />) : null}
       {aviso ? <Texto variante="suave">{aviso}</Texto> : null}
       {comAbas ? (
@@ -262,7 +274,9 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
         <Tabela
           rotulo="Registros de peso"
           // Três colunas curtas cabem no celular: o aluno vê tabela, não cartões com "rótulo: valor" repetido.
-          larguraMinima={daEquipe ? undefined : LARGURA_TABELA_DO_ALUNO}
+          larguraMinima={daEquipe ? larguraNaFicha - 60 : LARGURA_TABELA_DO_ALUNO}
+          // Colunas próximas na ficha larga (22/12): a tabela não estica com o cartão.
+          larguraMaxima={daEquipe ? larguraNaFicha : undefined}
           linhas={visiveis}
           chave={(p) => p.id}
           colunas={colunas}

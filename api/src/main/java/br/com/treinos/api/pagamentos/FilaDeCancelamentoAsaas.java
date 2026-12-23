@@ -34,6 +34,12 @@ class FilaDeCancelamentoAsaas {
                 UUID.randomUUID(), consultoriaId, cobrancaId, asaasCobrancaId);
     }
 
+    /** Ainda há cobrança desta consultoria por apagar no Asaas (sem a conta, a chave que apaga não existe mais). */
+    boolean temPendente(UUID consultoriaId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from cancelamento_asaas_pendente "
+                + "where consultoria_id = ? and situacao = 'PENDENTE')", Boolean.class, consultoriaId));
+    }
+
     /** Arrenda até {@code limite} pedidos vencidos (a próxima tentativa vai {@code reservaEmSegundos} para frente). */
     List<Pendente> reservar(int limite, int reservaEmSegundos) {
         return jdbc.query("update cancelamento_asaas_pendente set proxima_tentativa = now() + ? * interval '1 second' "

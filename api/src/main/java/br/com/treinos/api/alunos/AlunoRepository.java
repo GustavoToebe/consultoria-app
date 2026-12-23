@@ -50,6 +50,10 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
     /** O aluno do usuário (único por consultoria da sessão); de outra consultoria ou sem aluno, vazio. */
     Optional<Aluno> findByUsuarioId(UUID usuarioId);
 
+    /** Nomes dos outros alunos da consultoria: o assistente confere se o nome dito no pedido serve a um só. */
+    @Query("select a.nome from Aluno a where a.id <> :id and a.anonimizadoEm is null")
+    List<String> nomesDosOutros(UUID id);
+
     /** Como {@link #findByUsuarioId}, travando a linha (moderação do apelido). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Aluno a where a.usuarioId = :usuarioId")

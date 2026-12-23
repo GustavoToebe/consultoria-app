@@ -415,7 +415,9 @@ class GravadorDaImportacao {
                 String observacao = obs.mapeado() && !obs.vazio() ? limitar(obs.texto(), 300, linha.numero(), "observacao") : null;
                 String idDia = aluno.getId() + ":" + data;
                 RegistroPeso existente = porDia.get(idDia);
-                if (existente != null && "IGNORAR".equals(config.existentes())) {
+                // O peso que o próprio aluno informou não é trocado pela planilha, nem com "substituir".
+                if (existente != null && ("IGNORAR".equals(config.existentes())
+                        || existente.registradoPeloAluno(aluno.getUsuarioId()))) {
                     conta.ignorados++;
                     continue;
                 }

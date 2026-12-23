@@ -1,6 +1,7 @@
 import { faixaDeLargura } from '../tema/tokens';
 import type { SeloDoEditor } from './barraDoEditor';
 import {
+  diferencas,
   MODELOS_PDF,
   modeloValido,
   normalizar,
@@ -10,6 +11,7 @@ import {
   type ModeloPdf,
   type ValoresPdf,
 } from './configuracaoPdf';
+import { DOCUMENTOS_DO_PDF, NOME_DO_DOCUMENTO, resumoDasSecoes } from './secoesDoPdf';
 
 /**
  * Regras do editor dos PDFs (`/treinador/documentos/personalizar`; plano `docs/planos/documentos-pdf-motor.md`, D-F1 a
@@ -176,6 +178,10 @@ export const OPCOES_DO_PDF = {
     { valor: 'NORMAL', rotulo: 'Normal' },
     { valor: 'ESPACOSA', rotulo: 'Espaçosa' },
   ] satisfies Opcoes<ValoresPdf['tabelas']['densidade']>,
+  formaDaDieta: [
+    { valor: 'SIMPLES', rotulo: 'Simples' },
+    { valor: 'DETALHADO', rotulo: 'Detalhado' },
+  ] satisfies Opcoes<ValoresPdf['dieta']['formaPadrao']>,
 };
 
 function rotulo<V>(opcoes: Opcoes<V>, valor: V): string {
@@ -200,10 +206,22 @@ export function resumoDoGrupo(grupo: GrupoDoEditor, config: ConfigPdf, valores: 
     }
     case 'tabelas':
       return `${rotulo(OPCOES_DO_PDF.estiloDasTabelas, valores.tabelas.estilo)} · ${rotulo(OPCOES_DO_PDF.densidade, valores.tabelas.densidade).toLowerCase()}`;
+    case 'rodape': {
+      const f = valores.rodape;
+      const partes = [...(f.texto.trim() ? ['texto próprio'] : []), ...(f.emissao ? ['data'] : []), ...(f.whatsapp ? ['WhatsApp'] : []), ...(f.redes ? ['redes sociais'] : [])];
+      const frase = partes.join(' · ');
+      return frase ? `${frase[0].toUpperCase()}${frase.slice(1)}` : 'Sem rodapé próprio';
+    }
+    default:
+      return resumoDasSecoes(grupo, valores);
   }
 }
 
-const NOME_DO_GRUPO: Record<string, string> = { cores: 'Cores', texto: 'Texto', cabecalho: 'Cabeçalho', tabelas: 'Tabelas' };
+/** O título de cada cartão do painel e o começo da mensagem de erro do campo dele. */
+export const NOME_DO_GRUPO: Record<GrupoDoEditor, string> = { modelo: 'Modelo', cores: 'Cores', texto: 'Texto', cabecalho: 'Cabeçalho', tabelas: 'Tabelas', rodape: 'Rodapé', ...NOME_DO_DOCUMENTO };
+/** Os cartões do painel: o estilo (e o rodapé) de todos os documentos e, na outra parte, um por documento. */
+export const GRUPOS_DO_ESTILO = ['modelo', 'cores', 'texto', 'cabecalho', 'tabelas', 'rodape'] as const satisfies readonly GrupoDoEditor[];
+export const eDocumento = (grupo: GrupoDoEditor | null): grupo is (typeof DOCUMENTOS_DO_PDF)[number] => (DOCUMENTOS_DO_PDF as readonly (string | null)[]).includes(grupo);
 
 /**
  * 422 `DOCUMENTOS_PDF_INVALIDOS`: a mensagem do primeiro campo, com o grupo na frente quando o caminho diz qual
@@ -212,15 +230,13 @@ const NOME_DO_GRUPO: Record<string, string> = { cores: 'Cores', texto: 'Texto', 
 export function mensagemDoErroDeCampo(campos: readonly { field: string; message: string }[], geral: string): string {
   const campo = campos[0];
   if (!campo) return geral;
-  const grupo = NOME_DO_GRUPO[campo.field.split('.')[1] ?? ''];
+  const grupo = new Map<string, string>(Object.entries(NOME_DO_GRUPO)).get(campo.field.split('.')[1] ?? '');
   return grupo ? `${grupo}: ${campo.message}` : campo.message;
 }
 
 /** Quantas opções têm valor diferente do gravado (comparando os valores resolvidos, não as sobrescritas). */
 export function opcoesMudadas(atual: ConfigPdf, salvo: ConfigPdf): number {
-  const a = resolver(atual.modelo, atual.sobrescritas) as unknown as Record<string, Record<string, unknown>>;
-  const b = resolver(salvo.modelo, salvo.sobrescritas) as unknown as Record<string, Record<string, unknown>>;
-  return Object.keys(a).reduce((n, g) => n + Object.keys(a[g]).filter((k) => a[g][k] !== b[g][k]).length, 0);
+  return diferencas(resolver(atual.modelo, atual.sobrescritas), resolver(salvo.modelo, salvo.sobrescritas)).length;
 }
 
 /**

@@ -1,7 +1,8 @@
 import type { Marca } from '../api/tipos';
 import type { ConteudoMobilidade, SecaoMobilidade } from '../dominio/mobilidade';
 import { tituloDoPlano } from '../dominio/tituloDoPlano';
-import { cabecalhoDoPdf, cssBase, esc, escLinhas, link, type Documento } from './html';
+import { cabecalhoDoPdf, cssBase, esc, escLinhas, link, valoresDoPdf, type Documento } from './html';
+import { cssDasSecoes, rodapeDaConsultoria, secoesMontadas, type ContatoDoPdf } from './secoes';
 
 export interface DadosPdfMobilidade {
   marca: Marca;
@@ -13,6 +14,8 @@ export interface DadosPdfMobilidade {
   conteudo: ConteudoMobilidade;
   rodapePdf: string | null;
   emitidoEm: Date;
+  /** WhatsApp e redes da consultoria para o rodapé (`pdf/secoes`); só saem se ela ligou. */
+  contato?: ContatoDoPdf;
 }
 
 function blocoSecao(s: SecaoMobilidade): string {
@@ -38,6 +41,7 @@ function blocoSecao(s: SecaoMobilidade): string {
 /** PDF da mobilidade: orientações e, por seção, a tabela de exercícios com prescrição e só o link do vídeo. */
 export function documentoMobilidade(d: DadosPdfMobilidade): Documento {
   const c = d.conteudo;
+  const valores = valoresDoPdf(d.marca);
   const titulo = tituloDoPlano(d.titulo, 'mobilidade', d.aluno);
   const corpo = [
     cabecalhoDoPdf({
@@ -49,9 +53,11 @@ export function documentoMobilidade(d: DadosPdfMobilidade): Documento {
       aluno: d.aluno,
       emitidoEm: d.emitidoEm,
     }),
-    c.orientacoes.trim() ? `<div class="suave">${escLinhas(c.orientacoes)}</div>` : '',
-    ...c.secoes.filter((s) => s.itens.length).map(blocoSecao),
-    d.rodapePdf?.trim() ? `<div class="rodape">${esc(d.rodapePdf)}</div>` : '',
+    ...secoesMontadas('mobilidade', valores, {
+      ORIENTACOES: c.orientacoes.trim() ? `<div class="suave">${escLinhas(c.orientacoes)}</div>` : '',
+      SECOES: c.secoes.filter((s) => s.itens.length).map(blocoSecao).join('\n'),
+    }).map((s) => s.html),
+    (d.rodapePdf?.trim() ? `<div class="rodape">${esc(d.rodapePdf)}</div>` : '') + rodapeDaConsultoria(valores, d.emitidoEm, d.contato),
   ].join('\n');
-  return { titulo: `Mobilidade - ${d.aluno} - ${titulo}`, css: cssBase(d.marca.corPrimaria, d.marca.temaPdf, d.marca.opcoesPdf), corpo };
+  return { titulo: `Mobilidade - ${d.aluno} - ${titulo}`, css: cssBase(d.marca.corPrimaria, d.marca.temaPdf, d.marca.opcoesPdf) + cssDasSecoes('mobilidade', valores), corpo };
 }

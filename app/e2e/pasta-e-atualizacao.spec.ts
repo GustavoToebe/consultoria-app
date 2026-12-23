@@ -578,6 +578,34 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
+  test(`finalizar: no dia em que o aluno informou o peso ele é só leitura e só a observação vai (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { pedidos, errosDaPagina } = await abrir(page, ['ATUALIZACAO_LER'], {
+      [`GET /pastas/${PASTA_ID}/peso-sugerido`]: { corpo: { pesoKg: 82.4, data: '2026-10-20' } },
+      [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: PESOS.map((p) => ({ ...p, registradoPeloAluno: p.data === '2026-10-20' })) },
+    });
+    await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+    await page.getByRole('dialog', { name: 'Pasta de 06/10 a 20/10' }).getByRole('button', { name: 'Finalizar pasta' }).click();
+    const folha = page.getByRole('dialog', { name: 'Finalizar “Plano 17”' });
+    await expect(folha.getByLabel('Peso informado pelo aluno (kg): 82,4')).toBeVisible();
+    await expect(folha.getByText('O aluno informou o peso deste dia, e ele continua como está.', { exact: false })).toBeVisible();
+    await expect(folha.getByRole('textbox', { name: 'Peso (opcional)' })).toHaveCount(0);
+    await expect(folha.getByText(SUBSTITUI)).toHaveCount(0);
+
+    // Noutra data o campo volta; de novo no dia do aluno, some.
+    const data = folha.getByRole('textbox', { name: 'Data do peso' });
+    await data.fill('15/03/2025');
+    await expect(folha.getByRole('textbox', { name: 'Peso (opcional)' })).toBeVisible();
+    await data.fill('20/10/2026');
+    await folha.getByRole('textbox', { name: 'Observação (opcional)' }).fill('Em jejum');
+    await page.screenshot({ path: `test-results/evolucao/finalizar-peso-do-aluno-${largura}.png` });
+    await folha.getByRole('button', { name: 'Finalizar pasta' }).click();
+    await expect(page.getByText('Pasta finalizada e observação registrada.', { exact: true })).toBeVisible();
+    const post = pedidos.find((p) => p.metodo === 'POST' && p.caminho === `/pastas/${PASTA_ID}/finalizar`);
+    expect(post?.corpo).toEqual({ data: '2026-10-20', pesoKg: 82.4, observacao: 'Em jejum' });
+    expect(errosDaPagina).toEqual([]);
+  });
+
   test(`finalizar: valor e data editados gravam o peso novo (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { pedidos, errosDaPagina } = await abrirComPasta(page, { pesoSugerido: { pesoKg: 82.4, data: '2026-10-20' } });

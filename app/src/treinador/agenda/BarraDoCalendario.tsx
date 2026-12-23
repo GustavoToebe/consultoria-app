@@ -10,11 +10,11 @@ import { Escolha } from '../../ui/Escolha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { Texto } from '../../ui/Texto';
 
-const ANTERIOR: Record<VisaoDoCalendario, string> = { dia: 'Dia anterior', semana: 'Semana anterior', mes: 'Mês anterior', ano: 'Ano anterior' };
-const PROXIMO: Record<VisaoDoCalendario, string> = { dia: 'Próximo dia', semana: 'Próxima semana', mes: 'Próximo mês', ano: 'Próximo ano' };
+const ANTERIOR: Record<VisaoDoCalendario, string> = { dia: 'Dia anterior', semana: 'Semana anterior', mes: 'Mês anterior', ano: 'Ano anterior', lista: 'Voltar uma semana' };
+const PROXIMO: Record<VisaoDoCalendario, string> = { dia: 'Próximo dia', semana: 'Próxima semana', mes: 'Próximo mês', ano: 'Próximo ano', lista: 'Avançar uma semana' };
 
-/** As quatro visões pedem ~246 px; a folga cobre a diferença de peso da escolhida. */
-const LARGURA_DO_SEGMENTO = 248;
+/** As cinco visões na forma compacta pedem ~262 px; a folga cobre a diferença de peso da escolhida. */
+const LARGURA_DO_SEGMENTO = 268;
 
 const OPCOES_DA_VISAO = VISOES_DO_CALENDARIO.map((v) => ({ valor: v, rotulo: ROTULOS_DAS_VISOES[v] }));
 
@@ -46,12 +46,12 @@ export function PeriodoDoCalendario({ visao, data, aoDeslocar, aoHoje }: {
 }
 
 /**
- * A visão do calendário como segmento (Dia | Semana | Mês | Ano), à direita da barra, no lugar do antigo "Semana ▾". Os
- * atalhos D, W, M e Y continuam (a tela os escuta). Trocar a visão empilha um passo (quem chama decide).
+ * A visão do calendário como segmento (Dia | Semana | Mês | Ano | Lista), à direita da barra. Os atalhos D, S, M, A e L são da
+ * tela (`acaoDoAtalho`). Compacta: com cinco visões, a barra cabe numa linha em 1280 px com o menu aberto. Trocar a visão empilha um passo (quem chama decide).
  */
 export function SegmentoDaVisao({ visao, aoMudar }: { visao: VisaoDoCalendario; aoMudar: (v: VisaoDoCalendario) => void }) {
   const { fatorTexto } = useTema();
-  return <Escolha<VisaoDoCalendario> largura={escalar(LARGURA_DO_SEGMENTO, fatorTexto)} descricao="Visão do calendário" valor={visao} opcoes={OPCOES_DA_VISAO} aoMudar={aoMudar} />;
+  return <Escolha<VisaoDoCalendario> compacta largura={escalar(LARGURA_DO_SEGMENTO, fatorTexto)} descricao="Visão do calendário" valor={visao} opcoes={OPCOES_DA_VISAO} aoMudar={aoMudar} />;
 }
 
 const estilos = StyleSheet.create({

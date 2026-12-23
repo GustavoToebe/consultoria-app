@@ -14,13 +14,13 @@ export const SALDO: SaldoDoAgente = { franquiaMensal: 200, usadosNoCiclo: 70, di
 export const ALTERACAO: AlteracaoDoAgente = { id: 'd0000000-0000-4000-8000-000000000001', tipo: 'TREINO', planoId: PLANO_ID, alunoId: ALUNO_ID, descricoes: ['Trocou um exercício'], desfeita: false, aPublicar: true };
 export const RESPOSTA: RespostaDoAgente = {
   mensagemId: 'c0000000-0000-4000-8000-000000000001', resposta: 'Pronto. Troquei o supino e mantive as séries.',
-  etapas: ['Trocou Supino reto com barra por Supino com halteres'], alteracoes: [ALTERACAO], publicacoes: [], preferenciaSalva: null,
+  etapas: ['Trocou Supino reto com barra por Supino com halteres'], alteracoes: [ALTERACAO], publicacoes: [], acoes: [], preferenciaSalva: null,
   creditos: { consumidos: 3, disponivelTotal: 60, disponivelMensal: 10, saldoAvulso: 50, percentualDisponivel: 24 },
 };
 
 /** Uma mensagem como o `GET` da conversa devolve. */
 export const mensagem = (id: string, papel: 'USUARIO' | 'ASSISTENTE', texto: string, extra: Partial<ConversaDoAgente['mensagens'][number]> = {}): ConversaDoAgente['mensagens'][number] =>
-  ({ id, papel, texto, criadoEm: '2026-12-21T12:00:00Z', alteracoes: [], publicacoes: [], ...extra });
+  ({ id, papel, texto, criadoEm: '2026-12-21T12:00:00Z', alteracoes: [], publicacoes: [], acoes: [], ...extra });
 
 export interface Opcoes { largura: number; chave?: boolean; permissoes?: string[]; tema?: 'CLARO' | 'ESCURO'; rotas?: RespostasApi; caminho?: string; eu?: Partial<EuResponse> }
 

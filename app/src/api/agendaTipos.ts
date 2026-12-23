@@ -1,6 +1,9 @@
 /** Espelho dos DTOs de `agenda/AgendaDtos` da API (agenda presencial do consultório). */
 export type SituacaoCompromisso = 'AGENDADO' | 'REALIZADO' | 'CANCELADO' | 'FALTOU';
 
+/** O que é o compromisso com aluno (V210); os de antes do campo são `OUTRO`. */
+export type TipoDeCompromisso = 'CONSULTA' | 'RETORNO' | 'AVALIACAO' | 'OUTRO';
+
 /** Até onde uma edição, um cancelamento ou a situação de um aluno vale numa série (`?escopo=`; padrão da API: `ESTA`). */
 export type EscopoDaSerie = 'ESTA' | 'SEGUINTES' | 'TODAS';
 
@@ -10,11 +13,27 @@ export type TipoDeRepeticao = 'DIARIA' | 'SEMANAL' | 'MENSAL' | 'ANUAL' | 'DIAS_
 /** Nomes de `java.time.DayOfWeek` em texto (nunca número: o Jackson leria 1 como o ordinal do enum). */
 export type DiaDaSemana = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 
+/** A resposta do aluno no app dele (V250); não muda a situação. */
+export type ConfirmacaoDePresenca = 'VOU' | 'NAO_VOU';
+
+/** As agendas extras que a API manda (os feriados são do app). */
+export type TipoExtra = 'COBRANCA' | 'CONTRATO' | 'ANIVERSARIO';
+
+/** Um dia das agendas extras (`GET /agenda/extras`); `valorCentavos` só na cobrança. */
+export interface ItemExtra {
+  tipo: TipoExtra;
+  data: string;
+  alunoId: string;
+  alunoNome: string;
+  valorCentavos: number | null;
+}
+
 /** Um aluno do compromisso para a equipe: `id` é o do aluno (é o da rota da situação dele). */
 export interface Participante {
   id: string;
   nome: string | null;
   situacao: SituacaoCompromisso;
+  confirmacao?: ConfirmacaoDePresenca | null;
 }
 
 /**
@@ -44,6 +63,9 @@ export interface Compromisso {
   totalDaSerie: number | null;
   /** Antecedências dos lembretes em minutos antes do início (0 a 5, de 1 a 40320); vazia = sem lembrete. */
   lembretesMinutos: number[];
+  tipo: TipoDeCompromisso;
+  /** Compromisso online: o endereço `https://` da chamada. */
+  linkChamada?: string | null;
 }
 
 /**
@@ -73,6 +95,14 @@ export interface CompromissoRequest {
   lembretesMinutos?: number[];
   versao?: number;
   repeticao?: Repeticao | null;
+  /** Ausente: `OUTRO` ao criar, mantém ao alterar. */
+  tipo?: TipoDeCompromisso;
+  /** `false` ao remarcar: muda o horário sem avisar o aluno (quem entra ou sai é sempre avisado). Ausente = avisa. */
+  avisarAluno?: boolean;
+  /** `true` grava em cima de outro compromisso do responsável, sem o 409 `HORARIO_OCUPADO` (a tela já avisou). */
+  aceitarConflito?: boolean;
+  /** Ausente mantém o gravado; vazio apaga. */
+  linkChamada?: string;
 }
 
 /** Cancelar o compromisso inteiro (`true`) ou reabri-lo (`false`). */
@@ -106,6 +136,8 @@ export interface CompromissoDoAluno {
   situacao: SituacaoCompromisso;
   responsavelNome: string | null;
   lembretesMinutos: number[];
+  linkChamada?: string | null;
+  confirmacao?: ConfirmacaoDePresenca | null;
 }
 
 export type TipoAvisoCompromisso = 'NOVO' | 'REMARCADO' | 'CANCELADO';
@@ -127,6 +159,8 @@ export interface FiltroCompromissos {
   responsavel?: string | null;
   /** Vários valem como OU (o compromisso com algum aluno em alguma delas); vazio ou ausente = todas. */
   situacoes?: readonly SituacaoCompromisso[];
+  /** Nome de aluno ou local, sem acento; com ela o período vai a 366 dias. */
+  busca?: string | null;
 }
 
 /** Aviso de aluno ocupado: `ignorar` é o próprio compromisso, ao remarcar. */
@@ -143,13 +177,15 @@ export interface FiltroAlunosOcupados {
  * `SERIE_GRANDE_DEMAIS`, `REPETICAO_SO_AO_CRIAR`, `DATA_SO_NESTA_OCORRENCIA`, `SITUACAO_SO_NESTA_OCORRENCIA`,
  * `COMPROMISSO_SEM_SERIE`, `PERIODO_INVALIDO`. 409: `HORARIO_OCUPADO` (com `fieldErrors` `datasEmConflito`, uma data
  * AAAA-MM-DD por item), `COMPROMISSO_NO_FUTURO`, `SERIE_SEM_OCORRENCIAS`, `ALUNO_INATIVO`, `ALUNO_ANONIMIZADO`,
- * `CONFLITO_EDICAO`.
+ * `CONFLITO_EDICAO`, `COMPROMISSO_NAO_CANCELADO` (excluir só o já cancelado), `COMPROMISSO_COM_PRESENCA`,
+ * `AVISO_DE_CANCELAMENTO_NAO_VISTO`, `NADA_A_EXCLUIR`.
  */
 export type CodigoDeErroDaAgenda =
   | 'ALUNOS_INVALIDOS' | 'ALUNOS_REPETIDOS' | 'REPETICAO_INVALIDA' | 'SERIE_GRANDE_DEMAIS' | 'REPETICAO_SO_AO_CRIAR'
   | 'DATA_SO_NESTA_OCORRENCIA' | 'SITUACAO_SO_NESTA_OCORRENCIA' | 'COMPROMISSO_SEM_SERIE' | 'PERIODO_INVALIDO'
   | 'HORARIO_OCUPADO' | 'COMPROMISSO_NO_FUTURO' | 'SERIE_SEM_OCORRENCIAS' | 'ALUNO_INATIVO' | 'ALUNO_ANONIMIZADO'
-  | 'CONFLITO_EDICAO';
+  | 'CONFLITO_EDICAO' | 'COMPROMISSO_NAO_CANCELADO' | 'COMPROMISSO_COM_PRESENCA' | 'AVISO_DE_CANCELAMENTO_NAO_VISTO'
+  | 'NADA_A_EXCLUIR';
 
 /** O que aconteceu com o compromisso (`GET /agenda/compromissos/{id}/historico`): só texto fixo e nomes já visíveis à equipe. */
 export type TipoDoHistorico = 'CRIADO' | 'REMARCADO' | 'REALIZADO' | 'FALTOU' | 'CANCELADO' | 'REATIVADO';
@@ -172,7 +208,9 @@ export interface HistoricoDoCompromisso {
 // ---- Calendário: agendas pessoais e eventos sem aluno (`agenda/AgendaCalendarioDtos`) ----
 
 /** Chaves da paleta fixa das agendas (D7); o app tem o par claro e escuro de cada uma em `tema/tokens` (`PALETA_DA_AGENDA`). */
-export type CorDaAgenda = 'AZUL' | 'INDIGO' | 'VIOLETA' | 'MAGENTA' | 'TURQUESA' | 'ARDOSIA' | 'TERRA' | 'OLIVA';
+export type ChaveDaCorDaAgenda = 'AZUL' | 'INDIGO' | 'VIOLETA' | 'MAGENTA' | 'TURQUESA' | 'ARDOSIA' | 'TERRA' | 'OLIVA';
+/** Uma das oito prontas ou a cor livre `#RRGGBB` em maiúsculas (22/12; fora disso a API responde 400 `COR_INVALIDA`). */
+export type CorDaAgenda = ChaveDaCorDaAgenda | `#${string}`;
 
 /** Uma agenda pessoal (só do dono). `versao` vai de volta ao renomear, recolorir e apagar. */
 export interface AgendaPessoal {
@@ -316,6 +354,8 @@ export interface FiltroEventos {
   de: string;
   ate: string;
   agendas?: readonly string[] | null;
+  /** Título ou local, sem acento; com ela o período vai a 366 dias. */
+  busca?: string | null;
 }
 
 /** Resumo do Ano (até 366 dias): `responsavel`, `situacoes` e `agendas` filtram como nas listagens. */
@@ -351,9 +391,9 @@ export interface AlvoDoEvento {
  * `EVENTO_INVALIDO`, `REPETICAO_INVALIDA`, `EVENTO_SEM_SERIE`, `OCORRENCIA_OBRIGATORIA`, `DATA_SO_NESTA_OCORRENCIA`,
  * `AGENDA_SO_NA_SERIE_TODA`, `LEMBRETES_SO_NA_SERIE` (escopo `ESTA` com notificações diferentes), `PERIODO_INVALIDO`,
  * `FILTRO_INVALIDO` (`meus` junto de `responsavel`). 422: `EVENTO_INVALIDO` com `fieldErrors` em `lembretesMinutos` ou
- * `lembretesMinutos[i]`. 409: `LIMITE_DE_AGENDAS`, `AGENDA_NOME_EM_USO`, `LIMITE_DE_EVENTOS`, `CONFLITO_EDICAO`.
+ * `lembretesMinutos[i]`. 409: `LIMITE_DE_AGENDAS`, `LIMITE_DE_EVENTOS`, `CONFLITO_EDICAO`.
  */
 export type CodigoDeErroDoCalendario =
   | 'AGENDA_INVALIDA' | 'COR_INVALIDA' | 'EVENTO_INVALIDO' | 'REPETICAO_INVALIDA' | 'EVENTO_SEM_SERIE'
   | 'OCORRENCIA_OBRIGATORIA' | 'DATA_SO_NESTA_OCORRENCIA' | 'AGENDA_SO_NA_SERIE_TODA' | 'LEMBRETES_SO_NA_SERIE' | 'PERIODO_INVALIDO'
-  | 'FILTRO_INVALIDO' | 'LIMITE_DE_AGENDAS' | 'AGENDA_NOME_EM_USO' | 'LIMITE_DE_EVENTOS' | 'CONFLITO_EDICAO';
+  | 'FILTRO_INVALIDO' | 'LIMITE_DE_AGENDAS' | 'LIMITE_DE_EVENTOS' | 'CONFLITO_EDICAO';

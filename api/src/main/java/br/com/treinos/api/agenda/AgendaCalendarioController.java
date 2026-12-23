@@ -27,6 +27,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import br.com.treinos.api.agenda.AgendaDtos.ItemExtra;
+import br.com.treinos.api.agenda.AgendaDtos.TipoExtra;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
+import java.util.Set;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,11 +46,26 @@ public class AgendaCalendarioController {
     private final AgendaPessoalService agendas;
     private final EventoAgendaService eventos;
     private final ResumoDaAgendaService resumo;
+    private final AgendaExtrasService extras;
 
-    public AgendaCalendarioController(AgendaPessoalService agendas, EventoAgendaService eventos, ResumoDaAgendaService resumo) {
+    public AgendaCalendarioController(AgendaPessoalService agendas, EventoAgendaService eventos, ResumoDaAgendaService resumo,
+                                      AgendaExtrasService extras) {
+        this.extras = extras;
         this.agendas = agendas;
         this.eventos = eventos;
         this.resumo = resumo;
+    }
+
+    // ---- Agendas extras (leitura) ----
+
+    /** Cobranças a vencer, fim de contrato e aniversários dos dias [{@code de}, {@code ate}]; cada tipo pede a própria permissão. */
+    @PreAuthorize("hasAuthority('PERM_AGENDA_LER')")
+    @GetMapping("/extras")
+    public List<ItemExtra> listarExtras(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+                                        @RequestParam Set<TipoExtra> tipo,
+                                        @RequestParam(required = false) UUID responsavel) {
+        return extras.listar(de, ate, tipo, AlunosDoEscopo.responsavelDoFiltro(responsavel));
     }
 
     // ---- Agendas pessoais ----
@@ -90,7 +109,8 @@ public class AgendaCalendarioController {
 
     /**
      * Ocorrências já expandidas dos meus eventos que tocam os dias [{@code de}, {@code ate}] (até 62 dias; padrão hoje e os
-     * 6 seguintes), de todas as minhas agendas ou só das {@code agendas} pedidas.
+     * 6 seguintes), de todas as minhas agendas ou só das {@code agendas} pedidas; {@code busca}: título ou local (com ela, até
+     * 366 dias).
      */
     @PreAuthorize("hasAuthority('PERM_AGENDA_LER')")
     @GetMapping("/eventos")
@@ -98,8 +118,9 @@ public class AgendaCalendarioController {
             @AuthenticationPrincipal UsuarioAutenticado eu,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
-            @RequestParam(required = false) List<UUID> agendas) {
-        return eventos.listar(eu.usuarioId(), de, ate, agendas);
+            @RequestParam(required = false) List<UUID> agendas,
+            @RequestParam(required = false) String busca) {
+        return eventos.listar(eu.usuarioId(), de, ate, agendas, busca);
     }
 
     /**

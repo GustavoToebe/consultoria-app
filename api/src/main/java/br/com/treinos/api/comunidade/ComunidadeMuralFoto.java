@@ -45,6 +45,13 @@ public class ComunidadeMuralFoto {
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
 
+    /** Medida em px (V221); nulas nas fotos enviadas antes dela. */
+    @Column(updatable = false)
+    private Integer largura;
+
+    @Column(updatable = false)
+    private Integer altura;
+
     protected ComunidadeMuralFoto() {
     }
 
@@ -53,6 +60,9 @@ public class ComunidadeMuralFoto {
         this.bytes = bytes.clone();
         this.tamanho = bytes.length;
         this.criadoEm = agora;
+        JpegDoMural.Medida medida = JpegDoMural.medida(bytes);
+        this.largura = medida.largura();
+        this.altura = medida.altura();
     }
 
     public UUID getId() { return id; }

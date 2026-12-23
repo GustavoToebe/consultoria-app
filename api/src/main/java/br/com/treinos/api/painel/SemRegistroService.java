@@ -132,7 +132,7 @@ public class SemRegistroService {
     }
 
     /** A regra, sobre os acompanhados; o mapa {@code ultimo} já lido é reaproveitado (o painel o lê para outras contas). */
-    List<Parado> parados(List<Aluno> acompanhados, Map<UUID, LocalDate> ultimo, int dias, LocalDate hoje) {
+    public List<Parado> parados(List<Aluno> acompanhados, Map<UUID, LocalDate> ultimo, int dias, LocalDate hoje) {
         List<UUID> nunca = acompanhados.stream().map(Aluno::getId).filter(id -> ultimo.get(id) == null).toList();
         Map<UUID, LocalDate> planoDesde = new HashMap<>();
         if (!nunca.isEmpty()) {

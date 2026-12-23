@@ -19,6 +19,7 @@ import type { ValoresPdf } from '../dominio/configuracaoPdf';
 import { CINZA_DO_TEXTO_FRACO, FUNDO_LEVE } from './cssDosTemas';
 import { ajustesDoGerador } from './cssDosAjustes';
 import { cabecalhoDoPdf, coresDoPdf, cssBase, esc, escLinhas, type Documento } from './html';
+import { cssDasSecoes, rodapeDaConsultoria, secoesMontadas, type ContatoDoPdf } from './secoes';
 import { htmlFormatadoNoPdf } from './textoFormatadoNoPdf';
 
 export interface DadosPdfDieta {
@@ -35,6 +36,8 @@ export interface DadosPdfDieta {
   pesos: RegistroPeso[];
   rodapePdf: string | null;
   emitidoEm: Date;
+  /** WhatsApp e redes da consultoria para o rodapé (`pdf/secoes`); só saem se ela ligou. */
+  contato?: ContatoDoPdf;
   /**
    * Lista de compras no fim do PDF. Sem este campo o HTML é o da dieta simples.
    * Os fatores da conta já estão nas linhas; `mostrarFatores` só liga as colunas.
@@ -263,6 +266,40 @@ ${tabelaDoTotal(totalDoDia(c.refeicoes))}
   const suplementos = c.suplementacao.filter((s) => s.nome || s.dose || s.horario || s.observacao || s.cupom?.trim());
   const ergogenicos = ergogenicosPreenchidos(c.ergogenicos);
   const comPrescricao = ergogenicos.some((e) => e.prescricao.trim() !== '');
+  const secoes = secoesMontadas('dieta', valores, {
+    IDENTIFICACAO: `<div class="bloco">${sec('Identificação do aluno')}<table class="id"><tbody>${identificacao}</tbody></table></div>`,
+    REFEICOES: planoAlimentar.join('\n'),
+    ORIENTACOES: [
+      ...(c.orientacoes.length
+        ? [`<div class="bloco">${sec('Orientações e recomendações')}${c.orientacoes
+            .map((o) => `<div class="orient">${o.titulo ? `<strong>${esc(o.titulo)}:</strong> ` : ''}${htmlFormatadoNoPdf(o.texto)}</div>`)
+            .join('')}</div>`]
+        : []),
+      ...(c.observacoes ? [`<div class="bloco"><strong>Observações e Diretrizes do Protocolo:</strong><div class="suave">${htmlFormatadoNoPdf(c.observacoes)}</div></div>`] : []),
+    ].join('\n'),
+    SUPLEMENTOS: suplementos.length
+      ? `<div class="bloco">${sec('Sugestão de suplementação')}<table class="dark"><thead><tr><th>Suplemento</th><th>Dose</th><th>Horário</th><th>Obs</th></tr></thead><tbody>${suplementos
+          .map((s) => `<tr><td>${nomeDoSuplemento(s)}${s.cupom?.trim() ? ` · Cupom: ${esc(s.cupom.trim())}` : ''}</td><td>${celulaDaDose(s.dose)}</td><td>${esc(s.horario) || '—'}</td><td>${esc(s.observacao) || '—'}</td></tr>`)
+          .join('')}</tbody></table></div>`
+      : '',
+    ERGOGENICOS: ergogenicos.length
+      ? `<div class="bloco">${sec('Medicação e ergogênicos')}<table class="dark"><thead><tr><th>Item</th><th>Dose</th><th>Horário</th><th>Obs</th>${comPrescricao ? '<th>Prescrição</th>' : ''}</tr></thead><tbody>${ergogenicos
+          .map(
+            (e) =>
+              `<tr><td>${esc(e.nome) || '—'}${e.principioAtivo ? `<br><span class="suave">${esc(e.principioAtivo)}</span>` : ''}</td><td>${celulaDaDose(e.dose)}</td><td>${esc(e.horario) || '—'}</td><td>${esc(e.observacao) || '—'}</td>${comPrescricao ? `<td>${esc(e.prescricao) || '—'}</td>` : ''}</tr>`,
+          )
+          .join('')}</tbody></table></div>`
+      : '',
+    PESO: d.pesos.length
+      ? `<div class="bloco">${sec('Acompanhamento de peso')}<table class="dark"><thead><tr><th>Atualização</th><th>Data</th><th>Peso</th><th>Variação</th></tr></thead><tbody>${d.pesos
+          .map(
+            (p, n) =>
+              `<tr><td>Atualização ${n + 1}</td><td>${esc(dataParaTela(p.data))}</td><td>${esc(numeroParaTela(p.pesoKg))} kg</td>${celulaDaVariacao(p)}</tr>`,
+          )
+          .join('')}</tbody></table></div>`
+      : '',
+    LISTA: d.lista ? secaoDaLista(d.lista, d.versao, corTexto, comVariacoes) : '',
+  }).filter((s) => s.html);
   const partes = [
     cabecalhoDoPdf({
       marca: d.marca,
@@ -273,39 +310,9 @@ ${tabelaDoTotal(totalDoDia(c.refeicoes))}
       aluno: d.aluno,
       emitidoEm: d.emitidoEm,
     }),
-    `<div class="bloco">${sec('Identificação do aluno')}<table class="id"><tbody>${identificacao}</tbody></table></div>`,
-    barra,
-    ...planoAlimentar,
-    c.orientacoes.length || c.observacoes ? barra : '',
-    c.orientacoes.length
-      ? `<div class="bloco">${sec('Orientações e recomendações')}${c.orientacoes
-          .map((o) => `<div class="orient">${o.titulo ? `<strong>${esc(o.titulo)}:</strong> ` : ''}${htmlFormatadoNoPdf(o.texto)}</div>`)
-          .join('')}</div>`
-      : '',
-    c.observacoes ? `<div class="bloco"><strong>Observações e Diretrizes do Protocolo:</strong><div class="suave">${htmlFormatadoNoPdf(c.observacoes)}</div></div>` : '',
-    suplementos.length
-      ? `${barra}<div class="bloco">${sec('Sugestão de suplementação')}<table class="dark"><thead><tr><th>Suplemento</th><th>Dose</th><th>Horário</th><th>Obs</th></tr></thead><tbody>${suplementos
-          .map((s) => `<tr><td>${nomeDoSuplemento(s)}${s.cupom?.trim() ? ` · Cupom: ${esc(s.cupom.trim())}` : ''}</td><td>${celulaDaDose(s.dose)}</td><td>${esc(s.horario) || '—'}</td><td>${esc(s.observacao) || '—'}</td></tr>`)
-          .join('')}</tbody></table></div>`
-      : '',
-    ergogenicos.length
-      ? `${barra}<div class="bloco">${sec('Medicação e ergogênicos')}<table class="dark"><thead><tr><th>Item</th><th>Dose</th><th>Horário</th><th>Obs</th>${comPrescricao ? '<th>Prescrição</th>' : ''}</tr></thead><tbody>${ergogenicos
-          .map(
-            (e) =>
-              `<tr><td>${esc(e.nome) || '—'}${e.principioAtivo ? `<br><span class="suave">${esc(e.principioAtivo)}</span>` : ''}</td><td>${celulaDaDose(e.dose)}</td><td>${esc(e.horario) || '—'}</td><td>${esc(e.observacao) || '—'}</td>${comPrescricao ? `<td>${esc(e.prescricao) || '—'}</td>` : ''}</tr>`,
-          )
-          .join('')}</tbody></table></div>`
-      : '',
-    d.pesos.length
-      ? `${barra}<div class="bloco">${sec('Acompanhamento de peso')}<table class="dark"><thead><tr><th>Atualização</th><th>Data</th><th>Peso</th><th>Variação</th></tr></thead><tbody>${d.pesos
-          .map(
-            (p, n) =>
-              `<tr><td>Atualização ${n + 1}</td><td>${esc(dataParaTela(p.data))}</td><td>${esc(numeroParaTela(p.pesoKg))} kg</td>${celulaDaVariacao(p)}</tr>`,
-          )
-          .join('')}</tbody></table></div>`
-      : '',
-    `<div class="fim">${d.rodapePdf?.trim() ? `<div class="rodape">${esc(d.rodapePdf)}</div>` : ''}<div class="pequeno centro" style="margin-top:14pt">${esc(d.marca.nome)}</div></div>`,
+    // A barra da marca separa uma seção da anterior; a lista de compras (com o título e a página dela) sai sem.
+    ...secoes.map((s, i) => (i > 0 && s.id !== 'LISTA' ? `${barra}\n${s.html}` : s.html)),
+    `<div class="fim">${d.rodapePdf?.trim() ? `<div class="rodape">${esc(d.rodapePdf)}</div>` : ''}${rodapeDaConsultoria(valores, d.emitidoEm, d.contato)}<div class="pequeno centro" style="margin-top:14pt">${esc(d.marca.nome)}</div></div>`,
   ];
-  if (d.lista) partes.splice(partes.length - 1, 0, secaoDaLista(d.lista, d.versao, corTexto, comVariacoes));
-  return { titulo: `Dieta - ${d.aluno} - ${titulo}`, css: cssBase(d.marca.corPrimaria, d.marca.temaPdf, d.marca.opcoesPdf) + CSS_DIETA + cssDoTemaDeDieta(valores.cabecalho.estilo, cor) + ajustesDoGerador('DIETA', valores), corpo: partes.join('\n') };
+  return { titulo: `Dieta - ${d.aluno} - ${titulo}`, css: cssBase(d.marca.corPrimaria, d.marca.temaPdf, d.marca.opcoesPdf) + CSS_DIETA + cssDoTemaDeDieta(valores.cabecalho.estilo, cor) + ajustesDoGerador('DIETA', valores) + cssDasSecoes('dieta', valores), corpo: partes.join('\n') };
 }

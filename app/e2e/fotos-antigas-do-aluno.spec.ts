@@ -2,15 +2,18 @@ import { writeFileSync, utimesSync } from 'node:fs';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import type { AlunoDetalhe, FotoDaLinha } from '../src/api/tipos';
+import type { AlunoDetalhe, FotoDaLinha, RegistroPeso } from '../src/api/tipos';
+import { fixarHoje } from './aluno';
 import { ALUNO, json, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { blocoExif } from './exif-ficticio';
 import { pngDeCor } from './imagens-falsas';
 
 /**
  * Fotos antigas do aluno (docs/planos/fotos-antigas-do-aluno-21-12.md, V171): na ficha, aba Evolução, "Adicionar fotos
  * antigas" escolhe várias da galeria, pede data e posição de cada uma, sobe uma por vez (a que falha fica na lista com o
- * motivo e as enviadas não se perdem) e "Remover" tira a foto antiga. Sem a permissão o botão não existe. API falsa, só
- * quadrados coloridos, sem pessoa.
+ * motivo e as enviadas não se perdem) e "Remover", no "…" da foto, tira a foto antiga. Desde 22/12 as fotos vêm agrupadas pelo dia
+ * lido do original no aparelho (o que sobe não tem EXIF), cada dia com um peso opcional. Sem a permissão o botão não existe. API
+ * falsa, só quadrados coloridos, sem pessoa.
  */
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
 const FICHA: AlunoDetalhe = {
@@ -94,7 +97,7 @@ for (const largura of [390, 1280]) {
     await seletor.setFiles([await arquivo('antiga-1.jpg', '#5a7d9a', '2023-02-10T12:00:00-03:00'), await arquivo('antiga-2.jpg', '#9a7d5a', '2023-07-20T12:00:00-03:00')]);
     await expect(folha.getByText('Aguardando envio')).toHaveCount(2);
 
-    const datas = folha.getByRole('textbox', { name: 'Data da foto' });
+    const datas = folha.getByRole('textbox', { name: 'Data das fotos' });
     await expect(datas.nth(0)).toHaveValue('10/02/2023');
     await expect(datas.nth(1)).toHaveValue('20/07/2023');
 
@@ -102,8 +105,8 @@ for (const largura of [390, 1280]) {
     await datas.nth(0).fill('');
     await datas.nth(1).fill('');
     await folha.getByRole('button', { name: 'Enviar 2 fotos' }).click();
-    await expect(folha.getByText('Informe a data da foto.')).toHaveCount(2);
-    await expect(folha.getByText('Escolha a posição.')).toHaveCount(2);
+    await expect(folha.getByText('Falta a data', { exact: true })).toHaveCount(2);
+    await expect(folha.getByText('Falta a posição', { exact: true })).toHaveCount(2);
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/fotos/historicas'))).toHaveLength(0);
 
     await datas.nth(0).fill('01/03/2024');
@@ -127,15 +130,17 @@ for (const largura of [390, 1280]) {
     expect(envios).toBe(3);
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/fotos/historicas'))).toHaveLength(3);
 
-    // A lista mostra as fotos antigas com a origem e cada uma pode ser removida (com confirmação).
-    await expect(page.getByText('01/03/2024 · Foto antiga, adicionada pelo treinador · —')).toBeVisible();
-    await expect(page.getByText('15/06/2024 · Foto antiga, adicionada pelo treinador · —')).toBeVisible();
-    await page.getByRole('button', { name: /^Remover foto antiga: Frente, 01\/03\/2024/ }).click();
+    // Um bloco por data, com a origem; cada foto antiga pode ser removida pelo "…" (com confirmação).
+    const bloco = page.getByRole('group', { name: 'Fotos de 01/03/2024' });
+    await expect(bloco.getByText('Adicionada pela equipe', { exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Fotos de 15/06/2024' })).toBeVisible();
+    await page.getByRole('button', { name: 'Mais ações da foto: Frente, 01/03/2024' }).click();
+    await page.getByRole('dialog', { name: 'Frente, 01/03/2024' }).getByRole('button', { name: 'Remover foto' }).click();
     await expect(page.getByRole('alertdialog', { name: 'Remover esta foto antiga?' })).toBeVisible();
     await page.getByRole('button', { name: 'Remover foto', exact: true }).click();
     await expect.poll(() => removidas).toEqual(['h1']);
-    // A foto que o aluno mesmo enviou não tem "Remover".
-    await expect(page.getByRole('button', { name: /^Remover foto antiga: Frente, 10\/10\/2026/ })).toHaveCount(0);
+    // A foto que o aluno mesmo enviou não tem o "…".
+    await expect(page.getByRole('button', { name: 'Mais ações da foto: Frente, 10/10/2026' })).toHaveCount(0);
 
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
@@ -157,4 +162,223 @@ test('sem a permissão de fotos antigas o botão não aparece', async ({ page })
   await expect(page.getByRole('tab', { name: 'Comparar' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Adicionar fotos antigas' })).toHaveCount(0);
   expect(naoTratadas).toEqual([]);
+});
+
+/** JPEG com um bloco EXIF fictício (data e uma marca no lugar do GPS) logo depois do início do arquivo. */
+function comExif(jpeg: Buffer, data: string): Buffer {
+  const exif = Buffer.concat([Buffer.from(blocoExif(data)), Buffer.from(MARCA_DO_LOCAL)]);
+  const app1 = Buffer.from([0xff, 0xe1, (exif.length + 2) >> 8, (exif.length + 2) & 255]);
+  return Buffer.concat([jpeg.subarray(0, 2), app1, exif, jpeg.subarray(2)]);
+}
+const MARCA_DO_LOCAL = 'LOCAL-FICTICIO-DO-GPS';
+
+/** Peso registrado: o do dia 05/05/2023 é do aluno; o de 10/10/2026, da equipe. */
+const PESOS = (): RegistroPeso[] => [
+  { id: 'p1', data: '2023-05-05', pesoKg: 91, variacao: null, observacao: null, registradoPeloAluno: true },
+  { id: 'p2', data: '2026-10-10', pesoKg: 80, variacao: -11, observacao: 'em jejum', registradoPeloAluno: false },
+];
+
+async function abrirComPesos(page: Page, largura: number, fotos: FotoDaLinha[], pesos: RegistroPeso[]) {
+  await page.setViewportSize({ width: largura, height: 900 });
+  await fixarHoje(page);
+  const corpos: Buffer[] = [];
+  const comPeso = () => fotos.map((f) => ({ ...f, pesoKg: pesos.find((p) => p.data === f.data)?.pesoKg ?? null }));
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES })),
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    ...DA_FICHA,
+    [`GET /alunos/${ALUNO_ID}`]: { corpo: { ...FICHA, usoDeImagemAutorizadoEm: null } },
+    [`GET /alunos/${ALUNO_ID}/fotos`]: (_p, route) => json(route, comPeso()),
+    [`GET /alunos/${ALUNO_ID}/pesos`]: (_p, route) => json(route, [...pesos].sort((a, b) => a.data.localeCompare(b.data))),
+    [`POST /alunos/${ALUNO_ID}/pesos`]: (pedido, route) => {
+      const { data, pesoKg, observacao } = pedido.corpo as { data: string; pesoKg: number; observacao: string | null };
+      if (pesos.some((p) => p.data === data && p.registradoPeloAluno)) {
+        return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(erroApi(409, 'O aluno informou o peso deste dia.', 'PESO_DO_ALUNO').corpo) });
+      }
+      pesos.splice(0, pesos.length, ...pesos.filter((p) => p.data !== data), { id: `n-${data}`, data, pesoKg, variacao: null, observacao, registradoPeloAluno: false });
+      return json(route, pesos);
+    },
+    'GET /atualizacoes/{id}/fotos/{fotoId}': (_p, route) => route.fulfill({ status: 200, contentType: 'image/png', body: pngDeCor(16, [90, 125, 154]) }),
+    [`GET /alunos/${ALUNO_ID}/fotos/historicas/{fotoId}`]: (_p, route) => route.fulfill({ status: 200, contentType: 'image/png', body: pngDeCor(16, [154, 125, 90]) }),
+    [`POST /alunos/${ALUNO_ID}/fotos/historicas`]: (_pedido, route) => {
+      const corpo = route.request().postDataBuffer() ?? Buffer.alloc(0);
+      corpos.push(corpo);
+      const campo = (nome: string) => new RegExp(`name="${nome}"\\r\\n\\r\\n([^\\r]+)`).exec(corpo.toString('latin1'))?.[1] ?? '';
+      const id = `h${corpos.length}`;
+      fotos.push({ fotoId: id, origem: 'HISTORICO', origemId: id, data: campo('data'), perguntaId: 'historica', posicao: campo('posicao') === 'FRENTE' ? 'Frente' : 'Costas', ordem: 0, pesoKg: null });
+      return json(route, { id });
+    },
+  });
+  await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=evolucao`);
+  await expect(page.getByRole('heading', { name: 'Fotos', exact: true })).toBeVisible();
+  return { ...api, corpos };
+}
+
+for (const largura of [390, 1280]) {
+  test(`data lida da foto no aparelho, um peso por dia e nada de EXIF no envio (${largura}px)`, async ({ page }) => {
+    const { corpos, pedidos, errosDaPagina } = await abrirComPesos(page, largura, [], PESOS());
+    await expect(page.getByText('Nenhuma foto ainda', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Adicionar fotos antigas' }).click();
+    const folha = page.getByRole('dialog', { name: 'Adicionar fotos antigas' });
+    const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher fotos da galeria' }).click()]);
+    const foto = async (nome: string, data: string) => ({ name: nome, mimeType: 'image/jpeg', buffer: comExif(await jpegFicticio(page, '#5a7d9a'), data) });
+    await seletor.setFiles([await foto('a.jpg', '2024:03:01 10:00:00'), await foto('b.jpg', '2024:03:01 10:01:00'), await foto('c.jpg', '2023:05:05 08:00:00')]);
+
+    // Duas do mesmo dia dividem a data e o peso; a do dia em que o aluno informou o peso vem preenchida e só de leitura.
+    const marco = folha.getByRole('group', { name: 'Fotos de 01/03/2024' });
+    const maio = folha.getByRole('group', { name: 'Fotos de 05/05/2023' });
+    await expect(marco.getByText('Aguardando envio')).toHaveCount(2);
+    await expect(marco.getByText('Data lida da foto.')).toBeVisible();
+    await expect(maio.getByText('91,0')).toBeVisible();
+    await expect(maio.getByText('Informado pelo aluno')).toBeVisible();
+    await expect(maio.getByRole('textbox', { name: /^Peso neste dia/ })).toHaveCount(0);
+
+    const peso = marco.getByRole('textbox', { name: /^Peso neste dia/ });
+    await peso.fill('824');
+    await expect(marco.getByText('Confira o peso: de 20 a 400 kg.')).toBeVisible();
+    await folha.getByRole('button', { name: 'Enviar 3 fotos' }).click();
+    expect(corpos).toHaveLength(0);
+    await expect(peso).toBeFocused();
+    await peso.fill('82,4');
+    await marco.getByRole('radio', { name: 'Frente', exact: true }).first().click();
+    await marco.getByRole('radio', { name: 'Costas', exact: true }).last().click();
+    await maio.getByRole('radio', { name: 'Frente', exact: true }).click();
+    await page.screenshot({ path: `test-results/evolucao/fotos-janela-${largura}.png` });
+    await folha.getByRole('button', { name: 'Enviar 3 fotos' }).click();
+    await expect(folha).toHaveCount(0);
+
+    expect(corpos).toHaveLength(3);
+    for (const corpo of corpos) {
+      const texto = corpo.toString('latin1');
+      expect(texto).not.toContain('Exif');
+      expect(texto).not.toContain(MARCA_DO_LOCAL);
+      expect(texto).not.toMatch(/filename="[abc]\.jpg"/);
+    }
+    // Um registro de peso só, o do dia que não tinha.
+    const pesos = pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/pesos'));
+    expect(pesos.map((p) => p.corpo)).toEqual([{ data: '2024-03-01', pesoKg: 82.4, observacao: null }]);
+    await expect(page.getByRole('group', { name: 'Fotos de 01/03/2024' }).getByText('82,4 kg')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Fotos de 01/03/2024' }).getByText('−8,6 kg')).toBeVisible();
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`"+ Peso" numa data antiga aparece na lista, em Comparar e no cartão Peso, e o peso atual não muda (${largura}px)`, async ({ page }) => {
+    const fotos: FotoDaLinha[] = [
+      DO_ALUNO,
+      { ...DO_ALUNO, fotoId: 'f1', origemId: 'u1', data: '2026-09-01' },
+      { ...DO_ALUNO, fotoId: 'f2', origem: 'HISTORICO', origemId: 'f2', data: '2023-05-05' },
+    ];
+    const { pedidos, errosDaPagina } = await abrirComPesos(page, largura, fotos, PESOS());
+    // O do aluno não se edita; o da equipe sim; a data sem peso oferece "+ Peso".
+    await expect(page.getByRole('group', { name: 'Fotos de 05/05/2023' }).getByText('91,0 kg')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Editar o peso de 05/05/2023' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Editar o peso de 10/10/2026' })).toBeVisible();
+    await page.getByRole('group', { name: 'Fotos de 10/10/2026' }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/evolucao/fotos-lista-${largura}.png` });
+    await page.getByRole('button', { name: 'Peso: adicionar em 01/09/2026' }).click();
+    const folha = page.getByRole('dialog', { name: 'Peso em 01/09/2026' });
+    const salvar = folha.getByRole('button', { name: 'Salvar peso' });
+    await expect(salvar).toBeDisabled();
+    await folha.getByRole('textbox', { name: /^Peso neste dia/ }).fill('82.4');
+    await salvar.click();
+    await expect(folha).toHaveCount(0);
+    expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/pesos')).map((p) => p.corpo)).toEqual([{ data: '2026-09-01', pesoKg: 82.4, observacao: null }]);
+    await expect(page.getByRole('group', { name: 'Fotos de 01/09/2026' }).getByText('82,4 kg')).toBeVisible();
+    // O cartão Peso lê o mesmo registro e o mais recente continua o de 10/10.
+    const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Peso', exact: true }) }).first();
+    await expect(cartao.getByText(/82,4/).first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Comparar', exact: true }).click();
+    // Datas de anos diferentes: os chips levam o ano.
+    for (const d of ['01/09/2026', '10/10/2026']) await page.getByRole('button', { name: d, exact: true }).click();
+    await expect(page.getByRole('group', { name: 'Prévia da comparação' }).getByText('82,4 kg')).toBeVisible();
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`filtros das fotos: data, peso e posição, sozinhos e juntos, na Lista e em Comparar (${largura}px)`, async ({ page }) => {
+    const fotos: FotoDaLinha[] = [
+      DO_ALUNO, { ...DO_ALUNO, fotoId: 'f1', perguntaId: 'costas', posicao: 'Costas', ordem: 1 },
+      { ...DO_ALUNO, fotoId: 'f2', origemId: 'u1', data: '2026-09-01' },
+      { ...DO_ALUNO, fotoId: 'f3', origem: 'HISTORICO', origemId: 'f3', data: '2023-05-05' },
+    ];
+    const { errosDaPagina } = await abrirComPesos(page, largura, fotos, PESOS());
+    const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Fotos', exact: true }) }).first();
+    const painel = page.getByRole('dialog', { name: 'Filtros das fotos' });
+    const abrir = () => cartao.getByRole('button', { name: /^Filtros, / }).click();
+    const aplicar = () => painel.getByRole('button', { name: /^(Aplicar filtros|Mostrar )/ }).click();
+    await expect(cartao.getByText('3 datas · 4 fotos')).toBeVisible();
+    await expect(cartao.getByLabel(/^Período: Desde o primeiro registro/)).toBeVisible();
+
+    await abrir();
+    await expect(painel.getByText('Menor peso: 80,0 kg')).toBeVisible();
+    await expect(painel.getByText('Maior peso: 91,0 kg')).toBeVisible();
+    await painel.getByRole('textbox', { name: /^Peso até/ }).fill('85');
+    await aplicar();
+    await expect(cartao.getByText('1 data sem peso não aparece')).toBeVisible();
+    await expect(cartao.getByText('1 data · 2 fotos')).toBeVisible();
+
+    await abrir();
+    await painel.getByRole('radio', { name: 'Costas', exact: true }).click();
+    await painel.getByRole('radio', { name: '3 meses', exact: true }).click();
+    await aplicar();
+    await expect(cartao.getByText('1 data · 1 foto', { exact: true })).toBeVisible();
+    // O chip da data entra no lugar do "Desde o primeiro registro".
+    await expect(cartao.getByLabel(/^Período: Desde o primeiro registro/)).toHaveCount(0);
+    await cartao.getByRole('tab', { name: 'Comparar', exact: true }).click();
+    await expect(cartao.getByText('1 data · 1 foto', { exact: true })).toBeVisible();
+    await expect(cartao.getByRole('button', { name: 'Frente', exact: true })).toHaveCount(0);
+
+    await abrir();
+    await painel.getByRole('radio', { name: 'Livre', exact: true }).click();
+    await aplicar();
+    await expect(cartao.getByText('Nenhuma foto com estes filtros')).toBeVisible();
+    await page.screenshot({ path: `test-results/evolucao/fotos-vazio-do-filtro-${largura}.png` });
+    // A barra e o vazio têm o mesmo atalho; aqui vale o do vazio.
+    await cartao.getByRole('button', { name: 'Limpar filtros' }).last().click();
+    await expect(cartao.getByText('3 datas · 4 fotos')).toBeVisible();
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const [largura, tema] of [[360, 'CLARO'], [390, 'ESCURO'], [430, 'CLARO'], [1280, 'ESCURO'], [1366, 'CLARO'], [1920, 'ESCURO'], [2560, 'CLARO'], [3440, 'CLARO']] as const) {
+  test(`guarda das fotos em ${largura}px: blocos em duas colunas só quando cabem três fotos em cada, sem rolagem lateral`, async ({ page }) => {
+    await page.addInitScript(([id, prefs]) => { try { localStorage.setItem(`treinos:${id}:preferencias`, prefs); } catch { /* quadro sem armazenamento */ } },
+      [TREINADOR.id, JSON.stringify({ tema, graficos: true })] as const);
+    const posicoes = ['Frente', 'Costas', 'Lado direito', 'Lado esquerdo'];
+    const fotos: FotoDaLinha[] = ['2026-10-10', '2026-09-01', '2023-05-05'].flatMap((data, d) => posicoes.slice(d).map((posicao, i) => (
+      { ...DO_ALUNO, fotoId: `${data}-${i}`, origem: d === 2 ? 'HISTORICO' as const : DO_ALUNO.origem, origemId: d === 2 ? `h${i}` : `u${d}`, data, perguntaId: posicao, posicao, ordem: i })));
+    const { errosDaPagina } = await abrirComPesos(page, largura, fotos, PESOS());
+    const blocos = page.getByTestId('bloco-de-fotos');
+    await expect(blocos).toHaveCount(3);
+    await blocos.first().scrollIntoViewIfNeeded();
+    const [a, b] = [await blocos.nth(0).boundingBox(), await blocos.nth(1).boundingBox()];
+    if (!a || !b) throw new Error('sem os blocos');
+    if (Math.abs(a.y - b.y) <= 1) expect(Math.min(a.width, b.width)).toBeGreaterThanOrEqual(3 * 180);
+    else expect(b.y).toBeGreaterThanOrEqual(a.y + a.height + 32);
+    expect(Math.abs(a.y - b.y) <= 1).toBe(largura === 1920 || largura === 3440); // em 2560 a aba já está em duas pilhas
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/evolucao/fotos-guarda-${largura}-${tema}.png` });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('aluno sem nenhum peso: o filtro diz isso e o resto funciona', async ({ page }) => {
+  const { errosDaPagina } = await abrirComPesos(page, 1280, [DO_ALUNO], []);
+  const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Fotos', exact: true }) }).first();
+  await cartao.getByRole('button', { name: /^Filtros, / }).click();
+  await expect(page.getByRole('dialog', { name: 'Filtros das fotos' }).getByText('Este aluno ainda não tem peso registrado.')).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('o aluno informou o peso do dia enquanto a tela estava aberta: a API recusa, a mensagem aparece e nada é sobrescrito', async ({ page }) => {
+  const pesos = PESOS();
+  const { errosDaPagina } = await abrirComPesos(page, 1280, [{ ...DO_ALUNO, fotoId: 'f1', data: '2026-09-01' }], pesos);
+  await page.getByRole('button', { name: 'Peso: adicionar em 01/09/2026' }).click();
+  pesos.push({ id: 'p3', data: '2026-09-01', pesoKg: 81, variacao: null, observacao: null, registradoPeloAluno: true });
+  const folha = page.getByRole('dialog', { name: 'Peso em 01/09/2026' });
+  await folha.getByRole('textbox', { name: /^Peso neste dia/ }).fill('82,4');
+  await folha.getByRole('button', { name: 'Salvar peso' }).click();
+  await expect(folha.getByText('O aluno informou o peso deste dia.')).toBeVisible();
+  expect(pesos.find((p) => p.data === '2026-09-01')?.pesoKg).toBe(81);
+  expect(errosDaPagina).toEqual([]);
 });

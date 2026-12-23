@@ -6,7 +6,10 @@ import {
   agendasDoPainel,
   agendasOcultasValidas,
   agendasParaBuscar,
+  agruparPeloComeco,
   agruparPorDia,
+  atualizacoesDaBusca,
+  resultadoDaBusca,
   alternarAgendaOculta,
   celulasDoMes,
   colunaDoDia,
@@ -35,6 +38,7 @@ import {
   janelasVizinhas,
   miniCalendario,
   modoDaVisao,
+  proximaPaginaDaLista,
   periodoDoCalendario,
   ROTULOS_DAS_HORAS,
   segundaDaSemana,
@@ -45,6 +49,7 @@ import {
   AGENDA_ATUALIZACOES,
   AGENDA_COMPROMISSOS,
 } from './agendaCalendario';
+import { somarDias } from './formatos';
 
 const HOJE = '2026-10-29'; // quinta-feira
 const em = (data: string, hora: string) => instanteDeBrasilia(data, hora);
@@ -54,7 +59,7 @@ const pessoal = (id: string, cor: AgendaPessoal['cor'] = 'AZUL'): AgendaPessoal 
 function compromisso(id: string, inicio: string, fim: string, extra: Partial<Compromisso> = {}): Compromisso {
   return {
     id, responsavelId: null, responsavelNome: null, inicio, fim, data: inicio.slice(0, 10), hora: '00:00', horaFim: '00:00',
-    duracaoMinutos: 60, local: null, observacao: null, cancelado: false, versao: 0, serieId: null, ocorrenciaDaSerie: null,
+    duracaoMinutos: 60, local: null, observacao: null, cancelado: false, versao: 0, serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null,
     totalDaSerie: null, lembretesMinutos: [30], participantes: [{ id: 'p1', nome: 'Ana', situacao: 'AGENDADO' }], ...extra,
   };
 }
@@ -116,8 +121,10 @@ describe('visões, endereço e período', () => {
     expect(lerEnderecoDoCalendario({ visao: 'ano', data: '2026-05-10' }, HOJE, 390)).toEqual({ visao: 'ano', data: '2026-05-10' });
   });
 
-  it('a visão padrão é Semana; o modo muda com a largura da janela (celular abaixo de 768 px, onde há a barra de baixo)', () => {
-    expect(visaoPadrao(390)).toBe('semana');
+  it('a visão padrão é a Lista no celular e a Semana no PC (22/12); o modo muda com a largura da janela (celular abaixo de 768 px, onde há a barra de baixo)', () => {
+    expect(visaoPadrao(390)).toBe('lista');
+    expect(modoDaVisao('lista', 390)).toBe('proximos');
+    expect(modoDaVisao('lista', 1280)).toBe('proximos');
     expect(visaoPadrao(1280)).toBe('semana');
     expect(agendaNoCelular(767)).toBe(true);
     expect(agendaNoCelular(768)).toBe(false);
@@ -145,6 +152,20 @@ describe('visões, endereço e período', () => {
     // O Mês são as 6 semanas desenhadas: da segunda da semana do dia 1 (28/09) por 42 dias.
     expect(periodoDoCalendario('mes', '2026-10-15')).toEqual({ de: '2026-09-28', ate: '2026-11-08' });
     expect(periodoDoCalendario('ano', '2026-10-15')).toEqual({ de: '2026-01-01', ate: '2026-12-31' });
+  });
+
+  it('a Lista vai da data ao fim da grade do mês e segue em páginas sem buraco, cada uma dentro da janela seguinte', () => {
+    const primeira = periodoDoCalendario('lista', HOJE);
+    expect(primeira).toEqual({ de: HOJE, ate: '2026-11-08' });
+    let { ate } = primeira;
+    for (let i = 0; i < 24; i += 1) {
+      const pagina = proximaPaginaDaLista(ate)!;
+      expect(pagina.de).toBe(somarDias(ate, 1));
+      expect(pagina.ate > pagina.de).toBe(true);
+      expect(janelaDaBusca('mes', pagina.de).ate).toBe(pagina.ate);
+      ate = pagina.ate;
+    }
+    expect(proximaPaginaDaLista('2100-12-31')).toBeNull();
   });
 
   it('Dia, Semana e Mês buscam a mesma janela, que contém o período de cada um; o Ano busca o ano', () => {
@@ -182,6 +203,7 @@ describe('visões, endereço e período', () => {
   it('anterior e próximo de cada visão; nunca sai de 2000 a 2100', () => {
     expect(deslocarCalendario('dia', HOJE, 1)).toBe('2026-10-30');
     expect(deslocarCalendario('semana', HOJE, -1)).toBe('2026-10-22');
+    expect(deslocarCalendario('lista', HOJE, 1)).toBe('2026-11-05');
     expect(deslocarCalendario('mes', '2026-03-31', -1)).toBe('2026-02-28');
     expect(deslocarCalendario('ano', '2026-10-29', 1)).toBe('2027-10-29');
     expect(deslocarCalendario('dia', '2000-01-01', -1)).toBe('2000-01-01');
@@ -198,6 +220,7 @@ describe('visões, endereço e período', () => {
     expect(tituloDoCalendario('semana', '2026-12-30')).toBe('28 dez. 2026–3 jan. 2027');
     expect(tituloDoCalendario('mes', HOJE)).toBe('outubro de 2026');
     expect(tituloDoCalendario('ano', HOJE)).toBe('2026');
+    expect(tituloDoCalendario('lista', HOJE)).toBe('a partir de 29 out. 2026');
   });
 });
 
@@ -349,14 +372,14 @@ describe('contagem do Ano', () => {
 
   it('soma compromissos, eventos e atualizações do dia; dia sem nada fica de fora', () => {
     const mapa = contagemDoAno(resumo, [atualizacao('u1', HOJE), atualizacao('u2', '2026-11-02'), atualizacao('u3', null)], { ocultas: [], semEventos: false });
-    expect(mapa.get(HOJE)).toEqual({ compromissos: 2, eventos: 1, atualizacoes: 1, total: 4 });
-    expect(mapa.get('2026-11-02')).toEqual({ compromissos: 0, eventos: 0, atualizacoes: 1, total: 1 });
+    expect(mapa.get(HOJE)).toEqual({ compromissos: 2, eventos: 1, atualizacoes: 1, extras: 0, total: 4 });
+    expect(mapa.get('2026-11-02')).toEqual({ compromissos: 0, eventos: 0, atualizacoes: 1, extras: 0, total: 1 });
     expect(mapa.has('2026-10-30')).toBe(false);
   });
 
   it('zera o que está escondido ou sem eventos', () => {
     const mapa = contagemDoAno(resumo, [atualizacao('u1', HOJE)], { ocultas: [AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES], semEventos: false });
-    expect(mapa.get(HOJE)).toEqual({ compromissos: 0, eventos: 1, atualizacoes: 0, total: 1 });
+    expect(mapa.get(HOJE)).toEqual({ compromissos: 0, eventos: 1, atualizacoes: 0, extras: 0, total: 1 });
     const sem = contagemDoAno(resumo, [], { ocultas: [AGENDA_COMPROMISSOS], semEventos: true });
     expect(sem.size).toBe(0);
   });
@@ -485,5 +508,19 @@ describe('larguraDoMesNoAno', () => {
     expect(1952 - (4 * larguraDoMesNoAno(1952, 4, 16) + 3 * 16)).toBeLessThan(8);
     expect(larguraDoMesNoAno(2832, 6, 16)).toBe(458);
     expect(larguraDoMesNoAno(358, 1, 16)).toBe(357);
+  });
+});
+
+describe('busca da agenda (22/12)', () => {
+  it('o que vem do mais perto ao mais longe; o que passou, do mais recente ao mais antigo', () => {
+    const em = (id: string, data: string) => ({ ...evento(id, '09:00', '10:00'), data, dataFim: data });
+    const r = resultadoDaBusca([em('longe', '2027-01-10'), em('ontem', somarDias(HOJE, -1)), em('hoje', HOJE), em('antes', somarDias(HOJE, -30))], HOJE);
+    expect(r.proximos.map((i) => i.data)).toEqual([HOJE, '2027-01-10']);
+    expect(r.anteriores.map((i) => i.data)).toEqual([somarDias(HOJE, -1), somarDias(HOJE, -30)]);
+    expect(agruparPeloComeco([...r.proximos, em('outro', HOJE)]).map((d) => [d.data, d.itens.length])).toEqual([[HOJE, 2], ['2027-01-10', 1]]);
+  });
+  it('a atualização é achada pelo nome do aluno, sem acento', () => {
+    const a = (nomeAluno: string | null) => ({ nomeAluno }) as AtualizacaoDaLista;
+    expect(atualizacoesDaBusca([a('Ângela Fictícia'), a('Bruno'), a(null)], 'angela').map((x) => x.nomeAluno)).toEqual(['Ângela Fictícia']);
   });
 });

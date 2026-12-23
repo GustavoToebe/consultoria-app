@@ -27,7 +27,8 @@ identificação); se não for nenhuma, é neutro.
 - **Marca:** um `Botao primario` por tela ou área e o indicador pequeno do item ativo. Nada mais, sem decisão nova.
 - **Ação (visual-ponytail, 17/11):** a cor de ação (índigo por padrão; cada pessoa troca em Ajustes, `preferencias.corDeAcao`)
   pinta só três coisas: ação de construção (`Botao tipo="acao"`: adicionar, usar modelo, trocar, duplicar), aba ativa e o
-  item em edição (`coresDaEdicao` + `SeloEditando`). Excluir é `perigoTexto` com texto, nunca só o ícone.
+  item em edição (`coresDaEdicao` + `SeloEditando`). No treino do aluno ela também é o fundo cheio do principal
+  (`Botao tipo="acaoCheia"`, 22/12: Começar, Continuar, Ver resumo, Próximo, Concluir), um por tela; em nenhum outro lugar. Excluir é `perigoTexto` com texto, nunca só o ícone.
 - **Situação:** `Selo` em pílula com ponto. Âmbar = pendência ou decisão de alguém ("Para revisar", "Falta a carga");
   vermelho = atraso, erro, valor inválido ou ação destrutiva; rascunho sem erro e quem só espera = `neutro`.
 - **Categoria:** `Selo categoria` (pílula escura, texto na cor) e as marcas de macro; nunca verde nem vermelho.

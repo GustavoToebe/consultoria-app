@@ -1,9 +1,10 @@
+import { useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react-native';
 import { useId, useState, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
 import { Switch } from '../../components/ui/switch';
-import type { PerguntaDaRegra } from '../../api/tipos';
+import type { PerguntaDaRegra, TipoDeRegraDeAtencao } from '../../api/tipos';
 import type { OpcaoSuspensa } from '../../dominio/escolhaSuspensa';
 import { contornoDoCartao } from '../../dominio/preferencias';
 import {
@@ -13,6 +14,7 @@ import {
 import { useTema } from '../../tema/TemaProvider';
 import { contornoDoCampoPintado } from './cartaoDaRegra';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
@@ -53,27 +55,37 @@ export function CascaDaRegra({ modelo, ligado, controle, children }: {
   const { cores, bordas, variante, preferencias } = useTema();
   const { width } = useWindowDimensions();
   const pintura = ligado ? superficiePintada(cores.acao, cores.superficie, variante, cores) : null;
+  // A regra pedida pelo "Ajustar regra" (`?regra=`): a tela rola até ela (`AbrirNaRegra`) e o anel diz qual é, mesmo quando
+  // todos os cartões já cabem na janela.
+  const { regra } = useLocalSearchParams<{ regra?: string }>();
+  const pedida = regra === modelo.tipo;
   return (
-    <View testID={`regra-${modelo.tipo}`}
-      style={[
-        estilos.cartao,
-        { padding: espaco(width >= LARGURA_MENU_LATERAL ? 2.5 : 2), borderWidth: bordas.bloco, boxShadow: cores.sombra },
-        pintura ? [fundoPintado(pintura), { borderColor: cores.acao }] : { backgroundColor: cores.superficie, borderColor: contornoDoCartao(cores, preferencias.contraste) },
-      ]}>
-      <View style={estilos.cabeca}>
-        <View style={estilos.titulo}>
-          <Texto variante="bloco" nivel={3}>{modelo.titulo}</Texto>
-          <Texto variante="suave">{modelo.descricao}</Texto>
-          {/* Modelo sem número (Nota no treino): a ajuda não tem a frase do número para ir embaixo; fica atrás do "Saiba mais"
-              (07/12: o texto longo deixava o cartão mais alto que os vizinhos), na edição e na leitura. */}
-          {!modelo.campo && modelo.ajuda ? <SaibaMais titulo={modelo.titulo} texto={modelo.ajuda} /> : null}
+    <AlvoDeRolagem chave={chaveDaRegra(modelo.tipo)} style={estilos.alvoDaRolagem}>
+      <View testID={chaveDaRegra(modelo.tipo)} nativeID={chaveDaRegra(modelo.tipo)} tabIndex={pedida ? -1 : undefined}
+        style={[
+          estilos.cartao,
+          { padding: espaco(width >= LARGURA_MENU_LATERAL ? 2.5 : 2), borderWidth: bordas.bloco, boxShadow: cores.sombra },
+          pintura ? [fundoPintado(pintura), { borderColor: cores.acao }] : { backgroundColor: cores.superficie, borderColor: contornoDoCartao(cores, preferencias.contraste) },
+          pedida ? { outlineColor: cores.anelFoco, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2 } : null,
+        ]}>
+        <View style={estilos.cabeca}>
+          <View style={estilos.titulo}>
+            <Texto variante="bloco" nivel={3}>{modelo.titulo}</Texto>
+            <Texto variante="suave">{modelo.descricao}</Texto>
+            {/* Modelo sem número (Nota no treino): a ajuda não tem a frase do número para ir embaixo; fica atrás do "Saiba mais"
+                (07/12: o texto longo deixava o cartão mais alto que os vizinhos), na edição e na leitura. */}
+            {!modelo.campo && modelo.ajuda ? <SaibaMais titulo={modelo.titulo} texto={modelo.ajuda} /> : null}
+          </View>
+          {controle ?? null}
         </View>
-        {controle ?? null}
+        {children}
       </View>
-      {children}
-    </View>
+    </AlvoDeRolagem>
   );
 }
+
+/** Destino da rolagem, `testID` e id na web do cartão de um modelo. */
+export const chaveDaRegra = (tipo: TipoDeRegraDeAtencao) => `regra-${tipo}`;
 
 /**
  * "Saiba mais" do cartão (07/12): botão de abrir e fechar (`aria-expanded`, `aria-controls` na web) com alvo de 44 px; aberto,
@@ -281,6 +293,7 @@ const estilos = StyleSheet.create({
   // `flexGrow`: na `Grade` de 2 ou 3 colunas o cartão enche a célula esticada (mesma altura na linha); não `flex: 1`, que
   // na pilha do celular (altura automática) poderia encolher o cartão.
   cartao: { borderRadius: RAIO, gap: espaco(2), flexGrow: 1 },
+  alvoDaRolagem: { flexGrow: 1 },
   cabeca: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
   // O título alinha ao meio do alvo de 44 px do interruptor.
   titulo: { flex: 1, minWidth: 0, gap: 2, paddingTop: espaco(1.25) },

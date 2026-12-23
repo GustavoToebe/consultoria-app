@@ -39,6 +39,11 @@ public final class PushDtos {
     /** {@code GET|PUT /eu/preferencias-de-push}: o aviso de pontos de atenção na conta do membro ({@code usuario.push_atencao}). */
     public record PreferenciasDePush(@NotNull(message = "Informe se quer o aviso.") Boolean atencao) { }
 
+    /** {@code GET|PUT /aluno/preferencias-de-push}: o lembrete diário da aluna e se ele faz sentido para ela. */
+    public record PreferenciaDoLembrete(boolean lembreteDiario, boolean lembreteDisponivel) { }
+
+    public record AlterarLembrete(@NotNull(message = "Informe se quer o lembrete.") Boolean lembreteDiario) { }
+
     /** Exportação do aluno (LGPD): só que existe, de que aparelho e desde quando; nunca o valor. */
     public record PushExportado(String plataforma, Instant registradoEm) { }
 }

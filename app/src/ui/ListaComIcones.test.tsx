@@ -56,9 +56,18 @@ it('4 em 2 colunas: duas linhas de 2; 4 em 4: uma linha', () => {
   expect(linhas(montar(4, 4))).toEqual([4]);
 });
 
-it('a última linha divide a largura: 5 em 4 colunas = 3 + 2; 3 em 2 = 2 + 1', () => {
+it('linha incompleta: 5 em 4 colunas = 3 + 2; 3 em 2 = 2 + 1', () => {
   expect(linhas(montar(5, 4))).toEqual([3, 2]);
   expect(linhas(montar(3, 2))).toEqual([2, 1]);
+});
+
+it('os itens não se espalham (22/12): até 420 px cada, e a linha incompleta segue as colunas da de cima', () => {
+  const celulasPorLinha = (r: ReactTestRenderer) => r.root
+    .findAll((n) => String(n.type) === 'View' && n.props.role === undefined && StyleSheet.flatten(n.props.style)?.flexDirection === 'row')
+    .map((l) => l.findAll((n) => String(n.type) === 'View' && StyleSheet.flatten(n.props.style)?.maxWidth === 420).length);
+  for (const n of [2, 3, 4]) expect(celulasPorLinha(montar(n, 4))).toEqual([n]);
+  expect(celulasPorLinha(montar(5, 4))).toEqual([3, 3]);
+  expect(celulasPorLinha(montar(3, 2))).toEqual([2, 2]);
 });
 
 it('menos itens que colunas: uma linha só com os que há', () => {

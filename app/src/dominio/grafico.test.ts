@@ -1,4 +1,4 @@
-import { caminhoReto, caminhoSuave, fracaoNoEixo, marcasDaEscala, marcasDoEixo } from './grafico';
+import { caminhoReto, caminhoSuave, escalaRedonda, fracaoNoEixo, marcasDaEscala, marcasDeMinutos, marcasDoEixo } from './grafico';
 
 describe('gráfico', () => {
   it('caminhoSuave liga todos os pontos com uma curva por trecho', () => {
@@ -57,5 +57,24 @@ describe('gráfico', () => {
   it('marcas do eixo ficam dentro da faixa', () => {
     const marcas = marcasDoEixo(81.2, 94.1);
     expect(marcas.every((v) => v >= 81.2 && v <= 94.1)).toBe(true);
+  });
+
+  it('escala redonda: pontas redondas, folga dos dois lados e nunca abaixo de zero', () => {
+    expect(escalaRedonda([35, 35])).toEqual({ min: 30, max: 40, passo: 5 });
+    expect(escalaRedonda([20, 60])).toEqual({ min: 0, max: 80, passo: 20 });
+    expect(escalaRedonda([62.5, 70])).toEqual({ min: 60, max: 80, passo: 10 });
+    expect(escalaRedonda([1, 2])).toEqual({ min: 0, max: 3, passo: 1 });
+    expect(escalaRedonda([1200, 1500])).toEqual({ min: 1000, max: 1600, passo: 200 });
+  });
+
+  it('barras de minutos começam no zero com pelo menos três marcas', () => {
+    expect(marcasDeMinutos(65)).toEqual([0, 30, 60, 90]);
+    expect(marcasDeMinutos(4)).toEqual([0, 5, 10]);
+    expect(marcasDeMinutos(60)).toEqual([0, 15, 30, 45, 60]);
+    for (const m of [1, 20, 95, 130, 700]) {
+      const marcas = marcasDeMinutos(m);
+      expect(marcas.length).toBeGreaterThanOrEqual(3);
+      expect(marcas[marcas.length - 1]).toBeGreaterThanOrEqual(m);
+    }
   });
 });

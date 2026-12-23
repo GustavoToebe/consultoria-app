@@ -128,6 +128,17 @@ publica `situacao = TRIAL` com `vigenteAte` (último dia válido, inclusive) e, 
   coluna anulável) e `IntegracaoCentralIntegrationTest` (`linhaLocalDeTesteSemContratacaoEAssumidaPeloPutEPelaAdocao`,
   `sincronizacaoAdotaALinhaSemContratacaoEDepoisSoAMesmaContratacaoGrava`).
 
+**Assinatura em atraso (`ATRASO_PAGAMENTO`, contrato 6.7.1, 22/12).** Vale só com a chave global (`BLOQUEADA`, `acessoLiberado=false`
+e esse código em `motivoBloqueio`). Mesmo desenho do teste encerrado: o Administrador (`CONTA_LER`) entra, o `/eu` traz
+`bloqueio.motivo = ATRASO_PAGAMENTO` e os `403` dele trazem o código em `fieldErrors[0].field` (os da equipe e do aluno vêm sem `fieldErrors`); a lista dele é só a de pagar: `GET /eu`,
+refresh, logout, `GET /termos`, `POST /termos/aceite`, `GET /minha-conta`, `GET /minha-conta/consumo` e
+`/minha-conta/cobrancas/{id}/pagar`, `/asaas/pix` e `/situacao`. Equipe: "O acesso desta consultoria está suspenso. Fale com o
+administrador da consultoria."; aluno: o texto de sempre. O app mostra a tela "Pagamento em atraso". O código nunca aparece como texto.
+
+**Pagou e o webhook falhou (22/12).** Se o `GET /minha-conta` vem com `situacaoComercial = ATIVA` da Central e a API ainda bloqueia a
+consultoria, a `FonteDaContaCentral` roda a sincronização na hora (vale para os dois códigos), no máximo uma vez por minuto por
+consultoria (mapa em memória). O app recarrega a Minha conta depois do pagamento.
+
 ## 4.2. Assinatura pelo app (contrato 6.7, 14/12/2026)
 
 O Administrador escolhe o plano e assina no fim do teste; o pagamento segue pelas rotas de cobrança que já existem

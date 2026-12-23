@@ -31,7 +31,8 @@ import { ResumoDoAluno } from '../../../treinador/ResumoDoAluno';
 import { CartaoPeso } from '../../../treinador/CartaoPeso';
 import { CartaoAvaliacaoFisica } from '../../../treinador/CartaoAvaliacaoFisica';
 import { CartaoFotos } from '../../../fotos/CartaoFotos';
-import { CartaoProgresso } from '../../../treinador/CartaoProgresso';
+import { ProgressoPorExercicio } from '../../../treinador/evolucao/ProgressoPorExercicio';
+import { periodoInicial, SeletorDePeriodo } from '../../../treinador/evolucao/SeletorDePeriodo';
 import { CartaoEsforcoEDuracao } from '../../../treinador/treinoConcluido/CartaoEsforcoEDuracao';
 import { CartaoPastas, useRenovarPasta } from '../../../treinador/CartaoPastas';
 import { CartaoAnamnese } from '../../../treinador/anamnese/CartaoAnamnese';
@@ -108,6 +109,10 @@ export default function FichaAluno() {
   // Encerrar o contrato ou inativar pelo painel do menu ⋯ muda as cobranças: o cartão Plano contratado é remontado.
   const [geracaoFinanceiro, setGeracaoFinanceiro] = useState(0);
   const acompanhamento = useAcompanhamentoDoAluno(id ?? '', geracaoPastas);
+  // O período único da Evolução (22/12) mora aqui para sobreviver à troca de aba; `mexeu` diz se a pessoa já escolheu um.
+  const [periodoDaAba, setPeriodoDaAba] = useState(() => ({ ...periodoInicial(), mexeu: false }));
+  const verTudo = periodoDaAba.escolha === 'TUDO' ? undefined : () => setPeriodoDaAba({ ...periodoInicial('TUDO'), mexeu: true });
+  const naEvolucao = { periodo: periodoDaAba.periodo, aoVerTudo: verTudo };
   const renovacao = useRenovarPasta(aluno ? cicloDoAluno(aluno.diasAtualizacao, padrao) : null, mudouPastas);
   const [menu, setMenu] = useState(false);
   const [confirmarSituacao, setConfirmarSituacao] = useState(false);
@@ -240,16 +245,22 @@ export default function FichaAluno() {
       // concluídas, que só existem com a chave do retorno.
       case 'progresso':
         return retornoHabilitado ? (
-          <View style={[estilos.blocoDoProgresso, esticar ? estilos.esticar : null]}><CartaoProgresso alunoId={a.id} /><CartaoEsforcoEDuracao alunoId={a.id} esticar={esticar} /></View>
-        ) : <CartaoProgresso alunoId={a.id} esticar={esticar} />;
+          <View style={[estilos.blocoDoProgresso, esticar ? estilos.esticar : null]}>
+            <ProgressoPorExercicio alunoId={a.id} pastas={acompanhamento.dados?.pastas ?? []} {...naEvolucao} />
+            <CartaoEsforcoEDuracao alunoId={a.id} esticar={esticar} {...naEvolucao} />
+          </View>
+        ) : <ProgressoPorExercicio alunoId={a.id} pastas={acompanhamento.dados?.pastas ?? []} esticar={esticar} {...naEvolucao} />;
       // A meta na chave: salvar outra meta na ficha busca o peso de novo, e as cores vêm da meta de cada item.
-      case 'peso': return <CartaoPeso key={`${geracaoPeso}:${a.metaDoPeso ?? ''}`} alunoId={a.id} style={esticar ? estilos.esticar : undefined} />;
+      case 'peso': return <CartaoPeso key={`${geracaoPeso}:${a.metaDoPeso ?? ''}`} alunoId={a.id} style={esticar ? estilos.esticar : undefined} {...naEvolucao} />;
       // Geração e meta como props (não na `key`): o registrar peso da folha sobe a geração e remontar fecharia a folha.
       case 'avaliacaoFisica': return <CartaoAvaliacaoFisica alunoId={a.id} alunoNome={a.nome} anonimizado={a.anonimizado} geracaoPeso={geracaoPeso} metaDoPeso={a.metaDoPeso ?? null}
-        aoRegistrarPeso={() => setGeracaoPeso((g) => g + 1)} esticar={esticar} />;
+        aoRegistrarPeso={() => setGeracaoPeso((g) => g + 1)} esticar={esticar} {...naEvolucao} />;
       case 'exames': return <CartaoExames alunoId={a.id} anonimizado={a.anonimizado} esticar={esticar} />;
       case 'fotos': return <CartaoFotos alunoId={a.id} autorizadoEm={a.usoDeImagemAutorizadoEm} aoRecarregar={recarregar} style={esticar ? estilos.esticar : undefined}
-        podeAdicionarAntigas={pode('FOTO_HISTORICA_ALTERAR') && !a.anonimizado} />;
+        // Só depois de a pessoa escolher um período: as fotos antigas são de antes dos 12 meses de partida e sumiriam sem aviso.
+        periodo={periodoDaAba.mexeu ? periodoDaAba.periodo : undefined}
+        podeAdicionarAntigas={pode('FOTO_HISTORICA_ALTERAR') && !a.anonimizado}
+        aoMudarPeso={pode('ALUNO_SENSIVEL_ALTERAR') && !a.anonimizado ? () => setGeracaoPeso((g) => g + 1) : undefined} />;
       // Sem cartão em volta: as quatro seções são os cartões (dentro de um cartão vai divisor, não outro contorno). Em duas
       // colunas (24/11), os blocos de cada uma seguem as seções dela (`colunas`, do `BlocosDaFicha`).
       case 'dadosDoAluno': return <DadosDoAluno aluno={a} padrao={padrao} metaPadrao={daConsultoria?.meta ?? null} aoAlterar={definir} editando={editando} aoEditar={setEditando} colunas={colunas} />;
@@ -282,27 +293,29 @@ export default function FichaAluno() {
     const lista = blocosDaAba(aba, contexto);
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
     if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
+    const seletor = aba === 'evolucao' ? <SeletorDePeriodo valor={periodoDaAba} aoMudar={(p) => setPeriodoDaAba({ ...p, mexeu: true })} /> : null;
     // Tela larga (24/11): Acompanhamento e Evolução em duas pilhas quando cada uma tem 1000 px (2560 em diante), equilibradas
     // pela altura medida (Evolução 28/11; Acompanhamento 11/12).
     const pilhas = aba === 'evolucao' ? (evolucaoEmDuasPilhas(lista, largura, espaco(3)) ? lista : null)
       : aba === 'acompanhamento' ? acompanhamentoEmDuasPilhas(lista, largura, espaco(3)) : null;
     // Texto B (14/12): alvenaria pela altura medida (`ColunasMedidas`): a distribuição é a que deixa as duas colunas terminarem
     // mais perto, congelada por largura; só o cartão sozinho numa coluna estica (`ateABase`) e, com dois ou mais, a diferença fica
-    // no fim da coluna (15/12). O 1º bloco abre a pilha da esquerda (Frequência no topo, 11/12). Mudar de coluna
+    // no fim da coluna (15/12). O 1º bloco abre a pilha da esquerda (Frequência no topo, 11/12) e a Avaliação física, a da direita. Mudar de coluna
     // não remonta o cartão (posição absoluta, a ordem do DOM é a da lista).
     if (pilhas) {
-      return <ColunasMedidas key={`${aba}:${a.id}`} colunas={() => 2} vao={espaco(3)} congelar assentar ateABase idDasPecas={`ficha-${aba}`}
+      return <>{seletor}<ColunasMedidas key={`${aba}:${a.id}`} colunas={() => 2} vao={espaco(3)} congelar assentar ateABase idDasPecas={`ficha-${aba}`}
         pecas={[
-          ...pilhas.map((b, i) => ({ chave: b, coluna: i === 0 ? 0 : undefined, conteudo: (esticar: boolean) => bloco(b, a, undefined, esticar) })),
+          ...pilhas.map((b, i) => ({ chave: b, coluna: i === 0 ? 0 : b === 'avaliacaoFisica' ? 1 : undefined, conteudo: (esticar: boolean) => bloco(b, a, undefined, esticar) })),
           // Adesão da dieta (18/12): peça própria no fim, para não mudar a ordem nem o equilíbrio dos cartões que já estavam.
           ...(aba === 'acompanhamento' && pilhas.includes('agua') && pode('DIETA_LER')
             ? [{ chave: 'adesaoDaDieta', coluna: undefined, conteudo: (esticar: boolean) => <CartaoAdesaoDaDieta alunoId={a.id} esticar={esticar} /> }]
             : []),
-        ]} />;
+        ]} /></>;
     }
     const contagens = lista.filter((b) => CONTAGENS.includes(b));
     return (
       <>
+        {seletor}
         {/* Frequência e mobilidade (um cartão) e Água são o mesmo tipo de contagem: lado a lado no PC, com a mesma altura
             (a linha estica e cada cartão cresce até ela), uma embaixo da outra no celular. */}
         {contagens.length > 0 ? (

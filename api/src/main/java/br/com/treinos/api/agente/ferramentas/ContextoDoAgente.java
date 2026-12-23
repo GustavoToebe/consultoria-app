@@ -28,18 +28,37 @@ public final class ContextoDoAgente {
     private final UUID mensagemId;
     private final UUID alunoContextoId;
     private final String textoDoTurno;
+    private final String textoAnterior;
     private final List<String> etapas = new ArrayList<>();
     private PreferenciaSalva preferenciaSalva;
+    private UUID propostaId;
 
-    /** {@code textoDoTurno}: o que o treinador escreveu NESTA mensagem (não o histórico nem o que o modelo leu de volta). */
-    public ContextoDoAgente(UUID mensagemId, UUID alunoContextoId, String textoDoTurno) {
+    /**
+     * {@code textoDoTurno}: o que o treinador escreveu NESTA mensagem (não o histórico nem o que o modelo leu de volta).
+     * {@code textoAnterior}: a mensagem dele logo antes desta, na mesma conversa.
+     */
+    public ContextoDoAgente(UUID mensagemId, UUID alunoContextoId, String textoDoTurno, String textoAnterior) {
         this.mensagemId = mensagemId;
         this.alunoContextoId = alunoContextoId;
         this.textoDoTurno = textoDoTurno == null ? "" : textoDoTurno;
+        this.textoAnterior = textoAnterior == null ? "" : textoAnterior;
     }
 
     public String textoDoTurno() {
         return textoDoTurno;
+    }
+
+    public List<String> ultimasMensagensDaPessoa() {
+        return List.of(textoAnterior, textoDoTurno);
+    }
+
+    /** A ação sensível proposta nesta mensagem (no máximo uma). */
+    public UUID propostaId() {
+        return propostaId;
+    }
+
+    public void propostaId(UUID id) {
+        this.propostaId = id;
     }
 
     public UUID mensagemId() {

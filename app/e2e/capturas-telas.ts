@@ -9,7 +9,7 @@ import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.
 /**
  * Telas da prancha de `capturas-paletas.spec.ts` que vieram com a verificação final de
  * `docs/planos/hierarquia-visual-tres-temas.md`: editor de treino, folha "Usar receita", ficha do aluno, treino do aluno
- * com a barra de descanso aberta, Comunidade do aluno, mural da equipe (Avisos e Alunos) e o alimento novo sem macros.
+ * com a barra de descanso aberta, Comunidade do aluno, mural da equipe e o alimento novo sem macros.
  * Rotas e dados copiados dos e2e de cada tela (editor-de-treino-reorganizado, editor-clareza, ficha-em-abas,
  * treino-ao-vivo, comunidade, biblioteca-catalogo). `pronto` também faz o caminho até o estado da captura. Só dados fictícios.
  */
@@ -109,9 +109,9 @@ const POSTS: PostDoMural[] = [
   post('p6', 'RESULTADO', 'Treino concluído: Pernas.', { ...doAluno, autorNome: 'Aluna Fictícia de Teste', autorApelido: null, criadoEm: '2026-10-18T07:30:00-03:00', reacoes: { FORCA: 3 } }),
 ];
 const pagina = (content: PostDoMural[]): PaginaDoMural => ({ content, totalElements: content.length });
-/** Como a API: cada aba pede um `?tipo=` por vez. */
+/** Como a API: os posts dos `?tipo=` pedidos. */
 const mural = (p: PedidoFalso, route: Route) =>
-  json(route, pagina(POSTS.filter((x) => !p.busca.get('tipo') || x.tipo === p.busca.get('tipo'))));
+  json(route, pagina(POSTS.filter((x) => !p.busca.has('tipo') || p.busca.getAll('tipo').includes(x.tipo))));
 const AULA = {
   id: 'a1', titulo: 'Vídeo de técnica', descricao: 'Pauta do vídeo de teste.', videoUrl: 'https://exemplo.test/video', capaId: null,
   playlistId: null, ordem: 0, publicada: true, criadaEm: '2026-10-19T12:00:00-03:00', totalComentarios: 0,
@@ -206,18 +206,10 @@ export const TELAS_NOVAS: Tela[] = [
     },
   },
   {
-    nome: 'mural-equipe-avisos', caminho: '/treinador/comunidade?aba=mural',
+    nome: 'mural-equipe', caminho: '/treinador/comunidade?aba=mural',
     rotas: rotasDaComunidadeDaEquipe,
     pronto: async (page) => {
-      await expect(page.getByRole('radio', { name: 'Avisos', exact: true })).toBeChecked();
-      await expect(page.getByText('Aviso fictício: o treino coletivo de sábado começa às 8h.')).toBeVisible();
-    },
-  },
-  {
-    nome: 'mural-equipe-alunos', caminho: '/treinador/comunidade?aba=mural&mural=alunos',
-    rotas: rotasDaComunidadeDaEquipe,
-    pronto: async (page) => {
-      await expect(page.getByRole('radio', { name: 'Alunos', exact: true })).toBeChecked();
+      await expect(page.getByTestId('coluna-dos-avisos').or(page.getByTestId('avisos-no-topo'))).toBeVisible();
       await expect(page.getByText('Semana de constância, time! Quatro treinos feitos.')).toBeVisible();
     },
   },

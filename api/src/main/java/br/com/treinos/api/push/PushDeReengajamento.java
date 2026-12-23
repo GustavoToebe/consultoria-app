@@ -44,6 +44,15 @@ public class PushDeReengajamento {
 
     /** Verdadeiro se ao menos um aparelho aceitou. Chave desligada, aluno que deixou de ser elegível, sem token ou falha: falso. */
     public boolean enviar(UUID consultoriaId, UUID usuarioId, String corpo) {
+        return enviar(consultoriaId, usuarioId, TipoDePush.REENGAJAMENTO, corpo);
+    }
+
+    /** Automações: o aviso fixo de mensagem nova, fora da fila (a mensagem já está no app; este é só o toque no celular). */
+    public boolean avisarMensagem(UUID consultoriaId, UUID usuarioId) {
+        return enviar(consultoriaId, usuarioId, TipoDePush.MENSAGEM, TipoDePush.MENSAGEM.corpo());
+    }
+
+    private boolean enviar(UUID consultoriaId, UUID usuarioId, TipoDePush tipo, String corpo) {
         if (!propriedades.habilitado() || !fila.elegivel(consultoriaId, usuarioId)) {
             return false;
         }
@@ -55,13 +64,13 @@ public class PushDeReengajamento {
         List<String> parte = tokens.subList(0, Math.min(tokens.size(), ExpoCliente.MAXIMO_POR_CHAMADA));
         List<String> erros;
         try {
-            erros = expo.enviar(parte, parte.stream().map(t -> TipoDePush.REENGAJAMENTO).toList(),
+            erros = expo.enviar(parte, parte.stream().map(t -> tipo).toList(),
                     parte.stream().map(t -> corpo).toList());
         } catch (FalhaNoEnvio e) {
-            LOG.warn("Push de reengajamento não enviado ({}).", e.codigo());
+            LOG.warn("Push direto não enviado ({}).", e.codigo());
             return false;
         } catch (RuntimeException e) {
-            LOG.warn("Push de reengajamento não enviado ({}).", e.getClass().getSimpleName());
+            LOG.warn("Push direto não enviado ({}).", e.getClass().getSimpleName());
             return false;
         }
         boolean algum = false;

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BookOpen, Dumbbell, FileSignature, FileText, FlaskConical, IdCard, KeyRound, LogOut, SlidersHorizontal, Users } from 'lucide-react-native';
+import { BookOpen, Dumbbell, FileSignature, FileText, FlaskConical, IdCard, KeyRound, LogOut, MessageCircle, SlidersHorizontal, Users } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -51,6 +51,7 @@ import { InterruptorDeMarcarAlimentos } from './InterruptorDeMarcarAlimentos';
 import { LinhaDaSincronizacao } from './LinhaDaSincronizacao';
 import { LinhaExcluirConta } from './LinhaExcluirConta';
 import { PreferenciasDaAgua } from './PreferenciasDaAgua';
+import { BotaoDaPreviaDoAluno, PreviaDaAcaoDoAluno } from './PreviaDaAcaoDoAluno';
 import { BlocoDaConta, LinhaDaConta, SecaoDaConta } from './SecaoDaConta';
 
 type Detalhe = 'perfil' | 'dados' | 'senha' | 'aparencia' | 'academia';
@@ -163,6 +164,7 @@ export function TelaDaConta() {
         <LinhaDaConta titulo="Minha academia" resumo={preferencias.academia ? 'O app sugere só cargas que dá para montar' : 'Anilhas, pilha das máquinas e halteres'} Icone={Dumbbell}
           aoTocar={() => setAberto('academia')} />
         <LinhaDaSincronizacao />
+        <LinhaDaConta titulo="Mensagens" resumo="Recados da consultoria e as suas respostas" Icone={MessageCircle} href="/aluno/mensagens" />
         <LinhaDaConta titulo="Meus exames" resumo="Envie e veja seus exames de sangue" Icone={FlaskConical} href="/aluno/exames" />
         <LinhaDaConta titulo="Ajuda" resumo="Primeiros passos e tutorial" Icone={BookOpen} href="/aluno/ajuda" />
       </SecaoDaConta>
@@ -213,7 +215,9 @@ export function TelaDaConta() {
       {detalhe === 'academia' ? <FolhaMinhaAcademia aoFechar={fechar} /> : null}
       <Folha visivel={detalhe === 'aparencia'}
  lateral detalhe titulo="Aparência e preferências" aoFechar={fechar} acaoNoTopo={<RestaurarPreferencias />}>
-        <PreferenciasDoApp comTitulo={false} extras={<><PreferenciasDaAgua /><InterruptorDeMarcarAlimentos /><InterruptorDeLembretesDeCompromisso /><InterruptorDeAvisoNoCelular /><InterruptorDeWhatsApp /></>} />
+        <PreferenciasDoApp comTitulo={false}
+          previaDaAcao={{ descricao: 'Botões principais, avisos e a data escolhida.', pecas: <PreviaDaAcaoDoAluno />, botao: <BotaoDaPreviaDoAluno /> }}
+          extras={<><PreferenciasDaAgua /><InterruptorDeMarcarAlimentos /><InterruptorDeLembretesDeCompromisso /><InterruptorDeAvisoNoCelular /><InterruptorDeWhatsApp /></>} />
       </Folha>
     </View>
   );

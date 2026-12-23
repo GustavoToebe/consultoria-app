@@ -1,9 +1,9 @@
-import { NotebookTabs, UserRound, type LucideIcon } from 'lucide-react-native';
+import { UserRound, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { aluno } from '../../api/rotas';
 import type { TipoPlano } from '../../api/tipos';
-import { avisoDoPlanoDoAluno, AVISO_DO_MODELO } from '../../dominio/planoDoAluno';
+import { avisoDoPlanoDoAluno } from '../../dominio/planoDoAluno';
 import { avisoDoEditor } from '../../dominio/planosAtivos';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
@@ -47,11 +47,6 @@ export function FaixaDoPlanoDoAluno({ tipo, alunoId, semFrase = false }: { tipo:
       {aviso ? <Alerta tom="atencao" texto={aviso} /> : null}
     </>
   );
-}
-
-/** Faixa do editor de modelo: é o molde, e as cópias já entregues aos alunos não mudam. */
-export function FaixaDoModelo() {
-  return <Faixa Icone={NotebookTabs} texto={AVISO_DO_MODELO} />;
 }
 
 const estilos = StyleSheet.create({

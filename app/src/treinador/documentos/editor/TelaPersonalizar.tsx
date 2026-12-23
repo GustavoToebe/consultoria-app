@@ -1,23 +1,25 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { FlaskConical, Lock, Monitor, RotateCcw, Save, ScrollText } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../../api/cliente';
 import { alterarDocumentosPdf, consultoria } from '../../../api/rotas';
 import { coresDoDestaque, eDoModelo, resolver, restaurar, trocarModelo, type ConfigPdf, type ModeloPdf } from '../../../dominio/configuracaoPdf';
-import { areaDePreviaDaLinha, arranjoDoEditor, colunasDoEditorDoPdf, configDaMarca, estadoDaBarra, mensagemDoErroDeCampo, mesmaConfig, modeloDoEndereco, nomeDoModelo, rascunhoDepoisDeSalvar, VAO_DO_EDITOR, type GrupoDoEditor, type ZoomDaFolha } from '../../../dominio/editorDoPdf';
+import { areaDePreviaDaLinha, arranjoDoEditor, colunasDoEditorDoPdf, configDaMarca, eDocumento, estadoDaBarra, mensagemDoErroDeCampo, mesmaConfig, modeloDoEndereco, nomeDoModelo, rascunhoDepoisDeSalvar, VAO_DO_EDITOR, type GrupoDoEditor, type ZoomDaFolha } from '../../../dominio/editorDoPdf';
 import { MOTIVO_FORA_DO_PLANO } from '../../../dominio/funcionalidadesDoPlano';
-import { escolherNaPrevia, ESCOLHIDOS_PADRAO, previasDaLargura, type DocumentoDaPrevia } from '../../../dominio/previasDaLargura';
-import { documentoDeExemploDeDieta, documentoDeExemploDeMobilidade, documentoDeExemploDeTreino } from '../../../pdf/exemplos';
+import { escolherNaPrevia, ESCOLHIDOS_PADRAO, mostrarNaPrevia, previasDaLargura } from '../../../dominio/previasDaLargura';
+import { DOCUMENTOS_DO_PDF, NOME_DO_DOCUMENTO, type DocumentoDoPdf } from '../../../dominio/secoesDoPdf';
+import { EXEMPLO_DO_DOCUMENTO } from '../../../pdf/exemplos';
 import { logoComoDataUri } from '../../../pdf/logo';
+import { contatoDaEquipe } from '../../../pdf/secoes';
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, LARGURA_FORMULARIO, LARGURA_MAXIMA } from '../../../tema/tokens';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { Cabecalho } from '../../../ui/Cabecalho';
-import { Escolha } from '../../../ui/Escolha';
+import { EscolhaSuspensa } from '../../../ui/EscolhaSuspensa';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../../ui/Estados';
 import { textoDoErro } from '../../../ui/erros';
@@ -34,13 +36,13 @@ import { PainelDeOpcoes } from './PainelDeOpcoes';
 import { PreviaNaMesa, VAO_ENTRE_AS_PREVIAS } from './PreviaNaMesa';
 
 const TITULO = 'Personalizar documentos';
-const DESCRICAO = 'Ajuste cores, texto, cabeçalho e tabelas do modelo e confira na prévia com dados de exemplo. Nada muda nos PDFs até você salvar.';
-const GERADORES = { treino: documentoDeExemploDeTreino, dieta: documentoDeExemploDeDieta, mobilidade: documentoDeExemploDeMobilidade } satisfies Record<DocumentoDaPrevia, unknown>;
+const DESCRICAO = 'Ajuste o estilo, o rodapé e as seções de cada documento e confira na prévia com dados de exemplo. Nada muda nos PDFs até você salvar.';
 const GALERIA = '/treinador/documentos';
 const TRILHA = [{ rotulo: 'Documentos (PDF)', href: GALERIA }, { rotulo: 'Personalizar' }] as const;
-const NOMES: Record<DocumentoDaPrevia, string> = { treino: 'Treino', dieta: 'Dieta', mobilidade: 'Mobilidade' };
-const DO_DOCUMENTO: Record<DocumentoDaPrevia, string> = { treino: 'do treino', dieta: 'da dieta', mobilidade: 'da mobilidade' };
-const SEGMENTO = (['treino', 'dieta', 'mobilidade'] as const).map((valor) => ({ valor, rotulo: NOMES[valor] }));
+const DO_DOCUMENTO: Record<DocumentoDoPdf, string> = {
+  treino: 'do treino', dieta: 'da dieta', mobilidade: 'da mobilidade', listaDeCompras: 'da lista de compras', cargas: 'do relatório de cargas', avaliacaoFisica: 'da avaliação física',
+};
+const DOCUMENTOS = DOCUMENTOS_DO_PDF.map((valor) => ({ valor, rotulo: NOME_DO_DOCUMENTO[valor] }));
 
 /**
  * Editor dos PDFs (`/treinador/documentos/personalizar`; D-F1 a D-F8 de `docs/planos/documentos-pdf-motor.md`). A guarda
@@ -88,7 +90,7 @@ function Personalizar() {
   const [conflito, setConflito] = useState(false);
   // "Modelo" chega aberto, com a grade das miniaturas; os outros grupos, recolhidos com o resumo (28/11).
   const [aberto, setAberto] = useState<GrupoDoEditor | null>('modelo');
-  // O documento de cada coluna (esquerda, direita); com as três à vista não vale.
+  // O documento de cada coluna, da esquerda para a direita; a que não cabe agora guarda o dela.
   const [escolhidos, setEscolhidos] = useState(ESCOLHIDOS_PADRAO);
   // A largura da área de prévia decide quantas prévias (`previasDaLargura`), não a janela nem a área de conteúdo. Empilhado,
   // é a medida da própria área; em colunas, o que a linha oferece (`areaDePreviaDaLinha`): a área medida já vem repartida.
@@ -107,8 +109,10 @@ function Personalizar() {
   const editor = !!arranjo && arranjo.tipo !== 'compacto';
   const salvo = marca ? configDaMarca(marca) : null;
   // Modelo pedido igual ao gravado abre o gravado (com as personalizações): reabrir não apaga nada.
-  const doPedido = pedido && salvo && pedido !== salvo.modelo ? trocarModelo(pedido) : null;
+  const doPedido = pedido && salvo && pedido !== salvo.modelo ? trocarModelo(pedido, salvo.sobrescritas) : null;
   const atual = rascunho ?? doPedido ?? salvo;
+  // Digitar no rodapé e no texto livre não espera as folhas se refazerem: a prévia vem logo atrás (D-F7).
+  const naPrevia = useDeferredValue(atual);
   // Na tela pequena não se edita: o modelo pedido só é confirmado no painel, e o Cancelar não pode cair no "Sair sem salvar?".
   const pendente = editor && !!atual && !!salvo && !mesmaConfig(atual, salvo);
   useGuardaDeSaida(pendente);
@@ -179,7 +183,7 @@ function Personalizar() {
 
   let corpo;
   if (!arranjo) corpo = null;
-  else if (!dados || !marca || !atual || !salvo) {
+  else if (!dados || !marca || !atual || !salvo || !naPrevia) {
     corpo = (
       <Tela bordas={['top']} largura={LARGURA_FORMULARIO}>
         <Cabecalho titulo={TITULO} descricao={DESCRICAO} trilha={[...TRILHA]} voltar={GALERIA} />
@@ -191,7 +195,7 @@ function Personalizar() {
       <Tela bordas={['top']} largura={LARGURA_FORMULARIO}>
         <Cabecalho titulo={TITULO} descricao={DESCRICAO} trilha={[...TRILHA]} voltar={GALERIA} />
         <Vazio Icone={Monitor} nivel={2} titulo="Personalize numa tela maior"
-          texto="Cores, texto, cabeçalho e tabelas se ajustam no computador, com a prévia ao lado. Aqui você escolhe o modelo na lista de modelos."
+          texto="Cores, cabeçalho, rodapé e seções se ajustam no computador, com a prévia ao lado. Aqui você escolhe o modelo na lista de modelos."
           acao={{ rotulo: 'Ver os modelos', aoTocar: voltarAosModelos }} />
         <ConfirmarModelo pedido={doPedido} salvoPersonalizado={!eDoModelo(salvo)} salvando={salvando} erro={erroAoSalvar}
           aoConfirmar={() => doPedido && gravar(doPedido, voltarAosModelos)} aoCancelar={voltarAosModelos} />
@@ -201,10 +205,11 @@ function Personalizar() {
   } else {
     const valores = resolver(atual.modelo, atual.sobrescritas);
     const nome = nomeDoModelo(atual.modelo);
+    const contato = contatoDaEquipe(dados);
     const barra = estadoDaBarra(atual, salvo, { salvando, erro: !!erroAoSalvar });
-    const config = { ...marca, temaPdf: atual.modelo, opcoesPdf: atual.sobrescritas };
+    const config = { ...marca, temaPdf: naPrevia.modelo, opcoesPdf: naPrevia.sobrescritas };
     const areaDasPrevias = arranjo.tipo === 'colunas' ? areaDePreviaDaLinha(linha) : areaMedidaDasPrevias;
-    const { documentos, escolha } = previasDaLargura(areaDasPrevias, escolhidos);
+    const documentos = previasDaLargura(areaDasPrevias, escolhidos);
     const previas = (
       <View style={estilos.previas} onLayout={aoMedirAsPrevias}>
         {/* Fora do modo compacto a área das prévias é larga: as duas ideias lado a lado. */}
@@ -216,16 +221,12 @@ function Personalizar() {
         {areaDasPrevias > 0 ? (
           <View style={estilos.linhaDasPrevias}>
             {documentos.map((doc, i) => {
-              const lado = i === 0 ? 0 : 1;
-              const ondeFica = documentos.length === 1 ? '' : lado === 0 ? ' da esquerda' : ' da direita';
-              const cabeca = escolha ? (
-                <Escolha descricao={`Documento da prévia${ondeFica}`} opcoes={SEGMENTO} valor={doc} aoMudar={(d) => setEscolhidos((atuais) => escolherNaPrevia(atuais, lado, d))} />
-              ) : (
-                <Texto variante="bloco" nivel={2}>{NOMES[doc]}</Texto>
-              );
+              const ondeFica = documentos.length === 1 ? '' : ` ${i + 1} de ${documentos.length}`;
               return (
-                <PreviaNaMesa key={escolha ? `lado-${i}` : doc} documento={GERADORES[doc](config, emitidoEm, logo)} rotulo={`Prévia do PDF de ${doc} no modelo ${nome}, com dados de exemplo`}
-                  regiao={`Prévia ${DO_DOCUMENTO[doc]}`} chave={`editor-do-pdf-${doc}`} cabeca={cabeca} zoom={zoom} aoMudarZoom={setZoom} />
+                <PreviaNaMesa key={i} documento={EXEMPLO_DO_DOCUMENTO[doc](config, emitidoEm, logo, contato)} rotulo={`Prévia do PDF ${DO_DOCUMENTO[doc]} no modelo ${nome}, com dados de exemplo`}
+                  regiao={`Prévia ${DO_DOCUMENTO[doc]}`} chave={`editor-do-pdf-${doc}`} zoom={zoom} aoMudarZoom={setZoom}
+                  cabeca={<EscolhaSuspensa semBusca rotulo="Documento da prévia" rotuloAcessivel={`Documento da prévia${ondeFica}`} opcoes={DOCUMENTOS} valor={doc}
+                    aoMudar={(d) => setEscolhidos((atuais) => escolherNaPrevia(atuais, i, d))} />} />
               );
             })}
           </View>
@@ -234,10 +235,16 @@ function Personalizar() {
     );
     // A folha para no teto do "Ajustar": o que a área de prévia não consegue ocupar vai para o painel (duas colunas quando cabem).
     const colunas = arranjo.tipo === 'colunas' ? colunasDoEditorDoPdf(linha, documentos.length) : { painel: 0, colunasDoPainel: 1 as const };
+    // Abrir as seções de um documento traz a prévia dele: o que se muda ali aparece ao lado.
+    const abrir = (grupo: GrupoDoEditor | null) => {
+      setAberto(grupo);
+      if (eDocumento(grupo)) setEscolhidos((atuais) => mostrarNaPrevia(atuais, documentos.length, grupo));
+    };
     const painel = (
       <PainelDeOpcoes config={atual} valores={valores} corDaMarca={coresDoDestaque('MARCA', marca.corPrimaria).fundo}
-        colunas={colunas.colunasDoPainel} aberto={aberto} aoAbrir={setAberto} aoMudar={mudar}
-        aoTrocarModelo={(m) => comDesfazer(trocarModelo(m), `Modelo trocado para ${nomeDoModelo(m)}.`, false)} />
+        contato={contato} colunas={colunas.colunasDoPainel} aberto={aberto} aoAbrir={abrir} aoMudar={mudar}
+        aoRestaurar={(padrao, d) => comDesfazer(padrao, `Seções ${DO_DOCUMENTO[d]} no padrão.`, true)}
+        aoTrocarModelo={(m) => comDesfazer(trocarModelo(m, atual.sobrescritas), `Modelo trocado para ${nomeDoModelo(m)}.`, false)} />
     );
     corpo = (
       <TelaDoEditor largura={LARGURA_MAXIMA}
@@ -245,7 +252,7 @@ function Personalizar() {
         barra={
           <BarraDoEditor selo={barra.selo} info={barra.info} erro={erroAoSalvar}>
             <Botao rotulo="Restaurar o modelo" tipo="secundario" Icone={RotateCcw} desabilitado={eDoModelo(atual) || salvando}
-              aoTocar={() => comDesfazer(restaurar(atual), `Opções do modelo ${nome} restauradas.`, true)} />
+              aoTocar={() => comDesfazer(restaurar(atual), `Estilo do modelo ${nome} restaurado.`, true)} />
             <Botao ref={botaoSalvar} rotulo="Salvar" Icone={Save} carregando={salvando} desabilitado={!pendente} aoTocar={() => gravar(atual)} />
           </BarraDoEditor>
         }>
@@ -269,7 +276,7 @@ function Personalizar() {
   return <View style={estilos.raiz} onLayout={aoMedir}>{corpo}</View>;
 }
 
-/** Tela pequena (D24): o modelo escolhido na galeria é confirmado e gravado sem personalização (opções vazias). */
+/** Tela pequena (D24): o modelo escolhido na galeria é confirmado e gravado sem o estilo mudado (rodapé e seções ficam). */
 function ConfirmarModelo({ pedido, salvoPersonalizado, salvando, erro, aoConfirmar, aoCancelar }: {
   pedido: ConfigPdf | null; salvoPersonalizado: boolean; salvando: boolean; erro: string | null; aoConfirmar: () => void; aoCancelar: () => void;
 }) {
@@ -277,7 +284,7 @@ function ConfirmarModelo({ pedido, salvoPersonalizado, salvando, erro, aoConfirm
   const nome = pedido ? nomeDoModelo(pedido.modelo) : '';
   return (
     <PainelConfirmacao visivel={!!pedido} titulo={`Usar o modelo ${nome}?`}
-      mensagem={`Os PDFs de treino, dieta e os demais documentos passam a sair no modelo ${nome}.${salvoPersonalizado ? ' As personalizações do modelo atual deixam de valer.' : ''}`}
+      mensagem={`Os PDFs de treino, dieta e os demais documentos passam a sair no modelo ${nome}.${salvoPersonalizado ? ' As mudanças de estilo do modelo atual deixam de valer; o rodapé e as seções continuam.' : ''}`}
       rotuloConfirmar="Usar este modelo" carregando={salvando} aoConfirmar={aoConfirmar} aoCancelar={aoCancelar}>
       {erro ? <Texto cor={cores.perigo}>{erro}</Texto> : null}
     </PainelConfirmacao>

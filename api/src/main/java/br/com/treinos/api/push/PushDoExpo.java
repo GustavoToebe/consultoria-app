@@ -3,6 +3,7 @@ package br.com.treinos.api.push;
 import br.com.treinos.api.push.ExpoCliente.FalhaNoEnvio;
 import br.com.treinos.api.push.PushRepositorio.Reservado;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Fuso;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -12,6 +13,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -295,7 +297,13 @@ public class PushDoExpo {
         if (envio.tipo().paraMembro()) {
             return TenantContext.executarComo(envio.consultoriaId(), () -> push.situacaoDoMembro(envio.consultoriaId(), envio.usuarioId(), envio.tipo()));
         }
-        return fila.elegivel(envio.consultoriaId(), envio.usuarioId()) ? PushService.Membro.RECEBE : PushService.Membro.INATIVO;
+        if (!fila.elegivel(envio.consultoriaId(), envio.usuarioId())) {
+            return PushService.Membro.INATIVO;
+        }
+        // O lembrete é reconferido aqui: o dia virou, registrou o dia ou desligou depois da fila = só cancela, os tokens ficam.
+        return envio.tipo() == TipoDePush.LEMBRETE_DIARIO
+                && !fila.lembreteAindaVale(envio.consultoriaId(), envio.usuarioId(), envio.id(), LocalDate.now(Fuso.BRASILIA))
+                ? PushService.Membro.NAO_RECEBE : PushService.Membro.RECEBE;
     }
 
     /**

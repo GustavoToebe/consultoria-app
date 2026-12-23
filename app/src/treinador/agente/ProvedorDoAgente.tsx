@@ -6,7 +6,7 @@ import { ErroApi } from '../../api/cliente';
 import { aluno as buscarAluno, apagarPreferenciaDoAgente, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, saldoDoAgente } from '../../api/rotas';
 import type { AlteracaoDoAgente, ConversaDoAgente } from '../../api/tipos';
 import {
-  assistenteVisivel, comPlanoPublicado, contextoDaRota, contextoDoPedido, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, PRAZO_DO_SERVIDOR, respostaPendente, saldoDepoisDaResposta,
+  assistenteVisivel, comPlanoPublicado, contextoDaRota, contextoDoPedido, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, PRAZO_DO_SERVIDOR, respostaPendente, saldoDepoisDaResposta, semOPlano,
   tipoDoPlano, tirarPedeConversaNova, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela,
 } from '../../dominio/agente';
 import { FOLGA_DO_BALAO } from '../../dominio/balaoDoAgente';
@@ -255,8 +255,10 @@ function Provedor({ children }: { children: ReactNode }) {
     contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0 && tirarPedeConversaNova(contexto.id, conversa?.aluno ?? null), novaConversa,
     conversaId: conversa?.id ?? null, reabrirConversa, desligado,
     saldo: saldo.dados, erroDoSaldo: saldo.erro, relerSaldo: saldo.recarregar,
-    desfazendo, desfazer: (a) => void desfazer(a), esquecerPreferencia: (m, p) => void esquecerPreferencia(m, p), foraDoEditor,
+    desfazendo, desfazer: (a) => void desfazer(a), esquecerPreferencia: (m, p) => void esquecerPreferencia(m, p),
+    mudarAcao: (id, mudanca) => setMensagens((ms) => ms.map((m) => ({ ...m, acoes: m.acoes.map((a) => (a.id === id ? { ...a, ...mudanca } : a)) }))), foraDoEditor,
     marcarPublicado: (planoId) => setMensagens((ms) => comPlanoPublicado(ms, planoId)),
+    marcarExcluido: (planoId) => setMensagens((ms) => semOPlano(ms, planoId)),
   };
   return (
     <ContextoDoAgente.Provider value={valor}>

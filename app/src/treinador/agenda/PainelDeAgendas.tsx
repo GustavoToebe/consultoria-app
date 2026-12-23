@@ -1,28 +1,31 @@
-import { Check, Pencil, Plus } from 'lucide-react-native';
+import { Check, Lock, Pencil, Plus, TriangleAlert } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { AgendaPessoal, CorDaAgenda } from '../../api/agendaTipos';
 import { alterarAgendaPessoal, apagarAgendaPessoal, contarEventosDaAgenda, criarAgendaPessoal } from '../../api/rotas';
 import type { AgendaDoPainel } from '../../dominio/agendaCalendario';
 import {
-  COR_DA_AGENDA_PADRAO, type ErrosDaAgenda, LIMITES_DA_AGENDA, pedidoDaAgenda, podeCriarAgenda, ROTULOS_DAS_CORES_DA_AGENDA, textoDeApagarAgenda,
+  avisoDeNomeRepetido, contadorDoNomeDaAgenda, corInicialDaAgenda, CORES_PRONTAS_DA_AGENDA, type ErrosDaAgenda, LIMITES_DA_AGENDA, nomeDaCorDaAgenda, pedidoDaAgenda,
+  podeCriarAgenda, textoDeApagarAgenda,
   textoDoErroDoCalendario,
 } from '../../dominio/agendaEvento';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, CHAVES_DA_AGENDA, espaco, fontes, RAIO, textoSobre } from '../../tema/tokens';
+import { ALVO_TOQUE, contraste, corDaAgenda, espaco, RAIO, textoSobre } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
+import { SeletorDeCor } from '../../ui/SeletorDeCor';
 import { sobre } from '../../ui/sobre';
-import { coresDaSelecao } from '../../ui/selecao';
+import { Interruptor } from '../../ui/Campos';
 import { Texto } from '../../ui/Texto';
 import { ErroDoCampo } from './CamposDoCompromisso';
-import { useCorDaAgenda } from './itemDaAgenda';
+import { EventoDeExemplo, useCorDaAgenda } from './itemDaAgenda';
 
 interface Props {
   agendas: readonly AgendaDoPainel[];
@@ -34,6 +37,8 @@ interface Props {
   /** Depois de criar, renomear, recolorir ou apagar: a tela relê as agendas e os eventos. */
   aoMudar: () => void;
 }
+
+const REGRAS_DA_AGENDA = [{ icone: Lock, texto: 'Só você vê esta agenda e os eventos dela.' }];
 
 type Edicao = { tipo: 'nova' } | { tipo: 'editar'; agenda: AgendaPessoal };
 
@@ -63,7 +68,7 @@ export function PainelDeAgendas({ agendas, pessoais, carregando, podeAlterar, ao
       {comNova && !podeCriar ? (
         <Texto variante="pequeno">{motivo}</Texto>
       ) : null}
-      <FolhaDaAgenda key={edicao?.tipo === 'editar' ? edicao.agenda.id : edicao?.tipo ?? 'fechada'} edicao={edicao} pessoais={pessoais ?? []}
+      <FolhaDaAgenda key={edicao?.tipo === 'editar' ? edicao.agenda.id : edicao?.tipo ?? 'fechada'} edicao={edicao} agendas={agendas} pessoais={pessoais ?? []}
         aoFechar={() => setEdicao(null)} aoMudar={() => { setEdicao(null); aoMudar(); }} />
     </SecaoDaLateral>
   );
@@ -93,7 +98,7 @@ function LinhaDaAgenda({ agenda: a, aoAlternar, aoEditar }: { agenda: AgendaDoPa
   return (
     <View style={estilos.linha}>
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: a.visivel }} aria-checked={a.visivel}
-        accessibilityLabel={`${a.nome}, cor ${ROTULOS_DAS_CORES_DA_AGENDA[a.cor]}. Mostrar na agenda`} onPress={aoAlternar}
+        accessibilityLabel={`${a.nome}, cor ${nomeDaCorDaAgenda(a.cor)}. Mostrar na agenda`} onPress={aoAlternar}
         style={(e) => [estilos.caixaELinha, sobre(e) && { backgroundColor: cores.sobre }]}>
         <View style={[estilos.caixa, { borderColor: cor, backgroundColor: a.visivel ? cor : 'transparent' }]}>
           {a.visivel ? <Check size={14} color={textoSobre(cor)} strokeWidth={3} /> : null}
@@ -106,13 +111,38 @@ function LinhaDaAgenda({ agenda: a, aoAlternar, aoEditar }: { agenda: AgendaDoPa
   );
 }
 
-/** Folha de criar ou editar a agenda: nome (até 40) e uma das 8 cores com o nome escrito; editar também apaga. */
-function FolhaDaAgenda({ edicao, pessoais, aoFechar, aoMudar }: {
-  edicao: Edicao | null; pessoais: readonly AgendaPessoal[]; aoFechar: () => void; aoMudar: () => void;
+/**
+ * Agenda da equipe (só com `EQUIPE_LER`): "Cor por responsável" pinta cada compromisso com a cor da pessoa e lista a equipe
+ * como legenda, cada uma com a caixa de mostrar ou esconder. A escolha fica no aparelho.
+ */
+export function AgendaDaEquipe({ pessoas, porCor, aoLigar, aoAlternar }: {
+  pessoas: readonly AgendaDoPainel[]; porCor: boolean; aoLigar: (v: boolean) => void; aoAlternar: (chave: string) => void;
 }) {
+  return (
+    <SecaoDaLateral titulo="Agenda da equipe" divisoria>
+      <Interruptor rotulo="Cor por responsável" valor={porCor} aoMudar={aoLigar} />
+      {porCor ? <View style={estilos.lista} role="group" aria-label="Responsáveis visíveis">
+        {pessoas.map((p) => <LinhaDaAgenda key={p.chave} agenda={p} aoAlternar={() => aoAlternar(p.chave)} />)}
+      </View> : null}
+    </SecaoDaLateral>
+  );
+}
+
+/**
+ * Folha de criar ou editar a agenda: nome (até 40), a cor no seletor compartilhado (`ui/SeletorDeCor`: as 8 prontas ou uma
+ * personalizada) e um evento de exemplo com o nome e a cor; editar também apaga. Nome repetido só avisa.
+ */
+function FolhaDaAgenda({ edicao, agendas, pessoais, aoFechar, aoMudar }: {
+  edicao: Edicao | null;
+  /** Todas as do painel, com as fixas: a cor inicial de uma nova é a que nenhuma delas usa. */
+  agendas: readonly AgendaDoPainel[]; pessoais: readonly AgendaPessoal[]; aoFechar: () => void; aoMudar: () => void;
+}) {
+  const { cores, variante } = useTema();
   const editando = edicao?.tipo === 'editar' ? edicao.agenda : null;
   const [nome, setNome] = useState(editando?.nome ?? '');
-  const [cor, setCor] = useState<CorDaAgenda>(editando?.cor ?? COR_DA_AGENDA_PADRAO);
+  const [cor, setCor] = useState<CorDaAgenda>(editando?.cor ?? corInicialDaAgenda(agendas));
+  // A cor em edição no seletor da "Personalizada": o evento de exemplo acompanha; `null` com ele fechado.
+  const [corEmPrevia, setCorEmPrevia] = useState<CorDaAgenda | null>(null);
   const [erros, setErros] = useState<ErrosDaAgenda>({});
   const [erro, setErro] = useState<unknown>(null);
   const [salvando, setSalvando] = useState(false);
@@ -162,57 +192,46 @@ function FolhaDaAgenda({ edicao, pessoais, aoFechar, aoMudar }: {
     }
   };
 
+  const aviso = avisoDeNomeRepetido(nome, pessoais, editando?.id);
+  const semNome = !nome.trim();
   const mensagem = erro ? textoDoErroDoCalendario(erro, 'agenda') ?? textoDoErro(erro) : erros.geral ?? null;
   return (
     <Folha visivel={edicao !== null} titulo={editando ? 'Editar agenda' : 'Nova agenda'} aoFechar={aoFechar}
-      statusDoRodape={mensagem ? <MensagemErro texto={mensagem} erro={erro ?? undefined} /> : undefined}
+      statusDoRodape={mensagem ? <MensagemErro texto={mensagem} erro={erro ?? undefined} />
+        : semNome ? <Texto variante="suave">Dê um nome à agenda.</Texto> : undefined}
       rodape={<>
         {editando ? <Botao rotulo="Apagar agenda" tipo="perigoTexto" aoTocar={() => void pedirApagar()} carregando={contando}
           desabilitado={salvando || contando} motivo="Aguarde." /> : null}
         <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
         <Botao rotulo={editando ? 'Salvar agenda' : 'Criar agenda'} aoTocar={() => void salvar()} carregando={salvando && !apagar}
-          desabilitado={salvando} motivo="Salvando." />
+          // Sem nome, o motivo está escrito na mesma linha (`statusDoRodape`).
+          desabilitado={salvando || semNome} motivo={salvando ? 'Salvando.' : undefined} />
       </>}>
       <View style={estilos.campos}>
         <Campo rotulo="Nome da agenda" valor={nome} aoMudar={(t) => { setNome(t); setErros((e) => ({ ...e, nome: undefined })); setErro(null); }}
-          erro={erros.nome} maxLength={LIMITES_DA_AGENDA.nome} ajuda={`Até ${LIMITES_DA_AGENDA.nome} caracteres. Ex.: Pessoal, Estudos.`} />
-        <EscolhaDeCor valor={cor} aoMudar={(c) => { setCor(c); setErros((e) => ({ ...e, cor: undefined })); }} />
-        {erros.cor ? <ErroDoCampo texto={erros.cor} /> : null}
-        <Texto variante="suave">A cor só identifica a agenda. Só você vê as suas agendas e os eventos delas.</Texto>
+          erro={erros.nome} maxLength={LIMITES_DA_AGENDA.nome} ajuda={aviso ? undefined : 'Ex.: Pessoal, Estudos.'} sufixo={contadorDoNomeDaAgenda(nome)} />
+        {/* Sempre na árvore: a região viva anuncia o aviso quando ele aparece. */}
+        <View aria-live="polite" accessibilityLiveRegion="polite" style={aviso ? estilos.aviso : estilos.semAviso}>
+          {aviso ? <TriangleAlert size={16} color={cores.atencao} strokeWidth={2.25} aria-hidden /> : null}
+          {aviso ? <Texto variante="pequeno" cor={cores.atencao} style={estilos.nome}>{aviso}</Texto> : null}
+        </View>
+        <View style={estilos.grupo}>
+          <Texto variante="rotulo" cor={cores.texto}>Cor</Texto>
+          <SeletorDeCor rotulo="Cor da agenda" prontas={CORES_PRONTAS_DA_AGENDA} valor={cor} hex={corDaAgenda(cor, variante)} alvo={ALVO_TOQUE}
+            pintar={(c) => {
+              const fundo = corDaAgenda(c, variante);
+              return { fundo, texto: textoSobre(fundo), borda: contraste(fundo, cores.superficie) < 3 ? cores.bordaCampo : null };
+            }}
+            aoEscolher={(c) => { setCor(c); setErros((e) => ({ ...e, cor: undefined })); }} aoPrever={setCorEmPrevia}
+            previa={(hex) => <EventoDeExemplo cor={hex} nome={nome} />} />
+          {erros.cor ? <ErroDoCampo texto={erros.cor} /> : null}
+          <EventoDeExemplo cor={corEmPrevia ?? cor} nome={nome} />
+        </View>
+        <ListaComIcones compacta itens={REGRAS_DA_AGENDA} />
       </View>
       {apagar ? <PainelConfirmacao visivel titulo="Apagar a agenda?" mensagem={textoDeApagarAgenda(apagar.eventos)} perigo
         rotuloConfirmar="Apagar agenda" rotuloCancelar="Voltar" carregando={salvando} aoConfirmar={() => void confirmarApagar()} aoCancelar={() => setApagar(null)} /> : null}
     </Folha>
-  );
-}
-
-/** As 8 cores da paleta, cada uma com o nome escrito (a cor nunca é a única informação). Seleção invertida. */
-function EscolhaDeCor({ valor, aoMudar }: { valor: CorDaAgenda; aoMudar: (c: CorDaAgenda) => void }) {
-  const { cores } = useTema();
-  const corDe = useCorDaAgenda();
-  return (
-    <View style={estilos.grupo}>
-      <Texto variante="rotulo">Cor</Texto>
-      <View style={estilos.cores} role="radiogroup" aria-label="Cor">
-        {CHAVES_DA_AGENDA.map((c) => {
-          const ativo = c === valor;
-          return (
-            <Pressable key={c} role="radio" aria-checked={ativo} accessibilityState={{ checked: ativo }} accessibilityLabel={ROTULOS_DAS_CORES_DA_AGENDA[c]}
-              onPress={() => aoMudar(c)}
-              // Web: o Pressable com papel `radio` só trata Enter; o Espaço (padrão ARIA) escolhe também, sem rolar a página.
-              {...(Platform.OS === 'web' ? ({ onKeyDown: (e: { key: string; repeat?: boolean; preventDefault: () => void }) => { if (e.key === ' ') { e.preventDefault(); if (!e.repeat) aoMudar(c); } } } as object) : null)}
-              style={(e) => [estilos.cor, {
-                // Seleção neutra (`ui/selecao`): superfície de seleção, contorno forte e ✓.
-                backgroundColor: ativo ? coresDaSelecao(cores, true).fundo : sobre(e) ? cores.sobre : cores.superficie2, borderColor: ativo ? coresDaSelecao(cores, true).borda : cores.borda,
-              }]}>
-              <View style={[estilos.amostra, { backgroundColor: corDe(c) }]} />
-              <Texto style={[estilos.nomeDaCor, { color: cores.texto }, ativo && { fontFamily: fontes.semi }]}>{ROTULOS_DAS_CORES_DA_AGENDA[c]}</Texto>
-              {ativo ? <Check size={16} color={cores.texto} strokeWidth={2.5} /> : null}
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
   );
 }
 
@@ -228,8 +247,7 @@ const estilos = StyleSheet.create({
   nome: { flexShrink: 1 },
   campos: { gap: espaco(2) },
   grupo: { gap: espaco(1) },
-  cores: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  cor: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), borderWidth: 1, borderRadius: RAIO },
-  amostra: { width: 16, height: 16, borderRadius: 8 },
-  nomeDaCor: { fontFamily: fontes.semi, fontSize: 14 },
+  aviso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), marginTop: -espaco(1) },
+  // Vazio, não abre um vão a mais entre o nome e a cor.
+  semAviso: { marginTop: -espaco(2) },
 });

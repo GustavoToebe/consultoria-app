@@ -19,7 +19,7 @@ import { LinhaDeAcoes, RodapeDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { type ItemDaAgenda, nomeDoTipo, seloDoParticipante } from './itemDaAgenda';
-import { CabecalhoDoItem, ConfirmacaoDoItem, LinhasDoItem, LinkDaFicha, MensagemDoItem } from './PecasDoItem';
+import { BotaoDeEntrar, CabecalhoDoItem, ConfirmacaoDoItem, LinhasDoItem, LinkDaFicha, MensagemDoItem } from './PecasDoItem';
 import { type ItemAberto, useItemAberto } from './useItemAberto';
 import { TABULAR } from './NumeroDoDia';
 
@@ -36,6 +36,7 @@ export function ConteudoDosDetalhes({ aberto }: { aberto: ItemAberto }) {
     <View style={estilos.conteudo}>
       <CabecalhoDoItem aberto={aberto} grande />
       <LinhasDoItem aberto={aberto} comDescricao />
+      {c && !c.cancelado && c.linkChamada ? <BotaoDeEntrar link={c.linkChamada} /> : null}
       {aberto.ocorrencia && aberto.detalhe.erro ? (
         <MensagemErro texto={`Não deu para carregar a repetição e as notificações. ${textoDoErro(aberto.detalhe.erro)}`} erro={aberto.detalhe.erro}
           tentarDeNovo={aberto.detalhe.recarregar} />
@@ -111,10 +112,11 @@ function HistoricoDoCompromisso({ id, versao, hoje }: { id: string; versao: numb
 
 /** As ações do rodapé dos detalhes: Editar (secundário) e Excluir/Cancelar (perigo, com texto). */
 function AcoesDosDetalhes({ aberto, aoEditar }: { aberto: ItemAberto; aoEditar?: () => void }) {
-  const { remover } = aberto;
+  const { remover, excluir } = aberto;
   const ocupado = aberto.enviando !== null;
   if (!aoEditar && !remover) return null;
   return <>
+    {excluir ? <Botao rotulo="Excluir compromisso" tipo="perigo" aoTocar={excluir.pedir} desabilitado={ocupado} motivo="Salvando." /> : null}
     {remover ? <Botao rotulo={remover.rotulo} tipo={remover.perigo ? 'perigo' : 'secundario'} aoTocar={remover.pedir}
       carregando={ocupado && !aberto.pergunta} desabilitado={!remover.disponivel || ocupado} motivo={ocupado ? 'Salvando.' : 'Carregando o evento.'} /> : null}
     {aoEditar ? <Botao rotulo="Editar" tipo="secundario" aoTocar={aoEditar} desabilitado={ocupado} motivo="Salvando." /> : null}

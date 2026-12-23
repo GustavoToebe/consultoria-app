@@ -244,7 +244,7 @@ class FerramentasDeFicha implements GrupoDeFerramentas {
         return alunoId;
     }
 
-    private static LocalDate data(JsonNode in, String campo) {
+    static LocalDate data(JsonNode in, String campo) {
         String t = Dados.texto(in, campo);
         if (t == null) return null;
         try {

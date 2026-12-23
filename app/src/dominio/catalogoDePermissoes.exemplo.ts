@@ -16,7 +16,7 @@ export const CATALOGO_DE_EXEMPLO: PermissaoEquipe[] = [
   p('ALUNO_EXPORTAR', 'Alunos', 'Privacidade', 'Exportar: dados do aluno.', true),
   p('ALUNO_ANONIMIZAR', 'Alunos', 'Privacidade', 'Anonimizar: aluno que saiu.', true),
   p('REGISTRO_LER', 'Alunos', 'Registros', 'Consultar: treinos registrados e concluídos, recordes, trocas de exercício, notas e mobilidade feita pelo aluno.'),
-  p('REGISTRO_REAGIR', 'Alunos', 'Registros', 'Marcar como visto: treinos concluídos.'),
+  p('REGISTRO_REAGIR', 'Alunos', 'Registros', 'Marcar como visto: treinos concluídos. Enviar e responder mensagens das Automações.'),
   p('EXAME_LER', 'Alunos', 'Exames de sangue', 'Consultar: exames de sangue dos alunos, com o laudo e os valores. Sem ela, a aba Exames não aparece na ficha.', true),
   p('EXAME_ALTERAR', 'Alunos', 'Exames de sangue', 'Cadastrar, corrigir, conferir e apagar: exames de sangue dos alunos.', true),
   p('INSCRICAO_LER', 'Alunos', 'Interessados', 'Consultar: interessados e link de inscrição.'),

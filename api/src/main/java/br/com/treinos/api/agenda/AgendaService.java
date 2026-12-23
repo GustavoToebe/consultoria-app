@@ -13,6 +13,7 @@ import br.com.treinos.api.agenda.AgendaDtos.HistoricoDoCompromissoResponse;
 import br.com.treinos.api.agenda.AgendaDtos.Participante;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.Auditar;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.Papel;
@@ -53,6 +54,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Agenda presencial do consultório (28/10): só a equipe marca, com de 1 a {@value AgendaDtos#ALUNOS_MAXIMO} alunos ativos
@@ -61,8 +63,9 @@ import java.util.UUID;
  * <p><b>Fuso.</b> Data e hora entram e saem sempre no horário de Brasília ({@link Fuso#BRASILIA}), nunca no do servidor:
  * o banco guarda o instante. O período da listagem também é de dias de Brasília.
  *
- * <p><b>Conflito.</b> O mesmo responsável não tem dois compromissos não cancelados que se sobreponham: 409
- * {@code HORARIO_OCUPADO}, sem nada do outro compromisso (nem os alunos) na resposta. Aluno que já tem outro compromisso
+ * <p><b>Conflito.</b> Marcar em cima de outro compromisso não cancelado do mesmo responsável responde 409
+ * {@code HORARIO_OCUPADO}, sem nada do outro compromisso (nem os alunos) na resposta; é um aviso: com
+ * {@code aceitarConflito} (a tela perguntou) grava assim mesmo (22/12). Reabrir segue exigindo o horário livre. Aluno que já tem outro compromisso
  * no horário é só aviso ({@link #alunosOcupados}). Toda escrita trava a linha da consultoria antes de contar
  * ({@link ConsultoriaRepository#travar}): duas reservas simultâneas do mesmo horário ficam em série e a segunda vê a
  * primeira. A trava é da consultoria inteira (e não do responsável) porque remarcar pode trocar o responsável e a agenda
@@ -81,6 +84,8 @@ public class AgendaService {
 
     /** Maior período de uma listagem, em dias (inclusive as pontas). */
     static final int JANELA_MAXIMA_DIAS = 62;
+    /** Maior período quando há busca por texto. */
+    static final int JANELA_DA_BUSCA_DIAS = 366;
     /** Quantos próximos compromissos o aluno vê. */
     static final int PROXIMOS_DO_ALUNO = 20;
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
@@ -120,21 +125,27 @@ public class AgendaService {
     /**
      * Compromissos que tocam os dias [{@code de}, {@code ate}] de Brasília (padrão: hoje e os 6 seguintes). Mais de
      * {@value #JANELA_MAXIMA_DIAS} dias, ou {@code ate} antes de {@code de}: 400. Sem {@code situacoes}, todas; com elas,
-     * os compromissos em que algum aluno está numa delas.
+     * os compromissos em que algum aluno está numa delas. {@code busca} (nome de aluno ou local, sem acento) aceita até
+     * {@value #JANELA_DA_BUSCA_DIAS} dias.
      */
     @Transactional(readOnly = true)
-    public List<CompromissoResponse> listar(LocalDate de, LocalDate ate, UUID responsavelId, Collection<String> situacoes) {
+    public List<CompromissoResponse> listar(LocalDate de, LocalDate ate, UUID responsavelId, Collection<String> situacoes,
+                                             String busca) {
         LocalDate inicio = de == null ? LocalDate.now(Fuso.BRASILIA) : de;
         LocalDate fim = ate == null ? inicio.plusDays(6) : ate;
         if (fim.isBefore(inicio)) {
             throw new BadRequestException("A data final vem antes da inicial.", "PERIODO_INVALIDO");
         }
-        if (ChronoUnit.DAYS.between(inicio, fim) + 1 > JANELA_MAXIMA_DIAS) {
-            throw new BadRequestException("Escolha um período de até " + JANELA_MAXIMA_DIAS + " dias.", "PERIODO_INVALIDO");
+        boolean comTexto = Buscas.opcional(busca) != null;
+        int janela = comTexto ? JANELA_DA_BUSCA_DIAS : JANELA_MAXIMA_DIAS;
+        if (ChronoUnit.DAYS.between(inicio, fim) + 1 > janela) {
+            throw new BadRequestException("Escolha um período de até " + janela + " dias.", "PERIODO_INVALIDO");
         }
-        List<Compromisso> lista = compromissos.doPeriodo(inicio.atStartOfDay(Fuso.BRASILIA).toInstant(),
-                fim.plusDays(1).atStartOfDay(Fuso.BRASILIA).toInstant(), responsavelId, filtro(situacoes));
-        return respostas(lista);
+        Instant desde = inicio.atStartOfDay(Fuso.BRASILIA).toInstant();
+        Instant antesDe = fim.plusDays(1).atStartOfDay(Fuso.BRASILIA).toInstant();
+        return respostas(comTexto
+                ? compromissos.doPeriodoComTexto(desde, antesDe, responsavelId, filtro(situacoes), Buscas.padraoSemAcento(busca))
+                : compromissos.doPeriodo(desde, antesDe, responsavelId, filtro(situacoes)));
     }
 
     @Transactional(readOnly = true)
@@ -203,10 +214,13 @@ public class AgendaService {
         List<LocalDate> dias = r.repeticao() == null ? List.of(r.data())
                 : RepeticaoDeCompromisso.expandir(r.data(), r.repeticao());
         List<Instant> inicios = dias.stream().map(d -> inicioEmBrasilia(d, r.hora())).toList();
-        exigirHorariosLivres(inicios.stream().map(i -> new Janela(responsavel, i, Compromisso.fimDe(i, r.duracaoMinutos())))
-                .toList(), List.of());
+        if (!Boolean.TRUE.equals(r.aceitarConflito())) {
+            exigirHorariosLivres(inicios.stream()
+                    .map(i -> new Janela(responsavel, i, Compromisso.fimDe(i, r.duracaoMinutos()))).toList(), List.of());
+        }
         UUID serieId = r.repeticao() == null ? null : UUID.randomUUID();
         String observacao = AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR") ? Buscas.opcional(r.observacao()) : null;
+        String link = Buscas.opcional(r.linkChamada());
         List<Compromisso> criados = new ArrayList<>();
         List<CompromissoAluno> novosParticipantes = new ArrayList<>();
         List<MudancaDoAluno> mudancas = new ArrayList<>();
@@ -215,6 +229,8 @@ public class AgendaService {
                     quem);
             c.pertencerASerie(serieId);
             c.definirLembretes(lembretes);
+            c.definirTipo(r.tipo() == null ? TipoDeCompromisso.OUTRO : r.tipo());
+            c.definirLinkDaChamada(link);
             criados.add(compromissos.save(c));
         }
         compromissos.flush();
@@ -285,14 +301,18 @@ public class AgendaService {
         }
         UUID responsavel = exigirResponsavel(r.responsavelId());
         // Todas as conferências antes de mexer em qualquer entidade (a consulta dispara o flush do que já mudou).
-        exigirHorariosLivres(planos.stream().filter(p -> !p.ficaCancelado())
-                .map(p -> new Janela(responsavel, p.novoInicio(), Compromisso.fimDe(p.novoInicio(), r.duracaoMinutos())))
-                .toList(), alvo.stream().map(Compromisso::getId).toList());
+        if (!Boolean.TRUE.equals(r.aceitarConflito())) {
+            exigirHorariosLivres(planos.stream().filter(p -> !p.ficaCancelado())
+                    .map(p -> new Janela(responsavel, p.novoInicio(), Compromisso.fimDe(p.novoInicio(), r.duracaoMinutos())))
+                    .toList(), alvo.stream().map(Compromisso::getId).toList());
+        }
         boolean pode = AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR");
+        String link = Buscas.opcional(r.linkChamada());
         List<MudancaDoAluno> mudancas = new ArrayList<>();
         for (PlanoDeAlteracao p : planos) {
             Compromisso c = p.compromisso();
-            boolean remarcou = !p.novoInicio().equals(c.getInicio()) || r.duracaoMinutos() != c.getDuracaoMinutos();
+            boolean mudouInicio = !p.novoInicio().equals(c.getInicio());
+            boolean remarcou = mudouInicio || r.duracaoMinutos() != c.getDuracaoMinutos();
             String observacao = pode ? Buscas.opcional(r.observacao()) : c.getObservacao();
             // Quem sai é avisado do horário e do responsável que ele conhecia, não dos novos.
             MudancaDoAluno.Retrato antes = MudancaDoAluno.Retrato.de(c);
@@ -300,6 +320,16 @@ public class AgendaService {
             c.alterar(responsavel, p.novoInicio(), r.duracaoMinutos(), Buscas.opcional(r.local()), observacao);
             if (lembretes != null) {
                 c.definirLembretes(lembretes);
+            }
+            if (r.tipo() != null) {
+                c.definirTipo(r.tipo());
+            }
+            if (r.linkChamada() != null) {
+                c.definirLinkDaChamada(link);
+            }
+            // Outro início pede resposta nova: o "Vou" era para o anterior. Só a duração não muda quando ele chega.
+            if (mudouInicio) {
+                p.ficam().forEach(f -> f.confirmar(null));
             }
             p.saem().forEach(participantes::delete);
             SituacaoCompromisso nasce = c.isCancelado() ? SituacaoCompromisso.CANCELADO : SituacaoCompromisso.AGENDADO;
@@ -321,7 +351,9 @@ public class AgendaService {
             // Quem já estava cancelado e sai não tem novidade: já foi avisado do cancelamento.
             p.saem().stream().filter(s -> s.getSituacao() != SituacaoCompromisso.CANCELADO)
                     .forEach(s -> mudancas.add(new MudancaDoAluno(c.getId(), s.getAlunoId(), Mudanca.SAIU, antes)));
-            if (remarcou) {
+            if (remarcou && Boolean.FALSE.equals(r.avisarAluno())) {
+                avisos.acertarInicioDosNaoVistos(TenantContext.get(), c.getId(), p.novoInicio());
+            } else if (remarcou) {
                 p.ficam().stream().filter(f -> f.getSituacao() != SituacaoCompromisso.CANCELADO)
                         .forEach(f -> mudancas.add(MudancaDoAluno.de(c, f.getAlunoId(), Mudanca.REMARCADO)));
             }
@@ -378,6 +410,64 @@ public class AgendaService {
                 "Alterou a situação de um compromisso da agenda.");
         registrarAvisos(mudancas);
         return respostas(List.of(c)).getFirst();
+    }
+
+    /**
+     * Exclui de vez compromissos já cancelados (o histórico, os participantes e os avisos saem junto, pelo CASCADE). Só o
+     * cancelado: cancelar é o que avisa o aluno e guarda o histórico; excluir só tira da agenda o que não vai acontecer.
+     * Fora isso, 409 {@code COMPROMISSO_NAO_CANCELADO}. Com {@code SEGUINTES} ou {@code TODAS}, saem as canceladas do escopo.
+     * Quem tem realizado ou falta no histórico fica (pulado na série; sozinho, 409 {@code COMPROMISSO_COM_PRESENCA}), nada a
+     * apagar é 409 {@code NADA_A_EXCLUIR} e o aviso de cancelamento não visto segura ({@link #exigirCancelamentoVisto}).
+     */
+    @Transactional
+    public void excluir(UUID id, Long versao, EscopoDaSerie escopo) {
+        travarConsultoria();
+        Compromisso c = buscar(id);
+        exigirVersao(c, versao);
+        if (!c.isCancelado()) {
+            throw new ConflictException("Cancele o compromisso antes de excluir.", "COMPROMISSO_NAO_CANCELADO");
+        }
+        List<Compromisso> cancelados = ocorrenciasDoEscopo(c, escopo).stream().filter(Compromisso::isCancelado).toList();
+        Set<UUID> comPresenca = cancelados.isEmpty() ? Set.of()
+                : historico.comPresenca(cancelados.stream().map(Compromisso::getId).toList());
+        List<Compromisso> apagam = cancelados.stream().filter(o -> !comPresenca.contains(o.getId())).toList();
+        if (apagam.isEmpty()) {
+            if (!comPresenca.isEmpty()) {
+                throw new ConflictException("Presença ou falta registrada: o compromisso fica na agenda como histórico.",
+                        "COMPROMISSO_COM_PRESENCA");
+            }
+            throw new ConflictException("Não há compromisso cancelado para excluir nesta escolha.", "NADA_A_EXCLUIR");
+        }
+        exigirCancelamentoVisto(c, apagam);
+        compromissos.deleteAll(apagam);
+        int total = apagam.size();
+        auditoria.registrarEvento("COMPROMISSO_EXCLUIDO", "COMPROMISSO", id, "Excluiu " + total
+                + (total == 1 ? " compromisso cancelado" : " compromissos cancelados") + " da agenda.");
+    }
+
+    /**
+     * O CASCADE leva os avisos do que é apagado, e o cancelamento de uma série tem um aviso só, preso a uma ocorrência:
+     * enquanto o compromisso (ou a série) não terminou, o cancelamento não visto segura a exclusão do compromisso em que o
+     * aviso está e a das ocorrências por terminar do mesmo aluno (409 {@code AVISO_DE_CANCELAMENTO_NAO_VISTO}).
+     */
+    private void exigirCancelamentoVisto(Compromisso c, List<Compromisso> apagam) {
+        Instant agora = Instant.now();
+        List<Compromisso> serie = c.getSerieId() == null ? List.of(c)
+                : compromissos.findBySerieIdOrderByInicioAscIdAsc(c.getSerieId());
+        if (serie.stream().noneMatch(o -> o.getFim().isAfter(agora))) {
+            return;
+        }
+        Set<UUID> ids = apagam.stream().map(Compromisso::getId).collect(Collectors.toSet());
+        Set<UUID> alunosEmAberto = participantesPorCompromisso(apagam.stream().filter(o -> o.getFim().isAfter(agora)).toList())
+                .values().stream().flatMap(List::stream).map(CompromissoAluno::getAlunoId).collect(Collectors.toSet());
+        boolean pendente = avisos.findByConsultoriaIdAndCompromissoIdInAndTipoAndVistoEmIsNull(TenantContext.get(),
+                        serie.stream().map(Compromisso::getId).toList(), TipoAvisoCompromisso.CANCELADO).stream()
+                .anyMatch(a -> ids.contains(a.getCompromissoId()) || alunosEmAberto.contains(a.getAlunoId()));
+        if (pendente) {
+            throw new ConflictException("O aluno ainda não viu o aviso do cancelamento, e excluir apagaria o aviso. Exclua "
+                    + "depois que ele vir ou depois que o horário passar (numa série, o do último).",
+                    "AVISO_DE_CANCELAMENTO_NAO_VISTO");
+        }
     }
 
     /**
@@ -513,8 +603,32 @@ public class AgendaService {
             Compromisso c = (Compromisso) l[0];
             return new CompromissoDoAluno(c.getId(), c.getInicio(), c.getFim(), data(c.getInicio()), hora(c.getInicio()),
                     hora(c.getFim()), c.getDuracaoMinutos(), c.getLocal(), (SituacaoCompromisso) l[1],
-                    nomes.get(c.getResponsavelId()), c.getLembretesMinutos());
+                    nomes.get(c.getResponsavelId()), c.getLembretesMinutos(),
+                    // O link é de quem vai: cancelado, realizado ou falta não o recebem.
+                    l[1] == SituacaoCompromisso.AGENDADO ? c.getLinkChamada() : null, (ConfirmacaoDePresenca) l[2]);
         }).toList();
+    }
+
+    /**
+     * "Vou" / "Não posso" do próprio aluno: só no compromisso dele (senão 404), agendado e antes do início (409
+     * {@code CONFIRMACAO_ENCERRADA}). O {@code inicio} que o aluno viu precisa ser o gravado (409
+     * {@code COMPROMISSO_REMARCADO}): a resposta não pode valer para um horário que ele não leu. Não muda a situação nem a {@code versao} (a edição da equipe aberta não conflita).
+     */
+    @Transactional
+    public void confirmar(UUID alunoId, UUID compromissoId, ConfirmacaoDePresenca resposta, Instant inicio) {
+        travarConsultoria();
+        CompromissoAluno meu = participantes.findByCompromissoIdIn(List.of(compromissoId)).stream()
+                .filter(p -> p.getAlunoId().equals(alunoId)).findFirst()
+                .orElseThrow(() -> new NaoEncontradoException("Compromisso não encontrado."));
+        Instant gravado = buscar(compromissoId).getInicio();
+        if (meu.getSituacao() != SituacaoCompromisso.AGENDADO || !gravado.isAfter(Instant.now())) {
+            throw new ConflictException("Este compromisso não aceita mais resposta.", "CONFIRMACAO_ENCERRADA");
+        }
+        if (!gravado.equals(inicio)) {
+            throw new ConflictException("O compromisso mudou de horário. Confira o novo horário e responda de novo.",
+                    "COMPROMISSO_REMARCADO");
+        }
+        meu.confirmar(resposta);
     }
 
     // ---- Privacidade ----
@@ -538,7 +652,7 @@ public class AgendaService {
             boolean emGrupo = quantos.getOrDefault(c.getId(), 1L) > 1;
             return new CompromissoExportado(c.getId(), c.getInicio(), data(c.getInicio()), hora(c.getInicio()),
                     c.getDuracaoMinutos(), c.getLocal(), emGrupo ? null : c.getObservacao(), (SituacaoCompromisso) l[1],
-                    nomes.get(c.getResponsavelId()), c.getCriadoEm());
+                    nomes.get(c.getResponsavelId()), c.getCriadoEm(), c.getTipo(), c.getLinkChamada(), (ConfirmacaoDePresenca) l[2]);
         }).toList();
     }
 
@@ -739,7 +853,8 @@ public class AgendaService {
      * da escolhida (inclusive) e ainda não terminaram. {@code TODAS}: as da série que ainda não começaram. As passadas nunca
      * entram, então a escolhida pode ficar de fora (já terminou, ou já começou em {@code TODAS}). Escopo diferente de
      * {@code ESTA} num compromisso avulso = 400 {@code COMPROMISSO_SEM_SERIE}; escopo sem nenhuma ocorrência a alterar = 409
-     * {@code SERIE_SEM_OCORRENCIAS}. Em ordem de início.
+     * {@code SERIE_SEM_OCORRENCIAS}. Com a trava "só os próprios alunos", só as de quem pede (o compromisso passado a outro
+     * responsável fica de fora). Em ordem de início.
      */
     private List<Compromisso> ocorrenciasDoEscopo(Compromisso escolhida, EscopoDaSerie escopo) {
         if (escopo == EscopoDaSerie.ESTA) {
@@ -750,7 +865,9 @@ public class AgendaService {
                     "COMPROMISSO_SEM_SERIE");
         }
         Instant agora = Instant.now();
+        UUID travado = AlunosDoEscopo.responsavelTravado();
         List<Compromisso> alvo = compromissos.findBySerieIdOrderByInicioAscIdAsc(escolhida.getSerieId()).stream()
+                .filter(o -> travado == null || travado.equals(o.getResponsavelId()))
                 .filter(o -> escopo == EscopoDaSerie.TODAS ? o.getInicio().isAfter(agora)
                         : !o.getInicio().isBefore(escolhida.getInicio()) && o.getFim().isAfter(agora))
                 .toList();
@@ -911,12 +1028,14 @@ public class AgendaService {
                 nomesEquipe.get(c.getResponsavelId()), c.getInicio(), c.getFim(), data(c.getInicio()), hora(c.getInicio()),
                 hora(c.getFim()), c.getDuracaoMinutos(), c.getLocal(), veObservacao ? c.getObservacao() : null,
                 c.isCancelado(), doCompromisso.getOrDefault(c.getId(), List.of()).stream()
-                        .map(p -> new Participante(p.getAlunoId(), nomesAlunos.get(p.getAlunoId()), p.getSituacao()))
+                        .map(p -> new Participante(p.getAlunoId(), nomesAlunos.get(p.getAlunoId()), p.getSituacao(),
+                                p.getConfirmacao()))
                         .sorted(Comparator.comparing(Participante::nome, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
                                 .thenComparing(Participante::id)).toList(),
                 c.getVersao() == null ? 0 : c.getVersao(), c.getSerieId(),
                 naSerie.containsKey(c.getId()) ? naSerie.get(c.getId())[0] : null,
-                naSerie.containsKey(c.getId()) ? naSerie.get(c.getId())[1] : null, c.getLembretesMinutos())).toList();
+                naSerie.containsKey(c.getId()) ? naSerie.get(c.getId())[1] : null, c.getLembretesMinutos(),
+                c.getTipo(), c.getLinkChamada())).toList();
     }
 
     private Map<UUID, String> nomesDaEquipe(Collection<UUID> ids) {

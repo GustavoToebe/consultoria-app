@@ -163,6 +163,12 @@ public class MarcaService {
         return MarcaPublica.de(buscar(consultoriaId));
     }
 
+    /** A marca numa rota sem login ({@link MarcaPublica#semLogin}). */
+    @Transactional(readOnly = true)
+    public MarcaPublica marcaSemLogin(UUID consultoriaId) {
+        return marca(consultoriaId).semLogin();
+    }
+
     /** Marca da página pública da inscrição: a marca e as redes sociais (só elas; nunca o contato interno). */
     @Transactional(readOnly = true)
     public MarcaComRedes marcaComRedes(UUID consultoriaId) {

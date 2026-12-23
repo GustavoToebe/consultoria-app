@@ -536,7 +536,9 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
 
         central("POST", "/integracao/v1/instancias", pedido(contratacao, email, slugUnico()), contratacao, 201);
 
-        await().during(Duration.ofMillis(700)).atMost(Duration.ofSeconds(5)).until(() -> EmailDeTeste.para(email).isEmpty());
+        // A adoção leva a ATIVA: sai só o e-mail de boas-vindas (V215), nunca o convite.
+        assertBoasVindas(email, 1);
+        assertThat(EmailDeTeste.para(email)).hasSize(1);
     }
 
     @Test
@@ -761,6 +763,150 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
                 "P", "Plano fictício", Map.of(), List.of(), Instant.now()))).isTrue();
     }
 
+    // ---- boas-vindas ao virar cliente (V215) ----
+
+    private static List<br.com.plataforma.comum.auth.EnviadorDeEmail.Mensagem> boasVindas(String email) {
+        return EmailDeTeste.para(email).stream().filter(m -> m.assunto().equals(BoasVindasClienteEmail.ASSUNTO)).toList();
+    }
+
+    private static void assertBoasVindas(String email, int quantas) {
+        await().atMost(Duration.ofSeconds(15)).until(() -> boasVindas(email).size() >= quantas);
+        await().during(Duration.ofMillis(700)).atMost(Duration.ofSeconds(5)).until(() -> boasVindas(email).size() == quantas);
+    }
+
+    private UUID consultoriaDe(JsonNode login) {
+        return jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                login.path("usuario").path("id").asString());
+    }
+
+    private boolean marcada(UUID consultoria) {
+        return jdbc.queryForObject("select boas_vindas_cliente_em is not null from direitos_locais where consultoria_id = ?",
+                Boolean.class, consultoria);
+    }
+
+    private void aplicar(UUID tenant, UUID contratacao, long versao, String situacao) throws Exception {
+        central("PUT", "/integracao/v1/instancias/" + tenant + "/direitos",
+                direitos(contratacao, tenant, versao, situacao, !"BLOQUEADA".equals(situacao)), null, 200);
+    }
+
+    @Test
+    void quemJaEraClienteEEstavaBloqueadoAntesDaMarcaNaoRecebeBoasVindas() throws Exception {
+        String email = ApiDeTeste.emailUnico("antigo-bloqueado");
+        UUID tenant = consultoriaDe(api.cadastrarTreinador(email));
+        UUID contratacao = UUID.randomUUID();
+
+        aplicar(tenant, contratacao, 1, "BLOQUEADA");
+        jdbc.update("update direitos_locais set boas_vindas_cliente_em = null where consultoria_id = ?", tenant);
+        aplicar(tenant, contratacao, 2, "ATIVA");
+
+        assertBoasVindas(email, 0);
+        assertThat(marcada(tenant)).isTrue();
+    }
+
+    @Test
+    void testeQueViraAtivaRecebeAsBoasVindasUmaVezSoESemTocarEmOutraConsultoria() throws Exception {
+        String email = ApiDeTeste.emailUnico("cliente");
+        UUID tenant = consultoriaDe(api.cadastrarTreinador(email));
+        String emailDeFora = ApiDeTeste.emailUnico("outra");
+        UUID outra = consultoriaDe(api.cadastrarTreinador(emailDeFora));
+        UUID contratacao = UUID.randomUUID();
+
+        aplicar(tenant, contratacao, 1, "TRIAL");
+        assertThat(marcada(tenant)).isFalse();
+        aplicar(tenant, contratacao, 2, "ATIVA");
+        assertBoasVindas(email, 1);
+        var mensagem = boasVindas(email).get(0);
+        String consultoria = jdbc.queryForObject("select nome from consultoria where id = ?", String.class, tenant);
+        assertThat(mensagem.texto()).contains(consultoria, "Profissional", BoasVindasClienteEmail.BOTAO, "/treinador");
+        assertThat(mensagem.html()).contains(BoasVindasClienteEmail.BOTAO, "/treinador", "#F2050B");
+        assertThat(mensagem.responderPara()).isEqualTo("contato@overtraining.app");
+
+        // Mesma versão, troca de plano e ida e volta de BLOQUEADA: nada de segundo e-mail.
+        aplicar(tenant, contratacao, 2, "ATIVA");
+        aplicar(tenant, contratacao, 3, "ATIVA");
+        aplicar(tenant, contratacao, 4, "BLOQUEADA");
+        aplicar(tenant, contratacao, 5, "ATIVA");
+        assertBoasVindas(email, 1);
+        assertThat(marcada(outra)).isFalse();
+        assertThat(boasVindas(emailDeFora)).isEmpty();
+    }
+
+    @Test
+    void webhookESincronizacaoAoMesmoTempoMandamUmEmailSo() throws Exception {
+        String email = ApiDeTeste.emailUnico("corrida");
+        UUID tenant = consultoriaDe(api.cadastrarTreinador(email));
+        UUID contratacao = UUID.randomUUID();
+        aplicar(tenant, contratacao, 1, "TRIAL");
+        CENTRAL.direitos.set(json.writeValueAsString(Map.of("total", 1, "itens", List.of(
+                direitos(contratacao, tenant, 2, "ATIVA", true)))));
+
+        var sincronia = java.util.concurrent.CompletableFuture.runAsync(sincronizacao::executar);
+        aplicar(tenant, contratacao, 2, "ATIVA");
+        sincronia.join();
+
+        assertBoasVindas(email, 1);
+    }
+
+    @Test
+    void adocaoDaContaExistenteMandaAsBoasVindasUmaVez() throws Exception {
+        String email = ApiDeTeste.emailUnico("adotada");
+        api.cadastrarTreinador(email);
+        UUID contratacao = UUID.randomUUID();
+        Map<String, Object> corpo = pedido(contratacao, email, slugUnico());
+
+        central("POST", "/integracao/v1/instancias", corpo, contratacao, 201);
+        central("POST", "/integracao/v1/instancias", corpo, contratacao, 200);
+
+        assertBoasVindas(email, 1);
+    }
+
+    @Test
+    void semAdministradorAtivoNaoMarcaNemEnvia() throws Exception {
+        String email = ApiDeTeste.emailUnico("convidado");
+        UUID convidada = UUID.fromString(provisionar(UUID.randomUUID(), email).path("tenantId").asString());
+        assertThat(marcada(convidada)).isFalse();
+
+        String emailInativo = ApiDeTeste.emailUnico("inativo");
+        UUID tenant = consultoriaDe(api.cadastrarTreinador(emailInativo));
+        jdbc.update("update usuario set ativo = false where consultoria_id = ?", tenant);
+        aplicar(tenant, UUID.randomUUID(), 1, "ATIVA");
+
+        assertThat(marcada(tenant)).isFalse();
+        assertBoasVindas(emailInativo, 0);
+        assertBoasVindas(email, 0);
+    }
+
+    @Test
+    void quemJaEraAtivaAntesDaMarcaNaoRecebeNemNaVoltaDoBloqueio() throws Exception {
+        String email = ApiDeTeste.emailUnico("antiga");
+        UUID tenant = consultoriaDe(api.cadastrarTreinador(email));
+        UUID contratacao = UUID.randomUUID();
+        jdbc.update("update direitos_locais set contratacao_id = ?, versao = 1, situacao = 'ATIVA' where consultoria_id = ?",
+                contratacao, tenant);
+
+        aplicar(tenant, contratacao, 1, "ATIVA");
+        aplicar(tenant, contratacao, 2, "ATIVA");
+        aplicar(tenant, contratacao, 3, "BLOQUEADA");
+        aplicar(tenant, contratacao, 4, "ATIVA");
+
+        assertBoasVindas(email, 0);
+    }
+
+    @Test
+    void falhaDoProvedorNaoDesfazOsDireitosDoNovoCliente() throws Exception {
+        String email = ApiDeTeste.emailUnico("falha-boas-vindas");
+        UUID tenant = consultoriaDe(api.cadastrarTreinador(email));
+        EmailDeTeste.FALHAR.set(true);
+        try {
+            aplicar(tenant, UUID.randomUUID(), 1, "ATIVA");
+            assertBoasVindas(email, 0);
+        } finally {
+            EmailDeTeste.FALHAR.set(false);
+        }
+        assertThat(marcada(tenant)).isTrue();
+        assertThat(contas.direitos(tenant)).get().extracting(DireitosLocais::situacao).isEqualTo("ATIVA");
+    }
+
     // ---- bloqueio de acesso ----
 
     @Test
@@ -785,6 +931,101 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
         central("PUT", "/integracao/v1/instancias/" + tenant + "/direitos", direitos(contratacao, tenant, 3, "ATIVA", true),
                 null, 200);
         api.post("/auth/login", null, Map.of("email", email, "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    /** Contrato 6.7.1: no atraso o Administrador entra e só alcança o que paga; a equipe fica fora e ninguém lê o código. */
+    @Test
+    void assinaturaEmAtrasoOAdministradorSoAlcancaOQuePaga() throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        String email = ApiDeTeste.emailUnico("admin");
+        JsonNode resposta = provisionar(contratacao, email);
+        UUID tenant = UUID.fromString(resposta.path("tenantId").asString());
+        JsonNode admin = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", codigoDoConvite(resposta), "senha", ApiDeTeste.SENHA), 200);
+        String emailMembro = ApiDeTeste.emailUnico("membro");
+        JsonNode membro = entrarPorConviteDeEquipe(admin, emailMembro, perfilDe(admin, "Assistente"));
+        JsonNode aluno = api.convidarEEntrar(admin, api.criarAluno(admin, "Aluno Fictício Atraso"));
+
+        central("PUT", "/integracao/v1/instancias/" + tenant + "/direitos", emAtraso(contratacao, tenant, 2), null, 200);
+
+        assertThat(api.get("/eu", admin, 200).path("bloqueio").path("motivo").asString()).isEqualTo("ATRASO_PAGAMENTO");
+        api.post("/auth/login", null, Map.of("email", email, "senha", ApiDeTeste.SENHA), 200);
+        CENTRAL.minhaConta.set("{}");
+        CENTRAL.link.set("não é json");
+        CENTRAL.statusTransparente.set(409);
+        String cobranca = "/minha-conta/cobrancas/" + UUID.randomUUID();
+        api.get("/minha-conta", admin, 200);
+        api.get("/minha-conta/consumo", admin, 200);
+        // Passam da trava (quem responde é a rota, com o erro armado na Central de mentira).
+        api.post(cobranca + "/pagar", admin, Map.of(), 502);
+        api.post(cobranca + "/asaas/pix", admin, Map.of(), 409);
+        api.get(cobranca + "/situacao", admin, 502);
+        api.get("/termos", admin, 200);
+        for (JsonNode recusada : List.of(api.get("/alunos", admin, 403), api.get("/minha-conta/planos", admin, 403),
+                api.post("/enderecos/cep/consultar", admin, Map.of("cep", "85810-000"), 403),
+                api.post("/minha-conta/assinatura", admin, Map.of("planoCodigo", "PRO", "periodicidade", "MENSAL"), 403))) {
+            assertThat(recusada.path("codigo").asString()).isEqualTo("ACESSO_BLOQUEADO");
+            assertThat(recusada.path("fieldErrors").path(0).path("field").asString()).isEqualTo("ATRASO_PAGAMENTO");
+            assertThat(recusada.path("message").asString()).contains("atraso").doesNotContain("ATRASO_");
+        }
+        // Equipe e aluno não recebem o código: cobrança é assunto do Administrador.
+        api.get("/eu", membro, 401);
+        JsonNode membroRecusado = api.post("/auth/login", null, Map.of("email", emailMembro, "senha", ApiDeTeste.SENHA), 403);
+        assertThat(membroRecusado.path("message").asString()).contains("administrador").doesNotContain("ATRASO_");
+        assertThat(membroRecusado.path("fieldErrors").isEmpty()).isTrue();
+        api.get("/aluno/painel", aluno, 401);
+        JsonNode alunoRecusado = api.post("/auth/login", null,
+                Map.of("email", aluno.path("usuario").path("email").asString(), "senha", ApiDeTeste.SENHA), 403);
+        assertThat(alunoRecusado.path("message").asString()).contains("treinador").doesNotContain("ATRASO_");
+        assertThat(alunoRecusado.path("fieldErrors").isEmpty()).isTrue();
+        CENTRAL.statusTransparente.set(200);
+    }
+
+    /** Pagou e o webhook falhou: a Minha conta vem ATIVA da Central, e a API sincroniza na hora em vez de esperar 8 h. */
+    @Test
+    void minhaContaAtivaComAApiBloqueadaSincroniza() throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        String email = ApiDeTeste.emailUnico("admin");
+        JsonNode resposta = provisionar(contratacao, email);
+        UUID tenant = UUID.fromString(resposta.path("tenantId").asString());
+        JsonNode admin = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", codigoDoConvite(resposta), "senha", ApiDeTeste.SENHA), 200);
+        central("PUT", "/integracao/v1/instancias/" + tenant + "/direitos", emAtraso(contratacao, tenant, 2), null, 200);
+        CENTRAL.direitos.set(json.writeValueAsString(Map.of("total", 1, "itens",
+                List.of(direitos(contratacao, tenant, 3, "ATIVA", true)))));
+        CENTRAL.minhaConta.set("{\"contratacao\":{\"diaVencimento\":10,\"situacaoComercial\":\"ATIVA\"}}");
+
+        api.get("/minha-conta", admin, 200);
+
+        assertThat(api.get("/eu", admin, 200).has("bloqueio")).isFalse();
+        api.get("/alunos", admin, 200);
+    }
+
+    /** A Central segue ATIVA e a API bloqueada: recarregar a Minha conta não vira uma sincronização a cada pedido. */
+    @Test
+    void minhaContaNaoSincronizaDeNovoAntesDeUmMinuto() throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        String email = ApiDeTeste.emailUnico("admin");
+        JsonNode resposta = provisionar(contratacao, email);
+        UUID tenant = UUID.fromString(resposta.path("tenantId").asString());
+        JsonNode admin = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", codigoDoConvite(resposta), "senha", ApiDeTeste.SENHA), 200);
+        central("PUT", "/integracao/v1/instancias/" + tenant + "/direitos", emAtraso(contratacao, tenant, 2), null, 200);
+        CENTRAL.direitos.set("{\"itens\":[],\"total\":0}");
+        CENTRAL.minhaConta.set("{\"contratacao\":{\"diaVencimento\":10,\"situacaoComercial\":\"ATIVA\"}}");
+        api.get("/minha-conta", admin, 200);
+
+        CENTRAL.direitos.set(json.writeValueAsString(Map.of("total", 1, "itens",
+                List.of(direitos(contratacao, tenant, 3, "ATIVA", true)))));
+        api.get("/minha-conta", admin, 200);
+
+        assertThat(api.get("/eu", admin, 200).has("bloqueio")).isTrue();
+    }
+
+    private static Map<String, Object> emAtraso(UUID contratacao, UUID tenant, long versao) {
+        Map<String, Object> d = direitos(contratacao, tenant, versao, "BLOQUEADA", false);
+        d.put("motivoBloqueio", "ATRASO_PAGAMENTO");
+        return d;
     }
 
     @Test

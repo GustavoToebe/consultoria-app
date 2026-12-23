@@ -14,6 +14,9 @@ export const uriDaFotoLocal = (_usuarioId: string, _nome: string): string => {
 };
 export const fotoLocalExiste = (_usuarioId: string, _nome: string) => false;
 export async function apagarFotoLocal(_usuarioId: string, _nome: string): Promise<void> {}
+export async function lerArquivo(_uri: string): Promise<Uint8Array> {
+  throw semArquivoLocal();
+}
 export async function apagarTemporaria(_uri: string): Promise<void> {}
 export async function apagarTodasAsFotosLocais(_usuarioId: string): Promise<void> {}
 

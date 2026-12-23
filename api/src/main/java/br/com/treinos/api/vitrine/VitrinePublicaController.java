@@ -15,8 +15,8 @@ import java.util.UUID;
 
 /**
  * Página pública da loja (sem login, só leitura): o código fica no caminho (é o link que a consultoria divulga). Só
- * {@link ExigeLoja}: com a loja desligada, 503 {@code LOJA_INDISPONIVEL}; ligada, código inexistente ou página desligada dão o mesmo
- * 404. O limite por IP vem antes de qualquer consulta, em baldes separados para a página e para as fotos.
+ * {@link ExigeLoja}: com a loja desligada, 503 {@code LOJA_INDISPONIVEL}; ligada, código inexistente, página desligada ou consultoria
+ * suspensa dão o mesmo 404. O limite por IP vem antes de qualquer consulta, em baldes separados para a página e para as fotos.
  */
 @ExigeLoja
 @RestController

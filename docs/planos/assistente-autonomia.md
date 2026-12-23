@@ -12,7 +12,8 @@ Origem: na primeira conversa real (22/12), "publique as coisas do Gustavo Cesar"
 | --- | --- |
 | Mexe só em rascunho (dá para desfazer) | Faz na hora, como hoje, com **Desfazer** |
 | Chega ao aluno (publicar, enviar) | Prepara, mostra o resumo e um botão **Confirmar**. Só o clique executa |
-| Dinheiro, apagar ou anonimizar, permissões, disparo em massa | Não faz; diz onde fazer na tela |
+| Cobrança, excluir plano nunca publicado, acesso do aluno ao app | Só propõe, com duas confirmações no cartão ([assistente-acoes-sensiveis.md](assistente-acoes-sensiveis.md)) |
+| Outras ações de dinheiro ou exclusão, anonimizar, permissões da equipe, disparo em massa | Não faz; diz onde fazer na tela |
 
 A confirmação é um botão, não um "sim" escrito na conversa: o modelo pode entender errado, e um texto dentro da ficha do aluno poderia tentar mandá-lo confirmar. Quem executa é o servidor, pela rota que já existe, com a permissão de quem clicou.
 
@@ -22,7 +23,7 @@ A confirmação é um botão, não um "sim" escrito na conversa: o modelo pode e
 | A1 | Mais autonomia, com confirmação | Sim | Gustavo, 22/12 |
 | A2 | Auditoria mostra que foi o Over | Sim | Gustavo, 22/12 |
 | A3 | Publicar pelo chat só com botão | Proposto | aberta |
-| A4 | Dinheiro, exclusão, permissões e massa ficam fora | Proposto | aberta |
+| A4 | Dinheiro, exclusão e acesso do aluno: só com dupla confirmação e nos logs ([plano próprio](assistente-acoes-sensiveis.md)); massa e permissões da equipe ficam fora | Sim | Gustavo, 22/12 (dinheiro, exclusão e acesso); massa e permissões fora é proposta a confirmar |
 
 ## Passos
 - [ ] 1. **Auditoria com o nome do Over.** Hoje grava "O assistente alterou o rascunho…" no nome da pessoa (`RascunhosDoAgente`). Passa a gravar com o nome do agente e a marcar a origem "Over, a pedido de <pessoa>", inclusive na publicação feita pelo botão do chat (`Auditoria`, `OrigemDoAcesso`, tela de auditoria). A pessoa continua registrada: é ela quem responde. Aceite: publicar pelo chat e pelo editor aparecem diferentes. — commit/run: — (API e app feitos na branch, sem CI; `AgenteAutonomiaIntegrationTest`, `e2e/assistente-autonomia.spec.ts`)

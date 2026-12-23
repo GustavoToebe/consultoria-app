@@ -1,5 +1,6 @@
 package br.com.treinos.api.vitrine;
 
+import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.inscricoes.CodigoDeInscricao;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -29,10 +30,8 @@ import java.util.UUID;
  *       de equipe, aluno, e-mail, telefone, cupom, link ou id de usuário. Só entra consultoria com opt-in, página ligada, <b>não
  *       suspensa</b> e com ao menos um item ativo, DIGITAL, na página pública e com opt-in; só entra o item que cumpre tudo isso.</li>
  * </ul>
- * Suspensa (D15, {@code direitos_locais}) = há linha com {@code acesso_liberado = false} ou {@code situacao} BLOQUEADA ou CANCELADA.
- * É mais estrito que o {@code AcessoPorDireitos} (que só olha {@code acesso_liberado} e a tolerância de 72 h do {@code confirmado_em},
- * que aqui <b>não</b> entra: consultoria com a confirmação vencida segue na lista); sem linha, não é suspensa. O filtro vale com o
- * bloqueio por direitos ligado ou não.
+ * Consultoria suspensa ({@link ContaLocalRepositorio#suspensaSql}, D15) some das duas: da lista e do link direto (decisão do Gustavo,
+ * 22/12/2026), com o mesmo 404 da página desligada; reativada, volta sozinha com o mesmo link.
  */
 @Component
 class VitrinePublicaRepositorio {
@@ -53,8 +52,7 @@ class VitrinePublicaRepositorio {
 
     /** Com {@code vc} = {@code vitrine_configuracao}: opt-in, página ligada, não suspensa e ao menos um item elegível. */
     private static final String LOJA_ELEGIVEL = "vc.no_marketplace and vc.pagina_ligada "
-            + "and not exists (select 1 from direitos_locais d where d.consultoria_id = vc.consultoria_id "
-            + "and (not d.acesso_liberado or d.situacao in ('BLOQUEADA', 'CANCELADA'))) "
+            + "and not " + ContaLocalRepositorio.suspensaSql("vc.consultoria_id") + " "
             + "and exists (select 1 from vitrine_item ie where ie.consultoria_id = vc.consultoria_id and " + itemElegivel("ie") + ")";
 
     private final JdbcTemplate jdbc;
@@ -67,7 +65,8 @@ class VitrinePublicaRepositorio {
         if (!CodigoDeInscricao.valido(codigo)) {
             return Optional.empty();
         }
-        return jdbc.query("select consultoria_id from vitrine_configuracao where codigo_publico = ? and pagina_ligada",
+        return jdbc.query("select vc.consultoria_id from vitrine_configuracao vc where vc.codigo_publico = ? and vc.pagina_ligada and not "
+                        + ContaLocalRepositorio.suspensaSql("vc.consultoria_id"),
                 (rs, n) -> rs.getObject(1, UUID.class), codigo).stream().findFirst();
     }
 

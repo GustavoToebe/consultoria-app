@@ -9,7 +9,7 @@ import { fixarHoje } from './aluno';
  * agenda: editor unificado (30/11; `docs/planos/agenda-lista-e-editor-unificado-30-11.md`, G3): o `EditorDaAgenda` para o
  * compromisso com aluno e o evento pessoal. Criar com o segmento do tipo; hora digitável (HH:MM) com a lista de apoio;
  * atalhos de duração; fim antes do início com erro no campo; repetição com término ("Nunca" desabilitado no compromisso);
- * dia inteiro só no evento; notificações até 5; editar os dois tipos pelo balão com "Só este / Este e os seguintes / Todos"
+ * dia inteiro só no evento; notificações até 5; editar os dois tipos pelo balão com "Só este / Este e os próximos / Todos"
  * (a data só muda em "Só este"; no evento a agenda só em "Todos" e as notificações fora de "Só este"); 422 no campo e 409 no
  * rodapé; Enter salva; Esc com algo digitado pergunta. A exclusão é do balão (G2, `agenda-balao-e-detalhes.spec.ts`). Relógio:
  * segunda, 19/10/2026, 12:00 de Brasília. Só dados fictícios. Capturas em `E2E_CAPTURAS` (sem ela, na pasta do teste).
@@ -23,7 +23,7 @@ const instante = (data: string, hora: string) => new Date(`${data}T${hora}:00-03
 
 const SERIE: Compromisso = {
   id: 'k1', responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome, participantes: [{ id: ANA.id, nome: ANA.nome, situacao: 'AGENDADO' }],
-  cancelado: false, serieId: 's1', ocorrenciaDaSerie: 2, totalDaSerie: 6, inicio: instante(HOJE, '09:00'), fim: instante(HOJE, '10:00'), data: HOJE,
+  cancelado: false, tipo: 'OUTRO', serieId: 's1', ocorrenciaDaSerie: 2, totalDaSerie: 6, inicio: instante(HOJE, '09:00'), fim: instante(HOJE, '10:00'), data: HOJE,
   hora: '09:00', horaFim: '10:00', duracaoMinutos: 60, local: null, observacao: null, versao: 4, lembretesMinutos: [30],
 };
 const OCORRENCIA: OcorrenciaDeEvento & { lembretesMinutos: number[] } = {
@@ -38,7 +38,7 @@ const DETALHE: EventoDetalhe & { lembretesMinutos: number[] } = {
 /** Compromisso avulso gravado antes da regra do mesmo dia (23:30 + 1 h, termina 00:30 do dia seguinte). */
 const CAIO: AlunoResumo = { ...ANA, id: 'a0000000-0000-4000-8000-000000000003', nome: 'Caio Noturno' };
 const NOITE: Compromisso = {
-  ...SERIE, id: 'k2', participantes: [{ id: CAIO.id, nome: CAIO.nome, situacao: 'AGENDADO' }], serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+  ...SERIE, id: 'k2', participantes: [{ id: CAIO.id, nome: CAIO.nome, situacao: 'AGENDADO' }], serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
   inicio: instante(HOJE, '23:30'), fim: instante('2026-10-20', '00:30'), hora: '23:30', horaFim: '00:30', versao: 7,
 };
 
@@ -178,7 +178,7 @@ for (const [largura, altura] of [[1920, 1080], [390, 844]] as const) {
 
     for (const escuro of [false, true]) {
     const tema = escuro ? 'escuro' : 'claro';
-    test(`editar compromisso de série: Só este, Este e os seguintes, Todos; a data só muda em Só este (${tema})`, async ({ page }) => {
+    test(`editar compromisso de série: Só este, Este e os próximos, Todos; a data só muda em Só este (${tema})`, async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, { escuro });
       const folha = await editar(page, /^Abrir compromisso de Ana Fictícia/, 'Resumo do compromisso', 'Editar compromisso');
       await expect(folha.getByRole('radio', { name: 'Compromisso com aluno' })).toHaveCount(0);
@@ -186,7 +186,7 @@ for (const [largura, altura] of [[1920, 1080], [390, 844]] as const) {
       await expect(folha.getByRole('button', { name: /^Repetição:/ })).toHaveCount(0);
       const data = folha.getByRole('textbox', { name: 'Data', exact: true });
       await expect(data).toBeEditable();
-      await folha.getByRole('radio', { name: 'Este e os seguintes', exact: true }).click();
+      await folha.getByRole('radio', { name: 'Este e os próximos', exact: true }).click();
       await expect(data).not.toBeEditable();
       await expect(folha.getByText('A data só muda em "Só este".', { exact: true })).toBeVisible();
       await folha.getByRole('radio', { name: 'Todos', exact: true }).click();
@@ -233,7 +233,7 @@ for (const [largura, altura] of [[1920, 1080], [390, 844]] as const) {
       const folha = await editar(page, /^Abrir evento Corrida de teste/, 'Resumo do evento', 'Editar evento');
       await expect(folha.getByRole('radio', { name: 'Só este', exact: true, checked: true })).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Adicionar notificação', exact: true })).toBeDisabled();
-      await expect(folha.getByText('As notificações valem para a série inteira: escolha "Este e os seguintes" ou "Todos".').first()).toBeVisible();
+      await expect(folha.getByText('As notificações valem para a série inteira: escolha "Este e os próximos" ou "Todos".').first()).toBeVisible();
       await expect(folha.getByRole('button', { name: /^Agenda: Pessoal/ })).toBeDisabled();
       await folha.getByRole('button', { name: 'Adicionar notificação', exact: true }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: captura(`editor-escopo-evento-travas-${largura}.png`), fullPage: true });

@@ -107,6 +107,7 @@ describe('toque no push do convite', () => {
     expect(DESTINO_DA_PESQUISA).toBe('/aluno/satisfacao');
     expect(destinoDoToqueNaPesquisa({ tipo: 'satisfacao' }, 'outra', PADRAO)).toBeNull();
     expect(destinoDoToqueNaPesquisa({ tipo: 'compromisso' }, PADRAO, PADRAO)).toBeNull();
+    expect(destinoDoToqueNaPesquisa({ tipo: 'mensagem' }, PADRAO, PADRAO)).toBe('/aluno/mensagens');
     expect(destinoDoToqueNaPesquisa(null, PADRAO, PADRAO)).toBeNull();
     expect(destinoDoToqueNaPesquisa('satisfacao', PADRAO, PADRAO)).toBeNull();
   });

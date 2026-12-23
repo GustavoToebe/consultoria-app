@@ -22,6 +22,7 @@ import {
 import { imprimir } from '../../pdf/imprimir';
 import { logoComoDataUri } from '../../pdf/logo';
 import { documentoListaDeCompras } from '../../pdf/pdfListaDeCompras';
+import { contatoDaEquipe } from '../../pdf/secoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
@@ -110,7 +111,8 @@ export function FolhaListaDeCompras({
     if (!base) return;
     setGerando(true);
     try {
-      const { marca } = await consultoria();
+      const c = await consultoria();
+      const { marca } = c;
       await imprimir(
         documentoListaDeCompras({
           marca,
@@ -122,6 +124,7 @@ export function FolhaListaDeCompras({
           opcoes: textosDasOpcoes(base, escolhas),
           linhas,
           emitidoEm: new Date(),
+          contato: contatoDaEquipe(c),
         }),
       );
     } catch (e) {

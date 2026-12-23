@@ -182,3 +182,18 @@ describe('notaDoPesoJaRegistrado', () => {
     expect(notaDoPesoJaRegistrado(90, null, '2026-11-02')).toBe('90 kg, da atualização (já registrado)');
   });
 });
+
+describe('dia em que o aluno informou o peso (22/12)', () => {
+  const base: FormularioDaFinalizacao = {
+    podeGravarPeso: true, sugerido: null, peso: 99, dataIso: '2026-10-20', dataInicial: '2026-10-20', observacao: '', doAluno: { data: '2026-10-20', pesoKg: 82.4 },
+  };
+
+  it('sem observação nada vai, mesmo com um peso digitado antes', () => {
+    expect(corpoDaFinalizacao(base)).toEqual({ data: null, pesoKg: null, observacao: null });
+  });
+
+  it('com observação vai o peso do aluno, nunca o digitado', () => {
+    expect(corpoDaFinalizacao({ ...base, observacao: ' Em jejum ' })).toEqual({ data: '2026-10-20', pesoKg: 82.4, observacao: 'Em jejum' });
+    expect(corpoDaFinalizacao({ ...base, observacao: 'x', podeGravarPeso: false }).pesoKg).toBeNull();
+  });
+});

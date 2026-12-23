@@ -36,6 +36,7 @@ import { registrarPushDoAparelho, removerPushDoAparelho } from '../aluno/push/pu
 import { registrarPushDoTreinador, removerPushDoTreinadorAoSair } from '../treinador/push/pushDoTreinador';
 import { recebePushDeAtencao } from '../treinador/push/regraDoPushDoTreinador';
 import { limparDadosDoAluno } from '../offline/limparDadosDoAluno';
+import { encerrarLembretesDeCompromisso } from '../aluno/compromissos/lembretes';
 import { apagarArquivosTemporarios } from '../offline/arquivosTemporarios';
 import { limparLogosEmMemoria } from '../pdf/logoEmMemoria';
 import { lerRefresh } from './armazenamentoSeguro';
@@ -137,6 +138,8 @@ interface ValorSessao {
   testeEncerrado: boolean;
   /** Com o teste encerrado: o e-mail já tinha usado o teste grátis (a tela de bloqueio diz isso e oferece o WhatsApp da equipe). */
   testeJaUsado: boolean;
+  /** Só do treinador: assinatura em atraso; verdadeiro = só a tela de bloqueio e a Minha conta (para pagar). */
+  pagamentoAtrasado: boolean;
   recarregarPerfil: () => Promise<void>;
   /**
    * A pessoa abriu outra tela (layout do treinador): relê o `/eu` com piso de 10 s, para a permissão dada ao perfil valer
@@ -185,8 +188,9 @@ interface ValorSessao {
   /**
    * Limpezas extras ao sair (ex.: dados offline do aluno). Recebem o motivo: `sair` apaga tudo; `recusada` (servidor
    * derrubou a sessão) apaga o que é dado sensível e preserva a fila de envio. Devolve a função que remove o registro.
+   * `dadosDoAluno`: a limpeza do `AlunoProvider`; sem nenhuma registrada, o próprio SessaoProvider limpa o aluno.
    */
-  aoSair: (limpeza: (usuarioId: string, motivo: MotivoDoEncerramento) => Promise<void>) => () => void;
+  aoSair: (limpeza: (usuarioId: string, motivo: MotivoDoEncerramento) => Promise<void>, dadosDoAluno?: boolean) => () => void;
 }
 
 const CHAVE_PERFIL = 'treinos:perfil';
@@ -197,12 +201,12 @@ function salvarPerfil(perfil: Perfil): Promise<void> {
   return AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(perfil)).catch(() => undefined);
 }
 
-/** Id do aluno de um perfil salvo (texto do AsyncStorage); nulo se não há, está ilegível ou não é de aluno. */
-function alunoDoPerfilSalvo(salvo: string | null): string | null {
+/** Id e papel de um perfil salvo (texto do AsyncStorage); nulo se não há ou está ilegível. */
+function donoDoPerfilSalvo(salvo: string | null): Pick<UsuarioResumo, 'id' | 'papel'> | null {
   if (!salvo) return null;
   try {
     const { usuario } = JSON.parse(salvo) as Partial<Perfil>;
-    return usuario?.papel === 'ALUNO' && usuario.id ? usuario.id : null;
+    return usuario?.id ? usuario : null;
   } catch {
     return null;
   }
@@ -255,6 +259,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const [prazoTeste, setPrazoTeste] = useState<ValorSessao['prazoTeste']>(null);
   const [offline, setOffline] = useState(false);
   const limpezas = useRef(new Set<(usuarioId: string, motivo: MotivoDoEncerramento) => Promise<void>>());
+  const limpezasDoAluno = useRef(new Set<(usuarioId: string, motivo: MotivoDoEncerramento) => Promise<void>>());
   const perfilAtual = useRef<Perfil | null>(null);
 
   useEffect(() => {
@@ -311,6 +316,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const encerrando = useRef<{ motivo: MotivoDoEncerramento; usuarioId: string | undefined; execucao: Promise<void> } | null>(null);
   const iniciarEncerramento = useCallback((motivo: MotivoDoEncerramento, usuarioId: string | undefined): Promise<void> => {
     const execucao = (async () => {
+      // `AlunoProvider` fora da árvore (acesso pausado, termos por aceitar): ninguém registrou a limpeza nem avisou da fila não
+      // enviada, então sai tudo menos ela, como na sessão recusada.
+      const papel = perfilAtual.current?.usuario.papel;
+      const alunoSemProvedor = papel === 'ALUNO' && limpezasDoAluno.current.size === 0;
       try {
         await apagarDadosDaSessaoLocal({
           usuarioId,
@@ -319,6 +328,9 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           removerPerfilSalvo: () => AsyncStorage.removeItem(CHAVE_PERFIL),
           limpezas: limpezas.current,
         });
+        if (alunoSemProvedor && usuarioId) await limparDadosDoAluno(usuarioId, 'recusada').catch(() => undefined);
+        // Na tela de bloqueio o `LembretesDoTreinador`, que registra esta limpeza, não está montado.
+        if (papel === 'TREINADOR' && usuarioId) await encerrarLembretesDeCompromisso(usuarioId).catch(() => undefined);
         // PDFs e exportação LGPD gravados para o compartilhar: nada de dado de aluno sobrando no cache.
         try { apagarArquivosTemporarios(); } catch { /* sem a pasta, nada a apagar */ }
       } finally {
@@ -365,12 +377,14 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (sessao) {
           await abrir(sessao);
         } else {
-          // O servidor recusou a sessão guardada (ou ela já não existia). Com um perfil de aluno salvo, é sessão
-          // derrubada na ausência: apaga o que é dado sensível e guarda só a fila de registros não enviados.
+          // O servidor recusou a sessão guardada (ou ela já não existia). Com um perfil salvo, é sessão derrubada na
+          // ausência: do aluno, apaga o que é dado sensível e guarda só a fila de registros não enviados; do treinador,
+          // cancela os lembretes de compromisso agendados no aparelho.
           const salvo = await AsyncStorage.getItem(CHAVE_PERFIL).catch(() => null);
           await AsyncStorage.removeItem(CHAVE_PERFIL).catch(() => undefined);
-          const aluno = alunoDoPerfilSalvo(salvo);
-          if (aluno) await limparDadosDoAluno(aluno, 'recusada').catch(() => undefined);
+          const dono = donoDoPerfilSalvo(salvo);
+          if (dono?.papel === 'ALUNO') await limparDadosDoAluno(dono.id, 'recusada').catch(() => undefined);
+          else if (dono?.papel === 'TREINADOR') await encerrarLembretesDeCompromisso(dono.id).catch(() => undefined);
           if (!ativo) return;
           setSituacao('anonimo');
         }
@@ -577,13 +591,14 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     });
     return () => aoContratoPendente(null);
   }, []);
-  // 403 `ACESSO_BLOQUEADO` do teste encerrado numa rota fora da lista: o teste acabou com a sessão aberta. Marca o perfil e a
-  // tela de bloqueio entra na hora; o `GET /eu` sem `bloqueio` (depois de pagar) tira a marca.
+  // 403 `ACESSO_BLOQUEADO` do teste encerrado (ou do atraso) numa rota fora da lista: o bloqueio chegou com a sessão aberta.
+  // Marca o perfil e a tela de bloqueio entra na hora; o `GET /eu` sem `bloqueio` (depois de pagar) tira a marca.
   useEffect(() => {
-    aoTesteEncerrado(() => {
+    aoTesteEncerrado((atraso) => {
       setPerfil((atual) => {
-        if (!atual || atual.testeEncerrado === true) return atual;
-        const novo = { ...atual, testeEncerrado: true };
+        const marca = atraso ? 'pagamentoAtrasado' : 'testeEncerrado';
+        if (!atual || atual[marca] === true) return atual;
+        const novo = { ...atual, [marca]: true };
         perfilAtual.current = novo;
         salvarPerfil(novo);
         return novo;
@@ -635,6 +650,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,
       testeEncerrado:perfil?.testeEncerrado===true,
       testeJaUsado:perfil?.testeEncerrado===true&&perfil?.testeJaUsado===true,
+      pagamentoAtrasado:perfil?.pagamentoAtrasado===true,
       recarregarPerfil,
       relerAoTrocarDeTela,
       situacao,
@@ -691,10 +707,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         }
         await encerrarLocal('sair');
       },
-      aoSair: (limpeza) => {
+      aoSair: (limpeza, dadosDoAluno) => {
         limpezas.current.add(limpeza);
+        if (dadosDoAluno) limpezasDoAluno.current.add(limpeza);
         return () => {
           limpezas.current.delete(limpeza);
+          limpezasDoAluno.current.delete(limpeza);
         };
       },
     }),

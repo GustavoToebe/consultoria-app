@@ -2,12 +2,14 @@ import { X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { TipoDeCompromisso } from '../../api/agendaTipos';
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import { listarAlunos } from '../../api/rotas';
 import {
   ALUNOS_MAXIMO, type ErrosDaRepeticao, type ErrosDoCompromisso, type ErrosDosLembretes, type FormularioDaRepeticao, type FormularioDoCompromisso,
-  LIMITES_COMPROMISSO, repeticaoDoFormulario, textoDaPrevisao,
+  LIMITES_COMPROMISSO, OPCOES_DO_TIPO_DE_COMPROMISSO, repeticaoDoFormulario, textoDaPrevisao,
 } from '../../dominio/agendaPresencial';
+import { TAMANHO_MAXIMO_LINK } from '../../dominio/links';
 import type { TravasDoEscopo } from '../../dominio/agendaRepeticao';
 import type { LinhaDeLembrete } from '../../dominio/antecedenciaDoLembrete';
 import { dataDaTela } from '../../dominio/formatos';
@@ -15,6 +17,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
+import { Escolha } from '../../ui/Escolha';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
@@ -66,7 +69,7 @@ interface Props {
 /**
  * Campos do compromisso com aluno no editor unificado (30/11), com a mesma estrutura do evento (21/12, trocar o tipo não mexe
  * na janela): o primeiro bloco são os alunos (em chips, "1 de 20"), no lugar e no tamanho do título do evento; "Quando" (data,
- * início e fim digitáveis com atalhos, repetição ao marcar e os avisos) à esquerda; "Detalhes" (responsável, local, observação
+ * início e fim digitáveis com atalhos, repetição ao marcar e os avisos) à esquerda; "Detalhes" (tipo, responsável, local, observação
  * com "Só a equipe vê" e as notificações) à direita, uma coluna só abaixo de 760 px. Sem título nem dia inteiro (A2: o título
  * é o nome do aluno). Os botões ficam no rodapé da folha. Toda regra vem de `dominio/agendaPresencial`, `agendaHorario` e
  * `agendaRepeticao`.
@@ -92,6 +95,7 @@ export function CamposDoCompromisso(p: Props) {
       </View>
       <View style={estilos.parte}>
         <TituloDaParte texto="Detalhes" />
+        <TipoDoCompromisso valor={form.tipo} aoMudar={(t) => mudar('tipo', t)} />
         <View style={estilos.grupo}>
           <EscolhaEmFolha rotulo="Responsável" titulo="Escolher responsável" valor={form.responsavelId} opcoes={opcoesResponsavel}
             rotuloDoValor={p.nomeDoResponsavel ?? 'Escolher'} aoMudar={(id) => mudar('responsavelId', id)} textoVazio="Nenhum membro ativo na equipe." />
@@ -99,6 +103,8 @@ export function CamposDoCompromisso(p: Props) {
         </View>
         <Campo rotulo="Local (opcional)" valor={form.local} aoMudar={(t) => mudar('local', t)} erro={erros.local}
           maxLength={LIMITES_COMPROMISSO.local} placeholder="Ex.: Sala 2, academia, online" onSubmitEditing={p.aoEnviar} />
+        <Campo rotulo="Link da chamada (opcional)" valor={form.linkChamada} aoMudar={(t) => mudar('linkChamada', t)} erro={erros.linkChamada}
+          maxLength={TAMANHO_MAXIMO_LINK} placeholder="https://" autoCapitalize="none" autoCorrect={false} keyboardType="url" onSubmitEditing={p.aoEnviar} />
         {p.comObservacao ? <CampoDeNotas rotulo="Observação (opcional)" valor={form.observacao} aoMudar={(t) => mudar('observacao', t)}
           erro={erros.observacao} maxLength={LIMITES_COMPROMISSO.observacao} nota="Só a equipe vê. Os alunos não veem a observação." /> : null}
         <ListaDeNotificacoes lembretes={form.lembretes} erros={p.errosDosLembretes} erroDaLista={erros.lembretes} aoMudar={p.mudarLembretes}
@@ -110,8 +116,13 @@ export function CamposDoCompromisso(p: Props) {
   );
 }
 
+/** Consulta, Retorno, Avaliação ou Outro. */
+export function TipoDoCompromisso({ valor, aoMudar }: { valor: TipoDeCompromisso; aoMudar: (t: TipoDeCompromisso) => void }) {
+  return <Escolha<TipoDeCompromisso> rotulo="Tipo" valor={valor} opcoes={[...OPCOES_DO_TIPO_DE_COMPROMISSO]} aoMudar={aoMudar} />;
+}
+
 /** Os alunos escolhidos em chips (com remover) e o "Adicionar" com a busca da API, sem repetir e até o máximo. */
-function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }: {
+export function Participantes({ alunoIds, nomes, erro, aoAdicionar, aoRemover }: {
   alunoIds: readonly string[]; nomes: Readonly<Record<string, string>>; erro?: string;
   aoAdicionar: (id: string, nome: string) => void; aoRemover: (id: string) => void;
 }) {

@@ -12,10 +12,12 @@ import java.util.UUID;
 /** JPQL e métodos derivados: o {@code @TenantId} vale em todos (foto de outra consultoria não aparece). */
 public interface ComunidadeMuralFotoRepository extends JpaRepository<ComunidadeMuralFoto, UUID> {
 
-    /** Id da foto e do post, sem os bytes. */
+    /** Id da foto, do post e a medida, sem os bytes. */
     interface IdDaFoto {
         UUID getPostId();
         UUID getId();
+        Integer getLargura();
+        Integer getAltura();
     }
 
     /** Metadados da foto para a exportação (nunca a imagem). */
@@ -26,7 +28,7 @@ public interface ComunidadeMuralFotoRepository extends JpaRepository<ComunidadeM
         Instant getCriadoEm();
     }
 
-    @Query("select f.postId as postId, f.id as id from ComunidadeMuralFoto f where f.postId in :postIds order by f.criadoEm, f.id")
+    @Query("select f.postId as postId, f.id as id, f.largura as largura, f.altura as altura from ComunidadeMuralFoto f where f.postId in :postIds order by f.criadoEm, f.id")
     List<IdDaFoto> idsDosPosts(Collection<UUID> postIds);
 
     /**

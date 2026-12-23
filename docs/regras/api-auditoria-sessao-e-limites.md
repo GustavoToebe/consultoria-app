@@ -3,6 +3,7 @@
 Trecho do `AGENTS.md` movido **sem alteração de texto** em 21/12/2026. Vale como parte do `AGENTS.md`: leia ao mexer neste módulo; ao mudar o módulo, atualize aqui (e o índice no `AGENTS.md`, se criar ou remover um item).
 
 - Auditoria: `auditoria/Auditoria.registrar` usa resumos fixos, sem valores clínicos ou códigos.
+  Ações sensíveis do assistente (22/12), entidade = o alvo, resumo sem valor nem data: `AGENTE_ACAO_PROPOSTA` (assistente, a pedido da pessoa), `AGENTE_ACAO_CONFIRMADA`, `AGENTE_ACAO_RECONFIRMADA`, `AGENTE_ACAO_RECUSADA` e `AGENTE_ACAO_NAO_EXECUTADA` (a pessoa), mais o evento da própria rota com `aPedidoDe`. `PLANO_EXCLUIDO` vale para treino, dieta e mobilidade, dentro e fora do assistente.
   `@Auditar` roda dentro da transação (advisor 1, transação 0); `AuditoriaGravacao` usa JDBC com
   consultoria explícita porque o login começa global. A ação e seu evento sofrem o mesmo rollback.
   Retenção de um ano, limpeza diária; leitura paginada exige `AUDITORIA_LER`. No app a lista é `Tabela` (colunas a partir de 760 px, cartões abaixo) e os filtros Pessoa/Ação são `SelecaoMultiplaSuspensa` (várias de cada; `GET /auditoria?usuarioId=&acao=` repetíveis, `usuarioId=sistema` = eventos sem autor, ação fora de `[A-Z][A-Z0-9_]*` = 400 `FILTRO_INVALIDO`).

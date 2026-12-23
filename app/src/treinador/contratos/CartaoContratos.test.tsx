@@ -33,6 +33,8 @@ jest.mock('../../ui/LinhaDaLista', () => ({
   LinhaDaLista: () => null,
 }));
 jest.mock('../FolhaDeAcoes', () => ({ FolhaDeAcoes: () => null }));
+// O vazio tem as próprias consultas e regras (`dominio/contratos.test.ts` e o e2e `contratos-vazio.spec.ts`).
+jest.mock('./SemContratos', () => ({ RegraDeQuemAssina: () => null, SemContratos: () => null }));
 jest.mock('./FolhaGerarContrato', () => ({ FolhaGerarContrato: () => null }));
 jest.mock('./PaineisDoContrato', () => ({ FolhaLinkDoResponsavel: () => null, PainelCancelarContrato: () => null, PainelProrrogarContrato: () => null }));
 jest.mock('./FolhaDoContrato', () => ({

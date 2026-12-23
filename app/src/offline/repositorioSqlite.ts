@@ -1323,6 +1323,8 @@ export class RepositorioSqlite implements RepositorioLocal {
         // A preferência ainda não enviada mora em `kv` e é a única linha dali que fica (o resto da fila é por tabela).
         const preferencia = await this.lerDocumento<PreferenciaDeMarcacaoLocal>(t, 'preferenciaDeMarcacao');
         const daAgua = await this.lerDocumento<PreferenciaDeAguaLocal>(t, 'preferenciaDeAgua');
+        // Lida antes de o `kv` ser limpo: reter de novo sem ter retomado (o "Sair" na pausa) não renova o prazo.
+        const marca = await this.lerDocumento<MarcaDaFilaRetida>(t, 'filaRetida');
         await this.apagarDadosDaPessoa(t);
         if (preferencia?.situacao === 'LOCAL') await this.gravarDocumento(t, 'preferenciaDeMarcacao', preferencia);
         if (daAgua?.situacao === 'LOCAL') await this.gravarDocumento(t, 'preferenciaDeAgua', daAgua);
@@ -1337,7 +1339,7 @@ export class RepositorioSqlite implements RepositorioLocal {
             '(select count(*) from marcacao_da_dieta) as n',
         )) ?? { n: 0 };
         const preferencias = (preferencia?.situacao === 'LOCAL' ? 1 : 0) + (daAgua?.situacao === 'LOCAL' ? 1 : 0);
-        if (n > 0 || preferencias > 0) await this.gravarDocumento(t, 'filaRetida', { desde: this.agora().toISOString() });
+        if (n > 0 || preferencias > 0) await this.gravarDocumento(t, 'filaRetida', { desde: marca?.desde ?? this.agora().toISOString() });
         return n + preferencias;
       });
       this.encerrado = true;

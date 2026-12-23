@@ -108,10 +108,11 @@ class RecebimentoOnlineIntegrationTest extends AbstractIntegrationTest {
     void semCredencialOGetDizQueNaoEstaConfigurado() throws Exception {
         JsonNode r = api.get(ROTA, admin, 200);
 
-        // O contrato com o app (financeiroTipos.ts): estes seis campos, sempre presentes, os nulos como null.
+        // O contrato com o app (financeiroTipos.ts): estes sete campos, sempre presentes, os nulos como null.
         assertThat(r.propertyNames()).containsExactlyInAnyOrder("habilitado", "configurado", "infiniteTag", "apiKeyConfigurada", "versao",
-                "jurosDoParcelamento");
+                "jurosDoParcelamento", "linksDeInteressadosAbertos");
         assertThat(r.get("jurosDoParcelamento").isNull()).as("sem credencial não há escolha de juros").isTrue();
+        assertThat(r.get("linksDeInteressadosAbertos").asLong()).isZero();
         assertThat(r.get("habilitado").asBoolean()).isTrue();
         assertThat(r.get("configurado").asBoolean()).isFalse();
         assertThat(r.get("apiKeyConfigurada").asBoolean()).isFalse();
@@ -126,7 +127,7 @@ class RecebimentoOnlineIntegrationTest extends AbstractIntegrationTest {
         JsonNode criada = api.put(ROTA, admin, corpo("  $MeuTreinador.Fit ", CHAVE, null, null), 200);
 
         assertThat(criada.propertyNames()).containsExactlyInAnyOrder("habilitado", "configurado", "infiniteTag", "apiKeyConfigurada", "versao",
-                "jurosDoParcelamento");
+                "jurosDoParcelamento", "linksDeInteressadosAbertos");
         assertThat(criada.get("jurosDoParcelamento").asString()).as("criação sem o campo = ALUNO").isEqualTo("ALUNO");
         assertThat(linha(consultoria).get("juros_parcelamento")).isEqualTo("ALUNO");
         assertThat(criada.get("versao").isNumber()).isTrue();

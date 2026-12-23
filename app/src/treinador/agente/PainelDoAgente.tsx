@@ -1,5 +1,5 @@
 import { usePathname } from 'expo-router';
-import { ArrowUp, CircleCheck, Ellipsis, History, Maximize2, MessageSquarePlus, Minimize2, Minus, Pencil, UserRound, X } from 'lucide-react-native';
+import { ArrowUp, CircleCheck, Ellipsis, History, Maximize2, MessageSquarePlus, Minimize2, Minus, Pencil, ShieldCheck, UserRound, X } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -30,6 +30,7 @@ import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { chaveDoItem, useItensDaSessao } from '../plano/sessaoDaPasta';
 import { salvarItemDaPasta } from '../plano/usePlanoEditor';
 import { useAcoesDoBalao, useAgente, useIdentidadeDoAgente } from './agente';
+import { CartaoAcaoSensivel } from './CartaoAcaoSensivel';
 import { CartaoAlteracaoRascunho } from './CartaoAlteracaoRascunho';
 import { CartaoPublicacao } from './CartaoPublicacao';
 import { FolhaDeConversas } from './FolhaDeConversas';
@@ -42,7 +43,8 @@ const LARGURA_DA_COLUNA = 400;
 const ULTIMO_PEDIDO = 'ultimo-pedido';
 const ID_DO_CAMPO = 'pedido-ao-assistente';
 const ESPERE = 'Espere a resposta chegar.';
-const PROMESSAS = [{ icone: Pencil, texto: 'Treino e dieta mudam só no rascunho' }, { icone: CircleCheck, texto: 'Quem publica é você' }];
+const PROMESSAS = [{ icone: Pencil, texto: 'Treino e dieta mudam só no rascunho' }, { icone: CircleCheck, texto: 'Quem publica é você' },
+  { icone: ShieldCheck, texto: 'Cobrança, exclusão e acesso: só com duas confirmações suas' }];
 const web = Platform.OS === 'web';
 
 /** Web: o `CampoQueCresce` usa a própria `ref`; no celular o foco fica com quem tocou no campo. */
@@ -256,6 +258,7 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
         <CartaoAlteracaoRascunho key={a.id} mensagem={m} alteracao={a} bloqueio={bloqueio(a.planoId)} />
       ))}
       {m.publicacoes.map((p) => <CartaoPublicacao key={p.planoId} mensagem={m} publicacao={p} bloqueio={bloqueio(p.planoId)} />)}
+      {m.acoes.map((a) => <CartaoAcaoSensivel key={a.id} acao={a} />)}
       {preferencia ? (
         <View style={[estilos.preferencia, { borderColor: cores.divisor }]}>
           <View style={estilos.flexivel}>

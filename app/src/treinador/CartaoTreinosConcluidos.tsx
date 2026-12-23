@@ -1,57 +1,68 @@
-import { Check, Dumbbell, Eye, FileText } from 'lucide-react-native';
-import { useState } from 'react';
+import { CheckCheck, Dumbbell } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { desmarcarTreinoVisto, marcarTreinoVisto, sessoesConcluidasDoAlunoParaTreinador } from '../api/rotas';
-import type { SessaoConcluidaDoServidor, SessoesConcluidasResponse } from '../api/tipos';
-import { dataRelativa } from '../dominio/datasRelativas';
+import { desmarcarTreinoVisto, marcarTreinosVistos, marcarTreinoVisto, sessoesConcluidasDoAlunoParaTreinador } from '../api/rotas';
 import { hojeIso, somarDias } from '../dominio/formatos';
+import { textoDosMarcados, treinosParaVer } from '../dominio/painelDoTreinoConcluido';
 import { textoDoTotalDeTreinos, treinosConcluidos } from '../dominio/retornoDoTreinador';
-import { metadadosDaLinha, SELO_COM_NOTA, tituloDoTreino } from '../dominio/treinoConcluidoNaFicha';
 import { useSessao } from '../sessao/SessaoProvider';
+import { espaco } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
+import { DicaDoBotao } from '../ui/DicaDoBotao';
 import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
-import { LinhaDaLista, ListaDeLinhas } from '../ui/LinhaDaLista';
+import { Selo } from '../ui/Selo';
 import { FolhaTreinoConcluido } from './treinoConcluido/FolhaTreinoConcluido';
+import { LinhaDoTreinoConcluido } from './treinoConcluido/LinhaDoTreinoConcluido';
 import { useCarregarDaFicha } from './cacheDaFicha';
 
 /** Dias para trás na lista (hoje incluído): duas semanas, o padrão da rota. */
 const DIAS = 14;
+const MARCAR_TODOS = 'Marcar todos como vistos';
 
-/**
- * Treinos que o aluno concluiu nos últimos 14 dias (Engajamento 0.5), com o que ele informou (resultado, duração, esforço,
- * quantas fotos e vídeos e, com `ALUNO_SENSIVEL_LER`, o comentário, que a API manda nulo sem ela), o selo "Com nota" (há
- * nota de exercício com texto; vale sem a permissão) e o "Visto" (P4: a única reação, sem texto; com `REGISTRO_REAGIR`).
- * Marcar de novo não duplica; "Visto" de novo desfaz (toque errado). "Ver treino" (ou tocar no nome) abre o treino com os
- * exercícios, as notas, as fotos e o vídeo (`treinoConcluido/FolhaTreinoConcluido`, 30/11). Quem renderiza confere
- * `REGISTRO_LER` e a chave do retorno. Sem treino na janela, o vazio do padrão dos cartões (ícone e texto, 11/12) no corpo;
- * `esticar` (o último de uma pilha do Acompanhamento) cresce até a base, com a lista no topo e o vazio no meio da sobra.
- */
 /** A chave e a busca do cartão (as mesmas do pré-carregamento da ficha). */
 export function consultaDosTreinosConcluidos(alunoId: string) {
   const hoje = hojeIso();
   return { hoje, chave: `treinos-concluidos:${alunoId}:${hoje}`, buscar: () => sessoesConcluidasDoAlunoParaTreinador(alunoId, somarDias(hoje, -(DIAS - 1)), hoje) };
 }
 
+/**
+ * Treinos que o aluno concluiu nos últimos 14 dias (Engajamento 0.5; acabamento de 22/12), um cartão por treino
+ * (`treinoConcluido/LinhaDoTreinoConcluido`) que abre o "Ver treino" (`FolhaTreinoConcluido`), com Anterior e Próximo pela ordem da lista.
+ * O "Visto" (P4: a única reação, sem texto; com `REGISTRO_REAGIR`) desfaz ao tocar de novo; no título, quantos faltam ver e "Marcar todos
+ * como vistos", que deixa os treinos com dor (o servidor também recusa e os devolve). Comentário, dor e mídia só chegam com
+ * `ALUNO_SENSIVEL_LER`. Quem renderiza confere `REGISTRO_LER` e a chave do retorno. Sem treino na janela, o vazio do padrão dos cartões
+ * no corpo; `esticar` (o último de uma pilha do Acompanhamento) cresce até a base, com a lista no topo e o vazio no meio da sobra.
+ */
 export function CartaoTreinosConcluidos({ alunoId, esticar }: { alunoId: string; esticar?: boolean }) {
-  const { pode } = useSessao();
+  const { pode, usuario } = useSessao();
   const { avisar } = useAviso();
   const consulta = consultaDosTreinosConcluidos(alunoId);
+  const { hoje } = consulta;
   const { dados, erro, recarregar, definir } = useCarregarDaFicha(consulta.chave, consulta.buscar);
+  /** O id do treino que está salvando o "Visto", ou `todos`. */
   const [salvando, setSalvando] = useState<string | null>(null);
-  const [aberto, setAberto] = useState<SessaoConcluidaDoServidor | null>(null);
+  // Pelo id, não a linha: o painel mostra sempre o que a lista tem agora (o "Visto" marcado nele, por exemplo).
+  const [aberto, setAberto] = useState<{ id: string; naMidia: boolean } | null>(null);
   const reagir = pode('REGISTRO_REAGIR');
+  // A resposta de um "Visto" escreve por cima do que a lista tem na hora em que chega, não de quando foi tocado.
+  const atuais = useRef(dados);
+  useEffect(() => { atuais.current = dados; });
 
-  const alternar = async (id: string, visto: boolean) => {
-    if (!dados) return;
-    setSalvando(id);
+  const gravar = (ids: readonly string[], vistoEm: string | null) => {
+    if (!atuais.current) return;
+    const vistoPorNome = vistoEm ? usuario?.nome ?? null : null;
+    atuais.current = { ...atuais.current, sessoes: atuais.current.sessoes.map((s) => (s.id && ids.includes(s.id) ? { ...s, vistoEm, vistoPorNome } : s)) };
+    definir(atuais.current);
+  };
+  const salvar = async (quem: string, fazer: () => Promise<void>) => {
+    setSalvando(quem);
     try {
-      const vistoEm = visto ? (await desmarcarTreinoVisto(alunoId, id), null) : (await marcarTreinoVisto(alunoId, id)).vistoEm;
-      definir({ ...dados, sessoes: dados.sessoes.map((s) => (s.id === id ? { ...s, vistoEm } : s)) } satisfies SessoesConcluidasResponse);
+      await fazer();
     } catch (e) {
       avisar(textoDoErro(e), 'perigo');
       recarregar();
@@ -59,44 +70,50 @@ export function CartaoTreinosConcluidos({ alunoId, esticar }: { alunoId: string;
       setSalvando(null);
     }
   };
+  const alternar = (id: string, visto: boolean) => salvar(id, async () => {
+    if (visto) await desmarcarTreinoVisto(alunoId, id);
+    gravar([id], visto ? null : (await marcarTreinoVisto(alunoId, id)).vistoEm);
+  });
+  const marcarTodos = (ids: string[], comDor: number) => salvar('todos', async () => {
+    const r = await marcarTreinosVistos(alunoId, ids);
+    gravar(r.marcadas, r.vistoEm);
+    const desfazer = () => void salvar('todos', async () => {
+      await Promise.all(r.marcadas.map((id) => desmarcarTreinoVisto(alunoId, id)));
+      gravar(r.marcadas, null);
+    });
+    avisar(textoDosMarcados(r.marcadas.length, comDor + r.mantidasPorDor.length), 'neutro', r.marcadas.length ? { rotulo: 'Desfazer', aoTocar: desfazer } : undefined);
+  });
 
   const lista = dados ? treinosConcluidos(dados.sessoes) : [];
   // O vazio diz a frase uma vez só, no corpo (11/12, pedido do Gustavo: o padrão dos outros cartões); a faixa fica só com o título.
   const vazio = !!dados && !lista.length;
   const total = dados?.totalConcluidos ?? 0;
   const descricao = !dados ? `Últimos ${DIAS} dias.` : vazio ? undefined : `Últimos ${DIAS} dias · ${textoDoTotalDeTreinos(dados.totalConcluidos)}`;
+  const { paraVer, marcaveis } = treinosParaVer(lista);
+  const contar = reagir && paraVer.length > 0;
+  const posicao = aberto ? lista.findIndex((s) => s.id === aberto.id) : -1;
+  const doPainel = posicao >= 0 ? lista[posicao] : null;
   return (
     <>
-    <Cartao titulo="Treinos concluídos" descricao={descricao} style={esticar ? estilos.esticar : undefined} preencher={esticar}>
+    <Cartao titulo="Treinos concluídos" descricao={descricao} style={esticar ? estilos.esticar : undefined} preencher={esticar}
+      aoLadoDoTitulo={contar ? <Selo texto={`${paraVer.length} para ver`} pilula /> : undefined}
+      // Quem não vê o que o aluno escreveu não sabe quais falam de dor: vê e marca um por um.
+      acoes={contar && pode('ALUNO_SENSIVEL_LER') ? (
+        <DicaDoBotao rotulo={MARCAR_TODOS} motivo={marcaveis.length ? undefined : 'Treino com dor só sai um por um.'}>
+          {(motivo) => <Botao tipo="fantasma" Icone={CheckCheck} rotulo={MARCAR_TODOS} desabilitado={!marcaveis.length} motivo={motivo} carregando={salvando === 'todos'}
+            aoTocar={() => void marcarTodos(marcaveis.map((s) => s.id!), paraVer.length - marcaveis.length)} />}
+        </DicaDoBotao>
+      ) : undefined}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {dados === undefined && !erro ? <Esqueleto cartoes={1} /> : null}
       {lista.length ? (
-        <ListaDeLinhas>
-          {lista.map((s) => {
-            const visto = !!s.vistoEm;
-            const titulo = `${tituloDoTreino(s)} · ${dataRelativa(s.data)}`;
-            const selos = [
-              ...(s.comNota ? [{ texto: SELO_COM_NOTA, tipo: 'neutro' as const }] : []),
-              ...(visto && !reagir ? [{ texto: 'Visto', tipo: 'sucesso' as const }] : []),
-            ];
-            return (
-              <LinhaDaLista key={s.id} titulo={titulo} metadados={metadadosDaLinha(s) || undefined}
-                descricao={s.comentario ?? undefined}
-                selos={selos.length ? selos : undefined}
-                aoTocarTextos={() => setAberto(s)}
-                acoes={(
-                  <>
-                    <Botao rotulo="Ver treino" tipo="fantasma" Icone={FileText} rotuloAcessivel={`Ver treino: ${titulo}`} aoTocar={() => setAberto(s)} />
-                    {reagir ? (
-                      <Botao rotulo={visto ? 'Visto' : 'Marcar como visto'} tipo="secundario" Icone={visto ? Check : Eye}
-                        rotuloAcessivel={visto ? `${titulo}: visto. Tocar desfaz.` : `Marcar ${titulo} como visto`}
-                        carregando={salvando === s.id} aoTocar={() => void alternar(s.id!, visto)} />
-                    ) : null}
-                  </>
-                )} />
-            );
-          })}
-        </ListaDeLinhas>
+        <View role="list" style={estilos.lista}>
+          {lista.map((s) => (
+            <LinhaDoTreinoConcluido key={s.id} alunoId={alunoId} sessao={s} hoje={hoje} reagir={reagir} salvando={salvando === s.id}
+              aoAbrir={() => setAberto({ id: s.id!, naMidia: false })} aoAbrirMidia={() => setAberto({ id: s.id!, naMidia: true })}
+              aoAlternarVisto={() => void alternar(s.id!, !!s.vistoEm)} />
+          ))}
+        </View>
       ) : null}
       {vazio ? (
         <View style={esticar ? estilos.noMeio : undefined}>
@@ -105,13 +122,16 @@ export function CartaoTreinosConcluidos({ alunoId, esticar }: { alunoId: string;
       ) : null}
     </Cartao>
     {/* Fora do cartão: a folha fechada não desenha nada, mas como filho ela abria o corpo vazio (a faixa em branco embaixo do título). */}
-    <FolhaTreinoConcluido alunoId={alunoId} sessao={aberto} aoFechar={() => setAberto(null)} />
+    <FolhaTreinoConcluido alunoId={alunoId} sessao={doPainel} naMidia={aberto?.naMidia} aoFechar={() => setAberto(null)}
+      navegacao={{ posicao, total: lista.length, aoIr: (passo) => { const vizinho = lista[posicao + passo]; if (vizinho) setAberto({ id: vizinho.id!, naMidia: false }); } }}
+      visto={reagir && doPainel ? { salvando: salvando === doPainel.id, aoAlternar: () => void alternar(doPainel.id!, !!doPainel.vistoEm) } : undefined} />
     </>
   );
 }
 
 const estilos = StyleSheet.create({
   esticar: { flexGrow: 1 },
+  lista: { gap: espaco(1.5) },
   // Esticado, o corpo ocupa a sobra e o vazio fica no meio dela (como a Anamnese e os Contratos).
   noMeio: { flexGrow: 1, justifyContent: 'center' },
 });

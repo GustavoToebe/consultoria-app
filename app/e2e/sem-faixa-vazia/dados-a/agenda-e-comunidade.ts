@@ -27,7 +27,7 @@ function compromisso(n: number, data: string, hora: string, aluno: AlunoResumo):
   return {
     id: `k${n}`, responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome,
     participantes: [{ id: aluno.id, nome: aluno.nome, situacao: 'AGENDADO' }], cancelado: false,
-    serieId: null, ocorrenciaDaSerie: null, totalDaSerie: null,
+    serieId: null, tipo: 'OUTRO', ocorrenciaDaSerie: null, totalDaSerie: null,
     inicio: inicio.toISOString(), fim: fim.toISOString(), data, hora, horaFim: horaDe(fim), duracaoMinutos: 60, local: 'Sala 2',
     observacao: null, versao: 0, lembretesMinutos: [30],
   };

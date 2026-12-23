@@ -1,7 +1,6 @@
 import type { AvaliacaoFisica } from '../api/avaliacaoFisicaTipos';
-import type { FotoDaLinha } from '../api/tipos';
 import { medidasVazias } from './avaliacaoFisica';
-import { enviosDasFotos, gradeDasMiniaturas, rotuloDoEnvio } from './gradeDeFotos';
+import { gradeDasMiniaturas } from './gradeDeFotos';
 import { datasCoincidentes, deslocamentoDosLados, ladosIguaisEmTodas, linhasDaDicaDosDoisLados, TEXTO_LADOS_IGUAIS } from './ladosDoGrafico';
 import { variacoesDaMedida } from './variacaoDaMedida';
 
@@ -62,24 +61,6 @@ describe('ladosDoGrafico', () => {
 });
 
 describe('gradeDeFotos', () => {
-  const foto = (fotoId: string, origem: FotoDaLinha['origem'], origemId: string, data: string, ordem: number, pesoKg: number | null): FotoDaLinha =>
-    ({ fotoId, origem, origemId, data, perguntaId: 'q', posicao: 'Frente', ordem, pesoKg });
-
-  it('um grupo por envio, do mais recente ao mais antigo, com o rótulo e as fotos na ordem', () => {
-    const envios = enviosDasFotos([
-      foto('f1', 'ANAMNESE', 'an', '2026-10-01', 0, null),
-      foto('f3', 'ATUALIZACAO', 'at', '2026-11-11', 1, 90),
-      foto('f2', 'ATUALIZACAO', 'at', '2026-11-11', 0, 90),
-      foto('f4', 'ATUALIZACAO', 'at2', '2026-10-01', 0, 91.5),
-    ]);
-    expect(envios.map((e) => [e.rotulo, e.fotos.map((f) => f.fotoId)])).toEqual([
-      ['11/11/2026 · Atualização · 90 kg', ['f2', 'f3']],
-      ['01/10/2026 · Anamnese · —', ['f1']],
-      ['01/10/2026 · Atualização · 91,5 kg', ['f4']],
-    ]);
-    expect(rotuloDoEnvio({ data: '2026-11-11', origem: 'ATUALIZACAO', pesoKg: 90 })).toBe('11/11/2026 · Atualização · 90 kg');
-  });
-
   it('a grade fecha na largura com miniaturas perto de 120 px', () => {
     expect(gradeDasMiniaturas(0, 8)).toBeNull();
     expect(gradeDasMiniaturas(748, 8)).toEqual({ colunas: 6, tamanho: 118 });

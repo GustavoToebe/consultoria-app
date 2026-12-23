@@ -188,6 +188,9 @@ for (const largura of [390, 1280]) {
     const [rodape, depois] = [await revisar(page).last().boundingBox(), await proximo(page).boundingBox()];
     if (!rodape || !depois) throw new Error('sem caixa');
     expect(depois.y).toBeGreaterThan(rodape.y);
+    // Um botão cheio por tela (22/12): com o "Revisar e concluir" na cor de ação, o "Próximo" sai dela.
+    const fundo = (e: Element) => getComputedStyle(e).backgroundColor;
+    expect(await proximo(page).evaluate(fundo)).not.toBe(await revisar(page).last().evaluate(fundo));
     await expect(page.getByText('6 de 6 séries feitas neste treino.', { exact: true })).toBeVisible();
 
     // Nada é automático: o toque abre o "Salvar treino" (F3) com "Fiz tudo" sugerido, e voltar não conclui.

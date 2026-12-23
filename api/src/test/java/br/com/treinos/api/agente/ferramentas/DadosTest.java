@@ -58,10 +58,10 @@ class DadosTest {
         var pequena = new FerramentaDoAgente("pequena", "d", "{\"type\":\"object\"}", () -> true,
                 (e, c) -> json.createObjectNode().put("texto", "ok"));
         var catalogo = new CatalogoDeFerramentas(java.util.List.of(() -> java.util.List.of(grande, pequena)), json);
-        var r = catalogo.executar("grande", json.createObjectNode(), new ContextoDoAgente(null, null, ""));
+        var r = catalogo.executar("grande", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("Resultado cortado").contains("Peça menos").doesNotContain("yyyy");
-        assertThat(catalogo.executar("pequena", json.createObjectNode(), new ContextoDoAgente(null, null, "")).erro()).isFalse();
+        assertThat(catalogo.executar("pequena", json.createObjectNode(), new ContextoDoAgente(null, null, "", "")).erro()).isFalse();
     }
 
     @Test

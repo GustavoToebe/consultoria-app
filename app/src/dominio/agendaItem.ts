@@ -1,5 +1,5 @@
 import type { CorDaAgenda, EventoDoHistorico, RepeticaoDeEvento } from '../api/agendaTipos';
-import { misturar } from '../tema/tokens';
+import { contraste, misturar } from '../tema/tokens';
 import { rotuloDoDia } from './agenda';
 import { DIAS_DA_SEMANA, DIAS_NO_TEXTO, dataEmBrasilia, horaEmBrasilia, juntarComE } from './agendaPresencial';
 import { dataSemAnoCorrente } from './datasRelativas';
@@ -22,9 +22,19 @@ export const COR_DOS_ANIVERSARIOS: CorDaAgenda = 'MAGENTA';
  */
 export const TOM_DO_BLOCO = { repouso: 0.16, aceso: 0.24 } as const;
 
-/** Fundo tonal do bloco: a superfície com um pouco da cor da agenda. */
-export const fundoDoBloco = (corDaAgenda: string, superficie: string, aceso: boolean): string =>
-  misturar(superficie, corDaAgenda, aceso ? TOM_DO_BLOCO.aceso : TOM_DO_BLOCO.repouso);
+/**
+ * Fundo tonal do bloco: a superfície com um pouco da cor da agenda. Com `texto` (a cor mais suave escrita no bloco), a cor
+ * personalizada que tiraria a leitura entra menos, até o texto passar 4,5:1 (as oito prontas já passam no tom cheio).
+ */
+export function fundoDoBloco(corDaAgenda: string, superficie: string, aceso: boolean, texto?: string): string {
+  let tom: number = aceso ? TOM_DO_BLOCO.aceso : TOM_DO_BLOCO.repouso;
+  let fundo = misturar(superficie, corDaAgenda, tom);
+  while (texto && tom > 0 && contraste(texto, fundo) < 4.5) {
+    tom = Math.max(0, tom - 0.02);
+    fundo = misturar(superficie, corDaAgenda, tom);
+  }
+  return fundo;
+}
 
 /** O momento do item: dia de Brasília e, com horário, início e fim (HH:MM). */
 export interface QuandoDoItem {
@@ -88,13 +98,13 @@ export function alunosAVista<T>(lista: readonly T[], limite = 3): { visiveis: T[
 }
 
 /** O que cada linha do balão e dos detalhes diz; o ícone é de quem desenha. */
-export type TipoDaLinha = 'quando' | 'repeticao' | 'agenda' | 'responsavel' | 'local' | 'notificacoes' | 'descricao' | 'observacao';
+export type TipoDaLinha = 'quando' | 'repeticao' | 'agenda' | 'responsavel' | 'confirmacao' | 'local' | 'notificacoes' | 'descricao' | 'observacao';
 export interface LinhaDoItem { tipo: TipoDaLinha; texto: string }
 
 /** Campos possíveis do item; vazio, nulo ou só espaços não vira linha (nada de "Local —"). */
 export type CamposDoItem = Partial<Record<TipoDaLinha, string | null | undefined>>;
 
-const ORDEM_DAS_LINHAS: readonly TipoDaLinha[] = ['quando', 'repeticao', 'agenda', 'responsavel', 'local', 'notificacoes', 'descricao', 'observacao'];
+const ORDEM_DAS_LINHAS: readonly TipoDaLinha[] = ['quando', 'repeticao', 'agenda', 'responsavel', 'confirmacao', 'local', 'notificacoes', 'descricao', 'observacao'];
 
 /** As linhas na ordem fixa, só as que têm texto. */
 export function linhasDoItem(campos: CamposDoItem): LinhaDoItem[] {

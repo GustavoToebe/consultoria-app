@@ -16,6 +16,7 @@ import { useAluno } from '../../offline/AlunoProvider';
 import { imprimir } from '../../pdf/imprimir';
 import { logoComoDataUri } from '../../pdf/logo';
 import { documentoMobilidade } from '../../pdf/pdfMobilidade';
+import { useContatoDoPdf } from '../../aluno/useContatoDoPdf';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
@@ -70,6 +71,7 @@ export function ConteudoDaMobilidade({ versao, largo = false }: { versao: Versao
   const { cores, marcaPeca } = useTema();
   const { width } = useWindowDimensions();
   const { temFuncionalidade } = useSessao();
+  const contato = useContatoDoPdf();
   const { pacote, mobilidade, escolhida, marcasDeMobilidade, marcarMobilidade } = useAluno();
   const [gerando, setGerando] = useState(false);
   const [dataEscolhida, setDataEscolhida] = useState<string | null>(null);
@@ -108,6 +110,7 @@ export function ConteudoDaMobilidade({ versao, largo = false }: { versao: Versao
           conteudo: normalizarMobilidade(c),
           rodapePdf: null,
           emitidoEm: new Date(),
+          contato,
         }),
       );
     } catch (e) {
