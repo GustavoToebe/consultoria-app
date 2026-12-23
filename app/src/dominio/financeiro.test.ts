@@ -75,6 +75,7 @@ import {
   rotuloDoMotivoDaConferencia,
   rotuloDosJurosParaLeitura,
   seloDaCobranca,
+  seloDaCobrancaDoAluno,
   seloDaContratacao,
   serieDoGrafico,
   temBaixaRegistrada,
@@ -121,6 +122,10 @@ describe('selos', () => {
   it('em aberto é âmbar e vencida (da API) é vermelha', () => {
     expect(seloDaCobranca({ situacao: 'ABERTA', vencida: false })).toEqual({ tom: 'atencao', rotulo: 'Em aberto' });
     expect(seloDaCobranca({ situacao: 'ABERTA', vencida: true })).toEqual({ tom: 'perigo', rotulo: 'Vencida' });
+    // No aluno (22/12), a vencer é neutra; vencida e paga não mudam.
+    expect(seloDaCobrancaDoAluno({ situacao: 'ABERTA', vencida: false })).toEqual({ tom: 'neutro', rotulo: 'Em aberto' });
+    expect(seloDaCobrancaDoAluno({ situacao: 'ABERTA', vencida: true })).toEqual({ tom: 'perigo', rotulo: 'Vencida' });
+    expect(seloDaCobrancaDoAluno({ situacao: 'PAGA', vencida: false })).toEqual({ tom: 'sucesso', rotulo: 'Paga' });
   });
   it('vencida só vale para cobrança em aberto', () => {
     expect(seloDaCobranca({ situacao: 'PAGA', vencida: true }).tom).toBe('sucesso');
@@ -377,7 +382,7 @@ describe('contas do painel', () => {
     });
     expect(r.rotulo).toBe('Resultado do mês (entradas − saídas registradas)');
     expect(r.mes).toBe('06/2026');
-    expect(r.descricao).toBe('Mês de 06/2026 · sempre o mês de hoje, não muda com o período acima');
+    expect(r.descricao).toBe('Mês de 06/2026 · sempre o mês de hoje, não muda com o período escolhido');
     expect(r.entradas).toBe('—');
     expect(r.resultado).toBe('—');
     expect(r.rotulo.toLowerCase()).not.toContain('lucro');

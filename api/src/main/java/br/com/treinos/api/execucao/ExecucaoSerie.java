@@ -6,6 +6,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
@@ -86,6 +87,10 @@ public class ExecucaoSerie {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private String montagem;
+
+    /** Posição do seletor de resistência, derivada da montagem (só leitura): separa os recordes por posição. */
+    @Formula("jsonb_extract_path_text(montagem, 'perfil', 'id')")
+    private String perfilId;
 
     @Column(name = "referencia_carga")
     private BigDecimal referenciaCarga;
@@ -194,6 +199,10 @@ public class ExecucaoSerie {
     /** A montagem do aparelho (V202) em JSON, ou nulo. */
     public String getMontagem() {
         return montagem;
+    }
+
+    public String getPerfilId() {
+        return perfilId;
     }
 
     public BigDecimal getReferenciaCarga() {

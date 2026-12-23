@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, TagDaConsultoria, TagDeAluno } from '../src/api/tipos';
 import { json, type RespostasApi } from './api-falsa';
@@ -8,8 +8,8 @@ import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 
 /**
- * O cartão "Configuração do acompanhamento" do formulário da ficha (21/12): Responsável · Questionário; Dias (com os atalhos) ·
- * próxima data; Tags na largura toda. Rótulos todos em cima, tudo no Salvar, o selo de privacidade das tags. Relógio de `fixarHoje`
+ * O cartão "Configuração do acompanhamento" do formulário da ficha (22/12): Responsável · Questionário; dias, atalhos e a data numa
+ * linha só; Tags na largura toda, com os chips dentro do campo. Rótulos todos em cima, tudo no Salvar, o selo de privacidade das tags. Relógio de `fixarHoje`
  * (19/10/2026, Brasília); padrão da consultoria de 30 dias. Só dados fictícios.
  */
 const EU = { permissoes: [...ACESSO_TOTAL] };
@@ -17,10 +17,10 @@ const CONSULTORIA: TagDaConsultoria[] = [{ id: 't1', nome: 'Online', cor: 'AZUL'
 
 interface Pedido { metodo: string; caminho: string; corpo: unknown }
 
-async function abrirEdicao(page: Page, largura: number, { dias = 30 as number | null } = {}) {
+async function abrirEdicao(page: Page, largura: number, { dias = 30 as number | null, tags = [] as TagDeAluno[] } = {}) {
   const api = apiDaFicha();
   const chave = `GET /alunos/${ID_DA_FICHA}`;
-  const ficha: AlunoDetalhe = { ...(api[chave] as { corpo: AlunoDetalhe }).corpo, diasAtualizacao: dias, questionarioId: null, tags: [] };
+  const ficha: AlunoDetalhe = { ...(api[chave] as { corpo: AlunoDetalhe }).corpo, diasAtualizacao: dias, questionarioId: null, tags };
   const pedidos: Pedido[] = [];
   const anota = (p: { corpo?: unknown; caminho: string }, metodo: string) => pedidos.push({ metodo, caminho: p.caminho, corpo: p.corpo });
   const rotas: RespostasApi = {
@@ -39,19 +39,19 @@ async function abrirEdicao(page: Page, largura: number, { dias = 30 as number | 
   };
   await abrirRota(page, {
     arquivo: 'treinador/alunos/[id]', nome: 'acompanhamento', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=ficha&editar=1`, preparar: fixarHoje, eu: EU,
-    pronta: 'Dias para nova atualização (opcional)', api: rotas,
+    pronta: 'Atualização a cada', api: rotas,
   }, { largura, altura: 900, nome: String(largura) }, false);
   return { pedidos };
 }
 
 const responsavel = (page: Page) => page.getByRole('button', { name: /^Treinador responsável: / });
 const questionario = (page: Page) => page.getByRole('button', { name: /^Questionário de atualização: / });
-const dias = (page: Page) => page.getByLabel('Dias para nova atualização (opcional)', { exact: true });
+const dias = (page: Page) => page.getByLabel('Atualização a cada, em dias', { exact: true });
 /** O cartão do formulário (a leitura dos Dados continua desenhada ao lado e repete os rótulos). */
 const cartao = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('button', { name: /^Questionário de atualização: / }) }).last();
 
 for (const largura of [1280, 1920, 2560]) {
-  test(`grade: responsável e questionário na mesma linha (com o cartão largo), dias com a próxima data e tags embaixo em ${largura}px`, async ({ page }) => {
+  test(`grade: responsável e questionário na mesma linha (com o cartão largo), dias e tags embaixo em ${largura}px`, async ({ page }) => {
     await abrirEdicao(page, largura);
     // A grade tem duas colunas a partir de 480 px dela (`LARGURA_DA_GRADE_DUPLA`).
     const largo = (await page.getByTestId('grade-do-acompanhamento').boundingBox())!.width >= 480;
@@ -60,29 +60,105 @@ for (const largura of [1280, 1920, 2560]) {
     const r = (await responsavel(page).boundingBox())!;
     const q = (await questionario(page).boundingBox())!;
     const d = (await dias(page).boundingBox())!;
-    const proxima = (await page.getByTestId('proxima-atualizacao').boundingBox())!;
     // Os três campos com a mesma altura, em qualquer arranjo.
     expect(Math.abs(r.height - q.height)).toBeLessThan(2);
     expect(Math.abs(r.height - d.height)).toBeLessThan(2);
     if (largo) {
       expect(Math.abs(r.y - q.y)).toBeLessThan(2);
       expect(q.x).toBeGreaterThan(r.x + r.width - 1);
-      expect(proxima.x).toBeGreaterThan(d.x + d.width - 1);
     } else {
       // Estreito: uma coluna (o questionário embaixo do responsável).
       expect(q.y).toBeGreaterThan(r.y + r.height);
     }
     expect(d.y).toBeGreaterThan(q.y + q.height);
-    // Na altura do campo: o centro da frase no centro da caixa. As tags por último.
-    if (largo) expect(Math.abs(proxima.y + proxima.height / 2 - (d.y + d.height / 2))).toBeLessThan(2);
+    // As tags por último.
     expect((await page.getByLabel('Adicionar tag ao aluno').boundingBox())!.y).toBeGreaterThan(d.y + d.height);
   });
 }
 
+const TAGS: TagDeAluno[] = [{ id: 't1', nome: 'Online', cor: '#2B6CD0' }, { id: 't2', nome: 'Consultoria presencial', cor: '#1F8F55' }, { id: 't3', nome: 'Retorno', cor: '#D92D20' }];
+
+/** Quantas linhas de texto o elemento ocupa (as caixas do texto, não a do bloco). */
+const linhasDe = (l: Locator) => l.evaluate((no) => {
+  const r = document.createRange();
+  r.selectNodeContents(no);
+  return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size;
+});
+
+for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
+  test(`${largura}px: dias, atalhos e data numa linha (ou a data inteira embaixo), chips dentro do campo e nenhum rótulo com "…"`, async ({ page }) => {
+    await abrirEdicao(page, largura, { tags: TAGS });
+    const data = page.getByTestId('proxima-atualizacao');
+    await expect(data).toHaveText('Plano começando hoje vai até 17/11');
+    await expect(async () => {
+      expect(await linhasDe(data)).toBe(1);
+      const [grade, d, atalhos, frase] = [(await page.getByTestId('grade-do-acompanhamento').boundingBox())!, (await dias(page).boundingBox())!,
+        (await page.getByRole('radiogroup', { name: 'Atalhos de dias' }).boundingBox())!, (await data.boundingBox())!];
+      const meio = (c: { y: number; height: number }) => c.y + c.height / 2;
+      expect(Math.abs(meio(atalhos) - meio(d))).toBeLessThan(1.5);
+      expect(atalhos.x).toBeGreaterThan(d.x + d.width);
+      const cabe = atalhos.x + atalhos.width - grade.x + 16 + frase.width <= grade.width;
+      if (cabe) {
+        expect(Math.abs(meio(frase) - meio(d))).toBeLessThan(1.5);
+        expect(Math.abs(frase.x + frase.width - (grade.x + grade.width))).toBeLessThan(2);
+      } else {
+        expect(frase.y).toBeGreaterThanOrEqual(d.y + d.height);
+        expect(Math.abs(frase.x - d.x)).toBeLessThan(2);
+      }
+      // Tela larga: numa linha só, sempre.
+      if (largura >= 1920) expect(cabe).toBe(true);
+    }).toPass();
+
+    // Os chips e o texto de buscar dentro da mesma caixa, na ordem.
+    const caixa = page.getByTestId('caixa-das-tags');
+    await expect(caixa.getByRole('button')).toHaveCount(3);
+    const [fora, primeiro, busca] = [(await caixa.boundingBox())!, (await caixa.getByText('Online', { exact: true }).boundingBox())!, (await caixa.getByRole('combobox').boundingBox())!];
+    expect(primeiro.y).toBeGreaterThan(fora.y);
+    expect(busca.y + busca.height).toBeLessThanOrEqual(fora.y + fora.height + 1);
+    expect(busca.y > primeiro.y || busca.x > primeiro.x).toBe(true);
+    await expect(caixa.getByRole('combobox')).toHaveAttribute('placeholder', 'Buscar ou criar…');
+
+    // Nenhum rótulo cortado: nem com reticências, nem com texto maior que a caixa.
+    const cortados = await page.getByTestId('rotulo-do-campo').evaluateAll((nos) => nos.flatMap((no) => [...no.querySelectorAll('*')])
+      .filter((x) => x.childElementCount === 0 && (getComputedStyle(x).textOverflow === 'ellipsis' || x.scrollWidth > x.clientWidth + 1) && x.getClientRects().length > 0).map((x) => x.textContent));
+    expect(cortados).toEqual([]);
+    if (process.env.E2E_CAPTURAS) await cartao(page).screenshot({ path: `${process.env.E2E_CAPTURAS}/acompanhamento-${largura}.png` });
+  });
+}
+
+test('rótulo sem espaço: o "(opcional)" sai primeiro e só depois o texto quebra em duas linhas; com espaço, volta', async ({ page }) => {
+  await abrirEdicao(page, 1920);
+  const linha = page.getByTestId('rotulo-do-campo').filter({ hasText: 'Data de nascimento' });
+  const rotulo = linha.getByText(/^Data de nascimento/);
+  const largura = (px: string) => linha.evaluate((no, l) => { (no as HTMLElement).style.width = l; }, px);
+  await expect(rotulo).toHaveText('Data de nascimento (opcional)');
+  const altura = (await linha.boundingBox())!.height;
+  await largura('190px');
+  await expect(rotulo).toHaveText('Data de nascimento');
+  expect((await linha.boundingBox())!.height).toBe(altura);
+  await largura('120px');
+  await expect.poll(async () => (await linha.boundingBox())!.height).toBe(altura * 2);
+  await expect(rotulo).toHaveText('Data de nascimento');
+  await largura('');
+  await expect(rotulo).toHaveText('Data de nascimento (opcional)');
+  expect((await linha.boundingBox())!.height).toBe(altura);
+});
+
+test('tags: tocar no vazio da caixa leva ao campo, o X tira a tag pelo teclado e o foco volta ao texto', async ({ page }) => {
+  await abrirEdicao(page, 1280, { tags: TAGS });
+  const caixa = page.getByTestId('caixa-das-tags');
+  await caixa.click({ position: { x: 3, y: 3 } });
+  await expect(caixa.getByRole('combobox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await caixa.getByRole('button', { name: 'Remover tag Retorno' }).press('Enter');
+  await expect(caixa.getByRole('button')).toHaveCount(2);
+  await expect(caixa.getByRole('combobox')).toBeFocused();
+});
+
 test('rótulos todos em cima dos campos (nenhum embutido)', async ({ page }) => {
   await abrirEdicao(page, 1280);
   for (const [rotulo, campo] of [
-    ['Treinador responsável', responsavel(page)], ['Questionário de atualização', questionario(page)], ['Dias para nova atualização (opcional)', dias(page)],
+    ['Treinador responsável', responsavel(page)], ['Questionário de atualização', questionario(page)], ['Atualização a cada', dias(page)],
   ] as const) {
     const texto = (await cartao(page).getByText(rotulo, { exact: true }).first().boundingBox())!;
     const caixa = (await campo.boundingBox())!;
@@ -139,17 +215,17 @@ test('dias: o padrão no placeholder e a próxima data calculada, vazio e com va
   await expect(dias(page)).toHaveValue('');
   await expect(dias(page)).toHaveAttribute('placeholder', 'Padrão: 30');
   // 19/10 + 30 dias contando o primeiro = 17/11.
-  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Próxima atualização: 17/11 · em 29 dias');
+  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Plano começando hoje vai até 17/11');
   // Os atalhos preenchem o campo; digitar outro número desmarca.
   await page.getByRole('radio', { name: '15', exact: true }).click();
   await expect(dias(page)).toHaveValue('15');
-  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Próxima atualização: 02/11 · em 14 dias');
+  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Plano começando hoje vai até 02/11');
   await dias(page).fill('10');
   await expect(page.getByRole('radio', { name: '15', exact: true })).not.toBeChecked();
-  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Próxima atualização: 28/10 · em 9 dias');
+  await expect(page.getByTestId('proxima-atualizacao')).toHaveText('Plano começando hoje vai até 28/10');
   await dias(page).fill('999');
   await expect(page.getByTestId('proxima-atualizacao')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Sobre Dias para nova atualização' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sobre Atualização a cada' })).toBeVisible();
 });
 
 for (const largura of [1280, 1366, 1920, 2560, 3440]) {

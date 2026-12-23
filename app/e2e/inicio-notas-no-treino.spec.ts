@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -10,7 +10,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 /**
  * Bloco "Notas para ver" do Início do treinador (D7 e D15, regra `NOTA_NO_TREINO`; `treinador/painel/CartaoNotasNoTreino`):
  * entra no fim da grade, uma linha por nota sem "Visto" (aluno, exercício, dia e o trecho que a API manda), "Ver todas (N)"
- * acima de 5 (Médio), e a linha abre o "Ver treino" do dia; fechar recarrega e a nota vista sai. Treino não salvo dá aviso;
+ * quando sobra nota (3 alunos numa coluna, 4 em duas, 6 em três; até 2 notas por aluno), e a linha abre o "Ver treino" do dia; fechar recarrega e a nota vista sai. Treino não salvo dá aviso;
  * erro mostra "Atualizar"; sem `ALUNO_SENSIVEL_LER` ou com as regras desligadas o bloco nem existe e nada é consultado.
  * Dados fictícios; relógio em segunda, 19/10/2026. `E2E_CAPTURAS` grava as capturas com o prefixo `inicio-notas-`.
  */
@@ -23,10 +23,10 @@ const TRECHO = 'Pegada mais fechada hoje; o ombro reclamou na última série.';
 const aviso = (id: string, alunoNome: string, data: string, extra: Partial<AvisoDeNotaNoTreino> = {}): AvisoDeNotaNoTreino => ({
   id, alunoId: alunoNome === 'Ana Fictícia' ? ANA_ID : `a0000000-0000-4000-8000-0000000001${id.padStart(2, '0').slice(-2)}`, alunoNome,
   exercicioNome: 'Supino reto', exercicioUid: 'e1', sessaoUid: 'sa', data, criadoEm: `${data}T20:${id.padStart(2, '0').slice(-2)}:00Z`, vistoEm: null,
-  trecho: 'Senti o joelho na descida.', vistoPorNome: null, ...extra,
+  trecho: 'Senti o joelho na descida.', dor: false, vistoPorNome: null, ...extra,
 });
 
-/** 6 para ver (uma a mais que o Médio) e 1 já vista. */
+/** 6 para ver (mais que os alunos de uma ou duas colunas) e 1 já vista. */
 const AVISOS: AvisoDeNotaNoTreino[] = [
   aviso('1', 'Ana Fictícia', '2026-10-18', { trecho: TRECHO }),
   aviso('2', 'Bruno Fictício', '2026-10-17', { exercicioNome: 'Remada curva' }),
@@ -106,7 +106,9 @@ const semRolagemHorizontal = async (page: Page) => expect(await page.evaluate(()
 for (const largura of [390, 1280]) {
   for (const tema of ['CLARO', 'ESCURO', 'AREIA'] as const) {
     const sufixo = `${largura}-${tema.toLowerCase()}`;
-    test(`com notas: bloco no fim da grade, 5 linhas com trecho, "Ver todas (6)", abre o treino e a nota vista sai (${sufixo})`, async ({ page }) => {
+    // Uma coluna no celular (3 alunos), duas em 1280 (4).
+    const noBloco = largura === 390 ? 3 : 4;
+    test(`com notas: bloco no fim da grade, ${noBloco} alunos com trecho, "Ver todas (6)", abre o treino e a nota vista sai (${sufixo})`, async ({ page }) => {
       let vista = false;
       const api = await preparar(page, {
         largura, tema,
@@ -123,7 +125,7 @@ for (const largura of [390, 1280]) {
 
       await expect(linhaDaAna(page)).toBeVisible();
       await expect(page.getByText(`“${TRECHO}”`, { exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: /Ver treino$/ })).toHaveCount(5);
+      await expect(page.getByRole('button', { name: /Ver treino$/ })).toHaveCount(noBloco);
       await expect(page.getByText('Gabi Fictícia')).toHaveCount(0);
       const verTodas = page.getByRole('button', { name: 'Ver todas as 6 notas para ver' });
       await expect(verTodas).toHaveText('Ver todas (6)');
@@ -135,7 +137,7 @@ for (const largura of [390, 1280]) {
 
       await verTodas.click();
       const lista = page.getByRole('dialog', { name: 'Notas para ver' });
-      await expect(lista.getByText('6 notas para ver · Últimos 14 dias', { exact: true })).toBeVisible();
+      await expect(lista.getByText('6 notas · últimos 14 dias', { exact: true })).toBeVisible();
       await expect(lista.getByRole('button', { name: /Ver treino$/ })).toHaveCount(6);
       await expect(lista.getByRole('button', { name: 'Fábio Fictício, Exercício fora do plano, há 6 dias: Senti o joelho na descida.. Ver treino' })).toBeVisible();
       await capturar(page, `${sufixo}-todas`);
@@ -150,10 +152,10 @@ for (const largura of [390, 1280]) {
       await capturar(page, `${sufixo}-ver-treino`);
       await treino.getByRole('button', { name: 'Fechar', exact: true }).click();
       await expect(treino).toHaveCount(0);
-      // Ao fechar, o bloco recarrega e a nota vista sai; as outras 5 cabem no bloco e o "Ver todas" some.
+      // Ao fechar, o bloco recarrega, a nota vista sai, a do aluno seguinte entra e a contagem cai.
       await expect(linhaDaAna(page)).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /Ver treino$/ })).toHaveCount(5);
-      await expect(page.getByRole('button', { name: /^Ver todas/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /Ver treino$/ })).toHaveCount(noBloco);
+      await expect(page.getByRole('button', { name: /^Ver todas/ })).toHaveText('Ver todas (5)');
       expect(api.buscas.length).toBe(2);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -221,6 +223,12 @@ test('regras de atenção desligadas: sem bloco e sem consulta', async ({ page }
   expect(api.errosDaPagina).toEqual([]);
 });
 
+/** No PC o "Marcar todas" está no topo do modal; no celular, em "Mais ações". */
+async function marcarTodas(page: Page, largura: number) {
+  if (largura < 768) await page.getByRole('button', { name: 'Mais ações das notas' }).click();
+  await page.getByRole('button', { name: /^Marcar todas como vistas/ }).click();
+}
+
 const NOTA_LONGA = 'Fiz o supino com a pegada mais fechada e senti dor no ombro direito a partir da terceira série, então reduzi a carga e parei na quarta; amanhã conto como ficou depois do gelo e do alongamento.';
 /** O que a lista de avisos traz da nota longa: só o trecho (D7), cortado no servidor. */
 const TRECHO_DA_NOTA_LONGA = 'Fiz o supino com a pegada mais fechada e senti dor no ombro direito a partir da…';
@@ -228,10 +236,10 @@ const TRECHO_DA_NOTA_LONGA = 'Fiz o supino com a pegada mais fechada e senti dor
 for (const largura of [390, 1280]) {
   test(`dor primeiro, grupo por aluno, trecho no cartão e nota inteira buscada ao pedir no modal (${largura}px)`, async ({ page }) => {
     const avisos = [
-      aviso('1', 'Ana Fictícia', '2026-10-18', { trecho: TRECHO_DA_NOTA_LONGA }),
+      aviso('1', 'Ana Fictícia', '2026-10-18', { trecho: TRECHO_DA_NOTA_LONGA, dor: true }),
       aviso('2', 'Ana Fictícia', '2026-10-18', { exercicioNome: 'Remada curva', exercicioUid: 'e2', trecho: 'Subi a carga' }),
       aviso('3', 'Bruno Fictício', '2026-10-19', { trecho: 'Treino leve' }),
-      aviso('4', 'Carla Fictícia', '2026-10-13', { trecho: 'Quase não consegui, o joelho travou' }),
+      aviso('4', 'Carla Fictícia', '2026-10-13', { trecho: 'Quase não consegui, o joelho travou', dor: true }),
       aviso('5', 'Davi Fictício', '2026-10-15'),
       aviso('6', 'Elisa Fictícia', '2026-10-14'),
       aviso('7', 'Fábio Fictício', '2026-10-12'),
@@ -242,19 +250,23 @@ for (const largura of [390, 1280]) {
     });
     await page.goto('/treinador');
     await expect(titulo(page)).toBeVisible();
-    // Ana tem dor (e duas notas no dia, num cartão só), Carla também; Bruno, sem dor, vem depois mesmo sendo mais novo. Cabem 5 cartões.
+    // Ana tem dor (e duas notas no dia, num cartão só), Carla também; Bruno, sem dor, vem depois mesmo sendo mais novo. Cabem 3 alunos no celular e 4 em 1280.
     await expect(page.getByText('2 notas', { exact: true })).toBeVisible();
     await expect(page.getByText('Dor', { exact: true })).toHaveCount(2);
+    await expect(page.getByRole('button', { name: /Ver treino$/ })).toHaveCount(largura === 390 ? 4 : 5);
     const nomes = await page.getByRole('button', { name: /Ver treino$/ }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!.split(',')[0]));
-    expect(nomes).toEqual(['Ana Fictícia', 'Ana Fictícia', 'Carla Fictícia', 'Bruno Fictício', 'Davi Fictício', 'Elisa Fictícia']);
+    expect(nomes).toEqual(['Ana Fictícia', 'Ana Fictícia', 'Carla Fictícia', 'Bruno Fictício', ...(largura === 390 ? [] : ['Davi Fictício'])]);
     await semRolagemHorizontal(page);
     await titulo(page).scrollIntoViewIfNeeded();
     await capturar(page, `dor-${largura}`);
 
     await page.getByRole('button', { name: /^Ver todas/ }).click();
     const lista = page.getByRole('dialog', { name: 'Notas para ver' });
-    await expect(lista.getByRole('heading', { name: 'Precisa de atenção (3)' })).toBeVisible();
-    await expect(lista.getByRole('heading', { name: 'Outras notas (4)' })).toBeVisible();
+    // Só as notas de dor contam em cima; a outra da Ana (no cartão dela) conta em "Outras notas" e a soma é o total do topo.
+    await expect(lista.getByRole('heading', { name: 'Precisa de atenção (2)' })).toBeVisible();
+    await expect(lista.getByRole('heading', { name: 'Outras notas (5)' })).toBeVisible();
+    await expect(lista.getByText('7 notas · últimos 14 dias', { exact: true })).toBeVisible();
+    await expect(lista.getByText('1 delas está acima, no cartão de quem também tem nota de dor.')).toBeVisible();
     // A lista traz só o trecho: a nota inteira só vem da ficha depois do "Ver nota inteira" (D7), e só nas notas cortadas.
     await expect(lista.getByText(`“${TRECHO_DA_NOTA_LONGA}”`, { exact: true })).toBeVisible();
     await expect(lista.getByText(NOTA_LONGA)).toHaveCount(0);
@@ -281,7 +293,7 @@ for (const largura of [390, 1280]) {
         ...Object.fromEntries(AVISOS.flatMap((a) => [rota(a.id, true), rota(a.id, false)])),
         'POST /notas-de-exercicio/avisos/vistas': (p, route) => {
           for (const id of (p.corpo as { ids: string[] }).ids) vistas.add(id);
-          return json(route, { marcadas: (p.corpo as { ids: string[] }).ids.length });
+          return json(route, { marcadas: (p.corpo as { ids: string[] }).ids.length, mantidasPorDor: [] });
         },
       },
     });
@@ -296,15 +308,14 @@ for (const largura of [390, 1280]) {
     await capturar(page, `vista-${largura}`);
     await page.getByRole('button', { name: 'Desfazer' }).click();
     await expect(linhaDaAna(page)).toBeVisible();
-    expect(api.pedidos.some((p) => p.metodo === 'DELETE' && p.caminho === '/notas-de-exercicio/avisos/1/visto')).toBe(true);
+    await expect.poll(() => api.pedidos.some((p) => p.metodo === 'DELETE' && p.caminho === '/notas-de-exercicio/avisos/1/visto')).toBe(true);
 
     // Marcar todas: confirmação curta, uma chamada só e a lista esvazia.
     await page.getByRole('button', { name: /^Ver todas/ }).click();
-    const lista = page.getByRole('dialog', { name: 'Notas para ver' });
-    await lista.getByRole('button', { name: 'Marcar todas como vistas' }).click();
+    await marcarTodas(page, largura);
     const confirmacao = page.getByRole('alertdialog', { name: 'Marcar todas como vistas?' });
     await expect(confirmacao).toBeVisible();
-    await confirmacao.getByRole('button', { name: 'Marcar todas' }).click();
+    await confirmacao.getByRole('button', { name: 'Marcar 6' }).click();
     await expect(page.getByText('6 notas marcadas como vistas.')).toBeVisible();
     expect(api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/notas-de-exercicio/avisos/vistas')).toHaveLength(1);
     expect(api.errosDaPagina).toEqual([]);
@@ -312,16 +323,268 @@ for (const largura of [390, 1280]) {
 }
 
 for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
-  test(`sem área vazia dentro do cartão: nome e data colados (${largura}px)`, async ({ page }) => {
-    const api = await preparar(page, { largura });
+  test(`nome longo não empurra o horário, que fica na linha de baixo do nome (${largura}px)`, async ({ page }) => {
+    const longo = 'Maximiliano Fictício de Albuquerque Cavalcanti Vasconcelos da Silva Sauro';
+    const api = await preparar(page, { largura, avisos: { corpo: { avisos: [aviso('1', 'Ana Fictícia', '2026-10-18'), aviso('2', longo, '2026-10-18')] } } });
     await page.goto('/treinador');
-    const nome = page.getByText('Ana Fictícia', { exact: true }).first();
-    const quando = page.getByText('Ontem · 17:01', { exact: true }).first();
-    await expect(nome).toBeVisible();
-    const [n, q] = [await nome.boundingBox(), await quando.boundingBox()];
-    // A data fica logo depois do nome (no máximo 24 px), nunca na ponta do cartão.
-    expect(q!.x - (n!.x + n!.width)).toBeLessThanOrEqual(24);
+    for (const [aluno, hora] of [['Ana Fictícia', '17:01'], [longo, '17:02']]) {
+      const nome = page.getByText(aluno, { exact: true });
+      const quando = page.getByText(`Ontem · ${hora}`, { exact: true });
+      await expect(nome).toBeVisible();
+      const [n, q] = [(await nome.boundingBox())!, (await quando.boundingBox())!];
+      expect(Math.abs(q.x - n.x)).toBeLessThanOrEqual(1);
+      expect(Math.round(q.y - (n.y + n.height))).toBeGreaterThanOrEqual(0);
+      expect(q.y - (n.y + n.height)).toBeLessThanOrEqual(4);
+      // Na fonte do app, com algarismos da mesma largura: nada em mono.
+      expect(await quando.evaluate((e) => [e, ...e.querySelectorAll('*')].map((x) => getComputedStyle(x)).every((c) => !/mono/i.test(c.fontFamily) && c.fontVariantNumeric === 'tabular-nums'))).toBe(true);
+    }
     await semRolagemHorizontal(page);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+/** Muitas notas, com conteúdos de alturas diferentes: Ana com dor (nota que só fala dela depois do trecho) e outra nota no mesmo dia. */
+const MUITAS: AvisoDeNotaNoTreino[] = [
+  aviso('1', 'Ana Fictícia', '2026-10-18', { trecho: 'Subi a carga' }),
+  aviso('2', 'Ana Fictícia', '2026-10-18', { exercicioNome: 'Remada curva', exercicioUid: 'e2', trecho: 'Treino bom hoje, subi a carga em todas as séries e descansei o tempo certo…', dor: true }),
+  aviso('3', 'Bruno Fictício', '2026-10-17', { trecho: 'Quase não consegui, o joelho travou', dor: true }),
+  ...['Carla', 'Davi', 'Elisa', 'Fábio', 'Gabi', 'Heitor', 'Iara', 'João', 'Karen', 'Luís', 'Mara', 'Nando', 'Olga', 'Pedro'].flatMap((n, i) => {
+    const data = `2026-10-${String(17 - (i % 8)).padStart(2, '0')}`;
+    const notas = [aviso(String(10 + i * 2), `${n} Fictíci${i % 2 ? 'o' : 'a'}`, data, { trecho: i % 3 ? 'Boa' : TRECHO })];
+    if (i % 4 === 0) notas.push(aviso(String(11 + i * 2), notas[0].alunoNome, data, { exercicioNome: 'Remada curva', trecho: 'Senti mais as costas, vou manter a mesma carga na próxima semana' }));
+    return notas;
+  }),
+];
+const PARA_VER = MUITAS.length;
+
+/** API com estado, com a regra do servidor: o lote nunca marca nota de dor. */
+async function prepararComEstado(page: Page, largura: number) {
+  const vistas = new Set<string>();
+  const api = await preparar(page, {
+    largura,
+    avisos: (_p, route) => json(route, { avisos: MUITAS.map((a) => (vistas.has(a.id) ? { ...a, vistoEm: '2026-10-19T12:02:00Z', vistoPorNome: 'Saraiva' } : a)) }),
+    rotas: {
+      ...Object.fromEntries(MUITAS.flatMap((a) => [
+        [`PUT /notas-de-exercicio/avisos/${a.id}/visto`, ((_p, route) => { vistas.add(a.id); return route.fulfill({ status: 204 }); }) satisfies Resposta],
+        [`DELETE /notas-de-exercicio/avisos/${a.id}/visto`, ((_p, route) => { vistas.delete(a.id); return route.fulfill({ status: 204 }); }) satisfies Resposta],
+      ])),
+      'POST /notas-de-exercicio/avisos/vistas': (p, route) => {
+        const { ids } = p.corpo as { ids: string[] };
+        const mantidasPorDor = ids.filter((id) => MUITAS.find((a) => a.id === id)!.dor);
+        const marcadas = ids.filter((id) => !mantidasPorDor.includes(id));
+        for (const id of marcadas) vistas.add(id);
+        return json(route, { marcadas: marcadas.length, mantidasPorDor });
+      },
+    },
+  });
+  await page.goto('/treinador');
+  await expect(titulo(page)).toBeVisible();
+  return { api, vistas, lista: page.getByRole('dialog', { name: 'Notas para ver' }) };
+}
+
+/** O vão entre um cartão e o de baixo na mesma coluna, em todas as colunas. */
+const vaosEntreCartoes = (alvo: Locator) => alvo.getByRole('listitem').evaluateAll((els) => {
+  const caixas = els.map((e) => e.getBoundingClientRect());
+  const colunas = [...new Set(caixas.map((c) => Math.round(c.left)))].sort((a, b) => a - b);
+  return {
+    colunas: colunas.length,
+    vaos: colunas.flatMap((x) => {
+      const pilha = caixas.filter((c) => Math.round(c.left) === x).sort((a, b) => a.top - b.top);
+      return pilha.slice(1).map((c, i) => Math.round(c.top - pilha[i].bottom));
+    }),
+  };
+});
+
+for (const largura of [390, 1280]) {
+  test(`marcar todas mantém as de dor, com busca vale só para a tela, e Desfazer devolve (${largura}px)`, async ({ page }) => {
+    const { api, vistas, lista } = await prepararComEstado(page, largura);
+    await page.getByRole('button', { name: `Ver todas as ${PARA_VER} notas para ver` }).click();
+    await expect(lista.getByRole('radio')).toHaveText([`Para ver ${PARA_VER}`, 'Só dor 2', 'Já vistas']);
+
+    // Busca (sem acento): o lote leva só a nota sem dor da Ana.
+    await lista.getByRole('searchbox', { name: 'Buscar pelo nome do aluno' }).fill('ana fic');
+    await expect(lista.getByText(`2 de ${PARA_VER} notas · últimos 14 dias`)).toBeVisible();
+    await capturar(page, `modal-busca-${largura}`);
+    await marcarTodas(page, largura);
+    const confirmacao = page.getByRole('alertdialog', { name: 'Marcar todas como vistas?' });
+    await expect(confirmacao.getByText('Marcar 1 como vista (a de dor continua na lista). Só as desta busca. Vale para a equipe toda.')).toBeVisible();
+    await confirmacao.getByRole('button', { name: 'Marcar 1' }).click();
+    await expect(page.getByText('Nota marcada como vista.')).toBeVisible();
+    expect([...vistas]).toEqual(['1']);
+    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await expect.poll(() => vistas.size).toBe(0);
+
+    // Sem busca: todas menos as 2 de dor.
+    await lista.getByRole('searchbox').fill('');
+    await marcarTodas(page, largura);
+    await expect(confirmacao.getByText(`Marcar ${PARA_VER - 2} como vistas (as 2 de dor continuam na lista). Vale para a equipe toda.`)).toBeVisible();
+    await capturar(page, `modal-confirmar-${largura}`);
+    await confirmacao.getByRole('button', { name: `Marcar ${PARA_VER - 2}` }).click();
+    await expect(lista.getByText('2 notas · últimos 14 dias', { exact: true })).toBeVisible();
+    await expect(lista.getByText('Dor', { exact: true })).toHaveCount(2);
+    // A tela muda antes de a API responder: o que foi gravado se espera.
+    await expect.poll(() => [vistas.has('2'), vistas.has('3'), vistas.size]).toEqual([false, false, PARA_VER - 2]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`já vistas: quem viu e quando; voltar para a lista atualiza o contador do Início; o ✓ marca uma nota só (${largura}px)`, async ({ page }) => {
+    const { api, vistas, lista } = await prepararComEstado(page, largura);
+    // Cartão da Ana com duas notas: o botão diz quantas, e o ✓ marca só aquela.
+    await expect(page.getByRole('button', { name: 'Marcar as 2 como vistas: Ana Fictícia' })).toBeVisible();
+    await page.getByRole('button', { name: 'Marcar como vista: Ana Fictícia, Supino reto' }).click();
+    const verTodas = page.getByRole('button', { name: /^Ver todas as/ });
+    await expect(verTodas).toHaveText(`Ver todas (${PARA_VER - 1})`);
+    await expect.poll(() => [...vistas]).toEqual(['1']);
+
+    await verTodas.click();
+    await lista.getByRole('radio', { name: 'Já vistas' }).click();
+    await expect(lista.getByText('Vista por Saraiva · hoje 09:02')).toBeVisible();
+    await expect(lista.getByText('1 nota vista · últimos 14 dias')).toBeVisible();
+    await capturar(page, `modal-vistas-${largura}`);
+    await lista.getByRole('button', { name: 'Voltar para a lista: Ana Fictícia, Supino reto' }).click();
+    await expect(lista.getByText('Nenhuma nota vista nos últimos 14 dias.')).toBeVisible();
+    await capturar(page, `modal-vistas-vazio-${largura}`);
+    await lista.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(verTodas).toHaveText(`Ver todas (${PARA_VER})`);
+    await expect.poll(() => vistas.size).toBe(0);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+for (const largura of [390, 820, 1280, 1366, 1920, 2560, 3440]) {
+  test(`modal: topo fixo, soma dos grupos = total, vão igual entre os cartões e sem rolagem horizontal (${largura}px)`, async ({ page }) => {
+    const { api, lista } = await prepararComEstado(page, largura);
+    // Cartão do Início: colunas independentes com o mesmo vão em todas.
+    const bloco = page.getByRole('list').filter({ has: page.getByRole('button', { name: 'Marcar as 2 como vistas: Ana Fictícia' }) }).last();
+    await expect(bloco).toBeVisible();
+    await expect.poll(async () => new Set((await vaosEntreCartoes(bloco)).vaos)).toEqual(new Set([8]));
+    await titulo(page).scrollIntoViewIfNeeded();
+    await capturar(page, `cartao-${largura}`);
+
+    // Quadro a quadro: do primeiro em que aparece em diante, o topo não sai do lugar enquanto as colunas são medidas (o clique se perderia).
+    await page.evaluate(() => {
+      const alturas = ((window as unknown as { topos: number[] }).topos = []) as number[];
+      const fim = performance.now() + 1500;
+      const passo = () => {
+        const t = document.querySelector('[data-testid="topo-das-notas"]');
+        if (t) alturas.push(Math.round(t.getBoundingClientRect().top));
+        if (performance.now() < fim) requestAnimationFrame(passo);
+      };
+      requestAnimationFrame(passo);
+    });
+    await page.getByRole('button', { name: /^Ver todas as/ }).click();
+    const topo = lista.getByTestId('topo-das-notas');
+    await page.waitForTimeout(800);
+    const topos = await page.evaluate(() => (window as unknown as { topos: number[] }).topos);
+    expect(topos.length).toBeGreaterThan(5);
+    expect(Math.max(...topos) - Math.min(...topos)).toBeLessThanOrEqual(2);
+    await expect(topo.getByText(`${PARA_VER} notas · últimos 14 dias`, { exact: true })).toBeVisible();
+    const total = async (nome: RegExp) => Number(/\((\d+)\)/.exec((await lista.getByRole('heading', { name: nome }).textContent())!)![1]);
+    expect((await total(/^Precisa de atenção/)) + (await total(/^Outras notas/))).toBe(PARA_VER);
+    expect(await total(/^Precisa de atenção/)).toBe(2);
+
+    // Dois cartões por linha a partir de ~900 px de modal; um só abaixo e no celular. "Precisa de atenção" vem antes, na largura toda.
+    const outras = lista.getByTestId('notas-outras');
+    const atencao = lista.getByTestId('notas-atencao');
+    await expect.poll(async () => (await vaosEntreCartoes(outras)).colunas).toBe(largura >= 1280 ? 2 : 1);
+    // Em `poll`: a alvenaria fica invisível até medir os cartões, e antes disso eles ainda estão sobrepostos.
+    await expect.poll(async () => new Set((await vaosEntreCartoes(outras)).vaos)).toEqual(new Set([8]));
+    const [a, o] = [(await atencao.boundingBox())!, (await outras.boundingBox())!];
+    expect(Math.abs(a.width - o.width)).toBeLessThanOrEqual(1);
+    expect(a.y + a.height).toBeLessThan(o.y);
+    // Na Ana a nota de dor vem antes da outra.
+    await expect(atencao.getByRole('button', { name: /^Ana Fictícia.*Ver treino$/ }).first()).toHaveAttribute('aria-label', /Remada curva/);
+    if (largura >= 1280) {
+      expect((await lista.boundingBox())!.width).toBeLessThanOrEqual(1100);
+      // Uma linha só: resumo, filtro, busca e "Marcar todas" na mesma altura.
+      const centro = async (l: Locator) => { const c = (await l.boundingBox())!; return c.y + c.height / 2; };
+      const meio = await centro(topo.getByText(/notas · últimos/));
+      for (const l of [topo.getByRole('radio').first(), topo.getByRole('searchbox'), topo.getByRole('button', { name: 'Marcar todas como vistas' })]) {
+        expect(Math.abs((await centro(l)) - meio)).toBeLessThanOrEqual(2);
+      }
+    }
+    await capturar(page, `modal-${largura}`);
+
+    // Só a lista rola: o topo fica onde estava.
+    const antes = (await topo.boundingBox())!.y;
+    await outras.getByRole('listitem').last().scrollIntoViewIfNeeded();
+    expect((await topo.boundingBox())!.y).toBe(antes);
+    await expect(topo.getByRole('searchbox')).toBeInViewport();
+    await semRolagemHorizontal(page);
+    expect(await lista.evaluate((d) => [d, ...d.querySelectorAll('*')].filter((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).length)).toBe(0);
+    await capturar(page, `modal-${largura}-rolado`);
+
+    // Filtrar não faz o topo pular de lugar.
+    await lista.getByRole('radio', { name: 'Só dor 2' }).click();
+    await expect(lista.getByRole('heading', { name: /^Outras notas/ })).toHaveCount(0);
+    expect(Math.abs((await topo.boundingBox())!.y - antes)).toBeLessThanOrEqual(2);
+    // Nem deixa a lista curta rolada, com o título da seção cortado sob o topo.
+    await expect.poll(async () => (await lista.getByRole('heading', { name: /^Precisa de atenção/ }).boundingBox())!.y - (await topo.boundingBox())!.y - (await topo.boundingBox())!.height).toBeGreaterThan(8);
+    await capturar(page, `modal-${largura}-so-dor`);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+/** Cartões com 1, 2, 3 e 5 notas misturados; o das 5 tem 3 de dor, mais antigas que as outras duas. */
+const MISTURADAS: AvisoDeNotaNoTreino[] = [
+  ['Ana Fictícia', 1, 0], ['Bruno Fictício', 3, 0], ['Carla Fictícia', 2, 0], ['Davi Fictício', 5, 3], ['Elisa Fictícia', 1, 0], ['Fábio Fictício', 2, 0], ['Gabi Fictícia', 3, 0],
+].flatMap(([nome, notas, deDor], a) => Array.from({ length: Number(notas) }, (_, i) => aviso(String(a * 10 + 10 + i), String(nome), '2026-10-18', {
+  alunoId: `b0000000-0000-4000-8000-00000000000${a}`, exercicioNome: `Exercício ${i + 1}`, exercicioUid: `m${i}`,
+  criadoEm: `2026-10-18T${20 - a}:0${9 - i}:00Z`, trecho: i % 2 ? 'Boa' : TRECHO, dor: i >= Number(notas) - Number(deDor),
+})));
+
+for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
+  test(`cartões com 1, 2, 3 e 5 notas: vão igual, coluna pela ordem, dor à vista e "+1 nota" abre no aluno (${largura}px)`, async ({ page }) => {
+    const api = await preparar(page, { largura, avisos: { corpo: { avisos: MISTURADAS } } });
+    await page.goto('/treinador');
+    const bloco = page.getByRole('list').filter({ has: page.getByRole('button', { name: 'Marcar as 5 como vistas: Davi Fictício' }) }).last();
+    const cartoes = bloco.getByRole('listitem');
+    await expect(bloco).toBeVisible();
+    // Davi (dor) na frente; 3 alunos numa coluna, 4 em duas, 6 em três, e o vão de 8 em todas.
+    await expect.poll(async () => new Set((await vaosEntreCartoes(bloco)).vaos)).toEqual(new Set([8]));
+    // Até medir a própria largura as colunas ficam invisíveis, numa pilha só.
+    await expect(bloco.locator('> div')).toHaveCSS('opacity', '1');
+    const { colunas } = await vaosEntreCartoes(bloco);
+    if (largura === 390) expect(colunas).toBe(1);
+    if (largura === 3440) expect(colunas).toBe(3);
+    await expect(cartoes).toHaveCount({ 1: 3, 2: 4, 3: 6 }[colunas]!);
+    // Pela ordem: o cartão i está na coluna i % colunas, e a primeira linha começa no mesmo topo.
+    const caixas = await cartoes.evaluateAll((els) => els.map((e) => ({ x: Math.round(e.getBoundingClientRect().left), y: Math.round(e.getBoundingClientRect().top) })));
+    const xs = [...new Set(caixas.map((c) => c.x))].sort((a, b) => a - b);
+    expect(caixas.map((c) => xs.indexOf(c.x))).toEqual(caixas.map((_, i) => i % colunas));
+    expect(new Set(caixas.slice(0, colunas).map((c) => c.y)).size).toBe(1);
+
+    // As 3 de dor do Davi aparecem (passam do limite de 2) e as outras 2 ficam no "+2 notas"; o Bruno tem 2 e "+1 nota".
+    const davi = cartoes.first();
+    await expect(davi.getByText('Dor', { exact: true })).toHaveCount(3);
+    await expect(davi.getByRole('button', { name: /Ver treino$/ })).toHaveCount(3);
+    await expect(davi.getByRole('button', { name: '+2 notas: ver todas de Davi Fictício' })).toBeVisible();
+    const bruno = cartoes.filter({ hasText: 'Bruno Fictício' });
+    await expect(bruno.getByRole('button', { name: /Ver treino$/ })).toHaveCount(2);
+    // Borda âmbar só no cartão com dor.
+    const borda = (l: Locator) => l.evaluate((e) => getComputedStyle(e).borderTopColor);
+    expect(await borda(davi)).not.toBe(await borda(bruno));
+
+    // Alinhamentos: o ícone do "Marcar" com o texto da nota, o "Ver todas" com a borda dos cartões; ✓ com 44.
+    const esquerda = async (l: Locator) => (await l.boundingBox())!.x;
+    const textoDaNota = await esquerda(bruno.getByText('Exercício 1', { exact: true }));
+    expect(Math.abs((await esquerda(bruno.getByRole('button', { name: /^Marcar as 3/ }).locator('svg'))) - textoDaNota)).toBeLessThanOrEqual(1);
+    const verTodas = page.getByRole('button', { name: `Ver todas as ${MISTURADAS.length} notas para ver` });
+    expect(Math.abs((await esquerda(verTodas.getByText(/^Ver todas/))) - (await esquerda(davi)))).toBeLessThanOrEqual(1);
+    const visto = (await bruno.getByRole('button', { name: 'Marcar como vista: Bruno Fictício, Exercício 1' }).boundingBox())!;
+    expect(Math.min(visto.width, visto.height)).toBeGreaterThanOrEqual(44);
+    await semRolagemHorizontal(page);
+    await titulo(page).scrollIntoViewIfNeeded();
+    await capturar(page, `misturadas-${largura}`);
+
+    // "+1 nota" abre o modal no Bruno, com as 3; limpar a busca traz todos.
+    await bruno.getByRole('button', { name: '+1 nota: ver todas de Bruno Fictício' }).click();
+    const lista = page.getByRole('dialog', { name: 'Notas para ver' });
+    await expect(lista.getByRole('searchbox')).toHaveValue('Bruno Fictício');
+    await expect(lista.getByRole('button', { name: /Ver treino$/ })).toHaveCount(3);
+    await capturar(page, `mais-uma-${largura}`);
+    await lista.getByRole('searchbox').fill('');
+    await expect(lista.getByRole('button', { name: /Ver treino$/ })).toHaveCount(MISTURADAS.length);
     expect(api.errosDaPagina).toEqual([]);
   });
 }

@@ -78,11 +78,3 @@ export function textoDoCiclo(doAluno: number | null | undefined, padraoDaConsult
   if (doAluno) return `${doAluno} dias`;
   return padraoDaConsultoria ? `Padrão da consultoria (${padraoDaConsultoria} dias)` : 'Padrão da consultoria';
 }
-
-/** "04/01 · em 14 dias": o fim de uma pasta que começasse `hoje` ({@link periodoInicial}); sem ciclo, nulo. */
-export function proximaAtualizacao(hoje: string, ciclo: number | null): string | null {
-  if (!ciclo || ciclo < 1) return null;
-  const faltam = ciclo - 1;
-  const quando = faltam === 0 ? 'hoje' : faltam === 1 ? 'em 1 dia' : `em ${faltam} dias`;
-  return `${periodoInicial(hoje, ciclo).fim.slice(0, 5)} · ${quando}`;
-}

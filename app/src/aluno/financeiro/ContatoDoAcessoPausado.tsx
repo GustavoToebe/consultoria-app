@@ -8,6 +8,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
+import { useEmPrevia } from '../../ui/emPrevia';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { IconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -25,6 +26,7 @@ export function ContatoDoAcessoPausado({ whatsapp, email, mensagem, principal }:
 }) {
   const { avisar } = useAviso();
   const { cores } = useTema();
+  const emPrevia = useEmPrevia();
   const contato = contatoDoAcessoPausado(whatsapp, email, mensagem);
   if (!contato) return null;
   if (contato.tipo === 'whatsapp') {
@@ -32,7 +34,7 @@ export function ContatoDoAcessoPausado({ whatsapp, email, mensagem, principal }:
       <LinhaDeAcoes alinhar="inicio">
         <Botao rotulo="Falar com meu treinador" rotuloAcessivel="Falar com meu treinador pelo WhatsApp"
           tipo={principal ? 'primario' : 'secundario'} cheio={principal || undefined} Icone={IconeWhatsApp}
-          aoTocar={() => void Linking.openURL(contato.link).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'))} />
+          aoTocar={() => { if (!emPrevia) void Linking.openURL(contato.link).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo')); }} />
       </LinhaDeAcoes>
     );
   }

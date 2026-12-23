@@ -32,7 +32,7 @@ export function PontoNaoVista({ id }: { id?: string }) {
 }
 
 /**
- * "Abrir no app": leva à tela da novidade pela guarda de saída. Some quando o perfil não abre a tela (o `para` decide quem
+ * "Ver no app": leva à tela da novidade pela guarda de saída. Some quando o perfil não abre a tela (o `para` decide quem
  * vê a novidade; a tela pode ter regra própria) ou quando não há link.
  */
 export function AbrirNoApp({ novidade, antes }: { novidade: Novidade; antes?: () => void }) {
@@ -41,7 +41,7 @@ export function AbrirNoApp({ novidade, antes }: { novidade: Novidade; antes?: ()
   const link = novidade.link;
   if (!link || !podeAcessarTela(caminhoDoHref(link), pode, pagamentosHabilitados, !!perfilEquipe?.acessoTotal, vitrineHabilitada, soAlunosProprios)) return null;
   return (
-    <Botao rotulo="Abrir no app" rotuloAcessivel={`Abrir no app: ${novidade.titulo}`} tipo="secundario" Icone={ArrowRight}
+    <Botao rotulo="Ver no app" rotuloAcessivel={`Ver no app: ${novidade.titulo}`} tipo="secundario" Icone={ArrowRight}
       aoTocar={() => confirmar(() => { antes?.(); router.navigate(link as Href); })} />
   );
 }

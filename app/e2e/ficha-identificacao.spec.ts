@@ -24,7 +24,7 @@ function apiComNascimento(dataNascimento: string | null): RespostasApi {
 async function abrirEdicao(page: Page, largura: number, { nascimento = '2002-06-10' as string | null, eu = EU } = {}) {
   await abrirRota(page, {
     arquivo: 'treinador/alunos/[id]', nome: 'identificacao', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=ficha&editar=1`, preparar: fixarHoje, eu,
-    pronta: 'Dias para nova atualização (opcional)', api: apiComNascimento(nascimento),
+    pronta: 'Atualização a cada', api: apiComNascimento(nascimento),
   }, { largura, altura: 900, nome: String(largura) }, false);
 }
 

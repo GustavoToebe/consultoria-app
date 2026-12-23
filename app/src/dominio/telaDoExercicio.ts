@@ -144,7 +144,7 @@ export function progressoDosExercicios(
 }
 
 /** O pedaço do registro que a conta da WS usa. */
-export type RegistroDaWs = Pick<RegistroParaRecorde, 'concluida' | 'etapas' | 'carga' | 'repeticoes' | 'placas' | 'pesoDaPlacaKg'>;
+export type RegistroDaWs = Pick<RegistroParaRecorde, 'concluida' | 'etapas' | 'carga' | 'repeticoes' | 'placas' | 'pesoDaPlacaKg' | 'montagem'>;
 
 /** A melhor série de trabalho (WS) feita hoje: maior carga e, no empate, mais repetições. Sem carga e repetições, nada. */
 export function melhorWsDeHoje(e: Pick<ExercicioPlano, 'series'>, registroDe: (serieUid: string) => RegistroDaWs | undefined): Marca | null {
@@ -167,10 +167,12 @@ export interface RecordeDaWs {
 /**
  * Bateu a WS anterior? Compara a melhor WS de hoje com a última WS registrada ANTES de hoje (`ultimaCarga` do dia):
  * carga maior, ou a mesma carga com mais repetições. Sem WS anterior (ou sem carga nela) não há contra o que bater.
+ * Posição diferente do seletor de resistência (ou informada só de um lado) não se compara.
  * Não é o recorde pessoal de `recordesPessoais` (melhor de todo o histórico, só com "Concluir treino" ligado).
  */
 export function recordeDaWs(hoje: Marca | null, anterior: UltimaCarga | null): RecordeDaWs | null {
   if (!hoje || !anterior || anterior.carga == null || anterior.carga <= 0) return null;
+  if ((hoje.perfilId ?? null) !== (anterior.perfilId ?? null)) return null;
   const igual = Math.abs(hoje.carga - anterior.carga) < 1e-9;
   if (hoje.carga > anterior.carga && !igual) return { tipo: 'MAIS_CARGA', hoje, anterior };
   if (igual && anterior.repeticoes != null && hoje.repeticoes > anterior.repeticoes) return { tipo: 'MAIS_REPETICOES', hoje, anterior };

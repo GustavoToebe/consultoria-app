@@ -31,6 +31,7 @@ class NovidadesIntegrationTest extends AbstractIntegrationTest {
 
     private static final String ESTADO = "/novidades/estado";
     private static final String VISTAS = "/novidades/vistas";
+    private static final String NAO_VISTAS = "/novidades/nao-vistas";
     private static final String ADIAR = "/novidades/adiar";
 
     @Autowired
@@ -64,6 +65,22 @@ class NovidadesIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from novidade_vista where usuario_id = ?", Integer.class, idDe(admin)))
                 .isEqualTo(3);
         assertThat(vistas(api.get(ESTADO, admin, 200))).containsExactly("agenda-2026-12", "planos-em-matriz", "tela-larga");
+    }
+
+    @Test
+    void marcarComoNaoVistaTiraSoAsDoProprioUsuario() throws Exception {
+        JsonNode membro = membro();
+        for (JsonNode quem : List.of(admin, membro)) {
+            api.post(VISTAS, quem, Map.of("ids", List.of("planos-em-matriz", "tela-larga")), 200);
+        }
+        JsonNode depois = api.post(NAO_VISTAS, admin, Map.of("ids", List.of("tela-larga", "nunca-vista")), 200);
+        assertThat(vistas(depois)).containsExactly("planos-em-matriz");
+        api.post(NAO_VISTAS, admin, Map.of("ids", List.of("tela-larga")), 200);
+        api.post(NAO_VISTAS, admin, Map.of("ids", List.of()), 200);
+        assertThat(vistas(api.get(ESTADO, admin, 200))).containsExactly("planos-em-matriz");
+        assertThat(vistas(api.get(ESTADO, membro, 200))).containsExactly("planos-em-matriz", "tela-larga");
+        api.post(NAO_VISTAS, admin, Map.of("ids", List.of("../segredo")), 400);
+        api.post(NAO_VISTAS, null, Map.of("ids", List.of("tela-larga")), 401);
     }
 
     @Test
@@ -123,6 +140,7 @@ class NovidadesIntegrationTest extends AbstractIntegrationTest {
         JsonNode aluno = api.convidarEEntrar(admin, alunoId);
         api.get(ESTADO, aluno, 403);
         api.post(VISTAS, aluno, Map.of("ids", List.of("qualquer-uma")), 403);
+        api.post(NAO_VISTAS, aluno, Map.of("ids", List.of("qualquer-uma")), 403);
         api.post(ADIAR, aluno, null, 403);
     }
 

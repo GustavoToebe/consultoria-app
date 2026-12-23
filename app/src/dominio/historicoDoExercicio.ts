@@ -1,4 +1,5 @@
 import type { MelhoresDoExercicio } from '../api/tipos';
+import { textoDoPerfil, type Aparelho } from './aparelho';
 import { SEM_DADO } from './formatos';
 import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 
@@ -6,6 +7,27 @@ import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
  * Folha "Histórico" do exercício do aluno (plano `docs/planos/treino-do-aluno-lacunas-cbum.md`, D2): os melhores que o
  * pacote traz, só reorganizados. Nada é calculado além do que o pacote já tem; sem dado, "—".
  */
+
+/**
+ * Os recordes do exercício, um grupo por posição do seletor de resistência (`chaveDoRecorde`). Sem posição nenhuma, um
+ * grupo só e sem título, como sempre. O nome vem do cadastro neste celular.
+ */
+export function gruposDeRecordes(
+  exercicios: Record<string, MelhoresDoExercicio>, exercicioId: string, aparelhos: readonly Aparelho[],
+): { chave: string; titulo: string | null; melhores: MelhoresDoExercicio | undefined }[] {
+  const posicoes = Object.keys(exercicios).filter((k) => k.startsWith(`${exercicioId}|`)).sort();
+  const semPosicao = exercicios[exercicioId];
+  if (!posicoes.length) return [{ chave: exercicioId, titulo: null, melhores: semPosicao }];
+  return [
+    ...(semPosicao ? [{ chave: exercicioId, titulo: 'Sem posição informada', melhores: semPosicao }] : []),
+    ...posicoes.map((chave, i) => {
+      const id = chave.slice(exercicioId.length + 1);
+      const aparelho = aparelhos.find((a) => a.perfis?.some((p) => p.id === id));
+      const titulo = aparelho ? `${aparelho.apelido} · ${textoDoPerfil(aparelho.perfis!.find((p) => p.id === id)!)}` : `Posição ${i + 1}`;
+      return { chave, titulo, melhores: exercicios[chave] };
+    }),
+  ];
+}
 
 export interface LinhaDoRecorde {
   rotulo: string;

@@ -13,7 +13,7 @@ import {
 import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { dataDaTela, dataParaTela } from '../dominio/formatos';
 import { idadeEmAnos, textoDaIdade } from '../dominio/idade';
-import { cicloDoAluno, proximaAtualizacao } from '../dominio/periodo';
+import { cicloDoAluno, periodoInicial } from '../dominio/periodo';
 import { CamposDeEndereco, GRADE_A_PARTIR_DE } from '../ui/CamposDeEndereco';
 import { Escolha } from '../ui/Escolha';
 import { useCarregar } from '../ui/useCarregar';
@@ -153,8 +153,8 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const avisarDoPlano = useAvisoDoPlano();
   const campos = errosPorCampo(erro);
   const diasInvalidos = dias.trim() !== '' && diasDoCampo(dias) === null;
-  // A próxima atualização sugerida (só exibição, a regra de sempre: o fim de uma pasta que começasse hoje, `periodoInicial`).
-  const proxima = diasInvalidos ? null : proximaAtualizacao(hojeEmBrasilia(), cicloDoAluno(diasDoCampo(dias), diasPadrao));
+  // O fim de um plano que começasse hoje, com hoje contando como dia 1 (só exibição); sem ciclo, ''.
+  const fimDoPlano = diasInvalidos ? '' : periodoInicial(hojeEmBrasilia(), cicloDoAluno(diasDoCampo(dias), diasPadrao)).fim.slice(0, 5);
   // Sem acesso, o telefone fica no cadastro e passa ao usuário quando o aluno entrar; CPF e endereço seguem a permissão de dados sensíveis.
   const comTelefone = !inicial?.anonimizado;
   const comSensivel = pode('ALUNO_SENSIVEL_ALTERAR');
@@ -283,7 +283,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
         </View>
         <View style={coluna(1)} {...livresNaLinha}>
           <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel} style={cartao}>
-            {/* Responsável · Questionário; Dias · próxima data; Tags (21/12). Rótulos todos em cima, na mesma altura. */}
+            {/* Responsável · Questionário; Dias, atalhos e a data; Tags (22/12). Rótulos todos em cima, na mesma altura. */}
             <View testID="grade-do-acompanhamento" style={estilos.grade} onLayout={(e) => setLarguraDoAcompanhamento(e.nativeEvent.layout.width)}>
               {responsaveis || erroResponsaveis || questionarios ? (
                 <View style={duasNoAcompanhamento ? estilos.linhaDaGrade : estilos.pilhaDaGrade}>
@@ -305,16 +305,18 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
                   ) : null}
                 </View>
               ) : null}
-              <View style={duasNoAcompanhamento ? estilos.linhaDaGrade : estilos.pilhaDaGrade}>
-                <View style={celulaDoAcompanhamento}>
-                  <RotuloDoCampo rotulo="Dias para nova atualização (opcional)"
-                    dica={`Vazio usa o padrão da consultoria${diasPadrao ? ` (${diasPadrao} dias)` : ''}. Sugere o fim da próxima pasta de plano.`} />
+              <View style={estilos.pilhaDoCampo}>
+                <RotuloDoCampo rotulo="Atualização a cada"
+                  dica={`Vazio usa o padrão da consultoria${diasPadrao ? ` (${diasPadrao} dias)` : ''}. Sugere o fim da próxima pasta de plano.`} />
+                {/* Numa linha só; sem espaço, a data desce inteira. */}
+                <View style={estilos.linhaDosDias}>
                   <View style={estilos.dias}>
                     <View style={estilos.campoDeDias}>
                       <Campo
                         numerico
-                        rotulo="Dias para nova atualização (opcional)"
+                        rotulo="Atualização a cada"
                         rotuloOculto
+                        rotuloAcessivel="Atualização a cada, em dias"
                         sufixo="dias"
                         valor={dias}
                         aoMudar={(t) => setDias(t.replace(/\D/g, '').slice(0, 3))}
@@ -327,16 +329,12 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
                     </View>
                     <View style={estilos.atalhos}><Escolha descricao="Atalhos de dias" valor={diasDoCampo(dias)} aoMudar={(n) => setDias(String(n))} opcoes={ATALHOS_DE_DIAS} /></View>
                   </View>
-                </View>
-                {proxima ? (
-                  <View style={celulaDoAcompanhamento}>
-                    {/* A linha do rótulo, sem texto: a data fica na altura do campo ao lado. */}
-                    {duasNoAcompanhamento ? <Texto variante="rotulo" aria-hidden>{' '}</Texto> : null}
-                    <View style={duasNoAcompanhamento ? estilos.naAlturaDoCampo : null}>
-                      <Texto variante="suave" testID="proxima-atualizacao">Próxima atualização: {proxima}</Texto>
+                  {fimDoPlano ? (
+                    <View style={estilos.naAlturaDoCampo}>
+                      <Texto variante="suave" testID="proxima-atualizacao">Plano começando hoje vai até{'\u00A0'}{fimDoPlano}</Texto>
                     </View>
-                  </View>
-                ) : duasNoAcompanhamento ? <View style={celulaDoAcompanhamento} /> : null}
+                  ) : null}
+                </View>
               </View>
               {comTags ? (
                 <View style={estilos.pilhaDoCampo}>
@@ -385,12 +383,13 @@ const estilos = StyleSheet.create({
   pilhaDaGrade: { gap: espaco(2) },
   celulaDaGrade: { flex: 1, minWidth: 0, gap: espaco(0.5) },
   pilhaDoCampo: { gap: espaco(0.5) },
-  // O campo e os atalhos na mesma linha; sem espaço, os atalhos descem.
-  dias: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1) },
-  campoDeDias: { flexGrow: 1, flexShrink: 1, flexBasis: 130, minWidth: 0 },
+  linhaDosDias: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', columnGap: espaco(2) },
+  // O campo e os atalhos sempre juntos: no estreito é o campo que cede.
+  dias: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), maxWidth: '100%' },
+  campoDeDias: { width: 160, flexShrink: 1, minWidth: 0 },
   // A trilha tem 3 px em volta dos botões de 44: sem eles, os números ficam no centro do campo.
-  atalhos: { marginVertical: -3 },
-  naAlturaDoCampo: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
+  atalhos: { marginVertical: -3, flexShrink: 0 },
+  naAlturaDoCampo: { minHeight: ALVO_TOQUE, justifyContent: 'center', maxWidth: '100%' },
   // O alvo de 44 do selo passa da linha do título sem engordar o cabeçalho do cartão.
   seloNoTitulo: { height: espaco(3), justifyContent: 'center' },
   form: { gap: espaco(3) },

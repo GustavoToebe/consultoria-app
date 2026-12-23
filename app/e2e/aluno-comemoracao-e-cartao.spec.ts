@@ -440,7 +440,12 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     const api = await abrir(page, { tema, comFoto: true, listrada: true, compartilha: true });
     await expect(page.getByRole('tab')).toHaveCount(4);
-    await page.getByRole('tab', { name: /: Com foto$/ }).click();
+    // As abas aparecem com a tela ainda se medindo (prévia e "Layout"): um toque no meio do rearranjo se perde.
+    const comFoto = page.getByRole('tab', { name: /: Com foto$/ });
+    await expect(async () => {
+      await comFoto.click();
+      await expect(comFoto).toHaveAttribute('aria-selected', 'true', { timeout: 1000 });
+    }).toPass();
     await page.waitForTimeout(1000); // o 🎉 termina de entrar
     await capturar(page, `celular-topo-${t}`);
     for (const [formato, sufixo] of [['Stories 9:16', '9x16'], ['Feed 4:5', '4x5']] as const) {

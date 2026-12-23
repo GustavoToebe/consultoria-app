@@ -27,11 +27,12 @@ export function ColunasDaMetodologia({ listas }: { listas: Record<ListaDaMetodol
   const colunas = largura > 0 ? colunasDasListas(largura) : 1;
   return (
     <View onLayout={aoMedir} style={estilos.linha} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
-      {listasPorColuna(colunas).map((coluna) => (
+      {/* Só depois de medir: trocar de agrupamento remonta o que está dentro (o interruptor e os campos renasciam). */}
+      {largura > 0 ? listasPorColuna(colunas).map((coluna) => (
         <View key={coluna.join('-')} style={estilos.coluna}>
           {coluna.map((lista) => <Fragment key={lista}>{listas[lista]}</Fragment>)}
         </View>
-      ))}
+      )) : null}
     </View>
   );
 }
@@ -49,11 +50,11 @@ export function GeralEmColunas({ partes }: { partes: Record<ParteDoGeral, ReactN
     // teste-guarda da tela cobra no máximo 120 px (`e2e/metodologia-leitura.spec.ts`).
     <View onLayout={aoMedir} style={[estilos.linhaDoGeral, colunas === 1 ? estilos.empilhado : null]}
       {...(colunas >= 3 ? ({ dataSet: { colunasLivres: 'sim' } } as object) : {})}>
-      {geralPorColuna(colunas).map((coluna) => (
+      {largura > 0 ? geralPorColuna(colunas).map((coluna) => (
         <View key={coluna.join('-')} style={[estilos.colunaDoGeral, colunas === 1 ? null : estilos.dividir]}>
           {coluna.map((parte) => <Fragment key={parte}>{partes[parte]}</Fragment>)}
         </View>
-      ))}
+      )) : null}
     </View>
   );
 }

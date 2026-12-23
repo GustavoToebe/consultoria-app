@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import type { CobrancaResponse, TotaisDasCobrancas } from '../../api/financeiroTipos';
-import { aluno, exportarCobrancasFiltradas, listarCobrancas, listarInadimplentes, listarPlanosComerciais } from '../../api/rotas';
+import { aluno, exportarCobrancasFiltradas, listarCobrancas, listarInadimplentes, listarPlanosComerciais, mesesDasCobrancas } from '../../api/rotas';
 import {
   atalhoDasSituacoes, cartoesDosTotais, comOAtalho, listaCrescente, naOrdemDaLista, situacaoNoVazio, type AtalhoDeCobrancas,
 } from '../../dominio/atalhosDeCobrancas';
@@ -95,7 +95,7 @@ const vaoDaJusta = (largura: number) =>
 /** A medida justa pede 945 px (1280 px com o menu aberto dá uns 955 de tabela; 1225 px já são cartões). */
 const LARGURA_DA_TABELA = larguraDas(JUSTA);
 
-/** Tudo do topo numa linha (busca, mês, "Voltar para este mês", situação, Filtros, exportar e nova) a partir desta largura útil. */
+/** Tudo do topo numa linha (busca, mês, situação, Filtros, exportar e nova) a partir desta largura útil. */
 const LARGURA_DO_TOPO_NUMA_LINHA = 1560;
 
 const dataOuNada = (iso: string | null | undefined) => (iso ? dataParaTela(iso) : SEM_DADO);
@@ -203,6 +203,10 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
     ]);
     return { ...cobrancas, porAluno, filtros, busca };
   }, { validade: 0 });
+  // Quantas cobranças cada mês tem, para a grade do seletor: uma chamada só, que não muda ao trocar de mês (o vencimento fica de
+  // fora da chave e do pedido). Falhou: a grade funciona sem os números.
+  const meses = useCarregarDaSessao(`cobrancas:meses|${chaveDasCobrancas(comOVencimento(filtros, null), busca)}|${hoje}`,
+    () => mesesDasCobrancas({ ...cobrancasParaApi(filtros, hoje), busca: busca || undefined }).catch(() => null), { validade: 0 });
   // Planos ativos e arquivados (uma cobrança antiga pode ser de um plano já arquivado); falha deixa o filtro sem opções.
   const planos = useCarregar('planos-do-filtro-de-cobrancas', () =>
     Promise.all([listarPlanosComerciais(false), listarPlanosComerciais(true)]).then(([a, b]) => [...a, ...b]).catch(() => []));
@@ -225,8 +229,8 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
     router.setParams(paraSetParams(CHAVES_DE_COBRANCAS, enderecoDasCobrancas(novos)));
   };
   // Uma baixa ou um cancelamento muda qualquer combinação guardada: some o cache todo das cobranças, não só esta chave.
-  const daLista = useRef(lista.recarregar);
-  useEffect(() => { daLista.current = lista.recarregar; });
+  const daLista = useRef(() => {});
+  useEffect(() => { daLista.current = () => { lista.recarregar(); meses.recarregar(); }; });
   const recarregar = useCallback(() => { esquecerDaSessao('cobrancas:'); daLista.current(); }, []);
   // Ao voltar para a tela, recarrega; na chegada, a busca acima já basta.
   const chegou = useRef(false);
@@ -322,7 +326,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
     <SegmentoDeCobrancas valor={atalho} contagens={dados?.contagens} carregando={!dados && !lista.erro} aoMudar={(a) => aplicar(comOAtalho(filtros, a))} />
   );
   const exportacao = comExportar ? <ExportarCobrancas soIcone={celular} total={desatualizada ? null : dados?.total ?? null} exportando={exportando} aoTocar={exportar} /> : null;
-  const mes = <MesDasCobrancas filtros={filtros} hoje={hoje} aoMudar={aplicar} cheio={celular} aoLado={celular ? exportacao : undefined} />;
+  const mes = <MesDasCobrancas filtros={filtros} hoje={hoje} meses={meses.dadosDeOutraChave ? null : meses.dados} aoMudar={aplicar} cheio={celular} />;
   const nova = podeAlterar ? <Botao rotulo="Nova cobrança avulsa" Icone={Plus} cheio={celular} aoTocar={() => setNovaAvulsa(true)} /> : null;
   const acoesDoTopo = exportacao || nova ? <View style={estilos.acoesDoTopo}>{exportacao}{nova}</View> : null;
   // A barra do topo fora da tela (rolou para baixo) com algo marcado: a compacta flutua no rodapé.
@@ -344,7 +348,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
           entre={celular ? <></> : numaLinha ? <>{mes}{segmento}</> : mes}
           depois={numaLinha ? acoesDoTopo : celular ? (
             <>
-              <View style={estilos.linhaDoTopo}>{mes}</View>
+              <View style={estilos.linhaDoTopo}>{mes}{exportacao}</View>
               <View style={estilos.linhaDoTopo}>{segmento}</View>
               {nova ? <View style={estilos.linhaCheia}>{nova}</View> : null}
             </>

@@ -414,6 +414,12 @@ export interface ContagensDasCobrancas {
   todas: number;
 }
 
+/** Um mês de vencimento (`AAAA-MM`) com cobrança e quantas são (`GET /financeiro/cobrancas/meses`). */
+export interface MesComCobrancas {
+  mes: string;
+  quantidade: number;
+}
+
 /**
  * `VENCIDA` e `A_VENCER` são só filtro: ABERTA com vencimento antes de hoje (Brasília) e de hoje em diante. `ABERTA` inclui as
  * duas (A_VENCER + VENCIDA = ABERTA).
