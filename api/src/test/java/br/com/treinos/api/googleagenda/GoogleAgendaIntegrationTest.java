@@ -34,7 +34,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Google Agenda, só ida (V700), contra um Google de mentira local: ligar (state de uso único, do mesmo membro e
+ * Google Agenda, só ida (V233), contra um Google de mentira local: ligar (state de uso único, do mesmo membro e
  * consultoria), o que sai do app (só o tipo no título, nunca nome de aluno nem observação), criar, remarcar, cancelar,
  * excluir e anonimizar pela fila, reenvio quando o Google falha, acesso retirado, agenda apagada, desligar e membro
  * desativado. Só dados fictícios; o job é chamado à mão.

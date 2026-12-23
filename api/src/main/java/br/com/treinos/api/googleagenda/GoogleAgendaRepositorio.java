@@ -15,7 +15,7 @@ import java.util.UUID;
  * SQL nativo do Google Agenda ({@code google_agenda_conexao} e {@code google_agenda_fila}), permitido no
  * {@code ArquiteturaTest}: o job reserva e envia de todas as consultorias, sem {@code TenantContext}. Toda consulta e escrita
  * leva {@code consultoria_id} explícito; as globais ({@link #conectadas}, {@link #paraEncerrar} e {@link #reservar}) só
- * devolvem ids, o token cifrado e o andamento. A fila nasce pelo gatilho {@code compromisso_google_agenda} (V700).
+ * devolvem ids, o token cifrado e o andamento. A fila nasce pelo gatilho {@code compromisso_google_agenda} (V233).
  */
 @Component
 class GoogleAgendaRepositorio {

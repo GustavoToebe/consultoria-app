@@ -20,12 +20,12 @@ separada ("Overtraining") do Google Agenda, sem nome de aluno. É a opção B de
 | 9 | Retorno do Google | Tela web `{APP_URL}/treinador/google-agenda`, concluída por chamada **autenticada**: o `state` só vale para o mesmo usuário e consultoria, por 10 min, uma vez | Claude |
 | 10 | Chave | `TREINOS_GOOGLE_AGENDA_HABILITADO` (desligada: depende de segredo); sem ela nada aparece e as rotas dão 503 | convenção |
 | 11 | Fila | Gatilho em `compromisso` marca o que mudou; o job lê o estado atual e grava ou apaga (idempotente; id do evento = id do compromisso) | Claude |
-| 12 | Migration | V700 provisória (renumerar no merge; acertar as duas contagens) | convenção |
+| 12 | Migration | V233 | convenção |
 | 13 | Termos | Sem mudança enquanto o recurso está desligado; o parágrafo e a versão nova entram antes de ligar (seção abaixo) | revisão de 23/12 |
 | 14 | Suporte da Central | A sessão de suporte não conecta nem desconecta conta do Google | Claude |
 
 ## Passos
-- [ ] 1. API (V700, OAuth, fila e job, privacidade, testes com Google de mentira) — commit/run: —; feito e testado local em 23/12 (classes das áreas com migration e arquitetura), sem commit
+- [ ] 1. API (V233, OAuth, fila e job, privacidade, testes com Google de mentira) — commit/run: —; feito e testado local em 23/12 (classes das áreas com migration e arquitetura), sem commit
 - [ ] 2. Tela `treinador/google-agenda`, cartão em Configurações, textos e e2e — commit/run: —; feito e testado local em 23/12 (typecheck, lint, jest, e2e da tela, agenda e configurações), sem commit
 - [ ] 3. Gustavo: projeto no Google Cloud, tela de consentimento, verificação do Google e variáveis na VPS — commit/run: —
 
