@@ -5,7 +5,8 @@ import { dataCurta, somarDias } from '../../dominio/formatos';
 import { proximaAtualizacao } from '../../dominio/proximaAtualizacao';
 import { espaco } from '../../tema/tokens';
 import { ChipData } from '../DatasDaDivisao';
-import { ProximaAtualizacao } from '../ProximaAtualizacao';
+import { avisoDaAtualizacao } from '../inicio/avisoDaAtualizacao';
+import { CartaoDeAviso } from '../inicio/CartaoDeAviso';
 import { BotaoDoTreinoDoDia } from '../treino/PecasDoDia';
 import { useHojeEmBrasilia } from '../useDiaDeHoje';
 
@@ -24,7 +25,7 @@ export function PreviaDaAcaoDoAluno() {
   return (
     <View style={estilos.pecas}>
       <BotaoDaPreviaDoAluno />
-      {proxima ? <ProximaAtualizacao proxima={proxima} /> : null}
+      {proxima ? <CartaoDeAviso {...avisoDaAtualizacao(proxima)} /> : null}
       <View style={estilos.data}>
         <ChipData rotulo={`Hoje · ${dataCurta(hoje)}`} descricao="Data escolhida" hoje atual situacao={null} ativo aoTocar={nada} />
       </View>
