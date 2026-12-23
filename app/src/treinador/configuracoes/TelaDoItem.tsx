@@ -16,6 +16,7 @@ import { TelaInteressados } from '../interessados/TelaInteressados';
 import { TelaLayouts } from '../layouts/TelaLayouts';
 import { TelaReengajamento } from '../reengajamento/TelaReengajamento';
 import { TelaRegrasDeAtencao } from '../regras/TelaRegrasDeAtencao';
+import { TelaDominioDeEmail } from '../marca/TelaDominioDeEmail';
 import { TelaWhatsApp } from '../whatsapp/TelaWhatsApp';
 import { Vazio } from '../../ui/Estados';
 import { Tela } from '../../ui/Tela';
@@ -49,6 +50,7 @@ const TELA_DO_ITEM: Record<ItemEmbutido, ((c: CartaoDeConfiguracao) => ReactNode
   reengajamento: () => <TelaReengajamento />,
   'assistente-de-ia': () => <TelaConfiguracaoAgente />,
   'whatsapp-oficial': () => <TelaWhatsApp />,
+  'dominio-de-email': () => <TelaDominioDeEmail />,
   'documentos-pdf': () => <TelaDocumentos />,
   'tags-dos-alunos': () => <TelaTagsDosAlunos embutida />,
   contratos: null,

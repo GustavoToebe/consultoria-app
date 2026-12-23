@@ -238,6 +238,26 @@ class LembretesDeCobrancaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void lembreteSaiDoDominioProprioSoDaConsultoriaQueOVerificou() throws Exception {
+        JsonNode outra = api.novoTreinador();
+        String dominio = "marca-" + consultoriaDe(admin) + ".com.br";
+        jdbc.update("insert into consultoria_dominio_email (id, consultoria_id, dominio, endereco, resend_id, situacao, registros) "
+                + "values (gen_random_uuid(), ?, ?, 'cobranca', ?, 'VERIFICADO', '[]')", consultoriaDe(admin), dominio, dominio);
+        String daDona = ApiDeTeste.emailUnico("lembrete-dominio");
+        String daOutra = ApiDeTeste.emailUnico("lembrete-sem-dominio");
+        JsonNode cobranca = cobrancaDe(admin, "Aluna Ficticia Dominio", daDona, 9000);
+        cobrancaDe(outra, "Aluna Ficticia Sem Dominio", daOutra, 9000);
+        ligar(admin);
+        ligar(outra);
+
+        job.rodar(vencimento(cobranca).minusDays(3), enviador);
+
+        assertThat(EmailDeTeste.para(daDona)).singleElement()
+                .extracting(EnviadorDeEmail.Mensagem::remetente).isEqualTo("cobranca@" + dominio);
+        assertThat(EmailDeTeste.para(daOutra)).singleElement().extracting(EnviadorDeEmail.Mensagem::remetente).isNull();
+    }
+
+    @Test
     void mandaUmaVezSoEOTextoNaoTemNadaAlemDoCombinado() throws Exception {
         String email = ApiDeTeste.emailUnico("lembrete-antes");
         JsonNode cobranca = cobrancaDe(admin, "Bruna Fictícia Lembrada", email, 15000);

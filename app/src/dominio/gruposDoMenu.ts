@@ -169,7 +169,7 @@ export interface LugarNoMenu {
  * Telas que moram em Configurações e têm rota inteira (o celular abre por ela; no PC ela devolve ao item de Configurações):
  * acendem o item Configurações (e o botão da conta, na web) e a busca as mostra em Configurações.
  */
-const TELAS_DE_CONFIGURACOES = ['/treinador/equipe', '/treinador/auditoria', '/treinador/importacao', '/treinador/layouts', '/treinador/whatsapp', '/treinador/documentos', '/treinador/regras-de-atencao', '/treinador/termos'];
+const TELAS_DE_CONFIGURACOES = ['/treinador/equipe', '/treinador/auditoria', '/treinador/importacao', '/treinador/layouts', '/treinador/whatsapp', '/treinador/marca/dominio-de-email', '/treinador/documentos', '/treinador/regras-de-atencao', '/treinador/termos'];
 
 /**
  * Fonte única da ordem e dos grupos do menu do treinador (D6 de `docs/planos/auditoria-ficha.md`; 10/12, um lugar só): o

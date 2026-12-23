@@ -98,6 +98,9 @@ services:
       # "Pagar" no celular: ligado por padrão, como na API (false esconde o botão no iOS ou no Android).
       TREINOS_PAGAMENTOS_PAGAR_NO_IOS: ${TREINOS_PAGAMENTOS_PAGAR_NO_IOS:-true}
       TREINOS_PAGAMENTOS_PAGAR_NO_ANDROID: ${TREINOS_PAGAMENTOS_PAGAR_NO_ANDROID:-true}
+      # Domínio de e-mail próprio: desligado por padrão; ligado, exige a chave seguinte (ver .env.example).
+      TREINOS_EMAIL_DOMINIO_PROPRIO_HABILITADO: ${TREINOS_EMAIL_DOMINIO_PROPRIO_HABILITADO:-false}
+      TREINOS_EMAIL_DOMINIOS_RESEND_API_KEY: ${TREINOS_EMAIL_DOMINIOS_RESEND_API_KEY:-}
       # Avisos pelo WhatsApp oficial da Meta: desligado por padrão; ligado, exige as quatro seguintes (ver .env.example).
       TREINOS_WHATSAPP_HABILITADO: ${TREINOS_WHATSAPP_HABILITADO:-false}
       TREINOS_WHATSAPP_CHAVES: ${TREINOS_WHATSAPP_CHAVES:-}

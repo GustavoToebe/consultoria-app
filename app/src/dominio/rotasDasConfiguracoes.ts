@@ -26,6 +26,7 @@ export const ROTA_INTEIRA_DO_ITEM = {
   // Assistente de IA (21/12): tela só de Configurações, sem rota inteira; este caminho só dá a guarda (`podeAcessarTela`).
   'assistente-de-ia': '/treinador/assistente-de-ia',
   'whatsapp-oficial': '/treinador/whatsapp',
+  'dominio-de-email': '/treinador/marca/dominio-de-email',
   'documentos-pdf': '/treinador/documentos',
   'tags-dos-alunos': '/treinador/alunos/tags',
   // Regras de atenção (28/11): abre à direita; no celular e em links antigos, a rota inteira (que no PC devolve para cá).

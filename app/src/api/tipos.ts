@@ -110,6 +110,8 @@ export interface EuResponse {
   migracaoAssistidaHabilitada?: boolean;
   /** Avisos pelo WhatsApp oficial da Meta ligados na plataforma; falso ou ausente = o app esconde tudo. */
   whatsappHabilitado?: boolean;
+  /** Domínio de e-mail próprio da consultoria ligado na plataforma; falso ou ausente = o app esconde tudo. */
+  emailDominioProprioHabilitado?: boolean;
   /** Contrato digital ligado na plataforma; falso ou ausente = o app esconde tudo e não consulta. */
   contratosHabilitados?: boolean;
   /** Regras de atenção do treinador ligadas na plataforma (`TREINOS_REGRAS_ATENCAO_HABILITADO`); falso ou ausente = o app esconde tudo e não consulta. */
@@ -2773,4 +2775,26 @@ export interface ConversaDoAgente {
   id: string;
   alunoContextoId: string | null;
   mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[] }[];
+}
+
+/** Um registro que a dona do domínio cria no DNS; `prioridade` só no MX. */
+export interface RegistroDns {
+  finalidade: string;
+  tipo: string;
+  nome: string;
+  valor: string;
+  prioridade?: number | null;
+  verificado: boolean;
+}
+
+/** `GET /consultoria/dominio-de-email`; sem domínio, só `configurado: false`. */
+export interface DominioDeEmail {
+  configurado: boolean;
+  dominio?: string | null;
+  /** A parte antes do `@`. */
+  endereco?: string | null;
+  situacao?: 'PENDENTE' | 'VERIFICADO' | 'FALHOU' | null;
+  verificacaoPedidaEm?: string | null;
+  registros: RegistroDns[];
+  versao?: number | null;
 }

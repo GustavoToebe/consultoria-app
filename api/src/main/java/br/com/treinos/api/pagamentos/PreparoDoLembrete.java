@@ -7,6 +7,7 @@ import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.RemetenteDaConsultoria;
+import br.com.treinos.api.dominioemail.RemetenteProprio;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,13 +65,15 @@ class PreparoDoLembrete {
     private final ConsultoriaRepository consultorias;
     private final ResponsavelFinanceiroRepository responsaveis;
     private final CobrancaAutomatica automatica;
+    private final RemetenteProprio proprio;
     private final String appUrl;
 
     PreparoDoLembrete(CobrancaAlunoRepository cobrancas, ContratacaoAlunoRepository contratacoes,
                       ConfiguracaoDeLembretesRepository configuracoes, AlunoRepository alunos, UsuarioRepository usuarios,
                       ConsultoriaRepository consultorias, ResponsavelFinanceiroRepository responsaveis,
-                      CobrancaAutomatica automatica, @Value("${treinos.app-url:}") String appUrl) {
+                      CobrancaAutomatica automatica, RemetenteProprio proprio, @Value("${treinos.app-url:}") String appUrl) {
         this.automatica = automatica;
+        this.proprio = proprio;
         this.cobrancas = cobrancas;
         this.contratacoes = contratacoes;
         this.configuracoes = configuracoes;
@@ -122,7 +125,7 @@ class PreparoDoLembrete {
         var marca = consultoria == null ? null : new TextoDoLembrete.Marca(consultoria.getCorPrimaria(),
                 TextoDoLembrete.logoUrl(appUrl, consultoria.getId(), consultoria.getLogoTipo(), consultoria.getLogoVersao()));
         return new Preparo(para, TextoDoLembrete.email(lembrete.tipo(), dados, marca),
-                consultoria == null ? null : RemetenteDaConsultoria.de(consultoria), null);
+                consultoria == null ? null : RemetenteDaConsultoria.de(consultoria, proprio.enderecoDe(consultoria.getId())), null);
     }
 
     /** Quantas cobranças do aluno estão em aberto (a de saída não entra: não tem lembrete), a desta inclusive. */

@@ -172,7 +172,10 @@ class ArquiteturaTest {
             // leitura em lote do painel); consultoria_id explícito em tudo, a linha só guarda ids e datas
             "br.com.treinos.api.reengajamento.AvisosDeReengajamento",
             "br.com.treinos.api.whatsapp.WhatsAppRepositorio",
-            "br.com.treinos.api.whatsapp.VerificacaoDasConexoes");
+            "br.com.treinos.api.whatsapp.VerificacaoDasConexoes",
+            // Domínio de e-mail: o endereço verificado (lido também pelo job, com a consultoria explícita) e o "já é de outra
+            // consultoria", que só devolve sim ou não.
+            "br.com.treinos.api.dominioemail.DominioDeEmailRepositorio");
 
     /**
      * Entidades sem {@code @TenantId}: {@code Consultoria} é a raiz do isolamento; {@code Usuario}

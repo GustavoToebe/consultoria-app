@@ -5,7 +5,7 @@ import br.com.plataforma.comum.auth.EnviadorDeEmail;
 
 /**
  * O único ponto que decide como o e-mail da consultoria (lembrete de cobrança, convite de equipe) se apresenta: nome de quem
- * envia, para onde a resposta vai e, no futuro (domínio próprio, nível 2), o endereço. As regras de nome e de endereço são
+ * envia, para onde a resposta vai e, com o domínio próprio verificado (só na cobrança), o endereço. As regras de nome e de endereço são
  * as da biblioteca ({@link EnviadorDeEmail.Mensagem}), para um valor que a Marca aceita nunca estourar no envio.
  * Quem chama já leu a {@link Consultoria} (dentro do tenant ou, para o job, pelo id): nada aqui toca o banco.
  */
@@ -23,11 +23,16 @@ public final class RemetenteDaConsultoria {
     private RemetenteDaConsultoria() {
     }
 
-    /** Nome escolhido na Marca; sem ele, o nome da consultoria saneado (nulo se nada sobrar). {@code remetente} é sempre nulo no nível 1. */
+    /** Nome escolhido na Marca; sem ele, o nome da consultoria saneado (nulo se nada sobrar). Endereço: o da plataforma. */
     public static Remetente de(Consultoria c) {
+        return de(c, null);
+    }
+
+    /** Com o endereço próprio verificado ({@code RemetenteProprio.enderecoDe}); nulo = o da plataforma. */
+    public static Remetente de(Consultoria c, String enderecoProprio) {
         String nome = c.getEmailRemetenteNome() != null && !c.getEmailRemetenteNome().isBlank() ? c.getEmailRemetenteNome()
                 : sanear(c.getNome());
-        return new Remetente(nome, c.getEmailResponderPara(), null);
+        return new Remetente(nome, c.getEmailResponderPara(), enderecoProprio);
     }
 
     /** A regra de nome é só a da biblioteca: não vazio, até {@value EnviadorDeEmail#NOME_REMETENTE_MAXIMO} caracteres e sem o que ela recusa. */

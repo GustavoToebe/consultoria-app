@@ -32,6 +32,8 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          boolean marketplaceHabilitado,
                          /* Avisos pelo WhatsApp oficial da Meta ligados ({@code TREINOS_WHATSAPP_HABILITADO}); desligado, o app esconde tudo deles. */
                          boolean whatsappHabilitado,
+                         /* Domínio de e-mail próprio ligado ({@code TREINOS_EMAIL_DOMINIO_PROPRIO_HABILITADO}); desligado, o app esconde tudo dele. */
+                         boolean emailDominioProprioHabilitado,
                          /* Contrato digital ligado ({@code TREINOS_CONTRATOS_HABILITADO}); desligado, o app esconde tudo dele. */
                          boolean contratosHabilitados,
                          /* Regras de atenção do treinador ligadas ({@code TREINOS_REGRAS_ATENCAO_HABILITADO}); desligadas, o app esconde tudo delas. */

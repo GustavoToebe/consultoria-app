@@ -162,6 +162,14 @@ treinos:
     meta-verify-token: ${TREINOS_WHATSAPP_META_VERIFY_TOKEN:}
     meta-url: ${TREINOS_WHATSAPP_META_URL:https://graph.facebook.com}
     envio-agendado: ${TREINOS_WHATSAPP_ENVIO_AGENDADO:true}
+  # Domínio de e-mail próprio da consultoria (lembrete de cobrança e aviso de pausa saem de endereco@dominio dela). Desligado por
+  # padrão: as rotas respondem 503 e tudo sai pelo remetente da plataforma (GET /eu traz emailDominioProprioHabilitado). Ligado, a
+  # subida exige a chave do Resend com acesso total (só para a API de domínios, sem valor padrão). A chave de ENVIO também precisa
+  # valer para todos os domínios. A URL só muda em teste (servidor de mentira).
+  email-dominio:
+    habilitado: ${TREINOS_EMAIL_DOMINIO_PROPRIO_HABILITADO:false}
+    resend-api-key: ${TREINOS_EMAIL_DOMINIOS_RESEND_API_KEY:}
+    resend-url: ${TREINOS_EMAIL_DOMINIOS_RESEND_URL:https://api.resend.com}
   # Contrato digital do aluno (modelos com campos, aceite com evidências, prazo para assinar; prazo da consultoria nulo = não trava
   # ninguém). Desligado (false), as rotas respondem 503 CONTRATOS_INDISPONIVEL e o app esconde tudo (GET /eu traz
   # contratosHabilitados). A exportação e a anonimização rodam sempre.

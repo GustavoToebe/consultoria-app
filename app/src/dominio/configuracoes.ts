@@ -12,13 +12,12 @@ export const GRUPOS_DE_CONFIGURACAO = ['Sua conta', 'Consultoria', 'Equipe', 'Ac
 export type GrupoDeConfiguracao = (typeof GRUPOS_DE_CONFIGURACAO)[number];
 
 /**
- * Booleanos do `GET /eu` (já na sessão) que ligam ou desligam um cartão. Ausente ou `false` = o cartão some. A frente
- * Contato (passo 3 do plano) acrescenta aqui `emailDominioProprioHabilitado` e `whatsappHabilitado`. A aba Recebimento do
+ * Booleanos do `GET /eu` (já na sessão) que ligam ou desligam um cartão. Ausente ou `false` = o cartão some. A aba Recebimento do
  * Financeiro vale sempre (Pix, link próprio e Manual não dependem da InfinitePay): só o cartão da InfinitePay dentro dela
  * usa `recebimentoOnlineHabilitado`, e isso é da tela, não do cartão do hub. Usam chave: "Regras de atenção" (`regrasAtencaoHabilitada`) e "Assistente de IA" (`agenteHabilitado`).
  * `pagamentosHabilitados` não entra: já vive dentro de `podeAcessarTela`.
  */
-export type ChaveDeConfiguracao = 'recebimentoOnlineHabilitado' | 'overtrainingPayHabilitado' | 'whatsappHabilitado' | 'contratosHabilitados' | 'regrasAtencaoHabilitada' | 'agenteHabilitado';
+export type ChaveDeConfiguracao = 'recebimentoOnlineHabilitado' | 'overtrainingPayHabilitado' | 'whatsappHabilitado' | 'emailDominioProprioHabilitado' | 'contratosHabilitados' | 'regrasAtencaoHabilitada' | 'agenteHabilitado';
 
 export interface CartaoDeConfiguracao {
   id: string;
@@ -63,6 +62,8 @@ export const CARTOES_DE_CONFIGURACAO: readonly CartaoDeConfiguracao[] = [
   { id: 'marca', grupo: 'Consultoria', titulo: 'Marca', descricao: 'Nome, logo, cor, fonte e tema que o aluno vê.', href: '/treinador/marca', palavras: ['logo', 'cor', 'cores', 'paleta', 'tema', 'tema padrao', 'fonte', 'identidade', 'visual', 'nome', 'previa'], permissao: 'MARCA_ALTERAR' },
   // Tela própria só de Configurações (27/11, saiu da Marca): a guarda da Marca (`rotasDasConfiguracoes`) e MARCA_ALTERAR.
   { id: 'contato', grupo: 'Consultoria', titulo: 'Contato', descricao: 'WhatsApp e redes sociais que o aluno vê, e o remetente dos e-mails.', href: '/treinador/configuracoes/contato', palavras: ['whatsapp', 'telefone', 'remetente', 'nome nos emails', 'responder para', 'email', 'e-mail', 'falar com o treinador', 'redes sociais', 'instagram', 'tiktok', 'youtube', 'x', 'twitter', 'site', 'facebook', 'linkedin', 'telegram'], permissao: 'MARCA_ALTERAR' },
+  // Domínio próprio (C8): a guarda da Marca e MARCA_ALTERAR; a chave nasce desligada.
+  { id: 'dominio-de-email', grupo: 'Consultoria', titulo: 'Domínio de e-mail', descricao: 'E-mails de cobrança saindo do seu próprio domínio.', href: '/treinador/marca/dominio-de-email', palavras: ['dominio', 'email', 'e-mail', 'dns', 'dkim', 'spf', 'cobranca'], permissao: 'MARCA_ALTERAR', chave: 'emailDominioProprioHabilitado' },
   { id: 'whatsapp-oficial', grupo: 'Consultoria', titulo: 'WhatsApp oficial', descricao: 'Conexão com a Meta e modelos de avisos automáticos.', href: '/treinador/whatsapp', palavras: ['whatsapp', 'meta', 'cloud api', 'modelos', 'avisos', 'lembretes', 'waba'], permissao: 'WHATSAPP_ALTERAR', chave: 'whatsappHabilitado' },
   // Layouts (10/12) = modelos de mensagem de todos os assuntos (não só contrato): mora aqui, ao lado do Contato e do WhatsApp.
   { id: 'layouts', grupo: 'Consultoria', titulo: 'Layouts', descricao: 'Modelos de e-mail, WhatsApp e impressão com tags automáticas.', href: '/treinador/layouts', palavras: ['layout', 'layouts', 'modelos', 'mensagens', 'email', 'e-mail', 'whatsapp', 'impressao', 'tags', 'comunicacao', 'respostas prontas'] },
