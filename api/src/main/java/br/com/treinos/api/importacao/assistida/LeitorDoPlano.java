@@ -1,9 +1,11 @@
 package br.com.treinos.api.importacao.assistida;
 
 import br.com.plataforma.comum.web.BadRequestException;
+import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.importacao.assistida.ia.ContextoIa;
+import br.com.treinos.api.importacao.assistida.ia.CreditosDaLeitura;
 import br.com.treinos.api.importacao.assistida.ia.LeitorDeFormatoConhecido;
 import br.com.treinos.api.importacao.assistida.ia.ResultadoInterpretacao;
 import br.com.treinos.api.importacao.assistida.ia.RoteadorInterpretadorIa;
@@ -28,7 +30,7 @@ import java.util.stream.Collectors;
 
 /**
  * A parte de treino, dieta e mobilidade da leitura única: extrai o texto, deixa o código ler o formato conhecido e, no
- * resto, chama a IA só com o alvo. Sem IA (desligada, fora do ar ou sem limite) volta o texto, que o app lê com o leitor
+ * resto, chama a IA só com o alvo. Sem IA (desligada, fora do ar, sem limite ou sem créditos) volta o texto, que o app lê com o leitor
  * dele: o servidor não devolve o palpite das regras, que inventariam repetições. Nada é gravado aqui e nada vai a log.
  */
 @Component
@@ -178,6 +180,10 @@ public class LeitorDoPlano {
 
     /** Sem leitura do servidor: o app lê o texto. Sem texto (foto ou escaneado) não sobra nada a fazer. */
     private static PropostaDoPlano semIa(String texto, String motivo, boolean incompleto) {
+        if (texto.isBlank() && CreditosDaLeitura.SEM_SALDO.equals(motivo)) {
+            throw new ConflictException("Seus créditos de IA acabaram e este arquivo não tem texto selecionável. Cole o texto.",
+                    CreditosDaLeitura.SEM_SALDO);
+        }
         if (texto.isBlank()) {
             throw new ValidacaoException(
                     "Este arquivo não tem texto selecionável e a leitura com IA não está disponível. Cole o texto.",

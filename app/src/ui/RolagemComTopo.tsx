@@ -76,6 +76,11 @@ interface Props {
   preencher?: boolean;
   /** Reserva a faixa da barra dos dois lados também fora das telas (a `Folha` com `reservarBarra`). */
   reservarBarra?: boolean;
+  /**
+   * O "Voltar ao início" só aparece quando cabe na margem ao lado do conteúdo, que tem esta largura: num formulário de opções na
+   * largura toda ele ficaria por cima de um campo ou de uma opção (inscrição pública, 23/12).
+   */
+  topoSoAoLadoDe?: number;
 }
 
 /**
@@ -83,7 +88,7 @@ interface Props {
  * depois de 400 px e enquanto a pessoa rola para cima (quem rola para baixo está lendo ou marcando séries, e o botão
  * parado no canto cobria o ✓ da série e a seta do último item).
  */
-export function RolagemComTopo({ children, contentContainerStyle, preencher, reservarBarra }: Props) {
+export function RolagemComTopo({ children, contentContainerStyle, preencher, reservarBarra, topoSoAoLadoDe }: Props) {
   const { cores } = useTema();
   // Barra de baixo do aluno no celular (`ui/BarraAoRolar`): só a rolagem da tela publica a direção; dentro de outra
   // rolagem (folha aberta pela tela) não. Fora do layout do aluno, nada muda.
@@ -96,6 +101,8 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
   // O "Voltar ao início" fica acima da barra e desce junto quando ela sai.
   const subirComABarra = useAnimatedStyle(() => ({ transform: [{ translateY: (progresso ? progresso.get() : 0) * folgaDaBarra }] }));
   const { width } = useWindowDimensions();
+  // O botão (44) com 16 de cada lado, nas duas margens de um conteúdo centralizado.
+  const cabeOTopo = topoSoAoLadoDe === undefined || width >= topoSoAoLadoDe + 2 * (ALVO_TOQUE + espaco(4));
   const reduzido = useMovimentoReduzido();
   const rolagem = useRef<ScrollView>(null);
   const [longe, setLonge] = useState(false);
@@ -221,7 +228,7 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
         {/* O fim da tela nunca fica atrás do bloco de baixo visível (selo, descanso e barra), que passa por cima. */}
         {folgaDaBarra > 0 ? <View aria-hidden style={{ height: folgaDaBarra }} /> : null}
       </ScrollView>
-      {longe ? (
+      {longe && cabeOTopo ? (
         <Animated.View style={[estilos.botao, { bottom: espaco(2) + folgaDaBarra }, subirComABarra]}>
           <Flutuante>
           <Pressable

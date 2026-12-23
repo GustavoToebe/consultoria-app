@@ -204,9 +204,9 @@ export const ORIGENS: Record<Origem, string> = {
 export const OPCOES_ORIGEM = (Object.keys(ORIGENS) as Origem[]).map((valor) => ({ valor, rotulo: ORIGENS[valor] }));
 export const rotuloDaOrigem = (o: Origem | null | undefined) => (o ? ORIGENS[o] : 'Não informada');
 
-/** Opções de uma resposta opcional do formulário público: "Não informar" (vazio) e as do mapa. */
-export function opcoesOpcionais<T extends string>(rotulos: Record<T, string>): { valor: T | ''; rotulo: string }[] {
-  return [{ valor: '', rotulo: 'Não informar' }, ...(Object.keys(rotulos) as T[]).map((valor) => ({ valor, rotulo: rotulos[valor] }))];
+/** Opções de uma resposta opcional do formulário público, as do mapa: nada marcado = não informou (o "Não informar" saiu em 23/12). */
+export function opcoesOpcionais<T extends string>(rotulos: Record<T, string>): { valor: T; rotulo: string }[] {
+  return (Object.keys(rotulos) as T[]).map((valor) => ({ valor, rotulo: rotulos[valor] }));
 }
 
 /** Texto de uma resposta opcional do formulário (nulo = "—"). */
@@ -367,21 +367,39 @@ export const INSCRICAO_VAZIA: DadosDaInscricao = {
 };
 
 /**
- * O que a página pública guarda no `sessionStorage` da guia (decisão 4 de `docs/planos/comunidade-perfil-e-apelido.md`):
- * só o contato (nome, WhatsApp, e-mail e Instagram), para recarregar a página sem redigitar. Nunca as respostas das
- * perguntas, a ciência nem os outros campos. A leitura aceita só essas chaves em texto (o resto é ignorado).
+ * O que a página pública guarda no `sessionStorage` da guia: tudo o que a pessoa já respondeu, para voltar, recarregar ou o navegador
+ * de dentro do Instagram recriar a página sem perder nada (pedido do Gustavo, 23/12; antes, a decisão 4 de
+ * `docs/planos/comunidade-perfil-e-apelido.md` guardava só o contato). É dado pessoal: fica só nesta guia, some ao fechá-la e é
+ * apagado ao enviar. A ciência do texto nunca é guardada (a pessoa marca de novo) e nada disso vai a log.
  */
-export type ContatoDaInscricao = Pick<DadosDaInscricao, 'nome' | 'whatsapp' | 'email' | 'instagram'>;
-export const contatoParaGuardar = (d: DadosDaInscricao): ContatoDaInscricao =>
-  ({ nome: d.nome, whatsapp: d.whatsapp, email: d.email, instagram: d.instagram });
-export function contatoGuardado(salvo: string | null): Partial<ContatoDaInscricao> {
+export interface RascunhoDaInscricao {
+  dados: DadosDaInscricao;
+  respostas: RespostasAtualizacao;
+  /** O plano tocado nos cartões (`null` = nenhum) e o texto de "Outro" da página completa. */
+  escolhaDoPlano: string | null;
+  textoDoOutroPlano: string;
+}
+export const rascunhoParaGuardar = (r: RascunhoDaInscricao): string =>
+  JSON.stringify({ ...r.dados, respostas: r.respostas, escolhaDoPlano: r.escolhaDoPlano, textoDoOutroPlano: r.textoDoOutroPlano });
+
+/** Lê o que foi guardado, chave por chave: tipo errado ou opção que não existe mais fica vazio, nunca derruba a página. */
+export function rascunhoGuardado(salvo: string | null): RascunhoDaInscricao {
   let lido: unknown;
-  try { lido = salvo ? JSON.parse(salvo) : null; } catch { return {}; }
-  if (!lido || typeof lido !== 'object') return {};
-  const obj = lido as Record<string, unknown>;
-  const contato: Partial<ContatoDaInscricao> = {};
-  for (const chave of ['nome', 'whatsapp', 'email', 'instagram'] as const) if (typeof obj[chave] === 'string') contato[chave] = obj[chave];
-  return contato;
+  try { lido = salvo ? JSON.parse(salvo) : null; } catch { lido = null; }
+  const obj = lido && typeof lido === 'object' ? lido as Record<string, unknown> : {};
+  const opcoes: Partial<Record<string, object>> = { interesse: INTERESSES, modalidade: MODALIDADES_DESEJADAS, previsaoInicio: PREVISOES, origem: ORIGENS_INFORMADAS };
+  const textos = Object.keys(INSCRICAO_VAZIA).filter((chave) => {
+    const valor = obj[chave];
+    const mapa = opcoes[chave];
+    return typeof valor === 'string' && (!mapa || Object.hasOwn(mapa, valor));
+  }).map((chave) => [chave, obj[chave]]);
+  const { respostas, escolhaDoPlano, textoDoOutroPlano } = obj;
+  return {
+    dados: { ...INSCRICAO_VAZIA, ...Object.fromEntries(textos) },
+    respostas: respostas && typeof respostas === 'object' && !Array.isArray(respostas) ? respostas as RespostasAtualizacao : {},
+    escolhaDoPlano: typeof escolhaDoPlano === 'string' ? escolhaDoPlano : null,
+    textoDoOutroPlano: typeof textoDoOutroPlano === 'string' ? textoDoOutroPlano : '',
+  };
 }
 
 /**

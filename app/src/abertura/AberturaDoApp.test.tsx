@@ -12,12 +12,20 @@ jest.mock('./ganchos', () => ({
   useRelogio: () => ({ get: () => 0, set: jest.fn() }),
 }));
 jest.mock('./armazenamento', () => ({ sortearSemRepetirGuardado: jest.fn(async () => 0) }));
+// A festa e o modo são do teste, nunca do relógio nem do tema da máquina.
+let mockVisual: ['ESCURO' | 'CLARO', 'natal' | 'ano-novo' | null] = ['ESCURO', null];
+jest.mock('./visual', () => {
+  const real = jest.requireActual('./visual');
+  return { ...real, escolherVisual: async () => real.visualDe(...mockVisual) };
+});
+jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined), removeItem: jest.fn(async () => undefined) } }));
 jest.mock('expo-updates', () => ({ reloadAsync: () => mockReload() }));
 jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: () => () => undefined } }));
 jest.mock('react-native-svg', () => {
   const { View } = jest.requireActual('react-native');
   const Peca = ({ children }: { children?: unknown }) => <View>{children as never}</View>;
-  return { __esModule: true, default: Peca, Svg: Peca, Defs: Peca, Path: Peca, Rect: Peca, Stop: Peca, RadialGradient: Peca, LinearGradient: Peca };
+  const nomes = ['Svg', 'Defs', 'Path', 'Rect', 'Stop', 'RadialGradient', 'LinearGradient', 'Circle', 'Ellipse', 'G', 'Polygon', 'Text'];
+  return { __esModule: true, default: Peca, ...Object.fromEntries(nomes.map((n) => [n, Peca])) };
 });
 
 beforeAll(() => {
@@ -25,6 +33,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   mockReduzido = false;
+  mockVisual = ['ESCURO', null];
   mockReload.mockReset();
 });
 
@@ -85,6 +94,37 @@ describe('AberturaDoApp', () => {
     });
     expect(porTestID(tela.root, 'carregamento-base')).toHaveLength(1);
     expect(textos(tela.root)).toContain(TEXTOS.carregando);
+    act(() => tela.unmount());
+  });
+});
+
+describe('Natal, Ano Novo e modo claro', () => {
+  const abrir = async () => {
+    mockReduzido = true;
+    let tela!: ReactTestRenderer;
+    await act(async () => {
+      tela = create(<AberturaDoApp pronto={false} aoTerminar={jest.fn()} />);
+    });
+    return tela;
+  };
+
+  it.each([['natal', 'Feliz Natal!'], ['ano-novo', 'Feliz 2027!']] as const)('%s: enfeites e saudação, nos dois modos', async (festa, saudacao) => {
+    for (const modo of ['ESCURO', 'CLARO'] as const) {
+      mockVisual = [modo, festa];
+      const tela = await abrir();
+      expect(porTestID(tela.root, `enfeites-${festa}`)).toHaveLength(1);
+      expect(textos(tela.root)).toEqual(expect.arrayContaining([saudacao, TEXTOS.carregando]));
+      act(() => tela.unmount());
+    }
+  });
+
+  it('fora das festas não há enfeite nem saudação, e o claro pinta o fundo por cima do escuro da abertura nativa', async () => {
+    mockVisual = ['CLARO', null];
+    const tela = await abrir();
+    expect(tela.root.findAll((n) => String(n.props.testID ?? '').startsWith('enfeites-'))).toHaveLength(0);
+    expect(textos(tela.root)).not.toContain('Feliz Natal!');
+    expect(StyleSheet.flatten(porTestID(tela.root, 'abertura-do-app')[0].props.style).backgroundColor).toBe('#0A0A0A');
+    expect(tela.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.backgroundColor === '#F5F5F4').length).toBeGreaterThan(0);
     act(() => tela.unmount());
   });
 });

@@ -79,7 +79,8 @@ class LeitorDeExameIaTest {
         c.setClaudeApiKey("chave-ficticia-claude");
         c.setEnviarDadosAoProvedor(ligado);
         c.setEnviarArquivoAoProvedor(ligado);
-        LeitorDeExameIa l = new LeitorDeExameIa(c, json, chaveDosExames);
+        LeitorDeExameIa l = new LeitorDeExameIa(c, json, org.mockito.Mockito.mock(br.com.treinos.api.importacao.assistida.ia.CreditosDaLeitura.class),
+                chaveDosExames);
         l.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/v1/messages");
         l.espera = Duration.ZERO;
         return l;

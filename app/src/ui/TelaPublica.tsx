@@ -5,6 +5,7 @@ import type { Marca } from '../api/tipos';
 import { NOME_DO_PRODUTO } from '../dominio/produto';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, textoSobre } from '../tema/tokens';
+import { Chapeu, medidasDoChapeu, useFestaDeHoje } from './EnfeitesDaFesta';
 import { coresDoDesabilitado, visualDoInativo } from './desabilitado';
 import { FundoDaEntrada } from './FundoDaEntrada';
 import { IconeDoProduto } from './MarcaDoProduto';
@@ -50,9 +51,14 @@ export function TelaPublica({ titulo, subtitulo, marca, comFundo, largura = LARG
 
 /** Símbolo e nome do produto. A marca de cada consultoria só aparece depois do login. */
 function TopoDoProduto() {
+  const { modo } = useTema();
+  const festa = useFestaDeHoje();
   return (
     <View style={estilos.produto} accessibilityRole="image" accessibilityLabel={NOME_DO_PRODUTO}>
-      <IconeDoProduto tamanho={36} />
+      <View>
+        <IconeDoProduto tamanho={36} />
+        {festa ? <View aria-hidden style={[estilos.chapeu, medidasDoChapeu(34), estilos.noAltoDoIcone]}><Chapeu festa={festa} modo={modo} simbolo={34} /></View> : null}
+      </View>
       <Texto style={estilos.nomeDoProduto} accessible={false}>{NOME_DO_PRODUTO}</Texto>
     </View>
   );
@@ -98,6 +104,8 @@ const estilos = StyleSheet.create({
   topoAlto: { marginTop: espaco(4) },
   titulos: { gap: espaco(0.5) },
   produto: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  chapeu: { position: 'absolute', pointerEvents: 'none' },
+  noAltoDoIcone: { marginTop: 4, marginLeft: 1 },
   nomeDoProduto: { fontFamily: fontes.negrito, fontSize: 18 },
   comMotivo: { alignSelf: 'stretch', gap: espaco(0.5) },
   botao: { minHeight: ALVO_TOQUE, borderRadius: RAIO, borderWidth: 1, paddingHorizontal: espaco(2), paddingVertical: espaco(0.75), flexDirection: 'row', gap: espaco(1), alignItems: 'center', justifyContent: 'center' },

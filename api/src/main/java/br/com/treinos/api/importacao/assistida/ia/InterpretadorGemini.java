@@ -181,10 +181,12 @@ public class InterpretadorGemini implements InterpretadorIa {
                 }
             }
             JsonNode u = root.path("usageMetadata");
+            // O promptTokenCount já traz o que veio do cache: sai daqui para não ser cobrado duas vezes.
+            long emCache = u.path("cachedContentTokenCount").asLong(0);
             ResultadoInterpretacao.Uso uso = new ResultadoInterpretacao.Uso(root.path("modelVersion").asText(modelo), parada,
-                    u.path("promptTokenCount").asLong(0),
+                    Math.max(0, u.path("promptTokenCount").asLong(0) - emCache),
                     u.path("candidatesTokenCount").asLong(0) + u.path("thoughtsTokenCount").asLong(0),
-                    u.path("cachedContentTokenCount").asLong(0), 0);
+                    emCache, 0);
             return DecodificadorDaProposta.decodificar(json, json.readTree(texto.toString()), contexto).comUso(uso);
         } catch (DecodificadorDaProposta.RespostaCortada e) {
             throw e;

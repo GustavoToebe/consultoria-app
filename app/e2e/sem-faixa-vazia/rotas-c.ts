@@ -1,4 +1,5 @@
 import type { RespostasApi } from '../api-falsa';
+import { ACESSO_TOTAL } from './base';
 import { DADOS_DOS_ITENS } from './dados-c';
 import { ROTAS_A } from './rotas-a';
 import { AUDITORIA_PAINEL, ROTAS_B } from './rotas-b';
@@ -12,7 +13,7 @@ const ITENS: readonly (readonly [id: string, titulo: string])[] = [
   ['meus-dados', 'Meus dados'], ['seguranca', 'Segurança'], ['ajustes', 'Aparência e preferências'], ['minha-conta', 'Assinatura e faturas'],
   ['google-agenda', 'Google Agenda'], ['marca', 'Marca'], ['contato', 'Contato'], ['whatsapp-oficial', 'WhatsApp oficial'], ['editor-de-treino', 'Editor de treino'],
   ['documentos-pdf', 'Documentos (PDF)'], ['regras-de-atencao', 'Regras de atenção'], ['equipe-membros', 'Membros e convites'],
-  ['equipe-perfis', 'Perfis e permissões'], ['auditoria', 'Auditoria'], ['reengajamento', 'Aviso para quem sumiu'],
+  ['equipe-perfis', 'Perfis e permissões'], ['auditoria', 'Auditoria'], ['reengajamento', 'Aviso para quem sumiu'], ['gamificacao', 'Gamificação'],
   ['padroes-do-acompanhamento', 'Padrões do acompanhamento'], ['questionarios', 'Questionários de atualização'], ['anamneses', 'Anamneses'],
   ['perguntas-inscricao', 'Perguntas da inscrição'], ['interessados', 'Link de inscrição e respostas prontas'], ['metodologias', 'Metodologias'],
   ['tags-dos-alunos', 'Tags dos alunos'], ['layouts', 'Layouts'], ['contratos', 'Contratos'], ['financeiro-planos', 'Planos comerciais'],
@@ -65,7 +66,7 @@ const daConfiguracao = (id: string, titulo: string): RotaDoPainel => {
     nome: `Config · ${titulo}`,
     caminho: `/treinador/configuracoes/${id}`,
     api: { ...(emprestada?.api as RespostasApi | undefined), ...(DADOS_DOS_ITENS[id] as RespostasApi | undefined) },
-    eu: emprestada?.eu,
+    eu: id === 'gamificacao' ? { permissoes: [...ACESSO_TOTAL, 'COMUNIDADE_MODERAR'] } : emprestada?.eu,
     preparar: emprestada?.preparar,
     pronta: h1(titulo),
     ...(SO_A_SOBRA[id] ? { excecao: SO_A_SOBRA[id], soASobra: true } : {}),

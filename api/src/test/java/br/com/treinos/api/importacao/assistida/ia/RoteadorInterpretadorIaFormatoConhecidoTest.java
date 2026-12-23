@@ -21,14 +21,15 @@ class RoteadorInterpretadorIaFormatoConhecidoTest {
         c.setProvedor("claude");
         c.setClaudeApiKey("chave-ficticia-claude");
         c.setEnviarDadosAoProvedor(true);
-        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(c, gemini, claude, new InterpretadorPorRegras());
+        CreditosDaLeitura creditos = mock(CreditosDaLeitura.class);
+        RoteadorInterpretadorIa roteador = new RoteadorInterpretadorIa(c, gemini, claude, new InterpretadorPorRegras(), creditos);
         String texto = LeitorDeFormatoConhecidoTest.recurso("treino.txt");
         ContextoIa contexto = new ContextoIa("treino.pdf", "PDF", List.of(new BlocoTexto("Página 1", texto, "treino.pdf", 1)),
                 texto, List.of(), Map.of());
 
         RoteadorInterpretadorIa.ExecucaoInterpretacao exec = roteador.interpretarComModo(contexto);
 
-        verifyNoInteractions(gemini, claude);
+        verifyNoInteractions(gemini, claude, creditos); // sem IA não se cobra
         assertThat(exec.modoEfetivo()).isEqualTo("REGRAS");
         assertThat(exec.fallbackParaRegras()).isFalse();
         assertThat(exec.motivoFallback()).isEqualTo(LeitorDeFormatoConhecido.MOTIVO).isEqualTo("FORMATO_CONHECIDO");

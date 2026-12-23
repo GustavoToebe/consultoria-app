@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -56,5 +57,22 @@ class LeituraDeExameServiceTest {
         assertThat(proposta.lidoComIa()).isFalse();
         assertThat(proposta.coletas()).singleElement()
                 .satisfies(c -> assertThat(c.marcadores()).extracting(ExameDtos.MarcadorProposto::nome).containsExactly("Glicose"));
+    }
+
+    @Test
+    void semCreditosFicaALeituraDoCodigoComAvisoESemTextoARecusaEClara() throws IOException {
+        LeitorDeExameIa ia = mock(LeitorDeExameIa.class);
+        when(ia.disponivel()).thenReturn(true);
+        when(ia.ler(any(), any())).thenThrow(new br.com.plataforma.comum.web.ConflictException("Sem saldo.", "CREDITOS_IA_ESGOTADOS"));
+        var service = new LeituraDeExameService(null, null, ia, null);
+        var contexto = new ExameService.ContextoDaLeitura("Aluno Ficticio", new MarcadoresConhecidos(Map.of()));
+
+        PropostaDoExame proposta = service.ler(List.of(new Original("PDF", laudo("Glicose 92 mg/dL", "Exame inventado 10"))),
+                contexto, etapa -> { });
+
+        assertThat(proposta.aviso()).isEqualTo("CREDITOS_IA_ESGOTADOS");
+        assertThat(proposta.coletas()).isNotEmpty();
+        assertThatThrownBy(() -> service.ler(List.of(new Original("JPEG", new byte[] {1})), contexto, etapa -> { }))
+                .hasMessageStartingWith("Seus créditos de IA acabaram");
     }
 }

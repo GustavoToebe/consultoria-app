@@ -9,8 +9,8 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 
 /**
  * Bloco "Notas para ver" do Início do treinador (D7 e D15, regra `NOTA_NO_TREINO`; `treinador/painel/CartaoNotasNoTreino`):
- * entra no fim da grade, uma linha por nota sem "Visto" (aluno, exercício, dia e o trecho que a API manda), "Ver todas (N)"
- * quando sobra nota (3 alunos numa coluna, 4 em duas, 6 em três; até 2 notas por aluno), e a linha abre o "Ver treino" do dia; fechar recarrega e a nota vista sai. Treino não salvo dá aviso;
+ * entra no fim da grade, uma linha por nota sem "Visto" (aluno, exercício, dia e o trecho que a API manda), o rodapé
+ * "Ver todas as notas (N)" quando sobra nota (3 alunos numa coluna, 4 em duas, 6 em três; até 2 notas por aluno), e a linha abre o "Ver treino" do dia; fechar recarrega e a nota vista sai. Treino não salvo dá aviso;
  * erro mostra "Atualizar"; sem `ALUNO_SENSIVEL_LER` ou com as regras desligadas o bloco nem existe e nada é consultado.
  * Dados fictícios; relógio em segunda, 19/10/2026. `E2E_CAPTURAS` grava as capturas com o prefixo `inicio-notas-`.
  */
@@ -36,6 +36,9 @@ const AVISOS: AvisoDeNotaNoTreino[] = [
   aviso('6', 'Fábio Fictício', '2026-10-13', { exercicioNome: null }),
   aviso('7', 'Gabi Fictícia', '2026-10-12', { vistoEm: '2026-10-12T22:00:00Z' }),
 ];
+
+/** A resposta da API: o total exato é o das não vistas, a menos que o teste diga outro (lista cortada em 50). */
+const resposta = (avisos: AvisoDeNotaNoTreino[], totalParaVer = avisos.filter((a) => !a.vistoEm).length): AvisosDeNotaNoTreino => ({ avisos, totalParaVer });
 
 const PAINEL: PainelTreinador = {
   atualizacoesParaRevisar: 0, atualizacoesAtrasadas: 0, atualizacoesAvisaramAtraso: 0, atualizacoesProximas: 0, alunosAtivos: 7,
@@ -86,7 +89,7 @@ async function preparar(page: Page, o: { largura?: number; tema?: 'CLARO' | 'ESC
     'GET /trocas-de-exercicio/pendentes': { corpo: { de: '2026-10-13', ate: '2026-10-19', total: 0, trocas: [] } },
     'GET /notas-de-exercicio/avisos': (p, route) => {
       buscas.push(p.busca.toString());
-      const r = o.avisos ?? { corpo: { avisos: AVISOS } satisfies AvisosDeNotaNoTreino };
+      const r = o.avisos ?? { corpo: resposta(AVISOS) };
       return typeof r === 'function' ? r(p, route) : json(route, r.corpo, r.status ?? 200);
     },
     [`GET /alunos/${ANA_ID}/sessoes-concluidas`]: o.sessoes ?? { corpo: SESSOES },
@@ -108,11 +111,11 @@ for (const largura of [390, 1280]) {
     const sufixo = `${largura}-${tema.toLowerCase()}`;
     // Uma coluna no celular (3 alunos), duas em 1280 (4).
     const noBloco = largura === 390 ? 3 : 4;
-    test(`com notas: bloco no fim da grade, ${noBloco} alunos com trecho, "Ver todas (6)", abre o treino e a nota vista sai (${sufixo})`, async ({ page }) => {
+    test(`com notas: bloco no fim da grade, ${noBloco} alunos com trecho, "Ver todas as notas (6)", abre o treino e a nota vista sai (${sufixo})`, async ({ page }) => {
       let vista = false;
       const api = await preparar(page, {
         largura, tema,
-        avisos: (_p, route) => json(route, { avisos: AVISOS.map((a) => (a.id === '1' && vista ? { ...a, vistoEm: '2026-10-19T12:00:00Z' } : a)) }),
+        avisos: (_p, route) => json(route, resposta(AVISOS.map((a) => (a.id === '1' && vista ? { ...a, vistoEm: '2026-10-19T12:00:00Z' } : a)))),
       });
       await page.goto('/treinador');
       await expect(titulo(page)).toBeVisible();
@@ -127,8 +130,8 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText(`“${TRECHO}”`, { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: /Ver treino$/ })).toHaveCount(noBloco);
       await expect(page.getByText('Gabi Fictícia')).toHaveCount(0);
-      const verTodas = page.getByRole('button', { name: 'Ver todas as 6 notas para ver' });
-      await expect(verTodas).toHaveText('Ver todas (6)');
+      const verTodas = page.getByRole('button', { name: 'Ver todas as notas (6)', exact: true });
+      await expect(verTodas).toHaveText('Ver todas as notas (6)');
       // Alvo de toque mínimo de 44 px.
       expect((await linhaDaAna(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await semRolagemHorizontal(page);
@@ -155,7 +158,7 @@ for (const largura of [390, 1280]) {
       // Ao fechar, o bloco recarrega, a nota vista sai, a do aluno seguinte entra e a contagem cai.
       await expect(linhaDaAna(page)).toHaveCount(0);
       await expect(page.getByRole('button', { name: /Ver treino$/ })).toHaveCount(noBloco);
-      await expect(page.getByRole('button', { name: /^Ver todas/ })).toHaveText('Ver todas (5)');
+      await expect(page.getByRole('button', { name: /^Ver todas/ })).toHaveText('Ver todas as notas (5)');
       expect(api.buscas.length).toBe(2);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -163,7 +166,7 @@ for (const largura of [390, 1280]) {
 }
 
 test('vazio: todas vistas, o bloco diz que não há nota para ver', async ({ page }) => {
-  const api = await preparar(page, { largura: 390, avisos: { corpo: { avisos: [AVISOS[6]] } } });
+  const api = await preparar(page, { largura: 390, avisos: { corpo: resposta([AVISOS[6]]) } });
   await page.goto('/treinador');
   await expect(titulo(page)).toBeVisible();
   await expect(page.getByText('Nenhuma nota para ver nos últimos 14 dias.', { exact: true })).toBeVisible();
@@ -178,7 +181,7 @@ for (const largura of [390, 1280]) {
     let vezes = 0;
     const api = await preparar(page, {
       largura,
-      avisos: (_p, route) => (++vezes === 1 ? json(route, erroApi(500, 'Erro interno.', 'ERRO_INTERNO').corpo, 500) : json(route, { avisos: AVISOS })),
+      avisos: (_p, route) => (++vezes === 1 ? json(route, erroApi(500, 'Erro interno.', 'ERRO_INTERNO').corpo, 500) : json(route, resposta(AVISOS))),
     });
     await page.goto('/treinador');
     await expect(titulo(page)).toBeVisible();
@@ -245,7 +248,7 @@ for (const largura of [390, 1280]) {
       aviso('7', 'Fábio Fictício', '2026-10-12'),
     ];
     const api = await preparar(page, {
-      largura, avisos: { corpo: { avisos } },
+      largura, avisos: { corpo: resposta(avisos) },
       rotas: { [`GET /alunos/${ANA_ID}/notas-de-exercicio`]: { corpo: { ...NOTAS, notas: [{ ...NOTAS.notas[0], texto: NOTA_LONGA }] } } },
     });
     await page.goto('/treinador');
@@ -288,7 +291,7 @@ for (const largura of [390, 1280]) {
     }];
     const api = await preparar(page, {
       largura,
-      avisos: (_p, route) => json(route, { avisos: AVISOS.map((a) => (vistas.has(a.id) ? { ...a, vistoEm: '2026-10-19T12:00:00Z', vistoPorNome: 'Saraiva' } : a)) }),
+      avisos: (_p, route) => json(route, resposta(AVISOS.map((a) => (vistas.has(a.id) ? { ...a, vistoEm: '2026-10-19T12:00:00Z', vistoPorNome: 'Saraiva' } : a)))),
       rotas: {
         ...Object.fromEntries(AVISOS.flatMap((a) => [rota(a.id, true), rota(a.id, false)])),
         'POST /notas-de-exercicio/avisos/vistas': (p, route) => {
@@ -325,7 +328,7 @@ for (const largura of [390, 1280]) {
 for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
   test(`nome longo não empurra o horário, que fica na linha de baixo do nome (${largura}px)`, async ({ page }) => {
     const longo = 'Maximiliano Fictício de Albuquerque Cavalcanti Vasconcelos da Silva Sauro';
-    const api = await preparar(page, { largura, avisos: { corpo: { avisos: [aviso('1', 'Ana Fictícia', '2026-10-18'), aviso('2', longo, '2026-10-18')] } } });
+    const api = await preparar(page, { largura, avisos: { corpo: resposta([aviso('1', 'Ana Fictícia', '2026-10-18'), aviso('2', longo, '2026-10-18')]) } });
     await page.goto('/treinador');
     for (const [aluno, hora] of [['Ana Fictícia', '17:01'], [longo, '17:02']]) {
       const nome = page.getByText(aluno, { exact: true });
@@ -362,7 +365,7 @@ async function prepararComEstado(page: Page, largura: number) {
   const vistas = new Set<string>();
   const api = await preparar(page, {
     largura,
-    avisos: (_p, route) => json(route, { avisos: MUITAS.map((a) => (vistas.has(a.id) ? { ...a, vistoEm: '2026-10-19T12:02:00Z', vistoPorNome: 'Saraiva' } : a)) }),
+    avisos: (_p, route) => json(route, resposta(MUITAS.map((a) => (vistas.has(a.id) ? { ...a, vistoEm: '2026-10-19T12:02:00Z', vistoPorNome: 'Saraiva' } : a)))),
     rotas: {
       ...Object.fromEntries(MUITAS.flatMap((a) => [
         [`PUT /notas-de-exercicio/avisos/${a.id}/visto`, ((_p, route) => { vistas.add(a.id); return route.fulfill({ status: 204 }); }) satisfies Resposta],
@@ -398,7 +401,7 @@ const vaosEntreCartoes = (alvo: Locator) => alvo.getByRole('listitem').evaluateA
 for (const largura of [390, 1280]) {
   test(`marcar todas mantém as de dor, com busca vale só para a tela, e Desfazer devolve (${largura}px)`, async ({ page }) => {
     const { api, vistas, lista } = await prepararComEstado(page, largura);
-    await page.getByRole('button', { name: `Ver todas as ${PARA_VER} notas para ver` }).click();
+    await page.getByRole('button', { name: `Ver todas as notas (${PARA_VER})` }).click();
     await expect(lista.getByRole('radio')).toHaveText([`Para ver ${PARA_VER}`, 'Só dor 2', 'Já vistas']);
 
     // Busca (sem acento): o lote leva só a nota sem dor da Ana.
@@ -433,7 +436,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Marcar as 2 como vistas: Ana Fictícia' })).toBeVisible();
     await page.getByRole('button', { name: 'Marcar como vista: Ana Fictícia, Supino reto' }).click();
     const verTodas = page.getByRole('button', { name: /^Ver todas as/ });
-    await expect(verTodas).toHaveText(`Ver todas (${PARA_VER - 1})`);
+    await expect(verTodas).toHaveText(`Ver todas as notas (${PARA_VER - 1})`);
     await expect.poll(() => [...vistas]).toEqual(['1']);
 
     await verTodas.click();
@@ -445,7 +448,7 @@ for (const largura of [390, 1280]) {
     await expect(lista.getByText('Nenhuma nota vista nos últimos 14 dias.')).toBeVisible();
     await capturar(page, `modal-vistas-vazio-${largura}`);
     await lista.getByRole('button', { name: 'Fechar', exact: true }).click();
-    await expect(verTodas).toHaveText(`Ver todas (${PARA_VER})`);
+    await expect(verTodas).toHaveText(`Ver todas as notas (${PARA_VER})`);
     await expect.poll(() => vistas.size).toBe(0);
     expect(api.errosDaPagina).toEqual([]);
   });
@@ -535,7 +538,7 @@ const MISTURADAS: AvisoDeNotaNoTreino[] = [
 
 for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
   test(`cartões com 1, 2, 3 e 5 notas: vão igual, coluna pela ordem, dor à vista e "+1 nota" abre no aluno (${largura}px)`, async ({ page }) => {
-    const api = await preparar(page, { largura, avisos: { corpo: { avisos: MISTURADAS } } });
+    const api = await preparar(page, { largura, avisos: { corpo: resposta(MISTURADAS) } });
     await page.goto('/treinador');
     const bloco = page.getByRole('list').filter({ has: page.getByRole('button', { name: 'Marcar as 5 como vistas: Davi Fictício' }) }).last();
     const cartoes = bloco.getByRole('listitem');
@@ -569,7 +572,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     const esquerda = async (l: Locator) => (await l.boundingBox())!.x;
     const textoDaNota = await esquerda(bruno.getByText('Exercício 1', { exact: true }));
     expect(Math.abs((await esquerda(bruno.getByRole('button', { name: /^Marcar as 3/ }).locator('svg'))) - textoDaNota)).toBeLessThanOrEqual(1);
-    const verTodas = page.getByRole('button', { name: `Ver todas as ${MISTURADAS.length} notas para ver` });
+    const verTodas = page.getByRole('button', { name: `Ver todas as notas (${MISTURADAS.length})` });
     expect(Math.abs((await esquerda(verTodas.getByText(/^Ver todas/))) - (await esquerda(davi)))).toBeLessThanOrEqual(1);
     const visto = (await bruno.getByRole('button', { name: 'Marcar como vista: Bruno Fictício, Exercício 1' }).boundingBox())!;
     expect(Math.min(visto.width, visto.height)).toBeGreaterThanOrEqual(44);
@@ -585,6 +588,129 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await capturar(page, `mais-uma-${largura}`);
     await lista.getByRole('searchbox').fill('');
     await expect(lista.getByRole('button', { name: /Ver treino$/ })).toHaveCount(MISTURADAS.length);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+const verTodasAsNotas = (page: Page) => page.getByRole('button', { name: /^Ver todas as notas/ });
+/** `n` alunos, uma nota curta cada (cartões da mesma altura); as de dor são as mais antigas. */
+const NOMES = ['Ana', 'Bruno', 'Carla', 'Davi', 'Elisa', 'Fábio', 'Gabi'];
+const umaPorAluno = (n: number, deDor = 0) => Array.from({ length: n }, (_, i) => aviso(String(i), `${NOMES[i % 7]} ${i} Fictício`, '2026-10-18', {
+  alunoId: `b0000000-0000-4000-8000-0000000000${String(i).padStart(2, '0')}`, criadoEm: `2026-10-18T${String(20 - Math.floor(i / 6)).padStart(2, '0')}:${59 - (i % 6) * 5}:00Z`,
+  trecho: 'Boa', dor: i >= n - deDor,
+}));
+
+for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
+  test(`rodapé: só com mais notas do que as mostradas, total exato, dentro do quadro e alinhado (${largura}px)`, async ({ page }) => {
+    let atual = resposta([]);
+    const api = await preparar(page, { largura, avisos: (_p, route) => json(route, atual) });
+    // 63 para ver com a resposta cortada em 50: o total é o da API, nunca "50+".
+    for (const [n, total] of [[0, 0], [1, 1], [6, 6], [7, 7], [45, 45], [50, 63]] as const) {
+      atual = resposta(umaPorAluno(n), total);
+      await page.goto('/treinador');
+      await expect(titulo(page)).toBeVisible();
+      if (!n) {
+        await expect(page.getByText('Nenhuma nota para ver nos últimos 14 dias.', { exact: true })).toBeVisible();
+        await expect(verTodasAsNotas(page)).toHaveCount(0);
+        continue;
+      }
+      const bloco = page.getByRole('list').filter({ has: page.getByRole('button', { name: /Ver treino$/ }) }).last();
+      await expect(bloco.locator('> div')).toHaveCSS('opacity', '1');
+      const mostradas = await bloco.getByRole('listitem').count();
+      expect(mostradas).toBeLessThanOrEqual(6);
+      if (total <= mostradas) {
+        await expect(verTodasAsNotas(page)).toHaveCount(0);
+        continue;
+      }
+      await expect(verTodasAsNotas(page)).toHaveText(`Ver todas as notas (${total})`);
+      const [quadro, lista, rodape, botao, texto] = await Promise.all([
+        page.getByTestId('cartao').filter({ has: titulo(page) }), bloco, page.getByTestId('rodape-ver-todos').filter({ has: verTodasAsNotas(page) }),
+        verTodasAsNotas(page), verTodasAsNotas(page).getByText(/^Ver todas/),
+      ].map(async (l) => (await l.boundingBox())!));
+      // 16 px acima e abaixo da linha; a borda do quadro fica longe do botão.
+      expect(Math.abs(rodape.y - (lista.y + lista.height) - 16)).toBeLessThanOrEqual(1);
+      expect(Math.abs(botao.y - rodape.y - 1 - 16)).toBeLessThanOrEqual(1);
+      expect(quadro.y + quadro.height - (botao.y + botao.height)).toBeGreaterThanOrEqual(16);
+      expect(botao.height).toBeGreaterThanOrEqual(44);
+      // Texto e botão na borda esquerda dos cartões, a linha na largura deles.
+      expect(Math.abs(texto.x - lista.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(botao.x - lista.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(rodape.width - lista.width)).toBeLessThanOrEqual(1);
+      await semRolagemHorizontal(page);
+    }
+    await verTodasAsNotas(page).scrollIntoViewIfNeeded();
+    await capturar(page, `rodape-${largura}`);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`cartão com dor tem a altura e a borda dos vizinhos, vem primeiro e as linhas começam juntas (${largura}px)`, async ({ page }) => {
+    const api = await preparar(page, { largura, avisos: { corpo: resposta(umaPorAluno(8, 2)) } });
+    await page.goto('/treinador');
+    const bloco = page.getByRole('list').filter({ has: page.getByRole('button', { name: /Ver treino$/ }) }).last();
+    await expect(bloco.locator('> div')).toHaveCSS('opacity', '1');
+    const cartoes = await bloco.getByRole('listitem').evaluateAll((els) => els.map((e) => {
+      const c = e.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      return { x: Math.round(c.left), y: c.top, altura: c.height, borda: s.borderTopWidth, cor: s.borderTopColor, nome: e.textContent! };
+    }));
+    // As duas de dor são as mais antigas e vêm na frente, a mais nova delas primeiro.
+    expect(cartoes.slice(0, 2).map((c) => /(\d) Fictício/.exec(c.nome)![1])).toEqual(['6', '7']);
+    expect(new Set(cartoes.map((c) => c.borda)).size).toBe(1);
+    expect(cartoes[0].cor).not.toBe(cartoes[2].cor);
+    expect(Math.max(...cartoes.map((c) => c.altura)) - Math.min(...cartoes.map((c) => c.altura))).toBeLessThan(0.5);
+    const colunas = new Set(cartoes.map((c) => c.x)).size;
+    for (let i = 0; i < cartoes.length; i += colunas) {
+      for (const c of cartoes.slice(i, i + colunas)) expect(Math.abs(c.y - cartoes[i].y)).toBeLessThan(0.5);
+    }
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+for (const largura of [390, 1280]) {
+  test(`rodapé: anel de foco só pelo teclado, inteiro dentro do quadro, e apagado depois de clicar e fechar (${largura}px)`, async ({ page }) => {
+    const api = await preparar(page, { largura, avisos: { corpo: resposta(umaPorAluno(9)) } });
+    await page.goto('/treinador');
+    const botao = verTodasAsNotas(page);
+    const realce = botao.getByTestId('realce-do-ver-todos');
+    const lista = page.getByRole('dialog', { name: 'Notas para ver' });
+    const TRANSPARENTE = 'rgba(0, 0, 0, 0)';
+    await botao.scrollIntoViewIfNeeded();
+    await expect(realce).toHaveCSS('border-top-color', TRANSPARENTE);
+    await expect(realce).toHaveCSS('background-color', TRANSPARENTE);
+    await botao.hover();
+    await expect(realce).not.toHaveCSS('background-color', TRANSPARENTE);
+
+    // Mouse: abre, fecha, o foco volta ao botão e nada fica aceso.
+    await botao.click();
+    await lista.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(lista).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await expect(botao).toBeFocused();
+    await expect(realce).toHaveCSS('border-top-color', TRANSPARENTE);
+    await expect(realce).toHaveCSS('background-color', TRANSPARENTE);
+    // O anel do navegador (`global.css`) também não: só o desenho da peça.
+    const contorno = () => botao.evaluate((e) => { const s = getComputedStyle(e); return s.outlineStyle === 'none' || s.outlineWidth === '0px'; });
+    expect(await contorno()).toBe(true);
+
+    // Teclado: o anel acende, cabe no quadro e não toca a linha; Enter abre, Esc fecha e o anel volta.
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(botao).toBeFocused();
+    await expect(realce).not.toHaveCSS('border-top-color', TRANSPARENTE);
+    expect(await contorno()).toBe(true);
+    const [quadro, anel, rodape] = await Promise.all([page.getByTestId('cartao').filter({ has: titulo(page) }), realce, page.getByTestId('rodape-ver-todos').filter({ has: botao })]
+      .map(async (l) => (await l.boundingBox())!));
+    expect(anel.x).toBeGreaterThan(quadro.x + 1);
+    expect(anel.x + anel.width).toBeLessThan(quadro.x + quadro.width - 1);
+    expect(anel.y).toBeGreaterThan(rodape.y + 1);
+    expect(anel.y + anel.height).toBeLessThan(quadro.y + quadro.height - 1);
+    await capturar(page, `rodape-foco-${largura}`);
+    await page.keyboard.press('Enter');
+    await expect(lista).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(lista).toHaveCount(0);
+    await expect(botao).toBeFocused();
+    await expect(realce).not.toHaveCSS('border-top-color', TRANSPARENTE);
     expect(api.errosDaPagina).toEqual([]);
   });
 }

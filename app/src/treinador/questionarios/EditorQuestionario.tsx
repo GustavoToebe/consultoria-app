@@ -27,6 +27,7 @@ import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
+import { ComCorDoFormulario } from '../../ui/corDoFormulario';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
@@ -59,7 +60,7 @@ const ABA_INSCRICAO = '/treinador/planejamento?aba=inscricao' as const;
  */
 export function EditorQuestionario({ id }: { id: string }) {
   const editor = useQuestionarioEditor(id);
-  const { pode } = useSessao();
+  const { pode, marca } = useSessao();
   const { avisar } = useAviso();
   const [aba, setAba] = useState<'editar' | 'previa'>('editar');
   const { width } = useWindowDimensions();
@@ -203,11 +204,13 @@ export function EditorQuestionario({ id }: { id: string }) {
   const focoDaPrevia = !foco || !inscricao || foco.secao < 0 ? foco
     : temOutra(foco.secao) ? { ...foco, secao: e.conteudo.secoes.slice(0, foco.secao).filter((_, i) => temOutra(i)).length }
     : e.conteudo.secoes[foco.secao]?.perguntas.length ? { ...foco, secao: SECAO_DOS_CAMPOS_FIXOS } : null;
-  const previa = (naColuna: boolean) => <PreviaDoQuestionario conteudo={conteudoDaPrevia} anamnese={anamnese} respostas={respostas} erros={errosPrevia}
+  const desenharPrevia = (naColuna: boolean) => <PreviaDoQuestionario conteudo={conteudoDaPrevia} anamnese={anamnese} respostas={respostas} erros={errosPrevia}
     aoMudar={(pid, valor) => { setRespostas((r) => ({ ...r, [pid]: valor })); setErrosPrevia(null); }}
     aoMudarErros={setErrosPrevia} aoLimpar={() => { setRespostas({}); setErrosPrevia(null); }}
     secaoEmFoco={naColuna ? focoDaPrevia : null}
     antes={inscricao ? <><CamposFixosNaPrevia fixos={fixos} /><PlanoNaPrevia conteudo={e.conteudo} plano={link.plano} /></> : undefined} />;
+  // A Inscrição aparece como na página pública: o escolhido e o foco dos campos na cor da marca da consultoria.
+  const previa = (naColuna: boolean) => (inscricao ? <ComCorDoFormulario marca={marca?.corPrimaria}>{desenharPrevia(naColuna)}</ComCorDoFormulario> : desenharPrevia(naColuna));
 
   // `LARGURA_MAXIMA`: sem teto em Automática e 1800 em Limitada (`larguraMaximaDoConteudo`), igual em todo arranjo, para
   // cabeçalho e linha medirem a mesma área desde o 1º quadro; as colunas dividem a área por proporção, sem teto.

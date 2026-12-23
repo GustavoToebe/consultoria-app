@@ -1,5 +1,8 @@
 package br.com.treinos.api.gamificacao.regras;
 
+import java.util.List;
+import java.util.stream.IntStream;
+
 /** As patentes e o XP em que começa cada divisão (III, II, I). Lenda não tem divisão. */
 public enum Patente {
     FERRO("Ferro", 0, 80, 160),
@@ -31,6 +34,18 @@ public enum Patente {
     public record Posto(Patente patente, Integer divisao, long inicio, Long proximo) {
     }
 
+    public record Degrau(Integer divisao, long xp) {
+    }
+
+    /** As divisões desta patente, da III à I, com o XP em que cada uma começa. */
+    public List<Degrau> degraus() {
+        return IntStream.range(0, inicios.length).mapToObj(d -> new Degrau(divisao(d), inicios[d])).toList();
+    }
+
+    private Integer divisao(int d) {
+        return inicios.length == 1 ? null : 3 - d;
+    }
+
     public static Posto de(long xp) {
         Patente[] todas = values();
         for (int p = todas.length - 1; p >= 0; p--) {
@@ -39,7 +54,7 @@ public enum Patente {
                 if (xp >= inicios[d]) {
                     Long proximo = d + 1 < inicios.length ? Long.valueOf(inicios[d + 1])
                             : p + 1 < todas.length ? Long.valueOf(todas[p + 1].inicios[0]) : null;
-                    return new Posto(todas[p], inicios.length == 1 ? null : 3 - d, inicios[d], proximo);
+                    return new Posto(todas[p], todas[p].divisao(d), inicios[d], proximo);
                 }
             }
         }

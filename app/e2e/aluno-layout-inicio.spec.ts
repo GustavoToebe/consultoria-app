@@ -181,7 +181,7 @@ for (const [largura, altura] of [[1280, 720], [1536, 864]] as const) {
     expect(niv.y).toBeGreaterThan(fim(sem));
     // O cartão da atualização (02/12) fica acima do corpo e empurra o apoio pela altura dele; o apoio é fixo ao
     // rolar e tem rolagem própria, então só o que o banner ocupa pode passar da janela.
-    const banner = await caixa(page.getByRole('link', { name: /^Próxima atualização:/ }).or(page.getByRole('region', { name: /^Sua atualização / })));
+    const banner = await caixa(page.getByRole('link', { name: /^Próxima atualização:/ }).or(page.getByRole('region', { name: 'Enviar atualização', exact: true })));
     expect(fim(ap)).toBeLessThanOrEqual(altura + banner.height);
     const direita = Math.max(m.x + m.width, v.x + v.width);
     expect(Math.abs(ap.x + ap.width - direita)).toBeLessThan(2);

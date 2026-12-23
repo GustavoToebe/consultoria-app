@@ -77,6 +77,7 @@ export { default as CircleFadingPlus } from 'lucide-react-native/icons/circle-fa
 export { default as CircleHelp } from 'lucide-react-native/icons/circle-question-mark';
 export { default as CirclePause } from 'lucide-react-native/icons/circle-pause';
 export { default as CirclePlay } from 'lucide-react-native/icons/circle-play';
+export { default as CircleSlash } from 'lucide-react-native/icons/circle-slash';
 export { default as CircleUserRound } from 'lucide-react-native/icons/circle-user-round';
 export { default as CircleX } from 'lucide-react-native/icons/circle-x';
 export { default as ClipboardCheck } from 'lucide-react-native/icons/clipboard-check';
@@ -294,6 +295,7 @@ export { default as Table2 } from 'lucide-react-native/icons/table-2';
 export { default as Tag } from 'lucide-react-native/icons/tag';
 export { default as Tags } from 'lucide-react-native/icons/tags';
 export { default as Target } from 'lucide-react-native/icons/target';
+export { default as Ticket } from 'lucide-react-native/icons/ticket';
 export { default as TicketPercent } from 'lucide-react-native/icons/ticket-percent';
 export { default as TicketX } from 'lucide-react-native/icons/ticket-x';
 export { default as Timer } from 'lucide-react-native/icons/timer';

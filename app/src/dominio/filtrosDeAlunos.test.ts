@@ -1,6 +1,6 @@
 import {
   ativosDaSecao, chaveDosFiltros, chipsDoRascunho, chipsDosFiltros, FASES, FASES_DE_ESTADO, FASES_DE_PRAZO, filtrosVisiveis, juntarFases,
-  lerDoEndereco, MEUS, opcoesDeResponsavel, paraEndereco, pedidoDaApi, permissoesDosFiltros, quantosFiltros, rascunhoLimpo, SEM_FILTROS,
+  lerDoEndereco, listaDaPatente, MEUS, opcoesDeResponsavel, paraEndereco, pedidoDaApi, permissoesDosFiltros, quantosFiltros, rascunhoLimpo, SEM_FILTROS,
   SEM_RESPONSAVEL, secoesAbertasAoAbrir, secoesVisiveis, semOChipDoRascunho, semOFiltro, semOQueNaoPode, type FiltrosDeAlunos,
 } from './filtrosDeAlunos';
 
@@ -26,7 +26,7 @@ describe('lerDoEndereco', () => {
     }, true);
     expect(lido).toEqual({
       situacao: 'INATIVO', responsaveis: [ID, SEM_RESPONSAVEL], acesso: ['SEM', 'AGUARDANDO'], atualizacao: ['ATRASADA', 'SEM_PASTA'],
-      plano: 'SEM', pastaARenovar: true, registro: 'HA_MAIS_DE_14', tags: [TAG_A], emAtraso: false, ordem: 'NOME',
+      plano: 'SEM', pastaARenovar: true, registro: 'HA_MAIS_DE_14', patente: null, tags: [TAG_A], emAtraso: false, ordem: 'NOME',
     });
   });
 
@@ -38,6 +38,30 @@ describe('lerDoEndereco', () => {
   it('valor desconhecido é ignorado, nunca vai para a API', () => {
     const lido = lerDoEndereco({ situacao: 'ALGUNS', acesso: 'TALVEZ,SEM', atualizacao: 'X', plano: 'MAIS', pasta: 'X', registro: 'HA_MAIS_DE_3', responsavel: 'id com espaço' }, false);
     expect(lido).toEqual(f({ acesso: ['SEM'] }));
+  });
+});
+
+describe('patente', () => {
+  const liga = permissoesDosFiltros((c) => c === 'COMUNIDADE_MODERAR', false, true);
+
+  it('o link abre a lista de todos, filtrada, e vai à API e ao chip', () => {
+    expect(listaDaPatente('OURO')).toBe('/treinador/alunos?meus=false&patente=OURO');
+    const lido = lerDoEndereco({ meus: 'false', patente: 'ouro' }, true);
+    expect(lido).toEqual(f({ patente: 'OURO' }));
+    expect(paraEndereco(lido, false)).toEqual({ patente: 'OURO' });
+    expect(pedidoDaApi(lido, EU)).toContainEqual(['patente', 'OURO']);
+    expect(chipsDosFiltros(lido)).toEqual([{ chave: 'patente', texto: 'Patente: Ouro' }]);
+    expect(semOFiltro(lido, 'patente')).toEqual(SEM_FILTROS);
+    expect(chaveDosFiltros(lido)).not.toBe(chaveDosFiltros(SEM_FILTROS));
+    expect(lerDoEndereco({ patente: 'MADEIRA' }, false).patente).toBeNull();
+  });
+
+  it('só com COMUNIDADE_MODERAR e a gamificação ligada', () => {
+    expect(filtrosVisiveis(liga)).toContain('patente');
+    expect(permissoesDosFiltros((c) => c === 'COMUNIDADE_MODERAR').patente).toBe(false);
+    expect(permissoesDosFiltros((c) => c === 'ALUNO_LER', false, true).patente).toBe(false);
+    expect(semOQueNaoPode(f({ patente: 'OURO' }), nada).patente).toBeNull();
+    expect(semOQueNaoPode(f({ patente: 'OURO' }), liga).patente).toBe('OURO');
   });
 });
 

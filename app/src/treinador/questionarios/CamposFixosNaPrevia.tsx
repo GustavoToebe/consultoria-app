@@ -11,11 +11,10 @@ import { type CampoFixoDaPrevia } from '../../dominio/resumoDoQuestionario';
 import { OPCOES_DE_SEXO } from '../../dominio/sexo';
 import { EscolhaDoPlano } from '../../publico/inscricao/EscolhaDoPlano';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { useTema } from '../../tema/TemaProvider';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
-import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
+import { OpcoesDoFormulario } from '../../ui/OpcoesDoFormulario';
 import { Texto } from '../../ui/Texto';
 
 /** O que a prévia e o índice da Inscrição precisam saber dos campos fixos: quais a prévia mostra e a nota, se houver. */
@@ -37,6 +36,9 @@ export function CamposFixosNaPrevia({ fixos }: { fixos: CamposFixos }) {
 function Campos({ campos, nota }: { campos: readonly CampoFixoDaPrevia[]; nota: string | null }) {
   const [v, setV] = useState<Record<string, string>>({});
   const mudar = (campo: string) => (valor: string) => setV((x) => ({ ...x, [campo]: valor }));
+  const escolha = (campo: string) => ({
+    marcadas: v[campo] ? [v[campo]] : [], aoTocar: (valor: string) => setV((x) => ({ ...x, [campo]: x[campo] === valor ? '' : valor })),
+  });
   const mostra = (c: CampoFixoDaPrevia) => campos.includes(c);
   return <>
     <Cartao titulo="Seu contato" descricao={nota ?? undefined}>
@@ -48,19 +50,18 @@ function Campos({ campos, nota }: { campos: readonly CampoFixoDaPrevia[]; nota: 
         autoCapitalize="none" spellCheck={false} ajuda="O Instagram vai para as redes do aluno quando você aceitar a inscrição." /> : null}
     </Cartao>
     {mostra('SEXO') || mostra('OBJETIVO') ? <Cartao>
-      {mostra('SEXO') ? <Escolha rotulo="Sexo (opcional)" valor={v.sexo ?? ''} aoMudar={mudar('sexo')} distribuida
-        opcoes={[{ valor: '', rotulo: 'Não informar' }, ...OPCOES_DE_SEXO]} /> : null}
+      {mostra('SEXO') ? <OpcoesDoFormulario rotulo="Sexo (opcional)" opcoes={OPCOES_DE_SEXO} {...escolha('sexo')} /> : null}
       {mostra('OBJETIVO') ? <Campo rotulo="Objetivo (opcional)" valor={v.objetivo ?? ''} aoMudar={mudar('objetivo')} linhas={3}
         ajuda="Em poucas palavras. Informações de saúde ficam para depois, se a inscrição for aceita." /> : null}
     </Cartao> : null}
     {mostra('INTERESSE') || mostra('MODALIDADE') || mostra('PREVISAO_INICIO') || mostra('ORIGEM') ? (
-      <Cartao titulo="Perguntas rápidas" descricao="Opcionais. Ajudam a equipe a falar com você sobre o que importa.">
-        {mostra('INTERESSE') ? <Escolha rotulo="O que você procura?" valor={v.interesse ?? ''} aoMudar={mudar('interesse')} distribuida opcoes={opcoesOpcionais(INTERESSES)} /> : null}
-        {mostra('MODALIDADE') ? <Escolha rotulo="Como prefere o acompanhamento?" valor={v.modalidade ?? ''} aoMudar={mudar('modalidade')} distribuida
-          opcoes={opcoesOpcionais(MODALIDADES_DESEJADAS)} /> : null}
-        {mostra('PREVISAO_INICIO') ? <Escolha rotulo="Quando quer começar?" valor={v.previsao ?? ''} aoMudar={mudar('previsao')} distribuida opcoes={opcoesOpcionais(PREVISOES)} /> : null}
-        {mostra('ORIGEM') ? <Escolha rotulo="Como conheceu a consultoria?" valor={v.origem ?? ''} aoMudar={mudar('origem')} distribuida
-          opcoes={opcoesOpcionais(ORIGENS_INFORMADAS)} /> : null}
+      <Cartao titulo="Perguntas rápidas" descricao="Ajudam a equipe a falar com você sobre o que importa.">
+        {mostra('INTERESSE') ? <OpcoesDoFormulario rotulo="O que você procura? (opcional)" opcoes={opcoesOpcionais(INTERESSES)} {...escolha('interesse')} /> : null}
+        {mostra('MODALIDADE') ? <OpcoesDoFormulario rotulo="Como prefere o acompanhamento? (opcional)" opcoes={opcoesOpcionais(MODALIDADES_DESEJADAS)}
+          {...escolha('modalidade')} /> : null}
+        {mostra('PREVISAO_INICIO') ? <OpcoesDoFormulario rotulo="Quando quer começar? (opcional)" opcoes={opcoesOpcionais(PREVISOES)} {...escolha('previsao')} /> : null}
+        {mostra('ORIGEM') ? <OpcoesDoFormulario rotulo="Como conheceu a consultoria? (opcional)" opcoes={opcoesOpcionais(ORIGENS_INFORMADAS)}
+          {...escolha('origem')} /> : null}
       </Cartao>
     ) : null}
   </>;
@@ -74,7 +75,6 @@ function Campos({ campos, nota }: { campos: readonly CampoFixoDaPrevia[]; nota: 
  */
 export function PlanoNaPrevia({ conteudo, plano }: { conteudo: ConteudoQuestionario; plano: PlanoDaPrevia }) {
   const { marca } = useSessao();
-  const { cores } = useTema();
   const [escolha, setEscolha] = useState<string | null>(null);
   const [outro, setOutro] = useState('');
   if (!plano.perguntar) return null;
@@ -83,7 +83,7 @@ export function PlanoNaPrevia({ conteudo, plano }: { conteudo: ConteudoQuestiona
   if (plano.planos.length > 0) {
     return <Cartao titulo={titulo} descricao={plano.nota ?? undefined}>
       <EscolhaDoPlano rotulo={doPlano?.pergunta.rotulo ?? ROTULO_DA_ESCOLHA_SEM_PERGUNTA} planos={plano.planos} mostrarPreco={plano.mostrarPreco}
-        valor={escolhaEfetiva(escolha, plano.planos)} aoMudar={setEscolha} cor={marca?.corPrimaria ?? cores.acao}
+        valor={escolhaEfetiva(escolha, plano.planos)} aoMudar={setEscolha} cor={marca?.corPrimaria ?? null}
         outro={{ valor: outro, aoMudar: setOutro, maxLength: doPlano ? tamanhoDoTexto(doPlano.pergunta) : LIMITE_DO_TEXTO_DO_OUTRO }} />
     </Cartao>;
   }
