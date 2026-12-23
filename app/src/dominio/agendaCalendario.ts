@@ -1,4 +1,5 @@
 import type { AgendaPessoal, Compromisso, CorDaAgenda, DiaDoResumo, OcorrenciaDeEvento } from '../api/agendaTipos';
+import type { RetornoPendente } from '../api/inscricoesTipos';
 import type { AtualizacaoDaLista } from '../api/tipos';
 import { agendaExtraDoTipo, chaveDoMembro, type ExtraDaAgenda } from './agendaExtras';
 import { COR_DA_AGENDA_PADRAO } from './agendaEvento';
@@ -336,17 +337,20 @@ export function miniCalendario(mesVisivel: string, visao: VisaoDoCalendario, dat
   };
 }
 
-// ---- Agendas: as duas fixas e as pessoais ----
+// ---- Agendas: as fixas e as pessoais ----
 
 export const AGENDA_COMPROMISSOS = 'compromissos';
 export const AGENDA_ATUALIZACOES = 'atualizacoes';
+/** Os retornos marcados com interessados (CRM); não confundir com o compromisso do tipo "Retorno". */
+export const AGENDA_RETORNOS = 'retornos';
 
 /** Cor de cada agenda fixa (a pessoal usa a que a pessoa escolheu). */
 export const COR_DOS_COMPROMISSOS: CorDaAgenda = 'INDIGO';
 export const COR_DAS_ATUALIZACOES: CorDaAgenda = 'ARDOSIA';
+export const COR_DOS_RETORNOS: CorDaAgenda = 'VIOLETA';
 
 export interface AgendaDoPainel {
-  /** `compromissos`, `atualizacoes` ou o id da agenda pessoal: é o que fica em `agendasOcultas`. */
+  /** `compromissos`, `atualizacoes`, `retornos` ou o id da agenda pessoal: é o que fica em `agendasOcultas`. */
   chave: string;
   nome: string;
   cor: CorDaAgenda;
@@ -358,10 +362,10 @@ export interface AgendaDoPainel {
 
 /**
  * As agendas do painel lateral, na ordem: as fixas que a permissão deixa ver (compromissos com `AGENDA_LER`; atualizações
- * com `ATUALIZACAO_LER` e `ALUNO_SENSIVEL_LER`) e depois as pessoais, como a API as manda (por nome).
+ * com `ATUALIZACAO_LER` e `ALUNO_SENSIVEL_LER`; retornos de interessados com `INSCRICAO_LER`) e depois as pessoais, como a API as manda (por nome).
  */
 export function agendasDoPainel(pessoais: readonly AgendaPessoal[], ocultas: readonly string[],
-  fixas: { compromissos: boolean; atualizacoes: boolean }): AgendaDoPainel[] {
+  fixas: { compromissos: boolean; atualizacoes: boolean; retornos?: boolean }): AgendaDoPainel[] {
   const escondida = new Set(ocultas);
   const lista: AgendaDoPainel[] = [];
   if (fixas.compromissos) {
@@ -369,6 +373,9 @@ export function agendasDoPainel(pessoais: readonly AgendaPessoal[], ocultas: rea
   }
   if (fixas.atualizacoes) {
     lista.push({ chave: AGENDA_ATUALIZACOES, nome: 'Atualizações', cor: COR_DAS_ATUALIZACOES, fixa: true, visivel: !escondida.has(AGENDA_ATUALIZACOES) });
+  }
+  if (fixas.retornos) {
+    lista.push({ chave: AGENDA_RETORNOS, nome: 'Retornos de interessados', cor: COR_DOS_RETORNOS, fixa: true, visivel: !escondida.has(AGENDA_RETORNOS) });
   }
   for (const a of pessoais) lista.push({ chave: a.id, nome: a.nome, cor: a.cor, fixa: false, visivel: !escondida.has(a.id), versao: a.versao });
   return lista;
@@ -380,10 +387,10 @@ const CHAVE_DOS_ANIVERSARIOS = 'aniversarios';
 /**
  * A preferência sem os ids de agendas pessoais que não existem mais (apagadas em outro aparelho). Só chamar com a lista de
  * agendas lida com sucesso e **sem gravar** o resultado de volta quando a leitura falhou. As fixas (compromissos,
- * atualizações e os aniversários do Início) sempre valem.
+ * atualizações, retornos e os aniversários do Início) sempre valem.
  */
 export function agendasOcultasValidas(ocultas: readonly string[], idsDasPessoais: readonly string[]): string[] {
-  const existentes = new Set([AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES, CHAVE_DOS_ANIVERSARIOS, ...idsDasPessoais]);
+  const existentes = new Set([AGENDA_COMPROMISSOS, AGENDA_ATUALIZACOES, AGENDA_RETORNOS, CHAVE_DOS_ANIVERSARIOS, ...idsDasPessoais]);
   return ocultas.filter((o) => existentes.has(o) || o.startsWith(chaveDoMembro('')));
 }
 
@@ -413,15 +420,16 @@ export function agendasParaBuscar(pessoais: readonly AgendaPessoal[], ocultas: r
   return { ids: visiveis.length === pessoais.length ? [] : visiveis.map((a) => a.id), semEventos: false };
 }
 
-// ---- Itens do calendário (a mescla das três fontes) ----
+// ---- Itens do calendário (a mescla das fontes) ----
 
-export type OrigemDoItem = 'COMPROMISSO' | 'EVENTO' | 'ATUALIZACAO' | 'EXTRA';
+export type OrigemDoItem = 'COMPROMISSO' | 'EVENTO' | 'ATUALIZACAO' | 'RETORNO_INTERESSADO' | 'EXTRA';
 
 /** O dado original do item, para a tela abrir a folha ou a rota da fonte sem buscar de novo. */
 export type FonteDoItem =
   | { origem: 'COMPROMISSO'; compromisso: Compromisso }
   | { origem: 'EVENTO'; ocorrencia: OcorrenciaDeEvento }
   | { origem: 'ATUALIZACAO'; atualizacao: AtualizacaoDaLista }
+  | { origem: 'RETORNO_INTERESSADO'; retorno: RetornoPendente }
   | { origem: 'EXTRA'; extra: ExtraDaAgenda };
 
 /**
@@ -429,7 +437,7 @@ export type FonteDoItem =
  * dia de Brasília, do começo ao começo do seguinte); `data`/`dataFim` são o primeiro e o último dia que ele toca.
  */
 export interface ItemDoCalendario {
-  /** Estável e único: `compromisso:<id>`, `evento:<eventoId>:<dataOriginal>`, `atualizacao:<id>` (sem linha: a pasta ou o aluno). */
+  /** Estável e único: `compromisso:<id>`, `evento:<eventoId>:<dataOriginal>`, `atualizacao:<id>` (sem linha: a pasta ou o aluno), `retorno:<id>`. */
   chave: string;
   origem: OrigemDoItem;
   /** Id do compromisso ou do evento (a regra); o da atualização, nulo quando a pasta vencida ainda não tem linha. */
@@ -438,7 +446,7 @@ export interface ItemDoCalendario {
   fonte: FonteDoItem;
   /** `dataOriginal` da ocorrência do evento (a chave de `?ocorrencia=`); nulo nas outras fontes. */
   ocorrencia: string | null;
-  /** `compromissos`, `atualizacoes` ou o id da agenda pessoal. */
+  /** `compromissos`, `atualizacoes`, `retornos` ou o id da agenda pessoal. */
   agendaId: string;
   cor: CorDaAgenda;
   /** Nomes dos alunos (compromisso), título (evento) ou nome do aluno (atualização). */
@@ -502,6 +510,18 @@ export function itemDeAtualizacao(a: AtualizacaoDaLista): ItemDoCalendario | nul
 /** As atualizações sem data válida, para o grupo "Sem data". */
 export const atualizacoesSemData = (lista: readonly AtualizacaoDaLista[]): AtualizacaoDaLista[] => lista.filter((a) => !dataDaAtualizacao(a));
 
+/** O retorno marcado com um interessado: item de dia inteiro no dia dele (atrasado, continua no dia em que venceu). */
+export function itemDeRetorno(r: RetornoPendente): ItemDoCalendario {
+  return {
+    chave: `retorno:${r.id}`, origem: 'RETORNO_INTERESSADO', refId: r.id, fonte: { origem: 'RETORNO_INTERESSADO', retorno: r }, ocorrencia: null, agendaId: AGENDA_RETORNOS,
+    cor: COR_DOS_RETORNOS, titulo: `Retorno: ${r.inscricaoNome}`, local: null, inicio: instanteDeBrasilia(r.data, '00:00'), fim: instanteDeBrasilia(somarDias(r.data, 1), '00:00'),
+    diaInteiro: true, data: r.data, dataFim: r.data, recorrente: false, cancelado: false,
+  };
+}
+
+/** O título na coluna estreita da grade e do Mês: no retorno só o nome (com "Retorno: " na frente, o nome era cortado; o ícone e a cor dizem o tipo). */
+export const tituloCurto = (i: ItemDoCalendario): string => (i.fonte.origem === 'RETORNO_INTERESSADO' ? i.fonte.retorno.inscricaoNome : i.titulo);
+
 const PREFIXO_DO_EXTRA: Partial<Record<ExtraDaAgenda['tipo'], string>> = { COBRANCA: 'Cobrança: ', CONTRATO: 'Fim de contrato: ' };
 
 /** Um dia de agenda extra como item de dia inteiro, só de leitura; `n` separa dois iguais no mesmo dia. */
@@ -528,6 +548,7 @@ interface Fontes {
   compromissos?: readonly Compromisso[];
   eventos?: readonly OcorrenciaDeEvento[];
   atualizacoes?: readonly AtualizacaoDaLista[];
+  retornos?: readonly RetornoPendente[];
   agendas?: readonly AgendaPessoal[];
   ocultas?: readonly string[];
   /** Só das agendas extras ligadas (quem chama escolhe). */
@@ -536,7 +557,7 @@ interface Fontes {
   coresDosResponsaveis?: ReadonlyMap<string, CorDaAgenda> | null;
 }
 
-/** Junta as três fontes num só tipo, tira as agendas escondidas e ordena ({@link compararItensDoCalendario}). */
+/** Junta as fontes num só tipo, tira as agendas escondidas e ordena ({@link compararItensDoCalendario}). */
 export function mesclarItens(f: Fontes): ItemDoCalendario[] {
   const cores = f.coresDosResponsaveis;
   const compromissos = !cores ? (f.compromissos ?? []).map(itemDeCompromisso) : (f.compromissos ?? [])
@@ -547,6 +568,7 @@ export function mesclarItens(f: Fontes): ItemDoCalendario[] {
     ...(f.extras ?? []).map(itemExtra),
     ...(f.eventos ?? []).map((o) => itemDeEvento(o, f.agendas)),
     ...(f.atualizacoes ?? []).flatMap((a) => itemDeAtualizacao(a) ?? []),
+    ...(f.retornos ?? []).map(itemDeRetorno),
   ];
   return filtrarAgendasOcultas(itens, f.ocultas ?? []).sort(compararItensDoCalendario);
 }
@@ -567,6 +589,10 @@ export const periodoDaPesquisa = (hoje: string): PeriodoDoCalendario => ({ de: s
 /** A atualização não tem busca na API: o nome do aluno é conferido aqui, sem acento. */
 export const atualizacoesDaBusca = (lista: readonly AtualizacaoDaLista[], busca: string): AtualizacaoDaLista[] =>
   lista.filter((a) => semAcento(a.nomeAluno ?? '').includes(semAcento(busca)));
+
+/** O retorno também: o nome do interessado ou o que ficou combinado. */
+export const retornosDaBusca = (lista: readonly RetornoPendente[], busca: string): RetornoPendente[] =>
+  lista.filter((r) => semAcento(`${r.inscricaoNome} ${r.descricao}`).includes(semAcento(busca)));
 
 /** O achado da busca por dia: o que vem (o mais perto primeiro) e o que passou (o mais recente primeiro). Cada item uma vez, no dia em que começa. */
 export function resultadoDaBusca(itens: readonly ItemDoCalendario[], hoje: string): { proximos: ItemDoCalendario[]; anteriores: ItemDoCalendario[] } {
@@ -657,23 +683,25 @@ export interface ContagemDoDia {
   compromissos: number;
   eventos: number;
   atualizacoes: number;
+  /** Retornos de interessados. */
+  retornos: number;
   /** Agendas extras ligadas. */
   extras: number;
   total: number;
 }
 
 /**
- * A contagem por dia do Ano: o resumo da API (compromissos e eventos) mais as atualizações da lista de 366 dias, sem o que
+ * A contagem por dia do Ano: o resumo da API (compromissos e eventos) mais as atualizações e os retornos (só os à vista) da lista de 366 dias, sem o que
  * está escondido. A API não tem chave para esconder compromissos nem para "nenhum evento": o app zera aqui. Dia sem nada fica de fora.
  */
 export function contagemDoAno(resumo: readonly DiaDoResumo[], atualizacoes: readonly AtualizacaoDaLista[],
-  opcoes: { ocultas: readonly string[]; semEventos: boolean }, extras: readonly { data: string }[] = []): Map<string, ContagemDoDia> {
+  opcoes: { ocultas: readonly string[]; semEventos: boolean }, extras: readonly { data: string }[] = [], retornos: readonly { data: string }[] = []): Map<string, ContagemDoDia> {
   const semCompromissos = opcoes.ocultas.includes(AGENDA_COMPROMISSOS);
   const semAtualizacoes = opcoes.ocultas.includes(AGENDA_ATUALIZACOES);
   const mapa = new Map<string, ContagemDoDia>();
   const dia = (data: string) => {
     let c = mapa.get(data);
-    if (!c) { c = { compromissos: 0, eventos: 0, atualizacoes: 0, extras: 0, total: 0 }; mapa.set(data, c); }
+    if (!c) { c = { compromissos: 0, eventos: 0, atualizacoes: 0, retornos: 0, extras: 0, total: 0 }; mapa.set(data, c); }
     return c;
   };
   for (const r of resumo) {
@@ -688,8 +716,9 @@ export function contagemDoAno(resumo: readonly DiaDoResumo[], atualizacoes: read
     }
   }
   for (const e of extras) dia(e.data).extras += 1;
+  for (const r of retornos) dia(r.data).retornos += 1;
   for (const [data, c] of mapa) {
-    c.total = c.compromissos + c.eventos + c.atualizacoes + c.extras;
+    c.total = c.compromissos + c.eventos + c.atualizacoes + c.retornos + c.extras;
     if (c.total === 0) mapa.delete(data);
   }
   return mapa;

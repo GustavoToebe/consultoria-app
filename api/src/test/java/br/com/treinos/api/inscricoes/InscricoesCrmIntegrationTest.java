@@ -527,6 +527,40 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
                 .path("codigo").asString()).isEqualTo("INSCRICAO_ENCERRADA");
     }
 
+    /** Lote 5A: a Agenda pede os retornos de um período. */
+    @Test
+    void retornosDoPeriodoComPontasIncluidasMeusEsemOutraConsultoria() throws Exception {
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        String id = inscrever("Pessoa Fictícia Período");
+        for (int dias : new int[] {-3, 0, 5, 6}) retornoEm(id, dias);
+        api.post("/inscricoes/" + id + "/retornos", admin, mapa("descricao", "Meu retorno", "data", hoje.plusDays(1).toString(),
+                "responsavelId", usuarioId(admin)), 200);
+        String encerrada = inscrever("Pessoa Fictícia Encerrada");
+        retornoEm(encerrada, 2);
+        api.post("/inscricoes/" + encerrada + "/encerrar", admin, mapa("situacao", "RECUSADA", "motivo", "PRECO",
+                "versao", versao(encerrada)), 200);
+
+        String periodo = "/inscricoes/retornos?de=" + hoje + "&ate=" + hoje.plusDays(5);
+        List<String> datas = new ArrayList<>();
+        api.get(periodo, admin, 200).forEach(r -> datas.add(r.path("data").asString()));
+        assertThat(datas).containsExactly(hoje.toString(), hoje.plusDays(1).toString(), hoje.plusDays(5).toString());
+        JsonNode meus = api.get(periodo + "&meus=true", admin, 200);
+        assertThat(meus).hasSize(1);
+        assertThat(meus.get(0).path("descricao").asString()).isEqualTo("Meu retorno");
+        // Sem o período, todos os pendentes das abertas, como antes.
+        assertThat(api.get("/inscricoes/retornos", admin, 200)).hasSize(5);
+
+        for (String ruim : List.of("?de=" + hoje.plusDays(1) + "&ate=" + hoje, "?de=" + hoje + "&ate=" + hoje.plusDays(366),
+                "?de=" + hoje, "?ate=" + hoje, "?de=1999-12-31&ate=2000-01-01")) {
+            assertThat(api.get("/inscricoes/retornos" + ruim, admin, 400).path("codigo").asString()).isEqualTo("PERIODO_INVALIDO");
+        }
+        assertThat(api.get("/inscricoes/retornos?de=" + hoje + "&ate=" + hoje.plusDays(365), admin, 200)).hasSize(4);
+
+        assertThat(api.get(periodo, api.novoTreinador(), 200)).isEmpty();
+        perfil(admin, "Nutricionista");
+        api.get(periodo, admin, 403);
+    }
+
     // ---- mensagem preparada ----
 
     @Test

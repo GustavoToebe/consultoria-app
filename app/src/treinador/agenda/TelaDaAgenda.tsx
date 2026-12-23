@@ -76,7 +76,7 @@ type DiaAberto = { visao: VisaoDoCalendario; data: string; soAtualizacoes: boole
 type Parametros = { meus?: string; membro?: string; visao?: string; data?: string; situacao?: string | string[]; novo?: string };
 
 const NOMES_DAS_FONTES: Record<string, string> = {
-  agendas: 'Agendas', compromissos: 'Compromissos', eventos: 'Eventos', atualizacoes: 'Atualizações', resumo: 'Resumo do ano', extras: 'Agendas extras',
+  agendas: 'Agendas', compromissos: 'Compromissos', eventos: 'Eventos', atualizacoes: 'Atualizações', retornos: 'Retornos de interessados', resumo: 'Resumo do ano', extras: 'Agendas extras',
 };
 
 /** O foco está num campo de digitar (os atalhos de teclado não valem ali). */
@@ -97,9 +97,9 @@ function algoPorCima(menuAberto: boolean): boolean {
 }
 
 /**
- * Agenda do treinador, no jeito do Google Agenda: Dia, Semana, Mês, Ano e Lista (`?visao=&data=` no endereço), com as três fontes
- * juntas: compromissos com alunos (`AGENDA_LER`), eventos pessoais das agendas visíveis e as atualizações que vencem
- * (`ATUALIZACAO_LER` + `ALUNO_SENSIVEL_LER`). No PC, Dia e Semana são a grade de horários e o mini calendário, as agendas e
+ * Agenda do treinador, no jeito do Google Agenda: Dia, Semana, Mês, Ano e Lista (`?visao=&data=` no endereço), com as fontes
+ * juntas: compromissos com alunos (`AGENDA_LER`), eventos pessoais das agendas visíveis, as atualizações que vencem
+ * (`ATUALIZACAO_LER` + `ALUNO_SENSIVEL_LER`) e os retornos de interessados (`INSCRICAO_LER`). No PC, Dia e Semana são a grade de horários e o mini calendário, as agendas e
  * os filtros ficam à esquerda; no celular, a Lista contínua (22/12) e o painel abre numa folha. Setas e "Hoje" trocam a data sem
  * empilhar passos; trocar de visão e abrir um dia empilham (o voltar desfaz). Atalhos de teclado (só web): `ATALHOS_DA_AGENDA`, na janela do "?". Datas e horas
  * de Brasília. `?novo=1` (atalho da busca) abre a janela de criação no compromisso e `?novo=evento`, no evento; os dois saem
@@ -121,6 +121,7 @@ export function TelaDaAgenda() {
   const permissoes = useMemo(() => ({
     agenda: pode('AGENDA_LER'),
     atualizacoes: pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER'),
+    retornos: pode('INSCRICAO_LER'),
     painel: pode('PAINEL_VER'),
     equipe: pode('ALUNO_LER') || pode('INSCRICAO_LER'),
     extras: pode('AGENDA_LER') ? extrasPermitidas((x) => pode(x) && (x !== 'FINANCEIRO_LER' || pagamentosHabilitados)) : [],
@@ -434,7 +435,7 @@ export function TelaDaAgenda() {
     {diaAberto ? <ItensDoDia data={diaAberto.data} itens={itensDoDiaAberto} erros={cal.errosDoDia} hoje={hoje} ancora={diaAberto.ancora}
       aoFechar={() => fecharDia()} aoAbrir={(item) => fecharDia(() => abrirItem(item, diaAberto.gatilho))} aoAbrirDia={() => fecharDia(() => abrirDia(diaAberto.data))} /> : null}
     {permissoes.agenda || permissoes.atualizacoes ? <ItemDaAgendaAberto item={atual(aberto?.item ?? null)} ancora={aberto?.ancora} hoje={hoje} agendas={cal.agendas}
-      aoFechar={() => setAberto(null)} aoEditar={editarItem} aoDuplicar={podeAlterar ? abrirRascunho : undefined} meus={meus} aoAlterado={recarregarItens}
+      aoFechar={() => setAberto(null)} aoEditar={editarItem} aoDuplicar={podeAlterar ? abrirRascunho : undefined} meus={meus} aoAlterado={aberto?.item.origem === 'RETORNO_INTERESSADO' ? cal.recarregarRetornos : recarregarItens}
       aoAbrirDetalhesNaPagina={detalhesNaPagina ? setNaPagina : undefined} /> : null}
     {podeAlterar ? <EditorDaAgenda key={editor?.vez ?? 0} visivel={editor !== null} inicial={editor?.inicial} editar={editor?.editar}
       responsaveis={cal.equipe} agendas={cal.agendas} carregados={cal.compromissosCarregados} ocupados={ocupadosParaSugerir}
@@ -530,10 +531,10 @@ const ANEL = espaco(0.5);
 
 const estilos = StyleSheet.create({
   colunas: { flexDirection: 'row', gap: espaco(3) },
-  // F20: lateral compacta (272 px, seções com 16 px entre si); o resto da largura é da grade.
+  // F20: lateral compacta (272 px, seções com 12 px entre si); o resto da largura é da grade.
   lateral: { width: LARGURA_DA_LATERAL + 2 * ANEL, margin: -ANEL, flexGrow: 0, flexShrink: 0 },
   buscaNoCabecalho: { width: 280 },
-  conteudoDaLateral: { gap: espaco(2), padding: ANEL },
+  conteudoDaLateral: { gap: espaco(1.5), padding: ANEL },
   principal: { flex: 1, minWidth: 0, gap: espaco(2) },
   presa: { flex: 1, minHeight: 0 },
   // O conteúdo vai até a base quando sobra altura (sem faixa vazia) e rola quando falta.

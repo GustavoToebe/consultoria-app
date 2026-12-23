@@ -1,11 +1,13 @@
 package br.com.treinos.api.inscricoes;
 
+import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.inscricoes.Crm.TipoEvento;
 import br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoDetalhe;
 import br.com.treinos.api.inscricoes.InscricaoDtos.RetornoPendente;
 import br.com.treinos.api.inscricoes.InscricaoDtos.RetornoRequest;
 import br.com.treinos.api.web.FaixaDeData;
+import br.com.treinos.api.web.FiltrosDeLista;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.data.domain.PageRequest;
@@ -33,6 +35,8 @@ public class RetornosService {
 
     /** A lista "Retornos" mostra até tantos pendentes. */
     static final int PENDENTES = 100;
+    /** O maior período do calendário (o Ano da Agenda). */
+    static final int JANELA_MAXIMA_DIAS = 366;
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final InscricaoRepository inscricoes;
@@ -51,10 +55,18 @@ public class RetornosService {
         this.detalhes = detalhes;
     }
 
-    /** Pendentes das inscrições em atendimento, do mais antigo ao mais novo ({@code meus} = os retornos com quem pede). */
+    /**
+     * Pendentes das inscrições em atendimento, do mais antigo ao mais novo ({@code meus} = os retornos com quem pede). Com
+     * {@code de} e {@code ate} (dias de Brasília, os dois ou nenhum, até {@value #JANELA_MAXIMA_DIAS} dias; senão 400
+     * {@code PERIODO_INVALIDO}), todos os do período, sem o teto de {@value #PENDENTES}: a Agenda não pode omitir um.
+     */
     @Transactional(readOnly = true)
-    public List<RetornoPendente> pendentes(UUID meus) {
-        List<InscricaoRetorno> lista = retornos.pendentes(SituacaoInscricao.ABERTAS, meus, PageRequest.of(0, PENDENTES));
+    public List<RetornoPendente> pendentes(UUID meus, LocalDate de, LocalDate ate) {
+        if ((de == null) != (ate == null)) throw new BadRequestException("Informe o período inteiro (de e ate).", "PERIODO_INVALIDO");
+        FiltrosDeLista.exigirPeriodoNaFaixa(de, ate, JANELA_MAXIMA_DIAS, "PERIODO_INVALIDO");
+        List<InscricaoRetorno> lista = de == null
+                ? retornos.pendentes(SituacaoInscricao.ABERTAS, meus, PageRequest.of(0, PENDENTES))
+                : retornos.pendentesNoPeriodo(SituacaoInscricao.ABERTAS, meus, de, ate);
         if (lista.isEmpty()) return List.of();
         Map<UUID, Inscricao> porId = inscricoes.findAllById(lista.stream().map(InscricaoRetorno::getInscricaoId).distinct()
                 .toList()).stream().collect(Collectors.toMap(Inscricao::getId, Function.identity()));

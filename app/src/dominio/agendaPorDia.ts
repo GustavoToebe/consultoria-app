@@ -9,13 +9,14 @@ import type { HorarioDeTrabalho } from './preferencias';
  * agrupadas, as horas à vista da grade e a intensidade do dia no Ano. Regra pura: quem mede a tela é o componente.
  */
 
-/** O estado que muda o desenho do item. Agendado, atualização aberta no prazo e evento não têm. */
+/** O estado que muda o desenho do item. Agendado, atualização ou retorno no prazo e evento não têm. */
 export type EstadoDoItem = 'concluida' | 'atrasada' | 'adiada' | 'cancelada';
 
 export function estadoDoItem(item: Pick<ItemDoCalendario, 'fonte' | 'cancelado'>): EstadoDoItem | null {
   if (item.cancelado) return 'cancelada';
   const f = item.fonte;
   if (f.origem === 'COMPROMISSO') return situacaoDoCompromisso(f.compromisso) === 'REALIZADO' ? 'concluida' : null;
+  if (f.origem === 'RETORNO_INTERESSADO') return f.retorno.atrasado ? 'atrasada' : null;
   if (f.origem !== 'ATUALIZACAO') return null;
   if (f.atualizacao.fase === 'REVISADA') return 'concluida';
   if (f.atualizacao.fase === 'ATRASADA') return 'atrasada';

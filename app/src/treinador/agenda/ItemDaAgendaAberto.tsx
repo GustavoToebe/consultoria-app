@@ -37,7 +37,7 @@ export interface PropsDoItemAberto {
 }
 
 /**
- * O item aberto da agenda, igual para compromisso, evento, atualização (22/12) e aniversário: balão → detalhes → excluir/cancelar → presença, sem
+ * O item aberto da agenda, igual para compromisso, evento, atualização (22/12), retorno de interessado e aniversário: balão → detalhes → excluir/cancelar → presença, sem
  * depender do estado da tela da Agenda (o Início usa o mesmo). Cada item aberto é um estado novo (a `key` é a chave).
  */
 export function ItemDaAgendaAberto(props: PropsDoItemAberto) {
@@ -64,7 +64,7 @@ function Aberto({ item, ancora = null, aoFechar, aoEditar, aoDuplicar, meus = fa
   const editar = editavel ? () => { aoFechar(); seguir(() => aoEditar(item)); } : undefined;
   const { copia } = aberto;
   const duplicar = !aoDuplicar || copia === null ? undefined : () => { if (copia) { aoFechar(); seguir(() => aoDuplicar(copia)); } };
-  const abrirDetalhes = item.origem === 'ANIVERSARIO' || item.origem === 'ATUALIZACAO' || item.origem === 'EXTRA' ? undefined
+  const abrirDetalhes = item.origem !== 'COMPROMISSO' && item.origem !== 'EVENTO' ? undefined
     : aoAbrirDetalhesNaPagina ? () => { aoFechar(); seguir(() => aoAbrirDetalhesNaPagina(item)); }
       // O balão sai antes (no PC, o foco volta ao bloco, a quem a folha dos detalhes o devolve depois).
       : () => { setFase('trocando'); seguir(() => setFase('detalhes')); };

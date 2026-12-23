@@ -1270,9 +1270,11 @@ export const encerrarInscricoes = (ids: string[], corpo: Omit<EncerrarRequest, "
     corpo: { ids, ...corpo },
   });
 
-/** Retornos pendentes das inscrições em atendimento, do mais antigo ao mais novo. */
-export const retornosPendentes = (meus: boolean) =>
-  requisicao<RetornoPendente[]>(`/inscricoes/retornos?meus=${meus}`);
+/** Retornos pendentes das inscrições em atendimento, do mais antigo ao mais novo; com `periodo`, só os dele (até 366 dias). */
+export const retornosPendentes = (meus: boolean, periodo?: { de: string; ate: string }) =>
+  requisicao<RetornoPendente[]>(
+    `/inscricoes/retornos?meus=${meus}${periodo ? `&de=${seg(periodo.de)}&ate=${seg(periodo.ate)}` : ""}`,
+  );
 
 /** Indicadores do período (`AAAA-MM-DD`, Brasília, até 366 dias). */
 export const indicadoresInscricoes = (de: string, ate: string) =>

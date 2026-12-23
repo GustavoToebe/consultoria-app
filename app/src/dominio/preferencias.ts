@@ -124,7 +124,7 @@ export interface Preferencias {
   avisoNoCelular: boolean;
   /**
    * Só treinador: agendas da Agenda escondidas neste aparelho (D2). Cada item é a chave de uma agenda fixa
-   * (`compromissos`, `atualizacoes`) ou o id de uma agenda pessoal; nenhuma oculta é o padrão. O id de uma agenda que não
+   * (`compromissos`, `atualizacoes`, `retornos`) ou o id de uma agenda pessoal; nenhuma oculta é o padrão. O id de uma agenda que não
    * existe mais fica guardado (a leitura da lista pode ter falhado): quem usa filtra com `agendasOcultasValidas`.
    */
   agendasOcultas: string[];
@@ -177,7 +177,7 @@ export interface Preferencias {
   aparelhos: Aparelho[];
 }
 
-/** Teto de itens e de tamanho de cada um em `agendasOcultas` (20 agendas pessoais + 2 fixas cabem com folga). */
+/** Teto de itens e de tamanho de cada um em `agendasOcultas` (20 agendas pessoais + 3 fixas cabem com folga). */
 export const AGENDAS_OCULTAS_MAXIMO = 64;
 export const AGENDA_OCULTA_TAMANHO_MAXIMO = 64;
 

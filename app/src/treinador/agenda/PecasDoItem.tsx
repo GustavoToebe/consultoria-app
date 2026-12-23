@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { AlignLeft, Bell, Cake, Clock, Lock, MapPin, Repeat, UserCheck, UserCog, UsersRound, Video, type LucideIcon } from 'lucide-react-native';
+import { AlignLeft, Bell, Cake, Check, Clock, Lock, MapPin, Repeat, UserCheck, UserCog, UsersRound, Video, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import { alunosAVista, fundoDoBloco, linhasDoItem, type LinhaDoItem, type TipoDa
 import { nomeDoCompromisso, nomesPorExtenso } from '../../dominio/agendaPresencial';
 import { caminhoAtualizacaoTreinador } from '../../dominio/atualizacao';
 import { centavosParaTela } from '../../dominio/formatos';
+import type { RetornoPendente } from '../../api/inscricoesTipos';
 import type { AtualizacaoDaLista } from '../../api/tipos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -24,7 +25,7 @@ import { RodapeDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import type { ItemAberto } from './useItemAberto';
-import { iconeDoTipo, MarcadorDaAgenda, nomeDoTipo, seloDaAtualizacaoNaAgenda, seloDoCompromissoComIcone, useCorDaAgenda } from './itemDaAgenda';
+import { iconeDoTipo, MarcadorDaAgenda, nomeDoTipo, seloDaAtualizacaoNaAgenda, seloDoCompromissoComIcone, seloDoItem, useCorDaAgenda } from './itemDaAgenda';
 import { TABULAR } from './NumeroDoDia';
 
 const ICONES: Record<Exclude<TipoDaLinha, 'agenda'>, LucideIcon> = {
@@ -46,17 +47,19 @@ export function CabecalhoDoItem({ aberto, grande = false, acoes, noBalao = false
   const corDe = useCorDaAgenda();
   const unico = noBalao && c?.participantes.length === 1 ? c.participantes[0] : null;
   // O compromisso diz os alunos por extenso (o bloco abrevia).
-  const titulo = c ? (noBalao && c.participantes.length > 1 ? `${c.participantes.length} alunos` : nomesPorExtenso(c)) : item.titulo;
+  const titulo = c ? (noBalao && c.participantes.length > 1 ? `${c.participantes.length} alunos` : nomesPorExtenso(c)) : aberto.retorno?.inscricaoNome ?? item.titulo;
   const selo = c ? seloDoCompromissoComIcone(c) : null;
   const daAtualizacao = item.origem === 'ATUALIZACAO' && item.fonte.origem === 'ATUALIZACAO' ? seloDaAtualizacaoNaAgenda(item.fonte.atualizacao, aberto.hoje) : null;
+  const doRetorno = aberto.retorno && item.origem === 'RETORNO_INTERESSADO' ? seloDoItem(item, aberto.hoje) : null;
   const faixa = corDe(item.cor);
   const chip = selo ? <Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.Icone} pilula />
     : item.origem === 'ANIVERSARIO'
       ? <Selo texto={nomeDoTipo(item)} Icone={Cake} corDoIcone={faixa} categoria={{ cor: cores.texto, fundo: fundoDoBloco(faixa, cores.superficie, true) }} />
       : <Selo texto={nomeDoTipo(item)} Icone={iconeDoTipo(item)} pilula />;
-  // Ao lado: o tipo do compromisso (o "Outro" não diz nada) e o prazo da atualização, quando diz algo além do dia.
+  // Ao lado: o tipo do compromisso (o "Outro" não diz nada) e o prazo da atualização ou do retorno, quando diz algo além do dia.
   const aoLado = c && c.tipo !== 'OUTRO' ? <Selo texto={nomeDoCompromisso(c)} pilula />
     : daAtualizacao ? <Selo texto={daAtualizacao.curto} tipo={daAtualizacao.tipo} Icone={daAtualizacao.Icone} pilula />
+      : doRetorno ? <Selo texto={doRetorno.texto} tipo={doRetorno.tipo} Icone={doRetorno.Icone} pilula />
       : item.origem !== 'ANIVERSARIO' && item.fonte.origem === 'EXTRA' && item.fonte.extra.valorCentavos != null ? <Selo texto={centavosParaTela(item.fonte.extra.valorCentavos)} pilula /> : null;
   return (
     <View style={estilos.cabecalho}>
@@ -167,6 +170,19 @@ export function BotaoDaAtualizacao({ atualizacao, meus, aoSair }: { atualizacao:
     aoTocar={() => aoSair(() => router.push(caminhoAtualizacaoTreinador(atualizacao, { situacao: 'PROXIMAS', meus }) as Href))} />;
 }
 
+/** As ações do retorno de interessado: concluir aqui mesmo ou abrir a inscrição (`aoSair`: o balão fecha antes). */
+export function AcoesDoRetorno({ aberto, retorno, aoSair }: { aberto: ItemAberto; retorno: RetornoPendente; aoSair: (ir: () => void) => void }) {
+  const { avisar } = useAviso();
+  const { concluir } = aberto;
+  const enviando = aberto.enviando !== null;
+  return <>
+    {concluir ? <Botao rotulo="Concluir retorno" Icone={Check} style={estilos.cheio} carregando={enviando} desabilitado={enviando} motivo="Concluindo."
+      aoTocar={() => void concluir(() => avisar(`Retorno de ${retorno.inscricaoNome} concluído.`, 'sucesso'))} /> : null}
+    <Botao rotulo="Abrir em Interessados" tipo={concluir ? 'secundario' : 'primario'} style={estilos.cheio}
+      aoTocar={() => aoSair(() => router.push(`/treinador/interessados?abrir=${encodeURIComponent(retorno.inscricaoId)}` as Href))} />
+  </>;
+}
+
 /**
  * A confirmação (excluir, cancelar, escopo da série). `emLinha`: dentro do balão ancorado, que é um `Modal` próprio (o
  * `PainelConfirmacao` iria para o portal da raiz, atrás dele). Fora dele, o painel de sempre.
@@ -231,6 +247,8 @@ const estilos = StyleSheet.create({
   acoesDoTopo: { flexDirection: 'row', alignItems: 'center', marginRight: -espaco(1) },
   chip: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.75) },
   aoLado: { alignSelf: 'flex-start' },
+  /** Em duas linhas os dois botões do retorno terminam alinhados. */
+  cheio: { flexGrow: 1 },
   flex: { flex: 1, minWidth: 0 },
   riscado: { textDecorationLine: 'line-through' },
   linhas: { gap: espaco(1.5) },

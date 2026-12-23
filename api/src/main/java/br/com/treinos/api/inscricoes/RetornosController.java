@@ -6,6 +6,7 @@ import br.com.treinos.api.inscricoes.InscricaoDtos.RetornoRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.VersaoRequest;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,8 +36,10 @@ public class RetornosController {
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_LER')")
     @GetMapping("/retornos")
     public List<RetornoPendente> pendentes(@AuthenticationPrincipal UsuarioAutenticado eu,
-                                           @RequestParam(defaultValue = "false") boolean meus) {
-        return retornos.pendentes(meus ? eu.usuarioId() : null);
+                                           @RequestParam(defaultValue = "false") boolean meus,
+                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+        return retornos.pendentes(meus ? eu.usuarioId() : null, de, ate);
     }
 
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_ALTERAR')")
