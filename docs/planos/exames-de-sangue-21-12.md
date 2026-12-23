@@ -47,9 +47,10 @@ Não há entidade, aba ou anexo de exame. Existem só upload da importação ass
 
 ## Pendências
 
-- Feito em 22/12 (branch `exames-limite-22-12`, ainda sem commit): limite de 10 leituras por IA por usuário da consultoria por hora, nas duas rotas (429 `EXAME_LEITURA_LIMITE`).
+- Feito em 22/12 (branch `exames-limite-22-12`, commit `f6568d558`): limite de 10 leituras por IA por usuário da consultoria por hora, nas duas rotas (429 `EXAME_LEITURA_LIMITE`).
 - Feito em 22/12 (mesma branch): V213 amarra o `aluno_id` de `exame_marcador` e `exame_arquivo` ao do exame por FK composta e remove `exame.arquivo_tipo/tamanho`; `quebra` no classificador.
 - Não há teto por consultoria nem por dia na leitura por IA; o limite por imagem do provedor não foi conferido.
+- Essas entregas (limite, FK composta e colunas sem uso) são os três itens que tinham passado ao L6 de [leitura-com-ia-e-dicionario-22-12.md](leitura-com-ia-e-dicionario-22-12.md).
 
 ## O que ficou para trás
 
