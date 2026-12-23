@@ -284,14 +284,14 @@ for (const escuro of [false, true]) {
 // O limite é a largura da OPÇÃO, `larguraDaTabela()` = 670 px desde 25/11 (30/11: o chevron entrou na linha e o nome
 // mínimo cedeu os 26 px dele; a conta é a mesma): números em 48 px sem o "g", o chevron, o ⋯ no fim e vão de 6. No layout
 // de duas colunas a opção acompanha a janela 1:1 (com o menu aberto e a lista de 248 desde 25/11: 1280 → 680), então a
-// tabela começa em ~1270 px de janela; 1263 (663 px) ainda empilha e 1273 (673 px) já é tabela.
-test('o limite sai das colunas: a opção abaixo de 670 px empilha e a partir dele vira tabela (janelas de 1263 e 1273)', async ({ page }) => {
-  await abrir(page, 1263);
+// tabela começa em ~1263 px de janela (22/12: a barra de rolagem passou a 8 px); 1256 (663 px) empilha e 1266 (673 px) já é tabela.
+test('o limite sai das colunas: a opção abaixo de 670 px empilha e a partir dele vira tabela (janelas de 1256 e 1266)', async ({ page }) => {
+  await abrir(page, 1256);
   const estreita = (await opcoes(page).boundingBox())!.width;
   expect(estreita).toBeLessThan(670);
   expect(estreita).toBeGreaterThan(656);
   await expect(cabecalho(page)).toHaveCount(0);
-  await page.setViewportSize({ width: 1273, height: 1000 });
+  await page.setViewportSize({ width: 1266, height: 1000 });
   await expect.poll(async () => (await opcoes(page).boundingBox())!.width).toBeGreaterThanOrEqual(670);
   await expect(cabecalho(page)).toHaveCount(1);
   // No limite, nada da linha passa da faixa: o ⋯ da última coluna fica dentro da opção.

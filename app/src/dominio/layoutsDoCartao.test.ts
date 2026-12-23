@@ -48,6 +48,26 @@ it('melhores séries: recorde primeiro, com a diferença, até 3', () => {
   expect(textoDaMelhorSerie(linhas[1]!, 'kg').aMais).toBeNull();
 });
 
+it('melhores séries: a diferença só compara a mesma posição do seletor', () => {
+  const naPosicao = (id: string) => ({ montagem: JSON.stringify({ perfil: { id, rotulo: id } }) });
+  const linha = (data: string, carga: number, id: string) =>
+    ({ planoVersaoId: 'v', exercicioUid: 'b', serieUid: 'b-2', exercicioId: 'ex-b', data, ...feita(carga, 8), ...naPosicao(id) });
+  const linhas = melhoresSeries({
+    ...entrada,
+    recordesDe: (e): ReturnType<EntradaDasMelhores['recordesDe']> =>
+      e.uid === 'b' ? { 'b-1': [{ tipo: 'MAIOR_CARGA', carga: 65, repeticoes: 8, valor: 65, perfilId: 'p5' }] } : {},
+    recordesDoPacote: {
+      ate: '2026-12-01',
+      exercicios: {
+        'ex-b': { maiorCarga: 50, maiorVolume: 400, repeticoesPorCarga: [] },
+        'ex-b|p5': { maiorCarga: 60, maiorVolume: 480, repeticoesPorCarga: [] },
+      },
+    },
+    registros: [linha('2026-12-14', 80, 'p3')],
+  });
+  expect(textoDaMelhorSerie(linhas[0]!, 'kg')).toEqual({ serie: '65 kg × 8', aMais: '+5' });
+});
+
 it('melhores séries: sem série com carga o layout fica indisponível', () => {
   const vazio = melhoresSeries({ ...entrada, registroDe: () => feita(null, 10), recordesDe: () => ({}) });
   expect(motivoSemLayout('melhores', { melhores: vazio, exercicios: [1] })).toBe('Precisa de séries com carga');

@@ -25,7 +25,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code GET /atualizacoes/{id}/prescricao/treino|dieta}: a versão da pasta que o aluno via no envio, não a de hoje. Cada teste
+ * {@code GET /atualizacoes/{id}/prescricao/treino|dieta|mobilidade}: a versão da pasta que o aluno via no envio, não a de hoje, e a que está no ar. Cada teste
  * cria a própria consultoria, aluno e pasta. Dados fictícios.
  */
 @AutoConfigureMockMvc
@@ -83,8 +83,12 @@ class PrescricaoDaEpocaIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode membro(Set<String> permissoes) throws Exception {
-        String perfil = api.post("/perfis", treinador,
-                Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes", CatalogoPermissoes.comDependencias(permissoes)), 200)
+        return membro(permissoes, false);
+    }
+
+    private JsonNode membro(Set<String> permissoes, boolean soAlunosProprios) throws Exception {
+        String perfil = api.post("/perfis", treinador, Map.of("nome", "Perfil " + UUID.randomUUID(),
+                "permissoes", CatalogoPermissoes.comDependencias(permissoes), "soAlunosProprios", soAlunosProprios), 200)
                 .get("id").asString();
         JsonNode convite = api.post("/usuarios/convites", treinador,
                 Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
@@ -113,10 +117,30 @@ class PrescricaoDaEpocaIntegrationTest extends AbstractIntegrationTest {
         assertThat(doTreino.path("versao").path("numero").asInt()).isEqualTo(1);
         assertThat(doTreino.path("versao").path("conteudo").path("sessoes")).isNotEmpty();
 
+        assertThat(doTreino.path("atual").path("planoId").asString()).isEqualTo(treino);
+        assertThat(doTreino.path("atual").path("numero").asInt()).isEqualTo(2);
+
         JsonNode daDieta = api.get("/atualizacoes/" + id + "/prescricao/dieta", treinador, 200);
         assertThat(daDieta.path("versao").path("planoId").asString()).isEqualTo(dieta);
         assertThat(daDieta.path("versao").path("numero").asInt()).isEqualTo(1);
         assertThat(daDieta.toString()).contains("Frango da época").doesNotContain("Peixe agendado");
+        // a agendada ainda não está no ar
+        assertThat(daDieta.path("atual").path("numero").asInt()).isEqualTo(1);
+    }
+
+    @Test void mobilidadeDevolveADaEpocaEAQueEstaNoAr() throws Exception {
+        publicar("planos-treino", criar("planos-treino", "Treino fictício"), ApiDeTeste.treino().conteudo(), null);
+        String mobilidade = criar("planos-mobilidade", "Mobilidade fictícia");
+        publicar("planos-mobilidade", mobilidade, ApiDeTeste.mobilidade().conteudo(), null);
+        String id = enviar().path("id").asString();
+        publicar("planos-mobilidade", mobilidade, ApiDeTeste.mobilidade().conteudo(), null);
+
+        JsonNode resposta = api.get("/atualizacoes/" + id + "/prescricao/mobilidade", treinador, 200);
+        assertThat(resposta.path("versao").path("planoId").asString()).isEqualTo(mobilidade);
+        assertThat(resposta.path("versao").path("numero").asInt()).isEqualTo(1);
+        assertThat(resposta.path("versao").path("conteudo").path("secoes")).isNotEmpty();
+        assertThat(resposta.path("atual").path("planoId").asString()).isEqualTo(mobilidade);
+        assertThat(resposta.path("atual").path("numero").asInt()).isEqualTo(2);
     }
 
     @Test void planoArquivadoDepoisDoEnvioContinuaSendoAPrescricaoDaEpoca() throws Exception {
@@ -130,6 +154,10 @@ class PrescricaoDaEpocaIntegrationTest extends AbstractIntegrationTest {
         JsonNode doTreino = api.get("/atualizacoes/" + id + "/prescricao/treino", treinador, 200);
         assertThat(doTreino.path("versao").path("planoId").asString()).isEqualTo(antigo);
         assertThat(doTreino.path("versao").path("numero").asInt()).isEqualTo(1);
+        assertThat(doTreino.path("atual").path("planoId").asString()).isEqualTo(novo);
+
+        api.delete("/planos-treino/" + novo, treinador, 204);
+        assertThat(api.get("/atualizacoes/" + id + "/prescricao/treino", treinador, 200).path("atual").isNull()).isTrue();
     }
 
     @Test void semPlanoPublicadoNaPastaAVersaoVemNula() throws Exception {
@@ -139,18 +167,23 @@ class PrescricaoDaEpocaIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode daDieta = api.get("/atualizacoes/" + id + "/prescricao/dieta", treinador, 200);
         assertThat(daDieta.path("versao").isNull()).isTrue();
+        assertThat(daDieta.path("atual").isNull()).isTrue();
         assertThat(daDieta.path("referencia").asString()).isNotEmpty();
+        JsonNode daMobilidade = api.get("/atualizacoes/" + id + "/prescricao/mobilidade", treinador, 200);
+        assertThat(daMobilidade.path("versao").isNull()).isTrue();
+        assertThat(daMobilidade.path("atual").isNull()).isTrue();
     }
 
     @Test void outraConsultoriaDa404ESemPermissaoDoTipoDa403() throws Exception {
         publicar("planos-treino", criar("planos-treino", "Treino fictício"), ApiDeTeste.treino().conteudo(), null);
         publicar("planos-dieta", criar("planos-dieta", "Dieta fictícia"), dieta("Frango fictício"), null);
+        publicar("planos-mobilidade", criar("planos-mobilidade", "Mobilidade fictícia"), ApiDeTeste.mobilidade().conteudo(), null);
         String id = enviar().path("id").asString();
 
         JsonNode outro = api.novoTreinador();
-        for (String tipo : List.of("treino", "dieta")) {
+        for (String tipo : List.of("treino", "dieta", "mobilidade")) {
             String corpo = api.get("/atualizacoes/" + id + "/prescricao/" + tipo, outro, 404).toString();
-            assertThat(corpo).doesNotContain("Frango").doesNotContain("sessoes");
+            assertThat(corpo).doesNotContain("Frango").doesNotContain("sessoes").doesNotContain("secoes").doesNotContain("planoId");
             api.get("/atualizacoes/" + UUID.randomUUID() + "/prescricao/" + tipo, treinador, 404);
             api.get("/atualizacoes/" + id + "/prescricao/" + tipo, loginAluno, 403);
         }
@@ -158,7 +191,22 @@ class PrescricaoDaEpocaIntegrationTest extends AbstractIntegrationTest {
         JsonNode soTreino = membro(Set.of("ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER", "TREINO_LER"));
         api.get("/atualizacoes/" + id + "/prescricao/treino", soTreino, 200);
         api.get("/atualizacoes/" + id + "/prescricao/dieta", soTreino, 403);
+        api.get("/atualizacoes/" + id + "/prescricao/mobilidade", soTreino, 200);
+        JsonNode soDieta = membro(Set.of("ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER", "DIETA_LER"));
+        api.get("/atualizacoes/" + id + "/prescricao/mobilidade", soDieta, 403);
         JsonNode semAtualizacao = membro(Set.of("ALUNO_SENSIVEL_LER", "TREINO_LER", "DIETA_LER"));
         api.get("/atualizacoes/" + id + "/prescricao/treino", semAtualizacao, 403);
+        api.get("/atualizacoes/" + id + "/prescricao/mobilidade", semAtualizacao, 403);
+    }
+
+    @Test void comATravaOAlunoDeOutroResponsavelDa404() throws Exception {
+        publicar("planos-treino", criar("planos-treino", "Treino fictício"), ApiDeTeste.treino().conteudo(), null);
+        publicar("planos-mobilidade", criar("planos-mobilidade", "Mobilidade fictícia"), ApiDeTeste.mobilidade().conteudo(), null);
+        String id = enviar().path("id").asString();
+
+        JsonNode travado = membro(Set.of("ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER", "TREINO_LER", "DIETA_LER"), true);
+        for (String tipo : List.of("treino", "dieta", "mobilidade")) {
+            api.get("/atualizacoes/" + id + "/prescricao/" + tipo, travado, 404);
+        }
     }
 }

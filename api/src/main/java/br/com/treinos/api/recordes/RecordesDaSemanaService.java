@@ -149,7 +149,7 @@ public class RecordesDaSemanaService {
         Map<String, List<Marca>> marcasAntes = new HashMap<>();
         for (MelhorRepeticao m : antes) {
             if (IndiceVersao.simples(porVersao.get(m.planoVersaoId()), m.serieUid(), true) && RecordesPessoais.conta(m.carga(), m.repeticoes())) {
-                marcasAntes.computeIfAbsent(chave(m.alunoId(), m.exercicioId()), k -> new ArrayList<>())
+                marcasAntes.computeIfAbsent(chave(m.alunoId(), m.exercicioId(), m.perfilId()), k -> new ArrayList<>())
                         .add(new Marca(m.carga(), m.repeticoes()));
             }
         }
@@ -160,7 +160,7 @@ public class RecordesDaSemanaService {
             Marca marca = IndiceVersao.simples(indice, e.getSerieUid(), false) && RecordesPessoais.conta(e.getCarga(), e.getRepeticoes())
                     ? new Marca(e.getCarga(), e.getRepeticoes()) : null;
             int ordem = indice == null ? 0 : indice.serie(e.getSerieUid()).map(IndiceVersao.LocalSerie::ordem).orElse(0);
-            noPeriodo.computeIfAbsent(chave(e.getAlunoId(), e.getExercicioId()), k -> new ArrayList<>()).add(new RecordesDaSemana.SerieDoPeriodo<>(e.getData(), ordem, marca, e));
+            noPeriodo.computeIfAbsent(chave(e.getAlunoId(), e.getExercicioId(), e.getPerfilId()), k -> new ArrayList<>()).add(new RecordesDaSemana.SerieDoPeriodo<>(e.getData(), ordem, marca, e));
         }
         // Troca livre (V131): o exercício feito pode não estar na versão; o nome vem da biblioteca, numa consulta só.
         Map<UUID, String> nomesDaBiblioteca = biblioteca.findByIdIn(noPeriodo.values().stream().flatMap(List::stream)
@@ -181,7 +181,7 @@ public class RecordesDaSemanaService {
         return resultado;
     }
 
-    private static String chave(UUID alunoId, UUID exercicioId) {
-        return alunoId + "|" + exercicioId;
+    private static String chave(UUID alunoId, UUID exercicioId, String perfilId) {
+        return alunoId + "|" + RecordesPessoais.chave(exercicioId, perfilId);
     }
 }

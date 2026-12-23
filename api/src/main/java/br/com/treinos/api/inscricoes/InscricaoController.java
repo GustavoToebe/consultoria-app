@@ -15,6 +15,9 @@ import br.com.treinos.api.inscricoes.InscricaoDtos.EtapaRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Indicadores;
 import br.com.treinos.api.inscricoes.InscricaoDtos.InscricaoDetalhe;
 import br.com.treinos.api.inscricoes.InscricaoDtos.LinkDeInscricaoResponse;
+import br.com.treinos.api.inscricoes.InscricaoDtos.LoteEncerrarRequest;
+import br.com.treinos.api.inscricoes.InscricaoDtos.LoteResponsavelRequest;
+import br.com.treinos.api.inscricoes.InscricaoDtos.LoteResultado;
 import br.com.treinos.api.inscricoes.InscricaoDtos.MensagemRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.NotaRequest;
 import br.com.treinos.api.inscricoes.InscricaoDtos.NovoLinkRequest;
@@ -120,8 +123,10 @@ public class InscricaoController {
     /**
      * Fila filtrada (todos opcionais, combinados com E; {@link FiltrosDaFila}): {@code responsavel} e {@code origem}
      * repetíveis ({@code nenhum} e {@code NAO_INFORMADA} valem; {@code meus} junto de {@code responsavel} = 400), período
-     * de entrada ({@code de}/{@code ate}) e de última atividade ({@code atividadeDe}/{@code atividadeAte}). As contagens
-     * aceitam os mesmos filtros (sem a situação), para o número de cada situação bater com a lista e o Kanban.
+     * de entrada ({@code de}/{@code ate}) e de última atividade ({@code atividadeDe}/{@code atividadeAte}),
+     * {@code semRetorno} e {@code esfriando}. {@code ordem}: {@code FILA} (padrão), {@code SEM_ATIVIDADE}, {@code ENTRADA}
+     * ou {@code RETORNO}. As contagens aceitam os mesmos filtros (sem a situação e a ordem), para o número de cada situação
+     * bater com a lista e o Kanban.
      */
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_LER')")
     @GetMapping
@@ -136,10 +141,13 @@ public class InscricaoController {
                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate atividadeDe,
                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate atividadeAte,
                                    @RequestParam(required = false) UUID questionarioId,
+                                   @RequestParam(defaultValue = "false") boolean semRetorno,
+                                   @RequestParam(defaultValue = "false") boolean esfriando,
+                                   @RequestParam(required = false) String ordem,
                                    @RequestParam(defaultValue = "0") int pagina,
                                    @RequestParam(defaultValue = "30") int tamanho) {
         return fila.listar(new Filtro(situacao, meus ? eu.usuarioId() : null, responsavel, origem, busca, de, ate,
-                atividadeDe, atividadeAte, questionarioId), pagina, tamanho);
+                atividadeDe, atividadeAte, questionarioId, semRetorno, esfriando, ordem), pagina, tamanho);
     }
 
     @PreAuthorize("hasAuthority('PERM_INSCRICAO_LER')")
@@ -153,9 +161,27 @@ public class InscricaoController {
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate atividadeDe,
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate atividadeAte,
-                               @RequestParam(required = false) UUID questionarioId) {
+                               @RequestParam(required = false) UUID questionarioId,
+                               @RequestParam(defaultValue = "false") boolean semRetorno,
+                               @RequestParam(defaultValue = "false") boolean esfriando) {
         return fila.contar(new Filtro(null, meus ? eu.usuarioId() : null, responsavel, origem, busca, de, ate, atividadeDe,
-                atividadeAte, questionarioId));
+                atividadeAte, questionarioId, semRetorno, esfriando, null));
+    }
+
+    /** Troca o responsável de até 100 inscrições (nulo = sem responsável); tudo ou nada. */
+    @PreAuthorize("hasAuthority('PERM_INSCRICAO_ALTERAR')")
+    @PutMapping("/lote/responsavel")
+    public LoteResultado responsavelEmLote(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                           @RequestBody @Valid LoteResponsavelRequest request) {
+        return atendimento.trocarResponsavelEmLote(request, eu.usuarioId());
+    }
+
+    /** Recusa ou desistência de até 100 inscrições abertas, com um motivo só; tudo ou nada. */
+    @PreAuthorize("hasAuthority('PERM_INSCRICAO_ALTERAR')")
+    @PostMapping("/lote/encerrar")
+    public LoteResultado encerrarEmLote(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                        @RequestBody @Valid LoteEncerrarRequest request) {
+        return atendimento.encerrarEmLote(request, eu.usuarioId());
     }
 
     /** Cadastro à mão de um interessado que chegou fora do link. 201; o mesmo {@code pedidoId} de novo devolve o mesmo, em 200. */

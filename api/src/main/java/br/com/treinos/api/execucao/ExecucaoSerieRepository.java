@@ -23,7 +23,8 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
     }
 
     /** Maior repetição feita com uma carga, numa série do plano de uma versão (recordes da semana: base de antes do período). */
-    record MelhorRepeticao(UUID alunoId, UUID exercicioId, UUID planoVersaoId, UUID serieUid, BigDecimal carga, Integer repeticoes) {
+    record MelhorRepeticao(UUID alunoId, UUID exercicioId, UUID planoVersaoId, UUID serieUid, String perfilId, BigDecimal carga,
+                            Integer repeticoes) {
     }
 
     /** Os dias com série concluída de vários alunos num período, numa leitura só (a lista de atualizações conta por janela em memória). */
@@ -114,13 +115,13 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
 
     /**
      * Recordes da semana: as de antes do período, dos mesmos alunos e exercícios, já agrupadas por aluno, exercício, versão,
-     * série e carga com a maior repetição (basta para a maior carga, o maior volume e as repetições por carga).
+     * série, posição do seletor e carga com a maior repetição (basta para a maior carga, o maior volume e as repetições por carga).
      */
     @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$MelhorRepeticao(e.alunoId, e.exercicioId, "
-            + "e.planoVersaoId, e.serieUid, e.carga, max(e.repeticoes)) from ExecucaoSerie e "
+            + "e.planoVersaoId, e.serieUid, e.perfilId, e.carga, max(e.repeticoes)) from ExecucaoSerie e "
             + "where e.alunoId in :alunoIds and e.exercicioId in :exercicioIds and e.concluida = true and e.carga is not null "
             + "and e.repeticoes is not null and e.etapas is null and e.data < :ate "
-            + "group by e.alunoId, e.exercicioId, e.planoVersaoId, e.serieUid, e.carga")
+            + "group by e.alunoId, e.exercicioId, e.planoVersaoId, e.serieUid, e.perfilId, e.carga")
     List<MelhorRepeticao> melhoresAntesDe(Collection<UUID> alunoIds, Collection<UUID> exercicioIds, LocalDate ate);
 
     /** Coluna "Anterior" (Engajamento 0.3): a última data, antes de {@code ate}, com série feita de cada exercício. */

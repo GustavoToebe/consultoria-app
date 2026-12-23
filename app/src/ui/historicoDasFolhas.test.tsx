@@ -300,4 +300,45 @@ describe('portalDaFolhaDoTopo no celular', () => {
     expect(historico.portalDaFolhaDoTopo()).toBeUndefined();
     Renderer.act(() => { raiz.unmount(); });
   });
+
+  it('a confirmação fora da Folha vai para o portal da do topo, e o voltar do Android fecha só a confirmação', () => {
+    jest.useFakeTimers();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    jest.replaceProperty((require('react-native') as typeof import('react-native')).Platform, 'OS', 'android');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const React = require('react') as typeof import('react');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const historico = require('./historicoDasFolhas') as typeof import('./historicoDasFolhas');
+    const PORTAL = { nome: 'fotos', elemento: null };
+    const cancelar = jest.fn();
+    const portais: (string | undefined)[] = [];
+    function FolhaFalsa() { historico.useFolhaNoHistorico(() => undefined, PORTAL); return null; }
+    function Pergunta({ visivel }: { visivel: boolean }) {
+      const portal = historico.usePortalDaFolhaDoTopo(visivel);
+      historico.useConfirmacaoPorCima(visivel, portal?.nome, cancelar);
+      portais.push(portal?.nome);
+      return null;
+    }
+    const tela = (folha: boolean, visivel: boolean) => React.createElement(React.Fragment, null, folha ? React.createElement(FolhaFalsa) : null, React.createElement(Pergunta, { visivel }));
+    let raiz!: import('react-test-renderer').ReactTestRenderer;
+    Renderer.act(() => { raiz = Renderer.create(tela(true, false)); });
+    expect(portais.at(-1)).toBeUndefined();
+    expect(historico.cancelarConfirmacaoDoTopo()).toBe(false);
+
+    // O X marca a Folha como fechando, mas ela pergunta e continua aberta: no instante seguinte volta a ser a do topo.
+    Renderer.act(() => { historico.marcarFolhaDoTopoFechando(); raiz.update(tela(true, true)); });
+    Renderer.act(() => { jest.runAllTimers(); });
+    expect(portais.at(-1)).toBe('fotos');
+    expect(historico.cancelarConfirmacaoDoTopo()).toBe(true);
+    expect(cancelar).toHaveBeenCalledTimes(1);
+
+    // A Folha fechou com a pergunta aberta: ela passa para a raiz e o voltar deixa de ser dela.
+    Renderer.act(() => { raiz.update(tela(false, true)); });
+    expect(portais.at(-1)).toBeUndefined();
+    expect(historico.cancelarConfirmacaoDoTopo()).toBe(false);
+    Renderer.act(() => { raiz.unmount(); });
+    jest.useRealTimers();
+  });
 });

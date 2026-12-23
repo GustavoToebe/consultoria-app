@@ -148,7 +148,7 @@ test('mês em MM/AAAA na fonte numérica: movimento de alunos, resultado do mês
   await expect(mes).toBeVisible();
   await expect(mes).toHaveCSS('font-family', /mono/i);
   await expect(page.getByText(/^out\/2026/)).toHaveCount(0);
-  await expect(page.getByText('Mês de 10/2026 · sempre o mês de hoje, não muda com o período acima')).toBeVisible();
+  await expect(page.getByText('Mês de 10/2026 · sempre o mês de hoje, não muda com o período escolhido')).toBeVisible();
   // Eixo do gráfico: o mês inteiro cabe na faixa (64 px no mínimo) sem encostar no vizinho.
   const eixo = page.locator('svg text', { hasText: /^10\/2026$/ });
   await expect(eixo).toHaveCount(1);

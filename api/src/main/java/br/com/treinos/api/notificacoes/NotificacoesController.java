@@ -6,6 +6,7 @@ import br.com.treinos.api.security.UsuarioAutenticado;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,6 +50,14 @@ public class NotificacoesController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void marcarLida(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
         notificacoes.marcarLida(eu.usuarioId(), eu.papel(), eu.suporte(), id);
+    }
+
+    /** "Marcar como não lida": desfaz a leitura do próprio item. Idempotente, com o mesmo 404 de marcar. */
+    @PreAuthorize("hasAnyRole('TREINADOR','ALUNO')")
+    @DeleteMapping("/notificacoes/{id}/lida")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void desmarcarLida(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
+        notificacoes.desmarcarLida(eu.usuarioId(), eu.papel(), eu.suporte(), id);
     }
 
     @PreAuthorize("hasAnyRole('TREINADOR','ALUNO')")

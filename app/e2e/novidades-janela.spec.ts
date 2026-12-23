@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { PERMISSOES_TREINADOR } from './api-falsa';
-import { abrir, janela, RASCUNHO, recarregarSemJanela, servidorDasNovidades, titulo } from './novidades-apoio';
+import { abrir, historicoAssentou, janela, RASCUNHO, recarregarSemJanela, servidorDasNovidades, titulo } from './novidades-apoio';
 
 /**
  * Janela de entrada das Novidades ("O que há de novo"): um destaque por vez com setas e bolinhas (e ← → no teclado), o
@@ -83,6 +83,7 @@ for (const largura of [390, 1280]) {
 
       // Outro dia: o ✕ também adia, sem marcar nada.
       servidor.estado.adiadoHoje = false;
+      await historicoAssentou(page);
       await page.reload();
       await expect(janela(page)).toBeVisible();
       await botao(page, 'Fechar').click();
@@ -92,6 +93,7 @@ for (const largura of [390, 1280]) {
 
       // Outro dia (sem o adiamento): "Entendi" marca as duas e a janela não volta.
       servidor.estado.adiadoHoje = false;
+      await historicoAssentou(page);
       await page.reload();
       await expect(janela(page)).toBeVisible();
       await botao(page, 'Entendi, já vi as 2 novidades').click();

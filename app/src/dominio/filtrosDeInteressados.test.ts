@@ -1,5 +1,5 @@
 import {
-  chipsDosFiltros, ehSoMeus, filtrosDaFila, filtrosVisiveis, lerDoEndereco, limpos, MEUS, opcoesDeResponsavel, paraEndereco,
+  chipsDosFiltros, ehSoMeus, filtrosDaFila, filtrosVisiveis, lerDoEndereco, limpos, MEUS, opcoesDeResponsavel, ordemDoEndereco, paraEndereco,
   paraEnderecoSemSituacao, SEM_FILTROS, SEM_RESPONSAVEL, semOFiltro, temOutrosFiltros,
 } from './filtrosDeInteressados';
 
@@ -23,7 +23,7 @@ describe('filtros de Interessados', () => {
 
   test('ida e volta; trocar de visão leva tudo menos a situação', () => {
     const f = { situacao: 'ACEITA' as const, responsaveis: [SEM_RESPONSAVEL, ID], origens: ['GOOGLE' as const, 'NAO_INFORMADA' as const],
-      entrada: OUTUBRO, atividade: { de: '2026-10-15', ate: null } };
+      entrada: OUTUBRO, atividade: { de: '2026-10-15', ate: null }, semRetorno: false, esfriando: false };
     expect(paraEndereco(f)).toEqual({ situacao: 'ACEITA', responsavel: `nenhum,${ID}`, origem: 'GOOGLE,NAO_INFORMADA',
       de: '2026-10-01', ate: '2026-10-31', atividadeDe: '2026-10-15' });
     expect(lerDoEndereco(paraEndereco(f))).toEqual(f);
@@ -42,8 +42,8 @@ describe('filtros de Interessados', () => {
   });
 
   test('a situação só aparece na Lista; Limpar na Kanban mantém a situação da Lista', () => {
-    expect(filtrosVisiveis('lista')).toEqual(['situacao', 'responsavel', 'origem', 'entrada', 'atividade']);
-    expect(filtrosVisiveis('kanban')).toEqual(['responsavel', 'origem', 'entrada', 'atividade']);
+    expect(filtrosVisiveis('lista')).toEqual(['situacao', 'responsavel', 'origem', 'semRetorno', 'esfriando', 'entrada', 'atividade']);
+    expect(filtrosVisiveis('kanban')).toEqual(['responsavel', 'origem', 'semRetorno', 'esfriando', 'entrada', 'atividade']);
     const f = { ...SEM_FILTROS, situacao: 'NOVA' as const, responsaveis: [ID, MEUS], origens: ['GOOGLE' as const, 'INSTAGRAM' as const],
       entrada: OUTUBRO, atividade: { de: '2026-10-20', ate: null } };
     expect(chipsDosFiltros(f, 'lista', () => 'Bia').map((c) => c.texto)).toEqual([
@@ -53,6 +53,17 @@ describe('filtros de Interessados', () => {
     expect(chipsDosFiltros(f, 'kanban', () => 'Bia').map((c) => c.chave)).toEqual(['responsavel', 'origem', 'entrada', 'atividade']);
     expect(limpos(f, 'lista')).toEqual(SEM_FILTROS);
     expect(limpos(f, 'kanban')).toEqual({ ...SEM_FILTROS, situacao: 'NOVA' });
+  });
+
+  test('sem retorno e esfriando: endereço, API, chips e ✕; ordem desconhecida = padrão', () => {
+    const f = lerDoEndereco({ semRetorno: 'true', esfriando: 'true' });
+    expect(paraEndereco(f)).toEqual({ semRetorno: 'true', esfriando: 'true' });
+    expect(filtrosDaFila(f, '', EU)).toMatchObject({ semRetorno: true, esfriando: true });
+    expect(chipsDosFiltros(f, 'kanban').map((c) => c.texto)).toEqual(['Sem retorno marcado', 'Esfriando']);
+    expect(semOFiltro(semOFiltro(f, 'semRetorno'), 'esfriando')).toEqual(SEM_FILTROS);
+    expect(temOutrosFiltros(f)).toBe(true);
+    expect(ordemDoEndereco('RETORNO')).toBe('RETORNO');
+    expect(ordemDoEndereco('NOME')).toBe('FILA');
   });
 
   test('✕, outros filtros e opções', () => {

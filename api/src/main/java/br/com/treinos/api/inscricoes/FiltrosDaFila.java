@@ -4,9 +4,14 @@ import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.FiltrosDeLista;
 import br.com.treinos.api.web.Fuso;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -26,14 +31,23 @@ import java.util.UUID;
  *   <li>origens: valores de {@link Crm.Origem} e/ou {@code NAO_INFORMADA};</li>
  *   <li>busca: nome (sem acento, pela coluna {@code nome_busca}), e-mail ou 4+ dígitos do WhatsApp;</li>
  *   <li>entrada ({@code de}/{@code ate}) e última atividade ({@code atividadeDe}/{@code atividadeAte}): dias de Brasília,
- *       cada ponta opcional e inclusiva.</li>
+ *       cada ponta opcional e inclusiva;</li>
+ *   <li>{@code semRetorno}: nenhum retorno pendente;</li>
+ *   <li>{@code esfriando}: etapa aberta sem atividade (nova há mais de 24 h; em contato ou em negociação há mais de 72 h) e
+ *       sem retorno pendente de hoje em diante. A mesma regra de {@code seloEsfriando} no app.</li>
  * </ul>
  */
 record FiltrosDaFila(Set<UUID> responsaveis, boolean semResponsavel, Set<Crm.Origem> origens, boolean semOrigem,
-                     String busca, Periodo entrada, Periodo atividade, UUID questionarioId) {
-    public FiltrosDaFila(Set<UUID> responsaveis, boolean semResponsavel, Set<Crm.Origem> origens, boolean semOrigem,
-                         String busca, Periodo entrada, Periodo atividade) {
-        this(responsaveis, semResponsavel, origens, semOrigem, busca, entrada, atividade, null);
+                     String busca, Periodo entrada, Periodo atividade, UUID questionarioId, boolean semRetorno,
+                     boolean esfriando) {
+
+    private static final Duration ESFRIA_NOVA = Duration.ofHours(24);
+    private static final Duration ESFRIA_EM_ATENDIMENTO = Duration.ofDays(3);
+
+    /** Os mesmos filtros com os de acompanhamento. */
+    FiltrosDaFila comAcompanhamento(boolean semRetorno, boolean esfriando) {
+        return new FiltrosDaFila(responsaveis, semResponsavel, origens, semOrigem, busca, entrada, atividade, questionarioId,
+                semRetorno, esfriando);
     }
 
     static final String SEM_ORIGEM = "NAO_INFORMADA";
@@ -66,7 +80,7 @@ record FiltrosDaFila(Set<UUID> responsaveis, boolean semResponsavel, Set<Crm.Ori
             else origens.add(FiltrosDeLista.umEnum(Crm.Origem.class, o, "origem"));
         }
         return new FiltrosDaFila(ids, r.semResponsavel(), Set.copyOf(origens), semOrigem, Buscas.opcional(busca),
-                Periodo.de(de, ate), Periodo.de(atividadeDe, atividadeAte), questionarioId);
+                Periodo.de(de, ate), Periodo.de(atividadeDe, atividadeAte), questionarioId, false, false);
     }
 
     static FiltrosDaFila ler(UUID meus, List<String> responsavel, List<String> origem, String busca, LocalDate de,
@@ -106,7 +120,46 @@ record FiltrosDaFila(Set<UUID> responsaveis, boolean semResponsavel, Set<Crm.Ori
             }
             intervalo(e, cb, root.get("criadaEm"), entrada);
             intervalo(e, cb, root.get("ultimaAtividadeEm"), atividade);
+            if (semRetorno) e.add(cb.not(cb.exists(retornoPendente(root, query, cb, null))));
+            if (esfriando) {
+                Instant agora = Instant.now();
+                jakarta.persistence.criteria.Path<Instant> ultima = root.get("ultimaAtividadeEm");
+                e.add(cb.or(
+                        cb.and(cb.equal(root.get("situacao"), SituacaoInscricao.NOVA), cb.lessThan(ultima, agora.minus(ESFRIA_NOVA))),
+                        cb.and(root.get("situacao").in(SituacaoInscricao.EM_CONTATO, SituacaoInscricao.EM_NEGOCIACAO),
+                                cb.lessThan(ultima, agora.minus(ESFRIA_EM_ATENDIMENTO)))));
+                e.add(cb.not(cb.exists(retornoPendente(root, query, cb, LocalDate.now(Fuso.BRASILIA)))));
+            }
             return cb.and(e.toArray(Predicate[]::new));
+        };
+    }
+
+    /** Retornos pendentes da inscrição, com {@code desde} só os dessa data em diante (o {@code @TenantId} vale). */
+    private static Subquery<UUID> retornoPendente(Root<Inscricao> root, CriteriaQuery<?> query, CriteriaBuilder cb,
+                                                  LocalDate desde) {
+        Subquery<UUID> sub = query.subquery(UUID.class);
+        Root<InscricaoRetorno> r = sub.from(InscricaoRetorno.class);
+        List<Predicate> e = new ArrayList<>();
+        e.add(cb.equal(r.get("inscricaoId"), root.get("id")));
+        e.add(cb.isNull(r.get("concluidoEm")));
+        if (desde != null) e.add(cb.greaterThanOrEqualTo(r.<LocalDate>get("data"), desde));
+        return sub.select(r.get("id")).where(e.toArray(Predicate[]::new));
+    }
+
+    /**
+     * Ordem pelo retorno pendente mais antigo (sem retorno por último: o {@code ASC} do PostgreSQL já põe o nulo no fim),
+     * desempate pela ordem da fila. Não filtra; a página vai sem {@code Sort}, que sobrescreveria esta ordem.
+     */
+    static Specification<Inscricao> peloProximoRetorno() {
+        return (root, query, cb) -> {
+            if (query.getResultType() != Long.class && query.getResultType() != long.class) {
+                Subquery<LocalDate> proximo = query.subquery(LocalDate.class);
+                Root<InscricaoRetorno> r = proximo.from(InscricaoRetorno.class);
+                proximo.select(cb.least(r.<LocalDate>get("data")))
+                        .where(cb.equal(r.get("inscricaoId"), root.get("id")), cb.isNull(r.get("concluidoEm")));
+                query.orderBy(cb.asc(proximo), cb.desc(root.get("naFilaDesde")), cb.asc(root.get("id")));
+            }
+            return null;
         };
     }
 

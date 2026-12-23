@@ -587,7 +587,7 @@ function gerarRelatorioMd({
     '',
     '- **Tela `09` (`09-alunos-com-atencao-1920-escuro.png` — `alunos-com-atencao`):** no sistema, os selos `"N pontos de atenção"` gerados pelas regras de atenção moram em `/treinador/atualizacoes` (e não em `/treinador/alunos`). A captura foi feita em `/treinador/atualizacoes`, seguindo a regra de capturar a tela real correspondente do produto.',
     '- **Tela `16` (`16-lembretes-1920-escuro.png` — `lembretes`):** o subtítulo `"Exemplo com dados fictícios. Nada é enviado daqui."` é uma string fixa (hardcoded) do componente de produto `app/src/treinador/financeiro/lembretes/PreviaDoEmail.tsx:48` (não vem do seed).',
-    '- **Tela `17` (`17-recebimento-1920-escuro.png` — `recebimento`):** o subtítulo `"Uma cobrança em aberto na Conta do aluno, com o que está ligado e configurado aqui. Dados fictícios."` é uma string fixa (hardcoded) do componente de produto `app/src/treinador/financeiro/PreviaDoRecebimento.tsx:60` (não vem do seed).',
+    '- **Tela `17` (`17-recebimento-1920-escuro.png` — `recebimento`):** o subtítulo `"Dados de exemplo."` é uma string fixa (hardcoded) do componente de produto `app/src/dominio/recebimento.ts` (`AVISO_DADOS_DE_EXEMPLO`; não vem do seed).',
   ];
 
   if (observacoesExtras.length > 0) {

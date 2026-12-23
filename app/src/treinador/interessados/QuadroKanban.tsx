@@ -7,7 +7,7 @@ import type { ContagensInscricoes, FiltroDaFila, InscricaoResumo, SituacaoInscri
 import { etapaDaInscricao, listarInscricoes } from '../../api/rotas';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { instanteRelativo } from '../../dominio/datasRelativas';
-import { dataParaTela, inteiroComMilhar } from '../../dominio/formatos';
+import { centavosParaTela, dataParaTela, inteiroComMilhar } from '../../dominio/formatos';
 import {
   destinoDaColuna,
   destinosDoCartao,
@@ -17,6 +17,7 @@ import {
   linkDoWhatsApp,
   seloDaSituacao,
   seloDoRetorno,
+  seloEsfriando,
   SITUACOES_ENCERRADAS,
   temDuplicidade,
   textoDaColuna,
@@ -145,7 +146,7 @@ export function QuadroKanban({ filtros, contagens, rodada, etapas, aoAbrir, aoMu
       <View style={ladoALado ? estilos.colunasLado : estilos.colunasPilha}>
         {visiveis.map((s) => (
           <View key={s} ref={arraste.alvo(s)} collapsable={false} style={ladoALado ? estilos.colunaLado : null}>
-            <Coluna situacao={s} titulo={rotulo(s)} total={contagem(s)} filtros={filtros} rodada={rodada} movendo={movendo}
+            <Coluna situacao={s} titulo={rotulo(s)} total={contagem(s)} valor={contagens?.valorPropostasPorSituacao?.[s]} filtros={filtros} rodada={rodada} movendo={movendo}
               arraste={arraste} recebe={recebe(s)} aoAbrir={aoAbrir} aoMover={setMover} />
           </View>
         ))}
@@ -217,10 +218,12 @@ function DestinosDoCartao({ situacao, rotuloDaEtapa, aoEscolher }: {
   );
 }
 
-function Coluna({ situacao, titulo, total, filtros, rodada, movendo, arraste, recebe, aoAbrir, aoMover }: {
+function Coluna({ situacao, titulo, total, valor, filtros, rodada, movendo, arraste, recebe, aoAbrir, aoMover }: {
   situacao: SituacaoInscricao;
   titulo: string;
   total: number | undefined;
+  /** Soma das propostas da coluna, em centavos. */
+  valor: number | undefined;
   filtros: FiltrosDoQuadro;
   rodada: number;
   movendo: string | null;
@@ -246,7 +249,9 @@ function Coluna({ situacao, titulo, total, filtros, rodada, movendo, arraste, re
       accessibilityRole="list" accessibilityLabel={`${titulo}: ${inteiroComMilhar(totalDaColuna ?? itens.length)}`}>
       <View style={[estilos.cabecalho, { backgroundColor: cores.superficie3 }]}>
         <Texto variante="bloco" nivel={2}>{titulo}</Texto>
-        <Texto variante="suave" numerico>{totalDaColuna === undefined ? '—' : inteiroComMilhar(totalDaColuna)}</Texto>
+        <Texto variante="suave" numerico>
+          {totalDaColuna === undefined ? '—' : inteiroComMilhar(totalDaColuna)}{valor ? ` · ${centavosParaTela(valor)}` : ''}
+        </Texto>
       </View>
       {mostrando ? <Texto variante="pequeno">{mostrando}</Texto> : null}
       {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} /> : null}
@@ -282,6 +287,7 @@ function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
   const hoje = hojeEmBrasilia();
   const retorno = item.proximoRetorno;
   const seloRetorno = retorno ? seloDoRetorno(retorno.data, hoje) : null;
+  const esfriando = seloEsfriando(item);
   return (
     <ItemArrastavel arraste={arraste} indice={item}>
       {/* `pan-y`: na web por toque, o dedo sobre os cartões ainda rola a página. */}
@@ -296,8 +302,9 @@ function CartaoDoQuadro({ item, arraste, movendo, aoAbrir, aoMover }: {
           <Pressable accessibilityRole="button" accessibilityLabel={`Abrir inscrição de ${item.nome}`} onPress={tocar} style={estilos.abrir}>
             {/* Nome → (a etapa é a coluna) → próximo retorno → responsável; o resto é contexto. Cor só na exceção. */}
             <Texto variante="bloco" numberOfLines={2}>{item.nome}</Texto>
-            {retorno || item.ciclo > 1 || temDuplicidade(item.duplicidade) ? (
+            {esfriando || retorno || item.ciclo > 1 || temDuplicidade(item.duplicidade) ? (
               <View style={estilos.selos}>
+                {esfriando ? <Selo texto={esfriando} tipo="atencao" /> : null}
                 {retorno ? <Selo texto={seloRetorno ? `Retorno: ${seloRetorno.texto}` : `Retorno ${dataParaTela(retorno.data)}`} tipo={seloRetorno?.tipo ?? 'neutro'} /> : null}
                 {item.ciclo > 1 ? <Selo texto={`${item.ciclo}º atendimento`} tipo="neutro" /> : null}
                 {temDuplicidade(item.duplicidade) ? <Selo texto="Possível duplicidade" tipo="atencao" /> : null}
@@ -326,7 +333,7 @@ const estilos = StyleSheet.create({
   colunasPilha: { gap: espaco(1.5) },
   colunaLado: { flex: 1, minWidth: 0 },
   coluna: { flexGrow: 1, borderWidth: 1, borderRadius: RAIO, padding: espaco(1), gap: espaco(1) },
-  cabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: RAIO, paddingHorizontal: espaco(1), minHeight: ALVO_TOQUE },
+  cabecalho: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(1), justifyContent: 'space-between', alignItems: 'center', borderRadius: RAIO, paddingHorizontal: espaco(1), minHeight: ALVO_TOQUE },
   entrada: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },
   cartao: { flexDirection: 'row', alignItems: 'flex-start', borderWidth: 1, borderRadius: RAIO, paddingVertical: espaco(1), paddingRight: espaco(0.5), gap: espaco(0.5) },
   alca: { width: 20, minHeight: 28, alignItems: 'center', justifyContent: 'center' },

@@ -142,11 +142,10 @@ function LayoutComMenu() {
   const semRegistro=verSemRegistro?contadores?.semRegistro??0:0;
   const pontoAtualizacoes=paraRevisar>0;
   const pontoInteressados=inscricoesNovas>0;
-  // Novidades: o estado único da página e da janela; com ele ainda desconhecido, nada (ausente nunca vira zero). A contagem
-  // delas mora só no sino (N4, 21/12): avisos e comunicados da API mais as novidades não vistas; nenhum item do menu as conta.
+  // Novidades: o estado único da página, da janela e do sino. O número do sino é só dos avisos e comunicados (22/12); novidade não
+  // vista vira um ponto nele (com o estado ainda desconhecido, nada), e nenhum item do menu as conta.
   const novidades=useNovidadesDoPainel();
-  const naoVistas=novidades.estado?novidades.naoVistas.length:0;
-  const sino=useSinoDoPainel(naoVistas,!offline);
+  const sino=useSinoDoPainel(novidades.naoVistas.length>0,!offline);
   const comPontos=(i:ItemMenu):ItemMenu=>{
     // O sino está no topo de toda tela (N4, 21/12): o item Início não repete o número dele.
     if(i.caminho==='/treinador') return {...i,ponto:pontoAtualizacoes?'inferior':false};

@@ -1,4 +1,4 @@
-import { Dumbbell } from 'lucide-react-native';
+import { Dumbbell, PersonStanding } from 'lucide-react-native';
 import { useId } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -11,47 +11,50 @@ import { elementoDaWeb } from '../../ui/FaixaRolavel';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { ICONE_DA_SESSAO } from '../treino/ChipDaSessao';
-import { Bloco, CabecalhoQueRecolhe, estiloDoTituloDoBloco, type AtalhoDoBloco, type BlocosRecolhiveis } from './BlocosDoPrescrito';
+import { Bloco, BlocosEmColunas, CabecalhoQueRecolhe, estiloDoTituloDoBloco, type AtalhoDoBloco, type BlocosRecolhiveis } from './BlocosDoPrescrito';
 
 /**
- * O treino do "Prescrição no envio" (`docs/planos/prescricao-no-envio-10-12.md`): cada dia um bloco que abre e fecha
- * (nasce aberto, pedido do Gustavo, exceção à 4.8 do documento de design), o dia de folga num bloco de uma linha e as
- * séries de cada exercício em selos na cor do tipo, os mesmos do editor (`Selo categoria` pela preferência "Cor das
- * séries"). O estado dos dias fechados (`useBlocosRecolhiveis`) mora em quem desenha o painel: os atalhos ficam no topo
- * grudado e a lista embaixo.
+ * O treino e a mobilidade do "Prescrição no envio" (`docs/planos/prescricao-no-envio-22-12.md`): cada sessão (ou seção da
+ * mobilidade) um cartão que abre e fecha (nasce aberto, pedido do Gustavo, exceção à 4.8 do documento de design), em colunas,
+ * com as séries em selos na cor do tipo, os mesmos do editor (`Selo categoria` pela preferência "Cor das séries"); as folgas
+ * juntas num cartão baixo, no fim. O estado dos cartões fechados (`useBlocosRecolhiveis`) mora em quem desenha o painel: os
+ * atalhos ficam no topo grudado e a lista embaixo.
  */
 
 /**
- * Os atalhos dos dias, no chip das abas de sessão do editor: ícone do tipo, dia curto, nome e quantos exercícios (o
- * `DESCANSO` sem contagem); o nome inteiro na dica; a folga apagada e sem abrir. `nomeCompacto` ("Qui", "A") é o que o
- * chip mostra quando os completos não cabem na faixa.
+ * Os atalhos das sessões, no chip das abas de sessão do editor: ícone do tipo, dia curto, nome e quantos exercícios; o nome
+ * inteiro na dica. `nomeCompacto` ("Qui", "A") é o que o chip mostra quando os completos não cabem na faixa.
  */
-export const atalhosDosDias = (dias: DiaDoPrescrito[]): AtalhoDoBloco[] => {
+export const atalhosDosDias = (dias: DiaDoPrescrito[], mobilidade = false): AtalhoDoBloco[] => {
   const compactos = rotulosCompactosDosDias(dias);
   return dias.map((d, i) => ({
-    chave: d.chave, rotulo: d.atalho, titulo: d.titulo, apagado: d.folga, recolhivel: !d.folga, nomeCompacto: compactos[i],
-    Icone: ICONE_DA_SESSAO[d.tipo] ?? Dumbbell, apoio: d.dia, nome: d.nome, contagem: d.descanso ? null : d.exercicios.length,
+    chave: d.chave, rotulo: d.atalho, titulo: d.titulo, recolhivel: true, nomeCompacto: compactos[i],
+    Icone: mobilidade ? PersonStanding : ICONE_DA_SESSAO[d.tipo] ?? Dumbbell, apoio: d.dia, nome: d.nome, contagem: d.exercicios.length,
   }));
 };
 
-/** As chaves dos dias que abrem e fecham (a folga é uma linha). */
-export const blocosDosDias = (dias: DiaDoPrescrito[]) => dias.filter((d) => !d.folga).map((d) => d.chave);
+/** Altura estimada do cartão, para escolher a coluna (não muda ao fechar um cartão: ninguém troca de lugar). */
+const peso = (d: DiaDoPrescrito) => 2 + d.exercicios.reduce((n, e) => n + 1.5 + (e.textos?.length ?? Math.max(1, Math.ceil(e.selos.length / 2))), 0);
 
-/** Os dias, na ordem do plano, cada um num bloco. */
-export function DiasDoPrescrito({ dias, estado, margem }: { dias: DiaDoPrescrito[]; estado: BlocosRecolhiveis; margem: number }) {
+/** As sessões, na ordem do plano, e as folgas no fim. */
+export function DiasDoPrescrito({ dias, folgas = [], estado, margem, umaColuna }: {
+  dias: DiaDoPrescrito[]; folgas?: string[]; estado: BlocosRecolhiveis; margem: number; umaColuna?: boolean;
+}) {
   // Tab até um dia escondido sob o topo grudado: o navegador o traz para logo abaixo dele (WCAG 2.4.11).
   const abaixoDoTopo = { scrollMarginTop: margem } as unknown as ViewStyle;
-  if (dias.length === 0) return <Texto variante="suave">O treino publicado não tem divisões.</Texto>;
   return (
-    <View style={estilos.lista}>
-      {dias.map((d) => (
-        <Bloco key={d.chave} registrar={(no) => estado.registrar(d.chave, no)}>
-          {d.folga
-            ? <Texto variante="suave" testID="dia-de-folga" style={estilos.folga}>{d.linhaDaFolga}</Texto>
-            : <BlocoDoDia dia={d} aberto={!estado.fechados.has(d.chave)} aoAlternar={() => estado.alternar(d.chave)} estiloDoTitulo={abaixoDoTopo} />}
+    <BlocosEmColunas umaColuna={umaColuna} cartoes={[
+      ...dias.map((d) => ({ chave: d.chave, peso: peso(d), conteudo: (
+        <Bloco registrar={(no) => estado.registrar(d.chave, no)}>
+          <BlocoDoDia dia={d} aberto={!estado.fechados.has(d.chave)} aoAlternar={() => estado.alternar(d.chave)} estiloDoTitulo={abaixoDoTopo} />
         </Bloco>
-      ))}
-    </View>
+      ) })),
+      ...(folgas.length > 0 ? [{ chave: 'folgas', peso: 1, conteudo: (
+        <Bloco style={estilos.folgas}>
+          <View testID="dias-de-folga">{folgas.map((f) => <Texto key={f} variante="suave" style={estilos.tabular}>{f}</Texto>)}</View>
+        </Bloco>
+      ) }] : []),
+    ]} />
   );
 }
 
@@ -72,7 +75,7 @@ function BlocoDoDia({ dia, aberto, aoAlternar, estiloDoTitulo }: { dia: DiaDoPre
             {dia.exercicios.map((e) => (
               <View key={e.chave} role="listitem" style={estilos.exercicio}>
                 <Texto style={[estilos.nome, { color: cores.texto }]}>{e.nome}</Texto>
-                {e.selos.length === 0 ? <Texto variante="pequeno">Sem séries.</Texto> : (
+                {e.textos ? e.textos.map((t, i) => <Texto key={i} variante="pequeno">{t}</Texto>) : e.selos.length === 0 ? <Texto variante="pequeno">Sem séries.</Texto> : (
                   <View style={estilos.selos}>{e.selos.map((s) => <SeloDaSerieNaTela key={s.chave} selo={s} />)}</View>
                 )}
               </View>
@@ -85,7 +88,7 @@ function BlocoDoDia({ dia, aberto, aoAlternar, estiloDoTitulo }: { dia: DiaDoPre
 }
 
 /**
- * Um grupo de séries: o selo curto na cor do tipo ("2× 6–8 · Working set · 1 RIR" no PC, "2× 6–8 · WS · 1 RIR" no celular)
+ * Um grupo de séries: o selo curto na cor do tipo ("Working 2× 6–8 · 1 RIR" no PC, "WS 2× 6–8 · 1 RIR" no celular)
  * e o texto inteiro ("2x6 a 8 - Working set · 1 RIR") para o leitor de tela e, na web, na dica do mouse; o selo sai da
  * leitura para não ler "Aquec." e "WS". Também nas séries feitas do registro aberto da lista de treinos concluídos (11/12).
  */
@@ -103,11 +106,12 @@ export function SeloDaSerieNaTela({ selo }: { selo: SeloDaSerie }) {
 }
 
 const estilos = StyleSheet.create({
-  lista: { gap: espaco(1.5) },
-  cabecalho: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1) },
-  titulo: { ...estiloDoTituloDoBloco, flexShrink: 1, flexGrow: 1 },
-  totais: { flexShrink: 0, fontVariant: ['tabular-nums'] },
-  folga: { paddingVertical: espaco(1), paddingHorizontal: espaco(1.5), fontVariant: ['tabular-nums'] },
+  // Sempre em duas linhas: na mesma linha de cartões, um nome comprido não deixa um cabeçalho mais alto que os outros.
+  cabecalho: { gap: 2 },
+  titulo: estiloDoTituloDoBloco,
+  totais: { fontVariant: ['tabular-nums'] },
+  folgas: { paddingVertical: espaco(1), paddingHorizontal: espaco(1.5) },
+  tabular: { fontVariant: ['tabular-nums'] },
   corpo: { paddingHorizontal: espaco(1.5), paddingVertical: espaco(1.5) },
   exercicios: { gap: espaco(2) },
   exercicio: { gap: espaco(0.75) },

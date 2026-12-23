@@ -31,7 +31,7 @@ async function caixa(l: Locator) {
 
 for (const largura of [390, 1280]) {
   test.describe(`${largura} px`, () => {
-    test('página: por mês, busca, filtro vazio e "Ler mais" com vídeo, capítulo e "Abrir no app"', async ({ page }) => {
+    test('página: por mês, busca, filtro vazio e "Ler mais" com vídeo, capítulo e "Ver no app"', async ({ page }) => {
       const servidor = servidorDasNovidades({ adiadoHoje: true });
       const { errosDaPagina } = await abrir(page, largura, '/treinador/novidades', servidor.api);
       await expect(titulo(page)).toBeVisible();
@@ -54,7 +54,7 @@ for (const largura of [390, 1280]) {
       await expect(player).toHaveCount(1);
       await page.getByRole('button', { name: /1:05, Lembretes fictícios/ }).click();
       await expect(page.locator('iframe[src*="start=65"]')).toHaveCount(1);
-      await page.getByRole('button', { name: 'Abrir no app: Agenda fictícia com lembretes' }).click();
+      await page.getByRole('button', { name: 'Ver no app: Agenda fictícia com lembretes' }).click();
       await expect(page).toHaveURL(/\/treinador\/agenda/);
       expect(errosDaPagina).toEqual([]);
     });
@@ -73,11 +73,13 @@ for (const largura of [390, 1280]) {
       await expect(treino.getByRole('button', { name: 'Ler mais: Editor de treino fictício mais rápido' })).toBeVisible();
     });
 
-    test('o sino conta as não vistas e "Marcar todas como vistas" zera', async ({ page }) => {
+    test('o sino mostra só o ponto das não vistas, sem número, e "Marcar todas como vistas" o tira', async ({ page }) => {
       const servidor = servidorDasNovidades({ adiadoHoje: true });
       await abrir(page, largura, '/treinador/ajuda', servidor.api);
-      // A contagem mora só no sino (N4, 21/12), no canto de cima de toda tela do treinador; o menu e o cartão da conta não contam.
-      await expect(page.getByRole('button', { name: '4 notificações não lidas', exact: true })).toBeVisible();
+      // As novidades não entram no número do sino (22/12): só um ponto; o menu e o cartão da conta também não as contam.
+      await expect(page.getByRole('button', { name: 'Notificações, novidade do app não lida', exact: true })).toBeVisible();
+      await expect(page.getByTestId('ponto-do-sino').first()).toBeAttached();
+      await expect(page.getByTestId('contador-do-sino')).toHaveCount(0);
       if (largura >= 1024) {
         await expect(page.getByRole('menubar').getByRole('link', { name: 'Início', exact: true })).toBeVisible();
         await expect(botaoDaConta(page)).toHaveAccessibleName(`Conta de ${TREINADOR.nome}`);
@@ -124,6 +126,20 @@ for (const largura of [390, 1280]) {
       await expect.poll(() => servidor.enviadas.flat()).toContain('nov-teste-treino-rapido');
       await expect(page.getByTestId('nao-vista-nov-teste-treino-rapido')).toHaveCount(0);
       await expect(cartao(page, 'nov-teste-treino-rapido')).toBeVisible();
+    });
+
+    test('`?semana=` (a linha "Novidades da semana" do sino) mostra só aquela semana, e tirar o filtro mostra tudo e limpa o endereço', async ({ page }) => {
+      const servidor = servidorDasNovidades({ adiadoHoje: true });
+      await abrir(page, largura, '/treinador/novidades?semana=2026-11-30', servidor.api);
+      await expect(cartao(page, 'nov-teste-treino-rapido')).toBeVisible();
+      await expect(cartao(page, 'nov-teste-financeiro-pix')).toHaveCount(1);
+      await expect(cartao(page, 'nov-teste-agenda-nova')).toHaveCount(0);
+      await expect(cartao(page, 'nov-teste-correcao-dieta')).toHaveCount(0);
+      await page.screenshot({ path: test.info().outputPath(`novidades-semana-${largura}.png`) });
+      if (largura >= 1024) await filtro(page, '30/11 a 06/12: 2').click();
+      else await page.getByRole('button', { name: /Semana: 30\/11 a 06\/12/ }).click();
+      await expect(cartao(page, 'nov-teste-agenda-nova')).toBeVisible();
+      await expect(page).toHaveURL(/\/treinador\/novidades$/);
     });
 
     test('estado do servidor fora do ar: a página lista sem pontos, sem "Marcar todas" e sem "Só não vistas"', async ({ page }) => {

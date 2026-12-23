@@ -5,10 +5,9 @@ import { fixarHoje } from './aluno';
 import { CHAVE_PIX_FALSA, estadoFinanceiro, FORMAS_COM_PIX, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 
 /**
- * Aba Recebimento › "Formas de recebimento" (11/12, complemento do pedido do Gustavo): o cartão estica até a base junto com as
- * outras duas colunas, a sobra se divide igualmente entre as formas (cada linha com o conteúdo no meio, os interruptores e o
+ * Aba Recebimento › "Formas de recebimento" (11/12, complemento do pedido do Gustavo): o cartão estica até a base do meio, a sobra se divide igualmente entre as formas (cada linha com o conteúdo no meio, os interruptores e o
  * "Sempre ligado" na mesma coluna) e o rodapé "Ligadas agora" resume ao vivo o que está ligado, com selos que levam à linha.
- * "O que o aluno vê" também estica, com as notas do rodapé encostadas na base. Nenhuma regra ou valor salvo muda.
+ * "O que o aluno vê" tem a altura do conteúdo (22/12), sem vazio antes das notas. Nenhuma regra ou valor salvo muda.
  * Só dados fictícios.
  */
 async function abrir(page: Page, estado: EstadoFinanceiro) {
@@ -32,7 +31,7 @@ async function caixa(alvo: Locator) {
 const TITULOS_DAS_COLUNAS = ['Formas de recebimento', 'Recebimento online pela InfinitePay', 'O que o aluno vê'];
 
 for (const [largura, altura] of [[1366, 768], [2560, 1080]] as const) for (const comPix of [false, true]) {
-  test(`${largura} px${comPix ? ', com o Pix gravado' : ''}: formas e prévia terminam juntas, com o rodapé na base; a InfinitePay não passa delas`, async ({ page }) => {
+  test(`${largura} px${comPix ? ', com o Pix gravado' : ''}: as formas vão até a base do meio, com o rodapé nela; trocar a situação da prévia não mexe nelas`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: altura });
     const { errosDaPagina } = await abrir(page, comPix ? estadoFinanceiro({ formas: structuredClone(FORMAS_COM_PIX), chavePixGuardada: CHAVE_PIX_FALSA }) : estadoFinanceiro());
     const cartoes = await Promise.all(TITULOS_DAS_COLUNAS.map((t) => caixa(cartaoCom(page, t))));
@@ -41,12 +40,15 @@ for (const [largura, altura] of [[1366, 768], [2560, 1080]] as const) for (const
       expect(Math.max(...cartoes.map((c) => c.x)) - Math.min(...cartoes.map((c) => c.x))).toBeLessThan(2);
       expect(Math.max(...cartoes.map((c) => c.width)) - Math.min(...cartoes.map((c) => c.width))).toBeLessThan(2);
     } else {
-      // 15/12 (regra 4.10, substitui o "as três terminam juntas" de 11/12): formas e prévia esticam e terminam juntas; o cartão
-      // da InfinitePay tem a altura do conteúdo e acaba até a base delas (a diferença fica no fim da coluna do meio).
-      await expect.poll(async () => {
-        const [formas, infinite, previa] = await Promise.all(TITULOS_DAS_COLUNAS.map(async (t) => { const c = await caixa(cartaoCom(page, t)); return c.y + c.height; }));
-        return Math.abs(formas - previa) <= 2 && infinite <= Math.max(formas, previa) + 1;
-      }).toBe(true);
+      // Regra 4.10: as formas esticam até o fim do meio; a InfinitePay (15/12) e a prévia (22/12, pedido do Gustavo) têm a altura do
+      // conteúdo (a diferença fica no fim da coluna). A prévia muda de altura com a situação e não estica as formas.
+      const fim = async (t: string) => { const c = await caixa(cartaoCom(page, t)); return c.y + c.height; };
+      await expect.poll(async () => (await fim(TITULOS_DAS_COLUNAS[1])) <= (await fim(TITULOS_DAS_COLUNAS[0])) + 1).toBe(true);
+      const antes = await caixa(cartaoCom(page, TITULOS_DAS_COLUNAS[0]));
+      await page.getByRole('radio', { name: 'Acesso pausado', exact: true }).click();
+      await expect(page.getByRole('img', { name: /^Prévia, Acesso pausado:/ })).toBeVisible();
+      expect(await caixa(cartaoCom(page, TITULOS_DAS_COLUNAS[0]))).toEqual(antes);
+      await page.getByRole('radio', { name: 'A vencer', exact: true }).click();
       // Lado a lado, da esquerda para a direita (medidos de novo: os de cima saíram do 1º quadro, antes de as colunas assentarem).
       const lado = await Promise.all(TITULOS_DAS_COLUNAS.map((t) => caixa(cartaoCom(page, t))));
       expect(lado[0].x + lado[0].width).toBeLessThan(lado[1].x);

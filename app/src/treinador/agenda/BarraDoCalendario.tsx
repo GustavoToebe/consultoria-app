@@ -2,6 +2,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { ROTULOS_DAS_VISOES, tituloDoCalendario, VISOES_DO_CALENDARIO, type VisaoDoCalendario } from '../../dominio/agendaCalendario';
+import { escalar } from '../../dominio/preferencias';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Escolha } from '../../ui/Escolha';
@@ -10,6 +12,9 @@ import { Texto } from '../../ui/Texto';
 
 const ANTERIOR: Record<VisaoDoCalendario, string> = { dia: 'Dia anterior', semana: 'Semana anterior', mes: 'Mês anterior', ano: 'Ano anterior' };
 const PROXIMO: Record<VisaoDoCalendario, string> = { dia: 'Próximo dia', semana: 'Próxima semana', mes: 'Próximo mês', ano: 'Próximo ano' };
+
+/** As quatro visões pedem ~246 px; a folga cobre a diferença de peso da escolhida. */
+const LARGURA_DO_SEGMENTO = 248;
 
 const OPCOES_DA_VISAO = VISOES_DO_CALENDARIO.map((v) => ({ valor: v, rotulo: ROTULOS_DAS_VISOES[v] }));
 
@@ -45,7 +50,8 @@ export function PeriodoDoCalendario({ visao, data, aoDeslocar, aoHoje }: {
  * atalhos D, W, M e Y continuam (a tela os escuta). Trocar a visão empilha um passo (quem chama decide).
  */
 export function SegmentoDaVisao({ visao, aoMudar }: { visao: VisaoDoCalendario; aoMudar: (v: VisaoDoCalendario) => void }) {
-  return <Escolha<VisaoDoCalendario> descricao="Visão do calendário" valor={visao} opcoes={OPCOES_DA_VISAO} aoMudar={aoMudar} />;
+  const { fatorTexto } = useTema();
+  return <Escolha<VisaoDoCalendario> largura={escalar(LARGURA_DO_SEGMENTO, fatorTexto)} descricao="Visão do calendário" valor={visao} opcoes={OPCOES_DA_VISAO} aoMudar={aoMudar} />;
 }
 
 const estilos = StyleSheet.create({

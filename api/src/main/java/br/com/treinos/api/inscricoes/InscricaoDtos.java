@@ -17,6 +17,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -226,12 +227,25 @@ public final class InscricaoDtos {
                                   UUID planoComercialId, String planoComercialNome,
                                   /** Texto de "Outro" que a pessoa escreveu na página completa (V116); nulo sem ele. */
                                   String planoOutroTexto,
-                                  OrigemCadastro origemCadastro) {
+                                  OrigemCadastro origemCadastro,
+                                  /** Há retorno pendente de hoje em diante (com ele a inscrição não está esfriando). */
+                                  boolean temRetornoEmDia) {
     }
 
-    /** Contagens no escopo dos filtros (sem a situação). */
+    /** Contagens no escopo dos filtros (sem a situação); o valor é a soma das propostas, em centavos. */
     public record Contagens(Map<SituacaoInscricao, Long> porSituacao, long abertas, long todas, long retornosAtrasados,
-                            long retornosHoje) {
+                            long retornosHoje, Map<SituacaoInscricao, Long> valorPropostasPorSituacao) {
+    }
+
+    /** Ações em lote: de 1 a 100 inscrições, sem repetir. */
+    public record LoteResponsavelRequest(@NotEmpty @Size(max = 100) List<@NotNull UUID> ids, UUID responsavelId) {
+    }
+
+    public record LoteEncerrarRequest(@NotEmpty @Size(max = 100) List<@NotNull UUID> ids, @NotNull SituacaoInscricao situacao,
+                                      @NotNull MotivoEncerramento motivo, @Size(max = 300) String detalhe) {
+    }
+
+    public record LoteResultado(int alteradas) {
     }
 
     public record PaginaInscricoes(List<InscricaoResumo> itens, long total) {
@@ -371,7 +385,7 @@ public final class InscricaoDtos {
     public record AlunoSemelhante(UUID id, String nome) {
     }
 
-    public record DiasAteAceite(Double mediana, Double media) {
+    public record MedianaEMedia(Double mediana, Double media) {
     }
 
     public record PorMotivo(MotivoEncerramento motivo, long quantidade) {
@@ -380,17 +394,28 @@ public final class InscricaoDtos {
     public record PorOrigem(Origem origem, long entradas, long aceites) {
     }
 
-    /** Indicadores do período (Brasília). {@code conversao} nula sem entradas; tempos nulos sem aceites. */
+    /** Situação atual das entradas do período. */
+    public record Funil(long novas, long emContato, long emNegociacao, long aceitas, long recusadas, long desistencias) {
+    }
+
+    public record PorOrigemCadastro(Crm.OrigemCadastro origemCadastro, long entradas, long aceites) {
+    }
+
+    /** {@code responsavelId} e nome nulos = sem responsável. */
+    public record PorResponsavel(UUID responsavelId, String responsavelNome, long entradas, long aceites, double conversao) {
+    }
+
+    /** Valor proposto: em aberto hoje e aceito no período. Centavos nulos sem proposta com valor. */
+    public record Propostas(Long abertasCentavos, long abertasQuantidade, Long aceitasCentavos, long aceitasQuantidade) {
+    }
+
+    /** Indicadores do período (Brasília). {@code conversao} nula sem entradas; tempos nulos sem base. */
     public record Indicadores(LocalDate de, LocalDate ate, long entradas, long pessoas, long aceites, long recusadas,
                               long desistencias, long reaberturas, long aceitesDasEntradas, Double conversao,
-                              DiasAteAceite diasAteAceite, List<PorMotivo> porMotivo, List<PorOrigem> porOrigem,
-                              long aguardandoPagamento, long pagaram, long cortesias) {
-        public Indicadores(LocalDate de, LocalDate ate, long entradas, long pessoas, long aceites, long recusadas,
-                           long desistencias, long reaberturas, long aceitesDasEntradas, Double conversao,
-                           DiasAteAceite diasAteAceite, List<PorMotivo> porMotivo, List<PorOrigem> porOrigem) {
-            this(de, ate, entradas, pessoas, aceites, recusadas, desistencias, reaberturas, aceitesDasEntradas,
-                    conversao, diasAteAceite, porMotivo, porOrigem, 0, 0, 0);
-        }
+                              MedianaEMedia diasAteAceite, List<PorMotivo> porMotivo, List<PorOrigem> porOrigem,
+                              long aguardandoPagamento, long pagaram, long cortesias,
+                              MedianaEMedia horasAtePrimeiroContato, Funil funil, List<PorOrigemCadastro> porOrigemCadastro,
+                              List<PorResponsavel> porResponsavel, Propostas propostas) {
     }
 
     /**

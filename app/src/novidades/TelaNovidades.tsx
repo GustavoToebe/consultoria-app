@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { CheckCheck, Sparkles } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -25,7 +25,7 @@ import { TIPOS, type Novidade } from './leitura';
 import { NesteMes } from './NesteMes';
 import {
   areasDa, areasDoFiltro, arranjoDasNovidades, chipsDoFiltro, contagensDoFiltro, filtrar, FILTRO_NAO_VISTAS, LARGURA_DO_RESUMO, LARGURA_DOS_FILTROS,
-  mesDeHoje, porMes, ROTULO_DO_TIPO, SEM_FILTRO, VAO_DAS_COLUNAS, type FiltroDasNovidades,
+  mesDeHoje, porMes, ROTULO_DO_TIPO, SEM_FILTRO, semanaDoEndereco, VAO_DAS_COLUNAS, type FiltroDasNovidades,
 } from './regras';
 
 /**
@@ -36,7 +36,8 @@ import {
  * (busca + "Filtros" no painel). O feed: por mês (h2 na largura toda), os cartões em colunas independentes (`GradeDoMes`),
  * cada cartão com a data no cabeçalho. Abrir a página não marca nada: cada item conta como visto quando aparece na tela
  * (web), ao abrir o "Ler mais" ou no "Marcar todas como vistas". `?aberta=<id>` abre um item já expandido (a janela de
- * entrada e o teste-guarda usam) e `?filtro=nao-vistas` liga "Só não vistas" assim que o estado do servidor chega.
+ * entrada e o teste-guarda usam) e `?filtro=nao-vistas` liga "Só não vistas" assim que o estado do servidor chega. `?semana=AAAA-MM-DD`
+ * (a linha "Novidades da semana" do sino) mostra só aquela semana, também com a página já aberta; tirar o filtro tira do endereço.
  */
 export function TelaNovidades() {
   return (
@@ -49,11 +50,13 @@ export function TelaNovidades() {
 /** Dentro da `Tela`: só aqui o `useAreaDaTela` enxerga a largura útil. */
 function PaginaDasNovidades() {
   const { lista, estado, naoVistas, marcarVistas } = useNovidades();
-  const { aberta, filtro: filtroDoLink } = useLocalSearchParams<{ aberta?: string; filtro?: string }>();
+  const { aberta, filtro: filtroDoLink, semana: semanaDoLink } = useLocalSearchParams<{ aberta?: string; filtro?: string; semana?: string }>();
+  const semana = semanaDoEndereco(semanaDoLink);
   const { largura } = useAreaDaTela();
   const fixo = useFixoAoRolar();
   const [busca, setBusca] = useState('');
-  const [filtro, setFiltro] = useState<FiltroDasNovidades>(SEM_FILTRO);
+  const [filtro, setFiltro] = useState<FiltroDasNovidades>({ ...SEM_FILTRO, semana });
+  const [semanaAplicada, setSemanaAplicada] = useState(semana);
   // A foto dos ids não vistos de quando "Só não vistas" foi ligado: a lista não encolhe enquanto os itens contam como vistos.
   const [foto, setFoto] = useState<ReadonlySet<string> | null>(null);
   const [doLinkPendente, setDoLinkPendente] = useState(filtroDoLink === FILTRO_NAO_VISTAS);
@@ -70,12 +73,19 @@ function PaginaDasNovidades() {
     setFoto(naoVistasAgora);
   }
 
+  // A semana manda no endereço: outra linha do sino, com a página já aberta, troca o filtro.
+  if (semana !== semanaAplicada) {
+    setSemanaAplicada(semana);
+    setFiltro((atual) => ({ ...atual, semana }));
+  }
+
   /** Todo filtro passa por aqui: tira a foto quando "Só não vistas" liga e a solta quando desliga. Sem estado, nunca liga. */
   const aplicar = (novo: FiltroDasNovidades) => {
     const soNaoVistas = novo.soNaoVistas && !!estado;
     if (soNaoVistas && !filtro.soNaoVistas) setFoto(naoVistasAgora);
     if (!soNaoVistas) setFoto(null);
     setFiltro({ ...novo, soNaoVistas });
+    if (semana && !novo.semana) router.setParams({ semana: undefined });
   };
   /** O conjunto de não vistas que vale para um filtro: a foto, se o filtro em vigor já a tirou; senão as de agora. */
   const naoVistasPara = (f: FiltroDasNovidades) => (f.soNaoVistas && filtro.soNaoVistas && foto ? foto : naoVistasAgora);
@@ -166,7 +176,7 @@ function PaginaDasNovidades() {
         </View>
       ) : (
         <View style={estilos.colunas}>
-          <FiltrosLateraisDasNovidades busca={busca} aoBuscar={setBusca} filtro={filtro} aoMudar={aplicar} contagens={contagens}
+          <FiltrosLateraisDasNovidades busca={busca} aoBuscar={setBusca} filtro={filtro} aoMudar={aplicar} contagens={contagens} naSemana={mostradas.length}
             areas={lateral.areas} alternarAreas={lateral.alternar} comNaoVistas={!!estado} style={[{ width: LARGURA_DOS_FILTROS }, fixo]} />
           <View testID="feed-das-novidades" style={[estilos.feed, estilos.pilha]}>
             {arranjo === 'filtros' ? (

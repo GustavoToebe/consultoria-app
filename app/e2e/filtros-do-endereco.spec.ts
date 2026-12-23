@@ -5,6 +5,7 @@ import type { RetornoPendente } from '../src/api/inscricoesTipos';
 import { json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { COBRANCA_ATRASADA, estadoFinanceiro, PERMISSOES_FINANCEIRO, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { escolherMes } from './seletor-de-mes';
 import { contagensFalsas, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
@@ -219,8 +220,7 @@ for (const largura of [390, 1280]) {
     expect([comJanela?.busca.getAll('situacao'), comJanela?.busca.get('de'), comJanela?.busca.get('ate')]).toEqual([['A_VENCER', 'VENCIDA'], '2026-10-19', '2026-10-26']);
 
     // "Todos os meses" tira só a janela; a situação fica.
-    await janela.click();
-    await page.getByRole('option', { name: 'Todos os meses', exact: true }).click();
+    await escolherMes(page, 'Todos os meses');
     await expect(page).toHaveURL(/\/treinador\/financeiro\?aba=cobrancas&situacao=A_VENCER(%2C|,)VENCIDA$/);
     await expect(page.getByText('Aluno Depois', { exact: true })).toBeVisible();
     await expect(page.getByText('Aluna Atrasada', { exact: true })).toBeVisible();
@@ -251,15 +251,16 @@ test('Financeiro com valores desconhecidos no endereço: Todas, sem janela e sem
 });
 
 for (const largura of [390, 1280]) {
-  test(`Financeiro ?aba=lancamentos&de=&ate= em ${largura}px: o período vai ao pedido e o ✕ do chip tira`, async ({ page }) => {
+  test(`Financeiro ?aba=lancamentos&de=&ate= em ${largura}px: o mês inteiro vai ao pedido, mostra o mês no seletor (sem chip) e "Todos os meses" o tira`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { pedidos, naoTratadas, errosDaPagina } = await abrirFinanceiro(page, '/treinador/financeiro?aba=lancamentos&de=2026-10-01&ate=2026-10-31');
-    const chip = page.getByRole('button', { name: 'Tirar filtro: Data: 01/10/2026 a 31/10/2026' });
-    await expect(chip).toBeVisible();
+    const seletor = page.getByRole('button', { name: 'Mês do lançamento: Outubro 2026. Escolher.' });
+    await expect(seletor).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Tirar filtro/ })).toHaveCount(0);
     const comPeriodo = pedidos.filter((p) => p.caminho === '/financeiro/lancamentos').at(-1);
     expect([comPeriodo?.busca.get('de'), comPeriodo?.busca.get('ate')]).toEqual(['2026-10-01', '2026-10-31']);
 
-    await chip.click();
+    await escolherMes(page, 'Todos os meses', 'Mês do lançamento');
     await expect(page).toHaveURL(/\/treinador\/financeiro\?aba=lancamentos$/);
     await expect.poll(() => pedidos.filter((p) => p.caminho === '/financeiro/lancamentos').at(-1)?.busca.get('de')).toBeNull();
     expect(naoTratadas).toEqual([]);
