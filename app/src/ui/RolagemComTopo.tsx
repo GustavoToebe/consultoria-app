@@ -113,6 +113,9 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
   const [folga, setFolga] = useState(0);
   const conferirFolga = useCallback(() => {
     const m = medidas.current;
+    // Na web o conteúdo pode ser medido antes da janela: decidir com janela 0 liga a folga, a margem abaixo a segura ligada
+    // (o recuo não dispara nova medida) e ela só sai depois, puxando a tela 52 px debaixo do toque.
+    if (!m.janela) return;
     // Tela que (já) não rola: a barra de baixo volta.
     if (m.total - m.janela <= TOPO_DA_BARRA) {
       estadoDaBarra.current = BARRA_VISIVEL;
@@ -125,7 +128,7 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
     m.folga = nova;
     setFolga(nova);
   }, [dona, barra, folgaDoBalao]);
-  useEffect(() => { if (medidas.current.janela) conferirFolga(); }, [conferirFolga]);
+  useEffect(conferirFolga, [conferirFolga]);
   const registrar = useCallback((chave: string, vista: View | null) => {
     if (vista) alvos.current.set(chave, vista);
     else alvos.current.delete(chave);
