@@ -32,6 +32,9 @@ export const GRUPOS_DE_MODELOS: GrupoDeModelos[] = [
   { rotulo: 'Mobilidade', tipos: ['MOBILIDADE'], funcionalidade: 'MOBILIDADE' },
 ];
 
+/** A área (aba) de um tipo de modelo: as coleções se filtram pelos tipos dela. */
+export const areaDoTipo = (tipo: TipoReceita): GrupoDeModelos => GRUPOS_DE_MODELOS.find((g) => g.tipos.includes(tipo)) ?? GRUPOS_DE_MODELOS[0];
+
 /** Grupos que o plano da consultoria libera (`liberadas` ausente = todos). Mobilidade desligada some do Planejamento. */
 export function gruposLiberados(liberadas?: readonly string[]): GrupoDeModelos[] {
   return GRUPOS_DE_MODELOS.filter((g) => g.funcionalidade === undefined || temFuncionalidade(liberadas, g.funcionalidade));
@@ -105,10 +108,11 @@ export const rotuloNovoModelo = (tipo: TipoReceita): string => `${NOME[tipo].fem
 /** Botão e título da folha que guardam parte de um plano como modelo: "Salvar como dia de treino". */
 export const rotuloSalvarComo = (tipo: TipoReceita): string => `Salvar como ${NOME[tipo].nome}`;
 
-/** Aviso depois de salvar: "Dia de treino salvo no Planejamento." */
-export function avisoModeloSalvo(tipo: TipoReceita): string {
+/** Aviso depois de salvar: "Dia de treino salvo no Planejamento."; `semColecao` = salvou, mas a coleção escolhida não entrou. */
+export function avisoModeloSalvo(tipo: TipoReceita, semColecao = false): string {
   const { nome, feminino } = NOME[tipo];
-  return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} ${feminino ? 'salva' : 'salvo'} no Planejamento.`;
+  const salvo = `${nome.charAt(0).toUpperCase()}${nome.slice(1)} ${feminino ? 'salva' : 'salvo'} no Planejamento`;
+  return semColecao ? `${salvo}, mas sem a coleção. Escolha-a lá, em “Renomear ou mudar de coleção”.` : `${salvo}.`;
 }
 
 /** Semanas, dietas e pacotes são aplicados ao aluno; as peças entram dentro dos editores. */

@@ -23,7 +23,7 @@ const PC = { width: 1440, height: 1000 };
 function diaFicticio(): ConteudoTreino {
   const supino = exercicio('ex-supino', {
     nome: 'Supino de teste', modalidade: 'LIVRE', series: [
-      serie('s-aq', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: carga('PERCENTUAL_WS', 40), descansoSegundos: 60 }),
+      serie('s-aq', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: carga('PERCENTUAL_WS', 40) }),
       serie('s-fs', { tipo: 'FEEDER', repsMin: 3, repsMax: 3, carga: carga('PERCENTUAL_WS', 70), descansoSegundos: 90 }),
       // A WS como o "+ WS" a cria (o padrão da metodologia: 3 a 6, carga de trabalho, RIR 0), como nos modelos do Bruce.
       serie('s-ws1', { repsMin: 3, repsMax: 6, esforco: rir(0), descansoSegundos: 120 }),

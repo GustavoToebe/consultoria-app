@@ -211,7 +211,7 @@ export function TelaPlanejamento() {
       <Botao rotulo="Excluir modelo" tipo="perigoTexto" Icone={Trash2} cheio aoTocar={() => { setExcluir(menu); setMenu(null); }} />
     </Folha> : null}
     {formulario ? <FolhaNovoModelo key={'id' in formulario ? formulario.id : 'novo'} receita={'id' in formulario ? formulario : null}
-      pastaInicial={'id' in formulario ? null : formulario.pastaId} tipo={tipo} colecoes={colecoes.dados ?? []} aoCriarColecao={colecoes.recarregar}
+      pastaInicial={'id' in formulario ? null : formulario.pastaId} tipo={tipo} colecoes={colecoes.dados ?? []} modelos={modelos.erro ? undefined : modelos.dados} aoCriarColecao={colecoes.recarregar}
       aoFechar={fecharFormulario} aoSalvar={async (nome, descricao, pastaId, modo) => {
       if (!('id' in formulario)) {
         const novo = await criarReceita({ tipo, nome, descricao, pastaId, conteudo: conteudoInicial(tipo, CONFIGURACAO_PADRAO) });
@@ -221,7 +221,7 @@ export function TelaPlanejamento() {
         router.push({ pathname: '/treinador/planejamento/modelo/[id]/editar', params: { id: novo.id, ...(colar ? { colar: '1' } : {}), ...(modo ? { modo } : {}) } });
       } else { await alterarReceita(formulario.id, { ...formulario, nome, descricao, pastaId }); secoes.abrir(chaveDaColecao(formulario.tipo, pastaId)); fecharFormulario(); modelos.recarregar(); }
     }} /> : null}
-    {organizar ? <FolhaColecoes colecoes={colecoes.dados} erroDasColecoes={colecoes.erro} modelos={modelos.erro ? undefined : modelos.dados} inicialId={organizar.editarId}
+    {organizar ? <FolhaColecoes area={grupo} colecoes={colecoes.dados} erroDasColecoes={colecoes.erro} modelos={modelos.erro ? undefined : modelos.dados} inicialId={organizar.editarId}
       aoFechar={() => setOrganizar(null)} atualizar={atualizar} /> : null}
     {aplicar ? <AplicarAoAluno modelo={aplicar} aoFechar={() => setAplicar(null)} aoAplicar={(id, nome) => { setAplicar(null); avisar(mensagemCopiaCriada(nome), 'sucesso'); router.push(`/treinador/alunos/${id}`); }} /> : null}
     <PainelConfirmacao visivel={!!excluir} titulo={`Excluir “${excluir?.nome ?? ''}”?`} mensagem="As cópias dos alunos e as metodologias já vinculadas permanecem iguais." rotuloConfirmar="Excluir modelo" perigo aoCancelar={() => setExcluir(null)} aoConfirmar={() => {

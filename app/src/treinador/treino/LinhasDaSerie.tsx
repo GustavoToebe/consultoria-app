@@ -91,7 +91,7 @@ export function LinhaDoTipoETecnica({ grupo: g, config, tipos, problemas, aoAlte
   const largura = { flexGrow: 1, flexBasis: escalar(MINIMO_DO_SELECT, fatorTexto), maxWidth: escalar(LARGURA_DO_SELECT, fatorTexto) };
   const aoTecnica = (v: EscolhaDeTecnica) => aoAlterar({ tecnica: v === 'NENHUMA' ? null : tecnicaVazia(v, padraoDaTecnica(config, v)) });
   return <LinhaDoFormulario nome={semTecnica ? 'Tipo' : 'Tipo e técnica'} info={[infoTipo.botao, infoTecnica.botao]}
-    dica={dicaDe(<ErroDoCampo key="erro" mensagem={problemas?.erros.tipo} />, <AvisoDoCampo key="aviso" mensagem={problemas?.avisos.tipo} />, infoTipo.explicacao, infoTecnica.explicacao,
+    dica={dicaDe(<ErroDoCampo key="erro" mensagem={problemas?.erros.tipo} />, <ErroDoCampo key="erro-tecnica" mensagem={problemas?.erros.tecnica} />, <AvisoDoCampo key="aviso" mensagem={problemas?.avisos.tipo} />, infoTipo.explicacao, infoTecnica.explicacao,
       semTecnica ? null : textoPequeno(foraDaTecnica),
       aoRestPauseNaUltima && podeRestPauseNaUltima(g, config)
         ? <View key="rp" style={estilos.acaoDaDica}><Botao rotulo="Aplicar Rest-pause só na última série" tipo="secundario" aoTocar={aoRestPauseNaUltima} /></View> : null)}>

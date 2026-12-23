@@ -1,6 +1,6 @@
 import type { PastaModelo, Receita } from '../api/tipos';
 import {
-  agruparPorColecao, colecaoDoDigitado, contagemDaColecao, ERRO_NOME_DO_MODELO_VAZIO, ERRO_NOME_REPETIDO, erroDoNomeDoModelo, ERRO_NOME_VAZIO, erroDoNomeDaColecao, filtrarModelos, mensagemDeExcluirColecao,
+  agruparPorColecao, colecaoDoDigitado, colecoesDaArea, contagemDaColecao, ERRO_NOME_DO_MODELO_VAZIO, ERRO_NOME_EM_OUTRA_AREA, ERRO_NOME_REPETIDO, erroDoNomeDoModelo, ERRO_NOME_VAZIO, erroDoNomeDaColecao, filtrarModelos, mensagemDeExcluirColecao,
   modelosPorColecao, resumoDeModelos, SEM_COLECAO,
 } from './colecoes';
 
@@ -118,5 +118,34 @@ describe('folha de novo modelo', () => {
     expect(erroDoNomeDoModelo('')).toBe(ERRO_NOME_DO_MODELO_VAZIO);
     expect(erroDoNomeDoModelo('   ')).toBe(ERRO_NOME_DO_MODELO_VAZIO);
     expect(erroDoNomeDoModelo(' Semana A ')).toBeNull();
+  });
+});
+
+describe('coleções por área do Planejamento', () => {
+  const colecoes = [c('t', 'Hipertrofia'), c('d', 'Cutting'), c('v', 'Vazia'), c('m', 'Mista')];
+  const modelos = [m('A', 't'), m('B', 'd', { tipo: 'PLANO_DIETA' }), m('C', 'm'), m('D', 'm', { tipo: 'REFEICAO' })];
+  const ids = (lista: readonly PastaModelo[]) => lista.map((x) => x.id);
+
+  it('mostra as da área, as vazias e a atual; a mista aparece nas duas', () => {
+    expect(ids(colecoesDaArea(colecoes, modelos, ['PLANO_TREINO', 'SERIES']))).toEqual(['t', 'v', 'm']);
+    expect(ids(colecoesDaArea(colecoes, modelos, ['PLANO_DIETA', 'REFEICAO']))).toEqual(['d', 'v', 'm']);
+    expect(ids(colecoesDaArea(colecoes, modelos, ['PLANO_TREINO'], 'd'))).toEqual(['t', 'd', 'v', 'm']);
+  });
+
+  it('sem os modelos (não carregaram) nenhuma some', () => {
+    expect(ids(colecoesDaArea(colecoes, undefined, ['PLANO_TREINO']))).toEqual(['t', 'd', 'v', 'm']);
+  });
+
+  it('a contagem e a exclusão dizem quantos são de outras áreas', () => {
+    expect(contagemDaColecao(3, 2)).toBe('3 modelos, 2 de outras áreas');
+    expect(contagemDaColecao(2, 1)).toBe('2 modelos, 1 de outra área');
+    expect(mensagemDeExcluirColecao(3, 2)).toBe('Os 3 modelos continuam no Planejamento, em Sem coleção. 2 são de outras áreas.');
+    expect(mensagemDeExcluirColecao(2, 1)).toBe('Os 2 modelos continuam no Planejamento, em Sem coleção. 1 é de outra área.');
+  });
+
+  it('nome repetido: a frase diz quando a outra coleção não está à vista', () => {
+    const visiveis = colecoesDaArea(colecoes, modelos, ['PLANO_TREINO']);
+    expect(erroDoNomeDaColecao('cutting', colecoes, undefined, visiveis)).toBe(ERRO_NOME_EM_OUTRA_AREA);
+    expect(erroDoNomeDaColecao('vazia', colecoes, undefined, visiveis)).toBe(ERRO_NOME_REPETIDO);
   });
 });

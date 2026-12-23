@@ -1,5 +1,6 @@
 import type { Configuracao, ExercicioPlano, Problema, ResultadoValidacao, Serie, Sessao, TecnicaDeGrupo } from '../api/tipos';
 import { DESCANSO_MAXIMO_DO_GRUPO, grupoEmSequencia, MAXIMO_DE_VOLTAS, MAXIMO_POR_GRUPO, MINIMO_POR_GRUPO } from './combinacoes';
+import { problemasDoAquecimento } from './camposDoAquecimento';
 import { TIPOS_DE_GRUPO, tipoPorCodigo } from './metodologia';
 import { problemasDaSerie, temEtapaEmPercentual } from './validacaoDeSerie';
 import { videoValido } from './video';
@@ -56,7 +57,8 @@ const modoDe = (s: Serie) => s.carga?.modo ?? 'NENHUMA';
 /** Série de trabalho: a referência da carga do dia. A mesma regra de `Serie.deTrabalho()` da API. */
 export const serieDeTrabalho = (s: Serie): boolean => modoDe(s) === 'CARGA_TRABALHO';
 
-function avisosDoTipo(c: Coletor, s: Serie, caminho: string, metodologia: Configuracao, tiposAvisados: Set<string>) {
+/** O que depende da metodologia: tipo fora dela, aquecimento com campo que não leva e RIR 0 na preparação. */
+function problemasDoTipo(c: Coletor, s: Serie, caminho: string, metodologia: Configuracao, tiposAvisados: Set<string>) {
   if (vazio(s.tipo)) return;
   const codigo = s.tipo!.trim();
   const definicao = tipoPorCodigo(metodologia, codigo);
@@ -67,8 +69,9 @@ function avisosDoTipo(c: Coletor, s: Serie, caminho: string, metodologia: Config
     }
     return;
   }
-  if (s.esforco?.rir === 0 && (definicao.papel === 'AQUECIMENTO' || definicao.papel === 'PREPARACAO')) {
-    c.aviso(junta(caminho, 'esforco.rir'), 'RIR 0 (até a falha) em série de aquecimento ou preparação: confira se é isso mesmo.');
+  for (const [campo, mensagem] of Object.entries(problemasDoAquecimento(s, metodologia))) c.erro(junta(caminho, campo), mensagem);
+  if (s.esforco?.rir === 0 && definicao.papel === 'PREPARACAO') {
+    c.aviso(junta(caminho, 'esforco.rir'), 'RIR 0 (até a falha) em série de preparação: confira se é isso mesmo.');
   }
 }
 
@@ -97,7 +100,7 @@ function validarExercicioNoColetor(c: Coletor, e: ExercicioPlano, caminho: strin
     c.uid(s.uid, cs);
     for (const [campo, mensagem] of Object.entries(problemasDaSerie(s, cardio))) c.erro(junta(cs, campo), mensagem);
     if (!cardio) {
-      if (metodologia) avisosDoTipo(c, s, cs, metodologia, tiposAvisados);
+      if (metodologia) problemasDoTipo(c, s, cs, metodologia, tiposAvisados);
       const modo = modoDe(s);
       if (modo === 'PERCENTUAL_WS') temPercentual = true;
       if (modo === 'CARGA_FIXA' && e.unidade === 'nenhuma') c.erro(junta(cs, 'carga.modo'), 'Carga fixa só em exercício com carga.');

@@ -4,6 +4,7 @@ import {
   criarGrupo,
   desfazerGrupo,
   gruposDaSessao,
+  inserirExerciciosApos,
   juntarAoGrupo,
   juntarComAnterior,
   limparGrupos,
@@ -244,5 +245,35 @@ describe('limpar grupos', () => {
     const r = limparGrupos(s);
     expect(marcas(r)).toEqual([null, 'g1', 'g1']);
     expect(r.grupos.map((g) => g.uid)).toEqual(['g1']);
+  });
+});
+
+describe('inserirExerciciosApos', () => {
+  const novos = [ex('Novo 1'), ex('Novo 2')];
+  const inserir = (ancora: string | null | undefined) => {
+    const r = inserirExerciciosApos(exemplo(), ancora, novos);
+    return { ordem: nomes(r), marcas: marcas(r), depoisDe: r.depoisDe?.nome ?? null };
+  };
+
+  it('depois do exercício solto, na ordem', () => {
+    expect(inserir('Agachamento')).toEqual({
+      ordem: ['Supino', 'Remada', 'Agachamento', 'Novo 1', 'Novo 2', 'Rosca', 'Tríceps', 'Elevação'],
+      marcas: ['g1', 'g1', null, null, null, 'g2', 'g2', 'g2'], depoisDe: 'Agachamento',
+    });
+  });
+
+  it('num membro do grupo, ou no grupo, entra depois do grupo inteiro e solto', () => {
+    const esperado = { ordem: ['Supino', 'Remada', 'Novo 1', 'Novo 2', 'Agachamento', 'Rosca', 'Tríceps', 'Elevação'], marcas: ['g1', 'g1', null, null, null, 'g2', 'g2', 'g2'], depoisDe: 'Remada' };
+    expect(inserir('Supino')).toEqual(esperado);
+    expect(inserir('g1')).toEqual(esperado);
+  });
+
+  it('sem âncora, com uma que saiu da sessão ou depois do último: no fim, sem aviso', () => {
+    for (const ancora of [null, undefined, 'saiu', 'g2', 'Elevação']) {
+      const r = inserir(ancora);
+      expect(r.ordem.slice(-2)).toEqual(['Novo 1', 'Novo 2']);
+      expect(r.depoisDe).toBeNull();
+    }
+    expect(nomes(inserirExerciciosApos({ exercicios: [], grupos: [] }, null, novos))).toEqual(['Novo 1', 'Novo 2']);
   });
 });

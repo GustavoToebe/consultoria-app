@@ -80,7 +80,7 @@ function conteudoDeTreino(): ConteudoTreino {
             'supino',
             'Supino reto',
             [
-              serie('supino-wu', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: { modo: 'NENHUMA' }, descansoSegundos: 45 }),
+              serie('supino-wu', { tipo: 'WARM_UP', repsMin: 12, repsMax: 15, carga: { modo: 'NENHUMA' }, descansoSegundos: null }),
               serie('supino-f1', { tipo: 'FEEDER', repsMin: 3, repsMax: 3, carga: { modo: 'PERCENTUAL_WS', percentualMin: 50, percentualMax: null } }),
               serie('supino-f2', { tipo: 'FEEDER', repsMin: 3, repsMax: 3, carga: { modo: 'PERCENTUAL_WS', percentualMin: 70, percentualMax: null } }),
               serie('supino-w', { esforco: { rir: 1, rpe: null }, alvoExtra: 'Pausa de um segundo no peito' }),

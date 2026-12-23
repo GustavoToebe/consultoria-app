@@ -37,6 +37,7 @@ export function PrescricaoPadraoDoTipo({ tipo: t, config, problemas: p, aoMudar 
 }) {
   const { cores, fatorTexto } = useTema();
   const carga = t.cargaPadrao;
+  const aquecimento = t.papel === 'AQUECIMENTO';
   const e = subProblemas(p, 'cargaPadrao');
   const ws = tipoTrabalho(config) ?? 'WS';
   const { opcoes, marcado } = escolhaDeCargaDoPapel(config, t.papel, carga?.modo ?? 'NENHUMA', 'kg', 'padrao', t.codigo);
@@ -92,11 +93,11 @@ export function PrescricaoPadraoDoTipo({ tipo: t, config, problemas: p, aoMudar 
         <CampoDaSerie rotulo={`Máximo (${sufixo})`} unidade={depoisDaFaixa} valor={max ?? null} mascara={mascara} erro={emKg ? e.kgMax : e.percentualMax} aoMudar={(v) => mudarFaixa(min ?? null, v)} />
       </View> : null}
       {/* O mesmo RIR da série: "—" (não prescrito), 0 (falha) a 10. Escolher troca um RPE antigo que houvesse. */}
-      <EscolhaDoRir rotulo="RIR" rotuloAcessivel="RIR padrão" valor={t.esforcoPadrao?.rir ?? null} style={largura(LARGURA_DO_RIR)}
-        aoMudar={(rir) => aoMudar({ esforcoPadrao: rir == null ? null : { rir, rpe: null } })} />
+      {aquecimento ? null : <EscolhaDoRir rotulo="RIR" rotuloAcessivel="RIR padrão" valor={t.esforcoPadrao?.rir ?? null} style={largura(LARGURA_DO_RIR)}
+        aoMudar={(rir) => aoMudar({ esforcoPadrao: rir == null ? null : { rir, rpe: null } })} />}
     </View>
     {frases.length ? <View style={estilos.frases}>{frases.map((m) => <ErroDoCampo key={m} mensagem={m} />)}</View> : null}
-    {t.esforcoPadrao?.rpe != null ? <Texto variante="pequeno">Este tipo tem RPE {t.esforcoPadrao.rpe.toLocaleString('pt-BR')} como padrão. Escolher um RIR troca o RPE.</Texto> : null}
+    {aquecimento ? <Texto variante="pequeno">Aquecimento não leva RIR, técnica nem descanso.</Texto> : t.esforcoPadrao?.rpe != null ? <Texto variante="pequeno">Este tipo tem RPE {t.esforcoPadrao.rpe.toLocaleString('pt-BR')} como padrão. Escolher um RIR troca o RPE.</Texto> : null}
     <View style={[estilos.resumo, { backgroundColor: cores.superficie3 }]}>
       <Texto variante="rotulo" cor={cores.texto}>Séries novas:</Texto>
       <Texto numerico cor={cores.texto} style={estilos.encolhe}>{resumo || '—'}</Texto>

@@ -1,5 +1,6 @@
 package br.com.treinos.api.receitas;
 
+import br.com.treinos.api.consultoria.ConfiguracaoConsultoria;
 import br.com.treinos.api.mobilidade.ValidadorMobilidade;
 import br.com.treinos.api.receitas.Receita.Tipo;
 import br.com.treinos.api.receitas.SemanasPadrao.Modelo;
@@ -37,9 +38,12 @@ class SemanasPadraoTest {
         ValidadorTreino treino = new ValidadorTreino(videos);
         ValidadorMobilidade mobilidade = new ValidadorMobilidade(videos);
         for (Modelo modelo : SemanasPadrao.semanas()) {
-            var resultado = treino.validar((ConteudoTreino) modelo.conteudo(), null, null);
+            ConteudoTreino conteudo = (ConteudoTreino) modelo.conteudo();
+            var resultado = treino.validar(conteudo, null, null);
             assertThat(resultado.erros()).as(modelo.nome()).isEmpty();
             assertThat(resultado.avisos()).as(modelo.nome()).isEmpty();
+            // Aplicada, a semana recebe a metodologia: o aquecimento de fábrica já segue a regra dela.
+            assertThat(conteudo.semCamposDoAquecimento(ConfiguracaoConsultoria.padrao())).as(modelo.nome()).isEqualTo(conteudo);
         }
         for (Modelo modelo : SemanasPadrao.dias()) {
             var resultado = treino.validar((ConteudoTreino) modelo.conteudo(), null, null);

@@ -55,7 +55,7 @@ Na reunião o treinador do piloto montou o treino no editor e não achou control
 | D19 | Botões novos com alvo de toque de 44 px e fonte mínima de 12 | `ALVO_TOQUE = 44` (`tokens.ts:563`); `docs/design-e-front.md` | Regra do projeto |
 
 ## Passos
-- [ ] 1. Regra pura e testes: inserir exercícios depois de um ponto, coleções da área, acrescentar séries com limite — executor: executor · tamanho: P · migration: não · APK: não · API: nenhuma · commit: —
+- [x] 1. Regra pura e testes: inserir exercícios depois de um ponto, coleções da área, acrescentar séries com limite — executor: executor · tamanho: P · migration: não · APK: não · API: nenhuma · commit: —
   - `app/src/dominio/combinacoes.ts`: nova `inserirExerciciosApos(s, ancora, novos)` ao lado de `moverExercicio`. A âncora é um exercício ou um grupo; sem âncora, no fim. Se o exercício está dentro de um grupo, inserir depois do grupo inteiro (os membros são ligados por `grupoUid` e precisam ficar contíguos; separar faz o validador recusar publicar). Teste em `combinacoes.test.ts`.
   - `app/src/dominio/colecoes.ts`: nova `colecoesDaArea(colecoes, modelos, tiposDaArea, manter?)`: entram a coleção com modelo de algum tipo da área, a coleção sem nenhum modelo e a `manter` (a atual do modelo que se edita). Teste em `colecoes.test.ts`.
   - `app/src/dominio/editorTreino.ts`: nova `acrescentarSeries(atuais, novas)` ao lado de `seriesDaReceita`; devolve nulo acima de `LIMITE_SERIES`. Teste em `editorTreino.test.ts`.
@@ -65,7 +65,7 @@ Na reunião o treinador do piloto montou o treino no editor e não achou control
   - "Importar de texto" continua para semana e plano do aluno; só o modo `unica`, alcançado pelo modelo de dia, perde a entrada. Pacote não referencia modelo de dia (hipótese do rascunho, `EditorModelo.tsx` não reconferido).
   - Risco: com a opção "dia" fora, o "Usar modelo" da sessão vazia abre só "Usar semana de treino", que troca as sessões do plano inteiro (a folha já avisa e há Desfazer). Não mudar o botão: um e2e o espera na sessão vazia (`editor-clareza.spec.ts`, linha não reconferida).
   - Testes: `planejamento-colecoes.spec.ts` (chip "Dias de treino") e `editor-de-treino-reorganizado.spec.ts` (⋯ da sessão), `modelos.test.ts` e `receitasDeSeries.test.ts`. Os e2e que só usam `SESSAO_TREINO` como resposta falsa de rota seguem.
-- [ ] 3. Exercício novo entra depois do selecionado (C78) — executor: executor · tamanho: P · migration: não · APK: não · API: nenhuma · commit: —
+- [x] 3. Exercício novo entra depois do selecionado (C78) — executor: executor · tamanho: P · migration: não · APK: não · API: nenhuma · commit: —
   - `treinador/treino/EditorDeTreino.tsx:503`: trocar `[...lista, ...novos]` por `inserirExerciciosApos`, via `mudarGrupos` (não `mudarExercicios`, porque a regra mexe em exercícios e grupos). Âncora = seleção explícita (`exercicioSelecionadoUid`, `:113`, ou o grupo escolhido); não usar `escolhidoEm(true)`, que em duas colunas devolve o primeiro exercício mesmo sem toque (hipótese do rascunho, não reconferida). O cardio entra pelo mesmo caminho.
   - O primeiro dos novos continua escolhido; mostrar aviso "Adicionado depois de “X”." só quando não foi para o fim. Não mexer na troca de exercício.
   - Testes: e2e (selecionar o 2º de 4, adicionar, conferir o novo em 3º; sem seleção, vai ao fim; selecionado dentro de grupo, entra depois do grupo). Conferir os outros e2e que usam "Adicionar exercício": sem seleção continuam no fim.
@@ -85,11 +85,11 @@ Na reunião o treinador do piloto montou o treino no editor e não achou control
   - **7a e 7b feitos (sem commit), 17/11, executor-front:** só o nome (a variante `destaque` é o H2). Rótulo "Usar receita", nome acessível "Usar receita de séries" (WCAG 2.5.3: o texto visível precisa estar no nome; e2e trocados), título da folha "Usar receita", linha do Planejamento (`planejamento/modelos.ts`); sem séries o botão sai do título e fica só no estado vazio, para não haver dois iguais. Ajuda (`ajuda/conteudo.ts:273`) feita com o H2 (sem commit, 17/11): nome "Usar receita", posição com e sem séries, Substituir/Acrescentar com desfazer.
   - 7a. `CartaoExercicio.tsx:144`: `rotulo="Usar receita"`; manter `rotuloAcessivel="Usar uma receita de séries"` (e2e o usam com `exact`). A cor não entra (D17).
   - 7b. (D13) `treino/EditorSeries.tsx`: prop opcional `aoUsarReceita` que mostra "Usar receita" no estado vazio; o editor de modelo do Planejamento não passa a prop; `CartaoExercicio` repassa só quando não é cardio. Depois do passo 4 (os dois mexem em `CartaoExercicio.tsx`).
-- [ ] 8. "Organizar coleções" e o formulário só com as coleções da área (C85, C88) — executor: executor · tamanho: P · migration: não · APK: não · API: nenhuma · commit: —
+- [x] 8. "Organizar coleções" e o formulário só com as coleções da área (C85, C88) — executor: executor · tamanho: P · migration: não · APK: não · API: nenhuma · commit: —
   - `planejamento/index.tsx:167,211` (`OrganizarColecoes`) recebe `colecoesDaArea(...)`; título e texto dizem a área ("Coleções de treino"). `:202` (campo "Coleção" do formulário): mesma lista, mantendo a coleção atual do modelo (`manter`).
   - Excluir: a coleção pode ter modelos de outras áreas; a mensagem diz quantos modelos passam para "Sem coleção" e quantos são de outras áreas. Limite aceito (D8): coleção criada em Treino e ainda vazia aparece também em Dieta até receber um modelo.
   - e2e: `planejamento-colecoes.spec.ts` e caso novo (coleção só de dieta não aparece em Treino; coleção vazia aparece). Atualizar o `AGENTS.md` (item do Planejamento no app).
-- [ ] 9. Salvar modelo ou receita já escolhendo a coleção (C87, C86) — executor: executor · tamanho: M · migration: não · APK: não · API: nenhuma (D10, duas chamadas existentes) · commit: —
+- [x] 9. Salvar modelo ou receita já escolhendo a coleção (C87, C86) — executor: executor · tamanho: M · migration: não · APK: não · API: nenhuma (D10, duas chamadas existentes) · commit: —
   - 9a. `treinador/FolhaSalvarReceita.tsx` (hoje nome e descrição): campo "Coleção" com as coleções da área, "Sem coleção" e "Nova coleção" com nome na hora (`criarPastaModelo`). `aoSalvar` passa a receber a `pastaId`.
   - 9b. As chamadas que usam a folha (treino em séries e semana, dieta, mobilidade, pacote) passam a `pastaId`; semana e dieta fazem `alterarReceita` depois. Se a coleção falhar depois de salvar, avisar e manter o modelo salvo. Coordenar com o plano da dieta, que também mexe em `FolhasDaDieta.tsx`.
   - 9c. (D11) "Sem coleção" nasce recolhida quando há outra coleção com modelos. Ajustar `planejamento-colecoes.spec.ts` e o `AGENTS.md`.
@@ -129,4 +129,5 @@ Na reunião o treinador do piloto montou o treino no editor e não achou control
 - Editar o exercício da biblioteca a partir do plano (C76): não existe e não foi pedido.
 
 ## O que ficou para trás
+- Passos 1, 3, 8, 9a e 9b entregues em 23/12 na branch `decisoes-editor-23-12` ([decisoes-editor-23-12.md](decisoes-editor-23-12.md)).
 - (nada ainda)

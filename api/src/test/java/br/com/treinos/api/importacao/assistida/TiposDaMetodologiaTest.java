@@ -90,6 +90,18 @@ class TiposDaMetodologiaTest {
         assertThat(r.sessoes().getFirst().exercicios().getFirst().nome()).isEqualTo("Supino");
     }
 
+    @Test
+    void aquecimentoLidoPerdeDescansoTecnicaEEsforco() {
+        ConteudoTreino lido = treino("AQ", "WS").comExercicios(e -> e.comSeries(e.uid(), e.series().stream()
+                .map(s -> s.comDescanso(60).comEsforco(ConteudoTreino.Esforco.deRir(3))).toList()));
+        List<Serie> r = TiposDaMetodologia.normalizar(lido, PADRAO).sessoes().getFirst().exercicios().getFirst().series();
+        assertThat(r.get(0).tipo()).isEqualTo("WARM_UP");
+        assertThat(r.get(0).descansoSegundos()).isNull();
+        assertThat(r.get(0).esforco()).isNull();
+        assertThat(r.get(1).descansoSegundos()).isEqualTo(60);
+        assertThat(r.get(1).esforco()).isEqualTo(ConteudoTreino.Esforco.deRir(3));
+    }
+
     private static ConteudoTreino comTecnica(ConteudoTreino.Tecnica tecnica) {
         Serie serie = Serie.de(UUID.randomUUID(), "WS", 6, 8, null)
                 .comTecnica(tecnica);
