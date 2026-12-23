@@ -20,7 +20,7 @@ public final class CatalogoPermissoes {
         new Permissao("ALUNO_EXPORTAR","Alunos","Privacidade","Exportar: dados do aluno.",true),
         new Permissao("ALUNO_ANONIMIZAR","Alunos","Privacidade","Anonimizar: aluno que saiu.",true),
         new Permissao("REGISTRO_LER","Alunos","Registros","Consultar: treinos registrados e concluídos, recordes, trocas de exercício, notas e mobilidade feita pelo aluno.",false),
-        new Permissao("REGISTRO_REAGIR","Alunos","Registros","Marcar como visto: treinos concluídos.",false),
+        new Permissao("REGISTRO_REAGIR","Alunos","Registros","Marcar como visto: treinos concluídos. Enviar e responder mensagens das Automações.",false),
         new Permissao("EXAME_LER","Alunos","Exames de sangue","Consultar: exames de sangue dos alunos, com o laudo e os valores. Sem ela, a aba Exames não aparece na ficha.",true),
         new Permissao("EXAME_ALTERAR","Alunos","Exames de sangue","Cadastrar, corrigir, conferir e apagar: exames de sangue dos alunos.",true),
         new Permissao("INSCRICAO_LER","Alunos","Interessados","Consultar: interessados e link de inscrição.",false),

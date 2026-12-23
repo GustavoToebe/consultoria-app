@@ -220,7 +220,8 @@ test('atalhos: viram a lista de ações, combinam com o filtro Ação e o confli
   // +2 do lote 3 de interessados: responsável e encerramento em lote (`INSCRICAO_RESPONSAVEL_LOTE`, `INSCRICAO_ENCERRADA_LOTE`).
   // +1 de 22/12: compromisso cancelado excluído da agenda (`COMPROMISSO_EXCLUIDO`).
   // +5 ações sensíveis do assistente (`AGENTE_ACAO_*`, 22/12).
-  expect(ultimo().getAll('acao').length).toBe(91);
+  // +1 das Automações: mensagem enviada (`AUTOMACAO_MENSAGEM_ENVIADA`).
+  expect(ultimo().getAll('acao').length).toBe(92);
 
   // Equipe com a Ação "Aluno cadastrado" e "Perfil editado": fica só o que está nos dois.
   await page.goto('/treinador/auditoria?atalho=equipe&acao=ALUNO_CRIADO,PERFIL_ALTERADO', { waitUntil: 'domcontentloaded' });

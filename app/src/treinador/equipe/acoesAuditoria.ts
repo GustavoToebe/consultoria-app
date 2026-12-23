@@ -43,6 +43,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   PAGAMENTO_PARA_CONFERIR:'Pagamento enviado para conferir',PAGAMENTO_CONFERIDO:'Pagamento conferido',
   LEMBRETES_DE_COBRANCA_CONFIGURADOS:'Lembretes de cobrança configurados',
   REENGAJAMENTO_CONFIGURADO:'Aviso para quem sumiu configurado',
+  AUTOMACAO_CRIADA:'Automação criada',AUTOMACAO_ALTERADA:'Automação alterada',AUTOMACAO_ATIVADA:'Automação ligada',AUTOMACAO_PAUSADA:'Automação pausada',AUTOMACAO_EXCLUIDA:'Automação excluída',AUTOMACAO_MENSAGEM_ENVIADA:'Mensagem das Automações enviada',
   SATISFACAO_CONFIGURADA:'Pesquisa de satisfação configurada',SATISFACAO_PEDIDA:'Avaliação pedida aos alunos',
   FORMAS_DE_RECEBIMENTO_CONFIGURADAS:'Formas de recebimento configuradas',PIX_APAGADO:'Dados do Pix apagados',COBRANCAS_AVULSAS_GERADAS:'Cobranças avulsas geradas',LEMBRETES_DE_COBRANCA_DO_ALUNO_ALTERADOS:'Aluno alterou o recebimento dos lembretes de cobrança',
   COBRANCAS_RENEGOCIADAS:'Cobranças renegociadas',ACORDO_DESFEITO:'Acordo de renegociação desfeito',KIWIFY_CONFIGURADA:'Kiwify configurada',KIWIFY_REMOVIDA:'Kiwify removida',RESPONSAVEL_FINANCEIRO_DEFINIDO:'Responsável financeiro definido',RESPONSAVEL_FINANCEIRO_REMOVIDO:'Responsável financeiro removido',

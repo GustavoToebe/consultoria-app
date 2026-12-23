@@ -171,6 +171,8 @@ class ArquiteturaTest {
             // V140: avisos do reengajamento automático (reserva com "on conflict do nothing" na chave do sumiço, liberação e a
             // leitura em lote do painel); consultoria_id explícito em tudo, a linha só guarda ids e datas
             "br.com.treinos.api.reengajamento.AvisosDeReengajamento",
+            // V222: inserções idempotentes das Automações ("on conflict do nothing") e a limpeza da anonimização; consultoria_id explícito
+            "br.com.treinos.api.automacoes.AutomacoesRepositorio",
             "br.com.treinos.api.whatsapp.WhatsAppRepositorio",
             "br.com.treinos.api.whatsapp.VerificacaoDasConexoes");
 
@@ -304,6 +306,8 @@ class ArquiteturaTest {
                                 "ContratoAlunoController",
                                 // Pesquisa de satisfação do próprio aluno: convite pendente, "Agora não" e resposta (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_SATISFACAO_LER/ALTERAR.
                                 "SatisfacaoAlunoController",
+                                // Mensagens das Automações do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe está no AutomacoesController.
+                                "AlunoAutomacoesController",
                                 // Novidades do painel: estado da própria conta da equipe (hasRole TREINADOR, sempre o usuário da sessão);
                                 // sem permissão granular, o app filtra as novidades por permissão.
                                 "NovidadesController",

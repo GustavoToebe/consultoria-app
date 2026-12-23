@@ -157,6 +157,16 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
     alvos: ['menu:/treinador/satisfacao'],
     nomes: [],
   },
+  'Automações': {
+    resumo: 'Mensagens a partir do registro do aluno.',
+    pontos: [
+      { icone: ToggleRight, texto: 'Cada automação nasce desligada: você escolhe o evento, o público e o texto.' },
+      { icone: ClipboardCheck, texto: 'Ela envia sozinha pelo app ou espera você revisar.' },
+      { icone: Send, texto: 'As respostas do aluno aparecem em Para revisar, só para a equipe.' },
+    ],
+    alvos: ['menu:/treinador/automacoes'],
+    nomes: [],
+  },
   'Números': {
     resumo: 'As contagens da consultoria nos últimos 6 meses, sem nomes.',
     pontos: [

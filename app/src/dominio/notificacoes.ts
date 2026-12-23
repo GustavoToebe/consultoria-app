@@ -35,7 +35,7 @@ export function destinoValido(destino: string | null | undefined): string | null
 }
 
 /** O nome do ícone (a tela traduz para o `lucide`): um por tipo, `sino` para o que não se conhece. */
-export type IconeDoSino = 'calendario' | 'treino' | 'alerta' | 'nota' | 'cobranca' | 'pausa' | 'retorno' | 'satisfacao' | 'exame' | 'desafio' | 'comunicado' | 'novidade' | 'sino';
+export type IconeDoSino = 'calendario' | 'treino' | 'alerta' | 'nota' | 'cobranca' | 'pausa' | 'retorno' | 'satisfacao' | 'exame' | 'desafio' | 'mensagem' | 'comunicado' | 'novidade' | 'sino';
 
 const ICONES: Readonly<Record<string, IconeDoSino>> = {
   COMPROMISSO: 'calendario',
@@ -49,6 +49,9 @@ const ICONES: Readonly<Record<string, IconeDoSino>> = {
   EXAME_ENVIADO: 'exame',
   DESAFIO: 'desafio',
   DESAFIO_RESULTADO: 'desafio',
+  MENSAGEM: 'mensagem',
+  AUTOMACAO_REVISAR: 'mensagem',
+  AUTOMACAO_RESPOSTA: 'mensagem',
   COMUNICADO: 'comunicado',
   NOVIDADE: 'novidade',
 };
