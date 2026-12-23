@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react-native';
-import { type ReactNode, useContext, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { type ReactNode, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { PostDoMural } from '../../api/comunidadeTipos';
 import { Alfinete, BotaoDeAcoes, Interacoes, type PropsDaPublicacao, SelosDaPublicacao } from '../../comunidade/CartaoDaPublicacao';
@@ -17,10 +17,9 @@ import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { FolgaDoBalao } from '../../ui/Flutuante';
-import { FOLGA_DO_BOTAO } from '../../ui/folgaDoBotao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { useAlturaDaColunaGrudada } from '../../ui/useAlturaDaColunaGrudada';
 
 /** `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo do `MuralComLateral`). */
 const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2) } : {}) as unknown as ViewStyle;
@@ -39,13 +38,11 @@ interface Props {
 
 /** Os avisos da equipe à direita das publicações, cada um uma vez só, fixados primeiro. Gruda ao rolar e rola por dentro. */
 export function ColunaDeAvisos({ largura, ...props }: Props & { largura: number }) {
-  const janela = useWindowDimensions();
-  // A coluna acaba acima do recuo do fim da página (o "↑" ou o balão): mais alta, o fim da rolagem a empurrava para fora do alto.
-  const fimDaPagina = useContext(FolgaDoBalao) || FOLGA_DO_BOTAO;
+  const alturaMaxima = useAlturaDaColunaGrudada();
   return (
     <View testID="coluna-dos-avisos" role="complementary" aria-label="Avisos"
       style={[estilos.coluna, { width: largura }, GRUDADA]}>
-      <View style={[estilos.avisos, ROLA_POR_DENTRO, Platform.OS === 'web' && { maxHeight: janela.height - espaco(2) - fimDaPagina + 2 * SOBRA_DO_FOCO }]}>
+      <View style={[estilos.avisos, ROLA_POR_DENTRO, Platform.OS === 'web' && { maxHeight: alturaMaxima + 2 * SOBRA_DO_FOCO }]}>
         <View style={estilos.titulo}>
           <Texto variante="bloco" nivel={2}>Avisos</Texto>
           {props.aoNovoAviso ? <NovoAviso aoTocar={props.aoNovoAviso} /> : null}

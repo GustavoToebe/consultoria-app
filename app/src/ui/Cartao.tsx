@@ -122,7 +122,7 @@ export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, 
             ) : null}
             {typeof resumo === 'string' ? <Texto style={[estilos.resumo, titulo && recolhivel ? estilos.resumoSobAlvo : null]}>{resumo}</Texto>
               : resumo ? <View style={titulo && recolhivel ? estilos.resumoSobAlvo : null}>{resumo}</View> : null}
-            {descricao && !fechado ? <Texto variante="suave">{descricao}</Texto> : null}
+            {descricao && !fechado ? <Texto variante="suave" style={estilos.descricao}>{descricao}</Texto> : null}
           </View>
           {acoes ? <View style={estilos.acoes}>{acoes}</View> : null}
         </View>
@@ -153,6 +153,7 @@ const estilos = StyleSheet.create({
   textoDoPeriodo: { fontFamily: fontes.semi, flexShrink: 1 },
   // Recolhível: o título é um botão de 44 px; o resumo cola embaixo dele, sem somar o respiro do alvo.
   resumo: { maxWidth: LARGURA_TEXTO_CORRIDO },
+  descricao: { maxWidth: LARGURA_TEXTO_CORRIDO },
   resumoSobAlvo: { marginTop: -espaco(0.5) },
   acoes: { flexDirection: 'row', gap: espaco(1), flexWrap: 'wrap', maxWidth: '100%' },
   // A faixa do recolhível é alvo de clique inteira (web).

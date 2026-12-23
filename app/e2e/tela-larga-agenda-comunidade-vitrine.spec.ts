@@ -555,6 +555,10 @@ for (const [largura, altura] of [[1280, 900], ...LARGURAS] as const) {
           await expect(coluna).toBeInViewport();
           await assentado(async () => expect((await caixa(coluna)).y).toBeGreaterThanOrEqual(0));
           await expect(titulo).toBeInViewport();
+          // No fim da rolagem também: a coluna acaba acima do recuo da página, que antes a empurrava para fora do alto.
+          await page.mouse.wheel(0, 20_000);
+          await expect(feed.getByText(/^Publicação fictícia \d/).last()).toBeInViewport();
+          await assentado(async () => expect(Math.round((await caixa(coluna)).y)).toBe(16));
         }
         if (aluno) {
           // O botão leva à aba Conquistas, com todas (a mais antiga, que não cabe na coluna, também).

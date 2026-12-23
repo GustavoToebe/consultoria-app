@@ -2,7 +2,7 @@ import { createContext, isValidElement, useContext, useId, type ReactNode } from
 import { StyleSheet, View } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
-import { espaco, fontes } from '../tema/tokens';
+import { espaco, fontes, LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
 import { Cartao } from './Cartao';
 import { Texto } from './Texto';
 import { useFaixaDeLargura } from './useFaixaDeLargura';
@@ -78,7 +78,8 @@ const estilos = StyleSheet.create({
   lista: { marginVertical: -espaco(1) },
   // 48 de altura mínima, como a linha da `ListaDeDados`, com 12 em cima e embaixo (o controle tem alvo de 44).
   linha: { minHeight: 48, paddingVertical: espaco(1.5) },
-  lado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(1) },
+  // Teto: num cartão sozinho na tela muito larga (Editor de treino a 3440) o controle ficava a ~2600 px do nome.
+  lado: { maxWidth: LARGURA_EDITOR_DE_CAMPOS, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(1) },
   abaixo: { gap: espaco(1.5) },
   // Base de 160: se o controle não couber ao lado, desce (e fica à direita, como a ação da `ListaDeDados`).
   textos: { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0, gap: 2 },
