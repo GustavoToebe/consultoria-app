@@ -810,6 +810,12 @@ export function rotasDoFinanceiro(estado: EstadoFinanceiro): RespostasApi {
       const { itens, contagens } = filtrarCobrancasFalsas(estado, p);
       return json(route, { itens, total: itens.length, pagina: 0, totais: totaisDoFalso(itens), contagens });
     },
+    // Como a API: os filtros da lista menos o vencimento, só os meses com cobrança, em ordem.
+    'GET /financeiro/cobrancas/meses': (p, route) => {
+      const quantos = new Map<string, number>();
+      for (const c of filtrarCobrancasFalsas(estado, p).itens) quantos.set(c.vencimento.slice(0, 7), (quantos.get(c.vencimento.slice(0, 7)) ?? 0) + 1);
+      return json(route, [...quantos].sort().map(([mes, quantidade]) => ({ mes, quantidade })));
+    },
     'GET /financeiro/exportacao/cobrancas': (p, route) => csvDasCobrancas(route, filtrarCobrancasFalsas(estado, p).itens),
     // Como a API: a situação (padrão ATIVO), busca no nome e páginas de `tamanho` (padrão 30, de 1 a 100).
     'GET /alunos': (p, route) => {

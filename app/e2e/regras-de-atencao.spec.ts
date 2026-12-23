@@ -109,8 +109,11 @@ for (const largura of [390, 1280]) {
       // Outra pergunta do mesmo modelo: a linha nova não oferece a que já tem regra; remover a tira do rascunho.
       await page.getByRole('button', { name: 'Adicionar outra pergunta: Nota até um número' }).click();
       await page.getByRole('button', { name: 'Pergunta: —. Escolher.' }).click();
+      // Espera a lista abrir: sem isto a contagem passa no vazio e o Esc chega antes da folha, que fica aberta.
+      await expect(page.getByRole('option').first()).toBeVisible();
       await expect(page.getByRole('option', { name: /^Energia nos treinos/ })).toHaveCount(0);
       await page.keyboard.press('Escape');
+      await expect(page.getByRole('option')).toHaveCount(0);
       await page.getByRole('button', { name: 'Remover a regra de Nota até um número' }).click();
       await expect(page.getByRole('button', { name: /^Remover a regra/ })).toHaveCount(0);
 

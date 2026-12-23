@@ -215,8 +215,11 @@ test('atalhos: viram a lista de ações, combinam com o filtro Ação e o confli
   await page.goto('/treinador/auditoria?atalho=alunos', { waitUntil: 'domcontentloaded' });
   await expect(linhas(page).first()).toContainText('Aluno cadastrado');
   // Espelho de `categoriasDeAuditoria.test.ts`: +2 regras de atenção (leva 1), +1 convite em lote (leva 2), +1 peso da placa (placas),
-  // +1 atualização revisada sem feedback (`ATUALIZACAO_REVISADA`, #207), +11 de 21/12: notas para ver, fotos antigas, meta de água e exames.
-  expect(ultimo().getAll('acao').length).toBe(81);
+  // +1 atualização revisada sem feedback (`ATUALIZACAO_REVISADA`, #207), +11 de 21/12: notas para ver, fotos antigas, meta de água e exames,
+  // +2 de 22/12: interessado cadastrado à mão (`INSCRICAO_CRIADA_MANUAL`) e arquivo do laudo removido (`EXAME_ARQUIVO_REMOVIDO`).
+  // +2 do lote 3 de interessados: responsável e encerramento em lote (`INSCRICAO_RESPONSAVEL_LOTE`, `INSCRICAO_ENCERRADA_LOTE`).
+  // +1 de 22/12: mensagem enviada pelas Automações (`AUTOMACAO_MENSAGEM_ENVIADA`).
+  expect(ultimo().getAll('acao').length).toBe(86);
 
   // Equipe com a Ação "Aluno cadastrado" e "Perfil editado": fica só o que está nos dois.
   await page.goto('/treinador/auditoria?atalho=equipe&acao=ALUNO_CRIADO,PERFIL_ALTERADO', { waitUntil: 'domcontentloaded' });

@@ -19,7 +19,7 @@ const ALINHAR_O_BOTAO_PEQUENO = -(espaco(1.25) + 1);
  * Uma novidade na grade da página. Cabeçalho: ponto "Não vista" (só com o estado do servidor conhecido e o id fora das
  * vistas: quem decide é a tela, por `naoVista`), selo do tipo, chip da área e a data ("14/12, seg"); depois título, resumo
  * em até duas linhas e "Ler mais" logo abaixo dele. Aberto, o mesmo cartão traz o resumo inteiro, o corpo em tipografia de
- * leitura, o vídeo na largura do cartão e "Abrir no app" no fim; o botão vira "Mostrar menos" no mesmo lugar (o foco não
+ * leitura, o vídeo na largura do cartão e "Ver no app" no fim; o botão vira "Mostrar menos" no mesmo lugar (o foco não
  * pula). O texto fica na medida de leitura (~72 caracteres) mesmo no cartão largo. `esticar`: o último cartão de cada
  * coluna da grade vai até a base da linha (as colunas terminam juntas). Conta como vista ao aparecer na tela
  * (`useVistoAoAparecer`, só enquanto `naoVista`); abrir também marca (a tela, no `aoAlternar`).

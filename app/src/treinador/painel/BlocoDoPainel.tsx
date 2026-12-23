@@ -19,7 +19,7 @@ import { ListaNoBloco } from './ListaNoBloco';
 import { RoscaDosAlunos } from './RoscaDosAlunos';
 
 /**
- * Um bloco do painel: faixa com o título (e "Últimos 7 dias" / "Só os meus alunos" embaixo dele) e três ícones (abrir a
+ * Um bloco do painel: faixa com o título (e "Últimos 7 dias" / "Só os meus alunos" ao lado dele) e três ícones (abrir a
  * tela do assunto, quando há, atualizar só este bloco, Todos/Meus); dentro, o {@link CorpoDoBloco}.
  * `children`: corpo próprio do bloco sem cartões (as listas dos Aniversários e da Agenda), no lugar deles, depois de carregar.
  * `acoes`: ações próprias da faixa no lugar dos três ícones (a Agenda: "Marcar", abrir e filtrar, sem o atualizar).

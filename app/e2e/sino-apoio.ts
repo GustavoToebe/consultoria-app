@@ -5,8 +5,8 @@ import { erroApi, json, type PedidoFalso, type RespostasApi } from './api-falsa'
 
 /**
  * Apoio dos e2e do sino (`sino-do-treinador.spec.ts` e `sino-do-aluno.spec.ts`): a API falsa de `/notificacoes` com o estado
- * em memória, como o servidor (contagem, lista do mais novo ao mais antigo com o cursor `antes` + `antesId`, marcar uma e
- * todas). Só dados fictícios; as datas saem de "agora" para os grupos "Hoje" e "Ontem" existirem em qualquer dia.
+ * em memória, como o servidor (contagem, lista do mais novo ao mais antigo com o cursor `antes` + `antesId`, marcar uma,
+ * desmarcar e marcar todas). Só dados fictícios; as datas saem de "agora" para os grupos "Hoje" e "Ontem" existirem em qualquer dia.
  */
 const MIN = 60_000;
 export const haMinutos = (m: number) => new Date(Date.now() - m * MIN).toISOString();
@@ -25,8 +25,17 @@ export const comunicado = (id: string, extra: Partial<ItemDoSino> = {}): ItemDoS
 export function servidorDoSino(inicial: ItemDoSino[], falhas: { lista?: boolean; contagem?: boolean } = {}) {
   const itens = inicial.map((i) => ({ ...i }));
   const marcadas: string[] = [];
+  const desmarcadas: string[] = [];
   let todas = 0;
   const naoLidas = () => itens.filter((i) => !i.lida).length;
+  const mudar = (lida: boolean) => (p: PedidoFalso, route: Route) => {
+    const id = p.caminho.split('/')[2];
+    const item = itens.find((i) => i.id === id);
+    if (!item) return json(route, erroApi(404, 'Não encontrado.', 'NAO_ENCONTRADO').corpo, 404);
+    item.lida = lida;
+    (lida ? marcadas : desmarcadas).push(id);
+    return route.fulfill({ status: 204 });
+  };
   const api: RespostasApi = {
     'GET /notificacoes/contagem': falhas.contagem ? erroApi(500, 'Erro interno.') : (_p: PedidoFalso, route: Route) => json(route, { naoLidas: naoLidas() }),
     'GET /notificacoes': falhas.lista ? erroApi(500, 'Erro interno.') : (p: PedidoFalso, route: Route) => {
@@ -37,21 +46,15 @@ export function servidorDoSino(inicial: ItemDoSino[], falhas: { lista?: boolean;
       const depois = antes === null ? ordenados : ordenados.filter((i) => i.criadaEm < antes || (i.criadaEm === antes && antesId !== null && i.id < antesId));
       return json(route, { itens: depois.slice(0, limite), naoLidas: naoLidas(), novidades: null });
     },
-    'POST /notificacoes/{id}/lida': (p: PedidoFalso, route: Route) => {
-      const id = p.caminho.split('/')[2];
-      const item = itens.find((i) => i.id === id);
-      if (!item) return json(route, erroApi(404, 'Não encontrado.', 'NAO_ENCONTRADO').corpo, 404);
-      item.lida = true;
-      marcadas.push(id);
-      return route.fulfill({ status: 204 });
-    },
+    'POST /notificacoes/{id}/lida': mudar(true),
+    'DELETE /notificacoes/{id}/lida': mudar(false),
     'POST /notificacoes/lidas': (_p: PedidoFalso, route: Route) => {
       todas += 1;
       for (const i of itens) i.lida = true;
       return route.fulfill({ status: 204 });
     },
   };
-  return { api, itens, marcadas, todas: () => todas };
+  return { api, itens, marcadas, desmarcadas, todas: () => todas };
 }
 
 export const painel = (page: Page) => page.getByRole('dialog', { name: 'Notificações' });

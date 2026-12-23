@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { compactarChips } from '../../dominio/chipsCompactos';
+import { colunasDoPrescrito } from '../../dominio/prescritoDaAtualizacao';
 import { deslocamentoParaVer } from '../../dominio/rolagemHorizontal';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -10,15 +11,31 @@ import { Divisor } from '../../ui/Divisor';
 import { elementoDaWeb, FaixaRolavel, FOLGA_DA_FAIXA } from '../../ui/FaixaRolavel';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { sobre } from '../../ui/sobre';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
+import { CartoesDoFormulario, type CartaoDoFormulario } from '../marca/CartoesDoFormulario';
 import { ChipDaSessao } from '../treino/ChipDaSessao';
 
 /**
  * Os blocos do "Prescrição no envio" (ajustes de 11/12 em `docs/planos/prescricao-no-envio-10-12.md`): cada dia do treino,
  * cada refeição e cada momento dos suplementos é um bloco (poço `superficie2`, contorno `divisor`, cantos de controle) com
  * o cabeçalho numa faixa `superficie3`. Dias e refeições abrem e fecham (nascem abertos, D5) e têm atalhos no topo da aba,
- * numa `FaixaRolavel`, com o ícone de recolher/expandir todos na mesma linha.
+ * numa `FaixaRolavel`, com o ícone de recolher/expandir todos na mesma linha. Os blocos ficam lado a lado em colunas
+ * independentes desde 22/12 (`BlocosEmColunas`).
  */
+
+/**
+ * Os blocos em colunas (22/12, `docs/planos/prescricao-no-envio-22-12.md`), pelo mecanismo das telas da consultoria
+ * (`CartoesDoFormulario`: vão fixo, coluna decidida pelo `peso`, altura pelo conteúdo). `umaColuna`: "Ver ao lado".
+ */
+export function BlocosEmColunas({ cartoes, umaColuna }: { cartoes: readonly CartaoDoFormulario[]; umaColuna?: boolean }) {
+  const { largura, aoMedir } = useFaixaDeLargura();
+  return (
+    <View onLayout={aoMedir}>
+      <CartoesDoFormulario colunas={umaColuna ? 1 : colunasDoPrescrito(largura, cartoes.length)} vao={espaco(1.5)} cartoes={cartoes} />
+    </View>
+  );
+}
 
 export interface BlocosRecolhiveis {
   fechados: ReadonlySet<string>;
@@ -92,9 +109,7 @@ export interface AtalhoDoBloco {
   apoio?: string | null;
   nome: string;
   contagem?: string | number | null;
-  /** Dia de folga: apagado (texto secundário), mas leva até a linha dele. */
-  apagado?: boolean;
-  /** Bloco que abre e fecha (a folga não abre). */
+  /** Bloco que abre e fecha (o momento dos suplementos não abre). */
   recolhivel: boolean;
   /**
    * O nome do chip compacto ("Qui", "A"), quando os completos não cabem na faixa: sem o apoio, com o ícone e a contagem.
@@ -107,8 +122,9 @@ export interface AtalhoDoBloco {
 export interface TextosDoRecolher { genero: 'o' | 'a'; oQue: string }
 
 /**
- * O bloco à vista: o último cujo topo passou da `linha` (a base do topo grudado), ou o primeiro. No fim da rolagem
- * (`noFim`), o último que ainda aparece abaixo da linha: os últimos blocos (Domingo, Ceia) não chegam a ela. O escolhido
+ * O bloco à vista: o de topo mais baixo entre os que passaram da `linha` (a base do topo grudado), ou o primeiro; lado a
+ * lado com o mesmo topo, o da esquerda. No fim da rolagem (`noFim`), contam também os que ainda aparecem abaixo da linha: os
+ * últimos blocos (Domingo, Ceia) não chegam a ela. O escolhido
  * pelo clique vale enquanto a rolagem o leva até a vista e enquanto ele está nela (a rolagem suave passa pelos do meio).
  */
 export function blocoAVista(topos: { chave: string; topo: number; base: number }[], linha: number, alturaDaJanela: number,
@@ -119,9 +135,9 @@ export function blocoAVista(topos: { chave: string; topo: number; base: number }
     const ve = !!b && visivel(b);
     if (ve || (b && !escolhido.viu)) return { ativo: escolhido.chave, escolhido: { chave: escolhido.chave, viu: escolhido.viu || ve } };
   }
-  let ativo = topos[0]?.chave ?? null;
-  for (const t of topos) if (t.topo <= linha + 1 || (noFim && visivel(t))) ativo = t.chave;
-  return { ativo, escolhido: null };
+  let ativo: { chave: string; topo: number } | null = null;
+  for (const t of topos) if ((t.topo <= linha + 1 || (noFim && visivel(t))) && (!ativo || t.topo > ativo.topo)) ativo = t;
+  return { ativo: ativo?.chave ?? topos[0]?.chave ?? null, escolhido: null };
 }
 
 /** A primeira caixa que rola de fato acima do nó (o painel, quando rola por dentro), senão a página. */
@@ -218,7 +234,7 @@ export function AtalhosDosBlocos({ atalhos, estado, margem, rotuloDoGrupo, recol
             onLayout={podeCompactar && !compacto ? (e) => setLarguraCompleta({ assinatura, largura: e.nativeEvent.layout.width }) : undefined}>
             {atalhos.map((a) => (
               <ChipDaSessao key={a.chave} papel="button" Icone={a.Icone} apoio={compacto ? null : a.apoio} nome={compacto ? a.nomeCompacto ?? a.nome : a.nome}
-                contagem={a.contagem} apagado={a.apagado}
+                contagem={a.contagem}
                 ativo={a.chave === destacado} dica={a.titulo} aoTocar={() => irPara(a)}
                 rotuloAcessivel={a.rotulo === a.titulo ? `Ir para ${a.titulo}` : `${a.rotulo}, ir para ${a.titulo}`} />
             ))}

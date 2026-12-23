@@ -15,6 +15,14 @@ const INDICADORES: IndicadoresInscricoes = {
   aceitesDasEntradas: 2, conversao: 2 / 12, diasAteAceite: { mediana: 4, media: 5.5 },
   porMotivo: [],
   porOrigem: [{ origem: 'INSTAGRAM', entradas: 8, aceites: 2 }, { origem: 'INDICACAO', entradas: 4, aceites: 1 }],
+  horasAtePrimeiroContato: { mediana: 3.5, media: 72 },
+  funil: { novas: 3, emContato: 2, emNegociacao: 4, aceitas: 2, recusadas: 1, desistencias: 0 },
+  porOrigemCadastro: [{ origemCadastro: 'LINK_PUBLICO', entradas: 9, aceites: 2 }, { origemCadastro: 'MANUAL', entradas: 3, aceites: 0 }],
+  porResponsavel: [
+    { responsavelId: 'r1', responsavelNome: 'Treinadora Fictícia', entradas: 8, aceites: 2, conversao: 0.25 },
+    { responsavelId: null, responsavelNome: null, entradas: 4, aceites: 0, conversao: 0 },
+  ],
+  propostas: { abertasCentavos: 1234500, abertasQuantidade: 5, aceitasCentavos: null, aceitasQuantidade: 0 },
 };
 
 async function abrir(page: Page, extra: RespostasApi = {}, caminho = '/treinador/interessados') {
@@ -74,6 +82,15 @@ for (const largura of [1920, 1280, 900, 390] as const) {
     // Conversão com a conta ao lado da porcentagem; zero do período é zero, não "—".
     await expect(page.getByText('2 de 12 já viraram aluno')).toBeVisible();
     await expect(page.getByText('Nenhuma recusa ou desistência no período.')).toBeVisible();
+    // Lote 4 do CRM: tempo até o 1º contato, propostas ("—" sem base), funil, canal e responsável.
+    await expect(page.getByLabel('1º contato (mediana): 3,5 h. Média: 3 dias', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Em negociação (propostas): R$ 12.345,00. 5 propostas em aberto hoje', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Aceitas com proposta: —. Sem aceite com proposta', { exact: true })).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: 'Em negociação' })).toHaveAttribute('aria-valuetext', '4 de 12 (33%)');
+    await expect(page.getByText('Cadastro manual', { exact: true })).toBeVisible();
+    await expect(page.getByText('Treinadora Fictícia', { exact: true })).toBeVisible();
+    await expect(page.getByText('Sem responsável', { exact: true })).toBeVisible();
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/interessados-numeros-${largura}.png`, fullPage: true });
     // Glossário (14/12): recolhido no fim; aberto, termo e explicação lado a lado no PC, um embaixo do outro no celular.
     await page.getByRole('button', { name: /^Como contamos, / }).click();
     const glossario = page.getByTestId('glossario-interessados');
@@ -87,6 +104,8 @@ for (const largura of [1920, 1280, 900, 390] as const) {
     await expect(page.getByText(/quer dizer sem dado/)).toBeVisible();
     if (process.env.CAPTURAS) {
       await page.screenshot({ path: `${process.env.CAPTURAS}/interessados-indicadores-${largura}.png` });
+      await page.getByText('Funil das entradas do período', { exact: true }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.CAPTURAS}/interessados-funil-${largura}.png` });
       await page.getByText('Limites dos dados', { exact: true }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${process.env.CAPTURAS}/interessados-glossario-${largura}.png` });
     }

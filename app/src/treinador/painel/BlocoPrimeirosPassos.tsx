@@ -14,7 +14,7 @@ import {
 } from '../../dominio/primeirosPassos';
 import { ALVO_PRIMEIROS_PASSOS } from '../../dominio/passeio';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
 import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
@@ -35,6 +35,7 @@ export type AcaoGuardada = Exclude<AcaoDoBotao, 'abrir'>;
  * Primeiros passos aberto, no topo do Início (fora do "Editar"): faixa com o título, o andamento ("3 de 6"), Dispensar e
  * a seta de recolher; à vista só os itens que faltam, e os resolvidos numa linha ("3 feitos e 1 deixado para depois")
  * que abre ao tocar. O item que recebe o primário tem borda forte, a descrição e o único botão vermelho do Início.
+ * No celular a faixa (uma linha só) fica com o título e a seta; o andamento, o Dispensar e a descrição vão para o corpo.
  */
 export function PrimeirosPassosAberto({ passos, aoAcao, aoDispensar }: {
   passos: PrimeirosPassos;
@@ -47,18 +48,26 @@ export function PrimeirosPassosAberto({ passos, aoAcao, aoDispensar }: {
   const [feitosAbertos, setFeitosAbertos] = useState(false);
   const Seta = recolhido ? ChevronDown : ChevronUp;
   const { progresso } = passos;
-  const acoes = (
+  const estreito = useWindowDimensions().width < LARGURA_MENU_LATERAL;
+  const andamento = (
     <>
       <View accessible accessibilityLabel={progresso.rotuloAcessivel} style={estilos.progresso}>
         <Texto variante="rotulo" numerico cor={cores.texto}>{progresso.texto}</Texto>
         <View style={estilos.barra}><BarraProgresso feitas={progresso.resolvidos} total={progresso.total} cor={cores.texto} trilho={cores.superficie} /></View>
       </View>
       <Botao rotulo="Dispensar" rotuloAcessivel="Dispensar os primeiros passos" tipo="fantasma" aoTocar={aoDispensar} />
+    </>
+  );
+  const acoes = (
+    <>
+      {estreito ? null : andamento}
       <IconeBotao Icone={Seta} moldura rotulo={recolhido ? 'Mostrar os primeiros passos' : 'Recolher os primeiros passos'} aoTocar={() => setRecolhido((v) => !v)} />
     </>
   );
   return (
-    <Cartao cabecalho={<FaixaDoPainel ref={alvo} titulo={TITULO_DO_BLOCO} descricao={DESCRICAO_DO_BLOCO} acoes={acoes} />}>
+    <Cartao cabecalho={<FaixaDoPainel ref={alvo} titulo={TITULO_DO_BLOCO} descricao={estreito ? null : DESCRICAO_DO_BLOCO} acoes={acoes} />}>
+      {estreito ? <View style={estilos.andamento}>{andamento}</View> : null}
+      {estreito && !recolhido ? <Texto variante="suave">{DESCRICAO_DO_BLOCO}</Texto> : null}
       {recolhido ? null : (
         <View style={estilos.lista}>
           {passos.recolhidos.length && passos.resumoDosRecolhidos ? (
@@ -99,7 +108,7 @@ export function PrimeirosPassosAberto({ passos, aoAcao, aoDispensar }: {
 
 /**
  * Tudo resolvido: uma linha "Primeiros passos · Concluídos · 6 de 6 · também na Ajuda", com "Ver" (abre a lista) e o X
- * que tira do Início sem confirmação (continua na Ajuda).
+ * que tira do Início sem confirmação (continua na Ajuda). No celular o selo e o "6 de 6" vão para o corpo.
  */
 export function PrimeirosPassosConcluidos({ passos, aoAcao, aoFechar }: {
   passos: PrimeirosPassos;
@@ -108,11 +117,13 @@ export function PrimeirosPassosConcluidos({ passos, aoAcao, aoFechar }: {
 }) {
   const { cores } = useTema();
   const [aberto, setAberto] = useState(false);
+  const estreito = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const l = passos.linhaConcluidos;
+  const selo = <Selo texto={l.selo} tipo="sucesso" Icone={Check} />;
   return (
     <Cartao cabecalho={(
-      <FaixaDoPainel titulo={l.titulo} descricao={l.resumo}
-        meio={<Selo texto={l.selo} tipo="sucesso" Icone={Check} />}
+      <FaixaDoPainel titulo={l.titulo} descricao={estreito ? null : l.resumo}
+        meio={estreito ? null : selo}
         acoes={(
           <>
             <Botao rotulo={aberto ? 'Esconder' : 'Ver'} rotuloAcessivel={aberto ? 'Esconder os primeiros passos' : 'Ver os primeiros passos'} tipo="fantasma" aoTocar={() => setAberto((v) => !v)} />
@@ -120,6 +131,7 @@ export function PrimeirosPassosConcluidos({ passos, aoAcao, aoFechar }: {
           </>
         )} />
     )}>
+      {estreito ? <View style={estilos.concluidos}>{selo}<Texto variante="pequeno">{l.resumo}</Texto></View> : null}
       {aberto ? (
         <View accessibilityRole="list" style={[estilos.lista, { borderColor: cores.borda }]}>
           {passos.itens.map((i) => <ItemDoPasso key={i.id} item={i} aoAcao={aoAcao} />)}
@@ -174,6 +186,8 @@ const estilos = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   progresso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   barra: { width: 72 },
+  andamento: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
+  concluidos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
   lista: { gap: espaco(1) },
   feitos: { borderWidth: 1, borderRadius: RAIO, overflow: 'hidden' },
   linhaFeitos: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.25), minHeight: ALVO_TOQUE + 4, paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75) },

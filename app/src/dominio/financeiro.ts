@@ -178,7 +178,7 @@ export interface SeloFinanceiro {
 
 /**
  * Verde paga; âmbar em aberto e contestada; vermelho vencida (vem da API); cinza cancelada e estornada. Os tons são os da
- * exceção da cobrança (seção 4.5 do `docs/design-e-front.md`), iguais para o aluno e para o treinador.
+ * exceção da cobrança (seção 4.5 do `docs/design-e-front.md`); no aluno, a em aberto a vencer é neutra (`seloDaCobrancaDoAluno`).
  */
 export function seloDaCobranca(c: { situacao: SituacaoDaCobranca; vencida?: boolean }): SeloFinanceiro {
   switch (c.situacao) {
@@ -199,6 +199,12 @@ export function seloDaCobranca(c: { situacao: SituacaoDaCobranca; vencida?: bool
     default:
       return { tom: 'neutro', rotulo: SEM_DADO };
   }
+}
+
+/** O selo na tela do aluno (22/12): em aberto a vencer é neutro (ainda não há o que resolver); vermelho só na vencida. O treinador segue no `seloDaCobranca`. */
+export function seloDaCobrancaDoAluno(c: { situacao: SituacaoDaCobranca; vencida?: boolean }): SeloFinanceiro {
+  const selo = seloDaCobranca(c);
+  return c.situacao === 'ABERTA' && !c.vencida ? { ...selo, tom: 'neutro' } : selo;
 }
 
 /**
@@ -914,7 +920,7 @@ export function resultadoDoMesParaTela(r: Painel['resultadoDoMes'] | null | unde
   return {
     rotulo: ROTULO_RESULTADO_DO_MES,
     mes: rotuloDoMesNumerico(r?.mes),
-    descricao: `Mês de ${rotuloDoMesNumerico(r?.mes)} · sempre o mês de hoje, não muda com o período acima`,
+    descricao: `Mês de ${rotuloDoMesNumerico(r?.mes)} · sempre o mês de hoje, não muda com o período escolhido`,
     recebido: centavosParaTela(recebido),
     entradas: centavosParaTela(r?.entradasAvulsasCentavos),
     saidas: centavosParaTela(r?.saidasAvulsasCentavos),

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
-import { listarNotificacoes, marcarNotificacaoLida, marcarTodasNotificacoesLidas } from '../api/rotas';
+import { desmarcarNotificacaoLida, listarNotificacoes, marcarNotificacaoLida, marcarTodasNotificacoesLidas } from '../api/rotas';
 import type { ItemDoSino } from '../api/tipos';
-import { ehNovidade, mesclarComNovidades, novidadesNaJanela } from '../dominio/notificacoes';
+import type { LinhaDoSino } from '../dominio/notificacoes';
 import { useNovidades } from '../novidades/estadoDasNovidades';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useAviso } from '../ui/Aviso';
@@ -11,18 +11,23 @@ import { useSino } from './sino';
 
 /** Itens por página (a API aceita de 1 a 100). */
 export const POR_PAGINA = 30;
-const PREFIXO_DA_NOVIDADE = 'novidade:';
 const ERRO_AO_MARCAR = 'Não deu para marcar como lida. Confira a conexão e tente de novo.';
+const ERRO_AO_DESMARCAR = 'Não deu para marcar como não lida. Confira a conexão e tente de novo.';
+
+export type AbaDoSino = 'para-voce' | 'novidades';
 
 interface Mais { chave: string | null; itens: ItemDoSino[]; acabou: boolean; carregando: boolean; erro: boolean }
 const SEM_MAIS: Mais = { chave: null, itens: [], acabou: false, carregando: false, erro: false };
 
 export type SituacaoDaLista = 'sem-internet' | 'carregando' | 'erro' | 'pronta';
 
+/** O que a pessoa marcou aqui, por cima do que a API trouxe: por aviso (vale sobre o resto) e "todas até" um instante. */
+interface Marcas { dono: string | null; valores: ReadonlyMap<string, boolean>; todasAte: number | null }
+
 /**
- * A lista do sino (painel e histórico): a primeira página da API ao abrir, as seguintes por "Carregar mais" (o cursor `antes` e
- * `antesId` do mais antigo já carregado), com as novidades do treinador misturadas pela data (do estado único de `useNovidades`). Marcar é
- * otimista: o item fica lido na hora e volta se a API recusar, com um aviso.
+ * Os avisos do sino (painel e histórico): a primeira página da API ao abrir, as seguintes por "Carregar mais" (o cursor `antes` e
+ * `antesId` do mais antigo já carregado). Marcar e desmarcar são otimistas: a linha muda na hora e volta se a API recusar, com um
+ * aviso. As linhas das novidades vão ao estado único de `useNovidades`.
  */
 export function useListaDoSino(ativa: boolean) {
   const { usuario } = useSessao();
@@ -36,46 +41,54 @@ export function useListaDoSino(ativa: boolean) {
   const [mais, setMais] = useState<Mais>(SEM_MAIS);
   // As páginas seguintes valem só para a carga em que foram pedidas (recarregar começa de novo).
   const doMais = mais.chave === chave ? mais : SEM_MAIS;
-  const [marcas, setMarcas] = useState<{ dono: string | null; ids: ReadonlySet<string>; todasAte: number | null }>({ dono: null, ids: new Set(), todasAte: null });
-  const minhas = marcas.dono === dono ? marcas : { dono, ids: new Set<string>(), todasAte: null };
+  const [marcas, setMarcas] = useState<Marcas>({ dono: null, valores: new Map(), todasAte: null });
+  const minhas: Marcas = marcas.dono === dono ? marcas : { dono, valores: new Map(), todasAte: null };
 
   const daApi = primeira.dados ? semRepetir([...primeira.dados.itens, ...doMais.itens]) : [];
   const temMais = !!primeira.dados && (doMais.chave ? !doMais.acabou : primeira.dados.itens.length >= POR_PAGINA);
-  const lidaAqui = (i: ItemDoSino) => minhas.ids.has(i.id) || (minhas.todasAte !== null && Date.parse(i.criadaEm) <= minhas.todasAte);
-  const estado = novidades.estado;
-  // Com a API fora, as novidades (que vêm do app) ainda aparecem: erro parcial, não tela vazia.
-  const comNovidades = !!estado && (!!primeira.dados || !!primeira.erro);
-  const novidadesDaJanela = comNovidades ? novidadesNaJanela(novidades.lista, temMais ? daApi.at(-1)?.criadaEm ?? null : null) : [];
-  const itens = mesclarComNovidades(daApi.map((i) => (!i.lida && lidaAqui(i) ? { ...i, lida: true } : i)), novidadesDaJanela, estado?.vistas ?? new Set());
+  const lida = (i: ItemDoSino) => minhas.valores.get(i.id) ?? (i.lida || (minhas.todasAte !== null && Date.parse(i.criadaEm) <= minhas.todasAte));
+  const avisos = daApi.map((i) => ({ ...i, lida: lida(i) }));
 
   const situacao: SituacaoDaLista = !sino.online ? 'sem-internet' : primeira.erro ? 'erro' : primeira.dados ? 'pronta' : 'carregando';
 
-  const gravarMarcas = (mudar: (m: typeof minhas) => typeof minhas) => setMarcas((atual) => mudar(atual.dono === dono ? atual : minhas));
+  const gravarMarcas = (mudar: (m: Marcas) => Marcas) => setMarcas((atual) => mudar(atual.dono === dono ? atual : minhas));
+  const gravarValor = (ids: readonly string[], valor: boolean) =>
+    gravarMarcas((m) => ({ ...m, valores: new Map([...m.valores, ...ids.map((id) => [id, valor] as const)]) }));
 
-  const marcar = (item: ItemDoSino) => {
-    if (item.lida || !sino.online) return;
-    if (ehNovidade(item)) {
-      novidades.marcarVistas([item.id.slice(PREFIXO_DA_NOVIDADE.length)]);
-      return;
+  /** shortcut: uma chamada por aviso da linha (as iguais do mesmo dia são poucas); com dezenas por dia, rota em lote. */
+  const mudarAvisos = async (ids: readonly string[], valor: boolean) => {
+    if (!ids.length || !sino.online) return;
+    gravarValor(ids, valor);
+    sino.descontar(valor ? ids.length : -ids.length);
+    const respostas = await Promise.allSettled(ids.map(valor ? marcarNotificacaoLida : desmarcarNotificacaoLida));
+    const recusados = ids.filter((_, i) => respostas[i].status === 'rejected');
+    if (recusados.length) {
+      gravarValor(recusados, !valor);
+      avisar(valor ? ERRO_AO_MARCAR : ERRO_AO_DESMARCAR, 'perigo');
     }
-    gravarMarcas((m) => ({ ...m, ids: new Set([...m.ids, item.id]) }));
-    sino.descontar(1);
-    marcarNotificacaoLida(item.id).then(sino.recontar, () => {
-      gravarMarcas((m) => ({ ...m, ids: new Set([...m.ids].filter((id) => id !== item.id)) }));
-      sino.recontar();
-      avisar(ERRO_AO_MARCAR, 'perigo');
-    });
+    sino.recontar();
   };
 
-  const marcarTodas = () => {
+  const marcar = (linha: LinhaDoSino) => {
+    if (linha.tipo === 'NOVIDADE') { novidades.marcarVistas(linha.naoLidas); return; }
+    void mudarAvisos(linha.naoLidas, true);
+  };
+
+  const desmarcar = (linha: LinhaDoSino) => {
+    const lidas = linha.ids.filter((id) => !linha.naoLidas.includes(id));
+    if (linha.tipo === 'NOVIDADE') { novidades.desmarcarVistas(lidas).catch(() => avisar(ERRO_AO_DESMARCAR, 'perigo')); return; }
+    void mudarAvisos(lidas, false);
+  };
+
+  /** Só a aba aberta: em "Para você" os avisos e comunicados, em "Novidades" as do app. */
+  const marcarTodas = (aba: AbaDoSino) => {
+    if (aba === 'novidades') { novidades.marcarVistas(novidades.naoVistas.map((n) => n.id)); return; }
     if (!sino.online) return;
-    const antes = minhas.todasAte;
-    gravarMarcas((m) => ({ ...m, todasAte: Date.now() }));
+    const antes = { valores: minhas.valores, todasAte: minhas.todasAte };
+    gravarMarcas((m) => ({ ...m, valores: new Map(), todasAte: Date.now() }));
     sino.descontar('todas');
-    const vistas = novidades.naoVistas.map((n) => n.id);
-    if (vistas.length) novidades.marcarVistas(vistas);
     marcarTodasNotificacoesLidas().then(sino.recontar, () => {
-      gravarMarcas((m) => ({ ...m, todasAte: antes }));
+      gravarMarcas((m) => ({ ...m, ...antes }));
       sino.recontar();
       avisar(ERRO_AO_MARCAR, 'perigo');
     });
@@ -93,7 +106,7 @@ export function useListaDoSino(ativa: boolean) {
   };
 
   return {
-    itens,
+    avisos,
     situacao,
     erro: primeira.erro,
     temMais,
@@ -102,6 +115,7 @@ export function useListaDoSino(ativa: boolean) {
     carregarMais,
     recarregar: () => setRodada((r) => r + 1),
     marcar,
+    desmarcar,
     marcarTodas,
   };
 }

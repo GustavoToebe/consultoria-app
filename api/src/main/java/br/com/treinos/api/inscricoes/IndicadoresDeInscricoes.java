@@ -3,10 +3,13 @@ package br.com.treinos.api.inscricoes;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.inscricoes.Crm.MotivoEncerramento;
 import br.com.treinos.api.inscricoes.Crm.TipoEvento;
-import br.com.treinos.api.inscricoes.InscricaoDtos.DiasAteAceite;
+import br.com.treinos.api.inscricoes.InscricaoDtos.Funil;
 import br.com.treinos.api.inscricoes.InscricaoDtos.Indicadores;
+import br.com.treinos.api.inscricoes.InscricaoDtos.MedianaEMedia;
 import br.com.treinos.api.inscricoes.InscricaoDtos.PorMotivo;
 import br.com.treinos.api.inscricoes.InscricaoDtos.PorOrigem;
+import br.com.treinos.api.inscricoes.InscricaoDtos.PorResponsavel;
+import br.com.treinos.api.inscricoes.InscricaoDtos.Propostas;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -22,17 +25,22 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * Indicadores de conversão do período (dias de Brasília, até 366), só contagens, em JPQL (sem SQL nativo), da consultoria
- * da sessão. Definições (também no cartão "Como contamos" do app):
+ * Indicadores comerciais do período (dias de Brasília, até 366), contagens, tempos e valores propostos, em JPQL (sem SQL
+ * nativo), da consultoria da sessão. Definições (também no cartão "Como contamos" do app):
  * <ul>
  *   <li>entradas = inscrições criadas no período; pessoas = WhatsApps diferentes entre elas;</li>
  *   <li>aceites = inscrições aceitas no período (de qualquer entrada); aceites das entradas e conversão = das entradas do
  *       período, quantas já viraram aluno (conversão nula sem entradas);</li>
  *   <li>recusadas, desistências e motivos = encerramentos do período (eventos; uma inscrição reaberta e encerrada de novo
  *       conta duas vezes); reaberturas à parte;</li>
- *   <li>dias até o aceite = da entrada ao aceite, dos aceites do período (mediana e média; nulos sem aceite).</li>
+ *   <li>dias até o aceite = da entrada ao aceite, dos aceites do período (mediana e média; nulos sem aceite);</li>
+ *   <li>horas até o 1º contato = da entrada ao primeiro registro (mensagem preparada ou "Nova" para atendimento) no
+ *       primeiro ciclo, das entradas do período (nulas sem registro);</li>
+ *   <li>funil, origem do cadastro e responsável = as entradas do período como estão hoje;</li>
+ *   <li>propostas = valor proposto das abertas hoje (qualquer entrada) e das aceitas no período (nulo sem base).</li>
  * </ul>
  * Recusadas e desistentes paradas há mais de 180 dias saem pela retenção, e com elas os eventos: períodos antigos ficam
  * com menos encerramentos do que houve.
@@ -41,15 +49,20 @@ import java.util.Map;
 public class IndicadoresDeInscricoes {
 
     static final int DIAS_MAXIMOS = 366;
-    /** Teto de aceites lidos para a mediana (o período tem no máximo um ano). */
-    static final int ACEITES_PARA_MEDIANA = 5000;
+    /** Teto de linhas lidas para cada mediana (o período tem no máximo um ano). */
+    static final int LINHAS_PARA_MEDIANA = 5000;
+    private static final List<SituacaoInscricao> ABERTAS = List.of(SituacaoInscricao.NOVA, SituacaoInscricao.EM_CONTATO,
+            SituacaoInscricao.EM_NEGOCIACAO);
 
     private final InscricaoRepository inscricoes;
     private final InscricaoEventoRepository eventos;
+    private final ResponsaveisDaInscricao responsaveis;
 
-    public IndicadoresDeInscricoes(InscricaoRepository inscricoes, InscricaoEventoRepository eventos) {
+    public IndicadoresDeInscricoes(InscricaoRepository inscricoes, InscricaoEventoRepository eventos,
+                                   ResponsaveisDaInscricao responsaveis) {
         this.inscricoes = inscricoes;
         this.eventos = eventos;
+        this.responsaveis = responsaveis;
     }
 
     @Transactional(readOnly = true)
@@ -102,18 +115,58 @@ public class IndicadoresDeInscricoes {
         Double conversao = entradas == 0 ? null : (double) aceitesDasEntradas / entradas;
         return new Indicadores(inicioDia, fimDia, entradas, pessoas, aceites, recusadas, desistencias, reaberturas,
                 aceitesDasEntradas, conversao, diasAteAceite(inicio, fim), motivos, origens,
-                aguardandoPagamento, pagaram, cortesias);
+                aguardandoPagamento, pagaram, cortesias, horasAtePrimeiroContato(inicio, fim), funil(inicio, fim),
+                inscricoes.porOrigemCadastro(inicio, fim), porResponsavel(inicio, fim), propostas(inicio, fim));
     }
 
-    private DiasAteAceite diasAteAceite(Instant inicio, Instant fim) {
-        List<Double> dias = inscricoes.aceites(inicio, fim, PageRequest.of(0, ACEITES_PARA_MEDIANA)).stream()
+    private MedianaEMedia diasAteAceite(Instant inicio, Instant fim) {
+        return medianaEMedia(inscricoes.aceites(inicio, fim, PageRequest.of(0, LINHAS_PARA_MEDIANA)).stream()
                 .map(a -> Duration.between(a.criadaEm(), a.aceitaEm()).toMinutes() / (60.0 * 24))
-                .sorted().toList();
-        if (dias.isEmpty()) return new DiasAteAceite(null, null);
-        int n = dias.size();
-        double mediana = n % 2 == 1 ? dias.get(n / 2) : (dias.get(n / 2 - 1) + dias.get(n / 2)) / 2;
-        double media = dias.stream().mapToDouble(Double::doubleValue).sum() / n;
-        return new DiasAteAceite(arredondar(mediana), arredondar(media));
+                .sorted().toList());
+    }
+
+    private MedianaEMedia horasAtePrimeiroContato(Instant inicio, Instant fim) {
+        return medianaEMedia(eventos.primeirosContatos(inicio, fim, TipoEvento.MENSAGEM_PREPARADA, TipoEvento.ETAPA,
+                        PageRequest.of(0, LINHAS_PARA_MEDIANA)).stream()
+                .map(c -> Duration.between(c.criadaEm(), c.contatoEm()).toMinutes() / 60.0)
+                .sorted().toList());
+    }
+
+    private Funil funil(Instant inicio, Instant fim) {
+        Map<SituacaoInscricao, Long> porSituacao = new EnumMap<>(SituacaoInscricao.class);
+        inscricoes.porSituacao(inicio, fim).forEach(l -> porSituacao.put(l.situacao(), l.quantidade()));
+        return new Funil(porSituacao.getOrDefault(SituacaoInscricao.NOVA, 0L),
+                porSituacao.getOrDefault(SituacaoInscricao.EM_CONTATO, 0L),
+                porSituacao.getOrDefault(SituacaoInscricao.EM_NEGOCIACAO, 0L),
+                porSituacao.getOrDefault(SituacaoInscricao.ACEITA, 0L),
+                porSituacao.getOrDefault(SituacaoInscricao.RECUSADA, 0L),
+                porSituacao.getOrDefault(SituacaoInscricao.DESISTIU, 0L));
+    }
+
+    private List<PorResponsavel> porResponsavel(Instant inicio, Instant fim) {
+        var linhas = inscricoes.porResponsavel(inicio, fim);
+        Map<UUID, String> nomes = responsaveis.nomes(linhas.stream()
+                .map(InscricaoRepository.PorResponsavel::responsavelId).toList());
+        return linhas.stream()
+                .map(l -> new PorResponsavel(l.responsavelId(), l.responsavelId() == null ? null : nomes.get(l.responsavelId()),
+                        l.entradas(), l.aceites(), (double) l.aceites() / l.entradas()))
+                .sorted(Comparator.comparingLong(PorResponsavel::entradas).reversed()
+                        .thenComparing(PorResponsavel::responsavelNome, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    private Propostas propostas(Instant inicio, Instant fim) {
+        var abertas = inscricoes.propostasNasSituacoes(ABERTAS);
+        var aceitas = inscricoes.propostasAceitas(inicio, fim);
+        return new Propostas(abertas.centavos(), abertas.quantidade(), aceitas.centavos(), aceitas.quantidade());
+    }
+
+    private static MedianaEMedia medianaEMedia(List<Double> ordenados) {
+        if (ordenados.isEmpty()) return new MedianaEMedia(null, null);
+        int n = ordenados.size();
+        double mediana = n % 2 == 1 ? ordenados.get(n / 2) : (ordenados.get(n / 2 - 1) + ordenados.get(n / 2)) / 2;
+        double media = ordenados.stream().mapToDouble(Double::doubleValue).sum() / n;
+        return new MedianaEMedia(arredondar(mediana), arredondar(media));
     }
 
     private static double arredondar(double valor) {

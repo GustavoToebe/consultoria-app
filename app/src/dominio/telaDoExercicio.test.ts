@@ -162,3 +162,10 @@ describe('repsRapidas (botões de repetição com um toque)', () => {
     expect(repsRapidas(ws('a', 10, null))).toEqual([10]);
   });
 });
+
+test('recorde na WS não compara posições diferentes do seletor de resistência', () => {
+  const anterior = { carga: 60, repeticoes: 8, data: '2026-10-01', perfilId: 'p5' };
+  expect(recordeDaWs({ carga: 80, repeticoes: 8, perfilId: 'p3' }, anterior)).toBeNull();
+  expect(recordeDaWs({ carga: 80, repeticoes: 8 }, anterior)).toBeNull();
+  expect(recordeDaWs({ carga: 80, repeticoes: 8, perfilId: 'p5' }, anterior)?.tipo).toBe('MAIS_CARGA');
+});

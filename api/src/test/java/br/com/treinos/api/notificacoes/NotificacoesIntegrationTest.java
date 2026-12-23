@@ -21,6 +21,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -141,6 +143,79 @@ class NotificacoesIntegrationTest extends AbstractIntegrationTest {
         Instant primeira = jdbc.queryForObject("select lida_em from notificacao where id = ?", Timestamp.class, id).toInstant();
         api.post("/notificacoes/" + id + "/lida", aluno, null, 204);
         assertThat(jdbc.queryForObject("select lida_em from notificacao where id = ?", Timestamp.class, id).toInstant()).isEqualTo(primeira);
+    }
+
+    @Test
+    void marcarComoNaoLidaDevolveOAvisoEOComunicadoAContagem() throws Exception {
+        liberarPlano();
+        UUID aviso = idDoPlanoLiberado(aluno);
+        UUID comunicado = comunicado("ALUNO", Instant.now().minus(1, ChronoUnit.HOURS), null, false);
+        long antes = api.get("/notificacoes/contagem", aluno, 200).path("naoLidas").asLong();
+        for (UUID id : List.of(aviso, comunicado)) {
+            api.post("/notificacoes/" + id + "/lida", aluno, null, 204);
+            assertThat(api.get("/notificacoes/contagem", aluno, 200).path("naoLidas").asLong()).isEqualTo(antes - 1);
+            // Idempotente, e só o dono desmarca.
+            api.delete("/notificacoes/" + id + "/lida", aluno, 204);
+            api.delete("/notificacoes/" + id + "/lida", aluno, 204);
+            api.delete("/notificacoes/" + id + "/lida", admin, 404);
+            assertThat(api.get("/notificacoes/contagem", aluno, 200).path("naoLidas").asLong()).isEqualTo(antes);
+            assertThat(itemDe(api.get("/notificacoes?limite=100", aluno, 200), id).path("lida").asBoolean()).isFalse();
+        }
+        api.delete("/notificacoes/" + UUID.randomUUID() + "/lida", aluno, 404);
+        api.delete("/notificacoes/" + aviso + "/lida", null, 401);
+    }
+
+    @Test
+    void semPermissaoDoFinanceiroNenhumAvisoDeCobrancaApareceContaNemEMarcado() throws Exception {
+        JsonNode membro = membro(Set.of("ALUNO_LER", "ATUALIZACAO_LER", "ALUNO_SENSIVEL_LER"));
+        UUID membroId = UUID.fromString(membro.path("usuario").path("id").asString());
+        long antes = api.get("/notificacoes/contagem", membro, 200).path("naoLidas").asLong();
+        UUID cobranca = aviso(membroId, "COBRANCA_ATRASADA");
+        UUID pausa = aviso(membroId, "ACESSO_PAUSADO");
+        UUID nota = aviso(membroId, "NOTA_NO_TREINO");
+
+        JsonNode lista = api.get("/notificacoes?limite=100", membro, 200);
+        assertThat(itemDe(lista, cobranca)).isNull();
+        assertThat(itemDe(lista, pausa)).isNull();
+        assertThat(itemDe(lista, nota)).isNotNull();
+        assertThat(lista.path("naoLidas").asLong()).isEqualTo(antes + 1);
+        assertThat(api.get("/notificacoes/contagem", membro, 200).path("naoLidas").asLong()).isEqualTo(antes + 1);
+        api.post("/notificacoes/" + cobranca + "/lida", membro, null, 404);
+        api.delete("/notificacoes/" + cobranca + "/lida", membro, 404);
+        api.post("/notificacoes/lidas", membro, null, 204);
+        assertThat(jdbc.queryForObject("select lida_em from notificacao where id = ?", Timestamp.class, cobranca)).isNull();
+        assertThat(jdbc.queryForObject("select lida_em from notificacao where id = ?", Timestamp.class, nota)).isNotNull();
+
+        // Quem tem o Financeiro vê o mesmo tipo de aviso.
+        UUID doAdmin = aviso(adminId, "COBRANCA_ATRASADA");
+        assertThat(itemDe(api.get("/notificacoes?limite=100", admin, 200), doAdmin)).isNotNull();
+    }
+
+    @Test
+    void semPermissaoDaAtencaoNotaEAtualizacaoNaoAparecem() throws Exception {
+        JsonNode membro = membro(Set.of("ALUNO_LER"));
+        UUID membroId = UUID.fromString(membro.path("usuario").path("id").asString());
+        UUID nota = aviso(membroId, "NOTA_NO_TREINO");
+        UUID atencao = aviso(membroId, "ATUALIZACAO_ATENCAO");
+
+        JsonNode lista = api.get("/notificacoes?limite=100", membro, 200);
+        assertThat(itemDe(lista, nota)).isNull();
+        assertThat(itemDe(lista, atencao)).isNull();
+        api.delete("/notificacoes/" + nota + "/lida", membro, 404);
+    }
+
+    private UUID aviso(UUID usuarioId, String tipo) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into notificacao (id, consultoria_id, usuario_id, tipo, titulo, texto, destino, chave) "
+                + "values (?, ?, ?, ?, 'Aviso', 'Texto fixo.', '/treinador/alunos', ?)", id, consultoria, usuarioId, tipo, "teste-" + id);
+        return id;
+    }
+
+    private JsonNode membro(Set<String> permissoes) throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes", permissoes), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"),
+                "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null, Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
     }
 
     @Test
@@ -295,9 +370,10 @@ class NotificacoesIntegrationTest extends AbstractIntegrationTest {
     void atencaoDoResponsavelRegistraOSinoMesmoSemPushEOMesmoEventoNaoDuplica() throws Exception {
         jdbc.update("update aluno set responsavel_id = ? where id = ?", adminId, alunoId);
         TransactionTemplate t = new TransactionTemplate(transacoes);
+        UUID atualizacaoId = UUID.randomUUID();
         for (int i = 0; i < 2; i++) {
             TenantContext.executarComo(consultoria, () -> {
-                t.executeWithoutResult(s -> push.enfileirarAtencaoAoResponsavel(consultoria, alunoId));
+                t.executeWithoutResult(s -> push.enfileirarAtencaoAoResponsavel(consultoria, alunoId, atualizacaoId));
                 return null;
             });
         }
@@ -309,7 +385,7 @@ class NotificacoesIntegrationTest extends AbstractIntegrationTest {
             }
         });
         assertThat(atencao).hasSize(1);
-        assertThat(atencao.get(0).path("destino").asString()).isEqualTo("/treinador/atualizacoes?comAtencao=true");
+        assertThat(atencao.get(0).path("destino").asString()).isEqualTo("/treinador/atualizacoes/" + atualizacaoId);
         assertThat(atencao.get(0).path("texto").asString()).doesNotContain(SENTINELA_NOME);
         // O aluno não recebe o aviso do responsável.
         assertThat(jdbc.queryForObject("select count(*) from notificacao where usuario_id = ? and tipo = 'ATUALIZACAO_ATENCAO'",

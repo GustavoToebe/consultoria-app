@@ -256,7 +256,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     const daUltimaVez = lerMontagem(anteriorDaSerie(ultima, e, i)?.montagem);
     const anterior = lerMontagem(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.montagem : null) ?? ultimaMontagemDe(preferencias.aparelhos, id)
       ?? (preferencias.aparelhos.some((a) => a.id === daUltimaVez?.aparelhoId && a.arquivado) ? null : daUltimaVez);
-    return { exercicioId: id, exercicio: e.nome, data: p.data, anterior };
+    return { exercicioId: id, exercicio: e.nome, data: p.data, anterior, daUltimaVez };
   };
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);
   // Recorde = bater a WS anterior (`recordeDaWs`), só com o exercício inteiro feito.

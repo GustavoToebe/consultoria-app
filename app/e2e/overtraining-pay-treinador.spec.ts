@@ -272,7 +272,8 @@ for (const largura of LARGURAS) {
     const switchOvertraining = page.getByRole('switch', { name: 'Overtraining Pay' });
     await expect(switchOvertraining).toBeEnabled();
     await switchOvertraining.click();
-    await expect(page.getByText('No aplicativo: Pix na hora, pelo QR Code, e cartão pela página do Asaas.')).toBeVisible();
+    // 22/12: a prévia é a peça do aluno, com o mesmo "Pagar agora" da Conta dele (o resumo que só existia na prévia saiu).
+    await expect(page.getByRole('img', { name: /^Prévia, A vencer: botões Pagar (agora|no app)/ })).toBeVisible();
 
     if (largura === 1280) {
       await page.evaluate(() => window.scrollTo(0, 0));

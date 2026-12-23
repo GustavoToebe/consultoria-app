@@ -47,7 +47,7 @@ public class ExecucoesTreinadorController {
     @PreAuthorize("hasAuthority('PERM_REGISTRO_LER')")
     @GetMapping("/progresso")
     public List<ProgressoPonto> progresso(@PathVariable UUID alunoId, @RequestParam UUID exercicioId) {
-        return historico.progresso(alunoId, exercicioId);
+        return historico.progressoDoAluno(alunoId, exercicioId);
     }
 
     @PreAuthorize("hasAuthority('PERM_ALUNO_SENSIVEL_LER')")

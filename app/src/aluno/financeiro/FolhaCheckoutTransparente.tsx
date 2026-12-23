@@ -11,7 +11,7 @@ import {
 } from '../../api/alunoOvertrainingPay';
 import type { CobrancaDoAluno } from '../../api/financeiroTipos';
 import { dataUriQrCodeBase64, erroCpfPagador, mascaraCpf, somenteDigitos } from '../../dominio/checkoutTransparente';
-import { referenciaDaCobranca, seloDaCobranca } from '../../dominio/financeiro';
+import { referenciaDaCobranca, seloDaCobrancaDoAluno } from '../../dominio/financeiro';
 import { centavosParaTela, dataHoraParaTela, dataParaTela } from '../../dominio/formatos';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
@@ -131,7 +131,7 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
     };
   }, [aguardando, cobranca.id]);
 
-  const selo = seloDaCobranca(cobranca);
+  const selo = seloDaCobrancaDoAluno(cobranca);
   const referencia = referenciaDaCobranca(cobranca);
   const valorFormatado = centavosParaTela(cobranca.valorCentavos);
   const vencimentoFormatado = dataParaTela(cobranca.vencimento);

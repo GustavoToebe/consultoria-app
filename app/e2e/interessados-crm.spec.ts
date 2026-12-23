@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { IndicadoresInscricoes, InscricaoDetalhe, InscricaoResumo } from '../src/api/inscricoesTipos';
 import { json, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
-import { contagensFalsas, detalheFalso, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { SEM_COMERCIAIS, contagensFalsas, detalheFalso, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
 
 /**
  * CRM de interessados (análise de 29/10, seção 9): Kanban, encerrar e reabrir, proposta, retornos, respostas prontas,
@@ -347,6 +347,7 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
     test('indicadores: números do período e "—" no que não tem dado', async ({ page }) => {
       const indicadores: IndicadoresInscricoes = {
         de: '2026-09-30', ate: '2026-10-29', entradas: 0, pessoas: 0, aceites: 0, recusadas: 0, desistencias: 0, reaberturas: 0,
+        ...SEM_COMERCIAIS,
         aceitesDasEntradas: 0, conversao: null, diasAteAceite: { mediana: null, media: null }, porMotivo: [], porOrigem: [],
       };
       const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, {
@@ -368,6 +369,7 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
     test('indicadores por origem mostram as origens do time pelo rótulo', async ({ page }) => {
       const indicadores: IndicadoresInscricoes = {
         de: '2026-09-30', ate: '2026-10-29', entradas: 5, pessoas: 5, aceites: 1, recusadas: 0, desistencias: 0, reaberturas: 0,
+        ...SEM_COMERCIAIS,
         aceitesDasEntradas: 1, conversao: 0.2, diasAteAceite: { mediana: 2, media: 2 }, porMotivo: [],
         porOrigem: [
           { origem: 'TIKTOK', entradas: 3, aceites: 1 },

@@ -73,20 +73,17 @@ public enum TipoDePush {
     }
 
     /**
-     * A rota interna do app a que o item do sino leva (a mesma do toque no push; nunca URL externa). Nula = só avisa. Segue o formato de
-     * {@code ck_notificacao_destino}.
+     * A rota interna do app a que o item do sino do ALUNO leva (nunca URL externa). Nula = só avisa. Segue o formato de
+     * {@code ck_notificacao_destino}. Os avisos da equipe vão direto ao aluno, à atualização ou à cobrança: o destino deles nasce no
+     * gancho ({@link PushService}).
      */
     String destinoNoApp() {
         return switch (this) {
             case COMPROMISSO -> "/aluno";
             case PLANO_LIBERADO -> "/aluno/treino";
-            case ATUALIZACAO_ATENCAO -> "/treinador/atualizacoes?comAtencao=true";
-            case NOTA_NO_TREINO -> "/treinador/alunos";
-            case COBRANCA_ATRASADA -> "/treinador/financeiro?aba=cobrancas&situacao=VENCIDA";
-            case ACESSO_PAUSADO -> "/treinador/alunos?emAtraso=true";
             case SATISFACAO -> "/aluno/satisfacao";
             case MENSAGEM -> "/aluno/mensagens";
-            case REENGAJAMENTO -> null;
+            case REENGAJAMENTO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO -> null;
         };
     }
 

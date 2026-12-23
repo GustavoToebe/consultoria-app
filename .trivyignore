@@ -48,11 +48,3 @@ CVE-2026-118664 exp:2027-01-11
 # porque o aviso do GitHub (alerta 6 do Dependabot, zod < 4.6.6) segue aberto. O eslint-plugin-react-hooks aceita zod ^4, então
 # um override para 4.6.6 fecharia o aviso. Próxima conferência em 08/01/2027; se o lock não tiver mais zod < 4.6.6, tirar.
 CVE-2023-54404 exp:2027-01-11
-
-# TEMPORÁRIO, decisão do Gustavo em 18/12/2026, prazo adiado por ele em 19/12/2026 para 23/12/2026 (quarta); rever em 23/12 (issue "Rever exceção temporária do Trivy (busybox)").
-# CVE-2026-124747 (estouro de heap no wget FTP, corrigida na r35) e CVE-2026-38754 (negação de serviço por estouro de heap,
-# corrigida na r33): busybox 1.37.0-r32 em busybox, busybox-binsh e ssl_client da imagem da API (eclipse-temurin:25-jre-alpine).
-# São 2 CVEs em 3 pacotes (6 achados). Só destrava o "publicar" de hoje; o exp de 23/12 faz o Trivy voltar a bloquear sozinho.
-# Correção proposta: `ARG ALPINE_ATUALIZADO_EM` antes do `apk upgrade` em api/Dockerfile, como já feito em app/Dockerfile.
-CVE-2026-124747 exp:2026-12-23
-CVE-2026-38754 exp:2026-12-23

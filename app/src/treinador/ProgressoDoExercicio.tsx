@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { progressoAluno, progressoDoAluno } from '../api/rotas';
 import type { NotaDoExercicioParaTreinador, PlacasDoExercicio, SerieFeita } from '../api/tipos';
 import { dataCurta, dataParaTela, numeroParaTela, SEM_DADO } from '../dominio/formatos';
-import { linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
+import { linhasDaTabela, pontosDoGrafico, progressoDaPosicao, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
 import { escolhaDePlacasValeNaFicha } from '../dominio/cargaEmPlacas';
 import { linhaDoMarcador, marcadoresDoExercicio, type MarcadorDeNota } from '../dominio/treinoConcluidoMarcadoresDeNota';
 import { ROTULO_DA_NOTA, SELO_COM_NOTA, SEM_PERMISSAO_PARA_O_TEXTO } from '../dominio/treinoConcluidoNaFicha';
@@ -13,6 +13,7 @@ import { kgParaTela, textoDaCarga } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
+import { ChipsDeUmaOpcao } from '../ui/ChipsDeFiltro';
 import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
 import { Selo } from '../ui/Selo';
@@ -66,9 +67,11 @@ export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTira
   const { dados, erro, carregando, recarregar } = useCarregar(`prog:${alunoId ?? 'eu'}:${exercicioId}`, () =>
     alunoId ? progressoDoAluno(alunoId, exercicioId) : progressoAluno(exercicioId));
   const [todas, setTodas] = useState(false);
-  const resumo = dados ? textoDoResumo(resumoDoProgresso(dados), unidade) : null;
-  const pontos = dados ? pontosDoGrafico(dados) : [];
-  const linhas = dados ? linhasDaTabela(dados, todas ? null : DATAS_RECENTES) : [];
+  const [posicao, setPosicao] = useState<string | null>(null);
+  const daPosicao = progressoDaPosicao(dados ?? [], posicao);
+  const resumo = dados ? textoDoResumo(resumoDoProgresso(daPosicao.pontos), unidade) : null;
+  const pontos = pontosDoGrafico(daPosicao.pontos);
+  const linhas = linhasDaTabela(daPosicao.pontos, todas ? null : DATAS_RECENTES);
   const marcadores = notas ? marcadoresDoExercicio(notas, exercicioId) : new Map<string, MarcadorDeNota>();
   const dica = (p: { rotulo: string; valor: number; data?: string }) => {
     const valor = `${p.rotulo} · ${numeroParaTela(p.valor, 1)} ${unidade}`;
@@ -94,6 +97,7 @@ export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTira
       ) : null}
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {carregando && !dados && !erro ? <Esqueleto /> : null}
+      {daPosicao.opcoes.length ? <ChipsDeUmaOpcao rotulo="Posição do seletor" opcoes={daPosicao.opcoes} valor={daPosicao.valor} aoMudar={setPosicao} /> : null}
       {dados && !resumo ? <Texto variante="suave">Sem registros com carga.</Texto> : null}
       {resumo ? <Texto variante="suave" numerico>{resumo}</Texto> : null}
       {emPlacas && resumo ? <Texto variante="pequeno">{NOTA_EM_PLACAS}</Texto> : null}
@@ -137,8 +141,8 @@ export function ProgressoDoExercicio({ alunoId, exercicioId, nome, grupo, aoTira
           })}
         </View>
       ) : null}
-      {dados && dados.length > DATAS_RECENTES ? (
-        <Botao rotulo={todas ? 'Mostrar menos' : `Ver todos os registros (${dados.length})`} tipo="fantasma" aoTocar={() => setTodas(!todas)} />
+      {daPosicao.pontos.length > DATAS_RECENTES ? (
+        <Botao rotulo={todas ? 'Mostrar menos' : `Ver todos os registros (${daPosicao.pontos.length})`} tipo="fantasma" aoTocar={() => setTodas(!todas)} />
       ) : null}
       {ajustando && alunoId && linhaDoPeso ? (
         <FolhaPesoDaPlaca alunoId={alunoId} exercicioId={exercicioId} nome={nome} atual={linhaDoPeso} aoFechar={() => setAjustando(false)}
