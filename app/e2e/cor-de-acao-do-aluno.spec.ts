@@ -118,8 +118,9 @@ for (const largura of [360, 390, 430]) {
 test('o cartão, a tela do treino e a execução seguem a cor de ação escolhida na Conta, sem reabrir o app', async ({ page }) => {
   await abrir(page, 390);
   await page.goto('/aluno');
-  const cartao = page.getByRole('link', { name: /^Próxima atualização:/ });
-  const antes = await fundo(cartao);
+  // A cor de ação do aviso é a do círculo do ícone (23/12: o cartão é neutro, como os outros).
+  const icone = page.getByTestId('aviso-atualizacao-icone');
+  const antes = await fundo(icone);
   // A mesma aba do app: a preferência muda na Conta e as telas de baixo já estão pintadas ao voltar.
   await page.getByRole('link', { name: 'Minha conta', exact: true }).click();
   await page.getByRole('button', { name: /^Aparência e preferências/ }).click();
@@ -129,7 +130,7 @@ test('o cartão, a tela do treino e a execução seguem a cor de ação escolhid
   await folha.getByRole('button', { name: 'Fechar', exact: true }).first().click();
   await expect(folha).toBeHidden();
   await aba(page, '').click();
-  await expect.poll(() => fundo(cartao)).not.toBe(antes);
+  await expect.poll(() => fundo(icone)).not.toBe(antes);
   await aba(page, 'treino').click();
   await page.getByRole('link', { name: /^Divisão A, Treino de teste/ }).click();
   const comecar = page.getByRole('button', { name: /^Começar treino/ });

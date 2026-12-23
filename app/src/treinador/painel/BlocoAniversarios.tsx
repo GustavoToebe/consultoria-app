@@ -25,14 +25,15 @@ import { Texto } from '../../ui/Texto';
 import { useAviso } from '../../ui/Aviso';
 import { useCorDaAgenda } from '../agenda/itemDaAgenda';
 import { useLayoutsAtivos } from '../layouts/useLayoutsAtivos';
+import { RodapeVerTodos } from './RodapeVerTodos';
 
 export type ItemDoAniversario = Aniversariante<{ alunoId: string; nome: string; dia: number; mes: number; telefone?: string | null }>;
 
 /**
  * Corpo do bloco "Aniversários" do Início (o título, o tamanho e as opções ficam na faixa do bloco, fora daqui): cada linha
  * com as iniciais, o nome e, embaixo, "Hoje" (selo com o bolo, na cor dos Aniversários da Agenda), "Amanhã · seg 07/12" ou
- * "Em 2 dias · ter 08/12", na ordem de `aniversariantesDosProximosDias`. Pequeno mostra até 3, Médio 5 e Grande 10; o "Ver
- * todos (N)" abre a lista inteira numa `Folha`, com a mesma linha. Tocar na linha abre a ficha; o "Dar parabéns", à direita
+ * "Em 2 dias · ter 08/12", na ordem de `aniversariantesDosProximosDias`. Pequeno mostra até 3, Médio 5 e Grande 10; o rodapé
+ * "Ver todos os aniversários (N)" abre a lista inteira numa `Folha`, com a mesma linha. Tocar na linha abre a ficha; o "Dar parabéns", à direita
  * antes da seta, abre só o WhatsApp com a mensagem pronta (sem telefone, desabilitado com o motivo). Nunca a idade nem o ano (D1 de
  * `docs/planos/aniversarios.md`). Sem ninguém na janela, uma linha diz isso. A altura é a do conteúdo (`BlocoDoPainel`).
  */
@@ -54,8 +55,7 @@ export function BlocoAniversarios({ aniversariantes, tamanho, dias, aoAbrirFicha
     <View style={estilos.corpo}>
       <ListaDeAniversarios itens={aniversariantes.slice(0, limite)} hoje={hoje} aoAbrir={aoAbrirFicha} layoutPadrao={layoutPadrao} carregando={carregando} consultoriaNome={consultoriaNome} />
       {restantes(total, limite) ? (
-        <Botao tipo="fantasma" rotulo={`Ver todos (${total})`} rotuloAcessivel={`Ver todos os ${total} aniversários`}
-          aoTocar={() => setFolhaAberta(true)} style={estilos.verTodos} />
+        <RodapeVerTodos rotulo={`Ver todos os aniversários (${total})`} aoTocar={() => setFolhaAberta(true)} />
       ) : null}
       <Folha visivel={folhaAberta} titulo="Aniversários" aoFechar={() => setFolhaAberta(false)}>
         <View style={estilos.corpo}>
@@ -194,7 +194,7 @@ function LinhaDoAniversario({ a, primeira, hoje, aoAbrir, compacto, layoutPadrao
 }
 
 const estilos = StyleSheet.create({
-  corpo: { gap: espaco(1) },
+  corpo: { flexGrow: 1, gap: espaco(1) },
   divisoria: { borderTopWidth: 1 },
   linha: { borderRadius: 8 },
   link: { flexDirection: 'row', alignItems: 'center', gap: ENTRE, minHeight: ALVO_TOQUE, paddingVertical: espaco(1), paddingHorizontal: RECUO, borderRadius: 8 },
@@ -204,6 +204,4 @@ const estilos = StyleSheet.create({
   lugarDoIcone: { width: ALVO_TOQUE, height: ALVO_TOQUE },
   textos: { flex: 1, minWidth: 0, gap: 2 },
   selo: { alignSelf: 'flex-start' },
-  // O texto do botão fantasma (recuo de 16) alinhado às iniciais (recuo de 4 da linha).
-  verTodos: { alignSelf: 'flex-start', marginLeft: espaco(0.5) - espaco(2) },
 });

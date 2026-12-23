@@ -37,7 +37,7 @@ class RoteadorInterpretadorIaDivisaoTest {
         c.setProvedor("claude");
         c.setClaudeApiKey("chave-ficticia-claude");
         c.setEnviarDadosAoProvedor(true);
-        RoteadorInterpretadorIa r = new RoteadorInterpretadorIa(c, gemini, claude, regras);
+        RoteadorInterpretadorIa r = new RoteadorInterpretadorIa(c, gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
         r.espera = Duration.ZERO;
         return r;
     }
@@ -264,7 +264,7 @@ class RoteadorInterpretadorIaDivisaoTest {
         conf.setClaudeApiKey("chave-ficticia-claude");
         conf.setEnviarDadosAoProvedor(true);
 
-        new RoteadorInterpretadorIa(conf, gemini, claude, regrasVigiadas).interpretarComModo(c);
+        new RoteadorInterpretadorIa(conf, gemini, claude, regrasVigiadas, org.mockito.Mockito.mock(CreditosDaLeitura.class)).interpretarComModo(c);
 
         @SuppressWarnings("unchecked")
         org.mockito.ArgumentCaptor<List<BlocoTexto>> blocos = org.mockito.ArgumentCaptor.forClass(List.class);

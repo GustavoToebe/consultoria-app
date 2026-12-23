@@ -110,8 +110,10 @@
     window.removeEventListener('online', conexao);
     window.removeEventListener('offline', conexao);
     if (camada.parentNode) camada.parentNode.removeChild(camada);
-    raiz.removeAttribute('data-conexao');
-    // O fundo escuro do <html>/<body> só existia para não piscar branco antes do app; daqui em diante vale o tema.
+    ['data-conexao', 'data-modo', 'data-festa', 'data-ios'].forEach(function (nome) {
+      raiz.removeAttribute(nome);
+    });
+    // O fundo do <html>/<body> só existia para não piscar branco antes do app; daqui em diante vale o tema.
     raiz.style.removeProperty('background');
     if (document.body) document.body.style.removeProperty('background');
     estado('fim');
@@ -144,7 +146,8 @@
       estado('carregando');
       return;
     }
-    camada.classList.add('a' + (variacaoDaAbertura + 1));
+    // Natal e Ano Novo têm uma abertura só: a do Empilhar, com o gorro ou o chapéu. O sorteio segue contando para depois.
+    camada.classList.add(raiz.hasAttribute('data-festa') ? 'a2' : 'a' + (variacaoDaAbertura + 1));
     estado('animando');
     let lista = animacoes();
     let feito = false;

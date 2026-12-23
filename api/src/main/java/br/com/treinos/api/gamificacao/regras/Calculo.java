@@ -35,6 +35,10 @@ public final class Calculo {
     public static final int SEMANAS_POR_FOLGA = 8;
     public static final int MAXIMO_DE_FOLGAS = 2;
     public static final int DIAS_PARADO_DO_RETORNO = 21;
+    /** A semana de exemplo das estimativas da explicação: 4 treinos completos, a semana cumprida e um recorde. */
+    public static final int TREINOS_DA_SEMANA_DE_EXEMPLO = 4;
+    public static final int XP_DA_SEMANA_DE_EXEMPLO =
+            TREINOS_DA_SEMANA_DE_EXEMPLO * XP_TREINO_COMPLETO + XP_SEMANA_CUMPRIDA + XP_RECORDE;
 
     private Calculo() {
     }

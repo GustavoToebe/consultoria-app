@@ -526,7 +526,8 @@ for (const largura of [360, 390, 430, 1280]) {
     await expect(folha.getByText('Adicionar refeição')).toHaveCount(0);
     const previa = folha.getByTestId('previa-da-acao');
     await expect(previa.getByText('Começar treino', { exact: true })).toBeVisible();
-    await expect(previa.getByText(/^Próxima atualização:.\d{2}\/\d{2}.* · em 5 dias$/)).toBeVisible();
+    await expect(previa.getByText('Próxima atualização', { exact: true })).toBeVisible();
+    await expect(previa.getByText(/^\d{2}\/\d{2}.*, em 5 dias$/)).toBeVisible();
     await expect(previa.getByText(/^Hoje · \d{2}\/\d{2}$/)).toBeVisible();
     // Inerte: `inert` tira do Tab, do clique e da leitura (nenhum botão nem link com nome).
     await expect(previa.getByRole('button')).toHaveCount(0);

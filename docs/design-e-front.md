@@ -1224,6 +1224,7 @@ Uma peça só (`ui/ArrasteDaLista`, núcleo `useArraste`; web em `ui/arrasteNaWe
 - **Adicionar blocos:** no fim da grade, um cartão por bloco oculto (nome, descrição curta e "+ Adicionar"); o bloco volta no fim da grade, já buscando o dado; sem ocultos a faixa some.
 - **Barra de baixo fixa:** estado ("Nenhuma alteração ainda" / "N alterações", região viva `polite`) à esquerda; "Restaurar padrão" (fantasma, pede confirmação), "Cancelar" (com alteração pergunta "Sair sem salvar?") e "Salvar" à direita. Abaixo de 768 px, duas linhas: estado com Restaurar em cima e Cancelar | Salvar lado a lado embaixo. Mover anuncia a nova posição ("Agenda, posição 3 de 8") e o foco volta ao controle.
 - **Aniversários** é um bloco como os outros (por último e visível na primeira vez; Médio): nome e "Hoje" (pílula neutra, não âmbar: aniversário não é situação), "Amanhã" ou dd/mm em ordem de data, linha com link para a ficha; P 3, M 6, G 10, "+N · Ver todos" abre a `Folha`; sem ninguém, a linha "Nenhum aniversário nos próximos N dias" e o bloco fica; nunca idade nem ano. A janela (Só hoje · 3 · 7 · 15 dias) é opção do bloco no ⋯.
+- **Rodapé "Ver todos" (Gustavo, 23/12/2026; plano `docs/planos/notas-para-ver.md`; `treinador/painel/RodapeVerTodos`):** todo cartão do Início que leva à lista inteira termina com a mesma peça: linha `divisor` de 1 px, 16 px em cima e embaixo dela, texto e `›` na borda esquerda do conteúdo, sem margem negativa. Sem borda parado, fundo `sobre` no hover, anel de foco só pelo teclado (8 px para fora do texto, dentro do recuo do cartão). O rótulo diz o quê e quantos ("Ver todas as notas (45)") e só aparece quando há mais do que o mostrado.
 - **Status:** verificado na web (Chromium, 390, 1280 e 1920); **não conferido** no aparelho nativo, nas variações Areia e contraste alto por medição, nem a guarda de saída pelo menu lateral. **Em aberto (Gustavo):** com o menu aberto em 1920 px (4 colunas) o Aniversários nasce Médio e fica sozinho na última linha, esticado na largura toda.
 
 ### 4.15 Aparência e preferências (Gustavo, 25/11/2026; T-011)
@@ -1338,6 +1339,15 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
 - **Dentro do estado vazio a lista é sempre de 1 coluna** e entra pela prop `itens` do `Vazio` (`ui/Estados`, 22/12): um bloco só de até 640 px, centralizado, com ícone, título, uma frase, a lista e o botão no mesmo eixo, um embaixo do outro, e a altura do conteúdo. Nenhuma tela monta o vazio à mão. **No painel, no máximo três itens curtos** (o resto fica no ⓘ, como nos Planos do Financeiro): o cartão com o vazio precisa ficar abaixo de metade da altura em 1280×720, senão os lados viram faixa vazia (4.19). Não se resolve com `faixaAceita`.
 - Tela nova já nasce assim; onde a conversão foi duvidosa, a lista está marcada `[duvidoso]` em `docs/planos/textos-explicativos-lista-com-icones-14-12.md`.
 - **Glossário de métricas** (14/12, `docs/planos/glossario-de-metricas-15-12.md`): o bloco que define os números de uma tela ("Como contamos", "Como calculamos") é a `ui/GlossarioDeMetricas`, sobre a mesma `ListaComIcones` (item com `nome` em negrito e `mais` atrás de "ver mais"). Recolhido por padrão, lembrado por bloco neste aparelho (`paineisRecolhidos` com `glossario-aberto:<bloco>`), no fim da tela e na largura toda; parte opcional "Períodos e limites dos dados". Cada cartão de número (`CartaoDeIndicador` `ajuda`) e cada tabela (`Cartao` `aoLadoDoTitulo` + `DicaDeTexto`) leva o ⓘ com a mesma definição, da mesma fonte no domínio.
+
+### 4.21 Gamificação explicada (Gustavo, 23/12/2026; plano `docs/planos/gamificacao-explicada.md`)
+- **Mesmos cartões para treinador e aluno** (`gamificacao/explicacao/`: `CartaoDasPatentes`, `CartoesDasRegras`); os textos e as contas
+  moram em `dominio/explicacaoDaGamificacao`. Número nenhum é escrito na tela: tudo vem da rota de regras.
+- **Treinador (Configurações › Gamificação):** as chaves e a prévia do Início ficam no topo; os outros cinco cartões vão em 2 colunas
+  a partir de 1240 px de área (patentes e emblemas à esquerda; XP, sequência e ranking à direita) e em 1 abaixo disso.
+- **Patentes:** 8 em linha a partir de 600 px de cartão, lista abaixo; o detalhe abre embaixo. Os emblemas seguem a 4.8, com os
+  desenhos à vista na família fechada.
+- **Aluno (Conquistas › Como funciona):** folha com os mesmos cartões, a patente dele marcada, sem número de colega nem secreto.
 
 ## 5. Os problemas de design que estamos resolvendo
 

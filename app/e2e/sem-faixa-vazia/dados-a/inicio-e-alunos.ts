@@ -86,6 +86,7 @@ export const API_INICIO_E_ALUNOS: RespostasApi = {
         id: `n${i}`, alunoId: idAluno(i + 1), alunoNome, exercicioNome: 'Supino reto', exercicioUid: 'e1', sessaoUid: 'sa', data: ontem,
         criadoEm: `${ontem}T18:00:00Z`, vistoEm: null, trecho: 'Nota fictícia: banco no furo 4.',
       })),
+      totalParaVer: 4,
     },
   },
 };

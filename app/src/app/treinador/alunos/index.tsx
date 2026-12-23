@@ -9,6 +9,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import type { ResponsavelEquipe } from '../../../api/equipeTipos';
 import { idsDoFiltro } from '../../../api/convitesEmLote';
+import { obterConfiguracaoDaGamificacao } from '../../../api/gamificacao';
 import { listarAlunos, responsaveisEquipe } from '../../../api/rotas';
 import { listarTagsDeAlunos } from '../../../api/tagsDeAlunos';
 import type { AlunoResumo } from '../../../api/tipos';
@@ -94,10 +95,13 @@ export default function Alunos() {
   // Quem não tem acesso total começa nos próprios alunos, como antes; filtro sem a permissão é ignorado.
   const comecaEmMeus = !perfilEquipe?.acessoTotal;
   // "Em atraso" e a ordem por atraso só com `FINANCEIRO_LER` e o financeiro ligado (sem a permissão a API dá 403).
-  const permissoes = permissoesDosFiltros(pode, !!pagamentosHabilitados);
+  // Patente: as chaves da gamificação só para quem pode vê-las. Enquanto carregam, o filtro do endereço vale; o seletor só
+  // aparece com "ligada" confirmada e o filtro sai quando a resposta diz "desligada".
+  const gamificacao = useCarregarDaSessao(pode('COMUNIDADE_MODERAR') ? `gamificacao-da-lista:${usuario?.id}` : null, () => obterConfiguracaoDaGamificacao(), { validade: 0 }).dados;
+  const permissoes = permissoesDosFiltros(pode, !!pagamentosHabilitados, gamificacao?.gamificacaoAtiva !== false);
   const soProprios = soAlunosProprios;
   // Com a trava a API força "Meus" (D6 de `docs/planos/permissoes-da-equipe-01-12.md`): o filtro de responsável não tem o que escolher.
-  const visiveis = filtrosVisiveis(permissoes).filter((c) => !soProprios || c !== 'responsavel');
+  const visiveis = filtrosVisiveis(permissoes).filter((c) => (!soProprios || c !== 'responsavel') && (c !== 'patente' || !!gamificacao?.gamificacaoAtiva));
   const parametros = useLocalSearchParams<Record<keyof ParametrosDoEndereco, string | string[]>>();
   const filtros = semOQueNaoPode(lerDoEndereco(parametros, comecaEmMeus), permissoes);
   const chaveFiltros = chaveDosFiltros(filtros);

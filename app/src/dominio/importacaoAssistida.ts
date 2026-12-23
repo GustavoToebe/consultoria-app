@@ -503,6 +503,8 @@ export const sessaoPodeCancelar = (estado: EstadoSessao): boolean =>
   estado === 'RASCUNHO' || estado === 'RECEBENDO' || estado === 'PROCESSANDO' || estado === 'REVISANDO' || estado === 'ERRO';
 
 /** Por que a leitura caiu para as regras fixas (`motivoFallback`), em uma frase sem infraestrutura. Desconhecido: o texto geral. */
+/** Sem saldo, a leitura segue sem IA (`CREDITOS_IA_ESGOTADOS`, o mesmo código do assistente). */
+export const SEM_CREDITOS_IA = 'CREDITOS_IA_ESGOTADOS';
 // O mesmo aviso fixo que a API põe nos grupos do arquivo (já pede a conferência: não ganha o "Confira…" de novo).
 const TEMPO_ESGOTADO = 'O tempo de leitura com IA acabou: parte do documento foi lida pelas regras fixas. Confira com atenção.';
 const MOTIVOS_DO_FALLBACK: Record<string, string> = {
@@ -512,6 +514,7 @@ const MOTIVOS_DO_FALLBACK: Record<string, string> = {
   ERRO_PROVEDOR: 'A IA não respondeu, nem na segunda tentativa, então foi lido sem IA.',
   // Falha que repetir não conserta (pedido recusado, resposta que não deu para ler): uma tentativa só, sem prometer a segunda.
   ERRO_DEFINITIVO: 'A IA não conseguiu ler este documento, então foi lido sem IA.',
+  [SEM_CREDITOS_IA]: 'Os créditos de IA acabaram, então foi lido sem IA.',
 };
 const FALLBACK_GERAL = 'A IA não pôde ler e foi lido sem IA.';
 const LIDO_EM_PARTE = 'Lido pela IA; uma parte caiu nas regras';
@@ -591,7 +594,9 @@ export function resumoDoModoProcessamento(modo?: ModoProcessamentoResumo | null)
       descricao: `${LIDO_EM_PARTE}.`,
       alertaFallback: modo.motivoFallback === 'TEMPO_ESGOTADO'
         ? TEMPO_ESGOTADO
-        : 'Uma parte do documento foi lida sem IA, por regras fixas. Confira os termos e os alunos com atenção.',
+        : modo.motivoFallback === SEM_CREDITOS_IA
+          ? 'Os créditos de IA acabaram: uma parte foi lida sem IA, por regras fixas. Confira os termos e os alunos com atenção.'
+          : 'Uma parte do documento foi lida sem IA, por regras fixas. Confira os termos e os alunos com atenção.',
     };
   }
   if (modo.fallbackParaRegras) {

@@ -41,7 +41,7 @@ class RoteadorInterpretadorIaArquivoTest {
     }
 
     private RoteadorInterpretadorIa roteador(ConfiguracaoIaImportacao c) {
-        return new RoteadorInterpretadorIa(c, gemini, claude, regras);
+        return new RoteadorInterpretadorIa(c, gemini, claude, regras, org.mockito.Mockito.mock(CreditosDaLeitura.class));
     }
 
     @Test

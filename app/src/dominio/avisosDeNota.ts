@@ -7,10 +7,10 @@ import { colunasPorLargura } from './grade';
 
 /**
  * Bloco "Notas para ver" do Início do treinador (D7 e D15, regra `NOTA_NO_TREINO`): as notas que os alunos escreveram nos
- * exercícios e que o treinador ainda não abriu (`vistoEm` nulo), uma linha por nota, da mais nova à mais antiga, com o aluno,
- * o exercício e um trecho curto. Tocar abre o "Ver treino" (que marca o "Visto" e tira a nota daqui). A API manda até
- * {@link LIMITE_DOS_AVISOS} avisos (vistos e não vistos) dos últimos {@link DIAS_DOS_AVISOS} dias e não manda total: no teto,
- * a contagem ganha "+" ("12+"), nunca um total inventado.
+ * exercícios e que o treinador ainda não abriu (`vistoEm` nulo), uma linha por nota, as de dor primeiro e depois da mais nova à
+ * mais antiga, com o aluno, o exercício e um trecho curto. Tocar abre o "Ver treino" (que marca o "Visto" e tira a nota daqui). A API manda até
+ * {@link LIMITE_DOS_AVISOS} avisos (vistos e não vistos) dos últimos {@link DIAS_DOS_AVISOS} dias e o total exato das
+ * que faltam ver; só o que se conta na lista cortada (as já vistas) ganha "+" no teto.
  */
 export const DIAS_DOS_AVISOS = 14;
 export const LIMITE_DOS_AVISOS = 50;
@@ -30,24 +30,20 @@ export function ordenarAvisos(avisos: readonly AvisoDeNotaNoTreino[]): AvisoDeNo
   return [...avisos].sort((a, b) => Date.parse(b.criadoEm) - Date.parse(a.criadoEm) || a.id.localeCompare(b.id));
 }
 
-/** As notas para ver: sem "Visto", na ordem de {@link ordenarAvisos}. */
+/** As notas para ver: sem "Visto", as de dor primeiro e, em cada parte, na ordem de {@link ordenarAvisos}. */
 export function notasParaVer(avisos: readonly AvisoDeNotaNoTreino[]): AvisoDeNotaNoTreino[] {
-  return ordenarAvisos(avisos.filter((a) => !a.vistoEm));
+  const paraVer = ordenarAvisos(avisos.filter((a) => !a.vistoEm));
+  return [...paraVer.filter((a) => a.dor), ...paraVer.filter((a) => !a.dor)];
 }
 
-/**
- * Quantas notas para ver, como texto do "Ver todas (N)": "3"; com a lista da API no teto ({@link LIMITE_DOS_AVISOS}), "3+",
- * porque pode haver mais fora da resposta. Zero é sempre "0".
- */
-export function contagemDasNotas(avisos: readonly Pick<AvisoDeNotaNoTreino, 'vistoEm'>[]): string {
-  return comTeto(avisos.filter((a) => !a.vistoEm).length, avisos);
+/** O total exato da API com o que a tela já mudou (marcar, desfazer) e a lista recarregada ainda não conta. */
+export function totalNaTela(totalDaApi: number, recebidos: readonly AvisoDeNotaNoTreino[], naTela: readonly AvisoDeNotaNoTreino[]): number {
+  const paraVer = (as: readonly AvisoDeNotaNoTreino[]) => as.filter((a) => !a.vistoEm).length;
+  return totalDaApi + paraVer(naTela) - paraVer(recebidos);
 }
 
-/** Nome do "Ver todas" para o leitor de tela: "1 nota para ver", "3 notas para ver", "50+ notas para ver" (a contagem de {@link contagemDasNotas}). */
-export const textoDaContagem = (contagem: string): string => `${contagem} ${contagem === '1' ? 'nota' : 'notas'} para ver`;
-
-/** O "Ver todas (N)" aparece quando sobra nota fora do bloco (de outro aluno ou atrás do "+1 nota") ou quando a API pode ter mais (teto). */
-export const temMaisNotas = (paraVer: number, noBloco: number, contagem: string): boolean => paraVer > noBloco || contagem.endsWith('+');
+/** O rodapé do cartão: "Ver todas as notas (45)"; só quando há mais notas do que as mostradas (de outro aluno, atrás do "+1 nota" ou fora do corte da API). */
+export const rotuloDeVerTodas = (total: number, mostradas: number): string | null => (total > mostradas ? `Ver todas as notas (${total})` : null);
 
 /**
  * Trecho curto da nota: espaços e quebras viram um espaço; até `maximo` caracteres, cortado no último espaço (se ele não
@@ -145,7 +141,7 @@ export interface GrupoDeNotas {
   chave: string;
   alunoId: string;
   alunoNome: string;
-  /** "Hoje · 14:32" da nota mais nova do grupo. */
+  /** "Hoje · 14:32" da primeira nota do grupo (com dor, a de dor mais nova): a que dá o lugar dele na lista. */
   quando: string;
   quandoCompleto: string;
   /** Alguma nota do grupo menciona dor. */
@@ -168,23 +164,21 @@ export const TITULO_OUTRAS_NOTAS = 'Outras notas';
 
 /**
  * As notas para ver, agrupadas por aluno e dia e separadas em "Precisa de atenção" (o grupo tem alguma nota com dor) e "Outras
- * notas"; em cada seção, o grupo mais recente primeiro. O cartão do aluno com dor leva todas as notas dele no dia, a de dor na
+ * notas"; em cada seção, o grupo da nota mais nova primeiro (com dor, vale a nota de dor mais nova dele). O cartão do aluno com dor leva todas as notas dele no dia, a de dor na
  * frente, mas cada seção conta só as suas ({@link SecaoDeNotas}). Seção sem nota não entra. Só as sem "Visto" ({@link notasParaVer}).
  */
 export function secoesDasNotas(avisos: readonly AvisoDeNotaNoTreino[], hoje: string): SecaoDeNotas[] {
   const grupos = new Map<string, GrupoDeNotas>();
-  // Já na ordem do mais novo ao mais antigo: o primeiro de cada grupo é o mais novo, e a ordem dos grupos acompanha.
+  // Já na ordem certa (dor primeiro, da mais nova à mais antiga): a primeira nota de cada grupo dá o lugar e o horário dele.
   for (const a of notasParaVer(avisos)) {
     const linha = linhaDaNota(a, hoje);
     const dia = quandoDaNota(a.criadoEm, hoje).dia;
     const chave = `${a.alunoId}|${dia}`;
     const g = grupos.get(chave);
-    if (g) {
-      g.notas.push(linha);
-      g.dor = g.dor || linha.dor;
-    } else grupos.set(chave, { chave, alunoId: a.alunoId, alunoNome: a.alunoNome, quando: linha.quando, quandoCompleto: linha.quandoCompleto, dor: linha.dor, notas: [linha] });
+    if (g) g.notas.push(linha);
+    else grupos.set(chave, { chave, alunoId: a.alunoId, alunoNome: a.alunoNome, quando: linha.quando, quandoCompleto: linha.quandoCompleto, dor: linha.dor, notas: [linha] });
   }
-  const todos = [...grupos.values()].map((g) => ({ ...g, notas: [...g.notas.filter((n) => n.dor), ...g.notas.filter((n) => !n.dor)] }));
+  const todos = [...grupos.values()];
   const atencao = todos.filter((g) => g.dor);
   const outras = todos.filter((g) => !g.dor);
   const contar = (gs: readonly GrupoDeNotas[], dor: boolean) => gs.reduce((s, g) => s + g.notas.filter((n) => n.dor === dor).length, 0);
@@ -212,25 +206,28 @@ export function filtrarNotas(avisos: readonly AvisoDeNotaNoTreino[], filtro: Fil
   return avisos.filter((a) => passaNoFiltro(a, filtro) && paraBusca(a.alunoNome).includes(nome));
 }
 
-/** No teto da API pode haver mais fora da resposta: o número ganha "+" (como em {@link contagemDasNotas}). */
-const comTeto = (n: number, avisos: readonly unknown[]): string => (n > 0 && avisos.length >= LIMITE_DOS_AVISOS ? `${n}+` : String(n));
-
-/** As opções do filtro, com a contagem no rótulo: "Para ver 42", "Só dor 2", "Já vistas". A busca não muda as contagens. */
-export function opcoesDoFiltro(avisos: readonly AvisoDeNotaNoTreino[]): { valor: FiltroDasNotas; rotulo: string }[] {
-  const quantas = (f: FiltroDasNotas) => comTeto(filtrarNotas(avisos, f).length, avisos);
+/** As opções do filtro, com a contagem no rótulo: "Para ver 42" (o total exato), "Só dor 2", "Já vistas". A busca não muda as contagens. */
+export function opcoesDoFiltro(avisos: readonly AvisoDeNotaNoTreino[], total: number): { valor: FiltroDasNotas; rotulo: string }[] {
+  // As de dor por ver vêm antes do corte: só falta alguma na resposta se elas sozinhas a enchem.
+  const dor = filtrarNotas(avisos, 'dor').length;
   return [
-    { valor: 'ver', rotulo: `Para ver ${quantas('ver')}` },
-    { valor: 'dor', rotulo: `Só dor ${quantas('dor')}` },
+    { valor: 'ver', rotulo: `Para ver ${total}` },
+    { valor: 'dor', rotulo: `Só dor ${dor}${dor >= LIMITE_DOS_AVISOS ? '+' : ''}` },
     { valor: 'vistas', rotulo: 'Já vistas' },
   ];
 }
 
-/** O resumo no topo do modal: "42 notas · últimos 14 dias"; com filtro ou busca, "2 de 42 notas · …"; no histórico, "5 notas vistas · …". */
-export function resumoDoModal(avisos: readonly AvisoDeNotaNoTreino[], filtro: FiltroDasNotas, busca: string): string {
+/**
+ * O resumo no topo do modal: "42 notas · últimos 14 dias"; com filtro, busca ou nota fora do corte da API, "2 de 42 notas · …"; no
+ * histórico, "5 notas vistas · …", com "+" na lista cheia (as vistas a API não conta, e pode haver mais fora dela).
+ */
+export function resumoDoModal(avisos: readonly AvisoDeNotaNoTreino[], filtro: FiltroDasNotas, busca: string, totalParaVer: number): string {
   const visiveis = filtrarNotas(avisos, filtro, busca).length;
-  const total = filtrarNotas(avisos, filtro === 'vistas' ? 'vistas' : 'ver').length;
-  const nome = `${total === 1 ? 'nota' : 'notas'}${filtro === 'vistas' ? (total === 1 ? ' vista' : ' vistas') : ''}`;
-  return `${visiveis === total ? '' : `${visiveis} de `}${comTeto(total, avisos)} ${nome} · últimos ${DIAS_DOS_AVISOS} dias`;
+  const vistas = filtro === 'vistas';
+  const total = vistas ? filtrarNotas(avisos, 'vistas').length : totalParaVer;
+  const mais = vistas && total > 0 && avisos.length >= LIMITE_DOS_AVISOS ? '+' : '';
+  const nome = `${total === 1 ? 'nota' : 'notas'}${vistas ? (total === 1 ? ' vista' : ' vistas') : ''}`;
+  return `${visiveis === total ? '' : `${visiveis} de `}${total}${mais} ${nome} · últimos ${DIAS_DOS_AVISOS} dias`;
 }
 
 /** "Marcar 40 como vistas (as 2 de dor continuam na lista)": o que o "Marcar todas como vistas" vai fazer. */

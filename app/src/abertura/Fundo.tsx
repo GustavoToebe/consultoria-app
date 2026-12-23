@@ -3,7 +3,10 @@ import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reani
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { amostrar, fracaoDoLaco, PISCA } from './animacoes';
-import { BLOCO, type BlocoDeCanto, blocosDeCanto, BRILHO, CANTO, COR, GRADE, posicoesDaGrade } from './medidas';
+import { LacoDoPresente } from '../ui/EnfeitesDaFesta';
+import { NATAL } from './festas';
+import { BLOCO, type BlocoDeCanto, blocosDeCanto, BRILHO, CANTO, GRADE, posicoesDaGrade } from './medidas';
+import { useVisual } from './visual';
 
 /**
  * Fundo das prévias na janela inteira: brilho vermelho no alto, grade de 96 px centrada, "+" nos cruzamentos, os quatro
@@ -11,6 +14,7 @@ import { BLOCO, type BlocoDeCanto, blocosDeCanto, BRILHO, CANTO, COR, GRADE, pos
  * `relogio` nulo = blocos parados (movimento reduzido).
  */
 export function Fundo({ largura, altura, relogio }: { largura: number; altura: number; relogio: SharedValue<number> | null }) {
+  const { cores, festa } = useVisual();
   const { xs, ys } = posicoesDaGrade(largura, altura);
   // Cada linha da grade é uma faixa de 1 px em [p, p+1), como o `linear-gradient` de 1 px da prévia.
   const linhas = [
@@ -41,29 +45,34 @@ export function Fundo({ largura, altura, relogio }: { largura: number; altura: n
             rx={BRILHO.raioX * largura}
             ry={BRILHO.raioY * altura}
           >
-            <Stop offset={0} stopColor={BRILHO.cor} />
-            <Stop offset={BRILHO.fimEm} stopColor={BRILHO.cor} stopOpacity={0} />
+            <Stop offset={0} stopColor={cores.brilho} />
+            <Stop offset={BRILHO.fimEm} stopColor={cores.brilho} stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        <Path d={linhas} fill={GRADE.linha} />
+        <Path d={linhas} fill={cores.linhaDaGrade} />
         <Rect x={0} y={0} width={largura} height={altura} fill="url(#brilho-da-abertura)" />
-        <Path d={cruzes} stroke={GRADE.cruzCor} strokeWidth={1} fill="none" />
+        <Path d={cruzes} stroke={cores.cruz} strokeWidth={1} fill="none" />
       </Svg>
-      {blocosDeCanto(largura, altura).map((bloco, i) => (
-        <BlocoQuePisca key={i} bloco={bloco} relogio={relogio} />
+      {/* No Ano Novo os fogos ocupam o lugar dos blocos. */}
+      {festa === 'ano-novo' ? null : blocosDeCanto(largura, altura).map((bloco, i) => (
+        <BlocoQuePisca key={i} bloco={bloco} indice={i} relogio={relogio} />
       ))}
       <Svg width={largura} height={altura} style={StyleSheet.absoluteFill}>
-        <Path d={cantos} stroke={COR.canto} strokeWidth={1} fill="none" />
+        <Path d={cantos} stroke={cores.canto} strokeWidth={1} fill="none" />
       </Svg>
     </View>
   );
 }
 
-function BlocoQuePisca({ bloco, relogio }: { bloco: BlocoDeCanto; relogio: SharedValue<number> | null }) {
+function BlocoQuePisca({ bloco, indice, relogio }: { bloco: BlocoDeCanto; indice: number; relogio: SharedValue<number> | null }) {
   const pisca = useAnimatedStyle(() => ({
     opacity: relogio ? amostrar(PISCA.opacidade, fracaoDoLaco(relogio.get(), PISCA.cicloMs, bloco.atraso)) : 1,
   }));
+  const { cores, festa, modo } = useVisual();
   const vermelho = bloco.tom === 'vermelho';
+  // Natal: presentes vermelhos e verdes alternados.
+  const n = NATAL[modo];
+  const daFesta = festa === 'natal' ? transparente(indice % 2 ? n.verde : cores.marca, n.presente, n.presenteBorda) : null;
   return (
     <Animated.View
       style={[
@@ -71,13 +80,20 @@ function BlocoQuePisca({ bloco, relogio }: { bloco: BlocoDeCanto; relogio: Share
         {
           left: bloco.x,
           top: bloco.y,
-          backgroundColor: vermelho ? COR.blocoVermelho : COR.blocoCinza,
-          borderColor: vermelho ? COR.blocoVermelhoBorda : COR.blocoCinzaBorda,
+          backgroundColor: vermelho ? cores.blocoVermelho : cores.blocoCinza,
+          borderColor: vermelho ? cores.blocoVermelhoBorda : cores.blocoCinzaBorda,
         },
+        daFesta,
         pisca,
-      ]}
-    />
+      ]}>
+      {festa === 'natal' ? <LacoDoPresente modo={modo} /> : null}
+    </Animated.View>
   );
+}
+
+function transparente(hex: string, fundo: number, borda: number) {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
+  return { backgroundColor: `rgba(${rgb},${fundo})`, borderColor: `rgba(${rgb},${borda})` };
 }
 
 const estilos = StyleSheet.create({

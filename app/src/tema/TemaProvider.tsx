@@ -5,6 +5,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { guardarModoDaAbertura } from '../abertura/visual';
 import type { Tema } from '../api/tipos';
 import {
   chaveDasPreferencias,
@@ -204,6 +205,14 @@ export function TemaProvider({ children }: { children: ReactNode }) {
     Uniwind.setTheme(tema);
     Uniwind.updateCSSVariables(tema, variaveisDoTema(valor.cores, valor.marca));
   }, [valor.modo, valor.cores, valor.marca]);
+
+  // A próxima abertura (tela de carregamento) nasce no mesmo claro ou escuro. Quem segue o aparelho, e quem não
+  // entrou, não grava nada.
+  const segueOAparelho = !usuarioId || preferencias.tema === 'SISTEMA' || (preferencias.tema === 'CONSULTORIA' && !sessao.marca);
+  const temaDecidido = preferenciasLidas && sessao.situacao !== 'carregando';
+  useEffect(() => {
+    if (temaDecidido) void guardarModoDaAbertura(segueOAparelho ? null : valor.modo);
+  }, [temaDecidido, segueOAparelho, valor.modo]);
 
   useEffect(() => {
     definirIntensidadeDaVibracao(preferencias.vibracao);
