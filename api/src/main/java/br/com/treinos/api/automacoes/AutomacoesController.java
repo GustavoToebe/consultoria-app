@@ -2,7 +2,9 @@ package br.com.treinos.api.automacoes;
 
 import br.com.treinos.api.automacoes.AutomacoesDtos.EnviarRequest;
 import br.com.treinos.api.automacoes.AutomacoesDtos.Entrega;
+import br.com.treinos.api.automacoes.AutomacoesDtos.FiltroDoHistorico;
 import br.com.treinos.api.automacoes.AutomacoesDtos.Pagina;
+import br.com.treinos.api.automacoes.AutomacoesDtos.Proximos;
 import br.com.treinos.api.automacoes.AutomacoesDtos.RegraRequest;
 import br.com.treinos.api.automacoes.AutomacoesDtos.RegraResponse;
 import br.com.treinos.api.automacoes.AutomacoesDtos.ResolverRequest;
@@ -63,6 +65,13 @@ public class AutomacoesController {
     }
 
     @PreAuthorize(REGRAS)
+    @GetMapping("/automacoes/regras/{id}/proximos")
+    public Proximos proximos(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id) {
+        marcas.exigirAdministrador(eu.usuarioId());
+        return automacoes.proximos(id);
+    }
+
+    @PreAuthorize(REGRAS)
     @PostMapping("/automacoes/regras")
     public RegraResponse criar(@AuthenticationPrincipal UsuarioAutenticado eu, @Valid @RequestBody RegraRequest r) {
         marcas.exigirAdministrador(eu.usuarioId());
@@ -107,8 +116,9 @@ public class AutomacoesController {
 
     @PreAuthorize(LER)
     @GetMapping("/automacoes/historico")
-    public Pagina historico(@RequestParam(defaultValue = "0") int pagina) {
-        return automacoes.historico(pagina);
+    public Pagina historico(@RequestParam(defaultValue = "TODAS") FiltroDoHistorico filtro,
+                            @RequestParam(defaultValue = "0") int pagina) {
+        return automacoes.historico(filtro, pagina);
     }
 
     @PreAuthorize(RESPONDER)

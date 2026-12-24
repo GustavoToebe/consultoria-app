@@ -1,5 +1,6 @@
 import {
-  codigosDaMensagem, comEvento, corpoDaRegra, inserirNoTexto, MODELOS, previaDaMensagem, problemaDoTexto, rascunhoVazio, resumoDaRegra, resumoDoRascunho, salvarDesliga,
+  codigosDaMensagem, comEvento, corpoDaRegra, inserirNoTexto, MODELOS, motivoDaEntrega, previaDaMensagem, problemaDoTexto,
+  quandoDoProximo, quandoRecebe, quemRecebe, rascunhoVazio, resumoDoRascunho, salvarDesliga, textoDeQuemFica,
 } from './automacoes';
 
 describe('automações', () => {
@@ -81,9 +82,21 @@ describe('automações', () => {
     }
   });
 
-  it('resume a regra numa linha', () => {
-    const regra = { id: '1', ativa: false, versao: 0, nome: 'x', evento: 'PERGUNTA_SEMANAL', dias: null, diaDaSemana: 5, hora: 18,
-      modo: 'AUTOMATICO', publico: 'TAG', tagId: 't', alunos: [], texto: 'oi' } as const;
-    expect(resumoDaRegra({ ...regra, alunos: [] }, 'Manhã')).toBe('Toda semana: sexta · turma Manhã · envia sozinho · a partir das 18h');
+  it('responde quem recebe e quando', () => {
+    expect(quemRecebe({ publico: 'TAG', alunos: [] }, 'Manhã')).toBe('Turma Manhã');
+    expect(quemRecebe({ publico: 'ALUNOS', alunos: ['a'] })).toBe('1 aluno escolhido');
+    expect(quandoRecebe({ evento: 'PERGUNTA_SEMANAL', dias: null, diaDaSemana: 5, hora: 18 }))
+      .toBe('Toda semana: sexta, das 18h às 21h (Brasília)');
+    expect(quandoDoProximo('2026-10-20', 'SEM_TREINO')).toBe('20/10/2026, se não treinar até lá');
+    expect(quandoDoProximo(null, 'BOAS_VINDAS')).toBe('no primeiro acesso');
+    expect(textoDeQuemFica('JA_ENTROU', 2)).toBe('2 já entraram no app');
+  });
+
+  it('todo aviso que não saiu diz o motivo; o enviado, não', () => {
+    expect(motivoDaEntrega({ situacao: 'ENVIADA', motivo: null })).toBeNull();
+    expect(motivoDaEntrega({ situacao: 'CANCELADA', motivo: 'VOLTOU_A_TREINAR' })).toContain('a ausência foi encerrada');
+    for (const situacao of ['PENDENTE', 'MANUAL', 'DESCARTADA', 'CANCELADA'] as const) {
+      expect(motivoDaEntrega({ situacao, motivo: null })).toBeTruthy();
+    }
   });
 });

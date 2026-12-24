@@ -3,7 +3,7 @@ import { useId, useImperativeHandle, useLayoutEffect, useRef, type ReactNode, ty
 import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import {
-  codigosDaMensagem, DIAS_DA_SEMANA, EVENTOS, HORAS, inserirNoTexto, MAXIMO_DO_TEXTO, MODOS, nomeDoEvento, PUBLICOS, type CampoDaRegra, type Rascunho,
+  CANAL, codigosDaMensagem, DIAS_DA_SEMANA, EVENTOS, HORAS, inserirNoTexto, MAXIMO_DO_TEXTO, MODOS, nomeDoEvento, PUBLICOS, type CampoDaRegra, type Rascunho,
 } from '../../dominio/automacoes';
 import type { EventoDaAutomacao } from '../../api/automacoes';
 import { useTema } from '../../tema/TemaProvider';
@@ -127,6 +127,7 @@ export function FormularioDaRegra({ r, mudar, mudarEvento, erros, eventoFixo, ta
         </AlvoDeRolagem>
         {previa}
         <EscolhaEmCartoes rotulo="Como sai" valor={r.modo} opcoes={MODOS} aoMudar={(modo) => mudar({ modo })} />
+        <Texto variante="pequeno">{`Canal: ${CANAL}`}</Texto>
       </Bloco>
 
       <Bloco>
