@@ -79,6 +79,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao;
     private final br.com.treinos.api.exames.ExameService exames;
     private final br.com.treinos.api.leitura.Leituras leituras;
+    private final br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Autenticador autenticador,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -104,7 +105,9 @@ public class AnonimizacaoService {
                                br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
                                br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao,
                                br.com.treinos.api.exames.ExameService exames,
-                               br.com.treinos.api.leitura.Leituras leituras) {
+                               br.com.treinos.api.leitura.Leituras leituras,
+                               br.com.treinos.api.comunidade.TentativasService tentativasDeCampeonato) {
+        this.tentativasDeCampeonato = tentativasDeCampeonato;
         this.exames = exames;
         this.leituras = leituras;
         this.indicesDeVersao = indicesDeVersao;
@@ -216,6 +219,8 @@ public class AnonimizacaoService {
         // Fotos e vídeos dos treinos concluídos (V199): as linhas saem e os objetos vão para a mesma fila. Antes de o aluno sair,
         // porque o cascade do banco levaria as linhas sem enfileirar os objetos.
         midiasDasSessoes.apagarTodasDoAluno(consultoriaId, alunoId);
+        // Campeonatos (V240/V241): tentativas, vídeos (para a mesma fila) e medalhas saem.
+        tentativasDeCampeonato.apagarDoAluno(consultoriaId, alunoId);
         // Exames de sangue (V169): as linhas saem e os arquivos originais vão para a mesma fila de remoção do bucket.
         exames.apagarDoAluno(consultoriaId, alunoId);
         leituras.apagarDoAluno(consultoriaId, alunoId);

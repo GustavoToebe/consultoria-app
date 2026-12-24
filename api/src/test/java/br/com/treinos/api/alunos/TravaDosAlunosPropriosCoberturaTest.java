@@ -44,7 +44,7 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
             "/comunidade/aulas/{id}", "/comunidade/aulas/{id}/comentarios", "/comunidade/aulas/comentarios/{id}",
             "/comunidade/capas/{id}",
             "/comunidade/desafios/{id}", "/comunidade/desafios/{id}/cancelar", "/comunidade/desafios/{id}/premio-entregue",
-            "/comunidade/desafios/{id}/publicar", "/comunidade/desafios/{id}/revisao",
+            "/comunidade/desafios/{id}/publicar", "/comunidade/desafios/{id}/revisao", "/comunidade/desafios/{id}/encerrar",
             "/comunidade/mural/{id}", "/comunidade/mural/{id}/comentarios",
             "/comunidade/mural/comentarios/{id}", "/comunidade/mural/fotos/{id}", "/comunidade/mural/{id}/denuncias/dispensar",
             "/comunidade/mural/{id}/fixar", "/comunidade/mural/{id}/reacoes/{codigo}", "/comunidade/mural/{id}/votos",
