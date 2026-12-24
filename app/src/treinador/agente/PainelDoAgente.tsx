@@ -4,7 +4,7 @@ import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
-import { creditosParaTela, NOME_DO_AGENTE, passosForaDosCartoes, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
+import { creditosParaTela, NOME_DO_AGENTE, passosForaDosCartoes, podeAlterarPreferencias, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -244,6 +244,7 @@ function Ponto({ ordem }: { ordem: number }) {
 function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
   const agente = useAgente()!;
   const { cores } = useTema();
+  const { pode } = useSessao();
   const naoSalvos = useItensDaSessao().filter((i) => i.pendente).map((i) => i.id);
   const bloqueio = (planoId: string) => (agente.enviando !== null ? ESPERE : naoSalvos.includes(planoId) ? 'Salve ou descarte o que você mudou no editor.' : null);
   // Com mais de uma alteração não dá para saber de qual plano é cada passo: os nomes ficam numa lista só.
@@ -266,7 +267,7 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
             <Texto variante="pequeno">{preferencia.desfeita ? 'Preferência apagada' : 'Preferência guardada para a consultoria'}</Texto>
             <Texto cor={preferencia.desfeita ? 'suave' : undefined}>{preferencia.texto}</Texto>
           </View>
-          {preferencia.desfeita ? null : (
+          {preferencia.desfeita || !podeAlterarPreferencias(pode) ? null : (
             <Botao rotulo="Desfazer" rotuloAcessivel="Desfazer preferência guardada" tipo="secundario" tamanho="pequeno" aoTocar={() => agente.esquecerPreferencia(m.id, preferencia.id)} />
           )}
         </View>

@@ -1,17 +1,23 @@
 package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
+import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
+import br.com.treinos.api.agente.politica.OperacaoDoAgente;
+import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -26,13 +32,15 @@ public class ConversasDoAgente {
     /** Quantas mensagens anteriores vão ao modelo como histórico (as mais recentes). */
     static final int HISTORICO_MAXIMO = 12;
 
-    /** Ids e histórico de um turno recém-aberto. */
-    public record Turno(UUID mensagemDoUsuarioId, UUID mensagemDoAssistenteId, List<AgenteMensagem> historico) {
+    /** Ids, histórico e créditos reservados de um turno recém-aberto. */
+    public record Turno(UUID mensagemDoUsuarioId, UUID mensagemDoAssistenteId, List<AgenteMensagem> historico, Reserva reserva) {
     }
 
     private final AgenteConversaRepository conversas;
     private final AgenteMensagemRepository mensagens;
     private final AgenteAlteracaoRepository alteracoes;
+    private final UsuarioRepository usuarios;
+    private final CreditosDoAgente creditos;
     private final JsonMapper json;
 
     /** Quantas conversas a lista devolve. shortcut: sem paginação (retenção de 90 dias); paginar se alguém passar disso. */
@@ -40,10 +48,12 @@ public class ConversasDoAgente {
     private static final int TITULO_MAXIMO = 80;
 
     public ConversasDoAgente(AgenteConversaRepository conversas, AgenteMensagemRepository mensagens, AgenteAlteracaoRepository alteracoes,
-                             JsonMapper json) {
+                             UsuarioRepository usuarios, CreditosDoAgente creditos, JsonMapper json) {
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.alteracoes = alteracoes;
+        this.usuarios = usuarios;
+        this.creditos = creditos;
         this.json = json;
     }
 
@@ -56,7 +66,7 @@ public class ConversasDoAgente {
         mensagens.findByConversaIdInAndPapelOrderByCriadoEmAsc(lista.stream().map(AgenteConversa::getId).toList(), AgenteMensagem.USUARIO)
                 .forEach(m -> titulos.putIfAbsent(m.getConversaId(), titulo(m.getTexto())));
         return lista.stream().map(c -> new ConversaResumo(c.getId(), titulos.getOrDefault(c.getId(), ""), c.getAlunoContextoId(),
-                c.getCriadoEm(), c.getAtualizadoEm())).toList();
+                c.getCriadoEm(), c.getAtualizadoEm(), false)).toList();
     }
 
     private static String titulo(String texto) {
@@ -104,24 +114,74 @@ public class ConversasDoAgente {
         return a;
     }
 
-    /** Grava a pergunta e uma resposta ainda vazia, preenchida ao fim do turno. */
+    /** Um turno por conversa e por pessoa; vazio = já há um em andamento. Devolve a chave para {@link #soltarTurno}. */
     @Transactional
-    public Turno abrirTurno(UUID conversaId, String texto, UUID alunoContextoId) {
+    public Optional<Instant> pegarTurno(UUID conversaId, UUID usuarioId, Duration duracao) {
+        // sem a trava na linha da pessoa, dois turnos dela em conversas diferentes passariam juntos pelo "not exists"
+        usuarios.buscarParaAlterar(usuarioId);
+        return conversas.pegarTurno(conversaId, usuarioId, Instant.now(), duracao);
+    }
+
+    @Transactional
+    public void soltarTurno(UUID conversaId, Instant chave) {
+        conversas.soltarTurno(conversaId, chave);
+    }
+
+    /**
+     * Devolve a reserva de turno que passou do prazo sem acertá-la (deploy no meio, falha ao gravar). Do tenant atual.
+     * shortcut: só roda quando alguém da consultoria consulta o saldo ou envia; rotina própria se isso deixar saldo preso.
+     */
+    @Transactional
+    public void devolverReservasVencidas(Duration validade) {
+        Instant limite = Instant.now().minus(validade);
+        if (!mensagens.existsByReservaCicloNotNullAndCriadoEmBefore(limite)) return;
+        creditos.travar(); // antes de ler as linhas: quem chega depois já as vê sem a reserva
+        mensagens.comReservaAntesDe(limite).forEach(m -> creditos.devolver(m.retirarReserva()));
+    }
+
+    /** Reserva os créditos e grava a pergunta e uma resposta ainda vazia, com a reserva, tudo junto (sem saldo, 409 e nada fica). */
+    @Transactional
+    public Turno abrirTurno(UUID conversaId, String texto, UUID alunoContextoId, Duration validade) {
+        devolverReservasVencidas(validade);
+        Reserva reserva = creditos.reservarMensagem();
         Instant agora = Instant.now();
         AgenteConversa c = conversas.findById(conversaId).orElseThrow(() -> new NaoEncontradoException("Conversa não encontrada."));
         List<AgenteMensagem> anteriores = mensagens.findByConversaIdOrderByCriadoEmAsc(conversaId);
         List<AgenteMensagem> recentes = anteriores.subList(Math.max(0, anteriores.size() - HISTORICO_MAXIMO), anteriores.size());
         AgenteMensagem pergunta = mensagens.save(new AgenteMensagem(conversaId, alunoContextoId, AgenteMensagem.USUARIO, texto, agora));
         AgenteMensagem resposta = mensagens.save(new AgenteMensagem(conversaId, alunoContextoId, AgenteMensagem.ASSISTENTE, "", agora.plusMillis(1)));
+        resposta.reservar(reserva);
         c.tocar(alunoContextoId, agora);
         conversas.save(c);
-        return new Turno(pergunta.getId(), resposta.getId(), List.copyOf(recentes));
+        return new Turno(pergunta.getId(), resposta.getId(), List.copyOf(recentes), reserva);
     }
 
+    /**
+     * Acerta os créditos e grava a resposta com a proveniência (o que ela exige para ser lida) e as métricas, sem texto, tudo junto.
+     * {@code semCusto}: o provedor não consumiu nada e a reserva volta inteira. Devolve quantos créditos a mensagem custou.
+     */
     @Transactional
-    public void concluirTurno(UUID mensagemDoAssistenteId, String texto, int creditos, ContextoDoAgente ctx) {
-        mensagens.findById(mensagemDoAssistenteId).ifPresent(m -> m.concluir(texto, creditos, null,
-                ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados())));
+    public long concluirTurno(UUID mensagemDoAssistenteId, String texto, Reserva reserva, boolean semCusto, long custoEmCreditos,
+                              ContextoDoAgente ctx, AgenteMensagem.Resultado resultado, long duracaoMs, BigDecimal custoUsd,
+                              Duration validade) {
+        creditos.travar();
+        AgenteMensagem m = mensagens.findById(mensagemDoAssistenteId).orElse(null); // nula: a conversa saiu no meio do turno
+        // sem a linha, só vale a reserva em memória dentro do prazo: depois dele ela pode já ter voltado (devolveria em dobro)
+        Reserva gravada = m == null ? (duracaoMs < validade.toMillis() ? reserva : null) : m.retirarReserva();
+        // sem reserva na linha, o turno passou do prazo e ela já voltou: cobra o custo sem devolver de novo
+        Reserva aberta = gravada != null ? gravada : new Reserva(0, 0, reserva.cicloInicio());
+        long cobrado = 0;
+        if (semCusto) creditos.devolver(aberta);
+        else cobrado = creditos.liquidar(aberta, custoEmCreditos);
+        AgenteMensagem.Modo modo = ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA))
+                ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
+        if (m != null) {
+            m.concluir(texto, (int) cobrado, null,
+                    ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados()));
+            m.provar(json.writeValueAsString(ctx.permissoesExigidas()), json.writeValueAsString(ctx.sensibilidades()));
+            m.medir(modo, resultado, duracaoMs, custoUsd);
+        }
+        return cobrado;
     }
 
     /**
@@ -130,6 +190,7 @@ public class ConversasDoAgente {
      */
     @Transactional
     public int apagarAntesDe(Instant limite) {
+        devolverReservasVencidas(Duration.between(limite, Instant.now())); // a linha leva a reserva junto: devolve antes
         mensagens.apagarAntesDe(limite);
         return conversas.apagarVaziasAntesDe(limite);
     }

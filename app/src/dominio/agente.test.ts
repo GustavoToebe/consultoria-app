@@ -1,7 +1,8 @@
 import type { AcaoDoAgente, AlteracaoDoAgente, RespostaDoAgente, SaldoDoAgente } from '../api/tipos';
 import {
-  acaoFoiRecusada, alvoDoCaminho, assistenteVisivel, buscarPreferencias, comPlanoPublicado, contextoDaRota, contextoDoPedido, conversaRelida, creditosParaTela, erroDaPreferencia, falhaDoEnvio, gruposDePedidos, botoesDoGuia, ALUNO_DESTA_TELA,
-  lerMudanca, linhasDaAlteracao, modoDaConversa, nomeDigitadoConfere, nomeNoAlvo, pedidoChegou, passosForaDosCartoes, podeDesfazer, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, semOPlano, situacaoDaPublicacao, situacaoNaTela, SEM_RESPOSTA, tirarPedeConversaNova, trocaDaResposta,
+  acaoFoiRecusada, alvoDoCaminho, assistenteVisivel, buscarPreferencias, comPlanoPublicado, alunoEmFoco, alunoFixado, ALUNO_DA_CONVERSA, contextoDaRota, conversaRelida, creditosParaTela, erroDaPreferencia, falhaDoEnvio, gruposDePedidos, botoesDoGuia, ALUNO_DESTA_TELA,
+  lerMudanca, linhasDaAlteracao, modoDaConversa, nomeDigitadoConfere, nomeNoAlvo, pedidoChegou, passosForaDosCartoes, podeDesfazer, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, semOPlano, situacaoDaPublicacao, situacaoNaTela, SEM_RESPOSTA, trocaDaResposta,
+  podeAlterarPreferencias, podeVerPreferencias, CONVERSA_INDISPONIVEL, PEDIDO_OCULTO, RESPOSTA_OCULTA, tituloDaConversa,
 } from './agente';
 
 const saldo = (p: Partial<SaldoDoAgente> = {}): SaldoDoAgente => ({
@@ -58,16 +59,22 @@ describe('contexto', () => {
     expect(contextoDaRota('/treinador/dietas/p2')).toEqual({ tipo: 'dieta', planoId: 'p2' });
     expect(contextoDaRota('/treinador')).toBeNull();
   });
-  it('a tela aberta manda; sem ela, o da conversa; o que foi tirado não volta', () => {
-    const ana = { id: 'a1', nome: 'Ana' };
-    const beto = { id: 'b1', nome: 'Beto' };
-    expect(contextoDoPedido(ana, beto, null)).toBe(ana);
-    expect(contextoDoPedido(null, beto, null)).toBe(beto);
-    expect(contextoDoPedido(ana, null, 'a1')).toBeNull();
-    expect(contextoDoPedido(ana, beto, 'a1')).toBe(beto);
-    expect(tirarPedeConversaNova('a1', ana)).toBe(true);
-    expect(tirarPedeConversaNova('a1', beto)).toBe(false);
-    expect(tirarPedeConversaNova('a1', null)).toBe(false);
+  const ana = { id: 'a1', nome: 'Ana' };
+  const beto = { id: 'b1', nome: 'Beto' };
+  it('antes da conversa: a tela aberta, senão o escolhido; o que foi tirado não volta', () => {
+    expect(alunoEmFoco(null, ana, beto, null)).toBe(ana);
+    expect(alunoEmFoco(null, null, beto, null)).toBe(beto);
+    expect(alunoEmFoco(null, ana, null, 'a1')).toBeNull();
+    expect(alunoEmFoco(null, ana, beto, 'a1')).toBe(beto);
+  });
+  it('a conversa começada é do aluno dela em qualquer tela, e a geral segue geral', () => {
+    expect(alunoEmFoco({ aluno: ana }, beto, null, null)).toBe(ana);
+    expect(alunoEmFoco({ aluno: null }, beto, beto, null)).toBeNull();
+    const semNome = alunoFixado({ id: 'a1', nome: ALUNO_DESTA_TELA });
+    expect(semNome).toEqual({ id: 'a1', nome: ALUNO_DA_CONVERSA });
+    // O nome que faltava chega pela tela dele; a de outro aluno não o troca.
+    expect(alunoEmFoco({ aluno: semNome }, ana, null, null)).toBe(ana);
+    expect(alunoEmFoco({ aluno: semNome }, beto, null, null)).toBe(semNome);
   });
 });
 
@@ -131,6 +138,23 @@ it('a conversa relida mantém as etapas já vistas e diz quando não houve respo
   expect(relida[3].texto).toBe(SEM_RESPOSTA);
   expect(pedidoChegou(c, ' E agora? ')).toBe(true);
   expect(pedidoChegou(c, 'Troque')).toBe(false);
+});
+
+it('o que o acesso não permite mais vira uma frase neutra, sem o que já estava na tela e sem parecer em andamento', () => {
+  const nada = { criadoEm: '2026-12-22T12:00:00Z', alteracoes: [], publicacoes: [], acoes: [], oculta: true, texto: null };
+  const c = { id: 'c1', alunoContextoId: null, mensagens: [{ id: 'pedido:m1', papel: 'USUARIO' as const, ...nada }, { id: 'm1', papel: 'ASSISTENTE' as const, ...nada }] };
+  const relida = conversaRelida(c, trocaDaResposta('Ver', resposta({ etapas: ['Leu o exame'], preferenciaSalva: { id: 'f1', texto: 'x' } })));
+  expect(relida.map((m) => m.texto)).toEqual([PEDIDO_OCULTO, RESPOSTA_OCULTA]);
+  expect(relida[1]).toMatchObject({ etapas: [], preferencia: null });
+  expect(respostaPendente(c, Date.parse(nada.criadoEm) + 1000)).toBe(false);
+  expect(pedidoChegou(c, 'Ver')).toBe(false);
+  expect([tituloDaConversa({ titulo: null, oculta: true }), tituloDaConversa({ titulo: 'Resuma' })]).toEqual([CONVERSA_INDISPONIVEL, 'Resuma']);
+});
+
+it('preferências: três permissões veem; só a marca com o assistente altera', () => {
+  const so = (...codigos: string[]) => (c: string) => codigos.includes(c);
+  expect([so('TREINO_ALTERAR'), so('DIETA_ALTERAR'), so('MARCA_ALTERAR'), so('AGENTE_USAR')].map(podeVerPreferencias)).toEqual([true, true, true, false]);
+  expect([so('MARCA_ALTERAR', 'AGENTE_USAR'), so('MARCA_ALTERAR'), so('TREINO_ALTERAR', 'AGENTE_USAR')].map(podeAlterarPreferencias)).toEqual([true, false, false]);
 });
 
 it('conversa reaberta: a resposta em branco de agora há pouco ainda está a caminho', () => {
@@ -212,6 +236,7 @@ it('falha do envio: desligado some, rede caída não repete, o resto diz o que h
   expect(falhaDoEnvio({ status: 503, codigo: 'AGENTE_PROVEDOR_INDISPONIVEL' }, 'x')).toMatchObject({ tipo: 'erro' });
   expect(falhaDoEnvio({ status: 409, codigo: 'CREDITOS_IA_ESGOTADOS' }, 'x')).toMatchObject({ mensagem: 'Os créditos do assistente acabaram.', repetir: false });
   expect(falhaDoEnvio({ status: 429, codigo: null }, 'Muitas mensagens.')).toEqual({ tipo: 'erro', mensagem: 'Muitas mensagens.', repetir: true });
+  expect(falhaDoEnvio({ status: 409, codigo: 'AGENTE_EM_ANDAMENTO' }, 'Espere a resposta.')).toEqual({ tipo: 'erro', mensagem: 'Espere a resposta.', repetir: true });
 });
 
 it('a busca das preferências olha o texto e o assunto, sem acento', () => {

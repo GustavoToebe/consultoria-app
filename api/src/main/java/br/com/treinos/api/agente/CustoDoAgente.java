@@ -39,6 +39,12 @@ public final class CustoDoAgente {
         return emCreditos(usd, p.getCustoBaseCreditoUsd());
     }
 
+    /** O gasto já consumiu os créditos reservados: não há nova chamada ao provedor. */
+    public static boolean atingiu(BigDecimal usd, long creditos, AgenteProperties p) {
+        BigDecimal base = p.getCustoBaseCreditoUsd();
+        return base != null && base.signum() > 0 && usd.compareTo(base.multiply(BigDecimal.valueOf(creditos))) >= 0;
+    }
+
     /** A mesma conta com os preços (US$ por milhão) de outro modelo: a leitura com IA tem o dela. */
     public static long creditos(UsoDoProvedor uso, BigDecimal entrada, BigDecimal saida, BigDecimal cacheLido,
                                 BigDecimal cacheGravado, BigDecimal base) {

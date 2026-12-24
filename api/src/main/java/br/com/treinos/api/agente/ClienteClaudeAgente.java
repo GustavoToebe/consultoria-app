@@ -98,7 +98,7 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
         if (pedido.sistemaDaConsultoria() != null && !pedido.sistemaDaConsultoria().isBlank()) {
             ObjectNode bloco = sistema.addObject();
             bloco.put("type", "text").put("text", pedido.sistemaDaConsultoria());
-            // Tudo até aqui (ferramentas, prompt fixo e preferências) é igual entre as mensagens da mesma consultoria: fica em cache.
+            // Tudo até aqui (ferramentas, prompt fixo, identidade e data) é igual entre as mensagens da mesma consultoria: fica em cache.
             bloco.putObject("cache_control").put("type", "ephemeral");
         } else {
             ((ObjectNode) sistema.get(0)).putObject("cache_control").put("type", "ephemeral");
