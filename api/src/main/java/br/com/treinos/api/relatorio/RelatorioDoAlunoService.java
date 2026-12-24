@@ -246,8 +246,10 @@ public class RelatorioDoAlunoService {
                 marcos.stream().filter(m -> PAUSOU.contains(m.acao()) || VOLTOU.contains(m.acao()))
                         .map(m -> new MudancaDeAcesso(dia(m.quando()), PAUSOU.contains(m.acao()))).toList(),
                 dia(aluno.getAcessoDesativadoEm()), auditadoDesde));
+        // Cadastrado já inativo (importação) não tem evento de saída: a primeira volta conta do cadastro, nunca de antes dele.
+        LocalDate situacaoDesde = ultimo(Stream.concat(semSentido.stream(), Stream.of(dia(aluno.getCriadoEm()))), auditadoDesde);
         todas.addAll(ProgramacaoNoPeriodo.pausas(situacao.stream().filter(m -> inativou(m) != null)
-                .map(m -> new MudancaDeAcesso(dia(m.quando()), inativou(m))).toList(), inativado, ultimo(semSentido.stream(), auditadoDesde)));
+                .map(m -> new MudancaDeAcesso(dia(m.quando()), inativou(m))).toList(), inativado, situacaoDesde));
         prazos.encerramento(aluno.getConsultoriaId(), aluno.getId())
                 .ifPresent(e -> todas.add(new ProgramacaoNoPeriodo.Pausa(e.de(), e.ate())));
 

@@ -385,9 +385,10 @@ public class Aluno {
         this.atualizadoEm = Instant.now();
     }
 
+    /** Inativar de novo quem já está inativo mantém a data da primeira vez. */
     public void alterarSituacao(boolean ativo, Instant quando) {
         this.ativo = ativo;
-        this.inativadoEm = ativo ? null : quando;
+        this.inativadoEm = ativo ? null : this.inativadoEm == null ? quando : this.inativadoEm;
         this.atualizadoEm = quando;
     }
 

@@ -126,6 +126,7 @@ class RelatorioDoAlunoIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void alunoInativadoEPrazoEncerradoSaoPausaSemOMotivo() throws Exception {
+        jdbc.update("update aluno set criado_em = now() - interval '60 days' where id = ?", aluno); // antes dos eventos recuados
         publicar(ApiDeTeste.treino(), 40);
         String situacao = "/alunos/" + aluno + "/situacao";
         api.patch(situacao, treinador, Map.of("ativo", false), 200);
@@ -151,6 +152,34 @@ class RelatorioDoAlunoIntegrationTest extends AbstractIntegrationTest {
         assertThat(comPrazo.at("/1/de").asString()).isEqualTo(hoje.minusDays(4).toString());
         assertThat(comPrazo.at("/1/ate").isNull()).isTrue();
         assertThat(comPrazo.toString()).doesNotContain("TESTE");
+    }
+
+    @Test
+    void inativarDeNovoMantemADataDaPrimeiraVez() throws Exception {
+        publicar(ApiDeTeste.treino(), 40);
+        String situacao = "/alunos/" + aluno + "/situacao";
+        api.patch(situacao, treinador, Map.of("ativo", false), 200);
+        jdbc.update("update aluno set inativado_em = inativado_em - interval '10 days' where id = ?", aluno);
+        recuarSituacao(10);
+        api.patch(situacao, treinador, Map.of("ativo", false), 200);
+
+        assertThat(jdbc.queryForObject("select inativado_em < now() - interval '9 days' from aluno where id = ?", Boolean.class, aluno)).isTrue();
+        JsonNode pausas = api.get(rota, treinador, 200).path("pausas");
+        assertThat(pausas).hasSize(1);
+        assertThat(pausas.at("/0/de").asString()).isEqualTo(hoje.minusDays(10).toString());
+        assertThat(pausas.at("/0/ate").isNull()).isTrue();
+    }
+
+    @Test
+    void cadastradoJaInativoEReativadoNaoFicaPausadoAntesDeExistir() throws Exception {
+        // Como a importação faz: nasce inativo, sem evento de saída.
+        jdbc.update("update aluno set ativo = false, criado_em = now() - interval '30 days', inativado_em = now() - interval '30 days' where id = ?", aluno);
+        api.patch("/alunos/" + aluno + "/situacao", treinador, Map.of("ativo", true), 200);
+
+        JsonNode pausas = api.get(rota + "?de=" + hoje.minusDays(90), treinador, 200).path("pausas");
+        assertThat(pausas).hasSize(1);
+        assertThat(pausas.at("/0/de").asString()).isEqualTo(hoje.minusDays(30).toString());
+        assertThat(pausas.at("/0/ate").asString()).isEqualTo(hoje.minusDays(1).toString());
     }
 
     @Test
