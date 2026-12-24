@@ -62,7 +62,7 @@ import { AreaDaTelaContexto } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { buscarFatores } from '../dieta/buscarFatores';
-import { placasDoAlunoParaTreinador } from '../../api/rotas';
+import { consultoria, placasDoAlunoParaTreinador } from '../../api/rotas';
 import type { ConteudoMobilidade } from '../../dominio/mobilidade';
 import { MobilidadeComoOAluno } from '../mobilidade/PreviaDaMobilidade';
 
@@ -119,7 +119,8 @@ export function BotaoVerComoAluno({ previa }: { previa: () => PreviaDoPlano }) {
  * grava: dentro de `ProvedorDaPrevia` as peças que registram (✓, Concluir, Descanso, copos de água, PDF) ficam
  * desabilitadas com o motivo, e o que depende do histórico do aluno mostra o estado de quem ainda não treinou. Os botões
  * que só andam entre as telas (Começar treino, Próximo, Anterior, Lista do dia, Outras datas, semanas, Lista de compras)
- * andam dentro da prévia, sem rota; a lista de compras guarda período, opções e marcações só na memória (15/12). A única chamada é o `GET /alimentos/fatores` da dieta. A folha é a tela inteira no celular e uma
+ * andam dentro da prévia, sem rota; a lista de compras guarda período, opções e marcações só na memória (15/12). As únicas chamadas são de leitura: os fatores da dieta e, no
+ * treino, as placas do aluno e o padrão da consultoria. A folha é a tela inteira no celular e uma
  * "tela" de celular no PC, e a área é a `compacta` mesmo no PC, para as peças do aluno escolherem o desenho do celular.
  */
 export function FolhaVerComoAluno({ previa, aoFechar }: { previa: PreviaDoPlano; aoFechar: () => void }) {
@@ -136,7 +137,7 @@ export function FolhaVerComoAluno({ previa, aoFechar }: { previa: PreviaDoPlano;
     );
   }
   return previa.tipo === 'treino'
-    ? <ComPlacasDoAluno alunoId={previa.estado.plano.alunoId ?? null}><PreviaDoTreino estado={previa.estado} abrirEm={previa.abrirEm ?? 'semana'} agora={agora} aoFechar={aoFechar} /></ComPlacasDoAluno>
+    ? <ComPlacasDoAluno alunoId={previa.estado.plano.alunoId ?? null}><ComPadraoDoAquecimento><PreviaDoTreino estado={previa.estado} abrirEm={previa.abrirEm ?? 'semana'} agora={agora} aoFechar={aoFechar} /></ComPadraoDoAquecimento></ComPlacasDoAluno>
     : <PreviaDaDieta estado={previa.refeicao ? planoDaRefeicao(previa.estado) : previa.estado} refeicao={previa.refeicao ?? false} agora={agora} aoFechar={aoFechar} />;
 }
 
@@ -151,6 +152,15 @@ function ComPlacasDoAluno({ alunoId, children }: { alunoId: string | null; child
   const { dados } = useCarregar(alunoId ? `previa-placas:${alunoId}` : null, () => placasDoAlunoParaTreinador(alunoId!));
   const mapa = useMemo(() => new Map((dados ?? []).map((p) => [p.exercicioId, p])), [dados]);
   return <PlacasDaPrevia.Provider value={mapa}>{children}</PlacasDaPrevia.Provider>;
+}
+
+/** "Anotar aquecimento e feeder" como a consultoria deixou: a escolha do aluno só existe no aparelho dele. */
+const AquecimentoNaPrevia = createContext(false);
+
+/** Só leitura, como as placas: enquanto carrega ou se falhar, vale desligado, o padrão de quem nunca mexeu. */
+function ComPadraoDoAquecimento({ children }: { children: ReactNode }) {
+  const { dados } = useCarregar('previa-aquecimento', () => consultoria());
+  return <AquecimentoNaPrevia.Provider value={dados?.alunosAnotamAquecimento === true}>{children}</AquecimentoNaPrevia.Provider>;
 }
 
 /** A folha com a faixa da D4, a unidade em kg (D17), o modo prévia e a área de celular. `rodape`: a barra fixa da tela. */
@@ -415,6 +425,7 @@ function ExercicioDaPrevia({ sessao, posicao, data, versaoId, config }: {
   const { retornoHabilitado } = useSessao();
   const e = sessao.exercicios[posicao]!;
   const escolhaDePlacas = useContext(PlacasDaPrevia).get(e.exercicioId ?? '') ?? null;
+  const anotarAquecimento = useContext(AquecimentoNaPrevia);
   const noGrupo = posicaoNoGrupo(sessao, posicao, config.metodologia);
   // O descanso do plano: o do grupo (depois da volta) ou o da série a fazer, como na tela do aluno (na prévia nada está
   // feito, então a série a fazer é a primeira), senão o da primeira série que tiver.
@@ -426,6 +437,7 @@ function ExercicioDaPrevia({ sessao, posicao, data, versaoId, config }: {
       key={e.uid}
       previa
       placasDaPrevia={escolhaDePlacas}
+      anotarAquecimento={anotarAquecimento}
       notaNaPrevia={retornoHabilitado}
       acaoDescanso={<DescansoManual sugeridoSegundos={descansoDoPlano} />}
       acaoHistorico={<HistoricoDoExercicio exercicio={e} ultimaVez={null} ultima={null} cardio={ehExercicioDeCardio(e)} />}

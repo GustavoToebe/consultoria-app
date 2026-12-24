@@ -35,6 +35,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -62,6 +63,12 @@ import java.util.zip.ZipOutputStream;
  */
 @Service
 public class ComparacaoDeFotosService {
+
+    static {
+        // O padrão do JDK grava um arquivo temporário em disco para cada fluxo lido ou escrito: dado de aluno não vai para o disco.
+        // Estado global da JVM: fica num bean, que sobe com a API, e vale também para quem desenha fora daqui (a assinatura do contrato).
+        ImageIO.setUseCache(false);
+    }
 
     public record Item(UUID fotoId, String origem, UUID origemId, LocalDate data, String perguntaId,
                        String posicao, int ordem, BigDecimal pesoKg) {

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import type { ConteudoDieta, FatoresDoAlimento, Receita } from '../src/api/tipos';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Ver como o aluno" no modelo de uma refeição do Planejamento (pedido de 01/12, `docs/planos/editores-planejamento-01-12.md`):
@@ -65,10 +66,10 @@ for (const largura of [1366, 390] as const) for (const tema of ['claro', 'escuro
     await expect(page.getByRole('heading', { level: 1, name: 'Lanche da tarde fictício' })).toBeVisible({ timeout: 30_000 });
     const botao = page.getByRole('button', { name: 'Ver como o aluno', exact: true });
     await expect(botao).toHaveCount(1);
-    const caixa = (await botao.boundingBox())!;
+    const caixa = (await caixaParada(botao))!;
     if (largura >= 1280) {
       // Na faixa do título (cabeçalho único), como no modelo de dieta.
-      const titulo = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+      const titulo = (await caixaParada(page.getByRole('heading', { level: 1 })))!;
       expect(Math.abs((caixa.y + caixa.height / 2) - (titulo.y + titulo.height / 2))).toBeLessThan(40);
     }
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);

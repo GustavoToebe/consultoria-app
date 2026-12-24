@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { AlunoDetalhe } from '../src/api/tipos';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Foto de perfil do aluno pela equipe (C44), ao lado do nome no cabeçalho da ficha, só com `ALUNO_ALTERAR` e aluno não
@@ -76,7 +77,7 @@ const pedidosDaFoto = (pedidos: PedidoFalso[], metodo: string) => pedidos.filter
 const foto = (page: Page) => page.getByRole('img', { name: `Foto de perfil de ${ALUNO.nome}` });
 /** Mouse em cima da foto (modal de 11/12: o botão "Ver foto de perfil" é uma camada por cima dela, como na Comunidade). */
 async function passarOMouse(page: Page) {
-  const caixa = (await foto(page).boundingBox())!;
+  const caixa = (await caixaParada(foto(page)))!;
   await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
 }
 
@@ -92,11 +93,11 @@ for (const [largura, tamanho] of [[1280, 56], [390, 56]] as const) {
   test(`${largura} px: o círculo de ${tamanho} px ao lado do nome abre a Folha "Foto de perfil" para trocar e remover`, async ({ page }) => {
     const { pedidos, errosDaPagina, jpeg } = await abrirFicha(page, { largura, permissoes: PERMISSOES_TREINADOR, comFoto: false });
     const circulo = page.getByRole('button', { name: CANTO, exact: true });
-    const caixa = (await circulo.boundingBox())!;
+    const caixa = (await caixaParada(circulo))!;
     expect(Math.round(caixa.width)).toBe(tamanho);
     expect(caixa.height).toBeGreaterThanOrEqual(44);
     // Ao lado do título (o h1 é o nome), na mesma faixa de cima.
-    const titulo = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+    const titulo = (await caixaParada(page.getByRole('heading', { level: 1 })))!;
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(titulo.x);
     expect(caixa.y).toBeLessThan(titulo.y + titulo.height);
     // Não há mais camada de hover nem a foto grande no Resumo.

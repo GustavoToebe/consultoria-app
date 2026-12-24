@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { AnamneseDetalhe, AnamneseResumo, ConteudoQuestionario } from '../src/api/tipos';
 import { ALUNO, json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Modal da anamnese aguardando (pedido do Gustavo, 15/12; `docs/planos/anamnese-cartao-e-modal-15-12.md`): selos na faixa
@@ -66,8 +67,8 @@ for (const largura of [390, 1280]) {
     const selos = modal.getByTestId('selos-da-anamnese');
     await expect(selos.getByText('Aguardando o aluno', { exact: true })).toBeVisible();
     await expect(selos.getByText('v1', { exact: true })).toBeVisible();
-    const titulo = await modal.getByRole('heading', { name: 'Anamnese Saraiva Team' }).boundingBox();
-    const caixaDosSelos = await selos.boundingBox();
+    const titulo = await caixaParada(modal.getByRole('heading', { name: 'Anamnese Saraiva Team' }));
+    const caixaDosSelos = await caixaParada(selos);
     expect(caixaDosSelos!.y).toBeLessThan(titulo!.y + titulo!.height);
     await expect(modal.getByText(/^Enviada em 05\/12\/2026 às \d{2}:55 por Gustavo Toebe · há \d+ dias$/)).toBeVisible();
 
@@ -81,8 +82,8 @@ for (const largura of [390, 1280]) {
     // Ações lado a lado, do mesmo tamanho.
     const copiar = modal.getByRole('button', { name: /^Copiar link/ });
     const whatsapp = modal.getByRole('button', { name: /^Enviar no WhatsApp/ });
-    const bCopiar = (await copiar.boundingBox())!;
-    const bWhats = (await whatsapp.boundingBox())!;
+    const bCopiar = (await caixaParada(copiar))!;
+    const bWhats = (await caixaParada(whatsapp))!;
     expect(Math.abs(bCopiar.y - bWhats.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(bCopiar.width - bWhats.width)).toBeLessThanOrEqual(1);
 
@@ -142,8 +143,8 @@ test('modal: "Dispensar anamnese" à esquerda do "Fechar", com a confirmação d
   const dispensar = modal.getByRole('button', { name: 'Dispensar anamnese' });
   // O X da faixa também se chama "Fechar": o do rodapé é o último.
   const fechar = modal.getByRole('button', { name: 'Fechar', exact: true }).last();
-  const bDispensar = (await dispensar.boundingBox())!;
-  const bFechar = (await fechar.boundingBox())!;
+  const bDispensar = (await caixaParada(dispensar))!;
+  const bFechar = (await caixaParada(fechar))!;
   expect(bDispensar.x + bDispensar.width).toBeLessThan(bFechar.x);
 
   await dispensar.click();

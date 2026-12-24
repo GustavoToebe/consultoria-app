@@ -19,7 +19,7 @@ class FerramentasDeAjudaTest {
         var entrada = json.createObjectNode().put("busca", busca);
         if (guia != null) entrada.put("guia", guia);
         var ferramenta = new FerramentasDeAjuda(json, desligados).ferramentas().getFirst();
-        JsonNode r = ferramenta.executor().executar(entrada, new ContextoDoAgente(null, null, "", ""));
+        JsonNode r = ferramenta.executor().executar(entrada, new ContextoDoAgente(null, ""));
         assertThat(r.toString().length()).as("tamanho do resultado de: %s", busca).isLessThan(8_000);
         return r;
     }

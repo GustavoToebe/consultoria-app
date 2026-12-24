@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { IndicadoresInscricoes, InscricaoDetalhe, InscricaoResumo } from '../src/api/inscricoesTipos';
 import { json, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { SEM_COMERCIAIS, contagensFalsas, detalheFalso, idDe, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * CRM de interessados (análise de 29/10, seção 9): Kanban, encerrar e reabrir, proposta, retornos, respostas prontas,
@@ -440,8 +441,8 @@ for (const largura of process.env.CAPTURAS_DIR ? [390, 768, 1280] : [390, 1280])
  * começa depois de 4 px (a espera de antes do toque longo continua valendo: segurar e depois mover também arrasta).
  */
 async function arrastar(page: Page, cartao: Locator, destino: Locator, noMeio?: () => Promise<void>) {
-  const de = await cartao.boundingBox();
-  const para = await destino.boundingBox();
+  const de = await caixaParada(cartao);
+  const para = await caixaParada(destino);
   if (!de || !para) throw new Error('sem medidas');
   await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2);
   await page.mouse.down();
@@ -483,13 +484,13 @@ test('Kanban no PC: arrastar o cartão para outra coluna aberta manda PUT /etapa
 test('Kanban com movimento reduzido: a cópia segue o mouse (D2), o cartão fica no lugar e soltar na coluna ainda move', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { pedidos, naoTratadas, errosDaPagina, cartao, destino } = await abrirComUmaNova(page);
-  const antes = (await cartao.boundingBox())!;
+  const antes = (await caixaParada(cartao))!;
   await arrastar(page, cartao, destino, async () => {
     // No meio do arraste o cartão continua onde estava (vira o espaço tracejado) e a cópia translúcida está longe dele.
-    const agora = (await cartao.boundingBox())!;
+    const agora = (await caixaParada(cartao))!;
     expect(Math.abs(agora.x - antes.x)).toBeLessThan(2);
     expect(Math.abs(agora.y - antes.y)).toBeLessThan(2);
-    const copia = (await page.locator('[data-copia-do-arraste]').boundingBox())!;
+    const copia = (await caixaParada(page.locator('[data-copia-do-arraste]')))!;
     expect(copia.x - antes.x).toBeGreaterThan(100);
   });
   await expect(page.getByText('Movido para Em negociação.')).toBeVisible();
@@ -534,7 +535,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await page.getByRole('button', { name: 'Continuar editando' }).click();
     // Responsável e Origem com altura de campo (com o rótulo em cima, o `flexBasis` do par virava 200 px de altura).
     for (const nome of [/^Responsável:/, /^Origem:/]) {
-      expect((await folha.getByRole('button', { name: nome }).boundingBox())!.height).toBeLessThan(80);
+      expect((await caixaParada(folha.getByRole('button', { name: nome })))!.height).toBeLessThan(80);
     }
     await folha.getByRole('button', { name: /^Origem:/ }).scrollIntoViewIfNeeded();
     await captura('folha-preenchida');

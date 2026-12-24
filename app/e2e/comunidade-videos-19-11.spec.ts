@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { AulaDaComunidade, PlaylistDaComunidade } from '../src/api/comunidadeTipos';
 import { erroApi, json, PERMISSOES_TREINADOR, semInternet, sessao, simularApi, TREINADOR, voltaAInternet, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
 const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|\d+ notificaç(ão não lida|ões não lidas))$/ });
@@ -163,18 +164,18 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1280, 900, 3], [1920, 
         await abrir(page, rotas, { t });
         const ultimo = page.getByRole('button', { name: /^Ver comentários do vídeo Proteína no café/ });
         await expect(ultimo).toBeVisible();
-        const titulo = (await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox())!;
-        const fimDaArea = (await sino(page).boundingBox())!;
-        const capa = (await page.getByRole('button', { name: 'Assistir: Vídeo de técnica' }).boundingBox())!;
+        const titulo = (await caixaParada(page.getByRole('heading', { level: 1, name: 'Comunidade' })))!;
+        const fimDaArea = (await caixaParada(sino(page)))!;
+        const capa = (await caixaParada(page.getByRole('button', { name: 'Assistir: Vídeo de técnica' })))!;
         const area = fimDaArea.x + fimDaArea.width - titulo.x;
         expect(capa.x - titulo.x).toBeLessThanOrEqual(4);
         if (colunas > 1) expect(capa.width).toBeLessThanOrEqual(area / colunas + 2);
         if (largura >= 1280) {
           // cabeçalho de coleção (23/11): o fio, os ~40 px entre as seções e o sobretítulo somam ~56 px; em 900 de altura o
           // cartão inteiro passa ~15 px da janela, então a garantia é a capa do segundo vídeo à vista sem rolar.
-          const fim = (await ultimo.boundingBox())!;
+          const fim = (await caixaParada(ultimo))!;
           test.info().annotations.push({ type: 'fim do segundo cartão', description: `${Math.round(fim.y + fim.height)} px de ${altura}` });
-          const capaDoSegundo = (await page.getByRole('button', { name: 'Abrir vídeo: Proteína no café' }).boundingBox())!;
+          const capaDoSegundo = (await caixaParada(page.getByRole('button', { name: 'Abrir vídeo: Proteína no café' })))!;
           expect(capaDoSegundo.y + capaDoSegundo.height).toBeLessThanOrEqual(altura);
         }
         await capturar(page, `videos-um-por-colecao-${largura}-${nomeTema}`);
@@ -448,12 +449,12 @@ for (const largura of [390, 1280] as const) {
         expect(f.topo).toBeLessThan(topos[i + 1]);
         expect(topos[i + 1] - (f.topo + f.altura)).toBeGreaterThanOrEqual(19);
       });
-      const fimDoCabecalho = (await tecnica.boundingBox())!;
-      const capa = (await page.getByRole('button', { name: 'Assistir: Vídeo de técnica' }).boundingBox())!;
+      const fimDoCabecalho = (await caixaParada(tecnica))!;
+      const capa = (await caixaParada(page.getByRole('button', { name: 'Assistir: Vídeo de técnica' })))!;
       expect(capa.y - (fimDoCabecalho.y + fimDoCabecalho.height)).toBeGreaterThanOrEqual(15);
       // No PC o ⋯ e o "Adicionar vídeo" ficam centrados na altura do bloco sobretítulo + nome.
       if (largura >= 1280) {
-        const menu = (await page.getByRole('button', { name: 'Ações da coleção Técnica' }).boundingBox())!;
+        const menu = (await caixaParada(page.getByRole('button', { name: 'Ações da coleção Técnica' })))!;
         expect(Math.abs(menu.y + menu.height / 2 - (fimDoCabecalho.y + fimDoCabecalho.height / 2))).toBeLessThanOrEqual(2);
       }
       expect(await semRolagemHorizontal(page)).toBe(true);
@@ -471,8 +472,8 @@ test.describe('vídeos em grade (19/11): arrastar no PC', () => {
     // A primeira alça é a da seção "Técnica"; as dos cartões dela vêm logo depois, na ordem da tela.
     const alcas = page.getByTestId('alca-de-arraste');
     const doPrimeiroCartao = 1;
-    const de = (await alcas.nth(doPrimeiroCartao).boundingBox())!;
-    const para = (await page.getByRole('button', { name: 'Assistir: Vídeo de rascunho' }).boundingBox())!;
+    const de = (await caixaParada(alcas.nth(doPrimeiroCartao)))!;
+    const para = (await caixaParada(page.getByRole('button', { name: 'Assistir: Vídeo de rascunho' })))!;
     await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2);
     await page.mouse.down();
     await page.mouse.move(de.x + 10, de.y + 10, { steps: 4 });
@@ -490,9 +491,9 @@ test.describe('vídeos em grade (19/11): arrastar no PC', () => {
     const alimentacao = page.getByRole('heading', { level: 2, name: 'Coleção 2: Alimentação, 1 vídeo', exact: true });
     await expect(alimentacao).toBeVisible();
     const alca = alimentacao.locator('xpath=..').getByTestId('alca-de-arraste');
-    const de = (await alca.boundingBox())!;
-    const cabecalho = (await alimentacao.locator('xpath=..').boundingBox())!;
-    const alvo = (await page.getByRole('heading', { level: 2, name: /^Coleção 1: Técnica/ }).boundingBox())!;
+    const de = (await caixaParada(alca))!;
+    const cabecalho = (await caixaParada(alimentacao.locator('xpath=..')))!;
+    const alvo = (await caixaParada(page.getByRole('heading', { level: 2, name: /^Coleção 1: Técnica/ })))!;
     await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2);
     await page.mouse.down();
     await page.mouse.move(de.x + 10, de.y - 10, { steps: 4 });
@@ -501,7 +502,7 @@ test.describe('vídeos em grade (19/11): arrastar no PC', () => {
     await expect(copia).toHaveCount(1);
     await expect(copia).toContainText('Alimentação');
     await expect(copia.getByText('Proteína no café')).toHaveCount(0);
-    expect((await copia.boundingBox())!.height).toBeLessThan(cabecalho.height * 1.1);
+    expect((await caixaParada(copia))!.height).toBeLessThan(cabecalho.height * 1.1);
     await page.mouse.up();
     await expect.poll(() => pedidos(api, 'PUT', '/comunidade/playlists/ordem').map((p) => p.corpo)).toEqual([{ ids: ['p2', 'p1'] }]);
     await expect.poll(() => secoes(page)).toEqual(['Coleção 1: Alimentação, 1 vídeo', 'Coleção 2: Técnica, 3 vídeos', 'Sem coleção, 1 vídeo']);

@@ -7,6 +7,7 @@ import { fixarHoje } from './aluno';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type AparelhoFalso, type Resposta, type RespostasApi } from './api-falsa';
 import { PAINEL_COM_DADOS } from './financeiro-falso';
 import { esperarValorInteiro } from './valor-inteiro';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Painel novo do Início do treinador (passos 8 e 9, D7 a D9): blocos por permissão, "não carregou" no lugar de zero,
@@ -129,7 +130,7 @@ for (const largura of [390, 1280]) {
       expect(Math.min(...caixa)).toBeGreaterThanOrEqual(43.5);
     }
     const filtroMeus = page.getByRole('button', { name: /^Filtro de .*: mostrando só os meus alunos/ }).first();
-    expect((await filtroMeus.locator(':scope > div').first().boundingBox())!.width).toBeCloseTo(40, 0);
+    expect((await caixaParada(filtroMeus.locator(':scope > div').first()))!.width).toBeCloseTo(40, 0);
     // Só contagens nos blocos: nome de aluno só nas Folhas e na lista do bloco "Sem registro" (14/12).
     const nomes = page.getByText('Aluno Fictício 1', { exact: true });
     await expect(nomes).toHaveCount(await page.getByRole('list', { name: 'Alunos sem registro' }).getByText('Aluno Fictício 1', { exact: true }).count());
@@ -481,8 +482,8 @@ test('Editar: arrastar um bloco pela alça muda a ordem (1280)', async ({ page }
   await expect(page.getByRole('heading', { name: 'Atualizações', level: 2 })).toBeVisible();
   await botaoEditar(page).click();
   const alca = page.getByRole('group', { name: 'Atualizações', exact: true }).getByTestId('alca-de-arraste');
-  const alvo = (await page.getByRole('group', { name: 'Treinos', exact: true }).boundingBox())!;
-  const de = (await alca.boundingBox())!;
+  const alvo = (await caixaParada(page.getByRole('group', { name: 'Treinos', exact: true })))!;
+  const de = (await caixaParada(alca))!;
   await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2);
   await page.mouse.down();
   for (let k = 1; k <= 12; k += 1) {
@@ -639,9 +640,9 @@ test('no celular (390px): uma coluna, sem arrastar nem P·M·G, ⋯ com Subir/De
   // Interessados é o 3º (depois do Sem registro e das Atualizações): Subir o leva ao 2º.
   await expect(anuncio(page, 'Interessados, posição 2 de 10')).toBeAttached();
   // Cancelar e Salvar lado a lado, Salvar à direita, com alvo de 44; o estado e o Restaurar na linha de cima.
-  const s = (await botaoSalvar(page).boundingBox())!;
-  const c = (await botaoCancelar(page).boundingBox())!;
-  const r = (await page.getByRole('button', { name: 'Restaurar padrão do Início' }).boundingBox())!;
+  const s = (await caixaParada(botaoSalvar(page)))!;
+  const c = (await caixaParada(botaoCancelar(page)))!;
+  const r = (await caixaParada(page.getByRole('button', { name: 'Restaurar padrão do Início' })))!;
   expect(Math.abs(s.y - c.y)).toBeLessThan(1);
   expect(s.x).toBeGreaterThan(c.x);
   expect(Math.min(s.height, c.height, r.height)).toBeGreaterThanOrEqual(43.5);
@@ -673,8 +674,8 @@ for (const [largura, tema, texto] of CAPTURAS_DA_EDICAO) {
     await faixa.scrollIntoViewIfNeeded();
     await expect(faixa).toBeInViewport();
     // A barra fixa não cobre o botão de adicionar (WCAG 2.4.11).
-    const b = (await faixa.boundingBox())!;
-    const barra = Math.min((await botaoCancelar(page).boundingBox())!.y, (await page.getByRole('button', { name: 'Restaurar padrão do Início' }).boundingBox())!.y);
+    const b = (await caixaParada(faixa))!;
+    const barra = Math.min((await caixaParada(botaoCancelar(page)))!.y, (await caixaParada(page.getByRole('button', { name: 'Restaurar padrão do Início' })))!.y);
     expect(b.y + b.height).toBeLessThanOrEqual(barra + 0.5);
     if (process.env.CAPTURAS) await page.screenshot({ path: `${nome}-adicionar.png` });
     expect(errosDaPagina).toEqual([]);

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AulaDaComunidade, PlaylistDaComunidade } from '../src/api/comunidadeTipos';
 import { sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, type RespostasApi, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Vídeos do aluno agrupados por coleção (passo 10 de `docs/planos/comunidade-playlists.md`), com a API simulada nas rotas
@@ -230,7 +231,7 @@ for (const largura of [390, 1280]) {
         await expect(page.locator('img[src^="blob:"]')).toHaveCount(1);
         await expect(page.locator('iframe')).toHaveCount(0);
         // 1 coluna no celular, 2 no PC (a tela do aluno tem 720 px).
-        const xs = await Promise.all((await page.getByRole('button', { name: /^Ver comentários do vídeo/ }).all()).map((b) => b.boundingBox()));
+        const xs = await Promise.all((await page.getByRole('button', { name: /^Ver comentários do vídeo/ }).all()).map((b) => caixaParada(b)));
         expect(new Set(xs.map((c) => Math.round(c!.x))).size).toBe(largura >= 1024 ? 2 : 1);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
         await capturar(page, `cartoes-${largura}-${t.toLowerCase()}`);

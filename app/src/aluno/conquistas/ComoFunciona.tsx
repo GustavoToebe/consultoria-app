@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { obterRegrasParaOAluno } from '../../api/gamificacao';
 import type { ResumoDaGamificacao } from '../../api/gamificacaoTipos';
 import { CartaoDasPatentes } from '../../gamificacao/explicacao/CartaoDasPatentes';
-import { CartaoDaSequencia, CartaoDoRanking, CartaoDoXp } from '../../gamificacao/explicacao/CartoesDasRegras';
+import { CartaoDaSequencia, CartaoDaTemporada, CartaoDoRanking, CartaoDoXp } from '../../gamificacao/explicacao/CartoesDasRegras';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
 import { textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -31,7 +31,9 @@ export function ComoFunciona({ aberta, aoFechar, resumo }: { aberta: boolean; ao
     if (!r.patentes.length) return <Vazio texto="Sua consultoria não está usando as conquistas." />;
     return (
       <View style={estilos.cartoes}>
-        <CartaoDasPatentes regras={r} largura={largura} meu={resumo} />
+        <CartaoDaTemporada regras={r} leitor="aluno" largura={largura} />
+        {/* A temporada pode ter começado com a tela aberta: a patente lida antes é da outra regra e não entra na nova. */}
+        <CartaoDasPatentes regras={r} largura={largura} meu={resumo.modo === r.modo ? resumo : undefined} />
         <CartaoDoXp regras={r} />
         <CartaoDaSequencia regras={r} leitor="aluno" largura={largura} />
         {resumo.rankingAtivo ? <CartaoDoRanking regras={r} leitor="aluno" largura={largura} /> : null}

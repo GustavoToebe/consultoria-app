@@ -10,6 +10,7 @@ import {
   trocasPendentes,
 } from '../../api/rotas';
 import { avisosDeNotaNoTreino } from '../../api/avisosDeNota';
+import { listarFilaDeValidacao } from '../../api/comunidade';
 import { painelDaSatisfacao } from '../../api/satisfacao';
 import { chaveDaConsulta, fonteDaConsulta, type ConsultaDoPainel, type Fonte, type FontesDoPainel } from '../../dominio/painelDoInicio';
 import { useCarregar } from '../../ui/useCarregar';
@@ -36,6 +37,7 @@ function buscar(c: ConsultaDoPainel): Promise<unknown> {
     case 'satisfacao': return painelDaSatisfacao({ de: c.de, ate: c.ate });
     case 'inadimplentes': return listarInadimplentes({ meus: c.meus });
     case 'revisar': return listarAtualizacoesPagina('PARA_REVISAR', 0, c.meus);
+    case 'validacao': return listarFilaDeValidacao();
     case 'financeiro': return painelFinanceiro({ de: c.de, ate: c.ate, meus: c.meus });
   }
 }
@@ -74,6 +76,8 @@ export function useFontesDoPainel(consultas: readonly ConsultaDoPainel[]) {
     'inadimplentes:meus': useVaga(porVaga.get('inadimplentes:meus')),
     'revisar:todos': useVaga(porVaga.get('revisar:todos')),
     'revisar:meus': useVaga(porVaga.get('revisar:meus')),
+    'validacao:todos': useVaga(porVaga.get('validacao:todos')),
+    'validacao:meus': useVaga(porVaga.get('validacao:meus')),
     'financeiro:todos': useVaga(porVaga.get('financeiro:todos')),
     'financeiro:meus': useVaga(porVaga.get('financeiro:meus')),
   };

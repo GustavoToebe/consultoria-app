@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AlunoResumo } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Painel "Filtros de alunos" redesenhado (07/12, `docs/planos/filtros-de-alunos-painel.md`): seções recolhíveis com a
@@ -69,7 +70,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(painel.getByRole('button', { name: 'Cancelar' })).toHaveCount(0);
       const limpar = painel.getByRole('button', { name: 'Limpar filtros', exact: true });
       await expect(limpar).toHaveText('Limpar');
-      const [caixaLimpar, caixaMostrar] = [await limpar.boundingBox(), await mostrar(painel).boundingBox()];
+      const [caixaLimpar, caixaMostrar] = [await caixaParada(limpar), await caixaParada(mostrar(painel))];
       expect(caixaLimpar!.x).toBeLessThan(caixaMostrar!.x);
       expect(Math.abs(caixaLimpar!.y + caixaLimpar!.height / 2 - (caixaMostrar!.y + caixaMostrar!.height / 2))).toBeLessThan(4);
       expect(caixaMostrar!.width).toBeGreaterThan(caixaLimpar!.width);

@@ -4,6 +4,7 @@ import type { ConsultoriaResponse } from '../src/api/tipos';
 import { LARGURA_DA_ESQUERDA, LARGURA_DA_PREVIA, VAO_DAS_COLUNAS } from '../src/dominio/colunasDoAcompanhamento';
 import { ESCURO } from '../src/tema/tokens';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Configurações › Padrões do acompanhamento (28/11, colunas e exemplos ao vivo; regra `dominio/colunasDoAcompanhamento`,
@@ -50,7 +51,7 @@ const dias = (page: Page) => page.getByRole('textbox', { name: 'Nova atualizaç�
 const abrirCiclo = (page: Page) => page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ }).first().click();
 const corDoTexto = (page: Page, texto: string) => page.getByText(texto, { exact: true }).evaluate((e) => getComputedStyle(e).color);
 const tituloDoCiclo = (page: Page) => page.getByRole('heading', { name: 'Ciclo menstrual: textos das fases', exact: true });
-const caixaDe = async (page: Page, testId: string) => (await page.getByTestId(testId).boundingBox())!;
+const caixaDe = async (page: Page, testId: string) => (await caixaParada(page.getByTestId(testId)))!;
 /** A barra "Alterações não salvas": o ancestral grudado do texto. */
 const caixaDoRodape = (page: Page) => page.evaluate(() => {
   let el: HTMLElement | null = [...document.querySelectorAll('div')].find((d) => d.textContent === 'Alterações não salvas' && d.children.length === 0) ?? null;
@@ -59,11 +60,11 @@ const caixaDoRodape = (page: Page) => page.evaluate(() => {
   return r ? { x: r.x, width: r.width } : null;
 });
 const FASES = ['Menstrual', 'Folicular', 'Ovulatória', 'Lútea'] as const;
-const caixasDasFases = (page: Page) => Promise.all(FASES.map(async (f) => (await page.getByRole('textbox', { name: f, exact: true }).boundingBox())!));
+const caixasDasFases = (page: Page) => Promise.all(FASES.map(async (f) => (await caixaParada(page.getByRole('textbox', { name: f, exact: true })))!));
 /** A "tela" da prévia não estica: só o recuo (12 de cada lado) e a borda em volta do cartão de dentro. */
 async function conferirTelaSemSobra(page: Page) {
   const tela = await caixaDe(page, 'previa-da-fase');
-  const dentro = (await page.getByTestId('previa-da-fase').getByTestId('cartao').boundingBox())!;
+  const dentro = (await caixaParada(page.getByTestId('previa-da-fase').getByTestId('cartao')))!;
   expect(tela.height - dentro.height).toBeLessThanOrEqual(2 * 12 + 2 + 1);
 }
 /** Os chips das fases numa linha só. */
@@ -91,7 +92,7 @@ test('1920: três colunas (07/12); atalho do prazo preenche e foca o campo, com 
   await expect(tituloDoCiclo(page)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Lútea', exact: true })).toBeVisible();
-  const [menstrual, folicular] = [(await page.getByRole('textbox', { name: 'Menstrual', exact: true }).boundingBox())!, (await page.getByRole('textbox', { name: 'Folicular', exact: true }).boundingBox())!];
+  const [menstrual, folicular] = [(await caixaParada(page.getByRole('textbox', { name: 'Menstrual', exact: true })))!, (await caixaParada(page.getByRole('textbox', { name: 'Folicular', exact: true })))!];
   expect(folicular.y).toBeGreaterThan(menstrual.y + menstrual.height);
   // Plano sem-faixa-vazia-por-dentro de 08/12 (frente B, `previaDeTodasAsFases`): as quatro fases empilhadas, sem chips e sem esticar.
   await expect(page.getByTestId('previa-de-todas-as-fases')).toHaveCount(1);
@@ -103,7 +104,7 @@ test('1920: três colunas (07/12); atalho do prazo preenche e foca o campo, com 
     expect(tela.y).toBeGreaterThanOrEqual(fimDaAnterior);
     expect(tela.x).toBeGreaterThanOrEqual(colunaDaPrevia.x - 1);
     expect(tela.x + tela.width).toBeLessThanOrEqual(colunaDaPrevia.x + colunaDaPrevia.width + 1);
-    const dentro = (await page.getByTestId(`previa-da-fase-${f}`).getByTestId('cartao').boundingBox())!;
+    const dentro = (await caixaParada(page.getByTestId(`previa-da-fase-${f}`).getByTestId('cartao')))!;
     expect(tela.height - dentro.height).toBeLessThanOrEqual(2 * 12 + 2 + 1);
     fimDaAnterior = tela.y + tela.height;
   }
@@ -113,7 +114,7 @@ test('1920: três colunas (07/12); atalho do prazo preenche e foca o campo, com 
   for (const f of await caixasDasFases(page)) expect(f.height).toBeLessThan(110);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // O cabeçalho começa onde as colunas começam.
-  const h1 = (await page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' }).boundingBox())!;
+  const h1 = (await caixaParada(page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' })))!;
   expect(Math.abs(h1.x - esquerda.x)).toBeLessThan(2);
   await expect(page.getByText('Sem padrão: você define o período em cada pasta.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '14 dias', exact: true }).click();
@@ -136,8 +137,8 @@ test('1280: fora de 1 a 365 e o que não é número travam o Salvar com o motivo
     'PUT /consultoria/marca': erroApi(422, 'Dados inválidos.', 'CONSULTORIA_INVALIDA', [{ field: 'diasAtualizacaoPadrao', message: 'Prazo fictício recusado.' }]),
   });
   // 1280 de janela com o menu aberto e a coluna de Configurações mede 708 de área útil (< 900): uma coluna, e o ciclo recolhe (nasce fechado).
-  const peso = (await page.getByRole('heading', { name: 'Peso', exact: true }).boundingBox())!;
-  const ciclo = (await page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ }).first().boundingBox())!;
+  const peso = (await caixaParada(page.getByRole('heading', { name: 'Peso', exact: true })))!;
+  const ciclo = (await caixaParada(page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ }).first()))!;
   expect(ciclo.y).toBeGreaterThan(peso.y);
   await expect(page.getByRole('textbox', { name: 'Menstrual', exact: true })).toHaveCount(0);
   await dias(page).fill('400');
@@ -172,7 +173,7 @@ test('1920: o exemplo do peso segue a meta pela regra da cor da variação (verd
 test('1760: grade 2×2 das fases e a prévia da aluna seguindo o campo em foco e os chips; o texto vai no PUT', async ({ page }) => {
   const { pedidos, errosDaPagina } = await abrir(page, 1760, 1080);
   await expect(page.getByTestId('coluna-da-previa-da-fase')).toHaveCount(0);
-  const caixa = async (nome: string) => (await page.getByRole('textbox', { name: nome, exact: true }).boundingBox())!;
+  const caixa = async (nome: string) => (await caixaParada(page.getByRole('textbox', { name: nome, exact: true })))!;
   // A Tela nasce na faixa compacta e vira ultralarga no primeiro onLayout (falha de 30/11): mede de novo até assentar.
   await expect(async () => {
     const [menstrual, folicular, ovulatoria] = [await caixa('Menstrual'), await caixa('Folicular'), await caixa('Ovulatória')];
@@ -215,12 +216,12 @@ test('1760: grade 2×2 das fases e a prévia da aluna seguindo o campo em foco e
 test('390: uma coluna sem rolagem lateral; as fases empilhadas; o rodapé de salvar só com alteração', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 390, 844);
   await expect(page.getByRole('button', { name: 'Salvar padrões', exact: true })).toHaveCount(0);
-  const peso = await page.getByRole('heading', { name: 'Peso', exact: true }).boundingBox();
-  const ciclo = await page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ }).first().boundingBox();
+  const peso = await caixaParada(page.getByRole('heading', { name: 'Peso', exact: true }));
+  const ciclo = await caixaParada(page.getByRole('button', { name: /^Ciclo menstrual: textos das fases/ }).first());
   expect(peso && ciclo && ciclo.y > peso.y).toBe(true);
   await abrirCiclo(page);
-  const menstrual = (await page.getByRole('textbox', { name: 'Menstrual', exact: true }).boundingBox())!;
-  const folicular = (await page.getByRole('textbox', { name: 'Folicular', exact: true }).boundingBox())!;
+  const menstrual = (await caixaParada(page.getByRole('textbox', { name: 'Menstrual', exact: true })))!;
+  const folicular = (await caixaParada(page.getByRole('textbox', { name: 'Folicular', exact: true })))!;
   expect(folicular.y).toBeGreaterThan(menstrual.y + menstrual.height);
   await page.getByRole('button', { name: '7 dias', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Salvar padrões', exact: true })).toBeVisible();
@@ -235,7 +236,7 @@ test('390: uma coluna sem rolagem lateral; as fases empilhadas; o rodapé de sal
 /** Topo do primeiro cartão e base do último de cada coluna (a prévia da aluna tem um cartão dentro do da coluna: o de fora vem primeiro). */
 const cartoesDaColuna = async (page: Page, testId: string) => {
   const cartoes = page.getByTestId(testId).getByTestId('cartao');
-  const [primeiro, ultimo] = [(await cartoes.first().boundingBox())!, (await cartoes.last().boundingBox())!];
+  const [primeiro, ultimo] = [(await caixaParada(cartoes.first()))!, (await caixaParada(cartoes.last()))!];
   return { topo: primeiro.y, base: testId === 'coluna-da-previa-da-fase' ? primeiro.y + primeiro.height : ultimo.y + ultimo.height };
 };
 
@@ -248,8 +249,8 @@ test('2560: três colunas (460 | ciclo | prévia de 440) com os cartões do mesm
   expect(Math.abs(previa.width - LARGURA_DA_PREVIA)).toBeLessThan(1);
   expect(Math.abs(previa.y - esquerda.y)).toBeLessThan(1);
   // A grade 2×2 cabe lado a lado no ciclo flexível; a prévia mora só na coluna ao lado, com título próprio.
-  const menstrual = (await page.getByRole('textbox', { name: 'Menstrual', exact: true }).boundingBox())!;
-  const folicular = (await page.getByRole('textbox', { name: 'Folicular', exact: true }).boundingBox())!;
+  const menstrual = (await caixaParada(page.getByRole('textbox', { name: 'Menstrual', exact: true })))!;
+  const folicular = (await caixaParada(page.getByRole('textbox', { name: 'Folicular', exact: true })))!;
   expect(Math.abs(menstrual.y - folicular.y)).toBeLessThan(2);
   await expect(page.getByTestId('previa-da-fase')).toHaveCount(1);
   const coluna = page.getByTestId('coluna-da-previa-da-fase');
@@ -315,7 +316,7 @@ test('3440 em Automática: sem teto, as colunas enchem a área; o ciclo leva a s
   }
   await conferirChipsNumaLinha(page);
   await conferirTelaSemSobra(page);
-  const h1 = (await page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' }).boundingBox())!;
+  const h1 = (await caixaParada(page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' })))!;
   expect(Math.abs(h1.x - esquerda.x)).toBeLessThan(2);
   await page.getByRole('radio', { name: 'Aumentar', exact: true }).click();
   const rodape = (await caixaDoRodape(page))!;
@@ -335,7 +336,7 @@ test('3440 em Limitada: o teto é o da Tela (1800, centralizado), com o cabeçal
   expect(Math.abs((teto!.x - fora!.x) - (fora!.x + fora!.largura - (teto!.x + teto!.largura)))).toBeLessThan(2);
   // A prévia é sempre 440; o ciclo fica com 1800 − 460 − 440 − 48 = 852, na grade 2×2.
   expect(Math.abs(previa.width - LARGURA_DA_PREVIA)).toBeLessThan(1);
-  const h1 = (await page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' }).boundingBox())!;
+  const h1 = (await caixaParada(page.getByRole('heading', { level: 1, name: 'Padrões do acompanhamento' })))!;
   expect(Math.abs(h1.x - esquerda.x)).toBeLessThan(2);
   await page.getByRole('radio', { name: 'Aumentar', exact: true }).click();
   const rodape = (await caixaDoRodape(page))!;

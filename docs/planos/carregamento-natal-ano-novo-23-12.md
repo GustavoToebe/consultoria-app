@@ -24,13 +24,16 @@ no escuro da pessoa (antes era sempre escura). O ícone da aba do navegador acom
 - Web: `public/abertura-tema.js` (no `<head>`, antes da primeira pintura) põe `data-modo` e `data-festa`; o desenho é CSS e SVG
   no `public/index.html` (variáveis `--ab-*` e `--fe-*`; `.sn`, `.fn` e `.fa` = sempre, Natal e Ano Novo).
 - Celular e telas de entrada: `ui/EnfeitesDaFesta` (na entrada, por `ui/FundoDaEntrada` e `ui/TelaPublica`).
+- Over: `ChapeuDoOver` em `treinador/agente/SimboloDoOver.tsx`, a partir de 28 px (a fala, de 20 px, se repete e fica sem). Usa
+  `useFestaAgora`, que confere a data de novo quando a pessoa volta à aba ou ao app: o balão fica dias aberto sem remontar.
 - Ícone da aba: `public/favicon-natal.svg` e `public/favicon-ano-novo.svg`.
 
 ## Passos
 - [x] 1. Web: modo claro, Natal e Ano Novo no HTML da abertura e ícone da aba
 - [x] 2. Celular: os mesmos temas no porte RN
 - [x] 3. Telas de entrada
-- [ ] 4. Publicar a OTA do Android (Gustavo)
+- [x] 4. Gorro e chapéu no símbolo do Over (balão, topo da conversa, saudação e ícone ao lado do sino), nas mesmas datas
+- [ ] 5. Publicar a OTA do Android (Gustavo)
 
 ## Fora do escopo
 - Ícone do app instalado (iPhone e Android): só muda reinstalando ou com APK.

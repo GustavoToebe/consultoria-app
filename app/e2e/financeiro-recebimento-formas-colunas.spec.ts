@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { simularApi } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { CHAVE_PIX_FALSA, estadoFinanceiro, FORMAS_COM_PIX, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Aba Recebimento › "Formas de recebimento" (11/12, complemento do pedido do Gustavo): o cartão estica até a base do meio, a sobra se divide igualmente entre as formas (cada linha com o conteúdo no meio, os interruptores e o
@@ -23,7 +24,7 @@ const cartaoCom = (page: Page, titulo: string) =>
 const resumo = (page: Page) => page.getByRole('list', { name: 'Ligadas agora:' });
 
 async function caixa(alvo: Locator) {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 }

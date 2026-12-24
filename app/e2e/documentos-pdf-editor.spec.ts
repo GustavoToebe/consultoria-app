@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConsultoriaResponse, EuResponse } from '../src/api/tipos';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editor dos PDFs (`/treinador/documentos/personalizar`; D-F1 a D-F8 de `docs/planos/documentos-pdf-motor.md` e 3.2 de
@@ -58,7 +59,7 @@ const painel = (page: Page) => page.getByTestId('painel-de-opcoes');
 const grupo = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}, (aberto|recolhido)$`) });
 const fundoDoTh = (page: Page) => previa(page).locator('th').first().evaluate((th) => getComputedStyle(th).backgroundColor);
 const escritas = <P extends { metodo: string; caminho: string }>(pedidos: P[]) => pedidos.filter((p) => p.metodo !== 'GET' && p.caminho !== '/auth/refresh');
-const largura = async (page: Page, alvo: ReturnType<typeof folha>) => Math.round((await alvo.boundingBox())?.width ?? 0);
+const largura = async (page: Page, alvo: ReturnType<typeof folha>) => Math.round((await caixaParada(alvo))?.width ?? 0);
 /** A escolha do documento de uma coluna (uma prévia: "Documento da prévia: Treino…"; várias: "Documento da prévia 1 de 2: …"). */
 const seletor = (page: Page, nome = /^Documento da prévia/) => page.getByRole('button', { name: nome });
 const mostra = (nome: string) => new RegExp(`: ${nome}\\. Escolher\\.$`);
@@ -117,8 +118,8 @@ test('(1200, menu minimizado) janela abaixo de 1280 com área de 1024 ou mais: o
   // O painel tem a largura do conteúdo (a da barra) e a prévia começa embaixo dele; a folha amplia até o teto de 125% (sem o zoom).
   const conteudo = await largura(page, page.getByRole('toolbar', { name: 'Ações do editor' }));
   expect(await largura(page, painel(page))).toBe(conteudo);
-  const caixaDoPainel = await painel(page).boundingBox();
-  const caixaDaFolha = await folha(page).boundingBox();
+  const caixaDoPainel = await caixaParada(painel(page));
+  const caixaDaFolha = await caixaParada(folha(page));
   expect(caixaDaFolha?.y ?? 0).toBeGreaterThan((caixaDoPainel?.y ?? 0) + (caixaDoPainel?.height ?? 0));
   expect(await largura(page, folha(page))).toBe(Math.min(conteudo - 2 * RESPIRO, 993));
   await expect(page.getByRole('radio', { name: 'Ajustar' })).toHaveCount(0);
@@ -128,7 +129,7 @@ test('(1200, menu minimizado) janela abaixo de 1280 com área de 1024 ou mais: o
   // Painel acima da prévia (~1080 px): "Modelo" chega aberto, com os seis modelos numa linha só.
   await expect(grupo(page, 'Modelo')).toHaveAccessibleName('Modelo, aberto');
   const modelos = painel(page).getByRole('radiogroup', { name: 'Modelo' }).getByRole('radio');
-  const caixas = await Promise.all([0, 5].map((i) => modelos.nth(i).boundingBox()));
+  const caixas = await Promise.all([0, 5].map((i) => caixaParada(modelos.nth(i))));
   expect(Math.round(caixas[0]?.y ?? 0)).toBe(Math.round(caixas[1]?.y ?? 1));
   await semRolagemLateral(page);
   await capturar(page, '1200-empilhado');
@@ -214,8 +215,8 @@ for (const m of MATRIZ) {
     }
     await expect(page.getByRole('radio', { name: 'Ajustar' })).toHaveCount(m.zoom ? m.previas : 0);
     // As colunas (com a mesa) vão do vão do painel até a borda do conteúdo (a da barra): sem faixa vazia à direita.
-    const ultima = await regioes.last().boundingBox();
-    const barra = await page.getByRole('toolbar', { name: 'Ações do editor' }).boundingBox();
+    const ultima = await caixaParada(regioes.last());
+    const barra = await caixaParada(page.getByRole('toolbar', { name: 'Ações do editor' }));
     expect(Math.abs(((ultima?.x ?? 0) + (ultima?.width ?? 0)) - ((barra?.x ?? 0) + (barra?.width ?? 0)))).toBeLessThanOrEqual(1);
     expect(await previa(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
     await expect(page.getByText('Dados de exemplo, nenhum é real.', { exact: false })).toHaveCount(1);
@@ -232,7 +233,7 @@ for (const m of MATRIZ) {
       await expect(esquerda).toHaveAccessibleName(mostra('Treino'));
       await expect(direita).toHaveAccessibleName(mostra('Dieta'));
       const folhas = page.getByRole('img', { name: /^Prévia do PDF d/ });
-      const [y0, y1] = await Promise.all([folhas.nth(0).boundingBox(), folhas.nth(1).boundingBox()]);
+      const [y0, y1] = await Promise.all([caixaParada(folhas.nth(0)), caixaParada(folhas.nth(1))]);
       expect(Math.abs((y0?.y ?? 0) - (y1?.y ?? 99))).toBeLessThanOrEqual(1);
       // Escolher à esquerda o que a direita mostra troca os dois: nunca o mesmo documento nos dois lados.
       await escolherDocumento(page, 'Dieta', esquerda);
@@ -272,7 +273,7 @@ test('(1920) o painel fica fixo ao rolar e a opção muda a prévia sem mexer na
   const antes = await topo();
   expect(antes).toBeGreaterThan(800);
   // Grudado abaixo da barra: o painel continua à vista depois de rolar 900 px.
-  const caixa = await painel(page).boundingBox();
+  const caixa = await caixaParada(painel(page));
   expect(caixa?.y ?? -1).toBeGreaterThanOrEqual(0);
   expect(caixa?.y ?? 9999).toBeLessThan(300);
   await grupo(page, 'Cores').click();
@@ -306,7 +307,7 @@ for (const c of CAPTURAS) {
       const larguras = await Promise.all([0, 1, 2].map((i) => largura(page, folhas.nth(i))));
       expect(new Set(larguras).size).toBe(1);
       // As três folhas começam na mesma linha.
-      const caixas = await Promise.all([0, 1, 2].map((i) => folhas.nth(i).boundingBox()));
+      const caixas = await Promise.all([0, 1, 2].map((i) => caixaParada(folhas.nth(i))));
       for (const caixa of caixas) expect(Math.abs((caixa?.y ?? 0) - (caixas[0]?.y ?? 99))).toBeLessThanOrEqual(1);
       await expect(page.getByRole('region', { name: 'Prévia da dieta' }).getByTestId('previa-pdf')).toContainText('Sugestão de plano alimentar');
       await expect(page.getByRole('region', { name: 'Prévia da mobilidade' }).getByTestId('previa-pdf')).toContainText('Gato-camelo');
@@ -319,7 +320,7 @@ for (const c of CAPTURAS) {
     const modelos = painel(page).getByRole('radiogroup', { name: 'Modelo' }).getByRole('radio');
     await expect(modelos).toHaveCount(6);
     const porLinha = tres ? 2 : 3;
-    const [primeiro, ultimoDaLinha, proximaLinha] = await Promise.all([0, porLinha - 1, porLinha].map((i) => modelos.nth(i).boundingBox()));
+    const [primeiro, ultimoDaLinha, proximaLinha] = await Promise.all([0, porLinha - 1, porLinha].map((i) => caixaParada(modelos.nth(i))));
     expect(Math.round(primeiro?.y ?? 0)).toBe(Math.round(ultimoDaLinha?.y ?? 1));
     expect(proximaLinha?.y ?? 0).toBeGreaterThan(primeiro?.y ?? 0);
     await expect(modelos.nth(0)).toHaveAttribute('aria-checked', 'true');
@@ -519,8 +520,8 @@ test('(1280) arrastar a seção pela alça muda a ordem no PDF e o aviso desfaz'
   await expect(seletor(page)).toHaveAccessibleName(mostra('Relatório de cargas'));
   const antes = await nomesDasSecoes(page);
   expect(antes).toEqual(['Resumo', 'Cargas por exercício', 'Texto livre']);
-  const alca = await painel(page).getByRole('button', { name: /^Reordenar Resumo/ }).boundingBox();
-  const destino = await linhaDaSecao(page, 'Cargas por exercício').boundingBox();
+  const alca = await caixaParada(painel(page).getByRole('button', { name: /^Reordenar Resumo/ }));
+  const destino = await caixaParada(linhaDaSecao(page, 'Cargas por exercício'));
   await page.mouse.move((alca?.x ?? 0) + 8, (alca?.y ?? 0) + 20);
   await page.mouse.down();
   await page.mouse.move((alca?.x ?? 0) + 8, (destino?.y ?? 0) + (destino?.height ?? 0) * 0.8, { steps: 12 });

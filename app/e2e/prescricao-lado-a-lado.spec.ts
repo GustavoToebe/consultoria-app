@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { linhaDaSerie } from './linhaDaSerie';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Prescrição da série aberta (redesenho das séries, 05/11; linhas de configuração da leva 3, SERIE-ABERTA seção 1): Séries
@@ -26,7 +27,7 @@ async function abrir(page: Page) {
 
 /** As partes de Volume e Repetições: o contador de séries, o descanso e as repetições (o Máx. fecha a faixa). */
 async function volumeERepeticoes(page: Page) {
-  const caixa = async (b: ReturnType<Page['getByRole']>) => (await b.first().boundingBox())!;
+  const caixa = async (b: ReturnType<Page['getByRole']>) => (await caixaParada(b.first()))!;
   return {
     series: await caixa(page.getByRole('button', { name: /^Séries: .*. Escolher.$/ })),
     maximo: await caixa(page.getByRole('textbox', { name: 'Reps máx.', exact: true })),
@@ -49,7 +50,7 @@ for (const largura of [1280, 1440, 1920]) {
     expect(descanso.x).toBeGreaterThan(series.x + series.width);
     expect(maximo.y).toBeGreaterThan(series.y + series.height);
     // No PC o nome da linha fica à esquerda, na altura dos controles (não em cima deles).
-    const nomeDoVolume = (await aberta.getByRole('group', { name: 'Volume', exact: true }).getByText('Volume', { exact: true }).boundingBox())!;
+    const nomeDoVolume = (await caixaParada(aberta.getByRole('group', { name: 'Volume', exact: true }).getByText('Volume', { exact: true })))!;
     expect(nomeDoVolume.x + nomeDoVolume.width).toBeLessThan(series.x);
     expect(nomeDoVolume.y).toBeGreaterThanOrEqual(series.y - 1);
     // A grade 2 + 2 saiu: nada de seções Esforço nem Carga de cada série.
@@ -59,9 +60,9 @@ for (const largura of [1280, 1440, 1920]) {
     const nova = page.getByRole('button', { name: 'Nova série', exact: true }).first();
     await nova.scrollIntoViewIfNeeded();
     await expect(nova).toBeInViewport({ ratio: 1 });
-    const caixaNova = (await nova.boundingBox())!;
+    const caixaNova = (await caixaParada(nova))!;
     // "Salvar como receita" (o último botão do cabeçalho das séries, 27/11) marca a borda direita da coluna das séries.
-    const receita = (await page.getByRole('button', { name: 'Salvar como receita de séries', exact: true }).boundingBox())!;
+    const receita = (await caixaParada(page.getByRole('button', { name: 'Salvar como receita de séries', exact: true })))!;
     expect(caixaNova.x + caixaNova.width).toBeLessThanOrEqual(receita.x + receita.width + 1);
   });
 }
@@ -74,15 +75,15 @@ for (const largura of [1280, 1440, 1920]) {
     // Nada nasce aberto (11/12): abre a série 1.
     await linhaDaSerie(page, /^Série 1 · /).click();
     await expect(page.getByRole('region', { name: /^Editando série 1(,|$)/ })).toBeVisible();
-    const caixa = async (nome: RegExp | string) => (await page.getByText(nome, { exact: nome instanceof RegExp ? undefined : true }).first().boundingBox())!;
+    const caixa = async (nome: RegExp | string) => (await caixaParada(page.getByText(nome, { exact: nome instanceof RegExp ? undefined : true }).first()))!;
     // 10/11: nome, dia, tipo e observação da sessão moram no recolhido "Editar sessão", observação embaixo do nome.
     await page.getByRole('button', { name: /^Editar sessão/ }).click();
-    const nome = (await page.getByRole('textbox', { name: 'Nome da sessão' }).boundingBox())!;
+    const nome = (await caixaParada(page.getByRole('textbox', { name: 'Nome da sessão' })))!;
     const observacao = await caixa('Observação da sessão (opcional)');
     expect(observacao.y).toBeGreaterThan(nome.y + nome.height);
     await page.getByRole('button', { name: /^Nome de exibição e instruções/ }).click();
-    const exibicao = (await page.getByRole('textbox', { name: 'Nome de exibição' }).boundingBox())!;
-    const series = (await page.getByRole('region', { name: /^Editando série 1(,|$)/ }).boundingBox())!;
+    const exibicao = (await caixaParada(page.getByRole('textbox', { name: 'Nome de exibição' })))!;
+    const series = (await caixaParada(page.getByRole('region', { name: /^Editando série 1(,|$)/ })))!;
     // Uma coluna só em qualquer largura: as séries ficam abaixo dos dados do exercício, sem coluna vazia ao lado.
     expect(series.y).toBeGreaterThan(exibicao.y + exibicao.height);
   });
@@ -98,12 +99,12 @@ test('no celular o nome da linha sobe e nada passa da borda (390px)', async ({ p
   await expect(aberta).toBeVisible();
   const { series, maximo, descanso } = await volumeERepeticoes(page);
   // O nome "Volume" fica em cima dos controles; as repetições vêm na linha de baixo.
-  const nomeDoVolume = (await aberta.getByRole('group', { name: 'Volume', exact: true }).getByText('Volume', { exact: true }).boundingBox())!;
+  const nomeDoVolume = (await caixaParada(aberta.getByRole('group', { name: 'Volume', exact: true }).getByText('Volume', { exact: true })))!;
   expect(series.y).toBeGreaterThanOrEqual(nomeDoVolume.y + nomeDoVolume.height);
   expect(maximo.y).toBeGreaterThan(Math.max(series.y + series.height, descanso.y + descanso.height) - 1);
   for (const r of [series, maximo, descanso]) expect(r.x + r.width).toBeLessThanOrEqual(390);
   // O par mín/máx quebra junto: o "máx" fica ao lado do "mín", não sozinho na linha de baixo.
-  const minimo = (await page.getByRole('textbox', { name: 'Reps mín.', exact: true }).first().boundingBox())!;
+  const minimo = (await caixaParada(page.getByRole('textbox', { name: 'Reps mín.', exact: true }).first()))!;
   expect(Math.abs(maximo.y - minimo.y)).toBeLessThan(2);
   expect(maximo.x).toBeGreaterThan(minimo.x + minimo.width);
   const nova = page.getByRole('button', { name: 'Nova série', exact: true }).first();

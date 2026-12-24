@@ -62,6 +62,7 @@ async function abrir(page: Page, { api = NOVA, dono = true, painel = PAINEL, ext
     'GET /agenda/compromissos': { corpo: [] },
     'GET /receitas': { corpo: [] },
     'GET /receitas/pastas': { corpo: [] },
+    'GET /comunidade/desafios/tentativas': { corpo: { total: 0, itens: [] } },
     'GET /primeiros-passos': (_p, route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(estado) }),
     'PUT /primeiros-passos/marcas/{marca}': (p, route) => {
       const marca = p.caminho.split('/').pop()!;

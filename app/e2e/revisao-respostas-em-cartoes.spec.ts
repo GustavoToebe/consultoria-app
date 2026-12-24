@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Atualizacao, ConteudoQuestionario } from '../src/api/tipos';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, ANTERIOR, PASTA_ID, rotasDaRevisao } from './pontos-de-atencao-falsos';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Aba Respostas da revisão (`docs/planos/atualizacoes-pontos-de-atencao.md`, lote 2): o peso anterior dentro do cartão do peso e
@@ -117,8 +118,8 @@ for (const largura of [390, 1280, 1920]) {
       // O "Criar imagem" mora no cartão Fotos da aba Evolução: o Resumo leva até lá.
       await expect(resumo.getByRole('button', { name: 'Comparar as fotos e criar imagem na aba Evolução' })).toBeVisible();
       // Contagem num selo AO LADO do título, não na ponta direita.
-      const titulo = await secao(page, 'Alimentar').getByText('Alimentar', { exact: true }).boundingBox();
-      const contagem = await secao(page, 'Alimentar').getByText('8 perguntas', { exact: true }).boundingBox();
+      const titulo = await caixaParada(secao(page, 'Alimentar').getByText('Alimentar', { exact: true }));
+      const contagem = await caixaParada(secao(page, 'Alimentar').getByText('8 perguntas', { exact: true }));
       expect(contagem!.x - (titulo!.x + titulo!.width)).toBeLessThan(40);
       // Data e peso com algarismos tabulares, na fonte do app (não a mono).
       const fonte = await cartao(page, 'Peso (em jejum)').getByText('80,0 kg', { exact: true }).evaluate((e) => getComputedStyle(e).fontFamily);
@@ -135,7 +136,7 @@ for (const largura of [390, 1280, 1920]) {
       await expect(cartao(page, 'Qual alimento?').getByText('Não se aplica', { exact: true })).toBeVisible();
       // Grade sem buraco: cada linha termina na borda direita da grade; a resposta longa ocupa a linha inteira.
       const grade = secao(page, 'Alimentar').getByTestId('grade-de-respostas');
-      const g = (await grade.boundingBox())!;
+      const g = (await caixaParada(grade))!;
       const caixas = await grade.getByTestId('cartao-de-resposta').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, nome: e.getAttribute('aria-label') }; }));
       const linhas = new Map<number, typeof caixas>();
       for (const c of caixas) linhas.set(Math.round(c.y), [...(linhas.get(Math.round(c.y)) ?? []), c]);
@@ -168,8 +169,8 @@ for (const largura of [390, 1280, 1920]) {
     await expect(grafico.getByText('média 10,0 · 4 de 6 dias', { exact: true })).toBeVisible();
     await expect(grafico).toHaveAccessibleName(/^Dia 1: 10, .*Dia 5: sem resposta, Dia 6: sem resposta\. média 10,0 · 4 de 6 dias\.$/);
     // O gráfico ocupa a linha inteira da grade.
-    const g = (await s.getByTestId('grade-de-respostas').boundingBox())!;
-    const c = (await cartao(page, 'De 0 a 10, como você se sentiu pós-treino nos dias abaixo').boundingBox())!;
+    const g = (await caixaParada(s.getByTestId('grade-de-respostas')))!;
+    const c = (await caixaParada(cartao(page, 'De 0 a 10, como você se sentiu pós-treino nos dias abaixo')))!;
     expect(Math.abs(c.width - g.width)).toBeLessThan(2);
     // Escala de resposta única: o número grande e a barrinha de 10 segmentos.
     const recuperacao = cartao(page, 'De 0 a 10, como foi a recuperação de cada dia?');
@@ -179,7 +180,7 @@ for (const largura of [390, 1280, 1920]) {
     const ordem = await s.getByTestId('cartao-de-resposta').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
     expect(ordem).toEqual(['De 0 a 10, como você se sentiu pós-treino nos dias abaixo', 'De 0 a 10, como foi a recuperação de cada dia?', 'Fez o cardio?',
       'Me diz brevemente um feedback desse mês', 'Sentiu alguma dor?']);
-    const f = (await cartao(page, 'Me diz brevemente um feedback desse mês').boundingBox())!;
+    const f = (await caixaParada(cartao(page, 'Me diz brevemente um feedback desse mês')))!;
     expect(Math.abs(f.width - g.width)).toBeLessThan(2);
     const tamanho = await cartao(page, 'Me diz brevemente um feedback desse mês').getByText(FEEDBACK, { exact: true }).evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     expect(tamanho).toBeGreaterThanOrEqual(16);

@@ -59,7 +59,7 @@ public final class RenderizadorDeArte {
         } finally {
             g.dispose();
         }
-        return JpegSemMetadados.limpar(comprimir(quadro));
+        return comprimir(quadro);
     }
 
     private static RoundRectangle2D arredondado(Retangulo l, int raio) {
@@ -106,7 +106,8 @@ public final class RenderizadorDeArte {
         }
     }
 
-    private static byte[] comprimir(BufferedImage imagem) {
+    /** JPEG sem metadados. */
+    static byte[] comprimir(BufferedImage imagem) {
         Iterator<ImageWriter> escritores = ImageIO.getImageWritersByFormatName("jpeg");
         if (!escritores.hasNext()) {
             throw FotoDaArte.imagemInvalida();
@@ -124,6 +125,6 @@ public final class RenderizadorDeArte {
         } finally {
             escritor.dispose();
         }
-        return saida.toByteArray();
+        return JpegSemMetadados.limpar(saida.toByteArray());
     }
 }

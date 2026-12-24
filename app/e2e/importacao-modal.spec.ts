@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { LARGURA_FOLHA_LARGA } from '../src/tema/tokens';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Modal da importação (18/11, `docs/planos/importacao-modal.md`): "Nova importação" abre a escolha entre a manual e a
@@ -117,10 +118,10 @@ for (const largura of [390, 1280]) {
     await page.goto('/treinador/importacao');
     await page.getByRole('button', { name: 'Nova importação' }).click();
     await expect(opcao(page, 'manual')).toBeVisible();
-    const nova = (await modal(page).boundingBox())!;
+    const nova = (await caixaParada(modal(page)))!;
     // O cartão é o pai do rádio (o da assistida também leva o atalho de colar treino, abaixo do rádio).
-    const [manual, assistida] = await Promise.all([opcao(page, 'manual'), opcao(page, 'assistida')].map(async (o) => (await o.locator('xpath=..').boundingBox())!));
-    const grupo = (await modal(page).getByRole('radiogroup', { name: 'Como importar' }).boundingBox())!;
+    const [manual, assistida] = await Promise.all([opcao(page, 'manual'), opcao(page, 'assistida')].map(async (o) => (await caixaParada(o.locator('xpath=..')))!));
+    const grupo = (await caixaParada(modal(page).getByRole('radiogroup', { name: 'Como importar' })))!;
     if (largura === 1280) {
       expect(Math.round(nova.width)).toBe(LARGURA_FOLHA_LARGA);
       // Na altura do conteúdo, sem faixa vazia até o rodapé.
@@ -142,14 +143,14 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: /^Abrir a importação de Planilha completa/ }).click();
     const resultado = page.getByRole('dialog', { name: 'Importação de Planilha completa' });
     await expect(resultado.getByText('Registros criados')).toBeVisible();
-    const larguraDaCompleta = Math.round((await resultado.boundingBox())!.width);
+    const larguraDaCompleta = Math.round((await caixaParada(resultado))!.width);
     await page.keyboard.press('Escape');
     await expect(resultado).toHaveCount(0);
     // O resultado comum: a mesma folha média, na altura do conteúdo (curto), sem faixa vazia até o fim.
     await page.getByRole('button', { name: /^Abrir a importação de Alunos/ }).click();
     const resultadoComum = page.getByRole('dialog', { name: 'Importação de Alunos' });
     await expect(resultadoComum.getByText('Com erro (ficaram de fora)')).toBeVisible();
-    const caixaComum = (await resultadoComum.boundingBox())!;
+    const caixaComum = (await caixaParada(resultadoComum))!;
     // As três folhas da importação têm a mesma largura medida: `LARGURA_FOLHA_LARGA` no PC, a janela no celular.
     const esperada = largura === 1280 ? LARGURA_FOLHA_LARGA : 390;
     expect([Math.round(nova.width), larguraDaCompleta, Math.round(caixaComum.width)]).toEqual([esperada, esperada, esperada]);

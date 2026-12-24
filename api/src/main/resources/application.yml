@@ -200,6 +200,8 @@ treinos:
   agente:
     habilitado: ${TREINOS_AGENTE_HABILITADO:false}
     claude-api-key: ${TREINOS_AGENTE_CLAUDE_API_KEY:}
+    # montar ou revisar treino e dieta (o resto da conversa fica no modelo padrão); os preços dele estão em AgenteProperties
+    modelo-de-plano: ${TREINOS_AGENTE_MODELO_DE_PLANO:claude-sonnet-5-5}
     franquia-mensal-padrao: ${TREINOS_AGENTE_FRANQUIA_MENSAL:0}
     retencao-agendada: ${TREINOS_AGENTE_RETENCAO_AGENDADA:true}
   # Cardio intervalado novo (docs/planos/cardio-e-hiit.md, D16). Ligado por padrão desde 30/11 (o APK com o timer já está nos

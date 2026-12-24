@@ -57,7 +57,8 @@ import { AbaDasFotos } from './AbaDasFotos';
 import { AbaDoTitulo } from './AbaDoTitulo';
 import { MiniaturasDaFoto } from './MiniaturasDaFoto';
 
-const SEM_AUTORIZACAO = 'O aluno ainda não autorizou o uso das fotos para divulgação. Enviar fotos no acompanhamento não vale como autorização: ele libera em Conta › Uso das suas fotos.';
+const SEM_AUTORIZACAO = 'O aluno ainda não autorizou o uso das fotos para divulgação. Ele libera em Conta\u00a0› Privacidade\u00a0› Uso das suas fotos.';
+const ACOMPANHAMENTO_NAO_VALE = 'Foto de acompanhamento não libera divulgação.';
 const AVISO_DE_SAIDA = 'Ao baixar ou compartilhar, a imagem sai do app e quem receber pode guardá-la.';
 const SOBRE_A_AUTORIZACAO = [
   { icone: Megaphone, texto: 'Vale só para divulgação da consultoria, em comparações de fotos.' },
@@ -73,8 +74,15 @@ const MEDIDAS: Record<FormatoDaArte, string> = { QUADRADO: '1:1', FEED: 'vertica
 const LARGURA_LADO_A_LADO = 640;
 const LARGURA_CONTROLES = 360;
 const VAO_DAS_COLUNAS = espaco(3);
-/** O que a folha centralizada gasta além da mesa: cabeçalho, rodapé, respiros, a linha da pose e a dica. */
-const FOLGA_DA_FOLHA = 300;
+/** O que a folha centralizada gasta além do corpo (cabeçalho, rodapé e respiros) e, no corpo, além da mesa (a dica e a linha da pose). */
+const FORA_DO_CORPO = 222;
+/** O motivo do botão bloqueado, embaixo dele. */
+const ALTURA_DO_MOTIVO = 18;
+const ALTURA_DA_DICA = 26;
+const ALTURA_DA_NAVEGACAO = 52;
+/** A aba mais alta (Título e marca) cabe aqui: trocar de aba não muda a altura da folha nem move a ação. */
+const ALTURA_DO_CORPO = 640;
+const LARGURA_DO_MOTIVO = 480;
 const ALTURA_MINIMA_DA_MESA = 260;
 const RESPIRO_DA_MESA = espaco(1.5);
 
@@ -155,9 +163,10 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   // A mesa tem sempre o mesmo tamanho: trocar o formato ou a moldura não move os controles nem a ação.
   const ladoALado = larguraUtil >= LARGURA_LADO_A_LADO;
   const larguraDaMesa = ladoALado ? larguraUtil - VAO_DAS_COLUNAS - LARGURA_CONTROLES : larguraUtil;
-  const alturaDaMesa = Math.max(ALTURA_MINIMA_DA_MESA, ladoALado
-    ? Math.min(Math.round(height * 0.9) - FOLGA_DA_FOLHA, larguraDaMesa)
-    : Math.min(Math.round(height * 0.42), larguraDaMesa));
+  const alturaDoCorpo = Math.min(Math.round(height * 0.9) - FORA_DO_CORPO - (autorizado ? 0 : ALTURA_DO_MOTIVO), ALTURA_DO_CORPO);
+  const alturaDaMesa = Math.max(ALTURA_MINIMA_DA_MESA, Math.min(larguraDaMesa, ladoALado
+    ? alturaDoCorpo - ALTURA_DA_DICA - (imagens.length > 1 ? ALTURA_DA_NAVEGACAO : 0)
+    : Math.round(height * 0.38)));
   const larguraDaPrevia = Math.floor(Math.min(
     larguraDaMesa - 2 * RESPIRO_DA_MESA,
     ((alturaDaMesa - 2 * RESPIRO_DA_MESA) * LARGURA_DA_ARTE) / ALTURAS[r.formato],
@@ -249,7 +258,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   const total = imagens.length * formatos.length;
   const acao = (
     <Botao rotulo={zip ? `${verbo} ${total} imagens (.zip)` : `${verbo} imagem`} desabilitado={!autorizado} motivo={autorizado ? undefined : SEM_AUTORIZACAO}
-      carregando={baixando} aoTocar={() => { void baixarImagem(); }} />
+      style={centralizada ? estilos.acao : undefined} carregando={baixando} aoTocar={() => { void baixarImagem(); }} />
   );
   // À esquerda da ação: o erro do "Baixar", a autorização com a finalidade e o aviso. Sem autorização, ela é o motivo do botão.
   const statusDoRodape = (
@@ -257,12 +266,12 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
       {autorizado ? (
         <View style={estilos.status}>
-          <CircleCheck size={16} color={cores.sucesso} strokeWidth={2.5} />
+          <CircleCheck size={16} color={cores.sucesso} strokeWidth={2.5} style={estilos.icone} />
           <Texto variante="suave" style={estilos.encolhe}>Autorizado pelo aluno em {dataParaTela(autorizadoEm)} para divulgação da consultoria</Texto>
           <DicaDeTexto rotulo="Sobre a autorização" texto={SOBRE_A_AUTORIZACAO.map((i) => i.texto).join(' ')} itens={SOBRE_A_AUTORIZACAO} />
         </View>
       ) : null}
-      <Texto variante="pequeno">{AVISO_DE_SAIDA}</Texto>
+      <Texto variante="pequeno">{autorizado ? AVISO_DE_SAIDA : ACOMPANHAMENTO_NAO_VALE}</Texto>
     </View>
   );
 
@@ -273,11 +282,11 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
   ].filter(Boolean).join(', ');
   const dicaDoGesto = Platform.OS === 'web' && centralizada
     ? 'Arraste a foto para enquadrar; a roda do mouse aproxima.'
-    : 'Arraste a foto para os lados para enquadrar; faça pinça para aproximar.';
+    : 'Arraste para os lados ou faça pinça para enquadrar.';
 
   return (
     <Folha visivel titulo="Criar imagem" aoFechar={aoFechar} largura={LARGURA_EDITOR} rodape={acao} statusDoRodape={statusDoRodape} telaCheiaNoCelular reservarBarra>
-      <View style={[estilos.corpo, ladoALado && estilos.ladoALado]} onLayout={(e) => setLarguraUtil(Math.floor(e.nativeEvent.layout.width))}>
+      <View style={[estilos.corpo, ladoALado && [estilos.ladoALado, { minHeight: alturaDoCorpo }]]} onLayout={(e) => setLarguraUtil(Math.floor(e.nativeEvent.layout.width))}>
         {larguraUtil > 0 ? (
           <View style={[estilos.previa, { width: larguraDaMesa }]}>
             {imagens.length > 1 ? (
@@ -333,7 +342,7 @@ export function FolhaCriarImagem({ poses, escolha, rascunho: r, aoMudar, estados
         ) : null}
         <View style={[estilos.controles, ladoALado && { width: LARGURA_CONTROLES }]}>
           <View style={estilos.formato}>
-            <Escolha rotulo="Formato" valor={r.formato} aoMudar={(formato) => mudar({ formato })} distribuida="larguraToda"
+            <Escolha rotulo="Formato" valor={r.formato} aoMudar={(formato) => mudar({ formato })} distribuida="larguraToda" segmentosIguais
               opcoes={FORMATOS_DA_ARTE.map((f) => ({ valor: f, rotulo: NOMES[f] }))} />
             <Texto variante="pequeno">{NOMES[r.formato]} {MEDIDAS[r.formato]} · {LARGURA_DA_ARTE} × {ALTURAS[r.formato]} px</Texto>
             <Interruptor rotulo="Baixar os três formatos" valor={r.todosOsFormatos} aoMudar={(v) => mudar({ todosOsFormatos: v })} />
@@ -389,5 +398,7 @@ const estilos = StyleSheet.create({
   rodape: { gap: espaco(0.5), flexShrink: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), flexShrink: 1 },
   encolhe: { flexShrink: 1 },
+  icone: { flexShrink: 0 },
+  acao: { maxWidth: LARGURA_DO_MOTIVO },
   soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
 });

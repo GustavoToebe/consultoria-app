@@ -14,6 +14,17 @@ public interface AgenteMensagemRepository extends JpaRepository<AgenteMensagem, 
 
     List<AgenteMensagem> findByConversaIdInAndPapelOrderByCriadoEmAsc(java.util.Collection<UUID> conversaIds, String papel);
 
+    boolean existsByReservaCicloNotNullAndCriadoEmBefore(Instant limite);
+
+    /** Respostas de turno vencido que ficaram com a reserva. shortcut: sem índice (90 dias por consultoria). */
+    @Query("select m from AgenteMensagem m where m.reservaCiclo is not null and m.criadoEm < :limite")
+    List<AgenteMensagem> comReservaAntesDe(Instant limite);
+
+    /** Quantas respostas desta pessoa foram recusadas por abuso desde o instante. Do tenant atual. */
+    @Query("select count(m) from AgenteMensagem m, AgenteConversa c where c.id = m.conversaId and c.usuarioId = :usuarioId "
+            + "and m.resultado = br.com.treinos.api.agente.AgenteMensagem.Resultado.ABUSO and m.criadoEm > :desde")
+    long abusosDesde(UUID usuarioId, Instant desde);
+
     /** Retenção: mensagens (e, em cascata, alterações) escritas antes do limite. Do tenant atual. */
     @Modifying
     @Query("delete from AgenteMensagem m where m.criadoEm < :limite")

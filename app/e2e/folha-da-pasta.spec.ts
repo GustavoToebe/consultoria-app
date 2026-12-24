@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, Atualizacao, ItemDeAtualizacao, OcorrenciaDaPasta, PastaResumo, PlanoResumo } from '../src/api/tipos';
 import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simularApi, TREINADOR, type PlanoDaPastaFalsa, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Folha da pasta (pedido de 27/11, sobre o bloco F de `docs/planos/atualizacao-pasta-e-questionarios.md`): o título é a
@@ -90,7 +91,7 @@ async function abrir(page: Page, opcoes: { tema?: 'CLARO' | 'ESCURO'; pasta?: Pa
 }
 
 const fundo = (botao: Locator) => botao.evaluate((el) => getComputedStyle(el).backgroundColor);
-const caixa = async (l: Locator) => { const c = await l.boundingBox(); expect(c).not.toBeNull(); return c!; };
+const caixa = async (l: Locator) => { const c = await caixaParada(l); expect(c).not.toBeNull(); return c!; };
 const centro = async (l: Locator) => { const c = await caixa(l); return c.y + c.height / 2; };
 /** O rodapé da `Folha` (marca `data-rodape-da-folha`). */
 const rodapeDa = (folha: Locator) => folha.locator('[data-rodape-da-folha="sim"]');
@@ -167,7 +168,7 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByRole('tab', { name: 'Treino (1)' })).toHaveAttribute('aria-selected', 'true');
       const novoTreino = folha.getByRole('button', { name: 'Novo treino', exact: true });
       await expect(novoTreino).toBeVisible();
-      const [novo, abas] = [await novoTreino.boundingBox(), await folha.getByRole('tablist').boundingBox()];
+      const [novo, abas] = [await caixaParada(novoTreino), await caixaParada(folha.getByRole('tablist'))];
       expect(novo!.y + novo!.height + 8).toBeLessThanOrEqual(abas!.y);
       expect(novo!.height).toBeGreaterThanOrEqual(44);
       await folha.getByRole('tab', { name: 'Dieta (1)' }).click();

@@ -5,6 +5,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 import { gravarPreferencias } from './editor-questionario.dados';
 import { pngDeCor } from './imagens-falsas';
 import { esperarSelos } from './selosDeContagem';
+import { caixaParada } from './layoutEstavel';
 
 const totaisDaMobilidade = (alvo: Page | Locator) => alvo.getByRole('group', { name: 'Totais da mobilidade', exact: true });
 
@@ -311,7 +312,7 @@ test('item: Observação opcional (até 300, com a contagem) no item aberto, no 
   await page.getByRole('button', { name: 'Ver como o aluno vê' }).click();
   const dialogo = page.getByRole('dialog', { name: 'Como o aluno vê' });
   const previa = dialogo.getByTestId('previa-da-mobilidade');
-  const [prescricao, observacao] = [(await previa.getByText('2 x 10', { exact: true }).boundingBox())!, (await previa.getByText('Sem dor.', { exact: true }).boundingBox())!];
+  const [prescricao, observacao] = [(await caixaParada(previa.getByText('2 x 10', { exact: true })))!, (await caixaParada(previa.getByText('Sem dor.', { exact: true })))!];
   expect(observacao.y).toBeGreaterThan(prescricao.y + prescricao.height - 1);
   await dialogo.getByRole('button', { name: 'Fechar', exact: true }).click();
   await expect(dialogo).toHaveCount(0);
@@ -333,11 +334,11 @@ test('celular: uma seção por vez, item aberto embaixo da linha com os rótulos
   await itemDaLista(page, 2, 2, 'Lunge').click();
   const item = itemAberto(page);
   await expect(item).toContainText('Item 2 de 2 · Aquecimento');
-  const [linha, aberto] = [(await itemDaLista(page, 2, 2, 'Lunge').boundingBox())!, (await item.boundingBox())!];
+  const [linha, aberto] = [(await caixaParada(itemDaLista(page, 2, 2, 'Lunge')))!, (await caixaParada(item))!];
   expect(aberto.y).toBeGreaterThanOrEqual(linha.y + linha.height - 1);
-  const [n, p] = [(await item.getByRole('textbox', { name: 'Nome do item 2' }).boundingBox())!, (await item.getByRole('textbox', { name: 'Prescrição do item 2' }).boundingBox())!];
+  const [n, p] = [(await caixaParada(item.getByRole('textbox', { name: 'Nome do item 2' })))!, (await caixaParada(item.getByRole('textbox', { name: 'Prescrição do item 2' })))!];
   expect(p.y).toBeGreaterThan(n.y + n.height);
-  const rotuloNome = (await item.getByRole('group', { name: 'Nome', exact: true }).getByText('Nome', { exact: true }).boundingBox())!;
+  const rotuloNome = (await caixaParada(item.getByRole('group', { name: 'Nome', exact: true }).getByText('Nome', { exact: true })))!;
   expect(rotuloNome.y + rotuloNome.height).toBeLessThanOrEqual(n.y + 1);
   await noMenu(page, 'Mais ações de Lunge', 'Mover para cima');
   await expect(itemDaLista(page, 1, 2, 'Lunge')).toBeVisible();
@@ -368,9 +369,9 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await abrir(page, largura);
     await expect(page.getByTestId('bloco-da-configuracao')).toHaveCount(0);
     await page.getByRole('button', { name: 'Configuração do plano, recolhido' }).click();
-    const [plano, orientacoes] = [(await page.getByTestId('bloco-da-configuracao').first().boundingBox())!, (await page.getByTestId('bloco-da-configuracao').last().boundingBox())!];
+    const [plano, orientacoes] = [(await caixaParada(page.getByTestId('bloco-da-configuracao').first()))!, (await caixaParada(page.getByTestId('bloco-da-configuracao').last()))!];
     await page.screenshot({ path: testInfo.outputPath(`mobilidade-${largura}.png`) });
-    expect((await page.getByRole('textbox', { name: 'Título', exact: true }).boundingBox())!.width).toBeLessThanOrEqual(640);
+    expect((await caixaParada(page.getByRole('textbox', { name: 'Título', exact: true })))!.width).toBeLessThanOrEqual(640);
     if (largura === 390) expect(orientacoes.y).toBeGreaterThanOrEqual(plano.y + plano.height);
     else {
       expect(orientacoes.x).toBeGreaterThan(plano.x + plano.width);
@@ -401,7 +402,7 @@ test('modelo: "Sobre o modelo" com Nome (1/3) e Descrição (2/3) pelo topo, Des
   const campoDescricao = page.getByRole('textbox', { name: 'Descrição (opcional)' });
   const campoOrientacoes = page.getByRole('textbox', { name: 'Orientações (opcional)' });
   await campoDescricao.fill('Curta.');
-  const [nome, descricao] = [(await campoNome.boundingBox())!, (await campoDescricao.boundingBox())!];
+  const [nome, descricao] = [(await caixaParada(campoNome))!, (await caixaParada(campoDescricao))!];
   // Linha 1: lado a lado, alinhados pelo topo, 1/3 e 2/3, e a Descrição curta com a altura do Nome.
   expect(Math.abs(nome.y - descricao.y)).toBeLessThan(2);
   expect(nome.width / (nome.width + descricao.width)).toBeCloseTo(1 / 3, 2);
@@ -409,10 +410,10 @@ test('modelo: "Sobre o modelo" com Nome (1/3) e Descrição (2/3) pelo topo, Des
   expect(await campoDescricao.evaluate((e) => getComputedStyle(e).resize)).toBe('none');
   // Cresce com o texto até 4 linhas e para (depois rola por dentro); encurtar volta a 1 linha.
   await campoDescricao.fill('Rotina fictícia para os dias de pernas, com quadril, tornozelo e coluna. '.repeat(2));
-  const duas = (await campoDescricao.boundingBox())!.height;
+  const duas = (await caixaParada(campoDescricao))!.height;
   expect(duas).toBeGreaterThan(nome.height + 8);
   await campoDescricao.fill('Rotina fictícia para os dias de pernas, com quadril, tornozelo e coluna. '.repeat(4));
-  const teto = (await campoDescricao.boundingBox())!.height;
+  const teto = (await caixaParada(campoDescricao))!.height;
   // Quatro linhas (a altura de linha do campo, mais recuo e borda) e o resto rola por dentro.
   const quatro = await campoDescricao.evaluate((e) => {
     const cs = getComputedStyle(e);
@@ -423,13 +424,13 @@ test('modelo: "Sobre o modelo" com Nome (1/3) e Descrição (2/3) pelo topo, Des
   expect(teto).toBeLessThanOrEqual(quatro + 1);
   // Seis linhas curtas: para nas quatro e o resto rola por dentro.
   await campoDescricao.fill(['Um.', 'Dois.', 'Três.', 'Quatro.', 'Cinco.', 'Seis.'].join('\n'));
-  expect(Math.abs((await campoDescricao.boundingBox())!.height - quatro)).toBeLessThan(2);
+  expect(Math.abs((await caixaParada(campoDescricao))!.height - quatro)).toBeLessThan(2);
   expect(await campoDescricao.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
   await campoDescricao.fill('Curta.');
   await expect.poll(async () => Math.round((await campoDescricao.boundingBox())!.height)).toBe(Math.round(nome.height));
   // Linha 2: as Orientações abaixo, um campo normal (sem o "Orientações ⌄"), na largura toda do cartão (da borda do Nome à da
   // Descrição), com a ajuda embaixo; vazias, 3 linhas; crescem com o texto até 8 e depois rolam por dentro.
-  const orientacoes = (await campoOrientacoes.boundingBox())!;
+  const orientacoes = (await caixaParada(campoOrientacoes))!;
   expect(orientacoes.y).toBeGreaterThan(nome.y + nome.height);
   expect(Math.abs(orientacoes.x - nome.x)).toBeLessThan(2);
   expect(Math.abs(orientacoes.x + orientacoes.width - (descricao.x + descricao.width))).toBeLessThan(2);
@@ -442,15 +443,15 @@ test('modelo: "Sobre o modelo" com Nome (1/3) e Descrição (2/3) pelo topo, Des
   // linha real do campo).
   expect(orientacoes.height).toBeGreaterThanOrEqual((await linhasDasOrientacoes(3)) - 1);
   expect(orientacoes.height).toBeLessThan(await linhasDasOrientacoes(4));
-  const ajuda = (await page.getByText('O aluno lê antes das seções.', { exact: true }).boundingBox())!;
+  const ajuda = (await caixaParada(page.getByText('O aluno lê antes das seções.', { exact: true })))!;
   expect(ajuda.y).toBeGreaterThanOrEqual(orientacoes.y + orientacoes.height - 1);
   await expect(page.getByRole('button', { name: /^Orientações/ })).toHaveCount(0);
   // Um cartão só: nada de cartão "Orientações" separado.
   await expect(page.getByRole('heading', { name: 'Orientações' })).toHaveCount(0);
   await campoOrientacoes.fill(Array.from({ length: 5 }, (_, i) => `Linha fictícia ${i + 1}.`).join('\n'));
-  expect((await campoOrientacoes.boundingBox())!.height).toBeGreaterThan(orientacoes.height + 20);
+  expect((await caixaParada(campoOrientacoes))!.height).toBeGreaterThan(orientacoes.height + 20);
   await campoOrientacoes.fill(Array.from({ length: 12 }, (_, i) => `Linha fictícia ${i + 1}.`).join('\n'));
-  expect(Math.abs((await campoOrientacoes.boundingBox())!.height - (await linhasDasOrientacoes(8)))).toBeLessThan(2);
+  expect(Math.abs((await caixaParada(campoOrientacoes))!.height - (await linhasDasOrientacoes(8)))).toBeLessThan(2);
   expect(await campoOrientacoes.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
   await campoOrientacoes.fill('Sem pressa.');
   await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
@@ -499,7 +500,7 @@ test('vídeo: miniatura que não carrega vira a caixa neutra com o ▶ (1280px)'
   const caixa = itemAberto(page).getByTestId('miniatura-do-video');
   await expect(caixa).toBeVisible();
   await expect(page.getByRole('img', { name: 'Miniatura do vídeo do item 1' })).toHaveCount(0);
-  const { width, height } = (await caixa.boundingBox())!;
+  const { width, height } = (await caixaParada(caixa))!;
   expect(Math.round(width)).toBe(128);
   expect(Math.abs(height - 72)).toBeLessThan(2);
   expect(naoTratadas).toEqual([]);
@@ -511,7 +512,7 @@ test('plano do aluno em 1920: no item aberto o rótulo fica à esquerda do campo
   const item = itemAberto(page);
   for (const [rotulo, campo] of [['Nome', 'Nome do item 1'], ['Prescrição', 'Prescrição do item 1'], ['Vídeo', 'Vídeo do item 1 (link do YouTube, opcional)']] as const) {
     const grupo = item.getByRole('group', { name: rotulo, exact: true });
-    const [r, c] = [(await grupo.getByText(rotulo, { exact: true }).boundingBox())!, (await item.getByRole('textbox', { name: campo }).boundingBox())!];
+    const [r, c] = [(await caixaParada(grupo.getByText(rotulo, { exact: true })))!, (await caixaParada(item.getByRole('textbox', { name: campo })))!];
     expect(r.x + r.width).toBeLessThan(c.x);
     expect(Math.abs(r.y + r.height / 2 - (c.y + c.height / 2))).toBeLessThan(12);
   }
@@ -566,10 +567,10 @@ test('modelo sem nome: "Sobre o modelo" abre sozinho com o erro no Nome e o Salv
 test('modelo no celular (390): "Sobre o modelo" acima das seções, Nome e Descrição empilhados', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrirModelo(page, 390);
   await abrirSobre(page);
-  const [orientacoes, secoes] = [(await page.getByRole('textbox', { name: 'Orientações (opcional)' }).boundingBox())!, (await page.getByTestId('titulo-das-secoes').boundingBox())!];
+  const [orientacoes, secoes] = [(await caixaParada(page.getByRole('textbox', { name: 'Orientações (opcional)' })))!, (await caixaParada(page.getByTestId('titulo-das-secoes')))!];
   expect(orientacoes.y + orientacoes.height).toBeLessThan(secoes.y);
   // Estreito, Nome e Descrição empilhados, cada um na largura do cartão.
-  const [nome, descricao] = [(await page.getByRole('textbox', { name: 'Nome do modelo' }).boundingBox())!, (await page.getByRole('textbox', { name: 'Descrição (opcional)' }).boundingBox())!];
+  const [nome, descricao] = [(await caixaParada(page.getByRole('textbox', { name: 'Nome do modelo' })))!, (await caixaParada(page.getByRole('textbox', { name: 'Descrição (opcional)' })))!];
   expect(descricao.y).toBeGreaterThan(nome.y + nome.height);
   expect(Math.abs(nome.width - descricao.width)).toBeLessThan(2);
   await semEstouro(page);
@@ -587,7 +588,7 @@ for (const [largura, altura] of [[390, 844], [1280, 720]] as const) {
     const adicionar = page.getByRole('button', { name: 'Adicionar seção' });
     // Mouse na posição, sem o auto-rolar do `click()` (que centralizaria o botão e esconderia o defeito).
     await adicionar.evaluate((el) => el.scrollIntoView({ block: 'end' }));
-    const ponto = (await adicionar.boundingBox())!;
+    const ponto = (await caixaParada(adicionar))!;
     await page.mouse.click(ponto.x + ponto.width / 2, ponto.y + ponto.height / 2);
     await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)4 seç/ })).toBeVisible();
     await expect(aba(page, 'Seção 4')).toHaveAttribute('aria-selected', 'true');

@@ -64,7 +64,7 @@ export function errosDaFotoAntiga(foto: FotoAntigaEmEdicao, hoje: string = hojeI
   else if (!iso) erros.data = 'Data inválida.';
   else if (iso > maximo) erros.data = 'A data não pode ser futura.';
   else if (iso < minimo) erros.data = 'Data muito antiga.';
-  if (!foto.posicao) erros.posicao = 'Falta a posição';
+  if (!foto.posicao) erros.posicao = 'Escolha a posição.';
   return erros;
 }
 

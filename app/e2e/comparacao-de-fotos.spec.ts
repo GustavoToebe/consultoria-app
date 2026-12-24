@@ -7,6 +7,7 @@ import { ajustePadrao, girarAjuste, moverPorTeclado, zoomPorPasso, type Geometri
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, type Resposta, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { pngDeTeste } from './fotoDeTeste';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Comparação de fotos na ficha e no Histórico, e a folha "Criar imagem" (E4). A API é falsa e as fotos são um JPEG mínimo,
@@ -79,7 +80,7 @@ for (const largura of [390, 1280, 3440]) {
     const previa = page.getByLabel('Prévia da comparação');
     const caixas = await previa.locator('> div').all();
     expect(caixas.length).toBe(4);
-    const pontos = await Promise.all(caixas.map(async (c) => c.boundingBox()));
+    const pontos = await Promise.all(caixas.map(async (c) => caixaParada(c)));
     const ys = pontos.map((p) => p?.y ?? 0);
     const xs = pontos.map((p) => p?.x ?? 0);
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(8);
@@ -89,7 +90,7 @@ for (const largura of [390, 1280, 3440]) {
     await page.getByRole('button', { name: 'Criar imagem' }).click();
     await expect(page.getByRole('button', { name: 'Baixar imagem' })).toBeDisabled();
     // A falta de autorização aparece uma vez só, como o motivo do botão.
-    await expect(page.getByText('O aluno ainda não autorizou o uso das fotos.', { exact: false })).toHaveCount(1);
+    await expect(page.getByText('O aluno ainda não autorizou o uso das fotos para divulgação.', { exact: false })).toHaveCount(1);
     await page.getByRole('button', { name: 'Fechar' }).click();
     // Fechar a Folha volta a entrada dela no histórico (`history.go`, assíncrono); recarregar antes do `popstate` aborta a
     // navegação (ERR_ABORTED). Espera a entrada da Folha sair do histórico.
@@ -106,7 +107,7 @@ for (const largura of [390, 1280, 3440]) {
     await page.getByRole('button', { name: 'Criar imagem' }).click();
     await expect(page.getByText('Autorizado pelo aluno em 01/10/2026 para divulgação da consultoria')).toBeVisible();
     const dialog = page.getByRole('dialog', { name: 'Criar imagem' });
-    const caixaDialog = await dialog.boundingBox();
+    const caixaDialog = await caixaParada(dialog);
     expect(caixaDialog).not.toBeNull();
     expect(caixaDialog!.x).toBeGreaterThanOrEqual(-1);
     expect(caixaDialog!.y).toBeGreaterThanOrEqual(-1);
@@ -216,7 +217,7 @@ const TEMAS = {
 const AUTORIZADO_EM = '2026-10-01T12:00:00Z';
 
 async function caixa(l: Locator) {
-  const b = await l.boundingBox();
+  const b = await caixaParada(l);
   expect(b).not.toBeNull();
   return b!;
 }
@@ -382,6 +383,11 @@ for (const [largura, altura, tema] of CASOS_DA_COMPOSICAO) {
       for (const [i, quadro] of quadros.entries()) await noLugar(quadro, lugaresDasFotos(esperada)[i]);
       await noLugar(dialogo.getByRole('img', { name: 'Logo da consultoria', exact: true }), esperada.elementos.find((e) => e.tipo === 'logo')!.lugar);
     }
+    // Trocar de aba também não move a ação.
+    for (const nome of ['Fotos', 'Enquadrar', 'Título e marca']) {
+      await dialogo.getByRole('tab', { name: nome }).click();
+      expect((await medirFolha(dialogo)).botao).toEqual(inicio.botao);
+    }
     // A ação principal fica na borda direita do rodapé no PC e ocupa a largura no celular.
     const folha = await caixa(dialogo);
     expect(Math.abs(folha.x + folha.width - 16 - (inicio.botao.x + inicio.botao.width))).toBeLessThanOrEqual(2);
@@ -472,6 +478,8 @@ test('no formato, o foco do teclado é distinto da opção marcada', async ({ pa
     return { foco: e.matches(':focus-visible'), contorno: s.outlineStyle, fundo: s.backgroundColor };
   });
   const focado = await estilo(feed);
+  // A cor da marcada chega por transição: medir no meio dela daria um branco quase opaco.
+  await stories.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((t) => t.finished)));
   const marcado = await estilo(stories);
   expect(focado.foco).toBe(true);
   expect(focado.contorno).not.toBe('none');

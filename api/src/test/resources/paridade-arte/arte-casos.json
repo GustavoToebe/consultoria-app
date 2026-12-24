@@ -1,0 +1,1126 @@
+{
+ "textos": [
+  {
+   "entrada": {
+    "tipo": "texto",
+    "lugar": {
+     "x": 64,
+     "y": 32,
+     "largura": 952,
+     "altura": 132
+    },
+    "cor": "#FFFFFF",
+    "maximo": 100,
+    "minimo": 36,
+    "linhas": 2,
+    "texto": "90 dias de evolução",
+    "fonte": "PADRAO"
+   },
+   "esperado": {
+    "tamanho": 96,
+    "linhas": [
+     {
+      "texto": "90 dias de evolução",
+      "base": 132.07999999999998
+     }
+    ],
+    "cortado": false
+   }
+  },
+  {
+   "entrada": {
+    "tipo": "texto",
+    "lugar": {
+     "x": 64,
+     "y": 32,
+     "largura": 952,
+     "altura": 132
+    },
+    "cor": "#FFFFFF",
+    "maximo": 100,
+    "minimo": 36,
+    "linhas": 2,
+    "texto": "Antes e depois",
+    "fonte": "METAL"
+   },
+   "esperado": {
+    "tamanho": 100,
+    "linhas": [
+     {
+      "texto": "Antes e depois",
+      "base": 134.15
+     }
+    ],
+    "cortado": false
+   }
+  },
+  {
+   "entrada": {
+    "tipo": "texto",
+    "lugar": {
+     "x": 64,
+     "y": 32,
+     "largura": 952,
+     "altura": 132
+    },
+    "cor": "#FFFFFF",
+    "maximo": 100,
+    "minimo": 36,
+    "linhas": 2,
+    "texto": "  Três   meses de evolução ",
+    "fonte": "ELEGANTE"
+   },
+   "esperado": {
+    "tamanho": 86,
+    "linhas": [
+     {
+      "texto": "Três meses de evolução",
+      "base": 128.44400000000002
+     }
+    ],
+    "cortado": false
+   }
+  },
+  {
+   "entrada": {
+    "tipo": "texto",
+    "lugar": {
+     "x": 64,
+     "y": 32,
+     "largura": 952,
+     "altura": 132
+    },
+    "cor": "#FFFFFF",
+    "maximo": 100,
+    "minimo": 36,
+    "linhas": 2,
+    "texto": "Consultoria com um nome comprido de quarenta",
+    "fonte": "FUTURISTA"
+   },
+   "esperado": {
+    "tamanho": 56,
+    "linhas": [
+     {
+      "texto": "Consultoria com um nome",
+      "base": 85.96
+     },
+     {
+      "texto": "comprido de quarenta",
+      "base": 150.36
+     }
+    ],
+    "cortado": false
+   }
+  },
+  {
+   "entrada": {
+    "tipo": "texto",
+    "lugar": {
+     "x": 64,
+     "y": 32,
+     "largura": 952,
+     "altura": 132
+    },
+    "cor": "#FFFFFF",
+    "maximo": 100,
+    "minimo": 36,
+    "linhas": 2,
+    "texto": "Otorrinolaringologistaotorrinolaringologista",
+    "fonte": "IMPACTO"
+   },
+   "esperado": {
+    "tamanho": 38,
+    "linhas": [
+     {
+      "texto": "Otorrinolaringologistaotorrinolaringologista",
+      "base": 111.072
+     }
+    ],
+    "cortado": false
+   }
+  },
+  {
+   "entrada": {
+    "tipo": "texto",
+    "lugar": {
+     "x": 240,
+     "y": 984,
+     "largura": 600,
+     "altura": 76
+    },
+    "cor": "#FFFFFF",
+    "maximo": 48,
+    "minimo": 24,
+    "linhas": 1,
+    "texto": "Equipe Fictícia de Treinamento e Nutrição do Litoral Norte e Vale do Exemplo",
+    "fonte": "UNIVERSITARIA"
+   },
+   "esperado": {
+    "tamanho": 24,
+    "linhas": [
+     {
+      "texto": "Equipe Fictícia de Treinamento e Nutrição…",
+      "base": 1031
+     }
+    ],
+    "cortado": true
+   }
+  },
+  {
+   "entrada": {
+    "tipo": "texto",
+    "lugar": {
+     "x": 64,
+     "y": 32,
+     "largura": 952,
+     "altura": 132
+    },
+    "cor": "#FFFFFF",
+    "maximo": 100,
+    "minimo": 36,
+    "linhas": 2,
+    "texto": "uma palavra depois outra e mais outra até não caber de jeito nenhum no espaço que existe aqui para o texto todo",
+    "fonte": "TEXTO"
+   },
+   "esperado": {
+    "tamanho": 36,
+    "linhas": [
+     {
+      "texto": "uma palavra depois outra e mais outra até não caber",
+      "base": 90.08
+     },
+     {
+      "texto": "de jeito nenhum no espaço que existe aqui para o tex…",
+      "base": 131.48
+     }
+    ],
+    "cortado": true
+   }
+  },
+  {
+   "entrada": {
+    "tipo": "texto",
+    "lugar": {
+     "x": 571,
+     "y": 250,
+     "largura": 142,
+     "altura": 52
+    },
+    "cor": "#FFFFFF",
+    "maximo": 30,
+    "minimo": 30,
+    "linhas": 1,
+    "texto": "Depois",
+    "fonte": "TEXTO"
+   },
+   "esperado": {
+    "tamanho": 30,
+    "linhas": [
+     {
+      "texto": "Depois",
+      "base": 286.65
+     }
+    ],
+    "cortado": false
+   }
+  }
+ ],
+ "artes": [
+  {
+   "formato": "QUADRADO",
+   "quantidade": 2,
+   "opcoes": {
+    "moldura": "MARCA",
+    "titulo": "90 dias de evolução",
+    "antes": 0,
+    "comMarca": true,
+    "logoLargura": 0,
+    "logoAltura": 0,
+    "nomeDaMarca": "Equipe Fictícia",
+    "corDaMarca": "#E11D48",
+    "fonteDaMarca": "ESPORTIVA"
+   },
+   "esperado": {
+    "largura": 1080,
+    "altura": 1080,
+    "fundo": "#E11D48",
+    "elementos": [
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 64,
+       "y": 24,
+       "largura": 952,
+       "altura": 108
+      },
+      "texto": "90 dias de evolução",
+      "fonte": "ESPORTIVA",
+      "cor": "#FFFFFF",
+      "maximo": 84,
+      "minimo": 36,
+      "linhas": 2
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 40,
+       "y": 148,
+       "largura": 494,
+       "altura": 816
+      },
+      "raio": 20,
+      "indice": 0
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 546,
+       "y": 148,
+       "largura": 494,
+       "altura": 816
+      },
+      "raio": 20,
+      "indice": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 60,
+       "y": 168,
+       "largura": 130,
+       "altura": 52
+      },
+      "cor": "#E11D48",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 60,
+       "y": 168,
+       "largura": 130,
+       "altura": 52
+      },
+      "texto": "Antes",
+      "fonte": "TEXTO",
+      "cor": "#FFFFFF",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 566,
+       "y": 168,
+       "largura": 144,
+       "altura": 52
+      },
+      "cor": "#E11D48",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 566,
+       "y": 168,
+       "largura": 144,
+       "altura": 52
+      },
+      "texto": "Depois",
+      "fonte": "TEXTO",
+      "cor": "#FFFFFF",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 240,
+       "y": 984,
+       "largura": 600,
+       "altura": 76
+      },
+      "texto": "Equipe Fictícia",
+      "fonte": "ESPORTIVA",
+      "cor": "#FFFFFF",
+      "maximo": 48,
+      "minimo": 24,
+      "linhas": 1
+     }
+    ]
+   }
+  },
+  {
+   "formato": "FEED",
+   "quantidade": 2,
+   "opcoes": {
+    "moldura": "CLARA",
+    "titulo": "Antes e depois",
+    "antes": 1,
+    "comMarca": true,
+    "logoLargura": 800,
+    "logoAltura": 300,
+    "nomeDaMarca": "Equipe Fictícia",
+    "corDaMarca": "#E11D48",
+    "fonteDaMarca": "ESPORTIVA"
+   },
+   "esperado": {
+    "largura": 1080,
+    "altura": 1350,
+    "fundo": "#FFFFFF",
+    "elementos": [
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 1080,
+       "altura": 14
+      },
+      "cor": "#E11D48",
+      "raio": 0
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 64,
+       "y": 32,
+       "largura": 952,
+       "altura": 132
+      },
+      "texto": "Antes e depois",
+      "fonte": "ESPORTIVA",
+      "cor": "#111111",
+      "maximo": 100,
+      "minimo": 36,
+      "linhas": 2
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 40,
+       "y": 188,
+       "largura": 494,
+       "altura": 1026
+      },
+      "raio": 20,
+      "indice": 0
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 546,
+       "y": 188,
+       "largura": 494,
+       "altura": 1026
+      },
+      "raio": 20,
+      "indice": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 60,
+       "y": 208,
+       "largura": 144,
+       "altura": 52
+      },
+      "cor": "#FFFFFF",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 60,
+       "y": 208,
+       "largura": 144,
+       "altura": 52
+      },
+      "texto": "Depois",
+      "fonte": "TEXTO",
+      "cor": "#111111",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 566,
+       "y": 208,
+       "largura": 130,
+       "altura": 52
+      },
+      "cor": "#FFFFFF",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 566,
+       "y": 208,
+       "largura": 130,
+       "altura": 52
+      },
+      "texto": "Antes",
+      "fonte": "TEXTO",
+      "cor": "#111111",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "logo",
+      "lugar": {
+       "x": 240,
+       "y": 1236,
+       "largura": 600,
+       "altura": 92
+      }
+     }
+    ]
+   }
+  },
+  {
+   "formato": "STORIES",
+   "quantidade": 2,
+   "opcoes": {
+    "moldura": "ESCURA",
+    "titulo": "3 meses de evolução",
+    "antes": 0,
+    "comMarca": true,
+    "logoLargura": 300,
+    "logoAltura": 300,
+    "nomeDaMarca": "Equipe Fictícia",
+    "corDaMarca": "#E11D48",
+    "fonteDaMarca": "ESPORTIVA"
+   },
+   "esperado": {
+    "largura": 1080,
+    "altura": 1920,
+    "fundo": "#111111",
+    "elementos": [
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 1080,
+       "altura": 14
+      },
+      "cor": "#E11D48",
+      "raio": 0
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 64,
+       "y": 250,
+       "largura": 952,
+       "altura": 166
+      },
+      "texto": "3 meses de evolução",
+      "fonte": "ESPORTIVA",
+      "cor": "#FFFFFF",
+      "maximo": 124,
+      "minimo": 36,
+      "linhas": 2
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 40,
+       "y": 440,
+       "largura": 494,
+       "altura": 1120
+      },
+      "raio": 20,
+      "indice": 0
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 546,
+       "y": 440,
+       "largura": 494,
+       "altura": 1120
+      },
+      "raio": 20,
+      "indice": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 60,
+       "y": 460,
+       "largura": 130,
+       "altura": 52
+      },
+      "cor": "#111111",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 60,
+       "y": 460,
+       "largura": 130,
+       "altura": 52
+      },
+      "texto": "Antes",
+      "fonte": "TEXTO",
+      "cor": "#FFFFFF",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 566,
+       "y": 460,
+       "largura": 144,
+       "altura": 52
+      },
+      "cor": "#111111",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 566,
+       "y": 460,
+       "largura": 144,
+       "altura": 52
+      },
+      "texto": "Depois",
+      "fonte": "TEXTO",
+      "cor": "#FFFFFF",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "logo",
+      "lugar": {
+       "x": 240,
+       "y": 1584,
+       "largura": 600,
+       "altura": 86
+      }
+     }
+    ]
+   }
+  },
+  {
+   "formato": "STORIES",
+   "quantidade": 2,
+   "opcoes": {
+    "moldura": null,
+    "titulo": null,
+    "antes": 0,
+    "comMarca": true,
+    "logoLargura": 640,
+    "logoAltura": 214,
+    "nomeDaMarca": "Equipe Fictícia",
+    "corDaMarca": "#E11D48",
+    "fonteDaMarca": "ESPORTIVA"
+   },
+   "esperado": {
+    "largura": 1080,
+    "altura": 1920,
+    "fundo": "#000000",
+    "elementos": [
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 536,
+       "altura": 1920
+      },
+      "raio": 0,
+      "indice": 0
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 544,
+       "y": 0,
+       "largura": 536,
+       "altura": 1920
+      },
+      "raio": 0,
+      "indice": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 20,
+       "y": 250,
+       "largura": 130,
+       "altura": 52
+      },
+      "cor": "#000000",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 20,
+       "y": 250,
+       "largura": 130,
+       "altura": 52
+      },
+      "texto": "Antes",
+      "fonte": "TEXTO",
+      "cor": "#FFFFFF",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 564,
+       "y": 250,
+       "largura": 144,
+       "altura": 52
+      },
+      "cor": "#000000",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 564,
+       "y": 250,
+       "largura": 144,
+       "altura": 52
+      },
+      "texto": "Depois",
+      "fonte": "TEXTO",
+      "cor": "#FFFFFF",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "logo",
+      "lugar": {
+       "x": 378,
+       "y": 1788,
+       "largura": 324,
+       "altura": 108
+      }
+     }
+    ]
+   }
+  },
+  {
+   "formato": "FEED",
+   "quantidade": 4,
+   "opcoes": {
+    "moldura": null,
+    "titulo": null,
+    "antes": null,
+    "comMarca": true,
+    "logoLargura": 100,
+    "logoAltura": 40,
+    "nomeDaMarca": "Equipe Fictícia",
+    "corDaMarca": "#E11D48",
+    "fonteDaMarca": "ESPORTIVA"
+   },
+   "esperado": {
+    "largura": 1080,
+    "altura": 1350,
+    "fundo": "#000000",
+    "elementos": [
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 264,
+       "altura": 1350
+      },
+      "raio": 0,
+      "indice": 0
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 272,
+       "y": 0,
+       "largura": 264,
+       "altura": 1350
+      },
+      "raio": 0,
+      "indice": 1
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 544,
+       "y": 0,
+       "largura": 264,
+       "altura": 1350
+      },
+      "raio": 0,
+      "indice": 2
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 816,
+       "y": 0,
+       "largura": 264,
+       "altura": 1350
+      },
+      "raio": 0,
+      "indice": 3
+     },
+     {
+      "tipo": "logo",
+      "lugar": {
+       "x": 378,
+       "y": 1197,
+       "largura": 324,
+       "altura": 129
+      }
+     }
+    ]
+   }
+  },
+  {
+   "formato": "QUADRADO",
+   "quantidade": 3,
+   "opcoes": {
+    "moldura": "ESCURA",
+    "titulo": null,
+    "antes": null,
+    "comMarca": false,
+    "logoLargura": 0,
+    "logoAltura": 0,
+    "nomeDaMarca": "Equipe Fictícia",
+    "corDaMarca": "#E11D48",
+    "fonteDaMarca": "ESPORTIVA"
+   },
+   "esperado": {
+    "largura": 1080,
+    "altura": 1080,
+    "fundo": "#111111",
+    "elementos": [
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 1080,
+       "altura": 14
+      },
+      "cor": "#E11D48",
+      "raio": 0
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 40,
+       "y": 40,
+       "largura": 325,
+       "altura": 1000
+      },
+      "raio": 20,
+      "indice": 0
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 377,
+       "y": 40,
+       "largura": 325,
+       "altura": 1000
+      },
+      "raio": 20,
+      "indice": 1
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 714,
+       "y": 40,
+       "largura": 325,
+       "altura": 1000
+      },
+      "raio": 20,
+      "indice": 2
+     }
+    ]
+   }
+  },
+  {
+   "formato": "QUADRADO",
+   "quantidade": 1,
+   "opcoes": {
+    "moldura": null,
+    "titulo": null,
+    "antes": 0,
+    "comMarca": false,
+    "logoLargura": 0,
+    "logoAltura": 0,
+    "nomeDaMarca": "Equipe Fictícia",
+    "corDaMarca": "#E11D48",
+    "fonteDaMarca": "ESPORTIVA"
+   },
+   "esperado": {
+    "largura": 1080,
+    "altura": 1080,
+    "fundo": "#000000",
+    "elementos": [
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 0,
+       "y": 0,
+       "largura": 1080,
+       "altura": 1080
+      },
+      "raio": 0,
+      "indice": 0
+     }
+    ]
+   }
+  },
+  {
+   "formato": "STORIES",
+   "quantidade": 4,
+   "opcoes": {
+    "moldura": "MARCA",
+    "titulo": null,
+    "antes": null,
+    "comMarca": true,
+    "logoLargura": 0,
+    "logoAltura": 0,
+    "nomeDaMarca": "Equipe Fictícia",
+    "corDaMarca": "#FACC15",
+    "fonteDaMarca": "ESPORTIVA"
+   },
+   "esperado": {
+    "largura": 1080,
+    "altura": 1920,
+    "fundo": "#FACC15",
+    "elementos": [
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 40,
+       "y": 250,
+       "largura": 241,
+       "altura": 1310
+      },
+      "raio": 20,
+      "indice": 0
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 293,
+       "y": 250,
+       "largura": 241,
+       "altura": 1310
+      },
+      "raio": 20,
+      "indice": 1
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 546,
+       "y": 250,
+       "largura": 241,
+       "altura": 1310
+      },
+      "raio": 20,
+      "indice": 2
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 799,
+       "y": 250,
+       "largura": 241,
+       "altura": 1310
+      },
+      "raio": 20,
+      "indice": 3
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 240,
+       "y": 1584,
+       "largura": 600,
+       "altura": 86
+      },
+      "texto": "Equipe Fictícia",
+      "fonte": "ESPORTIVA",
+      "cor": "#000000",
+      "maximo": 48,
+      "minimo": 24,
+      "linhas": 1
+     }
+    ]
+   }
+  },
+  {
+   "formato": "FEED",
+   "quantidade": 2,
+   "opcoes": {
+    "moldura": "MARCA",
+    "titulo": null,
+    "antes": 1,
+    "comMarca": false,
+    "logoLargura": 0,
+    "logoAltura": 0,
+    "nomeDaMarca": "Equipe Fictícia",
+    "corDaMarca": "#0EA5E9",
+    "fonteDaMarca": "ESPORTIVA"
+   },
+   "esperado": {
+    "largura": 1080,
+    "altura": 1350,
+    "fundo": "#0EA5E9",
+    "elementos": [
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 40,
+       "y": 40,
+       "largura": 494,
+       "altura": 1270
+      },
+      "raio": 20,
+      "indice": 0
+     },
+     {
+      "tipo": "foto",
+      "lugar": {
+       "x": 546,
+       "y": 40,
+       "largura": 494,
+       "altura": 1270
+      },
+      "raio": 20,
+      "indice": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 60,
+       "y": 60,
+       "largura": 144,
+       "altura": 52
+      },
+      "cor": "#0EA5E9",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 60,
+       "y": 60,
+       "largura": 144,
+       "altura": 52
+      },
+      "texto": "Depois",
+      "fonte": "TEXTO",
+      "cor": "#000000",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     },
+     {
+      "tipo": "forma",
+      "lugar": {
+       "x": 566,
+       "y": 60,
+       "largura": 130,
+       "altura": 52
+      },
+      "cor": "#0EA5E9",
+      "raio": 26
+     },
+     {
+      "tipo": "texto",
+      "lugar": {
+       "x": 566,
+       "y": 60,
+       "largura": 130,
+       "altura": 52
+      },
+      "texto": "Antes",
+      "fonte": "TEXTO",
+      "cor": "#000000",
+      "maximo": 30,
+      "minimo": 30,
+      "linhas": 1
+     }
+    ]
+   }
+  }
+ ],
+ "titulos": [
+  {
+   "titulo": "90 dias de evolução",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "De 80 kg para 72 kg",
+   "fonte": "PADRAO",
+   "esperado": "Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "Menos 10kg",
+   "fonte": "PADRAO",
+   "esperado": "Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "-12% de gordura",
+   "fonte": "METAL",
+   "esperado": "Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "Perdeu 8 centímetros",
+   "fonte": "PADRAO",
+   "esperado": "Tire o peso e as medidas: a imagem de divulgação não leva dado do aluno."
+  },
+  {
+   "titulo": "Kgeral em forma",
+   "fonte": "PADRAO",
+   "esperado": null
+  },
+  {
+   "titulo": "Força e constância!",
+   "fonte": "GOTICA",
+   "esperado": null
+  },
+  {
+   "titulo": "Evolução 🔥",
+   "fonte": "PADRAO",
+   "esperado": "Use só letras, números e pontuação: a fonte da imagem não tem emoji nem outros símbolos."
+  },
+  {
+   "titulo": "Um título muito comprido que passa dos quarenta",
+   "fonte": "PADRAO",
+   "esperado": "Use até 40 caracteres."
+  },
+  {
+   "titulo": "Foco na cintura",
+   "fonte": "PADRAO",
+   "esperado": null
+  }
+ ]
+}

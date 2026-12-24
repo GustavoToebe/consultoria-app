@@ -16,7 +16,7 @@ import { Escolha } from '../../ui/Escolha';
 import { Texto } from '../../ui/Texto';
 
 const MOLDURAS: { valor: MolduraDaImagem | null; rotulo: string }[] = [
-  { valor: 'MARCA', rotulo: 'Cor da marca' }, { valor: 'ESCURA', rotulo: 'Escura' }, { valor: 'CLARA', rotulo: 'Clara' }, { valor: null, rotulo: 'Só as fotos' },
+  { valor: 'MARCA', rotulo: 'Marca' }, { valor: 'ESCURA', rotulo: 'Escura' }, { valor: 'CLARA', rotulo: 'Clara' }, { valor: null, rotulo: 'Nenhuma' },
 ];
 
 /** Aba "Título e marca": a moldura, o título (com os prontos do intervalo real), as etiquetas e a logo ou o nome da consultoria. */
@@ -42,7 +42,7 @@ export function AbaDoTitulo({ moldura, titulo, erro, intervalo, etiquetas, comMa
   const podeMarca = temLogo || moldura !== null;
   return (
     <View style={estilos.aba}>
-      <Escolha rotulo="Moldura" chips opcoes={MOLDURAS} valor={moldura} aoMudar={aoMudarMoldura} />
+      <Escolha rotulo="Moldura" distribuida="larguraToda" segmentosIguais opcoes={MOLDURAS} valor={moldura} aoMudar={aoMudarMoldura} />
       {moldura ? (
         <View style={estilos.titulo}>
           <Campo ref={campoRef} rotulo="Título (opcional)" valor={titulo} aoMudar={aoMudarTitulo} onBlur={aoSairDoTitulo} erro={erro} maxLength={MAXIMO_TITULO}

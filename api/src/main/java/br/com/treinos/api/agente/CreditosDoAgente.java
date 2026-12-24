@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -8,21 +9,56 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 
 /**
- * Contabilidade local de Créditos de IA. A mensagem RESERVA 1 crédito antes de chamar o provedor (transação curta, linha travada
- * com {@code FOR UPDATE}: duas chamadas simultâneas com 1 crédito sobrando deixam passar uma só, a outra leva 409
- * {@code CREDITOS_IA_ESGOTADOS}) e, depois, acerta o custo real ou devolve a reserva se o provedor falhou. Desconta primeiro da
- * franquia do ciclo e só depois do saldo avulso. Nenhuma transação fica aberta durante a chamada HTTP.
+ * Contabilidade local de Créditos de IA. Antes de chamar o provedor RESERVA (transação curta, linha travada com {@code FOR UPDATE}):
+ * a mensagem do assistente reserva o teto dela ({@link #CREDITOS_POR_MENSAGEM}, ou o que sobrar) e para ao atingi-lo, então envios
+ * simultâneos nunca somam mais que o saldo; a leitura com IA reserva 1. Sem nada livre, 409 {@code CREDITOS_IA_ESGOTADOS}. Depois
+ * acerta o custo real (o que sobrou da reserva volta) ou devolve tudo se o provedor falhou. Desconta primeiro da franquia do ciclo
+ * e só depois do saldo avulso. Nenhuma transação fica aberta durante a chamada HTTP.
  */
 @Service
 public class CreditosDoAgente {
 
-    /** O que a reserva tirou de cada lado, para acertar ou devolver exatamente. */
-    public record Reserva(long deMensal, long deAvulso, LocalDate cicloInicio) {
+    /**
+     * Teto de uma mensagem do assistente.
+     * shortcut: valor fixo; vira configuração quando o preço do crédito for decidido. A reserva do turno fica na linha da
+     * resposta ({@code AgenteMensagem}) e a da leitura com IA em {@code AgenteReservaDeLeitura}: as duas voltam se o processo
+     * morrer no meio.
+     */
+    public static final long CREDITOS_POR_MENSAGEM = 200;
+    /** shortcut: contado em memória, vale por instância da API (hoje é uma); com duas, contar no banco. */
+    public static final int TURNOS_SIMULTANEOS_POR_CONSULTORIA = 5;
+
+    /** Leitura com IA sem acerto há mais que isto é dada por morta. Acertada depois, cobra o custo sem devolver de novo. */
+    static final Duration VALIDADE_DA_LEITURA = Duration.ofHours(1);
+
+    /**
+     * O que a reserva tirou de cada lado, para acertar ou devolver exatamente. {@code leitura}: o registro dela, só na leitura com
+     * IA (a do turno fica na linha da resposta).
+     */
+    public record Reserva(long deMensal, long deAvulso, LocalDate cicloInicio, UUID leitura) {
+        public Reserva(long deMensal, long deAvulso, LocalDate cicloInicio) {
+            this(deMensal, deAvulso, cicloInicio, null);
+        }
+
+        public long total() {
+            return deMensal + deAvulso;
+        }
+    }
+
+    /** Lugar de um turno em andamento; fechar libera. */
+    public interface Vaga extends AutoCloseable {
+        @Override
+        void close();
     }
 
     public record Saldo(long franquiaMensal, long usadosNoCiclo, long disponivelMensal, long saldoAvulso,
@@ -30,17 +66,21 @@ public class CreditosDoAgente {
     }
 
     private final AgenteSaldoRepository saldos;
+    private final AgenteReservaDeLeituraRepository leituras;
     private final AgenteProperties propriedades;
     private final Clock relogio;
+    private final Map<UUID, Semaphore> turnos = new ConcurrentHashMap<>();
 
     @Autowired
-    public CreditosDoAgente(AgenteSaldoRepository saldos, AgenteProperties propriedades) {
-        this(saldos, propriedades, Clock.systemUTC());
+    public CreditosDoAgente(AgenteSaldoRepository saldos, AgenteReservaDeLeituraRepository leituras, AgenteProperties propriedades) {
+        this(saldos, leituras, propriedades, Clock.systemUTC());
     }
 
     /** Relógio injetado só para o teste da virada do mês. */
-    CreditosDoAgente(AgenteSaldoRepository saldos, AgenteProperties propriedades, Clock relogio) {
+    CreditosDoAgente(AgenteSaldoRepository saldos, AgenteReservaDeLeituraRepository leituras, AgenteProperties propriedades,
+                     Clock relogio) {
         this.saldos = saldos;
+        this.leituras = leituras;
         this.propriedades = propriedades;
         this.relogio = relogio;
     }
@@ -58,57 +98,87 @@ public class CreditosDoAgente {
         saldos.saveAndFlush(new AgenteSaldo(inicioDoCiclo(hoje), fimDoCiclo(hoje), Instant.now()));
     }
 
+    /** @throws ConflictException 409 {@code AGENTE_EM_ANDAMENTO} com a consultoria no teto de turnos simultâneos */
+    public Vaga ocuparTurno() {
+        Semaphore vagas = turnos.computeIfAbsent(TenantContext.get(), c -> new Semaphore(TURNOS_SIMULTANEOS_POR_CONSULTORIA));
+        if (!vagas.tryAcquire()) {
+            throw new ConflictException("O assistente já está respondendo várias pessoas da consultoria. Tente de novo em instantes.",
+                    "AGENTE_EM_ANDAMENTO");
+        }
+        return vagas::release;
+    }
+
+    /** 1 crédito: a leitura com IA (importação, editores e laudo). A reserva fica gravada até o acerto. */
     @Transactional
     public Reserva reservar() {
-        AgenteSaldo s = saldos.daConsultoriaTravada().orElseThrow(() -> new IllegalStateException("Saldo do assistente ausente."));
-        virarCicloSeVenceu(s);
-        long mensal = Math.max(0, propriedades.getFranquiaMensalPadrao() - s.getUsadosNoCiclo());
-        Instant agora = Instant.now();
-        if (mensal > 0) {
-            s.usarDoMes(1, agora);
-            return new Reserva(1, 0, s.getCicloInicio());
-        }
-        if (s.getSaldoAvulso() > 0) {
-            s.usarDoAvulso(1, agora);
-            return new Reserva(0, 1, s.getCicloInicio());
-        }
-        throw new ConflictException("Seus créditos de IA acabaram.", "CREDITOS_IA_ESGOTADOS");
+        devolverLeiturasVencidas();
+        Reserva r = reservarAte(1);
+        var registro = leituras.save(new AgenteReservaDeLeitura(r, relogio.instant()));
+        return new Reserva(r.deMensal(), r.deAvulso(), r.cicloInicio(), registro.reserva().leitura());
     }
 
     /**
-     * Acerta o custo real: além da reserva de 1 crédito, cobra o excedente da franquia e depois do saldo avulso, sem passar do que há
-     * (a mensagem já foi atendida: o saldo não fica negativo). Se o ciclo virou depois da reserva, o excedente não é cobrado: nem do
-     * mês novo nem do saldo avulso comprado. Devolve quantos créditos a mensagem custou ao todo.
+     * Devolve a reserva de leitura que passou do prazo sem acerto (deploy no meio, falha ao gravar). Do tenant atual.
+     * shortcut: só roda quando alguém da consultoria lê com IA, consulta o saldo ou envia; rotina própria se isso deixar saldo preso.
      */
     @Transactional
-    public long liquidar(Reserva reserva, long creditosTotais) {
-        AgenteSaldo s = saldos.daConsultoriaTravada().orElseThrow(() -> new IllegalStateException("Saldo do assistente ausente."));
-        if (!s.getCicloInicio().equals(reserva.cicloInicio())) {
-            return 1;
+    public void devolverLeiturasVencidas() {
+        Instant limite = relogio.instant().minus(VALIDADE_DA_LEITURA);
+        if (!leituras.existsByCriadoEmBefore(limite)) return;
+        travada(); // antes de ler as linhas: quem acertou enquanto se esperava já as tirou
+        leituras.findByCriadoEmBefore(limite).forEach(l -> devolver(l.reserva()));
+    }
+
+    /** O teto da mensagem do assistente, ou o que sobrar dele. */
+    @Transactional
+    public Reserva reservarMensagem() {
+        return reservarAte(CREDITOS_POR_MENSAGEM);
+    }
+
+    /** A da leitura sai do registro no acerto; se venceu e já voltou, não há o que devolver de novo. Com o saldo travado. */
+    private Reserva aindaDevida(Reserva r) {
+        if (r.leitura() == null) return r;
+        var registro = leituras.findById(r.leitura());
+        registro.ifPresent(leituras::delete);
+        return registro.isPresent() ? r : new Reserva(0, 0, r.cicloInicio());
+    }
+
+    private Reserva reservarAte(long teto) {
+        AgenteSaldo s = travada();
+        virarCicloSeVenceu(s);
+        Reserva reserva = usar(s, teto, Instant.now());
+        if (reserva.total() == 0) {
+            throw new ConflictException("Seus créditos de IA acabaram.", "CREDITOS_IA_ESGOTADOS");
         }
-        long extra = Math.max(0, creditosTotais - 1);
-        long cobrado = 1;
+        return reserva;
+    }
+
+    /**
+     * Troca a reserva pelo custo real, na mesma trava: a reserva volta e o custo sai na ordem de sempre, sem passar do que há (a
+     * mensagem já foi atendida: o saldo não fica negativo). Se o ciclo virou depois da reserva, nada além dela é cobrado (nem do mês
+     * novo nem do avulso) e só volta o que sobrou do avulso. Devolve quantos créditos a mensagem custou ao todo (mínimo 1).
+     */
+    @Transactional
+    public long liquidar(Reserva aberta, long creditosTotais) {
+        AgenteSaldo s = travada();
+        Reserva reserva = aindaDevida(aberta);
         Instant agora = Instant.now();
-        if (extra > 0) {
-            long mensal = Math.min(extra, Math.max(0, propriedades.getFranquiaMensalPadrao() - s.getUsadosNoCiclo()));
-            if (mensal > 0) {
-                s.usarDoMes(mensal, agora);
-                cobrado += mensal;
-                extra -= mensal;
-            }
+        long custo = Math.max(1, creditosTotais);
+        if (!s.getCicloInicio().equals(reserva.cicloInicio())) {
+            long cobrado = Math.min(custo, reserva.total());
+            s.devolverAoAvulso(Math.min(reserva.total() - cobrado, reserva.deAvulso()), agora);
+            return cobrado;
         }
-        long avulso = Math.min(extra, s.getSaldoAvulso());
-        if (avulso > 0) {
-            s.usarDoAvulso(avulso, agora);
-            cobrado += avulso;
-        }
-        return cobrado;
+        s.devolverAoMes(reserva.deMensal(), agora);
+        s.devolverAoAvulso(reserva.deAvulso(), agora);
+        return usar(s, custo, agora).total();
     }
 
     /** O provedor falhou: a mensagem não custa nada, a reserva volta ao lado de onde saiu. */
     @Transactional
-    public void devolver(Reserva reserva) {
-        AgenteSaldo s = saldos.daConsultoriaTravada().orElseThrow(() -> new IllegalStateException("Saldo do assistente ausente."));
+    public void devolver(Reserva aberta) {
+        AgenteSaldo s = travada();
+        Reserva reserva = aindaDevida(aberta);
         Instant agora = Instant.now();
         if (reserva.deMensal() > 0 && s.getCicloInicio().equals(reserva.cicloInicio())) {
             s.devolverAoMes(reserva.deMensal(), agora);
@@ -132,6 +202,25 @@ public class CreditosDoAgente {
         int percentual = base <= 0 ? 0 : (int) Math.min(100, Math.round(100.0 * total / base));
         LocalDate renova = (venceu ? fimDoCiclo(hoje) : linha.get().getCicloFim()).plusDays(1);
         return new Saldo(franquia, usados, mensal, avulso, total, percentual, renova);
+    }
+
+    /** Trava o saldo até o fim da transação: quem lê ou muda a reserva gravada numa resposta passa por aqui antes. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void travar() {
+        travada();
+    }
+
+    private AgenteSaldo travada() {
+        return saldos.daConsultoriaTravada().orElseThrow(() -> new IllegalStateException("Saldo do assistente ausente."));
+    }
+
+    /** Tira até {@code creditos}, primeiro da franquia do ciclo e depois do saldo avulso. */
+    private Reserva usar(AgenteSaldo s, long creditos, Instant agora) {
+        long mensal = Math.min(creditos, Math.max(0, propriedades.getFranquiaMensalPadrao() - s.getUsadosNoCiclo()));
+        long avulso = Math.min(creditos - mensal, s.getSaldoAvulso());
+        s.usarDoMes(mensal, agora);
+        s.usarDoAvulso(avulso, agora);
+        return new Reserva(mensal, avulso, s.getCicloInicio());
     }
 
     private void virarCicloSeVenceu(AgenteSaldo s) {
