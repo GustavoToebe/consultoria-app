@@ -13,7 +13,7 @@ const proposta = (p: Partial<PropostaDoPlano> = {}): PropostaDoPlano => ({
   situacao: 'ABERTA', expiraEm: '2026-12-22T15:00:00Z', alteracaoId: null, desfeita: false, ...p,
 });
 const resposta = (p: Partial<RespostaDoAgente> = {}): RespostaDoAgente => ({
-  mensagemId: 'm1', resposta: 'Pronto.', proposta: null,
+  mensagemId: 'm1', resposta: 'Pronto.', citacoes: [], proposta: null,
   creditos: { consumidos: 3, disponivelTotal: 177, disponivelMensal: 127, saldoAvulso: 50, percentualDisponivel: 71 }, ...p,
 });
 
@@ -22,7 +22,7 @@ it('a oferta de continuar na conversa do aluno leva o pedido e sobrevive à rele
   const troca = trocaDaResposta('Ajuste o treino', resposta({ alunoSugerido: aluno }));
   expect(troca[0].oferta).toBeUndefined();
   expect(troca[1].oferta).toEqual({ aluno, pedido: 'Ajuste o treino' });
-  const c = { id: 'c1', alunoContextoId: null, mensagens: troca.map((m) => ({ id: m.id, papel: m.papel, texto: m.texto, criadoEm: '2026-12-24T12:00:00Z', proposta: null })) };
+  const c = { id: 'c1', alunoContextoId: null, mensagens: troca.map((m) => ({ id: m.id, papel: m.papel, texto: m.texto, criadoEm: '2026-12-24T12:00:00Z', citacoes: [], proposta: null })) };
   expect(conversaRelida(c, troca)[1].oferta).toEqual(troca[1].oferta);
 });
 
@@ -92,10 +92,10 @@ it('a conversa relida mantém o aluno já visto e diz quando não houve resposta
   const antes = trocaDaResposta('Troque', resposta(), { id: 'a2', nome: 'Bia' });
   const c = {
     id: 'c1', alunoContextoId: null, mensagens: [
-      { id: 'u1', papel: 'USUARIO' as const, texto: 'Troque', criadoEm: '', proposta: null },
-      { id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Pronto.', criadoEm: '', proposta: null },
-      { id: 'u2', papel: 'USUARIO' as const, texto: 'E agora?', criadoEm: '', proposta: null },
-      { id: 'm2', papel: 'ASSISTENTE' as const, texto: '', criadoEm: '', proposta: null },
+      { id: 'u1', papel: 'USUARIO' as const, texto: 'Troque', criadoEm: '', citacoes: [], proposta: null },
+      { id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Pronto.', criadoEm: '', citacoes: [], proposta: null },
+      { id: 'u2', papel: 'USUARIO' as const, texto: 'E agora?', criadoEm: '', citacoes: [], proposta: null },
+      { id: 'm2', papel: 'ASSISTENTE' as const, texto: '', criadoEm: '', citacoes: [], proposta: null },
     ],
   };
   const relida = conversaRelida(c, antes);
@@ -107,7 +107,7 @@ it('a conversa relida mantém o aluno já visto e diz quando não houve resposta
 });
 
 it('o que o acesso não permite mais vira uma frase neutra, sem o que já estava na tela e sem parecer em andamento', () => {
-  const nada = { criadoEm: '2026-12-22T12:00:00Z', proposta: null, oculta: true, texto: null };
+  const nada = { criadoEm: '2026-12-22T12:00:00Z', citacoes: [], proposta: null, oculta: true, texto: null };
   const c = { id: 'c1', alunoContextoId: null, mensagens: [{ id: 'pedido:m1', papel: 'USUARIO' as const, ...nada }, { id: 'm1', papel: 'ASSISTENTE' as const, ...nada }] };
   const relida = conversaRelida(c, trocaDaResposta('Ver', resposta({ proposta: proposta() })));
   expect(relida.map((m) => m.texto)).toEqual([PEDIDO_OCULTO, RESPOSTA_OCULTA]);
@@ -124,7 +124,7 @@ it('preferências: três permissões veem; só a marca com o assistente altera',
 });
 
 it('conversa reaberta: a resposta em branco de agora há pouco ainda está a caminho', () => {
-  const c = (texto: string, papel: 'USUARIO' | 'ASSISTENTE' = 'ASSISTENTE') => ({ id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm', papel, texto, criadoEm: '2026-12-22T12:00:00Z', proposta: null }] });
+  const c = (texto: string, papel: 'USUARIO' | 'ASSISTENTE' = 'ASSISTENTE') => ({ id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm', papel, texto, criadoEm: '2026-12-22T12:00:00Z', citacoes: [], proposta: null }] });
   const depois = (s: number) => Date.parse('2026-12-22T12:00:00Z') + s * 1000;
   expect([respostaPendente(c(''), depois(30)), respostaPendente(c(''), depois(101)), respostaPendente(c('Pronto.'), depois(30)), respostaPendente(c('Oi', 'USUARIO'), depois(30))]).toEqual([true, false, false, false]);
   expect([quandoDaConversa('2026-12-22T17:05:00Z', '2026-12-22'), quandoDaConversa('2026-12-22T01:00:00Z', '2026-12-22'), quandoDaConversa('2026-11-02T12:00:00Z', '2026-12-22')])
@@ -220,7 +220,7 @@ describe('proposta de alteração', () => {
   });
   it('vem na resposta e, reaberta, a conversa mostra a do servidor', () => {
     const [, daResposta] = trocaDaResposta('Mude', resposta({ proposta: proposta() }));
-    const c = { id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Veja a proposta.', criadoEm: '', proposta: proposta({ situacao: 'APLICADA' }) }] };
+    const c = { id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Veja a proposta.', criadoEm: '', citacoes: [], proposta: proposta({ situacao: 'APLICADA' }) }] };
     expect(daResposta.proposta).toEqual(proposta());
     expect(conversaRelida(c, [daResposta])[0].proposta?.situacao).toBe('APLICADA');
   });

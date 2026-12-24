@@ -1,3 +1,4 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { BookOpen, Ban, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -49,7 +50,18 @@ export function AreaDasFontes() {
   const lado = useAreaDaTela().largura >= LARGURA_LADO_A_LADO;
   const { carga, desligou, mudar, por, acrescentar, tirar } = useFontes();
   const [busca, setBusca] = useState('');
-  const [escolhida, setEscolhida] = useState<string | null>(null);
+  // `?fonte=`: a fonte que uma citação do chat manda abrir. Escolher ou fechar aqui a tira do endereço, para a mesma citação valer de novo.
+  const { fonte: pedida } = useLocalSearchParams<{ fonte?: string }>();
+  const [doEndereco, setDoEndereco] = useState(pedida);
+  const [escolhida, setEscolhida] = useState<string | null>(pedida ?? null);
+  if (pedida !== doEndereco) {
+    setDoEndereco(pedida);
+    if (pedida) setEscolhida(pedida);
+  }
+  const escolher = (id: string | null) => {
+    setEscolhida(id);
+    if (pedida) depoisDeFecharAsFolhas(() => router.setParams({ fonte: undefined }));
+  };
   const [aberto, setAberto] = useState<Aberto>(null);
   const [trechoId, setTrechoId] = useState<string | null>(null);
   const [excluindo, setExcluindo] = useState(false);
@@ -79,7 +91,7 @@ export function AreaDasFontes() {
   };
   const perguntar = (pergunta: string) => {
     if (!agente) return;
-    setEscolhida(lado ? escolhida : null);
+    if (!lado) escolher(null);
     // No celular a conversa também é uma folha: ela só abre depois que a do detalhe sai.
     depoisDeFecharAsFolhas(() => {
       if (agente.guia) agente.fechar();
@@ -166,7 +178,7 @@ export function AreaDasFontes() {
         <View role="list" aria-label="Fontes">
           <Grade>
             {visiveis.map((f) => (
-              <CartaoDaFonte key={f.id} fonte={f} escolhida={lado && f.id === fonte?.id} aoAbrir={() => setEscolhida(f.id)} aoLigar={altera ? (ligada) => mudar(f.id, { ligada }) : undefined} />
+              <CartaoDaFonte key={f.id} fonte={f} escolhida={lado && f.id === fonte?.id} aoAbrir={() => escolher(f.id)} aoLigar={altera ? (ligada) => mudar(f.id, { ligada }) : undefined} />
             ))}
           </Grade>
         </View>
@@ -180,7 +192,7 @@ export function AreaDasFontes() {
         {altera ? adicionar : null}
         <Texto variante="pequeno" numerico>{usoDoEspaco(todas)}</Texto>
         {lista}
-        {dados ? <FolhaDaFonte {...dados} aoFechar={() => setEscolhida(null)}>{doItem}</FolhaDaFonte> : null}
+        {dados ? <FolhaDaFonte {...dados} aoFechar={() => escolher(null)}>{doItem}</FolhaDaFonte> : null}
       </View>,
     );
   }

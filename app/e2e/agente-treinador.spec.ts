@@ -348,6 +348,24 @@ for (const [largura, tema] of [[360, 'CLARO'], [3440, 'ESCURO']] as const) {
   });
 }
 
+test('saúde do aluno fora da IA: a releitura que falha não apaga o lembrete', async ({ page }) => {
+  let leituras = 0;
+  const api = await abrir(page, { largura: 1280, rotas: { [`GET /agente/alunos/${ALUNO_ID}/saude`]: (_p, r) => {
+    leituras += 1;
+    return leituras === 1 ? json(r, { bloqueada: true }) : json(r, erroApi(500, 'Erro interno.').corpo, 500);
+  } } });
+  await botao(page).click();
+  const lembrete = painel(page, 1280).getByText('Não escreva dados de saúde deste aluno.');
+  await expect(lembrete).toBeVisible();
+  await campo(page).fill('Resuma o treino');
+  await enviar(page).click();
+  await expect(painel(page, 1280).getByText(RESPOSTA.resposta)).toBeVisible();
+  await expect.poll(() => leituras).toBeGreaterThan(1);
+  await page.waitForTimeout(300);
+  await expect(lembrete).toBeVisible();
+  expect(api.errosDaPagina).toEqual([]);
+});
+
 test('a conversa fica com o aluno com que começou, mesmo noutra tela; o outro pede conversa nova', async ({ page }) => {
   await abrir(page, { largura: 1280 });
   await botao(page).click();

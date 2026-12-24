@@ -6,6 +6,7 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay,
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import { creditosParaTela, NOME_DO_AGENTE, TEXTO_MAXIMO_DO_PEDIDO, type MensagemNaTela } from '../../dominio/agente';
 import { saudeDoAlunoNoAgente } from '../../api/rotas';
+import type { CitacaoDoAgente } from '../../api/tipos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -32,6 +33,7 @@ import { chaveDoItem, useItensDaSessao } from '../plano/sessaoDaPasta';
 import { salvarItemDaPasta } from '../plano/usePlanoEditor';
 import { focarNaConversa, ID_DO_CAMPO, ID_DO_CORPO, useAcoesDoBalao, useAgente, useTamanhoDaConversa } from './agente';
 import { CartaoDaProposta } from './CartaoDaProposta';
+import { FolhaDaCitacao, FontesDaResposta } from './Citacoes';
 import { ComecoDaConversa } from './ComecoDaConversa';
 import { useFaixaDaConversa } from './FaixaDaConversa';
 import { Fala, Pedido } from './Falas';
@@ -243,12 +245,14 @@ function Ponto({ ordem }: { ordem: number }) {
 
 function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
   const agente = useAgente()!;
+  const [citacao, setCitacao] = useState<CitacaoDoAgente | null>(null);
   const naoSalvos = useItensDaSessao().filter((i) => i.pendente).map((i) => i.id);
   const bloqueio = (planoId: string) => (agente.enviando !== null ? ESPERE : naoSalvos.includes(planoId) ? 'Salve ou descarte o que você mudou no editor.' : null);
   return (
     <View role="group" aria-label="Resposta do assistente" style={estilos.resposta}>
       <Fala>
-        <TextoDaResposta texto={m.texto} aluno={m.aluno ?? null} />
+        <TextoDaResposta texto={m.texto} aluno={m.aluno ?? null} citacoes={m.citacoes ?? []} aoAbrirCitacao={setCitacao} />
+        {m.citacoes?.length ? <FontesDaResposta citacoes={m.citacoes} aoAbrir={setCitacao} /> : null}
       </Fala>
       {m.proposta ? <CartaoDaProposta proposta={m.proposta} bloqueio={bloqueio(m.proposta.planoId)} /> : null}
       {m.oferta ? (
@@ -256,6 +260,7 @@ function Resposta({ mensagem: m }: { mensagem: MensagemNaTela }) {
           desabilitado={agente.enviando !== null || naoSalvos.length > 0} motivo={agente.enviando !== null ? ESPERE : naoSalvos.length ? 'Salve ou descarte o que você mudou no editor.' : undefined}
           aoTocar={() => agente.enviar(m.oferta!.pedido, m.oferta!.aluno)} />
       ) : null}
+      {citacao ? <FolhaDaCitacao citacao={citacao} aoFechar={() => setCitacao(null)} /> : null}
     </View>
   );
 }
@@ -271,9 +276,18 @@ function Contexto() {
   const [perguntar, setPerguntar] = useState(false);
   const { contexto } = agente;
   // Relê a cada resposta. shortcut: mudar a ficha com a conversa aberta só aparece na próxima resposta ou ao reabrir.
+  // Releitura que falha não apaga o lembrete: vale o último valor lido do mesmo aluno.
+  const ultimaSaude = useRef<{ alunoId: string; bloqueada: boolean } | null>(null);
   const saude = useCarregar(contexto ? `${contexto.id}/${agente.mensagens.length}` : null, async (chave) => {
     const alunoId = chave.split('/')[0];
-    return { alunoId, ...(await saudeDoAlunoNoAgente(alunoId)) };
+    try {
+      const lida = { alunoId, ...(await saudeDoAlunoNoAgente(alunoId)) };
+      ultimaSaude.current = lida;
+      return lida;
+    } catch (e) {
+      if (ultimaSaude.current?.alunoId === alunoId) return ultimaSaude.current;
+      throw e;
+    }
   });
   const Pessoa = ICONES_DOS_BOTOES.contexto;
   if (!contexto) return null;

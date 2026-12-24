@@ -2922,9 +2922,22 @@ export interface SaldoDoAgente {
   renovaEm: string;
 }
 
+/** O trecho de uma fonte que sustenta a resposta: `numero` é o "[1]" do texto. Fonte excluída: só o número, o resto nulo. */
+export interface CitacaoDoAgente {
+  numero: number;
+  fonteId: string | null;
+  trechoId: string | null;
+  /** O nome da fonte. */
+  fonte: string | null;
+  titulo: string | null;
+  pagina: number | null;
+}
+
 export interface RespostaDoAgente {
   mensagemId: string;
   resposta: string;
+  /** Vazia quando a resposta não usou fonte. */
+  citacoes: CitacaoDoAgente[];
   proposta: PropostaDoPlano | null;
   /** Só na conversa geral: o aluno citado, para a pessoa continuar na conversa dele. */
   alunoSugerido?: { id: string; nome: string } | null;
@@ -2936,7 +2949,7 @@ export interface ConversaDoAgente {
   /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
   /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; citacoes: CitacaoDoAgente[]; oculta?: boolean; criadoEm: string; proposta: PropostaDoPlano | null }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */

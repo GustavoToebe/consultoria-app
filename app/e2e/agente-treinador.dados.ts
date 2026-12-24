@@ -24,13 +24,13 @@ export const PROPOSTA: PropostaDoPlano = {
 export const APLICADA: PropostaDoPlano = { ...PROPOSTA, situacao: 'APLICADA', alteracaoId: ALTERACAO.id };
 export const RESPOSTA: RespostaDoAgente = {
   mensagemId: 'c0000000-0000-4000-8000-000000000001', resposta: 'Preparei a troca do supino, mantendo as séries. Confira e aplique.',
-  proposta: PROPOSTA,
+  citacoes: [], proposta: PROPOSTA,
   creditos: { consumidos: 3, disponivelTotal: 60, disponivelMensal: 10, saldoAvulso: 50, percentualDisponivel: 24 },
 };
 
 /** Uma mensagem como o `GET` da conversa devolve. */
 export const mensagem = (id: string, papel: 'USUARIO' | 'ASSISTENTE', texto: string, extra: Partial<ConversaDoAgente['mensagens'][number]> = {}): ConversaDoAgente['mensagens'][number] =>
-  ({ id, papel, texto, criadoEm: '2026-12-21T12:00:00Z', proposta: null, ...extra });
+  ({ id, papel, texto, criadoEm: '2026-12-21T12:00:00Z', citacoes: [], proposta: null, ...extra });
 
 export interface Opcoes { largura: number; chave?: boolean; permissoes?: string[]; tema?: 'CLARO' | 'ESCURO'; rotas?: RespostasApi; caminho?: string; eu?: Partial<EuResponse> }
 
