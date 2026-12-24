@@ -6,6 +6,7 @@ import { fundoDoBloco } from '../src/dominio/agendaItem';
 import { CLARO as T_CLARO, ESCURO as T_ESCURO, PALETA_DA_AGENDA } from '../src/tema/tokens';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Agenda legível (Lote A 14, reunião de 30/10 com o Saraiva: "a cor ocupa pouco do evento"): a faixa da cor da agenda tem
@@ -190,7 +191,7 @@ test.describe('1280 px (grade de horários)', () => {
     await expect(sobreposto).toHaveCSS('border-left-color', CLARO.indigo);
     await expect(sobreposto).toHaveCSS('background-color', CLARO.fundoIndigo);
     await expect(sobreposto.getByText('Carla Teste', { exact: true })).toBeVisible();
-    const [a, b] = [await reuniao.boundingBox(), await sobreposto.boundingBox()];
+    const [a, b] = [await caixaParada(reuniao), await caixaParada(sobreposto)];
     expect(a && b && (a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1)).toBe(true);
 
     // Curto (15 min): título e horário inteiros, sem cortar; o status do compromisso fica no ícone e no nome acessível.

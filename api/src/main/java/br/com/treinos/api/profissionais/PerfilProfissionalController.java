@@ -36,6 +36,7 @@ import java.util.UUID;
 public class PerfilProfissionalController {
 
     private static final String PROPRIO = "hasAuthority('PERM_VITRINE_ALTERAR') and !hasAuthority('SUPORTE')";
+    private static final String SO_SUPORTE = "hasAuthority('PERM_VITRINE_ALTERAR') and hasAuthority('SUPORTE')";
 
     private final PerfilProfissionalService perfis;
 
@@ -102,14 +103,14 @@ public class PerfilProfissionalController {
         return perfis.retirar(id);
     }
 
-    @PreAuthorize("hasAuthority('SUPORTE')")
+    @PreAuthorize(SO_SUPORTE)
     @PutMapping("/perfis-profissionais/{id}/verificacao")
     public PerfilResponse verificar(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
                                     @RequestBody VerificacaoRequest request) {
         return perfis.verificar(id, request, eu.suporteId());
     }
 
-    @PreAuthorize("hasAuthority('SUPORTE')")
+    @PreAuthorize(SO_SUPORTE)
     @DeleteMapping("/perfis-profissionais/{id}/verificacao")
     public PerfilResponse removerVerificacao(@PathVariable UUID id) {
         return perfis.removerVerificacao(id);

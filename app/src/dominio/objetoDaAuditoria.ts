@@ -31,6 +31,7 @@ const TIPOS: Record<string, Tipo> = {
   ANAMNESE: { rotulo: 'Anamnese' },
   LESAO: { rotulo: 'Lesão' },
   EXERCICIO: { rotulo: 'Exercício' },
+  POST_EDITORIAL: { rotulo: 'Post', rota: (id) => `/treinador/posts/${id}` },
   CONSULTORIA: { rotulo: 'Consultoria' },
 };
 

@@ -6,6 +6,7 @@ import { contraste, marcaParaPeca, CLARO, ESCURO } from '../src/tema/tokens';
 import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { CONFIG as CONFIG_DO_LINK } from './editor-questionario.dados';
 import { CAMPOS_FIXOS, CODIGO, paginaPublica } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Quero ser aluno", 23/12 (docs/planos/inscricao-cor-e-layout-23-12.md): o escolhido na cor da marca, legível no claro e no escuro; lista
@@ -55,7 +56,7 @@ async function irParaASegunda(page: Page) {
 
 const uma = (page: Page, pergunta: string, opcao: string) =>
   page.getByRole('radiogroup', { name: pergunta }).getByRole('radio', { name: opcao, exact: true });
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const semRolagemHorizontal = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { DO_BATEL, FEIJAO_DA_TACO, SEM_KCAL_DA_TACO } from './taco-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * A TACO como base de leitura direta (17/12, `docs/planos/taco-biblioteca-base.md`): na dieta, a seção "TACO" depois dos
@@ -80,7 +81,7 @@ for (const largura of [390, 1280]) {
     // Os da consultoria primeiro; a TACO depois, sem o Batel.
     const biblioteca = folha.getByRole('listbox', { name: 'Alimentos da biblioteca' });
     await expect(biblioteca.getByRole('option', { name: /^Feijão fictício da casa,/ })).toBeVisible();
-    expect((await biblioteca.boundingBox())!.y).toBeLessThan((await taco.boundingBox())!.y);
+    expect((await caixaParada(biblioteca))!.y).toBeLessThan((await caixaParada(taco))!.y);
     await expect(taco.getByRole('button', { name: 'Feijão fictício, cozido, TACO', exact: true })).toBeVisible();
     await expect(taco.getByText(DO_BATEL.nome)).toHaveCount(0);
     // Sem dado = "—", traço = "Tr", nunca 0; a fonte e a nota no rodapé.

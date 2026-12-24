@@ -47,6 +47,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'biblioteca', rotulo: 'Biblioteca', href: '/treinador/biblioteca', palavras: ['exercicios', 'alimentos', 'suplementos', 'videos', 'catalogo', 'conteudo'], permissao: null },
   { id: 'interessados', rotulo: 'Interessados', href: '/treinador/interessados', palavras: ['inscricoes', 'inscricao', 'link de inscricao', 'fila', 'candidatos', 'novos alunos', 'whatsapp', 'captacao'], permissao: null },
   { id: 'vitrine', rotulo: 'Vitrine', href: '/treinador/vitrine', palavras: ['loja', 'produtos', 'itens', 'planilhas', 'roupas', 'preco especial', 'promocao', 'black friday', 'cupom', 'venda'], permissao: null },
+  { id: 'posts', rotulo: 'Posts', href: '/treinador/posts', palavras: ['carrossel', 'instagram', 'redes sociais', 'stories', 'feed', 'divulgacao', 'legenda', 'arte', 'imagem', 'marketing'], permissao: null },
   { id: 'financeiro', rotulo: 'Financeiro', href: '/treinador/financeiro', palavras: ['pagamentos', 'cobrancas', 'recebimentos', 'planos comerciais', 'mensalidade', 'inadimplencia', 'inadimplentes', 'lancamentos', 'lembretes', 'lembrete de cobranca', 'receita', 'caixa', 'baixa', 'pix'], permissao: null },
   { id: 'contratos', rotulo: 'Contratos', href: '/treinador/contratos', palavras: ['contrato', 'assinatura', 'assinar', 'aceite', 'modelo de contrato', 'prestacao de servico'], permissao: null },
   { id: 'numeros', rotulo: 'Números', href: '/treinador/numeros', palavras: ['relatorio', 'contagem', 'alunos ativos', 'meses', 'no prazo', 'atrasadas'], permissao: null },
@@ -78,6 +79,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'atualizacoes-atrasadas', rotulo: 'Atualizações atrasadas', href: '/treinador/atualizacoes?situacao=ATRASADAS', palavras: ['check-in', 'checkin', 'atraso', 'vencidas'], permissao: null, acao: true },
   { id: 'novo-modelo', rotulo: 'Novo modelo', href: '/treinador/planejamento?novo=1', palavras: ['criar modelo', 'novo treino', 'nova dieta', 'novo pacote', 'adicionar modelo'], permissao: 'MODELO_ALTERAR', acao: true },
   // Casa única das metodologias e dos formulários (10/12): o Planejamento; a legenda diz a aba.
+  { id: 'perfil-profissional', rotulo: 'Perfil profissional', href: '/treinador/vitrine/perfil-profissional', palavras: ['profissional', 'cref', 'crn', 'registro profissional', 'busca de profissionais', 'meu perfil publico'], permissao: 'VITRINE_ALTERAR', acao: true, lugar: 'Vitrine' },
   { id: 'metodologias', rotulo: 'Metodologias', href: '/treinador/planejamento?aba=treino&tipo=metodologia', palavras: ['metodologia', 'series', 'preparacao', 'receitas', 'treino'], permissao: 'MODELO_LER', acao: true, lugar: 'Planejamento › Treino' },
   { id: 'questionarios', rotulo: 'Questionários de atualização', href: '/treinador/planejamento?aba=atualizacao', palavras: ['check-in', 'checkin', 'atualizacao', 'perguntas', 'formulario', 'questionario'], permissao: 'QUESTIONARIO_LER', acao: true, lugar: 'Planejamento › Formulários' },
   { id: 'novo-questionario', rotulo: 'Novo questionário', href: '/treinador/planejamento?aba=atualizacao&novo=1', palavras: ['criar questionario', 'novo check-in', 'nova atualizacao', 'adicionar questionario'], permissao: 'QUESTIONARIO_ALTERAR', acao: true, lugar: 'Planejamento › Formulários' },
@@ -198,6 +200,7 @@ export function lerFavoritos(bruto: string | null): string[] {
 const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   // Telas só de Configurações (27/11): a guarda delas é a da Marca (`rotasDasConfiguracoes`), mas o nome é o delas.
   ['/treinador/configuracoes/contato', 'Contato'],
+  ['/treinador/vitrine/perfil-profissional', 'Perfil profissional'],
   ['/treinador/configuracoes/padroes-do-acompanhamento', 'Padrões do acompanhamento'],
   ['/treinador/configuracoes/editor-de-treino', 'Editor de treino'],
   ['/treinador/configuracoes/reengajamento', 'Aviso para quem sumiu'],
@@ -265,6 +268,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/numeros', '/treinador'],
   ['/treinador/financeiro', '/treinador/perfil'],
   ['/treinador/interessados', '/treinador/perfil'],
+  ['/treinador/posts', '/treinador/perfil'],
   ['/treinador/contratos', '/treinador/perfil'],
   ['/treinador/satisfacao', '/treinador/perfil'],
   ['/treinador/automacoes', '/treinador/perfil'],
@@ -348,6 +352,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/inscricao', 'Inscrição'],
   ['/loja', 'Loja'],
   ['/consultorias', NOME_DA_VITRINE_DE_CONSULTORIAS],
+  ['/profissionais', 'Profissionais'],
   ['/privacidade', 'Privacidade'],
   ['/termos-de-uso', 'Termos de uso'],
   ['/excluir-conta', 'Excluir conta'],

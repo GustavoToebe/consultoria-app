@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoDieta, PlanoDetalhe } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { ALUNO_ID, detalhe, DIETA, ERGOGENICOS, MODELO_DIETA, MODELO_REFEICAO, MODELOS, PLANO_ID, POR_DIA } from './modo-somente-leitura-dieta.dados';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Modo somente leitura (Frente 4, `docs/planos/modo-somente-leitura.md`), passo 4: a visualização da dieta do aluno em
@@ -137,8 +138,8 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('tab', { name: /^Dia de treino/ })).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByRole('heading', { name: 'Total do dia · Dia de treino' })).toBeVisible();
       // Sem vão entre o total e as refeições (o total depois das abas não herda a base de largura da linha do topo).
-      const fimDoTotal = await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Total do dia · Dia de treino' }) }).boundingBox();
-      const titulo = await page.getByRole('heading', { name: 'Refeições', exact: true }).boundingBox();
+      const fimDoTotal = await caixaParada(page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Total do dia · Dia de treino' }) }));
+      const titulo = await caixaParada(page.getByRole('heading', { name: 'Refeições', exact: true }));
       expect(titulo!.y - (fimDoTotal!.y + fimDoTotal!.height)).toBeLessThan(48);
       await expect(page.getByText('Sem dieta marcada: Dom.', { exact: true })).toBeVisible();
       await page.getByRole('tab', { name: /^Descanso/ }).click();
@@ -177,8 +178,8 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Nenhum suplemento.', { exact: true })).toBeVisible();
       await semEscrita(page);
       // Sem o total ao lado, a Configuração do plano ocupa a linha inteira.
-      const plano = await page.getByTestId('cartao').filter({ hasText: 'Configuração do plano' }).first().boundingBox();
-      const refeicoes = await page.getByRole('heading', { name: 'Refeições', exact: true }).boundingBox();
+      const plano = await caixaParada(page.getByTestId('cartao').filter({ hasText: 'Configuração do plano' }).first());
+      const refeicoes = await caixaParada(page.getByRole('heading', { name: 'Refeições', exact: true }));
       expect(plano!.x + plano!.width).toBeGreaterThan(largura - 64);
       expect(refeicoes!.x).toBeLessThan(plano!.x + 1);
       await page.getByRole('button', { name: 'Ver como o aluno', exact: true }).click();
@@ -224,7 +225,7 @@ for (const largura of [1920, 3440]) {
     // A refeição escolhida (a primeira) entre as duas colunas, sem o selo "Editando" nem a alça.
     const cafe = cartaoDaRefeicao(page, '07:00 · Café da manhã');
     await expect(cafe).toBeVisible();
-    const [l, r, t] = await Promise.all([lista.boundingBox(), cafe.boundingBox(), total.boundingBox()]);
+    const [l, r, t] = await Promise.all([caixaParada(lista), caixaParada(cafe), caixaParada(total)]);
     expect(l!.x + l!.width).toBeLessThanOrEqual(r!.x);
     expect(r!.x + r!.width).toBeLessThanOrEqual(t!.x);
     await expect(page.getByText('Editando', { exact: true })).toHaveCount(0);

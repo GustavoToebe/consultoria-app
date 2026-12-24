@@ -18,7 +18,6 @@ import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -103,21 +102,6 @@ class MuralDaEquipeIntegrationTest extends AbstractIntegrationTest {
                 Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
         return api.post("/publico/convites-equipe/aceitar", null,
                 Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
-    }
-
-    /** O mesmo JPEG com a última varredura repetida: segue válido, mas cada repetição custa uma passada na decodificação. */
-    private static byte[] comVarreduras(byte[] jpeg, int vezes) {
-        int sos = jpeg.length - 2;
-        while (jpeg[sos] != (byte) 0xFF || jpeg[sos + 1] != (byte) 0xDA) {
-            sos--;
-        }
-        var saida = new ByteArrayOutputStream();
-        saida.write(jpeg, 0, jpeg.length - 2);
-        for (int i = 0; i < vezes; i++) {
-            saida.write(jpeg, sos, jpeg.length - 2 - sos);
-        }
-        saida.write(jpeg, jpeg.length - 2, 2);
-        return saida.toByteArray();
     }
 
     // ---- filtros, ordem e páginas ----
@@ -291,7 +275,7 @@ class MuralDaEquipeIntegrationTest extends AbstractIntegrationTest {
         String comum = MURAL + "/fotos/" + enviarFoto(progressivo);
         assertThat(imagem(baixar(comum + "?largura=480", admin, 200)).getWidth()).isEqualTo(480);
 
-        String pesado = MURAL + "/fotos/" + enviarFoto(comVarreduras(progressivo, 40));
+        String pesado = MURAL + "/fotos/" + enviarFoto(FotosDeTeste.comVarreduras(progressivo, 40));
         assertThat(baixar(pesado + "?largura=480", admin, 200)).isEqualTo(baixar(pesado, admin, 200));
     }
 

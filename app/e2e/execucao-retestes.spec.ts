@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Carga, DiaDeTreino, PainelAluno, RegistroEnvio, Serie, UltimaCarga } from '../src/api/tipos';
 import { abrirSerie, fixarHoje, linhaFechada, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { json, simularApi } from './api-falsa';
-import { pedirRegistroNasGuias } from './guias-com-registro';
+import { ligarAnotacaoDoAquecimento } from './guias-com-registro';
 
 /**
  * Retestes da execução (passo 4 de `docs/planos/execucao-referencia-e-progressao.md`, D4, D8, D9 e D10, 03/11):
@@ -47,7 +47,7 @@ async function abrir(page: Page, series: Serie[], ultimasCargas: Record<string, 
   for (let i = 1; i <= outrosExercicios; i++) sessoes[0]!.exercicios[i] = { ...sessoes[0]!.exercicios[i]!, exercicioId: `x${i + 1}`, nome: `Remada de teste ${i}` };
   const base = await sessaoDeAlunoComTreino(page, sessoes);
   const painel = (base['GET /aluno/painel'] as { corpo: PainelAluno }).corpo;
-  pedirRegistroNasGuias(painel.treino);
+  ligarAnotacaoDoAquecimento(base);
   const enviados: RegistroEnvio[] = [];
   const api = await simularApi(page, {
     ...base,
@@ -110,6 +110,8 @@ test('C30: o Back off só recalcula depois do ✓ da WS (regra de 31/10), e a pr
 test('C33: digitar a carga na web grava o que foi digitado, e o aquecimento sem carga nunca mostra "0 kg"', async ({ page }) => {
   const api = await abrir(page, [aquecimento, ws]);
   await page.goto(EXERCICIO);
+  // A tela abre na série de trabalho (23/12): o aquecimento abre no toque.
+  await abrirSerie(page, 1);
   // Aquecimento sem carga prescrita: o campo nasce vazio, sem "0 kg". O ✓ espera só as reps, não a carga (reunião de 08/12:
   // aquecimento e feeder marcam sem carga) e o aviso "Digite a carga" não aparece.
   await expect(marcar(page, 1)).toBeDisabled();

@@ -79,6 +79,7 @@ public class ExportacaoService {
     private final br.com.treinos.api.automacoes.AutomacoesService automacoes;
 
     private final br.com.treinos.api.gamificacao.GamificacaoService gamificacao;
+    private final br.com.treinos.api.agente.ConversasDoAgente assistente;
 
     public ExportacaoService(AlunoService alunos, PastaRepository pastas, PlanoTreinoService treinos,
                              PlanoDietaService dietas, PlanoMobilidadeService mobilidades, HistoricoService historico,
@@ -106,7 +107,9 @@ public class ExportacaoService {
                              br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
                              br.com.treinos.api.exames.ExameService exames,
                              br.com.treinos.api.automacoes.AutomacoesService automacoes,
-                             br.com.treinos.api.gamificacao.GamificacaoService gamificacao) {
+                             br.com.treinos.api.gamificacao.GamificacaoService gamificacao,
+                             br.com.treinos.api.agente.ConversasDoAgente assistente) {
+        this.assistente = assistente;
         this.automacoes = automacoes;
         this.gamificacao = gamificacao;
         this.exames = exames;
@@ -256,11 +259,14 @@ public class ExportacaoService {
         if (gamificacaoDoAluno == null) {
             omitidas.add("gamificacao");
         }
+        // Assistente de IA: só data, quem da equipe, tipo e situação, nunca o texto. A rota já exige ALUNO_LER (dependência de
+        // ALUNO_EXPORTAR); roda com a chave do assistente desligada também.
+        var doAssistente = secao(true, "assistente", omitidas, () -> assistente.exportarDoAluno(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
                 tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue,
-                mensagens, gamificacaoDoAluno);
+                mensagens, gamificacaoDoAluno, doAssistente);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

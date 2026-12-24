@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * Teste-guarda "layout estável" (15/12, pedido do Gustavo: Aparência e preferências piscava e os buracos entre os cartões
@@ -40,6 +40,23 @@ export async function esperarAssentar(page: Page, prefixo: string, minimo = 1) {
     antes = r;
     return parado >= 5;
   }, { timeout: 15_000, intervals: [100] }).toBe(true);
+}
+
+/**
+ * `boundingBox()` de quem já parou: duas leituras iguais com 100 ms entre elas. Medir logo depois de abrir ou tocar pega a
+ * página ainda rolando para o topo ou a grade ainda em 1 coluna, e posições lidas uma a uma assim não se comparam.
+ */
+export async function caixaParada(alvo: Locator) {
+  let caixa: Awaited<ReturnType<Locator['boundingBox']>> = null;
+  let antes: string | undefined;
+  await expect.poll(async () => {
+    caixa = await alvo.boundingBox();
+    const agora = JSON.stringify(caixa);
+    const parou = agora === antes;
+    antes = agora;
+    return parou;
+  }, { intervals: [100] }).toBe(true);
+  return caixa as Awaited<ReturnType<Locator['boundingBox']>>;
 }
 
 /** Amostra as caixas a cada 100 ms por `ms` e falha se algum cartão se mexeu (posição ou tamanho, 1 px ou mais). */

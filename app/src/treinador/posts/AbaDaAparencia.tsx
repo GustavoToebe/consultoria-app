@@ -1,0 +1,76 @@
+import { StyleSheet, View } from 'react-native';
+
+import type { CoresDoPost, DocumentoDoPost } from '../../api/posts';
+import { FORMATOS_DA_ARTE } from '../../dominio/arte';
+import {
+  comContrasteCorrigido, CONTRASTE_MINIMO, contrasteBaixo, contrasteDoPost, LETRAS, mesmasCores, NOMES_DO_FORMATO, paletasDoPost, PROPORCAO_DO_FORMATO, type MarcaDoPost,
+} from '../../dominio/post';
+import { useTema } from '../../tema/TemaProvider';
+import { espaco, fontes } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
+import { Interruptor } from '../../ui/Campos';
+import { Escolha } from '../../ui/Escolha';
+import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
+import { Alerta } from '../../ui/Estados';
+import { Texto } from '../../ui/Texto';
+import { GradeDeAmostras, OpcaoDeAmostra } from '../marca/GradeDeAmostras';
+import { CorDaPeca } from './CorDaPeca';
+import { PreviaDaPagina } from './PreviaDaPagina';
+
+const AMOSTRA = { largura: 72, altura: 44 };
+const PECAS: { cor: keyof CoresDoPost; nome: string }[] = [{ cor: 'fundo', nome: 'Do fundo' }, { cor: 'texto', nome: 'Do texto' }, { cor: 'destaque', nome: 'De destaque' }];
+
+/** O que vale para o post inteiro. A marca parte da consultoria, e cada post pode mudar a sua. */
+export function AbaDaAparencia({ documento, indice, marca, baixar, aoMudar }: {
+  documento: DocumentoDoPost;
+  /** A página aberta: é ela na prévia do seletor de cor. */
+  indice: number;
+  marca: MarcaDoPost;
+  baixar: (imagemId: string) => Promise<Blob>;
+  aoMudar: (mudanca: Partial<DocumentoDoPost>) => void;
+}) {
+  const { cores: tema } = useTema();
+  const { cores } = documento;
+  return (
+    <View style={estilos.bloco}>
+      <Escolha rotulo="Formato" distribuida="larguraToda" valor={documento.formato} aoMudar={(formato) => aoMudar({ formato })}
+        opcoes={FORMATOS_DA_ARTE.map((f) => ({ valor: f, rotulo: `${NOMES_DO_FORMATO[f]} ${PROPORCAO_DO_FORMATO[f]}` }))} />
+      <GradeDeAmostras rotulo="Paleta" rotuloVisivel minimo={88} maximo={6}>
+        {paletasDoPost(marca.corPrimaria).map((p) => (
+          <OpcaoDeAmostra key={p.id} nome={p.nome} selecionada={mesmasCores(p.cores, cores)} largura={AMOSTRA.largura} altura={AMOSTRA.altura} raio={8} aoEscolher={() => aoMudar({ cores: p.cores })}>
+            <View style={[estilos.amostra, { backgroundColor: p.cores.fundo, borderColor: tema.divisor }]}>
+              <Texto aria-hidden cor={p.cores.texto} style={estilos.letra}>Aa</Texto>
+              <View style={[estilos.barra, { backgroundColor: p.cores.destaque }]} />
+            </View>
+          </OpcaoDeAmostra>
+        ))}
+      </GradeDeAmostras>
+      <View role="group" aria-label="Cores deste post" style={estilos.cores}>
+        <Texto variante="rotulo" cor={tema.texto}>Cores deste post</Texto>
+        {PECAS.map(({ cor, nome }) => (
+          <CorDaPeca key={cor} nome={nome} cor={cores[cor]} aoMudar={(hex) => aoMudar({ cores: { ...cores, [cor]: hex } })}
+            previa={(hex, largura) => (
+              <PreviaDaPagina documento={{ ...documento, formato: 'QUADRADO', cores: { ...cores, [cor]: hex } }} pagina={documento.paginas[indice]} marca={marca} largura={Math.min(largura, 160)} nome="Prévia da cor" baixar={baixar} />
+            )} />
+        ))}
+      </View>
+      {contrasteBaixo(cores) ? (
+        <Alerta tom="atencao" titulo="Texto difícil de ler"
+          texto={`O contraste entre o fundo e o texto é ${contrasteDoPost(cores).toFixed(1).replace('.', ',')}:1. O recomendado é ${CONTRASTE_MINIMO.toFixed(1).replace('.', ',')}:1 ou mais.`}>
+          <Botao rotulo="Corrigir contraste" tipo="secundario" aoTocar={() => aoMudar({ cores: comContrasteCorrigido(cores) })} />
+        </Alerta>
+      ) : null}
+      <EscolhaSuspensa rotulo="Letra dos títulos" valor={documento.fonte} opcoes={LETRAS} aoMudar={(fonte) => aoMudar({ fonte })} />
+      <Interruptor rotulo={marca.logoUrl ? 'Mostrar a logo' : 'Mostrar o nome da consultoria'} valor={documento.comMarca} aoMudar={(comMarca) => aoMudar({ comMarca })}
+        ajuda={marca.logoUrl ? 'Embaixo, em todas as páginas.' : 'Embaixo, em todas as páginas. Com logo cadastrada em Marca, sai a logo.'} />
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  bloco: { gap: espaco(3) },
+  cores: { gap: espaco(1) },
+  amostra: { width: '100%', height: '100%', borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  letra: { fontFamily: fontes.semi, fontSize: 16, lineHeight: 20 },
+  barra: { width: 24, height: 4, borderRadius: 2 },
+});

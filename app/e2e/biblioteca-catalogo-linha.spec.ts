@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Alimento, CatalogoAlimento, CatalogoExercicio } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca › Importar do catálogo no padrão das abas Exercícios e Alimentos (24/11): a linha de detalhe com a bolinha
@@ -211,7 +212,7 @@ for (const largura of [1280, 1920]) {
     try {
       await abrir(page, largura);
       const colunas = async (nomes: string[]) => {
-        const xs = await Promise.all(nomes.map(async (n) => Math.round((await page.getByText(n, { exact: true }).boundingBox())!.x)));
+        const xs = await Promise.all(nomes.map(async (n) => Math.round((await caixaParada(page.getByText(n, { exact: true })))!.x)));
         return new Set(xs).size;
       };
       await expect(page.getByText(muitos[7].nome, { exact: true })).toBeVisible();

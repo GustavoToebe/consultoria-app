@@ -16,7 +16,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Perfil profissional público de um membro da equipe (V251). É dado que a própria pessoa decidiu publicar; mesmo assim nunca vai a
+ * Perfil profissional público de um membro da equipe (V290). É dado que a própria pessoa decidiu publicar; mesmo assim nunca vai a
  * log, auditoria nem {@code toString}.
  */
 @Entity

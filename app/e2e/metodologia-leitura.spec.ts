@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Configuracao, Receita } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Metodologia da consultoria, leitura e editor (21/12; plano `docs/planos/metodologia-leitura-21-12.md`). Dados fictícios: os
@@ -112,7 +113,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await expect(page.getByText('Sem rodapé', { exact: true })).toBeVisible();
     await expect(page.getByText('Atingir o topo da faixa', { exact: true })).toBeVisible();
     const fins = await Promise.all([page.getByText('Atingir o topo da faixa', { exact: true }), page.getByRole('button', { name: 'Ver tudo das instruções do treino' }), page.getByText('Sem rodapé', { exact: true })]
-      .map((l) => l.boundingBox()));
+      .map((l) => caixaParada(l)));
     // A base da última peça de cada coluna (agrupadas pela posição na horizontal): nenhuma acaba mais de 120 px antes da outra.
     const basesPorColuna = new Map<number, number>();
     for (const b of fins) basesPorColuna.set(Math.round(b!.x / 8), Math.max(basesPorColuna.get(Math.round(b!.x / 8)) ?? 0, b!.y + b!.height));
@@ -178,7 +179,7 @@ for (const largura of [390, 1280, 1366, 3440]) {
     for (const vao of await vaosDoGeral(page)) expect(vao).toBeLessThan(VAZIO_MAXIMO);
     if (largura === 3440) {
       // Geral em três colunas: arredondamento, instruções e rodapé lado a lado.
-      const [a, b, c] = await Promise.all([/^Arredondar a sugestão/, /^Instruções do treino/, /^Rodapé do PDF/].map((n) => page.getByText(n).first().boundingBox()));
+      const [a, b, c] = await Promise.all([/^Arredondar a sugestão/, /^Instruções do treino/, /^Rodapé do PDF/].map((n) => caixaParada(page.getByText(n).first())));
       expect(a!.x).toBeLessThan(b!.x);
       expect(b!.x).toBeLessThan(c!.x);
       expect(Math.abs(a!.y - c!.y)).toBeLessThanOrEqual(2);

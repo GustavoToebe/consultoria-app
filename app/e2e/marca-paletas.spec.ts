@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConsultoriaResponse } from '../src/api/tipos';
 import { PALETAS } from '../src/tema/tokens';
 import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Tela Marca, paletas (plano paletas-da-marca, passo 5): as 10 paletas em dois grupos (Escuras e Claras), a prévia na
@@ -61,7 +62,7 @@ for (const temaDoEditor of ['CLARO', 'ESCURO'] as const) {
       // Sem rolagem horizontal na página e nenhuma opção passa da largura da janela; todas têm alvo de 44 px.
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       for (const radio of await page.getByRole('group', { name: /^(Escuras|Claras)$/ }).getByRole('radio').all()) {
-        const caixa = await radio.boundingBox();
+        const caixa = await caixaParada(radio);
         expect(caixa).not.toBeNull();
         expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(largura);
         expect(caixa!.height).toBeGreaterThanOrEqual(44);
@@ -125,7 +126,7 @@ for (const largura of [390, 1280]) {
     await grupo.getByRole('radio', { name: 'Vermelho intenso', exact: true }).click();
     await expect(page.getByTestId('aviso-marca-perto-de-status')).toBeVisible();
     for (const radio of await radios.all()) {
-      const caixa = (await radio.boundingBox())!;
+      const caixa = (await caixaParada(radio))!;
       expect(caixa.height).toBeGreaterThanOrEqual(44);
       expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
     }
@@ -135,15 +136,15 @@ for (const largura of [390, 1280]) {
     const porLinha = new Map<number, number>();
     const larguras = new Set<number>();
     for (const radio of prontas) {
-      const c = (await radio.boundingBox())!;
+      const c = (await caixaParada(radio))!;
       porLinha.set(Math.round(c.y), (porLinha.get(Math.round(c.y)) ?? 0) + 1);
       larguras.add(Math.round(c.width));
     }
     expect([...porLinha.values()]).toEqual(largura === 1280 ? [12] : [4, 4, 4]);
     expect(Math.max(...larguras) - Math.min(...larguras)).toBeLessThanOrEqual(1);
-    const primeira = (await prontas[0].boundingBox())!;
-    const ultima = (await prontas[11].boundingBox())!;
-    const cartao = (await radios.last().boundingBox())!;
+    const primeira = (await caixaParada(prontas[0]))!;
+    const ultima = (await caixaParada(prontas[11]))!;
+    const cartao = (await caixaParada(radios.last()))!;
     expect(cartao.y).toBeGreaterThan(ultima.y + ultima.height - 1);
     expect(Math.abs(cartao.x - primeira.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(cartao.x + cartao.width - (ultima.x + ultima.width))).toBeLessThanOrEqual(2);

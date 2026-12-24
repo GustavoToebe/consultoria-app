@@ -3,6 +3,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import type { LoginResponse, UsuarioResumo } from '../src/api/tipos';
 import { ALUNO, erroApi, json, MARCA, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
 import { configuracaoComCodigo } from './otp-falso';
+import { caixaParada } from './layoutEstavel';
 
 /*
  * Entrada por público (plano docs/planos/entrada-por-publico.md): `/aluno/entrar` e `/treinador/entrar` abrem o
@@ -48,7 +49,7 @@ async function semRolagemHorizontal(page: Page) {
 }
 
 async function topo(page: Page, alvo: ReturnType<Page['getByRole']>) {
-  const caixa = await alvo.boundingBox();
+  const caixa = await caixaParada(alvo);
   expect(caixa).not.toBeNull();
   return caixa!.y;
 }
@@ -89,8 +90,8 @@ for (const largura of [390, 768, 1280, 1920]) {
         for (const alvo of ordem) ys.push(await topo(page, alvo as ReturnType<Page['getByRole']>));
         expect(ys).toEqual([...ys].sort((a, b) => a - b));
         // "Esqueci" logo abaixo da senha, antes do botão.
-        const senha = (await campoSenha(page).boundingBox())!;
-        const esqueci = (await page.getByRole('link', { name: 'Esqueci minha senha' }).boundingBox())!;
+        const senha = (await caixaParada(campoSenha(page)))!;
+        const esqueci = (await caixaParada(page.getByRole('link', { name: 'Esqueci minha senha' })))!;
         expect(esqueci.y - (senha.y + senha.height)).toBeLessThan(40);
         // Largura controlada: o formulário não estica além da coluna pública.
         expect(senha.width).toBeLessThanOrEqual(440);

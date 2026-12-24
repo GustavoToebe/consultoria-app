@@ -3,6 +3,7 @@ import type { RetornoPendente } from '../api/inscricoesTipos';
 import type { AtualizacaoDaLista } from '../api/tipos';
 import { agendaExtraDoTipo, chaveDoMembro, type ExtraDaAgenda } from './agendaExtras';
 import { COR_DA_AGENDA_PADRAO } from './agendaEvento';
+import { faixaDaRegra } from './datasValidas';
 import { dataEmBrasilia, horaEmBrasilia, instanteDeBrasilia, situacaoDoCompromisso, nomesCompletos, nomesDosParticipantes } from './agendaPresencial';
 import { diaDaSemanaIso, domingoDaSemana, segundaDaSemana, somarDias } from './formatos';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
@@ -181,6 +182,16 @@ export type PeriodoDoCalendario = ReturnType<typeof periodoDoCalendario>;
  * mês da data (a semana e o dia dela sempre cabem), e o Ano, o ano. Trocar entre elas não busca nada.
  */
 export const janelaDaBusca = (visao: VisaoDoCalendario, data: string): PeriodoDoCalendario => periodoDoCalendario(visao === 'ano' ? 'ano' : 'mes', data);
+
+/**
+ * O pedaço da janela que as fontes com data validada (atualizações e retornos) aceitam: a API recusa com 400 o período que
+ * sai de 2000 a hoje + 5 anos, e a grade de janeiro de 2000 e a de dezembro do último ano saem. `null` = nada a pedir.
+ */
+export function janelaNaFaixa({ de, ate }: PeriodoDoCalendario, hoje?: string): PeriodoDoCalendario | null {
+  const { minimo, maximo } = faixaDaRegra('PLANEJAMENTO', hoje);
+  const janela = { de: de > minimo ? de : minimo, ate: ate < maximo ? ate : maximo };
+  return janela.de <= janela.ate ? janela : null;
+}
 
 /** A página da Lista depois de `ate`: até o fim da grade do mês seguinte (a janela que já fica carregada). `null` no fim do calendário. */
 export function proximaPaginaDaLista(ate: string): PeriodoDoCalendario | null {

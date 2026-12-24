@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { RegrasDaGamificacao, ResumoDaGamificacao } from '../src/api/gamificacaoTipos';
 import { sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PATENTE_BRONZE, PERMISSOES_TREINADOR, RESUMO_SEM_TREINO, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
-import { conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
+import { caixaParada, conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
 import { EMBLEMAS_DAS_REGRAS, PATENTES, REGRAS_DO_ALUNO, regrasDaEquipe } from './regrasDaGamificacao';
 
 /**
@@ -19,8 +19,8 @@ const CARTOES = 'css:[data-testid="cartao"]';
 const xp = (n: number) => `${n.toLocaleString('pt-BR', { useGrouping: 'always' } as Intl.NumberFormatOptions)} XP`;
 
 const REGRAS = regrasDaEquipe({
-  FERRO: [{ id: 'a1', nome: 'Pessoa Um' }, { id: 'a2', nome: 'Pessoa Dois' }],
-  BRONZE: [{ id: 'a3', nome: 'Pessoa Três de Nome Bastante Comprido da Silva' }],
+  FERRO: [{ id: 'a1', nome: 'Pessoa Um', xp: 30 }, { id: 'a2', nome: 'Pessoa Dois', xp: 68 }],
+  BRONZE: [{ id: 'a3', nome: 'Pessoa Três de Nome Bastante Comprido da Silva', xp: 250 }],
 }, 2);
 
 async function capturar(page: Page, nome: string) {
@@ -91,22 +91,26 @@ for (const largura of LARGURAS) {
     } else {
       const titulos = ['O que o aluno vê', 'As patentes', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking do mês'];
       const topos = [];
-      for (const t of titulos) topos.push((await page.getByRole('heading', { name: t, exact: true }).boundingBox())!.y);
+      for (const t of titulos) topos.push((await caixaParada(page.getByRole('heading', { name: t, exact: true })))!.y);
       expect(topos).toEqual([...topos].sort((a, b) => a - b));
     }
     // As oito em linha no computador, em lista no celular.
-    const ferro = (await page.getByTestId('patente-FERRO').boundingBox())!;
-    const lenda = (await page.getByTestId('patente-LENDA').boundingBox())!;
+    const ferro = (await caixaParada(page.getByTestId('patente-FERRO')))!;
+    const lenda = (await caixaParada(page.getByTestId('patente-LENDA')))!;
     if (largura >= 1280) expect(Math.abs(lenda.y - ferro.y)).toBeLessThan(1);
     else expect(lenda.y).toBeGreaterThan(ferro.y + ferro.height * 6);
     expect(lenda.height).toBeGreaterThanOrEqual(44);
-    // A prévia ao lado das chaves no computador; as chaves lado a lado na tela larga.
-    const chave = (await page.getByRole('checkbox', { name: 'Patentes e emblemas' }).boundingBox())!;
-    const ranking = (await page.getByRole('checkbox', { name: 'Ranking do mês' }).boundingBox())!;
-    const previa = (await page.getByTestId('previa-do-inicio').boundingBox())!;
-    if (largura >= 1280) expect(previa.x).toBeGreaterThan(chave.x + chave.width);
-    else expect(previa.y).toBeGreaterThan(ranking.y + ranking.height);
-    if (duas) expect(Math.abs(ranking.y - chave.y)).toBeLessThan(1);
+    // As duas chaves, cada uma no seu cartão com o exemplo: lado a lado e iguais no computador, uma por linha no celular.
+    const chave = (await caixaParada(page.getByTestId('chave-patentes')))!;
+    const ranking = (await caixaParada(page.getByTestId('chave-ranking')))!;
+    expect(Math.abs(ranking.width - chave.width)).toBeLessThanOrEqual(1);
+    if (largura >= 1280) {
+      expect(Math.abs(ranking.y - chave.y)).toBeLessThan(1);
+      expect(Math.abs(ranking.height - chave.height)).toBeLessThanOrEqual(1);
+      // Ocupam o cartão inteiro, sem faixa vazia ao lado.
+      const cartao = (await caixaParada(page.getByTestId('cartao').first()))!;
+      expect(cartao.x + cartao.width - (ranking.x + ranking.width)).toBeLessThanOrEqual(24);
+    } else expect(ranking.y).toBeGreaterThan(chave.y + chave.height);
 
     // Abrir uma patente não troca nenhum cartão de coluna nem corta nada.
     await page.getByTestId('patente-BRONZE').click();
@@ -130,8 +134,11 @@ test('treinador: a tela mostra os valores do cálculo (patentes, XP, sequência,
     await expect(botao).toContainText(p.total === 1 ? '1 aluno' : `${p.total} alunos`);
     await botao.click();
     const detalhe = page.getByTestId(`detalhe-${p.codigo}`);
-    for (const d of p.divisoes) await expect(detalhe.getByText(xp(d.xp), { exact: true })).toBeVisible();
-    await expect(detalhe.getByText(p.divisoes.length === 3 ? `${p.nome} III` : p.nome, { exact: true })).toBeVisible();
+    await expect(detalhe.getByRole('heading', { name: p.nome, exact: true })).toBeVisible();
+    // As três divisões com o XP e a contagem; a Lenda não tem divisão.
+    const divisoes = detalhe.getByRole('group', { name: 'Divisões' });
+    await expect(divisoes).toHaveCount(p.divisoes.length === 3 ? 1 : 0);
+    for (const [i, d] of p.divisoes.length === 3 ? p.divisoes.entries() : []) await expect(divisoes).toContainText(new RegExp(`${p.nome} ${['III', 'II', 'I'][i]}\\s(· )?${xp(d.xp).replace('.', '\\.')} · `));
   }
   await page.getByTestId('patente-DIAMANTE').click();
   await expect(page.getByText('Leva cerca de 1 ano e 3 meses para chegar, treinando 4 vezes por semana.')).toBeVisible();
@@ -184,15 +191,164 @@ test('treinador: o nome no detalhe abre a ficha; sem permissão de ver aluno fic
   await assentar(page);
   await page.getByTestId('patente-FERRO').click();
   await expect(page.getByText('É onde todo mundo começa.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Pessoa Dois' })).toHaveAttribute('href', '/treinador/alunos/a2');
+  await expect(page.getByRole('link', { name: 'Pessoa Dois, Ferro III, faltam 12 XP para Ferro II. Abrir ficha.' })).toHaveAttribute('href', '/treinador/alunos/a2');
 
   regras = semNomes;
   await page.reload();
   await assentar(page);
   await page.getByTestId('patente-FERRO').click();
   await expect(page.getByTestId('patente-FERRO')).toContainText('2 alunos');
-  await expect(page.getByTestId('detalhe-FERRO')).not.toContainText('nesta patente');
+  await expect(page.getByTestId('detalhe-FERRO')).toContainText(/Ferro III\s(· )?0 XP/);
+  await expect(page.getByRole('list', { name: 'Alunos nesta patente' })).toHaveCount(0);
+  await expect(page.getByTestId('detalhe-FERRO').getByRole('button')).toHaveCount(0);
 });
+
+/** 128 em Ferro: 96 na III, 20 na II e 12 na I. Só o Lucas está a 12 XP de subir. */
+const CHEIA = regrasDaEquipe({
+  FERRO: [
+    { id: 'lucas', nome: 'Lucas Fictício', xp: 68 },
+    ...Array.from({ length: 127 }, (_, i) => ({
+      id: `n${i + 1}`, nome: `Aluno ${String(i + 1).padStart(3, '0')} de Nome Fictício Bastante Comprido da Silva`,
+      xp: i < 95 ? (i * 5) % 60 : i < 115 ? 80 + ((i * 5) % 60) : 160 + ((i * 5) % 60),
+    })),
+  ],
+  LENDA: [{ id: 'lia', nome: 'Lia Fictícia', xp: 15340 }],
+});
+const COM_CHEIA: RespostasApi = { 'GET /consultoria/gamificacao/regras': { corpo: CHEIA } };
+
+for (const [largura, tema, colunas] of [[360, 'ESCURO', 1], [390, 'CLARO', 1], [430, 'CLARO', 1], [1280, 'ESCURO', 2], [1366, 'CLARO', 2], [1920, 'CLARO', 2], [2560, 'ESCURO', 3], [3440, 'CLARO', 4]] as const) {
+  test(`alunos da patente, ${largura} px, ${tema}: 128 alunos em ${colunas} coluna(s) iguais, 12 por página, sem esticar nem cortar`, async ({ page }) => {
+    const api = await abrirDoTreinador(page, largura, COM_CHEIA, tema);
+    await assentar(page);
+    await page.getByTestId('patente-FERRO').click();
+    const lista = page.getByRole('list', { name: 'Alunos nesta patente' });
+    await expect(lista.getByRole('listitem')).toHaveCount(12);
+    const cheia = (await caixaParada(lista))!;
+    const linhas = await lista.getByRole('link').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), l: Math.round(r.width), a: r.height }; }));
+    expect(new Set(linhas.map((l) => l.x)).size).toBe(colunas);
+    expect(Math.max(...linhas.map((l) => l.l)) - Math.min(...linhas.map((l) => l.l))).toBeLessThanOrEqual(1);
+    for (const l of linhas) expect(l.a).toBeGreaterThanOrEqual(44);
+    expect(cheia.height).toBeLessThan((12 / colunas) * 73);
+    await semRolagemLateral(page);
+    // Só o nome pode ter reticências, e o cortado ainda mostra 120 px; o progresso aparece inteiro, numa linha.
+    const textos = await lista.getByRole('link').evaluateAll((els) => els.map((e) => {
+      const de = (t: RegExp) => [...e.querySelectorAll<HTMLElement>('div[dir]')].find((d) => t.test(d.textContent ?? ''))!;
+      const progresso = de(/^Faltam/);
+      const nome = de(/^(Aluno|Lucas)/);
+      return { nomeCortado: nome.scrollWidth > nome.clientWidth ? nome.clientWidth : null, cortado: progresso.scrollWidth > progresso.clientWidth, altura: progresso.clientHeight };
+    }));
+    for (const t of textos) {
+      expect(t).toMatchObject({ cortado: false, altura: 18 });
+      if (t.nomeCortado !== null) expect(t.nomeCortado).toBeGreaterThanOrEqual(120);
+    }
+
+    // As divisões mais baixas que antes, e a última página (8 de 20) guarda a altura da cheia.
+    const ferroII = page.getByRole('button', { name: 'Ferro II · 80 XP · 20 alunos' });
+    const caixa = (await caixaParada(ferroII))!;
+    expect(caixa.height).toBeGreaterThanOrEqual(44);
+    expect(caixa.height).toBeLessThanOrEqual(60);
+    // No computador as três ficam na mesma linha; escolher não muda o tamanho de nenhuma.
+    const ferroI = (await caixaParada(page.getByRole('button', { name: 'Ferro I · 160 XP · 12 alunos' })))!;
+    if (largura >= 1280) expect(Math.abs(ferroI.y - caixa.y)).toBeLessThan(1);
+    await capturar(page, `alunos-${largura}`);
+    await ferroII.click();
+    expect(await caixaParada(ferroII)).toMatchObject({ width: caixa.width, height: caixa.height });
+    await expect(page.getByText('20 alunos', { exact: true })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Paginação dos alunos da patente' }).getByRole('button', { name: 'Próxima' }).click();
+    await expect(lista.getByRole('listitem')).toHaveCount(8);
+    expect(Math.abs((await caixaParada(lista))!.height - cheia.height)).toBeLessThanOrEqual(1);
+    await semRolagemLateral(page);
+    // Uma página só não guarda altura nenhuma.
+    await page.getByRole('button', { name: 'Ferro I · 160 XP · 12 alunos' }).click();
+    await expect(page.getByRole('navigation', { name: 'Paginação dos alunos da patente' })).toHaveCount(0);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+for (const largura of [390, 1280]) {
+  test(`alunos da patente, ${largura} px: divisão, busca, ordem e página filtram a lista, e a linha abre a ficha`, async ({ page }) => {
+    const api = await abrirDoTreinador(page, largura, COM_CHEIA);
+    await assentar(page);
+    await page.getByTestId('patente-FERRO').click();
+    const detalhe = page.getByTestId('detalhe-FERRO');
+    const lista = page.getByRole('list', { name: 'Alunos nesta patente' });
+    const linhas = lista.getByRole('link');
+    const paginas = page.getByRole('navigation', { name: 'Paginação dos alunos da patente' });
+    const naPagina = (n: number) => (largura < 768 ? expect(paginas.getByText(`Página ${n} de`)).toBeVisible() : expect(paginas.locator('[aria-current="page"]')).toHaveText(String(n)));
+    await expect(detalhe.getByText('É onde todo mundo começa.')).toBeVisible();
+    await expect(detalhe.getByText('128 alunos', { exact: true })).toBeVisible();
+
+    // Já vem em "Mais perto de subir"; "Quase lá" só para quem está a 20 XP ou menos.
+    await expect(linhas.first()).toHaveAccessibleName('Lucas Fictício, Ferro III, faltam 12 XP para Ferro II. Abrir ficha.');
+    await expect(linhas.first()).toHaveAttribute('href', '/treinador/alunos/lucas');
+    await expect(linhas.first()).toContainText('Quase lá');
+    await expect(lista.getByText('Quase lá')).toHaveCount(1);
+
+    // Trocar a ordem, a divisão ou a busca volta para a página 1.
+    await paginas.getByRole('button', { name: 'Próxima' }).click();
+    await naPagina(2);
+    await expect(linhas.first()).not.toContainText('Lucas');
+    await page.getByRole('button', { name: 'Ordem: Mais perto de subir. Escolher.' }).click();
+    await page.getByRole('option', { name: 'Nome' }).click();
+    await naPagina(1);
+    await expect(linhas.first()).toContainText('Aluno 001');
+    await paginas.getByRole('button', { name: 'Próxima' }).click();
+    const ferroIII = detalhe.getByRole('button', { name: 'Ferro III · 0 XP · 96 alunos' });
+    await expect(ferroIII.locator('svg')).toHaveCount(1);
+    await ferroIII.click();
+    await naPagina(1);
+    await expect(ferroIII).toHaveAttribute('aria-pressed', 'true');
+    await expect(ferroIII.locator('svg')).toHaveCount(2);
+    await expect(detalhe.getByText('96 alunos', { exact: true })).toBeVisible();
+    await ferroIII.click();
+    await expect(ferroIII).toHaveAttribute('aria-pressed', 'false');
+    await expect(detalhe.getByText('128 alunos', { exact: true })).toBeVisible();
+
+    const busca = page.getByRole('textbox', { name: 'Buscar aluno pelo nome' });
+    await busca.fill('ninguem');
+    await expect(detalhe.getByText('Nenhum aluno com esse nome nesta patente.')).toBeVisible();
+    await expect(lista).toHaveCount(0);
+    await page.getByRole('button', { name: 'Limpar busca' }).click();
+    await expect(busca).toHaveValue('');
+    await expect(busca).toBeFocused();
+    await busca.fill('LUCAS ficticio');
+    await expect(linhas).toHaveCount(1);
+    await expect(detalhe.getByText('1 aluno', { exact: true })).toBeVisible();
+
+    if (largura >= 1280) {
+      const fundo = () => linhas.first().evaluate((e) => getComputedStyle(e).backgroundColor);
+      // O mouse ficou onde estava o "Limpar busca", em cima da linha.
+      await page.mouse.move(0, 0);
+      const antes = await fundo();
+      await linhas.first().hover();
+      await expect.poll(fundo).not.toBe(antes);
+      expect(await linhas.first().getByText('Lucas Fictício').evaluate((e) => getComputedStyle(e).textDecorationLine)).toBe('none');
+    }
+    await linhas.first().click();
+    await expect(page).toHaveURL(/\/treinador\/alunos\/lucas/);
+    expect(api.pedidos.some((p) => p.caminho === '/alunos/lucas')).toBe(true);
+  });
+
+  test(`alunos da patente, ${largura} px: a vazia diz quem está mais perto e a Lenda mostra só o XP`, async ({ page }) => {
+    await abrirDoTreinador(page, largura, {
+      'GET /consultoria/gamificacao/regras': { corpo: regrasDaEquipe({ FERRO: [{ id: 'l1', nome: 'Lucas Fictício', xp: 165 }, { id: 'l2', nome: 'Bia Fictícia', xp: 20 }], LENDA: CHEIA.patentes[7].alunos! }) },
+    });
+    await assentar(page);
+    await page.getByTestId('patente-BRONZE').click();
+    const bronze = page.getByTestId('detalhe-BRONZE');
+    await expect(bronze.getByText('Ninguém chegou aqui ainda.')).toBeVisible();
+    await expect(bronze).toContainText('O mais perto é Lucas: faltam 85 XP.');
+    await expect(bronze.getByRole('link', { name: 'Lucas', exact: true })).toHaveAttribute('href', '/treinador/alunos/l1');
+    await expect(bronze.getByRole('button')).toHaveCount(0);
+
+    await page.getByTestId('patente-LENDA').click();
+    const lenda = page.getByTestId('detalhe-LENDA');
+    await expect(lenda.getByRole('link', { name: 'Lia Fictícia, Lenda, 15.340 XP. Abrir ficha.' })).toBeVisible();
+    await expect(lenda.getByRole('group', { name: 'Divisões' })).toHaveCount(0);
+    await expect(lenda).not.toContainText('Faltam');
+    await semRolagemLateral(page);
+  });
+}
 
 for (const largura of [390, 1280]) {
   test(`treinador, ${largura} px: "Ver na lista de alunos" abre Alunos pela patente, e o painel troca e tira o filtro`, async ({ page }) => {
@@ -232,7 +388,7 @@ for (const largura of [390, 1280]) {
     });
     await assentar(page);
     await page.getByTestId('patente-BRONZE').click();
-    await expect(page.getByTestId('detalhe-BRONZE')).toContainText('nesta patente');
+    await expect(page.getByRole('list', { name: 'Alunos nesta patente' }).getByRole('listitem')).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Ver na lista de alunos' })).toHaveCount(0);
 
     await page.goto('/treinador/alunos?patente=BRONZE');
@@ -247,15 +403,29 @@ for (const largura of [390, 1280]) {
 }
 
 for (const [largura, tema] of [[390, 'ESCURO'], [1920, 'ESCURO']] as const) {
-  test(`treinador: desligar tira o cartão da prévia e a explicação continua (${largura} px, ${tema})`, async ({ page }) => {
+  test(`treinador: desligar apaga os exemplos sem mudar o tamanho e a explicação continua (${largura} px, ${tema})`, async ({ page }) => {
     await abrirDoTreinador(page, largura, { 'PUT /consultoria/gamificacao': (p, route) => json(route, p.corpo) }, tema);
     await assentar(page);
-    const previa = page.getByTestId('previa-do-inicio');
-    await expect(previa.getByText('Sua patente')).toBeVisible();
-    await expect(previa.getByText('Bronze II', { exact: true })).toBeVisible();
+    const patentes = page.getByTestId('chave-patentes');
+    const ranking = page.getByTestId('chave-ranking');
+    const apagado = (cartao: 'patentes' | 'ranking') => page.getByTestId(`chave-${cartao}-exemplo`).evaluate((e) => Number(getComputedStyle(e).opacity) < 1);
+    await expect(patentes).toContainText('Patente no Início, emblemas e aviso a cada conquista.');
+    await expect(patentes.getByText('Bronze II', { exact: true })).toBeVisible();
+    await expect(patentes.getByText('467 XP', { exact: true })).toBeVisible();
+    await expect(patentes.getByText('Emblema', { exact: true })).toHaveCount(3);
+    await expect(ranking).toContainText('Só quem escolhe participar aparece.');
+    await expect(ranking.getByText('Aluno B (você)', { exact: true })).toBeVisible();
+    const alturas = async () => [(await caixaParada(patentes))!.height, (await caixaParada(ranking))!.height];
+    const antes = await alturas();
+    // Só o ranking: o outro exemplo continua aceso.
+    await page.getByRole('checkbox', { name: 'Ranking do mês' }).click();
+    await expect.poll(() => apagado('ranking')).toBe(true);
+    expect(await apagado('patentes')).toBe(false);
     await page.getByRole('checkbox', { name: 'Patentes e emblemas' }).click();
-    await expect(previa.getByText('Sua patente')).toHaveCount(0);
-    await expect(previa.getByText('Início do aluno, sem o cartão da patente')).toBeVisible();
+    await expect.poll(() => apagado('patentes')).toBe(true);
+    expect(await apagado('ranking')).toBe(true);
+    await expect(ranking.getByText('Ligue "Patentes e emblemas" para usar o ranking.')).toBeVisible();
+    expect(await alturas()).toEqual(antes);
     await expect(page.getByRole('checkbox', { name: 'Ranking do mês' })).toBeDisabled();
     await expect(page.getByText('Desligou e religou? O que os alunos fizeram no período conta.')).toBeVisible();
     for (const t of ['As patentes', 'Como se ganha XP', 'Semana cumprida e sequência', 'Emblemas', 'Ranking do mês']) {
@@ -272,7 +442,8 @@ test('treinador: consultoria sem aluno mostra zero em tudo, sem esconder', async
   await assentar(page);
   for (const p of PATENTES) await expect(page.getByTestId(`patente-${p.codigo}`)).toContainText('0 alunos');
   await page.getByTestId('patente-LENDA').click();
-  await expect(page.getByText('Nenhum aluno nesta patente agora.')).toBeVisible();
+  await expect(page.getByText('Ninguém chegou aqui ainda.')).toBeVisible();
+  await expect(page.getByText('O mais perto é')).toHaveCount(0);
   await expect(page.getByText('Nenhum aluno participa hoje')).toBeVisible();
   await page.getByTestId('familia-TURMA').getByRole('button').first().click();
   await expect(page.getByText('Ninguém ganhou ainda')).toHaveCount(2);
@@ -284,7 +455,8 @@ test('treinador: a explicação falha sozinha, com as chaves funcionando, e tent
     'GET /consultoria/gamificacao/regras': (_p, route) => (falha ? json(route, erroApi(500, 'Falhou.').corpo, 500) : json(route, REGRAS)),
   });
   await expect(page.getByRole('checkbox', { name: 'Patentes e emblemas' })).toBeEnabled();
-  await expect(page.getByTestId('previa-do-inicio')).toHaveCount(0);
+  // Os exemplos são fixos: aparecem mesmo sem as regras.
+  await expect(page.getByTestId('chave-patentes').getByText('Bronze II', { exact: true })).toBeVisible();
   falha = false;
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
   await assentar(page);

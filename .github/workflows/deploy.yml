@@ -58,6 +58,7 @@ jobs:
           bash .github/scripts/migrations-em-ordem.test.sh
           bash .github/scripts/classificar-migrations.test.sh
           bash .github/scripts/vigia-dos-testes.test.sh
+          bash .github/scripts/api-grupos.test.sh
       - name: Migrations novas com número acima da maior da main (só no pull request)
         if: github.event_name == 'pull_request'
         env:
@@ -95,14 +96,21 @@ jobs:
           echo "api=$([ "$api" = sim ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "app=$([ "$app" = sim ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-  testar-api:
+  # A suíte levava 28 min numa máquina só (23/12). Agora roda em grupos, cada um na sua máquina com o seu Postgres, divididos pelo tempo
+  # de cada classe (.github/scripts/api-grupos.sh; classe nova entra sozinha). Cada grupo entrega a cobertura (jacoco.exec) e os nomes das
+  # classes que rodou; o testar-api junta e faz o resto do `mvn verify`. Para mudar a quantidade, mude só a lista da matrix.
+  testar-api-grupo:
     needs: escopo
     if: needs.escopo.outputs.api == 'true' && needs.escopo.outputs.reaproveitar-api != 'true'
     permissions:
       contents: read
       packages: read
+    strategy:
+      fail-fast: false # as falhas de todos os grupos aparecem na mesma rodada
+      matrix:
+        grupo: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # a suíte levou 37 min em 22/12 e dois PRs foram cancelados aos 40
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -120,16 +128,78 @@ jobs:
           # shortcut: espelho público sem segredo; se o Docker Hub não voltar a falhar, remover
           echo '{"registry-mirrors":["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
           sudo systemctl restart docker
-      - name: Testes (o Testcontainers sobe o Postgres 18, o da produção)
+      - name: Testes do grupo (o Testcontainers sobe o Postgres 18, o da produção)
         working-directory: api
         env:
           # Maven privado herda permissões do repo produtor; leitura entre repos pode exigir PAT classic.
           GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
+          GRUPO: ${{ matrix.grupo }}
+          GRUPOS: ${{ strategy.job-total }}
+          VIGIA_PILHAS_APOS: '900' # 15 min; a estimativa para um grupo é de cerca de 9
         # 2 processos, cada um com o seu Postgres; com 3 o runner cancelava aos ~18 min (22/12). Teto de heap: o Spring guarda os contextos já
         # fechados em cache "soft", que só esvazia quando o heap aperta; no padrão (4 GB por JVM) as duas enchem a máquina de 16 GB e o runner
         # para de responder (PR #505, 23/12); o SoftRefLRUPolicyMSPerMB solta esse cache cedo. Falta de heap derruba a JVM na hora, com erro no log. O vigia mostra a memória a cada minuto e, aos
-        # 35 min, as pilhas e as travas; o timeout derruba o Maven antes do limite do job, para o log e os passos finais saírem.
-        run: bash ../.github/scripts/vigia-dos-testes.sh timeout -k 1m 50m mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q verify -DforkCount=2 -DreuseForks=true "-DargumentosLocais=-Xmx2500m -XX:SoftRefLRUPolicyMSPerMB=50 -XX:+ExitOnOutOfMemoryError"
+        # 15 min, as pilhas e as travas; o timeout derruba o Maven antes do limite do job, para o log e os passos finais saírem.
+        run: |
+          opcao="$(cd .. && bash .github/scripts/api-grupos.sh selecionar "$GRUPO" "$GRUPOS" "$RUNNER_TEMP/grupo.txt")"
+          bash ../.github/scripts/vigia-dos-testes.sh timeout -k 1m 25m mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q test "$opcao" -DforkCount=2 -DreuseForks=true "-DargumentosLocais=-Xmx2500m -XX:SoftRefLRUPolicyMSPerMB=50 -XX:+ExitOnOutOfMemoryError"
+          mkdir "$RUNNER_TEMP/saida"
+          cp target/jacoco.exec "$RUNNER_TEMP/saida/jacoco-$GRUPO.exec"
+          ls target/surefire-reports | sed -n 's/^TEST-\(.*\)\.xml$/\1/p' > "$RUNNER_TEMP/saida/classes-$GRUPO.txt"
+      - name: Guardar a cobertura e as classes que rodaram
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-grupo-${{ matrix.grupo }}
+          path: ${{ runner.temp }}/saida
+          retention-days: 1
+          overwrite: true
+
+  # Fecha o `mvn verify`: nenhuma classe de teste de fora, cobertura mínima sobre a soma dos grupos e o pacote do jar. O nome é o que o
+  # reaproveitamento de árvore, as imagens e a publicação conhecem. `always()`: grupo que falhou tem de deixar este job VERMELHO, nunca
+  # pulado (as imagens aceitam teste pulado).
+  testar-api:
+    needs: [escopo, testar-api-grupo]
+    if: always() && needs.escopo.outputs.api == 'true' && needs.escopo.outputs.reaproveitar-api != 'true'
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Todos os grupos passaram?
+        env:
+          RESULTADO: ${{ needs.testar-api-grupo.result }}
+        run: |
+          echo "testar-api-grupo: $RESULTADO"
+          [ "$RESULTADO" = success ]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: api/pom.xml
+          server-id: github
+          server-username-env-var: GITHUB_ACTOR
+          server-password-env-var: GITHUB_TOKEN
+          settings-path: ${{ runner.temp }}/maven
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: api-grupo-*
+          path: ${{ runner.temp }}/saida
+          merge-multiple: true
+      - name: Toda classe de teste rodou em algum grupo
+        run: bash .github/scripts/api-grupos.sh conferir "$RUNNER_TEMP/saida"
+      - name: Cobertura mínima e pacote (o resto do mvn verify)
+        working-directory: api
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
+        # Juntar arquivos .exec é o mesmo que o agente do JaCoCo faz ao gravar de várias JVMs no mesmo arquivo. Sem o arquivo o JaCoCo
+        # pula a conferência calado, por isso o `cat` falha o passo quando não há o que juntar.
+        run: |
+          mkdir -p target
+          cat "$RUNNER_TEMP"/saida/jacoco-*.exec > target/jacoco.exec
+          mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q verify -Dmaven.test.skip=true
       - name: Registrar a árvore aprovada (pull request)
         id: arvore
         if: github.event_name == 'pull_request'

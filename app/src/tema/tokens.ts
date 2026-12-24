@@ -848,6 +848,24 @@ export const COR_DA_PATENTE: Record<'FERRO' | 'BRONZE' | 'PRATA' | 'OURO' | 'PLA
   FERRO: '#676D74', BRONZE: '#A2592F', PRATA: '#4D718A', OURO: '#8C6607', PLATINA: '#237875', DIAMANTE: '#4562D9',
   MESTRE: '#AB37BD', LENDA: '#D02833',
 };
+/**
+ * A subida de patente (23/12): a pedra é a cor da patente (no Ouro, mais viva), a luz pinta raios, anéis, contorno e enfeites
+ * no fundo escuro, e o claro, a ponta deles. Só desenho: nunca é cor de texto pequeno nem fala sozinha.
+ */
+export const PEDRA_DA_PATENTE: typeof COR_DA_PATENTE = { ...COR_DA_PATENTE, OURO: '#A97A0A' };
+export const LUZ_DA_PATENTE: typeof COR_DA_PATENTE = {
+  FERRO: '#AEB6BF', BRONZE: '#F0A06B', PRATA: '#A6CFE9', OURO: '#FFCB52', PLATINA: '#62DDD5', DIAMANTE: '#93AAFF',
+  MESTRE: '#EE92FB', LENDA: '#FFB347',
+};
+export const CLARO_DA_PATENTE: typeof COR_DA_PATENTE = {
+  FERRO: '#E9EDF1', BRONZE: '#FFDCC2', PRATA: '#EDF8FF', OURO: '#FFF1C6', PLATINA: '#DAFFFC', DIAMANTE: '#E6ECFF',
+  MESTRE: '#FCE6FF', LENDA: '#FFEBCB',
+};
+/** A coroa e o fogo da Lenda. */
+export const FOGO_DA_LENDA = { claro: '#FFF3CF', ouro: '#FFB62E', brasa: '#FF5A3C' } as const;
+/** O branco e o preto da luz: o clarão, o brilho que passa e o número no símbolo; a sombra das facetas. */
+export const BRANCO_DA_LUZ = '#FFFFFF';
+export const PRETO_DA_SOMBRA = '#000000';
 
 export function contraste(a: string, b: string): number {
   const [claro, escuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);

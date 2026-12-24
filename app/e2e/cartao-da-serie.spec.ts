@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Carga, PainelAluno, RegistroEnvio, Serie } from '../src/api/tipos';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { json, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Cartão da série do aluno, cinco ajustes do vídeo de uso real (`docs/planos/cartao-da-serie-ajustes-14-12.md`): repetições
@@ -112,23 +113,23 @@ for (const largura of [320, 360, 412]) {
     await page.goto(EXERCICIO);
     const cartao = page.getByTestId('serie-ws1');
     await peso(page).fill('102,5');
-    const caixa = (await cartao.boundingBox())!;
+    const caixa = (await caixaParada(cartao))!;
     for (const n of [6, 8]) {
-      const b = (await rapida(page, n).boundingBox())!;
+      const b = (await caixaParada(rapida(page, n)))!;
       expect(b.x).toBeGreaterThanOrEqual(caixa.x);
       expect(b.x + b.width).toBeLessThanOrEqual(caixa.x + caixa.width);
     }
     await rapida(page, 8).click();
     await marcar(page).click();
-    const e = (await editar(page).boundingBox())!;
-    const c = (await marcar(page).boundingBox())!;
+    const e = (await caixaParada(editar(page)))!;
+    const c = (await caixaParada(marcar(page)))!;
     // A série feita fecha numa linha (sanfona, 15/12): o lápis e o ✓ com o alvo mínimo de 44.
     expect(Math.round(e.height)).toBe(44);
     expect(Math.round(c.height)).toBe(44);
     expect(Math.abs(e.y + e.height / 2 - (c.y + c.height / 2))).toBeLessThan(2);
     expect(e.x + e.width).toBeLessThanOrEqual(c.x);
     // O resumo "102,5 kg × 8" cabe numa linha.
-    const resumo = (await page.getByLabel('Série 1 feita: 102,5 kg × 8', { exact: true }).boundingBox())!;
+    const resumo = (await caixaParada(page.getByLabel('Série 1 feita: 102,5 kg × 8', { exact: true })))!;
     expect(resumo.height).toBeLessThan(40);
     const rolaDeLado = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(rolaDeLado).toBe(false);
@@ -146,18 +147,18 @@ for (const largura of [320, 360, 412]) {
     await expect(page.getByText('sugerido', { exact: true })).toHaveCount(0);
     // O placeholder das reps é o número sugerido ou o traço, nunca a palavra "reps" (que é o sufixo).
     await expect(reps(page)).toHaveAttribute('placeholder', /^(\d+|—)$/);
-    const cartao = (await page.getByTestId('serie-ws1').boundingBox())!;
+    const cartao = (await caixaParada(page.getByTestId('serie-ws1')))!;
     const rodape = page.getByTestId('rodape-da-serie-1');
-    const caixaDoCampo = (await reps(page).locator('xpath=..').boundingBox())!;
+    const caixaDoCampo = (await caixaParada(reps(page).locator('xpath=..')))!;
     for (const n of [6, 8]) {
-      const b = (await rodape.getByRole('button', { name: `Preencher ${n} repetições na série 1`, exact: true }).boundingBox())!;
+      const b = (await caixaParada(rodape.getByRole('button', { name: `Preencher ${n} repetições na série 1`, exact: true })))!;
       expect(b.y).toBeGreaterThanOrEqual(caixaDoCampo.y + caixaDoCampo.height); // embaixo dos campos
       expect(b.x + b.width).toBeLessThanOrEqual(cartao.x + cartao.width); // dentro do cartão
       expect(b.height).toBeGreaterThanOrEqual(30); // chip de 32 px (o hitSlop leva o toque a 44)
     }
     // À direita do rodapé: o chip do 8 termina perto da borda direita do rodapé.
-    const doRodape = (await rodape.boundingBox())!;
-    const oito = (await rapida(page, 8).boundingBox())!;
+    const doRodape = (await caixaParada(rodape))!;
+    const oito = (await caixaParada(rapida(page, 8)))!;
     expect(doRodape.x + doRodape.width - (oito.x + oito.width)).toBeLessThan(4);
     const antes = doRodape.height;
     await rapida(page, 6).click();
@@ -165,6 +166,6 @@ for (const largura of [320, 360, 412]) {
     // Preenchido, os chips continuam e o do 6 acende; o rodapé não muda de altura.
     await expect(rapida(page, 6)).toHaveAttribute('aria-pressed', 'true');
     await expect(rapida(page, 8)).toBeVisible();
-    expect((await rodape.boundingBox())!.height).toBe(antes);
+    expect((await caixaParada(rodape))!.height).toBe(antes);
   });
 }

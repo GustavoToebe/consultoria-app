@@ -15,6 +15,7 @@ import { CODIGO_CONTRATO_FECHADO_VIGENTE, travaDoInativar } from '../../../domin
 import { espaco, LARGURA_LISTA } from '../../../tema/tokens';
 import { CabecalhoDaFicha } from '../../../treinador/CabecalhoDaFicha';
 import { CartaoAcesso } from '../../../treinador/CartaoAcesso';
+import { CartaoPrazoDeAcesso } from '../../../treinador/CartaoPrazoDeAcesso';
 import { CartaoExames } from '../../../treinador/CartaoExames';
 import { CartaoEvolucaoRespostas } from '../../../treinador/CartaoEvolucaoRespostas';
 import { CartaoFrequencia, useAcompanhamentoDoAluno } from '../../../treinador/CartaoFrequencia';
@@ -266,7 +267,7 @@ export default function FichaAluno() {
       case 'dadosDoAluno': return <DadosDoAluno aluno={a} padrao={padrao} metaPadrao={daConsultoria?.meta ?? null} aoAlterar={definir} editando={editando} aoEditar={setEditando} colunas={colunas} />;
       // Bloco próprio (guia de 11/11, pág. 34; compacto desde 23/11): situação, conta vinculada e as formas de dar o acesso.
       case 'acessoAoApp':
-        return <View ref={acessoRef} nativeID="acesso-ao-app" onLayout={() => setAcessoMedido((n) => n + 1)} style={esticar ? estilos.esticar : undefined}><CartaoAcesso aluno={a} aoAlterar={definir} esticar={esticar} /></View>;
+        return <View ref={acessoRef} nativeID="acesso-ao-app" onLayout={() => setAcessoMedido((n) => n + 1)} style={[estilos.pilha, esticar ? estilos.esticar : undefined]}><CartaoAcesso aluno={a} aoAlterar={definir} esticar={esticar} /><CartaoPrazoDeAcesso aluno={a} /></View>;
       case 'planoContratado':
         return <CartaoPlanoContratado key={geracaoFinanceiro} alunoId={a.id} ativo={a.ativo} anonimizado={a.anonimizado} alunoNome={a.nome} telefoneAluno={a.telefone}
           dataNascimento={a.dataNascimento} alunoAcessoMotivo={a.acessoDesativadoMotivo} aoAlterarAluno={definir} esticar={esticar}
@@ -462,6 +463,7 @@ const estilos = StyleSheet.create({
   contagem: { flexGrow: 1, flexShrink: 1, flexBasis: 420, minWidth: 0 },
   blocoDoProgresso: { gap: espaco(3) },
   esticar: { flexGrow: 1 },
+  pilha: { gap: espaco(1.5) },
 });
 
 /**

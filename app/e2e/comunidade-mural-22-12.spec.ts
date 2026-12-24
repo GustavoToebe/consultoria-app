@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { PostDoMural } from '../src/api/comunidadeTipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
-import { colunasDosCartoes, conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar, lerCartoes, vigiarConsole } from './layoutEstavel';
+import { caixaParada, colunasDosCartoes, conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar, lerCartoes, vigiarConsole } from './layoutEstavel';
 import { fotoFalsa, grupoFalso, muralDaEquipeFalso, postFalso } from './mural-falso';
 
 /**
@@ -38,7 +38,7 @@ const CAPTURAS = process.env.CAPTURAS_DIR;
 const CARTOES = '[data-testid^="coluna-livre-"] > *';
 const cartoes = `css:${CARTOES}`;
 const publicacao = (page: Page, texto: string) => page.locator(CARTOES).filter({ hasText: texto });
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const FOTO = pngDeCor(8, [90, 120, 160]);
 
 async function abrirMural(page: Page, posts: readonly PostDoMural[] = POSTS, rotas: RespostasApi = {}, permissoes = ['TREINO_LER', 'COMUNIDADE_MODERAR']) {

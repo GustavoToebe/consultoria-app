@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ConteudoDieta, ItemDieta, PastaDoAluno, Sessao, VersaoDetalhe } from '../src/api/tipos';
 import { fixarHoje, sessaoDeAluno, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Dieta do aluno (25/11, T-218): "Fibra —" quando falta (itens, total da opção e Total do dia, com "■ Fibra" na legenda);
@@ -104,14 +105,14 @@ for (const largura of [390, 1280, 1920]) {
 
       // Empilhados no celular (Medicação, depois Suplementação). Na tela larga (28/11) os dois na principal, embaixo das
       // refeições e fora do apoio: Suplementação | Medicação lado a lado na faixa larga, um embaixo do outro na normal (1280).
-      const a = (await medicacao.boundingBox())!;
-      const b = (await suplementacao.boundingBox())!;
+      const a = (await caixaParada(medicacao))!;
+      const b = (await caixaParada(suplementacao))!;
       if (largura >= 1280) {
         const resumo = page.getByRole('complementary', { name: 'Resumo da dieta' });
         await expect(resumo).toBeVisible();
         await expect(resumo.getByRole('heading', { name: 'Suplementação', exact: true })).toHaveCount(0);
-        const almoco = (await page.getByText('Almoço', { exact: true }).boundingBox())!;
-        const ap = (await resumo.boundingBox())!;
+        const almoco = (await caixaParada(page.getByText('Almoço', { exact: true })))!;
+        const ap = (await caixaParada(resumo))!;
         for (const c of [a, b]) {
           expect(c.y).toBeGreaterThan(almoco.y);
           expect(c.x + c.width).toBeLessThan(ap.x);

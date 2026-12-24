@@ -10,6 +10,7 @@ import {
   CHAVE_PIX_FALSA, COBRANCA_ATRASADA, estadoFinanceiro, FORMAS_COM_PIX, LINK_DE_PAGAMENTO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro,
   sessaoComFinanceiro, type EstadoFinanceiro,
 } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Correções da revisão de front do Financeiro, Fase 1: a cópia recusada pelo navegador nunca vira "copiado" (lote de links e
@@ -98,7 +99,7 @@ for (const largura of [390, 1280]) {
     const nomes = await nomesDasAcoesDoLote(page);
     expect(nomes).toEqual(['Registrar pagamento (2)', 'Gerar links', 'Lembrar no WhatsApp', 'Renegociar', 'Exportar', 'Cancelar']);
     for (const botao of await barra.getByRole('button').all()) {
-      const caixa = await botao.boundingBox();
+      const caixa = await caixaParada(botao);
       expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect((caixa?.x ?? 0) + (caixa?.width ?? 0)).toBeLessThanOrEqual(largura);
     }
@@ -161,8 +162,8 @@ test('avulsa no celular com a tela baixa (teclado aberto, ~480 px): o rodapé da
   await folha.getByRole('checkbox', { name: 'Aluno Fictício 001' }).click();
   await folha.getByRole('button', { name: 'Continuar' }).click();
   await folha.getByRole('textbox', { name: 'Descrição' }).focus();
-  const continuar = await folha.getByRole('button', { name: 'Continuar' }).boundingBox();
-  const campo = await folha.getByRole('textbox', { name: 'Descrição' }).boundingBox();
+  const continuar = await caixaParada(folha.getByRole('button', { name: 'Continuar' }));
+  const campo = await caixaParada(folha.getByRole('textbox', { name: 'Descrição' }));
   expect((continuar?.y ?? 0) + (continuar?.height ?? 0)).toBeLessThanOrEqual(480);
   expect((campo?.y ?? 0) + (campo?.height ?? 0)).toBeLessThanOrEqual(continuar?.y ?? 0);
   await semRolagemHorizontal(page);
@@ -177,8 +178,8 @@ for (const tema of ['ESCURO', 'AREIA'] as const) {
     const { errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: [{ ...BRUNA }, { ...CAIO }, { ...DORA }] }));
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna/ }).click();
     // D18: no lugar das fileiras de largura igual, a barra empilha: a ação principal fica abaixo da contagem, na mesma borda.
-    const contagem = await page.getByText('1 cobrança selecionada').boundingBox();
-    const registrar = await page.getByRole('button', { name: 'Registrar pagamento (1)' }).boundingBox();
+    const contagem = await caixaParada(page.getByText('1 cobrança selecionada'));
+    const registrar = await caixaParada(page.getByRole('button', { name: 'Registrar pagamento (1)' }));
     expect(registrar?.y ?? 0).toBeGreaterThan((contagem?.y ?? 0) + (contagem?.height ?? 0));
     expect(Math.abs((registrar?.x ?? 0) - (contagem?.x ?? 0))).toBeLessThan(1);
     await semRolagemHorizontal(page);

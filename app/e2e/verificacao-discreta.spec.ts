@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { erroApi, json, rotasDoCadastroDeTreinador, simularApi, type PedidoFalso } from './api-falsa';
 import { preencherTudo } from './cadastro-falso';
 import { CODIGO, paginaPublica } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /*
  * Verificação humana discreta (Turnstile com `appearance: 'interaction-only'`): na maioria das vezes o quadro nem aparece e
@@ -119,13 +120,13 @@ test('quadro escondido não ocupa espaço: o botão fica no mesmo lugar que sem 
   const botao = page.getByRole('button', { name: 'Entrar', exact: true });
   await page.goto('/treinador/entrar');
   await expect(botao).toBeVisible();
-  const semVerificacao = (await botao.boundingBox())!.y;
+  const semVerificacao = (await caixaParada(botao))!.y;
 
   ligada = true;
   await page.goto('/treinador/entrar');
   await widgetDesenhado(page);
   await expect(botao).toBeVisible();
-  expect((await botao.boundingBox())!.y).toBe(semVerificacao);
+  expect((await caixaParada(botao))!.y).toBe(semVerificacao);
   await expect(page.getByText(ANUNCIO)).toHaveCount(0);
 });
 
@@ -136,7 +137,7 @@ test('desafio visível: a área cresce acima do botão e o leitor de tela é avi
   const botao = page.getByRole('button', { name: 'Entrar', exact: true });
   await page.goto('/treinador/entrar');
   await widgetDesenhado(page);
-  const escondido = (await botao.boundingBox())!.y;
+  const escondido = (await caixaParada(botao))!.y;
 
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await api(page);
@@ -147,8 +148,8 @@ test('desafio visível: a área cresce acima do botão e o leitor de tela é avi
   await expect(desafio).toBeVisible();
   // O quadro entra no fluxo: 65 px inteiros, acima do botão sem sobrepor, e o botão desce.
   await expect.poll(async () => (await desafio.boundingBox())!.height).toBe(65);
-  const quadro = (await desafio.boundingBox())!;
-  const posicao = (await botao.boundingBox())!.y;
+  const quadro = (await caixaParada(desafio))!;
+  const posicao = (await caixaParada(botao))!.y;
   expect(posicao).toBeGreaterThan(escondido);
   expect(posicao).toBeGreaterThanOrEqual(quadro.y + quadro.height);
   await expect(page.locator('[aria-live="polite"]').filter({ hasText: ANUNCIO })).toHaveCount(1);

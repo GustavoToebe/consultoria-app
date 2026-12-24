@@ -5,6 +5,7 @@ import type { Receita } from '../src/api/tipos';
 import { SUBTITULO_DO_MODELO } from '../src/dominio/planoDoAluno';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { BIBLIOTECA, conteudoDoPlano } from './editor-inspetor.dados';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Cabeçalho do "Montar treino" do modelo (`SERIE-ABERTA.md` 0.1; 10/12: o arranjo do editor de treino do aluno). Na web a
@@ -73,7 +74,7 @@ for (const largura of [1280, 1920]) {
       await expect(page.getByTestId('faixa-do-estado')).toHaveCount(0);
 
       // Lápis logo depois do título e antes do ⓘ, na mesma linha.
-      const [t, l, i] = [await titulo.boundingBox(), await lapis.boundingBox(), await info.boundingBox()];
+      const [t, l, i] = [await caixaParada(titulo), await caixaParada(lapis), await caixaParada(info)];
       expect(l!.x).toBeGreaterThan(t!.x + t!.width - 2);
       expect(i!.x).toBeGreaterThan(l!.x + l!.width - 2);
       expect(Math.abs(l!.y - i!.y)).toBeLessThan(4);
@@ -84,7 +85,7 @@ for (const largura of [1280, 1920]) {
       const desfazer = page.getByRole('button', { name: 'Desfazer: nada para desfazer' });
       const refazer = page.getByRole('button', { name: 'Refazer: nada para refazer' });
       await expect(desfazer).toBeDisabled();
-      const caixas = await Promise.all([aplicar(page), validacao(page), salvamento(page), desfazer, refazer, salvar(page)].map(async (x) => (await x.boundingBox())!));
+      const caixas = await Promise.all([aplicar(page), validacao(page), salvamento(page), desfazer, refazer, salvar(page)].map(async (x) => (await caixaParada(x))!));
       for (let k = 1; k < caixas.length; k++) expect(caixas[k].x).toBeGreaterThan(caixas[k - 1].x + caixas[k - 1].width - 2);
       const ultima = caixas[caixas.length - 1];
       expect(ultima.x + ultima.width).toBeGreaterThan(largura - 80);
@@ -134,7 +135,7 @@ test('celular (390): sem faixa única nem dica; o motivo fica escrito sob "Aplic
   // A faixa grudada é a barra de ações, não o cabeçalho: o título rola com o conteúdo.
   await expect(faixa(page).getByRole('heading', { level: 1 })).toHaveCount(0);
   for (const nome of ['Salvar modelo', 'Aplicar ao aluno']) {
-    const c = (await page.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+    const c = (await caixaParada(page.getByRole('button', { name: nome, exact: true })))!;
     expect(c.x).toBeGreaterThanOrEqual(0);
     expect(c.x + c.width).toBeLessThanOrEqual(390);
   }

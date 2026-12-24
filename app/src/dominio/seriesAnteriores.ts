@@ -1,6 +1,7 @@
-import type { AnteriorDoExercicio, AnterioresDoPacote, EtapaRegistrada, ExercicioPlano, SerieAnterior } from '../api/tipos';
+import type { AnteriorDoExercicio, AnterioresDoPacote, Configuracao, EtapaRegistrada, ExercicioPlano, SerieAnterior } from '../api/tipos';
 import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
 import { dataCurta } from './formatos';
+import { ehSerieSomenteGuia } from './metodologia';
 import { TEXTO_FEITO_SEM_CARGA } from './relatorio';
 import { lerCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 import type { MontagemDoAparelho } from './aparelho';
@@ -8,8 +9,9 @@ import type { MontagemDoAparelho } from './aparelho';
 /**
  * Coluna "Anterior" do treino ao vivo (frente Engajamento, passo 0.3): o que o aluno fez na mesma série da última vez
  * ("60 kg × 8"). Espelho de `api/.../anteriores/SeriesAnteriores.java` (mudou uma, mude a outra):
- * - "última vez" = a data mais recente, antes do dia na tela, com série feita do exercício; nela, com o exercício em mais
- *   de uma linha do plano, vale a primeira na ordem do plano;
+ * - "última vez" = a data mais recente, antes do dia na tela, com série feita do exercício que não seja aquecimento nem
+ *   feeder (anotados sozinhos, não escondem a última série de trabalho; exercício que só tem eles usa a data deles); nela,
+ *   com o exercício em mais de uma linha do plano, vale a primeira na ordem do plano;
  * - "a mesma série" = mesmo código de tipo e mesma ordem dentro dele no exercício (a 2ª WS com a 2ª WS), então funciona
  *   depois de o plano mudar de versão ou de pasta; série que não casa mostra "—"; cardio não tem coluna;
  * - nada é estimado: carga e repetições como foram registradas.
@@ -62,6 +64,8 @@ export interface EntradaDaUltimaVez {
   registros: readonly RegistroParaAnterior[];
   /** Exercícios da versão em uso, na ordem do plano (todas as sessões): acham a série de um registro desta versão. */
   exerciciosDaVersao: readonly ExercicioPlano[];
+  /** A da versão em uso: diz quais séries são aquecimento ou feeder. */
+  metodologia: Configuracao | null | undefined;
 }
 
 /** A última vez do exercício antes da data, ou `null` (nunca feito, cardio ou chave desligada). */
@@ -73,12 +77,21 @@ export function ultimaVez(entrada: EntradaDaUltimaVez): AnteriorDoExercicio | nu
   const mesmoExercicio = (r: RegistroParaAnterior) =>
     exercicio.exercicioId ? r.exercicioId === exercicio.exercicioId : r.exercicioUid === exercicio.uid;
   const daVersao = entrada.registros.filter((r) => r.planoVersaoId === versaoId && r.concluida && r.data < data && mesmoExercicio(r));
-  const ultimaData = daVersao.reduce<string | null>((m, r) => (m == null || r.data > m ? r.data : m), null);
+  const ehGuia = (r: RegistroParaAnterior) => {
+    const ex = entrada.exerciciosDaVersao.find((e) => e.uid === r.exercicioUid);
+    const serie = ex?.series.find((s) => s.uid === r.serieUid);
+    return !!ex && !!serie && ehSerieSomenteGuia(serie, ex, entrada.metodologia);
+  };
+  const contam = daVersao.filter((r) => !ehGuia(r));
+  // Só aquecimento ou feeder nesta versão: a série de trabalho de outra versão (do pacote) não some por causa deles.
+  if (!contam.length && pacote) return pacote;
+  const base = contam.length ? contam : daVersao;
+  const ultimaData = base.reduce<string | null>((m, r) => (m == null || r.data > m ? r.data : m), null);
   // Mesma data: vale o do aparelho (inclui o que mudou depois do pacote baixado).
   if (ultimaData == null || (pacote && pacote.data > ultimaData)) return pacote;
   const indice = (uid: string) => entrada.exerciciosDaVersao.findIndex((e) => e.uid === uid);
   const doDia = daVersao.filter((r) => r.data === ultimaData);
-  const linha = doDia.map((r) => r.exercicioUid).reduce((a, b) => (indice(b) >= 0 && (indice(a) < 0 || indice(b) < indice(a)) ? b : a));
+  const linha = base.filter((r) => r.data === ultimaData).map((r) => r.exercicioUid).reduce((a, b) => (indice(b) >= 0 && (indice(a) < 0 || indice(b) < indice(a)) ? b : a));
   const ex = entrada.exerciciosDaVersao[indice(linha)];
   if (!ex) return pacote;
   const posicoes = posicoesNoTipo(ex);

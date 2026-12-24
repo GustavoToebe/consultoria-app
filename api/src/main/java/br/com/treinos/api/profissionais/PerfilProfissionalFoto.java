@@ -11,7 +11,7 @@ import org.hibernate.annotations.TenantId;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Foto do perfil profissional (1:1, V251): JPEG já regravado sem metadados. Os bytes nunca vão a log nem a {@code toString}. */
+/** Foto do perfil profissional (1:1, V290): JPEG já regravado sem metadados. Os bytes nunca vão a log nem a {@code toString}. */
 @Entity
 @Table(name = "perfil_profissional_foto")
 public class PerfilProfissionalFoto {

@@ -178,7 +178,7 @@ class InscricoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(pagina.path("consultoria").path("nome").asString()).startsWith("Consultoria ");
         // A marca, o texto, os campos fixos visíveis e as perguntas: nada da fila nem da equipe.
         assertThat(pagina.propertyNames()).containsExactlyInAnyOrder("consultoria", "texto", "textoVersao", "aberta",
-                "campos", "perguntas", "questionarioId", "questionarioNome", "proximoQuestionarioCodigo", "planos", "mostrarPrecoDosPlanos", "perguntarPlano", "emailObrigatorio");
+                "campos", "perguntas", "questionarioId", "questionarioNome", "proximoQuestionarioCodigo", "planos", "mostrarPrecoDosPlanos", "perguntarPlano", "emailObrigatorio", "oferta");
         String versaoDoTexto = pagina.path("textoVersao").asString();
         assertThat(versaoDoTexto).hasSize(64);
         assertThat(pagina.path("consultoria").propertyNames()).containsExactlyInAnyOrder("id", "nome", "corPrimaria",

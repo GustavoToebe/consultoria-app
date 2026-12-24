@@ -22,11 +22,11 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
 
     /**
      * Sem aluno no id do caminho, por prefixo: catálogo e conteúdo da consultoria (biblioteca, modelos, questionários, vitrine,
-     * WhatsApp, planos comerciais, lançamentos sem aluno, conta, equipe e tags).
+     * WhatsApp, planos comerciais, lançamentos sem aluno, conta, equipe, tags e posts editoriais, que não têm aluno).
      */
     private static final List<String> SEM_ALUNO = List.of("/alimentos", "/exercicios", "/ergogenicos", "/receitas", "/pastas-modelos",
             "/questionarios", "/vitrine", "/whatsapp", "/financeiro/planos", "/financeiro/lancamentos", "/financeiro/overtraining-pay",
-            "/minha-conta", "/perfis", "/perfis-profissionais", "/usuarios", "/tags-de-alunos", "/contratos/modelos", "/layouts", "/notificacoes", "/agente");
+            "/minha-conta", "/perfis", "/perfis-profissionais", "/usuarios", "/tags-de-alunos", "/contratos/modelos", "/layouts", "/notificacoes", "/agente", "/posts");
 
     /**
      * Sem aluno no id do caminho, padrão exato (rota nova por id sob estes prefixos falha aqui e pede decisão): agenda pessoal do
@@ -44,7 +44,7 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
             "/comunidade/aulas/{id}", "/comunidade/aulas/{id}/comentarios", "/comunidade/aulas/comentarios/{id}",
             "/comunidade/capas/{id}",
             "/comunidade/desafios/{id}", "/comunidade/desafios/{id}/cancelar", "/comunidade/desafios/{id}/premio-entregue",
-            "/comunidade/desafios/{id}/publicar", "/comunidade/desafios/{id}/revisao",
+            "/comunidade/desafios/{id}/publicar", "/comunidade/desafios/{id}/revisao", "/comunidade/desafios/{id}/encerrar",
             "/comunidade/mural/{id}", "/comunidade/mural/{id}/comentarios",
             "/comunidade/mural/comentarios/{id}", "/comunidade/mural/fotos/{id}", "/comunidade/mural/{id}/denuncias/dispensar",
             "/comunidade/mural/{id}/fixar", "/comunidade/mural/{id}/reacoes/{codigo}", "/comunidade/mural/{id}/votos",

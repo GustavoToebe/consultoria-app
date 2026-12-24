@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, Atualizacao } from '../src/api/tipos';
 import { ALUNO, PERMISSOES_TREINADOR as BASE, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Cabeçalho do aluno (18/11, `docs/planos/ficha-do-aluno-cabecalho.md`): a seta "Voltar para Alunos" e a trilha numa linha;
@@ -50,6 +51,10 @@ async function abrir(page: Page, o: { largura?: number; ficha?: AlunoDetalhe; ur
     [`GET /alunos/${ALUNO_ID}/atividade-recente`]: { corpo: { itens: [] } },
     [`GET /alunos/${ALUNO_ID}/atualizacao`]: { corpo: SEM_ATUALIZACAO },
     [`GET /alunos/${ALUNO_ID}/execucoes`]: { corpo: [] },
+    // Os cartões do Resumo pedem estas depois do resto da ficha: sem elas, a conferência final só passava por chegar antes.
+    [`GET /alunos/${ALUNO_ID}/agua`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/atualizacoes/evolucao`]: { corpo: { limite: 6, atualizacoes: 0, series: [] } },
   });
   await page.goto(o.url ?? `/treinador/alunos/${ALUNO_ID}`);
   await expect(page.getByRole('heading', { level: 1, name: ALUNO.nome })).toBeVisible();
@@ -79,19 +84,19 @@ for (const largura of [1280, 390]) {
     const trilha = page.getByRole('navigation', { name: 'Trilha' });
     await expect(trilha.getByRole('link', { name: 'Alunos' })).toBeVisible();
     await expect(page.locator('h1, [role="heading"][aria-level="1"]')).toHaveCount(1);
-    const seta = (await voltar(page).boundingBox())!;
+    const seta = (await caixaParada(voltar(page)))!;
     expect([Math.round(seta.width), Math.round(seta.height)]).toEqual([44, 44]);
 
     // D5: a seta (o desenho), a foto e as abas partem da mesma borda esquerda.
-    const foto = (await page.getByRole('button', { name: 'Ver foto de perfil', exact: true }).boundingBox())!;
-    const abas = (await page.getByRole('tablist').boundingBox())!;
-    const desenhoDaSeta = (await voltar(page).locator('svg').boundingBox())!;
+    const foto = (await caixaParada(page.getByRole('button', { name: 'Ver foto de perfil', exact: true })))!;
+    const abas = (await caixaParada(page.getByRole('tablist')))!;
+    const desenhoDaSeta = (await caixaParada(voltar(page).locator('svg')))!;
     expect(Math.abs(foto.x - abas.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(desenhoDaSeta.x - foto.x)).toBeLessThanOrEqual(1);
     expect(Math.round(foto.width)).toBe(56);
     // 20 px do fim da linha do nome até as abas.
-    const h1 = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
-    const menu = (await page.getByRole('button', { name: 'Mais ações do aluno', exact: true }).boundingBox())!;
+    const h1 = (await caixaParada(page.getByRole('heading', { level: 1 })))!;
+    const menu = (await caixaParada(page.getByRole('button', { name: 'Mais ações do aluno', exact: true })))!;
     if (largura >= 600) {
       // Selo e ⋯ à direita, na linha do nome.
       expect(menu.x).toBeGreaterThan(h1.x + h1.width);
@@ -144,7 +149,7 @@ test('chips: a data completa na dica ao passar o mouse e o do plano abre a aba P
 
 test('390px: os chips quebram linha sem passar da tela', async ({ page }) => {
   await abrir(page, { largura: 390 });
-  const caixa = (await page.getByTestId('chips-do-cabecalho').boundingBox())!;
+  const caixa = (await caixaParada(page.getByTestId('chips-do-cabecalho')))!;
   expect(caixa.x + caixa.width).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -182,7 +187,7 @@ for (const largura of [390, 1280]) {
     const copiado = () => page.evaluate(() => (window as unknown as { __copiado?: string }).__copiado);
 
     const copiarTelefone = page.getByRole('button', { name: `Copiar telefone de ${ALUNO.nome}`, exact: true });
-    const caixa = (await copiarTelefone.boundingBox())!;
+    const caixa = (await caixaParada(copiarTelefone))!;
     expect(Math.min(caixa.width, caixa.height)).toBeGreaterThanOrEqual(44);
     await copiarTelefone.click();
     await expect(page.getByText('Telefone copiado.')).toBeVisible();

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { QuestionarioDetalhe } from '../src/api/tipos';
 import { json } from './api-falsa';
 import { abrirEditor, ANAMNESE, ANAMNESE_ID } from './editor-questionario.dados';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Resumo no fim do índice "Nesta página" do editor de questionário (pedido do Gustavo, 14/12; plano
@@ -65,8 +66,8 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     const { trilho, cheio } = await proporcao.evaluate((el) => ({ trilho: el.getBoundingClientRect().width, cheio: (el.firstElementChild as HTMLElement).getBoundingClientRect().width }));
     expect(Math.abs(cheio / trilho - 21 / 57)).toBeLessThan(0.02);
     // Sem buraco: três numa linha, ou dois em cima e o terceiro na linha toda.
-    const caixas = await Promise.all(cartoes.map(async (c) => (await c.boundingBox())!));
-    const linha = (await resumo.boundingBox())!;
+    const caixas = await Promise.all(cartoes.map(async (c) => (await caixaParada(c))!));
+    const linha = (await caixaParada(resumo))!;
     if (Math.abs(caixas[2].y - caixas[0].y) > 1) {
       expect(Math.abs(caixas[1].y - caixas[0].y)).toBeLessThanOrEqual(1);
       expect(Math.abs(caixas[2].width - linha.width)).toBeLessThanOrEqual(1);

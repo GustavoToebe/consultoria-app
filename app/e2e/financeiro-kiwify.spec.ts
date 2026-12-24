@@ -8,6 +8,7 @@ import { fixarHoje, sessaoDeAluno } from './aluno';
 import { COBRANCA_ATRASADA, escolherPeriodicidade, estadoFinanceiro, FORMAS_COM_PIX, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { CREDENCIAIS_FALSAS, estadoKiwify, KIWIFY_CONFIGURADA, rotasDaKiwify, URL_DO_WEBHOOK, type EstadoKiwify } from './kiwify-falso';
 import { abrirCobrar, abrirMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Kiwify automática (D16 a D20, frente F7): a configuração na aba Recebimento (chave desligada, não configurada, 422, configurada
@@ -295,7 +296,7 @@ test('sem conexão ao buscar: mensagem de erro e "Tentar de novo"', async ({ pag
 // ---------------------------------------------------------------------------------------------------------------------
 
 const caixaDoCartao = async (page: Page, titulo: string) =>
-  (await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) }).boundingBox())!;
+  (await caixaParada(page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) })))!;
 type Caixa = Awaited<ReturnType<typeof caixaDoCartao>>;
 
 /** Lado a lado: mesmo topo e mesma largura; empilhados: a Kiwify embaixo da InfinitePay, na mesma largura. */
@@ -340,7 +341,7 @@ for (const largura of [1920, 2560, 1280, 390]) {
       // As três colunas começam na mesma linha (e terminam na mesma, conferido no fim): o título da seção "Integrações externas" no topo das formas e da prévia, e os
       // cartões logo abaixo dele (título, descrição e o vão: ~60 px medidos em 1920 e 2560). O aviso da chave da InfinitePay
       // mora dentro do cartão dela; fora, empurrava os dois cartões ~120 px para baixo (falha de 28/11).
-      const tituloDoMeio = (await page.getByRole('heading', { name: 'Integrações externas', exact: true }).boundingBox())!;
+      const tituloDoMeio = (await caixaParada(page.getByRole('heading', { name: 'Integrações externas', exact: true })))!;
       expect(Math.abs(tituloDoMeio.y - formas.y)).toBeLessThan(24);
       expect(Math.abs(infinite.y - formas.y)).toBeLessThan(80);
       // A coluna do meio é o que sobra entre as duas fixas e os vãos de 24 px.

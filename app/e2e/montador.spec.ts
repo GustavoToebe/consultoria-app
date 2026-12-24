@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Montador de telas (`/montador`, `docs/planos/montador-de-telas.md`):
@@ -208,7 +209,7 @@ test('montador: a BarraDeFiltros do catálogo abre o painel lateral, aplica o ra
   await exemplo.getByRole('button', { name: /^Filtros, 1 / }).click();
   const painel = page.getByRole('dialog', { name: 'Filtros de alunos' });
   await expect(painel).toBeVisible();
-  const caixa = (await painel.boundingBox())!;
+  const caixa = (await caixaParada(painel))!;
   expect(caixa.x + caixa.width).toBe(1280);
   expect(caixa.width).toBe(460);
   await painel.getByRole('button', { name: 'Situação: Atrasada. Escolher.' }).click();
@@ -229,7 +230,7 @@ test('montador: a BarraDeFiltros do catálogo abre o painel lateral, aplica o ra
   if (pastaPrints) await page.screenshot({ path: join(pastaPrints, 'd-catalogo-390.png') });
   await exemplo.getByRole('button', { name: /^Filtros, 2 / }).click();
   await expect(painel).toBeVisible();
-  expect((await painel.boundingBox())!.width).toBe(390);
+  expect((await caixaParada(painel))!.width).toBe(390);
   if (pastaPrints) await page.screenshot({ path: join(pastaPrints, 'd-catalogo-painel-390.png') });
   await painel.getByRole('button', { name: 'Cancelar' }).click();
   await expect(painel).toHaveCount(0);

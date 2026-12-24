@@ -202,10 +202,9 @@ public class PerfilProfissionalService {
     @Transactional
     public void removerFoto(UUID usuarioId) {
         travar();
-        perfis.findByUsuarioId(usuarioId).flatMap(p -> fotos.findById(p.getId()).map(foto -> {
+        perfis.findByUsuarioId(usuarioId).ifPresent(p -> fotos.findById(p.getId()).ifPresent(foto -> {
             fotos.delete(foto);
             auditoria.registrarEvento("PERFIL_PROFISSIONAL_FOTO_REMOVIDA", "PERFIL_PROFISSIONAL", p.getId(), "Removeu a foto do perfil profissional.");
-            return true;
         }));
     }
 
@@ -343,7 +342,7 @@ public class PerfilProfissionalService {
     }
 
     private void travar() {
-        consultorias.travar(TenantContext.get()).orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));
+        consultorias.travar(TenantContext.get());
     }
 
     private PerfilProfissional buscar(UUID id) {

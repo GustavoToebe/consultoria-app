@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Platform } from 'react-native';
 
 import {
+  aoAcessoEncerrado,
   aoAcessoPausado,
   aoContratoPendente,
   aoTesteEncerrado,
@@ -22,10 +23,12 @@ import {
   renovarSessao,
 } from '../api/cliente';
 import * as rotas from '../api/rotas';
-import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, RespostaDeEntrada, Marca, UsuarioResumo, PerfilDaEquipe } from '../api/tipos';
+import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, RespostaDeEntrada, Marca, UsuarioResumo, PerfilDaEquipe, OrigemDoPrazo } from '../api/tipos';
 import { apagarDadosDaSessaoLocal, type MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { mesmaMarca } from '../dominio/marcaDaSessao';
 import { ancorarPrazoTeste, type RelogioDoTeste } from '../dominio/prazoTeste';
+import { hojeEmBrasilia } from '../dominio/agendaPresencial';
+import { prazoVenceu } from '../dominio/prazoDeAcesso';
 import { criarRecargaDoPerfil, perfilAtualizado, perfilDoEu, type PerfilDaSessao } from '../dominio/perfilDaSessao';
 import type { CorpoDadosCobranca } from '../dominio/dadosCobrancaPendentes';
 import { temFuncionalidade as conferirFuncionalidade } from '../dominio/funcionalidadesDoPlano';
@@ -129,6 +132,8 @@ interface ValorSessao {
   totaisContam: EuResponse['totaisContam'] | null;
   /** Só do aluno: "Trocar por outro exercício" da biblioteca liberado pela consultoria; ausente ou sem perfil = ligada (padrão). */
   alunoTrocaLivre: boolean;
+  /** Só do aluno: o padrão da consultoria para "Anotar aquecimento e feeder"; ausente ou sem perfil = desligado. */
+  alunosAnotamAquecimento: boolean;
   /**
    * Só do treinador: o modo do editor gravado na conta (`GET /eu`; nulo = segue o padrão da consultoria). Offline é o do
    * perfil salvo, velho: quem sincroniza (`TemaProvider`) só o usa com a sessão confirmada no servidor.
@@ -136,6 +141,8 @@ interface ValorSessao {
   modoDoEditorDaConta: EuResponse['modoDoEditor'] | null;
   /** Só do aluno: acesso pausado manualmente por atraso; verdadeiro = mostra apenas a tela de regularização. */
   acessoPausado: boolean;
+  /** Só do aluno: o prazo de acesso terminou (de onde ele veio); nulo = dentro do prazo ou sem prazo. */
+  acessoEncerrado: OrigemDoPrazo | null;
   /** Só do aluno: contrato pendente com o prazo vencido (D3/D5) e a chave dos contratos ligada; verdadeiro = só a tela de assinar. */
   contratoPendenteVencido: boolean;
   /** Só do treinador: teste da consultoria encerrado; verdadeiro = só a tela de bloqueio e a Minha conta (para assinar). */
@@ -582,6 +589,19 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     });
     return () => aoAcessoPausado(null);
   }, []);
+  // 403 `ACESSO_ENCERRADO`: o teste ou a liberação terminou com a sessão aberta.
+  useEffect(() => {
+    aoAcessoEncerrado(() => {
+      setPerfil((atual) => {
+        if (!atual || atual.acessoEncerrado === true) return atual;
+        const novo = { ...atual, acessoEncerrado: true };
+        perfilAtual.current = novo;
+        salvarPerfil(novo);
+        return novo;
+      });
+    });
+    return () => aoAcessoEncerrado(null);
+  }, []);
   // 403 `CONTRATO_PENDENTE`: o prazo do contrato venceu depois do último `/eu`; marca o perfil salvo e a tela de assinar entra na hora.
   useEffect(() => {
     aoContratoPendente(() => {
@@ -651,8 +671,11 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       redesSociaisDaConsultoria:perfil?.redesSociaisDaConsultoria??null,
       totaisContam:perfil?.totaisContam??null,
       alunoTrocaLivre:perfil?.alunoTrocaLivre!==false,
+      alunosAnotamAquecimento:perfil?.alunosAnotamAquecimento===true,
       modoDoEditorDaConta:perfil?.modoDoEditor??null,
       acessoPausado:perfil?.acessoPausado===true,
+      // Pelo dia de Brasília também sem internet: o prazo salvo no aparelho fecha no dia certo.
+      acessoEncerrado:perfil?.acessoEncerrado===true||prazoVenceu(perfil?.acessoAte,hojeEmBrasilia())?perfil?.acessoOrigem??'LIBERACAO':null,
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,
       testeEncerrado:perfil?.testeEncerrado===true,
       testeJaUsado:perfil?.testeEncerrado===true&&perfil?.testeJaUsado===true,

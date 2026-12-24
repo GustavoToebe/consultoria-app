@@ -66,16 +66,21 @@ class LeitorDeFatos {
         this.json = json;
     }
 
-    Fatos ler(Aluno aluno) {
+    /** {@code hoje} limita as séries dos recordes. */
+    Fatos ler(Aluno aluno, LocalDate hoje) {
         UUID id = aluno.getId();
         List<Treino> treinos = sessoes.sessoesParaXp(id).stream()
                 .map(s -> new Treino(s.data(), s.resultado(), s.planoVersaoId(), s.sessaoUid())).toList();
+        List<Periodo> planos = fatos.periodosDePlano(id).stream()
+                .map(p -> new Periodo(p.inicio() != null ? p.inicio() : dia(p.publicadoEm()), p.fim(), p.versaoId(),
+                        dia(p.publicadoEm())))
+                .toList();
         return new Fatos(treinos,
-                versoesDe(treinos.stream().map(Treino::versaoId).collect(Collectors.toSet())),
-                fatos.periodosDePlano(id).stream()
-                        .map(p -> new Periodo(p.inicio() != null ? p.inicio() : dia(p.publicadoEm()), p.fim())).toList(),
-                recordes(id),
-                fatos.series(id),
+                versoesDe(Stream.concat(treinos.stream().map(Treino::versaoId), planos.stream().map(Periodo::versaoId))
+                        .collect(Collectors.toSet())),
+                planos,
+                recordes(id, hoje),
+                series(id),
                 fatos.diasDeMobilidade(id),
                 fatos.diasDeDieta(id).stream().filter(d -> d.marcadas() != null && !"[]".equals(d.marcadas().strip()))
                         .map(FatosRepository.DiaMarcado::data).toList(),
@@ -86,6 +91,15 @@ class LeitorDeFatos {
                         .map(FatosRepository.Envio::combinada).toList(),
                 primeiraVoz(aluno.getUsuarioId()),
                 enquetes(aluno.getUsuarioId()));
+    }
+
+    /** Os dias das séries que contam para os emblemas: anotar aquecimento ou feeder é opcional e não soma. */
+    private List<LocalDate> series(UUID alunoId) {
+        List<FatosRepository.SerieMarcada> marcadas = fatos.series(alunoId);
+        Map<UUID, IndiceVersao> porVersao = indices.carregar(
+                marcadas.stream().map(FatosRepository.SerieMarcada::planoVersaoId).distinct().toList());
+        return marcadas.stream().filter(s -> IndiceVersao.contaComoSerie(porVersao.get(s.planoVersaoId()), s.serieUid()))
+                .map(FatosRepository.SerieMarcada::data).toList();
     }
 
     static LocalDate dia(Instant quando) {
@@ -126,7 +140,8 @@ class LeitorDeFatos {
                         .filter(s -> s.uid() != null && ConteudoTreino.TREINO.equals(s.tipo())).toList();
                 return new SemanaDaVersao(treinos.stream().map(ConteudoTreino.Sessao::uid).collect(Collectors.toSet()),
                         treinos.stream().filter(s -> s.diaSemana() != null).map(ConteudoTreino.Sessao::uid)
-                                .collect(Collectors.toSet()));
+                                .collect(Collectors.toSet()),
+                        (int) treinos.stream().map(ConteudoTreino.Sessao::diaSemana).filter(Objects::nonNull).distinct().count());
             }).toList());
         }
         return mapa;
@@ -136,7 +151,7 @@ class LeitorDeFatos {
      * Os recordes de carga de cada dia, pela mesma regra e pelas mesmas séries simples dos recordes do app; o primeiro dia de um
      * exercício nunca conta. Com {@code TREINOS_RETORNO_HABILITADO} desligado não há recorde.
      */
-    private List<Recorde> recordes(UUID alunoId) {
+    private List<Recorde> recordes(UUID alunoId, LocalDate hoje) {
         if (!retorno.habilitado()) {
             return List.of();
         }
@@ -146,13 +161,13 @@ class LeitorDeFatos {
         }
         List<ExecucaoSerie> series = execucoes
                 .findByAlunoIdAndExercicioIdInAndConcluidaTrueAndCargaNotNullAndRepeticoesNotNullAndEtapasIsNullAndDataBefore(
-                        alunoId, exercicios, LocalDate.now(Fuso.BRASILIA).plusDays(1));
+                        alunoId, exercicios, hoje.plusDays(1));
         Map<UUID, IndiceVersao> porVersao = indices.carregar(series.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList());
         Map<String, List<SerieDoPeriodo<UUID>>> porExercicio = new HashMap<>();
         for (ExecucaoSerie e : series) {
             IndiceVersao indice = porVersao.get(e.getPlanoVersaoId());
             // Estrito, como o perfil do colega: série que a versão não confirma simples não entra nem na base.
-            Marca marca = IndiceVersao.simples(indice, e.getSerieUid(), false) && RecordesPessoais.conta(e.getCarga(), e.getRepeticoes())
+            Marca marca = IndiceVersao.simplesParaXp(indice, e.getSerieUid(), e.getData()) && RecordesPessoais.conta(e.getCarga(), e.getRepeticoes())
                     ? new Marca(e.getCarga(), e.getRepeticoes()) : null;
             int ordem = indice == null ? 0 : indice.serie(e.getSerieUid()).map(LocalSerie::ordem).orElse(0);
             porExercicio.computeIfAbsent(RecordesPessoais.chave(e.getExercicioId(), e.getPerfilId()), k -> new ArrayList<>())

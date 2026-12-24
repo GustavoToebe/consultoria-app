@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import type { Exercicio } from '../src/api/tipos';
 import { PERMISSOES_TREINADOR, paginaDeExerciciosFalsa, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca › Exercícios: a lista vem em páginas de 30 do servidor, com a busca (sem acento) e o filtro de grupo
@@ -32,8 +33,8 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Anterior' })).toBeDisabled();
     await expect(page.getByRole('button', { name: /^Editar Elevação/ })).toHaveCount(30);
     // Aceite do C8: as 30 linhas somam menos de 3.000 px (do topo da primeira ao fim da última).
-    const primeira = (await page.getByRole('button', { name: 'Editar Elevação 01' }).boundingBox())!;
-    const ultima = (await page.getByRole('button', { name: 'Editar Elevação 30' }).boundingBox())!;
+    const primeira = (await caixaParada(page.getByRole('button', { name: 'Editar Elevação 01' })))!;
+    const ultima = (await caixaParada(page.getByRole('button', { name: 'Editar Elevação 30' })))!;
     expect(ultima.y + ultima.height - primeira.y).toBeLessThan(3000);
 
     await page.getByRole('button', { name: 'Próxima' }).click();

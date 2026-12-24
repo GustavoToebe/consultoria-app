@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AnamneseDetalhe, Atualizacao, SessoesConcluidasResponse } from '../src/api/tipos';
 import { ALUNO, erroApi, sessao, simularApi, type RespostasApi } from './api-falsa';
 import { dietaFalsa, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, SESSOES_COM_DIAS } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Início do aluno: Hoje → Dieta (compacta no celular; "Dieta de hoje" com as refeições no computador) → Água de hoje (com meta na
@@ -78,7 +79,7 @@ async function abrirInicio(page: Page, { sessoes = SESSOES_COM_DIAS, dieta = die
 
 /** Posição vertical (topo) do elemento na página. */
 async function topo(page: Page, nome: string | RegExp, papel: 'heading' | 'link' | 'button' = 'heading'): Promise<number> {
-  const caixa = await page.getByRole(papel, { name: nome }).first().boundingBox();
+  const caixa = await caixaParada(page.getByRole(papel, { name: nome }).first());
   expect(caixa, `${papel} ${nome} na tela`).not.toBeNull();
   return caixa!.y;
 }
@@ -88,11 +89,11 @@ const divisao = (page: Page, nome: RegExp) => page.getByRole('link', { name: nom
 
 /** Caixas do Hoje, do Dieta, da Água de hoje, das pendências e do Sua semana, nessa ordem. */
 async function ordemDoInicio(page: Page) {
-  const caixa = async (nome: string | RegExp, papel: 'heading' | 'link') => (await page.getByRole(papel, { name: nome }).first().boundingBox())!;
+  const caixa = async (nome: string | RegExp, papel: 'heading' | 'link') => (await caixaParada(page.getByRole(papel, { name: nome }).first()))!;
   // Dieta: a linha compacta no celular e no tablet; no computador, o título da "Dieta de hoje" (27/11).
   const dieta = page.getByRole('link', { name: /^Dieta,/ }).or(page.getByRole('heading', { name: 'Dieta de hoje', exact: true })).first();
   return [
-    await caixa(/^Hoje$/, 'heading'), (await dieta.boundingBox())!, await caixa('Água de hoje', 'heading'),
+    await caixa(/^Hoje$/, 'heading'), (await caixaParada(dieta))!, await caixa('Água de hoje', 'heading'),
     await caixa('Suas pendências', 'heading'), await caixa('Sua semana', 'heading'),
   ];
 }
@@ -207,14 +208,14 @@ test('no celular (390 px) o botão "Ver meu treino" aparece na primeira tela, co
   await abrirInicio(page);
   const botao = page.getByRole('button', { name: /^Ver meu treino/ });
   await expect(botao).toBeVisible();
-  const caixa = await botao.boundingBox();
+  const caixa = await caixaParada(botao);
   expect(caixa!.y + caixa!.height).toBeLessThanOrEqual(844 - 64);
   // Cartão da dieta numa linha só (ícone, "Dieta · Ver dieta →" e as refeições, sem a água): baixo, sem quebrar.
   const cartaoDieta = page.getByRole('link', { name: /^Dieta,/ });
-  const dieta = await cartaoDieta.boundingBox();
+  const dieta = await caixaParada(cartaoDieta);
   expect(dieta!.height).toBeLessThanOrEqual(76);
-  const ver = await cartaoDieta.getByText('Ver dieta →').boundingBox();
-  const nome = await cartaoDieta.getByText('Dieta', { exact: true }).boundingBox();
+  const ver = await caixaParada(cartaoDieta.getByText('Ver dieta →'));
+  const nome = await caixaParada(cartaoDieta.getByText('Dieta', { exact: true }));
   expect(Math.abs((ver!.y + ver!.height / 2) - (nome!.y + nome!.height / 2))).toBeLessThan(6);
   await expect(cartaoDieta).not.toContainText('Água do dia');
   // Alvos de toque de 44 px.
@@ -222,7 +223,7 @@ test('no celular (390 px) o botão "Ver meu treino" aparece na primeira tela, co
   // A Conta saiu da barra no celular (R3, 29/11): abre pela foto do alto do Início.
   await expect(page.getByRole('menubar').getByRole('link', { name: 'Conta', exact: true })).toHaveCount(0);
   for (const nome of ['Início', 'Treino', 'Dieta', 'Histórico', 'Minha conta']) {
-    const aba = await page.getByRole('link', { name: nome, exact: true }).boundingBox();
+    const aba = await caixaParada(page.getByRole('link', { name: nome, exact: true }));
     expect(aba, nome).not.toBeNull();
     expect(aba!.x).toBeGreaterThanOrEqual(0);
     expect(aba!.x + aba!.width).toBeLessThanOrEqual(390);
@@ -280,7 +281,7 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'CLARO'], [390, 'ESCURO'],
     await expect(page.getByText('Próximo treino: Quarta · Costas e bíceps', { exact: true })).toBeVisible();
     const link = page.getByRole('link', { name: 'Treinar mesmo assim', exact: true });
     await expect(link).toBeVisible();
-    const caixa = await link.boundingBox();
+    const caixa = await caixaParada(link);
     expect(caixa!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath(`descanso-${largura}-${tema.toLowerCase()}.png`) });
@@ -315,7 +316,7 @@ for (const largura of [390, 1280]) {
     await expect.poll(async () => (medida = await comecar.boundingBox()) !== null).toBe(true);
     const caixa = medida!;
     // Sem rolar: o botão inteiro acima da barra inferior do aluno (no celular) ou da borda da janela (menu lateral, desde 768 px).
-    const barra = (await page.getByRole('link', { name: 'Início', exact: true }).boundingBox())!;
+    const barra = (await caixaParada(page.getByRole('link', { name: 'Início', exact: true })))!;
     expect(caixa.y + caixa.height).toBeLessThanOrEqual(largura < 768 ? barra.y : 844);
     expect(caixa.y).toBeLessThan(await topo(page, 'Outras datas'));
     await page.screenshot({ path: test.info().outputPath(`sessao-comecar-${largura}.png`) });
@@ -364,7 +365,7 @@ test('a barra tem Início, Treino, Dieta, Histórico e Conta', async ({ page }) 
   for (const nome of ['Início', 'Treino', 'Dieta', 'Histórico', 'Conta']) {
     const aba = page.getByRole('link', { name: nome, exact: true });
     await expect(aba).toBeVisible();
-    const caixa = await aba.boundingBox();
+    const caixa = await caixaParada(aba);
     expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(1280);
   }
   await expect(page.getByRole('link', { name: 'Mobilidade', exact: true })).toHaveCount(0);
@@ -491,7 +492,7 @@ for (const tema of ['CONSULTORIA', 'AREIA'] as const) {
         expect(i.linhas, `${i.nome}: linhas`).toBeLessThanOrEqual(fator === 1 ? 1 : 2);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      const ultimo = (await page.getByRole('menubar').locator('a').last().boundingBox())!;
+      const ultimo = (await caixaParada(page.getByRole('menubar').locator('a').last()))!;
       expect(ultimo.x + ultimo.width).toBeLessThanOrEqual(390.5);
       await page.screenshot({ path: test.info().outputPath(`${texto.toLowerCase()}-${tema.toLowerCase()}-390.png`) });
     });

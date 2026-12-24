@@ -4,6 +4,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } fr
 import { ALUNO_ID as ALUNO_DO_TREINO, BIBLIOTECA, PLANO_ID as PLANO_DE_TREINO, planoDetalhe } from './editor-inspetor.dados';
 import { ALUNO_ID, detalhe, DIETA, PLANO_ID } from './modo-somente-leitura-dieta.dados';
 import { esperarSelos, linhaDoCabecalho, totaisDoCabecalho, totaisDoResumo } from './selosDeContagem';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Selos de contagem na dieta e na visualização (12/12, `docs/planos/selos-de-contagem-11-12.md`, "Dieta e visualização"):
@@ -131,7 +132,7 @@ for (const largura of [390, 1280]) {
     const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Resumo da semana' }) });
     for (const bloco of ['Séries de trabalho por grupo', 'Séries por tipo', 'Cardio']) await expect(cartao.getByText(bloco, { exact: true })).toBeVisible();
     // Entre o cartão "Plano" e as abas das sessões.
-    const y = async (l: Locator) => (await l.boundingBox())?.y ?? NaN;
+    const y = async (l: Locator) => (await caixaParada(l))?.y ?? NaN;
     const plano = await y(page.getByRole('heading', { name: 'Configuração do plano', exact: true }));
     const resumo = await y(page.getByRole('heading', { name: 'Resumo da semana' }));
     const abas = await y(page.getByRole('tab', { name: /Peito e tríceps/ }));
@@ -151,7 +152,7 @@ for (const largura of [1280, 1920]) {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await abrirDieta(page, true);
     const inspetor = page.locator('[id="inspetor-da-dieta"]');
-    const antes = (await inspetor.boundingBox())?.width ?? 0;
+    const antes = (await caixaParada(inspetor))?.width ?? 0;
     await page.getByRole('button', { name: 'Recolher lista de refeições', exact: true }).click();
     const trilho = page.getByRole('group', { name: 'Lista de refeições recolhida', exact: true });
     await expect(trilho).toBeVisible();
@@ -174,7 +175,7 @@ for (const largura of [1280, 1920]) {
 
 /** Clica num ponto vazio da faixa do cartão (à direita, na altura do título), fora de botão. */
 async function clicarNaBarra(cartao: Locator, fracao = 0.7) {
-  const caixa = await cartao.boundingBox();
+  const caixa = await caixaParada(cartao);
   await cartao.click({ position: { x: (caixa?.width ?? 0) * fracao, y: 28 } });
 }
 
@@ -225,11 +226,11 @@ for (const largura of [1920, 2560]) {
     const api = await abrirTreino(page, true);
     const grupo = totaisDoResumo(page);
     await esperarSelos(grupo, TOTAIS_DA_SESSAO);
-    const ys = await Promise.all(TOTAIS_DA_SESSAO.map(async (t) => Math.round((await grupo.getByText(t, { exact: true }).boundingBox())?.y ?? -1)));
+    const ys = await Promise.all(TOTAIS_DA_SESSAO.map(async (t) => Math.round((await caixaParada(grupo.getByText(t, { exact: true })))?.y ?? -1)));
     expect(new Set(ys).size).toBe(1);
     // A faixa ocupa a largura do painel: a última coluna termina rente à borda direita do grupo.
-    const caixa = await grupo.boundingBox();
-    const ultima = await grupo.getByText(TOTAIS_DA_SESSAO[2], { exact: true }).boundingBox();
+    const caixa = await caixaParada(grupo);
+    const ultima = await caixaParada(grupo.getByText(TOTAIS_DA_SESSAO[2], { exact: true }));
     expect((caixa?.x ?? 0) + (caixa?.width ?? 0) - ((ultima?.x ?? 0) + (ultima?.width ?? 0))).toBeLessThan(40);
     expect(api.errosDaPagina).toEqual([]);
   });
@@ -246,7 +247,7 @@ for (const [onde, editar] of [['editor', true], ['visualização', false]] as co
     await expect(cartao.getByRole('listitem', { name: 'Calorias na semana: 3.297 kcal, 471 kcal/dia · parcial', exact: true })).toBeVisible();
     await expect(cartao.getByText(/^Água: 21(,0)? L na semana \(3(,0)? L por dia\)$/)).toBeVisible();
     // Antes das Refeições.
-    const y = async (l: Locator) => (await l.boundingBox())?.y ?? NaN;
+    const y = async (l: Locator) => (await caixaParada(l))?.y ?? NaN;
     expect(await y(page.getByRole('heading', { name: 'Resumo da semana' }))).toBeLessThan(await y(page.getByRole('heading', { name: 'Refeições', exact: true })));
     // A barra recolhe; os selos ficam; o título expande.
     await clicarNaBarra(cartao);
