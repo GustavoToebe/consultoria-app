@@ -60,7 +60,7 @@ function Conteudo() {
 
   const topo = () => {
     if (chaves.dados && area) {
-      return <OQueOAlunoVe dados={chaves.dados} regras={regras.dados} salvando={salvando} falha={falha} aoSalvar={(v) => void salvar(v)} largura={area - recuo} />;
+      return <OQueOAlunoVe dados={chaves.dados} salvando={salvando} falha={falha} aoSalvar={(v) => void salvar(v)} largura={area - recuo} />;
     }
     return chaves.erro
       ? <MensagemErro texto={textoDoErro(chaves.erro)} erro={chaves.erro} tentarDeNovo={chaves.recarregar} />

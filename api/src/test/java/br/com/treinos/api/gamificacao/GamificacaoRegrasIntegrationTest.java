@@ -180,6 +180,8 @@ class GamificacaoRegrasIntegrationTest extends AbstractIntegrationTest {
         assertThat(por(regras.get("patentes"), "BRONZE").get("total").asInt()).isEqualTo(2);
         assertThat(por(regras.get("patentes"), "BRONZE").get("alunos").valueStream().map(a -> a.get("id").asString()))
                 .containsExactly(ana.toString(), caio.toString());
+        assertThat(por(regras.get("patentes"), "BRONZE").get("alunos").valueStream().map(a -> a.get("xp").asLong()))
+                .containsExactly(250L, 250L);
         assertThat(por(regras.get("emblemas"), "PRIMEIRO_TREINO").get("ganharam").asInt()).isEqualTo(2);
         // O menor marcou a chave no banco, mas não entra no ranking.
         assertThat(regras.get("ranking").get("participantes").asInt()).isEqualTo(1);
