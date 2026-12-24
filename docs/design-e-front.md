@@ -1353,6 +1353,10 @@ Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel 
   enfeites da patente (`ui/EnfeitesDaPatente`), a barra até a próxima, "Compartilhar" e "Continuar"; sem confete, no máximo 40
   partículas (20 em aparelho fraco ou janela pequena, 0 com movimento reduzido). Subir só de divisão não abre tela: fica no cartão
   Conquistas.
+- **Temporadas (24/12; plano `docs/planos/temporadas.md`):** um número só na tela, o XP da temporada; o total da vida nunca aparece
+  ao lado. Em Conquistas a atual vem em destaque (símbolo de 96 px) e "Suas temporadas" logo abaixo, com blocos em até 4 colunas que
+  dividem a linha toda. O fim da temporada usa a mesma cena da subida de patente, sem barra, em dois passos (rank final com os
+  números; "Nova temporada" parada). Moldura do rank: dois anéis nas cores da patente e o símbolo embaixo, com o nome escrito.
 
 ## 5. Os problemas de design que estamos resolvendo
 

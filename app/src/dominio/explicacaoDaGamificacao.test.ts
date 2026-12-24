@@ -1,7 +1,11 @@
-import { constante, EMBLEMAS_DAS_REGRAS, PATENTES, REGRAS_DO_ALUNO, regrasDaEquipe } from '../../e2e/regrasDaGamificacao';
+import { readFileSync } from 'node:fs';
+
 import {
-  degraus, emblemasPorFamilia, fontesDeXp, regrasDasPatentes, regrasDaSemana, regrasDaSequencia, regrasDoRanking, resumoDeExemplo, semanaDeExemplo, tempoEstimado,
-  textoDeQuemGanhou, textoDosParticipantes, TREINOS_DA_SEMANA_DE_EXEMPLO,
+  constante, EMBLEMAS_DAS_REGRAS, PATENTES, PATENTES_DA_TEMPORADA, REGRAS_DA_TEMPORADA, REGRAS_DO_ALUNO, regrasDaEquipe, TEMPORADA_ATUAL,
+} from '../../e2e/regrasDaGamificacao';
+import {
+  degraus, emblemasPorFamilia, fontesDeXp, HORAS_ATE_O_RESULTADO, regrasDasPatentes, regrasDaSemana, regrasDaSequencia, regrasDaTemporada, regrasDoRanking,
+  resumoDeExemplo, SEMANAS_DA_TEMPORADA, semanaDeExemplo, tempoEstimado, textoDeQuemGanhou, textoDosParticipantes, TREINOS_DA_SEMANA_DE_EXEMPLO,
 } from './explicacaoDaGamificacao';
 
 /** As regras de exemplo saem do Java (`e2e/regrasDaGamificacao`): se um valor mudar lá, a frase muda junto. */
@@ -18,27 +22,27 @@ describe('explicação da gamificação', () => {
 
   it('estima o tempo na mesma semana de exemplo do Calculo.java', () => {
     expect(TREINOS_DA_SEMANA_DE_EXEMPLO).toBe(constante('TREINOS_DA_SEMANA_DE_EXEMPLO'));
-    expect(PATENTES.map((p) => tempoEstimado(p.semanasEstimadas))).toEqual(
+    expect(PATENTES.map((p) => tempoEstimado(p.semanasEstimadas, 'PERMANENTE'))).toEqual(
       [null, '1 mês', '2 meses', '5 meses', '9 meses', '1 ano e 3 meses', '2 anos', '3 anos']);
-    expect([1, 2, 52].map(tempoEstimado)).toEqual(['1 semana', '2 semanas', '1 ano']);
+    expect([1, 2, 52].map((n) => tempoEstimado(n, 'PERMANENTE'))).toEqual(['1 semana', '2 semanas', '1 ano']);
   });
 
   it('escreve as fontes de XP e o exemplo com os pontos recebidos', () => {
     expect(fontesDeXp(regras.xp).map((f) => f.pontos)).toEqual(['10', '5', '20', '15', '15 a 150']);
     expect(fontesDeXp(regras.xp)[4].regra).toBe('Uma vez cada: comum 15, raro 40, épico 80, lendário 150.');
     expect(semanaDeExemplo(regras.xp)).toEqual({ conta: '4 treinos completos + semana cumprida + 1 recorde', total: 75 });
-    const outra = { ...regras.xp, treinoCompleto: 12, recordesPorDia: 3 };
+    const outra = { ...regras.xp, treinoCompleto: 12, recordesPorDia: 3 } as typeof regras.xp;
     expect(semanaDeExemplo(outra).total).toBe(83);
     expect(fontesDeXp(outra)[3].regra).toBe('Até 3 por dia.');
-    expect(regrasDasPatentes({ ...regras.xp, semanaCumprida: 25 })[2]).toContain('os 25 dela também');
+    expect(regrasDasPatentes({ ...regras, xp: { ...regras.xp, semanaCumprida: 25 } })[2]).toContain('os 25 dela também');
   });
 
   it('muda as frases da sequência e do ranking com os números e com quem lê', () => {
-    expect(regrasDaSemana(regras.sequencia)[1]).toContain('até 5.');
+    expect(regrasDaSemana(regras)[1]).toContain('até 5.');
     expect(regrasDaSequencia(regras.sequencia, 'equipe')[1]).toBe('A cada 8 semanas seguidas, o aluno ganha uma folga e guarda até 2.');
     expect(regrasDaSequencia({ ...regras.sequencia, semanasPorFolga: 6 }, 'aluno')[1]).toBe('A cada 6 semanas seguidas, você ganha uma folga e guarda até 2.');
-    expect(regrasDoRanking(regras.ranking, 'aluno').slice(2)).toEqual(['Mostra os 10 primeiros e a sua posição. Empate divide a posição.', 'Conta o XP ganho no mês, inclusive o de emblema.']);
-    expect(regrasDoRanking({ ...regras.ranking, xpDeEmblemaConta: false }, 'equipe')[3]).toBe('Conta o XP ganho no mês, menos o de emblema.');
+    expect(regrasDoRanking(regras, 'aluno').slice(2)).toEqual(['Mostra os 10 primeiros e a sua posição. Empate divide a posição.', 'Conta o XP ganho no mês, inclusive o de emblema.']);
+    expect(regrasDoRanking({ ...regras, ranking: { ...regras.ranking, xpDeEmblemaConta: false } }, 'equipe')[3]).toBe('Conta o XP ganho no mês, menos o de emblema.');
     expect([0, 1, 2].map(textoDosParticipantes)).toEqual(['Nenhum aluno participa hoje', '1 aluno participa hoje', '2 alunos participam hoje']);
     expect([0, 1, 2].map(textoDeQuemGanhou)).toEqual(['Ninguém ganhou ainda', '1 aluno ganhou', '2 alunos ganharam']);
   });
@@ -50,6 +54,28 @@ describe('explicação da gamificação', () => {
     expect(exemplo.xp).toBeLessThan(580);
     expect(degraus(PATENTES).at(-1)?.proximo).toBeNull();
     expect(resumoDeExemplo({ ...regras, patentes: [] })).toBeNull();
+  });
+
+  it('na temporada, escreve só a regra da temporada', () => {
+    const r = REGRAS_DA_TEMPORADA;
+    expect(PATENTES_DA_TEMPORADA.map((p) => p.divisoes[0].xp)).toEqual([0, 150, 325, 500, 675, 850, 1000, 1150]);
+    expect(fontesDeXp(r.xp).map((f) => [f.fonte, f.pontos])).toEqual([['TREINO', 'até 70'], ['SEMANA', '20'], ['RECORDE', '5']]);
+    expect(fontesDeXp(r.xp)[2].regra).toBe('Até 2 por semana.');
+    expect(semanaDeExemplo(r.xp).total).toBe(95);
+    expect(r.xp).toMatchObject({ maximoNaSemana: 100 });
+    expect(PATENTES_DA_TEMPORADA.map((p) => tempoEstimado(p.semanasEstimadas, 'TEMPORADA'))).toEqual(
+      [null, '2 semanas', '4 semanas', '6 semanas', '8 semanas', '9 semanas', '11 semanas', '13 semanas']);
+    expect(regrasDasPatentes(r)[1]).toContain('Toda temporada recomeça em Ferro III.');
+    expect(regrasDoRanking(r, 'aluno')[0]).toBe('Só entra quem escolheu participar e ganhou XP na temporada.');
+    expect(regrasDoRanking(r, 'aluno')[3]).not.toContain('emblema');
+    expect(regrasDaTemporada(TEMPORADA_ATUAL, 'aluno')[0]).toBe('Temporada 2 · 2027: 05/04/2027 a 04/07/2027. Termina em 23 dias.');
+    expect(resumoDeExemplo(r)).toMatchObject({ modo: 'TEMPORADA', temporada: TEMPORADA_ATUAL, patente: { codigo: 'BRONZE', divisao: 2, inicio: 208 } });
+  });
+
+  it('a duração e a espera do resultado são as do Temporada.java', () => {
+    const java = readFileSync('../api/src/main/java/br/com/treinos/api/gamificacao/regras/Temporada.java', 'utf8');
+    expect(java).toContain(`DIAS = ${SEMANAS_DA_TEMPORADA} * 7;`);
+    expect(java).toContain(`Duration.ofDays(${HORAS_ATE_O_RESULTADO / 24})`);
   });
 
   it('filtra os emblemas por família e raridade', () => {

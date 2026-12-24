@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { avisarEmblemas, listarEmblemas, marcarNovidadesVistas } from '../../api/gamificacao';
-import type { NovidadesDaGamificacao } from '../../api/gamificacaoTipos';
+import type { ModoDaGamificacao, NovidadesDaGamificacao } from '../../api/gamificacaoTipos';
 import { maisProximos, porFamilia } from '../../dominio/gamificacao';
 import { ListaDeEmblemas } from '../../gamificacao/LinhaDoEmblema';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
@@ -13,7 +13,7 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 
 /** "Falta pouco", a galeria por família e a preferência do aviso. Abrir a galeria marca os emblemas novos como vistos. */
-export function EmblemasDoAluno({ avisar, novas }: { avisar: boolean; novas?: NovidadesDaGamificacao }) {
+export function EmblemasDoAluno({ avisar, novas, modo }: { avisar: boolean; novas?: NovidadesDaGamificacao; modo: ModoDaGamificacao }) {
   const emblemas = useCarregar('emblemas', () => listarEmblemas());
   const [escolha, setEscolha] = useState(avisar);
   const [falha, setFalha] = useState<unknown>(null);
@@ -58,7 +58,8 @@ export function EmblemasDoAluno({ avisar, novas }: { avisar: boolean; novas?: No
           <ListaDeEmblemas itens={g.itens} novos={novos} />
         </Cartao>
       ))}
-      <CaixaSelecao rotulo="Avisar quando eu ganhar um emblema" ajuda="Aviso no sino e no celular, também ao chegar a uma patente nova." marcado={escolha} aoMudar={(v) => void mudarAviso(v)} />
+      <CaixaSelecao rotulo="Avisar quando eu ganhar um emblema" marcado={escolha}
+        ajuda={`Aviso no sino e no celular, também ao chegar a uma patente nova${modo === 'TEMPORADA' ? ' e no fim da temporada' : ''}.`} aoMudar={(v) => void mudarAviso(v)} />
       {falha ? <MensagemErro texto={textoDoErro(falha)} erro={falha} /> : null}
     </>
   );

@@ -3,7 +3,7 @@ import { ArrowUp, ChevronDown, ChevronUp, ShieldCheck, Undo2 } from 'lucide-reac
 import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { PatenteDasRegras, RegrasDaGamificacao, ResumoDaGamificacao } from '../../api/gamificacaoTipos';
+import type { ModoDaGamificacao, PatenteDasRegras, RegrasDaGamificacao, ResumoDaGamificacao } from '../../api/gamificacaoTipos';
 import { degraus, regrasDasPatentes, RITMO_DA_ESTIMATIVA, tempoEstimado, textoDosAlunos } from '../../dominio/explicacaoDaGamificacao';
 import { listaDaPatente } from '../../dominio/filtrosDeAlunos';
 import { nomeDaPatente, progressoDaPatente, textoDoXp } from '../../dominio/gamificacao';
@@ -50,19 +50,19 @@ export function CartaoDasPatentes({ regras, largura, meu, comLinkDaLista }: Prop
           <View role="list" aria-label="Da menor para a maior" style={estilos.fila}>
             {patentes.map((p) => <View key={p.codigo} role="listitem" style={estilos.celula}>{botao(p)}</View>)}
           </View>
-          {detalhe ? <Detalhe patente={detalhe} meu={meu} comLinkDaLista={comLinkDaLista} /> : null}
+          {detalhe ? <Detalhe patente={detalhe} modo={regras.modo} meu={meu} comLinkDaLista={comLinkDaLista} /> : null}
         </>
       ) : (
         <View style={estilos.lista}>
           {patentes.map((p) => (
             <Fragment key={p.codigo}>
               {botao(p)}
-              {p.codigo === aberta ? <Detalhe patente={p} meu={meu} comLinkDaLista={comLinkDaLista} /> : null}
+              {p.codigo === aberta ? <Detalhe patente={p} modo={regras.modo} meu={meu} comLinkDaLista={comLinkDaLista} /> : null}
             </Fragment>
           ))}
         </View>
       )}
-      <ListaComIcones compacta itens={comIcones(regrasDasPatentes(regras.xp), [ArrowUp, ShieldCheck, Undo2])} />
+      <ListaComIcones compacta itens={comIcones(regrasDasPatentes(regras), [ArrowUp, ShieldCheck, Undo2])} />
     </Cartao>
   );
 }
@@ -94,9 +94,11 @@ function BotaoDaPatente({ patente: p, emLinha, aberta, minha, aoTocar }: {
   );
 }
 
-function Detalhe({ patente: p, meu, comLinkDaLista }: { patente: PatenteDasRegras; meu?: ResumoDaGamificacao; comLinkDaLista?: boolean }) {
+function Detalhe({ patente: p, modo, meu, comLinkDaLista }: {
+  patente: PatenteDasRegras; modo: ModoDaGamificacao; meu?: ResumoDaGamificacao; comLinkDaLista?: boolean;
+}) {
   const { cores } = useTema();
-  const tempo = tempoEstimado(p.semanasEstimadas);
+  const tempo = tempoEstimado(p.semanasEstimadas, modo);
   const minhaDivisao = meu?.patente.codigo === p.codigo ? meu.patente.inicio : null;
   return (
     <View testID={`detalhe-${p.codigo}`} role="group" aria-label={p.nome} style={[estilos.detalhe, { borderColor: cores.divisor }]}>
@@ -111,7 +113,7 @@ function Detalhe({ patente: p, meu, comLinkDaLista }: { patente: PatenteDasRegra
         ))}
       </View>
       <Texto variante="suave">
-        {tempo ? `Leva cerca de ${tempo} para chegar, ${RITMO_DA_ESTIMATIVA}.` : 'É onde todo mundo começa.'}
+        {tempo ? `Leva cerca de ${tempo} para chegar, ${RITMO_DA_ESTIMATIVA[modo]}.` : 'É onde todo mundo começa.'}
       </Texto>
       {p.alunos ? <AlunosDaPatente key={p.codigo} alunos={p.alunos} lista={comLinkDaLista ? listaDaPatente(p.codigo) : undefined} /> : null}
     </View>

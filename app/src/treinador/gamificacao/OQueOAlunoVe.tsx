@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import type { ConfiguracaoDaGamificacao, RegrasDaGamificacao } from '../../api/gamificacaoTipos';
+import type { ConfiguracaoDaGamificacao, ModoDaGamificacao, RegrasDaGamificacao } from '../../api/gamificacaoTipos';
 import { resumoDeExemplo } from '../../dominio/explicacaoDaGamificacao';
 import { PainelDaPatente } from '../../gamificacao/PainelDaPatente';
 import { useTema } from '../../tema/TemaProvider';
@@ -14,6 +14,8 @@ import { Texto } from '../../ui/Texto';
 /** Corpo do cartão em que a prévia fica ao lado das chaves, e aquele em que as duas chaves também ficam lado a lado. */
 const PREVIA_AO_LADO = 640;
 const CHAVES_LADO_A_LADO = 1100;
+
+const RANKING: Record<ModoDaGamificacao, string> = { PERMANENTE: 'Ranking do mês', TEMPORADA: 'Ranking da temporada' };
 
 /** As duas chaves da consultoria, gravadas ao marcar, e ao lado o Início do aluno com ou sem o cartão "Sua patente". */
 export function OQueOAlunoVe({ dados, regras, salvando, falha, aoSalvar, largura }: {
@@ -33,7 +35,7 @@ export function OQueOAlunoVe({ dados, regras, salvando, falha, aoSalvar, largura
                 marcado={dados.gamificacaoAtiva} desabilitado={salvando} aoMudar={(v) => aoSalvar({ ...dados, gamificacaoAtiva: v })} />
             </View>
             <View style={chavesLadoALado ? estilos.metade : null}>
-              <CaixaSelecao rotulo="Ranking do mês"
+              <CaixaSelecao rotulo={regras ? RANKING[regras.modo] : 'Ranking'}
                 ajuda={dados.gamificacaoAtiva ? 'Só entre os alunos que escolherem participar.' : 'Ligue "Patentes e emblemas" para usar o ranking.'}
                 marcado={dados.gamificacaoAtiva && dados.rankingAtivo} desabilitado={salvando || !dados.gamificacaoAtiva}
                 aoMudar={(v) => aoSalvar({ ...dados, rankingAtivo: v })} />
