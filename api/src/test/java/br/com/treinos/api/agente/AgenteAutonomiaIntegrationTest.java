@@ -287,7 +287,7 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
     void anonimizarApagaAConversaQueSoCitouOAlunoNumaFerramenta() throws Exception {
         UUID aluno = api.criarAluno(admin, "Aluno Fictício Anonimizado");
         UUID outra = api.criarAluno(admin, "Zuleica Fictícia");
-        String lida = novaConversa(admin); // sem aluno em foco
+        String lida = api.post("/agente/conversas", admin, Map.of("alunoId", aluno), 200).path("id").asString();
         comFerramenta(admin, lida, "ler_contexto_aluno", entrada("alunoId", aluno));
         String buscada = novaConversa(admin);
         comFerramenta(admin, buscada, "buscar_alunos", entrada("busca", "Zuleica"));

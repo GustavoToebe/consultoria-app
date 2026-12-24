@@ -106,7 +106,7 @@ class FerramentasDeConsultaTest {
             if (extras[i + 1] instanceof Integer n) in.put((String) extras[i], n.intValue());
             else in.put((String) extras[i], extras[i + 1].toString());
         }
-        var r = catalogo.executar(ferramenta, in, new ContextoDoAgente(null, null, "", ""));
+        var r = catalogo.executar(ferramenta, in, new ContextoDoAgente(null, aluno, "", ""));
         assertThat(r.erro()).as(r.conteudo()).isFalse();
         String miolo = r.conteudo().substring("<dados_do_sistema>".length(), r.conteudo().length() - "</dados_do_sistema>".length());
         assertThat(miolo.length()).isLessThanOrEqualTo(CatalogoDeFerramentas.RESULTADO_MAXIMO_CARACTERES);
@@ -199,7 +199,7 @@ class FerramentasDeConsultaTest {
     void parteInexistenteEErroClaro() {
         treino(List.of(sessao(0, 1, 1)), null);
         var r = catalogo.executar("ler_plano_treino", json.createObjectNode().put("alunoId", aluno.toString())
-                .put("planoId", plano.toString()).put("sessaoUid", "nao-existe"), new ContextoDoAgente(null, null, "", ""));
+                .put("planoId", plano.toString()).put("sessaoUid", "nao-existe"), new ContextoDoAgente(null, aluno, "", ""));
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("Sessão não encontrada");
     }

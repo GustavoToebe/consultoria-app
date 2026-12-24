@@ -70,7 +70,10 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
             resultado.set(p.mensagens().get(p.mensagens().size() - 1).path("content").get(0));
             return ProvedorDoAgenteDeTeste.texto("Feito.");
         });
-        String conversa = api.post("/agente/conversas", login, Map.of(), 200).path("id").asString();
+        // a consulta de um aluno só existe na conversa dele; quem não a pode abrir tenta pela geral
+        Object aluno = login.equals(admin) ? pedido.get("alunoId") : null;
+        String conversa = api.post("/agente/conversas", login, aluno == null ? Map.of() : Map.of("alunoId", aluno), 200)
+                .path("id").asString();
         api.post("/agente/conversas/" + conversa + "/mensagens", login, Map.of("texto", "Consulta fictícia"), 200);
         String texto = resultado.get().path("content").asString();
         return new Uso(ofertadas.get().contains("\"" + ferramenta + "\""), resultado.get().path("is_error").asBoolean(), texto,
@@ -138,9 +141,12 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
         assertThat(r.dados().path("xp").asInt()).isZero();
 
         semPermissao("ver_gamificacao_aluno", "alunoId", ana.id().toString());
-        Uso alheio = usar(membro(true, "ALUNO_LER"), "ver_gamificacao_aluno", "alunoId", ana.id().toString());
+        // fora da carteira não abre a conversa do aluno, e pela geral nada vem
+        JsonNode travado = membro(true, "ALUNO_LER");
+        api.post("/agente/conversas", travado, Map.of("alunoId", ana.id()), 404);
+        Uso alheio = usar(travado, "ver_gamificacao_aluno", "alunoId", ana.id().toString());
         assertThat(alheio.erro()).isTrue();
-        assertThat(alheio.texto()).contains("não encontrado");
+        assertThat(alheio.texto()).contains("Só consulto o aluno desta conversa").doesNotContain("patente");
         assertThat(usar(api.novoTreinador(), "ver_gamificacao_aluno", "alunoId", ana.id().toString()).erro()).isTrue();
 
         api.put("/consultoria/gamificacao", admin, Map.of("gamificacaoAtiva", false, "rankingAtivo", false), 200);

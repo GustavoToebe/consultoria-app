@@ -1,6 +1,6 @@
 package br.com.treinos.api.agente;
 
-import br.com.treinos.api.agente.politica.OperacaoDoAgente;
+import br.com.treinos.api.agente.politica.OperacaoDoAgente.Sensibilidade;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
@@ -17,8 +17,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,13 +36,19 @@ import java.util.stream.Collectors;
 @Component
 class AcessoDaConversa {
 
+    /** Marcas que a proveniência guarda junto das permissões (não são permissões do perfil). */
+    static final String ACEITE = "ACEITE_DO_ALUNO";
+    static final String TODOS_OS_ALUNOS = "TODOS_OS_ALUNOS";
+
     /**
-     * Tudo o que alguma consulta do assistente exige (a política). A mensagem não guarda o que ela leu (a proveniência vem no PR2),
-     * então o histórico só volta a quem tem todas.
+     * De uma conversa: o que ela exige para ser vista hoje (soma de todas as mensagens), o que a resposta que a reenvia herda, e os
+     * alunos de quem anamnese, exame ou foto entrou ({@code comAceite}).
      */
-    static final Set<String> LEITURAS = Arrays.stream(OperacaoDoAgente.values())
-            .filter(o -> o.tipo() == OperacaoDoAgente.Tipo.CONSULTA)
-            .flatMap(o -> o.permissoes().stream()).collect(Collectors.toUnmodifiableSet());
+    record Proveniencia(Set<String> exigidas, Set<Sensibilidade> sensibilidades, Set<UUID> alunos, Set<UUID> comAceite) {
+        private Proveniencia() {
+            this(new HashSet<>(), EnumSet.noneOf(Sensibilidade.class), new HashSet<>(), new HashSet<>());
+        }
+    }
 
     private final UsuarioRepository usuarios;
     private final PermissoesDoUsuario permissoes;
@@ -80,26 +87,53 @@ class AcessoDaConversa {
     }
 
     /**
-     * Das conversas pedidas (já conferidas como da pessoa), as que podem ser mostradas e reenviadas ao provedor, cada uma com os alunos
-     * de que fala. A conversa vale inteira ou nada: uma resposta pode repetir o que leu numa anterior. Sem mensagem, não há o que
-     * esconder.
+     * Das conversas pedidas (já conferidas como da pessoa), as que podem ser mostradas e reenviadas ao provedor. A conversa vale
+     * inteira ou nada: uma resposta pode repetir o que leu numa anterior. Sai da lista a que tem resposta sem proveniência, a de
+     * aluno que ficou sem o aluno e a que exige permissão, carteira ou aceite que a pessoa ou o aluno não têm mais. Sem mensagem,
+     * não há o que esconder.
      */
-    Map<UUID, Set<UUID>> visiveis(Collection<UUID> conversaIds) {
-        Map<UUID, Set<UUID>> alunosDe = new HashMap<>();
-        conversaIds.forEach(id -> alunosDe.put(id, new HashSet<>()));
-        if (conversaIds.isEmpty()) return alunosDe;
-        Set<UUID> comMensagem = new HashSet<>();
+    Map<UUID, Proveniencia> visiveis(Collection<UUID> conversaIds) {
+        Map<UUID, Proveniencia> de = new HashMap<>();
+        conversaIds.forEach(id -> de.put(id, new Proveniencia()));
+        if (conversaIds.isEmpty()) return de;
+        Set<UUID> ocultas = new HashSet<>();
         for (Object[] m : envolvidos.dasConversas(conversaIds)) {
             UUID conversa = (UUID) m[0];
-            comMensagem.add(conversa);
-            if (m[1] != null) alunosDe.get(conversa).add((UUID) m[1]);
-            if (m[2] != null) alunosDe.get(conversa).addAll(List.of(json.readValue((String) m[2], UUID[].class)));
+            UUID aluno = (UUID) m[1];
+            Proveniencia p = de.get(conversa);
+            if (aluno != null) p.alunos().add(aluno);
+            if (m[2] != null) Collections.addAll(p.alunos(), json.readValue((String) m[2], UUID[].class));
+            if (m[4] != null) {
+                List<String> exigidas = List.of(json.readValue((String) m[4], String[].class));
+                p.exigidas().addAll(exigidas);
+                if (aluno != null && exigidas.contains(ACEITE)) p.comAceite().add(aluno);
+            } else if (AgenteMensagem.ASSISTENTE.equals(m[3]) && ((Number) m[6]).intValue() > 0) {
+                ocultas.add(conversa); // resposta em branco é turno em andamento: não há o que provar
+            }
+            if (m[5] != null) Collections.addAll(p.sensibilidades(), json.readValue((String) m[5], Sensibilidade[].class));
+            if (m[7] == AgenteConversa.Tipo.ALUNO && m[8] == null) ocultas.add(conversa);
         }
-        boolean temTodas = LEITURAS.stream().allMatch(AcessoAtual::pode);
-        Set<UUID> vedados = temTodas ? vedados(alunosDe.values().stream().flatMap(Set::stream).collect(Collectors.toSet())) : Set.of();
-        alunosDe.entrySet().removeIf(c -> comMensagem.contains(c.getKey())
-                && (!temTodas || c.getValue().stream().anyMatch(vedados::contains)));
-        return alunosDe;
+        Set<UUID> vedados = vedados(de.values().stream().flatMap(p -> p.alunos().stream()).collect(Collectors.toSet()));
+        Set<UUID> semAceite = semAceite(de.values().stream().flatMap(p -> p.comAceite().stream()).collect(Collectors.toSet()));
+        de.entrySet().removeIf(c -> ocultas.contains(c.getKey()) || !c.getValue().exigidas().stream().allMatch(AcessoDaConversa::vale)
+                || !Collections.disjoint(c.getValue().alunos(), vedados)
+                || !Collections.disjoint(c.getValue().comAceite(), semAceite));
+        return de;
+    }
+
+    /** O aceite é por aluno e é conferido à parte. */
+    private static boolean vale(String exigida) {
+        if (TODOS_OS_ALUNOS.equals(exigida)) return !AlunosDoEscopo.ativo();
+        return ACEITE.equals(exigida) || AcessoAtual.pode(exigida);
+    }
+
+    /** Destes alunos, os que hoje não têm o aceite da versão atual do aviso. */
+    private Set<UUID> semAceite(Set<UUID> alunoIds) {
+        List<Aluno> lista = alunos.findAllById(alunoIds);
+        Set<UUID> aceitaram = envolvidos.quemAceitou(
+                lista.stream().map(Aluno::getUsuarioId).filter(Objects::nonNull).toList(), Termos.VERSAO);
+        return lista.stream().filter(a -> a.getUsuarioId() == null || !aceitaram.contains(a.getUsuarioId())).map(Aluno::getId)
+                .collect(Collectors.toSet());
     }
 
     /**
@@ -123,7 +157,7 @@ class AcessoDaConversa {
                 .map(GrantedAuthority::getAuthority)
                 .filter(a -> !PermissoesDoUsuario.ESCOPO_SO_ALUNOS_PROPRIOS.equals(a)) // esta restringe: entra pelo avesso
                 .collect(Collectors.toCollection(HashSet::new));
-        if (!AlunosDoEscopo.ativo()) provas.add("TODOS_OS_ALUNOS");
+        if (!AlunosDoEscopo.ativo()) provas.add(TODOS_OS_ALUNOS);
         List<Aluno> lista = alunos.findAllById(alunoIds);
         Set<UUID> alcancados = escopo.alcancaveis(alunoIds);
         Set<UUID> aceitaram = envolvidos.quemAceitou(

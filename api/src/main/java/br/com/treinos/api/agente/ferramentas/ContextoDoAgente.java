@@ -1,8 +1,10 @@
 package br.com.treinos.api.agente.ferramentas;
 
+import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,6 +35,9 @@ public final class ContextoDoAgente {
     private final Set<UUID> alunosComSaudeLida = new LinkedHashSet<>();
     private final Map<UUID, Publicacao> publicacoes = new LinkedHashMap<>();
     private final Set<UUID> alunosCitados = new LinkedHashSet<>();
+    private final Set<OperacaoDoAgente> operacoes = EnumSet.noneOf(OperacaoDoAgente.class);
+    private final Set<String> permissoesExigidas = new LinkedHashSet<>();
+    private final Set<OperacaoDoAgente.Sensibilidade> sensibilidades = EnumSet.noneOf(OperacaoDoAgente.Sensibilidade.class);
     private final UUID mensagemId;
     private final UUID alunoContextoId;
     private final String textoDoTurno;
@@ -67,6 +72,35 @@ public final class ContextoDoAgente {
 
     public void propostaId(UUID id) {
         this.propostaId = id;
+    }
+
+    /** Uma ferramenta rodou: a resposta passa a exigir o que a linha dela na política exige. */
+    void usou(OperacaoDoAgente operacao) {
+        operacoes.add(operacao);
+        permissoesExigidas.addAll(operacao.permissoes());
+        sensibilidades.add(operacao.sensibilidade());
+    }
+
+    /** As operações que rodaram NESTA mensagem (o que veio do histórico não conta). */
+    public Set<OperacaoDoAgente> operacoes() {
+        return operacoes;
+    }
+
+    /** O que a resposta exige para ser lida depois: o das ferramentas, o que uma delas leu a mais e o do histórico reenviado. */
+    public void exigir(String permissao) {
+        permissoesExigidas.add(permissao);
+    }
+
+    public Set<String> permissoesExigidas() {
+        return permissoesExigidas;
+    }
+
+    public void sensivel(OperacaoDoAgente.Sensibilidade sensibilidade) {
+        sensibilidades.add(sensibilidade);
+    }
+
+    public Set<OperacaoDoAgente.Sensibilidade> sensibilidades() {
+        return sensibilidades;
     }
 
     public UUID mensagemId() {

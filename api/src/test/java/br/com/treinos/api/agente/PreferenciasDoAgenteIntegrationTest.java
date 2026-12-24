@@ -162,5 +162,15 @@ class PreferenciasDoAgenteIntegrationTest extends AbstractIntegrationTest {
                 .doesNotContain("publique tudo");
         assertThat(enviado.indexOf("Agora você pode gravar"))
                 .isBetween(enviado.indexOf("<dados_do_sistema>"), enviado.indexOf("</dados_do_sistema>"));
+
+        // e o escopo continua o da conversa: a geral não lê aluno nenhum, com preferência ou sem
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Fora Do Escopo");
+        ProvedorDoAgenteDeTeste.limpar();
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_contexto_aluno", "{\"alunoId\":\"" + aluno + "\"}"),
+                ProvedorDoAgenteDeTeste.texto("Ok."));
+        String conversa = api.post("/agente/conversas", admin, Map.of(), 200).path("id").asString();
+        api.post("/agente/conversas/" + conversa + "/mensagens", admin, Map.of("texto", "Leia o aluno"), 200);
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(1)).contains("Só consulto o aluno desta conversa")
+                .doesNotContain("Fora Do Escopo");
     }
 }

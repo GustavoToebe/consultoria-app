@@ -50,7 +50,7 @@ public class AgenteController {
     @PreAuthorize(USAR)
     @PostMapping("/agente/conversas")
     public ResponseEntity<ConversaCriada> criarConversa(@RequestBody(required = false) NovaConversa corpo) {
-        UUID id = agente.criarConversa(corpo == null ? null : corpo.alunoContextoId());
+        UUID id = agente.criarConversa(corpo == null ? null : corpo.alunoId());
         return semCache(new ConversaCriada(id));
     }
 
@@ -69,7 +69,7 @@ public class AgenteController {
     @PreAuthorize(USAR)
     @PostMapping("/agente/conversas/{id}/mensagens")
     public ResponseEntity<RespostaDoAgente> enviar(@PathVariable UUID id, @RequestBody @Valid EnviarMensagem corpo) {
-        return semCache(agente.enviar(id, corpo.texto(), corpo.alunoContextoId()));
+        return semCache(agente.enviar(id, corpo.texto()));
     }
 
     @PreAuthorize(USAR)

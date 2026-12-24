@@ -21,7 +21,8 @@ public interface AgenteConversaRepository extends JpaRepository<AgenteConversa, 
     List<AgenteConversa> doUsuario(UUID usuarioId, Limit limite);
 
     /**
-     * Pega o turno da conversa (um por vez), do tenant atual. Vazio = já há turno em andamento (ou a conversa não é da pessoa:
+     * Pega o turno da conversa (um por vez por conversa e por pessoa; para valer entre conversas, trave a linha da pessoa antes,
+     * na mesma transação), do tenant atual. Vazio = já há turno em andamento (ou a conversa não é da pessoa:
      * confira o 404 antes). O valor devolvido é a chave para {@link #soltarTurno}, num {@code finally}. A {@code duracao} passa do
      * tempo limite do turno, porque depois dela outro pedido toma a trava.
      */
@@ -34,7 +35,8 @@ public interface AgenteConversaRepository extends JpaRepository<AgenteConversa, 
     @Transactional
     @Modifying
     @Query("update AgenteConversa c set c.turnoAte = :ate where c.id = :conversaId and c.usuarioId = :usuarioId"
-            + " and (c.turnoAte is null or c.turnoAte <= :agora)")
+            + " and (c.turnoAte is null or c.turnoAte <= :agora)"
+            + " and not exists (select 1 from AgenteConversa o where o.usuarioId = :usuarioId and o.turnoAte > :agora)")
     int ocuparTurno(UUID conversaId, UUID usuarioId, Instant agora, Instant ate);
 
     /** Solta o turno que {@link #pegarTurno} devolveu; se ele venceu e outro pedido tomou a trava, não mexe nela. */

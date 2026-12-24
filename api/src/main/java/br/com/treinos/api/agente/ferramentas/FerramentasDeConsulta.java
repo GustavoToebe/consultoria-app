@@ -134,6 +134,7 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         // pela entidade: o DTO esconde a situação do acesso conforme o perfil
         if (AcessoAtual.pode("ALUNO_SENSIVEL_LER") && cadastro.findById(alunoId)
                 .filter(x -> x.isAtivo() && !x.isAnonimizado() && x.getAcessoDesativadoEm() == null).isPresent()) {
+            ctx.exigir("ALUNO_SENSIVEL_LER"); // além da linha da política: sem ela a resposta deixa de ser mostrada
             if (a.objetivo() != null) r.put("objetivo", Dados.neutro(a.objetivo()));
             if (a.observacoes() != null) r.put("observacoes", Dados.neutro(a.observacoes()));
         }
@@ -143,10 +144,12 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
             o.put("inicio", String.valueOf(p.inicio())).put("fim", String.valueOf(p.fim())).put("concluida", p.concluidaEm() != null);
         });
         if (AcessoAtual.pode("TREINO_LER")) {
+            ctx.exigir("TREINO_LER");
             ArrayNode ts = r.putArray("planosDeTreino");
             treinos.listar(alunoId).forEach(p -> plano(ts, p));
         }
         if (AcessoAtual.pode("DIETA_LER")) {
+            ctx.exigir("DIETA_LER");
             ArrayNode ds = r.putArray("planosDeDieta");
             dietas.listar(alunoId).forEach(p -> plano(ds, p));
         }

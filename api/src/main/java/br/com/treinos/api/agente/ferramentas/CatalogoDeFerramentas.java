@@ -86,7 +86,22 @@ public class CatalogoDeFerramentas {
         if (temListaGrande(entrada)) {
             return erro("Lista grande demais na entrada (no máximo " + LISTA_MAXIMA + " itens). Peça menos por vez.", List.of());
         }
+        OperacaoDoAgente operacao = OperacaoDoAgente.de(nome).orElseThrow();
+        // o aluno é o da conversa: o id que o modelo escrever só vale se for o dele
+        UUID foco = contexto.alunoContextoId();
+        String pedido = entrada.path("alunoId").asText("");
+        if (!pedido.isEmpty() && (foco == null || !pedido.equalsIgnoreCase(foco.toString()))) {
+            return erro("Só consulto o aluno desta conversa. Para ver outro aluno, a pessoa abre uma conversa dele.", List.of());
+        }
+        if (operacao.escopo() == OperacaoDoAgente.Escopo.ALUNO_DA_CONVERSA) {
+            if (foco == null) {
+                return erro("Esta conversa é geral. Para ver dados de um aluno, a pessoa abre uma conversa dele.", List.of());
+            }
+            ObjectNode comAluno = entrada.isObject() ? (ObjectNode) entrada.deepCopy() : json.createObjectNode();
+            entrada = comAluno.put("alunoId", foco.toString());
+        }
         citarAluno(entrada, contexto);
+        contexto.usou(operacao); // mesmo que a ferramenta falhe: na dúvida, a resposta exige mais
         try {
             JsonNode resultado = f.executor().executar(entrada, contexto);
             String corpo = json.writeValueAsString(resultado);

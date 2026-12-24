@@ -2,16 +2,21 @@ package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
+import br.com.treinos.api.agente.politica.OperacaoDoAgente;
+import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -33,6 +38,7 @@ public class ConversasDoAgente {
     private final AgenteConversaRepository conversas;
     private final AgenteMensagemRepository mensagens;
     private final AgenteAlteracaoRepository alteracoes;
+    private final UsuarioRepository usuarios;
     private final JsonMapper json;
 
     /** Quantas conversas a lista devolve. shortcut: sem paginação (retenção de 90 dias); paginar se alguém passar disso. */
@@ -40,10 +46,11 @@ public class ConversasDoAgente {
     private static final int TITULO_MAXIMO = 80;
 
     public ConversasDoAgente(AgenteConversaRepository conversas, AgenteMensagemRepository mensagens, AgenteAlteracaoRepository alteracoes,
-                             JsonMapper json) {
+                             UsuarioRepository usuarios, JsonMapper json) {
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.alteracoes = alteracoes;
+        this.usuarios = usuarios;
         this.json = json;
     }
 
@@ -56,7 +63,7 @@ public class ConversasDoAgente {
         mensagens.findByConversaIdInAndPapelOrderByCriadoEmAsc(lista.stream().map(AgenteConversa::getId).toList(), AgenteMensagem.USUARIO)
                 .forEach(m -> titulos.putIfAbsent(m.getConversaId(), titulo(m.getTexto())));
         return lista.stream().map(c -> new ConversaResumo(c.getId(), titulos.getOrDefault(c.getId(), ""), c.getAlunoContextoId(),
-                c.getCriadoEm(), c.getAtualizadoEm())).toList();
+                c.getCriadoEm(), c.getAtualizadoEm(), false)).toList();
     }
 
     private static String titulo(String texto) {
@@ -104,6 +111,19 @@ public class ConversasDoAgente {
         return a;
     }
 
+    /** Um turno por conversa e por pessoa; vazio = já há um em andamento. Devolve a chave para {@link #soltarTurno}. */
+    @Transactional
+    public Optional<Instant> pegarTurno(UUID conversaId, UUID usuarioId, Duration duracao) {
+        // sem a trava na linha da pessoa, dois turnos dela em conversas diferentes passariam juntos pelo "not exists"
+        usuarios.buscarParaAlterar(usuarioId);
+        return conversas.pegarTurno(conversaId, usuarioId, Instant.now(), duracao);
+    }
+
+    @Transactional
+    public void soltarTurno(UUID conversaId, Instant chave) {
+        conversas.soltarTurno(conversaId, chave);
+    }
+
     /** Grava a pergunta e uma resposta ainda vazia, preenchida ao fim do turno. */
     @Transactional
     public Turno abrirTurno(UUID conversaId, String texto, UUID alunoContextoId) {
@@ -118,10 +138,18 @@ public class ConversasDoAgente {
         return new Turno(pergunta.getId(), resposta.getId(), List.copyOf(recentes));
     }
 
+    /** A resposta com a proveniência (o que ela exige para ser lida) e as métricas, sem texto. */
     @Transactional
-    public void concluirTurno(UUID mensagemDoAssistenteId, String texto, int creditos, ContextoDoAgente ctx) {
-        mensagens.findById(mensagemDoAssistenteId).ifPresent(m -> m.concluir(texto, creditos, null,
-                ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados())));
+    public void concluirTurno(UUID mensagemDoAssistenteId, String texto, int creditos, ContextoDoAgente ctx,
+                              AgenteMensagem.Resultado resultado, long duracaoMs, BigDecimal custoUsd) {
+        AgenteMensagem.Modo modo = ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA))
+                ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
+        mensagens.findById(mensagemDoAssistenteId).ifPresent(m -> {
+            m.concluir(texto, creditos, null,
+                    ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados()));
+            m.provar(json.writeValueAsString(ctx.permissoesExigidas()), json.writeValueAsString(ctx.sensibilidades()));
+            m.medir(modo, resultado, duracaoMs, custoUsd);
+        });
     }
 
     /**
