@@ -7,7 +7,6 @@ import br.com.treinos.api.avaliacoes.ColetaDtos.IncorporarRequest;
 import br.com.treinos.api.avaliacoes.ColetaDtos.Link;
 import br.com.treinos.api.avaliacoes.ColetaDtos.PedidoRequest;
 import br.com.treinos.api.avaliacoes.ColetaDtos.VersaoRequest;
-import br.com.treinos.api.fotos.FotosDaAvaliacaoService;
 import br.com.treinos.api.fotos.VistaDaFoto;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import org.springframework.http.CacheControl;
@@ -42,12 +41,9 @@ public class ColetaController {
 
     private final ColetaDeAvaliacaoService coletas;
     private final AvaliacaoFisicaService avaliacoes;
-    private final FotosDaAvaliacaoService fotos;
-
-    public ColetaController(ColetaDeAvaliacaoService coletas, AvaliacaoFisicaService avaliacoes, FotosDaAvaliacaoService fotos) {
+    public ColetaController(ColetaDeAvaliacaoService coletas, AvaliacaoFisicaService avaliacoes) {
         this.coletas = coletas;
         this.avaliacoes = avaliacoes;
-        this.fotos = fotos;
     }
 
     @PreAuthorize(LER)
@@ -102,14 +98,14 @@ public class ColetaController {
     @PreAuthorize(LER)
     @GetMapping("/alunos/{alunoId}/avaliacao-fotos/{fotoId}")
     public ResponseEntity<byte[]> foto(@PathVariable UUID alunoId, @PathVariable UUID fotoId) {
-        return jpeg(fotos.ler(alunoId, fotoId, f -> true));
+        return jpeg(coletas.lerFotoDaEquipe(alunoId, fotoId));
     }
 
     /** Só foto de avaliação: a da coleta é do aluno até a revisão. */
     @PreAuthorize(ALTERAR)
     @DeleteMapping("/alunos/{alunoId}/avaliacao-fotos/{fotoId}")
     public ResponseEntity<Void> removerFoto(@PathVariable UUID alunoId, @PathVariable UUID fotoId) {
-        fotos.remover(alunoId, fotoId, f -> f.avaliacaoId() != null);
+        avaliacoes.removerFoto(alunoId, fotoId);
         return ResponseEntity.noContent().build();
     }
 

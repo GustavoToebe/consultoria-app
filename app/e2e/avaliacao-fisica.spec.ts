@@ -1024,14 +1024,24 @@ for (const largura of LARGURAS) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('pedido aberto: a ficha abre e o convite externo aparece para copiar', async ({ page }) => {
-      const { errosDaPagina } = await fichaDoTreinador(page, DUAS, {
-        [`GET /alunos/${ALUNO_ID}/coletas-de-avaliacao`]: { corpo: [coleta()] },
-        'POST /coletas-de-avaliacao/col1/link': { corpo: { link: `https://exemplo.test/coleta-de-avaliacao#codigo=${CODIGO_DO_CONVITE}`, expiraEm: '2026-12-27T12:00:00Z' } },
+    test('pedido aberto: convite para copiar e, logo depois, cancelar usa a versão nova', async ({ page }) => {
+      let versao = 0;
+      const { errosDaPagina, pedidos } = await fichaDoTreinador(page, DUAS, {
+        [`GET /alunos/${ALUNO_ID}/coletas-de-avaliacao`]: (_, route) => json(route, [coleta({ versao })]),
+        'POST /coletas-de-avaliacao/col1/link': (_, route) => {
+          versao = 1;
+          return json(route, { link: `https://exemplo.test/coleta-de-avaliacao#codigo=${CODIGO_DO_CONVITE}`, expiraEm: '2026-12-27T12:00:00Z' });
+        },
+        'POST /coletas-de-avaliacao/col1/cancelar': { corpo: coleta({ situacao: 'CANCELADA', versao: 2 }) },
       });
+      const recarga = page.waitForResponse((r) => r.url().endsWith('/coletas-de-avaliacao') && versao === 1);
       await page.getByRole('button', { name: 'Gerar convite externo' }).click();
+      await recarga;
       await expect(page.getByRole('button', { name: 'Copiar link' })).toBeVisible();
       expect(await semRolagemLateral(page)).toBe(true);
+      await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+      await page.getByRole('button', { name: 'Cancelar pedido' }).last().click();
+      await expect.poll(() => pedidos.find((p) => p.caminho.endsWith('/cancelar'))?.corpo).toEqual({ versao: 1 });
       expect(errosDaPagina).toEqual([]);
     });
 

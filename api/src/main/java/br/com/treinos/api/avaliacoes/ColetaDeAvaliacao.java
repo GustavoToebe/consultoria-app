@@ -137,6 +137,14 @@ public class ColetaDeAvaliacao {
         }
     }
 
+    /** A avaliação incorporada foi excluída: o que o aluno informou sai também. */
+    void esquecer() {
+        this.avaliacaoId = null;
+        this.data = null;
+        this.valores = null;
+        this.observacao = null;
+    }
+
     Medidas valores() { return valores == null ? Medidas.VAZIAS : valores; }
     public List<String> medidas() { return Blocos.separar(medidas); }
     public List<VistaDaFoto> vistas() { return Blocos.separar(vistas).stream().map(VistaDaFoto::valueOf).toList(); }

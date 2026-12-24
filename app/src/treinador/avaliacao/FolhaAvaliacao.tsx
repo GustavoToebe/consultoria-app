@@ -105,7 +105,7 @@ export function FolhaAvaliacao({ alunoId, config, aoMudarFotos, avaliacao, avali
   const dataIso = dataDaTela(data);
   const corpo = corpoDaAvaliacao(dataIso ?? null, medidas, observacao, avaliacao ? avaliacao.versao : undefined,
     { unidade, ...(responsavel ? { responsavelId: responsavel } : null) });
-  const locais = problemasDaAvaliacao(corpo, hojeIso());
+  const locais = problemasDaAvaliacao(corpo, hojeIso(), !!avaliacao && fotos.length > 0);
   if (dataIso === undefined) locais.data = 'Use o formato DD/MM/AAAA.';
   const daApi = errosPorCampo(erro);
   const campos: Record<string, string | undefined> = { ...(tentou ? locais : {}), ...daApi };

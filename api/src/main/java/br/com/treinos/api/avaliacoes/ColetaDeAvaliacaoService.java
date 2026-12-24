@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.anamneses.AnamneseDtos.DispensarRequest;
 import br.com.treinos.api.anamneses.AnamneseService;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.avaliacoes.ColetaDeAvaliacao.Situacao;
@@ -105,7 +106,16 @@ public class ColetaDeAvaliacaoService {
     public List<Coleta> listar(UUID alunoId) {
         Exigir.existe(alunos.findById(alunoId), () -> new NaoEncontradoException("Aluno não encontrado."));
         var fotosDoAluno = fotos.doAluno(alunoId);
-        return coletas.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream().limit(20).map(c -> resposta(c, fotosDoAluno)).toList();
+        // Foto de coleta ainda PEDIDA é só do aluno: a equipe vê depois do envio.
+        return coletas.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream().limit(20)
+                .map(c -> resposta(c, c.getSituacao() == Situacao.PEDIDA ? List.of() : fotosDoAluno)).toList();
+    }
+
+    /** Os bytes para a equipe: foto de coleta não enviada responde o mesmo 404 da inexistente. */
+    @Transactional(readOnly = true)
+    public byte[] lerFotoDaEquipe(UUID alunoId, UUID fotoId) {
+        return fotos.ler(alunoId, fotoId, f -> f.avaliacaoId() != null
+                || coletas.findById(f.coletaId()).filter(c -> c.getSituacao() != Situacao.PEDIDA).isPresent());
     }
 
     /** Uma aberta por aluno. Com {@code questionarioId}, o questionário segue pelo fluxo da anamnese (mesmas permissões e link). */
@@ -119,6 +129,11 @@ public class ColetaDeAvaliacaoService {
         LocalDate disponivelEm = r.disponivelEm() == null ? hoje : r.disponivelEm();
         if (disponivelEm.isBefore(hoje) || disponivelEm.isAfter(hoje.plusYears(1))) {
             erros.add(new ApiError.FieldError("disponivelEm", "Escolha hoje ou uma data em até um ano."));
+        }
+        // A anamnese sai na hora; num pedido programado ela chegaria antes do dia.
+        if (r.questionarioId() != null && disponivelEm.isAfter(hoje)) {
+            erros.add(new ApiError.FieldError("questionarioId",
+                    "O questionário só vai junto em um pedido para hoje. Numa data futura, envie-o no dia."));
         }
         recusar(erros);
         if (coletas.findByAlunoIdAndSituacaoIn(alunoId, ABERTAS).isPresent()) {
@@ -183,9 +198,23 @@ public class ColetaDeAvaliacaoService {
         exigirSituacao(c, de);
         fotos.apagarDaColeta(id);
         c.resolver(para, null, usuarioId);
+        if (para == Situacao.CANCELADA) {
+            dispensarQuestionario(c.getAnamneseId(), usuarioId);
+        }
         coletas.flush();
         auditar(acao, c, resumo);
         return resposta(c, List.of());
+    }
+
+    /** O questionário que o pedido cancelado atribuiu sai junto, se o aluno ainda não respondeu. */
+    private void dispensarQuestionario(UUID anamneseId, UUID usuarioId) {
+        if (anamneseId == null) {
+            return;
+        }
+        var anamnese = anamneses.detalhe(anamneseId);
+        if ("PENDENTE".equals(anamnese.situacao())) {
+            anamneses.dispensar(anamneseId, new DispensarRequest("Pedido de coleta de avaliação cancelado.", anamnese.versao()), usuarioId);
+        }
     }
 
     /** Revisão aceita: vira uma avaliação com origem ALUNO, separada da medida pelo profissional na mesma data. */

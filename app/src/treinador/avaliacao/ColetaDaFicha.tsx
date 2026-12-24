@@ -50,7 +50,8 @@ export function ColetaDaFicha({ alunoId, coleta, avaliacoes, podeGravar, aoMudar
   };
   const convidar = () => {
     setOcupado(true);
-    gerarConviteDeColeta(coleta.id).then(setLink, falhou).finally(() => setOcupado(false));
+    // Gerar o convite muda a versão da coleta: busca de novo, com o link ainda na tela (senão "Cancelar pedido" dá conflito).
+    gerarConviteDeColeta(coleta.id).then((novo) => { setLink(novo); aoMudar(); }, falhou).finally(() => setOcupado(false));
   };
   // Recebe o texto: `link!.link` aqui dentro o React Compiler leva para o render, com `link` nulo (tela branca).
   const copiar = (texto: string) => {

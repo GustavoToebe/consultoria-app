@@ -141,11 +141,12 @@ export function problemasDasMedidas(medidas: MedidasCorporais, unidade: UnidadeD
  * Problemas por campo, com as mesmas chaves do `fieldErrors` da API (`data`, `medidas`, `medidas.<campo>`,
  * `observacao`). Objeto vazio = pode salvar. As mensagens nunca repetem o valor.
  */
-export function problemasDaAvaliacao(d: DadosAvaliacaoFisica, hoje: string): Record<string, string> {
+export function problemasDaAvaliacao(d: DadosAvaliacaoFisica, hoje: string, temFotos = false): Record<string, string> {
   const erros: Record<string, string> = {};
   if (!d.data) erros.data = 'Informe a data da avaliação.';
   else if (!dataNaFaixa(d.data, 'REGISTRO', hoje)) erros.data = mensagemDaFaixa('Data da avaliação', 'REGISTRO', hoje);
-  if (!problemasDasMedidas(d.medidas, unidadeDa(d), erros)) erros.medidas = 'Preencha ao menos uma medida.';
+  // A avaliação que já tem foto pode ser editada sem nenhuma medida.
+  if (!problemasDasMedidas(d.medidas, unidadeDa(d), erros) && !temFotos) erros.medidas = 'Preencha ao menos uma medida.';
   if (d.observacao && d.observacao.trim().length > OBSERVACAO_MAXIMA) erros.observacao = `Use no máximo ${OBSERVACAO_MAXIMA} caracteres.`;
   return erros;
 }

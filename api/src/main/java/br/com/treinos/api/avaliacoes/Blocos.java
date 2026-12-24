@@ -35,7 +35,7 @@ final class Blocos {
                            boolean aceitaSoFotos, List<ApiError.FieldError> erros) {
         List<String> m = medidas == null ? List.of() : medidas;
         List<VistaDaFoto> v = vistas == null ? List.of() : vistas;
-        if (!Medidas.CAMPOS.containsAll(m)) {
+        if (m.stream().anyMatch(c -> c == null || !Medidas.CAMPOS.contains(c))) {
             erros.add(new ApiError.FieldError("medidas", "Há uma medida que não existe."));
         }
         if (v.stream().anyMatch(java.util.Objects::isNull)) {

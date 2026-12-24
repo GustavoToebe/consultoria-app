@@ -17,6 +17,8 @@ public interface ColetaDeAvaliacaoRepository extends JpaRepository<ColetaDeAvali
 
     Optional<ColetaDeAvaliacao> findByAlunoIdAndSituacaoIn(UUID alunoId, Collection<ColetaDeAvaliacao.Situacao> situacoes);
 
+    List<ColetaDeAvaliacao> findByAvaliacaoId(UUID avaliacaoId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from ColetaDeAvaliacao c where c.id = :id")
     Optional<ColetaDeAvaliacao> buscarParaAlterar(UUID id);

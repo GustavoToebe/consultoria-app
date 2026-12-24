@@ -27,6 +27,11 @@ final class ValidacaoDaAvaliacao {
 
     /** Problemas por campo; lista vazia = válida. */
     static List<ApiError.FieldError> problemas(AvaliacaoRequest r, LocalDate hoje) {
+        return problemas(r, hoje, false);
+    }
+
+    /** {@code temFotos}: a avaliação que já tem foto pode ser editada sem nenhuma medida. */
+    static List<ApiError.FieldError> problemas(AvaliacaoRequest r, LocalDate hoje, boolean temFotos) {
         List<ApiError.FieldError> erros = new ArrayList<>();
         if (r.data() == null) {
             erros.add(new ApiError.FieldError("data", "Informe a data da avaliação."));
@@ -34,7 +39,7 @@ final class ValidacaoDaAvaliacao {
             erros.add(new ApiError.FieldError("data", FaixaDeData.REGISTRO.mensagem("Data da avaliação", hoje)));
         }
         Medidas medidas = r.medidas() == null ? Medidas.VAZIAS : r.medidas();
-        if (!problemasDasMedidas(medidas, unidadeDe(r), erros)) {
+        if (!problemasDasMedidas(medidas, unidadeDe(r), erros) && !temFotos) {
             erros.add(new ApiError.FieldError("medidas", "Preencha ao menos uma medida."));
         }
         if (r.observacao() != null && r.observacao().strip().length() > OBSERVACAO_MAXIMA) {

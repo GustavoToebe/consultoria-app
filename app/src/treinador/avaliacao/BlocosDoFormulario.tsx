@@ -98,11 +98,13 @@ export function FolhaPedirColeta({ alunoId, config, aoFechar, aoPedido }: {
   const questionarios = useCarregar(podeQuestionario ? 'questionarios-da-coleta' : null, () => opcoesDeQuestionario('ANAMNESE'));
   const dataIso = dataDaTela(quando);
   const erros = errosPorCampo(erro);
+  // A anamnese sai na hora, então não acompanha um pedido programado.
+  const programada = (dataIso ?? '') > hojeIso();
   const pedir = () => {
     setEnviando(true);
     setErro(null);
-    pedirColetaDeAvaliacao(alunoId, { ...limpos(valor), disponivelEm: dataIso ?? null, questionarioId: questionario || null })
-      .then(() => aoPedido((dataIso ?? '') > hojeIso()), (e: unknown) => {
+    pedirColetaDeAvaliacao(alunoId, { ...limpos(valor), disponivelEm: dataIso ?? null, questionarioId: programada ? null : questionario || null })
+      .then(() => aoPedido(programada), (e: unknown) => {
         setEnviando(false);
         setErro(e);
       });
@@ -121,7 +123,9 @@ export function FolhaPedirColeta({ alunoId, config, aoFechar, aoPedido }: {
         <Texto variante="pequeno" style={estilos.ajuda}>Hoje pede agora. Uma data futura programa a reavaliação: o aluno vê a partir do dia.</Texto>
       </View>
       <EscolhaDeBlocos valor={valor} aoMudar={setValor} comFotos={config.fotosHabilitadas} erros={erros} />
-      {podeQuestionario && questionarios.dados?.length ? (
+      {podeQuestionario && questionarios.dados?.length ? programada ? (
+        <Texto variante="pequeno">O questionário só vai junto em um pedido para hoje. Numa data futura, envie-o no dia.</Texto>
+      ) : (
         <EscolhaSuspensa rotulo="Questionário junto (opcional)" valor={questionario} aoMudar={setQuestionario} titulo="Escolher o questionário"
           opcoes={[{ valor: SEM_QUESTIONARIO, rotulo: 'Nenhum' }, ...questionarios.dados.map((q) => ({ valor: q.id, rotulo: q.nome }))]}
           rotuloDaBusca="Buscar questionário" textoVazio="Nenhum questionário encontrado." />

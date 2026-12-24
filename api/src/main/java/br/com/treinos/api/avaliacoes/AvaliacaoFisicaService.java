@@ -97,7 +97,7 @@ public class AvaliacaoFisicaService {
     private static AvaliacaoResponse resposta(AvaliacaoFisica a, BigDecimal peso, List<FotosDaAvaliacaoService.Referencia> fotos,
                                               Map<UUID, String> nomes) {
         return new AvaliacaoResponse(a.getId(), a.getData(), a.medidas(), a.getObservacao(), peso, a.getVersao(), a.getCriadoEm(),
-                a.getAlteradoEm(), a.getUnidade(), a.getOrigem(), a.getResponsavelId(), nomes.get(a.getResponsavelId()),
+                a.getAlteradoEm(), a.getUnidade(), a.getOrigem(), a.getResponsavelId(), a.getResponsavelId() == null ? null : nomes.get(a.getResponsavelId()),
                 fotos.stream().filter(f -> a.getId().equals(f.avaliacaoId())).map(AvaliacaoFisicaDtos.Foto::de).toList());
     }
 
@@ -105,7 +105,7 @@ public class AvaliacaoFisicaService {
     @Auditar(acao = "AVALIACAO_FISICA_REGISTRADA", entidade = "AVALIACAO_FISICA", resumo = "Registrou uma avaliação física.")
     public AvaliacaoResponse registrar(UUID alunoId, AvaliacaoRequest r, UUID usuarioId) {
         exigirAlunoParaGravar(alunoId);
-        var valida = validar(r);
+        var valida = validar(r, false);
         UUID responsavel = r.responsavelId() == null ? usuarioId : exigirDaEquipe(r.responsavelId());
         if (avaliacoes.existsByAlunoIdAndDataAndOrigem(alunoId, valida.data(), Origem.PROFISSIONAL)) {
             throw dataEmUso();
@@ -121,7 +121,7 @@ public class AvaliacaoFisicaService {
         AvaliacaoFisica a = buscar(id);
         exigirAlunoParaGravar(a.getAlunoId());
         conferirVersao(a, r.versao());
-        var valida = validar(r);
+        var valida = validar(r, fotos.doAluno(a.getAlunoId()).stream().anyMatch(f -> id.equals(f.avaliacaoId())));
         UUID responsavel = r.responsavelId() == null || r.responsavelId().equals(a.getResponsavelId())
                 ? a.getResponsavelId() : exigirDaEquipe(r.responsavelId());
         if (avaliacoes.existsByAlunoIdAndDataAndOrigemAndIdNot(a.getAlunoId(), valida.data(), a.getOrigem(), id)) {
@@ -137,7 +137,16 @@ public class AvaliacaoFisicaService {
         return fotos.adicionar(alunoId, vista, arquivo, () -> {
             buscar(id);
             return FotosDaAvaliacaoService.Destino.avaliacao(id);
-        });
+        }, () -> auditoria.registrarEvento("AVALIACAO_FOTO_ADICIONADA", "AVALIACAO_FISICA", id,
+                "Adicionou uma foto a uma avaliação física."));
+    }
+
+    /** Só foto de avaliação: a da coleta é do aluno até a revisão. */
+    @Transactional
+    public void removerFoto(UUID alunoId, UUID fotoId) {
+        var foto = fotos.remover(alunoId, fotoId, f -> f.avaliacaoId() != null);
+        auditoria.registrarEvento("AVALIACAO_FOTO_REMOVIDA", "AVALIACAO_FISICA", foto.avaliacaoId(),
+                "Removeu uma foto de uma avaliação física.");
     }
 
     private UUID exigirDaEquipe(UUID responsavelId) {
@@ -156,6 +165,9 @@ public class AvaliacaoFisicaService {
             conferirVersao(a, versao);
         }
         fotos.apagarDaAvaliacao(id);
+        // A coleta que virou esta avaliação não guarda mais o que o aluno informou.
+        coletas.findByAvaliacaoId(id).forEach(ColetaDeAvaliacao::esquecer);
+        coletas.flush();
         avaliacoes.delete(a);
         avaliacoes.flush();
         auditoria.registrarEvento("AVALIACAO_FISICA_EXCLUIDA", "AVALIACAO_FISICA", id, "Excluiu uma avaliação física.");
@@ -171,8 +183,8 @@ public class AvaliacaoFisicaService {
         avaliacoes.flush();
     }
 
-    private static ValidacaoDaAvaliacao.Valida validar(AvaliacaoRequest r) {
-        List<ApiError.FieldError> problemas = ValidacaoDaAvaliacao.problemas(r, LocalDate.now(Fuso.BRASILIA));
+    private static ValidacaoDaAvaliacao.Valida validar(AvaliacaoRequest r, boolean temFotos) {
+        List<ApiError.FieldError> problemas = ValidacaoDaAvaliacao.problemas(r, LocalDate.now(Fuso.BRASILIA), temFotos);
         if (!problemas.isEmpty()) {
             throw new ValidacaoException("Confira os dados da avaliação.", CODIGO_INVALIDA, problemas);
         }

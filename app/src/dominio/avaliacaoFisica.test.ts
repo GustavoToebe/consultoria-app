@@ -29,6 +29,8 @@ describe('validação (espelho de ValidacaoDaAvaliacao)', () => {
 
   it('ao menos uma medida, na faixa e com uma casa; a mensagem não repete o valor', () => {
     expect(Object.keys(problemasDaAvaliacao({ data: HOJE, medidas: medidasVazias(), observacao: null }, HOJE))).toEqual(['medidas']);
+    // Só com fotos (já gravada): dá para editar sem medida.
+    expect(problemasDaAvaliacao({ data: HOJE, medidas: medidasVazias(), observacao: null }, HOJE, true)).toEqual({});
     const faixa = problemasDaAvaliacao({ data: HOJE, medidas: medidas({ cintura: 4.9, quadril: 300.1, peitoral: 0 }), observacao: null }, HOJE);
     expect(Object.keys(faixa).sort()).toEqual(['medidas.cintura', 'medidas.peitoral', 'medidas.quadril']);
     expect(JSON.stringify(faixa)).not.toContain('4.9');

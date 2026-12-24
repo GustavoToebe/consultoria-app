@@ -468,6 +468,11 @@ public class LimiteTentativas {
         }
     }
 
+    /** Foto de avaliação física ou de coleta: {@code limite} envios por aluno em 24 h, sem lançar; trocar ou apagar não devolve cota. */
+    public boolean fotoDaAvaliacaoCabe(java.util.UUID alunoId, int limite) {
+        return contador.tentar(chave("foto-avaliacao", alunoId.toString()), clock.millis(), 86_400_000L).tentativas() <= limite;
+    }
+
     /** Imagem de fundo de post: {@code limite} envios por consultoria em 24 h, sem lançar, como o {@link #fotoDaVitrineCabe}. */
     public boolean imagemDePostCabe(java.util.UUID consultoriaId, int limite) {
         return contador.tentar(chave("post-imagem", consultoriaId.toString()), clock.millis(), 86_400_000L).tentativas() <= limite;

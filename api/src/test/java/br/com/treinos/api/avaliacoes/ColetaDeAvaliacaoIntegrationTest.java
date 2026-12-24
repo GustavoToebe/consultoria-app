@@ -109,6 +109,8 @@ class ColetaDeAvaliacaoIntegrationTest extends AbstractIntegrationTest {
                 "versao", salva.get("versao").asLong(), "fotosHabilitadas", true), 422);
         api.put("/avaliacao-configuracao", treinador, Map.of("medidas", List.of("cintura"), "videoUrl", "http://exemplo.test",
                 "versao", salva.get("versao").asLong(), "fotosHabilitadas", true), 422);
+        api.put("/avaliacao-configuracao", treinador, Map.of("medidas", java.util.Arrays.asList("cintura", null),
+                "versao", salva.get("versao").asLong(), "fotosHabilitadas", true), 422);
         // Cada consultoria tem a sua.
         assertThat(api.get("/avaliacao-configuracao", api.novoTreinador(), 200).get("medidas")).hasSize(10);
     }
@@ -130,6 +132,10 @@ class ColetaDeAvaliacaoIntegrationTest extends AbstractIntegrationTest {
         String nova = subirFoto(fotos, login, "FRENTE", Color.BLUE, 200);
         assertThat(nova).isNotEqualTo(primeira);
 
+        // Antes do envio a foto é só do aluno.
+        assertThat(api.get("/alunos/" + aluno + "/coletas-de-avaliacao", treinador, 200).get(0).get("fotos")).isEmpty();
+        verFoto(nova, 404);
+
         String enviar = "/aluno/coleta-de-avaliacao/" + id + "/enviar";
         api.post(enviar, login, Map.of("data", hoje.toString(), "medidas", Map.of("peitoral", 90)), 422);
         api.post(enviar, login, Map.of("data", hoje.toString(), "medidas", Map.of("cintura", 79.5), "observacao", "Fictícia"), 204);
@@ -140,6 +146,8 @@ class ColetaDeAvaliacaoIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode enviada = api.get("/alunos/" + aluno + "/coletas-de-avaliacao", treinador, 200).get(0);
         assertThat(enviada.get("situacao").asString()).isEqualTo("ENVIADA");
+        assertThat(enviada.get("fotos")).hasSize(1);
+        verFoto(nova, 200);
         api.post("/coletas-de-avaliacao/" + id + "/incorporar", treinador,
                 Map.of("versao", enviada.get("versao").asLong()), 200);
 
@@ -157,6 +165,76 @@ class ColetaDeAvaliacaoIntegrationTest extends AbstractIntegrationTest {
         // Resumos fixos: nem medida nem observação na auditoria.
         String trilha = jdbc.queryForList("select resumo from auditoria where entidade = 'AVALIACAO_FISICA'").toString();
         assertThat(trilha).doesNotContain("79.5").doesNotContain("Fictícia");
+
+        // Excluir a avaliação incorporada leva também o que a coleta guardava do aluno.
+        api.delete("/avaliacoes-fisicas/" + informada.get("id").asString(), treinador, 204);
+        assertThat(contar("select count(*) from avaliacao_coleta where aluno_id = ? "
+                + "and (data is not null or cintura_cm is not null or observacao is not null)")).isZero();
+    }
+
+    private void verFoto(String fotoId, int esperado) throws Exception {
+        assertThat(mvc.perform(MockMvcRequestBuilders.get("/alunos/" + aluno + "/avaliacao-fotos/" + fotoId)
+                .header("Authorization", ApiDeTeste.bearer(treinador))).andReturn().getResponse().getStatus()).isEqualTo(esperado);
+    }
+
+    private int auditorias(String acao) {
+        return jdbc.queryForObject("select count(*) from auditoria where acao = ? "
+                + "and consultoria_id = (select consultoria_id from aluno where id = ?)", Integer.class, acao, aluno);
+    }
+
+    @Test
+    void avaliacaoSoComFotosPodeSerEditadaEAsFotosDaEquipeFicamNaAuditoria() throws Exception {
+        String id = pedir(List.of(), List.of("FRENTE")).get("id").asString();
+        JsonNode login = api.convidarEEntrar(treinador, aluno);
+        subirFoto("/aluno/coleta-de-avaliacao/" + id + "/fotos", login, "FRENTE", Color.RED, 200);
+        api.post("/aluno/coleta-de-avaliacao/" + id + "/enviar", login, Map.of("data", hoje.toString()), 204);
+        long versao = api.get("/alunos/" + aluno + "/coletas-de-avaliacao", treinador, 200).get(0).get("versao").asLong();
+        api.post("/coletas-de-avaliacao/" + id + "/incorporar", treinador, Map.of("versao", versao), 200);
+        JsonNode avaliacao = api.get("/alunos/" + aluno + "/avaliacoes-fisicas", treinador, 200).get(0);
+        String dela = avaliacao.get("id").asString();
+
+        api.put("/avaliacoes-fisicas/" + dela, treinador, Map.of("data", hoje.toString(), "medidas", Map.of(),
+                "observacao", "Fictícia", "versao", avaliacao.get("versao").asLong()), 200);
+
+        String nova = subirFoto("/avaliacoes-fisicas/" + dela + "/fotos", treinador, "COSTAS", Color.BLUE, 200);
+        api.delete("/alunos/" + aluno + "/avaliacao-fotos/" + nova, treinador, 204);
+        assertThat(auditorias("AVALIACAO_FOTO_ADICIONADA")).isEqualTo(1);
+        assertThat(auditorias("AVALIACAO_FOTO_REMOVIDA")).isEqualTo(1);
+    }
+
+    @Test
+    void questionarioSoSegueComPedidoDeHojeECancelarODispensa() throws Exception {
+        JsonNode novo = api.post("/questionarios", treinador,
+                Map.of("nome", "Questionário fictício", "origem", "VAZIO", "finalidade", "ANAMNESE"), 200);
+        String questionario = novo.get("id").asString();
+        JsonNode salvo = api.put("/questionarios/" + questionario, treinador, Map.of("nome", "Questionário fictício",
+                "versao", novo.get("versao").asLong(), "conteudo", Map.of("instrucoes", List.of(), "secoes", List.of(Map.of(
+                        "uid", "s1", "titulo", "Geral", "perguntas",
+                        List.of(Map.of("id", "p1", "tipo", "TEXTO", "rotulo", "Pergunta fictícia", "obrigatoria", false)))))), 200);
+        api.post("/questionarios/" + questionario + "/publicar", treinador,
+                Map.of("versao", salvo.get("versao").asLong(), "confirmarAvisos", false), 200);
+        String rota = "/alunos/" + aluno + "/coletas-de-avaliacao";
+        assertThat(api.post(rota, treinador, Map.of("medidas", List.of("cintura"), "questionarioId", questionario,
+                "disponivelEm", hoje.plusDays(7).toString()), 422).toString()).contains("questionarioId");
+        assertThat(contar("select count(*) from anamnese where aluno_id = ?")).isZero();
+
+        JsonNode pedido = api.post(rota, treinador, Map.of("medidas", List.of("cintura"), "questionarioId", questionario), 200);
+        api.post("/coletas-de-avaliacao/" + pedido.get("id").asString() + "/cancelar", treinador,
+                Map.of("versao", pedido.get("versao").asLong()), 200);
+        assertThat(jdbc.queryForObject("select situacao from anamnese where aluno_id = ?", String.class, aluno)).isEqualTo("DISPENSADA");
+    }
+
+    @Test
+    void quemVeSoOsPropriosAlunosNaoMudaOsBlocosDaConsultoria() throws Exception {
+        String perfil = api.post("/perfis", treinador, Map.of("nome", "Travado fictício", "soAlunosProprios", true,
+                "permissoes", List.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_SENSIVEL_ALTERAR")), 200).get("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", treinador, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        JsonNode travado = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+        api.get("/avaliacao-configuracao", travado, 200);
+        assertThat(api.put("/avaliacao-configuracao", travado, Map.of("medidas", List.of("cintura")), 403)
+                .get("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
     }
 
     @Test

@@ -3,6 +3,7 @@ package br.com.treinos.api.fotos;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -11,8 +12,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -43,16 +42,18 @@ public class FotosDaAvaliacaoService {
     private final ObjectProvider<ArmazenamentoDeFotos> armazenamento;
     private final FotosProperties propriedades;
     private final AlunoRepository alunos;
+    private final LimiteTentativas limite;
     private final TransactionTemplate transacao;
 
     public FotosDaAvaliacaoService(FotoDaAvaliacaoRepository fotos, FotoRemocaoRepositorio remocoes,
                                    ObjectProvider<ArmazenamentoDeFotos> armazenamento, FotosProperties propriedades,
-                                   AlunoRepository alunos, PlatformTransactionManager gerenteDeTransacao) {
+                                   AlunoRepository alunos, PlatformTransactionManager gerenteDeTransacao, LimiteTentativas limite) {
         this.fotos = fotos;
         this.remocoes = remocoes;
         this.armazenamento = armazenamento;
         this.propriedades = propriedades;
         this.alunos = alunos;
+        this.limite = limite;
         this.transacao = new TransactionTemplate(gerenteDeTransacao);
     }
 
@@ -62,16 +63,21 @@ public class FotosDaAvaliacaoService {
 
     /** Guarda a foto e devolve o id. Sem transação de quem chama. */
     public UUID adicionar(UUID alunoId, VistaDaFoto vista, byte[] recebido, Supplier<Destino> destino) {
+        return adicionar(alunoId, vista, recebido, destino, () -> { });
+    }
+
+    /** {@code naTroca} roda na transação que conclui a troca (a auditoria exige uma). */
+    public UUID adicionar(UUID alunoId, VistaDaFoto vista, byte[] recebido, Supplier<Destino> destino, Runnable naTroca) {
         ArmazenamentoDeFotos bucket = exigirLigadas();
         byte[] jpeg = FotoService.limpar(recebido);
+        // 1ª transação só reserva: a foto anterior da vista só sai depois de a nova estar no bucket.
         ObjetoDeFoto objeto = transacao.execute(s -> {
             Aluno aluno = alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
             if (aluno.isAnonimizado()) {
                 throw new ConflictException("Este aluno foi anonimizado e não pode receber fotos.", "ALUNO_ANONIMIZADO");
             }
             Destino onde = destino.get();
-            apagar(doDestino(onde).stream().filter(f -> f.getVista() == vista).toList());
-            if (fotos.countByAlunoIdAndCriadaEmAfter(alunoId, Instant.now().minus(Duration.ofHours(24))) >= POR_DIA) {
+            if (!limite.fotoDaAvaliacaoCabe(alunoId, POR_DIA)) {
                 throw FotoException.limiteDaAvaliacao();
             }
             UUID id = fotos.saveAndFlush(new FotoDaAvaliacao(alunoId, onde.coletaId(), onde.avaliacaoId(), vista, jpeg.length)).getId();
@@ -86,11 +92,26 @@ public class FotosDaAvaliacaoService {
             });
             throw FotoException.falhaNoArmazenamento();
         }
+        transacao.executeWithoutResult(s -> {
+            substituirAnteriores(alunoId, objeto);
+            naTroca.run();
+        });
         return objeto.fotoId();
     }
 
-    private List<FotoDaAvaliacao> doDestino(Destino d) {
-        return d.coletaId() != null ? fotos.findByColetaId(d.coletaId()) : fotos.findByAvaliacaoId(d.avaliacaoId());
+    /** Com a nova já no bucket: saem as mais antigas da mesma vista (a mais nova ganha, mesmo com dois envios juntos). */
+    private void substituirAnteriores(UUID alunoId, ObjetoDeFoto objeto) {
+        alunos.buscarParaAlterar(alunoId);
+        FotoDaAvaliacao nova = fotos.findById(objeto.fotoId()).orElse(null);
+        if (nova == null) {
+            // Cancelada, anonimizada ou trocada enquanto subia: o objeto recém-gravado também sai.
+            remocoes.enfileirar(List.of(objeto));
+            return;
+        }
+        List<FotoDaAvaliacao> doDestino = nova.getColetaId() != null ? fotos.findByColetaId(nova.getColetaId())
+                : fotos.findByAvaliacaoId(nova.getAvaliacaoId());
+        apagar(doDestino.stream().filter(f -> f.getVista() == nova.getVista() && !f.getId().equals(nova.getId())
+                && !f.getCriadaEm().isAfter(nova.getCriadaEm())).toList());
     }
 
     /** Os bytes da foto do aluno, se {@code permitida} disser que sim; senão, o mesmo 404 da inexistente. */
@@ -101,8 +122,10 @@ public class FotosDaAvaliacaoService {
     }
 
     @Transactional
-    public void remover(UUID alunoId, UUID fotoId, Predicate<Referencia> permitida) {
-        apagar(List.of(buscar(alunoId, fotoId, permitida)));
+    public Referencia remover(UUID alunoId, UUID fotoId, Predicate<Referencia> permitida) {
+        FotoDaAvaliacao foto = buscar(alunoId, fotoId, permitida);
+        apagar(List.of(foto));
+        return referencia(foto);
     }
 
     private FotoDaAvaliacao buscar(UUID alunoId, UUID fotoId, Predicate<Referencia> permitida) {
@@ -114,7 +137,8 @@ public class FotosDaAvaliacaoService {
     @Transactional(readOnly = true)
     public List<Referencia> doAluno(UUID alunoId) {
         return fotos.findByAlunoId(alunoId).stream()
-                .sorted(java.util.Comparator.comparing(FotoDaAvaliacao::getVista))
+                // Durante a troca há duas na mesma vista: a antiga (já gravada) vem primeiro.
+                .sorted(java.util.Comparator.comparing(FotoDaAvaliacao::getVista).thenComparing(FotoDaAvaliacao::getCriadaEm))
                 .map(FotosDaAvaliacaoService::referencia).toList();
     }
 

@@ -28,6 +28,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   ALUNO_QUESTIONARIO_ALTERADO:'Questionário do aluno alterado',
   LESAO_REGISTRADA:'Lesão registrada',LESAO_ALTERADA:'Lesão editada',PESO_REGISTRADO:'Peso registrado',
   AVALIACAO_FISICA_REGISTRADA:'Avaliação física registrada',AVALIACAO_FISICA_ALTERADA:'Avaliação física editada',AVALIACAO_FISICA_EXCLUIDA:'Avaliação física excluída',
+  AVALIACAO_FOTO_ADICIONADA:'Foto de avaliação adicionada',AVALIACAO_FOTO_REMOVIDA:'Foto de avaliação removida',
   COLETA_DE_AVALIACAO_PEDIDA:'Coleta de avaliação pedida',COLETA_DE_AVALIACAO_LINK_GERADO:'Convite de coleta gerado',COLETA_DE_AVALIACAO_ENVIADA:'Coleta de avaliação enviada',
   COLETA_DE_AVALIACAO_INCORPORADA:'Coleta incorporada ao histórico',COLETA_DE_AVALIACAO_RECUSADA:'Coleta recusada',COLETA_DE_AVALIACAO_CANCELADA:'Coleta cancelada',
   AVALIACAO_CONFIGURACAO_ALTERADA:'Blocos da avaliação alterados',

@@ -93,7 +93,7 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
      */
     static final List<String> NEGADAS = List.of("/numeros", "/financeiro/numeros", "/financeiro/alunos-em-atraso",
             "/financeiro/conferencias", "/financeiro/exportacao", "/importacoes", "/auditoria", "/satisfacao/pedir",
-            "PUT /satisfacao/configuracao");
+            "PUT /satisfacao/configuracao", "PUT /avaliacao-configuracao");
 
     private final AlunosDoEscopo escopo;
     private final EntityManager em;
