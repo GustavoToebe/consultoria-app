@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { aluno as buscarAluno, conversaDoAgente, conversasDoAgente } from '../../api/rotas';
 import type { ResumoDaConversa } from '../../api/tipos';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
-import { ALUNO_DA_CONVERSA, NOME_DO_AGENTE, quandoDaConversa, type AlunoDoContexto } from '../../dominio/agente';
+import { ALUNO_DA_CONVERSA, NOME_DO_AGENTE, quandoDaConversa, tituloDaConversa, type AlunoDoContexto } from '../../dominio/agente';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { codigoApi, textoDoErro } from '../../ui/erros';
@@ -70,7 +70,7 @@ export function FolhaDeConversas({ aoFechar }: { aoFechar: () => void }) {
               <View role="list" aria-label="Conversas anteriores" style={estilos.lista}>
                 {lista.dados.map((c) => (
                   <View key={c.id} role="listitem">
-                    <ItemDeLista titulo={c.titulo} detalhe={abrindo === c.id ? 'Abrindo…' : quandoDaConversa(c.atualizadoEm, hoje)}
+                    <ItemDeLista titulo={tituloDaConversa(c)} detalhe={abrindo === c.id ? 'Abrindo…' : quandoDaConversa(c.atualizadoEm, hoje)}
                       selo={c.id === agente.conversaId ? { texto: 'Na tela', tipo: 'neutro' } : undefined} desabilitado={abrindo !== null} aoTocar={() => void abrir(c)} />
                   </View>
                 ))}

@@ -2875,14 +2875,18 @@ export interface RespostaDoAgente {
 
 export interface ConversaDoAgente {
   id: string;
+  /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string; criadoEm: string; alteracoes: AlteracaoDoAgente[]; publicacoes: PublicacaoDoAgente[]; acoes: AcaoDoAgente[] }[];
+  /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; oculta?: boolean; criadoEm: string; alteracoes: AlteracaoDoAgente[]; publicacoes: PublicacaoDoAgente[]; acoes: AcaoDoAgente[] }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */
 export interface ResumoDaConversa {
   id: string;
-  titulo: string;
+  /** Nulo ou vazio quando `oculta`. */
+  titulo: string | null;
+  oculta?: boolean;
   alunoContextoId: string | null;
   criadoEm: string;
   atualizadoEm: string;

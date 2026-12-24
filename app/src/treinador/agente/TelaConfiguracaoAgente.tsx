@@ -3,8 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { identidadeDoAgente } from '../../api/rotas';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
-import { NOME_DO_AGENTE } from '../../dominio/agente';
+import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
+import { NOME_DO_AGENTE, podeVerPreferencias } from '../../dominio/agente';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
@@ -18,14 +18,14 @@ import { CHAVE_DA_IDENTIDADE, useAgente } from './agente';
 import { CartaoPreferenciasDoAgente } from './CartaoPreferenciasDoAgente';
 import { FormularioDaIdentidade } from './FormularioDaIdentidade';
 
-/** Largura útil em que os dois cartões ficam lado a lado sem apertar os campos. */
-const LARGURA_LADO_A_LADO = LARGURA_EDITOR - espaco(20);
+/** Largura útil em que os dois cartões ficam lado a lado sem apertar os campos (em 1280, com o menu de Configurações, sobram ~700). */
+const LARGURA_LADO_A_LADO = LARGURA_FORMULARIO;
 
 function Cartoes() {
   const { pode } = useSessao();
   const lado = useAreaDaTela().largura >= LARGURA_LADO_A_LADO;
   const carga = useCarregarDaSessao(CHAVE_DA_IDENTIDADE, () => identidadeDoAgente());
-  const comPreferencias = pode('TREINO_ALTERAR') || pode('DIETA_ALTERAR') || pode('MARCA_ALTERAR');
+  const comPreferencias = podeVerPreferencias(pode);
   const coluna = lado ? estilos.coluna : estilos.pilha;
   return (
     <View style={lado ? estilos.lado : estilos.pilha}>

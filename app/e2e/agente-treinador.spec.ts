@@ -61,7 +61,8 @@ for (const largura of [390, 1280]) {
         await expect(anel).toHaveAttribute('aria-valuenow', '24');
         await expect(anel.locator('circle').nth(1)).toHaveAttribute('stroke', (tema === 'CLARO' ? CLARO : ESCURO).atencao);
         expect(api.pedidos.filter((x) => x.caminho === '/agente/creditos')).toHaveLength(1);
-        expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Troque o supino por outro parecido', alunoContextoId: ALUNO_ID });
+        expect(api.pedidos.find((x) => x.metodo === 'POST' && x.caminho === '/agente/conversas')?.corpo).toEqual({ alunoId: ALUNO_ID });
+        expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Troque o supino por outro parecido' });
         // No PC o editor ao lado já mostra o rascunho novo.
         if (largura >= 1280) await expect(page.getByText('Supino com halteres', { exact: true }).and(page.locator(':not([data-testid="conversa-do-assistente"] *)')).first()).toBeVisible();
         await capturar(page, `resposta-${largura}-${tema}`);
@@ -280,4 +281,61 @@ test('com a conversa aberta, alteração não salva no editor bloqueia o envio a
   await page.getByRole('button', { name: 'Salvar rascunho do editor' }).click();
   await expect(enviar(page)).toBeEnabled();
   await expect(campo(page)).toHaveValue('Troque o supino');
+});
+
+test('a conversa fica com o aluno com que começou, mesmo noutra tela; o outro pede conversa nova', async ({ page }) => {
+  await abrir(page, { largura: 1280 });
+  await botao(page).click();
+  await campo(page).fill('Resuma o treino');
+  await enviar(page).click();
+  const p = painel(page, 1280);
+  await expect(p.getByText('Pronto. Troquei o supino e mantive as séries.')).toBeVisible();
+  await page.getByRole('link', { name: /^Biblioteca/ }).click();
+  await expect(page).toHaveURL(/\/treinador\/biblioteca/);
+  await expect(p.getByText('Contexto: Aluna Fictícia')).toBeVisible();
+  await p.getByRole('button', { name: 'Nova conversa' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Começar outra' }).click();
+  await expect(p.getByTestId('contexto-do-agente')).toHaveCount(0);
+});
+
+test('o que o acesso não permite mais aparece como indisponível, na lista e na conversa', async ({ page }) => {
+  const id = 'b0000000-0000-4000-8000-0000000000cc';
+  const datas = { criadoEm: '2026-12-21T12:00:00Z', atualizadoEm: '2026-12-21T12:01:00Z' };
+  const api = await abrir(page, {
+    largura: 390,
+    rotas: {
+      'GET /agente/conversas': { corpo: [{ id, titulo: null, oculta: true, alunoContextoId: null, ...datas }] },
+      [`GET /agente/conversas/${id}`]: { corpo: { id, alunoContextoId: null, mensagens: [
+        mensagem('m1', 'USUARIO', 'Veja o exame'), mensagem('m2', 'ASSISTENTE', '', { texto: null, oculta: true }),
+      ] } },
+    },
+  });
+  await botao(page).click();
+  await page.getByRole('button', { name: 'Mais opções do assistente' }).click();
+  await page.getByRole('button', { name: /^Conversas/ }).click();
+  await page.getByRole('button', { name: /^Conversa indisponível/ }).click();
+  await expect(page.getByText('Esta resposta não está mais disponível para o seu acesso.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Atualizar conversa' })).toHaveCount(0);
+  await capturar(page, 'oculta-390');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('outro turno em andamento: diz o que o servidor disse e mantém o texto', async ({ page }) => {
+  await abrir(page, { largura: 390, rotas: { 'POST /agente/conversas/{id}/mensagens': erroApi(409, 'Espere a resposta anterior chegar.', 'AGENTE_EM_ANDAMENTO') } });
+  await botao(page).click();
+  await campo(page).fill('Resuma o treino');
+  await enviar(page).click();
+  await expect(page.getByText('Espere a resposta anterior chegar.')).toBeVisible();
+  await expect(campo(page)).toHaveValue('Resuma o treino');
+});
+
+test('quem só vê as preferências não tem botão de criar nem de mudar, nem exemplo', async ({ page }) => {
+  let lista: PreferenciaDoAgente[] = [{ id: 'f1', categoria: 'TREINO', texto: '3 séries nos isolados' }];
+  await abrir(page, { largura: 390, caminho: CONFIGURACAO, rotas: { 'GET /agente/preferencias': (_p, r) => json(r, lista) } });
+  await expect(page.getByText('3 séries nos isolados')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Mais ações da preferência|^Adicionar preferência/ })).toHaveCount(0);
+  lista = [];
+  await page.reload();
+  await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Exemplos de preferência' })).toHaveCount(0);
 });

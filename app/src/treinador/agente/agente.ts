@@ -59,7 +59,7 @@ export interface Agente {
   relerConversa: () => void;
   relendo: boolean;
   contexto: AlunoDoContexto | null;
-  /** `false` = tirar este aluno do contexto começa uma conversa nova (a tela pergunta antes). */
+  /** Com a conversa começada, começa outra: o aluno dela não muda. `tirarApagaConversa`: há mensagens na tela, e ela pergunta antes. */
   tirarContexto: () => void;
   tirarApagaConversa: boolean;
   novaConversa: () => void;

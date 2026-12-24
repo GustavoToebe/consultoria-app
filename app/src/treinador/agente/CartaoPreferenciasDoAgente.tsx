@@ -6,8 +6,9 @@ import { alterarPreferenciaDoAgente, apagarPreferenciaDoAgente, criarPreferencia
 import type { CategoriaDaPreferencia, PreferenciaDoAgente } from '../../api/tipos';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import {
-  buscarPreferencias, CATEGORIAS_DA_PREFERENCIA, EXEMPLOS_DE_PREFERENCIA, erroDaPreferencia, PREFERENCIAS_MAXIMAS, PREFERENCIAS_PARA_BUSCAR, TEXTO_MAXIMO_DA_PREFERENCIA,
+  buscarPreferencias, CATEGORIAS_DA_PREFERENCIA, EXEMPLOS_DE_PREFERENCIA, erroDaPreferencia, podeAlterarPreferencias, PREFERENCIAS_MAXIMAS, PREFERENCIAS_PARA_BUSCAR, TEXTO_MAXIMO_DA_PREFERENCIA,
 } from '../../dominio/agente';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO_CONTROLE } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -80,12 +81,14 @@ function FolhaDaPreferencia({ inicial, aoFechar, aoSalvar }: { inicial: Partial<
 }
 
 /**
- * O que o assistente sabe da consultoria: as preferências guardadas na conversa ("lembre que…") ou escritas aqui. Só quem altera
- * treino, dieta ou a marca as vê (a regra da API). A lista é a da sessão: o que a conversa guarda aparece aqui.
+ * O que o assistente leva em conta da consultoria: as preferências escritas aqui. Quem vê sem poder alterar
+ * (`dominio/agente`) fica só com a lista, sem botões nem exemplos.
  */
 export function CartaoPreferenciasDoAgente() {
   const { cores } = useTema();
   const { avisar } = useAviso();
+  const { pode } = useSessao();
+  const altera = podeAlterarPreferencias(pode);
   const carga = useCarregarDaSessao(CHAVE_DAS_PREFERENCIAS, () => preferenciasDoAgente());
   const [busca, setBusca] = useState('');
   const [menu, setMenu] = useState<PreferenciaDoAgente | null>(null);
@@ -127,12 +130,14 @@ export function CartaoPreferenciasDoAgente() {
     if (!todas.length) {
       return (
         <>
-          <Vazio Icone={BookmarkPlus} nivel={3} titulo="Nenhuma preferência ainda" texto="Comece por um exemplo ou peça na conversa: “lembre que…”." />
-          <View role="list" aria-label="Exemplos de preferência" style={estilos.lista}>
-            {EXEMPLOS_DE_PREFERENCIA.map((e) => (
-              <View key={e.texto} role="listitem"><ItemDeLista titulo={e.texto} detalhe={rotuloDaCategoria(e.categoria)} direita={<Plus size={20} color={cores.textoSuave} aria-hidden />} aoTocar={() => setEditar(e)} /></View>
-            ))}
-          </View>
+          <Vazio Icone={BookmarkPlus} nivel={3} titulo="Nenhuma preferência ainda" texto={altera ? 'Comece por um exemplo ou escreva a sua.' : 'Quem cuida da marca da consultoria pode adicionar.'} />
+          {altera ? (
+            <View role="list" aria-label="Exemplos de preferência" style={estilos.lista}>
+              {EXEMPLOS_DE_PREFERENCIA.map((e) => (
+                <View key={e.texto} role="listitem"><ItemDeLista titulo={e.texto} detalhe={rotuloDaCategoria(e.categoria)} direita={<Plus size={20} color={cores.textoSuave} aria-hidden />} aoTocar={() => setEditar(e)} /></View>
+              ))}
+            </View>
+          ) : null}
         </>
       );
     }
@@ -145,7 +150,7 @@ export function CartaoPreferenciasDoAgente() {
               <Texto>{p.texto}</Texto>
               <Texto variante="pequeno">{rotuloDaCategoria(p.categoria)}</Texto>
             </View>
-            <IconeBotao Icone={Ellipsis} rotulo={`Mais ações da preferência ${p.texto}`} aoTocar={() => setMenu(p)} />
+            {altera ? <IconeBotao Icone={Ellipsis} rotulo={`Mais ações da preferência ${p.texto}`} aoTocar={() => setMenu(p)} /> : null}
           </View>
         ))}
       </View>
@@ -154,7 +159,7 @@ export function CartaoPreferenciasDoAgente() {
 
   return (
     <Cartao titulo={carga.dados && todas.length ? `Preferências · ${todas.length}` : 'Preferências'} preencher style={estilos.cartao}
-      rodape={carga.dados ? (
+      rodape={carga.dados && altera ? (
         <Botao rotulo="Adicionar preferência" tipo="acao" Icone={Plus} desabilitado={cheia} motivo={`O limite é de ${PREFERENCIAS_MAXIMAS} preferências. Exclua uma para adicionar outra.`}
           aoTocar={() => setEditar({})} />
       ) : undefined}>
