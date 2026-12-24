@@ -15,7 +15,7 @@ import {
   escolherPeriodicidade, LEMBRETES_PADRAO, LINK_DE_PAGAMENTO, PAINEL_COM_DADOS, PAINEL_VAZIO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
 } from './financeiro-falso';
 import { esperarValorInteiro } from './valor-inteiro';
-import { esperarAssentar } from './layoutEstavel';
+import { caixaParada, esperarAssentar } from './layoutEstavel';
 
 /**
  * Pagamentos do aluno ao treinador: painel (com dados e vazio), filtro "Meus", lançamento de saída, baixa pela lista de
@@ -146,7 +146,7 @@ test('filtro "Meus": o painel e os inadimplentes são buscados com meus=true', a
 
 /** Caixa de um elemento por `testID` (a célula de uma `LinhaDeBlocos`, ou a própria linha). */
 const caixa = async (page: Page, id: string) => {
-  const c = await page.getByTestId(id).boundingBox();
+  const c = await caixaParada(page.getByTestId(id));
   if (!c) throw new Error(`${id} sem caixa`);
   return c;
 };
@@ -181,7 +181,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     expect(Math.abs(previsoes[0].width - previsoes[2].width)).toBeLessThan(1);
     // Na terça parte da linha os dois prazos empilham e cada valor cabe numa linha só (uma linha de texto < 30 px).
     const cartaoProximos = page.getByTestId('linha-previsoes-1');
-    const [em7, em30] = [await cartaoProximos.getByText('R$ 150,00 (1 cobrança)').boundingBox(), await cartaoProximos.getByText('R$ 450,00 (3 cobranças)').boundingBox()];
+    const [em7, em30] = [await caixaParada(cartaoProximos.getByText('R$ 150,00 (1 cobrança)')), await caixaParada(cartaoProximos.getByText('R$ 450,00 (3 cobranças)'))];
     expect(em7!.height).toBeLessThan(30);
     expect(em30!.height).toBeLessThan(30);
     expect(em30!.y).toBeGreaterThan(em7!.y);
@@ -201,8 +201,8 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     await expect(page.getByText('Períodos e limites dos dados')).toHaveCount(0);
     await page.getByRole('button', { name: 'Como calculamos estes números, recolhido' }).click();
     const glossario = page.getByTestId('glossario-financeiro');
-    const termo1 = await glossario.getByText('Recebido', { exact: true }).boundingBox();
-    const termo2 = await glossario.getByText('A receber', { exact: true }).boundingBox();
+    const termo1 = await caixaParada(glossario.getByText('Recebido', { exact: true }));
+    const termo2 = await caixaParada(glossario.getByText('A receber', { exact: true }));
     expect(termo1 && termo2 && Math.abs(termo1.y - termo2.y)).toBeLessThan(1);
     expect(termo1!.x).toBeLessThan(termo2!.x);
     await expect(page.getByRole('heading', { name: 'Períodos e limites dos dados', level: 3 })).toBeVisible();
@@ -250,8 +250,8 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
 
     await page.getByRole('button', { name: 'Como calculamos estes números, recolhido' }).click();
     const glossario = page.getByTestId('glossario-financeiro');
-    const termo1 = await glossario.getByText('Recebido', { exact: true }).boundingBox();
-    const termo2 = await glossario.getByText('A receber', { exact: true }).boundingBox();
+    const termo1 = await caixaParada(glossario.getByText('Recebido', { exact: true }));
+    const termo2 = await caixaParada(glossario.getByText('A receber', { exact: true }));
     expect(Math.abs(termo1!.x - termo2!.x)).toBeLessThan(1);
     expect(termo2!.y).toBeGreaterThan(termo1!.y);
     expect(await semRolagemHorizontal(page)).toBe(true);
@@ -421,6 +421,7 @@ test('lançamento existente não oferece "continuar incluindo": só Salvar e Exc
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=lancamentos');
 
+  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
   await page.getByText('Água').first().click();
   const folha = page.getByRole('dialog');
   await expect(folha.getByRole('button', { name: 'Salvar lançamento' })).toBeVisible();

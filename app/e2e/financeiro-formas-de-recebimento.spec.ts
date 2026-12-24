@@ -11,6 +11,7 @@ import {
   CHAVE_PIX_FALSA, CHAVE_PIX_FALSA_MASCARADA, CODIGO_PIX_FALSO, COBRANCA_ATRASADA, estadoFinanceiro, FORMAS_COM_PIX, RECEBIMENTO_CONFIGURADO,
   rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro,
 } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Financeiro, Fase 1 (C2): formas de recebimento na aba Recebimento (InfinitePay, link próprio, Pix e Manual), os dados do Pix
@@ -138,8 +139,8 @@ test('trocar a chave: o campo nasce vazio, a máscara segue o tipo e mudar o tip
   await expect(page.getByLabel('Nova chave Pix')).toHaveValue('');
   await expect(page.getByLabel('Nova chave Pix')).toBeFocused();
   // O fantasma "Manter" começa na mesma borda do campo (o texto, sem o recuo do preenchimento de 16 px).
-  const campo = await page.getByLabel('Nova chave Pix').boundingBox();
-  const manter = await page.getByRole('button', { name: 'Manter a chave gravada' }).boundingBox();
+  const campo = await caixaParada(page.getByLabel('Nova chave Pix'));
+  const manter = await caixaParada(page.getByRole('button', { name: 'Manter a chave gravada' }));
   expect(Math.abs((manter?.x ?? 0) + 16 - (campo?.x ?? 0))).toBeLessThan(1.5);
   await page.getByRole('button', { name: 'Manter a chave gravada' }).click();
   await expect(page.getByText(CHAVE_PIX_FALSA_MASCARADA)).toBeVisible();
@@ -390,7 +391,7 @@ for (const largura of [1280, 390]) {
     await expect(page.getByText(TEXTO_COMBINE_COM_O_TREINADOR)).toHaveCount(0);
     // No celular e no PC as ações de uma cobrança vão em coluna, todas na mesma borda e na mesma largura, sem escadinha.
     const caixas = await Promise.all([/^Pagar pela InfinitePay: (?!Camiseta)/, /^Pagar pelo link do treinador: /, /^Copiar código Pix: (?!Camiseta)/]
-      .map(async (nome) => (await page.getByRole('button', { name: nome }).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }));
+      .map(async (nome) => (await caixaParada(page.getByRole('button', { name: nome }))) ?? { x: 0, y: 0, width: 0, height: 0 }));
     const larguras = caixas.map((c) => c.width);
     const bordas = caixas.map((c) => c.x);
     expect(Math.max(...larguras) - Math.min(...larguras)).toBeLessThan(1);
@@ -477,7 +478,7 @@ for (const largura of [1280, 390]) for (const tema of ['ESCURO', 'CLARO'] as con
     await expect(page.getByText(CHAVE_PIX_FALSA_MASCARADA)).toBeVisible();
     await apagarPix(page).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${CAPTURAS}/apagar-pix-botao-${largura}-${tema}.png` });
-    expect((await apagarPix(page).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((await caixaParada(apagarPix(page)))?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     await apagarPix(page).click();
     const painel = page.getByRole('alertdialog', { name: 'Apagar os dados do Pix?' });
@@ -547,7 +548,7 @@ for (const { nome, preferencias } of TEMAS) for (const largura of [1280, 390]) {
     await semRolagemHorizontal(page);
     // A escolha compacta do tipo da chave mantém o alvo de toque de 44 px em cada opção.
     for (const opcao of await page.getByRole('radiogroup', { name: 'Tipo da chave' }).getByRole('radio').all()) {
-      expect((await opcao.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect((await caixaParada(opcao))?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
     await page.screenshot({ path: `${CAPTURAS}/${nome}-recebimento-${largura}.png`, fullPage: true });
 

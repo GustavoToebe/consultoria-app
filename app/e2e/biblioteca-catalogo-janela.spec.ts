@@ -4,6 +4,7 @@ import type { CatalogoExercicio } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
 import { dicasForaDaJanela } from './sem-faixa-vazia/dicas-na-janela';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca › Copiar do catálogo pronto › Exercícios (21/12): instruções e fotos numa janela com Anterior e Próximo, itens
@@ -83,7 +84,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await page.getByRole('button', { name: 'Como o catálogo funciona' }).click();
     const popover = page.getByRole('dialog', { name: 'Como o catálogo funciona' });
     await expect(popover.getByRole('listitem')).toHaveCount(4);
-    const balao = (await popover.boundingBox())!;
+    const balao = (await caixaParada(popover))!;
     expect(balao.x).toBeGreaterThanOrEqual(0);
     expect(balao.x + balao.width).toBeLessThanOrEqual(tela.width);
     expect(balao.y + balao.height).toBeLessThanOrEqual(tela.height);
@@ -96,16 +97,16 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     await page.getByRole('button', { name: 'Ver instruções de Exercício fictício 2', exact: true }).click();
     await expect(titulo(page)).toHaveText('Exercício fictício 2');
     await capturar(page, `catalogo-${largura}-janela`);
-    const topoDoProximo = (await janela(page).getByRole('button', { name: 'Próximo' }).boundingBox())!.y;
+    const topoDoProximo = (await caixaParada(janela(page).getByRole('button', { name: 'Próximo' })))!.y;
     for (const nome of [/^Desenvolvimento fictício/, ...[4, 5, 6, 7, 8].map((n) => new RegExp(`^Exercício fictício ${n}$`))]) {
       await page.keyboard.press('ArrowRight');
       await expect(titulo(page)).toHaveText(nome);
-      const folha = (await janela(page).boundingBox())!;
+      const folha = (await caixaParada(janela(page)))!;
       expect(folha.x).toBeGreaterThanOrEqual(0);
       expect(folha.y).toBeGreaterThanOrEqual(0);
       expect(folha.x + folha.width).toBeLessThanOrEqual(tela.width);
       expect(folha.y + folha.height).toBeLessThanOrEqual(tela.height);
-      const proximo = (await janela(page).getByRole('button', { name: 'Próximo' }).boundingBox())!;
+      const proximo = (await caixaParada(janela(page).getByRole('button', { name: 'Próximo' })))!;
       expect(proximo.y + proximo.height).toBeLessThanOrEqual(tela.height);
       const semFoto = nome.source.includes('4');
       if (largura >= 768 && semFoto) expect(folha.height).toBeLessThan(260);
@@ -130,8 +131,8 @@ for (const largura of [390, 1280]) {
     await expect(janela(page)).toHaveAccessibleName('Exercício fictício 1, Máquina · Costas · Barra');
     const passos = janela(page).getByRole('region', { name: 'Instruções de execução de Exercício fictício 1' }).getByRole('listitem');
     await expect(passos).toHaveText(PASSOS.map((p, i) => `${i + 1}.${p}`));
-    const foto = (await janela(page).locator('img').first().boundingBox())!;
-    const passo = (await passos.first().boundingBox())!;
+    const foto = (await caixaParada(janela(page).locator('img').first()))!;
+    const passo = (await caixaParada(passos.first()))!;
     if (largura >= 768) expect(passo.x).toBeGreaterThanOrEqual(foto.x + foto.width);
     else expect(passo.y).toBeGreaterThanOrEqual(foto.y + foto.height);
     // Já está na biblioteca: a situação em texto e o atalho, que abre a aba Exercícios já na busca.
@@ -186,7 +187,7 @@ for (const largura of [390, 1280]) {
     const { pedidos, consultas, naoTratadas, errosDaPagina } = await abrir(page, largura);
     const alvo = page.getByRole('checkbox', { name: 'Exercício fictício 49', exact: true });
     await alvo.scrollIntoViewIfNeeded();
-    const y = (await alvo.boundingBox())!.y;
+    const y = (await caixaParada(alvo))!.y;
     const antes = consultas.length;
     await page.getByRole('button', { name: 'Ver instruções de Exercício fictício 49', exact: true }).click();
     await janela(page).getByRole('button', { name: 'Importar este exercício' }).click();
@@ -199,7 +200,7 @@ for (const largura of [390, 1280]) {
     const marca = page.getByRole('img', { name: 'Exercício fictício 49, já na biblioteca' });
     await expect(marca).toBeVisible();
     await expect(alvo).toHaveCount(0);
-    expect(Math.abs((await marca.boundingBox())!.y - y)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await caixaParada(marca))!.y - y)).toBeLessThanOrEqual(1);
     // A lista não foi pedida de novo (só a contagem do que falta, que mudou).
     expect(consultas.slice(antes).filter((c) => !c.includes('limite=1'))).toEqual([]);
 

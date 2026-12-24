@@ -3,6 +3,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import type { AlunoDetalhe, FotoDaLinha } from '../src/api/tipos';
 import { ALUNO, json, MARCA, PERMISSOES_TREINADOR, type Resposta, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Visualizador das fotos de evolução (ficha do aluno › Evolução e Histórico do aluno): foto aberta, navegação pelas
@@ -112,7 +113,7 @@ for (const largura of [390, 1280, 1920]) {
       // Nome exato: sem isso o "Carregando: Frente, 29/01/2026" também casa e é trocado quando a foto termina de carregar.
       const fotoNoPalco = foto.getByRole('img', { name: 'Frente, 29/01/2026', exact: true });
       await expect(fotoNoPalco).toBeVisible();
-      const imagem = await fotoNoPalco.boundingBox();
+      const imagem = await caixaParada(fotoNoPalco);
       expect(imagem).not.toBeNull();
       expect(imagem!.x).toBeGreaterThanOrEqual(0);
       expect(imagem!.x + imagem!.width).toBeLessThanOrEqual(largura + 1);
@@ -126,7 +127,7 @@ for (const largura of [390, 1280, 1920]) {
       const direita = par.getByRole('img', { name: 'Frente, 04/03/2026' });
       await expect(esquerda).toBeVisible();
       await expect(direita).toBeVisible();
-      const [a, b] = [await esquerda.boundingBox(), await direita.boundingBox()];
+      const [a, b] = [await caixaParada(esquerda), await caixaParada(direita)];
       expect(Math.abs(a!.height - b!.height)).toBeLessThan(2);
       expect(Math.abs(a!.y - b!.y)).toBeLessThan(2);
       expect(b!.x).toBeGreaterThan(a!.x + a!.width - 1);
@@ -204,7 +205,7 @@ for (const largura of [360, 1280]) {
 
     // A barra do topo cabe na tela, com todos os botões.
     for (const nome of ['Baixar foto', 'Excluir foto', 'Fechar']) {
-      const caixa = (await foto.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+      const caixa = (await caixaParada(foto.getByRole('button', { name: nome, exact: true })))!;
       expect(caixa.x).toBeGreaterThanOrEqual(0);
       expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura + 1);
     }

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi, json } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /** Troca e gravação por equivalência, exclusivamente com alimentos e aluno fictícios. */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000000e1';
@@ -166,7 +167,7 @@ for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 
     await expect(dica).toBeVisible();
     await expect(page.getByText('Mais de 10 g de diferença: vermelho se sobe, verde se desce.').last()).toBeVisible();
     await expect(page.getByText('Cru e cozido têm pesos diferentes.').last()).toBeVisible();
-    const caixa = (await dica.boundingBox())!;
+    const caixa = (await caixaParada(dica))!;
     expect(caixa.x).toBeGreaterThanOrEqual(0);
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
     expect(caixa.y + caixa.height).toBeLessThanOrEqual(altura);
@@ -177,7 +178,7 @@ for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 
       await expect(painel).toBeVisible();
       const grupo = painel.getByRole('group', { name: 'Grupo do alimento' });
       for (const nome of ['Verduras, hortaliças e derivados', 'Cereais e derivados']) {
-        const caixaDoNome = (await grupo.getByText(nome, { exact: true }).boundingBox())!;
+        const caixaDoNome = (await caixaParada(grupo.getByText(nome, { exact: true })))!;
         // Uma linha tem ~29 px (14 px de fonte + 4 de folga em cima e embaixo); duas passariam de 48.
         expect(caixaDoNome.height).toBeLessThan(40);
       }

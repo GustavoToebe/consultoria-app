@@ -4,6 +4,7 @@ import type { IndicadoresInscricoes } from '../src/api/inscricoesTipos';
 import { conferirItensJuntos } from './alturasDeColunas';
 import { sessao, simularApi, TREINADOR } from './api-falsa';
 import { SEM_COMERCIAIS, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Interessados › Indicadores (14/12, `docs/planos/glossario-de-metricas-15-12.md`): os doze números em três grupos (Funil,
@@ -87,7 +88,7 @@ for (const largura of [3440, 1920, 1366, 1280, 900, 390]) {
     await abrir(page);
     // Os títulos dos grupos (h3) na ordem de leitura.
     const titulos = [];
-    for (const [g] of GRUPOS) titulos.push((await page.getByRole('heading', { name: g, level: 3, exact: true }).boundingBox())!);
+    for (const [g] of GRUPOS) titulos.push((await caixaParada(page.getByRole('heading', { name: g, level: 3, exact: true })))!);
     for (let i = 1; i < titulos.length; i++) {
       const depois = titulos[i].y > titulos[i - 1].y + 2 || (Math.abs(titulos[i].y - titulos[i - 1].y) <= 2 && titulos[i].x > titulos[i - 1].x);
       expect(depois, `${GRUPOS[i][0]} depois de ${GRUPOS[i - 1][0]}`).toBe(true);
@@ -95,9 +96,9 @@ for (const largura of [3440, 1920, 1366, 1280, 900, 390]) {
     // Cada cartão dentro do seu grupo, e todos da mesma linha visual com a mesma altura e o mesmo topo.
     const caixas = [];
     for (const [g, rotulos] of GRUPOS) {
-      const grupo = (await page.getByTestId(`grupo-${g}`).boundingBox())!;
+      const grupo = (await caixaParada(page.getByTestId(`grupo-${g}`)))!;
       for (const r of rotulos) {
-        const c = (await cartao(page, r).boundingBox())!;
+        const c = (await caixaParada(cartao(page, r)))!;
         expect(c.y).toBeGreaterThanOrEqual(grupo.y);
         expect(c.x + c.width).toBeLessThanOrEqual(grupo.x + grupo.width + 1);
         caixas.push(c);
@@ -122,8 +123,8 @@ test('"Como contamos" no fim, recolhido; abrir lembra neste aparelho; todas as d
   const glossario = page.getByTestId('glossario-interessados');
   await expect(glossario).toHaveCount(0);
   // No fim: depois das tabelas e dos limites.
-  const limites = (await page.getByText('Limites dos dados', { exact: true }).boundingBox())!;
-  expect((await botao.boundingBox())!.y).toBeGreaterThan(limites.y);
+  const limites = (await caixaParada(page.getByText('Limites dos dados', { exact: true })))!;
+  expect((await caixaParada(botao))!.y).toBeGreaterThan(limites.y);
 
   await botao.click();
   await expect(botao).toHaveAttribute('aria-expanded', 'true');

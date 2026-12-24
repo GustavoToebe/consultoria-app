@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConsultoriaResponse, Fonte, Marca } from '../src/api/tipos';
 import { fontes } from '../src/tema/tokens';
 import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Marca, 09/12: a cor personalizada pelo mesmo "Personalizada" da cor da tag (seletor com quadrado, matiz e HEX) e as fontes
@@ -81,8 +82,8 @@ for (const largura of [390, 1280]) {
     await expect(personalizada).toHaveAccessibleName('Personalizada. Qualquer cor');
     await expect(personalizada).toHaveAttribute('aria-checked', 'false');
     await expect(personalizada).toHaveAttribute('aria-haspopup', 'dialog');
-    const caixa = (await personalizada.boundingBox())!;
-    const doGrupo = (await grupo.boundingBox())!;
+    const caixa = (await caixaParada(personalizada))!;
+    const doGrupo = (await caixaParada(grupo))!;
     expect(caixa.height).toBeGreaterThanOrEqual(44);
     expect(Math.abs(caixa.width - doGrupo.width)).toBeLessThanOrEqual(1);
     // O rótulo numa linha e inteiro (sem reticências nem palavra partida).
@@ -137,7 +138,7 @@ for (const largura of [390, 1280]) {
     const radios = grupo.getByRole('radio');
     await expect(radios).toHaveCount(16);
     // Todos com a mesma altura; 4 por linha no PC e 2 no celular.
-    const caixas = await Promise.all((await radios.all()).map(async (r) => (await r.boundingBox())!));
+    const caixas = await Promise.all((await radios.all()).map(async (r) => (await caixaParada(r))!));
     for (const c of caixas) expect(Math.abs(c.height - caixas[0].height)).toBeLessThanOrEqual(1);
     const naPrimeiraLinha = caixas.filter((c) => Math.abs(c.y - caixas[0].y) <= 1).length;
     expect(naPrimeiraLinha).toBe(largura >= 1280 ? 4 : 2);

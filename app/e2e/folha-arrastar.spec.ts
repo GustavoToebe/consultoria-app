@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import type { Exercicio } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /** Folha no PC: arrastar pelo cabeçalho; e escolher vários exercícios do grupo no editor de treino. Só dados fictícios. */
 const ID = 'f0000000-0000-4000-8000-000000000001';
@@ -34,14 +35,14 @@ test('folha no PC: arrastar pelo cabeçalho move o painel e o X continua fechand
   await page.getByRole('button', { name: 'Adicionar exercício' }).first().click();
   const folha = page.getByRole('dialog', { name: 'Escolher exercício' });
   await expect(folha).toBeVisible();
-  const antes = (await folha.boundingBox())!;
+  const antes = (await caixaParada(folha))!;
   const titulo = folha.getByText('Escolher exercício', { exact: true });
-  const t = (await titulo.boundingBox())!;
+  const t = (await caixaParada(titulo))!;
   await page.mouse.move(t.x + 20, t.y + 8);
   await page.mouse.down();
   await page.mouse.move(t.x + 120, t.y + 70, { steps: 8 });
   await page.mouse.up();
-  const depois = (await folha.boundingBox())!;
+  const depois = (await caixaParada(folha))!;
   expect(Math.round(depois.x - antes.x)).toBeGreaterThan(80);
   expect(Math.round(depois.y - antes.y)).toBeGreaterThan(50);
   // Arrastar para bem longe não deixa o cabeçalho sair da janela.
@@ -49,12 +50,12 @@ test('folha no PC: arrastar pelo cabeçalho move o painel e o X continua fechand
   await page.mouse.down();
   await page.mouse.move(5000, 5000, { steps: 5 });
   await page.mouse.up();
-  const longe = (await folha.boundingBox())!;
+  const longe = (await caixaParada(folha))!;
   const janela = page.viewportSize()!;
   expect(longe.x).toBeLessThan(janela.width - 40);
   expect(longe.y).toBeLessThan(janela.height - 30);
   // Arrastar começando no X não fecha a folha, mas tocar nele fecha.
-  const x = (await folha.getByRole('button', { name: 'Fechar' }).boundingBox())!;
+  const x = (await caixaParada(folha.getByRole('button', { name: 'Fechar' })))!;
   await page.mouse.move(x.x + x.width / 2, x.y + x.height / 2);
   await page.mouse.down();
   await page.mouse.move(x.x + x.width / 2 - 100, x.y + x.height / 2 + 40, { steps: 6 });

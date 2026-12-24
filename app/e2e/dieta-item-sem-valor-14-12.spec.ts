@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Item sem kcal e macros marcado na linha do editor de dieta (pedido do Gustavo, 14/12; `docs/planos/dieta-item-sem-valor-14-12.md`):
@@ -156,8 +157,8 @@ test('aviso do Total do dia: um link por item, que rola e abre cada um; os totai
   const nomes = ['Lanche da manhã · Frutas (fictícias)', 'Almoço · opção A · Legumes (fictícios)', 'Jantar · Legumes do jantar (fictícios)', 'Jantar · Salada manual (fictícia)'];
   for (const n of nomes) await expect(aviso.getByRole('link', { name: `Mostrar ${n}`, exact: true })).toBeVisible();
   // Na largura da coluna (15/12), sem estourar o Total do dia.
-  const caixaDoAviso = (await aviso.boundingBox())!;
-  const caixaDoTotal = (await page.getByTestId('cartoes-do-total').boundingBox())!;
+  const caixaDoAviso = (await caixaParada(aviso))!;
+  const caixaDoTotal = (await caixaParada(page.getByTestId('cartoes-do-total')))!;
   expect(caixaDoAviso.x + caixaDoAviso.width).toBeLessThanOrEqual(caixaDoTotal.x + caixaDoTotal.width + 1);
 
   for (const [link, item] of [['Jantar · Legumes do jantar (fictícios)', 'Legumes do jantar (fictícios)'], ['Almoço · opção A · Legumes (fictícios)', 'Legumes (fictícios)']] as const) {

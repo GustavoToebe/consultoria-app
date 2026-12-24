@@ -5,6 +5,7 @@ import type { AprovacaoResponse, InscricaoResumo } from '../src/api/inscricoesTi
 import { layoutPadraoDaFabrica } from '../src/dominio/layoutsPadrao.exemplo';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { contagensFalsas, detalheFalso, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * "Aprovar aluno" em um passo (D7 de `docs/planos/onboarding-otp-anamnese-04-12.md`): a folha já preenchida (e-mail, pagamento
@@ -226,8 +227,8 @@ for (const largura of [390, 1280]) {
         const cartao = page.getByRole('button', { name: `Abrir inscrição de ${item.nome}` });
         const destino = page.getByRole('list', { name: /^Aceitas/ });
         await expect(destino).toBeVisible();
-        const de = (await cartao.boundingBox())!;
-        const para = (await destino.boundingBox())!;
+        const de = (await caixaParada(cartao))!;
+        const para = (await caixaParada(destino))!;
         await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2);
         await page.mouse.down();
         await page.waitForTimeout(450);

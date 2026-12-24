@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [E2e sem corrida de medida e clique](e2e-sem-corrida-23-12.md) · Em andamento (falta a CI). Testes de tela esperam o layout assentar antes de medir ou clicar.
 - [Over: anel de créditos e leitura do plano grande](over-anel-e-plano-grande.md) · Em andamento (branch `over-plano-grande-23-12`). Anel que esvazia no lugar do número de créditos, detalhe com barra, e o Over lendo o plano por resumo + um dia por vez.
 - [Inscrição pública: cor do time e layout das perguntas](inscricao-cor-e-layout-23-12.md) · Em andamento (branch `inscricao-cor-layout-23-12`; falta a CI). Escolhido na cor da marca, lista e grade de opções, "(opcional)" que desmarca, Editar e Voltar, rolagem até a obrigatória que falta e as duas prévias.
 - [Avisos do Início do aluno](avisos-do-inicio-do-aluno.md) · Em andamento (branch `avisos-do-inicio-aluno-23-12`; falta a CI). Contrato, atualização, plano novo e atualização do app no mesmo cartão, lado a lado no tablet e no computador.
@@ -30,7 +31,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Arraste igual nos três editores](arraste-dos-editores-22-12.md) · Em andamento (falta conferir no aparelho e decidir a ordem por dia fixo no app do aluno). Alça, teclado e "Mover para…" em Treino, Dieta e Mobilidade.
 - [Treino concluído: nunca com 0 séries, um selo só e cartão de compartilhar](treino-concluido-e-compartilhar-21-12.md) · Em andamento (branch `treino-concluido-21-12`). Concluir exige série marcada no app e na API; selo único; cartão só com números que existem; botões e foto em grade.
 - [Divisão do AGENTS.md](divisao-do-agents-md.md) · Concluída. Núcleo de 16 KB no `AGENTS.md` (eram 733 KB) e o detalhe de cada módulo em `docs/regras/`; falta levar os trechos dos PRs abertos que ainda editam o `AGENTS.md`.
-- [Cartão do treino com a foto do aluno](cartao-do-treino-com-foto-21-12.md) · Em andamento (falta conferir em aparelho e a OTA). Escolher a foto na tela "Mandou bem!", modelo novo com foto e exercícios, ajuste de posição e topo livre para o cabeçalho do Instagram.
+- [Cartão do treino com a foto do aluno](cartao-do-treino-com-foto-21-12.md) · Em andamento (conferido e aprovado pelo Gustavo em 23/12; confirmar a OTA). Escolher a foto na tela "Mandou bem!", modelo novo com foto e exercícios, ajuste de posição e topo livre para o cabeçalho do Instagram.
 - [Vídeos 04 e 15 a 18 — registro de treino e acompanhamento](registro-e-acompanhamento-21-12.md) · Planejando. Carga extra, aparelhos, automações e importação, desafios e perfis de resistência.
 - [Reformulação e Simplificação do Fluxo Comercial da Central](reformulacao-fluxo-central.md) · Planejando (o e-mail de boas-vindas ao cliente, no app, está feito). Fim da colisão `Em teste` × WhatsApp ("Ativar assinatura" em 1 clique sem duplicar cliente), correção do bug `R16`, motor único de troca de plano + Anual com `USO_MENSAL` de alunos, Ficha 360° da Consultoria e menu lateral enxuto na Central.
 - [Over: ações sensíveis (dinheiro, exclusão, acesso)](assistente-acoes-sensiveis.md) · Em andamento (passos 1 a 5 prontos; faltam revisão e suíte completa). O assistente propõe, a pessoa confirma duas vezes e tudo fica nos logs.

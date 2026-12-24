@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ModeloDeContrato } from '../src/api/contratos';
 import { MODELOS_DE_CONTRATO_PRONTOS } from '../src/dominio/modelosDeContratoProntos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editor "Novo/Editar modelo de contrato" (14/12, `docs/planos/contratos-telas-14-12.md`, pedido B): identificação numa linha,
@@ -48,12 +49,12 @@ const centro = (c: { y: number; height: number } | null) => c!.y + c!.height / 2
 test.describe('editor de modelo em 1440', () => {
   test('nome e "Sugerir automaticamente" na mesma linha; três colunas da mesma altura até a base da janela', async ({ page }) => {
     await abrirEditor(page, 1440);
-    const nome = await page.getByLabel('Nome do modelo').boundingBox();
-    const sugerir = await page.getByRole('radiogroup', { name: 'Sugerir automaticamente para (opcional)' }).boundingBox();
+    const nome = await caixaParada(page.getByLabel('Nome do modelo'));
+    const sugerir = await caixaParada(page.getByRole('radiogroup', { name: 'Sugerir automaticamente para (opcional)' }));
     expect(Math.abs(centro(nome) - centro(sugerir))).toBeLessThan(24);
     expect(sugerir!.x).toBeGreaterThan(nome!.x + nome!.width);
 
-    const alturas = await Promise.all(['coluna-do-texto', 'coluna-da-previa', 'coluna-das-tags'].map((id) => page.getByTestId(id).boundingBox()));
+    const alturas = await Promise.all(['coluna-do-texto', 'coluna-da-previa', 'coluna-das-tags'].map((id) => caixaParada(page.getByTestId(id))));
     const [texto, previa, tags] = alturas.map((c) => c!);
     expect(Math.abs(texto.height - previa.height)).toBeLessThanOrEqual(4);
     expect(Math.abs(texto.height - tags.height)).toBeLessThanOrEqual(4);

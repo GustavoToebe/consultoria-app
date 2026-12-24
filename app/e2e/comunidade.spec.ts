@@ -8,6 +8,7 @@ import type { RankingDoMes } from '../src/api/gamificacaoTipos';
 import type { EuResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type Resposta, type RespostasApi, PATENTE_BRONZE } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /** O sino fica no canto de cima à direita de todo cabeçalho do treinador (N4, 21/12): a borda direita da área é a dele. */
 const sino = (page: Page) => page.getByRole('button', { name: /^(Notificações|\d+ notificaç(ão não lida|ões não lidas))$/ });
@@ -239,7 +240,7 @@ for (const largura of [390, 1280]) {
       await page.goto('/aluno/comunidade');
       const botao = page.getByRole('button', { name: 'Nova publicação' });
       await expect(botao).toBeVisible();
-      const caixa = (await botao.boundingBox())!;
+      const caixa = (await caixaParada(botao))!;
       // Celular: do recuo da esquerda ao da direita (margens simétricas de até 40 px), sem sair da tela.
       if (largura === 390) {
         expect(caixa.x).toBeLessThan(40);
@@ -491,7 +492,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('radio', { name: 'Avisos', exact: true })).toBeChecked();
       await expect(page.getByText('Dúvida de teste sobre o aquecimento.')).toHaveCount(0);
       // Fixado primeiro, com os dois selos.
-      expect((await aviso.boundingBox())!.y).toBeLessThan((await video.boundingBox())!.y);
+      expect((await caixaParada(aviso))!.y).toBeLessThan((await caixaParada(video))!.y);
       await expect(page.getByText('Aviso', { exact: true })).toBeVisible();
       await expect(page.getByText('Fixado', { exact: true })).toBeVisible();
       // O vídeo não traz miniatura de fora nem player (o link não é do YouTube): só o título e o botão.
@@ -596,7 +597,7 @@ for (const largura of [390, 1280]) {
         // Autor da equipe não abre perfil; o aluno abre.
         await expect(page.getByRole('button', { name: 'Ver perfil de Treinadora Teste' })).toHaveCount(0);
         const autor = page.getByRole('button', { name: `Ver perfil de ${NOME_DO_COLEGA}` });
-        expect((await autor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect((await caixaParada(autor))!.height).toBeGreaterThanOrEqual(44);
         await autor.focus();
         await capturar(page, `aluno-mural-nome-${nome}-${largura}`);
         await page.keyboard.press('Enter');
@@ -731,7 +732,7 @@ for (const largura of [390, 1280]) {
       });
       await page.goto(MURAL_DOS_ALUNOS);
       const abrir = page.getByRole('button', { name: /^2 comentários, publicação de / });
-      expect((await abrir.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await caixaParada(abrir))!.height).toBeGreaterThanOrEqual(44);
       await abrir.click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
       await expect(folha.getByText('Bora, time!')).toBeVisible();
@@ -867,7 +868,7 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('Mostrando 31 de 36 comentários.')).toBeVisible();
 
       const carregar = folha.getByRole('button', { name: 'Carregar mais comentários' });
-      expect((await carregar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await caixaParada(carregar))!.height).toBeGreaterThanOrEqual(44);
       await carregar.scrollIntoViewIfNeeded();
       await capturar(page, `aluno-comentarios-carregar-mais-${largura}`);
       await carregar.click();
@@ -905,7 +906,7 @@ for (const largura of [390, 1280]) {
       });
       await page.goto('/aluno/comunidade?aba=auloes');
       const abrir = page.getByRole('button', { name: 'Ver comentários do vídeo Vídeo de técnica: 2 comentários' });
-      expect((await abrir.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await caixaParada(abrir))!.height).toBeGreaterThanOrEqual(44);
       await capturar(page, `aluno-aulao-com-comentarios-${largura}`);
       await abrir.click();
       const folha = page.getByRole('dialog', { name: 'Comentários' });
@@ -1059,10 +1060,10 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('button', { name: 'Configurações do mural' })).toHaveCount(0);
       // Cabeçalho na largura útil (plano larguras-das-telas): a ação vai até a borda direita, sem faixa estreita no meio.
       if (largura >= 1280) {
-        const titulo = await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox();
-        const acao = await page.getByRole('button', { name: 'Novo vídeo' }).boundingBox();
+        const titulo = await caixaParada(page.getByRole('heading', { level: 1, name: 'Comunidade' }));
+        const acao = await caixaParada(page.getByRole('button', { name: 'Novo vídeo' }));
         expect(acao!.x + acao!.width - titulo!.x).toBeGreaterThan(800);
-        const fim = await sino(page).boundingBox();
+        const fim = await caixaParada(sino(page));
         expect(largura - (fim!.x + fim!.width)).toBeLessThanOrEqual(48);
       }
       await capturar(page, `treinador-auloes-${largura}`);
@@ -2113,9 +2114,9 @@ test.describe('vídeos: estados', () => {
     await expect(page.getByText(longa, { exact: true })).toBeVisible();
     expect(await semRolagemHorizontal(page)).toBe(true);
     // O título continua com largura de leitura (não espremido pelo selo e pelo ⋯).
-    expect((await page.getByRole('heading', { level: 3, name: aula.titulo }).boundingBox())!.width).toBeGreaterThan(200);
+    expect((await caixaParada(page.getByRole('heading', { level: 3, name: aula.titulo })))!.width).toBeGreaterThan(200);
     // O ⋯ continua inteiro dentro da tela.
-    const menu = (await page.getByRole('button', { name: `Ações do vídeo ${aula.titulo}` }).boundingBox())!;
+    const menu = (await caixaParada(page.getByRole('button', { name: `Ações do vídeo ${aula.titulo}` })))!;
     expect(menu.x + menu.width).toBeLessThanOrEqual(390);
     await capturar(page, 'treinador-colecao-longa-390');
     await page.getByRole('button', { name: `Ações do vídeo ${aula.titulo}` }).click();
@@ -2168,14 +2169,14 @@ const aulas = (n: number): AulaDaComunidade[] => Array.from({ length: n }, (_, i
 
 /** Colunas da grade dos aulões: quantos `x` distintos têm os botões de comentários (à esquerda de cada cartão). */
 async function colunasDosAuloes(page: Page) {
-  const caixas = await Promise.all((await page.getByRole('button', { name: /^Ver comentários do vídeo/ }).all()).map((b) => b.boundingBox()));
+  const caixas = await Promise.all((await page.getByRole('button', { name: /^Ver comentários do vídeo/ }).all()).map((b) => caixaParada(b)));
   return new Set(caixas.map((c) => Math.round(c!.x))).size;
 }
 
 /** Borda esquerda e direita do conteúdo: o título da tela e o sino, que fecha o cabeçalho na borda direita. */
 async function bordasDoConteudo(page: Page) {
-  const titulo = (await page.getByRole('heading', { level: 1, name: 'Comunidade' }).boundingBox())!;
-  const botao = (await sino(page).boundingBox())!;
+  const titulo = (await caixaParada(page.getByRole('heading', { level: 1, name: 'Comunidade' })))!;
+  const botao = (await caixaParada(sino(page)))!;
   return { esquerda: titulo.x, direita: botao.x + botao.width };
 }
 
@@ -2205,10 +2206,10 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920, 
       const video = page.getByRole('button', { name: 'Abrir vídeo: Vídeo de teste 1' });
       await expect(video).toBeVisible();
       const { esquerda, direita } = await bordasDoConteudo(page);
-      const comentarios = (await page.getByRole('button', { name: /^Ver comentários do vídeo Vídeo de teste 1:/ }).boundingBox())!;
+      const comentarios = (await caixaParada(page.getByRole('button', { name: /^Ver comentários do vídeo Vídeo de teste 1:/ })))!;
       // O botão de comentários fica rente ao recuo do cartão, colado à borda esquerda do conteúdo.
       expect(comentarios.x - esquerda).toBeLessThanOrEqual(32);
-      const fimDoCartao = (await video.boundingBox())!;
+      const fimDoCartao = (await caixaParada(video))!;
       if (colunas > 1) expect(fimDoCartao.x + fimDoCartao.width - esquerda).toBeLessThanOrEqual((direita - esquerda) / colunas + 2);
       await capturar(page, `treinador-auloes-um-${largura}`);
     });
@@ -2219,21 +2220,21 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1440, 900, 3], [1920, 
       await expect(page.getByText('Treino feito.')).toBeVisible();
       const { esquerda, direita } = await bordasDoConteudo(page);
       // 22/12: as publicações começam na borda esquerda e os avisos fecham a borda direita (no celular, ficam em cima).
-      const publicacoes = (await page.getByTestId('publicacoes-do-mural').boundingBox())!;
+      const publicacoes = (await caixaParada(page.getByTestId('publicacoes-do-mural')))!;
       expect(Math.abs(publicacoes.x - esquerda)).toBeLessThanOrEqual(1);
-      expect((await page.getByText('Treino feito.').boundingBox())!.width).toBeLessThanOrEqual(800);
+      expect((await caixaParada(page.getByText('Treino feito.')))!.width).toBeLessThanOrEqual(800);
       if (largura >= 1440) {
-        const avisos = (await page.getByTestId('coluna-dos-avisos').boundingBox())!;
+        const avisos = (await caixaParada(page.getByTestId('coluna-dos-avisos')))!;
         expect(avisos.x).toBeGreaterThan(publicacoes.x + publicacoes.width);
         expect(Math.abs(avisos.x + avisos.width - direita)).toBeLessThanOrEqual(2);
       } else {
-        expect((await page.getByTestId('avisos-no-topo').boundingBox())!.y).toBeLessThan(publicacoes.y);
+        expect((await caixaParada(page.getByTestId('avisos-no-topo')))!.y).toBeLessThan(publicacoes.y);
       }
       // Barra única: a busca na borda esquerda, depois o "Filtros" e a ordem, na mesma linha no PC (quebram no celular). Sem
       // grupo não há seletor. No celular a ação do cabeçalho desce para baixo do título; a borda direita é a do sino.
-      const busca = (await page.getByRole('searchbox', { name: 'Buscar na comunidade' }).boundingBox())!;
-      const filtros = (await botaoFiltros(page).boundingBox())!;
-      const ordem = (await page.getByRole('radiogroup', { name: 'Ordenar por' }).boundingBox())!;
+      const busca = (await caixaParada(page.getByRole('searchbox', { name: 'Buscar na comunidade' })))!;
+      const filtros = (await caixaParada(botaoFiltros(page)))!;
+      const ordem = (await caixaParada(page.getByRole('radiogroup', { name: 'Ordenar por' })))!;
       expect(busca.x).toBeGreaterThanOrEqual(esquerda - 1);
       expect(filtros.x).toBeGreaterThan(busca.x + busca.width);
       if (largura >= 1440) expect(Math.abs(ordem.y - busca.y)).toBeLessThanOrEqual(30);
@@ -2327,7 +2328,7 @@ for (const largura of [390, 1280]) {
         await expect(aviso).toBeVisible();
         const manha = opcaoDaEnquete(page, /^Manhã, 3 votos, 60%/);
         // O aviso vem antes das opções, na leitura e na tela.
-        expect((await aviso.boundingBox())!.y).toBeLessThan((await manha.boundingBox())!.y);
+        expect((await caixaParada(aviso))!.y).toBeLessThan((await caixaParada(manha))!.y);
         await expect(page.getByText('Escolha uma opção')).toBeVisible();
         await expect(page.getByText('5 pessoas votaram')).toBeVisible();
         await expect(manha).toHaveAttribute('aria-checked', 'false');

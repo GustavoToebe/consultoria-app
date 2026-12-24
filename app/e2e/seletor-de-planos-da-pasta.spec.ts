@@ -5,6 +5,7 @@ import { json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-fa
 import { ACESSO_TOTAL, PAINEL_BASE, RESOLUCOES } from './sem-faixa-vazia/base';
 import { ALUNO_ID, PASTA, PLANO_ID, ROTAS_DOS_EDITORES } from './sem-faixa-vazia/dados-b/editores';
 import { DIETA, MOBILIDADE, TREINO } from './sem-faixa-vazia/dados-b/planejamento';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Seletor "Treino · Dieta · Mobilidade" no cabeçalho dos editores do aluno (pedido de 11/12, `docs/planos/seletor-de-planos-da-pasta-11-12.md`):
@@ -82,7 +83,7 @@ for (const largura of [390, 1280]) {
     await aba(page, /^Treino/).click();
     await noEditor(page, 'treino', T1.id);
     // Celular: as três opções dividem a linha, com o alvo de 44, sem rolagem lateral.
-    for (const b of await seletor(page).getByRole('tab').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const b of await seletor(page).getByRole('tab').all()) expect((await caixaParada(b))!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
@@ -234,9 +235,9 @@ test('plano fora de pasta: sem seletor (1280px)', async ({ page }) => {
 
 test('PC largo: o seletor fica no meio da linha do título, entre ele e as ações (2560px)', async ({ page }) => {
   await abrir(page, 'treino', T1.id, { largura: 2560, altura: 1080, extra: rotasDaPasta(COMPLETA) });
-  const h1 = (await page.getByRole('heading', { level: 1, name: H1.treino }).boundingBox())!;
-  const s = (await seletor(page).boundingBox())!;
-  const acoes = (await page.getByRole('toolbar', { name: 'Ações do editor' }).boundingBox())!;
+  const h1 = (await caixaParada(page.getByRole('heading', { level: 1, name: H1.treino })))!;
+  const s = (await caixaParada(seletor(page)))!;
+  const acoes = (await caixaParada(page.getByRole('toolbar', { name: 'Ações do editor' })))!;
   expect(s.x).toBeGreaterThan(h1.x + h1.width);
   expect(s.x + s.width).toBeLessThan(acoes.x);
   // Centrado na primeira linha do título (32 px).
@@ -246,8 +247,8 @@ test('PC largo: o seletor fica no meio da linha do título, entre ele e as açõ
 for (const largura of [390, 1280]) {
   test(`sem espaço na linha do título, o seletor desce para uma linha própria abaixo dele (${largura}px)`, async ({ page }) => {
     await abrir(page, 'dieta', D1.id, { largura, extra: rotasDaPasta(COMPLETA) });
-    const h1 = (await page.getByRole('heading', { level: 1, name: H1.dieta }).boundingBox())!;
-    const s = (await seletor(page).boundingBox())!;
+    const h1 = (await caixaParada(page.getByRole('heading', { level: 1, name: H1.dieta })))!;
+    const s = (await caixaParada(seletor(page)))!;
     expect(s.y).toBeGreaterThanOrEqual(h1.y + h1.height);
     // Começa no alinhamento do título (sem avatar antes dele desde 11/12) e não passa da janela.
     expect(s.x).toBeLessThanOrEqual(h1.x);
@@ -267,23 +268,23 @@ for (const tipo of ['treino', 'dieta', 'mobilidade'] as const) {
         await abrir(pagina, tipo, PLANO_ID[tipo], { largura: r.largura, altura: r.altura });
         await pagina.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true }).click();
         const cartao = pagina.getByTestId('cartao').filter({ has: pagina.getByRole('button', { name: 'Configuração do plano, expandido', exact: true }) }).last();
-        const titulo = (await cartao.getByRole('textbox', { name: 'Título', exact: true }).boundingBox())!;
-        const caixa = (await cartao.boundingBox())!;
+        const titulo = (await caixaParada(cartao.getByRole('textbox', { name: 'Título', exact: true })))!;
+        const caixa = (await caixaParada(cartao))!;
         const direita = (b: { x: number; width: number }) => b.x + b.width;
-        const blocos = (await cartao.getByTestId('blocos-da-configuracao').boundingBox())!;
+        const blocos = (await caixaParada(cartao.getByTestId('blocos-da-configuracao')))!;
         expect(Math.abs(blocos.x - caixa.x - (direita(caixa) - direita(blocos)))).toBeLessThanOrEqual(2);
         const menu = `menu ${recolhido ? 'recolhido' : 'aberto'}`;
-        const plano = (await cartao.getByRole('group', { name: 'Plano', exact: true }).boundingBox())!;
+        const plano = (await caixaParada(cartao.getByRole('group', { name: 'Plano', exact: true })))!;
         expect(plano.width).toBeLessThanOrEqual(640);
         expect(Math.abs(titulo.x - blocos.x), `Título no começo dos blocos (${menu})`).toBeLessThanOrEqual(1);
         expect(Math.abs(direita(titulo) - direita(plano)), `Título na largura do bloco (${menu})`).toBeLessThanOrEqual(1);
         const orientacoes = tipo === 'treino' ? 'Orientações gerais (opcional)' : tipo === 'mobilidade' ? 'Orientações (opcional)' : null;
         if (tipo !== 'mobilidade') {
-          const b = (await cartao.getByRole('textbox', { name: 'Objetivo (opcional)', exact: true }).boundingBox())!;
+          const b = (await caixaParada(cartao.getByRole('textbox', { name: 'Objetivo (opcional)', exact: true })))!;
           expect(Math.abs(direita(b) - direita(titulo)), `Objetivo acaba na borda do Título (${menu})`).toBeLessThanOrEqual(1);
         }
         if (orientacoes) {
-          const b = (await cartao.getByRole('textbox', { name: orientacoes, exact: true }).boundingBox())!;
+          const b = (await caixaParada(cartao.getByRole('textbox', { name: orientacoes, exact: true })))!;
           expect(Math.abs(direita(b) - direita(blocos)), `${orientacoes} até a borda (${menu})`).toBeLessThanOrEqual(1);
         }
       }
