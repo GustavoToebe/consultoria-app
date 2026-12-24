@@ -46,10 +46,11 @@ class PoliticaDoAgenteTest {
                 "buscar_exercicios_biblioteca CONSULTA NENHUM GERAL null AGENTE_USAR+BIBLIOTECA_LER",
                 "buscar_alimentos_biblioteca CONSULTA NENHUM GERAL null AGENTE_USAR+BIBLIOTECA_LER",
                 "calcular_equivalencia_alimento CONSULTA NENHUM GERAL null AGENTE_USAR+DIETA_LER+BIBLIOTECA_LER",
-                "ler_contexto_aluno CONSULTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER",
+                "ler_contexto_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ALUNO_LER",
                 "ver_gamificacao_aluno CONSULTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+ALUNO_LER",
                 "ler_plano_treino CONSULTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+TREINO_LER+ALUNO_LER",
-                "ler_plano_dieta CONSULTA ALUNO_DA_CONVERSA GERAL null AGENTE_USAR+DIETA_LER+ALUNO_LER",
+                "ler_plano_dieta CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+DIETA_LER+ALUNO_LER",
+                "ler_suplementacao CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+DIETA_LER+ALUNO_LER",
                 "ver_anamnese_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+ANAMNESE_LER+ALUNO_SENSIVEL_LER",
                 "ver_exames_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE null AGENTE_USAR+EXAME_LER+ALUNO_SENSIVEL_LER",
                 "ver_fotos_aluno CONSULTA ALUNO_DA_CONVERSA SAUDE fotos AGENTE_USAR+ATUALIZACAO_LER+ALUNO_SENSIVEL_LER");

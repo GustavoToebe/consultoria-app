@@ -1,11 +1,12 @@
 package br.com.treinos.api.agente;
 
-import br.com.treinos.api.agente.politica.OperacaoDoAgente;
+import br.com.treinos.api.agente.politica.OperacaoDoAgente.Sensibilidade;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.MotivoDoAcessoDesativado;
 import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.consultoria.MarcaService;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -17,8 +18,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,27 +37,41 @@ import java.util.stream.Collectors;
 @Component
 class AcessoDaConversa {
 
+    /** Marcas que a proveniência guarda junto das permissões (não são permissões do perfil). */
+    static final String ACEITE = "ACEITE_DO_ALUNO";
+    static final String TODOS_OS_ALUNOS = "TODOS_OS_ALUNOS";
+    static final String ADMINISTRADOR = "PERFIL_ADMINISTRADOR";
+    /** Seguida do id: aluno citado só para a anonimização, que a pessoa já não alcançava quando a resposta foi escrita. */
+    static final String SEM_CARTEIRA = "SEM_CARTEIRA ";
+
     /**
-     * Tudo o que alguma consulta do assistente exige (a política). A mensagem não guarda o que ela leu (a proveniência vem no PR2),
-     * então o histórico só volta a quem tem todas.
+     * De uma conversa: o que ela exige para ser vista hoje (soma de todas as mensagens), o que a resposta que a reenvia herda, os
+     * alunos citados e, deles, os que exigem carteira, o aluno da conversa ({@code foco}) e aqueles de quem anamnese, exame ou foto
+     * entrou ({@code comAceite}).
      */
-    static final Set<String> LEITURAS = Arrays.stream(OperacaoDoAgente.values())
-            .filter(o -> o.tipo() == OperacaoDoAgente.Tipo.CONSULTA)
-            .flatMap(o -> o.permissoes().stream()).collect(Collectors.toUnmodifiableSet());
+    record Proveniencia(Set<String> exigidas, Set<Sensibilidade> sensibilidades, Set<UUID> alunos, Set<UUID> carteira, Set<UUID> foco,
+                        Set<UUID> comAceite) {
+        private Proveniencia() {
+            this(new HashSet<>(), EnumSet.noneOf(Sensibilidade.class), new HashSet<>(), new HashSet<>(), new HashSet<>(),
+                    new HashSet<>());
+        }
+    }
 
     private final UsuarioRepository usuarios;
     private final PermissoesDoUsuario permissoes;
     private final AlunoRepository alunos;
     private final AlunosDoEscopo escopo;
+    private final MarcaService marcas;
     private final AgenteEnvolvidosRepository envolvidos;
     private final JsonMapper json;
 
     AcessoDaConversa(UsuarioRepository usuarios, PermissoesDoUsuario permissoes, AlunoRepository alunos, AlunosDoEscopo escopo,
-                     AgenteEnvolvidosRepository envolvidos, JsonMapper json) {
+                     MarcaService marcas, AgenteEnvolvidosRepository envolvidos, JsonMapper json) {
         this.usuarios = usuarios;
         this.permissoes = permissoes;
         this.alunos = alunos;
         this.escopo = escopo;
+        this.marcas = marcas;
         this.envolvidos = envolvidos;
         this.json = json;
     }
@@ -80,41 +96,96 @@ class AcessoDaConversa {
     }
 
     /**
-     * Das conversas pedidas (já conferidas como da pessoa), as que podem ser mostradas e reenviadas ao provedor, cada uma com os alunos
-     * de que fala. A conversa vale inteira ou nada: uma resposta pode repetir o que leu numa anterior. Sem mensagem, não há o que
-     * esconder.
+     * Das conversas pedidas (já conferidas como da pessoa), as que podem ser mostradas e reenviadas ao provedor. A conversa vale
+     * inteira ou nada: uma resposta pode repetir o que leu numa anterior. Sai da lista a que tem resposta sem proveniência, a de
+     * aluno que ficou sem o aluno e a que exige permissão, carteira ou aceite que a pessoa ou o aluno não têm mais. Sem mensagem,
+     * não há o que esconder.
      */
-    Map<UUID, Set<UUID>> visiveis(Collection<UUID> conversaIds) {
-        Map<UUID, Set<UUID>> alunosDe = new HashMap<>();
-        conversaIds.forEach(id -> alunosDe.put(id, new HashSet<>()));
-        if (conversaIds.isEmpty()) return alunosDe;
-        Set<UUID> comMensagem = new HashSet<>();
+    Map<UUID, Proveniencia> visiveis(Collection<UUID> conversaIds) {
+        Map<UUID, Proveniencia> de = new HashMap<>();
+        conversaIds.forEach(id -> de.put(id, new Proveniencia()));
+        if (conversaIds.isEmpty()) return de;
+        Set<UUID> ocultas = new HashSet<>();
         for (Object[] m : envolvidos.dasConversas(conversaIds)) {
             UUID conversa = (UUID) m[0];
-            comMensagem.add(conversa);
-            if (m[1] != null) alunosDe.get(conversa).add((UUID) m[1]);
-            if (m[2] != null) alunosDe.get(conversa).addAll(List.of(json.readValue((String) m[2], UUID[].class)));
+            UUID aluno = (UUID) m[1];
+            Proveniencia p = de.get(conversa);
+            Set<UUID> semCarteira = new HashSet<>();
+            if (m[4] != null) {
+                for (String exigida : json.readValue((String) m[4], String[].class)) {
+                    if (exigida.startsWith(SEM_CARTEIRA)) semCarteira.add(UUID.fromString(exigida.substring(SEM_CARTEIRA.length())));
+                    else p.exigidas().add(exigida);
+                    if (aluno != null && ACEITE.equals(exigida)) p.comAceite().add(aluno);
+                }
+            } else if (AgenteMensagem.ASSISTENTE.equals(m[3]) && ((Number) m[6]).intValue() > 0) {
+                ocultas.add(conversa); // resposta em branco é turno em andamento: não há o que provar
+            }
+            // por mensagem: estar isento numa resposta não isenta a outra que citou o mesmo aluno
+            if (m[2] != null) {
+                for (UUID citado : json.readValue((String) m[2], UUID[].class)) {
+                    p.alunos().add(citado);
+                    if (!semCarteira.contains(citado)) p.carteira().add(citado);
+                }
+            }
+            if (aluno != null) {
+                p.alunos().add(aluno);
+                p.carteira().add(aluno);
+                p.foco().add(aluno);
+            }
+            if (m[5] != null) Collections.addAll(p.sensibilidades(), json.readValue((String) m[5], Sensibilidade[].class));
+            if (m[7] == AgenteConversa.Tipo.ALUNO && m[8] == null) ocultas.add(conversa);
         }
-        boolean temTodas = LEITURAS.stream().allMatch(AcessoAtual::pode);
-        Set<UUID> vedados = temTodas ? vedados(alunosDe.values().stream().flatMap(Set::stream).collect(Collectors.toSet())) : Set.of();
-        alunosDe.entrySet().removeIf(c -> comMensagem.contains(c.getKey())
-                && (!temTodas || c.getValue().stream().anyMatch(vedados::contains)));
-        return alunosDe;
+        Set<UUID> citados = de.values().stream().flatMap(p -> p.alunos().stream()).collect(Collectors.toSet());
+        Set<UUID> alcancados = escopo.alcancaveis(citados);
+        Set<UUID> retirados = new HashSet<>();
+        Set<UUID> fora = new HashSet<>();
+        Set<UUID> inativos = new HashSet<>();
+        // os ids que não são de aluno (interessados, ou que não existem) não vêm na lista e não escondem nada
+        for (Aluno a : alunos.findAllById(citados)) {
+            if (retirado(a)) retirados.add(a.getId());
+            if (!alcancados.contains(a.getId())) fora.add(a.getId());
+            if (!a.isAtivo()) inativos.add(a.getId());
+        }
+        Set<UUID> semAceite = semAceite(de.values().stream().flatMap(p -> p.comAceite().stream()).collect(Collectors.toSet()));
+        de.entrySet().removeIf(c -> ocultas.contains(c.getKey()) || !c.getValue().exigidas().stream().allMatch(this::vale)
+                || !Collections.disjoint(c.getValue().alunos(), retirados)
+                || !Collections.disjoint(c.getValue().carteira(), fora)
+                || !Collections.disjoint(c.getValue().foco(), inativos)
+                || !Collections.disjoint(c.getValue().comAceite(), semAceite));
+        return de;
     }
 
-    /**
-     * Dos ids que são alunos (os demais são interessados ou ids que não existem), os que o histórico não mostra: fora da carteira,
-     * inativo, anonimizado ou com o acesso desativado pela equipe. Aceite pendente e pausa por atraso não escondem.
-     */
-    private Set<UUID> vedados(Set<UUID> ids) {
-        Set<UUID> alcancados = escopo.alcancaveis(ids);
-        return alunos.findAllById(ids).stream().filter(a -> !alcancados.contains(a.getId()) || !disponivel(a)).map(Aluno::getId)
+    /** O aceite é por aluno e é conferido à parte. */
+    private boolean vale(String exigida) {
+        if (TODOS_OS_ALUNOS.equals(exigida)) return !AlunosDoEscopo.ativo();
+        if (ADMINISTRADOR.equals(exigida)) return administrador();
+        return ACEITE.equals(exigida) || AcessoAtual.pode(exigida);
+    }
+
+    /** Destes alunos, os que hoje não têm o aceite da versão atual do aviso. */
+    private Set<UUID> semAceite(Set<UUID> alunoIds) {
+        List<Aluno> lista = alunos.findAllById(alunoIds);
+        Set<UUID> aceitaram = envolvidos.quemAceitou(
+                lista.stream().map(Aluno::getUsuarioId).filter(Objects::nonNull).toList(), Termos.VERSAO);
+        return lista.stream().filter(a -> a.getUsuarioId() == null || !aceitaram.contains(a.getUsuarioId())).map(Aluno::getId)
                 .collect(Collectors.toSet());
     }
 
-    /** Desativar o acesso (ou inativar) é como a equipe atende quem retira o consentimento. */
-    private static boolean disponivel(Aluno a) {
-        return a.isAtivo() && !a.isAnonimizado() && a.getAcessoDesativadoMotivo() != MotivoDoAcessoDesativado.MANUAL;
+    private boolean administrador() {
+        try {
+            marcas.exigirAdministrador(AgenteSessao.usuario().usuarioId());
+            return true;
+        } catch (AccessDeniedException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Anonimizado ou com o acesso desativado pela equipe (como ela atende quem retira o consentimento): nenhum histórico que o cite
+     * aparece. O inativo some só da conversa dele; aceite pendente e pausa por atraso não escondem.
+     */
+    private static boolean retirado(Aluno a) {
+        return a.isAnonimizado() || a.getAcessoDesativadoMotivo() == MotivoDoAcessoDesativado.MANUAL;
     }
 
     /** O que vale agora: as permissões, o alcance de todos os alunos e, por aluno, a carteira, a situação e o aceite. */
@@ -123,14 +194,14 @@ class AcessoDaConversa {
                 .map(GrantedAuthority::getAuthority)
                 .filter(a -> !PermissoesDoUsuario.ESCOPO_SO_ALUNOS_PROPRIOS.equals(a)) // esta restringe: entra pelo avesso
                 .collect(Collectors.toCollection(HashSet::new));
-        if (!AlunosDoEscopo.ativo()) provas.add("TODOS_OS_ALUNOS");
+        if (!AlunosDoEscopo.ativo()) provas.add(TODOS_OS_ALUNOS);
         List<Aluno> lista = alunos.findAllById(alunoIds);
         Set<UUID> alcancados = escopo.alcancaveis(alunoIds);
         Set<UUID> aceitaram = envolvidos.quemAceitou(
                 lista.stream().map(Aluno::getUsuarioId).filter(Objects::nonNull).toList(), Termos.VERSAO);
         for (Aluno a : lista) {
             if (alcancados.contains(a.getId())) provas.add("carteira " + a.getId());
-            if (!disponivel(a)) continue;
+            if (!a.isAtivo() || retirado(a)) continue;
             provas.add("aluno " + a.getId());
             // a pausa por atraso no meio do turno também derruba a resposta
             if (a.getAcessoDesativadoEm() == null && (a.getUsuarioId() == null || aceitaram.contains(a.getUsuarioId()))) {

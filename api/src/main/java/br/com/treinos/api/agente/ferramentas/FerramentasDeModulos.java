@@ -8,6 +8,7 @@ import br.com.treinos.api.automacoes.AutomacoesDtos.Entrega;
 import br.com.treinos.api.automacoes.AutomacoesDtos.Pagina;
 import br.com.treinos.api.automacoes.AutomacoesDtos.RegraResponse;
 import br.com.treinos.api.automacoes.AutomacoesService;
+import br.com.treinos.api.comunidade.ComunidadeDesafioParticipante;
 import br.com.treinos.api.comunidade.ComunidadeDesafioParticipanteRepository;
 import br.com.treinos.api.comunidade.DesafiosService;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.DesafioResponse;
@@ -39,8 +40,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.stream.Collectors;
 
 /**
  * Ferramentas de LEITURA dos demais módulos. Cada uma exige a permissão (e a chave) da rota equivalente, usa o serviço dela (que já
@@ -166,7 +169,16 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         List<DesafioResponse> todos = desafios.listar().stream().filter(d -> !"CANCELADO".equals(d.situacao()))
                 .sorted(Comparator.comparing(d -> !"EM_ANDAMENTO".equals(d.situacao()))).toList();
         List<UUID> mostrados = todos.stream().limit(DESAFIOS).map(DesafioResponse::id).toList();
-        if (!mostrados.isEmpty()) participantes.findByDesafioIdIn(mostrados).forEach(p -> ctx.citar(p.getAlunoId()));
+        if (!mostrados.isEmpty()) {
+            Set<UUID> quem = participantes.findByDesafioIdIn(mostrados).stream().map(ComunidadeDesafioParticipante::getAlunoId)
+                    .collect(Collectors.toSet());
+            // o placar só dá nome completo de quem a pessoa alcança: os outros são citados para a anonimização, sem exigir carteira
+            Set<UUID> alcancados = escopo.alcancaveis(quem);
+            quem.forEach(id -> {
+                if (alcancados.contains(id)) ctx.citar(id);
+                else ctx.citarSemCarteira(id);
+            });
+        }
         ObjectNode r = Dados.objeto();
         r.put("total", todos.size());
         lista(r, "desafios", todos, DESAFIOS, (d, o) -> {

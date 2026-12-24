@@ -6,10 +6,13 @@ import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
 import br.com.treinos.api.agente.AgenteDtos.Creditos;
 import br.com.treinos.api.agente.AgenteDtos.MensagemDaConversa;
 import br.com.treinos.api.agente.AgenteDtos.RespostaDoAgente;
+import br.com.treinos.api.agente.AcessoDaConversa.Proveniencia;
 import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import br.com.treinos.api.agente.ferramentas.CatalogoDeFerramentas;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
 import br.com.treinos.api.agente.identidade.MemoriaDoAgente;
+import br.com.treinos.api.agente.politica.OperacaoDoAgente;
+import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auditoria.ViaAssistente;
@@ -18,6 +21,7 @@ import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
+import br.com.treinos.api.web.NaoEncontradoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -30,19 +34,19 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Orquestra uma mensagem do treinador: trava de uso, reserva de crédito, laço modelo e ferramentas (na thread da requisição, porque o
- * tenant e a segurança são ThreadLocal) e acerto do crédito. O assistente só consulta; permissão, carteira e aceite são relidos do
+ * Orquestra uma mensagem do treinador: trava de uso, um turno por conversa e por pessoa, reserva do teto de créditos, laço modelo e
+ * ferramentas (na thread da requisição, porque o tenant e a segurança são ThreadLocal), acerto do crédito e proveniência. O assistente só consulta; permissão, carteira e aceite são relidos do
  * banco durante o turno ({@link AcessoDaConversa}). Não é {@code @Transactional}: nenhuma transação fica aberta durante a
  * chamada ao provedor; cada ferramenta e cada gravação tem a sua transação curta. Nada aqui vai a log (texto, plano e aluno são
  * dado sensível): só contagens e o nome da classe do erro.
@@ -58,8 +62,7 @@ public class AgenteService {
     static final int FERRAMENTAS_MAXIMAS_POR_RODADA = 8;
     static final String TEXTO_SEM_SALDO = "Parei aqui: os créditos de IA da consultoria acabaram.";
     static final String TEXTO_ACESSO_MUDOU = "Seu acesso mudou enquanto eu respondia, então não vou entregar a resposta.";
-    static final String TEXTO_OCULTO = "Mensagem oculta: seu acesso atual não permite mostrar esta conversa.";
-    static final String TITULO_OCULTO = "Conversa oculta";
+    static final String TEXTO_TETO_DA_MENSAGEM = "Parei aqui: esta mensagem chegou ao limite de créditos. Peça em partes menores.";
     static final String TEXTO_SEM_RESPOSTA = "Não consegui chegar a uma resposta. Pode reformular o pedido?";
 
     private final AgenteProperties propriedades;
@@ -92,10 +95,10 @@ public class AgenteService {
         this.json = json;
     }
 
-    public UUID criarConversa(UUID alunoContextoId) {
+    public UUID criarConversa(UUID alunoId) {
         UsuarioAutenticado eu = acesso.pessoa();
-        conferirAluno(alunoContextoId);
-        return conversas.criar(eu.usuarioId(), alunoContextoId).getId();
+        conferirAluno(alunoId);
+        return conversas.criar(eu.usuarioId(), alunoId).getId();
     }
 
     /** Só as da própria pessoa; a sessão de suporte não lista nada. A que não se pode mais ver sai sem título e sem aluno. */
@@ -105,10 +108,12 @@ public class AgenteService {
         List<ConversaResumo> lista = conversas.doUsuario(eu.usuarioId());
         var visiveis = acesso.visiveis(lista.stream().map(ConversaResumo::id).toList());
         return lista.stream().map(c -> visiveis.containsKey(c.id()) ? c
-                : new ConversaResumo(c.id(), TITULO_OCULTO, null, c.criadoEm(), c.atualizadoEm())).toList();
+                : new ConversaResumo(c.id(), "", null, c.criadoEm(), c.atualizadoEm(), true)).toList();
     }
 
     public CreditosDoAgente.Saldo saldo() {
+        // a tela trava o envio com saldo zero: sem isto a reserva de um turno morto podia nunca voltar
+        conversas.devolverReservasVencidas(validadeDoTurno());
         return creditos.saldo();
     }
 
@@ -134,25 +139,48 @@ public class AgenteService {
         // cartões de publicar e de ação não voltam: o assistente não os oferece mais
         return new ConversaDetalhe(c.getId(), visivel ? c.getAlunoContextoId() : null, ms.stream()
                 // resposta ainda em branco (turno em andamento) não tem o que esconder: o app sabe que o pedido chegou
-                .map(m -> new MensagemDaConversa(m.getId(), m.getPapel(),
-                        visivel || m.getTexto().isBlank() ? m.getTexto() : TEXTO_OCULTO, m.getCriadoEm(),
-                        porMensagem.getOrDefault(m.getId(), List.of()), List.of(), List.of())).toList());
+                .map(m -> {
+                    boolean oculta = !visivel && !m.getTexto().isBlank();
+                    return new MensagemDaConversa(m.getId(), m.getPapel(), oculta ? "" : m.getTexto(), m.getCriadoEm(),
+                            porMensagem.getOrDefault(m.getId(), List.of()), List.of(), List.of(), oculta);
+                }).toList());
     }
 
-    public RespostaDoAgente enviar(UUID conversaId, String texto, UUID alunoContextoId) {
+    public RespostaDoAgente enviar(UUID conversaId, String texto) {
         UsuarioAutenticado eu = acesso.pessoa();
         limite.agente("usuario:" + eu.usuarioId(), propriedades.getMensagensPorMinutoPorUsuario(), 60_000L);
         limite.agente("consultoria:" + TenantContext.get(), propriedades.getMensagensPorHoraPorConsultoria(), 3_600_000L);
         acesso.reler();
         AcessoAtual.exigir("AGENTE_USAR");
         AgenteConversa conversa = conversas.exigir(conversaId, eu.usuarioId());
-        UUID alunoEmFoco = alunoContextoId != null ? alunoContextoId : conversa.getAlunoContextoId();
+        UUID alunoEmFoco = conversa.getAlunoContextoId();
+        // a conversa de um aluno que saiu do banco está fechada: não vira geral
+        if (alunoEmFoco == null && conversa.getTipo() == AgenteConversa.Tipo.ALUNO) {
+            throw new NaoEncontradoException("Aluno não encontrado.");
+        }
         conferirAluno(alunoEmFoco);
-        // antes de abrir o turno, para o que se escreve agora não entrar na conta; nulo = o histórico não é reenviado
-        Set<UUID> alunosDoHistorico = acesso.visiveis(List.of(conversaId)).get(conversaId);
+        Instant chave = conversas.pegarTurno(conversaId, eu.usuarioId(), validadeDoTurno())
+                .orElseThrow(() -> new ConflictException("O assistente ainda está respondendo. Espere terminar.", "AGENTE_EM_ANDAMENTO"));
+        try (CreditosDoAgente.Vaga vaga = creditos.ocuparTurno()) {
+            return responder(conversaId, texto, alunoEmFoco);
+        } finally {
+            conversas.soltarTurno(conversaId, chave);
+        }
+    }
+
+    /** Quanto um turno pode durar (as ferramentas da última rodada passam do prazo); depois disso é dado por morto. */
+    private Duration validadeDoTurno() {
+        return Duration.ofSeconds(propriedades.getTempoLimiteSegundos() + 60L);
+    }
+
+    /** Com o turno e a vaga na mão. */
+    private RespostaDoAgente responder(UUID conversaId, String texto, UUID alunoEmFoco) {
+        long inicio = System.nanoTime();
+        // antes de gravar a mensagem nova, para o que se escreve agora não entrar na conta; nulo = o histórico não é reenviado
+        Proveniencia anterior = acesso.visiveis(List.of(conversaId)).get(conversaId);
         List<UUID> acompanhados = new ArrayList<>();
         acompanhados.add(alunoEmFoco);
-        if (alunosDoHistorico != null) acompanhados.addAll(alunosDoHistorico);
+        if (anterior != null) acompanhados.addAll(anterior.alunos());
         AcessoDaConversa.Vigia vigia = acesso.vigiar(acompanhados);
 
         try {
@@ -160,25 +188,31 @@ public class AgenteService {
         } catch (DataAccessException | TransactionException e) {
             // a primeira mensagem de duas chamadas simultâneas: a linha da outra já vale
         }
-        Reserva reserva = creditos.reservar(); // 409 CREDITOS_IA_ESGOTADOS sem saldo
-
-        ConversasDoAgente.Turno turno;
-        try {
-            turno = conversas.abrirTurno(conversaId, texto, alunoEmFoco);
-        } catch (RuntimeException e) {
-            creditos.devolver(reserva);
-            throw e;
-        }
+        // 409 CREDITOS_IA_ESGOTADOS sem saldo
+        ConversasDoAgente.Turno turno = conversas.abrirTurno(conversaId, texto, alunoEmFoco, validadeDoTurno());
+        Reserva reserva = turno.reserva();
         ContextoDoAgente ctx = new ContextoDoAgente(turno.mensagemDoAssistenteId(), alunoEmFoco, texto, "");
+        // a resposta que recebe o histórico pode repeti-lo: herda o que ele exige, mesmo que a retenção apague a origem depois
+        if (anterior != null) {
+            anterior.exigidas().forEach(ctx::exigir);
+            anterior.sensibilidades().forEach(ctx::sensivel);
+            anterior.alunos().forEach(id -> {
+                if (anterior.carteira().contains(id)) ctx.citar(id);
+                else ctx.citarSemCarteira(id);
+            });
+        }
+        ctx.exigir("AGENTE_USAR");
+        if (alunoEmFoco != null) ctx.exigir("ALUNO_LER");
         BigDecimal gasto = BigDecimal.ZERO; // USD, somado chamada a chamada no preço do modelo e da faixa de cada uma
         boolean dePlano = false;
         String resposta = null;
+        AgenteMensagem.Resultado resultado = AgenteMensagem.Resultado.RESPONDIDA;
         boolean falhou = false;
         boolean revogado = false;
         try {
             // tudo que as ferramentas gravarem sai na auditoria com o nome do assistente, a pedido de quem escreveu
             ViaAssistente.marcar(memoria.identidade().nome(), null);
-            ArrayNode mensagens = mensagensIniciais(alunosDoHistorico == null ? List.of() : turno.historico(), texto, alunoEmFoco);
+            ArrayNode mensagens = mensagensIniciais(anterior == null ? List.of() : turno.historico(), texto, alunoEmFoco);
             // sem o dia de hoje, "passa para dia 20" não vira data
             String sistemaDaConsultoria = memoria.textoDoSistema() + "\n\nHoje é " + HOJE.format(LocalDate.now(Fuso.BRASILIA)) + ".";
             long limiteDeTempo = System.nanoTime() + propriedades.getTempoLimiteSegundos() * 1_000_000_000L;
@@ -187,9 +221,10 @@ public class AgenteService {
                     falhou = true;
                     break;
                 }
-                // o que já se gastou passou do que há (a reserva mais o saldo): não há nova chamada
-                if (gasto.signum() > 0 && CustoDoAgente.creditos(gasto, propriedades) > 1 + creditos.saldo().disponivelTotal()) {
-                    resposta = TEXTO_SEM_SALDO;
+                // o que já se gastou consumiu a reserva (o teto da mensagem, ou o que sobrava): não há nova chamada
+                if (gasto.signum() > 0 && CustoDoAgente.atingiu(gasto, reserva.total(), propriedades)) {
+                    resposta = reserva.total() < CreditosDoAgente.CREDITOS_POR_MENSAGEM ? TEXTO_SEM_SALDO : TEXTO_TETO_DA_MENSAGEM;
+                    resultado = AgenteMensagem.Resultado.SEM_SALDO;
                     break;
                 }
                 // a definição das ferramentas segue na última rodada (o provedor a exige com tool_use no histórico); o resultado dela é ignorado
@@ -204,6 +239,7 @@ public class AgenteService {
                 resposta = textoDe(r.conteudo());
                 if ("refusal".equals(r.paradaPor())) {
                     resposta = TEXTO_DA_RECUSA;
+                    resultado = AgenteMensagem.Resultado.RECUSADA;
                     break;
                 }
                 if (!"tool_use".equals(r.paradaPor()) || ultima) {
@@ -216,8 +252,8 @@ public class AgenteService {
                     rodada--;
                     continue;
                 }
-                // o aluno pedido já é acompanhado antes de a ferramenta rodar: perdê-lo durante a primeira leitura também conta
-                if (!vigia.continua(citadosEPedidos(r.conteudo(), ctx))) {
+                // as ferramentas só leem o aluno da conversa, acompanhado desde o começo: perdê-lo na primeira leitura também conta
+                if (!vigia.continua(ctx.alunosCitados())) {
                     revogado = true;
                     break;
                 }
@@ -243,24 +279,37 @@ public class AgenteService {
         if (falhou) {
             // sem nenhuma rodada concluída o provedor não consumiu nada: devolve tudo. Com rodadas já consumidas (a falha veio depois,
             // por tempo ou rede), cobra só o que elas custaram: o provedor já nos cobrou por elas.
-            long cobrado = gasto.signum() == 0 ? devolvendo(reserva)
-                    : creditos.liquidar(reserva, CustoDoAgente.creditos(gasto, propriedades));
-            conversas.concluirTurno(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, (int) cobrado, ctx);
+            concluir(turno, TEXTO_DA_FALHA, gasto.signum() == 0, ctx, AgenteMensagem.Resultado.FALHA, inicio, gasto);
             throw new AgenteProvedorIndisponivelException();
         }
-        long cobrado = creditos.liquidar(reserva, CustoDoAgente.creditos(gasto, propriedades));
-        String entregue = revogado ? TEXTO_ACESSO_MUDOU
-                : resposta == null || resposta.isBlank() ? TEXTO_SEM_RESPOSTA : resposta;
-        conversas.concluirTurno(turno.mensagemDoAssistenteId(), entregue, (int) cobrado, ctx);
+        String entregue = resposta;
+        if (revogado) {
+            entregue = TEXTO_ACESSO_MUDOU;
+            resultado = AgenteMensagem.Resultado.ACESSO_MUDOU;
+        } else if (resposta == null || resposta.isBlank()) {
+            entregue = TEXTO_SEM_RESPOSTA;
+            resultado = AgenteMensagem.Resultado.SEM_RESPOSTA;
+        }
+        long cobrado = concluir(turno, entregue, false, ctx, resultado, inicio, gasto);
         var s = creditos.saldo();
         // o assistente não altera nada: etapas, alterações, cartões e preferência saem vazios (mesmo formato de antes)
         return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, List.of(), List.of(), List.of(), List.of(), null,
                 new Creditos(cobrado, s.disponivelTotal(), s.disponivelMensal(), s.saldoAvulso(), s.percentualDisponivel()));
     }
 
-    private long devolvendo(Reserva reserva) {
-        creditos.devolver(reserva);
-        return 0;
+    /** Grava a resposta com o que ela exige além das ferramentas: o aceite (leu saúde) e a carteira inteira (somou a consultoria). */
+    private long concluir(ConversasDoAgente.Turno turno, String texto, boolean semCusto, ContextoDoAgente ctx,
+                          AgenteMensagem.Resultado resultado, long inicio, BigDecimal custoUsd) {
+        if (ctx.leuSaude()) ctx.exigir(AcessoDaConversa.ACEITE);
+        if (!AlunosDoEscopo.ativo()
+                && ctx.operacoes().stream().anyMatch(o -> o.escopo() == OperacaoDoAgente.Escopo.CONSULTORIA_COM_CARTEIRA)) {
+            ctx.exigir(AcessoDaConversa.TODOS_OS_ALUNOS);
+        }
+        // a rota das automações é do perfil Administrador, não só da permissão: a releitura também
+        if (ctx.operacoes().contains(OperacaoDoAgente.VER_AUTOMACOES_LIGADAS)) ctx.exigir(AcessoDaConversa.ADMINISTRADOR);
+        ctx.semCarteira().forEach(id -> ctx.exigir(AcessoDaConversa.SEM_CARTEIRA + id));
+        return conversas.concluirTurno(turno.mensagemDoAssistenteId(), texto, turno.reserva(), semCusto,
+                CustoDoAgente.creditos(custoUsd, propriedades), ctx, resultado, (System.nanoTime() - inicio) / 1_000_000, custoUsd, validadeDoTurno());
     }
 
     private Alteracao alteracao(AgenteAlteracao a) {
@@ -285,7 +334,8 @@ public class AgenteService {
             ms.addObject().put("role", AgenteMensagem.USUARIO.equals(m.getPapel()) ? "user" : "assistant").put("content", m.getTexto());
         }
         String foco = alunoEmFoco == null ? "" : "[Aluno em foco: " + alunoEmFoco + "]\n";
-        ms.addObject().put("role", "user").put("content", foco + texto);
+        // preferência é dado, não instrução: vai aqui, envelopada, e nunca no system
+        ms.addObject().put("role", "user").put("content", memoria.preferenciasDaMensagem() + foco + texto);
         return ms;
     }
 
@@ -311,19 +361,6 @@ public class AgenteService {
             if (r.erro()) res.put("is_error", true);
         }
         return resultados;
-    }
-
-    private static List<UUID> citadosEPedidos(ArrayNode conteudo, ContextoDoAgente ctx) {
-        List<UUID> ids = new ArrayList<>(ctx.alunosCitados());
-        for (JsonNode b : conteudo) {
-            if (!"tool_use".equals(b.path("type").asText(""))) continue;
-            try {
-                ids.add(UUID.fromString(b.path("input").path("alunoId").asText("")));
-            } catch (IllegalArgumentException semAluno) {
-                // ferramenta sem aluno, ou id inválido (a própria ferramenta recusa)
-            }
-        }
-        return ids;
     }
 
     private static boolean pedePlano(ArrayNode conteudo) {

@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { identidadeDoAgente } from '../../api/rotas';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
-import { NOME_DO_AGENTE } from '../../dominio/agente';
+import { NOME_DO_AGENTE, podeVerPreferencias } from '../../dominio/agente';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
@@ -25,7 +25,7 @@ function Cartoes() {
   const { pode } = useSessao();
   const lado = useAreaDaTela().largura >= LARGURA_LADO_A_LADO;
   const carga = useCarregarDaSessao(CHAVE_DA_IDENTIDADE, () => identidadeDoAgente());
-  const comPreferencias = pode('TREINO_ALTERAR') || pode('DIETA_ALTERAR') || pode('MARCA_ALTERAR');
+  const comPreferencias = podeVerPreferencias(pode);
   const coluna = lado ? estilos.coluna : estilos.pilha;
   return (
     <View style={lado ? estilos.lado : estilos.pilha}>

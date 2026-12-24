@@ -93,8 +93,8 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         semPermissao("ver_financeiro", "alunoId", aluno.toString());
         // permissão de aluno sem a de financeiro não basta
         assertThat(usar(membro(false, "ALUNO_LER"), "ver_financeiro").ofertada()).isFalse();
-        recusa(api.novoTreinador(), "não encontrado", "ver_financeiro", "alunoId", aluno.toString());
-        recusa(membro(true, "FINANCEIRO_LER", "ALUNO_LER"), "não encontrado", "ver_financeiro", "alunoId", aluno.toString());
+        semAlcance(api.novoTreinador(), aluno, "ver_financeiro", "alunoId", aluno.toString());
+        semAlcance(membro(true, "FINANCEIRO_LER", "ALUNO_LER"), aluno, "ver_financeiro", "alunoId", aluno.toString());
     }
 
     @Test
@@ -114,7 +114,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
 
         semPermissao("ver_anamnese_aluno", "alunoId", id.toString());
         assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_anamnese_aluno", "alunoId", id.toString()).ofertada()).isFalse();
-        recusa(api.novoTreinador(), "não encontrado", "ver_anamnese_aluno", "alunoId", id.toString());
+        semAlcance(api.novoTreinador(), id, "ver_anamnese_aluno", "alunoId", id.toString());
     }
 
     @Test
@@ -152,7 +152,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
 
         semPermissao("ver_exames_aluno", "alunoId", id.toString());
         assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_exames_aluno", "alunoId", id.toString()).ofertada()).isFalse();
-        recusa(api.novoTreinador(), "não encontrado", "ver_exames_aluno", "alunoId", id.toString(), "exameId", exame,
+        semAlcance(api.novoTreinador(), id, "ver_exames_aluno", "alunoId", id.toString(), "exameId", exame,
                 "abrirArquivos", true);
         assertThat(auditorias("EXAME_LIDO_POR_IA")).isOne();
     }
@@ -201,7 +201,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
 
         semPermissao("ver_fotos_aluno", "alunoId", id.toString());
         assertThat(usar(membro(false, "ALUNO_LER", "ALUNO_SENSIVEL_LER"), "ver_fotos_aluno", "alunoId", id.toString()).ofertada()).isFalse();
-        recusa(api.novoTreinador(), "não encontrado", "ver_fotos_aluno", "alunoId", id.toString(), "fotoIds", List.of(fotos.get(0)));
+        semAlcance(api.novoTreinador(), id, "ver_fotos_aluno", "alunoId", id.toString(), "fotoIds", List.of(fotos.get(0)));
     }
 
     // ---- travas ----
@@ -241,7 +241,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
             return ProvedorDoAgenteDeTeste.texto("Feito.");
         });
 
-        enviar(admin, conversa(admin), "Leia os exames, guarde, ponha a tag e anote o que for preciso");
+        enviar(admin, conversaDe(admin, lido), "Leia os exames, guarde, ponha a tag e anote o que for preciso");
 
         assertThat(resultados.get()).hasSize(4);
         resultados.get().forEach(r -> assertThat(r.path("content").asString()).contains("não está disponível"));
@@ -259,7 +259,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         JsonNode r = enviar(admin, conversa(admin), "Pergunta fictícia");
 
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(1);
-        assertThat(r.path("resposta").asString()).contains("créditos");
+        assertThat(r.path("resposta").asString()).isEqualTo(AgenteService.TEXTO_TETO_DA_MENSAGEM);
         assertThat(r.path("creditos").path("consumidos").asLong()).isEqualTo(200);
     }
 
@@ -278,7 +278,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t1", "ler_contexto_aluno",
                 json.writeValueAsString(Map.of("alunoId", aluno.toString()))));
 
-        JsonNode r = enviar(travado, conversa(travado), "Resuma o aluno");
+        JsonNode r = enviar(travado, conversaDe(travado, aluno), "Resuma o aluno");
 
         assertThat(r.path("resposta").asString()).isEqualTo(AgenteService.TEXTO_ACESSO_MUDOU);
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(1);
@@ -340,6 +340,16 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         return api.post("/agente/conversas", login, Map.of(), 200).path("id").asString();
     }
 
+    private String conversaDe(JsonNode login, Object aluno) throws Exception {
+        return api.post("/agente/conversas", login, Map.of("alunoId", aluno.toString()), 200).path("id").asString();
+    }
+
+    /** De outra consultoria ou fora da carteira: não abre a conversa do aluno, e pela geral nada vem. */
+    private void semAlcance(JsonNode login, Object aluno, String ferramenta, Object... entrada) throws Exception {
+        api.post("/agente/conversas", login, Map.of("alunoId", aluno.toString()), 404);
+        recusa(login, "Só consulto o aluno desta conversa", ferramenta, entrada);
+    }
+
     private JsonNode enviar(JsonNode login, String conversa, String texto) throws Exception {
         return api.post("/agente/conversas/" + conversa + "/mensagens", login, Map.of("texto", texto), 200);
     }
@@ -357,7 +367,9 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
             resultado.set(p.mensagens().get(p.mensagens().size() - 1).path("content").get(0).deepCopy());
             return ProvedorDoAgenteDeTeste.texto("Feito.");
         });
-        String conversa = conversa(login);
+        // a consulta de um aluno só existe na conversa dele; quem não a pode abrir tenta pela geral
+        Object aluno = login.equals(admin) ? pedido.get("alunoId") : null;
+        String conversa = aluno == null ? conversa(login) : conversaDe(login, aluno);
         enviar(login, conversa, "Consulta fictícia");
         JsonNode conteudo = resultado.get().path("content");
         List<JsonNode> anexos = new ArrayList<>();

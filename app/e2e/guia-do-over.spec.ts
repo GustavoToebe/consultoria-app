@@ -54,7 +54,8 @@ for (const largura of [390, 1280]) {
       expect(api.pedidos.filter((x) => x.metodo === 'POST' && x.caminho.startsWith('/agente'))).toEqual([]);
       await enviar(page).click();
       await expect(p.getByText(RESPOSTA.resposta)).toBeVisible();
-      expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: `Resuma o treino de ${OUTRO.nome}`, alunoContextoId: OUTRO.id });
+      expect(api.pedidos.find((x) => x.metodo === 'POST' && x.caminho === '/agente/conversas')?.corpo).toEqual({ alunoId: OUTRO.id });
+      expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: `Resuma o treino de ${OUTRO.nome}` });
       expect(api.errosDaPagina).toEqual([]);
     });
 
@@ -219,6 +220,7 @@ for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
     await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
     const cartoes = await page.getByTestId('configuracao-do-agente').getByTestId('cartao').evaluateAll((es) => es.map((e) => e.getBoundingClientRect()).map((r) => ({ y: Math.round(r.y), h: Math.round(r.height) })));
     expect(cartoes).toHaveLength(2);
+    // Lado a lado só com 880 px úteis: o menu e a coluna das Configurações deixam 740 px em 1280.
     if (largura >= 1280) expect(cartoes[0]).toEqual(cartoes[1]);
     expect(await semRolagemLateral(page)).toBe(true);
     await capturar(page, `config-${largura}`, true);
