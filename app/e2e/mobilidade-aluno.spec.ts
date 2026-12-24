@@ -4,6 +4,7 @@ import type { ConteudoMobilidadeApi, RegistroMobilidadeEnvio, RegistroMobilidade
 import { CLARO } from '../src/tema/tokens';
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { json, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 const VERSAO_VIGENTE = 'm0000000-0000-4000-8000-000000000001';
 const VERSAO_ANTIGA = 'm0000000-0000-4000-8000-000000000009';
@@ -63,7 +64,7 @@ test('mobilidade: marcar e desmarcar um item grava o mesmo registro e a contagem
   // A observação do treinador (30/11) aparece abaixo da dose do item; item sem observação não ganha linha. A dose virou
   // pílula (04/12, no estilo da modalidade do treino): a observação alinha com a borda da pílula, não com o texto dentro dela.
   const pilula = page.getByText('10 repetições', { exact: true }).locator('xpath=..');
-  const [prescricao, observacao] = [(await pilula.boundingBox())!, (await page.getByText('Devagar, sem dor.', { exact: true }).boundingBox())!];
+  const [prescricao, observacao] = [(await caixaParada(pilula))!, (await caixaParada(page.getByText('Devagar, sem dor.', { exact: true })))!];
   expect(observacao.y).toBeGreaterThan(prescricao.y + prescricao.height - 1);
   expect(Math.abs(observacao.x - prescricao.x)).toBeLessThan(2);
   // Progresso do dia com a barra (04/12) e a contagem de cada bloco no cabeçalho dele.
@@ -171,11 +172,11 @@ test('mobilidade: o dia escolhido nos chips tem a própria contagem', async ({ p
   await expect(hoje.locator('svg')).toHaveCount(0);
   // Em 390 os 7 dias não cabem: a fileira rola e abre no dia aberto (hoje, o último), inteiro à vista; o primeiro fica para
   // trás, fora do grupo.
-  const grupo = (await page.getByRole('radiogroup', { name: 'Dia da mobilidade' }).boundingBox())!;
-  const caixaDeHoje = (await hoje.boundingBox())!;
+  const grupo = (await caixaParada(page.getByRole('radiogroup', { name: 'Dia da mobilidade' })))!;
+  const caixaDeHoje = (await caixaParada(hoje))!;
   expect(caixaDeHoje.x + caixaDeHoje.width).toBeLessThanOrEqual(grupo.x + grupo.width + 1);
-  expect((await page.getByRole('radio', { name: /13\/10/ }).boundingBox())!.x).toBeLessThan(grupo.x);
-  const ys = await Promise.all((await page.getByRole('radio').all()).map(async (r) => (await r.boundingBox())!.y));
+  expect((await caixaParada(page.getByRole('radio', { name: /13\/10/ })))!.x).toBeLessThan(grupo.x);
+  const ys = await Promise.all((await page.getByRole('radio').all()).map(async (r) => (await caixaParada(r))!.y));
   expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(1);
   // Marcado hoje: verde enquanto o dia está aberto (D9).
   await page.getByRole('checkbox', { name: 'Lunge com rotação: não feito em hoje' }).click();
@@ -194,7 +195,7 @@ test('mobilidade: o dia escolhido nos chips tem a própria contagem', async ({ p
   // O bloco do ombro está completo em 14/10, não hoje.
   await expect(cartaoDoBloco(page, 'Ombro').getByText('Concluído', { exact: true })).toBeVisible();
   // Todos os chips com o alvo de toque (44) e a mesma altura, com ou sem o ✓.
-  const alturas = await Promise.all((await page.getByRole('radio').all()).map(async (r) => (await r.boundingBox())!.height));
+  const alturas = await Promise.all((await page.getByRole('radio').all()).map(async (r) => (await caixaParada(r))!.height));
   expect(Math.min(...alturas)).toBeGreaterThanOrEqual(44);
   expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThan(1);
   expect(errosDaPagina).toEqual([]);
@@ -215,10 +216,10 @@ for (const largura of [390, 1280] as const) {
     await page.goto('/aluno/treino');
     const texto = page.getByText(ORIENTACOES_LONGAS, { exact: true }).last();
     await expect(texto).toBeVisible();
-    const recolhido = (await texto.boundingBox())!.height;
+    const recolhido = (await caixaParada(texto))!.height;
     const verMais = page.getByRole('button', { name: 'Ver mais das orientações' });
     await expect(verMais).toHaveAttribute('aria-expanded', 'false');
-    expect((await verMais.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await caixaParada(verMais))!.height).toBeGreaterThanOrEqual(44);
     await verMais.click();
     const verMenos = page.getByRole('button', { name: 'Ver menos das orientações' });
     await expect(verMenos).toHaveAttribute('aria-expanded', 'true');

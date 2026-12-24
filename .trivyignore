@@ -32,14 +32,6 @@ CVE-2026-97053 exp:2027-01-11
 # justificativa das CVEs acima, publicada depois delas; vem dentro do binário do Caddy oficial (v2.11.9, sem release nova). Exceção
 # aprovada pelo Gustavo em 17/12/2026, revisada junto das demais em 08/01/2027 (antes do exp de 11/01/2027).
 CVE-2026-97050 exp:2027-01-11
-# CVE-2026-118664 (decode-uri-component 0.2.2, corrigida na 0.5.1): negação de serviço por tempo quadrático ao decodificar
-# sequências longas de %XX. Vem do query-string 7, que o expo-router usa para ler a query do endereço do próprio app, no
-# aparelho de quem abre a tela; não roda no servidor. O pior caso é um link forjado travar a aba de quem o abriu. A 0.5.1 é só
-# ESM e o query-string 7 a carrega com require(), então forçar a versão quebra o roteador. Exceção aprovada pelo Gustavo em
-# 29/10. Revisão de 11/12/2026: o lock tem expo-router 57.0.32 (a mais nova da linha sdk-57) com query-string 7.1.3
-# (decode-uri-component ^0.2.2). O expo-router 58 (SDK 58, já `latest` no npm: 58.0.35) tira o query-string; a saída é a
-# troca de SDK (docs/planos/expo-sdk-58.md). Próxima conferência em 08/01/2027, ou quando o SDK 58 entrar.
-CVE-2026-118664 exp:2027-01-11
 # CVE-2023-54404 / GHSA-mrhx-c7xc-m3w5 (zod 3.25.76, corrigida na 4.6.6): negação de serviço por memória ao validar um array
 # grande sem limite de tamanho. Revisão de 11/12/2026: desde o @expo/cli 57.0.35 (lock de 23/11) o zod não vem mais do Expo;
 # só o eslint-plugin-react-hooks (e o zod-validation-error) o trazem, como dependência de desenvolvimento. Nenhum arquivo do app
@@ -48,10 +40,3 @@ CVE-2026-118664 exp:2027-01-11
 # porque o aviso do GitHub (alerta 6 do Dependabot, zod < 4.6.6) segue aberto. O eslint-plugin-react-hooks aceita zod ^4, então
 # um override para 4.6.6 fecharia o aviso. Próxima conferência em 08/01/2027; se o lock não tiver mais zod < 4.6.6, tirar.
 CVE-2023-54404 exp:2027-01-11
-# CVE-2026-145164 e CVE-2026-145165 (domutils 3.2.2, corrigidas na 4.1.0; HIGH): consumo excessivo de memória e de tempo ao
-# percorrer árvores de marcação. O pacote só vem por react-native-svg 15.15.4 › css-select 5.2.2, que só o módulo
-# `react-native-svg/css` carrega; o app importa apenas a entrada principal (`SvgXml` com bandeiras embutidas no código), que não
-# chega a ele, e não há XML de terceiros nesse caminho. A 4.x é só ESM e não serve ao css-select 5, por isso não há override.
-# Próxima conferência em 08/01/2027: se o react-native-svg do SDK passar a usar css-select 6 ou mais, atualizar e tirar as linhas.
-CVE-2026-145164 exp:2027-01-11
-CVE-2026-145165 exp:2027-01-11

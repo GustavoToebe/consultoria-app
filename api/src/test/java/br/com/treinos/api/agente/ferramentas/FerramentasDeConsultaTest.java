@@ -1,6 +1,8 @@
 package br.com.treinos.api.agente.ferramentas;
 
 import br.com.treinos.api.agente.RascunhosDoAgente;
+import br.com.treinos.api.alunos.Aluno;
+import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
@@ -23,8 +25,10 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
@@ -33,6 +37,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Plano maior que o teto de uma ferramenta tem de continuar legível: resumo e depois a parte pedida. Dados fictícios. */
@@ -44,15 +49,19 @@ class FerramentasDeConsultaTest {
     private final PastaService pastas = mock(PastaService.class);
     private final PlanoTreinoService treinos = mock(PlanoTreinoService.class);
     private final PlanoDietaService dietas = mock(PlanoDietaService.class);
+    private final AlunoRepository cadastro = mock(AlunoRepository.class);
     private final CatalogoDeFerramentas catalogo = new CatalogoDeFerramentas(List.of(new FerramentasDeConsulta(alunos,
-            mock(AlunosDoEscopo.class), rascunhos, pastas, treinos, dietas, null, null, json)), json);
+            mock(AlunosDoEscopo.class), rascunhos, pastas, treinos, dietas, null, null, json, cadastro)), json);
     private final UUID aluno = UUID.randomUUID();
     private final UUID plano = UUID.randomUUID();
 
     @BeforeEach
     void entrar() {
-        var permissoes = Stream.of("ALUNO_LER", "TREINO_LER", "DIETA_LER").map(p -> new SimpleGrantedAuthority("PERM_" + p)).toList();
+        var permissoes = Stream.of("AGENTE_USAR", "ALUNO_LER", "TREINO_LER", "DIETA_LER").map(p -> new SimpleGrantedAuthority("PERM_" + p)).toList();
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("teste", null, permissoes));
+        Aluno ativo = mock(Aluno.class);
+        when(ativo.isAtivo()).thenReturn(true);
+        when(cadastro.findById(aluno)).thenReturn(Optional.of(ativo));
     }
 
     @AfterEach
@@ -101,11 +110,23 @@ class FerramentasDeConsultaTest {
             if (extras[i + 1] instanceof Integer n) in.put((String) extras[i], n.intValue());
             else in.put((String) extras[i], extras[i + 1].toString());
         }
-        var r = catalogo.executar(ferramenta, in, new ContextoDoAgente(null, null, "", ""));
+        var r = catalogo.executar(ferramenta, in, new ContextoDoAgente(null, aluno, "", ""));
         assertThat(r.erro()).as(r.conteudo()).isFalse();
         String miolo = r.conteudo().substring("<dados_do_sistema>".length(), r.conteudo().length() - "</dados_do_sistema>".length());
         assertThat(miolo.length()).isLessThanOrEqualTo(CatalogoDeFerramentas.RESULTADO_MAXIMO_CARACTERES);
         return json.readTree(miolo);
+    }
+
+    // ---- dieta só de aluno liberado ----
+
+    @Test
+    void dietaDeAlunoSemAcessoNaoELida() {
+        when(cadastro.findById(aluno)).thenReturn(Optional.empty());
+        var r = catalogo.executar("ler_plano_dieta", json.createObjectNode().put("planoId", plano.toString()),
+                new ContextoDoAgente(null, aluno, "", ""));
+        assertThat(r.erro()).isTrue();
+        assertThat(r.conteudo()).contains("inativo ou com o acesso desativado");
+        verifyNoInteractions(rascunhos);
     }
 
     // ---- treino ----
@@ -194,7 +215,7 @@ class FerramentasDeConsultaTest {
     void parteInexistenteEErroClaro() {
         treino(List.of(sessao(0, 1, 1)), null);
         var r = catalogo.executar("ler_plano_treino", json.createObjectNode().put("alunoId", aluno.toString())
-                .put("planoId", plano.toString()).put("sessaoUid", "nao-existe"), new ContextoDoAgente(null, null, "", ""));
+                .put("planoId", plano.toString()).put("sessaoUid", "nao-existe"), new ContextoDoAgente(null, aluno, "", ""));
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("Sessão não encontrada");
     }
@@ -270,5 +291,39 @@ class FerramentasDeConsultaTest {
         assertThat(r.path("pastas").get(0).path("titulo").asString()).isEqualTo("Ciclo fictício 0");
         assertThat(r.path("planosDeTreino")).isNotEmpty();
         assertThat(r.path("orientacao").asString()).contains("mais recentes");
+    }
+
+    @Test
+    void objetivoEObservacoesSoVaoDeAlunoAtivoComAcesso() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("teste", null,
+                Stream.of("AGENTE_USAR", "ALUNO_LER", "ALUNO_SENSIVEL_LER").map(p -> new SimpleGrantedAuthority("PERM_" + p)).toList()));
+        AlunoDetalhe detalhe = mock(AlunoDetalhe.class);
+        when(detalhe.id()).thenReturn(aluno);
+        when(detalhe.nome()).thenReturn("Aluno Fictício");
+        when(detalhe.objetivo()).thenReturn("Objetivo fictício");
+        when(detalhe.observacoes()).thenReturn("Observação fictícia");
+        when(alunos.detalhe(aluno)).thenReturn(detalhe);
+        Aluno entidade = mock(Aluno.class);
+        when(entidade.isAtivo()).thenReturn(true);
+        when(cadastro.findById(aluno)).thenReturn(Optional.of(entidade));
+
+        JsonNode r = ler("ler_contexto_aluno");
+        assertThat(r.has("objetivo")).isTrue();
+        assertThat(r.has("observacoes")).isTrue();
+
+        when(entidade.getAcessoDesativadoEm()).thenReturn(Instant.EPOCH);
+        semTextoDaFicha();
+        when(entidade.getAcessoDesativadoEm()).thenReturn(null);
+        when(entidade.isAnonimizado()).thenReturn(true);
+        semTextoDaFicha();
+        when(entidade.isAnonimizado()).thenReturn(false);
+        when(entidade.isAtivo()).thenReturn(false);
+        semTextoDaFicha();
+    }
+
+    private void semTextoDaFicha() {
+        JsonNode r = ler("ler_contexto_aluno");
+        assertThat(r.has("objetivo")).isFalse();
+        assertThat(r.has("observacoes")).isFalse();
     }
 }

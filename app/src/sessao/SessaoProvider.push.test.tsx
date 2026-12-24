@@ -19,6 +19,7 @@ const mockLogin = { accessToken: 'a', usuario: { id: 'aluno-1', papel: 'ALUNO', 
 let mockEu: Record<string, unknown> = {};
 jest.mock('../api/cliente', () => ({
   aoAcessoPausado: jest.fn(),
+  aoAcessoEncerrado: jest.fn(),
   aoContratoPendente: jest.fn(),
   aoTesteEncerrado: jest.fn(),
   aoCicloDesligado: jest.fn(),

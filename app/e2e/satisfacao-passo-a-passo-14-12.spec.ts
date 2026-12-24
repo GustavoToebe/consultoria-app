@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConfiguracaoDaSatisfacao, PainelDaSatisfacao } from '../src/api/satisfacao';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
-import { conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
+import { caixaParada, conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
 
 /**
  * Satisfação explicada (14/12, `docs/planos/satisfacao-passo-a-passo-14-12.md`): o passo a passo enquanto a pesquisa não
@@ -363,7 +363,7 @@ for (const largura of [390, 1280]) {
       for (const item of await itens.all()) await expect(item.locator('svg')).toHaveCount(1);
       await expect(cartaoDe(page, 'Como funciona').getByText('As respostas chegam com o nome do aluno. O telefone só aparece se ele autorizou o contato.')).toBeVisible();
       // A grade: cada linha vai até a borda direita da lista (sem célula vazia no fim de uma linha).
-      const caixas = (await Promise.all((await itens.all()).map((i) => i.boundingBox()))).map((c) => c!);
+      const caixas = (await Promise.all((await itens.all()).map((i) => caixaParada(i)))).map((c) => c!);
       const direita = Math.max(...caixas.map((c) => c.x + c.width));
       const linhas = [...new Set(caixas.map((c) => Math.round(c.y)))];
       for (const y of linhas) {
@@ -372,12 +372,12 @@ for (const largura of [390, 1280]) {
       }
 
       // "Como o aluno vê": o cartão termina no fim da prévia (só o recuo do cartão), sem área vazia dentro.
-      const cartao = (await cartaoDe(page, 'Como o aluno vê').boundingBox())!;
-      const conteudo = (await previa(page).boundingBox())!;
+      const cartao = (await caixaParada(cartaoDe(page, 'Como o aluno vê')))!;
+      const conteudo = (await caixaParada(previa(page)))!;
       expect(cartao.y + cartao.height - (conteudo.y + conteudo.height)).toBeLessThanOrEqual(24);
       // O selo pequeno "Prévia: nada é enviado" no topo, acima do convite.
-      const selo = (await previa(page).getByText('Prévia: nada é enviado', { exact: true }).boundingBox())!;
-      const convite = (await previa(page).getByText('Convite no Início do app', { exact: true }).boundingBox())!;
+      const selo = (await caixaParada(previa(page).getByText('Prévia: nada é enviado', { exact: true })))!;
+      const convite = (await caixaParada(previa(page).getByText('Convite no Início do app', { exact: true })))!;
       expect(selo.y + selo.height).toBeLessThanOrEqual(convite.y);
       // "Avaliar" como no app do aluno: habilitado, sem opacidade (nem dele nem de quem o envolve) e sem o motivo embaixo.
       const avaliar = previa(page).getByRole('button', { name: 'Avaliar a consultoria' });
@@ -407,7 +407,7 @@ test.describe('Satisfação, arranjo do passo a passo', () => {
     test(`${largura} px: passos ${LADO_A_LADO.includes(largura) ? 'lado a lado com a mesma altura' : 'empilhados'}, layout estável e vãos padrão`, async ({ page }) => {
       await abrir(page, { largura, config: NUNCA_SALVA });
       await esperarAssentar(page, 'passo-', 4);
-      const [p1, p2, p3] = (await Promise.all([1, 2, 3].map((n) => passo(page, n).boundingBox()))).map((c) => c!);
+      const [p1, p2, p3] = (await Promise.all([1, 2, 3].map((n) => caixaParada(passo(page, n))))).map((c) => c!);
       if (LADO_A_LADO.includes(largura)) {
         expect(Math.abs(p1.y - p2.y)).toBeLessThanOrEqual(1);
         expect(Math.abs(p1.y - p3.y)).toBeLessThanOrEqual(1);
@@ -426,8 +426,8 @@ test.describe('Satisfação, arranjo do passo a passo', () => {
         await expect(page.locator('[data-testid^="linha-do-passo-"]')).toHaveCount(0);
       }
       // As cinco áreas: 2 por linha onde cabem (a 1ª e a 2ª na mesma altura); em 390, uma por linha.
-      const a = (await passo(page, 1).getByRole('switch', { name: 'Avaliar Montagem dos treinos' }).boundingBox())!;
-      const b = (await passo(page, 1).getByRole('switch', { name: 'Avaliar Dieta e alimentação' }).boundingBox())!;
+      const a = (await caixaParada(passo(page, 1).getByRole('switch', { name: 'Avaliar Montagem dos treinos' })))!;
+      const b = (await caixaParada(passo(page, 1).getByRole('switch', { name: 'Avaliar Dieta e alimentação' })))!;
       if (largura === 390) expect(b.y).toBeGreaterThan(a.y + a.height);
       else expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(2);
       await conferirLayoutEstavel(page, 'css:[data-testid^="passo-"], [data-testid^="coluna-d"]');

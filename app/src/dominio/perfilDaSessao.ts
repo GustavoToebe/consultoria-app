@@ -1,4 +1,4 @@
-import type { EuResponse, Marca, PerfilDaEquipe, UsuarioResumo } from '../api/tipos';
+import type { EuResponse, Marca, PerfilDaEquipe, UsuarioResumo, OrigemDoPrazo } from '../api/tipos';
 import { MOTIVO_ATRASO_PAGAMENTO, soParaAssinar } from './testeEncerrado';
 
 /**
@@ -49,6 +49,11 @@ export interface PerfilDaSessao {
   modoDoEditor?: EuResponse['modoDoEditor'];
   /** Só do aluno: pausado por atraso (`eu.aluno.acessoDesativadoMotivo === 'ATRASO'` ou o 403 `ACESSO_PAUSADO_POR_ATRASO`); salvo no aparelho para bloquear também offline. */
   acessoPausado?: boolean;
+  /** Só do aluno: prazo de acesso (`eu.aluno.acessoAte`); salvo no aparelho para fechar no dia certo mesmo offline. */
+  acessoAte?: string;
+  acessoOrigem?: OrigemDoPrazo;
+  /** Só do aluno: a API respondeu 403 `ACESSO_ENCERRADO`; o próximo `/eu` tira a marca. */
+  acessoEncerrado?: boolean;
   /** Só do aluno: contrato pendente com o prazo vencido (`eu.aluno.contratoPendenteVencido`); salvo no aparelho para travar também offline. */
   contratoPendenteVencido?: boolean;
   /** Só do treinador: o teste da consultoria acabou e a pessoa entra só para assinar (`GET /eu` `bloqueio`, ou o 403 do teste encerrado). */
@@ -102,6 +107,8 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     alunoTrocaLivre: eu.alunoTrocaLivre,
     modoDoEditor: eu.modoDoEditor ?? null,
     acessoPausado: eu.aluno?.acessoDesativadoMotivo === 'ATRASO',
+    acessoAte: eu.aluno?.acessoAte ?? undefined,
+    acessoOrigem: eu.aluno?.acessoOrigem ?? undefined,
     contratoPendenteVencido: eu.aluno?.contratoPendenteVencido === true,
     testeEncerrado: soParaAssinar(eu),
     testeJaUsado: soParaAssinar(eu) && eu.bloqueio?.testeJaUsado === true,

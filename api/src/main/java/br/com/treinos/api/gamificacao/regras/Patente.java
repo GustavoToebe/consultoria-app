@@ -26,6 +26,16 @@ public enum Patente {
         return nome;
     }
 
+    /** O texto do aviso de patente nova, com o artigo de cada uma. */
+    public String chegada() {
+        String artigo = switch (this) {
+            case PRATA, PLATINA, LENDA -> "à";
+            case MESTRE -> "a";
+            default -> "ao";
+        };
+        return "Você chegou " + artigo + " " + nome + "!";
+    }
+
     /**
      * @param divisao  3, 2 ou 1; nulo na Lenda
      * @param inicio   XP em que a divisão atual começa

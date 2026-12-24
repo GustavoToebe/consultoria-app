@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoDieta, RegistroEnvio, RegistroPeso, SessoesConcluidasResponse, VersaoDetalhe } from '../src/api/tipos';
 import { fixarHoje, sessaoComTopSetEBackOff, sessaoDeAluno, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Clareza das telas do aluno (reunião de 30/10 com o Saraiva, A8 a A11, B5 e B6). Só textos e ordem do que aparece: a
@@ -185,7 +186,7 @@ for (const largura of [390, 1280]) {
     await expect(revisar(page)).toHaveCount(1);
     await expect(proximo(page)).toBeVisible();
     await revisar(page).last().scrollIntoViewIfNeeded();
-    const [rodape, depois] = [await revisar(page).last().boundingBox(), await proximo(page).boundingBox()];
+    const [rodape, depois] = [await caixaParada(revisar(page).last()), await caixaParada(proximo(page))];
     if (!rodape || !depois) throw new Error('sem caixa');
     expect(depois.y).toBeGreaterThan(rodape.y);
     // Um botão cheio por tela (22/12): com o "Revisar e concluir" na cor de ação, o "Próximo" sai dela.

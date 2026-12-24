@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { AtualizacaoDaLista, PontoDaLista, SituacaoAtualizacao } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { itemDaLista } from './pontos-de-atencao-falsos';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Os cartões de "Atualizações para revisar" (15/12 e 21/12): há quanto tempo o envio espera à direita do nome, informações em
@@ -41,7 +42,7 @@ async function abrir(page: Page, largura: number, { itens = LISTA, variosRespons
   return api;
 }
 
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 
 for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
   test(`cartões: espera ao lado do nome, um chip de treino, nome com dica e responsável (${largura}px)`, async ({ page }) => {

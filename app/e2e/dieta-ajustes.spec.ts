@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Receita } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Ajustes do editor de dieta (04/11): observação e modo de preparo numa seção recolhível (27/11: fechada vazia, aberta
@@ -87,9 +88,9 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
     if (duas) {
       // Em duas colunas só no pé da lista: abaixo do último item e à esquerda do inspetor.
       await expect(adicionar).toHaveCount(1);
-      const ultimo = await page.getByRole('button', { name: /^Refeição 2 de 2: 12:00 · Almoço/ }).boundingBox();
-      const pe = await adicionar.boundingBox();
-      const inspetor = await page.getByRole('heading', { name: '07:00 · Café da manhã', level: 3 }).boundingBox();
+      const ultimo = await caixaParada(page.getByRole('button', { name: /^Refeição 2 de 2: 12:00 · Almoço/ }));
+      const pe = await caixaParada(adicionar);
+      const inspetor = await caixaParada(page.getByRole('heading', { name: '07:00 · Café da manhã', level: 3 }));
       if (!ultimo || !pe || !inspetor) throw new Error('sem caixa');
       expect(pe.y).toBeGreaterThan(ultimo.y + ultimo.height - 1);
       expect(pe.x + pe.width).toBeLessThan(inspetor.x);
@@ -115,7 +116,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
     await expect(page.getByRole('button', { name: 'Unidade: ml. Escolher.' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Unidade: un. Escolher.' })).toHaveCount(0);
     await expect(page.getByRole('radio', { name: 'ml' })).toHaveCount(0);
-    const [qtd, unidade] = [await page.getByLabel('Quantidade', { exact: true }).first().boundingBox(), await page.getByRole('button', { name: 'Unidade: g. Escolher.' }).boundingBox()];
+    const [qtd, unidade] = [await caixaParada(page.getByLabel('Quantidade', { exact: true }).first()), await caixaParada(page.getByRole('button', { name: 'Unidade: g. Escolher.' }))];
     if (!qtd || !unidade) throw new Error('sem campo');
     if (duas) {
       // Tabela (1280, 20/11): quantidade e unidade num campo só, a sigla dentro da caixa, à direita.
@@ -383,7 +384,7 @@ for (const largura of [390, 1280]) {
     const aviso = page.getByText('Informe gramas por unidade no alimento');
     await expect(aviso).toHaveCount(1);
     await expect(aviso).toBeVisible();
-    const caixa = (await aviso.boundingBox())!;
+    const caixa = (await caixaParada(aviso))!;
     expect(caixa.x).toBeGreaterThanOrEqual(0);
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura + 0.5);
     // Nenhum valor é inventado: a linha do item continua com "—" nos valores.
@@ -425,7 +426,7 @@ for (const [largura, altura] of [[390, 844], [1280, 720]] as const) {
     // O botão na borda de baixo da janela: é onde a pessoa está ao tocar, e a refeição nova nasce logo abaixo dele.
     // Clique pelo mouse na posição, sem o auto-rolar do `click()` do Playwright (que já centralizaria o botão e esconderia o defeito).
     await adicionar.evaluate((el) => el.scrollIntoView({ block: 'end' }));
-    const ponto = (await adicionar.boundingBox())!;
+    const ponto = (await caixaParada(adicionar))!;
     await page.mouse.click(ponto.x + ponto.width / 2, ponto.y + ponto.height / 2);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)4 refeiç/ })).toBeVisible();
     const nome = page.getByRole('textbox', { name: 'Nome', exact: true }).first();
@@ -436,13 +437,13 @@ for (const [largura, altura] of [[390, 844], [1280, 720]] as const) {
     // Desde 10/12, com o menu lateral o cabeçalho rola junto e não há barra grudada: a referência é o topo da janela.
     const comBarra = largura < 768;
     const folgaSobAbarra = async () => {
-      const [c, barra] = [await cartao.boundingBox(), comBarra ? await page.locator('#barra-do-editor').boundingBox() : { y: 0, height: 0 }];
+      const [c, barra] = [await caixaParada(cartao), comBarra ? await caixaParada(page.locator('#barra-do-editor')) : { y: 0, height: 0 }];
       return c && barra ? Math.round(c.y - (barra.y + barra.height)) : null;
     };
     await expect.poll(folgaSobAbarra).toBeLessThanOrEqual(24);
     expect(await folgaSobAbarra()).toBeGreaterThanOrEqual(0);
     // E o campo Nome inteiro dentro da janela.
-    const caixa = (await nome.boundingBox())!;
+    const caixa = (await caixaParada(nome))!;
     expect(caixa.y).toBeGreaterThanOrEqual(0);
     expect(caixa.y + caixa.height).toBeLessThanOrEqual(altura);
     expect(naoTratadas).toEqual([]);

@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao, VariacaoDaDieta } from '../src/api/tipos';
 import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
-import { esperarAssentar } from './layoutEstavel';
+import { caixaParada, esperarAssentar } from './layoutEstavel';
 
 /**
  * "Configuração do plano" em blocos e as variações num lugar só (22/12): as larguras do guarda (1280 a 3440 e celular), os campos
@@ -117,9 +117,9 @@ for (const largura of LARGURAS) {
     await conferirBlocos(blocos, largura < 768 ? 1 : 3);
 
     // O botão de criar logo abaixo do texto.
-    const texto = await blocos.nth(2).getByText('Mesma dieta todos os dias').boundingBox();
+    const texto = await caixaParada(blocos.nth(2).getByText('Mesma dieta todos os dias'));
     const criar = page.getByRole('button', { name: 'Criar variação por dia' });
-    const botao = await criar.boundingBox();
+    const botao = await caixaParada(criar);
     expect(botao!.y - (texto!.y + texto!.height)).toBeLessThanOrEqual(24);
     expect(Math.abs(botao!.x - texto!.x)).toBeLessThanOrEqual(2);
     await page.screenshot({ path: testInfo.outputPath(`aberta-${largura}.png`) });

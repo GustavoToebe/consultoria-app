@@ -24,6 +24,7 @@ import br.com.treinos.api.importacao.assistida.ImportacaoApelidoConsultoria;
 import br.com.treinos.api.importacao.assistida.ImportacaoApelidoConsultoriaRepository;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.notificacoes.NotificacaoService;
+import br.com.treinos.api.termos.TermosService;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
 import br.com.treinos.api.web.ValidacaoException;
@@ -72,12 +73,14 @@ public class ExameService {
     private final UsuarioRepository usuarios;
     private final PermissoesDoUsuario permissoes;
     private final ImportacaoApelidoConsultoriaRepository apelidos;
+    private final TermosService termos;
 
     public ExameService(ExameRepository exames, ExameMarcadorRepository marcadores, ExameArquivoRepository arquivosDoLaudo,
                         AlunoRepository alunos, Auditoria auditoria, ArquivosDeExame arquivos, LeitorDeExameIa leitor,
                         NotificacaoService notificacoes, UsuarioRepository usuarios, PermissoesDoUsuario permissoes,
-                        ImportacaoApelidoConsultoriaRepository apelidos) {
+                        ImportacaoApelidoConsultoriaRepository apelidos, TermosService termos) {
         this.apelidos = apelidos;
+        this.termos = termos;
         this.exames = exames;
         this.marcadores = marcadores;
         this.arquivosDoLaudo = arquivosDoLaudo;
@@ -153,23 +156,49 @@ public class ExameService {
                 .collect(Collectors.toMap(ImportacaoApelidoConsultoria::getTermoNormalizado, ImportacaoApelidoConsultoria::getValorMapeado)));
     }
 
-    /** O que a leitura do laudo leva da consultoria para a fila: o nome (para tirá-lo do texto) e os sinônimos. */
-    record ContextoDaLeitura(String nomeDoAluno, MarcadoresConhecidos conhecidos) {
+    /**
+     * O que a leitura do laudo leva para a fila: o nome (para tirá-lo do texto), os sinônimos e se o laudo pode ir ao provedor
+     * de IA ({@link #aceitouOAviso}).
+     */
+    record ContextoDaLeitura(String nomeDoAluno, MarcadoresConhecidos conhecidos, boolean aceitouOAviso) {
         @Override
         public String toString() {
             return "ContextoDaLeitura[***]";
         }
     }
 
-    /** {@code comIa}: o laudo pode ir ao provedor, então o pedido fica na auditoria. */
+    /** {@code comIa}: a IA está ligada; com o aceite do aluno o laudo pode ir ao provedor e o pedido fica na auditoria. */
     @Transactional
     ContextoDaLeitura prepararLeitura(UUID alunoId, UUID exameId, boolean comIa) {
         Aluno aluno = alunoParaAlterar(alunoId);
-        if (comIa) {
+        boolean aceitou = aceitouOAviso(aluno);
+        if (comIa && aceitou) {
             auditoria.registrarEvento("EXAME_LIDO_POR_IA", "EXAME", exameId != null ? exameId : alunoId,
                     "Pediu a leitura de um laudo por inteligência artificial.");
         }
-        return new ContextoDaLeitura(aluno.getNome(), conhecidos());
+        return new ContextoDaLeitura(aluno.getNome(), conhecidos(), aceitou);
+    }
+
+    /**
+     * De novo na hora de ler, na thread da fila (sem a sessão de quem pediu): a carteira e o aceite podem ter mudado desde o
+     * pedido. As permissões o motor das leituras já conferiu; com "só os próprios alunos", o de outro responsável é 404.
+     */
+    @Transactional(readOnly = true)
+    ContextoDaLeitura reconferirLeitura(UUID alunoId, UUID usuarioId, boolean doAluno) {
+        Aluno aluno = exigirAluno(alunoId);
+        AlunoService.exigirNaoAnonimizado(aluno);
+        if (!doAluno && !usuarioId.equals(aluno.getResponsavelId()) && usuarios.findById(usuarioId).stream()
+                .flatMap(u -> permissoes.autoridades(u).stream())
+                .anyMatch(a -> PermissoesDoUsuario.ESCOPO_SO_ALUNOS_PROPRIOS.equals(a.getAuthority()))) {
+            throw new NaoEncontradoException("Aluno não encontrado.");
+        }
+        return new ContextoDaLeitura(aluno.getNome(), conhecidos(), aceitouOAviso(aluno));
+    }
+
+    /** Dado de saúde só vai ao provedor de IA com o acesso ativo e a versão atual do aviso de privacidade aceita pelo aluno. */
+    private boolean aceitouOAviso(Aluno a) {
+        return a.isAtivo() && !a.isAnonimizado() && a.getAcessoDesativadoEm() == null && a.getUsuarioId() != null
+                && !termos.pendente(a.getUsuarioId());
     }
 
     /**

@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Exercicio } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, type RespostasApi, paginaDeExerciciosFalsa, sessao, simularApi, TREINADOR } from './api-falsa';
 import { detalheFalso, resumoFalso, rotasDaTela } from './inscricoes-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Rodapé único da `Folha` e do `PainelConfirmacao` (`docs/planos/composicao-visual.md`, passo 4a; P1 e P5 de
@@ -42,7 +43,7 @@ async function abrir(page: Page, largura: number, altura: number, tema: Tema, ca
 }
 
 async function caixa(l: Locator) {
-  const b = await l.boundingBox();
+  const b = await caixaParada(l);
   expect(b).not.toBeNull();
   return b!;
 }

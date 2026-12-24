@@ -7,6 +7,7 @@ import type { Serie, Sessao } from '../src/api/tipos';
 import { abrirSerie, sessaoFalsa } from './aluno';
 import { pedirRegistroNasGuias } from './guias-com-registro';
 import { diaComExercicio, EXERCICIO_LEG, LEG, prepararAluno, semRolagemHorizontal, serieFeita, ultimoDaSerie } from './placasDoAluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Linha da série sem − e + na carga (D17 de `docs/planos/placas-no-aluno.md`, pedido dos alunos de 01/12): a caixa do peso
@@ -88,8 +89,8 @@ async function capturar(page: Page, nome: string) {
   await page.setViewportSize({ width: janela.width, height: 2400 });
   await page.waitForTimeout(300);
   const cartoes = page.locator('[data-testid^="serie-"]');
-  const a = (await cartoes.first().boundingBox())!;
-  const b = (await cartoes.last().boundingBox())!;
+  const a = (await caixaParada(cartoes.first()))!;
+  const b = (await caixaParada(cartoes.last()))!;
   await page.screenshot({ path: path.join(base, `${process.env.E2E_FASE ?? 'depois'}-${nome}.png`), clip: { x: 0, y: a.y - 8, width: janela.width, height: b.y + b.height - a.y + 16 } });
   await page.setViewportSize(janela);
 }

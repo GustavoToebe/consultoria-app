@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import { StyleSheet } from 'react-native';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { ScrollView, StyleSheet } from 'react-native';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Tabela, type ColunaDaTabela } from './Tabela';
 
-jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../tema/tokens').CLARO, bordas: { bloco: 1, item: 1 }, variante: 'claro' }) }));
+jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../tema/tokens').CLARO, bordas: { bloco: 1, item: 1 }, variante: 'claro', modo: 'CLARO', preferencias: { barrasEscuras: true } }) }));
 jest.mock('./Texto', () => ({ Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children) }));
 
 beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true; });
@@ -96,4 +96,22 @@ describe('linha tingida', () => {
     expect(neutras[0].borderColor).toBe(estilos[0].borderColor);
     expect(neutras[0].borderColor).toBe(neutras[1].borderColor);
   });
+});
+
+it('com mais linhas que `rolarDepoisDe`, um molde escondido das primeiras dá a altura e a lista inteira rola com o cabeçalho fixo', () => {
+  const linhas = Array.from({ length: 5 }, (_, i) => ({ id: String(i), nome: `Linha ${i}`, valor: '1' }));
+  const montar = (rolarDepoisDe: number) => {
+    let r!: ReactTestRenderer;
+    act(() => { r = create(<Tabela colunas={COLUNAS} linhas={linhas} chave={(i) => i.id} rolarDepoisDe={rolarDepoisDe} preencher />); });
+    act(() => { r.root.find((n) => n.props.role === 'table').props.onLayout({ nativeEvent: { layout: { width: 900 } } }); });
+    return r;
+  };
+  const fileiras = (n: ReactTestInstance) => n.findAll((x) => String(x.type) === 'View' && x.props.role === 'row').length;
+  const rolando = montar(3);
+  expect(fileiras(rolando.root.find((n) => String(n.type) === 'View' && n.props['aria-hidden'] === true))).toBe(1 + 3);
+  const rolagem = rolando.root.findByType(ScrollView);
+  expect(rolagem.props.stickyHeaderIndices).toEqual([0]);
+  expect(fileiras(rolagem)).toBe(1 + 5);
+  // Cabendo todas, a tabela de sempre: nada escondido e nada rolando.
+  expect(montar(5).root.findAllByType(ScrollView)).toHaveLength(0);
 });

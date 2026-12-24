@@ -8,6 +8,7 @@ import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from
 import { fixarHoje } from './aluno';
 import { estadoFinanceiro, LEMBRETES_PADRAO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro } from './financeiro-falso';
 import { estadoKiwify, rotasDaKiwify } from './kiwify-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Configurações com formulário e prévia (07/12, Gustavo: "duas colunas sempre que a área do item couber", pela área e não
@@ -52,7 +53,7 @@ async function abrir(page: Page, largura: number, caminho: string) {
 }
 
 async function caixa(alvo: Locator) {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 }

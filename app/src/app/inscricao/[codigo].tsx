@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, CircleCheck, Pencil } from 'lucide-react-native';
+import { Check, ChevronLeft, CircleCheck, Pencil } from 'lucide-react-native';
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, BackHandler, findNodeHandle, Platform, StyleSheet, View, type TextInput } from 'react-native';
 
@@ -76,6 +76,8 @@ import { useCarregar } from '../../ui/useCarregar';
 import { useSemFragmentoNoEndereco } from '../../ui/useSemFragmentoNoEndereco';
 import { useVerificacaoHumana } from '../../ui/useVerificacaoHumana';
 import { VerificacaoHumana } from '../../ui/VerificacaoHumana';
+import { linhasDaOferta } from '../../dominio/prazoDeAcesso';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 
 /**
  * Inscrição pública pelo link da consultoria (`/inscricao/<codigo>`), sem conta: nome e WhatsApp sempre, os campos fixos
@@ -405,6 +407,14 @@ export default function Inscricao() {
   // Seções do cartão, na ordem: cada uma com subtítulo e divisória (nunca cartão dentro do cartão).
   // `solta`: o conteúdo já traz as próprias seções (as perguntas do treinador) e entra no cartão sem outra casca.
   const secoes: { chave: string; titulo?: string; descricao?: string; solta?: boolean; conteudo: ReactNode }[] = [];
+  // Oferta do link (V245): o que a pessoa recebe, quanto custa, quando é cobrada e até quando vale, antes de ela preencher.
+  const oferta = pagina.dados.oferta;
+  if (naParte1 && oferta) {
+    secoes.push({
+      chave: 'oferta', titulo: oferta.categoria || 'O que está incluído', descricao: oferta.descricao ?? undefined,
+      conteudo: <ListaComIcones itens={linhasDaOferta(oferta).map((texto) => ({ icone: Check, texto }))} />,
+    });
+  }
   if (naParte1) {
     secoes.push({
       chave: 'contato', titulo: duasPartes ? undefined : PARTES[0], conteudo: <>

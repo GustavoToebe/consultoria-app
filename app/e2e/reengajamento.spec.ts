@@ -4,6 +4,7 @@ import type { TelaSemRegistro } from '../src/api/semRegistro';
 import type { PainelTreinador, ReengajamentoConfiguracao } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Reengajamento automático (05/12): Configurações › Aviso para quem sumiu (ligar, dias, texto, prévia "Como o aluno vê",
@@ -254,7 +255,7 @@ const cartao = (page: Page, titulo: string) => page.getByTestId('cartao').filter
 
 /** Caixas dos dois cartões do formulário, da prévia e do bloco da página, e a borda direita da lista de Configurações. */
 async function caixas(page: Page) {
-  const caixa = async (l: Locator) => (await l.boundingBox())!;
+  const caixa = async (l: Locator) => (await caixaParada(l))!;
   const lista = await page.getByRole('navigation', { name: 'Configurações' }).evaluate((nav) => {
     let c = nav as HTMLElement;
     while (c.parentElement && c.getBoundingClientRect().width < 300) c = c.parentElement;
@@ -305,7 +306,7 @@ for (const largura of [1920, 2560]) {
     // Editar o texto atualiza a prévia ao lado; o rodapé ocupa a largura do bloco.
     await campoDoTexto(page).fill('{primeiro_nome}, sentimos sua falta na {consultoria}!');
     await expect(previa(page)).toContainText('Ana, sentimos sua falta na Equipe Teste!');
-    const rodape = (await page.getByText('Alterações não salvas').locator('xpath=../..').boundingBox())!;
+    const rodape = (await caixaParada(page.getByText('Alterações não salvas').locator('xpath=../..')))!;
     const { bloco } = await caixas(page);
     expect(Math.abs(rodape.x - bloco.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(rodape.x + rodape.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(1);

@@ -1,6 +1,7 @@
--- Oferta de um link de inscrição (E5): cada salvar grava uma versão nova, que nunca muda; a inscrição aponta a versão que a
--- pessoa viu. O modelo de treino é uma cópia do momento em que o treinador o aprovou. Sem GRANT (ALTER DEFAULT PRIVILEGES).
--- Número provisório. Só aditiva (tabela nova, índice nela e FKs no fim).
+-- E5 dos vídeos (docs/planos/videos-plano-unico-23-12.md): oferta de um link de inscrição e prazo de acesso do aluno.
+-- Só aditiva (tabela nova, índice nela, FKs em ALTER e colunas nulas no fim). Número V245 reservado pelo coordenador.
+-- Cada salvar da oferta grava uma versão nova, que nunca muda; a inscrição aponta a versão que a pessoa viu. O modelo de
+-- treino é uma cópia do momento em que o treinador o aprovou. Sem GRANT (ALTER DEFAULT PRIVILEGES).
 CREATE TABLE oferta_inscricao (
     id                       uuid         PRIMARY KEY,
     consultoria_id           uuid         NOT NULL,
@@ -29,5 +30,12 @@ CREATE UNIQUE INDEX ux_oferta_inscricao_versao ON oferta_inscricao (consultoria_
 
 ALTER TABLE oferta_inscricao ADD CONSTRAINT fk_oferta_questionario FOREIGN KEY (consultoria_id, questionario_id)
     REFERENCES questionario (consultoria_id, id) ON DELETE CASCADE;
-ALTER TABLE oferta_inscricao ADD CONSTRAINT fk_oferta_plano FOREIGN KEY (consultoria_id, plano_comercial_id)
-    REFERENCES plano_comercial (consultoria_id, id) ON DELETE SET NULL (plano_comercial_id);
+-- plano_comercial_id sem FK de propósito: plano apagado ou arquivado fecha o link (404), nunca vira "escolha o plano".
+
+-- Prazo de acesso (teste ou liberação por fora), com o último dia inclusivo. Contrato criado depois de
+-- acesso_definido_em substitui o prazo, então a conversão não precisa mexer no Financeiro.
+ALTER TABLE aluno ADD COLUMN acesso_ate date;
+ALTER TABLE aluno ADD COLUMN acesso_origem varchar(10);
+ALTER TABLE aluno ADD COLUMN acesso_definido_em timestamptz;
+-- Versão da oferta por onde a inscrição entrou.
+ALTER TABLE inscricao ADD COLUMN oferta_id uuid;

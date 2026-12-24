@@ -5,6 +5,7 @@ import { fixarHoje } from './aluno';
 import { erroApi, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { abrirSeletorDeMes, escolherMes, nomeDoMes, painelDoMes } from './seletor-de-mes';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * O seletor de mês (22/12, `ui/SeletorDeMes`) nas Cobranças e nos Lançamentos: a borda inteira em qualquer estado, a largura que não
@@ -35,7 +36,7 @@ const anterior = (page: Page) => page.getByRole('button', { name: 'Mês de venci
 const seguinte = (page: Page) => page.getByRole('button', { name: 'Mês de vencimento seguinte', exact: true });
 const texto = (page: Page, t: string) => page.getByRole('button', { name: `Mês de vencimento: ${t}. Escolher.` });
 const linha = (page: Page, nome: string) => page.getByRole('button', { name: `Abrir cobrança de ${nome}` });
-const caixa = async (l: Locator) => { const b = (await l.boundingBox())!; return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+const caixa = async (l: Locator) => { const b = (await caixaParada(l))!; return { x: b.x, y: b.y, w: b.width, h: b.height }; };
 const foto = async (page: Page, nome: string) => { if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/${nome}.png` }); };
 const tranquilo = (page: Page) => page.mouse.move(2, 2);
 

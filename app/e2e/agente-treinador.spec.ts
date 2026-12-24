@@ -47,8 +47,9 @@ for (const largura of [390, 1280]) {
         await expect(p.getByText('O que fazer com Aluna Fictícia?')).toBeVisible();
         await capturar(page, `vazio-${largura}-${tema}`);
 
-        await p.getByRole('button', { name: 'Trocar um exercício por outro parecido' }).click();
-        await expect(campo(page)).toHaveValue('Troque um exercício do treino por outro parecido: ');
+        await p.getByRole('button', { name: /^Treino/ }).click();
+        await p.getByRole('button', { name: /^Revisar o rascunho/ }).click();
+        await expect(campo(page)).toHaveValue('Revise o rascunho do treino de Aluna Fictícia e aponte o que falta ou se repete');
         await campo(page).fill('Troque o supino por outro parecido');
         if (largura >= 1280) await campo(page).press('Enter');
         else await enviar(page).click();
@@ -60,7 +61,8 @@ for (const largura of [390, 1280]) {
         await expect(anel).toHaveAttribute('aria-valuenow', '24');
         await expect(anel.locator('circle').nth(1)).toHaveAttribute('stroke', (tema === 'CLARO' ? CLARO : ESCURO).atencao);
         expect(api.pedidos.filter((x) => x.caminho === '/agente/creditos')).toHaveLength(1);
-        expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Troque o supino por outro parecido', alunoContextoId: ALUNO_ID });
+        expect(api.pedidos.find((x) => x.metodo === 'POST' && x.caminho === '/agente/conversas')?.corpo).toEqual({ alunoId: ALUNO_ID });
+        expect(api.pedidos.find((x) => x.caminho.endsWith('/mensagens'))?.corpo).toEqual({ texto: 'Troque o supino por outro parecido' });
         // No PC o editor ao lado já mostra o rascunho novo.
         if (largura >= 1280) await expect(page.getByText('Supino com halteres', { exact: true }).and(page.locator(':not([data-testid="conversa-do-assistente"] *)')).first()).toBeVisible();
         await capturar(page, `resposta-${largura}-${tema}`);
@@ -163,7 +165,7 @@ for (const largura of [390, 1280]) {
     });
 
     for (const tema of ['CLARO', 'ESCURO'] as const) {
-      test(`Configurações: identidade e preferências (${tema.toLowerCase()})`, async ({ page }) => {
+      test(`Configurações: jeito de responder e preferências (${tema.toLowerCase()})`, async ({ page }) => {
         const permissoes = [...PERMISSOES, 'MARCA_ALTERAR'];
         const lista: PreferenciaDoAgente[] = [];
         const api = await abrir(page, {
@@ -184,26 +186,38 @@ for (const largura of [390, 1280]) {
         await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
         await capturar(page, `config-vazia-${largura}-${tema}`, true);
 
-        const nome = page.getByRole('textbox', { name: 'Nome', exact: true });
-        await nome.fill('Max #1');
-        await expect(page.getByText('Use só letras, números, espaço, ponto, apóstrofo ou hífen.')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Salvar assistente' })).toBeDisabled();
-        await nome.fill('Max');
+        // Ele se chama Over para todos: não há nome para trocar.
+        await expect(page.getByRole('textbox', { name: 'Nome', exact: true })).toHaveCount(0);
+        await expect(page.getByText(/Até 30 caracteres/)).toHaveCount(0);
         // O símbolo é sempre o do Overtraining: não há aparência para escolher nem imagem para enviar.
         await expect(page.getByTestId('previa-do-agente').getByTestId('simbolo-do-over')).toBeAttached();
         await expect(page.getByText('Aparência', { exact: true })).toHaveCount(0);
         await expect(page.getByRole('button', { name: /imagem/i })).toHaveCount(0);
-        await page.getByRole('radio', { name: 'Parceiro' }).click();
+        const previa = page.getByTestId('previa-do-agente');
+        await expect(previa.getByText('Exemplo', { exact: true })).toBeVisible();
+        const exemplos = new Set<string>();
+        for (const jeito of ['Direto', 'Detalhista', 'Parceiro']) {
+          await page.getByRole('radio', { name: jeito }).click();
+          exemplos.add(await previa.innerText());
+        }
+        expect(exemplos.size).toBe(3);
         await capturar(page, `config-editando-${largura}-${tema}`, true);
         await page.getByRole('button', { name: 'Salvar assistente' }).click();
         await expect(page.getByText('Assistente salvo.')).toBeVisible();
-        expect(api.pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/agente/configuracao')?.corpo).toEqual({ nome: 'Max', estiloAvatar: 'ORBE', tom: 'PARCEIRO' });
-        // O balão muda na hora.
-        await expect(page.getByRole('button', { name: 'Falar com Max' })).toBeVisible();
+        expect(api.pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/agente/configuracao')?.corpo).toEqual({ tom: 'PARCEIRO' });
+        await expect(page.getByRole('button', { name: 'Falar com o Over' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Salvar assistente' })).toHaveCount(0);
 
-        await page.getByRole('button', { name: 'Adicionar preferência' }).click();
         const folha = page.getByRole('dialog', { name: 'Nova preferência' });
+        // O exemplo só enche o formulário; nada é salvo sem a pessoa.
+        await page.getByRole('button', { name: /^Troque alimento só por outro do mesmo grupo/ }).click();
+        await expect(folha.getByRole('textbox', { name: 'Preferência' })).toHaveValue('Troque alimento só por outro do mesmo grupo');
+        await expect(folha.getByRole('radio', { name: 'Dieta' })).toBeChecked();
+        await folha.getByRole('button', { name: 'Cancelar' }).click();
+        await expect(folha).toHaveCount(0);
+        expect(lista).toEqual([]);
+
+        await page.getByRole('button', { name: 'Adicionar preferência' }).click();
         await folha.getByRole('button', { name: 'Salvar preferência' }).click();
         await expect(folha.getByText('Escreva a preferência.')).toBeVisible();
         await folha.getByRole('textbox', { name: 'Preferência' }).fill('fale com ana@exemplo.test');
@@ -237,7 +251,7 @@ for (const largura of [390, 1280]) {
 
     test('Configurações sem MARCA_ALTERAR: só leitura; sem alterar treino nem dieta, sem as preferências', async ({ page }) => {
       const api = await abrir(page, { largura, permissoes: [...PERMISSOES_TREINADOR, 'AGENTE_USAR'], caminho: CONFIGURACAO });
-      await expect(page.getByText('Para mudar o nome ou o jeito de responder, peça a quem administra a consultoria.')).toBeVisible();
+      await expect(page.getByText('Para mudar o jeito de responder, peça a quem administra a consultoria.')).toBeVisible();
       await expect(page.getByRole('textbox', { name: 'Nome', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Adicionar preferência' })).toHaveCount(0);
       expect(api.pedidos.filter((p) => p.caminho === '/agente/preferencias')).toEqual([]);
@@ -250,7 +264,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText(/Não foi possível carregar o assistente/)).toBeVisible();
       falhar = false;
       await page.getByRole('button', { name: /Tentar de novo/i }).click();
-      await expect(page.getByRole('textbox', { name: 'Nome', exact: true })).toHaveValue('Over');
+      await expect(page.getByRole('radio', { name: 'Direto' })).toBeChecked();
     });
   });
 }
@@ -267,4 +281,61 @@ test('com a conversa aberta, alteração não salva no editor bloqueia o envio a
   await page.getByRole('button', { name: 'Salvar rascunho do editor' }).click();
   await expect(enviar(page)).toBeEnabled();
   await expect(campo(page)).toHaveValue('Troque o supino');
+});
+
+test('a conversa fica com o aluno com que começou, mesmo noutra tela; o outro pede conversa nova', async ({ page }) => {
+  await abrir(page, { largura: 1280 });
+  await botao(page).click();
+  await campo(page).fill('Resuma o treino');
+  await enviar(page).click();
+  const p = painel(page, 1280);
+  await expect(p.getByText('Pronto. Troquei o supino e mantive as séries.')).toBeVisible();
+  await page.getByRole('link', { name: /^Biblioteca/ }).click();
+  await expect(page).toHaveURL(/\/treinador\/biblioteca/);
+  await expect(p.getByText('Contexto: Aluna Fictícia')).toBeVisible();
+  await p.getByRole('button', { name: 'Nova conversa' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Começar outra' }).click();
+  await expect(p.getByTestId('contexto-do-agente')).toHaveCount(0);
+});
+
+test('o que o acesso não permite mais aparece como indisponível, na lista e na conversa', async ({ page }) => {
+  const id = 'b0000000-0000-4000-8000-0000000000cc';
+  const datas = { criadoEm: '2026-12-21T12:00:00Z', atualizadoEm: '2026-12-21T12:01:00Z' };
+  const api = await abrir(page, {
+    largura: 390,
+    rotas: {
+      'GET /agente/conversas': { corpo: [{ id, titulo: null, oculta: true, alunoContextoId: null, ...datas }] },
+      [`GET /agente/conversas/${id}`]: { corpo: { id, alunoContextoId: null, mensagens: [
+        mensagem('m1', 'USUARIO', 'Veja o exame'), mensagem('m2', 'ASSISTENTE', '', { texto: null, oculta: true }),
+      ] } },
+    },
+  });
+  await botao(page).click();
+  await page.getByRole('button', { name: 'Mais opções do assistente' }).click();
+  await page.getByRole('button', { name: /^Conversas/ }).click();
+  await page.getByRole('button', { name: /^Conversa indisponível/ }).click();
+  await expect(page.getByText('Esta resposta não está mais disponível para o seu acesso.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Atualizar conversa' })).toHaveCount(0);
+  await capturar(page, 'oculta-390');
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('outro turno em andamento: diz o que o servidor disse e mantém o texto', async ({ page }) => {
+  await abrir(page, { largura: 390, rotas: { 'POST /agente/conversas/{id}/mensagens': erroApi(409, 'Espere a resposta anterior chegar.', 'AGENTE_EM_ANDAMENTO') } });
+  await botao(page).click();
+  await campo(page).fill('Resuma o treino');
+  await enviar(page).click();
+  await expect(page.getByText('Espere a resposta anterior chegar.')).toBeVisible();
+  await expect(campo(page)).toHaveValue('Resuma o treino');
+});
+
+test('quem só vê as preferências não tem botão de criar nem de mudar, nem exemplo', async ({ page }) => {
+  let lista: PreferenciaDoAgente[] = [{ id: 'f1', categoria: 'TREINO', texto: '3 séries nos isolados' }];
+  await abrir(page, { largura: 390, caminho: CONFIGURACAO, rotas: { 'GET /agente/preferencias': (_p, r) => json(r, lista) } });
+  await expect(page.getByText('3 séries nos isolados')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Mais ações da preferência|^Adicionar preferência/ })).toHaveCount(0);
+  lista = [];
+  await page.reload();
+  await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Exemplos de preferência' })).toHaveCount(0);
 });

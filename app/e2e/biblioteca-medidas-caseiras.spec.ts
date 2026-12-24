@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 
 import type { Alimento } from '../src/api/tipos';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Biblioteca › Alimentos › Medidas caseiras: o nome da medida tem sugestões (as padrão e as já gravadas em qualquer alimento)
@@ -54,8 +55,8 @@ for (const largura of [390, 1280]) {
     await expect(botaoDa(folha, 'Medida 2', 'Marmita média')).toBeVisible();
     await expect(folha.getByRole('button', { name: 'Salvar' })).toBeDisabled();
     await folha.getByLabel('Peso (g)').nth(1).fill('300');
-    const medida = await botaoDa(folha, 'Medida 2', 'Marmita média').boundingBox();
-    const peso = await folha.getByLabel('Peso (g)').nth(1).boundingBox();
+    const medida = await caixaParada(botaoDa(folha, 'Medida 2', 'Marmita média'));
+    const peso = await caixaParada(folha.getByLabel('Peso (g)').nth(1));
     expect(Math.abs(medida!.y - peso!.y)).toBeLessThanOrEqual(2);
     await folha.getByRole('button', { name: 'Adicionar medida' }).click();
     await expect(botaoDa(folha, 'Medida 3', '—')).toBeVisible();

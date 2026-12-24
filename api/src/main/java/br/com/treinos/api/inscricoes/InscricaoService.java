@@ -75,6 +75,7 @@ public class InscricaoService {
     /** Limite do texto de "Outro" do plano (V116, {@code varchar(120)}). */
     static final int PLANO_OUTRO_MAXIMO = 120;
     static final Duration JANELA_DO_TETO = Duration.ofHours(24);
+    private static final Duration JANELA_DO_REENVIO = Duration.ofMinutes(10);
 
     private final InscricaoRepository inscricoes;
     private final InscricaoNotaRepository notas;
@@ -93,6 +94,7 @@ public class InscricaoService {
     private final PerguntarPlanoDoLinkRepository perguntarPlano;
     private final CobrancaOnlineDaInscricao cobrancaOnline;
     private final JsonMapper json;
+    private final OfertaDeInscricaoService ofertas;
     private final int limiteDiario;
 
     public InscricaoService(InscricaoRepository inscricoes, InscricaoNotaRepository notas,
@@ -102,7 +104,7 @@ public class InscricaoService {
                             ConsultoriaRepository consultorias, QuestionarioResolver resolver,
                             ValidadorAtualizacao validadorDeRespostas, PlanosDaInscricao planosComerciais,
                             PerguntarPlanoDoLinkRepository perguntarPlano, CobrancaOnlineDaInscricao cobrancaOnline,
-                            JsonMapper json,
+                            JsonMapper json, OfertaDeInscricaoService ofertas,
                             @Value("${treinos.limites.inscricao-consultoria-dia:200}") int limiteDiario) {
         if (limiteDiario < 1) {
             throw new IllegalArgumentException("Limite diário de inscrições inválido.");
@@ -125,6 +127,7 @@ public class InscricaoService {
         this.perguntarPlano = perguntarPlano;
         this.cobrancaOnline = cobrancaOnline;
         this.json = json;
+        this.ofertas = ofertas;
     }
 
     // ---- Público (com a consultoria do link no TenantContext) ----
@@ -137,13 +140,16 @@ public class InscricaoService {
     public record PaginaDoLink(String texto, List<CampoDaInscricao> campos, InscricaoDtos.PerguntasDaInscricao perguntas,
                                UUID questionarioId, String proximoQuestionarioCodigo,
                                List<InscricaoDtos.PlanoDaPagina> planos, boolean mostrarPrecoDosPlanos,
-                               boolean perguntarPlano, boolean emailObrigatorio) {
+                               boolean perguntarPlano, boolean emailObrigatorio, InscricaoDtos.OfertaPublica oferta) {
     }
 
     @Transactional(readOnly = true)
     public PaginaDoLink paginaDoLink(String codigo) {
         Questionario q = resolver.porCodigoPublico(codigo).orElseThrow(InscricaoPublicaService::linkInvalido);
-        boolean perguntaPlano = perguntaPlano(q);
+        OfertaDeInscricao oferta = ofertas.vigente(q.getId()).orElse(null);
+        if (oferta != null) ofertas.exigirDisponivel(q.getId(), oferta);
+        // Oferta com plano fixo: a página não pergunta o plano (mostra o da oferta).
+        boolean perguntaPlano = perguntaPlano(q) && (oferta == null || oferta.getPlanoComercialId() == null);
         Set<CampoDaInscricao> ocultos = CampoDaInscricao.ler(q.getCamposOcultos());
         InscricaoDtos.PerguntasDaInscricao perguntas = null;
         boolean emailObrigatorio = false;
@@ -158,7 +164,8 @@ public class InscricaoService {
         }
         return new PaginaDoLink(q.getTextoApresentacao(), List.copyOf(CampoDaInscricao.visiveis(ocultos)),
                 perguntas, q.getId(), codigoDoProximo(q), perguntaPlano ? planosComerciais.ativos(q.isMostrarPrecoDosPlanos()) : List.of(),
-                q.isMostrarPrecoDosPlanos(), perguntaPlano, emailObrigatorio);
+                q.isMostrarPrecoDosPlanos(), perguntaPlano, emailObrigatorio,
+                oferta == null ? null : ofertas.publica(oferta));
     }
 
     /** {@code perguntar_plano} do link (V139; ausente = pergunta). */
@@ -240,6 +247,15 @@ public class InscricaoService {
                     List.of(new br.com.plataforma.comum.web.ApiError.FieldError("email", "Informe seu e-mail.")));
         }
         String instagram = ocultos.contains(CampoDaInscricao.INSTAGRAM) ? null : instagramDaInscricao(r.instagram());
+        OfertaDeInscricao oferta = ofertas.vigente(q.getId()).orElse(null);
+        if (oferta != null) {
+            // Antes de conferir a oferta: o reenvio de quem ocupou a última vaga responde como o primeiro envio.
+            if (inscricoes.existsByQuestionarioIdAndWhatsappAndNomeAndOfertaIdNotNullAndCriadaEmAfter(q.getId(), whatsapp,
+                    r.nome().trim(), Instant.now().minus(JANELA_DO_REENVIO))) {
+                return codigoDoProximo(q);
+            }
+            ofertas.exigirDisponivel(q.getId(), oferta);
+        }
         Inscricao nova = new Inscricao(r.nome().trim(), whatsapp, email,
                 ocultos.contains(CampoDaInscricao.OBJETIVO) ? null : Buscas.opcional(r.objetivo()),
                 null, texto, responsavel, Sexo.ler(sexo));
@@ -252,7 +268,13 @@ public class InscricaoService {
         nova.setQuestionarioNome(q.getNome());
         nova.setIndicadoPor(r.indicadoPor());
         // Link que não pergunta o plano (V139): o plano e o texto de "Outro" que chegarem (página antiga) são ignorados.
-        boolean perguntaPlano = perguntaPlano(q);
+        // Plano da oferta vale o do servidor; o que chegar no corpo é ignorado.
+        boolean planoFixo = oferta != null && oferta.getPlanoComercialId() != null;
+        boolean perguntaPlano = !planoFixo && perguntaPlano(q);
+        if (oferta != null) nova.daOferta(oferta.getId());
+        if (planoFixo) {
+            nova.escolherPlanoComercial(oferta.getPlanoComercialId());
+        }
         if (perguntaPlano && r.planoComercialId() != null) {
             planosComerciais.exigirAtivo(r.planoComercialId());
             nova.escolherPlanoComercial(r.planoComercialId());
@@ -574,6 +596,10 @@ public class InscricaoService {
         Inscricao i = inscricoes.buscarParaAlterar(id).orElseThrow(InscricaoService::naoEncontrada);
         exigirNaoAceita(i);
         exigirVersao(i, r.versao());
+        OfertaDeInscricao oferta = ofertas.daInscricao(i);
+        if (oferta != null && (oferta.getDiasDeTeste() != null || oferta.getModeloReceitaId() != null)) {
+            throw new ConflictException("Esta inscrição veio de uma oferta: use \"Aprovar aluno\".", "USE_APROVAR");
+        }
         if (!semCobranca) {
             // Esta rota não contrata: o pagamento do link ficaria sem a cobrança do aluno. Quem vincula é o aprovar.
             if (i.getPagamento() == PagamentoInscricao.PAGO_ONLINE) {

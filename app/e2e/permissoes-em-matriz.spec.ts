@@ -5,6 +5,7 @@ import type { PerfilEquipe } from '../src/api/equipeTipos';
 import { CATALOGO_DE_EXEMPLO } from '../src/dominio/catalogoDePermissoes.exemplo';
 import { MOTIVO_DO_TETO } from '../src/dominio/matrizDePermissoes';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Equipe › Perfis › Editar perfil em matriz (plano `docs/planos/permissoes-em-matriz.md`; desde 11/12 numa página própria,
@@ -55,9 +56,9 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('11 permissões · 1 com dado sensível')).toBeVisible();
       // tamanho das folhas (24/11), no cartão do perfil: Nome, Descrição e "Perfil ativo" na largura toda dele, alinhados;
       // nenhuma faixa vazia à direita deles.
-      const nomeCaixa = (await folha.getByRole('textbox', { name: 'Nome do perfil' }).boundingBox())!;
+      const nomeCaixa = (await caixaParada(folha.getByRole('textbox', { name: 'Nome do perfil' })))!;
       for (const campo of [folha.getByRole('textbox', { name: 'Descrição' }), folha.getByRole('checkbox', { name: 'Perfil ativo' })]) {
-        const c = (await campo.boundingBox())!;
+        const c = (await caixaParada(campo))!;
         expect(Math.abs(c.x - nomeCaixa.x)).toBeLessThan(1.5);
         expect(Math.abs((c.x + c.width) - (nomeCaixa.x + nomeCaixa.width))).toBeLessThan(1.5);
       }
@@ -145,7 +146,7 @@ for (const largura of [390, 1280]) {
       for (const nome of ['Dados sensíveis', 'Privacidade', 'Check-in', 'Anamnese', 'Medicação e ergogênicos', 'Financeiro', 'WhatsApp']) {
         const recurso = folha.getByText(nome, { exact: true }).filter({ visible: true });
         const selo = recurso.locator('xpath=..').getByText('Dado sensível', { exact: true });
-        const [r, sl] = [(await recurso.boundingBox())!, (await selo.boundingBox())!];
+        const [r, sl] = [(await caixaParada(recurso))!, (await caixaParada(selo))!];
         // O texto do selo começa depois do ícone e do recuo da pílula (~27 px): a pílula está alinhada ao nome.
         expect(sl.x - r.x).toBeGreaterThanOrEqual(0);
         expect(sl.x - r.x).toBeLessThan(40);

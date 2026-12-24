@@ -91,6 +91,10 @@ public class Inscricao {
     @Column(name = "aceita_em")
     private Instant aceitaEm;
 
+    /** Versão da oferta do link por onde entrou (V245). */
+    @Column(name = "oferta_id", updatable = false)
+    private UUID ofertaId;
+
     @Column(name = "aceita_sem_cobranca", nullable = false)
     private boolean aceitaSemCobranca;
 
@@ -286,6 +290,10 @@ public class Inscricao {
     public Long getVersao() { return versao; }
     public Instant getAceitaEm() { return aceitaEm; }
     public boolean isAceitaSemCobranca() { return aceitaSemCobranca; }
+
+    public UUID getOfertaId() { return ofertaId; }
+
+    void daOferta(UUID ofertaId) { this.ofertaId = ofertaId; }
     public int getCiclo() { return ciclo; }
     public MotivoEncerramento getMotivoEncerramento() { return motivoEncerramento; }
     public String getMotivoDetalhe() { return motivoDetalhe; }

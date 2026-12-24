@@ -1,6 +1,6 @@
 import { requisicao } from './cliente';
 import type {
-  ConfiguracaoDaGamificacao, Emblema, GamificacaoDoAluno, NovidadesDaGamificacao, PaginaDoExtrato, RankingDoMes, RegrasDaGamificacao,
+  ConfiguracaoDaGamificacao, Emblema, GamificacaoDoAluno, NovidadesDaGamificacao, PaginaDoExtrato, PatenteNova, RankingDoMes, RegrasDaGamificacao,
   ResumoDaGamificacao,
 } from './gamificacaoTipos';
 
@@ -9,6 +9,8 @@ export const listarEmblemas = () => requisicao<Emblema[]>('/aluno/gamificacao/em
 export const obterExtratoDeXp = (pagina: number) => requisicao<PaginaDoExtrato>(`/aluno/gamificacao/extrato?pagina=${pagina}`);
 export const obterNovidadesDaGamificacao = () => requisicao<NovidadesDaGamificacao>('/aluno/gamificacao/novidades');
 export const marcarNovidadesVistas = () => requisicao<void>('/aluno/gamificacao/novidades/vistas', { metodo: 'POST' });
+/** Logo antes de comemorar a subida de patente: a API devolve o que mostrar uma vez só por aluno, em qualquer aparelho; nulo, nada. */
+export const pedirComemoracaoDaPatente = () => requisicao<{ patenteNova: PatenteNova | null }>('/aluno/gamificacao/patente/comemorada', { metodo: 'POST' });
 /** `mes` em `AAAA-MM`; sem ele, o mês atual (Brasília). */
 export const obterRankingDoMes = (mes?: string) =>
   requisicao<RankingDoMes>(`/aluno/gamificacao/ranking${mes ? `?mes=${encodeURIComponent(mes)}` : ''}`);

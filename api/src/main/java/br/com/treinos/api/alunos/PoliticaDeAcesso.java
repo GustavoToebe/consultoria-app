@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -64,6 +65,15 @@ public class PoliticaDeAcesso {
     public Set<UUID> encerrados(UUID consultoriaId) {
         return new HashSet<>(banco.queryForList("select a.id from aluno a where a.consultoria_id = ? and a.acesso_ate < ? and "
                 + PRAZO_VALE, UUID.class, consultoriaId, Date.valueOf(hoje())));
+    }
+
+    /** Tira da lista (alunos de uma consultoria só) quem está com o prazo encerrado: sem aviso automático para quem não entra. */
+    public List<Aluno> comAcesso(List<Aluno> alunos) {
+        if (alunos.isEmpty()) {
+            return alunos;
+        }
+        Set<UUID> fora = encerrados(alunos.getFirst().getConsultoriaId());
+        return alunos.stream().filter(a -> !fora.contains(a.getId())).toList();
     }
 
     /** Grava o prazo (nulo tira). Quem chama já travou o aluno e conferiu que ele é da consultoria. */

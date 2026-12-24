@@ -89,6 +89,7 @@ public class AuthService {
     private final br.com.treinos.api.dominioemail.DominioDeEmailProperties dominioDeEmail;
     private final br.com.treinos.api.contratos.ContratosProperties contratos;
     private final br.com.treinos.api.contratos.TravaPorContrato travaPorContrato;
+    private final br.com.treinos.api.alunos.PoliticaDeAcesso politicaDeAcesso;
     private final br.com.treinos.api.atencao.RegrasAtencaoProperties regrasAtencao;
     private final br.com.treinos.api.agente.AgenteDisponibilidade agente;
     private final br.com.treinos.api.treino.CardioProperties cardio;
@@ -122,7 +123,9 @@ public class AuthService {
                        br.com.treinos.api.treino.CardioProperties cardio,
                        br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao ia,
                        br.com.treinos.api.integracao.SuporteService suporte,
-                       br.com.treinos.api.agente.AgenteDisponibilidade agente) {
+                       br.com.treinos.api.agente.AgenteDisponibilidade agente,
+                       br.com.treinos.api.alunos.PoliticaDeAcesso politicaDeAcesso) {
+        this.politicaDeAcesso = politicaDeAcesso;
         this.agente = agente;
         this.dominioDeEmail = dominioDeEmail;
         this.suporte = suporte;
@@ -363,10 +366,15 @@ public class AuthService {
         EuResponse.AlunoResumo aluno = null;
         if (usuario.getAlunoId() != null) {
             aluno = alunos.findById(usuario.getAlunoId())
-                    .map(a -> new EuResponse.AlunoResumo(a.getId(), a.getNome(),
-                            a.getSexo() == null ? null : a.getSexo().name(),
-                            a.getAcessoDesativadoMotivo() == null ? null : a.getAcessoDesativadoMotivo().name(),
-                            travaPorContrato.contratoPendenteVencido(usuario.getConsultoriaId(), a.getId())))
+                    .map(a -> {
+                        var prazo = politicaDeAcesso.prazo(usuario.getConsultoriaId(), a.getId()).orElse(null);
+                        return new EuResponse.AlunoResumo(a.getId(), a.getNome(),
+                                a.getSexo() == null ? null : a.getSexo().name(),
+                                a.getAcessoDesativadoMotivo() == null ? null : a.getAcessoDesativadoMotivo().name(),
+                                travaPorContrato.contratoPendenteVencido(usuario.getConsultoriaId(), a.getId()),
+                                prazo == null ? null : prazo.ate(),
+                                prazo == null ? null : prazo.origem().name());
+                    })
                     .orElse(null);
         }
         var perfil = perfilResumo(usuario);
