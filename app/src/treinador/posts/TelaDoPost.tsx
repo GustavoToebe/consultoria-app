@@ -1,5 +1,5 @@
 import { Download, Sparkles } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type TextInput, type ViewStyle } from 'react-native';
 
 import { buscarPost, enviarImagemDoPost, salvarPost, type DadosDoPost, type DocumentoDoPost, type PaginaDoPost, type Post } from '../../api/posts';
@@ -17,6 +17,7 @@ import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
+import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
@@ -38,8 +39,13 @@ import { useMarcaDoPost } from './useMarcaDoPost';
 
 /** Daqui para cima a prévia fica ao lado das opções. */
 const LADO_A_LADO = 800;
+const VAO = espaco(3);
+/** A coluna da prévia: no mínimo as ações da tira numa linha; as opções nunca ficam mais estreitas que isto. */
+const PREVIA_MINIMA = 360;
+const OPCOES_MINIMAS = 440;
 const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2) } : {}) as unknown as ViewStyle;
-type Aba = 'pagina' | 'aparencia' | 'legenda';
+const ABAS = ['pagina', 'aparencia', 'legenda'] as const;
+type Aba = (typeof ABAS)[number];
 
 export function TelaDoPost({ id }: { id: string }) {
   const post = useCarregar(id, buscarPost);
@@ -163,8 +169,30 @@ function EditorDoPost({ inicial }: { inicial: Post }) {
   const proporcao = LARGURA_DA_ARTE / ALTURAS[documento.formato];
   // Inteira na janela: no celular sobra lugar para a tira; no PC, para o cabeçalho, a tira e a barra de salvar.
   const alturaMaxima = aoLado ? Math.max(320, janela.height - 420) : Math.min(420, janela.height * 0.5);
+  // A coluna tem a largura do Feed em qualquer formato: trocar de formato não mexe nas opções. O resto da tela é delas.
+  const colunaDaPrevia = Math.max(PREVIA_MINIMA, Math.min(Math.floor(alturaMaxima * LARGURA_DA_ARTE / ALTURAS.FEED), largura - VAO - OPCOES_MINIMAS));
+  // Tela larga (2560 em diante): os três painéis lado a lado, sem abas.
+  const semAbas = aoLado && largura - colunaDaPrevia - VAO >= 3 * OPCOES_MINIMAS + 2 * VAO;
   const larguraDaPrevia = Math.floor(Math.min(quadro.largura, alturaMaxima * proporcao));
   const comOver = assistenteVisivel(agenteHabilitado, pode);
+  const paineis: Record<Aba, { titulo: string; conteudo: ReactNode }> = {
+    pagina: {
+      titulo: `Página ${atual + 1}`,
+      conteudo: (
+        <AbaDaPagina key={atual} documento={documento} indice={atual} problemas={problemas[atual]} baixar={imagens.baixar}
+          envio={{ enviando: !!daPagina?.enviando, erro: daPagina?.erro ?? null, tentarDeNovo: imagemPendente ? () => void enviar(atual, imagemPendente) : undefined }}
+          aoMudar={(mudanca) => mudarPagina(atual, mudanca)}
+          aoEscolherImagem={() => void usar(() => escolherFoto('galeria', LIMITES_DA_IMAGEM_DO_POST))}
+          aoSoltarImagem={(arquivo) => void usar(async () => {
+            const { fotos, recusa } = await prepararArquivosDeFoto([arquivo], LIMITES_DA_IMAGEM_DO_POST);
+            if (recusa) throw new FotoRecusada(recusa);
+            return fotos[0] ?? null;
+          })} />
+      ),
+    },
+    aparencia: { titulo: 'Aparência', conteudo: <AbaDaAparencia documento={documento} indice={atual} marca={marca} baixar={imagens.baixar} aoMudar={mudarDocumento} /> },
+    legenda: { titulo: 'Legenda', conteudo: <AbaDaLegenda rascunho={rascunho} erroNoNome={semNome} nomeRef={nome} aoMudar={mudar} /> },
+  };
   const camposComErro = erro ? Object.values(errosPorCampo(erro)) : [];
 
   return (
@@ -186,8 +214,9 @@ function EditorDoPost({ inicial }: { inicial: Post }) {
         </Alerta>
       ) : erro ? <MensagemErro texto={[textoDoErro(erro), ...camposComErro].join(' ')} erro={erro} /> : null}
 
-      <View onLayout={aoMedir} style={aoLado ? estilos.duasColunas : estilos.umaColuna}>
-        <View style={[estilos.colunaDaPrevia, aoLado ? [estilos.cede, GRUDADA] : null]}>
+      {/* `colunasLivres`: a prévia e as opções têm a altura do conteúdo; a diferença fica no fim da mais curta. */}
+      <View onLayout={aoMedir} style={aoLado ? estilos.duasColunas : estilos.umaColuna} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
+        <View style={[estilos.colunaDaPrevia, aoLado ? [{ width: colunaDaPrevia }, GRUDADA] : null]}>
           <View onLayout={quadro.aoMedir} style={estilos.quadro}>
             {larguraDaPrevia > 0 ? (
               <View style={[estilos.moldura, { borderColor: cores.divisor }]}>
@@ -202,29 +231,24 @@ function EditorDoPost({ inicial }: { inicial: Post }) {
             aoApagar={apagar}
             aoAdicionar={() => { trocarPaginas([...paginas, novaPagina()], paginas.length); setAba('pagina'); }} />
         </View>
-        <View style={[estilos.opcoes, aoLado ? estilos.opcoesAoLado : null, { backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}>
-          <Abas<Aba> ativa={aba} aoMudar={setAba} vao={espaco(2.5)} abas={[
-            { valor: 'pagina', rotulo: `Página ${atual + 1}`, problema: problemas[atual].length ? 'atencao' : undefined },
-            { valor: 'aparencia', rotulo: 'Aparência' },
-            { valor: 'legenda', rotulo: 'Legenda', problema: semNome ? 'perigo' : undefined },
-          ]}>
-            {aba === 'pagina' ? (
-              <AbaDaPagina key={atual} documento={documento} indice={atual} problemas={problemas[atual]} baixar={imagens.baixar}
-                envio={{ enviando: !!daPagina?.enviando, erro: daPagina?.erro ?? null, tentarDeNovo: imagemPendente ? () => void enviar(atual, imagemPendente) : undefined }}
-                aoMudar={(mudanca) => mudarPagina(atual, mudanca)}
-                aoEscolherImagem={() => void usar(() => escolherFoto('galeria', LIMITES_DA_IMAGEM_DO_POST))}
-                aoSoltarImagem={(arquivo) => void usar(async () => {
-                  const { fotos, recusa } = await prepararArquivosDeFoto([arquivo], LIMITES_DA_IMAGEM_DO_POST);
-                  if (recusa) throw new FotoRecusada(recusa);
-                  return fotos[0] ?? null;
-                })} />
-            ) : aba === 'aparencia' ? (
-              <AbaDaAparencia documento={documento} indice={atual} marca={marca} baixar={imagens.baixar} aoMudar={mudarDocumento} />
-            ) : (
-              <AbaDaLegenda rascunho={rascunho} erroNoNome={semNome} nomeRef={nome} aoMudar={mudar} />
-            )}
-          </Abas>
-        </View>
+        {/* Sem medida ainda, nada: nascer com abas e virar painéis remontaria os campos. */}
+        {largura === 0 ? null : semAbas ? (
+          <View style={[estilos.cede, estilos.paineis]} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
+            {ABAS.map((a) => (
+              <View key={a} style={estilos.cede}><Cartao titulo={paineis[a].titulo}>{paineis[a].conteudo}</Cartao></View>
+            ))}
+          </View>
+        ) : (
+          <View style={[estilos.opcoes, aoLado ? estilos.cede : null, { backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}>
+            <Abas<Aba> ativa={aba} aoMudar={setAba} vao={espaco(2.5)} abas={[
+              { valor: 'pagina', rotulo: paineis.pagina.titulo, problema: problemas[atual].length ? 'atencao' : undefined },
+              { valor: 'aparencia', rotulo: paineis.aparencia.titulo },
+              { valor: 'legenda', rotulo: paineis.legenda.titulo, problema: semNome ? 'perigo' : undefined },
+            ]}>
+              {paineis[aba].conteudo}
+            </Abas>
+          </View>
+        )}
       </View>
       <RodapeDeSalvar alterado={alterado} rotulo="Salvar rascunho" salvando={salvando} aoSalvar={() => void salvarEAvisar()} motivo={enviando ? 'Aguarde a imagem terminar de enviar.' : semNome} />
 
@@ -246,12 +270,12 @@ function EditorDoPost({ inicial }: { inicial: Post }) {
 }
 
 const estilos = StyleSheet.create({
-  umaColuna: { gap: espaco(3) },
-  duasColunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  umaColuna: { gap: VAO },
+  duasColunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO },
   colunaDaPrevia: { gap: espaco(2) },
-  cede: { flex: 1, minWidth: 0 },
   quadro: { alignSelf: 'stretch', alignItems: 'center' },
   moldura: { borderWidth: 1 },
   opcoes: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
-  opcoesAoLado: { width: 440 },
+  cede: { flex: 1, minWidth: 0 },
+  paineis: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO },
 });

@@ -11,7 +11,7 @@ import { caixaParada } from './layoutEstavel';
 /**
  * Ficha do aluno › Dados (23/11, `docs/planos/ficha-do-aluno-dados.md`): duas colunas independentes (3:2) a partir da faixa
  * normal da `Tela` (24/11, `docs/planos/ficha-dados-colunas-independentes.md`: Identificação › Contato › Plano à
- * esquerda; Acompanhamento › Objetivo › Acesso à direita; a Anamnese (15/12) e o Histórico de lesões embaixo das duas, na largura
+ * esquerda; Acompanhamento › Objetivo › Acesso › Prazo de acesso (24/12) à direita; a Anamnese (15/12) e o Histórico de lesões embaixo das duas, na largura
  * delas; nas três colunas de 2560 e 3440, na pilha do meio, também no `tela-larga-ficha.spec.ts`; na edição sem o financeiro,
  * uma coluna só na largura da esquerda, com o Histórico) e, no celular, uma coluna na ordem Lesões ativas ›
  * Plano › Acesso › Anamnese › Histórico;
@@ -95,7 +95,7 @@ const rgb = (hex: string) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(h
 // O Histórico de lesões fica abaixo das duas colunas, na largura delas somada (ficha: histórico embaixo, 24/11).
 // "Redes sociais" aparece sempre desde 01/12 ("Nenhuma rede informada" sem rede), logo abaixo do Contato.
 const ESQUERDA = ['Identificação', 'Contato e endereço', 'Redes sociais', 'Plano contratado'];
-const DIREITA = ['Configuração do acompanhamento', 'Objetivo e observações', 'Acesso ao app'];
+const DIREITA = ['Configuração do acompanhamento', 'Objetivo e observações', 'Acesso ao app', 'Prazo de acesso'];
 const caixaDoCartao = async (page: Page, titulo: string) =>
   (await caixaParada(page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) }).first()))!;
 const vaos = (caixas: { y: number; height: number }[]) => caixas.slice(1).map((c, i) => Math.round(c.y - (caixas[i].y + caixas[i].height)));
@@ -227,7 +227,7 @@ for (const largura of [390, 1200]) {
   test(`${largura}px: uma coluna, os Dados e depois Lesões ativas › Plano › Acesso › Anamnese › Histórico, sem repetir a lesão`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, { largura, contratacoes: [CONTRATACAO], lesoes: [ATIVA, RECUPERADA] });
     await expect(page.getByRole('heading', { name: 'Lesões ativas' })).toBeVisible();
-    const ordem = await Promise.all([...ESQUERDA.slice(0, 2), ...DIREITA.slice(0, 2), 'Lesões ativas', 'Plano contratado', 'Acesso ao app', 'Anamnese', 'Histórico de lesões'].map((t) => caixaDoCartao(page, t)));
+    const ordem = await Promise.all([...ESQUERDA.slice(0, 2), ...DIREITA.slice(0, 2), 'Lesões ativas', 'Plano contratado', 'Acesso ao app', 'Prazo de acesso', 'Anamnese', 'Histórico de lesões'].map((t) => caixaDoCartao(page, t)));
     for (let i = 1; i < ordem.length; i++) expect(ordem[i].y).toBeGreaterThan(ordem[i - 1].y);
     for (const c of ordem) expect(Math.abs(c.x - ordem[0].x)).toBeLessThanOrEqual(1);
     await expect(page.getByText('Ombro direito', { exact: true })).toHaveCount(1);

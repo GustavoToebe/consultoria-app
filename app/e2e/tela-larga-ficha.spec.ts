@@ -297,7 +297,7 @@ const TRES_COLUNAS = [
   // "Redes sociais" aparece sempre desde 01/12 ("Nenhuma rede informada" sem rede), logo abaixo do Contato.
   ['Identificação', 'Contato e endereço', 'Redes sociais', 'Objetivo e observações'],
   ['Plano contratado', 'Histórico de lesões'],
-  ['Configuração do acompanhamento', 'Acesso ao app'],
+  ['Configuração do acompanhamento', 'Acesso ao app', 'Prazo de acesso'],
 ];
 
 /**
