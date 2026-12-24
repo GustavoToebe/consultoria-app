@@ -20,7 +20,7 @@ const NOME = 'Aluna Fictícia de Nome Comprido dos Santos Albuquerque Montenegro
 const FICHA: AlunoDetalhe = {
   id: ID, nome: NOME, email: ALUNO.email, telefone: null, objetivo: null, cpf: null, endereco: null,
   ativo: true, temAcesso: true, conviteExpiraEm: null, versao: 1, diasAtualizacao: 30, anonimizado: false,
-  emailDeAcesso: ALUNO.email, aguardandoPrimeiroAcesso: false, usoDeImagemAutorizadoEm: '2026-08-01T12:00:00Z',
+  emailDeAcesso: ALUNO.email, aguardandoPrimeiroAcesso: false, usoDeImagemAutorizadoEm: null,
 };
 const ABC = [treino('a', 'Treino A', 1), treino('b', 'Treino B', 3), treino('c', 'Treino C', 5)];
 const comum = { geradoEm: '2026-10-19T15:00:00Z', pausasConhecidasDesde: '2025-10-19' };
@@ -196,13 +196,11 @@ const verPixel = async (_p: unknown, route: Route) => {
   await route.fulfill({ status: 200, contentType: 'image/png', body: imagem });
 };
 
-test('fotos: a prévia só vê a primeira e a última de cada posição; baixar (auditado) é ao gerar, e só com a autorização', async ({ page }) => {
-  let autorizado = true;
+test('fotos: a prévia só vê a primeira e a última de cada posição; baixar (auditado) é ao gerar, sem pedir autorização de divulgação', async ({ page }) => {
   const foto = (fotoId: string, data: string): FotoDaLinha => ({ fotoId, origem: 'ATUALIZACAO', origemId: 'o', data, perguntaId: 'q', posicao: 'Frente', ordem: 1, pesoKg: null });
   const { pedidos } = await abrir(page, 1280, {
     rotas: {
       [`GET /alunos/${ID}/fotos`]: { corpo: [foto('f0', '2026-08-01'), foto('f1', '2026-09-22'), foto('f2', '2026-10-01'), foto('f3', '2026-10-18')] },
-      [`GET /alunos/${ID}`]: (_p, route) => json(route, { ...FICHA, usoDeImagemAutorizadoEm: autorizado ? FICHA.usoDeImagemAutorizadoEm : null }),
       'GET /atualizacoes/{id}/fotos/{fotoId}': verPixel,
       [`POST /alunos/${ID}/fotos/{fotoId}/download`]: verPixel,
     },
@@ -216,22 +214,12 @@ test('fotos: a prévia só vê a primeira e a última de cada posição; baixar 
   await expect.poll(() => impressoes(page)).toBe(1);
   expect(baixadas()).toEqual(['f1', 'f3']);
   await expect(page.locator('#treinos-impressao img[alt^="Frente"]')).toHaveCount(2);
-
-  // O aluno retirou a autorização com a tela aberta: nada é baixado nem impresso, e a opção diz o motivo.
-  autorizado = false;
-  await page.getByRole('button', { name: 'Gerar PDF' }).click();
-  await expect(page.getByText('O PDF não foi gerado: o aluno retirou a autorização de uso das fotos.')).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Fotos' })).toBeDisabled();
-  await expect(page.getByRole('checkbox', { name: 'Fotos' })).not.toBeChecked();
-  await expect(page.getByText('O aluno ainda não autorizou o uso das fotos.', { exact: false })).toBeVisible();
-  await expect(page.getByTestId('paginas-do-pdf').locator('img[alt^="Frente"]')).toHaveCount(0);
-  expect(await impressoes(page)).toBe(1);
-  expect(baixadas()).toEqual(['f1', 'f3']);
-  await capturar(page, 'fotos-sem-autorizacao-1280');
+  await expect(page.locator('#treinos-impressao')).toContainText('Este arquivo contém fotos do aluno.');
+  await capturar(page, 'fotos-1280');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: /^O que entra/ }).click();
   await semRolagemHorizontal(page);
-  await capturar(page, 'fotos-sem-autorizacao-390');
+  await capturar(page, 'fotos-390');
 });
 
 test('perdeu a permissão com a tela aberta: não imprime e a prévia sai', async ({ page }) => {

@@ -11,7 +11,6 @@ import {
   BLOCOS_DO_RELATORIO, montarRelatorio, periodoDoRelatorio, PERIODOS_DO_RELATORIO,
   type BlocoDoRelatorio, type FotoDoRelatorio, type PeriodoDoRelatorio,
 } from '../../dominio/relatorioDoAluno';
-import { AVISO_AUTORIZACAO } from '../../fotos/FolhaGerar';
 import { imprimir } from '../../pdf/imprimir';
 import { logoComoDataUri } from '../../pdf/logo';
 import { documentoRelatorioDoAluno } from '../../pdf/pdfRelatorioDoAluno';
@@ -78,17 +77,14 @@ export function TelaDoRelatorio({ alunoId }: { alunoId: string }) {
   const aluno = useCarregar(`aluno:${alunoId}`, () => buscarAluno(alunoId));
   const relatorio = useCarregar(chave, () => relatorioDoAluno(alunoId, de, ate));
   const marca = useCarregar(comPdf ? 'marca' : null, marcaDoRelatorio);
-  // Foto do aluno só sai no relatório com a autorização dele, a mesma da comparação. Marcada antes de ele retirar, deixa de valer.
-  const autorizouFotos = !!aluno.dados?.usoDeImagemAutorizadoEm;
-  const motivoSemFotos = autorizouFotos ? undefined : aluno.dados ? AVISO_AUTORIZACAO : aluno.erro ? 'O cadastro do aluno não carregou.' : 'Conferindo a autorização do aluno…';
-  const escolhidos = new Set([...marcados].filter((b) => b !== 'FOTOS' || autorizouFotos));
-  const comFotos = escolhidos.has('FOTOS');
+  // O relatório é do próprio aluno: as fotos pedem a permissão da tela de fotos (a API confere), não a autorização de divulgação.
+  const comFotos = marcados.has('FOTOS');
   const fotos = useCarregar(comFotos ? chave : null, () => fotosDoRelatorio(alunoId, { de, ate }));
   // Enquanto as fotos não chegam a seção fica de fora: "nenhuma foto" ainda não é verdade.
   const fotosProntas = !!fotos.dados && !fotos.dadosDeOutraChave;
 
   const montar = (r: RelatorioDoAluno, lista: readonly FotoDoRelatorio[] | null) => montarRelatorio(r, {
-    blocos: lista ? escolhidos : new Set([...escolhidos].filter((b) => b !== 'FOTOS')), omitirVazias, unidade, hoje, fotos: lista ?? [],
+    blocos: lista ? marcados : new Set([...marcados].filter((b) => b !== 'FOTOS')), omitirVazias, unidade, hoje, fotos: lista ?? [],
   });
   const r = relatorio.dados;
   const secoes = r ? montar(r, comFotos && fotosProntas ? fotos.dados ?? [] : null) : [];
@@ -107,10 +103,6 @@ export function TelaDoRelatorio({ alunoId }: { alunoId: string }) {
       const [novo, quem, m] = await Promise.all([relatorioDoAluno(alunoId, de, ate), buscarAluno(alunoId), marcaDoRelatorio()]);
       relatorio.definir(novo, chave);
       aluno.definir(quem, `aluno:${alunoId}`);
-      if (comFotos && !quem.usoDeImagemAutorizadoEm) {
-        avisar('O PDF não foi gerado: o aluno retirou a autorização de uso das fotos.', 'perigo');
-        return;
-      }
       // Só depois de tudo conferido: esta é a rota que registra quem baixou.
       const lista = comFotos ? await fotosDoRelatorio(alunoId, { de, ate }, true) : null;
       if (lista) fotos.definir(lista, chave);
@@ -125,7 +117,7 @@ export function TelaDoRelatorio({ alunoId }: { alunoId: string }) {
     }
   };
 
-  const semSecao = escolhidos.size === 0;
+  const semSecao = marcados.size === 0;
   const semConteudo = !!r && secoes.length === 0 && !(comFotos && fotos.carregando);
   const motivo = semSecao ? 'Marque ao menos uma seção.' : semConteudo ? 'Não há dado neste período.' : relatorio.erro ? 'O relatório não carregou.' : undefined;
 
@@ -143,13 +135,10 @@ export function TelaDoRelatorio({ alunoId }: { alunoId: string }) {
           ) : null}
         </View>
       </Cartao>
-      <Cartao key={telaLarga ? 'aberto' : 'fechado'} titulo="O que entra" resumo={`${escolhidos.size} de ${disponiveis.length} seções`} recolhivel={!telaLarga}>
+      <Cartao key={telaLarga ? 'aberto' : 'fechado'} titulo="O que entra" resumo={`${marcados.size} de ${disponiveis.length} seções`} recolhivel={!telaLarga}>
         <View style={estilos.grupo}>
           <View role="group" aria-label="Seções do relatório" style={estilos.caixas}>
-            {disponiveis.map((b) => {
-              const impede = b.id === 'FOTOS' ? motivoSemFotos : undefined;
-              return <CaixaSelecao key={b.id} rotulo={b.rotulo} marcado={escolhidos.has(b.id)} desabilitado={!!impede} ajuda={impede} aoMudar={(sim) => marcar(b.id, sim)} />;
-            })}
+            {disponiveis.map((b) => <CaixaSelecao key={b.id} rotulo={b.rotulo} marcado={marcados.has(b.id)} aoMudar={(sim) => marcar(b.id, sim)} />)}
           </View>
           <CaixaSelecao rotulo="Esconder seções vazias" marcado={omitirVazias} aoMudar={setOmitirVazias} />
         </View>
