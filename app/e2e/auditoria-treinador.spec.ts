@@ -53,8 +53,8 @@ function auditoria(eventos: EventoAuditoria[], pedidos: PedidoFalso[]) {
     pedidos.push(p);
     const acoes = p.busca.getAll('acao');
     const exceto = p.busca.getAll('acaoExceto');
-    // Os tetos da API: `acao` até 100, `acaoExceto` até 50 (acima, 400).
-    if (acoes.length > 100 || exceto.length > 50) return json(route, erroApi(400, 'Escolha menos valores.', 'FILTRO_INVALIDO').corpo, 400);
+    // Os tetos da API: `acao` até 150, `acaoExceto` até 50 (acima, 400).
+    if (acoes.length > 150 || exceto.length > 50) return json(route, erroApi(400, 'Escolha menos valores.', 'FILTRO_INVALIDO').corpo, 400);
     const busca = semAcento(p.busca.get('busca') ?? '');
     const achou = (e: EventoAuditoria) => !busca || [e.resumo, e.objetoNome, e.nomeUsuario, e.origem].some((t) => !!t && semAcento(t).includes(busca));
     const filtrados = eventos.filter((e) => (!acoes.length || acoes.includes(e.acao)) && !exceto.includes(e.acao) && achou(e));
@@ -225,7 +225,8 @@ test('atalhos: viram a lista de ações, combinam com o filtro Ação e o confli
   // +2 de 23/12: foto de evolução baixada e excluída (`FOTO_BAIXADA`, `FOTO_EXCLUIDA`).
   // +1 de 24/12: prazo de acesso do aluno alterado (`ALUNO_ACESSO_PRAZO_ALTERADO`).
   // +1 de 24/12: anamnese importada (`ANAMNESE_IMPORTADA`).
-  expect(ultimo().getAll('acao').length).toBe(96);
+  // +2 de 24/12: o aluno liga e desliga o "Treinando agora" (`TREINO_AO_VIVO_LIGADO`, `TREINO_AO_VIVO_DESLIGADO`).
+  expect(ultimo().getAll('acao').length).toBe(106);
 
   // Equipe com a Ação "Aluno cadastrado" e "Perfil editado": fica só o que está nos dois.
   await page.goto('/treinador/auditoria?atalho=equipe&acao=ALUNO_CRIADO,PERFIL_ALTERADO', { waitUntil: 'domcontentloaded' });

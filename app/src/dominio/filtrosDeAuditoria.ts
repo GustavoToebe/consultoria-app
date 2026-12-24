@@ -61,7 +61,7 @@ export function pedidoDaApi(f: FiltrosDeAuditoria): { de?: string; ate?: string;
  * O filtro de `listarAuditoria` com o atalho de cima da tabela; pessoa e período não mudam.
  * - "Sem logins" sem filtro "Ação": `acaoExceto` com os logins (a API exclui; a lista do catálogo inteiro passaria do teto
  *   da `acao` e do tamanho de endereço). Com o filtro "Ação": os logins saem da lista localmente e vai só a `acao`.
- * - Categorias: a `acao` é a interseção do filtro "Ação" com os códigos da categoria (`acoesCombinadas`; todas ≤ 100, o
+ * - Categorias: a `acao` é a interseção do filtro "Ação" com os códigos da categoria (`acoesCombinadas`; todas ≤ 150, o
  *   teto da `acao` neste endpoint, conferido em `categoriasDeAuditoria.test.ts`).
  * `'NENHUMA'` = os dois não têm ação em comum, e a tela não pergunta à API.
  */

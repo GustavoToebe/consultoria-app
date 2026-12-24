@@ -244,6 +244,11 @@ class InscricoesCrmIntegrationTest extends AbstractIntegrationTest {
         ruim.put("interesse", "QUALQUER");
         api.post("/publico/inscricoes/" + codigo, null, ruim, 400);
         assertThat(api.get("/inscricoes?situacao=TODAS", admin, 200).path("total").asLong()).isEqualTo(3);
+
+        // A origem da reserva é do servidor: vinda de fora, fugiria do teto diário do link.
+        Map<String, Object> daReserva = corpo("Pessoa Fictícia Reserva", "11912342222", null);
+        daReserva.put("origemLink", "reserva-online");
+        assertThat(detalhe(inscrever(daReserva)).path("origemLink").isNull()).isTrue();
     }
 
     /** Inscrição do Saraiva (V057): origens novas, "Tô só de passagem" e o link do YouTube e do TikTok. */

@@ -6,7 +6,7 @@ import { apagarTemporaria } from '../aluno/atualizacao/fotos/fotosLocais';
 import { reducaoDaLogo } from '../dominio/logoDoPdf';
 import { logoEmMemoria } from './logoEmMemoria';
 
-function lerComoDataUri(blob: Blob): Promise<string | null> {
+export function lerComoDataUri(blob: Blob): Promise<string | null> {
   return new Promise((resolver) => {
     const leitor = new FileReader();
     leitor.onload = () => resolver(typeof leitor.result === 'string' ? leitor.result : null);

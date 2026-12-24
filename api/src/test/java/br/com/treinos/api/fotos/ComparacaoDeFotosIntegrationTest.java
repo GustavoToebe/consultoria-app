@@ -50,6 +50,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -523,9 +524,18 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
     void equipeBaixaEExcluiFotoDoAlunoComPermissaoIsolamentoEAuditoria() throws Exception {
         AnamneseEnviada anamnese = anamneseComFoto();
         UUID foto = subir(FotosDeTeste.jpeg(Color.BLUE));
-        enviar(Map.of("peso", 80.5, "sono", 7, "alim_desempenho", 8, "treino_desempenho", 6, "fotos", List.of(foto.toString())), 200);
+        String atualizacao = enviar(Map.of("peso", 80.5, "sono", 7, "alim_desempenho", 8, "treino_desempenho", 6,
+                "fotos", List.of(foto.toString())), 200).path("id").asString();
         String rota = "/alunos/" + aluno + "/fotos/" + foto;
         String rotaDaAnamnese = "/alunos/" + aluno + "/fotos/" + anamnese.foto();
+
+        // O relatório do aluno usa estas rotas (lista, ver na prévia, baixar no PDF): sem a autorização de divulgação, com as
+        // permissões da tela de fotos.
+        assertThat(api.get("/aluno/uso-de-imagem", loginAluno, 200).path("autorizadoEm").isNull()).isTrue();
+        String rotaDeVer = "/atualizacoes/" + atualizacao + "/fotos/" + foto;
+        ver(treinador, rotaDeVer, 200);
+        ver(api.novoTreinador(), rotaDeVer, 404);
+        ver(membro(CatalogoPermissoes.comDependencias(Set.of("ALUNO_LER"))), rotaDeVer, 403);
 
         MvcResult baixada = baixar(treinador, rota, 200);
         assertThat(baixada.getResponse().getContentType()).isEqualTo("image/jpeg");
@@ -606,6 +616,11 @@ class ComparacaoDeFotosIntegrationTest extends AbstractIntegrationTest {
         }
         assertThat(contagem("FOTO_EXCLUIDA")).isZero();
         assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, foto)).isZero();
+    }
+
+    private void ver(JsonNode login, String rota, int esperado) throws Exception {
+        mvc.perform(get(rota).header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
+                .andExpect(status().is(esperado));
     }
 
     private MvcResult baixar(JsonNode login, String rota, int esperado) throws Exception {

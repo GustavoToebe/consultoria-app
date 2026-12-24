@@ -5,6 +5,7 @@ import { API_DA_AGENDA, API_DA_COMUNIDADE, NOMES_DA_AGENDA } from './dados-a/age
 import { API_DA_BIBLIOTECA, prepararBiblioteca } from './dados-a/biblioteca';
 import { API_DA_CONTA } from './dados-a/conta';
 import { apiDaFicha, ID_DA_FICHA } from './dados-a/ficha';
+import { API_DA_RESERVA, API_DO_RELATORIO } from './dados-a/relatorio-e-reserva';
 import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
 import { API_DO_SEM_REGISTRO, API_DO_SEM_REGISTRO_VAZIO } from './dados-a/sem-registro';
@@ -18,6 +19,7 @@ import { comGlossarioAberto } from './rotas-b';
  * Cada aba ou visão com layout próprio tem a sua entrada. Relógio em 19/10/2026 onde a tela depende de "hoje". Só dados fictícios.
  */
 const PRIMEIRO = NOMES[0];
+const MARGEM_DO_PAPEL = 'margem branca e fim em branco das folhas A4 da prévia (o papel como sai no PDF); as páginas já vão lado a lado';
 // shortcut: o ACESSO_TOTAL da base não tem estas (a revisão mostra "sem permissão para responder", a agenda não cria...); somadas aqui até a base as ter.
 const eu = { permissoes: [...ACESSO_TOTAL, 'AGENDA_ALTERAR', 'ALUNO_ANONIMIZAR', 'ALUNO_EXPORTAR', 'ATUALIZACAO_RESPONDER', 'COMUNIDADE_MODERAR', 'CONTRATO_ALTERAR', 'REGISTRO_REAGIR', 'REGRA_ATENCAO_ALTERAR'] };
 const comRelogio = { preparar: fixarHoje, eu };
@@ -79,6 +81,15 @@ export const ROTAS_A: RotaDoPainel[] = [
   // Perfil sem o financeiro, os contratos e os dados sensíveis (08/12): a coluna do meio das três fica vazia (`TRES_COLUNAS_SEM_O_MEIO`).
   { arquivo: 'treinador/alunos/[id]', nome: 'Ficha · Dados (sem financeiro nem sensível)', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=ficha`, api: apiDaFicha(), preparar: fixarHoje, eu: EU_RESTRITO, pronta: /^Acesso ao app$/ },
   { arquivo: 'treinador/alunos/[id]', nome: 'Ficha · Dados (sem financeiro nem sensível, editando)', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=ficha&editar=1`, api: apiDaFicha(), preparar: fixarHoje, eu: EU_RESTRITO, pronta: 'Atualização a cada' },
+  {
+    arquivo: 'treinador/alunos/[id]/relatorio', nome: 'Relatório do aluno · Prévia do PDF', caminho: `/treinador/alunos/${ID_DA_FICHA}/relatorio`,
+    api: API_DO_RELATORIO, ...comRelogio, pronta: /^\d+ páginas? em A4$/,
+    faixaAceitaEm: Object.fromEntries(['1920×1080', '2560×1080', '3440×1440'].flatMap((tela) => ['aberto', 'recolhido'].map((menu) => [`${tela} · ${menu}`, MARGEM_DO_PAPEL]))),
+  },
+  {
+    arquivo: 'treinador/alunos/[id]/relatorio', nome: 'Relatório do aluno · Ler na tela', caminho: `/treinador/alunos/${ID_DA_FICHA}/relatorio`,
+    api: API_DO_RELATORIO, ...comRelogio, abrir: (page) => page.getByRole('radio', { name: 'Ler na tela', exact: true }).click(), pronta: 'Remada curvada',
+  },
   { arquivo: 'treinador/alunos/novo', nome: 'Novo aluno', eu, caminho: '/treinador/alunos/novo', api: { ...API_INICIO_E_ALUNOS, 'GET /consultoria': { corpo: { marca: null, versao: 1, diasAtualizacaoPadrao: 30 } } }, pronta: 'Salvar aluno' },
   { arquivo: 'treinador/alunos/tags', nome: 'Tags dos alunos', caminho: '/treinador/alunos/tags', ...alunos, pronta: TAGS[0].nome },
 
@@ -136,6 +147,7 @@ export const ROTAS_A: RotaDoPainel[] = [
   // Página única (14/12): as quatro seções numa entrada só; os `?aba=` antigos só redirecionam para ela.
   { arquivo: 'treinador/minha-conta', nome: 'Assinatura e faturas', caminho: '/treinador/minha-conta', api: API_DA_CONTA, ...comRelogio, pronta: /Consultoria Fictícia LTDA/ },
   { arquivo: 'treinador/seguranca', nome: 'Segurança', eu, caminho: '/treinador/seguranca', api: API_DA_CONTA, pronta: /8 códigos/ },
+  { arquivo: 'treinador/reserva-online', nome: 'Reserva online', eu, caminho: '/treinador/reserva-online', api: API_DA_RESERVA, pronta: 'Consulta on-line' },
   { arquivo: 'treinador/google-agenda', nome: 'Google Agenda', eu: { googleAgendaHabilitado: true }, caminho: '/treinador/google-agenda', api: { 'GET /agenda/google': { corpo: { situacao: 'DESCONECTADA' } } }, pronta: 'Conectar ao Google' },
   { arquivo: 'treinador/ajustes', nome: 'Aparência e preferências', eu, caminho: '/treinador/ajustes', api: { 'GET /eu/preferencias-de-push': { corpo: { atencao: true } } }, pronta: 'Tema e cores' },
   { arquivo: 'treinador/ajuda', nome: 'Ajuda', eu, caminho: '/treinador/ajuda', pronta: 'Primeiros passos' },

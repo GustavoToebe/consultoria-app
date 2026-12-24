@@ -76,6 +76,12 @@ public class HistoricoService {
         return carregar(alunoId, LocalDate.of(2000, 1, 1), LocalDate.now(Fuso.BRASILIA).plusDays(366), true);
     }
 
+    /** Relatório do período: como {@link #doAluno}, sem o limite de 1 ano. Quem chama confere o aluno, o período e o escopo. */
+    @Transactional(readOnly = true)
+    public List<DiaDeTreino> doRelatorio(UUID alunoId, LocalDate de, LocalDate ate) {
+        return carregar(alunoId, de, ate, AcessoAtual.pode("ALUNO_SENSIVEL_LER"));
+    }
+
     @Transactional(readOnly = true)
     public List<DiaDeTreino> historico(UUID alunoId, LocalDate de, LocalDate ate) {
         return montar(alunoId, de, ate, true);

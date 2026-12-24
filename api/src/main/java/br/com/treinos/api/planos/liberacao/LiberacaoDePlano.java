@@ -1,10 +1,13 @@
 package br.com.treinos.api.planos.liberacao;
 
 import br.com.plataforma.comum.web.ApiError.FieldError;
+import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.planos.PlanoBase;
 import br.com.treinos.api.planos.PlanoRepositorio;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.FaixaDeData;
 import br.com.treinos.api.web.ValidacaoException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,9 +28,11 @@ public class LiberacaoDePlano {
     private static final DateTimeFormatter TELA = DateTimeFormatter.ofPattern("dd/MM/uuuu");
 
     private final AvisosDePlanoLiberado avisos;
+    private final Auditoria auditoria;
 
-    LiberacaoDePlano(AvisosDePlanoLiberado avisos) {
+    LiberacaoDePlano(AvisosDePlanoLiberado avisos, Auditoria auditoria) {
         this.avisos = avisos;
+        this.auditoria = auditoria;
     }
 
     /**
@@ -48,7 +53,9 @@ public class LiberacaoDePlano {
 
     /**
      * Libera o plano agora: desativa o vigente do aluno (se for outro plano), liga este com a versão publicada e, se pedido,
-     * avisa o aluno (aviso do app e push). O plano já vem travado ou recém-lido pela transação de quem chama.
+     * avisa o aluno (aviso do app e push). O plano já vem travado ou recém-lido pela transação de quem chama. O evento guarda
+     * desde quando o aluno vê a versão (o relatório do aluno conta a partir dele): {@code PLANO_LIBERADO_AGORA} com o autor, ou
+     * {@code PLANO_LIBERADO} pela rotina.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public <P extends PlanoBase> void liberar(PlanoRepositorio<P> planos, P plano, boolean avisar) {
@@ -56,6 +63,12 @@ public class LiberacaoDePlano {
         planos.desativarOutros(alunoId, plano.getId());
         plano.liberarVersaoPublicada();
         planos.saveAndFlush(plano);
+        String resumo = "Liberou um plano agendado para o aluno.";
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
+            auditoria.registrarDoSistema(TenantContext.get(), "PLANO_LIBERADO", "PLANO", plano.getId(), resumo);
+        } else {
+            auditoria.registrarEvento("PLANO_LIBERADO_AGORA", "PLANO", plano.getId(), resumo);
+        }
         if (avisar) {
             avisos.avisar(alunoId);
         }
