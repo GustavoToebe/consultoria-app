@@ -1,5 +1,6 @@
 package br.com.treinos.api.posts;
 
+import br.com.treinos.api.arte.VagaDeDesenho;
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
@@ -258,11 +259,11 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
     @Test
     void semVagaParaDesenharDa429() throws Exception {
         String id = criar(admin).get("id").asString();
-        int vagas = ExportacaoDePostService.DESENHANDO.drainPermits();
+        int vagas = VagaDeDesenho.DESENHANDO.drainPermits();
         try {
             api.post("/posts/" + id + "/exportar?formato=FEED", admin, null, 429);
         } finally {
-            ExportacaoDePostService.DESENHANDO.release(vagas);
+            VagaDeDesenho.DESENHANDO.release(vagas);
         }
         exportar(id, admin, "FEED");
     }

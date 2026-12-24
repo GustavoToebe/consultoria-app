@@ -755,9 +755,12 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
 - **Estrutura (Proposto):** prévia no topo, centralizada, com a proporção real da saída · configurações abaixo, na ordem
   em que mudam a prévia · aviso ou motivo (P5) · ação de exportar **no rodapé fixo da folha (P1)**, não no fim do
   corpo. Várias imagens: uma prévia por imagem, com o rótulo em cima de cada.
-- **Peça:** `Folha` (`LARGURA_EDITOR`), `ImagemProtegida`, `Escolha`, `Interruptor`, `Botao`; hoje o corpo vive em
-  `fotos/FolhaGerar.tsx` (desde 11/12: prévia à esquerda e controles à direita em Formato, Enquadramento e Marca; zoom,
-  girar e restaurar em `fotos/ControlesDoEnquadramento.tsx`, a mesma peça do "Ajustar foto" do envio do aluno).
+- **Peça:** `Folha` (`LARGURA_EDITOR`), `arte/PreviaDaArte`, `Escolha`, `Abas`, `Interruptor`, `Botao`. Desde o E4 (23/12) o
+  corpo vive em `fotos/criar/FolhaCriarImagem.tsx`: **uma prévia só, numa mesa de tamanho fixo** (fundo `superficie2`), com o
+  formato e as abas Fotos, Título e marca e Enquadrar ao lado (embaixo, no celular). Trocar formato, aba, moldura ou pose não move a
+  mesa, os controles nem a ação. Várias imagens: a mesma mesa, com ‹ › e "2 de 3". Zoom, girar e restaurar continuam em
+  `fotos/ControlesDoEnquadramento.tsx`, a mesma peça do "Ajustar foto" do envio do aluno. As cores dentro da prévia são as do
+  arquivo, não as do tema. O Status abaixo é da folha anterior (`FolhaGerar`, retirada), salvo a última nota.
 - **Responsivo:** no PC, prévia e configurações podem ficar lado a lado quando a prévia é alta (Stories); no celular, em
   coluna, com a prévia limitada à altura da janela.
 - **Conferência visual:** a prévia não corta nem estica; o botão de exportar está visível sem rolar; configurações e
@@ -775,6 +778,8 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   controles acompanha a largura da prévia, então trocar o formato pode movê-los **na horizontal** (no PC, nunca na
   vertical: o lugar da prévia tem a altura do Stories); no celular, empilhado, "Os dois" encolhe as prévias e os controles
   sobem junto. A ação do rodapé continua sem sair do lugar. "Os dois" mostra as duas prévias lado a lado na imagem única.
+  **E4, 23/12/2026** (`fotos/criar/FolhaCriarImagem.tsx`; e2e `comparacao-de-fotos.spec.ts`, 390 a 1920, quatro temas): em cada
+  formato, fotos e logo no lugar da `arteDaComparacao` (±2 px), prévia inteira dentro da mesa, e mesa, formato e ação parados.
 
 #### P5. Legendas, resumos, avisos e motivos de ação indisponível
 

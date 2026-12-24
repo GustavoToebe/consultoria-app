@@ -6,6 +6,7 @@ import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.anamneses.AnamneseDtos.AnamneseResumo;
 import br.com.treinos.api.anamneses.AnamneseService;
+import br.com.treinos.api.arte.FotoDaArte;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.exames.ArquivoDeExameService;
 import br.com.treinos.api.exames.ExameDtos.ArquivoResponse;
@@ -371,7 +372,7 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
                 .orElseThrow(() -> new ErroDaFerramenta("Foto não encontrada."))).toList();
         ArrayNode abertas = r.putArray("fotos");
         for (var f : escolhidas) {
-            byte[] jpeg = ComparacaoDeFotosService.reduzida(comparacao.baixar(alunoId, f.fotoId()), LADO_DA_FOTO);
+            byte[] jpeg = FotoDaArte.reduzida(comparacao.baixar(alunoId, f.fotoId()), LADO_DA_FOTO);
             ctx.anexar(blocoDeTexto("Foto de " + f.data() + ", " + f.posicao() + ":"),
                     blocoBase64("image", "image/jpeg", Base64.getEncoder().encodeToString(jpeg)));
             foto(abertas.addObject(), f);

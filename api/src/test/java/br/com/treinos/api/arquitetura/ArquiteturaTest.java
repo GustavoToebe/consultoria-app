@@ -522,7 +522,7 @@ class ArquiteturaTest {
             "AlunosDoEscopo.responsavelTravado", "AnamneseService.detalhe", "AnamneseService.doAluno",
             "ArquivoDeExameService.paraOAssistente", "AtualizacaoService.contar", "AtualizacaoService.listar",
             "AutomacoesService.paraRevisar", "AutomacoesService.regras", "CobrancaService.doAluno", "CobrancaService.listar",
-            "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo", "ComparacaoDeFotosService.reduzida",
+            "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo",
             "ComunidadeDesafioParticipanteRepository.findByDesafioIdIn", "DesafiosService.listar", "ExameService.listar",
             "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
             "PlanoDietaService.listar", "PlanoTreinoService.listar", "PoliticaDeAcesso.encerrado", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",

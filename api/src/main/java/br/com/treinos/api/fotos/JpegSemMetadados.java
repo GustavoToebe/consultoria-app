@@ -124,7 +124,7 @@ public final class JpegSemMetadados {
     }
 
     /** Só para os testes e para a conferência: o JPEG tem algum segmento de metadados (APPn que não seja JFIF/Adobe, ou COM)? */
-    static boolean temMetadados(byte[] jpeg) {
+    public static boolean temMetadados(byte[] jpeg) {
         int pos = 2;
         while (pos + 4 <= jpeg.length) {
             while (pos < jpeg.length && (jpeg[pos] & 0xFF) == 0xFF) {
