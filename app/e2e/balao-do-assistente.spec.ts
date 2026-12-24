@@ -134,7 +134,7 @@ test('celular: segurar o balão abre o menu, que troca de lado e esconde', async
 for (const largura of [390, 1280]) {
   test(`não cobre a barra de salvar, o "↑" nem o fim da página em ${largura} px`, async ({ page }) => {
     await abrir(page, { largura, permissoes: [...PERMISSOES, 'MARCA_ALTERAR'], caminho: CONFIGURACAO });
-    await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('Max');
+    await page.getByRole('radio', { name: 'Parceiro' }).click();
     const salvar = page.getByRole('button', { name: 'Salvar assistente' });
     await expect(salvar).toBeVisible();
     await expect.poll(async () => encosta(await caixa(botao(page)), await caixa(salvar))).toBe(false);

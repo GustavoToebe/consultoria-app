@@ -458,7 +458,7 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
     // ---- identidade e preferências ----
 
     @Test
-    void identidadePadraoEAlteracaoSoComMarcaAlterar() throws Exception {
+    void jeitoDeResponderSoComMarcaAlterarEONomeEOverParaTodas() throws Exception {
         JsonNode padrao = api.get("/agente/configuracao", admin, 200);
         assertThat(padrao.path("nome").asString()).isEqualTo("Over");
         assertThat(padrao.path("estiloAvatar").asString()).isEqualTo("ORBE");
@@ -466,20 +466,28 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode leitor = membroCom(Set.of("TREINO_LER", "ALUNO_LER"));
         api.get("/agente/configuracao", leitor, 200);
-        api.put("/agente/configuracao", leitor, Map.of("nome", "Zeca"), 403);
+        api.put("/agente/configuracao", leitor, Map.of("tom", "PARCEIRO"), 403);
 
         JsonNode nova = api.put("/agente/configuracao", admin, Map.of("nome", "Zeca", "tom", "PARCEIRO", "estiloAvatar", "PRISMA"), 200);
-        assertThat(nova.path("nome").asString()).isEqualTo("Zeca");
+        assertThat(nova.path("nome").asString()).isEqualTo("Over");
+        assertThat(nova.path("tom").asString()).isEqualTo("PARCEIRO");
         assertThat(api.get("/agente/configuracao", leitor, 200).path("tom").asString()).isEqualTo("PARCEIRO");
-        api.put("/agente/configuracao", admin, Map.of("nome", "<script>"), 422);
+        // App antigo aberto: qualquer nome é aceito e ignorado, e sozinho não grava nem audita.
+        assertThat(api.put("/agente/configuracao", admin, Map.of("nome", "<script>"), 200).path("nome").asString()).isEqualTo("Over");
         api.put("/agente/configuracao", admin, Map.of("estiloAvatar", "AVATAR_PROPRIO"), 422); // sem imagem enviada
         assertThat(jdbc.queryForObject("select count(*) from auditoria where acao = 'AGENTE_CONFIGURADO' and consultoria_id = ?",
                 Integer.class, consultoriaDe(admin))).isEqualTo(1);
 
+        // Consultoria que já tinha trocado o nome: a coluna fica como estava, e ninguém mais a lê.
+        jdbc.update("update agente_configuracao set nome = 'Zeca' where consultoria_id = ?", consultoriaDe(admin));
+        assertThat(api.get("/agente/configuracao", leitor, 200).path("nome").asString()).isEqualTo("Over");
+        api.put("/agente/configuracao", admin, Map.of("nome", "Zeca", "tom", "PARCEIRO"), 200);
+        assertThat(jdbc.queryForObject("select nome from agente_configuracao where consultoria_id = ?", String.class, consultoriaDe(admin))).isEqualTo("Zeca");
+
         // O nome e o tom vão no bloco da consultoria do pedido ao provedor.
         String conversa = novaConversa(admin, null);
         enviar(admin, conversa, "Oi", 200);
-        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(0)).contains("Zeca").contains("próximo e amigável");
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(0)).contains("Over").doesNotContain("Zeca").contains("próximo e amigável");
     }
 
     @Test

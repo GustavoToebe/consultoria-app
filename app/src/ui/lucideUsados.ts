@@ -204,6 +204,7 @@ export { default as Medal } from 'lucide-react-native/icons/medal';
 export { default as Megaphone } from 'lucide-react-native/icons/megaphone';
 export { default as Merge } from 'lucide-react-native/icons/merge';
 export { default as MessageCircle } from 'lucide-react-native/icons/message-circle';
+export { default as MessageCircleOff } from 'lucide-react-native/icons/message-circle-off';
 export { default as MessageSquare } from 'lucide-react-native/icons/message-square';
 export { default as MessageSquareOff } from 'lucide-react-native/icons/message-square-off';
 export { default as MessageSquarePlus } from 'lucide-react-native/icons/message-square-plus';

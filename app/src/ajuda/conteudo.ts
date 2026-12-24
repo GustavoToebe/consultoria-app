@@ -17,6 +17,36 @@ export function textoDoItem(texto: string, cicloHabilitado: boolean): string {
     : [FRASE_DO_CICLO, FRASE_DO_LEMBRETE_DIARIO].reduce((t, frase) => t.replace(` ${frase}`, '').replace(frase, ''), texto).trim();
 }
 
+/**
+ * O que a tela inicial do chat do Over, o guia "Como usar" dele (`treinador/agente/GuiaDoOver`) e a seção "Assistente de IA"
+ * daqui dizem igual: o texto mora só aqui. As permissões e os pedidos prontos de cada grupo estão em `dominio/agente.ts`.
+ */
+export const GRUPOS_DO_OVER = {
+  treino: { titulo: 'Treino', frase: 'Resumir e revisar o rascunho' },
+  dieta: { titulo: 'Dieta', frase: 'Resumir e revisar o rascunho' },
+  biblioteca: { titulo: 'Biblioteca', frase: 'Exercícios, alimentos e macros' },
+  duvidas: { titulo: 'Dúvidas do app', frase: 'Onde fica, como fazer e o que o aluno vê' },
+} as const;
+export const GARANTIAS_DO_OVER = ['Só consulta: não muda nada', 'Responde só o que o seu perfil pode ver', 'Quem envia o pedido é você'] as const;
+export const PASSOS_DO_OVER = ['Abra a ficha, o treino ou a dieta do aluno', 'Escreva o pedido ou toque num pronto', 'Leia a resposta e confira antes de usar'] as const;
+export const BOTOES_DO_OVER = {
+  creditos: { titulo: 'Anel', frase: 'Créditos que restam no mês' },
+  novaConversa: { titulo: 'Nova conversa', frase: 'Começa outra; a atual fica guardada' },
+  mais: { titulo: '“…”', frase: 'Conversas anteriores e opções do balão' },
+  expandir: { titulo: 'Expandir', frase: 'Prende o chat ao lado da tela' },
+  recolher: { titulo: 'Recolher', frase: 'O chat volta para junto do balão' },
+  minimizar: { titulo: 'Minimizar', frase: 'Fecha sem perder a conversa' },
+  fechar: { titulo: 'Fechar', frase: 'Fecha sem perder a conversa' },
+  contexto: { titulo: 'Contexto', frase: 'De qual aluno ele está falando; o X tira' },
+  enviar: { titulo: 'Seta', frase: 'Envia o pedido' },
+} as const;
+export const LIMITES_DO_OVER = ['Não muda, não publica e não exclui: isso se faz nas telas', 'Não fala com o aluno', 'Pode errar: confira antes de usar'] as const;
+/** Para que servem as preferências (Configurações › Assistente de IA). */
+export const USO_DAS_PREFERENCIAS = ['Valem para toda a equipe', 'Entram em toda conversa com o Over', 'Não escreva nome, contato nem dado de aluno'] as const;
+
+const emMarcadores = (itens: Record<string, { titulo: string; frase: string }>) => Object.values(itens).map((i) => `- **${i.titulo}**: ${i.frase}`).join('\n');
+const emLinhas = (frases: readonly string[], marca: (i: number) => string) => frases.map((f, i) => `${marca(i)} ${f}`).join('\n');
+
 /** Id da seção "Cardio e HIIT", alvo do "Saiba mais" do ⓘ do protocolo no editor do treino. */
 export const SECAO_CARDIO_E_HIIT = 'cardio-e-hiit';
 
@@ -444,14 +474,15 @@ const TREINADOR: Guia = {
       titulo: 'Assistente de IA',
       soComAgente: true,
       itens: [
-        { titulo: 'O que é', texto: 'Um assistente para a equipe consultar e ajustar o treino e a dieta escrevendo o pedido. O treino e a dieta ele muda só no rascunho: o aluno só vê o que você publicar, e nunca conversa com ele. A pedido, ele também acrescenta uma observação ou troca as tags na ficha do aluno. Ele também tira dúvidas sobre o app: pergunte como funciona, onde fica ou como fazer, inclusive o que o aluno vê. O balão dele flutua no canto da tela para quem tem a permissão Assistente de IA (Equipe › Perfis e permissões).' },
+        { titulo: 'O que é', texto: 'O Over é o assistente da equipe para consultar e tirar dúvidas escrevendo o pedido: ele lê o treino e a dieta dos alunos e explica o app (como funciona, onde fica, como fazer e o que o aluno vê). Ele só consulta: não grava, não publica e não exclui nada, e o aluno nunca conversa com ele. O balão dele flutua no canto da tela para quem tem a permissão Assistente de IA (Equipe › Perfis e permissões).' },
+        { titulo: 'Como usar', texto: `${emLinhas(PASSOS_DO_OVER, (i) => `${i + 1}.`)}\n\nO ícone **Como usar**, no topo da conversa, abre este resumo sem fechar o que você estava fazendo.` },
+        { titulo: 'O que dá para pedir', texto: `A conversa nova começa por estes grupos. Toque num deles para ver pedidos prontos: o pedido só preenche o campo, e quem envia é você. Cada pessoa vê só o que o perfil dela permite.\n\n${emMarcadores(GRUPOS_DO_OVER)}` },
+        { titulo: 'Para que serve cada botão', texto: `No topo da conversa e junto do campo. **Expandir** e **Recolher** só existem em telas largas, e no celular o **Fechar** faz o papel do **Minimizar**.\n\n${emMarcadores(BOTOES_DO_OVER)}` },
+        { titulo: 'O que ele não faz', texto: `${emLinhas(LIMITES_DO_OVER, () => '-')}\n\nE sempre:\n${emLinhas(GARANTIAS_DO_OVER, () => '-')}\n\nPara mudar treino ou dieta, use o editor do plano; para publicar, o botão **Publicar** da tela. Se não achar onde fica, pergunte a ele.` },
         { titulo: 'Mover e esconder o balão', texto: 'Arraste o balão para onde ele não atrapalhe: ele encosta no lado mais perto e fica guardado neste aparelho. Para esconder, use o ✕ que aparece com o mouse em cima ou, no celular, segure o balão; o ícone vai para o topo, ao lado do sino. Para trazer de volta, abra a conversa e toque em **…** › Mostrar balão, ou ligue Mostrar balão em Configurações › Aparência e preferências, na seção Layout.' },
-        { titulo: 'Fazer um pedido', texto: 'Abra a ficha, o treino ou a dieta do aluno e toque no assistente: o nome do aluno aparece em Contexto. Escreva o que precisa e toque na seta para enviar. Pode minimizar e trocar de tela enquanto ele responde: um ponto no balão avisa quando a resposta chegou. Se o editor tiver alterações não salvas, salve antes: o assistente só mexe no que está salvo.' },
-        { titulo: 'Conferir e desfazer', texto: 'Cada mudança aparece num cartão com o antes e o depois. **Desfazer** volta o rascunho e vale para a última alteração de cada plano. **Publicar** pergunta antes e publica o rascunho inteiro do plano. O assistente pode errar: confira antes de publicar.' },
-        { titulo: 'Publicar a pedido', texto: 'Peça, por exemplo, "publique o treino e a dieta": o assistente confere os planos e mostra um cartão para cada um, com o nome do aluno. Nada é publicado sem o seu clique em **Publicar**, e o botão só aparece para quem tem a permissão de publicar. Se o plano mudar depois do cartão, nada é publicado e o cartão avisa: confira o rascunho ou peça de novo. Na Auditoria, o que veio do assistente aparece com o nome dele e o de quem pediu.' },
-        { titulo: 'Cobrança, exclusão e acesso', texto: 'O assistente não faz estas ações: ele mostra um cartão e quem faz é você, com a permissão do seu perfil. Dá para mudar o vencimento de uma cobrança, registrar um pagamento recebido, excluir um treino ou uma dieta que nunca foi publicado e desativar ou reativar o acesso do aluno ao app.\n\n1. Peça com o nome do aluno e, no pagamento, com a data e a forma.\n2. Confira o cartão e toque em **Continuar** (ou em **Recusar**).\n3. Confirme de novo na janela que abre; para excluir, digite o nome do aluno.\n\nEscrever "sim" na conversa não confirma. O cartão vale 15 minutos e uma vez só. Se a conexão cair no meio, o cartão diz que não sabe se foi feito: toque em **Conferir situação** antes de pedir de novo. Tudo fica registrado na Auditoria.' },
+        { titulo: 'Fazer um pedido', texto: 'Abra a ficha, o treino ou a dieta do aluno e toque no Over: o nome do aluno aparece em Contexto. Fora dessas telas, o pedido pronto que precisa de um aluno abre a busca antes. Pode minimizar e trocar de tela enquanto ele responde: um ponto no balão avisa quando a resposta chegou. Ele lê o que está salvo: se o editor tiver alterações não salvas, salve antes.' },
         { titulo: 'Créditos', texto: 'Cada pedido gasta créditos da consultoria, e a leitura com IA de arquivos e textos (importação assistida, Trazer pronto e laudo de exame) também. O anel no topo da conversa mostra quanto resta; toque nele para ver o número, o total e quando renova. Sem créditos, o envio fica bloqueado e a leitura segue só com o que o sistema reconhece, sem IA.' },
-        { titulo: 'Nome e preferências', texto: 'Em Configurações › Assistente de IA, quem altera a marca escolhe o nome e o jeito de responder. Em Preferências ficam os combinados da consultoria, como "3 séries nos isolados". Não escreva nome, contato nem dado de aluno ali.' },
+        { titulo: 'Jeito de responder e preferências', texto: `Em Configurações › Assistente de IA, quem altera a marca escolhe como o Over responde: direto, detalhista ou parceiro. Em Preferências ficam os combinados da consultoria, como "3 séries nos isolados":\n${emLinhas(USO_DAS_PREFERENCIAS, () => '-')}` },
         { titulo: 'Conversas anteriores', texto: 'Recarregar a página ou sair da conta começa uma conversa nova. Para voltar a uma anterior, toque em **…** › Conversas e escolha: dá para continuar de onde parou. Cada pessoa vê só as suas, guardadas por 90 dias. Nada da conversa fica no aparelho.' },
       ],
     },
