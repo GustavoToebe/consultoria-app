@@ -2,6 +2,7 @@ package br.com.treinos.api.exames;
 
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
@@ -119,12 +120,30 @@ class LeituraDeExameServiceTest {
         when(permissoes.autoridades(any()))
                 .thenReturn(List.of(new SimpleGrantedAuthority(PermissoesDoUsuario.ESCOPO_SO_ALUNOS_PROPRIOS)));
         var exames = new ExameService(null, null, null, alunos, null, null, null, null, usuarios, permissoes,
-                mock(ImportacaoApelidoConsultoriaRepository.class), mock(TermosService.class));
+                mock(ImportacaoApelidoConsultoriaRepository.class), mock(TermosService.class), null);
 
         when(aluno.getResponsavelId()).thenReturn(UUID.randomUUID());
         assertThatThrownBy(() -> exames.reconferirLeitura(alunoId, membro, false)).isInstanceOf(NaoEncontradoException.class);
 
         when(aluno.getResponsavelId()).thenReturn(membro);
         assertThat(exames.reconferirLeitura(alunoId, membro, false).aceitouOAviso()).isFalse();
+    }
+
+    @Test
+    void comOPrazoDeAcessoEncerradoOLaudoNaoVaiAoProvedor() {
+        UUID alunoId = UUID.randomUUID();
+        Aluno aluno = mock(Aluno.class);
+        AlunoRepository alunos = mock(AlunoRepository.class);
+        TermosService termos = mock(TermosService.class);
+        PoliticaDeAcesso politica = mock(PoliticaDeAcesso.class);
+        when(alunos.findById(alunoId)).thenReturn(Optional.of(aluno));
+        when(aluno.isAtivo()).thenReturn(true);
+        when(aluno.getUsuarioId()).thenReturn(UUID.randomUUID());
+        var exames = new ExameService(null, null, null, alunos, null, null, null, null, null, null,
+                mock(ImportacaoApelidoConsultoriaRepository.class), termos, politica);
+
+        assertThat(exames.reconferirLeitura(alunoId, UUID.randomUUID(), true).aceitouOAviso()).isTrue();
+        when(politica.encerrado(any(), any())).thenReturn(true);
+        assertThat(exames.reconferirLeitura(alunoId, UUID.randomUUID(), true).aceitouOAviso()).isFalse();
     }
 }

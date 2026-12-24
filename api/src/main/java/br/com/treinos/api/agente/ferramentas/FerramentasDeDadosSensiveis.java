@@ -2,6 +2,7 @@ package br.com.treinos.api.agente.ferramentas;
 
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.anamneses.AnamneseDtos.AnamneseResumo;
 import br.com.treinos.api.anamneses.AnamneseService;
@@ -69,10 +70,13 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
     private final ArquivoDeExameService arquivosDeExame;
     private final ComparacaoDeFotosService comparacao;
     private final FotosProperties fotos;
+    private final PoliticaDeAcesso politica;
 
     FerramentasDeDadosSensiveis(AlunosDoEscopo escopo, AlunoRepository alunos, TermosService termos, CobrancaService cobrancas,
                                 PagamentosProperties pagamentos, AnamneseService anamneses, ExameService exames,
-                                ArquivoDeExameService arquivosDeExame, ComparacaoDeFotosService comparacao, FotosProperties fotos) {
+                                ArquivoDeExameService arquivosDeExame, ComparacaoDeFotosService comparacao, FotosProperties fotos,
+                                PoliticaDeAcesso politica) {
+        this.politica = politica;
         this.escopo = escopo;
         this.alunos = alunos;
         this.termos = termos;
@@ -183,6 +187,10 @@ class FerramentasDeDadosSensiveis implements GrupoDeFerramentas {
         if (!aluno.isAtivo() || aluno.isAnonimizado() || aluno.getAcessoDesativadoEm() != null) {
             throw new ErroDaFerramenta("Não posso consultar anamnese, exames nem fotos deste aluno: ele está inativo ou com o "
                     + "acesso desativado. Os dados continuam disponíveis nas telas da ficha.");
+        }
+        if (politica.encerrado(aluno.getConsultoriaId(), aluno.getId())) {
+            throw new ErroDaFerramenta("Não posso consultar anamnese, exames nem fotos deste aluno: o prazo de acesso dele "
+                    + "terminou. Os dados continuam disponíveis nas telas da ficha.");
         }
         if (aluno.getUsuarioId() == null || termos.pendente(aluno.getUsuarioId())) {
             throw new ErroDaFerramenta("Não posso consultar anamnese, exames nem fotos deste aluno: ele ainda não aceitou a versão "

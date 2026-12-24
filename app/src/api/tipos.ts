@@ -149,7 +149,11 @@ export interface EuResponse {
    * `acessoDesativadoMotivo` (só `ATRASO` chega aqui: o MANUAL nem entra): pausado pelo treinador por atraso, o app mostra só a tela das cobranças.
    * `contratoPendenteVencido`: há contrato pendente com o prazo vencido (D5; as outras rotas dão 403 `CONTRATO_PENDENTE`); com a chave desligada, `false`.
    */
-  aluno?: { id: string; nome: string; sexo?: string | null; acessoDesativadoMotivo?: 'ATRASO' | null; contratoPendenteVencido?: boolean };
+  aluno?: {
+    id: string; nome: string; sexo?: string | null; acessoDesativadoMotivo?: 'ATRASO' | null; contratoPendenteVencido?: boolean;
+    /** Prazo de acesso que vale (teste ou liberação por fora), último dia inclusivo; nulo = sem prazo. */
+    acessoAte?: string | null; acessoOrigem?: OrigemDoPrazo | null;
+  };
   termosPendentes: boolean;
   termosVersao: string;
 }
@@ -2906,3 +2910,17 @@ export interface DominioDeEmail {
  * confirmou. `FALHA_NO_ENVIO`: ligada, mas algum compromisso não chegou ao Google.
  */
 export type SituacaoGoogleAgenda = 'DESCONECTADA' | 'CONECTADA' | 'DESCONECTANDO' | 'FALHA_NO_ENVIO' | 'REVOGADO' | 'AGENDA_APAGADA';
+
+/** De onde veio o prazo de acesso do aluno. */
+export type OrigemDoPrazo = 'TESTE' | 'LIBERACAO';
+
+/** `GET/PUT /alunos/{id}/acesso-ate`: o que a ficha mostra em "Como paga", "Até quando acessa" e "Quando renovar". */
+export interface AcessoDoAluno {
+  /** O que barra o aluno hoje; nulo = entra. */
+  motivoBloqueio: 'MANUAL' | 'ATRASO' | OrigemDoPrazo | null;
+  ate: string | null;
+  origem: OrigemDoPrazo | null;
+  /** Só com o Financeiro ligado e `FINANCEIRO_LER`; `renovaEm` é o fim do ciclo (exclusivo). */
+  contrato: { plano: string | null; modo: string; renovaEm: string | null; recorrente: boolean } | null;
+  financeiroVisivel: boolean;
+}

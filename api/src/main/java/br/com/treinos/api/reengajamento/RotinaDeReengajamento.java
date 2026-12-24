@@ -2,6 +2,7 @@ package br.com.treinos.api.reengajamento;
 
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.PoliticaDeAcesso;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
@@ -69,13 +70,15 @@ public class RotinaDeReengajamento {
     private final TransactionTemplate transacao;
     private final TransactionTemplate leitura;
     private final boolean agendado;
+    private final PoliticaDeAcesso politica;
 
     public RotinaDeReengajamento(ConsultoriaRepository consultorias, ReengajamentoConfiguracaoRepository configuracoes,
                                  AlunoRepository alunos, ExecucaoSerieRepository execucoes, PastaVigente pastaVigente,
                                  AvisosDeReengajamento avisos, PushDeReengajamento push, PushService sino,
                                  ContaLocalRepositorio contas,
-                                 PlatformTransactionManager transacoes,
+                                 PlatformTransactionManager transacoes, PoliticaDeAcesso politica,
                                  @Value("${treinos.reengajamento.agendado:true}") boolean agendado) {
+        this.politica = politica;
         this.consultorias = consultorias;
         this.configuracoes = configuracoes;
         this.alunos = alunos;
@@ -184,9 +187,9 @@ public class RotinaDeReengajamento {
             return List.of();
         }
         LocalDate limite = hoje.minusDays(config.get().getDias());
-        List<Aluno> elegiveis = alunos.ativosDoEscopo(null).stream()
+        List<Aluno> elegiveis = politica.comAcesso(alunos.ativosDoEscopo(null).stream()
                 .filter(a -> !a.isAnonimizado() && a.getUsuarioId() != null && a.getAcessoDesativadoEm() == null)
-                .toList();
+                .toList());
         if (elegiveis.isEmpty()) {
             return List.of();
         }

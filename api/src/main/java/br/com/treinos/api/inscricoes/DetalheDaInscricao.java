@@ -56,11 +56,14 @@ class DetalheDaInscricao {
     private final JsonMapper json;
     private final br.com.treinos.api.alunos.AlunosDoEscopo escopo;
     private final LinkPreAceiteService links;
+    private final OfertaDeInscricaoService ofertas;
 
     DetalheDaInscricao(InscricaoRepository inscricoes, InscricaoNotaRepository notas, InscricaoEventoRepository eventos,
                        InscricaoRetornoRepository retornos, ResponsaveisDaInscricao responsaveis,
                        QuestionarioResolver questionarios, PlanosDaInscricao planosComerciais, JsonMapper json,
-                       br.com.treinos.api.alunos.AlunosDoEscopo escopo, LinkPreAceiteService links) {
+                       br.com.treinos.api.alunos.AlunosDoEscopo escopo, LinkPreAceiteService links,
+                       OfertaDeInscricaoService ofertas) {
+        this.ofertas = ofertas;
         this.links = links;
         this.escopo = escopo;
         this.questionarios = questionarios;
@@ -113,7 +116,13 @@ class DetalheDaInscricao {
                 i.getQuestionarioId(), i.getQuestionarioNome(), i.getIndicadoPor(), indicadoPorAluno(i), i.getInstagram(),
                 i.isAceitaSemCobranca(), i.getPlanoComercialId(),
                 planosComerciais.nome(i.getPlanoComercialId()), i.getPlanoOutroTexto(), camposOcultos(i),
-                i.getOrigemCadastro(), nomes.get(i.getCriadaPor()), links.daInscricao(i.getId()), provedoresDoLink(i));
+                i.getOrigemCadastro(), nomes.get(i.getCriadaPor()), links.daInscricao(i.getId()), provedoresDoLink(i), oferta(i));
+    }
+
+    private InscricaoDtos.OfertaDaEntrada oferta(Inscricao i) {
+        OfertaDeInscricao o = ofertas.daInscricao(i);
+        return o == null ? null : new InscricaoDtos.OfertaDaEntrada(o.getCategoria(), o.getDiasDeTeste(), o.getPlanoComercialId(),
+                o.getAnamneseQuestionarioId(), o.getModeloNome(), o.isPublicarModelo());
     }
 
     private List<String> provedoresDoLink(Inscricao i) {

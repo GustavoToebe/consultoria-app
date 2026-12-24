@@ -63,6 +63,8 @@ import type {
   AceiteInscricao,
   AprovacaoResponse,
   AprovarInscricaoRequest,
+  OfertaDoLink,
+  SalvarOfertaRequest,
   CampoDaInscricao,
   AcaoDaMensagem,
   AlterarInscricaoRequest,
@@ -151,7 +153,9 @@ import type {
   Alimento,
   AlimentoRequest,
   FatoresDoAlimento,
+  AcessoDoAluno,
   AlunoDetalhe,
+  OrigemDoPrazo,
   EmailDeAcessoAlterado,
   AlunoRequest,
   MeusDadosRequest,
@@ -514,6 +518,17 @@ export const salvarQuestionario = (
     metodo: "PUT",
     corpo,
   });
+export const ofertaDoLink = (questionarioId: string) =>
+  requisicao<OfertaDoLink>(`/questionarios/${seg(questionarioId)}/link/oferta`);
+export const salvarOfertaDoLink = (questionarioId: string, corpo: SalvarOfertaRequest) =>
+  requisicao<OfertaDoLink>(`/questionarios/${seg(questionarioId)}/link/oferta`, { metodo: "PUT", corpo });
+
+/** Prazo de acesso do aluno (`ALUNO_LER` lê; `ALUNO_CONVITE` muda). Nunca gera cobrança. */
+export const acessoDoAlunoAte = (alunoId: string) =>
+  requisicao<AcessoDoAluno>(`/alunos/${seg(alunoId)}/acesso-ate`);
+export const definirPrazoDeAcesso = (alunoId: string, corpo: { ate: string | null; origem: OrigemDoPrazo | null }) =>
+  requisicao<AcessoDoAluno>(`/alunos/${seg(alunoId)}/acesso-ate`, { metodo: "PUT", corpo });
+
 export const publicarQuestionario = (
   id: string,
   versao: number,

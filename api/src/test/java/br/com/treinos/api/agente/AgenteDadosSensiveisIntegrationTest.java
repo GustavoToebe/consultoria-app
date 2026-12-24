@@ -250,6 +250,14 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
 
         recusa(admin, "inativo ou com o acesso desativado", "ver_exames_aluno", "alunoId", desativado.toString());
         recusa(admin, "inativo ou com o acesso desativado", "ver_anamnese_aluno", "alunoId", inativo.toString());
+
+        // Prazo de acesso encerrado (V248) também fecha o caminho até o provedor.
+        UUID vencido = api.criarAluno(admin, "Aluno Fictício Vencido");
+        aceitar(api.convidarEEntrar(admin, vencido));
+        feliz(admin, "ver_exames_aluno", "alunoId", vencido.toString());
+        api.put("/alunos/" + vencido + "/acesso-ate", admin,
+                Map.of("ate", java.time.LocalDate.now(br.com.treinos.api.web.Fuso.BRASILIA).minusDays(1).toString(), "origem", "TESTE"), 200);
+        recusa(admin, "prazo de acesso dele terminou", "ver_exames_aluno", "alunoId", vencido.toString());
     }
 
     @Test
