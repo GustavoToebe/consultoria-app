@@ -58,7 +58,7 @@ class GuardaDoContratoAssinadoDesligadoIntegrationTest extends AbstractIntegrati
                 contrato.toString(), consultoria.toString(), aluno.toString(), "a".repeat(64), UUID.randomUUID().toString(), usuarioDoAluno);
         jdbc.update("insert into contrato_arquivo (contrato_id, consultoria_id, bytes) values (?::uuid, ?::uuid, ?)",
                 contrato.toString(), consultoria.toString(), "%PDF-1.4 fictício".getBytes(StandardCharsets.UTF_8));
-        jdbc.update("update aluno set anonimizado_em = now() where id = ?::uuid", aluno.toString());
+        jdbc.update("update aluno set anonimizado_em = now() - interval '6 years' where id = ?::uuid", aluno.toString());
 
         assertThat(guarda.rodarNa(consultoria, HOJE)).isEqualTo(1);
 

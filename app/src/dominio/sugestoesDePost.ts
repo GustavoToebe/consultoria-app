@@ -1,5 +1,5 @@
 /**
- * Ideias prontas do editor de posts: três por dia, sempre as mesmas para a mesma data, tiradas de uma lista fixa. São
+ * Ideias prontas do editor de posts: pelo menos três por dia, sempre as mesmas para a mesma data, tiradas de uma lista fixa. São
  * sugestões, não tendências: o app não mede popularidade e não diz que mede. Sem conselho de treino, dieta ou saúde, sem número
  * inventado e sem dado de aluno; o que está entre colchetes é a pessoa que completa.
  */
@@ -65,8 +65,11 @@ export const SUGESTOES: readonly SugestaoDePost[] = [
 
 export const SUGESTOES_POR_DIA = 3;
 
-/** As três do dia (`AAAA-MM-DD`): a lista inteira passa antes de repetir. */
-export function sugestoesDoDia(hoje: string): SugestaoDePost[] {
+/**
+ * As do dia (`AAAA-MM-DD`), quantas a linha da tela mostra (`quantas`, até a lista inteira): as mesmas na mesma data, e a cada
+ * dia a fila anda três.
+ */
+export function sugestoesDoDia(hoje: string, quantas = SUGESTOES_POR_DIA): SugestaoDePost[] {
   const dia = Math.floor(Date.parse(`${hoje}T00:00:00Z`) / 86_400_000);
-  return Array.from({ length: SUGESTOES_POR_DIA }, (_, i) => SUGESTOES[(dia * SUGESTOES_POR_DIA + i) % SUGESTOES.length]);
+  return Array.from({ length: Math.min(quantas, SUGESTOES.length) }, (_, i) => SUGESTOES[(dia * SUGESTOES_POR_DIA + i) % SUGESTOES.length]);
 }

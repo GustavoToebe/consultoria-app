@@ -12,7 +12,7 @@ import { ordemDaLista } from '../../../dominio/filtrosDeAtualizacoes';
 import { caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, explicacaoDaRevisao, filaDosParametros, filtroDaFila, type FilaDeAtualizacoes, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from '../../../dominio/atualizacao';
 import { dataSemAnoCorrente } from '../../../dominio/datasRelativas';
 import { dataParaTela } from '../../../dominio/formatos';
-import { abaDaRevisao, apoioDaRevisao, verAoLadoDisponivel, type AbaDaRevisao } from '../../../dominio/revisaoDaAtualizacao';
+import { abaDaRevisao, alturaMinimaDoFeedback, apoioDaRevisao, verAoLadoDisponivel, type AbaDaRevisao } from '../../../dominio/revisaoDaAtualizacao';
 import { abasDoPrescrito, tituloDoPrescrito } from '../../../dominio/prescritoDaAtualizacao';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, LARGURA_LISTA, LARGURA_MENU_LATERAL, RAIO } from '../../../tema/tokens';
@@ -26,6 +26,7 @@ import { MudancasDaAtualizacao } from '../../../treinador/revisao/MudancasDaAtua
 import { ACAO_DO_TOPO, PrescritoDaAtualizacao } from '../../../treinador/revisao/PrescritoDaAtualizacao';
 import { RespostasDaRevisao } from '../../../treinador/revisao/RespostasDaRevisao';
 import { Abas } from '../../../ui/Abas';
+import { useAteABaseDaJanela } from '../../../ui/ateABaseDaJanela';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
 import { Cabecalho } from '../../../ui/Cabecalho';
@@ -56,7 +57,8 @@ const SOBRE_O_FEEDBACK = 'O aluno vê o texto na tela de atualização.';
  * `docs/planos/revisao-atualizacao-telas-pequenas-11-12.md`). O cabeçalho leva "Abrir pasta" e "Próxima ›". A área principal
  * tem as abas Respostas (o Resumo do período com "O que mudou" no topo e as respostas em ordem), Evolução (os cartões da ficha)
  * e "Prescrição no envio" (o mesmo painel de antes, na largura da área). Com espaço (952 de área), o feedback fica numa
- * coluna à direita, sem rolagem própria, grudada ao rolar só quando cabe na janela; sem espaço, uma coluna só, com o
+ * coluna à direita, sem rolagem própria, grudada ao rolar só quando cabe na janela (na janela alta, o cartão vai até a base
+ * dela, 24/12); sem espaço, uma coluna só, com o
  * feedback no fim. De 1600 de janela, "Ver ao lado" põe a prescrição ao lado das Respostas (lembrado neste aparelho). Nada
  * rola por dentro: a página rola inteira. O texto do feedback mora aqui, fora das composições: cruzar o limite (girar o
  * tablet, redimensionar a janela) não perde o que foi digitado. O "Próxima ›" respeita o filtro `comAtencao` da lista.
@@ -97,7 +99,7 @@ function RevisaoDaAtualizacao() {
     {detalhe.erro?<MensagemErro texto={textoDoErro(detalhe.erro)} erro={detalhe.erro} tentarDeNovo={detalhe.recarregar} />:null}
     {detalhe.carregando&&!a?<Esqueleto />:null}
     {a?.modelo&&largura>0
-      ?<Corpo atualizacao={a} definir={detalhe.definir} recarregar={detalhe.recarregar} largura={largura} faixa={faixa} abaDaUrl={aba} />
+      ?<Corpo atualizacao={a} definir={detalhe.definir} recarregar={detalhe.recarregar} largura={largura} faixa={faixa} abaDaUrl={aba} avisoNoTopo={acabou} />
       :a&&!a.modelo&&!detalhe.carregando?<Vazio titulo="Sem atualização" texto="Não há pasta vigente com data de atualização." />:null}
   </View>;
 }
@@ -105,9 +107,11 @@ function RevisaoDaAtualizacao() {
 interface RascunhoDoFeedback { chave: string; editando: boolean; texto: string }
 const rascunhoInicial = (a: Atualizacao): RascunhoDoFeedback => ({ chave: `${a.id}:${a.versao}`, editando: !a.feedback, texto: a.feedback?.texto ?? '' });
 
-function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl}: {
+function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl,avisoNoTopo}: {
   atualizacao:Atualizacao;definir:(a:Atualizacao)=>void;recarregar:()=>void;largura:number;
   faixa:ReturnType<typeof useFaixaDaTela>;abaDaUrl:string|undefined;
+  /** "Nada mais para revisar" acima do corpo: a linha desce e o topo dela é relido. */
+  avisoNoTopo:boolean;
 }) {
   const {pode,regrasAtencaoHabilitada}=useSessao();
   const janela=useWindowDimensions();
@@ -115,6 +119,10 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl}: {
   const [guardado,setRascunho]=useState<RascunhoDoFeedback>(()=>rascunhoInicial(a));
   const rascunho=guardado.chave===`${a.id}:${a.versao}`?guardado:rascunhoInicial(a);
   const [alturaDoFeedback,setAlturaDoFeedback]=useState(0);
+  const [alturaDaPrincipal,setAlturaDaPrincipal]=useState(0);
+  // Medido na linha, não na coluna do feedback: a coluna gruda ao rolar e o topo dela muda.
+  const linha=useRef<View>(null);
+  const base=useAteABaseDaJanela(linha,String(avisoNoTopo));
   // O botão apertado ("Ver ao lado", "Ver na aba") some: o foco vai para o do outro estado, que nasce no lugar dele (só
   // depois do toque; ao abrir a tela ou mudar a largura, ninguém rouba o foco). Mesmo jeito da `BarraDesfazer`.
   const botaoAlternar=useRef<View>(null);
@@ -140,9 +148,9 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl}: {
 
   const feedback=a.enviadaEm?(pode('ATUALIZACAO_RESPONDER')
     ?<EditorFeedback atualizacao={a} rascunho={rascunho} aoMudar={setRascunho} aoSalvar={definir} recarregar={recarregar} />
-    :a.feedback?<FeedbackAtualizacao feedback={a.feedback}/>
+    :a.feedback?<FeedbackAtualizacao feedback={a.feedback} style={estilos.cresce}/>
       // Sem a permissão e sem feedback a coluna ficava vazia: diz o que falta e por quê.
-      :<Cartao titulo="Feedback para o aluno"><Texto variante="suave">Ainda sem feedback. Seu perfil não tem permissão para responder atualizações.</Texto></Cartao>):null;
+      :<Cartao titulo="Feedback para o aluno" style={estilos.cresce}><Texto variante="suave">Ainda sem feedback. Seu perfil não tem permissão para responder atualizações.</Texto></Cartao>):null;
   const resumo=<>
     {a.enviadaEm?<ResumoDaAtualizacao atualizacao={a} modelo={modelo} selo={selo?{texto:selo.curto,tipo:selo.tipo,Icone:ICONE_DO_SELO[selo.tipo]}:null} descricao={questionario}
       antes={<MudancasDaAtualizacao atualizacao={a} />}
@@ -180,10 +188,11 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl}: {
   }
   // O feedback não rola por dentro: gruda ao rolar só se couber inteiro na janela; mais alto, rola com a página.
   const gruda=Platform.OS==='web'&&alturaDoFeedback>0&&apoioGruda(alturaDoFeedback,janela.height-TOPO_DO_APOIO-espaco(2));
-  return <View style={estilos.linha}>
-    <View style={estilos.principal}>{abas}{conteudo}</View>
+  const alturaMinima=alturaMinimaDoFeedback(janela.height,base.disponivel,alturaDaPrincipal);
+  return <View ref={linha} onLayout={base.aoMedir} style={estilos.linha}>
+    <View onLayout={(e)=>setAlturaDaPrincipal(Math.round(e.nativeEvent.layout.height))} style={estilos.principal}>{abas}{conteudo}</View>
     <View testID="apoio-da-revisao" role="complementary" aria-label="Feedback para o aluno" onLayout={(e)=>setAlturaDoFeedback(Math.round(e.nativeEvent.layout.height))}
-      style={[estilos.apoio,{width:larguraDoApoio},gruda?GRUDADA:null]}>
+      style={[estilos.apoio,{width:larguraDoApoio,minHeight:alturaMinima},gruda?GRUDADA:null]}>
       {feedback}
     </View>
   </View>;
@@ -202,7 +211,8 @@ const estilos=StyleSheet.create({
   // Respostas e prescrição lado a lado, da mesma altura (o último cartão da mais curta estica: sem faixa vazia embaixo).
   comparar:{flexDirection:'row',alignItems:'stretch',gap:VAO_DA_PRINCIPAL},
   coluna:{flex:1,flexBasis:0,minWidth:0,gap:espaco(3)},
-  campo:{gap:espaco(0.5)},
+  campo:{gap:espaco(0.5),flexGrow:1},
+  cresce:{flexGrow:1},
   fila:{flexWrap:'nowrap',alignItems:'flex-start'},
   fixo:{flexShrink:0},
   encolhe:{flexShrink:1,minWidth:0},
@@ -249,7 +259,7 @@ function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
     }finally{setOcupado(false);}
   };
   if(!editando)return <>
-    <FeedbackAtualizacao feedback={a.feedback} />
+    <FeedbackAtualizacao feedback={a.feedback} style={estilos.cresce} />
     <Permitido codigo="ATUALIZACAO_RESPONDER"><Botao rotulo="Editar feedback" tipo="secundario" aoTocar={()=>mudar({editando:true})} /></Permitido>
   </>;
   // O motivo de cada botão desabilitado vai na dica dele (no celular, escrito embaixo): nenhuma linha solta entre os dois.
@@ -261,7 +271,7 @@ function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
   const mesmaAltura=comMarcar&&Platform.OS==='web'&&width>=LARGURA_MENU_LATERAL&&alturaDoMarcar>0?{minHeight:alturaDoMarcar}:undefined;
   return <CartaoComDica titulo="Feedback para o aluno" rotuloDaDica="Sobre o feedback para o aluno" dica={explicacaoDaRevisao(a,pode('ATUALIZACAO_RESPONDER'))??SOBRE_O_FEEDBACK}>
     <View style={estilos.campo}>
-      <CampoQueCresce rotulo="Seu feedback para o aluno" valor={texto} aoMudar={(t)=>mudar({texto:t})} linhas={5} maximoDeLinhas={Infinity}
+      <CampoQueCresce rotulo="Seu feedback para o aluno" valor={texto} aoMudar={(t)=>mudar({texto:t})} linhas={5} maximoDeLinhas={Infinity} preencher
         maxLength={FEEDBACK_MAXIMO} editable={!ocupado} ajudaForaDoCampo={{id:idDoContador,texto:`Até 4.000 caracteres.`}} />
       <ContadorDeCaracteres usados={texto.length} maximo={FEEDBACK_MAXIMO} nativeID={idDoContador} />
     </View>
@@ -296,7 +306,7 @@ function CartaoComDica({titulo,rotuloDaDica,dica,children}:{titulo:string;rotulo
     <Texto variante="bloco" nivel={2} style={estilos.titulo}>{titulo}</Texto>
     <DicaDeTexto rotulo={rotuloDaDica} texto={dica} aoMudar={setAberta} />
   </View>;
-  return <Cartao cabecalho={cabecalho} style={[estilos.semCorte,aberta?estilos.porCima:null]}>{children}</Cartao>;
+  return <Cartao cabecalho={cabecalho} preencher style={[estilos.semCorte,estilos.cresce,aberta?estilos.porCima:null]}>{children}</Cartao>;
 }
 
 

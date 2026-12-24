@@ -1,22 +1,24 @@
 import { router, useFocusEffect } from 'expo-router';
-import { GalleryHorizontalEnd, Plus, Trash2 } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { Ellipsis, FilePlus2, Plus, Sparkles, Trash2 } from 'lucide-react-native';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { baixarImagemDoPost, criarPost, excluirPost, listarPosts, type DadosDoPost, type ResumoDoPost } from '../../api/posts';
-import { quandoDaConversa } from '../../dominio/agente';
+import { baixarImagemDoPost, excluirPost, type DocumentoDoPost, type ResumoDoPost } from '../../api/posts';
+import { assistenteVisivel, NOME_DO_AGENTE, quandoDaConversa } from '../../dominio/agente';
+import { capasPorLinha, sugestoesNaTela, VAO_DAS_CAPAS } from '../../dominio/arranjoDosPosts';
+import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import { contagemDePaginas, NOMES_DO_FORMATO, novoPost, type MarcaDoPost } from '../../dominio/post';
 import { sugestoesDoDia, type SugestaoDePost } from '../../dominio/sugestoesDePost';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_LISTA, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro, Vazio } from '../../ui/Estados';
+import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { Grade } from '../../ui/Grade';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { propsDeLink } from '../../ui/propsDeLink';
@@ -24,41 +26,39 @@ import { sobre } from '../../ui/sobre';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ehConflito } from '../financeiro/comum';
+import { listarDepoisDoDescarte } from './descarte';
 import { PreviaDaPagina } from './PreviaDaPagina';
 import { useMarcaDoPost } from './useMarcaDoPost';
 
-const VAO = espaco(2);
-const LARGURA_DA_CAPA = 88;
 /** Cada capa pode baixar uma imagem: a lista cresce aos poucos. */
 const POR_VEZ = 24;
-const colunas = (minimo: number, maximo: number) => (largura: number) => Math.max(1, Math.min(maximo, Math.floor((largura + VAO) / (minimo + VAO))));
+const EM_BRANCO = '/treinador/posts/novo';
+const COM_O_OVER = '/treinador/posts/novo?over=1';
 const SEM_IMAGEM = () => Promise.reject(new Error('Sugestão não tem imagem.'));
 
-/** Posts da consultoria (E7 de `docs/planos/videos-plano-unico-23-12.md`): sugestões do dia e os rascunhos guardados no servidor. */
+/** Posts da consultoria: sugestões do dia e os rascunhos guardados no servidor. Abrir um post novo não grava nada. */
 export function TelaPosts() {
   const marca = useMarcaDoPost();
+  const { agenteHabilitado, pode } = useSessao();
   const { avisar } = useAviso();
-  const lista = useCarregar('posts', () => listarPosts());
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const lista = useCarregar('posts', listarDepoisDoDescarte);
   const { recarregar } = lista;
   useFocusEffect(useCallback(() => recarregar(), [recarregar]));
-  const [criando, setCriando] = useState<string | null>(null);
-  const [erroAoCriar, setErroAoCriar] = useState<unknown>(null);
+  const [escolhendo, setEscolhendo] = useState(false);
+  const [menu, setMenu] = useState<ResumoDoPost | null>(null);
   const [excluindo, setExcluindo] = useState<ResumoDoPost | null>(null);
   const [apagando, setApagando] = useState(false);
   const [erroAoExcluir, setErroAoExcluir] = useState<string | null>(null);
   const [aVista, setAVista] = useState(POR_VEZ);
   const hoje = hojeEmBrasilia();
   const posts = lista.dados;
+  const comOver = assistenteVisivel(agenteHabilitado, pode);
+  const { colunas, capa } = capasPorLinha(largura);
 
-  const criar = (qual: string, dados: DadosDoPost) => {
-    setCriando(qual);
-    setErroAoCriar(null);
-    criarPost(dados).then(
-      (post) => { setCriando(null); router.push(`/treinador/posts/${post.id}`); },
-      (e: unknown) => { setCriando(null); setErroAoCriar(e); },
-    );
-  };
   const excluir = () => {
     if (!excluindo) return;
     setApagando(true);
@@ -76,48 +76,52 @@ export function TelaPosts() {
   return (
     <Tela largura={LARGURA_LISTA}>
       <Cabecalho titulo="Posts"
-        descricao="Monte posts e carrosséis com a marca da consultoria e baixe as imagens prontas. O app não publica nada nas suas redes: quem publica é você."
-        acoes={<Botao rotulo="Novo post" Icone={Plus} carregando={criando === 'novo'} desabilitado={criando !== null && criando !== 'novo'}
-          aoTocar={() => criar('novo', novoPost(marca, { titulo: 'Novo post' }))} />} />
-      {erroAoCriar ? <MensagemErro texto={textoDoErro(erroAoCriar)} erro={erroAoCriar} /> : null}
+        descricao="Monte posts e carrosséis com a marca da consultoria e baixe as imagens prontas. O app não publica nada nas suas redes: quem publica é você." />
 
-      <View style={estilos.secao}>
+      <View style={estilos.secao} onLayout={aoMedir}>
         <View style={estilos.topo}>
           <Texto variante="subtitulo" nivel={2}>Sugestões de hoje</Texto>
           <Texto variante="suave">Ideias prontas para editar. Mudam todo dia.</Texto>
         </View>
-        <View role="list" aria-label="Sugestões de hoje">
-          <Grade gap={VAO} colunas={colunas(300, 3)}>
-            {sugestoesDoDia(hoje).map((s) => (
-              <CartaoDaSugestao key={s.id} sugestao={s} marca={marca} criando={criando === s.id} parado={criando !== null && criando !== s.id}
-                aoUsar={() => criar(s.id, novoPost(marca, s))} />
-            ))}
-          </Grade>
-        </View>
+        {largura > 0 ? (
+          <View role="list" aria-label="Sugestões de hoje" style={estilos.capas}>
+            {sugestoesDoDia(hoje, sugestoesNaTela(colunas)).map((s) => <CartaoDaSugestao key={s.id} sugestao={s} marca={marca} capa={capa} />)}
+          </View>
+        ) : null}
       </View>
 
       <View style={estilos.secao}>
         <View style={estilos.topo}>
           <Texto variante="subtitulo" nivel={2}>Seus posts</Texto>
-          {posts?.length ? <Texto variante="suave">{posts.length === 1 ? '1 rascunho guardado na consultoria.' : `${posts.length} rascunhos guardados na consultoria.`}</Texto> : null}
+          {posts ? (
+            <Texto variante="suave">
+              {posts.length === 0 ? 'Nenhum post ainda. Comece do zero ou por uma das sugestões de hoje.'
+                : posts.length === 1 ? '1 rascunho guardado na consultoria.' : `${posts.length} rascunhos guardados na consultoria.`}
+            </Texto>
+          ) : null}
         </View>
         {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
         {!posts && lista.carregando ? <Esqueleto texto="Carregando os posts" /> : null}
-        {posts?.length === 0 ? (
-          <Vazio Icone={GalleryHorizontalEnd} titulo="Nenhum post ainda" texto="Use uma das sugestões de hoje ou toque em “Novo post” para começar do zero." />
-        ) : null}
-        {posts?.length ? (
-          <View role="list" aria-label="Seus posts">
-            <Grade gap={VAO} colunas={colunas(300, 4)}>
-              {posts.slice(0, aVista).map((p) => (
-                <CartaoDoPost key={p.id} post={p} marca={marca} hoje={hoje} aoExcluir={() => { setErroAoExcluir(null); setExcluindo(p); }} />
-              ))}
-            </Grade>
+        {largura > 0 && (posts || lista.erro) ? (
+          <View role="list" aria-label="Seus posts" style={estilos.capas}>
+            <CartaoNovo capa={capa} aoTocar={comOver ? () => setEscolhendo(true) : null} />
+            {posts?.slice(0, aVista).map((p) => <CartaoDoPost key={p.id} post={p} marca={marca} capa={capa} hoje={hoje} aoAbrirMenu={() => setMenu(p)} />)}
           </View>
         ) : null}
         {posts && posts.length > aVista ? <Botao rotulo="Mostrar mais posts" tipo="secundario" aoTocar={() => setAVista(aVista + POR_VEZ)} /> : null}
       </View>
 
+      {escolhendo ? (
+        <FolhaDeAcoes titulo="Novo post" aoFechar={() => setEscolhendo(false)} acoes={[
+          { rotulo: 'Em branco', detalhe: 'Você escreve e escolhe a aparência.', Icone: FilePlus2, aoTocar: () => router.push(EM_BRANCO) },
+          { rotulo: `Criar com o ${NOME_DO_AGENTE}`, detalhe: 'Você conta a ideia e revisa o texto. Gasta créditos.', Icone: Sparkles, aoTocar: () => router.push(COM_O_OVER) },
+        ]} />
+      ) : null}
+      {menu ? (
+        <FolhaDeAcoes titulo={menu.titulo} aoFechar={() => setMenu(null)} acoes={[
+          { rotulo: 'Excluir post', Icone: Trash2, perigo: true, aoTocar: () => { setErroAoExcluir(null); setExcluindo(menu); } },
+        ]} />
+      ) : null}
       <PainelConfirmacao visivel={excluindo !== null} titulo="Excluir este post?" perigo carregando={apagando} erro={erroAoExcluir}
         mensagem={`“${excluindo?.titulo ?? ''}” e as imagens enviadas para ele saem da consultoria. Não dá para desfazer.`}
         rotuloConfirmar="Excluir post" aoConfirmar={excluir} aoCancelar={() => setExcluindo(null)} />
@@ -125,45 +129,74 @@ export function TelaPosts() {
   );
 }
 
-function CartaoDaSugestao({ sugestao, marca, criando, parado, aoUsar }: { sugestao: SugestaoDePost; marca: MarcaDoPost; criando: boolean; parado: boolean; aoUsar: () => void }) {
-  const { cores } = useTema();
-  const { documento } = novoPost(marca, sugestao);
+function CartaoDaSugestao({ sugestao, marca, capa }: { sugestao: SugestaoDePost; marca: MarcaDoPost; capa: number }) {
+  const href = `/treinador/posts/novo?sugestao=${sugestao.id}` as const;
+  const paginas = contagemDePaginas(sugestao.paginas.length);
   return (
-    <View role="listitem" style={[estilos.cartao, { backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}>
-      <View style={estilos.linha}>
-        <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.capa}>
-          <PreviaDaPagina documento={documento} pagina={documento.paginas[0]} marca={marca} largura={LARGURA_DA_CAPA} nome="Capa" baixar={SEM_IMAGEM} />
-        </View>
-        <View style={estilos.textos}>
-          <Texto variante="bloco" nivel={3}>{sugestao.titulo}</Texto>
-          <Texto variante="pequeno">{`${sugestao.objetivo} · ${contagemDePaginas(sugestao.paginas.length).replace(' ', '\u00A0')}`}</Texto>
-          <Texto variante="pequeno">{sugestao.publico}</Texto>
-        </View>
-      </View>
-      <Botao rotulo="Usar sugestão" rotuloAcessivel={`Usar a sugestão ${sugestao.titulo}`} tipo="secundario" carregando={criando} desabilitado={parado} aoTocar={aoUsar} />
+    <View role="listitem" style={{ width: capa }}>
+      <Pressable accessibilityRole="link" accessibilityLabel={`Usar a sugestão ${sugestao.titulo}. ${sugestao.objetivo}. ${paginas}`} {...propsDeLink(href, () => router.push(href))}>
+        {(estado) => (
+          <>
+            <Capa documento={novoPost(marca, sugestao).documento} marca={marca} largura={capa} realce={sobre(estado)} baixar={SEM_IMAGEM} />
+            <View style={estilos.textos}>
+              <Texto variante="bloco" numberOfLines={2}>{sugestao.titulo}</Texto>
+              <Texto variante="pequeno">{paginas}</Texto>
+            </View>
+          </>
+        )}
+      </Pressable>
     </View>
   );
 }
 
-function CartaoDoPost({ post, marca, hoje, aoExcluir }: { post: ResumoDoPost; marca: MarcaDoPost; hoje: string; aoExcluir: () => void }) {
+/** O primeiro cartão. `aoTocar` abre a escolha; sem o Over só há o post em branco, e o cartão vai direto a ele. */
+function CartaoNovo({ capa, aoTocar }: { capa: number; aoTocar: (() => void) | null }) {
   const { cores } = useTema();
+  return (
+    <View role="listitem" style={{ width: capa }}>
+      <Pressable accessibilityRole={aoTocar ? 'button' : 'link'} accessibilityLabel="Novo post" aria-haspopup={aoTocar ? 'dialog' : undefined}
+        {...(aoTocar ? { onPress: aoTocar } : propsDeLink(EM_BRANCO, () => router.push(EM_BRANCO)))}
+        style={(estado) => [estilos.novo, { width: capa, height: alturaDaCapa(capa), borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.superficie }]}>
+        <Plus size={32} color={cores.acao} strokeWidth={2} />
+        <Texto variante="bloco">Novo post</Texto>
+      </Pressable>
+    </View>
+  );
+}
+
+function CartaoDoPost({ post, marca, capa, hoje, aoAbrirMenu }: { post: ResumoDoPost; marca: MarcaDoPost; capa: number; hoje: string; aoAbrirMenu: () => void }) {
   const href = `/treinador/posts/${post.id}` as const;
   const paginas = `${contagemDePaginas(post.paginas)} · ${NOMES_DO_FORMATO[post.capa.formato]}`;
   const quando = `Salvo: ${quandoDaConversa(post.atualizadoEm, hoje)}`;
   return (
-    <View role="listitem" style={[estilos.cartao, estilos.doPost, { backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}>
-      <Pressable accessibilityRole="link" accessibilityLabel={`Abrir ${post.titulo}. ${paginas}. ${quando}`} {...propsDeLink(href, () => router.push(href))}
-        style={(estado) => [estilos.abrir, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
-        <View aria-hidden importantForAccessibility="no-hide-descendants" style={estilos.capa}>
-          <PreviaDaPagina documento={post.capa} pagina={post.capa.paginas[0]} marca={marca} largura={LARGURA_DA_CAPA} nome="Capa" baixar={(imagemId) => baixarImagemDoPost(post.id, imagemId)} />
-        </View>
-        <View style={estilos.textos}>
-          <Texto variante="bloco" numberOfLines={3}>{post.titulo}</Texto>
-          <Texto variante="pequeno">{paginas}</Texto>
-          <Texto variante="pequeno">{quando}</Texto>
-        </View>
+    <View role="listitem" style={{ width: capa }}>
+      <Pressable accessibilityRole="link" accessibilityLabel={`Abrir ${post.titulo}. ${paginas}. ${quando}`} {...propsDeLink(href, () => router.push(href))}>
+        {(estado) => (
+          <>
+            <Capa documento={post.capa} marca={marca} largura={capa} realce={sobre(estado)} baixar={(imagemId) => baixarImagemDoPost(post.id, imagemId)} />
+            <View style={[estilos.textos, estilos.aoLadoDoMenu]}>
+              <Texto variante="bloco" numberOfLines={2}>{post.titulo}</Texto>
+              <Texto variante="pequeno">{paginas}</Texto>
+              <Texto variante="pequeno">{quando}</Texto>
+            </View>
+          </>
+        )}
       </Pressable>
-      <View style={estilos.lixeira}><IconeBotao Icone={Trash2} rotulo={`Excluir ${post.titulo}`} cor={cores.perigo} aoTocar={aoExcluir} /></View>
+      <View style={[estilos.menu, { top: alturaDaCapa(capa) + espaco(0.5) }]}><IconeBotao Icone={Ellipsis} rotulo={`Mais ações de ${post.titulo}`} aoTocar={aoAbrirMenu} /></View>
+    </View>
+  );
+}
+
+/** Todas as capas ocupam o lugar de um Feed (4:5): a grade fica alinhada e o Stories aparece inteiro, sem corte. */
+const alturaDaCapa = (largura: number) => Math.round((largura * ALTURAS.FEED) / LARGURA_DA_ARTE);
+function Capa({ documento, marca, largura, realce, baixar }: { documento: DocumentoDoPost; marca: MarcaDoPost; largura: number; realce: boolean; baixar: (imagemId: string) => Promise<Blob> }): ReactNode {
+  const { cores } = useTema();
+  const altura = alturaDaCapa(largura);
+  const cabe = Math.floor(Math.min(largura, (altura * LARGURA_DA_ARTE) / ALTURAS[documento.formato])) - 2;
+  return (
+    <View aria-hidden importantForAccessibility="no-hide-descendants"
+      style={[estilos.capa, { width: largura, height: altura, backgroundColor: cores.superficie2, borderColor: realce ? cores.bordaCampo : cores.divisor }]}>
+      <PreviaDaPagina documento={documento} pagina={documento.paginas[0]} marca={marca} largura={cabe} nome="Capa" baixar={baixar} />
     </View>
   );
 }
@@ -171,11 +204,10 @@ function CartaoDoPost({ post, marca, hoje, aoExcluir }: { post: ResumoDoPost; ma
 const estilos = StyleSheet.create({
   secao: { gap: espaco(2) },
   topo: { gap: espaco(0.5) },
-  cartao: { flexGrow: 1, borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(2), justifyContent: 'space-between' },
-  doPost: { padding: 0, gap: 0, flexDirection: 'row', overflow: 'hidden' },
-  linha: { flexDirection: 'row', gap: espaco(2) },
-  abrir: { flex: 1, minWidth: 0, flexDirection: 'row', gap: espaco(2), padding: espaco(2) },
-  capa: { width: LARGURA_DA_CAPA, borderRadius: 8, overflow: 'hidden', alignSelf: 'flex-start' },
-  textos: { flex: 1, minWidth: 0, gap: espaco(0.5) },
-  lixeira: { padding: espaco(1) },
+  capas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: VAO_DAS_CAPAS, rowGap: espaco(3) },
+  capa: { borderWidth: 1, borderRadius: RAIO, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  novo: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO, alignItems: 'center', justifyContent: 'center', gap: espaco(1), padding: espaco(1) },
+  textos: { paddingTop: espaco(1), gap: espaco(0.25) },
+  aoLadoDoMenu: { paddingRight: espaco(5) },
+  menu: { position: 'absolute', right: -espaco(0.75) },
 });

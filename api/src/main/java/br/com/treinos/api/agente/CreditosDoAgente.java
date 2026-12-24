@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.conta.PlanoDaConsultoria;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,20 +69,23 @@ public class CreditosDoAgente {
     private final AgenteSaldoRepository saldos;
     private final AgenteReservaDeLeituraRepository leituras;
     private final AgenteProperties propriedades;
+    private final PlanoDaConsultoria plano;
     private final Clock relogio;
     private final Map<UUID, Semaphore> turnos = new ConcurrentHashMap<>();
 
     @Autowired
-    public CreditosDoAgente(AgenteSaldoRepository saldos, AgenteReservaDeLeituraRepository leituras, AgenteProperties propriedades) {
-        this(saldos, leituras, propriedades, Clock.systemUTC());
+    public CreditosDoAgente(AgenteSaldoRepository saldos, AgenteReservaDeLeituraRepository leituras, AgenteProperties propriedades,
+                            PlanoDaConsultoria plano) {
+        this(saldos, leituras, propriedades, plano, Clock.systemUTC());
     }
 
     /** Relógio injetado só para o teste da virada do mês. */
     CreditosDoAgente(AgenteSaldoRepository saldos, AgenteReservaDeLeituraRepository leituras, AgenteProperties propriedades,
-                     Clock relogio) {
+                     PlanoDaConsultoria plano, Clock relogio) {
         this.saldos = saldos;
         this.leituras = leituras;
         this.propriedades = propriedades;
+        this.plano = plano;
         this.relogio = relogio;
     }
 
@@ -191,7 +195,7 @@ public class CreditosDoAgente {
     @Transactional(readOnly = true)
     public Saldo saldo() {
         var linha = saldos.daConsultoria();
-        long franquia = propriedades.getFranquiaMensalPadrao();
+        long franquia = franquiaMensal();
         LocalDate hoje = hoje();
         boolean venceu = linha.isEmpty() || hoje.isAfter(linha.get().getCicloFim());
         long usados = venceu ? 0 : linha.get().getUsadosNoCiclo();
@@ -216,11 +220,17 @@ public class CreditosDoAgente {
 
     /** Tira até {@code creditos}, primeiro da franquia do ciclo e depois do saldo avulso. */
     private Reserva usar(AgenteSaldo s, long creditos, Instant agora) {
-        long mensal = Math.min(creditos, Math.max(0, propriedades.getFranquiaMensalPadrao() - s.getUsadosNoCiclo()));
+        long mensal = Math.min(creditos, Math.max(0, franquiaMensal() - s.getUsadosNoCiclo()));
         long avulso = Math.min(creditos - mensal, s.getSaldoAvulso());
         s.usarDoMes(mensal, agora);
         s.usarDoAvulso(avulso, agora);
         return new Reserva(mensal, avulso, s.getCicloInicio());
+    }
+
+    /** A do plano de agora, lida a cada operação: o já usado no mês continua contando quando o plano muda. */
+    private long franquiaMensal() {
+        return plano.direitosAplicados().map(d -> propriedades.franquiaDoPlano(d.planoCodigo(), d.situacao()))
+                .orElseGet(propriedades::getFranquiaMensalPadrao);
     }
 
     private void virarCicloSeVenceu(AgenteSaldo s) {

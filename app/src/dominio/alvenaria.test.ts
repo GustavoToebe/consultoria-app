@@ -1,4 +1,4 @@
-import { colunasDaAlvenaria, corteEmDuasColunas, posicoesDaAlvenaria } from './alvenaria';
+import { colunasDaAlvenaria, corteEmDuasColunas, grupoDomina, posicoesDaAlvenaria } from './alvenaria';
 
 // Pesos do acesso total no hub (itens + 1): Sua conta 5, Consultoria 5, Equipe 4, Alunos e atendimento 8, Financeiro 4,
 // Dados 3, Ajuda 3.
@@ -51,6 +51,15 @@ describe('posicoesDaAlvenaria', () => {
   it('o primeiro de cada coluna fica no topo mesmo com altura ainda não medida (0); coluna vazia não conta', () => {
     expect(posicoesDaAlvenaria([0, 0, 1], [0, 40, 10], 3, 24)).toEqual({ topos: [0, 24, 0], altura: 64 });
     expect(posicoesDaAlvenaria([], [], 2, 24)).toEqual({ topos: [], altura: 0 });
+  });
+});
+
+describe('grupoDomina', () => {
+  it('um grupo só ou com mais de 60% do peso domina; grupos parecidos, não', () => {
+    expect(grupoDomina([26])).toBe(true);
+    expect(grupoDomina([3, 22, 2])).toBe(true);
+    expect(grupoDomina([6, 4, 5, 3, 4, 6, 3, 4])).toBe(false);
+    expect(grupoDomina([])).toBe(false);
   });
 });
 

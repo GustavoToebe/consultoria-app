@@ -1,8 +1,16 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 
-import { TelaDoPost } from '../../../treinador/posts/TelaDoPost';
+import { POST_NOVO, TelaDoPost } from '../../../treinador/posts/TelaDoPost';
 
+/** `/novo` (com `sugestao` ou `over=1`) ou o id. Ao ser salvo, o post novo ganha o endereço dele sem remontar a tela. */
 export default function PostAberto() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <TelaDoPost key={id} id={id} />;
+  const { id, sugestao, over } = useLocalSearchParams<{ id: string; sugestao?: string; over?: string }>();
+  const [criado, setCriado] = useState<string | null>(null);
+  const aoCriar = useCallback((novo: string) => {
+    setCriado(novo);
+    router.setParams({ id: novo, sugestao: undefined, over: undefined });
+  }, []);
+  const aberto = id === criado ? POST_NOVO : id;
+  return <TelaDoPost key={aberto} id={aberto} sugestao={sugestao} escrever={over === '1'} aoCriar={aoCriar} />;
 }

@@ -58,8 +58,8 @@ jest.mock('../components/ui/alert-dialog', () => {
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 
-function Editor({ salvar }: { salvar?: () => Promise<boolean> }) {
-  useGuardaDeSaida(true, salvar, { nome: 'Treino de Ana' });
+function Editor({ salvar, rotuloDoSalvar, descartar }: { salvar?: () => Promise<boolean>; rotuloDoSalvar?: string; descartar?: () => void }) {
+  useGuardaDeSaida(true, salvar, { nome: 'Treino de Ana', rotuloDoSalvar }, { descartar });
   const { confirmar } = useSaidaGuardada();
   return <Pressable accessibilityLabel="Ir para Alunos" onPress={() => confirmar(saiu)} />;
 }
@@ -76,9 +76,9 @@ const tocar = async (r: ReactTestRenderer, rotulo: string) => {
 };
 const aberta = (r: ReactTestRenderer) => r.root.findAll((n) => n.props.accessibilityLabel === 'Sair sem salvar?' && typeof n.type === 'string').length > 0;
 
-async function abrir(salvar?: () => Promise<boolean>) {
+async function abrir(salvar?: () => Promise<boolean>, resto: { rotuloDoSalvar?: string; descartar?: () => void } = {}) {
   let r!: ReactTestRenderer;
-  await Renderer.act(async () => { r = Renderer.create(<GuardaDeSaida><Editor salvar={salvar} /></GuardaDeSaida>); });
+  await Renderer.act(async () => { r = Renderer.create(<GuardaDeSaida><Editor salvar={salvar} {...resto} /></GuardaDeSaida>); });
   await tocar(r, 'Ir para Alunos');
   expect(aberta(r)).toBe(true);
   return r;
@@ -137,6 +137,19 @@ describe('janela "Sair sem salvar?"', () => {
     expect(saiu).toHaveBeenCalledTimes(1);
     expect(salvar).not.toHaveBeenCalled();
     expect(aberta(r)).toBe(false);
+  });
+
+  it('a tela dá o nome do salvar e o que desfazer: só o "Sair sem salvar" descarta, e antes de sair', async () => {
+    const descartar = jest.fn(() => expect(saiu).not.toHaveBeenCalled());
+    const r = await abrir(() => Promise.resolve(true), { rotuloDoSalvar: 'Salvar rascunho', descartar });
+    await tocar(r, 'Salvar rascunho');
+    expect(saiu).toHaveBeenCalledTimes(1);
+    expect(descartar).not.toHaveBeenCalled();
+    saiu.mockClear();
+    const r2 = await abrir(() => Promise.resolve(true), { rotuloDoSalvar: 'Salvar rascunho', descartar });
+    await tocar(r2, 'Sair sem salvar');
+    expect(descartar).toHaveBeenCalledTimes(1);
+    expect(saiu).toHaveBeenCalledTimes(1);
   });
 });
 
