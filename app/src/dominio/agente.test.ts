@@ -1,7 +1,7 @@
 import type { AcaoDoAgente, AlteracaoDoAgente, RespostaDoAgente, SaldoDoAgente } from '../api/tipos';
 import {
-  acaoFoiRecusada, alvoDoCaminho, assistenteVisivel, buscarPreferencias, comPlanoPublicado, contextoDaRota, contextoDoPedido, conversaRelida, creditosParaTela, erroDaPreferencia, erroDoNomeDoAgente, falhaDoEnvio, comArtigo,
-  lerMudanca, linhasDaAlteracao, modoDaConversa, nomeDigitadoConfere, nomeNoAlvo, pedidoChegou, passosForaDosCartoes, podeDesfazer, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, semOPlano, situacaoDaPublicacao, situacaoNaTela, SEM_RESPOSTA, sugestoes, tirarPedeConversaNova, trocaDaResposta,
+  acaoFoiRecusada, alvoDoCaminho, assistenteVisivel, buscarPreferencias, comPlanoPublicado, contextoDaRota, contextoDoPedido, conversaRelida, creditosParaTela, erroDaPreferencia, falhaDoEnvio, gruposDePedidos, botoesDoGuia, ALUNO_DESTA_TELA,
+  lerMudanca, linhasDaAlteracao, modoDaConversa, nomeDigitadoConfere, nomeNoAlvo, pedidoChegou, passosForaDosCartoes, podeDesfazer, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, semOPlano, situacaoDaPublicacao, situacaoNaTela, SEM_RESPOSTA, tirarPedeConversaNova, trocaDaResposta,
 } from './agente';
 
 const saldo = (p: Partial<SaldoDoAgente> = {}): SaldoDoAgente => ({
@@ -141,14 +141,54 @@ it('conversa reaberta: a resposta em branco de agora há pouco ainda está a cam
     .toEqual(['Hoje, 14:05', 'Ontem, 22:00', '02/11/2026, 09:00']);
 });
 
-it('sugestões só do que o perfil pode ver', () => {
-  const ana = { id: 'a1', nome: 'Ana Souza' };
-  expect(sugestoes(null, null, () => false)).toEqual([]);
-  expect(sugestoes(null, null, () => true)).toHaveLength(4);
-  expect(sugestoes(ana, null, () => true)).toHaveLength(4);
-  expect(sugestoes(ana, null, (c) => c === 'TREINO_LER').map((s) => s.rotulo)).toEqual(['Revisar o rascunho do treino', 'Resumir o treino por dia']);
-  expect(sugestoes(ana, 'treino', () => true).every((s) => !/dieta|alimento/i.test(s.rotulo))).toBe(true);
-  expect(sugestoes(ana, 'dieta', () => true).every((s) => !/treino|exercício/i.test(s.rotulo))).toBe(true);
+describe('grupos de pedidos da tela inicial', () => {
+  const tudo = () => true;
+  const chaves = (plano: 'treino' | 'dieta' | 'mobilidade' | null, pode: (c: string) => boolean) => gruposDePedidos(plano, pode).map((g) => g.chave);
+  const rotulos = (pode: (c: string) => boolean) => gruposDePedidos(null, pode).flatMap((g) => g.pedidos.map((p) => p.rotulo));
+
+  it('com tudo liberado são os quatro, cada um com 2 ou 3 pedidos, e nenhum pede alteração', () => {
+    const grupos = gruposDePedidos(null, tudo);
+    expect(grupos.map((g) => g.titulo)).toEqual(['Treino', 'Dieta', 'Biblioteca', 'Dúvidas do app']);
+    expect(grupos.every((g) => g.frase && g.pedidos.length >= 2 && g.pedidos.length <= 3)).toBe(true);
+    for (const p of grupos.flatMap((g) => g.pedidos)) {
+      expect(p.exige.every((c) => c.endsWith('_LER'))).toBe(true);
+      expect(p.texto('Ana Souza')).toMatch(/^(Resuma|Revise|Quais|Como|Onde|O que) /);
+    }
+  });
+  it('no treino e na dieta, o grupo daquele plano vem primeiro e os outros ficam na ordem', () => {
+    expect(chaves('treino', tudo)).toEqual(['treino', 'dieta', 'biblioteca', 'duvidas']);
+    expect(chaves('dieta', tudo)).toEqual(['dieta', 'treino', 'biblioteca', 'duvidas']);
+    expect(chaves('mobilidade', tudo)).toEqual(chaves(null, tudo));
+    // Sem poder ver a dieta, estar na dieta não traz o grupo de volta.
+    expect(chaves('dieta', (c) => c !== 'DIETA_LER')).toEqual(['treino', 'biblioteca', 'duvidas']);
+  });
+  it('sem permissão, o pedido some e o grupo sem pedido também', () => {
+    // A Ajuda não pede permissão: a dúvida do app sobra sempre.
+    expect(chaves(null, () => false)).toEqual(['duvidas']);
+    const so = (...codigos: string[]) => (c: string) => codigos.includes(c);
+    expect(chaves(null, so('ALUNO_LER', 'TREINO_LER'))).toEqual(['treino', 'duvidas']);
+    // Sem ler aluno não há de quem falar.
+    expect(chaves(null, (c) => c !== 'ALUNO_LER')).toEqual(['biblioteca', 'duvidas']);
+    expect(rotulos(so('BIBLIOTECA_LER')).slice(0, 2)).toEqual(['Procurar um exercício', 'Ver os macros de um alimento']);
+  });
+  it('com aluno, o nome dele vai na frase; o da biblioteca não fala de aluno; nenhuma frase fica pela metade', () => {
+    const pedidos = gruposDePedidos(null, tudo).flatMap((g) => g.pedidos);
+    for (const p of pedidos) {
+      const texto = p.texto('Ana Souza');
+      expect(texto.includes('Ana Souza')).toBe(p.deAluno);
+      expect(texto).toBe(texto.trim());
+      expect(texto).not.toMatch(/[:,]$|\b(de|do|da|por|no|na)$/);
+      expect(p.texto(ALUNO_DESTA_TELA)).not.toContain(ALUNO_DESTA_TELA);
+    }
+    expect(pedidos.find((p) => p.rotulo === 'Resumir o treino')?.texto('Ana Souza')).toBe('Resuma o treino de Ana Souza');
+    expect(pedidos.find((p) => p.rotulo === 'Resumir o treino')?.texto(ALUNO_DESTA_TELA)).toBe('Resuma o treino deste aluno');
+  });
+});
+
+it('o guia só explica o botão que existe naquele tamanho de tela', () => {
+  expect(botoesDoGuia('folha', false, false)).toEqual(['creditos', 'novaConversa', 'mais', 'fechar', 'contexto', 'enviar']);
+  expect(botoesDoGuia('flutuante', true, false)).toEqual(['creditos', 'novaConversa', 'mais', 'expandir', 'minimizar', 'contexto', 'enviar']);
+  expect(botoesDoGuia('coluna', true, true)).toContain('recolher');
 });
 
 it('a conversa flutua, vira coluna expandida e ocupa a tela onde não cabe', () => {
@@ -159,12 +199,7 @@ it('a conversa flutua, vira coluna expandida e ocupa a tela onde não cabe', () 
   expect([modo(1280, false, 499), modo(1280, true, 499)]).toEqual(['folha', 'coluna']);
 });
 
-it('identidade: nome, artigo e preferência', () => {
-  expect(erroDoNomeDoAgente(' ')).toBe('Dê um nome ao assistente.');
-  expect(erroDoNomeDoAgente('x'.repeat(31))).toContain('até 30');
-  expect(erroDoNomeDoAgente('Over!')).toContain('Use só letras');
-  expect(erroDoNomeDoAgente("Zé D'Ávila-2.0")).toBeNull();
-  expect([comArtigo('Over'), comArtigo('Ana')]).toEqual(['o Over', 'Ana']);
+it('preferência: vazia e longa demais', () => {
   expect(erroDaPreferencia('  ')).toBe('Escreva a preferência.');
   expect(erroDaPreferencia('a'.repeat(241))).toContain('241');
   expect(erroDaPreferencia('ok')).toBeNull();

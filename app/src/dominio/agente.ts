@@ -1,4 +1,5 @@
-import type { AcaoDoAgente, AcaoSensivel, AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, IdentidadeDoAgente, PreferenciaDoAgente, PublicacaoDoAgente, RespostaDoAgente, SaldoDoAgente, SituacaoDaAcao, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { AcaoDoAgente, AcaoSensivel, AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, PreferenciaDoAgente, PublicacaoDoAgente, RespostaDoAgente, SaldoDoAgente, SituacaoDaAcao, TipoPlano, TomDoAgente } from '../api/tipos';
+import { BOTOES_DO_OVER, GRUPOS_DO_OVER } from '../ajuda/conteudo';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { inteiroComMilhar } from './formatos';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
@@ -196,41 +197,85 @@ export function podeDesfazer(mensagens: readonly Pick<MensagemNaTela, 'alteracoe
 
 export const tipoDoPlano = (a: Pick<AlteracaoDoAgente, 'tipo'>): 'treino' | 'dieta' => (a.tipo === 'TREINO' ? 'treino' : 'dieta');
 
-export interface Sugestao {
+// ---- Tela inicial: grupos de pedidos prontos ----
+
+/** Enquanto o nome não chega, o aluno do contexto se chama assim; no pedido vira "deste aluno". */
+export const ALUNO_DESTA_TELA = 'Aluno desta tela';
+export const ALUNO_DA_CONVERSA = 'Aluno da conversa';
+/** "de Ana Souza", para o fim dos pedidos. */
+const deQuem = (nome: string): string => ([ALUNO_DESTA_TELA, ALUNO_DA_CONVERSA].includes(nome) ? 'deste aluno' : `de ${nome}`);
+
+export type ChaveDoGrupo = keyof typeof GRUPOS_DO_OVER;
+
+export interface PedidoPronto {
   rotulo: string;
-  /** O que vai para o campo; o que termina em espaço espera a pessoa completar. */
-  pedido: string;
+  /** O perfil precisa de todas; pedido de aluno exige também `ALUNO_LER`. */
+  exige: readonly string[];
+  /** `false`: não fala de aluno nenhum, e vai para o campo sem escolher um. */
+  deAluno: boolean;
+  /** A frase inteira que vai para o campo. */
+  texto: (nomeDoAluno: string) => string;
 }
 
-/**
- * Pedidos prontos da conversa vazia, pela tela aberta: só o que as ferramentas dele fazem hoje e o perfil pode. Ele acha o
- * aluno pelo nome e lê o rascunho dos planos; não sabe quem está sem treino publicado, então isso não se sugere.
- */
-export function sugestoes(aluno: AlunoDoContexto | null, plano: TipoPlano | null, pode: (codigo: string) => boolean): Sugestao[] {
-  const se = (codigo: string, rotulo: string, pedido: string) => (pode(codigo) ? [{ rotulo, pedido }] : []);
-  if (!aluno) {
-    return [
-      ...(pode('ALUNO_LER') ? [
-        ...se('TREINO_LER', 'Resumir o treino de um aluno', 'Resuma o treino de '),
-        ...se('DIETA_LER', 'Resumir a dieta de um aluno', 'Resuma a dieta de '),
-      ] : []),
-      ...se('BIBLIOTECA_LER', 'Procurar um exercício na biblioteca', 'Quais exercícios da biblioteca têm no nome '),
-      ...se('BIBLIOTECA_LER', 'Ver os macros de um alimento', 'Quais são os macros de '),
-    ];
-  }
-  // O assistente só consulta: as sugestões não pedem alteração.
-  const treino = [
-    ...se('TREINO_LER', 'Revisar o rascunho do treino', 'Revise o rascunho do treino e aponte o que falta ou se repete'),
-    ...se('TREINO_LER', 'Resumir o treino por dia', 'Resuma o treino por dia'),
-  ];
-  const dieta = [
-    ...se('DIETA_LER', 'Revisar o rascunho da dieta', 'Revise o rascunho da dieta e aponte o que falta ou se repete'),
-    ...se('DIETA_LER', 'Resumir a dieta por refeição', 'Resuma a dieta por refeição'),
-  ];
-  if (plano === 'treino') return treino;
-  if (plano === 'dieta') return dieta;
-  return [...treino.slice(0, 2), ...dieta.slice(0, 2)];
+export interface GrupoDePedidos {
+  chave: ChaveDoGrupo;
+  titulo: string;
+  frase: string;
+  pedidos: PedidoPronto[];
 }
+
+const doAluno = (rotulo: string, exige: readonly string[], frase: (de: string) => string): PedidoPronto =>
+  ({ rotulo, exige, deAluno: true, texto: (nome) => frase(deQuem(nome)) });
+const semAluno = (rotulo: string, exige: readonly string[], frase: string): PedidoPronto => ({ rotulo, exige, deAluno: false, texto: () => frase });
+
+/**
+ * O que o Over sabe fazer hoje, e ele só consulta: nenhum pedido daqui pede alteração (as ferramentas do pacote `agente` da API), com a permissão que cada uma confere. Ferramenta
+ * nova dele = uma linha aqui; o título e a frase do grupo moram em `ajuda/conteudo.ts`, porque a Ajuda diz o mesmo. Na
+ * ordem de importância: a tela mostra os `PEDIDOS_POR_GRUPO` primeiros que o perfil pode.
+ */
+const PEDIDOS: Readonly<Record<ChaveDoGrupo, readonly PedidoPronto[]>> = {
+  treino: [
+    doAluno('Resumir o treino', ['TREINO_LER'], (de) => `Resuma o treino ${de}`),
+    doAluno('Revisar o rascunho', ['TREINO_LER'], (de) => `Revise o rascunho do treino ${de} e aponte o que falta ou se repete`),
+  ],
+  dieta: [
+    doAluno('Resumir a dieta', ['DIETA_LER'], (de) => `Resuma a dieta ${de}`),
+    doAluno('Revisar o rascunho', ['DIETA_LER'], (de) => `Revise o rascunho da dieta ${de} e aponte o que falta ou se repete`),
+  ],
+  biblioteca: [
+    semAluno('Procurar um exercício', ['BIBLIOTECA_LER'], 'Quais exercícios da biblioteca têm remada no nome?'),
+    semAluno('Ver os macros de um alimento', ['BIBLIOTECA_LER'], 'Quais são os macros do arroz branco cozido?'),
+  ],
+  duvidas: [
+    semAluno('Saber como fazer', [], 'Como eu publico um treino?'),
+    semAluno('Achar onde fica', [], 'Onde eu cadastro um exercício na biblioteca?'),
+    semAluno('Saber o que o aluno vê', [], 'O que o aluno vê quando eu publico um treino?'),
+  ],
+};
+const PEDIDOS_POR_GRUPO = 3;
+
+/**
+ * Os grupos da conversa vazia: só o que o perfil pode (grupo sem pedido some) e, no editor de um treino ou de uma dieta, o
+ * grupo daquele plano primeiro. O aluno não muda a lista: sem um no contexto, a tela pergunta de quem é antes de escrever.
+ */
+export function gruposDePedidos(plano: TipoPlano | null, pode: (codigo: string) => boolean): GrupoDePedidos[] {
+  const grupos = (Object.keys(PEDIDOS) as ChaveDoGrupo[]).map((chave) => ({
+    chave, ...GRUPOS_DO_OVER[chave],
+    pedidos: PEDIDOS[chave].filter((p) => p.exige.every(pode) && (!p.deAluno || pode('ALUNO_LER'))).slice(0, PEDIDOS_POR_GRUPO),
+  })).filter((g) => g.pedidos.length > 0);
+  return [...grupos.filter((g) => g.chave === plano), ...grupos.filter((g) => g.chave !== plano)];
+}
+
+// ---- Guia "Como usar" ----
+
+export type BotaoDoGuia = keyof typeof BOTOES_DO_OVER;
+/** Só o que existe na conversa deste tamanho: no celular não há Expandir, e quem fecha é o X da folha. */
+export const botoesDoGuia = (modo: ModoDaConversa, temTamanho: boolean, expandida: boolean): BotaoDoGuia[] => [
+  'creditos', 'novaConversa', 'mais',
+  ...(temTamanho ? [expandida ? 'recolher' as const : 'expandir' as const] : []),
+  modo === 'folha' ? 'fechar' : 'minimizar',
+  'contexto', 'enviar',
+];
 
 // ---- Onde a conversa abre ----
 
@@ -249,19 +294,8 @@ export function modoDaConversa(janela: { largura: number; altura: number }, expa
 
 // ---- Identidade e preferências ----
 
-export const IDENTIDADE_PADRAO: IdentidadeDoAgente = { nome: 'Over', estiloAvatar: 'ORBE', tom: 'DIRETO', temAvatarProprio: false, versao: null };
-
-/** "o Over", mas "Ana": o artigo só no nome de fábrica (o que a consultoria deu não tem gênero conhecido). */
-export const comArtigo = (nome: string): string => (nome === IDENTIDADE_PADRAO.nome ? `o ${nome}` : nome);
-
-export const NOME_MAXIMO_DO_AGENTE = 30;
-/** O mesmo da API (`IdentidadeDoAgente`). */
-export function erroDoNomeDoAgente(nome: string): string | null {
-  const n = nome.trim();
-  if (!n) return 'Dê um nome ao assistente.';
-  if (n.length > NOME_MAXIMO_DO_AGENTE) return `Use até ${NOME_MAXIMO_DO_AGENTE} caracteres.`;
-  return /^[\p{L}\p{N} .'-]+$/u.test(n) ? null : 'Use só letras, números, espaço, ponto, apóstrofo ou hífen.';
-}
+/** O nome dele, igual para todas as consultorias. */
+export const NOME_DO_AGENTE = 'Over';
 
 export const TONS_DO_AGENTE: readonly { valor: TomDoAgente; rotulo: string; descricao: string }[] = [
   { valor: 'DIRETO', rotulo: 'Direto', descricao: 'Respostas curtas e objetivas.' },
@@ -269,11 +303,28 @@ export const TONS_DO_AGENTE: readonly { valor: TomDoAgente; rotulo: string; desc
   { valor: 'PARCEIRO', rotulo: 'Parceiro', descricao: 'Próximo e amigável, como um colega de equipe.' },
 ];
 
+/** A mesma resposta em cada jeito, para a prévia das Configurações. Nada aqui é de aluno de verdade. */
+export const EXEMPLO_DO_JEITO: Readonly<{ pedido: string; respostas: Readonly<Record<TomDoAgente, string>> }> = {
+  pedido: 'Revise o treino A da Ana Exemplo',
+  respostas: {
+    DIRETO: 'Falta o descanso no supino reto. O resto está completo.',
+    DETALHISTA: 'São 5 exercícios e 18 séries. No supino reto falta o descanso; os outros compostos usam 90 segundos. Nenhum exercício se repete no dia.',
+    PARCEIRO: 'O treino está quase pronto! Só faltou o descanso do supino reto. Quer que eu olhe a dieta dela também?',
+  },
+};
+
 export const CATEGORIAS_DA_PREFERENCIA: readonly { valor: CategoriaDaPreferencia; rotulo: string }[] = [
   { valor: 'TREINO', rotulo: 'Treino' },
   { valor: 'DIETA', rotulo: 'Dieta' },
   { valor: 'APELIDO', rotulo: 'Apelido' },
   { valor: 'ESTILO', rotulo: 'Estilo de resposta' },
+];
+
+/** Na lista vazia: o toque enche o formulário, e a pessoa ajusta e salva. */
+export const EXEMPLOS_DE_PREFERENCIA: readonly { categoria: CategoriaDaPreferencia; texto: string }[] = [
+  { categoria: 'TREINO', texto: '3 séries nos isolados' },
+  { categoria: 'TREINO', texto: 'Descanso de 90 segundos nos compostos' },
+  { categoria: 'DIETA', texto: 'Troque alimento só por outro do mesmo grupo' },
 ];
 
 export const PREFERENCIAS_MAXIMAS = 50;
