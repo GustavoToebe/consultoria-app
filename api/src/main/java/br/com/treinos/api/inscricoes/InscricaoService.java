@@ -75,6 +75,8 @@ public class InscricaoService {
     /** Limite do texto de "Outro" do plano (V116, {@code varchar(120)}). */
     static final int PLANO_OUTRO_MAXIMO = 120;
     static final Duration JANELA_DO_TETO = Duration.ofHours(24);
+    /** {@code origem_link} do interessado que chegou pela busca de profissionais (entra como campanha no CRM). */
+    static final String ORIGEM_DO_PERFIL = "busca-profissionais";
     private static final Duration JANELA_DO_REENVIO = Duration.ofMinutes(10);
 
     private final InscricaoRepository inscricoes;
@@ -400,6 +402,44 @@ public class InscricaoService {
     private static ConflictException perguntasAlteradas() {
         return new ConflictException("A consultoria mudou as perguntas enquanto você preenchia. Confira as perguntas e envie de novo.",
                 "PERGUNTAS_ALTERADAS");
+    }
+
+    /** Planos à mostra na inscrição, com preço: o perfil profissional público mostra os mesmos. */
+    @Transactional(readOnly = true)
+    public List<InscricaoDtos.PlanoDaPagina> planosAMostrar() {
+        return planosComerciais.doFormularioPadrao();
+    }
+
+    /**
+     * "Quero conversar" do perfil profissional (com a consultoria do perfil no {@code TenantContext}): vira interessado no CRM, com o
+     * texto consentido e o profissional como responsável. O mesmo WhatsApp com inscrição em atendimento não duplica: só registra
+     * que a pessoa pediu contato de novo, no máximo uma vez por dia. Entra no teto diário do link público. Nunca cria aluno.
+     */
+    @Transactional
+    public void registrarInteresse(String nome, String whatsappBruto, String consentimento, UUID profissional, String nomeDoProfissional) {
+        consultorias.travar(TenantContext.get()); // de dois envios iguais, o segundo já vê o primeiro
+        String whatsapp = Formatos.telefone(whatsappBruto);
+        // O teto vem antes de procurar o número: com ele cheio, número conhecido e desconhecido recebem a mesma resposta.
+        if (inscricoes.countByOrigemCadastroAndCriadaEmAfter(OrigemCadastro.LINK_PUBLICO,
+                Instant.now().minus(JANELA_DO_TETO)) >= limiteDiario) {
+            throw new MuitasRequisicoesException(JANELA_DO_TETO.toSeconds());
+        }
+        String resumo = "Quero conversar pela busca de profissionais, no perfil de " + nomeDoProfissional;
+        var aberta = inscricoes.findFirstByWhatsappAndSituacaoInOrderByCriadaEmDesc(whatsapp,
+                List.of(SituacaoInscricao.NOVA, SituacaoInscricao.EM_CONTATO, SituacaoInscricao.EM_NEGOCIACAO));
+        if (aberta.isPresent()) {
+            Inscricao i = aberta.get();
+            i.registrarCiencia(consentimento);
+            if (!historico.registradoDesde(i.getId(), resumo, Instant.now().minus(JANELA_DO_TETO))) {
+                historico.registrar(i, TipoEvento.CRIADA, null, null, resumo, null);
+                historico.atividade(i.getId());
+            }
+            return;
+        }
+        Inscricao nova = new Inscricao(nome, whatsapp, null, null, null, consentimento,
+                responsaveis.ativo(profissional) ? profissional : null, null);
+        nova.qualificar(null, null, null, null, ORIGEM_DO_PERFIL);
+        historico.registrar(inscricoes.saveAndFlush(nova), TipoEvento.CRIADA, null, null, resumo, null);
     }
 
     // ---- Fila da equipe ----

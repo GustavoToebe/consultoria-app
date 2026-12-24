@@ -110,6 +110,8 @@ Código analisado diretamente em origin/main, commit eb69ec9bf, confirmado contr
 
 **Aceite.** Uma lista e três fichas geram exatamente os cadastros e rascunhos selecionados. Interromper e retomar no celular não perde a revisão. Reenviar a confirmação não duplica dados nem dispara convites. Comparar quantidade de correções e tempo por ficha com o fluxo atual.
 
+**3A, onde a importação falhava (24/12).** Homônimos sem conflito se fundiam; ficha em 3 páginas com treino era recusada ao juntar; não havia excluir, girar nem trocar uma página; retomar perdia a conferência; as regras inventavam 8 a 12 repetições e 60 s; avaliação e anamnese não eram importadas; a dúvida não mostrava a origem; não havia câmera. Ainda sem prova: prints sobrepostos e foto inclinada (só com o provedor de IA real) e a comparação de correções e tempo por ficha (precisa de uso real). No modo sem IA, uma lista num arquivo só vira um grupo (listas vão pela planilha).
+
 **3B. Automações (04).** CandidatosDaAutomacao.java:80–106 e AutomacoesIntegrationTest.java:116,179 já tratam ausência, entrada, conclusão, semana, aniversário, horário e revisão. Reorganizar a tela pela pergunta “Quem recebe o quê e quando?”. Permitir partir de modelo, personalizar público, horário, canal e texto, testar com dados fictícios e visualizar os próximos destinatários antes de ativar. Mostrar a diferença entre aviso privado, rascunho para revisão e envio automático previamente aprovado.
 
 - Reunir histórico, respostas semanais, falhas e pendências de revisão no painel. Exibir motivo de não envio e próxima tentativa. Revalidar pausa, acesso, frequência, horário e preferência ao disparar. Evitar repetir a mesma ocorrência em dois canais sem escolha explícita.

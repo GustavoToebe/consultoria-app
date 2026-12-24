@@ -216,6 +216,14 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // Placas por exercício (V131): nenhuma escolha nos testes que não conferem isso (`rotasDePlacasETrocaLivre` troca).
     'GET /aluno/placas': { corpo: [] },
     'GET /alunos/{id}/placas': { corpo: [] },
+    // Aparelhos do aluno (V270): nada no servidor; o envio do cadastro é aceito como veio.
+    'GET /aluno/aparelhos': { corpo: [] },
+    'POST /aluno/aparelhos': (pedido, route) => {
+      const { aparelhos } = pedido.corpo as { aparelhos: ({ id: string; versaoBase: number } & Record<string, unknown>)[] };
+      return json(route, {
+        resultados: aparelhos.map(({ versaoBase, ...a }) => ({ id: a.id, situacao: 'ACEITO', motivo: null, aparelho: { ...a, versao: versaoBase + 1, ultimas: {} } })),
+      });
+    },
     // Meta de água do treinador no cadastro (21/12): nenhuma nos testes que não conferem isso (`agua-do-aluno.spec.ts` troca).
     'GET /alunos/{id}/agua/meta': { corpo: { metaMl: null, atualizadaEm: null } },
     ...respostas,

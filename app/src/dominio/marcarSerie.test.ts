@@ -93,15 +93,30 @@ describe('comPlacas: o que a série grava em placas', () => {
   });
 });
 
+describe('comPlacas com carga extra', () => {
+  const anilhas = [{ kg: 1.25, quantidade: 2 }];
+  const extra = (base: number) => ({ base: { valor: base, unidade: 'kg' as const }, adicional: { valor: 2.5, unidade: 'kg' as const }, anilhas });
+  it('a base são as placas de agora e a carga é a soma; o adicional e as anilhas ficam', () => {
+    expect(comPlacas({ carga: 6, cargaExtra: extra(999) }, 5)).toEqual({ carga: 32.5, placas: 6, pesoDaPlacaKg: 5, cargaExtra: extra(30) });
+  });
+  it('sem placas não há base: a composição sai junto', () => {
+    expect(comPlacas({ carga: null, cargaExtra: extra(30) }, 5)).toEqual({ carga: null, placas: null, pesoDaPlacaKg: null, cargaExtra: null });
+  });
+  it('o "Salvar treino" leva a composição, em placas e em kg', () => {
+    expect(gravacaoDaPreenchida(32.5, 6, true, 5, extra(30))).toEqual({ carga: 32.5, placas: 6, pesoDaPlacaKg: 5, cargaExtra: extra(30) });
+    expect(gravacaoDaPreenchida(32.5, null, false, null, extra(30))).toEqual({ carga: 32.5, placas: null, pesoDaPlacaKg: null, cargaExtra: extra(30) });
+  });
+});
+
 describe('gravacaoDaPreenchida ("Salvar treino" marca as preenchidas)', () => {
   it('em placas, as placas digitadas (rascunho ou registro desmarcado) com o peso de agora', () => {
-    expect(gravacaoDaPreenchida(30, 6, true, 7.5)).toEqual({ carga: 45, placas: 6, pesoDaPlacaKg: 7.5 });
+    expect(gravacaoDaPreenchida(30, 6, true, 7.5)).toMatchObject({ carga: 45, placas: 6, pesoDaPlacaKg: 7.5 });
   });
   it('em kg, ou sem placas digitadas: a carga em kg e placas nulas', () => {
-    expect(gravacaoDaPreenchida(30, 6, false, 5)).toEqual({ carga: 30, placas: null, pesoDaPlacaKg: null });
-    expect(gravacaoDaPreenchida(40, null, true, 5)).toEqual({ carga: 40, placas: null, pesoDaPlacaKg: null });
+    expect(gravacaoDaPreenchida(30, 6, false, 5)).toMatchObject({ carga: 30, placas: null, pesoDaPlacaKg: null });
+    expect(gravacaoDaPreenchida(40, null, true, 5)).toMatchObject({ carga: 40, placas: null, pesoDaPlacaKg: null });
   });
   it('placas fora da faixa caem para a carga em kg (nunca placas que não fecham com a carga)', () => {
-    expect(gravacaoDaPreenchida(30, 51, true, 5)).toEqual({ carga: 30, placas: null, pesoDaPlacaKg: null });
+    expect(gravacaoDaPreenchida(30, 51, true, 5)).toMatchObject({ carga: 30, placas: null, pesoDaPlacaKg: null });
   });
 });

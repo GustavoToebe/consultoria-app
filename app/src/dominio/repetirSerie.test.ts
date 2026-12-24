@@ -67,6 +67,14 @@ describe('repetir a última vez no aquecimento e no feeder (só preenche)', () =
   });
 });
 
+describe('repetir a última vez em placas com carga extra', () => {
+  const cargaExtra = { base: { valor: 30, unidade: 'kg' as const }, adicional: { valor: 5, unidade: 'kg' as const } };
+  it('as placas são a base; o adicional vai junto, sem virar placa', () => {
+    const r = repeticaoDaUltimaVez({ carga: 35, repeticoes: 6, cargaExtra } as never, false, 5);
+    expect([r?.placas, r?.carga, r?.cargaExtra]).toEqual([6, 35, cargaExtra]);
+  });
+});
+
 describe('repetir com carga extra', () => {
   const extra = { base: { valor: 230, unidade: 'lb' as const }, adicional: { valor: 2.5, unidade: 'kg' as const } };
   it('repete a montagem e mostra como foi digitada', () => {

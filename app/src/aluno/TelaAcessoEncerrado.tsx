@@ -63,11 +63,11 @@ function useFilaParada(usuarioId: string | undefined): string | null {
     if (!usuarioId) return;
     let vivo = true;
     const r = abrirRepositorio(usuarioId, novoUid);
-    Promise.all([r.listar(), r.listarSessoesConcluidas(), r.listarMobilidade(), r.listarAgua(), r.listarMarcacoesDaDieta(), r.listarNotas(), r.listarMidias()])
-      .then(([registros, sessoesConcluidasNoAparelho, mobilidadeNoAparelho, aguaNoAparelho, marcacoesNoAparelho, notasNoAparelho, midias]) => {
+    Promise.all([r.listar(), r.listarSessoesConcluidas(), r.listarMobilidade(), r.listarAgua(), r.listarMarcacoesDaDieta(), r.listarNotas(), r.listarMidias(), r.lerAparelhos()])
+      .then(([registros, sessoesConcluidasNoAparelho, mobilidadeNoAparelho, aguaNoAparelho, marcacoesNoAparelho, notasNoAparelho, midias, aparelhos]) => {
         if (!vivo) return;
         setAviso(avisoDaFilaParada({
-          registros, sessoesConcluidasNoAparelho, mobilidadeNoAparelho, aguaNoAparelho, marcacoesNoAparelho, notasNoAparelho, midias,
+          registros, sessoesConcluidasNoAparelho, mobilidadeNoAparelho, aguaNoAparelho, marcacoesNoAparelho, notasNoAparelho, midias, aparelhos,
         }));
       })
       .catch(() => undefined)

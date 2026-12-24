@@ -269,6 +269,14 @@ public class Inscricao {
         }
     }
 
+    /** Consentimento dado num contato novo por quem ainda não tinha ciência registrada; o que já existe não muda. */
+    void registrarCiencia(String texto) {
+        if (cienciaEm == null) {
+            cienciaTexto = texto;
+            cienciaEm = Instant.now();
+        }
+    }
+
     public UUID getId() { return id; }
     public UUID getConsultoriaId() { return consultoriaId; }
     public UUID getResponsavelId() { return responsavelId; }

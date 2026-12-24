@@ -6,6 +6,7 @@ import br.com.treinos.api.biblioteca.Exercicio;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.consultoria.Consultoria;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.ComponenteDeCarga;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.EtapaRegistrada;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.RegistroExecucao;
@@ -221,7 +222,7 @@ public class SincronizacaoService {
         if (montagem != null) {
             return montagem;
         }
-        String etapas = motivoDasEtapas(r, serie.get().etapas());
+        String etapas = motivoDasEtapas(r, serie.get().etapas(), serie.get().unidade());
         if (etapas != null) {
             return etapas;
         }
@@ -241,7 +242,8 @@ public class SincronizacaoService {
     /**
      * Registro em placas (D1 a D4, D7): placas e peso juntos, dentro dos limites, com a carga igual a {@code placas × peso};
      * nunca em série com etapas nem em exercício livre (sem id da biblioteca, nem o do plano nem o da troca). O peso vem do
-     * aparelho com a série: o servidor não consulta o peso atual do aluno.
+     * aparelho com a série: o servidor não consulta o peso atual do aluno. Com anilhas por cima das placas (carga extra),
+     * quem confere com as placas é a base, em kg.
      */
     private static String motivoDasPlacas(RegistroExecucao r, IndiceVersao.LocalSerie serie) {
         if ((r.placas() == null) != (r.pesoDaPlacaKg() == null)) {
@@ -262,16 +264,21 @@ public class SincronizacaoService {
         if (!RegrasDePlacas.placasValidas(r.placas(), r.pesoDaPlacaKg())) {
             return "Placas de 1 a 50 e placa de 0,5 a 50 kg, com carga até 2000 kg.";
         }
-        if (!RegrasDePlacas.cargaConfere(r.carga(), r.placas(), r.pesoDaPlacaKg())) {
+        BigDecimal dasPlacas = r.carga();
+        if (r.cargaExtra() != null) {
+            ComponenteDeCarga base = r.cargaExtra().base();
+            dasPlacas = base != null && "kg".equals(base.unidade()) ? base.valor() : null;
+        }
+        if (!RegrasDePlacas.cargaConfere(dasPlacas, r.placas(), r.pesoDaPlacaKg())) {
             return "A carga não confere com as placas.";
         }
         return null;
     }
 
     /**
-     * Carga extra (V168): base e adicional válidos, com a carga igual à soma em kg ({@link RegrasDeCargaExtra}); nunca junto
-     * de placas, nem em série com etapas (a composição por etapa fica para uma segunda entrega), nem fora de kg. Sem
-     * composição, nada a conferir: a carga simples segue as regras de sempre.
+     * Carga extra (V168): base e adicional válidos, com a carga igual à soma em kg ({@link RegrasDeCargaExtra}); nunca fora
+     * de kg. Em série com etapas a composição é por etapa ({@link #motivoDasEtapas}), nunca na série. Sem composição, nada a
+     * conferir: a carga simples segue as regras de sempre.
      */
     private static String motivoDaCargaExtra(RegistroExecucao r, IndiceVersao.LocalSerie serie) {
         if (r.cargaExtra() == null) {
@@ -280,11 +287,8 @@ public class SincronizacaoService {
         if (!"kg".equals(serie.unidade())) {
             return "Esta série não aceita carga extra.";
         }
-        if (r.placas() != null) {
-            return "Carga extra não se combina com registro em placas.";
-        }
         if (serie.etapas() != null) {
-            return "Série com etapas não aceita carga extra.";
+            return "Série com etapas leva a carga extra em cada etapa.";
         }
         if (!RegrasDeCargaExtra.valida(r.cargaExtra())) {
             return "Carga extra inválida: base e adicional maiores que zero, kg com 2 casas e lb com 1, soma até 2000 kg.";
@@ -330,7 +334,7 @@ public class SincronizacaoService {
      * quando não tem; posição de 1 a N sem repetir; situação conhecida; etapa não realizada sem números; repetições de 0 a
      * 500 (sem recusar quem passou da meta) e carga como a da série. Concluída exige todas as posições.
      */
-    private static String motivoDasEtapas(RegistroExecucao r, Integer quantas) {
+    private static String motivoDasEtapas(RegistroExecucao r, Integer quantas, String unidade) {
         List<EtapaRegistrada> etapas = r.etapas();
         if (quantas == null) {
             return etapas == null || etapas.isEmpty() ? null : "Esta série não é registrada por etapas.";
@@ -346,7 +350,7 @@ public class SincronizacaoService {
             if (e.situacao() == null || !SITUACOES_DA_ETAPA.contains(e.situacao())) {
                 return "Situação da etapa desconhecida.";
             }
-            if (NAO_REALIZADA.equals(e.situacao()) && (e.repeticoes() != null || e.carga() != null)) {
+            if (NAO_REALIZADA.equals(e.situacao()) && (e.repeticoes() != null || e.carga() != null || e.cargaExtra() != null)) {
                 return "Etapa não realizada não leva repetições nem carga.";
             }
             if (e.repeticoes() != null && (e.repeticoes() < 0 || e.repeticoes() > 500)) {
@@ -354,6 +358,10 @@ public class SincronizacaoService {
             }
             if (e.carga() != null && !cargaValida(e.carga())) {
                 return "Carga da etapa precisa ficar entre 0 e 2000, com até 2 casas decimais.";
+            }
+            if (e.cargaExtra() != null && (!"kg".equals(unidade) || !RegrasDeCargaExtra.valida(e.cargaExtra())
+                    || !RegrasDeCargaExtra.cargaConfere(e.carga(), e.cargaExtra()))) {
+                return "A carga da etapa não confere com a base e o adicional.";
             }
         }
         if (Boolean.TRUE.equals(r.concluida()) && posicoes.size() != quantas) {

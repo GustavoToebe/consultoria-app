@@ -7,7 +7,6 @@ import { BORDA_BLOCO, BORDA_ITEM, CODIGOS_DA_COR_DE_ACAO, contraste, misturar, t
 import { normalizarPassoDoTutorial } from './tutorial';
 import { UNIDADES_DE_CARGA, type UnidadeDeCarga } from './unidadeDeCarga';
 import { normalizarAcademia, normalizarTiposDosExercicios, type Academia, type TipoDeEquipamento } from './cargasPossiveis';
-import { normalizarAparelhos, type Aparelho } from './aparelho';
 import {
   AVISOS_DO_DESCANSO, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_DO_TREINO_FORA_PADRAO as TREINO_FORA, type AvisoDoDescanso, type IntensidadeDaVibracao,
 } from './treinoForaDoApp';
@@ -175,8 +174,6 @@ export interface Preferencias {
   academia: Academia | null;
   /** Só aluno: o tipo de equipamento escolhido por exercício da biblioteca (vale mais que a sugestão do campo Equipamento). */
   tipoDeEquipamentoPorExercicio: Record<string, TipoDeEquipamento>;
-  /** Só aluno, só neste aparelho (`dominio/aparelho`): os aparelhos com apelido e a última montagem de cada exercício. */
-  aparelhos: Aparelho[];
 }
 
 /** Teto de itens e de tamanho de cada um em `agendasOcultas` (20 agendas pessoais + 3 fixas cabem com folga). */
@@ -231,7 +228,6 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   passoDoTutorial: null,
   academia: null,
   tipoDeEquipamentoPorExercicio: {},
-  aparelhos: [],
 };
 
 const TEMAS: readonly TemaEscolhido[] = [
@@ -334,7 +330,6 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     passoDoTutorial: normalizarPassoDoTutorial(o.passoDoTutorial),
     academia: normalizarAcademia(o.academia),
     tipoDeEquipamentoPorExercicio: normalizarTiposDosExercicios(o.tipoDeEquipamentoPorExercicio),
-    aparelhos: normalizarAparelhos(o.aparelhos),
   };
 }
 

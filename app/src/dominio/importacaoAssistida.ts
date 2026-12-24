@@ -236,6 +236,8 @@ export function linhasDoGrupo(g: GrupoImportavel, pode: Pode): { rotulo: string;
     { rotulo: 'Peso', valor: pesos },
     { rotulo: 'Treino', valor: treino },
     { rotulo: 'Dieta', valor: dieta },
+    ...(g.avaliacoes?.length ? [{ rotulo: 'Avaliações', valor: plural(g.avaliacoes.length, 'avaliação', 'avaliações') }] : []),
+    ...(g.anamnese?.length ? [{ rotulo: 'Anamnese', valor: plural(g.anamnese.length, 'resposta', 'respostas') }] : []),
   ];
 }
 
@@ -255,7 +257,7 @@ const ROTULO_DA_PERMISSAO: Record<string, string> = {
 function faltamParaAluno(g: GrupoImportavel, pode: Pode): string[] {
   const precisa = new Set<string>();
   const c = g.cadastro;
-  if (g.pesos?.length || c?.objetivo?.trim() || c?.observacoes?.trim()) precisa.add('ALUNO_SENSIVEL_ALTERAR');
+  if (g.pesos?.length || g.avaliacoes?.length || c?.objetivo?.trim() || c?.observacoes?.trim()) precisa.add('ALUNO_SENSIVEL_ALTERAR');
   if (g.treino) { precisa.add('TREINO_ALTERAR'); precisa.add('PASTA_ALTERAR'); }
   if (g.dieta) { precisa.add('DIETA_ALTERAR'); precisa.add('PASTA_ALTERAR'); }
   return [...precisa].filter((p) => !pode(p));
@@ -678,6 +680,10 @@ export function resumoDoResultado(r: ConfirmacaoResultado): {
   se(r.modelosCriados, 'modelo salvo', 'modelos salvos');
   se(r.pesosGravados, 'peso gravado', 'pesos gravados');
   se(r.pesosIgnorados, 'peso não gravado: sem data legível, fora da faixa ou já registrado nessa data', 'pesos não gravados: sem data legível, fora da faixa ou já registrados nessa data');
+  se(r.avaliacoesGravadas ?? 0, 'avaliação física gravada', 'avaliações físicas gravadas');
+  se(r.avaliacoesIgnoradas ?? 0, 'avaliação não gravada: sem data, fora da faixa ou já registrada nessa data', 'avaliações não gravadas: sem data, fora da faixa ou já registradas nessa data');
+  se(r.anamnesesCriadas ?? 0, 'anamnese registrada', 'anamneses registradas');
+  se(r.respostasIgnoradas ?? 0, 'resposta não gravada: sem pergunta ligada ou fora do formato', 'respostas não gravadas: sem pergunta ligada ou fora do formato');
   const descricao = r.gruposImportados > 0 ? 'Treino e dieta entraram como rascunho. Nada foi publicado para os alunos.' : null;
   if (r.situacao === 'FALHOU') {
     return {
@@ -870,12 +876,13 @@ export function resumoDaBarraDeGravacao(grupos: readonly GrupoImportavel[], marc
  * dieta e as pesagens. Regra única da barra da gravação (`resumoDaBarraDeGravacao`) e da linha "O que vai ser gravado"
  * de cada destino (`gravadoNoDestino`).
  */
-export function conteudoGravavel(g: GrupoImportavel, pode: Pode): { divisoes: number | null; dieta: boolean; pesagens: number } {
+export function conteudoGravavel(g: GrupoImportavel, pode: Pode): { divisoes: number | null; dieta: boolean; pesagens: number; avaliacoes: number } {
   return {
     divisoes: pode('TREINO_LER') && g.treino ? g.treino.sessoes?.length ?? 0 : null,
     dieta: pode('DIETA_LER') && !!g.dieta,
     // Peso sem data nunca é gravado (`gravarPesos`): não conta.
     pesagens: pode('ALUNO_SENSIVEL_LER') ? (g.pesos ?? []).filter((p) => !!p.data).length : 0,
+    avaliacoes: pode('ALUNO_SENSIVEL_LER') ? (g.avaliacoes ?? []).filter((a) => !!a.data).length : 0,
   };
 }
 
@@ -898,6 +905,7 @@ export function gravadoNoDestino(g: GrupoImportavel, valor: ValorDoDestino, pode
     ...(c.divisoes !== null ? [`treino (${plural(c.divisoes, 'divisão', 'divisões')})`] : []),
     ...(c.dieta ? ['dieta'] : []),
     ...(c.pesagens ? [`peso (${plural(c.pesagens, 'pesagem', 'pesagens')})`] : []),
+    ...(c.avaliacoes ? [plural(c.avaliacoes, 'avaliação física', 'avaliações físicas')] : []),
   ];
   const lista = itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}` : itens[0];
   if (valor === 'NOVO') return lista ? `Aluno novo com: ${lista}` : 'Aluno novo, só com o cadastro.';
@@ -983,6 +991,7 @@ export interface ArquivoParaEnviar {
 }
 
 /** Imagens de uma vez (um lote); o teto de 20 arquivos por importação continua o mesmo. */
+export const MENSAGEM_SEM_CAMERA = 'Permita o uso da câmera nas configurações do aparelho ou escolha da galeria.';
 export const IMAGENS_POR_LOTE = 10;
 export const MENSAGEM_LOTE_CHEIO = `Até ${IMAGENS_POR_LOTE} imagens por lote: envie esta no próximo.`;
 export const MENSAGEM_IMAGEM_NAO_CONVERTIDA = 'Não foi possível converter esta imagem. Salve como JPG ou PNG e envie de novo.';

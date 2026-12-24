@@ -89,7 +89,13 @@ public final class ExecucaoDtos {
      * feita. Repetições vazias = não informadas. Em texto (e não enum) para um valor estranho virar {@code RECUSADO} com
      * motivo, sem derrubar o lote.
      */
-    public record EtapaRegistrada(Integer posicao, Integer repeticoes, BigDecimal carga, String situacao) {
+    public record EtapaRegistrada(Integer posicao, Integer repeticoes, BigDecimal carga, String situacao,
+                                  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                  CargaExtra cargaExtra) {
+
+        public EtapaRegistrada(Integer posicao, Integer repeticoes, BigDecimal carga, String situacao) {
+            this(posicao, repeticoes, carga, situacao, null);
+        }
     }
 
     /** Um lado da carga extra: valor na unidade em que foi digitado ({@code kg} com 2 casas ou {@code lb} com 1). */
@@ -99,8 +105,15 @@ public final class ExecucaoDtos {
     /**
      * Carga extra (V168): a {@code carga} do registro é {@code base + adicional} em kg; a composição fica à parte, como o
      * aluno a digitou, e nunca é reescrita pela unidade de exibição. Nulo = carga simples.
+     * {@code anilhas}: as que formam o adicional (então ele é em kg e igual à soma delas); o peso do equipamento não entra.
      */
-    public record CargaExtra(ComponenteDeCarga base, ComponenteDeCarga adicional) {
+    public record CargaExtra(ComponenteDeCarga base, ComponenteDeCarga adicional,
+                             @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                             List<AnilhaNoSuporte> anilhas) {
+
+        public CargaExtra(ComponenteDeCarga base, ComponenteDeCarga adicional) {
+            this(base, adicional, null);
+        }
     }
 
     /** Um ajuste do aparelho ("Banco 4/8"): posição e, se informado, quantas posições ele tem. */

@@ -45,6 +45,7 @@ const mockDefinir = jest.fn((m: { emPlacas?: boolean; pesoDaPlacaKg?: number }) 
 // Com que `exercicioId` a tela pede o kg ⇄ placas (troca do dia: o do exercício feito, nunca o do plano).
 const mockIdsDasPlacas: (string | null)[] = [];
 jest.mock('../offline/AlunoProvider', () => ({
+  useAparelhosDoAluno: () => ({ aparelhos: [], alterar: () => Promise.resolve(), resolverConflito: () => Promise.resolve() }),
   usePlacasDoExercicio: (id: string | null) => {
     mockIdsDasPlacas.push(id);
     return { ...mockPlacas, definir: mockDefinir };
@@ -78,7 +79,7 @@ jest.mock('./TipoDaSerieComExplicacao', () => ({
 }));
 jest.mock('../tema/TemaProvider', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  useTema: () => ({ cores: require('../tema/tokens').ESCURO, variante: 'escuro', identificacao: require('../tema/tokens').coresDeIdentificacao(require('../tema/tokens').ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false, aparelhos: [] } }),
+  useTema: () => ({ cores: require('../tema/tokens').ESCURO, variante: 'escuro', identificacao: require('../tema/tokens').coresDeIdentificacao(require('../tema/tokens').ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1, preferencias: { animacoes: false } }),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports

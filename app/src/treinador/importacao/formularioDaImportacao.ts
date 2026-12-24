@@ -34,3 +34,18 @@ export function pegarArquivoEmEspera(): ArquivoEscolhido | null {
   emEspera = null;
   return arquivo;
 }
+
+/**
+ * Os arquivos escolhidos na lista de importações (3A), levados à conferência. Só na memória e lidos uma vez, como o
+ * `arquivoEmEspera`.
+ */
+export interface EntradaEmEspera { arquivos: ArquivoEscolhido[]; daGaleria?: boolean; emLote?: boolean }
+let entrada: EntradaEmEspera | null = null;
+export function deixarEntrada(nova: EntradaEmEspera) {
+  entrada = nova;
+}
+export function pegarEntrada() {
+  const levada = entrada;
+  entrada = null;
+  return levada;
+}

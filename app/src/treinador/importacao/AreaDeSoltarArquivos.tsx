@@ -1,4 +1,4 @@
-import { FileText, FileUp, Images } from 'lucide-react-native';
+import { Camera, FileText, FileUp, Images } from 'lucide-react-native';
 import { useRef, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -19,10 +19,12 @@ interface Escolhido { nome: string; tamanho: string | null; situacao: string; ao
  * texto", a galeria do celular e o teste grátis. `umSo` (22/12, "Trazer pronto"): um arquivo por vez, sem "Colar texto" (lá é a
  * outra aba); com o `escolhido`, o nome, o tamanho, "Trocar" e "Remover" no lugar da área. Não lê arquivo nem fala com a API.
  */
-export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = false, enviando, ocupado, espera, comImagem = false, aviso, bloqueada = false, umSo, escolhido, erros, aoGaleria }: {
+export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = false, enviando, ocupado, espera, comImagem = false, aviso, bloqueada = false, umSo, escolhido, erros, aoGaleria, aoCamera }: {
   aoEscolher: () => void;
   /** Só no celular e com a leitura por imagem: abre a galeria, com várias de uma vez. */
   aoGaleria?: () => void;
+  /** Só no celular e com a leitura por imagem: fotografa a página. */
+  aoCamera?: () => void;
   /** Só na web: os arquivos soltos sobre a área. */
   aoSoltar: (arquivos: File[]) => void;
   aoColar?: () => void;
@@ -53,6 +55,7 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando = 
       formatos={umSo?.formatos ?? (comImagem ? FORMATOS_DA_IMPORTACAO_COM_IMAGEM : FORMATOS_DA_IMPORTACAO)} limite={umSo?.limite ?? LIMITES_DA_IMPORTACAO}
       aoEscolher={aoEscolher} aoSoltar={aoSoltar} carregando={enviando} desabilitada={bloqueada || (ocupado && !enviando)} motivo={motivo} erros={erros}
       acoes={<>
+        {aoCamera ? <Botao rotulo="Tirar foto" tipo="secundario" Icone={Camera} desabilitado={bloqueada || ocupado} motivo={motivo} aoTocar={aoCamera} /> : null}
         {aoGaleria ? <Botao rotulo="Escolher da galeria" tipo="secundario" Icone={Images} desabilitado={bloqueada || ocupado} motivo={motivo} aoTocar={aoGaleria} /> : null}
         {aoColar ? <Botao rotulo={colando ? 'Fechar o texto' : 'Colar texto'} tipo="secundario" Icone={FileText}
           desabilitado={bloqueada} motivo={bloqueada ? MENSAGEM_FORA_DO_TESTE : undefined} aoTocar={aoColar} /> : null}

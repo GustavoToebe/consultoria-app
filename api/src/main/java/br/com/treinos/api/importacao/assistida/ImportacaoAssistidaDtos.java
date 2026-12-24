@@ -74,11 +74,16 @@ public final class ImportacaoAssistidaDtos {
 
     /**
      * Junta ao grupo do caminho, que fica (prevalece no que diverge), o {@code comGrupoId} ou, de uma vez, os
-     * {@code comGruposIds} ("Juntar as N partes"); com a lista, {@code comGrupoId} é ignorado.
+     * {@code comGruposIds} ("Juntar as N partes"); com a lista, {@code comGrupoId} é ignorado. {@code mesmaFicha} = as
+     * partes são páginas da mesma ficha ("Reunir páginas"): os planos se somam em vez de recusar.
      */
-    public record JuntarGruposRequisicao(String comGrupoId, List<String> comGruposIds) {
+    public record JuntarGruposRequisicao(String comGrupoId, List<String> comGruposIds, Boolean mesmaFicha) {
         public JuntarGruposRequisicao(String comGrupoId) {
-            this(comGrupoId, null);
+            this(comGrupoId, null, null);
+        }
+
+        public JuntarGruposRequisicao(String comGrupoId, List<String> comGruposIds) {
+            this(comGrupoId, comGruposIds, null);
         }
 
         public List<String> outros() {
@@ -87,8 +92,46 @@ public final class ImportacaoAssistidaDtos {
         }
     }
 
+    /**
+     * {@code partes} = o que gravar junto do cadastro ({@link #PARTES}; nulo = tudo que veio). {@code anamnese} = o
+     * questionário e as perguntas confirmados pelo treinador; nulo = as respostas não são gravadas.
+     */
     public record ConfirmarSessaoRequisicao(List<String> gruposIds, long revisaoEsperada, String hashPrevia,
-                                            String chaveIdempotencia) {
+                                            String chaveIdempotencia, List<String> partes,
+                                            MapeamentoDaAnamnese anamnese) {
+        /** {@code AVALIACOES} inclui o histórico de peso. */
+        public static final List<String> PARTES = List.of("TREINO", "DIETA", "AVALIACOES");
+
+        public ConfirmarSessaoRequisicao(List<String> gruposIds, long revisaoEsperada, String hashPrevia,
+                                         String chaveIdempotencia) {
+            this(gruposIds, revisaoEsperada, hashPrevia, chaveIdempotencia, null, null);
+        }
+
+        @Override
+        public String toString() {
+            return "ConfirmarSessaoRequisicao";
+        }
+    }
+
+    /** {@code perguntas}: a pergunta como veio do documento para o id da pergunta do questionário escolhido. */
+    public record MapeamentoDaAnamnese(UUID questionarioId, Map<String, String> perguntas) {
+        @Override
+        public String toString() {
+            return "MapeamentoDaAnamnese";
+        }
+    }
+
+    /** Pergunta da anamnese publicada que pode receber uma resposta lida de um documento. */
+    public record PerguntaDaAnamnese(String id, String rotulo, String tipo) {
+    }
+
+    /** Onde o treinador parou na revisão, para continuar depois (ou em outro aparelho). Não muda o que foi lido. */
+    public record RevisaoSalva(List<String> conferidos, List<String> selecionados, List<String> partes,
+                               MapeamentoDaAnamnese anamnese) {
+        @Override
+        public String toString() {
+            return "RevisaoSalva";
+        }
     }
 
     public record SessaoListaItem(UUID id, String estado, int revisao, int totalArquivos, int totalGrupos,
@@ -100,7 +143,8 @@ public final class ImportacaoAssistidaDtos {
                                 List<DuvidaImportacao> duvidas, Instant criadoEm, Instant expiraEm,
                                 ModoProcessamentoResumo modoProcessamento,
                                 List<DecisaoImportacao> decisoes, String hashPrevia,
-                                @JsonInclude(JsonInclude.Include.NON_NULL) LeituraEmAndamento leitura) {
+                                @JsonInclude(JsonInclude.Include.NON_NULL) LeituraEmAndamento leitura,
+                                @JsonInclude(JsonInclude.Include.NON_NULL) RevisaoSalva revisaoSalva) {
         @Override
         public String toString() {
             return "SessaoDetalhe[id=" + id + ", estado=" + estado + ", revisao=" + revisao + "]";
@@ -173,8 +217,16 @@ public final class ImportacaoAssistidaDtos {
                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<UUID, OcorrenciaOrigem> ocorrencias,
                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> avisos,
                                   Boolean possivelMesmoAluno, List<ParceiroDeGrupo> possiveisParceiros,
-                                  @JsonInclude(JsonInclude.Include.NON_NULL) ResultadoInterpretacao.OrigemDoNome origemDoNome) {
+                                  @JsonInclude(JsonInclude.Include.NON_NULL) ResultadoInterpretacao.OrigemDoNome origemDoNome,
+                                  @JsonInclude(JsonInclude.Include.NON_EMPTY) List<PaginaImportada> paginas,
+                                  @JsonInclude(JsonInclude.Include.NON_EMPTY)
+                                  List<ResultadoInterpretacao.PropostaAvaliacao> avaliacoes,
+                                  @JsonInclude(JsonInclude.Include.NON_EMPTY)
+                                  List<ResultadoInterpretacao.PropostaResposta> anamnese) {
         public GrupoImportavel {
+            paginas = paginas == null ? List.of() : paginas;
+            avaliacoes = avaliacoes == null ? List.of() : avaliacoes;
+            anamnese = anamnese == null ? List.of() : anamnese;
             ocorrencias = ocorrencias == null ? Map.of() : ocorrencias;
             avisos = avisos == null ? List.of() : avisos;
             possiveisParceiros = possiveisParceiros == null ? List.of() : possiveisParceiros;
@@ -189,7 +241,7 @@ public final class ImportacaoAssistidaDtos {
                                List<String> avisos, ResultadoInterpretacao.OrigemDoNome origemDoNome) {
             this(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId, arquivosOrigem, cadastro, pesos,
                     treino, dieta, pendenciasIds, estado, erroCodigo, candidatos, ocorrencias, avisos, false, List.of(),
-                    origemDoNome);
+                    origemDoNome, List.of(), List.of(), List.of());
         }
 
         /** Sem a origem do nome (testes): não junta sozinho. */
@@ -221,7 +273,41 @@ public final class ImportacaoAssistidaDtos {
         public GrupoImportavel comOrigemDoNome(ResultadoInterpretacao.OrigemDoNome nova) {
             return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId, arquivosOrigem,
                     cadastro, pesos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos, ocorrencias, avisos,
-                    possivelMesmoAluno, possiveisParceiros, nova);
+                    possivelMesmoAluno, possiveisParceiros, nova, paginas, avaliacoes, anamnese);
+        }
+
+        public GrupoImportavel comId(String novoId) {
+            return new GrupoImportavel(novoId, identificadorOrigem, nomeDetectado, destino, alunoExistenteId,
+                    arquivosOrigem, cadastro, pesos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos,
+                    ocorrencias, avisos, possivelMesmoAluno, possiveisParceiros, origemDoNome, paginas, avaliacoes,
+                    anamnese);
+        }
+
+        public GrupoImportavel comPesos(List<PesoImportavel> novos) {
+            return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId,
+                    arquivosOrigem, cadastro, novos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos,
+                    ocorrencias, avisos, possivelMesmoAluno, possiveisParceiros, origemDoNome, paginas, avaliacoes,
+                    anamnese);
+        }
+
+        public GrupoImportavel comPaginas(List<PaginaImportada> novas) {
+            return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId,
+                    arquivosOrigem, cadastro, pesos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos,
+                    ocorrencias, avisos, possivelMesmoAluno, possiveisParceiros, origemDoNome, novas, avaliacoes,
+                    anamnese);
+        }
+
+        public GrupoImportavel comFicha(List<ResultadoInterpretacao.PropostaAvaliacao> novasAvaliacoes,
+                                        List<ResultadoInterpretacao.PropostaResposta> novaAnamnese) {
+            return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId,
+                    arquivosOrigem, cadastro, pesos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos,
+                    ocorrencias, avisos, possivelMesmoAluno, possiveisParceiros, origemDoNome, paginas, novasAvaliacoes,
+                    novaAnamnese);
+        }
+
+        /** O que só esta página leu: sem candidatos nem as páginas dentro dela. */
+        public GrupoImportavel comoPagina() {
+            return comCandidatos(List.of()).comPaginas(List.of());
         }
 
         @Override
@@ -236,43 +322,49 @@ public final class ImportacaoAssistidaDtos {
                     : new CadastroImportavel(novoNome, novoEmail, novoTelefone, cadastro.objetivo(),
                             cadastro.observacoes(), cadastro.ativo(), cadastro.situacao());
             return new GrupoImportavel(id, identificadorOrigem, novoNome, novoDestino, novoAluno, arquivosOrigem, cad,
-                    pesos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos, ocorrencias, avisos, origemDoNome);
+                    pesos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos, ocorrencias, avisos, false,
+                    List.of(), origemDoNome, paginas, avaliacoes, anamnese);
         }
 
         public GrupoImportavel comCadastro(CadastroImportavel novo) {
             return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId, arquivosOrigem,
                     novo, pesos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos, ocorrencias, avisos,
-                    origemDoNome);
+                    false, List.of(), origemDoNome, paginas,
+                    avaliacoes, anamnese);
         }
 
         public GrupoImportavel comEstado(String novoEstado) {
             return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId, arquivosOrigem,
                     cadastro, pesos, treino, dieta, pendenciasIds, novoEstado, erroCodigo, candidatos, ocorrencias, avisos,
-                    origemDoNome);
+                    false, List.of(), origemDoNome, paginas,
+                    avaliacoes, anamnese);
         }
 
         public GrupoImportavel comParceiros(List<ParceiroDeGrupo> parceiros) {
             return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId, arquivosOrigem,
                     cadastro, pesos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos, ocorrencias, avisos,
-                    !parceiros.isEmpty(), parceiros, origemDoNome);
+                    !parceiros.isEmpty(), parceiros, origemDoNome, paginas, avaliacoes, anamnese);
         }
 
         public GrupoImportavel comErro(String codigo) {
             return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId, arquivosOrigem,
                     cadastro, pesos, treino, dieta, pendenciasIds, "ERRO", codigo, candidatos, ocorrencias, avisos,
-                    origemDoNome);
+                    false, List.of(), origemDoNome, paginas,
+                    avaliacoes, anamnese);
         }
 
         public GrupoImportavel comCandidatos(List<CandidatoAluno> novos) {
             return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId, arquivosOrigem,
                     cadastro, pesos, treino, dieta, pendenciasIds, estado, erroCodigo, novos, ocorrencias, avisos,
-                    origemDoNome);
+                    false, List.of(), origemDoNome, paginas,
+                    avaliacoes, anamnese);
         }
 
         public GrupoImportavel comTreinoEDieta(ConteudoTreino novoTreino, ConteudoDieta novaDieta) {
             return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId, arquivosOrigem,
                     cadastro, pesos, novoTreino, novaDieta, pendenciasIds, estado, erroCodigo, candidatos, ocorrencias, avisos,
-                    origemDoNome);
+                    false, List.of(), origemDoNome, paginas,
+                    avaliacoes, anamnese);
         }
 
         /**
@@ -289,6 +381,12 @@ public final class ImportacaoAssistidaDtos {
          * de ler; a medicação e os ergogênicos da dieta só com {@code ERGOGENICO_LER}. A origem do nome sai sempre.
          */
         public GrupoImportavel paraLeitura(boolean sensivel, boolean treinoLer, boolean dietaLer, boolean ergogenicoLer) {
+            return paraLeitura(sensivel, treinoLer, dietaLer, ergogenicoLer, false);
+        }
+
+        /** Das páginas sai só o arquivo de cada uma; o que cada uma leu fica no servidor, para separar ou refazer. */
+        public GrupoImportavel paraLeitura(boolean sensivel, boolean treinoLer, boolean dietaLer, boolean ergogenicoLer,
+                                           boolean anamneseLer) {
             CadastroImportavel cad = cadastro == null || sensivel ? cadastro : new CadastroImportavel(cadastro.nome(),
                     cadastro.email(), cadastro.telefone(), null, null, cadastro.ativo(), cadastro.situacao());
             ConteudoDieta dietaVisivel = !dietaLer ? null : (ergogenicoLer || dieta == null ? dieta : dieta.semErgogenicos());
@@ -296,7 +394,18 @@ public final class ImportacaoAssistidaDtos {
                     cad, sensivel ? pesos : List.of(), treinoLer ? treino : null, dietaVisivel,
                     pendenciasIds, estado, erroCodigo, candidatos,
                     (treinoLer && dietaLer) ? ocorrencias : Map.of(), (treinoLer && dietaLer) ? avisos : List.of(),
-                    possivelMesmoAluno, possiveisParceiros, origemDoNome);
+                    possivelMesmoAluno, possiveisParceiros, origemDoNome,
+                    paginas.stream().map(p -> new PaginaImportada(p.arquivoId(), null)).toList(),
+                    sensivel ? avaliacoes : List.of(), sensivel && anamneseLer ? anamnese : List.of());
+        }
+    }
+
+    /** Um arquivo que compôs o grupo e o que só ele trouxe. {@code lido} nunca sai da API. */
+    public record PaginaImportada(UUID arquivoId,
+                                  @JsonInclude(JsonInclude.Include.NON_NULL) GrupoImportavel lido) {
+        @Override
+        public String toString() {
+            return "PaginaImportada[arquivoId=" + arquivoId + "]";
         }
     }
 
@@ -382,14 +491,16 @@ public final class ImportacaoAssistidaDtos {
     public record ConfirmacaoResultado(UUID id, String situacao, int gruposImportados, int alunosCriados,
                                        int alunosVinculados, int treinosCriados, int dietasCriadas,
                                        int modelosCriados, int gruposComErro, int pesosGravados,
-                                       int pesosIgnorados, List<AlunoGravado> alunos) {
+                                       int pesosIgnorados, int avaliacoesGravadas, int avaliacoesIgnoradas,
+                                       int anamnesesCriadas, int respostasIgnoradas, List<AlunoGravado> alunos) {
         public ConfirmacaoResultado {
             alunos = alunos == null ? List.of() : List.copyOf(alunos);
         }
 
         public ConfirmacaoResultado comAlunos(List<AlunoGravado> novos) {
             return new ConfirmacaoResultado(id, situacao, gruposImportados, alunosCriados, alunosVinculados,
-                    treinosCriados, dietasCriadas, modelosCriados, gruposComErro, pesosGravados, pesosIgnorados, novos);
+                    treinosCriados, dietasCriadas, modelosCriados, gruposComErro, pesosGravados, pesosIgnorados,
+                    avaliacoesGravadas, avaliacoesIgnoradas, anamnesesCriadas, respostasIgnoradas, novos);
         }
     }
 

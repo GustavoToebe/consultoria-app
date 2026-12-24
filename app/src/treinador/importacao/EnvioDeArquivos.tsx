@@ -19,9 +19,12 @@ import { AvisoDePrivacidade } from './AvisoDePrivacidade';
  * Com a leitura por imagem ligada (4.2), o aviso do que vai inteiro ao provedor fica logo abaixo dos botões, numa linha
  * com "Saiba mais" (10/12).
  */
-export function EnvioDeArquivos({ aoEscolher, aoSoltar, aoEnviarTexto, enviando, ocupado, erroDoTexto, resultados, erro, comImagem, bloqueado = false, aoGaleria, lote = null }: {
+export function EnvioDeArquivos({ aoEscolher, aoSoltar, aoEnviarTexto, enviando, ocupado, erroDoTexto, resultados, erro, comImagem, bloqueado = false, aoGaleria, aoCamera, colarAberto = false, lote = null }: {
   aoEscolher: () => void;
   aoGaleria?: () => void;
+  aoCamera?: () => void;
+  /** A entrada pediu "Colar texto": o campo já nasce aberto. */
+  colarAberto?: boolean;
   /** As imagens à espera de ordem e envio (`LoteDeImagens`). */
   lote?: ReactNode;
   aoSoltar: (arquivos: File[]) => void;
@@ -38,7 +41,7 @@ export function EnvioDeArquivos({ aoEscolher, aoSoltar, aoEnviarTexto, enviando,
   bloqueado?: boolean;
 }) {
   const { cores } = useTema();
-  const [colando, setColando] = useState(false);
+  const [colando, setColando] = useState(colarAberto);
   // 2.2: sem valor padrão; a API chama de "Texto livre" quando vem em branco.
   const [titulo, setTitulo] = useState('');
   const [conteudo, setConteudo] = useState('');
@@ -53,7 +56,7 @@ export function EnvioDeArquivos({ aoEscolher, aoSoltar, aoEnviarTexto, enviando,
   return (
     <>
       <AreaDeSoltarArquivos aoEscolher={aoEscolher} aoSoltar={aoSoltar} aoColar={() => setColando(!colando)} colando={colando}
-        enviando={enviando === 'arquivos'} ocupado={ocupado} comImagem={comImagem} aviso={comImagem ? <AvisoDePrivacidade /> : null} bloqueada={bloqueado} aoGaleria={aoGaleria} />
+        enviando={enviando === 'arquivos'} ocupado={ocupado} comImagem={comImagem} aviso={comImagem ? <AvisoDePrivacidade /> : null} bloqueada={bloqueado} aoGaleria={aoGaleria} aoCamera={aoCamera} />
       {erro}
       {lote}
       <ResultadosDoEnvio resultados={resultados} />

@@ -248,3 +248,18 @@ describe('selo "Não feita" da série com etapas', () => {
     expect(seloDaSerieComEtapas(true, [naoFeita(1), naoFeita(2)], 2)).toBe('FEITA');
   });
 });
+
+describe('carga extra por etapa', () => {
+  const extra = { base: { valor: 230, unidade: 'lb' as const }, adicional: { valor: 2.5, unidade: 'kg' as const } };
+
+  it('a carga da etapa é a soma da composição; mudar a carga a tira; editar as repetições a mantém', () => {
+    const um = aplicarAcao(null, { tipo: 'FEITA', posicao: 1, repeticoes: 4, carga: null, cargaExtra: extra }, 2, null)!;
+    expect(um.etapas).toEqual([{ posicao: 1, repeticoes: 4, carga: 106.83, cargaExtra: extra, situacao: 'FEITA' }]);
+    const dois = aplicarAcao(um, { tipo: 'FEITA', posicao: 2, repeticoes: 4, carga: null, cargaExtra: extra }, 2, null)!;
+    expect(dois.carga).toBe(106.83);
+    expect(aplicarAcao(dois, { tipo: 'EDITAR', posicao: 2, repeticoes: 3 }, 2, null)!.etapas[1]!.cargaExtra).toEqual(extra);
+    const trocada = aplicarAcao(dois, { tipo: 'EDITAR', posicao: 2, carga: 100 }, 2, null)!;
+    expect(trocada.etapas[1]).toEqual({ posicao: 2, repeticoes: 4, carga: 100, situacao: 'FEITA' });
+    expect(trocada.carga).toBeNull();
+  });
+});

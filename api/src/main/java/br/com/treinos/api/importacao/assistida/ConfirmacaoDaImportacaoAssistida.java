@@ -108,6 +108,7 @@ public class ConfirmacaoDaImportacaoAssistida {
     private final AlimentoRepository alimentos;
     private final BibliotecaService biblioteca;
     private final br.com.treinos.api.atualizacoes.AtualizacoesDaPasta atualizacoes;
+    private final FichaImportada ficha;
 
     public ConfirmacaoDaImportacaoAssistida(ImportacaoSessaoRepository sessoes, ImportacaoArquivoRepository arquivos,
                                             JsonMapper json, AlunoService alunoService,
@@ -117,7 +118,9 @@ public class ConfirmacaoDaImportacaoAssistida {
                                             ReceitaService receitas, Auditoria auditoria,
                                             ImportacaoRepository historico, PlatformTransactionManager transacoes,
                                             AlimentoRepository alimentos, BibliotecaService biblioteca,
-                                            br.com.treinos.api.atualizacoes.AtualizacoesDaPasta atualizacoes) {
+                                            br.com.treinos.api.atualizacoes.AtualizacoesDaPasta atualizacoes,
+                                            FichaImportada ficha) {
+        this.ficha = ficha;
         this.atualizacoes = atualizacoes;
         this.sessoes = sessoes;
         this.arquivos = arquivos;
@@ -139,8 +142,9 @@ public class ConfirmacaoDaImportacaoAssistida {
 
     /** O que uma gravação de grupo produziu; somado no fim para a resposta. {@code aluno} nulo no modelo. */
     private record Gravado(int alunosCriados, int alunosVinculados, int treinos, int dietas, int modelos, int pesosGravados,
-                           int pesosIgnorados, boolean gravou, AlunoGravado aluno) {
-        static final Gravado NADA = new Gravado(0, 0, 0, 0, 0, 0, 0, false, null);
+                           int pesosIgnorados, int avaliacoesGravadas, int avaliacoesIgnoradas, int anamneses,
+                           int respostasIgnoradas, boolean gravou, AlunoGravado aluno) {
+        static final Gravado NADA = new Gravado(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, null);
     }
 
     private record PreparoConfirmacao(List<String> gruposIds, String hashPedido, ConfirmacaoResultado resultadoIdempotente) {
@@ -156,6 +160,12 @@ public class ConfirmacaoDaImportacaoAssistida {
         }
         if (req.chaveIdempotencia() == null || req.chaveIdempotencia().isBlank()) {
             throw new BadRequestException("Chave de idempotência obrigatória.", "CHAVE_IDEMPOTENCIA_OBRIGATORIA");
+        }
+        if (!ImportacaoAssistidaService.partesValidas(req.partes())) {
+            throw new BadRequestException("Seleção do que gravar inválida.", "SELECAO_INVALIDA");
+        }
+        if (!ImportacaoAssistidaService.mapeamentoValido(req.anamnese())) {
+            throw new BadRequestException("Confira as perguntas ligadas à anamnese.", "MAPEAMENTO_INVALIDO");
         }
 
         PreparoConfirmacao preparo = transacao.execute(status -> prepararEscolha(sessaoId, req));
@@ -174,10 +184,14 @@ public class ConfirmacaoDaImportacaoAssistida {
         int comErro = 0;
         int pesosGravados = 0;
         int pesosIgnorados = 0;
+        int avaliacoesGravadas = 0;
+        int avaliacoesIgnoradas = 0;
+        int anamneses = 0;
+        int respostasIgnoradas = 0;
         List<AlunoGravado> gravados = new ArrayList<>();
         for (String grupoId : escolhidos) {
             try {
-                Gravado g = transacao.execute(status -> gravarGrupo(sessaoId, grupoId, usuarioId));
+                Gravado g = transacao.execute(status -> gravarGrupo(sessaoId, grupoId, usuarioId, req));
                 if (g != null && g.gravou()) {
                     if (g.aluno() != null) {
                         gravados.add(g.aluno());
@@ -190,6 +204,10 @@ public class ConfirmacaoDaImportacaoAssistida {
                     modelos += g.modelos();
                     pesosGravados += g.pesosGravados();
                     pesosIgnorados += g.pesosIgnorados();
+                    avaliacoesGravadas += g.avaliacoesGravadas();
+                    avaliacoesIgnoradas += g.avaliacoesIgnoradas();
+                    anamneses += g.anamneses();
+                    respostasIgnoradas += g.respostasIgnoradas();
                 }
             } catch (RuntimeException e) {
                 comErro++;
@@ -201,7 +219,8 @@ public class ConfirmacaoDaImportacaoAssistida {
         String situacao = comErro == 0 ? "CONCLUIDA" : importados == 0 ? "FALHOU" : "CONCLUIDA_COM_ERROS";
         // Na sessão (repetição idempotente) só os ids: o nome do aluno não fica guardado nela.
         ConfirmacaoResultado resultado = new ConfirmacaoResultado(sessaoId, situacao, importados, criados, vinculados,
-                treinosCriados, dietasCriadas, modelos, comErro, pesosGravados, pesosIgnorados,
+                treinosCriados, dietasCriadas, modelos, comErro, pesosGravados, pesosIgnorados, avaliacoesGravadas,
+                avaliacoesIgnoradas, anamneses, respostasIgnoradas,
                 gravados.stream().map(a -> a.comNome(null)).toList());
         String hashPedido = preparo != null ? preparo.hashPedido() : null;
         transacao.executeWithoutResult(status -> fechar(sessaoId, usuarioId, totalImportados,
@@ -241,7 +260,7 @@ public class ConfirmacaoDaImportacaoAssistida {
         ImportacaoSessao sessao = sessoes.buscarParaAlterar(sessaoId, TenantContext.get())
                 .orElseThrow(() -> new NaoEncontradoException("Sessão de importação não encontrada."));
         String chave = req.chaveIdempotencia().strip();
-        String hashPedido = HashPreviaImportacao.hashPedido(req.revisaoEsperada(), req.hashPrevia(), req.gruposIds());
+        String hashPedido = HashPreviaImportacao.hashPedido(req);
         ConfirmacaoResultado jaSalvo = verificarIdempotencia(sessao, chave, hashPedido);
         if (jaSalvo != null) {
             return new PreparoConfirmacao(List.of(), hashPedido, jaSalvo);
@@ -276,9 +295,13 @@ public class ConfirmacaoDaImportacaoAssistida {
             if (!pendente(g)) {
                 throw new BadRequestException("Alguns grupos selecionados já foram gravados ou ignorados.", "SELECAO_INVALIDA");
             }
-            escolhidos.add(g);
+            escolhidos.add(comPartes(g, req.partes()));
         }
         escolhidos.forEach(ConfirmacaoDaImportacaoAssistida::exigirPermissoes);
+        if (req.anamnese() != null && escolhidos.stream().anyMatch(g -> !g.anamnese().isEmpty())) {
+            FichaImportada.exigirPermissoesDaAnamnese();
+            ficha.conferir(req.anamnese());
+        }
         exigirNomeDosAlunosNovos(escolhidos);
         exigirSituacaoDosAlunosNovos(escolhidos);
         return new PreparoConfirmacao(escolhidos.stream().map(GrupoImportavel::id).toList(), hashPedido, null);
@@ -358,7 +381,7 @@ public class ConfirmacaoDaImportacaoAssistida {
         AcessoAtual.exigir("ALUNO_ALTERAR");
         CadastroImportavel c = g.cadastro();
         boolean sensivel = (c != null && (temTexto(c.objetivo()) || temTexto(c.observacoes())))
-                || (g.pesos() != null && !g.pesos().isEmpty());
+                || (g.pesos() != null && !g.pesos().isEmpty()) || !g.avaliacoes().isEmpty();
         if (sensivel) {
             AcessoAtual.exigir("ALUNO_SENSIVEL_ALTERAR");
         }
@@ -372,6 +395,16 @@ public class ConfirmacaoDaImportacaoAssistida {
         }
     }
 
+    /** O grupo só com o que o treinador escolheu gravar junto do cadastro (nulo = tudo que veio). */
+    private static GrupoImportavel comPartes(GrupoImportavel g, List<String> partes) {
+        if (partes == null) {
+            return g;
+        }
+        GrupoImportavel so = g.comTreinoEDieta(partes.contains("TREINO") ? g.treino() : null,
+                partes.contains("DIETA") ? g.dieta() : null);
+        return partes.contains("AVALIACOES") ? so : so.comPesos(List.of()).comFicha(List.of(), so.anamnese());
+    }
+
     // ------------------------------------------------------------------------------------------------ fase 2
 
     /**
@@ -383,7 +416,7 @@ public class ConfirmacaoDaImportacaoAssistida {
      * permitido (só e-mail e CPF travam), e o substituto (nome do arquivo, título do texto, "Aluno N") não identifica
      * ninguém; ali o "um aluno só" é o próprio grupo, que passa a {@code IMPORTADO} nesta transação.
      */
-    private Gravado gravarGrupo(UUID sessaoId, String grupoId, UUID usuarioId) {
+    private Gravado gravarGrupo(UUID sessaoId, String grupoId, UUID usuarioId, ConfirmarSessaoRequisicao req) {
         ImportacaoSessao sessao = sessoes.buscarParaAlterar(sessaoId, TenantContext.get())
                 .orElseThrow(() -> new NaoEncontradoException("Sessão de importação não encontrada."));
         List<GrupoImportavel> grupos = SessaoJson.grupos(json, sessao);
@@ -392,9 +425,11 @@ public class ConfirmacaoDaImportacaoAssistida {
         if (!pendente(g)) {
             return Gravado.NADA; // já importado (reenvio) ou descartado: idempotente
         }
+        g = comPartes(g, req.partes());
         boolean travaPorNome = "CRIAR_ALUNO".equals(g.destino()) && g.nomeLidoDoConteudo();
+        FichaImportada.Anamnese anamnese = g.anamnese().isEmpty() ? null : ficha.conferir(req.anamnese());
         Gravado gravado = "MODELO_BIBLIOTECA".equals(g.destino()) ? gravarModelo(g)
-                : gravarAluno(g, usuarioId, travaPorNome ? nomesJaCriados(sessao) : Set.of());
+                : gravarAluno(g, usuarioId, travaPorNome ? nomesJaCriados(sessao) : Set.of(), anamnese);
         if (travaPorNome && gravado.aluno() != null && gravado.aluno().criado()) {
             SessaoJson.registrarAlunoCriado(json, sessao, gravado.aluno().alunoId());
         }
@@ -422,7 +457,7 @@ public class ConfirmacaoDaImportacaoAssistida {
             receitas.salvarConteudo(Receita.Tipo.PLANO_DIETA, nome, null, comAlimentosDaBiblioteca(g.dieta().semErgogenicos()));
             dieta = 1;
         }
-        return new Gravado(0, 0, 0, 0, treino + dieta, 0, 0, true, null);
+        return new Gravado(0, 0, 0, 0, treino + dieta, 0, 0, 0, 0, 0, 0, true, null);
     }
 
     /**
@@ -468,7 +503,8 @@ public class ConfirmacaoDaImportacaoAssistida {
         });
     }
 
-    private Gravado gravarAluno(GrupoImportavel g, UUID usuarioId, Set<String> nomesCriados) {
+    private Gravado gravarAluno(GrupoImportavel g, UUID usuarioId, Set<String> nomesCriados,
+                                FichaImportada.Anamnese anamnese) {
         boolean novo = "CRIAR_ALUNO".equals(g.destino());
         if (!novo && !"VINCULAR_EXISTENTE".equals(g.destino())) {
             throw new BadRequestException("Destino do grupo inválido.", "DESTINO_INVALIDO");
@@ -552,7 +588,12 @@ public class ConfirmacaoDaImportacaoAssistida {
             }
         }
 
+        if (novo) {
+            ficha.naoDarBoasVindas(alunoId);
+        }
         int[] contagem = gravarPesos(g.pesos(), alunoId, !novo, usuarioId);
+        int[] avaliacoes = ficha.gravarAvaliacoes(g.avaliacoes(), alunoId, usuarioId);
+        int[] respostas = ficha.gravarAnamnese(g.anamnese(), anamnese, alunoId, usuarioId);
         int treino = 0;
         int dieta = 0;
         UUID pastaId = null;
@@ -584,7 +625,8 @@ public class ConfirmacaoDaImportacaoAssistida {
                 dieta = 1;
             }
         }
-        return new Gravado(novo ? 1 : 0, novo ? 0 : 1, treino, dieta, 0, contagem[0], contagem[1], true,
+        return new Gravado(novo ? 1 : 0, novo ? 0 : 1, treino, dieta, 0, contagem[0], contagem[1], avaliacoes[0],
+                avaliacoes[1], respostas[0], respostas[1], true,
                 new AlunoGravado(alunoId, nomeDoAluno, novo, pastaId, treinoId, dietaId));
     }
 
@@ -645,6 +687,7 @@ public class ConfirmacaoDaImportacaoAssistida {
             }
             SessaoJson.gravarGrupos(json, sessao, limpos);
             sessao.aplicarRespostas("[]", null, "[]");
+            SessaoJson.gravarRevisaoSalva(json, sessao, null);
             sessao.atualizarEstado("CONCLUIDA");
             arquivos.esquecerArquivosDaSessao(sessaoId);
         } else {
