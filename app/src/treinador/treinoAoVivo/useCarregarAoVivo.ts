@@ -13,9 +13,10 @@ import { useCarregar } from '../../ui/useCarregar';
 export function useCarregarAoVivo<T>(chave: string | null, buscar: () => Promise<T>) {
   const r = useCarregar<T>(chave, buscar);
   const { recarregar } = r;
-  const [ultimo, setUltimo] = useState<{ chave: string; dados: T } | null>(null);
-  // Ajuste durante o render: guarda a última resposta boa desta chave.
-  if (chave && r.dados !== undefined && !r.dadosDeOutraChave && r.dados !== ultimo?.dados) setUltimo({ chave, dados: r.dados });
+  const [ultimo, setUltimo] = useState<{ chave: string; dados: T; falhou: boolean } | null>(null);
+  // Ajuste durante o render: guarda a última resposta boa desta chave; a falha vale até a próxima boa (não pisca a cada busca).
+  if (chave && r.dados !== undefined && !r.dadosDeOutraChave && r.dados !== ultimo?.dados) setUltimo({ chave, dados: r.dados, falhou: false });
+  else if (r.erro && ultimo && ultimo.chave === chave && !ultimo.falhou) setUltimo({ ...ultimo, falhou: true });
 
   useFocusEffect(useCallback(() => {
     if (!chave) return undefined;
@@ -39,6 +40,6 @@ export function useCarregarAoVivo<T>(chave: string | null, buscar: () => Promise
 
   const recusado = r.erro instanceof ErroApi && r.erro.status >= 400 && r.erro.status < 500;
   if (recusado && ultimo) setUltimo(null);
-  const guardado = ultimo && ultimo.chave === chave && !recusado ? ultimo.dados : undefined;
-  return { dados: guardado, erro: r.erro, semAtualizacao: !!r.erro && guardado !== undefined, recarregar };
+  const bom = ultimo && ultimo.chave === chave && !recusado ? ultimo : null;
+  return { dados: bom?.dados, erro: r.erro, semAtualizacao: !!bom?.falhou, recarregar };
 }

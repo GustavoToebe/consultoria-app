@@ -57,6 +57,8 @@ class ArquiteturaTest {
      * {@code ListaDeEsperaRepositorio} (V138, lista de espera da landing: tabela global, sem tenant, porque quem está nela ainda não é
      * cliente; grava ou atualiza pelo e-mail normalizado e apaga os parados há 12 meses; não lê dado de consultoria nenhuma);
      * {@code ExecucaoUpsert} (registro idempotente do aluno, {@code ON CONFLICT ... WHERE} mais novo);
+     * {@code TreinoAoVivoUpsert} (V300, último sinal de treino do aluno: um upsert e um update condicional, com consultoria e aluno
+     * explícitos, vindos da sessão);
      * {@code MobilidadeRegistroUpsert} (item de mobilidade marcado pelo aluno, idempotente pelo id do aparelho,
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como no {@code ExecucaoUpsert});
      * {@code SessaoConcluidaUpsert} (sessão do treino concluída pelo aluno, "Concluir treino": idempotente pelo id do aparelho e pela
@@ -143,6 +145,7 @@ class ArquiteturaTest {
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             "br.com.treinos.api.mobilidade.MobilidadeRegistroUpsert",
+            "br.com.treinos.api.treinoaovivo.TreinoAoVivoUpsert",
             "br.com.treinos.api.sessoesconcluidas.SessaoConcluidaUpsert",
             "br.com.treinos.api.notas.NotaDeExercicioUpsert",
             "br.com.treinos.api.agua.AguaDoDiaUpsert",
@@ -504,6 +507,13 @@ class ArquiteturaTest {
     void gravacaoDaMarcacaoDaDietaNaoEPublica() {
         classes().that().haveSimpleName("MarcacaoDaDietaUpsert").should().notBePublic()
                 .because("grava e apaga marcacao_da_dieta e preferencia_de_marcacao com consultoria e aluno explícitos; só o pacote marcacaodieta usa")
+                .check(codigo);
+    }
+
+    @Test
+    void gravacaoDoSinalAoVivoNaoEPublica() {
+        classes().that().haveSimpleName("TreinoAoVivoUpsert").should().notBePublic()
+                .because("grava treino_ao_vivo com consultoria e aluno explícitos; só o pacote treinoaovivo usa")
                 .check(codigo);
     }
 

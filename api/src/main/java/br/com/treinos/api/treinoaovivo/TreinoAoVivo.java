@@ -4,14 +4,19 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.TenantId;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** O último sinal de treino em andamento do aluno (V240). Sem carga nem texto: o progresso sai de {@code execucao_serie}. */
+/**
+ * O último sinal de treino em andamento do aluno (V300). Sem carga nem texto: o progresso sai de {@code execucao_serie}.
+ * Só leitura: quem grava é o {@link TreinoAoVivoUpsert}.
+ */
 @Entity
+@Immutable
 @Table(name = "treino_ao_vivo")
 public class TreinoAoVivo {
 
@@ -44,35 +49,7 @@ public class TreinoAoVivo {
     @Column(nullable = false)
     private boolean encerrado;
 
-    @Column(nullable = false)
-    private long sequencia;
-
     protected TreinoAoVivo() {
-    }
-
-    TreinoAoVivo(UUID alunoId) {
-        this.alunoId = alunoId;
-    }
-
-    boolean mesmoTreino(UUID versaoId, UUID sessao, LocalDate dia) {
-        return versaoId.equals(planoVersaoId) && sessao.equals(sessaoUid) && dia.equals(data);
-    }
-
-    void sinalizar(UUID versaoId, UUID sessao, LocalDate dia, UUID exercicio, Instant inicio, Instant agora, long numero) {
-        planoVersaoId = versaoId;
-        sessaoUid = sessao;
-        data = dia;
-        exercicioUid = exercicio;
-        iniciadoEm = inicio;
-        recebidoEm = agora;
-        encerrado = false;
-        sequencia = numero;
-    }
-
-    void encerrar(Instant agora, long numero) {
-        encerrado = true;
-        recebidoEm = agora;
-        sequencia = numero;
     }
 
     public UUID getAlunoId() { return alunoId; }
@@ -83,5 +60,4 @@ public class TreinoAoVivo {
     public Instant getIniciadoEm() { return iniciadoEm; }
     public Instant getRecebidoEm() { return recebidoEm; }
     public boolean isEncerrado() { return encerrado; }
-    public long getSequencia() { return sequencia; }
 }

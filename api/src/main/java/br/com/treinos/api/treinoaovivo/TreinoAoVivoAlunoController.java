@@ -1,6 +1,7 @@
 package br.com.treinos.api.treinoaovivo;
 
 import br.com.treinos.api.execucao.AlunoAppService;
+import br.com.treinos.api.retorno.ExigeRetorno;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Sinal;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Sinal de treino em andamento: sempre o aluno da sessão, nunca um id do cliente. */
 @RestController
+@ExigeRetorno
 public class TreinoAoVivoAlunoController {
 
     private final TreinoAoVivoService servico;

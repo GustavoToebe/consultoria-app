@@ -1,5 +1,5 @@
--- Acompanhamento ao vivo (docs/planos/videos-plano-unico-23-12.md, E2 2A): projeção temporária do treino em andamento, uma
--- linha por aluno (o sinal novo substitui o anterior). Só o sinal ao vivo do app grava aqui; as cargas continuam só em
+-- Acompanhamento ao vivo (docs/planos/videos-plano-unico-23-12.md, E2 2A): o último sinal de treino em andamento, uma linha por
+-- aluno (o sinal novo substitui o anterior; a linha fica até a anonimização e sai na exportação do aluno). Só o sinal ao vivo do app grava aqui; as cargas continuam só em
 -- execucao_serie, e o lote offline nunca abre presença. Número provisório: renumerar no merge.
 CREATE TABLE treino_ao_vivo (
     aluno_id        uuid PRIMARY KEY,

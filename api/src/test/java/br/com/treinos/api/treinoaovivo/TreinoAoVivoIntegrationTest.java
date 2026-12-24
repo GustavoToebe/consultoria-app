@@ -133,6 +133,38 @@ class TreinoAoVivoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void sequenciaMenorSoEIgnoradaEnquantoOSinalGravadoForRecente() throws Exception {
+        // Aparelho com o relógio adiantado grava uma sequência enorme.
+        api.post("/aluno/treino-ao-vivo", ana.login(), corpo(ana, hoje, true, 1_000_000), 204);
+        // Recente: o fim e o sinal de sequência menor não mudam nada.
+        api.post("/aluno/treino-ao-vivo", ana.login(), corpo(ana, hoje, false, 2), 204);
+        assertThat(total()).isEqualTo(1);
+        envelhecer(100);
+        api.post("/aluno/treino-ao-vivo", ana.login(), corpo(ana, hoje, true, 3), 204);
+        assertThat(api.get(GRUPO, treinador, 200).get("itens").get(0).get("atrasado").asBoolean()).isTrue();
+        // Parado há mais de 5 min: a sequência menor volta a valer, no sinal e no fim.
+        envelhecer(301);
+        api.post("/aluno/treino-ao-vivo", ana.login(), corpo(ana, hoje, true, 4), 204);
+        assertThat(total()).isEqualTo(1);
+        envelhecer(301);
+        api.post("/aluno/treino-ao-vivo", ana.login(), corpo(ana, hoje, false, 1), 204);
+        assertThat(jdbc.queryForObject("select encerrado from treino_ao_vivo where aluno_id = ?", Boolean.class, ana.id())).isTrue();
+    }
+
+    @Test
+    void alunoInativoSemTreinoNoDetalheEOUltimoSinalSaiNaExportacao() throws Exception {
+        sinal(ana, true);
+        JsonNode exportado = api.get("/alunos/" + ana.id() + "/exportacao", treinador, 200).get("ultimoSinalDeTreino").get("itens");
+        assertThat(exportado.size()).isEqualTo(1);
+        assertThat(exportado.get(0).get("data").asString()).isEqualTo(hoje.toString());
+        assertThat(exportado.get(0).get("encerrado").asBoolean()).isFalse();
+
+        jdbc.update("update aluno set ativo = false where id = ?", ana.id());
+        assertThat(api.get(doAluno(ana), treinador, 200).get("treino").isNull()).isTrue();
+        assertThat(total()).isZero();
+    }
+
+    @Test
     void equipeAcessoEConsultoriaValemACadaLeitura() throws Exception {
         sinal(ana, true);
         Set<String> leitura = Set.of("PAINEL_VER", "REGISTRO_LER", "ALUNO_LER");

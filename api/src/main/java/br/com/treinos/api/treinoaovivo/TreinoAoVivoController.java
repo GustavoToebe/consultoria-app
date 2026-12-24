@@ -1,5 +1,6 @@
 package br.com.treinos.api.treinoaovivo;
 
+import br.com.treinos.api.retorno.ExigeRetorno;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Agora;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.DoAluno;
@@ -14,6 +15,7 @@ import java.util.UUID;
 
 /** "Treinando agora": a leitura da equipe (o sinal do aluno é o {@link TreinoAoVivoAlunoController}). */
 @RestController
+@ExigeRetorno
 public class TreinoAoVivoController {
 
     private final TreinoAoVivoService servico;

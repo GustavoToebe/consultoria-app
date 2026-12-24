@@ -10,6 +10,7 @@ import br.com.treinos.api.execucao.IndiceVersao;
 import br.com.treinos.api.execucao.IndicesDeVersao;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.EtapaRegistrada;
 import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Agora;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Detalhe;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.DoAluno;
@@ -50,6 +51,7 @@ public class TreinoAoVivoService {
     private static final Duration INICIO_MAXIMO = Duration.ofHours(12);
 
     private final TreinoAoVivoRepository aoVivo;
+    private final TreinoAoVivoUpsert gravacao;
     private final AlunoRepository alunos;
     private final ExecucaoSerieRepository series;
     private final SessaoConcluidaRepository concluidas;
@@ -57,10 +59,11 @@ public class TreinoAoVivoService {
     private final ExercicioRepository biblioteca;
     private final JsonMapper json;
 
-    public TreinoAoVivoService(TreinoAoVivoRepository aoVivo, AlunoRepository alunos, ExecucaoSerieRepository series,
+    public TreinoAoVivoService(TreinoAoVivoRepository aoVivo, TreinoAoVivoUpsert gravacao, AlunoRepository alunos, ExecucaoSerieRepository series,
                                SessaoConcluidaRepository concluidas, IndicesDeVersao indices, ExercicioRepository biblioteca,
                                JsonMapper json) {
         this.aoVivo = aoVivo;
+        this.gravacao = gravacao;
         this.alunos = alunos;
         this.series = series;
         this.concluidas = concluidas;
@@ -80,29 +83,19 @@ public class TreinoAoVivoService {
         if (s.data().isAfter(hoje) || s.data().isBefore(hoje.minusDays(1))) {
             return;
         }
-        TreinoAoVivo atual = aoVivo.findById(alunoId).orElse(null);
-        if (atual != null && s.sequencia() <= atual.getSequencia()) {
-            return;
-        }
-        boolean mesmo = atual != null && atual.mesmoTreino(s.planoVersaoId(), s.sessaoUid(), s.data());
         Instant agora = Instant.now();
+        Instant parado = agora.minus(SAI);
         if (!s.ativo()) {
-            // O fim de um treino não derruba o sinal de outro (dois aparelhos).
-            if (mesmo) {
-                atual.encerrar(agora, s.sequencia());
-            }
+            gravacao.encerrar(TenantContext.get(), alunoId, s.planoVersaoId(), s.sessaoUid(), s.data(), agora, s.sequencia(), parado);
             return;
         }
         Instant informado = s.iniciadoEm();
         Instant inicio = informado != null && !informado.isAfter(agora) && informado.isAfter(agora.minus(INICIO_MAXIMO))
-                ? informado : mesmo ? atual.getIniciadoEm() : agora;
+                ? informado : null;
         UUID exercicio = versao.exerciciosDaSessao(s.sessaoUid()).stream().map(IndiceVersao.ExercicioDaSessao::exercicioUid)
                 .filter(uid -> uid.equals(s.exercicioUid())).findFirst().orElse(null);
-        TreinoAoVivo linha = atual != null ? atual : new TreinoAoVivo(alunoId);
-        linha.sinalizar(s.planoVersaoId(), s.sessaoUid(), s.data(), exercicio, inicio, agora, s.sequencia());
-        if (atual == null) {
-            aoVivo.save(linha);
-        }
+        gravacao.sinalizar(TenantContext.get(), alunoId, s.planoVersaoId(), s.sessaoUid(), s.data(), exercicio, inicio, agora,
+                s.sequencia(), parado);
     }
 
     @Transactional(readOnly = true)
@@ -133,8 +126,9 @@ public class TreinoAoVivoService {
     /** Aluno de outra consultoria (ou fora da trava, que o interceptor barra antes) = 404. */
     @Transactional(readOnly = true)
     public DoAluno doAluno(UUID alunoId) {
-        if (alunos.findById(alunoId).isEmpty()) {
-            throw new NaoEncontradoException("Aluno não encontrado.");
+        Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+        if (!aluno.isAtivo()) {
+            return new DoAluno(null);
         }
         Instant agora = Instant.now();
         List<TreinoAoVivo> linha = semConcluidas(aoVivo.findById(alunoId)

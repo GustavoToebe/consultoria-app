@@ -47,8 +47,29 @@ export interface TreinoAoVivoDetalhe {
   exercicios: { nome: string; atual: boolean; series: SerieAoVivo[] }[];
 }
 
-export const sinalDoTreino = (corpo: SinalDoTreino) => requisicao<void>('/aluno/treino-ao-vivo', { metodo: 'POST', corpo });
+/**
+ * Sem repetir (sinal atrasado não pode abrir presença). O fim não renova a sessão (no "Sair" ela está indo embora) e tem prazo
+ * curto, para não segurar a saída.
+ */
+export const sinalDoTreino = (corpo: SinalDoTreino) => requisicao<void>('/aluno/treino-ao-vivo', {
+  metodo: 'POST', corpo, semRepetir: true, semRenovar: !corpo.ativo, limiteMs: corpo.ativo ? undefined : 3000,
+});
 
-export const treinandoAgora = (meus: boolean) => requisicao<TreinandoAgora>(`/painel/treinando-agora?meus=${meus}`);
+type Treino = Omit<SinalDoTreino, 'ativo' | 'sequencia'>;
 
-export const treinoAoVivoDoAluno = (alunoId: string) => requisicao<{ treino: TreinoAoVivoDetalhe | null }>(`/alunos/${encodeURIComponent(alunoId)}/treino-ao-vivo`);
+let sequencia = 0;
+let aberto: Treino | null = null;
+
+/** Envio direto, fora da fila offline: sinal perdido é perdido. */
+export function enviarSinal(treino: Treino, ativo: boolean): Promise<void> {
+  aberto = ativo ? treino : null;
+  sequencia = Math.max(Date.now(), sequencia + 1);
+  return sinalDoTreino({ ...treino, ativo, sequencia }).catch(() => undefined);
+}
+
+/** Fim do sinal aberto, se houver. Nunca rejeita. */
+export const encerrarSinalAberto = (): Promise<void> => (aberto ? enviarSinal(aberto, false) : Promise.resolve());
+
+export const treinandoAgora = (meus: boolean) => requisicao<TreinandoAgora>(`/painel/treinando-agora?meus=${meus}`, { semRepetir: true });
+
+export const treinoAoVivoDoAluno = (alunoId: string) => requisicao<{ treino: TreinoAoVivoDetalhe | null }>(`/alunos/${encodeURIComponent(alunoId)}/treino-ao-vivo`, { semRepetir: true });

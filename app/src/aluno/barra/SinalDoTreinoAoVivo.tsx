@@ -1,20 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { sinalDoTreino, type SinalDoTreino } from '../../api/treinoAoVivo';
+import { encerrarSinalAberto, enviarSinal } from '../../api/treinoAoVivo';
 import { INTERVALO_AO_VIVO_MS } from '../../dominio/treinandoAgora';
 import { treinoEsquecido } from '../../dominio/treinoEmAndamento';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useTreinoEmAndamentoAtual } from './TreinoEmAndamento';
-
-type Treino = Omit<SinalDoTreino, 'ativo' | 'sequencia'>;
-
-let sequencia = 0;
-/** Envio direto, fora da fila offline: sinal perdido é perdido (um envio atrasado não pode abrir presença). */
-function enviar(treino: Treino, ativo: boolean) {
-  sequencia = Math.max(Date.now(), sequencia + 1);
-  void sinalDoTreino({ ...treino, ativo, sequencia }).catch(() => undefined);
-}
 
 /**
  * Presença do "Treinando agora" do treinador, sem tela: avisa ao começar ou retomar o treino, renova a cada 30 s com o app
@@ -30,15 +21,13 @@ export function SinalDoTreinoAoVivo() {
   const inicio = andamento?.inicio ?? null;
   const ultimaSerieEm = andamento?.ultimaSerieEm ?? null;
   const exercicioUid = andamento ? em!.exercicioAtual(andamento.sessao.uid, andamento.data) ?? em!.serieEmFoco?.exercicioUid ?? null : null;
-  const enviado = useRef<Treino | null>(null);
 
   useEffect(() => {
     if (!versaoId || !sessaoUid || !data || !online) return undefined;
-    const treino: Treino = { planoVersaoId: versaoId, sessaoUid, data, exercicioUid, iniciadoEm: inicio };
+    const treino = { planoVersaoId: versaoId, sessaoUid, data, exercicioUid, iniciadoEm: inicio };
     const renovar = () => {
       if (AppState.currentState === 'background' || treinoEsquecido({ inicio, ultimaSerieEm }, new Date())) return;
-      enviado.current = treino;
-      enviar(treino, true);
+      void enviarSinal(treino, true);
     };
     renovar();
     const relogio = setInterval(renovar, INTERVALO_AO_VIVO_MS);
@@ -49,14 +38,11 @@ export function SinalDoTreinoAoVivo() {
     };
   }, [versaoId, sessaoUid, data, inicio, ultimaSerieEm, exercicioUid, online]);
 
-  // Concluir, descartar ou sair da conta: a limpeza roda quando o treino deixa de ser este.
+  // Concluir ou descartar: a limpeza roda quando o treino deixa de ser este. No "Sair" o fim vai antes, pelo SessaoProvider
+  // (aqui a sessão já não valeria).
   useEffect(() => {
     if (!versaoId || !sessaoUid || !data) return undefined;
-    return () => {
-      const t = enviado.current;
-      enviado.current = null;
-      if (t) enviar(t, false);
-    };
+    return () => { void encerrarSinalAberto(); };
   }, [versaoId, sessaoUid, data]);
 
   return null;

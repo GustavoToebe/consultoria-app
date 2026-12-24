@@ -81,6 +81,26 @@ test('erro na primeira carga não mostra lista', async ({ page }) => {
   await expect(page.getByText('Ana Fictícia')).toHaveCount(0);
 });
 
+test('API fora: o último dado fica com o aviso até a próxima resposta boa', async ({ page }) => {
+  let fora = false;
+  await abrir(page, { largura: 1280, respostas: {
+    'GET /painel/treinando-agora': (_pedido, rota) => rota.fulfill(fora
+      ? { status: 503, contentType: 'application/json', body: '{}' }
+      : { status: 200, contentType: 'application/json', body: JSON.stringify(LISTA) }),
+  } });
+  const aviso = page.getByText('Sem conexão: mostrando o último dado recebido.');
+  await expect(page.getByText('2 alunos treinando')).toBeVisible();
+  fora = true;
+  await page.clock.runFor(31_000);
+  await expect(aviso).toBeVisible();
+  await page.clock.runFor(30_000);
+  await expect(aviso).toBeVisible();
+  await expect(page.getByText('Ana Fictícia')).toBeVisible();
+  fora = false;
+  await page.clock.runFor(31_000);
+  await expect(aviso).toHaveCount(0);
+});
+
 test('consulta de 30 em 30 segundos só com o Início à vista', async ({ page }) => {
   const api = await abrir(page, { largura: 1280 });
   await expect(page.getByText('2 alunos treinando')).toBeVisible();

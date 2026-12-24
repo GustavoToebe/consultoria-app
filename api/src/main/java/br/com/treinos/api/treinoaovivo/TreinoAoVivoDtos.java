@@ -46,6 +46,11 @@ public final class TreinoAoVivoDtos {
     }
 
     /** {@code treino} nulo = o aluno não está treinando agora. */
+    /** O último sinal guardado, para a exportação LGPD do aluno. */
+    public record SinalExportado(LocalDate data, UUID planoVersaoId, UUID sessaoUid, UUID exercicioUid, Instant iniciadoEm,
+                                 Instant recebidoEm, boolean encerrado) {
+    }
+
     public record DoAluno(Detalhe treino) {
     }
 }
