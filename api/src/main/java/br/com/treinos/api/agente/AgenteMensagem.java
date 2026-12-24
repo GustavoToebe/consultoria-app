@@ -32,7 +32,7 @@ public class AgenteMensagem {
     public enum Modo { AJUDA, CONSULTA, PROPOR, ESCLARECER, FORA }
 
     /** Como o turno terminou. Vai para a coluna pelo nome. */
-    public enum Resultado { RESPONDIDA, SEM_RESPOSTA, RECUSADA, SEM_SALDO, ACESSO_MUDOU, FALHA }
+    public enum Resultado { RESPONDIDA, SEM_RESPOSTA, RECUSADA, SEM_SALDO, ACESSO_MUDOU, FALHA, FORA, ABUSO, BLOQUEADA }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -144,6 +144,10 @@ public class AgenteMensagem {
         this.resultado = resultado;
         this.duracaoMs = Math.toIntExact(duracaoMs);
         this.custoUsd = custoUsd.setScale(6, RoundingMode.HALF_UP);
+    }
+
+    Resultado getResultado() {
+        return resultado;
     }
 
     public UUID getAlunoId() {

@@ -48,6 +48,7 @@ public class PropostasDoAgente {
     private final RascunhosDoAgente rascunhos;
     private final AgenteAlteracaoRepository alteracoes;
     private final AcessoDaConversa acesso;
+    private final SuspensaoDoAgente suspensao;
     private final AlunosDoEscopo escopo;
     private final AlunoRepository alunos;
     private final PlanoTreinoRepository planosDeTreino;
@@ -60,11 +61,12 @@ public class PropostasDoAgente {
     public PropostasDoAgente(PropostaDePlanoRepository propostas, RascunhosDoAgente rascunhos, AgenteAlteracaoRepository alteracoes,
                              AcessoDaConversa acesso, AlunosDoEscopo escopo, AlunoRepository alunos, PlanoTreinoRepository planosDeTreino,
                              PlanoDietaRepository planosDeDieta, MemoriaDoAgente memoria, Auditoria auditoria, JsonMapper json,
-                             PlatformTransactionManager transacoes) {
+                             PlatformTransactionManager transacoes, SuspensaoDoAgente suspensao) {
         this.propostas = propostas;
         this.rascunhos = rascunhos;
         this.alteracoes = alteracoes;
         this.acesso = acesso;
+        this.suspensao = suspensao;
         this.escopo = escopo;
         this.alunos = alunos;
         this.planosDeTreino = planosDeTreino;
@@ -109,6 +111,8 @@ public class PropostasDoAgente {
     public PropostaDoPlano confirmar(UUID id) {
         return decidir(id, p -> {
             if (p.getSituacao() == Situacao.APLICADA) return dto(p);
+            // qualquer nível: suspenso, nada do assistente é aplicado
+            if (suspensao.vigente(AgenteSessao.usuario().usuarioId()) != null) throw SuspensaoDoAgente.suspenso();
             if (p.getSituacao() == Situacao.RECUSADA) throw jaUsada();
             if (vencida(p)) {
                 throw new ConflictException("O prazo para aplicar esta prévia acabou e nada mudou. Peça de novo ao assistente.",
