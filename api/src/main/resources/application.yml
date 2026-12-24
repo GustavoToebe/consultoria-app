@@ -195,14 +195,17 @@ treinos:
   # Assistente operacional de IA (docs/planos/assistente-operacional-ia.md). Desligado por padrão: precisa da chave do Claude
   # (TREINOS_AGENTE_CLAUDE_API_KEY, ou a da importação assistida, TREINOS_IA_CLAUDE_API_KEY). Sem a chave ou com habilitado=false toda
   # rota /agente/** responde 503 AGENTE_INDISPONIVEL (GET /eu traz agenteHabilitado). Nunca grave o valor da chave no repositório.
-  # A franquia mensal vale hoje a mesma para todas as consultorias (padrão 0 = sem créditos incluídos); no passo 5 do plano ela
-  # passa a vir dos direitos da Central.
+  # A franquia mensal segue o plano aplicado (AgenteProperties.franquiaDoPlano): TESTE ou em teste 500, STARTER 1500, PREMIUM,
+  # PRO e SARAIVA_TEAM 3000. Sem plano aplicado ou com plano desconhecido vale franquia-mensal-padrao (0 = sem créditos).
   agente:
     habilitado: ${TREINOS_AGENTE_HABILITADO:false}
     claude-api-key: ${TREINOS_AGENTE_CLAUDE_API_KEY:}
     # montar ou revisar treino e dieta (o resto da conversa fica no modelo padrão); os preços dele estão em AgenteProperties
     modelo-de-plano: ${TREINOS_AGENTE_MODELO_DE_PLANO:claude-sonnet-5-5}
     franquia-mensal-padrao: ${TREINOS_AGENTE_FRANQUIA_MENSAL:0}
+    franquia-teste: ${TREINOS_AGENTE_FRANQUIA_TESTE:500}
+    franquia-entrada: ${TREINOS_AGENTE_FRANQUIA_ENTRADA:1500}
+    franquia-completo: ${TREINOS_AGENTE_FRANQUIA_COMPLETO:3000}
     retencao-agendada: ${TREINOS_AGENTE_RETENCAO_AGENDADA:true}
   # Cardio intervalado novo (docs/planos/cardio-e-hiit.md, D16). Ligado por padrão desde 30/11 (o APK com o timer já está nos
   # aparelhos de teste; a regra "tudo ligado" não tem mais exceção de lançamento). false desliga: o app do aluno antigo recusa o
