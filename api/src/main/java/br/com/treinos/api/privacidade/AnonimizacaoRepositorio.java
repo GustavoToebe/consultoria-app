@@ -55,6 +55,7 @@ class AnonimizacaoRepositorio {
     /** Gamificação (V229/V230): extrato de XP, total, escolhas e emblemas saem. A família Diário diz o que o aluno registrava. */
     void apagarGamificacao(UUID consultoriaId, UUID alunoId) {
         jdbc.update("delete from xp_lancamento where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+        jdbc.update("delete from temporada_aluno where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
         jdbc.update("delete from gamificacao_aluno where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
         jdbc.update("delete from conquista_aluno where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
     }

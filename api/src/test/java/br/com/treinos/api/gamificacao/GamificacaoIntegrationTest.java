@@ -4,12 +4,14 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.gamificacao.regras.Emblema;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.gamificacao.regras.Temporada;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,6 +28,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 
 /**
  * A gamificação pela API: o registro do aluno rende XP e emblema depois do commit, reenviar não duplica, reabrir desconta, o
@@ -37,6 +41,8 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    /** Estes testes são da regra permanente, com datas reais: a temporada fica fixa para valerem depois de 04/01/2027. */
+    @MockitoSpyBean private RelogioDaGamificacao relogio;
     @Autowired private MotorDeGamificacao motor;
     @Autowired private GamificacaoAlunoRepository estados;
     @Autowired private PlatformTransactionManager transacoes;
@@ -54,6 +60,7 @@ class GamificacaoIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void preparar() throws Exception {
+        doReturn(Temporada.PRE).when(relogio).atual(any());
         api = new ApiDeTeste(mvc, json);
         admin = api.novoTreinador();
         ana = api.criarAluno(admin, "Ana Fictícia Patente");

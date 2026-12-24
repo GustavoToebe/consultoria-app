@@ -10,6 +10,7 @@ import br.com.treinos.api.alunos.dto.AlunoDtos.SituacaoAtualizacao;
 import br.com.treinos.api.tags.TagsDeAlunoDtos.TagResumo;
 import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
 import br.com.treinos.api.atualizacoes.RegrasAtualizacao;
+import br.com.treinos.api.gamificacao.RelogioDaGamificacao;
 import br.com.plataforma.comum.auth.Autenticador;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -77,6 +78,8 @@ public class AlunoService {
     private final br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano;
     private final AcessoAutomaticoDoAluno acessoAutomatico;
 
+    private final RelogioDaGamificacao relogio;
+
     public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, Autenticador autenticador,
                         PlanoTreinoRepository planos, ExecucaoSerieRepository execucoes,br.com.treinos.api.auditoria.Auditoria auditoria,
                         AtualizacaoRepository atualizacoes, br.com.treinos.api.conta.PlanoDaConsultoria plano,
@@ -88,7 +91,8 @@ public class AlunoService {
                         br.com.treinos.api.comunidade.ComunidadePodRepository pods, UltimoPlanoPublicadoService ultimoPlano,
                         br.com.treinos.api.tags.TagsDeAlunoService tags,
                         br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso, AcessoAutomaticoDoAluno acessoAutomatico,
-                        br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano) {
+                        br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano, RelogioDaGamificacao relogio) {
+        this.relogio = relogio;
         this.acessoAutomatico = acessoAutomatico;
         this.atraso = atraso;
         this.alunosDoPlano = alunosDoPlano;
@@ -153,7 +157,8 @@ public class AlunoService {
         tags.exigirExistem(filtros.tags()); // tag de outra consultoria ou inexistente = 404
         alunosDoPlano.exigirExistem(filtros.planosComerciais()); // plano comercial de outra consultoria ou inexistente = 404
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        Specification<Aluno> consulta = filtros.especificacao(Buscas.padraoSemAcento(busca), filtro, responsaveis, hoje);
+        Specification<Aluno> consulta = filtros.especificacao(Buscas.padraoSemAcento(busca), filtro, responsaveis, hoje,
+                relogio.atual(relogio.agora()));
         int numero = Math.max(0, pagina);
         int porPagina = Math.clamp(tamanho, 1, 100);
         List<Aluno> daPagina;

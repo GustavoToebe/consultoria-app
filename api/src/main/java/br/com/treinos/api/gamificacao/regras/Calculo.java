@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +41,15 @@ public final class Calculo {
     public static final int XP_DA_SEMANA_DE_EXEMPLO =
             TREINOS_DA_SEMANA_DE_EXEMPLO * XP_TREINO_COMPLETO + XP_SEMANA_CUMPRIDA + XP_RECORDE;
 
+    // Na temporada (plano temporadas): no máximo 100 por semana.
+    public static final int XP_TREINOS_NA_SEMANA = 70;
+    public static final int XP_RECORDE_NA_TEMPORADA = 5;
+    public static final int RECORDES_COM_XP_POR_SEMANA = 2;
+    public static final int XP_MAXIMO_NA_SEMANA =
+            XP_TREINOS_NA_SEMANA + XP_SEMANA_CUMPRIDA + RECORDES_COM_XP_POR_SEMANA * XP_RECORDE_NA_TEMPORADA;
+    public static final int XP_DA_SEMANA_DE_EXEMPLO_NA_TEMPORADA =
+            XP_TREINOS_NA_SEMANA + XP_SEMANA_CUMPRIDA + XP_RECORDE_NA_TEMPORADA;
+
     private Calculo() {
     }
 
@@ -51,8 +61,18 @@ public final class Calculo {
     public record SemanaDaVersao(Set<UUID> sessoes, Set<UUID> comDiaFixo) {
     }
 
-    /** Período em que houve plano de treino; {@code fim} nulo = sem data para acabar. */
-    public record Periodo(LocalDate inicio, LocalDate fim) {
+    /**
+     * Período em que houve plano de treino; {@code fim} nulo = sem data para acabar. {@code versaoId} e {@code publicadoEm} dizem a
+     * partir de quando a meta da semana é a desta versão (nulos: o período só conta na sequência).
+     */
+    public record Periodo(LocalDate inicio, LocalDate fim, UUID versaoId, LocalDate publicadoEm) {
+        public Periodo(LocalDate inicio, LocalDate fim) {
+            this(inicio, fim, null, null);
+        }
+
+        private LocalDate vigenteDesde() {
+            return publicadoEm.isAfter(inicio) ? publicadoEm : inicio;
+        }
     }
 
     public record Recorde(LocalDate data, String exercicio) {
@@ -143,6 +163,99 @@ public final class Calculo {
         return new Resultado(lancamentos, datas, sequencia);
     }
 
+    /**
+     * O XP de treino, semana e recorde pela regra da temporada, só de {@link Temporada#INICIO} em diante. Treinos: até 70 por semana,
+     * proporcional à meta, arredondando o acumulado (um treino por dia, o melhor; parcial vale meio; além da meta, nada). Recorde: os
+     * dois primeiros da semana.
+     */
+    public static List<Lancamento> daTemporada(Fatos f) {
+        List<Lancamento> lancamentos = new ArrayList<>();
+        TreeMap<LocalDate, List<Treino>> porSemana = new TreeMap<>();
+        f.treinos().stream().filter(t -> !t.data().isBefore(Temporada.INICIO)).sorted(Comparator.comparing(Treino::data))
+                .forEach(t -> porSemana.computeIfAbsent(segunda(t.data()), k -> new ArrayList<>()).add(t));
+        List<Periodo> vigencias = f.planos().stream().filter(p -> p.versaoId() != null)
+                .sorted(Comparator.comparing(Periodo::vigenteDesde)).toList();
+        porSemana.forEach((segunda, semana) -> {
+            List<SemanaDaVersao> previstas = previstas(f, vigencias, segunda, semana);
+            int meta = previstas.stream().mapToInt(Calculo::meta).min().orElse(TETO_DE_DIAS_SEM_DIA_FIXO);
+            TreeMap<LocalDate, Integer> meios = new TreeMap<>();
+            semana.forEach(t -> meios.merge(t.data(), "COMPLETA".equals(t.resultado()) ? 2
+                    : "PARCIAL".equals(t.resultado()) ? 1 : 0, Math::max));
+            int feitos = 0;
+            int pago = 0;
+            for (Map.Entry<LocalDate, Integer> dia : meios.entrySet()) {
+                feitos = Math.min(2 * meta, feitos + dia.getValue());
+                // round(70 × feitos / (2 × meta)) em inteiros
+                int ate = (XP_TREINOS_NA_SEMANA * feitos + meta) / (2 * meta);
+                if (ate > pago) {
+                    lancamentos.add(new Lancamento("TREINO:" + dia.getKey(), "TREINO", ate - pago, dia.getKey()));
+                    pago = ate;
+                }
+            }
+            LocalDate cumprida = cumpridaEm(semana, previstas);
+            if (cumprida != null) {
+                lancamentos.add(new Lancamento("SEMANA:" + segunda, "SEMANA", XP_SEMANA_CUMPRIDA, cumprida));
+            }
+        });
+        Map<LocalDate, Integer> recordesDaSemana = new HashMap<>();
+        f.recordes().stream().filter(r -> !r.data().isBefore(Temporada.INICIO))
+                .sorted(Comparator.comparing(Recorde::data).thenComparing(Recorde::exercicio)).distinct()
+                .filter(r -> recordesDaSemana.merge(segunda(r.data()), 1, Integer::sum) <= RECORDES_COM_XP_POR_SEMANA)
+                .forEach(r -> lancamentos.add(new Lancamento("RECORDE:" + r.data() + ":" + r.exercicio(), "RECORDE",
+                        XP_RECORDE_NA_TEMPORADA, r.data())));
+        return lancamentos;
+    }
+
+    /**
+     * As versões que dão a meta da semana: as treinadas e as vigentes em algum dia dela (plano trocado no meio: vale a menor).
+     * Sem nenhuma com treino, a do último plano. shortcut: a vigência vai da publicação (ou do {@code inicio}) até a publicação
+     * seguinte; plano agendado sem {@code inicio} conta desde a publicação.
+     */
+    private static List<SemanaDaVersao> previstas(Fatos f, List<Periodo> vigencias, LocalDate segunda, List<Treino> semana) {
+        LocalDate domingo = segunda.plusDays(6);
+        Set<UUID> versoes = new LinkedHashSet<>();
+        semana.forEach(t -> versoes.add(t.versaoId()));
+        for (int i = 0; i < vigencias.size(); i++) {
+            LocalDate desde = vigencias.get(i).vigenteDesde();
+            LocalDate ate = i + 1 < vigencias.size() ? vigencias.get(i + 1).vigenteDesde() : null;
+            if (!desde.isAfter(domingo) && (ate == null || (ate.isAfter(segunda) && ate.isAfter(desde)))) {
+                versoes.add(vigencias.get(i).versaoId());
+            }
+        }
+        Set<UUID> feitas = new HashSet<>();
+        semana.forEach(t -> feitas.add(t.sessaoUid()));
+        List<SemanaDaVersao> previstas = comTreino(f, versoes, feitas);
+        for (int i = vigencias.size() - 1; previstas.isEmpty() && i >= 0; i--) {
+            if (!vigencias.get(i).vigenteDesde().isAfter(domingo)) {
+                previstas = comTreino(f, List.of(vigencias.get(i).versaoId()), feitas);
+            }
+        }
+        return previstas;
+    }
+
+    private static List<SemanaDaVersao> comTreino(Fatos f, Collection<UUID> versoes, Set<UUID> feitas) {
+        return versoes.stream().map(v -> daSemana(f.versoes().getOrDefault(v, List.of()), feitas))
+                .filter(w -> w != null && !w.sessoes().isEmpty()).toList();
+    }
+
+    private static int meta(SemanaDaVersao w) {
+        return w.comDiaFixo().isEmpty() ? Math.min(w.sessoes().size(), TETO_DE_DIAS_SEM_DIA_FIXO) : w.comDiaFixo().size();
+    }
+
+    /** O dia do treino que fechou a semana, ou nulo. */
+    private static LocalDate cumpridaEm(List<Treino> semana, List<SemanaDaVersao> previstas) {
+        Set<UUID> feitas = new HashSet<>();
+        Set<LocalDate> dias = new HashSet<>();
+        for (Treino t : semana) {
+            feitas.add(t.sessaoUid());
+            dias.add(t.data());
+            if (previstas.stream().anyMatch(w -> cumpre(w, feitas, dias.size()))) {
+                return t.data();
+            }
+        }
+        return null;
+    }
+
     private static int valor(String resultado) {
         return "COMPLETA".equals(resultado) ? XP_TREINO_COMPLETO : "PARCIAL".equals(resultado) ? XP_TREINO_PARCIAL : 0;
     }
@@ -166,15 +279,9 @@ public final class Calculo {
             List<SemanaDaVersao> previstas = semana.stream().map(Treino::versaoId).distinct()
                     .map(v -> daSemana(f.versoes().getOrDefault(v, List.of()), feitasNaSemana))
                     .filter(w -> w != null && !w.sessoes().isEmpty()).toList();
-            Set<UUID> feitas = new HashSet<>();
-            Set<LocalDate> dias = new HashSet<>();
-            for (Treino t : semana) {
-                feitas.add(t.sessaoUid());
-                dias.add(t.data());
-                if (previstas.stream().anyMatch(w -> cumpre(w, feitas, dias.size()))) {
-                    cumpridas.add(t.data());
-                    break;
-                }
+            LocalDate cumprida = cumpridaEm(semana, previstas);
+            if (cumprida != null) {
+                cumpridas.add(cumprida);
             }
         }
         return cumpridas;

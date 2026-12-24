@@ -66,15 +66,20 @@ class LeitorDeFatos {
         this.json = json;
     }
 
-    Fatos ler(Aluno aluno) {
+    /** {@code hoje} limita as séries dos recordes. */
+    Fatos ler(Aluno aluno, LocalDate hoje) {
         UUID id = aluno.getId();
         List<Treino> treinos = sessoes.sessoesParaXp(id).stream()
                 .map(s -> new Treino(s.data(), s.resultado(), s.planoVersaoId(), s.sessaoUid())).toList();
+        List<Periodo> planos = fatos.periodosDePlano(id).stream()
+                .map(p -> new Periodo(p.inicio() != null ? p.inicio() : dia(p.publicadoEm()), p.fim(), p.versaoId(),
+                        dia(p.publicadoEm())))
+                .toList();
         return new Fatos(treinos,
-                versoesDe(treinos.stream().map(Treino::versaoId).collect(Collectors.toSet())),
-                fatos.periodosDePlano(id).stream()
-                        .map(p -> new Periodo(p.inicio() != null ? p.inicio() : dia(p.publicadoEm()), p.fim())).toList(),
-                recordes(id),
+                versoesDe(Stream.concat(treinos.stream().map(Treino::versaoId), planos.stream().map(Periodo::versaoId))
+                        .collect(Collectors.toSet())),
+                planos,
+                recordes(id, hoje),
                 fatos.series(id),
                 fatos.diasDeMobilidade(id),
                 fatos.diasDeDieta(id).stream().filter(d -> d.marcadas() != null && !"[]".equals(d.marcadas().strip()))
@@ -136,7 +141,7 @@ class LeitorDeFatos {
      * Os recordes de carga de cada dia, pela mesma regra e pelas mesmas séries simples dos recordes do app; o primeiro dia de um
      * exercício nunca conta. Com {@code TREINOS_RETORNO_HABILITADO} desligado não há recorde.
      */
-    private List<Recorde> recordes(UUID alunoId) {
+    private List<Recorde> recordes(UUID alunoId, LocalDate hoje) {
         if (!retorno.habilitado()) {
             return List.of();
         }
@@ -146,7 +151,7 @@ class LeitorDeFatos {
         }
         List<ExecucaoSerie> series = execucoes
                 .findByAlunoIdAndExercicioIdInAndConcluidaTrueAndCargaNotNullAndRepeticoesNotNullAndEtapasIsNullAndDataBefore(
-                        alunoId, exercicios, LocalDate.now(Fuso.BRASILIA).plusDays(1));
+                        alunoId, exercicios, hoje.plusDays(1));
         Map<UUID, IndiceVersao> porVersao = indices.carregar(series.stream().map(ExecucaoSerie::getPlanoVersaoId).distinct().toList());
         Map<String, List<SerieDoPeriodo<UUID>>> porExercicio = new HashMap<>();
         for (ExecucaoSerie e : series) {
