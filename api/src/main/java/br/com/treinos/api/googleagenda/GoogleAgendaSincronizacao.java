@@ -3,7 +3,6 @@ package br.com.treinos.api.googleagenda;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
-import br.com.treinos.api.googleagenda.GoogleAgendaRepositorio.Compromisso;
 import br.com.treinos.api.googleagenda.GoogleAgendaRepositorio.Conexao;
 import br.com.treinos.api.googleagenda.GoogleAgendaRepositorio.Item;
 import br.com.treinos.api.tenant.TenantContext;
@@ -16,13 +15,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
  * O job do Google Agenda. Cada rodada, só com {@code TREINOS_GOOGLE_AGENDA_HABILITADO}: encerra o que foi desconectado, o de
  * membro desativado ou sem {@code AGENDA_LER} e o de consultoria cancelada, e envia a fila (de consultoria suspensa ela
- * espera), lendo o estado ATUAL de cada compromisso: está marcado para o membro = grava o evento; apagado, cancelado ou de
- * outro responsável = apaga. O id do evento é o do compromisso, então repetir nunca duplica. Toda chamada ao Google é fora de
+ * espera), lendo o estado ATUAL de cada item (compromisso, evento pessoal, ocorrência alterada ou retorno de interessado):
+ * ainda é do membro = grava o evento; apagado, cancelado, concluído ou de outra pessoa = apaga. O id do evento é o do
+ * item, então repetir nunca duplica. O que vai é montado só em {@link EventosDoGoogle}. Toda chamada ao Google é fora de
  * transação e o log só leva o motivo curto.
  */
 @Component
@@ -77,7 +79,7 @@ public class GoogleAgendaSincronizacao {
         repositorio.conectadas().forEach(this::marcarSeNaoPodeMais);
         repositorio.paraEncerrar(LOTE).forEach(servico::encerrar);
         List<Item> lote = transacao.execute(s -> repositorio.reservar(LOTE, RESERVA_EM_SEGUNDOS));
-        Map<java.util.UUID, List<Item>> porConexao = lote.stream().collect(Collectors.groupingBy(Item::conexaoId));
+        Map<UUID, List<Item>> porConexao = lote.stream().collect(Collectors.groupingBy(Item::conexaoId));
         porConexao.values().forEach(this::enviar);
     }
 
@@ -112,11 +114,11 @@ public class GoogleAgendaSincronizacao {
             Item item = itens.get(i);
             try {
                 String eventoId = item.compromissoId().toString().replace("-", "");
-                Compromisso k = repositorio.paraEnviar(c.consultoriaId(), c.usuarioId(), item.compromissoId()).orElse(null);
-                if (k == null) {
+                GoogleCliente.Evento evento = evento(c, item, eventoId).orElse(null);
+                if (evento == null) {
                     google.apagarEvento(acesso, c.agendaId(), eventoId);
                 } else {
-                    google.gravarEvento(acesso, c.agendaId(), evento(eventoId, k));
+                    google.gravarEvento(acesso, c.agendaId(), evento);
                 }
                 repositorio.concluir(item);
             } catch (GoogleCliente.AgendaNaoEncontrada e) {
@@ -135,16 +137,24 @@ public class GoogleAgendaSincronizacao {
         }
     }
 
-    /** O único ponto que monta o que sai do app: título só com o tipo, sem nome de aluno, observação ou contato. */
-    static GoogleCliente.Evento evento(String id, Compromisso k) {
-        String titulo = switch (k.tipo()) {
-            case "CONSULTA" -> "Consulta";
-            case "RETORNO" -> "Retorno";
-            case "AVALIACAO" -> "Avaliação";
-            default -> "Compromisso";
+    /** O que deve estar no Google deste membro, pelo estado atual; vazio = não deve estar. */
+    private Optional<GoogleCliente.Evento> evento(Conexao c, Item item, String eventoId) {
+        UUID consultoria = c.consultoriaId();
+        UUID id = item.compromissoId();
+        return switch (item.origem()) {
+            case "EVENTO" -> repositorio.serie(consultoria, c.usuarioId(), id).flatMap(s -> {
+                var excecoes = repositorio.excecoes(consultoria, id);
+                return EventosDoGoogle.temOcorrencia(s, excecoes)
+                        ? Optional.of(EventosDoGoogle.serie(eventoId, s, excecoes)) : Optional.empty();
+            });
+            case "OCORRENCIA" -> repositorio.ocorrencia(consultoria, c.usuarioId(), id)
+                    .filter(o -> EventosDoGoogle.muda(o.excecao()))
+                    .map(o -> EventosDoGoogle.ocorrencia(eventoId, o.serie(), o.excecao()));
+            case "RETORNO" -> repositorio.retorno(consultoria, c.usuarioId(), id)
+                    .map(data -> EventosDoGoogle.retorno(eventoId, data));
+            default -> repositorio.compromisso(consultoria, c.usuarioId(), id)
+                    .map(k -> EventosDoGoogle.compromisso(eventoId, k));
         };
-        return new GoogleCliente.Evento(id, titulo, k.local(), k.link() == null ? null : "Link da chamada: " + k.link(),
-                k.inicio(), k.fim());
     }
 
     /** Permissão vem do banco: quem perdeu a Agenda deixa de recebê-la no Google. */
