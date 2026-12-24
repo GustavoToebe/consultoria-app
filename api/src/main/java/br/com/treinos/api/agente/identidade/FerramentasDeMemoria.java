@@ -51,6 +51,10 @@ class FerramentasDeMemoria implements GrupoDeFerramentas {
     }
 
     private JsonNode salvar(JsonNode entrada, ContextoDoAgente ctx) {
+        // a preferência vai ao prompt de todas as conversas da consultoria: não leva o que se leu de um aluno
+        if (ctx.leuSaude()) {
+            throw new ErroDaFerramenta("Nesta mensagem li anamnese, exame ou foto: peça para guardar em outra mensagem. Nada foi gravado.");
+        }
         if (!(AcessoAtual.pode("TREINO_ALTERAR") || AcessoAtual.pode("DIETA_ALTERAR") || AcessoAtual.pode("MARCA_ALTERAR"))) {
             throw new org.springframework.security.access.AccessDeniedException("Sem permissão.");
         }

@@ -87,7 +87,7 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
 
     private JsonNode comFerramentas(JsonNode login, String conversa, String[]... chamadas) throws Exception {
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramentas(chamadas), ProvedorDoAgenteDeTeste.texto("Feito."));
-        return enviar(login, conversa, "Anote o pedido fictício", 200);
+        return enviar(login, conversa, "Anote o pedido fictício e a tag", 200);
     }
 
     private String observacoes(UUID aluno) throws Exception {
@@ -264,6 +264,20 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void semCitarTagOuEtiquetaAEscritaDeTagERecusada() throws Exception {
+        UUID aluno = api.criarAluno(admin, "Aluno Fictício Sem Tag");
+        api.post("/tags-de-alunos", admin, Map.of("nome", "Online", "cor", "#6B7280"), 200);
+        String conversa = novaConversa(admin);
+
+        comFerramenta(admin, conversa, "alterar_tags_aluno", entrada("alunoId", aluno, "adicionar", List.of("Online")));
+        assertThat(ultimoResultado()).contains("não falou em tag");
+        assertThat(api.get("/alunos/" + aluno, admin, 200).path("tags")).isEmpty();
+
+        comFerramenta(admin, conversa, "Etiquete como online", "alterar_tags_aluno", entrada("alunoId", aluno, "adicionar", List.of("Online")));
+        assertThat(api.get("/alunos/" + aluno, admin, 200).path("tags")).hasSize(1);
+    }
+
+    @Test
     void observacaoSoAcrescentaETagSoAExistenteCadaUmaComAPermissaoDaTela() throws Exception {
         UUID aluno = api.criarAluno(admin, "Aluno Fictício Ficha");
         api.post("/tags-de-alunos", admin, Map.of("nome", "Online", "cor", "#6B7280"), 200);
@@ -271,8 +285,8 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
 
         comFerramenta(admin, conversa, "acrescentar_observacao_aluno", entrada("alunoId", aluno, "texto", "Primeira nota"));
         comFerramenta(admin, conversa, "acrescentar_observacao_aluno", entrada("alunoId", aluno, "texto", "Segunda nota"));
-        comFerramenta(admin, conversa, "alterar_tags_aluno", entrada("alunoId", aluno, "adicionar", List.of("online")));
-        comFerramenta(admin, conversa, "alterar_tags_aluno", entrada("alunoId", aluno, "adicionar", List.of("Inventada")));
+        comFerramenta(admin, conversa, "Ponha a tag online", "alterar_tags_aluno", entrada("alunoId", aluno, "adicionar", List.of("online")));
+        comFerramenta(admin, conversa, "Ponha a tag Inventada", "alterar_tags_aluno", entrada("alunoId", aluno, "adicionar", List.of("Inventada")));
         assertThat(ultimoResultado()).contains("precisa ser criada na tela");
 
         JsonNode ficha = api.get("/alunos/" + aluno, admin, 200);

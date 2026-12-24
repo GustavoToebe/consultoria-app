@@ -228,17 +228,19 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramentas(
                 new String[] {"a", "alterar_tags_aluno", json.writeValueAsString(Map.of("alunoId", lido.toString(), "adicionar", List.of("x")))},
                 new String[] {"b", "acrescentar_observacao_aluno", json.writeValueAsString(Map.of("alunoId", outro.toString(), "texto", "Nota"))},
-                new String[] {"c", "acrescentar_observacao_aluno", json.writeValueAsString(Map.of("alunoId", lido.toString(), "texto", "Nota"))}));
+                new String[] {"c", "acrescentar_observacao_aluno", json.writeValueAsString(Map.of("alunoId", lido.toString(), "texto", "Nota"))},
+                new String[] {"d", "salvar_preferencia_consultoria", json.writeValueAsString(Map.of("categoria", "ESTILO", "texto", "Nota"))}));
         ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
             resultados.set(p.mensagens().get(p.mensagens().size() - 1).path("content").deepCopy());
             return ProvedorDoAgenteDeTeste.texto("Feito.");
         });
 
-        enviar(admin, conversa(admin), "Leia os exames e anote o que for preciso");
+        enviar(admin, conversa(admin), "Leia os exames, guarde, ponha a tag e anote o que for preciso");
 
         assertThat(resultados.get().get(0).path("content").asString()).contains("peça as tags em outra mensagem");
         assertThat(resultados.get().get(1).path("content").asString()).contains("de outro aluno");
-        assertThat(resultados.get().get(2).path("is_error").asBoolean()).isFalse();
+        assertThat(resultados.get().get(2).path("is_error").asBoolean(false)).isFalse();
+        assertThat(resultados.get().get(3).path("content").asString()).contains("peça para guardar em outra mensagem");
     }
 
     @Test
@@ -333,7 +335,7 @@ class AgenteDadosSensiveisIntegrationTest extends AbstractIntegrationTest {
         List<JsonNode> anexos = new ArrayList<>();
         if (conteudo.isArray()) for (int i = 1; i < conteudo.size(); i++) anexos.add(conteudo.get(i));
         String texto = conteudo.isArray() ? conteudo.get(0).path("text").asString() : conteudo.asString();
-        return new Uso(ofertadas.get().contains("\"" + ferramenta + "\""), resultado.get().path("is_error").asBoolean(), texto,
+        return new Uso(ofertadas.get().contains("\"" + ferramenta + "\""), resultado.get().path("is_error").asBoolean(false), texto,
                 json.readTree(texto.replace("<dados_do_sistema>", "").replace("</dados_do_sistema>", "")), anexos, conversa);
     }
 

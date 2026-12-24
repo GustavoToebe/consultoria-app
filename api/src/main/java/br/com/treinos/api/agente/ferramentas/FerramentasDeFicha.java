@@ -48,6 +48,8 @@ class FerramentasDeFicha implements GrupoDeFerramentas {
             + "|\\b(acrescent(a|e|ar)|adicion(a|e|ar)|escrev(a|e|er)|coloc(a|ar)|coloque|ponha|poe|bot(a|e|ar)|deix(a|e|ar)"
             + "|faz|faca|fazer|cri(a|e|ar))\\b( (uma|a|na|nas|em|como) )?[^.?!]{0,25}?\\b(observacao|observacoes|nota)\\b");
 
+    private static final Pattern PEDIU_TAG = Pattern.compile("\\btags?\\b|\\betiquet");
+
     private final AlunoService alunos;
     private final AlunosDoEscopo escopo;
     private final PastaService pastas;
@@ -98,7 +100,7 @@ class FerramentasDeFicha implements GrupoDeFerramentas {
                         () -> AcessoAtual.pode("ALUNO_LER") && AcessoAtual.pode("ALUNO_ALTERAR")
                                 && AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR"), this::observacao),
                 new FerramentaDoAgente("alterar_tags_aluno",
-                        "Põe ou tira tags (pelo nome) da ficha do aluno. Só tags que já existem; não cria tag.",
+                        "Põe ou tira tags (pelo nome) da ficha do aluno, só quando o treinador falar em tag ou etiqueta. Só tags que já existem; não cria tag.",
                         """
                         {"type":"object","properties":{"alunoId":{"type":"string"},"adicionar":{"type":"array","items":{"type":"string"}},\
                         "remover":{"type":"array","items":{"type":"string"}}},"required":["alunoId"]}""",
@@ -216,6 +218,11 @@ class FerramentasDeFicha implements GrupoDeFerramentas {
         // tag mexe em quem recebe automação: nada que veio de anamnese, exame ou foto pode pedir
         if (ctx.leuSaude()) {
             throw new ErroDaFerramenta("Nesta mensagem li anamnese, exame ou foto: peça as tags em outra mensagem. Nada foi gravado.");
+        }
+        // objetivo e observação da ficha podem ter texto do aluno: só o treinador, nesta mensagem, abre a escrita de tag
+        if (!PEDIU_TAG.matcher(Buscas.semAcento(ctx.textoDoTurno()).toLowerCase(Locale.ROOT)).find()) {
+            throw new ErroDaFerramenta("O treinador não falou em tag nesta mensagem. Só altere tags quando ele pedir citando "
+                    + "tag ou etiqueta. Nada foi gravado.");
         }
         UUID alunoId = alunoAlcancado(in);
         Set<UUID> entram = tagsPeloNome(in.path("adicionar"));
