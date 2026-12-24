@@ -93,7 +93,7 @@ public final class GamificacaoDtos {
                                    List<AlunoNaPatente> alunos) {
     }
 
-    public record AlunoNaPatente(UUID id, String nome) {
+    public record AlunoNaPatente(UUID id, String nome, long xp) {
     }
 
     public record XpDasRegras(int treinoCompleto, int treinoParcial, int semanaCumprida, int recorde, int recordesPorDia,
