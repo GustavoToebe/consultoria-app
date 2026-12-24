@@ -23,9 +23,8 @@ public final class AgenteDtos {
     public record EnviarMensagem(@NotBlank @Size(max = 2000) String texto) {
     }
 
-    /** {@code aPublicar}: o plano ainda tem rascunho não publicado. */
-    public record Alteracao(UUID id, String tipo, UUID planoId, UUID alunoId, List<String> descricoes, boolean desfeita,
-                            boolean aPublicar) {
+    /** O registro que o Desfazer usa. */
+    public record Alteracao(UUID id, String tipo, UUID planoId, UUID alunoId, boolean desfeita) {
     }
 
     /** Um bloco da prévia (sessão, exercício, alimento, orientação, água). {@code antes} nulo = entra; {@code depois} nulo = sai. */
@@ -58,16 +57,22 @@ public final class AgenteDtos {
     }
 
     /** Resposta do assistente a uma mensagem. {@code proposta} nula = ele não propôs alteração. */
-    public record RespostaDoAgente(UUID mensagemId, String resposta, List<String> etapas, List<Alteracao> alteracoes,
-                                   PropostaDoPlano proposta, Creditos creditos) {
+    public record RespostaDoAgente(UUID mensagemId, String resposta, PropostaDoPlano proposta, Creditos creditos) {
     }
 
     /** {@code oculta}: o acesso de hoje não mostra a conversa; {@code texto} vem vazio. */
-    public record MensagemDaConversa(UUID id, String papel, String texto, Instant criadoEm, List<Alteracao> alteracoes,
-                                     PropostaDoPlano proposta, boolean oculta) {
+    public record MensagemDaConversa(UUID id, String papel, String texto, Instant criadoEm, PropostaDoPlano proposta,
+                                     boolean oculta) {
     }
 
     public record ConversaDetalhe(UUID id, UUID alunoContextoId, List<MensagemDaConversa> mensagens) {
+    }
+
+    /**
+     * Na exportação do aluno (LGPD), sem o texto. {@code tipo}: CONVERSA, PROPOSTA_DE_TREINO ou PROPOSTA_DE_DIETA; {@code quem}:
+     * a pessoa da equipe; {@code situacao} só nas propostas.
+     */
+    public record RegistroExportado(String tipo, Instant data, String quem, String situacao) {
     }
 
     public record SaldoDeCreditos(long franquiaMensal, long usadosNoCiclo, long disponivelMensal, long saldoAvulso,

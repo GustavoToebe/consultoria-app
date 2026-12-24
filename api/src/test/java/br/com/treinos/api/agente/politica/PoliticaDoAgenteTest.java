@@ -101,7 +101,7 @@ class PoliticaDoAgenteTest {
     }
 
     private CatalogoDeFerramentas.Resultado executar(CatalogoDeFerramentas catalogo) {
-        return catalogo.executar("ver_agenda", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
+        return catalogo.executar("ver_agenda", json.createObjectNode(), new ContextoDoAgente(null, ""));
     }
 
     private static void entrar(String... permissoes) {

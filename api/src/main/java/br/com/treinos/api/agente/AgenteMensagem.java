@@ -52,10 +52,6 @@ public class AgenteMensagem {
     private int creditosConsumidos;
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm;
-    /** Cartões "Publicar" desta resposta (lista de {@code ContextoDoAgente.Publicacao}). */
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(columnDefinition = "jsonb")
-    private String publicacoes;
     /** Ids dos alunos que as ferramentas tocaram: a anonimização deles apaga a conversa. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "alunos_citados", columnDefinition = "jsonb")
@@ -106,10 +102,9 @@ public class AgenteMensagem {
         this.texto = limitar(texto);
     }
 
-    void concluir(String texto, int creditos, String publicacoes, String alunosCitados) {
+    void concluir(String texto, int creditos, String alunosCitados) {
         this.texto = limitar(texto);
         this.creditosConsumidos = creditos;
-        this.publicacoes = publicacoes;
         this.alunosCitados = alunosCitados;
     }
 
@@ -164,10 +159,6 @@ public class AgenteMensagem {
 
     public String getSensibilidades() {
         return sensibilidades;
-    }
-
-    public String getPublicacoes() {
-        return publicacoes;
     }
 
     public UUID getId() {

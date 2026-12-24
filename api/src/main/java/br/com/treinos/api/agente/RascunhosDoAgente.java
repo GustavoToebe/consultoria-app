@@ -4,14 +4,12 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.agente.ferramentas.ErroDaFerramenta;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.dieta.ConteudoDieta;
-import br.com.treinos.api.dieta.PlanoDietaRepository;
 import br.com.treinos.api.dieta.PlanoDietaService;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.planos.PlanoServiceBase;
 import br.com.treinos.api.planos.dto.PlanoDtos.PlanoDetalhe;
 import br.com.treinos.api.planos.dto.PlanoDtos.SalvarRascunhoRequest;
 import br.com.treinos.api.treino.ConteudoTreino;
-import br.com.treinos.api.treino.PlanoTreinoRepository;
 import br.com.treinos.api.treino.PlanoTreinoService;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.stereotype.Component;
@@ -19,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 
@@ -33,19 +30,14 @@ public class RascunhosDoAgente {
 
     private final PlanoTreinoService treinos;
     private final PlanoDietaService dietas;
-    private final PlanoTreinoRepository planosDeTreino;
-    private final PlanoDietaRepository planosDeDieta;
     private final AgenteAlteracaoRepository alteracoes;
     private final Auditoria auditoria;
     private final JsonMapper json;
 
-    public RascunhosDoAgente(PlanoTreinoService treinos, PlanoDietaService dietas, PlanoTreinoRepository planosDeTreino,
-                             PlanoDietaRepository planosDeDieta, AgenteAlteracaoRepository alteracoes, Auditoria auditoria,
-                             JsonMapper json) {
+    public RascunhosDoAgente(PlanoTreinoService treinos, PlanoDietaService dietas, AgenteAlteracaoRepository alteracoes,
+                             Auditoria auditoria, JsonMapper json) {
         this.treinos = treinos;
         this.dietas = dietas;
-        this.planosDeTreino = planosDeTreino;
-        this.planosDeDieta = planosDeDieta;
         this.alteracoes = alteracoes;
         this.auditoria = auditoria;
         this.json = json;
@@ -66,29 +58,22 @@ public class RascunhosDoAgente {
         return dietas.detalhe(planoId);
     }
 
-    /** Nunca publicado, ou com o rascunho mudado depois da última publicação (plano removido = não). */
-    @Transactional(readOnly = true)
-    public boolean aPublicar(String tipo, UUID planoId) {
-        var plano = AgenteAlteracao.TREINO.equals(tipo) ? planosDeTreino.findById(planoId) : planosDeDieta.findById(planoId);
-        return plano.filter(p -> !p.isArquivado() && (p.getVersaoPublicada() == 0 || p.rascunhoAlteradoDepoisDePublicar())).isPresent();
-    }
-
     /**
      * Grava a proposta no rascunho e devolve o registro do Desfazer. O plano tem de estar na versão que a prévia leu; qualquer
      * mudança depois dela (edição, publicação, remoção) é 409 {@code CONFLITO_EDICAO}. Quem chama confere o dono e o acesso.
      */
     @Transactional
-    AgenteAlteracao aplicar(PropostaDePlano p, List<String> descricoes) {
+    AgenteAlteracao aplicar(PropostaDePlano p) {
         if (AgenteAlteracao.TREINO.equals(p.getTipo())) {
             AcessoAtual.exigir("TREINO_ALTERAR");
-            return aplicar(treinos, ConteudoTreino.class, p, descricoes, c -> c);
+            return aplicar(treinos, ConteudoTreino.class, p, c -> c);
         }
         AcessoAtual.exigir("DIETA_ALTERAR");
         // sem a lista de ergogênicos, o serviço mantém a que está no rascunho; o Desfazer faz o mesmo
-        return aplicar(dietas, ConteudoDieta.class, p, descricoes, ConteudoDieta::semErgogenicos);
+        return aplicar(dietas, ConteudoDieta.class, p, ConteudoDieta::semErgogenicos);
     }
 
-    private <C> AgenteAlteracao aplicar(PlanoServiceBase<?, ?, C> servico, Class<C> classe, PropostaDePlano p, List<String> descricoes,
+    private <C> AgenteAlteracao aplicar(PlanoServiceBase<?, ?, C> servico, Class<C> classe, PropostaDePlano p,
                                         UnaryOperator<C> semOQueNaoMuda) {
         if (!naVersao(servico, p)) {
             throw new ConflictException("O plano mudou depois desta prévia. Peça de novo ao assistente.", "CONFLITO_EDICAO");
@@ -100,7 +85,6 @@ public class RascunhosDoAgente {
         AgenteAlteracao a = new AgenteAlteracao(p.getMensagemId(), p.getTipo(), p.getPlanoId(), p.getAlunoId(), plano.titulo(),
                 plano.inicio(), plano.fim(), json.writeValueAsString(semOQueNaoMuda.apply(antes.rascunho())), depois.plano().versao(),
                 Instant.now());
-        a.registrar(depois.plano().versao(), json.writeValueAsString(descricoes), "[]");
         return alteracoes.save(a);
     }
 
@@ -137,7 +121,11 @@ public class RascunhosDoAgente {
     }
 
     private <C> void restaurar(PlanoServiceBase<?, ?, C> servico, Class<C> classe, AgenteAlteracao a) {
-        exigirDoAluno(servico, a.getAlunoId(), a.getPlanoId());
+        try {
+            exigirDoAluno(servico, a.getAlunoId(), a.getPlanoId());
+        } catch (ErroDaFerramenta e) { // fora de ferramenta ela sairia como erro interno
+            throw new ConflictException("O plano foi removido depois da alteração do assistente.", "CONFLITO_EDICAO");
+        }
         var atual = servico.detalhe(a.getPlanoId()).plano();
         if (atual.versao() == null || atual.versao() != a.getVersaoDepois()) {
             throw new ConflictException("O plano foi editado depois da alteração do assistente.", "CONFLITO_EDICAO");

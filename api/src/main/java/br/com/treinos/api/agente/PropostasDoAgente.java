@@ -118,7 +118,7 @@ public class PropostasDoAgente {
                 throw new ConflictException("O prazo para aplicar esta prévia acabou e nada mudou. Peça de novo ao assistente.",
                         "PROPOSTA_EXPIRADA");
             }
-            rascunhos.aplicar(p, diferencas(p).stream().map(Diferenca::onde).toList());
+            rascunhos.aplicar(p);
             p.decidir(Situacao.APLICADA, Instant.now());
             auditar(p, "AGENTE_PROPOSTA_APLICADA", "Aplicou no rascunho uma proposta do assistente.");
             return dto(p);
@@ -140,7 +140,7 @@ public class PropostasDoAgente {
         UsuarioAutenticado eu = acesso.pessoa();
         acesso.reler();
         // o que o serviço do plano auditar sai com o nome do assistente, a pedido de quem confirmou
-        ViaAssistente.marcar(memoria.identidade().nome(), null);
+        ViaAssistente.marcar(memoria.identidade().nome());
         try {
             return transacao.execute(s -> decisao.apply(exigir(propostas.travar(id, eu.usuarioId()))));
         } finally {

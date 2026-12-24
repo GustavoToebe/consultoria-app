@@ -197,8 +197,8 @@ for (const largura of [390, 1280]) {
       rotas: {
         'POST /agente/conversas/{id}/mensagens': presa.rota,
         'GET /agente/conversas/{id}': { corpo: { id: 'b0000000-0000-4000-8000-000000000001', alunoContextoId: ALUNO_ID, mensagens: [
-          { id: 'm1', papel: 'USUARIO', texto: 'Troque o supino', criadoEm: '2026-12-22T12:00:00Z', alteracoes: [], proposta: null },
-          { id: 'm2', papel: 'ASSISTENTE', texto: '', criadoEm: '2026-12-22T12:00:00Z', alteracoes: [], proposta: null },
+          { id: 'm1', papel: 'USUARIO', texto: 'Troque o supino', criadoEm: '2026-12-22T12:00:00Z', proposta: null },
+          { id: 'm2', papel: 'ASSISTENTE', texto: '', criadoEm: '2026-12-22T12:00:00Z', proposta: null },
         ] } },
       },
     });

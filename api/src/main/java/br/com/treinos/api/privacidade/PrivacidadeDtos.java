@@ -92,7 +92,9 @@ public final class PrivacidadeDtos {
                              /** Mensagens das Automações (V222) e respostas: com {@code REGISTRO_LER} e {@code ALUNO_SENSIVEL_LER}. */
                              Secao<br.com.treinos.api.automacoes.AutomacoesDtos.MensagemExportada> mensagensDasAutomacoes,
                              /** Extrato de XP, patente e escolhas na gamificação, com {@code TREINO_LER}; os emblemas saem em {@code comunidade}. */
-                             br.com.treinos.api.gamificacao.GamificacaoDtos.Exportacao gamificacao) { }
+                             br.com.treinos.api.gamificacao.GamificacaoDtos.Exportacao gamificacao,
+                             /** Conversas e propostas do assistente de IA sobre o aluno: metadados, sem o texto (retenção de 90 dias). */
+                             Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

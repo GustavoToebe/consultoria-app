@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { ConversaDoAgente, ResumoDaConversa } from '../src/api/tipos';
-import { abrir, ALTERACAO, APLICADA, botao, campo, capturar, enviar, mensagem, painel, PERMISSOES, RESPOSTA } from './agente-treinador.dados';
+import { abrir, APLICADA, botao, campo, capturar, enviar, mensagem, painel, PERMISSOES, RESPOSTA } from './agente-treinador.dados';
 import { erroApi, json, type RespostasApi } from './api-falsa';
 import { ALUNO_ID } from './editor-inspetor.dados';
 
@@ -19,7 +19,7 @@ const RESUMOS: ResumoDaConversa[] = [
 const guardada = (mensagens: ConversaDoAgente['mensagens']): ConversaDoAgente => ({ id: CONVERSA, alunoContextoId: ALUNO_ID, mensagens });
 const JA_DECIDIDA = guardada([
   mensagem('m1', 'USUARIO', 'Troque o supino e publique o treino'),
-  mensagem('m2', 'ASSISTENTE', 'Troquei e deixei pronto.', { alteracoes: [{ ...ALTERACAO, aPublicar: false }] }),
+  mensagem('m2', 'ASSISTENTE', 'Troquei e deixei pronto.'),
   mensagem('m3', 'USUARIO', 'E o treino B?'),
   mensagem('m4', 'ASSISTENTE', 'Preparei a troca.', { proposta: APLICADA }),
 ]);
@@ -45,7 +45,6 @@ for (const largura of [390, 1280]) {
       const p = painel(page, largura);
       await expect(p.getByText('Troquei e deixei pronto.')).toBeVisible();
       await expect(p.getByText('Contexto: Aluna Fictícia')).toBeVisible();
-      await expect(p.getByText('Nada a publicar')).toHaveCount(1);
       await expect(p.getByTestId('proposta-do-agente').getByText('Aplicada')).toBeVisible();
       await expect(p.getByRole('button', { name: 'Aplicar no rascunho' })).toHaveCount(0);
       await expect(p.getByRole('button', { name: /^Publicar/ })).toHaveCount(0);

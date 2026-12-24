@@ -100,7 +100,8 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
     public List<FerramentaDoAgente> ferramentas() {
         return List.of(
                 new FerramentaDoAgente("ver_gamificacao_aluno",
-                        "Gamificação de um aluno: patente, XP, sequência de semanas com treino e emblemas ganhos.",
+                        "Gamificação de um aluno: patente, XP, sequência de semanas com treino e emblemas ganhos. Com o campo "
+                                + "temporada, XP e patente são só dela (recomeçam na próxima): diga isso na resposta.",
                         """
                         {"type":"object","properties":{"alunoId":{"type":"string"}},"required":["alunoId"]}""",
                         () -> AcessoAtual.pode("ALUNO_LER"), this::gamificacaoDoAluno),
@@ -152,6 +153,11 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         var resumo = d.resumo();
         ObjectNode r = Dados.objeto();
         if (!resumo.ativa()) return r.put("gamificacao", "desligada nesta consultoria");
+        var temporada = resumo.temporada();
+        if (temporada != null) {
+            r.put("temporada", temporada.nome() + " (" + temporada.inicio() + " a " + temporada.fim() + ")")
+                    .put("xpEPatenteSao", "desta temporada, não do total do aluno");
+        }
         r.put("patente", posto(resumo.patente())).put("xp", resumo.xp());
         if (resumo.seguinte() != null) {
             r.put("proximaPatente", posto(resumo.seguinte())).put("xpQueFalta", resumo.patente().proximo() - resumo.xp());
@@ -182,10 +188,13 @@ class FerramentasDeModulos implements GrupoDeFerramentas {
         ObjectNode r = Dados.objeto();
         r.put("total", todos.size());
         lista(r, "desafios", todos, DESAFIOS, (d, o) -> {
-            o.put("titulo", Dados.neutro(d.titulo())).put("situacao", d.situacao()).put("premio", Dados.neutro(d.premio()))
+            o.put("tipo", String.valueOf(d.tipo())).put("titulo", Dados.neutro(d.titulo())).put("situacao", d.situacao()).put("premio", Dados.neutro(d.premio()))
                     .put("inicio", String.valueOf(d.inicio())).put("fim", String.valueOf(d.fim())).put("participantes", d.participantes());
             lista(o, "placar", d.placar(), COLOCADOS,
-                    (c, l) -> l.put("posicao", c.posicao()).put("nome", Dados.neutro(c.nome())).put("treinos", c.treinos()));
+                    (c, l) -> {
+                        l.put("posicao", c.posicao()).put("nome", Dados.neutro(c.nome()));
+                        if (c.treinos() != null) l.put("treinos", c.treinos()); // campeonato de marca não conta treinos
+                    });
         });
         return r;
     }

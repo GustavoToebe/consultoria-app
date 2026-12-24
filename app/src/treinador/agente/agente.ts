@@ -2,7 +2,7 @@ import { ArrowLeftRight, EyeOff, MessageCircle } from 'lucide-react-native';
 import { createContext, useContext } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 
-import type { AlteracaoDoAgente, ConversaDoAgente, PropostaDoPlano, SaldoDoAgente } from '../../api/tipos';
+import type { ConversaDoAgente, PropostaDoPlano, SaldoDoAgente } from '../../api/tipos';
 import { modoDaConversa, NOME_DO_AGENTE, type AlunoDoContexto, type ChaveDoGrupo, type MensagemNaTela, type ModoDaConversa, type PedidoPronto } from '../../dominio/agente';
 import { useAviso } from '../../ui/Aviso';
 import { LARGURA_MENU_LATERAL } from '../../tema/tokens';
@@ -66,7 +66,8 @@ export interface Agente {
   erroDoSaldo: unknown;
   relerSaldo: () => void;
   desfazendo: string | null;
-  desfazer: (a: AlteracaoDoAgente) => void;
+  /** Volta o rascunho ao que era antes da proposta aplicada. */
+  desfazer: (p: PropostaDoPlano) => void;
   /** A proposta como o servidor a deixou: mora na conversa, não no cartão, que some quando ela é minimizada. */
   mudarProposta: (p: PropostaDoPlano) => void;
   /** Planos que o assistente mudou e o editor aberto não mostra, porque tem alteração não salva. */
