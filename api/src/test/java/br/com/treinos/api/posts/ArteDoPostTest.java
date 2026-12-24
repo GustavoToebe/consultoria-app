@@ -7,6 +7,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.InputStream;
+import java.nio.file.Path;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,6 +32,15 @@ class ArteDoPostTest {
             Arte arte = ArteDoPost.montar(doc, doc.paginas().getFirst(), doc.formato(), caso.get("nomeDaMarca").asString(),
                     caso.get("temLogo").asBoolean());
             assertThat(comTipo(arte)).as(doc.toString()).isEqualTo(caso.get("arte"));
+        }
+    }
+
+    /** O app não alcança arquivo da API: leva uma cópia, feita por {@code scripts/arte/gerar-desenho-do-post.mjs}. */
+    @Test
+    void oDesenhoDoAppEACopiaDoDaApi() throws Exception {
+        try (InputStream in = getClass().getResourceAsStream("/arte/desenho-do-post.json")) {
+            assertThat(JSON.readTree(Path.of("..", "app", "src", "dominio", "desenhoDoPost.json").toFile()))
+                    .as("rode node scripts/arte/gerar-desenho-do-post.mjs").isEqualTo(JSON.readTree(in));
         }
     }
 
