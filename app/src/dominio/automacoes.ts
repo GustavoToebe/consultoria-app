@@ -7,21 +7,21 @@ export const MAXIMO_DA_MENSAGEM = 1000;
 export const NOME_DO_TESTE = 'Ana';
 
 export const EVENTOS: readonly { valor: EventoDaAutomacao; rotulo: string }[] = [
-  { valor: 'SEM_TREINO', rotulo: 'Sem treinar há alguns dias' },
+  { valor: 'SEM_TREINO', rotulo: 'Sem treinar' },
   { valor: 'BOAS_VINDAS', rotulo: 'Primeiro acesso ao app' },
   { valor: 'TREINO_CONCLUIDO', rotulo: 'Treino concluído' },
   { valor: 'PERGUNTA_SEMANAL', rotulo: 'Pergunta semanal' },
   { valor: 'ANIVERSARIO', rotulo: 'Aniversário' },
 ];
 
-export const MODOS: readonly { valor: ModoDaAutomacao; rotulo: string }[] = [
-  { valor: 'REVISAR', rotulo: 'Revisar antes de enviar' },
-  { valor: 'AUTOMATICO', rotulo: 'Enviar sozinho pelo app' },
+export const MODOS: readonly { valor: ModoDaAutomacao; titulo: string; descricao: string }[] = [
+  { valor: 'REVISAR', titulo: 'Eu reviso antes', descricao: 'A equipe recebe a sugestão e decide.' },
+  { valor: 'AUTOMATICO', titulo: 'Envia sozinho', descricao: 'O aluno recebe direto no app.' },
 ];
 
 export const PUBLICOS: readonly { valor: PublicoDaAutomacao; rotulo: string }[] = [
-  { valor: 'TODOS', rotulo: 'Todos os alunos ativos' },
-  { valor: 'TAG', rotulo: 'Uma turma (tag)' },
+  { valor: 'TODOS', rotulo: 'Todos' },
+  { valor: 'TAG', rotulo: 'Uma turma' },
   { valor: 'ALUNOS', rotulo: 'Alunos escolhidos' },
 ];
 
@@ -51,50 +51,65 @@ const VAZIA: Rascunho = {
   nome: '', evento: 'SEM_TREINO', dias: '7', diaDaSemana: 5, hora: 9, modo: 'REVISAR', publico: 'TODOS', tagId: null, alunos: [], texto: '',
 };
 
-export const MODELOS: readonly { chave: string; rotulo: string; rascunho: Rascunho }[] = [
+export type ChaveDoModelo = 'ausencia' | 'retorno' | 'boas-vindas' | 'elogio' | 'semanal' | 'aniversario' | 'zero';
+export interface ModeloDeAutomacao { chave: ChaveDoModelo; rotulo: string; frase: string; rascunho: Rascunho }
+
+export const MODELOS: readonly ModeloDeAutomacao[] = [
   {
-    chave: 'ausencia', rotulo: 'Aluno sem treinar (revisar)',
+    chave: 'ausencia', rotulo: 'Aluno sumido', frase: '7 dias sem treinar. Você revisa antes de enviar',
     rascunho: {
       ...VAZIA, nome: 'Aluno sem treinar',
       texto: 'Oi, {primeiro_nome}! Não vi treino seu nos últimos {dias} dias. Está tudo bem? Me conta se posso ajustar alguma coisa.',
     },
   },
   {
-    chave: 'boas-vindas', rotulo: 'Boas-vindas',
-    rascunho: {
-      ...VAZIA, nome: 'Boas-vindas', evento: 'BOAS_VINDAS', modo: 'AUTOMATICO',
-      texto: 'Oi, {primeiro_nome}! Que bom ter você aqui na {consultoria}. Qualquer dúvida, é só responder por aqui.',
-    },
-  },
-  {
-    chave: 'elogio', rotulo: 'Elogio por treino',
-    rascunho: {
-      ...VAZIA, nome: 'Treino concluído', evento: 'TREINO_CONCLUIDO', modo: 'AUTOMATICO',
-      texto: 'Boa, {primeiro_nome}! Treino concluído. Continue assim.',
-    },
-  },
-  {
-    chave: 'retorno', rotulo: 'Chamar de volta',
+    chave: 'retorno', rotulo: 'Chamar de volta', frase: '14 dias sem treinar. Envia sozinho',
     rascunho: {
       ...VAZIA, nome: 'Chamar de volta', dias: '14', modo: 'AUTOMATICO',
       texto: 'Oi, {primeiro_nome}! Sentimos sua falta. Quando quiser voltar, é só abrir o app.',
     },
   },
   {
-    chave: 'semanal', rotulo: 'Pergunta da semana',
+    chave: 'boas-vindas', rotulo: 'Boas-vindas', frase: 'No primeiro acesso ao app',
+    rascunho: {
+      ...VAZIA, nome: 'Boas-vindas', evento: 'BOAS_VINDAS', modo: 'AUTOMATICO',
+      texto: 'Oi, {primeiro_nome}! Que bom ter você aqui na {consultoria}. Qualquer dúvida, é só responder por aqui.',
+    },
+  },
+  {
+    chave: 'elogio', rotulo: 'Elogio por treino', frase: 'Quando ele conclui um treino',
+    rascunho: {
+      ...VAZIA, nome: 'Treino concluído', evento: 'TREINO_CONCLUIDO', modo: 'AUTOMATICO',
+      texto: 'Boa, {primeiro_nome}! Treino concluído. Continue assim.',
+    },
+  },
+  {
+    chave: 'semanal', rotulo: 'Pergunta da semana', frase: 'Toda sexta, às 18h',
     rascunho: {
       ...VAZIA, nome: 'Pergunta da semana', evento: 'PERGUNTA_SEMANAL', modo: 'AUTOMATICO', hora: 18,
       texto: '{primeiro_nome}, como foi sua semana de treino? Responda por aqui: só a equipe vê.',
     },
   },
   {
-    chave: 'aniversario', rotulo: 'Aniversário',
+    chave: 'aniversario', rotulo: 'Aniversário', frase: 'No dia do aniversário',
     rascunho: {
       ...VAZIA, nome: 'Aniversário', evento: 'ANIVERSARIO', modo: 'AUTOMATICO',
       texto: 'Feliz aniversário, {primeiro_nome}! Um abraço da equipe {consultoria}.',
     },
   },
+  // Sem mensagem: é o único que não salva como abre.
+  { chave: 'zero', rotulo: 'Do zero', frase: 'Você escolhe tudo', rascunho: { ...VAZIA, nome: nomeDoEvento(VAZIA.evento) } },
 ];
+
+export function nomeDoEvento(evento: EventoDaAutomacao): string {
+  return EVENTOS.find((e) => e.valor === evento)!.rotulo;
+}
+
+/** No "Do zero" o nome sugerido segue o evento até a pessoa escrever o dela. */
+export function comEvento(r: Rascunho, evento: EventoDaAutomacao, doZero: boolean): Rascunho {
+  const sugerido = !r.nome.trim() || r.nome === nomeDoEvento(r.evento);
+  return { ...r, evento, nome: doZero && sugerido ? nomeDoEvento(evento) : r.nome };
+}
 
 export const rascunhoVazio = (): Rascunho => ({ ...VAZIA, alunos: [] });
 
@@ -114,6 +129,20 @@ export function problemaDoTexto(texto: string, evento: EventoDaAutomacao): strin
   if (evento !== 'SEM_TREINO' && t.includes('{dias}')) return '{dias} só vale para quem está sem treinar.';
   if (/[{}]/.test(t.replace(/\{(primeiro_nome|consultoria|dias)\}/g, ''))) return 'Use só {primeiro_nome}, {consultoria} e {dias}.';
   return null;
+}
+
+/** Os códigos da mensagem com o nome do botão que os coloca no texto; `{dias}` só vale em "Sem treinar". */
+export function codigosDaMensagem(evento: EventoDaAutomacao): { rotulo: string; codigo: string }[] {
+  return [
+    { rotulo: 'Primeiro nome', codigo: '{primeiro_nome}' },
+    { rotulo: 'Consultoria', codigo: '{consultoria}' },
+    ...(evento === 'SEM_TREINO' ? [{ rotulo: 'Dias sem treinar', codigo: '{dias}' }] : []),
+  ];
+}
+
+/** Coloca `codigo` no lugar do trecho selecionado (ou no cursor) e diz onde o cursor fica. */
+export function inserirNoTexto(texto: string, codigo: string, inicio: number, fim: number): { texto: string; cursor: number } {
+  return { texto: texto.slice(0, inicio) + codigo + texto.slice(fim), cursor: inicio + codigo.length };
 }
 
 /** A mensagem como um aluno fictício a receberia (teste sem enviar nada). */
@@ -158,15 +187,31 @@ export function corpoDaRegra(r: Rascunho, versao: number | null): { corpo: Dados
 export function textoDoEvento(r: Pick<RegraDeAutomacao, 'evento' | 'dias' | 'diaDaSemana'>): string {
   if (r.evento === 'SEM_TREINO') return r.dias === 1 ? '1 dia sem treinar' : `${r.dias} dias sem treinar`;
   if (r.evento === 'PERGUNTA_SEMANAL') return `Toda semana: ${DIAS_DA_SEMANA[(r.diaDaSemana ?? 1) - 1].rotulo.toLowerCase()}`;
-  return EVENTOS.find((e) => e.valor === r.evento)!.rotulo;
+  return nomeDoEvento(r.evento);
 }
 
+const publicoPorExtenso = (publico: PublicoDaAutomacao, turma: string, alunos: number) => (publico === 'TODOS' ? 'todos os alunos ativos'
+  : publico === 'TAG' ? `turma ${turma}` : alunos === 1 ? '1 aluno' : `${alunos} alunos`);
+const modoPorExtenso = (modo: ModoDaAutomacao) => (modo === 'REVISAR' ? 'você revisa antes' : 'envia sozinho');
+
 export function resumoDaRegra(r: RegraDeAutomacao, turma?: string | null): string {
-  const publico = r.publico === 'TODOS' ? 'todos os alunos ativos'
-    : r.publico === 'TAG' ? `turma ${turma ?? 'removida'}`
-      : r.alunos.length === 1 ? '1 aluno' : `${r.alunos.length} alunos`;
-  const modo = r.modo === 'REVISAR' ? 'você revisa antes' : 'envia sozinho';
-  return `${textoDoEvento(r)} · ${publico} · ${modo} · a partir das ${r.hora}h`;
+  return `${textoDoEvento(r)} · ${publicoPorExtenso(r.publico, turma ?? 'removida', r.alunos.length)} · ${modoPorExtenso(r.modo)} · a partir das ${r.hora}h`;
+}
+
+/** O resumo embaixo da prévia, com o que já dá para dizer: campo por preencher vira o que falta escolher. */
+export function resumoDoRascunho(r: Rascunho, turma?: string | null): [quando: string, paraQuem: string, comoSai: string] {
+  const dias = Number(r.dias);
+  const quando: Record<EventoDaAutomacao, string> = {
+    SEM_TREINO: dias >= 1 ? textoDoEvento({ evento: 'SEM_TREINO', dias, diaDaSemana: null }) : 'informe os dias sem treinar',
+    BOAS_VINDAS: 'no primeiro acesso ao app',
+    TREINO_CONCLUIDO: 'quando ele conclui um treino',
+    PERGUNTA_SEMANAL: `${r.diaDaSemana > 5 ? 'todo' : 'toda'} ${DIAS_DA_SEMANA[r.diaDaSemana - 1].rotulo.toLowerCase()}`,
+    ANIVERSARIO: 'no dia do aniversário',
+  };
+  const paraQuem = r.publico === 'TAG' && !r.tagId ? 'escolha a turma'
+    : r.publico === 'ALUNOS' && !r.alunos.length ? 'escolha os alunos'
+      : publicoPorExtenso(r.publico, turma ?? 'escolhida', r.alunos.length);
+  return [`Quando: ${quando[r.evento]}, a partir das ${r.hora}h`, `Para quem: ${paraQuem}`, `Como sai: ${modoPorExtenso(r.modo)}`];
 }
 
 export const SITUACAO_DA_ENTREGA: Record<SituacaoDaEntrega, { texto: string; tipo: 'sucesso' | 'atencao' | 'neutro' }> = {

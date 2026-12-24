@@ -532,6 +532,11 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   lista à vista, só o corpo remonta, o foco vai ao título a cada cobrança e volta a quem abriu ao fechar. O corpo
   (`DetalheDaCobranca`) tem a barra de ações (principal, **Cobrar**, Mudar vencimento e ⋯), a `LinhaDoTempoDaCobranca`
   deitada (em pé quando não cabe) e os blocos em duas colunas quando cabem.
+- **Modal da automação** (23/12, `treinador/automacoes/FolhaDaRegra`): `Folha` de `LARGURA_EDITOR` e `telaCheiaNoCelular`, em duas
+  etapas: os modelos em cartões (`ItemDeLista`, dois por linha; o último ímpar na linha toda) e o formulário. A prévia e o resumo
+  ficam no `aoLado` da folha (40%), fora da rolagem, e a tela desenhada cresce até a base; no celular a prévia vem logo abaixo do
+  campo Mensagem e o resumo fecha o formulário. O complemento do evento e a lista do público têm lugar reservado: trocar a escolha
+  não muda o tamanho da janela, sem medir altura.
 - **Responsivo:** no PC a folha é uma caixa centrada com a largura da variante; no celular ocupa a largura e o rodapé
   fica colado embaixo, com os botões em coluna, o principal em cima, `cheio`.
 - **Conferência visual:** o rodapé está sempre visível sem rolar a página; as ações ficam na mesma borda em todas as
