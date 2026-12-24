@@ -61,8 +61,9 @@ public class CampeonatoTentativa {
     @Column(nullable = false, length = 12)
     private Situacao situacao = Situacao.ENVIANDO;
 
-    @Column(name = "criada_em", nullable = false, updatable = false)
-    private Instant criadaEm = Instant.now();
+    /** Quando saiu a última URL de envio: o abandono e a remoção do vídeo contam daqui. */
+    @Column(name = "criada_em", nullable = false)
+    private Instant criadaEm;
 
     @Column(name = "enviada_em")
     private Instant enviadaEm;
@@ -102,6 +103,7 @@ public class CampeonatoTentativa {
         this.tamanho = video.tamanho().intValue();
         this.contentType = video.contentType();
         this.duracaoSegundos = video.duracaoSegundos();
+        this.criadaEm = Instant.now();
     }
 
     void enviar(Instant chegada) {

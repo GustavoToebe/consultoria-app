@@ -46,7 +46,8 @@ MP4 ou MOV, até 30 s e 25 MB, PUT e leitura de 5 min). Metadados em `campeonato
 consultorias/<consultoriaId>/campeonato/<videoId>.mp4
 ```
 Tentativa recusada, apagada, abandonada há mais de 1 h, do grupo excluído ou do aluno anonimizado enfileira em `foto_remocao` (quem
-apaga tenta também esta chave).
+apaga tenta também esta chave). Se a URL de envio ainda puder valer (20 min desde a emissão), a remoção é agendada para depois,
+senão o PUT em curso deixaria o arquivo órfão.
 
 ## Quando uma consultoria sair: apagar tudo dela pelo prefixo
 Tudo o que a consultoria tem no bucket está sob `consultorias/<consultoriaId>/`. Para encerrar:

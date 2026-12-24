@@ -8,7 +8,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
-import java.util.Collection;
+import java.time.Instant;
+import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
@@ -28,6 +29,7 @@ public class VideoCurto {
     // shortcut: o servidor confere o objeto (tamanho e ftyp) só no confirmar; enquanto a URL vale, dá para regravar outro conteúdo
     // do mesmo tamanho depois do OK. A janela curta limita isso; trocar por cópia para uma chave final no confirmar se virar abuso.
     static final Duration VALIDADE_DO_ENVIO = Duration.ofMinutes(5);
+    private static final Duration FOLGA_DO_ENVIO = Duration.ofMinutes(15);
     static final Duration VALIDADE_DA_LEITURA = Duration.ofMinutes(5);
     private static final int BYTES_DA_ASSINATURA = 12;
 
@@ -62,10 +64,22 @@ public class VideoCurto {
         return urlDeLeitura(bucket(), ChaveDeFoto.deCampeonato(consultoriaId, videoId));
     }
 
-    /** Manda os objetos para a fila de remoção, na transação de quem chama (rollback não apaga nada). Nulos são ignorados. */
-    public void remover(UUID consultoriaId, Collection<UUID> videoIds) {
-        remocoes.enfileirar(videoIds.stream().filter(java.util.Objects::nonNull)
-                .map(id -> new ObjetoDeFoto(consultoriaId, id)).toList());
+    /**
+     * Manda o vídeo para a fila de remoção, na transação de quem chama (rollback não apaga nada); nulo é ignorado. Enquanto a URL de
+     * envio emitida em {@code urlEmitidaEm} puder valer, a remoção fica para depois dela, com folga para o PUT em curso: apagar antes
+     * deixaria o arquivo que ainda vai chegar órfão no bucket.
+     */
+    public void remover(UUID consultoriaId, UUID videoId, Instant urlEmitidaEm) {
+        if (videoId == null) {
+            return;
+        }
+        ObjetoDeFoto objeto = new ObjetoDeFoto(consultoriaId, videoId);
+        Instant seguro = urlEmitidaEm.plus(VALIDADE_DO_ENVIO).plus(FOLGA_DO_ENVIO);
+        if (seguro.isAfter(Instant.now())) {
+            remocoes.agendar(objeto, seguro);
+        } else {
+            remocoes.enfileirar(List.of(objeto));
+        }
     }
 
     private ArmazenamentoDeFotos bucket() {

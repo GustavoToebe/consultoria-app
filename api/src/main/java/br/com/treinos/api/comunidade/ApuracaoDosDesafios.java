@@ -45,6 +45,10 @@ class ApuracaoDosDesafios {
         for (Consultoria c : consultorias.findAll()) {
             try {
                 TenantContext.executarComo(c.getId(), () -> tentativas.limparAbandonados(agora));
+            } catch (RuntimeException e) {
+                falhou(e);
+            }
+            try {
                 for (UUID id : TenantContext.executarComo(c.getId(), () -> desafios.terminados(agora))) {
                     try {
                         total += TenantContext.executarComo(c.getId(), () -> desafios.encerrar(id, agora)) ? 1 : 0;

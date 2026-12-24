@@ -279,8 +279,9 @@ public class DesafiosService {
         if (d.getEncerradoEm() != null) {
             return um(d);
         }
-        if (!hoje().isAfter(d.getFim())) {
-            throw new ConflictException("O campeonato só pode ser encerrado depois do último dia.", "CAMPEONATO_EM_ANDAMENTO");
+        if (!RegrasDoCampeonato.podeEncerrar(Instant.now(), d.getFim())) {
+            throw new ConflictException("O campeonato só pode ser encerrado alguns minutos depois do fim do último dia.",
+                    "CAMPEONATO_EM_ANDAMENTO");
         }
         List<CampeonatoTentativa> doCampeonato = tentativas.findByDesafioIdInOrderByCriadaEmAsc(List.of(id));
         long pendentes = doCampeonato.stream().filter(t -> t.getSituacao() == CampeonatoTentativa.Situacao.AGUARDANDO).count();

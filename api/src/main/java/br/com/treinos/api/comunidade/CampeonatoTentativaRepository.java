@@ -1,6 +1,5 @@
 package br.com.treinos.api.comunidade;
 
-import br.com.treinos.api.comunidade.CampeonatoTentativa.Situacao;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -19,7 +18,9 @@ public interface CampeonatoTentativaRepository extends JpaRepository<CampeonatoT
 
     List<CampeonatoTentativa> findByAlunoIdOrderByCriadaEmAsc(UUID alunoId);
 
-    List<CampeonatoTentativa> findBySituacaoAndCriadaEmBefore(Situacao situacao, Instant limite);
+    /** Campeonatos com envio começado antes do limite; quem limpa trava cada um e confere de novo. */
+    @Query("select distinct t.desafioId from CampeonatoTentativa t where t.situacao = ENVIANDO and t.criadaEm < :limite")
+    List<UUID> campeonatosComEnvioAbandonado(Instant limite);
 
     /** Só a coluna, para travar o campeonato antes de carregar a tentativa (que assim vem fresca). */
     @Query("select t.desafioId from CampeonatoTentativa t where t.id = :id")

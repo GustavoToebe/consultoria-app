@@ -4,6 +4,7 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.MinioDeTeste;
 import br.com.treinos.api.fotos.FotosManutencao;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,9 +16,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -63,6 +67,10 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
     private ApuracaoDosDesafios apuracao;
     @Autowired
     private FotosManutencao manutencao;
+    @Autowired
+    private ComunidadeDesafioParticipanteRepository participantes;
+    @Autowired
+    private PlatformTransactionManager transacoes;
 
     private final HttpClient http = HttpClient.newHttpClient();
     private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
@@ -193,6 +201,25 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
         return jdbc.queryForObject(sql, Integer.class, args);
     }
 
+    /** Adianta a espera das remoções agendadas (URL de envio ainda válida) e esvazia a fila. */
+    private void esvaziarFila() {
+        jdbc.update("update foto_remocao set proxima_tentativa = now() where consultoria_id = ?", consultoria);
+        manutencao.esvaziarFila();
+    }
+
+    /** Segundos até a fila poder apagar o vídeo (0 ou menos = já). */
+    private int espera(UUID video) {
+        return contar("select round(extract(epoch from proxima_tentativa - now()))::int from foto_remocao where objeto = ?", video);
+    }
+
+    private UUID videoDe(UUID tentativa) {
+        return jdbc.queryForObject("select video_id from campeonato_tentativa where id = ?", UUID.class, tentativa);
+    }
+
+    private void urlEmitidaHa(UUID tentativa, int minutos) {
+        jdbc.update("update campeonato_tentativa set criada_em = now() - make_interval(mins => ?) where id = ?", minutos, tentativa);
+    }
+
     private String chaveDoVideo(UUID tentativa) {
         UUID video = jdbc.queryForObject("select video_id from campeonato_tentativa where id = ?", UUID.class, tentativa);
         return "consultorias/" + consultoria + "/campeonato/" + video + ".mp4";
@@ -276,7 +303,7 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
         assertThat(vista.get("situacao").asString()).isEqualTo("RECUSADA");
         assertThat(vista.get("motivo").asString()).isEqualTo("CARGA_NAO_APARECE");
         assertThat(vista.get("temVideo").asBoolean()).isFalse();
-        manutencao.esvaziarFila();
+        esvaziarFila();
         assertThat(MinioDeTeste.existe(recusado)).isFalse();
 
         // Reenvio corrigido pelo treinador: o enviado fica guardado.
@@ -293,7 +320,7 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(api.post(EQUIPE + "/" + id + "/encerrar", admin, Map.of(), 409).get("codigo").asString())
                 .isEqualTo("CAMPEONATO_EM_ANDAMENTO");
-        jdbc.update("update comunidade_desafio set fim = ? where id = ?::uuid", hoje.minusDays(1), id);
+        jdbc.update("update comunidade_desafio set fim = ? where id = ?::uuid", hoje.minusDays(2), id);
         assertThat(equipe(id).get("situacao").asString()).isEqualTo("EM_VALIDACAO");
         apuracao.apurar(Instant.now().plus(10, ChronoUnit.DAYS));
         assertThat(equipe(id).get("situacao").asString()).as("o de marca não fecha sozinho").isEqualTo("EM_VALIDACAO");
@@ -334,7 +361,7 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(confirmar(ANA, id, noMeio, 409).get("codigo").asString()).isEqualTo("CAMPEONATO_ENVIOS_FECHADOS");
         assertThat(contar("select count(*) from campeonato_tentativa where id = ?", noMeio)).isZero();
-        manutencao.esvaziarFila();
+        esvaziarFila();
         assertThat(MinioDeTeste.existe(chave)).isFalse();
     }
 
@@ -489,8 +516,76 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
         api.delete("/comunidade/pods/" + pod, admin, 204);
         assertThat(contar("select count(*) from campeonato_tentativa where desafio_id = ?::uuid", grupo)).isZero();
 
-        manutencao.esvaziarFila();
+        esvaziarFila();
         assertThat(List.of(doAguardando, doAbandonado, daValidada, daTurma)).noneMatch(MinioDeTeste::existe);
+    }
+
+    @Test
+    void envioDeclaradoDeNovoNaoEAbandonado() throws Exception {
+        String id = publicado(corpo());
+        inscrever(ANA, id);
+        UUID tentativa = UUID.randomUUID();
+        api.put(tentativa(id, tentativa), logins.get(ANA), envio("100", 1), 200);
+        urlEmitidaHa(tentativa, 120);
+        aoBucket(api.put(tentativa(id, tentativa), logins.get(ANA), envio("100", 1), 200));
+        apuracao.apurar(Instant.now());
+        assertThat(confirmar(ANA, id, tentativa, 200).get("situacao").asString()).isEqualTo("AGUARDANDO");
+    }
+
+    @Test
+    void videoSoSaiDoBucketDepoisDeAUrlDeEnvioVencer() throws Exception {
+        String id = publicado(corpo());
+        inscrever(ANA, id);
+        // Apagada antes de o PUT terminar: o arquivo chega depois e a fila ainda o encontra.
+        UUID emCurso = UUID.randomUUID();
+        JsonNode iniciado = api.put(tentativa(id, emCurso), logins.get(ANA), envio("100", 1), 200);
+        UUID video = videoDe(emCurso);
+        String chave = chaveDoVideo(emCurso);
+        api.delete(tentativa(id, emCurso), logins.get(ANA), 204);
+        assertThat(espera(video)).isGreaterThan(15 * 60);
+        manutencao.esvaziarFila();
+        aoBucket(iniciado);
+        assertThat(MinioDeTeste.existe(chave)).isTrue();
+        esvaziarFila();
+        assertThat(MinioDeTeste.existe(chave)).isFalse();
+
+        // Recusa nos primeiros minutos espera também; com a URL vencida, sai na hora.
+        UUID recente = enviar(ANA, id, "100", 1);
+        UUID doRecente = videoDe(recente);
+        api.post(FILA + "/" + recente + "/recusar", admin, Map.of("motivo", "VIDEO_CORTADO"), 200);
+        assertThat(espera(doRecente)).isGreaterThan(15 * 60);
+        UUID antiga = enviar(ANA, id, "100", 1);
+        UUID doAntigo = videoDe(antiga);
+        urlEmitidaHa(antiga, 30);
+        api.delete(tentativa(id, antiga), logins.get(ANA), 204);
+        assertThat(espera(doAntigo)).isLessThanOrEqualTo(0);
+    }
+
+    @Test
+    void mostrarVideoEResultadoCongeladoNaoSeSobrescrevem() throws Exception {
+        String id = publicado(corpo());
+        inscrever(ANA, id);
+        UUID desafio = UUID.fromString(id);
+        TransactionTemplate tx = new TransactionTemplate(transacoes);
+        String onde = " where desafio_id = '" + desafio + "'";
+        jdbc.update("update comunidade_desafio_participante set mostrar_video = true" + onde);
+        // Cada bloco lê a linha, outra pessoa grava (aqui o UPDATE direto) e só então ele grava o que é dele.
+        TenantContext.executarComo(consultoria, () -> tx.execute(s -> {
+            var p = participantes.findByDesafioIdAndAlunoId(desafio, alunos.get(ANA)).orElseThrow();
+            jdbc.update("update comunidade_desafio_participante set mostrar_video = false" + onde);
+            p.congelarMarca(1, null, null, new RegrasDoCampeonato.Marca(UUID.randomUUID(), BigDecimal.TEN, 1));
+            return null;
+        }));
+        assertThat(contar("select count(*) from comunidade_desafio_participante" + onde + " and not mostrar_video and posicao = 1"))
+                .isEqualTo(1);
+        TenantContext.executarComo(consultoria, () -> tx.execute(s -> {
+            var p = participantes.findByDesafioIdAndAlunoId(desafio, alunos.get(ANA)).orElseThrow();
+            jdbc.update("update comunidade_desafio_participante set posicao = 2" + onde);
+            p.mostrarVideo(true);
+            return null;
+        }));
+        assertThat(contar("select count(*) from comunidade_desafio_participante" + onde + " and mostrar_video and posicao = 2"))
+                .isEqualTo(1);
     }
 
     @Test

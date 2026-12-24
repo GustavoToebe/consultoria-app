@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.TenantId;
 
 import java.math.BigDecimal;
@@ -14,9 +15,11 @@ import java.util.UUID;
 
 /**
  * Adesão de um aluno a um desafio (V219). {@code treinos} (Constância), a marca congelada (V240) e {@code posicao} só depois de o
- * resultado ser fechado.
+ * resultado ser fechado. O "mostrar vídeo" (aluno e anonimização) grava sem travar o campeonato, por isso o {@code @DynamicUpdate}:
+ * cada UPDATE leva só as colunas que mudaram, e nem ele desfaz o pódio congelado nem o encerramento o desfaz.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "comunidade_desafio_participante")
 public class ComunidadeDesafioParticipante {
 

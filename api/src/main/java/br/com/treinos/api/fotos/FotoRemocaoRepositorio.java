@@ -46,7 +46,8 @@ class FotoRemocaoRepositorio {
      * {@code quando}. Quem registra o arquivo desmarca com {@link #concluir}, na mesma transação.
      */
     void agendar(ObjetoDeFoto objeto, Instant quando) {
-        jdbc.update("insert into foto_remocao (objeto, consultoria_id, proxima_tentativa) values (?, ?, ?)",
+        jdbc.update("insert into foto_remocao (objeto, consultoria_id, proxima_tentativa) values (?, ?, ?) "
+                + "on conflict (objeto) do nothing",
                 objeto.fotoId(), objeto.consultoriaId(), em(quando));
     }
 

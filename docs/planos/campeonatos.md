@@ -36,7 +36,8 @@ A aba "Desafios" vira "Campeonatos": o treinador escolhe **Constância** (o desa
   (Constância depois do fim), `ENCERRADO`, `CANCELADO`.
 - Tentativa: `ENVIANDO` (vídeo ainda subindo), `AGUARDANDO`, `VALIDADA`, `RECUSADA`. Corrigida = validada com valor diferente do
   enviado (os dois ficam). Envio abandonado por mais de 1 h sai na apuração de hora em hora.
-- Marca não congela sozinha: o treinador encerra depois do fim, com a fila zerada.
+- Marca não congela sozinha: o treinador encerra depois do fim (a partir de 00:05 de Brasília, pela confirmação em curso na virada),
+  com a fila zerada.
 
 ## Permissões
 | Ação | Quem |
@@ -52,7 +53,8 @@ A aba "Desafios" vira "Campeonatos": o treinador escolhe **Constância** (o desa
 - Exportação: `comunidade.desafios` (com `tipo` e `mostrarVideo`), `comunidade.tentativasDeCampeonato` e `comunidade.medalhas`
   (o vídeo não sai na exportação).
 - Anonimização e "Excluir minha conta": tentativas e medalhas saem, vídeos vão para a fila; a linha congelada do placar vira "Membro".
-- Recusar, apagar, sair, envio abandonado e excluir o grupo mandam o vídeo para a fila de remoção.
+- Recusar, apagar, sair, envio abandonado e excluir o grupo mandam o vídeo para a fila de remoção. Com a URL de envio ainda
+  possivelmente válida (até 20 min depois da emissão), a remoção fica agendada para depois; senão sai na próxima volta.
 - Auditoria com resumo fixo, sem nome, carga, motivo nem id de vídeo.
 
 ## Contrato
@@ -132,8 +134,13 @@ Motivos: `AMPLITUDE_INCOMPLETA`, `CARGA_NAO_APARECE`, `VIDEO_CORTADO`, `TEVE_AJU
 | `CAMPEONATO_SEM_TENTATIVAS` | 409 | acabaram as tentativas |
 | `TENTATIVA_JA_ENVIADA` | 409 | pedir novo envio de tentativa já confirmada (o app trata como enviada) |
 | `TENTATIVA_JA_DECIDIDA` | 409 | segundo treinador, ou apagar depois de decidida |
-| `CAMPEONATO_EM_ANDAMENTO` | 409 | encerrar antes do fim |
+| `CAMPEONATO_EM_ANDAMENTO` | 409 | encerrar antes do fim ou nos 5 primeiros minutos depois dele |
 | `TENTATIVAS_PENDENTES` | 409 | encerrar com a fila pendente (a mensagem diz quantas; `paraValidar` no `Desafio`) |
+
+## Rollback
+Antes de voltar para a versão anterior da API, confira se há campeonato de Marca aberto: ela não conhece o `tipo` e o fecharia como
+Constância 48 h depois do fim.
+`select count(*) from comunidade_desafio where tipo = 'MARCA' and publicado_em is not null and encerrado_em is null and cancelado_em is null;`
 
 ## Passos
 - [x] 1. Plano, migrations V240 e V241, API, regras puras e testes — commit/run: —

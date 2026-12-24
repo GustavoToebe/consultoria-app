@@ -339,7 +339,7 @@ public class TentativasService {
         if (!erros.isEmpty()) {
             throw invalida(erros);
         }
-        video.remover(t.getConsultoriaId(), java.util.Collections.singletonList(t.getVideoId()));
+        video.remover(t.getConsultoriaId(), t.getVideoId(), t.getCriadaEm());
         t.recusar(eu.usuarioId(), motivo, observacao.isEmpty() ? null : observacao);
         auditoria.registrarEvento("CAMPEONATO_TENTATIVA_RECUSADA", ENTIDADE, tentativaId, "Recusou uma tentativa de campeonato.");
         return fila();
@@ -392,17 +392,25 @@ public class TentativasService {
 
     /** Envio começado e não confirmado há mais de 1 h: a linha sai e o objeto, se chegou, vai para a fila. */
     public int limparAbandonados(Instant agora) {
-        return escrita.execute(s -> {
-            List<CampeonatoTentativa> velhos = tentativas.findBySituacaoAndCriadaEmBefore(Situacao.ENVIANDO, agora.minus(ENVIO_ABANDONADO));
-            apagar(velhos);
-            return velhos.size();
-        });
+        Instant limite = agora.minus(ENVIO_ABANDONADO);
+        int total = 0;
+        for (UUID desafioId : leitura.execute(s -> tentativas.campeonatosComEnvioAbandonado(limite))) {
+            total += escrita.execute(s -> {
+                // Lida só depois da trava: quem pediu outra URL ou confirmou nesse meio tempo fica.
+                desafios.travar(desafioId);
+                List<CampeonatoTentativa> velhos = tentativas.findByDesafioIdInOrderByCriadaEmAsc(List.of(desafioId)).stream()
+                        .filter(t -> t.getSituacao() == Situacao.ENVIANDO && t.getCriadaEm().isBefore(limite)).toList();
+                apagar(velhos);
+                return velhos.size();
+            });
+        }
+        return total;
     }
 
     // ---- apoio ----
 
     private void apagar(List<CampeonatoTentativa> lista) {
-        lista.forEach(t -> video.remover(t.getConsultoriaId(), java.util.Collections.singletonList(t.getVideoId())));
+        lista.forEach(t -> video.remover(t.getConsultoriaId(), t.getVideoId(), t.getCriadaEm()));
         tentativas.deleteAll(lista);
         // Antes do resto da transação: o INSERT do envio novo e a cascata do banco não podem vir na frente.
         tentativas.flush();

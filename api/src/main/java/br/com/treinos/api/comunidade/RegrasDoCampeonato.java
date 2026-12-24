@@ -4,6 +4,7 @@ import br.com.treinos.api.alunos.Sexo;
 import br.com.treinos.api.web.Fuso;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -19,6 +20,7 @@ public final class RegrasDoCampeonato {
     /** O que vale: a maior carga, ou mais repetições com uma carga definida. */
     public enum Criterio { CARGA, REPETICOES }
 
+    private static final Duration FOLGA_PARA_ENCERRAR = Duration.ofMinutes(5);
     public static final int TENTATIVAS_PADRAO = 3;
     public static final int TENTATIVAS_MAXIMO = 10;
     public static final int REPETICOES_MAXIMO = 999;
@@ -38,6 +40,11 @@ public final class RegrasDoCampeonato {
     /** Vale a chegada no servidor: do começo do primeiro dia até o fim do último, em Brasília. */
     public static boolean aceitaEnvio(Instant agora, LocalDate inicio, LocalDate fim) {
         return !agora.isBefore(inicio.atStartOfDay(Fuso.BRASILIA).toInstant()) && agora.isBefore(prazo(fim));
+    }
+
+    /** Encerrar espera alguns minutos depois do prazo: a confirmação que chegou na virada ainda pode estar gravando. */
+    public static boolean podeEncerrar(Instant agora, LocalDate fim) {
+        return !agora.isBefore(prazo(fim).plus(FOLGA_PARA_ENCERRAR));
     }
 
     /** De 0 a 999,99 kg, com até duas casas. */

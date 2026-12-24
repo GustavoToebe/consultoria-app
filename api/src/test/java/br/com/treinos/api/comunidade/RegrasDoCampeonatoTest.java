@@ -32,6 +32,13 @@ class RegrasDoCampeonatoTest {
     }
 
     @Test
+    void encerrarEsperaAlgunsMinutosDepoisDoPrazo() {
+        LocalDate fim = LocalDate.of(2026, 3, 10);
+        assertThat(RegrasDoCampeonato.podeEncerrar(Instant.parse("2026-03-11T03:04:59Z"), fim)).isFalse();
+        assertThat(RegrasDoCampeonato.podeEncerrar(Instant.parse("2026-03-11T03:05:00Z"), fim)).isTrue();
+    }
+
+    @Test
     void cargaPrecisaSerValidaEAtenderAoCriterio() {
         assertThat(List.of("0", "999.99", "102.50")).allMatch(c -> RegrasDoCampeonato.cargaValida(new BigDecimal(c)));
         assertThat(List.of("-1", "1000", "10.005")).noneMatch(c -> RegrasDoCampeonato.cargaValida(new BigDecimal(c)));
