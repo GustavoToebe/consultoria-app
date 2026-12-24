@@ -165,7 +165,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     // Placas só com carga (placas × peso): sem carga o servidor recusaria as placas, e a série volta a ficar sem nada.
     const placas = d.carga != null && d.placas != null ? { placas: d.placas, pesoDaPlacaKg: d.pesoDaPlacaKg ?? null } : { placas: null, pesoDaPlacaKg: null };
     const novos = d.concluida
-      ? recordesDe(e, { serieUid, carga: d.carga, repeticoes: d.repeticoes, concluida: true, ...placas, cargaExtra: d.placas == null ? (d.cargaExtra ?? null) : null, montagem: d.montagem ?? null })[serieUid] ?? []
+      ? recordesDe(e, { serieUid, carga: d.carga, repeticoes: d.repeticoes, concluida: true, ...placas, cargaExtra: d.cargaExtra ?? null, montagem: d.montagem ?? null })[serieUid] ?? []
       : [];
     const serie = e.series.find((s) => s.uid === serieUid);
     // Descanso da série, ou o do grupo quando a marcação fecha uma volta (superset, circuito...); ver `descansoAoMarcar`.
@@ -191,7 +191,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
       referenciaOrigem: d.referenciaOrigem ?? null,
       ...placas,
       // Carga extra só junto da carga que é a soma dela (o repositório confere e descarta o que o servidor recusaria).
-      cargaExtra: d.carga != null && d.placas == null ? (d.cargaExtra ?? null) : null,
+      cargaExtra: d.carga != null ? (d.cargaExtra ?? null) : null,
       // O repositório tira as anilhas quando a carga não é o total delas.
       montagem: d.montagem ?? null,
     }).then(

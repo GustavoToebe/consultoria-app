@@ -5,10 +5,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Configuracao, Serie } from '../api/tipos';
 import { lerMontagem, type MontagemDoAparelho } from '../dominio/aparelho';
 import { avisoDeSerieSemCarga, textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
-import { cargaDasPlacas, erroDasPlacas, foiEmPlacas, pesoEfetivoDaPlaca, placasDaSugestao, podeTerCargaExtra, textoDasPlacas } from '../dominio/cargaEmPlacas';
+import { erroDasPlacas, foiEmPlacas, pesoEfetivoDaPlaca, placasDaSugestao, podeTerCargaExtra, textoDasPlacas, textoDoRegistro } from '../dominio/cargaEmPlacas';
 import { avisoDeRepeticoes } from '../dominio/avisoDeRepeticoes';
 import { ehSerieDeTrabalho, seriesSeguintesDependemDesta, sobeDaAnterior, type SerieCalculada } from '../dominio/cargas';
-import { etapasDaSerie } from '../dominio/etapas';
 import { checkHabilitado, comPlacas, marcarSerie, valoresDaSerie, type EntradaDaMarcacao } from '../dominio/marcarSerie';
 import { papelDe } from '../dominio/metodologia';
 import { serieDePreparacao } from '../dominio/totaisDoTreino';
@@ -28,7 +27,7 @@ import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { AlvoDoFoco, useFocoAoAbrir } from './AlvoDoFoco';
 import { AparelhoDaSerie } from './AparelhoDaSerie';
-import { CargaExtraDaSerie, SomaDaCargaExtra } from './CargaExtraDaSerie';
+import { BlocoDaCargaExtra, BotaoDaCargaExtra, SomaDaCargaExtra } from './CargaExtraDaSerie';
 import { CargasQueDaParaMontar } from './CargasQueDaParaMontar';
 import { CampoDePlacas } from './CampoDePlacas';
 import { CartaoDaSerie } from './CartaoDaSerie';
@@ -57,6 +56,7 @@ import { selosDaSerie, textosDaSerie } from './serieDoAluno';
  * Em placas (máquina sem o peso escrito, `docs/planos/placas-no-aluno.md`): o campo é de placas (`CampoDePlacas`) e o ✓
  * grava `carga = placas × peso` com as placas e o peso da placa. A série feita mostra o que foi ("6 placas × 8") e, ao
  * editar, continua no modo e com o peso do próprio registro; a ainda não feita segue o modo do exercício e o peso de agora.
+ * Com carga extra (`CargaExtraDaSerie`) a base, em kg ou em placas, é digitada no bloco dela e o campo da carga mostra a soma.
  */
 export function LinhaDaSerie({
   calculada,
@@ -141,6 +141,8 @@ export function LinhaDaSerie({
   const [edicao, setEdicao] = useState<{ emPlacas: boolean; pesoKg: number; antes: DadosSerie; mudou: boolean } | null>(null);
   const [linhaEstreita, setLinhaEstreita] = useState(false);
   const [extraAberto, setExtraAberto] = useState(false);
+  // Preencher por fora ("Repetir") remonta o bloco da carga extra, que guarda o que está sendo digitado.
+  const [vezDoExtra, setVezDoExtra] = useState(0);
   const alvoDoFoco = useFocoAoAbrir(aberta);
   const editando = edicao !== null;
   // Série com registro: o número digitado só volta gravado depois (B1, 30/10); até lá a caixa mostra o digitado.
@@ -168,14 +170,16 @@ export function LinhaDaSerie({
   const erroDasPlacasNaLinha = emPlacasNaLinha && placas != null ? erroDasPlacas(placas, pesoDaLinha) : null;
   // Editar abre os campos; marcar ou desmarcar fecha (a série desmarcada volta a ser a aberta, `marcar` chama `aoAbrir`).
   if (editando && !feita) setEdicao(null);
-  // Carga extra: fora das placas e com campo de peso; com montagem gravada (registro ou rascunho) o bloco já abre.
-  const extraAtual = lerCargaExtra(registro ? registro.cargaExtra : rascunho?.cargaExtra);
+  // Carga extra: com montagem gravada (registro ou rascunho) o bloco já abre; em placas ela só vale com as placas da base.
+  const extraGravado = lerCargaExtra(registro ? registro.cargaExtra : rascunho?.cargaExtra);
+  const extraAtual = emPlacasNaLinha && placas == null ? null : extraGravado;
   const podeExtra = !semCampoDePeso && !emPlacasNaLinha;
-  const mostraExtra = podeTerCargaExtra({ modalidade, comEtapas: etapasDaSerie(calculada.serie) != null, semCampoDePeso, emPlacas: emPlacasNaLinha, montagemGravada: extraAtual != null });
+  const mostraExtra = podeTerCargaExtra({ modalidade, semCampoDePeso, montagemGravada: extraAtual != null });
   const comExtra = mostraExtra && (extraAberto || extraAtual != null);
   const montagemAtual = lerMontagem(registro ? registro.montagem : rascunho?.montagem);
   const s = calculada.serie;
   const numero = indice + 1;
+  const daSerie = `da série ${numero}`;
   const textos = textosDaSerie(s, { tipoTrabalho, semCarga, metodologia, descansoPorSerie: descansoNaSerie, unidade });
   const selos = selosDaSerie(s, metodologia, preferencias);
   const meta = metaDaLinhaDaSerie(s);
@@ -191,7 +195,9 @@ export function LinhaDaSerie({
   const valores = valoresDaSerie(entrada);
   const pronta = checkHabilitado(entrada);
   const motivo = feita || pronta || invalido ? null : !semCampoDePeso && !dispensaCarga && valores.carga === null ? (emPlacasNaLinha ? 'digite as placas' : 'digite a carga') : 'digite as repetições';
-  const cargaKg = emPlacasNaLinha ? (placas == null ? null : cargaDasPlacas(placas, pesoDaLinha)) : carga;
+  const cargaKg = emPlacasNaLinha ? comPlacas({ carga: placas, cargaExtra: extraAtual }, pesoDaLinha).carga : carga;
+  // A soma mostra o que o ✓ grava, inclusive com a base ainda na sugestão.
+  const somaKg = emPlacasNaLinha ? comPlacas({ carga: valores.carga, cargaExtra: extraAtual }, pesoDaLinha).carga : valores.carga;
 
   const mudar = (parcial: MudancaDoRascunho) => {
     if (edicao && !edicao.mudou) setEdicao({ ...edicao, mudou: true });
@@ -200,7 +206,7 @@ export function LinhaDaSerie({
       if (registro) {
         if ('repeticoes' in parcial) setPendenteDasReps(digitarPendente(repsAcompanhadas, parcial.repeticoes ?? null, registro.repeticoes));
         const placasQueValem = erroDasPlacasNaLinha ? (registro.placas ?? null) : placas;
-        aoRegistrar(comPlacas({ carga: placasQueValem, repeticoes: reps, concluida: feita, ...(montagemAtual && { montagem: montagemAtual }), ...parcial }, pesoDaLinha));
+        aoRegistrar(comPlacas({ carga: placasQueValem, repeticoes: reps, concluida: feita, cargaExtra: extraAtual, ...(montagemAtual && { montagem: montagemAtual }), ...parcial }, pesoDaLinha));
       } else {
         salvarRascunho(parcial);
       }
@@ -215,25 +221,26 @@ export function LinhaDaSerie({
       salvarRascunho(parcial);
     }
   };
-  const mudarPlacas = (v: number | null) => {
+  const mudarPlacas = (v: number | null, cargaExtra: CargaExtra | null = null) => {
     if (edicao && !edicao.mudou) setEdicao({ ...edicao, mudou: true });
-    const kg = v == null ? null : cargaDasPlacas(v, pesoDaLinha);
-    if (!registro) return salvarRascunho({ placas: v, carga: kg });
+    const gravar = comPlacas({ carga: v, repeticoes: reps, concluida: feita, cargaExtra, ...(montagemAtual && { montagem: montagemAtual }) }, pesoDaLinha);
+    if (!registro) return salvarRascunho({ placas: v, carga: gravar.carga, cargaExtra: gravar.cargaExtra });
     setPendenteDasPlacas(digitarPendente(placasAcompanhadas, v, registro.placas));
     // Fora da faixa fica só na caixa, com o erro: gravar mandaria placas que não fecham com a carga.
-    if (v != null && kg == null) return;
-    aoRegistrar(comPlacas({ carga: v, repeticoes: reps, concluida: feita, ...(montagemAtual && { montagem: montagemAtual }) }, pesoDaLinha));
+    if (v != null && gravar.carga == null) return;
+    aoRegistrar(gravar);
   };
   const marcar = () => {
     const gravar = marcarSerie(entrada);
-    const comMontagem = gravar && { ...gravar, ...(montagemAtual && { montagem: montagemAtual }) };
-    if (comMontagem) aoRegistrar(emPlacasNaLinha ? comPlacas(comMontagem, pesoDaLinha) : { ...comMontagem, ...(extraAtual && { cargaExtra: extraAtual }) });
+    const comMontagem = gravar && { ...gravar, ...(extraAtual && { cargaExtra: extraAtual }), ...(montagemAtual && { montagem: montagemAtual }) };
+    if (comMontagem) aoRegistrar(emPlacasNaLinha ? comPlacas(comMontagem, pesoDaLinha) : comMontagem);
     // Desmarcar devolve os campos: a série desmarcada vira a aberta, mesmo com o foco em outra.
     if (feita) aoAbrir();
   };
   const preencherUltimaVez = (v: NonNullable<typeof repetirUltimaVez>) => {
     setCargaInvalida(false);
     setRepsInvalidas(false);
+    setVezDoExtra(vezDoExtra + 1);
     if (registro) return aoRegistrar({ ...v, concluida: false });
     salvarRascunho({ carga: v.carga, repeticoes: v.repeticoes, placas: v.placas, cargaExtra: v.cargaExtra, montagem: v.montagem });
   };
@@ -270,7 +277,7 @@ export function LinhaDaSerie({
   const avisoDoMarcar = !semCampoDePeso && !registro && rascunho?.carga != null && seriesSeguintesDependemDesta(seriesDoExercicio, indice);
   const resumida = feita && !editando;
   const fechada = !feita && !aberta;
-  const textoDaCargaFeita = registroEmPlacas ? textoDasPlacas(registro.placas as number) : extraAtual ? textoDaCargaExtra(extraAtual) : carga != null ? textoDaCarga(carga, unidade) : '—';
+  const textoDaCargaFeita = registroEmPlacas ? textoDoRegistro(registro, unidade, 'aluno') : extraAtual ? textoDaCargaExtra(extraAtual) : carga != null ? textoDaCarga(carga, unidade) : '—';
   const resumo = semCampoDePeso ? `${reps ?? '—'} reps` : `${textoDaCargaFeita} × ${reps ?? '—'}`;
   const textoDoErro = cargaInvalida || repsInvalidas ? textoDoNumeroInvalido(cargaInvalida, repsInvalidas) : erroDasPlacasNaLinha;
   const rapidas = resumida ? [] : repsRapidas(s);
@@ -285,7 +292,7 @@ export function LinhaDaSerie({
     const sugestaoNaPrevia = semCampoDePeso ? null : emPlacasNaLinha ? (sugestaoDePlacas != null ? textoDasPlacas(sugestaoDePlacas) : null) : calculada.sugestao != null ? textoDaCarga(calculada.sugestao, unidade) : null;
     // O que o aluno já digitou nesta série (rascunho ou registro desmarcado) vale mais que a sugestão: fechar não pode parecer que apagou.
     const digitado = reps != null || (semCampoDePeso ? false : emPlacasNaLinha ? placas != null : carga != null);
-    const textoDigitado = semCampoDePeso ? `${reps} reps` : `${emPlacasNaLinha ? (placas != null ? textoDasPlacas(placas) : '—') : carga != null ? textoDaCarga(carga, unidade) : '—'} × ${reps ?? '—'}`;
+    const textoDigitado = semCampoDePeso ? `${reps} reps` : `${emPlacasNaLinha ? (placas != null ? textoDoRegistro({ carga: cargaKg, placas, pesoDaPlacaKg: pesoDaLinha, cargaExtra: extraAtual }, unidade, 'aluno') : '—') : carga != null ? textoDaCarga(carga, unidade) : '—'} × ${reps ?? '—'}`;
     const previa = [digitado ? textoDigitado : sugestaoNaPrevia ? `~${sugestaoNaPrevia}` : null, meta || null].filter(Boolean).join(' · ');
     return (
       <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={false} ativa={false} compacto>
@@ -342,18 +349,18 @@ export function LinhaDaSerie({
               <View style={estilos.semPeso}>
                 <Texto variante="pequeno">{cargaIlegivel ? 'Carga: atualize o app para ver' : 'Sem carga'}</Texto>
               </View>
+            ) : comExtra ? (
+              <View style={estilos.peso}><SomaDaCargaExtra de={daSerie} cargaKg={somaKg} /></View>
             ) : emPlacasNaLinha ? (
               <View style={estilos.peso}>
                 <CampoDePlacas
                   numero={numero}
                   valor={placas}
                   sugestao={sugestaoDePlacas}
-                  aoMudar={mudarPlacas}
+                  aoMudar={(v) => mudarPlacas(v)}
                   aoValidade={(v) => setCargaInvalida(!v)}
                 />
               </View>
-            ) : comExtra ? (
-              <View style={estilos.peso}><SomaDaCargaExtra numero={numero} cargaKg={carga} /></View>
             ) : (
               <View style={estilos.peso}>
                 <CampoDeCarga
@@ -389,10 +396,14 @@ export function LinhaDaSerie({
           </View>
           {textoDoErro ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoErro}</Texto> : null}
           {podeExtra && !comExtra && !feita ? <CargasQueDaParaMontar numero={numero} calculada={calculada} aoUsar={(kg) => mudar({ carga: kg, placas: null })} /> : null}
-          {mostraExtra ? (
-            <CargaExtraDaSerie numero={numero} aberto={comExtra} cargaKg={carga ?? (valores.cargaEhSugestao ? calculada.sugestao : null)} cargaExtra={extraAtual}
-              anterior={lerCargaExtra(cargaExtraAnterior)} aoAbrir={() => setExtraAberto(true)} aoFechar={() => setExtraAberto(false)}
-              aoMudar={(m) => mudar({ carga: m.carga, cargaExtra: m.cargaExtra, placas: null })} />
+          {comExtra ? (
+            <BlocoDaCargaExtra key={`${emPlacasNaLinha}|${vezDoExtra}`} de={daSerie} cargaKg={valores.carga} cargaExtra={extraAtual}
+              emPlacas={emPlacasNaLinha ? { placas: valores.carga, pesoKg: pesoDaLinha } : null}
+              anterior={lerCargaExtra(cargaExtraAnterior)} aoFechar={() => setExtraAberto(false)}
+              aoMudar={(m) => (emPlacasNaLinha ? mudarPlacas(m.placas, m.cargaExtra) : mudar({ carga: m.carga, cargaExtra: m.cargaExtra, placas: null }))} />
+          ) : mostraExtra ? (
+            // O texto inválido do campo da carga sai com ele: a base do bloco parte do último número válido.
+            <BotaoDaCargaExtra de={daSerie} aoTocar={() => { setCargaInvalida(false); setExtraAberto(true); }} />
           ) : null}
           {aparelho && !semCampoDePeso ? (
             <AparelhoDaSerie numero={numero} {...aparelho} montagem={montagemAtual} semAnilhas={emPlacasNaLinha}

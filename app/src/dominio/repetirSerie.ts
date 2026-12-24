@@ -1,6 +1,6 @@
 import type { Serie } from '../api/tipos';
 import { montagemDaSerie, type MontagemDoAparelho } from './aparelho';
-import { cargaDasPlacas, foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
+import { foiEmPlacas, placasExatas, textoDasPlacas } from './cargaEmPlacas';
 import type { SerieAnteriorComPlacas } from './seriesAnteriores';
 import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, textoDoComponente, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
@@ -96,8 +96,8 @@ export function repeticaoDaUltimaVez(anterior: SerieAnteriorComPlacas | null, se
     // Com carga extra, as placas são só a base em kg (a regra do servidor); sem ela, a carga inteira.
     const base = !cargaExtra ? carga : cargaExtra.base.unidade === 'kg' ? cargaExtra.base.valor : null;
     if (base == null) return null;
-    const placas = Math.round(base / pesoDaPlacaKg);
-    if (cargaDasPlacas(placas, pesoDaPlacaKg) !== base) return null;
+    const placas = placasExatas(base, pesoDaPlacaKg);
+    if (placas == null) return null;
     return { carga, repeticoes, placas, pesoDaPlacaKg, cargaExtra, montagem: montagemDaSerie(anterior.montagem, { carga, semAnilhas: true }) };
   }
   return { carga, repeticoes, placas: null, pesoDaPlacaKg: null, cargaExtra, montagem: montagemDaSerie(anterior.montagem, { carga, semAnilhas: cargaExtra !== null }) };

@@ -225,15 +225,15 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         const registro = registroDe(p.serie.uid);
         const placas = registro ? registro.placas : rascunhoDe(p.exercicio, p.serie.uid)?.placas;
         // Fora da máquina (D20) a escolha guardada não vale: grava kg como antes.
-        const gravar = gravacaoDaPreenchida(p.carga, placas, emPlacas && exercicioEhDeMaquina(p.exercicio.modalidade), pesoDaPlacaKg);
+        const gravar = gravacaoDaPreenchida(p.carga, placas, emPlacas && exercicioEhDeMaquina(p.exercicio.modalidade), pesoDaPlacaKg,
+          registro?.cargaExtra ?? rascunhoDe(p.exercicio, p.serie.uid)?.cargaExtra ?? null);
         const d = semCargaNaSerieIlegivel(p.serie, { ...gravar, repeticoes: p.repeticoes, concluida: true });
         await aluno.registrar({
           planoVersaoId: versaoId, sessaoUid: sessao.uid, exercicioUid: p.exercicio.uid, serieUid: p.serie.uid,
           exercicioId: p.exercicio.exercicioId, trabalho: ehSerieDeTrabalho(p.serie), data, carga: d.carga, repeticoes: d.repeticoes,
           concluida: true, observacao: null, etapas: null, referenciaCarga: null, referenciaOrigem: null,
           placas: d.carga != null ? d.placas : null, pesoDaPlacaKg: d.carga != null ? d.pesoDaPlacaKg : null,
-          // A carga extra digitada antes do ✓ vai junto; o repositório a descarta se a soma não bater com a carga.
-          cargaExtra: d.carga != null && d.placas == null ? (registro?.cargaExtra ?? rascunhoDe(p.exercicio, p.serie.uid)?.cargaExtra ?? null) : null,
+          cargaExtra: d.carga != null ? d.cargaExtra : null,
           montagem: registro?.montagem ?? rascunhoDe(p.exercicio, p.serie.uid)?.montagem ?? null,
         });
 

@@ -397,6 +397,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         registro={p.registroDe(c.serie.uid)}
         execucao={p.chaveDaExecucao(c.serie.uid)}
         anterior={anterior(i)}
+        modalidade={e.modalidade}
+        etapasAnteriores={(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.etapas : null) ?? anteriorDaSerie(ultima, e, i)?.etapas}
         ativa={i === aberta}
         aoAbrir={() => abrirSerie(c.serie.uid)}
         aoRegistrar={(d) => p.aoRegistrar(c.serie.uid, d)}

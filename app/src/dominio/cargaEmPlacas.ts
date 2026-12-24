@@ -79,6 +79,12 @@ export function placasDaSugestao(sugestaoKg: number | null | undefined, pesoKg: 
   return Math.min(maximoDePlacas(peso), Math.max(PLACAS_MIN, sentido === 'cima' ? Math.ceil(q) : Math.round(q)));
 }
 
+/** As placas que valem exatamente esta carga; `null` se não fecha (arredondar inventaria uma carga). */
+export function placasExatas(kg: number, pesoKg: number): number | null {
+  const placas = Math.round(kg / pesoKg);
+  return cargaDasPlacas(placas, pesoKg) === kg ? placas : null;
+}
+
 /** "1 placa" / "6 placas". */
 export function textoDasPlacas(placas: number): string {
   return `${placas} ${placas === 1 ? 'placa' : 'placas'}`;
@@ -142,14 +148,12 @@ export function podeRegistrarEmPlacas(e: { exercicioId: string | null | undefine
 }
 
 /**
- * A série mostra "Adicionar carga extra" (decisões do Gustavo de 21/12): só em exercício de máquina da biblioteca (máquina,
- * polia, Smith: o "pino + extra", `registro-e-acompanhamento-21-12.md` P1 e P2), com campo de peso, fora das placas e nunca
- * em série com etapas (Cluster e Rest-pause; o servidor recusa igual, `SincronizacaoService.motivoDaCargaExtra`). Montagem
- * já gravada (registro ou rascunho) continua à mostra para corrigir ou remover, salvo em etapas.
+ * A série (ou a etapa do Cluster e do Rest-pause) mostra "Adicionar carga extra": só em exercício de máquina da biblioteca
+ * (máquina, polia, Smith: o "pino + extra", 21/12) e com campo de peso. Desde 23/12 vale também em placas (a base são elas)
+ * e em cada etapa (`videos-plano-unico-23-12.md` E1). Montagem já gravada continua à mostra para corrigir ou remover.
  */
-export function podeTerCargaExtra(e: { modalidade: string | null | undefined; comEtapas: boolean; semCampoDePeso: boolean; emPlacas: boolean; montagemGravada: boolean }): boolean {
-  if (e.comEtapas || e.semCampoDePeso || e.emPlacas) return false;
-  return e.montagemGravada || exercicioEhDeMaquina(e.modalidade);
+export function podeTerCargaExtra(e: { modalidade: string | null | undefined; semCampoDePeso: boolean; montagemGravada: boolean }): boolean {
+  return !e.semCampoDePeso && (e.montagemGravada || exercicioEhDeMaquina(e.modalidade));
 }
 
 /**

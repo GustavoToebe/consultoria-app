@@ -205,9 +205,9 @@ export function mudancaDePosicao(atual: MontagemDoAparelho | null, daUltimaVez: 
   return `Posição diferente da última vez (era ${textoDoPerfil(b)}).`;
 }
 
-/** "Inclinado A · Banco 4/8 · Encosto 2/3 · Perfil 5 · 57,5 kg por lado". */
+/** "Inclinado A · Banco 4/8 · Encosto 2/3 · Perfil 5 · 57,5 kg por lado • 115 kg de anilhas". */
 export function textoDaMontagem(m: MontagemDoAparelho, unidade: UnidadeDeCarga = 'kg'): string {
-  return [m.apelido, ...m.ajustes.map(textoDoAjuste), m.perfil ? textoDoPerfil(m.perfil) : null, textoDosLados(m, unidade)].filter(Boolean).join(' · ');
+  return [m.apelido, ...m.ajustes.map(textoDoAjuste), m.perfil ? textoDoPerfil(m.perfil) : null, resumoDasAnilhas(m, unidade)?.texto].filter(Boolean).join(' · ');
 }
 
 /** As montagens de uma lista de séries, sem repetir, para o histórico e o "Ver treino"; `null` sem nenhuma. */

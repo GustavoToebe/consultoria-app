@@ -113,15 +113,91 @@ for (const largura of [390, 1280]) {
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test(`carga extra nunca em Cluster nem Rest-pause, mesmo na máquina (${largura})`, async ({ page }) => {
-    const restPause: Serie = { ...ws('rp', TRABALHO), tecnica: { tipo: 'REST_PAUSE', pausaSegundos: 15, pausas: 1 } };
-    const cluster: Serie = { ...ws('cl', TRABALHO), repsMin: 6, repsMax: 6, tecnica: { tipo: 'CLUSTER', pausaSegundos: 15, blocos: [3, 3] } };
-    const api = await prepararAluno(page, { largura, sessoes: planoDaMaquina([restPause, cluster]) });
+  test(`anilhas que somam o adicional: pôr, tirar, gravar e repetir (${largura})`, async ({ page }) => {
+    const api = await prepararAluno(page, { largura, ...(largura === 1280 && { tema: 'ESCURO' as const }), sessoes: planoDaMaquina([ws('w1', TRABALHO), ws('w2', TRABALHO)]) });
     await page.goto(LEG_DO_DIA);
-    await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
-    await expect(page.getByTestId('serie-rp')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Adicionar carga extra/ })).toHaveCount(0);
-    await capturar(page, `carga-extra-sem-botao-etapas-${largura}`);
+    await carga(page, 1).fill('100');
+    await page.getByRole('button', { name: 'Adicionar carga extra na série 1' }).click();
+    await page.getByRole('radio', { name: 'Somar anilhas' }).click();
+    const por = (kg: string) => page.getByRole('button', { name: `Adicionar anilha de ${kg} kg do adicional da série 1`, exact: true });
+    await por('1,25').click();
+    await por('1,25').click();
+    await por('5').click();
+    await expect(page.getByLabel(/Carga da série 1, soma da base com o adicional: 107,5 kg/)).toBeVisible();
+    await page.getByRole('button', { name: 'Tirar uma anilha de 5 kg do adicional da série 1' }).click();
+    await expect(page.getByText('Adicional: 2,5 kg')).toBeVisible();
+    await capturar(page, `carga-extra-anilhas-${largura}`);
+    await semRolagemHorizontal(page);
+    await reps(page, 1).fill('8');
+    await marcar(page, 1).click();
+    const montagem = { carga: 102.5, cargaExtra: { base: { valor: 100, unidade: 'kg' }, adicional: { valor: 2.5, unidade: 'kg' }, anilhas: [{ kg: 1.25, quantidade: 2 }] } };
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ ...montagem, concluida: true });
+    await abrirSerie(page, 2);
+    await page.getByRole('button', { name: /^Repetir 100 kg \+ 2,5 kg × 8 da série 1/ }).click();
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w2')).toMatchObject(montagem);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`carga extra em placas: a base são as placas e a soma acompanha (${largura})`, async ({ page }) => {
+    const api = await prepararAluno(page, {
+      largura, sessoes: planoDaMaquina([ws('w1', TRABALHO), ws('w2', TRABALHO)]),
+      estado: { placas: [{ exercicioId: LEG, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-18T10:00:00Z' }] },
+    });
+    await page.goto(LEG_DO_DIA);
+    const placas = page.getByRole('textbox', { name: 'Placas da série 1', exact: true });
+    await placas.fill('6');
+    await page.getByRole('button', { name: 'Adicionar carga extra na série 1' }).click();
+    await parte(page, 1, 'Adicional', 'quilos').fill('2,5');
+    await expect(page.getByLabel(/Carga da série 1, soma da base com o adicional: 32,5 kg/)).toBeVisible();
+    // Trocar as placas (apagando antes) mantém o adicional.
+    await placas.fill('');
+    await expect(page.getByText('Digite as placas para somar o adicional.')).toBeVisible();
+    await placas.fill('8');
+    await expect(page.getByLabel(/Carga da série 1, soma da base com o adicional: 42,5 kg/)).toBeVisible();
+    await capturar(page, `carga-extra-placas-${largura}`);
+    await reps(page, 1).fill('8');
+    await marcar(page, 1).click();
+    const montagem = { carga: 42.5, placas: 8, pesoDaPlacaKg: 5, cargaExtra: { base: { valor: 40, unidade: 'kg' }, adicional: { valor: 2.5, unidade: 'kg' } } };
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ ...montagem, concluida: true });
+    await expect(page.getByLabel('Série 1 feita: 8 placas + 2,5 kg × 8')).toBeVisible();
+    await abrirSerie(page, 2);
+    await page.getByRole('button', { name: /^Repetir 8 placas \+ 2,5 kg × 8 da série 1/ }).click();
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w2')).toMatchObject(montagem);
+    // Editar a feita: mudar as placas recalcula a base e a soma.
+    await page.getByRole('button', { name: 'Editar série 1' }).click();
+    await placas.fill('9');
+    await page.getByRole('button', { name: 'Salvar série 1' }).click();
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'w1')).toMatchObject({ carga: 47.5, placas: 9, cargaExtra: { base: { valor: 45, unidade: 'kg' } }, concluida: true });
+    await semRolagemHorizontal(page);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`carga extra por etapa: cada bloco com a sua, o seguinte repete e a série não leva (${largura})`, async ({ page }) => {
+    const cluster: Serie = { ...ws('cl', TRABALHO), repsMin: 6, repsMax: 6, tecnica: { tipo: 'CLUSTER', pausaSegundos: 15, blocos: [3, 3] } };
+    const api = await prepararAluno(page, { largura, sessoes: planoDaMaquina([cluster]) });
+    await page.goto(LEG_DO_DIA);
+    await expect(page.getByTestId('serie-cl')).toBeVisible();
+    await page.getByRole('button', { name: 'Adicionar carga extra no bloco 1 da série 1' }).click();
+    await page.getByRole('textbox', { name: 'Base do bloco 1 da série 1, em quilos' }).fill('100');
+    await page.getByRole('textbox', { name: 'Adicional do bloco 1 da série 1, em quilos' }).fill('1,25');
+    await expect(page.getByLabel(/Carga do bloco 1 da série 1, soma da base com o adicional: 101,25 kg/)).toBeVisible();
+    await capturar(page, `carga-extra-etapa-aberta-${largura}`);
+    await page.getByRole('textbox', { name: 'Repetições feitas, bloco 1 da série 1' }).fill('3');
+    await page.getByRole('checkbox', { name: 'Bloco 1 feito, série 1' }).click();
+    // O bloco 2 nasce com a montagem do 1, recolhida numa linha; trocar o adicional não mexe no bloco 1.
+    await page.getByRole('button', { name: 'Alterar a carga extra do bloco 2 da série 1: 100 kg + 1,25 kg' }).click();
+    await page.getByRole('textbox', { name: 'Adicional do bloco 2 da série 1, em quilos' }).fill('2,5');
+    await page.getByRole('button', { name: 'Pronto: fechar a carga extra do bloco 2 da série 1' }).click();
+    await page.getByRole('textbox', { name: 'Repetições feitas, bloco 2 da série 1' }).fill('3');
+    await page.getByRole('checkbox', { name: 'Bloco 2 feito, série 1' }).click();
+    await capturar(page, `carga-extra-etapas-feitas-${largura}`);
+    await page.getByRole('button', { name: 'Concluir a série 1' }).click();
+    const extra = (adicional: number) => ({ base: { valor: 100, unidade: 'kg' }, adicional: { valor: adicional, unidade: 'kg' } });
+    await expect.poll(() => ultimoDaSerie(api.pedidos, 'cl')).toMatchObject({
+      concluida: true, etapas: [{ posicao: 1, carga: 101.25, cargaExtra: extra(1.25) }, { posicao: 2, carga: 102.5, cargaExtra: extra(2.5) }],
+    });
+    expect(ultimoDaSerie(api.pedidos, 'cl')?.cargaExtra ?? null).toBeNull();
+    await semRolagemHorizontal(page);
     expect(api.errosDaPagina).toEqual([]);
   });
 

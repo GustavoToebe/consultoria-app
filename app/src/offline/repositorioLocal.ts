@@ -54,8 +54,9 @@ export interface RegistroLocal {
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
   /**
-   * Carga extra (`dominio/unidadeDeCarga`): base e adicional como digitados; `carga` continua em kg (a soma). Nunca junto de placas
-   * nem em série com etapas (`registroComPlacas` descarta o que o servidor recusaria); ausente/nulo = carga simples.
+   * Carga extra (`dominio/unidadeDeCarga`): base e adicional como digitados; `carga` continua em kg (a soma). Em placas a
+   * base são elas; em série com etapas cada etapa leva a sua (`registroComPlacas` descarta o que o servidor recusaria).
+   * Ausente/nulo = carga simples.
    */
   cargaExtra?: CargaExtra | null;
   /** Cópia do aparelho, ajustes e anilhas do dia (`dominio/aparelho`); sem etapas, e anilhas só com a carga igual ao total. */

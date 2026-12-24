@@ -55,6 +55,7 @@ describe('montagens para o histórico', () => {
     expect(montagensDaCargaExtra([{ cargaExtra: c(100, 'kg', 1.25, 'kg') }, { cargaExtra: null }, { cargaExtra: c(100, 'kg', 1.25, 'kg') }, { cargaExtra: c(230, 'lb', 2.5, 'kg') }]))
       .toBe('100 kg + 1,25 kg, 230 lb + 2,5 kg');
     expect(montagensDaCargaExtra([{ cargaExtra: null }, {}])).toBeNull();
+    expect(montagensDaCargaExtra([{ etapas: [{ cargaExtra: c(100, 'kg', 1.25, 'kg') }, { cargaExtra: null }] }])).toBe('100 kg + 1,25 kg');
   });
 });
 

@@ -58,13 +58,14 @@ for (const largura of [390, 1280]) {
     await campo(page, 'Nome do suporte 3, lado esquerdo').fill('Inferior');
     for (const kg of ['10', '5', '2,5']) await anilha(page, kg, 3).click();
     await expect(folha(page).getByText('Subtotal do lado esquerdo: 57,5 kg')).toBeVisible();
-    await expect(folha(page).getByText('Total: —')).toBeVisible();
+    // Um lado só: o total fica ausente, junto do botão de usar.
+    await expect(folha(page).getByText('só o lado esquerdo: 57,5 kg • total —')).toBeVisible();
     await folha(page).getByRole('button', { name: 'Copiar o esquerdo para o direito' }).click();
-    await expect(folha(page).getByText('Total: 115 kg')).toBeVisible();
+    await expect(folha(page).getByText('57,5 kg por lado • 115 kg de anilhas')).toBeInViewport();
     await capturar(page, `aparelho-folha-${largura}`);
     await folha(page).getByRole('button', { name: 'Usar na série 1' }).click();
 
-    const resumo = 'Inclinado A · Banco 4/8 · Encosto 2/3 · 57,5 kg por lado';
+    const resumo = 'Inclinado A · Banco 4/8 · Encosto 2/3 · 57,5 kg por lado • 115 kg de anilhas';
     await expect(page.getByText(`Aparelho: ${resumo}`)).toBeVisible();
     await expect(carga(page, 1)).toHaveValue('115');
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('8');
@@ -92,7 +93,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Alterar aparelho da série 2' }).click();
     await folha(page).getByRole('radio', { name: 'Inclinado A' }).click();
     await expect(campo(page, 'Posição de Banco')).toHaveValue('4');
-    await expect(folha(page).getByText('Total: 115 kg')).toBeVisible();
+    await expect(folha(page).getByText('57,5 kg por lado • 115 kg de anilhas')).toBeVisible();
     await folha(page).getByRole('button', { name: 'Cancelar' }).click();
 
     // A série 1, já registrada, não muda com o que veio depois; recarregar mantém a memória no aparelho.

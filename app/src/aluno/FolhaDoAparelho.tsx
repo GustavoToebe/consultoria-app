@@ -4,17 +4,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import {
-  ANILHAS_POR_SUPORTE_MAXIMO, AJUSTES_MAXIMO, APELIDO_MAXIMO, aparelhosDoExercicio, comAnilha, copiarLado, formularioDaMontagem, montagemDoFormulario,
-  NOME_DO_AJUSTE_MAXIMO, perfilNovo, perfisDoFormulario, PERFIS_MAXIMO, ROTULO_DO_PERFIL_MAXIMO, SUPORTES_MAXIMO, subtotalDoLado, suporteNovo, totalDaMontagem,
+  AJUSTES_MAXIMO, APELIDO_MAXIMO, aparelhosDoExercicio, copiarLado, formularioDaMontagem, montagemDoFormulario,
+  NOME_DO_AJUSTE_MAXIMO, perfilNovo, perfisDoFormulario, PERFIS_MAXIMO, ROTULO_DO_PERFIL_MAXIMO, SUPORTES_MAXIMO, resumoDasAnilhas, subtotalDoLado, suporteNovo,
   type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from '../dominio/aparelho';
 import { diferencasDoConflito, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
-import { ANILHAS_COMUNS } from '../dominio/cargasPossiveis';
-import { numeroParaTela } from '../dominio/formatos';
 import { novoUid } from '../dominio/uid';
 import { textoDaCarga } from '../dominio/unidadeDeCarga';
 import { useAparelhosDoAluno } from '../offline/AlunoProvider';
-import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { Campo, MensagemDeErro } from '../ui/Campo';
@@ -26,7 +23,7 @@ import { Folha } from '../ui/Folha';
 import { IconeBotao } from '../ui/IconeBotao';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
-import { OutroPeso } from './conta/FolhaMinhaAcademia';
+import { EscolhaDeAnilhas } from './EscolhaDeAnilhas';
 
 const NOVO = 'novo';
 const AJUSTES_COMUNS = ['Banco', 'Encosto'] as const;
@@ -50,7 +47,6 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
   aoArquivar: (aparelhoId: string) => void;
   aoFechar: () => void;
 }) {
-  const { preferencias } = useTema();
   const { aparelhos, resolverConflito } = useAparelhosDoAluno();
   const unidade = useUnidadeDeCarga();
   const lista = aparelhosDoExercicio(aparelhos, exercicioId);
@@ -103,7 +99,6 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
     if (montagem) aoUsar(montagem, perfis);
   };
 
-  const pesos = preferencias.academia?.anilhasKg.length ? preferencias.academia.anilhasKg : ANILHAS_COMUNS;
   const lado = (chave: 'esquerdo' | 'direito', nome: string) => {
     const suportes = f[chave];
     const trocar = (i: number, s: SuporteDeAnilhas) => mudar({ [chave]: suportes.map((x, j) => (j === i ? s : x)) });
@@ -121,19 +116,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
                 </View>
                 {suportes.length > 1 ? <IconeBotao Icone={X} rotulo={`Remover o suporte ${i + 1}, lado ${nome}`} aoTocar={() => mudar({ [chave]: suportes.filter((_, j) => j !== i) })} /> : null}
               </View>
-              <View style={estilos.chips}>
-                {pesos.map((kg) => (
-                  <Botao key={kg} rotulo={`+ ${numeroParaTela(kg)}`} rotuloAcessivel={`Adicionar anilha de ${numeroParaTela(kg)} kg ${deQual}`} tipo="secundario" tamanho="pequeno"
-                    aoTocar={() => trocar(i, comAnilha(s, kg, 1))} />
-                ))}
-              </View>
-              <OutroPeso rotulo={`Outra anilha ${deQual}`} lista={s.anilhas.map((a) => a.kg)} maximo={ANILHAS_POR_SUPORTE_MAXIMO} aoAdicionar={(kg) => trocar(i, comAnilha(s, kg, 1))} />
-              {s.anilhas.map((a) => (
-                <View key={a.kg} style={estilos.linha}>
-                  <Texto numerico style={estilos.campo}>{a.quantidade} × {numeroParaTela(a.kg)} kg</Texto>
-                  <IconeBotao Icone={X} rotulo={`Tirar uma anilha de ${numeroParaTela(a.kg)} kg ${deQual}`} aoTocar={() => trocar(i, comAnilha(s, a.kg, -1))} />
-                </View>
-              ))}
+              <EscolhaDeAnilhas anilhas={s.anilhas} de={deQual} aoMudar={(anilhas) => trocar(i, { ...s, anilhas })} />
             </View>
           );
         })}
@@ -146,11 +129,14 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
       </View>
     );
   };
-  const total = montagem ? totalDaMontagem(montagem) : null;
+  // A soma fica junto do "Usar na série" e não depende do apelido; com um lado só o total é ausente, nunca o dobro.
+  const resumo = f.comAnilhas ? resumoDasAnilhas({ aparelhoId: '', apelido: '', ajustes: [], esquerdo: f.esquerdo, direito: f.direito }, unidade) : null;
+  const textoDoResumo = resumo ? `${resumo.texto}${resumo.total == null ? ' • total —' : ''}` : 'Total: —';
   const opcoes = [...lista.map((a) => ({ valor: a.id, rotulo: a.apelido })), ...(doServidor ? [{ valor: doServidor.aparelhoId, rotulo: doServidor.apelido }] : [])];
 
   return (
     <Folha visivel lateral detalhe titulo="Aparelho" subtitulo={exercicio} aoFechar={fechar}
+      statusDoRodape={f.comAnilhas ? <Texto numerico variante="rotulo" accessibilityLiveRegion="polite">{textoDoResumo}</Texto> : null}
       rodape={<>
         <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />
         <Botao rotulo="Usar na série" rotuloAcessivel={`Usar na série ${numero}`} aoTocar={usar} />
@@ -254,7 +240,6 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
             <Botao rotulo="Copiar o esquerdo para o direito" tipo="secundario" tamanho="pequeno" Icone={Copy} aoTocar={() => mudar({ direito: copiarLado(f.esquerdo) })} />
           </View>
           {lado('direito', 'direito')}
-          <Texto numerico variante="bloco">Total: {total == null ? '—' : textoDaCarga(total, unidade)}</Texto>
           {tentou && erros.anilhas ? <MensagemDeErro erro={erros.anilhas} /> : null}
         </>
       ) : null}

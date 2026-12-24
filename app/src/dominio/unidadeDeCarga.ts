@@ -211,9 +211,9 @@ export function lerCargaExtra(qualquer: unknown): CargaExtra | null {
   return lida && somaDaCargaExtra(lida) != null ? lida : null;
 }
 
-/** As montagens com carga extra de uma lista de séries ("100 kg + 1,25 kg", sem repetir), para o histórico; `null` sem nenhuma. */
-export function montagensDaCargaExtra(series: readonly { cargaExtra?: unknown }[]): string | null {
-  const textos = [...new Set(series.map((s) => lerCargaExtra(s.cargaExtra)).filter((c): c is CargaExtra => c != null).map(textoDaCargaExtra))];
+/** As montagens com carga extra das séries e das etapas delas ("100 kg + 1,25 kg", sem repetir), para o histórico; `null` sem nenhuma. */
+export function montagensDaCargaExtra(series: readonly { cargaExtra?: unknown; etapas?: readonly { cargaExtra?: unknown }[] | null }[]): string | null {
+  const textos = [...new Set(series.flatMap((s) => [s, ...(s.etapas ?? [])]).map((s) => lerCargaExtra(s.cargaExtra)).filter((c): c is CargaExtra => c != null).map(textoDaCargaExtra))];
   return textos.length ? textos.join(', ') : null;
 }
 
