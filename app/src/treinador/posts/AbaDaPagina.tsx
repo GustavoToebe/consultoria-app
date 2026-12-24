@@ -9,6 +9,7 @@ import { Escolha } from '../../ui/Escolha';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Alerta } from '../../ui/Estados';
 import { ImagemProtegida } from '../../ui/ImagemProtegida';
+import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 
 const FOCOS: { valor: FocoDaImagem; rotulo: string }[] = [
   { valor: 'CENTRO', rotulo: 'Meio' }, { valor: 'CIMA', rotulo: 'Parte de cima' }, { valor: 'BAIXO', rotulo: 'Parte de baixo' },
@@ -19,13 +20,17 @@ const LADO = 160;
 export interface EnvioDaImagem { enviando: boolean; erro: string | null; tentarDeNovo?: () => void }
 
 /** O que muda só na página aberta: texto, fundo, imagem e texto alternativo. */
-export function AbaDaPagina({ documento, indice, problemas, envio, baixar, aoMudar, aoEscolherImagem, aoSoltarImagem }: {
+export function AbaDaPagina({ documento, indice, problemas, envio, alternativoAberto, baixar, aoMudar, aoAbrirAlternativo, aoEscolherImagem, aoSoltarImagem }: {
   documento: DocumentoDoPost;
   indice: number;
+  /** Vazio até a pessoa mexer nesta página ou tentar baixar. */
   problemas: readonly ProblemaDaPagina[];
   envio: EnvioDaImagem;
   baixar: (imagemId: string) => Promise<Blob>;
   aoMudar: (mudanca: Partial<PaginaDoPost>) => void;
+  /** Fica como a pessoa deixou ao passar de uma página para outra. */
+  alternativoAberto: boolean;
+  aoAbrirAlternativo: (aberto: boolean) => void;
   aoEscolherImagem: () => void;
   aoSoltarImagem?: (arquivo: File) => void;
 }) {
@@ -49,8 +54,10 @@ export function AbaDaPagina({ documento, indice, problemas, envio, baixar, aoMud
       ) : null}
       <Escolha rotulo="Posição do texto" distribuida="larguraToda" valor={pagina.posicao} aoMudar={(posicao) => aoMudar({ posicao })}
         opcoes={[{ valor: 'TOPO', rotulo: 'Em cima' }, { valor: 'MEIO', rotulo: 'No meio' }, { valor: 'BASE', rotulo: 'Embaixo' }]} />
-      <Campo rotulo="Texto alternativo" valor={pagina.textoAlternativo} aoMudar={(textoAlternativo) => aoMudar({ textoAlternativo })} linhas={3} maxLength={LIMITES_DO_POST.textoAlternativo}
-        ajuda="Descreve a imagem para quem usa leitor de tela. Cole na rede social ao publicar." />
+      <SecaoRecolhivel titulo="Texto alternativo" resumo={pagina.textoAlternativo.trim() || 'Vazio'} aberta={alternativoAberto} aoMudar={aoAbrirAlternativo}>
+        <Campo rotulo="Texto alternativo da página" rotuloOculto valor={pagina.textoAlternativo} aoMudar={(textoAlternativo) => aoMudar({ textoAlternativo })} linhas={3} maxLength={LIMITES_DO_POST.textoAlternativo}
+          ajuda="Descreve a imagem para quem usa leitor de tela. Cole na rede social ao publicar." />
+      </SecaoRecolhivel>
     </View>
   );
 }

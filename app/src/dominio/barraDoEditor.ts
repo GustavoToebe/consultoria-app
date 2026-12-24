@@ -6,7 +6,8 @@ import { horaDoSalvamento, textoDoSalvo } from './estadoDoRascunho';
  * um parágrafo; o selo agora diz só a coisa que importa naquele momento.
  */
 
-export type SituacaoDoEditor = 'salvo' | 'pendente' | 'salvando' | 'erro' | 'conflito' | 'dataInvalida';
+/** `novo`: ainda não existe para a pessoa (o post que nasce só na memória). */
+export type SituacaoDoEditor = 'novo' | 'salvo' | 'pendente' | 'salvando' | 'erro' | 'conflito' | 'dataInvalida';
 export type TipoDoSeloDoEditor = 'sucesso' | 'atencao' | 'perigo' | 'neutro';
 
 export interface Publicacao {
@@ -23,6 +24,7 @@ export interface Publicacao {
 export interface SeloDoEditor { texto: string; tipo: TipoDoSeloDoEditor; naoSalvo?: true; ponto?: true }
 
 const FORA_DO_SALVO: Record<Exclude<SituacaoDoEditor, 'salvo'>, SeloDoEditor> = {
+  novo: { texto: 'Não salvo', tipo: 'neutro', naoSalvo: true },
   pendente: { texto: 'Alterações não salvas', tipo: 'neutro', naoSalvo: true },
   salvando: { texto: 'Salvando…', tipo: 'neutro' },
   erro: { texto: 'Falha ao salvar', tipo: 'perigo' },

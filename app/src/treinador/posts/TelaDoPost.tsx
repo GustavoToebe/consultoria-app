@@ -1,55 +1,79 @@
-import { Download, Sparkles } from 'lucide-react-native';
-import { useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View, type TextInput, type ViewStyle } from 'react-native';
+import { Download, Plus, Sparkles } from 'lucide-react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { buscarPost, enviarImagemDoPost, salvarPost, type DadosDoPost, type DocumentoDoPost, type PaginaDoPost, type Post } from '../../api/posts';
+import { buscarPost, criarPost, enviarImagemDoPost, excluirPost, salvarPost, type DadosDoPost, type DocumentoDoPost, type PaginaDoPost, type Post } from '../../api/posts';
 import { anexarFoto } from '../../aluno/atualizacao/fotos/enviarFotoDoAparelho';
 import { escolherFoto, FotoRecusada, prepararArquivosDeFoto, type FotoPronta } from '../../aluno/atualizacao/fotos/prepararFoto';
 import { assistenteVisivel, NOME_DO_AGENTE } from '../../dominio/agente';
+import { arranjoDoEditorDePost, paginasNaMesa, vizinhasDaPagina } from '../../dominio/arranjoDosPosts';
 import { ALTURAS, LARGURA_DA_ARTE } from '../../dominio/arte';
 import {
-  comTextoGerado, dadosDoPost, duplicarPagina, LIMITES_DA_IMAGEM_DO_POST, moverPagina, novaPagina, postAlterado, problemasDaPagina, rascunhoDe,
+  comTextoGerado, duplicarPagina, PAGINAS_MAXIMAS, LIMITES_DA_IMAGEM_DO_POST, LIMITES_DO_POST, moverPagina, NOME_DO_POST_NOVO, novaPagina, novoPost, problemasDaPagina, rascunhoDe,
+  type PaginaEmEdicao, type PostEmEdicao,
 } from '../../dominio/post';
+import { postNoServidor, salvoHoje, situacaoDoPost } from '../../dominio/postNoServidor';
+import { SUGESTOES } from '../../dominio/sugestoesDePost';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, LARGURA_EDITOR, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_EDITOR, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
+import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
+import { DicaDoBotao } from '../../ui/DicaDoBotao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
+import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { sobre } from '../../ui/sobre';
 import { Tela } from '../../ui/Tela';
+import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+import { LapisDoNome } from '../dieta/NomeDoModeloDeDieta';
 import { ehConflito } from '../financeiro/comum';
-import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
+import { IndicadorDeSalvamento } from '../plano/IndicadorDeSalvamento';
+import { TelaDoEditor } from '../plano/TelaDoEditor';
 import { AbaDaAparencia } from './AbaDaAparencia';
 import { AbaDaLegenda } from './AbaDaLegenda';
 import { AbaDaPagina } from './AbaDaPagina';
+import { AcoesDaPagina } from './AcoesDaPagina';
+import { apagarAoSair } from './descarte';
 import { FolhaBaixarPost } from './FolhaBaixarPost';
 import { FolhaEscreverComIa } from './FolhaEscreverComIa';
 import { imagensDoPost } from './imagensDoPost';
 import { PreviaDaPagina } from './PreviaDaPagina';
-import { TiraDePaginas } from './TiraDePaginas';
+import { LARGURA_DA_COLUNA_DE_PAGINAS, TiraDePaginas } from './TiraDePaginas';
 import { useMarcaDoPost } from './useMarcaDoPost';
 
-/** Daqui para cima a prévia fica ao lado das opções. */
-const LADO_A_LADO = 800;
 const VAO = espaco(3);
-/** A coluna da prévia: no mínimo as ações da tira numa linha; as opções nunca ficam mais estreitas que isto. */
-const PREVIA_MINIMA = 360;
-const OPCOES_MINIMAS = 440;
+/** O recuo da mesa da prévia. */
+const RECUO = espaco(2);
+/** Em volta da página, na janela do PC: o topo da tela, o recuo da mesa e a fila de ações. */
+const EM_VOLTA_DA_PAGINA = 232;
 const GRUDADA = (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2) } : {}) as unknown as ViewStyle;
 const ABAS = ['pagina', 'aparencia', 'legenda'] as const;
 type Aba = (typeof ABAS)[number];
+/** O endereço do post que ainda não existe no servidor: `/treinador/posts/novo`. */
+export const POST_NOVO = 'novo';
+const ESPERE_A_IMAGEM = 'Aguarde a imagem terminar de enviar.';
 
-export function TelaDoPost({ id }: { id: string }) {
-  const post = useCarregar(id, buscarPost);
-  if (post.dados) return <EditorDoPost inicial={post.dados} />;
+/** `sugestao`: por onde o post novo começa. `escrever`: já abre a folha do Over. `aoCriar`: o post novo foi salvo e tem endereço. */
+interface Novo { sugestao?: string; escrever?: boolean; aoCriar: (id: string) => void }
+
+export function TelaDoPost({ id, ...novo }: Novo & { id: string }) {
+  const marca = useMarcaDoPost();
+  const post = useCarregar(id === POST_NOVO ? null : id, buscarPost);
+  if (id === POST_NOVO) {
+    const base = novoPost(marca, SUGESTOES.find((s) => s.id === novo.sugestao) ?? { titulo: NOME_DO_POST_NOVO });
+    return <EditorDoPost inicial={null} base={base} {...novo} />;
+  }
+  if (post.dados) return <EditorDoPost inicial={post.dados} base={post.dados} />;
   return (
     <Tela largura={LARGURA_EDITOR}>
       <Cabecalho titulo="Post" voltar="/treinador/posts" trilha={[{ rotulo: 'Posts', href: '/treinador/posts' }, { rotulo: 'Post' }]} />
@@ -58,42 +82,56 @@ export function TelaDoPost({ id }: { id: string }) {
   );
 }
 
-/** O rascunho mora aqui; `salvo` é o que está no servidor. Nada vai para o aparelho. */
-function EditorDoPost({ inicial }: { inicial: Post }) {
-  const { id } = inicial;
+/** O rascunho mora aqui; `salvo` é o que está no servidor, onde o post novo só entra quando precisa (`postNoServidor`). */
+function EditorDoPost({ inicial, base: baseInicial, escrever = false, aoCriar }: { inicial: Post | null; base: DadosDoPost } & Partial<Novo>) {
   const { agenteHabilitado, pode } = useSessao();
   const { cores } = useTema();
   const { avisar } = useAviso();
   const marca = useMarcaDoPost();
   const janela = useWindowDimensions();
   const { largura, aoMedir } = useFaixaDeLargura();
-  const quadro = useFaixaDeLargura();
+  const [base] = useState(() => rascunhoDe(baseInicial));
+  const [servidor] = useState(() => postNoServidor({ criar: criarPost, salvar: salvarPost, excluir: excluirPost }, inicial));
+  const [imagens] = useState(() => imagensDoPost(() => servidor.atual()?.id ?? ''));
   const [salvo, setSalvo] = useState(inicial);
-  const [rascunho, setRascunho] = useState<DadosDoPost>(() => rascunhoDe(inicial));
-  const [imagens] = useState(() => imagensDoPost(id));
+  const [guardado, setGuardado] = useState(inicial !== null);
+  const [rascunho, setRascunho] = useState<PostEmEdicao>(base);
   const [escolhida, setEscolhida] = useState(0);
   const [aba, setAba] = useState<Aba>('pagina');
+  const [editandoNome, setEditandoNome] = useState(false);
+  const [alternativoAberto, setAlternativoAberto] = useState(false);
+  const [tentouBaixar, setTentouBaixar] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [saindo, setSaindo] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [envio, setEnvio] = useState<{ pagina: number; enviando: boolean; erro: string | null; pronta?: FotoPronta } | null>(null);
   const [baixando, setBaixando] = useState(false);
-  const [escrevendo, setEscrevendo] = useState(false);
-  const nome = useRef<TextInput>(null);
+  const comOver = assistenteVisivel(agenteHabilitado, pode);
+  const [escrevendo, setEscrevendo] = useState(escrever && comOver);
+  const montada = useRef(false);
+  useEffect(() => {
+    montada.current = true;
+    return () => { montada.current = false; };
+  }, []);
 
   const { documento } = rascunho;
   const { paginas } = documento;
   const atual = Math.min(escolhida, paginas.length - 1);
-  const alterado = postAlterado(rascunho, salvo);
-  const problemas = paginas.map((p) => problemasDaPagina(documento, p, { nome: marca.nome, temLogo: !!marca.logoUrl }));
-  const semNome = rascunho.titulo.trim() ? null : 'Dê um nome ao post para salvar.';
+  const nome = rascunho.titulo.trim();
+  const titulo = nome || 'Post sem nome';
   const enviando = !!envio?.enviando;
+  const { situacao, perdeAoSair } = situacaoDoPost({ rascunho, base, salvo, guardado });
+  const problemas = paginas.map((p) => problemasDaPagina(documento, p, { nome: marca.nome, temLogo: !!marca.logoUrl }));
+  // Página em branco não é erro: o alerta espera a pessoa mexer nela ou tentar baixar.
+  const aVista = problemas.map((p, i) => (tentouBaixar || paginas[i].mexida ? p : []));
+  const motivoParaNaoSalvar = enviando ? ESPERE_A_IMAGEM : nome ? null : 'Dê um nome ao post para salvar.';
 
   const mudar = (mudanca: Partial<DadosDoPost>) => setRascunho((r) => ({ ...r, ...mudanca }));
-  const mudarDocumento = (mudanca: Partial<DocumentoDoPost>) => setRascunho((r) => ({ ...r, documento: { ...r.documento, ...mudanca } }));
+  const mudarDocumento = (mudanca: Partial<PostEmEdicao['documento']>) => setRascunho((r) => ({ ...r, documento: { ...r.documento, ...mudanca } }));
   const mudarPagina = (i: number, mudanca: Partial<PaginaDoPost>) =>
-    setRascunho((r) => ({ ...r, documento: { ...r.documento, paginas: r.documento.paginas.map((p, x) => (x === i ? { ...p, ...mudanca } : p)) } }));
+    setRascunho((r) => ({ ...r, documento: { ...r.documento, paginas: r.documento.paginas.map((p, x) => (x === i ? { ...p, ...mudanca, mexida: true } : p)) } }));
   /** Troca a lista de páginas e abre uma; o aviso de erro da imagem é da posição antiga. */
-  const trocarPaginas = (novas: PaginaDoPost[], abrir: number) => { setEnvio(null); mudarDocumento({ paginas: novas }); setEscolhida(abrir); };
+  const trocarPaginas = (novas: PaginaEmEdicao[], abrir: number) => { setEnvio(null); mudarDocumento({ paginas: novas }); setEscolhida(abrir); };
 
   const apagar = () => {
     const pagina = paginas[atual];
@@ -107,13 +145,71 @@ function EditorDoPost({ inicial }: { inicial: Post }) {
     });
   };
 
+  // ---- Servidor ----
+  /** Imagem e texto com IA precisam do post lá; ele segue como não salvo até a pessoa salvar ou baixar. */
+  const garantir = async (): Promise<string> => {
+    const post = await servidor.garantir({ ...rascunho, titulo: nome || NOME_DO_POST_NOVO });
+    setSalvo((s) => s ?? post);
+    return post.id;
+  };
+  /** O id do post salvo, ou `null`. `versao`: a do servidor, quando a pessoa mantém a dela por cima do que outro aparelho salvou. */
+  const salvar = async (versao?: number): Promise<string | null> => {
+    if (motivoParaNaoSalvar) return null;
+    setSalvando(true);
+    setErro(null);
+    try {
+      const post = await servidor.salvar(rascunho, versao);
+      setSalvo(post);
+      setGuardado(true);
+      return post.id;
+    } catch (e) {
+      setErro(e);
+      return null;
+    } finally {
+      setSalvando(false);
+    }
+  };
+  const salvarEAvisar = async (versao?: number) => { if (await salvar(versao)) avisar('Rascunho salvo.', 'sucesso'); };
+  const manterOMeu = async () => {
+    try { await salvarEAvisar((await buscarPost(salvo!.id)).versao); } catch (e) { setErro(e); }
+  };
+  const abrirOOutro = async () => {
+    try {
+      const novo = await buscarPost(salvo!.id);
+      servidor.trocar(novo);
+      setSalvo(novo);
+      setRascunho(rascunhoDe(novo));
+      setErro(null);
+    } catch (e) { setErro(e); }
+  };
+
+  useGuardaDeSaida(perdeAoSair || enviando, async () => {
+    setSaindo(true);
+    const id = await salvar();
+    if (!id) setSaindo(false);
+    return id !== null;
+  }, { nome: titulo, rotuloDoSalvar: 'Salvar rascunho' }, {
+    descartar: guardado ? undefined : () => apagarAoSair(servidor.descartar(),
+      () => avisar('O post que você não salvou ficou na lista. Exclua por lá.', 'perigo')),
+  });
+  // Salvo pela primeira vez, o endereço passa a ser o do post (recarregar e copiar o link funcionam). Espera a pergunta de saída
+  // e a folha devolverem as entradas delas no histórico; saindo, quem navega é a guarda. Duas vezes porque ao baixar são duas
+  // voltas (a da guarda e a da folha), e a segunda só é pedida depois que a primeira chega.
+  const idParaOEndereco = aoCriar && guardado && !perdeAoSair && !baixando && !escrevendo && !saindo ? salvo?.id : undefined;
+  useEffect(() => {
+    if (!idParaOEndereco) return;
+    let vivo = true;
+    depoisDeFecharAsFolhas(() => depoisDeFecharAsFolhas(() => { if (vivo) aoCriar?.(idParaOEndereco); }));
+    return () => { vivo = false; };
+  }, [idParaOEndereco, aoCriar]);
+
   // ---- Imagem própria ----
   const enviar = async (i: number, pronta: FotoPronta) => {
     setEnvio({ pagina: i, enviando: true, erro: null });
     try {
       const dados = new FormData();
       await anexarFoto(dados, pronta);
-      const { id: imagemId } = await enviarImagemDoPost(id, dados);
+      const { id: imagemId } = await enviarImagemDoPost(await garantir(), dados);
       if (pronta.arquivo) imagens.guardar(imagemId, pronta.arquivo);
       mudarPagina(i, { fundo: 'IMAGEM', imagemId });
       setEnvio(null);
@@ -124,7 +220,8 @@ function EditorDoPost({ inicial }: { inicial: Post }) {
   const usar = async (escolher: () => Promise<FotoPronta | null>) => {
     try {
       const pronta = await escolher();
-      if (pronta) await enviar(atual, pronta);
+      // Quem saiu enquanto a foto era preparada não ganha um post novo.
+      if (pronta && montada.current) await enviar(atual, pronta);
     } catch (e) {
       setEnvio({ pagina: atual, enviando: false, erro: e instanceof FotoRecusada ? e.message : textoDoErro(e) });
     }
@@ -132,55 +229,75 @@ function EditorDoPost({ inicial }: { inicial: Post }) {
   const daPagina = envio?.pagina === atual ? envio : null;
   const { pronta: imagemPendente } = daPagina ?? {};
 
-  // ---- Salvar ----
-  /** `versao`: a do servidor, quando a pessoa decide manter a dela por cima do que outro aparelho salvou. */
-  const salvar = async (versao = salvo.versao): Promise<boolean> => {
-    if (semNome) {
-      setAba('legenda');
-      setTimeout(() => nome.current?.focus(), 0);
-      return false;
-    }
-    setSalvando(true);
-    setErro(null);
-    try {
-      setSalvo(await salvarPost(id, { ...dadosDoPost(rascunho), versao }));
-      return true;
-    } catch (e) {
-      setErro(e);
-      return false;
-    } finally {
-      setSalvando(false);
-    }
-  };
-  const salvarEAvisar = async (versao?: number) => { if (await salvar(versao)) avisar('Rascunho salvo.', 'sucesso'); };
-  const manterOMeu = async () => {
-    try { await salvarEAvisar((await buscarPost(id)).versao); } catch (e) { setErro(e); }
-  };
-  const abrirOOutro = async () => {
-    try {
-      const novo = await buscarPost(id);
-      setSalvo(novo);
-      setRascunho(rascunhoDe(novo));
-      setErro(null);
-    } catch (e) { setErro(e); }
-  };
+  // ---- Topo ----
+  const noCelular = janela.width < LARGURA_MENU_LATERAL;
+  const estado = (
+    <IndicadorDeSalvamento situacao={salvando ? 'salvando' : erro && !ehConflito(erro) ? 'erro' : situacao} salvoAs={salvoHoje(salvo?.atualizadoEm)} />
+  );
+  const motivoDoSalvar = motivoParaNaoSalvar ?? (situacao === 'salvo' ? 'Já está salvo.' : null);
+  const botaoSalvar = (
+    <DicaDoBotao rotulo="Salvar rascunho" motivo={motivoDoSalvar ?? undefined}>
+      {/* No celular o "Salvo às 12:28" ao lado já é o motivo. */}
+      {(noBotao) => <Botao rotulo="Salvar" rotuloAcessivel="Salvar rascunho" tipo={noCelular ? 'primario' : 'secundario'} carregando={salvando} desabilitado={motivoDoSalvar !== null}
+        motivo={motivoParaNaoSalvar ? noBotao : undefined} aoTocar={() => void salvarEAvisar()} />}
+    </DicaDoBotao>
+  );
+  const nomeAberto = editandoNome || !nome;
+  const acoes = (
+    <LinhaDeAcoes>
+      {comOver ? <Botao rotulo={`Escrever com o ${NOME_DO_AGENTE}`} Icone={Sparkles} tipo="secundario" aoTocar={() => setEscrevendo(true)} /> : null}
+      {noCelular ? null : botaoSalvar}
+      <DicaDoBotao rotulo="Baixar imagens" motivo={enviando ? ESPERE_A_IMAGEM : undefined}>
+        {(noBotao) => <Botao rotulo="Baixar" rotuloAcessivel="Baixar imagens" Icone={Download} tipo={noCelular ? 'secundario' : 'primario'} desabilitado={enviando} motivo={noBotao}
+          aoTocar={() => { setTentouBaixar(true); setBaixando(true); }} />}
+      </DicaDoBotao>
+    </LinhaDeAcoes>
+  );
+  const cabecalho = (
+    <View style={estilos.topo}>
+      {/* Sem o ⓘ com o nome aberto: o título encurta ao digitar, o ⓘ passa sob o ponteiro e o balão cobriria o campo. */}
+      <Cabecalho titulo={titulo} voltar="/treinador/posts" setaNaTrilha acoesNaLinha trilha={[{ rotulo: 'Posts', href: '/treinador/posts' }, { rotulo: titulo }]}
+        descricao={nomeAberto ? undefined : 'A prévia é igual à imagem que você baixa. O post só é guardado quando você salva, e então abre em qualquer aparelho. Nada é publicado nas suas redes.'}
+        aoLadoDoTitulo={<LapisDoNome aoTocar={() => setEditandoNome(true)} />}
+        depoisDaAjuda={noCelular ? undefined : estado}
+        acoes={noCelular ? undefined : acoes} />
+      {/* No celular, numa fila só: dentro do cabeçalho o sino tiraria a largura delas. */}
+      {noCelular ? acoes : null}
+      {nomeAberto ? (
+        <View style={estilos.nome}>
+          <View style={estilos.campoDoNome}>
+            <Campo rotulo="Nome do post" valor={rascunho.titulo} aoMudar={(novo) => mudar({ titulo: novo })} maxLength={LIMITES_DO_POST.titulo} autoFocus selectTextOnFocus
+              onFocus={() => setEditandoNome(true)} onSubmitEditing={() => { if (nome) setEditandoNome(false); }} erro={nome ? null : 'Dê um nome ao post para salvar.'} />
+          </View>
+          {nome ? <Botao rotulo="Concluir" tipo="secundario" aoTocar={() => setEditandoNome(false)} /> : null}
+        </View>
+      ) : null}
+    </View>
+  );
 
-  const aoLado = largura >= LADO_A_LADO;
-  const proporcao = LARGURA_DA_ARTE / ALTURAS[documento.formato];
-  // Inteira na janela: no celular sobra lugar para a tira; no PC, para o cabeçalho, a tira e a barra de salvar.
-  const alturaMaxima = aoLado ? Math.max(320, janela.height - 420) : Math.min(420, janela.height * 0.5);
-  // A coluna tem a largura do Feed em qualquer formato: trocar de formato não mexe nas opções. O resto da tela é delas.
-  const colunaDaPrevia = Math.max(PREVIA_MINIMA, Math.min(Math.floor(alturaMaxima * LARGURA_DA_ARTE / ALTURAS.FEED), largura - VAO - OPCOES_MINIMAS));
-  // Tela larga (2560 em diante): os três painéis lado a lado, sem abas.
-  const semAbas = aoLado && largura - colunaDaPrevia - VAO >= 3 * OPCOES_MINIMAS + 2 * VAO;
-  const larguraDaPrevia = Math.floor(Math.min(quadro.largura, alturaMaxima * proporcao));
-  const comOver = assistenteVisivel(agenteHabilitado, pode);
+  // ---- Prévia ----
+  const { aoLado, semAbas, painel } = arranjoDoEditorDePost(largura);
+  const larguraDaMesa = aoLado ? largura - (semAbas ? 3 : 1) * (painel + VAO) : largura;
+  const centro = larguraDaMesa - 2 * RECUO - 2 - (aoLado ? LARGURA_DA_COLUNA_DE_PAGINAS + RECUO : 0);
+  // Inteira na janela, com a fila de ações: empilhada, sobra lugar para a tira e o começo das opções.
+  const alturaMaxima = aoLado ? Math.max(320, janela.height - EM_VOLTA_DA_PAGINA) : Math.max(240, Math.min(420, janela.height * 0.42));
+  const mesa = paginasNaMesa({ largura: centro, alturaMaxima, proporcao: LARGURA_DA_ARTE / ALTURAS[documento.formato], alturaFixa: !aoLado });
+  const travada = enviando ? ESPERE_A_IMAGEM : null;
+  const adicionar = () => { trocarPaginas([...paginas, novaPagina()], paginas.length); setAba('pagina'); };
+  const tira = (
+    <TiraDePaginas documento={documento} atual={atual} comProblema={aVista.map((p) => p.length > 0)} marca={marca} baixar={imagens.baixar} travada={travada} sobra={mesa.sobra}
+      altura={aoLado ? mesa.altura + espaco(1) + ALVO_TOQUE : undefined} aoEscolher={setEscolhida}
+      aoAdicionar={adicionar} />
+  );
+  const vizinhas = vizinhasDaPagina(atual, paginas.length);
+
   const paineis: Record<Aba, { titulo: string; conteudo: ReactNode }> = {
     pagina: {
       titulo: `Página ${atual + 1}`,
       conteudo: (
-        <AbaDaPagina key={atual} documento={documento} indice={atual} problemas={problemas[atual]} baixar={imagens.baixar}
+        <AbaDaPagina key={atual} documento={documento} indice={atual} problemas={aVista[atual]} baixar={imagens.baixar}
           envio={{ enviando: !!daPagina?.enviando, erro: daPagina?.erro ?? null, tentarDeNovo: imagemPendente ? () => void enviar(atual, imagemPendente) : undefined }}
+          alternativoAberto={alternativoAberto} aoAbrirAlternativo={setAlternativoAberto}
           aoMudar={(mudanca) => mudarPagina(atual, mudanca)}
           aoEscolherImagem={() => void usar(() => escolherFoto('galeria', LIMITES_DA_IMAGEM_DO_POST))}
           aoSoltarImagem={(arquivo) => void usar(async () => {
@@ -191,73 +308,87 @@ function EditorDoPost({ inicial }: { inicial: Post }) {
       ),
     },
     aparencia: { titulo: 'Aparência', conteudo: <AbaDaAparencia documento={documento} indice={atual} marca={marca} baixar={imagens.baixar} aoMudar={mudarDocumento} /> },
-    legenda: { titulo: 'Legenda', conteudo: <AbaDaLegenda rascunho={rascunho} erroNoNome={semNome} nomeRef={nome} aoMudar={mudar} /> },
+    legenda: { titulo: 'Legenda', conteudo: <AbaDaLegenda legenda={rascunho.legenda ?? ''} linhas={semAbas ? 22 : undefined} aoMudar={(legenda) => mudar({ legenda })} /> },
   };
   const camposComErro = erro ? Object.values(errosPorCampo(erro)) : [];
 
+  // No celular ela fica na barra de baixo, junto do Salvar: quem rolou até as opções não veria o topo.
+  const falha = ehConflito(erro) ? (
+    <Alerta tom="atencao" titulo="Este post mudou em outro aparelho" texto="O que você fez aqui ainda não foi salvo. Escolha qual versão fica.">
+      <LinhaDeAcoes>
+        <Botao rotulo="Manter a minha" tipo="secundario" carregando={salvando} aoTocar={() => void manterOMeu()} />
+        <Botao rotulo="Abrir a outra" tipo="secundario" desabilitado={salvando} aoTocar={() => void abrirOOutro()} />
+      </LinhaDeAcoes>
+    </Alerta>
+  ) : erro ? <MensagemErro texto={[textoDoErro(erro), ...camposComErro].join(' ')} erro={erro} /> : null;
+
   return (
-    <Tela largura={LARGURA_EDITOR}>
-      <Cabecalho titulo={rascunho.titulo.trim() || 'Post sem nome'} voltar="/treinador/posts" trilha={[{ rotulo: 'Posts', href: '/treinador/posts' }, { rotulo: rascunho.titulo.trim() || 'Post sem nome' }]}
-        descricao="A prévia é igual à imagem que você baixa. O rascunho fica guardado na consultoria e abre em qualquer aparelho depois de salvar. Nada é publicado nas suas redes."
-        acoes={(
-          <LinhaDeAcoes>
-            {comOver ? <Botao rotulo={`Escrever com o ${NOME_DO_AGENTE}`} Icone={Sparkles} tipo="secundario" aoTocar={() => setEscrevendo(true)} /> : null}
-            <Botao rotulo="Baixar imagens" Icone={Download} aoTocar={() => setBaixando(true)} desabilitado={enviando} motivo="Aguarde a imagem terminar de enviar." />
-          </LinhaDeAcoes>
-        )} />
-      {ehConflito(erro) ? (
-        <Alerta tom="atencao" titulo="Este post mudou em outro aparelho" texto="O que você fez aqui ainda não foi salvo. Escolha qual versão fica.">
-          <LinhaDeAcoes>
-            <Botao rotulo="Manter a minha" tipo="secundario" carregando={salvando} aoTocar={() => void manterOMeu()} />
-            <Botao rotulo="Abrir a outra" tipo="secundario" desabilitado={salvando} aoTocar={() => void abrirOOutro()} />
-          </LinhaDeAcoes>
-        </Alerta>
-      ) : erro ? <MensagemErro texto={[textoDoErro(erro), ...camposComErro].join(' ')} erro={erro} /> : null}
+    <TelaDoEditor cabecalho={cabecalho} barra={null} largura={LARGURA_EDITOR}
+      rodape={noCelular ? <View style={estilos.rodape}>{falha}<View style={estilos.linhaDoRodape}><View style={estilos.estado}>{estado}</View>{botaoSalvar}</View></View> : undefined}>
+      {noCelular ? null : falha}
 
       {/* `colunasLivres`: a prévia e as opções têm a altura do conteúdo; a diferença fica no fim da mais curta. */}
-      <View onLayout={aoMedir} style={aoLado ? estilos.duasColunas : estilos.umaColuna} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
-        <View style={[estilos.colunaDaPrevia, aoLado ? [{ width: colunaDaPrevia }, GRUDADA] : null]}>
-          <View onLayout={quadro.aoMedir} style={estilos.quadro}>
-            {larguraDaPrevia > 0 ? (
-              <View style={[estilos.moldura, { borderColor: cores.divisor }]}>
-                <PreviaDaPagina documento={documento} pagina={paginas[atual]} marca={marca} largura={larguraDaPrevia} nome={`Prévia da página ${atual + 1}`} baixar={imagens.baixar} />
+      <View onLayout={aoMedir} style={aoLado ? estilos.colunas : estilos.empilhado} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
+        {/* Sem medida ainda, nada: nascer empilhado e virar colunas remontaria os campos. */}
+        {largura === 0 ? null : (
+          <>
+            <View style={[estilos.mesa, { backgroundColor: cores.superficie2, borderColor: cores.divisor }, aoLado ? [estilos.mesaAoLado, { width: larguraDaMesa }, GRUDADA] : null]}>
+              {aoLado ? tira : null}
+              <View style={estilos.palco}>
+                <View style={[estilos.paginas, { height: mesa.altura }]}>
+                  <View style={[estilos.moldura, { borderColor: cores.divisor }]}>
+                    <PreviaDaPagina documento={documento} pagina={paginas[atual]} marca={marca} largura={mesa.pagina - 2} nome={`Prévia da página ${atual + 1}`} baixar={imagens.baixar} />
+                  </View>
+                  {mesa.vizinha > 0 ? (
+                    <View style={[estilos.vizinhas, { width: mesa.vizinha }]}>
+                      {vizinhas.map((i) => (
+                        <Atalho key={i} aoTocar={() => setEscolhida(i)}>
+                          <PreviaDaPagina documento={documento} pagina={paginas[i]} marca={marca} largura={mesa.vizinha} nome={`Página ${i + 1}`} baixar={imagens.baixar} />
+                        </Atalho>
+                      ))}
+                      {vizinhas.length < 2 ? (
+                        <Atalho aoTocar={adicionar} desabilitado={travada !== null} style={[estilos.maisUma, { borderColor: cores.bordaCampo }]}>
+                          <Plus size={24} color={cores.acao} strokeWidth={2} />
+                          <Texto variante="bloco" style={estilos.centro}>Adicionar página</Texto>
+                          {vizinhas.length === 0 ? <Texto variante="suave" style={estilos.centro}>{`Com mais de uma página, o post vira carrossel. São até ${PAGINAS_MAXIMAS}.`}</Texto> : null}
+                        </Atalho>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+                {aoLado ? null : tira}
+                <AcoesDaPagina atual={atual} total={paginas.length} travada={travada}
+                  aoMover={(sentido) => trocarPaginas(moverPagina(paginas, atual, atual + sentido), atual + sentido)}
+                  aoDuplicar={() => trocarPaginas(duplicarPagina(paginas, atual), atual + 1)}
+                  aoApagar={apagar} />
               </View>
-            ) : null}
-          </View>
-          <TiraDePaginas documento={documento} atual={atual} comProblema={problemas.map((p) => p.length > 0)} marca={marca} baixar={imagens.baixar}
-            travada={enviando ? 'Aguarde a imagem terminar de enviar.' : null} aoEscolher={setEscolhida}
-            aoMover={(sentido) => trocarPaginas(moverPagina(paginas, atual, atual + sentido), atual + sentido)}
-            aoDuplicar={() => trocarPaginas(duplicarPagina(paginas, atual), atual + 1)}
-            aoApagar={apagar}
-            aoAdicionar={() => { trocarPaginas([...paginas, novaPagina()], paginas.length); setAba('pagina'); }} />
-        </View>
-        {/* Sem medida ainda, nada: nascer com abas e virar painéis remontaria os campos. */}
-        {largura === 0 ? null : semAbas ? (
-          <View style={[estilos.cede, estilos.paineis]} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
-            {ABAS.map((a) => (
-              <View key={a} style={estilos.cede}><Cartao titulo={paineis[a].titulo}>{paineis[a].conteudo}</Cartao></View>
-            ))}
-          </View>
-        ) : (
-          <View style={[estilos.opcoes, aoLado ? estilos.cede : null, { backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}>
-            <Abas<Aba> ativa={aba} aoMudar={setAba} vao={espaco(2.5)} abas={[
-              { valor: 'pagina', rotulo: paineis.pagina.titulo, problema: problemas[atual].length ? 'atencao' : undefined },
-              { valor: 'aparencia', rotulo: paineis.aparencia.titulo },
-              { valor: 'legenda', rotulo: paineis.legenda.titulo, problema: semNome ? 'perigo' : undefined },
-            ]}>
-              {paineis[aba].conteudo}
-            </Abas>
-          </View>
+            </View>
+            {semAbas ? ABAS.map((a) => (
+              <View key={a} style={{ width: painel }}><Cartao titulo={paineis[a].titulo}>{paineis[a].conteudo}</Cartao></View>
+            )) : (
+              <View style={[estilos.opcoes, aoLado ? { width: painel } : null, { backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}>
+                <Abas<Aba> ativa={aba} aoMudar={setAba} vao={espaco(2.5)} abas={[
+                  { valor: 'pagina', rotulo: paineis.pagina.titulo, problema: aVista[atual].length ? 'atencao' : undefined },
+                  { valor: 'aparencia', rotulo: paineis.aparencia.titulo },
+                  { valor: 'legenda', rotulo: paineis.legenda.titulo },
+                ]}>
+                  {paineis[aba].conteudo}
+                </Abas>
+              </View>
+            )}
+          </>
         )}
       </View>
-      <RodapeDeSalvar alterado={alterado} rotulo="Salvar rascunho" salvando={salvando} aoSalvar={() => void salvarEAvisar()} motivo={enviando ? 'Aguarde a imagem terminar de enviar.' : semNome} />
 
-      <FolhaBaixarPost visivel={baixando} post={rascunho} id={id} problemas={problemas} alterado={alterado} salvar={() => salvar()} aoFechar={() => setBaixando(false)} />
+      <FolhaBaixarPost visivel={baixando} post={rascunho} problemas={problemas} alterado={situacao !== 'salvo'} salvar={() => salvar()} aoFechar={() => setBaixando(false)} />
       {comOver ? (
-        <FolhaEscreverComIa visivel={escrevendo} postId={id} rascunho={rascunho} aoFechar={() => setEscrevendo(false)}
+        <FolhaEscreverComIa visivel={escrevendo} garantir={garantir} rascunho={rascunho} aoMudar={mudar} aoFechar={() => setEscrevendo(false)}
           aoUsar={(texto) => {
             const antes = rascunho;
-            setRascunho((r) => ({ ...r, legenda: texto.legenda || r.legenda, documento: comTextoGerado(r.documento, texto) }));
+            setRascunho((r) => {
+              const novo: DocumentoDoPost = comTextoGerado(r.documento, texto);
+              return { ...r, legenda: texto.legenda || r.legenda, documento: { ...novo, paginas: novo.paginas.map((p) => ({ ...p, mexida: true })) } };
+            });
             setEnvio(null);
             setEscolhida(0);
             setAba('pagina');
@@ -265,17 +396,36 @@ function EditorDoPost({ inicial }: { inicial: Post }) {
             avisar('Texto colocado no post. Revise antes de salvar.', 'sucesso', { rotulo: 'Desfazer', aoTocar: () => setRascunho(antes) });
           }} />
       ) : null}
-    </Tela>
+    </TelaDoEditor>
+  );
+}
+
+/** A vizinha ou a página a mais, ao lado da aberta: só orienta e serve de atalho para o mouse; quem usa teclado ou leitor de tela tem as miniaturas. */
+function Atalho({ aoTocar, desabilitado, style, children }: { aoTocar: () => void; desabilitado?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  return (
+    <Pressable aria-hidden focusable={false} tabIndex={-1} importantForAccessibility="no-hide-descendants" onPress={aoTocar} disabled={desabilitado}
+      style={(estado) => [style, { opacity: desabilitado ? 0.4 : style ? 1 : sobre(estado) ? 0.85 : 0.55 }]}>
+      {children}
+    </Pressable>
   );
 }
 
 const estilos = StyleSheet.create({
-  umaColuna: { gap: VAO },
-  duasColunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO },
-  colunaDaPrevia: { gap: espaco(2) },
-  quadro: { alignSelf: 'stretch', alignItems: 'center' },
+  topo: { gap: espaco(1.5) },
+  nome: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1), maxWidth: 640 },
+  campoDoNome: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 },
+  rodape: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: espaco(1) },
+  linhaDoRodape: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(2) },
+  estado: { flexShrink: 1, minWidth: 120 },
+  empilhado: { gap: VAO },
+  colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO },
+  mesa: { borderWidth: 1, borderRadius: RAIO, padding: RECUO },
+  vizinhas: { alignSelf: 'stretch', gap: VAO },
+  maisUma: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: espaco(1), padding: espaco(2), borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO },
+  centro: { textAlign: 'center' },
+  mesaAoLado: { flexDirection: 'row', gap: RECUO },
+  palco: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, alignItems: 'center', gap: espaco(1) },
+  paginas: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', gap: VAO },
   moldura: { borderWidth: 1 },
   opcoes: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
-  cede: { flex: 1, minWidth: 0 },
-  paineis: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO },
 });

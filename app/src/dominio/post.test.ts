@@ -5,8 +5,8 @@ import type { DocumentoDoPost, PaginaDoPost, Post } from '../api/posts';
 import { contraste } from '../tema/tokens';
 import { ajustarTexto, FORMATOS_DA_ARTE, type TextoDaArte } from './arte';
 import {
-  arteDoPost, comContrasteCorrigido, comTextoGerado, contrasteBaixo, duplicarPagina, moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, postAlterado,
-  problemasDaPagina, rascunhoDe, textoDoConsumo, textoDoProblema,
+  arteDoPost, comContrasteCorrigido, comTextoGerado, contrasteBaixo, dadosDoPost, duplicarPagina, moverPagina, nomeDoArquivo, novaPagina, novoPost, paletasDoPost, postAlterado,
+  problemasDaPagina, rascunhoDe, textoDoConsumo, textoDoProblema, type PostEmEdicao,
 } from './post';
 import { SUGESTOES, sugestoesDoDia } from './sugestoesDePost';
 
@@ -98,6 +98,10 @@ test('alterado só quando muda o que a API grava', () => {
   expect(postAlterado(r, salvo)).toBe(false);
   expect(postAlterado({ ...r, objetivo: '  ', titulo: 'Post ' }, salvo)).toBe(false);
   expect(postAlterado({ ...r, documento: { ...r.documento, comMarca: false } }, salvo)).toBe(true);
+  // A marca de página mexida é só da tela: não conta como mudança nem vai à API.
+  const mexido: PostEmEdicao = { ...r, documento: { ...r.documento, paginas: r.documento.paginas.map((p) => ({ ...p, mexida: true })) } };
+  expect(postAlterado(mexido, salvo)).toBe(false);
+  expect(dadosDoPost(mexido).documento.paginas[0]).not.toHaveProperty('mexida');
 });
 
 test('nomes de arquivo e consumo', () => {
@@ -113,6 +117,10 @@ describe('sugestões', () => {
     const semana = Array.from({ length: 7 }, (_, i) => sugestoesDoDia(`2026-12-${String(20 + i)}`));
     expect(new Set(semana.flat().map((s) => s.id)).size).toBe(21);
     expect(sugestoesDoDia('2026-12-24')).toEqual(sugestoesDoDia('2026-12-24'));
+  });
+  test('a linha larga mostra mais, sem repetir nem trocar as três primeiras', () => {
+    expect(sugestoesDoDia('2026-12-24', 8).slice(0, 3)).toEqual(sugestoesDoDia('2026-12-24'));
+    expect(new Set(sugestoesDoDia('2026-12-24', 99).map((s) => s.id)).size).toBe(SUGESTOES.length);
   });
   test('cabem nos três formatos, sem prometer popularidade nem falar de saúde', () => {
     for (const s of SUGESTOES) {

@@ -604,6 +604,19 @@ const TREINADOR: Guia = {
       ],
     },
     {
+      id: 'posts',
+      titulo: 'Posts',
+      itens: [
+        { titulo: 'O que é', texto: 'Em **Posts** você monta post e carrossel de até 10 páginas com a marca da consultoria e baixa as imagens prontas. O app não publica nada nas suas redes: quem publica é você. Quem vê a tela: perfil com a permissão de criar posts.' },
+        { titulo: 'Começar um post', texto: 'Toque numa das **Sugestões de hoje** (mudam todo dia) ou em **Novo post**, o primeiro cartão de **Seus posts**. Com o Over ligado, **Novo post** pergunta se você quer começar em branco ou criar com o Over. Abrir não grava nada: se você sair sem mudar, nenhum post fica na lista.' },
+        { titulo: 'Páginas', texto: 'As miniaturas mostram todas as páginas; o **+** inclui outra. Embaixo da prévia, as setas mudam a página de lugar, e **Duplicar** e **Apagar** valem para a página aberta (dá para desfazer). Em **Página** ficam o título, o texto, o fundo, a posição do texto e o texto alternativo; em **Aparência**, o formato, a letra e as cores; em **Legenda**, o texto para colar na rede social. O aviso **Confira a página** aparece quando você mexe numa página que ficou sem texto, sem imagem ou com texto cortado, e ao baixar.' },
+        { titulo: 'Salvar e sair', texto: 'O topo diz **Não salvo**, **Alterações não salvas** ou **Salvo às** e a hora (no celular, na barra de baixo, junto do **Salvar**). O nome do post se muda no lápis ao lado do título. Se você sair com mudanças, o app pergunta: **Salvar rascunho**, **Sair sem salvar** ou **Continuar editando**. Num post que você nunca salvou nem baixou, **Sair sem salvar** apaga também as imagens enviadas. O rascunho salvo abre em qualquer aparelho; cada consultoria guarda até 100.' },
+        { titulo: 'Baixar', texto: 'Toque em **Baixar**, escolha Quadrado, Feed, Stories ou os três, e confira os avisos. O app salva o post antes de baixar. Uma página num formato sai em JPEG; o resto vem num arquivo ZIP, numerado na ordem das páginas e com a legenda.' },
+        { titulo: 'Escrever com o Over', texto: 'Conte a ideia, o objetivo e o público, e veja quantos créditos gasta antes de pedir. O texto vem para revisar e só entra no post em **Usar no post**; se a IA falhar, nada é cobrado. Não escreva nome, resultado nem saúde de aluno: o que você escreve ali vai para a IA.' },
+        { titulo: 'Excluir', texto: 'Na lista, toque nos três pontos do post e em **Excluir post**. As imagens enviadas para ele saem junto, e não dá para desfazer.' },
+      ],
+    },
+    {
       id: 'vitrine',
       titulo: 'Vitrine',
       soComVitrine: true,

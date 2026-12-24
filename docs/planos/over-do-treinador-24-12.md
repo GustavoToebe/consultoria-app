@@ -16,6 +16,7 @@ rascunho, sempre com prévia e confirmação. O outro plano desta rodada é o [c
 | D5 | Hormônio e ergogênico em fonte | Trecho "não usado pelo Over": nunca vai ao provedor nas respostas | Gustavo, 24/12 |
 | D6 | Material de terceiros | O treinador confirma que pode usar | Gustavo, 24/12 |
 | D7 | Anamnese, exames e fotos | **Sem trava**: o Over lê e propõe, em plano novo e em ajuste de plano existente, treino e dieta | Gustavo, 24/12 |
+| D8 | Créditos | Franquia de 3.000 por consultoria (no ar desde 24/12; antes de divulgar, variar por plano) e teto por mensagem até 300 se precisar | Gustavo, 24/12 |
 
 Consequência de D3 com D4: na imagem e no PDF escaneado não dá para ocultar antes de enviar. O arquivo vai como está (o aviso
 diz isso) e a ocultação vale sobre o texto lido, antes de guardar e de qualquer outro uso.

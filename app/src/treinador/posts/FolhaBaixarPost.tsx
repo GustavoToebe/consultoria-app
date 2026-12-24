@@ -25,8 +25,13 @@ const daSaida = (problemas: readonly ProblemaDaPagina[], saida: Saida): Problema
 });
 
 /** Confere, salva o que falta e entrega as imagens numeradas na ordem das páginas. Nada é publicado. */
-export function FolhaBaixarPost({ visivel, id, post, problemas, alterado, salvar, aoFechar }: {
-  visivel: boolean; id: string; post: DadosDoPost; problemas: readonly ProblemaDaPagina[][]; alterado: boolean; salvar: () => Promise<boolean>; aoFechar: () => void;
+export function FolhaBaixarPost({ visivel, post, problemas, alterado, salvar, aoFechar }: {
+  visivel: boolean; post: DadosDoPost; problemas: readonly ProblemaDaPagina[][];
+  /** Há o que salvar antes: o arquivo sai do que está no servidor. */
+  alterado: boolean;
+  /** Salva o que falta e devolve o id do post; `null` quando não deu (a tela mostra o motivo). */
+  salvar: () => Promise<string | null>;
+  aoFechar: () => void;
 }) {
   const { avisar } = useAviso();
   const [escolhida, setEscolhida] = useState<Saida | null>(null);
@@ -46,8 +51,8 @@ export function FolhaBaixarPost({ visivel, id, post, problemas, alterado, salvar
     setBaixando(true);
     setErro(null);
     try {
-      // O arquivo sai do rascunho salvo: sem salvar, viria a versão antiga.
-      if (alterado && !(await salvar())) { aoFechar(); return; }
+      const id = await salvar();
+      if (!id) { aoFechar(); return; }
       await baixarComparacao(await exportarPost(id, formato), nomeDoArquivo(post.titulo, formato, total));
       if (WEB) avisar(uma ? 'Imagem baixada.' : 'Imagens baixadas.', 'sucesso');
       aoFechar();
