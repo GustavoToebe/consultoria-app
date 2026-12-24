@@ -2528,21 +2528,16 @@ export const validarPlano = (tipo: TipoPlano, id: string) =>
     metodo: "POST",
   });
 
-/**
- * `liberacao` (bloco E): `{}` = libera na hora e avisa o aluno (o padrão da API); ver `api/liberacaoDePlano.ts`.
- * `mensagemDoAgente`: o clique veio de um cartão do assistente; só muda o rótulo da auditoria.
- */
+/** `liberacao` (bloco E): `{}` = libera na hora e avisa o aluno (o padrão da API); ver `api/liberacaoDePlano.ts`. */
 export const publicarPlano = <C>(
   tipo: TipoPlano,
   id: string,
   versao: number,
   confirmarAvisos: boolean,
   liberacao: CorpoDaLiberacao = {},
-  mensagemDoAgente?: string,
 ) =>
   requisicao<PlanoDetalhe<C>>(`/${seg(prefixo(tipo))}/${seg(id)}/publicar`, {
     metodo: "POST",
-    cabecalhos: mensagemDoAgente ? { "X-Treinos-Agente-Mensagem": mensagemDoAgente } : undefined,
     corpo: { versao, confirmarAvisos, ...liberacao },
   });
 
@@ -3592,29 +3587,13 @@ export const saldoDoAgente = () =>
 export const desfazerAlteracaoDoAgente = (id: string) =>
   requisicao<import("./tipos").AlteracaoDoAgente>(`/agente/alteracoes/${seg(id)}/desfazer`, { metodo: "POST", semRepetir: true });
 
-// Ações sensíveis: 404 para quem não é dono da proposta.
+// Proposta de alteração no rascunho: 404 para quem não é dono dela. Confirmar não leva corpo (aplica o que a prévia mostrou).
 export const propostaDoAgente = (id: string) =>
-  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}`);
-export const recusarPropostaDoAgente = (id: string) =>
-  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}/recusar`, { metodo: "POST", semRepetir: true });
-/** Primeira confirmação: a proposta relida. Pode repetir até a segunda. */
+  requisicao<import("./tipos").PropostaDoPlano>(`/agente/propostas/${seg(id)}`);
 export const confirmarPropostaDoAgente = (id: string) =>
-  requisicao<import("./tipos").AcaoDoAgente>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", corpo: { etapa: 1 }, semRepetir: true });
-/** Segunda confirmação: devolve a requisição que `executarAcaoDoAgente` faz. `nomeDigitado` só com `exigeNome`. */
-export const reconfirmarPropostaDoAgente = (id: string, nomeDigitado?: string) =>
-  requisicao<{ requisicao: import("./tipos").RequisicaoDaAcao }>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", corpo: { etapa: 2, nomeDigitado }, semRepetir: true });
-/**
- * A ação confirmada duas vezes, na rota comum e com a permissão da pessoa. Sai UMA vez: não repete na troca de versão nem
- * depois de renovar a sessão (a segunda confirmação acabou de passar com o mesmo token).
- */
-export const executarAcaoDoAgente = (propostaId: string, r: import("./tipos").RequisicaoDaAcao) =>
-  requisicao<unknown>(r.caminho, {
-    metodo: r.metodo,
-    corpo: r.corpo ?? undefined,
-    cabecalhos: { "X-Treinos-Agente-Proposta": propostaId },
-    semRepetir: true,
-    semRenovar: true,
-  });
+  requisicao<import("./tipos").PropostaDoPlano>(`/agente/propostas/${seg(id)}/confirmar`, { metodo: "POST", semRepetir: true });
+export const recusarPropostaDoAgente = (id: string) =>
+  requisicao<import("./tipos").PropostaDoPlano>(`/agente/propostas/${seg(id)}/recusar`, { metodo: "POST", semRepetir: true });
 
 export const identidadeDoAgente = () =>
   requisicao<import("./tipos").IdentidadeDoAgente>("/agente/configuracao");

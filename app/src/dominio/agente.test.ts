@@ -1,7 +1,7 @@
-import type { AcaoDoAgente, AlteracaoDoAgente, RespostaDoAgente, SaldoDoAgente } from '../api/tipos';
+import type { AlteracaoDoAgente, PropostaDoPlano, RespostaDoAgente, SaldoDoAgente } from '../api/tipos';
 import {
-  acaoFoiRecusada, alvoDoCaminho, assistenteVisivel, buscarPreferencias, comPlanoPublicado, alunoEmFoco, alunoFixado, ALUNO_DA_CONVERSA, contextoDaRota, conversaRelida, creditosParaTela, erroDaPreferencia, falhaDoEnvio, gruposDePedidos, botoesDoGuia, ALUNO_DESTA_TELA,
-  lerMudanca, linhasDaAlteracao, modoDaConversa, nomeDigitadoConfere, nomeNoAlvo, pedidoChegou, passosForaDosCartoes, podeDesfazer, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, semOPlano, situacaoDaPublicacao, situacaoNaTela, SEM_RESPOSTA, trocaDaResposta,
+  assistenteVisivel, buscarPreferencias, alunoEmFoco, alunoFixado, ALUNO_DA_CONVERSA, contextoDaRota, conversaRelida, creditosParaTela, erroDaPreferencia, falhaDoEnvio, gruposDePedidos, botoesDoGuia, ALUNO_DESTA_TELA,
+  lerMudanca, linhasDaAlteracao, modoDaConversa, pedidoChegou, passosForaDosCartoes, podeDesfazer, quandoDaConversa, respostaPendente, saldoDepoisDaResposta, situacaoDaProposta, SEM_RESPOSTA, trocaDaResposta,
   podeAlterarPreferencias, podeVerPreferencias, CONVERSA_INDISPONIVEL, PEDIDO_OCULTO, RESPOSTA_OCULTA, tituloDaConversa,
 } from './agente';
 
@@ -11,8 +11,12 @@ const saldo = (p: Partial<SaldoDoAgente> = {}): SaldoDoAgente => ({
 const alteracao = (id: string, p: Partial<AlteracaoDoAgente> = {}): AlteracaoDoAgente => ({
   id, tipo: 'TREINO', planoId: 'p1', alunoId: 'a1', descricoes: ['Trocou um exercício'], desfeita: false, aPublicar: true, ...p,
 });
+const proposta = (p: Partial<PropostaDoPlano> = {}): PropostaDoPlano => ({
+  id: 'r1', tipo: 'TREINO', planoId: 'p1', alunoId: 'a1', aluno: 'Aluno Fictício', plano: 'Treino A', diferencas: [{ onde: 'A · Supino', antes: 'Séries: 3', depois: 'Séries: 4' }],
+  situacao: 'ABERTA', expiraEm: '2026-12-22T15:00:00Z', alteracaoId: null, desfeita: false, ...p,
+});
 const resposta = (p: Partial<RespostaDoAgente> = {}): RespostaDoAgente => ({
-  mensagemId: 'm1', resposta: 'Pronto.', etapas: [], alteracoes: [], publicacoes: [], acoes: [], preferenciaSalva: null,
+  mensagemId: 'm1', resposta: 'Pronto.', etapas: [], alteracoes: [], proposta: null,
   creditos: { consumidos: 3, disponivelTotal: 177, disponivelMensal: 127, saldoAvulso: 50, percentualDisponivel: 71 }, ...p,
 });
 
@@ -86,31 +90,15 @@ describe('cartão da alteração', () => {
   });
   it('usa os nomes das etapas só quando são com certeza desta alteração', () => {
     const a = alteracao('x');
-    expect(linhasDaAlteracao({ etapas: ['Trocou A por B', 'Guardou uma preferência da consultoria'], alteracoes: [a] }, a)).toEqual([{ antes: 'A', depois: 'B' }]);
+    expect(linhasDaAlteracao({ etapas: ['Trocou A por B'], alteracoes: [a] }, a)).toEqual([{ antes: 'A', depois: 'B' }]);
     expect(linhasDaAlteracao({ etapas: ['Trocou A por B', 'Removeu C'], alteracoes: [a, alteracao('y', { tipo: 'DIETA' })] }, a)).toEqual([{ texto: 'Trocou um exercício' }]);
     expect(linhasDaAlteracao({ etapas: [], alteracoes: [a] }, a)).toEqual([{ texto: 'Trocou um exercício' }]);
   });
   it('o que nenhum cartão mostra continua listado na resposta', () => {
     const a = alteracao('x');
-    expect(passosForaDosCartoes({ etapas: ['Trocou A por B', 'Guardou uma preferência da consultoria'], alteracoes: [a] })).toEqual([]);
+    expect(passosForaDosCartoes({ etapas: ['Trocou A por B'], alteracoes: [a] })).toEqual([]);
     expect(passosForaDosCartoes({ etapas: ['Trocou A por B', 'Alterou as tags da ficha'], alteracoes: [a] })).toEqual(['Trocou A por B', 'Alterou as tags da ficha']);
     expect(passosForaDosCartoes({ etapas: ['Aplicou o modelo Base (em rascunho)'], alteracoes: [] })).toEqual(['Aplicou o modelo Base (em rascunho)']);
-  });
-  it('publicado por aqui, a publicar, ou nada a publicar; o que vem depois do clique volta a oferecer', () => {
-    const publicacao = { tipo: 'TREINO' as const, planoId: 'p1', alunoId: 'a1', titulo: 'Treino A', versao: 3, aPublicar: true };
-    const antes = trocaDaResposta('Publique', resposta({ alteracoes: [alteracao('x'), alteracao('y', { planoId: 'p2' })], publicacoes: [publicacao] }));
-    const depois = [...comPlanoPublicado(antes, 'p1'), ...trocaDaResposta('Troque', resposta({ mensagemId: 'm2', alteracoes: [alteracao('z')] }))];
-    expect(situacaoDaPublicacao(antes[1], publicacao)).toBe('aPublicar');
-    expect(situacaoDaPublicacao(depois[1], publicacao)).toBe('publicado');
-    expect(depois[1].alteracoes.map((a) => situacaoDaPublicacao(depois[1], a))).toEqual(['publicado', 'aPublicar']);
-    expect(situacaoDaPublicacao(depois[3], depois[3].alteracoes[0])).toBe('aPublicar');
-    expect(situacaoDaPublicacao(antes[1], { ...publicacao, aPublicar: false })).toBe('nada');
-  });
-  it('plano excluído por uma ação confirmada: os cartões dele não oferecem mais publicar; os dos outros planos, sim', () => {
-    const publicacao = { tipo: 'TREINO' as const, planoId: 'p1', alunoId: 'a1', titulo: 'Treino A', versao: 3, aPublicar: true };
-    const antes = trocaDaResposta('Ajuste', resposta({ alteracoes: [alteracao('x'), alteracao('y', { planoId: 'p2' })], publicacoes: [publicacao] }));
-    const m = semOPlano(antes, 'p1')[1];
-    expect([...m.alteracoes, ...m.publicacoes].map((x) => situacaoDaPublicacao(m, x))).toEqual(['nada', 'aPublicar', 'nada']);
   });
   it('desfaz só a última de cada plano', () => {
     const m = (alteracoes: AlteracaoDoAgente[]) => ({ alteracoes });
@@ -126,10 +114,10 @@ it('a conversa relida mantém as etapas já vistas e diz quando não houve respo
   const antes = trocaDaResposta('Troque', resposta({ etapas: ['Trocou A por B'] }));
   const c = {
     id: 'c1', alunoContextoId: null, mensagens: [
-      { id: 'u1', papel: 'USUARIO' as const, texto: 'Troque', criadoEm: '', alteracoes: [], publicacoes: [], acoes: [] },
-      { id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Pronto.', criadoEm: '', alteracoes: [], publicacoes: [], acoes: [] },
-      { id: 'u2', papel: 'USUARIO' as const, texto: 'E agora?', criadoEm: '', alteracoes: [], publicacoes: [], acoes: [] },
-      { id: 'm2', papel: 'ASSISTENTE' as const, texto: '', criadoEm: '', alteracoes: [], publicacoes: [], acoes: [] },
+      { id: 'u1', papel: 'USUARIO' as const, texto: 'Troque', criadoEm: '', alteracoes: [], proposta: null },
+      { id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Pronto.', criadoEm: '', alteracoes: [], proposta: null },
+      { id: 'u2', papel: 'USUARIO' as const, texto: 'E agora?', criadoEm: '', alteracoes: [], proposta: null },
+      { id: 'm2', papel: 'ASSISTENTE' as const, texto: '', criadoEm: '', alteracoes: [], proposta: null },
     ],
   };
   const relida = conversaRelida(c, antes);
@@ -141,11 +129,11 @@ it('a conversa relida mantém as etapas já vistas e diz quando não houve respo
 });
 
 it('o que o acesso não permite mais vira uma frase neutra, sem o que já estava na tela e sem parecer em andamento', () => {
-  const nada = { criadoEm: '2026-12-22T12:00:00Z', alteracoes: [], publicacoes: [], acoes: [], oculta: true, texto: null };
+  const nada = { criadoEm: '2026-12-22T12:00:00Z', alteracoes: [], proposta: null, oculta: true, texto: null };
   const c = { id: 'c1', alunoContextoId: null, mensagens: [{ id: 'pedido:m1', papel: 'USUARIO' as const, ...nada }, { id: 'm1', papel: 'ASSISTENTE' as const, ...nada }] };
-  const relida = conversaRelida(c, trocaDaResposta('Ver', resposta({ etapas: ['Leu o exame'], preferenciaSalva: { id: 'f1', texto: 'x' } })));
+  const relida = conversaRelida(c, trocaDaResposta('Ver', resposta({ etapas: ['Leu o exame'], proposta: proposta() })));
   expect(relida.map((m) => m.texto)).toEqual([PEDIDO_OCULTO, RESPOSTA_OCULTA]);
-  expect(relida[1]).toMatchObject({ etapas: [], preferencia: null });
+  expect(relida[1]).toMatchObject({ etapas: [], proposta: null });
   expect(respostaPendente(c, Date.parse(nada.criadoEm) + 1000)).toBe(false);
   expect(pedidoChegou(c, 'Ver')).toBe(false);
   expect([tituloDaConversa({ titulo: null, oculta: true }), tituloDaConversa({ titulo: 'Resuma' })]).toEqual([CONVERSA_INDISPONIVEL, 'Resuma']);
@@ -158,7 +146,7 @@ it('preferências: três permissões veem; só a marca com o assistente altera',
 });
 
 it('conversa reaberta: a resposta em branco de agora há pouco ainda está a caminho', () => {
-  const c = (texto: string, papel: 'USUARIO' | 'ASSISTENTE' = 'ASSISTENTE') => ({ id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm', papel, texto, criadoEm: '2026-12-22T12:00:00Z', alteracoes: [], publicacoes: [], acoes: [] }] });
+  const c = (texto: string, papel: 'USUARIO' | 'ASSISTENTE' = 'ASSISTENTE') => ({ id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm', papel, texto, criadoEm: '2026-12-22T12:00:00Z', alteracoes: [], proposta: null }] });
   const depois = (s: number) => Date.parse('2026-12-22T12:00:00Z') + s * 1000;
   expect([respostaPendente(c(''), depois(30)), respostaPendente(c(''), depois(101)), respostaPendente(c('Pronto.'), depois(30)), respostaPendente(c('Oi', 'USUARIO'), depois(30))]).toEqual([true, false, false, false]);
   expect([quandoDaConversa('2026-12-22T17:05:00Z', '2026-12-22'), quandoDaConversa('2026-12-22T01:00:00Z', '2026-12-22'), quandoDaConversa('2026-11-02T12:00:00Z', '2026-12-22')])
@@ -246,44 +234,16 @@ it('a busca das preferências olha o texto e o assunto, sem acento', () => {
   expect(buscarPreferencias(lista, '')).toHaveLength(2);
 });
 
-describe('ações sensíveis', () => {
-  const acao = (p: Partial<AcaoDoAgente> = {}): AcaoDoAgente => ({
-    id: 'p1', acao: 'TREINO_EXCLUIR', area: 'EXCLUSAO', alunoId: 'a1', titulo: 'Excluir um treino nunca publicado', alvo: 'Zé Ávila · treino "A · B"', efeito: [], exigeNome: true,
-    situacao: 'PROPOSTA', expiraEm: '2026-12-22T15:00:00Z', ...p,
+describe('proposta de alteração', () => {
+  it('a aberta vence no prazo; o que o servidor já decidiu não muda', () => {
+    const prazo = Date.parse('2026-12-22T15:00:00Z');
+    expect([prazo - 1, prazo].map((t) => situacaoDaProposta(proposta(), t))).toEqual(['ABERTA', 'VENCIDA']);
+    expect((['APLICADA', 'RECUSADA', 'CONFLITO'] as const).map((situacao) => situacaoDaProposta(proposta({ situacao }), prazo))).toEqual(['APLICADA', 'RECUSADA', 'CONFLITO']);
   });
-  const antes = Date.parse('2026-12-22T14:59:59Z');
-  const depois = Date.parse('2026-12-22T15:00:00Z');
-
-  it('no prazo vale o que o servidor disse; depois dele, aberta venceu e a que executava ninguém sabe', () => {
-    const vista = (situacao: AcaoDoAgente['situacao'], agora: number) => situacaoNaTela(acao({ situacao }), agora);
-    expect((['PROPOSTA', 'CONFIRMADA', 'LIBERADA', 'EXECUTANDO'] as const).map((s) => vista(s, antes))).toEqual(['PROPOSTA', 'CONFIRMADA', 'LIBERADA', 'EXECUTANDO']);
-    expect((['PROPOSTA', 'CONFIRMADA', 'LIBERADA'] as const).map((s) => vista(s, depois))).toEqual(['EXPIRADA', 'EXPIRADA', 'EXPIRADA']);
-    expect(vista('EXECUTANDO', depois)).toBe('INCERTA');
-    expect((['EXECUTADA', 'FALHOU', 'RECUSADA'] as const).map((s) => vista(s, depois))).toEqual(['EXECUTADA', 'FALHOU', 'RECUSADA']);
-  });
-
-  it('o nome digitado é o do aluno, inteiro, sem acento nem maiúscula', () => {
-    const alvo = acao().alvo!;
-    expect(nomeNoAlvo(alvo)).toBe('Zé Ávila');
-    expect(['Zé Ávila', ' ze avila '].map((n) => nomeDigitadoConfere(alvo, n))).toEqual([true, true]);
-    expect(['', '  ', 'Zé', 'sim', 'Zé Ávila Junior', 'treino "A'].map((n) => nomeDigitadoConfere(alvo, n))).toEqual([false, false, false, false, false, false]);
-  });
-
-  it('só diz que não foi feito quando a rota recusou; rede, 5xx e confirmação já usada são dúvida', () => {
-    const recusada = (status: number, codigo: string | null = null) => acaoFoiRecusada({ status, codigo });
-    expect([recusada(403), recusada(404), recusada(409, 'CONFLITO_EDICAO'), recusada(409, 'PROPOSTA_INVALIDA'), recusada(503, 'AGENTE_INDISPONIVEL')]).toEqual([true, true, true, true, true]);
-    expect([recusada(0), recusada(500), recusada(504), recusada(409, 'PROPOSTA_JA_USADA')]).toEqual([false, false, false, false]);
-  });
-
-  it('acha a cobrança ou o plano no caminho', () => {
-    expect(['/cobrancas/c1/vencimento', '/planos-treino/t1?versao=3', '/planos-dieta/d1?versao=0', '/alunos/a1/acesso/desativar'].map(alvoDoCaminho)).toEqual(['c1', 't1', 'd1', null]);
-  });
-
-  it('reler a conversa traz a situação do servidor e não perde a cobrança mudada por aqui', () => {
-    const m = (acoes: AcaoDoAgente[]) => ({ id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Veja o cartão.', criadoEm: '', alteracoes: [], publicacoes: [], acoes }] });
-    const [, daResposta] = trocaDaResposta('Mude', resposta({ acoes: [acao()] }));
-    expect(daResposta.acoes).toEqual([acao()]);
-    const relida = conversaRelida(m([acao({ situacao: 'EXECUTADA' })]), [{ ...daResposta, acoes: [{ ...acao(), cobrancaId: 'c1' }] }]);
-    expect(relida[0].acoes[0]).toMatchObject({ situacao: 'EXECUTADA', cobrancaId: 'c1' });
+  it('vem na resposta e, reaberta, a conversa mostra a do servidor', () => {
+    const [, daResposta] = trocaDaResposta('Mude', resposta({ proposta: proposta() }));
+    const c = { id: 'c1', alunoContextoId: null, mensagens: [{ id: 'm1', papel: 'ASSISTENTE' as const, texto: 'Veja a proposta.', criadoEm: '', alteracoes: [], proposta: proposta({ situacao: 'APLICADA' }) }] };
+    expect(daResposta.proposta).toEqual(proposta());
+    expect(conversaRelida(c, [daResposta])[0].proposta?.situacao).toBe('APLICADA');
   });
 });

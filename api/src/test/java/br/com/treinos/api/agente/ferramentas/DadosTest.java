@@ -53,6 +53,17 @@ class DadosTest {
     }
 
     @Test
+    void caractereDeControleERecusadoEQuebraDeLinhaSoNoTextoLongo() {
+        var in = JsonMapper.builder().build().readTree("{\"linhas\":\"a\\nb\",\"nulo\":\"a\\u0000b\",\"tab\":\"a\\tb\"}");
+        assertThat(Dados.textoLongoAte(in, "linhas", 10)).isEqualTo("a\nb");
+        assertThatThrownBy(() -> Dados.textoAte(in, "linhas", 10)).isInstanceOf(ErroDaFerramenta.class);
+        for (String campo : new String[] {"nulo", "tab"}) {
+            assertThatThrownBy(() -> Dados.textoAte(in, campo, 10)).isInstanceOf(ErroDaFerramenta.class);
+            assertThatThrownBy(() -> Dados.textoLongoAte(in, campo, 10)).isInstanceOf(ErroDaFerramenta.class);
+        }
+    }
+
+    @Test
     void resultadoGrandeDemaisViraErroSemJsonCortado() {
         // nomes de ferramentas reais: o catálogo recusa quem não está na política
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("teste", null,

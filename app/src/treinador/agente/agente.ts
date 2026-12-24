@@ -2,11 +2,9 @@ import { ArrowLeftRight, EyeOff, MessageCircle } from 'lucide-react-native';
 import { createContext, useContext } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 
-import { preferenciasDoAgente } from '../../api/rotas';
-import type { AlteracaoDoAgente, ConversaDoAgente, SaldoDoAgente } from '../../api/tipos';
-import { modoDaConversa, NOME_DO_AGENTE, type AcaoNaTela, type AlunoDoContexto, type ChaveDoGrupo, type MensagemNaTela, type ModoDaConversa, type PedidoPronto } from '../../dominio/agente';
+import type { AlteracaoDoAgente, ConversaDoAgente, PropostaDoPlano, SaldoDoAgente } from '../../api/tipos';
+import { modoDaConversa, NOME_DO_AGENTE, type AlunoDoContexto, type ChaveDoGrupo, type MensagemNaTela, type ModoDaConversa, type PedidoPronto } from '../../dominio/agente';
 import { useAviso } from '../../ui/Aviso';
-import { buscarNaRede, lerDaSessao } from '../../ui/cacheDaSessao';
 import { LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import type { AcaoDoMenu } from '../FolhaDeAcoes';
 import { usePreferenciasDoBalao } from './preferenciasDoBalao';
@@ -15,11 +13,6 @@ const web = Platform.OS === 'web';
 
 export const CHAVE_DA_IDENTIDADE = 'agente-identidade';
 export const CHAVE_DAS_PREFERENCIAS = 'agente-preferencias';
-
-/** A conversa guardou ou desfez uma preferência: a lista das Configurações, se já foi lida, acompanha. */
-export function relerPreferencias(): void {
-  if (lerDaSessao(CHAVE_DAS_PREFERENCIAS)) buscarNaRede(CHAVE_DAS_PREFERENCIAS, preferenciasDoAgente).catch(() => undefined);
-}
 
 /** A parte da tela inicial em que a pessoa está: os pedidos de um grupo e, com `pedido`, a busca do aluno dele. */
 export interface PassoDoComeco {
@@ -74,15 +67,10 @@ export interface Agente {
   relerSaldo: () => void;
   desfazendo: string | null;
   desfazer: (a: AlteracaoDoAgente) => void;
-  esquecerPreferencia: (mensagemId: string, preferenciaId: string) => void;
-  /** O que mudou numa ação sensível: mora na conversa, não no cartão, que some quando ela é minimizada. */
-  mudarAcao: (id: string, mudanca: Partial<AcaoNaTela>) => void;
+  /** A proposta como o servidor a deixou: mora na conversa, não no cartão, que some quando ela é minimizada. */
+  mudarProposta: (p: PropostaDoPlano) => void;
   /** Planos que o assistente mudou e o editor aberto não mostra, porque tem alteração não salva. */
   foraDoEditor: ReadonlySet<string>;
-  /** A pessoa publicou o plano por um cartão. */
-  marcarPublicado: (planoId: string) => void;
-  /** Uma ação sensível excluiu o plano: os outros cartões dele se encerram. */
-  marcarExcluido: (planoId: string) => void;
 }
 
 export const ContextoDoAgente = createContext<Agente | null>(null);

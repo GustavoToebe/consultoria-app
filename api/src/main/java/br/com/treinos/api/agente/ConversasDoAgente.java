@@ -173,8 +173,8 @@ public class ConversasDoAgente {
         long cobrado = 0;
         if (semCusto) creditos.devolver(aberta);
         else cobrado = creditos.liquidar(aberta, custoEmCreditos);
-        AgenteMensagem.Modo modo = ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA))
-                ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
+        AgenteMensagem.Modo modo = ctx.previa() != null ? AgenteMensagem.Modo.PROPOR
+                : ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA)) ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
         if (m != null) {
             m.concluir(texto, (int) cobrado, null,
                     ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados()));
@@ -182,6 +182,12 @@ public class ConversasDoAgente {
             m.medir(modo, resultado, duracaoMs, custoUsd);
         }
         return cobrado;
+    }
+
+    /** Troca o texto de uma resposta já concluída (a proposta que ela anunciava não pôde ser gravada). */
+    @Transactional
+    public void reescrever(UUID mensagemId, String texto) {
+        mensagens.findById(mensagemId).ifPresent(m -> m.reescrever(texto));
     }
 
     /**

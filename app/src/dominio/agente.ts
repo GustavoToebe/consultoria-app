@@ -1,4 +1,4 @@
-import type { AcaoDoAgente, AcaoSensivel, AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, PreferenciaDoAgente, PublicacaoDoAgente, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaAcao, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, PreferenciaDoAgente, PropostaDoPlano, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaProposta, TipoPlano, TomDoAgente } from '../api/tipos';
 import { BOTOES_DO_OVER, GRUPOS_DO_OVER } from '../ajuda/conteudo';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { inteiroComMilhar } from './formatos';
@@ -8,8 +8,8 @@ import { semAcento } from './telas';
 
 /**
  * Assistente de IA do treinador (`docs/planos/assistente-operacional-ia.md`, passo 4): regras puras do painel, dos créditos,
- * dos cartões de alteração e da identidade. Na tela só se fala em créditos; o assistente apoia o treinador, edita só
- * rascunho e nunca fala com o aluno.
+ * dos cartões de alteração e de proposta e da identidade. Na tela só se fala em créditos; o assistente apoia o treinador, só
+ * propõe mudança no rascunho (quem aplica é a pessoa) e nunca fala com o aluno.
  */
 
 /** Só com a chave da plataforma ligada e a permissão do perfil; fora disso nada dele aparece nem é consultado. */
@@ -100,11 +100,7 @@ export interface MensagemNaTela {
   texto: string;
   etapas: string[];
   alteracoes: AlteracaoDoAgente[];
-  publicacoes: PublicacaoDoAgente[];
-  /** Planos desta mensagem que a pessoa publicou pelo clique num cartão. */
-  publicados?: readonly string[];
-  acoes: AcaoNaTela[];
-  preferencia: { id: string; texto: string; desfeita: boolean } | null;
+  proposta: PropostaDoPlano | null;
   /** O aluno que ia com o pedido: o nome dele na resposta vira o caminho da ficha. */
   aluno?: AlunoDoContexto | null;
 }
@@ -129,22 +125,21 @@ function textoDaMensagem(m: MensagemGuardada): string {
 /** O par pedido e resposta que entra na conversa depois de um envio. */
 export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return [
-    { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, etapas: [], alteracoes: [], publicacoes: [], acoes: [], preferencia: null },
-    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, etapas: r.etapas, alteracoes: r.alteracoes, publicacoes: r.publicacoes, acoes: r.acoes, preferencia: r.preferenciaSalva ? { ...r.preferenciaSalva, desfeita: false } : null, aluno },
+    { id: `pedido:${r.mensagemId}`, papel: 'USUARIO', texto, etapas: [], alteracoes: [], proposta: null },
+    { id: r.mensagemId, papel: 'ASSISTENTE', texto: r.resposta, etapas: r.etapas, alteracoes: r.alteracoes, proposta: r.proposta, aluno },
   ];
 }
 
 /**
- * A conversa lida do servidor (a rede caiu no meio do envio, ou ela foi reaberta em Conversas): ela não traz as etapas nem a
- * preferência, então mantém as que já estavam. `aluno`: o da conversa reaberta.
+ * A conversa lida do servidor (a rede caiu no meio do envio, ou ela foi reaberta em Conversas): ela não traz as etapas, então
+ * mantém as que já estavam. `aluno`: o da conversa reaberta.
  */
 export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTela[], aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return c.mensagens.map((m) => {
-    // O que já estava na tela de uma mensagem agora oculta (etapas, preferência) sai junto.
+    // O que já estava na tela de uma mensagem agora oculta (as etapas) sai junto.
     const tinha = m.oculta ? undefined : antes.find((a) => a.id === m.id);
     return { id: m.id, papel: m.papel, texto: textoDaMensagem(m), etapas: tinha?.etapas ?? [],
-      alteracoes: m.alteracoes, publicacoes: m.publicacoes, publicados: tinha?.publicados,
-      acoes: m.acoes.map((a) => ({ ...a, cobrancaId: tinha?.acoes.find((x) => x.id === a.id)?.cobrancaId })), preferencia: tinha?.preferencia ?? null, aluno: tinha?.aluno ?? aluno };
+      alteracoes: m.alteracoes, proposta: m.proposta, aluno: tinha?.aluno ?? aluno };
   });
 }
 
@@ -166,8 +161,6 @@ export function quandoDaConversa(instante: string, hoje: string): string {
   return dia ? `${tituloDoDia(dia, hoje)}, ${horaEmBrasilia(instante)}` : '—';
 }
 
-const ETAPA_DA_PREFERENCIA = 'Guardou uma preferência da consultoria';
-
 export type LinhaDaMudanca = { antes: string; depois: string } | { texto: string };
 
 /** "Trocou Supino reto por Supino inclinado" vira antes e depois; o que não der para partir sem dúvida fica como frase. */
@@ -182,31 +175,13 @@ export function lerMudanca(frase: string): LinhaDaMudanca {
  * qual plano é cada etapa: só com uma alteração na mensagem e a mesma contagem elas são dela com certeza.
  */
 export function linhasDaAlteracao(m: Pick<MensagemNaTela, 'etapas' | 'alteracoes'>, a: AlteracaoDoAgente): LinhaDaMudanca[] {
-  return (etapasSaoDoCartao(m) ? etapasSemPreferencia(m) : a.descricoes).map(lerMudanca);
+  return (etapasSaoDoCartao(m) ? m.etapas : a.descricoes).map(lerMudanca);
 }
-const etapasSemPreferencia = (m: Pick<MensagemNaTela, 'etapas'>) => m.etapas.filter((e) => e !== ETAPA_DA_PREFERENCIA);
 const etapasSaoDoCartao = (m: Pick<MensagemNaTela, 'etapas' | 'alteracoes'>) =>
-  m.alteracoes.length === 1 && etapasSemPreferencia(m).length === m.alteracoes[0].descricoes.length;
+  m.alteracoes.length === 1 && m.etapas.length === m.alteracoes[0].descricoes.length;
 
 /** O que ele fez e nenhum cartão mostra (pasta criada, tags, observação, ou mudanças em mais de um plano): vira lista na resposta. */
 export const passosForaDosCartoes = (m: Pick<MensagemNaTela, 'etapas' | 'alteracoes'>): string[] => (etapasSaoDoCartao(m) ? [] : m.etapas);
-
-// ---- Publicar ----
-
-/** `nada`: o plano não tem mais rascunho para publicar (já publicado noutro lugar, arquivado ou removido). */
-export type SituacaoDaPublicacao = 'publicado' | 'aPublicar' | 'nada';
-export const situacaoDaPublicacao = (m: Pick<MensagemNaTela, 'publicados'>, p: { planoId: string; aPublicar: boolean }): SituacaoDaPublicacao =>
-  m.publicados?.includes(p.planoId) ? 'publicado' : p.aPublicar ? 'aPublicar' : 'nada';
-
-/** A pessoa publicou o plano por um cartão: todos os cartões dele até aqui mostram "Publicado"; os que vierem depois, não. */
-export const comPlanoPublicado = (mensagens: readonly MensagemNaTela[], planoId: string): MensagemNaTela[] =>
-  mensagens.map((m) => ([...m.alteracoes, ...m.publicacoes].some((x) => x.planoId === planoId) ? { ...m, publicados: [...(m.publicados ?? []), planoId] } : m));
-
-/** O plano foi excluído por uma ação confirmada: os cartões dele ficam como na conversa reaberta, sem nada a publicar. */
-export const semOPlano = (mensagens: readonly MensagemNaTela[], planoId: string): MensagemNaTela[] => {
-  const encerrar = <T extends { planoId: string; aPublicar: boolean }>(x: T): T => (x.planoId === planoId ? { ...x, aPublicar: false } : x);
-  return mensagens.map((m) => ({ ...m, alteracoes: m.alteracoes.map(encerrar), publicacoes: m.publicacoes.map(encerrar) }));
-};
 
 export const MOTIVO_NAO_DESFAZ = 'O plano mudou depois desta alteração.';
 
@@ -250,7 +225,7 @@ const doAluno = (rotulo: string, exige: readonly string[], frase: (de: string) =
 const semAluno = (rotulo: string, exige: readonly string[], frase: string): PedidoPronto => ({ rotulo, exige, deAluno: false, texto: () => frase });
 
 /**
- * O que o Over sabe fazer hoje, e ele só consulta: nenhum pedido daqui pede alteração (as ferramentas do pacote `agente` da API), com a permissão que cada uma confere. Ferramenta
+ * Os pedidos prontos, só de consulta (a alteração de rascunho, que vira proposta, a pessoa escreve), com a permissão que cada ferramenta do pacote `agente` da API confere. Ferramenta
  * nova dele = uma linha aqui; o título e a frase do grupo moram em `ajuda/conteudo.ts`, porque a Ajuda diz o mesmo. Na
  * ordem de importância: a tela mostra os `PEDIDOS_POR_GRUPO` primeiros que o perfil pode.
  */
@@ -385,57 +360,16 @@ export function falhaDoEnvio(e: { status: number; codigo?: string | null }, mens
   return { tipo: 'erro', mensagem, repetir: e.status >= 500 || e.status === 429 || e.codigo === 'AGENTE_EM_ANDAMENTO' };
 }
 
-// ---- Ações sensíveis (dinheiro, exclusão, acesso): duas confirmações, uma requisição ----
+// ---- Proposta de alteração no rascunho ----
 
-/** `cobrancaId`: a cobrança que a ação mudou por aqui, para reler e mostrar o que ficou gravado. */
-export interface AcaoNaTela extends AcaoDoAgente {
-  cobrancaId?: string;
-}
+/** A situação de agora: a que veio do servidor envelhece na tela. Quem decide continua sendo ele, ao confirmar. */
+export const situacaoDaProposta = (p: Pick<PropostaDoPlano, 'situacao' | 'expiraEm'>, agora: number): SituacaoDaProposta =>
+  p.situacao === 'ABERTA' && agora >= Date.parse(p.expiraEm) ? 'VENCIDA' : p.situacao;
 
-/** `INCERTA`: o prazo acabou e o servidor ainda não sabe o fim (o processo pode ter caído no meio). */
-export type SituacaoNaTela = SituacaoDaAcao | 'INCERTA';
-const ABERTAS: readonly SituacaoDaAcao[] = ['PROPOSTA', 'CONFIRMADA', 'LIBERADA'];
-
-/** A situação de agora: a que veio do servidor envelhece na tela. Quem decide continua sendo ele, a cada confirmação. */
-export function situacaoNaTela(a: Pick<AcaoDoAgente, 'situacao' | 'expiraEm'>, agora: number): SituacaoNaTela {
-  if (agora < Date.parse(a.expiraEm)) return a.situacao;
-  if (a.situacao === 'EXECUTANDO') return 'INCERTA';
-  return ABERTAS.includes(a.situacao) ? 'EXPIRADA' : a.situacao;
-}
-
-export const TEXTOS_DA_SITUACAO: Readonly<Record<SituacaoNaTela, { selo: string; tom: 'neutro' | 'atencao' | 'perigo' | 'sucesso'; texto: string | null }>> = {
-  PROPOSTA: { selo: 'Falta confirmar', tom: 'atencao', texto: null },
-  CONFIRMADA: { selo: 'Falta confirmar', tom: 'atencao', texto: null },
-  LIBERADA: { selo: 'Não saiu', tom: 'atencao', texto: 'Você confirmou, mas o pedido não saiu e nada mudou. Recuse este cartão e peça de novo ao assistente.' },
-  EXECUTANDO: { selo: 'Sem resposta', tom: 'atencao', texto: 'O pedido saiu e o resultado ainda não chegou. Não faça de novo: confira a situação.' },
-  INCERTA: { selo: 'Confira', tom: 'atencao', texto: 'Não sabemos se foi feito. Confira antes de pedir de novo.' },
-  EXECUTADA: { selo: 'Feito', tom: 'sucesso', texto: null },
-  FALHOU: { selo: 'Não foi feito', tom: 'perigo', texto: 'Se ainda precisar, peça de novo ao assistente.' },
+export const TEXTOS_DA_PROPOSTA: Readonly<Record<SituacaoDaProposta, { selo: string; tom: 'neutro' | 'atencao' | 'sucesso'; texto: string }>> = {
+  ABERTA: { selo: 'Falta confirmar', tom: 'atencao', texto: 'Nada foi gravado. Aplicar muda só o rascunho: o aluno não vê antes de você publicar.' },
+  APLICADA: { selo: 'Aplicada', tom: 'sucesso', texto: 'Está no rascunho. O aluno só vê depois que você publicar.' },
   RECUSADA: { selo: 'Recusada', tom: 'neutro', texto: 'Nada mudou.' },
-  EXPIRADA: { selo: 'Venceu', tom: 'neutro', texto: 'O prazo para confirmar acabou e nada mudou. Se ainda precisar, peça de novo ao assistente.' },
+  VENCIDA: { selo: 'Venceu', tom: 'neutro', texto: 'O prazo para aplicar acabou e nada mudou. Se ainda precisar, peça de novo ao assistente.' },
+  CONFLITO: { selo: 'Plano mudou', tom: 'atencao', texto: 'O plano mudou depois desta prévia e nada foi aplicado. Peça de novo ao assistente.' },
 };
-
-export const TEXTOS_DA_ACAO: Readonly<Record<AcaoSensivel, { pergunta: string; confirmar: string; feito: string; perigo: boolean }>> = {
-  COBRANCA_VENCIMENTO: { pergunta: 'Mudar o vencimento?', confirmar: 'Mudar vencimento', feito: 'Vencimento alterado.', perigo: false },
-  COBRANCA_PAGAMENTO: { pergunta: 'Registrar o pagamento?', confirmar: 'Registrar pagamento', feito: 'Pagamento registrado.', perigo: false },
-  TREINO_EXCLUIR: { pergunta: 'Excluir o treino?', confirmar: 'Excluir treino', feito: 'Treino excluído.', perigo: true },
-  DIETA_EXCLUIR: { pergunta: 'Excluir a dieta?', confirmar: 'Excluir dieta', feito: 'Dieta excluída.', perigo: true },
-  ACESSO_DESATIVAR: { pergunta: 'Desativar o acesso do aluno?', confirmar: 'Desativar acesso', feito: 'Acesso desativado.', perigo: true },
-  ACESSO_REATIVAR: { pergunta: 'Reativar o acesso do aluno?', confirmar: 'Reativar acesso', feito: 'Acesso reativado.', perigo: false },
-};
-
-/** O nome do aluno abre o alvo ("Ana Souza · treino "Ciclo 1""). */
-export const nomeNoAlvo = (alvo: string): string => alvo.split(' · ')[0];
-/** Sem acento nem maiúscula, como o servidor, que confere de novo. */
-export const nomeDigitadoConfere = (alvo: string, digitado: string): boolean =>
-  digitado.trim() !== '' && semAcento(alvo).startsWith(`${semAcento(digitado)} · `);
-
-/** A cobrança ou o plano da rota comum ("/cobrancas/{id}/vencimento", "/planos-treino/{id}?versao=3"). */
-export const alvoDoCaminho = (caminho: string): string | null => /^\/(?:cobrancas|planos-treino|planos-dieta)\/([^/?]+)/.exec(caminho)?.[1] ?? null;
-
-/**
- * A requisição da ação falhou: foi recusada (nada mudou) ou não dá para saber? Queda da rede, prazo e 5xx podem ter vindo
- * depois de o servidor fazer; confirmação já usada quer dizer que outro pedido passou. Na dúvida, nunca "não foi feito".
- */
-export const acaoFoiRecusada = (e: { status: number; codigo?: string | null }): boolean =>
-  e.codigo === 'AGENTE_INDISPONIVEL' || (e.status >= 400 && e.status < 500 && e.codigo !== 'PROPOSTA_JA_USADA');
