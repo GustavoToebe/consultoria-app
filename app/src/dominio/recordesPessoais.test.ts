@@ -173,7 +173,7 @@ describe('recordesDoExercicio (na tela do aluno, sem internet)', () => {
 
   it('posição do seletor: cada uma compara só com ela; a primeira vez na posição não é recorde', () => {
     const na = (id: string) => ({ montagem: { aparelhoId: 'a', apelido: 'A', ajustes: [], esquerdo: [], direito: [], perfil: { id, rotulo: id } } });
-    const pacote = doPacote({ 'x1|p5': melhores([m(60, 10)])! });
+    const pacote = doPacote({ 'x1|a|p5': melhores([m(60, 10)])! });
     const r = recordesDoExercicio(entrada({ recordes: pacote, registros: [reg('s1', 80, 5, na('p3')), reg('s2', 65, 10, na('p5'))] }));
     expect(Object.keys(r)).toEqual(['s2']);
     // Sem posição informada também não herda o recorde de quem tem.

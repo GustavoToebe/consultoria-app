@@ -89,12 +89,13 @@ public class AcessoPausadoInterceptor implements HandlerInterceptor {
         return doAtraso(metodo, caminho) || rotaDoContrato(metodo, caminho);
     }
 
-    /** Lista fechada do contrato vencido: a do ATRASO mais as quatro rotas de envio da fila offline, só POST (D19). */
+    /** Lista fechada do contrato vencido: a do ATRASO mais as cinco rotas de envio da fila offline, só POST (D19). */
     static boolean permitidoComContratoVencido(String metodo, String caminho) {
         return permitido(metodo, caminho) || ("POST".equals(metodo) && ("/aluno/execucoes/lote".equals(caminho)
                 || "/aluno/mobilidade/registros".equals(caminho)
                 || "/aluno/agua".equals(caminho)
-                || "/aluno/sessoes-concluidas".equals(caminho)));
+                || "/aluno/sessoes-concluidas".equals(caminho)
+                || "/aluno/aparelhos".equals(caminho)));
     }
 
     private static boolean rotaDoContrato(String metodo, String caminho) {

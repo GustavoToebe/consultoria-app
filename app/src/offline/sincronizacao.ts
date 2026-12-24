@@ -1,4 +1,5 @@
 import { ErroApi } from '../api/cliente';
+import { anotarEnvio, aposEnvio, edicoesPendentes, type EdicaoDoAparelho, type ResultadoDoAparelho } from '../dominio/aparelhoSincronizado';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { ehRotaNovaIndisponivel } from '../dominio/rotaNovaIndisponivel';
@@ -20,6 +21,9 @@ const LOTE = 300;
 /** O servidor aceita até 100 dias por envio de marcação da dieta. */
 const LOTE_DA_MARCACAO = 100;
 
+/** O servidor aceita até 100 aparelhos por envio. */
+const LOTE_DOS_APARELHOS = 100;
+
 /** Código que a API devolve (403) quando o plano da consultoria não inclui a mobilidade. */
 const FORA_DO_PLANO = 'FUNCIONALIDADE_FORA_DO_PLANO';
 /** O que o aluno lê: neutro, sem falar de plano nem de código de erro. */
@@ -37,9 +41,16 @@ export interface EnvioDeConclusoes {
   aoDesligar?: () => void;
 }
 
+/** Falta de rede, 5xx, 401 e a trava do contrato: fica LOCAL e o ciclo tenta de novo depois (rota nova ausente não). */
+const interrompeOCiclo = (erro: unknown) =>
+  erro instanceof ErroApi && (erro.semConexao || erro.status >= 500 || erro.status === 401 || ehContratoPendente(erro)) && !ehRotaNovaIndisponivel(erro);
+
 /**
  * Envia os registros LOCAL em lotes de até 300, os mais antigos primeiro, e aplica a resposta: ACEITO e
  * IGNORADO_ANTIGO viram ENVIADO; RECUSADO vira FALHOU com o motivo. Uma sincronização por vez.
+ *
+ * Os aparelhos do aluno (E1 1C) vão depois das preferências, um estado por aparelho: aceito fica ENVIADO, versão antiga
+ * vira CONFLITO para o aluno escolher. Sem conexão continua LOCAL.
  *
  * A fila é uma só: no mesmo ciclo vão primeiro as séries de treino, depois os itens de mobilidade marcados, a água do
  * dia e por último os treinos concluídos (cada um na sua rota, com o mesmo formato de resposta). Mobilidade fora do plano (403
@@ -73,6 +84,8 @@ export class Sincronizador {
     private readonly enviarPreferencia?: (preferencia: PreferenciaDeMarcacaoEnvio) => Promise<void>,
     /** Sem ela os recipientes e a meta da água ficam LOCAL. */
     private readonly enviarPreferenciaDeAgua?: (preferencia: PreferenciaDeAguaEnvio) => Promise<void>,
+    /** Sem ela os aparelhos ficam LOCAL. */
+    private readonly enviarAparelhos?: (edicoes: EdicaoDoAparelho[]) => Promise<{ resultados: ResultadoDoAparelho[] }>,
   ) {}
 
   sincronizar(): Promise<ResultadoSincronizacao> {
@@ -141,6 +154,8 @@ export class Sincronizador {
       (alteradoEm) => this.repositorio.marcarPreferenciaDeAguaEnviada(alteradoEm),
     );
     if (daAgua) return daAgua;
+    const dosAparelhos = await this.enviarAparelhosPendentes();
+    if (dosAparelhos) return dosAparelhos;
     const envioDeConclusoes = this.conclusoes;
     let conclusoes: ResultadoSincronizacao = { tipo: 'ok', enviados: 0 };
     // A chave é lida aqui, a cada ciclo: desligada, as conclusões ficam LOCAL e a rota nem é chamada.
@@ -181,6 +196,22 @@ export class Sincronizador {
     return { tipo: 'ok', enviados: series.enviados + mobilidade.enviados + agua.enviados + marcacoes.enviados + conclusoes.enviados + notas.enviados };
   }
 
+  private async enviarAparelhosPendentes(): Promise<ResultadoSincronizacao | null> {
+    if (!this.enviarAparelhos) return null;
+    const edicoes = edicoesPendentes(await this.repositorio.lerAparelhos());
+    for (let i = 0; i < edicoes.length; i += LOTE_DOS_APARELHOS) {
+      const lote = edicoes.slice(i, i + LOTE_DOS_APARELHOS);
+      await this.repositorio.alterarAparelhos((a) => anotarEnvio(a, lote));
+      try {
+        const { resultados } = await this.enviarAparelhos(lote);
+        await this.repositorio.alterarAparelhos((a) => aposEnvio(a, lote, resultados));
+      } catch (erro) {
+        return interrompeOCiclo(erro) ? { tipo: 'semConexao' } : null;
+      }
+    }
+    return null;
+  }
+
   /**
    * Envia uma preferência (marcar alimentos, recipientes da água), se ainda LOCAL. Só falta de rede, 5xx, 401 e a trava do
    * contrato interrompem o ciclo (continua LOCAL); qualquer outra recusa (403, 400, rota nova ausente) deixa LOCAL e segue,
@@ -199,9 +230,7 @@ export class Sincronizador {
       await enviar(paraEnvio(p));
       await marcarEnviada(p.alteradoEm);
     } catch (erro) {
-      if (erro instanceof ErroApi && (erro.semConexao || erro.status >= 500 || erro.status === 401 || ehContratoPendente(erro)) && !ehRotaNovaIndisponivel(erro)) {
-        return { tipo: 'semConexao' };
-      }
+      if (interrompeOCiclo(erro)) return { tipo: 'semConexao' };
     }
     return null;
   }

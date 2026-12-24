@@ -169,8 +169,8 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
 
     // Histórico: recordes com o nome da posição e um gráfico por posição. O id é o que o app criou; a rota do painel
     // guarda o objeto, então muda-se ele e recarrega.
-    const id = ultimoDaSerie(api.pedidos, 'w1')!.montagem!.perfil!.id;
-    Object.assign(api.f.painel!, { recordes: { ate: '2026-10-19', exercicios: { [`${SUPINO}|${id}`]: melhores } } });
+    const { aparelhoId, perfil } = ultimoDaSerie(api.pedidos, 'w1')!.montagem!;
+    Object.assign(api.f.painel!, { recordes: { ate: '2026-10-19', exercicios: { [`${SUPINO}|${aparelhoId}|${perfil!.id}`]: melhores } } });
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Supino inclinado' })).toBeVisible();
     // A partir de 1920 o histórico já está aberto na coluna do apoio, sem botão.

@@ -1,5 +1,7 @@
 import { ErroApi } from '../api/cliente';
 import type { Atualizacao, EtapaRegistrada, LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeAguaEnvio, PreferenciaDeMarcacaoEnvio, RefeicaoMarcada, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
+import { lembrarMontagem } from '../dominio/aparelho';
+import { comPendencias, type EdicaoDoAparelho, type ResultadoDoAparelho } from '../dominio/aparelhoSincronizado';
 import { inicioDaJanelaDeConclusao } from '../dominio/conclusaoDoTreino';
 import { chavePasseio } from '../dominio/passeio';
 import { chaveDoRascunhoDaSerie } from '../dominio/rascunhoDaSerie';
@@ -904,6 +906,54 @@ function item(itemUid: string, extra: Partial<DadosMobilidade> = {}): DadosMobil
  * Mobilidade marcada: a mesma bateria nas duas implementações. Ela entra na mesma fila de envio das séries (mesmo
  * repositório, sincronizador, ciclo e retenção), mas num depósito próprio que o treino não enxerga.
  */
+describe.each(implementacoes)('aparelhos do aluno na fila – %s', (_nome, criarAparelho) => {
+  const montagem = { aparelhoId: 'a1', apelido: 'Inclinado A', ajustes: [{ nome: 'Banco', posicao: 4, limite: 8 }], esquerdo: [], direito: [] };
+  const usar = (repo: RepositorioLocal) =>
+    repo.alterarAparelhos((a) => comPendencias(a, lembrarMontagem(a, 'sup', montagem, '2026-12-20', 'x')));
+  /** Como o servidor: o mesmo conteúdo não sobe a versão. */
+  const servidor = () => {
+    const gravados = new Map<string, number>();
+    const enviar = jest.fn(async (edicoes: EdicaoDoAparelho[]) => ({
+      resultados: edicoes.map(({ versaoBase: _base, ...e }) => {
+        gravados.set(e.id, gravados.get(e.id) ?? 1);
+        return { id: e.id, situacao: 'ACEITO' as const, motivo: null, aparelho: { ...e, versao: gravados.get(e.id)!, ultimas: {} } };
+      }),
+    }));
+    return { gravados, enviar };
+  };
+  const sincronizadorDosAparelhos = (repo: RepositorioLocal, enviar: (e: EdicaoDoAparelho[]) => Promise<{ resultados: ResultadoDoAparelho[] }>) =>
+    new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, undefined, undefined, undefined, enviar);
+
+  it('sincronizar duas vezes não duplica, e sem conexão a edição fica na fila', async () => {
+    const repo = criarAparelho()('u1');
+    await usar(repo);
+    const semRede = sincronizadorDosAparelhos(repo, async () => {
+      throw new ErroApi(0, 'SEM_CONEXAO', 'sem rede');
+    });
+    expect((await semRede.sincronizar()).tipo).toBe('semConexao');
+    expect((await repo.lerAparelhos())[0]).toMatchObject({ situacao: 'LOCAL', versao: 0 });
+    const { gravados, enviar } = servidor();
+    const comRede = sincronizadorDosAparelhos(repo, enviar);
+    await comRede.sincronizar();
+    await comRede.sincronizar();
+    expect(enviar).toHaveBeenCalledTimes(1);
+    expect([...gravados]).toEqual([['a1', 1]]);
+    expect(await repo.lerAparelhos()).toEqual([expect.objectContaining({ id: 'a1', versao: 1, situacao: 'ENVIADO' })]);
+  });
+
+  it('sair apaga; a sessão recusada guarda só o que não foi enviado; outro aluno não vê', async () => {
+    const aparelho = criarAparelho();
+    const ana = aparelho('u1');
+    await usar(ana);
+    expect(await aparelho('u2').lerAparelhos()).toEqual([]);
+    expect(await ana.reterSoAFila()).toBe(1);
+    const volta = aparelho('u1');
+    expect(await volta.lerAparelhos()).toEqual([expect.objectContaining({ id: 'a1', situacao: 'LOCAL', ultimas: {} })]);
+    await volta.apagarTudo();
+    expect(await aparelho('u1').lerAparelhos()).toEqual([]);
+  });
+});
+
 describe.each(implementacoes)('mobilidade na fila de envio – %s', (_nome, criarAparelho) => {
   let aparelho: Aparelho;
   beforeEach(() => {

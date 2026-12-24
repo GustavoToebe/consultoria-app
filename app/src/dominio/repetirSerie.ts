@@ -1,7 +1,7 @@
 import type { Serie } from '../api/tipos';
 import { montagemDaSerie, type MontagemDoAparelho } from './aparelho';
 import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
-import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
+import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, textoDoComponente, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /** Mesma prescrição: tipo, repetições, AMRAP, carga, esforço, técnica, cardio e alvo extra iguais (o % de cada série de preparação muda). */
 export function mesmaPrescricao(a: Serie, b: Serie): boolean {
@@ -70,11 +70,11 @@ export function repeticaoDaAnterior(
   const repeticoes = registroAnterior.repeticoes;
   if (carga === null && repeticoes === null) return null;
   const placas = carga !== null && emPlacas && foiEmPlacas(registroAnterior) ? registroAnterior.placas as number : null;
-  // Carga extra da anterior vai junto (fora das placas): repete a montagem, não só a soma.
-  const extra = carga !== null && placas === null && !emPlacas ? lerCargaExtra(registroAnterior.cargaExtra) : null;
+  // Carga extra da anterior vai junto (em placas, as anilhas por cima delas): repete a montagem, não só a soma.
+  const extra = carga !== null && (placas !== null || !emPlacas) ? lerCargaExtra(registroAnterior.cargaExtra) : null;
   const cargaExtra = extra && somaDaCargaExtra(extra) === carga ? extra : null;
   const partes: string[] = [];
-  if (carga !== null) partes.push(placas !== null ? textoDasPlacas(placas) : cargaExtra ? textoDaCargaExtra(cargaExtra) : textoDaCarga(carga, unidade));
+  if (carga !== null) partes.push(placas !== null ? `${textoDasPlacas(placas)}${cargaExtra ? ` + ${textoDoComponente(cargaExtra.adicional)}` : ''}` : cargaExtra ? textoDaCargaExtra(cargaExtra) : textoDaCarga(carga, unidade));
   if (repeticoes !== null) partes.push(carga !== null ? `× ${repeticoes}` : `${repeticoes} ${repeticoes === 1 ? 'rep' : 'reps'}`);
   return { carga, repeticoes, placas, pesoDaPlacaKg: placas !== null ? registroAnterior.pesoDaPlacaKg as number : null, cargaExtra, montagem: montagemDaSerie(registroAnterior.montagem, { carga, semAnilhas: placas !== null || cargaExtra !== null }), rotulo: `Repetir ${partes.join(' ')}` };
 }

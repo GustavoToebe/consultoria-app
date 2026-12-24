@@ -2132,6 +2132,15 @@ export const guardarPlacasDoAluno = (
     `/aluno/placas/${seg(exercicioId)}`,
     { metodo: "PUT", corpo },
   );
+/** Aluno: os aparelhos dele, com a versão e a última montagem de cada exercício. */
+export const aparelhosDoAluno = () =>
+  requisicao<import("../dominio/aparelhoSincronizado").AparelhoDoServidor[]>("/aluno/aparelhos");
+/** Aluno: edições do cadastro de aparelhos (até 100). Reenviar o mesmo não duplica; versão antiga e diferente volta `CONFLITO`. */
+export const enviarAparelhosDoAluno = (aparelhos: import("../dominio/aparelhoSincronizado").EdicaoDoAparelho[]) =>
+  requisicao<{ resultados: import("../dominio/aparelhoSincronizado").ResultadoDoAparelho[] }>("/aluno/aparelhos", {
+    metodo: "POST",
+    corpo: { aparelhos },
+  });
 /** Treinador (`REGISTRO_LER`): a escolha e o peso da placa dos exercícios do aluno. */
 export const placasDoAlunoParaTreinador = (alunoId: string) =>
   requisicao<import("./tipos").PlacasDoExercicio[]>(

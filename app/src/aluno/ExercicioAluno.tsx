@@ -22,7 +22,7 @@ import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
 import { cabecalhoDoExercicio, contaEmBlocos, indiceDaSerieAtiva, placasDaBase, melhorWsDeHoje, metaDaLinhaDaSerie, recordeDaWs, textoDasSeriesFeitas, textoDoRecordeDaWs } from '../dominio/telaDoExercicio';
 import { acompanharPendente, digitarPendente, type ValorPendente } from '../dominio/valorPendente';
 import { videoValido } from '../dominio/video';
-import { usePlacasDoExercicio } from '../offline/AlunoProvider';
+import { useAparelhosDoAluno, usePlacasDoExercicio } from '../offline/AlunoProvider';
 import type { RegistroLocal } from '../offline/repositorioLocal';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, LARGURA_FORMULARIO, RAIO } from '../tema/tokens';
@@ -181,6 +181,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const unidade = useUnidadeDeCarga();
   const { avisar } = useAviso();
   const { cores, variante, preferencias } = useTema();
+  const { aparelhos } = useAparelhosDoAluno();
   const area = useAreaDaTela();
   const e = p.exercicio;
   const [comoFazerAberto, abrirComoFazer] = useState(false);
@@ -254,8 +255,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     const id = e.exercicioId;
     if (p.previa || !id) return null;
     const daUltimaVez = lerMontagem(anteriorDaSerie(ultima, e, i)?.montagem);
-    const anterior = lerMontagem(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.montagem : null) ?? ultimaMontagemDe(preferencias.aparelhos, id)
-      ?? (preferencias.aparelhos.some((a) => a.id === daUltimaVez?.aparelhoId && a.arquivado) ? null : daUltimaVez);
+    const anterior = lerMontagem(i > 0 ? p.registroDe(e.series[i - 1]!.uid)?.montagem : null) ?? ultimaMontagemDe(aparelhos, id)
+      ?? (aparelhos.some((a) => a.id === daUltimaVez?.aparelhoId && a.arquivado) ? null : daUltimaVez);
     return { exercicioId: id, exercicio: e.nome, data: p.data, anterior, daUltimaVez };
   };
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);

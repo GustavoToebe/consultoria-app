@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import {
   arquivarAparelho, comCadastro, lembrarMontagem, mudancaDePosicao, textoDaMontagem, totalDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia,
 } from '../dominio/aparelho';
-import { useTema } from '../tema/TemaProvider';
+import { useAparelhosDoAluno } from '../offline/AlunoProvider';
 import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { Texto } from '../ui/Texto';
@@ -33,14 +33,15 @@ export function AparelhoDaSerie({ numero, exercicioId, exercicio, data, montagem
   /** `totalKg` nulo = a carga da série não muda (pino, ou um lado só). */
   aoMudar: (m: MontagemDoAparelho | null, totalKg: number | null) => void;
 }) {
-  const { preferencias, escolherPreferencia } = useTema();
+  const { aparelhos, alterar } = useAparelhosDoAluno();
   const unidade = useUnidadeDeCarga();
   const [aberta, setAberta] = useState(false);
   // Os nomes (apelido e posição) são os de agora: repetir uma série antiga não desfaz o renomear.
-  const deAgora = (m: MontagemDoAparelho) => comCadastro(m, preferencias.aparelhos);
+  const deAgora = (m: MontagemDoAparelho) => comCadastro(m, aparelhos);
   const sugerida = anterior ? deAgora(semAnilhas ? { ...anterior, esquerdo: [], direito: [] } : anterior) : null;
   const usar = (m: MontagemDoAparelho, perfis?: PerfilDeResistencia[]) => {
-    escolherPreferencia({ aparelhos: lembrarMontagem(preferencias.aparelhos, exercicioId, m, data, new Date().toISOString(), perfis) });
+    const em = new Date().toISOString();
+    void alterar((atuais) => lembrarMontagem(atuais, exercicioId, m, data, em, perfis));
     aoMudar(m, totalDaMontagem(m));
     setAberta(false);
   };
@@ -64,7 +65,7 @@ export function AparelhoDaSerie({ numero, exercicioId, exercicio, data, montagem
       </View>
       {aberta ? (
         <FolhaDoAparelho numero={numero} exercicioId={exercicioId} exercicio={exercicio} atual={naFolha} semAnilhas={semAnilhas} aoUsar={usar}
-          aoArquivar={(id) => escolherPreferencia({ aparelhos: arquivarAparelho(preferencias.aparelhos, id) })} aoFechar={() => setAberta(false)} />
+          aoArquivar={(id) => void alterar((atuais) => arquivarAparelho(atuais, id))} aoFechar={() => setAberta(false)} />
       ) : null}
     </View>
   );

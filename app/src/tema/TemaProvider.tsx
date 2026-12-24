@@ -195,8 +195,8 @@ export function TemaProvider({ children }: { children: ReactNode }) {
       preferenciasLidas,
       fatorTexto: fatorDoTexto(preferencias.tamanhoTexto),
       escolherPreferencia: gravar,
-      // A academia, o tipo de equipamento e os aparelhos são cadastro do aluno, não aparência: "Restaurar padrão" não os apaga.
-      restaurarPadrao: () => gravar({ ...PREFERENCIAS_PADRAO, academia: preferencias.academia, tipoDeEquipamentoPorExercicio: preferencias.tipoDeEquipamentoPorExercicio, aparelhos: preferencias.aparelhos }),
+      // A academia e o tipo de equipamento são cadastro do aluno, não aparência: "Restaurar padrão" não os apaga.
+      restaurarPadrao: () => gravar({ ...PREFERENCIAS_PADRAO, academia: preferencias.academia, tipoDeEquipamentoPorExercicio: preferencias.tipoDeEquipamentoPorExercicio }),
     };
   }, [preferencias, preferenciasLidas, sessao.marca, esquemaDoAparelho, gravar]);
 

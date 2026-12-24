@@ -10,6 +10,7 @@ import { ehSerieDeTrabalho, melhorUltimaCarga } from '../dominio/cargas';
 import { configDoTreino } from '../dominio/metodologia';
 import { semCargaNaSerieIlegivel } from '../dominio/modoDeCarga';
 import { normalizarTreino } from '../dominio/editorTreino';
+import { grupoDaMontagem } from '../dominio/aparelho';
 import { chaveDaBaseDoDia, exercicioDoDia, foiTrocado, podeTrocarNoDia } from '../dominio/exercicioDoDia';
 import { hojeIso } from '../dominio/formatos';
 import { rascunhoDaSerie, type MudancaDoRascunho, type ReferenciaDaSerie } from '../dominio/rascunhoDaSerie';
@@ -114,7 +115,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     let ultima: UltimaCarga | null = doServidor && doServidor.data < data ? doServidor : null;
     for (const r of aluno.registros) {
       if ((exercicioId ? r.exercicioId === exercicioId : r.exercicioUid === uidLivre) && r.trabalho && r.carga != null && r.data < data) {
-        ultima = melhorUltimaCarga(ultima, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, ...(r.montagem?.perfil && { perfilId: r.montagem.perfil.id }) });
+        ultima = melhorUltimaCarga(ultima, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, ...(r.montagem && { perfilId: grupoDaMontagem(r.montagem) }) });
       }
     }
     return ultima;
@@ -125,7 +126,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     let melhor: UltimaCarga | null = null;
     for (const r of aluno.registros) {
       if (r.exercicioUid === e.uid && r.data === data && r.trabalho && r.concluida && r.carga != null) {
-        melhor = melhorUltimaCarga(melhor, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, ...(r.montagem?.perfil && { perfilId: r.montagem.perfil.id }) });
+        melhor = melhorUltimaCarga(melhor, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null, cargaExtra: r.cargaExtra ?? null, ...(r.montagem && { perfilId: grupoDaMontagem(r.montagem) }) });
       }
     }
     return melhor;

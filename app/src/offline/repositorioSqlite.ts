@@ -8,6 +8,7 @@ import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
 import { lerCargaExtra } from '../dominio/unidadeDeCarga';
 import { lerMontagem } from '../dominio/aparelho';
+import { lerAparelhosLocais, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import {
   filaRetidaVenceu,
   limiteGuardados,
@@ -36,6 +37,7 @@ import {
   type RascunhoAtualizacao,
   type ResultadoEnvio,
   type SituacaoDaFilaRetida,
+  aparelhosRetidos,
 } from './repositorioLocal';
 
 interface LinhaRegistro {
@@ -1136,6 +1138,18 @@ export class RepositorioSqlite implements RepositorioLocal {
     return this.emFila(undefined, (b) => this.gravarDocumento(b, 'placasDoAluno', placas));
   }
 
+  lerAparelhos(): Promise<AparelhoLocal[]> {
+    return this.emFila<AparelhoLocal[]>([], async (b) => lerAparelhosLocais(await this.lerDocumento<unknown>(b, 'aparelhos')));
+  }
+
+  alterarAparelhos(mudar: (atuais: AparelhoLocal[]) => AparelhoLocal[]): Promise<AparelhoLocal[]> {
+    return this.emFila<AparelhoLocal[]>([], async (b) => {
+      const novos = mudar(lerAparelhosLocais(await this.lerDocumento<unknown>(b, 'aparelhos')));
+      await this.gravarDocumento(b, 'aparelhos', novos);
+      return novos;
+    });
+  }
+
   // ---- Fila de mídia do treino (tabela própria; o envio espera a sessão concluída ser aceita) ----
 
   listarMidias(): Promise<MidiaPendente[]> {
@@ -1325,7 +1339,9 @@ export class RepositorioSqlite implements RepositorioLocal {
         const daAgua = await this.lerDocumento<PreferenciaDeAguaLocal>(t, 'preferenciaDeAgua');
         // Lida antes de o `kv` ser limpo: reter de novo sem ter retomado (o "Sair" na pausa) não renova o prazo.
         const marca = await this.lerDocumento<MarcaDaFilaRetida>(t, 'filaRetida');
+        const aparelhos = aparelhosRetidos(lerAparelhosLocais(await this.lerDocumento<unknown>(t, 'aparelhos')));
         await this.apagarDadosDaPessoa(t);
+        if (aparelhos.length) await this.gravarDocumento(t, 'aparelhos', aparelhos);
         if (preferencia?.situacao === 'LOCAL') await this.gravarDocumento(t, 'preferenciaDeMarcacao', preferencia);
         if (daAgua?.situacao === 'LOCAL') await this.gravarDocumento(t, 'preferenciaDeAgua', daAgua);
         await t.rodar("delete from registro where situacao <> 'LOCAL'");
@@ -1338,7 +1354,7 @@ export class RepositorioSqlite implements RepositorioLocal {
             '(select count(*) from sessao_concluida) + (select count(*) from agua_do_dia) + ' +
             '(select count(*) from marcacao_da_dieta) as n',
         )) ?? { n: 0 };
-        const preferencias = (preferencia?.situacao === 'LOCAL' ? 1 : 0) + (daAgua?.situacao === 'LOCAL' ? 1 : 0);
+        const preferencias = (preferencia?.situacao === 'LOCAL' ? 1 : 0) + (daAgua?.situacao === 'LOCAL' ? 1 : 0) + aparelhos.length;
         if (n > 0 || preferencias > 0) await this.gravarDocumento(t, 'filaRetida', { desde: marca?.desde ?? this.agora().toISOString() });
         return n + preferencias;
       });

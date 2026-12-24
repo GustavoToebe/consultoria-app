@@ -12,6 +12,7 @@ import { ANILHAS_COMUNS } from '../dominio/cargasPossiveis';
 import { numeroParaTela } from '../dominio/formatos';
 import { novoUid } from '../dominio/uid';
 import { textoDaCarga } from '../dominio/unidadeDeCarga';
+import { useAparelhosDoAluno } from '../offline/AlunoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
@@ -48,9 +49,10 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
   aoFechar: () => void;
 }) {
   const { preferencias } = useTema();
+  const { aparelhos } = useAparelhosDoAluno();
   const unidade = useUnidadeDeCarga();
-  const lista = aparelhosDoExercicio(preferencias.aparelhos, exercicioId);
-  const guardado = atual ? preferencias.aparelhos.find((a) => a.id === atual.aparelhoId) : undefined;
+  const lista = aparelhosDoExercicio(aparelhos, exercicioId);
+  const guardado = atual ? aparelhos.find((a) => a.id === atual.aparelhoId) : undefined;
   // De um aparelho que este celular ainda não conhece (veio do servidor): o id dele continua e ele aparece na escolha.
   const doServidor = atual && !guardado ? atual : null;
   // Arquivado abre como "novo"; o apelido igual o traz de volta (abaixo).
@@ -64,13 +66,13 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
   const { fechar, aviso } = useFecharComAviso(true, alterado, aoFechar);
   const mudar = (parcial: Partial<FormularioDaMontagem>) => setF((antes) => ({ ...antes, ...parcial }));
   // Digitar o apelido de um arquivado reaproveita o id dele (é o mesmo aparelho de volta).
-  const arquivado = id === NOVO ? preferencias.aparelhos.find((a) => a.arquivado && a.apelido.toLowerCase() === f.apelido.trim().toLowerCase()) : undefined;
+  const arquivado = id === NOVO ? aparelhos.find((a) => a.arquivado && a.apelido.toLowerCase() === f.apelido.trim().toLowerCase()) : undefined;
   const idFinal = id === NOVO ? (arquivado?.id ?? idNovo) : id;
   const { montagem, erros } = montagemDoFormulario(f, idFinal);
   const perfis = perfisDoFormulario(f);
 
   const escolher = (novo: string) => {
-    const a = preferencias.aparelhos.find((x) => x.id === novo);
+    const a = aparelhos.find((x) => x.id === novo);
     // A última montagem dele neste exercício; sem ela, só os ajustes de outro exercício (as anilhas não passam).
     const deOutro = Object.values(a?.ultimas ?? {}).sort((x, y) => (x.data < y.data ? 1 : -1))[0]?.montagem;
     const daqui = a?.ultimas[exercicioId]?.montagem ?? (deOutro ? { ...deOutro, esquerdo: [], direito: [] } : null) ?? (novo === doServidor?.aparelhoId ? doServidor : null);

@@ -3,10 +3,12 @@ package br.com.treinos.api.execucao;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.AjusteDoAparelho;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.AnilhaNoSuporte;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.MontagemDoAparelho;
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.PerfilDeResistencia;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.SuporteDeAnilhas;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Montagem do aparelho (V202, {@code docs/planos/registro-e-acompanhamento-21-12.md}, passo 2). Espelho de
@@ -23,6 +25,7 @@ public final class RegrasDeMontagem {
     static final int ANILHAS_POR_SUPORTE_MAXIMO = 12;
     static final int QUANTIDADE_MAXIMA = 20;
     static final int ROTULO_DO_PERFIL_MAXIMO = 20;
+    static final int PERFIS_MAXIMO = 20;
     private static final BigDecimal ANILHA_MAXIMA = new BigDecimal("1000");
 
     private RegrasDeMontagem() {
@@ -53,9 +56,19 @@ public final class RegrasDeMontagem {
     }
 
     private static BigDecimal lado(List<SuporteDeAnilhas> suportes) {
-        return suportes.stream().flatMap(s -> s.anilhas().stream())
-                .map(a -> a.kg().multiply(BigDecimal.valueOf(a.quantidade())))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return soma(suportes.stream().flatMap(s -> s.anilhas().stream()));
+    }
+
+    static BigDecimal soma(Stream<AnilhaNoSuporte> anilhas) {
+        return anilhas.map(a -> a.kg().multiply(BigDecimal.valueOf(a.quantidade()))).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** O cadastro do aparelho (apelido, ajustes e posições do seletor), com os mesmos limites da montagem. */
+    public static boolean cadastroValido(String id, String apelido, List<AjusteDoAparelho> ajustes, List<PerfilDeResistencia> perfis) {
+        return texto(id, 64) && texto(apelido, APELIDO_MAXIMO) && cabe(ajustes, AJUSTES_MAXIMO) && cabe(perfis, PERFIS_MAXIMO)
+                && ajustes.stream().allMatch(RegrasDeMontagem::ajusteValido)
+                && perfis.stream().allMatch(p -> texto(p.id(), 64) && texto(p.rotulo(), ROTULO_DO_PERFIL_MAXIMO))
+                && perfis.stream().map(PerfilDeResistencia::id).distinct().count() == perfis.size();
     }
 
     private static boolean texto(String valor, int maximo) {
@@ -78,7 +91,7 @@ public final class RegrasDeMontagem {
                 && s.anilhas().stream().allMatch(RegrasDeMontagem::anilhaValida);
     }
 
-    private static boolean anilhaValida(AnilhaNoSuporte a) {
+    static boolean anilhaValida(AnilhaNoSuporte a) {
         return a.kg() != null && a.kg().signum() > 0 && a.kg().compareTo(ANILHA_MAXIMA) <= 0 && a.kg().stripTrailingZeros().scale() <= 2
                 && a.quantidade() != null && a.quantidade() > 0 && a.quantidade() <= QUANTIDADE_MAXIMA;
     }
