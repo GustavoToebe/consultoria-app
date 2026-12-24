@@ -12,7 +12,7 @@ import { ROTAS_IMPORTACAO } from './dados-b/importacao';
 import { ROTAS_AUTOMACOES } from './dados-b/automacoes';
 import { POST_ABERTO, ROTAS_POSTS } from './dados-b/posts';
 import { ROTAS_SATISFACAO, ROTAS_SATISFACAO_NAO_CONFIGURADA, ROTAS_SATISFACAO_SEM_RESPOSTAS } from './dados-b/satisfacao';
-import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
+import { DIETA, MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
 import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionarios';
 
 /** Modelos e regras de quem edita (a base só lê contratos): os pontos de partida e o formulário do prazo. */
@@ -39,6 +39,27 @@ const modeloVer = (nome: string, id: string, pronta: string | RegExp): RotaDoPai
 /** Os painéis `chaves` já recolhidos neste aparelho (a preferência `paineisRecolhidos`), antes de abrir a rota. */
 const recolhidos = (...chaves: string[]) => (page: Page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
   [TREINADOR.id, chaves] as const);
+/** A folha "Lista de compras" do modelo de dieta, aberta e com a contagem esperada de itens. */
+const listaDeCompras = (itens: number): RotaDoPainel['modal'] => ({
+  seletor: '[role="dialog"]',
+  abrir: async (page) => {
+    await page.getByRole('button', { name: 'Lista de compras', exact: true }).click();
+    const folha = page.getByRole('dialog', { name: 'Lista de compras' });
+    await folha.getByText('Itens da lista', { exact: true }).waitFor();
+    await folha.getByText(`${itens} itens · 7 dias`, { exact: true }).waitFor();
+  },
+});
+/** O mesmo modelo com uma ceia de 16 itens manuais: 25 itens na lista (24/12, a folha batia no teto da altura em 3440×1440). */
+const DIETA_LONGA = {
+  ...MODELO.PLANO_DIETA,
+  conteudo: { ...DIETA, refeicoes: [...DIETA.refeicoes, {
+    uid: 'ceia', nome: 'Ceia', horario: '22:00', observacao: null, modoDePreparo: null,
+    opcoes: [{ uid: 'ceia-0', rotulo: 'A', itens: Array.from({ length: 16 }, (_, i) => ({
+      uid: `ceia-i${i}`, alimentoId: null, nome: `Item fictício da ceia ${i + 1}`, quantidade: 10 * (i + 1), unidade: 'g' as const,
+      kcal: null, proteina: null, carboidrato: null, gordura: null, manual: true,
+    })) }],
+  }] },
+};
 const questionario = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: QUESTIONARIO, nome: `Questionário · ${nome}`, caminho: `/treinador/planejamento/questionario/${id}`, api: ROTAS_DOS_QUESTIONARIOS, pronta });
 /** O item aberto da mobilidade (11/12): abre o 1º item da seção em edição; a medida vê os campos na largura do item. */
@@ -128,14 +149,11 @@ export const ROTAS_B: RotaDoPainel[] = [
   {
     // 15/12: o botão saiu do editor da dieta do aluno (a lista abre no "Ver como o aluno"); o do modelo de dieta ficou.
     arquivo: MODELO_ID, nome: 'Modelo · Dieta · Lista de compras', caminho: `/treinador/planejamento/modelo/${MODELO.PLANO_DIETA.id}/editar`,
-    api: ROTAS_DO_PLANEJAMENTO, pronta: /Lanche da tarde/,
-    modal: {
-      seletor: '[role="dialog"]',
-      abrir: async (page) => {
-        await page.getByRole('button', { name: 'Lista de compras', exact: true }).click();
-        await page.getByRole('dialog', { name: 'Lista de compras' }).getByText('Itens da lista', { exact: true }).waitFor();
-      },
-    },
+    api: ROTAS_DO_PLANEJAMENTO, pronta: /Lanche da tarde/, modal: listaDeCompras(9),
+  },
+  {
+    arquivo: MODELO_ID, nome: 'Modelo · Dieta · Lista de compras longa', caminho: `/treinador/planejamento/modelo/${MODELO.PLANO_DIETA.id}/editar`,
+    api: { ...ROTAS_DO_PLANEJAMENTO, 'GET /receitas/{id}': { corpo: DIETA_LONGA } }, pronta: /Lanche da tarde/, modal: listaDeCompras(25),
   },
   { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · alimento aberto', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
     api: ROTAS_DA_DIETA_COM_SUBSTITUTOS, pronta: /Lanche da tarde/, depoisDeAbrir: abrirAlimentoDaDieta },

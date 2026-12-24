@@ -57,6 +57,14 @@ Estado local sem commit sobre `origin/main` fa54b3f3 (11/12/2026). Vale enquanto
 - Capturas de tela: dispensadas no pedido.
 
 ## O que ficou para trás
-- D12: decidir entre esticar o cartão do feedback em 3440×1440 ou manter a exceção do guarda (Gustavo).
+- ~~D12: esticar o cartão do feedback em 3440×1440 ou manter a exceção do guarda.~~ Decidida em 24/12: esticar (seção abaixo).
 - Abas do painel da prescrição em 1280 com o menu aberto: passam 3 px da largura e rolam com a seta ‹ › da `FaixaRolavel`
   (o vão entre as abas é da peça `ui/Abas`; mudar é design system).
+
+## Feedback até a base na janela alta (24/12, decisão do Gustavo; substitui o "altura do conteúdo" do item 3 e a D12)
+Branch `vaos-tela-larga` (base `origin/main` afbe8a69f), sem commit no momento do registro.
+- Só em janela de 1150 px de altura ou mais (`dominio/revisaoDaAtualizacao.alturaMinimaDoFeedback`, a mesma medida das listas do Início); nas mais baixas, a altura do conteúdo, como antes.
+- O cartão vai até a base da janela ou até o fim da coluna principal, o que vier antes; a sobra vira caixa de texto, com o contador e os botões na base. Sem rolagem própria; continua grudando ao rolar. O feedback já enviado e o aviso de sem permissão também esticam.
+- Exceção `FEEDBACK_EM_3440` retirada do guarda: as quatro entradas da revisão verdes em todas as resoluções, menu aberto e recolhido.
+- `revisao-da-atualizacao.spec.ts` e `revisao-respostas-em-cartoes.spec.ts` verdes, menos o caso novo "janela alta", que falhou por esperar a base da janela quando o conteúdo acaba antes. O teste foi corrigido e **ainda não rodou** (fila de testes sem vaga): conferir na CI.
+- Capturas vistas: 3440 e 2560 claro, 1920 escuro, 3440 escuro com a prescrição ao lado. O estado "revisada" esticado não foi visto.
