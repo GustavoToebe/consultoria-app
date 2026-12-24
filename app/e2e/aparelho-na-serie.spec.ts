@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Serie, Sessao } from '../src/api/tipos';
 import { abrirSerie, sessaoFalsa } from './aluno';
-import { ALUNO } from './api-falsa';
+import { ALUNO, json } from './api-falsa';
 import { capturar, prepararAluno, semRolagemHorizontal, SUPINO, ultimoDaSerie } from './placasDoAluno';
 
 /**
@@ -103,6 +103,50 @@ for (const largura of [390, 1280]) {
     await abrirSerie(page, 3);
     await expect(page.getByRole('button', { name: /^Usar Inclinado .* na série 3$/ })).toBeVisible();
     await semRolagemHorizontal(page);
+    expect(api.naoTratadas).toEqual([]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
+
+/** Duas versões do cadastro (outro celular gravou antes): a série avisa, a folha mostra a diferença e a escolha decide. */
+for (const escolha of ['deste aparelho', 'do servidor'] as const) {
+  test(`aparelho em conflito: prévia e ficar com o ${escolha}`, async ({ page }) => {
+    type Edicao = Record<string, unknown> & { id: string; versaoBase: number; apelido: string };
+    const api = await prepararAluno(page, {
+      sessoes: plano(),
+      rotas: () => ({
+        'POST /aluno/aparelhos': (pedido, route) => {
+          const { versaoBase, ...cadastro } = (pedido.corpo as { aparelhos: Edicao[] }).aparelhos[0]!;
+          const primeiro = versaoBase === 0;
+          const aparelho = { ...cadastro, ...(primeiro && { apelido: 'Janela' }), versao: primeiro ? 2 : versaoBase + 1, ultimas: {} };
+          return json(route, { resultados: [{ id: cadastro.id, situacao: primeiro ? 'CONFLITO' : 'ACEITO', motivo: null, aparelho }] });
+        },
+      }),
+    });
+    const enviosDoCadastro = () => api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/aluno/aparelhos').map((p) => (p.corpo as { aparelhos: Edicao[] }).aparelhos[0]!);
+    await page.goto(SUPINO_DO_DIA);
+    await page.getByRole('button', { name: 'Aparelho da série 1' }).click();
+    await campo(page, 'Apelido').fill('Inclinado A');
+    await folha(page).getByRole('button', { name: 'Usar na série 1' }).click();
+
+    await expect(page.getByText('Um aparelho tem duas versões: abra para escolher qual fica.')).toBeVisible();
+    await page.getByRole('button', { name: 'Alterar aparelho da série 1' }).click();
+    await expect(folha(page).getByText('"Inclinado A" mudou em outro aparelho')).toBeVisible();
+    await expect(folha(page).getByText('Neste aparelho: Inclinado A')).toBeVisible();
+    await expect(folha(page).getByText('No servidor: Janela')).toBeVisible();
+    await capturar(page, `aparelho-conflito-${escolha.replaceAll(' ', '-')}`);
+    await semRolagemHorizontal(page);
+    await folha(page).getByRole('button', { name: `Ficar com o Inclinado A ${escolha === 'do servidor' ? 'do servidor' : 'deste aparelho'}` }).click();
+    await expect(folha(page).getByText('No servidor: Janela')).toHaveCount(0);
+
+    if (escolha === 'do servidor') {
+      await expect(campo(page, 'Apelido')).toHaveValue('Janela');
+      await folha(page).getByRole('button', { name: 'Usar na série 1' }).click();
+      await expect(page.getByText('Aparelho: Janela')).toBeVisible();
+      expect(enviosDoCadastro()).toHaveLength(1);
+    } else {
+      await expect.poll(() => enviosDoCadastro().at(-1)).toMatchObject({ versaoBase: 2, apelido: 'Inclinado A' });
+    }
     expect(api.naoTratadas).toEqual([]);
     expect(api.errosDaPagina).toEqual([]);
   });

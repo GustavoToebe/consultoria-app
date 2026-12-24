@@ -216,7 +216,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // Placas por exercício (V131): nenhuma escolha nos testes que não conferem isso (`rotasDePlacasETrocaLivre` troca).
     'GET /aluno/placas': { corpo: [] },
     'GET /alunos/{id}/placas': { corpo: [] },
-    // Aparelhos do aluno (V237): nada no servidor; o envio do cadastro é aceito como veio.
+    // Aparelhos do aluno (V270): nada no servidor; o envio do cadastro é aceito como veio.
     'GET /aluno/aparelhos': { corpo: [] },
     'POST /aluno/aparelhos': (pedido, route) => {
       const { aparelhos } = pedido.corpo as { aparelhos: ({ id: string; versaoBase: number } & Record<string, unknown>)[] };

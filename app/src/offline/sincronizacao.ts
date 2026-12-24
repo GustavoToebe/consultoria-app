@@ -49,9 +49,6 @@ const interrompeOCiclo = (erro: unknown) =>
  * Envia os registros LOCAL em lotes de até 300, os mais antigos primeiro, e aplica a resposta: ACEITO e
  * IGNORADO_ANTIGO viram ENVIADO; RECUSADO vira FALHOU com o motivo. Uma sincronização por vez.
  *
- * Os aparelhos do aluno (E1 1C) vão depois das preferências, um estado por aparelho: aceito fica ENVIADO, versão antiga
- * vira CONFLITO para o aluno escolher. Sem conexão continua LOCAL.
- *
  * A fila é uma só: no mesmo ciclo vão primeiro as séries de treino, depois os itens de mobilidade marcados, a água do
  * dia e por último os treinos concluídos (cada um na sua rota, com o mesmo formato de resposta). Mobilidade fora do plano (403
  * `FUNCIONALIDADE_FORA_DO_PLANO`) vira FALHOU com o motivo, em vez de tentar de novo em laço, e nunca encerra a sessão.
@@ -64,6 +61,9 @@ const interrompeOCiclo = (erro: unknown) =>
  * o ciclo nem as tenta. O 503 `RETORNO_INDISPONIVEL` em pleno envio é a mesma coisa: avisa `aoDesligar`, a conclusão que
  * provocou o 503 continua LOCAL, não há segunda tentativa no ciclo e séries e mobilidade não são afetadas. Quando a chave
  * volta, o próximo ciclo as envia com o mesmo `id`.
+ *
+ * Os aparelhos do aluno (E1 1C) vão por último (um 5xx deles não segura o treino), um estado por aparelho: aceito fica
+ * ENVIADO, versão antiga vira CONFLITO para o aluno escolher. Sem conexão continua LOCAL.
  */
 export class Sincronizador {
   private rodando: Promise<ResultadoSincronizacao> | null = null;
@@ -154,8 +154,6 @@ export class Sincronizador {
       (alteradoEm) => this.repositorio.marcarPreferenciaDeAguaEnviada(alteradoEm),
     );
     if (daAgua) return daAgua;
-    const dosAparelhos = await this.enviarAparelhosPendentes();
-    if (dosAparelhos) return dosAparelhos;
     const envioDeConclusoes = this.conclusoes;
     let conclusoes: ResultadoSincronizacao = { tipo: 'ok', enviados: 0 };
     // A chave é lida aqui, a cada ciclo: desligada, as conclusões ficam LOCAL e a rota nem é chamada.
@@ -193,6 +191,8 @@ export class Sincronizador {
       );
       if (notas.tipo !== 'ok') return notas;
     }
+    const dosAparelhos = await this.enviarAparelhosPendentes();
+    if (dosAparelhos) return dosAparelhos;
     return { tipo: 'ok', enviados: series.enviados + mobilidade.enviados + agua.enviados + marcacoes.enviados + conclusoes.enviados + notas.enviados };
   }
 

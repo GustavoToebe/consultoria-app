@@ -51,6 +51,7 @@ export function AparelhoDaSerie({ numero, exercicioId, exercicio, data, montagem
 
   return (
     <View testID={`aparelho-${numero}`} style={estilos.bloco}>
+      {aparelhos.some((a) => a.conflito) ? <Texto variante="pequeno">Um aparelho tem duas versões: abra para escolher qual fica.</Texto> : null}
       {mostrada ? <Texto numerico variante="pequeno">{montagem ? 'Aparelho' : 'Da última vez'}: {textoDaMontagem(mostrada, unidade)}</Texto> : null}
       {mudou ? <Texto numerico variante="pequeno">{mudou}</Texto> : null}
       <View style={estilos.acoes}>

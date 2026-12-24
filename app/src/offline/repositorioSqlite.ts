@@ -8,7 +8,7 @@ import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
 import { lerCargaExtra } from '../dominio/unidadeDeCarga';
 import { lerMontagem } from '../dominio/aparelho';
-import { lerAparelhosLocais, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
+import { lerAparelhosLocais, reenviarAparelhos, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import {
   filaRetidaVenceu,
   limiteGuardados,
@@ -1298,7 +1298,10 @@ export class RepositorioSqlite implements RepositorioLocal {
         const agua = await t.rodar("update agua_do_dia set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
         const marcacoes = await t.rodar("update marcacao_da_dieta set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
         const notas = await t.rodar("update nota_de_exercicio set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
-        return series.alteradas + mobilidade.alteradas + conclusoes.alteradas + agua.alteradas + marcacoes.alteradas + notas.alteradas;
+        const aparelhos = lerAparelhosLocais(await this.lerDocumento<unknown>(t, 'aparelhos'));
+        const falhos = aparelhos.filter((a) => a.situacao === 'FALHOU').length;
+        if (falhos) await this.gravarDocumento(t, 'aparelhos', reenviarAparelhos(aparelhos));
+        return series.alteradas + mobilidade.alteradas + conclusoes.alteradas + agua.alteradas + marcacoes.alteradas + notas.alteradas + falhos;
       }),
     );
   }

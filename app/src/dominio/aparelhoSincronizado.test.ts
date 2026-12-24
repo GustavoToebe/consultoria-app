@@ -74,6 +74,9 @@ describe('sincronização dos aparelhos', () => {
     // Resposta velha do GET não desfaz o que o envio já confirmou.
     const na2 = aposEnvio(usar(meu, montagem('Janela'), '2026-12-21'), edicoesPendentes(usar(meu, montagem('Janela'), '2026-12-21')), aceito(2, 'Janela'));
     expect(fundirDoServidor(na2, [doServidor(1)])[0]).toMatchObject({ versao: 2, apelido: 'Janela' });
+    // Nem quando o conteúdo velho é igual ao que o aluno voltou a digitar: a edição continua na fila, sobre a versão 2.
+    const voltou = usar(na2, montagem(), '2026-12-23');
+    expect(fundirDoServidor(voltou, [doServidor(1)])[0]).toMatchObject({ versao: 2, situacao: 'LOCAL' });
   });
 
   it('o guardado no celular é conferido; a lista antiga sem versão volta como pendente', () => {

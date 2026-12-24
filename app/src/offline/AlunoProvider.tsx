@@ -343,6 +343,8 @@ interface ValorAluno {
   /** Grava a mudança no aparelho (`lembrarMontagem`, `arquivarAparelho`) e envia o que mudou de cadastro. */
   alterarAparelhos: (mudar: (atuais: AparelhoLocal[]) => Aparelho[]) => Promise<void>;
   resolverConflitoDoAparelho: (id: string, escolha: 'APARELHO' | 'SERVIDOR') => Promise<void>;
+  /** Aparelhos que o servidor recusou (o `motivo` diz por quê); "Tentar de novo" reenvia. */
+  falhasDeAparelhos: AparelhoLocal[];
   sincronizarAgora: () => Promise<void>;
   tentarDeNovo: () => Promise<void>;
 }
@@ -1351,6 +1353,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
 
   const tentarDeNovo = useCallback(async () => {
     await repositorio.reenviarFalhas();
+    setAparelhos(await repositorio.lerAparelhos());
     await sincronizar();
   }, [repositorio, sincronizar]);
 
@@ -1432,6 +1435,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       aparelhos,
       alterarAparelhos,
       resolverConflitoDoAparelho,
+      falhasDeAparelhos: aparelhos.filter((a) => a.situacao === 'FALHOU'),
       sincronizarAgora: sincronizar,
       tentarDeNovo,
     };

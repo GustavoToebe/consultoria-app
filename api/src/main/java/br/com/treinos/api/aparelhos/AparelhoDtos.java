@@ -26,7 +26,7 @@ public final class AparelhoDtos {
     public record UltimaMontagem(MontagemDoAparelho montagem, LocalDate data, Instant em) {
     }
 
-    /** {@code ultimas}: por exercício da biblioteca. */
+    /** {@code ultimas}: por exercício da biblioteca; vêm só no {@code GET} (na resposta do envio, vazias). */
     public record Aparelho(String id, int versao, String apelido, List<AjusteDoAparelho> ajustes, List<PerfilDeResistencia> perfis,
                            boolean arquivado, Map<UUID, UltimaMontagem> ultimas) {
     }

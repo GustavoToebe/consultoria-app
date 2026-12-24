@@ -62,7 +62,6 @@ public class AparelhoService {
         AlunoService.exigirNaoAnonimizado(aluno);
         Map<String, AparelhoDoAluno> gravados = aparelhos.findByAlunoIdOrderById(alunoId).stream()
                 .collect(Collectors.toMap(AparelhoDoAluno::getId, Function.identity()));
-        Map<String, Map<UUID, UltimaMontagem>> ultimas = ultimas(alunoId);
         List<ResultadoDoAparelho> resultados = new ArrayList<>();
         for (EdicaoDoAparelho e : edicoes) {
             if (e.ajustes() == null || e.perfis() == null || !RegrasDeMontagem.cadastroValido(e.id(), e.apelido(), e.ajustes(), e.perfis())) {
@@ -74,7 +73,7 @@ public class AparelhoService {
             Situacao situacao = Situacao.ACEITO;
             if (atual == null && gravados.size() >= APARELHOS_MAXIMO) {
                 resultados.add(new ResultadoDoAparelho(e.id(), Situacao.RECUSADO,
-                        "Limite de " + APARELHOS_MAXIMO + " aparelhos.", null));
+                        "Limite de " + APARELHOS_MAXIMO + " aparelhos, contando os arquivados.", null));
                 continue;
             }
             if (atual == null) {
@@ -89,7 +88,7 @@ public class AparelhoService {
                     situacao = Situacao.CONFLITO;
                 }
             }
-            resultados.add(new ResultadoDoAparelho(e.id(), situacao, null, resposta(atual, ultimas)));
+            resultados.add(new ResultadoDoAparelho(e.id(), situacao, null, resposta(atual, Map.of())));
         }
         return resultados;
     }

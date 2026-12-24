@@ -6,7 +6,7 @@ import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDo
 import { cargaDasPlacas, pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
 import { somaDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import { montagemDaSerie, type MontagemDoAparelho } from '../dominio/aparelho';
-import { lerAparelhosLocais, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
+import { lerAparelhosLocais, reenviarAparelhos, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import type { ChaveValor } from './armazenamento';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
@@ -1317,7 +1317,10 @@ export class RepositorioChaveValor implements RepositorioLocal {
         }
         if (mudou) await this.gravarJson(nome, lista);
       }
-      return n;
+      const aparelhos = lerAparelhosLocais(await this.lerJson<unknown>('aparelhos', []));
+      const falhos = aparelhos.filter((a) => a.situacao === 'FALHOU').length;
+      if (falhos) await this.gravarJson('aparelhos', reenviarAparelhos(aparelhos));
+      return n + falhos;
     });
   }
 
@@ -1422,7 +1425,8 @@ export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'registros
 
 /** Na sessão recusada ficam os aparelhos com edição ainda não enviada, sem as últimas montagens (o servidor as tem nas séries). */
 export const aparelhosRetidos = (aparelhos: readonly AparelhoLocal[]): AparelhoLocal[] =>
-  aparelhos.filter((a) => a.situacao !== 'ENVIADO').map((a) => ({ ...a, ultimas: {} }));
+  aparelhos.filter((a) => a.situacao === 'LOCAL' || a.situacao === 'CONFLITO')
+    .map((a) => ({ ...a, ultimas: {}, ...(a.conflito && { conflito: { ...a.conflito, ultimas: {} } }) }));
 
 /** `tambemFicam` = nomes (sem o prefixo do usuário) que `SOBREVIVEM_AO_SAIR` não cobre e que não devem sair. */
 export async function apagarChavesDoUsuario(

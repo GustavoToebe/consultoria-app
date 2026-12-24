@@ -111,7 +111,7 @@ export function fundirDoServidor(locais: readonly AparelhoLocal[], servidor: rea
     const vindo = doServidor(s, local);
     if (!vindo) continue;
     // Resposta mais velha que a que já conhecemos (o GET saiu antes do envio): só as montagens interessam.
-    if (!local || (local.situacao === 'ENVIADO' && s.versao >= local.versao) || mesmoCadastro(local, s)) porId.set(s.id, vindo);
+    if (!local || (s.versao >= local.versao && (local.situacao === 'ENVIADO' || mesmoCadastro(local, s)))) porId.set(s.id, vindo);
     else if (s.versao <= local.versao) porId.set(s.id, { ...local, ultimas: vindo.ultimas });
     else if (local.semRetorno?.some((c) => mesmoCadastro(c, s))) {
       const { semRetorno: _enviados, ...resto } = local;
@@ -120,6 +120,14 @@ export function fundirDoServidor(locais: readonly AparelhoLocal[], servidor: rea
   }
   return [...porId.values()];
 }
+
+/** "Tentar de novo": o recusado volta à fila. */
+export const reenviarAparelhos = (locais: readonly AparelhoLocal[]): AparelhoLocal[] =>
+  locais.map((a) => {
+    if (a.situacao !== 'FALHOU') return a;
+    const { motivo: _motivo, ...resto } = a;
+    return { ...resto, situacao: 'LOCAL' };
+  });
 
 export const edicoesPendentes = (locais: readonly AparelhoLocal[]): EdicaoDoAparelho[] =>
   locais.filter((a) => a.situacao === 'LOCAL').map((a) => ({ id: a.id, versaoBase: a.versao, ...cadastroDe(a) }));

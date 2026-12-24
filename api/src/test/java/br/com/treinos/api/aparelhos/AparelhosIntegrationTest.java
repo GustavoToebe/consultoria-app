@@ -78,6 +78,22 @@ class AparelhosIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void outraConsultoriaNaoVeNemAlteraOsAparelhos() throws Exception {
+        enviar(aluno, edicao("a1", 0, "Inclinado A", 4));
+        JsonNode outroTreinador = api.novoTreinador();
+        JsonNode deLa = api.convidarEEntrar(outroTreinador, api.criarAluno(outroTreinador, "Aluno Fictício de Outra Consultoria"));
+        assertThat(api.get("/aluno/aparelhos", deLa, 200).size()).isZero();
+        // O mesmo id e a mesma versão base, vindos de outra consultoria, criam o aparelho de lá; o daqui não muda.
+        assertThat(enviar(deLa, edicao("a1", 1, "De lá", 1)).get("aparelho").get("versao").asInt()).isEqualTo(1);
+        assertThat(api.get("/aluno/aparelhos", aluno, 200).get(0).get("apelido").asString()).isEqualTo("Inclinado A");
+        assertThat(jdbc.queryForObject("select count(distinct consultoria_id) from aparelho_do_aluno where id = 'a1' and consultoria_id in"
+                + " (select consultoria_id from aluno where id = ?) ", Integer.class, alunoId)).isEqualTo(1);
+        api.get("/alunos/" + alunoId + "/exportacao", outroTreinador, 404);
+        api.post("/alunos/" + alunoId + "/anonimizar", outroTreinador, Map.of("nomeConfirmado", "Aluno Fictício Aparelhos"), 404);
+        assertThat(jdbc.queryForObject("select count(*) from aparelho_do_aluno where aluno_id = ?", Integer.class, alunoId)).isEqualTo(1);
+    }
+
+    @Test
     void ultimaMontagemSegueAOrdemDaExecucaoEAAnonimizacaoApaga() throws Exception {
         var treino = ApiDeTeste.treino();
         api.publicarTreino(treinador, alunoId, treino.conteudo());

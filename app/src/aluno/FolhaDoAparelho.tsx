@@ -8,6 +8,7 @@ import {
   NOME_DO_AJUSTE_MAXIMO, perfilNovo, perfisDoFormulario, PERFIS_MAXIMO, ROTULO_DO_PERFIL_MAXIMO, SUPORTES_MAXIMO, subtotalDoLado, suporteNovo, totalDaMontagem,
   type FormularioDaMontagem, type MontagemDoAparelho, type PerfilDeResistencia, type SuporteDeAnilhas,
 } from '../dominio/aparelho';
+import { diferencasDoConflito, type AparelhoLocal } from '../dominio/aparelhoSincronizado';
 import { ANILHAS_COMUNS } from '../dominio/cargasPossiveis';
 import { numeroParaTela } from '../dominio/formatos';
 import { novoUid } from '../dominio/uid';
@@ -20,6 +21,7 @@ import { Campo, MensagemDeErro } from '../ui/Campo';
 import { CampoNumerico } from '../ui/Campos';
 import { ChipsDeUmaOpcao } from '../ui/ChipsDeFiltro';
 import { Escolha } from '../ui/Escolha';
+import { Alerta } from '../ui/Estados';
 import { Folha } from '../ui/Folha';
 import { IconeBotao } from '../ui/IconeBotao';
 import { Texto } from '../ui/Texto';
@@ -49,7 +51,7 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
   aoFechar: () => void;
 }) {
   const { preferencias } = useTema();
-  const { aparelhos } = useAparelhosDoAluno();
+  const { aparelhos, resolverConflito } = useAparelhosDoAluno();
   const unidade = useUnidadeDeCarga();
   const lista = aparelhosDoExercicio(aparelhos, exercicioId);
   const guardado = atual ? aparelhos.find((a) => a.id === atual.aparelhoId) : undefined;
@@ -82,6 +84,19 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
     setPartida(proximo);
     setF(proximo);
     setTentou(false);
+  };
+  const escolherVersao = (a: AparelhoLocal, escolha: 'APARELHO' | 'SERVIDOR') => {
+    void resolverConflito(a.id, escolha);
+    const c = a.conflito;
+    if (escolha !== 'SERVIDOR' || !c || a.id !== id) return;
+    if (c.arquivado) return escolher(NOVO);
+    // O formulário aberto passa a mostrar a cópia escolhida: "Usar na série" não pode devolver o apelido antigo à fila.
+    const deLa = formularioDaMontagem({ aparelhoId: a.id, apelido: c.apelido, ajustes: c.ajustes, esquerdo: [], direito: [] }, semAnilhas, c.perfis);
+    const aplicar = (x: FormularioDaMontagem): FormularioDaMontagem => ({
+      ...x, apelido: deLa.apelido, ajustes: deLa.ajustes, perfis: deLa.perfis, perfilId: deLa.perfis.some((p) => p.id === x.perfilId) ? x.perfilId : null,
+    });
+    setF(aplicar);
+    setPartida(aplicar);
   };
   const usar = () => {
     setTentou(true);
@@ -140,6 +155,23 @@ export function FolhaDoAparelho({ numero, exercicioId, exercicio, atual, semAnil
         <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />
         <Botao rotulo="Usar na série" rotuloAcessivel={`Usar na série ${numero}`} aoTocar={usar} />
       </>}>
+      {aparelhos.filter((a) => a.conflito).map((a) => (
+        <View key={a.id} style={estilos.secao}>
+          <Alerta tom="atencao" titulo={`"${a.apelido}" mudou em outro aparelho`} texto="Escolha qual versão do cadastro fica. As séries registradas não mudam.">
+            {diferencasDoConflito(a).map((d) => (
+              <View key={d.campo}>
+                <Texto variante="rotulo">{d.campo}</Texto>
+                <Texto variante="pequeno">Neste aparelho: {d.aqui}</Texto>
+                <Texto variante="pequeno">No servidor: {d.servidor}</Texto>
+              </View>
+            ))}
+            <View style={estilos.chips}>
+              <Botao rotulo="Ficar com o deste aparelho" rotuloAcessivel={`Ficar com o ${a.apelido} deste aparelho`} tipo="secundario" tamanho="pequeno" aoTocar={() => escolherVersao(a, 'APARELHO')} />
+              <Botao rotulo="Ficar com o do servidor" rotuloAcessivel={`Ficar com o ${a.apelido} do servidor`} tipo="secundario" tamanho="pequeno" aoTocar={() => escolherVersao(a, 'SERVIDOR')} />
+            </View>
+          </Alerta>
+        </View>
+      ))}
       <View style={estilos.secao}>
         {opcoes.length ? (
           <ChipsDeUmaOpcao rotulo="Qual aparelho" opcoes={[...opcoes, { valor: NOVO, rotulo: 'Novo aparelho' }]} valor={id} aoMudar={escolher} />

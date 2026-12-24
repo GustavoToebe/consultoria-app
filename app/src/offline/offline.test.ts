@@ -952,6 +952,26 @@ describe.each(implementacoes)('aparelhos do aluno na fila – %s', (_nome, criar
     await volta.apagarTudo();
     expect(await aparelho('u1').lerAparelhos()).toEqual([]);
   });
+
+  it('recusado volta no "Tentar de novo"; a sessão recusada guarda só a fila e o conflito, sem as montagens', async () => {
+    const aparelho = criarAparelho();
+    const repo = aparelho('u1');
+    await usar(repo);
+    const [base] = await repo.lerAparelhos();
+    const copia = { id: 'c', versao: 2, apelido: 'Do servidor', ajustes: [], perfis: [], arquivado: false, ultimas: base!.ultimas };
+    await repo.alterarAparelhos(() => [
+      { ...base!, id: 'f', situacao: 'FALHOU', motivo: 'Limite' },
+      { ...base!, id: 'c', situacao: 'CONFLITO', conflito: copia },
+      { ...base!, id: 'e', situacao: 'ENVIADO' },
+    ]);
+    expect(await repo.reenviarFalhas()).toBe(1);
+    expect((await repo.lerAparelhos())[0]).toMatchObject({ id: 'f', situacao: 'LOCAL' });
+    await repo.alterarAparelhos((a) => a.map((x) => (x.id === 'e' ? { ...x, id: 'r', situacao: 'FALHOU' } : x)));
+    expect(await repo.reterSoAFila()).toBe(2);
+    const guardados = await aparelho('u1').lerAparelhos();
+    expect(guardados.map((a) => [a.id, a.situacao, a.ultimas])).toEqual([['f', 'LOCAL', {}], ['c', 'CONFLITO', {}]]);
+    expect(guardados[1]!.conflito!.ultimas).toEqual({});
+  });
 });
 
 describe.each(implementacoes)('mobilidade na fila de envio – %s', (_nome, criarAparelho) => {
