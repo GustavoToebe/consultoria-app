@@ -3,11 +3,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import { aluno as buscarAluno, apagarPreferenciaDoAgente, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, saldoDoAgente } from '../../api/rotas';
-import type { AlteracaoDoAgente, ConversaDoAgente } from '../../api/tipos';
+import { aluno as buscarAluno, conversaDoAgente, criarConversaDoAgente, desfazerAlteracaoDoAgente, enviarAoAgente, saldoDoAgente } from '../../api/rotas';
+import type { AlteracaoDoAgente, ConversaDoAgente, PropostaDoPlano } from '../../api/tipos';
 import {
-  assistenteVisivel, comPlanoPublicado, contextoDaRota, contextoDoPedido, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, PRAZO_DO_SERVIDOR, respostaPendente, saldoDepoisDaResposta, semOPlano,
-  tipoDoPlano, tirarPedeConversaNova, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela,
+  ALUNO_DESTA_TELA, alunoEmFoco, alunoFixado, assistenteVisivel, contextoDaRota, conversaRelida, falhaDoEnvio, modoDaConversa, pedidoChegou, PRAZO_DO_SERVIDOR, respostaEmBranco,
+  respostaPendente, saldoDepoisDaResposta, tipoDoPlano, trocaDaResposta, type AlunoDoContexto, type MensagemNaTela,
 } from '../../dominio/agente';
 import { FOLGA_DO_BALAO } from '../../dominio/balaoDoAgente';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -18,7 +18,7 @@ import { codigoApi, textoDoErro } from '../../ui/erros';
 import { FolgaDoBalao } from '../../ui/Flutuante';
 import { useCarregar } from '../../ui/useCarregar';
 import { buscarPlanoNaSessao, chaveDoAluno, chaveDoPlano } from '../plano/cacheDosPlanos';
-import { ContextoDoAgente, focarGatilho, relerPreferencias, useAgente, type Agente } from './agente';
+import { ContextoDoAgente, focarGatilho, focarNaConversa, idDoGrupo, useAgente, type Agente, type PassoDoComeco } from './agente';
 import { CamadaDoAgente } from './CamadaDoAgente';
 import { ColunaDoAgente, FolhaDoAgente } from './PainelDoAgente';
 import { usePreferenciasDoBalao } from './preferenciasDoBalao';
@@ -54,16 +54,18 @@ function useAlunoDaTela(aberto: boolean): AlunoDoContexto | null {
   const alunoId = daRota && 'alunoId' in daRota ? daRota.alunoId : planoId && detalhe.dados?.plano.id === planoId ? detalhe.dados.plano.alunoId : null;
   const ficha = useCarregarDaSessao(alunoId ? chaveDoAluno(alunoId) : null, () => buscarAluno(alunoId!));
   if (!alunoId) return null;
-  return { id: alunoId, nome: ficha.dados?.id === alunoId ? ficha.dados.nome : 'Aluno desta tela' };
+  return { id: alunoId, nome: ficha.dados?.id === alunoId ? ficha.dados.nome : ALUNO_DESTA_TELA };
 }
 
 function Provedor({ children }: { children: ReactNode }) {
   const { recarregarPerfil } = useSessao();
   const { avisar } = useAviso();
   const { width, height } = useWindowDimensions();
-  const { preferencias } = usePreferenciasDoBalao();
+  const { preferencias, mudar } = usePreferenciasDoBalao();
   const modo = modoDaConversa({ largura: width, altura: height }, preferencias?.expandida ?? false);
   const [aberto, setAberto] = useState(false);
+  const [guia, setGuia] = useState(false);
+  const [passo, setPasso] = useState<PassoDoComeco | null>(null);
   const [novidade, setNovidade] = useState<string | null>(null);
   const [conversa, setConversa] = useState<{ id: string; aluno: AlunoDoContexto | null } | null>(null);
   const [mensagens, setMensagens] = useState<MensagemNaTela[]>([]);
@@ -71,12 +73,14 @@ function Provedor({ children }: { children: ReactNode }) {
   const [enviando, setEnviando] = useState<string | null>(null);
   const [falha, setFalha] = useState<Agente['falha']>(null);
   const [relendo, setRelendo] = useState(false);
+  // O aluno escolhido na busca de um pedido pronto: vale até o primeiro envio, quando passa a ser o da conversa.
+  const [escolhido, setEscolhido] = useState<AlunoDoContexto | null>(null);
   const [dispensado, setDispensado] = useState<string | null>(null);
   const [desfazendo, setDesfazendo] = useState<string | null>(null);
   const [foraDoEditor, setForaDoEditor] = useState<ReadonlySet<string>>(new Set());
   const saldo = useCarregar(aberto ? 'agente-creditos' : null, () => saldoDoAgente());
   const daTela = useAlunoDaTela(aberto);
-  const contexto = contextoDoPedido(daTela, conversa?.aluno ?? null, dispensado);
+  const contexto = alunoEmFoco(conversa, daTela, escolhido, dispensado);
   // Um pedido por vez: dois envios no mesmo instante editariam o rascunho duas vezes.
   const ocupado = useRef(false);
   const espera = useRef<ReturnType<typeof comecarEspera> | null>(null);
@@ -91,7 +95,32 @@ function Provedor({ children }: { children: ReactNode }) {
   };
   const fechar = () => {
     setAberto(false);
+    setGuia(false);
+    setPasso(null);
     focarGatilho();
+  };
+  const abrirGuia = () => {
+    mudar({ guiaVisto: true });
+    setGuia(true);
+    abrir();
+  };
+  const voltar = () => {
+    if (guia) {
+      setGuia(false);
+      focarNaConversa();
+    } else if (passo) {
+      setPasso(passo.pedido ? { grupo: passo.grupo } : null);
+      focarNaConversa(idDoGrupo(passo.grupo));
+    } else fechar();
+  };
+  const escolherAluno = (a: AlunoDoContexto) => {
+    // Só na tela inicial: uma conversa já criada (envio que falhou) é do aluno dela, e outro pede outra.
+    if (conversa && conversa.aluno?.id !== a.id) {
+      setConversa(null);
+      setFalha(null);
+    }
+    setEscolhido(a);
+    setDispensado((id) => (id === a.id ? null : id));
   };
   /** Com a conversa fechada, o balão (ou o ícone) ganha o ponto e o leitor de tela ouve. */
   const avisarNoBalao = (texto: string) => {
@@ -101,7 +130,7 @@ function Provedor({ children }: { children: ReactNode }) {
     else AccessibilityInfo.announceForAccessibility(`Assistente: ${texto}`);
   };
 
-  const mostrarNoEditor = async (alteracoes: readonly AlteracaoDoAgente[]) => {
+  const mostrarNoEditor = async (alteracoes: readonly Pick<AlteracaoDoAgente, 'tipo' | 'planoId'>[]) => {
     for (const a of alteracoes) {
       // Falhar ao reler não desfaz nada: o editor segue com o que tinha e salvar cai no conflito de sempre.
       const ok = await relerRascunho(tipoDoPlano(a), a.planoId).catch(() => false);
@@ -126,19 +155,18 @@ function Provedor({ children }: { children: ReactNode }) {
     setEnviando(pedido);
     setRascunho((r) => (r.trim() === pedido ? '' : r));
     setFalha(null);
+    setPasso(null);
     espera.current = comecarEspera();
     const { controle } = espera.current;
     let id = conversa?.id ?? null;
-    const alunoId = contexto?.id ?? null;
+    const aluno = conversa ? conversa.aluno : alunoFixado(contexto);
     try {
-      id ??= (await criarConversaDoAgente(alunoId, controle.signal)).id;
-      const atual = { id, aluno: contexto ?? conversa?.aluno ?? null };
-      setConversa(atual);
-      const r = await enviarAoAgente(id, { texto: pedido, alunoContextoId: alunoId }, controle.signal);
-      setMensagens((m) => [...m, ...trocaDaResposta(pedido, r, atual.aluno)]);
+      id ??= (await criarConversaDoAgente(aluno?.id ?? null, controle.signal)).id;
+      setConversa({ id, aluno });
+      const r = await enviarAoAgente(id, { texto: pedido }, controle.signal);
+      setMensagens((m) => [...m, ...trocaDaResposta(pedido, r, aluno)]);
       if (saldo.dados) saldo.definir(saldoDepoisDaResposta(saldo.dados, r.creditos));
       else saldo.recarregar();
-      if (r.preferenciaSalva) relerPreferencias();
       avisarNoBalao('Resposta nova');
       void mostrarNoEditor(r.alteracoes);
     } catch (e) {
@@ -170,7 +198,7 @@ function Provedor({ children }: { children: ReactNode }) {
       if (conversaAgora.current !== conversa.id) return;
       const pedido = falha?.pedido ?? '';
       const chegou = pedidoChegou(c, pedido);
-      if (chegou && c.mensagens.at(-1)?.papel === 'ASSISTENTE' && !c.mensagens.at(-1)?.texto.trim() && podeEstarRespondendo(espera.current)) {
+      if (chegou && respostaEmBranco(c.mensagens.at(-1)) && podeEstarRespondendo(espera.current)) {
         setFalha({ incerto: true, pedido, mensagem: AINDA_RESPONDENDO });
         return;
       }
@@ -194,6 +222,9 @@ function Provedor({ children }: { children: ReactNode }) {
     setMensagens([]);
     setFalha(null);
     setForaDoEditor(new Set());
+    setGuia(false);
+    setPasso(null);
+    setEscolhido(null);
     setDispensado(null);
   };
 
@@ -206,17 +237,32 @@ function Provedor({ children }: { children: ReactNode }) {
     setMensagens(conversaRelida({ ...c, mensagens: lidas }, [], aluno));
     setFalha(pendente ? { incerto: true, pedido: lidas.at(-1)?.texto ?? '', mensagem: AINDA_RESPONDENDO } : null);
     setForaDoEditor(new Set());
+    setGuia(false);
+    setPasso(null);
+    setEscolhido(null);
     setDispensado(null);
   };
 
   const tirarContexto = () => {
     if (!contexto) return;
-    if (tirarPedeConversaNova(contexto.id, conversa?.aluno ?? null)) novaConversa();
+    // O aluno da conversa não muda: tirá-lo é começar outra.
+    if (conversa) novaConversa();
+    setEscolhido(null);
     setDispensado(contexto.id);
   };
 
   const trocarAlteracao = (nova: AlteracaoDoAgente) =>
-    setMensagens((ms) => ms.map((m) => ({ ...m, alteracoes: m.alteracoes.map((a) => (a.id === nova.id ? nova : a)) })));
+    setMensagens((ms) => ms.map((m) => ({
+      ...m,
+      alteracoes: m.alteracoes.map((a) => (a.id === nova.id ? nova : a)),
+      // A alteração de uma proposta aplicada mora no cartão dela.
+      proposta: m.proposta?.alteracaoId === nova.id ? { ...m.proposta, desfeita: nova.desfeita } : m.proposta,
+    })));
+
+  const mudarProposta = (nova: PropostaDoPlano) => {
+    setMensagens((ms) => ms.map((m) => (m.proposta?.id === nova.id ? { ...m, proposta: nova } : m)));
+    if (nova.situacao === 'APLICADA') void mostrarNoEditor([nova]);
+  };
 
   const desfazer = async (a: AlteracaoDoAgente) => {
     if (desfazendo) return;
@@ -235,30 +281,13 @@ function Provedor({ children }: { children: ReactNode }) {
     }
   };
 
-  const esquecerPreferencia = async (mensagemId: string, preferenciaId: string) => {
-    try {
-      await apagarPreferenciaDoAgente(preferenciaId);
-    } catch (e) {
-      // 404: alguém já a apagou nas Configurações, que é o que se queria.
-      if (!(e instanceof ErroApi && e.status === 404)) {
-        avisar(`Não deu para desfazer. ${textoDoErro(e)}`, 'perigo');
-        return;
-      }
-    }
-    relerPreferencias();
-    setMensagens((ms) => ms.map((m) => (m.id === mensagemId && m.preferencia ? { ...m, preferencia: { ...m.preferencia, desfeita: true } } : m)));
-  };
-
   const valor: Agente = {
-    aberto, abrir, fechar, modo, novidade,
+    aberto, abrir, fechar, guia, abrirGuia, passo, irAoPasso: setPasso, voltar, escolherAluno, modo, novidade,
     mensagens, rascunho, escrever: setRascunho, enviando, enviar: (t) => void enviar(t), parar: () => espera.current?.controle.abort(), falha, relerConversa: () => void relerConversa(), relendo,
-    contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0 && tirarPedeConversaNova(contexto.id, conversa?.aluno ?? null), novaConversa,
+    contexto, tirarContexto, tirarApagaConversa: !!contexto && mensagens.length > 0, novaConversa,
     conversaId: conversa?.id ?? null, reabrirConversa, desligado,
     saldo: saldo.dados, erroDoSaldo: saldo.erro, relerSaldo: saldo.recarregar,
-    desfazendo, desfazer: (a) => void desfazer(a), esquecerPreferencia: (m, p) => void esquecerPreferencia(m, p),
-    mudarAcao: (id, mudanca) => setMensagens((ms) => ms.map((m) => ({ ...m, acoes: m.acoes.map((a) => (a.id === id ? { ...a, ...mudanca } : a)) }))), foraDoEditor,
-    marcarPublicado: (planoId) => setMensagens((ms) => comPlanoPublicado(ms, planoId)),
-    marcarExcluido: (planoId) => setMensagens((ms) => semOPlano(ms, planoId)),
+    desfazendo, desfazer: (a) => void desfazer(a), mudarProposta, foraDoEditor,
   };
   return (
     <ContextoDoAgente.Provider value={valor}>

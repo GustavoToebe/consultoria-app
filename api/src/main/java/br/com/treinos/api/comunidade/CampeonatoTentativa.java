@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Tentativa de um campeonato de marca (V240), com vídeo (dado sensível, LGPD). O id nasce no aparelho (reenviar não duplica); o nome
+ * Tentativa de um campeonato de marca (V245), com vídeo (dado sensível, LGPD). O id nasce no aparelho (reenviar não duplica); o nome
  * do objeto no bucket ({@code videoId}) nasce no servidor, nunca do cliente. O valor enviado nunca é reescrito: a correção do
  * treinador fica nas colunas validadas. Nada daqui vai a log, auditoria, erro nem {@code toString}.
  */

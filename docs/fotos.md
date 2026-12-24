@@ -39,7 +39,7 @@ consultorias/<consultoriaId>/treino/<midiaId>.mp4   (vídeo, mp4 ou mov)
   apaga tenta as duas chaves (`.jpg` e `.mp4`); apagar o que não existe não é erro.
 - Está sob o mesmo prefixo `consultorias/<consultoriaId>/`: o procedimento abaixo apaga também a mídia do treino.
 
-## Vídeo de campeonato (24/12, V240; plano `docs/planos/campeonatos.md`)
+## Vídeo de campeonato (24/12, V245; plano `docs/planos/campeonatos.md`)
 Uma tentativa de campeonato de marca leva um vídeo, no mesmo bucket e com as mesmas regras do vídeo do treino (`fotos/VideoCurto`:
 MP4 ou MOV, até 30 s e 25 MB, PUT e leitura de 5 min). Metadados em `campeonato_tentativa`.
 ```

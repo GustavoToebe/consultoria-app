@@ -1,6 +1,10 @@
 package br.com.treinos.api.agente.ferramentas;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,19 +13,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** O envelope de dado do sistema não pode ser fechado nem reaberto por texto vindo do banco (injeção de prompt). */
 class DadosTest {
 
-    @Test
-    void problemaDeErgogenicoVaiGenericoAoProvedor() {
-        assertThat(Dados.problema("ergogenicos[0].nome", "Item de medicação sem nome."))
-                .doesNotContain("ergog", "medica");
-        assertThat(Dados.problema("aguaLitros", "Fora da faixa.")).isEqualTo("aguaLitros: Fora da faixa.");
-    }
-
-    @Test
-    void muitosAvisosVaoSoOsPrimeirosEQuantosFaltam() {
-        var o = Dados.objeto();
-        Dados.problemas(o, "avisos", java.util.stream.IntStream.range(0, 500).mapToObj(i -> "sessoes[" + i + "]: confira.").toList());
-        assertThat(o.path("avisos")).hasSize(21);
-        assertThat(o.path("avisos").get(20).asString()).isEqualTo("e mais 480");
+    @AfterEach
+    void sair() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -59,17 +53,56 @@ class DadosTest {
     }
 
     @Test
+    void caractereDeControleERecusadoEQuebraDeLinhaSoNoTextoLongo() {
+        var in = JsonMapper.builder().build().readTree("{\"linhas\":\"a\\nb\",\"nulo\":\"a\\u0000b\",\"tab\":\"a\\tb\"}");
+        assertThat(Dados.textoLongoAte(in, "linhas", 10)).isEqualTo("a\nb");
+        assertThatThrownBy(() -> Dados.textoAte(in, "linhas", 10)).isInstanceOf(ErroDaFerramenta.class);
+        for (String campo : new String[] {"nulo", "tab"}) {
+            assertThatThrownBy(() -> Dados.textoAte(in, campo, 10)).isInstanceOf(ErroDaFerramenta.class);
+            assertThatThrownBy(() -> Dados.textoLongoAte(in, campo, 10)).isInstanceOf(ErroDaFerramenta.class);
+        }
+    }
+
+    @Test
     void resultadoGrandeDemaisViraErroSemJsonCortado() {
+        // nomes de ferramentas reais: o catálogo recusa quem não está na política
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("teste", null,
+                java.util.List.of(new SimpleGrantedAuthority("PERM_AGENTE_USAR"), new SimpleGrantedAuthority("PERM_ALUNO_LER"))));
         var json = JsonMapper.builder().build();
-        var grande = new FerramentaDoAgente("grande", "d", "{\"type\":\"object\"}", () -> true,
+        var grande = new FerramentaDoAgente("buscar_alunos", "d", "{\"type\":\"object\"}", () -> true,
                 (e, c) -> json.createObjectNode().put("texto", "y".repeat(CatalogoDeFerramentas.RESULTADO_MAXIMO_CARACTERES)));
-        var pequena = new FerramentaDoAgente("pequena", "d", "{\"type\":\"object\"}", () -> true,
+        var pequena = new FerramentaDoAgente("buscar_ajuda", "d", "{\"type\":\"object\"}", () -> true,
                 (e, c) -> json.createObjectNode().put("texto", "ok"));
         var catalogo = new CatalogoDeFerramentas(java.util.List.of(() -> java.util.List.of(grande, pequena)), json);
-        var r = catalogo.executar("grande", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
+        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("Resultado cortado").contains("Peça menos").doesNotContain("yyyy");
-        assertThat(catalogo.executar("pequena", json.createObjectNode(), new ContextoDoAgente(null, null, "", "")).erro()).isFalse();
+        assertThat(catalogo.executar("buscar_ajuda", json.createObjectNode(), new ContextoDoAgente(null, null, "", "")).erro()).isFalse();
+    }
+
+    @Test
+    void listaGrandeNaEntradaNaoRodaEErroDoServicoNaoVaiCruAoModelo() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("teste", null,
+                java.util.List.of(new SimpleGrantedAuthority("PERM_AGENTE_USAR"), new SimpleGrantedAuthority("PERM_ALUNO_LER"))));
+        var json = JsonMapper.builder().build();
+        var rodadas = new java.util.concurrent.atomic.AtomicInteger();
+        var falha = new FerramentaDoAgente("buscar_alunos", "d", "{\"type\":\"object\"}", () -> true, (e, c) -> {
+            rodadas.incrementAndGet();
+            throw new br.com.plataforma.comum.web.ConflictException("Texto com DADO-RESERVADO", "CODIGO_QUALQUER");
+        });
+        var catalogo = new CatalogoDeFerramentas(java.util.List.of(() -> java.util.List.of(falha)), json);
+        var grande = json.createObjectNode();
+        var lista = grande.putObject("dentro").putArray("ids");
+        for (int i = 0; i <= CatalogoDeFerramentas.LISTA_MAXIMA; i++) lista.add(i);
+
+        var recusada = catalogo.executar("buscar_alunos", grande, new ContextoDoAgente(null, null, "", ""));
+        assertThat(recusada.erro()).isTrue();
+        assertThat(recusada.conteudo()).contains("Lista grande demais");
+        assertThat(rodadas).hasValue(0);
+
+        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
+        assertThat(r.erro()).isTrue();
+        assertThat(r.conteudo()).contains("não permitiu").doesNotContain("DADO-RESERVADO", "CODIGO_QUALQUER");
     }
 
     @Test

@@ -290,11 +290,14 @@ public final class ComunidadeDtos {
             AtividadeRecente atividade,
             List<RecordeDoColega> recordes,
             RedesDoColega redes,
+            List<br.com.treinos.api.gamificacao.GamificacaoDtos.TemporadaDoColega> temporadas,
+            br.com.treinos.api.gamificacao.GamificacaoDtos.MolduraDoColega molduraDaTemporada,
             List<MedalhaResponse> medalhas) {
 
         /** A resposta de quem não pode ver mais que o nome e o apelido. */
         public static PerfilResponse soONome(UUID autorId, String nome, String apelido) {
-            return new PerfilResponse(autorId, nome, apelido, false, true, null, null, null, null, null, null, null, null, null, null, null);
+            return new PerfilResponse(autorId, nome, apelido, false, true, null, null, null, null, null, null, null, null, null, null,
+                    null, null, null);
         }
     }
 
@@ -451,7 +454,7 @@ public final class ComunidadeDtos {
                                   @JsonInclude(JsonInclude.Include.NON_NULL) Integer paraValidar,
                                   @JsonInclude(JsonInclude.Include.NON_NULL) Integer semSexo) {}
 
-    // ---- Campeonato de marca (V240) ----
+    // ---- Campeonato de marca (V245) ----
 
     public record ParticipacaoRequest(Boolean aceitouRegras) {}
 

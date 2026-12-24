@@ -33,8 +33,8 @@ class AnonimizacaoRepositorio {
     /**
      * Assistente de IA (V175): texto da conversa e rascunho de antes de cada alteração citam o aluno. Sai inteira toda conversa que o
      * teve em foco (agora ou em alguma mensagem), que alterou um plano dele, que propôs uma ação sensível sobre ele ou em que uma
-     * ferramenta o citou; mensagens e
-     * alterações em cascata.
+     * ferramenta o citou, como aluno ou pela inscrição de quando era interessado; mensagens e alterações em cascata. Rodar antes de
+     * apagar a inscrição.
      */
     void apagarAssistenteDoAluno(UUID consultoriaId, UUID alunoId) {
         jdbc.update("delete from agente_conversa c where c.consultoria_id = ? and (c.aluno_contexto_id = ? or exists ("
@@ -42,8 +42,9 @@ class AnonimizacaoRepositorio {
                         + " left join agente_alteracao a on a.consultoria_id = m.consultoria_id and a.mensagem_id = m.id"
                         + " left join agente_proposta p on p.consultoria_id = m.consultoria_id and p.mensagem_id = m.id"
                         + " where m.consultoria_id = c.consultoria_id and m.conversa_id = c.id and (m.aluno_id = ? or a.aluno_id = ? or p.aluno_id = ?"
-                        + " or jsonb_exists(m.alunos_citados, ?))))",
-                consultoriaId, alunoId, alunoId, alunoId, alunoId, alunoId.toString());
+                        + " or jsonb_exists(m.alunos_citados, ?) or exists (select 1 from inscricao i"
+                        + " where i.consultoria_id = m.consultoria_id and i.aluno_id = ? and jsonb_exists(m.alunos_citados, i.id::text)))))",
+                consultoriaId, alunoId, alunoId, alunoId, alunoId, alunoId.toString(), alunoId);
     }
 
     /** O sino do usuário-aluno (V173): os avisos e as marcas de leitura de comunicado saem. O usuário fica anonimizado (não é apagado), então o cascade da FK não roda. */
@@ -55,6 +56,7 @@ class AnonimizacaoRepositorio {
     /** Gamificação (V229/V230): extrato de XP, total, escolhas e emblemas saem. A família Diário diz o que o aluno registrava. */
     void apagarGamificacao(UUID consultoriaId, UUID alunoId) {
         jdbc.update("delete from xp_lancamento where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+        jdbc.update("delete from temporada_aluno where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
         jdbc.update("delete from gamificacao_aluno where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
         jdbc.update("delete from conquista_aluno where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
     }

@@ -42,7 +42,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * V240/V241: campeonatos de marca. Alunas e alunos fictícios; o vídeo é de mentira (só a assinatura de MP4) e vai ao MinIO de teste.
+ * V245/V246: campeonatos de marca. Alunas e alunos fictícios; o vídeo é de mentira (só a assinatura de MP4) e vai ao MinIO de teste.
  * Ana e Bia têm sexo feminino, Caio masculino (os três adultos); Davi é menor e Eva não tem data de nascimento.
  */
 @AutoConfigureMockMvc
@@ -591,7 +591,7 @@ class CampeonatosIntegrationTest extends AbstractIntegrationTest {
     @Test
     void desafioAntigoViraConstanciaComOMesmoPlacar() throws Exception {
         UUID id = UUID.randomUUID();
-        // Só as colunas de antes da V240, como a linha que já estava no banco.
+        // Só as colunas de antes da V245, como a linha que já estava no banco.
         jdbc.update("insert into comunidade_desafio(id, consultoria_id, titulo, premio, empate, inicio, fim, publicado_em, criado_em) "
                 + "values (?, ?, 'Desafio antigo', 'Uma camiseta', 'Sorteio', ?, ?, now(), now())", id, consultoria, hoje.minusDays(3),
                 hoje.plusDays(3));

@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Medalha de 1º, 2º ou 3º de um campeonato de marca (V241), gravada no encerramento. Guarda o próprio nome e data: fica no perfil
+ * Medalha de 1º, 2º ou 3º de um campeonato de marca (V246), gravada no encerramento. Guarda o próprio nome e data: fica no perfil
  * mesmo que o campeonato saia (excluir o grupo).
  */
 @Entity

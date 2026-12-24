@@ -2,6 +2,10 @@ package br.com.treinos.api.gamificacao;
 
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Avisos;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Comemoracao;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.ComemoracaoDeTemporada;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Historico;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.UsarMoldura;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.EmblemaDto;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Novidades;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PaginaDoExtrato;
@@ -73,10 +77,36 @@ public class AlunoGamificacaoController {
     }
 
     @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/aluno/gamificacao/patente/comemorada")
+    public ResponseEntity<Comemoracao> comemorada(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return semCache(gamificacao.comemorarPatente(AlunoAppService.alunoDaSessao(eu)));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
     @GetMapping("/aluno/gamificacao/ranking")
     public ResponseEntity<Ranking> ranking(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                           @RequestParam(required = false) String periodo,
                                            @RequestParam(required = false) String mes) {
-        return semCache(gamificacao.ranking(AlunoAppService.alunoDaSessao(eu), mes));
+        return semCache(gamificacao.ranking(AlunoAppService.alunoDaSessao(eu), periodo, mes));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @GetMapping("/aluno/gamificacao/temporadas")
+    public ResponseEntity<Historico> temporadas(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return semCache(gamificacao.temporadas(AlunoAppService.alunoDaSessao(eu)));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PostMapping("/aluno/gamificacao/temporada/comemorada")
+    public ResponseEntity<ComemoracaoDeTemporada> temporadaComemorada(@AuthenticationPrincipal UsuarioAutenticado eu) {
+        return semCache(gamificacao.comemorarTemporada(AlunoAppService.alunoDaSessao(eu)));
+    }
+
+    @PreAuthorize("hasRole('ALUNO')")
+    @PutMapping("/aluno/gamificacao/moldura")
+    public ResponseEntity<Void> moldura(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody @Valid UsarMoldura corpo) {
+        gamificacao.usarMolduraDaTemporada(AlunoAppService.alunoDaSessao(eu), corpo.usar());
+        return ResponseEntity.noContent().build();
     }
 
     @PreAuthorize("hasRole('ALUNO')")

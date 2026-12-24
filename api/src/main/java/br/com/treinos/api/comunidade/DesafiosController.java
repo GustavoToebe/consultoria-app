@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/** Campeonatos da comunidade (V218 e V240), lado da equipe; as rotas do aluno ficam no {@link AlunoComunidadeController}. */
+/** Campeonatos da comunidade (V218 e V245), lado da equipe; as rotas do aluno ficam no {@link AlunoComunidadeController}. */
 @RestController
 public class DesafiosController {
 

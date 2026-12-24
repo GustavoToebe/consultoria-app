@@ -24,7 +24,7 @@ import { ListaDeColegas } from '../../comunidade/ListaDeColegas';
 import { MuralComLateral } from '../../comunidade/MuralComLateral';
 import { FaixaDosNumeros } from '../../comunidade/NumerosDoAluno';
 import { CartaoDaPatente } from '../../aluno/conquistas/CartaoDaPatente';
-import { RankingDoMes } from '../../aluno/conquistas/RankingDoMes';
+import { RankingDeXp } from '../../aluno/conquistas/RankingDeXp';
 import { obterResumoDaGamificacao } from '../../api/gamificacao';
 import { estadoDosNumeros, LARGURA_DO_BLOCO_DO_MURAL, LARGURA_DO_FEED } from '../../dominio/arranjoDoMural';
 import { PainelDeDenuncia } from '../../comunidade/PainelDeDenuncia';
@@ -74,7 +74,7 @@ function EstadoDaFonte({ carregando, erro, vazio, textoVazio, recarregar, acaoVa
 const RASCUNHO_VAZIO: RascunhoDoPost = { tipo: TIPO_PADRAO_DO_POST, texto: '' };
 
 /**
- * Comunidade do aluno: mural do time, aulões, campeonatos, a patente, o ranking do mês (quem escolheu participar) e os colegas com perfil visível. Tudo vem da API e nada fica no aparelho:
+ * Comunidade do aluno: mural do time, aulões, campeonatos, a patente, o ranking (quem escolheu participar) e os colegas com perfil visível. Tudo vem da API e nada fica no aparelho:
  * sem conexão a tela só avisa (os campeonatos já lidos ficam à vista, para o aluno preencher a marca e enviar depois). O nome do autor chega montado pela API (a escolha dele, V085); tocar num autor que é aluno abre o perfil dele.
  */
 export default function ComunidadeAluno() {
@@ -331,7 +331,7 @@ export default function ComunidadeAluno() {
 
           {aba === 'ranking' && temRanking ? (
             // O ranking na principal e a patente no apoio (fixo ao rolar), como as outras telas do aluno.
-            <PrincipalComApoio rotuloDoApoio="Sua patente" idDoApoio="apoio-da-posicao" principal={<RankingDoMes />} apoio={<CartaoDaPatente />} />
+            <PrincipalComApoio rotuloDoApoio="Sua patente" idDoApoio="apoio-da-posicao" principal={<RankingDeXp />} apoio={<CartaoDaPatente />} />
           ) : null}
 
           {aba === 'colegas' ? <ListaDeColegas aoAbrir={setPerfilAberto} /> : null}

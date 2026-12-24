@@ -22,11 +22,11 @@ A aba "Desafios" vira "Campeonatos": o treinador escolhe **Constância** (o desa
 | 11 | Menor ou sem data de nascimento | Vê e lê as regras; não se inscreve, não envia, não recebe o aviso no sino | pedido |
 
 ## Modelo de dados
-- **V240** (só aditiva): `campeonato_tentativa`; em `comunidade_desafio` as colunas `tipo`, `exercicio_id`, `exercicio_nome` (cópia
+- **V245** (só aditiva): `campeonato_tentativa`; em `comunidade_desafio` as colunas `tipo`, `exercicio_id`, `exercicio_nome` (cópia
   do nome na publicação não muda), `criterio`, `carga_definida_kg`, `tentativas_maximas`, `placar_escondido`, `separa_por_sexo`; em
   `comunidade_desafio_participante` as colunas `mostrar_video`, `categoria`, `posicao_categoria`, `marca_carga_kg`,
   `marca_repeticoes`, `marca_tentativa_id`.
-- **V241** (só aditiva): `campeonato_medalha`. Arquivo separado porque o classificador de blue-green só aceita uma tabela nova com FK
+- **V246** (só aditiva): `campeonato_medalha`. Arquivo separado porque o classificador de blue-green só aceita uma tabela nova com FK
   por migration.
 - `campeonato_tentativa.id` nasce no aparelho (reenviar não duplica); o nome do objeto no bucket (`video_id`) nasce no servidor:
   `consultorias/<consultoria>/campeonato/<video_id>.mp4`. Vídeo removido = `video_id` nulo, objeto na fila `foto_remocao`.
@@ -143,7 +143,7 @@ Constância 48 h depois do fim.
 `select count(*) from comunidade_desafio where tipo = 'MARCA' and publicado_em is not null and encerrado_em is null and cancelado_em is null;`
 
 ## Passos
-- [x] 1. Plano, migrations V240 e V241, API, regras puras e testes — commit/run: —
+- [x] 1. Plano, migrations V245 e V246, API, regras puras e testes — commit/run: —
 - [x] 2. Telas do treinador: aba "Campeonatos" (`AbaDesafios`, `FolhaDoDesafio`): escolher Constância ou Marca, exercício da
   biblioteca, critério, tentativas, placar e separação por sexo (com o aviso `semSexo`); fila "Para validar" com contador âmbar,
   vídeo grande, "Validar", "Corrigir e validar", "Recusar", próxima; botão "Encerrar" que explica a fila; item no Início —

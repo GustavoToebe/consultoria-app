@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /**
  * Desafio da comunidade (V218), o "campeonato" das telas: {@code CONSTANCIA} (quem treina mais) ou {@code MARCA} (a melhor marca com
- * vídeo, V240). Rascunho até publicar; depois disso o que foi informado aos alunos não muda.
+ * vídeo, V245). Rascunho até publicar; depois disso o que foi informado aos alunos não muda.
  */
 @Entity
 @Table(name = "comunidade_desafio")

@@ -96,22 +96,27 @@ export const resumoDosDados = (nome: string, telefone: string | null | undefined
 export interface EdicaoDoMeuPerfil {
   apelido: string | null;
   perfil: EdicaoDoPerfil;
+  /** Usar a moldura da temporada anterior; ausente = não mexeu. */
+  daTemporada?: boolean | null;
 }
 
 export const SEM_EDICAO_DO_PERFIL: EdicaoDoMeuPerfil = { apelido: null, perfil: {} };
 
 /**
- * O "Salvar" único do detalhe junta duas rotas: o apelido (`PUT /aluno/comunidade/apelido`) e o perfil (`PUT
- * /aluno/comunidade/perfil`). Só manda o que mudou; `apelido` ausente = não manda, `null` = apaga. O apelido vai primeiro
- * (o nome da prévia depende dele) e cada parte é gravada quando a sua rota responde: falha parcial mantém só o que falhou.
+ * O "Salvar" único do detalhe junta três rotas: o apelido (`PUT /aluno/comunidade/apelido`), o perfil (`PUT
+ * /aluno/comunidade/perfil`) e a moldura da temporada (`PUT /aluno/gamificacao/moldura`; `molduraEmUso` nulo = não há).
+ * Só manda o que mudou; `apelido` ausente = não manda, `null` = apaga. O apelido vai primeiro (o nome da prévia depende dele) e cada parte é gravada quando a sua rota responde: falha parcial mantém só o que falhou.
  */
-export function envioDoMeuPerfil(salvo: string | null, lido: PreferenciasLidas, edicao: EdicaoDoMeuPerfil): { apelido?: string | null; perfil?: CorpoDoPerfil } {
-  const envio: { apelido?: string | null; perfil?: CorpoDoPerfil } = {};
+export function envioDoMeuPerfil(
+  salvo: string | null, lido: PreferenciasLidas, edicao: EdicaoDoMeuPerfil, molduraEmUso: boolean | null = null,
+): { apelido?: string | null; perfil?: CorpoDoPerfil; daTemporada?: boolean } {
+  const envio: ReturnType<typeof envioDoMeuPerfil> = {};
   if (edicao.apelido !== null) {
     const novo = apelidoParaEnviar(edicao.apelido);
     if (novo !== (salvo ?? null)) envio.apelido = novo;
   }
   if (perfilMudou(lido, edicao.perfil)) envio.perfil = corpoDoPerfil(lido, edicao.perfil);
+  if (molduraEmUso !== null && edicao.daTemporada != null && edicao.daTemporada !== molduraEmUso) envio.daTemporada = edicao.daTemporada;
   return envio;
 }
 

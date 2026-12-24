@@ -219,7 +219,7 @@ public class AnonimizacaoService {
         // Fotos e vídeos dos treinos concluídos (V199): as linhas saem e os objetos vão para a mesma fila. Antes de o aluno sair,
         // porque o cascade do banco levaria as linhas sem enfileirar os objetos.
         midiasDasSessoes.apagarTodasDoAluno(consultoriaId, alunoId);
-        // Campeonatos (V240/V241): tentativas, vídeos (para a mesma fila) e medalhas saem.
+        // Campeonatos (V245/V246): tentativas, vídeos (para a mesma fila) e medalhas saem.
         tentativasDeCampeonato.apagarDoAluno(consultoriaId, alunoId);
         // Exames de sangue (V169): as linhas saem e os arquivos originais vão para a mesma fila de remoção do bucket.
         exames.apagarDoAluno(consultoriaId, alunoId);
@@ -233,6 +233,8 @@ public class AnonimizacaoService {
         // Contratação encerrada, abertas canceladas e o texto livre do treinador sobre a cobrança apagado; valores ficam.
         pagamentos.encerrarPorAnonimizacao(alunoId);
         pagamentos.apagarDoAluno(alunoId);
+        // Antes da inscrição: é por ela que a conversa que só citou o interessado é achada.
+        nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
         // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira. Depois dos pagamentos: é por ela
         // que o aviso de um link pré-aceite sem cobrança é achado, e apagá-la leva os links em cascata.
         inscricao.apagarDoAluno(alunoId);
@@ -242,7 +244,6 @@ public class AnonimizacaoService {
         avisosPeloWhatsApp.cancelarPendentesDoAluno(consultoriaId, alunoId, "ALUNO_ANONIMIZADO");
         // As tags do aluno (V093): o nome é texto livre do treinador e pode identificar a pessoa; a ligação sai e a tag da consultoria fica.
         nativo.apagarTagsDoAluno(consultoriaId, alunoId);
-        nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
         // Automações (V222): as mensagens e respostas dele saem, e ele deixa o público das regras.
         automacoes.apagarDoAluno(consultoriaId, alunoId);
         // Placas por exercício (V131): preferência de quem não usa mais o app; as séries guardam as placas de cada registro e ficam.

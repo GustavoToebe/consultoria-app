@@ -106,14 +106,16 @@ public class ColegasDaComunidadeService {
                         ? ConquistaResponse.de(c.getId(), emblema(c), c.getConquistadaEm())
                         : ConquistaDoColega.de(emblema(c)))
                 .toList();
+        var doColega = gamificada ? gamificacao.doColega(aluno.getId()) : null;
         return new PerfilResponse(autorId, nome, null, ehVoce, reservado, treinos,
-                gamificada ? PatenteDto.de(gamificacao.xpDe(List.of(aluno.getId())).getOrDefault(aluno.getId(), 0L)) : null,
+                gamificada ? gamificacao.patentesDe(List.of(aluno.getId())).get(aluno.getId()) : null,
                 todas, destaques(aluno, ganhas),
                 (aluno.getPerfilCor() == null ? CorDoPerfil.PADRAO : aluno.getPerfilCor()).name(),
                 (aluno.getPerfilMoldura() == null ? MolduraDoPerfil.PADRAO : aluno.getPerfilMoldura()).name(),
                 fotos.temFoto(aluno.getId()), atividade(aluno, ganhas, hoje), recordes(aluno),
                 ehVoce || (aluno.isRedesNaComunidade() && RegrasDoPerfil.maiorDeIdade(aluno.getDataNascimento(), hoje))
                         ? RedesDoColega.de(aluno) : null,
+                doColega == null ? null : doColega.temporadas(), doColega == null ? null : doColega.moldura(),
                 medalhas(aluno));
     }
 
@@ -184,10 +186,10 @@ public class ColegasDaComunidadeService {
         List<UUID> ids = doIntervalo.stream().map(l -> l.colega().alunoId()).toList();
         Set<UUID> comFoto = fotos.comFoto(ids);
         boolean gamificada = gamificacao.configuracao().gamificacaoAtiva();
-        Map<UUID, Long> xp = gamificada ? gamificacao.xpDe(ids) : Map.of();
+        Map<UUID, PatenteDto> patentes = gamificada ? gamificacao.patentesDe(ids) : Map.of();
         return new PaginaDeColegas(doIntervalo.stream()
                 .map(l -> new ColegaDaLista(l.colega().usuarioId(), l.nome(), null,
-                        gamificada ? PatenteDto.de(xp.getOrDefault(l.colega().alunoId(), 0L)) : null,
+                        patentes.get(l.colega().alunoId()),
                         comFoto.contains(l.colega().alunoId())))
                 .toList(), visiveis.size());
     }

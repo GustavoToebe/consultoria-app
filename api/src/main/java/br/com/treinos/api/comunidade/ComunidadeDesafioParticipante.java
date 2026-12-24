@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Adesão de um aluno a um desafio (V219). {@code treinos} (Constância), a marca congelada (V240) e {@code posicao} só depois de o
+ * Adesão de um aluno a um desafio (V219). {@code treinos} (Constância), a marca congelada (V245) e {@code posicao} só depois de o
  * resultado ser fechado. O "mostrar vídeo" (aluno e anonimização) grava sem travar o campeonato, por isso o {@code @DynamicUpdate}:
  * cada UPDATE leva só as colunas que mudaram, e nem ele desfaz o pódio congelado nem o encerramento o desfaz.
  */

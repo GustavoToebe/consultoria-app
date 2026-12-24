@@ -1,4 +1,4 @@
-import type { FaceDoEmblema, PatenteDoAluno } from './gamificacaoTipos';
+import type { FaceDoEmblema, MolduraDaTemporada, PatenteDoAluno, TemporadaDoHistorico } from './gamificacaoTipos';
 import type { IniciarVideoRequest, RedeDaConsultoria } from './tipos';
 
 
@@ -254,6 +254,10 @@ export interface PerfilDaComunidade {
   treinosConcluidos?: number;
   /** Ausente com a gamificação desligada. Nunca vem XP nem extrato de outro aluno. */
   patente?: PatenteDoAluno;
+  /** Os ranks das temporadas passadas, da mais nova para a mais antiga, sem XP; ausente sem nenhuma. */
+  temporadas?: Pick<TemporadaDoHistorico, 'codigo' | 'nome' | 'rank'>[];
+  /** O rank da temporada anterior como moldura, no lugar de `moldura`; ausente se o colega não a usa. */
+  molduraDaTemporada?: Omit<MolduraDaTemporada, 'emUso'>;
   conquistas?: ConquistaDoColega[];
   destaques?: DestaqueDoColega[];
   cor?: string;
@@ -328,7 +332,7 @@ export interface DesafioPedido {
   tentativasMaximas?: number | null; placarEscondido?: boolean; separaPorSexo?: boolean;
 }
 
-// ---- Campeonato de marca (`DesafiosController`, `AlunoComunidadeController`, V240 e V241) ----
+// ---- Campeonato de marca (`DesafiosController`, `AlunoComunidadeController`, V245 e V246) ----
 
 /** `CARGA` = maior carga; `REPETICOES` = mais repetições com `cargaDefinidaKg` (0 = peso corporal). */
 export type CriterioDaMarca = 'CARGA' | 'REPETICOES';

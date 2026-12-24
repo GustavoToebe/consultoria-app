@@ -5,14 +5,12 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 /** Ajudantes de leitura da entrada do modelo e de montagem do resultado. */
 public final class Dados {
 
-    private static final int PROBLEMAS_MAXIMOS = 20;
     private static final JsonMapper JSON = JsonMapper.builder().build();
     // abertura ou fechamento da tag, em qualquer caixa, com espaços e atributos ("</ DADOS_do_sistema >"): nenhuma variante passa
     private static final Pattern TAG_DO_ENVELOPE = Pattern.compile("<\\s*(/?)\\s*dados_do_sistema[^>]*>", Pattern.CASE_INSENSITIVE);
@@ -71,10 +69,26 @@ public final class Dados {
         return n.asInt();
     }
 
-    /** Texto opcional de até {@code maximo} caracteres; maior que isso é {@link ErroDaFerramenta} (o esquema do modelo não basta). */
+    /**
+     * Texto curto opcional: até {@code maximo} caracteres e nenhum de controle; fora disso é {@link ErroDaFerramenta} (o esquema
+     * do modelo não basta).
+     */
     public static String textoAte(JsonNode entrada, String campo, int maximo) {
+        return limitado(entrada, campo, maximo, false);
+    }
+
+    /** Como {@link #textoAte}, para texto longo: só a quebra de linha passa. */
+    public static String textoLongoAte(JsonNode entrada, String campo, int maximo) {
+        return limitado(entrada, campo, maximo, true);
+    }
+
+    private static String limitado(JsonNode entrada, String campo, int maximo, boolean comQuebra) {
         String t = texto(entrada, campo);
-        if (t != null && t.length() > maximo) throw new ErroDaFerramenta("O campo '" + campo + "' pode ter no máximo " + maximo + " caracteres.");
+        if (t == null) return null;
+        if (t.length() > maximo) throw new ErroDaFerramenta("O campo '" + campo + "' pode ter no máximo " + maximo + " caracteres.");
+        if (t.chars().anyMatch(c -> Character.isISOControl(c) && !(comQuebra && c == '\n'))) {
+            throw new ErroDaFerramenta("O campo '" + campo + "' tem caractere não permitido.");
+        }
         return t;
     }
 
@@ -96,20 +110,5 @@ public final class Dados {
     /** Neutraliza marcadores do envelope em texto livre vindo do banco (nome, observação) antes de ele entrar no JSON do resultado. */
     public static String neutro(String texto) {
         return texto == null ? null : TAG_DO_ENVELOPE.matcher(texto).replaceAll(m -> m.group(1).isEmpty() ? "[" : "]");
-    }
-
-    /**
-     * Erros ou avisos do validador no resultado: os primeiros e quantos ficaram de fora. Plano com muito aviso não pode estourar o teto
-     * e fazer uma alteração já gravada parecer que falhou.
-     */
-    public static void problemas(ObjectNode o, String campo, List<String> problemas) {
-        ArrayNode a = o.putArray(campo);
-        problemas.stream().limit(PROBLEMAS_MAXIMOS).forEach(p -> a.add(neutro(p)));
-        if (problemas.size() > PROBLEMAS_MAXIMOS) a.add("e mais " + (problemas.size() - PROBLEMAS_MAXIMOS));
-    }
-
-    /** "caminho: mensagem" do validador; o que é de medicação e ergogênicos (dado sensível) não vai ao provedor. */
-    public static String problema(String caminho, String mensagem) {
-        return (caminho + mensagem).contains("ergog") ? "plano: há um item a conferir no editor." : caminho + ": " + mensagem;
     }
 }
