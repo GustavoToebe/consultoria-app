@@ -50,6 +50,14 @@ class CustoDoAgenteTest {
     }
 
     @Test
+    void aMensagemParaQuandoOGastoChegaAoReservado() {
+        AgenteProperties p = props("0.001");
+        assertThat(CustoDoAgente.atingiu(new BigDecimal("0.0002"), 1, p)).isFalse();
+        assertThat(CustoDoAgente.atingiu(new BigDecimal("0.001"), 1, p)).isTrue();
+        assertThat(CustoDoAgente.atingiu(new BigDecimal("0.19"), 200, p)).isFalse();
+    }
+
+    @Test
     void usoSomaTodasAsParcelas() {
         var a = new UsoDoProvedor(1, 2, 3, 4);
         var b = new UsoDoProvedor(10, 20, 30, 40);

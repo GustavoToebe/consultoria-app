@@ -2,7 +2,6 @@ package br.com.treinos.api.agente.ferramentas;
 
 import br.com.plataforma.comum.web.ApiException;
 import br.com.treinos.api.agente.politica.OperacaoDoAgente;
-import br.com.treinos.api.web.ValidacaoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -27,7 +26,8 @@ import java.util.UUID;
 public class CatalogoDeFerramentas {
 
     private static final Logger LOG = LoggerFactory.getLogger(CatalogoDeFerramentas.class);
-    private static final int MAXIMO_DE_DETALHES = 15;
+    /** Teto de qualquer lista na entrada de uma ferramenta (a ferramenta pode exigir menos). */
+    static final int LISTA_MAXIMA = 20;
     /** Teto do resultado de UMA ferramenta (o resultado volta ao provedor a cada rodada e custa crédito e tempo). */
     public static final int RESULTADO_MAXIMO_CARACTERES = 12_000;
 
@@ -83,6 +83,9 @@ public class CatalogoDeFerramentas {
         if (f == null || !f.permitida().getAsBoolean()) {
             return erro("Esta ação não está disponível para o seu perfil.", List.of());
         }
+        if (temListaGrande(entrada)) {
+            return erro("Lista grande demais na entrada (no máximo " + LISTA_MAXIMA + " itens). Peça menos por vez.", List.of());
+        }
         citarAluno(entrada, contexto);
         try {
             JsonNode resultado = f.executor().executar(entrada, contexto);
@@ -94,14 +97,12 @@ public class CatalogoDeFerramentas {
             return new Resultado(Dados.envelope(corpo), false, contexto.retirarAnexos());
         } catch (ErroDaFerramenta e) {
             return erro(e.getMessage(), e.detalhes());
-        } catch (ValidacaoException e) {
-            List<String> detalhes = e.getProblemas().stream().limit(MAXIMO_DE_DETALHES)
-                    .map(p -> Dados.problema(p.field(), p.message())).distinct().toList();
-            return erro(e.getMessage(), detalhes);
         } catch (AccessDeniedException e) {
             return erro("Sem permissão para esta ação.", List.of());
         } catch (ApiException e) {
-            return erro(e.getCodigo() + ": " + e.getMessage(), List.of());
+            // a mensagem do serviço pode repetir dado do pedido ou do aluno: o modelo recebe só um texto fixo
+            return erro(e.getStatus().value() == 404 ? "Aluno não encontrado, ou o registro pedido não existe."
+                    : "O sistema não permitiu esta consulta.", List.of());
         } catch (RuntimeException e) {
             // só a classe: a mensagem pode trazer dado do aluno
             LOG.warn("Falha inesperada em ferramenta do assistente: {}", e.getClass().getSimpleName());
@@ -109,6 +110,14 @@ public class CatalogoDeFerramentas {
         } finally {
             contexto.retirarAnexos(); // ferramenta que falhou depois de anexar não deixa arquivo para a próxima
         }
+    }
+
+    private static boolean temListaGrande(JsonNode no) {
+        if (no.isArray() && no.size() > LISTA_MAXIMA) return true;
+        for (JsonNode filho : no) {
+            if (temListaGrande(filho)) return true;
+        }
+        return false;
     }
 
     private static void citarAluno(JsonNode entrada, ContextoDoAgente contexto) {

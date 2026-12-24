@@ -2,6 +2,8 @@ package br.com.treinos.api.agente;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -10,6 +12,8 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
 import org.hibernate.type.SqlTypes;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -21,6 +25,12 @@ public class AgenteMensagem {
     public static final String USUARIO = "USUARIO";
     public static final String ASSISTENTE = "ASSISTENTE";
     public static final int TEXTO_MAXIMO = 8000;
+
+    /** O que o turno fez. Vai para a coluna pelo nome. */
+    public enum Modo { AJUDA, CONSULTA, PROPOR, ESCLARECER, FORA }
+
+    /** Como o turno terminou. Vai para a coluna pelo nome. */
+    public enum Resultado { RESPONDIDA, SEM_RESPOSTA, RECUSADA, SEM_SALDO, ACESSO_MUDOU, FALHA }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -48,6 +58,24 @@ public class AgenteMensagem {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "alunos_citados", columnDefinition = "jsonb")
     private String alunosCitados;
+    /** Permissões que a resposta exige para ser lida (JSON de nomes). Nulo = resposta sem proveniência. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "permissoes_exigidas", columnDefinition = "jsonb")
+    private String permissoesExigidas;
+    /** Sensibilidades do que a resposta leu (JSON de {@code OperacaoDoAgente.Sensibilidade}). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String sensibilidades;
+    @Enumerated(EnumType.STRING)
+    @Column(length = 12)
+    private Modo modo;
+    @Enumerated(EnumType.STRING)
+    @Column(length = 16)
+    private Resultado resultado;
+    @Column(name = "duracao_ms")
+    private Integer duracaoMs;
+    @Column(name = "custo_usd", precision = 12, scale = 6)
+    private BigDecimal custoUsd;
 
     protected AgenteMensagem() {
     }
@@ -70,6 +98,39 @@ public class AgenteMensagem {
         this.creditosConsumidos = creditos;
         this.publicacoes = publicacoes;
         this.alunosCitados = alunosCitados;
+    }
+
+    /**
+     * Proveniência da resposta, junto do {@link #concluir} (os alunos vão lá, em {@code alunosCitados}; o em foco é o {@code alunoId}).
+     * Os dois são arrays JSON; passe {@code "[]"} quando a resposta não leu nada, nunca nulo: nulo quer dizer "sem proveniência".
+     */
+    void provar(String permissoesExigidas, String sensibilidades) {
+        this.permissoesExigidas = permissoesExigidas;
+        this.sensibilidades = sensibilidades;
+    }
+
+    /** Métricas da resposta, sem texto. */
+    void medir(Modo modo, Resultado resultado, long duracaoMs, BigDecimal custoUsd) {
+        this.modo = modo;
+        this.resultado = resultado;
+        this.duracaoMs = Math.toIntExact(duracaoMs);
+        this.custoUsd = custoUsd.setScale(6, RoundingMode.HALF_UP);
+    }
+
+    public UUID getAlunoId() {
+        return alunoId;
+    }
+
+    public String getAlunosCitados() {
+        return alunosCitados;
+    }
+
+    public String getPermissoesExigidas() {
+        return permissoesExigidas;
+    }
+
+    public String getSensibilidades() {
+        return sensibilidades;
     }
 
     public String getPublicacoes() {
