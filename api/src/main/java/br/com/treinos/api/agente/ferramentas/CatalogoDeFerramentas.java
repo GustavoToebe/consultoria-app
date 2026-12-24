@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente.ferramentas;
 
 import br.com.plataforma.comum.web.ApiException;
+import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import br.com.treinos.api.web.ValidacaoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,11 +15,13 @@ import tools.jackson.databind.node.ObjectNode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * Reúne as ferramentas e as executa com as travas: só as permitidas a quem está logado vão ao modelo, e a execução confere a
- * permissão de novo (o modelo pode inventar o nome de uma ferramenta que não recebeu).
+ * permissão de novo (o modelo pode inventar o nome de uma ferramenta que não recebeu). Cada ferramenta precisa de uma linha em
+ * {@link OperacaoDoAgente}, que dá a permissão exigida: sem a linha, a API não sobe.
  */
 @Component
 public class CatalogoDeFerramentas {
@@ -28,8 +31,14 @@ public class CatalogoDeFerramentas {
     /** Teto do resultado de UMA ferramenta (o resultado volta ao provedor a cada rodada e custa crédito e tempo). */
     public static final int RESULTADO_MAXIMO_CARACTERES = 12_000;
 
-    /** {@code conteudo}: texto do resultado, já no envelope de dado do sistema. */
-    public record Resultado(String conteudo, boolean erro) {
+    /**
+     * Pedir uma destas é revisar treino ou dieta: a mensagem passa ao modelo de plano
+     * ({@code treinos.agente.modelo-de-plano}).
+     */
+    public static final Set<String> DE_PLANO = Set.of("ler_plano_treino", "ler_plano_dieta");
+
+    /** {@code conteudo}: texto do resultado, já no envelope de dado do sistema; {@code anexos}: blocos de imagem, documento ou texto. */
+    public record Resultado(String conteudo, boolean erro, List<ObjectNode> anexos) {
     }
 
     private final Map<String, FerramentaDoAgente> porNome = new LinkedHashMap<>();
@@ -39,9 +48,17 @@ public class CatalogoDeFerramentas {
         this.json = json;
         for (GrupoDeFerramentas g : grupos) {
             for (FerramentaDoAgente f : g.ferramentas()) {
-                if (porNome.put(f.nome(), f) != null) throw new IllegalStateException("Ferramenta repetida: " + f.nome());
+                if (porNome.put(f.nome(), sobAPolitica(f)) != null) throw new IllegalStateException("Ferramenta repetida: " + f.nome());
             }
         }
+    }
+
+    /** A permissão é a da política; a da própria ferramenta só restringe mais (chave desligada, perfil Administrador). */
+    private static FerramentaDoAgente sobAPolitica(FerramentaDoAgente f) {
+        OperacaoDoAgente operacao = OperacaoDoAgente.de(f.nome()).orElseThrow(
+                () -> new IllegalStateException("Ferramenta sem linha na política do assistente: " + f.nome()));
+        return new FerramentaDoAgente(f.nome(), f.descricao(), f.esquema(),
+                () -> operacao.permitida() && f.permitida().getAsBoolean(), f.executor());
     }
 
     public int total() {
@@ -74,7 +91,7 @@ public class CatalogoDeFerramentas {
             if (corpo.length() > RESULTADO_MAXIMO_CARACTERES) {
                 return erro("Resultado cortado: grande demais para devolver inteiro. Peça menos itens por vez ou restrinja a busca.", List.of());
             }
-            return new Resultado(Dados.envelope(corpo), false);
+            return new Resultado(Dados.envelope(corpo), false, contexto.retirarAnexos());
         } catch (ErroDaFerramenta e) {
             return erro(e.getMessage(), e.detalhes());
         } catch (ValidacaoException e) {
@@ -89,6 +106,8 @@ public class CatalogoDeFerramentas {
             // só a classe: a mensagem pode trazer dado do aluno
             LOG.warn("Falha inesperada em ferramenta do assistente: {}", e.getClass().getSimpleName());
             return erro("Não consegui executar esta ação agora.", List.of());
+        } finally {
+            contexto.retirarAnexos(); // ferramenta que falhou depois de anexar não deixa arquivo para a próxima
         }
     }
 
@@ -112,6 +131,6 @@ public class CatalogoDeFerramentas {
             ArrayNode a = o.putArray("detalhes");
             detalhes.forEach(d -> a.add(Dados.neutro(d)));
         }
-        return new Resultado(Dados.envelope(o.toString()), true);
+        return new Resultado(Dados.envelope(o.toString()), true, List.of());
     }
 }

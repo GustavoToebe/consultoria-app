@@ -14,13 +14,13 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.List;
 
-/** Identidade do assistente (nome, estilo, tom, avatar): mexe quem altera a marca da consultoria. */
+/** Identidade do assistente (estilo, tom, avatar): mexe quem altera a marca da consultoria. */
 @RestController
 @ExigeAgente
 public class AgenteConfiguracaoController {
 
-    /** Campo ausente (nulo) mantém o valor. */
-    public record ConfigurarAgente(String nome, String estiloAvatar, String tom) {
+    /** Campo ausente (nulo) mantém o valor. O {@code nome} que o app antigo ainda manda é ignorado, sem erro. */
+    public record ConfigurarAgente(String estiloAvatar, String tom) {
     }
 
     private final MemoriaDoAgente memoria;
@@ -32,7 +32,7 @@ public class AgenteConfiguracaoController {
     @PreAuthorize("hasAuthority('PERM_MARCA_ALTERAR')")
     @PutMapping("/agente/configuracao")
     public MemoriaDoAgente.Identidade configurar(@RequestBody ConfigurarAgente corpo) {
-        return memoria.configurar(corpo.nome(), corpo.estiloAvatar(), corpo.tom());
+        return memoria.configurar(corpo.estiloAvatar(), corpo.tom());
     }
 
     @PreAuthorize("hasAuthority('PERM_MARCA_ALTERAR')")

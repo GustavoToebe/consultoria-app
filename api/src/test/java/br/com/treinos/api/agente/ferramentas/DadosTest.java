@@ -1,6 +1,10 @@
 package br.com.treinos.api.agente.ferramentas;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -8,6 +12,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** O envelope de dado do sistema não pode ser fechado nem reaberto por texto vindo do banco (injeção de prompt). */
 class DadosTest {
+
+    @AfterEach
+    void sair() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     void problemaDeErgogenicoVaiGenericoAoProvedor() {
@@ -60,16 +69,19 @@ class DadosTest {
 
     @Test
     void resultadoGrandeDemaisViraErroSemJsonCortado() {
+        // nomes de ferramentas reais: o catálogo recusa quem não está na política
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("teste", null,
+                java.util.List.of(new SimpleGrantedAuthority("PERM_AGENTE_USAR"), new SimpleGrantedAuthority("PERM_ALUNO_LER"))));
         var json = JsonMapper.builder().build();
-        var grande = new FerramentaDoAgente("grande", "d", "{\"type\":\"object\"}", () -> true,
+        var grande = new FerramentaDoAgente("buscar_alunos", "d", "{\"type\":\"object\"}", () -> true,
                 (e, c) -> json.createObjectNode().put("texto", "y".repeat(CatalogoDeFerramentas.RESULTADO_MAXIMO_CARACTERES)));
-        var pequena = new FerramentaDoAgente("pequena", "d", "{\"type\":\"object\"}", () -> true,
+        var pequena = new FerramentaDoAgente("buscar_ajuda", "d", "{\"type\":\"object\"}", () -> true,
                 (e, c) -> json.createObjectNode().put("texto", "ok"));
         var catalogo = new CatalogoDeFerramentas(java.util.List.of(() -> java.util.List.of(grande, pequena)), json);
-        var r = catalogo.executar("grande", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
+        var r = catalogo.executar("buscar_alunos", json.createObjectNode(), new ContextoDoAgente(null, null, "", ""));
         assertThat(r.erro()).isTrue();
         assertThat(r.conteudo()).contains("Resultado cortado").contains("Peça menos").doesNotContain("yyyy");
-        assertThat(catalogo.executar("pequena", json.createObjectNode(), new ContextoDoAgente(null, null, "", "")).erro()).isFalse();
+        assertThat(catalogo.executar("buscar_ajuda", json.createObjectNode(), new ContextoDoAgente(null, null, "", "")).erro()).isFalse();
     }
 
     @Test

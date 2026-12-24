@@ -3,6 +3,8 @@ package br.com.treinos.api.arquitetura;
 import com.tngtech.archunit.base.DescribedPredicate;
 import br.com.plataforma.comum.teste.RegrasDeArquitetura;
 import br.com.treinos.api.pagamentos.ExigePagamentos;
+import br.com.treinos.api.planos.PlanoServiceBase;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -16,6 +18,7 @@ import org.hibernate.annotations.TenantId;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -25,7 +28,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -501,6 +506,76 @@ class ArquiteturaTest {
         classes().that().haveSimpleName("MobilidadeRegistroUpsert").should().notBePublic()
                 .because("grava mobilidade_registro com consultoria e aluno explícitos; só o pacote mobilidade usa")
                 .check(codigo);
+    }
+
+    /**
+     * O que as ferramentas do assistente chamam em service e repositório: só leitura (e a conferência de quem pede). Negado por padrão:
+     * chamada nova entra aqui, à vista de quem revisa.
+     */
+    private static final Set<String> LEITURAS_DAS_FERRAMENTAS = Set.of(
+            "AgendaService.listar", "AlimentoRepository.buscarAtivos", "AlimentoRepository.findById", "AlunoRepository.findById",
+            "AlunoService.detalhe", "AlunoService.listar", "AlunosDoEscopo.exigir", "AlunosDoEscopo.responsavelDoFiltro",
+            "AlunosDoEscopo.responsavelTravado", "AnamneseService.detalhe", "AnamneseService.doAluno",
+            "ArquivoDeExameService.paraOAssistente", "AtualizacaoService.contar", "AtualizacaoService.listar",
+            "AutomacoesService.paraRevisar", "AutomacoesService.regras", "CobrancaService.doAluno", "CobrancaService.listar",
+            "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo", "ComparacaoDeFotosService.reduzida",
+            "ComunidadeDesafioParticipanteRepository.findByDesafioIdIn", "DesafiosService.listar", "ExameService.listar",
+            "ExercicioRepository.buscarAtivos", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
+            "PlanoDietaService.listar", "PlanoTreinoService.listar", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
+            "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno", "TermosService.pendente",
+            "TreinosConcluidosService.frequencia");
+
+    @Test
+    void ferramentaDoAssistenteNaoGrava() {
+        classes().that().resideInAPackage("br.com.treinos.api.agente.ferramentas..")
+                .should(naoChamar("chamar service ou repositório fora das leituras conhecidas", (dono, metodo) ->
+                        eBean(dono) && !dono.getPackageName().startsWith("br.com.treinos.api.agente.ferramentas")
+                                && !LEITURAS_DAS_FERRAMENTAS.contains(dono.getSimpleName() + "." + metodo)))
+                .check(codigo);
+        noClasses().that().resideInAPackage("br.com.treinos.api.agente.ferramentas..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.springframework.jdbc..", "jakarta.persistence..")
+                .because("ferramenta do assistente lê pelo service, nunca direto no banco")
+                .check(codigo);
+    }
+
+    /**
+     * Vale para chamadas: o tipo {@code FormaDePagamento} continua na entidade da proposta antiga, e o Financeiro é lido (nunca
+     * alterado) pela ferramenta {@code ver_financeiro}.
+     */
+    @Test
+    void assistenteNaoPublicaNaoExcluiNemMexeEmCobrancaAcessoOuEquipe() {
+        classes().that().resideInAPackage("br.com.treinos.api.agente..")
+                .should(naoChamar("publicar, excluir ou mexer em cobrança, acesso ou equipe", (dono, metodo) -> {
+                    if (dono.getPackageName().startsWith("br.com.treinos.api.agente")) return false;
+                    if (metodo.matches("(publicar|excluir|apagar|delete|remover|arquivar|desativar|reativar|inativar|convidar).*")) return true;
+                    if (dono.getPackageName().startsWith("br.com.treinos.api.equipe")) {
+                        // ler quem pede e o que ele pode
+                        return !Set.of("AcessoAtual", "PermissoesDoUsuario").contains(dono.getSimpleName());
+                    }
+                    if (!eBean(dono)) return false;
+                    if (dono.getSimpleName().matches(".*(Acesso|Convite|Senha|Auth|Mfa|Otp).*")) return true;
+                    return dono.getPackageName().startsWith("br.com.treinos.api.pagamentos")
+                            && !Set.of("CobrancaService.doAluno", "CobrancaService.listar").contains(dono.getSimpleName() + "." + metodo);
+                }))
+                .check(codigo);
+    }
+
+    private static boolean eBean(JavaClass c) {
+        return c.isAnnotatedWith(Component.class) || c.isMetaAnnotatedWith(Component.class)
+                || c.isAssignableTo(org.springframework.data.repository.Repository.class) || c.isAssignableTo(PlanoServiceBase.class);
+    }
+
+    /** Chamada ou referência ({@code Classe::metodo}) a método da API que {@code proibido} recusa. */
+    private static ArchCondition<JavaClass> naoChamar(String descricao, BiPredicate<JavaClass, String> proibido) {
+        return new ArchCondition<>("não " + descricao) {
+            @Override
+            public void check(JavaClass c, ConditionEvents eventos) {
+                Stream.<JavaAccess<?>>concat(c.getMethodCallsFromSelf().stream(), c.getMethodReferencesFromSelf().stream())
+                        .filter(a -> a.getTargetOwner().getPackageName().startsWith("br.com.treinos.api")
+                                && proibido.test(a.getTargetOwner(), a.getTarget().getName()))
+                        .forEach(a -> eventos.add(SimpleConditionEvent.violated(c, a.getDescription())));
+            }
+        };
     }
 
     @Test

@@ -1,5 +1,7 @@
 package br.com.treinos.api.agente.ferramentas;
 
+import tools.jackson.databind.node.ObjectNode;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -22,7 +24,13 @@ public final class ContextoDoAgente {
     /** Teto de alunos que recebem escrita numa mesma mensagem: ação em massa o assistente não faz. */
     public static final int ALUNOS_COM_ESCRITA_MAXIMOS = 3;
 
+    /** Teto de arquivos (fotos e exames) anexados numa mesma mensagem: cada um custa crédito e volta ao provedor a cada rodada. */
+    public static final int ANEXOS_POR_MENSAGEM = 4;
+
+    private final List<ObjectNode> anexos = new ArrayList<>();
+    private int anexados;
     private final Set<UUID> alunosComEscrita = new LinkedHashSet<>();
+    private final Set<UUID> alunosComSaudeLida = new LinkedHashSet<>();
     private final Map<UUID, Publicacao> publicacoes = new LinkedHashMap<>();
     private final Set<UUID> alunosCitados = new LinkedHashSet<>();
     private final UUID mensagemId;
@@ -73,8 +81,37 @@ public final class ContextoDoAgente {
         return etapas;
     }
 
+    public int vagasDeAnexo() {
+        return ANEXOS_POR_MENSAGEM - anexados;
+    }
+
+    /** Um arquivo (com o rótulo dele) que vai junto do resultado da ferramenta em execução; não é gravado em lugar nenhum. */
+    public void anexar(ObjectNode... blocos) {
+        anexos.addAll(List.of(blocos));
+        anexados++;
+    }
+
+    List<ObjectNode> retirarAnexos() {
+        List<ObjectNode> prontos = List.copyOf(anexos);
+        anexos.clear();
+        return prontos;
+    }
+
+    /** Anamnese, exame ou foto do aluno entrou nesta mensagem: texto escondido ali não pode mandar gravar em outro lugar. */
+    public void leuSaude(UUID alunoId) {
+        alunosComSaudeLida.add(alunoId);
+    }
+
+    public boolean leuSaude() {
+        return !alunosComSaudeLida.isEmpty();
+    }
+
     /** Chamar logo antes de gravar em algo do aluno. */
     public void reservarEscrita(UUID alunoId) {
+        if (leuSaude() && !alunosComSaudeLida.equals(Set.of(alunoId))) {
+            throw new ErroDaFerramenta("Nesta mensagem li anamnese, exame ou foto de outro aluno: peça esta alteração em outra "
+                    + "mensagem. Nada foi gravado.");
+        }
         if (!alunosComEscrita.contains(alunoId) && alunosComEscrita.size() >= ALUNOS_COM_ESCRITA_MAXIMOS) {
             throw new ErroDaFerramenta("Só altero até " + ALUNOS_COM_ESCRITA_MAXIMOS + " alunos por mensagem. Nada foi gravado para este.");
         }
@@ -89,6 +126,7 @@ public final class ContextoDoAgente {
         return List.copyOf(publicacoes.values());
     }
 
+    /** Id de quem teve o nome levado à conversa: o aluno ou, para interessado, a inscrição (a anonimização procura os dois). */
     public void citar(UUID alunoId) {
         alunosCitados.add(alunoId);
     }

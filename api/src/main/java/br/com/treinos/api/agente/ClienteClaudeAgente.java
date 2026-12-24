@@ -84,8 +84,8 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
 
     String corpo(Pedido pedido) {
         ObjectNode req = json.createObjectNode();
-        String modelo = propriedades.getModelo();
-        String esforco = propriedades.getEsforco();
+        String modelo = pedido.modeloDePlano() ? propriedades.getModeloDePlano() : propriedades.getModelo();
+        String esforco = pedido.modeloDePlano() ? propriedades.getEsforcoDePlano() : propriedades.getEsforco();
         req.put("model", modelo);
         req.put("max_tokens", pedido.maxTokens());
         req.putObject("output_config").put("effort", esforco);
@@ -107,8 +107,25 @@ public class ClienteClaudeAgente implements ProvedorDoAgente {
             req.set("tools", pedido.ferramentas());
             req.putObject("tool_choice").put("type", "auto");
         }
-        req.set("messages", pedido.mensagens());
+        req.set("messages", comCacheNoFim(pedido.mensagens()));
         return json.writeValueAsString(req);
+    }
+
+    /**
+     * O fim da conversa também fica em cache: a rodada seguinte relê os anexos e resultados pelo preço de leitura. Numa cópia, porque
+     * a lista é reaproveitada e o provedor aceita no máximo 4 marcas.
+     */
+    private static ArrayNode comCacheNoFim(ArrayNode mensagens) {
+        if (mensagens.isEmpty()) return mensagens;
+        ArrayNode copia = mensagens.deepCopy();
+        ObjectNode ultima = (ObjectNode) copia.get(copia.size() - 1);
+        if (ultima.path("content").isString()) {
+            String texto = ultima.path("content").asString();
+            ultima.putArray("content").addObject().put("type", "text").put("text", texto);
+        }
+        JsonNode blocos = ultima.path("content");
+        ((ObjectNode) blocos.get(blocos.size() - 1)).putObject("cache_control").put("type", "ephemeral");
+        return copia;
     }
 
     Resposta ler(String corpo) {

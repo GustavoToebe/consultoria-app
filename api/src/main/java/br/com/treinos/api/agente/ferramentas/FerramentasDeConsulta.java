@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente.ferramentas;
 
 import br.com.treinos.api.agente.RascunhosDoAgente;
+import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunoService;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
@@ -27,7 +28,7 @@ import java.util.UUID;
 
 /**
  * Ferramentas de LEITURA. Cada uma exige a permissão da rota equivalente do treinador e devolve só o mínimo para o modelo: nome do
- * aluno, nunca CPF, endereço, e-mail nem telefone; objetivo e observações só com {@code ALUNO_SENSIVEL_LER}; nunca ergogênicos.
+ * aluno, nunca CPF, endereço, e-mail nem telefone; objetivo e observações só com {@code ALUNO_SENSIVEL_LER} e de aluno ativo com acesso; nunca ergogênicos.
  */
 @Component
 class FerramentasDeConsulta implements GrupoDeFerramentas {
@@ -44,9 +45,11 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
     private final ExercicioRepository exercicios;
     private final AlimentoRepository alimentos;
     private final JsonMapper json;
+    private final AlunoRepository cadastro;
 
     FerramentasDeConsulta(AlunoService alunos, AlunosDoEscopo escopo, RascunhosDoAgente rascunhos, PastaService pastas,
-                          PlanoTreinoService treinos, PlanoDietaService dietas, ExercicioRepository exercicios, AlimentoRepository alimentos, JsonMapper json) {
+                          PlanoTreinoService treinos, PlanoDietaService dietas, ExercicioRepository exercicios, AlimentoRepository alimentos, JsonMapper json,
+                          AlunoRepository cadastro) {
         this.alunos = alunos;
         this.escopo = escopo;
         this.rascunhos = rascunhos;
@@ -56,6 +59,7 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         this.exercicios = exercicios;
         this.alimentos = alimentos;
         this.json = json;
+        this.cadastro = cadastro;
     }
 
     @Override
@@ -127,7 +131,9 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         AlunoDetalhe a = alunos.detalhe(alunoId);
         ObjectNode r = Dados.objeto();
         r.put("id", a.id().toString()).put("nome", Dados.neutro(a.nome())).put("ativo", a.ativo());
-        if (AcessoAtual.pode("ALUNO_SENSIVEL_LER")) {
+        // pela entidade: o DTO esconde a situação do acesso conforme o perfil
+        if (AcessoAtual.pode("ALUNO_SENSIVEL_LER") && cadastro.findById(alunoId)
+                .filter(x -> x.isAtivo() && !x.isAnonimizado() && x.getAcessoDesativadoEm() == null).isPresent()) {
             if (a.objetivo() != null) r.put("objetivo", Dados.neutro(a.objetivo()));
             if (a.observacoes() != null) r.put("observacoes", Dados.neutro(a.observacoes()));
         }
