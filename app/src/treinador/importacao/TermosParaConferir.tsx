@@ -109,7 +109,7 @@ function AcaoDoTermo({ d, escolha, ocupado, carregando, refCorrigir, aoUsar, aoC
  * mantém 4,5:1). "Corrigir" abre, embaixo da linha, as sugestões, o campo com busca na biblioteca e o "Lembrar nas
  * próximas importações"; resolvido com decisão também tem "Desfazer".
  */
-export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respondendo, revogando, pendente, buscaNaBiblioteca, aoEditar, aoMudarResposta, aoMudarDicionario, aoSalvar, aoCancelar, aoResponder, aoResponderSituacao, aoRevogar }: {
+export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respondendo, revogando, pendente, buscaNaBiblioteca, aoEditar, aoMudarResposta, aoMudarDicionario, aoSalvar, aoCancelar, aoResponder, aoResponderSituacao, aoRevogar, abrirOrigem }: {
   duvidas: readonly DuvidaImportacao[];
   /** O botão que recebe o foco ao entrar na tela (T-206): o ref vai só no "Corrigir" desta dúvida. */
   pendente?: { id: string; ref: Ref<View> };
@@ -132,6 +132,8 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
   /** A situação lida em dúvida ("Pausado"): Ativo ou Inativo para todos os alunos com a palavra. */
   aoResponderSituacao: (d: DuvidaImportacao, situacao: SituacaoEscolhida) => void;
   aoRevogar: (decisao: DecisaoImportacao) => void;
+  /** O "Ver origem" da dúvida; nulo quando o arquivo dela não está mais na sessão. */
+  abrirOrigem?: (d: DuvidaImportacao) => (() => void) | null;
 }) {
   const { cores } = useTema();
   const [trechosAbertos, setTrechosAbertos] = useState<ReadonlySet<string>>(new Set());
@@ -192,6 +194,7 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
         }
         const trecho = trechoDaDuvida(d);
         const aberto = trechosAbertos.has(d.id);
+        const verOrigem = abrirOrigem?.(d);
         return (
           <View style={estilos.celula}>
             <Texto variante="suave" numberOfLines={aberto ? undefined : 2}>{trecho}</Texto>
@@ -200,6 +203,7 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
               <Botao rotulo={aberto ? 'Ver menos' : 'Ver trecho inteiro'} rotuloAcessivel={`${aberto ? 'Ver menos do' : 'Ver o'} trecho de ${d.termoOriginal}`}
                 tipo="fantasma" tamanho="pequeno" aoTocar={() => alternarTrecho(d.id)} />
             ) : null}
+            {verOrigem ? <Botao rotulo="Ver origem" rotuloAcessivel={`Ver a origem de ${d.termoOriginal}`} tipo="fantasma" tamanho="pequeno" aoTocar={verOrigem} /> : null}
           </View>
         );
       },

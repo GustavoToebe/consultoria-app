@@ -405,6 +405,11 @@ public class LimiteTentativas {
         porUsuario("importacao-assistida", usuarioId, 120);
     }
 
+    /** O "onde parei" da revisão, gravado a cada marcação: teto próprio para não comer o das leituras. */
+    public void revisaoDaImportacao(java.util.UUID usuarioId) {
+        porUsuario("importacao-revisao", usuarioId, 600);
+    }
+
     /** Leitura única dos editores (treino, dieta, mobilidade), por pessoa da equipe. */
     public void leituraUnica(java.util.UUID consultoriaId, java.util.UUID usuarioId) {
         long agora = clock.millis();

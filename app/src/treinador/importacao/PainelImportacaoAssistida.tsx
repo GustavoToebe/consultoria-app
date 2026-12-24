@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import * as DocumentPicker from 'expo-document-picker';
 import { CheckCircle2, FilePlus2, FileSearch, FileUp, Files, ListChecks, RotateCcw, ScanSearch, Unlink } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -29,6 +28,7 @@ import {
   idsComErro,
   idsSelecionaveisProntos,
   lidoSemIa,
+  MENSAGEM_SEM_CAMERA,
   motivoParaNaoConfirmar,
   motivosAntesDeEnviar,
   partesParaJuntar,
@@ -58,6 +58,16 @@ import {
   type ValorDoDestino,
 } from '../../dominio/importacaoAssistida';
 import {
+  comPartes,
+  mapeamentoParaGravar,
+  PARTES,
+  partesIniciais,
+  perguntasDosDocumentos,
+  restaurarRevisao,
+  revisaoParaSalvar,
+  gruposQueGanharamPagina,
+} from '../../dominio/importacaoDaFicha';
+import {
   aceitarSugestoes,
   adicionarArquivo,
   adicionarTexto,
@@ -65,11 +75,17 @@ import {
   cancelarSessao,
   confirmarSessao,
   criarSessao,
+  excluirArquivo,
+  girarArquivo,
   juntarGrupos,
   obterSessao,
   processarSessao,
   responderDuvida,
   revogarDecisao,
+  salvarRevisao,
+  separarPaginas,
+  type ArquivoResumo,
+  type ParteDaImportacao,
   type ConfirmacaoResultado,
   type DecisaoImportacao,
   type DuvidaImportacao,
@@ -83,6 +99,7 @@ import { espaco } from '../../tema/tokens';
 import { AvisoForaDoTeste } from '../../ui/AvisoForaDoTeste';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
+import { ChipsMultiplos } from '../../ui/ChipsDeFiltro';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { DicaDoBotao } from '../../ui/DicaDoBotao';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -95,13 +112,16 @@ import { useRolagem } from '../../ui/RolagemComTopo';
 import { useFaixaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { AlunoParaConferir, LinhaResumida } from './AlunoParaConferir';
+import { AnamneseDaImportacao, SEM_LIGACAO, type LigacaoDaAnamnese } from './AnamneseDaImportacao';
 import { ArquivosDaImportacao, ChipsDosArquivos } from './ArquivosDaImportacao';
 import { EnvioDeArquivos, ResultadosDoEnvio } from './EnvioDeArquivos';
 import { LinhaDasEtapas } from './EtapasDaImportacao';
-import { formulario, type ArquivoEscolhido } from './formularioDaImportacao';
-import { converterParaJpg, descartarImagens, escolherDaGaleria } from './imagensDoLote';
+import { escolherDocumentos } from './escolherDocumentos';
+import { formulario, pegarEntrada, type ArquivoEscolhido } from './formularioDaImportacao';
+import { converterParaJpg, descartarImagens, escolherDaGaleria, tirarFoto } from './imagensDoLote';
 import { LoteDeImagens, type ArquivoDoLote } from './LoteDeImagens';
 import { ImportacoesAssistidasEmAberto } from './ImportacoesAssistidasEmAberto';
+import { OrigemDoArquivo, type Origem } from './OrigemDoArquivo';
 import { ResultadoDaGravacao } from './ResultadoDaGravacao';
 import { chaveDaEtapa, SecaoDaEtapa } from './SecaoDaEtapa';
 import { TermosParaConferir } from './TermosParaConferir';
@@ -111,7 +131,7 @@ import { useFocoAoEntrar, type Focavel } from './useFocoAoEntrar';
 const COLAR_TREINO: Href = { pathname: '/treinador/planejamento', params: { aba: 'treino', tipo: 'plano_treino', novo: '1', colar: '1' } };
 
 /** Qual ação está em andamento: uma por vez (2.7); cada botão mostra o próprio carregando. */
-type Acao = 'arquivos' | 'texto' | 'processar' | 'responder' | 'aceitar' | 'revogar' | 'destino' | 'cadastro' | 'juntar' | 'confirmar' | 'cancelar' | 'retomar';
+type Acao = 'arquivos' | 'texto' | 'processar' | 'responder' | 'aceitar' | 'revogar' | 'destino' | 'cadastro' | 'juntar' | 'arquivo' | 'confirmar' | 'cancelar' | 'retomar';
 /**
  * Onde o erro aparece: perto do botão que o causou, não no topo da página (no celular ficaria fora da vista). `ler`, na
  * etapa 2; `gravar`, junto da barra da gravação; `grupo:<id>`, no aluno.
@@ -136,7 +156,13 @@ const SOBRE_OS_TERMOS: readonly ItemComIcone[] = [
  * pendências (`situacaoDasEtapas`); a concluída recolhe numa linha. A sessão fica no endereço (`?sessaoId=`, 2.6): sair e voltar retoma. Uma ação por vez (2.7): a resposta de
  * uma ação nunca briga com a de outra, e o acompanhamento da leitura não sobrescreve uma ação em andamento.
  */
-export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial?: string } = {}) {
+export function PainelImportacaoAssistida({ sessaoIdInicial, trazer, colarTexto = false }: {
+  sessaoIdInicial?: string;
+  /** "O que trazer" da entrada (3A): `alunos`, `treinos` ou `avaliacoes`. */
+  trazer?: string;
+  /** A entrada pediu "Colar texto". */
+  colarTexto?: boolean;
+} = {}) {
   const { pode, importacaoPorImagemHabilitada, emTeste } = useSessao();
   // Teste grátis: a importação inteira fica para depois da assinatura (o `/eu` avisa antes; o 403 da API também).
   const [recusadaNoTeste, setRecusadaNoTeste] = useState(false);
@@ -179,6 +205,33 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   // Alunos em que o treinador já disse se o aluno parecido é a mesma pessoa (só nesta tela; a API não guarda).
   const [conferidos, setConferidos] = useState<ReadonlySet<string>>(new Set());
   const [resultado, setResultado] = useState<ConfirmacaoResultado | null>(null);
+
+  // 3A: o que gravar junto do cadastro, a ligação da anamnese, a origem aberta e o arquivo a excluir.
+  const [oQueGravar, setOQueGravar] = useState<ParteDaImportacao[]>(() => partesIniciais(trazer));
+  const [anamnese, setAnamnese] = useState<LigacaoDaAnamnese>(SEM_LIGACAO);
+  const [origem, setOrigem] = useState<Origem | null>(null);
+  const [excluindo, setExcluindo] = useState<ArquivoResumo | null>(null);
+  // Onde o treinador parou (guardado na sessão): aplicado uma vez por sessão que chega, seja do endereço ou da lista.
+  const [revisaoDe, setRevisaoDe] = useState<string>();
+  if (sessao && sessao.id !== revisaoDe) {
+    setRevisaoDe(sessao.id);
+    const salva = restaurarRevisao(sessao.revisaoSalva, sessao.grupos);
+    setConferidos(salva.conferidos);
+    setSelecionados(salva.selecionados);
+    setOQueGravar(salva.partes ?? partesIniciais(trazer));
+    setAnamnese(salva.anamnese
+      ? { questionarioId: salva.anamnese.questionarioId, ligacao: salva.anamnese.perguntas, conferida: true }
+      : SEM_LIGACAO);
+  }
+  const [gruposVistos, setGruposVistos] = useState<{ sessaoId: string; grupos: GrupoImportavel[] }>();
+  if (sessao && sessao.grupos !== gruposVistos?.grupos) {
+    setGruposVistos({ sessaoId: sessao.id, grupos: sessao.grupos });
+    const mudaram = gruposVistos?.sessaoId === sessao.id ? gruposQueGanharamPagina(gruposVistos.grupos, sessao.grupos) : [];
+    if (mudaram.length) {
+      setConferidos((atual) => new Set([...atual].filter((id) => !mudaram.includes(id))));
+      setSelecionados((atual) => atual && new Set([...atual].filter((id) => !mudaram.includes(id))));
+    }
+  }
   const [gravando, setGravando] = useState<'pendentes' | 'erros'>('pendentes');
 
   // Espera da leitura (2.6): 5 falhas seguidas do acompanhamento, ou passar do teto, param e perguntam.
@@ -356,14 +409,14 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
    * O que foi escolhido ou solto: converte no aparelho o que precisa e, com duas ou mais imagens (ou um lote já aberto),
    * espera a ordem antes de subir. Cada recusa fica no arquivo dela.
    */
-  const receber = async (escolhidos: readonly ArquivoEscolhido[], daGaleria = false) => {
+  const receber = async (escolhidos: readonly ArquivoEscolhido[], daGaleria = false, emLote = false) => {
     const novos: (ArquivoEscolhido & { falha?: string; chave?: string })[] = [];
     // Um a um: a conversão de várias imagens ao mesmo tempo estoura a memória do aparelho.
     for (const a of escolhidos) novos.push(importacaoPorImagemHabilitada && precisaConverter(a, daGaleria) ? await converterParaJpg(a) : a);
     const lista = [...lote, ...novos];
     const motivos = motivosAntesDeEnviar(lista, jaNaSessao(), importacaoPorImagemHabilitada);
     const aptos = lista.filter((_, i) => !motivos[i]);
-    if (lote.length === 0 && aptos.filter((a) => ehImagem(a.nome)).length < 2) {
+    if (!emLote && lote.length === 0 && aptos.filter((a) => ehImagem(a.nome)).length < 2) {
       await subir(lista);
       return;
     }
@@ -389,24 +442,69 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   });
 
   const escolherArquivos = () => executar('arquivos', 'entrada', async () => {
-    const res = await DocumentPicker.getDocumentAsync({
-      multiple: true,
-      type: [
-        'application/pdf',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'text/csv',
-        '*/*',
-      ],
-      copyToCacheDirectory: true,
+    const escolhidos = await escolherDocumentos();
+    if (escolhidos.length) await receber(escolhidos);
+  });
+
+  /** A foto espera no lote: dá para fotografar as outras páginas, ordenar e girar antes de enviar. */
+  const fotografar = () => executar('arquivos', 'entrada', async () => {
+    const fotos = await tirarFoto();
+    if (!fotos) setErro({ texto: MENSAGEM_SEM_CAMERA, tom: 'atencao', onde: 'entrada', causa: null });
+    else if (fotos.length) await receber(fotos, true, true);
+  });
+
+  const girarNoLote = (chave: string) => void executar('arquivos', 'entrada', async () => {
+    const alvo = lote.find((a) => a.chave === chave);
+    if (!alvo) return;
+    const girada = await converterParaJpg(alvo, 90);
+    if (girada.falha) setErro({ texto: girada.falha, tom: 'atencao', onde: 'entrada', causa: null });
+    else setLote((atual) => atual.map((a) => (a.chave === chave ? { ...girada, chave } : a)));
+  });
+
+  // O que veio da entrada (lista de importações) entra uma vez, ao abrir. Fora do corpo do efeito: o envio muda o estado.
+  const receberAgora = useRef(receber);
+  useEffect(() => { receberAgora.current = receber; });
+  const executarAgora = useRef<typeof executar | null>(null);
+  useEffect(() => { executarAgora.current = executar; });
+  useEffect(() => {
+    if (sessaoIdInicial) return;
+    const levada = pegarEntrada();
+    if (!levada) return;
+    void Promise.resolve().then(() => executarAgora.current?.('arquivos', 'entrada', () => receberAgora.current(levada.arquivos, levada.daGaleria, levada.emLote)));
+  }, [sessaoIdInicial]);
+
+  /** Só a página com problema (3A): gira, exclui ou troca, sem refazer as outras. */
+  const noArquivo = (passo: (id: string) => Promise<void>) => {
+    if (!sessao) return;
+    void executar('arquivo', 'entrada', async () => {
+      await passo(sessao.id);
+      setEnvios([]);
     });
-    if (res.canceled || !res.assets || res.assets.length === 0) return;
-    // Fora da web o envio vai pelos bytes (`anexarArquivoDoAparelho`, via `formulario`), como a importação manual (0.4).
-    await receber(res.assets.map((asset) => ({
-      nome: asset.name,
-      tamanho: asset.size,
-      parte: Platform.OS === 'web' && asset.file ? asset.file : { uri: asset.uri, name: asset.name, type: asset.mimeType ?? 'application/octet-stream' },
-    })));
+  };
+
+  const girar = (arquivo: ArquivoResumo) => noArquivo(async (id) => setSessao(await girarArquivo(id, arquivo.id)));
+
+  const excluir = () => {
+    const alvo = excluindo;
+    setExcluindo(null);
+    if (alvo) noArquivo(async (id) => setSessao(await excluirArquivo(id, alvo.id)));
+  };
+
+  /** O novo sobe antes: se for recusado, o antigo continua lá. */
+  const trocar = (arquivo: ArquivoResumo) => noArquivo(async (id) => {
+    const [escolhido] = await escolherDocumentos();
+    if (!escolhido) return;
+    const novo: ArquivoEscolhido & { falha?: string } = importacaoPorImagemHabilitada && precisaConverter(escolhido, false)
+      ? await converterParaJpg(escolhido) : escolhido;
+    const atuais = jaNaSessao();
+    const [motivo] = motivosAntesDeEnviar([novo], { quantos: atuais.quantos - 1, bytes: atuais.bytes - arquivo.tamanhoBytes }, importacaoPorImagemHabilitada);
+    if (motivo) {
+      setErro({ texto: `${novo.nome}: ${motivo}`, tom: 'atencao', onde: 'entrada', causa: null });
+      return;
+    }
+    await adicionarArquivo(id, await formulario(novo));
+    void descartarImagens([novo]);
+    setSessao(await excluirArquivo(id, arquivo.id));
   });
 
   const soltarArquivos = (arquivos: File[]) =>
@@ -483,6 +581,11 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     setDescartar(false);
     setConferidos(new Set());
     setSelecionados(null);
+    setOQueGravar(partesIniciais(trazer));
+    setAnamnese(SEM_LIGACAO);
+    setOrigem(null);
+    setExcluindo(null);
+    setRevisaoDe(undefined);
     setEsperaLonga(false);
     falhas.current = 0;
     chaveIdempotenciaRef.current = null;
@@ -527,22 +630,43 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     return noGrupo('cadastro', grupo, async () => setSessao(await atualizarGrupo(sessao.id, grupo.id, mudancas)));
   };
 
+  /** O cartão mudou de composição: a conferência e a marca dele deixam de valer. */
+  const esquecer = (grupoId: string) => {
+    setConferidos((atual) => new Set([...atual].filter((id) => id !== grupoId)));
+    setSelecionados((atual) => atual && new Set([...atual].filter((id) => id !== grupoId)));
+  };
+
   /** "Juntar as N partes": um pedido só; nunca sozinho, só no toque. */
   const juntarPartes = (grupo: GrupoImportavel, outras: string[]) => {
     if (!sessao || acaoAtual.current) return;
     setJuntando(grupo.id);
-    void noGrupo('juntar', grupo, async () => setSessao(await juntarGrupos(sessao.id, grupo.id, outras))).finally(() => setJuntando(null));
+    void noGrupo('juntar', grupo, async () => {
+      setSessao(await juntarGrupos(sessao.id, grupo.id, outras));
+      esquecer(grupo.id);
+    }).finally(() => setJuntando(null));
   };
 
-  const juntar = (grupo: GrupoImportavel, comGrupoId: string) => {
+  /** `mesmaFicha` = páginas de uma ficha só (o treinador confirmou): treino e dieta se somam. */
+  const juntar = (grupo: GrupoImportavel, comGrupoId: string, mesmaFicha = false) => {
     if (!sessao || acaoAtual.current) return;
     setJuntando(comGrupoId);
-    void noGrupo('juntar', grupo, async () => setSessao(await juntarGrupos(sessao.id, grupo.id, comGrupoId))).finally(() => setJuntando(null));
+    void noGrupo('juntar', grupo, async () => {
+      setSessao(await juntarGrupos(sessao.id, grupo.id, comGrupoId, mesmaFicha));
+      esquecer(grupo.id);
+    }).finally(() => setJuntando(null));
+  };
+
+  const separar = (grupo: GrupoImportavel) => {
+    if (!sessao) return;
+    void noGrupo('juntar', grupo, async () => {
+      setSessao(await separarPaginas(sessao.id, grupo.id));
+      esquecer(grupo.id);
+    });
   };
 
   const chaveParaTentativa = (ids: string[]): string => {
     if (!sessao) return gerarChaveIdempotencia();
-    const assinatura = `${sessao.id}:${sessao.revisao}:${[...ids].sort().join(',')}:${sessao.hashPrevia ?? ''}`;
+    const assinatura = `${sessao.id}:${sessao.revisao}:${[...ids].sort().join(',')}:${sessao.hashPrevia ?? ''}:${oQueGravar.join(',')}:${JSON.stringify(anamneseParaGravar)}`;
     if (chaveIdempotenciaRef.current?.assinatura === assinatura) return chaveIdempotenciaRef.current.chave;
     const chave = gerarChaveIdempotencia();
     chaveIdempotenciaRef.current = { assinatura, chave };
@@ -559,7 +683,9 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     const chave = chaveParaTentativa(ids);
     const hashPrevia = sessao.hashPrevia;
     void executar('confirmar', 'gravar', async () => {
-      setResultado(await confirmarSessao(sessao.id, ids, sessao.revisao, hashPrevia, chave));
+      // Tudo marcado é o padrão da API: nada a mandar.
+      const partesEnviadas = oQueGravar.length === PARTES.length ? null : oQueGravar;
+      setResultado(await confirmarSessao(sessao.id, ids, sessao.revisao, hashPrevia, chave, partesEnviadas, anamneseParaGravar));
       const atual = await obterSessao(sessao.id).catch(() => null);
       if (atual) setSessao(atual.estado !== 'CONCLUIDA' ? atual : null);
       setRecarregarAbertas((n) => n + 1);
@@ -585,13 +711,30 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     });
   };
 
+  const documento = perguntasDosDocumentos((sessao?.grupos ?? []).filter((g) => !grupoResumido(g) && g.destino !== 'IGNORAR' && g.destino !== 'MODELO_BIBLIOTECA'));
+  const podeAnamnese = pode('ANAMNESE_LER') && pode('ANAMNESE_ALTERAR') && pode('ALUNO_SENSIVEL_LER') && pode('ALUNO_SENSIVEL_ALTERAR');
+  const anamneseParaGravar = podeAnamnese
+    ? mapeamentoParaGravar(anamnese.questionarioId, anamnese.ligacao, documento, anamnese.conferida)
+    : null;
+
+  // Guarda onde o treinador parou, para retomar em outro aparelho. Nada mexido = nada a guardar.
+  const mexeu = conferidos.size > 0 || selecionados !== null || oQueGravar.length !== PARTES.length || !!anamneseParaGravar || !!sessao?.revisaoSalva;
+  const aSalvar = mexeu ? JSON.stringify(revisaoParaSalvar(conferidos, selecionados, oQueGravar, anamneseParaGravar)) : null;
+  useEffect(() => {
+    if (!sessaoId || sessaoEstado === 'PROCESSANDO' || sessaoEstado === 'CONCLUIDA' || !aSalvar) return undefined;
+    // Sem aviso no erro: a revisão continua na tela, e a próxima mudança tenta de novo.
+    const espera = setTimeout(() => { salvarRevisao(sessaoId, JSON.parse(aSalvar)).catch(() => undefined); }, 800);
+    return () => clearTimeout(espera);
+  }, [sessaoId, sessaoEstado, aSalvar]);
+
   const erroEm = (onde: Onde) => {
     if (erro?.onde !== onde) return null;
     return erro.tom === 'atencao' ? <Alerta tom="atencao" texto={erro.texto} /> : <MensagemErro texto={erro.texto} erro={erro.causa} />;
   };
 
-  const grupos = sessao?.grupos ?? [];
-  const situacoes = resultado && !sessao ? TODAS_CONCLUIDAS : situacaoDasEtapas(sessao, pode, conferidos);
+  // O que se vê na conferência é o que entra: a parte desmarcada sai dos cartões, das pendências e da gravação.
+  const grupos = (sessao?.grupos ?? []).map((g) => comPartes(g, oQueGravar));
+  const situacoes = resultado && !sessao ? TODAS_CONCLUIDAS : situacaoDasEtapas(sessao && { ...sessao, grupos }, pode, conferidos);
   const irParaEtapa = (n: NumeroDaEtapa) => rolarAte([chaveDaEtapa(n)]);
   // Cabeçalho da página (10/12): o título e, com a sessão aberta, "Cancelar importação" (perigo secundário, com a confirmação).
   const cabecalho = (
@@ -670,7 +813,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   const aceitaArquivos = !!sessao && sessaoAceitaArquivos(sessao.estado) && !lendo;
 
   const loteNaTela = lote.length > 0 ? (
-    <LoteDeImagens arquivos={lote} ocupado={acao !== null} enviando={acao === 'arquivos'} aoOrdenar={setLote}
+    <LoteDeImagens arquivos={lote} ocupado={acao !== null} enviando={acao === 'arquivos'} aoOrdenar={setLote} aoGirar={girarNoLote}
       aoTirar={(chave) => { void descartarImagens(lote.filter((a) => a.chave === chave)); setLote(lote.filter((a) => a.chave !== chave)); }}
       aoEnviar={enviarLote} aoDescartar={esvaziarLote} />
   ) : null;
@@ -678,6 +821,8 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   const envio = (
     <EnvioDeArquivos
       aoGaleria={Platform.OS !== 'web' && importacaoPorImagemHabilitada ? () => void escolherFotosDaGaleria() : undefined}
+      aoCamera={Platform.OS !== 'web' && importacaoPorImagemHabilitada ? () => void fotografar() : undefined}
+      colarAberto={colarTexto && !sessao}
       lote={sessao ? null : loteNaTela}
       aoEscolher={() => void escolherArquivos()}
       aoSoltar={soltarArquivos}
@@ -712,9 +857,18 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
           {importacaoPorImagemHabilitada ? <DicaDeTexto rotulo="Aviso de privacidade" texto={AVISO_DA_LEITURA_POR_IMAGEM} /> : null}
         </View>
       ) : undefined}
-      sempre={<>{erroEm('entrada')}{loteNaTela}<ResultadosDoEnvio resultados={envios} /></>}
+      // Um fragmento vazio ainda abriria o corpo do cartão: sem nada a mostrar, nada.
+      sempre={erro?.onde === 'entrada' || loteNaTela || envios.length > 0
+        ? <>{erroEm('entrada')}{loteNaTela}<ResultadosDoEnvio resultados={envios} /></>
+        : null}
     >
-      <ArquivosDaImportacao arquivos={sessao.arquivos} />
+      <ArquivosDaImportacao arquivos={sessao.arquivos} acoes={aceitaArquivos ? {
+        ocupado: acao !== null,
+        aoVer: (arquivo) => setOrigem({ arquivo }),
+        aoGirar: girar,
+        aoTrocar: trocar,
+        aoExcluir: setExcluindo,
+      } : undefined} />
       {adicionando && aceitaArquivos ? envio : null}
     </SecaoDaEtapa>
   );
@@ -825,6 +979,10 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
         aoResponder={responderDaLinha}
         aoResponderSituacao={(d, situacao) => responder(d, situacao, null, false, true)}
         aoRevogar={revogar}
+        abrirOrigem={(d) => {
+          const arquivo = sessao.arquivos.find((a) => a.nomeOriginal === d.arquivoOrigem?.trim());
+          return arquivo ? () => setOrigem({ arquivo, trecho: d.trechoOriginal, termo: d.termoOriginal }) : null;
+        }}
       />
     </SecaoDaEtapa>
   );
@@ -887,12 +1045,17 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
       descricao="Confira cada aluno, escolha o destino e marque quem entra na gravação."
       acoes={acoesDaSelecao}
     >
+      <View style={estilos.lista}>
+        <ChipsMultiplos<ParteDaImportacao> rotulo="O que gravar junto do cadastro" opcoes={PARTES} marcados={oQueGravar} aoMudar={setOQueGravar} />
+        {oQueGravar.length === 0 ? <Texto variante="suave">Só o cadastro será gravado.</Texto> : null}
+      </View>
       {grupos.map((g, i) => (grupoResumido(g) ? <LinhaResumida key={g.id} grupo={g} /> : (
         <AlunoParaConferir
           key={g.id}
           grupo={g}
           grupos={grupos}
           duvidas={duvidas}
+          decisoes={sessao.decisoes}
           numero={i + 1}
           pode={pode}
           conferidos={conferidos}
@@ -901,6 +1064,8 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
           aoMudarDestino={(v) => alterarDestinoDoGrupo(g, v)}
           aoSalvarCadastro={(m) => salvarCadastro(g, m)}
           aoJuntar={(com) => juntar(g, com)}
+          aoSeparar={() => separar(g)}
+          aoReunir={(com) => juntar(g, com, true)}
           partes={partes.get(g.id)}
           aoJuntarPartes={() => juntarPartes(g, partes.get(g.id) ?? [])}
           juntandoPartes={grupoEmAcao === g.id && juntando === g.id}
@@ -911,6 +1076,9 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
           refDoDestino={focoInicial?.tipo === 'aluno' && focoInicial.grupoId === g.id ? refAluno : undefined}
         />
       )))}
+      {documento.length > 0 && podeAnamnese ? (
+        <AnamneseDaImportacao documento={documento} valor={anamnese} aoMudar={setAnamnese} ocupado={acao !== null} />
+      ) : null}
       {erroEm('gravar')}
       {barraDeGravar}
     </SecaoDaEtapa>
@@ -943,6 +1111,16 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
         aoConfirmar={confirmarCancelamento}
         aoCancelar={() => setDescartar(false)}
       />
+      <PainelConfirmacao
+        visivel={!!excluindo}
+        titulo="Excluir o arquivo?"
+        mensagem={excluindo ? `${excluindo.nomeOriginal} sai da importação, com o que só ele trouxe. O que já foi gravado permanece.` : ''}
+        rotuloConfirmar="Excluir"
+        perigo
+        aoConfirmar={excluir}
+        aoCancelar={() => setExcluindo(null)}
+      />
+      {origem && sessao ? <OrigemDoArquivo sessaoId={sessao.id} origem={origem} aoFechar={() => setOrigem(null)} /> : null}
     </View>
   );
 }
