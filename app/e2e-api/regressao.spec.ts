@@ -76,9 +76,11 @@ test('treinador cadastra o aluno, abre o acesso e publica treino e dieta', async
   alunoId = new URL(page.url()).pathname.split('/').pop()!;
 
   await page.goto(`/treinador/alunos/${alunoId}?aba=ficha`);
-  await page.getByRole('button', { name: 'Definir e-mail e senha', exact: true }).click();
+  // Aluno com e-mail já nasce com a conta liberada e sem senha: o botão é o da provisória, e há confirmação.
+  await page.getByRole('button', { name: 'Definir senha provisória', exact: true }).click();
   await page.getByLabel('Senha provisória').fill(PROVISORIA);
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await page.getByRole('button', { name: 'Definir senha', exact: true }).click();
   await expect(page.getByText(PROVISORIA, { exact: true })).toBeVisible();
 
   await page.goto(`/treinador/alunos/${alunoId}?aba=planos`);
