@@ -106,9 +106,9 @@ export function TelaDoRelatorio({ alunoId }: { alunoId: string }) {
       if (lista) fotos.definir(lista, chave);
       await imprimir(documentoDe(novo, montar(novo, lista), quem.nome, m));
     } catch (e) {
-      avisar(textoDoErro(e), 'perigo');
-      // Perdeu o acesso com a tela aberta: a prévia também sai.
+      // Perdeu o acesso com a tela aberta: a prévia sai e o erro ocupa o lugar dela.
       if (e instanceof ErroApi && (e.status === 403 || e.status === 404)) relatorio.recarregar();
+      else avisar(textoDoErro(e), 'perigo');
     } finally {
       setGerando(false);
     }
@@ -116,7 +116,7 @@ export function TelaDoRelatorio({ alunoId }: { alunoId: string }) {
 
   const semSecao = marcados.size === 0;
   const semConteudo = !!r && secoes.length === 0 && !(comFotos && fotos.carregando);
-  const motivo = semSecao ? 'Marque ao menos uma seção.' : semConteudo ? 'Não há dado neste período.' : undefined;
+  const motivo = semSecao ? 'Marque ao menos uma seção.' : semConteudo ? 'Não há dado neste período.' : relatorio.erro ? 'O relatório não carregou.' : undefined;
 
   const opcoes = (
     <>
@@ -126,7 +126,7 @@ export function TelaDoRelatorio({ alunoId }: { alunoId: string }) {
           {comPdf ? (
             <View style={estilos.gerar}>
               <Botao cheio rotulo={NA_WEB ? 'Gerar PDF' : 'Compartilhar PDF'} Icone={NA_WEB ? FileDown : Share2} carregando={gerando}
-                desabilitado={!!motivo || !r} motivo={motivo} aoTocar={() => void gerar()} />
+                desabilitado={!!motivo} motivo={motivo} aoTocar={() => void gerar()} />
               <Texto variante="pequeno">{NA_WEB ? 'Abre a impressão do navegador, para salvar ou imprimir. ' : ''}O arquivo fica com você: nada é publicado e nenhum link é criado.</Texto>
             </View>
           ) : null}
@@ -171,10 +171,12 @@ export function TelaDoRelatorio({ alunoId }: { alunoId: string }) {
       <PrincipalComApoio rotuloDoApoio="Opções do relatório" apoioAEsquerda apoioNoTopo apoio={opcoes} testID="relatorio"
         principal={(
           <>
-            {comPdf ? <Escolha descricao="Como ver o relatório" opcoes={[{ valor: 'pdf', rotulo: 'Prévia do PDF' }, { valor: 'leitura', rotulo: 'Ler na tela' }]} valor={modo} aoMudar={setModo} /> : null}
-            <View role="status">
-              {relatorio.dadosDeOutraChave && relatorio.carregando ? <Texto variante="suave">Buscando o novo período…</Texto>
-                : comFotos && fotos.carregando ? <Texto variante="suave">Carregando as fotos…</Texto> : null}
+            <View>
+              {comPdf ? <Escolha descricao="Como ver o relatório" opcoes={[{ valor: 'pdf', rotulo: 'Prévia do PDF' }, { valor: 'leitura', rotulo: 'Ler na tela' }]} valor={modo} aoMudar={setModo} /> : null}
+              <View role="status">
+                {relatorio.dadosDeOutraChave && relatorio.carregando ? <Texto variante="suave" style={estilos.status}>Buscando o novo período…</Texto>
+                  : comFotos && fotos.carregando ? <Texto variante="suave" style={estilos.status}>Carregando as fotos…</Texto> : null}
+              </View>
             </View>
             {comFotos && fotos.erro ? <MensagemErro texto={`As fotos não carregaram. ${textoDoErro(fotos.erro)}`} erro={fotos.erro} tentarDeNovo={fotos.recarregar} /> : null}
             {conteudo()}
@@ -187,5 +189,6 @@ export function TelaDoRelatorio({ alunoId }: { alunoId: string }) {
 const estilos = StyleSheet.create({
   grupo: { gap: espaco(2) },
   gerar: { gap: espaco(1) },
+  status: { marginTop: espaco(1) },
   caixas: { gap: espaco(1) },
 });

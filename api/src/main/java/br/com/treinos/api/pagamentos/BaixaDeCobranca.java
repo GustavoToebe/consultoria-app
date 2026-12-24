@@ -1,7 +1,6 @@
 package br.com.treinos.api.pagamentos;
 
 import br.com.plataforma.comum.web.ConflictException;
-import br.com.treinos.api.auditoria.ViaAssistente;
 import br.com.treinos.api.pagamentos.provedor.ProvedoresDePagamento;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -73,7 +72,6 @@ public class BaixaDeCobranca {
         Travas.DaCobranca t = trava.get();
         CobrancaAluno c = t.cobranca();
         if (c.getSituacao() == CobrancaAluno.Situacao.PAGA) {
-            ViaAssistente.exigirMudanca();
             return resultado(t, false);
         }
         exigirAberta(c);

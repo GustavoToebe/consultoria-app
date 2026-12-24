@@ -302,7 +302,7 @@ function VerNoFinanceiro({ alunoId }: { alunoId: string }) {
  * outro país, `+595 981123456` abre `wa.me/595981123456`). Sem valor nada aparece; telefone
  * que não vira número de WhatsApp fica só com o copiar. Copiar avisa se o navegador recusou.
  */
-function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true }: {
+export function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true }: {
   tipo: 'email' | 'telefone'; valor: string | null | undefined; nome: string;
   /** `false` com rede no cartão "Redes sociais": o WhatsApp mora numa linha dele. */
   comWhatsapp?: boolean;

@@ -21,6 +21,10 @@ public interface SessaoConcluidaRepository extends JpaRepository<SessaoConcluida
     @Query("select min(s.data) from SessaoConcluida s where s.alunoId = :alunoId and s.situacao = 'ACEITO' and s.concluida = true")
     LocalDate primeiroDia(UUID alunoId);
 
+    /** As conclusões aceitas (não reabertas) destes alunos nestes dias, só-guia inclusive (o "Treinando agora" as tira). */
+    List<SessaoConcluida> findByAlunoIdInAndSituacaoAndConcluidaTrueAndDataIn(Collection<UUID> alunoIds, String situacao,
+                                                                              Collection<LocalDate> datas);
+
     /**
      * Quantos treinos do aluno estão concluídos, em todo o histórico (a consultoria sai do {@code @TenantId}). Não conta a conclusão
      * de sessão só de guia sem série marcada ({@code so_guia}, V183): ela não é treino com carga. Vale também para a frequência, o

@@ -6,6 +6,7 @@ import type { AlunoDetalhe } from '../src/api/tipos';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { ALUNO_FINANCEIRO_ID, estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel } from './financeiro-falso';
 import { API_DA_BIBLIOTECA, prepararBiblioteca } from './sem-faixa-vazia/dados-a/biblioteca';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Ficha › Contratos sem contrato, a peça do estado vazio e a lista com ícones em colunas (22/12): quem assina pelo caso do
@@ -154,13 +155,13 @@ for (const [largura, altura] of LARGURAS) {
     await abrir(page, { largura, altura, ficha: { dataNascimento: null }, tema: largura === 1920 || largura === 390 ? 'ESCURO' : 'CLARO',
       previa: { ...PREVIA, podeGerar: false, faltas: [{ campo: '#ALUNO.CPF#', mensagem: 'Falta o CPF do aluno.' }] } });
     await page.screenshot({ path: testInfo.outputPath(`contratos-vazio-${largura}.png`) });
-    const bloco = (await vazio(page).boundingBox())!;
-    const cartao = (await page.getByTestId('cartao').filter({ has: vazio(page) }).boundingBox())!;
+    const bloco = (await caixaParada(vazio(page)))!;
+    const cartao = (await caixaParada(page.getByTestId('cartao').filter({ has: vazio(page) })))!;
     expect(bloco.width).toBeLessThanOrEqual(640);
     const eixo = cartao.x + cartao.width / 2;
     const [icone, titulo, lista, botao] = await Promise.all([
       vazio(page).locator('svg').first(), vazio(page).getByRole('heading'), vazio(page).getByRole('list'), gerar(page),
-    ].map(async (l) => (await l.boundingBox())!));
+    ].map(async (l) => (await caixaParada(l))!));
     for (const c of [bloco, icone, titulo, lista, botao]) expect(Math.abs(c.x + c.width / 2 - eixo)).toBeLessThanOrEqual(1);
     expect(titulo.y).toBeGreaterThan(icone.y);
     expect(lista.y).toBeGreaterThanOrEqual(titulo.y + titulo.height);
@@ -211,6 +212,6 @@ test('cabeçalho da ficha: os três chips iguais, e "Ativo" e ⋯ no mesmo centr
     return [e.borderTopWidth, e.borderTopColor, e.borderRadius, e.backgroundColor, el!.getBoundingClientRect().height].join('|');
   })));
   expect(new Set(bordas).size).toBe(1);
-  const [ativo, menu] = [(await page.getByText('Ativo', { exact: true }).first().boundingBox())!, (await page.getByRole('button', { name: 'Mais ações do aluno' }).boundingBox())!];
+  const [ativo, menu] = [(await caixaParada(page.getByText('Ativo', { exact: true }).first()))!, (await caixaParada(page.getByRole('button', { name: 'Mais ações do aluno' })))!];
   expect(Math.abs((ativo.y + ativo.height / 2) - (menu.y + menu.height / 2))).toBeLessThanOrEqual(1);
 });

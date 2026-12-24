@@ -9,21 +9,23 @@ import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
  */
 
 /**
- * Os recordes do exercício, um grupo por posição do seletor de resistência (`chaveDoRecorde`). Sem posição nenhuma, um
- * grupo só e sem título, como sempre. O nome vem do cadastro neste celular.
+ * Os recordes do exercício, um grupo por aparelho e posição do seletor (`chaveDoRecorde`). Sem montagem nenhuma, um
+ * grupo só e sem título, como sempre. O nome vem do cadastro de aparelhos do aluno.
  */
 export function gruposDeRecordes(
   exercicios: Record<string, MelhoresDoExercicio>, exercicioId: string, aparelhos: readonly Aparelho[],
 ): { chave: string; titulo: string | null; melhores: MelhoresDoExercicio | undefined }[] {
-  const posicoes = Object.keys(exercicios).filter((k) => k.startsWith(`${exercicioId}|`)).sort();
+  const grupos = Object.keys(exercicios).filter((k) => k.startsWith(`${exercicioId}|`)).sort();
   const semPosicao = exercicios[exercicioId];
-  if (!posicoes.length) return [{ chave: exercicioId, titulo: null, melhores: semPosicao }];
+  if (!grupos.length) return [{ chave: exercicioId, titulo: null, melhores: semPosicao }];
   return [
     ...(semPosicao ? [{ chave: exercicioId, titulo: 'Sem posição informada', melhores: semPosicao }] : []),
-    ...posicoes.map((chave, i) => {
-      const id = chave.slice(exercicioId.length + 1);
-      const aparelho = aparelhos.find((a) => a.perfis?.some((p) => p.id === id));
-      const titulo = aparelho ? `${aparelho.apelido} · ${textoDoPerfil(aparelho.perfis!.find((p) => p.id === id)!)}` : `Posição ${i + 1}`;
+    ...grupos.map((chave, i) => {
+      const [aparelhoId, perfilId] = chave.slice(exercicioId.length + 1).split('|');
+      const aparelho = aparelhos.find((a) => a.id === aparelhoId);
+      const perfil = perfilId ? aparelho?.perfis?.find((p) => p.id === perfilId) : undefined;
+      const nome = aparelho?.apelido ?? `Aparelho ${i + 1}`;
+      const titulo = perfilId ? `${nome} · ${perfil ? textoDoPerfil(perfil) : `Posição ${i + 1}`}` : nome;
       return { chave, titulo, melhores: exercicios[chave] };
     }),
   ];

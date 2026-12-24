@@ -4,6 +4,7 @@ import { abrir, botao, campo, capturar, CONFIGURACAO, doAgente, enviar, painel, 
 import { ALUNO, json, MARCA, sessao, simularApi } from './api-falsa';
 import { ALUNO_ID, PLANO_ID } from './editor-inspetor.dados';
 import { CLARO, ESCURO } from '../src/tema/tokens';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * O balão do assistente e a janela que abre dele: mover, esconder, desfazer, trazer de volta, recarregar, não cobrir as ações
@@ -13,7 +14,7 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const FICHA = `/treinador/alunos/${ALUNO_ID}`;
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const encosta = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const sino = (page: Page) => page.getByRole('button', { name: /^Notificações/ });
@@ -134,7 +135,7 @@ test('celular: segurar o balão abre o menu, que troca de lado e esconde', async
 for (const largura of [390, 1280]) {
   test(`não cobre a barra de salvar, o "↑" nem o fim da página em ${largura} px`, async ({ page }) => {
     await abrir(page, { largura, permissoes: [...PERMISSOES, 'MARCA_ALTERAR'], caminho: CONFIGURACAO });
-    await page.getByRole('textbox', { name: 'Nome', exact: true }).fill('Max');
+    await page.getByRole('radio', { name: 'Parceiro' }).click();
     const salvar = page.getByRole('button', { name: 'Salvar assistente' });
     await expect(salvar).toBeVisible();
     await expect.poll(async () => encosta(await caixa(botao(page)), await caixa(salvar))).toBe(false);
@@ -183,7 +184,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByTestId('over-respondeu')).toBeAttached();
     await capturar(page, `balao-respondeu-${largura}`);
     await botao(page).click();
-    await expect(painel(page, largura).getByText('Pronto. Troquei o supino e mantive as séries.')).toBeVisible();
+    await expect(painel(page, largura).getByText(RESPOSTA.resposta)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Falar com o Over', exact: true })).toBeVisible();
     expect(api.pedidos.filter((p) => p.caminho.endsWith('/mensagens'))).toHaveLength(1);
@@ -196,8 +197,8 @@ for (const largura of [390, 1280]) {
       rotas: {
         'POST /agente/conversas/{id}/mensagens': presa.rota,
         'GET /agente/conversas/{id}': { corpo: { id: 'b0000000-0000-4000-8000-000000000001', alunoContextoId: ALUNO_ID, mensagens: [
-          { id: 'm1', papel: 'USUARIO', texto: 'Troque o supino', criadoEm: '2026-12-22T12:00:00Z', alteracoes: [], acoes: [] },
-          { id: 'm2', papel: 'ASSISTENTE', texto: '', criadoEm: '2026-12-22T12:00:00Z', alteracoes: [], acoes: [] },
+          { id: 'm1', papel: 'USUARIO', texto: 'Troque o supino', criadoEm: '2026-12-22T12:00:00Z', proposta: null },
+          { id: 'm2', papel: 'ASSISTENTE', texto: '', criadoEm: '2026-12-22T12:00:00Z', proposta: null },
         ] } },
       },
     });
@@ -217,7 +218,7 @@ for (const largura of [390, 1280]) {
 
   test(`a resposta em Markdown com o aluno como link em ${largura} px`, async ({ page }) => {
     const resposta = 'O treino de **Aluna Fictícia** tem dois pontos:\n\n- **Supino:** faltam as repetições\n- Remada repetida\n\n1. Ajuste o supino\n2. Tire uma remada\n\n<b>Quer</b> que eu mude?';
-    await abrir(page, { largura, caminho: `/treinador/treinos/${PLANO_ID}/editar`, rotas: { 'POST /agente/conversas/{id}/mensagens': (_p, route) => json(route, { ...RESPOSTA, resposta, etapas: [], alteracoes: [] }) } });
+    await abrir(page, { largura, caminho: `/treinador/treinos/${PLANO_ID}/editar`, rotas: { 'POST /agente/conversas/{id}/mensagens': (_p, route) => json(route, { ...RESPOSTA, resposta, proposta: null }) } });
     await botao(page).click();
     await expect(page.getByTestId('contexto-do-agente')).toContainText('Aluna Fictícia');
     await campo(page).fill('Revise o treino');
@@ -355,7 +356,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     await botao(page).click();
     await campo(page).fill('Troque o supino');
     await enviar(page).click();
-    await expect(page.getByText('Pronto. Troquei o supino e mantive as séries.')).toBeVisible();
+    await expect(page.getByText(RESPOSTA.resposta)).toBeVisible();
     const p = painel(page, 1280);
     await conferir(p.getByTestId('simbolo-do-over').first(), 28);
     await conferir(p.getByRole('group', { name: 'Resposta do assistente' }).getByTestId('simbolo-do-over'), 20);

@@ -125,13 +125,13 @@ describe('tendência do exercício', () => {
       dia('2026-12-15', 'Leg', serie(60, 10, na('p5', 'Alongado'))),
     );
     expect(e.posicoes.map((p) => [p.valor, p.rotulo, p.registros.length])).toEqual([
-      ['p5', 'Cadeira · Perfil Alongado', 3], ['', 'Sem posição informada', 1], ['p3', 'Cadeira · Perfil 3', 2],
+      ['a|p5', 'Cadeira · Perfil Alongado', 3], ['', 'Sem posição informada', 1], ['a|p3', 'Cadeira · Perfil 3', 2],
     ]);
     // A lista usa a mais recente: 50 → 60, sem ver os 80 e 90 da outra.
     expect(texto(e)).toBe('▲ +10 kg');
     expect(e.registros.map((r) => [r.melhor.carga, r.volume])).toEqual([[50, 500], [55, 550], [60, 600]]);
-    expect(texto(naPosicao(e, 'p3'))).toBe('▲ +10 kg');
-    expect(naPosicao(e, 'p3').registros.map((r) => r.melhor.carga)).toEqual([80, 90]);
+    expect(texto(naPosicao(e, 'a|p3'))).toBe('▲ +10 kg');
+    expect(naPosicao(e, 'a|p3').registros.map((r) => r.melhor.carga)).toEqual([80, 90]);
     expect(naPosicao(e, '').tendencia).toBeNull();
     expect(naPosicao(e, 'sumiu').registros).toBe(e.registros);
     // Os 100 kg sem posição e a primeira vez de cada posição não são recorde.

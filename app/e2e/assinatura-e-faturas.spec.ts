@@ -4,6 +4,7 @@ import type { ConsumoDoPlano, MinhaConta } from '../src/api/tipos';
 import { CLARO } from '../src/tema/tokens';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Assinatura e faturas em página única (14/12; `docs/planos/assinatura-e-faturas-pagina-unica-14-12.md`): sem abas, quatro
@@ -82,7 +83,7 @@ async function abrir(page: Page, caminho: string, largura: number, altura = 900,
 }
 
 const secao = (page: Page, id: string) => page.getByTestId(`secao-${id}`);
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 test('1280: página única sem abas, quatro seções, Consumo uma vez só e a assinatura sem "instância"', async ({ page }) => {

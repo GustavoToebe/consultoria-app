@@ -1,0 +1,88 @@
+name: Regressão com a API real
+
+# A e2e do app (e2e.yml) simula a API; esta prova que tela e back conversam: web exportada + API Spring + PostgreSQL, poucos
+# testes (app/e2e-api/), meta de 3 a 5 minutos (docs/planos/produtividade-23-12.md, P6). Só dados fictícios, sem segredo de
+# integração nenhuma. Também por disparo manual da branch que se quer testar.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'api/**'
+      - '!**/*.md'
+      - '**/src/**/*.md'
+      - '.github/workflows/e2e-api.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-api:
+    runs-on: ubuntu-24.04 # o Playwright 1.56.1 não instala o Chromium no ubuntu-latest (26.04)
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    services:
+      postgres:
+        # Espelho do Docker Hub: o pull anônimo dá 401/500 intermitente (deploy.yml).
+        image: mirror.gcr.io/library/postgres:18-alpine
+        env:
+          POSTGRES_DB: treinos
+          POSTGRES_USER: treinos
+          # Banco descartável, acessível só dentro do runner; não é segredo.
+          POSTGRES_PASSWORD: so-do-teste
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U treinos -d treinos" --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: api/pom.xml
+          server-id: github
+          server-username-env-var: GITHUB_ACTOR
+          server-password-env-var: GITHUB_TOKEN
+          settings-path: ${{ runner.temp }}/maven
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Dependências do app e Chromium
+        working-directory: app
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Jar da API e web exportada (em paralelo)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          (cd api && mvn -s "$RUNNER_TEMP/maven/settings.xml" -B -q -Dmaven.test.skip=true package) &
+          api=$!
+          # A mesma exportação do e2e.yml: API na mesma origem (/api) e Novidades fictícias.
+          (cd app && env -u GITHUB_TOKEN node scripts/e2e-exportar.mjs dist-e2e-api) &
+          web=$!
+          wait "$api"
+          wait "$web"
+      - name: Testes com a API real
+        working-directory: app
+        env:
+          CI: '1'
+          DB_SENHA: so-do-teste
+        run: npx playwright test -c playwright.api.config.ts
+      - name: Guardar falhas (traços e capturas, só dados fictícios)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-api-falhas
+          path: app/test-results-e2e-api/
+          retention-days: 7

@@ -4,6 +4,7 @@ import type { AlunoDetalhe, ConteudoTreino, Receita } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * A área de enviar arquivo (`ui/AreaDeEnvio`, docs/planos/area-de-envio.md): clicar, teclado e soltar; o que não entra diz o nome e o
@@ -76,7 +77,7 @@ async function soltar(page: Page, alvo: Locator, arquivos: Arquivo[]) {
   await alvo.dispatchEvent('dragenter', { dataTransfer });
   await alvo.dispatchEvent('drop', { dataTransfer });
 }
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const meio = (c: { x: number; width: number }) => c.x + c.width / 2;
 const naFila = (folha: Locator) => folha.getByText('Aguardando envio');
 

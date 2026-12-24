@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { AlunoDetalhe, Lesao } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * ficha: folha de lesão (24/11; grade de regiões, lado e datas, 26/11, `docs/planos/ficha-folha-de-lesao.md`): Registrar e
@@ -63,7 +64,7 @@ const editar = async (page: Page, regiao: string) => {
   return page.getByRole('dialog', { name: 'Editar lesão' });
 };
 const enviosDe = (pedidos: { metodo: string; caminho: string; corpo?: unknown }[], metodo: 'POST' | 'PUT') => pedidos.filter((p) => p.metodo === metodo && p.caminho.startsWith(`/alunos/${ID}/lesoes`));
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 /**
  * O Salvar apagado diz o motivo: no PC (a partir de 768 px) na dica do botão, que abre no foco e não fica escrita na folha;
  * no celular a peça (`DicaDoBotao`) escreve o motivo sob o botão.

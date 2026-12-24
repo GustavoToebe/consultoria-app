@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { RegistroSessaoConcluidaEnvio, SessoesConcluidasResponse } from '../src/api/tipos';
 import { fazerSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, erroApi, json, sessao, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Esforço da sessão no deslizante e "Resultado" inconfundível (rodada 2 do APK, 01/12, item 4). O esforço enviado na
@@ -57,7 +58,7 @@ async function pontoDa(page: Page, n: number) {
   await deslizante(page).scrollIntoViewIfNeeded();
   // As marcas só são desenhadas depois de a faixa medir a largura; antes disso o toque não vale nota nenhuma.
   await expect(deslizante(page).locator(':scope > div').first()).toBeAttached();
-  const caixa = (await deslizante(page).boundingBox())!;
+  const caixa = (await caixaParada(deslizante(page)))!;
   return { x: caixa.x + MARGEM + ((caixa.width - 2 * MARGEM) * n) / 10, y: caixa.y + caixa.height / 2 };
 }
 
@@ -169,7 +170,7 @@ for (const largura of [360, 390]) {
     // A câmera só existe no celular (no navegador não há captura de foto).
     await expect(page.getByRole('button', { name: /^Câmera/ })).toHaveCount(0);
     await expect(page.getByText('Só você e seu treinador veem.', { exact: true })).toBeVisible();
-    const [a, b] = [(await galeria.boundingBox())!, (await video.boundingBox())!];
+    const [a, b] = [(await caixaParada(galeria))!, (await caixaParada(video))!];
     expect(Math.abs(a.y - b.y)).toBeLessThan(1);
     expect(Math.abs(a.width - b.width)).toBeLessThan(1);
     expect(Math.abs(a.height - b.height)).toBeLessThan(1);

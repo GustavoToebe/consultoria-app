@@ -112,7 +112,7 @@ const MOTIVO: Record<MotivoSemConta, string> = {
 };
 const MOTIVO_CURTO: Record<MotivoSemConta, string> = {
   SEM_PERMISSAO: 'sem acesso ao plano', SEM_PLANO: 'sem plano', PAUSADO: 'acesso pausado',
-  SEM_DIA_NEM_VEZES: 'plano sem dia nem vezes', SEMANA_INCOMPLETA: 'semana incompleta', NADA_PREVISTO: 'nada previsto',
+  SEM_DIA_NEM_VEZES: 'plano sem dia nem vezes', SEMANA_INCOMPLETA: 'semana incompleta', NADA_PREVISTO: 'nada previsto até ontem',
 };
 
 export const textoDaTaxa = (taxa: number | null): string => (taxa === null ? SEM_DADO : `${(taxa * 100).toFixed(1).replace('.', ',')}%`);
@@ -264,7 +264,7 @@ const frequencia: Montador = ({ adesao: a, hoje }) => {
       { tipo: 'texto', texto: `Média de ${numeroParaTela(media, 1)} ${media === 1 ? 'treino' : 'treinos'} por semana (${a.realizadas} em ${plural(a.semanas.length, 'semana', 'semanas')}, contando as cortadas pelo período).` },
       {
         tipo: 'tabela', rotulo: 'Frequência semanal',
-        colunas: [{ titulo: porMes ? 'Mês' : 'Semana', peso: 3 }, { titulo: 'Previstos', numero: true, peso: 2 }, { titulo: 'Feitos', numero: true, peso: 2 }, { titulo: 'Previsto cumprido', peso: 4 }, { titulo: 'Observação', peso: 4 }],
+        colunas: [{ titulo: porMes ? 'Mês' : 'Semana', peso: 4 }, { titulo: 'Previstos', numero: true, peso: 2 }, { titulo: 'Feitos', numero: true, peso: 2 }, { titulo: 'Previsto cumprido', peso: 4 }, { titulo: 'Observação', peso: 3 }],
         linhas,
       },
       ...(porMes ? [{ tipo: 'texto' as const, texto: 'Cada semana entra no mês em que começa.' }] : []),
@@ -337,7 +337,7 @@ const recordes: Montador = ({ r, unidade, hoje }) => {
   return {
     vazia: null,
     partes: [
-      { tipo: 'texto', texto: `${plural(total, 'recorde', 'recordes')} em ${plural(porExercicio.size, 'exercício', 'exercícios')}. Cada série é comparada com tudo o que veio antes no mesmo exercício e na mesma posição do aparelho.` },
+      { tipo: 'texto', texto: `${plural(total, 'recorde', 'recordes')} em ${plural(porExercicio.size, 'exercício', 'exercícios')}. Cada série é comparada com tudo o que veio antes no mesmo exercício, no mesmo aparelho e na mesma posição.` },
       { tipo: 'tabela', rotulo: 'Recordes por exercício', colunas: [{ titulo: 'Exercício', peso: 5 }, { titulo: 'Total', numero: true, peso: 2 }, { titulo: 'Mais recente', peso: 5 }, { titulo: 'Data', numero: true, peso: 2 }], linhas },
     ],
   };
@@ -394,10 +394,10 @@ const ausencias: Montador = ({ r, adesao: a, fora, blocos, fotos: lista, hoje })
     ...(r.programacao !== null && r.de < r.pausasConhecidasDesde ? [`Antes de ${dataParaTela(r.pausasConhecidasDesde)} o histórico de pausas do acesso não está mais guardado: uma pausa antiga pode aparecer como falta.`] : []),
   ];
   const incompletos = [
-    ...(fora.montagemIncompleta ? [`${series(fora.montagemIncompleta)} com anilhas de um lado só: a carga total não é conhecida, e ficaram fora da comparação e do volume.`] : []),
-    ...(fora.semCarga ? [`${series(fora.semCarga)} de trabalho sem a carga: contam no treino feito, não na evolução.`] : []),
+    ...(fora.montagemIncompleta ? [`${series(fora.montagemIncompleta)} com anilhas de um lado só: a carga total não é conhecida, e ${fora.montagemIncompleta === 1 ? 'ficou' : 'ficaram'} fora da comparação e do volume.`] : []),
+    ...(fora.semCarga ? [`${series(fora.semCarga)} de trabalho sem a carga: ${fora.semCarga === 1 ? 'conta' : 'contam'} no treino feito, não na evolução.`] : []),
     ...(fora.semRepeticoes ? [`${series(fora.semRepeticoes)} de exercício sem carga e sem as repetições: fora da evolução.`] : []),
-    ...(fora.deApoio ? [`${series(fora.deApoio)} de aquecimento ou preparação: não entram na evolução.`] : []),
+    ...(fora.deApoio ? [`${series(fora.deApoio)} de aquecimento ou preparação: não ${fora.deApoio === 1 ? 'entra' : 'entram'} na evolução.`] : []),
     ...(blocos.has('MEDIDAS') && r.pesos?.length === 0 ? ['Nenhum peso registrado no período.'] : []),
     ...(blocos.has('MEDIDAS') && r.avaliacoes?.length === 0 ? ['Nenhuma medida corporal registrada no período.'] : []),
     ...(blocos.has('FOTOS') && lista.length === 0 ? ['Nenhuma foto enviada no período.'] : []),

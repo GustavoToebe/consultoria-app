@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { PainelAluno, RegistroEnvio, Serie, SessoesConcluidasResponse } from '../src/api/tipos';
 import { abrirSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Tela do exercício redesenhada ("Treino na academia", 25/11). Dados fictícios: "Agachamento de teste" (peso livre, 3 WS
@@ -66,7 +67,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await expect(page.getByText('Peso livre · 3 séries · meta da WS: 6 a 8 reps', { exact: true })).toBeVisible();
     // Os três botões cabem lado a lado em 390 px, na mesma altura.
     for (const nome of ['Vídeo de Agachamento de teste', 'Como fazer Agachamento de teste', 'Descanso 0:30: iniciar descanso']) await expect(page.getByRole('button', { name: nome, exact: true })).toBeVisible();
-    const caixas = await Promise.all(['Vídeo de Agachamento de teste', 'Descanso 0:30: iniciar descanso'].map((nome) => page.getByRole('button', { name: nome, exact: true }).boundingBox()));
+    const caixas = await Promise.all(['Vídeo de Agachamento de teste', 'Descanso 0:30: iniciar descanso'].map((nome) => caixaParada(page.getByRole('button', { name: nome, exact: true }))));
     expect(Math.abs((caixas[0]?.y ?? 0) - (caixas[1]?.y ?? 1))).toBeLessThan(2);
     expect(Math.abs((caixas[0]?.height ?? 0) - (caixas[1]?.height ?? 99))).toBeLessThan(2); // "Descanso 0:30" numa linha só
     // Com registro anterior a carga de trabalho abre minimizada numa linha (30/11), com o valor da última vez.

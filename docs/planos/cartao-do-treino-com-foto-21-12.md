@@ -54,7 +54,7 @@ então deve ir por OTA (conferir a `Runtime version` antes de publicar).
 - [x] 7. E2e no `aluno-comemoracao-e-cartao.spec.ts` (escolher, ajustar, cobrir, trocar, tirar, PNG baixado; 390 e 1280). — no PR desta branch
 - [x] 7b. Quatro layouts (D8): `dominio/layoutsDoCartao.ts`, `aluno/CartaoDoTreino.tsx`, `aluno/cartao/blocosDoCartao.tsx` e `EscolhaDeLayout.tsx`;
   jest e e2e `aluno-comemoracao-e-cartao` (imagem baixada igual à prévia). — branch `cartoes-layouts-21-12`
-- [ ] 8. Teste num Android e num iPhone: PNG do "Baixar" e do Stories com foto grande (`toDataURL`), câmera e "Ajustar". — commit/run: —
+- [x] 8. Teste num Android e num iPhone: PNG do "Baixar" e do Stories com foto grande (`toDataURL`), câmera e "Ajustar". — testado e aprovado pelo Gustavo em 23/12/2026
 - [ ] 9. OTA para o app instalado (`eas update`, canal `preview` e depois `production`; login do EAS é do Gustavo). — commit/run: —
 
 ## Fora do escopo

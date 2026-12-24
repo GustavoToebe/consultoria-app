@@ -100,6 +100,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho==='/treinador/financeiro') return pagamentosHabilitados&&tem('FINANCEIRO_LER');
   // Vitrine: itens que o treinador mostra aos alunos. Precisa da permissão E da chave ligada.
   if(caminho.startsWith('/treinador/vitrine')) return vitrineHabilitada&&tem('VITRINE_LER');
+  // Posts (E7): uma permissão só, ver é editar; a escrita com IA pede ainda AGENTE_USAR (a tela e a API conferem).
+  if(caminho==='/treinador/posts'||caminho.startsWith('/treinador/posts/')) return tem('POST_ALTERAR');
   if(caminho==='/treinador/alunos/novo') return tem('ALUNO_ALTERAR');
   // A lista e o link direto de uma inscrição (`/treinador/interessados/:id`, 14/12).
   if(caminho==='/treinador/interessados'||caminho.startsWith('/treinador/interessados/')) return tem('INSCRICAO_LER');

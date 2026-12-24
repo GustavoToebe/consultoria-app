@@ -30,7 +30,7 @@ const TRINTA_DIAS = relatorio({
   ...comum, de: '2026-09-20', ate: '2026-10-19',
   programacao: [trecho('2026-09-28', '2026-10-19', ABC, { titulo: 'Força' })],
   dias: [
-    dia('2026-09-28', 'a'), dia('2026-10-01', 'b'), dia('2026-10-02', 'c', [serie(32.5, 10), serie(20, 10, { montagem: { anilhasPorLado: [] } as never })]),
+    dia('2026-09-28', 'a'), dia('2026-10-01', 'b'), dia('2026-10-02', 'c', [serie(32.5, 10)]),
     dia('2026-10-05', 'a', [serie(35, 10), serie(null, 10)]), dia('2026-10-07', 'b'), dia('2026-10-12', 'a', [serie(37.5, 10)]), dia('2026-10-14', 'b'),
   ],
   recordes: [{ data: '2026-10-12', exercicioId: 'r', exercicio: 'Remada fictícia', recordes: [{ tipo: 'MAIOR_CARGA', carga: 37.5, repeticoes: 10, valor: 37.5 }] }],
@@ -91,7 +91,14 @@ const modo = (page: Page, nome: string) => page.getByRole('radio', { name: nome,
 const consultas = (pedidos: { caminho: string }[]) => pedidos.filter((p) => p.caminho.endsWith('/relatorio')).length;
 const impressoes = (page: Page) => page.evaluate(() => (window as unknown as { impressoes: number }).impressoes);
 const semRolagemHorizontal = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-const capturar = (page: Page, nome: string) => page.screenshot({ path: `${CAPTURAS}/${nome}.png`, fullPage: true });
+/** A página rola por dentro: para a captura inteira, a janela cresce até caber tudo e depois volta. */
+async function capturar(page: Page, nome: string) {
+  const janela = page.viewportSize() as { width: number; height: number };
+  const sobra = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('div')].map((e) => (/auto|scroll/.test(getComputedStyle(e).overflowY) ? e.scrollHeight - e.clientHeight : 0))));
+  await page.setViewportSize({ width: janela.width, height: Math.min(9000, janela.height + sobra) });
+  await page.screenshot({ path: `${CAPTURAS}/${nome}.png` });
+  await page.setViewportSize(janela);
+}
 
 /** O PDF que o Chromium imprime da página, e quantas folhas ele tem. */
 async function pdfDaPagina(page: Page, nome: string): Promise<number> {
@@ -140,7 +147,7 @@ for (const largura of [1280, 390]) {
     await expect(page.getByTestId('paginas-do-pdf')).toContainText('Planos do período');
     // A tabela que passa de página repete o cabeçalho, e nenhuma folha corta o que tem dentro.
     await expect(paginas.nth(2).locator('thead').first()).toBeVisible();
-    for (const p of await paginas.all()) expect(await p.evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+    for (const p of await paginas.all()) expect(await p.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
     await semRolagemHorizontal(page);
     await capturar(page, `seis-meses-previa-${largura}`);
     const total = await paginas.count();

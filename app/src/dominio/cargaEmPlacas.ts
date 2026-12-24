@@ -1,5 +1,5 @@
 import { numeroParaTela } from './formatos';
-import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
+import { lerCargaExtra, textoDaCarga, textoDoComponente, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
  * Registro em placas (máquinas sem o peso escrito, 01/12, `docs/planos/placas-no-aluno.md`). A carga continua guardada em
@@ -94,6 +94,8 @@ export interface CargaDoRegistro {
   carga: number | null | undefined;
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /** Anilhas por cima das placas: a base é `placas × peso` e o adicional aparece junto ("6 placas + 2,5 kg"). */
+  cargaExtra?: unknown;
 }
 
 export function foiEmPlacas(r: CargaDoRegistro): boolean {
@@ -106,7 +108,8 @@ export function foiEmPlacas(r: CargaDoRegistro): boolean {
  */
 export function textoDoRegistro(r: CargaDoRegistro, unidade: UnidadeDeCarga, quem: 'aluno' | 'treinador'): string {
   if (!foiEmPlacas(r)) return textoDaCarga(r.carga, unidade);
-  const placas = textoDasPlacas(r.placas as number);
+  const extra = lerCargaExtra(r.cargaExtra);
+  const placas = `${textoDasPlacas(r.placas as number)}${extra ? ` + ${textoDoComponente(extra.adicional)}` : ''}`;
   return quem === 'aluno' ? placas : `${placas} (≈ ${textoDaCarga(r.carga, unidade)}, estimado)`;
 }
 

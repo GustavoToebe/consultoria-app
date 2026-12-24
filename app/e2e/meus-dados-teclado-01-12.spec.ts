@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { MeusDadosResponse } from '../src/api/tipos';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { erroApi, simularApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Meus dados com o teclado aberto (item 10 do lote aluno-telas-01-12): o rodapé "Alterações não salvas · Cancelar · Salvar"
@@ -35,9 +36,9 @@ async function abrirEdicao(page: Page, largura: number) {
 
 /** O campo inteiro entre o fim do cabeçalho da folha e o topo do rodapé. */
 async function campoAVista(page: Page, folha: Locator, campo: Locator) {
-  const c = await campo.boundingBox();
-  const rodape = await folha.locator('[data-rodape-da-folha]').boundingBox();
-  const titulo = await folha.getByRole('heading', { name: 'Meus dados', level: 2 }).boundingBox();
+  const c = await caixaParada(campo);
+  const rodape = await caixaParada(folha.locator('[data-rodape-da-folha]'));
+  const titulo = await caixaParada(folha.getByRole('heading', { name: 'Meus dados', level: 2 }));
   if (!c || !rodape || !titulo) return false;
   return c.y >= titulo.y + titulo.height && c.y + c.height <= rodape.y && c.y + c.height <= (page.viewportSize()?.height ?? 0);
 }

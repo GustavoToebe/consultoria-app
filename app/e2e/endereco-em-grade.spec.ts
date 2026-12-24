@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe } from '../src/api/tipos';
 import { ALUNO, erroApi, json, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Endereço em grade (14/12, pedido do Gustavo: "os campos ocupam só ~2/3 do cartão, com um bloco vazio à direita"):
@@ -57,7 +58,7 @@ const uf = (page: Page) => page.getByRole('button', { name: /^UF \*: / });
 const cartao = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByText('Contato e endereço', { exact: true }) });
 
 async function caixa(alvo: Locator) {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 }

@@ -72,8 +72,11 @@ export function documentoRelatorioDoAluno(d: DadosPdfRelatorioDoAluno): Document
 .doc { overflow-wrap: anywhere; }
 .doc table { table-layout: fixed; font-variant-numeric: tabular-nums; }
 .doc .num { text-align: right; }
+.doc .num + :not(.num) { padding-left: 14pt; }
+.doc h3 { font-weight: 700; }
 .doc p.nota { margin: 4pt 0; }
-.doc ul { margin: 2pt 0 6pt; padding-left: 14pt; }
+/* O CSS do app tira os marcadores; a prévia e a impressão da web ficam na mesma página. */
+.doc ul { list-style: disc; margin: 2pt 0 6pt; padding-left: 14pt; }
 .doc li { margin: 2pt 0; }
 .doc .indicadores { display: flex; border: 1px solid ${BORDA_SUAVE}; border-radius: 6px; margin: 4pt 0 6pt; }
 .doc .indicador { flex: 1 1 0; min-width: 0; padding: 7pt 10pt; border-left: 1px solid ${BORDA_SUAVE}; }

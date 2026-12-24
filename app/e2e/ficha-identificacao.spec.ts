@@ -6,6 +6,7 @@ import { fixarHoje } from './aluno';
 import { abrirRota, ACESSO_TOTAL } from './sem-faixa-vazia/base';
 import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * O cartão Identificação do formulário da ficha em grade (21/12: Nome; Data de nascimento · CPF; Sexo na largura toda), a idade ao lado da data, o selo de dado sensível no rótulo do CPF e o cartão sem área vazia. Relógio de
@@ -28,7 +29,7 @@ async function abrirEdicao(page: Page, largura: number, { nascimento = '2002-06-
   }, { largura, altura: 900, nome: String(largura) }, false);
 }
 
-const caixa = async (page: Page, rotulo: string) => (await page.getByLabel(rotulo, { exact: true }).first().boundingBox())!;
+const caixa = async (page: Page, rotulo: string) => (await caixaParada(page.getByLabel(rotulo, { exact: true }).first()))!;
 
 for (const largura of [1280, 1920]) {
   test(`grade de 2 colunas: data de nascimento e CPF na mesma linha, sexo na largura toda em ${largura}px`, async ({ page }) => {
@@ -37,7 +38,7 @@ for (const largura of [1280, 1920]) {
     await expect.poll(async () => (await caixa(page, 'Data de nascimento (opcional)')).width < (await caixa(page, 'Nome')).width * 0.6).toBe(true);
     const nome = await caixa(page, 'Nome');
     const data = await caixa(page, 'Data de nascimento (opcional)');
-    const sexo = (await page.getByRole('radiogroup', { name: 'Sexo' }).or(page.getByLabel('Sexo', { exact: true })).first().boundingBox())!;
+    const sexo = (await caixaParada(page.getByRole('radiogroup', { name: 'Sexo' }).or(page.getByLabel('Sexo', { exact: true })).first()))!;
     const cpf = await caixa(page, 'CPF (opcional)');
     // Nome na largura toda; data e CPF lado a lado, na mesma altura e largura; sexo embaixo, na largura toda.
     expect(nome.width).toBeGreaterThan(data.width * 1.6);
@@ -52,7 +53,7 @@ for (const largura of [1280, 1920]) {
 test('em 390 px a grade vira uma coluna', async ({ page }) => {
   await abrirEdicao(page, 390);
   const data = await caixa(page, 'Data de nascimento (opcional)');
-  const sexo = (await page.getByText('Sexo', { exact: true }).first().boundingBox())!;
+  const sexo = (await caixaParada(page.getByText('Sexo', { exact: true }).first()))!;
   expect(sexo.y).toBeGreaterThan(data.y + data.height);
 });
 

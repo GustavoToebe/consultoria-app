@@ -6,6 +6,7 @@ import { fixarHoje } from './aluno';
 import { abrirRota, ACESSO_TOTAL } from './sem-faixa-vazia/base';
 import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * O cartão "Configuração do acompanhamento" do formulário da ficha (22/12): Responsável · Questionário; dias, atalhos e a data numa
@@ -54,12 +55,12 @@ for (const largura of [1280, 1920, 2560]) {
   test(`grade: responsável e questionário na mesma linha (com o cartão largo), dias e tags embaixo em ${largura}px`, async ({ page }) => {
     await abrirEdicao(page, largura);
     // A grade tem duas colunas a partir de 480 px dela (`LARGURA_DA_GRADE_DUPLA`).
-    const largo = (await page.getByTestId('grade-do-acompanhamento').boundingBox())!.width >= 480;
+    const largo = (await caixaParada(page.getByTestId('grade-do-acompanhamento')))!.width >= 480;
     // A grade decide as colunas pela largura medida dela: espera o primeiro desenho assentar.
     if (largo) await expect.poll(async () => Math.abs((await responsavel(page).boundingBox())!.y - (await questionario(page).boundingBox())!.y)).toBeLessThan(2);
-    const r = (await responsavel(page).boundingBox())!;
-    const q = (await questionario(page).boundingBox())!;
-    const d = (await dias(page).boundingBox())!;
+    const r = (await caixaParada(responsavel(page)))!;
+    const q = (await caixaParada(questionario(page)))!;
+    const d = (await caixaParada(dias(page)))!;
     // Os três campos com a mesma altura, em qualquer arranjo.
     expect(Math.abs(r.height - q.height)).toBeLessThan(2);
     expect(Math.abs(r.height - d.height)).toBeLessThan(2);
@@ -72,7 +73,7 @@ for (const largura of [1280, 1920, 2560]) {
     }
     expect(d.y).toBeGreaterThan(q.y + q.height);
     // As tags por último.
-    expect((await page.getByLabel('Adicionar tag ao aluno').boundingBox())!.y).toBeGreaterThan(d.y + d.height);
+    expect((await caixaParada(page.getByLabel('Adicionar tag ao aluno')))!.y).toBeGreaterThan(d.y + d.height);
   });
 }
 
@@ -112,7 +113,7 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
     // Os chips e o texto de buscar dentro da mesma caixa, na ordem.
     const caixa = page.getByTestId('caixa-das-tags');
     await expect(caixa.getByRole('button')).toHaveCount(3);
-    const [fora, primeiro, busca] = [(await caixa.boundingBox())!, (await caixa.getByText('Online', { exact: true }).boundingBox())!, (await caixa.getByRole('combobox').boundingBox())!];
+    const [fora, primeiro, busca] = [(await caixaParada(caixa))!, (await caixaParada(caixa.getByText('Online', { exact: true })))!, (await caixaParada(caixa.getByRole('combobox')))!];
     expect(primeiro.y).toBeGreaterThan(fora.y);
     expect(busca.y + busca.height).toBeLessThanOrEqual(fora.y + fora.height + 1);
     expect(busca.y > primeiro.y || busca.x > primeiro.x).toBe(true);
@@ -132,16 +133,16 @@ test('rótulo sem espaço: o "(opcional)" sai primeiro e só depois o texto queb
   const rotulo = linha.getByText(/^Data de nascimento/);
   const largura = (px: string) => linha.evaluate((no, l) => { (no as HTMLElement).style.width = l; }, px);
   await expect(rotulo).toHaveText('Data de nascimento (opcional)');
-  const altura = (await linha.boundingBox())!.height;
+  const altura = (await caixaParada(linha))!.height;
   await largura('190px');
   await expect(rotulo).toHaveText('Data de nascimento');
-  expect((await linha.boundingBox())!.height).toBe(altura);
+  expect((await caixaParada(linha))!.height).toBe(altura);
   await largura('120px');
   await expect.poll(async () => (await linha.boundingBox())!.height).toBe(altura * 2);
   await expect(rotulo).toHaveText('Data de nascimento');
   await largura('');
   await expect(rotulo).toHaveText('Data de nascimento (opcional)');
-  expect((await linha.boundingBox())!.height).toBe(altura);
+  expect((await caixaParada(linha))!.height).toBe(altura);
 });
 
 test('tags: tocar no vazio da caixa leva ao campo, o X tira a tag pelo teclado e o foco volta ao texto', async ({ page }) => {
@@ -160,13 +161,13 @@ test('rótulos todos em cima dos campos (nenhum embutido)', async ({ page }) => 
   for (const [rotulo, campo] of [
     ['Treinador responsável', responsavel(page)], ['Questionário de atualização', questionario(page)], ['Atualização a cada', dias(page)],
   ] as const) {
-    const texto = (await cartao(page).getByText(rotulo, { exact: true }).first().boundingBox())!;
-    const caixa = (await campo.boundingBox())!;
+    const texto = (await caixaParada(cartao(page).getByText(rotulo, { exact: true }).first()))!;
+    const caixa = (await caixaParada(campo))!;
     expect(texto.y + texto.height).toBeLessThanOrEqual(caixa.y + 1);
     await expect(campo).not.toContainText(`${rotulo}:`);
   }
-  const tags = (await cartao(page).getByText('Tags', { exact: true }).first().boundingBox())!;
-  const busca = (await page.getByLabel('Adicionar tag ao aluno').boundingBox())!;
+  const tags = (await caixaParada(cartao(page).getByText('Tags', { exact: true }).first()))!;
+  const busca = (await caixaParada(page.getByLabel('Adicionar tag ao aluno')))!;
   expect(tags.y + tags.height).toBeLessThanOrEqual(busca.y + 1);
 });
 

@@ -1,11 +1,15 @@
 import { quebrarEmPaginas, type Pedaco } from './paginasDoPdf';
 
-const p = (altura: number, outras: Partial<Pedaco> = {}): Pedaco => ({ altura, prende: false, cabecalho: 0, ...outras });
+const p = (altura: number, outras: Partial<Pedaco> = {}): Pedaco => ({ altura, propria: altura, prende: false, cabecalho: 0, ...outras });
 
 describe('quebrarEmPaginas', () => {
   it('tudo numa página e nada para mostrar', () => {
     expect(quebrarEmPaginas([p(40), p(60)], 100)).toEqual([0]);
     expect(quebrarEmPaginas([], 100)).toEqual([]);
+  });
+
+  it('a margem depois do último pedaço não o empurra para a outra página', () => {
+    expect(quebrarEmPaginas([p(60), p(50, { propria: 40 })], 100)).toEqual([0]);
   });
 
   it('o título desce junto com o que ele nomeia', () => {

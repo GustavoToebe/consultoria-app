@@ -25,6 +25,7 @@ import { baixarImagemDoAluno } from '../../api/rotas';
 import { useAnamnese } from '../../aluno/anamnese/useAnamnese';
 import { FinanceiroDoAlunoProvider, useFinanceiroDoAluno } from '../../aluno/financeiro/FinanceiroDoAlunoProvider';
 import { TelaAcessoPausado } from '../../aluno/financeiro/TelaAcessoPausado';
+import { TelaAcessoEncerrado } from '../../aluno/TelaAcessoEncerrado';
 import { CompromissosDoAlunoProvider, useCompromissosDoAluno } from '../../aluno/compromissos/CompromissosDoAlunoProvider';
 import { itemDoContrato, temAvisoDeCompromisso } from '../../dominio/paraFazer';
 import { ContratosDoAlunoProvider, useContratosDoAluno } from '../../aluno/contratos/ContratosDoAlunoProvider';
@@ -33,6 +34,7 @@ import { situacaoDaTrava } from '../../dominio/travaDoContrato';
 import { SincronizarPush } from '../../aluno/push/SincronizarPush';
 import { AindaTreinando } from '../../aluno/barra/AindaTreinando';
 import { BarraDoTreinoEmAndamento } from '../../aluno/barra/BarraDoTreinoEmAndamento';
+import { SinalDoTreinoAoVivo } from '../../aluno/barra/SinalDoTreinoAoVivo';
 import { ehTelaDaExecucao, ProvedorDoTreinoEmAndamento } from '../../aluno/barra/TreinoEmAndamento';
 import { ProvedorDoTreinoForaDoApp } from '../../aluno/treinoForaDoApp/ProvedorDoTreinoForaDoApp';
 import { ProvedorDoSino } from '../../notificacoes/ProvedorDoSino';
@@ -54,7 +56,7 @@ const ITENS: ItemMenu[] = [
 ];
 
 export default function LayoutAluno() {
-  const { usuario, acessoPausado, contratoPendenteVencido } = useSessao();
+  const { usuario, acessoPausado, acessoEncerrado, contratoPendenteVencido } = useSessao();
   // A trava do contrato vem antes da pausa por atraso (D21) e fica DENTRO do AlunoProvider, para a fila continuar enviando (D19).
   const tela = situacaoDaTrava({ contratoPendenteVencido, acessoPausado }).tela;
   const travado = tela === 'contrato';
@@ -64,6 +66,9 @@ export default function LayoutAluno() {
         tela === 'pausa' ? (
           // Acesso pausado por atraso: bloqueio total antes do AlunoProvider (não lê SQLite/localStorage nem sincroniza).
           <TelaAcessoPausado />
+        ) : tela === 'nenhuma' && acessoEncerrado ? (
+          // Teste ou liberação terminou: a mesma ordem do servidor (contrato, atraso, prazo).
+          <TelaAcessoEncerrado origem={acessoEncerrado} />
         ) : (
           // Um provedor por usuário: trocar de conta nunca mistura registros.
           <AlunoProvider key={usuario.id} usuarioId={usuario.id}>
@@ -128,6 +133,8 @@ function MenuAluno() {
     <ProvedorDoTreinoEmAndamento>
       {/* Notificação fixa e aviso do descanso fora do app; sem tela, lê o treino em andamento logo acima. */}
       <ProvedorDoTreinoForaDoApp />
+      {/* Presença do "Treinando agora" do treinador; sem tela. */}
+      <SinalDoTreinoAoVivo />
       <ProvedorDoSino valor={sino} historico="/aluno/notificacoes">
       <ProvedorDaBarraAoRolar ativo={!lateral && !ehTelaDoExercicio(caminho)} fixa={descansoCorrendo}>
         <Navegacao

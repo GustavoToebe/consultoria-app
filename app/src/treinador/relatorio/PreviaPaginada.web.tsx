@@ -10,6 +10,7 @@ import type { PropsDaPrevia } from '../documentos/PreviaDoDocumento';
 /** A4 a 96 px por polegada, com os 14 mm de margem do `@page` (`pdf/html.cssBase`). */
 const LARGURA_A4 = 794;
 const ALTURA_A4 = 1123;
+const VAO = 24;
 const ALTURA_UTIL = ALTURA_A4 - 2 * 14 * (96 / 25.4);
 
 interface PedacoDoCorpo extends Pedaco {
@@ -30,8 +31,10 @@ function pedacosDe(doc: HTMLElement): PedacoDoCorpo[] {
   return nos.map((x, i) => ({
     ...x,
     altura: topo(nos[i + 1], i + 1) - topo(x, i),
+    propria: x.no.getBoundingClientRect().bottom - topo(x, i),
     prende: /^H[23]$/.test(x.no.tagName) || x.no.classList.contains('grupo'),
-    cabecalho: x.tabela?.tHead?.getBoundingClientRect().height ?? 0,
+    // A primeira linha já traz o cabeçalho na `altura`.
+    cabecalho: x.tabela && nos[i - 1]?.tabela === x.tabela ? x.tabela.tHead?.getBoundingClientRect().height ?? 0 : 0,
   }));
 }
 
@@ -44,7 +47,7 @@ function montarPagina(pedacos: readonly PedacoDoCorpo[], chave: string, contorno
   papel.style.height = `${ALTURA_A4}px`;
   papel.style.overflow = 'hidden';
   // O papel branco não some sobre a página clara.
-  papel.style.outline = `1px solid ${contorno}`;
+  papel.style.boxShadow = `inset 0 0 0 1px ${contorno}`;
   const doc = document.createElement('div');
   doc.className = 'doc';
   let origem: HTMLTableElement | null = null;
@@ -63,6 +66,9 @@ function montarPagina(pedacos: readonly PedacoDoCorpo[], chave: string, contorno
     }
     origem = p.tabela;
   }
+  // No alto da página a margem de cima some, como na impressão.
+  const primeiro = doc.firstElementChild as HTMLElement | null;
+  if (primeiro) primeiro.style.marginTop = '0';
   papel.append(doc);
   return papel;
 }
@@ -78,6 +84,7 @@ export function PreviaPaginada({ documento, rotulo }: PropsDaPrevia) {
   const folhas = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(1);
   const [total, setTotal] = useState(0);
+  const alturaTotal = total * ALTURA_A4 + Math.max(0, total - 1) * VAO;
   const contorno = useTema().cores.divisor;
   const { css, corpo } = documento;
 
@@ -95,7 +102,7 @@ export function PreviaPaginada({ documento, rotulo }: PropsDaPrevia) {
     doc.className = 'doc';
     doc.append(montarCorpo(corpo));
     medida.append(doc);
-    // Fora da caixa com `zoom`: a medida é a da folha em tamanho real.
+    // Fora da caixa reduzida: a medida é a da folha em tamanho real.
     document.body.append(estilo, medida);
     void Promise.all([document.fonts.ready, esperarImagensTerminarem([...doc.querySelectorAll('img')])]).then(() => {
       if (!vivo) return;
@@ -123,9 +130,13 @@ export function PreviaPaginada({ documento, rotulo }: PropsDaPrevia) {
   return (
     <div ref={caixa} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div role="status"><Texto variante="suave">{total ? `${total} ${total === 1 ? 'página' : 'páginas'} em A4` : 'Montando as páginas…'}</Texto></div>
-      <div role="img" aria-label={rotulo}>
+      <div role="img" aria-label={rotulo} style={{ overflow: 'hidden' }}>
         <div ref={folhas} inert aria-hidden data-testid="paginas-do-pdf"
-          style={{ zoom: escala, width: LARGURA_A4, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 / escala, textAlign: 'left' }} />
+          style={{
+            // `transform`, não `zoom`: o `zoom` refaz as linhas no tamanho reduzido, e a página medida deixaria de caber.
+            transform: `scale(${escala})`, transformOrigin: 'top left', marginBottom: (escala - 1) * alturaTotal,
+            width: LARGURA_A4, marginInline: 'auto', display: 'flex', flexDirection: 'column', gap: VAO, textAlign: 'left',
+          }} />
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ABAS_DA_PLANILHA_FICTICIA, planilhaFicticia } from './planilha-ficticia';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Planilha completa (fases 1 e 2): a página inteira que lê as abas, deixa trocar o tipo e responder os nomes, mostra a prévia
@@ -224,7 +225,7 @@ for (const largura of [390, 1280]) {
     const motivo = page.getByText('Escolha o arquivo da planilha.', { exact: true });
     await expect(motivo).toHaveCount(1);
     if (largura === 1280) {
-      const [m, c] = await Promise.all([motivo.boundingBox(), page.getByRole('button', { name: 'Cancelar' }).boundingBox()]);
+      const [m, c] = await Promise.all([caixaParada(motivo), caixaParada(page.getByRole('button', { name: 'Cancelar' }))]);
       expect(m!.x + m!.width).toBeLessThanOrEqual(c!.x);
       expect(Math.abs((m!.y + m!.height / 2) - (c!.y + c!.height / 2))).toBeLessThan(12);
     }
@@ -473,7 +474,7 @@ for (const largura of [390, 1280]) {
     // Folha larga no PC (até 800 px) e o selo sob o título, ao lado da data e do arquivo (não no topo, junto do X).
     await expect(folha.getByText('Registros criados')).toBeVisible();
     if (largura === 1280) {
-      const caixa = await folha.boundingBox();
+      const caixa = await caixaParada(folha);
       expect(caixa?.width ?? 0).toBeGreaterThan(700);
       expect(caixa?.width ?? 0).toBeLessThanOrEqual(800);
     }
@@ -481,7 +482,7 @@ for (const largura of [390, 1280]) {
     const meta = folha.getByText(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · arquivo \.xlsx$/);
     await expect(selo).toBeVisible();
     await expect(meta).toBeVisible();
-    const [caixaDoSelo, caixaDaMeta, caixaDoTitulo] = await Promise.all([selo.boundingBox(), meta.boundingBox(), folha.getByText('Importação de Planilha completa').first().boundingBox()]);
+    const [caixaDoSelo, caixaDaMeta, caixaDoTitulo] = await Promise.all([caixaParada(selo), caixaParada(meta), caixaParada(folha.getByText('Importação de Planilha completa').first())]);
     expect(caixaDoSelo!.y).toBeGreaterThan(caixaDoTitulo!.y + caixaDoTitulo!.height - 1);
     expect(Math.abs((caixaDoSelo!.y + caixaDoSelo!.height / 2) - (caixaDaMeta!.y + caixaDaMeta!.height / 2))).toBeLessThan(largura === 390 ? 40 : 6);
 
@@ -567,7 +568,7 @@ for (const [largura, altura] of [[1366, 768], [2560, 1440]] as const) {
     const coluna = page.getByTestId('coluna-do-assistente');
 
     const conferirAMoldura = async (botao: string) => {
-      const r = (await rodape.boundingBox())!;
+      const r = (await caixaParada(rodape))!;
       expect(Math.abs(r.y + r.height - altura)).toBeLessThanOrEqual(1);
       expect(await rodape.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/);
       // Rolada até o fim, a coluna termina acima do topo do rodapé: nenhum texto fica atrás dele.
@@ -576,17 +577,17 @@ for (const [largura, altura] of [[1366, 768], [2560, 1440]] as const) {
         while (rolagem && !/(auto|scroll)/.test(getComputedStyle(rolagem).overflowY)) rolagem = rolagem.parentElement;
         if (rolagem) rolagem.scrollTop = rolagem.scrollHeight;
       });
-      const c = (await coluna.boundingBox())!;
+      const c = (await caixaParada(coluna))!;
       expect(c.y + c.height).toBeLessThanOrEqual(r.y + 0.5);
       // A coluna ocupa a área (respiro de 16, 48 na ultralarga de cada lado, sem teto), e as etapas e o botão principal ficam nas mesmas bordas dela.
-      const area = (await page.getByTestId('area-do-assistente').boundingBox())!;
+      const area = (await caixaParada(page.getByTestId('area-do-assistente')))!;
       expect(area.width - c.width).toBeLessThanOrEqual(2 * 48 + 1);
       if (largura === 2560) expect(c.width).toBeGreaterThan(TETO_ANTIGO_DO_ASSISTENTE);
       expect(Math.abs((c.x + c.width / 2) - (area.x + area.width / 2))).toBeLessThanOrEqual(1);
-      const etapas = (await page.getByRole('list', { name: 'Etapas da importação' }).boundingBox())!;
+      const etapas = (await caixaParada(page.getByRole('list', { name: 'Etapas da importação' })))!;
       expect(Math.abs(etapas.x - c.x)).toBeLessThanOrEqual(1);
       expect(Math.abs((etapas.x + etapas.width) - (c.x + c.width))).toBeLessThanOrEqual(1);
-      const b = (await page.getByRole('button', { name: botao }).boundingBox())!;
+      const b = (await caixaParada(page.getByRole('button', { name: botao })))!;
       expect(Math.abs((b.x + b.width) - (c.x + c.width))).toBeLessThanOrEqual(1);
     };
 
@@ -610,7 +611,7 @@ for (const [largura, altura] of [[1366, 768], [2560, 1440]] as const) {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Esquecer' }).click();
     const aviso = page.getByText('5 respostas salvas foram esquecidas.');
     await expect(aviso).toBeVisible();
-    const [a, r] = await Promise.all([aviso.boundingBox(), rodape.boundingBox()]);
+    const [a, r] = await Promise.all([caixaParada(aviso), caixaParada(rodape)]);
     expect(a!.y + a!.height).toBeLessThanOrEqual(r!.y);
 
     // Etapa 3: os nomes em cartões que enchem a linha (dois nomes, duas colunas em 2560) e a escolha inteira, sem corte.

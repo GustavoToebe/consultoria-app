@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { PreferenciaDeAgua, PreferenciaDeAguaEnvio, RegistroAguaEnvio } from '../src/api/tipos';
 import { dietaFalsa, fixarHoje, MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, sessao, simularApi, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Água do dia configurável (18/12, docs/planos/agua-recipientes-18-12.md): o recipiente do aluno (um só, desde 19/12) em Conta › Aparência e
@@ -121,7 +122,7 @@ test('somar pelo recipiente e por "Outro valor" (link), ml × L na virada de 1.0
 
   // "Outro valor" é um link discreto abaixo do botão: valida, soma em ml e em L.
   const outro = cartao.getByRole('button', { name: 'Outro valor' });
-  expect((await outro.boundingBox())!.y).toBeGreaterThan((await cartao.getByRole('button', { name: 'Somar Copo, 250 ml' }).boundingBox())!.y);
+  expect((await caixaParada(outro))!.y).toBeGreaterThan((await caixaParada(cartao.getByRole('button', { name: 'Somar Copo, 250 ml' })))!.y);
   await outro.click();
   const campo = cartao.getByRole('textbox', { name: 'Quanto você tomou' });
   await campo.fill('0');
@@ -250,9 +251,9 @@ for (const largura of [360, 390, 430]) {
     await cartao.getByRole('button', { name: '12:00, 1,50 L. Remover' }).click();
     await expect(cartao.getByText('Remover 1,50 L das 12:00?')).toBeVisible();
     expect(await semRolagemLateral(page)).toBe(true);
-    const caixa = (await cartao.boundingBox())!;
+    const caixa = (await caixaParada(cartao))!;
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura + 1);
-    const caixaBotao = (await botao.boundingBox())!;
+    const caixaBotao = (await caixaParada(botao))!;
     expect(caixaBotao.width).toBeGreaterThan(caixa.width - 2 * 24 - 2);
     expect(caixaBotao.x + caixaBotao.width).toBeLessThanOrEqual(caixa.x + caixa.width + 1);
 

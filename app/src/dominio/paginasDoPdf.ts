@@ -2,6 +2,8 @@
 export interface Pedaco {
   /** Do topo dele ao topo do próximo (já com as margens). */
   altura: number;
+  /** Só ele, sem a margem até o próximo: no pé da página a margem some. */
+  propria: number;
   /** Não pode ficar no pé da página sem o que vem depois (título, linha de grupo). */
   prende: boolean;
   /** Linha de tabela: a altura do cabeçalho que se repete quando ela abre uma página. */
@@ -15,7 +17,7 @@ export function quebrarEmPaginas(pedacos: readonly Pedaco[], limite: number): nu
   let usado = 0;
   for (let i = 0; i < pedacos.length; i += 1) {
     const inicio = inicios[inicios.length - 1];
-    if (i > inicio && usado + pedacos[i].altura > limite) {
+    if (i > inicio && usado + pedacos[i].propria > limite) {
       let corte = i;
       while (corte - 1 > inicio && pedacos[corte - 1].prende) corte -= 1;
       // Só pedaços presos desde o começo da página: não há onde cortar antes.

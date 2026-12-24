@@ -3,6 +3,8 @@ package br.com.treinos.api.arquitetura;
 import com.tngtech.archunit.base.DescribedPredicate;
 import br.com.plataforma.comum.teste.RegrasDeArquitetura;
 import br.com.treinos.api.pagamentos.ExigePagamentos;
+import br.com.treinos.api.planos.PlanoServiceBase;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -16,6 +18,7 @@ import org.hibernate.annotations.TenantId;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -25,7 +28,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -52,6 +57,8 @@ class ArquiteturaTest {
      * {@code ListaDeEsperaRepositorio} (V138, lista de espera da landing: tabela global, sem tenant, porque quem está nela ainda não é
      * cliente; grava ou atualiza pelo e-mail normalizado e apaga os parados há 12 meses; não lê dado de consultoria nenhuma);
      * {@code ExecucaoUpsert} (registro idempotente do aluno, {@code ON CONFLICT ... WHERE} mais novo);
+     * {@code TreinoAoVivoUpsert} (V300, último sinal de treino do aluno: um upsert e um update condicional, com consultoria e aluno
+     * explícitos, vindos da sessão);
      * {@code MobilidadeRegistroUpsert} (item de mobilidade marcado pelo aluno, idempotente pelo id do aparelho,
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como no {@code ExecucaoUpsert});
      * {@code SessaoConcluidaUpsert} (sessão do treino concluída pelo aluno, "Concluir treino": idempotente pelo id do aparelho e pela
@@ -126,6 +133,8 @@ class ArquiteturaTest {
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             "br.com.treinos.api.auth.ContadorBanco",
+            // V244: suspensão do Over (a linha global não tem consultoria; a leitura e a gravação filtram a consultoria atual)
+            "br.com.treinos.api.agente.SuspensaoDoAgente",
             "br.com.treinos.api.auth.CadastroPendenteRepositorio",
             // V139: código de 6 dígitos do aluno por e-mail (tabela global, só o hash; consultoria descoberta pelo usuário)
             "br.com.treinos.api.auth.CodigoLoginEmailRepositorio",
@@ -136,12 +145,15 @@ class ArquiteturaTest {
             "br.com.treinos.api.listadeespera.ListaDeEsperaRepositorio",
             "br.com.treinos.api.execucao.ExecucaoUpsert",
             "br.com.treinos.api.mobilidade.MobilidadeRegistroUpsert",
+            "br.com.treinos.api.treinoaovivo.TreinoAoVivoUpsert",
             "br.com.treinos.api.sessoesconcluidas.SessaoConcluidaUpsert",
             "br.com.treinos.api.notas.NotaDeExercicioUpsert",
             "br.com.treinos.api.agua.AguaDoDiaUpsert",
             "br.com.treinos.api.marcacaodieta.MarcacaoDaDietaUpsert",
             "br.com.treinos.api.consultoria.LogoRepositorio",
             "br.com.treinos.api.alunos.ConviteBusca",
+            // V248: prazo de acesso; só pergunta se há contrato posterior (nunca valor nem dívida), sem depender de pagamentos/
+            "br.com.treinos.api.alunos.PoliticaDeAcesso",
             "br.com.treinos.api.contratos.ContratoPublicoBusca",
             "br.com.treinos.api.contratos.ContratoGuardaRepository",
             "br.com.treinos.api.equipe.ConviteEquipeBusca",
@@ -261,7 +273,7 @@ class ArquiteturaTest {
         classes().that().areAnnotatedWith(RestController.class)
                 .and(DescribedPredicate.describe("rotas da equipe (exceto /eu, /eu/mfa e /termos, que são da própria conta, e rotas públicas/aluno)",
                         (JavaClass c) -> !CONTROLLERS_PUBLICOS.contains(c.getSimpleName())
-                                && !Set.of("EuController", "MfaController", "TermosController", "AlunoAppController", "AtualizacaoAlunoController", "FotoAlunoController",
+                                && !Set.of("EuController", "MfaController", "TermosController", "AlunoAppController", "TreinoAoVivoAlunoController", "AtualizacaoAlunoController", "FotoAlunoController",
                                 // Foto de perfil do próprio aluno (hasRole ALUNO, sempre a da sessão); a da equipe declara PERM_ALUNO_LER.
                                 "FotoPerfilAlunoController",
                                 // Anamnese do próprio aluno e imagens das perguntas que ele responde (hasRole ALUNO, sempre a da sessão).
@@ -279,6 +291,8 @@ class ArquiteturaTest {
                                 "AlunoAguaController",
                                 // Alimentos da dieta que o próprio aluno marca e a preferência de marcar (hasRole ALUNO, sempre o da sessão); a leitura da equipe declara PERM_REGISTRO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "AlunoMarcacaoDaDietaController",
+                                // Aparelhos do próprio aluno (hasRole ALUNO, sempre o da sessão); a exportação LGPD os lê com REGISTRO_LER.
+                                "AlunoAparelhosController",
                                 // "Excluir minha conta" (hasRole ALUNO, sempre a conta da sessão, com a senha dela).
                                 "ExclusaoDeContaController",
                                 // Plano comercial e cobranças do próprio aluno (hasRole ALUNO, sempre o da sessão, só leitura).
@@ -497,10 +511,94 @@ class ArquiteturaTest {
     }
 
     @Test
+    void gravacaoDoSinalAoVivoNaoEPublica() {
+        classes().that().haveSimpleName("TreinoAoVivoUpsert").should().notBePublic()
+                .because("grava treino_ao_vivo com consultoria e aluno explícitos; só o pacote treinoaovivo usa")
+                .check(codigo);
+    }
+
+    @Test
     void gravacaoDeMobilidadeNaoEPublica() {
         classes().that().haveSimpleName("MobilidadeRegistroUpsert").should().notBePublic()
                 .because("grava mobilidade_registro com consultoria e aluno explícitos; só o pacote mobilidade usa")
                 .check(codigo);
+    }
+
+    /**
+     * O que as ferramentas do assistente chamam em service e repositório: só leitura (e a conferência de quem pede). Negado por padrão:
+     * chamada nova entra aqui, à vista de quem revisa.
+     */
+    private static final Set<String> LEITURAS_DAS_FERRAMENTAS = Set.of(
+            "AgendaService.listar", "AlimentoRepository.buscarAtivos", "AlimentoRepository.findById", "AlunoRepository.findById",
+            "AlunoService.detalhe", "AlunoService.listar", "AlunosDoEscopo.alcancaveis", "AlunosDoEscopo.exigir", "AlunosDoEscopo.responsavelDoFiltro",
+            "AlunosDoEscopo.responsavelTravado", "AnamneseService.detalhe", "AnamneseService.doAluno",
+            "ArquivoDeExameService.paraOAssistente", "AtualizacaoService.contar", "AtualizacaoService.listar",
+            "AutomacoesService.paraRevisar", "AutomacoesService.regras", "CobrancaService.doAluno", "CobrancaService.listar",
+            "ComparacaoDeFotosService.baixar", "ComparacaoDeFotosService.linhaDoTempo", "ComparacaoDeFotosService.reduzida",
+            "ComunidadeDesafioParticipanteRepository.findByDesafioIdIn", "DesafiosService.listar", "ExameService.listar",
+            "ExercicioRepository.buscarAtivos", "ExercicioRepository.findById", "GamificacaoService.doAluno", "MarcaService.exigirAdministrador", "PastaService.listar",
+            "PlanoDietaService.listar", "PlanoTreinoService.listar", "PoliticaDeAcesso.encerrado", "RascunhosDoAgente.lerDieta", "RascunhosDoAgente.lerTreino",
+            "RetornosService.pendentes", "SatisfacaoPainelService.painel", "SessaoConcluidaService.doAluno", "TermosService.pendente",
+            "TreinosConcluidosService.frequencia");
+
+    @Test
+    void ferramentaDoAssistenteNaoGrava() {
+        classes().that().resideInAPackage("br.com.treinos.api.agente.ferramentas..")
+                .should(naoChamar("chamar service ou repositório fora das leituras conhecidas", (dono, metodo) ->
+                        eBean(dono) && !dono.getPackageName().startsWith("br.com.treinos.api.agente.ferramentas")
+                                && !LEITURAS_DAS_FERRAMENTAS.contains(dono.getSimpleName() + "." + metodo)))
+                .check(codigo);
+        noClasses().that().resideInAPackage("br.com.treinos.api.agente.ferramentas..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.springframework.jdbc..", "jakarta.persistence..")
+                .because("ferramenta do assistente lê pelo service, nunca direto no banco")
+                .check(codigo);
+    }
+
+    /** O modelo só monta prévia: no pacote do assistente, só a confirmação e o Desfazer da pessoa gravam rascunho. */
+    @Test
+    void soOComponenteDeRascunhoDoAssistenteSalvaRascunho() {
+        classes().that().resideInAPackage("br.com.treinos.api.agente..").and().doNotHaveSimpleName("RascunhosDoAgente")
+                .should(naoChamar("salvar rascunho de plano", (dono, metodo) -> metodo.equals("salvarRascunho")))
+                .check(codigo);
+    }
+
+    /** Vale para chamadas: o Financeiro é lido (nunca alterado) pela ferramenta {@code ver_financeiro}. */
+    @Test
+    void assistenteNaoPublicaNaoExcluiNemMexeEmCobrancaAcessoOuEquipe() {
+        classes().that().resideInAPackage("br.com.treinos.api.agente..")
+                .should(naoChamar("publicar, excluir ou mexer em cobrança, acesso ou equipe", (dono, metodo) -> {
+                    if (dono.getPackageName().startsWith("br.com.treinos.api.agente")) return false;
+                    if (metodo.matches("(publicar|excluir|apagar|delete|remover|arquivar|desativar|reativar|inativar|convidar).*")) return true;
+                    if (dono.getPackageName().startsWith("br.com.treinos.api.equipe")) {
+                        // ler quem pede e o que ele pode
+                        return !Set.of("AcessoAtual", "PermissoesDoUsuario").contains(dono.getSimpleName());
+                    }
+                    if (!eBean(dono)) return false;
+                    // só a pergunta "o prazo terminou?" (V248), para não levar dado de saúde de quem saiu ao provedor
+                    if ("PoliticaDeAcesso.encerrado".equals(dono.getSimpleName() + "." + metodo)) return false;
+                    if (dono.getSimpleName().matches(".*(Acesso|Convite|Senha|Auth|Mfa|Otp).*")) return true;
+                    return dono.getPackageName().startsWith("br.com.treinos.api.pagamentos")
+                            && !Set.of("CobrancaService.doAluno", "CobrancaService.listar").contains(dono.getSimpleName() + "." + metodo);
+                }))
+                .check(codigo);
+    }
+
+    private static boolean eBean(JavaClass c) {
+        return c.isAnnotatedWith(Component.class) || c.isMetaAnnotatedWith(Component.class)
+                || c.isAssignableTo(org.springframework.data.repository.Repository.class) || c.isAssignableTo(PlanoServiceBase.class);
+    }
+
+    /** Chamada ou referência ({@code Classe::metodo}) a método da API que {@code proibido} recusa. */
+    private static ArchCondition<JavaClass> naoChamar(String descricao, BiPredicate<JavaClass, String> proibido) {
+        return new ArchCondition<>("não " + descricao) {
+            @Override
+            public void check(JavaClass c, ConditionEvents eventos) {
+                Stream.<JavaAccess<?>>concat(c.getMethodCallsFromSelf().stream(), c.getMethodReferencesFromSelf().stream())
+                        .filter(a -> a.getTargetOwner().getPackageName().startsWith("br.com.treinos.api")
+                                && proibido.test(a.getTargetOwner(), a.getTarget().getName()))
+                        .forEach(a -> eventos.add(SimpleConditionEvent.violated(c, a.getDescription())));
+            }
+        };
     }
 
     @Test

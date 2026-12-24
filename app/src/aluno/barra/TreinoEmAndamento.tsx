@@ -2,7 +2,9 @@ import { router, usePathname } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { hojeIso } from '../../dominio/formatos';
-import { exercicioParaVoltar, treinoIniciado, type TreinoIniciado } from '../../dominio/treinoEmAndamento';
+import { ehSerieSomenteGuia } from '../../dominio/metodologia';
+import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
+import { exercicioParaVoltar, treinoIniciado, type SerieOpcional, type TreinoIniciado } from '../../dominio/treinoEmAndamento';
 import { serieEmFocoDeReserva, type SerieEmFoco } from '../../dominio/treinoForaDoApp';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -55,6 +57,8 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
   const caminhoAtual = useRef(caminho);
   useEffect(() => { caminhoAtual.current = caminho; }, [caminho]);
   const treino = pacote?.pacote.treino ?? null;
+  const metodologia = treino?.conteudo.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
+  const guia = useCallback<SerieOpcional>((s, e) => ehSerieSomenteGuia(s, e, metodologia), [metodologia]);
   const hoje = hojeIso();
   const andamento = useMemo(() => {
     if (!retornoHabilitado || !treino) return null;
@@ -78,8 +82,8 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
     if (!andamento) return null;
     if (publicada && publicada.sessaoUid === andamento.sessao.uid && publicada.data === andamento.data) return publicada;
     const feitas = new Set(registros.filter((r) => r.concluida && r.planoVersaoId === andamento.versaoId && r.sessaoUid === andamento.sessao.uid && r.data === andamento.data).map((r) => r.serieUid));
-    return serieEmFocoDeReserva(andamento.sessao, andamento.data, (s) => feitas.has(s));
-  }, [andamento, publicada, registros]);
+    return serieEmFocoDeReserva(andamento.sessao, andamento.data, (s) => feitas.has(s), guia);
+  }, [andamento, publicada, registros, guia]);
 
   const marcarExercicio = useCallback((sessaoUid: string, data: string, exercicioUid: string) => {
     const chave = `${sessaoUid}|${data}`;
@@ -99,7 +103,7 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
       if (!andamento) return;
       // Sem o exercício em memória (app reaberto ou recarregado), o primeiro por fazer, como a barra: nunca a lista.
       const feitas = new Set(registros.filter((r) => r.concluida && r.planoVersaoId === andamento.versaoId && r.sessaoUid === andamento.sessao.uid && r.data === andamento.data).map((r) => r.serieUid));
-      const alvo = exercicioUid ?? exercicioParaVoltar(andamento.sessao, (s) => feitas.has(s));
+      const alvo = exercicioUid ?? exercicioParaVoltar(andamento.sessao, (s) => feitas.has(s), guia);
       const destino = caminhoDaSessao(andamento.sessao.uid, andamento.data, alvo ?? undefined);
       // Já na tela do exercício (toque na notificação com ela aberta): não empilha a mesma tela de novo.
       if (typeof destino === 'string' && destino.split('?')[0] === caminhoAtual.current) return;
@@ -116,7 +120,7 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
       avisar('Treino descartado.');
       return true;
     },
-  }), [andamento, serieEmFoco, publicarSerieEmFoco, atuais, registros, marcarExercicio, descartarAndamento, avisar]);
+  }), [andamento, guia, serieEmFoco, publicarSerieEmFoco, atuais, registros, marcarExercicio, descartarAndamento, avisar]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 

@@ -1,4 +1,4 @@
-import { erroDaCargaExtra, montagensDaCargaExtra, mudancaDaMontagem, somaDaCargaExtra, textoDaCargaExtra, type CargaExtra } from './unidadeDeCarga';
+import { erroDaCargaExtra, lerCargaExtra, montagensDaCargaExtra, mudancaDaMontagem, somaDaCargaExtra, textoDaCargaExtra, type CargaExtra } from './unidadeDeCarga';
 
 const c = (bv: number, bu: 'kg' | 'lb', av: number, au: 'kg' | 'lb'): CargaExtra => ({ base: { valor: bv, unidade: bu }, adicional: { valor: av, unidade: au } });
 
@@ -65,5 +65,24 @@ describe('o que o bloco grava a cada tecla', () => {
     expect(mudancaDaMontagem({ valor: 100, unidade: 'lb' }, { valor: null, unidade: 'kg' })?.carga).toBe(45.35); // a conversão de sempre (`telaParaKg`)
     expect(mudancaDaMontagem({ valor: null, unidade: 'kg' }, { valor: 2, unidade: 'kg' })).toBeNull();
     expect(mudancaDaMontagem({ valor: 100, unidade: 'kg' }, { valor: 0, unidade: 'kg' })).toBeNull();
+  });
+});
+
+describe('carga extra: anilhas que formam o adicional', () => {
+  const duas = [{ kg: 1.25, quantidade: 2 }];
+  const com = (adicional: number, anilhas = duas, unidade: 'kg' | 'lb' = 'kg'): CargaExtra => ({ ...c(100, 'kg', adicional, unidade), anilhas });
+
+  it('o adicional é a soma delas, em kg; o que não confere não vale', () => {
+    expect(somaDaCargaExtra(com(2.5))).toBe(102.5);
+    expect(somaDaCargaExtra(com(5))).toBeNull();
+    expect(somaDaCargaExtra(com(2.5, duas, 'lb'))).toBeNull();
+    expect(somaDaCargaExtra(com(2.5, []))).toBeNull();
+  });
+
+  it('a composição digitada leva as anilhas e a leitura do aparelho as preserva', () => {
+    const m = mudancaDaMontagem({ valor: 100, unidade: 'kg' }, { valor: null, unidade: 'kg' }, duas)!;
+    expect(m).toEqual({ carga: 102.5, cargaExtra: com(2.5) });
+    expect(lerCargaExtra(JSON.stringify(m.cargaExtra))).toEqual(com(2.5));
+    expect(mudancaDaMontagem({ valor: null, unidade: 'kg' }, { valor: null, unidade: 'kg' }, duas)).toBeNull();
   });
 });

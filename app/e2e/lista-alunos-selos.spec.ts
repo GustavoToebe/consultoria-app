@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { abrirListaDeAlunos, SEM_SELO, SITUACAO_E_QUATRO_TAGS, SITUACAO_E_UMA_TAG, SO_SITUACAO } from './lista-alunos-selos-falsos';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Selos da lista de alunos (pedido de 24/11): embaixo do nome, o selo de situação e as tags ficam na MESMA linha, o selo
@@ -8,8 +9,8 @@ import { abrirListaDeAlunos, SEM_SELO, SITUACAO_E_QUATRO_TAGS, SITUACAO_E_UMA_TA
  * atraso ("Atraso de N dias", de `diasDeAtraso` do `GET /alunos`; a rota `alunos-em-atraso` saiu). Só dados fictícios, API simulada.
  */
 const linkDe = (page: Page, nome: string) => page.getByRole('link', { name: new RegExp(`^Abrir ${nome}`) });
-const topo = async (l: Locator) => (await l.boundingBox())?.y ?? Number.NaN;
-const esquerda = async (l: Locator) => (await l.boundingBox())?.x ?? Number.NaN;
+const topo = async (l: Locator) => (await caixaParada(l))?.y ?? Number.NaN;
+const esquerda = async (l: Locator) => (await caixaParada(l))?.x ?? Number.NaN;
 /** Ordem de leitura: cada um na mesma linha do anterior e à direita dele, ou numa linha de baixo (a quebra). */
 async function emOrdemDeLeitura(...itens: Locator[]) {
   for (let i = 1; i < itens.length; i += 1) {
@@ -84,8 +85,8 @@ for (const largura of [390, 1280]) {
       // Fora do link no DOM (nada interativo dentro do `<a>`), com alvo de 44 px por cima do desenho "+2".
       expect(await mais.evaluate((el) => !!el.closest('a'))).toBe(false);
       expect(await link.locator('button, [role="button"]').count()).toBe(0);
-      const alvo = (await mais.boundingBox())!;
-      const desenho = (await link.getByText('+2', { exact: true }).boundingBox())!;
+      const alvo = (await caixaParada(mais))!;
+      const desenho = (await caixaParada(link.getByText('+2', { exact: true })))!;
       expect(alvo.width).toBeGreaterThanOrEqual(44);
       expect(alvo.height).toBeGreaterThanOrEqual(44);
       const [cx, cy] = [desenho.x + desenho.width / 2, desenho.y + desenho.height / 2];
@@ -117,7 +118,7 @@ for (const largura of [390, 1280]) {
       await expect(lista).toBeVisible();
       await expect(page).toHaveURL(/\/treinador\/alunos$/);
       // O clique pode ter rolado a página: a posição do "+2" é lida de novo.
-      const agora = (await link.getByText('+2', { exact: true }).boundingBox())!;
+      const agora = (await caixaParada(link.getByText('+2', { exact: true })))!;
       await page.mouse.click(agora.x + agora.width / 2, agora.y + agora.height / 2);
       await expect(lista).toHaveCount(0);
       await mais.click();

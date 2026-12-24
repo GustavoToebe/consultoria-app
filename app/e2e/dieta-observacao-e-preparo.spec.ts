@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editor de dieta › refeição, seção "Observação e modo de preparo" (27/11): abre e fecha pelo título; fechada, o resumo
@@ -81,7 +82,7 @@ for (const largura of [1920, 3440] as const) {
       // Café (o primeiro, no inspetor): nada escrito, fechada com "Nenhuma" ao lado do título.
       await expect(titulo(page)).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByText('Nenhuma', { exact: true })).toBeVisible();
-      const [t, n] = [await titulo(page).boundingBox(), await page.getByText('Nenhuma', { exact: true }).boundingBox()];
+      const [t, n] = [await caixaParada(titulo(page)), await caixaParada(page.getByText('Nenhuma', { exact: true }))];
       if (!t || !n) throw new Error('sem caixa');
       expect(Math.abs(t.y + t.height / 2 - (n.y + n.height / 2))).toBeLessThan(8);
       expect(n.x).toBeGreaterThan(t.x + t.width - 1);
@@ -96,7 +97,7 @@ for (const largura of [1920, 3440] as const) {
       const prep = page.getByRole('textbox', { name: 'Modo de preparo', exact: true });
       await expect(obs).toHaveValue(OBSERVACAO_LONGA);
       await expect(prep).toHaveValue(PREPARO);
-      const [a, b] = [await obs.boundingBox(), await prep.boundingBox()];
+      const [a, b] = [await caixaParada(obs), await caixaParada(prep)];
       if (!a || !b) throw new Error('sem caixa');
       expect(Math.abs(a.y - b.y)).toBeLessThan(2);
       expect(Math.abs(a.width - b.width)).toBeLessThan(2);
@@ -113,7 +114,7 @@ for (const largura of [1920, 3440] as const) {
       await expect(obs).toHaveCount(0);
       const inicio = page.getByText(OBSERVACAO_LONGA, { exact: true });
       await expect(inicio).toBeVisible();
-      expect((await inicio.boundingBox())!.height).toBeLessThan(30);
+      expect((await caixaParada(inicio))!.height).toBeLessThan(30);
       await expect(page.getByText('Modo de preparo: 3 linhas', { exact: true })).toBeVisible();
       await capturar(page, `fechada-com-conteudo-${sufixo}`);
       // E abre de novo.
@@ -146,7 +147,7 @@ test('390: a seção fecha e abre na refeição empilhada e os campos ficam um e
   const prep = page.getByRole('textbox', { name: 'Modo de preparo', exact: true });
   const obs = page.getByRole('textbox', { name: 'Observação', exact: true });
   await expect(prep).toHaveValue(PREPARO);
-  const [a, b] = [await obs.boundingBox(), await prep.boundingBox()];
+  const [a, b] = [await caixaParada(obs), await caixaParada(prep)];
   if (!a || !b) throw new Error('sem caixa');
   expect(b.y).toBeGreaterThan(a.y + a.height);
   expect(a.x + a.width).toBeLessThanOrEqual(390);

@@ -88,6 +88,9 @@ function corteDasLinhas(linhas: readonly Linha[], limite: number): number {
   return grupo > 0 ? grupo : linhas.some((l) => 'grupo' in l) ? linhas.length : limite;
 }
 
+/** Texto logo depois de um número alinhado à direita: sem folga os dois se encostam. */
+const depoisDeNumero = (colunas: readonly Coluna[], i: number) => !colunas[i].numero && !!colunas[i - 1]?.numero;
+
 const textoDaCelula = (c: Celula) => (typeof c === 'string' ? c : c.fracao === null ? SEM_DADO : `${Math.round(Math.min(1, c.fracao) * 100)}%`);
 
 function Barra({ fracao }: { fracao: number }) {
@@ -120,8 +123,8 @@ function TabelaDoRelatorio({ parte: { rotulo, colunas, linhas } }: { parte: Extr
           <>
             {estreita ? null : (
               <View role="row" style={[estilos.linha, { backgroundColor: cores.superficie3, borderBottomWidth: 1, borderColor: cores.bordaCampo }]}>
-                {colunas.map((c) => (
-                  <View key={c.titulo} role="columnheader" style={{ flex: c.peso ?? 1, minWidth: 0 }}>
+                {colunas.map((c, j) => (
+                  <View key={c.titulo} role="columnheader" style={[{ flex: c.peso ?? 1, minWidth: 0 }, depoisDeNumero(colunas, j) && estilos.folga]}>
                     <Texto variante="rotulo" style={c.numero ? estilos.aDireita : null}>{c.titulo}</Texto>
                   </View>
                 ))}
@@ -139,7 +142,7 @@ function TabelaDoRelatorio({ parte: { rotulo, colunas, linhas } }: { parte: Extr
             ) : (
               <View key={i} role="row" style={[estilos.linha, divisoria(i)]}>
                 {l.celulas.map((c, j) => (
-                  <View key={j} role="cell" style={[{ flex: colunas[j].peso ?? 1, minWidth: 0 }, typeof c !== 'string' && estilos.comBarra]}>
+                  <View key={j} role="cell" style={[{ flex: colunas[j].peso ?? 1, minWidth: 0 }, depoisDeNumero(colunas, j) && estilos.folga, typeof c !== 'string' && estilos.comBarra]}>
                     {typeof c !== 'string' && c.fracao !== null ? <Barra fracao={c.fracao} /> : null}
                     <Texto variante={j > 0 && !colunas[j].numero ? 'suave' : 'corpo'} style={[estilos.tabular, colunas[j].numero ? estilos.aDireita : null]}>{textoDaCelula(c)}</Texto>
                   </View>
@@ -190,6 +193,7 @@ const estilos = StyleSheet.create({
   tabela: { borderRadius: RAIO, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), paddingHorizontal: espaco(1.5), paddingVertical: espaco(1) },
   grupo: { paddingHorizontal: espaco(1.5), paddingVertical: espaco(1) },
+  folga: { paddingLeft: espaco(1.5) },
   comBarra: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   trilho: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
   estreita: { paddingHorizontal: espaco(1.5), paddingVertical: espaco(1), gap: espaco(0.25) },

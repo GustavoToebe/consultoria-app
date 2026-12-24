@@ -9,6 +9,7 @@ import { CATALOGO_DE_EXEMPLO } from '../src/dominio/catalogoDePermissoes.exemplo
 import type { ModeloWhatsApp } from '../src/servicos/whatsapp';
 import { fixarHoje } from './aluno';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Tela larga: revisão (24/11) do grupo Equipe, Ajuda e Ajustes (plano `docs/planos/tela-larga-revisao-equipe-ajuda-ajustes.md`).
@@ -147,7 +148,7 @@ const COM_POUCOS = new Set(['equipe-membros', 'auditoria', 'tags']);
 const LARGURAS: [number, number][] = [[1920, 1080], [2560, 1440], [3440, 1440]];
 
 async function caixa(page: Page, alvo: ReturnType<Page['locator']>) {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 }
@@ -406,14 +407,14 @@ test('Convidar membro: cartões de perfil na largura dos campos, em duas colunas
   await page.goto('/treinador/equipe', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Convidar membro' }).click();
   const folha = page.getByRole('dialog', { name: 'Convidar membro' });
-  const email = (await folha.getByRole('textbox', { name: 'E-mail do membro' }).boundingBox())!;
-  const grupo = (await folha.getByRole('radiogroup', { name: 'Perfil' }).boundingBox())!;
+  const email = (await caixaParada(folha.getByRole('textbox', { name: 'E-mail do membro' })))!;
+  const grupo = (await caixaParada(folha.getByRole('radiogroup', { name: 'Perfil' })))!;
   expect(Math.abs(grupo.x - email.x)).toBeLessThan(1);
   expect(Math.abs(grupo.width - email.width)).toBeLessThan(1);
   await expect(folha.getByRole('radio')).toHaveCount(5);
   const cartoes = await folha.getByTestId('cartao-do-perfil').all();
   expect(cartoes).toHaveLength(5);
-  const caixas = await Promise.all(cartoes.map(async (c) => (await c.boundingBox())!));
+  const caixas = await Promise.all(cartoes.map(async (c) => (await caixaParada(c))!));
   for (const c of caixas) {
     expect(c.x).toBeGreaterThanOrEqual(grupo.x - 0.5);
     expect(c.x + c.width).toBeLessThanOrEqual(grupo.x + grupo.width + 0.5);
@@ -432,7 +433,7 @@ test('Convidar membro: cartões de perfil na largura dos campos, em duas colunas
   expect(Math.abs(caixas[4].width - grupo.width)).toBeLessThanOrEqual(1);
   // Nenhum nome cortado nem saindo do cartão.
   for (const [i, r] of (await folha.getByRole('radio').all()).entries()) {
-    const texto = (await r.locator('div[dir="auto"]').first().boundingBox())!;
+    const texto = (await caixaParada(r.locator('div[dir="auto"]').first()))!;
     expect(texto.x).toBeGreaterThanOrEqual(caixas[i].x - 0.5);
     expect(texto.x + texto.width).toBeLessThanOrEqual(caixas[i].x + caixas[i].width + 0.5);
     expect(await r.locator('div[dir="auto"]').first().evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);

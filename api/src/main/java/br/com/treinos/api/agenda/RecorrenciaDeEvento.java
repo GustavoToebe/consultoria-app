@@ -24,7 +24,7 @@ import java.util.Set;
  *
  * <p>Erros de regra são 400 {@code REPETICAO_INVALIDA}.
  */
-final class RecorrenciaDeEvento {
+public final class RecorrenciaDeEvento {
 
     static final int VEZES_MINIMO = 2;
     static final int VEZES_MAXIMO = 999;
@@ -140,6 +140,19 @@ final class RecorrenciaDeEvento {
             contador++;
         }
         return dias;
+    }
+
+    /**
+     * A série com fim ({@code ate} ou {@code vezes}) ainda tem algum dia fora de {@code fora}? O Google Agenda não recebe
+     * série com todas as ocorrências excluídas. {@code mascara}: os dias da semana como estão no banco.
+     */
+    public static boolean sobra(LocalDate inicio, TipoDeRecorrencia tipo, int mascara, LocalDate ate, Integer vezes,
+                                Set<LocalDate> fora) {
+        if (ate == null && vezes == null) {
+            return true;
+        }
+        Regra regra = new Regra(tipo, dias(mascara), ate, vezes);
+        return !fora.containsAll(expandir(inicio, regra, inicio, ate == null ? ULTIMO_DIA : ate));
     }
 
     /** {@code data} é um dia da regra (uma ocorrência possível, ainda que cancelada ou movida)? */

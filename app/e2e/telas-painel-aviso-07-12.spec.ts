@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ReengajamentoConfiguracao } from '../src/api/tipos';
 import { AREA_DO_AVISO_COM_PREVIA_AO_LADO, arranjoDoAviso, PREVIA_DO_AVISO, VAO_DO_AVISO } from '../src/dominio/arranjoDoAviso';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Configurações › Aviso para quem sumiu em tela larga: o arranjo olha a ÁREA do item (ao lado do menu e da lista de
@@ -40,7 +41,7 @@ const cartao = (page: Page, titulo: string) => page.getByTestId('cartao').filter
 
 /** Caixas medidas no DOM: o bloco, a área útil da `Tela` (o pai dele), os cartões e a borda direita da lista de Configurações. */
 async function medidas(page: Page) {
-  const caixa = async (titulo: string) => (await cartao(page, titulo).boundingBox())!;
+  const caixa = async (titulo: string) => (await caixaParada(cartao(page, titulo)))!;
   const area = await page.getByTestId('bloco-do-aviso').evaluate((el) => {
     const r = el.parentElement!.getBoundingClientRect();
     return { x: r.left, largura: r.width };
@@ -51,7 +52,7 @@ async function medidas(page: Page) {
     return c.getBoundingClientRect().right;
   });
   return {
-    area, lista, bloco: (await page.getByTestId('bloco-do-aviso').boundingBox())!,
+    area, lista, bloco: (await caixaParada(page.getByTestId('bloco-do-aviso')))!,
     quando: await caixa('Quando avisar'), texto: await caixa('Texto do aviso'), previa: await caixa('Como o aluno vê'),
   };
 }
@@ -64,7 +65,7 @@ async function editarESalvar(page: Page, api: Awaited<ReturnType<typeof abrir>>)
   await page.getByRole('switch', { name: 'Avisar quem parou de registrar' }).click();
   await page.getByRole('textbox', { name: 'Texto' }).fill('{primeiro_nome}, sentimos sua falta na {consultoria}!');
   await expect(page.getByTestId('previa-do-aviso')).toContainText('Ana, sentimos sua falta na Equipe Teste!');
-  const rodape = (await page.getByText('Alterações não salvas').locator('xpath=../..').boundingBox())!;
+  const rodape = (await caixaParada(page.getByText('Alterações não salvas').locator('xpath=../..')))!;
   const { bloco } = await medidas(page);
   expect(Math.abs(rodape.x - bloco.x)).toBeLessThanOrEqual(TOL);
   expect(Math.abs(rodape.x + rodape.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(TOL);
