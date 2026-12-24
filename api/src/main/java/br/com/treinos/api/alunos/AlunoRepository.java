@@ -188,6 +188,11 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID>, JpaSpecific
     @Query("update Aluno a set a.pausaAutomaticaNunca = :nunca where a.id = :alunoId and a.consultoriaId = :consultoriaId")
     int definirPausaAutomaticaNunca(UUID consultoriaId, UUID alunoId, boolean nunca);
 
+    /** Escolha do próprio aluno no "Treinando agora" (V301; a coluna é só leitura na JPA); nulo = ligado. Sem subir a versão. */
+    @Modifying(flushAutomatically = true)
+    @Query("update Aluno a set a.treinoAoVivoDesligadoEm = :quando where a.id = :alunoId and a.consultoriaId = :consultoriaId")
+    int definirTreinoAoVivoDesligadoEm(UUID consultoriaId, UUID alunoId, Instant quando);
+
     /** Tira o aluno do pod (nulo é válido): inativar, anonimizar, "Excluir minha conta" e a remoção pela equipe. */
     @Modifying(flushAutomatically = true)
     @Query("update Aluno a set a.podId = null where a.id = :alunoId and a.consultoriaId = :consultoriaId")

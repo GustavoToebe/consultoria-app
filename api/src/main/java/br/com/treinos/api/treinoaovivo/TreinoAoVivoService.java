@@ -3,6 +3,7 @@ package br.com.treinos.api.treinoaovivo;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
+import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.biblioteca.ExercicioRepository;
 import br.com.treinos.api.execucao.ExecucaoSerie;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
@@ -15,6 +16,7 @@ import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Agora;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Detalhe;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.DoAluno;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Exercicio;
+import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Preferencia;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Serie;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Sinal;
 import br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.Treinando;
@@ -40,7 +42,7 @@ import java.util.stream.Collectors;
 /**
  * Acompanhamento ao vivo (E2 2A). A presença só nasce e se renova pelo sinal direto do app (nunca pelo lote de registros,
  * então um envio offline antigo não abre nada); o progresso é lido das séries já gravadas, sem segunda gravação de carga.
- * Sinal com mais de 90 s é atrasado; com mais de 5 min o aluno sai do grupo. Permissão e trava de equipe valem a cada leitura.
+ * O aluno pode desligar: aí nada dele é guardado. Sinal com mais de 90 s é atrasado; com mais de 5 min o aluno sai do grupo. Permissão e trava de equipe valem a cada leitura.
  */
 @Service
 public class TreinoAoVivoService {
@@ -58,10 +60,12 @@ public class TreinoAoVivoService {
     private final IndicesDeVersao indices;
     private final ExercicioRepository biblioteca;
     private final JsonMapper json;
+    private final Auditoria auditoria;
 
     public TreinoAoVivoService(TreinoAoVivoRepository aoVivo, TreinoAoVivoUpsert gravacao, AlunoRepository alunos, ExecucaoSerieRepository series,
                                SessaoConcluidaRepository concluidas, IndicesDeVersao indices, ExercicioRepository biblioteca,
-                               JsonMapper json) {
+                               JsonMapper json, Auditoria auditoria) {
+        this.auditoria = auditoria;
         this.aoVivo = aoVivo;
         this.gravacao = gravacao;
         this.alunos = alunos;
@@ -77,6 +81,10 @@ public class TreinoAoVivoService {
         IndiceVersao versao = indices.carregar(List.of(s.planoVersaoId())).get(s.planoVersaoId());
         if (versao == null || !alunoId.equals(versao.alunoId()) || !versao.temSessao(s.sessaoUid())) {
             throw new NaoEncontradoException("Treino não encontrado.");
+        }
+        // Desligado pelo aluno: aceita e descarta (app antigo ou envio atrasado não abrem presença).
+        if (!gravacao.ligado(TenantContext.get(), alunoId)) {
+            return;
         }
         // Só hoje e a véspera (o treino que atravessa a meia-noite): treino antigo não vira presença.
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
@@ -96,6 +104,28 @@ public class TreinoAoVivoService {
                 .filter(uid -> uid.equals(s.exercicioUid())).findFirst().orElse(null);
         gravacao.sinalizar(TenantContext.get(), alunoId, s.planoVersaoId(), s.sessaoUid(), s.data(), exercicio, inicio, agora,
                 s.sequencia(), parado);
+    }
+
+    @Transactional(readOnly = true)
+    public Preferencia preferencia(UUID alunoId) {
+        Aluno aluno = alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+        return new Preferencia(aluno.getTreinoAoVivoDesligadoEm() == null);
+    }
+
+    /** Desligar apaga o sinal guardado na mesma transação, então não há o que as leituras da equipe mostrarem. */
+    @Transactional
+    public Preferencia definirPreferencia(UUID alunoId, boolean ligado) {
+        Aluno aluno = alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+        if (ligado != (aluno.getTreinoAoVivoDesligadoEm() == null)) {
+            UUID consultoriaId = TenantContext.get();
+            alunos.definirTreinoAoVivoDesligadoEm(consultoriaId, alunoId, ligado ? null : Instant.now());
+            if (!ligado) {
+                gravacao.apagar(consultoriaId, alunoId);
+            }
+            auditoria.registrarEvento(ligado ? "TREINO_AO_VIVO_LIGADO" : "TREINO_AO_VIVO_DESLIGADO", "ALUNO", alunoId,
+                    ligado ? "Voltou a mostrar o treino em andamento." : "Deixou de mostrar o treino em andamento.");
+        }
+        return new Preferencia(ligado);
     }
 
     @Transactional(readOnly = true)

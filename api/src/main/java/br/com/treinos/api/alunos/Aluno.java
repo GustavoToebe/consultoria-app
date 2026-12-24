@@ -86,6 +86,13 @@ public class Aluno {
     private Instant usoDeImagemAutorizadoEm;
 
     /**
+     * Quando o aluno desligou o "Treinando agora" (V301); nulo = ligado. Só leitura na JPA: quem grava é o update dirigido do
+     * {@code AlunoRepository}, para uma ficha lida antes e salva depois nunca religar o que o aluno desligou.
+     */
+    @Column(name = "treino_ao_vivo_desligado_em", insertable = false, updatable = false)
+    private Instant treinoAoVivoDesligadoEm;
+
+    /**
      * Acesso ao app desativado (V100; ATRASO desde a V104), sem apagar nada; nulo = acesso normal. As duas colunas andam juntas.
      * {@code MANUAL} deixa o usuário do aluno inativo mesmo com o aluno ativo ({@code AlunoService.aplicarSituacao});
      * {@code ATRASO} não mexe no usuário: o {@code AcessoPausadoInterceptor} limita as rotas. Só leitura na JPA (como
@@ -566,6 +573,10 @@ public class Aluno {
     /** Marca o cadastro como alterado (sobe a versão) quando a mudança foi só fora desta linha, como o telefone no usuário. */
     public void tocar() {
         this.atualizadoEm = Instant.now();
+    }
+
+    public Instant getTreinoAoVivoDesligadoEm() {
+        return treinoAoVivoDesligadoEm;
     }
 
     public Instant getUsoDeImagemAutorizadoEm() {

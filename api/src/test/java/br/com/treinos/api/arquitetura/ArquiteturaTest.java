@@ -57,8 +57,8 @@ class ArquiteturaTest {
      * {@code ListaDeEsperaRepositorio} (V138, lista de espera da landing: tabela global, sem tenant, porque quem está nela ainda não é
      * cliente; grava ou atualiza pelo e-mail normalizado e apaga os parados há 12 meses; não lê dado de consultoria nenhuma);
      * {@code ExecucaoUpsert} (registro idempotente do aluno, {@code ON CONFLICT ... WHERE} mais novo);
-     * {@code TreinoAoVivoUpsert} (V300, último sinal de treino do aluno: um upsert e um update condicional, com consultoria e aluno
-     * explícitos, vindos da sessão);
+     * {@code TreinoAoVivoUpsert} (V300, último sinal de treino do aluno: um upsert, um update condicional, o apagar de quando o
+     * aluno desliga e a leitura da escolha dele com {@code for share}, com consultoria e aluno explícitos, vindos da sessão);
      * {@code MobilidadeRegistroUpsert} (item de mobilidade marcado pelo aluno, idempotente pelo id do aparelho,
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como no {@code ExecucaoUpsert});
      * {@code SessaoConcluidaUpsert} (sessão do treino concluída pelo aluno, "Concluir treino": idempotente pelo id do aparelho e pela
