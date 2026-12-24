@@ -41,6 +41,13 @@ class SuspensaoDoAgente {
         return niveis.contains(Nivel.TUDO.name()) ? Nivel.TUDO : Nivel.SO_CONSULTA;
     }
 
+    /** Quando terminou a última suspensão da pessoa; nulo = nenhuma terminada. */
+    Instant fimDaUltima(UUID usuarioId) {
+        Timestamp fim = jdbc.queryForObject("select max(ate) from agente_suspensao where consultoria_id = ? and usuario_id = ? "
+                + "and ate <= now()", Timestamp.class, TenantContext.get(), usuarioId);
+        return fim == null ? null : fim.toInstant();
+    }
+
     static ConflictException suspenso() {
         return new ConflictException("O assistente está suspenso no momento. Você continua podendo fazer tudo pelas telas.",
                 "AGENTE_SUSPENSO");

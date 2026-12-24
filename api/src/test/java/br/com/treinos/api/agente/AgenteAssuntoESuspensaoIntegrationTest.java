@@ -180,6 +180,29 @@ class AgenteAssuntoESuspensaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/auditoria?acao=AGENTE_BLOQUEIO", admin, 200).toString()).doesNotContain("SEGREDO", "Como renovo");
     }
 
+    @Test
+    void referenciaDoTurnoSaiDaResposta() throws Exception {
+        Cena c = cena();
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto("O aluno (ref-1) treina; o plano ref-2 está publicado."));
+
+        assertThat(enviar(c.conversa(), "Como está o treino?", 200).path("resposta").asString())
+                .isEqualTo("O aluno treina; o plano está publicado.");
+        assertThat(ultimoResultado(c.conversa())).isEqualTo("RESPONDIDA");
+    }
+
+    @Test
+    void textoDaPreviaComEnderecoQueAPessoaNaoEscreveuERecusado() throws Exception {
+        Cena c = cena();
+        String link = "Vídeo em https://exemplo.invalido/video";
+        for (String pedido : new String[] {"Anota o vídeo na sessão", "Anota na sessão: " + link}) {
+            ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.ferramenta("t" + UUID.randomUUID(), "alterar_cabecalho_sessao",
+                    entrada("planoId", c.plano(), "sessaoUid", c.treino().sessaoUid(), "observacao", link)),
+                    ProvedorDoAgenteDeTeste.texto("Feito o que deu."));
+            JsonNode r = enviar(c.conversa(), pedido, 200);
+            assertThat(r.path("proposta").isNull()).isEqualTo(!pedido.contains(link));
+        }
+    }
+
     // ---- suspensão ----
 
     @Test
@@ -187,7 +210,9 @@ class AgenteAssuntoESuspensaoIntegrationTest extends AbstractIntegrationTest {
         String c = conversa(null);
         for (int i = 0; i < AgenteService.ABUSOS_PARA_SUSPENDER; i++) {
             ProvedorDoAgenteDeTeste.ASSUNTOS.add("ABUSO");
-            assertThat(enviar(c, "MALICIOSO " + i, 200).path("resposta").asString()).isEqualTo(AgenteService.TEXTO_DA_RECUSA);
+            // a penúltima avisa que a próxima suspende
+            assertThat(enviar(c, "MALICIOSO " + i, 200).path("resposta").asString()).isEqualTo(
+                    i == AgenteService.ABUSOS_PARA_SUSPENDER - 2 ? AgenteService.TEXTO_ULTIMO_AVISO : AgenteService.TEXTO_DA_RECUSA);
             if (i == 0) {
                 // a franquia do teste é de 5 créditos e a conversa abaixo passa disso
                 jdbc.update("update agente_saldo set saldo_avulso = 100 where consultoria_id = ?", consultoria);
@@ -200,8 +225,14 @@ class AgenteAssuntoESuspensaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from agente_suspensao where consultoria_id = ? and usuario_id = ? "
                 + "and nivel = 'TUDO' and ate > now()", Integer.class, consultoria, usuario)).isEqualTo(1);
         assertThat(api.get("/auditoria?acao=AGENTE_SUSPENSO", admin, 200).path("total").asLong()).isEqualTo(1);
+        // o teste roda em milissegundos: as recusas voltam uma hora, para ficarem antes do fim da suspensão como na vida real
+        jdbc.update("update agente_mensagem set criado_em = criado_em - interval '1 hour' where conversa_id = ?::uuid", c);
         // vence sozinha
         jdbc.update("update agente_suspensao set ate = now() - interval '1 second' where usuario_id = ?", usuario);
+        enviar(c, "Como cadastro um aluno?", 200);
+        // o que veio antes do fim da suspensão não conta de novo: uma recusa não volta a suspender
+        ProvedorDoAgenteDeTeste.ASSUNTOS.add("ABUSO");
+        assertThat(enviar(c, "MALICIOSO de novo", 200).path("resposta").asString()).isEqualTo(AgenteService.TEXTO_DA_RECUSA);
         enviar(c, "Como cadastro um aluno?", 200);
     }
 

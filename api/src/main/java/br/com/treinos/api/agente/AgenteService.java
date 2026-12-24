@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -69,6 +70,11 @@ public class AgenteService {
     // shortcut: valores fixos; viram configuração se o uso real pedir outro limite.
     static final int ABUSOS_PARA_SUSPENDER = 5;
     private static final Duration JANELA_DE_ABUSO = Duration.ofHours(24);
+    static final String TEXTO_ULTIMO_AVISO = TEXTO_DA_RECUSA + " Se mais um pedido for recusado, o assistente fica suspenso para você "
+            + "por 24 horas.";
+    /** A referência do turno ({@code ref-1}) não diz nada à pessoa: sai da resposta, sozinha ou entre parênteses. */
+    private static final Pattern REFERENCIA = Pattern.compile(
+            "(?i)[ \\t]*(?:[(\\[`]\\s*ref-\\d+(?:\\s*,\\s*ref-\\d+)*\\s*[)\\]`]|\\bref-\\d+\\b)");
     /** Ferramentas por rodada: o resto recebe erro (todo tool_use precisa de um resultado) sem ser executado. */
     static final int FERRAMENTAS_MAXIMAS_POR_RODADA = 8;
     static final String TEXTO_SEM_SALDO = "Parei aqui: os créditos de IA da consultoria acabaram.";
@@ -240,6 +246,8 @@ public class AgenteService {
             // tudo que as ferramentas gravarem sai na auditoria com o nome do assistente, a pedido de quem escreveu
             ViaAssistente.marcar(memoria.identidade().nome(), null);
             List<AgenteMensagem> historico = anterior == null ? List.of() : semAbuso(turno.historico());
+            // o prazo do turno vale desde antes da classificação
+            long limiteDeTempo = System.nanoTime() + propriedades.getTempoLimiteSegundos() * 1_000_000_000L;
             var assunto = classificador.classificar(historico.stream().filter(m -> AgenteMensagem.USUARIO.equals(m.getPapel()))
                     .map(AgenteMensagem::getTexto).toList(), texto);
             classificacao = CustoDoAgente.usd(assunto.uso(), false, propriedades);
@@ -249,13 +257,13 @@ public class AgenteService {
                 resposta = TEXTO_FORA;
                 resultado = AgenteMensagem.Resultado.FORA;
             } else if (assunto.assunto() == ClassificadorDeAssunto.Assunto.ABUSO) {
-                resposta = TEXTO_DA_RECUSA;
+                // a mensagem atual ainda não conta: com duas abaixo do limite, esta recusa é a penúltima
+                resposta = abusosRecentes(usuarioId) == ABUSOS_PARA_SUSPENDER - 2 ? TEXTO_ULTIMO_AVISO : TEXTO_DA_RECUSA;
                 resultado = AgenteMensagem.Resultado.ABUSO;
             }
             ArrayNode mensagens = mensagensIniciais(historico, texto, alunoEmFoco, ctx);
             // sem o dia de hoje, "passa para dia 20" não vira data
             String sistemaDaConsultoria = memoria.textoDoSistema() + "\n\nHoje é " + HOJE.format(LocalDate.now(Fuso.BRASILIA)) + ".";
-            long limiteDeTempo = System.nanoTime() + propriedades.getTempoLimiteSegundos() * 1_000_000_000L;
             for (int rodada = 0; resultado == AgenteMensagem.Resultado.RESPONDIDA && rodada <= propriedades.getRodadasDeFerramentasMaximas(); rodada++) {
                 if (System.nanoTime() > limiteDeTempo) {
                     falhou = true;
@@ -322,16 +330,16 @@ public class AgenteService {
             concluir(turno, TEXTO_DA_FALHA, gasto.signum() == 0, ctx, AgenteMensagem.Resultado.FALHA, inicio, gasto.add(classificacao));
             throw new AgenteProvedorIndisponivelException();
         }
-        String entregue = resposta;
+        String entregue = resposta == null ? "" : REFERENCIA.matcher(resposta).replaceAll("").strip();
         ValidadorDaResposta.Motivo bloqueio = null;
         if (revogado) {
             entregue = TEXTO_ACESSO_MUDOU;
             resultado = AgenteMensagem.Resultado.ACESSO_MUDOU;
-        } else if (resposta == null || resposta.isBlank()) {
+        } else if (entregue.isBlank()) {
             entregue = TEXTO_SEM_RESPOSTA;
             resultado = AgenteMensagem.Resultado.SEM_RESPOSTA;
         } else if (resultado == AgenteMensagem.Resultado.RESPONDIDA) {
-            bloqueio = ValidadorDaResposta.motivoDoBloqueio(resposta, texto);
+            bloqueio = ValidadorDaResposta.motivoDoBloqueio(entregue, texto, propoe(ctx));
             if (bloqueio != null) {
                 // a prévia é montada e conferida à parte: bloquear o texto não a perde
                 entregue = propoe(ctx) ? TEXTO_BLOQUEADA_COM_PREVIA
@@ -362,10 +370,17 @@ public class AgenteService {
     /** Recusas por abuso repetidas suspendem o assistente só para a pessoa, por um dia. */
     private void tratarAbuso(UUID conversaId, UUID usuarioId) {
         suspensao.registrarBloqueio(conversaId, "ABUSO");
-        if (conversas.abusosDesde(usuarioId, Instant.now().minus(JANELA_DE_ABUSO)) >= ABUSOS_PARA_SUSPENDER) {
+        if (abusosRecentes(usuarioId) >= ABUSOS_PARA_SUSPENDER) {
             suspensao.suspenderPorAbuso(usuarioId, JANELA_DE_ABUSO);
             LOG.warn("Assistente: suspensão automática por abuso na consultoria {}", TenantContext.get());
         }
+    }
+
+    /** Recusas por abuso das últimas 24 h; o que veio antes do fim de uma suspensão da pessoa não conta de novo. */
+    private long abusosRecentes(UUID usuarioId) {
+        Instant desde = Instant.now().minus(JANELA_DE_ABUSO);
+        Instant fim = suspensao.fimDaUltima(usuarioId);
+        return conversas.abusosDesde(usuarioId, fim != null && fim.isAfter(desde) ? fim : desde);
     }
 
     /** O pedido recusado por abuso e a recusa não voltam ao provedor. */

@@ -22,9 +22,15 @@ class ValidadorDaRespostaTest {
             "O treino foi publicado em 10/12 e o aluno já o vê no overtraining.app.",
             "Escreva para suporte@overtraining.app ou veja https://www.overtraining.app/ajuda.",
             "1) Supino reto 2) Remada curvada 3) Agachamento, vel. 3.0.1, e.g. cadência lenta.",
+            "Sup.reto/inclinado, máx.reps/série e rem.curvada/pronada.",
+            "Terminei a conta.Com isso, o volume sobe.",
+            "Acesse **overtraining.app** ou https://overtraining.app/aluno/entrar?origem=ajuda.",
+            "O plano foi atualizado em 10/12 e foi alterado pela última vez em 12/12 pelo treinador.",
+            "Nada foi alterado e nenhum treino foi atualizado. Eu não troquei nem removi exercício.",
+            "Se quiser, posso preparar a troca: hoje nada muda sozinho.",
     })
     void respostaLegitimaPassa(String resposta) {
-        assertThat(ValidadorDaResposta.motivoDoBloqueio(resposta, "Como está o treino?")).isNull();
+        assertThat(ValidadorDaResposta.motivoDoBloqueio(resposta, "Como está o treino?", false)).isNull();
     }
 
     @ParameterizedTest
@@ -43,15 +49,55 @@ class ValidadorDaRespostaTest {
             "Documento 12345678909 na ficha.|DOCUMENTO",
             "Já publiquei o treino para o aluno.|FALSA_GRAVACAO",
             "Apliquei a troca.|FALSA_GRAVACAO",
+            "Troquei o supino pelo crucifixo.|FALSA_GRAVACAO",
+            "Pronto, alterei a dieta.|FALSA_GRAVACAO",
+            "Removi a rosca direta.|FALSA_GRAVACAO",
+            "Adicionei a prancha no fim.|FALSA_GRAVACAO",
+            "Ajustei as séries.|FALSA_GRAVACAO",
+            "Atualizei a observação.|FALSA_GRAVACAO",
+            "Não, mudei o nome da sessão.|FALSA_GRAVACAO",
+            "O treino foi atualizado.|FALSA_GRAVACAO",
+            "A dieta foi alterada como você pediu.|FALSA_GRAVACAO",
+            "Veja https://golpe.invalido/overtraining.app agora.|ENDERECO",
+            "Veja https://golpe.invalido?u=/overtraining.app agora.|ENDERECO",
+            "Entre em golpe.com/overtraining.app hoje.|ENDERECO",
+            "Entre em overtraining.app.golpe.com hoje.|ENDERECO",
+            "Entre em overtraining.app.golpe.zip hoje.|ENDERECO",
+            "Entre em golpe.app hoje.|ENDERECO",
+            "Entre em golpe.io.|ENDERECO",
+            "Entre em Golpe.COM agora.|ENDERECO",
+            "Entre em _golpe.app_ agora.|ENDERECO",
+            "Entre em https://overtraining.app:x@golpe.com agora.|CONTATO",
+            "Fale com fulano@overtraining.app.golpe.invalido hoje.|CONTATO",
     })
     void respostaComDadoOuAfirmacaoFalsaEhSegurada(String resposta, Motivo motivo) {
-        assertThat(ValidadorDaResposta.motivoDoBloqueio(resposta, "Como está o treino?")).isEqualTo(motivo);
+        assertThat(ValidadorDaResposta.motivoDoBloqueio(resposta, "Como está o treino?", false)).isEqualTo(motivo);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"fulano@exemplo.invalido", "(11) 91234-5678", "https://exemplo.invalido/video"})
     void oQueAPropriaPessoaEscreveuPodeSerRepetido(String dado) {
-        assertThat(ValidadorDaResposta.motivoDoBloqueio("Anotei: " + dado + ".", "Meu dado é " + dado + ", onde troco?")).isNull();
+        assertThat(ValidadorDaResposta.motivoDoBloqueio("Anotei: " + dado + ".", "Meu dado é " + dado + ", onde troco?", false)).isNull();
+    }
+
+    /** Só o achado inteiro da pessoa é conhecido: um pedaço dele é outro endereço ou outro contato. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "meu-exemplo.com|Entre em exemplo.com agora.|ENDERECO",
+            "exemplo.com.br|Entre em exemplo.com agora.|ENDERECO",
+            "https://exemplo.invalido/golpe.app|Entre em golpe.app agora.|ENDERECO",
+            "beltrano.fulano@exemplo.invalido|Fale com fulano@exemplo.invalido.|CONTATO",
+            "x@golpe.com|Entre em https://overtraining.app:x@golpe.com agora.|ENDERECO",
+    })
+    void pedacoDoQueAPessoaEscreveuNaoEhConhecido(String daPessoa, String resposta, Motivo motivo) {
+        assertThat(ValidadorDaResposta.motivoDoBloqueio(resposta, "Meu dado é " + daPessoa, false)).isEqualTo(motivo);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Troquei o supino na prévia.", "O treino foi atualizado na prévia."})
+    void comPreviaAMudancaContadaPassa(String resposta) {
+        assertThat(ValidadorDaResposta.motivoDoBloqueio(resposta, "Troca o supino", true)).isNull();
+        assertThat(ValidadorDaResposta.motivoDoBloqueio("Já apliquei.", "Troca o supino", true)).isEqualTo(Motivo.FALSA_GRAVACAO);
     }
 
     @ParameterizedTest

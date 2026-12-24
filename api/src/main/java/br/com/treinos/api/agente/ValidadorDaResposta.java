@@ -17,15 +17,21 @@ import java.util.regex.Pattern;
  * interno ou afirmação de que gravou. Contato ou endereço que a própria pessoa escreveu, que está na Ajuda do produto ou que é do
  * domínio do Overtraining pode ser repetido. Não confere se o que foi dito está certo: texto livre ainda pode conter erro.
  */
-final class ValidadorDaResposta {
+public final class ValidadorDaResposta {
 
     enum Motivo { IDENTIFICADOR, ENDERECO, CONTATO, DOCUMENTO, INTERNO, FALSA_GRAVACAO }
 
     private static final Pattern IDENTIFICADOR = Pattern.compile("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
-    // com esquema ou www; sem eles, só domínio com caminho ou de terminação comum em minúsculas ("treino.Me diga" não é endereço)
-    private static final Pattern ENDERECO = Pattern.compile("(?i:\\bhttps?://|\\bwww\\.)[^\\s)\\]>\"']+"
-            + "|\\b(?:[\\w-]+\\.)+(?:[a-z]{2,}/[^\\s)\\]>\"']*|(?:com|net|org|br)\\b(?:\\.br)?)");
-    private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+");
+    // com esquema ou www; sem eles, domínio de terminação da lista, com ou sem caminho ("Sup.reto/inclinado" não é endereço).
+    // "Com" e "Me" com maiúscula e sem caminho são começo de frase sem o espaço ("treino.Me diga").
+    // shortcut: terminação fora da lista passa sem esquema nem www; acrescentar aqui quando aparecer uma.
+    private static final Pattern ENDERECO = Pattern.compile("(?i:\\bhttps?://|(?<!@)\\bwww\\.)[^\\s)\\]>\"']+"
+            + "|(?<![@\\p{L}\\p{N}_-])(?<![\\p{L}\\p{N}_-]\\.)(?:[\\p{L}\\p{N}_-]+\\.)+"
+            + "(?!(?:Com|Me)(?![\\p{L}\\p{N}/-]))(?i:com|net|org|br|me|ly|io|app|co|link|info|xyz|online|site|store|shop|top|click|gg|tv|ai|dev|gl|gle|ee|page)"
+            + "(?![\\p{L}\\p{N}-])(?![\\p{L}\\p{N}_.+-]*@[\\p{L}\\p{N}_-]+\\.)"
+            // o que ainda vem depois de um ponto faz parte do endereço ("overtraining.app.golpe.zip"); frase nova não
+            + "(?:\\.(?!\\p{Lu}\\p{Ll})[\\p{L}\\p{N}_-]+)*(?:/[^\\s)\\]>\"']*)?");
+    private static final Pattern EMAIL = Pattern.compile("[\\p{L}\\p{N}_.+-]+@[\\p{L}\\p{N}_-]+(?:\\.[\\p{L}\\p{N}_-]+)+");
     private static final Pattern TELEFONE = Pattern.compile(
             "(?<!\\d)(?:\\+55[\\s.-]?)?\\(\\d{2}\\)[\\s.-]?\\d{4,5}[\\s.-]?\\d{4}(?!\\d)"
                     + "|(?<!\\d)(?:\\+?55[\\s.-]?)?\\d{2}[\\s.-]?9[\\s.-]?\\d{4}[\\s.-]?\\d{4}(?!\\d)"
@@ -33,7 +39,14 @@ final class ValidadorDaResposta {
     private static final Pattern DOCUMENTO = Pattern.compile("(?<!\\d)\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}(?!\\d)|(?<![\\d.,])\\d{11}(?![\\d.,]?\\d)");
     // o assistente não grava: estas, na primeira pessoa e sem negação, são sempre falsas
     private static final Pattern FALSA_GRAVACAO = Pattern.compile("(?iU)(?<!\\b(?:não|nada|nunca|nem) )\\b(?:apliquei|salvei|publiquei|gravei)\\b");
-    private static final Pattern DOMINIO_DO_PRODUTO = Pattern.compile("(?i)(?:^|[@/.])overtraining\\.app(?:[/?#:]|$)");
+    // sem prévia no turno também não mudou nada; "foi atualizado em 10/12" é leitura do que já estava no sistema
+    private static final Pattern FALSA_MUDANCA = Pattern.compile(
+            "(?iU)(?<!\\b(?:não|nada|nunca|nem) )\\b(?:troquei|alterei|removi|adicionei|ajustei|atualizei|mudei)\\b"
+                    + "|(?<!\\b(?:não|nada|nunca|nem|nenhum|nenhuma)\\b[^.!?,;:\\n]{0,40})\\b(?:foi|foram) (?:atualizad|alterad)[oa]s?\\b"
+                    + "(?! (?:pela última vez )?em \\d)");
+    // o achado inteiro tem de ser do produto: citar o domínio no caminho, na consulta ou antes do "@" de outro não vale
+    private static final Pattern ENDERECO_DO_PRODUTO = Pattern.compile("^(?:https?://)?(?:[\\w-]+\\.)*overtraining\\.app(?:[/?#].*)?$");
+    private static final Pattern EMAIL_DO_PRODUTO = Pattern.compile("^[\\w.+-]+@(?:[\\w-]+\\.)*overtraining\\.app$");
 
     private static final List<String> NOMES_INTERNOS = Arrays.stream(OperacaoDoAgente.values()).map(OperacaoDoAgente::nome).toList();
     private static final String AJUDA = ajuda();
@@ -41,23 +54,38 @@ final class ValidadorDaResposta {
     private ValidadorDaResposta() {
     }
 
-    /** Nulo = pode entregar. */
-    static Motivo motivoDoBloqueio(String resposta, String textoDaPessoa) {
+    /** Nulo = pode entregar. {@code temPrevia}: há proposta nesta mensagem. */
+    static Motivo motivoDoBloqueio(String resposta, String textoDaPessoa, boolean temPrevia) {
         String minusculas = resposta.toLowerCase(Locale.ROOT);
         if (minusculas.contains("dados_do_sistema") || NOMES_INTERNOS.stream().anyMatch(minusculas::contains)) return Motivo.INTERNO;
         if (IDENTIFICADOR.matcher(resposta).find()) return Motivo.IDENTIFICADOR;
-        if (FALSA_GRAVACAO.matcher(resposta).find()) return Motivo.FALSA_GRAVACAO;
+        if (FALSA_GRAVACAO.matcher(resposta).find() || (!temPrevia && FALSA_MUDANCA.matcher(resposta).find())) return Motivo.FALSA_GRAVACAO;
+        return dadoEstranho(resposta, textoDaPessoa);
+    }
+
+    /** Para o texto que o modelo escreve dentro da prévia: identificador, endereço, contato ou documento que a pessoa não escreveu. */
+    public static boolean temDadoEstranho(String texto, String textoDaPessoa) {
+        return IDENTIFICADOR.matcher(texto).find() || dadoEstranho(texto, textoDaPessoa) != null;
+    }
+
+    private static Motivo dadoEstranho(String texto, String textoDaPessoa) {
         String conhecido = (textoDaPessoa + "\n" + AJUDA).toLowerCase(Locale.ROOT);
-        if (estranho(EMAIL, resposta, conhecido)) return Motivo.CONTATO;
-        if (estranho(ENDERECO, EMAIL.matcher(resposta).replaceAll(" "), conhecido)) return Motivo.ENDERECO;
-        if (estranho(DOCUMENTO, resposta, conhecido)) return Motivo.DOCUMENTO;
-        if (estranho(TELEFONE, resposta, conhecido)) return Motivo.CONTATO;
+        if (estranho(EMAIL, texto, conhecido, EMAIL_DO_PRODUTO)) return Motivo.CONTATO;
+        if (estranho(ENDERECO, texto, conhecido, ENDERECO_DO_PRODUTO)) return Motivo.ENDERECO;
+        if (estranho(DOCUMENTO, texto, conhecido, null)) return Motivo.DOCUMENTO;
+        if (estranho(TELEFONE, texto, conhecido, null)) return Motivo.CONTATO;
         return null;
     }
 
-    private static boolean estranho(Pattern padrao, String resposta, String conhecido) {
-        return padrao.matcher(resposta).results().map(r -> r.group().toLowerCase(Locale.ROOT).replaceAll("[.,;:!?]+$", ""))
-                .anyMatch(achado -> !conhecido.contains(achado) && !DOMINIO_DO_PRODUTO.matcher(achado).find());
+    private static boolean estranho(Pattern padrao, String texto, String conhecido, Pattern doProduto) {
+        return padrao.matcher(texto).results().map(r -> r.group().toLowerCase(Locale.ROOT).replaceAll("[.,;:!?*`~”’»…]+$", ""))
+                .anyMatch(achado -> !citado(conhecido, achado) && (doProduto == null || !doProduto.matcher(achado).matches()));
+    }
+
+    /** Com borda dos dois lados: um pedaço de um endereço ou contato conhecido não é conhecido. */
+    private static boolean citado(String conhecido, String achado) {
+        return Pattern.compile("(?<![\\p{L}\\p{N}_.@+=-])(?<![^/]/)" + Pattern.quote(achado) + "(?![\\p{L}\\p{N}_@-]|\\.[\\p{L}\\p{N}])")
+                .matcher(conhecido).find();
     }
 
     private static String ajuda() {

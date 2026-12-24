@@ -170,6 +170,7 @@ class FerramentasDeDieta implements GrupoDeFerramentas {
         String titulo = Dados.textoAte(in, "titulo", 80);
         String texto = Dados.textoLongoAte(in, "texto", 2000);
         if (titulo == null || texto == null) throw new ErroDaFerramenta("Informe o título e o texto da orientação.");
+        Dados.conferirTextoDoModelo(ctx, titulo, texto);
         String chave = Buscas.semAcento(titulo);
         return previas.dieta(ctx, in, raiz -> {
                     ArrayNode lista = raiz.get("orientacoes") instanceof ArrayNode a ? a : raiz.putArray("orientacoes");

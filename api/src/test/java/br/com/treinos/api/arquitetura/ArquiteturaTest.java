@@ -131,7 +131,7 @@ class ArquiteturaTest {
      */
     private static final Set<String> SQL_NATIVO_PERMITIDO = Set.of(
             "br.com.treinos.api.auth.ContadorBanco",
-            // V243: suspensão do Over (a linha global não tem consultoria; a leitura e a gravação filtram a consultoria atual)
+            // V244: suspensão do Over (a linha global não tem consultoria; a leitura e a gravação filtram a consultoria atual)
             "br.com.treinos.api.agente.SuspensaoDoAgente",
             "br.com.treinos.api.auth.CadastroPendenteRepositorio",
             // V139: código de 6 dígitos do aluno por e-mail (tabela global, só o hash; consultoria descoberta pelo usuário)

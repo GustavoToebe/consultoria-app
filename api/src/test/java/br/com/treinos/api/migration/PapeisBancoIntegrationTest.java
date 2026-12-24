@@ -305,7 +305,7 @@ class PapeisBancoIntegrationTest extends AbstractIntegrationTest {
                 assertThatThrownBy(() -> st.executeQuery("SELECT * FROM flyway_schema_history")).hasMessageContaining("permission denied");
                 // V120: a tabela global dos pedidos de cadastro chega ao app pelos privilégios padrão (lê e apaga; a limpeza é do app).
                 st.execute("UPDATE agente_proposta_de_plano SET situacao = situacao WHERE false"); // V242
-                st.execute("UPDATE agente_suspensao SET ate = now() WHERE false"); // V243
+                st.execute("UPDATE agente_suspensao SET ate = now() WHERE false"); // V244
                 st.execute("SELECT count(*) FROM cadastro_pendente");
                 st.execute("DELETE FROM cadastro_pendente WHERE false");
                 // V169 e V170: os exames de sangue e os marcadores chegam ao app pelos privilégios padrão.

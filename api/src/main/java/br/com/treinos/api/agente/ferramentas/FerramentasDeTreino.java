@@ -215,6 +215,7 @@ class FerramentasDeTreino implements GrupoDeFerramentas {
         String nome = Dados.textoAte(in, "nome", NOME_DA_SESSAO_MAXIMO);
         String obs = Dados.textoLongoAte(in, "observacao", OBSERVACAO_DA_SESSAO_MAXIMA);
         if (nome == null && obs == null) throw new ErroDaFerramenta("Informe o nome ou a observação.");
+        Dados.conferirTextoDoModelo(ctx, nome, obs);
         return previas.treino(ctx, in, raiz -> {
             ObjectNode s = ArvoreDoPlano.sessao(raiz, sessaoUid).no();
             if (nome != null) s.put("nome", nome);

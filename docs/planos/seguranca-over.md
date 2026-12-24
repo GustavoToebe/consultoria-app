@@ -36,7 +36,7 @@ Entre os passos 1 e 3 o Over fica só de consulta.
 
 ## Passo 4: o que entrou (detalhe em `docs/regras/api-integracoes-e-plataforma.md`)
 - Contrato sem campo novo: fora do assunto, abuso e resposta bloqueada chegam como `resposta` comum; suspensão é 409 `AGENTE_SUSPENSO` no envio e na confirmação.
-- Migration `V243__agente_suspensao` (aditiva, número provisório).
+- Migration `V244__agente_suspensao` (aditiva, número provisório).
 - Métricas por resposta continuam em `agente_mensagem` (`modo`, `resultado` com FORA, ABUSO e BLOQUEADA, duração e custo); auditoria `AGENTE_BLOQUEIO` e `AGENTE_SUSPENSO`.
 - Custo: teto por mensagem, limite por minuto e por hora e franquia como antes; fora do assunto não chega ao modelo de plano.
 - Limite conhecido: a conferência vê a forma do texto, não se o que ele afirma está certo. Valores em dinheiro ainda vêm no texto.

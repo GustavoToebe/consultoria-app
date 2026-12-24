@@ -17,4 +17,5 @@ CREATE INDEX ix_agente_suspensao_alvo ON agente_suspensao (consultoria_id, usuar
 
 ALTER TABLE agente_suspensao
     ADD CONSTRAINT fk_agente_suspensao_consultoria FOREIGN KEY (consultoria_id) REFERENCES consultoria (id) ON DELETE CASCADE,
-    ADD CONSTRAINT fk_agente_suspensao_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id) ON DELETE CASCADE;
+    ADD CONSTRAINT fk_agente_suspensao_usuario FOREIGN KEY (consultoria_id, usuario_id)
+        REFERENCES usuario (consultoria_id, id) ON DELETE CASCADE;
