@@ -9,7 +9,8 @@ CREATE TABLE agente_fonte_trecho (
     pagina         integer,
     texto          text NOT NULL,
     busca          text NOT NULL,
-    bloqueado      boolean NOT NULL
+    bloqueado      boolean NOT NULL,
+    versao         bigint NOT NULL
 );
 CREATE UNIQUE INDEX ux_agente_fonte_trecho_ordem ON agente_fonte_trecho (consultoria_id, fonte_id, ordem);
 CREATE INDEX ix_agente_fonte_trecho_busca ON agente_fonte_trecho USING gin (to_tsvector('portuguese', busca));

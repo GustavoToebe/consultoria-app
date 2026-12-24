@@ -5,6 +5,7 @@ import br.com.plataforma.comum.web.ConflictException;
 import br.com.treinos.api.agente.AgenteProperties;
 import br.com.treinos.api.agente.CreditosDoAgente;
 import br.com.treinos.api.agente.CustoDoAgente;
+import br.com.treinos.api.agente.SuspensaoDoAgente;
 import br.com.treinos.api.agente.UsoDoProvedor;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Situacao;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Tarefa;
@@ -49,6 +50,8 @@ public class FontesDoAgente {
     /** Fontes com leitura ou resumo ainda por fazer: o "20 por vez". */
     static final int EM_ANDAMENTO = 20;
     static final int NOME_MAXIMO = 120;
+    /** Acima disso o nome ou o título nem é limpo. */
+    private static final int LINHA_BRUTA_MAXIMA = 1000;
 
     private final AgenteFonteRepository fontes;
     private final AgenteFonteTrechoRepository trechos;
@@ -60,12 +63,13 @@ public class FontesDoAgente {
     private final ConfiguracaoIaImportacao envio;
     private final Auditoria auditoria;
     private final JsonMapper json;
+    private final SuspensaoDoAgente suspensao;
     private final TransactionTemplate transacao;
 
     public FontesDoAgente(AgenteFonteRepository fontes, AgenteFonteTrechoRepository trechos, AgenteFonteArquivoRepository arquivos,
                           ConsultoriaRepository consultorias, UsuarioRepository usuarios, CreditosDoAgente creditos,
                           AgenteProperties propriedades, ConfiguracaoIaImportacao envio, Auditoria auditoria, JsonMapper json,
-                          PlatformTransactionManager transacoes) {
+                          SuspensaoDoAgente suspensao, PlatformTransactionManager transacoes) {
         this.fontes = fontes;
         this.trechos = trechos;
         this.arquivos = arquivos;
@@ -76,6 +80,7 @@ public class FontesDoAgente {
         this.envio = envio;
         this.auditoria = auditoria;
         this.json = json;
+        this.suspensao = suspensao;
         this.transacao = new TransactionTemplate(transacoes);
     }
 
@@ -91,6 +96,7 @@ public class FontesDoAgente {
     public FontesDtos.Fonte enviarArquivo(UUID pedidoId, String nomeDoArquivo, byte[] bytes, boolean possoUsar, FontesDtos.Usos usos,
                                           UUID usuarioId) {
         confirmado(possoUsar);
+        naoSuspenso(usuarioId);
         var repetido = repetido(pedidoId);
         if (repetido != null) return repetido;
         LeitorDaFonte.Lida lida = LeitorDaFonte.ler(nomeDoArquivo, bytes);
@@ -110,6 +116,7 @@ public class FontesDoAgente {
 
     public FontesDtos.Fonte enviarTexto(FontesDtos.TextoRequest r, UUID usuarioId) {
         confirmado(r.possoUsar());
+        naoSuspenso(usuarioId);
         var repetido = repetido(r.pedidoId());
         if (repetido != null) return repetido;
         if (r.texto() == null || r.texto().isBlank()) throw invalido("texto", "Cole o texto.");
@@ -140,6 +147,10 @@ public class FontesDoAgente {
     @Transactional
     public FontesDtos.Fonte alterar(UUID id, FontesDtos.AlterarRequest r) {
         AgenteFonte f = fonte(id);
+        mesmaVersao(f.versao, r.versao());
+        if (r.nome() != null && r.nome().length() > LINHA_BRUTA_MAXIMA) {
+            throw invalido("nome", "Escreva de 1 a " + NOME_MAXIMO + " caracteres.");
+        }
         LimpezaDaFonte limpeza = limpeza();
         String nome = limpeza.limpar(r.nome(), new LinkedHashMap<>()).replace('\n', ' ');
         if (nome.isEmpty() || nome.length() > NOME_MAXIMO) throw invalido("nome", "Escreva de 1 a " + NOME_MAXIMO + " caracteres.");
@@ -149,6 +160,7 @@ public class FontesDoAgente {
         f.usarEmDietas = r.usarEmDietas();
         f.usarEmPosts = r.usarEmPosts();
         auditoria.registrarEvento("AGENTE_FONTE_ALTERADA", "AGENTE_FONTE", id, "Alterou uma fonte do assistente.");
+        fontes.flush(); // a resposta leva a versão nova
         return visao(f, (int) trechos.findByFonteIdOrderByOrdemAsc(id).stream().filter(t -> t.bloqueado).count(),
                 nomeDe(f.confirmadoPor));
     }
@@ -161,6 +173,13 @@ public class FontesDoAgente {
         var lidos = trechos.findByFonteIdOrderByOrdemAsc(fonteId);
         AgenteFonteTrecho t = lidos.stream().filter(x -> x.id.equals(trechoId)).findFirst()
                 .orElseThrow(() -> new NaoEncontradoException("Trecho não encontrado."));
+        mesmaVersao(t.versao, r.versao());
+        if (r.texto() != null && r.texto().length() > 2 * LimpezaDaFonte.TRECHO_MAXIMO) {
+            throw invalido("texto", "Escreva de 1 a " + LimpezaDaFonte.TRECHO_MAXIMO + " caracteres.");
+        }
+        if (r.titulo() != null && r.titulo().length() > LINHA_BRUTA_MAXIMA) {
+            throw invalido("titulo", "O título pode ter no máximo " + LimpezaDaFonte.TITULO_MAXIMO + " caracteres.");
+        }
         LimpezaDaFonte limpeza = limpeza();
         Map<String, Integer> ocultado = json.readValue(f.ocultado, new TypeReference<LinkedHashMap<String, Integer>>() {
         });
@@ -184,6 +203,7 @@ public class FontesDoAgente {
         lidos.forEach(x -> limpeza.marcarPrimeirosNomes(x.titulo == null ? x.texto : x.titulo + "\n" + x.texto, aConferir));
         f.nomesAConferir = json.writeValueAsString(aConferir);
         auditoria.registrarEvento("AGENTE_FONTE_ALTERADA", "AGENTE_FONTE", fonteId, "Corrigiu o texto de uma fonte do assistente.");
+        fontes.flush();
         return visao(t);
     }
 
@@ -208,36 +228,61 @@ public class FontesDoAgente {
         return lida.tipo() == Tipo.IMAGEM ? 2 : lida.paginas();
     }
 
+    /** Texto de uma fonte já limpo e dividido, pronto para gravar. */
+    record Preparado(List<LimpezaDaFonte.Parte> trechos, int caracteres, Map<String, Integer> ocultado, Set<String> aConferir) {
+        @Override
+        public String toString() {
+            return "Preparado[" + caracteres + "]";
+        }
+    }
+
     /**
-     * Limpa, divide e grava os trechos de uma fonte ainda sem eles; chamar dentro de transação, com a consultoria travada.
+     * Limpa e divide. Sem banco: roda fora da transação e da trava da consultoria.
      *
      * @throws ValidacaoException {@code FONTE_ILEGIVEL} sem texto, {@code FONTE_GRANDE_DEMAIS}
-     * @throws ConflictException  {@code FONTE_LIMITE_DE_CARACTERES}
      */
-    void gravarTexto(AgenteFonte f, List<LimpezaDaFonte.Parte> partes, LimpezaDaFonte limpeza, Map<String, Integer> ocultado) {
-        boolean juntar = f.tipo == Tipo.DOCX || f.tipo == Tipo.TEXTO;
+    static Preparado preparar(Tipo tipo, List<LimpezaDaFonte.Parte> partes, LimpezaDaFonte limpeza, Map<String, Integer> ocultado) {
+        // pelo tamanho bruto, antes de limpar: o que passa do teto nem gasta processador
+        if (partes.stream().mapToLong(p -> p.texto().length()).sum() > CARACTERES_POR_FONTE) throw grande();
+        boolean juntar = tipo == Tipo.DOCX || tipo == Tipo.TEXTO;
         List<LimpezaDaFonte.Parte> limpas = partes.stream().map(p -> new LimpezaDaFonte.Parte(p.pagina(),
                 p.titulo() == null ? null : limpeza.limpar(p.titulo(), ocultado), limpeza.limpar(p.texto(), ocultado))).toList();
         List<LimpezaDaFonte.Parte> divididas = LimpezaDaFonte.dividir(limpas, juntar);
         if (divididas.isEmpty()) throw LeitorDaFonte.recusa("FONTE_ILEGIVEL", "Não achamos texto neste material.");
         int caracteres = divididas.stream().mapToInt(p -> p.texto().length()).sum();
         if (caracteres > CARACTERES_POR_FONTE) throw grande();
-        conferirTotal(caracteres);
         Set<String> aConferir = new TreeSet<>();
+        divididas.forEach(p -> limpeza.marcarPrimeirosNomes(p.titulo() == null ? p.texto() : p.titulo() + "\n" + p.texto(), aConferir));
+        return new Preparado(divididas, caracteres, ocultado, aConferir);
+    }
+
+    /**
+     * Grava os trechos de uma fonte ainda sem eles; chamar dentro de transação, com a consultoria travada.
+     *
+     * @throws ConflictException {@code FONTE_LIMITE_DE_CARACTERES}
+     */
+    void gravarTexto(AgenteFonte f, Preparado texto) {
+        conferirTotal(texto.caracteres());
         List<AgenteFonteTrecho> novos = new ArrayList<>();
-        for (var p : divididas) {
+        for (var p : texto.trechos()) {
             novos.add(new AgenteFonteTrecho(f.id, novos.size() + 1, p.titulo(), p.pagina(), p.texto()));
-            limpeza.marcarPrimeirosNomes(p.titulo() == null ? p.texto() : p.titulo() + "\n" + p.texto(), aConferir);
         }
         trechos.saveAll(novos);
-        f.caracteres = caracteres;
-        f.ocultado = json.writeValueAsString(ocultado);
-        f.nomesAConferir = json.writeValueAsString(aConferir);
+        f.caracteres = texto.caracteres();
+        f.ocultado = json.writeValueAsString(texto.ocultado());
+        f.nomesAConferir = json.writeValueAsString(texto.aConferir());
     }
 
     // ---------- interno ----------
 
     private FontesDtos.Fonte gravar(UUID pedidoId, String nomeBruto, LeitorDaFonte.Lida lida, FontesDtos.Usos usos, UUID usuarioId) {
+        // a limpeza vem antes da transação: com a consultoria travada fica só o que grava
+        LimpezaDaFonte limpeza = limpeza();
+        Map<String, Integer> ocultado = new LinkedHashMap<>();
+        String bruto = nomeBruto.length() > LINHA_BRUTA_MAXIMA ? nomeBruto.substring(0, LINHA_BRUTA_MAXIMA) : nomeBruto;
+        String limpo = limpeza.limpar(bruto, ocultado).replace('\n', ' ');
+        String nome = limpo.length() > NOME_MAXIMO ? limpo.substring(0, NOME_MAXIMO).strip() : limpo;
+        Preparado texto = lida.precisaDoProvedor() ? null : preparar(lida.tipo(), lida.partes(), limpeza, ocultado);
         return transacao.execute(s -> {
             consultorias.travar(TenantContext.get());
             var ja = fontes.findByPedidoId(pedidoId);
@@ -249,10 +294,6 @@ public class FontesDoAgente {
             if (fontes.countByTarefaIsNotNull() >= EM_ANDAMENTO) {
                 throw new ConflictException("Já há " + EM_ANDAMENTO + " fontes sendo lidas. Espere terminarem.", "FONTES_EM_ANDAMENTO");
             }
-            LimpezaDaFonte limpeza = limpeza();
-            Map<String, Integer> ocultado = new LinkedHashMap<>();
-            String nome = limpeza.limpar(nomeBruto, ocultado).replace('\n', ' ');
-            if (nome.length() > NOME_MAXIMO) nome = nome.substring(0, NOME_MAXIMO).strip();
             AgenteFonte f = new AgenteFonte(pedidoId, nome.isEmpty() ? "Sem nome" : nome, lida.tipo(), usuarioId, Instant.now());
             f.usarEmTreinos = usos.usarEmTreinos() == null || usos.usarEmTreinos();
             f.usarEmDietas = usos.usarEmDietas() == null || usos.usarEmDietas();
@@ -265,7 +306,7 @@ public class FontesDoAgente {
             if (lida.precisaDoProvedor()) {
                 arquivos.save(new AgenteFonteArquivo(f.id, lida.tipoDeMidia(), lida.paraProvedor(), Instant.now()));
             } else {
-                gravarTexto(f, lida.partes(), limpeza, ocultado);
+                gravarTexto(f, texto);
             }
             auditoria.registrarEvento("AGENTE_FONTE_ENVIADA", "AGENTE_FONTE", f.id,
                     "Enviou uma fonte ao assistente e confirmou que pode usar o material.");
@@ -307,11 +348,21 @@ public class FontesDoAgente {
     private FontesDtos.Fonte visao(AgenteFonte f, int bloqueados, String confirmadaPor) {
         return new FontesDtos.Fonte(f.id, f.nome, f.tipo, f.situacao, f.motivo, f.resumo, lista(f.perguntas), f.tarefa == Tarefa.RESUMO,
                 f.usarEmTreinos, f.usarEmDietas, f.usarEmPosts, f.ligada, f.paginas, f.caracteres, f.creditosGastos, bloqueados,
-                lista(f.nomesAConferir).size(), f.enviadaEm, confirmadaPor, f.confirmadoEm);
+                lista(f.nomesAConferir).size(), f.enviadaEm, confirmadaPor, f.confirmadoEm, f.versao);
     }
 
     private static FontesDtos.Trecho visao(AgenteFonteTrecho t) {
-        return new FontesDtos.Trecho(t.id, t.ordem, t.titulo, t.pagina, t.texto, t.bloqueado);
+        return new FontesDtos.Trecho(t.id, t.ordem, t.titulo, t.pagina, t.texto, t.bloqueado, t.versao);
+    }
+
+    private void naoSuspenso(UUID usuarioId) {
+        if (suspensao.bloqueiaTudo(usuarioId)) throw SuspensaoDoAgente.suspenso();
+    }
+
+    private static void mesmaVersao(long atual, Long enviada) {
+        if (enviada == null || enviada != atual) {
+            throw new ConflictException("Esta fonte mudou. Recarregue para ver a versão atual.", "CONFLITO_EDICAO");
+        }
     }
 
     private static void confirmado(boolean possoUsar) {

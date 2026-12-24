@@ -9,6 +9,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ExtratorDocxTest {
 
@@ -48,6 +49,25 @@ class ExtratorDocxTest {
         assertThat(res.textoCompleto()).contains("Treino A - Peito e Tríceps");
         assertThat(res.textoCompleto()).contains("Supino Reto | 4x8-10");
         assertThat(res.blocos()).hasSize(3);
+    }
+
+    @Test
+    void entradaEnormeAntesDoDocumentoERecusada() throws IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ZipOutputStream zos = new ZipOutputStream(baos)) {
+            zos.putNextEntry(new ZipEntry("word/media/bomba.bin"));
+            byte[] zeros = new byte[1024 * 1024];
+            for (int i = 0; i < 65; i++) zos.write(zeros);
+            zos.closeEntry();
+            zos.putNextEntry(new ZipEntry("word/document.xml"));
+            zos.write("<w:document xmlns:w=\"urn:w\"/>".getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+        }
+
+        assertThatThrownBy(() -> ExtratorDocx.extrair("bomba.docx", baos.toByteArray()))
+                .isInstanceOf(ExtracaoRecusadaException.class)
+                .extracting(e -> ((ExtracaoRecusadaException) e).codigo())
+                .isEqualTo("DOCX_COMPACTADO_DEMAIS");
     }
 
     @Test

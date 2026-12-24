@@ -8,6 +8,7 @@ import br.com.treinos.api.agente.CreditosDoAgente;
 import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import br.com.treinos.api.agente.CustoDoAgente;
 import br.com.treinos.api.agente.ProvedorDoAgente;
+import br.com.treinos.api.agente.SuspensaoDoAgente;
 import br.com.treinos.api.agente.ValidadorDaResposta;
 import br.com.treinos.api.agente.ferramentas.Dados;
 import br.com.treinos.api.agente.fontes.AgenteFonte.Situacao;
@@ -40,6 +41,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -53,7 +55,10 @@ import java.util.stream.Collectors;
 public class ProcessadorDasFontes {
 
     private static final Logger LOG = LoggerFactory.getLogger(ProcessadorDasFontes.class);
-    static final Duration PRAZO_DA_RESERVA = Duration.ofMinutes(30);
+    /** Maior que a validade da reserva de crédito (1 h): a fonte não volta à fila com o crédito dela ainda preso. */
+    static final Duration PRAZO_DA_RESERVA = Duration.ofMinutes(65);
+    /** Leitura que o provedor responde e não é cobrada (ilegível, fonte excluída no meio) é paga por nós. */
+    static final int LEITURAS_FALHAS_POR_DIA = 10;
     static final Duration VALIDADE_DO_ARQUIVO = Duration.ofHours(24);
     static final int TENTATIVAS = 3;
     private static final int TOKENS_DA_LEITURA = 8192;
@@ -84,12 +89,16 @@ public class ProcessadorDasFontes {
     private final ConfiguracaoIaImportacao envio;
     private final Auditoria auditoria;
     private final JsonMapper json;
+    private final SuspensaoDoAgente suspensao;
     private final TransactionTemplate transacao;
+    /** Cada tarefa segura o arquivo e uma chamada demorada: o cron começa passadas novas, mas só duas trabalham. */
+    private final Semaphore vagas = new Semaphore(2);
 
     ProcessadorDasFontes(ConsultoriaRepository consultorias, AgenteFonteRepository fontes, AgenteFonteTrechoRepository trechos,
                          AgenteFonteArquivoRepository arquivos, FontesDoAgente servico, FilaDasFontes fila, CreditosDoAgente creditos,
                          ProvedorDoAgente provedor, AgenteProperties propriedades, AgenteDisponibilidade disponibilidade,
-                         ConfiguracaoIaImportacao envio, Auditoria auditoria, JsonMapper json, PlatformTransactionManager transacoes) {
+                         ConfiguracaoIaImportacao envio, Auditoria auditoria, JsonMapper json, SuspensaoDoAgente suspensao,
+                         PlatformTransactionManager transacoes) {
         this.consultorias = consultorias;
         this.fontes = fontes;
         this.trechos = trechos;
@@ -103,6 +112,7 @@ public class ProcessadorDasFontes {
         this.envio = envio;
         this.auditoria = auditoria;
         this.json = json;
+        this.suspensao = suspensao;
         this.transacao = new TransactionTemplate(transacoes);
     }
 
@@ -136,24 +146,37 @@ public class ProcessadorDasFontes {
         if (!disponibilidade.disponivel()) {
             return;
         }
-        while (true) {
-            UUID reserva = UUID.randomUUID();
-            UUID id = fila.reservar(consultoriaId, reserva, Instant.now(), PRAZO_DA_RESERVA).orElse(null);
-            if (id == null) {
-                return;
-            }
-            AgenteFonte f = transacao.execute(s -> fontes.findById(id).orElse(null));
-            if (f == null) {
-                continue;
-            }
-            if (f.tentativas > TENTATIVAS) {
-                desistir(f, reserva, "Não foi possível ler este arquivo. Envie de novo.");
-            } else if (f.tarefa == Tarefa.LEITURA) {
-                ler(f, reserva);
-            } else {
-                resumir(f, reserva);
+        boolean feita = true;
+        while (feita && vagas.tryAcquire()) {
+            try {
+                feita = proximaTarefa(consultoriaId);
+            } finally {
+                vagas.release();
             }
         }
+    }
+
+    /** Reserva e faz uma tarefa; falso = não há nenhuma. */
+    private boolean proximaTarefa(UUID consultoriaId) {
+        UUID reserva = UUID.randomUUID();
+        UUID id = fila.reservar(consultoriaId, reserva, Instant.now(), PRAZO_DA_RESERVA).orElse(null);
+        if (id == null) {
+            return false;
+        }
+        AgenteFonte f = transacao.execute(s -> fontes.findById(id).orElse(null));
+        if (f == null) {
+            return true;
+        }
+        if (f.tentativas > TENTATIVAS) {
+            desistir(f, reserva, "Não foi possível ler este arquivo. Envie de novo.");
+        } else if (suspensao.bloqueiaTudo(f.confirmadoPor)) {
+            desistir(f, reserva, "O assistente está suspenso no momento. Envie de novo depois.");
+        } else if (f.tarefa == Tarefa.LEITURA) {
+            ler(f, reserva);
+        } else {
+            resumir(f, reserva);
+        }
+        return true;
     }
 
     private void ler(AgenteFonte fonte, UUID reserva) {
@@ -166,6 +189,11 @@ public class ProcessadorDasFontes {
             desistir(fonte, reserva, "O arquivo não está mais guardado. Envie de novo.");
             return;
         }
+        Instant ontem = Instant.now().minus(Duration.ofDays(1));
+        if (transacao.execute(s -> fontes.leiturasFalhasDesde(ontem)) >= LEITURAS_FALHAS_POR_DIA) {
+            desistir(fonte, reserva, "Muitas leituras falharam nas últimas 24 horas. Tente de novo amanhã.");
+            return;
+        }
         long previstos = fonte.tipo == Tipo.IMAGEM ? 2 : fonte.paginas;
         Reserva saldo = reservarCreditos(previstos);
         if (saldo == null || saldo.total() < previstos) {
@@ -174,24 +202,28 @@ public class ProcessadorDasFontes {
             return;
         }
         boolean cobrada = false;
+        BigDecimal gasto = BigDecimal.ZERO;
         try {
             boolean pdf = "application/pdf".equals(arquivo.tipoDeMidia);
-            List<byte[]> lotes = pdf ? LeitorDaFonte.lotes(arquivo.bytes) : List.of(arquivo.bytes);
-            BigDecimal gasto = BigDecimal.ZERO;
+            int lotes = pdf ? Math.ceilDiv(fonte.paginas, LeitorDaFonte.PAGINAS_POR_CHAMADA) : 1;
             List<LimpezaDaFonte.Parte> partes = new ArrayList<>();
-            for (int i = 0; i < lotes.size(); i++) {
-                var r = provedor.completar(pedidoDeLeitura(arquivo.tipoDeMidia, lotes.get(i)));
+            for (int i = 0; i < lotes; i++) {
+                int antes = i * LeitorDaFonte.PAGINAS_POR_CHAMADA;
+                var r = provedor.completar(pedidoDeLeitura(arquivo.tipoDeMidia,
+                        pdf ? LeitorDaFonte.lote(arquivo.bytes, i) : arquivo.bytes));
                 gasto = gasto.add(CustoDoAgente.usd(r.uso(), false, propriedades));
                 if ("refusal".equals(r.paradaPor()) || "max_tokens".equals(r.paradaPor())) {
                     throw LeitorDaFonte.recusa("FONTE_ILEGIVEL", "Não conseguimos ler este arquivo inteiro.");
                 }
-                partes.addAll(porPagina(textoDe(r.conteudo()), pdf ? i * LeitorDaFonte.PAGINAS_POR_CHAMADA : null));
+                partes.addAll(porPagina(textoDe(r.conteudo()), pdf ? antes : null,
+                        pdf ? Math.min(LeitorDaFonte.PAGINAS_POR_CHAMADA, fonte.paginas - antes) : 1));
             }
             long custo = CustoDoAgente.creditos(gasto, propriedades);
+            // a limpeza vem antes da transação e da trava da consultoria
+            var texto = FontesDoAgente.preparar(fonte.tipo, partes, transacao.execute(s -> servico.limpeza()), new LinkedHashMap<>());
             cobrada = seAindaMinha(fonte.id, reserva, f -> {
                 consultorias.travar(TenantContext.get());
-                Map<String, Integer> ocultado = new LinkedHashMap<>();
-                servico.gravarTexto(f, partes, servico.limpeza(), ocultado);
+                servico.gravarTexto(f, texto);
                 f.situacao = Situacao.PRONTA;
                 f.proxima(Tarefa.RESUMO);
                 cobrar(f, saldo, custo);
@@ -203,7 +235,13 @@ public class ProcessadorDasFontes {
             LOG.warn("Leitura de fonte falhou ({}).", e.getClass().getSimpleName());
             desistir(fonte, reserva, "Não foi possível ler agora. Envie de novo.");
         } finally {
-            if (!cobrada) creditos.devolver(saldo);
+            if (!cobrada) {
+                creditos.devolver(saldo);
+                if (gasto.signum() > 0) {
+                    transacao.executeWithoutResult(s -> auditoria.registrarDoSistema(TenantContext.get(), "LEITURA_IA_FALHOU",
+                            "AGENTE_FONTE", fonte.id, "Uma leitura com IA falhou; nenhum crédito foi cobrado."));
+                }
+            }
         }
     }
 
@@ -271,7 +309,8 @@ public class ProcessadorDasFontes {
         return new ProvedorDoAgente.Pedido(INSTRUCOES_DA_LEITURA, "", null, mensagens, TOKENS_DA_LEITURA);
     }
 
-    private static List<LimpezaDaFonte.Parte> porPagina(String texto, Integer paginasAntes) {
+    /** A marca de página pode vir escrita no próprio documento: o número fica dentro das {@code noLote} páginas enviadas. */
+    static List<LimpezaDaFonte.Parte> porPagina(String texto, Integer paginasAntes, int noLote) {
         List<LimpezaDaFonte.Parte> partes = new ArrayList<>();
         var marcas = PAGINA.matcher(texto).results().toList();
         if (marcas.isEmpty()) {
@@ -279,7 +318,7 @@ public class ProcessadorDasFontes {
         }
         for (int i = 0; i < marcas.size(); i++) {
             int fim = i + 1 < marcas.size() ? marcas.get(i + 1).start() : texto.length();
-            acrescentar(partes, paginasAntes == null ? null : paginasAntes + Integer.parseInt(marcas.get(i).group(1)),
+            acrescentar(partes, paginasAntes == null ? null : paginasAntes + Math.clamp(Integer.parseInt(marcas.get(i).group(1)), 1, noLote),
                     texto.substring(marcas.get(i).end(), fim));
         }
         return partes;

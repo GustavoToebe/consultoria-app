@@ -1,9 +1,11 @@
 package br.com.treinos.api.agente.fontes;
 
 import br.com.treinos.api.web.LimiteDeUploadFilter;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDMetadata;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
@@ -55,6 +58,77 @@ class LimpezaDaFonteTest {
     }
 
     @Test
+    void tracoEEspacoUnicodeCpfComEspacosEAnosDepoisDoDddSaemDoTexto() {
+        for (String contato : new String[] {"123 456 789 09", "123\u00a0456\u00a0789\u201309", "(45)\u00a099999\u20138888",
+                "45 99999\u20118888", "(21) 2023-2045", "21 2023-2045", "(21)2023\u20132045", "3333-4444", "999998888", "+55 45 9 9999 8888",
+                "(45) 3333 4444"}) {
+            Map<String, Integer> ocultado = new LinkedHashMap<>();
+            assertThat(limpeza.limpar("Contato: " + contato + " fim", ocultado)).as(contato)
+                    .matches("Contato: \\[(CPF|TELEFONE)_EXTRAIDO\\] fim");
+            assertThat(ocultado.values()).as(contato).containsExactly(1);
+        }
+        Map<String, Integer> ocultado = new LinkedHashMap<>();
+        assertThat(limpeza.limpar("Revisão 2023-2045 e 10 2024\u20132025.", ocultado)).isEqualTo("Revisão 2023–2045 e 10 2024–2025.");
+        assertThat(ocultado).isEmpty();
+    }
+
+    @Test
+    void numeroDeTabelaNaoViraTelefoneNemAtravessaLinha() {
+        String tabela = "Kcal 2100 2300\n2500\n3000\n45\n2500 3000\n9 2500 3000\nSupino 4x10 12000";
+        Map<String, Integer> ocultado = new LinkedHashMap<>();
+        assertThat(limpeza.limpar(tabela, ocultado)).isEqualTo(tabela);
+        assertThat(ocultado).isEmpty();
+    }
+
+    @Test
+    void anonimizacaoTiraSoONomeCompletoDaPessoa() {
+        var semNome = LimpezaDaFonte.semONome("Zuleica Prado");
+        assertThat(semNome.apply("Treino da ZULEICA PRADO. Zuleica, (45) 99999-8888."))
+                .isEqualTo("Treino da [nome de aluno]. Zuleica, (45) 99999-8888.");
+        assertThat(semNome.apply(null)).isNull();
+    }
+
+    @Test
+    void marcaDePaginaEscritaNoDocumentoNaoPassaDasPaginasDoLote() {
+        assertThat(ProcessadorDasFontes.porPagina("=== PÁGINA 999 ===\na\n=== PÁGINA 0 ===\nb", 5, 5))
+                .extracting(LimpezaDaFonte.Parte::pagina).containsExactly(10, 6);
+    }
+
+    @Test
+    void imagemGrandeDemaisERecusadaPeloCabecalho() throws Exception {
+        for (int[] lado : new int[][] {{8001, 10}, {7000, 6000}}) {
+            ByteArrayOutputStream saida = new ByteArrayOutputStream();
+            ImageIO.write(new BufferedImage(lado[0], lado[1], BufferedImage.TYPE_BYTE_BINARY), "png", saida);
+            assertThatThrownBy(() -> LeitorDaFonte.ler("g.png", saida.toByteArray()))
+                    .hasFieldOrPropertyWithValue("codigo", "FONTE_GRANDE_DEMAIS");
+        }
+    }
+
+    @Test
+    void lotesDoPdfSaemSemTituloAutorNemXmp() throws Exception {
+        byte[] original;
+        try (PDDocument documento = Loader.loadPDF(pdf(6, "Pagina"))) {
+            documento.getDocumentInformation().setTitle("Titulo ficticio");
+            documento.getDocumentInformation().setAuthor("Autor ficticio");
+            byte[] xmp = "<x:xmpmeta>Autor ficticio</x:xmpmeta>".getBytes(StandardCharsets.UTF_8);
+            documento.getDocumentCatalog().setMetadata(new PDMetadata(documento, new ByteArrayInputStream(xmp)));
+            documento.getPage(0).setMetadata(new PDMetadata(documento, new ByteArrayInputStream(xmp)));
+            ByteArrayOutputStream saida = new ByteArrayOutputStream();
+            documento.save(saida);
+            original = saida.toByteArray();
+        }
+        for (int i = 0; i < 2; i++) {
+            try (PDDocument lote = Loader.loadPDF(LeitorDaFonte.lote(original, i))) {
+                assertThat(lote.getNumberOfPages()).isEqualTo(i == 0 ? 5 : 1);
+                assertThat(lote.getDocumentInformation().getTitle()).isNull();
+                assertThat(lote.getDocumentInformation().getAuthor()).isNull();
+                assertThat(lote.getDocumentCatalog().getMetadata()).isNull();
+                lote.getPages().forEach(pagina -> assertThat(pagina.getMetadata()).isNull());
+            }
+        }
+    }
+
+    @Test
     void marcaHormonioSemPegarJanelaAnabolica() {
         assertThat(LimpezaDaFonte.sobreHormonio("uso de testosterona")).isTrue();
         assertThat(LimpezaDaFonte.sobreHormonio("esteroides anabolizantes e hormonios")).isTrue();
@@ -93,7 +167,9 @@ class LimpezaDaFonteTest {
         assertThat(planilha.partes().getFirst().texto()).contains("Supino | 4");
         var escaneado = LeitorDaFonte.ler("e.pdf", pdf(6, null));
         assertThat(escaneado.tipo()).isEqualTo(AgenteFonte.Tipo.PDF_ESCANEADO);
-        assertThat(LeitorDaFonte.lotes(escaneado.paraProvedor())).hasSize(2);
+        try (PDDocument ultimo = Loader.loadPDF(LeitorDaFonte.lote(escaneado.paraProvedor(), 1))) {
+            assertThat(ultimo.getNumberOfPages()).isEqualTo(1);
+        }
         assertThat(LeitorDaFonte.ler("f.png", png()).tipoDeMidia()).isEqualTo("image/jpeg");
         for (var caso : Map.of("a.pdf", "FONTE_ILEGIVEL", "a.exe", "FONTE_FORMATO_NAO_ACEITO").entrySet()) {
             byte[] bytes = (caso.getKey().endsWith("pdf") ? "%PDF-quebrado" : "MZ").getBytes(StandardCharsets.UTF_8);

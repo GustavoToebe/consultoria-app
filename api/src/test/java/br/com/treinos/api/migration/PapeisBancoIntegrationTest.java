@@ -306,6 +306,12 @@ class PapeisBancoIntegrationTest extends AbstractIntegrationTest {
                 // V120: a tabela global dos pedidos de cadastro chega ao app pelos privilégios padrão (lê e apaga; a limpeza é do app).
                 st.execute("UPDATE agente_proposta_de_plano SET situacao = situacao WHERE false"); // V242
                 st.execute("UPDATE agente_suspensao SET ate = now() WHERE false"); // V244
+                // V360 a V362: as fontes do Over chegam ao app pelos privilégios padrão (grava, lê, corrige e apaga).
+                for (String tabela : new String[] {"agente_fonte", "agente_fonte_trecho", "agente_fonte_arquivo"}) {
+                    st.execute("INSERT INTO " + tabela + " SELECT * FROM " + tabela + " WHERE false");
+                    st.execute("UPDATE " + tabela + " SET consultoria_id = consultoria_id WHERE false");
+                    st.execute("DELETE FROM " + tabela + " WHERE false");
+                }
                 st.execute("SELECT count(*) FROM cadastro_pendente");
                 st.execute("DELETE FROM cadastro_pendente WHERE false");
                 // V169 e V170: os exames de sangue e os marcadores chegam ao app pelos privilégios padrão.

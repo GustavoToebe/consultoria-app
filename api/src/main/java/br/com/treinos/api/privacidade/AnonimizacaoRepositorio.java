@@ -1,10 +1,18 @@
 package br.com.treinos.api.privacidade;
 
+import br.com.treinos.api.agente.fontes.LimpezaDaFonte;
+import br.com.treinos.api.web.Buscas;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 /**
  * SQL nativo da anonimização, permitido no {@code ArquiteturaTest}: o que se limpa aqui é imutável pela JPA
@@ -51,6 +59,56 @@ class AnonimizacaoRepositorio {
     void apagarNotificacoesDoUsuario(UUID consultoriaId, UUID usuarioId) {
         jdbc.update("delete from notificacao where consultoria_id = ? and usuario_id = ?", consultoriaId, usuarioId);
         jdbc.update("delete from comunicado_leitura where consultoria_id = ? and usuario_id = ?", consultoriaId, usuarioId);
+    }
+
+    /**
+     * Fontes do Over (V360, V361): o material do treinador pode citar o aluno (cadastrado depois do envio). O nome completo sai do
+     * texto, do nome, do resumo e das perguntas, e o primeiro nome sai da lista a conferir. Roda antes de o nome do aluno mudar.
+     * A versão sobe, para uma correção aberta antes não devolver o nome.
+     */
+    void apagarNomeDasFontes(UUID consultoriaId, String nome) {
+        UnaryOperator<String> semNome = LimpezaDaFonte.semONome(nome);
+        Set<UUID> mudadas = new HashSet<>();
+        var trechos = jdbc.query("select id, fonte_id, titulo, texto from agente_fonte_trecho where consultoria_id = ?",
+                (rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)}, consultoriaId);
+        for (String[] t : trechos) {
+            String titulo = curto(semNome.apply(t[2]), 200);
+            String texto = semNome.apply(t[3]);
+            if (Objects.equals(titulo, t[2]) && texto.equals(t[3])) continue;
+            jdbc.update("update agente_fonte_trecho set titulo = ?, texto = ?, busca = ?, versao = versao + 1 "
+                            + "where consultoria_id = ? and id = ?::uuid",
+                    titulo, texto, Buscas.semAcento(titulo == null ? texto : titulo + " " + texto), consultoriaId, t[0]);
+            mudadas.add(UUID.fromString(t[1]));
+        }
+        String primeiro = Buscas.semAcento(nome).split(" ")[0];
+        var fontes = jdbc.query("select id, nome, resumo, perguntas::text, nomes_a_conferir::text from agente_fonte where consultoria_id = ?",
+                (rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)},
+                consultoriaId);
+        for (String[] f : fontes) {
+            String novoNome = curto(semNome.apply(f[1]), 120);
+            String resumo = curto(semNome.apply(f[2]), 800);
+            List<String> perguntas = new ArrayList<>();
+            json.readTree(f[3]).forEach(p -> perguntas.add(semNome.apply(p.asString())));
+            List<String> aConferir = new ArrayList<>();
+            json.readTree(f[4]).forEach(p -> {
+                if (!Buscas.semAcento(p.asString()).equals(primeiro)) aConferir.add(p.asString());
+            });
+            String novasPerguntas = json.writeValueAsString(perguntas);
+            String novosNomes = json.writeValueAsString(aConferir);
+            if (!mudadas.contains(UUID.fromString(f[0])) && novoNome.equals(f[1]) && Objects.equals(resumo, f[2])
+                    && json.readTree(novasPerguntas).equals(json.readTree(f[3]))
+                    && json.readTree(novosNomes).equals(json.readTree(f[4]))) {
+                continue;
+            }
+            jdbc.update("update agente_fonte set nome = ?, resumo = ?, perguntas = ?::jsonb, nomes_a_conferir = ?::jsonb, "
+                            + "versao = versao + 1 where consultoria_id = ? and id = ?::uuid",
+                    novoNome, resumo, novasPerguntas, novosNomes, consultoriaId, f[0]);
+        }
+    }
+
+    /** O marcador pode ser maior que o nome: não passa do tamanho da coluna. */
+    private static String curto(String texto, int maximo) {
+        return texto == null || texto.length() <= maximo ? texto : texto.substring(0, maximo);
     }
 
     /** Gamificação (V229/V230): extrato de XP, total, escolhas e emblemas saem. A família Diário diz o que o aluno registrava. */

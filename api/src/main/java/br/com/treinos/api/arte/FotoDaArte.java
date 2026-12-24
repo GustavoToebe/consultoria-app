@@ -92,6 +92,21 @@ public final class FotoDaArte {
         return decodificarComTamanho(bytes, alvos).imagem();
     }
 
+    /** Largura e altura pelo cabeçalho, sem decodificar os pixels: para recusar a imagem enorme antes. */
+    public static Alvo dimensoes(byte[] bytes) {
+        try (ImageInputStream entrada = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
+            ImageReader leitor = ImageIO.getImageReaders(entrada).next();
+            try {
+                leitor.setInput(entrada, true, true);
+                return new Alvo(leitor.getWidth(0), leitor.getHeight(0));
+            } finally {
+                leitor.dispose();
+            }
+        } catch (IOException | RuntimeException e) {
+            throw imagemInvalida();
+        }
+    }
+
     /** A imagem decodificada (talvez reduzida) e as dimensões do arquivo, que o enquadramento usa. */
     private record Decodificada(BufferedImage imagem, int largura, int altura) {
     }

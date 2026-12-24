@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -313,6 +315,106 @@ class FontesDoAgenteIntegrationTest extends AbstractIntegrationTest {
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
     }
 
+    // ---------- fila e anonimização ----------
+
+    @Test
+    void filaAtendeDuasConsultoriasCadaUmaCobrandoASua() throws Exception {
+        respostas("=== PÁGINA 1 ===\nMaterial um.", RESUMO, "=== PÁGINA 1 ===\nMaterial dois.", RESUMO);
+        JsonNode daPrimeira = enviar("um.png", LimpezaDaFonteTest.png(), 200);
+        JsonNode primeira = admin;
+        admin = api.novoTreinador();
+        JsonNode daSegunda = enviar("dois.png", LimpezaDaFonteTest.png(), 200);
+
+        processador.rodar();
+
+        for (var caso : Map.of(daSegunda, admin, daPrimeira, primeira).entrySet()) {
+            admin = caso.getValue();
+            JsonNode d = detalhe(caso.getKey());
+            assertThat(d.path("fonte").path("situacao").asString()).isEqualTo("PRONTA");
+            assertThat(d.path("fonte").path("creditosGastos").asLong()).isEqualTo(2);
+            assertThat(d.path("trechos")).hasSize(1);
+            assertThat(disponivel()).isEqualTo(3);
+        }
+    }
+
+    @Test
+    void duasPassadasAoMesmoTempoCobramUmaVez() throws Exception {
+        CountDownLatch lendo = new CountDownLatch(1);
+        CountDownLatch solta = new CountDownLatch(1);
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            lendo.countDown();
+            try {
+                solta.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return ProvedorDoAgenteDeTeste.texto("=== PÁGINA 1 ===\nMaterial.");
+        });
+        respostas(RESUMO);
+        JsonNode f = enviar("um.png", LimpezaDaFonteTest.png(), 200);
+
+        Thread primeira = Thread.ofVirtual().start(processador::rodar);
+        assertThat(lendo.await(30, TimeUnit.SECONDS)).isTrue();
+        processador.rodar();
+        solta.countDown();
+        primeira.join();
+
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).hasSize(2);
+        assertThat(detalhe(f).path("fonte").path("creditosGastos").asLong()).isEqualTo(2);
+        assertThat(disponivel()).isEqualTo(3);
+    }
+
+    @Test
+    void anonimizarOAlunoTiraONomeDasFontes() throws Exception {
+        JsonNode f = colar("Plano da Zuleica Prado: agachamento.");
+        UUID aluno = api.criarAluno(admin, "Zuleica Prado");
+        jdbc.update("update agente_fonte set nome = 'Zuleica Prado', resumo = 'Plano de Zuleica Prado', "
+                + "perguntas = '[\"E a Zuleica Prado?\"]', nomes_a_conferir = '[\"Zuleica\"]' where id = ?::uuid", f.path("id").asString());
+        jdbc.update("update agente_fonte_trecho set titulo = 'Zuleica Prado' where fonte_id = ?::uuid", f.path("id").asString());
+
+        api.patch("/alunos/" + aluno + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + aluno + "/anonimizar", admin, Map.of("nomeConfirmado", "Zuleica Prado"), 200);
+
+        JsonNode d = detalhe(f);
+        assertThat(d.toString()).doesNotContain("Zuleica", "Prado").contains("agachamento", "[nome de aluno]");
+        assertThat(d.path("fonte").path("versao").asLong()).isGreaterThan(f.path("versao").asLong());
+        assertThat(jdbc.queryForObject("select busca from agente_fonte_trecho where fonte_id = ?::uuid", String.class,
+                f.path("id").asString())).doesNotContain("zuleica");
+    }
+
+    @Test
+    void suspensaoTotalBarraOEnvioEAFila() throws Exception {
+        JsonNode f = enviar("um.png", LimpezaDaFonteTest.png(), 200);
+        jdbc.update("insert into agente_suspensao (consultoria_id, usuario_id, nivel, motivo, ate) "
+                + "values (?, ?::uuid, 'TUDO', 'ABUSO', now() + interval '1 hour')", consultoria(),
+                admin.path("usuario").path("id").asString());
+
+        assertThat(api.post("/agente/fontes/texto", admin, colado("x"), 409).path("codigo").asString()).isEqualTo("AGENTE_SUSPENSO");
+        processador.rodar();
+
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+        assertThat(detalhe(f).path("fonte").path("situacao").asString()).isEqualTo("FALHOU");
+        assertThat(bytesGuardados()).isZero();
+    }
+
+    @Test
+    void dezLeiturasFalhasEmUmDiaParamDeIrAoProvedorMesmoExcluindoAsFontes() throws Exception {
+        respostas("=== PÁGINA 1 ===\n[ILEGIVEL]");
+        JsonNode ilegivel = enviar("um.png", LimpezaDaFonteTest.png(), 200);
+        processador.rodar();
+        api.delete("/agente/fontes/" + ilegivel.path("id").asString(), admin, 204);
+        jdbc.update("insert into auditoria (id, consultoria_id, acao, entidade, resumo, criado_em) "
+                + "select gen_random_uuid(), consultoria_id, acao, entidade, resumo, criado_em from auditoria, generate_series(1, 9) "
+                + "where consultoria_id = ? and acao = 'LEITURA_IA_FALHOU'", consultoria());
+        ProvedorDoAgenteDeTeste.ENVIADOS.clear();
+
+        JsonNode f = enviar("dois.png", LimpezaDaFonteTest.png(), 200);
+        processador.rodar();
+
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+        assertThat(detalhe(f).path("fonte").path("situacao").asString()).isEqualTo("FALHOU");
+    }
+
     // ---------- permissões, correção e limites ----------
 
     @Test
@@ -324,8 +426,8 @@ class FontesDoAgenteIntegrationTest extends AbstractIntegrationTest {
         JsonNode outro = api.novoTreinador();
         assertThat(api.get("/agente/fontes", outro, 200)).isEmpty();
         api.get(rota, outro, 404);
-        api.put(rota, outro, alteracao("Outro"), 404);
-        api.put(trecho, outro, Map.of("texto", "x"), 404);
+        api.put(rota, outro, alteracao("Outro", 0), 404);
+        api.put(trecho, outro, correcao("x", 0), 404);
         api.delete(rota, outro, 404);
         assertThat(api.get("/agente/fontes", admin, 200)).hasSize(1);
     }
@@ -338,7 +440,7 @@ class FontesDoAgenteIntegrationTest extends AbstractIntegrationTest {
             JsonNode membro = membroCom(permissoes);
             api.get(rota, membro, 200);
             api.post("/agente/fontes/texto", membro, colado("x"), 403);
-            api.put(rota, membro, alteracao("x"), 403);
+            api.put(rota, membro, alteracao("x", 0), 403);
             api.delete(rota, membro, 403);
         }
         JsonNode semNada = membroCom(Set.of("ALUNO_LER"));
@@ -346,8 +448,12 @@ class FontesDoAgenteIntegrationTest extends AbstractIntegrationTest {
         api.get(rota, semNada, 403);
     }
 
-    private static Map<String, Object> alteracao(String nome) {
-        return Map.of("nome", nome, "ligada", false, "usarEmTreinos", true, "usarEmDietas", false, "usarEmPosts", false);
+    private static Map<String, Object> alteracao(String nome, long versao) {
+        return Map.of("nome", nome, "ligada", false, "usarEmTreinos", true, "usarEmDietas", false, "usarEmPosts", false, "versao", versao);
+    }
+
+    private static Map<String, Object> correcao(String texto, long versao) {
+        return Map.of("texto", texto, "versao", versao);
     }
 
     @Test
@@ -356,19 +462,25 @@ class FontesDoAgenteIntegrationTest extends AbstractIntegrationTest {
         JsonNode f = colar("Texto original.");
         String rota = "/agente/fontes/" + f.path("id").asString();
 
-        JsonNode alterada = api.put(rota, admin, alteracao("Método da Zuleica Prado"), 200);
+        long versao = f.path("versao").asLong();
+        JsonNode alterada = api.put(rota, admin, alteracao("Método da Zuleica Prado", versao), 200);
+        assertThat(api.put(rota, admin, alteracao("Outro", versao), 409).path("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
         assertThat(alterada.path("nome").asString()).isEqualTo("Método da [nome de aluno]");
         assertThat(alterada.path("ligada").asBoolean()).isFalse();
         assertThat(alterada.path("usarEmDietas").asBoolean()).isFalse();
 
         String trecho = rota + "/trechos/" + detalhe(f).path("trechos").get(0).path("id").asString();
-        JsonNode corrigido = api.put(trecho, admin, Map.of("titulo", "Notas", "texto", "Zuleica Prado, 123.456.789-09, usa oxandrolona."), 200);
+        long doTrecho = detalhe(f).path("trechos").get(0).path("versao").asLong();
+        JsonNode corrigido = api.put(trecho, admin,
+                Map.of("titulo", "Notas", "texto", "Zuleica Prado, 123.456.789-09, usa oxandrolona.", "versao", doTrecho), 200);
+        assertThat(api.put(trecho, admin, correcao("Antiga.", doTrecho), 409).path("codigo").asString()).isEqualTo("CONFLITO_EDICAO");
         assertThat(corrigido.path("texto").asString()).doesNotContain("Zuleica", "123.456");
         assertThat(corrigido.path("bloqueado").asBoolean()).isTrue();
         assertThat(detalhe(f).path("ocultado").path("CPF").asInt()).isEqualTo(1);
-        assertThat(api.put(trecho, admin, Map.of("texto", "Agora sem."), 200).path("bloqueado").asBoolean()).isFalse();
-        api.put(trecho, admin, Map.of("texto", " "), 422);
-        api.put(trecho, admin, Map.of("texto", "a ".repeat(2500)), 422);
+        JsonNode sem = api.put(trecho, admin, correcao("Agora sem.", corrigido.path("versao").asLong()), 200);
+        assertThat(sem.path("bloqueado").asBoolean()).isFalse();
+        api.put(trecho, admin, correcao(" ", sem.path("versao").asLong()), 422);
+        api.put(trecho, admin, correcao("a ".repeat(2500), sem.path("versao").asLong()), 422);
 
         api.delete(rota, admin, 204);
         api.get(rota, admin, 404);

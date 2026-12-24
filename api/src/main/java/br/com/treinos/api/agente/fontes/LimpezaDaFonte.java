@@ -8,9 +8,11 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -19,7 +21,7 @@ import java.util.stream.Collectors;
  * completo de aluno somem; o primeiro nome sozinho fica e é só marcado para conferir ("Clara" x "clara de ovo"); o trecho sobre
  * hormônio ou ergogênico é reconhecido para ficar bloqueado. Também divide o texto em trechos. Sem estado além dos nomes.
  */
-final class LimpezaDaFonte {
+public final class LimpezaDaFonte {
 
     static final int TRECHO_MAXIMO = 4000;
     static final int TITULO_MAXIMO = 200;
@@ -33,10 +35,20 @@ final class LimpezaDaFonte {
         }
     }
 
-    // faixa de valores ("2000-2500 kcal") e de anos ("2024-2025") não é telefone: o hífen vira travessão antes da redação
+    // faixa de valores ("2000-2500 kcal") e de anos ("2024-2025") não é telefone: o hífen vira travessão antes da redação.
+    // Depois de um DDD, "(21) 2023-2045" é telefone, não anos
     private static final Pattern FAIXA = Pattern.compile(
-            "\\b(\\d{4}) ?- ?(\\d{4})(?=\\s*(?:kcal|cal\\b|calorias|g\\b|ml\\b|mg\\b|metros|passos))|\\b((?:19|20)\\d{2})-((?:19|20)\\d{2})\\b",
+            "\\b(\\d{4}) ?- ?(\\d{4})(?=\\s*(?:kcal|cal\\b|calorias|g\\b|ml\\b|mg\\b|metros|passos))"
+                    + "|(?<!(?:\\([1-9]{2}\\)|(?<!\\d)[1-9]{2})[ \\t-]{0,3})\\b((?:19|20)\\d{2})-((?:19|20)\\d{2})\\b",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern TRACO = Pattern.compile("[\\p{Pd}\\x{2212}]");
+    private static final Pattern ESPACO = Pattern.compile("\\p{Zs}");
+    private static final Pattern CPF_SEPARADO = Pattern.compile("(?<!\\d)\\d{3}[ .]\\d{3}[ .]\\d{3}[ .-]?\\d{2}(?!\\d)");
+    // nas fontes há tabela de números ("2100 2300"): telefone pede DDD, hífen ou o 9 inicial e não atravessa linha
+    private static final Pattern TELEFONE = Pattern.compile("(?<!\\d)(?:\\+?55[ \\t]?)?(?:"
+            + "(?:\\(0?[1-9]{2}\\)|[1-9]{2})[ \\t-]{0,3}(?:9[ \\t]?\\d{4}|[2-8]\\d{3})[ \\t-]?\\d{4}"
+            + "|9\\d{4}[ \\t]?\\d{4}"
+            + "|(?:9[ \\t]?\\d{4}|[2-8]\\d{3})-\\d{4})(?!\\d)");
     private static final Pattern CONTROLE = Pattern.compile("[\\p{Cntrl}&&[^\\n\\t]]");
     private static final Pattern HORMONIO = Pattern.compile("anabolizant|esteroid|\\bhormoni[oa]s?\\b|ergogenic|testosterona|durateston"
             + "|trembolona|nandrolona|deca[- ]?durabolin|oxandrolona|stanozolol|estanozolol|winstrol|dianabol|metandrostenolona|boldenona"
@@ -82,14 +94,23 @@ final class LimpezaDaFonte {
         return Pattern.compile("(?<![\\p{L}\\p{N}])(?:" + miolo + ")(?![\\p{L}\\p{N}])");
     }
 
+    /** Tira só o nome completo desta pessoa de um texto já limpo (anonimização do aluno). */
+    public static UnaryOperator<String> semONome(String nome) {
+        LimpezaDaFonte limpeza = new LimpezaDaFonte(List.of(nome));
+        return texto -> texto == null ? null : limpeza.tirarNomes(texto, new HashMap<>());
+    }
+
     /** O texto limpo; o que saiu é somado em {@code ocultado} (só a quantidade por tipo, nunca o valor). */
     String limpar(String bruto, Map<String, Integer> ocultado) {
         if (bruto == null) return "";
         String texto = Normalizer.normalize(bruto, Normalizer.Form.NFC).replace("\r\n", "\n").replace('\r', '\n');
+        texto = ESPACO.matcher(TRACO.matcher(texto).replaceAll("-")).replaceAll(" ");
         texto = CONTROLE.matcher(texto).replaceAll(" ");
         texto = FAIXA.matcher(texto).replaceAll(m -> m.group(1) != null ? m.group(1) + "–" + m.group(2) : m.group(3) + "–" + m.group(4));
-        var redigido = RedatorLgpdImportacao.redigir(texto);
-        somar(ocultado, "CPF", redigido.cpfs().size());
+        int separados = (int) CPF_SEPARADO.matcher(texto).results().count();
+        texto = CPF_SEPARADO.matcher(texto).replaceAll("[CPF_EXTRAIDO]");
+        var redigido = RedatorLgpdImportacao.redigir(texto, TELEFONE);
+        somar(ocultado, "CPF", separados + redigido.cpfs().size());
         somar(ocultado, "EMAIL", redigido.emails().size());
         somar(ocultado, "TELEFONE", redigido.telefones().size());
         somar(ocultado, "CEP", redigido.ceps().size());

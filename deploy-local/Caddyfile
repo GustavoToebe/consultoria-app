@@ -14,7 +14,14 @@
 		-Server
 	}
 
-	request_body {
+	# Fontes do assistente levam arquivo de até 10 MB (mais o envelope do multipart); o resto fica em 6 MB. Os dois
+	# recortes se excluem: com um teto geral junto, valeria o menor.
+	@fontes path /api/agente/fontes /api/agente/fontes/previsao
+	request_body @fontes {
+		max_size 11MB
+	}
+	@resto not path /api/agente/fontes /api/agente/fontes/previsao
+	request_body @resto {
 		max_size 6MB
 	}
 

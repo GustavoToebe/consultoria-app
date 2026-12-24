@@ -28,14 +28,14 @@ public final class FontesDtos {
     }
 
     public record AlterarRequest(String nome, @NotNull Boolean ligada, @NotNull Boolean usarEmTreinos, @NotNull Boolean usarEmDietas,
-                                 @NotNull Boolean usarEmPosts) {
+                                 @NotNull Boolean usarEmPosts, @NotNull Long versao) {
         @Override
         public String toString() {
             return "AlterarRequest";
         }
     }
 
-    public record TrechoRequest(String titulo, String texto) {
+    public record TrechoRequest(String titulo, String texto, @NotNull Long versao) {
         @Override
         public String toString() {
             return "TrechoRequest";
@@ -50,14 +50,14 @@ public final class FontesDtos {
     public record Fonte(UUID id, String nome, Tipo tipo, Situacao situacao, String motivo, String resumo, List<String> perguntas,
                         boolean resumoPendente, boolean usarEmTreinos, boolean usarEmDietas, boolean usarEmPosts, boolean ligada,
                         Integer paginas, int caracteres, long creditosGastos, int trechosBloqueados, int nomesAConferir,
-                        Instant enviadaEm, String confirmadaPor, Instant confirmadaEm) {
+                        Instant enviadaEm, String confirmadaPor, Instant confirmadaEm, long versao) {
         @Override
         public String toString() {
             return "Fonte[" + id + "]";
         }
     }
 
-    public record Trecho(UUID id, int ordem, String titulo, Integer pagina, String texto, boolean bloqueado) {
+    public record Trecho(UUID id, int ordem, String titulo, Integer pagina, String texto, boolean bloqueado, long versao) {
         @Override
         public String toString() {
             return "Trecho[" + id + "]";

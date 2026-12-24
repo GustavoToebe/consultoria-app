@@ -13,15 +13,25 @@ import br.com.treinos.api.importacao.assistida.ExtratorXlsxCsv;
 import br.com.treinos.api.importacao.assistida.ResultadoExtracao;
 import br.com.treinos.api.web.ValidacaoException;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
 import org.apache.pdfbox.io.MemoryUsageSetting;
-import org.apache.pdfbox.multipdf.Splitter;
+import org.apache.pdfbox.multipdf.PageExtractor;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Do arquivo ao texto por parte, pelos extratores da importação assistida. Imagem e PDF escaneado não têm texto: saem como os bytes
@@ -34,6 +44,9 @@ final class LeitorDaFonte {
     /** Páginas por chamada ao provedor: a resposta cabe no teto de saída e no tempo de uma chamada. */
     static final int PAGINAS_POR_CHAMADA = 5;
     private static final int LADO_DA_IMAGEM = 2000;
+    static final int LADO_MAXIMO_DO_ARQUIVO = 8000;
+    /** Teto do que se decodifica: 40 milhões de pixels já são até 160 MB de bitmap sem subamostragem. */
+    static final long PIXELS_MAXIMOS = 40_000_000;
 
     /** {@code partes} vazia e {@code paraProvedor} preenchido = precisa da leitura com IA. */
     @SuppressWarnings("ArrayRecordComponent")
@@ -100,13 +113,22 @@ final class LeitorDaFonte {
         if (bytes[0] == (byte) 0xFF && JpegSemMetadados.varreduras(bytes) > JpegSemMetadados.VARREDURAS_MAXIMAS) {
             throw recusa("FONTE_ILEGIVEL", "Não conseguimos abrir esta imagem.");
         }
+        byte[] jpeg = null;
         try {
-            // shortcut: PNG transparente fica com fundo preto e a rotação do EXIF se perde; tratar se a leitura errar por isso
-            byte[] jpeg = VagaDeDesenho.comVaga(() -> FotoDaArte.reduzida(bytes, LADO_DA_IMAGEM));
-            return new Lida(Tipo.IMAGEM, null, List.of(), jpeg, "image/jpeg");
+            FotoDaArte.Alvo t = FotoDaArte.dimensoes(bytes);
+            if (t.largura() <= LADO_MAXIMO_DO_ARQUIVO && t.altura() <= LADO_MAXIMO_DO_ARQUIVO
+                    && (long) t.largura() * t.altura() <= PIXELS_MAXIMOS) {
+                // shortcut: PNG transparente fica com fundo preto e a rotação do EXIF se perde; tratar se a leitura errar por isso
+                jpeg = VagaDeDesenho.comVaga(() -> FotoDaArte.reduzida(bytes, LADO_DA_IMAGEM));
+            }
         } catch (ValidacaoException e) {
             throw recusa("FONTE_ILEGIVEL", "Não conseguimos abrir esta imagem.");
         }
+        if (jpeg == null) {
+            throw recusa("FONTE_GRANDE_DEMAIS", "A imagem pode ter no máximo " + LADO_MAXIMO_DO_ARQUIVO + " pixels de lado e "
+                    + PIXELS_MAXIMOS / 1_000_000 + " megapixels.");
+        }
+        return new Lida(Tipo.IMAGEM, null, List.of(), jpeg, "image/jpeg");
     }
 
     private static Lida texto(Tipo tipo, Integer paginas, List<LimpezaDaFonte.Parte> partes) {
@@ -114,23 +136,48 @@ final class LeitorDaFonte {
         return new Lida(tipo, paginas, partes, null, null);
     }
 
-    /** O PDF em arquivos de até {@value #PAGINAS_POR_CHAMADA} páginas, sem os metadados do original. */
-    static List<byte[]> lotes(byte[] pdf) {
+    /**
+     * O lote {@code indice} (a partir de 0) do PDF, com até {@value #PAGINAS_POR_CHAMADA} páginas e sem os metadados do original.
+     * Um por vez: nada dos outros fica em memória enquanto este vai ao provedor.
+     */
+    static byte[] lote(byte[] pdf, int indice) {
+        ExtratorPdf.LENDO.acquireUninterruptibly();
         try (PDDocument documento = Loader.loadPDF(pdf, "", null, null,
                 MemoryUsageSetting.setupMainMemoryOnly(64L * 1024 * 1024).streamCache)) {
-            Splitter divisor = new Splitter();
-            divisor.setSplitAtPage(PAGINAS_POR_CHAMADA);
-            List<byte[]> lotes = new ArrayList<>();
-            for (PDDocument parte : divisor.split(documento)) {
-                try (parte) {
-                    ByteArrayOutputStream saida = new ByteArrayOutputStream();
-                    parte.save(saida);
-                    lotes.add(saida.toByteArray());
-                }
+            int primeira = indice * PAGINAS_POR_CHAMADA + 1;
+            try (PDDocument parte = new PageExtractor(documento, primeira, primeira + PAGINAS_POR_CHAMADA - 1).extract()) {
+                parte.setDocumentInformation(new PDDocumentInformation());
+                semMetadados(parte.getDocumentCatalog().getCOSObject());
+                ByteArrayOutputStream saida = new ByteArrayOutputStream();
+                parte.save(saida);
+                return saida.toByteArray();
             }
-            return lotes;
         } catch (IOException e) {
             throw recusa("FONTE_ILEGIVEL", "Não conseguimos ler este arquivo.");
+        } finally {
+            ExtratorPdf.LENDO.release();
+        }
+    }
+
+    /** Tira o XMP e os dados de aplicativo do catálogo, das páginas e das imagens. Com pilha: o grafo do PDF tem ciclos. */
+    private static void semMetadados(COSBase raiz) {
+        Set<COSBase> vistos = Collections.newSetFromMap(new IdentityHashMap<>());
+        Deque<COSBase> falta = new ArrayDeque<>(List.of(raiz));
+        while (!falta.isEmpty()) {
+            COSBase item = falta.pop();
+            if (item instanceof COSObject referencia) item = referencia.getObject();
+            if (item == null || !vistos.add(item)) continue;
+            if (item instanceof COSDictionary d) {
+                d.removeItem(COSName.METADATA);
+                d.removeItem(COSName.getPDFName("PieceInfo"));
+                for (COSBase v : d.getValues()) {
+                    if (v != null) falta.push(v);
+                }
+            } else if (item instanceof COSArray lista) {
+                for (COSBase v : lista) {
+                    if (v != null) falta.push(v);
+                }
+            }
         }
     }
 
