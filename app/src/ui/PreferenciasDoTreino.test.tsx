@@ -14,6 +14,8 @@ import { NOTIFICACOES_DESLIGADAS, PreferenciasDoTreino } from './PreferenciasDoT
 const h = (...a: unknown[]) => (require('react').createElement as (...x: unknown[]) => unknown)(...a);
 const mockTema = { preferencias: { ...PREFERENCIAS_PADRAO } as Preferencias, escolherPreferencia: jest.fn() };
 jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({ ...mockTema, cores: require('../tema/tokens').ESCURO, variante: 'escuro' }) }));
+const mockSessao = { alunosAnotamAquecimento: false };
+jest.mock('../sessao/SessaoProvider', () => ({ useSessao: () => mockSessao }));
 const mockPermissao = { estado: 'concedida' as string | null, atualizar: jest.fn(), pedir: jest.fn(() => Promise.resolve('concedida')), abrirConfiguracoes: jest.fn() };
 jest.mock('../aluno/treinoForaDoApp/permissao', () => ({ useEstadoDaPermissao: () => mockPermissao }));
 jest.mock('./Texto', () => ({ Texto: ({ children }: { children?: ReactNode }) => h(require('react-native').Text, null, children) }));
@@ -44,6 +46,7 @@ afterEach(() => {
   mockPermissao.pedir.mockClear();
   mockTema.preferencias = { ...PREFERENCIAS_PADRAO };
   mockPermissao.estado = 'concedida';
+  mockSessao.alunosAnotamAquecimento = false;
 });
 
 function montar(plataforma: 'android' | 'ios' | 'web', preferencias: Partial<Preferencias> = {}) {
@@ -61,23 +64,23 @@ function montar(plataforma: 'android' | 'ios' | 'web', preferencias: Partial<Pre
 
 const LINHAS_DO_ANDROID = [
   'Notificação do treino em andamento', 'Mostrar carga e repetições na tela de bloqueio', 'Botão Concluir série na notificação',
-  'Aviso de fim do descanso', 'Som do aviso', 'Vibração', 'Barra do treino dentro do app',
+  'Aviso de fim do descanso', 'Som do aviso', 'Vibração', 'Barra do treino dentro do app', 'Anotar aquecimento e feeder',
 ];
 
-it('Android: as sete linhas, nesta ordem, e uma Vibração só', () => {
+it('Android: as oito linhas, nesta ordem, e uma Vibração só', () => {
   const { linhas } = montar('android');
   expect(linhas()).toEqual(LINHAS_DO_ANDROID);
 });
 
-it('web: só a barra dentro do app (nada de notificação nem vibração)', () => {
+it('web: só a barra dentro do app e o aquecimento (nada de notificação nem vibração)', () => {
   const { linhas, ids } = montar('web');
-  expect(linhas()).toEqual(['Barra do treino dentro do app']);
+  expect(linhas()).toEqual(['Barra do treino dentro do app', 'Anotar aquecimento e feeder']);
   expect(ids()).toContain('secao:Treino em andamento');
 });
 
-it('iOS: a vibração (vale dentro do app) e a barra, sem as linhas das notificações', () => {
+it('iOS: a vibração (vale dentro do app), a barra e o aquecimento, sem as linhas das notificações', () => {
   const { linhas, textos } = montar('ios');
-  expect(linhas()).toEqual(['Vibração', 'Barra do treino dentro do app']);
+  expect(linhas()).toEqual(['Vibração', 'Barra do treino dentro do app', 'Anotar aquecimento e feeder']);
   expect(textos()).not.toContain('Ao marcar série, no fim do descanso e no aviso fora do app.');
 });
 
@@ -95,6 +98,20 @@ it('cada controle grava o seu valor na hora', () => {
     { notificacaoDoTreino: false }, { cargaNoBloqueio: false }, { botaoConcluirSerie: false }, { avisoDoDescanso: 'SO_BARRA' },
     { somDoAviso: false }, { vibracao: 'FORTE' }, { vibracao: 'SEM' }, { barraNoApp: false },
   ]);
+});
+
+it('"Anotar aquecimento e feeder" segue a consultoria até o aluno mexer; depois vale a escolha dele', () => {
+  const NOME = 'switch:Anotar aquecimento e feeder';
+  const marcado = (t: ReturnType<typeof montar>) => t.no(NOME).props.accessibilityState.checked;
+  for (const daConsultoria of [false, true]) {
+    mockSessao.alunosAnotamAquecimento = daConsultoria;
+    const semMexer = montar('web');
+    expect(marcado(semMexer)).toBe(daConsultoria);
+    semMexer.tocar(NOME);
+    expect(mockTema.escolherPreferencia).toHaveBeenLastCalledWith({ anotarAquecimento: !daConsultoria });
+    expect(marcado(montar('web', { anotarAquecimento: true }))).toBe(true);
+    expect(marcado(montar('web', { anotarAquecimento: false }))).toBe(false);
+  }
 });
 
 it('notificação desligada: Concluir série desabilitado com o motivo; a carga continua (vale no aviso do descanso)', () => {

@@ -27,6 +27,7 @@ const registros: Record<string, ReturnType<typeof feita>> = { 'a-1': feita(70, 1
 
 const entrada: EntradaDasMelhores = {
   exercicios,
+  metodologia: null,
   registroDe: (uid) => registros[uid],
   recordesDe: (e): ReturnType<EntradaDasMelhores['recordesDe']> =>
     e.uid === 'b' ? { 'b-1': [{ tipo: 'MAIOR_CARGA', carga: 60, repeticoes: 8, valor: 60 }] } : {},
