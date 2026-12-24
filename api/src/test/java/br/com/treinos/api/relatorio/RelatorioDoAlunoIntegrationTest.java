@@ -2,6 +2,7 @@ package br.com.treinos.api.relatorio;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.planos.liberacao.RotinaDeLiberacaoDePlanos;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,7 +13,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -29,6 +32,8 @@ class RelatorioDoAlunoIntegrationTest extends AbstractIntegrationTest {
     private JsonMapper json;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private RotinaDeLiberacaoDePlanos rotina;
 
     private final LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
     private ApiDeTeste api;
@@ -63,6 +68,9 @@ class RelatorioDoAlunoIntegrationTest extends AbstractIntegrationTest {
         assertThat(tudo.at("/programacao/1/planoVersaoId").asString()).isEqualTo(versaoDe(planoNovo));
         assertThat(tudo.at("/programacao/0/semanas/0/0/diaSemana").asInt()).isEqualTo(1);
         assertThat(tudo.path("dias")).hasSize(1);
+        assertThat(tudo.path("feitos")).hasSize(1);
+        assertThat(tudo.at("/feitos/0/planoVersaoId").asString()).isEqualTo(versaoAntiga);
+        assertThat(tudo.at("/feitos/0/nome").asString()).isEqualTo(antigo.conteudo().sessoes().getFirst().nome());
         assertThat(tudo.path("avaliacoes").isArray()).isTrue();
 
         // Fora do período pedido, o registro não entra; a mesma rota com intervalo inválido ou futuro é recusada.
@@ -78,6 +86,71 @@ class RelatorioDoAlunoIntegrationTest extends AbstractIntegrationTest {
         assertThat(pausas.at("/0/de").asString()).isEqualTo(hoje.toString());
         assertThat(pausas.at("/0/ate").isNull()).isTrue();
         assertThat(pausas.toString()).doesNotContain("MANUAL");
+    }
+
+    @Test
+    void soOAquecimentoAnotadoNaoEhTreinoFeito() throws Exception {
+        ApiDeTeste.TreinoDeTeste treino = ApiDeTeste.treino();
+        String versao = versaoDe(publicar(treino, 10));
+        JsonNode login = api.convidarEEntrar(treinador, aluno);
+        api.post("/aluno/execucoes/lote", login, Map.of("registros", List.of(Map.of("id", UUID.randomUUID(), "planoVersaoId", versao,
+                "sessaoUid", treino.sessaoUid(), "exercicioUid", treino.exercicioUid(), "serieUid", treino.fsUid(),
+                "data", hoje.minusDays(2).toString(), "concluida", true, "alteradoNoAparelhoEm", Instant.now().toString()))), 200);
+
+        JsonNode soFeeder = api.get(rota, treinador, 200);
+        assertThat(soFeeder.path("dias")).hasSize(1);
+        assertThat(soFeeder.path("feitos")).isEmpty();
+        api.marcarSerie(login, versao, treino, hoje.minusDays(2));
+        assertThat(api.get(rota, treinador, 200).path("feitos")).hasSize(1);
+    }
+
+    @Test
+    void versaoAgendadaValeDaLiberacaoEATrocadaAntesNaoEntra() throws Exception {
+        String plano = publicar(ApiDeTeste.treino(), 30);
+        agendar(plano, 2, 20);
+        agendar(plano, 3, 10);
+        assertThat(api.get(rota, treinador, 200).path("programacao")).hasSize(1);
+
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, aluno);
+        rotina.rodarNa(consultoria, hoje.plusDays(5));
+
+        JsonNode programacao = api.get(rota, treinador, 200).path("programacao");
+        assertThat(programacao).hasSize(2);
+        assertThat(programacao.at("/0/numero").asInt()).isEqualTo(1);
+        assertThat(programacao.at("/0/ate").asString()).isEqualTo(hoje.minusDays(1).toString());
+        assertThat(programacao.at("/1/numero").asInt()).isEqualTo(3);
+        assertThat(programacao.at("/1/de").asString()).isEqualTo(hoje.toString());
+        assertThat(jdbc.queryForObject("select count(*) from auditoria where acao = 'PLANO_LIBERADO' and entidade_id = ?::uuid and usuario_id is null",
+                Integer.class, plano)).isEqualTo(1);
+    }
+
+    @Test
+    void alunoInativadoEPrazoEncerradoSaoPausaSemOMotivo() throws Exception {
+        publicar(ApiDeTeste.treino(), 40);
+        String situacao = "/alunos/" + aluno + "/situacao";
+        api.patch(situacao, treinador, Map.of("ativo", false), 200);
+        recuarSituacao(30);
+        api.patch(situacao, treinador, Map.of("ativo", true), 200);
+        recuarSituacao(20);
+        api.patch(situacao, treinador, Map.of("ativo", true), 200); // sem mudança: não é evento
+
+        JsonNode r = api.get(rota, treinador, 200);
+        assertThat(r.path("pausas")).hasSize(1);
+        assertThat(r.at("/pausas/0/de").asString()).isEqualTo(hoje.minusDays(50).toString());
+        assertThat(r.at("/pausas/0/ate").asString()).isEqualTo(hoje.minusDays(21).toString());
+        assertThat(r.path("pausasConhecidasDesde").asString()).isEqualTo(hoje.minusYears(1).toString());
+
+        // O evento antigo não dizia o sentido: a volta continua conhecida, o que veio antes dele não.
+        jdbc.update("update auditoria set resumo = 'Alterou a situação do aluno.' where acao = 'ALUNO_SITUACAO' and entidade_id = ? and resumo like 'Inativou%'", aluno);
+        assertThat(api.get(rota, treinador, 200).path("pausasConhecidasDesde").asString()).isEqualTo(hoje.minusDays(50).toString());
+
+        jdbc.update("update aluno set acesso_ate = ?, acesso_origem = 'TESTE', acesso_definido_em = now() - interval '15 days' where id = ?",
+                java.sql.Date.valueOf(hoje.minusDays(5)), aluno);
+        JsonNode comPrazo = api.get(rota, treinador, 200).path("pausas");
+        assertThat(comPrazo).hasSize(2);
+        assertThat(comPrazo.at("/1/de").asString()).isEqualTo(hoje.minusDays(4).toString());
+        assertThat(comPrazo.at("/1/ate").isNull()).isTrue();
+        assertThat(comPrazo.toString()).doesNotContain("TESTE");
     }
 
     @Test
@@ -125,6 +198,21 @@ class RelatorioDoAlunoIntegrationTest extends AbstractIntegrationTest {
         String plano = api.publicarTreino(treinador, aluno, treino.conteudo()).path("plano").path("id").asString();
         jdbc.update("update plano_treino_versao set publicado_em = publicado_em - make_interval(days => ?) where plano_id = ?::uuid", dias, plano);
         return plano;
+    }
+
+    /** Publica a versão {@code numero} com liberação daqui a cinco dias e recua a publicação e o evento dela. */
+    private void agendar(String plano, int numero, int dias) throws Exception {
+        long versao = api.get("/planos-treino/" + plano, treinador, 200).at("/plano/versao").asLong();
+        api.post("/planos-treino/" + plano + "/publicar", treinador,
+                Map.of("versao", versao, "confirmarAvisos", true, "liberarEm", hoje.plusDays(5).toString()), 200);
+        jdbc.update("update plano_treino_versao set publicado_em = publicado_em - make_interval(days => ?) where plano_id = ?::uuid and numero = ?",
+                dias, plano, numero);
+        jdbc.update("update auditoria set criado_em = criado_em - make_interval(days => ?) where entidade_id = ?::uuid and acao = 'PLANO_AGENDADO' "
+                + "and criado_em > now() - interval '1 hour'", dias, plano);
+    }
+
+    private void recuarSituacao(int dias) {
+        jdbc.update("update auditoria set criado_em = criado_em - make_interval(days => ?) where acao = 'ALUNO_SITUACAO' and entidade_id = ?", dias, aluno);
     }
 
     private String versaoDe(String plano) {

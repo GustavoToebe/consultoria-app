@@ -1,5 +1,5 @@
-import type { RelatorioDoAluno, SessaoPrescrita, TrechoDoPlano } from '../api/relatorioTipos';
-import type { SerieFeita } from '../api/tipos';
+import type { RelatorioDoAluno, SessaoPrescrita, TrechoDoPlano, TreinoFeito } from '../api/relatorioTipos';
+import type { DiaDeTreino, SerieFeita } from '../api/tipos';
 
 /** Relatório fictício para os testes do domínio e do PDF. Novembro de 2026: 02/11 é segunda e 30/11, segunda. */
 
@@ -16,9 +16,14 @@ export const dia = (data: string, sessaoUid: string, series: SerieFeita[] = [ser
   data, sessoes: [{ sessaoUid, sessao: sessaoUid, planoVersaoId: 'v', exercicios: [{ exercicioUid: exercicio, exercicioId: exercicio, nome: exercicio, grupoMuscular: 'Costas', series }] }],
 });
 
+/** O que o servidor manda em `feitos` para estes dias (aqui toda série marcada conta como treino). */
+export const feitosDe = (dias: readonly DiaDeTreino[]): TreinoFeito[] => dias.flatMap((d) => d.sessoes
+  .filter((s) => s.exercicios.some((e) => e.series.some((x) => x.concluida)))
+  .map((s) => ({ data: d.data, planoVersaoId: s.planoVersaoId, sessaoUid: s.sessaoUid, nome: s.sessao })));
+
 export const relatorio = (outros: Partial<RelatorioDoAluno> = {}): RelatorioDoAluno => ({
   de: '2026-11-02', ate: '2026-11-22', geradoEm: '2026-12-22T12:00:00Z', programacao: [], pausas: [], pausasConhecidasDesde: '2025-12-22',
-  dias: [], conclusoes: [], recordes: [], avaliacoes: [], pesos: [], ...outros,
+  dias: [], feitos: feitosDe(outros.dias ?? []), recordes: [], avaliacoes: [], pesos: [], ...outros,
 });
 
 const ABC = [sessao('a', 'Treino A', 1), sessao('b', 'Treino B', 3), sessao('c', 'Treino C', 5), sessao('off', 'Descanso', 7, null, 'DESCANSO')];

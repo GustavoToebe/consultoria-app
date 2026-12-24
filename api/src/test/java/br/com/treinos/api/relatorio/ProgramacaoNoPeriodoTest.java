@@ -6,6 +6,7 @@ import br.com.treinos.api.relatorio.ProgramacaoNoPeriodo.Trecho;
 import br.com.treinos.api.relatorio.ProgramacaoNoPeriodo.Vigencia;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -39,6 +40,18 @@ class ProgramacaoNoPeriodoTest {
     void planoExcluidoSemDataEncerraOAnteriorMasNaoDaBase() {
         assertThat(ProgramacaoNoPeriodo.trechos(List.of(new Vigencia(A, d(1), null, 1, false), new Vigencia(B, d(5), null, 2, true)), d(1), d(8)))
                 .containsExactly(new Trecho(d(1), d(4), A), new Trecho(d(5), d(8), null));
+    }
+
+    @Test
+    void versaoAgendadaContaDaLiberacaoEATrocadaAntesDelaNaoConta() {
+        Instant p1 = Instant.parse("2026-11-01T12:00:00Z");
+        Instant p2 = Instant.parse("2026-11-05T12:00:00Z");
+        Instant depois = Instant.parse("2026-11-10T03:05:00Z");
+        List<Instant> agendadas = List.of(p1.plusMillis(9), p2.plusMillis(9));
+        assertThat(ProgramacaoNoPeriodo.visivelDesde(p1, p2, agendadas, List.of(depois))).isNull();
+        assertThat(ProgramacaoNoPeriodo.visivelDesde(p2, null, agendadas, List.of(depois))).isEqualTo(depois);
+        // Publicada na hora: não tem evento de agendamento nem de liberação.
+        assertThat(ProgramacaoNoPeriodo.visivelDesde(p1, p2, List.of(), List.of(depois))).isEqualTo(p1);
     }
 
     @Test

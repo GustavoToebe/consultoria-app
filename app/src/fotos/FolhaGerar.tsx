@@ -52,7 +52,8 @@ import { ControlesDoEnquadramento } from './ControlesDoEnquadramento';
 import { PreviaDaImagem } from './PreviaDaImagem';
 import { useGuiasDoGesto, type EstadoDaFoto } from './QuadroAjustavel';
 
-const AVISO_AUTORIZACAO = 'O aluno ainda não autorizou o uso das fotos. Ele autoriza em Conta › Uso das suas fotos.';
+/** Também no relatório da ficha: a mesma autorização vale para as fotos dele. */
+export const AVISO_AUTORIZACAO = 'O aluno ainda não autorizou o uso das fotos. Ele autoriza em Conta › Uso das suas fotos.';
 const AVISO_DE_SAIDA = 'Ao baixar ou compartilhar, a imagem sai do app e quem receber pode guardá-la.';
 
 /** Largura útil do corpo a partir da qual prévia e controles ficam lado a lado (no celular, empilhados). */

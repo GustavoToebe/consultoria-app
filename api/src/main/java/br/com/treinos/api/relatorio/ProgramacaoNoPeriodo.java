@@ -1,13 +1,15 @@
 package br.com.treinos.api.relatorio;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
- * Regra pura: qual versão publicada valia em cada dia. Vale a publicada por último entre as que já tinham começado; quando ela
+ * Regra pura: qual versão publicada valia em cada dia. Vale a liberada por último entre as que já tinham começado; quando ela
  * acaba (fim do período ou exclusão), o dia fica sem prescrição: o plano anterior nunca volta sozinho, como no app do aluno.
  */
 final class ProgramacaoNoPeriodo {
@@ -46,6 +48,18 @@ final class ProgramacaoNoPeriodo {
             }
         }
         return trechos;
+    }
+
+    /**
+     * Quando o aluno passou a ver uma versão publicada em {@code publicada} e trocada pela seguinte do mesmo plano em {@code seguinte}
+     * (nulo = é a última). Agendada = no dia da liberação; agendada e trocada antes dela = nulo, ele nunca a viu. Sem evento
+     * nenhum (publicada na hora, ou antes de a auditoria guardar) = a publicação.
+     * shortcut: a auditoria guarda um ano, então a agendada mais antiga volta a contar da publicação; gravar o dia na versão se pesar.
+     */
+    static Instant visivelDesde(Instant publicada, Instant seguinte, List<Instant> agendamentos, List<Instant> liberacoes) {
+        Predicate<Instant> destaVersao = q -> !q.isBefore(publicada) && (seguinte == null || q.isBefore(seguinte));
+        return liberacoes.stream().filter(destaVersao).min(Comparator.naturalOrder())
+                .orElse(agendamentos.stream().anyMatch(destaVersao) ? null : publicada);
     }
 
     /** Um liga e desliga do acesso do aluno, no dia de Brasília. */

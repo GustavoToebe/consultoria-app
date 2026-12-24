@@ -1,5 +1,5 @@
 import { adesaoDoAluno } from './adesaoDoAluno';
-import { dia, relatorio, sessao, serie, setePorNove, trecho } from './relatorioDoAluno.apoioTeste';
+import { dia, feitosDe, relatorio, sessao, setePorNove, trecho } from './relatorioDoAluno.apoioTeste';
 
 const HOJE = '2026-12-22';
 
@@ -44,7 +44,7 @@ describe('adesão do aluno', () => {
 
   it('treino a mais é extra e não aumenta a adesão', () => {
     const r = setePorNove();
-    const a = adesaoDoAluno({ ...r, dias: [...r.dias, dia('2026-11-03', 'a'), dia('2026-11-04', 'avulso')] }, HOJE);
+    const a = adesaoDoAluno({ ...r, feitos: [...r.feitos, ...feitosDe([dia('2026-11-03', 'a'), dia('2026-11-04', 'avulso')])] }, HOJE);
     expect(a).toMatchObject({ previstas: 9, cumpridas: 7, extras: 2, realizadas: 9 });
   });
 
@@ -70,7 +70,7 @@ describe('adesão do aluno', () => {
   it('o treino de hoje só entra depois de feito', () => {
     const r = relatorio({ ate: '2026-11-04', programacao: [trecho('2026-11-02', '2026-11-08', [sessao('a', 'A', 1), sessao('b', 'B', 3)])], dias: [dia('2026-11-02', 'a')] });
     expect(adesaoDoAluno(r, '2026-11-04')).toMatchObject({ previstas: 1, cumpridas: 1 });
-    expect(adesaoDoAluno({ ...r, dias: [...r.dias, dia('2026-11-04', 'b')] }, '2026-11-04')).toMatchObject({ previstas: 2, cumpridas: 2, extras: 0 });
+    expect(adesaoDoAluno({ ...r, feitos: [...r.feitos, ...feitosDe([dia('2026-11-04', 'b')])] }, '2026-11-04')).toMatchObject({ previstas: 2, cumpridas: 2, extras: 0 });
   });
 
   it('treino separado por semanas alterna pelo início do plano', () => {
@@ -79,11 +79,40 @@ describe('adesão do aluno', () => {
     expect(a.semanas.map((s) => s.previstas)).toEqual([1, 2]);
   });
 
-  it('conclusão sem série conta como feita; série não marcada, não', () => {
+  it('mais de uma semana sem data de início não tem base', () => {
+    const semanas = [[sessao('a1', 'A', 1)], [sessao('b1', 'B', 1), sessao('b2', 'C', 3)]];
+    const semInicio = (s: typeof semanas) => adesaoDoAluno(relatorio({ ate: '2026-11-15', programacao: [trecho('2026-11-02', '2026-11-15', [], { semanas: s, inicioDoPlano: null })], dias: [dia('2026-11-02', 'a1')] }), HOJE);
+    expect(semInicio(semanas)).toMatchObject({ taxa: null, motivo: 'SEM_INICIO', foraDaConta: 1, semInicio: [{ de: '2026-11-02', ate: '2026-11-15' }], semDiaNemVezes: [] });
+    // Uma semana só não depende do início.
+    expect(semInicio([semanas[0]])).toMatchObject({ previstas: 2, cumpridas: 1 });
+  });
+
+  it('casa pela sessão executada: o mesmo treino com outro nome conta, e o nome trocado entre sessões não confunde', () => {
+    const programacao = [
+      trecho('2026-11-02', '2026-11-03', [sessao('a', 'Treino A', 1), sessao('b', 'Treino B', 2)]),
+      // Republicado na quarta: o A virou Peito e o B passou a se chamar Treino A.
+      trecho('2026-11-04', '2026-11-08', [sessao('a', 'Peito', 5), sessao('b', 'Treino A', 6)]),
+    ];
+    const feito = (data: string, sessaoUid: string, nome: string) => ({ data, planoVersaoId: 'v', sessaoUid, nome });
+    const conta = (feitos: ReturnType<typeof feito>[]) => adesaoDoAluno(relatorio({ ate: '2026-11-08', programacao, feitos }), HOJE);
+    // O aluno sem internet seguiu na versão antiga: o uid manda, o nome gravado não.
+    expect(conta([feito('2026-11-02', 'a', 'Treino A'), feito('2026-11-06', 'a', 'Treino A')])).toMatchObject({ previstas: 4, cumpridas: 2, extras: 0, foraDaConta: 0 });
+    expect(conta([feito('2026-11-02', 'a', 'Treino A'), feito('2026-11-06', 'a', 'Treino A')]).faltas.map((f) => [f.data, f.nome]))
+      .toEqual([['2026-11-03', 'Treino B'], ['2026-11-07', 'Treino A']]);
+    // Três vezes o "a" (dois previstos): sobra um extra, nunca vai para o "b" que hoje tem o nome dele.
+    expect(conta([feito('2026-11-02', 'a', 'Treino A'), feito('2026-11-05', 'a', 'Treino A'), feito('2026-11-06', 'a', 'Peito')])).toMatchObject({ cumpridas: 2, extras: 1 });
+  });
+
+  it('plano replicado (uid novo) casa pelo nome', () => {
+    const programacao = [trecho('2026-11-02', '2026-11-04', [sessao('a', 'Livre', null, 3)]), trecho('2026-11-05', '2026-11-08', [sessao('a2', 'Livre', null, 3)])];
+    const a = adesaoDoAluno(relatorio({ ate: '2026-11-08', programacao, dias: [dia('2026-11-02', 'a'), dia('2026-11-06', 'a2')] }), HOJE);
+    expect(a).toMatchObject({ previstas: 3, cumpridas: 2, extras: 0 });
+  });
+
+  it('só o que o servidor diz que é treino conta: série registrada fora de `feitos`, não', () => {
     const r = relatorio({
-      ate: '2026-11-08', programacao: [trecho('2026-11-02', '2026-11-08', [sessao('a', 'A', 1), sessao('b', 'B', 2), sessao('off', 'Off', 3, null, 'DESCANSO')])],
-      dias: [dia('2026-11-03', 'b', [serie(null, null, { concluida: false })])],
-      conclusoes: [{ data: '2026-11-02', planoVersaoId: 'v', sessaoUid: 'a', soGuia: true }, { data: '2026-11-04', planoVersaoId: 'v', sessaoUid: 'off', soGuia: true }],
+      ate: '2026-11-08', programacao: [trecho('2026-11-02', '2026-11-08', [sessao('a', 'A', 1), sessao('b', 'B', 2)])],
+      dias: [dia('2026-11-03', 'b')], feitos: [{ data: '2026-11-02', planoVersaoId: 'v', sessaoUid: 'a', nome: 'A' }],
     });
     expect(adesaoDoAluno(r, HOJE)).toMatchObject({ previstas: 2, cumpridas: 1, realizadas: 1, extras: 0 });
   });

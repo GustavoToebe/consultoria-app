@@ -5,6 +5,7 @@ import { apagarTemporaria } from '../../aluno/atualizacao/fotos/fotosLocais';
 import { datasDaPosicao, posicoesDe, primeiraEUltima } from '../../dominio/comparacaoDeFotos';
 import { noPeriodo, type Periodo } from '../../dominio/periodoDaEvolucao';
 import type { FotoDoRelatorio } from '../../dominio/relatorioDoAluno';
+import { verFotoDoAluno } from '../../fotos/verFoto';
 import { lerComoDataUri } from '../../pdf/logo';
 
 /** No papel a foto sai com até ~8 cm: 700 px bastam, e o documento não fica pesado. */
@@ -22,14 +23,15 @@ async function reduzida(arquivo: Blob): Promise<string | null> {
 }
 
 /**
- * A primeira e a última foto de cada posição no período. A lista e cada arquivo passam pela API (permissão e auditoria). Uma foto
- * que falha vira "não carregada" no lugar dela; a lista que falha é erro de quem chama.
+ * A primeira e a última foto de cada posição no período. A lista e cada arquivo passam pela API (permissão). `paraOPdf` baixa pela
+ * rota que audita quem baixou (`FOTO_BAIXADA`); a prévia só vê. Uma foto que falha vira "não carregada" no lugar dela; a lista que
+ * falha é erro de quem chama.
  */
-export async function fotosDoRelatorio(alunoId: string, periodo: Periodo): Promise<FotoDoRelatorio[]> {
+export async function fotosDoRelatorio(alunoId: string, periodo: Periodo, paraOPdf = false): Promise<FotoDoRelatorio[]> {
   const doPeriodo = (await fotosDoAluno(alunoId)).filter((f) => noPeriodo(f.data, periodo));
   const escolhidas = posicoesDe(doPeriodo).flatMap((p) => primeiraEUltima(datasDaPosicao(p.fotos))
     .flatMap((data) => p.fotos.filter((f) => f.data === data).slice(0, 1)).map((f) => ({ ...f, posicao: p.rotulo })));
   return Promise.all(escolhidas.map(async (f) => ({
-    posicao: f.posicao, data: f.data, uri: await baixarArquivoDaFoto(alunoId, f.fotoId).then(reduzida).catch(() => null),
+    posicao: f.posicao, data: f.data, uri: await (paraOPdf ? baixarArquivoDaFoto(alunoId, f.fotoId) : verFotoDoAluno(alunoId, f)).then(reduzida).catch(() => null),
   })));
 }

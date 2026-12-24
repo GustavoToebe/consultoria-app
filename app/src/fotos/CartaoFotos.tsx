@@ -4,10 +4,7 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 
 import {
   baixarArquivoDaFoto,
-  baixarFotoDaAnamnese,
   baixarFotoDoAluno,
-  baixarFotoAntiga,
-  baixarFotoDoTreinador,
   excluirFotoDoAluno,
   fotosDoAluno,
   gerarComparacao,
@@ -62,6 +59,7 @@ import { FolhaPesoDoDia } from './PesoDoDia';
 import { FolhaGerar } from './FolhaGerar';
 import type { EstadoDaFoto } from './QuadroAjustavel';
 import { VisualizadorDeFotos } from './VisualizadorDeFotos';
+import { verFotoDoAluno } from './verFoto';
 import { useCarregarDaFicha } from '../treinador/cacheDaFicha';
 import { FolhaDeAcoes } from '../treinador/FolhaDeAcoes';
 
@@ -115,13 +113,7 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAd
   // O mesmo registro do cartão Peso: quem informou o peso de cada dia, e o menor e o maior para o filtro.
   const pesos = useCarregarDaFicha(alunoId ? `peso:${alunoId}` : null, () => pesosDoAluno(alunoId as string));
   const mudouPeso = () => { recarregar(); pesos.recarregar(); aoMudarPeso?.(); };
-  const baixar = (foto: FotoDaLinha) => {
-    if (doAluno) return baixarFotoDoAluno(foto.fotoId);
-    if (foto.origem === 'HISTORICO') return baixarFotoAntiga(alunoId, foto.fotoId);
-    return foto.origem === 'ANAMNESE'
-      ? baixarFotoDaAnamnese(foto.origemId, foto.fotoId)
-      : baixarFotoDoTreinador(foto.origemId, foto.fotoId);
-  };
+  const baixar = (foto: FotoDaLinha) => (doAluno ? baixarFotoDoAluno(foto.fotoId) : verFotoDoAluno(alunoId, foto));
   const remover = () => {
     if (!removendo || !alunoId || apagando) return;
     setApagando(true);

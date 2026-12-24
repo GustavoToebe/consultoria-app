@@ -107,12 +107,13 @@ const MOTIVO: Record<MotivoSemConta, string> = {
   SEM_PLANO: 'Nenhum plano publicado valia nestes dias.',
   PAUSADO: 'O acesso do aluno ficou pausado.',
   SEM_DIA_NEM_VEZES: 'O plano não diz o dia nem quantas vezes por semana de cada treino.',
+  SEM_INICIO: 'O plano tem mais de uma semana e não tem data de início: não dá para saber qual semana valia.',
   SEMANA_INCOMPLETA: 'Treino por vezes na semana só entra na conta em semana inteira, de segunda a domingo.',
   NADA_PREVISTO: 'Nenhum treino estava previsto até ontem.',
 };
 const MOTIVO_CURTO: Record<MotivoSemConta, string> = {
   SEM_PERMISSAO: 'sem acesso ao plano', SEM_PLANO: 'sem plano', PAUSADO: 'acesso pausado',
-  SEM_DIA_NEM_VEZES: 'plano sem dia nem vezes', SEMANA_INCOMPLETA: 'semana incompleta', NADA_PREVISTO: 'nada previsto até ontem',
+  SEM_DIA_NEM_VEZES: 'plano sem dia nem vezes', SEM_INICIO: 'plano sem início', SEMANA_INCOMPLETA: 'semana incompleta', NADA_PREVISTO: 'nada previsto até ontem',
 };
 
 export const textoDaTaxa = (taxa: number | null): string => (taxa === null ? SEM_DADO : `${(taxa * 100).toFixed(1).replace('.', ',')}%`);
@@ -389,9 +390,10 @@ const ausencias: Montador = ({ r, adesao: a, fora, blocos, fotos: lista, hoje })
     ...(a.semPlano.length ? [`Sem plano publicado: ${faixas(a.semPlano)}.`] : []),
     ...(a.pausados.length ? [`Acesso pausado: ${faixas(a.pausados)}.`] : []),
     ...(a.semDiaNemVezes.length ? [`Plano sem o dia nem as vezes por semana de cada treino, ou plano excluído: ${faixas(a.semDiaNemVezes)}.`] : []),
+    ...(a.semInicio.length ? [`Plano com mais de uma semana e sem data de início, sem como saber qual semana valia: ${faixas(a.semInicio)}.`] : []),
     ...(a.semanasIncompletas.length ? [`Semanas incompletas, fora da conta dos treinos por vezes na semana: ${faixas(a.semanasIncompletas)}.`] : []),
     ...(r.programacao === null ? [MOTIVO.SEM_PERMISSAO] : []),
-    ...(r.programacao !== null && r.de < r.pausasConhecidasDesde ? [`Antes de ${dataParaTela(r.pausasConhecidasDesde)} o histórico de pausas do acesso não está mais guardado: uma pausa antiga pode aparecer como falta.`] : []),
+    ...(r.programacao !== null && r.de < r.pausasConhecidasDesde ? [`Antes de ${dataParaTela(r.pausasConhecidasDesde)} o histórico de pausas, inativações e prazos de acesso pode estar incompleto: um período sem acesso pode aparecer como falta.`] : []),
   ];
   const incompletos = [
     ...(fora.montagemIncompleta ? [`${series(fora.montagemIncompleta)} com anilhas de um lado só: a carga total não é conhecida, e ${fora.montagemIncompleta === 1 ? 'ficou' : 'ficaram'} fora da comparação e do volume.`] : []),
