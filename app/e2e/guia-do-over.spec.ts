@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { abrir, botao, campo, capturar, CONFIGURACAO, EDITOR, enviar, OVER, painel, PERMISSOES, RESPOSTA, type Opcoes } from './agente-treinador.dados';
+import { abrir, APARENCIA, botao, campo, capturar, EDITOR, enviar, OVER, painel, PERMISSOES, RESPOSTA, type Opcoes } from './agente-treinador.dados';
 import { erroApi, json, TREINADOR } from './api-falsa';
 import { ALUNO_ID } from './editor-inspetor.dados';
 
@@ -141,7 +141,7 @@ for (const largura of [390, 1280]) {
     });
 
     test('nome trocado antigamente aparece como Over, e a configuração abre o chat no guia', async ({ page }) => {
-      const api = await abrirTudo(page, { largura, caminho: CONFIGURACAO, rotas: { 'GET /agente/configuracao': { corpo: { ...OVER, nome: 'Max', tom: 'PARCEIRO', versao: 3 } } } });
+      const api = await abrirTudo(page, { largura, caminho: APARENCIA, rotas: { 'GET /agente/configuracao': { corpo: { ...OVER, nome: 'Max', tom: 'PARCEIRO', versao: 3 } } } });
       await expect(page.getByRole('radio', { name: 'Parceiro' })).toBeChecked();
       await expect(botao(page)).toHaveAccessibleName('Falar com o Over');
       await expect(page.getByRole('textbox', { name: 'Nome', exact: true })).toHaveCount(0);
@@ -215,8 +215,8 @@ for (const [largura, altura, tema] of [
 }
 
 for (const largura of [360, 390, 430, 1280, 1366, 1920, 2560, 3440]) {
-  test(`Configurações: os dois cartões na mesma altura e sem rolagem lateral em ${largura} px`, async ({ page }) => {
-    await abrirTudo(page, { largura, caminho: CONFIGURACAO });
+  test(`Aparência do Over: os dois cartões na mesma altura e sem rolagem lateral em ${largura} px`, async ({ page }) => {
+    await abrirTudo(page, { largura, caminho: APARENCIA });
     await expect(page.getByText('Nenhuma preferência ainda')).toBeVisible();
     const cartoes = await page.getByTestId('configuracao-do-agente').getByTestId('cartao').evaluateAll((es) => es.map((e) => e.getBoundingClientRect()).map((r) => ({ y: Math.round(r.y), h: Math.round(r.height) })));
     expect(cartoes).toHaveLength(2);
