@@ -40,6 +40,7 @@ const SECAO_DA_TELA: Readonly<Record<string, string | null>> = {
   // O editor de questionário serve à atualização, à anamnese e à inscrição: nenhuma seção é a dele.
   '/treinador/planejamento/questionario': null,
   '/treinador/regras-de-atencao': 'regras-de-atencao',
+  '/treinador/reserva-online': 'agendas-e-eventos#reserva-online',
   '/treinador/satisfacao': 'satisfacao',
   '/treinador/termos': 'privacidade',
   '/treinador/treinos': 'planos',

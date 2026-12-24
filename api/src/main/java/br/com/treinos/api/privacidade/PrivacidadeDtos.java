@@ -99,7 +99,9 @@ public final class PrivacidadeDtos {
                              /** O último sinal do "Treinando agora" (no máximo um). */
                              Secao<br.com.treinos.api.treinoaovivo.TreinoAoVivoDtos.SinalExportado> ultimoSinalDeTreino,
                              /** Conversas e propostas do assistente de IA sobre o aluno: metadados, sem o texto (retenção de 90 dias). */
-                             Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente) { }
+                             Secao<br.com.treinos.api.agente.AgenteDtos.RegistroExportado> assistente,
+                             /** Reservas online feitas por ele (nome, contato, horário e o aviso de privacidade): com {@code AGENDA_LER}. */
+                             Secao<br.com.treinos.api.agenda.ReservaDtos.ReservaExportada> reservas) { }
 
     /**
      * O código do link de indicação do próprio aluno (V081) e nada mais: a lista de quem ele indicou é dado de terceiros (nome e

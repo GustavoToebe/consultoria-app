@@ -173,6 +173,8 @@ class ArquiteturaTest {
             "br.com.treinos.api.vitrine.VitrinePublicaRepositorio",
             // V290: busca pública de profissionais, entre consultorias (só perfil publicado; junções por consultoria_id)
             "br.com.treinos.api.profissionais.ProfissionaisBusca",
+            // V350/V351: link público de reserva e credencial de gerenciar (descobre só a consultoria, antes de abrir a sessão nela)
+            "br.com.treinos.api.agenda.ReservaBusca",
             "br.com.treinos.api.pagamentos.VerificacaoDasCredenciais",
             "br.com.treinos.api.pagamentos.AvisoDePagamentoRepositorio",
             "br.com.treinos.api.pagamentos.FilaDeCancelamentoAsaas",
@@ -219,7 +221,9 @@ class ArquiteturaTest {
             // Lista de espera da landing (V138): sem login nem cookie, CORS só do www, Turnstile do www, limite por IP e por e-mail.
             "ListaDeEsperaController",
             // CEP do passo Endereço do cadastro de treinador (15/12): sem login, CEP no corpo, limite por IP, 404 com o cadastro fechado.
-            "CepDoCadastroController");
+            "CepDoCadastroController",
+            // Reserva online (V350/V351): sem login; código do link no caminho, credencial no corpo, limite por IP e por e-mail.
+            "ReservaPublicaController");
 
     @BeforeAll
     static void importar() {
