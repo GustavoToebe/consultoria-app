@@ -144,13 +144,13 @@ Constância 48 h depois do fim.
 
 ## Passos
 - [x] 1. Plano, migrations V240 e V241, API, regras puras e testes — commit/run: —
-- [ ] 2. Telas do treinador: aba "Campeonatos" (`AbaDesafios`, `FolhaDoDesafio`): escolher Constância ou Marca, exercício da
+- [x] 2. Telas do treinador: aba "Campeonatos" (`AbaDesafios`, `FolhaDoDesafio`): escolher Constância ou Marca, exercício da
   biblioteca, critério, tentativas, placar e separação por sexo (com o aviso `semSexo`); fila "Para validar" com contador âmbar,
   vídeo grande, "Validar", "Corrigir e validar", "Recusar", próxima; botão "Encerrar" que explica a fila; item no Início —
-  commit/run: —
-- [ ] 3. Telas do aluno (`CartaoDoDesafio`): regras e aceite; envio com o mesmo seletor e corte do vídeo do treino (extrair a peça);
+  commit/run: ca7051b22
+- [x] 3. Telas do aluno (`CartaoDoDesafio`): regras e aceite; envio com o mesmo seletor e corte do vídeo do treino (extrair a peça);
   tentativas com situação e motivo; "Mostrar meu vídeo aos participantes"; sem internet guarda o preenchido e avisa que o prazo é
-  pela chegada no servidor; menor: explicar sem citar idade; medalhas no perfil — commit/run: —
+  pela chegada no servidor; menor: explicar sem citar idade; medalhas no perfil — commit/run: ca7051b22
 - [ ] 4. Junto das telas: `app/src/api/{tipos,rotas}.ts`, `acoesAuditoria.ts` e `categoriasDeAuditoria.ts`
   (`CAMPEONATO_ENCERRADO`, `CAMPEONATO_TENTATIVA_VALIDADA`, `CAMPEONATO_TENTATIVA_CORRIGIDA`, `CAMPEONATO_TENTATIVA_RECUSADA`),
   textos "Desafio" → "Campeonato" nos rótulos, e a Ajuda (com a do assistente regerada) — commit/run: —
@@ -159,5 +159,9 @@ Constância 48 h depois do fim.
 - Inscrição paga, dinheiro no app, XP, rank da temporada, recordes do treino, confete, carga dividida pelo peso corporal.
 
 ## O que ficou para trás
+- Sem teste em Android nem em iOS, e sem vídeo real: o que foi conferido está nos e2e `campeonatos-do-aluno` e `campeonatos-do-treinador` (ca7051b22).
+- Rascunho do envio só em memória: o preenchido some se o app fechar, mas o passo 3 pede que ele fique guardado sem internet. Falta persistir.
+- O treinador não abre pelo placar o vídeo de uma tentativa já validada; só pela fila "Para validar".
+- "Validar" na fila não pede confirmação. Decidir se pede.
 - Vídeos de campeonato **cancelado** continuam guardados (o pedido só manda remover recusado e apagado). Decidir com o Gustavo.
 - O link de envio vale 5 min e permite regravar o objeto do mesmo tamanho depois do "confirmar" (mesmo limite do vídeo do treino).

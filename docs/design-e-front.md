@@ -308,7 +308,7 @@ Duas regras. Plano e passos em `docs/planos/auditoria-cores.md`.
    e alerta têm tom próprio, e desabilitado é cinza.
 2. **Uma cor por situação, e âmbar só para quem precisa agir.** Quem espera vê neutro, e o texto diz quem age. Por
    exemplo, a atualização enviada diz "Enviada · aguardando revisão" ao aluno, em neutro, e "Para revisar" ao
-   treinador, em âmbar.
+   treinador, em âmbar. Campeonato de marca depois do fim, à espera de encerrar: "Em validação" é neutro para o aluno e âmbar para a equipe, que valida e encerra.
 
    **Exceção: status de cobrança** (Gustavo, 03/11). Segue os três tons que aluno e treinador já conhecem de outros
    apps, mesmo para quem só espera: A vencer `atencao`, Vencida `perigo`, Paga `sucesso`, Cancelada e Isenta `neutro`
