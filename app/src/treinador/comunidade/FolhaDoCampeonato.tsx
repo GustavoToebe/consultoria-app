@@ -27,7 +27,7 @@ export function FolhaDoCampeonato({ desafio: d, acoes, aoFechar }: { desafio: De
       <View style={estilos.secoes}>
         {aviso ? <Alerta tom="atencao" texto={aviso} /> : null}
         {comecou || d.placar.length ? <PlacarDoCampeonato desafio={d} /> : null}
-        {d.paraConferir.length ? (
+        {d.paraConferir?.length ? (
           <View>
             <SubtituloDeDados>Para conferir</SubtituloDeDados>
             <Texto variante="suave">Sem o horário da conclusão, estes treinos ficaram fora do placar.</Texto>

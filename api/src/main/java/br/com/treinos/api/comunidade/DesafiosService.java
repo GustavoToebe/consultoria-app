@@ -18,6 +18,7 @@ import br.com.treinos.api.comunidade.dto.ComunidadeDtos.ParaConferir;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.MarcaDoDesafio;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.MedalhaResponse;
 import br.com.treinos.api.comunidade.dto.ComunidadeDtos.TentativaExportada;
+import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.notificacoes.NotificacaoService;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -400,7 +401,8 @@ public class DesafiosService {
             return new DesafioResponse(d.getId(), d.getTitulo(), d.getDescricao(), d.getPremio(), d.getEmpate(), d.getInicio(),
                     d.getFim(), d.sincronizaAte(), d.getPodId(), d.getPodId() == null ? null : grupos.get(d.getPodId()),
                     situacao.name(), contados.size(), meu != null, colocados, d.getPremioEntregueEm(), d.getRevisao(),
-                    comPlacar && equipe && !marca ? paraConferir(d, contados, porId, nomeCompleto) : List.of(),
+                    comPlacar && equipe && !marca && AcessoAtual.pode("REGISTRO_LER")
+                            ? paraConferir(d, contados, porId, nomeCompleto) : List.of(),
                     d.getTipo().name(), regras,
                     paraOAluno ? RegrasDoPerfil.maiorDeIdade(eu.getDataNascimento(), hoje) : null,
                     (paraOAluno && meu != null) ? meu.isMostrarVideo() : null,
@@ -491,17 +493,21 @@ public class DesafiosService {
         return feitos.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().size()));
     }
 
-    /** Só a equipe, depois do corte: os treinos sem o horário da conclusão (anteriores à V260), que ficaram fora do placar. */
+    /**
+     * Só quem lê registros ({@code REGISTRO_LER}), depois do corte e dos alunos cujo nome completo o membro vê: os treinos sem o
+     * horário da conclusão, que ficaram fora do placar. A lista é a do fechamento do resultado (até ele, a de agora).
+     */
     private List<ParaConferir> paraConferir(ComunidadeDesafio d, List<ComunidadeDesafioParticipante> quem, Map<UUID, Aluno> porId,
                                             Set<UUID> nomeCompleto) {
         if (quem.isEmpty() || Instant.now().isBefore(d.sincronizaAte())) {
             return List.of();
         }
-        List<UUID> ids = quem.stream().map(ComunidadeDesafioParticipante::getAlunoId).toList();
-        return doPeriodo(quem, sessoes.semComprovacaoEm(ids, d.getInicio(), d.getFim(), d.sincronizaAte())).stream()
+        List<UUID> ids = quem.stream().map(ComunidadeDesafioParticipante::getAlunoId).filter(nomeCompleto::contains).toList();
+        Instant fechadoEm = d.getEncerradoEm() == null ? Instant.now() : d.getEncerradoEm();
+        return doPeriodo(quem, sessoes.semComprovacaoEm(ids, d.getInicio(), d.getFim(), d.sincronizaAte(), fechadoEm)).stream()
                 .collect(Collectors.toMap(s -> s.getAlunoId() + " " + identidade(s), Function.identity(), (a, b) -> a)).values()
                 .stream()
-                .map(s -> new ParaConferir(nome(porId.get(s.getAlunoId()), !nomeCompleto.contains(s.getAlunoId())), s.getData()))
+                .map(s -> new ParaConferir(porId.get(s.getAlunoId()).getNome(), s.getData()))
                 .sorted(Comparator.comparing(ParaConferir::data).thenComparing(ParaConferir::nome, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }

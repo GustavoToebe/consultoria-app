@@ -170,6 +170,16 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
                 Timestamp.from(em), alunos.getFirst(), data);
     }
 
+    /** Membro da equipe com o perfil pedido, já logado. */
+    private JsonNode membro(String email, Set<String> permissoes, boolean soAlunosProprios) throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes", permissoes,
+                "soAlunosProprios", soAlunosProprios), 200).get("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin,
+                Map.of("nome", "Membro fictício", "email", email, "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.get("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
     private String sessaoDoTreino() throws Exception {
         return api.get("/aluno/painel", logins.getFirst(), 200).get("treino").get("conteudo").get("sessoes").get(0).get("uid")
                 .asString();
@@ -301,7 +311,8 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         assertThat(aberto.get("paraConferir").get(0).get("data").asString()).isEqualTo(duvidoso.toString());
         assertThat(aluno(0, id).get("paraConferir")).isEmpty();
 
-        apuracao.apurar(corte.plusSeconds(1));
+        // Fecha depois da gravação duvidosa (corte + 60 s): a lista para conferir é a do fechamento.
+        apuracao.apurar(corte.plusSeconds(120));
         api.post(EQUIPE + "/" + id + "/premio-entregue", admin, Map.of(), 200);
         String entregue = equipe(id).get("premioEntregueEm").asString(); // relido do banco (microssegundos)
         JsonNode revisado = api.put(EQUIPE + "/" + id + "/revisao", admin, Map.of("texto", "Treino conferido com a aluna."), 200);
@@ -309,6 +320,96 @@ class DesafiosIntegrationTest extends AbstractIntegrationTest {
         assertThat(revisado.get("premioEntregueEm").asString()).isEqualTo(entregue);
         assertThat(placar(revisado)).containsExactly("1 Ana Alfa Fictício 1", "2 Bia Beta Fictício 0");
         assertThat(revisado.get("paraConferir")).hasSize(1);
+    }
+
+    @Test
+    void semTransicaoOQueEstavaConcluidoNoCorteContaMesmoDepoisDeEditado() throws Exception {
+        String id = publicado(null);
+        aderir(0, id, hoje.minusDays(12));
+        Instant corte = terminado(id);
+        String uid = sessaoDoTreino();
+        LocalDate dia = hoje.minusDays(6);
+        api.marcarSerie(logins.getFirst(), versao, uid, dia);
+        UUID registro = UUID.randomUUID();
+        Instant noAparelho = Instant.now().minusSeconds(600);
+        enviar(registro, uid, dia, true, null, noAparelho);
+        chegouEm(dia, corte.minusSeconds(3600));
+        jdbc.update("delete from sessao_concluida_transicao where sessao_concluida_id = ?", registro); // como grava a API anterior
+        assertThat(placar(equipe(id))).containsExactly("1 Ana Alfa Fictício 1");
+
+        enviar(registro, uid, dia, true, "Nota fictícia.", noAparelho.plusSeconds(60));
+
+        assertThat(jdbc.queryForList("select treino_concluido and not em_exato and em = ? from sessao_concluida_transicao "
+                + "where sessao_concluida_id = ?", Boolean.class, Timestamp.from(corte.minusSeconds(3600)), registro))
+                .containsExactly(true);
+        assertThat(placar(equipe(id))).containsExactly("1 Ana Alfa Fictício 1");
+        assertThat(equipe(id).get("paraConferir")).isEmpty();
+    }
+
+    @Test
+    void reabertaSemTransicaoAntesDoCorteNaoContaNemDepoisDeEditada() throws Exception {
+        String id = publicado(null);
+        aderir(0, id, hoje.minusDays(12));
+        Instant corte = terminado(id);
+        String uid = sessaoDoTreino();
+        LocalDate dia = hoje.minusDays(6);
+        // Transição "concluída" copiada pela V260; a API anterior reabriu a linha antes do corte, sem transição.
+        UUID registro = linha(0, versao, UUID.fromString(uid), dia, false, false, corte.minusSeconds(9000), corte.minusSeconds(3600));
+        transicao(registro, corte.minusSeconds(7200), false);
+        assertThat(placar(equipe(id))).containsExactly("1 Ana Alfa Fictício 0");
+
+        enviar(registro, uid, dia, false, "Nota fictícia.", Instant.now().plusSeconds(60));
+
+        assertThat(transicoes(dia)).containsExactly(true, false);
+        assertThat(placar(equipe(id))).containsExactly("1 Ana Alfa Fictício 0");
+        assertThat(equipe(id).get("paraConferir")).isEmpty();
+    }
+
+    @Test
+    void concluidaSemTransicaoDepoisDoCorteVaiParaConferirEAListaCongelaNoFechamento() throws Exception {
+        String id = publicado(null);
+        aderir(0, id, hoje.minusDays(12));
+        Instant corte = terminado(id);
+        String uid = sessaoDoTreino();
+        LocalDate dia = hoje.minusDays(6);
+        UUID registro = linha(0, versao, UUID.fromString(uid), dia, true, false, corte.minusSeconds(9000), corte.plusSeconds(60));
+        assertThat(placar(equipe(id))).containsExactly("1 Ana Alfa Fictício 0");
+        assertThat(equipe(id).get("paraConferir")).hasSize(1);
+        assertThat(equipe(id).get("paraConferir").get(0).get("data").asString()).isEqualTo(dia.toString());
+
+        apuracao.apurar(corte.plusSeconds(120));
+        // Gravada depois do fechamento: não entra na lista de um resultado já congelado.
+        linha(0, versao, UUID.randomUUID(), hoje.minusDays(7), true, false, corte.minusSeconds(9000), corte.plusSeconds(600));
+        // A edição depois do fechamento guarda o estado antigo como transição: a duvidosa continua na lista.
+        enviar(registro, uid, dia, true, "Nota fictícia.", Instant.now().plusSeconds(60));
+
+        assertThat(placar(equipe(id))).containsExactly("1 Ana Alfa Fictício 0");
+        assertThat(equipe(id).get("paraConferir")).hasSize(1);
+        assertThat(equipe(id).get("paraConferir").get(0).get("data").asString()).isEqualTo(dia.toString());
+    }
+
+    @Test
+    void paraConferirPedeRegistroLerESoTrazAlunoDeNomeCompletoVisivel() throws Exception {
+        String id = publicado(null);
+        aderir(0, id, hoje.minusDays(12));
+        aderir(1, id, hoje.minusDays(12));
+        Instant corte = terminado(id);
+        for (int i = 0; i < 2; i++) {
+            linha(i, versao, UUID.randomUUID(), hoje.minusDays(6), true, false, corte.minusSeconds(9000), corte.plusSeconds(60));
+        }
+        assertThat(equipe(id).get("paraConferir")).hasSize(2);
+
+        String email = ApiDeTeste.emailUnico("membro");
+        JsonNode semRegistro = membro(email, Set.of("TREINO_LER"), false);
+        assertThat(doDesafio(api.get(EQUIPE, semRegistro, 200), id).get("paraConferir")).isEmpty();
+
+        String emailTravado = ApiDeTeste.emailUnico("travado");
+        JsonNode travado = membro(emailTravado, Set.of("TREINO_LER", "REGISTRO_LER"), true);
+        jdbc.update("update aluno set responsavel_id = (select id from usuario where email = ?) where id = ?", emailTravado,
+                alunos.getFirst());
+        JsonNode lista = doDesafio(api.get(EQUIPE, travado, 200), id).get("paraConferir");
+        assertThat(lista).hasSize(1);
+        assertThat(lista.get(0).get("nome").asString()).isEqualTo("Ana Alfa Fictício");
     }
 
     @Test

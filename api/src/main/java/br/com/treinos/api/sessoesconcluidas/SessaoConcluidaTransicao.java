@@ -12,8 +12,8 @@ import java.util.UUID;
 
 /**
  * Quando a sessão passou a contar como treino concluído, ou deixou de contar (V260). Só leitura pelo JPA: grava o
- * {@link SessaoConcluidaUpsert}, na transação do registro. {@code emExato} falso = registro anterior à V260, em que {@code em} é a
- * última gravação conhecida (o treino estava concluído até ali; o instante da conclusão não existe).
+ * {@link SessaoConcluidaUpsert}, na transação do registro. {@code emExato} falso = estado gravado sem transição (registro anterior
+ * à V260 ou feito pela API anterior), em que {@code em} é a última gravação conhecida: o instante da mudança não existe.
  */
 @Entity
 @Immutable

@@ -436,7 +436,7 @@ public final class ComunidadeDtos {
     public record MarcaDoDesafio(UUID exercicioId, String exercicioNome, String criterio, BigDecimal cargaDefinidaKg,
                                  int tentativasMaximas, boolean placarEscondido, boolean separaPorSexo) {}
 
-    /** Treino fora do placar por não haver o horário da conclusão (registro anterior à V260), para a equipe conferir. */
+    /** Treino fora do placar por não haver o horário da conclusão (gravado sem transição ou anterior à V260), para a equipe conferir. */
     public record ParaConferir(String nome, java.time.LocalDate data) {}
 
     /**

@@ -59,22 +59,28 @@ public interface SessaoConcluidaRepository extends JpaRepository<SessaoConcluida
     List<SessaoConcluida> concluidasDosAlunos(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
 
     /**
-     * Desafios: sessões destes alunos em [{@code de}, {@code ate}] que contavam como treino concluído no instante {@code corte}, pela
-     * última transição que o servidor gravou antes dele. O que mudou depois (nota, reabertura, nova conclusão) não vale.
+     * Desafios: sessões destes alunos em [{@code de}, {@code ate}] que contavam como treino concluído no instante {@code corte}. A linha
+     * sem mudança desde o corte responde por si; a que mudou depois, pela última transição anterior a ele (o que veio depois, como
+     * nota, reabertura ou nova conclusão, não vale).
      */
     @Query("select s from SessaoConcluida s where s.alunoId in :alunoIds and s.data between :de and :ate "
+            + "and ((s.atualizadoEm < :corte and " + TREINO_CONCLUIDO + ") or (s.atualizadoEm >= :corte "
             + "and exists (select 1 from SessaoConcluidaTransicao t where t.sessaoConcluidaId = s.id and t.treinoConcluido = true "
-            + "and t.id = (select max(u.id) from SessaoConcluidaTransicao u where u.sessaoConcluidaId = s.id and u.em < :corte))")
+            + "and t.id = (select max(u.id) from SessaoConcluidaTransicao u where u.sessaoConcluidaId = s.id and u.em < :corte))))")
     List<SessaoConcluida> contavamEm(Collection<UUID> alunoIds, LocalDate de, LocalDate ate, java.time.Instant corte);
 
     /**
-     * Registros anteriores à V260 cuja única prova de conclusão é posterior ao {@code corte}, embora já existissem antes dele: não
-     * dá para saber se estavam concluídos no corte. Ficam fora do placar e vão para a equipe conferir.
+     * Sessões que já existiam no {@code corte} e cuja única prova de conclusão é uma gravação entre ele e {@code fechadoEm} (o
+     * fechamento do resultado), sem o instante exato: não dá para saber se estavam concluídas no corte. Ficam fora do placar e vão
+     * para a equipe conferir.
      */
     @Query("select s from SessaoConcluida s where s.alunoId in :alunoIds and s.data between :de and :ate and s.criadoEm < :corte "
-            + "and exists (select 1 from SessaoConcluidaTransicao t where t.sessaoConcluidaId = s.id and t.emExato = false "
-            + "and t.em >= :corte)")
-    List<SessaoConcluida> semComprovacaoEm(Collection<UUID> alunoIds, LocalDate de, LocalDate ate, java.time.Instant corte);
+            + "and (exists (select 1 from SessaoConcluidaTransicao t where t.sessaoConcluidaId = s.id and t.treinoConcluido = true "
+            + "and t.emExato = false and t.em >= :corte and t.em < :fechadoEm) "
+            + "or (" + TREINO_CONCLUIDO + " and s.atualizadoEm >= :corte and s.atualizadoEm < :fechadoEm "
+            + "and not exists (select 1 from SessaoConcluidaTransicao v where v.sessaoConcluidaId = s.id)))")
+    List<SessaoConcluida> semComprovacaoEm(Collection<UUID> alunoIds, LocalDate de, LocalDate ate, java.time.Instant corte,
+                                           java.time.Instant fechadoEm);
 
     /** A sessão concluída com trava: marcar o "Visto" duas vezes ao mesmo tempo fica em série (e não duplica). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
