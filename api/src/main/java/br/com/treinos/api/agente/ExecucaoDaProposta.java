@@ -1,5 +1,6 @@
 package br.com.treinos.api.agente;
 
+import br.com.plataforma.comum.web.ConflictException;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -24,7 +25,9 @@ public class ExecucaoDaProposta implements WebMvcConfigurer {
             public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
                 // o despacho de erro repete os cabeçalhos do pedido original
                 if (request.getHeader(CABECALHO) != null && request.getDispatcherType() == DispatcherType.REQUEST) {
-                    throw PropostasDoAgente.aposentada();
+                    // o app antigo já trata este código como "não foi feito"
+                    throw new ConflictException("O assistente não executa mais esta ação. Faça pela tela; nada foi alterado.",
+                            "PROPOSTA_EXPIRADA");
                 }
                 return true;
             }

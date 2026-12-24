@@ -2820,38 +2820,29 @@ export interface AlteracaoDoAgente {
   aPublicar: boolean;
 }
 
-/** O que o assistente preparou para publicar; nada foi publicado. `versao`: a do rascunho que ele conferiu. */
-export interface PublicacaoDoAgente {
+export interface DiferencaDoPlano {
+  onde: string;
+  /** Nulo = não existia. */
+  antes: string | null;
+  /** Nulo = sai do plano. */
+  depois: string | null;
+}
+/** `VENCIDA` e `CONFLITO` (o plano mudou depois da prévia) não dão mais para aplicar. */
+export type SituacaoDaProposta = 'ABERTA' | 'APLICADA' | 'RECUSADA' | 'VENCIDA' | 'CONFLITO';
+/** Alteração no rascunho que o assistente propôs (`docs/planos/seguranca-over.md`): nada muda antes de a pessoa aplicar. */
+export interface PropostaDoPlano {
+  id: string;
   tipo: 'TREINO' | 'DIETA';
   planoId: string;
   alunoId: string;
-  titulo: string;
-  versao: number;
-  aPublicar: boolean;
-}
-
-export type AcaoSensivel = 'COBRANCA_VENCIMENTO' | 'COBRANCA_PAGAMENTO' | 'TREINO_EXCLUIR' | 'DIETA_EXCLUIR' | 'ACESSO_DESATIVAR' | 'ACESSO_REATIVAR';
-export type SituacaoDaAcao = 'PROPOSTA' | 'CONFIRMADA' | 'LIBERADA' | 'EXECUTANDO' | 'EXECUTADA' | 'FALHOU' | 'RECUSADA' | 'EXPIRADA';
-/** Ação sensível que o assistente propôs (`docs/planos/assistente-acoes-sensiveis.md`); nada muda antes das duas confirmações. */
-export interface AcaoDoAgente {
-  id: string;
-  acao: AcaoSensivel;
-  area: 'DINHEIRO' | 'EXCLUSAO' | 'PERMISSOES';
-  alunoId: string;
-  titulo: string;
-  /** "Ana Souza · treino "Ciclo 1"", do banco com a permissão de agora; sem ela, nulo e `efeito` vazio. */
-  alvo: string | null;
-  efeito: string[];
-  /** A pessoa digita o nome do aluno para confirmar. */
-  exigeNome: boolean;
-  situacao: SituacaoDaAcao;
+  aluno: string;
+  plano: string;
+  diferencas: DiferencaDoPlano[];
+  situacao: SituacaoDaProposta;
   expiraEm: string;
-}
-/** O que o app faz UMA vez depois da segunda confirmação, na rota comum. `corpo` nulo = sem corpo. */
-export interface RequisicaoDaAcao {
-  metodo: 'POST' | 'DELETE';
-  caminho: string;
-  corpo: Record<string, unknown> | null;
+  /** Depois de aplicada: o registro que o Desfazer usa. */
+  alteracaoId: string | null;
+  desfeita: boolean;
 }
 
 export interface SaldoDoAgente {
@@ -2871,9 +2862,7 @@ export interface RespostaDoAgente {
   /** O que ele fez, em ordem ("Trocou Supino reto por Supino inclinado"). Só vem aqui, nunca no `GET` da conversa. */
   etapas: string[];
   alteracoes: AlteracaoDoAgente[];
-  publicacoes: PublicacaoDoAgente[];
-  acoes: AcaoDoAgente[];
-  preferenciaSalva: { id: string; texto: string } | null;
+  proposta: PropostaDoPlano | null;
   creditos: Pick<SaldoDoAgente, 'disponivelTotal' | 'disponivelMensal' | 'saldoAvulso' | 'percentualDisponivel'> & { consumidos: number };
 }
 
@@ -2882,7 +2871,7 @@ export interface ConversaDoAgente {
   /** O aluno fixado na criação; nulo = conversa geral. */
   alunoContextoId: string | null;
   /** `oculta`: o acesso de agora não permite mais ler; vem sem `texto`. */
-  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; oculta?: boolean; criadoEm: string; alteracoes: AlteracaoDoAgente[]; publicacoes: PublicacaoDoAgente[]; acoes: AcaoDoAgente[] }[];
+  mensagens: { id: string; papel: 'USUARIO' | 'ASSISTENTE'; texto: string | null; oculta?: boolean; criadoEm: string; alteracoes: AlteracaoDoAgente[]; proposta: PropostaDoPlano | null }[];
 }
 
 /** Uma linha de `GET /agente/conversas`: só as da própria pessoa. `titulo` = o começo do primeiro pedido. */

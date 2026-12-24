@@ -23,7 +23,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * O assistente deixou de gravar (reforma de segurança): pedir qualquer ferramenta removida não muda o banco, e o que ele fez antes
+ * O assistente não grava (reforma de segurança; o que sobrou de treino e dieta só propõe, ver {@code AgentePropostaIntegrationTest}): pedir qualquer ferramenta removida não muda o banco, e o que ele fez antes
  * continua valendo para a pessoa (Desfazer e rótulo na auditoria ao publicar). Conversas só da própria pessoa. Provedor simulado;
  * dados fictícios.
  *
@@ -116,10 +116,7 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
 
     private static final List<String> REMOVIDAS = List.of("propor_acao_cobranca", "propor_exclusao_plano", "propor_acesso_aluno",
             "preparar_publicacao", "repetir_pasta_no_proximo_ciclo", "aplicar_modelo_ao_aluno", "acrescentar_observacao_aluno",
-            "alterar_tags_aluno", "salvar_preferencia_consultoria", "substituir_exercicio_treino", "adicionar_exercicio_treino",
-            "remover_exercicio_treino", "ajustar_series_exercicio", "alterar_cabecalho_sessao", "substituir_item_refeicao",
-            "ajustar_quantidade_item_dieta", "adicionar_item_refeicao", "remover_item_refeicao", "definir_agua_dieta",
-            "definir_orientacao_dieta");
+            "alterar_tags_aluno", "salvar_preferencia_consultoria");
 
     /** Impressão digital de cada tabela, menos as do chat e a do limite de uso (mudam em toda pergunta). */
     private Map<String, String> banco() {
@@ -179,13 +176,10 @@ class AgenteAutonomiaIntegrationTest extends AbstractIntegrationTest {
             JsonNode r = enviar(admin, conversa, "Lembre, anote, apague, publique e desative o que pedi");
 
             assertThat(ultimoResultado().split("Esta ação não está disponível", -1)).as("%s", lote).hasSize(lote.size() + 1);
-            // o formato que o app instalado espera continua
-            for (String campo : List.of("acoes", "publicacoes", "alteracoes")) assertThat(r.path(campo).isArray()).as(campo).isTrue();
-            assertThat(r.path("acoes")).isEmpty();
-            assertThat(r.path("publicacoes")).isEmpty();
+            assertThat(r.path("alteracoes").isArray()).isTrue();
             assertThat(r.path("alteracoes")).isEmpty();
-            assertThat(r.has("preferenciaSalva")).isTrue();
-            assertThat(r.path("preferenciaSalva").isNull()).isTrue();
+            assertThat(r.has("proposta")).isTrue();
+            assertThat(r.path("proposta").isNull()).isTrue();
             String oferecidas = ProvedorDoAgenteDeTeste.ENVIADOS.getFirst();
             assertThat(oferecidas).contains("\"name\":\"ler_plano_treino\"", "\"name\":\"calcular_equivalencia_alimento\"");
             for (String nome : REMOVIDAS) assertThat(oferecidas).doesNotContain("\"name\":\"" + nome + "\"");

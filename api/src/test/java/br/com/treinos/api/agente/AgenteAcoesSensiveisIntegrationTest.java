@@ -126,19 +126,18 @@ class AgenteAcoesSensiveisIntegrationTest extends AbstractIntegrationTest {
             recusada(executar(admin, "DELETE", "/planos-treino/" + plano, null, cabecalho));
         }
 
-        // As rotas do cartão recusam igual para o dono, para outra consultoria e para id que não existe.
+        // As rotas de proposta são as do rascunho agora: o id de um cartão antigo não existe para ninguém.
         for (JsonNode login : List.of(admin, api.novoTreinador())) {
             for (String id : List.of(vencimento, UUID.randomUUID().toString())) {
                 String rota = "/agente/propostas/" + id;
-                api.get(rota, login, 409);
-                api.post(rota + "/confirmar", login, Map.of("etapa", 1), 409);
-                api.post(rota + "/confirmar", login, Map.of("etapa", 2), 409);
-                api.post(rota + "/recusar", login, null, 409);
+                api.get(rota, login, 404);
+                api.post(rota + "/confirmar", login, null, 404);
+                api.post(rota + "/recusar", login, null, 404);
             }
         }
         api.get("/agente/conversas/" + conversa, admin, 200).path("mensagens").forEach(m -> {
-            assertThat(m.path("acoes").isArray()).isTrue();
-            assertThat(m.path("acoes")).isEmpty();
+            assertThat(m.has("acoes")).isFalse();
+            assertThat(m.path("proposta").isNull()).isTrue();
         });
 
         assertThat(cobranca(aluno).path("vencimento").asString()).isEqualTo(HOJE.plusDays(11).toString());

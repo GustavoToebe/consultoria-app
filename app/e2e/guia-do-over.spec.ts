@@ -28,7 +28,7 @@ for (const largura of [390, 1280]) {
       await botao(page).click();
       const p = painel(page, largura);
       await expect(p.getByRole('group', { name: 'O que dá para pedir' }).getByRole('button')).toHaveCount(4);
-      for (const frase of ['Só consulta: não muda nada', 'Responde só o que o seu perfil pode ver', 'Quem envia o pedido é você']) await expect(p.getByText(frase, { exact: true })).toBeVisible();
+      for (const frase of ['Nada grava sem você aplicar', 'Responde só o que o seu perfil pode ver', 'Quem envia o pedido é você']) await expect(p.getByText(frase, { exact: true })).toBeVisible();
       await capturar(page, `grupos-${largura}`);
 
       // O que é da biblioteca não pergunta de quem é.

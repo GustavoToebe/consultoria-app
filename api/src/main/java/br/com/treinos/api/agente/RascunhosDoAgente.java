@@ -19,11 +19,14 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 /**
- * Plano visto pelo assistente: lê o rascunho e desfaz o que ele alterou quando ainda alterava. O assistente não grava mais; o único
- * caminho que grava aqui é o Desfazer, no RASCUNHO e pelo mesmo serviço da rota do treinador (lock otimista, pasta e ergogênicos).
+ * Plano visto pelo assistente. O modelo só lê; quem grava aqui é a PESSOA, ao confirmar uma proposta ({@link #aplicar}) ou ao
+ * desfazê-la ({@link #desfazer}), sempre no RASCUNHO e pelo mesmo serviço da rota do treinador (lock otimista, pasta e
+ * ergogênicos). Nunca publica.
  */
 @Component
 public class RascunhosDoAgente {
@@ -68,6 +71,48 @@ public class RascunhosDoAgente {
     public boolean aPublicar(String tipo, UUID planoId) {
         var plano = AgenteAlteracao.TREINO.equals(tipo) ? planosDeTreino.findById(planoId) : planosDeDieta.findById(planoId);
         return plano.filter(p -> !p.isArquivado() && (p.getVersaoPublicada() == 0 || p.rascunhoAlteradoDepoisDePublicar())).isPresent();
+    }
+
+    /**
+     * Grava a proposta no rascunho e devolve o registro do Desfazer. O plano tem de estar na versão que a prévia leu; qualquer
+     * mudança depois dela (edição, publicação, remoção) é 409 {@code CONFLITO_EDICAO}. Quem chama confere o dono e o acesso.
+     */
+    @Transactional
+    AgenteAlteracao aplicar(PropostaDePlano p, List<String> descricoes) {
+        if (AgenteAlteracao.TREINO.equals(p.getTipo())) {
+            AcessoAtual.exigir("TREINO_ALTERAR");
+            return aplicar(treinos, ConteudoTreino.class, p, descricoes, c -> c);
+        }
+        AcessoAtual.exigir("DIETA_ALTERAR");
+        // sem a lista de ergogênicos, o serviço mantém a que está no rascunho; o Desfazer faz o mesmo
+        return aplicar(dietas, ConteudoDieta.class, p, descricoes, ConteudoDieta::semErgogenicos);
+    }
+
+    private <C> AgenteAlteracao aplicar(PlanoServiceBase<?, ?, C> servico, Class<C> classe, PropostaDePlano p, List<String> descricoes,
+                                        UnaryOperator<C> semOQueNaoMuda) {
+        if (!naVersao(servico, p)) {
+            throw new ConflictException("O plano mudou depois desta prévia. Peça de novo ao assistente.", "CONFLITO_EDICAO");
+        }
+        var antes = servico.detalhe(p.getPlanoId());
+        var plano = antes.plano();
+        var depois = servico.salvarRascunho(p.getPlanoId(), new SalvarRascunhoRequest<>(plano.titulo(), plano.inicio(), plano.fim(),
+                semOQueNaoMuda.apply(json.readValue(p.getConteudoDepois(), classe)), plano.versao()));
+        AgenteAlteracao a = new AgenteAlteracao(p.getMensagemId(), p.getTipo(), p.getPlanoId(), p.getAlunoId(), plano.titulo(),
+                plano.inicio(), plano.fim(), json.writeValueAsString(semOQueNaoMuda.apply(antes.rascunho())), depois.plano().versao(),
+                Instant.now());
+        a.registrar(depois.plano().versao(), json.writeValueAsString(descricoes), "[]");
+        return alteracoes.save(a);
+    }
+
+    /** O plano da proposta ainda é do aluno, não foi removido e não mudou desde a prévia. */
+    @Transactional(readOnly = true)
+    public boolean naVersao(PropostaDePlano p) {
+        return naVersao(AgenteAlteracao.TREINO.equals(p.getTipo()) ? treinos : dietas, p);
+    }
+
+    private static boolean naVersao(PlanoServiceBase<?, ?, ?> servico, PropostaDePlano p) {
+        return servico.listar(p.getAlunoId()).stream()
+                .anyMatch(x -> x.id().equals(p.getPlanoId()) && x.versao() != null && x.versao() == p.getVersaoBase());
     }
 
     /**
