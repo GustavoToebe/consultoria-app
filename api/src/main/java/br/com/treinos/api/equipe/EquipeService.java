@@ -35,10 +35,13 @@ public class EquipeService {
     private final PermissoesDoUsuario permissoesDoUsuario;
     private final br.com.treinos.api.conta.PlanoDaConsultoria plano;
     private final br.com.treinos.api.push.PushService push;
+    private final br.com.treinos.api.profissionais.PerfilProfissionalService perfisPublicos;
     public EquipeService(PerfilRepository perfis,UsuarioRepository usuarios,UsuarioConviteRepository convites,
                         ConsultoriaRepository consultorias,Autenticador autenticador,
                         PasswordEncoder senhas,@Value("${treinos.app-url}") String appUrl,br.com.treinos.api.auditoria.Auditoria auditoria,PermissoesDoUsuario permissoesDoUsuario,
-                        br.com.treinos.api.conta.PlanoDaConsultoria plano,br.com.treinos.api.push.PushService push) {
+                        br.com.treinos.api.conta.PlanoDaConsultoria plano,br.com.treinos.api.push.PushService push,
+                        br.com.treinos.api.profissionais.PerfilProfissionalService perfisPublicos) {
+        this.perfisPublicos=perfisPublicos;
         this.plano=plano;this.push=push;this.auditoria=auditoria;this.permissoesDoUsuario=permissoesDoUsuario;
         this.perfis=perfis;this.usuarios=usuarios;this.convites=convites;this.consultorias=consultorias;
         this.autenticador=autenticador;this.senhas=senhas;this.appUrl=appUrl.replaceAll("/+$","");
@@ -78,7 +81,9 @@ public class EquipeService {
         p.alterar(r.nome().trim(),Buscas.opcional(r.descricao()),ativo,permissoes);
         p.travarNosAlunosProprios(trava);
         if(perdeAcesso) usuarios.findByConsultoriaIdAndPerfilId(TenantContext.get(),p.getId()).forEach(m -> { m.invalidarCredenciais();autenticador.encerrarSessoes(m.getId().toString());push.apagarDoUsuario(TenantContext.get(),m.getId()); });
-        return perfilResponse(perfis.saveAndFlush(p));
+        var gravado=perfis.saveAndFlush(p);
+        if(perdeAcesso) perfisPublicos.despublicarSemAcesso();
+        return perfilResponse(gravado);
     }
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="PERFIL_DUPLICADO",entidade="PERFIL",resumo="Duplicou um perfil.")
@@ -174,7 +179,9 @@ public class EquipeService {
         if(troca || desativar) { autenticador.encerrarSessoes(u.getId().toString());push.apagarDoUsuario(TenantContext.get(),u.getId()); }
         if(troca) auditoria.registrarEvento("USUARIO_PERFIL_ALTERADO","USUARIO",u.getId(),"Trocou o perfil de um membro.");
         if(desativar) auditoria.registrarEvento("USUARIO_DESATIVADO","USUARIO",u.getId(),"Desativou um membro.");
-        usuarios.saveAndFlush(u);return usuarioResponse(u);
+        usuarios.saveAndFlush(u);
+        if(troca || desativar) perfisPublicos.despublicarSemAcesso();
+        return usuarioResponse(u);
     }
     /** O que a tela de aceite mostra além da marca: o papel (nome do perfil), o e-mail convidado e se o aceite pede o código. */
     public record ConviteParaATela(String papel,String email,boolean exigeCodigo) {

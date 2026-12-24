@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PERMISSOES_TREINADOR, simularApi, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { estadoFinanceiro, LEMBRETES_PADRAO, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Financeiro › Lembretes (28/11; reorganizada em 11/12): uma pilha de linhas na largura da área. 1) "Lembretes por e-mail",
@@ -13,7 +14,7 @@ import { estadoFinanceiro, LEMBRETES_PADRAO, rotasDoFinanceiro, sessaoComFinance
  */
 
 async function caixa(alvo: Locator) {
-  const c = await alvo.boundingBox();
+  const c = await caixaParada(alvo);
   if (!c) throw new Error('elemento sem caixa');
   return c;
 }

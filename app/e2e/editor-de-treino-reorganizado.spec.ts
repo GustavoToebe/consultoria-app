@@ -7,6 +7,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } fr
 import { confereValidacao } from './barra-do-editor-apoio';
 import { ALUNO_ID, BIBLIOTECA, conteudoDoPlano, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { esperarSelos, linhaDoCabecalho, totaisDoCabecalho } from './selosDeContagem';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Editor de treino reorganizado (passos 3 e 5 de `docs/planos/editor-de-treino-reorganizado.md`), sem capturas (decisão do
@@ -101,7 +102,7 @@ test.describe('PC (1280)', () => {
     await expect(bloco(page, 1)).toHaveAccessibleName(/^Série 1 · FS, 3 séries, repetições .*, Varia entre as séries: carga/);
     await expect(page.getByText('· 5 no total', { exact: true })).toBeVisible();
     // Uma linha por bloco, empilhadas, com 44 px ou mais.
-    const [a, b] = [await bloco(page, 1).boundingBox(), await bloco(page, 2).boundingBox()];
+    const [a, b] = [await caixaParada(bloco(page, 1)), await caixaParada(bloco(page, 2))];
     expect(b!.y).toBeGreaterThan(a!.y + a!.height - 1);
     expect(a!.height).toBeGreaterThanOrEqual(44);
 
@@ -167,7 +168,7 @@ test.describe('PC (1280)', () => {
     await expect(bloco(page, 2)).toHaveAttribute('aria-expanded', 'true');
     const focado = page.locator(':focus');
     await expect(focado).toHaveAttribute('aria-invalid', 'true');
-    const caixa = (await focado.boundingBox())!;
+    const caixa = (await caixaParada(focado))!;
     expect(caixa.y).toBeGreaterThanOrEqual(await baseDaBarra(page));
     expect(caixa.y + caixa.height).toBeLessThanOrEqual(900);
     expect(api.errosDaPagina).toEqual([]);
@@ -200,7 +201,7 @@ test.describe('PC (1280)', () => {
     await page.getByRole('button', { name: 'Adicionar sessão', exact: true }).click();
     await expect(page.getByText('Monte esta sessão', { exact: true })).toBeVisible();
     await expect(page.getByText('Adicione exercícios ou comece com um modelo pronto.', { exact: true })).toBeVisible();
-    const ordem = await Promise.all(['Adicionar exercício', 'Usar modelo', 'Adicionar cardio'].map(async (n) => (await page.getByRole('button', { name: n, exact: true }).boundingBox())!));
+    const ordem = await Promise.all(['Adicionar exercício', 'Usar modelo', 'Adicionar cardio'].map(async (n) => (await caixaParada(page.getByRole('button', { name: n, exact: true })))!));
     const antes = (x: { x: number; y: number }, y: { x: number; y: number }) => x.y < y.y || (x.y === y.y && x.x < y.x);
     expect(antes(ordem[0], ordem[1]) && antes(ordem[1], ordem[2])).toBe(true);
     await expect(page.getByText(/^0 exercícios/)).toHaveCount(0);
@@ -245,13 +246,13 @@ test.describe('PC (1280)', () => {
     await expect(blocos(page)).toHaveCount(7);
     await expect(page.getByText('· 7 no total', { exact: true })).toBeVisible();
     // 16/11: com base 0 o Tipo ficava com ~60 px e quebrava em seis linhas; o cabeçalho tem a largura da coluna.
-    expect((await page.getByText('Tipo', { exact: true }).first().boundingBox())!.width).toBeGreaterThanOrEqual(140);
+    expect((await caixaParada(page.getByText('Tipo', { exact: true }).first()))!.width).toBeGreaterThanOrEqual(140);
     await page.getByRole('button', { name: /^Exercício 14 de 14:/ }).click();
     await expect(page.getByRole('button', { name: /^Exercício 14 de 14:/ })).toHaveAttribute('aria-current', 'true');
     // O topo do inspetor (nome e primeira linha da tabela) fica à vista, abaixo da barra grudada.
     const nome = page.locator('#inspetor-do-exercicio').getByText(/^Exercício 14 de 14/).first();
     await expect(nome).toBeInViewport();
-    expect((await nome.boundingBox())!.y).toBeGreaterThanOrEqual(await baseDaBarra(page));
+    expect((await caixaParada(nome))!.y).toBeGreaterThanOrEqual(await baseDaBarra(page));
     await expect(bloco(page, 1)).toBeInViewport();
     expect(await semRolagemLateral(page)).toBe(true);
     expect(api.errosDaPagina).toEqual([]);
@@ -279,20 +280,20 @@ test.describe('PC (1280)', () => {
 
   test('ajustes de 11/11: "Criar grupo" embaixo de "Modelos prontos", "Editar sessão" na largura da sessão e "Nome de exibição" sem vão', async ({ page }) => {
     const api = await abrirPlano(page);
-    const [modelos, grupo] = [await page.getByRole('button', { name: 'Modelos prontos', exact: true }).boundingBox(), await page.getByRole('button', { name: 'Criar grupo', exact: true }).boundingBox()];
+    const [modelos, grupo] = [await caixaParada(page.getByRole('button', { name: 'Modelos prontos', exact: true })), await caixaParada(page.getByRole('button', { name: 'Criar grupo', exact: true }))];
     expect(grupo!.y).toBeGreaterThan(modelos!.y + modelos!.height - 1);
     expect(Math.abs(grupo!.x - modelos!.x)).toBeLessThanOrEqual(1);
 
     await page.getByRole('button', { name: /^Editar sessão/ }).click();
-    const sessao = (await page.locator('[id="sessao-sa"]').boundingBox())!;
-    const observacao = (await page.getByRole('textbox', { name: 'Observação da sessão (opcional)' }).boundingBox())!;
+    const sessao = (await caixaParada(page.locator('[id="sessao-sa"]')))!;
+    const observacao = (await caixaParada(page.getByRole('textbox', { name: 'Observação da sessão (opcional)' })))!;
     expect(observacao.width).toBeGreaterThanOrEqual(sessao.width * 0.9);
 
     await page.getByRole('button', { name: /^Nome de exibição e instruções/ }).click();
-    const [exibicao, paraOAluno] = [await page.getByRole('textbox', { name: 'Nome de exibição' }).boundingBox(), await page.getByRole('textbox', { name: 'Observação para o aluno' }).boundingBox()];
+    const [exibicao, paraOAluno] = [await caixaParada(page.getByRole('textbox', { name: 'Nome de exibição' })), await caixaParada(page.getByRole('textbox', { name: 'Observação para o aluno' }))];
     expect(paraOAluno!.y - (exibicao!.y + exibicao!.height)).toBeLessThan(80);
     // 27/11: Nome e Vídeo dividem a linha; a observação vem logo abaixo, na largura de leitura.
-    const video = (await page.getByRole('textbox', { name: 'Vídeo (link do YouTube, opcional)' }).boundingBox())!;
+    const video = (await caixaParada(page.getByRole('textbox', { name: 'Vídeo (link do YouTube, opcional)' })))!;
     expect(Math.abs(video.y - exibicao!.y)).toBeLessThanOrEqual(1);
     expect(video.x).toBeGreaterThan(exibicao!.x + exibicao!.width - 1);
     expect(api.errosDaPagina).toEqual([]);
@@ -316,7 +317,7 @@ test.describe('celular (390)', () => {
     // Empilhada: sem o cabeçalho das colunas e cada linha cabe na largura.
     await expect(page.getByText('Reps', { exact: true })).toHaveCount(0);
     await expect(page.getByTestId('cabecalho-das-series')).toHaveCount(0);
-    const linha = (await blocos(page).first().boundingBox())!;
+    const linha = (await caixaParada(blocos(page).first()))!;
     expect(linha.x + linha.width).toBeLessThanOrEqual(390);
     expect(await semRolagemLateral(page)).toBe(true);
     expect(api.errosDaPagina).toEqual([]);
@@ -358,7 +359,7 @@ for (const largura of [390, 768, 1280, 1920]) {
       }
       await expect(blocos(page)).toHaveCount(3);
       for (const n of [1, 2, 3]) {
-        const c = (await bloco(page, n).boundingBox())!;
+        const c = (await caixaParada(bloco(page, n)))!;
         expect(c.x).toBeGreaterThanOrEqual(0);
         expect(c.x + c.width).toBeLessThanOrEqual(largura);
       }
@@ -410,7 +411,7 @@ for (const largura of [390, 768]) {
     await page.getByRole('radio', { name: /^1\. / }).click();
     await expect(blocos(page)).toHaveCount(3);
     for (const n of [1, 2, 3]) {
-      const c = (await bloco(page, n).boundingBox())!;
+      const c = (await caixaParada(bloco(page, n)))!;
       expect(c.x + c.width).toBeLessThanOrEqual(largura);
     }
     expect(await semRolagemLateral(page)).toBe(true);
@@ -422,7 +423,7 @@ test('modelo no celular (390): topo com nome, estado e ações sem rolagem later
   await page.setViewportSize({ width: 390, height: 844 });
   const api = await abrirModelo(page);
   for (const nome of ['Editar nome', 'Salvar modelo', 'Aplicar ao aluno']) {
-    const c = (await page.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+    const c = (await caixaParada(page.getByRole('button', { name: nome, exact: true })))!;
     expect(c.x).toBeGreaterThanOrEqual(0);
     expect(c.x + c.width).toBeLessThanOrEqual(390);
   }

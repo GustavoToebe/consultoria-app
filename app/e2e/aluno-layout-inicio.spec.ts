@@ -6,7 +6,7 @@ import type { ItemDaVitrineDoAluno } from '../src/api/vitrineTipos';
 import { ALUNO, erroApi, sessao, simularApi, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { colunasEstaveis, conferirAlturasDeColunas, maiorVazioDentroDosCartoes } from './alturasDeColunas';
-import { conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
+import { caixaParada, conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
 
 /** Fim das colunas vizinhas (px) e vazio embaixo do conteúdo de um cartão (px, com o recuo do cartão). */
 const LIMITE_DAS_COLUNAS = 80;
@@ -272,7 +272,7 @@ test('1920 sem o retorno: sem mapa nem nível; a vitrine na largura toda', async
   await expect(grade(page)).toHaveCount(0);
   // A peça da última coluna depende das alturas medidas (com a Água menor, em 19/12, as Pendências ficam na coluna da esquerda): vale a borda direita mais à direita.
   const v = await caixa(cartaoCom(page, titulo(page, 'Vitrine')));
-  const pecas = (await Promise.all((await page.getByTestId(/^inicio-coluna-/).all()).map((l) => l.boundingBox()))).filter((c) => !!c && c.width > 0) as Caixa[];
+  const pecas = (await Promise.all((await page.getByTestId(/^inicio-coluna-/).all()).map((l) => caixaParada(l)))).filter((c) => !!c && c.width > 0) as Caixa[];
   const direita = Math.max(...pecas.map((c) => c.x + c.width));
   expect(Math.abs(v.x + v.width - direita)).toBeLessThan(3);
 });

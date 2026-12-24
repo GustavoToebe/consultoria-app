@@ -552,3 +552,20 @@ describe('GraficoLinha: série B com marcador quadrado (Histórico do aluno, 04/
     expect(linhas(montarCom({ estiloDaSerieB: 'quadrado' }))[0].props.strokeWidth).toBe(2.5);
   });
 });
+
+describe('GraficoLinha: `preencher` (a lista ao lado, no cartão Peso)', () => {
+  it('toda a vertical do desenho vai em % da caixa, sem altura fixa nem caminho, e o balão abre no ponto', () => {
+    const raiz = montarCom({ preencher: true, segmentos: 'retos', semArea: true, semUltimo: true });
+    expect(linhas(raiz)).toHaveLength(0);
+    for (const c of raiz.root.findAllByType(Svg.Circle)) expect(c.props.cy).toMatch(/^\d+(\.\d+)?%$/);
+    for (const l of raiz.root.findAllByType(Svg.Line)) expect([l.props.y1, l.props.y2].every((y) => /%$/.test(y))).toBe(true);
+    // Três pontos, dois segmentos com a espessura da série, ligados pelos mesmos pontos.
+    const trechos = raiz.root.findAllByType(Svg.Line).filter((l) => l.props.strokeWidth === 2.5);
+    expect(trechos).toHaveLength(2);
+    expect(trechos[0].props.y2).toBe(trechos[1].props.y1);
+    const botoes = obterBotoes(raiz);
+    expect(botoes).toHaveLength(3);
+    Renderer.act(() => { botoes[0].props.onPress(); });
+    expect(obterDica(raiz)).not.toBeNull();
+  });
+});

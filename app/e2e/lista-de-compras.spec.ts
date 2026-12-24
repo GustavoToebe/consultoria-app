@@ -4,6 +4,7 @@ import type { ConteudoDieta, ItemDieta, PainelAluno, PlanoDetalhe, Receita, Vers
 import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 import { tocarNaBarra } from './barra-do-editor-apoio';
+import { caixaParada } from './layoutEstavel';
 
 function item(uid: string, nome: string, quantidade: number, unidade: ItemDieta['unidade'], fatores: Partial<ItemDieta> = {}): ItemDieta {
   return {
@@ -16,7 +17,7 @@ function item(uid: string, nome: string, quantidade: number, unidade: ItemDieta[
 async function emOrdemNaTela(page: Page, textos: string[]) {
   const alturas: number[] = [];
   for (const texto of textos) {
-    const caixa = await page.getByText(texto, { exact: true }).first().boundingBox();
+    const caixa = await caixaParada(page.getByText(texto, { exact: true }).first());
     expect(caixa, texto).not.toBeNull();
     alturas.push(caixa?.y ?? 0);
   }
@@ -259,7 +260,7 @@ test(`lista de compras do aluno: linhas com caixa redonda, períodos em dias, co
   // Períodos: exatamente "7 dias · 14 dias · 30 dias", lado a lado e dentro da tela (390 px sem quebrar).
   const periodos = page.getByRole('radiogroup', { name: 'Período da lista' }).getByRole('radio');
   await expect(periodos).toHaveText(['7 dias', '14 dias', '30 dias']);
-  const caixas = await Promise.all([0, 1, 2].map((i) => periodos.nth(i).boundingBox()));
+  const caixas = await Promise.all([0, 1, 2].map((i) => caixaParada(periodos.nth(i))));
   for (const c of caixas) {
     expect(c).not.toBeNull();
     expect((c?.x ?? 0) + (c?.width ?? 0)).toBeLessThanOrEqual(largura);
@@ -268,7 +269,7 @@ test(`lista de compras do aluno: linhas com caixa redonda, períodos em dias, co
 
   // Caixa redonda: alvo de pelo menos 44 px e o círculo com largura = altura e raio = metade.
   const arroz = page.getByRole('checkbox', { name: 'Arroz branco cozido, marcar como comprado' });
-  const alvo = await arroz.boundingBox();
+  const alvo = await caixaParada(arroz);
   expect(alvo?.width ?? 0).toBeGreaterThanOrEqual(44);
   expect(alvo?.height ?? 0).toBeGreaterThanOrEqual(44);
   const circulo = await arroz.getByTestId('caixa-redonda').evaluate((el) => {
@@ -495,7 +496,7 @@ for (const largura of [390, 1280]) {
     ]);
     // 12/12 (pedido do Gustavo): as opções numa coluna à esquerda e a lista à direita no PC; no celular, as opções em cima
     // e a lista embaixo, na mesma borda. A lista, com ~65% da folha de 800 px, tem os grupos numa coluna só (antes, duas).
-    const caixas = await Promise.all((await titulos.all()).map((t) => t.boundingBox()));
+    const caixas = await Promise.all((await titulos.all()).map((t) => caixaParada(t)));
     const [opcoes, ...grupos] = caixas.map((c) => ({ x: Math.round(c?.x ?? 0), y: Math.round(c?.y ?? 0) }));
     expect(new Set(grupos.map((g) => g.x)).size).toBe(1);
     if (largura === 1280) {
@@ -517,7 +518,7 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByText(/dúzia/)).toHaveCount(0);
     // As quantidades alinhadas pela direita, na fonte do texto com algarismos tabulares (não a mono).
     const quantidades = ['14 un', '420 g cru', '1,01 kg cru'].map((q) => folha.getByText(q, { exact: true }));
-    const direitas = await Promise.all(quantidades.map(async (q) => { const c = await q.boundingBox(); return (c?.x ?? 0) + (c?.width ?? 0); }));
+    const direitas = await Promise.all(quantidades.map(async (q) => { const c = await caixaParada(q); return (c?.x ?? 0) + (c?.width ?? 0); }));
     for (const d of direitas) expect(Math.abs(d - direitas[0])).toBeLessThan(1.5);
     const fonte = await quantidades[0].evaluate((el) => { const e = getComputedStyle(el); return { familia: e.fontFamily, numeros: e.fontVariantNumeric }; });
     expect(fonte.familia).not.toMatch(/mono/i);
@@ -552,8 +553,8 @@ for (const largura of [390, 1280]) {
     const pdf = folha.getByRole('button', { name: 'Baixar PDF da lista' });
     const fechar = folha.getByRole('button', { name: 'Fechar', exact: true }).last();
     await expect(pdf).toBeEnabled();
-    const caixaPdf = await pdf.boundingBox();
-    const caixaFechar = await fechar.boundingBox();
+    const caixaPdf = await caixaParada(pdf);
+    const caixaFechar = await caixaParada(fechar);
     if (largura === 1280) expect(caixaPdf?.x ?? 0).toBeLessThan(caixaFechar?.x ?? 0);
     else expect(caixaFechar?.y ?? 0).toBeLessThan(caixaPdf?.y ?? 0);
     await fechar.click();
@@ -645,7 +646,7 @@ for (const largura of [390, 1280]) {
     expect(rolaveis).toBe(1);
     const opcoes = folha.getByRole('heading', { name: 'Opções das refeições' });
     const lista = folha.getByRole('heading', { name: 'Verduras, hortaliças e derivados' });
-    const antes = [(await opcoes.boundingBox())?.y ?? 0, (await lista.boundingBox())?.y ?? 0];
+    const antes = [(await caixaParada(opcoes))?.y ?? 0, (await caixaParada(lista))?.y ?? 0];
     await folha.evaluate((raiz) => {
       const rolagem = Array.from(raiz.querySelectorAll('div')).find((el) => {
         const e = getComputedStyle(el);
@@ -654,7 +655,7 @@ for (const largura of [390, 1280]) {
       if (rolagem) rolagem.scrollTop = 80;
     });
     await expect.poll(async () => Math.round(antes[1] - ((await lista.boundingBox())?.y ?? 0))).toBe(80);
-    expect(Math.round(antes[0] - ((await opcoes.boundingBox())?.y ?? 0))).toBe(80);
+    expect(Math.round(antes[0] - ((await caixaParada(opcoes))?.y ?? 0))).toBe(80);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -674,8 +675,8 @@ test('prévia do treinador: sem grupo nenhum, o título é "Itens da lista"; sem
   await expect(folha.getByText('· 3 itens', { exact: true })).toBeVisible();
   await expect(folha.getByText('Opções das refeições')).toHaveCount(0);
   // A lista vai de uma borda à outra do corpo: o título à esquerda e a quantidade perto da borda direita da folha.
-  const caixaDaFolha = await folha.boundingBox();
-  const quantidade = await folha.getByText('14 un', { exact: true }).boundingBox();
+  const caixaDaFolha = await caixaParada(folha);
+  const quantidade = await caixaParada(folha.getByText('14 un', { exact: true }));
   expect((caixaDaFolha?.x ?? 0) + (caixaDaFolha?.width ?? 0) - ((quantidade?.x ?? 0) + (quantidade?.width ?? 0))).toBeLessThan(48);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);

@@ -1,0 +1,37 @@
+package br.com.treinos.api.arte;
+
+import java.util.List;
+
+/**
+ * Descrição de uma imagem para redes sociais: medidas, fundo e os elementos, desenhados na ordem da lista. Não tem bytes nem
+ * dado de aluno: a foto é só um lugar e um índice. É o contrato entre a prévia do app ({@code arte/PreviaDaArte}, tipos em
+ * {@code app/src/dominio/arte.ts}) e o arquivo ({@link RenderizadorDeArte}). Cores em {@code #RRGGBB}.
+ */
+public record Arte(int largura, int altura, String fundo, List<Elemento> elementos) {
+
+    public sealed interface Elemento permits Forma, Foto, Logo, Texto {
+        Retangulo lugar();
+    }
+
+    /** Retângulo de uma cor só, com cantos arredondados se {@code raio} > 0. */
+    public record Forma(Retangulo lugar, String cor, int raio) implements Elemento {
+    }
+
+    /** A foto {@code indice} da lista que o renderizador recebe, cobrindo o lugar com o enquadramento dela. */
+    public record Foto(Retangulo lugar, int raio, int indice) implements Elemento {
+    }
+
+    /** A logo inteira, no meio do lugar. */
+    public record Logo(Retangulo lugar) implements Elemento {
+    }
+
+    /** Texto centralizado: o maior tamanho entre {@code minimo} e {@code maximo} que cabe em até {@code linhas} ({@link TextoDaArte}). */
+    public record Texto(Retangulo lugar, String texto, FonteDaArte fonte, String cor, int maximo, int minimo, int linhas) implements Elemento {
+    }
+
+    /** Os lugares das fotos, na ordem dos índices. */
+    public List<Retangulo> lugaresDasFotos() {
+        return elementos.stream().filter(Foto.class::isInstance).map(Foto.class::cast)
+                .sorted(java.util.Comparator.comparingInt(Foto::indice)).map(Foto::lugar).toList();
+    }
+}

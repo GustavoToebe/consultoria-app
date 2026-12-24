@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { NumerosDaConsultoria } from '../src/api/tipos';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Capturas da tela Números (01/12): tela larga (1366, 1920 e 2560) nos temas claro e escuro, com a equipe, e o caso do
@@ -58,7 +59,7 @@ test.describe('capturas de Números (01/12)', () => {
         test(`${caso} ${largura} ${tema}`, async ({ page }) => {
           await abrir(page, largura, tema, numeros);
           // Onde o conteúdo termina (borda direita da tabela mensal e da equipe) contra a largura da janela.
-          const direita = async (rotulo: string) => { const c = await page.getByLabel(rotulo).boundingBox(); return c ? Math.round(c.x + c.width) : null; };
+          const direita = async (rotulo: string) => { const c = await caixaParada(page.getByLabel(rotulo)); return c ? Math.round(c.x + c.width) : null; };
           console.log(`${caso} ${largura} ${tema}: meses até ${await direita('Alunos ativos e atualizações de cada mês')}, equipe até ${await direita('Alunos e atualizações de cada membro da equipe')}`);
           mkdirSync(PASTA!, { recursive: true });
           await page.screenshot({ path: `${PASTA}/numeros-${caso}-${largura}-${tema.toLowerCase()}.png`, fullPage: true });

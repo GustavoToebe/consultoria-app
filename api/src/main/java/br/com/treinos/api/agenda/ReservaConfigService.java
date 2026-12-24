@@ -83,9 +83,8 @@ public class ReservaConfigService {
         d.alterar(r.fuso(), json.writeValueAsString(r.janelas().stream()
                         .sorted(Comparator.comparing(Janela::dia).thenComparing(Janela::inicio)).toList()),
                 json.writeValueAsString(r.excecoes().stream().sorted(Comparator.comparing(Excecao::de)).toList()));
-        d = disponibilidades.saveAndFlush(d);
-        auditoria.registrarEvento("RESERVA_DISPONIBILIDADE_ALTERADA", "RESERVA", d.getVersao() == null ? null : membro,
-                "Alterou os horários da reserva online.");
+        disponibilidades.saveAndFlush(d);
+        auditoria.registrarEvento("RESERVA_DISPONIBILIDADE_ALTERADA", "RESERVA", null, "Alterou os horários da reserva online.");
         return disponibilidadeDe(membro);
     }
 

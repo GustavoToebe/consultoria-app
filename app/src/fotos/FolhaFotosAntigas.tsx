@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { CalendarDays, Eye, Images, MapPin, Plus, TrendingUp, X } from 'lucide-react-native';
+import { CalendarDays, Check, CircleAlert, Clock, Eye, Images, MapPin, Plus, TrendingUp, X } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -18,12 +18,12 @@ import {
 import { dataDaTela } from '../dominio/formatos';
 import { novoUid } from '../dominio/uid';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL, RAIO } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL, RAIO } from '../tema/tokens';
 import { AreaDeEnvio, ErrosDoEnvio, type ErroDoEnvio } from '../ui/AreaDeEnvio';
 import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { CampoData } from '../ui/Campos';
-import { Escolha } from '../ui/Escolha';
+import { EscolhaSuspensa } from '../ui/EscolhaSuspensa';
 import { comIcones, ListaComIcones } from '../ui/ListaComIcones';
 import { textoDoErro } from '../ui/erros';
 import { Folha } from '../ui/Folha';
@@ -60,7 +60,12 @@ const ICONES = [CalendarDays, MapPin, TrendingUp, Eye] as const;
 const LIMITES = { lerDataOriginal: true };
 const MOTIVO_DO_MAXIMO = `No máximo ${MAXIMO_DE_FOTOS_ANTIGAS_POR_VEZ} fotos por vez.`;
 const DICA_DA_ORIGEM = { foto: 'Data lida da foto.', arquivo: 'Data do arquivo: confira.' } as const;
-const SITUACAO: Record<Situacao, string> = { aguardando: 'Aguardando envio', enviando: 'Enviando…', enviada: 'Enviada', erro: 'Não enviada' };
+const SITUACAO = {
+  aguardando: { texto: 'Aguardando envio', Icone: Clock, cor: 'textoSuave' },
+  enviando: { texto: 'Enviando…', Icone: null, cor: 'textoSuave' },
+  enviada: { texto: 'Enviada', Icone: Check, cor: 'sucesso' },
+  erro: { texto: 'Não enviada', Icone: CircleAlert, cor: 'perigo' },
+} as const satisfies Record<Situacao, unknown>;
 
 /**
  * Adicionar fotos antigas do aluno (migração de outra plataforma; `FOTO_HISTORICA_ALTERAR`, quem abre confere). Várias de uma vez,
@@ -79,7 +84,7 @@ export function FolhaFotosAntigas({ alunoId, pesos, podeInformarPeso, aoFechar, 
   const { avisar } = useAviso();
   const { cores } = useTema();
   const { width } = useWindowDimensions();
-  const celula = [estilos.celula, width >= LARGURA_MENU_LATERAL && estilos.meia];
+  const emDuas = width >= LARGURA_MENU_LATERAL;
   const [itens, setItens] = useState<Item[]>([]);
   const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [erros, setErros] = useState<ErroDoEnvio[]>([]);
@@ -236,6 +241,9 @@ export function FolhaFotosAntigas({ alunoId, pesos, podeInformarPeso, aoFechar, 
                 const fechado = enviando || doGrupo.every((i) => i.situacao === 'enviada');
                 const travada = enviando || doGrupo.some((i) => i.situacao === 'enviada');
                 const peso = pesoDoGrupo(g);
+                const ultimoGrupo = g === naTela.at(-1);
+                /** Número ímpar em duas colunas: no último grupo a metade que sobra é do "Adicionar mais"; nos outros a última foto ocupa a linha. */
+                const sobraUma = emDuas && doGrupo.length % 2 === 1;
                 return (
                   <View key={g.id} role="group" aria-label={g.data ? `Fotos de ${g.data}` : 'Fotos sem data'} style={[estilos.grupo, { borderColor: cores.borda, backgroundColor: cores.superficie }]}>
                     <View style={estilos.cabecalho}>
@@ -259,31 +267,15 @@ export function FolhaFotosAntigas({ alunoId, pesos, podeInformarPeso, aoFechar, 
                     {g.erroDoPeso ? <Texto cor={cores.perigo} role="alert">{g.erroDoPeso}</Texto> : null}
                     <View style={estilos.grade}>
                       {doGrupo.map((item, i) => (
-                        <View key={item.id} style={celula}>
-                          <View style={[estilos.quadro, { borderColor: cores.divisor }]}>
-                            <Image source={{ uri: item.foto.uri }} cachePolicy="none" contentFit="cover" accessibilityLabel={`Prévia da foto ${i + 1}`} style={estilos.miniatura} />
-                            <View style={estilos.dados}>
-                              <View style={estilos.situacao}>
-                                <Texto variante="rotulo" style={estilos.encolhe}>{SITUACAO[item.situacao]}</Texto>
-                                {item.situacao === 'enviada' || enviando ? null : (
-                                  <View style={estilos.acoesDaFoto}>
-                                    {doGrupo.length > 1 ? <Botao rotulo="Outra data" rotuloAcessivel={`Outra data para a foto ${i + 1}`} tipo="fantasma" tamanho="pequeno" aoTocar={() => separar(item)} /> : null}
-                                    <IconeBotao Icone={X} rotulo={`Tirar a foto ${i + 1} da lista`} cor={cores.textoSuave} aoTocar={() => tirar(item)} />
-                                  </View>
-                                )}
-                              </View>
-                              {item.erro ? <Texto cor={cores.perigo}>{item.erro}</Texto> : null}
-                              {item.situacao === 'enviada' ? null : (
-                                <Escolha ref={registrarCampo(`posicao:${item.id}`)} descricao={`Posição da foto ${i + 1}`} chips compacta opcoes={POSICOES_AO_ADICIONAR}
-                                  valor={item.posicao} aoMudar={(posicao) => mudar(item.id, { posicao })} erro={mostrarErros ? errosDoItem(item).posicao : undefined} />
-                              )}
-                            </View>
-                          </View>
+                        <View key={item.id} style={[estilos.celula, emDuas && !(sobraUma && !ultimoGrupo && i === doGrupo.length - 1) && estilos.meia]}>
+                          <CartaoDaFoto item={item} numero={i + 1} enviando={enviando} registrar={registrarCampo(`posicao:${item.id}`)}
+                            erroDaPosicao={mostrarErros ? errosDoItem(item).posicao : undefined} aoEscolher={(posicao) => mudar(item.id, { posicao })}
+                            aoTirar={() => tirar(item)} aoMudarData={doGrupo.length > 1 ? () => separar(item) : undefined} />
                         </View>
                       ))}
-                      {g === naTela.at(-1) ? (
-                        <View style={celula}>
-                          <AdicionarMais aoTocar={escolher} lendo={lendo} porCima={porCima} motivo={enviando ? 'Aguarde o envio terminar.' : vagas <= 0 ? MOTIVO_DO_MAXIMO : undefined} />
+                      {ultimoGrupo ? (
+                        <View style={[estilos.celula, sobraUma && estilos.meia]}>
+                          <AdicionarMais faixa={!sobraUma} aoTocar={escolher} lendo={lendo} porCima={porCima} motivo={enviando ? 'Aguarde o envio terminar.' : vagas <= 0 ? MOTIVO_DO_MAXIMO : undefined} />
                         </View>
                       ) : null}
                     </View>
@@ -311,21 +303,61 @@ function GradeDeSoltar({ aoSoltar, travada, children }: { aoSoltar: (arquivos: F
   return <View ref={grade} collapsable={false} tabIndex={-1} role="group" aria-label="Fotos escolhidas" testID="grade-das-fotos-antigas" style={estilos.pilha}>{children(porCima)}</View>;
 }
 
-/** O último quadro da grade. */
-function AdicionarMais({ aoTocar, lendo, porCima, motivo }: { aoTocar: () => void; lendo: boolean; porCima: boolean; motivo?: string }) {
+/** Uma foto da lista: a prévia na altura das três linhas (número e X, posição, situação e "Mudar data"). */
+function CartaoDaFoto({ item, numero, enviando, registrar, erroDaPosicao, aoEscolher, aoTirar, aoMudarData }: {
+  item: Item; numero: number; enviando: boolean; registrar: (campo: { focus: () => void } | null) => void; erroDaPosicao?: string;
+  aoEscolher: (posicao: PosicaoDaFotoAntiga | null) => void; aoTirar: () => void;
+  /** Só quando o dia tem mais de uma foto. */
+  aoMudarData?: () => void;
+}) {
+  const { cores, fatorTexto } = useTema();
+  const { texto, Icone, cor } = SITUACAO[item.situacao];
+  const enviada = item.situacao === 'enviada';
+  // Travados em vez de sumir: o cartão não muda de tamanho durante o envio, e a situação ao lado diz o porquê.
+  const travada = enviada || enviando;
+  return (
+    <View testID="cartao-da-foto-antiga" style={[estilos.quadro, { borderColor: cores.divisor }]}>
+      <Image source={{ uri: item.foto.uri }} cachePolicy="none" contentFit="cover" accessibilityLabel={`Prévia da foto ${numero}`} style={estilos.miniatura} />
+      <View style={estilos.dados}>
+        <View style={estilos.titulo}>
+          <Texto variante="rotulo" cor={cores.texto}>{`Foto ${numero}`}</Texto>
+          {travada ? null : <View style={estilos.naBorda}><IconeBotao Icone={X} rotulo={`Tirar a foto ${numero} da lista`} cor={cores.textoSuave} aoTocar={aoTirar} /></View>}
+        </View>
+        <EscolhaSuspensa<PosicaoDaFotoAntiga | null> ref={registrar} rotulo="Posição" rotuloAcessivel={`Posição da foto ${numero}`} semBusca semEscolha="Escolher"
+          opcoes={POSICOES_AO_ADICIONAR} valor={item.posicao} aoMudar={aoEscolher} erro={erroDaPosicao}
+          desabilitado={travada} motivo={enviada ? 'Esta foto já foi enviada.' : 'Aguarde o envio terminar.'} />
+        <View style={[estilos.rodape, item.erro ? estilos.rodapeComErro : null]}>
+          <View style={[estilos.situacao, { minWidth: LARGURA_DA_SITUACAO * fatorTexto }]}>
+            {Icone ? <Icone size={14} color={cores[cor]} strokeWidth={2.5} aria-hidden /> : <ActivityIndicator size={14} color={cores[cor]} />}
+            <Texto variante="pequeno" cor={cores[cor]} numberOfLines={1} style={estilos.textoDaSituacao}>{texto}</Texto>
+          </View>
+          {aoMudarData ? <Botao rotulo="Mudar data" rotuloAcessivel={`Mudar data da foto ${numero}`} Icone={CalendarDays} tipo="fantasma" tamanho="pequeno" desabilitado={travada} aoTocar={aoMudarData} style={estilos.mudarData} /> : null}
+        </View>
+        {item.erro ? <Texto variante="pequeno" cor={cores.perigo} aria-live="polite">{item.erro}</Texto> : null}
+      </View>
+    </View>
+  );
+}
+
+/** Fecha a grade: a metade ao lado da última foto ou, sem metade livre, uma faixa baixa na largura toda. */
+function AdicionarMais({ aoTocar, lendo, porCima, motivo, faixa }: { aoTocar: () => void; lendo: boolean; porCima: boolean; motivo?: string; faixa: boolean }) {
   const { cores } = useTema();
   const travado = lendo || !!motivo;
   const cor = porCima ? cores.acao : travado ? cores.textoSuave : cores.texto;
   const detalhe = motivo ?? 'Cada foto entra no dia dela.';
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Adicionar mais fotos" accessibilityHint={detalhe} accessibilityState={{ disabled: travado, busy: lendo }} disabled={travado} onPress={aoTocar}
-      style={(estado) => [estilos.mais, { borderColor: porCima ? cores.acao : cores.bordaCampo, backgroundColor: porCima ? cores.acaoSuave : sobre(estado) && !travado ? cores.sobre : cores.superficie2 }]}>
+      style={(estado) => [estilos.mais, faixa && estilos.maisEmFaixa, { borderColor: porCima ? cores.acao : cores.bordaCampo, backgroundColor: porCima ? cores.acaoSuave : sobre(estado) && !travado ? cores.sobre : cores.superficie2 }]}>
       {lendo ? <ActivityIndicator size="small" color={cor} /> : <Plus size={20} color={cor} strokeWidth={2} aria-hidden />}
       <Texto variante="rotulo" cor={cor} style={estilos.centro}>{porCima ? 'Solte aqui' : 'Adicionar mais'}</Texto>
-      <Texto variante="pequeno" style={estilos.centro}>{detalhe}</Texto>
+      {faixa && !motivo ? null : <Texto variante="pequeno" style={estilos.centro}>{detalhe}</Texto>}
     </Pressable>
   );
 }
+
+/** A de "Aguardando envio", a maior: trocar a situação não muda onde "Mudar data" cabe. */
+const LARGURA_DA_SITUACAO = 120;
+const SANGRIA = 6;
 
 const estilos = StyleSheet.create({
   pilha: { gap: espaco(2) },
@@ -338,12 +370,21 @@ const estilos = StyleSheet.create({
   grade: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -espaco(1), rowGap: espaco(2) },
   celula: { width: '100%', paddingHorizontal: espaco(1) },
   meia: { width: '50%' },
-  quadro: { flexGrow: 1, flexDirection: 'row', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
+  quadro: { flexGrow: 1, flexDirection: 'row', gap: espaco(1), borderWidth: 1, borderRadius: RAIO, padding: espaco(1) },
   mais: { flexGrow: 1, minHeight: 120, borderWidth: 2, borderStyle: 'dashed', borderRadius: RAIO, padding: espaco(2), alignItems: 'center', justifyContent: 'center', gap: espaco(0.5) },
+  maisEmFaixa: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', paddingVertical: espaco(1), gap: espaco(1) },
   centro: { textAlign: 'center' },
-  encolhe: { flexShrink: 1 },
-  miniatura: { width: 72, height: 96, borderRadius: espaco(1) },
-  dados: { flex: 1, minWidth: 0, gap: espaco(1) },
-  situacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(0.5), minHeight: 44 },
-  acoesDaFoto: { flexDirection: 'row', alignItems: 'center' },
+  // 128 com as três linhas de sempre; estica junto quando a coluna cresce (erro, texto maior), sem sobra embaixo.
+  miniatura: { width: 96, minHeight: 128, alignSelf: 'stretch', borderRadius: espaco(1) },
+  dados: { flex: 1, minWidth: 0 },
+  // As linhas de cima e de baixo têm o alvo de 44 e avançam 6 px no respiro do cartão: com o campo de 52, somam os 128 da foto.
+  titulo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: ALVO_TOQUE, marginTop: -SANGRIA },
+  naBorda: { marginRight: -espaco(1) },
+  // Sem largura para as duas coisas (celular estreito, texto maior), "Mudar data" desce uma linha; a situação nunca quebra.
+  rodape: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', minHeight: ALVO_TOQUE, marginTop: 'auto', marginBottom: -SANGRIA },
+  rodapeComErro: { marginBottom: 0 },
+  situacao: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: 28 },
+  textoDaSituacao: { fontSize: 12, lineHeight: 16 },
+  // O respiro do próprio botão conta como vão: com a barra de rolagem da janela, as duas coisas pedem 222 dos 228 px da coluna.
+  mudarData: { marginHorizontal: -espaco(1) },
 });

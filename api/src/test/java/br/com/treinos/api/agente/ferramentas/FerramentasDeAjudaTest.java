@@ -19,7 +19,7 @@ class FerramentasDeAjudaTest {
         var entrada = json.createObjectNode().put("busca", busca);
         if (guia != null) entrada.put("guia", guia);
         var ferramenta = new FerramentasDeAjuda(json, desligados).ferramentas().getFirst();
-        JsonNode r = ferramenta.executor().executar(entrada, new ContextoDoAgente(null, null, "", ""));
+        JsonNode r = ferramenta.executor().executar(entrada, new ContextoDoAgente(null, ""));
         assertThat(r.toString().length()).as("tamanho do resultado de: %s", busca).isLessThan(8_000);
         return r;
     }
@@ -37,7 +37,7 @@ class FerramentasDeAjudaTest {
         assertThat(achados("gamificacao niveis")).contains("treinador/Gamificação", "aluno/Patente e XP");
         assertThat(achados("como mando o acesso pro aluno?")).anyMatch(a -> a.contains("acesso"));
         assertThat(achados("o que o aluno vê no treino?")).isNotEmpty().allMatch(a -> a.startsWith("aluno/"));
-        assertThat(achados("como crio um desafio?")).first().isEqualTo("treinador/Desafios");
+        assertThat(achados("como crio um desafio?")).first().isEqualTo("treinador/Campeonatos");
         assertThat(achados("como crio uma automação?")).first().isEqualTo("treinador/Criar uma automação");
         assertThat(achados("onde mudo a logo")).first().isEqualTo("treinador/Marca e logo");
         assertThat(achados("não estou achando as tags")).contains("treinador/Tags dos alunos");

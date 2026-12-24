@@ -4,13 +4,18 @@ import {
   MAXIMO_DATAS,
   colunasNaTela,
   datasDaPosicao,
-  layoutDaImagem,
+  imagensPorPose,
+  indiceDoAntes,
+  intervaloDas,
   nomeDaComparacao,
   paresNaOrdem,
   posicoesDe,
   primeiraEUltima,
   rotuloDaData,
+  problemaDoTitulo,
+  sugestoesDeTitulo,
   textoDaDiferenca,
+  tituloForaDoIntervalo,
 } from './comparacaoDeFotos';
 
 function foto(parcial: Partial<FotoDaLinha> & Pick<FotoDaLinha, 'fotoId' | 'data' | 'perguntaId' | 'posicao'>): FotoDaLinha {
@@ -86,25 +91,66 @@ describe('comparação de fotos', () => {
     expect(rotuloDaData([antiga, ate], antiga.data)).toMatch(/01\/01\/2023$/);
   });
 
-  it('layout espelha o servidor: fileira no Stories e no Feed', () => {
-    const duas = layoutDaImagem('STORIES', 2, false);
-    expect(duas.largura).toBe(1080);
-    expect(duas.altura).toBe(1920);
-    expect(duas.fotos).toHaveLength(2);
-    expect(duas.fotos.every((f) => f.y === 0 && f.altura === 1920)).toBe(true);
-    expect(duas.fotos[1].x).toBeGreaterThan(duas.fotos[0].x);
-    const quatro = layoutDaImagem('FEED', 4, true, 100, 40);
-    expect(quatro.altura).toBe(1350);
-    expect(quatro.fotos.every((f) => f.y === 0)).toBe(true);
-    expect(quatro.fotos[3].x).toBeGreaterThan(quatro.fotos[2].x);
-    expect(quatro.logo).toEqual({ x: (1080 - 324) / 2, y: 1350 - 24 - 129, largura: 324, altura: 129 });
-    const uma = layoutDaImagem('STORIES', 1, false);
-    expect(uma.fotos[0]).toEqual({ x: 0, y: 0, largura: 1080, altura: 1920 });
+  it('nome do arquivo e colunas da tela', () => {
     expect(colunasNaTela(1)).toBe(1);
     expect(colunasNaTela(4)).toBe(4);
-    expect(nomeDaComparacao('STORIES', 1)).toBe('stories.jpg');
+    expect(nomeDaComparacao('QUADRADO', 1)).toBe('quadrado.jpg');
     expect(nomeDaComparacao('FEED', 1)).toBe('feed.jpg');
-    expect(nomeDaComparacao('AMBOS', 1)).toBe('comparacao.zip');
+    expect(nomeDaComparacao('STORIES', 1)).toBe('stories.jpg');
+    expect(nomeDaComparacao('TODOS', 1)).toBe('comparacao.zip');
     expect(nomeDaComparacao('STORIES', 2)).toBe('comparacao.zip');
+  });
+});
+
+describe('criar imagem', () => {
+  const entre = (de: string, ate: string) => intervaloDas([
+    foto({ fotoId: 'b', data: ate, perguntaId: 'f', posicao: 'Frente' }),
+    foto({ fotoId: 'a', data: de, perguntaId: 'f', posicao: 'Frente' }),
+  ]);
+
+  it('os títulos prontos saem do intervalo real, seja qual for a ordem das fotos', () => {
+    expect(entre('2026-01-01', '2026-01-01')).toBeNull();
+    expect(sugestoesDeTitulo(null)).toEqual([]);
+    expect(entre('2026-01-01', '2026-03-04')).toEqual({ de: '2026-01-01', ate: '2026-03-04', dias: 62 });
+    expect(sugestoesDeTitulo(entre('2026-01-01', '2026-03-04'))).toEqual(['62 dias de evolução', 'Antes e depois']);
+    // Semanas e meses só quando fecham exatos.
+    expect(sugestoesDeTitulo(entre('2026-01-01', '2026-02-26'))).toEqual(['56 dias de evolução', '8 semanas de evolução', 'Antes e depois']);
+    expect(sugestoesDeTitulo(entre('2025-11-10', '2026-02-10'))).toEqual(['92 dias de evolução', '3 meses de evolução', 'Antes e depois']);
+    expect(sugestoesDeTitulo(entre('2026-01-10', '2026-02-10'))).toContain('1 mês de evolução');
+    expect(sugestoesDeTitulo(entre('2026-01-01', '2026-01-02'))[0]).toBe('1 dia de evolução');
+    // O que o app sugere, ele aceita.
+    for (const t of [...sugestoesDeTitulo(entre('2026-01-01', '2026-02-26')), ...sugestoesDeTitulo(entre('2026-01-10', '2026-02-10'))]) expect(problemaDoTitulo(t, 'PADRAO')).toBeNull();
+  });
+
+  it('avisa quando o título fala de outro tempo', () => {
+    const i = entre('2026-01-01', '2026-03-04');
+    expect(tituloForaDoIntervalo('90 dias de foco', i)).toBe('Entre as fotos há 62 dias.');
+    expect(tituloForaDoIntervalo('62 dias de foco', i)).toBeNull();
+    expect(tituloForaDoIntervalo('2 meses de foco', i)).toBeNull();
+    expect(tituloForaDoIntervalo('3 meses de foco', i)).not.toBeNull();
+    expect(tituloForaDoIntervalo('Resultado do time', i)).toBeNull();
+  });
+
+  it('"Antes" é a foto mais antiga, também com as fotos invertidas', () => {
+    const antiga = foto({ fotoId: 'a', data: '2026-01-01', perguntaId: 'f', posicao: 'Frente' });
+    const nova = foto({ fotoId: 'b', data: '2026-03-01', perguntaId: 'f', posicao: 'Frente' });
+    expect(indiceDoAntes([antiga, nova])).toBe(0);
+    expect(indiceDoAntes([nova, antiga])).toBe(1);
+    expect(indiceDoAntes([antiga, { ...nova, data: antiga.data }])).toBeNull();
+    expect(indiceDoAntes([antiga, nova, nova])).toBeNull();
+  });
+
+  it('uma imagem por pose com foto nas duas datas, na ordem pedida', () => {
+    const grupos = posicoesDe([
+      foto({ fotoId: 'f1', data: '2026-01-01', perguntaId: 'frente', posicao: 'Frente' }),
+      foto({ fotoId: 'f2', data: '2026-03-01', perguntaId: 'frente', posicao: 'Frente' }),
+      foto({ fotoId: 'c1', data: '2026-01-01', perguntaId: 'costas', posicao: 'Costas' }),
+      foto({ fotoId: 'l1', data: '2026-01-01', perguntaId: 'lado', posicao: 'Lado' }),
+      foto({ fotoId: 'l2', data: '2026-03-01', perguntaId: 'lado', posicao: 'Lado' }),
+    ]);
+    const imagens = imagensPorPose(grupos, '2026-03-01', '2026-01-01');
+    expect(imagens.map((i) => i.rotulo)).toEqual(['Frente', 'Lado']);
+    expect(imagens[0].fotos.map((f) => f.fotoId)).toEqual(['f2', 'f1']);
+    expect(imagensPorPose(grupos, '2026-01-01', '2026-01-01')).toEqual([]);
   });
 });

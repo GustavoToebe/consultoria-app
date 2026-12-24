@@ -1,6 +1,7 @@
 package br.com.treinos.api.auth;
 
 import br.com.treinos.api.web.MuitasRequisicoesException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -17,7 +18,8 @@ import java.util.HexFormat;
  * verificação humana por IP (20), com janela fixa
  * de 600 s e contador no banco. O pedido de cadastro também conta por e-mail (3 por hora) e um teto total do dia (20 em 24 h),
  * sem lançar (o pedido responde 202 sem enviar, para o limite não dizer se o e-mail existe), e a confirmação do cadastro, por IP
- * (20 na janela de 600 s). O código de 6 dígitos do aluno por e-mail (OTP) conta por IP no pedido (20 na janela), por e-mail em 1 h (5
+ * (20 na janela de 600 s). A reserva online conta por IP (consulta 300, pedido 20,
+ * confirmação 30, gerenciar 60) e o código dela por e-mail (3 por hora). O código de 6 dígitos do aluno por e-mail (OTP) conta por IP no pedido (20 na janela), por e-mail em 1 h (5
  * pedidos de conta que pode receber o código), por e-mail e IP em 24 h (10 códigos errados, que fecham o pedido e a verificação) e,
  * por IP em 24 h, as respostas de e-mail sem acesso (20, contra varredura de e-mails). A página pública da
  * anamnese por link conta por IP: consulta (300), envio (20) e fotos (120). A lista de espera da landing conta por IP (5 na janela de 600 s), por e-mail (3 em 24 h), os avisos de cadastro novo (30 em
@@ -459,6 +461,20 @@ public class LimiteTentativas {
         }
     }
 
+    /** Baixar as imagens de um post: 60 por usuário por hora (cada uma desenha até 30 imagens). */
+    public void exportacaoDePost(java.util.UUID usuarioId) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("post-exportacao", usuarioId == null ? "" : usuarioId.toString()), agora, 3_600_000L);
+        if (estado.tentativas() > 60) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora));
+        }
+    }
+
+    /** Imagem de fundo de post: {@code limite} envios por consultoria em 24 h, sem lançar, como o {@link #fotoDaVitrineCabe}. */
+    public boolean imagemDePostCabe(java.util.UUID consultoriaId, int limite) {
+        return contador.tentar(chave("post-imagem", consultoriaId.toString()), clock.millis(), 86_400_000L).tentativas() <= limite;
+    }
+
     /**
      * Escrita do aluno na comunidade (post, comentário, reação): 120 por usuário por hora, contadas fora da transação e antes de
      * gravar, então a tentativa recusada também conta. Passa disso, 429 com {@code Retry-After}.
@@ -564,6 +580,51 @@ public class LimiteTentativas {
     /** Conta uma falha da verificação humana da landing no balde dela; a que cruza o limite já recebe o 429. */
     public void verificacaoDoSiteFalhou(String ip) {
         porIp("verificacao-site-ip", ip, limites.verificacaoIp());
+    }
+
+    // Reserva online (rotas públicas), por método para não crescer o construtor.
+    private int reservaConsultaIp = 300;
+    private int reservaPedidoIp = 20;
+    private int reservaConfirmacaoIp = 30;
+    private int reservaGerenciarIp = 60;
+    private int reservaEmailHora = 3;
+
+    @Autowired
+    void limitesDaReserva(@Value("${treinos.limites.reserva-consulta-ip:300}") int consultaIp,
+                          @Value("${treinos.limites.reserva-pedido-ip:20}") int pedidoIp,
+                          @Value("${treinos.limites.reserva-confirmacao-ip:30}") int confirmacaoIp,
+                          @Value("${treinos.limites.reserva-gerenciar-ip:60}") int gerenciarIp,
+                          @Value("${treinos.limites.reserva-email-hora:3}") int emailHora) {
+        this.reservaConsultaIp = consultaIp;
+        this.reservaPedidoIp = pedidoIp;
+        this.reservaConfirmacaoIp = confirmacaoIp;
+        this.reservaGerenciarIp = gerenciarIp;
+        this.reservaEmailHora = emailHora;
+    }
+
+    public void reservaConsulta(String ip) {
+        porIp("reserva-consulta-ip", ip, reservaConsultaIp);
+    }
+
+    public void reservaPedido(String ip) {
+        porIp("reserva-pedido-ip", ip, reservaPedidoIp);
+    }
+
+    public void reservaConfirmacao(String ip) {
+        porIp("reserva-confirmacao-ip", ip, reservaConfirmacaoIp);
+    }
+
+    public void reservaGerenciar(String ip) {
+        porIp("reserva-gerenciar-ip", ip, reservaGerenciarIp);
+    }
+
+    /** Códigos de reserva mandados a um e-mail por hora ({@code emailNormalizado} só entra no hash com sal). */
+    public void reservaPorEmail(String emailNormalizado) {
+        long agora = clock.millis();
+        var estado = contador.tentar(chave("reserva-email", emailNormalizado), agora, 3_600_000L);
+        if (estado.tentativas() > reservaEmailHora) {
+            throw new MuitasRequisicoesException(segundosAte(estado.ateMs(), agora));
+        }
     }
 
     private void bloqueadoPorIp(String acao, String ip, int limite) {

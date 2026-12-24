@@ -37,7 +37,7 @@ interface Props {
 }
 
 /**
- * Controles do enquadramento de uma foto, os mesmos na folha "Gerar imagem" (treinador) e no "Ajustar foto" (aluno): zoom
+ * Controles do enquadramento de uma foto, os mesmos na folha "Criar imagem" (treinador) e no "Ajustar foto" (aluno): zoom
  * deslizante com − e + nas pontas e a porcentagem ao lado; girar ↺ ↻ (ícones com dica); "Restaurar" como botão-link
  * pequeno, desabilitado no original com o motivo na dica. Só mostram e avisam: a conta é do `dominio/enquadramento`.
  */

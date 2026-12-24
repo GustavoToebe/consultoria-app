@@ -148,11 +148,11 @@ export function DicaDoCampo({ dica, origem, numero, de }: { dica: string; origem
 }
 
 /** "Último: 60 kg × 8": a mesma série da última vez ("—" = não casou com nenhuma ou não foi feita: "Sem registro anterior"). */
-export function LinhaDoUltimoRegistro({ texto, numero }: { texto: string; numero: number }) {
+export function LinhaDoUltimoRegistro({ texto, numero, rotulo = 'Último' }: { texto: string; numero: number; rotulo?: string }) {
   const sem = texto === '—';
   return (
     <View style={estilos.linha} accessible accessibilityLabel={`Série ${numero} da última vez: ${sem ? 'sem registro' : texto}`}>
-      <Texto numerico variante="pequeno">{sem ? 'Sem registro anterior' : `Último: ${texto}`}</Texto>
+      <Texto numerico variante="pequeno">{sem ? 'Sem registro anterior' : `${rotulo}: ${texto}`}</Texto>
     </View>
   );
 }

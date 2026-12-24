@@ -16,6 +16,7 @@ import {
 } from '@plataforma/web';
 
 import { ehAcessoPausado } from '../dominio/acessoPausado';
+import { ehAcessoEncerrado } from '../dominio/acessoEncerrado';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { ehCicloDesligado } from '../dominio/cicloDesligado';
 import { ehLojaDesligada } from '../dominio/lojaDesligada';
@@ -85,6 +86,7 @@ let aoVitrineDesligadaSessao: (() => void) | null = null;
 let aoLojaDesligadaSessao: (() => void) | null = null;
 let aoMarketplaceDesligadoSessao: (() => void) | null = null;
 let aoAcessoPausadoSessao: (() => void) | null = null;
+let aoAcessoEncerradoSessao: (() => void) | null = null;
 let aoContratoPendenteSessao: (() => void) | null = null;
 let aoTesteEncerradoSessao: ((atraso: boolean) => void) | null = null;
 /** O 403 `ACESSO_BLOQUEADO` da última renovação recusada (consultoria bloqueada), para a entrada dizer o porquê; some ao abrir sessão. */
@@ -155,6 +157,11 @@ export function aoMarketplaceDesligado(callback: (() => void) | null) {
  */
 export function aoAcessoPausado(callback: (() => void) | null) {
   aoAcessoPausadoSessao = callback;
+}
+
+/** O SessaoProvider é avisado quando uma rota do aluno responde 403 `ACESSO_ENCERRADO` (teste ou liberação terminou). */
+export function aoAcessoEncerrado(callback: (() => void) | null) {
+  aoAcessoEncerradoSessao = callback;
 }
 
 /**
@@ -296,6 +303,9 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
     }
     if (ehAcessoPausado(erro)) {
       aoAcessoPausadoSessao?.();
+    }
+    if (ehAcessoEncerrado(erro)) {
+      aoAcessoEncerradoSessao?.();
     }
     if (ehContratoPendente(erro)) {
       aoContratoPendenteSessao?.();

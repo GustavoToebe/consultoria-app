@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Link público de reserva de um tipo de atendimento de um membro (V252). O código fica no caminho (como o da inscrição: não
+ * Link público de reserva de um tipo de atendimento de um membro (V350). O código fica no caminho (como o da inscrição: não
  * se adivinha, mas não é segredo); revogar é definitivo.
  */
 @Entity

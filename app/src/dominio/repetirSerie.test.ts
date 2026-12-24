@@ -1,7 +1,7 @@
 import { carga, serie as serieDeTeste } from './exemplosDeTreino.apoioTeste';
 import { tecnicaVazia } from './editorTreino';
 import type { Serie } from '../api/tipos';
-import { mesmaPrescricao, repeticaoDaAnterior } from './repetirSerie';
+import { mesmaPrescricao, repeticaoDaAnterior, repeticaoDaUltimaVez } from './repetirSerie';
 
 const ws: Serie = serieDeTeste('a', { tipo: 'WORKING', repsMin: 6, repsMax: 8, carga: carga('CARGA_TRABALHO'), descansoSegundos: 90 });
 const fs = (percentualMin: number): Serie => ({ ...ws, uid: `f${percentualMin}`, tipo: 'FEEDER', repsMin: 3, repsMax: 3, carga: carga('PERCENTUAL_WS', percentualMin) });
@@ -50,6 +50,20 @@ describe('repetir a série anterior', () => {
       .toEqual({ carga: 37.5, repeticoes: 8, placas: null, pesoDaPlacaKg: null, cargaExtra: null, montagem: null, rotulo: 'Repetir 37,5 kg × 8' });
     // Anterior em kg com o exercício já em placas: repete os kg (a série guarda o que foi).
     expect(repeticaoDaAnterior(ws, { ...ws, uid: 'b' }, { carga: 40, repeticoes: 6 }, false, 'kg', true)?.placas).toBeNull();
+  });
+});
+
+describe('repetir a última vez no aquecimento e no feeder (só preenche)', () => {
+  const ultima = { tipo: 'FEEDER', ordem: 1, carga: 60, repeticoes: 3, etapas: null };
+  const nada = { placas: null, pesoDaPlacaKg: null, cargaExtra: null, montagem: null };
+  it('em kg leva a carga e as repetições; sem carga, só as repetições', () => {
+    expect(repeticaoDaUltimaVez(ultima, false, null)).toEqual({ carga: 60, repeticoes: 3, ...nada });
+    expect(repeticaoDaUltimaVez(ultima, true, null)).toEqual({ carga: null, repeticoes: 3, ...nada });
+    expect(repeticaoDaUltimaVez(null, false, null)).toBeNull();
+  });
+  it('em placas, só quando a carga fecha num número inteiro de placas', () => {
+    expect(repeticaoDaUltimaVez(ultima, false, 5)).toEqual({ carga: 60, repeticoes: 3, ...nada, placas: 12, pesoDaPlacaKg: 5 });
+    expect(repeticaoDaUltimaVez(ultima, false, 7)).toBeNull();
   });
 });
 

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoTreino, PlanoDetalhe } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, conteudoDoPlano, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Abas de semana do treino (14/12, `docs/planos/abas-de-semana-14-12.md`): a faixa das opções da dieta.
@@ -60,12 +61,12 @@ test('uma semana: "① Semana 1 · 24 séries" e "+ Nova semana" no topo, sem o 
   await expect(page.getByRole('button', { name: 'Adicionar semana' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Mais ações da Semana/ })).toHaveCount(0);
   // No topo da área de sessões: acima do Resumo da semana e das abas das sessões.
-  const y = async (l: ReturnType<Page['getByRole']>) => (await l.first().boundingBox())!.y;
+  const y = async (l: ReturnType<Page['getByRole']>) => (await caixaParada(l.first()))!.y;
   expect(await y(semanas(page))).toBeLessThan(await y(page.getByRole('heading', { name: 'Resumo da semana', exact: true })));
   expect(await y(semanas(page))).toBeLessThan(await y(page.getByRole('heading', { name: 'Sessões', exact: true })));
   // O chip fica logo depois da última aba, não na ponta da tela.
-  const ultima = (await aba(page, /^Semana 1/).boundingBox())!;
-  const chip = (await nova(page).boundingBox())!;
+  const ultima = (await caixaParada(aba(page, /^Semana 1/)))!;
+  const chip = (await caixaParada(nova(page)))!;
   expect(chip.x - (ultima.x + ultima.width)).toBeLessThan(40);
   expect(api.errosDaPagina).toEqual([]);
 });

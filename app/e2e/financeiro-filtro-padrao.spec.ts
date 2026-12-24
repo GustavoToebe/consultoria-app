@@ -5,6 +5,7 @@ import { simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { escolherMes } from './seletor-de-mes';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Filtro padrão das cobranças (19/11; "A receber" no lugar de "Ativas" em 30/11): a aba abre no atalho A receber (A vencer +
@@ -204,8 +205,8 @@ for (const largura of [1920, 1280]) {
       const { errosDaPagina } = await abrir(page, estado);
       await expect(page.getByRole('columnheader', { name: 'Competência' })).toBeVisible();
       // Cabeçalho e linhas com as mesmas bordas: a coluna Valor começa no mesmo x nas duas.
-      const cabecalho = (await page.getByRole('columnheader', { name: 'Valor' }).boundingBox())!;
-      const celula = (await page.getByRole('cell').filter({ hasText: 'R$ 150,00' }).first().boundingBox())!;
+      const cabecalho = (await caixaParada(page.getByRole('columnheader', { name: 'Valor' })))!;
+      const celula = (await caixaParada(page.getByRole('cell').filter({ hasText: 'R$ 150,00' }).first()))!;
       expect(Math.abs(cabecalho.x - celula.x)).toBeLessThanOrEqual(1);
       const nome = page.getByText('Fabiana Albuquerque de Souza Teste', { exact: true }).first();
       expect(await nome.evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);

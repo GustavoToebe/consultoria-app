@@ -7,6 +7,7 @@ import { fixarHoje } from './aluno';
 import { json, paginaDeExerciciosFalsa, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { BIBLIOTECA, conteudoDoPlano } from './editor-inspetor.dados';
 import { pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Tela larga: revisão (24/11) da Biblioteca (todas as abas) e do Planejamento (listas de modelos e editores de treino,
@@ -220,8 +221,8 @@ async function semRolagemHorizontal(page: Page) {
 
 /** Distância do começo do nome até o fim do botão da linha: a linha não estica além da coluna. */
 async function comprimentoDaLinha(page: Page, nome: string, botao: Locator) {
-  const texto = (await page.getByText(nome, { exact: true }).first().boundingBox())!;
-  const acao = (await botao.boundingBox())!;
+  const texto = (await caixaParada(page.getByText(nome, { exact: true }).first()))!;
+  const acao = (await caixaParada(botao))!;
   return acao.x + acao.width - texto.x;
 }
 
@@ -254,7 +255,7 @@ for (const [largura, altura, colunas] of ESPERADO) {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await abrirColecoes(page);
     await expect(page.getByText('Semana fictícia 1', { exact: true })).toBeVisible();
-    const busca = (await page.getByLabel('Buscar modelo').boundingBox())!;
+    const busca = (await caixaParada(page.getByLabel('Buscar modelo')))!;
     expect(busca.width).toBeLessThanOrEqual(482);
     await assentado(async () => {
       expect(await colunasDos(page.getByRole('button', { name: 'Editar', exact: true }))).toBe(colunas);
@@ -297,8 +298,8 @@ for (const [largura, altura, colunas] of ESPERADO) {
     await expect(campoNome).toHaveCount(0);
     await page.getByRole('button', { name: 'Editar nome', exact: true }).click();
     await expect(campoNome).toBeFocused();
-    const nome = (await campoNome.boundingBox())!;
-    const descricao = (await page.getByLabel('Descrição (opcional)').boundingBox())!;
+    const nome = (await caixaParada(campoNome))!;
+    const descricao = (await caixaParada(page.getByLabel('Descrição (opcional)')))!;
     expect(Math.abs(nome.y - descricao.y)).toBeLessThan(2);
     expect(nome.width / (nome.width + descricao.width)).toBeCloseTo(1 / 3, 2);
     preencheOCartao(await caixaDoCartao(campoNome), nome.x, descricao.x + descricao.width);
@@ -331,7 +332,7 @@ test('390 px: os botões da busca do Planejamento quebram linha e "Nova semana d
   // A do topo; cada coleção tem o seu "+" ("Nova semana de treino em <coleção>").
   const nova = page.getByRole('button', { name: 'Nova semana de treino', exact: true });
   await expect(nova).toBeVisible();
-  const caixa = (await nova.boundingBox())!;
+  const caixa = (await caixaParada(nova))!;
   expect(caixa.x + caixa.width).toBeLessThanOrEqual(390 - 16);
   await semRolagemHorizontal(page);
 });

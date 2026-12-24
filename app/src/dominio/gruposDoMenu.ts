@@ -169,7 +169,7 @@ export interface LugarNoMenu {
  * Telas que moram em Configurações e têm rota inteira (o celular abre por ela; no PC ela devolve ao item de Configurações):
  * acendem o item Configurações (e o botão da conta, na web) e a busca as mostra em Configurações.
  */
-const TELAS_DE_CONFIGURACOES = ['/treinador/equipe', '/treinador/auditoria', '/treinador/importacao', '/treinador/layouts', '/treinador/whatsapp', '/treinador/google-agenda', '/treinador/marca/dominio-de-email', '/treinador/documentos', '/treinador/regras-de-atencao', '/treinador/termos'];
+const TELAS_DE_CONFIGURACOES = ['/treinador/equipe', '/treinador/auditoria', '/treinador/importacao', '/treinador/layouts', '/treinador/whatsapp', '/treinador/google-agenda', '/treinador/reserva-online', '/treinador/marca/dominio-de-email', '/treinador/documentos', '/treinador/regras-de-atencao', '/treinador/termos'];
 
 /**
  * Fonte única da ordem e dos grupos do menu do treinador (D6 de `docs/planos/auditoria-ficha.md`; 10/12, um lugar só): o
@@ -191,6 +191,7 @@ export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
   { caminho: '/treinador/biblioteca', grupo: 'Conteúdo' },
   { caminho: '/treinador/interessados', grupo: 'Vendas' },
   { caminho: '/treinador/vitrine', grupo: 'Vendas' },
+  { caminho: '/treinador/posts', grupo: 'Vendas' },
   { caminho: '/treinador/financeiro', grupo: 'Gestão' },
   { caminho: '/treinador/contratos', grupo: 'Gestão' },
   { caminho: '/treinador/numeros', grupo: 'Gestão' },

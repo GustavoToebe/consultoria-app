@@ -4,6 +4,7 @@ import type { AlunoDetalhe } from '../src/api/tipos';
 import { CLARO } from '../src/tema/tokens';
 import { ALUNO, erroApi, json, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { caixaParada } from './layoutEstavel';
 
 const rgbCss = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 /** O "●" do selo (6 x 6 px, só desenho) dentro do elemento: cor do ponto, do texto ao lado e do fundo da pílula. */
@@ -163,8 +164,8 @@ test('cartão de lesões vazio segue o formato dos outros cartões da ficha', as
   await expect(lesoes.getByRole('button', { name: 'Registrar lesão' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Histórico de lesões, (recolhido|expandido)/ })).toHaveCount(0);
   await expect(page.getByRole('progressbar', { name: 'Carregando lesões' })).toHaveCount(0);
-  const lesoesBox = await lesoes.boundingBox();
-  const pesoBox = await peso.boundingBox();
+  const lesoesBox = await caixaParada(lesoes);
+  const pesoBox = await caixaParada(peso);
   expect(lesoesBox && pesoBox).toBeTruthy();
   expect(Math.abs(lesoesBox!.x - pesoBox!.x)).toBeLessThan(2);
   expect(lesoesBox!.width).toBeGreaterThan(pesoBox!.width * 1.4);
@@ -242,7 +243,7 @@ for (const largura of [390, 1280]) {
     const pontos = acesso.getByText('••••••', { exact: true });
     const fonte = (l: Locator) => l.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight, getComputedStyle(e).fontFamily]);
     expect(await fonte(valorDoEmail)).toEqual(await fonte(pontos));
-    const [d, v, umaLinha] = await Promise.all([linhaDoEmail.getByText('@exemplo.test', { exact: true }), valorDoEmail, pontos].map(async (l) => (await l.boundingBox())!));
+    const [d, v, umaLinha] = await Promise.all([linhaDoEmail.getByText('@exemplo.test', { exact: true }), valorDoEmail, pontos].map(async (l) => (await caixaParada(l))!));
     expect(d.height).toBeLessThanOrEqual(umaLinha.height + 1);
     if (v.height > umaLinha.height + 1) expect(Math.abs(d.x - v.x)).toBeLessThanOrEqual(1);
     if (largura === 390) expect(v.height).toBeGreaterThan(umaLinha.height + 1);
@@ -259,7 +260,7 @@ for (const largura of [390, 1280]) {
     await expect(acesso.getByText('Sem telefone cadastrado: copie a mensagem ou cadastrar telefone.', { exact: true })).toBeVisible();
     await expect(copiarMensagem).toBeEnabled();
     await expect(acesso.getByRole('listitem').getByRole('button', { name: /WhatsApp|Copiar mensagem/ })).toHaveCount(0);
-    const [w, c, s] = await Promise.all([whatsapp, copiarMensagem, linhaDaSenha].map(async (l) => (await l.boundingBox())!));
+    const [w, c, s] = await Promise.all([whatsapp, copiarMensagem, linhaDaSenha].map(async (l) => (await caixaParada(l))!));
     // Abaixo da última linha (Senha), com o alvo de 44.
     for (const b of [w, c]) {
       expect(b.y).toBeGreaterThanOrEqual(s.y + s.height);

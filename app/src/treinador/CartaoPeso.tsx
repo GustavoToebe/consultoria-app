@@ -40,12 +40,16 @@ import { Selo } from '../ui/Selo';
 import { Tabela, type ColunaDaTabela } from '../ui/Tabela';
 import { Texto } from '../ui/Texto';
 import { useDestaques } from '../ui/NumeroDeDestaque';
+import { useFaixaDeLargura } from '../ui/useFaixaDeLargura';
 import { useCarregarDaFicha } from './cacheDaFicha';
 import { VazioNoPeriodo } from './evolucao/VazioNoPeriodo';
 
 const LINHAS_INICIAIS = 12;
 /** Data | Peso | vs. anterior cabem a partir daqui (celular de 360 px com texto ampliado); abaixo, cartões. */
 const LARGURA_TABELA_DO_ALUNO = 280;
+/** Lista e gráfico só ficam lado a lado quando sobra isto para o gráfico; abaixo, as abas. */
+const GRAFICO_MINIMO = 360;
+const VAO = espaco(3);
 
 /**
  * Registros de peso do aluno (dado sensível: só na tela, nunca em log nem no aparelho). Com `alunoId` é a ficha da
@@ -58,7 +62,8 @@ const LARGURA_TABELA_DO_ALUNO = 280;
  * acompanha a mesma cor. Ordem (peso-visual D3 a D6): resumo (último registro e desde o anterior, com a meta escrita),
  * Lista ou Gráfico (linha reta, sem área, escala com as pontas escritas) e, na Lista, o histórico com a observação da
  * equipe como detalhe do registro. Textos e contas vêm de `dominio/resumoDoPeso`. `style` vai ao `Cartao` (o Corpo do
- * Histórico estica o cartão até a altura das Fotos, ao lado). Com `periodo` (a aba Evolução da ficha, 22/12) só aparecem os
+ * Histórico estica o cartão até a altura das Fotos, ao lado). No cartão largo (23/12) não há abas: a lista na largura dela e
+ * o gráfico no resto, terminando na mesma base; "Mostrar todos" rola dentro da lista, sem crescer o cartão. Com `periodo` (a aba Evolução da ficha, 22/12) só aparecem os
  * registros dele; a diferença de cada um continua contra o registro anterior de verdade, mesmo o de antes do período.
  */
 export function CartaoPeso({ alunoId, style, periodo, aoVerTudo }: { alunoId?: string; style?: StyleProp<ViewStyle>; periodo?: Periodo; aoVerTudo?: () => void }) {
@@ -72,6 +77,8 @@ export function CartaoPeso({ alunoId, style, periodo, aoVerTudo }: { alunoId?: s
   const podeGravar = daEquipe && pode('ALUNO_SENSIVEL_ALTERAR');
   // No Histórico, sem internet fica a frase curta dos outros cartões (o peso não é guardado no aparelho).
   const semConexao = !daEquipe && erro instanceof ErroApi && erro.semConexao;
+  // A largura do cartão (não a da janela) decide o arranjo; medida desde antes de os dados chegarem, já nasce no certo.
+  const { largura, aoMedir } = useFaixaDeLargura();
   const [data, setData] = useState(dataParaTela(hojeIso()));
   const [peso, setPeso] = useState<number | null>(null);
   const [observacao, setObservacao] = useState('');
@@ -138,9 +145,17 @@ export function CartaoPeso({ alunoId, style, periodo, aoVerTudo }: { alunoId?: s
   const ateOFim = periodo ? todosOsRegistros.filter((p) => p.data <= periodo.ate) : todosOsRegistros;
   const [todos, setTodos] = useState(false);
   // Um registro já tem gráfico: só o ponto, sem linha nem variação inventada (D5, como a Evolução por medida).
-  const comAbas = preferencias.graficos && registros.length > 0;
-  const comGrafico = comAbas && visao === 'grafico';
-  const comTabela = !comGrafico;
+  const escala = escalaDoPeso(registros);
+  // Sem a coluna Ações, mais estreita. No celular (menos que ela com folga) segue em cartões.
+  const larguraNaFicha = escalar(podeGravar ? 500 : 428, fatorTexto);
+  const comGraficos = preferencias.graficos && registros.length > 0;
+  const largo = largura >= larguraNaFicha + VAO + GRAFICO_MINIMO;
+  const ladoALado = largo && comGraficos && escala !== null;
+  const comAbas = comGraficos && largura > 0 && !ladoALado;
+  const comGrafico = ladoALado || (comAbas && visao === 'grafico');
+  const comTabela = largura > 0 && (ladoALado || !comGrafico);
+  // Ao lado um do outro, ou no cartão que o vizinho estica (`style`), a lista e o gráfico vão até a base.
+  const ateABase = ladoALado || style !== undefined;
   const visiveis = todos ? lista : lista.slice(0, LINHAS_INICIAIS);
   // A11: a variação diz contra quando ("desde 12/10"), a partir da lista inteira recebida, não só das linhas visíveis.
   const historico = (p: RegistroPeso) => linhaDoHistorico(p, todosOsRegistros);
@@ -198,10 +213,8 @@ export function CartaoPeso({ alunoId, style, periodo, aoVerTudo }: { alunoId?: s
     });
   }
   // A observação é só da equipe (a rota do aluno a devolve nula) e vira detalhe do registro que a tem, sem coluna de "—".
-  const comObservacao = daEquipe && visiveis.some((p) => p.observacao);
-  const escala = escalaDoPeso(registros);
-  // Sem a coluna Ações, mais estreita. No celular (menos que ela com folga) segue em cartões.
-  const larguraNaFicha = escalar(podeGravar ? 500 : 428, fatorTexto);
+  // Pela lista inteira: "Mostrar todos" não pode mudar a altura das linhas que já estavam na tela.
+  const comObservacao = daEquipe && lista.some((p) => p.observacao);
   // Balão: a mesma linha da coluna Variação (seta e número na cor da meta, "desde dd/mm" neutro) e o ponto em foco na
   // mesma cor; o primeiro registro e o 0,0 ficam neutros. A linha do gráfico continua no azul do peso.
   const registroDoPonto = (ponto: { data?: string; valor: number }) => cronologico.find((p) => p.data === ponto.data && p.pesoKg === ponto.valor);
@@ -224,16 +237,58 @@ export function CartaoPeso({ alunoId, style, periodo, aoVerTudo }: { alunoId?: s
   };
   const primeiro = cronologico[0];
   const ultimo = cronologico[cronologico.length - 1];
+  const ondeEstaoOsValores = ladoALado ? 'na lista ao lado' : 'na visão Lista';
   const descricaoDoGrafico = cronologico.length === 1
-    ? `Gráfico de peso com 1 registro, em ${dataParaTela(primeiro.data)}. O valor está na visão Lista.`
+    ? `Gráfico de peso com 1 registro, em ${dataParaTela(primeiro.data)}. O valor está ${ondeEstaoOsValores}.`
     : primeiro && ultimo
-      ? `Gráfico de peso com ${cronologico.length} registros, de ${dataParaTela(primeiro.data)} a ${dataParaTela(ultimo.data)}. Os valores estão na visão Lista.`
+      ? `Gráfico de peso com ${cronologico.length} registros, de ${dataParaTela(primeiro.data)} a ${dataParaTela(ultimo.data)}. Os valores estão ${ondeEstaoOsValores}.`
       : 'Gráfico de peso';
 
+  const grafico = comGrafico && escala && primeiro && ultimo ? (
+    <GraficoLinha
+      // Outro conjunto de registros monta o gráfico de novo: o ponto ativo é guardado por índice e não pode sobrar.
+      key={registros.map((r) => r.id).join('|')}
+      pontos={pontosDoPeso(registros)}
+      unidade="kg"
+      cor={azul}
+      segmentos="retos"
+      semArea
+      destacarUltimo
+      semUltimo
+      escala={escala}
+      legendaDaEscala={legendaDaEscala(escala)}
+      textoDaDica={dicaDoPonto}
+      faladoDaDica={faladoDoPonto}
+      corDoPonto={corDoPontoEmFoco}
+      descricao={descricaoDoGrafico}
+      faixas={ciclo.ativo && preferencias.mostrarFasesDoCiclo ? ciclo.faixasDe(primeiro.data, ultimo.data) : undefined}
+      preencher={ateABase}
+      // A largura já se sabe: registrar ou excluir remonta o gráfico sem passar por um quadro em branco.
+      larguraInicial={ladoALado ? largura - larguraNaFicha - VAO : largura}
+    />
+  ) : null;
+  const tabela = comTabela && lista.length > 0 ? (
+    <Tabela
+      rotulo="Registros de peso"
+      // Três colunas curtas cabem no celular: o aluno vê tabela, não cartões com "rótulo: valor" repetido.
+      larguraMinima={daEquipe ? larguraNaFicha - 60 : LARGURA_TABELA_DO_ALUNO}
+      linhas={visiveis}
+      chave={(p) => p.id}
+      colunas={colunas}
+      detalhe={comObservacao ? (p) => (p.observacao ? <Texto variante="suave">Observação: {p.observacao}</Texto> : null) : undefined}
+      preencher={ateABase}
+      rolarDepoisDe={largo ? LINHAS_INICIAIS : undefined}
+    />
+  ) : null;
+  const mostrarTodos = comTabela && lista.length > LINHAS_INICIAIS ? (
+    <Botao rotulo={todos ? 'Mostrar só os últimos' : `Mostrar todos (${lista.length})`} tipo="fantasma" aoTocar={() => setTodos((v) => !v)} />
+  ) : null;
+
   return (
-    <Cartao style={style} titulo="Peso" periodo={dados && !periodo ? periodoDesdeOPrimeiro(dados.map((p) => p.data)) : undefined} descricao={daEquipe && !periodo ? 'Evolução do peso ao longo do tempo.' : undefined}
+    <Cartao preencher style={style} titulo="Peso" periodo={dados && !periodo ? periodoDesdeOPrimeiro(dados.map((p) => p.data)) : undefined} descricao={daEquipe && !periodo ? 'Evolução do peso ao longo do tempo.' : undefined}
       aoLadoDoTitulo={periodo ? <DicaDeTexto rotulo="Sobre o peso" texto="Os registros de peso do período. A diferença é sempre contra o registro anterior." /> : undefined}
       acoes={podeGravar ? <Botao ref={botaoRegistrar} rotulo="Registrar peso" tipo="acao" Icone={Plus} aoTocar={abrirRegistro} /> : null}>
+      <View onLayout={aoMedir} style={estilos.corpo}>
       {erro && !semConexao ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {semConexao ? <Texto variante="suave">Sem conexão.</Texto> : null}
       {!dados && carregando ? <Esqueleto texto="Carregando pesos" cartoes={1} /> : null}
@@ -250,43 +305,14 @@ export function CartaoPeso({ alunoId, style, periodo, aoVerTudo }: { alunoId?: s
         <Interruptor rotulo="Mostrar fases do ciclo" valor={preferencias.mostrarFasesDoCiclo}
           aoMudar={(mostrarFasesDoCiclo) => escolherPreferencia({ mostrarFasesDoCiclo })} />
       ) : null}
-      {comGrafico && escala && primeiro && ultimo ? (
-        <GraficoLinha
-          // Outro conjunto de registros monta o gráfico de novo: o ponto ativo é guardado por índice e não pode sobrar.
-          key={registros.map((r) => r.id).join('|')}
-          pontos={pontosDoPeso(registros)}
-          unidade="kg"
-          cor={azul}
-          segmentos="retos"
-          semArea
-          destacarUltimo
-          semUltimo
-          escala={escala}
-          legendaDaEscala={legendaDaEscala(escala)}
-          textoDaDica={dicaDoPonto}
-          faladoDaDica={faladoDoPonto}
-          corDoPonto={corDoPontoEmFoco}
-          descricao={descricaoDoGrafico}
-          faixas={ciclo.ativo && preferencias.mostrarFasesDoCiclo ? ciclo.faixasDe(primeiro.data, ultimo.data) : undefined}
-        />
-      ) : null}
-      {comTabela && lista.length > 0 ? (
-        <Tabela
-          rotulo="Registros de peso"
-          // Três colunas curtas cabem no celular: o aluno vê tabela, não cartões com "rótulo: valor" repetido.
-          larguraMinima={daEquipe ? larguraNaFicha - 60 : LARGURA_TABELA_DO_ALUNO}
-          // Colunas próximas na ficha larga (22/12): a tabela não estica com o cartão.
-          larguraMaxima={daEquipe ? larguraNaFicha : undefined}
-          linhas={visiveis}
-          chave={(p) => p.id}
-          colunas={colunas}
-          detalhe={comObservacao ? (p) => (p.observacao ? <Texto variante="suave">Observação: {p.observacao}</Texto> : null) : undefined}
-        />
-      ) : null}
-      {comTabela && lista.length > LINHAS_INICIAIS ? (
-        <Botao rotulo={todos ? 'Mostrar só os últimos' : `Mostrar todos (${lista.length})`} tipo="fantasma" aoTocar={() => setTodos((v) => !v)} />
-      ) : null}
+      {ladoALado ? (
+        <View testID="peso-lado-a-lado" style={estilos.ladoALado}>
+          <View style={[estilos.lista, { width: larguraNaFicha }]}>{tabela}{mostrarTodos}</View>
+          <View style={estilos.grafico}>{grafico}</View>
+        </View>
+      ) : <>{grafico}{tabela}{mostrarTodos}</>}
       {erroSalvar && !registrando ? <MensagemErro texto={textoDoErro(erroSalvar)} /> : null}
+      </View>
       {registrando && podeGravar ? (
         <Folha visivel titulo="Registrar peso" aoFechar={fecharRegistro} rodape={<>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fecharRegistro} />
@@ -359,6 +385,11 @@ function ResumoCurto({ registros, meta, legenda }: {
 }
 
 const estilos = StyleSheet.create({
+  // O mesmo vão do corpo do `Cartao`; cresce com ele quando o cartão é esticado pelo vizinho.
+  corpo: { flexGrow: 1, gap: espaco(2) },
+  ladoALado: { flexGrow: 1, flexDirection: 'row', alignItems: 'stretch', gap: VAO },
+  lista: { flexShrink: 0, gap: espaco(1) },
+  grafico: { flex: 1, minWidth: 0 },
   negrito: { fontFamily: fontes.negrito },
   direita: { textAlign: 'right' },
   data: { gap: 4 },

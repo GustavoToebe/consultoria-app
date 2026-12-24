@@ -5,6 +5,7 @@ import type { ItemDaVitrine } from '../src/api/vitrineTipos';
 import { erroApi, json, paginaDeExerciciosFalsa, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import type { EuResponse } from '../src/api/tipos';
 import { pngDeCor } from './imagens-falsas';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * O aviso do rodapé (`ui/Aviso`) fica sempre por cima das Folhas: com uma aberta ele vai para o portal dela, acima do
@@ -75,8 +76,8 @@ async function noTopo(alvo: Locator) {
 /** Segura a alça e leva o ponteiro, em passos, até 4 px abaixo do topo do `alvo` (o mesmo de `arrastar.spec.ts`). */
 async function arrastar(page: Page, alca: Locator, alvo: Locator) {
   await alca.scrollIntoViewIfNeeded();
-  const de = (await alca.boundingBox())!;
-  const y = (await alvo.boundingBox())!.y + 4;
+  const de = (await caixaParada(alca))!;
+  const y = (await caixaParada(alvo))!.y + 4;
   const x = de.x + de.width / 2;
   const y0 = de.y + de.height / 2;
   await page.mouse.move(x, y0);
@@ -238,7 +239,7 @@ for (const largura of [390, 1280]) {
     const aviso = page.getByRole('alert').filter({ hasText: 'Ordem alterada.' });
     await noTopo(aviso);
     // Mesmo lugar de antes: centrado, no rodapé da janela.
-    const caixa = (await aviso.boundingBox())!;
+    const caixa = (await caixaParada(aviso))!;
     expect(caixa.y + caixa.height).toBeGreaterThan(900 - 160);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);

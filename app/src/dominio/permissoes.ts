@@ -100,6 +100,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho==='/treinador/financeiro') return pagamentosHabilitados&&tem('FINANCEIRO_LER');
   // Vitrine: itens que o treinador mostra aos alunos. Precisa da permissão E da chave ligada.
   if(caminho.startsWith('/treinador/vitrine')) return vitrineHabilitada&&tem('VITRINE_LER');
+  // Posts (E7): uma permissão só, ver é editar; a escrita com IA pede ainda AGENTE_USAR (a tela e a API conferem).
+  if(caminho==='/treinador/posts'||caminho.startsWith('/treinador/posts/')) return tem('POST_ALTERAR');
   if(caminho==='/treinador/alunos/novo') return tem('ALUNO_ALTERAR');
   // A lista e o link direto de uma inscrição (`/treinador/interessados/:id`, 14/12).
   if(caminho==='/treinador/interessados'||caminho.startsWith('/treinador/interessados/')) return tem('INSCRICAO_LER');
@@ -135,6 +137,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho==='/treinador/whatsapp') return tem('WHATSAPP_ALTERAR');
   // Google Agenda do próprio membro: quem vê a Agenda; a chave da plataforma esconde o cartão e a tela.
   if(caminho==='/treinador/google-agenda') return tem('AGENDA_LER');
+  // Reserva online do próprio membro: quem vê a Agenda.
+  if(caminho==='/treinador/reserva-online') return tem('AGENDA_LER');
   // Contratos (modelos): a chave da plataforma esconde o item no hub; a guarda da rota é a permissão de ler.
   if(caminho==='/treinador/contratos') return tem('CONTRATO_LER');
   if(caminho==='/treinador/layouts') return tem('LAYOUT_LER');

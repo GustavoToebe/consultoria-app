@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Uma reserva feita pelo link público (V253). {@code PENDENTE} é a retenção temporária do horário enquanto o código do
+ * Uma reserva feita pelo link público (V351). {@code PENDENTE} é a retenção temporária do horário enquanto o código do
  * e-mail não chega; confirmada, vira um evento na agenda do membro, que passa a valer como o horário dela (o treinador pode
  * movê-lo; apagá-lo cancela a reserva). Nome, WhatsApp e e-mail nunca vão a log nem à auditoria. Toda escrita acontece com a
  * consultoria travada.

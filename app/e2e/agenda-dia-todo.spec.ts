@@ -7,7 +7,7 @@ import type { AgendaPessoal, OcorrenciaDeEvento } from '../src/api/agendaTipos';
 import type { AtualizacaoDaLista } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { json, PERMISSOES_TREINADOR, type PedidoFalso, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
-import { esperarAssentar } from './layoutEstavel';
+import { caixaParada, esperarAssentar } from './layoutEstavel';
 
 /**
  * O canto "Dia todo" da Semana (pedido de 22/12, `docs/regras/app-agenda.md`): o rótulo no desenho das horas, a seta que mostra
@@ -69,7 +69,7 @@ const foto = async (page: Page, nome: string) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(PASTA, `${nome}.png`) });
 };
-const caixa = async (l: Locator) => (await l.boundingBox())!;
+const caixa = async (l: Locator) => (await caixaParada(l))!;
 const direita = (c: { x: number; width: number }) => c.x + c.width;
 const meio = (c: { y: number; height: number }) => c.y + c.height / 2;
 const semRolagemLateral = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

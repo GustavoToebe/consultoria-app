@@ -4,6 +4,7 @@ import type { CobrancaResponse, LancamentoResponse, PlanoResponse } from '../src
 import { fixarHoje } from './aluno';
 import { simularApi, TREINADOR } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { caixaParada } from './layoutEstavel';
 
 /**
  * Financeiro em tela larga (23/11, `docs/planos/financeiro-em-tela-larga.md`): Cobranças e Lançamentos sem teto de largura
@@ -41,7 +42,7 @@ async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, aba:
 
 /** A borda direita do conteúdo: a do cabeçalho de abas (que já ocupa a largura útil). */
 async function bordaDoConteudo(page: Page) {
-  const abas = (await page.getByRole('tablist').first().boundingBox())!;
+  const abas = (await caixaParada(page.getByRole('tablist').first()))!;
   return abas.x + abas.width;
 }
 
@@ -50,7 +51,7 @@ for (const largura of [1920, 2560]) {
     const { errosDaPagina } = await abrir(page, largura, estadoFinanceiro({ cobrancas: COBRANCAS }), 'cobrancas');
     const tabela = page.getByRole('table', { name: 'Cobranças' });
     await expect(tabela).toBeVisible();
-    const caixa = (await tabela.boundingBox())!;
+    const caixa = (await caixaParada(tabela))!;
     // Só o recuo do cartão separa a tabela da borda do conteúdo (antes parava em 2400 ou 1800 px).
     expect(caixa.x + caixa.width).toBeGreaterThan((await bordaDoConteudo(page)) - 48);
     await page.getByRole('button', { name: 'Abrir cobrança de Ana Teste' }).click();
@@ -64,9 +65,9 @@ for (const largura of [1920, 2560]) {
     const { errosDaPagina } = await abrir(page, largura, estadoFinanceiro({ lancamentos: [1, 2, 3].map(lancamento) }), 'lancamentos');
     const tabela = page.getByRole('table', { name: 'Lançamentos avulsos' });
     await expect(tabela).toBeVisible();
-    const caixa = (await tabela.boundingBox())!;
+    const caixa = (await caixaParada(tabela))!;
     expect(caixa.x + caixa.width).toBeGreaterThan((await bordaDoConteudo(page)) - 48);
-    const larguraDe = async (nome: string) => (await tabela.getByRole('columnheader', { name: nome }).boundingBox())!.width;
+    const larguraDe = async (nome: string) => (await caixaParada(tabela.getByRole('columnheader', { name: nome })))!.width;
     const [descricao, data, tipo, categoria] = await Promise.all(['Descrição', 'Data', 'Tipo', 'Categoria'].map(larguraDe));
     expect(Math.abs(descricao / data - 2)).toBeLessThan(0.1);
     expect(Math.abs(tipo - data)).toBeLessThan(2);
@@ -83,7 +84,7 @@ for (const [largura, recolhido] of [[390, false], [1280, false], [1920, false], 
     await linha.click();
     const modal = page.getByRole('dialog', { name: 'Cobrança · Ana Teste' });
     await expect(modal).toBeVisible();
-    const caixa = (await modal.boundingBox())!;
+    const caixa = (await caixaParada(modal))!;
     if (largura === 390) {
       expect(Math.round(caixa.width)).toBe(390);
     } else {
@@ -161,7 +162,7 @@ test('3440 x 1440 com zoom do navegador: os quatro Totais numa linha, nunca 3 + 
   await page.setViewportSize({ width: 3440, height: 1440 });
   const totais = ['Total', 'Pago', 'Em aberto', 'Vencido'].map((r) => page.locator(`[aria-label^="${r}:"]`).first());
   await expect(totais[3]).toBeVisible();
-  const topos = () => Promise.all(totais.map(async (t) => Math.round((await t.boundingBox())!.y)));
+  const topos = () => Promise.all(totais.map(async (t) => Math.round((await caixaParada(t))!.y)));
   // Com 110% e 125% a grade mede 3008,4 e 2952 px; o onLayout arredondava para cima e o "Vencido" caía sozinho para baixo.
   for (const zoom of ['1.1', '1.25', '0.8']) {
     await page.evaluate((z) => { document.documentElement.style.zoom = z; }, zoom);

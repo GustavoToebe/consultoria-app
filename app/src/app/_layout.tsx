@@ -128,8 +128,10 @@ function Conteudo() {
   useEffect(() => {
     // A loja pública põe o próprio título (a marca é a da página, não a de quem está logado).
     if (Platform.OS !== 'web' || caminho.startsWith('/loja/')) return;
-    // A vitrine de consultorias é de todas: não leva o nome da consultoria de quem está logado.
-    document.title = tituloDaPagina(caminho, caminho === '/consultorias' ? null : marca?.nome);
+    // O perfil do profissional escreve o próprio título (com o nome dele).
+    if (caminho.startsWith('/profissionais/')) return;
+    // A vitrine de consultorias e a busca de profissionais são de todos: não levam o nome da consultoria de quem está logado.
+    document.title = tituloDaPagina(caminho, caminho === '/consultorias' || caminho === '/profissionais' || caminho.startsWith('/reservar') ? null : marca?.nome);
   }, [caminho, marca?.nome]);
   // A fonte do nome da marca da sessão começa a carregar assim que a marca chega (depois do login): o menu a usa direto.
   const fonteDaMarca = marca ? FAMILIAS[marca.fonteTitulo] : undefined;

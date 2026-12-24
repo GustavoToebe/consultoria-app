@@ -13,7 +13,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.util.UUID;
 
-/** Quando um membro atende por reserva online (V252): fuso, janelas da semana e datas sem atendimento. Uma linha por membro. */
+/** Quando um membro atende por reserva online (V350): fuso, janelas da semana e datas sem atendimento. Uma linha por membro. */
 @Entity
 @Table(name = "reserva_disponibilidade")
 public class ReservaDisponibilidade {

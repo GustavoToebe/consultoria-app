@@ -26,7 +26,7 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      */
     private static final List<String> SEM_ALUNO = List.of("/alimentos", "/exercicios", "/ergogenicos", "/receitas", "/pastas-modelos",
             "/questionarios", "/vitrine", "/whatsapp", "/financeiro/planos", "/financeiro/lancamentos", "/financeiro/overtraining-pay",
-            "/minha-conta", "/perfis", "/usuarios", "/tags-de-alunos", "/contratos/modelos", "/layouts", "/notificacoes", "/agente");
+            "/minha-conta", "/perfis", "/perfis-profissionais", "/usuarios", "/tags-de-alunos", "/contratos/modelos", "/layouts", "/notificacoes", "/agente");
 
     /**
      * Sem aluno no id do caminho, padrão exato (rota nova por id sob estes prefixos falha aqui e pede decisão): agenda pessoal do
@@ -36,6 +36,10 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
      */
     private static final List<String> SEM_ALUNO_EXATAS = List.of("/agenda/agendas/{id}", "/agenda/agendas/{id}/contagem",
             "/agenda/eventos/{id}",
+            // Reserva online: o link é de quem está logado; não há aluno.
+            "/agenda/reservas/links/{id}", "/agenda/reservas/links/{id}/revogar",
+            // Posts: o rascunho é da consultoria inteira, como o mural; o id é do post, não de aluno.
+            "/posts/{id}", "/posts/{id}/exportar", "/posts/{id}/gerar", "/posts/{id}/imagens", "/posts/{id}/imagens/{imagemId}",
             // Regras das Automações: só o Administrador (acesso total), a quem a trava nunca se aplica.
             "/automacoes/regras/{id}", "/automacoes/regras/{id}/ativar", "/automacoes/regras/{id}/pausar",
             // Leitura única dos editores: sem aluno e só de quem pediu (outra pessoa = 404); a do exame vive sob /alunos/{alunoId}.
@@ -44,7 +48,7 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
             "/comunidade/aulas/{id}", "/comunidade/aulas/{id}/comentarios", "/comunidade/aulas/comentarios/{id}",
             "/comunidade/capas/{id}",
             "/comunidade/desafios/{id}", "/comunidade/desafios/{id}/cancelar", "/comunidade/desafios/{id}/premio-entregue",
-            "/comunidade/desafios/{id}/publicar", "/comunidade/desafios/{id}/revisao",
+            "/comunidade/desafios/{id}/publicar", "/comunidade/desafios/{id}/revisao", "/comunidade/desafios/{id}/encerrar",
             "/comunidade/mural/{id}", "/comunidade/mural/{id}/comentarios",
             "/comunidade/mural/comentarios/{id}", "/comunidade/mural/fotos/{id}", "/comunidade/mural/{id}/denuncias/dispensar",
             "/comunidade/mural/{id}/fixar", "/comunidade/mural/{id}/reacoes/{codigo}", "/comunidade/mural/{id}/votos",

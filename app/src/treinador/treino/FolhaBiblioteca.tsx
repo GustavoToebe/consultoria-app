@@ -72,6 +72,7 @@ export function FolhaBiblioteca({
   buscaInicial,
   grupoInicial,
   criarNaMontagem = false,
+  soDaBiblioteca = false,
   aoEscolher,
   aoFechar,
 }: {
@@ -85,6 +86,8 @@ export function FolhaBiblioteca({
   /** Sem `atual`: o grupo que a folha abre filtrado, escolhido entre os grupos da biblioteca (o "Corrigir" da importação). */
   grupoInicial?: (grupos: readonly string[]) => string | null;
   criarNaMontagem?: boolean;
+  /** Quem abre precisa de um exercício da biblioteca (o do campeonato): sem a linha "Usar … como exercício manual". */
+  soDaBiblioteca?: boolean;
   aoEscolher: (escolhidos: (Exercicio | ExercicioManualDaMontagem)[]) => void;
   aoFechar: () => void;
 }) {
@@ -170,7 +173,7 @@ export function FolhaBiblioteca({
           desenho: (ativa) => <LinhaDaLista titulo={busca.trim() ? `Criar “${busca.trim()}”` : 'Criar exercício'} marcado={ativa}
             valores={<Texto variante={resultados ? 'pequeno' : 'subtitulo'}>+ Adicionar um exercício novo</Texto>} />,
         };
-        const manual = linhaDoManual(busca, { alternativa: !!alternativaDe, cardio, resultados });
+        const manual = soDaBiblioteca ? null : linhaDoManual(busca, { alternativa: !!alternativaDe, cardio, resultados });
         return manual ? {
           chave: 'manual', rotulo: manual.rotulo, acionar: () => aoEscolher([...marcadosEmOrdem(), { nome: manual.nome }]),
           desenho: (ativa) => (
@@ -189,7 +192,7 @@ export function FolhaBiblioteca({
         daFolha.length === 0
           ? alternativaDe ? 'Nenhum outro exercício do mesmo tipo na biblioteca. Cadastre ou importe na tela Biblioteca.'
             : cardio ? 'A biblioteca não tem cardio. Digite o nome (ex.: Esteira) para usar um cardio manual.'
-              : 'A biblioteca está vazia. Importe exercícios do catálogo na tela Biblioteca, ou digite o nome para usar um exercício manual.'
+              : `A biblioteca está vazia. Importe exercícios do catálogo na tela Biblioteca${soDaBiblioteca ? '' : ', ou digite o nome para usar um exercício manual'}.`
           : comFiltros && busca ? `Nenhum ${cardio ? 'cardio' : 'exercício'} com “${busca}” nesses filtros.`
             : comFiltros ? `Nenhum ${cardio ? 'cardio' : 'exercício'} com esses filtros.`
               : `Nenhum ${cardio ? 'cardio' : 'exercício'} com “${busca}” na biblioteca.`

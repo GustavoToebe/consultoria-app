@@ -93,6 +93,8 @@ export interface Preferencias {
    * `offline/modoDoEditorDaConta`); `null` = segue o padrão da consultoria. A regra de abertura é `modoDoEditorEfetivo`.
    */
   modoDoEditor: ModoDoEditor | null;
+  /** Só aluno: "Anotar aquecimento e feeder"; `null` = nunca mexeu, segue o padrão da consultoria (`anotaAquecimento`). */
+  anotarAquecimento: boolean | null;
   movimento: Movimento;
   /** Só aparece no celular: um padrão por intensidade, dentro do app e no canal do aviso do fim do descanso (`dominio/treinoForaDoApp`). */
   vibracao: IntensidadeDaVibracao;
@@ -114,7 +116,7 @@ export interface Preferencias {
   diasSemRegistro: number;
   /** Folha do PDF da dieta: Simples ou Detalhado, período e colunas de fator. */
   pdfDieta: PdfDietaPreferida;
-  /** Folha "Gerar imagem": incluir a logo da consultoria. Sem logo, a caixinha fica desligada. */
+  /** Folha "Criar imagem": incluir a logo da consultoria. Sem logo, a caixinha fica desligada. */
   logoNaComparacao: boolean;
   /** Gráfico de peso do treinador: faixas das fases atrás da linha. Ligado por padrão. */
   mostrarFasesDoCiclo: boolean;
@@ -199,6 +201,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   modoDaltonico: false,
   previaNoEditor: 'AUTOMATICA',
   modoDoEditor: null,
+  anotarAquecimento: null,
   movimento: 'SISTEMA',
   vibracao: TREINO_FORA.vibracao,
   notificacaoDoTreino: TREINO_FORA.notificacaoDoTreino,
@@ -258,6 +261,9 @@ export function ehModoDoEditor(valor: unknown): valor is ModoDoEditor {
   return typeof valor === 'string' && MODOS_DO_EDITOR.includes(valor);
 }
 
+/** O aluno vê os campos do aquecimento e do feeder? A escolha dele, se já mexeu; senão, o padrão da consultoria. */
+export const anotaAquecimento = (escolhaDoAluno: boolean | null | undefined, padraoDaConsultoria: boolean): boolean => escolhaDoAluno ?? padraoDaConsultoria;
+
 /**
  * Modo em que o editor de treino abre (`docs/planos/modo-simples-padrao-e-conta.md`): `?modo=simples|avancado` no endereço,
  * depois a preferência da conta (nula = segue o padrão da consultoria), depois o padrão da consultoria, depois o Avançado
@@ -297,6 +303,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     modoDaltonico: typeof o.modoDaltonico === 'boolean' ? o.modoDaltonico : PREFERENCIAS_PADRAO.modoDaltonico,
     previaNoEditor: entre(o.previaNoEditor, PREVIAS_NO_EDITOR, PREFERENCIAS_PADRAO.previaNoEditor),
     modoDoEditor: ehModoDoEditor(o.modoDoEditor) ? o.modoDoEditor : null,
+    anotarAquecimento: typeof o.anotarAquecimento === 'boolean' ? o.anotarAquecimento : null,
     movimento: entre(o.movimento, MOVIMENTOS, PREFERENCIAS_PADRAO.movimento),
     // `false` do formato de antes (liga/desliga) vira "sem vibração"; qualquer outro valor desconhecido volta ao padrão.
     vibracao: o.vibracao === false ? 'SEM' : entre(o.vibracao, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_PADRAO.vibracao),
