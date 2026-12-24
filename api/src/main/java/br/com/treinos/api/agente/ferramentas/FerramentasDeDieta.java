@@ -4,6 +4,7 @@ import br.com.treinos.api.agente.RascunhosDoAgente;
 import br.com.treinos.api.agente.ferramentas.EquivalenciaNutricional.Equivalente;
 import br.com.treinos.api.agente.ferramentas.EquivalenciaNutricional.Macro;
 import br.com.treinos.api.agente.ferramentas.EquivalenciaNutricional.Valores;
+import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.biblioteca.Alimento;
 import br.com.treinos.api.biblioteca.AlimentoRepository;
@@ -35,8 +36,11 @@ class FerramentasDeDieta implements GrupoDeFerramentas {
     private final AlunosDoEscopo escopo;
     private final PlanoDietaService dietas;
     private final RascunhosDoAgente rascunhos;
+    private final AlunoRepository cadastro;
 
-    FerramentasDeDieta(AlimentoRepository alimentos, AlunosDoEscopo escopo, PlanoDietaService dietas, RascunhosDoAgente rascunhos) {
+    FerramentasDeDieta(AlimentoRepository alimentos, AlunosDoEscopo escopo, PlanoDietaService dietas, RascunhosDoAgente rascunhos,
+                       AlunoRepository cadastro) {
+        this.cadastro = cadastro;
         this.alimentos = alimentos;
         this.escopo = escopo;
         this.dietas = dietas;
@@ -68,6 +72,7 @@ class FerramentasDeDieta implements GrupoDeFerramentas {
         UUID alunoId = ctx.alunoContextoId();
         if (alunoId == null) throw new ErroDaFerramenta("Escolha o aluno na conversa para ver a suplementação dele.");
         escopo.exigir(alunoId);
+        FerramentasDeConsulta.exigirLiberado(cadastro, alunoId);
         ctx.citar(alunoId);
         List<PlanoResumo> planos = dietas.listar(alunoId);
         ObjectNode r = Dados.objeto();

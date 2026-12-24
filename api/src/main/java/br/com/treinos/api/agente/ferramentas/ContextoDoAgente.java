@@ -35,6 +35,7 @@ public final class ContextoDoAgente {
     private final Set<UUID> alunosComSaudeLida = new LinkedHashSet<>();
     private final Map<UUID, Publicacao> publicacoes = new LinkedHashMap<>();
     private final Set<UUID> alunosCitados = new LinkedHashSet<>();
+    private final Set<UUID> semCarteira = new LinkedHashSet<>();
     private final Set<OperacaoDoAgente> operacoes = EnumSet.noneOf(OperacaoDoAgente.class);
     private final Set<String> permissoesExigidas = new LinkedHashSet<>();
     private final Set<OperacaoDoAgente.Sensibilidade> sensibilidades = EnumSet.noneOf(OperacaoDoAgente.Sensibilidade.class);
@@ -163,6 +164,16 @@ public final class ContextoDoAgente {
     /** Id de quem teve o nome levado à conversa: o aluno ou, para interessado, a inscrição (a anonimização procura os dois). */
     public void citar(UUID alunoId) {
         alunosCitados.add(alunoId);
+        semCarteira.remove(alunoId);
+    }
+
+    /** Citado só para a anonimização (a pessoa já não o alcança): estar fora da carteira não esconde a resposta. */
+    public void citarSemCarteira(UUID alunoId) {
+        if (alunosCitados.add(alunoId)) semCarteira.add(alunoId);
+    }
+
+    public Set<UUID> semCarteira() {
+        return semCarteira;
     }
 
     public Set<UUID> alunosCitados() {

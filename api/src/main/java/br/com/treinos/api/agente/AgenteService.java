@@ -112,6 +112,8 @@ public class AgenteService {
     }
 
     public CreditosDoAgente.Saldo saldo() {
+        // a tela trava o envio com saldo zero: sem isto a reserva de um turno morto podia nunca voltar
+        conversas.devolverReservasVencidas(validadeDoTurno());
         return creditos.saldo();
     }
 
@@ -157,14 +159,18 @@ public class AgenteService {
             throw new NaoEncontradoException("Aluno não encontrado.");
         }
         conferirAluno(alunoEmFoco);
-        Instant chave = conversas.pegarTurno(conversaId, eu.usuarioId(),
-                        Duration.ofSeconds(propriedades.getTempoLimiteSegundos() + 60L)) // as ferramentas da última rodada passam do prazo
+        Instant chave = conversas.pegarTurno(conversaId, eu.usuarioId(), validadeDoTurno())
                 .orElseThrow(() -> new ConflictException("O assistente ainda está respondendo. Espere terminar.", "AGENTE_EM_ANDAMENTO"));
         try (CreditosDoAgente.Vaga vaga = creditos.ocuparTurno()) {
             return responder(conversaId, texto, alunoEmFoco);
         } finally {
             conversas.soltarTurno(conversaId, chave);
         }
+    }
+
+    /** Quanto um turno pode durar (as ferramentas da última rodada passam do prazo); depois disso é dado por morto. */
+    private Duration validadeDoTurno() {
+        return Duration.ofSeconds(propriedades.getTempoLimiteSegundos() + 60L);
     }
 
     /** Com o turno e a vaga na mão. */
@@ -182,21 +188,18 @@ public class AgenteService {
         } catch (DataAccessException | TransactionException e) {
             // a primeira mensagem de duas chamadas simultâneas: a linha da outra já vale
         }
-        Reserva reserva = creditos.reservarMensagem(); // 409 CREDITOS_IA_ESGOTADOS sem saldo
-
-        ConversasDoAgente.Turno turno;
-        try {
-            turno = conversas.abrirTurno(conversaId, texto, alunoEmFoco);
-        } catch (RuntimeException e) {
-            creditos.devolver(reserva);
-            throw e;
-        }
+        // 409 CREDITOS_IA_ESGOTADOS sem saldo
+        ConversasDoAgente.Turno turno = conversas.abrirTurno(conversaId, texto, alunoEmFoco, validadeDoTurno());
+        Reserva reserva = turno.reserva();
         ContextoDoAgente ctx = new ContextoDoAgente(turno.mensagemDoAssistenteId(), alunoEmFoco, texto, "");
         // a resposta que recebe o histórico pode repeti-lo: herda o que ele exige, mesmo que a retenção apague a origem depois
         if (anterior != null) {
             anterior.exigidas().forEach(ctx::exigir);
             anterior.sensibilidades().forEach(ctx::sensivel);
-            anterior.alunos().forEach(ctx::citar);
+            anterior.alunos().forEach(id -> {
+                if (anterior.carteira().contains(id)) ctx.citar(id);
+                else ctx.citarSemCarteira(id);
+            });
         }
         ctx.exigir("AGENTE_USAR");
         if (alunoEmFoco != null) ctx.exigir("ALUNO_LER");
@@ -276,12 +279,9 @@ public class AgenteService {
         if (falhou) {
             // sem nenhuma rodada concluída o provedor não consumiu nada: devolve tudo. Com rodadas já consumidas (a falha veio depois,
             // por tempo ou rede), cobra só o que elas custaram: o provedor já nos cobrou por elas.
-            long cobrado = gasto.signum() == 0 ? devolvendo(reserva)
-                    : creditos.liquidar(reserva, CustoDoAgente.creditos(gasto, propriedades));
-            concluir(turno.mensagemDoAssistenteId(), TEXTO_DA_FALHA, cobrado, ctx, AgenteMensagem.Resultado.FALHA, inicio, gasto);
+            concluir(turno, TEXTO_DA_FALHA, gasto.signum() == 0, ctx, AgenteMensagem.Resultado.FALHA, inicio, gasto);
             throw new AgenteProvedorIndisponivelException();
         }
-        long cobrado = creditos.liquidar(reserva, CustoDoAgente.creditos(gasto, propriedades));
         String entregue = resposta;
         if (revogado) {
             entregue = TEXTO_ACESSO_MUDOU;
@@ -290,7 +290,7 @@ public class AgenteService {
             entregue = TEXTO_SEM_RESPOSTA;
             resultado = AgenteMensagem.Resultado.SEM_RESPOSTA;
         }
-        concluir(turno.mensagemDoAssistenteId(), entregue, cobrado, ctx, resultado, inicio, gasto);
+        long cobrado = concluir(turno, entregue, false, ctx, resultado, inicio, gasto);
         var s = creditos.saldo();
         // o assistente não altera nada: etapas, alterações, cartões e preferência saem vazios (mesmo formato de antes)
         return new RespostaDoAgente(turno.mensagemDoAssistenteId(), entregue, List.of(), List.of(), List.of(), List.of(), null,
@@ -298,20 +298,18 @@ public class AgenteService {
     }
 
     /** Grava a resposta com o que ela exige além das ferramentas: o aceite (leu saúde) e a carteira inteira (somou a consultoria). */
-    private void concluir(UUID mensagemId, String texto, long creditosCobrados, ContextoDoAgente ctx, AgenteMensagem.Resultado resultado,
-                          long inicio, BigDecimal custoUsd) {
+    private long concluir(ConversasDoAgente.Turno turno, String texto, boolean semCusto, ContextoDoAgente ctx,
+                          AgenteMensagem.Resultado resultado, long inicio, BigDecimal custoUsd) {
         if (ctx.leuSaude()) ctx.exigir(AcessoDaConversa.ACEITE);
         if (!AlunosDoEscopo.ativo()
                 && ctx.operacoes().stream().anyMatch(o -> o.escopo() == OperacaoDoAgente.Escopo.CONSULTORIA_COM_CARTEIRA)) {
             ctx.exigir(AcessoDaConversa.TODOS_OS_ALUNOS);
         }
-        conversas.concluirTurno(mensagemId, texto, (int) creditosCobrados, ctx, resultado,
-                (System.nanoTime() - inicio) / 1_000_000, custoUsd);
-    }
-
-    private long devolvendo(Reserva reserva) {
-        creditos.devolver(reserva);
-        return 0;
+        // a rota das automações é do perfil Administrador, não só da permissão: a releitura também
+        if (ctx.operacoes().contains(OperacaoDoAgente.VER_AUTOMACOES_LIGADAS)) ctx.exigir(AcessoDaConversa.ADMINISTRADOR);
+        ctx.semCarteira().forEach(id -> ctx.exigir(AcessoDaConversa.SEM_CARTEIRA + id));
+        return conversas.concluirTurno(turno.mensagemDoAssistenteId(), texto, turno.reserva(), semCusto,
+                CustoDoAgente.creditos(custoUsd, propriedades), ctx, resultado, (System.nanoTime() - inicio) / 1_000_000, custoUsd);
     }
 
     private Alteracao alteracao(AgenteAlteracao a) {

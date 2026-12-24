@@ -1,6 +1,7 @@
 package br.com.treinos.api.agente;
 
 import br.com.treinos.api.agente.AgenteDtos.ConversaResumo;
+import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import br.com.treinos.api.agente.ferramentas.ContextoDoAgente;
 import br.com.treinos.api.agente.politica.OperacaoDoAgente;
 import br.com.treinos.api.auth.UsuarioRepository;
@@ -31,14 +32,15 @@ public class ConversasDoAgente {
     /** Quantas mensagens anteriores vão ao modelo como histórico (as mais recentes). */
     static final int HISTORICO_MAXIMO = 12;
 
-    /** Ids e histórico de um turno recém-aberto. */
-    public record Turno(UUID mensagemDoUsuarioId, UUID mensagemDoAssistenteId, List<AgenteMensagem> historico) {
+    /** Ids, histórico e créditos reservados de um turno recém-aberto. */
+    public record Turno(UUID mensagemDoUsuarioId, UUID mensagemDoAssistenteId, List<AgenteMensagem> historico, Reserva reserva) {
     }
 
     private final AgenteConversaRepository conversas;
     private final AgenteMensagemRepository mensagens;
     private final AgenteAlteracaoRepository alteracoes;
     private final UsuarioRepository usuarios;
+    private final CreditosDoAgente creditos;
     private final JsonMapper json;
 
     /** Quantas conversas a lista devolve. shortcut: sem paginação (retenção de 90 dias); paginar se alguém passar disso. */
@@ -46,11 +48,12 @@ public class ConversasDoAgente {
     private static final int TITULO_MAXIMO = 80;
 
     public ConversasDoAgente(AgenteConversaRepository conversas, AgenteMensagemRepository mensagens, AgenteAlteracaoRepository alteracoes,
-                             UsuarioRepository usuarios, JsonMapper json) {
+                             UsuarioRepository usuarios, CreditosDoAgente creditos, JsonMapper json) {
         this.conversas = conversas;
         this.mensagens = mensagens;
         this.alteracoes = alteracoes;
         this.usuarios = usuarios;
+        this.creditos = creditos;
         this.json = json;
     }
 
@@ -124,32 +127,59 @@ public class ConversasDoAgente {
         conversas.soltarTurno(conversaId, chave);
     }
 
-    /** Grava a pergunta e uma resposta ainda vazia, preenchida ao fim do turno. */
+    /**
+     * Devolve a reserva de turno que passou do prazo sem acertá-la (deploy no meio, falha ao gravar). Do tenant atual.
+     * shortcut: só roda quando alguém da consultoria consulta o saldo ou envia; rotina própria se isso deixar saldo preso.
+     */
     @Transactional
-    public Turno abrirTurno(UUID conversaId, String texto, UUID alunoContextoId) {
+    public void devolverReservasVencidas(Duration validade) {
+        Instant limite = Instant.now().minus(validade);
+        if (!mensagens.existsByReservaCicloNotNullAndCriadoEmBefore(limite)) return;
+        creditos.travar(); // antes de ler as linhas: quem chega depois já as vê sem a reserva
+        mensagens.comReservaAntesDe(limite).forEach(m -> creditos.devolver(m.retirarReserva()));
+    }
+
+    /** Reserva os créditos e grava a pergunta e uma resposta ainda vazia, com a reserva, tudo junto (sem saldo, 409 e nada fica). */
+    @Transactional
+    public Turno abrirTurno(UUID conversaId, String texto, UUID alunoContextoId, Duration validade) {
+        devolverReservasVencidas(validade);
+        Reserva reserva = creditos.reservarMensagem();
         Instant agora = Instant.now();
         AgenteConversa c = conversas.findById(conversaId).orElseThrow(() -> new NaoEncontradoException("Conversa não encontrada."));
         List<AgenteMensagem> anteriores = mensagens.findByConversaIdOrderByCriadoEmAsc(conversaId);
         List<AgenteMensagem> recentes = anteriores.subList(Math.max(0, anteriores.size() - HISTORICO_MAXIMO), anteriores.size());
         AgenteMensagem pergunta = mensagens.save(new AgenteMensagem(conversaId, alunoContextoId, AgenteMensagem.USUARIO, texto, agora));
         AgenteMensagem resposta = mensagens.save(new AgenteMensagem(conversaId, alunoContextoId, AgenteMensagem.ASSISTENTE, "", agora.plusMillis(1)));
+        resposta.reservar(reserva);
         c.tocar(alunoContextoId, agora);
         conversas.save(c);
-        return new Turno(pergunta.getId(), resposta.getId(), List.copyOf(recentes));
+        return new Turno(pergunta.getId(), resposta.getId(), List.copyOf(recentes), reserva);
     }
 
-    /** A resposta com a proveniência (o que ela exige para ser lida) e as métricas, sem texto. */
+    /**
+     * Acerta os créditos e grava a resposta com a proveniência (o que ela exige para ser lida) e as métricas, sem texto, tudo junto.
+     * {@code semCusto}: o provedor não consumiu nada e a reserva volta inteira. Devolve quantos créditos a mensagem custou.
+     */
     @Transactional
-    public void concluirTurno(UUID mensagemDoAssistenteId, String texto, int creditos, ContextoDoAgente ctx,
-                              AgenteMensagem.Resultado resultado, long duracaoMs, BigDecimal custoUsd) {
+    public long concluirTurno(UUID mensagemDoAssistenteId, String texto, Reserva reserva, boolean semCusto, long custoEmCreditos,
+                              ContextoDoAgente ctx, AgenteMensagem.Resultado resultado, long duracaoMs, BigDecimal custoUsd) {
+        creditos.travar();
+        AgenteMensagem m = mensagens.findById(mensagemDoAssistenteId).orElse(null); // nula: a conversa saiu no meio do turno
+        Reserva gravada = m == null ? reserva : m.retirarReserva();
+        // sem reserva na linha, o turno passou do prazo e ela já voltou: cobra o custo sem devolver de novo
+        Reserva aberta = gravada != null ? gravada : new Reserva(0, 0, reserva.cicloInicio());
+        long cobrado = 0;
+        if (semCusto) creditos.devolver(aberta);
+        else cobrado = creditos.liquidar(aberta, custoEmCreditos);
         AgenteMensagem.Modo modo = ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA))
                 ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
-        mensagens.findById(mensagemDoAssistenteId).ifPresent(m -> {
-            m.concluir(texto, creditos, null,
+        if (m != null) {
+            m.concluir(texto, (int) cobrado, null,
                     ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados()));
             m.provar(json.writeValueAsString(ctx.permissoesExigidas()), json.writeValueAsString(ctx.sensibilidades()));
             m.medir(modo, resultado, duracaoMs, custoUsd);
-        });
+        }
+        return cobrado;
     }
 
     /**

@@ -29,8 +29,8 @@ public class CreditosDoAgente {
 
     /**
      * Teto de uma mensagem do assistente.
-     * shortcut: valor fixo e reserva sem registro (processo morto no meio do turno fica com até este tanto debitado); vira
-     * configuração e tabela de reservas quando o preço do crédito for decidido (passo 5).
+     * shortcut: valor fixo; vira configuração quando o preço do crédito for decidido (passo 5). A reserva do turno fica na linha
+     * da resposta ({@code AgenteMensagem}) e volta se o processo morrer no meio; a da leitura com IA (1 crédito) não tem registro.
      */
     public static final long CREDITOS_POR_MENSAGEM = 200;
     /** shortcut: contado em memória, vale por instância da API (hoje é uma); com duas, contar no banco. */
@@ -162,6 +162,12 @@ public class CreditosDoAgente {
         int percentual = base <= 0 ? 0 : (int) Math.min(100, Math.round(100.0 * total / base));
         LocalDate renova = (venceu ? fimDoCiclo(hoje) : linha.get().getCicloFim()).plusDays(1);
         return new Saldo(franquia, usados, mensal, avulso, total, percentual, renova);
+    }
+
+    /** Trava o saldo até o fim da transação: quem lê ou muda a reserva gravada numa resposta passa por aqui antes. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void travar() {
+        travada();
     }
 
     private AgenteSaldo travada() {

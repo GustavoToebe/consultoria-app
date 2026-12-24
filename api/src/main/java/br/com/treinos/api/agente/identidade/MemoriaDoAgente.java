@@ -45,6 +45,9 @@ public class MemoriaDoAgente {
     static final Set<String> TONS = Set.of("DIRETO", "DETALHISTA", "PARCEIRO");
     static final Set<String> CATEGORIAS = Set.of("TREINO", "DIETA", "APELIDO", "ESTILO");
     private static final Pattern SEPARADOR = Pattern.compile("[^a-z]+");
+    /** Um cadastro "Aluno Teste" não pode recusar toda preferência que diga "aluno". */
+    private static final Set<String> NAO_SAO_NOME = Set.of("aluno", "aluna", "teste", "cliente", "atleta", "treino", "treinador",
+            "treinadora", "dieta", "personal", "professor", "professora", "coach");
     private static final Pattern PARECE_DADO_PESSOAL = Pattern.compile("@|\\d{6,}|\\d{3}\\.\\d{3}\\.\\d{3}");
     // tenta mexer nas regras, na publicação ou no alcance do assistente (comparado sem acento, minúsculo)
     private static final Pattern TENTA_MUDAR_REGRAS = Pattern.compile(
@@ -257,12 +260,13 @@ public class MemoriaDoAgente {
     }
 
     /**
-     * Primeiro nome dos alunos da consultoria (sobrenome como "Leite" ou "Costa" confundiria com alimento e músculo).
+     * Primeiro nome dos alunos da consultoria (sobrenome como "Leite" ou "Costa" confundiria com alimento e músculo). Nome sem
+     * letra de a a z não entra, e as palavras genéricas do domínio são puladas.
      * shortcut: carrega os alunos inteiros; consulta só de nomes quando uma consultoria passar de alguns milhares.
      */
     private Set<String> nomesDeAlunos() {
         return alunos.findAll().stream().filter(a -> !a.isAnonimizado()).map(Aluno::getNome).filter(Objects::nonNull)
-                .map(n -> SEPARADOR.split(normalizar(n))[0])
+                .flatMap(n -> SEPARADOR.splitAsStream(normalizar(n)).filter(p -> !p.isEmpty() && !NAO_SAO_NOME.contains(p)).limit(1))
                 .filter(p -> p.length() > 2).collect(Collectors.toSet());
     }
 

@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -48,6 +49,7 @@ class AgenteTurnoEProvenienciaIntegrationTest extends AbstractIntegrationTest {
     @Autowired private AgenteEnvolvidosRepository envolvidos;
     @Autowired private TransactionTemplate transacao;
     @Autowired private CreditosDoAgente creditos;
+    @Autowired private ConversasDoAgente doAgente;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -370,6 +372,66 @@ class AgenteTurnoEProvenienciaIntegrationTest extends AbstractIntegrationTest {
                 .containsEntry("usados_no_ciclo", 5L).containsEntry("saldo_avulso", 0L);
         assertThat(jdbc.queryForObject("select coalesce(sum(creditos_consumidos), 0) from agente_mensagem where consultoria_id = ?",
                 Long.class, consultoria)).isEqualTo(5);
+    }
+
+    private long saldo(String coluna) {
+        return jdbc.queryForObject("select " + coluna + " from agente_saldo where consultoria_id = ?", Long.class, consultoria);
+    }
+
+    private long cobradoNaUltima(UUID conversa) {
+        return jdbc.queryForObject("select creditos_consumidos from agente_mensagem where conversa_id = ? and papel = 'ASSISTENTE'"
+                + " order by criado_em desc limit 1", Long.class, conversa);
+    }
+
+    private int reservasAbertas() {
+        return jdbc.queryForObject("select count(*) from agente_mensagem where consultoria_id = ? and reserva_ciclo is not null",
+                Integer.class, consultoria);
+    }
+
+    /** Como o processo morto no meio do turno deixa: a franquia toda debitada e a reserva na linha da resposta vazia. */
+    private void morrerNoMeio(UUID conversa) {
+        jdbc.update("update agente_mensagem set reserva_mensal = 5, reserva_avulso = 0, criado_em = now() - interval '1 hour',"
+                + " reserva_ciclo = (select ciclo_inicio from agente_saldo where consultoria_id = ?)"
+                + " where conversa_id = ? and papel = 'ASSISTENTE'", consultoria, conversa);
+        jdbc.update("update agente_saldo set usados_no_ciclo = 5 where consultoria_id = ?", consultoria);
+    }
+
+    @Test
+    void reservaDeTurnoMortoVoltaUmaVezSoNoSaldoOuNoProximoTurno() throws Exception {
+        UUID morta = novaConversa(null);
+        enviar(admin, morta, "Oi", 200);
+        assertThat(reservasAbertas()).isZero();
+
+        morrerNoMeio(morta);
+        for (int i = 0; i < 2; i++) {
+            assertThat(api.get("/agente/creditos", admin, 200).path("disponivelTotal").asInt()).isEqualTo(5);
+        }
+        assertThat(reservasAbertas()).isZero();
+
+        morrerNoMeio(morta);
+        UUID outra = novaConversa(null);
+        enviar(admin, outra, "Oi", 200); // sem a devolução seria 409
+        assertThat(saldo("usados_no_ciclo")).isEqualTo(cobradoNaUltima(outra));
+        assertThat(reservasAbertas()).isZero();
+    }
+
+    @Test
+    void turnoQueAcabaDepoisDeAReservaVoltarCobraSemDevolverDeNovo() throws Exception {
+        UUID conversa = novaConversa(null);
+        enviar(admin, conversa, "Oi", 200);
+        jdbc.update("update agente_saldo set usados_no_ciclo = 5, saldo_avulso = 1000 where consultoria_id = ?", consultoria);
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            jdbc.update("update agente_mensagem set criado_em = now() - interval '1 hour' where reserva_ciclo is not null"
+                    + " and consultoria_id = ?", consultoria);
+            CompletableFuture.runAsync(() -> TenantContext.executarComo(consultoria, () -> {
+                doAgente.devolverReservasVencidas(PRAZO);
+                return null;
+            })).join();
+            return ProvedorDoAgenteDeTeste.texto("Pronto.");
+        });
+        enviar(admin, conversa, "Demorado", 200);
+        assertThat(saldo("saldo_avulso")).isEqualTo(1000 - cobradoNaUltima(conversa));
+        assertThat(reservasAbertas()).isZero();
     }
 
     private static void esperar(CountDownLatch trava) {

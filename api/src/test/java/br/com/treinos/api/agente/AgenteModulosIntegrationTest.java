@@ -172,6 +172,53 @@ class AgenteModulosIntegrationTest extends AbstractIntegrationTest {
         assertThat(feliz(api.novoTreinador(), "ver_desafios").dados().path("total").asInt()).isZero();
     }
 
+    private boolean oculta(JsonNode login, String conversa) throws Exception {
+        return api.get("/agente/conversas/" + conversa, login, 200).toString().contains("\"oculta\":true");
+    }
+
+    @Test
+    void historicoGeralSoSomePorQuemSaiuDeVerdadeEDesafioNaoExigeCarteiraDeQuemJaNaoAlcancava() throws Exception {
+        Aluno ana = aluno("Ana Alfa Fictícia");
+        String id = api.post("/comunidade/desafios", admin, Map.of("titulo", "Desafio fictício", "premio", "Uma camiseta",
+                "empate", "Sorteio", "inicio", hoje.minusDays(2).toString(), "fim", hoje.plusDays(5).toString()), 200).path("id").asString();
+        api.post("/comunidade/desafios/" + id + "/publicar", admin, Map.of(), 200);
+        api.put("/aluno/comunidade/desafios/" + id + "/participacao", ana.login(), Map.of(), 204);
+
+        // quem só vê os próprios alunos não alcança a Ana: o placar já saiu abreviado, e o histórico dele continua (e é reenviado)
+        JsonNode restrito = membro(true, "TREINO_LER");
+        String doRestrito = feliz(restrito, "ver_desafios").conversa();
+        assertThat(oculta(restrito, doRestrito)).isFalse();
+        api.post("/agente/conversas/" + doRestrito + "/mensagens", restrito, Map.of("texto", "E agora?"), 200);
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.getLast()).contains("Feito.");
+        assertThat(oculta(restrito, doRestrito)).isFalse();
+
+        // quem a alcançava ao ler perde o histórico quando ela sai da carteira
+        JsonNode responsavel = membro(true, "TREINO_LER");
+        jdbc.update("update aluno set responsavel_id = ?::uuid where id = ?", usuarioId(responsavel), ana.id());
+        String daCarteira = feliz(responsavel, "ver_desafios").conversa();
+        assertThat(oculta(responsavel, daCarteira)).isFalse();
+        jdbc.update("update aluno set responsavel_id = ?::uuid where id = ?", usuarioId(admin), ana.id());
+        assertThat(oculta(responsavel, daCarteira)).isTrue();
+
+        String doAdmin = feliz(admin, "ver_desafios").conversa();
+        api.patch("/alunos/" + ana.id() + "/situacao", admin, Map.of("ativo", false), 200);
+        assertThat(oculta(admin, doAdmin)).isFalse();
+        jdbc.update("update aluno set acesso_desativado_em = now(), acesso_desativado_motivo = 'MANUAL' where id = ?", ana.id());
+        assertThat(oculta(admin, doAdmin)).isTrue();
+        assertThat(oculta(restrito, doRestrito)).isTrue();
+    }
+
+    @Test
+    void automacoesNoHistoricoExigemContinuarAdministrador() throws Exception {
+        String conversa = feliz(admin, "ver_automacoes_ligadas").conversa();
+        assertThat(oculta(admin, conversa)).isFalse();
+        // mesma permissão, sem o perfil Administrador
+        JsonNode membro = membro(false, "MARCA_ALTERAR");
+        jdbc.update("update usuario set perfil_id = (select perfil_id from usuario where id = ?::uuid) where id = ?::uuid",
+                usuarioId(membro), usuarioId(admin));
+        assertThat(oculta(admin, conversa)).isTrue();
+    }
+
     /** Inscrição pública aberta e uma interessada com retorno vencido; devolve o item da fila (id e versao). */
     private JsonNode interessadaComRetorno(JsonNode login) throws Exception {
         JsonNode config = api.get("/inscricoes/configuracao", login, 200);

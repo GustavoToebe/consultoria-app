@@ -111,6 +111,18 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
                         () -> AcessoAtual.pode("BIBLIOTECA_LER"), this::buscarAlimentos));
     }
 
+    /** Dado sensível só se lê de aluno ativo, não anonimizado e com o acesso ligado. */
+    private static boolean liberado(AlunoRepository cadastro, UUID alunoId) {
+        return cadastro.findById(alunoId).filter(x -> x.isAtivo() && !x.isAnonimizado() && x.getAcessoDesativadoEm() == null)
+                .isPresent();
+    }
+
+    static void exigirLiberado(AlunoRepository cadastro, UUID alunoId) {
+        if (!liberado(cadastro, alunoId)) {
+            throw new ErroDaFerramenta("O cadastro deste aluno está inativo ou com o acesso desativado: não leio a dieta dele.");
+        }
+    }
+
     private JsonNode buscarAlunos(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ALUNO_LER");
         PaginaAlunos pagina = alunos.listar(Dados.textoObrigatorio(entrada, "busca"), "ATIVO", 0, LIMITE_DE_ALUNOS);
@@ -132,8 +144,7 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
         ObjectNode r = Dados.objeto();
         r.put("id", a.id().toString()).put("nome", Dados.neutro(a.nome())).put("ativo", a.ativo());
         // pela entidade: o DTO esconde a situação do acesso conforme o perfil
-        if (AcessoAtual.pode("ALUNO_SENSIVEL_LER") && cadastro.findById(alunoId)
-                .filter(x -> x.isAtivo() && !x.isAnonimizado() && x.getAcessoDesativadoEm() == null).isPresent()) {
+        if (AcessoAtual.pode("ALUNO_SENSIVEL_LER") && liberado(cadastro, alunoId)) {
             ctx.exigir("ALUNO_SENSIVEL_LER"); // além da linha da política: sem ela a resposta deixa de ser mostrada
             if (a.objetivo() != null) r.put("objetivo", Dados.neutro(a.objetivo()));
             if (a.observacoes() != null) r.put("observacoes", Dados.neutro(a.observacoes()));
@@ -208,7 +219,9 @@ class FerramentasDeConsulta implements GrupoDeFerramentas {
 
     private JsonNode lerDieta(JsonNode entrada, ContextoDoAgente ctx) {
         AcessoAtual.exigir("ALUNO_LER");
-        var d = rascunhos.lerDieta(Dados.uuid(entrada, "alunoId"), Dados.uuid(entrada, "planoId"));
+        UUID alunoId = Dados.uuid(entrada, "alunoId");
+        exigirLiberado(cadastro, alunoId);
+        var d = rascunhos.lerDieta(alunoId, Dados.uuid(entrada, "planoId"));
         ObjectNode raiz = (ObjectNode) json.valueToTree(d.rascunho());
         ObjectNode r = Dados.objeto();
         r.put("titulo", Dados.neutro(d.plano().titulo())).put("versao", d.plano().versao());

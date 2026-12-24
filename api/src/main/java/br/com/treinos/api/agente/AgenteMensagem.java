@@ -1,5 +1,6 @@
 package br.com.treinos.api.agente;
 
+import br.com.treinos.api.agente.CreditosDoAgente.Reserva;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,6 +16,7 @@ import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /** Mensagem da conversa. O texto pode citar aluno e plano: nunca vai a log nem a auditoria. */
@@ -76,6 +78,13 @@ public class AgenteMensagem {
     private Integer duracaoMs;
     @Column(name = "custo_usd", precision = 12, scale = 6)
     private BigDecimal custoUsd;
+    /** Créditos reservados pelo turno e ainda não acertados (os três nulos = acertados): sobrevivem ao processo morto. */
+    @Column(name = "reserva_mensal")
+    private Long reservaMensal;
+    @Column(name = "reserva_avulso")
+    private Long reservaAvulso;
+    @Column(name = "reserva_ciclo")
+    private LocalDate reservaCiclo;
 
     protected AgenteMensagem() {
     }
@@ -98,6 +107,22 @@ public class AgenteMensagem {
         this.creditosConsumidos = creditos;
         this.publicacoes = publicacoes;
         this.alunosCitados = alunosCitados;
+    }
+
+    void reservar(Reserva reserva) {
+        this.reservaMensal = reserva.deMensal();
+        this.reservaAvulso = reserva.deAvulso();
+        this.reservaCiclo = reserva.cicloInicio();
+    }
+
+    /** Tira a reserva da linha, para quem vai acertá-la na mesma transação; nulo = já foi acertada (não volta duas vezes). */
+    Reserva retirarReserva() {
+        if (reservaCiclo == null) return null;
+        Reserva reserva = new Reserva(reservaMensal, reservaAvulso, reservaCiclo);
+        reservaMensal = null;
+        reservaAvulso = null;
+        reservaCiclo = null;
+        return reserva;
     }
 
     /**

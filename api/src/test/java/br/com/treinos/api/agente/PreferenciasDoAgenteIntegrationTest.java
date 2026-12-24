@@ -113,6 +113,14 @@ class PreferenciasDoAgenteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void nomeSemLetraNaoDerrubaNomeComPontuacaoContinuaProtegidoEPalavraGenericaNaoENome() throws Exception {
+        for (String nome : new String[] {"李明", "123", "(Zuleica) Leite", "Aluno Teste"}) api.criarAluno(admin, nome);
+        api.post("/agente/preferencias", admin, preferencia("Tom formal com a Zuleica"), 422);
+        api.post("/agente/preferencias", admin, preferencia("Chame o aluno por você no teste"), 200);
+        assertThat(pedidoDeUmaMensagem("Oi").mensagens().toString()).contains("Chame o aluno por você no teste");
+    }
+
+    @Test
     void repetidaNaoDuplicaHaTetoECadaConsultoriaSoVeAsSuas() throws Exception {
         JsonNode p = api.post("/agente/preferencias", admin, preferencia("Respostas curtas"), 200);
         assertThat(api.post("/agente/preferencias", admin, preferencia("respostas CURTAS"), 200).path("id").asString())

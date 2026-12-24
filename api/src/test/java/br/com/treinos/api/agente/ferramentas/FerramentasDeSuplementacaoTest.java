@@ -1,6 +1,8 @@
 package br.com.treinos.api.agente.ferramentas;
 
 import br.com.treinos.api.agente.RascunhosDoAgente;
+import br.com.treinos.api.alunos.Aluno;
+import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.dieta.PlanoDietaService;
@@ -8,6 +10,7 @@ import br.com.treinos.api.planos.dto.PlanoDtos.PlanoDetalhe;
 import br.com.treinos.api.planos.dto.PlanoDtos.PlanoResumo;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -15,7 +18,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -33,9 +38,17 @@ class FerramentasDeSuplementacaoTest {
     private final AlunosDoEscopo escopo = mock(AlunosDoEscopo.class);
     private final PlanoDietaService dietas = mock(PlanoDietaService.class);
     private final RascunhosDoAgente rascunhos = mock(RascunhosDoAgente.class);
+    private final AlunoRepository alunos = mock(AlunoRepository.class);
+    private final Aluno ficha = mock(Aluno.class);
     private final CatalogoDeFerramentas catalogo = new CatalogoDeFerramentas(
-            List.of(new FerramentasDeDieta(null, escopo, dietas, rascunhos)), json);
+            List.of(new FerramentasDeDieta(null, escopo, dietas, rascunhos, alunos)), json);
     private final UUID aluno = UUID.randomUUID();
+
+    @BeforeEach
+    void alunoLiberado() {
+        when(ficha.isAtivo()).thenReturn(true);
+        when(alunos.findById(aluno)).thenReturn(Optional.of(ficha));
+    }
 
     @AfterEach
     void sair() {
@@ -96,6 +109,20 @@ class FerramentasDeSuplementacaoTest {
             entrar("AGENTE_USAR", falta.equals("DIETA_LER") ? "ALUNO_LER" : "DIETA_LER");
             assertThat(ler(aluno, "{}").erro()).isTrue();
         }
+        verifyNoInteractions(dietas, rascunhos);
+    }
+
+    @Test
+    void alunoInativoAnonimizadoOuComOAcessoDesativadoNaoTemADietaLida() {
+        entrar("AGENTE_USAR", "DIETA_LER", "ALUNO_LER");
+        when(ficha.isAtivo()).thenReturn(false);
+        assertThat(ler(aluno, "{}").conteudo()).contains("inativo ou com o acesso desativado");
+        when(ficha.isAtivo()).thenReturn(true);
+        when(ficha.isAnonimizado()).thenReturn(true);
+        assertThat(ler(aluno, "{}").erro()).isTrue();
+        when(ficha.isAnonimizado()).thenReturn(false);
+        when(ficha.getAcessoDesativadoEm()).thenReturn(Instant.now());
+        assertThat(ler(aluno, "{}").erro()).isTrue();
         verifyNoInteractions(dietas, rascunhos);
     }
 
