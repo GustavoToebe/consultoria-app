@@ -17,6 +17,9 @@ public final class JpegSemMetadados {
     /** Maior lado aceito, em pixels. O app reduz para ~1600; folga para outros clientes sem deixar uma imagem gigante passar. */
     static final int LADO_MAXIMO = 4096;
 
+    /** Cada varredura obriga o decodificador a passar pela imagem toda; o progressivo comum tem umas 10. */
+    public static final int VARREDURAS_MAXIMAS = 30;
+
     private static final int SOI = 0xD8;
     private static final int EOI = 0xD9;
     private static final int SOS = 0xDA;
@@ -98,6 +101,26 @@ public final class JpegSemMetadados {
                 case RECUSAR -> throw new IllegalArgumentException("marcador não suportado");
             }
         }
+    }
+
+    /** Marcadores SOS (FF DA). Nos dados de varredura o FF vem sempre seguido de 00 ou de reinício, então não se confunde. */
+    public static int varreduras(byte[] jpeg) {
+        int total = 0;
+        for (int i = 0; i + 1 < jpeg.length; i++) {
+            if (jpeg[i] == (byte) 0xFF && jpeg[i + 1] == (byte) 0xDA) {
+                total++;
+            }
+        }
+        return total;
+    }
+
+    /** Canais de cor do quadro: 1 cinza, 3 cor, 4 CMYK. Só para o que saiu de {@link #limpar}, que já conferiu os segmentos. */
+    public static int componentes(byte[] limpo) {
+        int pos = 2;
+        while ((limpo[pos + 1] & 0xFF) < 0xC0 || (limpo[pos + 1] & 0xFF) > 0xC2) {
+            pos += 2 + (((limpo[pos + 2] & 0xFF) << 8) | (limpo[pos + 3] & 0xFF));
+        }
+        return limpo[pos + 9] & 0xFF;
     }
 
     /** Só para os testes e para a conferência: o JPEG tem algum segmento de metadados (APPn que não seja JFIF/Adobe, ou COM)? */

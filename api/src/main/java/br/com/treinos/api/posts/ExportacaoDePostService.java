@@ -14,6 +14,7 @@ import br.com.treinos.api.posts.DocumentoDoPost.Foco;
 import br.com.treinos.api.posts.DocumentoDoPost.Pagina;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.MuitasRequisicoesException;
 import br.com.treinos.api.web.NaoEncontradoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -28,6 +29,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -37,6 +41,10 @@ import java.util.zip.ZipOutputStream;
  */
 @Service
 public class ExportacaoDePostService {
+
+    /** Cada desenho segura bitmaps grandes e um processador: até dois por vez, como o {@code REDUZINDO} do mural. */
+    static final Semaphore DESENHANDO = new Semaphore(Math.clamp(Runtime.getRuntime().availableProcessors() - 1, 1, 2), true);
+    private static final int ESPERA_EM_SEGUNDOS = 2;
 
     /** Classe, e não record: o byte[] no record é recusado (Error Prone, ArrayRecordComponent). */
     public static final class Arquivo {
@@ -88,14 +96,37 @@ public class ExportacaoDePostService {
         limite.exportacaoDePost(eu.usuarioId());
         Preparo p = leitura.execute(status -> preparar(id));
         List<FormatoDaArte> formatos = formato == null ? List.of(FormatoDaArte.values()) : List.of(formato);
-        List<Pagina> paginas = p.documento().paginas();
-        BufferedImage logo = p.logo() == null ? null : FotoDaArte.decodificar(p.logo().bytes(), List.of());
-        Arquivo arquivo = paginas.size() == 1 && formatos.size() == 1
-                ? new Arquivo(desenhar(id, p, paginas.getFirst(), formatos, logo).getFirst(), "01.jpg")
-                : new Arquivo(zip(id, p, formatos, logo), "post.zip");
+        Arquivo arquivo = comVaga(() -> arquivo(id, p, formatos));
         gravacao.executeWithoutResult(status -> auditoria.registrarEvento("POST_EDITORIAL_EXPORTADO", "POST_EDITORIAL", id,
                 "Baixou as imagens de um post."));
         return arquivo;
+    }
+
+    /** @throws MuitasRequisicoesException 429 {@code POST_EXPORTACAO_OCUPADA} sem vaga depois da espera curta */
+    private static <T> T comVaga(Supplier<T> desenho) {
+        boolean vaga = false;
+        try {
+            vaga = DESENHANDO.tryAcquire(ESPERA_EM_SEGUNDOS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (!vaga) {
+            throw new MuitasRequisicoesException(ESPERA_EM_SEGUNDOS, "Muitas imagens sendo preparadas agora. Tente de novo em instantes.",
+                    "POST_EXPORTACAO_OCUPADA");
+        }
+        try {
+            return desenho.get();
+        } finally {
+            DESENHANDO.release();
+        }
+    }
+
+    private Arquivo arquivo(UUID id, Preparo p, List<FormatoDaArte> formatos) {
+        List<Pagina> paginas = p.documento().paginas();
+        BufferedImage logo = p.logo() == null ? null : FotoDaArte.decodificar(p.logo().bytes(), List.of());
+        return paginas.size() == 1 && formatos.size() == 1
+                ? new Arquivo(desenhar(id, p, paginas.getFirst(), formatos, logo).getFirst(), "01.jpg")
+                : new Arquivo(zip(id, p, formatos, logo), "post.zip");
     }
 
     private Preparo preparar(UUID id) {

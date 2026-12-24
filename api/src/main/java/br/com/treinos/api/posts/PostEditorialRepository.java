@@ -18,7 +18,10 @@ public interface PostEditorialRepository extends JpaRepository<PostEditorial, UU
     @Query("select p from PostEditorial p where p.id = :id")
     Optional<PostEditorial> buscarParaAlterar(UUID id);
 
-    /** Algum aluno da consultoria com o nome completo (duas palavras ou mais) dentro do texto. */
-    @Query("select count(a) from Aluno a where a.nome like '% %' and locate(lower(trim(a.nome)), lower(:texto)) > 0")
-    long alunosCitados(String texto);
+    /**
+     * Nomes dos alunos da consultoria, para recusar texto que os cite antes de ir à IA.
+     * shortcut: compara em Java, lendo todos os nomes; levar à consulta quando uma consultoria passar de alguns milhares.
+     */
+    @Query("select a.nome from Aluno a where a.anonimizadoEm is null")
+    List<String> nomesDeAlunos();
 }

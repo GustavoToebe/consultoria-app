@@ -4,6 +4,7 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.agente.ProvedorDoAgenteDeTeste;
 import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.fotos.FotosDeTeste;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.ApiDeTeste;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
@@ -33,6 +35,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -49,6 +52,7 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private GeracaoDePostService geracao;
 
     private ApiDeTeste api;
     private JsonNode admin;
@@ -234,6 +238,56 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
         enviarImagem(id, admin, "não é imagem".getBytes(StandardCharsets.UTF_8), 422);
     }
 
+    @Test
+    void recusaJpegComVarredurasDemaisCmykEOTetoDaConsultoria() throws Exception {
+        String id = criar(admin).get("id").asString();
+        byte[] jpeg = FotosDeTeste.jpeg(Color.GREEN);
+        enviarImagem(id, admin, FotosDeTeste.comVarreduras(jpeg, 29), 200);
+        assertThat(enviarImagem(id, admin, FotosDeTeste.comVarreduras(jpeg, 30), 422).get("codigo").asString()).isEqualTo("FOTO_INVALIDA");
+        assertThat(enviarImagem(id, admin, FotosDeTeste.jpegCmyk(), 422).get("codigo").asString()).isEqualTo("FOTO_INVALIDA");
+
+        // 299 em outro post: com a de cima, o teto é da consultoria e não do post.
+        String cheio = criar(admin).get("id").asString();
+        jdbc.update("insert into post_editorial_imagem (id, consultoria_id, post_id, jpeg) "
+                + "select gen_random_uuid(), consultoria_id, id, '\\x00'::bytea from post_editorial, generate_series(1, 299) where id = ?::uuid", cheio);
+        assertThat(enviarImagem(id, admin, jpeg, 409).get("codigo").asString()).isEqualTo("POST_IMAGENS_LIMITE");
+        JsonNode vizinho = api.novoTreinador();
+        enviarImagem(criar(vizinho).get("id").asString(), vizinho, jpeg, 200);
+    }
+
+    @Test
+    void semVagaParaDesenharDa429() throws Exception {
+        String id = criar(admin).get("id").asString();
+        int vagas = ExportacaoDePostService.DESENHANDO.drainPermits();
+        try {
+            api.post("/posts/" + id + "/exportar?formato=FEED", admin, null, 429);
+        } finally {
+            ExportacaoDePostService.DESENHANDO.release(vagas);
+        }
+        exportar(id, admin, "FEED");
+    }
+
+    @Test
+    void suporteDaCentralNaoGeraTexto() {
+        UsuarioAutenticado suporte = new UsuarioAutenticado(UUID.randomUUID(), UUID.randomUUID(), "TREINADOR", null, UUID.randomUUID());
+        assertThatThrownBy(() -> geracao.gerar(suporte, UUID.randomUUID(), null)).isInstanceOf(AccessDeniedException.class);
+        assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
+    }
+
+    @Test
+    void oMesmoPedidoQueTerminouPorForaNaoCobraDeNovo() throws Exception {
+        String id = criar(admin).get("id").asString();
+        // Enquanto esta tentativa espera o provedor, a outra, com a mesma chave, termina e guarda o resultado.
+        ProvedorDoAgenteDeTeste.ROTEIRO.addLast(p -> {
+            jdbc.update("update post_editorial set geracao = ?::jsonb where id = ?::uuid",
+                    "{\"sugestao\":{\"paginas\":[],\"legenda\":\"Guardada\"},\"creditos\":1}", id);
+            return ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA);
+        });
+        JsonNode resposta = api.post("/posts/" + id + "/gerar", admin, pedido(UUID.randomUUID(), "Bastidores"), 200);
+        assertThat(resposta.at("/sugestao/legenda").asString()).isEqualTo("Guardada");
+        assertThat(usados()).isZero();
+    }
+
     private static Map<String, Object> pedido(UUID chave, String ideia) {
         return Map.of("chave", chave.toString(), "ideia", ideia, "objetivo", "", "publico", "", "paginas", 2);
     }
@@ -288,11 +342,18 @@ class PostsIntegrationTest extends AbstractIntegrationTest {
     void pedidoComDadoDePessoaNaoSaiDaqui() throws Exception {
         String id = criar(admin).get("id").asString();
         api.criarAluno(admin, "Zuleica Fictícia Teste");
-        for (String ideia : List.of("Conte a evolução da zuleica fictícia teste", "Chame no 11 91234-5678", "Escreva para a@exemplo.com")) {
+        for (String ideia : List.of("Conte a evolução da zuleica fictícia teste", "Chame no 11 91234-5678", "Escreva para a@exemplo.com",
+                "Conte sobre ZULEICA FICTICIA TESTE", "Conte sobre Zuleica\u00a0Fictícia\n\tTeste.", "Parabéns, Zuleica Teste!",
+                "Chame no 11 91234\u20135678", "Chame no 11 91234\u20115678", "Escreva para a @ exemplo.com")) {
             assertThat(api.post("/posts/" + id + "/gerar", admin, pedido(UUID.randomUUID(), ideia), 422).get("codigo").asString())
                     .as(ideia).isEqualTo("POST_PEDIDO_INVALIDO");
         }
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS).isEmpty();
         assertThat(usados()).isZero();
+
+        // Data e nome só pela metade passam.
+        ProvedorDoAgenteDeTeste.enfileirar(ProvedorDoAgenteDeTeste.texto(TEXTO_DA_IA));
+        api.post("/posts/" + id + "/gerar", admin, pedido(UUID.randomUUID(),
+                "Agenda de 01/02/2026 a 28/02/2026, sem Zuleica Testemunha. Siga @consultoria."), 200);
     }
 }

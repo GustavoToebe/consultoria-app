@@ -38,6 +38,7 @@ public class PostsService {
     static final int POSTS = 100;
     static final int IMAGENS_POR_POST = 30;
     static final int IMAGENS_POR_DIA = 100;
+    static final int IMAGENS_POR_CONSULTORIA = 300;
     static final int BYTES_DA_IMAGEM = 700_000;
     static final int LADO_DA_IMAGEM = 1920;
     private static final Duration ATE_APAGAR = Duration.ofDays(1);
@@ -121,6 +122,11 @@ public class PostsService {
         if (imagens.idsDoPost(id).size() >= IMAGENS_POR_POST) {
             throw PostException.imagensDemais(IMAGENS_POR_POST);
         }
+        // Trava a consultoria: envios juntos em posts diferentes não passam do teto.
+        Exigir.existe(consultorias.travar(TenantContext.get()), () -> new NaoEncontradoException("Consultoria não encontrada."));
+        if (imagens.count() >= IMAGENS_POR_CONSULTORIA) {
+            throw PostException.imagensDaConsultoria(IMAGENS_POR_CONSULTORIA);
+        }
         if (!limite.imagemDePostCabe(Objects.requireNonNull(TenantContext.get()), IMAGENS_POR_DIA)) {
             throw FotoException.limiteDoDia();
         }
@@ -187,10 +193,16 @@ public class PostsService {
         if (recebido.length > BYTES_DA_IMAGEM) {
             throw FotoException.grandeDemais();
         }
+        byte[] jpeg;
         try {
-            return JpegSemMetadados.limpar(recebido, LADO_DA_IMAGEM);
+            jpeg = JpegSemMetadados.limpar(recebido, LADO_DA_IMAGEM);
         } catch (IllegalArgumentException e) {
             throw FotoException.invalida();
         }
+        // CMYK e varreduras demais custam caro (ou falham) só na hora de desenhar: recusa já no envio.
+        if (JpegSemMetadados.componentes(jpeg) == 4 || JpegSemMetadados.varreduras(jpeg) > JpegSemMetadados.VARREDURAS_MAXIMAS) {
+            throw FotoException.invalida();
+        }
+        return jpeg;
     }
 }

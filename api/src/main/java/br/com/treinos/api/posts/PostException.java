@@ -17,6 +17,11 @@ public class PostException extends ApiException {
                 + "depois do envio, quando você salva.", "POST_IMAGENS_LIMITE");
     }
 
+    static PostException imagensDaConsultoria(int teto) {
+        return new PostException(HttpStatus.CONFLICT, "A consultoria já guarda " + teto + " imagens de posts. Apague um post antes.",
+                "POST_IMAGENS_LIMITE");
+    }
+
     static PostException iaRecusou() {
         return new PostException(HttpStatus.UNPROCESSABLE_CONTENT, "A IA não escreve sobre prescrição, saúde ou alunos. Mude a ideia "
                 + "do post. Nada foi cobrado.", "POST_IA_RECUSOU");

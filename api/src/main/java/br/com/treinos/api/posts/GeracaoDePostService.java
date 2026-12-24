@@ -16,10 +16,12 @@ import br.com.treinos.api.posts.PostDtos.PaginaGerada;
 import br.com.treinos.api.posts.PostDtos.TextoGerado;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.ValidacaoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionException;
@@ -36,6 +38,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Texto de post escrito com IA, com os créditos do assistente. Ao provedor vão só a ideia, o objetivo, o público e o número de
@@ -54,8 +57,13 @@ public class GeracaoDePostService {
     private static final int TITULO = 80;
     private static final int TEXTO = 280;
     private static final Logger LOG = LoggerFactory.getLogger(GeracaoDePostService.class);
-    /** E-mail, ou oito dígitos ou mais (telefone, CPF): não é assunto de post. */
-    private static final Pattern CONTATO = Pattern.compile("\\S+@\\S+|(?:\\d[ .()/-]{0,3}){8}");
+    /** E-mail (mesmo com espaços em volta do @), ou oito dígitos ou mais (telefone, CPF): não é assunto de post. */
+    private static final Pattern CONTATO = Pattern.compile("\\S@\\S|\\S ?@ ?[^ @]+\\.\\p{L}|(?:\\d[ .()/\\p{Pd}\\u2212]{0,3}){8}");
+    /** dd/mm/aaaa tem oito dígitos, mas é data. */
+    private static final Pattern DATA = Pattern.compile("(?<![\\d/])(?:0?[1-9]|[12]\\d|3[01])/(?:0?[1-9]|1[0-2])/(?:19|20)\\d\\d(?![\\d/])");
+    /** Inclui o espaço rígido e as quebras de linha. */
+    private static final Pattern ESPACOS = Pattern.compile("[\\s\\p{Z}]+");
+    private static final Pattern PONTUACAO = Pattern.compile("[^\\p{L}\\p{N}]+");
 
     static final String SISTEMA = """
             Você escreve rascunhos de posts de rede social em português do Brasil para uma consultoria de treino e alimentação.
@@ -107,9 +115,13 @@ public class GeracaoDePostService {
 
     /** @throws ConflictException 409 {@code POST_GERACAO_EM_ANDAMENTO}, {@code AGENTE_EM_ANDAMENTO} ou {@code CREDITOS_IA_ESGOTADOS} */
     public GerarResponse gerar(UsuarioAutenticado eu, UUID id, GerarRequest r) {
-        int paginas = validar(r);
+        if (eu.suporte()) {
+            throw new AccessDeniedException("O suporte não usa o assistente.");
+        }
+        // Antes de validar: pedido recusado também conta, senão a recusa por nome vira consulta sem limite.
         limite.agente("usuario:" + eu.usuarioId(), propriedades.getMensagensPorMinutoPorUsuario(), 60_000L);
         limite.agente("consultoria:" + TenantContext.get(), propriedades.getMensagensPorHoraPorConsultoria(), 3_600_000L);
+        int paginas = validar(r);
         Optional<GerarResponse> pronta = transacao.execute(status -> comecar(id, r.chave()));
         if (pronta.isPresent()) {
             return pronta.get();
@@ -146,9 +158,14 @@ public class GeracaoDePostService {
 
     /** Cobra e guarda o resultado juntos: ou os dois valem, ou nenhum. */
     private GerarResponse terminar(UUID id, UUID chave, CreditosDoAgente.Reserva reserva, UsoDoProvedor uso, TextoGerado texto) {
-        Optional<PostEditorial> post = posts.buscarParaAlterar(id);
+        Optional<PostEditorial> post = posts.buscarParaAlterar(id).filter(p -> chave.equals(p.getGeracaoChave()));
+        // O mesmo pedido já terminou (repetido depois do prazo, com o primeiro ainda vivo): vale o guardado, sem cobrar de novo.
+        if (post.isPresent() && post.get().getGeracao() != null) {
+            creditos.devolver(reserva);
+            return json.readValue(post.get().getGeracao(), GerarResponse.class);
+        }
         GerarResponse resposta = new GerarResponse(texto, creditos.liquidar(reserva, CustoDoAgente.creditos(uso, propriedades)));
-        post.filter(p -> chave.equals(p.getGeracaoChave())).ifPresent(p -> p.guardarGeracao(json.writeValueAsString(resposta)));
+        post.ifPresent(p -> p.guardarGeracao(json.writeValueAsString(resposta)));
         auditoria.registrarEvento("POST_EDITORIAL_ESCRITO_COM_IA", "POST_EDITORIAL", id, "Pediu um rascunho de texto à IA.");
         return resposta;
     }
@@ -156,7 +173,9 @@ public class GeracaoDePostService {
     private void desfazer(UUID id, UUID chave, CreditosDoAgente.Reserva reserva) {
         try {
             transacao.executeWithoutResult(status -> {
-                posts.buscarParaAlterar(id).filter(p -> chave.equals(p.getGeracaoChave())).ifPresent(PostEditorial::esquecerGeracao);
+                // Resultado já guardado por outra tentativa do mesmo pedido fica: já foi cobrado.
+                posts.buscarParaAlterar(id).filter(p -> chave.equals(p.getGeracaoChave()) && p.getGeracao() == null)
+                        .ifPresent(PostEditorial::esquecerGeracao);
                 if (reserva != null) {
                     creditos.devolver(reserva);
                 }
@@ -186,22 +205,42 @@ public class GeracaoDePostService {
         if (paginas < 1 || paginas > ValidacaoDoPost.PAGINAS) {
             erros.add(new ApiError.FieldError("paginas", "Escolha de 1 a " + ValidacaoDoPost.PAGINAS + " páginas."));
         }
-        conferir(erros, "ideia", r.ideia(), IDEIA);
-        conferir(erros, "objetivo", r.objetivo(), ValidacaoDoPost.CAMPO_CURTO);
-        conferir(erros, "publico", r.publico(), ValidacaoDoPost.CAMPO_CURTO);
+        List<String> nomes = nomesDeAlunos();
+        conferir(erros, "ideia", r.ideia(), IDEIA, nomes);
+        conferir(erros, "objetivo", r.objetivo(), ValidacaoDoPost.CAMPO_CURTO, nomes);
+        conferir(erros, "publico", r.publico(), ValidacaoDoPost.CAMPO_CURTO, nomes);
         if (!erros.isEmpty()) {
             throw new ValidacaoException("Confira o pedido.", "POST_PEDIDO_INVALIDO", erros);
         }
         return paginas;
     }
 
-    private void conferir(List<ApiError.FieldError> erros, String campo, String valor, int maximo) {
+    /** O nome completo e o primeiro com o último de cada aluno de duas palavras ou mais, no formato de {@link #palavras}. */
+    private List<String> nomesDeAlunos() {
+        return posts.nomesDeAlunos().stream().flatMap(nome -> {
+            String completo = palavras(nome);
+            String[] p = completo.trim().split(" ");
+            return p.length < 2 ? Stream.empty() : Stream.of(completo, " " + p[0] + " " + p[p.length - 1] + " ");
+        }).toList();
+    }
+
+    /** Sem acento, caixa nem pontuação e entre espaços, para achar só palavra inteira. */
+    private static String palavras(String texto) {
+        return " " + PONTUACAO.matcher(Buscas.semAcento(texto)).replaceAll(" ").strip() + " ";
+    }
+
+    private static boolean temContato(String valor) {
+        String corrido = ESPACOS.matcher(valor).replaceAll(" ");
+        return CONTATO.matcher(DATA.matcher(corrido).replaceAll("data")).find();
+    }
+
+    private void conferir(List<ApiError.FieldError> erros, String campo, String valor, int maximo, List<String> nomes) {
         if (valor == null) {
             return;
         }
         if (valor.length() > maximo) {
             erros.add(new ApiError.FieldError(campo, "Use até " + maximo + " caracteres."));
-        } else if (CONTATO.matcher(valor).find() || posts.alunosCitados(valor) > 0) {
+        } else if (temContato(valor) || nomes.stream().anyMatch(palavras(valor)::contains)) {
             erros.add(new ApiError.FieldError(campo, "Tire nome de aluno, telefone, e-mail e documento: esse texto vai para a IA."));
         }
     }
