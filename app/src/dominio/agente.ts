@@ -1,4 +1,5 @@
-import type { AcaoDoAgente, AcaoSensivel, AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, IdentidadeDoAgente, PreferenciaDoAgente, PublicacaoDoAgente, RespostaDoAgente, SaldoDoAgente, SituacaoDaAcao, TipoPlano, TomDoAgente } from '../api/tipos';
+import type { AcaoDoAgente, AcaoSensivel, AlteracaoDoAgente, CategoriaDaPreferencia, ConversaDoAgente, PreferenciaDoAgente, PublicacaoDoAgente, RespostaDoAgente, ResumoDaConversa, SaldoDoAgente, SituacaoDaAcao, TipoPlano, TomDoAgente } from '../api/tipos';
+import { BOTOES_DO_OVER, GRUPOS_DO_OVER } from '../ajuda/conteudo';
 import { dataSemAnoCorrente } from './periodoCurto';
 import { inteiroComMilhar } from './formatos';
 import { LARGURA_MENU_LATERAL } from '../tema/tokens';
@@ -75,14 +76,21 @@ export interface AlunoDoContexto {
 }
 
 /**
- * O aluno que vai com o pedido: o da tela aberta e, sem ele, o da conversa (o servidor continua nele). Quem a pessoa tirou do
- * contexto não volta até ela abrir outro aluno.
+ * O aluno de quem se fala. A conversa começada é a do aluno dela (nulo = geral), em qualquer tela: o servidor a fixou ao
+ * criar, e outro aluno pede outra conversa. Antes dela, o da tela aberta e, sem ele, o escolhido na busca; quem a pessoa tirou
+ * do contexto não volta até ela abrir outro aluno.
  */
-export const contextoDoPedido = (daTela: AlunoDoContexto | null, daConversa: AlunoDoContexto | null, dispensado: string | null): AlunoDoContexto | null =>
-  [daTela, daConversa].find((a) => a && a.id !== dispensado) ?? null;
+export function alunoEmFoco(conversa: { aluno: AlunoDoContexto | null } | null, daTela: AlunoDoContexto | null, escolhido: AlunoDoContexto | null,
+  dispensado: string | null): AlunoDoContexto | null {
+  if (!conversa) return [daTela, escolhido].find((a) => a && a.id !== dispensado) ?? null;
+  const dela = conversa.aluno;
+  // Começada antes de o nome chegar: a tela dele, quando aberta, o completa.
+  return dela?.nome === ALUNO_DA_CONVERSA && daTela?.id === dela.id ? daTela : dela;
+}
 
-/** O servidor guarda o aluno na conversa e não o esquece: tirar esse aluno do contexto só com uma conversa nova. */
-export const tirarPedeConversaNova = (alunoId: string, daConversa: AlunoDoContexto | null): boolean => daConversa?.id === alunoId;
+/** O aluno como a conversa o guarda: "desta tela" deixa de valer quando a pessoa sai dela. */
+export const alunoFixado = (a: AlunoDoContexto | null): AlunoDoContexto | null =>
+  a?.nome === ALUNO_DESTA_TELA ? { id: a.id, nome: ALUNO_DA_CONVERSA } : a;
 
 // ---- Conversa ----
 
@@ -104,6 +112,19 @@ export interface MensagemNaTela {
 export const TEXTO_MAXIMO_DO_PEDIDO = 2000;
 /** O que se mostra quando o servidor guardou o turno mas o assistente não chegou a responder. */
 export const SEM_RESPOSTA = 'O assistente não chegou a responder este pedido.';
+/** O servidor esconde (`oculta`) o que o acesso de agora não permite mais: vem sem texto e sem título. */
+export const RESPOSTA_OCULTA = 'Esta resposta não está mais disponível para o seu acesso.';
+export const PEDIDO_OCULTO = 'Este pedido não está mais disponível para o seu acesso.';
+export const CONVERSA_INDISPONIVEL = 'Conversa indisponível';
+export const tituloDaConversa = (c: Pick<ResumoDaConversa, 'titulo' | 'oculta'>): string => (c.oculta || !c.titulo ? CONVERSA_INDISPONIVEL : c.titulo);
+
+type MensagemGuardada = ConversaDoAgente['mensagens'][number];
+/** Resposta que o servidor ainda não escreveu; a oculta também vem em branco e não conta. */
+export const respostaEmBranco = (m: MensagemGuardada | undefined): boolean => m?.papel === 'ASSISTENTE' && !m.oculta && !m.texto?.trim();
+function textoDaMensagem(m: MensagemGuardada): string {
+  if (m.oculta) return m.papel === 'ASSISTENTE' ? RESPOSTA_OCULTA : PEDIDO_OCULTO;
+  return respostaEmBranco(m) ? SEM_RESPOSTA : m.texto ?? '';
+}
 
 /** O par pedido e resposta que entra na conversa depois de um envio. */
 export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
@@ -119,8 +140,9 @@ export function trocaDaResposta(texto: string, r: RespostaDoAgente, aluno: Aluno
  */
 export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTela[], aluno: AlunoDoContexto | null = null): MensagemNaTela[] {
   return c.mensagens.map((m) => {
-    const tinha = antes.find((a) => a.id === m.id);
-    return { id: m.id, papel: m.papel, texto: m.papel === 'ASSISTENTE' && !m.texto.trim() ? SEM_RESPOSTA : m.texto, etapas: tinha?.etapas ?? [],
+    // O que já estava na tela de uma mensagem agora oculta (etapas, preferência) sai junto.
+    const tinha = m.oculta ? undefined : antes.find((a) => a.id === m.id);
+    return { id: m.id, papel: m.papel, texto: textoDaMensagem(m), etapas: tinha?.etapas ?? [],
       alteracoes: m.alteracoes, publicacoes: m.publicacoes, publicados: tinha?.publicados,
       acoes: m.acoes.map((a) => ({ ...a, cobrancaId: tinha?.acoes.find((x) => x.id === a.id)?.cobrancaId })), preferencia: tinha?.preferencia ?? null, aluno: tinha?.aluno ?? aluno };
   });
@@ -128,14 +150,14 @@ export function conversaRelida(c: ConversaDoAgente, antes: readonly MensagemNaTe
 
 /** O pedido que ficou sem confirmação chegou ao servidor? (o último pedido da conversa é ele) */
 export const pedidoChegou = (c: ConversaDoAgente, texto: string): boolean =>
-  c.mensagens.filter((m) => m.papel === 'USUARIO').at(-1)?.texto.trim() === texto.trim();
+  c.mensagens.filter((m) => m.papel === 'USUARIO').at(-1)?.texto?.trim() === texto.trim();
 
 /** O servidor responde ou desiste em até 90 s; antes disso, resposta em branco é resposta em andamento. */
 export const PRAZO_DO_SERVIDOR = 100_000;
 /** A última resposta ainda está em branco e o prazo não passou: recarregar a página e reabrir a conversa cai aqui. */
 export function respostaPendente(c: ConversaDoAgente, agora = Date.now()): boolean {
   const ultima = c.mensagens.at(-1);
-  return ultima?.papel === 'ASSISTENTE' && !ultima.texto.trim() && agora - Date.parse(ultima.criadoEm) < PRAZO_DO_SERVIDOR;
+  return respostaEmBranco(ultima) && agora - Date.parse(ultima!.criadoEm) < PRAZO_DO_SERVIDOR;
 }
 
 /** "Hoje, 14:05" ou "21/12/2026, 09:10", de Brasília. */
@@ -196,42 +218,85 @@ export function podeDesfazer(mensagens: readonly Pick<MensagemNaTela, 'alteracoe
 
 export const tipoDoPlano = (a: Pick<AlteracaoDoAgente, 'tipo'>): 'treino' | 'dieta' => (a.tipo === 'TREINO' ? 'treino' : 'dieta');
 
-export interface Sugestao {
+// ---- Tela inicial: grupos de pedidos prontos ----
+
+/** Enquanto o nome não chega, o aluno do contexto se chama assim; no pedido vira "deste aluno". */
+export const ALUNO_DESTA_TELA = 'Aluno desta tela';
+export const ALUNO_DA_CONVERSA = 'Aluno da conversa';
+/** "de Ana Souza", para o fim dos pedidos. */
+const deQuem = (nome: string): string => ([ALUNO_DESTA_TELA, ALUNO_DA_CONVERSA].includes(nome) ? 'deste aluno' : `de ${nome}`);
+
+export type ChaveDoGrupo = keyof typeof GRUPOS_DO_OVER;
+
+export interface PedidoPronto {
   rotulo: string;
-  /** O que vai para o campo; o que termina em espaço espera a pessoa completar. */
-  pedido: string;
+  /** O perfil precisa de todas; pedido de aluno exige também `ALUNO_LER`. */
+  exige: readonly string[];
+  /** `false`: não fala de aluno nenhum, e vai para o campo sem escolher um. */
+  deAluno: boolean;
+  /** A frase inteira que vai para o campo. */
+  texto: (nomeDoAluno: string) => string;
 }
 
-/**
- * Pedidos prontos da conversa vazia, pela tela aberta: só o que as ferramentas dele fazem hoje e o perfil pode. Ele acha o
- * aluno pelo nome e lê o rascunho dos planos; não sabe quem está sem treino publicado, então isso não se sugere.
- */
-export function sugestoes(aluno: AlunoDoContexto | null, plano: TipoPlano | null, pode: (codigo: string) => boolean): Sugestao[] {
-  const se = (codigo: string, rotulo: string, pedido: string) => (pode(codigo) ? [{ rotulo, pedido }] : []);
-  if (!aluno) {
-    return [
-      ...(pode('ALUNO_LER') ? [
-        ...se('TREINO_LER', 'Resumir o treino de um aluno', 'Resuma o treino de '),
-        ...se('DIETA_LER', 'Resumir a dieta de um aluno', 'Resuma a dieta de '),
-      ] : []),
-      ...se('BIBLIOTECA_LER', 'Procurar um exercício na biblioteca', 'Quais exercícios da biblioteca têm no nome '),
-      ...se('BIBLIOTECA_LER', 'Ver os macros de um alimento', 'Quais são os macros de '),
-    ];
-  }
-  const treino = [
-    ...se('TREINO_LER', 'Revisar o rascunho do treino', 'Revise o rascunho do treino e aponte o que falta ou se repete'),
-    ...se('TREINO_ALTERAR', 'Trocar um exercício por outro parecido', 'Troque um exercício do treino por outro parecido: '),
-    ...se('TREINO_ALTERAR', 'Ajustar as séries de um exercício', 'Ajuste as séries do exercício '),
-  ];
-  const dieta = [
-    ...se('DIETA_LER', 'Revisar o rascunho da dieta', 'Revise o rascunho da dieta e aponte o que falta ou se repete'),
-    ...se('DIETA_ALTERAR', 'Trocar um alimento por outro equivalente', 'Troque por um alimento equivalente: '),
-    ...se('DIETA_ALTERAR', 'Ajustar a quantidade de um alimento', 'Ajuste a quantidade de '),
-  ];
-  if (plano === 'treino') return treino;
-  if (plano === 'dieta') return dieta;
-  return [...treino.slice(0, 2), ...dieta.slice(0, 2)];
+export interface GrupoDePedidos {
+  chave: ChaveDoGrupo;
+  titulo: string;
+  frase: string;
+  pedidos: PedidoPronto[];
 }
+
+const doAluno = (rotulo: string, exige: readonly string[], frase: (de: string) => string): PedidoPronto =>
+  ({ rotulo, exige, deAluno: true, texto: (nome) => frase(deQuem(nome)) });
+const semAluno = (rotulo: string, exige: readonly string[], frase: string): PedidoPronto => ({ rotulo, exige, deAluno: false, texto: () => frase });
+
+/**
+ * O que o Over sabe fazer hoje, e ele só consulta: nenhum pedido daqui pede alteração (as ferramentas do pacote `agente` da API), com a permissão que cada uma confere. Ferramenta
+ * nova dele = uma linha aqui; o título e a frase do grupo moram em `ajuda/conteudo.ts`, porque a Ajuda diz o mesmo. Na
+ * ordem de importância: a tela mostra os `PEDIDOS_POR_GRUPO` primeiros que o perfil pode.
+ */
+const PEDIDOS: Readonly<Record<ChaveDoGrupo, readonly PedidoPronto[]>> = {
+  treino: [
+    doAluno('Resumir o treino', ['TREINO_LER'], (de) => `Resuma o treino ${de}`),
+    doAluno('Revisar o rascunho', ['TREINO_LER'], (de) => `Revise o rascunho do treino ${de} e aponte o que falta ou se repete`),
+  ],
+  dieta: [
+    doAluno('Resumir a dieta', ['DIETA_LER'], (de) => `Resuma a dieta ${de}`),
+    doAluno('Revisar o rascunho', ['DIETA_LER'], (de) => `Revise o rascunho da dieta ${de} e aponte o que falta ou se repete`),
+  ],
+  biblioteca: [
+    semAluno('Procurar um exercício', ['BIBLIOTECA_LER'], 'Quais exercícios da biblioteca têm remada no nome?'),
+    semAluno('Ver os macros de um alimento', ['BIBLIOTECA_LER'], 'Quais são os macros do arroz branco cozido?'),
+  ],
+  duvidas: [
+    semAluno('Saber como fazer', [], 'Como eu publico um treino?'),
+    semAluno('Achar onde fica', [], 'Onde eu cadastro um exercício na biblioteca?'),
+    semAluno('Saber o que o aluno vê', [], 'O que o aluno vê quando eu publico um treino?'),
+  ],
+};
+const PEDIDOS_POR_GRUPO = 3;
+
+/**
+ * Os grupos da conversa vazia: só o que o perfil pode (grupo sem pedido some) e, no editor de um treino ou de uma dieta, o
+ * grupo daquele plano primeiro. O aluno não muda a lista: sem um no contexto, a tela pergunta de quem é antes de escrever.
+ */
+export function gruposDePedidos(plano: TipoPlano | null, pode: (codigo: string) => boolean): GrupoDePedidos[] {
+  const grupos = (Object.keys(PEDIDOS) as ChaveDoGrupo[]).map((chave) => ({
+    chave, ...GRUPOS_DO_OVER[chave],
+    pedidos: PEDIDOS[chave].filter((p) => p.exige.every(pode) && (!p.deAluno || pode('ALUNO_LER'))).slice(0, PEDIDOS_POR_GRUPO),
+  })).filter((g) => g.pedidos.length > 0);
+  return [...grupos.filter((g) => g.chave === plano), ...grupos.filter((g) => g.chave !== plano)];
+}
+
+// ---- Guia "Como usar" ----
+
+export type BotaoDoGuia = keyof typeof BOTOES_DO_OVER;
+/** Só o que existe na conversa deste tamanho: no celular não há Expandir, e quem fecha é o X da folha. */
+export const botoesDoGuia = (modo: ModoDaConversa, temTamanho: boolean, expandida: boolean): BotaoDoGuia[] => [
+  'creditos', 'novaConversa', 'mais',
+  ...(temTamanho ? [expandida ? 'recolher' as const : 'expandir' as const] : []),
+  modo === 'folha' ? 'fechar' : 'minimizar',
+  'contexto', 'enviar',
+];
 
 // ---- Onde a conversa abre ----
 
@@ -250,19 +315,8 @@ export function modoDaConversa(janela: { largura: number; altura: number }, expa
 
 // ---- Identidade e preferências ----
 
-export const IDENTIDADE_PADRAO: IdentidadeDoAgente = { nome: 'Over', estiloAvatar: 'ORBE', tom: 'DIRETO', temAvatarProprio: false, versao: null };
-
-/** "o Over", mas "Ana": o artigo só no nome de fábrica (o que a consultoria deu não tem gênero conhecido). */
-export const comArtigo = (nome: string): string => (nome === IDENTIDADE_PADRAO.nome ? `o ${nome}` : nome);
-
-export const NOME_MAXIMO_DO_AGENTE = 30;
-/** O mesmo da API (`IdentidadeDoAgente`). */
-export function erroDoNomeDoAgente(nome: string): string | null {
-  const n = nome.trim();
-  if (!n) return 'Dê um nome ao assistente.';
-  if (n.length > NOME_MAXIMO_DO_AGENTE) return `Use até ${NOME_MAXIMO_DO_AGENTE} caracteres.`;
-  return /^[\p{L}\p{N} .'-]+$/u.test(n) ? null : 'Use só letras, números, espaço, ponto, apóstrofo ou hífen.';
-}
+/** O nome dele, igual para todas as consultorias. */
+export const NOME_DO_AGENTE = 'Over';
 
 export const TONS_DO_AGENTE: readonly { valor: TomDoAgente; rotulo: string; descricao: string }[] = [
   { valor: 'DIRETO', rotulo: 'Direto', descricao: 'Respostas curtas e objetivas.' },
@@ -270,12 +324,33 @@ export const TONS_DO_AGENTE: readonly { valor: TomDoAgente; rotulo: string; desc
   { valor: 'PARCEIRO', rotulo: 'Parceiro', descricao: 'Próximo e amigável, como um colega de equipe.' },
 ];
 
+/** A mesma resposta em cada jeito, para a prévia das Configurações. Nada aqui é de aluno de verdade. */
+export const EXEMPLO_DO_JEITO: Readonly<{ pedido: string; respostas: Readonly<Record<TomDoAgente, string>> }> = {
+  pedido: 'Revise o treino A da Ana Exemplo',
+  respostas: {
+    DIRETO: 'Falta o descanso no supino reto. O resto está completo.',
+    DETALHISTA: 'São 5 exercícios e 18 séries. No supino reto falta o descanso; os outros compostos usam 90 segundos. Nenhum exercício se repete no dia.',
+    PARCEIRO: 'O treino está quase pronto! Só faltou o descanso do supino reto. Quer que eu olhe a dieta dela também?',
+  },
+};
+
 export const CATEGORIAS_DA_PREFERENCIA: readonly { valor: CategoriaDaPreferencia; rotulo: string }[] = [
   { valor: 'TREINO', rotulo: 'Treino' },
   { valor: 'DIETA', rotulo: 'Dieta' },
   { valor: 'APELIDO', rotulo: 'Apelido' },
   { valor: 'ESTILO', rotulo: 'Estilo de resposta' },
 ];
+
+/** Na lista vazia: o toque enche o formulário, e a pessoa ajusta e salva. */
+export const EXEMPLOS_DE_PREFERENCIA: readonly { categoria: CategoriaDaPreferencia; texto: string }[] = [
+  { categoria: 'TREINO', texto: '3 séries nos isolados' },
+  { categoria: 'TREINO', texto: 'Descanso de 90 segundos nos compostos' },
+  { categoria: 'DIETA', texto: 'Troque alimento só por outro do mesmo grupo' },
+];
+
+/** As regras da API: vê quem altera treino, dieta ou a marca; criar, editar e apagar é só de quem altera a marca e usa o assistente. */
+export const podeVerPreferencias = (pode: (codigo: string) => boolean): boolean => ['TREINO_ALTERAR', 'DIETA_ALTERAR', 'MARCA_ALTERAR'].some((c) => pode(c));
+export const podeAlterarPreferencias = (pode: (codigo: string) => boolean): boolean => pode('MARCA_ALTERAR') && pode('AGENTE_USAR');
 
 export const PREFERENCIAS_MAXIMAS = 50;
 /** Com mais que isto a lista ganha a busca. */
@@ -306,7 +381,8 @@ export function falhaDoEnvio(e: { status: number; codigo?: string | null }, mens
   if (e.codigo === 'CREDITOS_IA_ESGOTADOS') return { tipo: 'erro', mensagem: 'Os créditos do assistente acabaram.', repetir: false };
   if (e.status === 0 || (e.status >= 502 && !e.codigo)) return { tipo: 'incerto' };
   if (e.status === 404) return { tipo: 'erro', mensagem: 'Esta conversa ou o aluno não está mais disponível. Comece uma conversa nova.', repetir: false };
-  return { tipo: 'erro', mensagem, repetir: e.status >= 500 || e.status === 429 };
+  // `AGENTE_EM_ANDAMENTO` (outro turno rodando): fica a frase do servidor, e dá para repetir daqui a pouco.
+  return { tipo: 'erro', mensagem, repetir: e.status >= 500 || e.status === 429 || e.codigo === 'AGENTE_EM_ANDAMENTO' };
 }
 
 // ---- Ações sensíveis (dinheiro, exclusão, acesso): duas confirmações, uma requisição ----

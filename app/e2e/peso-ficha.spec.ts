@@ -53,6 +53,12 @@ async function abrirFicha(page: Page, inicial: RegistroPeso[]) {
   return api;
 }
 
+/** Em 1280 o cartão da ficha é largo: lista e gráfico juntos, sem abas (23/12). No celular, a aba. */
+async function verVisao(page: Page, largura: number, visao: 'Lista' | 'Gráfico') {
+  if (largura < 1280) await page.getByRole('tab', { name: visao }).click();
+  else await expect(page.getByRole('tab', { name: 'Gráfico' })).toHaveCount(0);
+}
+
 for (const largura of [390, 1280]) {
   test(`ficha: resumo, observação como detalhe, Ações e excluir pelo painel atualizam tudo em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
@@ -77,10 +83,10 @@ for (const largura of [390, 1280]) {
     expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(44);
     await semEstourar(page);
 
-    // Gráfico com 3 pontos; volta à Lista para excluir.
-    await page.getByRole('tab', { name: 'Gráfico' }).click();
+    // Gráfico com 3 pontos; no celular, volta à Lista para excluir.
+    await verVisao(page, largura, 'Gráfico');
     await expect(page.getByRole('img', { name: /^Gráfico de peso com 3 registros/ }).locator('circle')).toHaveCount(3);
-    await page.getByRole('tab', { name: 'Lista' }).click();
+    await verVisao(page, largura, 'Lista');
 
     // Excluir: o painel diz data e valor; cancelar não apaga nada.
     await page.getByRole('button', { name: 'Excluir peso de 26/10/2026', exact: true }).click();
@@ -98,7 +104,7 @@ for (const largura of [390, 1280]) {
     // A lixeira saiu da tela: o foco não cai no body, vai ao "Registrar peso" do cartão.
     await expect(page.getByRole('button', { name: 'Registrar peso' })).toBeFocused();
     expect(pedidos.filter((p) => p.metodo === 'DELETE').map((p) => p.caminho)).toEqual([`/alunos/${ALUNO_ID}/pesos/p3`]);
-    await page.getByRole('tab', { name: 'Gráfico' }).click();
+    await verVisao(page, largura, 'Gráfico');
     await expect(page.getByRole('img', { name: /^Gráfico de peso com 2 registros/ }).locator('circle')).toHaveCount(2);
     await semEstourar(page);
     expect(errosDaPagina).toEqual([]);
@@ -107,7 +113,7 @@ for (const largura of [390, 1280]) {
   test(`ficha: registrar com o Gráfico aberto mantém o Gráfico e mostra o ponto novo em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { pedidos, errosDaPagina } = await abrirFicha(page, PESOS);
-    await page.getByRole('tab', { name: 'Gráfico' }).click();
+    await verVisao(page, largura, 'Gráfico');
     await expect(page.getByRole('img', { name: /^Gráfico de peso com 3 registros/ }).locator('circle')).toHaveCount(3);
 
     await page.getByRole('button', { name: 'Registrar peso' }).click();
@@ -117,11 +123,16 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('button', { name: 'Registrar', exact: true }).click();
     await expect(folha).toHaveCount(0);
 
-    // A visão não volta sozinha para a Lista: o Gráfico continua e já tem o ponto novo.
-    await expect(page.getByRole('tab', { name: 'Gráfico' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('tab', { name: 'Lista' })).toHaveAttribute('aria-selected', 'false');
     await expect(page.getByRole('img', { name: /^Gráfico de peso com 4 registros/ }).locator('circle')).toHaveCount(4);
-    await expect(page.getByLabel('Registros de peso')).toHaveCount(0);
+    if (largura < 1280) {
+      // A visão não volta sozinha para a Lista: o Gráfico continua e já tem o ponto novo.
+      await expect(page.getByRole('tab', { name: 'Gráfico' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tab', { name: 'Lista' })).toHaveAttribute('aria-selected', 'false');
+      await expect(page.getByLabel('Registros de peso')).toHaveCount(0);
+    } else {
+      // Lado a lado, a lista também já tem o registro novo.
+      await expect(page.getByLabel('Registros de peso').getByText('79,9 kg', { exact: true })).toBeVisible();
+    }
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ALUNO_ID}/pesos`).map((p) => p.corpo)).toEqual([{ data: '2026-11-02', pesoKg: 79.9, observacao: null }]);
     expect(errosDaPagina).toEqual([]);
   });
