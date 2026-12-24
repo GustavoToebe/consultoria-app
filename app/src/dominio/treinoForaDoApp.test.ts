@@ -166,6 +166,9 @@ describe('série em foco de reserva (app reaberto)', () => {
     expect(serieEmFocoDeReserva(sessao, '2026-12-04', (u) => u === 'a')).toMatchObject({ exercicioUid: 'e1', exercicioNome: 'Supino', serieNumero: 2, totalDeSeries: 2, carga: null });
     expect(serieEmFocoDeReserva(sessao, '2026-12-04', (u) => u !== 'c')).toMatchObject({ exercicioUid: 'e2', serieNumero: 1 });
     expect(serieEmFocoDeReserva(sessao, '2026-12-04', () => true)).toBeNull();
+    // Aquecimento em branco (a) não é a série da vez, nem quando é a única que sobrou.
+    expect(serieEmFocoDeReserva(sessao, '2026-12-04', () => false, (s) => s.uid === 'a')).toMatchObject({ exercicioUid: 'e1', serieNumero: 2 });
+    expect(serieEmFocoDeReserva(sessao, '2026-12-04', (u) => u !== 'a', (s) => s.uid === 'a')).toBeNull();
   });
 });
 

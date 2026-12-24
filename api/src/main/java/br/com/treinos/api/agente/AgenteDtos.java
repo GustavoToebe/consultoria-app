@@ -17,13 +17,14 @@ public final class AgenteDtos {
     private AgenteDtos() {
     }
 
-    public record NovaConversa(UUID alunoContextoId) {
+    /** {@code alunoId} nulo = conversa geral; com ele, a conversa é só daquele aluno até o fim. */
+    public record NovaConversa(UUID alunoId) {
     }
 
     public record ConversaCriada(UUID id) {
     }
 
-    public record EnviarMensagem(@NotBlank @Size(max = 2000) String texto, UUID alunoContextoId) {
+    public record EnviarMensagem(@NotBlank @Size(max = 2000) String texto) {
     }
 
     /** {@code aPublicar}: o plano ainda tem rascunho não publicado (a conversa reaberta não oferece publicar de novo). */
@@ -66,8 +67,9 @@ public final class AgenteDtos {
     public record PropostaLiberada(Requisicao requisicao) {
     }
 
-    /** Uma conversa da própria pessoa, para reabrir. */
-    public record ConversaResumo(UUID id, String titulo, UUID alunoContextoId, Instant criadoEm, Instant atualizadoEm) {
+    /** Uma conversa da própria pessoa, para reabrir. {@code oculta}: o acesso de hoje não a mostra (sem título e sem aluno). */
+    public record ConversaResumo(UUID id, String titulo, UUID alunoContextoId, Instant criadoEm, Instant atualizadoEm,
+                                 boolean oculta) {
     }
 
     public record PreferenciaGuardada(UUID id, String texto) {
@@ -81,8 +83,9 @@ public final class AgenteDtos {
                                    List<Publicacao> publicacoes, List<AcaoProposta> acoes, PreferenciaGuardada preferenciaSalva, Creditos creditos) {
     }
 
+    /** {@code oculta}: o acesso de hoje não mostra a conversa; {@code texto} vem vazio. */
     public record MensagemDaConversa(UUID id, String papel, String texto, Instant criadoEm, List<Alteracao> alteracoes,
-                                     List<Publicacao> publicacoes, List<AcaoProposta> acoes) {
+                                     List<Publicacao> publicacoes, List<AcaoProposta> acoes, boolean oculta) {
     }
 
     public record ConversaDetalhe(UUID id, UUID alunoContextoId, List<MensagemDaConversa> mensagens) {

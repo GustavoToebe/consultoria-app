@@ -53,7 +53,16 @@ public final class GamificacaoDtos {
     public record PaginaDoExtrato(List<Lancamento> itens, boolean temMais) {
     }
 
-    public record Novidades(List<EmblemaDto> emblemas, List<Lancamento> xpDeHoje, boolean conquistasAtualizadas) {
+    /** {@code de}: a maior já vista; {@code para}: a atual. Mesmo código nas duas = só subiu de divisão. */
+    public record PatenteNova(PatenteDto de, PatenteDto para, PatenteDto seguinte, long xp) {
+    }
+
+    public record Novidades(List<EmblemaDto> emblemas, List<Lancamento> xpDeHoje, boolean conquistasAtualizadas,
+                            PatenteNova patenteNova) {
+    }
+
+    /** O que mostrar, só para a chamada que registrou a patente como vista; nulo, nada. */
+    public record Comemoracao(PatenteNova patenteNova) {
     }
 
     public record Posicao(int posicao, String nome, long xp, boolean ehVoce) {

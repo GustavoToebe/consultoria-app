@@ -140,6 +140,13 @@ describe('opção da consultoria: troca livre do aluno', () => {
   });
 });
 
+describe('opção da consultoria: alunos anotam aquecimento e feeder', () => {
+  it('vem do /eu; ausente vale desligada', async () => {
+    expect((await montar({}))().alunosAnotamAquecimento).toBe(false);
+    expect((await montar({ alunosAnotamAquecimento: true }))().alunosAnotamAquecimento).toBe(true);
+  });
+});
+
 describe('trocar a própria senha', () => {
   it('a API apaga os tokens: com o aviso ligado, registra o token deste aparelho de novo', async () => {
     await ligarAviso(true);

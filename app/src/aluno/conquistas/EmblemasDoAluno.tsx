@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { avisarEmblemas, listarEmblemas, marcarNovidadesVistas, obterNovidadesDaGamificacao } from '../../api/gamificacao';
+import { avisarEmblemas, listarEmblemas, marcarNovidadesVistas } from '../../api/gamificacao';
+import type { NovidadesDaGamificacao } from '../../api/gamificacaoTipos';
 import { maisProximos, porFamilia } from '../../dominio/gamificacao';
 import { ListaDeEmblemas } from '../../gamificacao/LinhaDoEmblema';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
@@ -11,13 +12,11 @@ import { MensagemErro } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 
-/** "Falta pouco", a galeria por família e a preferência do aviso. Abrir a galeria marca as novidades como vistas. */
-export function EmblemasDoAluno({ avisar }: { avisar: boolean }) {
+/** "Falta pouco", a galeria por família e a preferência do aviso. Abrir a galeria marca os emblemas novos como vistos. */
+export function EmblemasDoAluno({ avisar, novas }: { avisar: boolean; novas?: NovidadesDaGamificacao }) {
   const emblemas = useCarregar('emblemas', () => listarEmblemas());
-  const novidades = useCarregar('novidades-na-galeria', () => obterNovidadesDaGamificacao());
   const [escolha, setEscolha] = useState(avisar);
   const [falha, setFalha] = useState<unknown>(null);
-  const novas = novidades.dados;
   useEffect(() => {
     if (novas && (novas.emblemas.length || novas.conquistasAtualizadas)) void marcarNovidadesVistas().catch(() => undefined);
   }, [novas]);
@@ -59,7 +58,7 @@ export function EmblemasDoAluno({ avisar }: { avisar: boolean }) {
           <ListaDeEmblemas itens={g.itens} novos={novos} />
         </Cartao>
       ))}
-      <CaixaSelecao rotulo="Avisar quando eu ganhar um emblema" ajuda="Aviso no sino e no celular." marcado={escolha} aoMudar={(v) => void mudarAviso(v)} />
+      <CaixaSelecao rotulo="Avisar quando eu ganhar um emblema" ajuda="Aviso no sino e no celular, também ao chegar a uma patente nova." marcado={escolha} aoMudar={(v) => void mudarAviso(v)} />
       {falha ? <MensagemErro texto={textoDoErro(falha)} erro={falha} /> : null}
     </>
   );

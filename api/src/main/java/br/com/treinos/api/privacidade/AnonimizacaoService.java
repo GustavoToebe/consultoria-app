@@ -228,6 +228,8 @@ public class AnonimizacaoService {
         // Contratação encerrada, abertas canceladas e o texto livre do treinador sobre a cobrança apagado; valores ficam.
         pagamentos.encerrarPorAnonimizacao(alunoId);
         pagamentos.apagarDoAluno(alunoId);
+        // Antes da inscrição: é por ela que a conversa que só citou o interessado é achada.
+        nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
         // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira. Depois dos pagamentos: é por ela
         // que o aviso de um link pré-aceite sem cobrança é achado, e apagá-la leva os links em cascata.
         inscricao.apagarDoAluno(alunoId);
@@ -237,7 +239,6 @@ public class AnonimizacaoService {
         avisosPeloWhatsApp.cancelarPendentesDoAluno(consultoriaId, alunoId, "ALUNO_ANONIMIZADO");
         // As tags do aluno (V093): o nome é texto livre do treinador e pode identificar a pessoa; a ligação sai e a tag da consultoria fica.
         nativo.apagarTagsDoAluno(consultoriaId, alunoId);
-        nativo.apagarAssistenteDoAluno(consultoriaId, alunoId);
         // Automações (V222): as mensagens e respostas dele saem, e ele deixa o público das regras.
         automacoes.apagarDoAluno(consultoriaId, alunoId);
         // Placas por exercício (V131): preferência de quem não usa mais o app; as séries guardam as placas de cada registro e ficam.

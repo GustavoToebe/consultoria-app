@@ -3,7 +3,7 @@ import { LinhaSomenteGuia } from './LinhaSomenteGuia';
 import { useEffect, useState } from 'react';
 import type { ReactTestInstance } from 'react-test-renderer';
 
-import type { Configuracao, ExercicioPlano, Serie, UltimaCarga } from '../api/tipos';
+import type { AnteriorDoExercicio, Configuracao, ExercicioPlano, Serie, UltimaCarga } from '../api/tipos';
 import { AVISO_SEM_CARGA } from '../dominio/avisoDaSerie';
 import { exercicioDoDia } from '../dominio/exercicioDoDia';
 import { carga, exercicio as exercicioDeTeste, serie as serieDeTeste } from '../dominio/exemplosDeTreino.apoioTeste';
@@ -112,10 +112,11 @@ interface Controle {
   rascunhos: Map<string, { carga: number | null; repeticoes: number | null; placas?: number | null }>;
 }
 
-function Harness({ exercicio, baseInicial, ultima, controle, ponte, metodologia, unidade = 'kg', arredondamentoKg = CONFIG.arredondamentoKg }: { metodologia?: Configuracao; unidade?: UnidadeDeCarga; arredondamentoKg?: number; exercicio: ExercicioPlano; baseInicial: number | null; ultima: UltimaCarga | null; controle: Controle; ponte: (p: { base: number | null; mudarVisivel: (visivel: boolean) => void }) => void }) {
+function Harness({ exercicio, baseInicial, ultima, controle, ponte, metodologia, unidade = 'kg', arredondamentoKg = CONFIG.arredondamentoKg, anotar = false, seriesDaUltimaVez = null }: { anotar?: boolean; seriesDaUltimaVez?: AnteriorDoExercicio | null; metodologia?: Configuracao; unidade?: UnidadeDeCarga; arredondamentoKg?: number; exercicio: ExercicioPlano; baseInicial: number | null; ultima: UltimaCarga | null; controle: Controle; ponte: (p: { base: number | null; mudarVisivel: (visivel: boolean) => void }) => void }) {
   const [base, setBase] = useState<number | null>(baseInicial);
   const [, forcar] = useState(0);
   const [visivel, setVisivel] = useState(true);
+  const [anotando, setAnotando] = useState(anotar);
   // A ponte para o teste ler a base e esconder/mostrar a tela (trocar de tela e voltar) só se arma depois da renderização.
   useEffect(() => {
     ponte({ base, mudarVisivel: setVisivel });
@@ -129,6 +130,9 @@ function Harness({ exercicio, baseInicial, ultima, controle, ponte, metodologia,
       data={DATA}
       cargaDoDia={base}
       ultima={ultima}
+      ultimaVez={seriesDaUltimaVez}
+      anotarAquecimento={anotando}
+      aoAnotarAquecimento={setAnotando}
       registroDe={(uid) => controle.registros.get(uid)}
       rascunhoDe={(uid) => controle.rascunhos.get(uid) ?? null}
       salvarRascunho={(uid, m) => {
@@ -195,7 +199,7 @@ afterEach(async () => {
   });
 });
 
-async function montar(exercicio: ExercicioPlano, baseInicial: number | null = 40, ultima: UltimaCarga | null = null, metodologia?: Configuracao, opcoes: { unidade?: UnidadeDeCarga; arredondamentoKg?: number; minimizada?: boolean } = {}) {
+async function montar(exercicio: ExercicioPlano, baseInicial: number | null = 40, ultima: UltimaCarga | null = null, metodologia?: Configuracao, opcoes: { unidade?: UnidadeDeCarga; arredondamentoKg?: number; minimizada?: boolean; anotar?: boolean; seriesDaUltimaVez?: AnteriorDoExercicio | null } = {}) {
   const controle: Controle = { registros: new Map(), gravacoes: [], base: () => null, mudarVisivel: () => undefined, adiar: false, fila: [], rascunhos: new Map() };
   let arvore!: Arvore;
   await Renderer.act(async () => {
@@ -1268,15 +1272,130 @@ describe('Carga sugerida nos cartões somente guia', () => {
     expect(guias().map((g) => g.props.peso)).toEqual(['77 kg', '55 kg']);
     expect(t.controle.gravacoes).toHaveLength(0);
   });
-  it('sem referência mostra traço e pede a carga de trabalho sem inventar peso', async () => {
+  // 23/12: cada linha dizia "—" e "Informe a carga de trabalho"; agora a pergunta aparece uma vez, com o campo ali.
+  it('sem carga anterior pergunta uma vez só, antes da primeira guia; preencher calcula todas e não marca série', async () => {
     const t = await montar(plano(), null, null, CONFIGURACAO_PADRAO);
-    const guias = t.arvore.root.findAllByType(LinhaSomenteGuia);
-    expect(guias.map((g) => g.props.peso)).toEqual([null, null]);
-    for (const guia of guias) {
-      expect(guia.props.esperaCarga).toBe(true);
-      const tela = guia.findAll((n) => n.props.children === 'Informe a carga de trabalho');
-      expect(tela.length).toBeGreaterThan(0);
-    }
+    const guias = () => t.arvore.root.findAllByType(LinhaSomenteGuia);
+    expect(guias().map((g) => g.props.peso)).toEqual([null, null]);
+    const textos = textosDaTela(t.arvore);
+    expect(textos.filter((x) => x === PERGUNTA)).toHaveLength(1);
+    expect(textos.indexOf(PERGUNTA)).toBeLessThan(textos.indexOf('Série 1'));
+    expect(textos).not.toContain('Carga de trabalho de hoje');
+    expect(textos).not.toContain('Informe a carga de trabalho');
+    expect(guias().flatMap((g) => g.findAll((n) => n.props.children === '—'))).toEqual([]);
+    await t.digitarBase('100');
+    expect(guias().map((g) => g.props.peso)).toEqual(['70 kg', '50 kg']);
+    expect(t.sugestao(3)).toBe('100');
+    expect(t.controle.base()).toBe(100);
+    expect(t.controle.gravacoes).toHaveLength(0);
+    // A pergunta não sai do lugar enquanto o aluno digita.
+    expect(textosDaTela(t.arvore).filter((x) => x === PERGUNTA)).toHaveLength(1);
+  });
+  it('com carga anterior não há pergunta: o bloco fica onde sempre esteve', async () => {
+    const t = await montar(plano(), 100, { carga: 100, repeticoes: 5, data: '2026-10-28' }, CONFIGURACAO_PADRAO);
+    expect(textosDaTela(t.arvore)).not.toContain(PERGUNTA);
+    expect(t.arvore.root.findAllByType(LinhaSomenteGuia).map((g) => g.props.peso)).toEqual(['70 kg', '50 kg']);
+  });
+  it('guia sem percentual e sem carga fixa: só as repetições, sem traço e sem pergunta', async () => {
+    const t = await montar(treino(nenhuma('a'), ws('w')), null, null, CONFIGURACAO_PADRAO);
+    const textos = textosDaTela(t.arvore);
+    expect(textos).not.toContain(PERGUNTA);
+    const [guia] = t.arvore.root.findAllByType(LinhaSomenteGuia);
+    expect(guia!.props.peso).toBeNull();
+    expect(guia!.findAll((n) => n.props.children === '—')).toEqual([]);
+  });
+});
+
+const PERGUNTA = 'Qual carga vai usar hoje na série de trabalho?';
+const INTERRUPTOR = 'Anotar aquecimento e feeder';
+/** Os textos da tela, na ordem em que o aluno os lê. */
+function textosDaTela(arvore: Arvore): string[] {
+  const saida: string[] = [];
+  const visita = (n: unknown): void => {
+    if (typeof n === 'string') saida.push(n.replace(/\u00a0/g, ' '));
+    else if (Array.isArray(n)) n.forEach(visita);
+    else if (n && typeof n === 'object') ((n as { children?: unknown[] }).children ?? []).forEach(visita);
+  };
+  visita(arvore.toJSON());
+  return saida;
+}
+
+describe('"Anotar aquecimento e feeder" (23/12)', () => {
+  const plano = () => treino(emPercentual('f1', 50), emPercentual('f2', 70), ws('w'));
+  const guias = (t: { arvore: Arvore }) => t.arvore.root.findAllByType(LinhaSomenteGuia).map((g) => g.props.serie.uid);
+  const interruptores = (t: { arvore: Arvore }) => t.arvore.root.findAll((x) => x.props.accessibilityLabel === INTERRUPTOR && typeof x.props.onCheckedChange === 'function');
+  const alternar = (t: { arvore: Arvore }, ligado: boolean) => Renderer.act(async () => interruptores(t)[0]!.props.onCheckedChange(ligado));
+  afterEach(() => { mockPlacas = { emPlacas: false, pesoDaPlacaKg: null }; });
+
+  it('desligado: linhas só guia, o interruptor antes da primeira e a série de trabalho aberta', async () => {
+    const t = await montar(plano(), 100, null, CONFIGURACAO_PADRAO);
+    expect(guias(t)).toEqual(['f1', 'f2']);
+    expect(t.linhaFechada(3)).toBeUndefined();
+    const textos = textosDaTela(t.arvore);
+    expect(textos.filter((x) => x === INTERRUPTOR)).toHaveLength(1);
+    expect(textos.indexOf(INTERRUPTOR)).toBeLessThan(textos.indexOf('Série 1'));
+    expect(textos.join('')).toContain('0 de 1 série de trabalho feita');
+  });
+
+  it('exercício sem aquecimento nem feeder não mostra o interruptor', async () => {
+    const t = await montar(treino(ws('w'), backOff('b')), 100, null, CONFIGURACAO_PADRAO);
+    expect(interruptores(t)).toEqual([]);
+  });
+
+  it('ligar vale na hora: campos com a sugestão apagada, sem nada preenchido, e a série aberta continua a de trabalho', async () => {
+    const t = await montar(plano(), 100, null, CONFIGURACAO_PADRAO);
+    await alternar(t, true);
+    expect(guias(t)).toEqual([]);
+    expect(t.linhaFechada(1)).toBeDefined();
+    expect(t.linhaFechada(3)).toBeUndefined();
+    expect([t.peso(1), t.sugestao(1)]).toEqual(['', '50']);
+    expect([t.peso(2), t.sugestao(2)]).toEqual(['', '70']);
+    expect(t.controle.gravacoes).toEqual([]);
+  });
+
+  it('anota valor diferente da sugestão; a contagem não conta e mudar a carga de trabalho não altera o marcado', async () => {
+    const t = await montar(plano(), 100, null, CONFIGURACAO_PADRAO, { anotar: true });
+    await t.fazer(1, '40', '3');
+    expect(t.controle.gravacoes).toEqual([{ serieUid: 'f1', dados: expect.objectContaining({ carga: 40, repeticoes: 3, concluida: true }) }]);
+    expect(textosDaTela(t.arvore).join('')).toContain('0 de 1 série de trabalho feita');
+    await t.digitarBase('120');
+    expect(t.controle.registros.get('f1')).toMatchObject({ carga: 40, repeticoes: 3 });
+    expect(t.sugestao(2)).toBe('84');
+    // A carga anotada no feeder nunca vira a referência da série de trabalho.
+    expect(t.sugestao(3)).toBe('120');
+  });
+
+  it('desligar não apaga: a série marcada segue com o valor feito e só a em branco volta a ser guia', async () => {
+    const t = await montar(plano(), 100, null, CONFIGURACAO_PADRAO, { anotar: true });
+    await t.fazer(1, '40', '3');
+    await alternar(t, false);
+    expect(guias(t)).toEqual(['f2']);
+    expect(t.arvore.root.findAll((x) => String(x.props.accessibilityLabel).startsWith('Série 1 feita: 40')).length).toBeGreaterThan(0);
+    expect(t.controle.registros.get('f1')).toMatchObject({ carga: 40, repeticoes: 3, concluida: true });
+  });
+
+  it('em placas: ligado, a sugestão vem apagada em placas e o ✓ grava placas e kg', async () => {
+    mockPlacas = { emPlacas: true, pesoDaPlacaKg: 10 };
+    const t = await montar(plano(), 100, null, CONFIGURACAO_PADRAO, { anotar: true });
+    t.abrir(1);
+    const campo = () => t.arvore.root.findAll((x) => /^(Placas|Carga) da série 1/.test(String(x.props.accessibilityLabel)) && typeof x.props.onChangeText === 'function')[0]!;
+    expect([campo().props.value, campo().props.placeholder]).toEqual(['', '5']);
+    await Renderer.act(async () => campo().props.onChangeText('4'));
+    await t.digitarReps(1, '3');
+    await t.marcar(1);
+    expect(t.controle.gravacoes.at(-1)).toEqual({ serieUid: 'f1', dados: expect.objectContaining({ placas: 4, carga: 40, pesoDaPlacaKg: 10, repeticoes: 3, concluida: true }) });
+  });
+
+  it('"Última vez" com "Repetir" só preenche; sem nada anotado antes não diz "Sem registro anterior"', async () => {
+    const seriesDaUltimaVez: AnteriorDoExercicio = { data: '2026-10-23', series: [{ tipo: 'FEEDER', ordem: 1, carga: 60, repeticoes: 3, etapas: null }] };
+    const t = await montar(plano(), 100, { carga: 100, repeticoes: 5, data: '2026-10-23' }, CONFIGURACAO_PADRAO, { anotar: true, seriesDaUltimaVez });
+    t.abrir(1);
+    expect(textosDaTela(t.arvore).join('')).toContain('Última vez: 60 kg × 3');
+    await t.tocar('Repetir a última vez na série 1, sem marcar');
+    expect(t.peso(1)).toBe('60');
+    expect(t.controle.gravacoes).toEqual([]);
+    t.abrir(2);
+    expect(textosDaTela(t.arvore).join('')).not.toMatch(/Última vez|Sem registro anterior/);
   });
 });
 
@@ -1305,10 +1424,13 @@ describe('Placas: carga de trabalho e feeders ajustáveis (hotfix de 17/12)', ()
     expect(texto(t)).toContain('placa sem peso informado: conta como 5 kg');
   });
 
-  it('sem carga de trabalho o feeder mostra traço e a dica, nunca 1 placa', async () => {
+  it('sem carga de trabalho o feeder não inventa placa: a pergunta aparece uma vez e calcula os dois', async () => {
     const t = await montar(plano(), null, null, CONFIGURACAO_PADRAO);
     expect(guias(t).map((g) => g.props.peso)).toEqual([null, null]);
-    expect(texto(t)).toContain('Informe a carga de trabalho');
+    expect(texto(t).split('Qual carga vai usar hoje na série de trabalho?')).toHaveLength(2);
+    await Renderer.act(async () => t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Carga de trabalho de hoje, em placas' && typeof x.props.onChangeText === 'function')[0]!.props.onChangeText('10'));
+    expect(guias(t).map((g) => g.props.peso)).toEqual(['7 placas', '9 placas']);
+    expect(t.controle.gravacoes).toHaveLength(0);
   });
 
   it('ajustar um feeder guarda o valor no rascunho, mostra Ajustado e a carga de trabalho não o sobrescreve', async () => {

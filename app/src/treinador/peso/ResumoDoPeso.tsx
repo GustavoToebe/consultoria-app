@@ -10,7 +10,7 @@ import { Texto } from '../../ui/Texto';
 import { direcaoFalada, SETA_DO_PESO } from '../VariacaoDoPeso';
 
 /**
- * Resumo acima de Lista e Gráfico (peso-visual D3): o último registro com a data em que foi medido (nunca "peso atual"
+ * Resumo acima da lista e do gráfico (peso-visual D3): o último registro com a data em que foi medido (nunca "peso atual"
  * nem a data de hoje) e a diferença desde o registro anterior, com a referência ("51,0 kg em 19/08/2026"). O peso é
  * medida, neutra (cartão de indicador pintado, 23/11: cor só onde significa algo); a diferença leva seta, sinal e, com
  * meta, a caixa pintada na cor dela (D2; `ui/superficiePintada`, sem migrar para o `CartaoDeIndicador`: a caixa é um

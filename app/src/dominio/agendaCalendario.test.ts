@@ -39,6 +39,7 @@ import {
   minutoInicialDaGrade,
   itensDoPeriodo,
   janelaDaBusca,
+  janelaNaFaixa,
   janelasVizinhas,
   miniCalendario,
   modoDaVisao,
@@ -192,6 +193,13 @@ describe('visões, endereço e período', () => {
     expect(janelasVizinhas('semana', '2026-10-31').map((j) => j.de)).toEqual([janelaDaBusca('mes', '2026-09-15').de, janelaDaBusca('mes', '2026-11-15').de]);
     expect(janelasVizinhas('ano', HOJE).map((j) => j.de)).toEqual(['2025-01-01', '2027-01-01']);
     expect(janelasVizinhas('mes', '2100-12-10')).toHaveLength(1);
+  });
+
+  it('a grade que passa da faixa de datas da API é recortada; fora dela inteira não se pede nada', () => {
+    expect(janelaNaFaixa(janelaDaBusca('mes', '2031-12-15'), HOJE)).toEqual({ de: '2031-12-01', ate: '2031-12-31' });
+    expect(janelaNaFaixa(janelaDaBusca('mes', '2000-01-15'), HOJE)).toEqual({ de: '2000-01-01', ate: '2000-02-06' });
+    expect(janelaNaFaixa(janelaDaBusca('mes', '2032-03-15'), HOJE)).toBeNull();
+    expect(janelaNaFaixa(janelaDaBusca('mes', HOJE), HOJE)).toEqual(janelaDaBusca('mes', HOJE));
   });
 
   it('itensDoPeriodo fica com o que toca o período, inclusive o que atravessa a meia-noite', () => {

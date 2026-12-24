@@ -1,6 +1,6 @@
 import { writeFileSync, utimesSync } from 'node:fs';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AlunoDetalhe, FotoDaLinha, RegistroPeso } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
@@ -46,6 +46,15 @@ async function jpegFicticio(page: Page, cor: string): Promise<Buffer> {
     return canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
   }, cor);
   return Buffer.from(base64, 'base64');
+}
+
+/** O campo "Posição" da foto N (dentro da folha ou do grupo de um dia). */
+const posicaoDa = (onde: Locator, numero: number) => onde.getByRole('button', { name: new RegExp(`^Posição da foto ${numero}:`) });
+async function escolherPosicao(page: Page, campo: Locator, posicao: string) {
+  await campo.click();
+  await page.getByRole('option', { name: posicao, exact: true }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(campo).toHaveAccessibleName(new RegExp(`: ${posicao}\\. Escolher\\.$`));
 }
 
 for (const largura of [390, 1280]) {
@@ -107,13 +116,13 @@ for (const largura of [390, 1280]) {
     await datas.nth(1).fill('');
     await folha.getByRole('button', { name: 'Enviar 2 fotos' }).click();
     await expect(folha.getByText('Falta a data', { exact: true })).toHaveCount(2);
-    await expect(folha.getByText('Falta a posição', { exact: true })).toHaveCount(2);
+    await expect(folha.getByText('Escolha a posição.', { exact: true })).toHaveCount(2);
     expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/fotos/historicas'))).toHaveLength(0);
 
     await datas.nth(0).fill('01/03/2024');
     await datas.nth(1).fill('15/06/2024');
-    await folha.getByRole('radio', { name: 'Frente', exact: true }).nth(0).click();
-    await folha.getByRole('radio', { name: 'Costas', exact: true }).nth(1).click();
+    await escolherPosicao(page, posicaoDa(folha, 1).nth(0), 'Frente');
+    await escolherPosicao(page, posicaoDa(folha, 1).nth(1), 'Costas');
     await folha.getByRole('button', { name: 'Enviar 2 fotos' }).click();
 
     // A primeira entrou; a segunda caiu, ficou na lista com o motivo e a folha continua aberta.
@@ -242,9 +251,9 @@ for (const largura of [390, 1280]) {
     expect(corpos).toHaveLength(0);
     await expect(peso).toBeFocused();
     await peso.fill('82,4');
-    await marco.getByRole('radio', { name: 'Frente', exact: true }).first().click();
-    await marco.getByRole('radio', { name: 'Costas', exact: true }).last().click();
-    await maio.getByRole('radio', { name: 'Frente', exact: true }).click();
+    await escolherPosicao(page, posicaoDa(marco, 1), 'Frente');
+    await escolherPosicao(page, posicaoDa(marco, 2), 'Costas');
+    await escolherPosicao(page, posicaoDa(maio, 1), 'Frente');
     await page.screenshot({ path: `test-results/evolucao/fotos-janela-${largura}.png` });
     await folha.getByRole('button', { name: 'Enviar 3 fotos' }).click();
     await expect(folha).toHaveCount(0);
@@ -383,3 +392,165 @@ test('o aluno informou o peso do dia enquanto a tela estava aberta: a API recusa
   expect(pesos.find((p) => p.data === '2026-09-01')?.pesoKg).toBe(81);
   expect(errosDaPagina).toEqual([]);
 });
+
+/** Abre a janela e devolve como pôr fotos de um dia (pelo botão da área ou, depois, pelo "Adicionar mais"). */
+async function abrirJanela(page: Page) {
+  await page.getByRole('button', { name: 'Adicionar fotos antigas' }).click();
+  const folha = page.getByRole('dialog', { name: 'Adicionar fotos antigas' });
+  const adicionar = async (dia: string, quantas = 1) => {
+    const buffer = comExif(await jpegFicticio(page, '#5a7d9a'), `${dia} 10:00:00`);
+    const [seletor] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: /^(Escolher fotos|Adicionar mais fotos)$/ }).click()]);
+    const antes = await folha.getByTestId('cartao-da-foto-antiga').count();
+    await seletor.setFiles(Array.from({ length: quantas }, (_, i) => ({ name: `f${antes + i}.jpg`, mimeType: 'image/jpeg', buffer })));
+    await expect(folha.getByTestId('cartao-da-foto-antiga')).toHaveCount(antes + quantas);
+  };
+  return { folha, adicionar };
+}
+const caixa = async (l: Locator) => (await l.boundingBox())!;
+
+for (const largura of [390, 1280]) {
+  test(`posição: a lista abre inteira por cima da janela, Esc fecha só ela, e vale a última escolha (${largura}px)`, async ({ page }) => {
+    const { corpos, errosDaPagina } = await abrirComPesos(page, largura, [], PESOS());
+    const { folha, adicionar } = await abrirJanela(page);
+    await adicionar('2024:03:01');
+    const campo = posicaoDa(folha, 1);
+    await expect(campo).toHaveAccessibleName('Posição da foto 1: Escolher.');
+    const cartao = folha.getByTestId('cartao-da-foto-antiga');
+    const antes = await caixa(cartao);
+
+    await campo.click();
+    const opcoes = page.getByRole('option');
+    await expect(opcoes).toHaveText(['Frente', 'Costas', 'Lado direito', 'Lado esquerdo', 'Livre']);
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    for (const opcao of await opcoes.all()) {
+      await expect(opcao).toBeInViewport({ ratio: 1 });
+      // Nada por cima: o ponto do meio é da própria opção.
+      expect(await opcao.evaluate((no) => { const r = no.getBoundingClientRect(); return no.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+    }
+    await page.screenshot({ path: `test-results/evolucao/fotos-posicao-${largura}.png` });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await expect(folha).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(campo).toBeFocused();
+
+    await escolherPosicao(page, campo, 'Frente');
+    await escolherPosicao(page, campo, 'Lado direito');
+    await campo.click();
+    await expect(page.getByRole('option', { selected: true })).toHaveText(['Lado direito']);
+    await page.getByRole('option', { name: 'Lado direito', exact: true }).click();
+    expect((await caixa(cartao)).height).toBe(antes.height);
+
+    // Durante o envio o campo trava e o cartão continua do mesmo tamanho.
+    let soltar = () => {};
+    const espera = new Promise<void>((ok) => { soltar = ok; });
+    await page.route('**/fotos/historicas', async (rota) => { await espera; await rota.fallback(); });
+    await folha.getByRole('button', { name: 'Enviar 1 foto' }).click();
+    await expect(folha.getByText('Enviando…', { exact: true })).toBeVisible();
+    await expect(campo).toBeDisabled();
+    expect((await caixa(cartao)).height).toBe(antes.height);
+    soltar();
+    await expect(folha).toHaveCount(0);
+    expect(corpos).toHaveLength(1);
+    expect(/name="posicao"\r\n\r\n([A-Z_]+)/.exec(corpos[0].toString('latin1'))?.[1]).toBe('LADO_DIREITO');
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`enviar sem posição: o erro fica embaixo do campo e o foco vai ao primeiro que falta (${largura}px)`, async ({ page }) => {
+    const { corpos, errosDaPagina } = await abrirComPesos(page, largura, [], PESOS());
+    const { folha, adicionar } = await abrirJanela(page);
+    await adicionar('2024:03:01', 3);
+    await escolherPosicao(page, posicaoDa(folha, 1), 'Frente');
+    await folha.getByRole('button', { name: 'Enviar 3 fotos' }).click();
+    await expect(posicaoDa(folha, 2)).toBeFocused();
+    await expect(folha.getByText('Escolha a posição.', { exact: true })).toHaveCount(2);
+    await expect(posicaoDa(folha, 1)).not.toHaveAttribute('aria-invalid', 'true');
+    const campo = await caixa(posicaoDa(folha, 2));
+    const erro = await caixa(folha.getByText('Escolha a posição.', { exact: true }).first());
+    expect(erro.y).toBeGreaterThanOrEqual(campo.y + campo.height);
+    // O erro de um cartão não deixa sobra embaixo da foto de nenhum.
+    await conferirCartoes(folha);
+    await page.screenshot({ path: `test-results/evolucao/fotos-sem-posicao-${largura}.png` });
+    expect(corpos).toHaveLength(0);
+
+    // "Mudar data" separa a foto num grupo novo, sem data.
+    await folha.getByRole('button', { name: 'Mudar data da foto 3' }).click();
+    await expect(folha.getByRole('group', { name: 'Fotos sem data' }).getByTestId('cartao-da-foto-antiga')).toHaveCount(1);
+    await expect(folha.getByRole('group', { name: 'Fotos sem data' }).getByRole('button', { name: /^Mudar data/ })).toHaveCount(0);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+/** Cada linha de cada grupo vai até a borda, os cartões da linha têm a mesma altura e a prévia vai até o pé do cartão. */
+async function conferirCartoes(folha: Locator) {
+  const problemas = await folha.evaluate((raiz) => {
+    const saida: string[] = [];
+    const mais = raiz.querySelector('[aria-label="Adicionar mais fotos"]')!;
+    for (const grupo of raiz.querySelectorAll('[role="group"][aria-label^="Fotos de "], [role="group"][aria-label="Fotos sem data"]')) {
+      const cartoes = [...grupo.querySelectorAll('[data-testid="cartao-da-foto-antiga"]')];
+      const g = grupo.getBoundingClientRect();
+      const linhas = new Map<number, DOMRect[]>();
+      for (const peca of [...cartoes, ...(grupo.contains(mais) ? [mais] : [])]) {
+        const r = peca.getBoundingClientRect();
+        linhas.set(Math.round(r.top), [...(linhas.get(Math.round(r.top)) ?? []), r]);
+      }
+      for (const [topo, linha] of linhas) {
+        const [inicio, fim] = [Math.min(...linha.map((r) => r.left)) - g.left, g.right - Math.max(...linha.map((r) => r.right))];
+        if (Math.abs(inicio - 17) > 1 || Math.abs(fim - 17) > 1) saida.push(`linha ${topo}: sobra ${inicio} e ${fim}`);
+        if (Math.max(...linha.map((r) => r.height)) - Math.min(...linha.map((r) => r.height)) > 1) saida.push(`linha ${topo}: alturas diferentes`);
+      }
+      for (const c of cartoes) {
+        const [r, f] = [c.getBoundingClientRect(), c.querySelector('img[alt^="Prévia da foto"]')!.getBoundingClientRect()];
+        if (Math.abs(f.width - 96) > 1 || f.height < 127) saida.push(`foto de ${f.width} x ${f.height}`);
+        if (Math.abs(r.bottom - f.bottom - 9) > 1 || Math.abs(f.top - r.top - 9) > 1) saida.push(`sobra na foto: ${f.top - r.top} e ${r.bottom - f.bottom}`);
+        for (const filho of c.querySelectorAll('*')) if (filho.getBoundingClientRect().right > r.right + 1) saida.push('conteúdo fora do cartão');
+      }
+    }
+    return saida;
+  });
+  expect(problemas).toEqual([]);
+}
+
+for (const [largura, tema] of [[360, 'CLARO'], [390, 'ESCURO'], [430, 'CLARO'], [1280, 'ESCURO'], [1366, 'CLARO'], [1920, 'ESCURO'], [2560, 'CLARO'], [3440, 'CLARO']] as const) {
+  test(`cartões das fotos em ${largura}px: de 1 a 4 fotos e com dois dias, nenhuma metade vazia`, async ({ page }) => {
+    await page.addInitScript(([id, prefs]) => { try { localStorage.setItem(`treinos:${id}:preferencias`, prefs); } catch { /* quadro sem armazenamento */ } },
+      [TREINADOR.id, JSON.stringify({ tema, graficos: true })] as const);
+    const { errosDaPagina } = await abrirComPesos(page, largura, [], PESOS());
+    const { folha, adicionar } = await abrirJanela(page);
+    const cartoes = folha.getByTestId('cartao-da-foto-antiga');
+    const mais = folha.getByRole('button', { name: 'Adicionar mais fotos' });
+    const celular = largura < 768;
+    for (const quantas of [1, 2, 3, 4]) {
+      await adicionar('2024:03:01');
+      await conferirCartoes(folha);
+      const [ultima, botao] = [await caixa(cartoes.last()), await caixa(mais)];
+      if (celular || quantas % 2 === 0) {
+        expect(botao.y).toBeGreaterThanOrEqual(ultima.y + ultima.height);
+        expect(botao.height).toBeLessThanOrEqual(64);
+      } else {
+        expect(Math.abs(botao.y - ultima.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(botao.height - ultima.height)).toBeLessThanOrEqual(1);
+      }
+    }
+    for (const texto of await folha.getByText('Aguardando envio', { exact: true }).all()) expect((await caixa(texto)).height).toBeLessThanOrEqual(18);
+    for (const nome of ['Tirar a foto 1 da lista', 'Mudar data da foto 1', 'Posição da foto 1: Escolher.']) {
+      expect((await caixa(folha.getByRole('button', { name: nome, exact: true }))).height).toBeGreaterThanOrEqual(44);
+    }
+    if (!celular) {
+      // A situação e "Mudar data" na mesma linha, e a foto nos 128 das três linhas.
+      const [situacao, mudar] = [await caixa(folha.getByText('Aguardando envio', { exact: true }).first()), await caixa(folha.getByRole('button', { name: 'Mudar data da foto 1' }))];
+      expect(Math.abs(situacao.y + situacao.height / 2 - (mudar.y + mudar.height / 2))).toBeLessThanOrEqual(2);
+      expect((await caixa(folha.getByRole('img', { name: 'Prévia da foto 1' }))).height).toBeCloseTo(128, 0);
+    }
+    await page.screenshot({ path: `test-results/evolucao/fotos-cartoes-${largura}-${tema}.png` });
+    // Outro dia: a do último grupo divide a linha com o "Adicionar mais"; a quinta do primeiro dia fica com a linha inteira.
+    await adicionar('2023:05:05');
+    await conferirCartoes(folha);
+    await adicionar('2024:03:01');
+    await conferirCartoes(folha);
+    await mais.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/evolucao/fotos-dois-dias-${largura}-${tema}.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

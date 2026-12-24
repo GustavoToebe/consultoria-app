@@ -50,7 +50,15 @@ export interface LancamentoDeXp {
 
 export interface PaginaDoExtrato { itens: LancamentoDeXp[]; temMais: boolean }
 
-export interface NovidadesDaGamificacao { emblemas: Emblema[]; xpDeHoje: LancamentoDeXp[]; conquistasAtualizadas: boolean }
+/** Subiu desde a última comemoração: `de` é a maior já vista e `para`, a de agora. O mesmo `codigo` nas duas = só mudou a divisão. */
+export interface PatenteNova { de: PatenteDoAluno; para: PatenteDoAluno; seguinte?: PatenteDoAluno | null; xp: number }
+
+export interface NovidadesDaGamificacao {
+  emblemas: Emblema[];
+  xpDeHoje: LancamentoDeXp[];
+  conquistasAtualizadas: boolean;
+  patenteNova?: PatenteNova | null;
+}
 
 export interface PosicaoDoMes { posicao: number; nome: string; xp: number; ehVoce: boolean }
 

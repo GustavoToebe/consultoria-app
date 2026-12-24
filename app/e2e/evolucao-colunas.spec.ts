@@ -201,12 +201,14 @@ for (const caso of CASOS) {
       expect(buscas(pedidos, `/alunos/${ID}/avaliacoes-fisicas`)).toBe(1);
       expect(buscas(pedidos, `/alunos/${ID}/fotos`)).toBe(1);
       const execucoesAntes = buscas(pedidos, `/alunos/${ID}/execucoes`);
-      // Expandir o Progresso, trocar Lista/Gráfico no Peso e (com muitas) mostrar todas as avaliações: nada muda de coluna.
+      // Expandir o Progresso, e (com muitas) mostrar todas as avaliações: nada muda de coluna.
       const antes = lados(cartoes);
       await page.getByRole('button', { name: /^Progresso por exercício, recolhido/ }).click();
       await expect(page.getByRole('button', { name: /^Progresso por exercício, expandido/ })).toBeVisible();
       const cartaoDoPeso = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Peso', exact: true }) }).first();
-      await cartaoDoPeso.getByRole('tab', { name: 'Gráfico', exact: true }).click();
+      // O Peso é largo aqui: lista e gráfico juntos, sem aba para trocar (23/12).
+      await expect(cartaoDoPeso.getByRole('img', { name: /^Gráfico de peso/ })).toBeVisible();
+      await expect(cartaoDoPeso.getByRole('tab', { name: 'Gráfico', exact: true })).toHaveCount(0);
       if (caso.nome === 'muitas-avaliacoes') await page.getByRole('button', { name: `Mostrar todas (${MUITAS_AVALIACOES.length})` }).click();
       const depois = await assentados(page);
       expect(lados(depois)).toEqual(antes);

@@ -11,6 +11,7 @@ import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.gamificacao.ConquistaAlunoRepository.Ganharam;
 import br.com.treinos.api.gamificacao.GamificacaoAlunoRepository.NaExplicacao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.AlunoNaPatente;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.Comemoracao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Configuracao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.DoAluno;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.EmblemaDasRegras;
@@ -21,6 +22,7 @@ import br.com.treinos.api.gamificacao.GamificacaoDtos.Novidades;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PaginaDoExtrato;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteDasRegras;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteDto;
+import br.com.treinos.api.gamificacao.GamificacaoDtos.PatenteNova;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Posicao;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.Ranking;
 import br.com.treinos.api.gamificacao.GamificacaoDtos.RankingDasRegras;
@@ -141,7 +143,7 @@ public class GamificacaoService {
     public Novidades novidades(UUID alunoId) {
         aluno(alunoId);
         if (!consultoria().isGamificacaoAtiva()) {
-            return new Novidades(List.of(), List.of(), false);
+            return new Novidades(List.of(), List.of(), false, null);
         }
         GamificacaoAluno estado = estado(alunoId);
         List<EmblemaDto> novos = conquistas.findByAlunoIdOrderByConquistadaEmDesc(alunoId).stream()
@@ -150,7 +152,7 @@ public class GamificacaoService {
                 .toList();
         List<Lancamento> hoje = extrato.findByAlunoIdAndData(alunoId, LocalDate.now(Fuso.BRASILIA)).stream()
                 .map(GamificacaoService::lancamento).toList();
-        return new Novidades(novos, hoje, estado.isConquistasAtualizadas());
+        return new Novidades(novos, hoje, estado.isConquistasAtualizadas(), patenteNova(estado));
     }
 
     public void marcarVistas(UUID alunoId) {
@@ -159,6 +161,31 @@ public class GamificacaoService {
         conquistas.findByAlunoIdOrderByConquistadaEmDesc(alunoId).stream().filter(c -> c.getVistoEm() == null)
                 .forEach(c -> c.ver(agora));
         estados.findById(alunoId).ifPresent(e -> e.marcarConquistasAtualizadas(false));
+    }
+
+    /**
+     * Reserva a comemoração da patente antes de o app mostrá-la: devolve a patente só à chamada que subiu o visto, do mesmo XP
+     * que marcou. Trava o aluno como o motor, então dois aparelhos entram em fila.
+     */
+    public Comemoracao comemorarPatente(UUID alunoId) {
+        var unused = alunos.buscarParaAlterar(alunoId).filter(a -> !a.isAnonimizado())
+                .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+        GamificacaoAluno estado = consultoria().isGamificacaoAtiva() ? estados.findById(alunoId).orElse(null) : null;
+        PatenteNova nova = estado == null ? null : patenteNova(estado);
+        if (nova != null) {
+            estado.verPatente(estado.getXpTotal());
+        }
+        return new Comemoracao(nova);
+    }
+
+    private static PatenteNova patenteNova(GamificacaoAluno estado) {
+        long xp = estado.getXpTotal();
+        Long vista = estado.getPatenteVistaXp();
+        PatenteDto para = PatenteDto.de(xp);
+        if (vista == null || para.inicio() <= vista) {
+            return null;
+        }
+        return new PatenteNova(PatenteDto.de(vista), para, para.proximo() == null ? null : PatenteDto.de(para.proximo()), xp);
     }
 
     public Ranking ranking(UUID alunoId, String mes) {

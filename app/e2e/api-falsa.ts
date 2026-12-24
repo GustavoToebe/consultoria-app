@@ -39,7 +39,7 @@ export const MARCA: Marca = {
 };
 
 /** `GET /consultoria` padrão (a opção da troca livre ligada, como a V131); `rotasDaConsultoria` grava o PUT. */
-export const CONSULTORIA: ConsultoriaResponse = { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null, metaDoPeso: 'REDUZIR', alunoTrocaLivre: true };
+export const CONSULTORIA: ConsultoriaResponse = { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null, metaDoPeso: 'REDUZIR', alunoTrocaLivre: true, alunosAnotamAquecimento: false };
 
 export const TREINADOR: UsuarioResumo = {
   id: 'u0000000-0000-4000-8000-000000000001',
@@ -114,7 +114,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /aluno/comunidade/perfil': { corpo: { perfilReservado: false, reservadoEfetivo: false, destaques: [], cor: 'AZUL', moldura: 'SIMPLES', opcoesDeDestaque: [] } },
     // Gamificação: o cartão "Sua patente" (Início, mural, perfil) e as novidades do "Mandou bem!"; o `gamificacao.spec.ts` troca.
     'GET /aluno/gamificacao': { corpo: RESUMO_SEM_TREINO },
-    'GET /aluno/gamificacao/novidades': { corpo: { emblemas: [], xpDeHoje: [], conquistasAtualizadas: false } },
+    'GET /aluno/gamificacao/novidades': { corpo: { emblemas: [], xpDeHoje: [], conquistasAtualizadas: false, patenteNova: null } },
+    'POST /aluno/gamificacao/patente/comemorada': { corpo: { patenteNova: null } },
     'GET /aluno/gamificacao/ranking': { corpo: RANKING_FORA },
     'GET /aluno/gamificacao/emblemas': { corpo: [] },
     'GET /aluno/gamificacao/regras': { corpo: REGRAS_DO_ALUNO },
@@ -309,7 +310,7 @@ export async function sessao(page: Page, usuario: UsuarioResumo, extra: Partial<
     contratosHabilitados: false,
     ...(usuario.papel === 'TREINADOR'
       ? { perfil: { id: 'p1', nome: 'Treinador', acessoTotal: false }, permissoes: PERMISSOES_TREINADOR }
-      : { aluno: { id: 'a0000000-0000-4000-8000-000000000002', nome: usuario.nome }, alunoTrocaLivre: true }),
+      : { aluno: { id: 'a0000000-0000-4000-8000-000000000002', nome: usuario.nome }, alunoTrocaLivre: true, alunosAnotamAquecimento: false }),
     ...extra,
   };
   // O Início do treinador conta os interessados novos e os retornos pelas contagens da fila (zeradas aqui; o teste que
@@ -523,12 +524,16 @@ export interface ConsultoriaFalsa {
 /**
  * `GET /consultoria` e `PUT /consultoria/marca` como a API (PUT parcial, revisão de 30/11): `versao` diferente da gravada =
  * 409 `CONFLITO_EDICAO` sem gravar; campo ausente mantém, `null` limpa (o `alunoTrocaLivre`, coluna NOT NULL, ignora o `null`);
- * campos da marca vão para `marca`. Cada PUT aceito sobe a versão.
+ * campos da marca vão para `marca`. Cada PUT aceito sobe a versão. `PUT /consultoria/alunos-anotam-aquecimento` grava só a opção.
  */
 export function rotasDaConsultoria(c: ConsultoriaFalsa): RespostasApi {
   const camposDaMarca = new Set(['nome', 'corPrimaria', 'fonteTitulo', 'temaPadrao', 'logoUrl', 'temaPdf', 'opcoesPdf', 'mostrarViaOvertraining']);
   return {
     'GET /consultoria': (_p, route) => json(route, c.consultoria),
+    'PUT /consultoria/alunos-anotam-aquecimento': (pedido, route) => {
+      c.consultoria = { ...c.consultoria, ...(pedido.corpo as { alunosAnotamAquecimento: boolean }) };
+      return json(route, c.consultoria);
+    },
     'PUT /consultoria/marca': (pedido, route) => {
       if (c.outraAbaSalvou) {
         c.outraAbaSalvou = false;
