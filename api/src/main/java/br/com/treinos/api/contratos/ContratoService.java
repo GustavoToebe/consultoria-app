@@ -569,7 +569,7 @@ public class ContratoService {
         String cpfAtual = pagamentosDoAluno.responsavelParaContrato(c.getAlunoId())
                 .map(r -> ContratoPublicoAcoes.digitos(r.cpf())).orElse("");
         if (!cpfAtual.isEmpty() && !c.aceitaResponsavel(cpfAtual, encoder)) {
-            throw new ConflictException("O responsável do cadastro mudou desde que este contrato foi gerado. Gere um contrato novo.",
+            throw new ConflictException("O responsável do cadastro mudou desde que este contrato foi gerado. Cancele este contrato e gere outro.",
                     "CONTRATO_RESPONSAVEL_MUDOU");
         }
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);

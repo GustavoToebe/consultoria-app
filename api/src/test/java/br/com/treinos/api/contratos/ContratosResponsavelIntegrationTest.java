@@ -429,6 +429,7 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/alunos/" + aluno + "/exportacao", admin, 200).toString()).doesNotContain(hash);
 
         String outroCpf = Documentos.cpf();
+        api.delete("/alunos/" + aluno + "/responsavel-financeiro", admin, 204);
         definirResponsavel(aluno, "Outro Responsavel", outroCpf);
 
         // Nem o CPF do anterior nem o do novo abrem: sempre o mesmo 404, sem contar tentativa (nunca 429).
@@ -450,6 +451,7 @@ class ContratosResponsavelIntegrationTest extends AbstractIntegrationTest {
         JsonNode criado = gerarParaOResponsavel();
         jdbc.update("update contrato_aluno set responsavel_cpf_hash = null where id = ?::uuid", criado.get("id").asString());
         String outroCpf = Documentos.cpf();
+        api.delete("/alunos/" + aluno + "/responsavel-financeiro", admin, 204);
         definirResponsavel(aluno, "Outro Responsavel", outroCpf);
 
         assertThat(abrir(codigoDe(criado), outroCpf, 200).get("sha256").asString()).isEqualTo(criado.get("sha256").asString());

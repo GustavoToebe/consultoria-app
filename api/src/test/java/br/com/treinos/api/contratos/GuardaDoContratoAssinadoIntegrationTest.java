@@ -194,7 +194,11 @@ class GuardaDoContratoAssinadoIntegrationTest extends AbstractIntegrationTest {
         assinadoEm(velho, HOJE.minusYears(5).minusDays(1));
         anonimizado(aluno);
 
+        // Valor fictício: aqui o signatário é o aluno, e sem isto o apagamento do hash do responsável não seria conferido.
+        jdbc.update("update contrato_aluno set responsavel_cpf_hash = '{bcrypt}ficticio' where id = ?::uuid", velho.id());
+
         assertThat(guarda.rodarNa(consultoria, HOJE)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select responsavel_cpf_hash from contrato_aluno where id = ?::uuid", String.class, velho.id())).isNull();
 
         confereApagado(velho);
         // O outro contrato do mesmo aluno, assinado hoje, e o PDF dele ficam.
