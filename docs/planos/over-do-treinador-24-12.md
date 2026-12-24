@@ -127,7 +127,7 @@ Com 1.000 créditos cabem de 5 a 10 planos novos por mês. São estimativas; a p
 ## Passos
 - [ ] 0. A0 O Over sem trava — commit/run: —
 - [ ] 1. A1 Fontes: tabelas, envio, leitura, ocultação, tela — commit/run: —
-- [ ] 2. A2 Respostas com citação e os 30 casos — commit/run: —
+- [x] 2. A2 Respostas com citação e os 30 casos — commit/run: 3b4d0e135, 949f41883, 9fc48eccf (PR #553; falta testar com o modelo real)
 - [ ] 3. A3 Como eu trabalho, Começo rápido e O que o Over percebeu — commit/run: —
 - [ ] 4. A4 Montar treino e dieta com prévia — commit/run: —
 
