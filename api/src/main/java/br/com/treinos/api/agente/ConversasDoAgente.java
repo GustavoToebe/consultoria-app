@@ -173,8 +173,8 @@ public class ConversasDoAgente {
         long cobrado = 0;
         if (semCusto) creditos.devolver(aberta);
         else cobrado = creditos.liquidar(aberta, custoEmCreditos);
-        AgenteMensagem.Modo modo = ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA))
-                ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
+        AgenteMensagem.Modo modo = ctx.previa() != null ? AgenteMensagem.Modo.PROPOR
+                : ctx.operacoes().equals(Set.of(OperacaoDoAgente.BUSCAR_AJUDA)) ? AgenteMensagem.Modo.AJUDA : AgenteMensagem.Modo.CONSULTA;
         if (m != null) {
             m.concluir(texto, (int) cobrado, null,
                     ctx.alunosCitados().isEmpty() ? null : json.writeValueAsString(ctx.alunosCitados()));

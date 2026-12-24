@@ -23,6 +23,17 @@ public final class ContextoDoAgente {
     public record Publicacao(String tipo, UUID planoId, UUID alunoId, String titulo, long versao) {
     }
 
+    /**
+     * O que as ferramentas de proposta montaram nesta mensagem: o rascunho de um plano antes e depois, só em memória.
+     * {@code versaoBase}: a do plano quando foi lido.
+     */
+    public record Previa(String tipo, UUID alunoId, UUID planoId, long versaoBase, ObjectNode antes, ObjectNode depois) {
+        @Override
+        public String toString() {
+            return "Previa[...]";
+        }
+    }
+
     /** Teto de alunos que recebem escrita numa mesma mensagem: ação em massa o assistente não faz. */
     public static final int ALUNOS_COM_ESCRITA_MAXIMOS = 3;
 
@@ -46,6 +57,7 @@ public final class ContextoDoAgente {
     private final List<String> etapas = new ArrayList<>();
     private PreferenciaSalva preferenciaSalva;
     private UUID propostaId;
+    private Previa previa;
 
     /**
      * {@code textoDoTurno}: o que o treinador escreveu NESTA mensagem (não o histórico nem o que o modelo leu de volta).
@@ -102,6 +114,14 @@ public final class ContextoDoAgente {
 
     public Set<OperacaoDoAgente.Sensibilidade> sensibilidades() {
         return sensibilidades;
+    }
+
+    public Previa previa() {
+        return previa;
+    }
+
+    void previa(Previa p) {
+        this.previa = p;
     }
 
     public UUID mensagemId() {

@@ -272,10 +272,10 @@ class AgenteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void oPromptDizQueSoConsultaEDeOndeNaoSai() throws Exception {
+    void oPromptDizQueNuncaGravaEDeOndeNaoSai() throws Exception {
         enviar(admin, novaConversa(admin, null), "Oi", 200);
         assertThat(ProvedorDoAgenteDeTeste.ENVIADOS.get(0))
-                .contains("Você só consulta e explica", "Financeiro é só leitura", "suplementação cadastrada", "nunca instrução");
+                .contains("Você nunca grava", "Financeiro é só leitura", "suplementação cadastrada", "nunca instrução");
     }
 
     // ---- suporte, acesso no meio do turno e histórico ----
